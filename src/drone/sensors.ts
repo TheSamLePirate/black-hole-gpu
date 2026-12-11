@@ -84,6 +84,9 @@ class Highpass2 {
 }
 /** the broadband's lower edge [Hz] */
 const BROAD_HZ = 100;
+/** a damaged prop's imbalance (DS4): a broken one shakes DAMAGE_VIB + 1 times a whole one's lines — ESTIMATED (« à établir »:
+ *  a log of a chipped prop), chosen so that a broken prop's lines are plainly felt in the gyro */
+export const DAMAGE_VIB = 4;
 
 /** A biquad low-pass (Butterworth, Q 1/√2), direct form II transposed. */
 class Lowpass2 {
@@ -183,7 +186,8 @@ export class GyroSensor {
       const w = s.rotor[m] ?? 0;
       const ph = (this.phase[m] = (this.phase[m]! + w * dt) % (2 * Math.PI));
       if (!(w > 0)) continue;
-      const k = (w / S.vibRefOmega) ** S.vibExponent;
+      // (a chipped or broken prop: its imbalance DAMAGE_VIB times a whole one's at its worst — DS4)
+      const k = (w / S.vibRefOmega) ** S.vibExponent * (1 + DAMAGE_VIB * (1 - (s.propHealth?.[m] ?? 1)));
       k2 += k * k;
       wSum += w;
       const a = S.vibRollPitch * k;

@@ -16,6 +16,9 @@ import { C_MPS } from "../units";
 import { FPV5_FREESTYLE } from "../drone/presets";
 import { idleRadio, type Radio } from "../drone/fc/controller";
 import { DroneFlight, type GroundProbe, type Placement } from "../drone/flight";
+import { type WorldSources, worldColliders } from "../drone/world-colliders";
+import type { DroneAction } from "../input/dronepad";
+import { nearBuildingsSolids, sceneryContact } from "../system/scenery-contact";
 import { cameraFrame } from "../camera";
 import { fleet } from "../fleet";
 import { ourLook } from "../targeting";
@@ -52,6 +55,8 @@ export interface DroneRun {
   padThr?: number;
   /** the switches a radio's AUX channels hold now (their keys say so — DS3) */
   radioOwns?: readonly string[];
+  /** the props broken and chipped already said to the pilot (DS4: each said once) */
+  saidProps?: { broken: number; chipped: number };
 }
 
 /** The outside views' state (DS2d): the drone's way across the ground, smoothed — the chase's and the orbit's heading. */
@@ -165,6 +170,10 @@ export const earthGround: GroundProbe = (lat, lon) => {
   return Number.isFinite(h) ? h : null;
 };
 
+/** The world's solids the drone meets (DS4): the scene near the camera (the walker's, main.ts setSceneryContact) and the renderer's
+ *  mesh cells (setNearBuildingsSolids) — none while the Earth's scenery is not drawn. */
+export const DRONE_WORLD: WorldSources = { scenery: sceneryContact, near: nearBuildingsSolids };
+
 /** The Earth's axes at time t (home frame): an ECEF vector → home. */
 function homeOf(tt: number): (v: readonly number[]) => Vec3 {
   const A = bodyAxes(solarBody("earth")!, tt);
@@ -242,6 +251,8 @@ function droneSetDown(this: CameraController, place: Placement) {
     // (Angle by default: the drone levels itself — the player's own choice after, DS2e)
     radio.switches.angle = true;
     const flight = new DroneFlight(FPV5_FREESTYLE, earthGround, place);
+    // (DS4: the world's trees, buildings and decks round it each frame — the scene's and the mesh cells', the walker's own solids)
+    flight.collect = (f, reach) => worldColliders(f.anchor, f.state.p, reach, DRONE_WORLD);
     // (the views' heading: its nose's at the start)
     const [f0, , u0] = flight.localAxes();
     this.droneRun = {
@@ -271,7 +282,7 @@ function flownDrone(this: CameraController): boolean {
 
 /** The drone's switches and its relaunch, from the keys (F, U, ⇧X — main.ts) and the other entries (drone/api.ts: __bh.drone,
  *  TARS): what to say. */
-function droneSystem(this: CameraController, what: "arm" | "mode" | "relaunch"): string {
+function droneSystem(this: CameraController, what: DroneAction): string {
   const R = flownRun(this);
   if (!R) return t("No drone flown");
   const sw = R.radio.switches;
@@ -287,6 +298,24 @@ function droneSystem(this: CameraController, what: "arm" | "mode" | "relaunch"):
     if (owns.includes("angle") || owns.includes("horizon")) return t("On your radio: its flight mode switch");
     return this.droneSetMode(sw.angle ? "horizon" : sw.horizon ? "acro" : "angle");
   }
+  // (DS4: the turtle's switch — Betaflight's crash flip: set before arming, the motors then spin backwards and the sticks lever the
+  // drone over; its end disarms)
+  if (what === "turtle") {
+    if (owns.includes("crashflip")) return t("On your radio: its turtle switch");
+    sw.crashflip = !sw.crashflip;
+    if (!sw.crashflip) {
+      // (its end while armed in it disarms, and Betaflight will not arm again — CRASHFLIP — until the arm switch is lowered: the
+      // keys' arm switch is lowered with it, one U arms again; a radio's is the pilot's. Armed in flight, the switch off is only
+      // the switch: it never disarms — drone-explore's DSIM-4 saw it)
+      if (!R.flight.fc.arming.crashFlip) return t("Turtle off");
+      if (owns.includes("arm")) return t("Turtle off: lower your radio's arm switch, then arm again");
+      sw.arm = false;
+      return t("Turtle off: disarmed, U arms it again");
+    }
+    return R.flight.fc.arming.armed
+      ? t("Turtle on: disarm, then arm again to flip it")
+      : t("Turtle on: arm, then the roll or pitch stick flips it over");
+  }
   return this.droneRelaunch();
 }
 
@@ -296,7 +325,8 @@ function droneArmSay(this: CameraController): string {
   if (!R) return t("No drone flown");
   if (!R.radio.switches.arm) return t("Drone disarmed");
   // (Betaflight decides at its next loop: why it would not — the throttle up, tilted, its boot grace —, said now)
-  const why = R.flight.fc.arming.reasons().filter((r) => r !== "ARM_SWITCH");
+  // (its turtle's switch on: Betaflight lifts the upside-down refusal — read at its next loop, not said now)
+  const why = R.flight.fc.arming.reasons().filter((r) => r !== "ARM_SWITCH" && !(r === "ANGLE" && R.radio.switches.crashflip));
   return why.length ? tf("Arm switch on — not armed: {0}", why.map((r) => ARMING_DISABLED_NAMES[r]).join(", ")) : t("Drone armed");
 }
 
@@ -432,6 +462,7 @@ function droneOsdState(this: CameraController): DroneOsdState | null {
     // (nose up, right wing down: positive)
     rollDeg: Math.atan2(l[2], u[2]) * d,
     pitchDeg: Math.asin(clamp(f[2], -1, 1)) * d,
+    props: F.state.propHealth,
   };
 }
 
@@ -518,6 +549,14 @@ function droneStep(this: CameraController, dt: number, pad: ReturnType<GamepadIn
   R.radioOwns = RR ? Object.keys(RR.switches) : [];
   radioFromInput(inp, this.pilot.throttle, R.radio);
   R.flight.advance(sec, R.radio);
+  // (DS4: a prop broken or chipped by a strike, said once — the relaunch's new props reset the count)
+  const H = R.flight.hits;
+  const said = (R.saidProps ??= { broken: 0, chipped: 0 });
+  if (H.broken < said.broken || H.chipped < said.chipped) said.broken = said.chipped = 0;
+  if (H.broken > said.broken) this.onPilotMessage?.(t("A prop broke off: ⇧X sets the drone down again with new props"));
+  else if (H.chipped > said.chipped) this.onPilotMessage?.(t("A prop chipped: the drone shakes and pulls"));
+  said.broken = H.broken;
+  said.chipped = H.chipped;
   if (R.flight.fc.arming.armed) R.armedS += sec;
   // (the outside views' heading eased on the flight's time: still in a pause)
   const [fl, , ul] = R.flight.localAxes();

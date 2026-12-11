@@ -38,9 +38,15 @@ export interface BatteryState {
   current: number;
 }
 
-/** A cell's open-circuit voltage at a state of charge (linear in the table). */
+/** Past « empty » (the table's 0 %, a rested cell at its cut-off), the charge a pack still gives while its voltage collapses to
+ *  nothing, as a share of its capacity — ESTIMATED (« à établir »: a deep-discharge curve; LiPo cells fall from 3.0 V to under 2 V
+ *  within a few % more): without it an empty pack held its last voltage for ever and still flew the drone up (DS4, 10 Dec 2026). */
+export const SOC_DEAD = 0.02;
+
+/** A cell's open-circuit voltage at a state of charge (linear in the table; under 0, falling to 0 V at −SOC_DEAD). */
 export function cellOcv(b: BatterySpec, soc: number): number {
   const t = b.ocv;
+  if (soc < 0) return Math.max(0, t[0]! * (1 + soc / SOC_DEAD));
   const s = soc > 0 ? (soc < 1 ? soc : 1) : 0;
   const x = s * (t.length - 1);
   const i = Math.min(t.length - 2, Math.floor(x));
@@ -67,7 +73,7 @@ export function stepBattery(b: BatterySpec, s: BatteryState, current: number, dt
     s.vRc = vInf + (s.vRc - vInf) * Math.exp(-dt / tau);
   } else s.vRc = i * b.r1;
   const dAh = (i * dt) / 3600;
-  s.soc = Math.min(1, Math.max(0, s.soc - dAh / b.capacityAh));
+  s.soc = Math.min(1, Math.max(-SOC_DEAD, s.soc - dAh / b.capacityAh));
   s.usedMah += dAh * 1000;
   s.current = i;
   s.voltage = terminalVoltage(b, s, i);

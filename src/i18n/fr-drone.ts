@@ -9,8 +9,24 @@ export default {
   "ARM DISABLED": "ARMEMENT REFUSÉ",
   DISARMED: "DÉSARMÉ",
   "LOW BATTERY": "BATTERIE FAIBLE",
+  // (DS4: its props)
+  "On your radio: its turtle switch": "Sur votre radio : son interrupteur tortue",
+  "Turtle off": "Tortue coupée",
+  "Turtle off: lower your radio's arm switch, then arm again":
+    "Tortue coupée : baissez l'interrupteur d'armement de la radio, puis réarmez",
+  "Turtle off: disarmed, U arms it again": "Tortue coupée : désarmé, U le réarme",
+  "Turtle on": "Tortue active",
+  "Turtle on: disarm, then arm again to flip it": "Tortue : désarmez puis réarmez pour le retourner",
+  "Turtle on: arm, then the roll or pitch stick flips it over": "Tortue : armez, puis le manche de roulis ou de tangage le retourne",
+  "F · U · G · ⇧X (drone)": "F · U · G · ⇧X (drone)",
+  "The drone: its flight mode (Angle → Horizon → Acro) · arm · disarm (the throttle low, past its 5 s boot grace) · its turtle (upside down: on, arm, the roll or pitch stick flips it over) · set down again where it was set down (disarmed, a fresh pack, new props)":
+    "Le drone : son mode de vol (Angle → Horizon → Acro) · armer · désarmer (gaz en bas, passé ses 5 s de démarrage) · sa tortue (à l'envers : l'activer, armer, le manche de roulis ou de tangage le retourne) · le reposer là où il a été posé (désarmé, batterie et hélices neuves)",
+  "PROP BROKEN": "HÉLICE CASSÉE",
+  "PROP DAMAGED": "HÉLICE ABÎMÉE",
+  "A prop broke off: ⇧X sets the drone down again with new props": "Une hélice a cassé : ⇧X repose le drone avec des hélices neuves",
+  "A prop chipped: the drone shakes and pulls": "Une hélice s'est abîmée : le drone vibre et tire",
   // (its keys — DS2e —: F, U, ⇧X)
-  "F · U · ⇧X (drone)": "F · U · ⇧X (drone)",
+
   "No drone flown": "Aucun drone piloté",
   // (its pad and its radio — DS3)
   "Drone: stick mode": "Drone : mode des manches",
@@ -52,6 +68,4 @@ export default {
   "Drone set down again: disarmed, a fresh pack": "Drone reposé : désarmé, batterie neuve",
   "Not on the drone: a spacecraft's function": "Pas sur le drone : une fonction de vaisseau",
   "Not on the drone: a jet's function": "Pas sur le drone : une fonction d'avion",
-  "The drone: its flight mode (Angle → Horizon → Acro) · arm · disarm (the throttle low, past its 5 s boot grace) · set down again where it was set down (disarmed, a fresh pack)":
-    "Le drone : son mode de vol (Angle → Horizon → Acro) · armer · désarmer (gaz en bas, passé ses 5 s de démarrage) · le reposer là où il a été posé (désarmé, batterie neuve)",
 };

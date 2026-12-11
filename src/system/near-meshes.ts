@@ -872,6 +872,44 @@ export class NearMeshes {
   }
 
   /**
+   * PLAN-DRONE-SIM-AAA DS4 (the drone's collision set, drone/world-colliders.ts): the resident cells' buildings within `reach` [m] of a
+   * place [°], as solids — per cell its frame's origin (toCell's map) and each leaf met: its edges in that frame, its bottom, its top
+   * over the place (a roof's planes there), heights over the ellipsoid [m]; each leaf once.
+   */
+  solidsNear(
+    lat: number,
+    lon: number,
+    reach: number,
+  ): { origin: { lat: number; lon: number }; leaves: { seg: Float32Array; bottom: number; top: number }[] }[] {
+    const out: { origin: { lat: number; lon: number }; leaves: { seg: Float32Array; bottom: number; top: number }[] }[] = [];
+    const c = cellOf(lat, lon);
+    const n = 2 ** CELL_Z;
+    for (let j = -1; j <= 1; j++)
+      for (let i = -1; i <= 1; i++) {
+        const C = this.residents.get(cellKey((((c.x + i) % n) + n) % n, c.y + j))?.contact;
+        if (!C) continue;
+        const p = toCell(C.origin, lat, lon);
+        const seen = new Set<number>();
+        const leaves: { seg: Float32Array; bottom: number; top: number }[] = [];
+        for (let bi = Math.floor((p.east - reach) / CONTACT_BIN_M); bi <= Math.floor((p.east + reach) / CONTACT_BIN_M); bi++)
+          for (let bj = Math.floor((p.north - reach) / CONTACT_BIN_M); bj <= Math.floor((p.north + reach) / CONTACT_BIN_M); bj++)
+            for (const base of C.bins.get(binKey(bi, bj)) ?? []) {
+              if (seen.has(base)) continue;
+              seen.add(base);
+              if (!inLeaf(C.rec, base, p.east, p.north, reach)) continue;
+              const f = C.rec;
+              leaves.push({
+                seg: f.subarray(base + 12, base + 12 + f[base + 2]! * 4),
+                bottom: f[base]!,
+                top: leafTop(f, base, p.east, p.north),
+              });
+            }
+        if (leaves.length) out.push({ origin: C.origin, leaves });
+      }
+    return out;
+  }
+
+  /**
    * (PLAN-GIS-VIEWER-AAA G5) The building a pixel's leaf names (SurfaceAt's `object` for kind "building": the record's offset from the
    * scene's geomOffset + 1 — scenery-raster.ts nearCellVs): its cell, its rank there, its J8 cell's generation and source; null — the
    * near scene's own buildings (no source identity), a leaf of no resident cell.

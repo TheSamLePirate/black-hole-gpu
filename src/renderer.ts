@@ -272,7 +272,7 @@ import { DETAIL_REACH, localPoint, SCENERY_STORAGE_LIMIT, type SceneryExclusion,
 import { BuildingFar, FAR_BUDGET_BYTES } from "./system/building-far";
 import { StreetFar } from "./system/street-far";
 import { type BuildingTint, NEAR_REGION_BYTES, NearMeshes } from "./system/near-meshes";
-import { setNearBuildingsContact } from "./system/scenery-contact";
+import { setNearBuildingsContact, setNearBuildingsSolids } from "./system/scenery-contact";
 import type { EyeState } from "./system/building-layer";
 import { cellPool, forestPool, meshPool, onStreetCell, streetPool } from "./system/cell-workers";
 import { CELL_CACHE, cellCacheUrl } from "./system/cell-pool";
@@ -11966,6 +11966,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       this.nearMeshes?.dispose();
       this.nearMeshes = null;
       setNearBuildingsContact(null);
+      setNearBuildingsSolids(null);
       this.buildingFar?.setHidden(new Set(), performance.now());
     }
     // (lot 2b: their records' region in the scenery buffer — asked while on, let go off)
@@ -13467,6 +13468,8 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
                 ? this.nearMeshes.contactAt(lat, lon, h, radius, height, step)
                 : { blocked: false, support: Number.NEGATIVE_INFINITY },
             );
+            // (PLAN-DRONE-SIM-AAA DS4: the same buildings as solids, for the drone's collision set)
+            setNearBuildingsSolids((lat, lon, reach) => this.nearMeshes?.solidsNear(lat, lon, reach) ?? []);
           }
           this.nearMeshes.update(this.farEye, box, performance.now());
           this.buildingFar.setHidden(this.nearMeshes.residentKeys(), performance.now());

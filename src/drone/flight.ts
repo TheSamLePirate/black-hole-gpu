@@ -15,8 +15,14 @@
 // at every step each contact point of the frame below that plane is pushed out by a stiff spring and a damper along the plane's
 // normal and held along it by Coulomb friction: a tangential spring to the point where it first touched (it sticks), whose pull
 // is capped at μ·N — past it the point slides and its sticking point follows it. The frame rests on its contact points, takes off when the
-// thrust lifts it, lands on any slope the friction holds. A hard landing is recorded (its speed into the ground); what it
-// breaks is DS4's.
+// thrust lifts it, lands on any slope the friction holds. A hard landing is recorded (its speed into the ground).
+//
+// The world (DS4, §4.5): once a frame the world's local collision set is gathered round the drone (`collect` — drone/
+// world-colliders.ts: trees, buildings, bridge decks — colliders.ts), as far as it may fly before the next; at every step five
+// spheres — the body's and each prop's, round its hub — are tested against that set only. A sphere in a shape is pushed out
+// along the contact's normal by a spring and a damper of the shape's material, held by its friction; a prop's sphere striking
+// faster than its material's damage speed chips the prop (its thrust and torque scaled, its imbalance in the gyro), twice that
+// breaks it off (none). A roof or a deck under it holds it as the ground does. The relaunch puts new props on.
 //
 // Time: steps of the loop's period (8 kHz by default) taken under each frame by an accumulator; at most MAX_FRAME_S of flight
 // per frame (a long frame is not caught up: the time dropped is counted).
@@ -24,8 +30,9 @@
 import type { Vec3 } from "../physics";
 import { cartToGeodetic, geodeticToCart, WGS84_A, WGS84_F } from "../system/ellipsoid";
 import type { Airframe } from "./airframe";
+import { boxHit, type Collider, deepestContact, MATERIALS, type Material, newContact } from "./colliders";
 import { defaultEnv, newSimState, type SimEnv, type SimState, stepDynamics } from "./dynamics";
-import { defaultFcConfig, type FcConfig, FlightController, type Radio } from "./fc/controller";
+import { type FcConfig, FlightController, gameFcConfig, type Radio } from "./fc/controller";
 import { GyroSensor } from "./sensors";
 
 /** The ground's height over the WGS84 ellipsoid [m] at a geodetic latitude and longitude [rad] (null: not known yet). */
@@ -46,6 +53,15 @@ const PROBE_M = 1;
 const SAG_M = 0.002;
 const ZETA = 0.7;
 const MU = 0.6;
+/** a collision's stiffness for a stiffness-1 material [N/m]: a 5″ at 30 m/s into a wall sinks ~3 cm before it rebounds, and at
+ *  1 kHz (the lowest loop) the contact's ω·dt stays under 1 — ESTIMATED (a game's choice: a stiffer wall needs a finer step) */
+export const COLLIDE_K = 5e5;
+/** a touch slower than this into a shape or the ground is not a strike (a prop's rim settling on the ground, a graze) [m/s] */
+export const STRIKE_MIN_MS = 0.5;
+/** a sphere found this deep in a shape at its first step in was not flown into (a step moves it |v|·dt) [m] */
+export const PLACED_DEPTH_M = 0.005;
+/** a chipped prop's health (its blades' share left) — ESTIMATED: one blade's tip gone of two */
+export const PROP_CHIPPED = 0.6;
 
 /** WGS84's normal gravity (Somigliana) at a latitude [rad], with the free-air gradient for the height [m]. */
 export function normalGravity(lat: number, h: number): number {
@@ -53,6 +69,20 @@ export function normalGravity(lat: number, h: number): number {
   // γe 9.7803253359 m/s², k 0.00193185265241, e² 0.00669437999013 (NIMA TR8350.2, WGS84 §4.2)
   const g0 = (9.7803253359 * (1 + 0.00193185265241 * s2)) / Math.sqrt(1 - 0.00669437999013 * s2);
   return g0 - 3.086e-6 * h;
+}
+
+/** The body → local rotation matrix (row-major) of a unit quaternion (w, x, y, z). */
+function rotation(q: ArrayLike<number>, R: Float64Array): void {
+  const [w, x, y, z] = [q[0]!, q[1]!, q[2]!, q[3]!];
+  R[0] = 1 - 2 * (y * y + z * z);
+  R[1] = 2 * (x * y - w * z);
+  R[2] = 2 * (x * z + w * y);
+  R[3] = 2 * (x * y + w * z);
+  R[4] = 1 - 2 * (x * x + z * z);
+  R[5] = 2 * (y * z - w * x);
+  R[6] = 2 * (x * z - w * y);
+  R[7] = 2 * (y * z + w * x);
+  R[8] = 1 - 2 * (x * x + y * y);
 }
 
 /** The local frame: its origin (ECEF) and the east, north, up axes as ECEF vectors. */
@@ -155,10 +185,52 @@ interface GroundPlane {
   known: boolean;
 }
 
-/** The contact points of an airframe (body FLU [m]): under each rotor's hub and under the centre. */
+/** The collision spheres of an airframe (body FLU [m]): the body's at the centre (prop −1), then each prop's round its hub. */
+export function collisionSpheres(af: Airframe): { c: Vec3; r: number; prop: number }[] {
+  const pr = af.prop.diameter / 2;
+  // (the body: the stack and the camera within the props' ring — the frame's own half-diagonal less a prop, at least 4 cm)
+  const body = Math.max(0.04, af.radius - 2 * pr);
+  return [{ c: [0, 0, 0], r: body, prop: -1 }, ...af.rotors.map((r, i) => ({ c: [r.x, r.y, r.z] as Vec3, r: pr, prop: i }))];
+}
+
+/** What struck: its material, its speed into it [m/s], the prop that took it (−1: the body), what it did to that prop. */
+export interface Hit {
+  mat: Material;
+  speed: number;
+  prop: number;
+  result: "none" | "chipped" | "broken";
+}
+
+/** the top of the drone above its centre (the pack strapped on: what it lies on upside down) [m] — ESTIMATED for a 5″ (« à établir »:
+ *  the 3D model), DS4; the families' own with DS8 */
+export const FRAME_ABOVE_M = 0.045;
+
+/** The contact points of an airframe (body FLU [m]): under each rotor's hub and under the centre — its feet —, then its top (DS4),
+ *  then a place for each prop's rim (its lowest point, set at each step: `rimPoints`). */
 export function contactPoints(af: Airframe): Vec3[] {
   const below = af.frameBelow;
-  return [...af.rotors.map((r): Vec3 => [r.x, r.y, -below]), [0, 0, -below]];
+  return [
+    ...af.rotors.map((r): Vec3 => [r.x, r.y, -below]),
+    [0, 0, -below],
+    [0, 0, FRAME_ABOVE_M],
+    ...af.rotors.map((r): Vec3 => [r.x, r.y, r.z]),
+  ];
+}
+
+/** Each prop's rim point nearest the ground (body frame), its disc's (radius rp, in the body's x–y plane at its hub) lowest along
+ *  `down` (the ground's normal, downwards, in the body frame): the hub itself when the disc lies flat. Written into `pts` from `at`. */
+export function rimPoints(af: Airframe, down: ArrayLike<number>, pts: Vec3[], at: number): void {
+  const rp = af.prop.diameter / 2;
+  const L = Math.hypot(down[0]!, down[1]!);
+  const ux = L > 1e-3 ? down[0]! / L : 0,
+    uy = L > 1e-3 ? down[1]! / L : 0;
+  for (let i = 0; i < af.rotors.length; i++) {
+    const r = af.rotors[i]!;
+    const p = pts[at + i]!;
+    p[0] = r.x + rp * ux;
+    p[1] = r.y + rp * uy;
+    p[2] = r.z;
+  }
 }
 
 export interface FlightEvents {
@@ -185,6 +257,27 @@ export class DroneFlight {
   readonly events: FlightEvents = { impact: 0, dropped: 0 };
   /** where the last placement put it (the restart's place) */
   home: Placement;
+  /** what it may touch this frame besides the ground (DS4), local frame — the last `collect`'s */
+  colliders: readonly Collider[] = [];
+  /** the world's collision set round the drone for a frame, as far as `reach` [m] (null: the ground only) */
+  collect: ((f: DroneFlight, reach: number) => readonly Collider[]) | null = null;
+  /** its strikes since its placing: how many, the last, the props chipped and broken by them */
+  readonly hits: {
+    count: number;
+    last: Hit | null;
+    chipped: number;
+    broken: number;
+    byMat: Record<Material, number>;
+    /** the strikes on a shape's underside (its normal downwards: an intrados, a ceiling) */
+    ceiling: number;
+  } = {
+    count: 0,
+    last: null,
+    chipped: 0,
+    broken: 0,
+    byMat: { concrete: 0, wood: 0, foliage: 0, ground: 0 },
+    ceiling: 0,
+  };
 
   private readonly probe: GroundProbe;
   private readonly contacts: Vec3[];
@@ -192,12 +285,17 @@ export class DroneFlight {
   private readonly stick: (Float64Array | null)[];
   private readonly k: number;
   private readonly c: number;
+  private readonly spheres: { c: Vec3; r: number; prop: number }[];
+  /** each sphere in a shape at the last step (a strike is its first step in) */
+  private readonly inside: boolean[];
+  private readonly hit = newContact();
+  private readonly down = new Float64Array(3);
   private acc = 0;
   private readonly fW = new Float64Array(3);
   private readonly tB = new Float64Array(3);
   private readonly R = new Float64Array(9);
 
-  constructor(af: Airframe, probe: GroundProbe, place: Placement, config: FcConfig = defaultFcConfig()) {
+  constructor(af: Airframe, probe: GroundProbe, place: Placement, config: FcConfig = gameFcConfig()) {
     this.af = af;
     this.probe = probe;
     this.fc = new FlightController(config);
@@ -209,9 +307,13 @@ export class DroneFlight {
     this.dt = config.looptimeUs * 1e-6;
     this.contacts = contactPoints(af);
     this.stick = this.contacts.map(() => null);
+    this.spheres = collisionSpheres(af);
+    this.inside = this.spheres.map(() => false);
     const w = af.mass * 9.81;
-    this.k = w / SAG_M / this.contacts.length;
-    this.c = 2 * ZETA * Math.sqrt((this.k * af.mass) / this.contacts.length);
+    // (the stiffness set on its feet: the weight shared by them, sunk by SAG_M — its top and its rims as stiff)
+    const feet = af.rotors.length + 1;
+    this.k = w / SAG_M / feet;
+    this.c = 2 * ZETA * Math.sqrt((this.k * af.mass) / feet);
     this.home = place;
     this.anchor = anchorAt(place.lat, place.lon, 0);
     this.place(place);
@@ -232,6 +334,15 @@ export class DroneFlight {
     s.w.fill(0);
     s.rotor.fill(0);
     s.reversed = false;
+    // (new props: a relaunch is a fresh drone)
+    s.propHealth.fill(1);
+    this.inside.fill(false);
+    this.hits.count = 0;
+    this.hits.last = null;
+    this.hits.chipped = 0;
+    this.hits.broken = 0;
+    this.hits.ceiling = 0;
+    for (const k of Object.keys(this.hits.byMat) as Material[]) this.hits.byMat[k] = 0;
     // (its motors stopped: the controller's last command to them too — a drone parked kept it, read as motors commanded while
     // disarmed until its next loop: drone-explore's deep path, 10 Dec 2026)
     this.fc.duty.fill(0);
@@ -278,6 +389,13 @@ export class DroneFlight {
       fdt = MAX_FRAME_S;
     }
     this.refreshGround();
+    // (the world's set: as far as it may fly in this frame, its size and a metre's margin)
+    if (this.collect) {
+      const s0 = this.state;
+      const reach = this.af.radius + Math.hypot(s0.v[0]!, s0.v[1]!, s0.v[2]!) * fdt + 1;
+      // (only the shapes whose box comes within reach: tested at every step, a wider set costs each one — DS4's budget)
+      this.colliders = this.collect(this, reach).filter((c) => boxHit(c.box, s0.p[0]!, s0.p[1]!, s0.p[2]!, reach));
+    }
     this.acc += fdt;
     let n = 0;
     while (this.acc >= this.dt - 1e-12) {
@@ -296,7 +414,102 @@ export class DroneFlight {
     const duty = this.fc.loop(s, radio, this.sensor.sample(s, this.dt));
     s.reversed = this.fc.arming.crashFlip;
     this.contact();
+    this.collide();
     stepDynamics(this.af, s, duty, this.env, this.dt);
+  }
+
+  /** Each sphere against the frame's collision set: pushed out, held by friction, a strike's damage (added to the ground's). */
+  private collide(): void {
+    const list = this.colliders;
+    if (!list.length) return;
+    const s = this.state;
+    // (the attitude's matrix: contact()'s, this same step's)
+    const R = this.R;
+    const K = this.hit;
+    const m = this.af.mass;
+    // ω in the local frame
+    const w0 = R[0]! * s.w[0]! + R[1]! * s.w[1]! + R[2]! * s.w[2]!;
+    const w1 = R[3]! * s.w[0]! + R[4]! * s.w[1]! + R[5]! * s.w[2]!;
+    const w2 = R[6]! * s.w[0]! + R[7]! * s.w[1]! + R[8]! * s.w[2]!;
+    for (let i = 0; i < this.spheres.length; i++) {
+      const S = this.spheres[i]!;
+      const c = S.c;
+      const ox = R[0]! * c[0] + R[1]! * c[1] + R[2]! * c[2];
+      const oy = R[3]! * c[0] + R[4]! * c[1] + R[5]! * c[2];
+      const oz = R[6]! * c[0] + R[7]! * c[1] + R[8]! * c[2];
+      if (!deepestContact(list, s.p[0]! + ox, s.p[1]! + oy, s.p[2]! + oz, S.r, K)) {
+        this.inside[i] = false;
+        continue;
+      }
+      const M = MATERIALS[K.mat];
+      // the contact's point on the sphere, from the centre of mass, and its velocity v + ω × a
+      const ax = ox - K.nx * S.r;
+      const ay = oy - K.ny * S.r;
+      const az = oz - K.nz * S.r;
+      const vx = s.v[0]! + (w1 * az - w2 * ay);
+      const vy = s.v[1]! + (w2 * ax - w0 * az);
+      const vz = s.v[2]! + (w0 * ay - w1 * ax);
+      const vn = vx * K.nx + vy * K.ny + vz * K.nz;
+      if (!this.inside[i]) {
+        // (deeper at its first step in than a step's flight could take it: not flown into — set down, parked or taken back against
+        // the shape, or the shape come in round it —: put out of it, no push, no strike; drone-explore's deep path, 10 Dec 2026: taken
+        // back against the wall it had struck, the wall's spring threw it 1.5 m)
+        if (K.depth > PLACED_DEPTH_M + 2 * Math.abs(vn) * this.dt) {
+          s.p[0] = s.p[0]! + K.nx * K.depth;
+          s.p[1] = s.p[1]! + K.ny * K.depth;
+          s.p[2] = s.p[2]! + K.nz * K.depth;
+          continue;
+        }
+        this.inside[i] = true;
+        this.strike(S.prop, K.mat, -vn, K.nz < -0.7);
+      }
+      // (a roof or a deck under it: the ground there)
+      if (K.nz > 0.7) this.onGround = true;
+      const k = COLLIDE_K * M.stiffness;
+      const cd = 2 * M.zeta * Math.sqrt(k * m);
+      let fn = k * K.depth - cd * vn;
+      if (fn < 0) fn = 0;
+      // Coulomb's friction against the sliding, its viscous part below it (no sticking point: a wall is not stood on)
+      const tx = vx - vn * K.nx;
+      const ty = vy - vn * K.ny;
+      const tz = vz - vn * K.nz;
+      const vt = Math.hypot(tx, ty, tz);
+      const ft = vt > 1e-9 ? Math.min(M.mu * fn, cd * vt) / vt : 0;
+      const Fx = fn * K.nx - ft * tx;
+      const Fy = fn * K.ny - ft * ty;
+      const Fz = fn * K.nz - ft * tz;
+      this.fW[0]! += Fx;
+      this.fW[1]! += Fy;
+      this.fW[2]! += Fz;
+      const Tx = ay * Fz - az * Fy;
+      const Ty = az * Fx - ax * Fz;
+      const Tz = ax * Fy - ay * Fx;
+      this.tB[0]! += R[0]! * Tx + R[3]! * Ty + R[6]! * Tz;
+      this.tB[1]! += R[1]! * Tx + R[4]! * Ty + R[7]! * Tz;
+      this.tB[2]! += R[2]! * Tx + R[5]! * Ty + R[8]! * Tz;
+    }
+  }
+
+  /** A sphere's first step into a shape: counted; a prop struck faster than its material's damage speed chipped, twice that broken. */
+  private strike(prop: number, mat: Material, speed: number, ceiling = false): void {
+    if (!(speed >= STRIKE_MIN_MS)) return;
+    if (ceiling) this.hits.ceiling++;
+    let result: Hit["result"] = "none";
+    if (prop >= 0) {
+      const H = this.state.propHealth;
+      const dm = MATERIALS[mat].damageMs;
+      const was = H[prop]!;
+      if (speed > 2 * dm) H[prop] = 0;
+      else if (speed > dm) H[prop] = Math.min(was, PROP_CHIPPED);
+      if (H[prop]! < was) {
+        result = H[prop] === 0 ? "broken" : "chipped";
+        if (result === "broken") this.hits.broken++;
+        else this.hits.chipped++;
+      }
+    }
+    this.hits.count++;
+    this.hits.byMat[mat]++;
+    this.hits.last = { mat, speed, prop, result };
   }
 
   /** The ground's push at each contact point below the plane: spring, damper, friction. */
@@ -305,24 +518,23 @@ export class DroneFlight {
     this.fW.fill(0);
     this.tB.fill(0);
     this.onGround = false;
+    // (the attitude's matrix, for collide() too — even without a ground known)
+    const R = this.R;
+    rotation(s.q, R);
     const G = this.ground;
     if (!G.known) return;
-    const R = this.R;
-    const [w, x, y, z] = [s.q[0]!, s.q[1]!, s.q[2]!, s.q[3]!];
-    R[0] = 1 - 2 * (y * y + z * z);
-    R[1] = 2 * (x * y - w * z);
-    R[2] = 2 * (x * z + w * y);
-    R[3] = 2 * (x * y + w * z);
-    R[4] = 1 - 2 * (x * x + z * z);
-    R[5] = 2 * (y * z - w * x);
-    R[6] = 2 * (x * z - w * y);
-    R[7] = 2 * (y * z + w * x);
-    R[8] = 1 - 2 * (x * x + y * y);
     // the plane's unit normal
     const nl = Math.hypot(G.gx, G.gy, 1);
     const nx = -G.gx / nl;
     const ny = -G.gy / nl;
     const nz = 1 / nl;
+    // (DS4: each prop's rim point nearest the ground this step — the ground's normal, downwards, in the body frame)
+    const rim0 = this.af.rotors.length + 2;
+    const down = this.down;
+    down[0] = -(R[0]! * nx + R[3]! * ny + R[6]! * nz);
+    down[1] = -(R[1]! * nx + R[4]! * ny + R[7]! * nz);
+    down[2] = -(R[2]! * nx + R[5]! * ny + R[8]! * nz);
+    rimPoints(this.af, down, this.contacts, rim0);
     for (let ci = 0; ci < this.contacts.length; ci++) {
       const c = this.contacts[ci]!;
       // the point's offset in the local frame, and its velocity v + ω × r (ω in body: rotated)
@@ -350,6 +562,8 @@ export class DroneFlight {
       const vz = s.v[2]! + R[6]! * cx + R[7]! * cy + R[8]! * cz;
       const vn = vx * nx + vy * ny + vz * nz;
       if (-vn > this.events.impact) this.events.impact = -vn;
+      // (a prop's rim striking the ground: as a wall would chip or break it — its first step on it)
+      if (ci >= rim0 && !this.stick[ci]) this.strike(ci - rim0, "ground", -vn);
       let fn = this.k * depth - this.c * vn;
       if (fn < 0) fn = 0;
       // friction: the tangential spring and damper to the sticking point, capped at μ·N (then it slides)
@@ -412,6 +626,8 @@ export class DroneFlight {
     s.v.set(v);
     this.anchor = next;
     this.stick.fill(null);
+    // (the set was in the old frame: gathered again at the next frame)
+    this.colliders = [];
     this.env.g = normalGravity(next.lat, next.h + s.p[2]!);
     this.refreshGround();
   }

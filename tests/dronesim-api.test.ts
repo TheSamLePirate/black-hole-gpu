@@ -144,6 +144,10 @@ describe("__bh.drone and TARS's drone tool (DS2f)", () => {
     expect(s.lon).toBeCloseTo(EDWARDS.lon, 2);
     expect(s.h).toBeCloseTo(GROUND_M, 0);
     expect([d.arm(true), d.mode("acro"), d.relaunch()]).toEqual(["No drone flown", "No drone flown", "No drone flown"]);
+    // (its turtle too, even asked for the place its switch is already in: the parked drone's switch untouched)
+    const sw = run.c.droneRun?.radio.switches.crashflip;
+    expect([d.turtle(), d.turtle(true), d.turtle(false)]).toEqual(["No drone flown", "No drone flown", "No drone flown"]);
+    expect(run.c.droneRun?.radio.switches.crashflip).toBe(sw);
   });
 
   test("the tool names the flown drone, not the GIS's replayed one — and has no stick", () => {

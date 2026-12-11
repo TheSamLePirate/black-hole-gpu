@@ -54,6 +54,18 @@ export function defaultFcConfig(): FcConfig {
   };
 }
 
+/** The crash flip's rate limit the game flies with [×10 °/s] — Betaflight's own value in its race-pro build (mixer_init.c,
+ *  USE_RACE_PRO; 0, its attenuators off, elsewhere). A key is a stick held full: at 0 a held stick spins the drone over and
+ *  over (11 000 °/s, DS4's probe), at 30 its power fades as it turns past 150 °/s and is cut once it is over. */
+export const GAME_CRASHFLIP_RATE = 30;
+
+/** The flight controller the game flies: Betaflight's defaults, its crash flip's attenuators on (GAME_CRASHFLIP_RATE). */
+export function gameFcConfig(): FcConfig {
+  const c = defaultFcConfig();
+  c.mixer.crashflipRate = GAME_CRASHFLIP_RATE;
+  return c;
+}
+
 /** The pilot's radio: four sticks normalised [-1, 1] (roll right, pitch forward, yaw right, throttle up +), the switches, the
  *  link. */
 export interface Radio {

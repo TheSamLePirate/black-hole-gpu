@@ -187,6 +187,29 @@ export class SceneryContact {
     }
     return { vertices: new Float32Array(lines), trees, buildings, truncated: lines.length >= maxSegments * 6 };
   }
+  /** This scenery's east-north-up frame (ECEF origin and axes): its local metres' (PLAN-DRONE-SIM-AAA DS4). */
+  get enu() {
+    return this.frame;
+  }
+  /**
+   * PLAN-DRONE-SIM-AAA DS4 (the drone's local collision set, drone/world-colliders.ts): the solids within `reach` [m] of q (ECEF) in
+   * this scenery's frame — the trees whose trunk or crown reaches it, and each building's or deck's leaf: its edges (x0 y0 x1 y1),
+   * its bottom and its top over q (a roof's planes there; a deck's slice its drawn plane, its intrados that less its thickness).
+   */
+  solidsNear(
+    q: Vec3,
+    reach: number,
+  ): { trees: ReturnType<typeof forestTreesNear>; leaves: { seg: Float32Array; bottom: number; top: number }[] } {
+    const p = this.local(q);
+    const f = this.f;
+    const leaves: { seg: Float32Array; bottom: number; top: number }[] = [];
+    this.visit(p, reach, false, (b) => {
+      const top = this.topAt(b, p[0], p[1]);
+      const bottom = f[b + 11] === DECK_PLANE ? top - f[b + 12 + f[b + 2]! * 4 + 3]! : f[b]!;
+      leaves.push({ seg: f.subarray(b + 12, b + 12 + f[b + 2]! * 4), bottom, top });
+    });
+    return { trees: this.trees(p, reach), leaves };
+  }
   /** Capsule occupancy and highest reachable support: preserves polygon holes and bridge undersides. */
   at(q: Vec3, radius = 0.3, height = 1.8, step = 0.25) {
     const own = this.atScene(q, radius, height, step);
@@ -245,6 +268,19 @@ let nearBuildings: NearBuildings | null = null;
 export function setNearBuildingsContact(f: NearBuildings | null) {
   nearBuildings = f;
 }
+
+/** PLAN-DRONE-SIM-AAA DS4: the mesh cells' buildings near a place [°] as solids (near-meshes.ts solidsNear): each cell's frame
+ *  (its origin, building-cells.ts toCell's map) and its leaves — edges in that frame [m], bottom and top over the ellipsoid [m] */
+export type NearSolids = (
+  lat: number,
+  lon: number,
+  reach: number,
+) => { origin: { lat: number; lon: number }; leaves: { seg: Float32Array; bottom: number; top: number }[] }[];
+let nearSolids: NearSolids | null = null;
+export function setNearBuildingsSolids(f: NearSolids | null) {
+  nearSolids = f;
+}
+export const nearBuildingsSolids = () => nearSolids;
 
 /** The scenery the game stands in now (main.ts sets it: the Earth's near the camera, when drawn), for what is not
  *  the walker's — a tripod's stand. */

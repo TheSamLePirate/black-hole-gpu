@@ -5,7 +5,7 @@
 import { describe, expect, test } from "bun:test";
 import { addBodyDrag, addRotorDrag } from "../src/drone/aero";
 import { type Airframe, airframeProblems, quadX } from "../src/drone/airframe";
-import { freshBattery, stepBattery, terminalVoltage } from "../src/drone/battery";
+import { cellOcv, freshBattery, SOC_DEAD, stepBattery, terminalVoltage } from "../src/drone/battery";
 import {
   angularMomentumWorld,
   defaultEnv,
@@ -164,11 +164,24 @@ describe("battery", () => {
     expect(s.voltage).toBeGreaterThan(loaded + 60 * b.r0);
     expect(terminalVoltage(b, s, 0)).toBeCloseTo(s.voltage, 10);
   });
-  test("empty is empty: the state of charge stays in [0, 1], the voltage ≥ 0", () => {
+  test("its state says the current drawn; a pack without a polarisation branch (c1 = 0) sags by r1 at once", () => {
+    const s = freshBattery(b);
+    stepBattery(b, s, 42, 0.001);
+    expect(s.current).toBe(42);
+    const flat = { ...b, c1: 0 };
+    const f = freshBattery(flat);
+    stepBattery(flat, f, 50, 0.001);
+    expect(f.vRc).toBeCloseTo(50 * b.r1, 12);
+  });
+  test("empty is empty: past 0 % the voltage collapses to nothing by −SOC_DEAD, where the charge stops; the voltage ≥ 0", () => {
     const s = freshBattery(b, 0.01);
     for (let t = 0; t < 100; t += 0.01) stepBattery(b, s, 200, 0.01);
-    expect(s.soc).toBe(0);
-    expect(s.voltage).toBeGreaterThanOrEqual(0);
+    expect(s.soc).toBe(-SOC_DEAD);
+    expect(s.voltage).toBe(0);
+    // (half way into the collapse: half the empty cell's voltage, rested)
+    expect(cellOcv(b, -SOC_DEAD / 2)).toBeCloseTo(b.ocv[0]! / 2, 9);
+    // (the witness of 10 Dec 2026: before, an « empty » pack held its last 3.0 V a cell for ever)
+    expect(cellOcv(b, -SOC_DEAD)).toBe(0);
   });
 });
 

@@ -8,7 +8,7 @@
 //     mode 4  left: throttle · roll    right: pitch · yaw
 //   the throttle: the right trigger (released 0, pressed full: the pad's springs centre its sticks) — or, as a radio's, the
 //   throttle's stick (down 0, up full: its spring holds it at half);
-//   A  arm · disarm (U)    X  the flight mode (F)    Y  relaunch (⇧X)
+//   A  arm · disarm (U)    X  the flight mode (F)    Y  relaunch (⇧X)    B  the turtle (G — DS4)
 // No dead zone beyond the pad's drift (5 %), no curve: Betaflight's rates shape the sticks.
 
 /** the stick mode (a radio's: which stick does what) */
@@ -23,7 +23,7 @@ export interface DronePadOut {
   /** the throttle 0…1, absolute */
   throttle: number;
   /** the buttons newly pressed */
-  pressed: ("arm" | "mode" | "relaunch")[];
+  pressed: DroneAction[];
 }
 
 /** a pad's drift taken out (its sticks' rest wanders a few %) */
@@ -39,7 +39,10 @@ const LAYOUT: Record<StickMode, Record<"pitch" | "roll" | "yaw" | "throttle", [0
   4: { throttle: [0, 1], roll: [0, 0], pitch: [1, 1], yaw: [1, 0] },
 };
 
-const BUTTON: Record<number, "arm" | "mode" | "relaunch"> = { 0: "arm", 2: "mode", 3: "relaunch" };
+/** the drone's own actions (its keys', its pad's, __bh.drone's and TARS's — controller/droneflight.ts droneSystem) */
+export type DroneAction = "arm" | "mode" | "relaunch" | "turtle";
+
+const BUTTON: Record<number, DroneAction> = { 0: "arm", 1: "turtle", 2: "mode", 3: "relaunch" };
 
 export class DronePad {
   private before: boolean[] = [];

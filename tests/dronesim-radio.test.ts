@@ -294,6 +294,42 @@ describe("the pad flies the drone (DS3)", () => {
   });
 });
 
+describe("the pad's right stick on the drone (DS-S20, 11 Dec 2026)", () => {
+  /** an Xbox pad's frame (gamepad.ts PadState): its right stick pushed forward */
+  const frame = (ry: number) => ({
+    move: [0, 0, 0, 0] as [number, number, number, number],
+    look: [0, -ry] as [number, number],
+    zoom: 0,
+    fast: false,
+    actions: [],
+    active: true,
+    id: "Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)",
+    held: Array(17).fill(false),
+    axes: [0, 0, 0, ry],
+    values: Array(17).fill(0),
+  });
+  test("its pitch and roll only, never the pilot's look (the chase view turned to the sky, drone-pad); witness — free, it turns the view", () => {
+    setGroundRelief("earth", () => 702);
+    const g = ourGroundPose("earth", 34.905, -117.884, 0);
+    const run = flight({ ...g, landed: g.landed }, false, "f35");
+    run.c.onJetStart = () => {};
+    run.fly(0.2);
+    droneApi(run.c).fly();
+    run.fly(0.1);
+    const s = run.c.s;
+    const look0 = [s.shipLookYaw, s.shipLookPitch];
+    run.c.padFrame = frame(-0.8) as never;
+    for (let i = 0; i < 30; i++) run.c.update(1 / 60, 0);
+    expect(run.c.dronePadOut?.pitch).toBeGreaterThan(0.7);
+    expect([s.shipLookYaw, s.shipLookPitch]).toEqual(look0);
+    // (the witness: the drone's pad off — its view set free, the pad the camera's — the same stick turns the look)
+    s.shipMount = "free";
+    for (let i = 0; i < 30; i++) run.c.update(1 / 60, 0);
+    expect(run.c.dronePadOut).toBe(null);
+    expect([s.shipLookYaw, s.shipLookPitch]).not.toEqual(look0);
+  });
+});
+
 describe("the radios the page reads (input/radios.ts)", () => {
   const pad = (id: string, axes: number[]) =>
     ({ id, mapping: "", axes, buttons: [] as GamepadButton[], connected: true, index: 0, timestamp: 0 }) as unknown as Gamepad;

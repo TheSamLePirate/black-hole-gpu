@@ -768,7 +768,10 @@ const DRONE_DOMAIN: Domain = {
     "the flown drone in the game (PLAN-DRONE-SIM-AAA DS2f): controller/droneflight.ts — taken, parked, taken back, armed, its " +
     "modes, relaunched, its OSD's and lens's answers —, drone/api.ts — __bh.drone and TARS's tool —, ⌫'s part (release.ts); " +
     "DS3: its radio (input/radio.ts — the preset, the channels read, the switch ranges —, radio-cal.ts — the calibration wizard —, " +
-    "radios.ts — the radio found, its profile kept), its game pad (input/dronepad.ts) and droneStep's merging of them",
+    "radios.ts — the radio found, its profile kept), its game pad (input/dronepad.ts) and droneStep's merging of them; DS4: its " +
+    "collisions (drone/colliders.ts — a sphere against prisms, trunks, crowns —, drone/flight.ts collide, strike, rimPoints — the " +
+    "response, the props' damage, the ground under its back —, drone/world-colliders.ts — the game's solids in its frame), the pack " +
+    "past empty (battery.ts), the turtle and the solids on __bh.drone",
   threshold: 0.9,
   verify: [
     ["bun", "test", "tests/verify/drone-explore.test.ts", "-t", "DSIM-1"],
@@ -776,6 +779,16 @@ const DRONE_DOMAIN: Domain = {
     ["bun", "test", "tests/dronesim-game.test.ts", "tests/dronesim-api.test.ts"],
     // (DS3: the radio, its wizard, the pad — their unit witnesses, the radio flying the real controller)
     ["bun", "test", "tests/dronesim-radio.test.ts"],
+    // (DS4: the shapes, the response, the world, the damage in the game)
+    [
+      "bun",
+      "test",
+      "tests/dronesim-colliders.test.ts",
+      "tests/dronesim-collide.test.ts",
+      "tests/dronesim-world.test.ts",
+      "tests/dronesim-damage.test.ts",
+      "tests/dronesim-core.test.ts",
+    ],
   ],
   equivalent: {
     "droneStart:this.pilot.throttle = 0":
@@ -799,6 +812,11 @@ const DRONE_DOMAIN: Domain = {
     "RadioCalibration.next:m.by > 0": "m.by is ±0.5 at least (moved()): never 0, so > and >= agree",
     "DronePad.step:(buttons[Number(i)] ?? 0) > 0.5": "A, X and Y are digital (0 or 1 in the standard mapping): never exactly 0.5",
     "DronePad.step:b > 0.5": "A, X and Y are digital (0 or 1 in the standard mapping): never exactly 0.5",
+    // (DS4)
+    "DroneFlight.collide:!list.length":
+      "the empty set's early return only skips the loop, whose spheres all find nothing: away from every shape their « inside » " +
+      "was reset at their first step out; one still in a shape that left the set rests against it, its speed into it under " +
+      "STRIKE_MIN_MS — resetting it then strikes nothing (tests/dronesim-collide.test.ts: thrown again after the set emptied)",
   },
   mutants: (read) => [
     ...[
@@ -830,6 +848,23 @@ const DRONE_DOMAIN: Domain = {
     ...["find", "read", "save", "forget"].flatMap((f) => stepMutants(read, "src/input/radios.ts", `RadioControls.${f}`)),
     ...stepMutants(read, "src/input/radios.ts", "storedRadios"),
     ...stepMutants(read, "src/drone/api.ts", "radio"),
+    // (DS4: the collisions, the props, the pack past empty, the turtle and the solids. The shapes' comparisons are all against
+    // continuous measures — distances, depths, heights, a point's side of an edge —: no strictness flips, a flip changes only an
+    // exact tie (the oracle of tests/dronesim-colliders.test.ts judges every contact, ties left out). The same for the response's
+    // depth, normal, force and speed bounds, the rims' tilt, the pack's charge and time constant, a deck's 2 m: not `prop >= 0`)
+    ...["sphereContact", "vertical", "deepestContact", "prism", "frameMap"].flatMap((f) =>
+      stepMutants(read, "src/drone/colliders.ts", f, { flips: false }),
+    ),
+    ...["DroneFlight.collide", "DroneFlight.strike", "rimPoints", "collisionSpheres"].flatMap((f) =>
+      stepMutants(read, "src/drone/flight.ts", f, { continuous: /depth|K\.nz|fn < 0|vt > |speed|L > / }),
+    ),
+    ...stepMutants(read, "src/drone/world-colliders.ts", "worldColliders"),
+    ...["cellOcv", "stepBattery"].flatMap((f) => stepMutants(read, "src/drone/battery.ts", f, { continuous: /soc|tau/ })),
+    ...stepMutants(read, "src/drone/api.ts", "turtle"),
+    ...stepMutants(read, "src/drone/api.ts", "solids", { continuous: /F\.ground\.h/ }),
+    ...stepMutants(read, "src/drone/fc/controller.ts", "gameFcConfig"),
+    // (DS-S20: the pad's right stick the drone's, never the look)
+    ...stepMutants(read, "src/controller/lens.ts", "advanceMethod").filter((m) => /look = undefined/.test(m.before)),
     ...stepMutants(read, "src/controller/droneflight.ts", "droneStep").filter((m) =>
       /dronePadOut|RR\b|RR\.|padThr|radioOwns|\bD\./.test(m.before),
     ),

@@ -99,7 +99,9 @@ gaz autour de 60 %, il file à 30 m/s au ras du sol (l'e2e `drone-radio` le vole
 
 **À la manette de jeu.** Mode 2 par défaut : manche gauche gaz (vertical) et lacet, manche droit tangage et roulis. Les gaz sont
 la **gâchette droite** par défaut (relâchée : 0, enfoncée : plein gaz), ou le manche des gaz (en bas 0, en haut plein gaz ; le
-ressort le tient à moitié) : réglage « Drone : gaz à la manette ». **A** arme ou désarme, **X** change de mode, **Y** relance.
+ressort le tient à moitié) : réglage « Drone : gaz à la manette ». **A** arme ou désarme, **X** change de mode, **Y** relance,
+**B** la tortue. Une manette Xbox convient telle quelle ; c'est l'entrée de référence de l'essai de Sam (DS-S20), volée par l'e2e
+`drone-pad`. Le manche droit pilote le drone ; il ne tourne jamais le regard (la vue reste derrière le drone).
 
 **Par `__bh`.**
 
@@ -115,6 +117,52 @@ lit roulis 0, gaz 0, désarmé (`read`).
 - Chercher le mode 1–4 dans le jeu pour une radio : il est sur la radio.
 - Armer gaz levés : Betaflight refuse (`THROTTLE`).
 - Lâcher le tangage en Acro : le drone garde son assiette et continue de piquer.
+
+## Leçon 2 — Les chocs, les hélices, la tortue
+
+**But.** Savoir ce que le drone touche, ce qu'un choc lui fait, et le remettre à l'endroit sans le relancer.
+
+**À comprendre.**
+
+- Le drone heurte ce que le jeu dessine près du sol : les troncs et les houppiers des arbres, les bâtiments (leurs murs, leurs
+  toits), les tabliers des ponts — les mêmes formes que celles où marche l'astronaute. Il passe sous un pont ; il se pose sur un
+  toit comme sur le sol.
+- Un choc d'une hélice au-delà d'une vitesse **l'abîme** (sa poussée réduite, le drone vibre et tire) ; au double, il la
+  **casse** (plus de poussée de ce côté). Les seuils (estimés) : 4 m/s contre un mur, un tronc ou le sol, 2 m/s dans le feuillage.
+  L'OSD l'écrit (« HÉLICE ABÎMÉE », « HÉLICE CASSÉE » qui clignote) et le pilote est prévenu une fois.
+- À l'envers, il repose sur son dos. Comme Betaflight, il refuse de s'armer ainsi (`ANGLE`), sauf en **tortue** : les moteurs
+  tournent à l'envers et le manche de roulis ou de tangage fait basculer le drone sur un côté.
+- Une batterie **vide** ne le porte plus : un dernier sursaut, puis il redescend. Rien ne le pose de force.
+
+**Au clavier.**
+
+1. Après un choc, à l'envers : **G** (la tortue), puis **U** (armer).
+2. Tenir **E** (roulis à droite ; à gauche, la touche à sa gauche : A sur AZERTY, Q sur QWERTY) : il bascule et retombe sur ses pieds.
+3. **G** de nouveau : la tortue s'arrête, il est désarmé ; **U** pour repartir.
+4. Hélices cassées : **⇧X** le repose là où il a été posé, avec des hélices neuves.
+
+À la manette : **B** la tortue. À la radio : son interrupteur AUX3.
+
+**Par `__bh`.**
+
+```js
+__bh.drone.solids(30);    // les arbres, bâtiments et tabliers à 30 m, le plus proche d'abord
+__bh.drone.state().props; // la santé de chaque hélice : 1 neuve, moins abîmée, 0 cassée
+__bh.drone.state().hits;  // ses chocs : combien, le dernier (matière, vitesse, hélice), hélices abîmées et cassées
+__bh.drone.turtle(true);  // la tortue (la touche G)
+```
+
+**Réussi quand.** Après la tortue, `state().rollDeg` est proche de 0 et `onGround` vrai ; après ⇧X, `props` vaut `[1, 1, 1, 1]`.
+
+**Erreurs.**
+
+- Croire qu'il faut doser la tortue au clavier : une touche est un manche tenu à fond, et le jeu règle la tortue comme l'édition
+  « race pro » de Betaflight (`crashflip_rate` 30, `GAME_CRASHFLIP_RATE`) — sa puissance baisse à mesure qu'il tourne et se coupe
+  une fois à l'endroit. Tenir E jusqu'à ce qu'il soit retombé sur ses pieds suffit. Avec l'autre défaut de Betaflight
+  (`crashflip_rate` 0, ses atténuateurs coupés), un manche tenu le faisait tourner sans fin (jusqu'à 11 000 °/s), décoller et
+  casser ses hélices au sol.
+- Lever la tortue alors qu'il est armé : il faut désarmer puis réarmer (Betaflight ne bascule qu'à l'armement).
+- Compter sur la tortue avec deux hélices cassées du même côté : elle a besoin d'hélices pour pousser.
 
 ---
 
@@ -167,8 +215,10 @@ comme dans Betaflight. La relance vide l'image gardée des interrupteurs (`Armin
   sur [−1, 1].
 - **La manette de jeu** (DS3, `input/dronepad.ts`) : ses manches selon le mode 1–4 (`settings.droneStickMode`, « 2 » par défaut),
   une dérive de 5 % ignorée ; ses gaz la gâchette droite ou le manche des gaz (`settings.droneThrottle`, `"trigger"` par défaut) —
-  relâchés, les gaz reviennent aux touches ; A arme, X change de mode, Y relance (`droneSystem`). Le chemin générique des manettes
-  est sauté tant que le drone est piloté à la manette (`dronePadOut`).
+  relâchés, les gaz reviennent aux touches ; A arme, X change de mode, Y relance, B la tortue (`droneSystem`). Le chemin générique
+  des manettes est sauté tant que le drone est piloté à la manette (`dronePadOut`), le regard du manche droit compris (`lens.ts` ;
+  avant le 11 déc., ce manche tournait aussi la vue de poursuite vers le ciel — vu par l'e2e `drone-pad`, prouvé par
+  `tests/dronesim-radio.test.ts` avec son témoin).
 - **La radio** (DS3, `input/radio.ts`, `radio-cal.ts`, `radios.ts`) : reconnue par ses identifiants USB (EdgeTX 1209:4f54) ou son
   nom (Safari ne donne que le nom), réservée au drone (`devices.ts` `claimed` ; ni manette ni HOTAS ne la lit). Lue chaque image
   par son profil : celui du joueur (`kerr.radios` dans le navigateur, par modèle), sinon son préréglage (AETR, AUX1 arme 1700–2100,
@@ -192,6 +242,28 @@ vaisseaux) :
   drone.
 - **⌫** coupe le turtle (DSIM-3). Le mode de vol et l'interrupteur d'armement restent, car ce sont des choix du pilote. C'est prouvé
   par `tests/dronesim-api.test.ts`.
+
+- **Les chocs (DS4, §4.5 du plan).** Une fois par image, `drone/world-colliders.ts` rassemble ce que le drone peut toucher avant
+  l'image suivante (sa taille, sa vitesse × l'image, un mètre) : les arbres et les feuilles des bâtiments et ponts de la scène
+  (`SceneryContact.solidsNear`), les bâtiments des cellules maillées (`NearMeshes.solidsNear`, par `setNearBuildingsSolids`), en
+  formes de `drone/colliders.ts` dans le repère du vol (prisme : un bâtiment ou un tablier, entre son bas et son toit sous le drone ;
+  cylindre : un tronc ; ellipsoïde ou cône : un houppier). À chaque pas (8 kHz), cinq sphères — le corps, chaque hélice autour de son
+  moyeu — sont testées contre ce jeu seulement : poussées dehors par un ressort et un amortisseur de la matière (béton, bois,
+  feuillage ; `MATERIALS`, raideur `COLLIDE_K` 5·10⁵ N/m), tenues par son frottement. Le premier pas d'une hélice dans une forme est
+  un choc s'il y entre à 0,5 m/s au moins (`STRIKE_MIN_MS` : un frôlement plus lent n'en est pas un ; les chocs sont comptés par
+  matière et ceux de son dessus — un tablier, une branche au-dessus — à part) : au-delà de la vitesse de dégât de la matière, l'hélice est abîmée (`PROP_CHIPPED`, 0,6 de sa poussée et de son couple,
+  son balourd ×`DAMAGE_VIB` dans le gyro), au double cassée (0). Un toit ou un tablier sous lui (normale vers le haut) le porte comme
+  le sol. Un recouvrement plus profond qu'un pas n'en fait (posé, garé ou repris contre un mur) le remet dehors sans choc
+  (`PLACED_DEPTH_M`).
+- **Le sol sous son dos (DS4).** Outre ses cinq pieds, le contact du sol a son sommet (`FRAME_ABOVE_M`, la batterie) et le bord de
+  chaque hélice (son point le plus bas, à chaque pas : `rimPoints`) ; un bord d'hélice qui frappe le sol s'abîme comme contre un mur.
+- **La batterie vide (DS4).** Passé 0 %, la tension des éléments s'effondre jusqu'à 0 V sur `SOC_DEAD` (2 %, estimé) de la capacité :
+  avant, un pack « vide » gardait 3,0 V par élément sans fin et faisait encore monter le drone.
+- **La tortue** : le contrôleur de vol du jeu (`gameFcConfig`) est celui de Betaflight par défaut, ses atténuateurs de tortue
+  allumés comme dans son édition « race pro » (`crashflip_rate` 30 : la puissance baisse au-delà de 150 °/s et se coupe une fois
+  retourné) — prouvé, avec son témoin à 0, par `tests/dronesim-collide.test.ts`. `droneSystem("turtle")` (G, B de la manette,
+  `__bh.drone.turtle`, TARS) bascule l'interrupteur `crashflip` ; une
+  radio qui le porte le possède.
 
 ## 5. L'OSD et les vues
 
@@ -238,10 +310,13 @@ jamais les manches. La parité est prouvée par `tests/dronesim-api.test.ts`, av
   ses moteurs arrêtés, car personne ne tient ses manches. Sa batterie, son chronomètre et son point de décollage restent. Repris à moins de 20 km de la
   caméra (`DRONE_KEEP_M`), on le retrouve là où il est ; plus loin, il est reposé devant la caméra. **Garé, il n'est pas dessiné**
   tant qu'un autre appareil est piloté.
-- **La radiocommande (DS3)** : vérifiée avec une radio EdgeTX simulée (l'e2e `drone-radio`), **pas encore avec une vraie radio**
-  (l'essai de Sam reste à faire). Safari n'est pas vérifié (une régression de 2024 ignorait certains joysticks). Pas de bip de
+- **La radiocommande (DS3)** : vérifiée avec une radio EdgeTX simulée (l'e2e `drone-radio`), **jamais avec une vraie radio** (Sam
+  n'en a pas : la manette Xbox est l'entrée de son essai, volée par l'e2e `drone-pad` ; l'essai de Sam reste à faire). Safari n'est pas vérifié (une régression de 2024 ignorait certains joysticks). Pas de bip de
   la radio ni du drone (beeper) simulé. Une seule radio lue à la fois (la première branchée).
-- **Pas de collision** avec les bâtiments ni les arbres : il touche seulement le relief (DS4).
+- **Les collisions (DS4)** : arbres, bâtiments (de la scène et des cellules maillées), tabliers de ponts ; **pas** les objets SIG, les
+  autres appareils, l'eau (le drone se pose sur la surface d'une rivière comme sur le sol : pas de noyade), les intérieurs. Les
+  matières, raideurs, seuils de dégât, le sommet du châssis et l'effondrement de la batterie sont **estimés** (à établir sur des vols
+  filmés et des courbes de décharge). Le toit d'un bâtiment est lu sous le drone une fois par image.
 - **Le coût du vol** (contrôleur et physique à 8 kHz, dans la page) a été mesuré par l'e2e `drone-flight` le 10 déc. : 0,4 à 0,6 ms
   par image en médiane sur le M1 Max, 0,5 ms (1,2 ms au 95ᵉ centile) sur kerr-mini. **Le coût GPU de son modèle n'est pas mesuré.**
 - **La vitesse au-delà de 9 m/s est une estimation.** La traînée linéaire des rotors (0,4 s⁻¹) a été identifiée sous 9 m/s, et la

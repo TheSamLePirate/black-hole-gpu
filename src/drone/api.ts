@@ -5,7 +5,9 @@ import type { CameraController } from "../controls";
 import { t } from "../i18n";
 import { type RadioChannel, radioChannels, readRadio } from "../input/radio";
 import type { RadioControls } from "../input/radios";
+import type { Collider } from "./colliders";
 import { ARMING_DISABLED_NAMES } from "./fc/arming";
+import type { Anchor } from "./flight";
 
 /** The drone's flight modes, as Betaflight names its boxes (Horizon takes over Angle; neither: Acro). */
 export const DRONE_MODES = ["angle", "horizon", "acro"] as const;
@@ -44,6 +46,21 @@ export interface DroneApiState {
   battery: { voltage: number; cellV: number; usedMah: number; capacityMah: number };
   /** the time armed [s] (the OSD's timer) */
   armedS: number;
+  /** (DS4) each prop's health — 1 whole, under 1 chipped, 0 broken off — in Betaflight's motor order */
+  props: number[];
+  /** (DS4) its strikes since set down: how many, the last (its material, its speed into it [m/s], the prop that took it — −1 the
+   *  body —, what it did), the props chipped and broken by them; the shapes round it this frame (trees, buildings, decks) */
+  hits: {
+    count: number;
+    chipped: number;
+    broken: number;
+    /** strikes by material: concrete, wood, foliage, ground */
+    byMat: Record<string, number>;
+    /** strikes on a shape's underside (a bridge's intrados, a ceiling) */
+    ceiling: number;
+    last: { mat: string; speed: number; prop: number; result: string } | null;
+  };
+  colliders: number;
 }
 
 /** The handle: its state, the drone flown here, its arm switch, its mode, its relaunch. Each action says what it did. */
@@ -59,6 +76,25 @@ export interface DroneApi {
   relaunch(): string;
   /** the FPV radio plugged in (null: none): its name, calibrated or as it comes, each function's channel read now in µs */
   radio(): DroneRadioState | null;
+  /** (DS4) its turtle's switch on or off (flipped when not given): on, then armed upside down, the sticks lever it over (key G) */
+  turtle(on?: boolean): string;
+  /** (DS4) the world's solids within `reach` [m] of it (trees, buildings, bridge decks — what it collides with), the nearest first */
+  solids(reach?: number): DroneSolid[];
+}
+
+/** A solid near the drone (DS4): its kind, its material, its centre's offset from the drone [m: east, north], its bottom and top
+ *  over the drone's local ground plane's origin [m], its horizontal size [m], its distance to the drone's centre [m, edge-to-centre
+ *  of its box]. */
+export interface DroneSolid {
+  kind: string;
+  mat: string;
+  east: number;
+  north: number;
+  bottom: number;
+  top: number;
+  width: number;
+  depth: number;
+  dist: number;
 }
 
 /** An FPV radio as the game reads it (input/radio.ts): its profile's channels, read now. */
@@ -76,7 +112,12 @@ export interface DroneRadioState {
  * The handle over the controller (`taken`: the page told the craft changed — its panels, its URL — main.ts). The actions are the
  * controller's own (`switchVessel`, `droneSystem`, `droneSetMode`), the ones the craft's choice and the keys call: no second path.
  */
-export function droneApi(c: CameraController, taken: () => void = () => {}, radios?: RadioControls): DroneApi {
+export function droneApi(
+  c: CameraController,
+  taken: () => void = () => {},
+  radios?: RadioControls,
+  world?: (anchor: Anchor, p: ArrayLike<number>, reach: number) => readonly Collider[],
+): DroneApi {
   const flown = () => c.flownDrone();
   const NOT_FLOWN = () => t("No drone flown");
   return {
@@ -126,6 +167,9 @@ export function droneApi(c: CameraController, taken: () => void = () => {}, radi
           capacityMah: F.af.battery.capacityAh * 1000,
         },
         armedS: R.armedS,
+        props: [...F.state.propHealth],
+        hits: { ...F.hits, byMat: { ...F.hits.byMat }, last: F.hits.last ? { ...F.hits.last } : null },
+        colliders: F.colliders.length,
       };
     },
     fly() {
@@ -150,6 +194,37 @@ export function droneApi(c: CameraController, taken: () => void = () => {}, radi
     relaunch() {
       if (!flown()) return NOT_FLOWN();
       return c.droneSystem("relaunch");
+    },
+    turtle(on?: boolean) {
+      const R = c.droneRun;
+      if (!flown() || !R) return NOT_FLOWN();
+      if (on !== undefined && R.radio.switches.crashflip === on) return on ? t("Turtle on") : t("Turtle off");
+      return c.droneSystem("turtle");
+    },
+    solids(reach = 30) {
+      const R = c.droneRun;
+      if (!flown() || !R || !world) return [];
+      const F = R.flight;
+      const p = F.state.p;
+      return world(F.anchor, p, reach)
+        .map((k) => {
+          const b = k.box;
+          const dx = Math.max(b[0] - p[0]!, 0, p[0]! - b[3]),
+            dy = Math.max(b[1] - p[1]!, 0, p[1]! - b[4]),
+            dz = Math.max(b[2] - p[2]!, 0, p[2]! - b[5]);
+          return {
+            kind: k.kind === "prism" ? (b[2] - F.ground.h > 2 ? "deck" : "building") : k.kind === "cyl" ? "trunk" : "crown",
+            mat: k.mat,
+            east: (b[0] + b[3]) / 2 - p[0]!,
+            north: (b[1] + b[4]) / 2 - p[1]!,
+            bottom: b[2],
+            top: b[5],
+            width: b[3] - b[0],
+            depth: b[4] - b[1],
+            dist: Math.hypot(dx, dy, dz),
+          };
+        })
+        .sort((a, b) => a.dist - b.dist);
     },
     radio() {
       const f = radios?.find();

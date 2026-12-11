@@ -1,7 +1,12 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { type GameHost, gameTools } from "../../src/ai/game-tools";
-import { DRONE_KEEP_M } from "../../src/controller/droneflight";
+import { DRONE_KEEP_M, DRONE_WORLD } from "../../src/controller/droneflight";
 import { droneApi } from "../../src/drone/api";
+import { newContact, sphereContact } from "../../src/drone/colliders";
+import { worldColliders } from "../../src/drone/world-colliders";
+import { packScenery, SCENERY_GRID } from "../../src/system/scenery-data";
+import { SceneryContact, setSceneryContact } from "../../src/system/scenery-contact";
+import { polygonPrimitive } from "../../src/system/scenery-geometry";
 import { fleet } from "../../src/fleet";
 import { ourGroundPose } from "../../src/game/place";
 import { fromBodyFixed, setGroundRelief } from "../../src/system/our-surface";
@@ -29,7 +34,10 @@ import { type ExploreAction, explore } from "./explorer";
 //   DSIM-M:MODES — F cycles Angle → Horizon → Acro → Angle; Acro set clears both;
 //   DSIM-R:RELAUNCH — relaunched (or taken): the camera's craft at once the drone, paused or not; relaunched: disarmed, on the ground
 //          where it was set down, a fresh pack, its timer and its height over its take-off at 0, the throttle at idle, the turtle off,
-//          the views' heading its nose's.
+//          the views' heading its nose's;
+//   DSIM-C:COLLIDE (DS4) — the world's solids (a packed scene: the drone starts in a courtyard closed by 30 m-thick walls, the game's
+//          own scene contact — scenery-contact.ts, drone/world-colliders.ts) are never gone through: its centre never inside a wall,
+//          whatever it flies into; its props' health in [0, 1], all new after a relaunch.
 
 // (5: taken, the boot grace passed, armed, the throttle up — airborne — and one entry more there)
 const DEPTH = Math.max(5, Number(process.env.EXPLORE_DEPTH ?? 5));
@@ -57,7 +65,29 @@ const STEP_S = 0.3;
 afterAll(() => {
   resetFlights();
   setGroundRelief("earth", null);
+  setSceneryContact(() => null);
 });
+
+/** (DS4) the scene round Edwards: a courtyard 20 m across (the drone set down within it, 3 m before the jet), closed by walls 30 m
+ *  thick and 20 m tall — whatever way it flies, a wall; gone through, its centre ends inside it (DSIM-C's witness) */
+const COURT = (() => {
+  const sq = (r: number): [number, number, number][] => [
+    [-r, -r, 0],
+    [r, -r, 0],
+    [r, r, 0],
+    [-r, r, 0],
+    [-r, -r, 0],
+  ];
+  // (its frame's heights over the ellipsoid at Edwards: the walls from the ground, 702 m, to 20 m over it)
+  const walls = polygonPrimitive([sq(40), sq(10)], GROUND_M - 1, GROUND_M + 20, 1, [0.5, 0.5, 0.5])!;
+  const reply = {
+    id: 1,
+    lat: EDWARDS.lat,
+    lon: EDWARDS.lon,
+    bounds: [EDWARDS.lon - 0.01, EDWARDS.lat - 0.01, EDWARDS.lon + 0.01, EDWARDS.lat + 0.01] as [number, number, number, number],
+  };
+  return new SceneryContact(reply, packScenery([walls], new Uint32Array(SCENERY_GRID ** 2).fill(30 << 24)));
+})();
 
 interface W {
   run: Run;
@@ -103,8 +133,9 @@ const ACTIONS: readonly (ExploreAction<W> & { id: DroneCraftEvent })[] = [
   { id: "thrIdle", run: (w) => (w.run.c.pilot.throttle = 0) },
   // (Betaflight's boot grace — 5 s on the drone's time — passed)
   { id: "wait", run: (w) => w.run.fly(5) },
-  // (the crash flip's switch — Betaflight's BOXCRASHFLIP, an AUX of the radio (DS3) —: the turtle at the next arming)
-  { id: "turtle", run: (w) => void (fleet.active === "drone" && w.run.c.droneRun && (w.run.c.droneRun.radio.switches.crashflip = true)) },
+  // (the crash flip's switch — Betaflight's BOXCRASHFLIP, an AUX of the radio (DS3) —: the turtle at the next arming; the key G, the
+  // pad's B — main.ts droneKey, DS4 —: the controller's droneSystem)
+  { id: "turtle", run: (w) => (w.said = w.run.c.droneSystem("turtle")) },
   // (the key W held a second — pitch down: in Angle, it tilts forward and runs)
   {
     id: "fwd",
@@ -207,7 +238,12 @@ function check(w: W, told: string, before?: unknown): { id: string; why: string 
     if (w.d.state()?.flown) out.push({ id: "DSIM-5:ISOLATION", why: "__bh.drone says it flown" });
   }
   // (an entry for the drone with none flown: refused, said, nothing changed)
-  if (!settled && b && (b.state === "none" || b.state === "parked") && ["arm", "mode", "acro", "relaunch", "camArm"].includes(action)) {
+  if (
+    !settled &&
+    b &&
+    (b.state === "none" || b.state === "parked") &&
+    ["arm", "mode", "acro", "relaunch", "camArm", "turtle"].includes(action)
+  ) {
     const want = action === "camArm" ? false : NONE;
     if (w.said !== want) out.push({ id: "DSIM-5:ISOLATION", why: `« ${action} » with no drone flown said « ${w.said} »` });
     if (action === "camArm" && w.said2 !== NONE)
@@ -260,12 +296,27 @@ function check(w: W, told: string, before?: unknown): { id: string; why: string 
         out.push({ id: "DSIM-R:RELAUNCH", why: "the views' heading not its nose's" });
     }
   }
+  // DSIM-C (DS4)
+  if (r) {
+    const F = r.flight;
+    const k = newContact();
+    if (
+      worldColliders(F.anchor, F.state.p, 2, DRONE_WORLD).some((x) =>
+        sphereContact(x, F.state.p[0]!, F.state.p[1]!, F.state.p[2]!, 1e-3, k),
+      )
+    )
+      out.push({ id: "DSIM-C:COLLIDE", why: `its centre inside a wall (${k.depth.toFixed(2)} m in)` });
+    for (const h of F.state.propHealth) if (!(h >= 0 && h <= 1)) out.push({ id: "DSIM-C:COLLIDE", why: `a prop's health ${h}` });
+    if (settled && action === "relaunch" && flown && F.state.propHealth.some((h) => h !== 1))
+      out.push({ id: "DSIM-C:COLLIDE", why: "relaunched with a damaged prop" });
+  }
   return out;
 }
 
 function setup(): W {
   resetFlights();
   setGroundRelief("earth", () => GROUND_M);
+  setSceneryContact(() => COURT);
   const g = ourGroundPose("earth", EDWARDS.lat, EDWARDS.lon, 0);
   const run = flight({ ...g, landed: g.landed }, false, "f35");
   run.c.onJetStart = () => {};
@@ -392,6 +443,38 @@ describe("the explorer's witnesses (rule 3)", () => {
     w.run.fly(0.3);
     w.run.c.droneRun!.radio.switches.arm = true;
     expect(check(w, "wait", snap(w)).map((x) => x.id)).toContain("DSIM-5:ISOLATION");
+  });
+
+  test("DSIM-C's witness: its collisions off, put 20 m into the courtyard's wall, seen; with them, flown at the wall, it stops short", () => {
+    const w = setup();
+    w.d.fly();
+    w.run.fly(0.3);
+    const F = w.run.c.droneRun!.flight;
+    F.collect = null;
+    F.colliders = [];
+    F.state.p[0]! += 20;
+    expect(check(w, "fwd", snap(w)).map((x) => x.id)).toContain("DSIM-C:COLLIDE");
+    // (the world's own: armed, lifted, W held 4 s — Angle runs it at the wall, 7–13 m off whichever way it faces —: never in it)
+    const v = setup();
+    v.d.fly();
+    v.run.fly(5.2);
+    v.run.c.droneArm(true);
+    v.run.fly(0.3);
+    v.run.c.pilot.throttle = 0.6;
+    v.run.fly(0.6);
+    v.run.c.codes.add("KeyW");
+    let bad: string[] = [];
+    for (let i = 0; i < 16; i++) {
+      v.run.fly(0.25);
+      bad = bad.concat(
+        check(v, "fwd", snap(v))
+          .filter((x) => x.id === "DSIM-C:COLLIDE")
+          .map((x) => x.why),
+      );
+    }
+    v.run.c.codes.delete("KeyW");
+    expect(bad).toEqual([]);
+    expect(v.run.c.droneRun!.flight.hits.count).toBeGreaterThan(0);
   });
 
   test("the negative witness: a quiet world (no entry) breaks nothing", () => {

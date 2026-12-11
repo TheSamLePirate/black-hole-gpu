@@ -57,6 +57,8 @@ export interface SimState {
   /** the motors spin backwards (DShot's reversed direction, set by the flight controller with the motors stopped: the
    *  turtle mode) — each rotor's thrust, reaction torque and momentum change sign, its prop keeps `prop.reverse` of them */
   reversed: boolean;
+  /** per rotor: its prop's health (DS4) — 1 whole, less when chipped (its thrust and torque scaled), 0 broken off */
+  propHealth: Float64Array;
   /** simulated time [s] and steps taken */
   t: number;
   steps: number;
@@ -75,6 +77,7 @@ export function newSimState(af: Airframe, soc = 1): SimState {
     accel: new Float64Array(3),
     battery: freshBattery(af.battery, soc),
     reversed: false,
+    propHealth: new Float64Array(n).fill(1),
     t: 0,
     steps: 0,
   };
@@ -170,9 +173,11 @@ export function stepDynamics(af: Airframe, s: SimState, duty: ArrayLike<number>,
     const hy = by + (wz * r.x - wx * r.z);
     const hz2 = bz + (wx * r.y - wy * r.x);
     propForces(af.prop, s.rotor[i]!, sgn * hz2, rho, pOut);
-    const thrust = sgn * rev * pOut.thrust;
+    // (a chipped prop: its blades' share left — thrust and drag torque alike —; broken off, none: the motor spins free)
+    const ph = s.propHealth[i] ?? 1;
+    const thrust = sgn * rev * ph * pOut.thrust;
     const u = duty[i] ?? 0;
-    stepMotor(af.motor, s.rotor[i]!, Number.isFinite(u) ? u : 0, vBat, rev * pOut.torque, rev * pOut.dqdw, dt, mOut);
+    stepMotor(af.motor, s.rotor[i]!, Number.isFinite(u) ? u : 0, vBat, rev * ph * pOut.torque, rev * ph * pOut.dqdw, dt, mOut);
     const c = -kRd * (s.rotor[i]! > 0 ? s.rotor[i]! : 0);
     const fx = c * hx;
     const fy = c * hy;

@@ -36,6 +36,8 @@ export interface DroneOsdState {
   /** its roll and pitch [°] (right wing down, nose up: positive) */
   rollDeg: number;
   pitchDeg: number;
+  /** each prop's health (DS4: 1 whole, under 1 chipped, 0 broken off) — none given: all whole */
+  props?: ArrayLike<number>;
 }
 
 /** Betaflight's names of the arming-disabled flags the sim raises (armingDisableFlagNames, the OSD's warning). */
@@ -72,6 +74,17 @@ export function osdModel(st: DroneOsdState, u: Units): OsdModel {
   } else if (cell > 0 && cell < LOW_CELL_V) {
     warning = t("LOW BATTERY");
     alarm = true;
+  }
+  // (DS4: a prop broken off, or chipped — the sim's own word, Betaflight has none: said after the arming's, an alarm when broken)
+  const props = st.props ? Array.from(st.props) : [];
+  const broken = props.filter((h) => h <= 0).length,
+    chipped = props.filter((h) => h > 0 && h < 1).length;
+  if (broken || chipped) {
+    const said = broken
+      ? `${t("PROP BROKEN")}${broken > 1 ? ` ×${broken}` : ""}`
+      : `${t("PROP DAMAGED")}${chipped > 1 ? ` ×${chipped}` : ""}`;
+    warning = warning ? `${warning} · ${said}` : said;
+    alarm ||= broken > 0;
   }
   const s = Math.max(0, Math.floor(st.armedS));
   return {

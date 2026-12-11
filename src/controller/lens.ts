@@ -338,8 +338,10 @@ function advanceMethod(this: CameraController, dt: number, time?: number): boole
     if (canDriverOverrideFov(s.telescope)) s.fov = this.padZoomBase;
     this.padZoomBase = null;
   }
-  // (a spacecraft's pad: its right stick the look unless it aims the wheel)
-  const look = this.spacePadOut ? this.spacePadOut.look : pad?.look;
+  // (a spacecraft's pad: its right stick the look unless it aims the wheel; the drone's: its right stick its pitch and roll, never
+  // the look — drone-pad saw the chase view turned to the sky by the stick that pitched the drone, 11 Dec 2026)
+  let look = this.spacePadOut ? this.spacePadOut.look : pad?.look;
+  if (this.dronePadOut) look = undefined;
   if (pad && look && !J && !away && (look[0] || look[1])) {
     // right stick: orbit the target, or turn the camera (free rotation, flight); piloting: look
     if (pilotNow) this.setLook(s.shipLookYaw + look[0] * 90 * dt, s.shipLookPitch + look[1] * 70 * dt);

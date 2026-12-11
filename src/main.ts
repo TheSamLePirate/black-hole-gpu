@@ -52,6 +52,9 @@ import { atlasGis } from "./gis/atlas-layers";
 import { bodyFigure, type GisBody } from "./gis/body";
 import { gisApi } from "./gis/api";
 import { droneApi } from "./drone/api";
+import { DRONE_WORLD } from "./controller/droneflight";
+import { worldColliders } from "./drone/world-colliders";
+import type { DroneAction } from "./input/dronepad";
 import { RadioControls } from "./input/radios";
 import { TelescopeController } from "./telescope/controller";
 import { gisMarks } from "./gis/marks";
@@ -4612,7 +4615,7 @@ async function main() {
     return true;
   };
   // (the drone's own keys — DS2e —: F its flight mode, U its arm switch, ⇧X its relaunch; none of the other crafts' there)
-  const droneKey = (what: "arm" | "mode" | "relaunch") => {
+  const droneKey = (what: DroneAction) => {
     if (!camera.piloting || fleet.active !== "drone") return false;
     panel.toast(camera.droneSystem(what));
     return true;
@@ -4770,7 +4773,8 @@ async function main() {
       camera.airBrake = camera.airBrake > 0 ? 0 : 1;
       panel.toast(camera.airBrake > 0 ? t("Air brake out") : t("Air brake in"));
     },
-    gear: () => setGear(!camera.gearDown),
+    // (G on the drone: its turtle's switch — DS4)
+    gear: () => droneKey("turtle") || setGear(!camera.gearDown),
     tars: (e) => tarsKey(e),
     pathInView: () => togglePathInView(),
     hudDensity: () => panel.toast(flightHud.cycleDensity()),
@@ -8198,6 +8202,7 @@ async function main() {
       scheduleUrlSave();
     },
     radios,
+    (anchor, p, reach) => worldColliders(anchor, p, reach, DRONE_WORLD),
   );
   const gisHandle = gisApi(gis, gisPanel, {
     why: gisWhy,
