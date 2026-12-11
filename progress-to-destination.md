@@ -138,6 +138,15 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2026-12-11 20:55 UTC — La garde du déploiement du serveur de salles relue sur ses vrais imports
+
+- **Trouvé** en passant (une suite complète lancée par erreur) : `tests/rooms-deploy.test.ts` échouait sur la branche — sa
+  recherche des sources du serveur suivait aussi les `import type` (inbound.ts → match.ts, effacé à l'exécution) jusqu'aux routes
+  JSON de la guerre (W7b), et leur ajoutait « .ts ». L'image du serveur n'était pas en cause : ses quatre fichiers de `src/` sont
+  bien les seuls qu'il exécute.
+- **Corrigé** : la recherche par `Bun.Transpiler.scanImports` (les imports exécutés seulement), un JSON gardé tel quel ; témoins :
+  un import de valeur suivi, un import de type non. Unitaire 2/2. Aucun effet sur le jeu.
+
 ### 2026-12-11 20:28 UTC — Le mode « En drone » sur l'écran titre (DS14)
 
 - **Contribution.** Demande de Sam : « Dans le Menu title, il faudra rajouter le mode Drone, avec une image du drone à Paris (tour

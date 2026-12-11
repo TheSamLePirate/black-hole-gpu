@@ -18,12 +18,16 @@ const triggers = (file: string) => followed.some((p) => (p.endsWith("/**") ? fil
 const copied = [...docker.matchAll(/^COPY (\S+) /gm)].map((m) => m[1]!);
 const inImage = (file: string) => copied.some((c) => (c.endsWith("/") ? file.startsWith(c) : c === file));
 
-/** the files of src/ the server imports, through their own imports */
+/** the files of src/ the server imports at run time, through their own imports — `import type` erased (Bun's scan leaves them out:
+ *  inbound.ts names match.ts's MatchMode by type only, and the regex that followed it reached the war's JSON routes, 11 Dec 2026) */
+const scanner = new Bun.Transpiler({ loader: "ts" });
 function serverSources(): string[] {
   const seen = new Set<string>();
   const visit = (file: string) => {
-    for (const m of readFileSync(join(ROOT, file), "utf8").matchAll(/from "(\.{1,2}\/[^"]+)"/g)) {
-      const f = normalize(join(dirname(file), m[1]!)) + ".ts";
+    for (const { path } of scanner.scanImports(readFileSync(join(ROOT, file), "utf8"))) {
+      if (!/^\.{1,2}\//.test(path)) continue;
+      const p = normalize(join(dirname(file), path));
+      const f = /\.(ts|json)$/.test(p) ? p : `${p}.ts`;
       if (!f.startsWith("src/") || seen.has(f)) continue;
       seen.add(f);
       visit(f);
@@ -42,4 +46,9 @@ test("the server's own sources followed by its workflow and copied into its imag
   expect(triggers("server/rooms.ts")).toBe(true);
   // (the client's own: no redeploy)
   for (const f of ["src/net/client.ts", "src/net/remote.ts", "src/net/qr.ts"]) expect({ f, t: triggers(f) }).toEqual({ f, t: false });
+});
+
+test("witnesses: a value import is followed, a type import is not (the image needs only what runs)", () => {
+  const seen = scanner.scanImports('import { a } from "./value";\nimport type { B } from "./typed";\nimport { type C, d } from "./mixed";\n');
+  expect(seen.map((x) => x.path).sort()).toEqual(["./mixed", "./value"]);
 });
