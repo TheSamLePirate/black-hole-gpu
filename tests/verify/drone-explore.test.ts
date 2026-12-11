@@ -5,6 +5,8 @@ import { droneApi } from "../../src/drone/api";
 import { deepestContact, newContact, sphereContact } from "../../src/drone/colliders";
 import { collisionSpheres } from "../../src/drone/flight";
 import { FPV5_FREESTYLE } from "../../src/drone/presets";
+import { maxRate } from "../../src/drone/fc/rates";
+import { airframeOf, fcConfigOf, TUNING_NUMBERS, tuningChanges, tuningFrom } from "../../src/drone/tuning";
 import { worldColliders } from "../../src/drone/world-colliders";
 import { packScenery, SCENERY_GRID } from "../../src/system/scenery-data";
 import { SceneryContact, setSceneryContact } from "../../src/system/scenery-contact";
@@ -435,6 +437,126 @@ export const DRONE_CRAFT_UNTAKEN: Record<string, string> = {
   "armed --wait--> air": LIFT,
   "armed --thrUp--> armed": "the throttle at 0.7 lifts the 5″ within the step (0.3 s): it never stays on the ground",
 };
+
+// ---------------------------------------------------------------------------------------------------------------------------- DS6
+// DSIM-6:TUNING — a setting changed (the player's Paramètres and Labo, TARS's set_settings: one store, `settings`) is taken when
+// Betaflight takes it, whatever the order of the entries: one frame on, the rates and the gains its controller flies are the
+// settings' own (the pending craft's numbers aside), the rates' ends `__bh.drone.state()` says are those flown; its airframe, loop
+// and filters those it was made with, `tuningPending` exactly when the settings' differ; relaunched or taken back, made with them.
+
+/** the settings' entries: a rate (and its kind), a gain, the airframe and the loop — each flipped between two values */
+const TUNE_ACTIONS: readonly ExploreAction<W>[] = [
+  { id: "take", run: (w) => (w.said = w.d.fly()) },
+  { id: "jet", run: (w) => (w.run.c.s.vessel = "f35") },
+  { id: "arm", run: (w) => (w.said = w.run.c.droneSystem("arm")) },
+  { id: "thrUp", run: (w) => (w.run.c.pilot.throttle = 0.7) },
+  { id: "wait", run: (w) => w.run.fly(5) },
+  { id: "relaunch", run: (w) => (w.said = w.run.c.droneRelaunch()) },
+  {
+    id: "setRate",
+    run: (w) => {
+      const s = w.run.c.s;
+      s.droneRollRate = s.droneRollRate === 67 ? 120 : 67;
+      s.droneRatesType = s.droneRatesType === "actual" ? "betaflight" : "actual";
+    },
+  },
+  { id: "setGain", run: (w) => (w.run.c.s.droneRollP = w.run.c.s.droneRollP === 45 ? 70 : 45) },
+  {
+    id: "setCraft",
+    run: (w) => {
+      const s = w.run.c.s;
+      s.droneDryMassG = s.droneDryMassG === 441 ? 600 : 441;
+      s.droneLoopKhz = s.droneLoopKhz === "8" ? "4" : "8";
+    },
+  },
+];
+
+function tuneCheck(w: W, told: string, before?: unknown): { id: string; why: string }[] {
+  const out: { id: string; why: string }[] = [];
+  const r = R(w);
+  if (!r || fleet.active !== "drone" || !told.endsWith(":settled")) return out;
+  const bad = (why: string) => out.push({ id: "DSIM-6:TUNING", why: `${told}: ${why}` });
+  const s = w.run.c.s;
+  const now = tuningFrom(s);
+  const F = r.flight;
+  // (the live parts: the settings', the craft's own numbers those it was made with)
+  const live = { ...now };
+  for (const t of TUNING_NUMBERS) if (t.part === "craft") live[t.key] = r.craft[t.key];
+  live.droneLoopKhz = r.craft.droneLoopKhz;
+  const cfg = fcConfigOf(live);
+  if (!Bun.deepEquals(F.fc.config.rates, cfg.rates)) bad("its rates not the settings'");
+  if (!Bun.deepEquals(F.fc.config.pid, cfg.pid)) bad("its gains not the settings'");
+  const made = fcConfigOf(r.craft);
+  if (F.fc.config.looptimeUs !== made.looptimeUs || !Bun.deepEquals(F.fc.config.gyro, made.gyro))
+    bad("its loop or gyro filter not those it was made with");
+  if (!Bun.deepEquals(F.af, airframeOf(r.craft))) bad("its airframe not the one it was made with");
+  const st = w.d.state()!;
+  const pending = tuningChanges(r.craft, now).has("craft");
+  if (st.tuningPending !== pending) bad(`pending said ${st.tuningPending}, ${pending}`);
+  for (const a of [0, 1, 2] as const)
+    if (Math.abs(st.tuning.maxRateDps[a] - maxRate(cfg.rates, a)) > 1e-9) bad(`axis ${a}'s rate said is not flown`);
+  // (taken: from parked or none — taken while flown is nothing to do, its settings as pending as they were)
+  const taken = told === "take:settled" && (before === "parked" || before === "none");
+  if ((told === "relaunch:settled" || taken) && pending) bad("relaunched or taken, its settings still pending");
+  return out;
+}
+
+describe("the drone's settings explored (DS6, DSIM-6)", () => {
+  test("DSIM-6 over every order of the settings' entries, the flight's and the craft's", () => {
+    const report = explore<W>({
+      setup,
+      actions: TUNE_ACTIONS,
+      depth: 4,
+      key: (w) => {
+        const r = R(w);
+        const s = w.run.c.s;
+        return [
+          stateOf(w),
+          w.run.c.pilot.throttle > 0 ? "thr" : "idle",
+          r?.radio.switches.arm ? "sw" : "-",
+          s.droneRollRate,
+          s.droneRollP,
+          s.droneDryMassG,
+          r ? r.craft.droneDryMassG : "-",
+        ].join("|");
+      },
+      before: (w) => stateOf(w),
+      check: tuneCheck,
+      settle: (w) => w.run.fly(STEP_S),
+    });
+    expect(report.thrown).toEqual([]);
+    expect(report.counterexamples).toEqual([]);
+    console.log(`  drone settings: ${report.states} states, ${report.transitions} transitions, ${Math.round(report.ms)} ms`);
+  }, 900_000);
+
+  test("its witnesses: the rates not taken in flight, a craft taken in flight, a relaunch that leaves it pending — each seen", () => {
+    const w = setup();
+    w.d.fly();
+    w.run.fly(0.3);
+    const r = R(w)!;
+    // (the rates set, not taken: its controller left as it was)
+    w.run.c.s.droneRollRate = 120;
+    const retune = r.flight.fc.retune;
+    r.flight.fc.retune = () => {};
+    w.run.fly(STEP_S);
+    expect(tuneCheck(w, "setRate:settled").map((x) => x.why)).toContain("setRate:settled: its rates not the settings'");
+    // (the witness's negative: its retune back, a rate set again — taken)
+    r.flight.fc.retune = retune;
+    w.run.c.s.droneRollRate = 90;
+    w.run.fly(STEP_S);
+    expect(tuneCheck(w, "setRate:settled")).toEqual([]);
+    // (a craft's number taken in flight — its airframe changed under it)
+    w.run.c.s.droneDryMassG = 600;
+    w.run.fly(STEP_S);
+    r.craft = tuningFrom(w.run.c.s);
+    expect(tuneCheck(w, "setCraft:settled").map((x) => x.why)).toContain("setCraft:settled: its airframe not the one it was made with");
+    // (a relaunch that left it pending)
+    r.craft = { ...r.craft, droneDryMassG: 441 };
+    expect(tuneCheck(w, "relaunch:settled", "disarmed").map((x) => x.why)).toContain(
+      "relaunch:settled: relaunched or taken, its settings still pending",
+    );
+  });
+});
 
 describe("the explorer's witnesses (rule 3)", () => {
   test("a ⌫ that changes the mode, a relaunch left armed, a step the machine forbids, a wrong answer: each seen", () => {

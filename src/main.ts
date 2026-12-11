@@ -4429,6 +4429,8 @@ async function main() {
     },
     pads: () => padsScreen.open(() => playerSettings.reopen("controls")),
     connectController: HidPads.supported ? () => connectController() : undefined,
+    // (DS6: the drone's profiles and Betaflight's diff — its handle, made later in this module)
+    drone: () => droneHandle ?? null,
     // (in a room the common clock does not stop: nothing held — the session's own rule, game/session.ts)
     hold: (on) => {
       session.holdPause("settings", on);

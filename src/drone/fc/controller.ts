@@ -120,6 +120,21 @@ export class FlightController {
     };
   }
 
+  /**
+   * (DS6) A setting changed in flight, as Betaflight takes it: new rates and throttle curve (its rate profile changed —
+   * initRcProcessing, at the next packet), or new gains (pidInitConfig — its OSD's, MSP's and adjustments' path: the filters and
+   * the integrators kept). Their configuration's part replaced by `c`'s.
+   */
+  retune(part: "rates" | "gains", c: FcConfig): void {
+    if (part === "rates") {
+      this.config.rates = c.rates;
+      this.rc.setRates(c.rates);
+    } else {
+      this.config.pid = c.pid;
+      this.pid.setGains(c.pid);
+    }
+  }
+
   /** One PID loop over the drone's state (read only: its rates, attitude, rotors); the duty is left in `duty`. `gyroDps`: the
    *  gyro as its chip reads it (sensors.ts) — absent, the true rates. */
   loop(s: SimState, radio: Radio, gyroDps?: ArrayLike<number>): Float64Array {

@@ -15,8 +15,8 @@ import { cartToGeodetic, WGS84_A, WGS84_F } from "../system/ellipsoid";
 import { bodyFixedOf, fromBodyFixed, groundRelief, groundVelocity, reliefKnown, toBodyFixed } from "../system/our-surface";
 import { bodyAxes, daysOf, M_METRES, solarBody } from "../system/solar";
 import { C_MPS } from "../units";
-import { FPV5_FREESTYLE } from "../drone/presets";
 import { idleRadio, type Radio } from "../drone/fc/controller";
+import { airframeOf, clampTuning, type DroneTuning, fcConfigOf, TUNING_NUMBERS, tuningChanges, tuningFrom } from "../drone/tuning";
 import { DroneFlight, type GroundProbe, type Placement } from "../drone/flight";
 import { type WorldSources, worldColliders } from "../drone/world-colliders";
 import type { DroneAction } from "../input/dronepad";
@@ -59,6 +59,56 @@ export interface DroneRun {
   radioOwns?: readonly string[];
   /** the props broken and chipped already said to the pilot (DS4: each said once) */
   saidProps?: { broken: number; chipped: number };
+  /** (DS6) the settings its controller flies now (its rates and gains taken in flight) and those its airframe, loop and filters
+   *  were made with (taken at its next relaunch or take: `droneCraftPending`) */
+  tuned: DroneTuning;
+  craft: DroneTuning;
+}
+
+/** (DS6) A drone's flight made from the settings at a place: its airframe, its controller (drone/tuning.ts), the world's solids. */
+function makeDroneFlight(tun: DroneTuning, place: Placement): DroneFlight {
+  const flight = new DroneFlight(airframeOf(tun), earthGround, place, fcConfigOf(tun));
+  // (DS4: the world's trees, buildings and decks round it each frame — the scene's and the mesh cells', the walker's own solids)
+  flight.collect = (f, reach) => worldColliders(f.anchor, f.state.p, reach, DRONE_WORLD);
+  return flight;
+}
+
+/** (DS6) The settings set since its airframe, loop or filters were made: taken at its next relaunch or take. */
+export function droneCraftPending(R: DroneRun, s: DroneTuning): boolean {
+  return tuningChanges(R.craft, tuningFrom(s)).has("craft");
+}
+
+/** (DS6) Its flight made anew from the settings (its airframe, loop or filters changed): at `place`, disarmed, a fresh pack, its
+ *  controller just booted (Betaflight's « save and reboot »). Its take-off place kept. */
+function droneRemake(R: DroneRun, s: DroneTuning, place: Placement) {
+  const tun = tuningFrom(s);
+  R.flight = makeDroneFlight(tun, place);
+  R.tuned = tun;
+  R.craft = tun;
+  R.radio.switches.arm = false;
+  R.radio.switches.crashflip = false;
+}
+
+/**
+ * (DS6) The settings into the flight, each part when Betaflight would take it (drone/tuning.ts): the rates and throttle curve and
+ * the gains at once — their filters and integrators kept —; the airframe, loop and filters at the next relaunch or take, said
+ * once when set in flight. Each frame, before the flight's steps.
+ */
+function droneRetune(c: CameraController, R: DroneRun) {
+  const now = tuningFrom(c.s);
+  const ch = tuningChanges(R.tuned, now);
+  if (!ch.size) return;
+  if (ch.has("rates") || ch.has("gains")) {
+    // (the craft's own numbers — the filters' cutoffs among the gains' profile — those it was made with until its relaunch)
+    const live = { ...now };
+    for (const t of TUNING_NUMBERS) if (t.part === "craft") live[t.key] = R.craft[t.key];
+    live.droneLoopKhz = R.craft.droneLoopKhz;
+    const cfg = fcConfigOf(live);
+    if (ch.has("rates")) R.flight.fc.retune("rates", cfg);
+    if (ch.has("gains")) R.flight.fc.retune("gains", cfg);
+  }
+  if (ch.has("craft") && droneCraftPending(R, now)) c.onPilotMessage?.(t("Airframe, loop and filters: taken at the next relaunch (⇧X)"));
+  R.tuned = now;
 }
 
 /** The outside views' state (DS2d): the drone's way across the ground, smoothed — the chase's and the orbit's heading. */
@@ -223,6 +273,11 @@ function droneStart(this: CameraController): string | null {
     const f = ax?.[2] ?? [0, 0, 1];
     const fe: Vec3 = [0, 1, 2].map((k) => f[0] * A[k]![0]! + f[1] * A[k]![1]! + f[2] * A[k]![2]!) as Vec3;
     this.droneSetDown(placementAhead(qm, fe));
+  } else if (prev && droneCraftPending(prev, s)) {
+    // (DS6: taken where it was left, its airframe, loop or filters set since: made anew there — its take-off place kept)
+    const g = prev.flight.geodetic();
+    const [f] = prev.flight.localAxes();
+    droneRemake(prev, s, { lat: g.lat, lon: g.lon, heading: Math.atan2(f[0], f[1]) });
   }
   // (the craft left's ground — a jet landed — not the drone's; its rolling is let go by switchVessel's settleMount, and a planet's
   // own frame — `local` — is Gargantua's planets' only: never the Earth's)
@@ -245,16 +300,18 @@ declare module "../controls" {
 function droneSetDown(this: CameraController, place: Placement) {
   const prev = this.droneRun;
   if (prev) {
-    prev.flight.place(place);
+    // (DS6: its airframe, loop or filters set since it was made: made anew here)
+    if (droneCraftPending(prev, this.s)) droneRemake(prev, this.s, place);
+    else prev.flight.place(place);
     prev.home = place;
     prev.homeH = prev.flight.geodetic().h;
   } else {
     const radio = idleRadio();
     // (Angle by default: the drone levels itself — the player's own choice after, DS2e)
     radio.switches.angle = true;
-    const flight = new DroneFlight(FPV5_FREESTYLE, earthGround, place);
-    // (DS4: the world's trees, buildings and decks round it each frame — the scene's and the mesh cells', the walker's own solids)
-    flight.collect = (f, reach) => worldColliders(f.anchor, f.state.p, reach, DRONE_WORLD);
+    // (DS6: its airframe and controller from the player's settings)
+    const tun = tuningFrom(this.s);
+    const flight = makeDroneFlight(tun, place);
     // (the views' heading: its nose's at the start)
     const [f0, , u0] = flight.localAxes();
     this.droneRun = {
@@ -264,6 +321,8 @@ function droneSetDown(this: CameraController, place: Placement) {
       armedS: 0,
       homeH: flight.geodetic().h,
       home: place,
+      tuned: tun,
+      craft: tun,
     };
   }
 }
@@ -353,6 +412,9 @@ function droneRelaunch(this: CameraController): string {
   if (!R) return t("No drone flown");
   R.radio.switches.arm = false;
   R.radio.switches.crashflip = false;
+  // (DS6: its airframe, loop or filters set since it was made: made anew — Betaflight's « save and reboot »)
+  const remade = droneCraftPending(R, this.s);
+  if (remade) droneRemake(R, this.s, R.home);
   const F = R.flight;
   F.fc.arming.relaunchDisarm();
   F.place(R.home);
@@ -363,7 +425,9 @@ function droneRelaunch(this: CameraController): string {
   R.view.h = droneHeading(f0, u0, [0, 0, 0]) ?? R.view.h;
   this.pilot.throttle = 0;
   this.dronePose(this.nowTime());
-  return t("Drone set down again: disarmed, a fresh pack");
+  return remade
+    ? t("Drone set down again with its new settings: disarmed, a fresh pack")
+    : t("Drone set down again: disarmed, a fresh pack");
 }
 
 /** The drone's run while it is the craft flown (a drone left — parked — answers none of the pilot's entries, views or lens). */
@@ -476,9 +540,10 @@ function droneOsdState(this: CameraController): DroneOsdState | null {
 function droneLens(this: CameraController, aspect: number): { fovDeg: number; tiltDeg: number } | null {
   const R = flownRun(this);
   if (!R || !this.s.ship || this.s.shipMount !== "cockpit") return null;
-  const cam = R.flight.af.camera;
-  const half = Math.tan((cam.fovDeg * Math.PI) / 360) / Math.max(aspect, 0.1);
-  return { fovDeg: (2 * Math.atan(half) * 180) / Math.PI, tiltDeg: cam.tiltDeg };
+  // (DS6: the player's camera settings, taken at once)
+  const fov = clampTuning("droneFov", this.s.droneFov);
+  const half = Math.tan((fov * Math.PI) / 360) / Math.max(aspect, 0.1);
+  return { fovDeg: (2 * Math.atan(half) * 180) / Math.PI, tiltDeg: clampTuning("droneCamTilt", this.s.droneCamTilt) };
 }
 
 /** The camera onto the drone at time `tt` (its craft's pose: the views about it). */
@@ -550,6 +615,7 @@ function droneStep(this: CameraController, dt: number, pad: ReturnType<GamepadIn
   }
   R.radioOwns = RR ? Object.keys(RR.switches) : [];
   radioFromInput(inp, this.pilot.throttle, R.radio);
+  droneRetune(this, R);
   droneWind(this, R.flight, sec);
   R.flight.advance(sec, R.radio);
   // (DS4: a prop broken or chipped by a strike, said once — the relaunch's new props reset the count)

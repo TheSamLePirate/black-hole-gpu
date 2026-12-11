@@ -8,6 +8,10 @@
 import { lang, t, type Text, tr } from "../../i18n";
 import type { Settings } from "../../settings";
 import { type ControlDef, SCHEMA, SCHEMA_BY_KEY } from "../schema";
+import { TUNING_NUMBERS } from "../../drone/tuning";
+
+/** (DS6) The drone's player settings of a group (drone/tuning.ts): the expert's are the Labo's. */
+const droneKeys = (group: string): (keyof Settings)[] => TUNING_NUMBERS.filter((t) => t.group === group && !t.expert).map((t) => t.key);
 
 export type PlayerTab = "game" | "graphics" | "display" | "audio" | "controls" | "access" | "interface" | "network" | "offline";
 
@@ -265,6 +269,12 @@ export const PLAYER_MENU: PlayerGroup[] = [
   // ---- controls (and the controls' own screens: ui/settings/player.ts)
   { tab: "controls", title: { fr: "Retours", en: "Feedback" }, keys: ["haptics"] },
   { tab: "controls", title: { fr: "Drone FPV", en: "FPV drone" }, keys: ["droneStickMode", "droneThrottle"] },
+  {
+    tab: "controls",
+    title: { fr: "Drone : rates et gaz", en: "Drone: rates and throttle" },
+    keys: ["droneRatesType", ...droneKeys("Drone rates")],
+  },
+  { tab: "controls", title: { fr: "Drone : châssis et caméra", en: "Drone: airframe and camera" }, keys: droneKeys("Drone airframe") },
   // ---- accessibility
   { tab: "access", title: { fr: "Lisibilité", en: "Legibility" }, keys: ["uiScale", "hudPalette", "subtitles"] },
   { tab: "access", title: { fr: "Mouvement", en: "Motion" }, keys: ["reduceMotion"] },
@@ -327,6 +337,10 @@ export const LAB_ONLY: (keyof Settings)[] = [
   "radioVoiceEngine",
   "radioVoiceFr",
   "radioVoiceEn",
+  // (DS6: the drone's controller — PIDs, feedforward, levels, TPA, anti-gravity, filters, its loop —: an expert's, as
+  // Betaflight's own PID tab; the player's rates and airframe are on the player's screen)
+  "droneLoopKhz",
+  ...TUNING_NUMBERS.filter((t) => t.expert).map((t) => t.key),
 ];
 
 /** every key the player's screen shows (the schema's ones: the special rows left out) */

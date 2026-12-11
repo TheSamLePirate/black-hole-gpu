@@ -1,3 +1,4 @@
+import { type DroneTuning, TUNING_DEFAULTS, TUNING_NUMBER_KEYS } from "./drone/tuning";
 import type { IssCameraId } from "./system/iss-cameras";
 import { LANDSCAPES, landscapeFov, photoUtc, viewHeading } from "./system/landscapes";
 import type { BodyView } from "./system/our-side";
@@ -190,7 +191,9 @@ export const QUALITY: Record<Quality, Pick<Settings, QualityKeys> & Partial<Sett
   },
 };
 
-export interface Settings {
+/** (DS6) The drone's rates, controller, loop, airframe and camera (drone/tuning.ts: one table, Betaflight's names and ranges):
+ *  `droneRatesType`, `droneLoopKhz` and the numbers of TUNING_NUMBER_KEYS. */
+export interface Settings extends DroneTuning {
   spin: number;
   // camera (Boyer–Lindquist position of the observer)
   distance: number;
@@ -1041,6 +1044,7 @@ export function defaultSettings(): Settings {
     haptics: 0.6,
     droneStickMode: "2",
     droneThrottle: "trigger",
+    ...TUNING_DEFAULTS,
     dynamicResolution: false,
   };
 }
@@ -2492,6 +2496,10 @@ export const SETTING_KIND: Record<keyof Settings, SettingKind> = {
   dynamicResolution: "pref",
   droneStickMode: "pref",
   droneThrottle: "pref",
+  // (DS6: the pilot's own drone — kept across scenes, never in a save, as a radio's profile is)
+  droneRatesType: "pref",
+  droneLoopKhz: "pref",
+  ...(Object.fromEntries(TUNING_NUMBER_KEYS.map((k) => [k, "pref"])) as Record<(typeof TUNING_NUMBER_KEYS)[number], "pref">),
 };
 
 /** The settings of these kinds. */

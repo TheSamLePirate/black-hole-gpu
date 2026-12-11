@@ -207,6 +207,58 @@ secousse.
 - Descendre verticalement vite et remettre les gaz au dernier moment : il traverse son sillage, perd de la poussée et secoue
   au moment où il en a besoin.
 
+## Leçon 4 — Régler son drone : rates, gaz, châssis, contrôleur
+
+**But.** Régler la réponse du drone à ses manches, sa courbe des gaz, son châssis et, pour l'expert, son contrôleur, et savoir
+quand chaque réglage est pris.
+
+**À comprendre.**
+
+- Les **rates** changent un manche en vitesse de rotation. Ce sont ceux de Betaflight : cinq sortes (Actual par défaut,
+  Betaflight, Quick, KISS, RaceFlight) et trois nombres par axe, les mêmes que dans le configurateur (`roll_rc_rate`,
+  `roll_srate`, `roll_expo`). En Actual : le centre × 10 °/s, le maximum × 10 °/s, l'expo en %. Le défaut, 7 / 67 / 0, donne
+  670 °/s manche à fond. Freestyle : souvent 800 à 1 000 °/s.
+- **La courbe tracée** à droite des réglages est celle que le contrôleur vole : chaque sorte borne ses nombres comme Betaflight
+  (en Actual, 200 au plus), et la courbe le montre. Ses chiffres sont écrits en dessous (°/s au centre et à fond, par axe).
+- **Quand chaque réglage est pris** (comme Betaflight) :
+  - les rates, la courbe des gaz et les gains du contrôleur : **à l'image suivante, en vol**, sans désarmer (les intégrateurs et
+    les filtres gardés) ;
+  - le châssis (masse, batterie, KV), la boucle (8 ou 4 kHz) et les filtres : **à la prochaine relance** (⇧X) ou quand on reprend
+    le drone garé — un drone neuf, comme un « save and reboot » de Betaflight. Le pilote en est prévenu ;
+  - la caméra FPV (inclinaison, champ) : tout de suite.
+- **Le châssis** part du 5″ (650 g). Sa batterie, ses moteurs et sa masse se règlent ; les lois d'échelle sont dans la référence,
+  et la plupart sont **estimées**.
+- **Retrouver son drone.** Paramètres → Commandes → « Drone : profils et Betaflight » : garder ses réglages sous un nom et les
+  reprendre ; **coller le `diff` de son vrai drone** (la commande `diff` ou `diff all` de la CLI de Betaflight) — ses rates, PID,
+  filtres et sa boucle deviennent ceux du drone du jeu, ce que le diff ne nomme pas revient au défaut de Betaflight, le châssis
+  reste ; l'écran dit ce qu'il a pris, ce que le jeu ne modélise pas et ce qu'il a borné. L'inverse : écrire les réglages en diff,
+  à coller dans la CLI. Les profils s'exportent et s'importent en JSON.
+- Paramètres **met le jeu en pause** : un réglage changé l'écran ouvert est pris à la reprise, à l'image suivante. La courbe,
+  elle, montre déjà ce qui volera.
+
+**Au clavier, à la manette.** Paramètres → Commandes → « Drone : rates et gaz » et « Drone : châssis et caméra » ; ← → change la
+valeur de la ligne choisie. Le contrôleur (PID, feedforward, D max, forces d'Angle et d'Horizon, TPA, anti-gravité, filtres,
+boucle) est au **Labo**, section Jeu, case « avancé ».
+
+**Par `__bh` et TARS.**
+
+```js
+__bh.settings.droneRollRate = 90;      // le maximum du roulis (Actual : 900 °/s), pris à l'image suivante
+__bh.drone.state().tuning;             // { ratesType, maxRateDps: [r, t, l], loopKhz, massG } : ce qui vole
+__bh.drone.state().tuningPending;      // vrai : un réglage du châssis attend la relance
+__bh.drone.importDiff(texte);          // le diff de Betaflight collé : { said, taken, unknown, clamped, rejected }
+__bh.drone.profile("save", "Freestyle"); // garder ; "load" pour reprendre, "delete" pour oublier
+```
+
+TARS règle les mêmes clés par `set_settings` (« mets les rates du roulis à 900 °/s »).
+
+**Réussi quand.** La courbe affichée et `state().tuning.maxRateDps` disent la même vitesse ; après ⇧X, `tuningPending` est faux.
+
+**Erreurs.**
+
+- Monter le maximum en Actual au-delà de 200 : la sorte le borne (2 000 °/s), comme Betaflight.
+- Changer la masse en vol et s'étonner que rien ne change : le châssis attend la relance.
+
 ---
 
 # Partie II — La référence
@@ -264,6 +316,27 @@ n'est dans le jeu.
 
 **L'armement.** Les noms des refus sont ceux de Betaflight (`ARMING_DISABLED_NAMES`). L'interrupteur est lu une boucle en retard,
 comme dans Betaflight. La relance vide l'image gardée des interrupteurs (`Arming.relaunchDisarm`).
+
+**Les réglages (DS6, `src/drone/tuning.ts`).** Une seule table porte chaque réglage du drone : sa clé de jeu, son nom dans la CLI
+de Betaflight, sa plage (celle de `cli/settings.c`) et son défaut (celui de Betaflight et du préréglage 5″). Les réglages du jeu
+(`settings.ts`), leurs contrôles (`ui/schema.ts droneSchema` : Paramètres, Labo, TARS, recherche, parité), la configuration du
+contrôleur (`fcConfigOf`) et le châssis (`airframeOf`) en dérivent.
+
+| Partie | Réglages | Pris |
+|---|---|---|
+| rates | `droneRatesType` ; `drone{Roll,Pitch,Yaw}{RcRate,Rate,Expo}` ; `droneThrMid`, `droneThrExpo` | à l'image suivante (`rc.setRates`, comme un changement de profil de rates) |
+| gains | `drone{Roll,Pitch,Yaw}{P,I,D,F}`, `drone{Roll,Pitch}DMax`, `droneAngleStrength`, `droneHorizonStrength`, `droneAngleLimit`, `droneTrainerLimit`, `droneTpaRate`, `droneTpaBreakpoint`, `droneAntiGravity` | à l'image suivante (`pid.setGains` = `pidInitConfig` de Betaflight : filtres et intégrateurs gardés) |
+| craft | `droneLoopKhz`, `droneItermRelaxCutoff`, `droneGyroLpfHz`, `droneDtermLpfHz` ; `droneDryMassG`, `droneCells`, `droneCapacityMah`, `droneMotorKv` | à la relance ou à la reprise : le vol refait (« save and reboot ») |
+| view | `droneCamTilt`, `droneFov` | tout de suite |
+
+Les filtres réglés sont les passe-bas dynamiques de Betaflight : le minimum réglé, le maximum au double (le rapport des défauts,
+250/500 et 75/150), 0 les coupe. **Le châssis** suit des lois d'échelle depuis le 5″ :
+- la batterie : masse ∝ éléments × capacité, résistances ∝ éléments / capacité, constante de temps gardée, capacité utile dans la
+  part mesurée du nominal (1 208 / 1 300) — **estimé** ;
+- la masse totale : la masse sèche plus la batterie ; l'inertie ∝ masse (même géométrie) ; la traînée des rotors ∝ √masse
+  (la formule du préréglage) — dérivé ;
+- les moteurs : résistance ∝ (1790/KV)², courant à vide ∝ KV/1790 — **estimé** (un autre KV est un autre moteur).
+- Ni les hélices ni la géométrie ne se règlent : elles viennent des familles (DS8).
 
 ## 4. Les commandes
 
@@ -378,6 +451,9 @@ jamais les manches. La parité est prouvée par `tests/dronesim-api.test.ts`, av
   par image en médiane sur le M1 Max, 0,5 ms (1,2 ms au 95ᵉ centile) sur kerr-mini. **Le coût GPU de son modèle n'est pas mesuré.**
 - **La vitesse au-delà de 9 m/s est une estimation.** La traînée linéaire des rotors (0,4 s⁻¹) a été identifiée sous 9 m/s, et la
   traînée de la cellule n'est pas publiée pour un 5″ ([CONSTANTES](analyse-drone-sim/CONSTANTES-5POUCES-2026-12-10.md) A11, A16).
+- **Les réglages (DS6, 11 déc.)** : les filtres réglables sont les passe-bas dynamiques seulement (pas les notchs, ni les filtres
+  RPM) ; les hélices et la géométrie ne se règlent pas (familles, DS8) ; les lois d'échelle de la batterie et des moteurs sont
+  estimées ; l'inclinaison de la caméra ne tourne pas la caméra du modèle 3D (seulement la vue FPV).
 - **L'air (DS5, 11 déc.)** : seule la **poussée** de chaque hélice est modulée, pas son couple ; **pas** d'effet de plafond, **pas**
   de dessous du vent des obstacles (le vent traverse les bâtiments), **pas** de portance de translation ; la turbulence est tirée au
   centre du drone, pas par hélice, et le vent du jeu suppose au moins 5 m/s de vitesse air (Dryden) ; l'effacement de l'effet de

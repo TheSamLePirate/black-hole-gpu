@@ -28,6 +28,9 @@ import {
   searchSettings,
 } from "./menu";
 import { COSTS_MEASURED, SETTING_COSTS } from "./costs";
+import { droneRatesFigure, droneThrottleFigure } from "./drone-curve";
+import { droneProfilesScreen } from "./drone-profiles";
+import type { DroneApi } from "../../drone/api";
 import type { OfflineHost, OfflineTab } from "./offline";
 import { costDots, costShare, formatValue, numberAt, sameValue, sliderPercent, stepNumber } from "./values";
 
@@ -65,6 +68,11 @@ const T = {
   keysHint: { fr: "Chaque touche, remappable ; les profils", en: "Every key, remappable; the profiles" },
   pads: { fr: "Manettes et HOTAS", en: "Gamepads and HOTAS" },
   padsHint: { fr: "Les contrôleurs branchés, leurs axes, leurs boutons", en: "The controllers plugged in, their axes, their buttons" },
+  droneProfiles: { fr: "Drone : profils et Betaflight", en: "Drone: profiles and Betaflight" },
+  droneProfilesHint: {
+    fr: "Garder ses réglages sous un nom, coller un diff de Betaflight, exporter",
+    en: "Keep its settings under a name, paste a Betaflight diff, export",
+  },
   usb: { fr: "Brancher une manette USB", en: "Connect a USB controller" },
   usbHint: {
     fr: "Une manette que le navigateur ne voit pas (Xbox 360 filaire)",
@@ -117,6 +125,8 @@ export interface PlayerDeps {
   hold(on: boolean): void;
   /** the Offline tab (its storage, its cache, its zones) */
   offline?: OfflineTab;
+  /** (DS6) the drone's handle (`__bh.drone`): its profiles and Betaflight's diff, a screen of the controls */
+  drone?: () => DroneApi | null;
   toast(text: string): void;
 }
 
@@ -392,6 +402,21 @@ export class PlayerSettings {
         screen("keys", T.keys, T.keysHint, () => this.leaveFor(this.d.controls));
         screen("pads", T.pads, T.padsHint, () => this.leaveFor(this.d.pads));
         if (this.d.connectController) screen("usb", T.usb, T.usbHint, () => this.d.connectController?.());
+        const drone = this.d.drone?.();
+        if (drone)
+          screen("drone-profiles", T.droneProfiles, T.droneProfilesHint, () =>
+            this.router?.push(
+              droneProfilesScreen(drone, {
+                toast: (s) => this.d.toast(s),
+                refresh: () => this.router?.refresh(),
+                prompts: () =>
+                  this.prompts([
+                    ["confirm", T.change],
+                    ["back", T.back],
+                  ]),
+              }),
+            ),
+          );
       }
       for (const g of rowsOf(this.tab, this.d.settings)) {
         rows.push(el("h4", "tt-group", tr(g.title)));
@@ -628,6 +653,9 @@ export class PlayerSettings {
         el("p", "pls-note", fill(tr(T.costWhere), COSTS_MEASURED.machine, COSTS_MEASURED.date)),
       );
     }
+    // (DS6: the drone's rates and throttle curves, live — the ones its controller flies)
+    if (d.key === "droneThrMid" || d.key === "droneThrExpo") extra.unshift(droneThrottleFigure(this.d.settings));
+    else if (d.group === "Drone rates") extra.unshift(droneRatesFigure(this.d.settings));
     const opt = d.type === "choice" ? (d as ChoiceDef).options.find((o) => sameValue(o.value, this.d.settings[d.key])) : null;
     const text = [d.help ? t(d.help) : "", opt?.hint ? `${t(opt.label)} : ${t(opt.hint)}` : ""].filter(Boolean).join("\n\n");
     this.explainText(explain, t(d.label), text, extra);

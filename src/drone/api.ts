@@ -2,11 +2,16 @@
 // same actions as the player's keys (U arm, F mode, ⇧X relaunch — main.ts), the same state as its OSD. Never its sticks: the
 // pilot flies it (DS-S9). Not the GIS's replayed drone (`__bh.gis.track`, gis/track-playback.ts): this one is flown.
 import type { CameraController } from "../controls";
-import { t } from "../i18n";
+import { t, tf } from "../i18n";
 import { type RadioChannel, radioChannels, readRadio } from "../input/radio";
 import type { RadioControls } from "../input/radios";
 import type { Collider } from "./colliders";
 import { ARMING_DISABLED_NAMES } from "./fc/arming";
+import { maxRate } from "./fc/rates";
+import { readDiff, writeDiff } from "./bf-diff";
+import { deleteProfile, exportProfiles, importProfiles, type ProfileStore, readProfiles, saveProfile } from "./profiles";
+import { TUNING_DEFAULTS, tuningFrom } from "./tuning";
+import { droneCraftPending } from "../controller/droneflight";
 import type { Anchor } from "./flight";
 
 /** The drone's flight modes, as Betaflight names its boxes (Horizon takes over Angle; neither: Acro). */
@@ -61,6 +66,11 @@ export interface DroneApiState {
     last: { mat: string; speed: number; prop: number; result: string } | null;
   };
   colliders: number;
+  /** (DS6) its settings as flown: the rates' kind and each axis's rate at full stick [°/s] (roll, pitch, yaw), the controller's
+   *  loop [kHz], its all-up mass [g]; `tuningPending` — an airframe, loop or filter setting set since it was made, taken at its
+   *  next relaunch (⇧X) */
+  tuning: { ratesType: string; maxRateDps: [number, number, number]; loopKhz: number; massG: number };
+  tuningPending: boolean;
 }
 
 /** The handle: its state, the drone flown here, its arm switch, its mode, its relaunch. Each action says what it did. */
@@ -80,6 +90,20 @@ export interface DroneApi {
   turtle(on?: boolean): string;
   /** (DS4) the world's solids within `reach` [m] of it (trees, buildings, bridge decks — what it collides with), the nearest first */
   solids(reach?: number): DroneSolid[];
+  /** (DS6) the player's drone profiles' names (their settings kept in the browser) */
+  profiles(): string[];
+  /** (DS6) a profile: the settings now kept under a name (save), a profile's taken into the settings (load), forgotten (delete) */
+  profile(op: "save" | "load" | "delete", name: string): string;
+  /** (DS6) a Betaflight CLI `diff` (or `diff all`) taken into the settings: its rates, PIDs, filters, loop — the rest Betaflight's
+   *  defaults, the airframe and camera kept; what it took, did not know, clamped and could not read */
+  importDiff(text: string): { said: string; taken: string[]; unknown: string[]; clamped: string[]; rejected: string[] };
+  /** (DS6) the settings as a Betaflight diff */
+  exportDiff(): string;
+  /** (DS6) the profiles as a JSON file's text, and a JSON file's profiles kept */
+  exportProfiles(): string;
+  importProfiles(text: string): { said: string; imported: string[]; problems: string[] };
+  /** (DS6) every drone setting back to its default (Betaflight's, the 5″'s) */
+  resetTuning(): string;
 }
 
 /** A solid near the drone (DS4): its kind, its material, its centre's offset from the drone [m: east, north], its bottom and top
@@ -108,6 +132,15 @@ export interface DroneRadioState {
   read: { roll: number; pitch: number; yaw: number; throttle: number; switches: Record<string, boolean | undefined> };
 }
 
+/** The browser's storage when there is one, else one in memory (a test, a worker) — the profiles' (drone/profiles.ts). */
+function browserStore(): ProfileStore {
+  try {
+    if (typeof localStorage !== "undefined") return localStorage;
+  } catch {}
+  const m = new Map<string, string>();
+  return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => void m.set(k, v) };
+}
+
 /**
  * The handle over the controller (`taken`: the page told the craft changed — its panels, its URL — main.ts). The actions are the
  * controller's own (`switchVessel`, `droneSystem`, `droneSetMode`), the ones the craft's choice and the keys call: no second path.
@@ -117,10 +150,61 @@ export function droneApi(
   taken: () => void = () => {},
   radios?: RadioControls,
   world?: (anchor: Anchor, p: ArrayLike<number>, reach: number) => readonly Collider[],
+  store: ProfileStore = browserStore(),
 ): DroneApi {
   const flown = () => c.flownDrone();
   const NOT_FLOWN = () => t("No drone flown");
   return {
+    profiles() {
+      return [...readProfiles(store).keys()];
+    },
+    profile(op, name) {
+      if (op === "save") {
+        const n = saveProfile(store, name, tuningFrom(c.s));
+        return n ? tf("Drone profile « {0} » kept", n) : t("A profile needs a name");
+      }
+      if (op === "delete")
+        return deleteProfile(store, name)
+          ? tf("Drone profile « {0} » forgotten", name.trim())
+          : tf("No drone profile « {0} »", name.trim());
+      const p = readProfiles(store).get(name.replace(/\s+/g, " ").trim());
+      if (!p) return tf("No drone profile « {0} »", name.trim());
+      Object.assign(c.s, p);
+      return tf("Drone profile « {0} » taken", name.trim());
+    },
+    importDiff(text) {
+      const r = readDiff(text, tuningFrom(c.s));
+      if (!r.taken.length && !r.unknown.length)
+        return { said: t("Not a Betaflight diff: nothing taken"), taken: [], unknown: r.unknown, clamped: r.clamped, rejected: r.rejected };
+      Object.assign(c.s, r.tuning);
+      return {
+        said: tf(
+          "Betaflight diff taken: {0} settings; {1} not modelled, {2} clamped, {3} lines not read",
+          String(r.taken.length),
+          String(r.unknown.length),
+          String(r.clamped.length),
+          String(r.rejected.length),
+        ),
+        taken: r.taken,
+        unknown: r.unknown,
+        clamped: r.clamped,
+        rejected: r.rejected,
+      };
+    },
+    exportDiff() {
+      return writeDiff(tuningFrom(c.s));
+    },
+    exportProfiles() {
+      return exportProfiles(store);
+    },
+    importProfiles(text) {
+      const r = importProfiles(store, text);
+      return { said: tf("{0} drone profiles kept", String(r.imported.length)), ...r };
+    },
+    resetTuning() {
+      Object.assign(c.s, TUNING_DEFAULTS);
+      return t("Drone settings back to their defaults");
+    },
     state() {
       const R = c.droneRun;
       if (!R) return null;
@@ -170,6 +254,13 @@ export function droneApi(
         props: [...F.state.propHealth],
         hits: { ...F.hits, byMat: { ...F.hits.byMat }, last: F.hits.last ? { ...F.hits.last } : null },
         colliders: F.colliders.length,
+        tuning: {
+          ratesType: F.fc.config.rates.type,
+          maxRateDps: [maxRate(F.fc.config.rates, 0), maxRate(F.fc.config.rates, 1), maxRate(F.fc.config.rates, 2)],
+          loopKhz: 1000 / F.fc.config.looptimeUs,
+          massG: Math.round(F.af.mass * 1000),
+        },
+        tuningPending: droneCraftPending(R, c.s),
       };
     },
     fly() {

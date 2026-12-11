@@ -3360,11 +3360,33 @@ export function gameTools(h: GameHost): Tool[] {
     {
       name: "drone",
       description:
-        "The drone the pilot flies (an FPV quad flown by its own Betaflight flight controller, on the real Earth) — not a drone's flight played again from a file (that one is gis's track). state: its airframe, armed or not and why Betaflight will not arm (BOOTGRACE: its 5 s after power-up, THROTTLE: the throttle not at zero, ANGLE: tilted too far…), its mode asked and flown (angle: it levels itself; horizon; acro: rates only; turtle: flipping itself back over), on the ground or not, where it is (WGS84), its height over the ground and over its take-off, its speed, attitude, motors, pack (V, per cell, mAh used), the time armed. fly: the pilot takes the drone, set down on the ground before the camera (the Earth only, its ground loaded; a craft flown first). arm (on optional: true or false; flipped when omitted): its arm switch — Betaflight then arms it or says why not. disarm: the switch off. mode (mode optional: angle, horizon or acro; the next one when omitted). relaunch: set down again where it was set down — disarmed, a fresh pack, its timer at 0 (after a crash). radio: the FPV radio plugged in by USB (EdgeTX) — its name, calibrated by the pilot or as it comes (AETR, AUX1 arm, AUX2 mode, AUX3 turtle), each function's channel and reading in µs, its switches' ranges and which are on; when a radio is in, its switches own arm and mode (arm and mode then say to use the radio). Calibrating it is the pilot's, in Settings → Controllers. turtle (on optional; flipped when omitted): its turtle switch — upside down after a crash, on, then armed, the pilot's roll or pitch stick levers it over (key G). solids: what it can hit within 30 m — trees (trunk, crown), buildings, bridge decks — the nearest first, with their offsets (east, north [m]), bottom and top. state also gives its props' health (1 whole, 0 broken) and its strikes. Never its sticks: the pilot flies it.",
+        "The drone the pilot flies (an FPV quad flown by its own Betaflight flight controller, on the real Earth) — not a drone's flight played again from a file (that one is gis's track). state: its airframe, armed or not and why Betaflight will not arm (BOOTGRACE: its 5 s after power-up, THROTTLE: the throttle not at zero, ANGLE: tilted too far…), its mode asked and flown (angle: it levels itself; horizon; acro: rates only; turtle: flipping itself back over), on the ground or not, where it is (WGS84), its height over the ground and over its take-off, its speed, attitude, motors, pack (V, per cell, mAh used), the time armed. fly: the pilot takes the drone, set down on the ground before the camera (the Earth only, its ground loaded; a craft flown first). arm (on optional: true or false; flipped when omitted): its arm switch — Betaflight then arms it or says why not. disarm: the switch off. mode (mode optional: angle, horizon or acro; the next one when omitted). relaunch: set down again where it was set down — disarmed, a fresh pack, its timer at 0 (after a crash). radio: the FPV radio plugged in by USB (EdgeTX) — its name, calibrated by the pilot or as it comes (AETR, AUX1 arm, AUX2 mode, AUX3 turtle), each function's channel and reading in µs, its switches' ranges and which are on; when a radio is in, its switches own arm and mode (arm and mode then say to use the radio). Calibrating it is the pilot's, in Settings → Controllers. turtle (on optional; flipped when omitted): its turtle switch — upside down after a crash, on, then armed, the pilot's roll or pitch stick levers it over (key G). solids: what it can hit within 30 m — trees (trunk, crown), buildings, bridge decks — the nearest first, with their offsets (east, north [m]), bottom and top. state also gives its props' health (1 whole, 0 broken) and its strikes, and its settings as flown (tuning: its rates' kind, each axis's rate at full stick, its loop, its mass; tuningPending: an airframe, loop or filter setting waiting for its relaunch). Its settings themselves (rates, throttle curve, PIDs, airframe, camera: the drone* keys, Betaflight's names and ranges) are set with set_settings. profiles: the pilot's saved drone profiles; profile_save, profile_load, profile_delete (name): keep the settings now under a name, take a profile's into the settings, forget one. import_diff (text): a Betaflight CLI diff pasted by the pilot taken into the settings (its rates, PIDs, filters, loop; the rest Betaflight's defaults) — what it took, did not model, clamped, could not read. export_diff: the settings as a Betaflight diff. reset_tuning: every drone setting back to its default. Never its sticks: the pilot flies it.",
       params: {
-        action: { type: "string", enum: ["state", "fly", "arm", "disarm", "mode", "relaunch", "radio", "turtle", "solids"] },
+        action: {
+          type: "string",
+          enum: [
+            "state",
+            "fly",
+            "arm",
+            "disarm",
+            "mode",
+            "relaunch",
+            "radio",
+            "turtle",
+            "solids",
+            "profiles",
+            "profile_save",
+            "profile_load",
+            "profile_delete",
+            "import_diff",
+            "export_diff",
+            "reset_tuning",
+          ],
+        },
         on: { type: "boolean" },
         mode: { type: "string", enum: ["angle", "horizon", "acro"] },
+        name: { type: "string", description: "profile_*: the profile's name" },
+        text: { type: "string", description: "import_diff: the Betaflight CLI diff's text" },
       },
       required: ["action"],
       run: act((a) => {
@@ -3381,6 +3403,13 @@ export function gameTools(h: GameHost): Tool[] {
         if (a.action === "radio") return D.radio() ?? { radio: false, said: t("No radio plugged in") };
         if (a.action === "turtle") return D.turtle(a.on as boolean | undefined);
         if (a.action === "solids") return D.solids(30).slice(0, 12);
+        if (a.action === "profiles") return D.profiles();
+        if (a.action === "profile_save") return D.profile("save", String(a.name ?? ""));
+        if (a.action === "profile_load") return D.profile("load", String(a.name ?? ""));
+        if (a.action === "profile_delete") return D.profile("delete", String(a.name ?? ""));
+        if (a.action === "import_diff") return D.importDiff(String(a.text ?? ""));
+        if (a.action === "export_diff") return D.exportDiff();
+        if (a.action === "reset_tuning") return D.resetTuning();
         return D.relaunch();
       }),
     },

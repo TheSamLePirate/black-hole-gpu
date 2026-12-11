@@ -5,6 +5,7 @@
 import { afterAll, afterEach, describe, expect, test } from "bun:test";
 import { type GameHost, gameTools } from "../src/ai/game-tools";
 import { type DroneApi, type DroneApiState, droneApi } from "../src/drone/api";
+import { TUNING_DEFAULTS, tuningFrom } from "../src/drone/tuning";
 import { fleet } from "../src/fleet";
 import { ourGroundPose } from "../src/game/place";
 import { setGroundRelief } from "../src/system/our-surface";
@@ -159,6 +160,64 @@ describe("__bh.drone and TARS's drone tool (DS2f)", () => {
     expect(gis.description).toMatch(/A drone's flight played again/);
     const params = Object.keys(drone.params ?? {});
     expect(params.some((p) => /roll|pitch|yaw|throttle|stick/.test(p))).toBe(false);
+  });
+});
+
+describe("__bh.drone and TARS's drone tool: the settings' profiles and Betaflight's diff (DS6)", () => {
+  const DIFF =
+    "# master\nset gyro_lpf1_dyn_min_hz = 300\nprofile 0\nset p_roll = 52\nset vtx_band = 5\nrateprofile 0\nset roll_srate = 85\n";
+  type S6 = { tars: Record<string, unknown>; bh: (d: DroneApi) => unknown; pre?: (s: Record<string, unknown>) => void };
+  const S6: S6[] = [
+    { tars: { action: "profiles" }, bh: (d) => d.profiles() },
+    { tars: { action: "profile_save", name: "Nerveux" }, bh: (d) => d.profile("save", "Nerveux"), pre: (s) => (s.droneRollRate = 90) },
+    { tars: { action: "profile_save", name: "" }, bh: (d) => d.profile("save", "") },
+    { tars: { action: "reset_tuning" }, bh: (d) => d.resetTuning() },
+    { tars: { action: "profile_load", name: "Nerveux" }, bh: (d) => d.profile("load", "Nerveux") },
+    { tars: { action: "profile_load", name: "Absent" }, bh: (d) => d.profile("load", "Absent") },
+    { tars: { action: "import_diff", text: DIFF }, bh: (d) => d.importDiff(DIFF) },
+    { tars: { action: "import_diff", text: "hello" }, bh: (d) => d.importDiff("hello") },
+    { tars: { action: "export_diff" }, bh: (d) => d.exportDiff() },
+    { tars: { action: "profile_delete", name: "Nerveux" }, bh: (d) => d.profile("delete", "Nerveux") },
+    { tars: { action: "profiles" }, bh: (d) => d.profiles() },
+  ];
+  async function play6(way: "tars" | "bh" | "tars-without-name") {
+    const run = f35AtEdwards();
+    const m = new Map<string, string>();
+    const d = droneApi(run.c, () => {}, undefined, undefined, { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => void m.set(k, v) });
+    const tool = gameTools({ drone: d, log: () => [] } as unknown as GameHost).find((t) => t.name === "drone")!;
+    const out: unknown[] = [];
+    for (const s of S6) {
+      s.pre?.(run.c.s as unknown as Record<string, unknown>);
+      const said =
+        way === "bh"
+          ? s.bh(d)
+          : await tool.run(way === "tars" ? { ...s.tars } : { ...s.tars, name: undefined }, new AbortController().signal);
+      out.push({ said, tuning: tuningFrom(run.c.s) });
+    }
+    return out;
+  }
+  test("the same script both ways: each step says the same and leaves the same settings — its witness, a tool losing the name", async () => {
+    const A = await play6("tars");
+    resetFlights();
+    const B = await play6("bh");
+    expect(A).toEqual(B);
+    resetFlights();
+    expect(await play6("tars-without-name")).not.toEqual(B);
+  });
+  test("what each does: kept, refused without a name, defaults, taken back, unknown, a diff taken and said, not a diff refused", async () => {
+    const B = (await play6("bh")) as { said: unknown; tuning: ReturnType<typeof tuningFrom> }[];
+    expect(B[0]!.said).toEqual([]);
+    expect(B[1]!.said).toBe("Drone profile « Nerveux » kept");
+    expect(B[2]!.said).toBe("A profile needs a name");
+    expect(B[3]!.tuning.droneRollRate).toBe(TUNING_DEFAULTS.droneRollRate);
+    expect(B[4]!.tuning.droneRollRate).toBe(90);
+    expect(B[5]!.said).toBe("No drone profile « Absent »");
+    expect(B[6]!.said).toMatchObject({ unknown: ["vtx_band"], clamped: [], rejected: [] });
+    expect([B[6]!.tuning.droneRollP, B[6]!.tuning.droneRollRate, B[6]!.tuning.droneGyroLpfHz]).toEqual([52, 85, 300]);
+    expect((B[7]!.said as { said: string }).said).toBe("Not a Betaflight diff: nothing taken");
+    expect(B[7]!.tuning).toEqual(B[6]!.tuning);
+    expect(B[8]!.said as string).toContain("set p_roll = 52");
+    expect(B[10]!.said).toEqual([]);
   });
 });
 

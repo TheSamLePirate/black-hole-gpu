@@ -6,6 +6,7 @@ import { AGENT_MODELS } from "../ai/openrouter";
 import { AURA_VOICES, type AuraVoice } from "../audio/aura-voices";
 import { voiceHint } from "../i18n/fr-voices";
 import { FORMATION_IDS, FORMATIONS } from "../game/formations";
+import { TUNING_NUMBERS } from "../drone/tuning";
 
 /** What a setting affects: a re-trace, only the final resolve, nothing, or the canvas size. */
 export type Effect = "scene" | "display" | "none" | "resize";
@@ -90,6 +91,64 @@ export const GROUP_SWITCH: Record<string, keyof Settings> = {
   "Interstellar wormhole": "wormhole",
   "Companion star": "sun",
 };
+
+/**
+ * (DS6) The drone's settings' controls, from its one table (drone/tuning.ts): its rates' kind, then each number with Betaflight's
+ * range and name — the player's in Paramètres (rates, airframe, camera), the expert's in the Labo (controller, loop, filters).
+ */
+function droneSchema(): ControlDef[] {
+  const kinds: ChoiceDef = {
+    key: "droneRatesType",
+    type: "choice",
+    section: "game",
+    group: "Drone rates",
+    label: "Rates kind",
+    style: "select",
+    effect: "none",
+    options: [
+      { value: "actual", label: "Actual", hint: "Centre sensitivity, max rate, expo: Betaflight's default" },
+      { value: "betaflight", label: "Betaflight", hint: "RC rate, super rate, RC expo: the classic curve" },
+      { value: "quick", label: "Quick", hint: "RC rate, max rate, expo" },
+      { value: "kiss", label: "KISS", hint: "RC rate, rate, RC curve" },
+      { value: "raceflight", label: "RaceFlight", hint: "Rate, acro+, expo" },
+    ],
+    help: "How the three numbers of each axis turn a stick into a rotation rate (Betaflight's rates_type). The curve shows the result.",
+    keywords: "drone fpv rates actual betaflight quick kiss raceflight curve",
+  };
+  const loop: ChoiceDef = {
+    key: "droneLoopKhz",
+    type: "choice",
+    section: "game",
+    group: "Drone controller",
+    label: "Controller loop",
+    style: "segmented",
+    effect: "none",
+    options: [
+      { value: "8", label: "8 kHz", hint: "As a modern flight controller runs" },
+      { value: "4", label: "4 kHz", hint: "Lighter for the computer; a slightly slower response" },
+    ],
+    help: "How often the drone's flight controller runs. Taken at the next relaunch.",
+    keywords: "drone fpv loop pid frequency khz performance",
+  };
+  const rows: ControlDef[] = TUNING_NUMBERS.map(
+    (t): NumberDef => ({
+      key: t.key,
+      type: "number",
+      section: "game",
+      group: t.group,
+      label: t.label,
+      min: t.min,
+      max: t.max,
+      step: t.step,
+      unit: t.unit,
+      effect: "none",
+      help: t.help,
+      advanced: t.expert || undefined,
+      keywords: `drone fpv ${t.group.toLowerCase()} ${t.bf ?? ""}`.trim(),
+    }),
+  );
+  return [kinds, ...rows.filter((r) => r.group === "Drone rates"), loop, ...rows.filter((r) => r.group !== "Drone rates")];
+}
 
 const diskOn = (s: Settings) => s.disk;
 const jetOn = (s: Settings) => s.jet;
@@ -4547,7 +4606,7 @@ export const SCHEMA: ControlDef[] = [
     key: "droneStickMode",
     type: "choice",
     section: "game",
-    group: "Sound",
+    group: "Drone FPV",
     label: "Drone: stick mode",
     style: "segmented",
     effect: "none",
@@ -4564,7 +4623,7 @@ export const SCHEMA: ControlDef[] = [
     key: "droneThrottle",
     type: "choice",
     section: "game",
-    group: "Sound",
+    group: "Drone FPV",
     label: "Drone: throttle on the pad",
     style: "segmented",
     effect: "none",
@@ -4575,6 +4634,7 @@ export const SCHEMA: ControlDef[] = [
     help: "Where a game pad's throttle is for the FPV drone: its right trigger, or the throttle's stick of the stick mode.",
     keywords: "drone fpv throttle trigger stick gamepad",
   },
+  ...droneSchema(),
   {
     key: "autosave",
     type: "toggle",

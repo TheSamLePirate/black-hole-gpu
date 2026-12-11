@@ -774,6 +774,9 @@ const DRONE_DOMAIN: Domain = {
     "past empty (battery.ts), the turtle and the solids on __bh.drone",
   threshold: 0.9,
   verify: [
+    // (the quick ones first — a mutant they kill costs seconds, not the explorer's minute: DS6's settings, DS5's air)
+    ["bun", "test", "tests/dronesim-tuning.test.ts", "tests/dronesim-diff.test.ts", "tests/dronesim-tune-game.test.ts"],
+    ["bun", "test", "tests/dronesim-air.test.ts", "tests/dronesim-air-flight.test.ts", "tests/dronesim-colliders.test.ts"],
     ["bun", "test", "tests/verify/drone-explore.test.ts", "-t", "DSIM-1"],
     // (what the explorer's Earth cannot show: the Moon refused, the ground not in yet, a drone left 33 km away set down anew)
     ["bun", "test", "tests/dronesim-game.test.ts", "tests/dronesim-api.test.ts"],
@@ -789,8 +792,8 @@ const DRONE_DOMAIN: Domain = {
       "tests/dronesim-damage.test.ts",
       "tests/dronesim-core.test.ts",
     ],
-    // (DS5: the air — its laws, each rotor's gap, the floors, the game's wind)
-    ["bun", "test", "tests/dronesim-air.test.ts", "tests/dronesim-air-flight.test.ts", "tests/dronesim-colliders.test.ts"],
+    // (DS6: the settings in flight — DSIM-6's explorer)
+    ["bun", "test", "tests/verify/drone-explore.test.ts", "-t", "settings explored"],
   ],
   equivalent: {
     "droneStart:this.pilot.throttle = 0":
@@ -899,6 +902,23 @@ const DRONE_DOMAIN: Domain = {
     ...stepMutants(read, "src/drone/flight.ts", "DroneFlight.advance", { law: true }).filter((m) => /floor/.test(m.before)),
     ...stepMutants(read, "src/drone/dynamics.ts", "stepDynamics", { law: true }).filter((m) => /rotorAir|\bair\b/.test(m.before)),
     ...stepMutants(read, "src/controller/droneflight.ts", "droneWind", { law: true }),
+    // (DS6: the settings. The table — its readers and writers, its clamp, the airframe's laws (a sum's term turned) —, Betaflight's
+    // diff read and written, the profiles kept and checked, the handle's acts, the settings taken in flight or at the relaunch)
+    ...["readOf", "tuningOf", "clampTuning", "fcConfigOf", "tuningChanges", "tuningFrom", "nominalMahOf"].flatMap((f) =>
+      stepMutants(read, "src/drone/tuning.ts", f),
+    ),
+    ...stepMutants(read, "src/drone/tuning.ts", "airframeOf", { law: true }),
+    ...["readDiff", "writeDiff"].flatMap((f) => stepMutants(read, "src/drone/bf-diff.ts", f)),
+    ...["checkTuning", "profileName", "readProfiles", "saveProfile", "deleteProfile", "exportProfiles", "importProfiles"].flatMap((f) =>
+      stepMutants(read, "src/drone/profiles.ts", f),
+    ),
+    ...["profiles", "profile", "importDiff", "exportDiff", "importProfiles", "resetTuning"].flatMap((f) =>
+      stepMutants(read, "src/drone/api.ts", f),
+    ),
+    ...["makeDroneFlight", "droneCraftPending", "droneRemake", "droneRetune"].flatMap((f) =>
+      stepMutants(read, "src/controller/droneflight.ts", f, { words: /onPilotMessage/ }),
+    ),
+    ...stepMutants(read, "src/drone/fc/controller.ts", "FlightController.retune"),
   ],
 };
 

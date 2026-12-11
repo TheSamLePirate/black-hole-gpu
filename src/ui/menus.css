@@ -186,6 +186,24 @@
 .m-item.pls-go.off { opacity: 0.45; cursor: default; }
 .m-item.pls-danger .tt-act-row span { color: #ff7a6b; }
 .pls-offline .pls-cost .pls-bar { width: clamp(120px, 14vw, 220px); }
+/* the drone's rates and throttle curves in the explanation (DS6: ui/settings/drone-curve.ts) — the curve flown, its numbers said */
+.dcurve { margin: 4px 0 6px; }
+.dcurve svg { width: 100%; max-width: 360px; height: auto; display: block; }
+.dcurve-grid { stroke: var(--m-line); stroke-width: 1; }
+.dcurve-tick { fill: var(--m-dim); font: 500 9px var(--m-f-value); }
+.dcurve-line { fill: none; stroke-width: 2; stroke-linejoin: round; }
+.dcurve-0 { stroke: #6fb7ff; }
+.dcurve-1 { stroke: #ffb86b; }
+.dcurve-2 { stroke: #8ee3a8; }
+.dcurve figcaption { display: grid; gap: 2px; }
+.dcurve-key { margin: 0; font: 500 13px var(--m-f-value); color: var(--m-ink); }
+.dcurve-key::before { content: ""; display: inline-block; width: 12px; height: 3px; border-radius: 2px; margin-right: 6px; vertical-align: middle; background: #6fb7ff; }
+.dcurve-k1::before { background: #ffb86b; }
+.dcurve-k2::before { background: #8ee3a8; }
+/* the drone's profiles screen (DS6: ui/settings/drone-profiles.ts): a profile's take and forget side by side, the diff's box */
+.pls-pair { display: grid; grid-template-columns: 1fr auto; gap: 6px; }
+.pls-diff { width: 100%; box-sizing: border-box; min-height: 7em; resize: vertical; padding: 8px 10px; border: 1px solid var(--m-line); border-radius: 3px; background: rgba(6, 10, 18, 0.6); color: var(--m-ink); font: 500 12px / 1.45 var(--m-f-value); }
+.pls-diff-out { margin: 0; max-height: 40vh; overflow: auto; padding: 8px 10px; border: 1px solid var(--m-line); border-radius: 3px; background: rgba(6, 10, 18, 0.6); color: var(--m-ink); font: 500 12px / 1.45 var(--m-f-value); white-space: pre; }
 /* the zone on a map (Settings › Offline): the side's place and estimate, the map focused as one item — the pad's arrows,
    LB / RB its own */
 .pls-map-body { display: grid; grid-template-columns: minmax(260px, 340px) 1fr; gap: 28px; min-height: 0; flex: 1 1 auto; }

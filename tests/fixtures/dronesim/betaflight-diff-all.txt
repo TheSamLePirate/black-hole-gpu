@@ -1,0 +1,82 @@
+# diff all
+
+# version
+# Betaflight / SITL (SITL) 2027.6.0 Dec 10 2026 / 14:58:29 (norevision) MSP API: 1.49
+# config reset: EMPTY
+
+# start the command batch
+batch start
+
+# reset configuration to default settings
+defaults nosave
+
+mcu_id 000000000000000100000002
+signature 
+
+# aux
+aux 0 0 0 1700 2100 0 0
+aux 1 1 1 1700 2100 0 0
+
+# master
+set gyro_lpf1_dyn_min_hz = 300
+set debug_mode = RC_SMOOTHING
+
+profile 0
+
+# profile 0
+set dterm_lpf1_dyn_min_hz = 90
+set anti_gravity_gain = 100
+set p_pitch = 55
+set f_pitch = 140
+set p_roll = 52
+set d_roll = 38
+set i_yaw = 90
+set angle_limit = 45
+set d_max_roll = 48
+set tpa_rate = 70
+
+profile 1
+
+# profile 1
+set p_roll = 70
+
+profile 2
+
+profile 3
+
+# restore original profile selection
+profile 0
+
+rateprofile 0
+
+# rateprofile 0
+set thr_mid = 45
+set thr_expo = 30
+set roll_rc_rate = 12
+set pitch_rc_rate = 12
+set roll_expo = 35
+set roll_srate = 85
+set pitch_srate = 85
+set yaw_srate = 60
+
+rateprofile 1
+
+rateprofile 2
+
+rateprofile 3
+
+battery_profile 0
+
+battery_profile 1
+
+battery_profile 2
+
+# restore original rateprofile selection
+rateprofile 0
+
+# restore original battery_profile selection
+battery_profile 0
+
+# save configuration
+save
+# 

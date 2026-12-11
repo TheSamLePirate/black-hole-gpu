@@ -266,7 +266,7 @@ export class PidController {
   /** the last loop's setpoints [°/s] (pidGetPreviousSetpoint: the blackbox's « setpoint ») */
   readonly previousSetpoint = new Float64Array(3);
 
-  private readonly p: PidProfile;
+  private p: PidProfile;
   private readonly Kp = new Float64Array(3);
   private readonly Ki = new Float64Array(3);
   private readonly Kd = new Float64Array(3);
@@ -323,6 +323,41 @@ export class PidController {
     this.p = profile;
     this.dT = f(looptimeUs * f(1e-6)); // targetPidLooptime * 1e-6f
     this.pidFrequency = f(1 / this.dT);
+    this.setGains(profile);
+    const p = profile;
+    const dT = this.dT;
+    // pidInitFilters
+    const nyquist = Math.trunc(f(f(this.pidFrequency / 2) * f(0.95)));
+    let notchHz = 0;
+    if (p.dtermNotchHz <= nyquist) notchHz = p.dtermNotchHz;
+    else if (p.dtermNotchCutoff < nyquist) notchHz = nyquist;
+    if (notchHz !== 0 && p.dtermNotchCutoff !== 0) {
+      const q = notchQ(notchHz, p.dtermNotchCutoff);
+      this.dtermNotch = [0, 1, 2].map(() => svfNotch(notchHz, dT, q));
+    }
+    const lpf1Hz = p.dtermLpf1DynMinHz ? p.dtermLpf1DynMinHz : p.dtermLpf1StaticHz;
+    this.dtermLpf1 = makeLpf(p.dtermLpf1Type, lpf1Hz, dT, nyquist);
+    this.dtermLpf2 = makeLpf(p.dtermLpf2Type, p.dtermLpf2StaticHz, dT, nyquist);
+    this.ptermYaw = p.yawLowpassHz ? pt1(pt1Gain(p.yawLowpassHz, dT)) : null;
+    this.windupLpf = [0, 1, 2].map(() => pt1(pt1Gain(p.itermRelaxCutoff, dT)));
+    this.dMaxRange = [0, 1, 2].map(() => pt2(pt2Gain(D_MAX_RANGE_HZ, dT)));
+    this.dMaxLowpass = [0, 1, 2].map(() => pt2(pt2Gain(D_MAX_LOWPASS_HZ, dT)));
+    const k = pt3Gain(ATTITUDE_CUTOFF_HZ, dT);
+    const angleCutoffHz = f(1000 / f(f(2 * PI_F) * p.angleFeedforwardSmoothingMs));
+    const k2 = pt3Gain(angleCutoffHz, dT);
+    this.horizonSmoothing = p.horizonDelayMs ? pt1(pt1Gain(f(f(1e3) / f(f(2 * PI_F) * p.horizonDelayMs)), dT)) : null;
+    this.attitudeFilter = [pt3(k), pt3(k)];
+    this.angleFeedforwardPt3 = [pt3(k2), pt3(k2)];
+    this.antiGravityLpf = pt2(pt2Gain(p.antiGravityCutoffHz, dT));
+  }
+
+  /**
+   * pidInitConfig: the gains, limits and breakpoints from a profile — Betaflight's own path for a value changed in flight (its
+   * OSD menus, MSP, the in-flight adjustments: cms_menu_imu.c, msp.c, rc_adjustments.c). The filters and their states are kept:
+   * a filter's cutoff (I-term relax, D-term, anti-gravity) is pidInitFilters', taken only by a new controller (DS6).
+   */
+  setGains(profile: PidProfile): void {
+    this.p = profile;
     const p = profile;
     const dT = this.dT;
     // pidInitConfig
@@ -367,29 +402,6 @@ export class PidController {
     this.tpaMultiplier = f(f(p.tpaRate / 100) / f(1 - this.tpaBreakpoint));
     this.tpaLowBreakpoint = Math.min(clampf(f(f(p.tpaLowBreakpoint - 1000) / 1000), f(0.01), 1), this.tpaBreakpoint);
     this.tpaLowMultiplier = f(p.tpaLowRate / f(100 * this.tpaLowBreakpoint));
-    // pidInitFilters
-    const nyquist = Math.trunc(f(f(this.pidFrequency / 2) * f(0.95)));
-    let notchHz = 0;
-    if (p.dtermNotchHz <= nyquist) notchHz = p.dtermNotchHz;
-    else if (p.dtermNotchCutoff < nyquist) notchHz = nyquist;
-    if (notchHz !== 0 && p.dtermNotchCutoff !== 0) {
-      const q = notchQ(notchHz, p.dtermNotchCutoff);
-      this.dtermNotch = [0, 1, 2].map(() => svfNotch(notchHz, dT, q));
-    }
-    const lpf1Hz = p.dtermLpf1DynMinHz ? p.dtermLpf1DynMinHz : p.dtermLpf1StaticHz;
-    this.dtermLpf1 = makeLpf(p.dtermLpf1Type, lpf1Hz, dT, nyquist);
-    this.dtermLpf2 = makeLpf(p.dtermLpf2Type, p.dtermLpf2StaticHz, dT, nyquist);
-    this.ptermYaw = p.yawLowpassHz ? pt1(pt1Gain(p.yawLowpassHz, dT)) : null;
-    this.windupLpf = [0, 1, 2].map(() => pt1(pt1Gain(p.itermRelaxCutoff, dT)));
-    this.dMaxRange = [0, 1, 2].map(() => pt2(pt2Gain(D_MAX_RANGE_HZ, dT)));
-    this.dMaxLowpass = [0, 1, 2].map(() => pt2(pt2Gain(D_MAX_LOWPASS_HZ, dT)));
-    const k = pt3Gain(ATTITUDE_CUTOFF_HZ, dT);
-    const angleCutoffHz = f(1000 / f(f(2 * PI_F) * p.angleFeedforwardSmoothingMs));
-    const k2 = pt3Gain(angleCutoffHz, dT);
-    this.horizonSmoothing = p.horizonDelayMs ? pt1(pt1Gain(f(f(1e3) / f(f(2 * PI_F) * p.horizonDelayMs)), dT)) : null;
-    this.attitudeFilter = [pt3(k), pt3(k)];
-    this.angleFeedforwardPt3 = [pt3(k2), pt3(k2)];
-    this.antiGravityLpf = pt2(pt2Gain(p.antiGravityCutoffHz, dT));
   }
 
   /** pidResetIterm */

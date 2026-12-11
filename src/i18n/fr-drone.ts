@@ -1,6 +1,143 @@
 // French for the flown drone (docs/PLAN-DRONE-SIM-AAA.md: src/drone/, its flight controller, its views, its OSD) — keyed by the
 // English. « The drone » in fr-gis.ts is the replayed one (a track played); here, the flown one (PLAN-DRONE-SIM-AAA §4.8).
+
+/** (DS6) The settings' per-axis labels and help, as drone/tuning.ts writes them: each axis, each term. */
+function axesFr(): Record<string, string> {
+  const out: Record<string, string> = {};
+  const axes = [
+    ["Roll", "roll", "Roulis"],
+    ["Pitch", "pitch", "Tangage"],
+    ["Yaw", "yaw", "Lacet"],
+  ] as const;
+  const terms = [
+    ["P", "the push back towards the rate asked", "le rappel vers la vitesse de rotation demandée"],
+    [
+      "I",
+      "the slow correction of a steady error (wind, an uneven frame)",
+      "la correction lente d'une erreur qui dure (vent, châssis déséquilibré)",
+    ],
+    ["D", "the damping of the rate's changes", "l'amortissement des variations de la rotation"],
+    [
+      "F",
+      "feedforward: the stick's own movement sent straight to the motors",
+      "l'anticipation : le mouvement du manche envoyé droit aux moteurs",
+    ],
+  ] as const;
+  for (const [en, bf, fr] of axes) {
+    out[`${en}: RC rate / centre`] = `${fr} : RC rate / centre`;
+    out[`${en}: Rate / max`] = `${fr} : rate / max`;
+    out[`${en}: Expo`] = `${fr} : expo`;
+    for (const [t, what, quoi] of terms) {
+      out[`${en} ${t}`] = `${fr} ${t}`;
+      out[`Betaflight's ${t.toLowerCase()}_${bf}: ${what}.`] = `${t.toLowerCase()}_${bf} de Betaflight : ${quoi}.`;
+    }
+  }
+  return out;
+}
+
 export default {
+  ...axesFr(),
+  // (DS6: the drone's settings — drone/tuning.ts, ui/schema.ts droneSchema)
+  "Drone rates": "Drone : rates",
+  "Drone controller": "Drone : contrôleur",
+  "Drone airframe": "Drone : châssis",
+  "Rates kind": "Sorte de rates",
+  "How the three numbers of each axis turn a stick into a rotation rate (Betaflight's rates_type). The curve shows the result.":
+    "Comment les trois nombres de chaque axe changent un manche en vitesse de rotation (rates_type de Betaflight). La courbe montre le résultat.",
+  Actual: "Actual",
+  "Centre sensitivity, max rate, expo: Betaflight's default": "Sensibilité au centre, vitesse max, expo : le défaut de Betaflight",
+  Betaflight: "Betaflight",
+  "RC rate, super rate, RC expo: the classic curve": "RC rate, super rate, RC expo : la courbe classique",
+  "RC rate, max rate, expo": "RC rate, vitesse max, expo",
+  KISS: "KISS",
+  "RC rate, rate, RC curve": "RC rate, rate, RC curve",
+  RaceFlight: "RaceFlight",
+  "Rate, acro+, expo": "Rate, acro+, expo",
+  "Betaflight's rc_rate. Actual: the centre sensitivity, ×10 °/s; Betaflight, KISS, Quick: ×0.01; RaceFlight: ×10 °/s. The curve shows what it gives.":
+    "rc_rate de Betaflight. Actual : la sensibilité au centre, ×10 °/s ; Betaflight, KISS, Quick : ×0,01 ; RaceFlight : ×10 °/s. La courbe montre ce qu'il donne.",
+  "Betaflight's srate. Actual, Quick: the maximum rate, ×10 °/s; Betaflight, KISS: the super rate, ×0.01; RaceFlight: acro+ %. Each kind clamps it to its own limit, as Betaflight does.":
+    "srate de Betaflight. Actual, Quick : la vitesse maximale, ×10 °/s ; Betaflight, KISS : le super rate, ×0,01 ; RaceFlight : acro+ %. Chaque sorte le borne à sa propre limite, comme Betaflight.",
+  "Betaflight's expo [%]: a softer centre, the same maximum.": "expo de Betaflight [%] : un centre plus doux, le même maximum.",
+  "Throttle mid": "Milieu des gaz",
+  "Betaflight's thr_mid: where the throttle curve's expo bends it.": "thr_mid de Betaflight : là où l'expo plie la courbe des gaz.",
+  "Throttle expo": "Expo des gaz",
+  "Betaflight's thr_expo: a flatter throttle around its mid, for a finer hover.":
+    "thr_expo de Betaflight : des gaz plus plats autour du milieu, pour un stationnaire plus fin.",
+  "Controller loop": "Boucle du contrôleur",
+  "How often the drone's flight controller runs. Taken at the next relaunch.":
+    "La fréquence du contrôleur de vol du drone. Prise à la prochaine relance.",
+  "8 kHz": "8 kHz",
+  "As a modern flight controller runs": "Comme tourne un contrôleur de vol moderne",
+  "4 kHz": "4 kHz",
+  "Lighter for the computer; a slightly slower response": "Plus léger pour l'ordinateur ; une réponse un peu plus lente",
+  "Roll D max": "D max en roulis",
+  "Betaflight's d_max_roll: D raised up to it in quick moves (0: off).":
+    "d_max_roll de Betaflight : D relevé jusqu'à lui dans les mouvements vifs (0 : coupé).",
+  "Pitch D max": "D max en tangage",
+  "Betaflight's d_max_pitch: D raised up to it in quick moves (0: off).":
+    "d_max_pitch de Betaflight : D relevé jusqu'à lui dans les mouvements vifs (0 : coupé).",
+  "Angle strength": "Force d'Angle",
+  "Betaflight's angle_p_gain: how hard Angle mode levels it.":
+    "angle_p_gain de Betaflight : la force avec laquelle le mode Angle le remet à plat.",
+  "Horizon strength": "Force d'Horizon",
+  "Betaflight's horizon_level_strength: how hard Horizon mode levels it near the centre.":
+    "horizon_level_strength de Betaflight : la force avec laquelle le mode Horizon le remet à plat près du centre.",
+  "Angle limit": "Inclinaison max en Angle",
+  "Betaflight's angle_limit: the tilt Angle mode allows at full stick.":
+    "angle_limit de Betaflight : l'inclinaison permise par le mode Angle manche à fond.",
+  "Acro trainer limit": "Limite de l'acro trainer",
+  "Betaflight's acro_trainer_angle_limit: the tilt the acro trainer holds it under.":
+    "acro_trainer_angle_limit de Betaflight : l'inclinaison sous laquelle l'acro trainer le tient.",
+  "TPA rate": "Taux de TPA",
+  "Betaflight's tpa_rate: how much D is lowered at full throttle.": "tpa_rate de Betaflight : la baisse de D plein gaz.",
+  "TPA breakpoint": "Seuil de TPA",
+  "Betaflight's tpa_breakpoint: the throttle (µs) from which TPA lowers D.":
+    "tpa_breakpoint de Betaflight : les gaz (µs) à partir desquels la TPA baisse D.",
+  "Anti-gravity": "Anti-gravité",
+  "Betaflight's anti_gravity_gain: I boosted in quick throttle moves (0: off).":
+    "anti_gravity_gain de Betaflight : I renforcé dans les mouvements vifs des gaz (0 : coupé).",
+  "I-term relax cutoff": "Coupure de l'I-term relax",
+  "Betaflight's iterm_relax_cutoff: I held back during quick stick moves (a filter: taken at the next relaunch).":
+    "iterm_relax_cutoff de Betaflight : I retenu pendant les mouvements vifs des manches (un filtre : pris à la prochaine relance).",
+  "Gyro filter": "Filtre du gyro",
+  "Betaflight's gyro_lpf1_dyn_min_hz: the gyro's low-pass at low throttle, rising to twice it (0: off; taken at the next relaunch).":
+    "gyro_lpf1_dyn_min_hz de Betaflight : le passe-bas du gyro à bas régime, qui monte jusqu'au double (0 : coupé ; pris à la prochaine relance).",
+  "D-term filter": "Filtre de D",
+  "Betaflight's dterm_lpf1_dyn_min_hz: D's low-pass at low throttle, rising to twice it (0: off; taken at the next relaunch).":
+    "dterm_lpf1_dyn_min_hz de Betaflight : le passe-bas de D à bas régime, qui monte jusqu'au double (0 : coupé ; pris à la prochaine relance).",
+  "Mass without its pack": "Masse sans la batterie",
+  "The frame, motors, props and electronics. Its inertia scales with its mass (same geometry). Taken at the next relaunch.":
+    "Le châssis, les moteurs, les hélices et l'électronique. Son inertie suit sa masse (même géométrie). Prise à la prochaine relance.",
+  "Pack cells": "Éléments de la batterie",
+  "The pack's cells in series: its voltage. Taken at the next relaunch.":
+    "Les éléments de la batterie en série : sa tension. Pris à la prochaine relance.",
+  "Pack capacity": "Capacité de la batterie",
+  "The pack's nominal capacity: its weight, its flight time and its sag scale with it (estimated). Taken at the next relaunch.":
+    "La capacité nominale de la batterie : son poids, le temps de vol et la chute de tension la suivent (estimé). Prise à la prochaine relance.",
+  "Motor KV": "KV des moteurs",
+  "The motors' speed per volt: higher, faster and hungrier on the same props (the winding scaled, estimated). Taken at the next relaunch.":
+    "La vitesse des moteurs par volt : plus haut, plus vifs et plus gourmands sur les mêmes hélices (bobinage mis à l'échelle, estimé). Pris à la prochaine relance.",
+  "FPV camera tilt": "Inclinaison de la caméra FPV",
+  "The FPV camera's up-tilt: higher for faster flight. Taken at once.":
+    "L'inclinaison de la caméra FPV vers le haut : plus haute pour voler plus vite. Prise tout de suite.",
+  "FPV camera field": "Champ de la caméra FPV",
+  "The FPV camera's horizontal field, rectilinear (no fisheye). Taken at once.":
+    "Le champ horizontal de la caméra FPV, rectiligne (sans fisheye). Pris tout de suite.",
+  "Airframe, loop and filters: taken at the next relaunch (⇧X)": "Châssis, boucle et filtres : pris à la prochaine relance (⇧X)",
+  "Drone set down again with its new settings: disarmed, a fresh pack": "Drone reposé avec ses nouveaux réglages : désarmé, batterie neuve",
+  "Drone profile « {0} » kept": "Profil de drone « {0} » gardé",
+  "A profile needs a name": "Un profil a besoin d'un nom",
+  "Drone profile « {0} » forgotten": "Profil de drone « {0} » oublié",
+  "No drone profile « {0} »": "Pas de profil de drone « {0} »",
+  "Drone profile « {0} » taken": "Profil de drone « {0} » pris",
+  "Not a Betaflight diff: nothing taken": "Pas un diff de Betaflight : rien de pris",
+  "Betaflight diff taken: {0} settings; {1} not modelled, {2} clamped, {3} lines not read":
+    "Diff de Betaflight pris : {0} réglages ; {1} non modélisés, {2} bornés, {3} lignes non lues",
+  "{0} drone profiles kept": "{0} profils de drone gardés",
+  "Drone settings back to their defaults": "Réglages du drone revenus à leurs défauts",
+  Hz: "Hz",
+  mAh: "mAh",
+  KV: "KV",
   "The drone flies by its radio's modes (Angle levels it): no stable-flight recovery":
     "Le drone vole selon les modes de sa radio (Angle le remet à plat) : pas de retour au vol stable",
   "The drone flies on the Earth only": "Le drone ne vole que sur la Terre",
