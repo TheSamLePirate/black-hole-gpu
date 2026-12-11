@@ -1,5 +1,11 @@
 # bun's settings for this repository.
 
+# The assets' binary files (`.bin`: meshes, decks, ephemerides) are files, whatever imports them: `bun test` with a warm transpiler
+# cache read one as JavaScript at random, depending on the importing test's content (memory 13 Nov 2026: de440.bin; 11 Dec 2026:
+# drone-explore, ford.deck.bin then endurance-lod2.bin). The page's build gives them the same loader by default.
+[loader]
+".bin" = "file"
+
 [test]
 # Every e2e run tells the lab what it is doing — even `E2E=1 bun test …` without `bun run e2e`'s own preload
 # (the remote jobs, the A/B): its file, its test, its time (tests/e2e/lib/live-preload.ts; nothing outside the e2e).

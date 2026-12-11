@@ -13,6 +13,8 @@
 /* the spacecraft's missions (PLAN-VAISSEAUX X11 — ui/spacemissions.ts) */
 .chp-goals { grid-column: 1 / -1; margin: 0; padding-left: 18px; font: 12px/1.4 var(--font); color: var(--k-text); }
 .chp-card.locked { opacity: 0.5; }
+/* (DS10: a drone course's local board, its first three) */
+.chp-board { grid-column: 1 / -1; font-variant-numeric: tabular-nums; white-space: pre; color: var(--k-dim, inherit); }
 .chp-card.locked .k-btn { cursor: not-allowed; }
 /* the editor of a spacecraft's mission (X11) */
 .smed { display: grid; gap: 10px; margin-top: 10px; }

@@ -21,6 +21,8 @@ import { AIR_MISSIONS } from "../game/airmissions";
 import { briefMission, flyMission } from "./airmission";
 import type { MissionSpec } from "../game/mission";
 import { dropMission, myMissions } from "./missioneditor";
+import { raceCourses } from "../controller/dronerace";
+import { raceTime } from "../drone/race";
 
 export interface ChallengeHost {
   tools: GameTools;
@@ -28,6 +30,9 @@ export interface ChallengeHost {
   toast(s: string): void;
   /** the mission editor (P3): a mission made, or one edited */
   editMission?(spec?: MissionSpec): void;
+  /** (DS10) a drone race begun on a course — the drone taken, set down behind its start gate —, its demonstration flying it or not:
+   *  what was done or why not */
+  droneRace?(id: string, demo: boolean): string;
 }
 
 const MEDAL: Record<string, string> = { gold: "🥇", silver: "🥈", bronze: "🥉" };
@@ -41,17 +46,62 @@ export class ChallengePanel {
     return !!this.close;
   }
 
+  /** (DS10) The drone races' cards: each course's place, laps and gates, its gold lap, its best and its board's first three, raced
+   *  or watched (the demonstration); the race left. */
+  private droneRaces(root: HTMLElement) {
+    const go = this.host.droneRace!;
+    root.append(h("h4", "chp-h", t("Drone races")));
+    for (const c of raceCourses()) {
+      const card = h("div", "chp-card chp-race");
+      card.dataset.testid = `chp-race-${c.id}`;
+      const podium = c.board
+        .slice(0, 3)
+        .map((r, i) => `${i + 1}. ${raceTime(r.lap)}`)
+        .join("   ");
+      const start = (demo: boolean) => () => {
+        const said = go(c.id, demo);
+        this.host.toast(said);
+        this.close?.();
+      };
+      card.append(
+        h("b", "chp-name", c.title),
+        h("p", "chp-brief", `${c.place} — ${c.brief}`),
+        h("span", "chp-par", tf("{0} laps · {1} gates · gold lap {2} s", c.laps, c.gates, c.par)),
+        h("span", "chp-best", c.best !== null ? `${t("best")} ${raceTime(c.best)}` : t("not flown")),
+        ...(podium ? [h("span", "chp-board", podium)] : []),
+        button({ label: t("Demonstration"), testid: `chp-race-demo-${c.id}`, onClick: start(true) }),
+        button({ label: t("Race"), kind: "primary", testid: `chp-race-go-${c.id}`, onClick: start(false) }),
+      );
+      root.append(card);
+    }
+    if (this.host.camera.droneRace)
+      root.append(
+        button({
+          label: t("Leave the race"),
+          kind: "danger",
+          testid: "chp-race-stop",
+          onClick: () => {
+            this.host.toast(this.host.camera.droneRaceStop());
+            this.close?.();
+          },
+        }),
+      );
+  }
+
   open() {
     if (this.close) return;
     const root = h("div", "chp");
     const m = modal({
-      title: t("Challenges and fights — F-35B"),
+      title: t("Challenges, races and fights"),
       body: [root],
       cls: "chp-frame",
       testid: "challenge-panel",
       onClose: () => (this.close = null),
     });
     this.close = m.close;
+    // (DS10: the drone's races — a course on a real place, laps timed to the hundredth, the local board, the demonstration)
+    if (this.host.droneRace) this.droneRaces(root);
+    root.append(h("h4", "chp-h", t("F-35B")));
     const B = bests();
     for (const d of CHALLENGES) {
       const card = h("div", "chp-card");

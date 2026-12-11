@@ -125,6 +125,11 @@ function releaseFlight(this: CameraController): string[] {
     nav.release();
     let_.push(t("position hold"));
   }
+  // (DS10: a race's demonstration — the course flown through the sticks — let go, the throttle where it held it; the race goes on)
+  if (this.droneRace?.demo) {
+    this.droneRaceDemo(false);
+    let_.push(t("the demonstration"));
+  }
   return [...new Set([...let_, ...this.releaseAircraft()])];
 }
 

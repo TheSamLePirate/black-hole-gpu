@@ -996,6 +996,102 @@ const DRONE_DOMAIN: Domain = {
   ],
 };
 
+/** Mutants whose id repeats (the same text mutated at two places of one line) told apart: #2, #3 after the first. */
+function numbered(ms: Mutant[]): Mutant[] {
+  const seen = new Map<string, number>();
+  return ms.map((m) => {
+    const n = (seen.get(m.id) ?? 0) + 1;
+    seen.set(m.id, n);
+    return n > 1 ? { ...m, id: `${m.id}#${n}` } : m;
+  });
+}
+
+const RACE_DOMAIN: Domain = {
+  id: "race",
+  text:
+    "the drone's races (PLAN-DRONE-SIM-AAA DS10): drone/race.ts — the gates on the WGS84 ellipsoid, crossed forwards inside their " +
+    "frame, in order, the laps, the clock to the hundredth, the ghost's tape, the local board —, drone/racepilot.ts — the " +
+    "demonstration flying the sticks —, drone/courses.ts, the gates' solids, controller/dronerace.ts — the race in the game —, the " +
+    "OSD's timing, ⌫ and __bh's race; its own domain (drone-explore's DS10 part), the drone domain's verification too slow for its " +
+    "three hundred mutants",
+  threshold: 0.9,
+  // (the quickest first: the judge's unit tests in a second, the pilot's laps in seconds, the game's race in ten)
+  verify: [
+    ["bun", "test", "tests/dronesim-race.test.ts"],
+    ["bun", "test", "tests/dronesim-racepilot.test.ts"],
+    ["bun", "test", "tests/dronesim-race-game.test.ts"],
+    ["bun", "test", "tests/verify/drone-explore.test.ts", "-t", "DS10"],
+  ],
+  equivalent: {
+    "decodeTape:i < bin.length": "a typed array's write past its end is dropped, `charCodeAt` past the text's NaN: the same bytes",
+    "gateColliders:G.c[k]! + G.r[k]! * x":
+      "the gate's points are symmetric — its posts and bars at ±x, at y = 0, its bars' faces at ±z —: a term turned gives the " +
+      "same solids, an outline's corners in another order",
+    "gateColliders:c[2] + sy": "its two bars, at sy = ±1: turned, the same two in the other order",
+    "droneRaceStep:!droneExtraSolids.has(D.flight)": "the gates' solids set again each frame: the same function, set again",
+  },
+  // (a sub-expression written twice on a line — the ghost's sample indices, the gate's posts — gives two mutants of one id: numbered)
+  mutants: (read) =>
+    numbered([
+      // (DS10: the race's judge — the gates on the ellipsoid, crossed, in order, the laps, the clock to the hundredth —, its ghost and its
+      // board; the demonstration's pilot (its sticks the controller's curves inverted, its law: no flips, each term turned); the
+      // courses placed; the gates' solids; the race in the game — begun, left, the demonstration on and off, a stick, its frame judged,
+      // its events, its state, its objects —; the OSD's timing; ⌫ and __bh. The gates' and the ghost's models are pictures: the e2e
+      // drone-race sees them)
+      // (continuous measures: a place against a frame's edge, a lap's time against the best, a sample's time — a flip changes an
+      // exact tie only)
+      ...["gateFrame", "crossGate", "RaceJudge.step", "RaceJudge.lapClock", "RaceJudge.bestLap", "raceTime", "gapSign"].flatMap((f) =>
+        stepMutants(read, "src/drone/race.ts", f, { continuous: /Math\.abs\(|time < l/ }),
+      ),
+      ...["GhostRecorder.add", "GhostRecorder.finish", "decodeTape", "boardEnter"].flatMap((f) =>
+        stepMutants(read, "src/drone/race.ts", f, { continuous: /lastT/ }),
+      ),
+      ...["ghostAt", "quatOfAxes", "axesOfQuat"].flatMap((f) => stepMutants(read, "src/drone/race.ts", f, { flips: false, law: true })),
+      // (the bisections: a flip moves the found stick by its last halving — 2⁻³⁰ —, or asks the full stick at exactly its rate)
+      ...["angleStick", "yawStick"].flatMap((f) => stepMutants(read, "src/drone/racepilot.ts", f, { flips: false })),
+      ...[
+        "RacePilot.aim",
+        "RacePilot.fly",
+        "cruiseSpeed",
+        "isLow",
+        "levelAccel",
+        "climbWant",
+        "verticalAccel",
+        "yawRateFor",
+        "hoverStep",
+        "throttleFor",
+      ].flatMap((f) => stepMutants(read, "src/drone/racepilot.ts", f, { flips: false, law: true })),
+      ...["placeCourse", "courseAside"].flatMap((f) => stepMutants(read, "src/drone/courses.ts", f, { flips: false, law: true })),
+      ...stepMutants(read, "src/drone/gate-model.ts", "gateColliders", { flips: false, law: true }),
+      ...[
+        "freshRace",
+        "frameCourse",
+        "droneRaceStart",
+        "droneRaceStop",
+        "droneRaceDemo",
+        "handBack",
+        "droneRaceFly",
+        "droneRaceStep",
+        "onEvent",
+        "bestKept",
+        "droneRaceState",
+        "droneRaceObjects",
+        "raceSolids",
+        "missSaid",
+        "lapSaid",
+        // (continuous: a stick against its touch, a frame's seconds, a distance against the reach, a lap's time against the ghost's,
+        // a miss's sides — a tie between them, a place exactly on the gate's axis —)
+      ].flatMap((f) =>
+        stepMutants(read, "src/controller/dronerace.ts", f, {
+          continuous: /STICK_TOUCH|sec > 0|Math\.hypot|\.lap\b|ax > ay|e\.across > 0|e\.up > 0/,
+        }),
+      ),
+      ...stepMutants(read, "src/ui/drone-osd.ts", "raceOsd"),
+      ...stepMutants(read, "src/controller/release.ts", "releaseFlight").filter((m) => /droneRace|demonstration/.test(m.before)),
+      ...["race", "demo"].flatMap((f) => stepMutants(read, "src/drone/api.ts", f)),
+    ]),
+};
+
 const TRACK_DOMAIN: Domain = {
   id: "track",
   text:
@@ -1173,6 +1269,7 @@ export const DOMAINS: Domain[] = [
   INPUT_DOMAIN,
   TRACK_DOMAIN,
   DRONE_DOMAIN,
+  RACE_DOMAIN,
 ];
 
 /** The explorers no domain mutates, and why (tests/mutate-domains.test.ts: every other explorer is in a domain's verify). */

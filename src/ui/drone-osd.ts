@@ -10,6 +10,7 @@
 import { ARMING_DISABLED_NAMES } from "../drone/fc/arming";
 import type { PhotoMode } from "../drone/photo";
 import { t } from "../i18n";
+import { gapSign, raceTime } from "../drone/race";
 import { el as h } from "./kit";
 import type { Units } from "./unitsys";
 
@@ -45,6 +46,21 @@ export interface DroneOsdState {
   /** (DS8) the way home of a drone with a GPS (drone/airframe.ts hasGps): its distance across the ground [m], and where it lies
    *  from the nose [°, clockwise: 90 on the right] — Betaflight's home direction and distance; absent without a GPS */
   home?: { distM: number; relDeg: number };
+  /** (DS10) the race flown (controller/dronerace.ts): waiting for its line, running, done; the lap (1…) of its laps, the lap's clock
+   *  [s], the best lap and the last [s], the last against the best before it [s], the gate to pass (0 the line) of its gates, the
+   *  demonstration flying — absent: no race */
+  race?: {
+    status: "wait" | "run" | "done";
+    lap: number;
+    laps: number;
+    clock: number;
+    best: number | null;
+    last: number | null;
+    delta: number | null;
+    gate: number;
+    gates: number;
+    demo: boolean;
+  };
 }
 
 /** (DS7) a photo mode's OSD letters (a camera drone's own: C, N, S, ATTI) */
@@ -72,6 +88,29 @@ export interface OsdModel {
   /** (DS8) the way home: its distance ("" without a GPS) and its arrow's turn from straight up [°] (null: none drawn) */
   homeDist: string;
   homeTurn: number | null;
+  /** (DS10) the race's timing: its lap and clock ("" without a race), its line under (the best, the gate, the last lap's gap) */
+  race: string;
+  raceSub: string;
+}
+
+/** (DS10) The race's timing on the OSD: the lap and its clock to the hundredth, the best, the gate to pass, the last lap against the
+ *  best. Pure. */
+export function raceOsd(r: NonNullable<DroneOsdState["race"]>): { race: string; raceSub: string } {
+  const best = r.best === null ? "" : `${t("BEST")} ${raceTime(r.best)}`;
+  const gap = r.delta === null ? "" : `${gapSign(r.delta)}${raceTime(Math.abs(r.delta))}`;
+  const demo = r.demo ? t("DEMO") : "";
+  if (r.status === "wait") return { race: t("TO THE START GATE"), raceSub: [best, demo].filter(Boolean).join(" · ") };
+  if (r.status === "done")
+    return {
+      race: `${t("FINISH")} ${raceTime(r.last ?? 0)}`,
+      raceSub: [best, gap, demo].filter(Boolean).join(" · "),
+    };
+  // (the gate to pass shown 1…N, the line the N + 1st: its last)
+  const g = r.gate === 0 ? r.gates : r.gate;
+  return {
+    race: `${t("LAP")} ${r.lap}/${r.laps}  ${raceTime(r.clock)}`,
+    raceSub: [`${t("GATE")} ${g + 1 > r.gates ? t("LINE") : `${g + 1}/${r.gates}`}`, best, gap, demo].filter(Boolean).join(" · "),
+  };
 }
 
 /** (DS8) A distance on the OSD: metres (or feet) under a kilometre, then kilometres (or nautical miles) with two digits. Pure. */
@@ -123,6 +162,7 @@ export function osdModel(st: DroneOsdState, u: Units): OsdModel {
     homeDist: st.home ? osdDistance(st.home.distM, u) : "",
     // (within 2 m of home, no way to point: Betaflight's arrow needs the home some metres off)
     homeTurn: st.home && st.home.distM >= 2 ? st.home.relDeg : null,
+    ...(st.race ? raceOsd(st.race) : { race: "", raceSub: "" }),
   };
 }
 
@@ -166,6 +206,9 @@ export class DroneOsd {
     corner("dosd-tr", ["throttle"]);
     corner("dosd-bl", ["time"]);
     corner("dosd-br", ["height", "speed"]);
+    // (DS10: the race's timing, top middle under the bar)
+    corner("dosd-rc", ["race", "raceSub"]);
+    (this.root.lastElementChild as HTMLElement).dataset.testid = "drone-osd-race";
     this.warn.dataset.testid = "drone-osd-warn";
     this.cross.textContent = "─┼─";
     this.homeArrow.textContent = "↑";
@@ -209,5 +252,6 @@ export class DroneOsd {
     this.homeArrow.hidden = m.homeTurn === null;
     if (m.homeTurn !== null) this.homeArrow.style.transform = `rotate(${m.homeTurn.toFixed(0)}deg)`;
     if (this.homeDist.textContent !== m.homeDist) this.homeDist.textContent = m.homeDist;
+    (this.cells.race.parentElement as HTMLElement).hidden = !m.race;
   }
 }

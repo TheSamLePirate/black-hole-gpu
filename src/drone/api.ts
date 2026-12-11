@@ -13,6 +13,7 @@ import { deleteProfile, exportProfiles, importProfiles, type ProfileStore, readP
 import { TUNING_DEFAULTS, tuningFrom } from "./tuning";
 import { droneCraftPending, GIMBAL_MAX_DEG, GIMBAL_MIN_DEG, homeDistance, homeWay } from "../controller/droneflight";
 import { hasGps } from "./airframe";
+import { type DroneRaceState, raceCourses } from "../controller/dronerace";
 import { PHOTO_MODES, type PhotoMode } from "./photo";
 import type { Anchor } from "./flight";
 
@@ -79,6 +80,9 @@ export interface DroneApiState {
   /** (DS8) the way home its OSD shows — a drone with a GPS (the long range, the photo drones) —: its distance across the ground
    *  [m] and where it lies from the nose [°, clockwise, 0 ahead] — null: no GPS (the 5″, the whoops) */
   home: { distM: number; relDeg: number } | null;
+  /** (DS10) the race flown — its course, status, lap, the lap's clock, the best, the gate to pass, the demonstration, the ghost's
+   *  place, the laps flown — null: no race */
+  race: DroneRaceState | null;
 }
 
 /** The handle: its state, the drone flown here, its arm switch, its mode, its relaunch. Each action says what it did. */
@@ -114,6 +118,13 @@ export interface DroneApi {
   importProfiles(text: string): { said: string; imported: string[]; problems: string[] };
   /** (DS6) every drone setting back to its default (Betaflight's, the 5″'s) */
   resetTuning(): string;
+  /** (DS10) the race courses: id, title, place, laps, gates, par, the best lap on the local board, the board, the ghost's lap */
+  races(): ReturnType<typeof raceCourses>;
+  /** (DS10) a race begun on a course (the drone set down behind its start gate), or left (null) */
+  race(id: string | null): string;
+  /** (DS10) the race's demonstration on or off (flipped when not given): the course flown through the sticks, a stick touched or ⌫
+   *  hands it back */
+  demo(on?: boolean): string;
 }
 
 /** A solid near the drone (DS4): its kind, its material, its centre's offset from the drone [m: east, north], its bottom and top
@@ -215,6 +226,18 @@ export function droneApi(
       Object.assign(c.s, TUNING_DEFAULTS);
       return t("Drone settings back to their defaults");
     },
+    races() {
+      return raceCourses();
+    },
+    race(id) {
+      if (id === null) return c.droneRaceStop();
+      if (!flown()) return NOT_FLOWN();
+      return c.droneRaceStart(id);
+    },
+    demo(on) {
+      if (!flown()) return NOT_FLOWN();
+      return c.droneRaceDemo(on);
+    },
     state() {
       const R = c.droneRun;
       if (!R) return null;
@@ -252,7 +275,7 @@ export function droneApi(
         rollDeg: Math.atan2(l[2], u[2]) * d,
         pitchDeg: Math.asin(Math.max(-1, Math.min(1, f[2]))) * d,
         headingDeg: (((Math.atan2(f[0], f[1]) * d) % 360) + 360) % 360,
-        throttle: c.pilot.throttle,
+        throttle: (R.radio.throttle + 1) / 2,
         motorsRpm: Array.from(F.state.rotor, (w) => (w * 60) / (2 * Math.PI)),
         battery: {
           voltage: B.voltage,
@@ -282,6 +305,7 @@ export function droneApi(
             }
           : null,
         home: hasGps(F.af) ? homeWay(R) : null,
+        race: c.droneRaceState(),
       };
     },
     gimbal(deg) {

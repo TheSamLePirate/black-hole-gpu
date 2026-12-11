@@ -1,6 +1,8 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { type GameHost, gameTools } from "../../src/ai/game-tools";
-import { chaseScale, DRONE_KEEP_M, DRONE_WORLD, GIMBAL_MAX_DEG, GIMBAL_MIN_DEG } from "../../src/controller/droneflight";
+import { chaseScale, DRONE_KEEP_M, DRONE_WORLD, droneExtraSolids, GIMBAL_MAX_DEG, GIMBAL_MIN_DEG } from "../../src/controller/droneflight";
+import { courseById } from "../../src/drone/courses";
+import { t } from "../../src/i18n";
 import { hasGps } from "../../src/drone/airframe";
 import { droneApi } from "../../src/drone/api";
 import { deepestContact, newContact, sphereContact } from "../../src/drone/colliders";
@@ -873,6 +875,186 @@ describe("the whoops and the long range explored (DS8, DSIM-F)", () => {
     expect(familyCheck(w, "relaunch:settled").map((x) => x.why)).toContain("relaunch:settled: flies cinewhoop-3, made from whoop-65");
     flown.af = fam;
     expect(familyCheck(w, "relaunch:settled")).toEqual([]);
+  });
+});
+
+// DSIM-RACE (DS10) — the race, whatever the order of its entries (a course begun, the other one, left, the demonstration on and off,
+// a stick touched, ⌫, the relaunch, the jet taken, armed, the throttle, the time):
+//   DSIM-RACE:BOUND — its figures in their bounds: the lap within its laps, the gate within its gates, the clock ≥ 0, each lap flown
+//          > 0, done exactly when its laps are flown; its gates drawn once their ground is read (and its ghost only while it runs);
+//   DSIM-RACE:PARITY — __bh's race, the controller's and the OSD's one and the same;
+//   DSIM-RACE:DEMO — the demonstration only in a race, on the drone flown, an FPV; ⌫ or a stick touched leaves it off;
+//   DSIM-RACE:RELAUNCH — relaunched in a race: waiting at its line again, no lap flown, the drone behind its start gate;
+//   DSIM-RACE:ISOLATION — no race without the drone flown; the gates' solids only while a race runs.
+const RACE_ACTIONS: readonly ExploreAction<W>[] = [
+  { id: "take", run: (w) => (w.said = w.d.fly()) },
+  { id: "race", run: (w) => (w.said = w.d.race("bourget")) },
+  { id: "race2", run: (w) => (w.said = w.tars({ action: "race", course: "champ-de-mars" })) },
+  { id: "stop", run: (w) => (w.said = w.d.race(null)) },
+  { id: "demo", run: (w) => (w.said = w.d.demo()) },
+  { id: "stick", run: (w) => (w.run.c.dronePadOut = { ...PAD0, roll: 0.5 }) },
+  { id: "release", run: (w) => (w.said = w.run.c.releaseFlight()) },
+  { id: "relaunch", run: (w) => (w.said = w.run.c.droneRelaunch()) },
+  { id: "jet", run: (w) => (w.said = w.run.c.switchVessel("f35")) },
+  { id: "arm", run: (w) => (w.said = w.run.c.droneSystem("arm")) },
+  { id: "fly", run: (w) => w.run.fly(7) },
+];
+
+function raceCheck(w: W, told: string): { id: string; why: string }[] {
+  const out: { id: string; why: string }[] = [];
+  if (!told.endsWith(":settled")) return out;
+  const bad = (id: string, why: string) => out.push({ id, why: `${told}: ${why}` });
+  const c = w.run.c;
+  const race = c.droneRace ?? null;
+  const flownNow = fleet.active === "drone" && !!c.droneRun;
+  if (race && !flownNow) bad("DSIM-RACE:ISOLATION", "a race without the drone flown");
+  if (!race && c.droneRun && droneExtraSolids.has(c.droneRun.flight)) bad("DSIM-RACE:ISOLATION", "the gates still solid without a race");
+  if (!race) return out;
+  const s = c.droneRaceState()!;
+  const st = w.d.state()?.race ?? null;
+  if (JSON.stringify(st) !== JSON.stringify(s)) bad("DSIM-RACE:PARITY", "__bh's race not the controller's");
+  const osd = c.droneOsdState()?.race;
+  if (!osd || osd.lap !== s.lap || osd.gate !== s.gate || osd.status !== s.status || osd.clock !== s.clock)
+    bad("DSIM-RACE:PARITY", "the OSD's race not the controller's");
+  if (!(s.lap >= 1 && s.lap <= s.laps)) bad("DSIM-RACE:BOUND", `lap ${s.lap}/${s.laps}`);
+  if (!(s.gate >= 0 && s.gate < s.gates)) bad("DSIM-RACE:BOUND", `gate ${s.gate}/${s.gates}`);
+  if (!(s.clock >= 0 && Number.isFinite(s.clock))) bad("DSIM-RACE:BOUND", `clock ${s.clock}`);
+  if (!s.lapTimes.every((l) => l > 0 && Number.isFinite(l)) || s.lapTimes.length > s.laps)
+    bad("DSIM-RACE:BOUND", `laps ${s.lapTimes.join(",")}`);
+  if ((s.status === "done") !== (s.lapTimes.length === s.laps)) bad("DSIM-RACE:BOUND", `${s.status} after ${s.lapTimes.length} laps`);
+  const objs = c.droneRaceObjects(c, { hasDynamic: () => true, setDynamicMesh: () => {} });
+  const gates = objs.filter((o) => String(o.id).startsWith("race:")).length;
+  const ghosts = objs.length - gates;
+  if (gates !== (s.ready ? s.gates : 0)) bad("DSIM-RACE:BOUND", `${gates} gates drawn of ${s.gates}`);
+  if (ghosts > (s.status === "run" && s.ghost ? 1 : 0)) bad("DSIM-RACE:BOUND", "a ghost drawn while it does not run");
+  if (s.demo && (!flownNow || c.droneRun!.flight.nav)) bad("DSIM-RACE:DEMO", "a demonstration on a drone not flown, or a photo drone");
+  const act = told.replace(/:settled$/, "");
+  if ((act === "release" || act === "stick") && s.demo) bad("DSIM-RACE:DEMO", `the demonstration still on after ${act}`);
+  if (act === "relaunch" && w.said !== t("No drone flown")) {
+    if (s.status !== "wait" || s.lapTimes.length) bad("DSIM-RACE:RELAUNCH", `${s.status} with ${s.lapTimes.length} laps`);
+    const C = courseById(s.course)!;
+    const g = c.droneRun!.flight.geodetic();
+    const D = Math.PI / 180;
+    const off = Math.hypot((g.lat / D - C.start.lat) * D * 6.371e6, (g.lon / D - C.start.lon) * D * 6.371e6 * Math.cos(g.lat));
+    if (off > 1) bad("DSIM-RACE:RELAUNCH", `set down ${off.toFixed(1)} m from its start`);
+  }
+  return out;
+}
+
+describe("the drone's race explored (DS10, DSIM-RACE)", () => {
+  test("DSIM-RACE over every order of its entries: the courses, left, the demonstration, a stick, ⌫, the relaunch, the jet", () => {
+    const report = explore<W>({
+      setup,
+      actions: RACE_ACTIONS,
+      depth: 5,
+      key: (w) => {
+        const s = w.run.c.droneRaceState();
+        return [
+          stateOf(w),
+          s ? `${s.course}:${s.status}:${s.lap}:${s.gate}:${s.demo}` : "-",
+          w.run.c.dronePadOut?.roll ? "stick" : "",
+        ].join("|");
+      },
+      check: raceCheck,
+      // (each entry then its frame's 0.3 s — the stick let go after it)
+      settle: (w) => {
+        w.run.fly(STEP_S);
+        w.run.c.dronePadOut = PAD0;
+      },
+    });
+    expect(report.thrown).toEqual([]);
+    expect(report.counterexamples).toEqual([]);
+    console.log(`  race: ${report.states} states, ${report.transitions} transitions, ${Math.round(report.ms)} ms`);
+  }, 900_000);
+
+  test("DSIM-RACE along a deep path: the demonstration's laps to the finish, a stick, the relaunch, the other course, the jet", () => {
+    const w = setup();
+    const path = [
+      "take",
+      "race",
+      "demo",
+      ...Array(30).fill("fly"),
+      "stick",
+      "fly",
+      "relaunch",
+      "demo",
+      "fly",
+      "fly",
+      "release",
+      "race2",
+      "demo",
+      "fly",
+      "fly",
+      "jet",
+      "race",
+      "take",
+    ];
+    const seen = new Set<string>();
+    for (const id of path) {
+      RACE_ACTIONS.find((a) => a.id === id)!.run(w);
+      w.run.fly(STEP_S);
+      w.run.c.dronePadOut = PAD0;
+      expect(raceCheck(w, `${id}:settled`)).toEqual([]);
+      const s = w.run.c.droneRaceState();
+      if (s) seen.add(`${s.status}:${s.lapTimes.length}`);
+      const q = w.d.state();
+      if (process.env.RACE_DEBUG)
+        console.log(id, s?.status, s?.gate, s?.lap, q?.agl?.toFixed(2), q?.hits.count, q?.armed, q?.groundMs.toFixed(1));
+    }
+    // (the walk reached the race's every status: waiting, running, its laps, done)
+    console.log(`  race deep path: ${[...seen].join(" ")}`);
+    for (const k of ["wait:0", "run:0", "run:1", "run:2", "done:3"]) expect(seen).toContain(k);
+  }, 300_000);
+
+  test("its witnesses: a gate past its count, the demonstration kept by ⌫, a race kept with the jet, a relaunch left running — each seen", () => {
+    const w = setup();
+    w.d.fly();
+    w.run.fly(STEP_S);
+    w.d.race("bourget");
+    w.run.fly(STEP_S);
+    expect(raceCheck(w, "race:settled")).toEqual([]);
+    // (a gate past its count: seen)
+    const st = w.run.c.droneRaceState.bind(w.run.c);
+    w.run.c.droneRaceState = () => ({ ...st()!, gate: 6 });
+    expect(raceCheck(w, "race:settled").map((x) => x.why)).toContain("race:settled: gate 6/6");
+    w.run.c.droneRaceState = st;
+    // (__bh's not the controller's: seen)
+    const state = w.d.state;
+    w.d.state = () => ({ ...state()!, race: { ...st()!, clock: 1 } });
+    expect(raceCheck(w, "race:settled").map((x) => x.why)).toContain("race:settled: __bh's race not the controller's");
+    w.d.state = state;
+    // (the OSD's not the controller's: seen)
+    const osd = w.run.c.droneOsdState.bind(w.run.c);
+    w.run.c.droneOsdState = () => ({ ...osd()!, race: { ...st()!, gate: 3 } });
+    expect(raceCheck(w, "race:settled").map((x) => x.why)).toContain("race:settled: the OSD's race not the controller's");
+    w.run.c.droneOsdState = osd;
+    // (the demonstration kept by ⌫: seen)
+    w.d.demo(true);
+    const demo = w.run.c.droneRaceDemo.bind(w.run.c);
+    w.run.c.droneRaceDemo = () => "kept";
+    w.run.c.releaseFlight();
+    expect(raceCheck(w, "release:settled").map((x) => x.why)).toContain("release:settled: the demonstration still on after release");
+    w.run.c.droneRaceDemo = demo;
+    w.d.demo(false);
+    // (a relaunch that leaves the race running: seen)
+    w.run.c.droneRace!.judge.status = "run";
+    w.said = "";
+    expect(raceCheck(w, "relaunch:settled").some((x) => x.id === "DSIM-RACE:RELAUNCH")).toBe(true);
+    w.run.c.droneRace!.judge.status = "wait";
+    // (the race kept when the jet is taken: seen)
+    const stop = w.run.c.droneRaceStop.bind(w.run.c);
+    w.run.c.droneRaceStop = () => "kept";
+    w.run.c.switchVessel("f35");
+    expect(raceCheck(w, "jet:settled").map((x) => x.why)).toContain("jet:settled: a race without the drone flown");
+    w.run.c.droneRaceStop = stop;
+    w.run.c.droneRace = null;
+    // (the gates left solid without a race: seen)
+    w.run.c.switchVessel("drone");
+    w.run.fly(STEP_S);
+    droneExtraSolids.set(R(w)!.flight, () => []);
+    expect(raceCheck(w, "stop:settled").map((x) => x.why)).toContain("stop:settled: the gates still solid without a race");
+    droneExtraSolids.delete(R(w)!.flight);
+    expect(raceCheck(w, "stop:settled")).toEqual([]);
   });
 });
 

@@ -52,6 +52,7 @@ import { atlasGis } from "./gis/atlas-layers";
 import { bodyFigure, type GisBody } from "./gis/body";
 import { gisApi } from "./gis/api";
 import { droneApi } from "./drone/api";
+import { courseAside, courseById } from "./drone/courses";
 import { DRONE_WORLD } from "./controller/droneflight";
 import { worldColliders } from "./drone/world-colliders";
 import type { DroneAction } from "./input/dronepad";
@@ -6436,7 +6437,7 @@ async function main() {
       { label: { fr: "Placer le vaisseau", en: "Place the ship" }, run: () => placePanel.open() },
       { label: { fr: "Voler en F-35", en: "Fly the F-35" }, run: () => flightHub.open() },
       ...(settings.netMenu ? [{ label: { fr: "Réseau", en: "Network" }, run: openNetwork }] : []),
-      { label: { fr: "Défis F-35", en: "F-35 challenges" }, run: () => challengePanel.open() },
+      { label: { fr: "Défis et courses", en: "Challenges and races" }, run: () => challengePanel.open() },
       {
         label: { fr: "Cinématique", en: "Cinematic" },
         on: !!camera.cinematic,
@@ -7351,7 +7352,25 @@ async function main() {
   };
   const flightHub = new FlightHub(hubHost);
   // the F-35's challenges (ui/challengepanel.ts, PLAN-F35 F9): gate courses, graded landings, aerobatics
-  const challengeHost: ChallengeHost = { tools, camera, toast: (s) => panel.toast(s), editMission: (spec) => missionEditor.open(spec) };
+  const challengeHost: ChallengeHost = {
+    tools,
+    camera,
+    toast: (s) => panel.toast(s),
+    editMission: (spec) => missionEditor.open(spec),
+    // (DS10: a drone race from the panel — no craft flown: one parked beside the course first, the drone taken from its seat)
+    droneRace: (id, demo) => {
+      const c = courseById(id);
+      if (!c) return tf("No such course: {0}", id);
+      if (!camera.piloting) {
+        const a = courseAside(c);
+        tools.parkAt("earth", a.lat, a.lon, a.hdg);
+      }
+      const why = droneHandle.fly();
+      if (why) return why;
+      const said = droneHandle.race(id);
+      return demo ? `${said} — ${droneHandle.demo(true)}` : said;
+    },
+  };
   const challengePanel = new ChallengePanel(challengeHost);
   // a mission (ui/airmission.ts — PLAN-AVIATION-AAA P1): its words said and shown, its objectives on screen, its debrief
   // the instructor (A4 — ui/instructor.ts): its panel, its calls said by TARS, its debrief; the flight school's lessons

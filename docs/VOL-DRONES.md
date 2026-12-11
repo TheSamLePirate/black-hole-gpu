@@ -344,6 +344,56 @@ tient à 3 m dans une pièce sans GPS.
 - Chercher à alléger le whoop par la masse à vide de Paramètres : ces lignes sont celles du 5″.
 - Croire l'autonomie du 7″ : le modèle sous-estime sa puissance au stationnaire (à établir, DS8).
 
+## Leçon 7 — Les courses : portes, tours, fantôme
+
+**But.** Voler un circuit de portes sur un vrai lieu, trois tours chronométrés au centième, contre son fantôme.
+
+**À comprendre.**
+
+- **Les circuits** : menu → « Défis et courses » → **Courses de drone**. Deux circuits pour commencer :
+  - **la piste du Bourget** : six portes de 2 m sur la piste 07/25, une porte haute (4 m) au retour ;
+  - **le Champ-de-Mars** : cinq portes de course de 1,5 m sur les pelouses, la tour Eiffel au départ.
+
+  « **Courir** » prend le drone (depuis le siège de l'appareil piloté ; sans appareil, un appareil est garé à côté du circuit) et
+  le pose **derrière la porte de départ**, désarmé, batterie neuve.
+- **Le chrono part à la ligne** : la porte de départ (en damier) est aussi l'arrivée. On l'arme, on décolle, on passe la ligne.
+- **Les portes se passent dans l'ordre, dans leur cadre, dans leur sens.** La prochaine est **verte**. Passée à côté (ou
+  au-dessus), elle est dite **manquée** — « à droite de 0,4 m » — et reste à passer : on fait demi-tour pour elle, comme sur
+  VelociDrone ou Liftoff. L'instant du passage est lu entre deux images, là où la trajectoire perce le plan de la porte : le
+  temps est juste **au centième**, quelle que soit la cadence.
+- **Les portes sont solides** : un poteau heurté fait rebondir le drone et peut abîmer une hélice, comme un arbre.
+- **L'OSD** montre en haut au centre le tour et son chrono (`TOUR 2/3  12.34`), et en dessous la porte à passer, le meilleur tour
+  et l'écart du dernier tour au meilleur (`+0.54`). Chaque tour est annoncé, avec sa médaille (or au temps de référence du
+  circuit, argent à +15 %, bronze à +35 %) et son rang au classement.
+- **Le fantôme** : le meilleur tour jamais volé sur ce circuit, rejoué en drone translucide contre le chrono du tour en cours.
+  Plus rapide que lui, il devient le nouveau fantôme.
+- **Le classement local** : les dix meilleurs tours du circuit, gardés dans le navigateur, avec le drone qui les a volés ; le
+  podium est sur la carte du circuit.
+- **La démonstration** (« Démonstration » sur la carte) : le jeu vole le circuit pour vous, **par les mêmes manches et
+  interrupteurs que les vôtres** (Angle, l'armement), une ligne prudente — ses tours (50 s au Bourget) donnent un premier
+  fantôme et ne vont pas au classement. **Touchez un manche, ou ⌫, et vous avez la main**, les gaz où elle les tenait. Pas pour
+  un drone photo.
+- **⇧X recommence la course** : le drone reposé derrière la porte de départ, le chrono en attente, le fantôme gardé.
+
+**Par `__bh` et TARS.**
+
+```js
+__bh.drone.races();          // les circuits : id, titre, lieu, tours, portes, temps de référence, meilleur tour, classement
+__bh.drone.race("bourget");  // courir (le drone pris d'abord : __bh.drone.fly()) ; null pour quitter
+__bh.drone.demo(true);       // la démonstration ; false, ou un manche, ou ⌫, pour reprendre la main
+__bh.drone.state().race;     // status (wait, run, done), lap/laps, clock, best, last, delta, gate/gates, demo, ghost, lapTimes
+```
+
+TARS : outil `drone`, actions `races`, `race` (`course`), `race_stop`, `demo` (`on`).
+
+**Réussi quand.** Trois tours sans porte manquée ; le dernier sous le fantôme ; une médaille.
+
+**Erreurs.**
+
+- Couper le virage vers une porte prise de biais : elle est manquée de peu, et le demi-tour coûte plus que l'alignement.
+- Oublier qu'une porte haute se prend en montant avant, pas en piquant dessous au dernier moment.
+- Croire qu'un tour de la démonstration compte au classement : seuls les vôtres.
+
 ---
 
 # Partie II — La référence
@@ -559,7 +609,9 @@ vaisseaux) :
   sa distance au point de départ (sur l'ellipsoïde), sa vitesse verticale et l'angle de sa nacelle ; son horizon est celui de la
   nacelle, à plat. **Le chemin du retour (DS8)**, pour un drone à GPS (le 7″, les drones photo : `airframe.ts hasGps`) : en bas au
   centre, une flèche tournée vers le point de départ depuis le nez et la distance (mètres sous le kilomètre, puis kilomètres ;
-  `homeWay`, lu sur l'ellipsoïde là où est le drone) ; pas de flèche à moins de 2 m.
+  `homeWay`, lu sur l'ellipsoïde là où est le drone) ; pas de flèche à moins de 2 m. **La course (DS10)** : en haut au centre, le
+  tour et son chrono au centième (`raceOsd`), dessous la porte à passer (ou la ligne), le meilleur tour, l'écart du dernier, DÉMO
+  quand la démonstration vole ; avant la ligne « VERS LA PORTE DE DÉPART », à la fin « ARRIVÉE » et le dernier tour.
 - **Les vues** ([CAMERA.md](CAMERA.md)).
   - FPV : à la lentille, avec son champ propre, relevée de l'inclinaison réglée (`droneLensPose` ; DS7 : avant, la vue gardait
     les 30° du 5″ quel que soit le réglage, seul `droneLens` le disait).
@@ -573,7 +625,28 @@ vaisseaux) :
 `__bh.drone` ([BH-API](BH-API.md)) et l'outil TARS `drone` sont les mêmes actions : `state`, `fly`, `arm`, `disarm`, `mode`,
 `relaunch`, `radio` (l'état de la radio branchée ; sa calibration reste au pilote, dans l'écran des manettes) ; DS7 : `state().photo`,
 `mode` aux modes du drone photo (`slow`, `normal`, `sport`, `atti`), `gimbal` ; DS8 : `state().home` (le chemin du retour d'un drone
-à GPS). Ils ne touchent jamais les manches. La parité est prouvée par `tests/dronesim-api.test.ts`, avec un témoin.
+à GPS) ; DS10 : `races`, `race(id | null)`, `demo(on?)`, `state().race`. Ils ne touchent jamais les manches (la démonstration
+est une fonction du jeu qu'ils allument, comme un bouton). La parité est prouvée par `tests/dronesim-api.test.ts`, avec un témoin.
+
+**Les courses (DS10).** Le juge (`src/drone/race.ts`) : chaque porte un cadre sur l'ellipsoïde WGS84 (son centre à la hauteur du
+sol sous elle plus la sienne, son plan en travers de son cap, ses axes l'est, le nord et la verticale de l'ellipsoïde à sa place) ;
+passée quand le centre du drone franchit son plan **vers l'avant, dans son cadre** — l'instant lu par interpolation entre les deux
+positions de l'image —, franchie hors du cadre (à 12 m au plus) « manquée » et toujours à passer ; les portes dans l'ordre, la
+porte 0 ligne de départ et d'arrivée ; les tours ; le chrono au centième (`raceTime`). Les circuits (`src/drone/courses.ts`) :
+tracés dans un repère plat (le long d'un cap, en travers à droite), posés en latitude et longitude une fois ; leur temps de
+référence (26 s au Bourget, 21 s au Champ-de-Mars) **estimé** — un pilote à 12 m/s de moyenne. Les portes et le fantôme sont
+dessinés par la passe de l'appareil (`gate-model.ts`, [GRAPHICS-PIPELINE](GRAPHICS-PIPELINE.md)) ; les portes sont des solides
+du drone (deux poteaux, deux barres : `gateColliders`), attachés au vol en cours. Le fantôme : la pose du drone 30 fois par seconde
+pendant le tour (place relative au centre de la porte de départ, axes en quaternion ; 3 cm d'écart au plus entre deux
+échantillons à 30 m/s dans un virage de 5 m), le plus rapide gardé (`kerr.droneGhost.<circuit>`), le classement
+(`kerr.droneRaces`). La démonstration (`src/drone/racepilot.ts`) : en Angle, la vitesse voulue vers un point devant la porte
+(d'autant plus loin qu'on arrive de biais), plus lente avant un virage serré, l'inclinaison qui y mène, le nez vers où il va, les
+gaz tenant la hauteur ; l'inclinaison demandée par le manche dont la consigne d'Angle de Betaflight est cet angle (les courbes du
+contrôleur inversées : n'importe quels rates la volent). Ses lois sont des fonctions pures, testées à leurs bornes :
+`cruiseSpeed` (45 % de la vitesse à la porte avant un demi-tour, 3 m/s au plus derrière son plan), `isLow` (sous 1 m, ou une
+descente qui l'y mènerait en 0,6 s), `levelAccel` (inclinaison plafonnée), `climbWant` (+2,5 / −1,5 m/s, −0,8 à moins de 3 m du
+sol), `verticalAccel`, `yawRateFor` (±240 °/s), `hoverStep` et `throttleFor`. Avant d'être armé, elle baisse les gaz quoi que les
+touches aient laissé ; rendue sans avoir armé, elle laisse les gaz du pilote tels quels.
 
 **Les preuves du drone dans le jeu.**
 
@@ -584,7 +657,10 @@ vaisseaux) :
   - les gaz, la touche W, l'interrupteur turtle, le temps.
 
   Il les juge par les invariants DSIM-1 (borné), 2 (armement), 3 (⌫), 4 (la machine `drone-craft`), 5 (isolement), M (modes) et
-  R (relance), et rejoue aussi des chemins plus profonds.
+  R (relance), et rejoue aussi des chemins plus profonds. **DSIM-RACE (DS10)** : ses propres entrées (les circuits, quitter, la
+  démonstration, un manche, ⌫, ⇧X, le jet) jugées par RACE:BOUND, PARITY, DEMO, RELAUNCH, ISOLATION, et un chemin profond jusqu'à
+  l'arrivée des trois tours.
+- **Le domaine de mutation `race`** (DS10) prouve ces preuves des courses.
 - **Le domaine de mutation `drone`** vérifie que ces preuves voient les défauts plausibles.
 - **La machine de l'armement**, boucle par boucle (`drone-arming`), est prouvée par `tests/dronesim-machine.test.ts`.
 

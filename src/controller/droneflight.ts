@@ -35,6 +35,8 @@ import { ARMING_DISABLED_NAMES } from "../drone/fc/arming";
 import { freshBattery } from "../drone/battery";
 import { shipPose } from "./carriers";
 import { clamp } from "./util";
+import { droneRaceFly, droneRaceReset, droneRaceStep } from "./dronerace";
+import type { Collider } from "../drone/colliders";
 import type { CameraController } from "../controls";
 
 declare module "../controls" {
@@ -85,9 +87,18 @@ function makeDroneFlight(tun: DroneTuning, place: Placement): DroneFlight {
   const laws = flight.af.family === "photo" ? PHOTO_LAWS[flight.af.id] : undefined;
   if (laws) flight.nav = new PhotoPilot(laws);
   // (DS4: the world's trees, buildings and decks round it each frame — the scene's and the mesh cells', the walker's own solids)
-  flight.collect = (f, reach) => worldColliders(f.anchor, f.state.p, reach, DRONE_WORLD);
+  // (DS10: a race's gates with them — controller/dronerace.ts raceSolids)
+  flight.collect = (f, reach) => {
+    const w = worldColliders(f.anchor, f.state.p, reach, DRONE_WORLD);
+    const x = droneExtraSolids.get(f)?.(f, reach);
+    return x?.length ? [...w, ...x] : w;
+  };
   return flight;
 }
+
+/** (DS10) Solids the game adds round a drone's flight (a race's gates): kept by the flight itself — a flight made anew, or another
+ *  game's, has none —, while its race runs. */
+export const droneExtraSolids = new WeakMap<DroneFlight, (f: DroneFlight, reach: number) => Collider[]>();
 
 /** (DS6) The settings set since its airframe, loop or filters were made: taken at its next relaunch or take. */
 export function droneCraftPending(R: DroneRun, s: DroneTuning): boolean {
@@ -522,6 +533,8 @@ function droneRelaunch(this: CameraController): string {
   R.view.h = droneHeading(f0, u0, [0, 0, 0]) ?? R.view.h;
   this.pilot.throttle = 0;
   this.dronePose(this.nowTime());
+  // (DS10: a race's start again — the judge waiting at its line)
+  droneRaceReset(this);
   return remade
     ? t("Drone set down again with its new settings: disarmed, a fresh pack")
     : t("Drone set down again: disarmed, a fresh pack");
@@ -551,6 +564,8 @@ function droneLeave(this: CameraController) {
   const g = F.geodetic();
   const [f] = F.localAxes();
   F.place({ lat: g.lat, lon: g.lon, heading: Math.atan2(f[0], f[1]) });
+  // (DS10: its race left with it — nothing of the drone stays with the craft taken: DSIM-5)
+  if (this.droneRace) this.droneRaceStop();
 }
 
 /** The arm switch (Betaflight's BOXARM): set, or flipped; the controller's own rules then arm it or say why not. */
@@ -660,7 +675,8 @@ function droneOsdState(this: CameraController): DroneOsdState | null {
     voltage: B.voltage,
     cells: F.af.battery.cells,
     usedMah: B.usedMah,
-    throttle: this.pilot.throttle,
+    // (the radio's: what Betaflight flies — the demonstration's too —, not the keys' level alone)
+    throttle: (R.radio.throttle + 1) / 2,
     heightM: F.geodetic().h - R.homeH,
     groundMs: Math.hypot(v[0]!, v[1]!),
     armedS: R.armedS,
@@ -670,6 +686,8 @@ function droneOsdState(this: CameraController): DroneOsdState | null {
     props: F.state.propHealth,
     // (DS8: a GPS's way home — the long range's, the photo drones' —; none on a 5″ or a whoop)
     home: hasGps(F.af) ? homeWay(R) : undefined,
+    // (DS10: the race flown — its lap, its clock, the best)
+    race: this.droneRaceState() ?? undefined,
   };
 }
 
@@ -800,9 +818,13 @@ function droneStep(this: CameraController, dt: number, pad: ReturnType<GamepadIn
   R.radioOwns = RR ? Object.keys(RR.switches) : [];
   radioFromInput(inp, photo ? (clamp(climb, -1, 1) + 1) / 2 : this.pilot.throttle, R.radio);
   if (photo && s.animate) R.gimbalDeg = clamp((R.gimbalDeg ?? 0) + clamp(gimbal, -1, 1) * GIMBAL_DPS * dt, GIMBAL_MIN_DEG, GIMBAL_MAX_DEG);
+  // (DS10: a race's demonstration flying the sticks — a stick touched gives them back)
+  droneRaceFly(this, R, inp, sec);
   droneRetune(this, R);
   droneWind(this, R.flight, sec);
   R.flight.advance(sec, R.radio);
+  // (DS10: the race's judge fed the frame's move)
+  droneRaceStep(this, R, sec);
   // (DS4: a prop broken or chipped by a strike, said once — the relaunch's new props reset the count)
   const H = R.flight.hits;
   const said = (R.saidProps ??= { broken: 0, chipped: 0 });

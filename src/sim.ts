@@ -126,6 +126,8 @@ export class Simulation {
       ...c.seaShips(vc),
       ...als(),
       ...(this.viewObjects?.(vc) ?? []),
+      // (DS10: a drone race's gates and ghost)
+      ...c.droneRaceObjects(vc, r.ship),
     ];
     if (!flying) {
       if (r.shipThrust) changed = true;
@@ -198,6 +200,7 @@ export class Simulation {
           ...c.trafficShips(),
           ...c.seaShips(),
           ...als(),
+          ...c.droneRaceObjects(c, r.ship),
         ];
     r.othersFromView = c.spectating;
     // (its flares burning, its chaff's glints — PLAN-RADAR-AAA RD8a)
