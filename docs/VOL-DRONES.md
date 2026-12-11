@@ -412,6 +412,21 @@ châssis de Paramètres restent celles du 5″ (`airframeOf`). Leurs écarts con
   V = (E − V_rc − r0·I_aux + r0·Σ uᵢ·Kₑ·ωᵢ/R_m) / (1 + r0·Σ uᵢ²/R_m). Avant, la tension du pas précédent fermait une boucle de
   gain r0·Σuᵢ²/R_m — 1,45 pour le 5″ à plein gaz, 3,5 pour le pack Li-ion du 7″ — : au-delà de 1, elle oscillait entre pleine et
   nulle (le 7″ tirait 237 A à plein manche). Le 5″ n'en change presque pas (4,62 A en stationnaire contre 4,59).
+- **Le son (DS9, `audio/drone-voice.ts`, joué par `audio/engine.ts`)** : sans enregistrement, chaque hélice fait entendre
+  - sa **fréquence de passage des pales** B·ω/2π (le bourdonnement : 114 Hz au ralenti du 5″, 524 Hz en stationnaire, ~900 Hz
+    gaz levés ; 1,27 kHz pour le whoop) et ses harmoniques ;
+  - le **sifflement de ses moteurs**, à la commutation des enroulements p·ω/2π (p paires de pôles : 7 pour un 12N14P, 6 pour le
+    9N12P du whoop — dont le sifflement tombe alors au double de la fréquence des pales) ;
+  - son **souffle** (bruit filtré autour de 2,5 fois la fréquence des pales), plus rugueux dans le propwash (× (1 + 4 × son bruit,
+    DS5)) ;
+  - une **hélice abîmée** bat une fois par tour (le gain de sa voix modulé à ω/2π) ; **cassée**, plus de pales : le moteur seul,
+    plus libre.
+
+  Les fréquences sont physiques ; les **niveaux sont estimés** (aucun enregistrement de ces drones mesuré ici) : le ton croît
+  comme le carré du régime sur celui du stationnaire, le souffle à la puissance 2,5, mis à l'échelle de la vitesse en bout de pale
+  au cube (le whoop plus doux, le 7″ plus fort). Les **chocs** se font entendre selon la matière (béton : un craquement et un
+  coup ; bois : un coup sourd ; feuillage : un froissement ; sol : un bruit mat), aussi forts que le choc. Le drone est placé
+  dans l'espace comme les moteurs des autres appareils (`audio/space.ts`) ; la fusée se tait sous lui. Garé : silencieux.
 
 ## 3. Le contrôleur
 
@@ -577,6 +592,11 @@ vaisseaux) :
 
 - **Six châssis offerts** depuis DS8 : le 5″, le tiny whoop, le cinewhoop, le 7″ et les deux drones photo. Pas de retour
   automatique (GPS Rescue) sur le 7″ : son OSD montre le chemin, le pilote rentre.
+- **Le whoop armé gaz à zéro tourne à peine** (7 tr/min) : son courant à vide effectif (1,21 A, DS8) est compté comme un
+  frottement à l'arrêt ; un vrai whoop tourne au ralenti (« dynamic idle »). À reprendre (le courant à vide physique en frottement,
+  la perte du banc en courant électrique).
+- **Le son (DS9)** : ses niveaux et ses timbres sont des estimations (pas d'enregistrement de ces drones) ; pas de réverbération
+  des bâtiments, pas d'effet de sol sur le son ; l'écoute A/B par Sam reste à faire.
 - **Le drone photo (DS7, 11 déc.)** : ses boucles sont réglées sur les vols de Sam, pas tirées de son firmware ; le 250 g reprend
   les formes de courbes du 720 g (**estimé**) ; pas d'évitement d'obstacles, pas de limites d'altitude ni de zones (GEO), pas de
   vol programmé (DS-S3) ni de retour automatique (DS-S10) ; la nacelle n'a ni roulis réglable ni lacet propre (elle suit le nez) ;

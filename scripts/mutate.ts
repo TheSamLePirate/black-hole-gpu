@@ -788,6 +788,7 @@ const DRONE_DOMAIN: Domain = {
       "tests/dronesim-home.test.ts",
       "tests/dronesim-families-game.test.ts",
       "tests/drone-osd.test.ts",
+      "tests/dronesim-sound.test.ts",
     ],
     ["bun", "test", "tests/verify/drone-explore.test.ts", "-t", "DS8"],
     ["bun", "test", "tests/dronesim-air.test.ts", "tests/dronesim-air-flight.test.ts", "tests/dronesim-colliders.test.ts"],
@@ -986,6 +987,12 @@ const DRONE_DOMAIN: Domain = {
     ...stepMutants(read, "src/controller/droneflight.ts", "homeWay", { flips: false, law: true }),
     ...stepMutants(read, "src/controller/droneflight.ts", "droneOsdState").filter((m) => /home|hasGps/.test(m.before)),
     ...stepMutants(read, "src/ui/drone-osd.ts", "osdDistance"),
+    // (DS9: the drone's voice — its frequencies and levels, continuous: no flips, each sum's term turned —, the sound read in the
+    // game (its rotors, its strikes heard once), the director handing it to the engine with the rocket silent. The engine's Web
+    // Audio graph itself: out (no Web Audio in bun) — the e2e drone-sound reads its spectrum)
+    ...["droneVoice", "mainBpf"].flatMap((f) => stepMutants(read, "src/audio/drone-voice.ts", f, { flips: false, law: true })),
+    ...stepMutants(read, "src/controller/droneflight.ts", "droneSound"),
+    ...stepMutants(read, "src/audio/director.ts", "SoundDirector.update").filter((m) => /drone/.test(m.before)),
   ],
 };
 

@@ -769,6 +769,18 @@ function familyCheck(w: W, told: string): { id: string; why: string }[] {
   if (Math.abs(chaseScale(F.af) - Math.min(3, Math.max(1 / 3, F.af.radius / FPV5_FREESTYLE.radius))) > 1e-12) {
     bad("DSIM-F:FAMILY", "its chase not at its size");
   }
+  // (DS9, DSIM-S:SOUND — its sound: a voice per rotor, finite and ≥ 0, each blade rate its rotor's turns × its blades, silent
+  // where its rotor is still; parked: none — checked at parking by DSIM-5's world, here flown)
+  const snd = w.run.c.droneSound();
+  if (!snd || snd.rotors.length !== F.af.rotors.length) bad("DSIM-S:SOUND", `its voices ${snd?.rotors.length ?? "none"}`);
+  else
+    snd.rotors.forEach((v, i) => {
+      const vals = [v.revHz, v.bpfHz, v.motorHz, v.tone, v.whine, v.noise, v.noiseHz, v.wobble];
+      if (!vals.every((x) => Number.isFinite(x) && x >= 0)) bad("DSIM-S:SOUND", `rotor ${i}'s voice not finite`);
+      const om = Math.max(0, F.state.rotor[i]!);
+      if (Math.abs(v.revHz - om / (2 * Math.PI)) > 1e-9) bad("DSIM-S:SOUND", `rotor ${i} heard at another speed`);
+      if (om === 0 && (v.tone > 0 || v.noise > 0 || v.whine > 0)) bad("DSIM-S:SOUND", `rotor ${i} still but heard`);
+    });
   return out;
 }
 
@@ -820,6 +832,25 @@ describe("the whoops and the long range explored (DS8, DSIM-F)", () => {
     w.run.c.droneOsdState = () => ({ ...osd()!, home: undefined });
     expect(familyCheck(w, "take:settled").map((x) => x.why)).toContain("take:settled: the OSD's way home absent on longrange");
     w.run.c.droneOsdState = osd;
+    // (a voice off its rotor's speed, a still rotor heard: seen)
+    const heard = w.run.c.droneSound.bind(w.run.c);
+    w.run.c.droneSound = () => {
+      const s = heard()!;
+      return { ...s, rotors: s.rotors.map((v, i) => (i === 1 ? { ...v, revHz: v.revHz * 1.1 + 1 } : v)) };
+    };
+    expect(familyCheck(w, "take:settled").map((x) => x.why)).toContain("take:settled: rotor 1 heard at another speed");
+    w.run.c.droneSound = () => null;
+    expect(familyCheck(w, "take:settled").map((x) => x.why)).toContain("take:settled: its voices none");
+    w.run.c.droneSound = heard;
+    const spin = r.flight.state.rotor[2]!;
+    r.flight.state.rotor[2] = 0;
+    w.run.c.droneSound = () => {
+      const s = heard()!;
+      return { ...s, rotors: s.rotors.map((v, i) => (i === 2 ? { ...v, tone: 0.5 } : v)) };
+    };
+    expect(familyCheck(w, "take:settled").map((x) => x.why)).toContain("take:settled: rotor 2 still but heard");
+    w.run.c.droneSound = heard;
+    r.flight.state.rotor[2] = spin;
     // (a pack swung past its cells' full: seen)
     const v = r.flight.state.battery.voltage;
     r.flight.state.battery.voltage = 40;

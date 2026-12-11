@@ -22,6 +22,8 @@ import { droneMesh } from "../drone/model";
 import { type Airframe, hasGps } from "../drone/airframe";
 import type { MountPose } from "../mounts";
 import { anchorAt, DroneFlight, type GroundProbe, type Placement } from "../drone/flight";
+import { droneVoice, type RotorVoice } from "../audio/drone-voice";
+import { staticKt } from "../drone/prop";
 import { type WorldSources, worldColliders } from "../drone/world-colliders";
 import type { DroneAction } from "../input/dronepad";
 import { nearBuildingsSolids, sceneryContact } from "../system/scenery-contact";
@@ -61,6 +63,8 @@ export interface DroneRun {
   padThr?: number;
   /** (DS7) a photo drone's gimbal tilt [°] (0 level, −90 straight down, +60 up: C1-18) — the pilot's, at most GIMBAL_DPS */
   gimbalDeg?: number;
+  /** (DS9) its strikes already heard (flight.hits.count when the sound last read it) */
+  heardHits?: number;
   /** its lens's place on its model (the airframe it was read for): the camera view's eye */
   lensOf?: Airframe;
   lensEye?: Vec3;
@@ -590,7 +594,38 @@ declare module "../controls" {
   interface CameraController {
     droneOsdState: typeof droneOsdState;
     droneLens: typeof droneLens;
+    droneSound: typeof droneSound;
   }
+}
+
+/** (DS9) An airframe's hover rotor speed [rad/s] at sea level (each rotor a quarter of its weight). */
+export function hoverOmegaOf(af: Airframe): number {
+  return Math.sqrt((af.mass * 9.80665) / (af.rotors.length * staticKt(af.prop, 1.225)));
+}
+
+/**
+ * (DS9) The flown drone's sound this frame (audio/drone-voice.ts): each rotor's voice from its speed, its prop's health, its
+ * propwash; and its last strike if one came since the last call (its material, its speed into it) — heard once. Null without
+ * the drone flown (a parked drone is silent).
+ */
+function droneSound(this: CameraController): { rotors: RotorVoice[]; hit: { mat: string; speed: number } | null } | null {
+  const R = flownRun(this);
+  if (!R) return null;
+  const F = R.flight;
+  const last = F.hits.last;
+  const hit = F.hits.count !== (R.heardHits ?? 0) && last ? { mat: last.mat, speed: last.speed } : null;
+  R.heardHits = F.hits.count;
+  return {
+    rotors: droneVoice({
+      omega: F.state.rotor,
+      health: F.state.propHealth,
+      wash: F.state.air.noise,
+      id: F.af.id,
+      diameter: F.af.prop.diameter,
+      hoverOmega: hoverOmegaOf(F.af),
+    }),
+    hit,
+  };
 }
 
 /** What the OSD reads (ui/drone-osd.ts): its controller's state, its pack, its throttle, its height over its take-off, its speed
@@ -833,6 +868,7 @@ export function installDroneFlight(C: { prototype: CameraController }) {
     droneViewRoll,
     droneOsdState,
     droneLens,
+    droneSound,
     droneSystem,
     droneSetDown,
     droneSetMode,

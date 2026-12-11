@@ -19,6 +19,7 @@ import { IDENT_HZ, MARKERS, type MarkerKind, morseTimes } from "../game/approach
 import type { CraftVoice } from "../a320/sound/types";
 import { CraftVoices, type Ear, SampleBank } from "./samples";
 import type { FilmTape } from "./film-sound";
+import type { RotorVoice } from "./drone-voice";
 
 export type Cue =
   | "sas-on"
@@ -117,6 +118,9 @@ export interface EngineState {
   /** the craft's voice (PLAN-VAISSEAUX X7 — vessels.ts sound): the main engine's pitch, the thrusters' tone, the
    *  structure's rumble, × the Ranger's */
   voice?: { pitch: number; rcs: number; sub: number } | null;
+  /** (PLAN-DRONE-SIM-AAA DS9) the flown drone's rotors (audio/drone-voice.ts): each one's blade tone, motor whine, broadband and
+   *  imbalance — the rocket's and the jet's voices silent then */
+  drone?: readonly RotorVoice[] | null;
 }
 
 /** Where the main engine is from the ear (audio/space.ts): its place in the listener's frame [m], its
@@ -670,6 +674,7 @@ export class SoundEngine {
     subOsc.start();
     this.eng = { rumble, rumbleLP, roar, roarBP, sub, subOsc, crackle };
     this.buildJet();
+    this.buildDrone();
     // (the Doppler's pitch: the voices' detune, in cents)
     if (this.engSpace) this.engSpace.detune = [rumbleSrc.detune, roarSrc.detune, subOsc.detune];
   }
@@ -760,6 +765,96 @@ export class SoundEngine {
     this.jetV = { whine, whineOsc, whineBP, roar, roarLP, low, lowLP, ab, abAmp, fan, fanOsc };
     if (this.engSpace)
       this.engSpace.detune.push(...whineOsc.map((o) => o.detune), roarSrc.detune, lowSrc.detune, abSrc.detune, fanOsc.detune);
+  }
+
+  /**
+   * (DS9) The flown drone's four rotors, into the engine's bus (placed: the drone where it is from the ear, its Doppler): each its
+   * blades' tone (a sawtooth at the blade-passing frequency, its harmonics softened by a low-pass at four times it), its motor's
+   * whine (a square at the windings' switching, band-passed), its broadband (noise band-passed about 2.5 × the blade rate), and an
+   * imbalance's beat (a gain swung once a turn by a sine). audio/drone-voice.ts sets them every frame.
+   */
+  private droneV: {
+    rotors: {
+      toneOsc: OscillatorNode;
+      toneLP: BiquadFilterNode;
+      tone: GainNode;
+      whineOsc: OscillatorNode;
+      whineBP: BiquadFilterNode;
+      whine: GainNode;
+      noiseBP: BiquadFilterNode;
+      noise: GainNode;
+      am: GainNode;
+      lfo: OscillatorNode;
+      lfoDepth: GainNode;
+    }[];
+  } | null = null;
+  private buildDrone() {
+    const ctx = this.ctx!;
+    const bus = this.busses.engine;
+    const rotors = [0, 1, 2, 3].map((i) => {
+      const am = ctx.createGain();
+      am.gain.value = 1;
+      am.connect(bus);
+      const lfo = ctx.createOscillator();
+      lfo.frequency.value = 100;
+      const lfoDepth = ctx.createGain();
+      lfoDepth.gain.value = 0;
+      lfo.connect(lfoDepth).connect(am.gain);
+      lfo.start();
+      const toneOsc = ctx.createOscillator();
+      toneOsc.type = "sawtooth";
+      toneOsc.frequency.value = 400;
+      const toneLP = ctx.createBiquadFilter();
+      toneLP.type = "lowpass";
+      toneLP.frequency.value = 1600;
+      toneLP.Q.value = 0.5;
+      const tone = ctx.createGain();
+      tone.gain.value = 0;
+      toneOsc.connect(toneLP).connect(tone).connect(am);
+      toneOsc.start();
+      const whineOsc = ctx.createOscillator();
+      whineOsc.type = "square";
+      whineOsc.frequency.value = 1000;
+      const whineBP = ctx.createBiquadFilter();
+      whineBP.type = "bandpass";
+      whineBP.frequency.value = 1000;
+      whineBP.Q.value = 3;
+      const whine = ctx.createGain();
+      whine.gain.value = 0;
+      whineOsc.connect(whineBP).connect(whine).connect(am);
+      whineOsc.start();
+      const noiseBP = ctx.createBiquadFilter();
+      noiseBP.type = "bandpass";
+      noiseBP.frequency.value = 1000;
+      noiseBP.Q.value = 0.8;
+      const noise = ctx.createGain();
+      noise.gain.value = 0;
+      this.loop(this.white, 0.9 + 0.07 * i)
+        .connect(noiseBP)
+        .connect(noise)
+        .connect(am);
+      return { toneOsc, toneLP, tone, whineOsc, whineBP, whine, noiseBP, noise, am, lfo, lfoDepth };
+    });
+    this.droneV = { rotors };
+    if (this.engSpace) this.engSpace.detune.push(...rotors.flatMap((r) => [r.toneOsc.detune, r.whineOsc.detune]));
+  }
+
+  /** (DS9) A drone's strike on the world: a burst coloured by what it hit, as loud as it hit (speed [m/s] into it). */
+  droneHit(mat: string, speed: number) {
+    if (!this.ctx || !this.running) return;
+    const lv = Math.min(1, speed / 8) * 0.6;
+    if (lv < 0.02) return;
+    const bus = this.busses.engine;
+    // (concrete: a crack and a knock; wood: a duller knock; foliage: a long swish; the ground: a thud)
+    if (mat === "foliage") this.burst(bus, lv * 0.7, 3800, 0.35, 0.5);
+    else if (mat === "wood") {
+      this.burst(bus, lv, 900, 0.12, 1.5);
+      this.burst(bus, lv * 0.6, 260, 0.18, 1);
+    } else if (mat === "ground") this.burst(bus, lv, 220, 0.2, 0.8);
+    else {
+      this.burst(bus, lv, 2600, 0.06, 2);
+      this.burst(bus, lv * 0.8, 420, 0.15, 1.2);
+    }
   }
 
   /** The granular engine (S2): its worklet loaded (by URL next to the page), its voice into the engine's
@@ -1331,8 +1426,34 @@ export class SoundEngine {
       set(J.fan.gain, on * cab * 0.5 * fl, 0.3);
       set(J.fanOsc.frequency, 180 + 220 * n, 0.3);
     }
+    // (DS9: the flown drone's rotors — audio/drone-voice.ts —; silent when none is flown)
+    const DV = this.droneV;
+    if (DV) {
+      const dr = s.drone ?? null;
+      DV.rotors.forEach((n, i) => {
+        const v = dr?.[i];
+        const on = v ? live : 0;
+        const f = v?.bpfHz ?? 0;
+        if (f > 1) {
+          set(n.toneOsc.frequency, f, 0.03);
+          set(n.toneLP.frequency, 4 * f, 0.05);
+          set(n.noiseBP.frequency, Math.max(80, v!.noiseHz), 0.05);
+        }
+        if (v && v.motorHz > 1) {
+          set(n.whineOsc.frequency, v.motorHz, 0.03);
+          set(n.whineBP.frequency, v.motorHz, 0.05);
+        }
+        set(n.tone.gain, on * 0.07 * Math.min(v?.tone ?? 0, 3), 0.03);
+        set(n.whine.gain, on * 0.03 * Math.min(v?.whine ?? 0, 3), 0.03);
+        set(n.noise.gain, on * 0.1 * Math.min(v?.noise ?? 0, 4), 0.03);
+        const depth = on * (v?.wobble ?? 0);
+        if (v && v.revHz > 1) set(n.lfo.frequency, v.revHz, 0.03);
+        set(n.am.gain, 1 - depth / 2, 0.05);
+        set(n.lfoDepth.gain, depth / 2, 0.05);
+      });
+    }
     // main engine: granular (its worklet's controls), else the filtered noises
-    const th = clamp(jet ? 0 : s.throttle) * live;
+    const th = clamp(jet || s.drone ? 0 : s.throttle) * live;
     const e = this.eng;
     const g = this.gran;
     if (g) {

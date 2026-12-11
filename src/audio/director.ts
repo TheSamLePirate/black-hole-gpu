@@ -4,6 +4,7 @@
 // interface's clicks, delegated from the DOM.
 
 import type { MarkerKind } from "../game/approach-audio";
+import type { RotorVoice } from "./drone-voice";
 import type { Settings } from "../settings";
 import { t } from "../i18n";
 import type { RangerStatus } from "../game/status";
@@ -347,6 +348,9 @@ export class SoundDirector {
       jet?: { spool: number; thrust: number; ab: number; fan: number } | null;
       /** a craft heard by its recordings (the A320's — src/a320/sound: FlightGear's): its voices this frame */
       craft?: CraftVoice[] | null;
+      /** (PLAN-DRONE-SIM-AAA DS9) the flown drone (controller/droneflight.ts droneSound): its rotors' voices, its last strike
+       *  not yet heard — no rocket's or thrusters' synthesis under it */
+      drone?: { rotors: readonly RotorVoice[]; hit: { mat: string; speed: number } | null } | null;
       /** the approach flown in the headset (PLAN-APPROCHES AP9 — controller/ils.ts approachAudio): its localizer's ident when
        *  received, the marker beacon over which the craft passes */
       approach?: { key: string; ident: string | null; marker: MarkerKind | null } | null;
@@ -365,7 +369,9 @@ export class SoundDirector {
     sound.marker(ap && s.markerAudio ? ap.marker : null);
     // ---- continuous: thrusters, cabin, wind
     // (a craft heard by its recordings: no rocket's synthesis under them)
-    const fresh = flying && performance.now() - o.fired.at < 300 && !o.craft?.length;
+    const fresh = flying && performance.now() - o.fired.at < 300 && !o.craft?.length && !o.drone;
+    const drone = flying ? (o.drone ?? null) : null;
+    if (drone?.hit && o.live) sound.droneHit(drone.hit.mat, drone.hit.speed);
     const f = fresh ? o.fired : { throttle: 0, rcs: 0, rcsSide: 0, turn: 0, yaw: 0, at: 0 };
     this.spin += (f.yaw - this.spin) * Math.min(1, dt * 4);
     const sf = info?.surface ?? null;
@@ -408,6 +414,7 @@ export class SoundDirector {
       live: o.live,
       rain: o.rain ?? 0,
       jet: flying ? (o.jet ?? null) : null,
+      drone: drone?.rotors ?? null,
       // (the F-35's pilot in his mask, from its cockpit; G-LOC; the wing's buffet, by the dynamic pressure)
       mask: flying && fleet.active === "f35" && s.f35Breathing && hearing(s.shipMount, !!o.spectator) === "cabin",
       out: flying && !!info?.body?.gloc && s.f35GEffects,

@@ -12822,6 +12822,8 @@ async function main() {
               rain: renderer.rain && !renderer.rain.dust && settings.animate && (session.moving || filmSound) ? renderer.rain.rain : 0,
               // (the approach's ident and markers — PLAN-APPROCHES AP9)
               approach: camera.ilsRun || camera.a320App ? camera.approachAudio() : null,
+              // (the flown drone's rotors and strikes — PLAN-DRONE-SIM-AAA DS9)
+              drone: camera.droneSound(),
             }),
           );
       } else {

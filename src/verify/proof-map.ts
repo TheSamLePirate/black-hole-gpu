@@ -78,7 +78,6 @@ export const PROOF_MAP: ProofEntry[] = [
   { prefix: "src/eclipse/", kind: "e2e", by: ["eclipses", "lunar-eclipse-ring"], why: "the eclipses found and shown" },
   { prefix: "src/world/", kind: "e2e", by: ["airport-lights", "j7-approach-ground"], why: "the runways and fields drawn" },
   { prefix: "src/obc/", kind: "e2e", by: ["obc"], why: "the on-board computer's console" },
-  { prefix: "src/audio/", kind: "e2e", by: ["audio-space", "approach-audio"], why: "the sound's director in the page" },
   { prefix: "src/ai/", kind: "e2e", by: ["tars", "tars-agent"], why: "TARS's commands and tool groups, in the page" },
   { prefix: "src/bench/", kind: "e2e", by: ["gpu-startup"], why: "the machine's figures read at start" },
   { prefix: "src/pwa", kind: "e2e", by: ["pwa", "pwa-update"], why: "the installed app and its updates" },
