@@ -17,6 +17,7 @@
 // is its arguments.
 
 import { addBodyDrag } from "./aero";
+import { type AirState, newAirState, rotorAir } from "./air";
 import type { Airframe } from "./airframe";
 import { freshBattery, stepBattery, type BatteryState } from "./battery";
 import { dutyFor, type MotorOut, stepMotor } from "./motor";
@@ -34,6 +35,9 @@ export interface SimEnv {
   extForce?: Float64Array;
   /** an external torque, body frame [N·m] (contacts) */
   extTorque?: Float64Array;
+  /** (DS5) per rotor: its height over the surface below it along its axis [m] (the ground's effect, air.ts); absent or
+   *  Infinity: none within reach */
+  groundGap?: Float64Array;
 }
 
 /** The drone's state, stepped in place. */
@@ -59,6 +63,8 @@ export interface SimState {
   reversed: boolean;
   /** per rotor: its prop's health (DS4) — 1 whole, less when chipped (its thrust and torque scaled), 0 broken off */
   propHealth: Float64Array;
+  /** (DS5) each rotor's air: its lagged vortex-ring factor and its propwash noise, seeded (air.ts) */
+  air: AirState;
   /** simulated time [s] and steps taken */
   t: number;
   steps: number;
@@ -78,6 +84,7 @@ export function newSimState(af: Airframe, soc = 1): SimState {
     battery: freshBattery(af.battery, soc),
     reversed: false,
     propHealth: new Float64Array(n).fill(1),
+    air: newAirState(n),
     t: 0,
     steps: 0,
   };
@@ -175,7 +182,11 @@ export function stepDynamics(af: Airframe, s: SimState, duty: ArrayLike<number>,
     propForces(af.prop, s.rotor[i]!, sgn * hz2, rho, pOut);
     // (a chipped prop: its blades' share left — thrust and drag torque alike —; broken off, none: the motor spins free)
     const ph = s.propHealth[i] ?? 1;
-    const thrust = sgn * rev * ph * pOut.thrust;
+    // (DS5: the air at this rotor — the ground under it, its own wake, its propwash —, on its thrust; spun backwards, none)
+    const air = s.reversed
+      ? 1
+      : rotorAir(s.air, i, hz2, Math.hypot(hx, hy), env.groundGap?.[i] ?? Infinity, ph * pOut.thrust, af.prop.diameter / 2, rho, dt);
+    const thrust = sgn * rev * ph * air * pOut.thrust;
     const u = duty[i] ?? 0;
     stepMotor(af.motor, s.rotor[i]!, Number.isFinite(u) ? u : 0, vBat, rev * ph * pOut.torque, rev * ph * pOut.dqdw, dt, mOut);
     const c = -kRd * (s.rotor[i]! > 0 ? s.rotor[i]! : 0);

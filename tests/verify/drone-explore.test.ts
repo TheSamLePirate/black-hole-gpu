@@ -2,7 +2,9 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { type GameHost, gameTools } from "../../src/ai/game-tools";
 import { DRONE_KEEP_M, DRONE_WORLD } from "../../src/controller/droneflight";
 import { droneApi } from "../../src/drone/api";
-import { newContact, sphereContact } from "../../src/drone/colliders";
+import { deepestContact, newContact, sphereContact } from "../../src/drone/colliders";
+import { collisionSpheres } from "../../src/drone/flight";
+import { FPV5_FREESTYLE } from "../../src/drone/presets";
 import { worldColliders } from "../../src/drone/world-colliders";
 import { packScenery, SCENERY_GRID } from "../../src/system/scenery-data";
 import { SceneryContact, setSceneryContact } from "../../src/system/scenery-contact";
@@ -155,6 +157,23 @@ interface Snap {
   at: number[] | null;
   home: number[] | null;
   usedMah: number;
+  /** how deep its spheres are in the world's shapes [m] (a drone parked against a wall it was pressed into — DS5's wind) */
+  overlap: number;
+}
+/** its spheres' deepest way into the world's shapes where it stands [m] */
+function overlapOf(w: W): number {
+  const F = R(w)?.flight;
+  if (!F) return 0;
+  const list = worldColliders(F.anchor, F.state.p, 2, DRONE_WORLD);
+  const [f, l, u] = F.localAxes();
+  const K = newContact();
+  let most = 0;
+  for (const S of collisionSpheres(FPV5_FREESTYLE)) {
+    const o = [0, 1, 2].map((k) => S.c[0] * f[k]! + S.c[1] * l[k]! + S.c[2] * u[k]!);
+    const p = F.state.p;
+    if (deepestContact(list, p[0]! + o[0]!, p[1]! + o[1]!, p[2]! + o[2]!, S.r, K)) most = Math.max(most, K.depth);
+  }
+  return most;
 }
 function snap(w: W): Snap {
   const r = R(w);
@@ -167,6 +186,7 @@ function snap(w: W): Snap {
     at: r ? Array.from(r.flight.position()) : null,
     home: r ? [r.home.lat, r.home.lon] : null,
     usedMah: r?.flight.state.battery.usedMah ?? 0,
+    overlap: overlapOf(w),
   };
 }
 
@@ -256,8 +276,9 @@ function check(w: W, told: string, before?: unknown): { id: string; why: string 
     out.push({ id: "DSIM-5:ISOLATION", why: "the craft left's ground carried to the drone" });
   if (settled && action === "take" && b?.state === "parked" && r && b.at && flown) {
     const moved = dist(b.at, r.flight.position());
-    // (0.3 s flown after: disarmed on the ground, it stays)
-    if (moved > 0.05 && moved < DRONE_KEEP_M)
+    // (0.3 s flown after: disarmed on the ground, it stays — but out of a shape it was parked overlapping, by that much: DS4's
+    // placement, not a new place; DS5's wind pressed it into a wall as it was parked, 11 Dec 2026)
+    if (moved > 0.05 + b.overlap && moved < DRONE_KEEP_M)
       out.push({ id: "DSIM-5:ISOLATION", why: `taken back ${moved.toFixed(2)} m off where parked` });
   }
   // DSIM-M

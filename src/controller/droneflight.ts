@@ -4,6 +4,8 @@
 // raster (DS-S14), never the walker's traced ground.
 // (Its methods, out of controls.ts: installed on its prototype — `this` the controller.)
 import { timeRate } from "../clock";
+import { frameNow } from "../frameclock";
+import { weatherHere } from "../weather";
 import type { GamepadInput } from "../gamepad";
 import { AIR_WARP } from "../flightair";
 import { t, tf } from "../i18n";
@@ -11,7 +13,7 @@ import type { Vec3 } from "../math/vec3";
 import type { PilotInput } from "../pilot";
 import { cartToGeodetic, WGS84_A, WGS84_F } from "../system/ellipsoid";
 import { bodyFixedOf, fromBodyFixed, groundRelief, groundVelocity, reliefKnown, toBodyFixed } from "../system/our-surface";
-import { bodyAxes, M_METRES, solarBody } from "../system/solar";
+import { bodyAxes, daysOf, M_METRES, solarBody } from "../system/solar";
 import { C_MPS } from "../units";
 import { FPV5_FREESTYLE } from "../drone/presets";
 import { idleRadio, type Radio } from "../drone/fc/controller";
@@ -548,6 +550,7 @@ function droneStep(this: CameraController, dt: number, pad: ReturnType<GamepadIn
   }
   R.radioOwns = RR ? Object.keys(RR.switches) : [];
   radioFromInput(inp, this.pilot.throttle, R.radio);
+  droneWind(this, R.flight, sec);
   R.flight.advance(sec, R.radio);
   // (DS4: a prop broken or chipped by a strike, said once — the relaunch's new props reset the count)
   const H = R.flight.hits;
@@ -565,6 +568,34 @@ function droneStep(this: CameraController, dt: number, pad: ReturnType<GamepadIn
   this.properTime += simDt;
   this.shipTime = t1;
   this.dronePose(t1);
+}
+
+/**
+ * (DS5) The game's weather at the drone — the setting's or the airfields' (weather.ts): its mean wind at the drone's height over
+ * the ground, Dryden's turbulence and the gusts (wind.ts) flown through at its air speed —, into its flight's air (east, north, up:
+ * the flight's frame); none in fair weather's calm. Advanced by the flight's own seconds (a pause holds it). The same Weather the
+ * aircraft fly in: one craft is flown at a time.
+ */
+function droneWind(c: CameraController, F: DroneFlight, sec: number): void {
+  const s = c.s;
+  c.windHome = null;
+  if (!(s.wind > 0 || s.weather !== "fair")) {
+    F.env.wind.fill(0);
+    c.windNow = null;
+    c.weatherNow = null;
+    return;
+  }
+  const g = F.geodetic();
+  const lat = (g.lat * 180) / Math.PI,
+    lon = (g.lon * 180) / Math.PI;
+  const days = daysOf(c.nowTime());
+  const wx = (c.weatherNow = weatherHere(s, { body: "earth", lat, lon }, days, c.weatherReal, frameNow() / 1000));
+  const v = F.state.v,
+    w0 = F.env.wind;
+  const V = Math.hypot(v[0]! - w0[0]!, v[1]! - w0[1]!, v[2]! - w0[2]!);
+  const w = c.weather.step(wx.wind, Math.max(F.heightOverGround() ?? 0, 0), lat, lon, days, V, sec);
+  F.env.wind.set(w);
+  c.windNow = { speed: Math.hypot(w[0], w[1]), from: ((Math.atan2(-w[0], -w[1]) * 180) / Math.PI + 360) % 360 };
 }
 
 declare module "../controls" {

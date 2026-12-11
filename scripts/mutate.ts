@@ -789,6 +789,8 @@ const DRONE_DOMAIN: Domain = {
       "tests/dronesim-damage.test.ts",
       "tests/dronesim-core.test.ts",
     ],
+    // (DS5: the air — its laws, each rotor's gap, the floors, the game's wind)
+    ["bun", "test", "tests/dronesim-air.test.ts", "tests/dronesim-air-flight.test.ts", "tests/dronesim-colliders.test.ts"],
   ],
   equivalent: {
     "droneStart:this.pilot.throttle = 0":
@@ -817,6 +819,25 @@ const DRONE_DOMAIN: Domain = {
       "the empty set's early return only skips the loop, whose spheres all find nothing: away from every shape their « inside » " +
       "was reset at their first step out; one still in a shape that left the set rests against it, its speed into it under " +
       "STRIKE_MIN_MS — resetting it then strikes nothing (tests/dronesim-collide.test.ts: thrown again after the set emptied)",
+    // (DS5. The noise's generator, mulberry32: its rounds mix bits, its statistics are what the flight reads — each of these five
+    // measured on 200 000 draws (11 Dec 2026, a probe off the repository): mean 0.500, variance 1/12 within 0.6 %, lag-1
+    // correlation under 0.006, a χ² of consecutive pairs on 10 × 10 cells 111–115 for 99 degrees of freedom (the original's 90),
+    // its Box–Muller normal's variance 1.000 and kurtosis 2.96–3.01: a generator as good, not a defect the flight can show)
+    "uniform:t = Math.imul(t ^ (t >>> 15), t | 1)": "one mixing round of mulberry32 left out: the draws' statistics unchanged",
+    "uniform:t ^= t + Math.imul(t ^ (t >>> 7)": "one mixing round of mulberry32 left out: the draws' statistics unchanged",
+    "uniform:t + Math.imul(t ^ (t >>> 7)": "a mixing round's sum turned: the draws' statistics unchanged",
+    "uniform:a.seed + 0x6d2b79f5": "the Weyl sequence stepped backwards: the same period, the draws' statistics unchanged",
+    "uniform:((t ^ (t >>> 14)) >>> 0) + 1":
+      "the draw (h − 1)/(2³² + 1) instead of (h + 1)/(2³² + 1): the same but for a hash h of exactly 0 (once in 2³²), a shift of 2/2³²",
+    // (the noise is a zero-mean, symmetric process: its sign is not a property of the flight)
+    "rotorAir:c * n + Math.sqrt(1 - c * c) * g":
+      "the innovation subtracted: g is a standard normal, symmetric and independent of n — the process has the same law",
+    "rotorAir:1 + sig * n": "the thrust × (1 − σn): n is a zero-mean symmetric noise, the factor has the same law",
+    // (the box test before the outline's: a shortcut — a point outside the box is outside the outline)
+    "floorUnder:x < c.box[0]": "the box's early rejection only skips the outline's crossing count, which finds the point outside too",
+    // (the height bound: Weather.step bounds it itself — meanWind at 0.5 m, dryden at 1 m, the shear at 0 —, wind.ts)
+    "droneWind:Math.max(F.heightOverGround() ?? 0, 0)":
+      "a height under the ground given to Weather.step: meanWind takes max(h, 0.5), dryden max(h, 1), the shear max(h, 0)",
   },
   mutants: (read) => [
     ...[
@@ -868,6 +889,16 @@ const DRONE_DOMAIN: Domain = {
     ...stepMutants(read, "src/controller/droneflight.ts", "droneStep").filter((m) =>
       /dronePadOut|RR\b|RR\.|padThr|radioOwns|\bD\./.test(m.before),
     ),
+    // (DS5: the air. Its laws against continuous measures — a height, a descent's share of vh, a speed —: no strictness flips; each
+    // bound taken away and each sum's term turned instead (law). The rotors' gaps, the floors under their hubs, the game's wind)
+    ...["groundGain", "fade", "ringFactor", "washSigma", "ringLag", "inducedVh", "uniform", "rotorAir"].flatMap((f) =>
+      stepMutants(read, "src/drone/air.ts", f, { flips: false, law: true }),
+    ),
+    ...stepMutants(read, "src/drone/colliders.ts", "floorUnder", { flips: false }),
+    ...stepMutants(read, "src/drone/flight.ts", "DroneFlight.groundGaps", { flips: false, law: true }),
+    ...stepMutants(read, "src/drone/flight.ts", "DroneFlight.advance", { law: true }).filter((m) => /floor/.test(m.before)),
+    ...stepMutants(read, "src/drone/dynamics.ts", "stepDynamics", { law: true }).filter((m) => /rotorAir|\bair\b/.test(m.before)),
+    ...stepMutants(read, "src/controller/droneflight.ts", "droneWind", { law: true }),
   ],
 };
 

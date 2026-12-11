@@ -30,7 +30,7 @@
 import type { Vec3 } from "../physics";
 import { cartToGeodetic, geodeticToCart, WGS84_A, WGS84_F } from "../system/ellipsoid";
 import type { Airframe } from "./airframe";
-import { boxHit, type Collider, deepestContact, MATERIALS, type Material, newContact } from "./colliders";
+import { boxHit, type Collider, deepestContact, floorUnder, MATERIALS, type Material, newContact } from "./colliders";
 import { defaultEnv, newSimState, type SimEnv, type SimState, stepDynamics } from "./dynamics";
 import { type FcConfig, FlightController, gameFcConfig, type Radio } from "./fc/controller";
 import { GyroSensor } from "./sensors";
@@ -294,6 +294,10 @@ export class DroneFlight {
   private readonly fW = new Float64Array(3);
   private readonly tB = new Float64Array(3);
   private readonly R = new Float64Array(9);
+  /** (DS5) each rotor's height over the surface below it along its axis this step [m] (Infinity: none) — the ground effect's */
+  readonly gap: Float64Array;
+  /** (DS5) the highest roof or deck under each rotor's hub this frame (local frame's height; −Infinity: none) */
+  private readonly floors: Float64Array;
 
   constructor(af: Airframe, probe: GroundProbe, place: Placement, config: FcConfig = gameFcConfig()) {
     this.af = af;
@@ -304,6 +308,9 @@ export class DroneFlight {
     this.env = defaultEnv();
     this.env.extForce = this.fW;
     this.env.extTorque = this.tB;
+    this.gap = new Float64Array(af.rotors.length).fill(Number.POSITIVE_INFINITY);
+    this.floors = new Float64Array(af.rotors.length).fill(Number.NEGATIVE_INFINITY);
+    this.env.groundGap = this.gap;
     this.dt = config.looptimeUs * 1e-6;
     this.contacts = contactPoints(af);
     this.stick = this.contacts.map(() => null);
@@ -395,6 +402,21 @@ export class DroneFlight {
       const reach = this.af.radius + Math.hypot(s0.v[0]!, s0.v[1]!, s0.v[2]!) * fdt + 1;
       // (only the shapes whose box comes within reach: tested at every step, a wider set costs each one — DS4's budget)
       this.colliders = this.collect(this, reach).filter((c) => boxHit(c.box, s0.p[0]!, s0.p[1]!, s0.p[2]!, reach));
+    }
+    // (DS5: the roofs and decks under each rotor's hub, this frame — the ground plane's own is read at every step)
+    rotation(this.state.q, this.R);
+    for (let i = 0; i < this.af.rotors.length; i++) {
+      const r = this.af.rotors[i]!;
+      const R = this.R;
+      const p = this.state.p;
+      this.floors[i] = this.colliders.length
+        ? floorUnder(
+            this.colliders,
+            p[0]! + R[0]! * r.x + R[1]! * r.y + R[2]! * r.z,
+            p[1]! + R[3]! * r.x + R[4]! * r.y + R[5]! * r.z,
+            p[2]! + R[6]! * r.x + R[7]! * r.y + R[8]! * r.z,
+          )
+        : Number.NEGATIVE_INFINITY;
     }
     this.acc += fdt;
     let n = 0;
@@ -512,6 +534,32 @@ export class DroneFlight {
     this.hits.last = { mat, speed, prop, result };
   }
 
+  /** (DS5) Each rotor's height over the surface below it along its axis (down the body's −z), into `gap`: the ground's plane, or
+   *  a roof or deck under its hub (this frame's floors) if nearer; a rotor tilted past ~78° sees none (Infinity). */
+  private groundGaps(R: Float64Array): void {
+    const s = this.state;
+    const G = this.ground;
+    // the rotors' axis, downwards, in the local frame
+    const dx = -R[2]!,
+      dy = -R[5]!,
+      dz = -R[8]!;
+    for (let i = 0; i < this.af.rotors.length; i++) {
+      const r = this.af.rotors[i]!;
+      const hx = s.p[0]! + R[0]! * r.x + R[1]! * r.y + R[2]! * r.z;
+      const hy = s.p[1]! + R[3]! * r.x + R[4]! * r.y + R[5]! * r.z;
+      const hz = s.p[2]! + R[6]! * r.x + R[7]! * r.y + R[8]! * r.z;
+      let gap = Number.POSITIVE_INFINITY;
+      if (G.known) {
+        // the ray hub + t·d meets z = h + gx·x + gy·y
+        const den = G.gx * dx + G.gy * dy - dz;
+        if (den > 0.2) gap = Math.max(0, (hz - G.h - G.gx * hx - G.gy * hy) / den);
+      }
+      const f = this.floors[i]!;
+      if (f > Number.NEGATIVE_INFINITY && -dz > 0.2) gap = Math.min(gap, Math.max(0, (hz - f) / -dz));
+      this.gap[i] = gap;
+    }
+  }
+
   /** The ground's push at each contact point below the plane: spring, damper, friction. */
   private contact(): void {
     const s = this.state;
@@ -521,6 +569,7 @@ export class DroneFlight {
     // (the attitude's matrix, for collide() too — even without a ground known)
     const R = this.R;
     rotation(s.q, R);
+    this.groundGaps(R);
     const G = this.ground;
     if (!G.known) return;
     // the plane's unit normal

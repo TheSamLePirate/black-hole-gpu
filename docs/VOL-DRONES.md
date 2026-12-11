@@ -164,6 +164,49 @@ __bh.drone.turtle(true);  // la tortue (la touche G)
 - Lever la tortue alors qu'il est armé : il faut désarmer puis réarmer (Betaflight ne bascule qu'à l'armement).
 - Compter sur la tortue avec deux hélices cassées du même côté : elle a besoin d'hélices pour pousser.
 
+## Leçon 3 — L'air : le vent, le coussin du sol, le propwash
+
+**But.** Sentir ce que l'air fait au drone et voler avec : tenir sa place dans le vent, se poser sur le coussin du sol, sortir d'une
+descente sans tomber dans son propre sillage.
+
+**À comprendre.**
+
+- **Le vent** est celui du jeu, le même que pour les avions (Paramètres → Vent, ou la météo réelle) : un vent moyen qui croît avec
+  la hauteur, la turbulence de Dryden et ses rafales. Le drone n'a pas de GPS qui le retienne : en Angle, manches au neutre, **il
+  part avec le vent**, presque à sa vitesse (≈ 53 m en 6 s dans un vent de 8 m/s). Il faut l'incliner contre le vent pour tenir sa
+  place. Par vent nul et beau temps, l'air est immobile.
+- **Le coussin du sol.** Près d'une surface — le sol, un toit, un tablier sous l'hélice —, chaque hélice pousse plus fort, d'autant
+  plus qu'elle est près : ≈ +14 % à une demi-longueur d'hélice du sol, presque rien à cinq rayons (≈ 32 cm sur le 5″). Le drone
+  « flotte » au moment de se poser : il faut moins de gaz, et il s'assoit plus doucement. Penché près du sol, ses hélices basses
+  poussent plus que les hautes : le coussin le redresse. Le coussin s'efface avec la vitesse (le souffle part de côté).
+- **L'anneau tourbillonnaire et le propwash.** Une descente verticale à la vitesse de son propre souffle (≈ 7 m/s pour le 5″
+  en stationnaire) fait entrer les hélices dans leur sillage : elles perdent jusqu'à 20 % de poussée (le maximum mesuré par la NASA)
+  et chacune tremble à sa façon. Le contrôleur corrige sans cesse : **le drone secoue en roulis et en tangage** (le propwash).
+  En montée et en stationnaire, rien. Avancer en descendant (≥ 7 m/s de côté) sort les hélices du sillage.
+
+**Au clavier.**
+
+1. Paramètres → Vent « modéré » ; armer, monter à 10 m et lâcher les manches : le drone dérive dans le vent.
+2. Le tenir : W/S, A/D (ou Z/S, Q/D sur AZERTY) contre le vent, juste ce qu'il faut.
+3. Descendre droit, gaz coupés, puis les remettre : il secoue, il perd de la portance. Recommencer en avançant : il ne secoue plus.
+4. Se poser lentement : les derniers centimètres, il flotte.
+
+**Par `__bh`.**
+
+```js
+__bh.camera.windNow;      // le vent où est le drone : { speed: m/s, from: ° d'où il vient } ; null par air calme
+__bh.drone.state().agl;   // sa hauteur au-dessus du sol (m) : le coussin agit sous ≈ 0,3 m
+```
+
+**Réussi quand.** Dans un vent modéré, le drone tient sa place à quelques mètres près ; il sort d'une descente en avançant sans
+secousse.
+
+**Erreurs.**
+
+- Croire que le drone « dérive » d'un défaut : il n'a pas de tenue de position (c'est un FPV), le vent l'emporte.
+- Descendre verticalement vite et remettre les gaz au dernier moment : il traverse son sillage, perd de la poussée et secoue
+  au moment où il en a besoin.
+
 ---
 
 # Partie II — La référence
@@ -189,6 +232,20 @@ __bh.drone.turtle(true);  // la tortue (la touche G)
 - **Le temps.** L'accélération du temps est tenue à ×4 au plus, comme pour les avions.
 - **Les capteurs.** Le gyroscope est bruité (ICM-42688-P et son filtre de puce) et le châssis vibre (DS1, sourcé et calé sur un
   journal blackbox public).
+- **L'air (DS5, `src/drone/air.ts`)** : sur chaque hélice, à chaque pas, un facteur de sa poussée (jamais un interrupteur) tiré de
+  son propre état ([sources](analyse-drone-sim/AIR-DS5-SOURCES-2026-12-11.md)) :
+  - **l'effet de sol** : 1 / (1 − (3R/25z) / (1 + (V⊥/vh)²)) (Kan et al. 2019, « modèle 1 », effacé par la vitesse comme chez
+    Cheeseman et Bennett — **estimé**), z la hauteur de l'hélice au-dessus de la surface **le long de son axe** (le plan du sol, ou
+    le toit ou le tablier sous son moyeu, `floorUnder`), bornée à 0,5R, effacé de 5R à 10R ; penché au-delà de ≈ 78°, aucune
+    surface ;
+  - **l'anneau tourbillonnaire** : 20 % de perte au plus (Veismann et al., NASA 2021) dans la bande de Johnson (descente de 0,45 à
+    2 vh, pic vers 1,2 vh), effacé par la vitesse latérale (0,95 vh), suivi avec le retard τ = 1,4πR/vh (≈ 39 ms au stationnaire
+    du 5″ — la loi d'un hélicoptère à l'échelle d'un 5″ : **estimé**) ;
+  - **le propwash** : la poussée × (1 + σn), n un bruit d'Ornstein-Uhlenbeck de coin 15 Hz (Bogaerts 2023 — **forme estimée**),
+    σ de 0 (stationnaire, montée) à 0,10 au cœur de l'anneau, graine fixe (un vol rejoué est le même) ;
+  - vh = √(T / 2ρA), la vitesse induite de l'hélice à sa poussée du moment (7,17 m/s au stationnaire du 5″) ;
+  - **le vent** : celui du jeu (`wind.ts`, `weather.ts` : vent moyen en loi de puissance, Dryden, rafales, météo réelle), à la
+    hauteur du drone au-dessus du sol, traversé à sa vitesse air ; nul par vent nul et beau temps. `__bh.camera.windNow` le dit.
 
 ## 3. Le contrôleur
 
@@ -321,5 +378,11 @@ jamais les manches. La parité est prouvée par `tests/dronesim-api.test.ts`, av
   par image en médiane sur le M1 Max, 0,5 ms (1,2 ms au 95ᵉ centile) sur kerr-mini. **Le coût GPU de son modèle n'est pas mesuré.**
 - **La vitesse au-delà de 9 m/s est une estimation.** La traînée linéaire des rotors (0,4 s⁻¹) a été identifiée sous 9 m/s, et la
   traînée de la cellule n'est pas publiée pour un 5″ ([CONSTANTES](analyse-drone-sim/CONSTANTES-5POUCES-2026-12-10.md) A11, A16).
+- **L'air (DS5, 11 déc.)** : seule la **poussée** de chaque hélice est modulée, pas son couple ; **pas** d'effet de plafond, **pas**
+  de dessous du vent des obstacles (le vent traverse les bâtiments), **pas** de portance de translation ; la turbulence est tirée au
+  centre du drone, pas par hélice, et le vent du jeu suppose au moins 5 m/s de vitesse air (Dryden) ; l'effacement de l'effet de
+  sol par la vitesse, son extension de 5R à 10R, le retard de l'anneau et la forme du propwash sont **estimés**. Le propwash est
+  vérifié dans les vitesses angulaires sous le contrôleur (×65 en descente à 8 m/s par rapport au stationnaire), **pas** contre un
+  journal blackbox réel de descente.
 - **Pas de voix d'avion sur le drone.** Les hauteurs radio, les alarmes et Houston se taisent ; TARS commente encore son vrai
   décollage.

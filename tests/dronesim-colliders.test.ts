@@ -7,6 +7,7 @@ import {
   cylinder,
   deepestContact,
   ellipsoid,
+  floorUnder,
   frameMap,
   newContact,
   prism,
@@ -32,6 +33,43 @@ const square = (x0: number, y0: number, s: number) => [
   x0,
   y0,
 ];
+
+describe("the floor under a point (DS5: the roof or deck a rotor's ground effect sees — floorUnder)", () => {
+  // (a building with a courtyard 15 m high; a deck 6–7 m over a low shed 3 m high; a tower 50 m high; a trunk, a crown, a cone)
+  const list: Collider[] = [
+    prism([...square(0, 0, 30), ...square(10, 10, 10)], 0, 15),
+    prism(square(40, 0, 10), 6, 7),
+    prism(square(40, 0, 10), 0, 3),
+    prism(square(0, 40, 10), 0, 50),
+    cylinder(65, 5, 0.3, 0, 4),
+    ellipsoid(65, 5, 6, 2, 2, 2),
+    cone(65, 25, 12, 8, 2),
+  ];
+  const under = (x: number, y: number, z: number) => floorUnder(list, x, y, z);
+  test("over a roof, its top; just under the top (10 cm), still it; lower, inside the building, none", () => {
+    expect(under(5, 5, 20)).toBe(15);
+    expect(under(5, 5, 14.95)).toBe(15);
+    expect(under(5, 5, 14.8)).toBe(Number.NEGATIVE_INFINITY);
+  });
+  test("over the courtyard, the street or a notch of its box: none", () => {
+    expect(under(15, 15, 20)).toBe(Number.NEGATIVE_INFINITY);
+    expect(under(35, 15, 20)).toBe(Number.NEGATIVE_INFINITY);
+  });
+  test("stacked: the highest under it — the deck over the shed, the shed under the deck", () => {
+    expect(under(45, 5, 10)).toBe(7);
+    expect(under(45, 5, 5)).toBe(3);
+    // (the order of the set changes nothing)
+    expect(floorUnder([...list].reverse(), 45, 5, 10)).toBe(7);
+    expect(floorUnder([...list].reverse(), 45, 5, 5)).toBe(3);
+  });
+  test("a tower above it is not its floor; trunks, crowns and cones never are (their tops are not a surface the air meets)", () => {
+    expect(under(5, 45, 20)).toBe(Number.NEGATIVE_INFINITY);
+    expect(under(65, 5, 10)).toBe(Number.NEGATIVE_INFINITY);
+    expect(under(65, 25, 15)).toBe(Number.NEGATIVE_INFINITY);
+    // (the witness: over the tower, its roof)
+    expect(under(5, 45, 60)).toBe(50);
+  });
+});
 
 describe("a sphere against a building's prism", () => {
   const wall = prism(square(0, 0, 10), 0, 20);

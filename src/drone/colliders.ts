@@ -237,6 +237,25 @@ export function sphereContact(c: Collider, px: number, py: number, pz: number, r
   }
 }
 
+/** (DS5) The highest roof or deck — a prism's top — under a point (x, y) at or below z + 0,1 m, from the set: the surface a rotor's
+ *  ground effect sees there (−Infinity: none; the trees' crowns, porous, left out — ESTIMATED). */
+export function floorUnder(list: readonly Collider[], x: number, y: number, z: number): number {
+  let best = Number.NEGATIVE_INFINITY;
+  for (const c of list) {
+    if (c.kind !== "prism" || !(c.top <= z + 0.1) || !(c.top > best)) continue;
+    if (x < c.box[0] || x > c.box[3] || y < c.box[1] || y > c.box[4]) continue;
+    const s = c.seg;
+    let inside = false;
+    for (let i = 0; i < s.length; i += 4) {
+      const y0 = s[i + 1]!,
+        y1 = s[i + 3]!;
+      if (y0 > y !== y1 > y && x < s[i]! + ((y - y0) * (s[i + 2]! - s[i]!)) / (y1 - y0)) inside = !inside;
+    }
+    if (inside) best = c.top;
+  }
+  return best;
+}
+
 /** The deepest contact of the sphere with the set (false: none). */
 export function deepestContact(list: readonly Collider[], px: number, py: number, pz: number, r: number, out: Contact): boolean {
   const k = scratch;
