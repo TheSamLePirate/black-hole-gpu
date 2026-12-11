@@ -344,6 +344,7 @@ export class PauseMenu {
           eclipses: d.eclipses ? () => this.leaveFor(() => d.eclipses?.()) : undefined,
           "mode-foot": () => this.leaveFor(() => d.modes("foot")),
           "mode-plane": () => this.leaveFor(() => d.modes("plane")),
+          "mode-drone": () => this.leaveFor(() => d.modes("drone")),
           "mode-ship": () => this.leaveFor(() => d.modes("ship")),
           "mode-free": () => this.leaveFor(() => d.modes("free")),
           "mode-airport": () => this.leaveFor(() => d.modes("airport")),

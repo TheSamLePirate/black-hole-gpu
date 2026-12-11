@@ -479,6 +479,14 @@ ce détail et n'ont pas changé.
 - **Ouvert** : la carte Crew n'est vue que par ses tests unitaires (aucun e2e avec un écran d'équipage suivant un drone) ; les
   captures de la leçon 9 ne sont pas encore dans la page illustrée.
 
+## 11 déc. 2026 — Prendre le drone depuis l'écran titre (DS14, branche `drone-sim`)
+
+- **Nouveau** : la leçon 0 de [VOL-DRONES](../VOL-DRONES.md) dit d'abord « En drone » sur l'écran titre (ou la pause › Changer de
+  mode) : l'onglet du drone, sa fiche, où voler, une course ou une leçon — le drone y est posé, désarmé.
+- **Revolé** : par l'e2e `title-drone` (kerr-mini) — Paris lancé d'un clic : le 5″ posé à 0,0 m du lieu, cap 314° face à la tour,
+  au sol, désarmé.
+- **Ouvert** : la page `apprendre-drones.html` n'a pas encore la capture de l'écran « En drone ».
+
 ## 11 déc. 2026 — La leçon 10 à la Parrot Flypad ; ALT HOLD qui tient à manche centré (branche `drone-sim`)
 
 - **Nouveau** : le geste de la leçon 10 de [VOL-DRONES](../VOL-DRONES.md) à la Flypad (ou tout manche de gaz qui revient au

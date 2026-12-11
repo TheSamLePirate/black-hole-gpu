@@ -8060,7 +8060,7 @@ async function main() {
       void gis.addExample(sample, () => sampleBytes(sample), true).catch((e) => console.warn("[gis] example not loaded", sample.id, e));
   }
   // the GIS 3D objects (gis/models3d.ts, PLAN-GIS-VIEWER-AAA G4-3D): KML Models, glTF/GLB, COLLADA and extruded polygons drawn by
-  // the craft's pass as dynamic meshes — lit, shadowed and in the scene's depth as the traffic —, in the free camera only
+  // the craft's pass as dynamic meshes — lit, shadowed and in the scene's depth as the traffic —, in the free camera, and with a craft flown when « GIS data » is on in flight (DS14, sim.ts)
   const gisModels = new GisModels(
     gis,
     {
@@ -13258,6 +13258,39 @@ async function main() {
         location.reload();
       },
       toast: (text) => panel.toast(text),
+      // (DS14 — By drone: the drone chosen; an F-35 put over the place as the drone's journey does, the drone taken from its seat
+      // once the ground is read — __bh.drone.fly's own path, retried while it waits —, set down at the place facing its way; then
+      // its race (behind the start gate) or its lesson (its gates and pad round it))
+      drone: (c) => {
+        if (settings.dronePreset !== c.preset) {
+          settings.dronePreset = c.preset;
+          onSettingsChange(["dronePreset"]);
+        }
+        // (the drone already flown — the pause's Change mode › By drone —: set down there at once; through the F-35 it would be taken
+        // back by the vessel's switch at the next frame, after its race was set up: e2e title-drone, kerr-mini, 11 Dec 2026)
+        const flown = camera.flownDrone();
+        placeShip(() => {
+          if (flown) return "";
+          setGameMode("ship", true);
+          setVessel("f35");
+          tools.flyAt(c.lat, c.lon, 120, c.hdg, 90);
+          return "";
+        });
+        void (async () => {
+          // (the F-35 taken first — its switch applied at the next frame —, then the drone from its seat)
+          for (let k = 0; k < 50 && !flown && camera.flownDrone(); k++) await new Promise((r) => setTimeout(r, 50));
+          let why: string | null = droneHandle.fly();
+          for (let k = 0; k < 300 && why; k++) {
+            await new Promise((r) => setTimeout(r, 200));
+            why = droneHandle.fly();
+          }
+          if (why) return panel.toast(why);
+          const D = Math.PI / 180;
+          camera.droneSetDown({ lat: c.lat * D, lon: c.lon * D, heading: c.hdg * D });
+          if (c.race) panel.toast(droneHandle.race(c.race));
+          else if (c.lesson) panel.toast(droneHandle.lesson(c.lesson));
+        })();
+      },
     };
     // (a room's link: straight into the game, the room joined)
     const joinCode = netParams.get("join");

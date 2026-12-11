@@ -58,6 +58,8 @@ import type { EntryShow } from "../entry";
 import type { TipSet } from "../pausemenu";
 import { CREDITS, whoOf } from "./credits";
 import { CRAFT, launchShip, type ShipItem, sheetLines, shipItems } from "./ship";
+import { DRONES, type DroneItem, droneItems, droneSheetLines, launchDrone } from "./drone";
+import type { DronePresetId } from "../../drone/tuning";
 
 /** By plane's tabs (E4) */
 type PlaneTab = "free" | "combat" | "school" | "challenges";
@@ -94,7 +96,7 @@ const P = {
 } satisfies Record<string, Text>;
 
 /** a way to play's tips on the way in (E10): By plane's the F-35's */
-const TIPS_OF: Record<ModeId, TipSet> = { foot: "foot", plane: "jet", ship: "ship", free: "free", airport: "free" };
+const TIPS_OF: Record<ModeId, TipSet> = { foot: "foot", plane: "jet", drone: "drone", ship: "ship", free: "free", airport: "free" };
 
 /** On foot's and the free camera's words (E6) */
 const F = {
@@ -148,6 +150,20 @@ const M = {
   cancel: { fr: "Annuler", en: "Cancel" },
   thanks: { fr: "Merci d'avoir joué", en: "Thank you for playing" },
   skip: { fr: "Passer", en: "Skip" },
+} satisfies Record<string, Text>;
+
+/** By drone's words (DS14) */
+const DR = {
+  where: { fr: "Où voler", en: "Where to fly" },
+  races: { fr: "Courses", en: "Races" },
+  lessons: { fr: "Leçons", en: "Lessons" },
+  more: { fr: "Plus", en: "More" },
+  drone: { fr: "Drone", en: "Drone" },
+  controls: { fr: "Commandes", en: "Controls" },
+  controlsHint: {
+    fr: "Le clavier, la manette, la radio FPV, la Flypad : leurs touches pour le drone",
+    en: "The keyboard, the pad, the FPV radio, the Flypad: their keys for the drone",
+  },
 } satisfies Record<string, Text>;
 
 /** By ship's words (E5) */
@@ -224,6 +240,8 @@ export class TitleScreen {
   /** a game launched or continued from here (Continue then resumes the game left) */
   private started = false;
   private vessel: VesselChoice = "ranger";
+  /** (DS14) By drone's drone chosen */
+  private drone: DronePresetId = "fpv5-freestyle";
   /** the mode chosen last (its card's picture grows into its screen) */
   private lastMode: Mode | null = null;
   private unInput: (() => void) | null = null;
@@ -328,13 +346,15 @@ export class TitleScreen {
     this.router?.replace(
       id === "plane"
         ? this.planeScreen()
-        : id === "ship"
-          ? this.shipScreen()
-          : id === "foot"
-            ? this.footScreen()
-            : id === "airport"
-              ? this.airportScreen()
-              : this.freeScreen(),
+        : id === "drone"
+          ? this.droneScreen()
+          : id === "ship"
+            ? this.shipScreen()
+            : id === "foot"
+              ? this.footScreen()
+              : id === "airport"
+                ? this.airportScreen()
+                : this.freeScreen(),
     );
   }
 
@@ -466,13 +486,15 @@ export class TitleScreen {
           this.router?.push(
             m.id === "plane"
               ? this.planeScreen()
-              : m.id === "ship"
-                ? this.shipScreen()
-                : m.id === "foot"
-                  ? this.footScreen()
-                  : m.id === "airport"
-                    ? this.airportScreen()
-                    : this.freeScreen(),
+              : m.id === "drone"
+                ? this.droneScreen()
+                : m.id === "ship"
+                  ? this.shipScreen()
+                  : m.id === "foot"
+                    ? this.footScreen()
+                    : m.id === "airport"
+                      ? this.airportScreen()
+                      : this.freeScreen(),
           );
         });
         return b;
@@ -993,6 +1015,149 @@ export class TitleScreen {
         ["tabNext", F.tab],
       ]),
     );
+    return page;
+  }
+
+  // ------------------------------------------------------------------ by drone (DS14)
+
+  /** By drone: a tab per drone (LB / RB, Q / E), its sheet; where to fly it (Paris first), its races, its lessons (an FPV
+   *  drone's: shown locked, with why, for a photo drone), the controls. The picture: the drone at Paris. */
+  private droneScreen(): MenuScreen {
+    return {
+      id: "mode:drone",
+      build: () => this.buildDrone(),
+      action: (a) => {
+        if (a !== "tabPrev" && a !== "tabNext") return false;
+        const i = DRONES.findIndex((d) => d.id === this.drone);
+        this.drone = DRONES[(i + (a === "tabNext" ? 1 : DRONES.length - 1)) % DRONES.length]!.id;
+        this.router?.refresh();
+        return true;
+      },
+    };
+  }
+
+  private buildDrone(): HTMLElement {
+    const mode = MODES.find((x) => x.id === "drone")!;
+    const d = DRONES.find((x) => x.id === this.drone)!;
+    const page = h("div", { class: "tt-page tt-list tt-plane tt-ship tt-drone", "data-mode": "drone", "data-drone": d.id });
+    const tabs = h(
+      "div",
+      { class: "tt-tabs", role: "tablist", "aria-label": tr(DR.drone), "data-nav-skip": "" },
+      ...DRONES.map((x) => {
+        const b = button({ label: tr(x.short), on: this.drone === x.id, testid: `title-drone-${x.id}` });
+        b.classList.add("tt-tab");
+        b.setAttribute("role", "tab");
+        b.setAttribute("aria-selected", String(this.drone === x.id));
+        b.addEventListener("click", () => {
+          this.drone = x.id;
+          this.router?.refresh();
+        });
+        return b;
+      }),
+    );
+    const sheet = h(
+      "section",
+      { class: "tt-sheet", "data-testid": "title-drone-sheet", "aria-label": tr(d.name) },
+      el("p", "tt-sheet-role", tr(d.role)),
+      h(
+        "dl",
+        { class: "tt-sheet-figs" },
+        ...droneSheetLines(d).map(([k, v]) => h("div", { class: "tt-sheet-fig" }, el("dt", "", k), el("dd", "", v))),
+      ),
+    );
+    const wide = MODE_ART.drone.wide;
+    const pImg = h("img", { class: "tt-preview-art", src: wide, alt: "" }) as HTMLImageElement;
+    pImg.style.viewTransitionName = "tt-art";
+    const frame = h("div", { class: "tt-preview-frame" }, pImg, el("span", "tt-craft-name", tr(d.name)));
+    const pTitle = el("h3", "tt-preview-title", "");
+    const pText = el("p", "tt-preview-text", "");
+    const pMark = el("p", "tt-preview-mark", "");
+    const preview = h("aside", { class: "tt-preview" }, frame, pTitle, pText, pMark);
+    const show = (title: string, text: string, mark = "", locked = false) => {
+      pTitle.textContent = title;
+      pText.textContent = text;
+      pMark.textContent = mark;
+      pMark.classList.toggle("locked", locked);
+    };
+    const list = h("nav", { class: "tt-acts", "aria-label": tr(mode.title) });
+    const entry = (
+      testid: string,
+      focusId: string,
+      title: string,
+      text: string,
+      mark: string | null,
+      focus: () => void,
+      go: () => void,
+      first = false,
+    ) => {
+      const b = h(
+        "button",
+        {
+          class: "m-item tt-act",
+          type: "button",
+          "data-testid": testid,
+          "data-focus-id": focusId,
+          ...(first ? { "data-autofocus": "" } : {}),
+        },
+        h("span", { class: "tt-act-row" }, el("span", "", title), mark ? el("em", "tt-act-mark", mark) : null),
+        el("small", "", text),
+      );
+      b.addEventListener("focus", focus);
+      b.addEventListener("pointerenter", focus);
+      b.addEventListener("click", go);
+      list.append(b);
+      return b;
+    };
+    const item = (x: DroneItem, first: boolean) => {
+      const focus = () => show(tr(x.title), tr(x.text), x.locked ? tr(x.locked) : x.mark ? tr(x.mark) : "", !!x.locked);
+      const b = entry(
+        `title-drone-${x.id.replace(":", "-")}`,
+        x.id,
+        tr(x.title),
+        tr(x.text),
+        x.locked ? "✕" : x.mark ? tr(x.mark) : null,
+        focus,
+        () => {
+          if (x.locked) return focus();
+          const preset = this.drone;
+          this.choose({ id: x.id, title: x.title, hint: x.text, run: (g) => launchDrone(g, x, preset) });
+        },
+        first,
+      );
+      if (x.locked) {
+        b.classList.add("locked");
+        b.setAttribute("aria-disabled", "true");
+      }
+    };
+    const { places, races, lessons } = droneItems(this.drone);
+    list.append(el("h4", "tt-group", tr(DR.where)));
+    places.forEach((x, i) => item(x, i === 0));
+    list.append(el("h4", "tt-group", tr(DR.races)));
+    for (const x of races) item(x, false);
+    list.append(el("h4", "tt-group", tr(DR.lessons)));
+    for (const x of lessons) item(x, false);
+    list.append(el("h4", "tt-group", tr(DR.more)));
+    entry(
+      "title-drone-controls",
+      "controls",
+      tr(DR.controls),
+      tr(DR.controlsHint),
+      null,
+      () => show(tr(DR.controls), tr(DR.controlsHint)),
+      () => this.choose({ id: "drone-controls", title: DR.controls, hint: DR.controlsHint, opens: true, run: (g) => g.controls() }),
+    );
+    const side = h("div", { class: "tt-list-side" }, sheet, list);
+    page.append(
+      this.crumb(tr(mode.title)),
+      tabs,
+      h("div", { class: "tt-list-body" }, side, preview),
+      this.foot([
+        ["confirm", T.launch],
+        ["tabNext", DR.drone],
+      ]),
+    );
+    const p0 = places[0]!;
+    show(tr(p0.title), tr(p0.text));
     return page;
   }
 

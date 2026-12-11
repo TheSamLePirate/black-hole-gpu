@@ -34,8 +34,10 @@ Pour les avions : [VOL-AVIONS.md](VOL-AVIONS.md) ; pour les vaisseaux : [VOL-VAI
 
 **Au clavier.**
 
-1. Prendre le drone : **Drone FPV** dans le choix de l'appareil (Paramètres), le demander à TARS (« prends le drone »), ou
-   `__bh.drone.fly()`.
+1. Prendre le drone : le plus simple, **En drone** sur l'écran titre (à côté d'En avion ; ou la pause › Changer de mode ›
+   En drone) — un onglet par drone (Q / E, LB / RB), sa fiche, puis où voler (Paris au Champ-de-Mars face à la tour Eiffel, la
+   piste du Bourget, le lac Blanc face au Mont-Blanc), une course ou une leçon : le drone y est posé, désarmé. En vol : **Drone
+   FPV** dans le choix de l'appareil (Paramètres), le demander à TARS (« prends le drone »), ou `__bh.drone.fly()`.
 2. Attendre que « ARM DISABLED BOOTGRACE » disparaisse, gaz en bas.
 3. **U** : l'interrupteur d'armement. L'OSD perd « DISARMED », le chronomètre part.
 4. Monter les gaz doucement : vers 30 %, il décolle. La hauteur au-dessus du décollage s'affiche en bas à droite.
@@ -791,7 +793,8 @@ vaisseaux) :
   Il montre :
   - le mode ;
   - la tension du pack et par élément, les mAh consommés, les gaz ;
-  - la hauteur au-dessus du décollage, la vitesse sol, le temps armé ;
+  - la hauteur au-dessus du décollage (son zéro suit le sol tant que le drone est posé et désarmé, puis reste au point
+    d'armement, comme l'altitude de Betaflight — DS14), la vitesse sol, le temps armé ;
   - les alertes : « ARM DISABLED » avec le nom du refus, « DISARMED », « LOW BATTERY » sous 3,5 V par élément, « ALT HOLD :
     MONTEZ LES GAZ POUR L'ENGAGER » (DS13) ; le mode **ALTH** sous ALT HOLD ;
   - l'horizon artificiel, à l'échelle de la lentille ;

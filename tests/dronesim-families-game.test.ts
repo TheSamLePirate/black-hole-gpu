@@ -129,3 +129,45 @@ describe("the whoops and the long range in the game (DS8)", () => {
     expect(d.state()!.airframe.id).toBe("fpv5-freestyle");
   });
 });
+
+describe("the OSD's height zeroed where the drone stands until armed (DS14 — Betaflight's altitude from its arming point)", () => {
+  // (the e2e title-drone, kerr-mini, 11 Dec 2026: set down at Paris before the fine relief came, the ground revised 8 m lower under
+  // it — DS12 carries it down —, its OSD said « −8.3 m » on the ground before its take-off)
+  test("its ground revised under it: the OSD's height back to 0 while it stands; armed and up: its zero kept", () => {
+    setGroundRelief("earth", () => 702);
+    const g = ourGroundPose("earth", 34.905, -117.884, 0);
+    const run = flight({ ...g, landed: g.landed }, false, "f35");
+    run.c.s.wind = 0;
+    run.c.onJetStart = () => {};
+    run.fly(0.2);
+    const d = droneApi(run.c);
+    expect(d.fly()).toBe(null);
+    run.fly(0.5);
+    const R = run.c.droneRun!;
+    // (its home's height left where it was set down, the ground then revised 8 m lower)
+    setGroundRelief("earth", () => 694);
+    run.fly(2);
+    const st = d.state()!;
+    expect(st.onGround).toBe(true);
+    expect(Math.abs(st.heightOverHomeM)).toBeLessThan(0.3);
+    // (the negative witness: a stale zero — as before DS14 — would read the 8 m)
+    R.homeH += 8;
+    expect(d.state()!.heightOverHomeM).toBeLessThan(-7);
+    run.fly(0.1);
+    expect(Math.abs(d.state()!.heightOverHomeM)).toBeLessThan(0.3);
+    // (armed — its 5 s boot grace past — and lifted: the zero is the arming point's, kept)
+    run.fly(5);
+    run.c.dronePadOut = pad();
+    d.mode("angle");
+    run.c.pilot.throttle = 0;
+    expect(d.arm(true)).toMatch(/armed/i);
+    run.fly(0.3);
+    expect(d.state()!.armed).toBe(true);
+    const zero = R.homeH;
+    run.c.pilot.throttle = 0.75;
+    run.fly(1.2);
+    expect(d.state()!.onGround).toBe(false);
+    expect(R.homeH).toBe(zero);
+    expect(d.state()!.heightOverHomeM).toBeGreaterThan(1);
+  });
+});

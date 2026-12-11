@@ -4,9 +4,9 @@
 
 import { type BarFamily, Z } from "../layers.ts";
 
-export type TopbarModeId = "ship" | "foot" | "free" | "photo" | "plane" | "space" | "airport" | "studio";
-export type TitleModeId = "foot" | "plane" | "ship" | "airport" | "free" | "space" | "studio";
-export type PauseModeId = "foot" | "plane" | "ship" | "free" | "airport" | "space" | "studio";
+export type TopbarModeId = "ship" | "foot" | "free" | "photo" | "plane" | "drone" | "space" | "airport" | "studio";
+export type TitleModeId = "foot" | "plane" | "drone" | "ship" | "airport" | "free" | "space" | "studio";
+export type PauseModeId = "foot" | "plane" | "drone" | "ship" | "free" | "airport" | "space" | "studio";
 export type ImplicitModeId =
   | "intro"
   | "title"

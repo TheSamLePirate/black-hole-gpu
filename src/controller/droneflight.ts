@@ -949,6 +949,9 @@ function droneStep(this: CameraController, dt: number, pad: ReturnType<GamepadIn
   said.broken = H.broken;
   said.chipped = H.chipped;
   if (R.flight.fc.arming.armed) R.armedS += sec;
+  // (DS14: the OSD's height zeroed where it stands until armed — Betaflight's own altitude is from its arming point —: the ground
+  // revised under a drone set down — DS12's followGround — no longer shows it at « −8.3 m » before its take-off, e2e title-drone)
+  else if (R.flight.onGround) R.homeH = R.flight.geodetic().h;
   // (DS13: its trace on the tactical map, ten points a second of flight at most — a hover adds none)
   R.traceS = (R.traceS ?? TRACE_EVERY_S) + sec;
   if (R.traceS >= TRACE_EVERY_S) {

@@ -112,7 +112,7 @@ export const DRAWERS: Record<DrawerId, { title: Text; hint: Text; items: { id: s
   },
   modes: {
     title: { fr: "Changer de mode", en: "Change mode" },
-    hint: { fr: "À pied, en avion, en vaisseau, caméra libre", en: "On foot, by plane, by ship, free camera" },
+    hint: { fr: "À pied, en avion, en drone, en vaisseau, caméra libre", en: "On foot, by plane, by drone, by ship, free camera" },
     items: [
       {
         id: "mode-foot",
@@ -123,6 +123,11 @@ export const DRAWERS: Record<DrawerId, { title: Text; hint: Text; items: { id: s
         id: "mode-plane",
         title: { fr: "En avion", en: "By plane" },
         hint: { fr: "Vol libre, combat, école, défis", en: "Free flight, combat, school, challenges" },
+      },
+      {
+        id: "mode-drone",
+        title: { fr: "En drone", en: "By drone" },
+        hint: { fr: "Paris et la tour Eiffel, courses, leçons", en: "Paris and the Eiffel Tower, races, lessons" },
       },
       {
         id: "mode-ship",
@@ -165,7 +170,7 @@ export const DRAWERS: Record<DrawerId, { title: Text; hint: Text; items: { id: s
 };
 
 /** A tip of the mode one plays (one shown each time the menu opens). */
-export type TipSet = GameMode | "jet";
+export type TipSet = GameMode | "jet" | "drone";
 
 export const TIPS: Record<TipSet, Text[]> = {
   jet: [
@@ -182,6 +187,15 @@ export const TIPS: Record<TipSet, Text[]> = {
       en: "In a fight: Space the gun, Enter the weapon chosen, Tab the next lock",
     },
     { fr: "⇧L garde la tête sur la cible (padlock)", en: "⇧L keeps the head on the target (padlock)" },
+  ],
+  drone: [
+    {
+      fr: "U arme le drone, F change son mode (Angle → Horizon → Acro)",
+      en: "U arms the drone, F changes its mode (Angle → Horizon → Acro)",
+    },
+    { fr: "T : ALT HOLD — le manche des gaz centré tient la hauteur", en: "T: ALT HOLD — the throttle stick centred holds the height" },
+    { fr: "M : la carte tactique en plein écran, la trace du vol", en: "M: the tactical map full screen, the flight's trace" },
+    { fr: "⇧X le repose où il a décollé, une batterie neuve", en: "⇧X sets it down again where it took off, a fresh pack" },
   ],
   ship: [
     {

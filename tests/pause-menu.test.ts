@@ -14,13 +14,13 @@ test("the drawers: their entries unique, in French and English; the diagnostic a
     for (const x of d.items) expect(x.title.fr && x.title.en).toBeTruthy();
   }
   expect(DRAWERS.settings.items.map((x) => x.id)).toContain("graphics-diagnostic");
-  expect(DRAWERS.modes.items.map((x) => x.id)).toEqual(["mode-foot", "mode-plane", "mode-ship", "mode-airport", "mode-free"]);
+  expect(DRAWERS.modes.items.map((x) => x.id)).toEqual(["mode-foot", "mode-plane", "mode-drone", "mode-ship", "mode-airport", "mode-free"]);
   // (the first level: resume, save, load, five drawers' groups, the title — release and play together beside)
   expect(Object.keys(DRAWERS)).toHaveLength(5);
 });
 
 test("a tip for each mode, round", () => {
-  for (const m of ["ship", "foot", "free", "photo", "jet"] as const) {
+  for (const m of ["ship", "foot", "free", "photo", "jet", "drone"] as const) {
     expect(TIPS[m].length).toBeGreaterThanOrEqual(2);
     expect(tipOf(m, TIPS[m].length)).toEqual(tipOf(m, 0));
     expect(tipOf(m, -1)).toEqual(TIPS[m].at(-1)!);

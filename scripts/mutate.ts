@@ -876,6 +876,9 @@ const DRONE_DOMAIN: Domain = {
     "DroneFlight.place:this.navK = 0":
       "the phase of the pilot's 100 Hz updates after a placing: its first at the first step or within 10 ms — the same sticks, on the ground",
     "droneLensPose:R.lensOf = af": "a cache: without it the lens's eye is read from the model at each call — the same eye",
+    // (DS14: the OSD's zero follows a disarmed drone on the ground each frame — droneStep —, and a drone is always set down disarmed)
+    "droneSetDown:prev.homeH = prev.flight.geodetic().h":
+      "set down disarmed on the ground: droneStep's next frame zeroes its height there — DS14 —, the same zero a frame on",
     // (DS8: the way home's east components — the local east has no vertical part, its third term 0 whatever its sign —, and its
     // wrap — rel ± 180 differ by 360, one turn of the modulo)
     "homeWay:d[0]! * A.e[0] + d[1]! * A.e[1] + d[2]": "the east axis's third component is 0: its term's sign changes nothing",
@@ -1030,7 +1033,7 @@ const DRONE_DOMAIN: Domain = {
         ...stepMutants(read, "src/drone/flight.ts", "DroneFlight.step").filter((m) => /baro/.test(m.before)),
         ...stepMutants(read, "src/controller/droneflight.ts", "droneSystem").filter((m) => /altHold|althold|hasBaro/.test(m.before)),
         ...stepMutants(read, "src/controller/droneflight.ts", "droneStep").filter((m) =>
-          /altHold|traceS|addTracePoint|TRACE/.test(m.before),
+          /altHold|traceS|addTracePoint|TRACE|homeH/.test(m.before),
         ),
         ...["droneMapData", "droneRelaunch"].flatMap((f) =>
           stepMutants(read, "src/controller/droneflight.ts", f).filter((m) => f === "droneMapData" || /trail/.test(m.before)),

@@ -8,8 +8,8 @@ import { agoText } from "../src/ui/title/title";
 // The title screen's catalogue (PLAN-TITRE-AAA E2): every picture and every scene it names exists, every entry
 // is in French and English, and each launch reaches the game by the call it says.
 
-test("five modes, each with its picture and its entries, ids unique", () => {
-  expect(MODES.map((m) => m.id)).toEqual(["foot", "plane", "ship", "airport", "free"]);
+test("six modes, each with its picture and its entries, ids unique", () => {
+  expect(MODES.map((m) => m.id)).toEqual(["foot", "plane", "drone", "ship", "airport", "free"]);
   const ids = [...MODES.flatMap((m) => m.activities), ...MORE].map((a) => a.id);
   expect(new Set(ids).size).toBe(ids.length);
   for (const m of MODES) {

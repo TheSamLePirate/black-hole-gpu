@@ -25,6 +25,8 @@ import mapMars from "../../../assets/title/map-mars.webp";
 import mapMoon from "../../../assets/title/map-moon.webp";
 import freeCard from "../../../assets/title/mode-free-card.webp";
 import freeWide from "../../../assets/title/mode-free-wide.webp";
+import droneCard from "../../../assets/title/mode-drone-card.webp";
+import droneWide from "../../../assets/title/mode-drone-wide.webp";
 import planeCard from "../../../assets/title/mode-plane-card.webp";
 import planeWide from "../../../assets/title/mode-plane-wide.webp";
 import shipCard from "../../../assets/title/mode-ship-card.webp";
@@ -39,6 +41,8 @@ import type { Aircraft, Hour } from "./plane";
 export const MODE_ART: Record<ModeId, { card: string; wide: string }> = {
   foot: { card: footCard, wide: footWide },
   plane: { card: planeCard, wide: planeWide },
+  // (DS14: the 5″ out of the Champ-de-Mars's start gate, the Eiffel Tower behind — scripts/title-art.ts drone)
+  drone: { card: droneCard, wide: droneWide },
   ship: { card: shipCard, wide: shipWide },
   free: { card: freeCard, wide: freeWide },
   // (the airport view: the airfield's picture — By plane's free flight's — until its own)

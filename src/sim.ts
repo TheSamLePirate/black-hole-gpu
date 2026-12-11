@@ -201,6 +201,9 @@ export class Simulation {
           ...c.trafficShips(),
           ...c.seaShips(),
           ...als(),
+          // (DS14, 11 Dec 2026: the GIS's 3D objects — the Eiffel Tower's example — with a craft flown too, when « GIS data » is on
+          // in flight (V1): viewObjects gives none otherwise; before, its layers drew in flight but its objects only in the free camera)
+          ...(this.viewObjects?.(c) ?? []),
           ...c.droneRaceObjects(c, r.ship),
           ...c.droneLessonObjects(c, r.ship),
         ];

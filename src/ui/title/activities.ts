@@ -3,7 +3,9 @@
 // game (TitleGame) once it is there — a choice made while the game still loads waits for it (ui/title/title.ts).
 // E4–E6 will give each mode its launch screen; these are its first, direct entries.
 
+import type { DronePresetId } from "../../drone/tuning";
 import type { Text } from "../../i18n";
+import { DRONE_PLACES, droneItems } from "./drone";
 import type { WeatherPreset } from "../../weather";
 import type { FigureHow, FlightChoice, LessonHow } from "./plane";
 
@@ -78,10 +80,13 @@ export interface TitleGame {
   toast(text: string): void;
   /** the airport view (PLAN-AEROPORT-AAA V11): an airport's real take-offs and landings filmed — its code (ICAO, IATA) */
   airport(code: string): void;
+  /** (DS14) the drone — that preset — set down there (geodetic [°], facing hdg [° true]), disarmed; then that race begun (the drone
+   *  behind its start gate) or that lesson (its gates and pad round it) */
+  drone(c: { preset: DronePresetId; lat: number; lon: number; hdg: number; race?: string; lesson?: string }): void;
 }
 
 export type VesselChoice = "ranger" | "lander" | "endurance";
-export type ModeId = "foot" | "plane" | "ship" | "free" | "airport";
+export type ModeId = "foot" | "plane" | "drone" | "ship" | "free" | "airport";
 
 export interface Activity {
   id: string;
@@ -104,6 +109,9 @@ export interface Mode {
   vessels?: boolean;
   activities: Activity[];
 }
+
+/** By drone's first place: the Champ-de-Mars, the Eiffel Tower ahead */
+const PARIS = DRONE_PLACES[0]!.at;
 
 export const MODES: Mode[] = [
   {
@@ -175,6 +183,51 @@ export const MODES: Mode[] = [
         hint: { fr: "Démonstrations, leçons guidées, essais notés", en: "Demonstrations, guided lessons, graded tries" },
         opens: true,
         run: (g) => g.school(),
+      },
+    ],
+  },
+  {
+    id: "drone",
+    title: { fr: "En drone", en: "By drone" },
+    pitch: {
+      fr: "FPV et photo : Paris et la tour Eiffel, courses, leçons",
+      en: "FPV and photo: Paris and the Eiffel Tower, races, lessons",
+    },
+    activities: [
+      {
+        id: "drone-paris",
+        title: { fr: "Voler à Paris", en: "Fly in Paris" },
+        hint: {
+          fr: "Le 5″ FPV posé au Champ-de-Mars, la tour Eiffel devant",
+          en: "The 5″ FPV on the Champ-de-Mars, the Eiffel Tower ahead",
+        },
+        run: (g) => g.drone({ preset: "fpv5-freestyle", ...PARIS }),
+      },
+      {
+        id: "drone-photo",
+        title: { fr: "Filmer Paris", en: "Film Paris" },
+        hint: {
+          fr: "Le drone photo 250 g : il tient sa place, la nacelle filme",
+          en: "The 250 g photo drone: it holds its place, the gimbal films",
+        },
+        run: (g) => g.drone({ preset: "photo-250", ...PARIS }),
+      },
+      {
+        id: "drone-race",
+        title: { fr: "Course au Champ-de-Mars", en: "Race on the Champ-de-Mars" },
+        hint: { fr: "Cinq portes, trois tours, la tour Eiffel au départ", en: "Five gates, three laps, the Eiffel Tower at the start" },
+        run: (g) =>
+          g.drone({
+            preset: "fpv5-freestyle",
+            ...droneItems("fpv5-freestyle").races.find((r) => r.race === "champ-de-mars")!.at,
+            race: "champ-de-mars",
+          }),
+      },
+      {
+        id: "drone-lesson",
+        title: { fr: "Première leçon", en: "First lesson" },
+        hint: { fr: "Décoller et tenir sa place, au Bourget", en: "Take off and hold your place, at Le Bourget" },
+        run: (g) => g.drone({ preset: "fpv5-freestyle", ...droneItems("fpv5-freestyle").lessons[0]!.at, lesson: "hover" }),
       },
     ],
   },

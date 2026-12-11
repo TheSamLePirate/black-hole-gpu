@@ -29,9 +29,10 @@ export const CURRENT_UI_GRAPH: UiGraph = {
   version: "1.0.0-baseline",
   capturedAt: "2026-12-06",
   taxonomies: {
-    title: ["foot", "plane", "ship", "airport", "free"],
-    pause: ["foot", "plane", "ship", "airport", "free"],
-    topbar: ["foot", "plane", "ship", "airport", "free", "photo"],
+    // (DS14, 11 Dec 2026: By drone beside By plane — the top bar's craft picker takes the drone as it takes the aircraft)
+    title: ["foot", "plane", "drone", "ship", "airport", "free"],
+    pause: ["foot", "plane", "drone", "ship", "airport", "free"],
+    topbar: ["foot", "plane", "drone", "ship", "airport", "free", "photo"],
     implicit: [],
   },
   bodyFlags: [
@@ -79,6 +80,12 @@ export const CURRENT_UI_GRAPH: UiGraph = {
       parent: "title",
       label: "Title › By ship",
       items: ["ranger", "lander", "endurance", "destinations", "missions", "campaign", "challenges", "school", "place"],
+    },
+    {
+      id: "title:drone",
+      parent: "title",
+      label: "Title › By drone",
+      items: ["fpv5", "whoop", "cinewhoop", "7in", "photo-250", "photo-720", "places", "races", "lessons", "controls"],
     },
     { id: "title:airport", parent: "title", label: "Title › Airport", items: ["search", "13-curated-airports"] },
     {
