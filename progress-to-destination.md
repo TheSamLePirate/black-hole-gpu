@@ -138,6 +138,15 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2026-12-11 21:00 UTC — Le budget du vol du drone mesuré sur le M1 Max au repos (DS12)
+
+- **Mesuré** (e2e `drone-journey`, 50/50, run `20261211-205332`, en fenêtre ; Mac « Nominal », charge 3,2, aucun autre Chrome au
+  départ ; « Trapping, serious » à la fin) : `droneStep` 0,40 ms médiane en l'air, 0,50 bas, 0,60 au sol — l'objectif du §10
+  (≤ 0,5 ms) tenu en vol libre —, **2,00 ms en course et 1,70 en photo** (0,70 sur 8 806 images). La mesure de DS12 (1,6–2,0 ms,
+  Mac non au repos) est périmée. Les phases course et photo, les dernières du parcours, ont pu être bridées par la chauffe :
+  à séparer par un banc de ces seules phases, Mac froid, avant d'y ouvrir un lot (gain maximal ≈ 1,5 ms). Carnet :
+  `couts-reglages.md`.
+
 ### 2026-12-11 20:55 UTC — La garde du déploiement du serveur de salles relue sur ses vrais imports
 
 - **Trouvé** en passant (une suite complète lancée par erreur) : `tests/rooms-deploy.test.ts` échouait sur la branche — sa
