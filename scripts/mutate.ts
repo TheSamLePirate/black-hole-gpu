@@ -841,6 +841,14 @@ const DRONE_DOMAIN: Domain = {
     // (the height bound: Weather.step bounds it itself — meanWind at 0.5 m, dryden at 1 m, the shear at 0 —, wind.ts)
     "droneWind:Math.max(F.heightOverGround() ?? 0, 0)":
       "a height under the ground given to Weather.step: meanWind takes max(h, 0.5), dryden max(h, 1), the shear max(h, 0)",
+    // (DS6: a profile's value not a finite number — clampTuning gives such a value its default itself, and it differs from it)
+    'checkTuning:typeof v !== "number"':
+      "a value not a finite number goes on to clampTuning, which returns the default for it (Number.isFinite does not coerce) — and the default differs from it, so it is said fixed all the same",
+    // (DS6: droneRetune's shortcut and the loop's part — the rates and gains do not depend on the loop's rate)
+    "droneRetune:!ch.size":
+      "nothing changed: no part is in the set, nothing is retuned or said, and R.tuned is set to settings equal to it — the shortcut only",
+    "droneRetune:live.droneLoopKhz = R.craft.droneLoopKhz":
+      "retune takes only the rate profile and the PID profile from fcConfigOf(live); the loop sets looptimeUs alone, which retune never reads",
   },
   mutants: (read) => [
     ...[

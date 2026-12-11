@@ -267,10 +267,11 @@ export class PidController {
   readonly previousSetpoint = new Float64Array(3);
 
   private p: PidProfile;
-  private readonly Kp = new Float64Array(3);
-  private readonly Ki = new Float64Array(3);
-  private readonly Kd = new Float64Array(3);
-  private readonly Kf = new Float64Array(3);
+  /** the gains flown (pidInitConfig's, scaled): read by DSIM-6, which proves the gains set are those flown */
+  readonly Kp = new Float64Array(3);
+  readonly Ki = new Float64Array(3);
+  readonly Kd = new Float64Array(3);
+  readonly Kf = new Float64Array(3);
   private angleGain = 0;
   private angleFeedforwardGain = 0;
   private angleEarthRefGain = 0;

@@ -130,6 +130,51 @@ describe("a Betaflight diff read", () => {
     expect(r.rejected).toEqual(["frobnicate everything", "set i_roll = lots", "set rates_type = WOBBLY"]);
     expect([r.tuning.droneRollP, r.tuning.droneAngleLimit, r.tuning.droneLoopKhz]).toEqual([250, 10, "4"]);
   });
+  test("its sections: `# master` takes back the master section; a battery profile's settings kept apart; a bad section number refused", () => {
+    // (`# master` after a profile: the next set is the master's — a gyro filter taken although profile 1 is not active)
+    const m = readDiff(["profile 1", "set p_roll = 50", "# master", "set gyro_lpf1_dyn_min_hz = 300", "profile 0"].join("\n"));
+    expect(m.tuning.droneGyroLpfHz).toBe(300);
+    expect(m.tuning.droneRollP).toBe(TUNING_DEFAULTS.droneRollP);
+    // (a comment is not `# master`: the inactive profile's set stays there)
+    const c = readDiff(["profile 1", "# a note", "set p_roll = 50", "profile 0"].join("\n"));
+    expect(c.tuning.droneRollP).toBe(TUNING_DEFAULTS.droneRollP);
+    // (a battery profile's sets: neither the rate profile's nor the master's, said not modelled)
+    const b = readDiff(["rateprofile 0", "set roll_rc_rate = 10", "battery_profile 0", "set roll_rc_rate = 20"].join("\n"));
+    expect(b.tuning.droneRollRcRate).toBe(10);
+    expect(b.unknown).toEqual(["roll_rc_rate"]);
+    // (a section without a number, a set without its `=`: refused and said, nothing taken from them)
+    const bad = readDiff(["profile x", "set p_roll = 50", "set = 3", "rateprofile -1"].join("\n"));
+    expect(bad.rejected).toEqual(["profile x", "set = 3", "rateprofile -1"]);
+    expect(bad.pidProfile).toBe(0);
+    // (a loop the diff is silent on: Betaflight's 8 kHz, whatever the game had; a denominator below 1 refused)
+    const base = fresh();
+    base.droneLoopKhz = "4";
+    expect(readDiff("set p_roll = 50", base).tuning.droneLoopKhz).toBe("8");
+    const z = readDiff("set pid_process_denom = 0", base);
+    expect(z.rejected).toEqual(["set pid_process_denom = 0"]);
+    expect(z.tuning.droneLoopKhz).toBe("8");
+    // (a denominator of 1 — 8 kHz — taken, not refused)
+    const one = readDiff("set pid_process_denom = 1", base);
+    expect([one.rejected, one.taken, one.tuning.droneLoopKhz]).toEqual([[], ["droneLoopKhz"], "8"]);
+  });
+  test("written: Betaflight's sections in its order (master, profile 0, rateprofile 0), the airframe as comments", () => {
+    const t = fresh();
+    t.droneGyroLpfHz = 300;
+    t.droneRollP = 50;
+    t.droneRollRate = 85;
+    t.droneDryMassG = 520;
+    const lines = writeDiff(t).split("\n");
+    const at = (s: string) => lines.indexOf(s);
+    expect(at("# master")).toBeGreaterThan(-1);
+    expect(at("set gyro_lpf1_dyn_min_hz = 300")).toBeGreaterThan(at("# master"));
+    expect(at("profile 0")).toBeGreaterThan(at("set gyro_lpf1_dyn_min_hz = 300"));
+    expect(at("set p_roll = 50")).toBeGreaterThan(at("profile 0"));
+    expect(at("rateprofile 0")).toBeGreaterThan(at("set p_roll = 50"));
+    expect(at("set roll_srate = 85")).toBeGreaterThan(at("rateprofile 0"));
+    expect(lines).toContain("# droneDryMassG = 520");
+    expect(lines).toContain("# the airframe (not Betaflight's settings: the game's)");
+    expect(lines.filter((l) => l.startsWith("# drone")).length).toBe(TUNING_NUMBERS.filter((x) => !x.bf).length);
+  });
   test("written then read: the same settings (each Betaflight setting moved off its default); the defaults write no `set`", () => {
     const t = fresh();
     for (const x of TUNING_NUMBERS) if (x.bf) t[x.key] = x.min + x.step * (x.key.length % 3) === t[x.key] ? x.max : x.min;
@@ -216,6 +261,12 @@ describe("the player's profiles", () => {
     expect(p.get("ok")!.droneRatesType).toBe("actual");
     expect(checkTuning({ droneRollP: 300, junk: 1 })!.fixed).toEqual(expect.arrayContaining(["droneRollP", "junk", "droneRatesType"]));
     expect(checkTuning(null)).toBe(null);
+    // (each kept value taken as it is; a wrong loop or a value not a number repaired and said)
+    const all = { ...fresh(), droneRatesType: "kiss", droneLoopKhz: "4", droneRollP: 61 };
+    expect(checkTuning(all)).toEqual({ tuning: all as DroneTuning, fixed: [] });
+    const w = checkTuning({ ...fresh(), droneLoopKhz: "2", droneRollP: "61" })!;
+    expect(w.fixed).toEqual(["droneLoopKhz", "droneRollP"]);
+    expect([w.tuning.droneLoopKhz, w.tuning.droneRollP]).toEqual([TUNING_DEFAULTS.droneLoopKhz, TUNING_DEFAULTS.droneRollP]);
     S.setItem(PROFILES_KEY, "{not json");
     expect(readProfiles(S).size).toBe(0);
   });
@@ -234,6 +285,7 @@ describe("the player's profiles", () => {
     expect(importProfiles(T, JSON.stringify({ format: "kerr-drone-profiles", v: 9, profiles: {} })).problems).toEqual([
       "version 9 not read",
     ]);
+    expect(importProfiles(T, JSON.stringify({ format: "kerr-drone-profiles", v: 1 })).problems).toEqual(["no profiles"]);
     // (a profile repaired on its way in: said)
     const r = importProfiles(T, JSON.stringify({ format: "kerr-drone-profiles", v: 1, profiles: { C: { droneRollP: 999 }, D: "x" } }));
     expect(r.imported).toEqual(["C"]);

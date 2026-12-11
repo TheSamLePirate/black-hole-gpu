@@ -116,6 +116,7 @@ export class RcProcessor {
 
   private readonly rx: RxConfig;
   private readonly ff: FeedforwardConfig;
+  /** the rates flown (its rate profile: setRates's): read by DSIM-6 — never written but by setRates */
   private rates: RatesProfile;
   private table: Float32Array;
   private readonly dT: number;
@@ -186,6 +187,11 @@ export class RcProcessor {
     this.avgWindow = AVERAGING[ff.averaging] + 1;
     this.avgBuf = [0, 1, 2].map(() => new Float64Array(this.avgWindow));
     this.setRates(rates);
+  }
+
+  /** The rate profile it flies (DSIM-6 reads it: the rates set are those flown). */
+  get flownRates(): RatesProfile {
+    return this.rates;
   }
 
   /** New rates or throttle curve (initRcProcessing's part): taken at the next packet, as Betaflight's profile change. */

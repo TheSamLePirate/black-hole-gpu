@@ -5,6 +5,7 @@ import { droneApi } from "../../src/drone/api";
 import { deepestContact, newContact, sphereContact } from "../../src/drone/colliders";
 import { collisionSpheres } from "../../src/drone/flight";
 import { FPV5_FREESTYLE } from "../../src/drone/presets";
+import { PidController } from "../../src/drone/fc/pid";
 import { maxRate } from "../../src/drone/fc/rates";
 import { airframeOf, fcConfigOf, TUNING_NUMBERS, tuningChanges, tuningFrom } from "../../src/drone/tuning";
 import { worldColliders } from "../../src/drone/world-colliders";
@@ -484,9 +485,14 @@ function tuneCheck(w: W, told: string, before?: unknown): { id: string; why: str
   for (const t of TUNING_NUMBERS) if (t.part === "craft") live[t.key] = r.craft[t.key];
   live.droneLoopKhz = r.craft.droneLoopKhz;
   const cfg = fcConfigOf(live);
+  const made = fcConfigOf(r.craft);
   if (!Bun.deepEquals(F.fc.config.rates, cfg.rates)) bad("its rates not the settings'");
   if (!Bun.deepEquals(F.fc.config.pid, cfg.pid)) bad("its gains not the settings'");
-  const made = fcConfigOf(r.craft);
+  // (what flies, not the configuration's record: the RC processor's rate profile and full-stick rates, the PID's gains — those a
+  // controller freshly made from the settings has)
+  if (!Bun.deepEquals(F.fc.rc.flownRates, cfg.rates)) bad("its RC processor flies other rates");
+  const fresh = new PidController(cfg.pid, made.looptimeUs);
+  for (const k of ["Kp", "Ki", "Kd", "Kf"] as const) if (!Bun.deepEquals(F.fc.pid[k], fresh[k])) bad(`its PID flies other gains (${k})`);
   if (F.fc.config.looptimeUs !== made.looptimeUs || !Bun.deepEquals(F.fc.config.gyro, made.gyro))
     bad("its loop or gyro filter not those it was made with");
   if (!Bun.deepEquals(F.af, airframeOf(r.craft))) bad("its airframe not the one it was made with");
@@ -494,7 +500,8 @@ function tuneCheck(w: W, told: string, before?: unknown): { id: string; why: str
   const pending = tuningChanges(r.craft, now).has("craft");
   if (st.tuningPending !== pending) bad(`pending said ${st.tuningPending}, ${pending}`);
   for (const a of [0, 1, 2] as const)
-    if (Math.abs(st.tuning.maxRateDps[a] - maxRate(cfg.rates, a)) > 1e-9) bad(`axis ${a}'s rate said is not flown`);
+    if (Math.abs(st.tuning.maxRateDps[a] - maxRate(cfg.rates, a)) > 1e-9 || F.fc.rc.maxRcRate[a] !== st.tuning.maxRateDps[a])
+      bad(`axis ${a}'s rate said is not flown`);
   // (taken: from parked or none — taken while flown is nothing to do, its settings as pending as they were)
   const taken = told === "take:settled" && (before === "parked" || before === "none");
   if ((told === "relaunch:settled" || taken) && pending) bad("relaunched or taken, its settings still pending");
@@ -543,6 +550,25 @@ describe("the drone's settings explored (DS6, DSIM-6)", () => {
     // (the witness's negative: its retune back, a rate set again — taken)
     r.flight.fc.retune = retune;
     w.run.c.s.droneRollRate = 90;
+    w.run.fly(STEP_S);
+    expect(tuneCheck(w, "setRate:settled")).toEqual([]);
+    // (its configuration's record taken but not what flies: the RC processor's rates, the PID's gains left as they were — the
+    // record alone would pass; what flies is read)
+    const setRates = r.flight.fc.rc.setRates;
+    const setGains = r.flight.fc.pid.setGains;
+    r.flight.fc.rc.setRates = () => {};
+    r.flight.fc.pid.setGains = () => {};
+    w.run.c.s.droneRollRate = 110;
+    w.run.c.s.droneRollP = 60;
+    w.run.fly(STEP_S);
+    const flown = tuneCheck(w, "setRate:settled").map((x) => x.why);
+    expect(flown).toContain("setRate:settled: its RC processor flies other rates");
+    expect(flown).toContain("setRate:settled: its PID flies other gains (Kp)");
+    expect(flown).toContain("setRate:settled: axis 0's rate said is not flown");
+    r.flight.fc.rc.setRates = setRates;
+    r.flight.fc.pid.setGains = setGains;
+    w.run.c.s.droneRollRate = 100;
+    w.run.c.s.droneRollP = 61;
     w.run.fly(STEP_S);
     expect(tuneCheck(w, "setRate:settled")).toEqual([]);
     // (a craft's number taken in flight — its airframe changed under it)

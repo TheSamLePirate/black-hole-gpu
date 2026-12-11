@@ -4,6 +4,7 @@
 // loop and filters at the next relaunch or take, said once; the camera at once. The real controller (tests/helpers/flight.ts).
 import { afterAll, afterEach, describe, expect, test } from "bun:test";
 import { droneApi } from "../src/drone/api";
+import { PidController } from "../src/drone/fc/pid";
 import { maxRate } from "../src/drone/fc/rates";
 import { airframeOf, fcConfigOf, TUNING_DEFAULTS, tuningFrom } from "../src/drone/tuning";
 import { ourGroundPose } from "../src/game/place";
@@ -58,6 +59,9 @@ describe("DSIM-6: the rates and gains in flight, at the next frame", () => {
     // (Actual: its max 100 ×10 → clamped to 200 ×10 °/s by its kind, as Betaflight's validation)
     expect(d.state()!.tuning.maxRateDps[0]).toBeCloseTo(maxRate(F.fc.config.rates, 0), 6);
     expect(d.state()!.tuning.maxRateDps[0]).toBeCloseTo(1000, 0);
+    // (what flies, not the record: its RC processor's rate profile and full-stick rate)
+    expect(F.fc.rc.flownRates).toEqual(F.fc.config.rates);
+    expect(F.fc.rc.maxRcRate[0]).toBeCloseTo(1000, 0);
     expect(F.fc.arming.armed).toBe(true);
     expect(d.state()!.tuningPending).toBe(false);
   });
@@ -72,6 +76,9 @@ describe("DSIM-6: the rates and gains in flight, at the next frame", () => {
     expect(R.flight).toBe(F);
     expect(F.fc.config.pid.pid[1]![0]).toBe(70);
     expect(F.fc.config.pid.pid[2]![1]).toBe(120);
+    // (what flies: its PID's gains those a controller made from the settings has)
+    const fresh = new PidController(fcConfigOf(tuningFrom(run.c.s)).pid, F.fc.config.looptimeUs);
+    expect([...F.fc.pid.Kp, ...F.fc.pid.Ki]).toEqual([...fresh.Kp, ...fresh.Ki]);
     // (one frame on: still the integrators' values of a moment ago, not a fresh controller's zeros)
     const I1 = F.fc.pid.data.map((a) => a.I);
     expect(I1.some((v) => v !== 0)).toBe(true);
@@ -101,10 +108,13 @@ describe("DSIM-6: the airframe, loop and filters at the next relaunch", () => {
     expect(said.filter((m) => /next relaunch/.test(m))).toHaveLength(1);
     // (a gain set meanwhile: taken now, the pending craft's filters not with it)
     run.c.s.droneGyroLpfHz = 400;
+    run.c.s.droneDtermLpfHz = 150;
     run.c.s.droneRollP = 60;
     run.fly(1 / 30);
     expect(F0.fc.config.pid.pid[0]![0]).toBe(60);
     expect(F0.fc.config.gyro.lpf1DynMinHz).toBe(TUNING_DEFAULTS.droneGyroLpfHz);
+    // (D's filter, in the gains' own profile: its record still the one it was made with — a filter waits for the relaunch)
+    expect(F0.fc.config.pid.dtermLpf1DynMinHz).toBe(TUNING_DEFAULTS.droneDtermLpfHz);
     expect(said.filter((m) => /next relaunch/.test(m))).toHaveLength(2);
     // (relaunched: made anew with them — its mass, its loop, its filters —, disarmed, nothing pending)
     expect(d.relaunch()).toMatch(/new settings/);
@@ -120,6 +130,44 @@ describe("DSIM-6: the airframe, loop and filters at the next relaunch", () => {
     expect(d.state()!.tuning.loopKhz).toBe(4);
     // (its take-off place kept: set down where it was set down)
     expect(R.home).toEqual(F1.home);
+  });
+  test("relaunched armed, its craft pending: made anew disarmed, its arm switch off — the next press of U arms it", () => {
+    const { run, d, R } = flying();
+    run.c.s.droneCells = 4;
+    run.fly(1 / 30);
+    expect(R.radio.switches.arm).toBe(true);
+    run.c.s.droneRatesType = "kiss";
+    run.fly(1 / 30);
+    expect(d.relaunch()).toMatch(/new settings/);
+    expect(R.tuned).toEqual(tuningFrom(run.c.s));
+    expect([R.radio.switches.arm, R.radio.switches.crashflip]).toEqual([false, false]);
+    // (its controller just booted: past Betaflight's boot grace, the throttle down)
+    run.c.pilot.throttle = 0;
+    run.fly(5.5);
+    // (one press, as the player's U: the switch flipped on — had it stayed on from before, this press would turn it off)
+    expect(run.c.droneArm()).toBe(true);
+    run.fly(0.3);
+    expect(R.flight.fc.arming.armed).toBe(true);
+  });
+  test("set down elsewhere with its craft pending (set_craft, a far take): made anew there with it", () => {
+    const { run, d, R } = flying();
+    const F0 = R.flight;
+    // (armed, its crash-flip switch up; its pack and a rate set this very frame — no frame flown since)
+    R.radio.switches.crashflip = true;
+    run.c.s.droneCells = 4;
+    run.c.s.droneRollRate = 75;
+    run.c.droneSetDown({ ...R.home });
+    expect(R.flight).not.toBe(F0);
+    expect(R.flight.af.battery.cells).toBe(4);
+    // (made from the settings: those it flies and those it was made with both; its switches down, as a board just booted)
+    expect(R.craft).toEqual(tuningFrom(run.c.s));
+    expect(R.tuned).toEqual(tuningFrom(run.c.s));
+    expect([R.radio.switches.arm, R.radio.switches.crashflip]).toEqual([false, false]);
+    expect(d.state()!.tuningPending).toBe(false);
+    // (the witness: nothing pending — the same flight placed again)
+    const F1 = R.flight;
+    run.c.droneSetDown({ ...R.home });
+    expect(R.flight).toBe(F1);
   });
   test("the witness: a plain relaunch, nothing set — the same flight, said as before", () => {
     const { d, R } = flying();

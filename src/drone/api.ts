@@ -7,7 +7,7 @@ import { type RadioChannel, radioChannels, readRadio } from "../input/radio";
 import type { RadioControls } from "../input/radios";
 import type { Collider } from "./colliders";
 import { ARMING_DISABLED_NAMES } from "./fc/arming";
-import { maxRate } from "./fc/rates";
+
 import { readDiff, writeDiff } from "./bf-diff";
 import { deleteProfile, exportProfiles, importProfiles, type ProfileStore, readProfiles, saveProfile } from "./profiles";
 import { TUNING_DEFAULTS, tuningFrom } from "./tuning";
@@ -255,8 +255,9 @@ export function droneApi(
         hits: { ...F.hits, byMat: { ...F.hits.byMat }, last: F.hits.last ? { ...F.hits.last } : null },
         colliders: F.colliders.length,
         tuning: {
-          ratesType: F.fc.config.rates.type,
-          maxRateDps: [maxRate(F.fc.config.rates, 0), maxRate(F.fc.config.rates, 1), maxRate(F.fc.config.rates, 2)],
+          // (what its controller flies — its RC processor's rate profile and full-stick rates —, not its configuration's record)
+          ratesType: F.fc.rc.flownRates.type,
+          maxRateDps: [F.fc.rc.maxRcRate[0]!, F.fc.rc.maxRcRate[1]!, F.fc.rc.maxRcRate[2]!],
           loopKhz: 1000 / F.fc.config.looptimeUs,
           massG: Math.round(F.af.mass * 1000),
         },
