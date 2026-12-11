@@ -497,7 +497,8 @@ ce détail et n'ont pas changé.
   le manche monte à 3,7 m/s (≤ 5), lâché il tient 9,7 → 9,6 m en 3 s.
 - **Corrigé** : avant ce lot, ALT HOLD engagé manche centré montait sans fin (le stationnaire pris à 50 % des gaz) ; la recette de
   DS13 à la manette Xbox (gâchette tenue) n'en dépendait pas.
-- **Ouvert** : la page illustrée `apprendre-drones.html` n'a pas de capture à la Flypad.
+- **Illustré** : la leçon 10 d'[apprendre-drones.html](../apprendre-drones.html) montre le drone en ALT HOLD à la Flypad
+  (`docs/progress/drone-sim/ds13-flypad-alt-hold.jpg`, e2e `flypad` sur kerr-mini).
 
 ## 11 déc. 2026 — Le cours des drones : la leçon 10, ALT HOLD et la carte ; toute la manette (PLAN-DRONE-SIM-AAA DS13, branche `drone-sim`)
 
