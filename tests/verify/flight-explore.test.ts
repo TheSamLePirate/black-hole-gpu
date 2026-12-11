@@ -58,5 +58,8 @@ describe("aircraft automations, explored on the real controller", () => {
     const fresh = [...causes.keys()].filter((k) => !known.has(k)).sort();
     const fixed = [...known].filter((k) => !causes.has(k)).sort();
     expect({ fresh, fixed }).toEqual({ fresh: [], fixed: [] });
-  }, 900_000);
+    // (its time: ≈ 544 s here among 8 workers; on the CI's runner 801 s and 813 s (9–10 Dec), then 1 156 s the day another
+    // explorer (track-play) joined the parallel suite — 10 Dec, run 48558735914, timed out at 900 s. The limit is a guard
+    // against a hang, not a budget: 1 800 s. The cure is to share its worlds between files, its coverage ratchet summed.)
+  }, 1_800_000);
 });
