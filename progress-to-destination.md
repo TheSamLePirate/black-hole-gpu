@@ -146,6 +146,10 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
   Mac non au repos) est périmée. Les phases course et photo, les dernières du parcours, ont pu être bridées par la chauffe :
   à séparer par un banc de ces seules phases, Mac froid, avant d'y ouvrir un lot (gain maximal ≈ 1,5 ms). Carnet :
   `couts-reglages.md`.
+- **Banc CPU qui sépare** (bun, durée d'image fixe 1/30 s) : vol libre 1,44 ms, course 1,42, photo 0,75 — la course ne coûte
+  presque rien en propre ; `droneStep` simule Betaflight à 8 kHz en pas fixes, son coût suit la durée de l'image (≈ 45 µs par ms
+  d'image, ≈ 0,75 ms à 60 i/s). Le 2,0 ms de la course vient de ses images de 25 ms. L'objectif « ≤ 0,5 ms » doit se dire à une
+  cadence : à 60 i/s il demande ≈ 30 % de moins sur la boucle (ou 4 kHz, la cadence allégée, ≈ −50 %) — **à Sam**.
 
 ### 2026-12-11 20:55 UTC — La garde du déploiement du serveur de salles relue sur ses vrais imports
 
