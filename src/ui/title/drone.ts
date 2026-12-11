@@ -201,6 +201,17 @@ export function droneItems(preset: DronePresetId): { places: DroneItem[]; races:
   };
 }
 
+/** The Eiffel Tower's foot — its GIS example's place (gis/samples.ts) */
+export const EIFFEL = { lat: 48.8584, lon: 2.2945 };
+
+/** (Sam, 11 Dec 2026: « Oui, pour Paris ») a drone launched within `km` of the Eiffel Tower turns « GIS data » on in flight: the
+ *  tower's own lattice drawn, not the BD TOPO's blocks. Flat distance on the ellipsoid's local plane (a few km). */
+export function towerNear(at: { lat: number; lon: number }, km = 3): boolean {
+  const n = (at.lat - EIFFEL.lat) * 111.2;
+  const e = (at.lon - EIFFEL.lon) * 111.2 * Math.cos((EIFFEL.lat * Math.PI) / 180);
+  return Math.hypot(n, e) <= km;
+}
+
 /** An entry launched with the drone chosen: set down at its place, then its race or its lesson begun. */
 export function launchDrone(g: TitleGame, x: DroneItem, preset: DronePresetId) {
   if (x.locked) throw new Error(tr(x.locked));

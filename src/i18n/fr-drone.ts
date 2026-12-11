@@ -217,6 +217,8 @@ export default {
   "ALT HOLD: the height held — the left stick climbs or descends":
     "ALT HOLD : la hauteur tenue — le manche gauche fait monter ou descendre",
   "No barometer on this drone's board: no ALT HOLD": "Pas de baromètre sur la carte de ce drone : pas d'ALT HOLD",
+  "Paris: « GIS data » on in flight — the Eiffel Tower's own model":
+    "Paris : « Données SIG » allumé en vol — le vrai modèle de la tour Eiffel",
   "On your radio: its ALT HOLD switch": "Sur votre radio : son interrupteur ALT HOLD",
   "Photo taken: the view saved as a PNG": "Photo prise : la vue enregistrée en PNG",
   "Tactical map hidden": "Carte tactique masquée",

@@ -510,6 +510,16 @@ export class GisModels {
     );
   }
 
+  /** (DS14) No object drawn this frame — the GIS hidden (« GIS data » off with a craft flown): the last frame's counts let go, as
+   *  instances() would have left them; before, `stats.drawn` kept saying the tower drawn after it was hidden (e2e title-drone). */
+  none() {
+    this.stats.drawn = 0;
+    this.placed = [];
+    this.masks = [];
+    this.maskOverlap = [];
+    for (const P of this.players.values()) P.drawn = false;
+  }
+
   /** The shown 3D objects within `reach` [m] of the view, nearest first, at most `max`: their instances. */
   instances(V: ModelView, o: { reach?: number; max?: number } = {}): ModelInstance[] {
     const reach = o.reach ?? 20_000; // (the craft's pass drawn for others within 20 km: renderer.craftsShown)

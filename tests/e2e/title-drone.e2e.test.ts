@@ -121,22 +121,55 @@ test.skipIf(!E2E)(
       await app.dataSettled("the Champ-de-Mars", { maxMs: 90_000 });
       await app.js(`(Object.assign(__bh.settings, { earthPipeline: "raster", dof: false, motionBlur: 0 }), __bh.touch(), true)`);
       await app.settled();
-      // (the GIS's Eiffel Tower with the drone flown — sim.ts, DS14: before, the GIS's 3D objects drew in the free camera only):
-      // « GIS data » off in flight, none drawn — the negative witness —; on, the tower drawn and the BD TOPO's blocks masked under it
+      // (the GIS's Eiffel Tower with the drone flown — sim.ts, DS14: before, the GIS's 3D objects drew in the free camera only —; Sam,
+      // 11 Dec 2026: « Oui, pour Paris »: the launch at Paris turned « GIS data » on in flight. Then « GIS data » off: none drawn —
+      // the negative witness —; on again: the tower drawn and the BD TOPO's blocks masked under it)
       const drawn = () => app.js<number>("(__bh.touch(), __bh.gis.state().models?.drawn ?? 0)");
+      check(await app.js<boolean>("__bh.gis.flight().on"), "Paris launched: « GIS data » turned on in flight");
+      const tower0 = await app.waitOptional("(__bh.touch(), (__bh.gis.state().models?.drawn ?? 0) >= 1)", 40_000);
+      check(tower0 !== null, `the GIS's Eiffel Tower drawn with the drone (${await drawn()} object(s))`);
       await app.js("(__bh.gis.flight(false), true)");
       await Bun.sleep(1500);
       check((await drawn()) === 0, `« GIS data » off in flight: no GIS object drawn (${await drawn()})`);
       await shot("3-paris-fpv");
       await app.js("(__bh.gis.flight(true), true)");
       const tower = await app.waitOptional("(__bh.touch(), (__bh.gis.state().models?.drawn ?? 0) >= 1)", 40_000);
-      check(tower !== null, `« GIS data » on in flight: the GIS's Eiffel Tower drawn with the drone (${await drawn()} object(s))`);
+      check(tower !== null, `« GIS data » on again: the tower drawn (${await drawn()} object(s))`);
       await app.settled();
       await Bun.sleep(1500);
       await shot("3b-paris-fpv-tour");
+      // (its cost in flight — Sam: « le coût mesuré en vol ensuite sur les deux Mac » —: the frame's GPU time, profiler off, the
+      // median of 60 frames with the tower and without, 4 alternations, the FPV view held still; the difference net of the BD TOPO's
+      // blocks it replaces)
+      await app.js("(__bh.renderer.prof.enabled = false, true)");
+      const measure = async () => {
+        const f0 = await app.js<number>("__bh.renderer.completedFrames");
+        await app.waitFor(`(__bh.touch(), __bh.renderer.completedFrames >= ${f0 + 80})`, 60_000);
+        const fr = await app.js<number[]>("__bh.renderer.frameTelemetry.durationsMs.slice(-60)");
+        return [...fr].sort((x, y) => x - y)[30]!;
+      };
+      const runs: { with: number[]; without: number[] } = { with: [], without: [] };
+      for (let k = 0; k < 4; k++) {
+        await app.js("(__bh.gis.flight(true), true)");
+        await app.waitOptional("(__bh.touch(), (__bh.gis.state().models?.drawn ?? 0) >= 1)", 20_000);
+        await Bun.sleep(1500);
+        runs.with.push(await measure());
+        await app.js("(__bh.gis.flight(false), true)");
+        await app.waitOptional("(__bh.touch(), (__bh.gis.state().models?.drawn ?? 0) === 0)", 20_000);
+        await Bun.sleep(1500);
+        runs.without.push(await measure());
+      }
+      const med = (v: number[]) => [...v].sort((x, y) => x - y)[v.length >> 1]!;
+      const dTower = med(runs.with.map((x, i) => x - runs.without[i]!));
+      console.log(
+        `  COST the GIS tower in flight (frame GPU, profiler off, median of 60 frames, 4 alternations): with ${med(runs.with).toFixed(2)} ms, ` +
+          `without ${med(runs.without).toFixed(2)} ms → ${dTower.toFixed(2)} ms (${JSON.stringify(runs)})`,
+      );
+      await Bun.write(`${OUT}/tower-cost.json`, JSON.stringify({ runs, dTower }, null, 1));
+      check(Number.isFinite(dTower), `the tower's cost in flight measured: ${dTower.toFixed(2)} ms`);
       await app.js("(__bh.gis.flight(false), true)");
       await app.stepDone(
-        `à ${off.toFixed(1)} m, cap ${d.headingDeg.toFixed(0)}°, tour du SIG ${tower !== null ? "vue" : "absente"}`,
+        `à ${off.toFixed(1)} m, cap ${d.headingDeg.toFixed(0)}°, tour du SIG ${tower !== null ? "vue" : "absente"}, son coût ${dTower.toFixed(2)} ms`,
         problems.length === 0,
       );
 

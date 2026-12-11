@@ -5,7 +5,7 @@ import { DRONE_PRESET_IDS } from "../src/drone/tuning";
 import { cartToGeodetic, geodeticToCart, WGS84_A, WGS84_F } from "../src/system/ellipsoid";
 import { MODES, type TitleGame } from "../src/ui/title/activities";
 import { MODE_ART } from "../src/ui/title/art";
-import { DRONE_PLACES, DRONES, droneItems, droneSheetLines, launchDrone } from "../src/ui/title/drone";
+import { DRONE_PLACES, DRONES, droneItems, droneSheetLines, EIFFEL, launchDrone, towerNear } from "../src/ui/title/drone";
 
 // By drone on the title (PLAN-DRONE-SIM-AAA DS14 — Sam, 11 Dec 2026: « le mode Drone, avec une image du drone à Paris (tour
 // Eiffel), accès facile comme l'avion »): the mode beside By plane, its six drones' sheets read from their airframes, its places
@@ -105,4 +105,18 @@ test("races and lessons: every course and lesson offered; an FPV drone flies the
   expect(calls).toEqual([{ k: "drone", a: [{ preset: "cinewhoop-3", ...fpv.races[1]!.at, race: fpv.races[1]!.race, lesson: undefined }] }]);
   expect(() => launchDrone(g, photo.races[0]!, "photo-720")).toThrow();
   expect(calls).toHaveLength(1);
+});
+
+test("Paris turns the GIS's Eiffel Tower on (Sam, 11 Dec 2026): the Champ-de-Mars's place and race within 3 km, Le Bourget and the Lac Blanc not", () => {
+  const fpv = droneItems("fpv5-freestyle");
+  const near = (id: string) => towerNear([...fpv.places, ...fpv.races, ...fpv.lessons].find((x) => x.id === id)!.at);
+  expect(near("drone:paris")).toBe(true);
+  expect(near("race:champ-de-mars")).toBe(true);
+  expect(near("drone:bourget")).toBe(false);
+  expect(near("drone:montblanc")).toBe(false);
+  expect(near("race:bourget")).toBe(false);
+  expect(near("lesson:hover")).toBe(false);
+  // (its edge: 3 km — 2.9 km north of the tower in, 3.1 km out)
+  expect(towerNear({ lat: EIFFEL.lat + 2.9 / 111.2, lon: EIFFEL.lon })).toBe(true);
+  expect(towerNear({ lat: EIFFEL.lat + 3.1 / 111.2, lon: EIFFEL.lon })).toBe(false);
 });

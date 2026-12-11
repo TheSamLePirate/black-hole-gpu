@@ -417,6 +417,18 @@ describe("a model file added alone (the service, then the craft's pass)", () => 
     f.props.building_mask = "off";
     expect(models.instances(V)).toHaveLength(1);
     expect(models.masks).toEqual([]);
+    // « GIS data » off in flight: none() forgets the last frame's draw (stats, placements, masks); instances() brings it back
+    f.props.building_mask = "on";
+    expect(models.instances(V)).toHaveLength(1);
+    expect(models.stats.drawn).toBe(1);
+    expect(models.masks).toHaveLength(1);
+    models.none();
+    expect(models.stats.drawn).toBe(0);
+    expect(models.placed).toEqual([]);
+    expect(models.masks).toEqual([]);
+    expect(models.instances(V)).toHaveLength(1);
+    expect(models.stats.drawn).toBe(1);
+    delete f.props.building_mask;
     // a device recreated (its meshes gone): forgotten at the next frame, asked again at the one after
     made.clear();
     expect(models.instances(V)).toEqual([]);

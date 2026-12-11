@@ -163,6 +163,7 @@ import { ControlsScreen } from "./ui/controls-screen";
 import { PadsScreen } from "./ui/pads-screen";
 import type { SceneGroup } from "./ui/schema";
 import type { TitleGame } from "./ui/title/activities";
+import { towerNear } from "./ui/title/drone";
 import { type TitleDeparture, TitleScreen } from "./ui/title/title";
 import { MissionSelect } from "./ui/missions";
 import { PlacePanel } from "./ui/placepanel";
@@ -8209,6 +8210,7 @@ async function main() {
   };
   sim.viewObjects = (vc) => {
     if (gisHidden() || !gis.layers.size) {
+      gisModels.none();
       gisMask([]);
       return [];
     }
@@ -13287,6 +13289,11 @@ async function main() {
           if (why) return panel.toast(why);
           const D = Math.PI / 180;
           camera.droneSetDown({ lat: c.lat * D, lon: c.lon * D, heading: c.hdg * D });
+          // (Sam, 11 Dec 2026: at Paris, the GIS's Eiffel Tower — its real lattice — drawn in flight: « GIS data » turned on, said)
+          if (towerNear(c) && !settings.gisFlight) {
+            gisHandle.flight(true);
+            panel.toast(t("Paris: « GIS data » on in flight — the Eiffel Tower's own model"));
+          }
           if (c.race) panel.toast(droneHandle.race(c.race));
           else if (c.lesson) panel.toast(droneHandle.lesson(c.lesson));
         })();
