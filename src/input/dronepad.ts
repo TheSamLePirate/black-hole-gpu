@@ -22,6 +22,10 @@ export interface DronePadOut {
   yaw: number;
   /** the throttle 0…1, absolute */
   throttle: number;
+  /** (DS7: a photo drone's) the throttle's stick centred [-1, 1], up + — its climb asked —, and the gimbal's tilt asked by the
+   *  triggers [-1, 1] (LT up +, RT down −) */
+  climb: number;
+  gimbal: number;
   /** the buttons newly pressed */
   pressed: DroneAction[];
 }
@@ -65,6 +69,8 @@ export class DronePad {
       pitch: drift(-at(L.pitch)),
       yaw: drift(at(L.yaw)),
       throttle,
+      climb: drift(-at(L.throttle)),
+      gimbal: Math.min(Math.max(buttons[6] ?? 0, 0), 1) - Math.min(Math.max(buttons[7] ?? 0, 0), 1),
       pressed,
     };
   }

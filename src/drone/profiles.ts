@@ -6,7 +6,7 @@
 // setting's range (clamped, as Betaflight's validation); a missing or unknown setting its default, an unknown key dropped — said,
 // never silent. Pure but for the storage handed in.
 
-import { DRONE_LOOP_KHZ, type DroneTuning, TUNING_DEFAULTS, TUNING_NUMBER_KEYS, clampTuning } from "./tuning";
+import { DRONE_LOOP_KHZ, DRONE_PRESET_IDS, type DroneTuning, TUNING_DEFAULTS, TUNING_NUMBER_KEYS, clampTuning } from "./tuning";
 import { RATES_TYPES } from "./fc/rates";
 
 export const PROFILES_KEY = "kerr.droneProfiles";
@@ -32,6 +32,8 @@ export function checkTuning(x: unknown): { tuning: DroneTuning; fixed: string[] 
   else fixed.push("droneRatesType");
   if (DRONE_LOOP_KHZ.includes(o.droneLoopKhz as never)) tuning.droneLoopKhz = o.droneLoopKhz as DroneTuning["droneLoopKhz"];
   else fixed.push("droneLoopKhz");
+  if (DRONE_PRESET_IDS.includes(o.dronePreset as never)) tuning.dronePreset = o.dronePreset as DroneTuning["dronePreset"];
+  else fixed.push("dronePreset");
   for (const k of TUNING_NUMBER_KEYS) {
     const v = o[k];
     if (typeof v !== "number" || !Number.isFinite(v)) {
@@ -43,7 +45,8 @@ export function checkTuning(x: unknown): { tuning: DroneTuning; fixed: string[] 
     tuning[k] = c;
   }
   for (const k of Object.keys(o))
-    if (k !== "droneRatesType" && k !== "droneLoopKhz" && !(TUNING_NUMBER_KEYS as readonly string[]).includes(k)) fixed.push(k);
+    if (k !== "droneRatesType" && k !== "droneLoopKhz" && k !== "dronePreset" && !(TUNING_NUMBER_KEYS as readonly string[]).includes(k))
+      fixed.push(k);
   return { tuning, fixed };
 }
 

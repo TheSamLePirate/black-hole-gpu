@@ -131,6 +131,18 @@ describe("DSIM-6: the airframe, loop and filters at the next relaunch", () => {
     // (its take-off place kept: set down where it was set down)
     expect(R.home).toEqual(F1.home);
   });
+  test("(DS7) a photo drone chosen while the FPV flies: pending — a rate set meanwhile is the FPV's, never the photo controller's", () => {
+    const { run, d, R } = flying();
+    const F = R.flight;
+    run.c.s.dronePreset = "photo-720";
+    run.c.s.droneRollRate = 90;
+    run.fly(1 / 30);
+    expect(d.state()!.tuningPending).toBe(true);
+    expect(R.flight).toBe(F);
+    expect(F.nav).toBe(null);
+    expect(F.fc.config.rates).toEqual(fcConfigOf({ ...tuningFrom(run.c.s), dronePreset: "fpv5-freestyle" }).rates);
+    expect(F.fc.rc.maxRcRate[0]).toBeCloseTo(900, 0);
+  });
   test("relaunched armed, its craft pending: made anew disarmed, its arm switch off — the next press of U arms it", () => {
     const { run, d, R } = flying();
     run.c.s.droneCells = 4;

@@ -32,7 +32,8 @@ import { cartToGeodetic, geodeticToCart, WGS84_A, WGS84_F } from "../system/elli
 import type { Airframe } from "./airframe";
 import { boxHit, type Collider, deepestContact, floorUnder, MATERIALS, type Material, newContact } from "./colliders";
 import { defaultEnv, newSimState, type SimEnv, type SimState, stepDynamics } from "./dynamics";
-import { type FcConfig, FlightController, gameFcConfig, type Radio } from "./fc/controller";
+import { type FcConfig, FlightController, gameFcConfig, idleRadio, type Radio } from "./fc/controller";
+import { PHOTO_NAV_HZ, type PhotoPilot } from "./photo";
 import { GyroSensor } from "./sensors";
 
 /** The ground's height over the WGS84 ellipsoid [m] at a geodetic latitude and longitude [rad] (null: not known yet). */
@@ -298,6 +299,12 @@ export class DroneFlight {
   readonly gap: Float64Array;
   /** (DS5) the highest roof or deck under each rotor's hub this frame (local frame's height; −Infinity: none) */
   private readonly floors: Float64Array;
+  /** (DS7) a photo drone's pilot (drone/photo.ts): the sticks read as speeds, its controller flown in Angle by the radio it
+   *  writes — at PHOTO_NAV_HZ, its last radio held between —; null: the sticks are the controller's own (FPV) */
+  nav: PhotoPilot | null = null;
+  /** the radio the pilot wrote */
+  readonly navRadio: Radio = idleRadio();
+  private navK = 0;
 
   constructor(af: Airframe, probe: GroundProbe, place: Placement, config: FcConfig = gameFcConfig()) {
     this.af = af;
@@ -361,6 +368,9 @@ export class DroneFlight {
     this.acc = 0;
     // (on the ground from its placing when the ground is known, before its first step)
     this.onGround = this.ground.known;
+    // (a photo drone's pilot: its place and height held let go — set down elsewhere, nothing to hold —, updated at its next step)
+    this.nav?.release();
+    this.navK = 0;
   }
 
   /** The ground's plane under the drone from three probes (the frame's start). */
@@ -433,7 +443,19 @@ export class DroneFlight {
   /** One loop: the controller reads the drone, the ground pushes, the physics steps. */
   step(radio: Radio): void {
     const s = this.state;
-    const duty = this.fc.loop(s, radio, this.sensor.sample(s, this.dt));
+    let r = radio;
+    const nav = this.nav;
+    if (nav) {
+      // (DS7: its pilot at its own rate — the sticks as speeds and a centred throttle —, the arm switch the pilot's own)
+      const every = Math.max(1, Math.round(1 / (PHOTO_NAV_HZ * this.dt)));
+      if (this.navK++ % every === 0) {
+        nav.update(every * this.dt, s, { onGround: this.onGround, agl: this.heightOverGround() }, radio, this.navRadio);
+      }
+      // (its turtle's switch never set: the pilot does not write it, and a photo drone's ESCs do not reverse)
+      this.navRadio.switches.arm = radio.switches.arm;
+      r = this.navRadio;
+    }
+    const duty = this.fc.loop(s, r, this.sensor.sample(s, this.dt));
     s.reversed = this.fc.arming.crashFlip;
     this.contact();
     this.collide();

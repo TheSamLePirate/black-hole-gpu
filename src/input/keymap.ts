@@ -423,6 +423,10 @@ export const KEYMAP: KeySection[] = [
         keys: "F · U · G · ⇧X (drone)",
         text: "The drone: its flight mode (Angle → Horizon → Acro) · arm · disarm (the throttle low, past its 5 s boot grace) · its turtle (upside down: on, arm, the roll or pitch stick flips it over) · set down again where it was set down (disarmed, a fresh pack, new props)",
       },
+      {
+        keys: "⇞ · ⇟ · F (photo drone)",
+        text: "The photo drone: its gimbal up · down (−90° to +60°, the pad's LT · RT) · its mode (slow → normal → sport → ATTI); its throttle centred — held, it climbs or descends; let go, it holds its height",
+      },
       { keys: "⇧Y", text: "The future path in the view", bind: [fly("KeyY", "pathInView", on)] },
       {
         keys: "\\",

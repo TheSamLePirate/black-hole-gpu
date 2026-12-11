@@ -11,12 +11,16 @@ import { AIR_WARP } from "../flightair";
 import { t, tf } from "../i18n";
 import type { Vec3 } from "../math/vec3";
 import type { PilotInput } from "../pilot";
-import { cartToGeodetic, WGS84_A, WGS84_F } from "../system/ellipsoid";
+import { cartToGeodetic, geodeticToCart, WGS84_A, WGS84_F } from "../system/ellipsoid";
 import { bodyFixedOf, fromBodyFixed, groundRelief, groundVelocity, reliefKnown, toBodyFixed } from "../system/our-surface";
 import { bodyAxes, daysOf, M_METRES, solarBody } from "../system/solar";
 import { C_MPS } from "../units";
 import { idleRadio, type Radio } from "../drone/fc/controller";
 import { airframeOf, clampTuning, type DroneTuning, fcConfigOf, TUNING_NUMBERS, tuningChanges, tuningFrom } from "../drone/tuning";
+import { PHOTO_LAWS, PHOTO_MODES, type PhotoMode, PhotoPilot } from "../drone/photo";
+import { droneMesh } from "../drone/model";
+import type { Airframe } from "../drone/airframe";
+import type { MountPose } from "../mounts";
 import { DroneFlight, type GroundProbe, type Placement } from "../drone/flight";
 import { type WorldSources, worldColliders } from "../drone/world-colliders";
 import type { DroneAction } from "../input/dronepad";
@@ -55,6 +59,11 @@ export interface DroneRun {
   home: Placement;
   /** the pad's throttle last frame (its absolute throttle taken while held or moved — DS3) */
   padThr?: number;
+  /** (DS7) a photo drone's gimbal tilt [°] (0 level, −90 straight down, +60 up: C1-18) — the pilot's, at most GIMBAL_DPS */
+  gimbalDeg?: number;
+  /** its lens's place on its model (the airframe it was read for): the camera view's eye */
+  lensOf?: Airframe;
+  lensEye?: Vec3;
   /** the switches a radio's AUX channels hold now (their keys say so — DS3) */
   radioOwns?: readonly string[];
   /** the props broken and chipped already said to the pilot (DS4: each said once) */
@@ -68,6 +77,9 @@ export interface DroneRun {
 /** (DS6) A drone's flight made from the settings at a place: its airframe, its controller (drone/tuning.ts), the world's solids. */
 function makeDroneFlight(tun: DroneTuning, place: Placement): DroneFlight {
   const flight = new DroneFlight(airframeOf(tun), earthGround, place, fcConfigOf(tun));
+  // (DS7: a photo drone flown by its pilot — the sticks as speeds, its place and height held)
+  const laws = flight.af.family === "photo" ? PHOTO_LAWS[flight.af.id] : undefined;
+  if (laws) flight.nav = new PhotoPilot(laws);
   // (DS4: the world's trees, buildings and decks round it each frame — the scene's and the mesh cells', the walker's own solids)
   flight.collect = (f, reach) => worldColliders(f.anchor, f.state.p, reach, DRONE_WORLD);
   return flight;
@@ -87,7 +99,13 @@ function droneRemake(R: DroneRun, s: DroneTuning, place: Placement) {
   R.craft = tun;
   R.radio.switches.arm = false;
   R.radio.switches.crashflip = false;
+  R.gimbalDeg = 0;
 }
+
+/** (DS7) The gimbal's tilt range [°] (C1-18: −90…+60) and its rate at a full key or trigger [°/s] (C1-18: 100 °/s at most). */
+export const GIMBAL_MIN_DEG = -90;
+export const GIMBAL_MAX_DEG = 60;
+export const GIMBAL_DPS = 100;
 
 /**
  * (DS6) The settings into the flight, each part when Betaflight would take it (drone/tuning.ts): the rates and throttle curve and
@@ -98,11 +116,14 @@ function droneRetune(c: CameraController, R: DroneRun) {
   const now = tuningFrom(c.s);
   const ch = tuningChanges(R.tuned, now);
   if (!ch.size) return;
-  if (ch.has("rates") || ch.has("gains")) {
+  // (DS7: a photo drone's controller is its own — the FPV's rates and gains are not taken in its flight)
+  if ((ch.has("rates") || ch.has("gains")) && !R.flight.nav) {
     // (the craft's own numbers — the filters' cutoffs among the gains' profile — those it was made with until its relaunch)
     const live = { ...now };
     for (const t of TUNING_NUMBERS) if (t.part === "craft") live[t.key] = R.craft[t.key];
     live.droneLoopKhz = R.craft.droneLoopKhz;
+    // (DS7: the drone flown, as it was made — a photo preset set, pending, would make the FPV fly a photo drone's rates)
+    live.dronePreset = R.craft.dronePreset;
     const cfg = fcConfigOf(live);
     if (ch.has("rates")) R.flight.fc.retune("rates", cfg);
     if (ch.has("gains")) R.flight.fc.retune("gains", cfg);
@@ -356,12 +377,17 @@ function droneSystem(this: CameraController, what: DroneAction): string {
   }
   // (Angle → Horizon → Acro → Angle: Betaflight's boxes, Horizon taking over Angle)
   if (what === "mode") {
+    // (DS7: a photo drone's modes — slow, normal, sport, ATTI — in turn)
+    const nav = R.flight.nav;
+    if (nav) return this.dronePhotoMode(PHOTO_MODES[(PHOTO_MODES.indexOf(nav.mode) + 1) % PHOTO_MODES.length]!);
     if (owns.includes("angle") || owns.includes("horizon")) return t("On your radio: its flight mode switch");
     return this.droneSetMode(sw.angle ? "horizon" : sw.horizon ? "acro" : "angle");
   }
   // (DS4: the turtle's switch — Betaflight's crash flip: set before arming, the motors then spin backwards and the sticks lever the
   // drone over; its end disarms)
   if (what === "turtle") {
+    // (DS7: a photo drone's ESCs do not reverse)
+    if (R.flight.nav) return t("A photo drone has no turtle mode: ⇧X sets it down again");
     if (owns.includes("crashflip")) return t("On your radio: its turtle switch");
     sw.crashflip = !sw.crashflip;
     if (!sw.crashflip) {
@@ -391,10 +417,47 @@ function droneArmSay(this: CameraController): string {
   return why.length ? tf("Arm switch on — not armed: {0}", why.map((r) => ARMING_DISABLED_NAMES[r]).join(", ")) : t("Drone armed");
 }
 
+declare module "../controls" {
+  interface CameraController {
+    dronePhotoMode: typeof dronePhotoMode;
+  }
+}
+
+/** (DS7) Its distance across the ground from where it was set down [m]: on the ellipsoid, its height left out (WGS84). */
+export function homeDistance(R: DroneRun): number {
+  const p = R.flight.position();
+  const h = R.home;
+  const g = R.flight.geodetic();
+  const q = geodeticToCart(WGS84_A, WGS84_F, h.lat, h.lon, g.h);
+  return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
+}
+
+/** (DS7) A photo drone's mode set: what to say (an FPV drone: that it has none). */
+function dronePhotoMode(this: CameraController, m: PhotoMode): string {
+  const R = flownRun(this);
+  if (!R) return t("No drone flown");
+  if (!R.flight.nav) return t("Not on an FPV drone: a photo drone's mode");
+  R.flight.nav.mode = m;
+  return tf("Flight mode: {0}", photoModeName(m));
+}
+
+/** A photo mode's name, as the pilot reads it. */
+export function photoModeName(m: PhotoMode): string {
+  return m === "slow"
+    ? t("Slow (position, gentle)")
+    : m === "normal"
+      ? t("Normal (position)")
+      : m === "sport"
+        ? t("Sport (position, fast)")
+        : t("ATTI (level, height held, drifts with the wind)");
+}
+
 /** The flight mode's switches set (Betaflight's boxes: Angle, Horizon; neither: Acro). */
 function droneSetMode(this: CameraController, m: "angle" | "horizon" | "acro"): string {
   const R = flownRun(this);
   if (!R) return t("No drone flown");
+  // (DS7: a photo drone's modes are its own — its controller always in Angle under its pilot)
+  if (R.flight.nav) return t("A photo drone's modes: slow, normal, sport, ATTI");
   R.radio.switches.angle = m === "angle";
   R.radio.switches.horizon = m === "horizon";
   return tf("Flight mode: {0}", m === "angle" ? t("Angle (it levels itself)") : m === "horizon" ? t("Horizon") : t("Acro"));
@@ -511,7 +574,18 @@ function droneOsdState(this: CameraController): DroneOsdState | null {
   const [f, l, u] = R.view.axes;
   const v = F.state.v;
   const d = 180 / Math.PI;
+  const nav = F.nav;
   return {
+    // (DS7: a photo drone's figures — its mode, its climb, its gimbal, its way from its take-off)
+    photo: nav
+      ? {
+          mode: nav.mode,
+          climbMs: v[2]!,
+          gimbalDeg: R.gimbalDeg ?? 0,
+          homeM: homeDistance(R),
+          batteryPct: Math.round(100 * F.state.battery.soc),
+        }
+      : undefined,
     armed: A.armed,
     angle: A.angleMode,
     horizon: A.horizonMode,
@@ -537,13 +611,47 @@ function droneOsdState(this: CameraController): DroneOsdState | null {
  * aspect (width / height) from the airframe's horizontal field — rectilinear, no fisheye (DS-S6, Q8) —, and its up-tilt. Null
  * outside the FPV view, or without the drone: the player's own field then.
  */
-function droneLens(this: CameraController, aspect: number): { fovDeg: number; tiltDeg: number } | null {
+function droneLens(this: CameraController, aspect: number): { fovDeg: number; tiltDeg: number; stabilised: boolean } | null {
   const R = flownRun(this);
   if (!R || !this.s.ship || this.s.shipMount !== "cockpit") return null;
+  // (DS7: a photo drone's camera — its gimbal's: its own field, the pilot's tilt, the horizon held level)
+  const photo = !!R.flight.nav;
   // (DS6: the player's camera settings, taken at once)
-  const fov = clampTuning("droneFov", this.s.droneFov);
+  const fov = photo ? R.flight.af.camera.fovDeg : clampTuning("droneFov", this.s.droneFov);
   const half = Math.tan((fov * Math.PI) / 360) / Math.max(aspect, 0.1);
-  return { fovDeg: (2 * Math.atan(half) * 180) / Math.PI, tiltDeg: clampTuning("droneCamTilt", this.s.droneCamTilt) };
+  return {
+    fovDeg: (2 * Math.atan(half) * 180) / Math.PI,
+    tiltDeg: photo ? (R.gimbalDeg ?? 0) : clampTuning("droneCamTilt", this.s.droneCamTilt),
+    stabilised: photo,
+  };
+}
+
+/**
+ * The drone's camera view (the « cockpit » mount) on the craft's axes (x left, y up, z nose), from its lens (its model's): the FPV's
+ * fixed to its frame, looking up by the camera's tilt set (DS6: taken at once — the view had been the 5″'s fixed 30°); a photo
+ * drone's on its gimbal (DS7): the horizon held level, its nose's heading, the pilot's tilt.
+ */
+export function droneLensPose(R: DroneRun, tiltDeg: number): MountPose {
+  const af = R.flight.af;
+  if (R.lensOf !== af) {
+    R.lensOf = af;
+    R.lensEye = droneMesh(af).layout.eye as Vec3;
+  }
+  const e = R.lensEye!;
+  const tl = (tiltDeg * Math.PI) / 180;
+  if (!R.flight.nav) return { eye: e, aim: [e[0], e[1] + 10 * Math.sin(tl), e[2] + 10 * Math.cos(tl)] };
+  const [f, l, u] = R.view.axes;
+  const toCraft = (w: Vec3): Vec3 => [
+    w[0] * l[0] + w[1] * l[1] + w[2] * l[2],
+    w[0] * u[0] + w[1] * u[1] + w[2] * u[2],
+    w[0] * f[0] + w[1] * f[1] + w[2] * f[2],
+  ];
+  // (its nose's heading on the horizontal — straight down or up, the last one's —, the gimbal's tilt off it)
+  const n = Math.hypot(f[0], f[1]);
+  const hx = n > 1e-6 ? f[0] / n : 0;
+  const hy = n > 1e-6 ? f[1] / n : 1;
+  const dir = toCraft([hx * Math.cos(tl), hy * Math.cos(tl), Math.sin(tl)]);
+  return { eye: e, aim: [e[0] + 10 * dir[0], e[1] + 10 * dir[1], e[2] + 10 * dir[2]], up: toCraft([0, 0, 1]) };
 }
 
 /** The camera onto the drone at time `tt` (its craft's pose: the views about it). */
@@ -590,8 +698,12 @@ function droneStep(this: CameraController, dt: number, pad: ReturnType<GamepadIn
   const sec = simDt * Msec;
   const inp = this.pilotInput(pad);
   if (Object.values(inp).some((x) => x !== 0)) this.activity = performance.now();
+  // (DS7: a photo drone's throttle is a centred stick — up climbs, let go holds its height —, its gimbal the pilot's)
+  const photo = !!R.flight.nav;
+  let climb = inp.throttle;
   // (the throttle moved by the player's own time, not the warp's)
-  if (s.animate) this.pilot.throttle = clamp(this.pilot.throttle + inp.throttle * DRONE_THROTTLE_RATE * dt, 0, 1);
+  if (s.animate && !photo) this.pilot.throttle = clamp(this.pilot.throttle + inp.throttle * DRONE_THROTTLE_RATE * dt, 0, 1);
+  let gimbal = (this.codes.has("PageUp") ? 1 : 0) - (this.codes.has("PageDown") ? 1 : 0);
   // (a game pad — input/dronepad.ts —: its sticks added; its throttle absolute, taken while held or moved: a trigger let go gives
   // the throttle back to the keys at 0)
   const D = this.dronePadOut;
@@ -600,7 +712,10 @@ function droneStep(this: CameraController, dt: number, pad: ReturnType<GamepadIn
     // (pilotInput's pitch: + nose up; the pad's: + forward)
     inp.pitch = clamp(inp.pitch - D.pitch, -1, 1);
     inp.yaw = clamp(inp.yaw + D.yaw, -1, 1);
-    if (D.throttle > 0 || D.throttle !== R.padThr) this.pilot.throttle = D.throttle;
+    if (photo) {
+      climb += D.climb;
+      gimbal += D.gimbal;
+    } else if (D.throttle > 0 || D.throttle !== R.padThr) this.pilot.throttle = D.throttle;
     R.padThr = D.throttle;
   }
   // (an FPV radio — input/radio.ts —: its sticks and its throttle are the drone's, as Betaflight sees them; the switches its AUX
@@ -610,11 +725,14 @@ function droneStep(this: CameraController, dt: number, pad: ReturnType<GamepadIn
     inp.roll = RR.roll;
     inp.pitch = -RR.pitch;
     inp.yaw = RR.yaw;
-    this.pilot.throttle = RR.throttle;
+    // (a radio's throttle stick: a photo drone's climb about its middle)
+    if (photo) climb = 2 * RR.throttle - 1;
+    else this.pilot.throttle = RR.throttle;
     Object.assign(R.radio.switches, RR.switches);
   }
   R.radioOwns = RR ? Object.keys(RR.switches) : [];
-  radioFromInput(inp, this.pilot.throttle, R.radio);
+  radioFromInput(inp, photo ? (clamp(climb, -1, 1) + 1) / 2 : this.pilot.throttle, R.radio);
+  if (photo && s.animate) R.gimbalDeg = clamp((R.gimbalDeg ?? 0) + clamp(gimbal, -1, 1) * GIMBAL_DPS * dt, GIMBAL_MIN_DEG, GIMBAL_MAX_DEG);
   droneRetune(this, R);
   droneWind(this, R.flight, sec);
   R.flight.advance(sec, R.radio);
@@ -686,6 +804,7 @@ export function installDroneFlight(C: { prototype: CameraController }) {
     droneSystem,
     droneSetDown,
     droneSetMode,
+    dronePhotoMode,
     droneArmSay,
     flownDrone,
     droneRelaunch,

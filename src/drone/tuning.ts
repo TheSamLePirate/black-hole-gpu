@@ -22,7 +22,8 @@
 import type { Airframe } from "./airframe";
 import { type FcConfig, gameFcConfig } from "./fc/controller";
 import { clampRatesProfile, RATES_TYPES, type RatesType } from "./fc/rates";
-import { FPV5_FREESTYLE } from "./presets";
+import { photoFcConfig } from "./photo";
+import { FPV5_FREESTYLE, PHOTO_250, PHOTO_720 } from "./presets";
 
 /** When a setting is taken (see the header). */
 export type TuningPart = "rates" | "gains" | "craft" | "view";
@@ -97,8 +98,27 @@ export type TuningNumberKey = (typeof TUNING_NUMBER_KEYS)[number];
 export type DroneLoopKhz = "8" | "4";
 export const DRONE_LOOP_KHZ: readonly DroneLoopKhz[] = ["8", "4"];
 
+/** (DS7) The drone flown: its preset (presets.ts) — the FPV 5″ (its airframe the settings' scaling of it), or a photo drone (its
+ *  own airframe and controller: the FPV's rates, gains and airframe numbers are not its own). Taken at the next relaunch. */
+export type DronePresetId = "fpv5-freestyle" | "photo-250" | "photo-720";
+export const DRONE_PRESET_IDS: readonly DronePresetId[] = ["fpv5-freestyle", "photo-250", "photo-720"];
+const PRESETS: Readonly<Record<DronePresetId, Airframe>> = {
+  "fpv5-freestyle": FPV5_FREESTYLE,
+  "photo-250": PHOTO_250,
+  "photo-720": PHOTO_720,
+};
+/** A preset by its id (an unknown one: the FPV 5″). */
+export function presetOf(id: string): Airframe {
+  return PRESETS[id as DronePresetId] ?? FPV5_FREESTYLE;
+}
+/** The settings fly a photo drone. */
+export const isPhotoTuning = (t: Pick<DroneTuning, "dronePreset">) => presetOf(t.dronePreset).family === "photo";
+
 /** Every drone setting, as the game's settings hold them. */
-export type DroneTuning = { droneRatesType: RatesType; droneLoopKhz: DroneLoopKhz } & Record<TuningNumberKey, number>;
+export type DroneTuning = { droneRatesType: RatesType; droneLoopKhz: DroneLoopKhz; dronePreset: DronePresetId } & Record<
+  TuningNumberKey,
+  number
+>;
 
 const AXES = ["Roll", "Pitch", "Yaw"] as const;
 const bfAxis = (a: number) => (["roll", "pitch", "yaw"] as const)[a]!;
@@ -454,7 +474,11 @@ function readOf(key: TuningNumberKey, c: FcConfig, af: Airframe): number {
 
 /** The settings a controller's configuration and an airframe hold (the defaults: the game's controller, the 5″). */
 export function tuningOf(c: FcConfig = gameFcConfig(), af: Airframe = FPV5_FREESTYLE): DroneTuning {
-  const out = { droneRatesType: c.rates.type, droneLoopKhz: c.looptimeUs <= 125 ? "8" : "4" } as DroneTuning;
+  const out = {
+    droneRatesType: c.rates.type,
+    droneLoopKhz: c.looptimeUs <= 125 ? "8" : "4",
+    dronePreset: "fpv5-freestyle",
+  } as DroneTuning;
   for (const k of TUNING_NUMBER_KEYS) out[k] = readOf(k, c, af);
   return out;
 }
@@ -472,6 +496,8 @@ export function clampTuning(key: TuningNumberKey, v: number): number {
 
 /** The controller's configuration these settings fly: the game's, its numbers replaced, the rates clamped by their kind. */
 export function fcConfigOf(t: DroneTuning): FcConfig {
+  // (DS7: a photo drone's controller is its own — Angle under its pilot, drone/photo.ts)
+  if (isPhotoTuning(t)) return photoFcConfig();
   const c = gameFcConfig();
   const v = (k: TuningNumberKey) => clampTuning(k, t[k]);
   c.looptimeUs = t.droneLoopKhz === "4" ? 250 : 125;
@@ -522,6 +548,9 @@ export function fcConfigOf(t: DroneTuning): FcConfig {
  *  · the camera: tilt and field as set.
  */
 export function airframeOf(t: DroneTuning, base: Airframe = FPV5_FREESTYLE): Airframe {
+  // (DS7: a photo drone flies its own airframe — the FPV's numbers are not its own)
+  const p = presetOf(t.dronePreset);
+  if (p.family === "photo") return p;
   const v = (k: TuningNumberKey) => clampTuning(k, t[k]);
   const b = base.battery;
   const nominal0 = nominalMahOf(base);
@@ -556,14 +585,14 @@ export function airframeOf(t: DroneTuning, base: Airframe = FPV5_FREESTYLE): Air
 export function tuningChanges(a: DroneTuning, b: DroneTuning): Set<TuningPart> {
   const out = new Set<TuningPart>();
   if (a.droneRatesType !== b.droneRatesType) out.add("rates");
-  if (a.droneLoopKhz !== b.droneLoopKhz) out.add("craft");
+  if (a.droneLoopKhz !== b.droneLoopKhz || a.dronePreset !== b.dronePreset) out.add("craft");
   for (const t of TUNING_NUMBERS) if (a[t.key] !== b[t.key]) out.add(t.part);
   return out;
 }
 
 /** The drone's settings read out of the game's (any object holding them). */
 export function tuningFrom(s: DroneTuning): DroneTuning {
-  const out = { droneRatesType: s.droneRatesType, droneLoopKhz: s.droneLoopKhz } as DroneTuning;
+  const out = { droneRatesType: s.droneRatesType, droneLoopKhz: s.droneLoopKhz, dronePreset: s.dronePreset } as DroneTuning;
   for (const k of TUNING_NUMBER_KEYS) out[k] = s[k];
   return out;
 }

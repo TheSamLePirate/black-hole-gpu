@@ -21,7 +21,7 @@ import { type AirState, newAirState, rotorAir } from "./air";
 import type { Airframe } from "./airframe";
 import { freshBattery, stepBattery, type BatteryState } from "./battery";
 import { dutyFor, type MotorOut, stepMotor } from "./motor";
-import { type PropOut, propForces, staticKq, staticKt } from "./prop";
+import { edgewiseInflow, type PropOut, propForces, staticKq, staticKt } from "./prop";
 
 /** The air and gravity around the drone, and what the world pushes on it (contacts, DS4). */
 export interface SimEnv {
@@ -168,6 +168,8 @@ export function stepDynamics(af: Airframe, s: SimState, duty: ArrayLike<number>,
   const vBat = s.battery.voltage;
   const rho = env.rho;
   const kRd = af.rotorDrag;
+  const kt0 = staticKt(af.prop, rho);
+  const disk = (Math.PI * af.prop.diameter * af.prop.diameter) / 4;
   const jr = af.motor.jRotor;
   // spun backwards, the prop blows along −z: the inflow, the thrust, the spin's sense all change sign (rev = 1 forwards)
   const sgn = s.reversed ? -1 : 1;
@@ -179,7 +181,10 @@ export function stepDynamics(af: Airframe, s: SimState, duty: ArrayLike<number>,
     const hx = bx + (wy * r.z - wz * r.y);
     const hy = by + (wz * r.x - wx * r.z);
     const hz2 = bz + (wx * r.y - wy * r.x);
-    propForces(af.prop, s.rotor[i]!, sgn * hz2, rho, pOut);
+    // (DS7: the inflow its coefficients are read at — the axial speed less the induced speed lost moving edgewise, Glauert)
+    const om = s.rotor[i]! > 0 ? s.rotor[i]! : 0;
+    const vh = Math.sqrt((kt0 * om * om) / (2 * rho * disk));
+    propForces(af.prop, s.rotor[i]!, edgewiseInflow(sgn * hz2, Math.hypot(hx, hy), vh), rho, pOut);
     // (a chipped prop: its blades' share left — thrust and drag torque alike —; broken off, none: the motor spins free)
     const ph = s.propHealth[i] ?? 1;
     // (DS5: the air at this rotor — the ground under it, its own wake, its propwash —, on its thrust; spun backwards, none)

@@ -264,6 +264,10 @@ describe("the player's profiles", () => {
     // (each kept value taken as it is; a wrong loop or a value not a number repaired and said)
     const all = { ...fresh(), droneRatesType: "kiss", droneLoopKhz: "4", droneRollP: 61 };
     expect(checkTuning(all)).toEqual({ tuning: all as DroneTuning, fixed: [] });
+    // (DS7: the drone chosen kept; one not a preset repaired and said)
+    expect(checkTuning({ ...fresh(), dronePreset: "photo-250" })!.tuning.dronePreset).toBe("photo-250");
+    const blimp = checkTuning({ ...fresh(), dronePreset: "blimp" })!;
+    expect([blimp.tuning.dronePreset, blimp.fixed]).toEqual(["fpv5-freestyle", ["dronePreset"]]);
     const w = checkTuning({ ...fresh(), droneLoopKhz: "2", droneRollP: "61" })!;
     expect(w.fixed).toEqual(["droneLoopKhz", "droneRollP"]);
     expect([w.tuning.droneLoopKhz, w.tuning.droneRollP]).toEqual([TUNING_DEFAULTS.droneLoopKhz, TUNING_DEFAULTS.droneRollP]);

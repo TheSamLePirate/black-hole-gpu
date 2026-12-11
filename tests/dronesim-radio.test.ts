@@ -279,13 +279,13 @@ describe("the pad flies the drone (DS3)", () => {
     run.c.onJetStart = () => {};
     run.fly(0.2);
     droneApi(run.c).fly();
-    run.c.dronePadOut = { roll: 0.5, pitch: 0.25, yaw: -0.5, throttle: 0.6, pressed: [] };
+    run.c.dronePadOut = { roll: 0.5, pitch: 0.25, yaw: -0.5, throttle: 0.6, climb: 0, gimbal: 0, pressed: [] };
     run.fly(0.1);
     const r = run.c.droneRun!.radio;
     expect([r.roll, r.pitch, r.yaw]).toEqual([0.5, 0.25, -0.5]);
     expect(run.c.pilot.throttle).toBeCloseTo(0.6, 9);
     // (released: 0, then the keys' own)
-    run.c.dronePadOut = { roll: 0, pitch: 0, yaw: 0, throttle: 0, pressed: [] };
+    run.c.dronePadOut = { roll: 0, pitch: 0, yaw: 0, throttle: 0, climb: 0, gimbal: 0, pressed: [] };
     run.fly(0.1);
     expect(run.c.pilot.throttle).toBe(0);
     run.c.pilot.throttle = 0.3;

@@ -5,7 +5,7 @@
 // (hover, thrust-to-weight, the bench's full-throttle point, the spool-up) from the model itself.
 
 import { type Airframe, quadX } from "./airframe";
-import { CLEAN_5IN_IMU } from "./sensors";
+import { CLEAN_5IN_IMU, type ImuSpec } from "./sensors";
 
 /** A per-cell open-circuit voltage table resampled at evenly spaced states of charge from (soc %, volts) pairs. */
 export function resampleOcv(pairs: readonly (readonly [number, number])[], n: number): number[] {
@@ -127,4 +127,142 @@ export const FPV5_FREESTYLE: Airframe = {
   },
 };
 
-export const AIRFRAME_PRESETS: readonly Airframe[] = [FPV5_FREESTYLE];
+// --- the photo drones (DS7): docs/analyse-drone-sim/CONSTANTES-PHOTO-2026-12-11.md §6 (D1 the 720 g, D0 the 250 g) ---
+
+/** a photo drone's gyro: the 5″'s chip noise (its chip not published: the same class of MEMS — ESTIMATED), its frame's
+ *  vibration a third of a 5″'s (a damped IMU mount, slower two-blade props — ESTIMATED, « à établir »: a photo drone's log),
+ *  at its own hover speed */
+function photoImu(hoverOmega: number): ImuSpec {
+  return { ...CLEAN_5IN_IMU, vibRollPitch: CLEAN_5IN_IMU.vibRollPitch / 3, vibYaw: CLEAN_5IN_IMU.vibYaw / 3, vibRefOmega: hoverOmega };
+}
+
+/** The per-cell open-circuit table of both photo drones (§6.1: J12 at rest 25–100 %, J13 below, 0 % ESTIMATED) */
+const PHOTO_OCV = resampleOcv(
+  [
+    [0, 3.1],
+    [7.5, 3.19],
+    [12.5, 3.27],
+    [17.5, 3.37],
+    [25, 3.5],
+    [35, 3.61],
+    [45, 3.75],
+    [55, 3.84],
+    [65, 3.91],
+    [75, 4.02],
+    [85, 4.06],
+    [95, 4.11],
+    [100, 4.21],
+  ],
+  21,
+);
+
+const CT0_720 = 0.1195; // U1 (substitute APC SF 9×4.7, P/D as the 8747F's)
+const CP0_720 = 0.0483;
+const D_720 = 0.221; // C1-4
+const KT_720 = (CT0_720 * RHO0 * D_720 ** 4) / TWO_PI ** 2; // 8.845e-6
+const MASS_720 = 0.724; // C1-1
+const HOVER_OMEGA_720 = Math.sqrt((MASS_720 * 9.80665) / 4 / KT_720); // 448 rad/s
+
+/** « Drone photo 720 g » (EASA C1 class), from a 720 g folding camera drone's sheets and its owner's 104 flights (§6.1, D1). */
+export const PHOTO_720: Airframe = {
+  id: "photo-720",
+  family: "photo",
+  mass: MASS_720,
+  inertia: [4.2e-3, 4.8e-3, 8.2e-3],
+  // a stretched X: hubs ±0.125 m fore-aft, ±0.153 m sideways (ESTIMATED from the unfolded size; « à mesurer à la règle »)
+  rotors: quadX(0.4328, 0, 0.817),
+  motor: { kv: 666, rm: 0.2, i0: 1.36, jRotor: 2.0e-5, iMax: 0, accelMax: 0, decelMax: 0 },
+  prop: {
+    diameter: D_720,
+    ct: [CT0_720, CT0_720 * -0.9398, CT0_720 * -1.0338],
+    cp: [CP0_720, CP0_720 * -0.237, CP0_720 * -1.005],
+    // a photo drone's ESCs do not reverse: no turtle — the crash flip's thrust kept as the 5″'s estimate, never used
+    reverse: 0.5,
+  },
+  battery: { cells: 4, capacityAh: 4.285, r0: 0.0288, r1: 0.027, c1: 10 / 0.027, ocv: PHOTO_OCV, mass: 0.247 },
+  // (top: J6 is the whole horizontal drag at the tilts flown, the top's share in it — the envelope's 0.020 m² counted it twice:
+  // 0.004 holds the game's drag to J6 over 6–19 m/s, within +24 %, and leaves a fall its drag)
+  dragAreas: [0.0081, 0.0081, 0.004],
+  rotorDrag: 0.1149 / (4 * HOVER_OMEGA_720),
+  auxCurrent: 0.5,
+  // the gimbal's camera: level at rest (its tilt the pilot's, DS7), 71.5° across (C1-19, 4:3)
+  camera: { tiltDeg: 0, fovDeg: 71.5 },
+  radius: 0.4328 / 2 + D_720 / 2,
+  frameBelow: 0.05,
+  imu: photoImu(HOVER_OMEGA_720),
+  sources: {
+    mass: "C1-1",
+    inertia: "ESTIMATED (§6.1: a box body and four corner masses; ±30 %, à mesurer R2)",
+    rotors: "ESTIMATED (§6.1 from C1-2, C1-22; height and spins à établir)",
+    "motor.kv": "ESTIMATED (§6.1: hover power J1 and 8 600 rpm C1-5 with R_m 0.2 Ω)",
+    "motor.rm": "ESTIMATED (§6.1)",
+    "motor.i0": "ESTIMATED (§6.1: an effective loss closing the hover's efficiency)",
+    "motor.jRotor": "ESTIMATED (§6.1: the prop as a rod, an upper bound)",
+    "motor.accel": "à établir (no ESC measure): unbounded",
+    "prop.ct0": "U1 (substitute prop of the same P/D; the installed CT may be 25–30 % lower, U9)",
+    "prop.cp0": "U2",
+    "prop.J": "U1, U2 fits",
+    battery: "C1-8 (4S Li-ion, 247 g); capacity J14; r0 J10; r1/τ ESTIMATED on J11; OCV J12–J13",
+    dragAreas: "J6 (forward, side); top fitted to J6 in the game's model (ESTIMATED; the envelope's 0.020 counted twice)",
+    rotorDrag: "J6 (the linear term)",
+    auxCurrent: "ESTIMATED, bounded by J16",
+    camera: "C1-18, C1-19 (the gimbal)",
+    radius: "derived (§6.1)",
+    frameBelow: "ESTIMATED (folded height)",
+    imu: "ESTIMATED (the 5″'s chip, a third of its vibration)",
+  },
+};
+
+const CT0_250 = 0.1123; // U5 (substitute GWS DD 5×3)
+const CP0_250 = 0.0456;
+const D_250 = 0.1524; // C0-4 (6030F)
+const KT_250 = (CT0_250 * RHO0 * D_250 ** 4) / TWO_PI ** 2; // 1.880e-6
+const MASS_250 = 0.249; // C0-1
+const HOVER_OMEGA_250 = Math.sqrt((MASS_250 * 9.80665) / 4 / KT_250); // 570 rad/s
+
+/** « Drone photo 250 g » (EASA C0 class), from a 249 g folding camera drone's sheets (§6.2, D0). */
+export const PHOTO_250: Airframe = {
+  id: "photo-250",
+  family: "photo",
+  mass: MASS_250,
+  inertia: [8.7e-4, 7.3e-4, 14.6e-4],
+  rotors: quadX(0.331, 0, 0.667),
+  motor: { kv: 1720, rm: 0.2, i0: 1.32, jRotor: 1.5e-6, iMax: 0, accelMax: 0, decelMax: 0 },
+  prop: {
+    diameter: D_250,
+    ct: [CT0_250, CT0_250 * -1.1218, CT0_250 * -1.0068],
+    cp: [CP0_250, CP0_250 * -0.253, CP0_250 * -1.5272],
+    reverse: 0.5,
+  },
+  battery: { cells: 2, capacityAh: 2.59, r0: 0.024, r1: 0.022, c1: 450, ocv: PHOTO_OCV, mass: 0.0779 },
+  dragAreas: [0.004, 0.004, 0.002],
+  rotorDrag: ((0.1149 / 0.724) * MASS_250) / (4 * HOVER_OMEGA_250),
+  auxCurrent: 0.4,
+  camera: { tiltDeg: 0, fovDeg: 69.7 },
+  radius: 0.331 / 2 + D_250 / 2,
+  frameBelow: 0.03,
+  imu: photoImu(HOVER_OMEGA_250),
+  sources: {
+    mass: "C0-1",
+    inertia: "ESTIMATED (§6.2)",
+    rotors: "ESTIMATED (§6.2 from C0-2, C0-21)",
+    "motor.kv": "ESTIMATED (§6.2: hover power C0-7/C0-10 and 10 700 rpm C0-5)",
+    "motor.rm": "ESTIMATED",
+    "motor.i0": "ESTIMATED",
+    "motor.jRotor": "ESTIMATED",
+    "motor.accel": "à établir: unbounded",
+    "prop.ct0": "U5 (substitute)",
+    "prop.cp0": "U6",
+    "prop.J": "U5, U6 fits",
+    battery: "C0-7, C0-8; r0, r1 ESTIMATED (§6.2); OCV the 720 g's (ESTIMATED)",
+    dragAreas: "ESTIMATED (the 720 g's scaled by m^(2/3))",
+    rotorDrag: "ESTIMATED (J6's c1/m)",
+    auxCurrent: "ESTIMATED",
+    camera: "C0-19, C0-20",
+    radius: "derived",
+    frameBelow: "ESTIMATED",
+    imu: "ESTIMATED",
+  },
+};
+
+export const AIRFRAME_PRESETS: readonly Airframe[] = [FPV5_FREESTYLE, PHOTO_250, PHOTO_720];

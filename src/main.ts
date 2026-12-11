@@ -12480,6 +12480,9 @@ async function main() {
     const hudVisible = (pil && !replay.active && (!droneFlown || flightHud.mapView)) || (camera.character.active && flightHud.mapView);
     if (flightHud.visible !== hudVisible) flightHud.show(hudVisible);
     droneOsd.show(droneFlown && !flightHud.mapView);
+    // (DS7: the drone drawn as the one flown — its preset's model)
+    const droneAf = camera.droneRun?.flight.af;
+    if (droneAf) renderer.ship.setDroneAirframe(droneAf);
     if (droneOsd.shown) {
       const st = camera.droneOsdState();
       if (st) droneOsd.update(now, st, unitsFor(settings), camera.droneLens(canvas.width / Math.max(canvas.height, 1)));
@@ -12528,7 +12531,9 @@ async function main() {
         : null,
       now,
       fleet.active === "drone"
-        ? "drone"
+        ? camera.droneRun?.flight.nav
+          ? "dronePhoto"
+          : "drone"
         : fleet.active === "a320"
           ? "airliner"
           : isAircraft(fleet.active)

@@ -11,7 +11,8 @@ import { ARMING_DISABLED_NAMES } from "./fc/arming";
 import { readDiff, writeDiff } from "./bf-diff";
 import { deleteProfile, exportProfiles, importProfiles, type ProfileStore, readProfiles, saveProfile } from "./profiles";
 import { TUNING_DEFAULTS, tuningFrom } from "./tuning";
-import { droneCraftPending } from "../controller/droneflight";
+import { droneCraftPending, GIMBAL_MAX_DEG, GIMBAL_MIN_DEG, homeDistance } from "../controller/droneflight";
+import { PHOTO_MODES, type PhotoMode } from "./photo";
 import type { Anchor } from "./flight";
 
 /** The drone's flight modes, as Betaflight names its boxes (Horizon takes over Angle; neither: Acro). */
@@ -71,6 +72,9 @@ export interface DroneApiState {
    *  next relaunch (⇧X) */
   tuning: { ratesType: string; maxRateDps: [number, number, number]; loopKhz: number; massG: number };
   tuningPending: boolean;
+  /** (DS7) a photo drone's: its mode (slow, normal, sport, ATTI), its gimbal's tilt [°], whether it holds its place and its height
+   *  now, its distance from its take-off [m] — null: an FPV */
+  photo: { mode: PhotoMode; gimbalDeg: number; holdingPlace: boolean; holdingHeight: boolean; homeM: number } | null;
 }
 
 /** The handle: its state, the drone flown here, its arm switch, its mode, its relaunch. Each action says what it did. */
@@ -80,8 +84,10 @@ export interface DroneApi {
   fly(): string | null;
   /** the arm switch on or off (Betaflight then arms, or says why not); flipped when not given */
   arm(on?: boolean): string;
-  /** the flight mode set; the next of Angle → Horizon → Acro when not given */
-  mode(m?: DroneMode): string;
+  /** the flight mode set; the next of Angle → Horizon → Acro when not given (DS7: a photo drone's — slow, normal, sport, ATTI) */
+  mode(m?: DroneMode | PhotoMode): string;
+  /** (DS7) a photo drone's gimbal tilted to `deg` (−90 straight down … +60 up) */
+  gimbal(deg: number): string;
   /** set down again where it was set down: disarmed, a fresh pack, the timer at 0 */
   relaunch(): string;
   /** the FPV radio plugged in (null: none): its name, calibrated or as it comes, each function's channel read now in µs */
@@ -262,7 +268,24 @@ export function droneApi(
           massG: Math.round(F.af.mass * 1000),
         },
         tuningPending: droneCraftPending(R, c.s),
+        photo: F.nav
+          ? {
+              mode: F.nav.mode,
+              gimbalDeg: R.gimbalDeg ?? 0,
+              holdingPlace: F.nav.hold !== null,
+              holdingHeight: F.nav.holdH !== null,
+              homeM: homeDistance(R),
+            }
+          : null,
       };
+    },
+    gimbal(deg) {
+      const R = c.droneRun;
+      if (!flown() || !R) return NOT_FLOWN();
+      if (!R.flight.nav) return t("Not on an FPV drone: its camera's tilt is a setting (droneCamTilt)");
+      if (!Number.isFinite(deg)) return t("A gimbal tilt in degrees, −90 (down) to 60 (up)");
+      R.gimbalDeg = Math.max(GIMBAL_MIN_DEG, Math.min(GIMBAL_MAX_DEG, deg));
+      return tf("Gimbal at {0}°", Math.round(R.gimbalDeg));
     },
     fly() {
       if (!c.piloting) return t("Fly a craft first: the drone is taken from the pilot's seat");
@@ -281,7 +304,8 @@ export function droneApi(
     },
     mode(m) {
       if (!flown()) return NOT_FLOWN();
-      return m ? c.droneSetMode(m) : c.droneSystem("mode");
+      if (!m) return c.droneSystem("mode");
+      return (PHOTO_MODES as readonly string[]).includes(m) ? c.dronePhotoMode(m as PhotoMode) : c.droneSetMode(m as DroneMode);
     },
     relaunch() {
       if (!flown()) return NOT_FLOWN();

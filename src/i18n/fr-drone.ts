@@ -37,6 +37,31 @@ function axesFr(): Record<string, string> {
 
 export default {
   ...axesFr(),
+  // (DS7: the drone flown — the FPV or a photo drone)
+  "FPV 5″ freestyle": "FPV 5″ freestyle",
+  "Betaflight's controller: Acro, Angle, Horizon; the rates and airframe below":
+    "Le contrôleur de Betaflight : Acro, Angle, Horizon ; les rates et le châssis ci-dessous",
+  "Photo drone 250 g": "Drone photo 250 g",
+  "Stabilised: the sticks ask speeds, it holds its place and height; a 3-axis gimbal":
+    "Stabilisé : les manches demandent des vitesses, il tient sa place et sa hauteur ; une nacelle 3 axes",
+  "Photo drone 720 g": "Drone photo 720 g",
+  "Stabilised, faster and heavier: as its owner's 104 flights measured":
+    "Stabilisé, plus rapide et plus lourd : tel que l'ont mesuré les 104 vols de son propriétaire",
+  "The drone flown. A photo drone flies its own airframe and controller (the FPV's rates and airframe do not apply to it). Taken at the next relaunch (⇧X).":
+    "Le drone piloté. Un drone photo vole son propre châssis et son contrôleur (les rates et le châssis du FPV ne s'appliquent pas à lui). Pris à la relance suivante (⇧X).",
+  "A photo drone has no turtle mode: ⇧X sets it down again": "Un drone photo n'a pas de mode tortue : ⇧X le repose",
+  "Not on an FPV drone: a photo drone's mode": "Pas sur un drone FPV : un mode de drone photo",
+  "Slow (position, gentle)": "Lent (position, en douceur)",
+  "Normal (position)": "Normal (position)",
+  "Sport (position, fast)": "Sport (position, rapide)",
+  "ATTI (level, height held, drifts with the wind)": "ATTI (à plat, hauteur tenue, dérive avec le vent)",
+  "A photo drone's modes: slow, normal, sport, ATTI": "Les modes d'un drone photo : lent, normal, sport, ATTI",
+  "position hold": "tenue de position",
+  "Not on an FPV drone: its camera's tilt is a setting (droneCamTilt)":
+    "Pas sur un drone FPV : l'inclinaison de sa caméra est un réglage (droneCamTilt)",
+  "A gimbal tilt in degrees, −90 (down) to 60 (up)": "Une inclinaison de nacelle en degrés, de −90 (en bas) à 60 (en haut)",
+  "Gimbal at {0}°": "Nacelle à {0}°",
+  GIMBAL: "NACELLE",
   // (DS6: the drone's settings — drone/tuning.ts, ui/schema.ts droneSchema)
   "Drone rates": "Drone : rates",
   "Drone controller": "Drone : contrôleur",
@@ -158,6 +183,9 @@ export default {
   "F · U · G · ⇧X (drone)": "F · U · G · ⇧X (drone)",
   "The drone: its flight mode (Angle → Horizon → Acro) · arm · disarm (the throttle low, past its 5 s boot grace) · its turtle (upside down: on, arm, the roll or pitch stick flips it over) · set down again where it was set down (disarmed, a fresh pack, new props)":
     "Le drone : son mode de vol (Angle → Horizon → Acro) · armer · désarmer (gaz en bas, passé ses 5 s de démarrage) · sa tortue (à l'envers : l'activer, armer, le manche de roulis ou de tangage le retourne) · le reposer là où il a été posé (désarmé, batterie et hélices neuves)",
+  "⇞ · ⇟ · F (photo drone)": "⇞ · ⇟ · F (drone photo)",
+  "The photo drone: its gimbal up · down (−90° to +60°, the pad's LT · RT) · its mode (slow → normal → sport → ATTI); its throttle centred — held, it climbs or descends; let go, it holds its height":
+    "Le drone photo : sa nacelle vers le haut · le bas (−90° à +60°, LT · RT à la manette) · son mode (lent → normal → sport → ATTI) ; ses gaz centrés — tenus, il monte ou descend ; lâchés, il tient sa hauteur",
   "PROP BROKEN": "HÉLICE CASSÉE",
   "PROP DAMAGED": "HÉLICE ABÎMÉE",
   "A prop broke off: ⇧X sets the drone down again with new props": "Une hélice a cassé : ⇧X repose le drone avec des hélices neuves",

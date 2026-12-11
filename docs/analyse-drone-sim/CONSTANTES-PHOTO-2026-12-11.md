@@ -309,3 +309,34 @@ Chaque nombre renvoie à sa ligne ; « ESTIMÉ » est dit. ρ = 1,225 sauf menti
 - **Capteurs inertiels** des drones DJI (bruit, vibration) : non recherchés ici.
 - **Hypothèses de J6** : vent constant par vol, axe de poussée = attitude DJI. Une identification plus propre utiliserait des
   allers-retours à vitesse constante (vent annulé), à faire avec le propriétaire.
+
+## 9. Ce que le jeu a retenu, et ses écarts aux vols (DS7, 11 déc. 2026, 07 h UTC)
+
+Les préréglages `photo-720` et `photo-250` (`src/drone/presets.ts`) reprennent les jeux du §6, sauf :
+
+- **Traînée du dessus du 720 g : 0,004 m²**, pas 0,020 (§6.1). Avec 0,020, l'axe de poussée penché en croisière présentait trop
+  de surface : le jeu volait 13 m/s pour **deux fois** la puissance du stationnaire, quand les journaux disent 1,04 fois. La valeur
+  retenue est **ajustée** pour que la traînée totale suive J6 (traînée/poids : 9 m/s 0,206 contre 0,201 ; 13,5 m/s 0,373 contre
+  0,343 ; 19 m/s 0,682 contre 0,549) ; elle reste ESTIMÉE. Le 250 g : 0,002 (même rapport).
+- **L'écoulement de Glauert** (`prop.ts edgewiseInflow`, pour tous les drones du jeu) : en translation, la vitesse induite baisse
+  (vᵢ² = (√(Vₑ⁴ + 4vₕ⁴) − Vₑ²)/2) et J est lu à la vitesse axiale moins cette baisse. C'était la première cause de l'écart de
+  puissance : les CT(J) de l'UIUC (§4) sont mesurés en écoulement axial.
+
+**Le pilote du drone photo** (`src/drone/photo.ts`) est réglé pour voler les lois J17–J22 du 720 g ; ses formes de courbes sont
+reprises pour le 250 g (ESTIMÉ), avec ses vitesses du §1. Les écarts du jeu, vol simulé du 720 g sans vent (`tests/dronesim-photo.test.ts`,
+qui les tient dans les bandes ci-dessous) :
+
+| Loi (mode normal sauf dit) | Jeu | Vols de l'Air 3S (§3) |
+|---|---|---|
+| Vitesse à 1 s, manche avant à fond | 3,84 m/s | 3,3–3,8 m/s (J21) |
+| t63 / t90 de l'accélération | 2,39 s / 4,01 s | 2,3–2,8 s / 4,1–6,1 s (J21) |
+| Vitesse établie | 14,95 m/s | 14,7–15,0 m/s (J4) |
+| Inclinaison de pointe | 30° | 30,7–31,1° au p99 (J4) |
+| Freinage depuis 9,3 m/s | 2,22 s, 12,25 m, 7,59 m/s² au plus | 1,8–2,3 s, 9–13 m, 7,1–7,3 m/s² (J20) |
+| Sport : vitesse établie | 18,85 m/s | 18,1–18,5 m/s (J4) |
+| Sport : freinage depuis 15,8 m/s | 2,68 s, 22,9 m | 2,5 s, 23 m (J5, J20) |
+| Montée, descente, lacet, côté (trois modes) | à moins de 5 % | J18, J19, J4 |
+| Errance en place tenue (GNSS bruité, sans vent) | 0,55 m | ±0,5 m par satellites (C1-16, fiche) |
+
+Ce sont des vols du jeu contre des statistiques de vols réels sans contrôle du vent ni des réglages « gain et expo » du pilote :
+**observé**, pas une validation de l'aérodynamique.

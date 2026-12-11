@@ -147,7 +147,32 @@ function droneSchema(): ControlDef[] {
       keywords: `drone fpv ${t.group.toLowerCase()} ${t.bf ?? ""}`.trim(),
     }),
   );
-  return [kinds, ...rows.filter((r) => r.group === "Drone rates"), loop, ...rows.filter((r) => r.group !== "Drone rates")];
+  // (DS7: the drone flown — the FPV 5″ or a photo drone —, taken at the next relaunch)
+  const preset: ChoiceDef = {
+    key: "dronePreset",
+    type: "choice",
+    section: "game",
+    group: "Drone airframe",
+    label: "Drone",
+    style: "select",
+    effect: "none",
+    options: [
+      {
+        value: "fpv5-freestyle",
+        label: "FPV 5″ freestyle",
+        hint: "Betaflight's controller: Acro, Angle, Horizon; the rates and airframe below",
+      },
+      {
+        value: "photo-250",
+        label: "Photo drone 250 g",
+        hint: "Stabilised: the sticks ask speeds, it holds its place and height; a 3-axis gimbal",
+      },
+      { value: "photo-720", label: "Photo drone 720 g", hint: "Stabilised, faster and heavier: as its owner's 104 flights measured" },
+    ],
+    help: "The drone flown. A photo drone flies its own airframe and controller (the FPV's rates and airframe do not apply to it). Taken at the next relaunch (⇧X).",
+    keywords: "drone fpv photo camera gimbal stabilised preset 250 720",
+  };
+  return [preset, kinds, ...rows.filter((r) => r.group === "Drone rates"), loop, ...rows.filter((r) => r.group !== "Drone rates")];
 }
 
 const diskOn = (s: Settings) => s.disk;

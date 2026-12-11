@@ -8,6 +8,7 @@
 // The pure part (`osdModel`) is the words; `DroneOsd` writes them into its DOM ten times a second at most, its horizon each frame.
 
 import { ARMING_DISABLED_NAMES } from "../drone/fc/arming";
+import type { PhotoMode } from "../drone/photo";
 import { t } from "../i18n";
 import { el as h } from "./kit";
 import type { Units } from "./unitsys";
@@ -38,7 +39,13 @@ export interface DroneOsdState {
   pitchDeg: number;
   /** each prop's health (DS4: 1 whole, under 1 chipped, 0 broken off) — none given: all whole */
   props?: ArrayLike<number>;
+  /** (DS7) a photo drone's: its mode, its climb [m/s], its gimbal's tilt [°], its distance from its take-off [m], its pack [%]
+   *  (its camera on its gimbal: the horizon held level) — absent: an FPV's */
+  photo?: { mode: PhotoMode; climbMs: number; gimbalDeg: number; homeM: number; batteryPct: number };
 }
+
+/** (DS7) a photo mode's OSD letters (a camera drone's own: C, N, S, ATTI) */
+const PHOTO_OSD: Record<PhotoMode, string> = { slow: "C", normal: "N", sport: "S", atti: "ATTI" };
 
 /** Betaflight's names of the arming-disabled flags the sim raises (armingDisableFlagNames, the OSD's warning). */
 export const ARMING_NAMES: Readonly<Record<string, string>> = ARMING_DISABLED_NAMES;
@@ -87,12 +94,16 @@ export function osdModel(st: DroneOsdState, u: Units): OsdModel {
     alarm ||= broken > 0;
   }
   const s = Math.max(0, Math.floor(st.armedS));
+  const P = st.photo;
   return {
-    mode,
-    battery: `${st.voltage.toFixed(1)}V`,
-    cell: `${cell.toFixed(2)}V`,
-    mah: `${Math.round(st.usedMah)}MAH`,
-    throttle: `THR ${Math.round(Math.max(0, Math.min(1, st.throttle)) * 100)}`,
+    mode: P ? PHOTO_OSD[P.mode] : mode,
+    battery: P ? `${P.batteryPct}%` : `${st.voltage.toFixed(1)}V`,
+    cell: P ? `${st.voltage.toFixed(1)}V` : `${cell.toFixed(2)}V`,
+    // (a photo drone: its distance from its take-off, its climb and its gimbal where an FPV shows its mAh and its throttle)
+    mah: P ? `D ${Math.round(u.alt(P.homeM))}${u.altName}` : `${Math.round(st.usedMah)}MAH`,
+    throttle: P
+      ? `VS ${u.alt(P.climbMs) >= 0 ? "+" : ""}${u.alt(P.climbMs).toFixed(1)} · ${t("GIMBAL")} ${Math.round(P.gimbalDeg)}°`
+      : `THR ${Math.round(Math.max(0, Math.min(1, st.throttle)) * 100)}`,
     warning,
     alarm,
     time: `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`,
@@ -156,7 +167,8 @@ export class DroneOsd {
     if (!this.shown) return;
     this.horizon.hidden = this.cross.hidden = !fpv;
     if (fpv) {
-      const L = horizonLine(st.rollDeg, st.pitchDeg, fpv.fovDeg, fpv.tiltDeg);
+      // (DS7: a photo drone's camera on its gimbal — the horizon level, only its tilt raising or lowering it)
+      const L = st.photo ? horizonLine(0, 0, fpv.fovDeg, fpv.tiltDeg) : horizonLine(st.rollDeg, st.pitchDeg, fpv.fovDeg, fpv.tiltDeg);
       const off = Math.abs(L.drop) > 1.2;
       this.horizon.hidden = off;
       if (!off) this.horizon.style.transform = `translateY(${(L.drop * 50).toFixed(2)}vh) rotate(${L.turn.toFixed(2)}deg)`;

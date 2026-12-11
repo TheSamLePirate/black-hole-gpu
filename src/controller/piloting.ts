@@ -39,7 +39,7 @@ import { blendCurve, blendPose } from "../cine/follow";
 import type { V3 } from "../cine/rig";
 import { upOf, viewBlend } from "./camrig";
 import { fleet } from "../fleet";
-import { droneMountPose } from "./droneflight";
+import { droneLensPose, droneMountPose } from "./droneflight";
 import { fuelOn, loadShare } from "../engine";
 import { aroundMinM, isPlane, isSpacecraft, VESSELS, type VesselId } from "../vessels";
 import { fuelFlow } from "../f35/engine";
@@ -678,6 +678,11 @@ function mountTarget(this: CameraController): MountPose {
   if (fleet.active === "drone" && this.droneRun && !A) {
     if (v === "around") return droneMountPose(this.droneRun, "around", o, V.viewDist);
     if (!v && this.s.shipMount === "chase") return droneMountPose(this.droneRun, "chase", o, V.viewDist);
+    // (its camera — DS6, DS7 —: the FPV's tilt as set, a photo drone's gimbal)
+    if (!v && this.s.shipMount === "cockpit") {
+      const L = this.droneLens(1);
+      if (L) return droneLensPose(this.droneRun, L.tiltDeg);
+    }
   }
   if (v === "around") {
     const c: Vec3 = V.centre;

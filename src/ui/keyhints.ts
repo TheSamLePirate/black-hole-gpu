@@ -110,6 +110,15 @@ const HINTS = {
     ["V", { fr: "vue : FPV · poursuite · autour…", en: "view: FPV · chase · around…" }],
     [tr({ fr: "Échap", en: "Esc" }), { fr: "pause", en: "pause" }],
   ],
+  // (DS7: the photo drone — its modes, its gimbal; no turtle)
+  dronePhoto: (): Hint[] => [
+    [key("KeyU", "U"), { fr: "armer · désarmer", en: "arm · disarm" }],
+    [key("KeyF", "F"), { fr: "mode : lent · normal · sport · ATTI", en: "mode: slow · normal · sport · ATTI" }],
+    ["⇞ · ⇟", { fr: "nacelle : relever · baisser", en: "gimbal: up · down" }],
+    [`⇧${key("KeyX", "X")}`, { fr: "relancer : reposé, batterie neuve", en: "relaunch: set down again, a fresh pack" }],
+    ["V", { fr: "vue : caméra · poursuite · autour…", en: "view: camera · chase · around…" }],
+    [tr({ fr: "Échap", en: "Esc" }), { fr: "pause", en: "pause" }],
+  ],
   jetFight: (): Hint[] => [
     [tr({ fr: "Espace", en: "Space" }), { fr: "canon (maintenu)", en: "gun (held)" }],
     [tr({ fr: "Entrée", en: "Enter" }), { fr: "tirer l'arme choisie", en: "fire the weapon chosen" }],
@@ -125,8 +134,9 @@ const HINTS = {
 } satisfies Record<string, () => Hint[]>;
 
 /** The hints for a phase (none for an offline render); `jet` the F-35 flown (in a fight or not), the A320. */
-export function hintsFor(p: FlightPhase, jet: "plane" | "fight" | "airliner" | "drone" | null = null): Hint[] {
+export function hintsFor(p: FlightPhase, jet: "plane" | "fight" | "airliner" | "drone" | "dronePhoto" | null = null): Hint[] {
   if (jet === "drone" && (p.mode === "flight" || p.mode === "landed")) return HINTS.drone();
+  if (jet === "dronePhoto" && (p.mode === "flight" || p.mode === "landed")) return HINTS.dronePhoto();
   if (jet === "airliner" && (p.mode === "flight" || p.mode === "landed"))
     return p.mode === "landed" ? HINTS.airlinerLanded() : HINTS.airlinerAir();
   if (jet && (p.mode === "flight" || p.mode === "landed"))
@@ -165,7 +175,7 @@ export class KeyHints {
   }
 
   /** The frame's phase (null: nothing to show — hints off, a menu open, the interface hidden). */
-  update(p: FlightPhase | null, now: number, jet: "plane" | "fight" | "airliner" | "drone" | null = null) {
+  update(p: FlightPhase | null, now: number, jet: "plane" | "fight" | "airliner" | "drone" | "dronePhoto" | null = null) {
     const hints = p ? hintsFor(p, jet) : [];
     const sig = hints.map(([k, t]) => k + t.en).join("|") + (p?.mode === "flight" ? "f" : "");
     if (sig !== this.sig) {

@@ -776,6 +776,9 @@ const DRONE_DOMAIN: Domain = {
   verify: [
     // (the quick ones first — a mutant they kill costs seconds, not the explorer's minute: DS6's settings, DS5's air)
     ["bun", "test", "tests/dronesim-tuning.test.ts", "tests/dronesim-diff.test.ts", "tests/dronesim-tune-game.test.ts"],
+    // (DS7: the photo drone — its laws against its owner's flights, in the game, explored: seconds each)
+    ["bun", "test", "tests/dronesim-photo.test.ts", "tests/dronesim-photo-game.test.ts"],
+    ["bun", "test", "tests/verify/drone-explore.test.ts", "-t", "photo drone explored"],
     ["bun", "test", "tests/dronesim-air.test.ts", "tests/dronesim-air-flight.test.ts", "tests/dronesim-colliders.test.ts"],
     ["bun", "test", "tests/verify/drone-explore.test.ts", "-t", "DSIM-1"],
     // (what the explorer's Earth cannot show: the Moon refused, the ground not in yet, a drone left 33 km away set down anew)
@@ -844,6 +847,19 @@ const DRONE_DOMAIN: Domain = {
     // (DS6: a profile's value not a finite number — clampTuning gives such a value its default itself, and it differs from it)
     'checkTuning:typeof v !== "number"':
       "a value not a finite number goes on to clampTuning, which returns the default for it (Number.isFinite does not coerce) — and the default differs from it, so it is said fixed all the same",
+    // (DS7: the photo drone's position noise — zero-mean and symmetric: its sign the same law —, a stick at exactly its deadband,
+    // a lens straight up, the controller's rates' kind already Betaflight's default, the pilot's phase, the lens's cache)
+    "PhotoPilot.update:s.p[k]! + this.noise[k]!": "the position read ± a zero-mean, symmetric Gauss–Markov noise: the same law",
+    "PhotoPilot.update:a * this.noise[k]! + b * sk * this.norma":
+      "the innovation subtracted: a standard normal, symmetric and independent of the noise — the process has the same law",
+    "stickCurve:a > deadband": "at a stick exactly at its deadband, (a − db)^pow is 0 as the shortcut's 0",
+    "droneLensPose:n > 1e-6": "a nose exactly 1e-6 off the vertical: the heading from it or the fallback, the same within 1e-6",
+    'photoFcConfig:c.rates.type = "actual"': "gameFcConfig's rate profile is already Betaflight's default kind, actual",
+    "DroneFlight.place:this.navK = 0":
+      "the phase of the pilot's 100 Hz updates after a placing: its first at the first step or within 10 ms — the same sticks, on the ground",
+    "droneLensPose:R.lensOf = af": "a cache: without it the lens's eye is read from the model at each call — the same eye",
+    "drone/api.ts:306:mode:!flown()":
+      "every way on refuses a drone not flown itself (droneSystem, droneSetMode, dronePhotoMode: « No drone flown ») — the guard says it first, the same words",
     // (DS6: droneRetune's shortcut and the loop's part — the rates and gains do not depend on the loop's rate)
     "droneRetune:!ch.size":
       "nothing changed: no part is in the set, nothing is retuned or said, and R.tuned is set to settings equal to it — the shortcut only",
@@ -927,6 +943,26 @@ const DRONE_DOMAIN: Domain = {
       stepMutants(read, "src/controller/droneflight.ts", f, { words: /onPilotMessage/ }),
     ),
     ...stepMutants(read, "src/drone/fc/controller.ts", "FlightController.retune"),
+    // (DS7: the photo drone. Its pilot's laws against continuous measures — speeds, tilts, heights —: no strictness flips, each
+    // bound taken away and each sum's term turned (law); its sticks' curves, its controller, its modes, its gimbal, its lens, its
+    // place in the flight (DroneFlight.step's pilot), ⌫'s part, the preset chosen; Glauert's edgewise inflow)
+    ...["PhotoPilot.update", "PhotoPilot.release", "PhotoPilot.limits"].flatMap((f) =>
+      stepMutants(read, "src/drone/photo.ts", f, { flips: false, law: true }),
+    ),
+    ...["stickCurve", "photoFcConfig"].flatMap((f) => stepMutants(read, "src/drone/photo.ts", f)),
+    ...stepMutants(read, "src/drone/prop.ts", "edgewiseInflow", { flips: false, law: true }),
+    ...stepMutants(read, "src/drone/dynamics.ts", "stepDynamics", { law: true }).filter((m) => /edgewise|kt0|disk|\bvh\b/.test(m.before)),
+    ...stepMutants(read, "src/drone/flight.ts", "DroneFlight.step").filter((m) => /nav|every|navRadio|\br = /.test(m.before)),
+    ...stepMutants(read, "src/drone/flight.ts", "DroneFlight.place").filter((m) => /nav/.test(m.before)),
+    // (the preset's own reader; airframeOf, fcConfigOf, tuningChanges, tuningFrom and checkTuning — their DS7 lines among them — are
+    // DS6's above)
+    ...stepMutants(read, "src/drone/tuning.ts", "presetOf"),
+    ...["dronePhotoMode", "homeDistance", "droneLensPose"].flatMap((f) => stepMutants(read, "src/controller/droneflight.ts", f)),
+    ...stepMutants(read, "src/controller/droneflight.ts", "droneStep").filter(
+      (m) => /photo|climb|gimbal|GIMBAL/.test(m.before) && !/dronePadOut|RR\b|RR\.|padThr|radioOwns|\bD\./.test(m.before),
+    ),
+    ...stepMutants(read, "src/controller/release.ts", "releaseFlight").filter((m) => /nav/.test(m.before)),
+    ...["gimbal", "mode"].flatMap((f) => stepMutants(read, "src/drone/api.ts", f)),
   ],
 };
 

@@ -2,7 +2,8 @@
 
 Ce document apprend à piloter le **drone FPV** du jeu à un humain au clavier, à la manette ou à la radiocommande, comme à un LLM
 qui pilote par `__bh`. Le drone est un quadricoptère de 5″ en freestyle. Son contrôleur de vol reproduit Betaflight au bit près, et
-il vole sur la vraie Terre (WGS84). La **partie I** est le cours. Elle commence par un premier vol, et les autres leçons viendront
+il vole sur la vraie Terre (WGS84). Depuis DS7 (11 déc. 2026), deux **drones photo** stabilisés, de 250 g et de 720 g, se choisissent
+à sa place (leçon 5). La **partie I** est le cours. Elle commence par un premier vol, et les autres leçons viendront
 avec [PLAN-DRONE-SIM-AAA](PLAN-DRONE-SIM-AAA.md) DS10 (sa page illustrée `apprendre-drones.html` et l'e2e qui vole ses recettes). La
 **partie II** est la référence du code : l'appareil, la physique, le contrôleur, les commandes, l'OSD, les vues, les limites.
 
@@ -259,6 +260,53 @@ TARS règle les mêmes clés par `set_settings` (« mets les rates du roulis à 
 - Monter le maximum en Actual au-delà de 200 : la sorte le borne (2 000 °/s), comme Betaflight.
 - Changer la masse en vol et s'étonner que rien ne change : le châssis attend la relance.
 
+## Leçon 5 — Le drone photo : vitesses, tenues, nacelle
+
+**But.** Voler un drone photo : le choisir, monter, filmer en avançant, s'arrêter net, cadrer avec la nacelle.
+
+**À comprendre.**
+
+- **Le choisir** : Paramètres → Commandes → « Drone » : « Drone photo 250 g » ou « Drone photo 720 g » (`settings.dronePreset`).
+  Comme un châssis, le choix est pris à la **relance** (⇧X) ou quand on reprend le drone garé. Les rates, le PID et le châssis du
+  FPV ne s'appliquent pas à lui : il a les siens.
+- **Les manches demandent des vitesses, pas des angles.** Le manche droit en avant : une vitesse vers l'avant (15 m/s à fond en
+  normal pour le 720 g) ; sur le côté : une vitesse latérale (9,4 m/s). **Lâchés, il freine et reste sur place** (environ 2 s et
+  12 m depuis 9 m/s), et le GNSS le fait errer d'un demi-mètre au plus.
+- **Les gaz sont centrés.** Le manche gauche en haut : une montée (6 m/s en normal), en bas : une descente ; **au centre, il tient
+  sa hauteur.** Au clavier, les touches des gaz tenues montent ou descendent ; relâchées, il tient.
+- **Le lacet** : une vitesse de rotation (60 °/s à fond en normal), douce au centre.
+- **Les modes (F)** : lent (5 m/s, 3 m/s en vertical, 25 °/s), normal, sport (19 m/s, 10 m/s en vertical, 100 °/s), puis
+  **ATTI** : il se remet à plat et tient sa hauteur, mais pas sa place — le manche demande une inclinaison et **il dérive avec le
+  vent**. Pas de mode tortue, pas de retour automatique, pas d'atterrissage forcé : batterie vide, c'est au pilote de rentrer.
+- **La nacelle** : la vue « cockpit » est la caméra de sa nacelle à 3 axes, **à l'horizon** quoi que fasse le drone. Elle se baisse
+  et se relève de −90° (droit vers le sol) à +60°, à 100 °/s : ⇟ / ⇞ (PageDown / PageUp), ou les gâchettes de la manette (RT
+  baisse, LT relève).
+- Ces lois viennent des **104 vols du drone de 720 g de Sam** (vitesses, montées, freinages, courbes des manches) et de la fiche
+  du 250 g ([les constantes](analyse-drone-sim/CONSTANTES-PHOTO-2026-12-11.md)).
+
+**À la manette.** A arme ; manche gauche : gaz centrés (monter, descendre) et lacet ; manche droit : avancer, aller de côté ; RT / LT :
+la nacelle ; X : le mode ; Y : la relance.
+
+**Par `__bh` et TARS.**
+
+```js
+__bh.settings.dronePreset = "photo-720"; // pris à la relance
+__bh.drone.relaunch();
+__bh.drone.state().photo;     // { mode, gimbalDeg, holdingPlace, holdingHeight, homeM } — null pour le FPV
+__bh.drone.mode("sport");     // slow, normal, sport, atti
+__bh.drone.gimbal(-30);       // la nacelle à −30°
+```
+
+**Réussi quand.** Les manches lâchés, `state().photo.holdingPlace` et `holdingHeight` sont vrais et `groundMs` retombe sous
+0,5 m/s ; la vue reste à l'horizon pendant que le drone penche (`__bh.camera.droneViewRoll()` ≈ 0).
+
+**Erreurs.**
+
+- Chercher les gaz à la gâchette comme sur le FPV : sur le drone photo, la gâchette tourne la nacelle ; les gaz sont au manche
+  gauche, centré.
+- Changer le préréglage en vol : il attend la relance (⇧X).
+- En ATTI par vent fort : il dérive ; repasser en normal le fait tenir là où il est.
+
 ---
 
 # Partie II — La référence
@@ -268,6 +316,13 @@ TARS règle les mêmes clés par `set_settings` (« mets les rates du roulis à 
 | Préréglage | Famille | Masse | Batterie | Hélices | Boucle |
 |---|---|---|---|---|---|
 | `fpv5-freestyle` (`src/drone/presets.ts`) | FPV 5″ | 0,65 kg tout compris | 6S, 1 208 mAh | 5″, moteurs 1 790 kV | 8 kHz (4 kHz en option, DS-S19) |
+| `photo-250` (DS7) | drone photo, classe C0 | 0,249 kg | 2S Li-ion, 2 590 mAh | 6″ bipales (6030), moteurs 1 720 kV **estimés** | 4 kHz |
+| `photo-720` (DS7) | drone photo, classe C1 | 0,724 kg | 4S Li-ion, 4 285 mAh | 8,7″ bipales, moteurs 666 kV **estimés** | 4 kHz |
+
+Les constantes des drones photo, ce qui est mesuré, dérivé ou estimé : [CONSTANTES-PHOTO](analyse-drone-sim/CONSTANTES-PHOTO-2026-12-11.md)
+§6 (hélices de substitution UIUC ; le CT réel des hélices DJI, le KV, les inerties et la géométrie des moyeux restent à établir). Le
+choix : `settings.dronePreset` (`drone/tuning.ts presetOf`), pris à la relance ; un drone photo vole son propre châssis et son propre
+contrôleur.
 
 - **Modèle.** Il est fait depuis le châssis (`src/drone/model.ts`, DS2c) : un châssis en X de 1 784 triangles, dessiné par le
   raster de la Terre (DS-S14), jamais par le traceur.
@@ -298,6 +353,11 @@ TARS règle les mêmes clés par `set_settings` (« mets les rates du roulis à 
   - vh = √(T / 2ρA), la vitesse induite de l'hélice à sa poussée du moment (7,17 m/s au stationnaire du 5″) ;
   - **le vent** : celui du jeu (`wind.ts`, `weather.ts` : vent moyen en loi de puissance, Dryden, rafales, météo réelle), à la
     hauteur du drone au-dessus du sol, traversé à sa vitesse air ; nul par vent nul et beau temps. `__bh.camera.windNow` le dit.
+- **Le vol en translation (DS7, `prop.ts edgewiseInflow`)** : les coefficients des hélices viennent de bancs en écoulement axial ;
+  en translation, la vitesse induite de l'hélice baisse (Glauert : vᵢ = vₕ² / √(Vₑ² + vᵢ²)) et l'air qui traverse le disque
+  avec elle. J est lu à la vitesse axiale moins cette baisse. Avant, une hélice penchée dans sa course perdait sa poussée comme
+  une hélice qui monte : deux fois la puissance du stationnaire à 13 m/s pour le 720 g, contre 1,04 fois mesuré ; ce n'est plus
+  le cas (1,13 fois). Pour tous les drones, le 5″ compris : ses vitesses de pointe en ont changé.
 
 ## 3. Le contrôleur
 
@@ -309,7 +369,7 @@ n'est dans le jeu.
 
 | Mode | Effet |
 |---|---|
-| Angle | Le drone se remet à plat, 60° au plus. Manche avant au bout, hauteur tenue, il plafonne vers 17,5 m/s : sa traînée égale alors la poussée de 60° d'inclinaison (e2e `drone-flight`). |
+| Angle | Le drone se remet à plat, 60° au plus. Manche avant au bout, hauteur tenue, il plafonnait vers 17,5 m/s (e2e `drone-flight`, 10 déc. : **avant** l'écoulement de Glauert de DS7, qui rend la poussée perdue en translation — non remesuré). |
 | Horizon | Angle au centre des manches, Acro au bout. |
 | Acro | Les rates seulement. |
 | Turtle | Le retournement après une chute (crash flip). |
@@ -338,6 +398,22 @@ Les filtres réglés sont les passe-bas dynamiques de Betaflight : le minimum r�
 - les moteurs : résistance ∝ (1790/KV)², courant à vide ∝ KV/1790 — **estimé** (un autre KV est un autre moteur).
 - Ni les hélices ni la géométrie ne se règlent : elles viennent des familles (DS8).
 
+**Le pilote du drone photo (DS7, `src/drone/photo.ts`).** Entre les manches et le contrôleur, à 100 Hz, il lit le drone (sa
+position par un GNSS bruité, ±0,5 m à 95 %, ±0,1 m sous 10 m par la vision — à établir pour la vision) et écrit la radio que le
+contrôleur vole en **Angle** (limite 45°, lacet linéaire à 150 °/s, boucle à 4 kHz : `photoFcConfig`) :
+
+| Boucle | Loi |
+|---|---|
+| manches → vitesses | au-delà de la zone morte (5 %), (|s| − 0,05)/0,95 à la puissance 1,7 × la vitesse du mode (J17) ; latérale : sa vitesse propre |
+| gaz → vitesse verticale | zone morte 10 %, puissance 1,8 × la montée ou la descente du mode (J18) ; au centre, la hauteur tenue (0,8 m/s par mètre d'écart, 1 m/s au plus) |
+| lacet | puissance 2,4 × le lacet du mode (J19) |
+| vitesse → accélération | 2,0 s⁻¹ × l'écart, plus la traînée de la cellule à la vitesse demandée (J6, par anticipation), plus une intégrale (0,35 s⁻²) qui ne croît qu'à moins de 1,5 m/s de l'écart : le vent ; bornée par g·tan(inclinaison du mode) ; sa variation bornée à 18 m/s³ |
+| lâché | freine ; sous 0,5 m/s, la place où il s'est arrêté tenue (0,8 m/s par mètre, 2 m/s au plus) |
+| ATTI | le manche demande l'inclinaison (30° à fond), ni place tenue ni boucle de vitesse ; la hauteur tenue |
+
+Les boucles ont été **réglées** pour que le jeu vole les lois relevées (J17–J22) ; `tests/dronesim-photo.test.ts` le tient à
+leurs bandes. ⌫ lâche ses tenues (`PhotoPilot.release`), son mode reste ; il retient la place où il est à la mise à jour suivante.
+
 ## 4. Les commandes
 
 - **Les manches.** Ce sont les entrées de vol du jeu (clavier, profils, tactile), les mêmes que pour tout appareil
@@ -358,6 +434,11 @@ Les filtres réglés sont les passe-bas dynamiques de Betaflight : le minimum r�
   les manches des autres entrées et possède les interrupteurs qu'elle porte (`DroneRun.radioOwns`). Son assistant :
   `ui/radio-panel.ts` dans l'écran des manettes (`ui/pads-screen.ts`), qui la suspend (`RadioControls.suspended`) tant qu'il est
   ouvert.
+
+- **Le drone photo (DS7)** : ses gaz sont **centrés** — les touches des gaz tenues (une montée ou une descente, rien : la hauteur
+  tenue), le manche des gaz de la manette (`DronePadOut.climb`, quel que soit `droneThrottle`), le manche des gaz d'une radio
+  autour de son milieu. Sa nacelle : ⇞ / ⇟ (PageUp / PageDown) ou les gâchettes (LT relève, RT baisse), 100 °/s, −90…+60°
+  (`DroneRun.gimbalDeg`). F parcourt ses modes ; G (la tortue) est refusé.
 
 **Les touches propres au drone** (DS2e ; ce sont les actions existantes du jeu, car les chiffres 1 à 7 sont les tenues des
 vaisseaux) :
@@ -405,17 +486,21 @@ vaisseaux) :
   - les alertes : « ARM DISABLED » avec le nom du refus, « DISARMED », « LOW BATTERY » sous 3,5 V par élément ;
   - l'horizon artificiel, à l'échelle de la lentille.
 
-  Ses unités sont celles du joueur.
+  Ses unités sont celles du joueur. **Le drone photo (DS7)** : son mode en lettres (C, N, S, ATTI), sa batterie en %, sa tension,
+  sa distance au point de départ (sur l'ellipsoïde), sa vitesse verticale et l'angle de sa nacelle ; son horizon est celui de la
+  nacelle, à plat.
 - **Les vues** ([CAMERA.md](CAMERA.md)).
-  - FPV : à la lentille, avec son champ propre.
+  - FPV : à la lentille, avec son champ propre, relevée de l'inclinaison réglée (`droneLensPose` ; DS7 : avant, la vue gardait
+    les 30° du 5″ quel que soit le réglage, seul `droneLens` le disait).
+  - Drone photo : la caméra de la nacelle, à l'horizon (son haut est celui du monde), au cap du nez, à l'angle de la nacelle.
   - Poursuite et orbite : de niveau sur l'horizon du lieu, quelles que soient les figures du drone (DS2d).
   - Passage : à un cinquième des distances.
 
 ## 6. Piloter depuis `__bh` et TARS
 
 `__bh.drone` ([BH-API](BH-API.md)) et l'outil TARS `drone` sont les mêmes actions : `state`, `fly`, `arm`, `disarm`, `mode`,
-`relaunch`, `radio` (l'état de la radio branchée ; sa calibration reste au pilote, dans l'écran des manettes). Ils ne touchent
-jamais les manches. La parité est prouvée par `tests/dronesim-api.test.ts`, avec un témoin.
+`relaunch`, `radio` (l'état de la radio branchée ; sa calibration reste au pilote, dans l'écran des manettes) ; DS7 : `state().photo`,
+`mode` aux modes du drone photo (`slow`, `normal`, `sport`, `atti`), `gimbal`. Ils ne touchent jamais les manches. La parité est prouvée par `tests/dronesim-api.test.ts`, avec un témoin.
 
 **Les preuves du drone dans le jeu.**
 
@@ -432,7 +517,11 @@ jamais les manches. La parité est prouvée par `tests/dronesim-api.test.ts`, av
 
 ## 7. Limites (10 déc. 2026)
 
-- **Un seul châssis offert**, le 5″. Le whoop, la longue portée et le drone photo viennent en DS8.
+- **Trois châssis offerts** depuis DS7 : le 5″ et les deux drones photo. Le whoop et la longue portée viennent en DS8.
+- **Le drone photo (DS7, 11 déc.)** : ses boucles sont réglées sur les vols de Sam, pas tirées de son firmware ; le 250 g reprend
+  les formes de courbes du 720 g (**estimé**) ; pas d'évitement d'obstacles, pas de limites d'altitude ni de zones (GEO), pas de
+  vol programmé (DS-S3) ni de retour automatique (DS-S10) ; la nacelle n'a ni roulis réglable ni lacet propre (elle suit le nez) ;
+  son coût par image n'est pas mesuré. Les hélices sont celles d'un banc de substitution (CT installé peut-être 25–30 % plus bas).
 - **Offert dans le choix de l'appareil** (Paramètres, `set_craft`), mais hors de `VESSEL_IDS` : la liste des appareils qui restent
   dans la flotte, en roue libre, amarrés, sur la carte et dans la sauvegarde. Il n'est donc ni dans la roue des vaisseaux, ni dans
   le cycle `[` `]`, ni sur la carte, ni dans les sauvegardes de flotte.
@@ -453,9 +542,10 @@ jamais les manches. La parité est prouvée par `tests/dronesim-api.test.ts`, av
   traînée de la cellule n'est pas publiée pour un 5″ ([CONSTANTES](analyse-drone-sim/CONSTANTES-5POUCES-2026-12-10.md) A11, A16).
 - **Les réglages (DS6, 11 déc.)** : les filtres réglables sont les passe-bas dynamiques seulement (pas les notchs, ni les filtres
   RPM) ; les hélices et la géométrie ne se règlent pas (familles, DS8) ; les lois d'échelle de la batterie et des moteurs sont
-  estimées ; l'inclinaison de la caméra ne tourne pas la caméra du modèle 3D (seulement la vue FPV).
+  estimées ; l'inclinaison de la caméra ne tourne pas la caméra du modèle 3D (seulement la vue FPV, depuis DS7).
 - **L'air (DS5, 11 déc.)** : seule la **poussée** de chaque hélice est modulée, pas son couple ; **pas** d'effet de plafond, **pas**
-  de dessous du vent des obstacles (le vent traverse les bâtiments), **pas** de portance de translation ; la turbulence est tirée au
+  de dessous du vent des obstacles (le vent traverse les bâtiments), **pas** de portance de translation au-delà de la poussée
+  statique (DS7 : l'écoulement de Glauert rend la poussée perdue, sans en ajouter) ; la turbulence est tirée au
   centre du drone, pas par hélice, et le vent du jeu suppose au moins 5 m/s de vitesse air (Dryden) ; l'effacement de l'effet de
   sol par la vitesse, son extension de 5R à 10R, le retard de l'anneau et la forme du propwash sont **estimés**. Le propwash est
   vérifié dans les vitesses angulaires sous le contrôleur (×65 en descente à 8 m/s par rapport au stationnaire), **pas** contre un

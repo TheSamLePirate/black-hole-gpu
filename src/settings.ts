@@ -2499,6 +2499,7 @@ export const SETTING_KIND: Record<keyof Settings, SettingKind> = {
   // (DS6: the pilot's own drone — kept across scenes, never in a save, as a radio's profile is)
   droneRatesType: "pref",
   droneLoopKhz: "pref",
+  dronePreset: "pref",
   ...(Object.fromEntries(TUNING_NUMBER_KEYS.map((k) => [k, "pref"])) as Record<(typeof TUNING_NUMBER_KEYS)[number], "pref">),
 };
 

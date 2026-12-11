@@ -62,6 +62,24 @@ export function propForces(p: PropSpec, omega: number, vAxial: number, rho: numb
   return out;
 }
 
+/**
+ * (DS7) The axial inflow the prop's J-coefficients are read at, in edgewise flight: the bench data are for axial flow, where the
+ * blades see the climb speed plus the hover's induced speed v_h. Moving edgewise at V_e, the rotor's induced speed falls (Glauert,
+ * momentum theory: v_i = v_h² / √(V_e² + v_i²), so v_i² = (√(V_e⁴ + 4 v_h⁴) − V_e²) / 2 — Leishman, « Principles of Helicopter
+ * Aerodynamics » §2.14), and the air through the disk with it: the axial speed read is `vAxial − (v_h − v_i)`. Without it a
+ * rotor tilted into its way reads its whole forward speed's axial share as a climb and loses its thrust as a climbing prop
+ * would — twice the hover's power at 13 m/s, where a 720 g camera drone's flights show 1.04× (CONSTANTES-PHOTO §7). `vh` the
+ * rotor's hover induced speed at its static thrust [m/s]. Below J = 0 the coefficients stay held (propForces): no lift above
+ * static is added.
+ */
+export function edgewiseInflow(vAxial: number, vEdge: number, vh: number): number {
+  if (!(vEdge > 0) || !(vh > 0)) return vAxial;
+  const e2 = vEdge * vEdge;
+  const h2 = vh * vh;
+  const vi = Math.sqrt((Math.sqrt(e2 * e2 + 4 * h2 * h2) - e2) / 2);
+  return vAxial - (vh - vi);
+}
+
 /** The static thrust constant k_T [N·s²/rad²] (T = k_T ω² at J = 0). */
 export const staticKt = (p: PropSpec, rho: number) => (p.ct[0] * rho * p.diameter ** 4) / (TWO_PI * TWO_PI);
 /** The static torque constant k_Q [N·m·s²/rad²] (Q = k_Q ω² at J = 0). */

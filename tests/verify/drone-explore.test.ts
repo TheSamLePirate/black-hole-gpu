@@ -1,13 +1,14 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { type GameHost, gameTools } from "../../src/ai/game-tools";
-import { DRONE_KEEP_M, DRONE_WORLD } from "../../src/controller/droneflight";
+import { DRONE_KEEP_M, DRONE_WORLD, GIMBAL_MAX_DEG, GIMBAL_MIN_DEG } from "../../src/controller/droneflight";
 import { droneApi } from "../../src/drone/api";
 import { deepestContact, newContact, sphereContact } from "../../src/drone/colliders";
 import { collisionSpheres } from "../../src/drone/flight";
 import { FPV5_FREESTYLE } from "../../src/drone/presets";
 import { PidController } from "../../src/drone/fc/pid";
 import { maxRate } from "../../src/drone/fc/rates";
-import { airframeOf, fcConfigOf, TUNING_NUMBERS, tuningChanges, tuningFrom } from "../../src/drone/tuning";
+import { airframeOf, fcConfigOf, presetOf, TUNING_NUMBERS, tuningChanges, tuningFrom } from "../../src/drone/tuning";
+import { PHOTO_MODES } from "../../src/drone/photo";
 import { worldColliders } from "../../src/drone/world-colliders";
 import { packScenery, SCENERY_GRID } from "../../src/system/scenery-data";
 import { SceneryContact, setSceneryContact } from "../../src/system/scenery-contact";
@@ -484,6 +485,7 @@ function tuneCheck(w: W, told: string, before?: unknown): { id: string; why: str
   const live = { ...now };
   for (const t of TUNING_NUMBERS) if (t.part === "craft") live[t.key] = r.craft[t.key];
   live.droneLoopKhz = r.craft.droneLoopKhz;
+  live.dronePreset = r.craft.dronePreset;
   const cfg = fcConfigOf(live);
   const made = fcConfigOf(r.craft);
   if (!Bun.deepEquals(F.fc.config.rates, cfg.rates)) bad("its rates not the settings'");
@@ -581,6 +583,134 @@ describe("the drone's settings explored (DS6, DSIM-6)", () => {
     expect(tuneCheck(w, "relaunch:settled", "disarmed").map((x) => x.why)).toContain(
       "relaunch:settled: relaunched or taken, its settings still pending",
     );
+  });
+});
+
+// ---------------------------------------------------------------------------------------------------------------------------- DS7
+// DSIM-P:PHOTO — the photo drone (dronePreset, drone/photo.ts), whatever the order of its entries (the preset chosen and back, the
+// relaunch, the pad's centred throttle and its sticks, its modes by F and by TARS, its gimbal, ⌫): it flies a photo drone exactly
+// when it was made from a photo preset — its pilot there, its controller fed Angle and never the turtle; its gimbal within
+// −90…+60°; its mode one of its four, kept by ⌫ (DSIM-3); __bh's state saying it (`photo` not null) and the lens stabilised; no
+// FPV mode taken by it. Its state bounded (DSIM-1).
+
+const PAD0 = { roll: 0, pitch: 0, yaw: 0, throttle: 0, climb: 0, gimbal: 0, pressed: [] as never[] };
+const PHOTO_ACTIONS: readonly ExploreAction<W>[] = [
+  { id: "take", run: (w) => (w.said = w.d.fly()) },
+  {
+    id: "preset",
+    run: (w) => (w.run.c.s.dronePreset = w.run.c.s.dronePreset === "photo-720" ? "fpv5-freestyle" : "photo-720"),
+  },
+  { id: "relaunch", run: (w) => (w.said = w.run.c.droneRelaunch()) },
+  { id: "arm", run: (w) => (w.said = w.run.c.droneSystem("arm")) },
+  { id: "climb", run: (w) => (w.run.c.dronePadOut = { ...PAD0, climb: 1 }) },
+  { id: "forward", run: (w) => (w.run.c.dronePadOut = { ...PAD0, pitch: 1, gimbal: -1 }) },
+  { id: "letGo", run: (w) => (w.run.c.dronePadOut = { ...PAD0 }) },
+  { id: "mode", run: (w) => (w.said = w.run.c.droneSystem("mode")) },
+  { id: "tarsAtti", run: (w) => (w.said = w.tars({ action: "mode", mode: "atti" })) },
+  { id: "fpvMode", run: (w) => (w.said = w.d.mode("acro")) },
+  { id: "gimbalUp", run: (w) => (w.said = w.d.gimbal(200)) },
+  { id: "release", run: (w) => (w.said = w.run.c.releaseFlight()) },
+];
+
+function photoCheck(w: W, told: string, before?: unknown): { id: string; why: string }[] {
+  const out: { id: string; why: string }[] = [];
+  const r = R(w);
+  if (!r || fleet.active !== "drone" || !told.endsWith(":settled")) return out;
+  const bad = (why: string) => out.push({ id: "DSIM-P:PHOTO", why: `${told}: ${why}` });
+  const F = r.flight;
+  const photo = presetOf(r.craft.dronePreset).family === "photo";
+  if (photo !== !!F.nav) bad(`made from ${r.craft.dronePreset}, its pilot ${F.nav ? "there" : "absent"}`);
+  if (F.af !== airframeOf(r.craft) && !Bun.deepEquals(F.af, airframeOf(r.craft))) bad("its airframe not its preset's");
+  const st = w.d.state()!;
+  if ((st.photo !== null) !== photo) bad(`__bh's photo state ${st.photo ? "said" : "absent"}`);
+  if (!fin(F.state.p) || !fin(F.state.v) || !fin(F.state.q)) bad("its state not finite");
+  if (F.nav) {
+    if (!F.navRadio.switches.angle || F.navRadio.switches.horizon) bad("its controller not fed Angle");
+    if (F.navRadio.switches.crashflip || r.radio.switches.crashflip) bad("its turtle on");
+    if (!PHOTO_MODES.includes(F.nav.mode)) bad(`its mode ${F.nav.mode}`);
+    const g = r.gimbalDeg ?? 0;
+    if (!(g >= GIMBAL_MIN_DEG && g <= GIMBAL_MAX_DEG)) bad(`its gimbal at ${g}°`);
+    if (st.photo && st.photo.gimbalDeg !== g) bad("its gimbal said is not its own");
+    const b = before as { mode?: string } | undefined;
+    if (told === "release:settled" && b?.mode && b.mode !== F.nav.mode) bad(`⌫ changed its mode ${b.mode} → ${F.nav.mode}`);
+    if (told === "fpvMode:settled" && b?.mode && b.mode !== F.nav.mode) bad("an FPV mode taken by a photo drone");
+    w.run.c.s.ship = true;
+    w.run.c.s.shipMount = "cockpit";
+    const L = w.run.c.droneLens(1);
+    if (!L?.stabilised || L.tiltDeg !== g) bad("its lens not its gimbal's");
+  }
+  return out;
+}
+
+const photoBefore = (w: W) => ({ state: stateOf(w), mode: R(w)?.flight.nav?.mode });
+
+describe("the photo drone explored (DS7, DSIM-P)", () => {
+  test("DSIM-P over every order of its entries: the preset, the relaunch, its sticks, its modes, its gimbal, ⌫", () => {
+    const report = explore<W>({
+      setup: () => {
+        const w = setup();
+        w.run.c.s.dronePreset = "photo-720";
+        w.run.c.dronePadOut = { ...PAD0 };
+        return w;
+      },
+      actions: PHOTO_ACTIONS,
+      depth: 4,
+      key: (w) => {
+        const r = R(w);
+        const F = r?.flight;
+        return [
+          stateOf(w),
+          w.run.c.s.dronePreset,
+          r?.craft.dronePreset ?? "-",
+          F?.nav?.mode ?? "-",
+          Math.round(r?.gimbalDeg ?? 0),
+          w.run.c.dronePadOut ? `${w.run.c.dronePadOut.climb}${w.run.c.dronePadOut.pitch}` : "-",
+          F && !F.onGround ? "air" : "ground",
+        ].join("|");
+      },
+      before: photoBefore,
+      check: photoCheck,
+      settle: (w) => w.run.fly(STEP_S),
+    });
+    expect(report.thrown).toEqual([]);
+    expect(report.counterexamples).toEqual([]);
+    console.log(`  photo drone: ${report.states} states, ${report.transitions} transitions, ${Math.round(report.ms)} ms`);
+  }, 900_000);
+
+  test("its witnesses: a pilot that feeds Horizon, a gimbal past its stop, ⌫ that changes the mode, an FPV mode taken — each seen", () => {
+    const w = setup();
+    w.run.c.s.dronePreset = "photo-720";
+    w.d.fly();
+    w.run.fly(STEP_S);
+    const r = R(w)!;
+    expect(photoCheck(w, "take:settled")).toEqual([]);
+    const nav = r.flight.nav!;
+    // (its pilot writing Horizon: seen)
+    const update = nav.update.bind(nav);
+    nav.update = (...a) => {
+      update(...a);
+      a[4].switches.horizon = true;
+    };
+    w.run.fly(STEP_S);
+    expect(photoCheck(w, "mode:settled").map((x) => x.why)).toContain("mode:settled: its controller not fed Angle");
+    nav.update = update;
+    w.run.fly(STEP_S);
+    expect(photoCheck(w, "mode:settled")).toEqual([]);
+    // (a gimbal past its stop: seen)
+    r.gimbalDeg = 75;
+    expect(photoCheck(w, "gimbalUp:settled").map((x) => x.why)).toContain("gimbalUp:settled: its gimbal at 75°");
+    r.gimbalDeg = 0;
+    // (⌫ that changed the mode, an FPV mode taken: seen against the mode before)
+    nav.mode = "sport";
+    expect(photoCheck(w, "release:settled", { mode: "normal" }).map((x) => x.why)).toContain(
+      "release:settled: ⌫ changed its mode normal → sport",
+    );
+    expect(photoCheck(w, "fpvMode:settled", { mode: "normal" }).map((x) => x.why)).toContain(
+      "fpvMode:settled: an FPV mode taken by a photo drone",
+    );
+    // (its pilot gone from a photo drone: seen)
+    r.flight.nav = null;
+    expect(photoCheck(w, "take:settled").map((x) => x.why)).toContain("take:settled: made from photo-720, its pilot absent");
   });
 });
 

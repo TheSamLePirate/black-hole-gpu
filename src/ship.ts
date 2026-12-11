@@ -80,6 +80,7 @@ import { cabinHitOf } from "./cockpit/pick";
 import { MAX_SEGMENTS, SEG_FLOATS } from "./contrails";
 import { VESSELS, type JetDef, type VesselId } from "./vessels";
 import { droneMesh } from "./drone/model";
+import type { Airframe } from "./drone/airframe";
 import { FPV5_FREESTYLE } from "./drone/presets";
 import a320Url from "../assets/traffic/a320.bin";
 import a320MapUrl from "../assets/traffic/a320.jpg";
@@ -1260,6 +1261,18 @@ export class ShipRenderer {
   /** A mesh made by the game (src/world/approach-lights.ts — its vertices in the common layout, material 90's flat colours), drawn as
    *  the traffic's are under its key as the instance's id; made again under the same key: replaced (the old buffers freed once the GPU
    *  is done with them). Its levels of detail none — a few thousand triangles. */
+  /** (DS7) the flown drone's airframe its model is made from (the FPV 5″ until a drone is flown) */
+  private droneAf: Airframe = FPV5_FREESTYLE;
+  /** The flown drone's airframe (DS7: the FPV's, a photo drone's): its model made anew when it changes — a relaunch with another
+   *  preset —, once, on the frame it is seen. */
+  setDroneAirframe(af: Airframe) {
+    if (af === this.droneAf) return;
+    this.droneAf = af;
+    if (!this.meshes.drone) return;
+    const m = droneMesh(af);
+    this.setDynamicMesh("drone", m.verts, m.idx);
+  }
+
   setDynamicMesh(key: string, verts: Float32Array, idx: Uint32Array, reach?: { lo: V3; hi: V3 }) {
     const d = this.device;
     const old = this.meshes[key as ShipMeshId];
@@ -1673,7 +1686,7 @@ export class ShipRenderer {
     // of a 5″, its props' dithered blur; the airframe chosen by a setting in DS6 —. Each craft named: an unknown one had fallen
     // through to the Endurance's 64 m mesh)
     if (id === "drone") {
-      const m = droneMesh(FPV5_FREESTYLE);
+      const m = droneMesh(this.droneAf);
       this.setDynamicMesh("drone", m.verts, m.idx);
       return;
     }
