@@ -485,7 +485,8 @@ ce détail et n'ont pas changé.
   mode) : l'onglet du drone, sa fiche, où voler, une course ou une leçon — le drone y est posé, désarmé.
 - **Revolé** : par l'e2e `title-drone` (kerr-mini) — Paris lancé d'un clic : le 5″ posé à 0,0 m du lieu, cap 314° face à la tour,
   au sol, désarmé.
-- **Ouvert** : la page `apprendre-drones.html` n'a pas encore la capture de l'écran « En drone ».
+- **Illustré** : la leçon 0 d'[apprendre-drones.html](../apprendre-drones.html) montre l'écran « En drone » et Paris en FPV,
+  captures de l'e2e `title-drone` sur kerr-mini (`docs/progress/drone-sim/ds14-*.jpg`).
 
 ## 11 déc. 2026 — La leçon 10 à la Parrot Flypad ; ALT HOLD qui tient à manche centré (branche `drone-sim`)
 
