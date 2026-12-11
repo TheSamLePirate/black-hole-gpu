@@ -199,17 +199,21 @@ Paris (28 contrôles), le vol avec ses collisions à 0,5 ms médiane par image. 
     - Les inversions `>`/`>=` contre des mesures continues sont écartées avec leur raison, comme dans les autres domaines.
     - Passage complet final sur le code final (11 déc., ~1 h 10) : **225/225 (100 %)**.
   - **Défauts trouvés et corrigés en route (11 déc.).**
-    - **L'alerte de l'OSD cachée par les bandeaux du jeu** : la ligne d'alerte est descendue sous la pile de bandeaux. `drone-crash`
-      le vérifie avec la pile pleine (3 bandeaux), avec son témoin : à l'ancienne place, elle est couverte.
+    - **L'OSD caché par les bandeaux du jeu** : d'abord l'alerte, puis, vu sur la capture suivante, le mode. La colonne du centre
+      de l'OSD (le mode, puis l'alerte) est descendue sous la pile de bandeaux. `drone-crash` le vérifie avec la pile pleine
+      (3 bandeaux), avec son témoin : à leurs anciennes places, ils sont couverts.
+    - Deux contrôles de `drone-crash` fragiles selon la scène, corrigés : le mur choisi doit avoir une voie d'approche libre (un
+      arbuste avait pris le choc), et « pas dans le mur » se juge sur le contour du bâtiment, pas sur sa boîte (un L).
     - **À la manette, le manche droit du drone tournait aussi le regard du pilote** : la vue de poursuite partait vers le ciel.
       Vu par la capture du nouvel e2e `drone-pad`. Corrigé dans `lens.ts`, prouvé par `tests/dronesim-radio.test.ts` avec son
       témoin, et mis au banc de mutation.
   - **La manette Xbox (DS-S20).** Sam n'a pas de radio : son essai se fera à la manette Xbox. Nouvel e2e `drone-pad` (journey,
     run `20261211-004141`, 19 contrôles) : une manette Xbox simulée au mapping standard. Elle arme par A, monte à la gâchette,
     avance et tourne aux manches ; X fait Angle → Horizon → Acro, B la tortue, Y la relance ; le mode 1 est lu.
-  - **Le dernier `drone-crash` sur le code final** (run `20261211-004312`, 30 contrôles) passe. Il mesure 1,2 ms médiane et 1,6 ms
-    au 95ᵉ centile, contre 0,5 / 0,7 ms la veille. La machine était chargée (charge 7 à 9) ; l'A/B de `colliders.ts` est nul.
-    L'écart n'est pas attribué au code. À remesurer sur machine calme.
+  - **Le dernier `drone-crash` sur le code final** (run `20261211-022302`, 32 contrôles) passe. Les trois derniers passages
+    mesurent 1,2–1,3 ms médiane et 1,6 ms au 95ᵉ centile, contre 0,5 / 0,7 ms le 10 déc. Les machines étaient chargées (charge 7
+    à 11), les scènes plus longues (3 185 images contre 2 095), et un autre bâtiment a été choisi. L'A/B de `colliders.ts` est
+    nul. La cause n'est pas établie (charge, scène, ou la collecte des formes du monde à chaque image) : à décomposer au calme.
 - **Non fait / limites.**
   - Matières et seuils estimés, pas mesurés.
   - Pas de noyade dans l'eau ; les objets du SIG et les autres appareils ne sont pas des obstacles.

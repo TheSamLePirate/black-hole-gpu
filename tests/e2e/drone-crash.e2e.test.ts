@@ -190,30 +190,65 @@ test.skipIf(!E2E)(
       await Bun.sleep(400);
       const s4a = await state();
       check(s4a.props.every((h) => h === 1) && s4a.hits.count === 0, "relaunched by ⇧X: new props");
-      // (back to where it was set down — the tree's spot —: the nearest building within 150 m, a house's size at least — not a kiosk)
-      const B = (await solids(150)).filter((s) => s.kind === "building" && s.width >= 8 && s.depth >= 8 && s.top - s.bottom >= 5)[0];
+      // (back to where it was set down — the tree's spot —: the nearest building within 150 m, a house's size at least — not a kiosk —
+      // whose way in is clear: nothing else within 1.5 m of the 8 m run to its face in the band it flies through, 0.5–3.5 m over the
+      // building's ground — a bush on it took the strike, 11 Dec; the alleys' crowns stand higher)
+      const S4 = await solids(250);
+      /** where it starts (8 m before the face nearest the drone, along the axis from the drone to its centre), its heading, its run */
+      const approach = (b: Solid) => {
+        const along = Math.abs(b.east) > Math.abs(b.north);
+        const sx = Math.sign(b.east) || 1,
+          sy = Math.sign(b.north) || 1;
+        const e = along ? b.east - sx * (b.width / 2 + 8) : b.east;
+        const n = along ? b.north : b.north - sy * (b.depth / 2 + 8);
+        const [ux, uy] = along ? [sx, 0] : [0, sy];
+        return { e, n, hdg: along ? (sx > 0 ? 90 : 270) : sy > 0 ? 0 : 180, ux, uy };
+      };
+      const wayIn = (b: Solid) => {
+        const a = approach(b);
+        for (let t = 0; t <= 8; t += 0.5) {
+          const x = a.e + a.ux * t,
+            y = a.n + a.uy * t;
+          for (const s of S4) {
+            if (s === b || s.bottom > b.bottom + 3.5 || s.top < b.bottom + 0.5) continue;
+            const d = Math.hypot(Math.max(Math.abs(x - s.east) - s.width / 2, 0), Math.max(Math.abs(y - s.north) - s.depth / 2, 0));
+            if (d < 1.5) return false;
+          }
+        }
+        return true;
+      };
+      const B = S4.filter((s) => s.kind === "building" && s.width >= 8 && s.depth >= 8 && s.top - s.bottom >= 5).find(wayIn);
       if (
         check(
           !!B,
-          `a building within 150 m (${B ? `${B.dist.toFixed(0)} m, ${B.width.toFixed(0)}×${B.depth.toFixed(0)} m, ${B.top.toFixed(0)} m up` : "none"})`,
+          `a building within 250 m, its way in clear (${B ? `${B.dist.toFixed(0)} m, ${B.width.toFixed(0)}×${B.depth.toFixed(0)} m, ${B.top.toFixed(0)} m up` : "none"})`,
         )
       ) {
-        // (8 m before its face nearest the drone, along the axis from the drone to its centre)
-        const along = Math.abs(B!.east) > Math.abs(B!.north);
-        const sx = Math.sign(B!.east) || 1,
-          sy = Math.sign(B!.north) || 1;
-        const e = along ? B!.east - sx * (B!.width / 2 + 8) : B!.east;
-        const n = along ? B!.north : B!.north - sy * (B!.depth / 2 + 8);
-        const hdg = along ? (sx > 0 ? 90 : 270) : sy > 0 ? 0 : 180;
+        const { e, n, hdg } = approach(B!);
         await app.js(`window.__put(${e}, ${n}, ${hdg})`);
         await app.dataSettled("the wall's scene", { maxMs: 60_000 });
         await run(2, 3000);
         const s4 = await state();
         console.log(`  ${JSON.stringify(s4.hits)}`);
         check((s4.hits.byMat.concrete ?? 0) > 0, `struck its wall: ${JSON.stringify(s4.hits.byMat)}`);
+        // (its centre in none of the buildings' outlines — the shapes it collides with, not their boxes: an L's box holds a yard)
+        const inWall = await app.js<number>(`(() => {
+          const F = __bh.camera.droneRun.flight, p = F.state.p;
+          let n = 0;
+          for (const c of F.colliders) {
+            if (c.kind !== "prism" || p[2] <= c.bottom || p[2] >= c.top) continue;
+            let k = false;
+            const s = c.seg;
+            for (let i = 0; i < s.length; i += 4) {
+              const y0 = s[i + 1], y1 = s[i + 3];
+              if ((y0 > p[1]) !== (y1 > p[1]) && p[0] < s[i] + ((p[1] - y0) * (s[i + 2] - s[i])) / (y1 - y0)) k = !k;
+            }
+            if (k) n++;
+          }
+          return n; })()`);
         check(
-          (await solids(2)).filter((s) => s.kind === "building").every((s) => s.dist > 0.05),
-          "stopped short of the wall, not in it",
+          inWall === 0,
+          `stopped short of the wall, not in it (its centre in ${inWall} outline(s) of ${await app.js<number>("__bh.camera.droneRun.flight.colliders.length")} shapes near)`,
         );
         // (the OSD's warning not hidden by the game's toasts — two said at the strike: « A prop broke off… », « Drone disarmed »; the
         // stack full — three, the most it holds — by the pilot's own channel, so the check never passes on toasts already gone)
@@ -221,10 +256,10 @@ test.skipIf(!E2E)(
           `(() => { for (const m of ["A prop broke off: ⇧X sets the drone down again with new props", "Drone disarmed", "Turtle off"]) __bh.camera.onPilotMessage(m); return 1; })()`,
         );
         await Bun.sleep(400);
-        const overlap = (top: string) =>
+        const overlap = (id: string, top: string) =>
           app.js<string>(`(() => {
-          const w = document.querySelector("[data-testid=drone-osd-warn]");
-          if (!w || w.hidden) return "no warning";
+          const w = document.querySelector("[data-testid=${id}]");
+          if (!w || w.hidden || !w.textContent) return "not shown";
           w.style.top = ${JSON.stringify(top)};
           const a = w.getBoundingClientRect();
           const T = [...document.querySelectorAll(".sp-toast")].map((e) => e.getBoundingClientRect()).filter((b) => b.height > 0);
@@ -232,11 +267,17 @@ test.skipIf(!E2E)(
           w.style.top = "";
           return hit.length ? "covered by " + hit.length + " of " + T.length + " toasts" : "clear of " + T.length + " toasts";
         })()`);
-        const over = await overlap("");
-        check(over === "clear of 3 toasts", `its OSD's warning readable: ${over}`);
-        // (the witness: at its place before 11 Dec — under the mode —, the same three toasts cover it)
-        const before = await overlap("calc(var(--tb-bottom, 52px) + 4vh + 2.6em)");
-        check(before.startsWith("covered"), `witness — at its old place: ${before}`);
+        // (the OSD's centre column — its mode, its warning —, and the witness: each at its place before 11 Dec, the same three
+        // toasts cover it)
+        for (const [id, was] of [
+          ["drone-osd-mode", "calc(var(--tb-bottom, 52px) + 4vh)"],
+          ["drone-osd-warn", "calc(var(--tb-bottom, 52px) + 4vh + 2.6em)"],
+        ] as const) {
+          const over = await overlap(id, "");
+          check(over === "clear of 3 toasts", `its OSD's ${id.slice(10)} readable: ${over}`);
+          const before = await overlap(id, was);
+          check(before.startsWith("covered"), `witness — its ${id.slice(10)} at its old place: ${before}`);
+        }
         await app.shot(`${OUT}/mur.png`);
       }
       await app.stepDone("le mur", problems.length === 0);

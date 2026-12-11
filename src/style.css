@@ -2762,18 +2762,20 @@ body.mobile.portrait .tf-right { right: calc(14px + env(safe-area-inset-right));
 .dosd[hidden], .hide-ui .dosd, .map-open .dosd, body.photo .dosd { display: none; }
 .dosd-c { position: absolute; display: flex; flex-direction: column; gap: 2px; }
 .dosd-tl { left: 5vw; top: calc(var(--tb-bottom, 52px) + 4vh); }
-.dosd-tm { left: 50%; transform: translateX(-50%); top: calc(var(--tb-bottom, 52px) + 4vh); }
+/* (its centre column — the mode, then the warning — in the picture's upper third, below the game's toasts: three at most under the
+   top bar, they hid the mode and « PROP BROKEN ×4 » in drone-crash's shots) */
+.dosd-tm { left: 50%; transform: translateX(-50%); top: max(30vh, calc(var(--tb-bottom, 52px) + 150px)); }
 .dosd-tr { right: 5vw; top: calc(var(--tb-bottom, 52px) + 4vh); text-align: right; }
 /* (the bottom corners over the data's credits — they stand at the bottom right, three lines —; the e2e drone-model saw the speed under them) */
 .dosd-bl { left: 5vw; bottom: calc(6vh + 72px); }
 .dosd-br { right: 5vw; bottom: calc(6vh + 72px); text-align: right; }
-body.topbar-hidden .dosd-tl, body.topbar-hidden .dosd-tm, body.topbar-hidden .dosd-tr { top: 4vh; }
+body.topbar-hidden .dosd-tl, body.topbar-hidden .dosd-tr { top: 4vh; }
+body.topbar-hidden .dosd-tm { top: max(30vh, 150px); }
 .dosd-cross { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); opacity: 0.9; }
 .dosd-horizon { position: absolute; left: 30%; width: 40%; top: 50%; height: 0; border-top: 2px dashed rgba(244, 246, 248, 0.85); filter: drop-shadow(0 0 1px #000); }
-/* (the warning in the picture's upper third, out of the middle — in the chase views the drone stands below the middle, the e2e saw
-   it covered — and below the game's toasts, three at most under the top bar: drone-crash saw two of them hide « PROP BROKEN ×4 ») */
-.dosd-warn { position: absolute; left: 50%; top: max(34vh, calc(var(--tb-bottom, 52px) + 150px)); transform: translateX(-50%); white-space: nowrap; }
-body.topbar-hidden .dosd-warn { top: max(34vh, 150px); }
+/* (the warning under the mode, out of the middle — in the chase views the drone stands below the middle, the e2e saw it covered) */
+.dosd-warn { position: absolute; left: 50%; top: calc(max(30vh, calc(var(--tb-bottom, 52px) + 150px)) + 2.2em); transform: translateX(-50%); white-space: nowrap; }
+body.topbar-hidden .dosd-warn { top: calc(max(30vh, 150px) + 2.2em); }
 .dosd-warn.alarm { animation: dosd-blink 1s steps(1) infinite; }
 .dosd [hidden] { display: none; }
 @keyframes dosd-blink { 50% { opacity: 0.15; } }

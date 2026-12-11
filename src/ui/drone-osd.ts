@@ -134,6 +134,7 @@ export class DroneOsd {
     };
     corner("dosd-tl", ["battery", "cell", "mah"]);
     corner("dosd-tm", ["mode"]);
+    (this.root.lastElementChild as HTMLElement).dataset.testid = "drone-osd-mode";
     corner("dosd-tr", ["throttle"]);
     corner("dosd-bl", ["time"]);
     corner("dosd-br", ["height", "speed"]);
