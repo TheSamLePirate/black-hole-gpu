@@ -113,7 +113,7 @@ l'état d'une mission ou d'un combat **non sauvé, dit** ; le réseau **« entre
 
 **Parcours joueur (5 déc.)** — [Contre-analyse et inventaire](docs/analyse-parcours-joueur/CONTRE-ANALYSE.md). Priorité proposée au secours Ranger–Endurance, à la visibilité des aurores et au retour au poste en A320. Lecture statique.
 
-**Drone pilotable (10 déc., branche `drone-sim`)** : [PLAN-DRONE-SIM-AAA](docs/PLAN-DRONE-SIM-AAA.md) — un appareil de plus (FPV 5″,
+**Drone pilotable (10 déc., branche `drone-sim` — mergée dans `main` et poussée le 11 déc., `96cf7e8fd`, CI verte)** : [PLAN-DRONE-SIM-AAA](docs/PLAN-DRONE-SIM-AAA.md) — un appareil de plus (FPV 5″,
 whoop/cinewhoop, longue portée, drone photo stabilisé), contrôleur fidèle à Betaflight écrit par nous, physique en pas fixes de
 l'ordre du kHz sur la vraie Terre. Décisions DS-S1…S19 de Sam prises. DS0 et DS1 faits (le contrôleur de Betaflight au bit près,
 égal au SITL, boucle à 8 kHz par défaut, gyro bruité et vibrations du châssis). `main` (avec `sig-drone`) repris dans `drone-sim` ;
@@ -137,6 +137,20 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **DS14 fait** (11 déc.) : le mode « En drone » sur l'écran titre, à côté d'En avion, son image le drone au couchant devant la tour Eiffel ; la tour du SIG dessinée aussi en vol, allumée d'office pour Paris (≈ 10–15 ms GPU sur le M1 Max chaud ; kerr-mini à mesurer).
 
 ## Journal
+
+### 2026-12-11 22:25 UTC — `drone-sim` dans `main` : le drone pilotable livré (DS0–DS14, Flypad), CI verte
+
+- **Fait** (demande de Sam : « Merge to main, push et tu lanceras un agent pour surveiller la CI ») : `origin/main`
+  (`d71bd3e65`, la limite de `flight-explore` à 1 800 s) fusionné dans `drone-sim` (`8f9fb147b` ; conflits : le journal — la
+  ligne « Drone dans le SIG » reprise de `main` — et `explore-last.json`) ; poussé en avance rapide sur `main` (`96cf7e8fd`).
+- **Pre-push** : refusé deux fois avant de passer — le formatage Biome de `tests/rooms-deploy.test.ts` (`573d51523`), puis
+  `flight-explore` à reprouver sur le code fusionné (son test changé sur `main` ; 515 s, 0 échec, `96cf7e8fd`). Le troisième :
+  Biome, tsc, check-wgsl, preuves, fraîcheur des explorateurs, carte des preuves, tous verts.
+- **CI** (surveillée par un agent délégué) : « Deploy to GitHub Pages » run `48881523351` **réussi** en 39 min 51 s (job `main`
+  37 min 28 s : 4 429 tests réussis, 0 échec, 2 556 ignorés ; `flight-explore` 903 s, la moitié de sa limite) ; « Room server »
+  run `48881523384` réussi. Le site et le serveur sont déployés depuis `96cf7e8fd`.
+- **Limites** : `flight-explore` reste le poste le plus long de la CI (903 s, contre 801–813 s avant `track-play`) : partager ses
+  mondes entre deux fichiers reste à faire. Le coût de la tour sur kerr-mini et le film du Studio restent ouverts.
 
 ### 2026-12-11 21:20 UTC — Paris allume la tour Eiffel du SIG en vol (DS14, décision de Sam) ; son coût sur le M1 Max
 
