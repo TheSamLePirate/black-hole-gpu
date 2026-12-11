@@ -776,6 +776,8 @@ const DRONE_DOMAIN: Domain = {
   verify: [
     // (the quick ones first — a mutant they kill costs seconds, not the explorer's minute: DS6's settings, DS5's air)
     ["bun", "test", "tests/dronesim-tuning.test.ts", "tests/dronesim-diff.test.ts", "tests/dronesim-tune-game.test.ts"],
+    // (DS12: its ground revised under it)
+    ["bun", "test", "tests/dronesim-flight.test.ts"],
     // (DS7: the photo drone — its laws against its owner's flights, in the game, explored: seconds each)
     ["bun", "test", "tests/dronesim-photo.test.ts", "tests/dronesim-photo-game.test.ts"],
     ["bun", "test", "tests/verify/drone-explore.test.ts", "-t", "photo drone explored"],
@@ -884,6 +886,19 @@ const DRONE_DOMAIN: Domain = {
       "nothing changed: no part is in the set, nothing is retuned or said, and R.tuned is set to settings equal to it — the shortcut only",
     "droneRetune:live.droneLoopKhz = R.craft.droneLoopKhz":
       "retune takes only the rate profile and the PID profile from fcConfigOf(live); the loop sets looptimeUs alone, which retune never reads",
+    // (DS12: followGround's set-down of a drone that waited for its ground — while it waits step() runs no contact nor dynamics)
+    "DroneFlight.followGround:s.v.fill(0)":
+      "while it waits nothing moves: step() returns before the dynamics, and place() zeroed its velocity — it is 0 already",
+    "DroneFlight.followGround:s.w.fill(0)":
+      "while it waits nothing moves: step() returns before the dynamics, and place() zeroed its rates — they are 0 already",
+    "DroneFlight.followGround:this.stick.fill(null)": "while it waits contact() never runs: its sticking points are the null place() left",
+    "DroneFlight.followGround:this.onGround = true":
+      "the frame's steps follow at once, and the first one's contact() sets onGround afresh from the contact points",
+    "DroneFlight.followGround:dz === 0": "the shortcut only: with dz 0 every height it adds is unchanged",
+    "DroneFlight.followGround:rotation(s.q, this.R)":
+      "R is the last step's contact() attitude, one 8 kHz step older: the contact points move < 1 mm in it, under PLACED_DEPTH_M's 5 mm",
+    "comparison-flipped:drone/flight.ts:495:DroneFlight.followGround:s.v[2]! < 0":
+      "< → <= differs only at a vertical speed of exactly 0, which it sets to 0",
   },
   mutants: (read) => [
     ...[
@@ -974,6 +989,12 @@ const DRONE_DOMAIN: Domain = {
     ...stepMutants(read, "src/drone/dynamics.ts", "stepDynamics", { law: true }).filter((m) => /edgewise|kt0|disk|\bvh\b/.test(m.before)),
     ...stepMutants(read, "src/drone/flight.ts", "DroneFlight.step").filter((m) => /nav|every|navRadio|\br = /.test(m.before)),
     ...stepMutants(read, "src/drone/flight.ts", "DroneFlight.place").filter((m) => /nav/.test(m.before)),
+    // (DS12: the ground revised under it — set on it once known, carried standing, set on top in the air — and its wait before)
+    ...stepMutants(read, "src/drone/flight.ts", "DroneFlight.followGround", { continuous: /deep|dz/ }),
+    ...["DroneFlight.step", "DroneFlight.place"].flatMap((f) =>
+      stepMutants(read, "src/drone/flight.ts", f).filter((m) => /seated/.test(m.before)),
+    ),
+    ...stepMutants(read, "src/drone/flight.ts", "DroneFlight.advance").filter((m) => /\bwas\b|G0|followGround/.test(m.before)),
     // (the preset's own reader; airframeOf, fcConfigOf, tuningChanges, tuningFrom and checkTuning — their DS7 lines among them — are
     // DS6's above)
     ...stepMutants(read, "src/drone/tuning.ts", "presetOf"),

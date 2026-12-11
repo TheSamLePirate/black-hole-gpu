@@ -24,6 +24,12 @@
 // faster than its material's damage speed chips the prop (its thrust and torque scaled, its imbalance in the gyro), twice that
 // breaks it off (none). A roof or a deck under it holds it as the ground does. The relaunch puts new props on.
 //
+// The ground revised (DS12): the game's relief comes in finer tiles, and the ground may not be known yet where the drone is set
+// down. A change of the ground under it is the world's, not a flight: set down before its ground is known, it waits where it is
+// (its controller runs, nothing moves) and is set on the ground the frame it is known; standing on it, it follows its height up or
+// down; in the air, a ground come up through it sets it on top. Before 11 Dec 2026 the spring threw it 44 m up, a 0.3 m revision
+// chipped its four props, and a ground known late broke them all (e2e drone-journey).
+//
 // Time: steps of the loop's period (8 kHz by default) taken under each frame by an accumulator; at most MAX_FRAME_S of flight
 // per frame (a long frame is not caught up: the time dropped is counted).
 
@@ -305,6 +311,8 @@ export class DroneFlight {
   /** the radio the pilot wrote */
   readonly navRadio: Radio = idleRadio();
   private navK = 0;
+  /** (DS12) on a known ground since its placing: before, it waits where it was set down */
+  private seated = false;
 
   constructor(af: Airframe, probe: GroundProbe, place: Placement, config: FcConfig = gameFcConfig()) {
     this.af = af;
@@ -368,6 +376,7 @@ export class DroneFlight {
     this.acc = 0;
     // (on the ground from its placing when the ground is known, before its first step)
     this.onGround = this.ground.known;
+    this.seated = this.ground.known;
     // (a photo drone's pilot: its place and height held let go — set down elsewhere, nothing to hold —, updated at its next step)
     this.nav?.release();
     this.navK = 0;
@@ -405,7 +414,10 @@ export class DroneFlight {
       this.events.dropped += fdt - MAX_FRAME_S;
       fdt = MAX_FRAME_S;
     }
+    const G0 = this.ground;
+    const was = G0.known ? { h: G0.h, gx: G0.gx, gy: G0.gy } : null;
     this.refreshGround();
+    this.followGround(was);
     // (the world's set: as far as it may fly in this frame, its size and a metre's margin)
     if (this.collect) {
       const s0 = this.state;
@@ -440,6 +452,50 @@ export class DroneFlight {
     return n;
   }
 
+  /** (DS12) The ground revised under it this frame — `was` its plane before (null: not known) —: the world moved, not the drone.
+   *  Set down before its ground was known: on it now, at rest. Standing: carried with its height. In the air: a ground come up
+   *  through it sets it on top, its fall stopped. */
+  followGround(was: { h: number; gx: number; gy: number } | null): void {
+    const G = this.ground;
+    if (!G.known) return;
+    const s = this.state;
+    const x = s.p[0]!;
+    const y = s.p[1]!;
+    const now = G.h + G.gx * x + G.gy * y;
+    if (!this.seated) {
+      s.p[2] = now + this.af.frameBelow - SAG_M;
+      s.v.fill(0);
+      s.w.fill(0);
+      this.stick.fill(null);
+      this.seated = true;
+      this.onGround = true;
+      return;
+    }
+    if (!was) return;
+    const dz = now - (was.h + was.gx * x + was.gy * y);
+    if (dz === 0) return;
+    if (this.onGround) {
+      // (its feet's sticking points left where they were: the offset to them is taken along the ground's plane, and on a slope its
+      // stretch slips them back within a step — moving them too changed nothing a test could see, the mutation bench showed)
+      s.p[2] = s.p[2]! + dz;
+      return;
+    }
+    // (in the air: its lowest contact point under the new ground — come up through it —: set on top)
+    rotation(s.q, this.R);
+    const R = this.R;
+    let deep = 0;
+    for (const c of this.contacts) {
+      const px = x + R[0]! * c[0] + R[1]! * c[1] + R[2]! * c[2];
+      const py = y + R[3]! * c[0] + R[4]! * c[1] + R[5]! * c[2];
+      const pz = s.p[2]! + R[6]! * c[0] + R[7]! * c[1] + R[8]! * c[2];
+      deep = Math.max(deep, G.h + G.gx * px + G.gy * py - pz);
+    }
+    if (deep > PLACED_DEPTH_M) {
+      s.p[2] = s.p[2]! + deep - SAG_M;
+      if (s.v[2]! < 0) s.v[2] = 0;
+    }
+  }
+
   /** One loop: the controller reads the drone, the ground pushes, the physics steps. */
   step(radio: Radio): void {
     const s = this.state;
@@ -457,6 +513,8 @@ export class DroneFlight {
     }
     const duty = this.fc.loop(s, r, this.sensor.sample(s, this.dt));
     s.reversed = this.fc.arming.crashFlip;
+    // (DS12: its ground not known since it was set down — it waits there, nothing moves)
+    if (!this.seated) return;
     this.contact();
     this.collide();
     stepDynamics(this.af, s, duty, this.env, this.dt);

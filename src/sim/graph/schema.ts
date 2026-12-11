@@ -1,6 +1,6 @@
 // Formal data model for the Unified Simulation Systems Graph (Step S0):
 // Covers 4 coupled domains:
-//   1. Aircraft (F-35B/C, A320-214)
+//   1. Aircraft (F-35B/C, A320-214, the flown drone — PLAN-DRONE-SIM-AAA DS12)
 //   2. Spacecraft (Ranger, Lander, Endurance)
 //   3. Cameras & Camera Modes (Ship mounts, Free, Spectator, Foot, Telescope, Photo, Airport, ISS, Replay, Studio)
 //   4. Cross-Cutting Systems (Combat/War/Fleet/Eject, On-Foot/EVA, Network/Crew, Audio/TARS/OBC, Session/Studio/Replay)
@@ -22,7 +22,7 @@ export type SimInvariantId =
   | "SYS-11:WHEEL-AND-HUB-PARITY"
   | "SYS-12:TARS-100PCT-COVERAGE";
 
-export type CraftKind = "f35b" | "f35c" | "a320" | "ranger" | "lander" | "endurance";
+export type CraftKind = "f35b" | "f35c" | "a320" | "ranger" | "lander" | "endurance" | "drone";
 
 /**
  * A property proved on the real code: the explorer `test` that runs the game's own controller and the invariant id it

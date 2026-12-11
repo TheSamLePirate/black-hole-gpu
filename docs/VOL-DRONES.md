@@ -625,7 +625,8 @@ contrôleur vole en **Angle** (limite 45°, lacet linéaire à 150 °/s, boucle 
 | ATTI | le manche demande l'inclinaison (30° à fond), ni place tenue ni boucle de vitesse ; la hauteur tenue |
 
 Les boucles ont été **réglées** pour que le jeu vole les lois relevées (J17–J22) ; `tests/dronesim-photo.test.ts` le tient à
-leurs bandes. ⌫ lâche ses tenues (`PhotoPilot.release`), son mode reste ; il retient la place où il est à la mise à jour suivante.
+leurs bandes. ⌫ lâche ses tenues (`PhotoPilot.release`) et le dit (« position hold ») ; son mode reste. Il reprend la place où il est à la mise
+à jour suivante. DSIM-P le prouve dans tous les ordres depuis DS12.
 
 ## 4. Les commandes
 
@@ -771,6 +772,11 @@ touches aient laissé ; rendue sans avoir armé, elle laisse les gaz du pilote t
   `drone` des instruments (`net/instruments.ts` `InstrumentDrone`, `crew/draw/drone.ts`).
 - **Le domaine de mutation `drone`** vérifie que ces preuves voient les défauts plausibles.
 - **La machine de l'armement**, boucle par boucle (`drone-arming`), est prouvée par `tests/dronesim-machine.test.ts`.
+- **Le graphe Simulation & Systèmes (DS12)** : `src/sim/graph/current.ts` porte le drone en quatre machines, chacune avec ce
+  qui la prouve dans l'explorateur. `dr-fpv-craft` : ⌫ par DSIM-3, le drone garé quand on en change et jamais commandé depuis un
+  autre appareil par DSIM-5. `dr-photo-holds` : ⌫ coupe ses tenues de place et de hauteur et le dit, par DSIM-P. `dr-race-lesson` :
+  ⌫ coupe la démonstration (la course continue) ; DSIM-RACE et DSIM-LESSON prouvent l'isolement. `dr-room` : rien n'est envoyé
+  d'un drone qui n'est pas piloté (DSIM-7). `bun test tests/sim-graph.test.ts` exige que chaque preuve nommée existe.
 
 ## 7. Limites (10 déc. 2026)
 
@@ -785,6 +791,12 @@ touches aient laissé ; rendue sans avoir armé, elle laisse les gaz du pilote t
   les formes de courbes du 720 g (**estimé**) ; pas d'évitement d'obstacles, pas de limites d'altitude ni de zones (GEO), pas de
   vol programmé (DS-S3) ni de retour automatique (DS-S10) ; la nacelle n'a ni roulis réglable ni lacet propre (elle suit le nez) ;
   son coût par image n'est pas mesuré. Les hélices sont celles d'un banc de substitution (CT installé peut-être 25–30 % plus bas).
+- **Son coût par image à Paris (DS12, mesuré le 11 déc., e2e `drone-journey`)** : `droneStep` 0,7–0,8 ms médiane sur kerr-mini
+  (objectif ≤ 1 ms : tenu), 0,5 ms pour le drone photo (Angle à 4 kHz). Sur le M1 Max, 1,6–2,0 ms, mais mesurés sur un Mac qui
+  n'était pas au repos : à refaire avant de juger l'objectif de 0,5 ms (au Bourget, 0,4–0,6 ms).
+- **Le relief révisé sous lui (DS12)** : posé avant que son sol soit connu, il attend sur place (son contrôleur tourne, rien ne
+  bouge) puis s'y pose ; posé, il suit une révision du relief vers le haut ou vers le bas ; en l'air, un sol remonté à travers lui
+  le pose dessus (`DroneFlight.followGround`). Avant le 11 déc., le ressort du contact le projetait et cassait ses hélices.
 - **Offert dans le choix de l'appareil** (Paramètres, `set_craft`), mais hors de `VESSEL_IDS` : la liste des appareils qui restent
   dans la flotte, en roue libre, amarrés, sur la carte et dans la sauvegarde. Il n'est donc ni dans la roue des vaisseaux, ni dans
   le cycle `[` `]`, ni sur la carte, ni dans les sauvegardes de flotte.

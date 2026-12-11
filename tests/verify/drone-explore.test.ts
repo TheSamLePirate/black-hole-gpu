@@ -656,7 +656,7 @@ describe("the drone's settings explored (DS6, DSIM-6)", () => {
 // DSIM-P:PHOTO — the photo drone (dronePreset, drone/photo.ts), whatever the order of its entries (the preset chosen and back, the
 // relaunch, the pad's centred throttle and its sticks, its modes by F and by TARS, its gimbal, ⌫): it flies a photo drone exactly
 // when it was made from a photo preset — its pilot there, its controller fed Angle and never the turtle; its gimbal within
-// −90…+60°; its mode one of its four, kept by ⌫ (DSIM-3); __bh's state saying it (`photo` not null) and the lens stabilised; no
+// −90…+60°; its mode one of its four, kept by ⌫ (DSIM-3), its holds let go by ⌫ and said (DS12); __bh's state saying it (`photo` not null) and the lens stabilised; no
 // FPV mode taken by it. Its state bounded (DSIM-1).
 
 const PAD0 = { roll: 0, pitch: 0, yaw: 0, throttle: 0, climb: 0, gimbal: 0, pressed: [] as never[] };
@@ -681,6 +681,15 @@ const PHOTO_ACTIONS: readonly ExploreAction<W>[] = [
 function photoCheck(w: W, told: string, before?: unknown): { id: string; why: string }[] {
   const out: { id: string; why: string }[] = [];
   const r = R(w);
+  // (DS12, §10 « ⌫ : tenues coupées, dites » — right after the key, before it flies again and holds anew where it is: its place and
+  // its height let go, and said when one was held)
+  const nav0 = r?.flight.nav;
+  if (nav0 && fleet.active === "drone" && told === "release") {
+    if (nav0.hold || nav0.holdH !== null) out.push({ id: "DSIM-P:PHOTO", why: "release: ⌫ left its hold on" });
+    const said = Array.isArray(w.said) && w.said.includes(t("position hold"));
+    if ((before as { held?: boolean } | undefined)?.held && !said)
+      out.push({ id: "DSIM-P:PHOTO", why: "release: its hold let go, not said" });
+  }
   if (!r || fleet.active !== "drone" || !told.endsWith(":settled")) return out;
   const bad = (why: string) => out.push({ id: "DSIM-P:PHOTO", why: `${told}: ${why}` });
   const F = r.flight;
@@ -708,7 +717,10 @@ function photoCheck(w: W, told: string, before?: unknown): { id: string; why: st
   return out;
 }
 
-const photoBefore = (w: W) => ({ state: stateOf(w), mode: R(w)?.flight.nav?.mode });
+const photoBefore = (w: W) => {
+  const nav = R(w)?.flight.nav;
+  return { state: stateOf(w), mode: nav?.mode, held: !!nav && (!!nav.hold || nav.holdH !== null) };
+};
 
 describe("the photo drone explored (DS7, DSIM-P)", () => {
   test("DSIM-P over every order of its entries: the preset, the relaunch, its sticks, its modes, its gimbal, ⌫", () => {
@@ -774,6 +786,17 @@ describe("the photo drone explored (DS7, DSIM-P)", () => {
     expect(photoCheck(w, "fpvMode:settled", { mode: "normal" }).map((x) => x.why)).toContain(
       "fpvMode:settled: an FPV mode taken by a photo drone",
     );
+    // (⌫ that leaves the hold on, or lets it go unsaid: seen; let go and said: nothing — DS12)
+    nav.mode = "normal";
+    nav.hold = [0, 0];
+    w.said = [];
+    expect(photoCheck(w, "release", { held: true }).map((x) => x.why)).toEqual([
+      "release: ⌫ left its hold on",
+      "release: its hold let go, not said",
+    ]);
+    w.said = w.run.c.releaseFlight();
+    expect(photoCheck(w, "release", { held: true })).toEqual([]);
+    expect(nav.hold).toBeNull();
     // (its pilot gone from a photo drone: seen)
     r.flight.nav = null;
     expect(photoCheck(w, "take:settled").map((x) => x.why)).toContain("take:settled: made from photo-720, its pilot absent");
