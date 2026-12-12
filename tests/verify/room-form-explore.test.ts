@@ -18,6 +18,8 @@ import { type NetSessionT, netSessionModule, page, pilotSession, startRooms, unt
 //   ROOM-6:LEADER-PRESENT — a formation on a player flies only on one heard in the room: Bob gone, or we gone, it is let go;
 //   ROOM-7:LINKS-PRESENT — nothing of ours holds on a player not heard in our room (V10 lot 13, the network graph's N-P2/N-P3, a
 //     hand-written model until then): followed (a passenger's, a spectator's), targeted — Bob gone, or we gone;
+//   ROOM-8:LET-GO — a formation let go by the room (Bob gone, or we gone) leaves the jet on its own holds: the formation's hold
+//     gone, no afterburner, its air brake in, the altitude and the speed held where the jet is, the letting go said;
 //   and the flight's FLT-1…7 (the formation one guidance among the others, the A320's and the ejected jet's guards).
 
 setDefaultTimeout(600_000);
@@ -80,6 +82,27 @@ const ACTIONS: ExploreAction<W>[] = [
 interface Before {
   craft: string;
   broken: string[];
+  /** in formation, its air brake out, the messages said so far (ROOM-8) */
+  form: boolean;
+  braked: boolean;
+  msgs: number;
+}
+
+/** ROOM-8: a formation let go by the room (its leader gone, or we gone) leaves the jet on its own holds, said. */
+export function letGoViolations(w: W, act: string, b: Before): { id: string; why: string }[] {
+  const c = w.run.c;
+  if (!b.form || c.form || c.s.vessel !== b.craft || !/^(bob|pilot):leave$/.test(act)) return [];
+  const out: { id: string; why: string }[] = [];
+  const bad = (why: string) => out.push({ id: "ROOM-8:LET-GO", why: `${act}: ${why}` });
+  const m = c.jetModes;
+  if (m.form !== undefined || m.formDist !== undefined) bad(`the formation's hold left (${m.form}, ${m.formDist})`);
+  if (m.ab) bad("the afterburner left on");
+  if (b.braked && c.airBrake !== 0) bad(`the formation's air brake left out (${c.airBrake})`);
+  const f = c.jetFigures();
+  if (f && m.alt !== null && Math.abs(m.alt - f.h) > 30) bad(`the altitude held ${m.alt} m, the jet at ${Math.round(f.h)} m`);
+  if (f && m.spd !== null && Math.abs(m.spd - f.V) > 10) bad(`the speed held ${m.spd} m/s, the jet at ${Math.round(f.V)} m/s`);
+  if (!w.run.msgs.slice(b.msgs).some((x) => /formation/i.test(x))) bad("the formation let go unsaid");
+  return out;
 }
 
 function spec(causes: Map<string, string[]>, depth = DEPTH): ExploreSpec<W> {
@@ -100,7 +123,13 @@ function spec(causes: Map<string, string[]>, depth = DEPTH): ExploreSpec<W> {
         w.pilot.room ? "in" : "out",
         w.bob.net.room ? "bob" : "-",
       ].join("|"),
-    before: (w): Before => ({ craft: w.run.c.s.vessel, broken: flightViolations(w.run.c, { action: "-" }).map((x) => x.id) }),
+    before: (w): Before => ({
+      craft: w.run.c.s.vessel,
+      broken: flightViolations(w.run.c, { action: "-" }).map((x) => x.id),
+      form: !!w.run.c.form,
+      braked: !!w.run.c.form?.braked,
+      msgs: w.run.msgs.length,
+    }),
     check: (w, action, before) => {
       const b = before as Before | undefined;
       const act = action.replace(/:settled$/, "");
@@ -118,6 +147,7 @@ function spec(causes: Map<string, string[]>, depth = DEPTH): ExploreSpec<W> {
         const tg = String(w.run.c.s.target);
         if (isNetTarget(tg) && !heard(Number(tg.slice(4))))
           out.push({ id: "ROOM-7:LINKS-PRESENT", why: `${act}: targeting ${tg}, not in the room` });
+        if (b) out.push(...letGoViolations(w, act, b));
       }
       for (const x of out) {
         const k = `${x.id} ${act}`;
@@ -163,6 +193,24 @@ describe("V8 — two players flying together, through the real server", () => {
     }
     console.log(`  ${[...causes.keys()].join(" · ") || "nothing seen"}`);
     expect([...causes.keys()].some((k) => k.startsWith("ROOM-6:LEADER-PRESENT "))).toBe(true);
+  });
+
+  test("witness ROOM-8: the formation dropped bare — its hold and afterburner left, its letting go unsaid — is seen", async () => {
+    const was = CameraController.prototype.formOff;
+    CameraController.prototype.formOff = function (this: CameraController) {
+      this.form = null;
+    };
+    const causes = new Map<string, string[]>();
+    try {
+      await exploreAsync({
+        ...spec(causes, 2),
+        actions: spec(causes, 2).actions.filter((a) => ["form", "bob:leave", "pilot:leave"].includes(a.id)),
+      });
+    } finally {
+      CameraController.prototype.formOff = was;
+    }
+    console.log(`  ${[...causes.keys()].join(" · ") || "nothing seen"}`);
+    expect([...causes.keys()].some((k) => k.startsWith("ROOM-8:LET-GO "))).toBe(true);
   });
 
   test("witness ROOM-7: the follow never let go — a player gone still followed", async () => {

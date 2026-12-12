@@ -5,7 +5,7 @@ import { CrewExec } from "../../src/ui/crew-exec";
 import { flightViolations } from "../../src/verify/flight-invariants";
 import { flightKey, guidanceOn, holdsOn } from "../../src/verify/flight-state";
 import type { Run } from "../helpers/flight";
-import { type ExploreAction, type ExploreSpec, exploreAsync } from "./explorer";
+import { type ExploreAction, type ExploreSpec, explore, exploreAsync } from "./explorer";
 import { teardownWorld, WORLDS } from "./flight-world";
 import { type NetSessionT, page, pilotSession, startRooms, until } from "./room-world";
 
@@ -202,6 +202,151 @@ function spec(causes: Map<string, string[]>, depth = DEPTH, only?: string[]): Ex
     depth,
   };
 }
+
+// ── The orders' pace on a clock of our own (net/crewcmd.ts CrewGate.pass, CrewInbox.pass — the rooms' real time never refills a
+// bucket nor fills a window of 64 ids within a run: their survivors at the bench, 10 Dec 2026). Two senders, Ann (1) and Bob (2):
+// a fresh order, the same again, a flood of 20 at one instant, 70 spread at the pace, Ann's first order again, and the clock moved
+// on — in every order up to the depth. Judged on each answer:
+//   GATE-1:ONCE    the gate says « again » exactly for an id among the sender's last 64 let through (each id once, its memory bounded);
+//   GATE-2:PACE    a sender's orders let through over any span Δt never more than 2·rate + rate·Δt (the burst, then the pace);
+//   GATE-3:REFILL  a fresh order 1/rate s after the sender's previous one is let through (the pace given back);
+//   INBOX-1:PACE   the pilot's inbox lets in never more than burst + rate·Δt of a sender's;
+//   INBOX-2:REFILL an order 1/rate s after the sender's previous one is let in.
+const GATE_RATE = 4;
+interface Sender {
+  n: number;
+  ok: { id: string; t: number }[];
+  inbox: number[];
+  last: number | null;
+}
+interface G {
+  gate: CrewGate;
+  inbox: CrewInbox;
+  t: number;
+  s: Record<number, Sender>;
+  path: string[];
+  out: { id: string; why: string }[];
+}
+const sender = (g: G, from: number) => (g.s[from] ??= { n: 0, ok: [], inbox: [], last: null });
+function order(g: G, from: number, id?: string) {
+  const S = sender(g, from);
+  const x = id ?? `${from}:${S.n++}`;
+  const recent = S.ok.slice(-64).some((o) => o.id === x);
+  const gap = S.last === null ? Number.POSITIVE_INFINITY : g.t - S.last;
+  const r = g.gate.pass(from, x, g.t);
+  const inn = g.inbox.pass(from, g.t);
+  S.last = g.t;
+  const at = `${g.path.join(" › ")} (${from}:${x} at ${g.t} ms)`;
+  if ((r === "again") !== recent)
+    g.out.push({ id: "GATE-1:ONCE", why: `${at}: « ${r} », the id ${recent ? "" : "not "}among the last 64` });
+  if (r === "ok") {
+    S.ok.push({ id: x, t: g.t });
+    // (the times in order: the span from the i-th to now holds at least len − i — exactly, at the first of its instant)
+    const L = S.ok.length;
+    const i = S.ok.findIndex((o, k) => L - k > 2 * GATE_RATE + (GATE_RATE * (g.t - o.t)) / 1000 + 1e-9);
+    if (i >= 0) g.out.push({ id: "GATE-2:PACE", why: `${at}: ${L - i} let through in ${g.t - S.ok[i]!.t} ms` });
+  }
+  if (!recent && r === "rate" && gap >= 1000 / GATE_RATE)
+    g.out.push({ id: "GATE-3:REFILL", why: `${at}: refused ${gap} ms after the previous` });
+  if (inn) {
+    S.inbox.push(g.t);
+    const L = S.inbox.length;
+    const i = S.inbox.findIndex((t0, k) => L - k > INBOX_BURST + (INBOX_RATE * (g.t - t0)) / 1000 + 1e-9);
+    if (i >= 0) g.out.push({ id: "INBOX-1:PACE", why: `${at}: ${L - i} let in in ${g.t - S.inbox[i]!} ms` });
+  } else if (gap >= 1000 / INBOX_RATE) g.out.push({ id: "INBOX-2:REFILL", why: `${at}: kept out ${gap} ms after the previous` });
+}
+const GATE_ACTIONS: ExploreAction<G>[] = [
+  { id: "ann:new", run: (g) => order(g, 1) },
+  { id: "ann:again", run: (g) => order(g, 1, g.s[1]?.ok.at(-1)?.id ?? "1:none") },
+  { id: "ann:flood", run: (g) => Array.from({ length: 20 }, () => order(g, 1)) },
+  {
+    id: "ann:spread",
+    run: (g) => {
+      for (let k = 0; k < 70; k++) {
+        g.t += 1000 / GATE_RATE;
+        order(g, 1);
+      }
+    },
+  },
+  { id: "ann:first", run: (g) => order(g, 1, g.s[1]?.ok[0]?.id ?? "1:none") },
+  { id: "bob:new", run: (g) => order(g, 2) },
+  { id: "wait:0.1", run: (g) => void (g.t += 100) },
+  { id: "wait:2.5", run: (g) => void (g.t += 2500) },
+];
+function gateSpec(depth: number): ExploreSpec<G> {
+  return {
+    setup: () => ({ gate: new CrewGate(GATE_RATE), inbox: new CrewInbox(), t: 1_000_000, s: {}, path: [], out: [] }),
+    actions: GATE_ACTIONS.map((a) => ({ id: a.id, run: (g: G) => (g.path.push(a.id), a.run(g)) })),
+    // (every path its own state: the judgement reads the history, not only the buckets)
+    key: (g) => g.path.join(">"),
+    check: (g, action) => (action.endsWith(":settled") ? [] : g.out.splice(0)),
+    settle: () => {},
+    depth,
+  };
+}
+
+describe("the orders' pace on a clock of our own — CrewGate and CrewInbox", () => {
+  const GATE_DEPTH = Number(process.env.EXPLORE_GATE_DEPTH ?? 4);
+  const run = () => explore(gateSpec(GATE_DEPTH));
+  test(`the gate and the inbox: every order of sends and waits of two senders, depth ${GATE_DEPTH}`, () => {
+    const r = run();
+    console.log(`  gate: depth ${GATE_DEPTH}: ${r.states} states, ${r.transitions} transitions, ${Math.round(r.ms)} ms`);
+    expect(r.counterexamples.map((x) => `${x.invariant}: ${x.why}`)).toEqual([]);
+  });
+  // (rule 3: each invariant sees its defect injected — the real pass swapped for a faulty one —, and nothing on the real code)
+  const faulty = (proto: object, name: string, f: (this: never, ...a: never[]) => unknown) => {
+    const p = proto as Record<string, unknown>;
+    const was = p[name];
+    p[name] = f;
+    try {
+      return new Set(run().counterexamples.map((x) => x.invariant));
+    } finally {
+      p[name] = was;
+    }
+  };
+  test("witness GATE-1, GATE-2, GATE-3: a gate never forgetting, never pacing, never refilling — each seen", () => {
+    const real = CrewGate.prototype.pass;
+    type Gate = { seen: Map<number, string[]>; tokens: Map<number, { t: number; n: number }> };
+    expect(
+      faulty(CrewGate.prototype, "pass", function (this: Gate, from: number, id: string, now: number) {
+        const r = real.call(this as never, from, id, now);
+        if (r === "ok") (this.seen.get(from) ?? []).unshift(id), void 0;
+        return r;
+      } as never),
+    ).toContain("GATE-1:ONCE");
+    expect(
+      faulty(CrewGate.prototype, "pass", function (this: Gate, from: number, id: string, now: number) {
+        this.tokens.delete(from);
+        return real.call(this as never, from, id, now);
+      } as never),
+    ).toContain("GATE-2:PACE");
+    expect(
+      faulty(CrewGate.prototype, "pass", function (this: Gate, from: number, id: string, now: number) {
+        const b = this.tokens.get(from);
+        if (b) b.t = now;
+        return real.call(this as never, from, id, now);
+      } as never),
+    ).toContain("GATE-3:REFILL");
+  });
+  test("witness INBOX-1, INBOX-2: an inbox never pacing, never refilling — each seen; the real code: nothing", () => {
+    const real = CrewInbox.prototype.pass;
+    type Inbox = { tokens: Map<number, { t: number; n: number }> };
+    expect(
+      faulty(CrewInbox.prototype, "pass", function (this: Inbox, from: number, now: number) {
+        this.tokens.delete(from);
+        return real.call(this as never, from, now);
+      } as never),
+    ).toContain("INBOX-1:PACE");
+    expect(
+      faulty(CrewInbox.prototype, "pass", function (this: Inbox, from: number, now: number) {
+        const b = this.tokens.get(from);
+        if (b) b.t = now;
+        return real.call(this as never, from, now);
+      } as never),
+    ).toContain("INBOX-2:REFILL");
+    expect([...new Set(run().counterexamples.map((x) => x.invariant))]).toEqual([]);
+  });
+});
 
 describe("V8 — two players' programs in one room, through the real server", () => {
   test(`every order of Ann's, Bob's and the pilot's actions up to depth ${DEPTH}`, async () => {

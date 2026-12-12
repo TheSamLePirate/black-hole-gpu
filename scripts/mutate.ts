@@ -1323,15 +1323,25 @@ const ROOMS_DOMAIN: Domain = {
   equivalent: {
     // (each pair: the links pruned twice — frame on every frame, letGoOfLeavers when a member goes —, the craft let go twice; one
     //  alone keeps RDOCK-1/2. The witness RDOCK-2 takes both away — Map.delete a no-op on the links — and is seen.)
-    "netsession.ts:946:frame":
+    // (keyed by the function and the statement, not the line: the drone's merge moved them 946 → 963, 1844 → 1885 — 10 Dec 2026,
+    //  the bench then counted them as survivors)
+    "frame:for (const [g, l] of this.links)":
       "frame's pruning of the links of a player gone: letGoOfLeavers prunes them too when the room's members change (RDOCK-2's " +
       "witness, both taken away, is seen)",
-    "netsession.ts:950:frame": "frame's letting go of a craft held to a player gone: letGoOfLeavers lets it go too (RDOCK-1's own run)",
-    "netsession.ts:1844:letGoOfLeavers":
-      "letGoOfLeavers' pruning: frame prunes the links of a player gone on the next frame (RDOCK-2's witness, both away, is seen)",
-    "netsession.ts:1845:letGoOfLeavers": "letGoOfLeavers' letting go of the craft held: frame lets it go on the next frame",
+    "frame:!there(g) || !there(l.host)": "frame's pruning of the links of a player gone: letGoOfLeavers prunes them too",
+    "frame:this.links.delete(g);": "frame's pruning of the links of a player gone: letGoOfLeavers prunes them too",
+    "frame:ND && !there(": "frame's letting go of a craft held to a player gone: letGoOfLeavers lets it go too (RDOCK-1's own run)",
+    "frame:c.netUndock();": "frame's letting go of a craft held to a player gone: letGoOfLeavers lets it go too",
+    "letGoOfLeavers:":
+      "letGoOfLeavers' pruning and letting go: frame prunes the links of a player gone and lets his craft go on the next frame " +
+      "(RDOCK-2's witness, both away, is seen)",
+    // (the bucket refused is the one already in the map — a sender's first order finds it full, 2·rate ≥ 1 —: written back to itself)
+    "crewcmd.ts:896:CrewGate.pass:this.tokens.set":
+      "the refused bucket stored again: it came from the map (a sender's first bucket is full, 2·rate ≥ 1, never refused)",
   },
   verify: [
+    // (the pace on a clock of our own: GATE-1…3, INBOX-1/2 — instant)
+    ["bun", "test", "tests/verify/room-explore.test.ts", "-t", "clock of our own"],
     // (the quick one first — the orders' gate and pace —, then the formation's and the docking's rooms)
     ["bun", "test", "tests/verify/room-explore.test.ts", "-t", "every order of Ann"],
     ["bun", "test", "tests/verify/room-form-explore.test.ts", "-t", "the formation on Bob"],

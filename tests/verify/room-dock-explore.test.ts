@@ -20,7 +20,8 @@ import { type NetSessionT, page, pilotSession, startRooms, until } from "./room-
 //   RDOCK-1:AGREE    the controller held to Bob's craft (netDocked) exactly when the session's links say we are his guest;
 //   RDOCK-2:PRESENT  nothing docked to or from a player not heard in our room — Bob gone, or we gone;
 //   RDOCK-3:NO-CYCLE never each the other's guest (one assembly flown by one of the two: netGuest — the lighter latches);
-//   RDOCK-4:CRAFT    held to Bob's only while flying the craft that docked (another craft taken: let go).
+//   RDOCK-4:CRAFT    held to Bob's only while flying the craft that docked (another craft taken: let go);
+//   RDOCK-5:LET-GO   Bob's undocking heard, both in the room: his link gone.
 
 setDefaultTimeout(600_000);
 // (depth 2: 6 states, 40 transitions, ~36 s on the M1 Max — every pair of the eight actions, the server's round trips in each)
@@ -38,6 +39,8 @@ interface W {
   bobSlot: number;
   /** the craft that docked (RDOCK-4) */
   docked: string | null;
+  /** Bob's last docking event sent (RDOCK-5) */
+  bobLast: "dock" | "undock" | null;
 }
 
 let devices = 0;
@@ -52,7 +55,7 @@ async function setup(): Promise<W> {
   if (!(await until(() => pilot.room?.members.length === 2 && pilot.clock.synced && !!pilot.remotes.track(bobSlot), 3000)))
     throw new Error("Bob not heard in the room");
   const ns = pilotSession(run, pilot);
-  return { run, ns, pilot, bob, bobSlot, docked: null };
+  return { run, ns, pilot, bob, bobSlot, docked: null, bobLast: null };
 }
 async function teardown(w: W) {
   if (w.run.c.netDocked) w.run.c.netDocked = null;
@@ -107,6 +110,7 @@ const ACTIONS: ExploreAction<W>[] = [
   {
     id: "bob:dock",
     run: (w) => (
+      (w.bobLast = "dock"),
       w.bob.net.event({
         kind: "dock",
         to: mySlot(w),
@@ -124,7 +128,9 @@ const ACTIONS: ExploreAction<W>[] = [
   },
   {
     id: "bob:undock",
-    run: (w) => (w.bob.net.event({ kind: "undock", to: mySlot(w) } as never), heard(w, () => !linksOf(w).has(w.bobSlot))),
+    run: (w) => (
+      (w.bobLast = "undock"), w.bob.net.event({ kind: "undock", to: mySlot(w) } as never), heard(w, () => !linksOf(w).has(w.bobSlot))
+    ),
   },
   { id: "bob:leave", run: (w) => (w.bob.stop(), until(() => w.pilot.room?.members.length === 1, 1500)) },
   {
@@ -156,6 +162,9 @@ export function dockViolations(w: W, act: string): { id: string; why: string }[]
     if (links.get(l.host)?.host === g) out.push({ id: "RDOCK-3:NO-CYCLE", why: `${act}: ${g} and ${l.host} each the other's guest` });
   if (held !== null && w.docked !== fleet.active)
     out.push({ id: "RDOCK-4:CRAFT", why: `${act}: flying the ${fleet.active}, held by the ${w.docked}'s capture` });
+  // (his undocking heard while both in the room: his link gone — the session's « undock » event, 10 Dec 2026: its bench's survivors)
+  if (w.bobLast === "undock" && links.has(w.bobSlot) && w.pilot.room && w.bob.net.room)
+    out.push({ id: "RDOCK-5:LET-GO", why: `${act}: Bob undocked, his link ${w.bobSlot} → ${links.get(w.bobSlot)?.host} kept` });
   return out;
 }
 
@@ -176,6 +185,7 @@ function spec(causes: Map<string, string[]>, depth = DEPTH): ExploreSpec<W> {
         [...links].map(([g, l]) => `${g}>${l.host}`).join(","),
         w.pilot.room ? "in" : "out",
         w.bob.net.room ? "bob" : "-",
+        w.bobLast ?? "-",
       ].join("|");
     },
     check: (w, action) => {
@@ -262,5 +272,21 @@ describe("V8 — two spacecraft docked in a room, through the real server", () =
     }
     console.log(`  ${[...causes.keys()].join(" · ") || "nothing seen"}`);
     expect([...causes.keys()].some((k) => k.startsWith("RDOCK-2:PRESENT "))).toBe(true);
+  });
+
+  test("witness RDOCK-5: Bob's undocking not heard — his link kept is seen; heard, nothing", async () => {
+    const w = await setup();
+    try {
+      page(() => w.ns.frame(1 / 60));
+      await ACTIONS.find((a) => a.id === "bob:dock")!.run(w);
+      expect(linksOf(w).get(w.bobSlot)?.host).toBe(mySlot(w));
+      // (his undocking said, the session deaf to it)
+      w.bobLast = "undock";
+      expect(dockViolations(w, "inject").map((x) => x.id)).toContain("RDOCK-5:LET-GO");
+      await ACTIONS.find((a) => a.id === "bob:undock")!.run(w);
+      expect(dockViolations(w, "bob:undock").map((x) => x.id)).toEqual([]);
+    } finally {
+      await teardown(w);
+    }
   });
 });

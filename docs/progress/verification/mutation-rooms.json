@@ -1,168 +1,107 @@
 {
  "domain": "rooms",
  "text": "the network room's rules: net/crewcmd.ts CrewGate.pass and CrewInbox.pass (each id once, the pace), ui/netsession.ts frame's and letGoOfLeavers' pruning (the links, the follow, a craft held), controller/formation.ts formOff",
- "date": "2026-12-10T00:32:06.739Z",
- "commit": "69f2d5c02",
+ "date": "2026-12-12T00:04:56.441Z",
+ "commit": "ce9a46596",
  "dirty": true,
  "host": "MacBook-Pro-de-olivier",
- "mutants": 39,
- "killed": 17,
- "score": 0.4359,
+ "mutants": 48,
+ "killed": 34,
+ "score": 0.7083,
  "threshold": 0.9,
  "verify": [
+  "bun test tests/verify/room-explore.test.ts -t clock of our own",
   "bun test tests/verify/room-explore.test.ts -t every order of Ann",
   "bun test tests/verify/room-form-explore.test.ts -t the formation on Bob",
   "bun test tests/verify/room-dock-explore.test.ts -t the capture on Bob"
  ],
  "equivalent": [
   {
-   "id": "statement-removed:ui/netsession.ts:946:frame:for (const [g, l] of this.links) if (!th",
-   "file": "src/ui/netsession.ts",
-   "line": 946,
-   "why": "frame's pruning of the links of a player gone: letGoOfLeavers prunes them too when the room's members change (RDOCK-2's witness, both taken away, is seen)"
-  },
-  {
-   "id": "guard-disabled:ui/netsession.ts:946:frame:!there(g) || !there(l.host)",
-   "file": "src/ui/netsession.ts",
-   "line": 946,
-   "why": "frame's pruning of the links of a player gone: letGoOfLeavers prunes them too when the room's members change (RDOCK-2's witness, both taken away, is seen)"
-  },
-  {
-   "id": "statement-removed:ui/netsession.ts:946:frame:this.links.delete(g);",
-   "file": "src/ui/netsession.ts",
-   "line": 946,
-   "why": "frame's pruning of the links of a player gone: letGoOfLeavers prunes them too when the room's members change (RDOCK-2's witness, both taken away, is seen)"
-  },
-  {
-   "id": "guard-disabled:ui/netsession.ts:950:frame:ND && !there(Number(String(ND.id).slice(",
-   "file": "src/ui/netsession.ts",
-   "line": 950,
-   "why": "frame's letting go of a craft held to a player gone: letGoOfLeavers lets it go too (RDOCK-1's own run)"
-  },
-  {
-   "id": "statement-removed:ui/netsession.ts:950:frame:c.netUndock();",
-   "file": "src/ui/netsession.ts",
-   "line": 950,
-   "why": "frame's letting go of a craft held to a player gone: letGoOfLeavers lets it go too (RDOCK-1's own run)"
-  },
-  {
-   "id": "statement-removed:ui/netsession.ts:1844:letGoOfLeavers:for (const [g, l] of this.links) if (g =",
-   "file": "src/ui/netsession.ts",
-   "line": 1844,
-   "why": "letGoOfLeavers' pruning: frame prunes the links of a player gone on the next frame (RDOCK-2's witness, both away, is seen)"
-  },
-  {
-   "id": "guard-disabled:ui/netsession.ts:1844:letGoOfLeavers:g === slot || l.host === slot",
-   "file": "src/ui/netsession.ts",
-   "line": 1844,
-   "why": "letGoOfLeavers' pruning: frame prunes the links of a player gone on the next frame (RDOCK-2's witness, both away, is seen)"
-  },
-  {
-   "id": "statement-removed:ui/netsession.ts:1844:letGoOfLeavers:this.links.delete(g);",
-   "file": "src/ui/netsession.ts",
-   "line": 1844,
-   "why": "letGoOfLeavers' pruning: frame prunes the links of a player gone on the next frame (RDOCK-2's witness, both away, is seen)"
-  },
-  {
-   "id": "guard-disabled:ui/netsession.ts:1845:letGoOfLeavers:slot !== mine && this.d.camera.netDocked",
-   "file": "src/ui/netsession.ts",
-   "line": 1845,
-   "why": "letGoOfLeavers' letting go of the craft held: frame lets it go on the next frame"
-  },
-  {
-   "id": "statement-removed:ui/netsession.ts:1845:letGoOfLeavers:this.d.camera.netUndock();",
-   "file": "src/ui/netsession.ts",
-   "line": 1845,
-   "why": "letGoOfLeavers' letting go of the craft held: frame lets it go on the next frame"
+   "id": "statement-removed:net/crewcmd.ts:896:CrewGate.pass:this.tokens.set(from, b);",
+   "file": "src/net/crewcmd.ts",
+   "line": 896,
+   "why": "the refused bucket stored again: it came from the map (a sender's first bucket is full, 2·rate ≥ 1, never refused)"
   }
  ],
  "survivors": [
   {
-   "id": "statement-removed:net/crewcmd.ts:893:CrewGate.pass:b.n = Math.min(this.rate * 2, b.n + ((no",
-   "file": "src/net/crewcmd.ts",
-   "line": 893,
-   "op": "statement-removed",
-   "before": "b.n = Math.min(this.rate * 2, b.n + ((now - b.t) / 1000) * this.rate);",
-   "after": ";"
-  },
-  {
-   "id": "statement-removed:net/crewcmd.ts:894:CrewGate.pass:b.t = now;",
-   "file": "src/net/crewcmd.ts",
-   "line": 894,
-   "op": "statement-removed",
-   "before": "b.t = now;",
-   "after": ";"
-  },
-  {
-   "id": "guard-disabled:net/crewcmd.ts:895:CrewGate.pass:b.n < 1",
-   "file": "src/net/crewcmd.ts",
-   "line": 895,
-   "op": "guard-disabled",
-   "before": "b.n < 1",
-   "after": "false"
-  },
-  {
-   "id": "statement-removed:net/crewcmd.ts:896:CrewGate.pass:this.tokens.set(from, b);",
-   "file": "src/net/crewcmd.ts",
-   "line": 896,
-   "op": "statement-removed",
-   "before": "this.tokens.set(from, b);",
-   "after": ";"
-  },
-  {
-   "id": "statement-removed:net/crewcmd.ts:899:CrewGate.pass:b.n -= 1;",
-   "file": "src/net/crewcmd.ts",
-   "line": 899,
-   "op": "statement-removed",
-   "before": "b.n -= 1;",
-   "after": ";"
-  },
-  {
-   "id": "statement-removed:net/crewcmd.ts:900:CrewGate.pass:this.tokens.set(from, b);",
-   "file": "src/net/crewcmd.ts",
-   "line": 900,
-   "op": "statement-removed",
-   "before": "this.tokens.set(from, b);",
-   "after": ";"
-  },
-  {
-   "id": "guard-disabled:net/crewcmd.ts:902:CrewGate.pass:ids.length > 64",
-   "file": "src/net/crewcmd.ts",
-   "line": 902,
-   "op": "guard-disabled",
-   "before": "ids.length > 64",
-   "after": "false"
-  },
-  {
-   "id": "statement-removed:net/crewcmd.ts:902:CrewGate.pass:ids.shift();",
-   "file": "src/net/crewcmd.ts",
-   "line": 902,
-   "op": "statement-removed",
-   "before": "ids.shift();",
-   "after": ";"
-  },
-  {
-   "id": "statement-removed:net/crewcmd.ts:924:CrewInbox.pass:b.n = Math.min(this.burst, b.n + ((now -",
-   "file": "src/net/crewcmd.ts",
-   "line": 924,
-   "op": "statement-removed",
-   "before": "b.n = Math.min(this.burst, b.n + ((now - b.t) / 1000) * this.rate);",
-   "after": ";"
-  },
-  {
-   "id": "guard-disabled:ui/netsession.ts:728:frame:e.kind === \"undock\"",
+   "id": "statement-removed:ui/netsession.ts:963:frame:for (const [g, l] of this.links) if (!th",
    "file": "src/ui/netsession.ts",
-   "line": 728,
+   "line": 963,
+   "op": "statement-removed",
+   "before": "for (const [g, l] of this.links) if (!there(g) || !there(l.host)) this.links.delete(g);",
+   "after": ";"
+  },
+  {
+   "id": "guard-disabled:ui/netsession.ts:963:frame:!there(g) || !there(l.host)",
+   "file": "src/ui/netsession.ts",
+   "line": 963,
    "op": "guard-disabled",
-   "before": "e.kind === \"undock\"",
+   "before": "!there(g) || !there(l.host)",
    "after": "false"
   },
   {
-   "id": "statement-removed:ui/netsession.ts:730:frame:this.links.delete(from);",
+   "id": "statement-removed:ui/netsession.ts:963:frame:this.links.delete(g);",
    "file": "src/ui/netsession.ts",
-   "line": 730,
+   "line": 963,
    "op": "statement-removed",
-   "before": "this.links.delete(from);",
+   "before": "this.links.delete(g);",
+   "after": ";"
+  },
+  {
+   "id": "guard-disabled:ui/netsession.ts:967:frame:ND && !there(Number(String(ND.id).slice(",
+   "file": "src/ui/netsession.ts",
+   "line": 967,
+   "op": "guard-disabled",
+   "before": "ND && !there(Number(String(ND.id).slice(4)))",
+   "after": "false"
+  },
+  {
+   "id": "statement-removed:ui/netsession.ts:967:frame:c.netUndock();",
+   "file": "src/ui/netsession.ts",
+   "line": 967,
+   "op": "statement-removed",
+   "before": "c.netUndock();",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:ui/netsession.ts:1885:letGoOfLeavers:for (const [g, l] of this.links) if (g =",
+   "file": "src/ui/netsession.ts",
+   "line": 1885,
+   "op": "statement-removed",
+   "before": "for (const [g, l] of this.links) if (g === slot || l.host === slot) this.links.delete(g);",
+   "after": ";"
+  },
+  {
+   "id": "guard-disabled:ui/netsession.ts:1885:letGoOfLeavers:g === slot || l.host === slot",
+   "file": "src/ui/netsession.ts",
+   "line": 1885,
+   "op": "guard-disabled",
+   "before": "g === slot || l.host === slot",
+   "after": "false"
+  },
+  {
+   "id": "statement-removed:ui/netsession.ts:1885:letGoOfLeavers:this.links.delete(g);",
+   "file": "src/ui/netsession.ts",
+   "line": 1885,
+   "op": "statement-removed",
+   "before": "this.links.delete(g);",
+   "after": ";"
+  },
+  {
+   "id": "guard-disabled:ui/netsession.ts:1886:letGoOfLeavers:slot !== mine && this.d.camera.netDocked",
+   "file": "src/ui/netsession.ts",
+   "line": 1886,
+   "op": "guard-disabled",
+   "before": "slot !== mine && this.d.camera.netDocked?.id === `net:${slot}`",
+   "after": "false"
+  },
+  {
+   "id": "statement-removed:ui/netsession.ts:1886:letGoOfLeavers:this.d.camera.netUndock();",
+   "file": "src/ui/netsession.ts",
+   "line": 1886,
+   "op": "statement-removed",
+   "before": "this.d.camera.netUndock();",
    "after": ";"
   },
   {
@@ -172,38 +111,6 @@
    "op": "guard-disabled",
    "before": "!this.form",
    "after": "false"
-  },
-  {
-   "id": "guard-disabled:controller/formation.ts:143:formOff:this.form.braked",
-   "file": "src/controller/formation.ts",
-   "line": 143,
-   "op": "guard-disabled",
-   "before": "this.form.braked",
-   "after": "false"
-  },
-  {
-   "id": "statement-removed:controller/formation.ts:143:formOff:this.airBrake = 0;",
-   "file": "src/controller/formation.ts",
-   "line": 143,
-   "op": "statement-removed",
-   "before": "this.airBrake = 0;",
-   "after": ";"
-  },
-  {
-   "id": "statement-removed:controller/formation.ts:146:formOff:m.form = undefined;",
-   "file": "src/controller/formation.ts",
-   "line": 146,
-   "op": "statement-removed",
-   "before": "m.form = undefined;",
-   "after": ";"
-  },
-  {
-   "id": "statement-removed:controller/formation.ts:147:formOff:m.formDist = undefined;",
-   "file": "src/controller/formation.ts",
-   "line": 147,
-   "op": "statement-removed",
-   "before": "m.formDist = undefined;",
-   "after": ";"
   },
   {
    "id": "statement-removed:controller/formation.ts:149:formOff:m.ab = false;",
@@ -228,30 +135,6 @@
    "op": "statement-removed",
    "before": "m.alt = Math.round(f.h / 10) * 10;",
    "after": ";"
-  },
-  {
-   "id": "guard-disabled:controller/formation.ts:152:formOff:f && m.spd !== null",
-   "file": "src/controller/formation.ts",
-   "line": 152,
-   "op": "guard-disabled",
-   "before": "f && m.spd !== null",
-   "after": "false"
-  },
-  {
-   "id": "statement-removed:controller/formation.ts:152:formOff:m.spd = Math.round(f.V);",
-   "file": "src/controller/formation.ts",
-   "line": 152,
-   "op": "statement-removed",
-   "before": "m.spd = Math.round(f.V);",
-   "after": ";"
-  },
-  {
-   "id": "guard-disabled:controller/formation.ts:153:formOff:why",
-   "file": "src/controller/formation.ts",
-   "line": 153,
-   "op": "guard-disabled",
-   "before": "why",
-   "after": "false"
   }
  ]
 }
