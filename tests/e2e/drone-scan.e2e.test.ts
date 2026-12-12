@@ -459,6 +459,11 @@ test.skipIf(!E2E)(
         type Row = { id: string; name: string; pose: { vfov: number } | null; picture: boolean };
         const rows = await app.js<Row[]>("__bh.gis.photos.list()");
         check(rows.length === pkg.manifest.photos.length, `its ${pkg.manifest.photos.length} photos listed (${rows.length})`);
+        // (the package's tracks hidden while the photos are compared: the photo is against the scan, not against the flights'
+        // lines drawn across it — 12 Dec 2026, a package of two flights round one house: its tracks over every view, 0.03–0.10)
+        const tracks = await app.js<string[]>("__bh.gis.track.list().map((r) => r.id)");
+        await app.js(`(${JSON.stringify(tracks)}.forEach((id) => __bh.gis.show(id, false)), __bh.touch(), 1)`);
+        console.log(`  (its ${tracks.length} track(s) hidden for the photos)`);
         for (const [i, row] of rows.entries()) {
           const tag = `photo ${i + 1}`;
           const M = pkg.manifest.photos.find((p) => p.name === row.name);
@@ -518,6 +523,7 @@ test.skipIf(!E2E)(
           check(deg < limit, `${tag}: within ${limit.toFixed(2)}° of it (${deg.toFixed(2)}°)`);
           await app.js("__bh.gis.photos.close()");
         }
+        await app.js(`(${JSON.stringify(tracks)}.forEach((id) => __bh.gis.show(id, true)), __bh.touch(), 1)`);
         // (the negative witness on the real data: each photo against the views under the other photos — the same place, other
         // poses: more than 5 m away or their axes 15° apart; two shots of one descent, 3.6 m apart on one axis, are one view —:
         // less alike than against its own)
