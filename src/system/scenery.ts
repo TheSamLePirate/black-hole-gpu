@@ -848,6 +848,7 @@ export class EarthScenery {
       /** (G4-3D) the street lamps and the wind turbines left out under the GIS objects */
       lampsMasked: d?.lampsMasked ?? 0,
       turbinesMasked: d?.turbinesMasked ?? 0,
+      treesMasked: d?.treesMasked ?? 0,
       /** (PLAN-J8 J8-8b lot 2) the forest's prepared cells read, missing, the cases they covered (null: not asked) */
       forestPrepared: d?.forestPrepared ?? null,
       /** (PLAN-J8 VB4) the parked cars drawn */

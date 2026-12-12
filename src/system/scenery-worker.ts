@@ -981,10 +981,18 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
   let cutBuildings = 0,
     keptReachM = 0;
   let meshLeft = 0;
-  /** (G4-3D) the street lamps and the wind turbines left out under the GIS objects (q.masks) */
+  /** (G4-3D) the street lamps, the wind turbines and the trees left out under the GIS objects (q.masks) */
   let lampsMasked = 0,
-    turbinesMasked = 0;
+    turbinesMasked = 0,
+    treesMasked = 0;
   const objectMasks = q.masks?.length ? masksOf(q.masks) : [];
+  // (PLAN-DRONE-AAA D4, 12 Dec 2026: a drone scan holds its own trees — the game's grown in its footprint stood in it, before the
+  //  eye at its foot; an imported model's footprint likewise. Counted once a tree candidate, both paths of the forest)
+  const treeMasked = (lat: number, lon: number) => {
+    if (!objectMasks.length || !maskedAt(lat, lon, objectMasks)) return false;
+    treesMasked++;
+    return true;
+  };
   const trim = () => {
     choices.sort((a, b) => a.d - b.d);
     if (choices.length <= limit) return;
@@ -2340,12 +2348,12 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
     },
     // (the point in the scene's metres made once for both indexes — it was made twice a cell)
     excluded: (lat, lon) => {
-      if (excluded(lat, lon)) return true;
+      if (excluded(lat, lon) || treeMasked(lat, lon)) return true;
       const p = localPoint(frame, lat, lon, 0);
       return networkExcludedAt(p, lat, lon) || housedAt(p);
     },
     canopy: isSurveyLand(land) ? (lat, lon, r) => land.canopyNear(lat, lon, r) : undefined,
-    ...(prepared ? { prepared, excludedLive: excluded } : {}),
+    ...(prepared ? { prepared, excludedLive: (lat: number, lon: number) => excluded(lat, lon) || treeMasked(lat, lon) } : {}),
     ground: height,
     groundNow: heightNow,
     sea,
@@ -3088,6 +3096,7 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
     meshLeft,
     lampsMasked,
     turbinesMasked,
+    treesMasked,
     forestPrepared: prepared
       ? { cells: prepared.cells, missing: prepared.missing, noCanopy: prepared.noCanopy, cases: prepared.cases, bdtopoSkipped }
       : null,

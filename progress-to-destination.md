@@ -138,6 +138,23 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2026-12-13 00:20 UTC — Les arbres du jeu retirés sous un scan de drone ; l'e2e drone-scan sur un vrai scan recalé
+
+**Contribution** (§7 : une responsabilité commune, les masques des objets SIG, lue par un lecteur de plus — la forêt).
+- Le décor ne fait plus pousser ses arbres dans l'emprise d'un objet SIG posé au sol : un scan de drone porte ses propres arbres.
+- `scenery-worker.ts` : les candidats de `growForest` et de l'assemblage des cellules préparées refusés sous `q.masks`, comptés
+  `treesMasked` (`earthScenery.stats()`, `gis.state().models.masked.trees`). Aucune passe, aucun pipeline nouveaux.
+- L'e2e `drone-scan` : témoin positif (48 arbres retirés sous un vrai scan) et négatif (0 une fois le scan caché) ; les traces et
+  les cônes des photos du paquet cachés pendant les comparaisons ; une carte du bruit dans le temps (`6-bruit.png`) ; trois attentes
+  de stabilité ; un plancher d'emprise de 15 % pour un vrai scan recalé (24 % mesurés, il ressemble à l'orthophoto).
+
+**Preuve.** Observé par e2e (M1 Max, sans fenêtre, 12 déc., quatre runs) : les 12 photos à 0,16–0,27 de corrélation, à 0,00° ; les
+arbres retirés puis rendus. **Échec restant, consigné** (PROBLEMES-A-REGLER) : le pied du scan 3,9–4,2 pour un seuil de 4, le bruit
+sur le feuillage du scan lui-même (les leviers d'ombre n'en retirent que 0,4–0,5). Coût du masquage des arbres non mesuré.
+`check:impact` : aucun explorateur touché. Les runs tournaient pendant un calcul ODM à 600 % de CPU sur la même machine.
+
+**Suite.** Le scintillement des objets SIG de près (composition temporelle des appareils) ; le coût du scan, 10–15 ms ici sous charge.
+
 ### 2026-12-12 00:08 UTC — Les salons mieux prouvés : le débit des ordres sur une horloge à nous, le désamarrage, la formation lâchée
 
 **Contribution.** Suite de l'analyse critique du 10 déc. (§ « fermer les trois trous du banc ») : le domaine `rooms` passe de

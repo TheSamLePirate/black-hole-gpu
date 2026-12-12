@@ -3,7 +3,21 @@
 Problèmes constatés, pas encore réglés. Chaque entrée : la date (UTC), ce qui est mesuré ou observé et sa source, la cause
 connue ou supposée, la piste. Une entrée réglée est barrée avec le commit qui la règle, pas effacée.
 
-## ~~Test des tiroirs Pause suspendu temporairement pour débloquer la CI (6 décembre 2026)~~ *(réglé le 6 décembre 2026 — test réactivé avec les 5 modes incluant `mode-airport`)*
+## Un scan de drone vu de près scintille sur son feuillage, image fixe (relevé le 12 décembre 2026, e2e `drone-scan`, ce Mac)
+
+**Mesuré** (M1 Max, sans fenêtre ; un vrai scan d'ODM recalé sur le LiDAR HD, 81 596 triangles à son niveau dessiné, l'œil 1,7 m au
+sol à 25 m de son pied, 60 images tenues ; `remote-results/drone-scan/6-bruit.png` : l'écart type de chaque pixel dans le temps) : la
+bande du pied 3,90 à 4,17 (luminance sur 8 bits), le mur au-dessus 1,17 à 1,32, le sol du jeu à côté presque immobile. Le bruit est
+sur un arbre du scan lui-même, tout proche de l'œil : son feuillage texturé, ses bords. Leviers coupés tour à tour sur le même run :
+`ship.gisSceneShadow` 4,08 → 3,67 ; `ship.gisCast` 4,08 → 3,58 — les ombres n'en sont qu'une petite part.
+
+**Cause supposée** (non vérifiée) : la composition des appareils dans le temporel (`CRAFT_ALPHA`, poids de la frame ≥ 0,5, la passe
+de l'appareil sans gigue sur une scène qui en a) ou l'échantillonnage de la texture compressée de près.
+
+**Piste** : refaire la mesure avec le temporel coupé, puis `ship.debugSkip` ; regarder si les objets SIG non traversés (le scan est
+opaque) gagneraient à la gigue de la scène et à son historique entier. L'e2e `drone-scan` garde son seuil (4) et échoue sur ce scan :
+il dit ce défaut, il ne le cache pas.
+ suspendu temporairement pour débloquer la CI (6 décembre 2026)~~ *(réglé le 6 décembre 2026 — test réactivé avec les 5 modes incluant `mode-airport`)*
 
 À la demande explicite de Sam, un bloc de `tests/pause-menu.test.ts` est ignoré (`test.skip`) : sa liste attendue
 de quatre modes n'inclut pas `mode-airport`, déjà présent dans le menu. Échec local et CI de `4bf20b50f`.

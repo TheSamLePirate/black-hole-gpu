@@ -613,7 +613,7 @@ export interface SceneryRequest {
    *  footprints kept for the trees, as the cap's cut ones; counted `meshLeft`); Overture's and OSM's kept */
   meshCells?: boolean;
   /** (PLAN-GIS-VIEWER-AAA G4-3D) the outlines ([lon, lat]) of the GIS objects standing on the ground (building-masks.ts): the street
-   *  lamps under them left out (counted `lampsMasked`) */
+   *  lamps, wind turbines and trees under them left out (counted `lampsMasked`, `turbinesMasked`, `treesMasked`) */
   masks?: [number, number][][];
   /** PLAN-J8 J8-8b lot (2): the forest assembled from its prepared cells where they are (kerr-forest-v1 — forest-assembly.ts) */
   forestPrepared?: boolean;
@@ -659,6 +659,8 @@ export interface SceneryReply {
   lampsMasked?: number;
   /** (G4-3D) the wind turbines left out under the GIS objects (the request's `masks`) */
   turbinesMasked?: number;
+  /** (PLAN-DRONE-AAA D4) the forest's tree candidates left out under the GIS objects (the request's `masks`): a scan holds its own */
+  treesMasked?: number;
   keptReachM?: number;
   clearedTrees?: number;
   cutHousesMs?: number;

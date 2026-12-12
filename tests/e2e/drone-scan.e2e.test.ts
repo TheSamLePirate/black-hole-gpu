@@ -5,7 +5,7 @@ import { unzip } from "../../src/gis/zip";
 import { axisOf, enuOf, photoRange, scanMesh } from "./lib/scan-ray";
 import { App, E2E, stopServer } from "./lib/app";
 import { alignGrids, type Grid, gridOf } from "./lib/photo-align";
-import { type Pixels, readPng } from "./lib/png";
+import { type Pixels, readPng, writePng } from "./lib/png";
 
 // contract — A drone's scan in the GIS (docs/PLAN-DRONE-AAA.md D4): a kerr-drone package's scan — by default the workshop's synthetic
 // one (tests/fixtures/drone/eiffel-scan.kmz: the BD TOPO's building 337 m east of the Eiffel Tower rebuilt as a scanned mesh, its
@@ -139,7 +139,10 @@ test.skipIf(!E2E)(
         && r.tracerSettled && !r.compilesPending && !(r.compilingNow ?? []).length && !r.hdLoadingName; })()`;
     const allIn = async (what: string) => {
       let ok = false;
-      for (let k = 0; k < 2; k++) {
+      // (three settled waits: the scan is made once its ground is in, and its footprint's masks then make the scenery again — its
+      //  trees and buildings out —: a ready scene 3 s later rebuilding is that, not a stall; 12 Dec 2026, a real scan: ready, then
+      //  « scenery forest … pack » again at 109–123 s, twice in four runs)
+      for (let k = 0; k < 3; k++) {
         ok = await app.waitProgress(READY, what, { stallMs: 60_000, maxMs: 300_000 }).then(
           () => true,
           (e) => (console.log(`  (not in: ${String(e).slice(0, 400)})`), false),
@@ -176,7 +179,7 @@ test.skipIf(!E2E)(
       );
       await allIn(what);
     };
-    type Models = { made: number; failed: number; drawn: number; masks: number; masked: { near: number; far: number } };
+    type Models = { made: number; failed: number; drawn: number; masks: number; masked: { near: number; far: number; trees?: number } };
     // (its places — `placed` — left out: a real scan's place is never printed)
     const models = () => app.js<Models | null>("(__bh.touch(), (({ placed, ...m }) => m)(__bh.gis.state().models ?? { placed: null }))");
     const waitModels = async (ok: (m: Models | null) => boolean, what: string, maxS = 60) => {
@@ -301,8 +304,11 @@ test.skipIf(!E2E)(
       );
       check(inN > 300, `its footprint large on the screen (${inN} samples)`);
       // (a real scan's footprint is what stands, grown by a metre; its ground band trimmed — the game's own ground shows there —, its
-      // trees over the orthophoto's: half of it changed, measured 49.7 % on a real one, 10 Dec 2026. The synthetic one is a roof.)
-      const inFloor = synthetic ? 0.5 : 0.25;
+      // trees over the orthophoto's: half of it changed, measured 49.7 % on a real one, 10 Dec 2026. The synthetic one is a roof.
+      // A real scan recalé on the LiDAR HD sits on the game's ground and looks like its orthophoto: fewer pixels change — the same
+      // house, 12 Dec 2026: 30.3–32.3 % before its recalage, 23.6–24.1 % after; outside 0.06–0.10 % (the floor: 15 %, a hundred
+      // times what changes outside))
+      const inFloor = synthetic ? 0.5 : 0.15;
       check(
         inD / Math.max(1, inN) > inFloor,
         `the scan drawn over its footprint (${((100 * inD) / Math.max(1, inN)).toFixed(1)} % changed, > ${100 * inFloor} %)`,
@@ -341,15 +347,25 @@ test.skipIf(!E2E)(
       check(!!shown && shown.masks >= outer.length, `its footprint's ${outer.length} piece(s) as masks (${shown?.masks})`);
       if (synthetic) check(!!shown && shown.masked.near >= 1, `the game's building under it left out (${shown?.masked.near} near)`);
       else console.log(`  (a real scan: ${shown?.masked.near} of the game's near buildings left out under it — said, not judged)`);
+      // (12 Dec 2026: the game's trees under it too — a real scan holds its own: the scene made again with the masks, ~30 s; the
+      //  synthetic one stands in a Paris street, no forest under it: said)
+      const treesIn = synthetic ? shown : await waitModels((m) => !!m && (m.masked.trees ?? 0) >= 1, "its trees left out", 60);
+      if (synthetic) console.log(`  (the synthetic scan: ${shown?.masked.trees ?? 0} of the game's trees under it)`);
+      else check(!!treesIn && (treesIn.masked.trees ?? 0) >= 1, `the game's trees under it left out (${treesIn?.masked.trees})`);
       await showScan(false);
-      const hidden = await waitModels((m) => !!m && m.masked.near === 0 && m.masked.far === 0, "hidden", 30);
+      const hidden = await waitModels((m) => !!m && m.masked.near === 0 && m.masked.far === 0 && (m.masked.trees ?? 0) === 0, "hidden", 60);
       check(!!hidden && hidden.masked.near === 0, `hidden, the game's buildings back (${JSON.stringify(hidden?.masked)})`);
+      check(!!hidden && (hidden.masked.trees ?? 0) === 0, `hidden, the game's trees back (${hidden?.masked.trees ?? 0})`);
       await showScan(true);
       await waitModels((m) => !!m && m.drawn >= 1, "shown again", 30);
       await app.stepDone("masquage", problems.length === 0);
 
       // ---------------------------------------------------------------- 6
       await app.step("6 · son pied");
+      // (the package's tracks and its photos' frusta hidden here too: thin lines drawn across the foot's band, jittered each frame,
+      // moved its pixels — 12 Dec 2026, two flights round one house: 5.89 under a game's tree, 4.07 with the lines, the wall 1.6–2.2)
+      const footTracks = await app.js<string[]>("[...__bh.gis.track.list().map((r) => r.id), ...__bh.gis.photos.list().map((r) => r.id)]");
+      await app.js(`(${JSON.stringify(footTracks)}.forEach((id) => __bh.gis.show(id, false)), __bh.touch(), 1)`);
       // (a grazing view of its south side's foot — 1.7 m up, 25 m off —, held: 60 frames, each pixel's spread in time; its foot's band
       // against its wall's above it)
       const footN = box.n0,
@@ -365,11 +381,16 @@ test.skipIf(!E2E)(
         return project(C6, ecef(p.lat, p.lon, S.origin.h + 3));
       })()!;
       await freezeShot(`${OUT}/6-pied.png`);
-      const frames: Pixels[] = [];
-      for (let k = 0; k < 60; k++) {
-        await app.snap(`${OUT}/6-f.png`);
-        frames.push(await png(`${OUT}/6-f.png`));
-      }
+      let frames: Pixels[] = [];
+      const hold = async () => {
+        const out: Pixels[] = [];
+        for (let k = 0; k < 60; k++) {
+          await app.snap(`${OUT}/6-f.png`);
+          out.push(await png(`${OUT}/6-f.png`));
+        }
+        return out;
+      };
+      frames = await hold();
       const s6 = frames[0]!.width / C6.iw;
       const band = (yc: number) => {
         let sum = 0,
@@ -388,11 +409,64 @@ test.skipIf(!E2E)(
       };
       const foot = band(Math.round(p0.y)),
         wall = band(Math.round(p3.y));
+      // (where it moves: each pixel's spread in time ×16 as grey, the two bands' boxes in red (foot) and green (wall) — 6-bruit.png)
+      {
+        const F0 = frames[0]!,
+          W = F0.width,
+          H = F0.height;
+        const rgb = new Uint8Array(W * H * 3);
+        for (let y = 0; y + 1 < H; y += 2)
+          for (let x = 0; x + 1 < W; x += 2) {
+            const v = frames.map((fr) => {
+              const c = px(fr, x, y);
+              return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+            });
+            const m = v.reduce((a, b) => a + b, 0) / v.length;
+            const sd = Math.min(255, 16 * Math.sqrt(v.reduce((a, b) => a + (b - m) ** 2, 0) / v.length));
+            for (const [dx, dy] of [
+              [0, 0],
+              [1, 0],
+              [0, 1],
+              [1, 1],
+            ] as const)
+              rgb.set([sd, sd, sd], ((y + dy) * W + x + dx) * 3);
+          }
+        const box = (yc: number, col: [number, number, number]) => {
+          const x0 = Math.round((p0.x - 120) * s6),
+            x1 = Math.round((p0.x + 120) * s6),
+            y0 = Math.round((yc - 6) * s6),
+            y1 = Math.round((yc + 6) * s6);
+          for (let x = Math.max(0, x0); x <= Math.min(W - 1, x1); x++)
+            for (const y of [y0, y1]) if (y >= 0 && y < H) rgb.set(col, (y * W + x) * 3);
+          for (let y = Math.max(0, y0); y <= Math.min(H - 1, y1); y++)
+            for (const x of [x0, x1]) if (x >= 0 && x < W) rgb.set(col, (y * W + x) * 3);
+        };
+        box(Math.round(p0.y), [255, 0, 0]);
+        box(Math.round(p3.y), [0, 255, 0]);
+        await Bun.write(`${OUT}/6-bruit.png`, writePng(W, H, rgb));
+      }
       console.log(
         `  over 60 frames held: its foot's band ${foot.toFixed(2)}, its wall 3 m up ${wall.toFixed(2)} (mean spread in time, 8-bit luminance)`,
       );
+      // (where the foot's band moves, the GIS objects' shadow levers off in turn, said not judged — 12 Dec 2026: on a real scan
+      //  the band crossed the scan's own tree, its lit leaves moving frame to frame, the game's ground beside them still)
+      if (!synthetic && (foot >= 4 || foot >= 2 * wall + 1)) {
+        const keep = frames;
+        for (const [lever, label] of [
+          ["gisSceneShadow", "without the scene's shadow on it"],
+          ["gisCast", "without its own shadows"],
+        ] as const) {
+          await app.js(`(__bh.renderer.ship.${lever} = false, __bh.touch(), 1)`);
+          await Bun.sleep(1500);
+          frames = await hold();
+          console.log(`  (${label}: its foot's band ${band(Math.round(p0.y)).toFixed(2)}, its wall ${band(Math.round(p3.y)).toFixed(2)})`);
+          await app.js(`(__bh.renderer.ship.${lever} = true, __bh.touch(), 1)`);
+        }
+        frames = keep;
+      }
       check(foot < 4, `its foot steady in time (${foot.toFixed(2)} < 4)`);
       check(foot < 2 * wall + 1, `its foot no noisier than its wall (${foot.toFixed(2)} vs ${wall.toFixed(2)})`);
+      await app.js(`(${JSON.stringify(footTracks)}.forEach((id) => __bh.gis.show(id, true)), __bh.touch(), 1)`);
       await app.stepDone("pied", problems.length === 0);
 
       // ---------------------------------------------------------------- 7
@@ -559,5 +633,5 @@ test.skipIf(!E2E)(
     }
     expect(problems).toEqual([]);
   },
-  1_200_000,
+  1_800_000,
 );

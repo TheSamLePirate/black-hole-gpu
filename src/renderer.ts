@@ -11996,6 +11996,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       farLamps: this.streetFar?.maskedCount() ?? 0,
       nearLamps: this.earthScenery.stats().lampsMasked,
       turbines: this.earthScenery.stats().turbinesMasked,
+      trees: this.earthScenery.stats().treesMasked,
     };
   }
   /** on by default since Sam's decision of 17 Nov 2026 (J8-A flown strict with them); the page's hash `nearCells=0`: off from the start
