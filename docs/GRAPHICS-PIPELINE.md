@@ -1615,8 +1615,16 @@ locale depuis l'orbite. Aucune nouvelle clé de compilation par profil.
 C7 prend de 16 à 24 intervalles en Performance, 24 à 32 en Équilibré et 40 en Ultra et Cinématique.
 Les bandes de huit lignes sont actualisées en huit images dans les deux premiers profils et en quatre dans les
 autres, sauf déplacement du repère, changement de régime ou de météo. Le réglage de mesure `csmEvery=1` force
-la carte entière. Le centre de C7 reste ancré avec toute sa base solaire tant que le décalage reste inférieur à huit
-texels (environ 1,67 km) et que les contrôles d'orientation passent. Le vent est comparé entre images modulo
+la carte entière. En vol, C7 conserve la base et la profondeur solaires et déplace son centre dans le plan
+de la lumière par pas de huit texels, alignés sur les groupes de calcul. La texture 384² fonctionne en tampon circulaire sur ses deux axes. Les bandes
+entrantes sont calculées immédiatement, les autres gardent leur calendrier en coordonnées physiques.
+`TABLE_CSM[2].w` contient les offsets x + 4096 y, entiers exacts en f32. Le lecteur commun
+`system/cloud-shadow.ts` borne les quatre voisins dans la carte avant de les adresser dans le tampon. Les deux extrémités de chaque axe sont calculées une seule fois puis combinées pour les quatre lectures.
+Aucune nouvelle texture. Un saut de 20 km, une rupture de météo ou une rotation solaire excessive impose
+le calcul complet. En Équilibré et Performance, le seuil angulaire vise un quart de texel à 40 km ou à
+la portée oblique jusqu'à 13 km si elle est supérieure, avec le seuil historique de 0,00035 rad comme plancher.
+Ultra et Cinématique conservent ce dernier seuil. C7 mutualise la distance et la pondération météo
+de ses couches. Le vent est comparé entre images modulo
 204 800 m. Au-delà de 12 m par image, le bit 1024 invalide C7 et C8 et force une marche complète sans historique.
 Sur huit images ordinaires la dérive cumulée est alors au plus de 96 m, sous un demi-texel de C7.
 Lorsque la météo locale remplace entièrement la carte, C7 saute la densité mondiale. La signature commune de C7
@@ -1953,6 +1961,35 @@ passes de **calcul** s'attribuent par horodatage ; une passe de rendu se mesure 
 
 ### 8.4 Coûts de référence publiés (passes de calcul)
 
+**13 décembre 2026, base 19d4eeb8e, carte solaire mobile.** En vol continu, le plafond du gain
+sur C7 seule était son coût initial, médianes de 0,57 / 0,51 ms sur Max et 3,39 / 2,79 ms sur mini
+(Équilibré / Performance, rapports 133113 / 143101). Sur Max, priorité à la stabilité.
+Même sonde `FORM_FLIGHT=live` et résolutions que ci-dessous. Le lot 6 modifie la tolérance solaire,
+la densité partagée et le sommet de la supercellule. Le lot 7 ajoute le défilement. Chaque couple donne
+Équilibré puis Performance. Un pic est le maximum des relevés disponibles, le profilage saute des images.
+
+| Machine et rapport | C7 max (ms) | C7+C8+C11+C12 médiane (ms) | Complétions GPU/s |
+|---|---:|---:|---:|
+| mini [144102](progress/nuages-volumetriques/mini-scroll-6.json) | 27,79 / 6,99 | 13,08 / 8,81 | 15,6 / 16,7 |
+| mini [144536](progress/nuages-volumetriques/mini-scroll-7.json) | 6,00 / 5,84 | 13,48 / 9,19 | 15,8 / 17,0 |
+| M1 Max [134121](progress/nuages-volumetriques/m1-scroll-6.json) | 1,65 / 1,44 | 5,76 / 3,70 | 26,5 / 26,1 |
+| M1 Max [134531](progress/nuages-volumetriques/m1-scroll-7.json) | 2,00 / 1,42 | 9,15 / 5,95 | 16,1 / 17,4 |
+| M1 Max [135236](progress/nuages-volumetriques/m1-scroll-8.json) reprise à chaud du lot 7 | 1,8 / 1,67 | 9,03 / 6,76 | 16,6 / 17,0 |
+| M1 Max [135446](progress/nuages-volumetriques/m1-scroll-9.json) témoin 19d4eeb8e | 1,46 / 2,61 | 8,27 / 5,43 | 17,7 / 18,9 |
+| M1 Max [181749](progress/nuages-volumetriques/m1-scroll-10.json) lot 10 | 2,89 / 1,77 | 6,75 / 4,33 | 22,9 / 23,0 |
+| mini [191756](progress/nuages-volumetriques/mini-scroll-10.json) lot 10 | 5,60 / 4,52 | 11,45 / 7,01 | 16,2 / 17,7 |
+
+Le témoin 135446 a repris les deux sources de shaders du commit 19d4eeb8e avec le même pilote de vol et la
+même interface. Le lot 10 aligne le défilement sur les groupes de travail et partage les coordonnées des quatre
+lectures filtrées. Essais espacés de plusieurs heures, sans contrôle thermique ni alternance ABBA. Ils décrivent
+ces trajets, sans isoler le coût de chaque modification.
+
+Sur Max, le rapport 134531 comprend une attente de compilation météo encore active à 174 s
+(`shadeWaterOpen`, après la première image). Typage simultané pendant la compilation, inventaire de tailles
+pendant le vol. L'écart entre les deux séries ne peut pas être imputé au seul changement de carte.
+Sur mini le pic échantillonné baisse en Équilibré mais le coût médian des quatre passes augmente dans les
+deux profils. Ces essais ne bornent pas les rafraîchissements complets au changement de soleil ou de météo.
+
 **13 déc. 2026, nuages en vol, cloud-forms, d6f1072f4 puis lot vol**. Bornes du travail côté
 nuages en orage Équilibré sur le trajet initial, 9,34 ms sur M1 Max et 19,26 ms sur mini en médiane
 pour C7 + C8 + C11 + C12. Indicateur de coût des passes de calcul uniquement. Les temps de rendu sur Apple
@@ -2174,7 +2211,7 @@ Paris jusqu'à `earthSettled` » chronométré par étape.
 
 <!-- pipeline-inventory:begin (bun scripts/pipeline-inventory.ts --write) -->
 
-_Généré le 2026-12-13T13:29:59Z sur `d6f1072f4` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
+_Généré le 2026-12-13T18:18:39Z sur `19d4eeb8e` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
 
 **145 sites de création de pipeline** (98 rendu, 47 calcul, dont 74 asynchrones) et 53 `createShaderModule` dans 38 fichiers ; **54 programmes WGSL** (20 fichiers .wgsl, 34 chaînes dans le TypeScript) ; **72 libellés de passes** du profileur GPU (+ 13 sites à libellé dynamique).
 
@@ -2377,7 +2414,7 @@ _Généré le 2026-12-13T13:29:59Z sur `d6f1072f4` (arbre de travail). Ne pas é
 
 | source | lignes | points d'entrée |
 |---|---:|---|
-| `src/shaders/trace.wgsl` | 18791 | 18 entrées : cloudLightVolume, aerial, lut, main, shade, shadeMark, shadeLiteFinish, shadeWaterFinish, shadeLiteLight, shadeLite, skyFill, shadeWater, clouds, skyAmbient, cloudShadow, env, probe, shadeStars |
+| `src/shaders/trace.wgsl` | 18816 | 18 entrées : cloudLightVolume, aerial, lut, main, shade, shadeMark, shadeLiteFinish, shadeWaterFinish, shadeLiteLight, shadeLite, skyFill, shadeWater, clouds, skyAmbient, cloudShadow, env, probe, shadeStars |
 | `src/shaders/ship.wgsl` | 3111 | 40 entrées : envCopy, envDown, envGGX, envSH, ctlVs, depthVs, depthCutVs, depthCutFs, shadowCutVs, shadowCutFs, vs, mirrorVs, shadowVs, fs, hullDepthVs, hullDepthFs, ownMaskFs, plumeVs, plumeFs, glowVs, glowFs, distVs, distFs, sheathVs, sheathFs, trailVs, trailFs, lampVs, lampFs, compVs, compFs, fsCabin, fsCabinGlass, fsJetGlass, motionVs, motionCutVs, motionCutFs, motionFs, composeColor, composeSurface |
 | `src/shaders/post.wgsl` | 1422 | 18 entrées : gatherH, atrous, beamH, beamV, polgrid, resolve, down, downShip, dof, flareMeter, up, meter, stars, motionBlur, temporal, occlusion, cloudTemporal, taau |
 | `src/system/scenery-raster.ts:208` | 1212 | 31 entrées : cull, cullBoxes, clampBoxes, shadowVs, shadowFs, proxyVs, proxyFs, boxVs, boxFs, bridgeMarkFs, boxMarkVs, boxShadowVs, meshShadowVs, meshVs, meshFs, boxSolidVs, benchCull, benchQuadVs, benchVs, benchShadowVs, farCull, farVs, farQuadVs, farFs, farLampCull, farLampVs, farCarCull, farCarVs, nearCellVs, nearCellShadowVs, farShadowVs |
@@ -2579,20 +2616,20 @@ Leur coût n'apparaît que dans l'intervalle de complétion de la frame (ou d'un
 
 | profil | noyaux (lignes inlinées, en milliers) | total |
 |---|---|---:|
-| `earth-raster` | shade 27.3 · shadeMark 0.3 · shadeLite 8.1 · shadeLiteFinish 1.0 · shadeLiteLight 2.0 · shadeWater 5.7 · shadeWaterOpen 4.9 · shadeWaterFinish 1.2 · shadeStars 0.3 · discs 29.7 · clouds 3.7 · skyFill 0.7 · main 42.3 · env 58.7 · aerial 0.7 | 187k |
-| `earth-raster-wx` | shade 32.4 · shadeMark 0.3 · shadeLite 8.1 · shadeLiteFinish 1.0 · shadeLiteLight 2.0 · shadeWater 5.7 · shadeWaterOpen 4.9 · shadeWaterFinish 1.2 · shadeStars 0.3 · discs 29.7 · clouds 3.7 · skyFill 0.7 · main 45.2 · env 58.7 · aerial 0.7 | 195k |
-| `earth-trace` | main 66.4 · env 63.1 · aerial 0.6 | 130k |
-| `earth-photo` | main 68.2 | 68k |
-| `game-space` | main 54.3 · env 50.6 · aerial 0.6 | 106k |
-| `moon` | main 76.1 · env 50.6 · aerial 0.6 · shadeLite 25.8 | 153k |
-| `moons` | main 76.9 · env 50.6 · aerial 0.6 · shadeLite 26.0 | 154k |
-| `mars` | main 87.9 · env 50.6 · aerial 0.6 · shadeLite 37.9 | 177k |
-| `titan` | main 91.0 · env 50.6 · aerial 0.6 · shadeLite 43.0 | 185k |
-| `venus` | main 90.7 · env 50.6 · aerial 0.6 · shadeLite 43.6 | 186k |
-| `earth-only` | main 50.1 · env 43.9 · aerial 0.7 | 95k |
+| `earth-raster` | shade 27.3 · shadeMark 0.3 · shadeLite 8.1 · shadeLiteFinish 1.0 · shadeLiteLight 2.0 · shadeWater 5.8 · shadeWaterOpen 5.0 · shadeWaterFinish 1.2 · shadeStars 0.3 · discs 29.7 · clouds 3.8 · skyFill 0.7 · main 42.3 · env 58.8 · aerial 0.7 | 187k |
+| `earth-raster-wx` | shade 32.4 · shadeMark 0.3 · shadeLite 8.1 · shadeLiteFinish 1.0 · shadeLiteLight 2.0 · shadeWater 5.8 · shadeWaterOpen 5.0 · shadeWaterFinish 1.2 · shadeStars 0.3 · discs 29.7 · clouds 3.8 · skyFill 0.7 · main 45.3 · env 58.8 · aerial 0.7 | 195k |
+| `earth-trace` | main 66.5 · env 63.2 · aerial 0.6 | 130k |
+| `earth-photo` | main 68.3 | 68k |
+| `game-space` | main 54.4 · env 50.7 · aerial 0.6 | 106k |
+| `moon` | main 76.1 · env 50.7 · aerial 0.6 · shadeLite 25.8 | 153k |
+| `moons` | main 77.0 · env 50.7 · aerial 0.6 · shadeLite 26.0 | 154k |
+| `mars` | main 88.0 · env 50.7 · aerial 0.6 · shadeLite 37.9 | 177k |
+| `titan` | main 91.1 · env 50.7 · aerial 0.6 · shadeLite 43.1 | 185k |
+| `venus` | main 90.8 · env 50.7 · aerial 0.6 · shadeLite 43.7 | 186k |
+| `earth-only` | main 50.2 · env 44.0 · aerial 0.7 | 95k |
 | `kerr-jet` | main 32.0 · env 28.0 · lut 28.3 | 88k |
-| `eclipse` | main 46.2 · env 37.8 · aerial 0.6 | 85k |
-| `general` | main 151.9 · env 73.7 · lut 147.5 | 373k |
+| `eclipse` | main 46.2 · env 37.9 · aerial 0.6 | 85k |
+| `general` | main 152.0 · env 73.9 · lut 147.6 | 373k |
 
 <!-- pipeline-inventory:end -->
 

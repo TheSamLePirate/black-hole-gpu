@@ -12122,14 +12122,17 @@ fn cloudVolume(ro: vec3f, rd: vec3f, tHit: f32, Ls: vec3f, E: vec3f, gx: vec3f, 
 // A weather layer's density at p (its axes, radii): its extinction [1/m] (x) and its height in the layer (y); cheap: the cover
 // and one octave of its shape — the light march's (Nubis: the light's samples without the fine detail the eye resolves)
 fn wxDensity(p: vec3f, i: u32, cheap: bool) -> vec2f {
+  let r = length(p);
+  let q = p / r;
+  return wxLayerDensity(q,r,wxNear(q),i,cheap);
+}
+// Shadow and lighting rays share the radial coordinate and the weather fade across layers.
+fn wxLayerDensity(q: vec3f, r: f32, w: f32, i: u32, cheap: bool) -> vec2f {
   let L = P.wx[1u + i];
   let hb = L.x / EARTH_RM;
   let ht = L.y / EARTH_RM;
-  let r = length(p);
-  let q = p / r;
   let hn = (r - 1.0 - hb) / (ht - hb);
   if (hn <= 0.0 || hn >= 1.0) { return vec2f(0.0, hn); }
-  let w = wxNear(q);
   if (w <= 0.0) { return vec2f(0.0, hn); }
   let s = wxShape(q, i, hn, w, cheap, 0.0);
   return vec2f(s.x * L.w / ((ht - hb) * EARTH_RM * max(s.y, 0.3)), hn);
@@ -12188,7 +12191,7 @@ fn wxShape(q: vec3f, i: u32, hn: f32, w: f32, cheap: bool, rangeM: f32) -> WxMat
   // the displacement wrap. Keep the precipitation footprint unchanged.
   let scale = select(12800.0,select(51200.0,25600.0,family==7u),tower);
   let p = wxAt(q,scale) + vec3f(f32(i)*0.37,0.18*dev.r,0.14*dev.b);
-  let stormTop = select(1.0,clamp(0.90+0.26*dev.r+0.11*(dev.b-0.5),0.72,1.0),family==7u);
+  let stormTop = select(1.0,clamp(0.97+0.14*dev.r+0.07*(dev.b-0.5),0.84,1.0),family==7u);
   let top = select(stormTop,clamp(0.83+0.35*dev.r,0.55,1.0),family==1u);
   let h = hn/top;
   if (h >= 1.0) { return empty; }
@@ -12462,7 +12465,6 @@ fn wxCloud(ro: vec3f, rd: vec3f, tHit: f32, i: u32, Ls: vec3f, E: vec3f, jit: f3
     }
     let mu0 = dot(geoQ(q), physicalLs);
     let hM = (r - 1.0) * EARTH_RM;
-    let veil = wxVeil(hM, w, i).y;
     var Ts = sunThrough(airHeight(p), mu0) * sunSeen(p, Ls);
     let tauUp = a * L.w * max(top - hn, 0.0) / max(top, 0.3);
     // (the cloud pass: the sunlight's optical depth marched through the layer's own density — cores dark, the gaps between
@@ -12508,6 +12510,7 @@ fn wxCloud(ro: vec3f, rd: vec3f, tHit: f32, i: u32, Ls: vec3f, E: vec3f, jit: f3
         far = true;
       }
     }
+    let veil = wxVeil(hM, w, i).y;
     Ts *= select(veil, 1.0, far);
     // (the craft's own shadow on the deck under it — VIPER C4)
     if (CLOUD_LIGHT_MARCH) { Ts *= shipCloudShadow(t); }
@@ -18249,7 +18252,7 @@ fn cloudSigmaAt(p: vec3f, lod: f32) -> f32 {
   }
   if (HAS_WX && WX_W > 0.0) {
     for (var i = 0u; i < 3u; i++) {
-      if (P.wx[1u + i].z > 0.0) { sigma += wxDensity(p, i, true).x; }
+      if (P.wx[1u + i].z > 0.0) { sigma += wxLayerDensity(q,r,local,i,true).x; }
     }
   }
   return sigma;
@@ -18265,7 +18268,7 @@ fn cloudSigmaAt(p: vec3f, lod: f32) -> f32 {
 @group(1) @binding(15) var csmHead: texture_storage_2d<rgba32float, write>;
 override CSM_HALF_M: f32 = 40000.0;
 // (Q5 P8 — the map's bands of 8 rows refreshed one in CSM_EVERY a frame, in turn — the clouds drift a few millimetres a frame —, all of
-// them whenever its frame moved: its centre by a tenth of a texel, the Sun by 0.02°, or none the frame before (its table's
+// them whenever its frame moved: a jump by a quarter of the map, the Sun beyond the projected tolerance, or none the frame before (its table's
 // head, the frame before's, read back); 1: every row every frame, as before)
 override CSM_EVERY: u32 = 4u;
 // (the clouds' signature the map was made with — the weather's layers, the map's clouds' opacity —: a change, the map whole)
@@ -18292,6 +18295,8 @@ const TABLE_CSM_OFF = 921779u;
 fn cloudShadow(@builtin(global_invocation_id) gid: vec3u) {
   let n = textureDimensions(csmOut);
   if (gid.x >= n.x || gid.y >= n.y) { return; }
+  var origin = vec2u(0);
+  var dest = gid.xy;
   var on = false;
   var C = vec3f(0.0, 0.0, 1.0);
   var right = vec3f(1.0, 0.0, 0.0);
@@ -18330,19 +18335,39 @@ fn cloudShadow(@builtin(global_invocation_id) gid: vec3u) {
         // Keep the entire old light basis and depth origin together, including
         // in the header. Compare to the anchor, never to the last frame's drift.
         let prevR = bodies[TABLE_CSM_OFF + 1u];
+        // Limit sunlight drift to a quarter texel at the map radius or
+        // the slant range to 13 km, whichever is farther. At grazing angles
+        // and in reference profiles keep the original angular tolerance.
+        let elevation = dot(up,toward);
+        let lever = max(CSM_HALF_M,13000.0/max(elevation,0.01));
+        let tolerance = select(3.5e-4,max(3.5e-4,0.25*texel*EARTH_RM/lever),wxStyle().y < 2u);
         let still = (P.frame.z & FLAG_CLOUD_WIND_JUMP) == 0u && CSM_EVERY > 1u && prevT.w > 0.5 && prevC.w == half &&
-          length(prevC.xyz - up) < 8.0*texel && length(prevT.xyz - toward) < 3.5e-4 &&
-          length(prevR.xyz - right) < 5e-4 && abs(prevR.w - csmWeatherKey()) < 1e-3;
+          length(prevC.xyz - up) < half*0.5 && length(prevT.xyz - toward) < tolerance &&
+          length(prevR.xyz - right) < max(5e-4,tolerance) && abs(prevR.w - csmWeatherKey()) < 1e-3;
+        var entering = false;
         if (still) {
           C = prevC.xyz;
           right = prevR.xyz;
           upP = bodies[TABLE_CSM_OFF + 2u].xyz;
           toward = prevT.xyz;
+          // Scroll in integer texels, leaving the depth origin along the
+          // sun unchanged. Overlap stays in place in the physical texture.
+          let d = up-C;
+          // Move by whole 8x8 groups so a physical refresh band never
+          // straddles two logical groups, even across the circular seam.
+          let shift = vec2i(round(vec2f(dot(d,right),-dot(d,upP))/(8.0*texel)))*8;
+          C += (right*f32(shift.x) - upP*f32(shift.y))*texel;
+          let packed = u32(bodies[TABLE_CSM_OFF + 2u].w);
+          let old = vec2u(packed & 4095u,packed >> 12u);
+          origin = vec2u(vec2i(old+n)+shift) % n;
+          dest = (gid.xy + origin) % n;
+          let source = vec2i(gid.xy) + shift;
+          entering = any(source < vec2i(0)) || any(source >= vec2i(n));
         }
         // (by bands of 8 rows — a workgroup's —, not rows: a row in four left every SIMD group a lane marching, the others idle beside
         // it — on an M1 no gain at all)
         let every = select(CSM_EVERY,min(CSM_EVERY,4u),wxStyle().y>=2u);
-        if (every > 1u && still && (gid.y / 8u) % every != P.frame.x % every && !(gid.x == 0u && gid.y == 0u)) { return; }
+        if (every > 1u && still && !entering && (dest.y / 8u) % every != P.frame.x % every && !(gid.x == 0u && gid.y == 0u)) { return; }
         let O = C + right * x + upP * y;
         // (the line O + toward s through the shell: from the top's sphere on the Sun's side down to the ground's or the
         // top's far side)
@@ -18412,11 +18437,11 @@ fn cloudShadow(@builtin(global_invocation_id) gid: vec3u) {
       }
     }
   }
-  textureStore(csmOut, vec2i(gid.xy), outv);
+  textureStore(csmOut, vec2i(dest), outv);
   if (gid.x == 0u && gid.y == 0u) {
     textureStore(csmHead, vec2i(0, 0), vec4f(C, half));
     textureStore(csmHead, vec2i(1, 0), vec4f(right, csmWeatherKey()));
-    textureStore(csmHead, vec2i(2, 0), vec4f(upP, 0.0));
+    textureStore(csmHead, vec2i(2, 0), vec4f(upP, f32(origin.x | (origin.y << 12u))));
     textureStore(csmHead, vec2i(3, 0), vec4f(toward, select(0.0, 1.0, on)));
   }
 }

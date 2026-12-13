@@ -1,3 +1,4 @@
+import { CSM_N, withCloudShadow } from "../src/system/cloud-shadow";
 import post from "../src/shaders/post.wgsl" with { type: "text" };
 import trace from "../src/shaders/trace.wgsl" with { type: "text" };
 import { WXGRID_N, sameWeatherSamples } from "../src/system/weather-grid-layout";
@@ -167,7 +168,7 @@ test("the solar map's partial refresh preserves the entire anchored light frame"
   const block = trace.slice(trace.indexOf("fn cloudShadow(@"), trace.indexOf("let O = C + right", trace.indexOf("fn cloudShadow(@")));
   const intact = (shader: string) =>
     [
-      "length(prevC.xyz - up) < 8.0*texel",
+      "length(prevC.xyz - up) < half*0.5",
       "C = prevC.xyz;",
       "right = prevR.xyz;",
       "upP = bodies[TABLE_CSM_OFF + 2u].xyz;",
@@ -185,4 +186,55 @@ test("wind crosses grid and period seams without flushing, jumps refresh both ca
   expect(cloudDriftJump([0, 0, 0], [NaN, 0, 0], 204800)).toBe(true);
   expect(trace.match(/let still = .*FLAG_CLOUD_WIND_JUMP/g)).toHaveLength(2);
   expect(trace).not.toContain("P.wx[4].yzw / 100.0");
+});
+
+test("shadow drift scales with the slant range and keeps the grazing and reference limits", () => {
+  const limit = (sun: number, detail: number) =>
+    detail < 2 ? Math.max(0.00035, 80000 / 384 / 4 / Math.max(40000, 13000 / Math.max(sun, 0.01))) : 0.00035;
+  expect(limit(1, 1) * 40000).toBeCloseTo(80000 / 384 / 4);
+  expect(limit(0.15, 0)).toBeLessThan(limit(1, 0));
+  expect(limit(0, 1)).toBe(0.00035);
+  expect(limit(1, 2)).toBe(0.00035);
+  const bounded = (s: string) => s.includes("0.25*texel*EARTH_RM/lever") && s.includes("length(prevT.xyz - toward) < tolerance");
+  expect(bounded(trace)).toBe(true);
+  expect(bounded(trace.replace("0.25*texel", "2.5*texel"))).toBe(false);
+});
+
+test("scrolling solar map preserves overlap, updates entering strips and clamps before wrapping", () => {
+  const full = withCloudShadow(trace, true);
+  expect(full).toContain("let a = clamp(p,vec2i(0),n-1)+origin;");
+  expect(full).toContain("!entering && (dest.y / 8u)");
+  expect(full).toContain("textureStore(csmOut, vec2i(dest), outv)");
+  expect(full.match(/= csmAddress\(/g)).toHaveLength(2);
+  expect(full).toContain("vec2i(hi.x, lo.y)");
+  expect(full).toContain("vec2i(lo.x, hi.y)");
+  expect(full).toContain("/(8.0*texel)))*8");
+  const n = CSM_N;
+  expect(n % 8).toBe(0);
+  for (let d = -n / 4; d <= n / 4; d++) {
+    const shift = Math.round(d / 8) * 8;
+    expect(Math.abs(d - shift)).toBeLessThanOrEqual(4);
+    expect((shift + n) % 8).toBe(0);
+  }
+  const continuous = (sign: number) => {
+    for (const old of [0, 1, n - 1])
+      for (const shift of [-96, -12, -8, -1, 0, 1, 8, 13, 96]) {
+        const offset = (old + n + sign * shift) % n;
+        const writes = new Set<number>();
+        let entered = 0;
+        for (let x = 0; x < n; x++) {
+          const source = x + shift;
+          const dest = (x + offset) % n;
+          writes.add(dest);
+          if (source < 0 || source >= n) entered++;
+          else if ((source + old) % n !== dest) return false;
+        }
+        if (writes.size !== n || entered !== Math.abs(shift)) return false;
+        const packed = Math.fround(offset | (old << 12));
+        if ((packed & 4095) !== offset || packed >>> 12 !== old) return false;
+      }
+    return true;
+  };
+  expect(continuous(1)).toBe(true);
+  expect(continuous(-1)).toBe(false);
 });

@@ -28,6 +28,11 @@ fn csmTexelT(t: vec4f, z: f32) -> f32 {
 }
 // The sunlight's share the clouds let through to p (the squashed space): the four texels round it, each's transmittance
 // first, then bilinear (not their depths: a cloud's edge); −1 off the map (the old shadows there).
+fn csmAddress(p: vec2i, n: vec2i, origin: vec2i) -> vec2i {
+  // Clamp in map space before wrapping: never filter across opposite edges.
+  let a = clamp(p,vec2i(0),n-1)+origin;
+  return select(a,a-n,a>=n);
+}
 fn cloudShadowAt(p: vec3f) -> f32 {
   let t3 = bodies[CSM_OFF + 3u];
   if (t3.w < 0.5) { return -1.0; }
@@ -41,11 +46,16 @@ fn cloudShadowAt(p: vec3f) -> f32 {
   let x = uv * n - 0.5;
   let i0 = vec2i(floor(x));
   let f = x - floor(x);
-  let m = vec2i(n) - 1;
-  let a = csmTexelT(textureLoad(csmTex, clamp(i0, vec2i(0), m), 0), z);
-  let b = csmTexelT(textureLoad(csmTex, clamp(i0 + vec2i(1, 0), vec2i(0), m), 0), z);
-  let e = csmTexelT(textureLoad(csmTex, clamp(i0 + vec2i(0, 1), vec2i(0), m), 0), z);
-  let g = csmTexelT(textureLoad(csmTex, clamp(i0 + vec2i(1, 1), vec2i(0), m), 0), z);
+  let m = vec2i(n);
+  let packed = u32(bodies[CSM_OFF + 2u].w);
+  let origin = vec2i(i32(packed & 4095u),i32(packed >> 12u));
+  // The footprint is separable. Wrap each endpoint once per axis.
+  let lo = csmAddress(i0, m, origin);
+  let hi = csmAddress(i0 + vec2i(1), m, origin);
+  let a = csmTexelT(textureLoad(csmTex, lo, 0), z);
+  let b = csmTexelT(textureLoad(csmTex, vec2i(hi.x, lo.y), 0), z);
+  let e = csmTexelT(textureLoad(csmTex, vec2i(lo.x, hi.y), 0), z);
+  let g = csmTexelT(textureLoad(csmTex, hi, 0), z);
   return mix(mix(a, b, f.x), mix(e, g, f.x), f.y);
 }`,
   );

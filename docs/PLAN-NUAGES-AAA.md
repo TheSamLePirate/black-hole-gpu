@@ -9,7 +9,13 @@ Le code courant est décrit dans [GRAPHICS-PIPELINE §5.1](GRAPHICS-PIPELINE.md#
 Les lots historiques ci-dessous décrivent les étapes antérieures. L'atlas partagé est une implémentation indépendante,
 inspirée de la séparation forme, érosion et lumière de [Cloud Lab](https://github.com/lovisdotio/cloud-lab).
 
-**Essayer dans le jeu.** Choisir la météo Nuageux, puis Paramètres → Graphismes → La Terre → Formations nuageuses.
+**[Panneau Météo](progress/nuages-volumetriques/meteo-fr.png).** Ouvrir Météo depuis le HUD ou Pause → Monde, choisir Nuageux puis une formation.
+Le panneau reprend les valeurs de Paramètres, y compris les quatre niveaux de détail, la couverture de la carte
+mondiale et le volume de cette carte. Le bouton de réinitialisation ne touche qu'à ces quatre réglages des nuages.
+Les couches locales indiquent leur base, leur sommet en mètres au-dessus du sol et leur couverture. Le volet
+Vent, atmosphère et aurores regroupe le vent par temps clair, le balancement de l'herbe, la réfraction, les
+mirages et les aurores (météo spatiale en direct et Kp de secours). Les préréglages continuent de piloter les
+précipitations, les rafales, la visibilité et la structure des couches. Modifier la forme ne modifie pas ces valeurs.
 Pour les tours, utiliser Orage pour donner la hauteur voulue à la couche. Pour les bancs et les lobes sous la couche,
 utiliser Couvert. La forme seule ne déplace ni la base ni le sommet météorologique et ne change pas la physique
 de vol. Les couches supérieures suivent toujours la météo. Avec la carte mondiale seule, l'effet se limite au relief
@@ -21,7 +27,7 @@ et [Performance au bord de la couche](progress/nuages-volumetriques/m1-flight-cl
 La caméra peut alterner les diagonales en vol régulier. Le quart reste réservé aux mouvements lents en Performance.
 En contre-jour, du grain reste visible sur le bord éclairé. Les marches proches privilégient les premiers mètres
 sur les rayons rasants. Le sommet de la supercellule varie selon le champ de développement local.
-Le repère des ombres reste solidaire de sa carte pendant le rafraîchissement par bandes. Le vent n'invalide plus
+La carte des ombres défile par texels entiers dans le plan solaire, avec rafraîchissement immédiat des bords entrants. Le vent n'invalide plus
 une carte entière à chaque changement de case de 100 m.
 
 [Mesures et données de vol](GRAPHICS-PIPELINE.md#84-coûts-de-référence-publiés-passes-de-calcul).
@@ -66,6 +72,13 @@ et 0,53 en [Équilibré](progress/nuages-volumetriques/m1-flight-towers-auto-bal
 La [supercellule](progress/nuages-volumetriques/m1-flight-sky-supercell.png) reste très claire à l'horizon.
 Le contraste P95−P5 redescend à 93,35, avec 0,32 % de pixels à 250 ou plus. La variation de hauteur est
 conservée pour diversifier la forme. Aucun gain de contraste établi sur cette vue.
+
+**Reprise du 13 décembre à 13:51 UTC** ([rapport M1 Max](progress/nuages-volumetriques/m1-scroll-sky.json)).
+Le sommet de la [supercellule](progress/nuages-volumetriques/m1-scroll-sky-supercell.png) reste désormais
+entre 84 et 100 % de la hauteur de couche, contre 72 à 100 % avant. Même vue et protocole, P95−P5 à
+112,84 et 0,06 % des pixels à 250 ou plus. L'horizon reste clair. La comparaison porte sur deux captures
+avec exposition automatique, elle ne permet pas de généraliser à toutes les heures. [Mammatus](progress/nuages-volumetriques/m1-scroll-sky-mammatus.png)
+et supercellule ont aussi été vérifiés avec et sans caches de lumière et d'ombres.
 
 **Limites.** La géométrie se répète avec des perturbations ancrées au monde et emportées par le vent. La colonne
 préparée estime l'ouverture vers les deux hémisphères et la masse locale. Le cache solaire du jeu reste responsable

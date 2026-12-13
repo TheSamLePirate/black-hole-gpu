@@ -5459,6 +5459,12 @@ export const SCHEMA: ControlDef[] = [
   },
 ];
 
+/** Secondary surface of these same player settings, ordered as in the weather panel. */
+export const WEATHER_CONTROLS = {
+  clouds: ["cloudForm", "cloudDetail", "earthClouds", "volumetricClouds"],
+  air: ["wind", "earthGrassWind", "refraction", "mirage", "auroraLive", "aurora"],
+} as const satisfies Record<string, readonly (keyof Settings)[]>;
+
 export const SCHEMA_BY_KEY = new Map(SCHEMA.map((d) => [d.key, d]));
 
 /** Keys whose change goes through the quality preset (the quality selector shows "Custom" if edited). */

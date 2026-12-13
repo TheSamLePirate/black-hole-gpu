@@ -123,3 +123,35 @@
   .wx-says { text-align: left; }
   .wx-cut { height: 240px; }
 }
+
+/* Live weather and rendering preferences share the same instrument panel. */
+.wx-controls { border: 1px solid var(--k-edge); border-radius: 5px; background: rgba(5,15,26,.42); padding: 10px 14px; color: var(--k-text); }
+.wx-controls-title, .wx-field > span { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.wx-controls-title strong { font: 600 18px/1.2 var(--hud-font); letter-spacing: .04em; }
+.wx-reset, .wx-air summary { font: 600 14px/1.4 var(--hud-font); color: var(--k-on); cursor: pointer; }
+.wx-reset { border: 0; background: none; padding: 3px 0 3px 10px; }
+.wx-reset:disabled { color: var(--k-dim); cursor: default; }
+.wx-fields { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(185px,100%),1fr)); gap: 10px 16px; margin: 8px 0; }
+.wx-field { display: grid; align-content: end; grid-template-rows: auto 32px; align-items: center; gap: 4px; min-width: 0; cursor: pointer; font: 600 14px/1.15 var(--hud-font); }
+.wx-field select { min-width: 0; width: 100%; height: 32px; padding: 0 6px; border: 1px solid var(--k-ctl-edge); border-radius: 4px; background: #101f30; color: #e5f4ff; font: inherit; color-scheme: dark; }
+.wx-field output { color: var(--k-on); white-space: nowrap; font: 12px var(--mono); }
+.wx-field input { margin: 0; accent-color: var(--k-on); cursor: pointer; }
+.wx-field input[type=range] { width: 100%; min-width: 0; height: 30px; }
+.wx-field input[type=checkbox] { appearance: none; width: 44px; height: 24px; padding: 3px; border: 1px solid var(--k-ctl-edge); background: #162433; border-radius: 14px; }
+.wx-field input[type=checkbox]::before { content: ""; display: block; width: 16px; height: 16px; border-radius: 50%; background: var(--k-dim); }
+.wx-field input:checked { background: #134260; border-color: var(--k-on); }
+.wx-field input:checked::before { transform: translateX(20px); background: var(--k-on); }
+.wx-controls :focus-visible { outline: 2px solid var(--k-on); outline-offset: 2px; }
+.wx-note { font: 13px/1.35 var(--hud-font); color: var(--k-dim); }
+.wx-air { border-top: 1px solid var(--k-edge); margin-top: 9px; padding-top: 7px; }
+.wx-air summary { padding: 2px 0; }
+.wx-air .wx-fields { grid-template-columns: repeat(3,minmax(0,1fr)); }
+@media (max-width: 720px) {
+  .wx-air .wx-fields, .wx-fields { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .wx-field > span { flex-wrap: wrap; gap: 2px; }
+}
+@media (max-width: 440px) {
+  .wx-air .wx-fields, .wx-fields { grid-template-columns: 1fr; }
+}
+.wx-layers:not([hidden]) { display: flex; gap: 5px 12px; align-items: center; flex-wrap: wrap; margin: 8px 0; font: 600 13px var(--hud-font); }
+.wx-band { font: 11px var(--mono); color: var(--k-on); padding-left: 8px; border-left: 2px solid var(--k-on-edge); }

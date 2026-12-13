@@ -1,0 +1,29 @@
+{
+  "hashes": [
+    1612452993,
+    -1089825509,
+    -1700971101,
+    988950341,
+    1068739295,
+    373958192,
+    -1085824971,
+    -1442289962
+  ],
+  "towers-auto-balanced-0": {
+    "clouds": 7.093544430000001,
+    "history": 0.27739855,
+    "shadow": 1.0875890499999998,
+    "light": 0.48728979,
+    "autoEV": 16.5038194639058,
+    "gpu": 156.715521,
+    "gpuErrors": 0,
+    "form": "auto",
+    "detail": "balanced",
+    "size": {
+      "width": 1280,
+      "height": 800
+    },
+    "amortized": false,
+    "mount": "cockpit"
+  }
+}
