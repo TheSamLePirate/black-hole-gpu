@@ -1,7 +1,7 @@
 import post from "../src/shaders/post.wgsl" with { type: "text" };
 import trace from "../src/shaders/trace.wgsl" with { type: "text" };
 import { WXGRID_N, sameWeatherSamples } from "../src/system/weather-grid-layout";
-import { cloudMotionPx, performanceCloudHistory } from "../src/system/cloud-pass";
+import { cloudDiagonal, cloudDriftJump, cloudMotionPx, performanceCloudHistory } from "../src/system/cloud-pass";
 import { expect, test } from "bun:test";
 import { CLOUD_DETAILS, CLOUD_FORMS, cloudStyle, defaultSettings, type Settings } from "../src/settings";
 import { FORM_COUNT, FORM_LEVELS, FORM_Z, NOISE_DEPTH } from "../src/noise3d";
@@ -109,4 +109,80 @@ test("a light cache read inverts its encoding, including on both sides of 900 m"
     !source.includes("if (j >= nN && (TUNE_GSKIP & 4194304u)");
   expect(coherent(trace)).toBe(true);
   expect(coherent(trace.replace("return root * root;", "return root;"))).toBe(false);
+});
+
+test("moderate motion uses diagonal rays only within the angle and parallax limits", () => {
+  for (const d of ["performance", "balanced"]) {
+    expect(cloudDiagonal(d, 19, 4, 0.0015, 800)).toBe(true);
+    expect(cloudDiagonal(d, 19, 4, 0.0025, 800)).toBe(false);
+    expect(cloudDiagonal(d, 19, 9, 0.0015, 800)).toBe(false);
+    expect(cloudDiagonal(d, 32, 1, 0.001, 800)).toBe(false);
+    expect(cloudDiagonal(d, 16, 1, 0.001, 400)).toBe(false);
+    expect(cloudDiagonal(d, Number.POSITIVE_INFINITY, 0, 0.001, 800)).toBe(false);
+  }
+  for (const d of ["ultra", "cinematic"]) expect(cloudDiagonal(d, 0, 0, 0.001, 800)).toBe(false);
+});
+
+test("each two-phase lane gets one fresh march and a fresh cross in the complementary phase", () => {
+  expect(trace).toContain("2u*gid0.x + ((gid0.y ^ ph) & 1u)");
+  expect(post).toContain("((qq.x ^ qq.y ^ phase) & 1)");
+  const matches = (flip: number) => {
+    for (const w of [6, 7, 16, 17])
+      for (const h of [6, 7, 16, 17]) {
+        const visits = new Uint8Array(w * h);
+        for (const phase of [0, 1]) {
+          const fresh = new Set<number>();
+          for (let y = 0; y < h; y++)
+            for (let lane = 0; lane < Math.ceil(w / 2); lane++) {
+              const x = 2 * lane + ((y ^ phase ^ flip) & 1);
+              if (x >= w) continue;
+              fresh.add(y * w + x);
+              visits[y * w + x] = visits[y * w + x]! + 1;
+            }
+          for (let y = 0; y < h; y++)
+            for (let x = 0; x < w; x++) {
+              if (((x ^ y ^ phase) & 1) === 0) {
+                if (!fresh.has(y * w + x)) return false;
+              } else {
+                for (const [a, b] of [
+                  [x - 1, y],
+                  [x + 1, y],
+                  [x, y - 1],
+                  [x, y + 1],
+                ] as const) {
+                  if (a >= 0 && a < w && b >= 0 && b < h && !fresh.has(b * w + a)) return false;
+                }
+              }
+            }
+        }
+        if (visits.some((n) => n !== 1)) return false;
+      }
+    return true;
+  };
+  expect(matches(0)).toBe(true);
+  expect(matches(1)).toBe(false);
+});
+
+test("the solar map's partial refresh preserves the entire anchored light frame", () => {
+  const block = trace.slice(trace.indexOf("fn cloudShadow(@"), trace.indexOf("let O = C + right", trace.indexOf("fn cloudShadow(@")));
+  const intact = (shader: string) =>
+    [
+      "length(prevC.xyz - up) < 8.0*texel",
+      "C = prevC.xyz;",
+      "right = prevR.xyz;",
+      "upP = bodies[TABLE_CSM_OFF + 2u].xyz;",
+      "toward = prevT.xyz;",
+      "abs(prevR.w - csmWeatherKey())",
+    ].every((part) => shader.includes(part));
+  expect(intact(block)).toBe(true);
+  expect(intact(block.replace("C = prevC.xyz;", ""))).toBe(false);
+});
+
+test("wind crosses grid and period seams without flushing, jumps refresh both caches", () => {
+  expect(cloudDriftJump([99, 0, 0], [101, 0, 0], 204800)).toBe(false);
+  expect(cloudDriftJump([204799, 0, 0], [1, 0, 0], 204800)).toBe(false);
+  expect(cloudDriftJump([0, 0, 0], [9, 9, 0], 204800)).toBe(true);
+  expect(cloudDriftJump([0, 0, 0], [NaN, 0, 0], 204800)).toBe(true);
+  expect(trace.match(/let still = .*FLAG_CLOUD_WIND_JUMP/g)).toHaveLength(2);
+  expect(trace).not.toContain("P.wx[4].yzw / 100.0");
 });

@@ -24,6 +24,71 @@ test.skipIf(!E2E)(
         `(()=>{Object.assign(__bh.settings,${EARTH_SETTINGS},{vessel:"f35",lookProfile:"neutral",f35Invulnerable:true,motionBlur:0,dof:false,autoExposure:true,exposure:0,earthOrtho:false,earthIgnRelief:false,earthRasterScale:${compact ? 0.5 : 1},realtimeSubsampling:1,earthRasterShading:"${compact ? "quarter" : "every"}"});return 1})()`,
       );
       await app.waitFor('__bh.fleet.active==="f35"', 60000);
+      const live = process.env.FORM_FLIGHT === "live";
+      if (live || process.env.FORM_FLIGHT === "1") {
+        for (const [weather, altitude] of [
+          ["cloudy", 1900],
+          ["storm", 4500],
+        ] as const) {
+          if (live && weather !== "storm") continue;
+          for (const profile of ["balanced", "performance"]) {
+            const id = `${weather}-${profile}`;
+            await app.scenario(`${id} · flight setup`);
+            await app.js(`(()=>{__bh.freeze(false);__bh.game.setDate("2026-07-10T17:30:00Z");
+              __bh.game.set("weather","${weather}");__bh.game.set("earthClouds",1);
+              __bh.game.set("cloudDetail","${profile}");__bh.game.flyAt(42.8,5.9,${altitude},270,140);
+              __bh.settings.shipMount="cockpit";__bh.camera.setLook(0,0);
+              document.body.classList.add("hide-ui");__bh.freeze(true);return 1})()`);
+            await app.settled(300000);
+            await app.waitFor("__bh.renderer.tracerSettled && !__bh.renderer.compilesPending", 120000);
+            await app.js(`(async()=>{__bh.settings.shipMount="cockpit";__bh.camera.setLook(0,0);
+              __bh.camera.pilot.throttle=0.65;for(let i=0;i<32;i++){__bh.touch();await new Promise(q=>requestAnimationFrame(q))}return 1})()`);
+            if (live) await app.js("(()=>{__bh.freeze(false);return 1})()");
+            for (const phase of ["straight", "pan", "recovery"]) {
+              const key = `${id}-${phase}`;
+              await app.scenario(key);
+              const row = await app.js<{ samples: number[][]; unsafe: number; done: number; errors: number; moved: boolean }>(`(async()=>{
+                const r=__bh.renderer,p=r.prof, every=p.every,enabled=p.enabled;
+                const f=()=>new Promise(q=>{__bh.touch();requestAnimationFrame(q)});
+                const phase="${phase}",pan=phase==="pan",samples=[],motion=[],live=${live};
+                const from=__bh.sys.geodetic(),t0=__bh.time();
+                let unsafe=0,done=r.completedFrames,start=performance.now();
+                p.every=live?3:1;p.enabled=true;
+                try{
+                  let seen=p.frames;
+                  for(let j=0;live?performance.now()-start<10000:j<90;j++){
+                    if(!live)__bh.step(1/30);
+                    if(pan)__bh.camera.setLook(live?72*Math.min(1,(performance.now()-start)/10000):0.8*(j+1),0);
+                    await f();
+                    if(r.gpuErrors||__bh.camera.ourLanded||__bh.camera.airFlight.failure)throw Error("Flight or GPU failure");
+                    if(r.frameMotionPx>=4&&r.cloudAmortizedNow)unsafe++;
+                    if(r.cloudDiagonalNow && (r.cloudAmortizedNow||r.frameMotionPx>=32*r.size.height/800))unsafe++;
+                    motion.push([r.frameMotionPx,Number(r.cloudAmortizedNow),Number(r.cloudDiagonalNow)]);
+                    if(seen===p.frames)continue;
+                    seen=p.frames;
+                    if(j<6)continue;
+                    const rows=p.table(1),get=label=>rows.find(a=>a.label===label)?.last;
+                    const cloud=[get("clouds' shadow map"),get("clouds' light volume"),get("clouds (half)"),get("clouds' history")];
+                    if(cloud.every(Number.isFinite))samples.push([...cloud,p.frameMs,j]);
+                  }
+                  const to=__bh.sys.geodetic();
+                  const moved=__bh.time()>t0 && !!from && !!to && (Math.abs(to.lat-from.lat)+Math.abs(to.lon-from.lon)>1e-6);
+                  return {samples,motion,unsafe,done:r.completedFrames-done,elapsed:performance.now()-start,errors:r.gpuErrors,size:r.size,from,to,moved};
+                }finally{p.every=every;p.enabled=enabled}
+              })()`);
+              results[key] = row;
+              console.log(key, row.samples.length, row.done, "unsafe", row.unsafe);
+              await app.shot(`${OUT}/${key}.png`);
+              expect(row.samples.length).toBeGreaterThan(5);
+              expect(row.done).toBeGreaterThan(5);
+              expect(row.unsafe).toBe(0);
+              expect(row.errors).toBe(0);
+              expect(row.moved).toBe(true);
+            }
+          }
+        }
+        return;
+      }
       await app.scenario("Eight independent volumes · optical bounds");
       const hashes = await app.js<number[]>(`(async()=>{
         const {device,noiseTexture}=__bh.renderer;
@@ -113,7 +178,7 @@ test.skipIf(!E2E)(
               for(let j=1;j<=32;j++){
                 __bh.camera.setLook(${phase === "rest" ? 64 : 0}+j*${delta},1);__bh.touch();
                 await new Promise(q=>requestAnimationFrame(q));
-                if(r.frameMotionPx>=4){fast++;if(r.cloudAmortizedNow)unsafe++}
+                if(r.frameMotionPx>=4){fast++;if(r.cloudAmortizedNow||r.cloudDiagonalNow)unsafe++}
                 if(r.cloudAmortizedNow)reused++;
               }return {fast,reused,unsafe,errors:r.gpuErrors};
             })()`);

@@ -1085,8 +1085,10 @@ fn cloudTemporal(@builtin(global_invocation_id) gid: vec3u) {
   let p = vec2i(gid.xy);
   // (Q5, VIPER C2 — CT.y the march amortised, CT.z this frame's checker: a texel in four marched; a texel not marched this
   // frame keeps its last march in the buffer, stale: it is rebuilt from the history, bounded by its marched neighbours)
-  let amort = CT.y > 0.5;
-  let skip = amort && (p.x & 1) + 2 * (p.y & 1) != i32(CT.z + 0.5);
+  let diagonal = CT.y > 1.5;
+  let amort = CT.y > 0.5 && !diagonal;
+  let odd = ((p.x ^ p.y ^ i32(CT.z+0.5)) & 1) != 0;
+  let skip = (diagonal && odd) || (amort && (p.x & 1) + 2 * (p.y & 1) != i32(CT.z + 0.5));
   // The sparse lattice is spaced two texels apart. Never sample stale
   // lanes, including at a clamped border or when reconstructing motion.
   let phase = i32(CT.z + 0.5);
@@ -1106,8 +1108,11 @@ fn cloudTemporal(@builtin(global_invocation_id) gid: vec3u) {
     // preferring the strongest coverage over an arbitrary sky sample.
     var count = 0.0;
     var best = -1.0;
-    for (var j = -offset.y; j <= offset.y; j += 2) {
-      for (var i = -offset.x; i <= offset.x; i += 2) {
+    let radius = select(offset,vec2i(1),diagonal);
+    let step = select(2,1,diagonal);
+    for (var j = -radius.y; j <= radius.y; j += step) {
+      for (var i = -radius.x; i <= radius.x; i += step) {
+        if (diagonal && abs(i)+abs(j)!=1) { continue; }
         let q = p + vec2i(i,j);
         if (any(q < vec2i(0)) || any(q > hiCur)) { continue; }
         let a = cloudLoad(cloudCurA,q);
@@ -1166,6 +1171,7 @@ fn cloudTemporal(@builtin(global_invocation_id) gid: vec3u) {
         for (var i = begin.x; i <= stride; i += stride) {
           let qq = p + vec2i(i,j);
           if (any(qq < vec2i(0)) || any(qq > hi)) { continue; }
+          if (diagonal && ((qq.x ^ qq.y ^ phase) & 1) != 0) { continue; }
           let a = cloudLoad(cloudCurA, qq);
           let q = vec4f(a.rgb * a.a, a.a);
           lo = min(lo, q);
@@ -1185,17 +1191,27 @@ fn cloudTemporal(@builtin(global_invocation_id) gid: vec3u) {
       let ks = select(1.25, 1.65, amort);
       let hc = clamp(hist, max(lo, mu - ks * sg), min(up, mu + ks * sg));
       // (a marched texel's new march weighed a little more when a texel is marched one frame in four — 0.35 left the veils noisy)
-      let fresh = select(select(0.15, CT.w, amort), 0.0, skip);
+      // For a diagonal hole blend a little of the current cross into
+      // history. Newly uncovered sky must not borrow a dense old cloud.
+      let changed = smoothstep(0.14,0.65,abs(cur.a-hist.a));
+      let fresh = select(select(select(0.15, CT.w, amort), 0.0, skip),
+        mix(select(0.19,0.07,skip),0.72,changed),diagonal);
       // Suppress isolated bright hits only inside a continuous cloud.
       // Keep coverage, the silhouette and disocclusions at native precision.
-      let interior = select(0.0, 0.38*smoothstep(0.82,0.98,lo.a), amort);
+      let interior = select(0.0, 0.66*smoothstep(0.72,0.96,lo.a), amort || diagonal);
       let freshRgb = mix(cur.rgb, min(cur.rgb,mu.rgb + sg.rgb), interior);
-      out = mix(hc, vec4f(freshRgb,cur.a), fresh);
+      // A single jittered hit can fill an entire low-sample interval.
+      // Share premultiplied light and opacity together within the current
+      // footprint. Back off at silhouettes and at disocclusions.
+      let support = (1.0-smoothstep(0.10,0.42,sg.a)) * (1.0-changed);
+      let spatial = select(0.0, select(0.35,0.54,amort)*support, diagonal || amort);
+      let sampleNow = mix(vec4f(freshRgb,cur.a),mu,spatial);
+      out = mix(hc, sampleNow, fresh);
       // (the cloud's distance and depth averaged as its light is — each frame's texel meets the near base of a storm or, through a
       // gap, a far tower's sunlit side: their light averaged with the near one's distance, the far light composited as if near,
       // through little air — white squares; the reference's average is of the two seen through their own air)
       let wH = (1.0 - fresh) * dot(hc.rgb, vec3f(0.2126, 0.7152, 0.0722));
-      let wC = fresh * dot(cur.rgb, vec3f(0.2126, 0.7152, 0.0722));
+      let wC = fresh * dot(sampleNow.rgb, vec3f(0.2126, 0.7152, 0.0722));
       if (hw > 0.0 && wH > 0.0) {
         let hzm = hz / hw;
         let curOk = !skip && b.x > 0.0 && b.z > 0.0 && wC > 0.0;

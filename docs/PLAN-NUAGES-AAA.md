@@ -16,7 +16,21 @@ de vol. Les couches supérieures suivent toujours la météo. Avec la carte mond
 du volume dans les régions où la carte porte des nuages. L'option Détail des nuages météo règle le compromis temporel
 et spatial. Les profils Ultra et Cinématique sont destinés aux machines disposant d'une marge GPU ou à la photo.
 
-**Résultats du 13 décembre.** [Mer de nuages](progress/nuages-volumetriques/m1-v6-sky-sea.png),
+**Vol, 13 décembre 2026, base d6f1072f4.** [Équilibré en sortie de balayage](progress/nuages-volumetriques/m1-flight-storm-balanced-recovery.png)
+et [Performance au bord de la couche](progress/nuages-volumetriques/m1-flight-cloudy-performance-pan.png).
+La caméra peut alterner les diagonales en vol régulier. Le quart reste réservé aux mouvements lents en Performance.
+En contre-jour, du grain reste visible sur le bord éclairé. Les marches proches privilégient les premiers mètres
+sur les rayons rasants. Le sommet de la supercellule varie selon le champ de développement local.
+Le repère des ombres reste solidaire de sa carte pendant le rafraîchissement par bandes. Le vent n'invalide plus
+une carte entière à chaque changement de case de 100 m.
+
+[Mesures et données de vol](GRAPHICS-PIPELINE.md#84-coûts-de-référence-publiés-passes-de-calcul).
+Les quatre passes coûtent moins en médiane sur les trajets par pas, avec des exceptions par phase.
+En vol continu, les 60 images/s du M1 Max et les 25 du mini restent à atteindre. Le profil Performance
+n'accélère pas systématiquement le jeu. Conserver Équilibré par défaut. Pour la suite, isoler les rafraîchissements
+complets des ombres sur mini et mesurer le reste de l'image sur une boucle soutenue, à température stabilisée.
+
+**Résultats du 13 décembre, jusqu'à v6.** [Mer de nuages](progress/nuages-volumetriques/m1-v6-sky-sea.png),
 [cumulus](progress/nuages-volumetriques/m1-v3-sky-cumulus.png),
 [stratocumulus](progress/nuages-volumetriques/m1-v6-sky-stratocumulus.png),
 [carte à 30 km](progress/nuages-volumetriques/m1-v3-map-30000.png). Pour le vol, commencer en Équilibré.
@@ -42,6 +56,16 @@ Le résidu inclut la texture du nuage et le bruit, il ne mesure ni le scintillem
 Sur la supercellule, un pixel sur deux par axe dans [50,1230[ × [70,720[, l'écart entre les quantiles 95 % et
 5 % passe de 91,92 à 99,99, et la part de Y ≥ 250 de 1,76 % à 0,23 %. Un aplat à 128 donne zéro pour les
 deux mesures. L'exposition automatique et la géométrie changent ensemble.
+
+**Reprise en vol et en galerie** ([M1 Max 133239](progress/nuages-volumetriques/m1-flight-gallery.json)).
+[Cumulus](progress/nuages-volumetriques/m1-flight-sky-cumulus.png),
+[cumulonimbus](progress/nuages-volumetriques/m1-flight-sky-cumulonimbus.png),
+[mer de nuages](progress/nuages-volumetriques/m1-flight-sky-sea.png).
+Même protocole, résidus de 0,80 en [Performance](progress/nuages-volumetriques/m1-flight-towers-auto-performance-1.png)
+et 0,53 en [Équilibré](progress/nuages-volumetriques/m1-flight-towers-auto-balanced-2.png).
+La [supercellule](progress/nuages-volumetriques/m1-flight-sky-supercell.png) reste très claire à l'horizon.
+Le contraste P95−P5 redescend à 93,35, avec 0,32 % de pixels à 250 ou plus. La variation de hauteur est
+conservée pour diversifier la forme. Aucun gain de contraste établi sur cette vue.
 
 **Limites.** La géométrie se répète avec des perturbations ancrées au monde et emportées par le vent. La colonne
 préparée estime l'ouverture vers les deux hémisphères et la masse locale. Le cache solaire du jeu reste responsable

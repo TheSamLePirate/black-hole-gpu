@@ -66,6 +66,8 @@ import {
   CLOUD_PASS_BINDINGS,
   CLOUD_PASS_FLAG,
   CLOUD_PASS_TEXTURE_LIMIT,
+  cloudDiagonal,
+  cloudDriftJump,
   cloudMotionPx,
   performanceCloudHistory,
 } from "./system/cloud-pass";
@@ -545,6 +547,8 @@ const FLAG_AERIAL = 64; // (trace.wgsl FLAG_AERIAL: the aerial perspective's tab
 const FLAG_CLOUD_AMORTISED = 128; // (trace.wgsl: the clouds' march a texel in four this frame — Q5 VIPER C2)
 /** (PLAN-J5 J5-1, a measure) trace.wgsl FLAG_CLOUD_LIGHT_OFF: the clouds' sunward march off at run time, its code compiled — renderer.cloudLightRuntimeOff */
 const FLAG_CLOUD_LIGHT_OFF = 256;
+const FLAG_CLOUD_DIAGONAL = 512;
+const FLAG_CLOUD_WIND_JUMP = 1024;
 /** the features under which the far field's LUT is not used: radio, polarization, jet, hot spot, hot flow,
  *  the wormhole, bodies — what a ray between two clean samples could meet unseen */
 const LUT_BLOCKERS = 1 | 2 | 4 | 8 | 16 | 32 | 128;
@@ -3956,8 +3960,9 @@ export class Renderer {
     // here, before uploading the frame flags, from the very same two poses.
     const prevCloud = this.taPrev;
     let cloudMotion = Number.POSITIVE_INFINITY;
+    let cloudParallax = Number.POSITIVE_INFINITY;
     if (
-      s.cloudDetail === "performance" &&
+      (s.cloudDetail === "performance" || s.cloudDetail === "balanced") &&
       !o.probe &&
       t === this.live &&
       near &&
@@ -3971,7 +3976,8 @@ export class Renderer {
       const at = placeOnBody(near, metres);
       const last = prevCloud.at;
       const shift = Math.hypot(at[0] - last[0], at[1] - last[1], at[2] - last[2]);
-      cloudMotion = cloudMotionPx(cam, prevCloud, pixelAngle, shift > 0 ? shift / this.nearestSurfaceM(near, metres) : 0);
+      cloudParallax = shift > 0 ? shift / this.nearestSurfaceM(near, metres) : 0;
+      cloudMotion = cloudMotionPx(cam, prevCloud, pixelAngle, cloudParallax);
     }
     this.cloudAmortizedNow =
       (performanceCloudHistory(s.cloudDetail, cloudMotion, t.cloudHistValid === true, !!o.probe) ||
@@ -3980,6 +3986,14 @@ export class Renderer {
         (this.cloudAmortize === "moving" && this.frameMotionPx >= 0.5)) &&
       this.cloudHistoryOn &&
       this.cloudHistOk;
+    this.cloudDiagonalNow =
+      !this.cloudAmortizedNow &&
+      this.cloudHistoryOn &&
+      this.cloudHistOk &&
+      t.cloudHistValid === true &&
+      !o.probe &&
+      t === this.live &&
+      cloudDiagonal(s.cloudDetail, cloudMotion, cloudParallax / pixelAngle, pixelAngle, t.height);
     u.set(
       [
         this.frameStamp,
@@ -3987,6 +4001,7 @@ export class Renderer {
         // (and the clouds' samples a layer while amortised, the high half: trace.wgsl CLOUD_N)
         o.flags |
           (this.cloudAmortizedNow ? FLAG_CLOUD_AMORTISED | (this.cloudSamples << 16) : 0) |
+          (this.cloudDiagonalNow ? FLAG_CLOUD_DIAGONAL : 0) |
           (this.cloudLightRuntimeOff ? FLAG_CLOUD_LIGHT_OFF : 0),
         o.minSpp ?? 0,
       ],
@@ -4427,7 +4442,15 @@ export class Renderer {
     }
     f.set(runways, PARAMS.runways);
     f.set(this.seaParams(near, bodies, earthK, altKm, time, tSec, s, !!o.probe), PARAMS.sea);
+    const previousDrift = this.wxDrift;
     f.set(this.weatherParams(earthSurface, altKm, time, tSec, s, !o.probe), PARAMS.wx);
+    if (!o.probe && cloudDriftJump(previousDrift, this.wxDrift, WX_DRIFT_PERIOD)) {
+      this.cloudDiagonalNow = false;
+      this.cloudAmortizedNow = false;
+      this.cloudHistOk = false;
+      t.cloudHistValid = false;
+      u[17 * 4 + 2] = o.flags | FLAG_CLOUD_WIND_JUMP | (this.cloudLightRuntimeOff ? FLAG_CLOUD_LIGHT_OFF : 0);
+    }
     // (Q2: the photographs' relighting — trace.wgsl photoRelightK, P.wx[5].w: 0 auto, 1 the photograph's light, 2 the relief's)
     f[PARAMS.wx + 5 * 4 + 3] = s.groundRelight === "photo" ? 1 : s.groundRelight === "full" ? 2 : 0;
     if (giantFlash) f.set(giantFlash, PARAMS.wx + 6 * 4);
@@ -7798,8 +7821,8 @@ export class Renderer {
         c.setBindGroup(0, t.cloudBind.bind);
         c.setBindGroup(1, t.cloudWrite);
         // (amortised — VIPER C2 —: a quarter of the half image's texels, this frame's checker)
-        const q = this.cloudAmortizedNow ? 32 : 16;
-        c.dispatchWorkgroups(Math.ceil(t.width / q), Math.ceil(t.height / q));
+        const x = this.cloudAmortizedNow || this.cloudDiagonalNow ? 32 : 16;
+        c.dispatchWorkgroups(Math.ceil(t.width / x), Math.ceil(t.height / (this.cloudAmortizedNow ? 32 : 16)));
         c.end();
         this.encodeCloudHistory(enc, t);
         // (drawn: the kernels read it — the parameters' bit written for this submission)
@@ -12524,7 +12547,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       0,
       new Float32Array([
         t.cloudHistValid && ta.valid ? 1 : 0,
-        this.cloudAmortizedNow ? 1 : 0,
+        this.cloudDiagonalNow ? 2 : this.cloudAmortizedNow ? 1 : 0,
         this.frameStamp & 3,
         this.cloudAmortizeWeight,
       ]),
@@ -12555,6 +12578,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
   /** (Q5 VIPER C2) the image's motion last frame [px]: the turn since the frame before and the nearest ground's parallax */
   frameMotionPx = Number.POSITIVE_INFINITY;
   cloudAmortizedNow = false;
+  cloudDiagonalNow = false;
   /** (Q5 VIPER C2) a weather layer's samples along the ray while amortised — the budget freed could be taken back here: 32 cost
    *  +0.22 ms over 16 with no difference seen at rest (cloud-amortize); 16 until a measure in motion says otherwise */
   cloudSamples = 16;

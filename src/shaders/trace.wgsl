@@ -405,6 +405,8 @@ const FLAG_ADAPTIVE_SPP = 2u;   // skip converged pixels (progressive / offline)
 const FLAG_TEMPORAL = 4u;       // temporal accumulation of realtime samples
 const FLAG_INTERLEAVED = 8u;    // realtime pass: one pixel per block, rotating offset
 const FLAG_AERIAL = 64u;        // the aerial perspective's table is there: the camera's rays near a world with air read it (earthLook)
+const FLAG_CLOUD_DIAGONAL = 512u;
+const FLAG_CLOUD_WIND_JUMP = 1024u;
 const FLAG_CLOUD_AMORTISED = 128u; // the clouds' march a texel in four this frame (Q5 VIPER C2: clouds, post.wgsl cloudTemporal)
 const FLAG_CLOUD_LIGHT_OFF = 256u; // a measure (PLAN-J5 J5-1): the clouds' sunward march off at run time, its code kept — its work against its presence
 const FLAG_LUT = 32u;           // the far field's LUT is there: rays between clean samples read it (main: farLut)
@@ -12186,7 +12188,8 @@ fn wxShape(q: vec3f, i: u32, hn: f32, w: f32, cheap: bool, rangeM: f32) -> WxMat
   // the displacement wrap. Keep the precipitation footprint unchanged.
   let scale = select(12800.0,select(51200.0,25600.0,family==7u),tower);
   let p = wxAt(q,scale) + vec3f(f32(i)*0.37,0.18*dev.r,0.14*dev.b);
-  let top = select(1.0,clamp(0.83+0.35*dev.r,0.55,1.0),family==1u);
+  let stormTop = select(1.0,clamp(0.90+0.26*dev.r+0.11*(dev.b-0.5),0.72,1.0),family==7u);
+  let top = select(stormTop,clamp(0.83+0.35*dev.r,0.55,1.0),family==1u);
   let h = hn/top;
   if (h >= 1.0) { return empty; }
   // Actual height in the local vertical: a tall tower must not stretch
@@ -12417,8 +12420,12 @@ fn wxCloud(ro: vec3f, rd: vec3f, tHit: f32, i: u32, Ls: vec3f, E: vec3f, jit: f3
   let sR = P.shipShadow.w;
   let sC = length(P.shipShadow.xyz);
   let tA = max(t0, select(0.0, (sC + sR) / stepM, sR > 0.0 && sC < sR));
-  let tS = select(t0, max(min(t1, t0 + 900.0 / stepM), tA), nearOn);
-  tPrev = select(t0, tA, nearOn);
+  let tS = select(tA, max(min(t1, t0 + 900.0 / stepM), tA), nearOn);
+  tPrev = tA;
+  // Grazing view from inside a deck: a quadratic first interval can span
+  // kilometres. Ease it toward cubic without losing the far endpoint.
+  let close = select(0.0, smoothstep(12000.0,65000.0,(t1-tS)*stepM) *
+    (1.0-smoothstep(300.0,1200.0,tA*stepM)), CLOUD_LIGHT_MARCH && !nearOn);
   var ext = false;
   for (var j = 0u; j < N + nN; j++) {
     cost(3u);
@@ -12429,7 +12436,7 @@ fn wxCloud(ro: vec3f, rd: vec3f, tHit: f32, i: u32, Ls: vec3f, E: vec3f, jit: f3
       tn = min(tA + mN / stepM, tS);
     } else {
       let u1 = (f32(j - nN) + 1.0) / f32(N);
-      tn = tS + (t1 - tS) * u1 * u1;
+      tn = tS + (t1 - tS) * u1 * u1 * mix(1.0,u1,close);
     }
     if (tn <= tPrev) { continue; }
     let t = mix(tPrev, tn, jit);
@@ -12760,7 +12767,7 @@ fn cloudLightVolume(@builtin(global_invocation_id) gid: vec3u) {
         WX_W = 0.0;
         return;
       }
-      let still = clvPrev(8u) > 0.5 && abs(clvPrev(9u)-csmWeatherKey()) < 1e-3 && length(vec3f(clvPrev(0u), clvPrev(1u), clvPrev(2u)) - f.up) < 1e-7 &&
+      let still = (P.frame.z & FLAG_CLOUD_WIND_JUMP) == 0u && clvPrev(8u) > 0.5 && abs(clvPrev(9u)-csmWeatherKey()) < 1e-3 && length(vec3f(clvPrev(0u), clvPrev(1u), clvPrev(2u)) - f.up) < 1e-7 &&
         length(vec3f(clvPrev(3u), clvPrev(4u), clvPrev(5u)) - Ls) < 3.5e-4 && abs(clvPrev(6u) - f.hLo) < 30.0 &&
         abs(clvPrev(7u) - f.hHi) < 30.0 && bodies[CLV_OFF].x > 0.5;
       if (CLV_EVERY > 1u && still && (gid.y / 8u) % CLV_EVERY != P.frame.x % CLV_EVERY) {
@@ -18071,7 +18078,10 @@ fn clouds(@builtin(global_invocation_id) gid0: vec3u) {
   // each thread its texel of this frame's checker, none idle beside a marching one; the others kept, rebuilt from the history by
   // post.wgsl cloudTemporal. Without FLAG_CLOUD_AMORTISED: every texel — no history, the renderer's A/B)
   let ph = P.frame.x & 3u;
-  let gid = select(gid0.xy, gid0.xy * 2u + vec2u(ph & 1u, ph >> 1u), (P.frame.z & FLAG_CLOUD_AMORTISED) != 0u);
+  let diagonal = (P.frame.z & FLAG_CLOUD_DIAGONAL) != 0u;
+  let quarter = (P.frame.z & FLAG_CLOUD_AMORTISED) != 0u;
+  let diag = vec2u(2u*gid0.x + ((gid0.y ^ ph) & 1u), gid0.y);
+  let gid = select(select(gid0.xy,diag,diagonal), gid0.xy * 2u + vec2u(ph & 1u, ph >> 1u), quarter);
   if (gid.x >= (W + 1u) / 2u || gid.y >= (H + 1u) / 2u) { return; }
   var cs = EarthClouds(0.0, vec3f(0.0), -1.0, -1.0);
   var bound = -1.0;
@@ -18109,7 +18119,7 @@ fn clouds(@builtin(global_invocation_id) gid0: vec3u) {
       WX_Q = normalize(ro);
       // A sparse lane sees every fourth frame. Advance its sequence by
       // one draw, not four (4 × 0.75488 is almost a whole number).
-      RNDV = blueDraws(gid, select(frameStamp, frameStamp >> 2u, (P.frame.z & FLAG_CLOUD_AMORTISED) != 0u));
+      RNDV = blueDraws(gid, frameStamp >> select(select(0u,1u,diagonal),2u,quarter));
       RND = RNDV.z;
       CLOUD_LIGHT_MARCH = TUNE_CLOUD_LIGHT > 0u && (P.frame.z & FLAG_CLOUD_LIGHT_OFF) == 0u;
       // (the craft's shadow on the clouds — VIPER C4 —: a sample's place from the camera [m] by its t on this ray)
@@ -18273,12 +18283,8 @@ fn csmWeatherKey() -> f32 {
     k = (k ^ (wxFamily(i)*32u + u32(round(L.z*20.0)))) * 16777619u;
     k = (k ^ u32(round(L.w))) * 16777619u;
   }
-  // Quantise drift to half a shadow texel. Fast-forwarding the weather
-  // must not preserve old bands just because the camera is stationary.
-  let drift = vec3u(P.wx[4].yzw / 100.0);
-  k = (k ^ drift.x) * 16777619u;
-  k = (k ^ drift.y) * 16777619u;
-  return f32((k ^ drift.z) & 0x00ffffffu);
+  // Wind discontinuities are checked across the periodic seam by the renderer.
+  return f32(k & 0x00ffffffu);
 }
 // (the map's table — gpu-tables.ts TABLE_CSM —: its head the frame before, the kernel's own reference)
 const TABLE_CSM_OFF = 921779u;
@@ -18320,11 +18326,19 @@ fn cloudShadow(@builtin(global_invocation_id) gid: vec3u) {
         // (P8: this row's turn, or the frame moved since the last — the head the frame before wrote)
         let prevC = bodies[TABLE_CSM_OFF];
         let prevT = bodies[TABLE_CSM_OFF + 3u];
-        // (the centre compared in the map's plane — its snapped texel —, not in space: it slides along the light as the camera flies)
-        let dc = vec2f(dot(prevC.xyz - C, right), dot(prevC.xyz - C, upP)) / texel;
-        // (and the clouds the same — the weather's layers, the map's opacity —: a change of weather all of it at once)
-        let still = prevT.w > 0.5 && all(abs(dc) < vec2f(0.1)) && length(prevT.xyz - toward) < 3.5e-4 &&
-          abs(bodies[TABLE_CSM_OFF + 1u].w - csmWeatherKey()) < 1e-3;
+        // A world-locked centre avoids a full refresh on every 208 m snap.
+        // Keep the entire old light basis and depth origin together, including
+        // in the header. Compare to the anchor, never to the last frame's drift.
+        let prevR = bodies[TABLE_CSM_OFF + 1u];
+        let still = (P.frame.z & FLAG_CLOUD_WIND_JUMP) == 0u && CSM_EVERY > 1u && prevT.w > 0.5 && prevC.w == half &&
+          length(prevC.xyz - up) < 8.0*texel && length(prevT.xyz - toward) < 3.5e-4 &&
+          length(prevR.xyz - right) < 5e-4 && abs(prevR.w - csmWeatherKey()) < 1e-3;
+        if (still) {
+          C = prevC.xyz;
+          right = prevR.xyz;
+          upP = bodies[TABLE_CSM_OFF + 2u].xyz;
+          toward = prevT.xyz;
+        }
         // (by bands of 8 rows — a workgroup's —, not rows: a row in four left every SIMD group a lane marching, the others idle beside
         // it — on an M1 no gain at all)
         let every = select(CSM_EVERY,min(CSM_EVERY,4u),wxStyle().y>=2u);
@@ -18380,7 +18394,7 @@ fn cloudShadow(@builtin(global_invocation_id) gid: vec3u) {
             // (each texel's steps offset by its own fixed draw — the texel counted from the world's, not the map's moving centre:
             // still as the map follows the camera —: the steps' bands on the clouds' and the ground's shadows broken into a fine
             // grain the lookup's bilinear smooths; TUNE_GSKIP 2097152: the steps' middles, as before)
-            let wi = vec2i(i32(round(cx / texel)) + i32(gid.x), i32(round(cy / texel)) - i32(gid.y));
+            let wi = vec2i(i32(round(dot(C,right) / texel)) + i32(gid.x), i32(round(dot(C,upP) / texel)) - i32(gid.y));
             let jt = select(fract(52.9829189 * fract(0.06711056 * f32(wi.x) + 0.00583715 * f32(wi.y))), 0.5, (TUNE_GSKIP & 2097152u) != 0u);
             for (var i = 0u; i < N; i++) {
               let sm = s1 - (f32(i) + jt) * ds;

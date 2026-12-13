@@ -2669,7 +2669,7 @@ export const SCHEMA: ControlDef[] = [
     effect: "scene",
     label: "Weather cloud detail",
     options: CLOUD_DETAILS.map((value, i) => ({ value, label: ["Performance", "Balanced", "Ultra", "Cinematic"][i]! })),
-    help: "Performance reuses recent samples during slow motion. Balanced updates all rays. Ultra and Cinematic refine nearby mist at higher GPU cost.",
+    help: "Performance and Balanced alternate samples during steady flight and update all rays during abrupt turns. Ultra and Cinematic refine nearby mist at higher GPU cost.",
     keywords: "clouds nuages performance quality",
   },
   {
