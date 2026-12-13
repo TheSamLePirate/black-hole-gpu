@@ -1358,6 +1358,7 @@ R reconstruction/sortie, S ombres/sondes amorties, Z hors budget (diagnostic, ch
 | C6e | `trees' shadow map` (+ couche bâtiments non chronométrée) | `scenery-raster.ts:1084` | rendu profondeur sur `tsmTex` 2048²×2 ; les arbres découpés à leur houppier vu du Soleil (`shadowFs`, depuis le 14 nov. 2026 ; les proxies entiers et leur levier `treeShadowCut` retirés à J5-R, 15 nov.) | caméra déplacée de 128 m dans le plan du Soleil **ou le long du Soleil** (le centre calé aussi sur cet axe depuis le 15 nov. 2026, J4-5 : il suivait la caméra, la carte redessinée **à chaque image** en vol — 359 fois par vol de 20 s sur les Maures, 36 après ; **GPU p50 55,9 → 53,1 ms**, A B A B A, kerr-mini ; `tsmDraws` le compte ; l'ancien chemin et son levier retirés à J4-R), Soleil, révision du décor, bascule de la découpe ; **arbres proches en géométrie (J9, revu le 24 nov.)** : état de la géométrie proche, caméra déplacée de 8 m depuis le dernier dessin proche puis une fois le fondu fini (+0,4 s), et le vent (2 Hz par unité, ≤ 4 Hz) — coût non mesuré | → `tsmTex`, `TABLE_TSM` → traceur 41 | S |
 | C6′ | `body raster heights`, `body raster visibility`, `body from the Sun` | `body-raster.ts:420`, `:507`, `:537` ; `terrain-raster.ts:705`, `:905` | `bodyHeights` (calcul), `bodyVs/Fs` (+ nuages de Mann), `bodySunVs` | autre monde à relief, < 1,5 rayon | même cible de distance ; `sunDepth` cascade 0 ; même contrôle de profondeur du récepteur que C6c (Lune et autres corps éclairés par le Soleil), puis `nearShadow` reprend sa marche/horizons hors couverture | V/S |
 | — | `weather formations` (hors image, sans timestamp) | `noise3d.ts`, compute `sculpt`, 16 × 16 × 8 groupes de 8 × 8 | une fois par création du bruit 3D | sites périodiques et profils de hauteur → `noiseTex` tranches 261–452 → C7, C8, C11 et les appels directs de `wxCloud` | A |
+| — | `giant cloud formations` (hors image, sans timestamp) | `noise3d.ts`, compute `sculptGiant`, 16 × 16 × 6 groupes de 8 × 8 | une fois par création du bruit 3D | 6 familles volumétriques joviennes/kroniennes (mésas de zones, bandes de cisaillement K-H, supercellules à enclume et mammatus, terrasses spirales de vortex, canyons profonds NH₄SH/H₂O, cirrus stratosphériques) → `noiseTex` tranches 453–596 → `giantAtlas` (`giantSigmaAt`, `giantInside`) | A |
 | C7 | `clouds' shadow map` | `renderer.ts:9187` | trace `cloudShadow` (**module entier**, non spécialisé), 48×48 | près de la Terre, ombre des nuages | → `csmTex` 384² → `TABLE_CSM` → traceur 40, C8, C11 | A |
 | C8 | `clouds' light volume` | `renderer.ts:9275` | trace `cloudLightVolume` (module entier), 1 bande sur 4 | passe des nuages active | → `clvTex` 1536×72 → `TABLE_CLV` → C11 | A |
 | C9 | `sky ambient` | `renderer.ts:9357` | trace `skyAmbient` (module entier) | près de la Terre, 1 frame sur 3 (aussi en qualité) | → `TABLE_SKY` → tous les noyaux | A |
@@ -1503,7 +1504,7 @@ soumettre (`renderer.ts:10842`).
 | vaisseau : `resolved` (+ stockage), **`ship: in the scene`** (rgba8 W×H, r), boîte **`ship: motion`** (rgba32f + depth32f, taille de la boîte) | | `encodeShip` / `encodeCompose` | display et bloom (`downShip`) : l'image sans les pixels déjà dans la scène (bords, verres) ; le masque : pluie, rayures, brume de chaleur, profondeur de champ, cartes (`overlay.wgsl` liaison 4) |
 | historiques `temporal.hist[2]`, `alb[2]` ; `taau.hist[2]`, `out` | rgba16f, W×H ; taille toile | temporal ; taau | temporal, taau, display ; **`taau.out` (`taau image`, COPY_SRC) ou `hdr` niveau 0 : l'export de la couleur complète de l'image vivante, avant l'optique — `renderer.sceneColor` / `sceneColorEXR`, PLAN-J1 J1-6, relu entre deux images** |
 | `lut` | rgba32f + r32f, (W/8+2)×(H/8+2) | C2 | `main` |
-| `noiseTex`, liaison 24 | rgba16float 128×128×453. Tranches 0–260 inchangées. Formations 8×24 tranches, +24 Mio bruts et fixes | `sculpt` → densité, ouvertures haute et basse, masse de colonne | `wxAtlas`, trois projections pondérées, z borné aux centres des tranches |
+| `noiseTex`, liaison 24 | rgba16float 128×128×597. Tranches 0–260 inchangées ; formations Terre 8×24 (261–452) ; formations géantes 6×24 (453–596, +18,8 Mio bruts et fixes) | `sculpt` et `sculptGiant` → densité, ouvertures haute et basse, masse de colonne | `wxAtlas` (Terre) et `giantAtlas` (Jupiter/Saturne), z borné aux centres des tranches |
 | nuages `cloudCur/cloud/cloudHist A/B` | rgba32f demi-résolution | C11, C12 | traceur, occlusion |
 | `ao` | r32f demi-résolution | C6d | traceur |
 | `bloomTex`, `blur`, `denoise`, `dof`, `beam`, `gather`, `polAcc`, `polGrid` | divers | E | display |
@@ -2271,9 +2272,9 @@ Paris jusqu'à `earthSettled` » chronométré par étape.
 
 <!-- pipeline-inventory:begin (bun scripts/pipeline-inventory.ts --write) -->
 
-_Généré le 2026-12-13T18:49:06Z sur `03211e1ce` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
+_Généré le 2026-12-13T19:43:25Z sur `9293e9d6f` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
 
-**145 sites de création de pipeline** (98 rendu, 47 calcul, dont 74 asynchrones) et 53 `createShaderModule` dans 38 fichiers ; **54 programmes WGSL** (20 fichiers .wgsl, 34 chaînes dans le TypeScript) ; **72 libellés de passes** du profileur GPU (+ 13 sites à libellé dynamique).
+**146 sites de création de pipeline** (98 rendu, 48 calcul, dont 74 asynchrones) et 54 `createShaderModule` dans 38 fichiers ; **55 programmes WGSL** (20 fichiers .wgsl, 35 chaînes dans le TypeScript) ; **72 libellés de passes** du profileur GPU (+ 13 sites à libellé dynamique).
 
 #### A.1 Sites de création de pipeline, par fichier
 
@@ -2289,6 +2290,7 @@ _Généré le 2026-12-13T18:49:06Z sur `03211e1ce` (arbre de travail). Ne pas é
 | `src/system/body-raster.ts` | 3 | 1 | 1 | 4 |
 | `src/system/thermal-view.ts` | 4 | 0 | 4 | 4 |
 | `src/jwst.ts` | 3 | 0 | 1 | 3 |
+| `src/noise3d.ts` | 1 | 2 | 3 | 0 |
 | `src/station.ts` | 3 | 0 | 1 | 0 |
 | `src/system/earth-tiles.ts` | 1 | 2 | 3 | 0 |
 | `src/vegetation/tree-impostors.ts` | 2 | 1 | 2 | 3 |
@@ -2296,7 +2298,6 @@ _Généré le 2026-12-13T18:49:06Z sur `03211e1ce` (arbre de travail). Ne pas é
 | `src/crew/sys3d/gpu.ts` | 2 | 0 | 1 | 0 |
 | `src/endurance.ts` | 2 | 0 | 1 | 0 |
 | `src/mipgen.ts` | 2 | 0 | 1 | 1 |
-| `src/noise3d.ts` | 1 | 1 | 2 | 0 |
 | `src/sky.ts` | 0 | 2 | 1 | 0 |
 | `src/studio/accumulate.ts` | 0 | 2 | 1 | 0 |
 | `src/system/earth-shore.ts` | 0 | 2 | 2 | 2 |
@@ -2348,8 +2349,9 @@ _Généré le 2026-12-13T18:49:06Z sur `03211e1ce` (arbre de travail). Ne pas é
 | `src/jwst.ts:107` | render async | — | — |
 | `src/mipgen.ts:31` | render | — | — |
 | `src/mipgen.ts:40` | render async | `mips` | — |
-| `src/noise3d.ts:202` | render | — | `vs`, `fs` |
-| `src/noise3d.ts:227` | compute | — | — |
+| `src/noise3d.ts:335` | render | — | `vs`, `fs` |
+| `src/noise3d.ts:360` | compute | — | — |
+| `src/noise3d.ts:369` | compute | — | — |
 | `src/renderer.ts:1808` | compute async | — | `main` |
 | `src/renderer.ts:1813` | compute async | — | `lut` |
 | `src/renderer.ts:1837` | compute async | — | `env` |
@@ -2474,7 +2476,7 @@ _Généré le 2026-12-13T18:49:06Z sur `03211e1ce` (arbre de travail). Ne pas é
 
 | source | lignes | points d'entrée |
 |---|---:|---|
-| `src/shaders/trace.wgsl` | 18849 | 18 entrées : cloudLightVolume, aerial, lut, main, shade, shadeMark, shadeLiteFinish, shadeWaterFinish, shadeLiteLight, shadeLite, skyFill, shadeWater, clouds, skyAmbient, cloudShadow, env, probe, shadeStars |
+| `src/shaders/trace.wgsl` | 19019 | 18 entrées : cloudLightVolume, aerial, lut, main, shade, shadeMark, shadeLiteFinish, shadeWaterFinish, shadeLiteLight, shadeLite, skyFill, shadeWater, clouds, skyAmbient, cloudShadow, env, probe, shadeStars |
 | `src/shaders/ship.wgsl` | 3111 | 40 entrées : envCopy, envDown, envGGX, envSH, ctlVs, depthVs, depthCutVs, depthCutFs, shadowCutVs, shadowCutFs, vs, mirrorVs, shadowVs, fs, hullDepthVs, hullDepthFs, ownMaskFs, plumeVs, plumeFs, glowVs, glowFs, distVs, distFs, sheathVs, sheathFs, trailVs, trailFs, lampVs, lampFs, compVs, compFs, fsCabin, fsCabinGlass, fsJetGlass, motionVs, motionCutVs, motionCutFs, motionFs, composeColor, composeSurface |
 | `src/shaders/post.wgsl` | 1416 | 18 entrées : gatherH, atrous, beamH, beamV, polgrid, resolve, down, downShip, dof, flareMeter, up, meter, stars, motionBlur, temporal, occlusion, cloudTemporal, taau |
 | `src/system/scenery-raster.ts:208` | 1212 | 31 entrées : cull, cullBoxes, clampBoxes, shadowVs, shadowFs, proxyVs, proxyFs, boxVs, boxFs, bridgeMarkFs, boxMarkVs, boxShadowVs, meshShadowVs, meshVs, meshFs, boxSolidVs, benchCull, benchQuadVs, benchVs, benchShadowVs, farCull, farVs, farQuadVs, farFs, farLampCull, farLampVs, farCarCull, farCarVs, nearCellVs, nearCellShadowVs, farShadowVs |
@@ -2497,6 +2499,7 @@ _Généré le 2026-12-13T18:49:06Z sur `03211e1ce` (arbre de travail). Ne pas é
 | `src/system/bc-encode.ts:13` | 163 | bc7 (c), bc5 (c) |
 | `src/shaders/endurance.wgsl` | 145 | vs (v), fs (f), compVs (v), compFs (f) |
 | `src/system/terrain-raster.ts:51` | 131 | seaVs (v), seaFs (f), seaResolve (c) |
+| `src/noise3d.ts:130` | 116 | sculptGiant (c) |
 | `src/crew/sys3d/gpu.ts:9` | 101 | vl (v), fl (f), vd (v), fd (f) |
 | `src/system/body-raster.ts:103` | 91 | bodyHeights (c), bodyVs (v), bodySunVs (v), bodyCloudVs (v), bodyCloudFs (f), bodyFs (f) |
 | `src/noise3d.ts:27` | 86 | sculpt (c) |
@@ -2504,7 +2507,7 @@ _Généré le 2026-12-13T18:49:06Z sur `03211e1ce` (arbre de travail). Ne pas é
 | `src/system/day-clouds.ts:58` | 74 | vs (v), cover (f), down (f) |
 | `src/vegetation/tree-impostors.ts:61` | 74 | vs (v), vsTop (v), fs (f) |
 | `src/shaders/mask.wgsl` | 73 | cell (c), main (c) |
-| `src/noise3d.ts:116` | 71 | vs (v), fs (f) |
+| `src/noise3d.ts:249` | 71 | vs (v), fs (f) |
 | `src/system/gtao.ts:34` | 67 | gtao (c) |
 | `src/system/earth-shore.ts:100` | 64 | seeds (c), flood (c), finish (c) |
 | `src/studio/accumulate.ts:8` | 58 | add (c), resolve (c) |
@@ -2641,8 +2644,9 @@ Leur coût n'apparaît que dans l'intervalle de complétion de la frame (ou d'un
 | jwst | `src/jwst.ts:271` |
 | render pass | `src/meshbox.ts:192` |
 | render pass | `src/mipgen.ts:69` |
-| render pass | `src/noise3d.ts:216` |
-| weather formations | `src/noise3d.ts:231` |
+| render pass | `src/noise3d.ts:349` |
+| weather formations | `src/noise3d.ts:364` |
+| giant cloud formations | `src/noise3d.ts:373` |
 | render pass | `src/renderer.ts:5957` |
 | compute pass | `src/renderer.ts:9118` |
 | compute pass | `src/renderer.ts:14644` |

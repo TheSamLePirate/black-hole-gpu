@@ -145,6 +145,20 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2026-12-13 20:03 UTC — Nuages volumétriques des planètes géantes inspirés de Cloud Lab (branche `feat/nuages-geantes-aaa`, §7, §19)
+
+- Contribution à la destination : étend la méthode Cloud Lab (squelette 3D cuit, érosion multi-échelles déformée par le domaine, lumière pré-intégrée par colonne) aux nuages volumétriques de Jupiter et Saturne (`giantInside`, `giantSigmaAt`), couplés aux vrais motifs planétaires.
+- Réalisé :
+  - `src/noise3d.ts` : ajout d'un atlas 3D dédié aux planètes géantes (`GFORM_Z = 453`, `GFORM_COUNT = 6`, `GFORM_LEVELS = 24`, `NOISE_DEPTH = 597`, +18,8 Mio fixes dans `noiseTex`), cuit une fois au démarrage par le noyau compute `sculptGiant` (`GIANT_FORM_BAKE`) : (0) mésas et dômes de zones NH₃, (1) bandes de cisaillement de jet et rouleaux de Kelvin-Helmholtz, (2) supercellules convectives géantes à cheminée spirale, enclume cisaillée, dôme overshooting et lobes mammatus, (3) terrasses spirales de vortex anticycloniques (Grande Tache Rouge, Ovale BA, cyclone polaire), (4) canyons et falaises en surplomb des couches profondes NH₄SH/H₂O, (5) cirrus et ondes de gravité stratosphériques. Chaque voxel stocke `(densité, skyVis, deepVis, colMass)`.
+  - `src/shaders/trace.wgsl` : `giantAtlas`, `giantVortexLocal`, couplage spatial par pas de rayon à la carte réelle (`mapHi`), aux profils de vent/cisaillement (`giantWind`), à la topographie méthane Hubble OPAL (`giantTop`) et à la tuile de turbulence β-plane (`GTILE_Z0`), chemin rapide pour les rayons d'ombre solaire (`det == 0`), et éclairage pré-intégré Cloud Lab (`GI_SKY`, `GI_DEEP`, `GI_MASS`, relief `powder` et rebond chaud ambré des couches profondes NH₄SH).
+  - `scripts/check-wgsl.ts`, `docs/GRAPHICS-PIPELINE.md`, `docs/E2E-CATALOGUE.md`, `tests/giant-tile.test.ts`, `tests/giant-clouds.test.ts`, `tests/e2e/probes/jupiter-cloud-lab.e2e.test.ts`.
+- Preuves :
+  - Statique et unitaire : `bun scripts/check-wgsl.ts` (99/99 shaders Apple), `tsc --noEmit`, Biome, `pipeline-inventory --check`, `check:proofs` (16/16 suites, 0 violation), `tests/giant-clouds.test.ts` (14/14), `tests/giant-tile.test.ts` (2/2), `tests/cloud-forms.test.ts` (18/18), `tests/e2e-catalogue.test.ts` (3/3).
+  - WebGPU observé sur M1 Max : `bun run e2e jupiter-cloud-lab` (1/1 PASS, 6 familles GPU vérifiées distinctes par relecture, captures `docs/progress/nuages-geantes/03-seb-jet-shear.png` et `04-deep-canyon.png` montrant supercellules sculptées et canyons NH₄SH/NH₃).
+  - Non effectué : pas de benchmark A/B de cadence soutenue sur M1 Max ni sur kerr-mini, pas de suite complète `bun test` ni `check:explore`.
+- Limites / transitions restantes : les poses 01/02/05 de la sonde ont été placées dans le cœur du plafond NH₃ relevé (GRS/Zone/Pôle) et sont à recadrer au-dessus des sommets ou dans les vallées ; le coût GPU exact de `giantInside` reste à mesurer en A/B sur les deux Macs.
+- Suite : mesurer le coût GPU A/B de `giantInside` sur kerr-mini et M1 Max, et ajouter des vues de référence au-dessus de la Grande Tache Rouge et de l'hexagone de Saturne.
+
 ### 2026-12-13 18:52 UTC — stabilisation des contours et coût en vol (§7, §8)
 
 - Base 03211e1ce. `trace.wgsl` prépare le repère solaire hors de la boucle de densité de C11.

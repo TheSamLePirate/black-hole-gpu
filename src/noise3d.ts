@@ -111,8 +111,141 @@ fn sculpt(@builtin(global_invocation_id) id: vec3u) {
   }
 }`;
 
-/** Depth including both guards, the giants, blue noise and the weather atlas (trace.wgsl NOISE_DZ). */
-export const NOISE_DEPTH = FORM_Z + FORM_COUNT * FORM_LEVELS;
+// Giant-planet Cloud Lab formation atlas (Jupiter & Saturn): six volumetric families sculpted once on the GPU
+// into the shared 3D noise texture (slices GFORM_Z .. NOISE_DEPTH - 1). Each voxel stores:
+//   r: sculpted cloud skeleton density [0, 1]
+//   g: upper-hemisphere sky aperture 1 / (1 + 0.28 * above)
+//   b: lower-hemisphere deep-atmosphere aperture 1 / (1 + 0.28 * below) (warm NH4SH / thermal bounce)
+//   a: column optical mass sum / GFORM_LEVELS (thick core sheltering + internal multi-scattering)
+// Families (uv.x = zonal/tangential, uv.y = meridional/radial, h = normalized altitude):
+//   0: Jovian zone billow mesas (upwelling NH3 cumulus-congestus & terraced domes)
+//   1: Zonal jet shear bands (anisotropic Kelvin-Helmholtz billows, chevron wakes & festoon lanes)
+//   2: Colossal moist supercell / mushball plume (spiraling updraft, cauliflower turrets, sheared anvil, overshooting dome & mammatus)
+//   3: Anticyclonic vortex collar (Great Red Spot / Oval BA / polar cyclone spiral terraced ramparts)
+//   4: Deep canyon decks (cavernous NH4SH & H2O undercut banks & overhanging shelves)
+//   5: Stratospheric veil & gravity-wave cirrus (high-altitude fibrous ammonia ice streaks)
+export const GFORM_Z = FORM_Z + FORM_COUNT * FORM_LEVELS;
+export const GFORM_LEVELS = 24;
+export const GFORM_COUNT = 6;
+export const GIANT_FORM_BAKE = `
+@group(0) @binding(0) var atlas: texture_storage_3d<rgba16float, write>;
+
+fn site(p: vec2f, cells: u32, salt: u32) -> vec4f {
+  let x = p * f32(cells);
+  var best = vec4f(9.0);
+  for (var j = -1; j <= 1; j++) {
+    for (var i = -1; i <= 1; i++) {
+      let g = floor(x) + vec2f(f32(i), f32(j));
+      let w = vec2u(vec2i(g) & vec2i(i32(cells) - 1));
+      var h = (w.x + w.y * cells + salt) * 747796405u + 2891336453u;
+      h = ((h >> ((h >> 28u) + 4u)) ^ h) * 277803737u;
+      let r = vec3f(vec3u(h, h >> 8u, h >> 16u) & vec3u(255u)) / 255.0;
+      let d = x - g - (0.16 + 0.68 * r.xy);
+      let rr = dot(d, d);
+      if (rr < best.x) { best = vec4f(rr, r.z, d); }
+    }
+  }
+  return vec4f(sqrt(best.x), best.yzw);
+}
+
+fn band(h: f32, centre: f32, radius: f32) -> f32 {
+  return 1.0 - smoothstep(0.52, 1.0, abs(h - centre) / max(radius, 0.001));
+}
+
+@compute @workgroup_size(8, 8)
+fn sculptGiant(@builtin(global_invocation_id) id: vec3u) {
+  let uv = (vec2f(id.xy) + 0.5) / 128.0;
+  let fam = id.z;
+  let TAU = 6.2831853;
+  // Isotropic & zonally-stretched Voronoi sites for Jovian cloud skeletons
+  let a = site(uv, 4u, (fam + 11u) * 977u);
+  let b = site(uv, 8u, (fam + 11u) * 1543u);
+  let c = site(uv, 16u, (fam + 11u) * 3187u);
+  let az = site(vec2f(uv.x, fract(uv.y * 2.0)), 4u, (fam + 23u) * 1103u);
+  let bz = site(vec2f(uv.x, fract(uv.y * 2.0)), 8u, (fam + 23u) * 2207u);
+  let cap = sqrt(max(0.0, 1.0 - 2.9 * a.x * a.x));
+  let capZ = sqrt(max(0.0, 1.0 - 2.8 * az.x * az.x));
+  let lobes = 0.20 * (0.5 - b.x) + 0.10 * (0.5 - c.x);
+  let rise = cap * (0.48 + 0.40 * a.y) + lobes;
+  let wave = sin(TAU * (uv.y * 3.0 + 0.18 * sin(TAU * (uv.x * 2.0)) + 0.08 * cos(TAU * (uv.x * 4.0 - uv.y * 2.0))));
+  var column: array<f32, ${GFORM_LEVELS}>;
+  var sum = 0.0;
+  for (var k = 0u; k < ${GFORM_LEVELS}u; k++) {
+    let h = f32(k) / ${GFORM_LEVELS - 1}.0;
+    var d = 0.0;
+    switch fam {
+      case 0u: {
+        // Jovian zone billow mesas: broad undulating NH3 shelf + towering multi-tiered cauliflower domes
+        let shelf = band(h, 0.26 + 0.08 * wave + 0.5 * lobes, 0.20 + 0.14 * cap);
+        let dome = band(h, 0.34 + 0.36 * rise, 0.16 + 0.34 * rise) * smoothstep(0.06, 0.36, cap + 0.12);
+        let turret = band(h, 0.62 + 0.22 * (1.0 - b.x), 0.14 + 0.12 * b.y) * smoothstep(0.28, 0.62, rise);
+        d = max(shelf * 0.85, max(dome, turret * 0.92));
+      }
+      case 1u: {
+        // Zonal jet shear bands: elongated wind-torn streets, breaking Kelvin-Helmholtz rollers & chevron wakes
+        let kh = sin(TAU * (4.0 * uv.y + 0.24 * sin(TAU * (2.0 * uv.x + 0.85 * h)) + 0.12 * cos(TAU * (4.0 * uv.x - 1.2 * h))));
+        let roller = smoothstep(-0.35, 0.65, kh) * band(h, 0.44 + 0.18 * kh + 0.5 * lobes, 0.17 + 0.14 * capZ);
+        let streak = band(h, 0.56 + 0.14 * wave + 0.08 * (0.5 - bz.x), 0.14 + 0.12 * (1.0 - bz.x)) * (0.28 + 0.72 * capZ);
+        let wisp = band(h, 0.76 + 0.10 * kh, 0.10) * smoothstep(0.2, 0.85, kh);
+        d = max(roller * 0.95, max(streak * 0.78, wisp * 0.55));
+      }
+      case 2u: {
+        // Colossal Jovian supercell / mushball plume: spiraling updraft, flank turrets, sheared anvil, overshooting dome & mammatus
+        let shift = vec2f(0.16 * (h - 0.45), 0.06 * sin(TAU * h));
+        let r = length(a.zw - shift);
+        let spiral = 0.055 * sin(18.0 * r + TAU * h) * a.z;
+        let shaft = band(h, 0.38, 0.40) * (1.0 - smoothstep(0.16, 0.36, r + spiral));
+        let turret = band(h, 0.50 + 0.16 * (0.5 - b.x), 0.24) * (1.0 - smoothstep(0.24, 0.48, r)) * (0.65 + 0.35 * (1.0 - b.x));
+        // Broad anvil canopy + overshooting convective dome at the core
+        let anvil = band(h, 0.80 - 0.12 * r + 0.5 * lobes, 0.11 + 0.05 * cap) * (1.0 - smoothstep(0.48, 0.76, r));
+        let dome = band(h, 0.88 + 0.08 * cap, 0.11) * (1.0 - smoothstep(0.08, 0.28, r));
+        // Pendant mammatus lobes hanging under the anvil overhang
+        let drop = sqrt(max(0.0, 1.0 - 4.4 * b.x * b.x)) * (0.22 + 0.16 * b.y);
+        let mamUnder = 0.70 - drop + 0.04 * (c.x - 0.4);
+        let mammatus = smoothstep(mamUnder - 0.05, mamUnder + 0.07, h) * (1.0 - smoothstep(0.76, 0.86, h))
+          * smoothstep(0.22, 0.40, r) * (1.0 - smoothstep(0.48, 0.72, r));
+        d = max(max(shaft, turret * 0.90), max(max(anvil, dome), mammatus * 0.85));
+      }
+      case 3u: {
+        // Anticyclonic vortex collar: concentric spiral terraced ramparts (Great Red Spot / Oval BA / polar eyewall)
+        let groove = sin(TAU * (5.0 * uv.y + 0.32 * sin(TAU * (2.0 * uv.x + 0.35 * h)) + 0.30 * h));
+        let t1 = band(h, 0.26 + 0.08 * groove, 0.22 + 0.08 * capZ);
+        let t2 = band(h, 0.54 + 0.09 * groove + 0.4 * lobes, 0.18 + 0.08 * (1.0 - bz.x)) * (0.55 + 0.45 * smoothstep(-0.4, 0.7, groove));
+        let t3 = band(h, 0.80 + 0.07 * groove + 0.5 * lobes, 0.13 + 0.06 * cap) * smoothstep(-0.2, 0.75, groove + 0.3 * cap);
+        d = max(t1 * 0.85, max(t2 * 0.95, t3));
+      }
+      case 4u: {
+        // Deep canyon decks (NH4SH & H2O): massive undercut cliffs, cavernous overhangs & layered banks
+        let cut = 0.28 + 0.24 * (1.0 - cap) - 0.10 * (0.5 - b.x);
+        let overhang = smoothstep(cut - 0.06, cut + 0.10, h) * (1.0 - smoothstep(0.76 + lobes, 0.95 + lobes, h));
+        let pillar = band(h, 0.42 + 0.15 * rise, 0.34) * smoothstep(0.22, 0.58, cap);
+        let ledge = band(h, 0.66 + 0.10 * wave, 0.14) * (0.5 + 0.5 * (1.0 - b.x));
+        d = max(overhang * smoothstep(0.10, 0.45, cap + 0.2 * (1.0 - b.x)), max(pillar * 0.9, ledge * 0.72));
+      }
+      default: {
+        // High-altitude stratospheric ammonia veil & mesoscale gravity-wave cirrus
+        let fibre = sin(TAU * (10.0 * uv.y + 0.45 * wave + 1.3 * h * h));
+        let grav = sin(TAU * (6.0 * uv.x + 2.0 * uv.y + 0.25 * sin(TAU * 3.0 * uv.y)));
+        let sheet = (0.16 + 0.52 * smoothstep(-0.35, 0.85, fibre)) * band(h, 0.52 + 0.16 * wave + 0.5 * lobes, 0.22);
+        let ripple = (0.12 + 0.38 * smoothstep(-0.2, 0.9, grav)) * band(h, 0.66 + 0.08 * grav, 0.14);
+        d = max(sheet, ripple * 0.75);
+      }
+    }
+    column[k] = clamp(d, 0.0, 1.0);
+    sum += column[k];
+  }
+  var below = 0.0;
+  for (var k = 0u; k < ${GFORM_LEVELS}u; k++) {
+    let d = column[k];
+    let above = max(0.0, sum - below - d);
+    let vis = 1.0 / (1.0 + 0.28 * vec2f(above, below));
+    textureStore(atlas, vec3u(id.xy, ${GFORM_Z}u + fam * ${GFORM_LEVELS}u + k), vec4f(d, vis, sum / ${GFORM_LEVELS}.0));
+    below += d;
+  }
+}`;
+
+/** Depth including both guards, the giants, blue noise, Earth weather atlas and giant cloud atlas (trace.wgsl NOISE_DZ). */
+export const NOISE_DEPTH = GFORM_Z + GFORM_COUNT * GFORM_LEVELS;
 const BAKE = `
 fn pcg(v: u32) -> u32 {
   let s = v * 747796405u + 2891336453u;
@@ -233,6 +366,18 @@ export function bakeNoise3d(device: GPUDevice): GPUTexture {
   bake.setBindGroup(0, device.createBindGroup({ layout: sculpt.getBindGroupLayout(0), entries: [{ binding: 0, resource: view }] }));
   bake.dispatchWorkgroups(N / 8, N / 8, FORM_COUNT);
   bake.end();
+  const sculptGiant = device.createComputePipeline({
+    layout: "auto",
+    compute: { module: device.createShaderModule({ code: GIANT_FORM_BAKE, label: "giant cloud formations" }), entryPoint: "sculptGiant" },
+  });
+  const bakeGiant = enc.beginComputePass({ label: "giant cloud formations" });
+  bakeGiant.setPipeline(sculptGiant);
+  bakeGiant.setBindGroup(
+    0,
+    device.createBindGroup({ layout: sculptGiant.getBindGroupLayout(0), entries: [{ binding: 0, resource: view }] }),
+  );
+  bakeGiant.dispatchWorkgroups(N / 8, N / 8, GFORM_COUNT);
+  bakeGiant.end();
   device.queue.submit([enc.finish()]);
   void device.queue.onSubmittedWorkDone().then(() => bufs.forEach((b) => b.destroy()));
   void loadBlueNoise(device, tex);
