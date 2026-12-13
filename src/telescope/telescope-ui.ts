@@ -10,10 +10,22 @@ import { fmtAngle, focalLength, type ReticleStyle } from "../ui/telescope";
 import { onEscape } from "../ui/keys";
 import { findMessier, fmtDecDms, fmtRaHms, MESSIER_BY_ID, parseRaDec, raDecToHome, type MessierObject } from "./messier";
 import { DEEP_SKY_SURVEYS, getSurvey, type SurveyGroup, type SurveyId } from "./surveys";
-import { OVERLAY_TINTS, type DeepSkyBlendMode, type DeepSkyRenderParams, type OverlayBlendMode, type OverlayTintId } from "./deep-sky-pass";
+import {
+  LAYER_COLORMAPS,
+  OVERLAY_TINTS,
+  type DeepSkyBlendMode,
+  type DeepSkyLayerStyle,
+  type DeepSkyRenderParams,
+  type LayerBlendMode,
+  type LayerColormapId,
+  type LayerStretchCurve,
+  type OverlayBlendMode,
+  type OverlayTintId,
+} from "./deep-sky-pass";
 import type { DeepSkyLoaderState } from "./deep-sky-loader";
-import type { ImportedAstroImage } from "./astro-import";
+import type { ImportedAstroMeta } from "./astro-import";
 import type { LegacySurveyLayer, ResolvedAstroObject, SimbadFieldObject } from "./astro-services";
+import type { MountMode, ObservatoryLayerSnapshot, StackPresetId } from "./controller";
 
 export type DrawerTab = "targets" | "deepsky" | "instrument" | null;
 export type SkyOptionKey = "skyLines" | "starNames" | "gridEquatorial" | "gridHorizontal" | "skyEcliptic";
@@ -21,6 +33,8 @@ export type SkyOptionKey = "skyLines" | "starNames" | "gridEquatorial" | "gridHo
 export interface TelescopeTelemetry {
   targetName: string | null;
   tracking: "body" | "sidereal" | "free";
+  mountMode: MountMode;
+  siderealTracking: boolean;
   canRecenter: boolean;
   fovDeg: number;
   raDeg: number | null;
@@ -59,13 +73,24 @@ export interface TelescopeUiHost {
   getDeepSkyState(): DeepSkyLoaderState;
   getOverlayState(): DeepSkyLoaderState;
   getDeepSkyParams(): DeepSkyRenderParams;
-  getImported(): { base: Omit<ImportedAstroImage, "rgba"> | null; overlay: Omit<ImportedAstroImage, "rgba"> | null };
+  getImported(): { base: ImportedAstroMeta | null; overlay: ImportedAstroMeta | null };
+  getLayers(): ObservatoryLayerSnapshot[];
+  getSoloLayerId(): string | null;
   setOverlayEnabled(on: boolean): void;
   setOverlaySurvey(id: SurveyId): void;
-  importFile(file: File, slot: "base" | "overlay"): Promise<Omit<ImportedAstroImage, "rgba">>;
-  importUrl(url: string, slot: "base" | "overlay"): Promise<Omit<ImportedAstroImage, "rgba">>;
-  importLegacyFits(slot: "base" | "overlay", layer?: LegacySurveyLayer): Promise<Omit<ImportedAstroImage, "rgba">>;
+  importFile(file: File, slot: "base" | "overlay" | "new"): Promise<ImportedAstroMeta>;
+  importFiles(files: FileList | File[]): Promise<ObservatoryLayerSnapshot[]>;
+  importUrl(url: string, slot: "base" | "overlay" | "new"): Promise<ImportedAstroMeta>;
+  importLegacyFits(slot: "base" | "overlay" | "new", layer?: LegacySurveyLayer): Promise<ImportedAstroMeta>;
   clearImport(slot: "base" | "overlay"): void;
+  updateLayer(id: string, patch: Partial<DeepSkyLayerStyle>): void;
+  setLayerBands(id: string, mapping: [number, number, number]): void;
+  splitLayerBands(id: string): ObservatoryLayerSnapshot[];
+  moveLayer(id: string, delta: -1 | 1): void;
+  soloLayer(id: string | null): void;
+  removeLayer(id: string): void;
+  clearImportedLayers(): void;
+  applyStackPreset(preset: StackPresetId): void;
   resolveOnline(query: string): Promise<ResolvedAstroObject | null>;
   queryCoverage(): Promise<SurveyId[]>;
   identifyField(limit?: number): Promise<SimbadFieldObject[]>;
@@ -74,6 +99,7 @@ export interface TelescopeUiHost {
   recenter(): void;
   setFov(fovDeg: number): void;
   setTrackingFree(): void;
+  setMountMode(mode: MountMode): void;
   setNorthUp(on: boolean): void;
   setSpot(on: boolean): void;
   setAutoExposure(on: boolean): void;
@@ -312,6 +338,7 @@ export class TelescopeEyepieceUI {
   // Dynamic top-bar spans (updated at bounded cadence without rebuilding DOM)
   private dotEl: HTMLSpanElement;
   private nameEl: HTMLSpanElement;
+  private mountBtn: HTMLButtonElement;
   private coordsEl: HTMLSpanElement;
   private fovEl: HTMLSpanElement;
   private utcEl: HTMLSpanElement;
@@ -350,7 +377,8 @@ export class TelescopeEyepieceUI {
   private visibleOnly = false;
   private selectedKey: string | null = null;
   private favorites: TelescopeFavorite[] = loadFavorites();
-  private importSlot: "base" | "overlay" = "base";
+  private importSlot: "new" | "base" | "overlay" = "new";
+  private expandedLayerId: string | null = null;
   private importUrlDraft = "";
   private importError: string | null = null;
   private importing = false;
@@ -380,7 +408,15 @@ export class TelescopeEyepieceUI {
     this.dotEl = document.createElement("span");
     this.dotEl.className = "tele-dot";
     this.nameEl = document.createElement("span");
-    badge.append(this.dotEl, this.nameEl);
+    this.mountBtn = this.makeTopBtn("EQ", "tele-mount-toggle", () => {
+      const cur = this.host.getTelemetry().mountMode;
+      const next: MountMode = cur === "equatorial" ? "altaz" : cur === "altaz" ? "ground" : "equatorial";
+      this.host.setMountMode(next);
+      this.updateTelemetry(true);
+      if (this.activeTab === "instrument") this.renderDrawer();
+    });
+    this.mountBtn.classList.add("tele-mount-pill");
+    badge.append(this.dotEl, this.nameEl, this.mountBtn);
 
     this.coordsEl = document.createElement("span");
     this.coordsEl.className = "tele-mono tele-hide-sm";
@@ -832,8 +868,27 @@ export class TelescopeEyepieceUI {
 
     const tel = this.host.getTelemetry();
     const fr = isFr();
-    this.dotEl.classList.toggle("tracking", tel.tracking !== "free");
-    this.nameEl.textContent = tel.targetName ?? (fr ? "Pointage libre" : "Free aim");
+    this.dotEl.classList.toggle("tracking", tel.siderealTracking);
+    this.nameEl.textContent =
+      tel.targetName ?? (tel.siderealTracking ? (fr ? "Suivi sidéral" : "Sidereal track") : fr ? "Sol fixe" : "Ground fixed");
+
+    const mountText =
+      tel.mountMode === "equatorial"
+        ? fr
+          ? "EQ · SUIVI"
+          : "EQ · TRACK"
+        : tel.mountMode === "altaz"
+          ? fr
+            ? "ALT-AZ · SUIVI"
+            : "ALT-AZ · TRACK"
+          : fr
+            ? "SOL FIXE"
+            : "GROUND";
+    this.mountBtn.textContent = mountText;
+    this.mountBtn.classList.toggle("on", tel.mountMode !== "ground");
+    this.mountBtn.title = fr
+      ? "Mode monture : Équatorial (Nord ↑, compense la rotation de la Terre) · Alt-Az (compense la Terre) · Sol fixe — cliquer pour changer"
+      : "Mount mode: Equatorial (North ↑, Earth tracking) · Alt-Az (Earth tracking) · Ground fixed — click to cycle";
 
     const parts: string[] = [];
     if (tel.raDeg != null && tel.decDeg != null) {
@@ -855,21 +910,26 @@ export class TelescopeEyepieceUI {
   private syncDock(): void {
     const ds = this.host.getDeepSkyState();
     const p = this.host.getDeepSkyParams();
+    const importCount = this.host.getLayers().filter((l) => l.kind === "import" && l.style.visible).length;
     this.dockTargets.classList.toggle("active", this.activeTab === "targets");
-    this.dockDeepSky.classList.toggle("active", this.activeTab === "deepsky" || ds.enabled);
+    this.dockDeepSky.classList.toggle("active", this.activeTab === "deepsky" || ds.enabled || importCount > 0);
     this.dockInstrument.classList.toggle("active", this.activeTab === "instrument");
     this.dockBlink.classList.toggle("active", this.blinkHidden);
     this.dockSplit.classList.toggle("active", this.splitActive);
 
-    if (!ds.enabled) {
+    if (!ds.enabled && importCount === 0) {
       this.dockDeepSkyPill.textContent = "OFF";
       this.dockDeepSkyPill.classList.remove("tele-loading");
-    } else if (ds.status === "loading") {
+    } else if (ds.enabled && ds.status === "loading") {
       this.dockDeepSkyPill.textContent = "…";
       this.dockDeepSkyPill.classList.add("tele-loading");
+    } else if (!ds.enabled && importCount > 0) {
+      this.dockDeepSkyPill.textContent = `${importCount} ${isFr() ? (importCount > 1 ? "COUCHES" : "COUCHE") : importCount > 1 ? "LAYERS" : "LAYER"}`;
+      this.dockDeepSkyPill.classList.remove("tele-loading");
     } else {
       const s = getSurvey(ds.surveyId);
-      this.dockDeepSkyPill.textContent = `${s.id.toUpperCase()} ${Math.round(p.opacity * 100)}%`;
+      const extra = importCount > 0 ? ` +${importCount}` : "";
+      this.dockDeepSkyPill.textContent = `${s.id.toUpperCase()} ${Math.round(p.opacity * 100)}%${extra}`;
       this.dockDeepSkyPill.classList.remove("tele-loading");
     }
 
@@ -1696,37 +1756,81 @@ export class TelescopeEyepieceUI {
     this.drawerBody.append(ovCard);
 
     // ------------------------------------------------------------------
-    // FITS / Astro-TIFF Import (Drag-and-drop, Local File, URL, or DESI FITS)
+    // AAA Multi-Layer FITS / Astro-TIFF Studio (Unlimited layers, per-layer colorization, colormaps & GPU stretch)
     // ------------------------------------------------------------------
-    const impCard = document.createElement("div");
-    impCard.className = "tele-card";
-    const impTitle = document.createElement("div");
-    impTitle.className = "tele-card-title";
-    impTitle.textContent = fr ? "Importer FITS / Astro-TIFF" : "Import FITS / Astro-TIFF";
-    impCard.append(impTitle);
+    this.renderMultiLayerStudio(fr);
+  }
 
-    impCard.append(
+  private layerSwatchCss(style: DeepSkyLayerStyle): string {
+    if (style.colormap !== "none") {
+      const cm = LAYER_COLORMAPS.find((c) => c.id === style.colormap);
+      if (cm) return cm.gradient;
+    }
+    if (style.tint === "custom") return style.tintColor;
+    if (style.tint !== "none") return OVERLAY_TINTS[style.tint]?.hex ?? "#ffffff";
+    return "linear-gradient(135deg,#60a5fa,#34d399,#fbbf24)";
+  }
+
+  private renderMultiLayerStudio(fr: boolean): void {
+    const layers = this.host.getLayers();
+    const importedLayers = layers.filter((l) => l.kind === "import");
+    const soloId = this.host.getSoloLayerId();
+
+    const studioCard = document.createElement("div");
+    studioCard.className = "tele-card tele-studio-card";
+    studioCard.dataset.testid = "tele-multilayer-studio";
+
+    const head = document.createElement("div");
+    head.className = "tele-card-head";
+    const title = document.createElement("div");
+    title.className = "tele-card-title";
+    title.textContent = fr
+      ? `Studio Multi-Couches FITS / Astro-TIFF (${importedLayers.length})`
+      : `Multi-Layer FITS / Astro-TIFF Studio (${importedLayers.length})`;
+    head.append(title);
+    if (importedLayers.length > 0) {
+      const clrAll = this.makeTopBtn(fr ? "Vider" : "Clear", "tele-layers-clear", () => {
+        this.host.clearImportedLayers();
+        this.expandedLayerId = null;
+        this.renderDrawer();
+      });
+      head.append(clrAll);
+    }
+    studioCard.append(head);
+
+    // Import target selector (New independent layer by default, or legacy L1/L2 slot)
+    studioCard.append(
       this.makeSegmented(
         [
-          ["base", fr ? "Couche 1 (Base)" : "Layer 1 (Base)"],
-          ["overlay", fr ? "Couche 2 (Superposition)" : "Layer 2 (Overlay)"],
+          ["new", fr ? "+ Nouvelle couche" : "+ New layer"],
+          ["base", fr ? "Remplacer L1" : "Replace L1"],
+          ["overlay", fr ? "Remplacer L2" : "Replace L2"],
         ],
         this.importSlot,
         (slotId) => {
-          this.importSlot = slotId as "base" | "overlay";
+          this.importSlot = slotId as "new" | "base" | "overlay";
           this.renderDrawer();
         },
       ),
     );
 
-    const runFileImport = (f: File) => {
+    const runMultiFileImport = (files: FileList | File[]) => {
+      const arr = Array.from(files);
+      if (arr.length === 0) return;
       this.importing = true;
       this.importError = null;
       this.renderDrawer();
-      void this.host
-        .importFile(f, this.importSlot)
+      const promise =
+        this.importSlot === "new"
+          ? this.host.importFiles(arr).then((created) => {
+              const last = created[created.length - 1];
+              if (last) this.expandedLayerId = last.id;
+            })
+          : this.host.importFile(arr[0]!, this.importSlot);
+      void promise
         .then(() => {
           this.importing = false;
+          this.syncDock();
           this.renderDrawer();
         })
         .catch((err) => {
@@ -1739,15 +1843,16 @@ export class TelescopeEyepieceUI {
     const fileInput = document.createElement("input");
     fileInput.type = "file";
     fileInput.accept = ".fits,.fit,.fts,.tif,.tiff";
+    fileInput.multiple = true;
     fileInput.hidden = true;
     fileInput.onchange = () => {
-      const f = fileInput.files?.[0];
-      if (f) runFileImport(f);
+      if (fileInput.files && fileInput.files.length > 0) runMultiFileImport(fileInput.files);
     };
 
     const dropzone = document.createElement("div");
     dropzone.className = "tele-dropzone";
-    dropzone.innerHTML = `${svgIcon("upload")}<span>${fr ? "Glisser un .fits / .tif ici ou cliquer" : "Drop a .fits / .tif here or click"}</span>`;
+    dropzone.dataset.testid = "tele-dropzone";
+    dropzone.innerHTML = `${svgIcon("upload")}<span>${fr ? "Glisser 1 ou plusieurs .fits / .tif ici (g, r, i, H-α, OIII…)" : "Drop 1 or multiple .fits / .tif files here (g, r, i, H-α, OIII…)"}</span>`;
     dropzone.onclick = () => fileInput.click();
     dropzone.addEventListener("dragover", (e) => {
       e.preventDefault();
@@ -1759,10 +1864,9 @@ export class TelescopeEyepieceUI {
       e.preventDefault();
       e.stopPropagation();
       dropzone.classList.remove("over");
-      const f = e.dataTransfer?.files?.[0];
-      if (f) runFileImport(f);
+      if (e.dataTransfer?.files && e.dataTransfer.files.length > 0) runMultiFileImport(e.dataTransfer.files);
     });
-    impCard.append(dropzone);
+    studioCard.append(dropzone);
 
     const urlInput = document.createElement("input");
     urlInput.type = "url";
@@ -1781,7 +1885,7 @@ export class TelescopeEyepieceUI {
     pickFileBtn.type = "button";
     pickFileBtn.className = "tele-btn";
     pickFileBtn.disabled = this.importing;
-    pickFileBtn.textContent = fr ? "Fichier local…" : "Local file…";
+    pickFileBtn.textContent = fr ? "Fichiers locaux…" : "Local files…";
     pickFileBtn.onclick = () => fileInput.click();
 
     const loadUrlBtn = document.createElement("button");
@@ -1800,6 +1904,9 @@ export class TelescopeEyepieceUI {
         .importUrl(u, this.importSlot)
         .then(() => {
           this.importing = false;
+          const allImp = this.host.getLayers().filter((l) => l.kind === "import");
+          if (allImp.length > 0) this.expandedLayerId = allImp[allImp.length - 1]!.id;
+          this.syncDock();
           this.renderDrawer();
         })
         .catch((err) => {
@@ -1808,6 +1915,7 @@ export class TelescopeEyepieceUI {
           this.renderDrawer();
         });
     };
+
     const legacyBtn = document.createElement("button");
     legacyBtn.type = "button";
     legacyBtn.className = "tele-btn";
@@ -1822,6 +1930,9 @@ export class TelescopeEyepieceUI {
         .importLegacyFits(this.importSlot, "ls-dr10")
         .then(() => {
           this.importing = false;
+          const allImp = this.host.getLayers().filter((l) => l.kind === "import");
+          if (allImp.length > 0) this.expandedLayerId = allImp[allImp.length - 1]!.id;
+          this.syncDock();
           this.renderDrawer();
         })
         .catch((err) => {
@@ -1832,16 +1943,16 @@ export class TelescopeEyepieceUI {
     };
 
     impBtns.append(pickFileBtn, loadUrlBtn, legacyBtn);
-    impCard.append(fileInput, urlInput, impBtns);
+    studioCard.append(fileInput, urlInput, impBtns);
 
     if (this.importError) {
       const errEl = document.createElement("div");
       errEl.className = "tele-status-bar err";
       errEl.textContent = this.importError;
-      impCard.append(errEl);
+      studioCard.append(errEl);
     }
 
-    // Show currently imported FITS / Astro-TIFF badges with "Go to object" & "Clear"
+    // Legacy slot badges (if user imported into L1/L2 legacy slots)
     const imp = this.host.getImported();
     for (const [slotId, meta] of [
       ["base", imp.base],
@@ -1870,9 +1981,486 @@ export class TelescopeEyepieceUI {
         this.renderDrawer();
       };
       row.append(clr);
-      impCard.append(badge, row);
+      studioCard.append(badge, row);
     }
-    this.drawerBody.append(impCard);
+
+    // One-click astrophotography colorization presets across imported layers
+    if (importedLayers.length > 0) {
+      const presetRow = document.createElement("div");
+      presetRow.className = "tele-chips";
+      const presets: [StackPresetId, string][] = [
+        ["rgb", "RGB (g·r·i)"],
+        ["sho", "Hubble SHO"],
+        ["hoo", "HOO Bicolore"],
+        ["natural", fr ? "Naturel" : "Natural"],
+        ["reset", fr ? "Réinit." : "Reset"],
+      ];
+      for (const [pid, plbl] of presets) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "tele-chip";
+        b.dataset.testid = `tele-stack-preset-${pid}`;
+        b.textContent = plbl;
+        b.onclick = () => {
+          this.host.applyStackPreset(pid);
+          this.renderDrawer();
+        };
+        presetRow.append(b);
+      }
+      studioCard.append(presetRow);
+    }
+
+    // Render layer stack top-to-bottom (frontmost layer first, like Photoshop / Siril / PixInsight)
+    const stackList = document.createElement("div");
+    stackList.className = "tele-layer-stack";
+    stackList.dataset.testid = "tele-layer-stack";
+
+    const displayLayers = [...layers].reverse().filter((l) => l.kind === "import" || l.style.visible || l.hasCutout);
+    for (const layer of displayLayers) {
+      const expanded = this.expandedLayerId === layer.id;
+      const st = layer.style;
+      const dimmed = !!soloId && soloId !== layer.id;
+
+      const card = document.createElement("div");
+      card.className = `tele-layer-card${expanded ? " expanded" : ""}${!st.visible || dimmed ? " muted" : ""}`;
+      card.dataset.testid = `tele-layer-${layer.id}`;
+
+      const row = document.createElement("div");
+      row.className = "tele-layer-row";
+
+      const sw = document.createElement("span");
+      sw.className = "tele-layer-swatch";
+      sw.style.background = this.layerSwatchCss(st);
+
+      const info = document.createElement("div");
+      info.className = "tele-layer-info";
+      info.onclick = () => {
+        this.expandedLayerId = expanded ? null : layer.id;
+        this.renderDrawer();
+      };
+      const nameEl = document.createElement("div");
+      nameEl.className = "tele-layer-name";
+      nameEl.textContent =
+        layer.kind === "survey-base" ? `CDS · ${layer.name}` : layer.kind === "survey-overlay" ? `CDS 2 · ${layer.name}` : layer.name;
+
+      const metaEl = document.createElement("div");
+      metaEl.className = "tele-layer-meta";
+      if (layer.meta) {
+        const m = layer.meta;
+        const parts = [`${m.width}×${m.height}`, m.format.toUpperCase()];
+        if (m.channels > 1) parts.push(`${m.channels} ch`);
+        if (m.bandNames?.length) parts.push(m.bandNames.join("·"));
+        if (m.filter) parts.push(m.filter);
+        parts.push(m.hasWcs ? "WCS ✓" : fr ? "sans WCS" : "no WCS");
+        parts.push(`${Math.round(st.opacity * 100)}% · ${st.blendMode.toUpperCase()}`);
+        metaEl.textContent = parts.join(" · ");
+      } else {
+        metaEl.textContent = `${Math.round(st.opacity * 100)}% · ${st.blendMode.toUpperCase()}`;
+      }
+      info.append(nameEl, metaEl);
+
+      const acts = document.createElement("div");
+      acts.className = "tele-layer-acts";
+
+      const visBtn = document.createElement("button");
+      visBtn.type = "button";
+      visBtn.className = `tele-mini-btn${st.visible ? " on" : ""}`;
+      visBtn.dataset.testid = `tele-layer-vis-${layer.id}`;
+      visBtn.title = fr ? "Afficher / masquer cette couche" : "Toggle layer visibility";
+      visBtn.textContent = st.visible ? "👁" : "○";
+      visBtn.onclick = (e) => {
+        e.stopPropagation();
+        this.host.updateLayer(layer.id, { visible: !st.visible });
+        this.syncDock();
+        this.renderDrawer();
+      };
+
+      const soloBtn = document.createElement("button");
+      soloBtn.type = "button";
+      soloBtn.className = `tele-mini-btn${layer.soloed ? " on" : ""}`;
+      soloBtn.dataset.testid = `tele-layer-solo-${layer.id}`;
+      soloBtn.title = fr ? "Solo (afficher uniquement cette couche)" : "Solo this layer";
+      soloBtn.textContent = "S";
+      soloBtn.onclick = (e) => {
+        e.stopPropagation();
+        this.host.soloLayer(layer.id);
+        this.renderDrawer();
+      };
+
+      acts.append(visBtn, soloBtn);
+
+      if (layer.meta?.hasWcs) {
+        const goBtn = document.createElement("button");
+        goBtn.type = "button";
+        goBtn.className = "tele-mini-btn";
+        goBtn.dataset.testid = `tele-layer-goto-${layer.id}`;
+        goBtn.title = fr ? "Pointer le télescope sur cette image" : "Slew telescope to this image";
+        goBtn.textContent = "⌖";
+        goBtn.onclick = (e) => {
+          e.stopPropagation();
+          const m = layer.meta!;
+          this.host.aimRaDec(m.wcs.raDeg, m.wcs.decDeg, m.objectName || layer.name, Math.max(0.03, m.wcs.fovDeg * 0.95));
+        };
+        acts.append(goBtn);
+      }
+
+      const upBtn = document.createElement("button");
+      upBtn.type = "button";
+      upBtn.className = "tele-mini-btn";
+      upBtn.title = fr ? "Monter la couche (premier plan)" : "Move layer up";
+      upBtn.textContent = "▲";
+      upBtn.onclick = (e) => {
+        e.stopPropagation();
+        this.host.moveLayer(layer.id, 1);
+        this.renderDrawer();
+      };
+
+      const dnBtn = document.createElement("button");
+      dnBtn.type = "button";
+      dnBtn.className = "tele-mini-btn";
+      dnBtn.title = fr ? "Descendre la couche (arrière-plan)" : "Move layer down";
+      dnBtn.textContent = "▼";
+      dnBtn.onclick = (e) => {
+        e.stopPropagation();
+        this.host.moveLayer(layer.id, -1);
+        this.renderDrawer();
+      };
+      acts.append(upBtn, dnBtn);
+
+      if (layer.kind === "import") {
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "tele-mini-btn danger";
+        delBtn.dataset.testid = `tele-layer-del-${layer.id}`;
+        delBtn.title = fr ? "Supprimer cette couche" : "Remove layer";
+        delBtn.textContent = "✕";
+        delBtn.onclick = (e) => {
+          e.stopPropagation();
+          if (this.expandedLayerId === layer.id) this.expandedLayerId = null;
+          this.host.removeLayer(layer.id);
+          this.syncDock();
+          this.renderDrawer();
+        };
+        acts.append(delBtn);
+      }
+
+      row.append(sw, info, acts);
+      card.append(row);
+
+      // Expanded per-layer inspector: Blend, Opacity, Intensity, Custom Colorization, Colormap, GPU Stretch, Multi-Band
+      if (expanded) {
+        const body = document.createElement("div");
+        body.className = "tele-layer-body";
+
+        // Blend Mode
+        body.append(
+          this.makeSegmented(
+            [
+              ["add", fr ? "Additif" : "Add"],
+              ["screen", fr ? "Écran" : "Screen"],
+              ["fade", fr ? "Fondu" : "Fade"],
+              ["lighten", "Max"],
+            ],
+            st.blendMode,
+            (m) => {
+              this.host.updateLayer(layer.id, { blendMode: m as LayerBlendMode });
+              this.renderDrawer();
+            },
+          ),
+        );
+
+        // Opacity & Gain
+        body.append(
+          this.makeSlider(
+            fr ? "Opacité" : "Opacity",
+            Math.round(st.opacity * 100),
+            0,
+            100,
+            1,
+            (v) => `${v}%`,
+            (v) => this.host.updateLayer(layer.id, { opacity: v / 100 }),
+            `tele-layer-op-${layer.id}`,
+            100,
+          ),
+          this.makeSlider(
+            fr ? "Intensité / Gain" : "Intensity / Gain",
+            Math.round(st.intensity * 100),
+            10,
+            400,
+            5,
+            (v) => `${(v / 100).toFixed(2)}×`,
+            (v) => this.host.updateLayer(layer.id, { intensity: v / 100 }),
+            undefined,
+            100,
+          ),
+        );
+
+        // Colorization (Filter Presets + Custom Color Picker + Strength)
+        const colLbl = document.createElement("div");
+        colLbl.className = "tele-mini-label";
+        colLbl.textContent = fr ? "Colorisation de la couche" : "Layer colorization";
+        body.append(colLbl);
+
+        const tintChips = document.createElement("div");
+        tintChips.className = "tele-chips";
+        const tintOrder: OverlayTintId[] = ["none", "red", "green", "blue", "halpha", "oiii", "sii", "hbeta", "ir", "uv"];
+        for (const tid of tintOrder) {
+          const ti = OVERLAY_TINTS[tid];
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = `tele-chip${st.tint === tid && st.colormap === "none" ? " on" : ""}`;
+          b.dataset.testid = `tele-layer-tint-${layer.id}-${tid}`;
+          b.innerHTML =
+            tid === "none"
+              ? fr
+                ? ti.labelFr
+                : ti.label
+              : `<span class="tele-band-swatch" style="background:${ti.hex}"></span>${fr ? ti.labelFr : ti.label}`;
+          b.onclick = () => {
+            this.host.updateLayer(layer.id, { tint: tid, colormap: "none", tintStrength: tid === "none" ? 0 : ti.strength });
+            this.renderDrawer();
+          };
+          tintChips.append(b);
+        }
+        body.append(tintChips);
+
+        // Custom RGB Hex Color Picker row
+        const customRow = document.createElement("div");
+        customRow.className = "tele-color-row";
+        const colorInput = document.createElement("input");
+        colorInput.type = "color";
+        colorInput.className = "tele-color-picker";
+        colorInput.dataset.testid = `tele-layer-color-${layer.id}`;
+        colorInput.value = st.tint === "custom" ? st.tintColor : (OVERLAY_TINTS[st.tint]?.hex ?? "#60a5fa");
+        colorInput.oninput = () => {
+          this.host.updateLayer(layer.id, {
+            tint: "custom",
+            tintColor: colorInput.value,
+            tintStrength: Math.max(0.2, st.tintStrength || 1.0),
+            colormap: "none",
+          });
+          sw.style.background = colorInput.value;
+        };
+        const customLbl = document.createElement("span");
+        customLbl.className = "tele-card-meta";
+        customLbl.textContent = fr ? "Couleur libre" : "Custom color";
+
+        const invBtn = document.createElement("button");
+        invBtn.type = "button";
+        invBtn.className = `tele-chip${st.invert ? " on" : ""}`;
+        invBtn.textContent = fr ? "Inverser (Négatif)" : "Invert (Negative)";
+        invBtn.onclick = () => {
+          this.host.updateLayer(layer.id, { invert: !st.invert });
+          this.renderDrawer();
+        };
+        customRow.append(colorInput, customLbl, invBtn);
+        body.append(customRow);
+
+        if (st.tint !== "none") {
+          body.append(
+            this.makeSlider(
+              fr ? "Force de teinte" : "Tint strength",
+              Math.round(st.tintStrength * 100),
+              0,
+              100,
+              2,
+              (v) => `${v}%`,
+              (v) => this.host.updateLayer(layer.id, { tintStrength: v / 100 }),
+              undefined,
+              95,
+            ),
+          );
+        }
+
+        // Scientific Colormaps
+        const cmLbl = document.createElement("div");
+        cmLbl.className = "tele-mini-label";
+        cmLbl.textContent = fr ? "Palette scientifique (Colormap)" : "Scientific Colormap";
+        body.append(cmLbl);
+
+        const cmRow = document.createElement("div");
+        cmRow.className = "tele-chips";
+        for (const cm of LAYER_COLORMAPS) {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = `tele-chip${st.colormap === cm.id ? " on" : ""}`;
+          b.dataset.testid = `tele-layer-cm-${layer.id}-${cm.id}`;
+          b.innerHTML = `<span class="tele-cm-swatch" style="background:${cm.gradient}"></span>${fr ? cm.labelFr : cm.label}`;
+          b.onclick = () => {
+            this.host.updateLayer(layer.id, {
+              colormap: cm.id as LayerColormapId,
+              ...(cm.id !== "none" ? { tint: "none" as OverlayTintId } : {}),
+            });
+            this.renderDrawer();
+          };
+          cmRow.append(b);
+        }
+        body.append(cmRow);
+
+        // Real-Time GPU Astrophotographic Stretch & Levels
+        const stAcc = document.createElement("details");
+        stAcc.className = "tele-accordion";
+        stAcc.open = !!layer.meta?.isLinear;
+        const stSum = document.createElement("summary");
+        stSum.textContent = fr ? "Étirement astrophoto & Niveaux (GPU 60 i/s)" : "Astrophoto stretch & Levels (60 fps GPU)";
+        const stBody = document.createElement("div");
+        stBody.className = "tele-accordion-body";
+
+        stBody.append(
+          this.makeSegmented(
+            [
+              ["linear", fr ? "Linéaire" : "Linear"],
+              ["asinh", "Asinh"],
+              ["log", "Log"],
+              ["sqrt", "√"],
+            ],
+            st.stretchCurve,
+            (c) => {
+              this.host.updateLayer(layer.id, { stretchCurve: c as LayerStretchCurve });
+              this.renderDrawer();
+            },
+          ),
+          this.makeSlider(
+            fr ? "Point noir" : "Black point",
+            Math.round(st.blackPoint * 100),
+            0,
+            90,
+            1,
+            (v) => `${v}%`,
+            (v) => this.host.updateLayer(layer.id, { blackPoint: v / 100 }),
+            undefined,
+            0,
+          ),
+          this.makeSlider(
+            fr ? "Point blanc" : "White point",
+            Math.round(st.whitePoint * 100),
+            10,
+            200,
+            2,
+            (v) => `${v}%`,
+            (v) => this.host.updateLayer(layer.id, { whitePoint: v / 100 }),
+            undefined,
+            100,
+          ),
+        );
+        if (st.stretchCurve === "asinh" || st.stretchCurve === "log") {
+          stBody.append(
+            this.makeSlider(
+              fr ? "Facteur d'étirement (a)" : "Stretch factor (a)",
+              Math.round(st.stretchA),
+              1,
+              100,
+              1,
+              (v) => `${v}`,
+              (v) => this.host.updateLayer(layer.id, { stretchA: v }),
+              undefined,
+              10,
+            ),
+          );
+        }
+        stBody.append(
+          this.makeSlider(
+            "Gamma",
+            Math.round(st.gamma * 100),
+            30,
+            250,
+            5,
+            (v) => (v / 100).toFixed(2),
+            (v) => this.host.updateLayer(layer.id, { gamma: v / 100 }),
+            undefined,
+            100,
+          ),
+          this.makeSlider(
+            fr ? "Contraste" : "Contrast",
+            Math.round(st.contrast * 100),
+            40,
+            220,
+            5,
+            (v) => `${(v / 100).toFixed(2)}×`,
+            (v) => this.host.updateLayer(layer.id, { contrast: v / 100 }),
+            undefined,
+            100,
+          ),
+          this.makeSlider(
+            fr ? "Saturation" : "Saturation",
+            Math.round(st.saturation * 100),
+            0,
+            200,
+            5,
+            (v) => `${v}%`,
+            (v) => this.host.updateLayer(layer.id, { saturation: v / 100 }),
+            undefined,
+            100,
+          ),
+        );
+        stAcc.append(stSum, stBody);
+        body.append(stAcc);
+
+        // Multi-band FITS channel mapping & 1-click Split Bands into Layers
+        if (layer.canSplitBands && layer.meta) {
+          const mbLbl = document.createElement("div");
+          mbLbl.className = "tele-mini-label";
+          mbLbl.textContent = fr ? "Bandes FITS multi-canaux" : "Multi-band FITS channels";
+          body.append(mbLbl);
+
+          const mbRow = document.createElement("div");
+          mbRow.className = "tele-chips";
+          const bNames = layer.meta.bandNames ?? Array.from({ length: layer.meta.channels }, (_, i) => `B${i}`);
+          const curMap = layer.meta.bandMapping ?? [0, 1, 2];
+
+          const addMapChip = (lbl: string, m: [number, number, number]) => {
+            const on = curMap[0] === m[0] && curMap[1] === m[1] && curMap[2] === m[2];
+            const b = document.createElement("button");
+            b.type = "button";
+            b.className = `tele-chip${on ? " on" : ""}`;
+            b.textContent = lbl;
+            b.onclick = () => {
+              this.host.setLayerBands(layer.id, m);
+              this.renderDrawer();
+            };
+            mbRow.append(b);
+          };
+
+          if (bNames.length >= 4) {
+            addMapChip(`${bNames[3]}-${bNames[1]}-${bNames[0]}`, [3, 1, 0]);
+            addMapChip(`${bNames[2]}-${bNames[1]}-${bNames[0]}`, [2, 1, 0]);
+            addMapChip(`${bNames[3]}-${bNames[2]}-${bNames[1]}`, [3, 2, 1]);
+          } else if (bNames.length === 3) {
+            addMapChip(`${bNames[2]}-${bNames[1]}-${bNames[0]}`, [2, 1, 0]);
+            addMapChip(`${bNames[0]}-${bNames[1]}-${bNames[2]}`, [0, 1, 2]);
+          }
+          bNames.forEach((bn, bi) => addMapChip(`${fr ? "Bande" : "Band"} ${bn}`, [bi, bi, bi]));
+          body.append(mbRow);
+
+          const splitRow = document.createElement("div");
+          splitRow.className = "tele-btn-row";
+          const splitBtn = document.createElement("button");
+          splitBtn.type = "button";
+          splitBtn.className = "tele-btn primary";
+          splitBtn.dataset.testid = `tele-layer-split-${layer.id}`;
+          splitBtn.textContent = fr
+            ? `Séparer les ${bNames.length} bandes en couches indépendantes`
+            : `Split ${bNames.length} bands into independent layers`;
+          splitBtn.onclick = () => {
+            const created = this.host.splitLayerBands(layer.id);
+            if (created.length > 0) this.expandedLayerId = created[created.length - 1]!.id;
+            this.renderDrawer();
+          };
+          splitRow.append(splitBtn);
+          body.append(splitRow);
+        }
+
+        card.append(body);
+      }
+
+      stackList.append(card);
+    }
+
+    if (displayLayers.length > 0) {
+      studioCard.append(stackList);
+    }
+
+    this.drawerBody.append(studioCard);
   }
 
   private renderInstrumentDrawer(): void {
@@ -1900,18 +2488,33 @@ export class TelescopeEyepieceUI {
 
     const mountSeg = this.makeSegmented(
       [
-        ["local", fr ? "Horizon local" : "Local horizon"],
-        ["north", fr ? "Nord céleste ↑" : "Celestial North ↑"],
-        ["free", fr ? "Pointage libre" : "Free aim"],
+        ["equatorial", fr ? "Équatoriale ↑" : "Equatorial ↑"],
+        ["altaz", fr ? "Alt-Az (Suivi)" : "Alt-Az (Track)"],
+        ["ground", fr ? "Sol fixe" : "Ground fixed"],
       ],
-      tel.tracking === "free" ? "free" : tel.northUp ? "north" : "local",
+      tel.mountMode,
       (v) => {
-        if (v === "free") this.host.setTrackingFree();
-        else this.host.setNorthUp(v === "north");
+        this.host.setMountMode(v as MountMode);
+        this.updateTelemetry(true);
         this.renderDrawer();
       },
+      (id) => `tele-mount-${id}`,
     );
-    optSec.append(fovChips, mountSeg);
+    const mountHint = document.createElement("div");
+    mountHint.className = "tele-card-meta";
+    mountHint.textContent =
+      tel.mountMode === "equatorial"
+        ? fr
+          ? "Monture équatoriale motorisée : compense la rotation de la Terre, Nord céleste fixe (zéro rotation de champ)."
+          : "Motorized equatorial mount: compensates Earth's rotation, Celestial North locked (zero field rotation)."
+        : tel.mountMode === "altaz"
+          ? fr
+            ? "Monture Alt-Az motorisée : compense la rotation de la Terre, horizon local horizontal."
+            : "Motorized Alt-Az mount: compensates Earth's rotation, local horizon level."
+          : fr
+            ? "Trépied fixe au sol : suit la rotation de la Terre (utile pour paysages et filés d'étoiles)."
+            : "Fixed ground tripod: turns with Earth (for landscapes & star trails).";
+    optSec.append(fovChips, mountSeg, mountHint);
     this.drawerBody.append(optSec);
 
     // 2. Reticle & Optical Measurements Section

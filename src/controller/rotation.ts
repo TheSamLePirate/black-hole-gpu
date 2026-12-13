@@ -90,6 +90,7 @@ declare module "../controls" {
     pinchSpan: typeof pinchSpan;
     pinchCentre: typeof pinchCentre;
     dragBy: typeof dragBy;
+    slewSidereal: typeof slewSidereal;
     zoomStep: typeof zoomStep;
   }
 }
@@ -884,6 +885,32 @@ function pinchCentre(this: CameraController) {
   return a && b ? { x: 0.5 * (a.x + b.x), y: 0.5 * (a.y + b.y) } : null;
 }
 
+/**
+ * Slews the motorized sidereal telescope mount across the sky by (dRightDeg, dUpDeg) along the
+ * current eyepiece tangent axes while keeping Earth-rotation compensation locked (lastSkyTarget preserved for Recenter).
+ */
+function slewSidereal(this: CameraController, dRightDeg: number, dUpDeg: number) {
+  const R = this.rig;
+  const w = this.rigWorld();
+  if (!w || !w.ours) return;
+  const s0 = R.star ?? ([...w.fwd] as Vec3);
+  const rProj = sub3(w.right, lin(s0, dot3(w.right, s0), s0, 0));
+  const uProj = sub3(w.up, lin(s0, dot3(w.up, s0), s0, 0));
+  const rLen = Math.hypot(...rProj);
+  const uLen = Math.hypot(...uProj);
+  if (rLen < 1e-6 || uLen < 1e-6) return;
+  const r = lin(rProj, 1 / rLen, rProj, 0);
+  const u = lin(uProj, 1 / uLen, uProj, 0);
+  const a = dRightDeg * DEG;
+  const b = dUpDeg * DEG;
+  let d = lin(s0, Math.cos(a), r, Math.sin(a));
+  d = unitV(lin(d, Math.cos(b), u, Math.sin(b)));
+  R.star = d;
+  R.turn = null;
+  R.lookKey = "";
+  this.vYaw = this.vPitch = 0;
+}
+
 /** A drag of the view by (dx, dy) CSS pixels; look: as a right-drag (the view turns about itself). */
 function dragBy(this: CameraController, dx: number, dy: number, dtEv: number, lookDrag: boolean) {
   const s = this.s;
@@ -906,7 +933,12 @@ function dragBy(this: CameraController, dx: number, dy: number, dtEv: number, lo
     return;
   }
   const ov = this.piloting && !this.cinematic ? this.outsideView() : null;
-  const rigTurn = !ov && this.rig.on && (s.rotation === "orbit" || (s.rotation === "tripod" && s.lookAt)) && !lookDrag;
+  // Motorized telescope mount in sidereal tracking: drag slews the sky target directly instead of dropping Earth-rotation tracking!
+  if (s.telescope && !ov && !this.piloting && this.rig.on && !s.lookAt && this.rig.siderealMount) {
+    this.slewSidereal(-dx * kLook, dy * kLook);
+    return;
+  }
+  const rigTurn = !ov && this.rig.on && (s.rotation === "orbit" || (s.rotation === "tripod" && s.lookAt)) && (!lookDrag || s.telescope);
   if (rigTurn && s.rotation === "orbit") {
     // around a planet, a moon: the drag turns the camera about it
     this.rig.az -= dx * 0.25;
@@ -1034,6 +1066,7 @@ export function installRotation(C: { prototype: CameraController }) {
     pinchSpan,
     pinchCentre,
     dragBy,
+    slewSidereal,
     zoomStep,
   });
 }

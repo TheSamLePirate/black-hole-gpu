@@ -862,8 +862,9 @@ export class CameraController {
       // (flying in the air: a click selects a track — in the view, on the HUD's scope —, never a body: PLAN-RADAR-AAA RD9)
       if (this.onTrackPick?.(e.clientX - r.left, e.clientY - r.top)) return;
       const inside = this.cockpit?.active() ? this.cockpit.input.move(nx, ny) : null;
-      if (inside) {
-        // (nothing: the cabin hides the sky there)
+      // (in the telescope: a stray click on empty sky never hijacks the tracked target)
+      if (inside || this.s.telescope) {
+        // (nothing: the cabin hides the sky there, or telescope holds its tracked target)
       } else if (this.pickIss(e.clientX - r.left, e.clientY - r.top)) {
         if (this.s.target !== "iss" && this.selectTarget("iss")) this.onPilotMessage?.(t("Target: the ISS"));
       } else {
@@ -897,6 +898,21 @@ export class CameraController {
     const [nx, ny] = this.ndcOf(e);
     if (this.isCockpitScreenInteraction?.(nx, ny)) return;
     if (this.piloting && !this.cinematic) return this.setLook(0, 0);
+    // (in the telescope: double-click recenters the tracked target without dropping sidereal lock or flying to orbit)
+    if (this.s.telescope) {
+      this.rig.yawOff = 0;
+      this.rig.pitchOff = 0;
+      if (this.rig.lastSkyTarget && !this.s.lookAt) {
+        const lt = this.rig.lastSkyTarget;
+        this.rig.star = [...lt.v] as Vec3;
+        this.rig.starName = lt.name;
+        this.rig.starKey = lt.key;
+        this.rig.starAng = lt.ang;
+        this.rig.siderealMount = true;
+        this.rig.lookKey = "";
+      }
+      return;
+    }
     const r = this.canvas.getBoundingClientRect();
     const body = this.pickAt(e.clientX - r.left, e.clientY - r.top);
     if (!body) return this.resetView();
@@ -974,11 +990,11 @@ export class CameraController {
 
     if (this.pointers.size === 2) {
       // two fingers: spread or pinched, what the wheel does in this mode (zoom, the distance around a
-      // body or the ship, the lens); moved together, the view turns as with a right-drag
+      // body or the ship, the lens); moved together, the view turns as with a right-drag (in telescope: slews mount)
       const span = this.pinchSpan();
       const mid = this.pinchCentre();
       if (this.pinchDist > 0 && span > 0) this.zoomStep(Math.log(this.pinchDist / span) / 0.0015, false);
-      if (mid && this.pinchMid) this.dragBy(mid.x - this.pinchMid.x, mid.y - this.pinchMid.y, dtEv, true);
+      if (mid && this.pinchMid) this.dragBy(mid.x - this.pinchMid.x, mid.y - this.pinchMid.y, dtEv, !this.s.telescope);
       // (no fling after two fingers: their midpoint jitters as they move one event at a time)
       this.vAz = this.vInc = this.vYaw = this.vPitch = 0;
       this.pinchDist = span;
@@ -995,10 +1011,11 @@ export class CameraController {
       if (this.enabled) this.character.zoom(e.deltaY);
       return;
     }
-    // (a spectator out: the pointer is its — following the ship, the wheel sets its distance to it)
+    // (a spectator out: the pointer is its — following the ship, the wheel sets its distance to it;
+    //  when the telescope is open, ALWAYS forward wheel to the telescope zoom, never move specOff!)
     if (this.spectator) {
       e.preventDefault();
-      if (this.spectatorFollow) {
+      if (this.spectatorFollow && !this.spectator.s.telescope) {
         const k = Math.exp(Math.max(-1, Math.min(1, e.deltaY * 0.002)));
         for (let i = 0; i < 3; i++) this.specOff[i]! *= k;
       } else this.spectator.onWheel(e);
@@ -1046,7 +1063,9 @@ export class CameraController {
         return;
       }
     }
-    this.zoomStep(e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY, e.altKey);
+    // (macOS trackpad pinch-to-zoom fires wheel events with ctrlKey=true and smaller deltaY)
+    const dy = (e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY) * (e.ctrlKey && this.s.telescope ? 4 : 1);
+    this.zoomStep(dy, e.altKey);
   };
 
   /** The field of view the lens eases to (log), or none. */
@@ -1651,6 +1670,8 @@ export class CameraController {
     lastSkyTarget: null as { key: string; name: string; v: Vec3; ang: number } | null,
     /** equatorial mount orientation: celestial North up instead of local horizon up */
     northUp: false,
+    /** motorized sidereal tracking drive (compensates Earth/planet rotation while telescope is open) */
+    siderealMount: true,
     /** the tripod's free view: its forward and up on the body's own axes (as offsets from its foot) */
     look: null as { f: Vec3; u: Vec3 } | null,
     lookKey: "",

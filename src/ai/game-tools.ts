@@ -3438,25 +3438,92 @@ export function gameTools(h: GameHost): Tool[] {
     {
       name: "observe",
       description:
-        "The AAA observatory & deep-sky telescope: any planet, moon, dwarf world, the Sun (filtered), the Moon, the ISS, any Messier deep-sky object (M1–M110, e.g. M42, Andromeda, Orion Nebula), a bright star, RA/Dec coordinates, or the wormhole. when: visibility windows over `days` from a date. look: aim the telescope (at: 'now', 'best', or ISO date). open: open the eyepiece Targets drawer. deepsky: configure the CDS deep-sky survey overlay (enabled, survey: dss2/panstarrs/2mass/allwise/halpha/planck, opacity 0..1, blendMode: fade/screen, reticle: cross/telrad/minimal/off, nightVision, northUp, splitX). state: read the real telescope & deep-sky status.",
+        "The AAA observatory & deep-sky telescope: any planet, moon, dwarf world, the Sun (filtered), the Moon, the ISS, any Messier deep-sky object (M1–M110, e.g. M42, Andromeda, Orion Nebula), a bright star, RA/Dec coordinates, or the wormhole. when: visibility windows over `days` from a date. look: aim the telescope (at: 'now', 'best', or ISO date). open: open the eyepiece Targets drawer. deepsky: configure CDS surveys, reticle, nightVision, northUp, mountMode ('equatorial'/'altaz'/'ground' — equatorial/altaz compensate Earth's rotation). import: import FITS/Astro-TIFF URL as a new independent layer (or legacy slot base/overlay). layer: manage the N-layer stack (layerOp: list/update/move/solo/remove/split/clear/preset; set color tint, custom hex tintColor, scientific colormap, stretchCurve, blackPoint/whitePoint, blendMode, opacity, intensity). state: read full telescope & layer status.",
       params: {
-        action: { type: "string", enum: ["when", "look", "open", "deepsky", "import", "state"] },
+        action: { type: "string", enum: ["when", "look", "open", "deepsky", "import", "layer", "state"] },
         name: { type: "string", description: "Jupiter, Lune, M42, M31, Sirius, ISS, wormhole, or '05h35m -05°23''…" },
         at: { type: "string", description: "look: now, best, or an ISO date" },
         from: { type: "string", description: "when: from this ISO date (default the game's)" },
         days: { type: "number", minimum: 1, maximum: 120 },
         enabled: { type: "boolean", description: "deepsky: turn the CDS deep-sky survey layer on or off" },
-        survey: { type: "string", enum: ["dss2", "panstarrs", "2mass", "allwise", "halpha", "planck"] },
+        survey: {
+          type: "string",
+          enum: [
+            "dss2",
+            "panstarrs",
+            "2mass",
+            "allwise",
+            "halpha",
+            "planck",
+            "desi",
+            "hst",
+            "jwst",
+            "euclid",
+            "galex",
+            "rosat",
+            "xmm",
+            "fermi",
+            "nvss",
+          ],
+        },
         opacity: { type: "number", minimum: 0, maximum: 1 },
-        blendMode: { type: "string", enum: ["fade", "screen"] },
+        blendMode: { type: "string", enum: ["fade", "screen", "add", "lighten"] },
         overlayEnabled: { type: "boolean", description: "deepsky: turn Layer 2 simultaneous spectral overlay on or off" },
-        overlaySurvey: { type: "string", enum: ["dss2", "panstarrs", "2mass", "allwise", "halpha", "planck"] },
+        overlaySurvey: {
+          type: "string",
+          enum: [
+            "dss2",
+            "panstarrs",
+            "2mass",
+            "allwise",
+            "halpha",
+            "planck",
+            "desi",
+            "hst",
+            "jwst",
+            "euclid",
+            "galex",
+            "rosat",
+            "xmm",
+            "fermi",
+            "nvss",
+          ],
+        },
         overlayOpacity: { type: "number", minimum: 0, maximum: 1 },
         overlayBlendMode: { type: "string", enum: ["fade", "screen", "add"] },
         overlayIntensity: { type: "number", minimum: 0.2, maximum: 3 },
-        overlayTint: { type: "string", enum: ["none", "halpha", "oiii", "sii", "ir", "uv"] },
+        overlayTint: { type: "string", enum: ["none", "red", "green", "blue", "halpha", "oiii", "sii", "hbeta", "ir", "uv", "custom"] },
         url: { type: "string", description: "import: URL of a FITS (.fits) or Astro-TIFF (.tif) image" },
-        slot: { type: "string", enum: ["base", "overlay"], description: "import: target layer (default base)" },
+        slot: {
+          type: "string",
+          enum: ["new", "base", "overlay"],
+          description: "import: 'new' adds an independent stack layer (default 'new')",
+        },
+        layerOp: {
+          type: "string",
+          enum: ["list", "update", "move", "solo", "remove", "split", "clear", "preset"],
+          description: "layer: stack operation",
+        },
+        layerId: { type: "string", description: "layer: target layer id (e.g. 'imp-1', 'survey-base')" },
+        visible: { type: "boolean", description: "layer: show or hide the layer" },
+        intensity: { type: "number", minimum: 0.1, maximum: 4 },
+        tint: { type: "string", enum: ["none", "red", "green", "blue", "halpha", "oiii", "sii", "hbeta", "ir", "uv", "custom"] },
+        tintColor: { type: "string", description: "layer: custom hex color (e.g. '#ff4488') when tint is 'custom'" },
+        tintStrength: { type: "number", minimum: 0, maximum: 1 },
+        colormap: { type: "string", enum: ["none", "inferno", "magma", "viridis", "plasma", "cyanhot", "fire", "cool", "gray"] },
+        stretchCurve: { type: "string", enum: ["linear", "asinh", "log", "sqrt"] },
+        blackPoint: { type: "number", minimum: 0, maximum: 0.95 },
+        whitePoint: { type: "number", minimum: 0.05, maximum: 2.0 },
+        stretchA: { type: "number", minimum: 1, maximum: 100 },
+        gamma: { type: "number", minimum: 0.2, maximum: 3.0 },
+        invert: { type: "boolean" },
+        moveDelta: { type: "number", minimum: -1, maximum: 1, integer: true, description: "layer move: -1 down (back), +1 up (front)" },
+        preset: {
+          type: "string",
+          enum: ["sho", "hoo", "rgb", "natural", "reset"],
+          description: "layer preset: apply colorization palette across imported layers",
+        },
+        mountMode: { type: "string", enum: ["equatorial", "altaz", "ground"], description: "deepsky: telescope mount tracking mode" },
         reticle: { type: "string", enum: ["cross", "telrad", "minimal", "off"] },
         nightVision: { type: "boolean" },
         northUp: { type: "boolean" },
@@ -3474,22 +3541,77 @@ export function gameTools(h: GameHost): Tool[] {
           if (!T) return { error: "telescope API not available" };
           if (!a.url) throw new Error("give a FITS or Astro-TIFF url");
           if (!T.state().open) T.open();
-          const meta = await T.importUrl(String(a.url), (a.slot as "base" | "overlay") ?? "base");
+          const slot = (a.slot as "new" | "base" | "overlay") ?? "new";
+          if (slot === "new") {
+            const layer = await T.importLayerUrl(String(a.url));
+            return { layer, state: T.state() };
+          }
+          const meta = await T.importUrl(String(a.url), slot);
           return { imported: meta, state: T.state() };
+        }
+        if (a.action === "layer") {
+          if (!T) return { error: "telescope API not available" };
+          const op = (a.layerOp as string) ?? "list";
+          if (op === "list") return { layers: T.layers() };
+          if (op === "clear") {
+            T.clearImportedLayers();
+            return { layers: T.layers() };
+          }
+          if (op === "preset") {
+            T.applyStackPreset((a.preset as "sho") ?? "sho");
+            return { layers: T.layers() };
+          }
+          const id = a.layerId ? String(a.layerId) : "";
+          if (op === "solo") {
+            T.soloLayer(id || null);
+            return { layers: T.layers() };
+          }
+          if (!id) throw new Error("give layerId");
+          if (op === "remove") {
+            T.removeLayer(id);
+          } else if (op === "split") {
+            const created = T.splitLayerBands(id);
+            return { created, layers: T.layers() };
+          } else if (op === "move") {
+            T.moveLayer(id, Number(a.moveDelta) < 0 ? -1 : 1);
+          } else {
+            const patch: Record<string, unknown> = {};
+            for (const k of [
+              "visible",
+              "opacity",
+              "blendMode",
+              "intensity",
+              "tint",
+              "tintColor",
+              "tintStrength",
+              "colormap",
+              "stretchCurve",
+              "blackPoint",
+              "whitePoint",
+              "stretchA",
+              "gamma",
+              "invert",
+            ] as const) {
+              if (a[k] !== undefined) patch[k] = a[k];
+            }
+            T.updateLayer(id, patch);
+          }
+          return { layers: T.layers() };
         }
         if (a.action === "deepsky") {
           if (!T) return { error: "telescope API not available" };
           if (!T.state().open && (a.enabled || a.overlayEnabled)) T.open();
           if (a.reticle !== undefined) T.setReticle(a.reticle as "cross");
           if (a.nightVision !== undefined) T.setNightVision(Boolean(a.nightVision));
-          if (a.northUp !== undefined) T.setNorthUp(Boolean(a.northUp));
+          if (a.mountMode !== undefined) T.setMountMode(a.mountMode as "equatorial");
+          else if (a.northUp !== undefined) T.setNorthUp(Boolean(a.northUp));
           if (a.exposureEv !== undefined) T.setExposureEv(Number(a.exposureEv));
           if (a.autoExposure !== undefined) T.setAutoExposure(Boolean(a.autoExposure));
           T.deepSky({
             enabled: a.enabled as boolean | undefined,
             survey: a.survey as "dss2" | undefined,
             opacity: a.opacity as number | undefined,
-            blendMode: a.blendMode as "fade" | undefined,
+            blendMode: (a.blendMode === "fade" || a.blendMode === "screen" ? a.blendMode : undefined) as "fade" | undefined,
             splitX: a.splitX as number | undefined,
           });
           if (

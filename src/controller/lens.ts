@@ -106,12 +106,28 @@ function setTelescope(this: CameraController, on: boolean) {
   s.telescope = on;
   if (on) {
     this.teleSaved = { fov: this.fovTarget ?? s.fov, lookAt: s.lookAt };
+    // Motorized mount defaults to compensating Earth/planet rotation whenever telescope is open
+    this.rig.siderealMount = true;
     if (this.rig.star) {
-      // Sidereal target active: keep lookAt off and frame according to object's angular size (default 2°)
+      // Sidereal target active: keep lookAt off, leave orbit mode if needed, and frame according to angular size
       if (s.lookAt) this.setLookAt(false);
+      if (s.rotation === "orbit") s.rotation = "free";
       const ang = this.rig.starAng;
       const want = ang > 0 ? clamp(((ang * 360) / Math.PI) * 2.8, 0.15, 12) : 2;
       this.fovTarget = clamp(want, TELE_MIN, 20);
+    } else if (this.rig.on && this.rig.ref && s.target === this.rig.ref) {
+      // Standing on a body (e.g. Earth) with target still set to that same body: never point straight down at the ground;
+      // keep looking at the sky and engage sidereal tracking on the current sky direction!
+      if (s.lookAt) this.setLookAt(false);
+      const w = this.rigWorld();
+      if (w?.ours) {
+        this.rig.star = [...w.fwd];
+        this.rig.starName = "";
+        this.rig.starKey = "";
+        this.rig.starAng = 0;
+        this.rig.lookKey = "";
+      }
+      this.fovTarget = clamp(Math.min(s.fov / 4, 5), TELE_MIN, 20);
     } else {
       if (!s.lookAt) this.setLookAt(true);
       const info = this.targetInfo();
@@ -301,7 +317,15 @@ function advanceMethod(this: CameraController, dt: number, time?: number): boole
   const ky = (this.keys.has("ArrowUp") ? 1 : 0) - (this.keys.has("ArrowDown") ? 1 : 0);
   if (kx || ky || this.codes.size) this.activity = performance.now();
   if ((kx || ky) && !pilotNow) {
-    if (this.orbiting) this.orbitBy(-kx * kRate, -ky * kRate);
+    if (s.telescope && this.rig.on && !s.lookAt && this.rig.siderealMount && this.rig.star) {
+      // Motorized telescope mount slew: scale rate by FOV so high magnification stays fine & keeps sidereal lock
+      const stepDeg = 0.65 * s.fov * dt;
+      this.slewSidereal(kx * stepDeg, ky * stepDeg);
+    } else if (s.telescope && this.rig.on && s.rotation === "tripod" && s.lookAt) {
+      const stepDeg = 0.65 * s.fov * dt;
+      this.rig.yawOff += kx * stepDeg;
+      this.rig.pitchOff = clamp(this.rig.pitchOff + ky * stepDeg, -85, 85);
+    } else if (this.orbiting) this.orbitBy(-kx * kRate, -ky * kRate);
     else this.rotateView(kx * kRate, ky * kRate, 0);
   }
   // (about the cabin the keys walk, the throttle is off: the arrows turn the look — 90°/s, 70°/s)

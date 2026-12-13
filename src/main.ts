@@ -8868,6 +8868,15 @@ async function main() {
     if (camera.character.active) {
       const why = tripodHere();
       if (why) return why;
+    } else if (settings.ship && camera.piloting && !camera.spectating) {
+      // Standing/landed on Earth in a craft: detach a stabilized ground observatory tripod right here
+      const g = camera.groundBelow(0.02);
+      if (g && g.body === "earth") {
+        const why = cameraAt("earth", g.lat, g.lon, { ground: true });
+        if (why) return why;
+      } else {
+        return t("The telescope from the Earth: stand on its ground first — walking, on the tripod, or the free camera over it");
+      }
     } else if (!framedView())
       return t("The telescope from the Earth: stand on its ground first — walking, on the tripod, or the free camera over it");
     if (at !== undefined) tools.setDate(new Date(at).toISOString());
@@ -8885,6 +8894,7 @@ async function main() {
       vc.rig.starName = o.name;
       vc.rig.starKey = key;
       vc.rig.starAng = ang;
+      vc.rig.siderealMount = true;
       vc.rig.lastSkyTarget = { key, name: o.name, v: [...o.v] as Vec3, ang };
       // (its look not yet the player's: not let go at the first frame for a turn it did not make)
       vc.rig.lookKey = "";
@@ -9384,6 +9394,7 @@ async function main() {
       starKey: vc.rig.starKey,
       starAng: vc.rig.starAng,
       northUp: vc.rig.northUp,
+      siderealMount: vc.rig.siderealMount,
     };
   }
   /** A view held, given back at the scene's clock as restored. */
@@ -9405,6 +9416,7 @@ async function main() {
     vc.rig.starKey = h.starKey;
     vc.rig.starAng = h.starAng;
     vc.rig.northUp = h.northUp;
+    vc.rig.siderealMount = h.siderealMount;
     vc.rig.key = "";
     vc.rig.standH = h.standH;
   }

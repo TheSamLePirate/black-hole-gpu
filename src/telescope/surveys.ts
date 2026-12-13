@@ -391,7 +391,20 @@ export function surveyCoversDec(survey: DeepSkySurvey, decDeg: number): boolean 
   return decDeg >= survey.decMin && decDeg <= survey.decMax;
 }
 
-/** Exact tangent-plane (TAN) WCS metadata for a fetched cutout. */
+/**
+ * Exact 2x2 affine TAN WCS mapping from tangent-plane (xi, eta) [rad] to top-down texture UV [0..1]^2:
+ *   u = u0 + dot(d, vecU) / dot(d, center)
+ *   v = v0 + dot(d, vecV) / dot(d, center)
+ * Handles arbitrary CD/PC rotation matrices, mirrored parity, non-square pixels, and off-center CRPIX.
+ */
+export interface TanWcsAffine {
+  u0: number;
+  v0: number;
+  vecU: Vec3;
+  vecV: Vec3;
+}
+
+/** Exact tangent-plane (TAN) WCS metadata for a fetched cutout or imported FITS/Astro-TIFF. */
 export interface TanWcs {
   /** Center RA [deg, ICRS] */
   raDeg: number;
@@ -415,6 +428,8 @@ export interface TanWcs {
   tanHalfH: number;
   /** Half-height in tangent-plane radians: height * cdeltRad / 2 */
   tanHalfV: number;
+  /** Optional general 2x2 affine TAN WCS transform (exact for arbitrary CD/PC/CRPIX headers). */
+  affine?: TanWcsAffine;
 }
 
 const unit = (v: Vec3): Vec3 => {
@@ -458,14 +473,34 @@ export function buildTanWcs(raDeg: number, decDeg: number, fovDeg: number, width
   };
 }
 
+/** Returns the exact affine TAN WCS mapping (explicit `wcs.affine` if set, else derived from east/north/cdeltRad). */
+export function wcsAffine(wcs: TanWcs): TanWcsAffine {
+  if (wcs.affine) return wcs.affine;
+  const invU = -1 / (wcs.cdeltRad * wcs.width);
+  const invV = -1 / (wcs.cdeltRad * wcs.height);
+  return {
+    u0: 0.5 - 0.5 / wcs.width,
+    v0: 0.5 + 0.5 / wcs.height,
+    vecU: [wcs.east[0] * invU, wcs.east[1] * invU, wcs.east[2] * invU],
+    vecV: [wcs.north[0] * invV, wcs.north[1] * invV, wcs.north[2] * invV],
+  };
+}
+
 /**
  * Projects a unit ICRS direction vector onto image texture UV [0..1]² using the exact
- * HiPS2FITS FITS TAN convention (CRPIX1 = width/2, CRPIX2 = height/2, North up, East left).
+ * FITS TAN convention (supports both HiPS2FITS and arbitrary 2x2 CD/CRPIX affine WCS).
  * Returns null if behind the tangent plane or outside [0, 1]².
  */
 export function projectIcrsToWcsUv(wcs: TanWcs, dirIcrs: Vec3): [number, number] | null {
   const denom = dot(dirIcrs, wcs.center);
   if (denom <= 1e-6) return null;
+  if (wcs.affine) {
+    const a = wcs.affine;
+    const u = a.u0 + dot(dirIcrs, a.vecU) / denom;
+    const v = a.v0 + dot(dirIcrs, a.vecV) / denom;
+    if (u < 0 || u > 1 || v < 0 || v > 1) return null;
+    return [u, v];
+  }
   const xi = dot(dirIcrs, wcs.east) / denom; // radians East (+RA)
   const eta = dot(dirIcrs, wcs.north) / denom; // radians North (+Dec)
   // FITS 1-based pixel coordinates:
@@ -481,6 +516,25 @@ export function projectIcrsToWcsUv(wcs: TanWcs, dirIcrs: Vec3): [number, number]
  * Unprojects an image UV [0..1]² back to a unit ICRS direction vector (exact inverse of projectIcrsToWcsUv).
  */
 export function unprojectWcsUvToIcrs(wcs: TanWcs, u: number, v: number): Vec3 {
+  if (wcs.affine) {
+    const a = wcs.affine;
+    const du = u - a.u0;
+    const dv = v - a.v0;
+    const m11 = dot(a.vecU, wcs.east);
+    const m12 = dot(a.vecU, wcs.north);
+    const m21 = dot(a.vecV, wcs.east);
+    const m22 = dot(a.vecV, wcs.north);
+    const det = m11 * m22 - m12 * m21;
+    if (Math.abs(det) > 1e-24) {
+      const xi = (m22 * du - m12 * dv) / det;
+      const eta = (-m21 * du + m11 * dv) / det;
+      return unit([
+        wcs.center[0] + xi * wcs.east[0] + eta * wcs.north[0],
+        wcs.center[1] + xi * wcs.east[1] + eta * wcs.north[1],
+        wcs.center[2] + xi * wcs.east[2] + eta * wcs.north[2],
+      ]);
+    }
+  }
   const xi = ((0.5 - u) * wcs.width - 0.5) * wcs.cdeltRad;
   const eta = ((0.5 - v) * wcs.height + 0.5) * wcs.cdeltRad;
   return unit([

@@ -131,14 +131,6 @@ export const PROOF_MAP: ProofEntry[] = [
     next: "the same parity explorer, its wheel and settings pages",
   },
   {
-    prefix: "src/telescope/controller.ts",
-    kind: "debt",
-    by: [],
-    since: "2026-12-09",
-    why: "the telescope's modes (body lock, sidereal tracking, free aim) and its capture: only through the e2e",
-    next: "a telescope explorer over its host (the mount, the loader stood in): every order of its API, the lock and the FOV kept",
-  },
-  {
     prefix: "src/studio/rec-session.ts",
     kind: "debt",
     by: [],
@@ -166,8 +158,9 @@ export const PROOF_MAP: ProofEntry[] = [
 ];
 
 /** The files in debt, at most (a ratchet: it may go down, never up — tests/verify-proof-map.test.ts). 9 Dec 2026: 8, then 6
- *  (clock.ts and capsule-triangle.ts given their unit tests the same day). */
-export const DEBT_FILES = 6;
+ *  (clock.ts and capsule-triangle.ts given their unit tests the same day); 13 Dec 2026: 5 (telescope/controller.ts covered by
+ *  tests/telescope-deepsky.test.ts). */
+export const DEBT_FILES = 5;
 
 /** The entry a file falls in: the longest prefix it starts with. */
 export function entryOf(file: string, map: readonly ProofEntry[] = PROOF_MAP): ProofEntry | null {

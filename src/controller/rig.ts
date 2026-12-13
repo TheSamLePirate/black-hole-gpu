@@ -375,6 +375,9 @@ function rigStep(this: CameraController, dt: number, move: number[], fast: boole
       R.alt,
       R.yawOff,
       R.pitchOff,
+      R.northUp,
+      R.siderealMount,
+      R.star ? R.star.join() : "",
       ...R.off,
       ...(R.fixed ?? []),
       s.lookAt,
@@ -413,10 +416,17 @@ function rigStep(this: CameraController, dt: number, move: number[], fast: boole
     const V = P?.V ?? ref.V;
     if (!s.lookAt && R.fixed) {
       // the view free: fixed on the ground, turning with it (the sky wheels overhead — a time-lapse's
-      // camera); turned by the user, fixed again as it is then
+      // camera); turned by the user, fixed again as it is then.
+      // When the telescope is open with sidereal mount enabled, compensate the world's rotation continuously!
       const now = [s.yaw, s.pitch, s.roll].join();
-      // (a star or deep-sky object tracked: held at the centre, level on local up or celestial North — turned by the player, let go)
-      if (R.star && R.lookKey && R.lookKey !== now) R.star = null;
+      const siderealLock = s.telescope && R.siderealMount;
+      if (siderealLock && !R.star && w.ours) {
+        // Auto-capture current sky look direction into the sidereal drive so the sky never drifts on open
+        R.star = [...w.fwd];
+        R.lookKey = "";
+      }
+      // Outside motorized telescope mode, manual camera rotation releases the legacy tripod star lock
+      if (!siderealLock && R.star && R.lookKey && R.lookKey !== now) R.star = null;
       if (R.star && w.ours) {
         const zen = figureUp(ref.id, X, t);
         // (where it is seen: aberrated by the view's own motion — the Earth's — 20″ off its catalogue's place)
@@ -457,25 +467,40 @@ function rigStep(this: CameraController, dt: number, move: number[], fast: boole
       if (move.some((x) => x !== 0)) this.activity = performance.now();
       return true;
     }
-    // aiming at the target (its centre; the hole: its place), the local vertical up, then the offsets
+    // aiming at the target (its centre; the hole: its place), local vertical or Celestial North up (equatorial mount), then offsets
     // (on our side, where it is seen — as the frame draws it: where its light now arriving left it, aberrated by the
     // view's own motion, the Earth's 30 km/s among it; its place of now was 20″ and more off, half a telescope's field)
     const T = w.ours ? (solarBody(s.target) ? seenFrom(s.target, t, X).pos : ourTarget(s, s.target, t).pos) : bodyCentre(s, s.target, t);
-    const up0 = w.ours && isOurBody(ref.id) ? figureUp(ref.id, X, t) : unitV(sub3(X, ref.C));
-    let fwd = w.ours ? refracted(ref.id, aberrateRep(unitV(sub3(T, X)), V), up0) : unitV(sub3(T, X));
+    const zen = w.ours && isOurBody(ref.id) ? figureUp(ref.id, X, t) : unitV(sub3(X, ref.C));
+    const up0 = R.northUp && w.ours ? eclOf([0, 0, 1]) : zen;
+    let fwd = w.ours ? refracted(ref.id, aberrateRep(unitV(sub3(T, X)), V), zen) : unitV(sub3(T, X));
     if (Math.abs(dot3(fwd, up0)) > 0.999) fwd = unitV(cross(up0, [0, 0, 1]));
     const east = unitV(cross(fwd, up0));
     const yo = (R.yawOff * Math.PI) / 180,
       po = (R.pitchOff * Math.PI) / 180;
     let f2 = lin(fwd, Math.cos(yo), east, -Math.sin(yo));
-    const u2 = unitV(sub3(up0, lin(f2, dot3(up0, f2), f2, 0)));
+    let u2 = sub3(up0, lin(f2, dot3(up0, f2), f2, 0));
+    if (Math.hypot(...u2) < 1e-6) u2 = sub3(zen, lin(f2, dot3(zen, f2), f2, 0));
+    u2 = unitV(u2);
     f2 = unitV(lin(f2, Math.cos(po), u2, Math.sin(po)));
-    this.rigPlace(w.ours, X, f2, unitV(sub3(up0, lin(f2, dot3(up0, f2), f2, 0))), V);
+    let u3 = sub3(up0, lin(f2, dot3(up0, f2), f2, 0));
+    if (Math.hypot(...u3) < 1e-6) u3 = sub3(zen, lin(f2, dot3(zen, f2), f2, 0));
+    this.rigPlace(w.ours, X, f2, unitV(u3), V);
   } else {
     // following the target, or free (carried by the nearest body): the keys move the camera (its offset
     // kept from frame to frame — not re-read from the camera, placed where the body was a frame ago)
     R.off = sub3(floor(lin(ref.C, 1, lin(R.off, 1, step, 1), 1)), ref.C);
-    this.rigPlace(w.ours, lin(ref.C, 1, R.off, 1), w.fwd, w.up, ref.V);
+    const X = lin(ref.C, 1, R.off, 1);
+    if (s.telescope && !s.lookAt && R.star && w.ours) {
+      const f = aberrateRep(R.star, ref.V);
+      const refUp = R.northUp ? eclOf([0, 0, 1]) : w.up;
+      let u = sub3(refUp, lin(f, dot3(refUp, f), f, 0));
+      if (Math.hypot(...u) < 1e-6) u = sub3(w.up, lin(f, dot3(w.up, f), f, 0));
+      this.rigPlace(w.ours, X, f, unitV(u), ref.V);
+      R.lookKey = [s.yaw, s.pitch, s.roll].join();
+    } else {
+      this.rigPlace(w.ours, X, w.fwd, w.up, ref.V);
+    }
   }
   R.stamp = stamp();
   if (move.some((x) => x !== 0)) this.activity = performance.now();

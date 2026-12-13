@@ -988,7 +988,26 @@ Offline high-quality Studio renderer (`src/studio/studio.ts`, `PLAN-RENDU-VIDEO-
 
 ### `__bh.telescope` → object (`TelescopeApi`)
 
-Astronomical telescope controller (`src/telescope/controller.ts`): `open()`, `close()`, `point(...)`, `state()`.
+Astronomical observatory & telescope controller (`src/telescope/controller.ts`): motorized mount tracking (`equatorial` North-up / `altaz` sidereal / `ground` fixed), up to 16 simultaneous deep-sky layers (live CDS HiPS2FITS + imported FITS / Astro-TIFF 1.0), per-layer GPU stretch, colorization, scientific colormaps, multi-band channel mapping & band splitting, and TARS parity.
+
+| member | what it is |
+|---|---|
+| `open(drawer?)`, `close()`, `drawer(tab)` | open/close the observatory eyepiece and switch drawers (`targets`, `catalog`, `layers`, `instrument`, `capture`) |
+| `aim(query, at?)`, `aimRaDec(raDeg, decDeg, label?, fovDeg?)`, `aimOnline(query, fovDeg?)`, `recenter()` | slew & lock the mount onto a Messier/solar-system/SIMBAD object or J2000 coordinates, or recenter the active target |
+| `setMountMode(mode)` | set motorized mount drive: `"equatorial"` (North up + Earth-rotation compensation, default), `"altaz"` (local horizon + Earth-rotation compensation), or `"ground"` (Earth-fixed tripod) |
+| `setFov(fovDeg)`, `setNorthUp(on)`, `setExposureEv(ev)`, `setAutoExposure(on)`, `setReticle(style)`, `setMeasures(on)`, `setVignette(on)`, `setCleanView(on)`, `setSkyOption(key, on)`, `setSkyOpacity(op)`, `setNightVision(on)` | optical, eyepiece, grid and night-vision controls |
+| `layers()` | list all layers in the unified N-layer compositing stack (bottom-to-top Z-order, up to `MAX_DEEP_SKY_LAYERS = 16`): `{ id, kind, name, surveyId?, meta?, style, hasCutout, canSplitBands, soloed }` |
+| `importLayerBytes(buf, name, style?)`, `importLayerUrl(url, style?)` | parse a FITS or uncompressed Astro-TIFF 1.0 (including exact 2×2 `CD`/`PC`/`CRPIX` TAN WCS and multi-band cubes) and append it as a new independent layer in the stack |
+| `updateLayer(id, patch)` | update per-layer `visible`, `opacity`, `blendMode` (`add`/`screen`/`fade`/`lighten`), `intensity`, `tint` (`none`/`red`/`green`/`blue`/`halpha`/`oiii`/`sii`/`hbeta`/`ir`/`uv`/`custom`), `tintColor` (`#rrggbb`), `tintStrength`, `colormap` (`none`/`inferno`/`magma`/`viridis`/`plasma`/`cyanhot`/`fire`/`cool`/`gray`), `stretchCurve` (`linear`/`asinh`/`log`/`sqrt`), `blackPoint`, `whitePoint`, `stretchA`, `gamma`, `invert`, `brightness`, `contrast`, `saturation` |
+| `setLayerBands(id, [r, g, b])`, `splitLayerBands(id)` | remap `[R, G, B]` planes on a multi-band FITS layer (e.g. DESI DR10 `grz`/`griz`) or split each plane into its own colorizable monochrome layer |
+| `moveLayer(id, -1 \| 1)`, `soloLayer(id \| null)`, `removeLayer(id)`, `clearImportedLayers()` | reorder Z-stack, isolate a single layer, or remove imported layers |
+| `applyStackPreset(preset)` | apply astrophotography palette presets across imported layers: `"sho"` (Hubble SII/Hα/OIII), `"hoo"`, `"rgb"`, `"natural"`, `"reset"` |
+| `deepSky(opts)`, `overlay(opts)`, `importUrl(url, slot?)`, `importBytes(buf, name, slot?)`, `importLegacyFits(slot?, layer?)`, `clearImport(slot?)` | live CDS survey / DESI Legacy Survey FITS controls and legacy 2-slot helpers (synchronized with the unified N-layer stack) |
+| `resolve(query)`, `coverage()`, `identifyField(limit?)`, `surveys()`, `messier()`, `injectSynthetic(opts)`, `capture(annotated?)`, `state()` | online Sesame/MocServer/SIMBAD queries, synthetic WCS test injection, PNG capture, and full live state snapshot (including `mountMode`, `siderealTracking`, `layers`, `soloLayerId`) |
+
+### `__bh.ui` → object (`UiAutomationApi`)
+
+Interactive UI surface & window manager controller (`src/ui/graph/`):
 
 | member | what it is |
 |---|---|

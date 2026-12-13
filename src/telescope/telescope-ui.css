@@ -1182,3 +1182,172 @@ body.hide-ui .tele-root {
     display: none;
   }
 }
+
+/* ---------------- Mount Mode Pill & Multi-Layer Astrophotography Studio ---------------- */
+.tele-mount-pill {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  padding: 2px 7px;
+  border: 1px solid var(--t-border);
+  background: var(--t-surface);
+}
+.tele-mount-pill.on {
+  border-color: rgba(52, 211, 153, 0.45);
+  background: rgba(52, 211, 153, 0.14);
+  color: var(--t-ok);
+  box-shadow: 0 0 10px rgba(52, 211, 153, 0.18);
+}
+
+.tele-studio-card {
+  gap: 9px;
+}
+
+.tele-layer-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.tele-layer-card {
+  display: flex;
+  flex-direction: column;
+  border-radius: 11px;
+  border: 1px solid var(--t-border);
+  background: rgba(0, 0, 0, 0.24);
+  overflow: hidden;
+  transition: border-color 130ms ease, opacity 130ms ease;
+}
+.tele-layer-card.expanded {
+  border-color: var(--t-border-hi);
+  background: rgba(8, 16, 30, 0.52);
+}
+.tele-layer-card.muted {
+  opacity: 0.56;
+}
+
+.tele-layer-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 8px;
+}
+
+.tele-layer-swatch {
+  width: 11px;
+  height: 26px;
+  border-radius: 4px;
+  flex-shrink: 0;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.tele-layer-info {
+  flex: 1;
+  min-width: 0;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.tele-layer-name {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--t-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tele-layer-meta {
+  font-size: 10px;
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  color: var(--t-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tele-layer-acts {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.tele-mini-btn {
+  appearance: none;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 5px;
+  border-radius: 6px;
+  border: 1px solid var(--t-border);
+  background: var(--t-surface);
+  color: var(--t-muted);
+  font-size: 10.5px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+.tele-mini-btn:hover {
+  background: var(--t-surface-hi);
+  color: var(--t-text);
+}
+.tele-mini-btn.on {
+  background: var(--t-accent-bg);
+  border-color: var(--t-border-hi);
+  color: var(--t-text);
+}
+.tele-mini-btn.danger:hover {
+  background: rgba(248, 113, 113, 0.2);
+  border-color: rgba(248, 113, 113, 0.6);
+  color: var(--t-err);
+}
+
+.tele-layer-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 9px 10px;
+  border-top: 1px solid var(--t-border);
+  background: rgba(0, 0, 0, 0.18);
+}
+
+.tele-mini-label {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--t-muted);
+  margin-top: 2px;
+}
+
+.tele-color-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tele-color-picker {
+  width: 32px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid var(--t-border);
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.tele-cm-swatch {
+  display: inline-block;
+  width: 18px;
+  height: 8px;
+  border-radius: 3px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  flex-shrink: 0;
+}

@@ -160,7 +160,8 @@ function advanceSpectator(this: CameraController, dt: number, time: number | und
   sp.frameEnd = this.shipClock() ?? Number.NaN;
   const at = this.shipFromView();
   sp.nearShip = at ? at.dist / M_METRES : Infinity;
-  if (this.spectatorFollow && this.followShip(sp, dt, pad)) return true;
+  // (telescope open on spectator: never let ship-follow override the mount's tracking & FOV easing)
+  if (this.spectatorFollow && !sp.s.telescope && this.followShip(sp, dt, pad)) return true;
   return sp.update(dt, time);
 }
 

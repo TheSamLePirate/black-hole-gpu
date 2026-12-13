@@ -1430,7 +1430,7 @@ propre. Coût non mesuré.
 | F1 | `display` | `display.wgsl` `vs`/`fs` (rendu) | toujours | `hdr`/`taau.out`, bloom, vaisseau, DOF, flare → toile (tone map, Purkinje, HDR étendu) | R |
 | F1b | `gis drape` | `gis-drape.wgsl` `vs`/`fs` (rendu, plein écran ; `src/gis/drape-pass.ts`) | **PLAN-GIS-VIEWER-AAA G2 (5 déc. 2026)** : une couche SIG montrée (image ou lignes/surfaces), caméra libre sans appareil — **ou, depuis V1 (6 déc.), avec un appareil quand « données SIG » est allumé (`settings.gisFlight`), les couches dont le ✈ est coupé exclues** —, image vivante seulement (ni rendu hors ligne ni Studio) ; rien créé avant la première couche, rien encodé sans elle | `sceneDepth` (stockage), distance du raster de la Terre (r = sol, rgba32float ; absente : la profondeur seule), `gis drape atlas` (rgba8unorm 1024² × 9 couches, 36 Mio, prémultiplié ; **depuis G5 lot 4 (5 déc. 2026) un par cible** — `gis drape atlas ground` toujours, `… roofs` et `… decks` créés à la première couche drapée sur les toits ou les tabliers, 36 Mio chacun ; liaisons 3, 5, 6, une texture vide de 1 × 1 à la place d'un atlas absent) ; **depuis V1 (6 déc. 2026), liaison 7 : l'image de l'appareil piloté pour l'affichage (`ship.ts` `resolved`, rgba16float à la taille de la cible) et sa boîte (uniforme `craft`), liaison 8 : son masque des pixels composés dans la scène (`ship: in the scene`, rgba8unorm, r 1)** — dans la boîte, rien sur un pixel du masque (la cabine vue de l'intérieur y est, sa profondeur à 0 : le drapé la couvrait), ailleurs le drapé multiplié par 1 − l'alpha de l'image : l'appareil composé après l'historique (vue extérieure pendant la compilation de sa composition, verrière, bords) reste au-dessus → toile, mélange prémultiplié, après `display` donc après tout passage temporel (traits nets, aucune trace dans un historique) ; non éclairé (une carte) ; caché où la profondeur de la scène est plus proche que le sol (bâtiment, arbre, appareil) ; **depuis G5 lot 4, chaque pixel classé par le code du raster** (a de la visibilité, au texel le plus proche) : sol, arbre, nuage → l'atlas du sol ; maillage d'un bâtiment (62) → l'atlas des toits là où sa face regarde le ciel (normale refaite des points des texels voisins, |n·vertical| ≥ 0,4), rien sur ses murs ; maillage d'un pont (63) → l'atlas des tabliers de même ; boîte d'un pont (61, tablier tracé) → les tabliers où la scène est plus proche que le sol, à sa distance, le sol ailleurs ; éolienne, pylône → rien. **Le sol ne se drape plus sur les bâtiments** (r y est la distance du maillage : le test de profondeur ne les cachait pas, défaut de G2) ; point de sol en longitude/latitude **par différences** avec la caméra (`gis/drape-math.ts`, flottants tenus au centimètre à 300 m, 6 cm à 10 km — `tests/gis-drape.test.ts`) ; niveau de l'atlas choisi par les dérivées écran, **bornées depuis le 5 déc. à 4 × l'empreinte calculée** (distance × angle du pixel / incidence : à une silhouette les dérivées prenaient un niveau grossier, couleur répandue le long des crêtes — e2e gis-formats) ; **depuis PLAN-GIS-LUNE-MARS-AAA LM2/LM6 (6 déc. 2026), Terre, Lune et Mars** : rayon équatorial du corps en `u.jit.z`, repli sur `sceneDepth` dès que `!rasterPrimaryOn` (orbite ou monde tracé), et projection azimutale équidistante polaire (`u.jit.w = ±1`) au-delà de ±80° (pôle Sud lunaire / Shackleton, calottes martiennes). **Coût non mesuré** (horodatages d'Apple chevauchés : passe non isolable ; un coup d'œil de 60 images, 18,7 contre 18,3 ms, n'est pas une mesure) | Z |
 | F1d | `gis lines` | `gis-lines.wgsl` `segVs`/`segFs` (segments en quads instanciés, 6 sommets chacun) puis `veilVs`/`veilFs` (rideaux, triangles) — `src/gis/lines-pass.ts`, données `src/gis/lines.ts` | **PLAN-DRONE-AAA D1 (10 déc. 2026, branche `sig-drone`)** : une trace horodatée du SIG montrée (`gx:Track` d'un paquet de drone ou d'un KML), sur la Terre, la carte du géoïde chargée, mêmes conditions que `gis drape` (SIG non caché, ni replay ni écran titre) ; image vivante seulement ; rien créé avant la première trace, rien encodé sans elle (`renderer.gisLinesShown`) | `sceneDepth` (stockage, la distance × `lastMPerM` : fragment caché derrière la scène à 0,3 % + 0,5 m), l'image de l'appareil composée après l'historique et son masque (comme `gis drape`, liaisons 2–3) ; segments relatifs à la caméra (soustraits en double sur le CPU chaque image : `packLines`, 48 o chacun) et sommets de rideau (32 o) dans deux tampons de stockage agrandis par doublement (≥ 4 Kio) → toile, mélange prémultiplié, après `gis drape` ; largeur en pixels quelle que soit la distance, bord sombre de 1 px, non éclairé, sRGB → linéaire sur une toile HDR. Trace synthétique de la Concorde : ~200 segments. **D2 (10 déc.)** : pendant la lecture d'une trace, rideaux non encodés (`nVeil` 0) — en vue Nacelle, la caméra sur sa propre trace, le rideau du sol à l'œil teintait toute l'image ; en poursuite et en tour il couvrait la moitié de la vue —, et à la nacelle les traits fondus à moins de 30 m de l'œil (`fadeNear`) (e2e `drone-play`, témoin : rideau de nouveau dessiné à l'arrêt). **D3 (10 déc.) : les photos** — `photoVs`/`photoFs` (un quad instancié par photo, `instance_index`), dessinées avant les rideaux et les traits : chaque `PhotoOverlay` / photo de paquet à moins de 3 km (16 au plus, `MAX_PHOTOS`), son image en cadre à sa distance devant le point de prise (20 m par défaut ; `__bh.gis.photos.frame`), non éclairée, testée en profondeur comme les traits (`seen()`), sRGB → linéaire sur toile HDR ; son cadre blanc et ses 4 rayons sont des traits ordinaires. Liaisons 6–8 (`photoTex` 2D rgba8 par photo — `copyExternalImageToTexture` à sa première vue, libérée après 120 images sans tirage —, `photoSamp` linéaire, `photoQ` 5 vec4f par photo : 4 coins relatifs à la caméra + opacité) ; rien créé sans photo. Levier de mesure `renderer.gisLines().levers.photos` (e2e `drone-photos` : A/B du cadre, témoin de profondeur derrière la tour). Coût non mesuré. **Correctif (10 déc.)** : sur les pixels de l'appareil composés dans la scène (`ship: in the scene` à 1 — l'appareil piloté, un objet SIG 3D comme la tour Eiffel), `seen()` rendait 0 : un trait ou une photo **devant** la tour était caché par elle. Leur distance étant déjà dans `sceneDepth` (« into the scene », min), le test de profondeur suffit : 1 là. Ses pixels partiels (alpha < 1, hors scène — presque tout le treillis de la tour) n'ont pas de profondeur : `seen()` y lit la distance de l'appareil dans la cible de **`ship: motion`** (`box.mot`, w = distance / `mPerM`, liaison 9 `craftDist`, la plus proche à 2 px près, `misc.y` 1 quand elle est fournie) ; un fragment plus proche est vu entier, sinon voilé par l'alpha ; aucune distance trouvée (verre de la verrière, absent de cette passe) : le voile par l'alpha, comme avant (e2e `drone-photos`, étape 5 : cadre à 150 m devant la tour, rien caché ; à 260 m derrière, caché autour de sa colonne). Coût de la recherche 5 × 5 (pixels partiels de l'appareil seulement) non mesuré. **Coût mesuré (M1 Max, 10 déc. 2026, `sig-drone` avant commit D1, e2e `drone-track` en fenêtre 1440×900, temps d'image médian de 60 images `frameTelemetry`, profileur coupé, A/B alterné ×5) : traits + rideaux −0,50 ms puis +0,10 ms sur deux runs, sous le bruit ; drape (ombre) + cette passe vide 1,4–2,2 ms.** Le temps de passe du profileur n'a pas de sens ici (horodatages d'Apple chevauchés, profileur ≈ +10 ms). kerr-mini non mesuré | Z |
-| F1c | `deep sky` | `deep-sky.wgsl` `vsDeepSky`/`fsDeepSky` (rendu, plein écran ; `src/telescope/deep-sky-pass.ts`) | **Télescope AAA ciel profond (6 déc. 2026)** : `s.telescope` actif ET couche ciel profond allumée avec au moins une découpe chargée (`opacity > 0.001`) ; zéro pipeline compilé avant premier usage, zéro passe encodée hors télescope ou couche éteinte | `moments` (profondeur tracée ≥ 1e8 M), `sceneDepth` (profondeur raster), `ship`/`shipScene` (masque vaisseau), découpes TAN WCS `primaryTex` + `fallbackTex` (`rgba8unorm`, 512²–1024², CDS HiPS2FITS) → toile / cible d'export, après `display` et avant `encodeChart` (constellations et réticule restent lisibles dessus) ; matrices projectives calculées en float64 sur CPU (zéro annulation à 0,02°, dé-réfraction et dé-aberration, roulis arbitraire), mélange `fade` (alpha linéaire) ou `screen` (astrophoto), rideau A/B optionnel. **Coût non mesuré** | Z |
+| F1c | `deep sky` | `deep-sky.wgsl` `vsDeepSky`/`fsDeepSky` (rendu, plein écran ; `src/telescope/deep-sky-pass.ts`) | **Télescope AAA ciel profond (6 déc. 2026) ; pile multi-couches N-couches (13 déc. 2026)** : `s.telescope` actif ET au moins une couche visible dans la pile (`opacity > 0.001`) ; zéro pipeline compilé avant premier usage, zéro passe encodée hors télescope ou pile vide | `moments` (profondeur tracée ≥ 1e8 M), `sceneDepth` (profondeur raster), `ship`/`shipScene` (masque vaisseau), jusqu'à **16 couches simultanées** (`MAX_DEEP_SKY_LAYERS`, CDS HiPS2FITS + imports FITS/Astro-TIFF 1.0 `rgba8unorm` ou `rgba16float` linéaire) dessinées de bas en haut en une seule passe via tranches uniformes alignées à 256 octets (`4096` octets au total) → toile / cible d'export, après `display` et avant `encodeChart` (constellations et réticule restent lisibles dessus) ; matrices projectives TAN WCS affines 2×2 exactes (`CD`/`PC`/`CRPIX`) en float64 sur CPU (zéro annulation à 0,02°, dé-réfraction et dé-aberration, roulis et parité arbitraires), 4 pipelines de mélange compilés à la demande (`fade`, `screen`, `add`, `lighten`), étirement astrophoto temps réel GPU (`linear`/`asinh`/`log`/`sqrt`, noir/blanc/gamma/inversion), colorisation par couche (teinte RVB arbitraire + force + 8 palettes scientifiques `inferno`/`magma`/`viridis`/`plasma`/`cyanhot`/`fire`/`cool`/`gray`), rideau A/B optionnel. **Coût non mesuré** | Z |
 | F2 | `terrain raster inspector` | `terrain-raster.ts:937` | `earthTerrainRasterView ≠ off` (diagnostic) | distance, `sceneDepth` → toile | Z |
 | F3 | cartes du ciel / magnétosphère (non chronométrées) | `overlay.wgsl` | carte active | `moments` → toile | Z |
 | F4 | fin du profileur, sonde de mer | `gpuprof.ts:86` ; `renderer.ts:8908` | frame profilée ; mer toutes les 15 frames | requêtes → lecture ; mot « mer » → `seaProbe` | Z |
@@ -2045,7 +2045,7 @@ Paris jusqu'à `earthSettled` » chronométré par étape.
 
 <!-- pipeline-inventory:begin (bun scripts/pipeline-inventory.ts --write) -->
 
-_Généré le 2026-12-11T21:15:53Z sur `2de2a567d` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
+_Généré le 2026-12-13T18:53:37Z sur `df7fc9a31` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
 
 **144 sites de création de pipeline** (98 rendu, 46 calcul, dont 74 asynchrones) et 52 `createShaderModule` dans 38 fichiers ; **53 programmes WGSL** (20 fichiers .wgsl, 33 chaînes dans le TypeScript) ; **72 libellés de passes** du profileur GPU (+ 13 sites à libellé dynamique).
 
@@ -2135,7 +2135,7 @@ _Généré le 2026-12-11T21:15:53Z sur `2de2a567d` (arbre de travail). Ne pas é
 | `src/renderer.ts:11502` | compute async | `clouds` | `cloudShadow` |
 | `src/renderer.ts:11584` | compute async | `sky ambient write` | `cloudLightVolume` |
 | `src/renderer.ts:11666` | compute async | — | `skyAmbient` |
-| `src/renderer.ts:14526` | compute async | — | `probe` |
+| `src/renderer.ts:14527` | compute async | — | `probe` |
 | `src/sea/fft-gpu.ts:131` | compute | — | — |
 | `src/ship.ts:974` | compute | — | `vs` |
 | `src/ship.ts:994` | render | — | `fsJetGlass` |
@@ -2226,7 +2226,7 @@ _Généré le 2026-12-11T21:15:53Z sur `2de2a567d` (arbre de travail). Ne pas é
 | `src/system/thermal-view.ts:355` | render async | `eots composite` | `fullVs`, `compositeFs` |
 | `src/system/thermal-view.ts:684` | render async | `eots inset` | `fullVs`, `insetFs` |
 | `src/system/warp-grid.ts:133` | compute async | — | — |
-| `src/telescope/deep-sky-pass.ts:297` | render | — | `vsDeepSky`, `fsDeepSky` |
+| `src/telescope/deep-sky-pass.ts:478` | render | — | `vsDeepSky`, `fsDeepSky` |
 | `src/traffic/light-renderer.ts:29` | render | `traffic lamps` | `vs`, `fs` |
 | `src/ui/map3d/gpu.ts:166` | render | `map: bodies` | `bodyVs`, `bodyFs` |
 | `src/ui/map3d/gpu.ts:174` | render | `map: the bodies` | `bodyVs`, `bodyDepthFs` |
@@ -2255,12 +2255,12 @@ _Généré le 2026-12-11T21:15:53Z sur `2de2a567d` (arbre de travail). Ne pas é
 | `src/shaders/character.wgsl` | 708 | 22 entrées : avatarVs, shadowVs, fs, screenVs, groundShadow, skinVs, skinShadowVs, skinFs, grassLight, grassTrample, grassBlades, grassClamp, grassVs, grassFs, stonesGrow, stonesClamp, stoneVs, stoneFs, coverGrow, coverClamp, coverVs, coverFs |
 | `src/shaders/map.wgsl` | 616 | bodyVs (v), bodyFs (f), skyVs (v), skyFs (f), bodyDepthFs (f), lineVs (v), lineFs (f), planiVs (v), planiFs (f), markVs (v), markFs (f) |
 | `src/shaders/forest.wgsl` | 422 |  |
+| `src/shaders/deep-sky.wgsl` | 342 | vsDeepSky (v), fsDeepSky (f) |
 | `src/system/terrain-raster.ts:186` | 341 | terrainVs (v), terrainSunVs (v), terrainFs (f), thermalVs (v), thermalFs (f), ringFs (f), screenVs (v), inspectFs (f) |
 | `src/shaders/gis-drape.wgsl` | 300 | vs (v), fs (f) |
 | `src/shaders/overlay.wgsl` | 279 | vsLine (v), fsLine (f), vsLineD (v), fsLineD (f), vsFull (v), fsComposite (f), fsMagVol (f), fsMagComp (f) |
 | `src/shaders/jwst.wgsl` | 250 | vs (v), shadowVs (v), fs (f), compVs (v), compFs (f) |
 | `src/shaders/seafft.wgsl` | 232 | rowsSpec (c), colsAssemble (c), mip (c), foamWorld (c) |
-| `src/shaders/deep-sky.wgsl` | 230 | vsDeepSky (v), fsDeepSky (f) |
 | `src/shaders/gis-lines.wgsl` | 228 | segVs (v), segFs (f), veilVs (v), veilFs (f), photoVs (v), photoFs (f) |
 | `src/shaders/station.wgsl` | 223 | vs (v), shadowVs (v), fs (f), compVs (v), compFs (f) |
 | `src/vegetation/tree-near.ts:37` | 188 | nearTreeVs (v), nearTreeFs (f), nearTreeShadowVs (v), nearTreeShadowFs (f), nearProxyVs (v), nearProxyFs (f) |
@@ -2352,14 +2352,14 @@ _Généré le 2026-12-11T21:15:53Z sur `2de2a567d` (arbre de travail). Ne pas é
 | `clouds' shadow map` | `src/renderer.ts:11534` | 1 |
 | `clouds' light volume` | `src/renderer.ts:11615` | 1 |
 | `sky ambient` | `src/renderer.ts:11697` | 1 |
-| `clouds' history` | `src/renderer.ts:12477` | 1 |
-| `body raster heights` | `src/renderer.ts:13199` | 1 |
-| `scenery raster cull` | `src/renderer.ts:13486` | 1 |
-| `ground occlusion` | `src/renderer.ts:13530` | 1 |
-| `trees' shadow map` | `src/renderer.ts:13535` | 1 |
-| `horizon bake` | `src/renderer.ts:13833` | 1 |
-| `gis drape` | `src/renderer.ts:14021` | 1 |
-| `gis lines` | `src/renderer.ts:14040` | 1 |
+| `clouds' history` | `src/renderer.ts:12478` | 1 |
+| `body raster heights` | `src/renderer.ts:13200` | 1 |
+| `scenery raster cull` | `src/renderer.ts:13487` | 1 |
+| `ground occlusion` | `src/renderer.ts:13531` | 1 |
+| `trees' shadow map` | `src/renderer.ts:13536` | 1 |
+| `horizon bake` | `src/renderer.ts:13834` | 1 |
+| `gis drape` | `src/renderer.ts:14022` | 1 |
+| `gis lines` | `src/renderer.ts:14041` | 1 |
 | `ship probe: mips` | `src/ship.ts:2518` | 1 |
 | `ship probe: GGX` | `src/ship.ts:2530` | 1 |
 | `ship probe: SH` | `src/ship.ts:2537` | 1 |
@@ -2385,13 +2385,13 @@ Libellés dynamiques (calculés à l'exécution) :
 - `src/renderer.ts:7922` — `label`
 - `src/renderer.ts:7923` — `label`
 - `src/renderer.ts:9297` — `label`
-- `src/renderer.ts:12389` — `label`
-- `src/renderer.ts:13205` — `label`
-- `src/renderer.ts:13236` — `label`
-- `src/renderer.ts:13515` — `label`
-- `src/renderer.ts:13561` — `label`
-- `src/renderer.ts:14675` — `label`
-- `src/renderer.ts:14685` — `label`
+- `src/renderer.ts:12390` — `label`
+- `src/renderer.ts:13206` — `label`
+- `src/renderer.ts:13237` — `label`
+- `src/renderer.ts:13516` — `label`
+- `src/renderer.ts:13562` — `label`
+- `src/renderer.ts:14676` — `label`
+- `src/renderer.ts:14686` — `label`
 - `src/ship.ts:924` — `label`
 
 #### A.3b Passes jamais chronométrées (ni libellé du profileur, ni horodatage transmis)
@@ -2416,7 +2416,7 @@ Leur coût n'apparaît que dans l'intervalle de complétion de la frame (ou d'un
 | render pass | `src/noise3d.ts:124` |
 | render pass | `src/renderer.ts:5864` |
 | compute pass | `src/renderer.ts:9025` |
-| compute pass | `src/renderer.ts:14545` |
+| compute pass | `src/renderer.ts:14546` |
 | compute pass | `src/sea/fft-gpu.ts:275` |
 | compute pass | `src/sea/fft-gpu.ts:279` |
 | render pass | `src/ship.ts:4036` |
