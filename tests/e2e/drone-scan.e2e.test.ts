@@ -390,6 +390,12 @@ test.skipIf(!E2E)(
         }
         return out;
       };
+      // (the render scale free first — the governor's, as a player has it —, said; then held at 1 for the judged hold: its
+      //  changes resample every pixel, a scan's photo foliage the most — 12 Dec 2026, 15 images a second under a load)
+      const framesFree = await hold();
+      await app.js("(__bh.forceScale(1), true)");
+      await app.settled(30_000);
+      await Bun.sleep(1500);
       frames = await hold();
       const s6 = frames[0]!.width / C6.iw;
       const band = (yc: number) => {
@@ -409,6 +415,14 @@ test.skipIf(!E2E)(
       };
       const foot = band(Math.round(p0.y)),
         wall = band(Math.round(p3.y));
+      {
+        const held = frames;
+        frames = framesFree;
+        console.log(
+          `  (the render scale free: its foot's band ${band(Math.round(p0.y)).toFixed(2)}, its wall ${band(Math.round(p3.y)).toFixed(2)})`,
+        );
+        frames = held;
+      }
       // (where it moves: each pixel's spread in time ×16 as grey, the two bands' boxes in red (foot) and green (wall) — 6-bruit.png)
       {
         const F0 = frames[0]!,
@@ -464,6 +478,7 @@ test.skipIf(!E2E)(
         }
         frames = keep;
       }
+      await app.js("(__bh.forceScale(null), true)");
       check(foot < 4, `its foot steady in time (${foot.toFixed(2)} < 4)`);
       check(foot < 2 * wall + 1, `its foot no noisier than its wall (${foot.toFixed(2)} vs ${wall.toFixed(2)})`);
       await app.js(`(${JSON.stringify(footTracks)}.forEach((id) => __bh.gis.show(id, true)), __bh.touch(), 1)`);
