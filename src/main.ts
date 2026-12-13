@@ -294,7 +294,8 @@ import { drawChartLabels } from "./ui/skylabels";
 import { SkyPanel } from "./ui/skypanel";
 import { defaultSettings, presets, QUALITY, settingKeys, type Preset, type Settings, type Target } from "./settings";
 import { SettingsPanel } from "./ui/panel";
-import { type ChoiceDef, SCHEMA, SCHEMA_BY_KEY } from "./ui/schema";
+import { type ChoiceDef, DRONE_PRESET_TEXT, SCHEMA, SCHEMA_BY_KEY } from "./ui/schema";
+import { DRONE_PRESET_IDS, type DronePresetId } from "./drone/tuning";
 import { loadFromUrl } from "./urlstate";
 import { setupRenderDialog } from "./renderdialog";
 import { VideoPreview } from "./ui/videopreview";
@@ -3887,6 +3888,9 @@ async function main() {
       refreshGui();
       scheduleUrlSave();
     },
+    // (13 Dec 2026, Sam: the drone flown — the bar's craft menu lists its models, its name the model's)
+    droneModel: () => (camera.piloting && fleet.active === "drone" ? (camera.droneRun?.craft.dronePreset ?? null) : null),
+    droneModelSet: (id) => panel.toast(droneModelTake(id)),
     camera: () => {
       camPanel!.toggle();
       syncCameraButton();
@@ -4626,6 +4630,25 @@ async function main() {
     panel.toast(camera.droneSystem(what));
     return true;
   };
+  /** (13 Dec 2026, Sam: « le menu top n'a pas les modèles de drones ») Another drone model flown — the bar's craft menu, [ ] while
+   *  the drone is flown: the setting set (Paramètres' « Drone »), the drone set down again as it (⇧X's relaunch: where it was set
+   *  down, disarmed, a fresh pack), said. */
+  function droneModelTake(id: DronePresetId): string {
+    if (settings.dronePreset !== id) {
+      settings.dronePreset = id;
+      onSettingsChange(["dronePreset"]);
+      refreshGui();
+    }
+    return `${t(DRONE_PRESET_TEXT[id].label)} · ${camera.droneRelaunch()}`;
+  }
+  /** [ ] while the drone is flown: its next or previous model (the craft's own list — the bar's menu); false: no drone flown */
+  const droneModelCycle = (dir: 1 | -1) => {
+    if (!camera.piloting || fleet.active !== "drone" || !camera.droneRun) return false;
+    const i = DRONE_PRESET_IDS.indexOf(camera.droneRun.craft.dronePreset);
+    const n = DRONE_PRESET_IDS.length;
+    panel.toast(droneModelTake(DRONE_PRESET_IDS[(i + dir + n) % n]!));
+    return true;
+  };
   // (DS13: the drone's tactical map full screen — M while the drone is flown; its corner's map is the setting droneMap)
   let droneMapBig = false;
   // (the Parrot Flypad's link — input/flypad.ts —: its state said when it changes)
@@ -4760,7 +4783,8 @@ async function main() {
     },
     spectator: () => setSpectator(!camera.spectating),
     assist: () => toggleAssist(),
-    vessel: (_, d) => camera.cycleVessel(d === "1" ? 1 : -1), // (the craft flown: KSP's [ ])
+    // (the craft flown: KSP's [ ]; the drone flown: its models — 13 Dec 2026)
+    vessel: (_, d) => droneModelCycle(d === "1" ? 1 : -1) || camera.cycleVessel(d === "1" ? 1 : -1),
     flightMode: () => {
       if (droneKey("mode")) return;
       // the flight law in the air: rocket → plane → the sci-fi flight computer
@@ -12702,6 +12726,9 @@ async function main() {
               flightHud.update({ ...info, probe: renderer.planetProbes.get(settings.target) ?? null, status }, sim.time)
             ),
           );
+        // (the drone flown without its HUD: the bar's view and craft group still its own — its model, none of the F-35's chips it
+        // kept before, 13 Dec 2026)
+        else if (fleet.active === "drone" && !flightHud.mapView) flightHud.barNow(fleet.active);
         // (the landing's callouts — PLAN-TARS T2 —: the radio heights, minimums, sink rate, the warnings said)
         if (settings.ship && camera.piloting && !camera.spectating && fleet.active !== "a320") {
           const sf = info.surface;

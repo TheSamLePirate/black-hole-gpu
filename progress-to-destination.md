@@ -136,8 +136,31 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Flypad fait** (11 déc.) : la Parrot Flypad de Sam, lue par Flypad Studio, est une manette du jeu ; ALT HOLD tient enfin à manche centré.
 **DS14 fait** (11 déc.) : le mode « En drone » sur l'écran titre, à côté d'En avion, son image le drone au couchant devant la tour Eiffel ; la tour du SIG dessinée aussi en vol, allumée d'office pour Paris (≈ 10–15 ms GPU sur le M1 Max chaud ; kerr-mini à mesurer).
 **Cap du drone photo corrigé** (13 déc.) : un travelling latéral ne le fait plus tourner (13,7° → 0,12° en sport dans le jeu) ; manche de lacet lâché, il tient son cap.
+**Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-13 02:40 UTC — La barre du haut est celle du drone : son modèle, ses six drones au menu, [ ]
+
+**Contribution** (§19 : l'expérience — la lisibilité de l'état ; Sam's M1/M3 de PLAN-MENU-HAUT ; PLAN-DRONE-SIM-AAA DS14).
+Sam : « quand on choisit Drone dans le menu titre, le F-35 reste l'appareil utilisé ; le menu top garde les avions et vaisseaux ».
+
+- **Cause.** Le drone était bien piloté (`fleet.active` et `settings.vessel` « drone », e2e `title-drone`), mais la barre affichait
+  « F-35B » et ses puces AP, A/THR, GEAR DN, NAV : le HUD de vol, caché au profit de l'OSD, n'était plus mis à jour, et le groupe
+  de l'appareil sur la barre en dépend. Le menu de l'appareil listait toujours les cinq avions et vaisseaux.
+- **Réalisé.** `flighthud.ts` : `barNow` (le nom de la vue et le groupe de l'appareil — un drone : le nom de son modèle, ni puce
+  d'avion ni de vaisseau), appelé à chaque image où le drone vole sans son HUD ; le menu de l'appareil liste les six modèles
+  (`tb-drone-<id>`), un clic relance le drone avec lui ; les menus de la barre dans une couche à eux (`.fl-menus`, à
+  `--z-bar-menu` : ils étaient dans la racine du HUD, cachée avec lui — et à sa couche 3, sous les fenêtres, contre M3).
+  `main.ts` : `droneModel`, `droneModelTake`, [ ] = le modèle suivant ou précédent quand le drone vole. Clavier et FR tenus,
+  VOL-DRONES §4, cours `apprendre-drones.html`, le graphe de l'UI (`tb-craft`), E2E-CATALOGUE.
+- **Preuves.** e2e `title-drone` sur kerr-mini (run `20261213-032908`, toutes les vérifications passées) : à Paris, l'appareil
+  le drone, la barre « FPV 5″ freestyle », aucune puce d'un autre appareil ; étape 5 : le menu (clic réel) donne les six modèles,
+  le 250 g cliqué est piloté et nommé, ] le 720 g, [ retour. Le premier run (`20261213-031602`) a échoué : le menu s'ouvrait
+  dans le HUD caché (vu sur la capture) — d'où la couche à part. `tests/ui-layers.test.ts` tient `.fl-menus` à `--z-bar-menu`.
+  Au passage, **mesuré** : la tour Eiffel du SIG coûte +20,7 et +21,3 ms par image sur kerr-mini (carnet `couts-reglages.md`).
+- **Limites.** Les toasts (couche 70) passent encore au-dessus d'un menu ouvert sous eux. Un drone n'a pas encore de puces à
+  lui sur la barre (mode, armement) : à proposer.
 
 ### 2026-12-13 01:30 UTC — Le drone photo garde son cap en travelling : la rampe d'accélération en vecteur, le cap tenu
 

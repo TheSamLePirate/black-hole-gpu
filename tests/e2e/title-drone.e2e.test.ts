@@ -9,9 +9,13 @@ import { App, E2E, stopServer } from "./lib/app";
 //     (a click launches nothing, the preview says why);
 //   - Paris launched by a click: the 5″ set down on the Champ-de-Mars facing the Eiffel Tower, disarmed, the FPV camera on it;
 //   - from the game, the pause's Change mode › By drone: its screen again, the Champ-de-Mars race launched — the drone behind its
-//     start gate, the race waiting for it.
-// Steps: 1 the title · 2 its screen · 3 Paris · 4 the race from the pause. Shots in remote-results/title-drone/.
-// Duration: ~3 min on this Mac (Paris from the e2e cache). Done when: the four steps' checks said and none failed.
+//     start gate, the race waiting for it;
+//   - (13 Dec 2026, Sam: « le F-35 reste l'appareil utilisé ; le menu top garde les avions et vaisseaux ») the top bar is the
+//     drone's: the craft flown the drone (`fleet.active`, `settings.vessel`), its name the drone's model, none of the F-35's chips
+//     (AP, A/THR, gear, NAV) nor a spacecraft's; its craft menu, opened by a real click, the six drone models — the photo 250 g
+//     clicked: the drone set down again as it, the bar's name its; ] the next model (the 720 g), [ back.
+// Steps: 1 the title · 2 its screen · 3 Paris · 4 the race from the pause · 5 the bar's craft menu. Shots in remote-results/title-drone/.
+// Duration: ~3 min on this Mac (Paris from the e2e cache). Done when: the five steps' checks said and none failed.
 afterAll(stopServer);
 
 const OUT = "remote-results/title-drone";
@@ -39,7 +43,14 @@ test.skipIf(!E2E)(
       return ok;
     };
     const app = await App.boot({ width: 1440, height: 900, tiles: true });
-    app.steps(["1 · l'écran titre", "2 · l'écran En drone", "3 · Paris", "4 · la course depuis la pause"]);
+    app.steps(["1 · l'écran titre", "2 · l'écran En drone", "3 · Paris", "4 · la course depuis la pause", "5 · la barre : ses drones"]);
+    /** the top bar's craft group: its name, and which of the aircraft's and spacecraft's chips are shown */
+    const bar = () =>
+      app.js<{ name: string; vessel: string; active: string; air: string[]; space: string[] }>(
+        `(() => { const shown = (k) => { const e = document.querySelector("[data-testid=tb-chip-" + k + "]"); return !!e && !e.hidden && e.offsetParent !== null; };
+        return { name: document.querySelector("[data-testid=tb-craft-btn] .fl-viewname")?.textContent ?? "", vessel: __bh.settings.vessel,
+          active: __bh.fleet.active, air: ["ap", "athr", "gear", "nav"].filter(shown), space: ["hudk", "sas", "hold", "auto"].filter(shown) }; })()`,
+      );
     const st = () => app.js<DroneSt | null>("(__bh.touch(), __bh.drone.state())");
     const screen = () =>
       app.js<{ drone: string; sheet: string; mark: string } | null>(
@@ -118,6 +129,15 @@ test.skipIf(!E2E)(
       check(off < 15, `set down on the Champ-de-Mars (${off.toFixed(1)} m from the place)`);
       check(turn < 10, `facing the Eiffel Tower (${d.headingDeg.toFixed(0)}° for ${PARIS.hdg}°)`);
       check(d.onGround && !d.armed, "on the ground, disarmed");
+      // (the top bar the drone's — 13 Dec 2026: it kept the F-35's name and chips, its HUD hidden for the OSD not drawn)
+      await Bun.sleep(500);
+      const b3 = await bar();
+      check(b3.active === "drone" && b3.vessel === "drone", `the craft flown: the drone (fleet ${b3.active}, setting ${b3.vessel})`);
+      check(/5″/.test(b3.name), `the bar's craft: the drone's model (« ${b3.name} »)`);
+      check(
+        b3.air.length === 0 && b3.space.length === 0,
+        `no aircraft's nor spacecraft's chip on the bar (${[...b3.air, ...b3.space].join(", ") || "none"})`,
+      );
       await app.dataSettled("the Champ-de-Mars", { maxMs: 90_000 });
       await app.js(`(Object.assign(__bh.settings, { earthPipeline: "raster", dof: false, motionBlur: 0 }), __bh.touch(), true)`);
       await app.settled();
@@ -199,8 +219,35 @@ test.skipIf(!E2E)(
       );
       await Bun.sleep(2000);
       await shot("4-course");
-      check(app.cdp.errors.length === 0, `no page errors (${app.cdp.errors.join(" | ")})`);
       await app.stepDone(r.race?.status ?? "?", problems.length === 0);
+
+      // ---------------------------------------------------------------- 5
+      await app.step("5 · la barre : ses drones");
+      await app.js("(__bh.drone.race(null), true)");
+      await app.click("[data-testid=tb-craft-btn]");
+      await app.waitFor(`!!document.querySelector(".fl-craftmenu:not([hidden]) [data-testid^=tb-drone-]")`, 3000);
+      const items = await app.js<string[]>(
+        `[...document.querySelectorAll(".fl-craftmenu:not([hidden]) .fl-menu-i")].map((b) => b.dataset.testid ?? b.textContent)`,
+      );
+      check(
+        items.length === 6 && items.every((x) => x.startsWith("tb-drone-")),
+        `its craft menu: the six drone models, no aircraft nor spacecraft (${items.join(", ")})`,
+      );
+      await shot("5-menu-drones");
+      await app.click("[data-testid=tb-drone-photo-250]");
+      const p250 = await app.waitOptional(`(__bh.touch(), __bh.drone.state()?.airframe.id === "photo-250")`, 10_000);
+      const b5 = await bar();
+      check(p250 !== null, `the photo 250 g clicked: flown (${(await st())?.airframe.id})`);
+      check(/250/.test(b5.name) && b5.air.length === 0 && b5.space.length === 0, `the bar: « ${b5.name} », no other craft's chip`);
+      await app.press("BracketRight", "]");
+      const p720 = await app.waitOptional(`(__bh.touch(), __bh.drone.state()?.airframe.id === "photo-720")`, 10_000);
+      check(p720 !== null, `] : the next model, the photo 720 g (${(await st())?.airframe.id}, bar « ${(await bar()).name} »)`);
+      await app.press("BracketLeft", "[");
+      const back = await app.waitOptional(`(__bh.touch(), __bh.drone.state()?.airframe.id === "photo-250")`, 10_000);
+      check(back !== null, `[ : back to the photo 250 g (${(await st())?.airframe.id})`);
+      check((await bar()).active === "drone", "still the drone flown");
+      check(app.cdp.errors.length === 0, `no page errors (${app.cdp.errors.join(" | ")})`);
+      await app.stepDone(`barre : « ${(await bar()).name} »`, problems.length === 0);
     } finally {
       app.close();
     }

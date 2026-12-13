@@ -2216,6 +2216,8 @@ export const CURRENT_UI_GRAPH: UiGraph = {
       semanticModes: ["ship"],
       shortcut: "[ ]",
       // (measured on the A320 too since MH3, 9 Dec 2026: the width the named menus freed — Sam's M1, the craft chosen everywhere)
+      // (13 Dec 2026, Sam: the drone flown — its name its model's, its menu the six drone models — `tb-drone-<id>`, a click relaunches
+      // it as that model —, [ ] its next or previous; __bh.settings.dronePreset + __bh.drone.relaunch(); e2e title-drone step 5)
       automation: { bh: null, tars: "set_craft" },
     },
     {

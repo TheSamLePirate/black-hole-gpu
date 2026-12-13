@@ -36,6 +36,8 @@ export function layerBreaks(src: { token: (n: string) => number; rule: (s: strin
     [".tb-handle", "--z-bar"],
     [".tb-menu", "--z-bar-menu"],
     [".tp-menu", "--z-bar-menu"],
+    // (13 Dec 2026: the flight HUD's view and craft menus — in the HUD's root before, at its layer 3, under the windows)
+    [".fl-menus", "--z-bar-menu"],
   ] as const)
     if (!src.rule(sel).includes(`z-index: var(${v})`)) out.push(`${sel} is not at var(${v})`);
   return out;

@@ -729,6 +729,14 @@ place, hauteur, cap — (`PhotoPilot.release`) et le dit (« position hold ») ;
 
 ## 4. Les commandes
 
+- **La barre du haut** (13 déc. 2026, Sam) : le drone piloté, son groupe d'appareil est le sien — son nom celui de son modèle
+  (« FPV 5″ freestyle », « Drone photo 720 g »…), ni les puces d'un avion (AP, A/THR, train, NAV) ni celles d'un vaisseau ;
+  le menu de l'appareil liste **ses six modèles** : un clic en pilote un autre — `settings.dronePreset` posé, le drone relancé
+  avec lui (⇧X : là où il a été posé, désarmé, un pack neuf), dit. **[ · ]** font de même : le modèle suivant ou précédent.
+  Avant, la barre gardait le nom et les puces du F-35 (le HUD, caché pour l'OSD, n'était plus dessiné : `flightHud.barNow`
+  l'est désormais à chaque image) et son menu les avions et vaisseaux. Prouvé par l'e2e `title-drone` (étapes 3 et 5).
+  Par `__bh` et TARS : `__bh.settings.dronePreset = "photo-720"` puis `__bh.drone.relaunch()` ; `set_settings dronePreset`
+  puis l'outil `drone` (`relaunch`).
 - **Les manches.** Ce sont les entrées de vol du jeu (clavier, profils, tactile), les mêmes que pour tout appareil
   (`radioFromInput`). Roulis à droite +, tangage en avant (nez en bas) +, lacet à droite +. Les gaz vont de 0 à 1, ramenés
   sur [−1, 1].

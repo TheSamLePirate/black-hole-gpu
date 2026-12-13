@@ -400,7 +400,7 @@ export const KEYMAP: KeySection[] = [
       },
       {
         keys: "[ · ]",
-        text: "The craft flown: the Ranger, the Lander, the Endurance (the others coast, turning as they were)",
+        text: "The craft flown: the Ranger, the Lander, the Endurance (the others coast, turning as they were); the drone flown: its next or previous model (relaunched as it)",
         bind: [fly("BracketLeft", "vessel", { arg: "-1", shift: false }), fly("BracketRight", "vessel", { arg: "1", shift: false })],
       },
       {

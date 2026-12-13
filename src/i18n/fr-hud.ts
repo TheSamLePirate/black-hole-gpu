@@ -109,6 +109,8 @@ export default {
   "Reset the camera — on the hull, looking ahead (⇧R)": "Réinitialiser la caméra — sur la coque, regard vers l'avant (⇧R)",
   "The craft flown ([ ]): the Ranger, the Lander, the Endurance": "L'engin piloté ([ ]) : le Ranger, le Lander, l'Endurance",
   "Fly · [ ] in turn": "Piloter · [ ] tour à tour",
+  "Drone · [ ] in turn": "Drone · [ ] tour à tour",
+  "fly it: relaunched": "le piloter : relancé",
   flown: "piloté",
   "docked to it": "amarré à lui",
   "docked to the {0}": "amarré au {0}",

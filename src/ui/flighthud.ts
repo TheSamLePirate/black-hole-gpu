@@ -24,6 +24,8 @@ import type { CameraController } from "../controls";
 import { AUTO_NAMES, HOLD_NAMES, type Auto, type Hold } from "../pilot";
 import { MOUNT_KEYS, MOUNTS, mountKeys, type Mount } from "../mounts";
 import { isAircraft, isSpacecraft, VESSEL_IDS, VESSELS, type VesselId } from "../vessels";
+import { DRONE_PRESET_IDS, type DronePresetId, presetOf } from "../drone/tuning";
+import { DRONE_PRESET_TEXT } from "./schema";
 import { fleet } from "../fleet";
 import { bodyCentre, BODY_NAMES, starOrbitRadius } from "../targeting";
 import { EARTH_IRRADIANCE, type PlanetProbe } from "../system/planet-probe";
@@ -265,6 +267,10 @@ export interface FlightHudActions {
   spectatorGoTo(b: Target): void;
   /** fly another craft of the fleet */
   vessel(id: VesselId): void;
+  /** (13 Dec 2026) the drone flown: the model it flies (null: none flown), and another model flown — set down again as it, as
+   *  ⇧X does, said */
+  droneModel?(): DronePresetId | null;
+  droneModelSet?(id: DronePresetId): void;
   lookAhead(): void;
   throttle(t: number): void;
   /** lets go of the space station */
@@ -314,6 +320,9 @@ export class FlightHud {
    *  (body.studio) — its symbols on the world they mark, composed over the film's frames; null: the window's */
   static studioPixels: [number, number] | null = null;
   private root = h("div", "fl-root");
+  /** the top bar's menus (the view, the craft): a layer of their own, the HUD's — shown while the HUD is hidden, the drone flown
+   *  with its OSD (13 Dec 2026: its craft menu opened inside the hidden HUD, invisible — e2e title-drone) */
+  private menus = h("div", "fl-root fl-menus");
   private hud: HTMLCanvasElement;
   private warn = h("div", "fl-warn");
   /** the alert whose explanation is open (a click on its line), "" none */
@@ -1001,6 +1010,24 @@ export class FlightHud {
     const craftMenu = h("div", "fl-menu fl-craftmenu");
     craftMenu.hidden = true;
     const fillCraft = () => {
+      // (the drone flown: its models — the menu of what it can be, not the fleet's aircraft and spacecraft; 13 Dec 2026, Sam)
+      const dm = fleet.active === "drone" ? (act.droneModel?.() ?? null) : null;
+      if (dm) {
+        craftMenu.replaceChildren(h("div", "fl-menu-h", t("Drone · [ ] in turn")));
+        for (const id of DRONE_PRESET_IDS) {
+          const b = h("button", "fl-menu-i") as HTMLButtonElement;
+          b.dataset.testid = `tb-drone-${id}`;
+          const state = id === dm ? t("flown") : t("fly it: relaunched");
+          b.append(h("b", "", t(DRONE_PRESET_TEXT[id].label)), h("span", "", `${Math.round(presetOf(id).mass * 1000)} g · ${state}`));
+          b.classList.toggle("on", id === dm);
+          b.onclick = () => {
+            if (id !== dm) act.droneModelSet?.(id);
+            craftMenu.hidden = true;
+          };
+          craftMenu.append(b);
+        }
+        return;
+      }
       craftMenu.replaceChildren(h("div", "fl-menu-h", t("Fly · [ ] in turn")));
       const tm = this.lastTime;
       const me = fleet.activePose?.();
@@ -1598,13 +1625,12 @@ export class FlightHud {
       this.cockpit,
       this.right,
       this.strip,
-      this.viewMenu!,
-      this.craftMenu!,
     );
+    this.menus.append(this.viewMenu!, this.craftMenu!);
     this.ground.insets = () => this.mapInsets();
     this.ground.gpuSource = () => this.mapGpu;
     this.dock.hidden = true;
-    document.body.append(this.hud, this.root);
+    document.body.append(this.hud, this.root, this.menus);
     this.initTips();
     this.show(false);
   }
@@ -1693,6 +1719,8 @@ export class FlightHud {
     if (on) this.drawn = false;
     this.root.hidden = !on;
     this.hud.hidden = !on;
+    // (a menu left open closes with the HUD shown or hidden: its craft or view may be another's)
+    this.viewMenu!.hidden = this.craftMenu!.hidden = true;
     document.body.classList.toggle("piloting", on);
     this.applyDensity();
     if (!on) (this.trail = []), (this.samples = []), (this.start = null);
@@ -2122,6 +2150,30 @@ export class FlightHud {
     }
   }
 
+  /**
+   * The view's name and the craft's own group on the top bar (Sam's M1, PLAN-MENU-HAUT MH4: one group per craft): its name and its chips — an
+   * aircraft's AP, A/THR, gear and NAV; a spacecraft's HUD kind, SAS, hold, autopilot and relativistic clocks; the drone none of
+   * them, its name its model's. Called by the HUD's text, and each frame the drone is flown without its HUD (13 Dec 2026: the bar
+   * kept the F-35's name and chips while the drone flew — the HUD, hidden for its OSD, was not drawn).
+   */
+  barNow(vessel: VesselId) {
+    const M = this.missionEls;
+    const vn = this.spectating ? t("Spectator") : (MOUNTS[this.s.shipMount as Mount]?.short ?? "");
+    if (M.viewName!.textContent !== vn) M.viewName!.textContent = vn;
+    const drone = vessel === "drone";
+    const dm = drone ? (this.act.droneModel?.() ?? null) : null;
+    const cn = dm ? t(DRONE_PRESET_TEXT[dm].label) : VESSELS[vessel].name;
+    if (M.craftName!.textContent !== cn) M.craftName!.textContent = cn;
+    const air = isAircraft(vessel);
+    const space = isSpacecraft(vessel);
+    const hide = (el: HTMLElement, h: boolean) => {
+      if (el.hidden !== h) el.hidden = h;
+    };
+    for (const k of ["hold", "auto", "hudk", "sas"]) hide(M[k]!, !space);
+    for (const k of ["ap", "athr", "gear", "nav"]) hide(M[k]!, !air);
+    for (const k of ["tau", "t", "ratio", "lost"]) hide(M[k]!.parentElement!, !space);
+  }
+
   private drawText(i: Info, time: number) {
     const s = this.s;
     const f = (x: number, d = 2) => (Number.isFinite(x) ? x.toFixed(d) : "—");
@@ -2149,9 +2201,7 @@ export class FlightHud {
     // (the HUD's kind: lit when forced, its name; automatic: dim, the phase's)
     setChip("hudk", s.hudKind !== "auto", `HUD ${hudKindName(this.kind).toUpperCase()}`);
     M.pathBtn!.classList.toggle("off", !s.pathInView);
-    M.viewName!.textContent = this.spectating ? t("Spectator") : (MOUNTS[s.shipMount as Mount]?.short ?? "");
-    const cn = VESSELS[i.vessel].name;
-    if (M.craftName!.textContent !== cn) M.craftName!.textContent = cn;
+    this.barNow(i.vessel);
     this.drawStatus(i.status ?? null);
     setChip("hold", i.hold !== "none", i.hold === "none" ? t("HOLD") : HOLD_NAMES[i.hold].toUpperCase());
     let auto = "AUTO";
@@ -2168,12 +2218,7 @@ export class FlightHud {
       auto = `${AUTO_NAMES[i.auto].toUpperCase()} · ${phase}${Number.isFinite(i.dv) ? ` Δv ${fmtDvC(i.dv)}` : ""}`;
     }
     setChip("auto", i.auto !== "none", auto);
-    // (Sam's M1, PLAN-MENU-HAUT MH4: one group per craft — an aircraft's AP, A/THR, gear and NAV; a spacecraft's HUD kind,
-    //  SAS, hold, autopilot and relativistic clocks)
     const air = isAircraft(i.vessel);
-    M.hold!.hidden = M.auto!.hidden = M.hudk!.hidden = M.sas!.hidden = air;
-    M.ap!.hidden = M.athr!.hidden = M.gear!.hidden = M.nav!.hidden = !air;
-    for (const k of ["tau", "t", "ratio", "lost"]) M[k]!.parentElement!.hidden = air;
     if (air) {
       const jm = i.jet?.modes;
       setChip("ap", !!jm && (jm.alt !== null || jm.hdg !== null), "AP");

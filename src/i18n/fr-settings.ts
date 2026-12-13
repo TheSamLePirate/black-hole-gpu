@@ -1551,8 +1551,8 @@ export default {
   "View “Cabin”": "Vue « Cabine »",
   "Inside the Ranger: Z Q S D · A E move the camera about the cabin (⇧ faster), the drag or the arrows turn the look — the ship flies on":
     "Dans le Ranger : Z Q S D · A E déplacent la caméra dans la cabine (⇧ plus vite), le glisser ou les flèches orientent le regard — le vaisseau continue de voler",
-  "The craft flown: the Ranger, the Lander, the Endurance (the others coast, turning as they were)":
-    "L'engin piloté : le Ranger, le Lander, l'Endurance (les autres dérivent, en tournant comme avant)",
+  "The craft flown: the Ranger, the Lander, the Endurance (the others coast, turning as they were); the drone flown: its next or previous model (relaunched as it)":
+    "L'engin piloté : le Ranger, le Lander, l'Endurance (les autres dérivent, en tournant comme avant) ; le drone piloté : son modèle suivant ou précédent (relancé avec lui)",
   "In the air: fly as a rocket · a plane (let go: the flight path held) · with the flight computer (the stick and throttle set the way and the speed) — antigravity":
     "Dans l'air : voler comme une fusée · un avion (relâché : la trajectoire maintenue) · avec l'ordinateur de vol (le manche et les gaz fixent la direction et la vitesse) — antigravité",
   "Flaps (up · half · full) · air brake": "Volets (rentrés · mi-course · pleins) · aérofrein",

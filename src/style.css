@@ -753,6 +753,9 @@ body.gpu-lost .fl-root, body.gpu-lost canvas.fl-hud { display: none; }
 .fl-root button { font-family: var(--hud-font); cursor: pointer; }
 .fl-root b, .fl-root .fl-mono { font-variant-numeric: tabular-nums; }
 .fl-root [hidden], .fl-hud [hidden] { display: none !important; }
+/* the top bar's view and craft menus: the bar's dropdowns (Sam's M3 — above the windows), shown with the HUD hidden too (the drone's
+   OSD, 13 Dec 2026) */
+.fl-menus { z-index: var(--z-bar-menu); }
 
 /* the panels: tinted glass over the view, a hairline edge, a soft top highlight — no backdrop blur on
    the panels always shown (the browser re-blurs what lies under them every frame, the image changing:
