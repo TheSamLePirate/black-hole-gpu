@@ -1,4 +1,4 @@
-import { OUR_TARGETS, type Settings } from "../settings";
+import { CLOUD_DETAILS, CLOUD_FORMS, OUR_TARGETS, type Settings } from "../settings";
 import { SOLAR_BODIES } from "../system/solar";
 import { LANDSCAPES } from "../system/landscapes";
 import { MOUNTS } from "../mounts";
@@ -2642,6 +2642,35 @@ export const SCHEMA: ControlDef[] = [
     effect: "scene",
     help: "Near the Moon, its measured relief's horizon is baked in every direction (about 50 MB on the GPU, a few seconds): the long shadows of its ranges and craters' rims at the terminator, the Sun's disc setting behind them, seen from afar. Off: the Sun lights each point down to its own slope.",
     keywords: "horizon shadows relief terminator moon craters long shadow ombres relief horizon lune terminateur",
+  },
+  {
+    key: "cloudForm",
+    type: "choice",
+    section: "render",
+    group: "Realtime",
+    style: "select",
+    effect: "scene",
+    label: "Cloud formations",
+    options: CLOUD_FORMS.map((value, i) => ({
+      value,
+      label: ["From weather", "Cumulus", "Cumulonimbus", "Cirrus", "Lenticular", "Mammatus", "Stratocumulus", "Supercell", "Sea of clouds"][
+        i
+      ]!,
+    })),
+    help: "Shapes the lowest weather layer. Choose cloudy or stormy weather first. Higher layers follow the weather. Flight conditions stay unchanged.",
+    keywords: "clouds nuages météo cumulus storm orage",
+  },
+  {
+    key: "cloudDetail",
+    type: "choice",
+    section: "render",
+    group: "Realtime",
+    style: "select",
+    effect: "scene",
+    label: "Weather cloud detail",
+    options: CLOUD_DETAILS.map((value, i) => ({ value, label: ["Performance", "Balanced", "Ultra", "Cinematic"][i]! })),
+    help: "Sampling and fine erosion in weather layers. Ultra and Cinematic refine nearby mist at higher GPU cost.",
+    keywords: "clouds nuages performance quality",
   },
   {
     key: "volumetricClouds",

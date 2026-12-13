@@ -6,6 +6,25 @@ import type { WeatherPreset } from "./weather";
 import { M_SECONDS } from "./units";
 import type { FormationId, Spacing } from "./game/formations";
 
+// Shared order with the weather volume atlas. Zero delegates to the layer's meteorology.
+export const CLOUD_FORMS = [
+  "auto",
+  "cumulus",
+  "cumulonimbus",
+  "cirrus",
+  "lenticular",
+  "mammatus",
+  "stratocumulus",
+  "supercell",
+  "sea",
+] as const;
+export const CLOUD_DETAILS = ["performance", "balanced", "ultra", "cinematic"] as const;
+export function cloudStyle(s: Pick<Settings, "cloudForm" | "cloudDetail">) {
+  const form = CLOUD_FORMS.indexOf(s.cloudForm);
+  const detail = CLOUD_DETAILS.indexOf(s.cloudDetail);
+  return { form: Math.max(0, form), detail: detail < 0 ? 1 : detail };
+}
+
 export type Motion = "static" | "orbit" | "infall" | "forward" | "geodesic" | "comoving" | "barycentric";
 /** The camera's placement (controls.ts): around the target, following it, free (carried by the nearest
  *  body; with gravity on, falling freely), on a tripod (fixed on the nearest body, turning with it).
@@ -322,6 +341,8 @@ export interface Settings extends DroneTuning {
   purkinje: number; // the night's Purkinje shift (the eye's rods: dark scenes bluer, greyer; 0 none … 1)
   motionBlur: number; // the camera's motion blur in the realtime view (Q6 I6 A4): its exposure, as a share of a 30-image-a-second frame — 0.5: 1/60 s, a film camera's 180° shutter, at any frame rate; 0 none (the default: decision 38 (3)) … 1
   farFieldLut: boolean; // rays that stay far from the hole read a traced LUT between clean samples
+  cloudForm: (typeof CLOUD_FORMS)[number];
+  cloudDetail: (typeof CLOUD_DETAILS)[number];
   volumetricClouds: boolean; // the Earth's clouds near: a marched volume (else a textured shell)
   earthClouds: number; // the Earth's cloud cover drawn (0: a clear sky everywhere, 1: its map's)
   auroraLive: boolean; // the real space weather's Kp (NOAA SWPC) while the scene is within 3 h of now — the setting's otherwise (AM1)
@@ -756,6 +777,8 @@ export function defaultSettings(): Settings {
     purkinje: 0.6,
     motionBlur: 0,
     farFieldLut: true,
+    cloudForm: "auto",
+    cloudDetail: "balanced",
     volumetricClouds: true,
     earthClouds: 1,
     aurora: 0,
@@ -2211,6 +2234,8 @@ export const SETTING_KIND: Record<keyof Settings, SettingKind> = {
   purkinje: "pref",
   motionBlur: "pref",
   farFieldLut: "pref",
+  cloudForm: "scene",
+  cloudDetail: "pref",
   volumetricClouds: "pref",
   earthClouds: "scene",
   aurora: "scene",

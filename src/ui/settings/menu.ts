@@ -144,6 +144,8 @@ export const PLAYER_MENU: PlayerGroup[] = [
     title: { fr: "La Terre", en: "The Earth" },
     keys: [
       "volumetricClouds",
+      "cloudForm",
+      "cloudDetail",
       "earthClouds",
       "earthTerrain",
       "earthOrtho",

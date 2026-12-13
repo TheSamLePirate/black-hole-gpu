@@ -478,6 +478,8 @@ The live settings of the view and the game: every field of `src/settings.ts` `Se
 | `cabinLight` | number | 0 … 1 | 1 | the cabin's ceiling lights |
 | `cockpitPages` | string | 8 page ids, comma-separated | `""` | each cockpit display's page (empty: automatic) |
 | `autoGear` | boolean | | false | landing gear lowered and raised by itself below 600 m |
+| `cloudForm` | string | `auto`, `cumulus`, `cumulonimbus`, `cirrus`, `lenticular`, `mammatus`, `stratocumulus`, `supercell`, `sea` | `auto` | Lowest weather layer's morphology. Use `__bh.game.set("weather","cloudy")` or `"storm"` first. Does not change the flying weather. |
+| `cloudDetail` | string | `performance`, `balanced`, `ultra`, `cinematic` | `balanced` | Weather volume sampling preference. Set with `__bh.game.set("cloudDetail","ultra")`. |
 | `weather` | string | a weather preset (`weather.ts`) | `"fair"` | the weather flown through |
 | `wind` | 0–3 | calm, light, moderate, strong | 1 | the wind and its turbulence |
 | `damage` | boolean | | true | the air can destroy the craft |

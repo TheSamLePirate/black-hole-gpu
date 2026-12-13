@@ -343,7 +343,7 @@ import {
   ntFluxMax,
   powerLawRGB,
 } from "./physics";
-import type { Settings } from "./settings";
+import { cloudStyle, type Settings } from "./settings";
 import { secondsPerM, timeRate } from "./clock";
 import { encodeEXR, encodePNG16 } from "./exporters";
 import { ioFeet } from "./system/aurora-bodies";
@@ -3814,6 +3814,12 @@ export class Renderer {
       (this.liteSkip | (this.skyOpen ? 0 : 4194304) | (this.groundSpecular ? 0 : 67108864) | (this.shoreWash ? 0 : 536870912)) >>> 0;
     // (Q5 VIPER C2: the clouds' march amortised — a texel in four a frame — while their history holds: a frame flag, not a
     // liteSkip bit — that word reaches the kernel through a float, its low bits lost under a bit 30)
+    if (!o.probe && (s.cloudForm !== this.lastCloudForm || s.cloudDetail !== this.lastCloudDetail)) {
+      this.lastCloudForm = s.cloudForm;
+      this.lastCloudDetail = s.cloudDetail;
+      this.cloudHistOk = false;
+      if (this.live) this.live.cloudHistValid = false;
+    }
     this.cloudAmortizedNow =
       (this.cloudAmortize === true ||
         (this.cloudAmortize === "still" && this.frameMotionPx < 0.5) ||
@@ -5277,12 +5283,17 @@ export class Renderer {
 
   /** (Q5 C5) the weather grid in the tracer's table: its centre and step, its header (on, the layers' classes), its points —
    *  written when they change; null place: the header off (the layers' own cover everywhere) */
-  private writeWeatherGrid(place: { lat: number; lon: number; ms: number } | null, classes: number[], high = -1) {
+  private writeWeatherGrid(
+    place: { lat: number; lon: number; ms: number } | null,
+    classes: number[],
+    style: ReturnType<typeof cloudStyle>,
+    high = -1,
+  ) {
     const g = place && this.weatherGridEnabled ? this.weatherGrid.peek(place.lat, place.lon, place.ms) : null;
     const f = new Float32Array(WXGRID_VEC4S * 4);
     // (Q5 C7: the cirrus's — the model's high cover at the camera, and whether a layer draws the high clouds already)
     const hasHigh = classes.includes(2) ? 1 : 0;
-    f.set([high, hasHigh, 0, 0], (WXGRID_VEC4S - 1) * 4);
+    f.set([high, hasHigh, style.form, style.detail], (WXGRID_VEC4S - 1) * 4);
     if (g) {
       const q = bodyFixedOf("earth", g.centre.lat, g.centre.lon, 0);
       const sq = [q[0], q[1], q[2] / (1 - WGS84_F)];
@@ -5293,7 +5304,7 @@ export class Renderer {
     }
     const key =
       (g ? `${g.centre.lat},${g.centre.lon},${classes.join()},${Array.from(g.v.subarray(0, 12), (x) => x.toFixed(3)).join()}` : "off") +
-      `|${high.toFixed(3)},${hasHigh}`;
+      `|${high.toFixed(3)},${hasHigh},${style.form},${style.detail}`;
     if (key === this.weatherGridKey) return;
     this.weatherGridKey = key;
     this.weatherGridOn = !!g;
@@ -5566,6 +5577,7 @@ export class Renderer {
       this.writeWeatherGrid(
         s.weather === "real" && w.source === "model" ? { lat, lon, ms: utcOf(time) } : null,
         g.classes,
+        cloudStyle(s),
         s.weather === "real" && w.source === "model" && w.model ? w.model.high : -1,
       );
     if (live) this.wxLight = g.light;
@@ -12504,6 +12516,8 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
   /** (Q5 VIPER C2) a weather layer's samples along the ray while amortised — the budget freed could be taken back here: 32 cost
    *  +0.22 ms over 16 with no difference seen at rest (cloud-amortize); 16 until a measure in motion says otherwise */
   cloudSamples = 16;
+  private lastCloudForm?: Settings["cloudForm"];
+  private lastCloudDetail?: Settings["cloudDetail"];
   private cloudHistOk = false;
 
   /** the far raster rings about the patch (the relief's cache two levels coarser, each about the next finer): their ground
