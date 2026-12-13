@@ -6,3 +6,12 @@ export const WXGRID_N = 5;
  *  the cirrus's (Q5 C7: the model's high cover at the camera — −1 none: the climatology's cirrus —, 1 when a layer of the
  *  weather draws the high clouds already), then the two style indices (settings.ts cloudStyle) in zw of that same word */
 export const WXGRID_VEC4S = 3 + WXGRID_N * WXGRID_N;
+
+/** The central cell and the far corners matter as much as the first row.
+ * The feed reconstructs its array each frame; compare samples rather than identity. */
+export function sameWeatherSamples(previous: Float32Array | undefined, next: Float32Array | undefined) {
+  if (previous === next) return true;
+  if (!previous || !next || previous.length !== next.length) return false;
+  for (let i = 0; i < next.length; i++) if (previous[i] !== next[i]) return false;
+  return true;
+}

@@ -9,6 +9,12 @@ export const CLOUD_PASS_BINDINGS = [38, 39] as const;
 /** mouthList[1].y's bit: the cloud pass drew this frame (trace.wgsl cloudsBuffered) */
 export const CLOUD_PASS_FLAG = 32;
 
+/** Opt-in checkerboard. A new target, a cut or a probe needs every ray.
+ * The renderer additionally requires the global TAA history and cloud history to be on. */
+export function performanceCloudHistory(detail: string, motionPx: number, valid: boolean, probe: boolean) {
+  return detail === "performance" && motionPx < 4 && valid && !probe;
+}
+
 export function withCloudPass(trace: string, supported: boolean): string {
   const marker = /\/\/ BEGIN_CLOUD_PASS[\s\S]*?\/\/ END_CLOUD_PASS/;
   if (!marker.test(trace)) throw new Error("cloud-pass: missing tracer stub");

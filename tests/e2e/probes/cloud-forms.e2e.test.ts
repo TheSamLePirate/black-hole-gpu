@@ -5,7 +5,7 @@ import { App, E2E, stopServer } from "../lib/app";
 import { EARTH_SETTINGS } from "../lib/plan-views";
 import { CLOUD_FORMS, CLOUD_DETAILS } from "../../../src/settings";
 
-// @class: probe-perf — Mediterranean cloud layers in the real renderer, cockpit at fixed poses.
+// @class: probe-perf — Mediterranean cloud layers in the real renderer, aircraft at fixed poses.
 // Duration: ~6 min on M1 Max.
 // Done when: each selected formation has a screenshot, valid cloud timings and no GPU errors.
 const compact = process.env.FORM_COMPACT === "1";
@@ -19,7 +19,7 @@ test.skipIf(!E2E)(
     const results: Record<string, unknown> = {};
     try {
       await app.js(
-        `(()=>{Object.assign(__bh.settings,${EARTH_SETTINGS},{vessel:"f35",lookProfile:"neutral",f35Invulnerable:true,motionBlur:0,dof:false,autoExposure:false,exposure:15,earthRasterScale:${compact ? 0.5 : 1},realtimeSubsampling:1,earthRasterShading:"${compact ? "quarter" : "every"}"});return 1})()`,
+        `(()=>{Object.assign(__bh.settings,${EARTH_SETTINGS},{vessel:"f35",lookProfile:"neutral",f35Invulnerable:true,motionBlur:0,dof:false,autoExposure:true,exposure:0,earthOrtho:false,earthIgnRelief:false,earthRasterScale:${compact ? 0.5 : 1},realtimeSubsampling:1,earthRasterShading:"${compact ? "quarter" : "every"}"});return 1})()`,
       );
       await app.waitFor('__bh.fleet.active==="f35"', 60000);
       await app.scenario("Eight independent volumes · optical bounds");
@@ -74,7 +74,7 @@ test.skipIf(!E2E)(
  for(let j=0;j<45;j++)await f();
  r.prof.enabled=true;r.prof.reset();const start=performance.now();while(performance.now()-start<1800)await f();
  const rows=r.prof.table();const get=(label)=>rows.filter(p=>p.label===label).reduce((s,p)=>s+p.ms,0);
- r.prof.enabled=false;return {clouds:get("clouds (half)"),shadow:get("clouds' shadow map"),light:get("clouds' light volume"),gpu:r.prof.frameMs,gpuErrors:r.gpuErrors,form:__bh.settings.cloudForm,detail:__bh.settings.cloudDetail,size:r.size}})()`);
+ r.prof.enabled=false;return {clouds:get("clouds (half)"),shadow:get("clouds' shadow map"),light:get("clouds' light volume"),autoEV:r.autoEV,gpu:r.prof.frameMs,gpuErrors:r.gpuErrors,form:__bh.settings.cloudForm,detail:__bh.settings.cloudDetail,size:r.size,amortized:r.cloudAmortizedNow,mount:__bh.settings.shipMount}})()`);
           results[key] = m;
           console.log(key, JSON.stringify(m));
           await app.shot(`${OUT}/${key}.png`);
@@ -104,16 +104,17 @@ test.skipIf(!E2E)(
         );
         await app.waitFor("!__bh.camera.piloting", 30000);
         for (const [form, weather, height, pitch, heading, hour] of [
-          ["cumulus", "cloudy", 2250, -4, 300, "17:40"],
-          ["mammatus", "overcast", 650, 9, 260, "16:15"],
+          ["cumulus", "cloudy", 2450, -4, 300, "17:40"],
+          ["mammatus", "overcast", 350, 15, 260, "16:15"],
           ["sea", "overcast", 1940, -5, 290, "18:45"],
           ["supercell", "storm", 7100, -4, 100, "14:15"],
           ["cirrus", "cloudy", 520, 16, 285, "18:25"],
-          ["lenticular", "cloudy", 1700, 2, 300, "17:05"],
+          ["lenticular", "cloudy", 870, 12, 300, "17:05"],
           ["cumulonimbus", "storm", 9800, -9, 270, "17:10"],
           ["stratocumulus", "overcast", 2400, -8, 95, "07:30"],
+          ["auto", "storm", 3600, 3, 280, "21:45"],
         ] as const) {
-          await app.scenario("Free camera · " + form);
+          await app.scenario(`Free camera · ${form}`);
           const place = `__bh.film.eye(42.8,5.9,${height}+__bh.sys.geoid(42.8,5.9),${heading},${pitch},56)`;
           await app.js(
             `(()=>{__bh.freeze(false);__bh.game.setDate("2026-07-10T${hour}:00Z");__bh.game.set("weather","${weather}");__bh.game.set("cloudForm","${form}");${place};__bh.freeze(true);return 1})()`,
@@ -123,6 +124,18 @@ test.skipIf(!E2E)(
             `(async()=>{${place};for(let k=0;k<64;k++){__bh.touch();await new Promise(q=>requestAnimationFrame(q))}return 1})()`,
           );
           await app.shot(`${OUT}/sky-${form}.png`);
+          expect(await app.js<number>("__bh.renderer.gpuErrors")).toBe(0);
+        }
+        await app.scenario("Orbit to the planetary layer");
+        await app.js(
+          `(()=>{__bh.game.setDate("2026-07-10T12:00:00Z");__bh.game.set("weather","fair");__bh.game.set("cloudForm","auto");return 1})()`,
+        );
+        for (const z of [80000, 35000, 30000, 25000, 5200]) {
+          await app.scenario(`Map · ${z} m MSL`);
+          await app.js(`(()=>{__bh.film.eye(42.8,5.9,${z}+__bh.sys.geoid(42.8,5.9),270,-25,64);__bh.touch();return 1})()`);
+          await app.settled(300000);
+          await app.js(`(async()=>{for(let k=0;k<32;k++){__bh.touch();await new Promise(q=>requestAnimationFrame(q))}return 1})()`);
+          await app.shot(`${OUT}/map-${z}.png`);
           expect(await app.js<number>("__bh.renderer.gpuErrors")).toBe(0);
         }
       }

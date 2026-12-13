@@ -62,7 +62,7 @@ import {
   TREE_SHADOW_HALF_M,
   TREE_SHADOW_N,
 } from "./system/scenery-raster";
-import { CLOUD_PASS_BINDINGS, CLOUD_PASS_FLAG, CLOUD_PASS_TEXTURE_LIMIT } from "./system/cloud-pass";
+import { CLOUD_PASS_BINDINGS, CLOUD_PASS_FLAG, CLOUD_PASS_TEXTURE_LIMIT, performanceCloudHistory } from "./system/cloud-pass";
 import { Lightning } from "./system/lightning";
 import { TREE_SHADOW_BINDING, TREE_SHADOW_TEXTURE_LIMIT } from "./system/tree-shadow";
 import { GTAO_BINDING, GTAO_TEXTURE_LIMIT, Gtao } from "./system/gtao";
@@ -324,6 +324,7 @@ import {
 } from "./system/ellipsoid";
 import { AIR_K, MSLUT_OFF, setTransmittanceLut, sunThroughY, TransmittanceLutBuilder } from "./system/earth-air";
 import { AerosolFeed, AOD_DEFAULT } from "./system/aerosols";
+import { sameWeatherSamples } from "./system/weather-grid-layout";
 import { WeatherGridFeed, WXGRID_STEP, WXGRID_VEC4S } from "./system/weather-grid";
 import { homeOf, homeToRep } from "./system/our-side";
 import type { Vec3 } from "./physics";
@@ -3821,7 +3822,8 @@ export class Renderer {
       if (this.live) this.live.cloudHistValid = false;
     }
     this.cloudAmortizedNow =
-      (this.cloudAmortize === true ||
+      (performanceCloudHistory(s.cloudDetail, this.frameMotionPx, t.cloudHistValid === true, !!o.probe) ||
+        this.cloudAmortize === true ||
         (this.cloudAmortize === "still" && this.frameMotionPx < 0.5) ||
         (this.cloudAmortize === "moving" && this.frameMotionPx >= 0.5)) &&
       this.cloudHistoryOn &&
@@ -5290,9 +5292,13 @@ export class Renderer {
     high = -1,
   ) {
     const g = place && this.weatherGridEnabled ? this.weatherGrid.peek(place.lat, place.lon, place.ms) : null;
-    const f = new Float32Array(WXGRID_VEC4S * 4);
     // (Q5 C7: the cirrus's — the model's high cover at the camera, and whether a layer draws the high clouds already)
     const hasHigh = classes.includes(2) ? 1 : 0;
+    const grid = g ? `${g.centre.lat},${g.centre.lon},${classes.join()}` : "off";
+    const key = `${grid}|${high.toFixed(3)},${hasHigh},${style.form},${style.detail}`;
+    if (key === this.weatherGridKey && sameWeatherSamples(this.weatherSamples, g?.v)) return;
+    this.weatherSamples = g?.v;
+    const f = new Float32Array(WXGRID_VEC4S * 4);
     f.set([high, hasHigh, style.form, style.detail], (WXGRID_VEC4S - 1) * 4);
     if (g) {
       const q = bodyFixedOf("earth", g.centre.lat, g.centre.lon, 0);
@@ -5302,10 +5308,6 @@ export class Renderer {
       f.set([1, ...classes], 4);
       f.set(g.v, 8);
     }
-    const key =
-      (g ? `${g.centre.lat},${g.centre.lon},${classes.join()},${Array.from(g.v.subarray(0, 12), (x) => x.toFixed(3)).join()}` : "off") +
-      `|${high.toFixed(3)},${hasHigh},${style.form},${style.detail}`;
-    if (key === this.weatherGridKey) return;
     this.weatherGridKey = key;
     this.weatherGridOn = !!g;
     this.device.queue.writeBuffer(this.bodyBuf, TABLE_WXGRID * 16, f);
@@ -5526,6 +5528,7 @@ export class Renderer {
   private mirageBusy = false;
   private weatherGrid = new WeatherGridFeed();
   private weatherGridKey = "";
+  private weatherSamples?: Float32Array;
   /** (Q5 C5) the weather grid in use (the real weather's model about the camera), and its switch (a measure's A/B) */
   weatherGridOn = false;
   weatherGridEnabled = true;
@@ -5543,14 +5546,25 @@ export class Renderer {
     // (R4: the eye's height over the sea, its lift table — from orbit too)
     // (none with the refraction off: the ground drawn where it is, as the sky)
     if (live) this.updateLift(surface && s.refraction ? altKm * 1000 - geoidN(surface.lat, surface.lon) : null);
-    if (!surface || !(altKm < 30) || !this.earthMaps.tier) return out;
+    if (!surface || !this.earthMaps.tier) return out;
+    if (!(altKm < 30)) {
+      // The map's volume still contributes between 30 and 35 km, including
+      // on a first descent with no previous local forecast.
+      if (live && altKm < 35) this.writeWeatherGrid(null, [], cloudStyle(s));
+      return out;
+    }
     const lat = (surface.lat * 180) / Math.PI,
       lon = (surface.lon * 180) / Math.PI;
     // (R6a-ciel: the eye's height over the sea — the geoid's —, its mirages' tables)
     if (live) this.updateMirage(s, altKm * 1000 - geoidN(surface.lat, surface.lon), { lat, lon, ms: utcOf(time) });
     // (the real weather's arrival faded in, on the flight's clock — frameclock.ts, the same as the flight's; weather.ts weatherHere, PLAN-J6 J6-2)
     const w = weatherHere(s, { body: "earth", lat, lon }, daysOf(time), this.weatherReal, frameNow() / 1000);
-    if (w.layers.length === 0 && w.fogTop <= 0 && w.visibility >= 30e3) return out;
+    if (w.layers.length === 0 && w.fogTop <= 0 && w.visibility >= 30e3) {
+      // Clear any previous forecast and keep the planetary volume's style
+      // current even in fair weather. The unchanged grid skips the GPU upload.
+      if (live) this.writeWeatherGrid(null, [], cloudStyle(s));
+      return out;
+    }
     // (the sea's surface at the geoid: the ground never under it)
     const ground = Math.max(groundRelief("earth", bodyFixedOf("earth", lat, lon, 0)), geoidN(surface.lat, surface.lon));
     // (a fog's valleys' floor: the relief's lowest on rings 2–18 km about the camera, found again every 2 km)
@@ -12504,7 +12518,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
    *  image converges slower — 2–4 dB under its reference (a texel marched a frame in four: a quarter of the draws) — a frame
    *  rate not bought with a blurred image; "moving": amortised only while the image moves (the still image whole) — on
    *  kerr-mini −4.1 ms (52 → 47.9) but the turning image 0.97 dB worse, its ghost pixels +44 %: not adopted either;
-   *  true: always (a measure's), false: never */
+   *  true: always (a measure's), false: use only the Performance profile’s motion and history gates */
   cloudAmortize: boolean | "still" | "moving" = false;
   /** (Q5 C10) the clouds' volume faded into the flat layer between 25 and 35 km up (false: the old step at 30 km — an A/B) */
   cloudVolumeFade = true;

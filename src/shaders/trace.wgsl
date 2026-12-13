@@ -11972,6 +11972,16 @@ fn cloudLongShadow(q: vec3f, Ls: vec3f) -> f32 {
   return mix(1.0, sh, smoothstep(0.3, 0.15, mu0));
 }
 
+// The map owns missing clouds and the orbital silhouette. Inside its
+// volume the same column recipes sculpt the lit edge and the solar shadow.
+// Use the map's own rotating frame, even when local weather is fading out.
+fn mapCloudRelief(qd: vec3f, hn: f32, sh: f32) -> f32 {
+  let style = wxStyle();
+  if (style.y == 0u && style.x == 0u) { return sh; }
+  let family = max(1u,style.x);
+  let cell = wxAtlas(qd*(EARTH_RM/25600.0),qd,hn+0.12*sh,family);
+  return max(-0.4,sh + 0.36*(cell.x-cell.w));
+}
 fn cloudVolume(ro: vec3f, rd: vec3f, tHit: f32, Ls: vec3f, E: vec3f, gx: vec3f, gy: vec3f, fp0: f32, fpK: f32, jit: f32) -> CloudVol {
   var o: CloudVol;
   o.t = -1.0;
@@ -12039,6 +12049,7 @@ fn cloudVolume(ro: vec3f, rd: vec3f, tHit: f32, Ls: vec3f, E: vec3f, gx: vec3f, 
     var sh = 0.6 * dnoise(x);
     if ((TUNE_SC_SKIP & 64u) == 0u) { sh += 0.55 * (2.0 * cloudNoise(x * 2.3 + vec3f(5.1)).g - 1.0); }
     else { sh += 0.3 * dnoise(x * 2.3 + vec3f(5.1)) + 0.1 * dnoise(x * 5.3 + vec3f(1.7)); }
+    sh = mapCloudRelief(qd,hn,sh);
     // (the tops follow the cover smoothed over ~16 texels — tens of km —: gentle domes where the map's
     // cover ends sharply, not walls rising from its edge)
     let qc = rotZ(geoQ(q), P.earth.y);
@@ -12176,28 +12187,43 @@ fn wxShape(q: vec3f, i: u32, hn: f32, w: f32, cheap: bool, rangeM: f32) -> WxMat
   let top = select(1.0,clamp(0.83+0.35*dev.r,0.55,1.0),family==1u);
   let h = hn/top;
   if (h >= 1.0) { return empty; }
-  let x = wxAt(q,1600.0) + vec3f(f32(i)*11.3,f32(i)*5.9,h*1.5-0.25*tev);
+  // Actual height in the local vertical: a tall tower must not stretch
+  // a 100 m wisp into a kilometre. All spatial periods divide the wind wrap.
+  // Translate the periodic field. Scaling the radial vector by elapsed
+  // time would change the horizontal wavelength with the simulation date.
+  let phase = -32.0*fract(tev/128.0);
+  let x = wxAt(q,1600.0) + q*(hn*(L.y-L.x)/1600.0)
+    + vec3f(f32(i)*11.3,f32(i)*5.9,phase);
   let n = cloudNoise(x);
-  let bend = select(0.085,0.025,family==4u);
-  let atlas = wxAtlas(p + bend*vec3f(n.r,n.b-0.5,n.a-0.5),q,h+bend*n.r,family);
+  let bend = select(0.074,0.018,family==4u);
+  let swirl = vec3f(n.r,n.a-0.5,n.b-0.5);
+  // A second level of displacement actually moves the surface. Keep it
+  // common to the eye and the Sun, including in the low-cost profile.
+  let curls = cloudNoise(x*8.0+swirl*1.6+vec3f(2.3,7.1,0.5*tev));
+  let ripple = vec3f(curls.r,curls.a-0.5,curls.b-0.5);
+  let warp = bend*(swirl+0.29*ripple);
+  let lift = bend*(n.r+0.81*curls.r+0.62*(curls.g-0.65));
+  let atlas = wxAtlas(p+warp,q,h+lift,family);
   let veil = smoothstep(0.0,0.055,h)*(1.0-smoothstep(0.93,1.0,h));
   var density = atlas.x;
   if (tower) {
     density = max(density,0.72*(1.0-smoothstep(0.16,0.30,h)));
   }
-  let edge = 0.14 + 0.15*(1.0-cover);
-  var rho = clamp((density*(0.8+0.55*n.r)+0.17*(n.g-0.5)-edge)*1.65,0.0,1.0);
+  let edge = 0.15 + 0.15*(1.0-cover);
+  // Allow the sides of each lobe to break up before they become opaque.
+  let rim = mix(curls.b,curls.a,smoothstep(0.2,0.8,h));
+  var rho = saturate((density*(0.78+0.48*n.r+0.27*curls.r)+0.17*(n.g-0.5)
+    -edge-0.26*(1.0-rim)*(1.0-density))*1.6);
   if (rho <= 0.0) { return empty; }
   let detail = wxStyle().y;
   if (!cheap && detail > 0u && rangeM < 120000.0) {
-    let swirl = vec3f(n.r,n.a-0.5,n.b-0.5);
-    let dn = cloudNoise(x*4.0+swirl*0.8+vec3f(2.3,7.1,0.5*tev));
-    var cut = 0.32*(1.0-mix(dn.b,dn.a,smoothstep(0.2,0.8,h)));
+    let fine = cloudNoise(x*32.0+ripple*1.7+vec3f(tev,0.0,-tev));
+    var cut = 0.30*(1.0-fine.a)-0.25*fine.r;
     if (detail >= 2u && rangeM < 25000.0) {
-      let fine = cloudNoise(x*16.0+swirl*1.7+vec3f(tev,0.0,-tev));
-      cut += 0.15*(0.65-fine.g)*(1.0-smoothstep(3000.0,25000.0,rangeM));
+      let mist = cloudNoise(x*128.0+ripple*2.7+vec3f(0.0,tev,-tev));
+      cut += (0.18*(0.65-mist.g)-0.11*mist.r)*(1.0-smoothstep(3000.0,25000.0,rangeM));
     }
-    rho = saturate((rho-cut*(1.0-rho)*(1.0-smoothstep(25000.0,120000.0,rangeM))));
+    rho = saturate(rho-max(0.0,cut)*(1.0-0.82*rho)*(1.0-smoothstep(25000.0,120000.0,rangeM)));
   }
   let ice = select(1.0,0.28,family==3u);
   return WxMatter(rho*veil*cover*ice,top,cover,atlas.y,atlas.z,atlas.w);
@@ -12627,7 +12653,7 @@ fn wxRainShafts(ro: vec3f, rd: vec3f, tHit: f32, Ls: vec3f, E: vec3f, jit: f32) 
   let physicalLs = airPhysicalDirection(Ls);
   let stepM = EARTH_RM * airRayScale(rd);
   let ct = dot(airPhysicalDirection(rd), physicalLs);
-  // (the steps by the ray's length: what varies along it — the cells' 9 km and the curtains' 3 km noise, the streaks' 400 m, the light
+  // (the steps by the ray's length: what varies along it — the cells' 6.4 km and the curtains' 3 km noise, the streaks' 400 m, the light
   // and the veils — is smooth over a few hundred metres; a street's walls 30 m away took the sky's ten steps, the cloud pass 9 ms of a
   // wet street's 76 on kerr-mini (perf lot of 24 Nov 2026). A step each 100 m, two at least, ten past a kilometre as before — the same
   // transmittance where σ is near constant)
@@ -18181,11 +18207,13 @@ fn cloudSigmaAt(p: vec3f, lod: f32) -> f32 {
   let hb = 1500.0 / EARTH_RM;
   let ht = 4500.0 / EARTH_RM;
   let hn = (r - 1.0 - hb) / (ht - hb);
-  if (hn > 0.0 && hn < 1.0 && P.earth2.y > 0.0) {
-    let a = cloudCoverAt(q, lod) * (1.0 - wxNear(q));
+  let local = wxNear(q);
+  if (local < 1.0 && hn > 0.0 && hn < 1.0 && P.earth2.y > 0.0) {
+    let a = cloudCoverAt(q, lod) * (1.0 - local);
     if (a > 0.01) {
-      let x = rotZ(q, P.earth.y) * (EARTH_RM / 2600.0) + vec3f(0.0, 0.0, hn * 2.0);
-      let sh = 0.6 * dnoise(x) + 0.3 * dnoise(x * 2.3 + vec3f(5.1));
+      let qd = rotZ(q, P.earth.y);
+      let x = qd * (EARTH_RM / 2600.0) + vec3f(0.0, 0.0, hn * 2.0);
+      let sh = mapCloudRelief(qd,hn,0.6 * dnoise(x) + 0.3 * dnoise(x * 2.3 + vec3f(5.1)));
       let top = (0.15 + 0.85 * a) * (0.7 + 0.6 * sh);
       let hp = smoothstep(0.0, 0.05 + 0.12 * sh, hn) * (1.0 - smoothstep(0.45 * top, top, hn));
       let rho = hp * clamp(1.6 * (a * (0.4 + sh) - 0.2), 0.0, 1.0);
@@ -18202,7 +18230,7 @@ fn cloudSigmaAt(p: vec3f, lod: f32) -> f32 {
 
 // The clouds' transmittance map seen from the Sun (N3 — a "Beer shadow map", Frostbite: Hillaire 2016): an orthographic
 // view along the sunlight, ±CSM half-width round the ground under the camera (its centre snapped to the texels: no
-// shimmer as it moves), a texel a ray from the Sun through the cloud shell (300 m – 13 km) to the ground, 40 steps: the depth
+// shimmer as it moves), a texel a ray from the Sun through the cloud shell (300 m – 13 km) to the ground, 40 steps (Performance 16–28): the depth
 // along the light where the clouds begin (z: towards the Sun, from the plane through the centre [m]), their mean extinction
 // over their depth, their whole optical depth — a point's sunlight exp(−min(τ, σ̄ (z_front − z))). Its frame — the centre,
 // right, up, towards the Sun, the half-width — into csmHead, copied into the tracer's table (renderer: TABLE_CSM).
@@ -18217,9 +18245,18 @@ override CSM_EVERY: u32 = 4u;
 // (quantised — the cover by 5 %, the optical depth by 1, the weather's weight by 0.1; not the bases, the ground under the
 // camera in them —: the real weather's hours, eased in, and the flight over the relief do not wake it every frame)
 fn csmWeatherKey() -> f32 {
-  var k = f32(wxStyle().x)*23.0 + round(P.earth2.y * 20.0) * 7.0 + round(P.wx[0].x * 10.0) * 3.0;
-  for (var i = 1u; i < 4u; i++) { k += (round(P.wx[i].z * 20.0) * 11.0 + round(P.wx[i].w) * 0.17) * f32(i); }
-  return fract(k * 0.618034) * 1000.0;
+  // A signature representable exactly in both f32 headers. Integer mixing
+  // avoids different rounding of a fused multiply in the reader and writer.
+  let style = wxStyle();
+  var k = style.x*2u + select(0u,1u,style.y==0u);
+  k = k*31u + u32(round(P.earth2.y*20.0));
+  k = k*31u + u32(round(P.wx[0].x*10.0));
+  for (var i = 0u; i < 3u; i++) {
+    let L = P.wx[i+1u];
+    k = (k ^ (wxFamily(i)*32u + u32(round(L.z*20.0)))) * 16777619u;
+    k = (k ^ u32(round(L.w))) * 16777619u;
+  }
+  return f32(k & 0x00ffffffu);
 }
 // (the map's table — gpu-tables.ts TABLE_CSM —: its head the frame before, the kernel's own reference)
 const TABLE_CSM_OFF = 921779u;
@@ -18307,7 +18344,9 @@ fn cloudShadow(@builtin(global_invocation_id) gid: vec3u) {
           if (dB > 0.0) { s0 = max(s0, -b + sqrt(dB)); }
           if (hHi > hLo && s1 > s0) {
             let lod = max(log2(texel * EARTH_RM / (EARTH_RM * 1.5707963 / f32(textureDimensions(earthCube).x))), 0.0);
-            let N = 40u;
+            // Thin decks need fewer samples than grazing paths. Retain the
+            // full interval and the 40-step reference outside Performance.
+            let N = select(40u,clamp(u32(ceil((s1-s0)*EARTH_RM/110.0)),16u,28u),wxStyle().y==0u);
             let ds = (s1 - s0) / f32(N);
             let dsM = ds * EARTH_RM;
             var od = 0.0;

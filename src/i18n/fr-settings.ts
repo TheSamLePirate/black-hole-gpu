@@ -873,10 +873,10 @@ export default {
   "Sea of clouds": "Mer de nuages",
   "Weather cloud detail": "Détail des nuages météo",
   Cinematic: "Cinématique",
-  "Shapes the lowest weather layer. Choose cloudy or stormy weather first. Higher layers follow the weather. Flight conditions stay unchanged.":
-    "Façonne la couche météo la plus basse. Choisir d’abord un temps nuageux ou orageux. Les couches supérieures suivent la météo. Les conditions de vol restent inchangées.",
-  "Sampling and fine erosion in weather layers. Ultra and Cinematic refine nearby mist at higher GPU cost.":
-    "Échantillonnage et érosion des couches météo. Ultra et Cinématique affinent la brume proche et sollicitent davantage le GPU.",
+  "Shapes the lowest weather layer and adds relief to the global cloud map. Choose cloudy or stormy weather for full formations. Flight conditions stay unchanged.":
+    "Façonne la couche météo la plus basse et le relief de la carte mondiale. Choisir un temps nuageux ou orageux pour les formations complètes. Les conditions de vol restent inchangées.",
+  "Performance reuses recent samples during slow motion. Balanced updates all rays. Ultra and Cinematic refine nearby mist at higher GPU cost.":
+    "Performance réutilise les échantillons récents en mouvement lent. Équilibrée actualise tous les rayons. Ultra et Cinématique affinent la brume proche et sollicitent davantage le GPU.",
   "Volumetric clouds": "Nuages volumétriques",
   "Near the Earth, its clouds are a volume — from 1.5 km to a top rising with the cover — marched along each ray: lit through themselves, their silhouettes on the horizon and their shadowed flanks. Off: a textured shell (faster).":
     "Près de la Terre, ses nuages forment un volume — de 1.5 km à un sommet qui monte avec la couverture — parcouru le long de chaque rayon : éclairés à travers eux-mêmes, leurs silhouettes sur l'horizon et leurs flancs ombrés. Désactivé : une coque texturée (plus rapide).",

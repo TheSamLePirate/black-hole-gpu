@@ -3,6 +3,36 @@
 Branche `plan-rendu-raster-aaa`. Suite de [PLAN-RENDU-RASTER-AAA.md](PLAN-RENDU-RASTER-AAA.md) (étape 3 : atmosphère et
 nuages). Progression : [progress/raster-aaa/NUAGES.md](progress/raster-aaa/NUAGES.md).
 
+## Évolution du 13 décembre 2026 — formations volumétriques
+
+Le code courant est décrit dans [GRAPHICS-PIPELINE §5.1](GRAPHICS-PIPELINE.md#51-quels-groupes-de-passes-pour-quel-chemin).
+Les lots historiques ci-dessous décrivent les étapes antérieures. L'atlas partagé est une implémentation indépendante,
+inspirée de la séparation forme, érosion et lumière de [Cloud Lab](https://github.com/lovisdotio/cloud-lab).
+
+**Essayer dans le jeu.** Choisir la météo Nuageux, puis Paramètres → Graphismes → La Terre → Formations nuageuses.
+Pour les tours, utiliser Orage pour donner la hauteur voulue à la couche. Pour les bancs et les lobes sous la couche,
+utiliser Couvert. La forme seule ne déplace ni la base ni le sommet météorologique et ne change pas la physique
+de vol. Les couches supérieures suivent toujours la météo. Avec la carte mondiale seule, l'effet se limite au relief
+du volume dans les régions où la carte porte des nuages. L'option Détail des nuages météo règle le compromis temporel
+et spatial. Les profils Ultra et Cinématique sont destinés aux machines disposant d'une marge GPU ou à la photo.
+
+**Résultats du 13 décembre.** [Mer de nuages](progress/nuages-volumetriques/m1-v3-sky-sea.png),
+[cumulus](progress/nuages-volumetriques/m1-v3-sky-cumulus.png),
+[stratocumulus](progress/nuages-volumetriques/m1-v3-sky-stratocumulus.png),
+[carte à 30 km](progress/nuages-volumetriques/m1-v3-map-30000.png). Pour le vol, commencer en Équilibré.
+[Performance](progress/nuages-volumetriques/m1-v3-towers-auto-performance-1.png) peut ajouter du grain dans un
+contre-jour par rapport à [Équilibré](progress/nuages-volumetriques/m1-v3-towers-auto-balanced-2.png).
+Sous les [mammatus](progress/nuages-volumetriques/m1-v3-sky-mammatus.png) subsistent des bandes anguleuses.
+Les [stries du prototype](progress/nuages-volumetriques/m1-v2-sky-cirrus.png) ont disparu sur la
+[vue reprise](progress/nuages-volumetriques/m1-v3-sky-cirrus.png).
+
+**Limites.** La géométrie se répète avec des perturbations ancrées au monde et emportées par le vent. La colonne
+préparée estime l'ouverture vers les deux hémisphères et la masse locale. Le cache solaire du jeu reste responsable
+de l'éclairage directionnel. Il n'y a pas de solveur de convection ni de suivi individuel des cellules sur la planète.
+Les lenticulaires ne sont pas déclenchés automatiquement par le relief et le cisaillement. L'option Supercellule
+dessine un mur et une couronne, sans créer de circulation dans le modèle de vol. Le rejet des zones vides s'appuie
+sur le masque météo. Il ne garantit aucune distance de saut à travers la densité érodée.
+
 ## La demande (21/10/2026)
 
 > « Améliore les nuages, best techno possible pour le meilleur rendu au meilleur coût performance (brouillard, pluie et orage

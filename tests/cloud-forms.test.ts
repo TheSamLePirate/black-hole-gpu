@@ -1,3 +1,6 @@
+import trace from "../src/shaders/trace.wgsl" with { type: "text" };
+import { WXGRID_N, sameWeatherSamples } from "../src/system/weather-grid-layout";
+import { performanceCloudHistory } from "../src/system/cloud-pass";
 import { expect, test } from "bun:test";
 import { CLOUD_DETAILS, CLOUD_FORMS, cloudStyle, defaultSettings, type Settings } from "../src/settings";
 import { FORM_COUNT, FORM_LEVELS, FORM_Z, NOISE_DEPTH } from "../src/noise3d";
@@ -28,4 +31,34 @@ test("linear filtering never enters the adjacent formation or the blue noise sli
   };
   expect(fits(0.5)).toBe(true);
   expect(fits(0)).toBe(false);
+});
+
+test("performance may reuse a valid slow view only, and never an off-camera probe", () => {
+  expect(performanceCloudHistory("performance", 3.99, true, false)).toBe(true);
+  for (const style of CLOUD_DETAILS.slice(1)) expect(performanceCloudHistory(style, 0, true, false)).toBe(false);
+  expect(performanceCloudHistory("performance", 4, true, false)).toBe(false);
+  expect(performanceCloudHistory("performance", 0, false, false)).toBe(false);
+  expect(performanceCloudHistory("performance", 0, true, true)).toBe(false);
+  expect(performanceCloudHistory("performance", Number.NaN, true, false)).toBe(false);
+});
+
+test("a weather change beyond the first row invalidates the upload, an identical forecast does not", () => {
+  const data = new Float32Array(WXGRID_N * WXGRID_N * 4);
+  const next = data.slice();
+  expect(sameWeatherSamples(data, next)).toBe(true);
+  next[next.length - 4] = 0.7;
+  expect(sameWeatherSamples(data, next)).toBe(false);
+  expect(sameWeatherSamples(data, undefined)).toBe(false);
+  expect(sameWeatherSamples(undefined, undefined)).toBe(true);
+});
+
+test("weather animation translates the noise without scaling the planet with the clock", () => {
+  const shape = trace.slice(trace.indexOf("fn wxShape("), trace.indexOf("let n = cloudNoise(x);", trace.indexOf("fn wxShape(")));
+  const stable = (source: string) => {
+    const field = source.match(/let x = wxAt\(q,1600\.0\)([^;]+);/)?.[1] ?? "";
+    const radial = field.split("+ vec3f")[0] ?? "";
+    return radial.includes("hn") && !/tev|phase|time/.test(radial) && field.includes(",phase)");
+  };
+  expect(stable(shape)).toBe(true);
+  expect(stable(shape.replace("hn*(L.y-L.x)/1600.0", "hn*(L.y-L.x)/1600.0-0.25*tev"))).toBe(false);
 });

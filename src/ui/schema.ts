@@ -2657,7 +2657,7 @@ export const SCHEMA: ControlDef[] = [
         i
       ]!,
     })),
-    help: "Shapes the lowest weather layer. Choose cloudy or stormy weather first. Higher layers follow the weather. Flight conditions stay unchanged.",
+    help: "Shapes the lowest weather layer and adds relief to the global cloud map. Choose cloudy or stormy weather for full formations. Flight conditions stay unchanged.",
     keywords: "clouds nuages météo cumulus storm orage",
   },
   {
@@ -2669,7 +2669,7 @@ export const SCHEMA: ControlDef[] = [
     effect: "scene",
     label: "Weather cloud detail",
     options: CLOUD_DETAILS.map((value, i) => ({ value, label: ["Performance", "Balanced", "Ultra", "Cinematic"][i]! })),
-    help: "Sampling and fine erosion in weather layers. Ultra and Cinematic refine nearby mist at higher GPU cost.",
+    help: "Performance reuses recent samples during slow motion. Balanced updates all rays. Ultra and Cinematic refine nearby mist at higher GPU cost.",
     keywords: "clouds nuages performance quality",
   },
   {
