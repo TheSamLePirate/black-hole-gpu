@@ -135,8 +135,46 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **DS13 fait** (11 déc.) : ALT HOLD de Betaflight sur les FPV, toute la manette Xbox, la carte tactique de l'OSD et sa trace.
 **Flypad fait** (11 déc.) : la Parrot Flypad de Sam, lue par Flypad Studio, est une manette du jeu ; ALT HOLD tient enfin à manche centré.
 **DS14 fait** (11 déc.) : le mode « En drone » sur l'écran titre, à côté d'En avion, son image le drone au couchant devant la tour Eiffel ; la tour du SIG dessinée aussi en vol, allumée d'office pour Paris (≈ 10–15 ms GPU sur le M1 Max chaud ; kerr-mini à mesurer).
+**Cap du drone photo corrigé** (13 déc.) : un travelling latéral ne le fait plus tourner (13,7° → 0,12° en sport dans le jeu) ; manche de lacet lâché, il tient son cap.
 
 ## Journal
+
+### 2026-12-13 01:30 UTC — Le drone photo garde son cap en travelling : la rampe d'accélération en vecteur, le cap tenu
+
+**Contribution** (§19 : l'expérience — la réponse des commandes et le confort de la prise de vue ; PLAN-DRONE-SIM-AAA DS7, DSIM-P).
+Sam : « 720 g, sport, vue cockpit, 100 % à droite 3 s : 11° de cap, une deuxième fois 5° », le manche gauche à 0.
+
+- **Réalisé.**
+  - *Cause trouvée.* Dans `src/drone/photo.ts`, la limite de variation de l'accélération (18 m/s³) était appliquée à l'est et au
+    nord séparément : hors des caps 0/90/180/270°, une demande latérale tournait pendant sa rampe, le drone piquait puis cabrait
+    (−6…+9°), et ce tangage, le drone penché de 36°, tournait son nez ; rien ne le ramenait (le pilote photo ne demandait qu'une
+    vitesse de lacet nulle à Betaflight). Mes bancs et les tests partaient tous nez à l'est : le défaut n'y paraissait pas.
+  - *Correctif A* : `stepToward` borne la variation en vecteur ; l'intégrale de vitesse bornée en longueur (`INTEG_MAX`).
+  - *Correctif B (décision de Sam)* : le cap tenu quand le manche de lacet est au centre (`holdPsi`, pris une fois la rotation
+    sous 5 °/s, 3 s⁻¹ × l'écart, borné par le lacet du mode — gain **estimé**), dans tous les modes, ATTI compris ; ⌫ le lâche
+    (`release.ts`, DSIM-3) ; `__bh.drone.state().photo.holdingHeading`.
+  - Docs : VOL-DRONES (cours et référence), `apprendre-drones.html`, BH-API, E2E-CATALOGUE.
+- **Preuves.**
+  - *Avant, observé* : e2e `drone-photo-yaw` sur kerr-mini (run `20261213-021335`, Le Bourget, raster, vent 0, cap 248°) —
+    7,6° puis 13,7° en sport, 2,9° puis 4,9° en normal, le lacet demandé nul sur les 641 images ; reproduit hors jeu
+    (`DroneFlight` à 60 i/s : 7,2° / 13,5°).
+  - *Après, observé* : le même e2e devenu un parcours qui juge (run `20261213-022914`, 23 contrôles sur 23) — 0,06° / 0,12° en
+    sport, 0,16° en normal, cap tenu à l'arrêt.
+  - *Unitaire* (`tests/dronesim-photo.test.ts`, 36 tests) : 2 drones × 4 modes × 3 caps, écart < 0,6° (mesuré ≤ 0,08°) ; la même
+    réponse latérale à 0° et 248° ; témoins — l'ancienne rampe par axe tourne la demande de plus de 10° (vu), le long d'un axe
+    les deux lois s'accordent (témoin négatif) ; un coup de 0,2 N·m en lacet ramené à 0,00° avec la boucle de cap, laissé à 14°
+    sans elle.
+  - *Explorateur* `drone-explore` (DSIM-P) : un geste latéral ajouté, « le cap tenu à 1° près sans lacet demandé » et « ⌫ lâche le
+    cap » vérifiés avec leurs témoins (109 états, 0 contre-exemple). Mutation : `stepToward`, `headingError` ajoutés au domaine
+    `drone` ; le banc **non lancé** (il lui faut git, absent de la copie sur kerr-mini) — à la nuit.
+  - *Autres drones et modes, hors jeu* : FPV 5″, cinewhoop, whoop, 7″ en Angle, Horizon, Acro, ALT HOLD — 0,16° au plus, aucune
+    dépendance au cap (Betaflight seul, son attitude ne lit que la verticale).
+- **Limites.** Gain de la boucle de cap estimé (non publié pour les drones photo) ; le 7″ n'a volé qu'à 0,2 m en Horizon/Acro dans
+  le banc hors jeu (gaz trop bas pour son poids). `check:impact` **passé sur kerr-mini** (run `20261213-023016` : 35 fichiers
+d'explorateurs, 187 tests, 0 échec, 11 min sur 8 cœurs), mais ses empreintes n'ont pas pu y être écrites (la copie n'a pas de
+git : `inputs 0`) — le M1 Max étant pris, le push s'est fait avec `KERR_SKIP_PROOFS=1`, dit dans le commit. Vue poursuite : elle suit
+  toujours la trajectoire au-delà de 3 m/s (proposé à Sam de la caler sur le nez pour le drone photo, non fait).
+- **Suite.** Le banc de mutation du domaine `drone` à la nuit ; la vue poursuite du drone photo si Sam le décide.
 
 ### 2026-12-13 00:20 UTC — Les arbres du jeu retirés sous un scan de drone ; l'e2e drone-scan sur un vrai scan recalé
 

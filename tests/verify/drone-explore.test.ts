@@ -688,7 +688,9 @@ describe("the drone's settings explored (DS6, DSIM-6)", () => {
 // relaunch, the pad's centred throttle and its sticks, its modes by F and by TARS, its gimbal, ⌫): it flies a photo drone exactly
 // when it was made from a photo preset — its pilot there, its controller fed Angle and never the turtle; its gimbal within
 // −90…+60°; its mode one of its four, kept by ⌫ (DSIM-3), its holds let go by ⌫ and said (DS12); __bh's state saying it (`photo` not null) and the lens stabilised; no
-// FPV mode taken by it. Its state bounded (DSIM-1).
+// FPV mode taken by it. Its state bounded (DSIM-1). (13 Dec 2026) Its heading held: in the air, its heading held before a step that
+// asks no turn — its sticks sideways, forward, let go, its modes, its gimbal —, the heading turned by less than 1° (e2e
+// drone-photo-yaw: a sideways travelling turned it 7.6° then 13.7°); ⌫ lets its heading's hold go too.
 
 const PAD0 = { roll: 0, pitch: 0, yaw: 0, throttle: 0, climb: 0, gimbal: 0, pressed: [] as never[] };
 const PHOTO_ACTIONS: readonly ExploreAction<W>[] = [
@@ -701,6 +703,7 @@ const PHOTO_ACTIONS: readonly ExploreAction<W>[] = [
   { id: "arm", run: (w) => (w.said = w.run.c.droneSystem("arm")) },
   { id: "climb", run: (w) => (w.run.c.dronePadOut = { ...PAD0, climb: 1 }) },
   { id: "forward", run: (w) => (w.run.c.dronePadOut = { ...PAD0, pitch: 1, gimbal: -1 }) },
+  { id: "sideways", run: (w) => (w.run.c.dronePadOut = { ...PAD0, roll: 1 }) },
   { id: "letGo", run: (w) => (w.run.c.dronePadOut = { ...PAD0 }) },
   { id: "mode", run: (w) => (w.said = w.run.c.droneSystem("mode")) },
   { id: "tarsAtti", run: (w) => (w.said = w.tars({ action: "mode", mode: "atti" })) },
@@ -716,7 +719,7 @@ function photoCheck(w: W, told: string, before?: unknown): { id: string; why: st
   // its height let go, and said when one was held)
   const nav0 = r?.flight.nav;
   if (nav0 && fleet.active === "drone" && told === "release") {
-    if (nav0.hold || nav0.holdH !== null) out.push({ id: "DSIM-P:PHOTO", why: "release: ⌫ left its hold on" });
+    if (nav0.hold || nav0.holdH !== null || nav0.holdPsi !== null) out.push({ id: "DSIM-P:PHOTO", why: "release: ⌫ left its hold on" });
     const said = Array.isArray(w.said) && w.said.includes(t("position hold"));
     if ((before as { held?: boolean } | undefined)?.held && !said)
       out.push({ id: "DSIM-P:PHOTO", why: "release: its hold let go, not said" });
@@ -737,8 +740,14 @@ function photoCheck(w: W, told: string, before?: unknown): { id: string; why: st
     const g = r.gimbalDeg ?? 0;
     if (!(g >= GIMBAL_MIN_DEG && g <= GIMBAL_MAX_DEG)) bad(`its gimbal at ${g}°`);
     if (st.photo && st.photo.gimbalDeg !== g) bad("its gimbal said is not its own");
-    const b = before as { mode?: string } | undefined;
+    const b = before as { mode?: string; heading?: number | null; headingHeld?: boolean } | undefined;
     if (told === "release:settled" && b?.mode && b.mode !== F.nav.mode) bad(`⌫ changed its mode ${b.mode} → ${F.nav.mode}`);
+    // (its heading held through a step that asks no turn, in the air before and after)
+    const still = ["sideways", "forward", "letGo", "climb", "mode", "tarsAtti", "gimbalUp"].map((a) => `${a}:settled`);
+    if (still.includes(told) && b?.headingHeld && typeof b.heading === "number" && !F.onGround) {
+      const turned = Math.abs(((st.headingDeg - b.heading + 540) % 360) - 180);
+      if (turned > 1) bad(`its heading turned ${turned.toFixed(2)}°, none asked`);
+    }
     if (told === "fpvMode:settled" && b?.mode && b.mode !== F.nav.mode) bad("an FPV mode taken by a photo drone");
     w.run.c.s.ship = true;
     w.run.c.s.shipMount = "cockpit";
@@ -749,8 +758,15 @@ function photoCheck(w: W, told: string, before?: unknown): { id: string; why: st
 }
 
 const photoBefore = (w: W) => {
-  const nav = R(w)?.flight.nav;
-  return { state: stateOf(w), mode: nav?.mode, held: !!nav && (!!nav.hold || nav.holdH !== null) };
+  const r = R(w);
+  const nav = r?.flight.nav;
+  return {
+    state: stateOf(w),
+    mode: nav?.mode,
+    held: !!nav && (!!nav.hold || nav.holdH !== null || nav.holdPsi !== null),
+    heading: r && fleet.active === "drone" ? (w.d.state()?.headingDeg ?? null) : null,
+    headingHeld: !!nav && nav.holdPsi !== null && !r!.flight.onGround,
+  };
 };
 
 describe("the photo drone explored (DS7, DSIM-P)", () => {
@@ -773,7 +789,7 @@ describe("the photo drone explored (DS7, DSIM-P)", () => {
           r?.craft.dronePreset ?? "-",
           F?.nav?.mode ?? "-",
           Math.round(r?.gimbalDeg ?? 0),
-          w.run.c.dronePadOut ? `${w.run.c.dronePadOut.climb}${w.run.c.dronePadOut.pitch}` : "-",
+          w.run.c.dronePadOut ? `${w.run.c.dronePadOut.climb}${w.run.c.dronePadOut.pitch}${w.run.c.dronePadOut.roll}` : "-",
           F && !F.onGround ? "air" : "ground",
         ].join("|");
       },
@@ -828,6 +844,19 @@ describe("the photo drone explored (DS7, DSIM-P)", () => {
     w.said = w.run.c.releaseFlight();
     expect(photoCheck(w, "release", { held: true })).toEqual([]);
     expect(nav.hold).toBeNull();
+    // (⌫ that leaves its heading held: seen — 13 Dec 2026)
+    nav.holdPsi = 0;
+    expect(photoCheck(w, "release", { held: false }).map((x) => x.why)).toEqual(["release: ⌫ left its hold on"]);
+    nav.holdPsi = null;
+    // (its heading turned under its hold, none asked: seen; the same heading: nothing — the drone in the air for it)
+    r.flight.onGround = false;
+    const h = w.d.state()!.headingDeg;
+    expect(photoCheck(w, "sideways:settled", { mode: nav.mode, heading: h + 5, headingHeld: true }).map((x) => x.why)).toContain(
+      "sideways:settled: its heading turned 5.00°, none asked",
+    );
+    expect(photoCheck(w, "sideways:settled", { mode: nav.mode, heading: h, headingHeld: true })).toEqual([]);
+    // (not held before — a turn asked, or on the ground —: not judged)
+    expect(photoCheck(w, "sideways:settled", { mode: nav.mode, heading: h + 5, headingHeld: false })).toEqual([]);
     // (its pilot gone from a photo drone: seen)
     r.flight.nav = null;
     expect(photoCheck(w, "take:settled").map((x) => x.why)).toContain("take:settled: made from photo-720, its pilot absent");

@@ -299,7 +299,9 @@ TARS règle les mêmes clés par `set_settings` (« mets les rates du roulis à 
   12 m depuis 9 m/s), et le GNSS le fait errer d'un demi-mètre au plus.
 - **Les gaz sont centrés.** Le manche gauche en haut : une montée (6 m/s en normal), en bas : une descente ; **au centre, il tient
   sa hauteur.** Au clavier, les touches des gaz tenues montent ou descendent ; relâchées, il tient.
-- **Le lacet** : une vitesse de rotation (60 °/s à fond en normal), douce au centre.
+- **Le lacet** : une vitesse de rotation (60 °/s à fond en normal), douce au centre. **Lâché, il tient son cap** (depuis le
+  13 déc. 2026) : la rotation s'arrête, puis le cap où elle s'est arrêtée est tenu, dans tous les modes, ATTI compris — un
+  travelling latéral, aller et retour, laisse le nez où il était (avant : 7 à 14° de dérive en sport selon le cap de départ).
 - **Les modes (F)** : lent (5 m/s, 3 m/s en vertical, 25 °/s), normal, sport (19 m/s, 10 m/s en vertical, 100 °/s), puis
   **ATTI** : il se remet à plat et tient sa hauteur, mais pas sa place — le manche demande une inclinaison et **il dérive avec le
   vent**. Pas de mode tortue, pas de retour automatique, pas d'atterrissage forcé : batterie vide, c'est au pilote de rentrer.
@@ -317,13 +319,14 @@ la nacelle ; X : le mode ; Y : la relance.
 ```js
 __bh.settings.dronePreset = "photo-720"; // pris à la relance
 __bh.drone.relaunch();
-__bh.drone.state().photo;     // { mode, gimbalDeg, holdingPlace, holdingHeight, homeM } — null pour le FPV
+__bh.drone.state().photo;     // { mode, gimbalDeg, holdingPlace, holdingHeight, holdingHeading, homeM } — null pour le FPV
 __bh.drone.mode("sport");     // slow, normal, sport, atti
 __bh.drone.gimbal(-30);       // la nacelle à −30°
 ```
 
-**Réussi quand.** Les manches lâchés, `state().photo.holdingPlace` et `holdingHeight` sont vrais et `groundMs` retombe sous
-0,5 m/s ; la vue reste à l'horizon pendant que le drone penche (`__bh.camera.droneViewRoll()` ≈ 0).
+**Réussi quand.** Les manches lâchés, `state().photo.holdingPlace`, `holdingHeight` et `holdingHeading` sont vrais et `groundMs`
+retombe sous 0,5 m/s ; la vue reste à l'horizon pendant que le drone penche (`__bh.camera.droneViewRoll()` ≈ 0) ; après un
+travelling latéral, `headingDeg` n'a pas bougé de plus d'un degré (e2e `drone-photo-yaw`).
 
 **Erreurs.**
 
@@ -713,13 +716,15 @@ contrôleur vole en **Angle** (limite 45°, lacet linéaire à 150 °/s, boucle 
 |---|---|
 | manches → vitesses | au-delà de la zone morte (5 %), (|s| − 0,05)/0,95 à la puissance 1,7 × la vitesse du mode (J17) ; latérale : sa vitesse propre |
 | gaz → vitesse verticale | zone morte 10 %, puissance 1,8 × la montée ou la descente du mode (J18) ; au centre, la hauteur tenue (0,8 m/s par mètre d'écart, 1 m/s au plus) |
-| lacet | puissance 2,4 × le lacet du mode (J19) |
-| vitesse → accélération | 2,0 s⁻¹ × l'écart, plus la traînée de la cellule à la vitesse demandée (J6, par anticipation), plus une intégrale (0,35 s⁻²) qui ne croît qu'à moins de 1,5 m/s de l'écart : le vent ; bornée par g·tan(inclinaison du mode) ; sa variation bornée à 18 m/s³ |
+| lacet | puissance 2,4 × le lacet du mode (J19) ; au centre, le cap tenu (13 déc. 2026) : pris une fois la rotation sous 5 °/s, 3 s⁻¹ × l'écart (10° demandent 30 °/s), borné par le lacet du mode — **estimé** (un drone photo tient son cap sur sa boussole et son gyro ; le gain n'est pas publié) |
+| vitesse → accélération | 2,0 s⁻¹ × l'écart, plus la traînée de la cellule à la vitesse demandée (J6, par anticipation), plus une intégrale (0,35 s⁻², bornée à 10 m/s·s en longueur) qui ne croît qu'à moins de 1,5 m/s de l'écart : le vent ; bornée par g·tan(inclinaison du mode) ; sa variation bornée à 18 m/s³ **en vecteur** (`stepToward`) — bornées sur l'est et le nord à part jusqu'au 13 déc. 2026, une demande latérale tournait avec le cap, le drone piquait puis cabrait (−6…+9°) et, penché, tournait son nez |
 | lâché | freine ; sous 0,5 m/s, la place où il s'est arrêté tenue (0,8 m/s par mètre, 2 m/s au plus) |
 | ATTI | le manche demande l'inclinaison (30° à fond), ni place tenue ni boucle de vitesse ; la hauteur tenue |
 
 Les boucles ont été **réglées** pour que le jeu vole les lois relevées (J17–J22) ; `tests/dronesim-photo.test.ts` le tient à
-leurs bandes. ⌫ lâche ses tenues (`PhotoPilot.release`) et le dit (« position hold ») ; son mode reste. Il reprend la place où il est à la mise
+leurs bandes ; le même fichier tient le cap à 0,6° près à travers deux travellings latéraux, pour les deux drones, les quatre modes
+et trois caps de départ, avec ses témoins (l'ancienne rampe par axe vue, la boucle de cap retirée vue). ⌫ lâche ses tenues —
+place, hauteur, cap — (`PhotoPilot.release`) et le dit (« position hold ») ; son mode reste. Il reprend la place où il est à la mise
 à jour suivante. DSIM-P le prouve dans tous les ordres depuis DS12.
 
 ## 4. Les commandes

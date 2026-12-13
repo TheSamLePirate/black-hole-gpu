@@ -1,7 +1,7 @@
 // The photo drone's pilot (PLAN-DRONE-SIM-AAA DS7, §7.2, DS-S3, DS-S10): what sits between the pilot's sticks and the flight
 // controller on a stabilised camera drone. The sticks ask speeds, not angles: forward and sideways a ground speed (let go, it
 // brakes and holds its place), the throttle stick — centred — a climb rate (let go, it holds its height), the yaw stick a turn
-// rate. Its modes: slow, normal and sport (the limits of each), and ATTI, chosen by the pilot: the sticks then ask a tilt, it
+// rate (let go, it holds its heading — 13 Dec 2026). Its modes: slow, normal and sport (the limits of each), and ATTI, chosen by the pilot: the sticks then ask a tilt, it
 // still holds its height but drifts with the wind. No « intelligent » mode, no return home, no forced landing (DS-S3, DS-S10).
 //
 // The inner loop is the game's flight controller (Betaflight's, fc/) flown in Angle: the pilot here gives it each tilt as an
@@ -56,6 +56,10 @@ export interface PhotoLaws {
   /** the place held: speed per metre off [1/s], at most [m/s] */
   kp: number;
   holdMax: number;
+  /** the heading held (the yaw stick centred): turn rate per radian off [1/s]; held once the turn under it is slower than
+   *  `headingLatchDps` [°/s] */
+  kpsi: number;
+  headingLatchDps: number;
   /** the height loop: throttle per m/s of climb error, its integral per m */
   kz: number;
   kzi: number;
@@ -83,6 +87,10 @@ const LOOPS = {
   jerk: 18,
   kp: 0.8,
   holdMax: 2,
+  // (the heading: 10° off asks 30°/s back, within the mode's turn rate; the turn let go stops first, then its heading is held —
+  // ESTIMATED: a camera drone holds its heading on its compass and gyro, its loop's gain not published)
+  kpsi: 3,
+  headingLatchDps: 5,
   kz: 0.12,
   kzi: 0.08,
 };
@@ -137,8 +145,31 @@ export const PHOTO_NAV_HZ = 100;
 
 /** the speed error within which the speed loop's integral (the wind's share) grows [m/s] */
 export const INTEG_BAND = 1.5;
+/** the speed loop's integral's bound [m/s·s], on its length */
+export const INTEG_MAX = 10;
 const G = 9.80665;
 const DEG = Math.PI / 180;
+
+/**
+ * A horizontal vector `v` (east, north) moved toward (tx, ty) by at most `step`, as a vector: its direction is the request's
+ * whatever the heading. (Before 13 Dec 2026 each of east and north was bounded on its own: a sideways request at a heading off
+ * the axes turned while it ramped, the drone pitched −6…+9° under it, and that pitch, rolled 36°, swung its heading by 7° a
+ * travelling in Sport — e2e drone-photo-yaw, Sam's report.)
+ */
+export function stepToward(v: Float64Array, tx: number, ty: number, step: number): void {
+  const dx = tx - v[0]!;
+  const dy = ty - v[1]!;
+  const d = Math.hypot(dx, dy);
+  const k = d > step ? step / d : 1;
+  v[0] = v[0]! + dx * k;
+  v[1] = v[1]! + dy * k;
+}
+
+/** The heading's error to its hold [rad], wrapped to (−π, π]. */
+export function headingError(hold: number, psi: number): number {
+  const e = hold - psi;
+  return Math.atan2(Math.sin(e), Math.cos(e));
+}
 
 /** Its flight controller: the game's, at 4 kHz, linear rates (Actual, centre = max), Angle's limit PHOTO_ANGLE_LIMIT; its
  *  throttle curve Betaflight's default (thr_mid 50, thr_expo 0: linear). */
@@ -190,6 +221,8 @@ export class PhotoPilot {
   /** the place it holds (local east, north) and the height (local up) — null: none held */
   hold: [number, number] | null = null;
   holdH: number | null = null;
+  /** the heading it holds (the yaw stick centred) [rad, clockwise from the local north] — null: none held */
+  holdPsi: number | null = null;
   /** its position as its sensors read it (local east, north, up) */
   readonly est = new Float64Array(3);
   /** the acceleration it asks [m/s², east, north] and its speed loop's integral */
@@ -221,10 +254,11 @@ export class PhotoPilot {
     return r * Math.cos(2 * Math.PI * v);
   }
 
-  /** Every automatism let go (⌫, DSIM-3): the place and height held, the loops' memory. Its mode stays. */
+  /** Every automatism let go (⌫, DSIM-3): the place, height and heading held, the loops' memory. Its mode stays. */
   release(): void {
     this.hold = null;
     this.holdH = null;
+    this.holdPsi = null;
     this.acc.fill(0);
     this.integ.fill(0);
   }
@@ -335,12 +369,15 @@ export class PhotoPilot {
         ty *= aMax / tn;
       } else if (!sense.onGround && Math.hypot(ex, ey) < INTEG_BAND) {
         // (the integral grows only near the speed asked, unsaturated, off the ground)
-        this.integ[0] = Math.max(-10, Math.min(10, this.integ[0]! + ex * dt));
-        this.integ[1] = Math.max(-10, Math.min(10, this.integ[1]! + ey * dt));
+        // (bounded on its length, as the acceleration and its rate below: nothing here depends on the heading)
+        const ix = this.integ[0]! + ex * dt;
+        const iy = this.integ[1]! + ey * dt;
+        const inorm = Math.hypot(ix, iy);
+        const ik = inorm > INTEG_MAX ? INTEG_MAX / inorm : 1;
+        this.integ[0] = ix * ik;
+        this.integ[1] = iy * ik;
       }
-      const j = L.jerk * dt;
-      this.acc[0] = this.acc[0]! + Math.max(-j, Math.min(j, tx - this.acc[0]!));
-      this.acc[1] = this.acc[1]! + Math.max(-j, Math.min(j, ty - this.acc[1]!));
+      stepToward(this.acc, tx, ty, L.jerk * dt);
       if (sense.onGround) this.acc.fill(0);
       const af = this.acc[0]! * fx + this.acc[1]! * fy;
       const ar = this.acc[0]! * rx + this.acc[1]! * ry;
@@ -352,7 +389,17 @@ export class PhotoPilot {
     // --- the controller's radio ---
     out.pitch = Math.max(-1, Math.min(1, pitchDeg / PHOTO_ANGLE_LIMIT));
     out.roll = Math.max(-1, Math.min(1, rollDeg / PHOTO_ANGLE_LIMIT));
-    out.yaw = Math.max(-1, Math.min(1, (stickCurve(sticks.yaw, L.deadband, L.yawPow) * lim.yawDps) / PHOTO_FC_YAW_DPS));
+    // --- the heading: the yaw stick asks a turn rate; centred, the heading held (its compass and gyro's: a body yaw rate held at
+    // nought lets the heading go whenever the frame pitches while it is rolled — a travelling's turns) ---
+    let yawDps = stickCurve(sticks.yaw, L.deadband, L.yawPow) * lim.yawDps;
+    const psi = Math.atan2(fx, fy);
+    if (yawDps !== 0 || sense.onGround) this.holdPsi = null;
+    else {
+      // (the turn let go stops first: held from where it stopped, not where the stick was let go — no swing back)
+      if (this.holdPsi === null && Math.abs(s.w[2]!) < L.headingLatchDps * DEG) this.holdPsi = psi;
+      if (this.holdPsi !== null) yawDps = Math.max(-lim.yawDps, Math.min(lim.yawDps, (L.kpsi * headingError(this.holdPsi, psi)) / DEG));
+    }
+    out.yaw = Math.max(-1, Math.min(1, yawDps / PHOTO_FC_YAW_DPS));
     out.throttle = 2 * u - 1;
     out.link = sticks.link;
     out.switches.angle = true;

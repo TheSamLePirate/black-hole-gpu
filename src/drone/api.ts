@@ -80,7 +80,15 @@ export interface DroneApiState {
   altHold: { baro: boolean; switch: boolean; flying: boolean; targetH: number | null; climbMs: number } | null;
   /** (DS7) a photo drone's: its mode (slow, normal, sport, ATTI), its gimbal's tilt [°], whether it holds its place and its height
    *  now, its distance from its take-off [m] — null: an FPV */
-  photo: { mode: PhotoMode; gimbalDeg: number; holdingPlace: boolean; holdingHeight: boolean; homeM: number } | null;
+  photo: {
+    mode: PhotoMode;
+    gimbalDeg: number;
+    holdingPlace: boolean;
+    holdingHeight: boolean;
+    /** (13 Dec 2026) the yaw stick centred, the turn stopped: its heading held */
+    holdingHeading: boolean;
+    homeM: number;
+  } | null;
   /** (DS8) the way home its OSD shows — a drone with a GPS (the long range, the photo drones) —: its distance across the ground
    *  [m] and where it lies from the nose [°, clockwise, 0 ahead] — null: no GPS (the 5″, the whoops) */
   home: { distM: number; relDeg: number } | null;
@@ -332,6 +340,7 @@ export function droneApi(
               gimbalDeg: R.gimbalDeg ?? 0,
               holdingPlace: F.nav.hold !== null,
               holdingHeight: F.nav.holdH !== null,
+              holdingHeading: F.nav.holdPsi !== null,
               homeM: homeDistance(R),
             }
           : null,

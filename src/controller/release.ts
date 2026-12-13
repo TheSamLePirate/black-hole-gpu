@@ -123,10 +123,10 @@ function releaseFlight(this: CameraController): string[] {
     D.radio.switches.altHold = false;
     let_.push(t("altitude hold"));
   }
-  // (DS7: a photo drone's holds — its place, its height, its loops' memory — let go; its mode stays, and it holds again where it
-  // is at its next update: nothing of a hold of before is kept)
+  // (DS7: a photo drone's holds — its place, its height, its heading, its loops' memory — let go; its mode stays, and it holds again
+  // where it is at its next update: nothing of a hold of before is kept)
   const nav = D?.flight.nav;
-  if (nav && (nav.hold || nav.holdH !== null)) {
+  if (nav && (nav.hold || nav.holdH !== null || nav.holdPsi !== null)) {
     nav.release();
     let_.push(t("position hold"));
   }

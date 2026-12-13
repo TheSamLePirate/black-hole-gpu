@@ -7,13 +7,17 @@
 import { describe, expect, test } from "bun:test";
 import { DroneSim, idleRadio, type Radio } from "../src/drone/fc/controller";
 import {
+  headingError,
   PHOTO_ANGLE_LIMIT,
   PHOTO_LAWS,
   PHOTO_LOOPTIME_US,
+  PHOTO_MODES,
   PHOTO_NAV_HZ,
+  type PhotoLaws,
   type PhotoMode,
   PhotoPilot,
   photoFcConfig,
+  stepToward,
   stickCurve,
 } from "../src/drone/photo";
 import { edgewiseInflow } from "../src/drone/prop";
@@ -23,12 +27,18 @@ import type { Airframe } from "../src/drone/airframe";
 const DEG = Math.PI / 180;
 
 /** A photo drone in the air (no ground: armed on a « ground » flag, then let go), its pilot at PHOTO_NAV_HZ. */
-function photoSim(af: Airframe, mode: PhotoMode = "normal", wind: [number, number] = [0, 0], headingDeg = 90) {
+function photoSim(
+  af: Airframe,
+  mode: PhotoMode = "normal",
+  wind: [number, number] = [0, 0],
+  headingDeg = 90,
+  laws: PhotoLaws = PHOTO_LAWS[af.id]!,
+) {
   // (its nose's heading clockwise from north: 90 east, as its model is set; 0 north)
   const yaw = ((90 - headingDeg) * Math.PI) / 180;
   const q0 = [Math.cos(yaw / 2), 0, 0, Math.sin(yaw / 2)];
   const sim = new DroneSim(af, photoFcConfig(), undefined, false, 3);
-  const P = new PhotoPilot(PHOTO_LAWS[af.id]!, 11);
+  const P = new PhotoPilot(laws, 11);
   P.mode = mode;
   const sticks: Radio = idleRadio();
   sticks.throttle = 0;
@@ -276,11 +286,13 @@ describe("its place and height held; ATTI", () => {
     const d = photoSim(PHOTO_720, "sport");
     d.fly(2);
     expect(d.P.hold).not.toBe(null);
+    expect(d.P.holdPsi).not.toBe(null);
     d.P.release();
-    expect([d.P.hold, d.P.holdH, [...d.P.integ], [...d.P.acc]]).toEqual([null, null, [0, 0], [0, 0]]);
+    expect([d.P.hold, d.P.holdH, d.P.holdPsi, [...d.P.integ], [...d.P.acc]]).toEqual([null, null, null, [0, 0], [0, 0]]);
     expect(d.P.mode).toBe("sport");
     d.fly(1);
     expect(d.P.hold).not.toBe(null);
+    expect(d.P.holdPsi).not.toBe(null);
   }, 30_000);
   test("on the ground, nothing asked up: its motors at idle (throttle −1), no tilt asked", () => {
     const d = photoSim(PHOTO_720);
@@ -461,4 +473,137 @@ describe("its controller and its physics", () => {
     expect(edgewiseInflow(2, 400, 4)).toBeCloseTo(2 - 4 + (4 * 4) / 400, 3);
     expect(Number.isNaN(edgewiseInflow(1, Number.NaN, 4))).toBe(false);
   });
+});
+
+// The heading through a travelling (13 Dec 2026 — Sam: « 720 g, Sport, 100 % à droite 3 s : 11° de cap, une deuxième fois 5° »;
+// e2e drone-photo-yaw: 7.6° then 13.7° in Sport at a heading of 248°, the yaw asked nought on every frame). Two causes, two
+// invariants: the speed loop's acceleration ramped on east and north apart (its direction turned with the heading, the drone
+// pitched −6…+9° under a sideways stick, and that pitch, rolled 36°, turned its nose); the heading itself not held (a yaw rate held
+// at nought lets the heading go whenever the frame pitches while rolled). Each has its positive and negative witness.
+const headingOf = (s: { q: Float64Array }) => {
+  const q = s.q;
+  return Math.atan2(2 * (q[1]! * q[2]! + q[0]! * q[3]!), 1 - 2 * (q[2]! ** 2 + q[3]! ** 2));
+};
+/** two sideways travellings (right `pushS` s, left `pushS` s), then let go `restS` s: the heading's largest and last gaps [°] */
+function travelling(d: ReturnType<typeof photoSim>, pushS = 3, restS = 3) {
+  const h0 = headingOf(d.s);
+  let max = 0;
+  const gapDeg = () => Math.abs(headingError(headingOf(d.s), h0)) / DEG;
+  for (const roll of [1, -1]) {
+    d.sticks.roll = roll;
+    d.fly(pushS, () => (max = Math.max(max, gapDeg())));
+  }
+  d.sticks.roll = 0;
+  d.fly(restS, () => (max = Math.max(max, gapDeg())));
+  return { max, end: gapDeg() };
+}
+
+describe("its heading through a travelling, in every heading and mode (13 Dec 2026, e2e drone-photo-yaw)", () => {
+  test("both photo drones, every mode, three headings: sideways and back, the heading kept within 0.6° (0.2° once stopped)", () => {
+    const rows: string[] = [];
+    for (const af of [PHOTO_720, PHOTO_250])
+      for (const mode of PHOTO_MODES)
+        for (const h of [0, 112.5, 247.8]) {
+          const r = travelling(photoSim(af, mode, [0, 0], h));
+          rows.push(`${af.id} ${mode} ${h}°: max ${r.max.toFixed(2)}°, end ${r.end.toFixed(2)}°`);
+          expect(r.max).toBeLessThan(0.6);
+          expect(r.end).toBeLessThan(0.2);
+        }
+    console.log(`  ${rows.join("\n  ")}`);
+  }, 180_000);
+
+  test("the speed loop is the same in every heading: a sideways stick at 0° and at 247.8° — the same speed, no pitch (A)", () => {
+    const side = (h: number) => {
+      const d = photoSim(PHOTO_720, "sport", [0, 0], h);
+      let pitch = 0;
+      d.sticks.roll = 1;
+      d.fly(1.5, () => {
+        // (the nose's elevation: its forward axis's up part)
+        const q = d.s.q;
+        pitch = Math.max(pitch, Math.abs(Math.asin(2 * (q[1]! * q[3]! - q[0]! * q[2]!))) / DEG);
+      });
+      return { v: d.hs(), pitch };
+    };
+    const a = side(0);
+    const b = side(247.8);
+    console.log(`  sideways 1.5 s: ${a.v.toFixed(2)} / ${b.v.toFixed(2)} m/s, pitch ${a.pitch.toFixed(2)} / ${b.pitch.toFixed(2)}°`);
+    expect(Math.abs(a.v - b.v)).toBeLessThan(0.1);
+    expect(a.pitch).toBeLessThan(1.5);
+    expect(b.pitch).toBeLessThan(1.5);
+  }, 60_000);
+
+  test("stepToward keeps the request's direction (A's witnesses: the old law, each axis bounded apart, turns it; along an axis both agree)", () => {
+    // (the law before 13 Dec 2026, kept here as the defect injected)
+    const perAxis = (v: Float64Array, tx: number, ty: number, j: number) => {
+      v[0] = v[0]! + Math.max(-j, Math.min(j, tx - v[0]!));
+      v[1] = v[1]! + Math.max(-j, Math.min(j, ty - v[1]!));
+    };
+    const turn = (step: typeof stepToward, tx: number, ty: number) => {
+      const v = new Float64Array(2);
+      step(v, tx, ty, 0.2);
+      return Math.abs(Math.atan2(v[1]!, v[0]!) - Math.atan2(ty, tx)) / DEG;
+    };
+    // (sideways at a heading of 247.8°: right is (cos, −sin) of it — both components, unequal)
+    const r = [Math.cos(247.8 * DEG), -Math.sin(247.8 * DEG)] as const;
+    expect(turn(stepToward, 4 * r[0], 4 * r[1])).toBeLessThan(1e-9);
+    // (positive witness: the defect injected is seen — the request's direction turned by tens of degrees)
+    expect(turn(perAxis, 4 * r[0], 4 * r[1])).toBeGreaterThan(10);
+    // (negative witness: along an axis, the two laws agree — the check is not a difference of laws)
+    expect(turn(perAxis, 4, 0)).toBeLessThan(1e-9);
+    // (its length bounded by the step; short of it, reached)
+    const v = new Float64Array(2);
+    stepToward(v, 3, 4, 0.5);
+    expect(Math.hypot(v[0]!, v[1]!)).toBeCloseTo(0.5, 12);
+    stepToward(v, 0.6, 0.7, 5);
+    expect([...v]).toEqual([0.6, 0.7]);
+  });
+
+  test("a yaw knock (a gust's torque) put back: within 0.3° — the heading held; without its loop (kpsi 0), left 3° off or more (B)", () => {
+    const knock = (laws: PhotoLaws, mode: PhotoMode) => {
+      const d = photoSim(PHOTO_720, mode, [0, 0], 247.8, laws);
+      const h0 = headingOf(d.s);
+      // (0.2 N·m for 0.5 s: past what Betaflight's own yaw integral puts back — 0.1 N·m knocks it 4.6° and its I-term alone brings
+      // it back to 0.03°; 0.2 N·m saturates it, 18° left at 14° without the heading's loop)
+      d.sim.env.extTorque = Float64Array.of(0, 0, 0.2);
+      d.fly(0.5);
+      d.sim.env.extTorque = undefined;
+      const off = Math.abs(headingError(headingOf(d.s), h0)) / DEG;
+      d.fly(3);
+      return { off, end: Math.abs(headingError(headingOf(d.s), h0)) / DEG };
+    };
+    const L = PHOTO_LAWS["photo-720"]!;
+    for (const mode of ["normal", "atti"] as PhotoMode[]) {
+      const held = knock(L, mode);
+      const free = knock({ ...L, kpsi: 0 }, mode);
+      console.log(
+        `  ${mode}: knocked ${held.off.toFixed(2)}° → ${held.end.toFixed(2)}° held; ${free.off.toFixed(2)}° → ${free.end.toFixed(2)}° unheld`,
+      );
+      // (the knock is seen: it turned it)
+      expect(held.off).toBeGreaterThan(2);
+      expect(held.end).toBeLessThan(0.3);
+      // (positive witness: the loop taken away, the same knock leaves it off)
+      expect(free.end).toBeGreaterThan(3);
+    }
+  }, 60_000);
+
+  test("the yaw stick still turns it at its rate; let go, held where the turn stopped (no swing back); none held on the ground", () => {
+    const d = photoSim(PHOTO_720, "normal");
+    d.sticks.yaw = 1;
+    d.fly(1.5);
+    expect(d.P.holdPsi).toBe(null);
+    expect(Math.abs(-d.s.w[2]! / DEG - 60)).toBeLessThan(3);
+    d.sticks.yaw = 0;
+    d.fly(0.6);
+    const stopped = headingOf(d.s);
+    expect(d.P.holdPsi).not.toBe(null);
+    d.fly(3);
+    const back = Math.abs(headingError(headingOf(d.s), stopped)) / DEG;
+    console.log(`  after the turn: ${back.toFixed(2)}° from where it stopped`);
+    expect(back).toBeLessThan(1);
+    // (on the ground: no heading held, no yaw asked)
+    d.sense.onGround = true;
+    d.fly(0.05);
+    expect(d.P.holdPsi).toBe(null);
+    expect(d.out.yaw).toBe(0);
+  }, 60_000);
 });

@@ -1005,7 +1005,8 @@ const DRONE_DOMAIN: Domain = {
         ...["PhotoPilot.update", "PhotoPilot.release", "PhotoPilot.limits"].flatMap((f) =>
           stepMutants(read, "src/drone/photo.ts", f, { flips: false, law: true }),
         ),
-        ...["stickCurve", "photoFcConfig"].flatMap((f) => stepMutants(read, "src/drone/photo.ts", f)),
+        // (13 Dec 2026: its acceleration's ramp as a vector, its heading's error — the heading held through a travelling)
+        ...["stickCurve", "photoFcConfig", "stepToward", "headingError"].flatMap((f) => stepMutants(read, "src/drone/photo.ts", f)),
         ...stepMutants(read, "src/drone/prop.ts", "edgewiseInflow", { flips: false, law: true }),
         ...stepMutants(read, "src/drone/dynamics.ts", "stepDynamics", { law: true }).filter((m) =>
           /edgewise|kt0|disk|\bvh\b/.test(m.before),
