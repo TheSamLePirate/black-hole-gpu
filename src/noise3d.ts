@@ -83,14 +83,18 @@ fn sculpt(@builtin(global_invocation_id) id: vec3u) {
         d = max(band(h,0.30+0.14*r,0.14*r),max(band(h,0.52+0.14*r,0.085*r),band(h,0.74+0.1*r,0.06*r)))*smoothstep(0.0,0.2,r);
       }
       case 5u: { // pendant lobes under a common canopy
-        let drop = sqrt(max(0.0,1.0-3.7*b.x*b.x))*(0.28+0.23*b.y);
-        d = band(h,0.70-0.5*drop,0.21+0.5*drop+lobes*0.3);
+        let drop = sqrt(max(0.0,1.0-4.7*b.x*b.x))*(0.35+0.25*b.y);
+        let underside = 0.59 - drop + 0.045*(c.x-0.4);
+        d = smoothstep(underside-0.05,underside+0.08,h)*(1.0-smoothstep(0.78+lobes,0.96+lobes,h));
       }
       case 6u: { d = band(h,0.36+lobes,0.17+0.22*cap+0.095*wave); }
       case 7u: { // wall, tilted updraft and layered rotating shelf
         let r = length(a.zw-vec2f(0.14*(h-0.5),0.0));
         let arm = 0.06*sin(21.0*r+6.2831853*h)*a.z;
-        d = max(band(h,0.47,0.46)*(1.0-smoothstep(0.19,0.36,r+arm)),band(h,0.81-0.27*r+arm,0.115+lobes*0.35));
+        let wall = band(h,0.46,0.45)*(1.0-smoothstep(0.17,0.32,r+arm));
+        let shelf = band(h,0.79-0.29*r+arm+lobes,0.085+0.055*cap);
+        let crest = band(h,0.78+0.10*rise,0.14)*(1.0-smoothstep(0.10,0.34,r));
+        d = max(wall,max(crest,shelf*(1.0-smoothstep(0.46,0.70,r))));
       }
       default: { d = band(h,0.29+0.26*rise,0.24+0.26*rise+0.035*wave); }
     }

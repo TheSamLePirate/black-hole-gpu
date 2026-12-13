@@ -12182,7 +12182,9 @@ fn wxShape(q: vec3f, i: u32, hn: f32, w: f32, cheap: bool, rangeM: f32) -> WxMat
   }
   if (cover <= 0.0 && (TUNE_GSKIP & 8388608u) == 0u) { return empty; }
   let dev = cloudNoise(wxAt(q,6400.0)+vec3f(f32(i)*2.9,0.7,0.02*tev));
-  let scale = select(12800.0,51200.0,tower);
+  // Tighter towers inside a large storm system. Both periods divide
+  // the displacement wrap. Keep the precipitation footprint unchanged.
+  let scale = select(12800.0,select(51200.0,25600.0,family==7u),tower);
   let p = wxAt(q,scale) + vec3f(f32(i)*0.37,0.18*dev.r,0.14*dev.b);
   let top = select(1.0,clamp(0.83+0.35*dev.r,0.55,1.0),family==1u);
   let h = hn/top;
@@ -12195,7 +12197,7 @@ fn wxShape(q: vec3f, i: u32, hn: f32, w: f32, cheap: bool, rangeM: f32) -> WxMat
   let x = wxAt(q,1600.0) + q*(hn*(L.y-L.x)/1600.0)
     + vec3f(f32(i)*11.3,f32(i)*5.9,phase);
   let n = cloudNoise(x);
-  let bend = select(0.074,0.018,family==4u);
+  let bend = select(select(0.074,0.038,family==5u),0.018,family==4u);
   let swirl = vec3f(n.r,n.a-0.5,n.b-0.5);
   // A second level of displacement actually moves the surface. Keep it
   // common to the eye and the Sun, including in the low-cost profile.
@@ -12242,11 +12244,13 @@ override CLOUD_NEAR_N: u32 = 6u;
 // (Q5 C10: the weather's clouds marched without the sunward march — a reflection's, a probe's, the pass off —: the sunlight's
 // optical depth the column of the layer over the point, shortened by this — the light coming in by the clouds' sides)
 override CLOUD_COLUMN_K: f32 = 0.4;
-fn wxLightTau(p: vec3f, i: u32, Ls: vec3f, rnd: f32, n: u32) -> f32 {
-  var tau = 0.0;
-  var d = 0.0;
-  var st = 60.0;
-  for (var k = 0u; k < n; k++) {
+// One density loop for the cache, direct march and fallback. The eye
+// sample can cover [0,60] only when the cached path starts at 180 m.
+fn wxLightTau(p: vec3f, i: u32, Ls: vec3f, rnd: f32, n: u32, reuse: bool, sigma: f32) -> f32 {
+  var tau = select(0.0,60.0*sigma,reuse);
+  var d = select(0.0,60.0,reuse);
+  var st = 60.0+d;
+  for (var k = select(0u,1u,reuse); k < n; k++) {
     let x = p + Ls * ((d + st * (0.35 + 0.3 * rnd)) / EARTH_RM);
     tau += wxDensity(x, i, true).x * st;
     d += st;
@@ -12318,12 +12322,17 @@ fn clvTau(p: vec3f) -> f32 {
   let mx = f32(CLV_N) - 1.0;
   if (fx < 0.0 || fy < 0.0 || fx > mx || fy > mx || fz < 0.0 || fz > f32(CLV_NZ - 1u)) { return -1.0; }
   let i0 = vec3u(min(vec3f(fx, fy, fz), vec3f(mx - 1.0, mx - 1.0, f32(CLV_NZ) - 2.0)));
-  let w = vec3f(fx, fy, fz) - vec3f(i0);
+  // Smooth horizontal cell joins without blurring the vertical profile.
+  let frac = vec3f(fx, fy, fz) - vec3f(i0);
+  let w = vec3f(smoothstep(vec2f(0.0),vec2f(1.0),frac.xy),frac.z);
   let c00 = mix(clvAt(i0.x, i0.y, i0.z), clvAt(i0.x + 1u, i0.y, i0.z), w.x);
   let c10 = mix(clvAt(i0.x, i0.y + 1u, i0.z), clvAt(i0.x + 1u, i0.y + 1u, i0.z), w.x);
   let c01 = mix(clvAt(i0.x, i0.y, i0.z + 1u), clvAt(i0.x + 1u, i0.y, i0.z + 1u), w.x);
   let c11 = mix(clvAt(i0.x, i0.y + 1u, i0.z + 1u), clvAt(i0.x + 1u, i0.y + 1u, i0.z + 1u), w.x);
-  return mix(mix(c00, c10, w.y), mix(c01, c11, w.y), w.z);
+  // The grid stores sqrt(tau). Dense neighbours would otherwise obscure
+  // a clear shaft even with a very small interpolation weight.
+  let root = mix(mix(c00, c10, w.y), mix(c01, c11, w.y), w.z);
+  return root * root;
 }
 // (Q5 P8) where the ray enters the weather's layer i — wxCloud's own interval —; 3e38: it misses it, or the layer is off
 fn wxLayerEntry(ro: vec3f, rd: vec3f, tHit: f32, i: u32) -> f32 {
@@ -12395,7 +12404,7 @@ fn wxCloud(ro: vec3f, rd: vec3f, tHit: f32, i: u32, Ls: vec3f, E: vec3f, jit: f3
   var taN = 0.0;
   var tPrev = t0;
   // (Q5 VIPER C3 — the near field: the camera in the layer or within 300 m of it, the ray in it before 900 m: its first 900 m
-  // marched finely first — 12 steps to 300 m, 4 to 900 —, lit by a shorter sunward march (4 steps, the map past them; the
+  // marched finely first — 12 steps to 300 m, 4 to 900 —, lit by the shared light volume when available (the
   // column over them greyed the gaps between cumulus), then the layer's samples from there: inside a cloud its matter going by, not one sample in the
   // first ~2 km; the cloud pass's only. Enabled on Ultra and Cinematic, or forced by TUNE_GSKIP 536870912 —: +4.7 ms in a cumulus layer on
   // this Mac (the column's light instead, +1.3 ms, greyed the gaps), no gain seen on a still image; its own — the matter going
@@ -12464,18 +12473,20 @@ fn wxCloud(ro: vec3f, rd: vec3f, tHit: f32, i: u32, Ls: vec3f, E: vec3f, jit: f3
       // (the light volume where it covers the sample: its own first 180 m, the volume's past them — every layer, the map's far
       // field in it —, one read for six densities; renderer.cloudLightVolumeOn false, or off the volume: the march below)
       var tv = -1.0;
-      if (j >= nN && (TUNE_GSKIP & 4194304u) == 0u) { tv = clvTau(p); }
-      if (tv >= 0.0) {
-        tauSun = wxLightTau(p, i, Ls, rl, 2u) + tv;
-        far = true;
-      } else {
-        // (VIPER C3's near samples a shorter sunward march — 4 steps, 900 m —, the map from there: their cost)
+      if ((TUNE_GSKIP & 4194304u) == 0u) { tv = clvTau(p); }
+      let cached = tv >= 0.0;
+      var count = 2u;
+      far = cached;
+      if (!cached) {
         let nL = select(CLOUD_NEAR_N, 4u, j < nN);
         var cf = -1.0;
         if ((TUNE_GSKIP & 1048576u) == 0u) { cf = cloudShadowAt(p + Ls * (60.0 * f32((1u << nL) - 1u) / EARTH_RM)); }
         far = cf >= 0.0;
-        tauSun = wxLightTau(p, i, Ls, rl, select(6u, nL, far)) + select(0.0, -log(max(cf, 1e-6)), far);
+        count = select(6u, nL, far);
+        tv = select(0.0, -log(max(cf, 1e-6)), far);
       }
+      let reuse = cached && detail < 2u && !QUALITY_PIPELINE;
+      tauSun = wxLightTau(p, i, Ls, rl, count, reuse, sigma) + tv;
       // (the measure's reference — TUNE_GSKIP 4194304 —: every cloud on the sunbeam marched, 11 steps doubling out to 120 km,
       // no map, no veil)
       if ((TUNE_GSKIP & 4194304u) != 0u) {
@@ -12514,13 +12525,17 @@ fn wxCloud(ro: vec3f, rd: vec3f, tHit: f32, i: u32, Ls: vec3f, E: vec3f, jit: f3
     // Ambient apertures modulate the hemisphere terms only. The directional
     // optical path below 180 m and the far cache each contribute exactly once.
     let open = mix(0.1 + 0.9 * cloudDiffuseT(0.4 * tauUp), shp.sky, 0.38);
-    let skyTop = skyL * open;
+    // In optically thick cores the two hemisphere terms must decay too.
+    // Preserve light spilling across the crown and into thin edges.
+    let core = smoothstep(32.0,110.0,L.w) * (1.0 - exp(-0.25*tauSun));
+    let shelter = 1.0 - core * (0.55 + 0.30 * shp.mass);
+    let skyTop = skyL * open * shelter;
     let scatterFill = 0.07 * shp.mass * shp.sky * e2;
     // (the light the ground sends up onto the base — the sun's and the sky's on it, an albedo of 0.18; at night the cities'
     // lamps —, through the cloud below)
     let below = mix(cloudDiffuseT(a * L.w * hn / max(top, 0.3)), shp.ground, 0.32);
-    let bounce = 0.18 * (sunThrough(0.0, mu0) * max(mu0, 0.0) + skyG) * below;
-    let Lin = FLASH_TINT * luminance(E) * 0.25 * flashGlow(p) + E * Ts * (hg * beer * powder * 2.5 + (0.25 * ms + scatterFill) * smoothstep(-0.1, 0.1, mu0))
+    let bounce = 0.18 * (sunThrough(0.0, mu0) * max(mu0, 0.0) + skyG) * below * shelter;
+    let Lin = FLASH_TINT * luminance(E) * 0.25 * flashGlow(p) + E * Ts * (hg * beer * powder * 2.5 + (0.25 * ms + scatterFill) * shelter * smoothstep(-0.1, 0.1, mu0))
       + 0.85 / PI * (over * (E * amb + E * earthMoonlight(q, q, airHeight(p), mu0)) + E * skyTop * veil + 0.5 * E * bounce
         + below * cityGlowUp(q, E, mu0));
     let dT = exp(-sigma * dm);
@@ -12770,7 +12785,7 @@ fn cloudLightVolume(@builtin(global_invocation_id) gid: vec3u) {
       WX_W = 0.0;
     }
   }
-  textureStore(clvOut, vec2i(gid.xy), vec4f(tau, 0.0, 0.0, 0.0));
+  textureStore(clvOut, vec2i(gid.xy), vec4f(sqrt(max(tau,0.0)), 0.0, 0.0, 0.0));
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -18092,7 +18107,9 @@ fn clouds(@builtin(global_invocation_id) gid0: vec3u) {
       let lt = nearLight(k);
       WX_W = select(0.0, P.wx[0].x, HAS_WX && earthOn());
       WX_Q = normalize(ro);
-      RNDV = blueDraws(gid, frameStamp);
+      // A sparse lane sees every fourth frame. Advance its sequence by
+      // one draw, not four (4 × 0.75488 is almost a whole number).
+      RNDV = blueDraws(gid, select(frameStamp, frameStamp >> 2u, (P.frame.z & FLAG_CLOUD_AMORTISED) != 0u));
       RND = RNDV.z;
       CLOUD_LIGHT_MARCH = TUNE_CLOUD_LIGHT > 0u && (P.frame.z & FLAG_CLOUD_LIGHT_OFF) == 0u;
       // (the craft's shadow on the clouds — VIPER C4 —: a sample's place from the camera [m] by its t on this ray)
@@ -18230,7 +18247,7 @@ fn cloudSigmaAt(p: vec3f, lod: f32) -> f32 {
 
 // The clouds' transmittance map seen from the Sun (N3 — a "Beer shadow map", Frostbite: Hillaire 2016): an orthographic
 // view along the sunlight, ±CSM half-width round the ground under the camera (its centre snapped to the texels: no
-// shimmer as it moves), a texel a ray from the Sun through the cloud shell (300 m – 13 km) to the ground, 40 steps (Performance 16–28): the depth
+// shimmer as it moves), a texel a ray from the Sun through the cloud shell (300 m – 13 km) to the ground, up to 40 steps (Performance 16–24, Balanced 24–32): the depth
 // along the light where the clouds begin (z: towards the Sun, from the plane through the centre [m]), their mean extinction
 // over their depth, their whole optical depth — a point's sunlight exp(−min(τ, σ̄ (z_front − z))). Its frame — the centre,
 // right, up, towards the Sun, the half-width — into csmHead, copied into the tracer's table (renderer: TABLE_CSM).
@@ -18248,7 +18265,7 @@ fn csmWeatherKey() -> f32 {
   // A signature representable exactly in both f32 headers. Integer mixing
   // avoids different rounding of a fused multiply in the reader and writer.
   let style = wxStyle();
-  var k = style.x*2u + select(0u,1u,style.y==0u);
+  var k = style.x*3u + min(2u,style.y);
   k = k*31u + u32(round(P.earth2.y*20.0));
   k = k*31u + u32(round(P.wx[0].x*10.0));
   for (var i = 0u; i < 3u; i++) {
@@ -18256,7 +18273,12 @@ fn csmWeatherKey() -> f32 {
     k = (k ^ (wxFamily(i)*32u + u32(round(L.z*20.0)))) * 16777619u;
     k = (k ^ u32(round(L.w))) * 16777619u;
   }
-  return f32(k & 0x00ffffffu);
+  // Quantise drift to half a shadow texel. Fast-forwarding the weather
+  // must not preserve old bands just because the camera is stationary.
+  let drift = vec3u(P.wx[4].yzw / 100.0);
+  k = (k ^ drift.x) * 16777619u;
+  k = (k ^ drift.y) * 16777619u;
+  return f32((k ^ drift.z) & 0x00ffffffu);
 }
 // (the map's table — gpu-tables.ts TABLE_CSM —: its head the frame before, the kernel's own reference)
 const TABLE_CSM_OFF = 921779u;
@@ -18305,7 +18327,8 @@ fn cloudShadow(@builtin(global_invocation_id) gid: vec3u) {
           abs(bodies[TABLE_CSM_OFF + 1u].w - csmWeatherKey()) < 1e-3;
         // (by bands of 8 rows — a workgroup's —, not rows: a row in four left every SIMD group a lane marching, the others idle beside
         // it — on an M1 no gain at all)
-        if (CSM_EVERY > 1u && still && (gid.y / 8u) % CSM_EVERY != P.frame.x % CSM_EVERY && !(gid.x == 0u && gid.y == 0u)) { return; }
+        let every = select(CSM_EVERY,min(CSM_EVERY,4u),wxStyle().y>=2u);
+        if (every > 1u && still && (gid.y / 8u) % every != P.frame.x % every && !(gid.x == 0u && gid.y == 0u)) { return; }
         let O = C + right * x + upP * y;
         // (the line O + toward s through the shell: from the top's sphere on the Sun's side down to the ground's or the
         // top's far side)
@@ -18345,8 +18368,10 @@ fn cloudShadow(@builtin(global_invocation_id) gid: vec3u) {
           if (hHi > hLo && s1 > s0) {
             let lod = max(log2(texel * EARTH_RM / (EARTH_RM * 1.5707963 / f32(textureDimensions(earthCube).x))), 0.0);
             // Thin decks need fewer samples than grazing paths. Retain the
-            // full interval and the 40-step reference outside Performance.
-            let N = select(40u,clamp(u32(ceil((s1-s0)*EARTH_RM/110.0)),16u,28u),wxStyle().y==0u);
+            // full interval and the 40-step reference on Ultra and Cinematic.
+            let profile = wxStyle().y;
+            let steps = u32(ceil((s1-s0)*EARTH_RM/150.0));
+            let N = select(select(40u,clamp(steps,24u,32u),profile==1u),clamp(steps,16u,24u),profile==0u);
             let ds = (s1 - s0) / f32(N);
             let dsM = ds * EARTH_RM;
             var od = 0.0;

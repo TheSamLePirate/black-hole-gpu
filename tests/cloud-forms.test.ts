@@ -1,6 +1,7 @@
+import post from "../src/shaders/post.wgsl" with { type: "text" };
 import trace from "../src/shaders/trace.wgsl" with { type: "text" };
 import { WXGRID_N, sameWeatherSamples } from "../src/system/weather-grid-layout";
-import { performanceCloudHistory } from "../src/system/cloud-pass";
+import { cloudMotionPx, performanceCloudHistory } from "../src/system/cloud-pass";
 import { expect, test } from "bun:test";
 import { CLOUD_DETAILS, CLOUD_FORMS, cloudStyle, defaultSettings, type Settings } from "../src/settings";
 import { FORM_COUNT, FORM_LEVELS, FORM_Z, NOISE_DEPTH } from "../src/noise3d";
@@ -61,4 +62,51 @@ test("weather animation translates the noise without scaling the planet with the
   };
   expect(stable(shape)).toBe(true);
   expect(stable(shape.replace("hn*(L.y-L.x)/1600.0", "hn*(L.y-L.x)/1600.0-0.25*tev"))).toBe(false);
+});
+
+test("the first yaw, roll or translation above the limit gets a complete cloud frame", () => {
+  const view = { fwd: [0, 0, 1], up: [0, 1, 0] } as const;
+  const reuse = (next: Parameters<typeof cloudMotionPx>[0], parallax = 0) =>
+    performanceCloudHistory("performance", cloudMotionPx(next, view, 0.001, parallax), true, false);
+  expect(reuse(view)).toBe(true);
+  expect(reuse({ ...view, fwd: [0.005, 0, 0.9999875] })).toBe(false);
+  expect(reuse({ ...view, up: [0.005, 0.9999875, 0] })).toBe(false);
+  expect(reuse(view, 0.004)).toBe(false);
+  expect(reuse({ ...view, fwd: [0.002, 0, 0.999998] }, 0.0021)).toBe(false);
+});
+
+test("checkerboard history uses several fresh samples even in a marched lane", () => {
+  const body = post.slice(post.indexOf("fn cloudTemporal("), post.indexOf("// Temporal upsampling"));
+  expect(body).toContain("offset - vec2i(2)");
+  expect(body).toContain("let stride = select(1, 2, amort)");
+  expect(body).toContain("j += stride");
+  expect(body).toContain("i += stride");
+  // Exercise every phase and edge including odd-sized dispatches. A
+  // 3x3 neighbourhood in a marched lane is the regression witness.
+  function valid(radius: number) {
+    for (let n = 6; n <= 9; n++)
+      for (let phase = 0; phase < 2; phase++)
+        for (let p = 0; p < n; p++) {
+          const first = p + ((p & 1) ^ phase) - radius;
+          let count = 0;
+          for (let x = first; x <= p + radius; x += 2) {
+            if (x < 0 || x >= n) continue;
+            if ((x & 1) !== phase) return false;
+            count++;
+          }
+          if (!count || ((p & 1) === phase && count < 2)) return false;
+        }
+    return true;
+  }
+  expect(valid(2)).toBe(true);
+  expect(valid(1)).toBe(false);
+});
+
+test("a light cache read inverts its encoding, including on both sides of 900 m", () => {
+  const coherent = (source: string) =>
+    source.includes("vec4f(sqrt(max(tau,0.0))") &&
+    source.includes("return root * root;") &&
+    !source.includes("if (j >= nN && (TUNE_GSKIP & 4194304u)");
+  expect(coherent(trace)).toBe(true);
+  expect(coherent(trace.replace("return root * root;", "return root;"))).toBe(false);
 });

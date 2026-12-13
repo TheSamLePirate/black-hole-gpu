@@ -9,6 +9,8 @@ import { CLOUD_FORMS, CLOUD_DETAILS } from "../../../src/settings";
 // Duration: ~6 min on M1 Max.
 // Done when: each selected formation has a screenshot, valid cloud timings and no GPU errors.
 const compact = process.env.FORM_COMPACT === "1";
+const repeat = process.env.FORM_REPEAT === "1";
+const diagnose = process.env.FORM_DIAG === "1";
 const OUT = process.env.FORM_OUT ?? "remote-results/cloud-forms";
 afterAll(stopServer);
 test.skipIf(!E2E)(
@@ -51,9 +53,12 @@ test.skipIf(!E2E)(
         ["inside", "cloudy", 1900, "13:00", 1],
         ["dusk", "overcast", 6500, "18:50", -3],
       ] as const) {
+        if ((repeat || diagnose) && scene !== "towers") continue;
         const iso = `2026-07-10T${hour}:00Z`;
         const variants: [string, string][] = [["auto", "balanced"]];
-        if (!process.env.FORM_QUICK) {
+        if (repeat) {
+          for (let j = 0; j < 3; j++) variants.push(["auto", "performance"], ["auto", "balanced"]);
+        } else if (!process.env.FORM_QUICK && !diagnose) {
           if (!compact && scene === "deck") for (const form of CLOUD_FORMS.slice(1)) variants.push([form, "balanced"]);
           if (scene === "towers" || scene === "inside") for (const detail of CLOUD_DETAILS) variants.push(["auto", detail]);
         }
@@ -74,7 +79,7 @@ test.skipIf(!E2E)(
  for(let j=0;j<45;j++)await f();
  r.prof.enabled=true;r.prof.reset();const start=performance.now();while(performance.now()-start<1800)await f();
  const rows=r.prof.table();const get=(label)=>rows.filter(p=>p.label===label).reduce((s,p)=>s+p.ms,0);
- r.prof.enabled=false;return {clouds:get("clouds (half)"),shadow:get("clouds' shadow map"),light:get("clouds' light volume"),autoEV:r.autoEV,gpu:r.prof.frameMs,gpuErrors:r.gpuErrors,form:__bh.settings.cloudForm,detail:__bh.settings.cloudDetail,size:r.size,amortized:r.cloudAmortizedNow,mount:__bh.settings.shipMount}})()`);
+ r.prof.enabled=false;return {clouds:get("clouds (half)"),history:get("clouds' history"),shadow:get("clouds' shadow map"),light:get("clouds' light volume"),autoEV:r.autoEV,gpu:r.prof.frameMs,gpuErrors:r.gpuErrors,form:__bh.settings.cloudForm,detail:__bh.settings.cloudDetail,size:r.size,amortized:r.cloudAmortizedNow,mount:__bh.settings.shipMount}})()`);
           results[key] = m;
           console.log(key, JSON.stringify(m));
           await app.shot(`${OUT}/${key}.png`);
@@ -95,9 +100,35 @@ test.skipIf(!E2E)(
           })()`);
           expect(frames).toBe(90);
           await app.shot(`${OUT}/moving.png`);
+          await app.scenario("Performance · rapid turn and recovery");
+          await app.js('(()=>{__bh.game.set("cloudDetail","performance");__bh.touch();return 1})()');
+          await app.settled(300000);
+          for (const [phase, delta] of [
+            ["hold", 0],
+            ["turn", 2],
+            ["rest", 0],
+          ] as const) {
+            const motion = await app.js<{ fast: number; reused: number; unsafe: number; errors: number }>(`(async()=>{
+              const r=__bh.renderer;let fast=0,reused=0,unsafe=0;
+              for(let j=1;j<=32;j++){
+                __bh.camera.setLook(${phase === "rest" ? 64 : 0}+j*${delta},1);__bh.touch();
+                await new Promise(q=>requestAnimationFrame(q));
+                if(r.frameMotionPx>=4){fast++;if(r.cloudAmortizedNow)unsafe++}
+                if(r.cloudAmortizedNow)reused++;
+              }return {fast,reused,unsafe,errors:r.gpuErrors};
+            })()`);
+            results[`pan-${phase}`] = motion;
+            console.log(`pan-${phase}`, JSON.stringify(motion));
+            await app.shot(`${OUT}/pan-${phase}.png`);
+            expect(motion.errors).toBe(0);
+            expect(motion.unsafe).toBe(0);
+            if (phase === "turn") expect(motion.fast).toBeGreaterThan(0);
+            else expect(motion.reused).toBeGreaterThan(0);
+          }
+          await app.js("(()=>{__bh.camera.setLook(0,0);return 1})()");
         }
       }
-      if (!process.env.FORM_QUICK) {
+      if (!process.env.FORM_QUICK && !repeat) {
         await app.scenario("Sun and shadow · free camera");
         await app.js(
           `(()=>{__bh.freeze(false);Object.assign(__bh.settings,{ship:false,cloudDetail:"ultra",autoExposure:true,exposure:0});__bh.refresh();return 1})()`,
@@ -114,6 +145,7 @@ test.skipIf(!E2E)(
           ["stratocumulus", "overcast", 2400, -8, 95, "07:30"],
           ["auto", "storm", 3600, 3, 280, "21:45"],
         ] as const) {
+          if (diagnose && form !== "mammatus" && form !== "supercell") continue;
           await app.scenario(`Free camera · ${form}`);
           const place = `__bh.film.eye(42.8,5.9,${height}+__bh.sys.geoid(42.8,5.9),${heading},${pitch},56)`;
           await app.js(
@@ -124,8 +156,20 @@ test.skipIf(!E2E)(
             `(async()=>{${place};for(let k=0;k<64;k++){__bh.touch();await new Promise(q=>requestAnimationFrame(q))}return 1})()`,
           );
           await app.shot(`${OUT}/sky-${form}.png`);
+          if (diagnose) {
+            for (const [mode, clv, csm] of [
+              ["march", false, true],
+              ["uncached", false, false],
+              ["restore", true, true],
+            ] as const) {
+              await app.js(`(async()=>{const r=__bh.renderer;r.cloudLightVolumeOn=${clv};r.cloudShadowOn=${csm};
+                for(let k=0;k<64;k++){__bh.touch();await new Promise(q=>requestAnimationFrame(q))}return 1})()`);
+              await app.shot(`${OUT}/sky-${form}-${mode}.png`);
+            }
+          }
           expect(await app.js<number>("__bh.renderer.gpuErrors")).toBe(0);
         }
+        if (diagnose) return;
         await app.scenario("Orbit to the planetary layer");
         await app.js(
           `(()=>{__bh.game.setDate("2026-07-10T12:00:00Z");__bh.game.set("weather","fair");__bh.game.set("cloudForm","auto");return 1})()`,

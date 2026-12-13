@@ -16,15 +16,32 @@ de vol. Les couches supérieures suivent toujours la météo. Avec la carte mond
 du volume dans les régions où la carte porte des nuages. L'option Détail des nuages météo règle le compromis temporel
 et spatial. Les profils Ultra et Cinématique sont destinés aux machines disposant d'une marge GPU ou à la photo.
 
-**Résultats du 13 décembre.** [Mer de nuages](progress/nuages-volumetriques/m1-v3-sky-sea.png),
+**Résultats du 13 décembre.** [Mer de nuages](progress/nuages-volumetriques/m1-v6-sky-sea.png),
 [cumulus](progress/nuages-volumetriques/m1-v3-sky-cumulus.png),
-[stratocumulus](progress/nuages-volumetriques/m1-v3-sky-stratocumulus.png),
+[stratocumulus](progress/nuages-volumetriques/m1-v6-sky-stratocumulus.png),
 [carte à 30 km](progress/nuages-volumetriques/m1-v3-map-30000.png). Pour le vol, commencer en Équilibré.
-[Performance](progress/nuages-volumetriques/m1-v3-towers-auto-performance-1.png) peut ajouter du grain dans un
-contre-jour par rapport à [Équilibré](progress/nuages-volumetriques/m1-v3-towers-auto-balanced-2.png).
-Sous les [mammatus](progress/nuages-volumetriques/m1-v3-sky-mammatus.png) subsistent des bandes anguleuses.
+[Performance](progress/nuages-volumetriques/m1-v6-towers-auto-performance-1.png) peut ajouter du grain dans un
+contre-jour par rapport à [Équilibré](progress/nuages-volumetriques/m1-v6-towers-auto-balanced-2.png).
+Sous les mammatus, les bandes anguleuses [avant](progress/nuages-volumetriques/m1-v3-sky-mammatus.png)
+ne se voient plus sur la [reprise](progress/nuages-volumetriques/m1-v6-sky-mammatus.png). La supercellule à 7 100 m
+garde une zone très lumineuse vers l'horizon, avec davantage de relief dans sa partie basse
+([avant](progress/nuages-volumetriques/m1-v3-sky-supercell.png), [après](progress/nuages-volumetriques/m1-v6-sky-supercell.png)).
+Le [balayage](progress/nuages-volumetriques/m1-v6-pan-turn.png) force un calcul complet et
+[l'arrêt](progress/nuages-volumetriques/m1-v6-pan-rest.png) réactive le damier. Ce test contrôle la décision à chaque
+pas, sans prouver l'absence de traînées dans toutes les conditions.
 Les [stries du prototype](progress/nuages-volumetriques/m1-v2-sky-cirrus.png) ont disparu sur la
 [vue reprise](progress/nuages-volumetriques/m1-v3-sky-cirrus.png).
+
+**Contrôle visuel reproductible, M1 Max 1280×800.** Sur les PNG du 13 décembre, utiliser les valeurs de
+l'image affichée Y = 0,213 R + 0,715 V + 0,072 B, sur 255. Dans le ciel de l'orage Performance, pour x dans
+[915,1215[ et y dans [42,250[, prendre la moyenne des écarts absolus entre Y et la moyenne de ses quatre
+voisins à deux pixels sur chaque axe. Résidu de 1,93 [avant](progress/nuages-volumetriques/m1-v3-towers-auto-performance-1.png)
+et 0,87 [après](progress/nuages-volumetriques/m1-v6-towers-auto-performance-1.png). A/A nul. Ajouter six niveaux
+quand (x+y) modulo 4 vaut 0 ou 1 donne 6,08 sur la seconde vue. En Équilibré, ce résidu passe de 0,43 à 0,55.
+Le résidu inclut la texture du nuage et le bruit, il ne mesure ni le scintillement ni la fidélité.
+Sur la supercellule, un pixel sur deux par axe dans [50,1230[ × [70,720[, l'écart entre les quantiles 95 % et
+5 % passe de 91,92 à 99,99, et la part de Y ≥ 250 de 1,76 % à 0,23 %. Un aplat à 128 donne zéro pour les
+deux mesures. L'exposition automatique et la géométrie changent ensemble.
 
 **Limites.** La géométrie se répète avec des perturbations ancrées au monde et emportées par le vent. La colonne
 préparée estime l'ouverture vers les deux hémisphères et la masse locale. Le cache solaire du jeu reste responsable

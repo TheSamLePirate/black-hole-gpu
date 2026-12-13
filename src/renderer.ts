@@ -62,7 +62,13 @@ import {
   TREE_SHADOW_HALF_M,
   TREE_SHADOW_N,
 } from "./system/scenery-raster";
-import { CLOUD_PASS_BINDINGS, CLOUD_PASS_FLAG, CLOUD_PASS_TEXTURE_LIMIT, performanceCloudHistory } from "./system/cloud-pass";
+import {
+  CLOUD_PASS_BINDINGS,
+  CLOUD_PASS_FLAG,
+  CLOUD_PASS_TEXTURE_LIMIT,
+  cloudMotionPx,
+  performanceCloudHistory,
+} from "./system/cloud-pass";
 import { Lightning } from "./system/lightning";
 import { TREE_SHADOW_BINDING, TREE_SHADOW_TEXTURE_LIMIT } from "./system/tree-shadow";
 import { GTAO_BINDING, GTAO_TEXTURE_LIMIT, Gtao } from "./system/gtao";
@@ -3821,25 +3827,6 @@ export class Renderer {
       this.cloudHistOk = false;
       if (this.live) this.live.cloudHistValid = false;
     }
-    this.cloudAmortizedNow =
-      (performanceCloudHistory(s.cloudDetail, this.frameMotionPx, t.cloudHistValid === true, !!o.probe) ||
-        this.cloudAmortize === true ||
-        (this.cloudAmortize === "still" && this.frameMotionPx < 0.5) ||
-        (this.cloudAmortize === "moving" && this.frameMotionPx >= 0.5)) &&
-      this.cloudHistoryOn &&
-      this.cloudHistOk;
-    u.set(
-      [
-        this.frameStamp,
-        t === this.live ? this.validFrom : 0,
-        // (and the clouds' samples a layer while amortised, the high half: trace.wgsl CLOUD_N)
-        o.flags |
-          (this.cloudAmortizedNow ? FLAG_CLOUD_AMORTISED | (this.cloudSamples << 16) : 0) |
-          (this.cloudLightRuntimeOff ? FLAG_CLOUD_LIGHT_OFF : 0),
-        o.minSpp ?? 0,
-      ],
-      17 * 4,
-    );
     set(PARAMS_V4.ext, o.tol ?? 1e-5, o.noise ?? 0, o.shutter ?? 0, s.temporalBlend);
     set(PARAMS_V4.ext2, o.offset?.[0] ?? 0, o.offset?.[1] ?? 0, s.diskThickness, 1); // w: opaque 1.0 (compensated sums)
     set(PARAMS_V4.volColor, dc.volColor[0]!, dc.volColor[1]!, dc.volColor[2]!, 0);
@@ -3965,6 +3952,47 @@ export class Renderer {
     }
     packBodies(bodies, this.bodyData, origin);
     if (!o.probe) this.lastBodies = bodies;
+    // encodeTemporal measures motion after dispatch. Gate the checkerboard
+    // here, before uploading the frame flags, from the very same two poses.
+    const prevCloud = this.taPrev;
+    let cloudMotion = Number.POSITIVE_INFINITY;
+    if (
+      s.cloudDetail === "performance" &&
+      !o.probe &&
+      t === this.live &&
+      near &&
+      prevCloud?.at &&
+      prevCloud.near?.index === near.index &&
+      prevCloud.region === cam.region &&
+      prevCloud.tanH === tanH &&
+      prevCloud.asp === t.width / t.height
+    ) {
+      const metres = 1476.625 * (s.massSolar || 1);
+      const at = placeOnBody(near, metres);
+      const last = prevCloud.at;
+      const shift = Math.hypot(at[0] - last[0], at[1] - last[1], at[2] - last[2]);
+      cloudMotion = cloudMotionPx(cam, prevCloud, pixelAngle, shift > 0 ? shift / this.nearestSurfaceM(near, metres) : 0);
+    }
+    this.cloudAmortizedNow =
+      (performanceCloudHistory(s.cloudDetail, cloudMotion, t.cloudHistValid === true, !!o.probe) ||
+        this.cloudAmortize === true ||
+        (this.cloudAmortize === "still" && this.frameMotionPx < 0.5) ||
+        (this.cloudAmortize === "moving" && this.frameMotionPx >= 0.5)) &&
+      this.cloudHistoryOn &&
+      this.cloudHistOk;
+    u.set(
+      [
+        this.frameStamp,
+        t === this.live ? this.validFrom : 0,
+        // (and the clouds' samples a layer while amortised, the high half: trace.wgsl CLOUD_N)
+        o.flags |
+          (this.cloudAmortizedNow ? FLAG_CLOUD_AMORTISED | (this.cloudSamples << 16) : 0) |
+          (this.cloudLightRuntimeOff ? FLAG_CLOUD_LIGHT_OFF : 0),
+        o.minSpp ?? 0,
+      ],
+      17 * 4,
+    );
+
     if (bodies.length) this.featureKey |= 128;
     // (the body near the camera, for the camera's rays: the other near paths out of the kernel — P7; the probes' frames
     // keep "any")
@@ -11490,7 +11518,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
   private csmBind0?: { t: Target; bind: GPUBindGroup };
   /** (Q5 P8) the clouds' shadow map's rows refreshed one in csmEvery a frame, in turn — all of them when its frame moves
    *  (trace.wgsl CSM_EVERY) —; 1: every row every frame, as before (an A/B: the pipeline made again) */
-  csmEvery = 4;
+  csmEvery = 8;
   private csmPipeEvery = 0;
   private encodeCloudShadow(enc: GPUCommandEncoder, t: Target) {
     const d = this.device;

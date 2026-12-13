@@ -11,5 +11,5 @@ export const CLV_START_M = 180;
  *  of its frame (P8: the frame it was made in, the next one's reference), padded to the dispatch's 8 */
 export const CLV_TEX_W = CLV_N * CLV_NZ;
 export const CLV_TEX_H = CLV_N + 8;
-/** a header (x: 1 when written this frame), then its optical depths and its frame's row, four a vec4 */
+/** a header (x: 1 when written this frame), then the square roots of its optical depths and its frame's row, four a vec4 */
 export const CLV_VEC4S = 1 + (CLV_TEX_W * CLV_TEX_H) / 4;

@@ -9,6 +9,14 @@ export const CLOUD_PASS_BINDINGS = [38, 39] as const;
 /** mouthList[1].y's bit: the cloud pass drew this frame (trace.wgsl cloudsBuffered) */
 export const CLOUD_PASS_FLAG = 32;
 
+type ViewAxes = { fwd: readonly [number, number, number]; up: readonly [number, number, number] };
+
+/** Before dispatch, using this frame's view. Roll moves the image even with a fixed sightline. */
+export function cloudMotionPx(now: ViewAxes, prev: ViewAxes, pixelAngle: number, parallax: number) {
+  const change = (a: ViewAxes["fwd"], b: ViewAxes["fwd"]) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+  return (Math.max(change(now.fwd, prev.fwd), change(now.up, prev.up)) + parallax) / pixelAngle;
+}
+
 /** Opt-in checkerboard. A new target, a cut or a probe needs every ray.
  * The renderer additionally requires the global TAA history and cloud history to be on. */
 export function performanceCloudHistory(detail: string, motionPx: number, valid: boolean, probe: boolean) {
