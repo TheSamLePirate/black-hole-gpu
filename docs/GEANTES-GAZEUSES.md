@@ -257,6 +257,16 @@ flowchart TD
 - **L'horizon du pont** (V3) : un rayon qui touche le pont au-delà de 450 km mais dont le point tangent passe au-dessus de
   1 bar prend la part du ciel ; sinon il montrait le limbe de l'air de G9, une ligne bleutée à l'horizon. La marche va
   jusqu'à l'horizon du pont.
+- **Correction de la ligne d'horizon avec les formations Cloud Lab (13 décembre 2026, branche `feat/nuages-geantes-aaa`, commit `b99643a26`)** :
+  - *Symptôme* : dès que la caméra volait entre 17 km et 65 km d'altitude (au-dessus du sommet moyen NH₃ `giantDeckTop = 17 km`, mais au niveau ou juste au-dessus des sommets réels Cloud Lab — collier de la Grande Tache Rouge, supercellules à +44 km, mur polaire à +55 km), une ligne sombre ou une coupure nette d'environ 2 pixels apparaissait à l'horizon (captures `01-grs-collar`, `02-eq-zone-supercells` et `05-north-polar-eyewall` de `jupiter-cloud-lab.e2e.test.ts`).
+  - *Cause mathématique* (`src/shaders/trace.wgsl`, `giantInsideW`) :
+    1. Le test `if (hc <= top) { return 1.0; }` utilisait `top = giantDeckTop(m)` (17 km). Dès `hc > 17 km`, la caméra quittait le régime 100 % volumétrique.
+    2. Sur un rayon rasant l'horizon (`d ≈ 1 500 km >> GI_FAR`), le poids de distance `1.0 - smoothstep(GI_NEAR, GI_FAR, d)` tombait à `0.0`. Le poids final reposait alors uniquement sur `wSky * smoothstep(0.0, 4e3, hTan)`, qui chutait de `1.0` (volume `giantInside`) à `0.0` (surface orbitale `otherGround`, beaucoup plus sombre au terminateur polaire ou différente en luminance) sur **seulement 4 km de hauteur tangente** (`hTan`), soit ~2 pixels à l'écran.
+    3. De plus, entre 17 et 55 km, `0 < w < 1` forçait le **double tracé** (`giantInside` + `otherGround`) sur chaque pixel.
+  - *Correctif* (`src/shaders/trace.wgsl:13778-13840`) :
+    1. **Enveloppe volumétrique active `giantCloudEnvelope(m) = giantDeckTop(m) + 38e3`** (~55 km sur Jupiter) : tant que `hc <= giantCloudEnvelope(m)`, `giantInsideW` renvoie strictement `1.0` — tout le champ (nuages proches, horizon lointain et ciel) est rendu en continu par `giantInside`, sans aucune couture avec la surface orbitale et sans double tracé.
+    2. **Transition orbitale élargie** au-dessus de 55 km : la bande de fondu du limbe passe de 4 km à **60 km** (`smoothstep(-25e3, 35e3, hTan)`), et la plage de distance `GI_NEAR / GI_FAR` passe de `150 / 450 km` à **`250 / 950 km`** (et `giantInsideOn` utilise `giantCloudEnvelope(m) + GI_FAR`).
+  - *Effet vérifié* : disparition complète de la ligne sombre à l'horizon sur la capture polaire (`docs/progress/nuages-geantes/05-north-polar-eyewall.png`), et réduction d'un facteur ~3 du temps GPU sous 55 km sur M1 Max en traceur convergent (GRS `163 → 52,9 ms`, EZ `109 → 34,7 ms`, pôle Nord `525 → 155,8 ms`, 0 erreur GPU sur M1 Max et `kerr-mini`).
 
 ## 10. Le jeu dans les géantes (P11 D5–D6)
 
