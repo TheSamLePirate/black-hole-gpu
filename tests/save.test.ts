@@ -184,3 +184,12 @@ test("the craft's own state and the activity under way travel with a save; a blo
   expect(later.ship).toEqual(g.ship);
   expect(checkSave(JSON.parse(JSON.stringify({ ...g, activity: 7 }))).activity).toBeUndefined();
 });
+
+test("A shared flight restores manual weather while shaft strength stays on the local device", () => {
+  const flight = save();
+  const custom = { weather: "custom", wx1Base: 850, wx2Cover: 0, wx3Density: 145, wxSpeed: 12.5, wxFrom: 210, wxRain: 35 } as const;
+  flight.settings = pickSettings({ ...defaultSettings(), ...custom, sunShafts: 130 }, "carried", "scene");
+  const restored = saveFromHash(saveToHash(flight))!;
+  expect(restored.settings).toMatchObject(custom);
+  expect(restored.settings.sunShafts).toBeUndefined();
+});

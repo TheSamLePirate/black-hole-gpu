@@ -110,7 +110,11 @@ export class Weather {
    */
   step(w: WindSpec, h: number, lat: number, lon: number, days: number, V: number, dt: number): V3 {
     if (this.unseeded) this.reset(1 + (Math.floor(Math.abs(days) * 864e5) % 2147483646));
-    if ((w.u10 <= 0 && w.turb === 0 && w.gust <= 0) || !(h < 30e3)) {
+    // Independent manual controls can leave shear alone, or switch off
+    // an active gust without changing the mean wind.
+    if (w.gust <= 0) this.gust = null;
+    if (w.manual && w.turb === 0 && (this.turb[0] || this.turb[1] || this.turb[2])) this.turb = [0, 0, 0];
+    if ((w.u10 <= 0 && w.shear === 0 && w.turb === 0 && w.gust <= 0) || !(h < 30e3)) {
       this.turb = [0, 0, 0];
       return [0, 0, 0];
     }
@@ -122,7 +126,9 @@ export class Weather {
     const ax: V3 = [Math.sin(to), Math.cos(to), 0];
     const cr: V3 = [Math.cos(to), -Math.sin(to), 0];
     // the turbulence: each component a first-order filter of white noise over its scale, as flown through
-    const D = dryden(h, meanWind(w.u10, 6), w.turb);
+    // Keep the report-driven Dryden law for presets. In manual weather
+    // level zero must also suppress the wind-driven term below 2,000 ft.
+    const D = dryden(h, w.manual && w.turb === 0 ? 0 : meanWind(w.u10, 6), w.turb);
     const Vf = Math.max(V, 5);
     if (dt > 0) {
       const sig = [D.su, D.su, D.sw],
@@ -133,7 +139,7 @@ export class Weather {
       }
       // the gusts: one every few kilometres flown, 1 − cos over a few hundred metres
       this.nextGust -= Vf * dt;
-      if (!this.gust && this.nextGust <= 0) {
+      if (w.gust > 0 && !this.gust && this.nextGust <= 0) {
         this.gust = {
           peak: (0.4 + 0.6 * this.r.next()) * w.gust * (this.r.next() < 0.5 ? -1 : 1),
           len: 150 + 350 * this.r.next(),

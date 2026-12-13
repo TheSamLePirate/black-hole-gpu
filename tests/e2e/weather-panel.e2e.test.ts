@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { App, E2E, stopServer } from "./lib/app";
 
+// @class: contract
 // The weather's panel (PLAN-METEO W2): opened by the HUD's Weather button (a real click), a preset chosen
 // (a real click) — the setting, what is in force at the place below (its flight category) and the
 // vertical cut drawn follow; the choice saved with the flight; the pause menu opens it too; the planisphere's weather layer toggled by a
@@ -11,7 +12,7 @@ import { App, E2E, stopServer } from "./lib/app";
 describe.skipIf(!E2E)("the weather's panel", () => {
   let app: App;
   beforeAll(async () => {
-    app = await App.boot({ width: 1440, height: 900, hash: "scene=game:artemis" });
+    app = await App.boot({ width: 1440, height: 900, lang: "fr", hash: "scene=game:artemis" });
   });
   afterAll(() => {
     app?.close();
@@ -48,6 +49,60 @@ describe.skipIf(!E2E)("the weather's panel", () => {
     expect(storm.ink).toBeGreaterThan(fair.ink);
     // (the flight saved: its weather with it)
     expect(await app.js<string>(`__bh.game.snapshot("wx").settings.weather`)).toBe("storm");
+    await app.scenario("Cloud and atmospheric settings in the weather panel");
+    const edit = (key: string, value: string) =>
+      app.js(`(() => {
+      const field = document.querySelector('[data-testid="weather-${key}"]');
+      field.value = "${value}";
+      field.dispatchEvent(new Event(field.type==="range"?"input":"change",{bubbles:true}));
+      return __bh.settings.${key};
+    })()`);
+    expect(await edit("cloudForm", "supercell")).toBe("supercell");
+    expect(await edit("cloudDetail", "ultra")).toBe("ultra");
+    expect(await edit("earthClouds", "0.65")).toBe(0.65);
+    await app.click("[data-testid=weather-volumetricClouds]");
+    expect(await app.js<boolean>("__bh.settings.volumetricClouds")).toBe(false);
+    await app.click(".wx-air summary");
+    expect(await edit("wind", "3")).toBe(3);
+    expect(await app.js<number>("document.querySelectorAll('.wx-field').length")).toBe(36);
+    expect(await app.js<string>("document.querySelector('.wx-band').textContent")).toContain("400–9000 m");
+    await app.click("[data-testid=weather-volumetricClouds]");
+    await app.shot("remote-results/weather-panel/cloud-controls.png");
+    await app.click("[data-testid=weather-reset-clouds]");
+    expect(
+      await app.js<(string | number | boolean)[]>(
+        "[__bh.settings.cloudForm,__bh.settings.cloudDetail,__bh.settings.volumetricClouds,__bh.settings.wind,__bh.settings.weather]",
+      ),
+    ).toEqual(["auto", "balanced", true, 3, "storm"]);
+    await edit("wind", "1");
+    await app.js('__bh.game.set("cloudForm","cirrus")');
+    await app.waitFor('document.querySelector("[data-testid=weather-cloudForm]").value === "cirrus"', 3000);
+    await app.click("[data-testid=weather-reset-clouds]");
+    await app.scenario("Manual layers, visibility, wind and reset");
+    await app.click(".wx-air summary");
+    await app.click("[data-testid=weather-custom]");
+    expect(await edit("wxSpeed", "12.5")).toBe(12.5);
+    expect(await edit("wxFrom", "210")).toBe(210);
+    await app.click("[data-testid=weather-group-1]");
+    expect(await edit("wxVisibility", "600")).toBe(600);
+    expect(await edit("wxFogTop", "120")).toBe(120);
+    expect((await seen()).category).toBe("LIFR");
+    await app.shot("remote-results/weather-panel/air.png");
+    await app.click("[data-testid=weather-group-2]");
+    expect(await edit("wx1Base", "850")).toBe(850);
+    expect(await edit("wx1Cover", "85")).toBe(85);
+    expect(await edit("sunShafts", "130")).toBe(130);
+    expect(await app.js<number>("__bh.game.snapshot('manual').settings.wx1Base")).toBe(850);
+    await app.shot("remote-results/weather-panel/layers.png");
+    await app.click("[data-testid=weather-fair]");
+    expect(await app.js<boolean>("document.querySelector('.wx-editor').hidden")).toBe(true);
+    await app.click("[data-testid=weather-custom]");
+    expect(await app.js<number>("__bh.settings.wxSpeed")).toBe(12.5);
+    await app.click("[data-testid=weather-reset-conditions]");
+    expect(await app.js<number>("__bh.settings.wxSpeed")).toBe(6);
+    expect(await app.js<number>("__bh.settings.sunShafts")).toBe(130);
+    await app.click("[data-testid=weather-reset-clouds]");
+    await app.click("[data-testid=weather-storm]");
     await app.press("Escape");
     await app.waitFor(`!document.querySelector("[data-testid=weather-panel]")`, 3000);
   }, 60_000);

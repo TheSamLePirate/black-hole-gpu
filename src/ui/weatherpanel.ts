@@ -6,8 +6,8 @@
 
 import type { RealInfo } from "../realweather";
 import "./weather.css";
-import type { Settings } from "../settings";
-import { tr } from "../i18n";
+import { defaultSettings, type Settings } from "../settings";
+import { t, tr } from "../i18n";
 import { BODY_NAMES, type Body } from "../targeting";
 import {
   ceilingOf,
@@ -19,6 +19,7 @@ import {
   weatherAt,
   windFromAt,
 } from "../weather";
+import { SCHEMA_BY_KEY, WEATHER_CONTROLS } from "./schema";
 import { Section } from "./weather-section";
 import { el as h, modal } from "./kit";
 
@@ -31,7 +32,7 @@ export interface WeatherHost {
   /** where the real weather comes from (realweather.ts) */
   realInfo?(): RealInfo;
   /** the setting changed: the scene redrawn */
-  changed(): void;
+  changed(keys: (keyof Settings)[]): void;
 }
 
 export const WEATHER_NAMES: Record<WeatherPreset, { fr: string; en: string }> = {
@@ -44,6 +45,7 @@ export const WEATHER_NAMES: Record<WeatherPreset, { fr: string; en: string }> = 
   windy: { fr: "Vent fort", en: "Strong wind" },
   dust: { fr: "Poussière", en: "Dust" },
   random: { fr: "Aléatoire", en: "Random" },
+  custom: { fr: "Sur mesure", en: "Custom weather" },
   real: { fr: "Réelle", en: "Real" },
 };
 
@@ -60,6 +62,7 @@ const HINTS: Record<WeatherPreset, { fr: string; en: string }> = {
     en: "A Martian dust storm: an orange sky, 2 km visibility",
   },
   random: { fr: "Des systèmes météo tirés pour le lieu et le jour", en: "Weather systems drawn for the place and the day" },
+  custom: { fr: "Conditions locales réglables, indépendantes de la météo en direct", en: "Local conditions independent of live reports" },
   real: {
     fr: "La météo réelle à la date du jeu : le METAR d'une piste, le modèle Open-Meteo partout (1940 → J+15)",
     en: "The real weather at the game's date: a runway's METAR, Open-Meteo's model anywhere (1940 → today + 15 d)",
@@ -88,6 +91,8 @@ const ICONS: Record<WeatherPreset, string> = {
   dust: '<path d="M4 8.5c3-1.8 6 1.8 9 0s6 1.8 7 0M4 13c3-1.8 6 1.8 9 0s6 1.8 7 0"/><circle cx="7" cy="17.5" r=".9"/><circle cx="12" cy="18.5" r=".9"/><circle cx="17" cy="17" r=".9"/>',
   random:
     '<rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="8.5" cy="8.5" r="1.1"/><circle cx="15.5" cy="15.5" r="1.1"/><circle cx="12" cy="12" r="1.1"/><circle cx="15.5" cy="8.5" r="1.1"/><circle cx="8.5" cy="15.5" r="1.1"/>',
+  custom:
+    '<path d="M3 6h5m4 0h9M3 12h11m4 0h3M3 18h3m4 0h11"/><circle cx="10" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="8" cy="18" r="2"/>',
   real: '<path d="M12 11v10M9 21h6M12 11l-3.5 10M12 11l3.5 10"/><circle cx="12" cy="9" r="1.6"/><path d="M8.3 5.6a5 5 0 0 0 0 6.8M15.7 5.6a5 5 0 0 1 0 6.8M5.6 3a8.6 8.6 0 0 0 0 12M18.4 3a8.6 8.6 0 0 1 0 12"/>',
 };
 
@@ -155,6 +160,183 @@ function realSays(w: WeatherState | null, info: RealInfo | undefined): string {
   }
 }
 
+type WeatherKey = (typeof WEATHER_CONTROLS)[keyof typeof WEATHER_CONTROLS][number];
+
+/** Keep the controls mounted during the live weather updates, including while dragging. */
+function weatherControls(host: WeatherHost, refresh: () => void) {
+  const box = h("div", "wx-controls");
+  const heading = h("div", "wx-controls-title");
+  const reset = h("button", "wx-reset", tr({ fr: "Réinitialiser les nuages", en: "Reset clouds" }));
+  reset.type = "button";
+  reset.dataset.testid = "weather-reset-clouds";
+  const defaults = defaultSettings();
+  reset.onclick = () => {
+    const keys = WEATHER_CONTROLS.clouds.filter((k) => host.settings[k] !== defaults[k]);
+    for (const k of keys) Object.assign(host.settings, { [k]: defaults[k] });
+    if (keys.length) host.changed(keys);
+    refresh();
+  };
+  heading.append(h("strong", "", tr({ fr: "Nuages", en: "Clouds" })), reset);
+  const clouds = h("div", "wx-fields wx-clouds");
+  const note = h("div", "wx-note");
+  const layers = h("div", "wx-layers");
+  layers.dataset.testid = "weather-layers";
+  const layerTitle = h("span", "", tr({ fr: "Couches au-dessus du sol", en: "Layers above ground" }));
+  const bands = Array.from({ length: 3 }, () => h("span", "wx-band"));
+  layers.append(layerTitle, ...bands);
+  const details = h("details", "wx-air");
+  const summary = h("summary", "", tr({ fr: "Vent, atmosphère et aurores", en: "Wind, atmosphere and auroras" }));
+  const air = h("div", "wx-fields");
+  details.append(
+    summary,
+    air,
+    h(
+      "div",
+      "wx-note",
+      tr({
+        fr: "Le vent manuel s’applique par temps clair. Les autres préréglages fournissent leurs propres conditions. L’activité Kp manuelle sert de secours aux données en direct.",
+        en: "Manual wind applies in fair weather. Other presets provide their own conditions. Manual Kp is the fallback for live data.",
+      }),
+    ),
+  );
+  box.append(heading, clouds, layers, note, details);
+  const readers: (() => void)[] = [];
+  function add(parent: HTMLElement, key: WeatherKey) {
+    const def = SCHEMA_BY_KEY.get(key);
+    if (!def || def.type === "color") throw Error(`Unsupported weather control ${key}`);
+    const label = h("label", "wx-field");
+    const title = h("span", "", key === "earthClouds" ? tr({ fr: "Couverture de la carte", en: "Map cloud cover" }) : t(def.label));
+    label.append(title);
+    label.title = def.help ? t(def.help) : "";
+    const commit = (value: string | number | boolean) => {
+      if (host.settings[key] === value) return;
+      Object.assign(host.settings, { [key]: value });
+      host.changed([key]);
+      refresh();
+    };
+    const control = def.type === "choice" ? h("select") : h("input");
+    control.dataset.testid = `weather-${key}`;
+    control.setAttribute("aria-label", title.textContent ?? "");
+    if (def.type === "choice" && control instanceof HTMLSelectElement) {
+      for (const option of def.options) control.add(new Option(t(option.label), String(option.value)));
+      control.onchange = () => {
+        const option = def.options[control.selectedIndex];
+        if (option) commit(option.value);
+      };
+      readers.push(() => {
+        control.value = String(host.settings[key]);
+      });
+    } else if (control instanceof HTMLInputElement && def.type === "toggle") {
+      control.type = "checkbox";
+      control.setAttribute("role", "switch");
+      readers.push(() => {
+        control.checked = Boolean(host.settings[key]);
+      });
+      control.onchange = () => commit(control.checked);
+    } else if (control instanceof HTMLInputElement && def.type === "number") {
+      control.type = "range";
+      control.min = String(def.min);
+      control.max = String(def.max);
+      control.step = String(def.step ?? 1);
+      const value = h("output");
+      title.append(value);
+      readers.push(() => {
+        const n = Number(host.settings[key]);
+        control.value = String(n);
+        value.textContent =
+          key === "aurora"
+            ? `Kp ${n}`
+            : key === "earthClouds" || key === "earthGrassWind"
+              ? `${Math.round(n * 100)} %`
+              : `${n} ${def.unit ?? ""}`.trim();
+        control.setAttribute("aria-valuetext", value.textContent);
+      });
+      control.oninput = () => commit(control.valueAsNumber);
+    }
+    label.append(control);
+    parent.append(label);
+  }
+  for (const k of WEATHER_CONTROLS.clouds) add(clouds, k);
+  for (const k of WEATHER_CONTROLS.air) add(air, k);
+  const editor = h("section", "wx-editor");
+  editor.dataset.testid = "weather-editor";
+  const nav = h("div", "wx-groups");
+  const groups = [
+    { fr: "Vent", en: "Wind", keys: WEATHER_CONTROLS.manual.slice(0, 5) },
+    { fr: "Air & pluie", en: "Air & rain", keys: WEATHER_CONTROLS.manual.slice(5, 13) },
+    ...[1, 2, 3].map((i) => ({ fr: `Couche ${i}`, en: `Layer ${i}`, keys: WEATHER_CONTROLS.manual.filter((k) => k.startsWith(`wx${i}`)) })),
+  ];
+  const pages = groups.map((group, i) => {
+    const button = h("button", "", tr(group));
+    button.type = "button";
+    button.dataset.testid = `weather-group-${i}`;
+    const fields = h("div", "wx-fields");
+    for (const key of group.keys) add(fields, key);
+    button.onclick = () => show(i);
+    nav.append(button);
+    return { button, fields };
+  });
+  const guide = h("div", "wx-note");
+  function show(index: number) {
+    for (const [i, page] of pages.entries()) {
+      page.button.setAttribute("aria-pressed", String(index === i));
+      page.fields.hidden = index !== i;
+    }
+    guide.textContent =
+      index === 0
+        ? tr({
+            fr: "Direction de provenance. Turbulence de 0 (calme) à 3 (forte). Les rafales s’ajoutent au vent moyen.",
+            en: "Direction the wind comes from. Turbulence ranges from 0 (calm) to 3 (severe). Gusts add to the mean wind.",
+          })
+        : index === 1
+          ? tr({
+              fr: "Neige sous 1 °C en altitude. Les éclairs nécessitent une couche. La poussière est réservée à Mars. La rosée est limitée à la température.",
+              en: "Snow below 1 °C at flight altitude. Lightning needs a layer. Dust is for Mars. Dew point cannot exceed temperature.",
+            })
+          : tr({
+              fr: "Base au-dessus du sol. Couverture nulle pour retirer la couche. Les couches se limitent entre elles et à 16 km. La densité module l’opacité.",
+              en: "Base above ground. Set coverage to zero to remove a layer. Layers are clipped at the next base and 16 km. Density controls opacity.",
+            });
+  }
+  show(0);
+  const restore = h("button", "wx-reset", tr({ fr: "Réinitialiser les conditions", en: "Reset conditions" }));
+  restore.type = "button";
+  restore.dataset.testid = "weather-reset-conditions";
+  restore.onclick = () => {
+    for (const k of WEATHER_CONTROLS.manual) host.settings[k] = defaults[k];
+    host.changed([...WEATHER_CONTROLS.manual]);
+    refresh();
+  };
+  nav.append(restore);
+  editor.append(nav, ...pages.map((p) => p.fields), guide);
+  box.insertBefore(editor, heading);
+  return {
+    box,
+    sync(weather: WeatherState) {
+      editor.hidden = host.settings.weather !== "custom";
+      restore.disabled = WEATHER_CONTROLS.manual.every((k) => host.settings[k] === defaults[k]);
+      layers.hidden = !weather.layers.length;
+      bands.forEach((band, i) => {
+        const layer = weather.layers[i];
+        band.hidden = !layer;
+        if (layer) band.textContent = `${Math.round(layer.base)}–${Math.round(layer.top)} m · ${Math.round(layer.cover * 100)} %`;
+      });
+      for (const read of readers) read();
+      const s = host.settings;
+      reset.disabled = WEATHER_CONTROLS.clouds.every((k) => s[k] === defaults[k]);
+      note.textContent = !s.volumetricClouds
+        ? tr({
+            fr: "Carte mondiale en 2D. Les couches météo locales restent indépendantes de la carte.",
+            en: "Flat global map. Local weather layers remain independent of the map.",
+          })
+        : tr({
+            fr: "La couverture règle la carte mondiale. La météo locale détermine les couches et les conditions de vol.",
+            en: "Cover controls the global map. Local weather determines cloud layers and flight conditions.",
+          });
+    },
+  };
+}
+
 export class WeatherPanel {
   private close: (() => void) | null = null;
   private timer = 0;
@@ -202,7 +384,7 @@ export class WeatherPanel {
       b.append(sub);
       b.onclick = () => {
         H.settings.weather = p;
-        H.changed();
+        H.changed(["weather"]);
         sync();
       };
       cards.set(p, { b, sub });
@@ -231,7 +413,8 @@ export class WeatherPanel {
     cv.dataset.testid = "weather-cut";
     cutBox.append(cv);
     const section = new Section(cv);
-    root.append(grid, head, tiles, cutBox);
+    const controls = weatherControls(H, () => sync());
+    root.append(grid, head, tiles, controls.box, cutBox);
 
     let state: { w: WeatherState; from: number; body: string; craftH: number | null } | null = null;
     const sync = () => {
@@ -240,6 +423,7 @@ export class WeatherPanel {
       // (no air here — space, Gargantua's side —: the preset shown at the Earth's equator, said so)
       const at = place ?? { body: "earth", lat: 0, lon: 0, days: 0, h: 0 };
       const w = weatherAt(s, at, at.days, H.real());
+      controls.sync(w);
       const from = windFromAt(w, at, at.days);
       state = { w, from, body: at.body, craftH: place ? place.h : null };
       // the cards: which is on; what each would give here
@@ -312,8 +496,14 @@ export class WeatherPanel {
     };
     sync();
     this.timer = window.setInterval(sync, 500);
+    let painted = -Infinity;
     const frame = (now: number) => {
-      if (state) section.draw(state.w, { from: state.from, body: state.body, craftH: state.craftH }, now);
+      // The panel's animated cross-section follows wall time, independent
+      // of the refresh rate of the flight view behind it.
+      if (state && now - painted >= 1000 / 30 - 0.5) {
+        section.draw(state.w, { from: state.from, body: state.body, craftH: state.craftH }, now);
+        painted = now;
+      }
       this.raf = requestAnimationFrame(frame);
     };
     this.raf = requestAnimationFrame(frame);

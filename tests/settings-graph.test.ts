@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { SCHEMA, WEATHER_CONTROLS } from "../src/ui/schema";
 import { defaultSettings } from "../src/settings";
 import { verifySettingsGraph } from "../src/settings/graph/verify";
 
@@ -26,4 +27,11 @@ describe("Settings Graph (Pilier 3 — 401 keys, SET-1..SET-6)", () => {
     expect(r.summary["SET-5:DEDICATED-UI-GROUNDING"].pass).toBe(false);
     expect(r.violations.some((v) => v.id === "set5-missing-file:quality")).toBe(true);
   });
+});
+
+test("weather panel shares its controls with the settings graph and rejects missing cloud controls", () => {
+  const panel = verifySettingsGraph({ skipConsumerScan: true }).nodes.filter((n) => n.surface.endsWith("/ Weather Panel"));
+  expect(panel.map((n) => n.key).sort()).toEqual(Object.values(WEATHER_CONTROLS).flat().sort());
+  const broken = verifySettingsGraph({ schema: SCHEMA.filter((d) => d.key !== "cloudForm"), skipConsumerScan: true });
+  expect(broken.violations.some((v) => v.id === "set5-weather:cloudForm")).toBe(true);
 });

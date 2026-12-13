@@ -3,24 +3,116 @@
 // noises a sample were half the cost of the thick disk) —; for the clouds (docs/PLAN-NUAGES-AAA.md N4: Nubis's noises),
 // g a Perlin–Worley — a Perlin fBm remapped by an inverted Worley fBm: billowing domes, the cauliflower's —, b and a two
 // inverted Worley fBms twice and four times finer — the detail that erodes a cloud's edges into wisps.
-// Its depth holds two contents (PLAN-PLANETES-AAA P9 G8): the noises in slices 1–128, a guard on each side (slice 0 a copy
+// Its depth holds four fields (PLAN-PLANETES-AAA P9 G8): the noises in slices 1–128, a guard on each side (slice 0 a copy
 // of the noises' last, 129 of their first: the filtering wraps them as the sampler's repeat did — trace.wgsl noiseAt); then
 // the giants' turbulence tile (system/giant-tile.ts) in slices 131–258, its frames in time, a guard on each side again;
-// last, slice 260, a blue noise (scripts/build-blue-noise.ts: four independent channels, read texel by texel — trace.wgsl
-// blueDraws, a sample's random numbers beyond its first: PLAN-GEANTES-VOLUME V6).
+// slice 260, a blue noise (scripts/build-blue-noise.ts: four independent channels, read texel by texel — trace.wgsl
+// blueDraws, a sample's random numbers beyond its first: PLAN-GEANTES-VOLUME V6). Weather forms occupy the remaining slices.
 
 import blueNoiseUrl from "../assets/noise/blue-noise-128.bin";
 
 const N = 128;
 export const NOISE_PERIOD = 32;
-/** the texture's depth: the noises and their guards, then the giants' tile and its guards (trace.wgsl NOISE_DZ) */
-export const NOISE_DEPTH = 261;
 /** the blue noise's slice (trace.wgsl BLUE_Z) */
 export const BLUE_Z = 260;
 /** the giants' tile's first frame's slice and its frames (trace.wgsl TILE_Z0, TILE_FRAMES) */
 export const TILE_Z0 = 131;
 export const TILE_FRAMES = 128;
 
+// Fixed memory, independent of the number of clouds. A work item builds a whole
+// vertical column, so the two hemispheres share a prefix integral. No readback.
+export const FORM_Z = BLUE_Z + 1;
+export const FORM_LEVELS = 24;
+export const FORM_COUNT = 8;
+export const FORM_BAKE = `
+@group(0) @binding(0) var atlas: texture_storage_3d<rgba16float, write>;
+
+// Periodic jittered sites. Return normalized distance, growth and local offset.
+// The nine neighbours include sites across the seam of the tile.
+fn site(p: vec2f, cells: u32, salt: u32) -> vec4f {
+  let x = p * f32(cells);
+  var best = vec4f(9.0);
+  for (var j = -1; j <= 1; j++) {
+    for (var i = -1; i <= 1; i++) {
+      let g = floor(x) + vec2f(f32(i), f32(j));
+      let w = vec2u(vec2i(g) & vec2i(i32(cells)-1));
+      var h = (w.x + w.y*cells + salt) * 747796405u + 2891336453u;
+      h = ((h >> ((h >> 28u) + 4u)) ^ h) * 277803737u;
+      let r = vec3f(vec3u(h, h >> 8u, h >> 16u) & vec3u(255u)) / 255.0;
+      let d = x - g - (0.18 + 0.64*r.xy);
+      let rr = dot(d,d);
+      if (rr < best.x) { best = vec4f(rr, r.z, d); }
+    }
+  }
+  return vec4f(sqrt(best.x),best.yzw);
+}
+
+fn band(h: f32, centre: f32, radius: f32) -> f32 {
+  return 1.0 - smoothstep(0.55,1.0,abs(h-centre)/max(radius,0.001));
+}
+
+@compute @workgroup_size(8,8)
+fn sculpt(@builtin(global_invocation_id) id: vec3u) {
+  let uv = (vec2f(id.xy)+0.5)/128.0;
+  let family = id.z+1u;
+  let a = site(uv, 4u, family*887u);
+  let b = site(uv, 8u, family*1237u);
+  let c = site(uv, 16u, family*2659u);
+  let cap = sqrt(max(0.0,1.0-3.1*a.x*a.x));
+  let lobes = 0.18*(0.5-b.x) + 0.09*(0.5-c.x);
+  let rise = cap*(0.44+0.38*a.y) + lobes;
+  let wave = sin(6.2831853*(uv.x*3.0+uv.y+0.12*sin(12.56637*uv.y)));
+  var column: array<f32,${FORM_LEVELS}>;
+  var sum = 0.0;
+  for (var k=0u; k<${FORM_LEVELS}u; k++) {
+    let h = f32(k)/${FORM_LEVELS - 1}.0;
+    var d = 0.0;
+    switch family {
+      case 1u: { // clustered turrets with a common condensation level
+        d = max(band(h,0.13+0.42*rise,0.10+0.42*rise),0.72*band(h,0.24,0.22-b.x*0.24));
+      }
+      case 2u: { // shaft and a broad shelf
+        d = max(band(h,0.41,0.43)*smoothstep(0.08,0.42,rise),band(h,0.84+lobes,0.11)*smoothstep(0.0,0.42,cap+0.12));
+      }
+      case 3u: { // streaks with trailing fall shafts
+        let fibre = sin(6.2831853*(14.0*uv.y + 0.4*wave + h*h*1.6));
+        d = (0.14+0.48*smoothstep(-0.4,0.9,fibre))*band(h,0.54+wave*0.17+lobes,0.24);
+      }
+      case 4u: { // stacked wave lenses
+        let r = max(0.0,1.0-2.6*a.z*a.z-6.0*a.w*a.w);
+        d = max(band(h,0.30+0.14*r,0.14*r),max(band(h,0.52+0.14*r,0.085*r),band(h,0.74+0.1*r,0.06*r)))*smoothstep(0.0,0.2,r);
+      }
+      case 5u: { // pendant lobes under a common canopy
+        let drop = sqrt(max(0.0,1.0-4.7*b.x*b.x))*(0.35+0.25*b.y);
+        let underside = 0.59 - drop + 0.045*(c.x-0.4);
+        d = smoothstep(underside-0.05,underside+0.08,h)*(1.0-smoothstep(0.78+lobes,0.96+lobes,h));
+      }
+      case 6u: { d = band(h,0.36+lobes,0.17+0.22*cap+0.095*wave); }
+      case 7u: { // wall, tilted updraft and layered rotating shelf
+        let r = length(a.zw-vec2f(0.14*(h-0.5),0.0));
+        let arm = 0.06*sin(21.0*r+6.2831853*h)*a.z;
+        let wall = band(h,0.46,0.45)*(1.0-smoothstep(0.17,0.32,r+arm));
+        let shelf = band(h,0.79-0.29*r+arm+lobes,0.085+0.055*cap);
+        let crest = band(h,0.78+0.10*rise,0.14)*(1.0-smoothstep(0.10,0.34,r));
+        d = max(wall,max(crest,shelf*(1.0-smoothstep(0.46,0.70,r))));
+      }
+      default: { d = band(h,0.29+0.26*rise,0.24+0.26*rise+0.035*wave); }
+    }
+    column[k] = d;
+    sum += d;
+  }
+  var below = 0.0;
+  for (var k=0u; k<${FORM_LEVELS}u; k++) {
+    let d = column[k];
+    let above = max(0.0,sum-below-d);
+    let vis = 1.0/(1.0+0.24*vec2f(above,below));
+    textureStore(atlas,vec3u(id.xy,${FORM_Z}u+id.z*${FORM_LEVELS}u+k),vec4f(d,vis,sum/${FORM_LEVELS}.0));
+    below += d;
+  }
+}`;
+
+/** Depth including both guards, the giants, blue noise and the weather atlas (trace.wgsl NOISE_DZ). */
+export const NOISE_DEPTH = FORM_Z + FORM_COUNT * FORM_LEVELS;
 const BAKE = `
 fn pcg(v: u32) -> u32 {
   let s = v * 747796405u + 2891336453u;
@@ -132,6 +224,15 @@ export function bakeNoise3d(device: GPUDevice): GPUTexture {
     pass.draw(3);
     pass.end();
   }
+  const sculpt = device.createComputePipeline({
+    layout: "auto",
+    compute: { module: device.createShaderModule({ code: FORM_BAKE, label: "weather formations" }), entryPoint: "sculpt" },
+  });
+  const bake = enc.beginComputePass({ label: "weather formations" });
+  bake.setPipeline(sculpt);
+  bake.setBindGroup(0, device.createBindGroup({ layout: sculpt.getBindGroupLayout(0), entries: [{ binding: 0, resource: view }] }));
+  bake.dispatchWorkgroups(N / 8, N / 8, FORM_COUNT);
+  bake.end();
   device.queue.submit([enc.finish()]);
   void device.queue.onSubmittedWorkDone().then(() => bufs.forEach((b) => b.destroy()));
   void loadBlueNoise(device, tex);

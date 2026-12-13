@@ -982,7 +982,9 @@ sol sous un point.
   d'un ILS une vitesse verticale résiduelle de −0,29 m/s (les jambes le replacent sur le sol sans la corriger) l'empêchait toujours —
   l'avion glissait de 0,27 m/s freins serrés, la sortie refusée (e2e `parcours-debarquer`, PLAN-J6 J6-3).
 - **Vent** (`wind.ts`) : profil en loi de puissance, turbulence de Dryden et rafales, graine par vol ; actif si
-  `wind > 0` (défaut 1, 4 m/s) ou météo non « fair ».
+  `wind > 0` (défaut 1, 4 m/s) ou météo non « fair ». Dans Météo → Sur mesure, le cisaillement ajoute
+  progressivement la vitesse choisie entre le sol et 300 m, même par vent moyen nul. Mettre rafales ou turbulence
+  à zéro coupe la contribution correspondante dès le prochain calcul de vent.
 
 ### 2.3 L'ordre d'une image (`flyShip`, `controller/piloting.ts`)
 

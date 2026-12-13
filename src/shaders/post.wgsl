@@ -1078,10 +1078,6 @@ fn cloudLoad(t: texture_2d<f32>, q: vec2i) -> vec4f {
   if (!cloudFinite(a) || a.a <= 0.0) { return vec4f(0.0, 0.0, 0.0, max(select(0.0, a.a, cloudFinite(a)), 0.0)); }
   return a;
 }
-fn cloudPremul(q: vec2i) -> vec4f {
-  let a = cloudLoad(cloudCurA, q);
-  return vec4f(a.rgb * a.a, a.a);
-}
 @compute @workgroup_size(8, 8)
 fn cloudTemporal(@builtin(global_invocation_id) gid: vec3u) {
   let size = textureDimensions(cloudCurA);
@@ -1089,35 +1085,67 @@ fn cloudTemporal(@builtin(global_invocation_id) gid: vec3u) {
   let p = vec2i(gid.xy);
   // (Q5, VIPER C2 — CT.y the march amortised, CT.z this frame's checker: a texel in four marched; a texel not marched this
   // frame keeps its last march in the buffer, stale: it is rebuilt from the history, bounded by its marched neighbours)
-  let amort = CT.y > 0.5;
-  let skip = amort && (p.x & 1) + 2 * (p.y & 1) != i32(CT.z + 0.5);
-  let cur = select(cloudPremul(p), vec4f(0.0), skip);
-  var b = select(textureLoad(cloudCurB, p, 0), vec4f(-1.0), skip);
-  var bOut = b;
-  var out = cur;
-  var cMax = select(cloudLoad(cloudCurA, p).rgb, vec3f(0.0), skip);
-  // (no history to rebuild from — a texel not marched: its marched neighbours' mean, their distances)
-  var nMean = vec4f(0.0);
-  var nB = vec4f(-1.0);
-  var nCount = 0.0;
-  if (amort) {
-    for (var j = -1; j <= 1; j++) {
-      for (var i = -1; i <= 1; i++) {
-        let q = clamp(p + vec2i(i, j), vec2i(0), vec2i(textureDimensions(cloudCurA)) - 1);
-        if ((q.x & 1) + 2 * (q.y & 1) != i32(CT.z + 0.5)) { continue; }
-        nMean += cloudPremul(q);
-        nCount += 1.0;
-        if (nB.x < 0.0) { nB = textureLoad(cloudCurB, q, 0); }
+  let diagonal = CT.y > 1.5;
+  let amort = CT.y > 0.5 && !diagonal;
+  let odd = ((p.x ^ p.y ^ i32(CT.z+0.5)) & 1) != 0;
+  let skip = (diagonal && odd) || (amort && (p.x & 1) + 2 * (p.y & 1) != i32(CT.z + 0.5));
+  // The sparse lattice is spaced two texels apart. Never sample stale
+  // lanes, including at a clamped border or when reconstructing motion.
+  let phase = i32(CT.z + 0.5);
+  let parity = vec2i(phase & 1, phase >> 1);
+  let offset = (p & vec2i(1)) ^ parity;
+  let hiCur = vec2i(textureDimensions(cloudCurA)) - 1;
+  var cur = vec4f(0.0);
+  var b = vec4f(-1.0);
+  var cMax = vec3f(0.0);
+  // One gather supplies reconstruction, clipping bounds and variance.
+  // Never read a previous frame's raw lane. Only the nearest fresh
+  // neighbours participate in hole filling, the wider ring only in bounds.
+  let history = CT.x > 0.5 && TA.k.y > 0.5;
+  var lo = vec4f(1e30);
+  var up = vec4f(-1e30);
+  var m1 = vec4f(0.0);
+  var m2 = vec4f(0.0);
+  var nb = 0.0;
+  if (!history && !skip) {
+    let a = cloudLoad(cloudCurA,p);
+    cur = vec4f(a.rgb*a.a,a.a);
+    cMax = a.rgb;
+    b = textureLoad(cloudCurB,p,0);
+  } else {
+    let stride = select(1, 2, amort);
+    let begin = select(vec2i(-1), offset - vec2i(2), amort);
+    let radius = select(offset,vec2i(1),diagonal);
+    var count = 0.0;
+    var best = -1.0;
+    var depthAt = p;
+    for (var j = begin.y; j <= stride; j += stride) {
+      for (var i = begin.x; i <= stride; i += stride) {
+        let qq = p + vec2i(i,j);
+        if (any(qq < vec2i(0)) || any(qq > hiCur)) { continue; }
+        if (diagonal && ((qq.x ^ qq.y ^ phase) & 1) != 0) { continue; }
+        let a = cloudLoad(cloudCurA,qq);
+        let q = vec4f(a.rgb*a.a,a.a);
+        lo = min(lo,q);
+        up = max(up,q);
+        m1 += q;
+        m2 += q*q;
+        nb += 1.0;
+        let fill = select(i==0 && j==0, abs(i)<=radius.x && abs(j)<=radius.y, skip);
+        if (fill || a.a > 0.25) { cMax = max(cMax,a.rgb); }
+        if (fill) {
+          cur += q;
+          count += 1.0;
+          if (a.a > best) { best = a.a; depthAt = qq; }
+        }
       }
     }
-    nMean /= max(nCount, 1.0);
-    if (skip) {
-      out = nMean;
-      b = nB;
-      bOut = nB;
-    }
+    cur /= max(count,1.0);
+    if (count > 0.0) { b = textureLoad(cloudCurB,depthAt,0); }
   }
-  if (CT.x > 0.5 && TA.k.y > 0.5) {
+  var out = cur;
+  var bOut = b;
+  if (history && nb > 0.0) {
     // (the cloud's distance [M], else far: the sky's turn alone)
     let depth = select(1e9, b.z, b.z > 0.0 && cur.a > 0.0);
     let uv = prevUv(reprojDir(pixelDir(vec2f(gid.xy) + 0.5, size), depth));
@@ -1144,48 +1172,40 @@ fn cloudTemporal(@builtin(global_invocation_id) gid: vec3u) {
           hw += wl;
         }
       }
-      var lo = cur;
-      var up = cur;
-      var m1 = vec4f(0.0);
-      var m2 = vec4f(0.0);
-      // (amortised: the box of the texels marched this frame alone — the others' buffer is stale)
-      var nb = 0.0;
-      if (skip) {
-        lo = vec4f(1e30);
-        up = vec4f(-1e30);
-      }
-      // (a texel not marched: its box from the 5 × 5 — four to nine marched texels; the 3 × 3 holds one to four, a single noisy
-      // sample at worst, the history pinned to it: the high veils stippled)
-      let rr = select(1, 2, skip);
-      for (var j = -rr; j <= rr; j++) {
-        for (var i = -rr; i <= rr; i++) {
-          let qq = clamp(p + vec2i(i, j), vec2i(0), hi);
-          if (amort && (qq.x & 1) + 2 * (qq.y & 1) != i32(CT.z + 0.5)) { continue; }
-          let a = cloudLoad(cloudCurA, qq);
-          let q = vec4f(a.rgb * a.a, a.a);
-          lo = min(lo, q);
-          up = max(up, q);
-          m1 += q;
-          m2 += q * q;
-          nb += 1.0;
-          if (a.a > 0.25) { cMax = max(cMax, a.rgb); }
-        }
-      }
       // (the bounds the 3 × 3's spread — its mean ± 1.25 σ — inside its extremes: a far storm's march is sparse spikes, a
       // tower's core met by one jittered sample in a few frames; min–max let the history hold every spike and grow it in
       // blocks — white squares —, as the image's own history rejects them)
       let mu = m1 / max(nb, 1.0);
       let sg = sqrt(max(m2 / max(nb, 1.0) - mu * mu, vec4f(0.0)));
       // (amortised, the box of the fewer marched texels widened a little — two σ —: a texel's history not cut to one neighbour)
-      let ks = select(1.25, 2.0, amort);
+      let ks = select(1.25, 1.65, amort);
       let hc = clamp(hist, max(lo, mu - ks * sg), min(up, mu + ks * sg));
       // (a marched texel's new march weighed a little more when a texel is marched one frame in four — 0.35 left the veils noisy)
-      out = select(mix(hc, cur, select(0.15, CT.w, amort)), hc, skip);
+      // For a diagonal hole blend a little of the current cross into
+      // history. Newly uncovered sky must not borrow a dense old cloud.
+      // An isolated stochastic hit is not a disocclusion. React quickly
+      // only if the fresh neighbourhood confirms the coverage change.
+      let delta = cur.a-hist.a;
+      let agreement = (mu.a-hist.a)*sign(delta);
+      let changed = smoothstep(0.14,0.65,abs(delta))*smoothstep(0.12,0.48,agreement);
+      let fresh = select(select(select(0.15, CT.w, amort), 0.0, skip),
+        mix(select(0.16,0.06,skip),0.72,changed),diagonal);
+      // Suppress isolated bright hits only inside a continuous cloud.
+      // Keep coverage, the silhouette and disocclusions at native precision.
+      let interior = select(0.0, 0.66*smoothstep(0.72,0.96,lo.a), amort || diagonal);
+      let freshRgb = mix(cur.rgb, min(cur.rgb,mu.rgb + sg.rgb), interior);
+      // A single jittered hit can fill an entire low-sample interval.
+      // Share premultiplied light and opacity together within the current
+      // footprint. Back off at silhouettes and at disocclusions.
+      let support = (1.0-smoothstep(0.10,0.42,sg.a)) * (1.0-changed);
+      let spatial = select(0.0, select(0.35,0.54,amort)*support, diagonal || amort);
+      let sampleNow = mix(vec4f(freshRgb,cur.a),mu,spatial);
+      out = mix(hc, sampleNow, fresh);
       // (the cloud's distance and depth averaged as its light is — each frame's texel meets the near base of a storm or, through a
       // gap, a far tower's sunlit side: their light averaged with the near one's distance, the far light composited as if near,
       // through little air — white squares; the reference's average is of the two seen through their own air)
-      let wH = 0.85 * dot(hc.rgb, vec3f(0.2126, 0.7152, 0.0722));
-      let wC = 0.15 * dot(cur.rgb, vec3f(0.2126, 0.7152, 0.0722));
+      let wH = (1.0 - fresh) * dot(hc.rgb, vec3f(0.2126, 0.7152, 0.0722));
+      let wC = fresh * dot(sampleNow.rgb, vec3f(0.2126, 0.7152, 0.0722));
       if (hw > 0.0 && wH > 0.0) {
         let hzm = hz / hw;
         let curOk = !skip && b.x > 0.0 && b.z > 0.0 && wC > 0.0;

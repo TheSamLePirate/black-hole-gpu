@@ -2,9 +2,28 @@ import { type DroneTuning, TUNING_DEFAULTS, TUNING_NUMBER_KEYS } from "./drone/t
 import type { IssCameraId } from "./system/iss-cameras";
 import { LANDSCAPES, landscapeFov, photoUtc, viewHeading } from "./system/landscapes";
 import type { BodyView } from "./system/our-side";
-import type { WeatherPreset } from "./weather";
+import { WEATHER_DIALS, type WeatherPreset } from "./weather";
 import { M_SECONDS } from "./units";
 import type { FormationId, Spacing } from "./game/formations";
+
+// Shared order with the weather volume atlas. Zero delegates to the layer's meteorology.
+export const CLOUD_FORMS = [
+  "auto",
+  "cumulus",
+  "cumulonimbus",
+  "cirrus",
+  "lenticular",
+  "mammatus",
+  "stratocumulus",
+  "supercell",
+  "sea",
+] as const;
+export const CLOUD_DETAILS = ["performance", "balanced", "ultra", "cinematic"] as const;
+export function cloudStyle(s: Pick<Settings, "cloudForm" | "cloudDetail">) {
+  const form = CLOUD_FORMS.indexOf(s.cloudForm);
+  const detail = CLOUD_DETAILS.indexOf(s.cloudDetail);
+  return { form: Math.max(0, form), detail: detail < 0 ? 1 : detail };
+}
 
 export type Motion = "static" | "orbit" | "infall" | "forward" | "geodesic" | "comoving" | "barycentric";
 /** The camera's placement (controls.ts): around the target, following it, free (carried by the nearest
@@ -322,6 +341,8 @@ export interface Settings extends DroneTuning {
   purkinje: number; // the night's Purkinje shift (the eye's rods: dark scenes bluer, greyer; 0 none … 1)
   motionBlur: number; // the camera's motion blur in the realtime view (Q6 I6 A4): its exposure, as a share of a 30-image-a-second frame — 0.5: 1/60 s, a film camera's 180° shutter, at any frame rate; 0 none (the default: decision 38 (3)) … 1
   farFieldLut: boolean; // rays that stay far from the hole read a traced LUT between clean samples
+  cloudForm: (typeof CLOUD_FORMS)[number];
+  cloudDetail: (typeof CLOUD_DETAILS)[number];
   volumetricClouds: boolean; // the Earth's clouds near: a marched volume (else a textured shell)
   earthClouds: number; // the Earth's cloud cover drawn (0: a clear sky everywhere, 1: its map's)
   auroraLive: boolean; // the real space weather's Kp (NOAA SWPC) while the scene is within 3 h of now — the setting's otherwise (AM1)
@@ -535,6 +556,32 @@ export interface Settings extends DroneTuning {
   spaceConsumables: boolean; // a spacecraft's electricity, oxygen and scrubbers counted
   gyroscopes: boolean; // near the hole, the ship's axes carried as gyroscopes (Fermi–Walker: gyro.ts), else fixed on the distant stars
   wind: 0 | 1 | 2 | 3; // the wind and its turbulence: calm, light, moderate, strong (wind.ts) — the fair weather's
+  sunShafts: number;
+  wxSpeed: number;
+  wxFrom: number;
+  wxGust: number;
+  wxShear: number;
+  wxTurbulence: number;
+  wxVisibility: number;
+  wxFogTop: number;
+  wxRain: number;
+  wxLightning: number;
+  wxDust: number;
+  wxTemperature: number;
+  wxDew: number;
+  wxPressure: number;
+  wx1Base: number;
+  wx1Depth: number;
+  wx1Cover: number;
+  wx1Density: number;
+  wx2Base: number;
+  wx2Depth: number;
+  wx2Cover: number;
+  wx2Density: number;
+  wx3Base: number;
+  wx3Depth: number;
+  wx3Cover: number;
+  wx3Density: number;
   weather: WeatherPreset; // the weather flown through (weather.ts): a preset, a draw, the airfields' real one
   ballistic: number; // ballistic coefficient m/(C_D A): how hard the air brakes the ship [kg/m²]
   damage: boolean; // the air's heat and loads can destroy the craft (off: alarms only)
@@ -756,6 +803,8 @@ export function defaultSettings(): Settings {
     purkinje: 0.6,
     motionBlur: 0,
     farFieldLut: true,
+    cloudForm: "auto",
+    cloudDetail: "balanced",
     volumetricClouds: true,
     earthClouds: 1,
     aurora: 0,
@@ -956,6 +1005,32 @@ export function defaultSettings(): Settings {
     spaceConsumables: true,
     gyroscopes: true,
     wind: 1,
+    sunShafts: 100,
+    wxSpeed: WEATHER_DIALS.wxSpeed.initial,
+    wxFrom: WEATHER_DIALS.wxFrom.initial,
+    wxGust: WEATHER_DIALS.wxGust.initial,
+    wxShear: WEATHER_DIALS.wxShear.initial,
+    wxTurbulence: WEATHER_DIALS.wxTurbulence.initial,
+    wxVisibility: WEATHER_DIALS.wxVisibility.initial,
+    wxFogTop: WEATHER_DIALS.wxFogTop.initial,
+    wxRain: WEATHER_DIALS.wxRain.initial,
+    wxLightning: WEATHER_DIALS.wxLightning.initial,
+    wxDust: WEATHER_DIALS.wxDust.initial,
+    wxTemperature: WEATHER_DIALS.wxTemperature.initial,
+    wxDew: WEATHER_DIALS.wxDew.initial,
+    wxPressure: WEATHER_DIALS.wxPressure.initial,
+    wx1Base: WEATHER_DIALS.wx1Base.initial,
+    wx1Depth: WEATHER_DIALS.wx1Depth.initial,
+    wx1Cover: WEATHER_DIALS.wx1Cover.initial,
+    wx1Density: WEATHER_DIALS.wx1Density.initial,
+    wx2Base: WEATHER_DIALS.wx2Base.initial,
+    wx2Depth: WEATHER_DIALS.wx2Depth.initial,
+    wx2Cover: WEATHER_DIALS.wx2Cover.initial,
+    wx2Density: WEATHER_DIALS.wx2Density.initial,
+    wx3Base: WEATHER_DIALS.wx3Base.initial,
+    wx3Depth: WEATHER_DIALS.wx3Depth.initial,
+    wx3Cover: WEATHER_DIALS.wx3Cover.initial,
+    wx3Density: WEATHER_DIALS.wx3Density.initial,
     weather: "fair",
     ballistic: 900,
     damage: true,
@@ -2211,6 +2286,8 @@ export const SETTING_KIND: Record<keyof Settings, SettingKind> = {
   purkinje: "pref",
   motionBlur: "pref",
   farFieldLut: "pref",
+  cloudForm: "scene",
+  cloudDetail: "pref",
   volumetricClouds: "pref",
   earthClouds: "scene",
   aurora: "scene",
@@ -2410,6 +2487,32 @@ export const SETTING_KIND: Record<keyof Settings, SettingKind> = {
   spaceConsumables: "pref",
   gyroscopes: "pref",
   wind: "pref",
+  sunShafts: "pref",
+  wxSpeed: "carried",
+  wxFrom: "carried",
+  wxGust: "carried",
+  wxShear: "carried",
+  wxTurbulence: "carried",
+  wxVisibility: "carried",
+  wxFogTop: "carried",
+  wxRain: "carried",
+  wxLightning: "carried",
+  wxDust: "carried",
+  wxTemperature: "carried",
+  wxDew: "carried",
+  wxPressure: "carried",
+  wx1Base: "carried",
+  wx1Depth: "carried",
+  wx1Cover: "carried",
+  wx1Density: "carried",
+  wx2Base: "carried",
+  wx2Depth: "carried",
+  wx2Cover: "carried",
+  wx2Density: "carried",
+  wx3Base: "carried",
+  wx3Depth: "carried",
+  wx3Cover: "carried",
+  wx3Density: "carried",
   weather: "carried",
   ballistic: "carried",
   damage: "carried",

@@ -9,7 +9,7 @@
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { defaultSettings, QUALITY, SETTING_KIND, type SettingKind, type Settings } from "../../settings";
-import { GROUP_SWITCH, SCHEMA, SCHEMA_BY_KEY, type ControlDef } from "../../ui/schema";
+import { GROUP_SWITCH, SCHEMA, SCHEMA_BY_KEY, WEATHER_CONTROLS, type ControlDef } from "../../ui/schema";
 import { LAB_ONLY, PLAYER_MENU, playerKeys } from "../../ui/settings/menu";
 
 export type SettingDestination = "player-settings" | "lab" | "dedicated-ui" | "internal-state";
@@ -37,7 +37,6 @@ export const DEDICATED_UI_SETTINGS: DedicatedUiEntry[] = [
     file: "src/ui/settings/menu.ts",
     note: "Top preset selector in Graphics tab",
   },
-  { key: "weather", surface: "Weather Panel", file: "src/ui/weatherpanel.ts", note: "Dedicated weather preset & real-METAR panel" },
   { key: "voyageBy", surface: "Camera Panel (Voyage tab)", file: "src/ui/camerapanel.ts", note: "Voyage parameter mode selector" },
   { key: "voyageBeta", surface: "Camera Panel (Voyage tab)", file: "src/ui/camerapanel.ts", note: "Voyage peak speed [c]" },
   { key: "voyageSeconds", surface: "Camera Panel (Voyage tab)", file: "src/ui/camerapanel.ts", note: "Voyage duration [s]" },
@@ -153,6 +152,21 @@ export function verifySettingsGraph(input: VerifySettingsInput = {}): SettingsVe
   const dedicatedMap = new Map<string, DedicatedUiEntry>(dedicated.map((d) => [d.key, d]));
   const internalMap = new Map<string, InternalStateEntry>(internal.map((i) => [i.key, i]));
 
+  const weatherKeys = new Set<string>();
+  for (const key of Object.values(WEATHER_CONTROLS).flat()) {
+    const control = schemaByKey.get(key);
+    if (!control || control.type === "color" || weatherKeys.has(key)) {
+      violations.push({
+        id: `set5-weather:${key}`,
+        invariant: "SET-5:DEDICATED-UI-GROUNDING",
+        severity: "error",
+        key,
+        message: "Weather panel requires one supported schema control per setting",
+      });
+    }
+    weatherKeys.add(key);
+  }
+
   // ---- SET-1: Exhaustive UI coverage & classification
   const counts: Record<SettingDestination, number> = {
     "player-settings": 0,
@@ -212,7 +226,7 @@ export function verifySettingsGraph(input: VerifySettingsInput = {}): SettingsVe
       key: k,
       kind: kind ?? "scene",
       destination,
-      surface,
+      surface: weatherKeys.has(k) ? `${surface} / Weather Panel` : surface,
       inSchema,
       inPlayerSettings: inPlayer,
       inGroupSwitch: inGroup,

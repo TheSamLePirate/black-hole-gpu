@@ -1,0 +1,370 @@
+{
+  "hashes": [
+    1612452993,
+    -1089825509,
+    -1700971101,
+    988950341,
+    1068739295,
+    373958192,
+    -1085824971,
+    -1442289962
+  ],
+  "towers-auto-balanced-0": {
+    "clouds": 8.130936373,
+    "history": 0.17995197000000002,
+    "shadow": 0.463755754,
+    "light": 0.19399859000000003,
+    "autoEV": 16.5038194639058,
+    "gpu": 104.06257799999999,
+    "gpuErrors": 0,
+    "form": "auto",
+    "detail": "balanced",
+    "size": {
+      "width": 1280,
+      "height": 800
+    },
+    "amortized": false,
+    "mount": "cockpit"
+  },
+  "towers-auto-performance-1": {
+    "clouds": 2.7881546715,
+    "history": 0.1658581442,
+    "shadow": 0.39534943460000005,
+    "light": 0.22218716420000004,
+    "autoEV": 16.5038194639058,
+    "gpu": 91.200572,
+    "gpuErrors": 0,
+    "form": "auto",
+    "detail": "performance",
+    "size": {
+      "width": 1280,
+      "height": 800
+    },
+    "amortized": true,
+    "mount": "cockpit"
+  },
+  "towers-auto-balanced-2": {
+    "clouds": 7.698208044000001,
+    "history": 0.13145685099999999,
+    "shadow": 0.6770684770000002,
+    "light": 0.21344630600000003,
+    "autoEV": 16.5038194639058,
+    "gpu": 109.17917099999997,
+    "gpuErrors": 0,
+    "form": "auto",
+    "detail": "balanced",
+    "size": {
+      "width": 1280,
+      "height": 800
+    },
+    "amortized": false,
+    "mount": "cockpit"
+  },
+  "towers-auto-ultra-3": {
+    "clouds": 12.091036595,
+    "history": 0.13507272699999998,
+    "shadow": 0.8699899630000001,
+    "light": 0.23697927500000002,
+    "autoEV": 16.5038194639058,
+    "gpu": 127.86734100000002,
+    "gpuErrors": 0,
+    "form": "auto",
+    "detail": "ultra",
+    "size": {
+      "width": 1280,
+      "height": 800
+    },
+    "amortized": false,
+    "mount": "cockpit"
+  },
+  "towers-auto-cinematic-4": {
+    "clouds": 20.195202857000005,
+    "history": 0.13224894400000003,
+    "shadow": 0.8854532780000001,
+    "light": 0.21472001100000002,
+    "autoEV": 16.5038194639058,
+    "gpu": 148.349447,
+    "gpuErrors": 0,
+    "form": "auto",
+    "detail": "cinematic",
+    "size": {
+      "width": 1280,
+      "height": 800
+    },
+    "amortized": false,
+    "mount": "cockpit"
+  },
+  "deck-auto-balanced-0": {
+    "clouds": 3.2629390027999996,
+    "history": 0.1295577788,
+    "shadow": 0.40868906779999997,
+    "light": 0.1461448274,
+    "autoEV": 14.518016031057964,
+    "gpu": 107.73052200000001,
+    "gpuErrors": 0,
+    "form": "auto",
+    "detail": "balanced",
+    "size": {
+      "width": 1280,
+      "height": 800
+    },
+    "amortized": false,
+    "mount": "cockpit"
+  },
+  "deck-cumulus-balanced-1": {
+    "clouds": 3.76369684,
+    "history": 0.124348654,
+    "shadow": 0.37232114600000005,
+    "light": 0.11343351500000001,
+    "autoEV": 14.476783079148566,
+    "gpu": 106.833415,
+    "gpuErrors": 0,
+    "form": "cumulus",
+    "detail": "balanced",
+    "size": {
+      "width": 1280,
+      "height": 800
+    },
+    "amortized": false,
+    "mount": "cockpit"
+  },
+  "deck-cumulonimbus-balanced-2": {
+    "clouds": 1.7953275538000002,
+    "history": 0.1700404319,
+    "shadow": 0.26890977920000003,
+    "light": 0.052066978600000015,
+    "autoEV": 14.16681706792363,
+    "gpu": 103.303794,
+    "gpuErrors": 0,
+    "form": "cumulonimbus",
+    "detail": "balanced",
+    "size": {
+      "width": 1280,
+      "height": 800
+    },
+    "amortized": false,
+    "mount": "cockpit"
+  },
+  "deck-cirrus-balanced-3": {
+    "clouds": 3.3903576431999998,
+    "history": 0.12397199930000001,
+    "shadow": 0.41019035980000007,
+    "light": 0.13922278250000003,
+    "autoEV": 14.457142018091679,
+    "gpu": 107.34124,
+    "gpuErrors": 0,
+    "form": "cirrus",
+    "detail": "balanced",
+    "size": {
+      "width": 1280,
+      "height": 800
+    },
+    "amortized": false,
+    "mount": "cockpit"
+  },
+  "deck-lenticular-balanced-4": {
+    "clouds": 3.6122688725,
+    "history": 0.12697690770000003,
+    "shadow": 0.42451260139999997,
+    "light": 0.13786135670000005,
+    "autoEV": 14.474948868246546,
+    "gpu": 111.895873,
+    "gpuErrors": 0,
+    "form": "lenticular",
+    "detail": "balanced",
+    "size": {
+      "width": 1280,
+      "height": 800
+    },
+    "amortized": false,
+    "mount": "cockpit"
+  },
+  "deck-mammatus-balanced-5": {
+    "clouds": 3.7762529359000006,
+    "history": 0.1539230453,
+    "shadow": 0.4105479512,
+    "light": 0.1287902181,
+    "autoEV": 14.19245469531141,
+    "gpu": 111.95079400000002,
+    "gpuErrors": 0,
+    "form": "mammatus",
+    "detail": "balanced",
+    "size": {
+      "width": 1280,
+      "height": 800
+    },
+    "amortized": false,
+    "mount": "cockpit"
+  },
+  "deck-stratocumulus-balanced-6": {
+    "clouds": 3.6269303415,
+    "history": 0.13486251700000004,
+    "shadow": 0.40988847300000003,
+    "light": 0.1387086295,
+    "autoEV": 14.346606257599126,
+    "gpu": 115.37690600000002,
+    "gpuErrors": 0,
+    "form": "stratocumulus",
+    "detail": "balanced",
+    "size": {
+      "width": 1280,
+      "height": 800
+    },
+    "amortized": false,
+    "mount": "cockpit"
+  },
+  "deck-supercell-balanced-7": {
+    "clouds": 1.9255953238000003,
+    "history": 0.13193343030000002,
+    "shadow": 0.24532495130000004,
+    "light": 0.06846669050000001,
+    "autoEV": 14.470116048694187,
+    "gpu": 108.09043300000002,
+    "gpuErrors": 0,
+    "form": "supercell",
+    "detail": "balanced",
+    "size": {
+      "width": 1280,
+      "height": 800
+    },
+    "amortized": false,
+    "mount": "cockpit"
+  },
+  "deck-sea-balanced-8": {
+    "clouds": 3.7734359325,
+    "history": 0.12725770520000004,
+    "shadow": 0.40314518900000007,
+    "light": 0.1255371654,
+    "autoEV": 14.475329377622769,
+    "gpu": 112.29474499999998,
+    "gpuErrors": 0,
+    "form": "sea",
+    "detail": "balanced",
+    "size": {
+      "width": 1280,
+      "height": 800
+    },
+    "amortized": false,
+    "mount": "cockpit"
+  },
+  "inside-auto-balanced-0": {
+    "clouds": 5.674204821000001,
+    "history": 0.12859272,
+    "shadow": 0.3813646460000001,
+    "light": 0.11071777099999999,
+    "autoEV": 14.437122702839787,
+    "gpu": 160.88533800000002,
+    "gpuErrors": 0,
+    "form": "auto",
+    "detail": "balanced",
+    "size": {
+      "width": 1280,
+      "height": 800
+    },
+    "amortized": false,
+    "mount": "cockpit"
+  },
+  "inside-auto-performance-1": {
+    "clouds": 1.3660538935000002,
+    "history": 0.19189483880000002,
+    "shadow": 0.29852524709999995,
+    "light": 0.1167132293,
+    "autoEV": 14.450772085521557,
+    "gpu": 137.545067,
+    "gpuErrors": 0,
+    "form": "auto",
+    "detail": "performance",
+    "size": {
+      "width": 1280,
+      "height": 800
+    },
+    "amortized": true,
+    "mount": "cockpit"
+  },
+  "inside-auto-balanced-2": {
+    "clouds": 5.2451154529999995,
+    "history": 0.140190318,
+    "shadow": 0.3642151800000001,
+    "light": 0.116043589,
+    "autoEV": 14.438815163163035,
+    "gpu": 91.31501800000005,
+    "gpuErrors": 0,
+    "form": "auto",
+    "detail": "balanced",
+    "size": {
+      "width": 1280,
+      "height": 800
+    },
+    "amortized": false,
+    "mount": "cockpit"
+  },
+  "inside-auto-ultra-3": {
+    "clouds": 9.986253826000002,
+    "history": 0.13382849999999996,
+    "shadow": 1.265633307,
+    "light": 0.12449981599999999,
+    "autoEV": 14.361141907607879,
+    "gpu": 181.44448,
+    "gpuErrors": 0,
+    "form": "auto",
+    "detail": "ultra",
+    "size": {
+      "width": 1280,
+      "height": 800
+    },
+    "amortized": false,
+    "mount": "cockpit"
+  },
+  "inside-auto-cinematic-4": {
+    "clouds": 11.836340917000001,
+    "history": 0.13023741100000003,
+    "shadow": 0.837622103,
+    "light": 0.10616995000000001,
+    "autoEV": 14.36009810435936,
+    "gpu": 193.0311769999999,
+    "gpuErrors": 0,
+    "form": "auto",
+    "detail": "cinematic",
+    "size": {
+      "width": 1280,
+      "height": 800
+    },
+    "amortized": false,
+    "mount": "cockpit"
+  },
+  "pan-hold": {
+    "fast": 0,
+    "reused": 32,
+    "unsafe": 0,
+    "errors": 0
+  },
+  "pan-turn": {
+    "fast": 32,
+    "reused": 0,
+    "unsafe": 0,
+    "errors": 0
+  },
+  "pan-rest": {
+    "fast": 0,
+    "reused": 32,
+    "unsafe": 0,
+    "errors": 0
+  },
+  "dusk-auto-balanced-0": {
+    "clouds": 5.951321331900001,
+    "history": 0.1296468174,
+    "shadow": 0.6249280272,
+    "light": 0.2563486050000001,
+    "autoEV": 14.803783071850072,
+    "gpu": 92.934084,
+    "gpuErrors": 0,
+    "form": "auto",
+    "detail": "balanced",
+    "size": {
+      "width": 1280,
+      "height": 800
+    },
+    "amortized": false,
+    "mount": "cockpit"
+  }
+}

@@ -8797,10 +8797,10 @@ async function main() {
     place: () => camera.weatherPlace(),
     real: () => camera.weatherReal,
     realInfo: () => realWeather.last.info,
-    changed: () => {
-      metarTick();
-      touch();
-      scheduleUrlSave();
+    changed: (keys) => {
+      if (keys.includes("weather")) metarTick();
+      onSettingsChange(keys);
+      panel.refresh();
     },
   });
   flightHud.onWeather = () => weatherPanel.open();

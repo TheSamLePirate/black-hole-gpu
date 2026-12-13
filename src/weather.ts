@@ -11,10 +11,22 @@
 import type { ModelFacts } from "./openmeteo";
 import { WIND_10M, windFrom, type WindLevel } from "./wind";
 
-export type WeatherPreset = "fair" | "cloudy" | "overcast" | "fog" | "rain" | "storm" | "windy" | "dust" | "random" | "real";
+export type WeatherPreset = "fair" | "cloudy" | "overcast" | "fog" | "rain" | "storm" | "windy" | "dust" | "random" | "real" | "custom";
 
 /** The presets in the order the panel shows them. */
-export const WEATHER_PRESETS: WeatherPreset[] = ["fair", "cloudy", "overcast", "fog", "rain", "storm", "windy", "dust", "random", "real"];
+export const WEATHER_PRESETS: WeatherPreset[] = [
+  "fair",
+  "cloudy",
+  "overcast",
+  "fog",
+  "rain",
+  "storm",
+  "windy",
+  "dust",
+  "random",
+  "real",
+  "custom",
+];
 
 export interface CloudLayer {
   /** its base and its top above the ground [m] */
@@ -24,9 +36,12 @@ export interface CloudLayer {
   cover: number;
   /** (Q5 C5) the model's class it comes from — 0 low, 1 middle, 2 high —: its cover read on the weather grid about the camera */
   cls?: number;
+  density?: number; // optical thickness multiplier in the manual forecast
 }
 
 export interface WindSpec {
+  /** The manual intensity also controls surface turbulence, independent of mean wind. */
+  manual?: boolean;
   /** the mean wind at 10 m [m/s] */
   u10: number;
   /** where it blows from [° from north, clockwise], or null: turning slowly with the place and the day */
@@ -43,7 +58,7 @@ export interface WeatherState {
   /** where it comes from: a preset, a draw, an airfield's report */
   source: "preset" | "random" | "metar" | "model";
   /** the preset it is (or the one drawn) */
-  kind: Exclude<WeatherPreset, "random" | "real">;
+  kind: Exclude<WeatherPreset, "random" | "real" | "custom">;
   wind: WindSpec;
   /** how far one sees near the ground [m] */
   visibility: number;
@@ -53,6 +68,7 @@ export interface WeatherState {
   layers: CloudLayer[];
   /** the rain (0 none … 1 heavy) */
   rain: number;
+  lightning?: number;
   /** a dust storm (0 … 1: Mars) */
   dust: number;
   /** the report it was read from (METAR), raw — or the model's hour, summed up */
@@ -70,8 +86,100 @@ export function fairWind(level: WindLevel): WindSpec {
 
 type Fixed = Exclude<WeatherPreset, "random" | "real">;
 
+/** One contract for the flight, weather instruments, Lab and TARS. Heights are metres above ground. */
+export const WEATHER_DIALS = {
+  wxSpeed: { label: "Wind at 10 m", min: 0, max: 35, step: 0.5, initial: 6, unit: "m/s" },
+  wxFrom: { label: "Wind from", min: 0, max: 359, step: 1, initial: 270, unit: "°" },
+  wxGust: { label: "Extra gust speed", min: 0, max: 25, step: 0.5, initial: 3, unit: "m/s" },
+  wxShear: { label: "Low-level wind shear", min: 0, max: 20, step: 0.5, initial: 1, unit: "m/s" },
+  wxTurbulence: { label: "Turbulence level", min: 0, max: 3, step: 1, initial: 1, unit: "" },
+  wxVisibility: { label: "Surface visibility", min: 50, max: 50000, step: 50, initial: 18000, unit: "m" },
+  wxFogTop: { label: "Fog depth", min: 0, max: 2500, step: 10, initial: 0, unit: "m" },
+  wxRain: { label: "Precipitation intensity", min: 0, max: 100, step: 1, initial: 0, unit: "%" },
+  wxLightning: { label: "Lightning activity", min: 0, max: 100, step: 5, initial: 0, unit: "%" },
+  wxDust: { label: "Martian dust", min: 0, max: 100, step: 5, initial: 0, unit: "%" },
+  wxTemperature: { label: "Surface temperature", min: -60, max: 50, step: 1, initial: 18, unit: "°C" },
+  wxDew: { label: "Dew point", min: -70, max: 50, step: 1, initial: 10, unit: "°C" },
+  wxPressure: { label: "Sea-level pressure", min: 900, max: 1080, step: 1, initial: 1013, unit: "hPa" },
+  wx1Base: { label: "Layer 1 base", min: 0, max: 15000, step: 50, initial: 1100, unit: "m" },
+  wx1Depth: { label: "Layer 1 thickness", min: 50, max: 12000, step: 50, initial: 2000, unit: "m" },
+  wx1Cover: { label: "Layer 1 coverage", min: 0, max: 100, step: 1, initial: 60, unit: "%" },
+  wx1Density: { label: "Layer 1 optical density", min: 5, max: 200, step: 5, initial: 100, unit: "%" },
+  wx2Base: { label: "Layer 2 base", min: 0, max: 15000, step: 50, initial: 4200, unit: "m" },
+  wx2Depth: { label: "Layer 2 thickness", min: 50, max: 12000, step: 50, initial: 1100, unit: "m" },
+  wx2Cover: { label: "Layer 2 coverage", min: 0, max: 100, step: 1, initial: 20, unit: "%" },
+  wx2Density: { label: "Layer 2 optical density", min: 5, max: 200, step: 5, initial: 100, unit: "%" },
+  wx3Base: { label: "Layer 3 base", min: 0, max: 15000, step: 50, initial: 9000, unit: "m" },
+  wx3Depth: { label: "Layer 3 thickness", min: 50, max: 12000, step: 50, initial: 700, unit: "m" },
+  wx3Cover: { label: "Layer 3 coverage", min: 0, max: 100, step: 1, initial: 0, unit: "%" },
+  wx3Density: { label: "Layer 3 optical density", min: 5, max: 200, step: 5, initial: 100, unit: "%" },
+} as const;
+export type WeatherDial = keyof typeof WEATHER_DIALS;
+export const WEATHER_DIAL_KEYS = Object.keys(WEATHER_DIALS) as WeatherDial[];
+type ManualWeather = Partial<Record<WeatherDial, number>>;
+
+export function manualWeather(s: ManualWeather, mars = false): WeatherState {
+  function value(key: WeatherDial): number {
+    const d = WEATHER_DIALS[key];
+    const v = s[key];
+    return v === undefined || !Number.isFinite(v) ? d.initial : Math.max(d.min, Math.min(d.max, v));
+  }
+  const layers: CloudLayer[] = [];
+  for (const i of [1, 2, 3] as const) {
+    const cover = value(`wx${i}Cover`) / 100;
+    if (cover === 0) continue;
+    const base = value(`wx${i}Base`);
+    layers.push({ base, top: Math.min(16000, base + value(`wx${i}Depth`)), cover, density: value(`wx${i}Density`) / 100 });
+  }
+  layers.sort((a, b) => a.base - b.base);
+  // Trim overlaps at the upper base. When bases coincide keep the stronger cover.
+  for (let i = layers.length - 2; i >= 0; i--) {
+    const a = layers[i]!,
+      b = layers[i + 1]!;
+    if (b.base - a.base < 50) {
+      b.base = a.base;
+      b.top = Math.max(a.top, b.top);
+      if (a.cover > b.cover) {
+        b.cover = a.cover;
+        b.density = a.density;
+      }
+      layers.splice(i, 1);
+    }
+  }
+  // Clip after merging so a lower coincident pair cannot grow back into the next deck.
+  for (let i = 1; i < layers.length; i++) {
+    const lower = layers[i - 1]!;
+    lower.top = Math.min(lower.top, layers[i]!.base);
+  }
+  const rain = mars ? 0 : value("wxRain") / 100;
+  const dust = mars ? value("wxDust") / 100 : 0;
+  const lightning = mars || !layers.length ? 0 : value("wxLightning") / 100;
+  const fogTop = value("wxFogTop");
+  const T = value("wxTemperature");
+  return {
+    source: "preset",
+    kind: dust ? "dust" : lightning ? "storm" : rain ? "rain" : fogTop ? "fog" : layers.length ? "cloudy" : "fair",
+    wind: {
+      manual: true,
+      u10: value("wxSpeed"),
+      from: value("wxFrom"),
+      gust: value("wxGust"),
+      shear: value("wxShear"),
+      turb: Math.round(value("wxTurbulence")) as WindLevel,
+    },
+    visibility: value("wxVisibility"),
+    fogTop,
+    layers,
+    rain,
+    dust,
+    lightning,
+    air: mars ? undefined : { T, Td: Math.min(T, value("wxDew")), qnh: value("wxPressure") },
+  };
+}
+
 /** Each preset's weather (the fair one's wind: the player's setting). */
 export function presetWeather(kind: Fixed, windLevel: WindLevel): WeatherState {
+  if (kind === "custom") return manualWeather({});
   const base = { source: "preset" as const, kind, rain: 0, dust: 0, fogTop: 0 };
   switch (kind) {
     case "fair":
@@ -272,7 +380,7 @@ export function blendWeather(a: WeatherState, b: WeatherState, k: number): Weath
 /** The weather here as the flight and the image read it: weatherAt, the real weather's arrival faded in (above). `nowS`: one clock
  *  for both readers [s] (the flight's: frameclock.ts frameNow() / 1000 — AR-08). */
 export function weatherHere(
-  s: { weather: WeatherPreset; wind: WindLevel },
+  s: { weather: WeatherPreset; wind: WindLevel } & ManualWeather,
   place: { body: string; lat: number; lon: number },
   days: number,
   real: WeatherState | null,
@@ -297,11 +405,12 @@ export function weatherHere(
 }
 
 export function weatherAt(
-  s: { weather: WeatherPreset; wind: WindLevel },
+  s: { weather: WeatherPreset; wind: WindLevel } & ManualWeather,
   place: { body: string; lat: number; lon: number },
   days: number,
   real: WeatherState | null = null,
 ): WeatherState {
+  if (s.weather === "custom") return manualWeather(s, place.body === "mars");
   let w: WeatherState;
   if (s.weather === "real") w = real ?? presetWeather("fair", s.wind);
   else if (s.weather === "random") w = randomWeather(place.body, place.lat, place.lon, days, s.wind);
@@ -345,7 +454,7 @@ export function windFromAt(w: WeatherState, place: { lat: number; lon: number },
 
 /** A layer's optical thickness as the tracer draws it: ~25 per 1.5 km of cloud (a storm's tower ~150). */
 export function layerTau(l: CloudLayer): number {
-  return Math.min(Math.max((25 * (l.top - l.base)) / 1500, 8), 150);
+  return Math.min(Math.max((25 * (l.top - l.base)) / 1500, 8), 150) * (l.density ?? 1);
 }
 
 /**
@@ -366,7 +475,7 @@ export function weatherGpu(
 ): { params: number[]; light: number; classes: number[] } {
   const params = new Array<number>(16).fill(0);
   const classes = [-1, -1, -1];
-  if (!(altKm < 30) || (w.layers.length === 0 && w.fogTop <= 0 && w.visibility >= 30e3)) return { params, light: 1, classes };
+  if (!(altKm < 30) || (w.layers.length === 0 && w.fogTop <= 0 && w.visibility >= 30e3 && !w.rain)) return { params, light: 1, classes };
   const weight = Math.min(Math.max((30 - altKm) / 15, 0), 1);
   const ext = (v: number) => Math.max(3.912 / v - 3.5e-5, 0);
   const fog = w.fogTop > 0;

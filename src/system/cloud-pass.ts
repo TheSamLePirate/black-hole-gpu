@@ -9,6 +9,41 @@ export const CLOUD_PASS_BINDINGS = [38, 39] as const;
 /** mouthList[1].y's bit: the cloud pass drew this frame (trace.wgsl cloudsBuffered) */
 export const CLOUD_PASS_FLAG = 32;
 
+type ViewAxes = { fwd: readonly [number, number, number]; up: readonly [number, number, number] };
+
+/** Eight interleaved shadow updates must drift less than half a 208 m texel.
+ * Compare actual travel across the periodic seam, independent of grid alignment. */
+export function cloudDriftJump(before: ViewAxes["up"], after: ViewAxes["up"], period: number) {
+  function distance(i: 0 | 1 | 2) {
+    const d = Math.abs(after[i] - before[i]);
+    return Math.min(d, period - d);
+  }
+  return !(Math.hypot(distance(0), distance(1), distance(2)) <= 12);
+}
+
+/** Before dispatch, using this frame's view. Roll moves the image even with a fixed sightline. */
+export function cloudMotionPx(now: ViewAxes, prev: ViewAxes, pixelAngle: number, parallax: number) {
+  const change = (a: ViewAxes["fwd"], b: ViewAxes["fwd"]) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+  return (Math.max(change(now.fwd, prev.fwd), change(now.up, prev.up)) + parallax) / pixelAngle;
+}
+
+/** Opt-in checkerboard. A new target, a cut or a probe needs every ray.
+ * The renderer additionally requires the global TAA history and cloud history to be on. */
+export function performanceCloudHistory(detail: string, motionPx: number, valid: boolean, probe: boolean) {
+  return detail === "performance" && motionPx < 4 && valid && !probe;
+}
+
+/** Two phases, always four fresh cardinal neighbours for a missing interior texel.
+ * Parallax is less predictable than rotation. Cap both at the current FOV. */
+export function cloudDiagonal(detail: string, motionPx: number, parallaxPx: number, pixelAngle: number, height: number) {
+  return (
+    (detail === "balanced" || detail === "performance") &&
+    motionPx < (32 * height) / 800 &&
+    parallaxPx < (9 * height) / 800 &&
+    (motionPx - parallaxPx) * pixelAngle < 0.032
+  );
+}
+
 export function withCloudPass(trace: string, supported: boolean): string {
   const marker = /\/\/ BEGIN_CLOUD_PASS[\s\S]*?\/\/ END_CLOUD_PASS/;
   if (!marker.test(trace)) throw new Error("cloud-pass: missing tracer stub");

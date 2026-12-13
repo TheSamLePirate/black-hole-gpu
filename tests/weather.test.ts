@@ -1,5 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import {
+  manualWeather,
+  WEATHER_DIALS,
+  WEATHER_DIAL_KEYS,
   ceilingOf,
   coverWord,
   fairWind,
@@ -145,4 +148,50 @@ test("Mars: no rain (its air too thin and cold), its dust storms", () => {
   expect(weatherAt({ weather: "storm", wind: 1 }, m, 3).rain).toBe(0);
   expect(weatherAt({ weather: "dust", wind: 1 }, m, 3).dust).toBe(1);
   expect(weatherAt({ weather: "rain", wind: 1 }, { ...m, body: "earth" }, 3).rain).toBeCloseTo(0.6, 6);
+});
+
+test("Manual weather keeps physical layers ordered and passes optical depth to the GPU", () => {
+  const w = manualWeather({
+    wx1Base: 4000,
+    wx1Depth: 12000,
+    wx2Base: 800,
+    wx2Depth: 4000,
+    wx2Cover: 80,
+    wx2Density: 150,
+    wx3Base: 800,
+    wx3Cover: 25,
+  });
+  expect(w.layers).toHaveLength(2);
+  expect(w.layers[0]).toEqual({ base: 800, top: 4000, cover: 0.8, density: 1.5 });
+  expect(w.layers[1]?.top).toBe(16000);
+  expect(weatherGpu(w, 125, 1).params.slice(4, 8)).toEqual([925, 4125, 0.8, 80]);
+  const clear = manualWeather({ wx1Cover: 0, wx2Cover: 0, wx3Cover: 0, wxLightning: 90, wxVisibility: 50000 });
+  expect(clear.lightning).toBe(0);
+  expect(weatherGpu(clear, 0, 1).params[0]).toBe(0);
+  expect(weatherGpu({ ...clear, rain: 0.5 }, 0, 1).params[0]).toBe(1);
+});
+
+test("Manual weather bounds, default recovery and planet-specific phenomena", () => {
+  for (const key of WEATHER_DIAL_KEYS)
+    expect(manualWeather({ [key]: Number.NaN })).toEqual(manualWeather({ [key]: WEATHER_DIALS[key].initial }));
+  const s = { wxTemperature: -5, wxDew: 24, wxSpeed: 200, wxFrom: -30, wxRain: 65, wxLightning: 75, wxDust: 50 };
+  const earth = manualWeather(s);
+  expect(earth.air?.Td).toBe(-5);
+  expect(earth.wind.u10).toBe(35);
+  expect(earth.wind.from).toBe(0);
+  expect([earth.dust, earth.rain, earth.lightning]).toEqual([0, 0.65, 0.75]);
+  const mars = manualWeather(s, true);
+  expect([mars.dust, mars.rain, mars.lightning]).toEqual([0.5, 0, 0]);
+});
+
+test("Calm surface wind can coexist with shear, and gusts and turbulence can be cut independently", () => {
+  const flight = new Weather();
+  const calm = manualWeather({ wxFrom: 270, wxSpeed: 0, wxShear: 0, wxGust: 0, wxTurbulence: 0 }).wind;
+  const step = (wind: typeof calm, h: number) => flight.step(wind, h, 43, 6, 1, 100, 0.1);
+  expect(step(calm, 300)).toEqual([0, 0, 0]);
+  expect(step({ ...calm, shear: 12 }, 150)[0]).toBeCloseTo(6);
+  expect(step({ ...calm, shear: 12 }, 300)[0]).toBeCloseTo(12);
+  expect(step({ ...calm, u10: 10 }, 10)[0]).toBeCloseTo(10, 7);
+  for (let i = 0; i < 500; i++) step({ ...calm, u10: 10, turb: 3, gust: 15 }, 300);
+  expect(step({ ...calm, shear: 12 }, 300)[0]).toBeCloseTo(12);
 });
