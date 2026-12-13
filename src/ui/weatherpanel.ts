@@ -45,6 +45,7 @@ export const WEATHER_NAMES: Record<WeatherPreset, { fr: string; en: string }> = 
   windy: { fr: "Vent fort", en: "Strong wind" },
   dust: { fr: "Poussière", en: "Dust" },
   random: { fr: "Aléatoire", en: "Random" },
+  custom: { fr: "Sur mesure", en: "Custom weather" },
   real: { fr: "Réelle", en: "Real" },
 };
 
@@ -61,6 +62,7 @@ const HINTS: Record<WeatherPreset, { fr: string; en: string }> = {
     en: "A Martian dust storm: an orange sky, 2 km visibility",
   },
   random: { fr: "Des systèmes météo tirés pour le lieu et le jour", en: "Weather systems drawn for the place and the day" },
+  custom: { fr: "Conditions locales réglables, indépendantes de la météo en direct", en: "Local conditions independent of live reports" },
   real: {
     fr: "La météo réelle à la date du jeu : le METAR d'une piste, le modèle Open-Meteo partout (1940 → J+15)",
     en: "The real weather at the game's date: a runway's METAR, Open-Meteo's model anywhere (1940 → today + 15 d)",
@@ -89,6 +91,8 @@ const ICONS: Record<WeatherPreset, string> = {
   dust: '<path d="M4 8.5c3-1.8 6 1.8 9 0s6 1.8 7 0M4 13c3-1.8 6 1.8 9 0s6 1.8 7 0"/><circle cx="7" cy="17.5" r=".9"/><circle cx="12" cy="18.5" r=".9"/><circle cx="17" cy="17" r=".9"/>',
   random:
     '<rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="8.5" cy="8.5" r="1.1"/><circle cx="15.5" cy="15.5" r="1.1"/><circle cx="12" cy="12" r="1.1"/><circle cx="15.5" cy="8.5" r="1.1"/><circle cx="8.5" cy="15.5" r="1.1"/>',
+  custom:
+    '<path d="M3 6h5m4 0h9M3 12h11m4 0h3M3 18h3m4 0h11"/><circle cx="10" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="8" cy="18" r="2"/>',
   real: '<path d="M12 11v10M9 21h6M12 11l-3.5 10M12 11l3.5 10"/><circle cx="12" cy="9" r="1.6"/><path d="M8.3 5.6a5 5 0 0 0 0 6.8M15.7 5.6a5 5 0 0 1 0 6.8M5.6 3a8.6 8.6 0 0 0 0 12M18.4 3a8.6 8.6 0 0 1 0 12"/>',
 };
 
@@ -173,7 +177,7 @@ function weatherControls(host: WeatherHost, refresh: () => void) {
     refresh();
   };
   heading.append(h("strong", "", tr({ fr: "Nuages", en: "Clouds" })), reset);
-  const clouds = h("div", "wx-fields");
+  const clouds = h("div", "wx-fields wx-clouds");
   const note = h("div", "wx-note");
   const layers = h("div", "wx-layers");
   layers.dataset.testid = "weather-layers";
@@ -239,7 +243,12 @@ function weatherControls(host: WeatherHost, refresh: () => void) {
       readers.push(() => {
         const n = Number(host.settings[key]);
         control.value = String(n);
-        value.textContent = key === "aurora" ? `Kp ${n}` : `${Math.round(n * 100)} %`;
+        value.textContent =
+          key === "aurora"
+            ? `Kp ${n}`
+            : key === "earthClouds" || key === "earthGrassWind"
+              ? `${Math.round(n * 100)} %`
+              : `${n} ${def.unit ?? ""}`.trim();
         control.setAttribute("aria-valuetext", value.textContent);
       });
       control.oninput = () => commit(control.valueAsNumber);
@@ -249,9 +258,63 @@ function weatherControls(host: WeatherHost, refresh: () => void) {
   }
   for (const k of WEATHER_CONTROLS.clouds) add(clouds, k);
   for (const k of WEATHER_CONTROLS.air) add(air, k);
+  const editor = h("section", "wx-editor");
+  editor.dataset.testid = "weather-editor";
+  const nav = h("div", "wx-groups");
+  const groups = [
+    { fr: "Vent", en: "Wind", keys: WEATHER_CONTROLS.manual.slice(0, 5) },
+    { fr: "Air & pluie", en: "Air & rain", keys: WEATHER_CONTROLS.manual.slice(5, 13) },
+    ...[1, 2, 3].map((i) => ({ fr: `Couche ${i}`, en: `Layer ${i}`, keys: WEATHER_CONTROLS.manual.filter((k) => k.startsWith(`wx${i}`)) })),
+  ];
+  const pages = groups.map((group, i) => {
+    const button = h("button", "", tr(group));
+    button.type = "button";
+    button.dataset.testid = `weather-group-${i}`;
+    const fields = h("div", "wx-fields");
+    for (const key of group.keys) add(fields, key);
+    button.onclick = () => show(i);
+    nav.append(button);
+    return { button, fields };
+  });
+  const guide = h("div", "wx-note");
+  function show(index: number) {
+    for (const [i, page] of pages.entries()) {
+      page.button.setAttribute("aria-pressed", String(index === i));
+      page.fields.hidden = index !== i;
+    }
+    guide.textContent =
+      index === 0
+        ? tr({
+            fr: "Direction de provenance. Turbulence de 0 (calme) à 3 (forte). Les rafales s’ajoutent au vent moyen.",
+            en: "Direction the wind comes from. Turbulence ranges from 0 (calm) to 3 (severe). Gusts add to the mean wind.",
+          })
+        : index === 1
+          ? tr({
+              fr: "Neige sous 1 °C en altitude. Les éclairs nécessitent une couche. La poussière est réservée à Mars. La rosée est limitée à la température.",
+              en: "Snow below 1 °C at flight altitude. Lightning needs a layer. Dust is for Mars. Dew point cannot exceed temperature.",
+            })
+          : tr({
+              fr: "Base au-dessus du sol. Couverture nulle pour retirer la couche. Les couches se limitent entre elles et à 16 km. La densité module l’opacité.",
+              en: "Base above ground. Set coverage to zero to remove a layer. Layers are clipped at the next base and 16 km. Density controls opacity.",
+            });
+  }
+  show(0);
+  const restore = h("button", "wx-reset", tr({ fr: "Réinitialiser les conditions", en: "Reset conditions" }));
+  restore.type = "button";
+  restore.dataset.testid = "weather-reset-conditions";
+  restore.onclick = () => {
+    for (const k of WEATHER_CONTROLS.manual) host.settings[k] = defaults[k];
+    host.changed([...WEATHER_CONTROLS.manual]);
+    refresh();
+  };
+  nav.append(restore);
+  editor.append(nav, ...pages.map((p) => p.fields), guide);
+  box.insertBefore(editor, heading);
   return {
     box,
     sync(weather: WeatherState) {
+      editor.hidden = host.settings.weather !== "custom";
+      restore.disabled = WEATHER_CONTROLS.manual.every((k) => host.settings[k] === defaults[k]);
       layers.hidden = !weather.layers.length;
       bands.forEach((band, i) => {
         const layer = weather.layers[i];

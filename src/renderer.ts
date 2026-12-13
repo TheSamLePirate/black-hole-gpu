@@ -361,7 +361,7 @@ import { fieldLines, SHELLS, VOLUMES } from "./system/magneto-lines";
 import { solarWindFor } from "./system/solar-wind";
 import { AU_M, C_MPS } from "./units";
 import { windFrom } from "./wind";
-import { weatherAt, weatherGpu, weatherHere, windFromAt, type WeatherState } from "./weather";
+import { WEATHER_DIAL_KEYS, weatherAt, weatherGpu, weatherHere, windFromAt, type WeatherState } from "./weather";
 import { pipelinesFailed, pipelinesPending, trackPipelines } from "./gpu-pipelines";
 import { StudioAccumulator } from "./studio/accumulate";
 
@@ -3825,7 +3825,19 @@ export class Renderer {
       (this.liteSkip | (this.skyOpen ? 0 : 4194304) | (this.groundSpecular ? 0 : 67108864) | (this.shoreWash ? 0 : 536870912)) >>> 0;
     // (Q5 VIPER C2: the clouds' march amortised — a texel in four a frame — while their history holds: a frame flag, not a
     // liteSkip bit — that word reaches the kernel through a float, its low bits lost under a bit 30)
-    if (!o.probe && (s.cloudForm !== this.lastCloudForm || s.cloudDetail !== this.lastCloudDetail)) {
+    let weatherCut = false;
+    if (!o.probe) {
+      weatherCut = this.lastWeather !== s.weather;
+      this.lastWeather = s.weather;
+      if (s.weather === "custom") {
+        for (let i = 0; i < WEATHER_DIAL_KEYS.length; i++) {
+          const value = s[WEATHER_DIAL_KEYS[i]!];
+          if (value !== this.manualClouds[i]) weatherCut = true;
+          this.manualClouds[i] = value;
+        }
+      }
+    }
+    if (!o.probe && (weatherCut || s.cloudForm !== this.lastCloudForm || s.cloudDetail !== this.lastCloudDetail)) {
       this.lastCloudForm = s.cloudForm;
       this.lastCloudDetail = s.cloudDetail;
       this.cloudHistOk = false;
@@ -4444,7 +4456,7 @@ export class Renderer {
     f.set(this.seaParams(near, bodies, earthK, altKm, time, tSec, s, !!o.probe), PARAMS.sea);
     const previousDrift = this.wxDrift;
     f.set(this.weatherParams(earthSurface, altKm, time, tSec, s, !o.probe), PARAMS.wx);
-    if (!o.probe && cloudDriftJump(previousDrift, this.wxDrift, WX_DRIFT_PERIOD)) {
+    if (!o.probe && (weatherCut || cloudDriftJump(previousDrift, this.wxDrift, WX_DRIFT_PERIOD))) {
       this.cloudDiagonalNow = false;
       this.cloudAmortizedNow = false;
       this.cloudHistOk = false;
@@ -4452,6 +4464,9 @@ export class Renderer {
       u[17 * 4 + 2] = o.flags | FLAG_CLOUD_WIND_JUMP | (this.cloudLightRuntimeOff ? FLAG_CLOUD_LIGHT_OFF : 0);
     }
     // (Q2: the photographs' relighting — trace.wgsl photoRelightK, P.wx[5].w: 0 auto, 1 the photograph's light, 2 the relief's)
+    // Bits 11..15 below the sparse sample count. Zero preserves legacy captures.
+    const shafts = Number.isFinite(s.sunShafts) ? Math.min(30, Math.max(0, Math.round(s.sunShafts / 5))) : 20;
+    u[17 * 4 + 2] = u[17 * 4 + 2]! | ((shafts + 1) << 11);
     f[PARAMS.wx + 5 * 4 + 3] = s.groundRelight === "photo" ? 1 : s.groundRelight === "full" ? 2 : 0;
     if (giantFlash) f.set(giantFlash, PARAMS.wx + 6 * 4);
     // the shadows our bodies cast on one another (PLAN-CIEL C6): the pairs where one falls now
@@ -5610,7 +5625,7 @@ export class Renderer {
     if (live) this.updateMirage(s, altKm * 1000 - geoidN(surface.lat, surface.lon), { lat, lon, ms: utcOf(time) });
     // (the real weather's arrival faded in, on the flight's clock — frameclock.ts, the same as the flight's; weather.ts weatherHere, PLAN-J6 J6-2)
     const w = weatherHere(s, { body: "earth", lat, lon }, daysOf(time), this.weatherReal, frameNow() / 1000);
-    if (w.layers.length === 0 && w.fogTop <= 0 && w.visibility >= 30e3) {
+    if (w.layers.length === 0 && w.fogTop <= 0 && w.visibility >= 30e3 && !w.rain) {
       // Clear any previous forecast and keep the planetary volume's style
       // current even in fair weather. The unchanged grid skips the GPU upload.
       if (live) this.writeWeatherGrid(null, [], cloudStyle(s));
@@ -5660,7 +5675,8 @@ export class Renderer {
         const eh = Math.hypot(n[0], n[1]) || 1;
         const east = [-n[1] / eh, n[0] / eh, 0];
         const north = [-n[2] * east[1]!, n[2] * east[0]!, n[0] * east[1]! - n[1] * east[0]!];
-        const v = 2.5 * Math.max(w.wind.u10, 1) * dt;
+        const speed = s.weather === "custom" ? 2.5 * w.wind.u10 + w.wind.shear : 2.5 * Math.max(w.wind.u10, 1);
+        const v = speed * dt;
         this.wxDrift = this.wxDrift.map((d, i) => {
           const x = d + v * (east[i]! * Math.sin(to) + north[i]! * Math.cos(to));
           return x - Math.floor(x / WX_DRIFT_PERIOD) * WX_DRIFT_PERIOD;
@@ -5688,7 +5704,7 @@ export class Renderer {
     if (live) {
       this.lightning.eyeH = altKm * 1e3;
       const deck = g.params.slice(4, 16);
-      const storm = w.kind === "storm" ? 1 : w.rain > 0.7 && deck[1]! - deck[0]! > 4500 ? 0.5 : 0;
+      const storm = w.lightning ?? (w.kind === "storm" ? 1 : w.rain > 0.7 && deck[1]! - deck[0]! > 4500 ? 0.5 : 0);
       this.lightning.step(tSec, storm, deck[0]! || 1000, deck[1]! || 8000);
     }
     const fl = this.lightning.light(tSec);
@@ -12582,6 +12598,8 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
   /** (Q5 VIPER C2) a weather layer's samples along the ray while amortised — the budget freed could be taken back here: 32 cost
    *  +0.22 ms over 16 with no difference seen at rest (cloud-amortize); 16 until a measure in motion says otherwise */
   cloudSamples = 16;
+  private readonly manualClouds = new Float64Array(WEATHER_DIAL_KEYS.length);
+  private lastWeather?: Settings["weather"];
   private lastCloudForm?: Settings["cloudForm"];
   private lastCloudDetail?: Settings["cloudDetail"];
   private cloudHistOk = false;

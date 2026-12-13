@@ -37,7 +37,6 @@ export const DEDICATED_UI_SETTINGS: DedicatedUiEntry[] = [
     file: "src/ui/settings/menu.ts",
     note: "Top preset selector in Graphics tab",
   },
-  { key: "weather", surface: "Weather Panel", file: "src/ui/weatherpanel.ts", note: "Dedicated weather preset & real-METAR panel" },
   { key: "voyageBy", surface: "Camera Panel (Voyage tab)", file: "src/ui/camerapanel.ts", note: "Voyage parameter mode selector" },
   { key: "voyageBeta", surface: "Camera Panel (Voyage tab)", file: "src/ui/camerapanel.ts", note: "Voyage peak speed [c]" },
   { key: "voyageSeconds", surface: "Camera Panel (Voyage tab)", file: "src/ui/camerapanel.ts", note: "Voyage duration [s]" },

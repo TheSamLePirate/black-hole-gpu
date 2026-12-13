@@ -1,0 +1,93 @@
+{
+  "rays-100": {
+    "bits": 21,
+    "errors": 0,
+    "weight": 1,
+    "coverage": 0.6600000262260437,
+    "ev": 15.94602203094573
+  },
+  "rays-0": {
+    "bits": 1,
+    "errors": 0,
+    "weight": 1,
+    "coverage": 0.6600000262260437,
+    "ev": 15.949880789031807
+  },
+  "rays-150": {
+    "bits": 31,
+    "errors": 0,
+    "weight": 1,
+    "coverage": 0.6600000262260437,
+    "ev": 15.950207130265339
+  },
+  "rays-100-repeat": {
+    "bits": 21,
+    "errors": 0,
+    "weight": 1,
+    "coverage": 0.6600000262260437,
+    "ev": 15.950225943188032
+  },
+  "breaks-100": {
+    "bits": 21,
+    "errors": 0,
+    "weight": 1,
+    "coverage": 0.75,
+    "ev": 16.356837558818395
+  },
+  "breaks-0": {
+    "bits": 1,
+    "errors": 0,
+    "weight": 1,
+    "coverage": 0.75,
+    "ev": 16.40194132399075
+  },
+  "breaks-150": {
+    "bits": 31,
+    "errors": 0,
+    "weight": 1,
+    "coverage": 0.75,
+    "ev": 16.40998135260093
+  },
+  "breaks-100-repeat": {
+    "bits": 21,
+    "errors": 0,
+    "weight": 1,
+    "coverage": 0.75,
+    "ev": 16.410873201411782
+  },
+  "sunbreak-100": {
+    "bits": 21,
+    "errors": 0,
+    "weight": 1,
+    "coverage": 0.4099999964237213,
+    "ev": 13.970043551368299
+  },
+  "sunbreak-0": {
+    "bits": 1,
+    "errors": 0,
+    "weight": 1,
+    "coverage": 0.4099999964237213,
+    "ev": 13.72547067582781
+  },
+  "sunbreak-150": {
+    "bits": 31,
+    "errors": 0,
+    "weight": 1,
+    "coverage": 0.4099999964237213,
+    "ev": 13.690026824385754
+  },
+  "sunbreak-100-repeat": {
+    "bits": 21,
+    "errors": 0,
+    "weight": 1,
+    "coverage": 0.4099999964237213,
+    "ev": 13.682094583948595
+  },
+  "anvil-100": {
+    "bits": 21,
+    "errors": 0,
+    "weight": 1,
+    "coverage": 0.5799999833106995,
+    "ev": 13.909963494866455
+  }
+}

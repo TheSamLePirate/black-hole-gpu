@@ -1,3 +1,4 @@
+import { WEATHER_DIAL_KEYS } from "../../weather";
 // The player's settings (PLAN-TITRE-AAA E9): which of the schema's controls (ui/schema.ts — the one source, no
 // setting written twice) the player's screen shows, in which tab and group, in which order. Those it does not
 // name stay in the Lab (the drawer of every control: the camera, the scene, the matter, the sky, the physics, the
@@ -146,6 +147,7 @@ export const PLAYER_MENU: PlayerGroup[] = [
       "volumetricClouds",
       "cloudForm",
       "cloudDetail",
+      "sunShafts",
       "earthClouds",
       "earthTerrain",
       "earthOrtho",
@@ -306,6 +308,8 @@ export const REVERT_S = 15;
  * Game section is either on the player's screen or here (the test checks it).
  */
 export const LAB_ONLY: (keyof Settings)[] = [
+  "weather",
+  ...WEATHER_DIAL_KEYS,
   // (the monitor of the game's invariants — a tool of verification, not of play: docs/PLAN-VERIFICATION-REELLE.md V3)
   "verifyWatch",
   "characterShoulder",

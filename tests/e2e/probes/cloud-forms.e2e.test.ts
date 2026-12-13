@@ -24,6 +24,40 @@ test.skipIf(!E2E)(
         `(()=>{Object.assign(__bh.settings,${EARTH_SETTINGS},{vessel:"f35",lookProfile:"neutral",f35Invulnerable:true,motionBlur:0,dof:false,autoExposure:true,exposure:0,earthOrtho:false,earthIgnRelief:false,earthRasterScale:${compact ? 0.5 : 1},realtimeSubsampling:1,earthRasterShading:"${compact ? "quarter" : "every"}"});return 1})()`,
       );
       await app.waitFor('__bh.fleet.active==="f35"', 60000);
+      if (process.env.FORM_SHAFTS === "1") {
+        await app.scenario("Manual weather · free camera under broken cover");
+        await app.js(`(()=>{__bh.freeze(false);Object.assign(__bh.settings,{ship:false,cloudDetail:"balanced",autoExposure:true,exposure:0});
+          __bh.refresh();document.body.classList.add("hide-ui");return 1})()`);
+        await app.waitFor("!__bh.camera.piloting", 30000);
+        for (const [name, form, h, heading, pitch, hour, cover, visibility] of [
+          ["rays", "cumulus", 420, 274, 10, "17:15", 66, 15000],
+          ["breaks", "stratocumulus", 750, 293, 7, "17:55", 75, 24000],
+          ["sunbreak", "cumulus", 850, 255, 8, "16:00", 41, 26000],
+          ["anvil", "cumulonimbus", 3800, 290, 5, "17:20", 58, 30000],
+        ] as const) {
+          const place = `__bh.film.eye(42.8,5.9,${h}+__bh.sys.geoid(42.8,5.9),${heading},${pitch},68)`;
+          await app.js(`(()=>{__bh.freeze(false);__bh.game.setDate("2026-07-10T${hour}:00Z");
+            for(const [k,v] of Object.entries({weather:"custom",cloudForm:"${form}",wx1Base:${name === "sunbreak" ? 3500 : 1250},wx1Depth:${name === "anvil" ? 7600 : 1850},wx1Cover:${cover},wx2Cover:0,wxVisibility:${visibility},wxRain:0,wxLightning:0}))__bh.game.set(k,v);
+            ${place};__bh.freeze(true);return 1})()`);
+          await app.settled(300000);
+          for (const strength of name === "anvil" ? [100] : [100, 0, 150, 100]) {
+            const id = `${name}-${strength}${results[`${name}-${strength}`] ? "-repeat" : ""}`;
+            await app.scenario(id);
+            const row = await app.js<{ bits: number; errors: number; weight: number; coverage: number }>(`(async()=>{
+              __bh.game.set("sunShafts",${strength});${place};const r=__bh.renderer;
+              for(let i=0;i<60;i++){__bh.touch();await new Promise(q=>requestAnimationFrame(q))}
+              return {bits:(r.paramsU[70]>>>11)&31,errors:r.gpuErrors,weight:r.weatherBlock[0],coverage:r.weatherBlock[6],ev:r.autoEV}
+            })()`);
+            results[id] = row;
+            await app.shot(`${OUT}/${id}.png`);
+            expect(row.bits).toBe(1 + strength / 5);
+            expect(row.weight).toBe(1);
+            expect(row.coverage).toBeCloseTo(cover / 100, 4);
+            expect(row.errors).toBe(0);
+          }
+        }
+        return;
+      }
       const live = process.env.FORM_FLIGHT === "live";
       if (live || process.env.FORM_FLIGHT === "1") {
         for (const [weather, altitude] of [

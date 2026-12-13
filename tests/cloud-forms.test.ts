@@ -238,3 +238,10 @@ test("scrolling solar map preserves overlap, updates entering strips and clamps 
   expect(continuous(1)).toBe(true);
   expect(continuous(-1)).toBe(false);
 });
+
+test("Atmosphere gates the world shadow fetch and cloud lighting shares layer coordinates", () => {
+  const gated = (wgsl: string) => /if \(shafts && s1 > 0\.0\) \{\s*let sunlight = cloudShadowAt\(p\)/.test(wgsl);
+  expect(gated(trace)).toBe(true);
+  expect(gated(trace.replace("shafts && s1", "s1"))).toBe(false);
+  expect(trace).toContain("wxLayerDensity(q,r,weight,i,true)");
+});

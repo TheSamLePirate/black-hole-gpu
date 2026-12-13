@@ -6436,6 +6436,9 @@ fn earthAir(ro: vec3f, rd: vec3f, tEnd: f32, Ls: vec3f, E: vec3f, jit: f32, tSpl
   // (from inside the air, samples crowded near the camera: the densest air is there)
   let inside = dot(ro, ro) < airTop() * airTop();
   let N = select(TUNE_AIR_N, AP_N, AP_N > 0u);
+  let rayCode = (P.frame.z >> 11u) & 31u;
+  let rayStrength = select((f32(rayCode)-1.0)*0.05,1.0,rayCode==0u);
+  let shafts = !AIR_NO_CSM && (TUNE_GSKIP & 8192u) == 0u && rayStrength>0.0;
   var tau = vec3f(0.0);
   var tPrev = ta;
   var split = tSplit <= ta;
@@ -6484,7 +6487,20 @@ fn earthAir(ro: vec3f, rd: vec3f, tEnd: f32, Ls: vec3f, E: vec3f, jit: f32, tSpl
     let sM = select(max(s1, skySeen(p, Ls)), 1.0, s1 >= 1.0);
     // (N3: the shafts of light — the clouds' shadows in the air, from their map: the single scattering where the Sun
     // reaches through them, the many-times scattered light left to the decks' veil)
-    let csT = select(-1.0, cloudShadowAt(p), (TUNE_GSKIP & 8192u) == 0u && !AIR_NO_CSM);
+    // Project the same world-space shadow as the ground. Fade to the
+    // local deck veil at zero, preserve diffuse and multiple scattering.
+    var csT = -1.0;
+    if (shafts && s1 > 0.0) {
+      let sunlight = cloudShadowAt(p);
+      if (sunlight >= 0.0) {
+        csT = sunlight;
+        if (rayStrength != 1.0) {
+          var veil = 1.0;
+          if (HAS_WX && WX_W>0.0) { veil = wxVeil(h,wxNear(p/r),3u).x; }
+          csT = clamp(mix(veil,sunlight,rayStrength),0.0,1.0);
+        }
+      }
+    }
     let s1c = s1 * select(1.0, csT, csT >= 0.0);
     // (Q5 C1: the Earth's air's multiple scattering from its table when it is in — σ_s Ψ_ms, lit past the terminator —, else
     // the single scattering's isotropic stand-in, 0.8 and 0.3 of it under the Sun's own ray)
@@ -12134,7 +12150,7 @@ fn wxLayerDensity(q: vec3f, r: f32, w: f32, i: u32, cheap: bool) -> vec2f {
   let hn = (r - 1.0 - hb) / (ht - hb);
   if (hn <= 0.0 || hn >= 1.0) { return vec2f(0.0, hn); }
   if (w <= 0.0) { return vec2f(0.0, hn); }
-  let s = wxShape(q, i, hn, w, cheap, 0.0);
+  let s = wxShape(q, i, hn, w, cheap, 0.0, 0.0);
   return vec2f(s.x * L.w / ((ht - hb) * EARTH_RM * max(s.y, 0.3)), hn);
 }
 // Weather atlas. The two unused components of the grid's last word carry
@@ -12167,7 +12183,7 @@ fn wxAtlas(v: vec3f, q: vec3f, h: f32, family: u32) -> vec4f {
 struct WxMatter { x: f32, y: f32, z: f32, sky: f32, ground: f32, mass: f32 }
 // One support for eye, Sun, shadows, water and probes. A rejected macro mask
 // gates every octave. Never use eroded density as a safe marching distance.
-fn wxShape(q: vec3f, i: u32, hn: f32, w: f32, cheap: bool, rangeM: f32) -> WxMatter {
+fn wxShape(q: vec3f, i: u32, hn: f32, w: f32, cheap: bool, rangeM: f32, intervalM: f32) -> WxMatter {
   let L = P.wx[1u+i];
   let family = wxFamily(i);
   let tower = family == 2u || family == 7u;
@@ -12225,11 +12241,19 @@ fn wxShape(q: vec3f, i: u32, hn: f32, w: f32, cheap: bool, rangeM: f32) -> WxMat
   if (rho <= 0.0) { return empty; }
   let detail = wxStyle().y;
   if (!cheap && detail > 0u && rangeM < 120000.0) {
-    let fine = cloudNoise(x*32.0+ripple*1.7+vec3f(tev,0.0,-tev));
-    var cut = 0.30*(1.0-fine.a)-0.25*fine.r;
-    if (detail >= 2u && rangeM < 25000.0) {
-      let mist = cloudNoise(x*128.0+ripple*2.7+vec3f(0.0,tev,-tev));
-      cut += (0.18*(0.65-mist.g)-0.11*mist.r)*(1.0-smoothstep(3000.0,25000.0,rangeM));
+    // The finest Worley cells span 50 m. A single hit cannot represent
+    // a kilometre of them. Fade toward their mean erosion, keeping the
+    // macro silhouette and the same number of light integration steps.
+    let resolved = 1.0-smoothstep(100.0,600.0,intervalM);
+    var cut = 0.15;
+    if (resolved > 0.0) {
+      let fine = cloudNoise(x*32.0+ripple*1.7+vec3f(tev,0.0,-tev));
+      cut = mix(cut,0.30*(1.0-fine.a)-0.25*fine.r,resolved);
+      if (detail >= 2u && rangeM < 25000.0 && intervalM < 160.0) {
+        let mist = cloudNoise(x*128.0+ripple*2.7+vec3f(0.0,tev,-tev));
+        cut += (0.18*(0.65-mist.g)-0.11*mist.r)*(1.0-smoothstep(3000.0,25000.0,rangeM))
+          *(1.0-smoothstep(30.0,160.0,intervalM));
+      }
     }
     rho = saturate(rho-max(0.0,cut)*(1.0-0.82*rho)*(1.0-smoothstep(25000.0,120000.0,rangeM)));
   }
@@ -12452,7 +12476,7 @@ fn wxCloud(ro: vec3f, rd: vec3f, tHit: f32, i: u32, Ls: vec3f, E: vec3f, jit: f3
     if (w <= 0.0) { continue; }
     let hn = (r - 1.0 - hb) / (ht - hb);
     // (the layer's clouds by their type — wxShape, N4)
-    let shp = wxShape(q, i, hn, w, false, t*stepM);
+    let shp = wxShape(q, i, hn, w, false, t*stepM, dm);
     let a = shp.z;
     let top = shp.y;
     let rho = shp.x;
@@ -12783,8 +12807,15 @@ fn cloudLightVolume(@builtin(global_invocation_id) gid: vec3u) {
         var st = 120.0;
         for (var s = 0u; s < 6u; s++) {
           let x = p + Ls * ((d + 0.5 * st) / EARTH_RM);
-          for (var i = 0u; i < 3u; i++) {
-            if (P.wx[1u + i].z > 0.0) { tau += wxDensity(x, i, true).x * st; }
+          // All layers use the same local coordinates. Outside the
+          // shell, skip density only, preserving the far-map endpoint.
+          let r = length(x);
+          if (r >= 1.0+f.hLo/EARTH_RM && r <= 1.0+f.hHi/EARTH_RM) {
+            let q = x/r;
+            let weight = wxNear(q);
+            for (var i = 0u; i < 3u; i++) {
+              if (P.wx[1u + i].z > 0.0) { tau += wxLayerDensity(q,r,weight,i,true).x * st; }
+            }
           }
           d += st;
           st *= 2.0;

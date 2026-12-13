@@ -652,7 +652,7 @@ export const CURRENT_UI_GRAPH: UiGraph = {
     },
     {
       id: "weather-panel",
-      label: "Weather, clouds and atmospheric controls",
+      label: "Weather presets, manual layers, sun shafts and atmosphere",
       file: "src/ui/weatherpanel.ts",
       domAnchor: "weather-panel",
       kind: "modal",

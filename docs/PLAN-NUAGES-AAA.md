@@ -9,9 +9,25 @@ Le code courant est décrit dans [GRAPHICS-PIPELINE §5.1](GRAPHICS-PIPELINE.md#
 Les lots historiques ci-dessous décrivent les étapes antérieures. L'atlas partagé est une implémentation indépendante,
 inspirée de la séparation forme, érosion et lumière de [Cloud Lab](https://github.com/lovisdotio/cloud-lab).
 
-**[Panneau Météo](progress/nuages-volumetriques/meteo-fr.png).** Ouvrir Météo depuis le HUD ou Pause → Monde, choisir Nuageux puis une formation.
+**[Météo → Sur mesure](progress/nuages-volumetriques/meteo-sur-mesure.png).** Vent à 10 m, direction de provenance,
+rafales supplémentaires, cisaillement et turbulence agissent sur les conditions de vol. Air et pluie regroupe la visibilité,
+le brouillard, les précipitations, les éclairs, la poussière de Mars, la température, le point de rosée et la pression.
+Sur Terre, la température en altitude détermine la neige. Le point de rosée effectif ne dépasse pas la température.
+Sur Mars, pluie et éclairs manuels sont coupés. La météo réelle et ses données restent indépendantes de cet éditeur.
+
+Pour chacune des trois couches, choisir la base au-dessus du sol, l’épaisseur, la couverture (0 pour désactiver) et la densité
+optique. Les sommets sont limités à 16 km. Les bases espacées de moins de 50 m fusionnent avec la couverture la plus
+forte. Le sommet est ensuite limité à la base suivante. Lire la coupe pour vérifier les hauteurs effectivement retenues.
+Passer à un préréglage conserve les valeurs manuelles. « Réinitialiser les conditions » rétablit les 25 valeurs.
+
+**Lumière.** Pour chercher des trouées, essayer Cumulus, base 1 250 m, épaisseur 1 850 m, couverture 66 %, sans
+autre couche, visibilité 15 km, en regardant vers un soleil bas. Les rayons dépendent de la géométrie des ombres.
+À 0 %, l’air utilise le voile moyen. À 100 %, il suit la transmission solaire locale. À 150 %, le contraste est accentué.
+Un ciel uniforme, la nuit ou un profil qui coupe la carte d’ombres ne produisent pas de faisceaux artificiels.
+
+**[Panneau Météo](progress/nuages-volumetriques/meteo-sur-mesure.png).** Ouvrir Météo depuis le HUD ou Pause → Monde, choisir Nuageux puis une formation.
 Le panneau reprend les valeurs de Paramètres, y compris les quatre niveaux de détail, la couverture de la carte
-mondiale et le volume de cette carte. Le bouton de réinitialisation ne touche qu'à ces quatre réglages des nuages.
+mondiale et le volume de cette carte. Le bouton de réinitialisation ne touche qu'à ces quatre réglages et aux rayons crépusculaires.
 Les couches locales indiquent leur base, leur sommet en mètres au-dessus du sol et leur couverture. Le volet
 Vent, atmosphère et aurores regroupe le vent par temps clair, le balancement de l'herbe, la réfraction, les
 mirages et les aurores (météo spatiale en direct et Kp de secours). Les préréglages continuent de piloter les
@@ -21,6 +37,18 @@ utiliser Couvert. La forme seule ne déplace ni la base ni le sommet météorolo
 de vol. Les couches supérieures suivent toujours la météo. Avec la carte mondiale seule, l'effet se limite au relief
 du volume dans les régions où la carte porte des nuages. L'option Détail des nuages météo règle le compromis temporel
 et spatial. Les profils Ultra et Cinématique sont destinés aux machines disposant d'une marge GPU ou à la photo.
+
+**Captures du 13 décembre, base 9153910b1 + réglages et filtrage**, M1 Max, profil Équilibré,
+`FORM_SHAFTS=1`, 183934. [Cumulus à 3 500 m](progress/nuages-volumetriques/m1-sunbreak-100.png),
+[tour à contre-jour](progress/nuages-volumetriques/m1-anvil-100.png), [valeurs GPU](progress/nuages-volumetriques/m1-shafts.json).
+Pour la recette à 1 250 m ci-dessus, comparer [0 %](progress/nuages-volumetriques/m1-rays-0.png),
+[100 %](progress/nuages-volumetriques/m1-rays-100.png) et [retour à 100 %](progress/nuages-volumetriques/m1-rays-100-repeat.png).
+Champ 68°, 42,8° N, 5,9° E, 420 m MSL, cap 274°, inclinaison +10°, le 10 juillet à 17 h 15 UTC.
+Sur x ∈ [50,1230[, y ∈ [40,705[, moyenne des écarts absolus de luma sRGB (0,213 R + 0,715 G + 0,072 B,
+échelle 255) de 40,16 entre 100 et 0 contre 1,18 entre deux 100. Même image 0, décalage injecté +10 lu 10.
+Effet visible mais diffus. À 150, l’écart de 1,53 est trop proche de la variation entre deux 100 pour conclure.
+L’exposition automatique évolue, surtout sur le ciel plus ouvert. Le grain aux bords des tours reste visible.
+Le contrôle du panneau vérifie la capture dans un instantané, sans rechargement complet d’une partie.
 
 **Vol, 13 décembre 2026, base d6f1072f4.** [Équilibré en sortie de balayage](progress/nuages-volumetriques/m1-flight-storm-balanced-recovery.png)
 et [Performance au bord de la couche](progress/nuages-volumetriques/m1-flight-cloudy-performance-pan.png).

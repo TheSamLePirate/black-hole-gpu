@@ -480,7 +480,12 @@ The live settings of the view and the game: every field of `src/settings.ts` `Se
 | `autoGear` | boolean | | false | landing gear lowered and raised by itself below 600 m |
 | `cloudForm` | string | `auto`, `cumulus`, `cumulonimbus`, `cirrus`, `lenticular`, `mammatus`, `stratocumulus`, `supercell`, `sea` | `auto` | Lowest weather layer's morphology and global map relief. Use `__bh.game.set("weather","cloudy")` or `"storm"` first. Does not change the flying weather. |
 | `cloudDetail` | string | `performance`, `balanced`, `ultra`, `cinematic` | `balanced` | Weather volume sampling preference. Balanced and Performance alternate diagonals under moderate motion. Performance prioritises quarter sampling below 4 px. Set with `__bh.game.set("cloudDetail","ultra")`. |
-| `weather` | string | a weather preset (`weather.ts`) | `"fair"` | the weather flown through |
+| `weather` | string | a weather preset (`weather.ts`), including `custom` | `"fair"` | Flight and rendering use the same local conditions. Example: `__bh.game.set("weather","custom")` then `__bh.game.set("wx1Cover",66)`. |
+| `sunShafts` | number | 0–150 %, steps of 5 | 100 | Direct atmospheric light through the cloud shadow map. Zero uses the deck veil. |
+| `wxSpeed`, `wxFrom`, `wxGust`, `wxShear`, `wxTurbulence` | number | 0–35 m/s at 10 m, 0–359° from, 0–25 m/s extra gust, 0–20 m/s shear, 0–3 | 6, 270, 3, 1, 1 | Custom weather only. |
+| `wxVisibility`, `wxFogTop`, `wxRain`, `wxLightning`, `wxDust` | number | 50–50000 m, 0–2500 m, 0–100 % each | 18000, 0, 0, 0, 0 | Precipitation, lightning with clouds, dust on Mars. |
+| `wxTemperature`, `wxDew`, `wxPressure` | number | −60…50 °C, −70…50 °C, 900–1080 hPa | 18, 10, 1013 | Surface temperature, dew point capped at temperature, QNH. |
+| `wx1Base`, `wx1Depth`, `wx1Cover`, `wx1Density` (repeat with 2 and 3) | number | 0–15000 m AGL, 50–12000 m, 0–100 %, 5–200 % | 1100/2000/60/100, 4200/1100/20/100, 9000/700/0/100 | Zero coverage disables a layer. Sorted, merged for bases less than 50 m apart, clipped at the next base and 16 km. |
 | `wind` | 0–3 | calm, light, moderate, strong | 1 | the wind and its turbulence |
 | `damage` | boolean | | true | the air can destroy the craft |
 | `flightMode` | string | `"rocket"`, `"plane"`, `"sf"` | `"plane"` | how the craft flies in the air |

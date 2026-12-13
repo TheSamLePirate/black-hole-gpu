@@ -2,7 +2,7 @@ import { type DroneTuning, TUNING_DEFAULTS, TUNING_NUMBER_KEYS } from "./drone/t
 import type { IssCameraId } from "./system/iss-cameras";
 import { LANDSCAPES, landscapeFov, photoUtc, viewHeading } from "./system/landscapes";
 import type { BodyView } from "./system/our-side";
-import type { WeatherPreset } from "./weather";
+import { WEATHER_DIALS, type WeatherPreset } from "./weather";
 import { M_SECONDS } from "./units";
 import type { FormationId, Spacing } from "./game/formations";
 
@@ -556,6 +556,32 @@ export interface Settings extends DroneTuning {
   spaceConsumables: boolean; // a spacecraft's electricity, oxygen and scrubbers counted
   gyroscopes: boolean; // near the hole, the ship's axes carried as gyroscopes (Fermi–Walker: gyro.ts), else fixed on the distant stars
   wind: 0 | 1 | 2 | 3; // the wind and its turbulence: calm, light, moderate, strong (wind.ts) — the fair weather's
+  sunShafts: number;
+  wxSpeed: number;
+  wxFrom: number;
+  wxGust: number;
+  wxShear: number;
+  wxTurbulence: number;
+  wxVisibility: number;
+  wxFogTop: number;
+  wxRain: number;
+  wxLightning: number;
+  wxDust: number;
+  wxTemperature: number;
+  wxDew: number;
+  wxPressure: number;
+  wx1Base: number;
+  wx1Depth: number;
+  wx1Cover: number;
+  wx1Density: number;
+  wx2Base: number;
+  wx2Depth: number;
+  wx2Cover: number;
+  wx2Density: number;
+  wx3Base: number;
+  wx3Depth: number;
+  wx3Cover: number;
+  wx3Density: number;
   weather: WeatherPreset; // the weather flown through (weather.ts): a preset, a draw, the airfields' real one
   ballistic: number; // ballistic coefficient m/(C_D A): how hard the air brakes the ship [kg/m²]
   damage: boolean; // the air's heat and loads can destroy the craft (off: alarms only)
@@ -979,6 +1005,32 @@ export function defaultSettings(): Settings {
     spaceConsumables: true,
     gyroscopes: true,
     wind: 1,
+    sunShafts: 100,
+    wxSpeed: WEATHER_DIALS.wxSpeed.initial,
+    wxFrom: WEATHER_DIALS.wxFrom.initial,
+    wxGust: WEATHER_DIALS.wxGust.initial,
+    wxShear: WEATHER_DIALS.wxShear.initial,
+    wxTurbulence: WEATHER_DIALS.wxTurbulence.initial,
+    wxVisibility: WEATHER_DIALS.wxVisibility.initial,
+    wxFogTop: WEATHER_DIALS.wxFogTop.initial,
+    wxRain: WEATHER_DIALS.wxRain.initial,
+    wxLightning: WEATHER_DIALS.wxLightning.initial,
+    wxDust: WEATHER_DIALS.wxDust.initial,
+    wxTemperature: WEATHER_DIALS.wxTemperature.initial,
+    wxDew: WEATHER_DIALS.wxDew.initial,
+    wxPressure: WEATHER_DIALS.wxPressure.initial,
+    wx1Base: WEATHER_DIALS.wx1Base.initial,
+    wx1Depth: WEATHER_DIALS.wx1Depth.initial,
+    wx1Cover: WEATHER_DIALS.wx1Cover.initial,
+    wx1Density: WEATHER_DIALS.wx1Density.initial,
+    wx2Base: WEATHER_DIALS.wx2Base.initial,
+    wx2Depth: WEATHER_DIALS.wx2Depth.initial,
+    wx2Cover: WEATHER_DIALS.wx2Cover.initial,
+    wx2Density: WEATHER_DIALS.wx2Density.initial,
+    wx3Base: WEATHER_DIALS.wx3Base.initial,
+    wx3Depth: WEATHER_DIALS.wx3Depth.initial,
+    wx3Cover: WEATHER_DIALS.wx3Cover.initial,
+    wx3Density: WEATHER_DIALS.wx3Density.initial,
     weather: "fair",
     ballistic: 900,
     damage: true,
@@ -2435,6 +2487,32 @@ export const SETTING_KIND: Record<keyof Settings, SettingKind> = {
   spaceConsumables: "pref",
   gyroscopes: "pref",
   wind: "pref",
+  sunShafts: "pref",
+  wxSpeed: "carried",
+  wxFrom: "carried",
+  wxGust: "carried",
+  wxShear: "carried",
+  wxTurbulence: "carried",
+  wxVisibility: "carried",
+  wxFogTop: "carried",
+  wxRain: "carried",
+  wxLightning: "carried",
+  wxDust: "carried",
+  wxTemperature: "carried",
+  wxDew: "carried",
+  wxPressure: "carried",
+  wx1Base: "carried",
+  wx1Depth: "carried",
+  wx1Cover: "carried",
+  wx1Density: "carried",
+  wx2Base: "carried",
+  wx2Depth: "carried",
+  wx2Cover: "carried",
+  wx2Density: "carried",
+  wx3Base: "carried",
+  wx3Depth: "carried",
+  wx3Cover: "carried",
+  wx3Density: "carried",
   weather: "carried",
   ballistic: "carried",
   damage: "carried",

@@ -1,3 +1,4 @@
+import { WEATHER_DIAL_KEYS, WEATHER_DIALS, WEATHER_PRESETS } from "../weather";
 import { CLOUD_DETAILS, CLOUD_FORMS, OUR_TARGETS, type Settings } from "../settings";
 import { SOLAR_BODIES } from "../system/solar";
 import { LANDSCAPES } from "../system/landscapes";
@@ -2643,6 +2644,45 @@ export const SCHEMA: ControlDef[] = [
     help: "Near the Moon, its measured relief's horizon is baked in every direction (about 50 MB on the GPU, a few seconds): the long shadows of its ranges and craters' rims at the terminator, the Sun's disc setting behind them, seen from afar. Off: the Sun lights each point down to its own slope.",
     keywords: "horizon shadows relief terminator moon craters long shadow ombres relief horizon lune terminateur",
   },
+  {
+    key: "sunShafts",
+    type: "number",
+    section: "render",
+    group: "Realtime",
+    label: "Crepuscular rays",
+    min: 0,
+    max: 150,
+    step: 5,
+    precision: 0,
+    unit: "%",
+    effect: "scene",
+    help: "Cloud shadows in the air. 100% uses physical transmission. Higher values deepen the shadowed shafts.",
+  },
+  {
+    key: "weather",
+    type: "choice",
+    section: "game",
+    group: "Ground & air",
+    label: "Local weather",
+    style: "select",
+    effect: "scene",
+    options: WEATHER_PRESETS.map((value, i) => ({
+      value,
+      label: ["Fair", "Cloudy", "Overcast", "Fog", "Rain", "Storm", "Strong wind", "Dust", "Random", "Real", "Custom weather"][i]!,
+    })),
+  },
+  ...WEATHER_DIAL_KEYS.map(
+    (key): NumberDef => ({
+      key,
+      type: "number",
+      section: "game",
+      group: "Custom weather",
+      effect: "scene",
+      ...WEATHER_DIALS[key],
+      precision: WEATHER_DIALS[key].step < 1 ? 1 : 0,
+      help: "Applies to Custom weather. Heights are above local ground. Zero coverage removes a layer.",
+    }),
+  ),
   {
     key: "cloudForm",
     type: "choice",
@@ -5461,7 +5501,9 @@ export const SCHEMA: ControlDef[] = [
 
 /** Secondary surface of these same player settings, ordered as in the weather panel. */
 export const WEATHER_CONTROLS = {
-  clouds: ["cloudForm", "cloudDetail", "earthClouds", "volumetricClouds"],
+  preset: ["weather"],
+  clouds: ["cloudForm", "cloudDetail", "earthClouds", "volumetricClouds", "sunShafts"],
+  manual: WEATHER_DIAL_KEYS,
   air: ["wind", "earthGrassWind", "refraction", "mirage", "auroraLive", "aurora"],
 } as const satisfies Record<string, readonly (keyof Settings)[]>;
 
