@@ -1,3 +1,4 @@
+import { cloudStability } from "./e2e/lib/cloud-stability";
 import { CSM_N, withCloudShadow } from "../src/system/cloud-shadow";
 import post from "../src/shaders/post.wgsl" with { type: "text" };
 import trace from "../src/shaders/trace.wgsl" with { type: "text" };
@@ -244,4 +245,73 @@ test("Atmosphere gates the world shadow fetch and cloud lighting shares layer co
   expect(gated(trace)).toBe(true);
   expect(gated(trace.replace("shafts && s1", "s1"))).toBe(false);
   expect(trace).toContain("wxLayerDensity(q,r,weight,i,true)");
+});
+
+test("The fused gather reconstructs the original footprint, including odd borders, without stale raw lanes", () => {
+  const kernel = post.slice(post.indexOf("fn cloudTemporal("), post.indexOf("// Temporal upsampling"));
+  expect(kernel.match(/cloudLoad\(cloudCurA,\s*qq\)/g)).toHaveLength(1);
+  expect(kernel).toContain("abs(i)<=radius.x && abs(j)<=radius.y");
+  function matches(widen: boolean) {
+    for (const n of [6, 7, 8, 9])
+      for (const mode of [0, 1, 2])
+        for (let phase = 0; phase < 4; phase++) {
+          const fresh = (x: number, y: number) =>
+            mode === 0 || (mode === 1 ? (x & 1) + 2 * (y & 1) === phase : ((x ^ y ^ phase) & 1) === 0);
+          for (let y = 0; y < n; y++)
+            for (let x = 0; x < n; x++) {
+              const skip = !fresh(x, y);
+              const stride = mode === 1 ? 2 : 1;
+              const ox = (x ^ phase) & 1,
+                oy = (y ^ (phase >> 1)) & 1;
+              const actual: number[] = [],
+                expected: number[] = [];
+              for (let j = mode === 1 ? oy - 2 : -1; j <= stride; j += stride)
+                for (let i = mode === 1 ? ox - 2 : -1; i <= stride; i += stride) {
+                  const u = x + i,
+                    v = y + j;
+                  if (u < 0 || v < 0 || u >= n || v >= n) continue;
+                  if (mode === 2 && !fresh(u, v)) continue;
+                  if (!fresh(u, v)) return false;
+                  if (skip ? widen || (Math.abs(i) <= (mode === 2 ? 1 : ox) && Math.abs(j) <= (mode === 2 ? 1 : oy)) : !i && !j)
+                    actual.push(v * n + u);
+                }
+              for (let v = Math.max(0, y - 1); v <= Math.min(y + 1, n - 1); v++)
+                for (let u = Math.max(0, x - 1); u <= Math.min(x + 1, n - 1); u++)
+                  if (fresh(u, v) && (skip || (x === u && y === v))) expected.push(v * n + u);
+              if (!expected.length || actual.join() !== expected.join()) return false;
+            }
+        }
+    return true;
+  }
+  expect(matches(false)).toBe(true);
+  expect(matches(true)).toBe(false);
+});
+
+test("An isolated hit or hole does not get the fast disocclusion weight", () => {
+  expect(post).toContain("smoothstep(0.12,0.48,agreement)");
+  const fast = (cur: number, history: number, mean: number, confirm = true) =>
+    Math.abs(cur - history) >= 0.65 && (!confirm || (mean - history) * Math.sign(cur - history) >= 0.48);
+  for (const a of [0, 1]) {
+    expect(fast(a, 1 - a, a)).toBe(true);
+    expect(fast(a, 1 - a, 0.8 - 0.6 * a)).toBe(false);
+    expect(fast(a, 1 - a, 0.8 - 0.6 * a, false)).toBe(true);
+  }
+  const layer = trace.slice(trace.indexOf("fn wxCloud("), trace.indexOf("fn flashAt("));
+  expect(layer.indexOf("lightFrame = clvFrame()")).toBeGreaterThan(0);
+  expect(layer.indexOf("lightFrame = clvFrame()")).toBeLessThan(layer.indexOf("for (var j = 0u; j < N + nN"));
+  expect(layer).toContain("clvTau(lightFrame,q,r)");
+});
+
+test("The tower probe distinguishes temporal variation, isolated grain and contrast", () => {
+  const a = new Float32Array(81).fill(100);
+  const flat = cloudStability([a, a], 9, 9);
+  expect(flat).toEqual({ temporal: 0, spatial: 0, mean: 100, contrast: 0 });
+  expect(cloudStability([a, a.map((v) => v + 10)], 9, 9).temporal).toBe(10);
+  const spot = a.slice();
+  spot[40] = 150;
+  const noisy = cloudStability([spot, spot], 9, 9);
+  expect(noisy.temporal).toBe(0);
+  expect(noisy.spatial).toBe(4);
+  expect(noisy.contrast).toBeGreaterThan(0);
+  expect(() => cloudStability([a, a], 8, 9)).toThrow();
 });

@@ -1,3 +1,4 @@
+import { cloudEdgeStats } from "../lib/cloud-stability";
 import { FORM_Z, FORM_COUNT, FORM_LEVELS } from "../../../src/noise3d";
 import { afterAll, expect, test } from "bun:test";
 import { mkdirSync } from "node:fs";
@@ -24,7 +25,8 @@ test.skipIf(!E2E)(
         `(()=>{Object.assign(__bh.settings,${EARTH_SETTINGS},{vessel:"f35",lookProfile:"neutral",f35Invulnerable:true,motionBlur:0,dof:false,autoExposure:true,exposure:0,earthOrtho:false,earthIgnRelief:false,earthRasterScale:${compact ? 0.5 : 1},realtimeSubsampling:1,earthRasterShading:"${compact ? "quarter" : "every"}"});return 1})()`,
       );
       await app.waitFor('__bh.fleet.active==="f35"', 60000);
-      if (process.env.FORM_SHAFTS === "1") {
+      const edges = process.env.FORM_EDGES === "1";
+      if (edges || process.env.FORM_SHAFTS === "1") {
         await app.scenario("Manual weather · free camera under broken cover");
         await app.js(`(()=>{__bh.freeze(false);Object.assign(__bh.settings,{ship:false,cloudDetail:"balanced",autoExposure:true,exposure:0});
           __bh.refresh();document.body.classList.add("hide-ui");return 1})()`);
@@ -35,6 +37,7 @@ test.skipIf(!E2E)(
           ["sunbreak", "cumulus", 850, 255, 8, "16:00", 41, 26000],
           ["anvil", "cumulonimbus", 3800, 290, 5, "17:20", 58, 30000],
         ] as const) {
+          if (edges && name !== "anvil") continue;
           const place = `__bh.film.eye(42.8,5.9,${h}+__bh.sys.geoid(42.8,5.9),${heading},${pitch},68)`;
           await app.js(`(()=>{__bh.freeze(false);__bh.game.setDate("2026-07-10T${hour}:00Z");
             for(const [k,v] of Object.entries({weather:"custom",cloudForm:"${form}",wx1Base:${name === "sunbreak" ? 3500 : 1250},wx1Depth:${name === "anvil" ? 7600 : 1850},wx1Cover:${cover},wx2Cover:0,wxVisibility:${visibility},wxRain:0,wxLightning:0}))__bh.game.set(k,v);
@@ -50,6 +53,22 @@ test.skipIf(!E2E)(
             })()`);
             results[id] = row;
             await app.shot(`${OUT}/${id}.png`);
+            if (edges) {
+              // Wait for exposure to settle before comparing repeated draws of the same view.
+              let lastFrame = -1;
+              for (let k = 0; k < 5; k++) {
+                const state = await app.js<{ ev: number; errors: number; frame: number }>(`(async()=>{
+                  for(let j=0;j<${k === 0 ? 90 : 8};j++){__bh.touch();await new Promise(q=>requestAnimationFrame(q))}
+                  const r=__bh.renderer;return {ev:r.autoEV,errors:r.gpuErrors,frame:r.completedFrames}
+                })()`);
+                expect(state.errors).toBe(0);
+                expect(state.frame).toBeGreaterThan(lastFrame);
+                lastFrame = state.frame;
+                results[`edge-${k}`] = state;
+                await app.shot(`${OUT}/edge-${k}.png`);
+              }
+              results.stability = await cloudEdgeStats(OUT);
+            }
             expect(row.bits).toBe(1 + strength / 5);
             expect(row.weight).toBe(1);
             expect(row.coverage).toBeCloseTo(cover / 100, 4);

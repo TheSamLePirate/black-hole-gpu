@@ -5,6 +5,20 @@ nuages). Progression : [progress/raster-aaa/NUAGES.md](progress/raster-aaa/NUAGE
 
 ## Évolution du 13 décembre 2026 — formations volumétriques
 
+**Stabilité en contre-jour, base 03211e1ce.** C12 vérifie que les voisins frais confirment un changement
+de couverture avant d’accélérer le remplacement de l’historique en mode diagonal. Sur le M1 Max en Équilibré,
+`FORM_EDGES=1 bun run e2e cloud-forms` fige la caméra à 3 800 m MSL devant une tour et prend cinq vues après
+la convergence initiale. [Avant](progress/nuages-volumetriques/m1-edge-before.png), [après](progress/nuages-volumetriques/m1-edge-after.png),
+[mesures](progress/nuages-volumetriques/m1-edges.json) et [virage en vol](progress/nuages-volumetriques/m1-temporal-pan.png).
+
+Sur x ∈ [100,1180[, y ∈ [65,380[, la moyenne des écarts absolus de luma sRGB entre captures successives
+vaut 6,92 avant (184618), 5,03 puis 4,88 après (184742 et 185058), échelle 255. Résidu spatial aux quatre
+voisins à deux pixels 3,89 → 3,01 puis 2,96. Écart type de l’image moyenne 59,99 → 60,25 puis 60,37.
+`tests/e2e/lib/cloud-stability.ts` relit les trois séries, dont les deux premières mesurées après capture.
+Témoins de `tests/cloud-forms.test.ts` : A/A nul, +10 lu 10, pic isolé détecté. Les prises sont espacées
+de plusieurs images GPU, avec exposition automatique. Du grain persiste et la stabilité en virage reste à
+quantifier avec compensation du mouvement. [Coûts en vol](GRAPHICS-PIPELINE.md#84-coûts-de-référence-publiés-passes-de-calcul).
+
 Le code courant est décrit dans [GRAPHICS-PIPELINE §5.1](GRAPHICS-PIPELINE.md#51-quels-groupes-de-passes-pour-quel-chemin).
 Les lots historiques ci-dessous décrivent les étapes antérieures. L'atlas partagé est une implémentation indépendante,
 inspirée de la séparation forme, érosion et lumière de [Cloud Lab](https://github.com/lovisdotio/cloud-lab).

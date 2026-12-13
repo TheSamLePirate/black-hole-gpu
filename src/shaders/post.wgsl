@@ -1098,35 +1098,54 @@ fn cloudTemporal(@builtin(global_invocation_id) gid: vec3u) {
   var cur = vec4f(0.0);
   var b = vec4f(-1.0);
   var cMax = vec3f(0.0);
-  if (!skip) {
-    let a = cloudLoad(cloudCurA, p);
-    cur = vec4f(a.rgb * a.a, a.a);
+  // One gather supplies reconstruction, clipping bounds and variance.
+  // Never read a previous frame's raw lane. Only the nearest fresh
+  // neighbours participate in hole filling, the wider ring only in bounds.
+  let history = CT.x > 0.5 && TA.k.y > 0.5;
+  var lo = vec4f(1e30);
+  var up = vec4f(-1e30);
+  var m1 = vec4f(0.0);
+  var m2 = vec4f(0.0);
+  var nb = 0.0;
+  if (!history && !skip) {
+    let a = cloudLoad(cloudCurA,p);
+    cur = vec4f(a.rgb*a.a,a.a);
     cMax = a.rgb;
-    b = textureLoad(cloudCurB, p, 0);
+    b = textureLoad(cloudCurB,p,0);
   } else {
-    // At most four fresh neighbours. Reproject at a real cloud depth,
-    // preferring the strongest coverage over an arbitrary sky sample.
+    let stride = select(1, 2, amort);
+    let begin = select(vec2i(-1), offset - vec2i(2), amort);
+    let radius = select(offset,vec2i(1),diagonal);
     var count = 0.0;
     var best = -1.0;
-    let radius = select(offset,vec2i(1),diagonal);
-    let step = select(2,1,diagonal);
-    for (var j = -radius.y; j <= radius.y; j += step) {
-      for (var i = -radius.x; i <= radius.x; i += step) {
-        if (diagonal && abs(i)+abs(j)!=1) { continue; }
-        let q = p + vec2i(i,j);
-        if (any(q < vec2i(0)) || any(q > hiCur)) { continue; }
-        let a = cloudLoad(cloudCurA,q);
-        cur += vec4f(a.rgb * a.a, a.a);
-        cMax = max(cMax, a.rgb);
-        count += 1.0;
-        if (a.a > best) { best = a.a; b = textureLoad(cloudCurB,q,0); }
+    var depthAt = p;
+    for (var j = begin.y; j <= stride; j += stride) {
+      for (var i = begin.x; i <= stride; i += stride) {
+        let qq = p + vec2i(i,j);
+        if (any(qq < vec2i(0)) || any(qq > hiCur)) { continue; }
+        if (diagonal && ((qq.x ^ qq.y ^ phase) & 1) != 0) { continue; }
+        let a = cloudLoad(cloudCurA,qq);
+        let q = vec4f(a.rgb*a.a,a.a);
+        lo = min(lo,q);
+        up = max(up,q);
+        m1 += q;
+        m2 += q*q;
+        nb += 1.0;
+        let fill = select(i==0 && j==0, abs(i)<=radius.x && abs(j)<=radius.y, skip);
+        if (fill || a.a > 0.25) { cMax = max(cMax,a.rgb); }
+        if (fill) {
+          cur += q;
+          count += 1.0;
+          if (a.a > best) { best = a.a; depthAt = qq; }
+        }
       }
     }
     cur /= max(count,1.0);
+    if (count > 0.0) { b = textureLoad(cloudCurB,depthAt,0); }
   }
   var out = cur;
   var bOut = b;
-  if (CT.x > 0.5 && TA.k.y > 0.5) {
+  if (history && nb > 0.0) {
     // (the cloud's distance [M], else far: the sky's turn alone)
     let depth = select(1e9, b.z, b.z > 0.0 && cur.a > 0.0);
     let uv = prevUv(reprojDir(pixelDir(vec2f(gid.xy) + 0.5, size), depth));
@@ -1153,35 +1172,6 @@ fn cloudTemporal(@builtin(global_invocation_id) gid: vec3u) {
           hw += wl;
         }
       }
-      var lo = cur;
-      var up = cur;
-      var m1 = vec4f(0.0);
-      var m2 = vec4f(0.0);
-      // (amortised: the box of the texels marched this frame alone — the others' buffer is stale)
-      var nb = 0.0;
-      if (skip) {
-        lo = vec4f(1e30);
-        up = vec4f(-1e30);
-      }
-      // A marched texel also needs the 5x5 footprint: its 3x3 has
-      // only itself, collapsing variance to zero and erasing all history.
-      let stride = select(1, 2, amort);
-      let begin = select(vec2i(-1), offset - vec2i(2), amort);
-      for (var j = begin.y; j <= stride; j += stride) {
-        for (var i = begin.x; i <= stride; i += stride) {
-          let qq = p + vec2i(i,j);
-          if (any(qq < vec2i(0)) || any(qq > hi)) { continue; }
-          if (diagonal && ((qq.x ^ qq.y ^ phase) & 1) != 0) { continue; }
-          let a = cloudLoad(cloudCurA, qq);
-          let q = vec4f(a.rgb * a.a, a.a);
-          lo = min(lo, q);
-          up = max(up, q);
-          m1 += q;
-          m2 += q * q;
-          nb += 1.0;
-          if (a.a > 0.25) { cMax = max(cMax, a.rgb); }
-        }
-      }
       // (the bounds the 3 × 3's spread — its mean ± 1.25 σ — inside its extremes: a far storm's march is sparse spikes, a
       // tower's core met by one jittered sample in a few frames; min–max let the history hold every spike and grow it in
       // blocks — white squares —, as the image's own history rejects them)
@@ -1193,9 +1183,13 @@ fn cloudTemporal(@builtin(global_invocation_id) gid: vec3u) {
       // (a marched texel's new march weighed a little more when a texel is marched one frame in four — 0.35 left the veils noisy)
       // For a diagonal hole blend a little of the current cross into
       // history. Newly uncovered sky must not borrow a dense old cloud.
-      let changed = smoothstep(0.14,0.65,abs(cur.a-hist.a));
+      // An isolated stochastic hit is not a disocclusion. React quickly
+      // only if the fresh neighbourhood confirms the coverage change.
+      let delta = cur.a-hist.a;
+      let agreement = (mu.a-hist.a)*sign(delta);
+      let changed = smoothstep(0.14,0.65,abs(delta))*smoothstep(0.12,0.48,agreement);
       let fresh = select(select(select(0.15, CT.w, amort), 0.0, skip),
-        mix(select(0.19,0.07,skip),0.72,changed),diagonal);
+        mix(select(0.16,0.06,skip),0.72,changed),diagonal);
       // Suppress isolated bright hits only inside a continuous cloud.
       // Keep coverage, the silhouette and disocclusions at native precision.
       let interior = select(0.0, 0.66*smoothstep(0.72,0.96,lo.a), amort || diagonal);

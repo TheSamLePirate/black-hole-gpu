@@ -30,3 +30,4 @@ On y note : une attente de tuiles, de décor ou de noyau, un à-coup : le parcou
 | 2026-12-13 13:50 | M1 Max | 19d4eeb8e + défilement | cloud-forms 134531 | observé | Après changement du lecteur commun des ombres, attente des variantes météo encore active à 174 s (shadeWaterOpen). Typage concurrent, état thermique et cache non contrôlés. |
 | 2026-12-13 18:36 | M1 Max | 9153910b1 + filtrage | cloud-forms 183624 | observé | Après modification de wxShape, attente des shaders météo encore active à 61 s (disques du ciel), puis première capture. |
 | 2026-12-13 18:36 | kerr-mini | 9153910b1 + filtrage | cloud-forms 193624 | observé | Attente des variantes météo encore active à 51 s avant le vol. |
+| 2026-12-13 18:49 | M1 Max / kerr-mini | 03211e1ce + C11/C12 | cloud-forms 184742 / 194822 | observé | Après modification du shader, variantes météo encore attendues à 81 s sur Max et à 51 s sur mini. |

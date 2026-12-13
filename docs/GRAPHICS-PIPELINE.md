@@ -1603,8 +1603,19 @@ damier de C11/C12 si l'historique est valide et le déplacement inférieur à 4 
 Sinon, Équilibré et Performance alternent deux diagonales de C11 lorsque la pose courante est proche de la
 précédente (mouvement total < 32 px et parallaxe < 9 px ramenés à 800 lignes, rotation < 0,032 rad).
 Il faut la vue principale et un historique valide. Le bit 512 de `P.frame.z` commande cette répartition.
-C12 (`CT.y` = 0 complet, 1 quart, 2 diagonale) reconstruit les trous par les voisins cardinaux frais, borne
-l'historique et augmente le poids courant aux ruptures de couverture. Les rayons rasants de 12 à 65 km
+C11 prépare le repère du volume de lumière C8 une fois par rayon et par couche intersectée si le cache est
+disponible. `clvTau` reçoit le rayon géocentrique et la direction déjà calculés pour la densité. En dehors de la
+grille, le calcul retrouve la marche vers le Soleil. Les budgets et la résolution sont inchangés.
+
+C12 (`CT.y` = 0 complet, 1 quart, 2 diagonale) parcourt une seule fois les voisins frais pour reconstruire les
+trous et calculer les bornes, la moyenne et la variance. Les quatre voisins cardinaux en diagonale ou les deux à
+quatre voisins immédiats au quart donnent la couleur prémultipliée. Le voisin le plus couvert fournit la profondeur
+en une lecture. Les échantillons plus éloignés du damier servent seulement aux bornes et aux moments. Sans
+historique ni trou, la lecture directe reste disponible. La diagonale accorde 16 % à la nouvelle mesure et 6 % à
+une reconstruction. La part courante monte à 72 % lors d’une rupture de couverture uniquement si la moyenne
+locale confirme une variation dans le même sens. Aucun changement de cible ou de liaison.
+
+Les rayons rasants de 12 à 65 km
 passent progressivement à une répartition cubique pour mieux échantillonner le proche.
 Ultra, Cinématique et les rotations rapides gardent la demi-résolution entière. La carte mondiale garde sa couverture et sa
 rotation. `mapCloudRelief` module son volume et sa densité d'ombre avec la même famille (cumulus en automatique,
@@ -1972,6 +1983,22 @@ passes de **calcul** s'attribuent par horodatage ; une passe de rendu se mesure 
 
 ### 8.4 Coûts de référence publiés (passes de calcul)
 
+**13 décembre 2026, base 03211e1ce, reconstruction des contours.** Le plafond d’économie est le coût
+des deux postes visés. Sur mini témoin, C11 coûtait 7,78 / 4,13 ms et C12 0,35 / 0,35 ms. C12 vise en priorité
+la stabilité. Sur Max, le dernier vol préalable 184111 donnait 4,96 / 3,56 ms et 0,28 / 0,29 ms, mais avec
+de forts ralentissements. Même sonde en orage, profils, résolutions et durées que ci-dessous.
+Médianes par passe et médiane de la somme des quatre passes mesurées à chaque relevé, Équilibré / Performance.
+
+| Machine et rapport | C11 ms | C12 ms | C7+C8+C11+C12 ms | Complétions GPU/s |
+|---|---|---|---|---|
+| mini avant [194643](progress/nuages-volumetriques/mini-temporal-14.json) | 7,78 / 4,13 | 0,352 / 0,347 | 13,16 / 9,01 | 15,5 / 16,8 |
+| mini après [194822](progress/nuages-volumetriques/mini-temporal-15.json) | 7,74 / 4,01 | 0,310 / 0,296 | 12,86 / 8,73 | 15,8 / 17,2 |
+| Max après [184931](progress/nuages-volumetriques/m1-temporal-15.json) | 6,71 / 3,86 | 0,241 / 0,255 | 7,90 / 5,29 | 19,1 / 18,8 |
+
+Sur mini, variation modeste, C7 et C8 ont aussi varié. Un passage par version, sans contrôle thermique.
+Sur Max, C11 plus coûteuse que dans le dernier relevé précédent, cadence encore variable, sans A/B alterné.
+Ces relevés ne prouvent pas d’accélération globale. [Stabilité mesurée en vue fixe](PLAN-NUAGES-AAA.md).
+
 **13 décembre 2026, base 9153910b1 + météo manuelle.** `FORM_FLIGHT=live`, orage en cockpit, trois phases
 de dix secondes (ligne droite, rotation de 72°, maintien), Équilibré / Performance dans cet ordre. Max 1280×800,
 mini 960×540 avec ombrage au quart. Somme des temps GPU de C7, C8, C11 et C12 par relevé puis médiane.
@@ -2244,7 +2271,7 @@ Paris jusqu'à `earthSettled` » chronométré par étape.
 
 <!-- pipeline-inventory:begin (bun scripts/pipeline-inventory.ts --write) -->
 
-_Généré le 2026-12-13T18:43:43Z sur `9153910b1` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
+_Généré le 2026-12-13T18:49:06Z sur `03211e1ce` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
 
 **145 sites de création de pipeline** (98 rendu, 47 calcul, dont 74 asynchrones) et 53 `createShaderModule` dans 38 fichiers ; **54 programmes WGSL** (20 fichiers .wgsl, 34 chaînes dans le TypeScript) ; **72 libellés de passes** du profileur GPU (+ 13 sites à libellé dynamique).
 
@@ -2447,9 +2474,9 @@ _Généré le 2026-12-13T18:43:43Z sur `9153910b1` (arbre de travail). Ne pas é
 
 | source | lignes | points d'entrée |
 |---|---:|---|
-| `src/shaders/trace.wgsl` | 18847 | 18 entrées : cloudLightVolume, aerial, lut, main, shade, shadeMark, shadeLiteFinish, shadeWaterFinish, shadeLiteLight, shadeLite, skyFill, shadeWater, clouds, skyAmbient, cloudShadow, env, probe, shadeStars |
+| `src/shaders/trace.wgsl` | 18849 | 18 entrées : cloudLightVolume, aerial, lut, main, shade, shadeMark, shadeLiteFinish, shadeWaterFinish, shadeLiteLight, shadeLite, skyFill, shadeWater, clouds, skyAmbient, cloudShadow, env, probe, shadeStars |
 | `src/shaders/ship.wgsl` | 3111 | 40 entrées : envCopy, envDown, envGGX, envSH, ctlVs, depthVs, depthCutVs, depthCutFs, shadowCutVs, shadowCutFs, vs, mirrorVs, shadowVs, fs, hullDepthVs, hullDepthFs, ownMaskFs, plumeVs, plumeFs, glowVs, glowFs, distVs, distFs, sheathVs, sheathFs, trailVs, trailFs, lampVs, lampFs, compVs, compFs, fsCabin, fsCabinGlass, fsJetGlass, motionVs, motionCutVs, motionCutFs, motionFs, composeColor, composeSurface |
-| `src/shaders/post.wgsl` | 1422 | 18 entrées : gatherH, atrous, beamH, beamV, polgrid, resolve, down, downShip, dof, flareMeter, up, meter, stars, motionBlur, temporal, occlusion, cloudTemporal, taau |
+| `src/shaders/post.wgsl` | 1416 | 18 entrées : gatherH, atrous, beamH, beamV, polgrid, resolve, down, downShip, dof, flareMeter, up, meter, stars, motionBlur, temporal, occlusion, cloudTemporal, taau |
 | `src/system/scenery-raster.ts:208` | 1212 | 31 entrées : cull, cullBoxes, clampBoxes, shadowVs, shadowFs, proxyVs, proxyFs, boxVs, boxFs, bridgeMarkFs, boxMarkVs, boxShadowVs, meshShadowVs, meshVs, meshFs, boxSolidVs, benchCull, benchQuadVs, benchVs, benchShadowVs, farCull, farVs, farQuadVs, farFs, farLampCull, farLampVs, farCarCull, farCarVs, nearCellVs, nearCellShadowVs, farShadowVs |
 | `src/shaders/display.wgsl` | 949 | vs (v), fs (f) |
 | `src/shaders/character.wgsl` | 708 | 22 entrées : avatarVs, shadowVs, fs, screenVs, groundShadow, skinVs, skinShadowVs, skinFs, grassLight, grassTrample, grassBlades, grassClamp, grassVs, grassFs, stonesGrow, stonesClamp, stoneVs, stoneFs, coverGrow, coverClamp, coverVs, coverFs |
@@ -2649,8 +2676,8 @@ Leur coût n'apparaît que dans l'intervalle de complétion de la frame (ou d'un
 
 | profil | noyaux (lignes inlinées, en milliers) | total |
 |---|---|---:|
-| `earth-raster` | shade 27.3 · shadeMark 0.3 · shadeLite 8.1 · shadeLiteFinish 1.0 · shadeLiteLight 2.0 · shadeWater 5.8 · shadeWaterOpen 5.0 · shadeWaterFinish 1.3 · shadeStars 0.3 · discs 29.8 · clouds 3.8 · skyFill 0.8 · main 42.4 · env 59.0 · aerial 0.7 | 188k |
-| `earth-raster-wx` | shade 32.4 · shadeMark 0.3 · shadeLite 8.1 · shadeLiteFinish 1.0 · shadeLiteLight 2.0 · shadeWater 5.8 · shadeWaterOpen 5.0 · shadeWaterFinish 1.3 · shadeStars 0.3 · discs 29.8 · clouds 3.8 · skyFill 0.8 · main 45.4 · env 59.0 · aerial 0.7 | 196k |
+| `earth-raster` | shade 27.3 · shadeMark 0.3 · shadeLite 8.1 · shadeLiteFinish 1.0 · shadeLiteLight 2.0 · shadeWater 5.8 · shadeWaterOpen 5.0 · shadeWaterFinish 1.3 · shadeStars 0.3 · discs 29.8 · clouds 3.8 · skyFill 0.8 · main 42.4 · env 58.9 · aerial 0.7 | 188k |
+| `earth-raster-wx` | shade 32.4 · shadeMark 0.3 · shadeLite 8.1 · shadeLiteFinish 1.0 · shadeLiteLight 2.0 · shadeWater 5.8 · shadeWaterOpen 5.0 · shadeWaterFinish 1.3 · shadeStars 0.3 · discs 29.8 · clouds 3.8 · skyFill 0.8 · main 45.4 · env 58.9 · aerial 0.7 | 196k |
 | `earth-trace` | main 66.5 · env 63.2 · aerial 0.7 | 130k |
 | `earth-photo` | main 68.3 | 68k |
 | `game-space` | main 54.4 · env 50.7 · aerial 0.7 | 106k |

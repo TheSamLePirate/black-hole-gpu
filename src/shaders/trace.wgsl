@@ -12337,12 +12337,7 @@ fn clvAt(ix: u32, iy: u32, iz: u32) -> f32 {
 }
 // The sunlight's optical depth past CLV_START_M from p (squashed space), the volume's, trilinear; −1: not written this frame,
 // or p outside it
-fn clvTau(p: vec3f) -> f32 {
-  if (bodies[CLV_OFF].x < 0.5) { return -1.0; }
-  let f = clvFrame();
-  if (!f.on) { return -1.0; }
-  let r = length(p);
-  let q = p / r;
+fn clvTau(f: ClvFrame, q: vec3f, r: f32) -> f32 {
   let cu = dot(q, f.up);
   if (cu <= 0.0) { return -1.0; }
   let v = q / cu - f.up;
@@ -12453,6 +12448,13 @@ fn wxCloud(ro: vec3f, rd: vec3f, tHit: f32, i: u32, Ls: vec3f, E: vec3f, jit: f3
   // kilometres. Ease it toward cubic without losing the far endpoint.
   let close = select(0.0, smoothstep(12000.0,65000.0,(t1-tS)*stepM) *
     (1.0-smoothstep(300.0,1200.0,tA*stepM)), CLOUD_LIGHT_MARCH && !nearOn);
+  // The snapped light frame is constant along the entire ray. Avoid
+  // rebuilding its geodetic basis and re-normalising every occupied sample.
+  var lightFrame: ClvFrame;
+  if ((CLOUD_LIGHT_MARCH || (QUALITY_PIPELINE && TUNE_CLOUD_LIGHT > 0u)) &&
+      (TUNE_GSKIP & 4194304u) == 0u && bodies[CLV_OFF].x >= 0.5) {
+    lightFrame = clvFrame();
+  }
   var ext = false;
   for (var j = 0u; j < N + nN; j++) {
     cost(3u);
@@ -12506,7 +12508,7 @@ fn wxCloud(ro: vec3f, rd: vec3f, tHit: f32, i: u32, Ls: vec3f, E: vec3f, jit: f3
       // (the light volume where it covers the sample: its own first 180 m, the volume's past them — every layer, the map's far
       // field in it —, one read for six densities; renderer.cloudLightVolumeOn false, or off the volume: the march below)
       var tv = -1.0;
-      if ((TUNE_GSKIP & 4194304u) == 0u) { tv = clvTau(p); }
+      if (lightFrame.on) { tv = clvTau(lightFrame,q,r); }
       let cached = tv >= 0.0;
       var count = 2u;
       far = cached;
