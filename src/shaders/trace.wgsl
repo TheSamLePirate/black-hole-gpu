@@ -13775,11 +13775,16 @@ fn giantLayerAlbedo(i: u32, top: vec3f) -> vec3f {
 // above and far ones melt into it — the distance along the ray to the top deck's top: all of it within GI_NEAR, none past
 // GI_FAR, eased between; a ray over the deck, by the camera's height over it the same way. Under that top, all of it. Before,
 // the volume took the whole image at once 30 km over the ammonia: the clouds appeared in a frame)
-const GI_NEAR = 150e3;
-const GI_FAR = 450e3;
+const GI_NEAR = 250e3;
+const GI_FAR = 950e3;
 fn giantDeckTop(m: u32) -> f32 {
   let L = giantLayer(m, 0u);
   return L.x + L.y;
+}
+// Upper envelope of the active Cloud Lab giant volume (supercells, GRS collar & polar eyewall):
+// below this height the entire view (horizon + sky + clouds) stays 100 % volumetric with zero surface seam.
+fn giantCloudEnvelope(m: u32) -> f32 {
+  return giantDeckTop(m) + 38e3;
 }
 // The decks at their pressures (PLAN-GEANTES-VOLUME V4, Alex's formula — vr-solar-system GiantAir.LevelScale; the CPU's twin
 // system/giant-clouds.ts giantLevel): the isobars' spacing goes as 1/g, g the normal gravity on the 1 bar ellipsoid
@@ -13808,31 +13813,29 @@ fn giantInsideW(k: u32, look: vec3f) -> f32 {
   let m = u32(bodies[BV * k + 2u].z) - 4u;
   let rm = P.near4.w;
   let ro = nearCam();
-  let top = giantDeckTop(m);
+  let env = giantCloudEnvelope(m);
   let lv = giantLevel(m, normalize(ro));
   let hc = (length(ro) - 1.0) * rm * lv.y;
-  if (hc <= top) { return 1.0; }
+  if (hc <= env) { return 1.0; }
   let rs = squashed(toBody(look), squashOf(k));
   let mm = length(rs);
   let rd = rs / mm;
-  let rT = 1.0 + top / (rm * lv.y);
+  let rT = 1.0 + env / (rm * lv.y);
   let b = dot(ro, rd);
   let disc = b * b - (dot(ro, ro) - rT * rT);
-  // (a ray over the deck's horizon — none met —: the camera's height over it instead)
-  let wSky = 1.0 - smoothstep(GI_NEAR, GI_FAR, (hc - top) * lv.x);
+  // (a ray over the cloud envelope's horizon — none met —: the camera's height over it instead)
+  let wSky = 1.0 - smoothstep(GI_NEAR, GI_FAR, (hc - env) * lv.x);
   if (disc <= 0.0 || b >= 0.0) { return wSky; }
   let d = (-b - sqrt(disc)) * rm / mm;
-  // (the rays meeting it beyond GI_FAR but passing over the 1 bar level — G9's surface: its air's limb, a bright band between
-  // the volume's sky and its deck —: the sky's share — PLAN-GEANTES-VOLUME V3, after Alex's fix; giantInside marches to the
-  // deck's horizon)
+  // Wide 60 km atmospheric limb transition so descending from orbit never shows a hard horizon cut
   let hTan = (sqrt(max(dot(ro, ro) - b * b, 0.0)) - 1.0) * rm;
-  return max(1.0 - smoothstep(GI_NEAR, GI_FAR, d), wSky * smoothstep(0.0, 4e3, hTan));
+  return max(1.0 - smoothstep(GI_NEAR, GI_FAR, d), wSky * smoothstep(-25e3, 35e3, hTan));
 }
 fn giantInsideOn(k: u32) -> bool {
   if (!giantVolumeOK(k)) { return false; }
   let m = u32(bodies[BV * k + 2u].z) - 4u;
   let ro = nearCam();
-  return (length(ro) - 1.0) * P.near4.w * giantLevel(m, normalize(ro)).y < giantDeckTop(m) + GI_FAR;
+  return (length(ro) - 1.0) * P.near4.w * giantLevel(m, normalize(ro)).y < giantCloudEnvelope(m) + GI_FAR;
 }
 // (the surface's and the volume's paths mixed by the volume's share w: their light and what they let through; a hit where
 // neither lets anything through — the nearer —, else none: the sky beyond traced, seen through the mix)
@@ -13933,6 +13936,28 @@ fn giantSigmaAt(m: u32, q: vec3f, q0: vec3f, h: f32, cover: vec3f, rkm: f32, det
   let eye = giantEye(m, q0);
   let isEye = det > 0.0;
   let fineW = smoothstep(0.01, 1.0, det);
+  let rare = select(0.05, 0.0, m == 4u);
+  // (V8: where the map is white about its latitude's mean — the plumes and white spots the probes saw —, the storms more
+  // likely, elsewhere a little rarer: GI_SB, the ray's — giantInside)
+  let gs = big.g + GI_SB;
+
+  // Fast vertical-band gate: skip expensive mapHi, wind, eddy & domain-warp fetches in clear air between decks!
+  let L0 = giantLayer(m, 0u);
+  let L1 = giantLayer(m, 1u);
+  let L2 = giantLayer(m, 2u);
+  let tower = smoothstep(0.55, 0.85, big.g);
+  let inD0 = abs(h - (L0.x + 5e3)) < L0.y * 3.8;
+  let inD1 = abs(h - L1.x) < L1.y * 2.9;
+  let inD2 = abs(h - (L2.x + tower * 18e3)) < L2.y * (2.9 + 4.8 * tower);
+  let maybeStorm = gs > 0.54 + rare && h > L2.x && h < L0.x + 42e3;
+  let maybeCirrus = isEye && h > L0.x + 12e3 && h < L0.x + 36e3;
+  if (!inD0 && !inD1 && !inD2 && !maybeStorm && !maybeCirrus && eye.y <= 0.03) {
+    GI_ALB = vec3f(0.0);
+    GI_SKY = 1.0;
+    GI_DEEP = 1.0;
+    GI_MASS = 0.0;
+    return 0.0;
+  }
 
   // Real Jovian / Kronian geography at the sample's advected position q (full on eye rays, fast fallback on sun rays)
   let lon = atan2(q.y, q.x);
@@ -13943,46 +13968,53 @@ fn giantSigmaAt(m: u32, q: vec3f, q0: vec3f, h: f32, cover: vec3f, rkm: f32, det
   var cov0 = cover[0];
   var ch4H = 0.0;
   var vtx = vec4f(0.0);
+  var windDir = 1.0;
   if (isEye) {
     let mapLoc = textureSampleLevel(mapHi, bgSamp, vec2f(0.5 + lon / TAU, 0.5 - lat / PI), i32(m), 1.0).rgb;
     let lumLoc = luminance(mapLoc);
     lzLoc = lumLoc - giantTop(m, 1u, lat);
-    topLoc = clamp(pow(mapLoc / max(lumLoc, 0.05), vec3f(1.42)) * 0.78, vec3f(0.20), vec3f(0.88));
-    let shearLoc = abs(giantWind(m, lat).y);
+    topLoc = clamp(pow(mapLoc / max(lumLoc, 0.05), vec3f(1.46)) * 0.78, vec3f(0.18), vec3f(0.90));
+    let wLoc = giantWind(m, lat);
+    let shearLoc = abs(wLoc.y);
+    windDir = select(-1.0, 1.0, wLoc.x >= 0.0);
     ch4H = select(3.5, 2.2, m == 4u) * clamp(giantTop(m, 0u, lat), -1.2, 1.8) * 1e3;
     vtx = giantVortexLocal(m, lon, lat);
     beltW = clamp(smoothstep(10.0, 34.0, shearLoc) * 0.78 + smoothstep(0.03, -0.05, lzLoc) * 0.65, 0.0, 1.0);
     cov0 = clamp(0.52 + 2.5 * lzLoc + 0.14 * vtx.x, 0.16, 0.90);
   }
 
-  // Local zonal/meridional km coordinates (smoothly switching to polar plane above 72 deg)
+  // Local zonal/meridional km coordinates with thermal-wind altitude shear tilt (smoothly switching to polar plane above 72 deg)
   let wpole = smoothstep(1.22, 1.38, abs(lat));
-  let uvKm = mix(vec2f(lon * rkm * max(cos(lat), 0.16), lat * rkm), q.xy * rkm, wpole);
+  let uvBase = mix(vec2f(lon * rkm * max(cos(lat), 0.16), lat * rkm), q.xy * rkm, wpole);
+  let uvKm = uvBase + vec2f(0.0014 * h * windDir * (1.0 - wpole), 0.0);
 
-  // Two-stage Cloud Lab domain warp (swirl + fine ripple) + beta-plane Rossby eddy advection on eye rays
-  let swN = cloudNoise(pk * (1.0 / 26.0) + vec3f(1.7, 4.3, 2.9));
-  let swirl = vec3f(swN.r, swN.a - 0.5, swN.b - 0.5);
+  // Two-stage Cloud Lab domain warp (swirl + fine ripple) + beta-plane Rossby eddy advection (eye rays only; fast zero-warp on sun rays)
+  var swirl = vec3f(0.0);
   var ripple = vec3f(0.0);
-  var eddy = vec2f(0.0);
+  var warp2 = vec2f(0.0);
+  var liftH = 0.0;
   if (isEye) {
-    let rpN = cloudNoise(pk * (1.0 / 6.5) + swirl * 1.4 + vec3f(5.3, 2.1, 8.7));
-    ripple = vec3f(rpN.r, rpN.a - 0.5, rpN.b - 0.5);
-    let tz = (GTILE_Z0 + 0.5 + GI_TN * (GTILE_FRAMES - 1.0)) / NOISE_DZ;
-    let tv = textureSampleLevel(noiseTex, noiseSamp, vec3f(uvKm * (1.0 / 320.0) + 0.12 * swirl.xy, tz), 0.0);
-    eddy = tv.xy * (0.28 + 0.72 * beltW);
+    let swN = cloudNoise(pk * (1.0 / 26.0) + vec3f(1.7, 4.3, 2.9));
+    swirl = vec3f(swN.r, swN.a - 0.5, swN.b - 0.5);
+    var eddy = vec2f(0.0);
+    if (fineW > 0.0) {
+      let rpN = cloudNoise(pk * (1.0 / 6.5) + swirl * 1.4 + vec3f(5.3, 2.1, 8.7));
+      ripple = vec3f(rpN.r, rpN.a - 0.5, rpN.b - 0.5);
+      let tz = (GTILE_Z0 + 0.5 + GI_TN * (GTILE_FRAMES - 1.0)) / NOISE_DZ;
+      let tv = textureSampleLevel(noiseTex, noiseSamp, vec3f(uvKm * (1.0 / 320.0) + 0.12 * swirl.xy, tz), 0.0);
+      eddy = tv.xy * (0.28 + 0.72 * beltW);
+    }
+    warp2 = 0.088 * (swirl.xy + 0.32 * ripple.xy) + 0.40 * eddy;
+    liftH = 0.075 * (swirl.z + 0.62 * ripple.z);
   }
-  let warp2 = 0.085 * (swirl.xy + 0.30 * ripple.xy) + 0.38 * eddy;
-  let liftH = 0.075 * (swirl.z + 0.60 * ripple.z);
 
-  // (the water deck's towers: where the large noise is high, its top raised by up to ~18 km — convection)
-  let tower = smoothstep(0.55, 0.85, big.g);
   var s = 0.0;
   var a = vec3f(0.0);
   var skyAcc = 0.0;
   var deepAcc = 0.0;
   var massAcc = 0.0;
   for (var i = 0u; i < 3u; i++) {
-    var L = giantLayer(m, i);
+    var L = select(select(L2, L1, i == 1u), L0, i == 0u);
     if (i == 2u) { L = vec4f(L.x + tower * 18e3, L.y * (1.0 + 2.5 * tower), L.z, L.w); }
     // NH3 deck follows Hubble OPAL methane topography + Great Red Spot / Oval BA dome elevation
     let hCentre = L.x + select(0.0, ch4H + vtx.w * 700.0, i == 0u) + big.r * L.y * 0.95;
@@ -14015,34 +14047,46 @@ fn giantSigmaAt(m: u32, q: vec3f, q0: vec3f, h: f32, cover: vec3f, rkm: f32, det
       form = giantAtlas(uvKm / dScale + warp2 + vec2f(f32(i) * 0.37, f32(i) * 0.61), hn + liftH, 4u);
     }
     let veil = smoothstep(0.0, 0.08, hn) * (1.0 - smoothstep(0.90, 1.0, hn));
-    let n = cloudNoise(pk * (1e3 / L.z) + vec3f(f32(i) * 7.3) + swirl * 0.65);
     let edge = 0.20 + 0.30 * (1.0 - cv);
-    let rim = mix(n.b, n.a, smoothstep(0.2, 0.8, hn));
-    var shape = saturate((form.x * (0.78 + 0.44 * n.r + 0.22 * ripple.x) + 0.16 * (n.g - 0.50) - edge - 0.26 * (1.0 - rim) * (1.0 - form.x)) * 1.50) * veil;
-    if (fineW > 0.0 && shape > 0.0) {
-      let nd = cloudNoise(pk * (4.5e3 / L.z) + ripple * 1.5 + vec3f(2.9));
-      var e = 0.40 * fineW * (1.0 - nd.a);
-      if (fineW > 0.45) {
-        let nm = cloudNoise(pk * (16e3 / L.z) + ripple * 2.4 + vec3f(9.1, 3.7, 1.4));
-        e += 0.20 * smoothstep(0.45, 0.95, fineW) * (0.65 - nm.g);
+    var shape = 0.0;
+    if (isEye) {
+      let n = cloudNoise(pk * (1e3 / L.z) + vec3f(f32(i) * 7.3) + swirl * 0.65);
+      let rim = mix(n.b, n.a, smoothstep(0.2, 0.8, hn));
+      shape = saturate((form.x * (0.78 + 0.44 * n.r + 0.24 * ripple.x) + 0.16 * (n.g - 0.50) - edge - 0.26 * (1.0 - rim) * (1.0 - form.x)) * 1.52) * veil;
+      if (fineW > 0.0 && shape > 0.0) {
+        let nd = cloudNoise(pk * (4.5e3 / L.z) + ripple * 1.5 + vec3f(2.9));
+        var e = 0.42 * fineW * (1.0 - nd.a);
+        if (fineW > 0.45) {
+          let nm = cloudNoise(pk * (16e3 / L.z) + ripple * 2.4 + vec3f(9.1, 3.7, 1.4));
+          e += 0.22 * smoothstep(0.45, 0.95, fineW) * (0.65 - nm.g);
+        }
+        shape = clamp((shape - max(0.0, e)) / max(1.0 - max(0.0, e), 0.15), 0.0, 1.0);
       }
-      shape = clamp((shape - max(0.0, e)) / max(1.0 - max(0.0, e), 0.15), 0.0, 1.0);
+    } else {
+      // Fast sun-shadow density from baked Cloud Lab skeleton directly
+      shape = saturate((form.x * 0.95 - edge) * 1.45) * veil;
     }
     // (the ammonia thin where the map's cover is — the belts: an optical depth of a few, the zones' ~10)
     let si = L.w * shape * select(1.0, 0.25 + 0.75 * cov0, i == 0u);
     if (si > 0.0) {
       s += si;
-      let topCol = mix(topLoc * 0.84, min(topLoc * 1.06 + vec3f(0.03), vec3f(0.95)), smoothstep(0.45, 0.88, hn));
-      a += si * giantLayerAlbedo(i, topCol);
-      skyAcc += si * form.y;
-      deepAcc += si * form.z;
-      massAcc += si * form.w;
+      if (isEye) {
+        // Vertical chemical & chromophore stratification: warm terracotta/ochre troughs -> ivory-cream sunlit crests
+        let warmTrough = topLoc * vec3f(0.95, 0.78, 0.64);
+        let frostCrest = min(topLoc * 1.08 + vec3f(0.04, 0.035, 0.025), vec3f(0.94));
+        let strata = mix(warmTrough, frostCrest, smoothstep(0.30, 0.85, hn + 0.18 * (form.y - 0.5)));
+        let topCol = mix(strata, strata * vec3f(1.08, 0.84, 0.72), 0.35 * vtx.x * (1.0 - hn));
+        a += si * giantLayerAlbedo(i, topCol);
+        skyAcc += si * form.y;
+        deepAcc += si * form.z;
+        massAcc += si * form.w;
+      }
     }
   }
 
   // Delicate high-altitude stratospheric ammonia wisps & gravity-wave cirrus (Family 5, eye rays only)
-  if (isEye) {
-    let cBase = giantLayer(m, 0u).x + 14e3 + ch4H * 0.5;
+  if (maybeCirrus) {
+    let cBase = L0.x + 14e3 + ch4H * 0.5;
     let cSpan = select(18e3, 14e3, m == 4u);
     let hnc = (h - cBase) / cSpan;
     if (hnc > 0.0 && hnc < 1.0) {
@@ -14065,17 +14109,12 @@ fn giantSigmaAt(m: u32, q: vec3f, q0: vec3f, h: f32, cover: vec3f, rkm: f32, det
     }
   }
 
-  // (the moist storms — Galileo's and Juno's lightning cells, the white plumes of the belts —: where the large noise is
-  // highest, a column from the water deck up to ~32 km over the ammonia's level — colossal Jovian supercells sculpted
-  // by Cloud Lab Family 2: spiraling updraft, cauliflower turrets, sheared anvil, overshooting dome & pendant mammatus)
-  let rare = select(0.05, 0.0, m == 4u);
-  // (V8: where the map is white about its latitude's mean — the plumes and white spots the probes saw —, the storms more
-  // likely, elsewhere a little rarer: GI_SB, the ray's — giantInside)
-  let gs = big.g + GI_SB;
+  // (the moist storms — Galileo's and Juno's lightning cells, the white plumes of the belts —: colossal Jovian supercells
+  // sculpted by Cloud Lab Family 2: spiraling updraft, cauliflower turrets, sheared anvil, overshooting dome & mammatus)
   let gsLoc = gs + 0.07 * smoothstep(0.03, 0.14, lzLoc);
   if (gsLoc > 0.62 + rare) {
-    let base = giantLayer(m, 2u).x;
-    let stormTop = giantLayer(m, 0u).x + 32e3 + ch4H * 0.5;
+    let base = L2.x;
+    let stormTop = L0.x + 32e3 + ch4H * 0.5;
     let hn = (h - base) / (stormTop - base);
     if (hn > 0.0 && hn < 1.08) {
       let nt = cloudNoise(pk * (1.0 / 18.0) + vec3f(4.4));
@@ -14085,28 +14124,36 @@ fn giantSigmaAt(m: u32, q: vec3f, q0: vec3f, h: f32, cover: vec3f, rkm: f32, det
       let top = 1.0 + 0.08 * smoothstep(0.84, 0.96, f) - 0.04 * (1.0 - nt.b);
       let v = smoothstep(0.0, 0.05, hn) * (1.0 - smoothstep(top - 0.06, top, hn));
       if (v > 0.0 && fs.x > 0.02) {
-        let nb = cloudNoise(pk * (1.0 / 4.2) + swirl * 0.5 + vec3f(6.2));
         let thr = mix(0.79, 0.70, anvil);
-        let stormGate = smoothstep(thr, thr + 0.06, f + 0.11 * (nb.g - 0.5)) * smoothstep(0.95, 1.0, eye.x) * (1.0 - smoothstep(0.05, 0.3, eye.y));
-        var w = saturate((fs.x * (0.82 + 0.36 * nb.r) - 0.14) * 1.45) * v * stormGate;
-        w = clamp(w - (1.0 - nb.b) * 0.32 * (1.0 - w), 0.0, 1.0);
-        if (fineW > 0.0 && w > 0.0) {
-          let nd = cloudNoise(pk * (1.0 / 0.9) + ripple * 1.4 + vec3f(1.9));
-          var e = 0.40 * fineW * (1.0 - nd.a);
-          if (fineW > 0.45) {
-            let nm = cloudNoise(pk * (1.0 / 0.32) + ripple * 2.2 + vec3f(7.3));
-            e += 0.18 * smoothstep(0.45, 0.95, fineW) * (0.65 - nm.g);
+        var w = 0.0;
+        if (isEye) {
+          let nb = cloudNoise(pk * (1.0 / 4.2) + swirl * 0.5 + vec3f(6.2));
+          let stormGate = smoothstep(thr, thr + 0.06, f + 0.11 * (nb.g - 0.5)) * smoothstep(0.95, 1.0, eye.x) * (1.0 - smoothstep(0.05, 0.3, eye.y));
+          w = saturate((fs.x * (0.82 + 0.36 * nb.r) - 0.14) * 1.45) * v * stormGate;
+          w = clamp(w - (1.0 - nb.b) * 0.32 * (1.0 - w), 0.0, 1.0);
+          if (fineW > 0.0 && w > 0.0) {
+            let nd = cloudNoise(pk * (1.0 / 0.9) + ripple * 1.4 + vec3f(1.9));
+            var e = 0.42 * fineW * (1.0 - nd.a);
+            if (fineW > 0.45) {
+              let nm = cloudNoise(pk * (1.0 / 0.32) + ripple * 2.2 + vec3f(7.3));
+              e += 0.20 * smoothstep(0.45, 0.95, fineW) * (0.65 - nm.g);
+            }
+            w = clamp((w - max(0.0, e)) / max(1.0 - max(0.0, e), 0.15), 0.0, 1.0);
           }
-          w = clamp((w - max(0.0, e)) / max(1.0 - max(0.0, e), 0.15), 0.0, 1.0);
+        } else {
+          let stormGate = smoothstep(thr, thr + 0.06, f) * smoothstep(0.95, 1.0, eye.x) * (1.0 - smoothstep(0.05, 0.3, eye.y));
+          w = saturate((fs.x * 0.95 - 0.14) * 1.40) * v * stormGate;
         }
         let sw = 2.2e-3 * w;
         if (sw > 0.0) {
           s += sw;
-          let stormCol = mix(mix(topLoc, vec3f(0.84, 0.58, 0.36), 0.38), vec3f(0.94, 0.94, 0.96), smoothstep(0.32, 0.72, hn));
-          a += sw * stormCol;
-          skyAcc += sw * fs.y;
-          deepAcc += sw * fs.z;
-          massAcc += sw * fs.w;
+          if (isEye) {
+            let stormCol = mix(mix(topLoc, vec3f(0.84, 0.56, 0.34), 0.42), vec3f(0.94, 0.94, 0.96), smoothstep(0.30, 0.72, hn));
+            a += sw * stormCol;
+            skyAcc += sw * fs.y;
+            deepAcc += sw * fs.z;
+            massAcc += sw * fs.w;
+          }
         }
       }
     }
@@ -14115,39 +14162,49 @@ fn giantSigmaAt(m: u32, q: vec3f, q0: vec3f, h: f32, cover: vec3f, rkm: f32, det
   // (the eye's wall: a cliff of towering terraced clouds round the clear polar well, up to ~55 km over the ammonia's,
   // sculpted by Cloud Lab Family 3 in the eye's spiral frame)
   if (eye.y > 0.03) {
-    let base = giantLayer(m, 2u).x;
-    let topw = giantLayer(m, 0u).x + 55e3 * eye.y * (0.75 + 0.5 * big.g);
+    let base = L2.x;
+    let topw = L0.x + 55e3 * eye.y * (0.75 + 0.5 * big.g);
     let hn = (h - base) / max(topw - base, 1.0);
     if (hn > 0.0 && hn < 1.0) {
       let rk = eye.z * rkm;
       let ph = fract(atan2(q0.y, q0.x) / TAU + rk * 3e-4) * 320.0;
       let fw = giantAtlas(vec2f(ph * 0.012, rk / 110.0) + warp2 * 0.4, hn, 3u);
-      let ns = cloudNoise(vec3f(rk / 7.0, ph, h / 3e3) + vec3f(5.1));
-      let nb = cloudNoise(q0 * (rkm + h * 1e-3) * (1.0 / 12.0) + vec3f(1.7));
-      let v = smoothstep(0.0, 0.08, hn) * (1.0 - smoothstep(0.75, 1.0, hn));
-      var w = smoothstep(0.32, 0.58, (0.45 * fw.x + 0.30 * ns.g + 0.25 * nb.g) * v + 0.35 * eye.y - 0.24 * hn);
-      w = clamp(w - (1.0 - ns.b) * 0.35 * (1.0 - w), 0.0, 1.0);
-      if (fineW > 0.0 && w > 0.0) {
-        let nd = cloudNoise(pk * (1.0 / 1.2) + vec3f(8.3));
-        let e = 0.4 * fineW * (1.0 - nd.a);
-        w = clamp((w - e) / (1.0 - e), 0.0, 1.0);
+      var w = 0.0;
+      if (isEye) {
+        let ns = cloudNoise(vec3f(rk / 7.0, ph, h / 3e3) + vec3f(5.1));
+        let nb = cloudNoise(q0 * (rkm + h * 1e-3) * (1.0 / 12.0) + vec3f(1.7));
+        let v = smoothstep(0.0, 0.08, hn) * (1.0 - smoothstep(0.75, 1.0, hn));
+        w = smoothstep(0.32, 0.58, (0.45 * fw.x + 0.30 * ns.g + 0.25 * nb.g) * v + 0.35 * eye.y - 0.24 * hn);
+        w = clamp(w - (1.0 - ns.b) * 0.35 * (1.0 - w), 0.0, 1.0);
+        if (fineW > 0.0 && w > 0.0) {
+          let nd = cloudNoise(pk * (1.0 / 1.2) + vec3f(8.3));
+          let e = 0.4 * fineW * (1.0 - nd.a);
+          w = clamp((w - e) / (1.0 - e), 0.0, 1.0);
+        }
+      } else {
+        let v = smoothstep(0.0, 0.08, hn) * (1.0 - smoothstep(0.75, 1.0, hn));
+        w = smoothstep(0.32, 0.58, fw.x * v + 0.35 * eye.y - 0.24 * hn);
       }
       let sw = 1.1e-3 * w;
       if (sw > 0.0) {
         s += sw;
-        a += sw * mix(vec3f(0.76, 0.78, 0.82), topLoc, hn);
-        skyAcc += sw * fw.y;
-        deepAcc += sw * fw.z;
-        massAcc += sw * fw.w;
+        if (isEye) {
+          a += sw * mix(vec3f(0.74, 0.77, 0.82), topLoc, hn);
+          skyAcc += sw * fw.y;
+          deepAcc += sw * fw.z;
+          massAcc += sw * fw.w;
+        }
       }
     }
   }
 
-  let invS = 1.0 / max(s, 1e-12);
-  GI_ALB = a * invS;
-  GI_SKY = select(1.0, clamp(skyAcc * invS, 0.10, 1.0), s > 0.0);
-  GI_DEEP = select(1.0, clamp(deepAcc * invS, 0.10, 1.0), s > 0.0);
-  GI_MASS = select(0.0, clamp(massAcc * invS, 0.0, 1.0), s > 0.0);
+  if (isEye) {
+    let invS = 1.0 / max(s, 1e-12);
+    GI_ALB = a * invS;
+    GI_SKY = select(1.0, clamp(skyAcc * invS, 0.10, 1.0), s > 0.0);
+    GI_DEEP = select(1.0, clamp(deepAcc * invS, 0.10, 1.0), s > 0.0);
+    GI_MASS = select(0.0, clamp(massAcc * invS, 0.0, 1.0), s > 0.0);
+  }
   return s;
 }
 // The giants' lightning (P11 D4): flashes in the moist storms' water clouds (Galileo's night images, Juno's — and its shallow
@@ -14318,7 +14375,7 @@ fn giantInside(look: vec3f, k: u32) -> EarthNear {
   let dTop = select(-1e9, giantDeckTop(m) + 10e3, hd > 0.0);
   for (var i = 0u; i < N; i++) {
     let dc = max(350.0, select(0.06, 0.03, hl < dTop) * t);
-    let ds = select(dc, clamp(0.015 * t, 150.0, dc), inCloud);
+    let ds = select(dc, clamp(0.018 * t, 180.0, dc), inCloud);
     t += ds;
     if (t > Dmax) { break; }
     // (the sample anywhere in its step — the start's jitter alone left the far samples where they were from one pass to the
@@ -14402,10 +14459,11 @@ fn giantInside(look: vec3f, k: u32) -> EarthNear {
       b *= 0.4;
       c *= 0.5;
     }
-    // (Cloud Lab bevel/powder relief + internal multi-scattering fill for colossal sunlit towers & anvils)
+    // (Cloud Lab bevel/powder relief + dual-lobe silver lining + internal multi-scattering fill for colossal sunlit towers & anvils)
     if (!clear) {
-      let powder = 1.0 - 0.45 * exp(-1.6 * (tl + sig * 1.5e3));
-      S = S * (0.62 + 0.40 * powder) + 0.04 * gMass * gSky * exp(-0.14 * tl) * smoothstep(-0.1, 0.15, mu0) * vec3f(1.0);
+      let powder = 1.0 - 0.48 * exp(-1.7 * (tl + sig * 1.5e3));
+      let silver = 0.22 * hgPhase(0.72, ct) * exp(-0.55 * tl) * sunT;
+      S = S * (0.60 + 0.42 * powder) + silver + 0.045 * gMass * gSky * exp(-0.14 * tl) * smoothstep(-0.1, 0.15, mu0) * vec3f(1.0);
     }
     // (the sky's light: the Sun's diffused down through the whole column above — μ₀/π by its diffuse transmission, a deck of
     // optical depth 10 still passing a quarter: an overcast's light)
@@ -14418,10 +14476,10 @@ fn giantInside(look: vec3f, k: u32) -> EarthNear {
     // (and in a cloud, Cloud Lab pre-integrated sky aperture, thick-core sheltering & warm deep-atmosphere bounce onto undersides)
     let ambBase = 0.32 * max(mu0 + 0.1, 0.0) * cloudDiffuseT(tz) * (0.6 + 0.4 * pow(max(luminance(sunT), 1e-4), 0.15)) *
       (0.65 + 0.35 * exp(-0.3 * tl)) * exp(-1.6 * hz * vec3f(0.7, 1.0, 1.5));
-    let skyOpen = mix(1.0, gSky, 0.52);
-    let shelter = 1.0 - smoothstep(0.16, 0.62, gMass) * (1.0 - exp(-0.35 * tl)) * 0.52;
-    let deepTint = mix(vec3f(0.96, 0.58, 0.28), vec3f(0.78, 0.78, 0.80), GI_POL);
-    let deepBounce = select(vec3f(0.0), 0.12 * gDeep * shelter * max(mu0 + 0.15, 0.0) * cloudDiffuseT(tz * 0.6) * deepTint, !clear);
+    let skyOpen = mix(1.0, gSky, 0.58);
+    let shelter = 1.0 - smoothstep(0.15, 0.60, gMass) * (1.0 - exp(-0.35 * tl)) * 0.58;
+    let deepTint = mix(vec3f(0.98, 0.56, 0.25), vec3f(0.78, 0.78, 0.80), GI_POL);
+    let deepBounce = select(vec3f(0.0), 0.14 * gDeep * shelter * max(mu0 + 0.15, 0.0) * cloudDiffuseT(tz * 0.6) * deepTint, !clear);
     let amb = select(ambBase, ambBase * skyOpen * shelter + deepBounce, !clear);
     let ka = mix(0.85, 0.55, smoothstep(0.05, 0.4, luminance(sunT)));
     var src = E * (alb * sig * (GI_KS * S + ka * amb) + br * (3.0 / (16.0 * PI)) * (1.0 + ct * ct) * sunT +
@@ -14437,7 +14495,7 @@ fn giantInside(look: vec3f, k: u32) -> EarthNear {
     T *= tr;
     hl = h;
     sl = src / max(ext, 1e-12);
-    if (T < 0.01) { tEnd = dm; break; }
+    if (T < 0.015) { tEnd = dm; break; }
   }
   // (level rays at the march's end: the haze beyond, its light as the last sample's; down: the deep's faint glow)
   if (tEnd < 0.0 && t > Dmax) { tEnd = Dmax; }

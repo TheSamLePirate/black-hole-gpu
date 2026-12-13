@@ -1,34 +1,34 @@
 import { afterAll, expect, test } from "bun:test";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { hostname } from "node:os";
 import { GFORM_COUNT, GFORM_LEVELS, GFORM_Z } from "../../../src/noise3d";
 import { App, E2E, stopServer } from "../lib/app";
 
 // Probe: Jupiter Cloud Lab volumetric formations (6 sculpted families in noiseTex GFORM_Z..NOISE_DEPTH).
-// Verifies the GPU-baked 3D atlas (6 distinct families) and captures five Jovian vistas:
-// Great Red Spot spiral collar, Equatorial Zone billow mesas & supercells, SEB jet-shear lanes,
-// deep sub-NH3 canyon, and North Polar Cyclone eyewall.
-// Class: probe-visual
-// Duration: ~2 min on this Mac
-// Done when: all 5 vistas captured with 0 JS/WebGPU errors and 6 distinct GPU atlas families verified.
+// Verifies the GPU-baked 3D atlas (6 distinct families, 0 GPU errors), captures five Jovian vistas,
+// and profiles GPU frame time (ms), trace pass time (ms) and real completed FPS on each vista.
+// Class: probe-perf
+// Duration: ~3 min on M1 Max / ~5 min on kerr-mini
+// Done when: all 5 vistas captured & profiled with 0 GPU errors and 6 distinct GPU atlas families verified.
 
-const OUT = "docs/progress/nuages-geantes";
+const OUT = process.env.JUPITER_OUT ?? "docs/progress/nuages-geantes";
 const T0 = 109.6;
 const SPM = 492.5490947;
 const TURN = (9.925 * 3600) / SPM;
 const T_PM = T0 + 49.7 + 0.16 * TURN;
 
 const VISTAS = [
-  { name: "01-grs-collar", altKm: 16, at: [-18.5, 126.4] as [number, number], aim: [-22.5, 124.5] as [number, number], fov: 65 },
-  { name: "02-eq-zone-supercells", altKm: 16, at: [-4.5, 114.0] as [number, number], aim: [-7.5, 119.0] as [number, number], fov: 65 },
+  { name: "01-grs-collar", altKm: 28, at: [-19.5, 126.4] as [number, number], aim: [-22.5, 124.5] as [number, number], fov: 64 },
+  { name: "02-eq-zone-supercells", altKm: 24, at: [-4.5, 114.0] as [number, number], aim: [-7.5, 119.0] as [number, number], fov: 64 },
   { name: "03-seb-jet-shear", altKm: 14, at: [-13.5, 126.4] as [number, number], aim: [-15.2, 131.0] as [number, number], fov: 68 },
   { name: "04-deep-canyon", altKm: -4, at: [-12.5, 126.4] as [number, number], aim: [-13.0, 130.0] as [number, number], fov: 68 },
-  { name: "05-north-polar-eyewall", altKm: 15, at: [88.6, 25.0] as [number, number], aim: [89.4, 120.0] as [number, number], fov: 68 },
+  { name: "05-north-polar-eyewall", altKm: 32, at: [88.6, 25.0] as [number, number], aim: [89.4, 120.0] as [number, number], fov: 65 },
 ];
 
 afterAll(stopServer);
 
 test.skipIf(!E2E)(
-  "Jupiter Cloud Lab: 6 GPU-baked giant families and 5 Jovian vistas",
+  "Jupiter Cloud Lab: 6 GPU-baked giant families, 5 Jovian vistas and GPU perf profile",
   async () => {
     mkdirSync(OUT, { recursive: true });
     const app = await App.boot({ width: 1280, height: 720, hash: `scene=${encodeURIComponent("Jupiter: from orbit")}` });
@@ -71,10 +71,13 @@ test.skipIf(!E2E)(
         return out;
       })()`);
       console.log("  Giant atlas family hashes:", hashes);
-      if (hashes.length > 0) {
-        expect(new Set(hashes).size).toBe(GFORM_COUNT);
-      }
+      expect(hashes.length).toBe(GFORM_COUNT);
+      expect(new Set(hashes).size).toBe(GFORM_COUNT);
 
+      const perf: Record<
+        string,
+        { gpuMs: number; traceMs: number; fps: number; frames: number; gpuErrors: number; size: [number, number] }
+      > = {};
       for (const v of VISTAS) {
         await app.js(`(() => {
           __bh.presets.zzj = {
@@ -89,18 +92,43 @@ test.skipIf(!E2E)(
           return 1;
         })()`);
         await app.settled();
-        await app.js(`(async () => {
-          for (let i = 0; i < 40; i++) {
-            __bh.touch();
-            await new Promise((q) => requestAnimationFrame(q));
-          }
-          return 1;
+        const m = await app.js<{
+          gpuMs: number;
+          traceMs: number;
+          fps: number;
+          frames: number;
+          gpuErrors: number;
+          size: [number, number];
+        }>(`(async () => {
+          const r = __bh.renderer;
+          const step = () => new Promise((q) => { __bh.touch(); requestAnimationFrame(q); });
+          for (let i = 0; i < 32; i++) await step();
+          r.prof.enabled = true;
+          r.prof.reset();
+          const done0 = r.completedFrames;
+          const t0 = performance.now();
+          while (performance.now() - t0 < 2000) await step();
+          const elapsed = (performance.now() - t0) / 1000;
+          const frames = r.completedFrames - done0;
+          const rows = r.prof.table();
+          const traceMs = rows.filter((p) => p.label.startsWith("trace")).reduce((s, p) => s + p.ms, 0);
+          const gpuMs = r.prof.frameMs;
+          r.prof.enabled = false;
+          return { gpuMs, traceMs, fps: frames / Math.max(elapsed, 0.001), frames, gpuErrors: r.gpuErrors, size: r.size };
         })()`);
+        perf[v.name] = m;
+        console.log(
+          `  ${v.name}: gpu=${m.gpuMs.toFixed(2)} ms · trace=${m.traceMs.toFixed(2)} ms · fps=${m.fps.toFixed(1)} (${m.frames} f) · err=${m.gpuErrors} · ${m.size[0]}x${m.size[1]}`,
+        );
+        expect(m.gpuErrors).toBe(0);
+        expect(m.frames).toBeGreaterThan(2);
         await app.settled();
         await app.shot(`${OUT}/${v.name}.png`);
-        console.log(`  Captured ${OUT}/${v.name}.png`);
       }
-      expect(hashes.length).toBe(GFORM_COUNT);
+
+      const host = hostname().replace(/[^a-zA-Z0-9_-]/g, "_");
+      writeFileSync(`${OUT}/perf-${host}.json`, JSON.stringify({ host, date: new Date().toISOString(), vistas: perf }, null, 2));
+      console.log(`  Wrote ${OUT}/perf-${host}.json`);
     } finally {
       app.close();
     }
