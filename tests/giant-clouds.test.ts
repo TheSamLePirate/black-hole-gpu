@@ -306,3 +306,38 @@ test("the level factor (giantLevel, the shader's twin) is the same north and sou
     }
   }
 });
+
+test("Cloud Lab giant formation atlas: 6 Jovian families, zero cross-family linear bleed, real map & pre-integrated lighting", async () => {
+  const { GFORM_COUNT, GFORM_LEVELS, GFORM_Z, GIANT_FORM_BAKE, NOISE_DEPTH } = await import("../src/noise3d");
+  expect(GFORM_COUNT).toBe(6);
+  expect(GFORM_LEVELS).toBe(24);
+  // Positive & negative witness: half-texel bias keeps every family strictly within its own slice band
+  const fits = (bias: number) => {
+    for (let i = 0; i < GFORM_COUNT; i++)
+      for (const h of [0, 0.001, 0.5, 0.999, 1]) {
+        const start = GFORM_Z + i * GFORM_LEVELS;
+        const z = Math.fround(Math.fround((start + bias + h * (GFORM_LEVELS - 1)) / NOISE_DEPTH) * NOISE_DEPTH) - 0.5;
+        if (z < start - 0.00005 || z > start + GFORM_LEVELS - 1 + 0.00005) return false;
+      }
+    return true;
+  };
+  expect(fits(0.5)).toBe(true);
+  expect(fits(0)).toBe(false);
+  // All 6 families sculpted in GIANT_FORM_BAKE
+  for (let fam = 0; fam < 5; fam++) expect(GIANT_FORM_BAKE).toContain(`case ${fam}u:`);
+  expect(GIANT_FORM_BAKE).toContain("default:");
+  // Shader integrates giantAtlas, per-sample Jovian map/wind/vortex geography, and Cloud Lab pre-integrated lighting
+  const sg = fnBody("giantSigmaAt");
+  expect(sg).toContain("giantAtlas(");
+  expect(sg).toContain("giantVortexLocal(");
+  expect(sg).toContain("giantTop(m, 0u, lat)");
+  expect(sg).toContain("GI_SKY =");
+  expect(sg).toContain("GI_DEEP =");
+  expect(sg).toContain("GI_MASS =");
+  const gi = fnBody("giantInside");
+  expect(gi).toContain("let gSky = GI_SKY;");
+  expect(gi).toContain("let gDeep = GI_DEEP;");
+  expect(gi).toContain("let gMass = GI_MASS;");
+  expect(gi).toContain("deepBounce");
+  expect(gi).toContain("powder");
+});

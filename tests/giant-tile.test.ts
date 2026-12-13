@@ -1,10 +1,22 @@
 import { expect, test } from "bun:test";
 import trace from "../src/shaders/trace.wgsl" with { type: "text" };
-import { BLUE_Z, FORM_Z, FORM_COUNT, FORM_LEVELS, NOISE_DEPTH, TILE_FRAMES, TILE_Z0 } from "../src/noise3d";
+import {
+  BLUE_Z,
+  FORM_COUNT,
+  FORM_LEVELS,
+  FORM_Z,
+  GFORM_COUNT,
+  GFORM_LEVELS,
+  GFORM_Z,
+  NOISE_DEPTH,
+  TILE_FRAMES,
+  TILE_Z0,
+} from "../src/noise3d";
 import { GIANT_TILE } from "../src/system/giant-tile";
 
-// The noise texture's two halves (PLAN-PLANETES-AAA P9 G8): the tracer reads them where noise3d.ts and giant-tile.ts write
-// them — the noises in slices 1–128 between their guards, the giants' tile from TILE_Z0, its frames in time.
+// The noise texture's halves (PLAN-PLANETES-AAA P9 G8): the tracer reads them where noise3d.ts and giant-tile.ts write
+// them — the noises in slices 1–128 between their guards, the giants' tile from TILE_Z0, its frames in time, blue noise,
+// Earth weather atlas, and giant-planet Cloud Lab formation atlas.
 
 const constOf = (name: string) => Number(trace.match(new RegExp(`^const ${name} = ([\\d.]+);`, "m"))?.[1]);
 
@@ -20,7 +32,10 @@ test("the tracer's noise and tile slices are the textures'", () => {
   expect(BLUE_Z + 1).toBe(FORM_Z);
   expect(constOf("FORM_Z")).toBe(FORM_Z);
   expect(constOf("FORM_LEVELS")).toBe(FORM_LEVELS);
-  expect(FORM_Z + FORM_COUNT * FORM_LEVELS).toBe(NOISE_DEPTH);
+  expect(FORM_Z + FORM_COUNT * FORM_LEVELS).toBe(GFORM_Z);
+  expect(constOf("GFORM_Z")).toBe(GFORM_Z);
+  expect(constOf("GFORM_LEVELS")).toBe(GFORM_LEVELS);
+  expect(GFORM_Z + GFORM_COUNT * GFORM_LEVELS).toBe(NOISE_DEPTH);
 });
 
 test("the tile's flow is unstable where it should be: its jets roll up (U0 n² > β), its steps within the CFL", () => {

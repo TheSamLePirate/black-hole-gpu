@@ -145,6 +145,36 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2026-12-13 20:15 UTC — Raffinement qualité AAA, optimisation `giantInside` et mesures perf/E2E sur M1 Max et kerr-mini (`feat/nuages-geantes-aaa`, §7, §8, §19)
+
+- Contribution à la destination : renforce la qualité visuelle Cloud Lab des nuages joviens/kroniens (4 octaves de sites dans l'atlas 3D, cisaillement thermique vertical, stratification chimique terracotta/crème/ambrée, double lobe *silver lining*) tout en ajoutant un filtrage rapide hors couches nuageuses et un chemin d'ombre solaire direct sur le squelette cuit.
+- Réalisé :
+  - `src/noise3d.ts` (`GIANT_FORM_BAKE`) : ajout d'une 4ᵉ octave de micro-tourelles (`cells = 32u`), crêtes déferlantes Kelvin-Helmholtz, gradins plus nets dans le vortex anticyclonique (Famille 3) et contraste d'occlusion pré-intégrée renforcé (`0.32`).
+  - `src/shaders/trace.wgsl` (`giantSigmaAt`, `giantInside`, `giantInsideW`) : porte de sortie rapide en air clair avant les lectures `mapHi`/`giantWind`/`swN`/`rpN`/`GTILE`, chemin d'ombre solaire rapide lisant directement `giantAtlas`, cisaillement zonal d'altitude, stratification verticale des couleurs, lobe forward *silver lining* (`hgPhase(0.72, ct)`), pas adaptatif (`0.018 * t`, min `180 m`), coupure `T < 0.015`, et **correctif horizon** (`giantCloudEnvelope = giantDeckTop + 38 km`, transition orbitale élargie à 60 km `smoothstep(-25e3, 35e3, hTan)`, `GI_NEAR/GI_FAR = 250/950 km` — supprime la ligne d'horizon sombre et évite le double tracé volume+surface sous 55 km).
+  - `tests/e2e/probes/jupiter-cloud-lab.e2e.test.ts` : ajout du profilage GPU (`r.prof.frameMs`, passe `trace*`, FPS complétés, `r.gpuErrors === 0`) sur les 5 vues et export JSON par machine.
+  - `docs/progress/reglages-machines/couts-reglages.md` : consignation des mesures M1 Max et kerr-mini.
+- Preuves :
+  - Statique et unitaire : `bun scripts/check-wgsl.ts` (99/99 shaders Apple), `biome check`, `pipeline-inventory --check`, 37/37 tests unitaires (`giant-clouds`, `giant-tile`, `cloud-forms`, `e2e-catalogue`).
+  - E2E + mesures GPU post-correctif sur **M1 Max** (fenêtre 1280×720 Retina 2×, `animate: false` traceur convergent) : `giant-free-camera` PASS (50,9 s), `jupiter-cloud-lab` PASS (74,5 s, 0 erreur GPU, 6 familles GPU vérifiées distinctes) — GRS 52,9 ms (trace 21,7 ms, 37,4 i/s), EZ 34,7 ms (16,4 ms, 49,0 i/s), SEB 280,4 ms (89,8 ms, 10,0 i/s), canyon −4 km 137,2 ms (68,7 ms, 13,4 i/s), pôle Nord 155,8 ms (74,8 ms, 12,7 i/s).
+  - E2E + mesures GPU post-correctif sur **`kerr-mini`** (kiosk 1×, `animate: false` traceur convergent, runs `20261213-211034` & `20261213-211637`) : `giant-free-camera` PASS (83,1 s), `jupiter-cloud-lab` PASS (83,0 s, 0 erreur GPU, mêmes 6 hashes GPU exacts) — GRS 68,9 ms (trace 28,0 ms, 25,5 i/s), EZ 70,0 ms (17,2 ms, 35,7 i/s), SEB 229,0 ms (105,5 ms, 8,5 i/s), canyon −4 km 240,3 ms (74,2 ms, 12,1 i/s), pôle Nord 261,8 ms (80,3 ms, 10,6 i/s).
+  - Non effectué : mesure en vol temps réel (`animate: true`, traceur temps réel avec reprojection temporelle) et A/B contre `main` avant Cloud Lab.
+- Limites / transitions restantes : les mesures ci-dessus portent sur le traceur convergent pleine résolution (`animate: false`) ; le coût en vol temps réel (`animate: true`) reste à mesurer. Les poses 01/02 à 24–28 km sont proches du sommet de la brume/couche NH₃ relevée.
+- Suite : ajouter une passe de mesure temps réel (`animate: true`, vol dans la SEB et au-dessus de la GRS) et un A/B contre le shader d'origine.
+
+### 2026-12-13 20:03 UTC — Nuages volumétriques des planètes géantes inspirés de Cloud Lab (branche `feat/nuages-geantes-aaa`, §7, §19)
+
+- Contribution à la destination : étend la méthode Cloud Lab (squelette 3D cuit, érosion multi-échelles déformée par le domaine, lumière pré-intégrée par colonne) aux nuages volumétriques de Jupiter et Saturne (`giantInside`, `giantSigmaAt`), couplés aux vrais motifs planétaires.
+- Réalisé :
+  - `src/noise3d.ts` : ajout d'un atlas 3D dédié aux planètes géantes (`GFORM_Z = 453`, `GFORM_COUNT = 6`, `GFORM_LEVELS = 24`, `NOISE_DEPTH = 597`, +18,8 Mio fixes dans `noiseTex`), cuit une fois au démarrage par le noyau compute `sculptGiant` (`GIANT_FORM_BAKE`) : (0) mésas et dômes de zones NH₃, (1) bandes de cisaillement de jet et rouleaux de Kelvin-Helmholtz, (2) supercellules convectives géantes à cheminée spirale, enclume cisaillée, dôme overshooting et lobes mammatus, (3) terrasses spirales de vortex anticycloniques (Grande Tache Rouge, Ovale BA, cyclone polaire), (4) canyons et falaises en surplomb des couches profondes NH₄SH/H₂O, (5) cirrus et ondes de gravité stratosphériques. Chaque voxel stocke `(densité, skyVis, deepVis, colMass)`.
+  - `src/shaders/trace.wgsl` : `giantAtlas`, `giantVortexLocal`, couplage spatial par pas de rayon à la carte réelle (`mapHi`), aux profils de vent/cisaillement (`giantWind`), à la topographie méthane Hubble OPAL (`giantTop`) et à la tuile de turbulence β-plane (`GTILE_Z0`), chemin rapide pour les rayons d'ombre solaire (`det == 0`), et éclairage pré-intégré Cloud Lab (`GI_SKY`, `GI_DEEP`, `GI_MASS`, relief `powder` et rebond chaud ambré des couches profondes NH₄SH).
+  - `scripts/check-wgsl.ts`, `docs/GRAPHICS-PIPELINE.md`, `docs/E2E-CATALOGUE.md`, `tests/giant-tile.test.ts`, `tests/giant-clouds.test.ts`, `tests/e2e/probes/jupiter-cloud-lab.e2e.test.ts`.
+- Preuves :
+  - Statique et unitaire : `bun scripts/check-wgsl.ts` (99/99 shaders Apple), `tsc --noEmit`, Biome, `pipeline-inventory --check`, `check:proofs` (16/16 suites, 0 violation), `tests/giant-clouds.test.ts` (14/14), `tests/giant-tile.test.ts` (2/2), `tests/cloud-forms.test.ts` (18/18), `tests/e2e-catalogue.test.ts` (3/3).
+  - WebGPU observé sur M1 Max : `bun run e2e jupiter-cloud-lab` (1/1 PASS, 6 familles GPU vérifiées distinctes par relecture, captures `docs/progress/nuages-geantes/03-seb-jet-shear.png` et `04-deep-canyon.png` montrant supercellules sculptées et canyons NH₄SH/NH₃).
+  - Non effectué : pas de benchmark A/B de cadence soutenue sur M1 Max ni sur kerr-mini, pas de suite complète `bun test` ni `check:explore`.
+- Limites / transitions restantes : les poses 01/02/05 de la sonde ont été placées dans le cœur du plafond NH₃ relevé (GRS/Zone/Pôle) et sont à recadrer au-dessus des sommets ou dans les vallées ; le coût GPU exact de `giantInside` reste à mesurer en A/B sur les deux Macs.
+- Suite : mesurer le coût GPU A/B de `giantInside` sur kerr-mini et M1 Max, et ajouter des vues de référence au-dessus de la Grande Tache Rouge et de l'hexagone de Saturne.
+
 ### 2026-12-13 18:52 UTC — stabilisation des contours et coût en vol (§7, §8)
 
 - Base 03211e1ce. `trace.wgsl` prépare le repère solaire hors de la boucle de densité de C11.
