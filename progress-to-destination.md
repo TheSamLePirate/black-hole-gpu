@@ -18543,3 +18543,14 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
   - Unitaires (`edmunds-ranger`, `edmunds-flora`, `edmunds-biomes`) : **18/18 PASS (45 912 assertions)**.
   - E2E WebGPU M1 Max (`bun run e2e edmunds-ranger`, `20261214-154944-MacBook-Pro-de-olivier`) : **3/3 PASS, 0 erreur GPU** ; Camp de Brand posé sur le H-pad (`pitch 0,0016°`, `roll 0,0002°`, `alt 0,000 m`, écart `lastNear.centre` **3,8 µm** sur 30 frames animées, **42 fps**), Canyon Oasis posé en pente (`alt -0,0019 m`, stable), décollage vertical VTOL (`drift 0,0 m/s`, `roll 0,000001°`, oiseaux noirs nets dans le ciel) + atterrissage auto à **1,5 m/s** sur le H-pad (**38 fps**).
 - **Suite** : vérification `check-wgsl`, `typecheck`, `check-proofs`, `proof-map`, `pipeline-inventory` et test en direct par Sam sur le serveur local.
+
+
+### 2026-12-14 16:15 UTC — Edmunds Ranger : cabrage roulage, maille fine 0,5 m sur Alpine Cordillera & alignement 3 roues sur la pente (`feat/edmunds-flora-aaa`)
+
+- **Contribution à la destination** : contact sol visuel et physique cohérent sur 100 % des reliefs d'Edmunds (jusqu'à 5 478 m) et roulage au décollage sans inversion au cabrage.
+- **Réalisé** (branche `feat/edmunds-flora-aaa`) :
+  - [src/controller/computer.ts](src/controller/computer.ts) : correction du signe de `groundAttitude()` (via `dot(cross(X, Z), u)` + recalcul de `u` avant le roulis) : le cabrage au roulage reste borné à +15° sans jamais basculer le vaisseau en sens inverse.
+  - [src/renderer.ts](src/renderer.ts) : `bodyGroundUnder()` évalue `edmundsSample(q, R, 0.05).h` pour Edmunds (et `relief(SURF.ice, ...)` pour Mann) afin que `body-raster` sélectionne sa maille la plus fine **0,5 m** même à 5 478 m d'altitude (au lieu de 64 m).
+  - [src/landing.ts](src/landing.ts), [src/game/place.ts](src/game/place.ts), [src/controller/motion.ts](src/controller/motion.ts), [src/controller/piloting.ts](src/controller/piloting.ts) : ajout de `groundNormal(F, xi)` (normale terrain ±4 m) pour aligner les 3 roues (principales + roue avant) sur la pente à la pose, au toucher de roues et au roulage.
+- **Preuves mesurées** :
+  - E2E WebGPU M1 Max (`bun run e2e edmunds-ranger`, `20261214-161307-MacBook-Pro-de-olivier`) : **4/4 PASS, 0 erreur GPU** ; Alpine Cordillera (`-66, 160`, 5 478 m, pente 18,8°) : `brAbove = 7,2 m` (maille 0,5 m), 3 roues collées au sol enneigé ; roulage cabré plein manche : `maxPitch = 15,000001°`, `hdgDiff = 0,000003°`, `vHor = 6,64 m/s`.

@@ -243,6 +243,37 @@ export function groundR(F: PlanetFrame, xi: Vec3): number {
   return F.R + relief(F.surf, [xi[0] / d, xi[1] / d, xi[2] / d], F.R * F.mPerM, 0.05, F.tSec) / F.mPerM;
 }
 
+/**
+ * Outward terrain surface normal at `xi` in the planet's local frame (4-tap central difference at ±4 m
+ * matching the Ranger's wheel track/base so all 3 wheels sit flush on slopes).
+ */
+export function groundNormal(F: PlanetFrame, xi: Vec3): Vec3 {
+  const d = len(xi);
+  const u: Vec3 = [xi[0] / d, xi[1] / d, xi[2] / d];
+  if (F.surf === SURF.ocean) return u;
+  const mR = F.R * F.mPerM;
+  const ref: Vec3 = Math.abs(u[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0];
+  const e1r: Vec3 = [ref[1] * u[2] - ref[2] * u[1], ref[2] * u[0] - ref[0] * u[2], ref[0] * u[1] - ref[1] * u[0]];
+  const l1 = len(e1r) || 1;
+  const e1: Vec3 = [e1r[0] / l1, e1r[1] / l1, e1r[2] / l1];
+  const e2: Vec3 = [u[1] * e1[2] - u[2] * e1[1], u[2] * e1[0] - u[0] * e1[2], u[0] * e1[1] - u[1] * e1[0]];
+  const step = 4.0;
+  const eps = step / mR;
+  const hAt = (s1: number, s2: number) => {
+    const p: Vec3 = [u[0] + e1[0] * s1 + e2[0] * s2, u[1] + e1[1] * s1 + e2[1] * s2, u[2] + e1[2] * s1 + e2[2] * s2];
+    const lp = len(p) || 1;
+    return relief(F.surf, [p[0] / lp, p[1] / lp, p[2] / lp], mR, 0.05, F.tSec);
+  };
+  const g1 = (hAt(eps, 0) - hAt(-eps, 0)) / (2 * step);
+  const g2 = (hAt(0, eps) - hAt(0, -eps)) / (2 * step);
+  // Clamp extreme cliff normals (> 40°) so the craft never tips upside down on a vertical crag
+  const gLen = Math.hypot(g1, g2);
+  const k = gLen > 0.84 ? 0.84 / gLen : 1;
+  const n: Vec3 = [u[0] - k * (g1 * e1[0] + g2 * e2[0]), u[1] - k * (g1 * e1[1] + g2 * e2[1]), u[2] - k * (g1 * e1[2] + g2 * e2[2])];
+  const ln = len(n) || 1;
+  return [n[0] / ln, n[1] / ln, n[2] / ln];
+}
+
 /** Air density at a height [kg/m³]. */
 export function airDensity(F: PlanetFrame, hM: number): number {
   return airAt(F.atm, Math.max(hM, 0) * F.mPerM).rho;

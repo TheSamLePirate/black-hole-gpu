@@ -12,7 +12,7 @@ import { soiOf } from "../system/our-side";
 import { bodyFixedOf, figureUp, fromBodyFixed, groundPointOf, groundVelocity, heightOverGround, solidBody } from "../system/our-surface";
 import { body as sysBody, GARGANTUA_SYSTEM } from "../system/bodies";
 import { circularOrbit } from "../system/kerr-orbits";
-import { GEAR as HOLE_GEAR, groundR, localToZamo, planetFrame, toGlobal, zamoBeta } from "../landing";
+import { GEAR as HOLE_GEAR, groundNormal, groundR, localToZamo, planetFrame, toGlobal, zamoBeta } from "../landing";
 import { millerWaves, SURF } from "../terrain";
 import { mouth, sphericalFrame } from "../wormhole";
 import { ECLIPTIC, elements, stateFrom, type Axes, type OrbitSpec } from "./orbit";
@@ -487,12 +487,14 @@ export function theirGroundPose(body: string, el: number, az: number, t: number,
   const cart = (v: Vec3): Vec3 => [0, 1, 2].map((i) => v[0] * f.er[i]! + v[1] * f.et[i]! + v[2] * f.ep[i]!) as Vec3;
   const axes = properBodyAxes(F, { r: f.r, theta: f.th, phi: f.ph, zamo: zamo(f.r, f.th, spin), beta: b } as CameraFrame);
   const direction = (v: Vec3): Vec3 => cart([0, 1, 2].map((i) => axes.reduce((sum, a, j) => sum + a[i]! * v[j]!, 0)) as Vec3);
-  let heading = sub(g, q.map((c) => c * dot(g, q)) as Vec3);
+  // Align ship's up to the true terrain normal so all 3 wheels (nose + mains) rest flush on slopes!
+  const nUp = groundNormal(F, xi);
+  let heading = sub(g, nUp.map((c) => c * dot(g, nUp)) as Vec3);
   // At the sub-primary point (or its antipode), the projected primary direction vanishes.
   // Keep a real tangent heading instead of handing a zero nose vector to the ship attitude.
   if (Math.hypot(...heading) < 1e-6) {
-    const pole: Vec3 = Math.abs(q[2]) < 0.9 ? [0, 0, 1] : [0, 1, 0];
-    heading = sub(pole, q.map((c) => c * dot(pole, q)) as Vec3);
+    const pole: Vec3 = Math.abs(nUp[2]) < 0.9 ? [0, 0, 1] : [0, 1, 0];
+    heading = sub(pole, nUp.map((c) => c * dot(pole, nUp)) as Vec3);
   }
   const h = unit(heading);
   return {
@@ -500,7 +502,7 @@ export function theirGroundPose(body: string, el: number, az: number, t: number,
     X: glob.X,
     vel: cart(b),
     fwd: direction(h),
-    up: direction(q),
+    up: direction(nUp),
     localLanded: { body, xi },
     note: `${def.name}: on the ground, Gargantua ${el}° up`,
   };

@@ -270,4 +270,85 @@ describe.skipIf(!E2E)("Ranger flight & terrain collision on Edmunds", () => {
     expect(land.gpuErrors).toBe(0);
     expect(app.cdp.errors).toEqual([]);
   }, 300_000);
+
+  test("Alpine Cordillera (-66, 160): fine 0.5m terrain mesh (no floating) & 3-wheel slope alignment + rolling pitch-up never reverses", async () => {
+    // 1. Land at Alpine Cordillera (h = 5478 m, 18.8 deg slope): verify bodyRaster uses fine ground height, not 0!
+    await app.js(`(() => {
+      __bh.settings.ship = true;
+      __bh.settings.shipMount = "chase";
+      __bh.settings.animate = true;
+      __bh.game.land("edmunds", -66, 160);
+      for (let i = 0; i < 60; i++) __bh.step(1 / 60);
+      __bh.touch();
+      return 1;
+    })()`);
+    await settle();
+
+    const alpine = await app.js<{
+      landed: boolean;
+      alt: number;
+      brAbove: number;
+      gpuErrors: number;
+    }>(`(() => {
+      const c = __bh.camera;
+      const sf = c.surfaceInfo();
+      return {
+        landed: !!sf?.landed,
+        alt: sf?.alt ?? 999,
+        brAbove: __bh.renderer.bodyRaster?.above ?? 9999,
+        gpuErrors: __bh.renderer.gpuErrors,
+      };
+    })()`);
+    console.log("  alpine-cordillera:", JSON.stringify(alpine));
+    await shot("ranger-alpine-cordillera");
+
+    expect(alpine.landed).toBe(true);
+    expect(Math.abs(alpine.alt)).toBeLessThan(0.05);
+    expect(alpine.brAbove).toBeLessThan(25); // true AGL (~2-6 m in chase cam), NOT 5480 m!
+    expect(alpine.gpuErrors).toBe(0);
+
+    // 2. Takeoff roll at Brand's Camp with heavy nose-up pitch: must clamp cleanly at <= 16 deg and NEVER flip backwards!
+    const rollTest = await app.js<{
+      hdgStart: number;
+      hdgEnd: number;
+      hdgDiffDeg: number;
+      maxPitchDeg: number;
+      vHor: number;
+      crashed: boolean;
+    }>(`(() => {
+      const c = __bh.camera;
+      __bh.game.land("edmunds", -4.00005, 123.00036);
+      for (let i = 0; i < 15; i++) __bh.step(1 / 60);
+      const hdgStart = (c.attitudeNow()?.heading ?? 0) * 180 / Math.PI;
+      c.pilot.throttle = 0.35;
+      let maxPitchDeg = -999;
+      // Hold full nose-up pitch while rolling on Edmunds
+      window.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyS", key: "s", bubbles: true }));
+      for (let i = 0; i < 90; i++) {
+        __bh.step(1 / 60);
+        const p = (c.attitudeNow()?.pitch ?? 0) * 180 / Math.PI;
+        if (p > maxPitchDeg) maxPitchDeg = p;
+      }
+      window.dispatchEvent(new KeyboardEvent("keyup", { code: "KeyS", key: "s", bubbles: true }));
+      c.pilot.throttle = 0;
+      const hdgEnd = (c.attitudeNow()?.heading ?? 0) * 180 / Math.PI;
+      const raw = Math.abs(hdgEnd - hdgStart) % 360;
+      const hdgDiffDeg = raw > 180 ? 360 - raw : raw;
+      const sf = c.surfaceInfo();
+      return {
+        hdgStart,
+        hdgEnd,
+        hdgDiffDeg,
+        maxPitchDeg,
+        vHor: sf?.vHor ?? 0,
+        crashed: !!c.crashedText,
+      };
+    })()`);
+    console.log("  takeoff-roll-pitchup:", JSON.stringify(rollTest));
+
+    expect(rollTest.crashed).toBe(false);
+    expect(rollTest.vHor).toBeGreaterThan(2);
+    expect(rollTest.maxPitchDeg).toBeLessThan(18);
+    expect(rollTest.hdgDiffDeg).toBeLessThan(15); // NEVER flipped 180 deg backwards!
+  }, 300_000);
 });

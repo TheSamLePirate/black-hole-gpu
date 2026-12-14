@@ -21,7 +21,7 @@ import { landingEnd, siteDir, sitesOf, type Site } from "../game/sites";
 import { cartToGeodetic, flatteningOf } from "../system/ellipsoid";
 import { aeroForces, airAt, airTop, entryInterface, highAlphaAuthority } from "../aero";
 import { giantWindAt } from "../system/giant-winds";
-import { GEAR, groundR, localAccel, localToZamo, planetFrame, toGlobal, toLocal, zamoBeta, zamoToLocal } from "../landing";
+import { GEAR, groundNormal, groundR, localAccel, localToZamo, planetFrame, toGlobal, toLocal, zamoBeta, zamoToLocal } from "../landing";
 import { circularSpeed, type FlightMode, type PilotInput } from "../pilot";
 import { JET } from "../game/jet";
 import {
@@ -1467,7 +1467,7 @@ function flyShip(this: CameraController, dt: number, pad: ReturnType<GamepadInpu
       if (nav) this.groundAttitude(nav.radial);
       if (nav && this.rollSite) this.rolloutSteer(nav.radial, dt, inp.yaw);
     }
-  } else if (this.local?.L.rolling) this.groundAttitude(localToZamo(unitV(this.local.L.xi), this.local.F));
+  } else if (this.local?.L.rolling) this.groundAttitude(localToZamo(groundNormal(this.local.F, this.local.L.xi), this.local.F));
   // (an assembly turns about its centre of mass: the flown craft's centre swings round it)
   if (before) this.turnAboutCom(before, mp.com);
   const simDt = s.animate ? timeRate(s) * dt : 0;

@@ -19,7 +19,7 @@ import { horizon, type Vec3 } from "../physics";
 import { BODY_NAMES, type Body } from "../targeting";
 import { fromZamo, toZamo } from "../geodesic";
 import { spinFromZamo, spinToZamo } from "../gyro";
-import { GEAR, groundR, localToZamo, planetFrame, stepLocal, toGlobal, zamoBeta, zamoToLocal } from "../landing";
+import { GEAR, groundNormal, groundR, localToZamo, planetFrame, stepLocal, toGlobal, zamoBeta, zamoToLocal } from "../landing";
 import { fleet } from "../fleet";
 import { VESSELS } from "../vessels";
 import { flyDneg, holeToRep, mouth, radius, repToHole, sphericalFrame, toMouth, type Dneg } from "../wormhole";
@@ -224,8 +224,8 @@ function fallStep(this: CameraController, simDt: number, keys: Vec3, fast: boole
         this.onPilotMessage?.(tf("Struck a frozen cloud at {0}", unitsOf(this.s.units).fSpd(r.impact ?? 0)));
         this.crashed(`${VESSELS[fleet.active].name}: struck one of Mann's frozen clouds at ${(r.impact ?? 0).toFixed(0)} m/s`);
       } else if (r.impact !== null && !was) {
-        // (the Ranger rests on its belly: levelled on the ground, nose on the horizon — keep poseKey synced so localFlight keeps L.landed!)
-        this.levelShip(localToZamo([L.xi[0], L.xi[1], L.xi[2]], F));
+        // (the Ranger rests on all 3 wheels: aligned to the terrain normal on slopes, nose on the slope plane — keep poseKey synced!)
+        this.levelShip(localToZamo(groundNormal(F, L.xi), F));
         this.local!.key = this.poseKeyNow();
         const name = BODY_NAMES[F.id as Body];
         const v = r.impact;

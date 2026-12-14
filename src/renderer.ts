@@ -334,6 +334,8 @@ import {
   edmundsSample,
   edmundsVegetationAt,
   mapHeightSampler,
+  relief,
+  SURF,
   setTitanSeas,
   tileFallbackSampler,
   titanSeaAt,
@@ -13662,7 +13664,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
         fovDegrees: s.fov,
         mPerM: 1476.625 * s.massSolar,
         jitter,
-        ground: this.bodyGroundUnder(near, nb.id),
+        ground: this.bodyGroundUnder(near, nb.id, 1476.625 * s.massSolar),
       },
       { params: this.paramBuf, sampler: this.sampler, relief: this.hdMap.relief, tiles: this.tilesTexture, stamp: this.moonTiles.stamp },
       this.prof.pass("body raster heights"),
@@ -13735,12 +13737,18 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
 
   /** the measured ground's height over the near world's sphere under the camera [m] — its global map's (the Moon's, Mars's:
    *  moon-tiles.ts WORLDS) —, 0 for the procedural worlds (body-raster.ts BodyRasterView.ground) */
-  private bodyGroundUnder(near: NonNullable<Renderer["lastNear"]>, id: string): number {
-    const f = WORLDS[id] && this.moonTiles.world === id ? this.moonTiles.fallback : null;
-    if (!f) return 0;
+  private bodyGroundUnder(near: NonNullable<Renderer["lastNear"]>, id: string, mPerM: number): number {
     const e = bodyEye(near);
     const r = Math.hypot(...e);
-    return f(e.map((x) => x / r) as Vec3);
+    if (!(r > 0)) return 0;
+    const q: Vec3 = [e[0] / r, e[1] / r, e[2] / r];
+    const f = WORLDS[id] && this.moonTiles.world === id ? this.moonTiles.fallback : null;
+    if (f) return f(q);
+    // Procedural Gargantua worlds (Edmunds up to 5.5 km Alpine Cordillera, Mann): pass true terrain height so
+    // bodyRaster selects its finest 0.5 m clipmap cell instead of 64 m triangles at mountain elevation!
+    if (id === "edmunds") return edmundsSample(q, near.radius * mPerM, 0.05).h;
+    if (id === "mann") return relief(SURF.ice, q, near.radius * mPerM, 0.05, 0);
+    return 0;
   }
 
   /** the frame's sub-pixel jitter in NDC — the rays' own (trace.wgsl rasterJitter: the same Halton index) */
