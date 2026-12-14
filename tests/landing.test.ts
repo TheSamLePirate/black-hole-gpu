@@ -113,7 +113,7 @@ test("relief: Mann's ice and Edmunds' rock within their bounds, Miller at sea le
     hi = Math.max(hi, h);
     const r = relief(SURF.rock, q, 6.371e6);
     expect(r).toBeGreaterThanOrEqual(0);
-    expect(r).toBeLessThan(1800);
+    expect(r).toBeLessThan(6000);
     expect(relief(SURF.ocean, q, 6.371e6)).toBe(0);
   }
   // (the shader bounds its march at 4 200 m, Edmunds' at 1 800 m)

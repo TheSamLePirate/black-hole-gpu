@@ -135,7 +135,7 @@ import { basis, cameraFrame, repPose, setHolePose, setHomePose, switchAnchor } f
 import { bodyView, earthGround, earthStart, ourState, referenceBody, saturnDeparture, tiltAway } from "./system/our-side";
 import { fromBodyFixed, toBodyFixed } from "./system/our-surface";
 import { lin as lin3, sub as sub3 } from "./math/vec3";
-import { theirFlightPose, theirGroundPose, theirOrbitPose, universeOf } from "./game/place";
+import { theirFlightPose, theirGroundPose, theirOrbitPose, theirSitePose, universeOf } from "./game/place";
 import { CameraController, isTyping } from "./controls";
 import { effectiveBindings, freeCameraKeys } from "./input/bindings";
 import { matchKey, type KeyAction } from "./input/keymap";
@@ -2253,7 +2253,29 @@ async function main() {
     // to the flight to find from the pose: a few hundredths of a second off at a third of light's speed, it met Miller's sea
     // at 346 m/s, or broke up — PLAN-PLANETES-AAA P3)
     let landedAt: { body: string; xi: [number, number, number] } | null = null;
-    if (typeof pose === "object" && universeOf(pose.body ?? "earth") === "gargantua" && pose.altKm === undefined) {
+    if (typeof pose === "object" && universeOf(pose.body ?? "earth") === "gargantua" && pose.at) {
+      // Specific site on one of Gargantua's worlds (e.g. Brand's Camp, Canyon Oasis, Turquoise Coast — free camera or craft)
+      const altM = pose.altKm !== undefined ? pose.altKm * 1000 : (pose.standM ?? 35);
+      const p = theirSitePose(
+        pose.body!,
+        pose.at[0],
+        pose.at[1],
+        altM,
+        pose.heading ?? 0,
+        time ?? sim.time,
+        settings.spin,
+        settings.massSolar,
+      );
+      landedAt = p.localLanded ?? null;
+      settings.shipLookYaw = settings.shipLookPitch = 0;
+      setHolePose(settings, p.X, p.fwd, p.up, p.vel);
+      settings.motion = "geodesic";
+      if (!settings.ship && settings.rotation !== "tripod") {
+        settings.rotation = "tripod";
+        camera.setRotation("tripod");
+      }
+      void aimAt(null, pose.off ?? [0, 0]);
+    } else if (typeof pose === "object" && universeOf(pose.body ?? "earth") === "gargantua" && pose.altKm === undefined) {
       // on the ground of one of Gargantua's worlds, Gargantua above the horizon: the nose level towards
       // it, the look raised to it (as the map has it: its light bent, the ship's speed, move it on the sky)
       const el = pose.holeEl ?? 20;

@@ -252,7 +252,7 @@ export function localPatch(
   list: GpuBody[],
   velocity: (k: number) => Vec3,
   dRdL = 1,
-  ground?: { time: number; spin: number; massSolar: number },
+  ground?: { time: number; spin: number; massSolar: number; camBody?: { body: string; qM: Vec3 } },
 ): LocalPatch | null {
   if (cam.region === "throat" && cam.ell < 0) return ourPatch(cam, list, dRdL, velocity);
   if (cam.region !== "hole") return null;
@@ -284,11 +284,12 @@ export function localPatch(
     };
     if (ground && b.kind === BODY_PLANET && d < 1.05 * b.radius) {
       const F = planetFrame(b.id, ground.time, ground.spin, ground.massSolar);
-      const L = toLocal(F, X, [0, 0, 0]);
-      if (Math.hypot(...L.xi) < 1.02 * F.R) {
+      const exact = ground.camBody?.body === b.id ? ground.camBody.qM : null;
+      const xi: Vec3 = exact ? [exact[0] / F.mPerM, exact[1] / F.mPerM, exact[2] / F.mPerM] : toLocal(F, X, [0, 0, 0]).xi;
+      if (Math.hypot(...xi) < 1.02 * F.R) {
         const axes = properBodyAxes(F, cam);
         best.axes = axes;
-        best.centre = [0, 1, 2].map((i) => -axes.reduce((sum, a, j) => sum + (a[i]! * L.xi[j]!) / F.R, 0)) as Vec3;
+        best.centre = [0, 1, 2].map((i) => -axes.reduce((sum, a, j) => sum + (a[i]! * xi[j]!) / F.R, 0)) as Vec3;
       }
     }
   });

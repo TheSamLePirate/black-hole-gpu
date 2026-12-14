@@ -507,6 +507,48 @@ export function theirGroundPose(body: string, el: number, az: number, t: number,
 }
 
 /**
+ * Place a camera or craft at a specific geodetic (lat, lon) [°] and altitude above the relief [m]
+ * on one of Gargantua's worlds, facing `headingDeg` [° from North, eastwards].
+ */
+export function theirSitePose(
+  body: string,
+  lat: number,
+  lon: number,
+  altM: number,
+  headingDeg: number,
+  t: number,
+  spin: number,
+  massSolar: number,
+): Pose {
+  const F = planetFrame(body, t, spin, massSolar);
+  const def = sysBody(GARGANTUA_SYSTEM, body);
+  const D = Math.PI / 180;
+  const q: Vec3 = [Math.cos(lat * D) * Math.cos(lon * D), Math.cos(lat * D) * Math.sin(lon * D), Math.sin(lat * D)];
+  const rG = groundR(F, [q[0] * F.R, q[1] * F.R, q[2] * F.R]) + Math.max(altM, 2) / F.mPerM;
+  const xi: Vec3 = [q[0] * rG, q[1] * rG, q[2] * rG];
+  const landed = altM <= 5;
+  const glob = toGlobal(F, { xi, w: [0, 0, 0], landed });
+  const b = zamoBeta(glob.X, glob.V, spin);
+  const f = sphericalFrame(glob.X);
+  const cart = (v: Vec3): Vec3 => [0, 1, 2].map((i) => v[0] * f.er[i]! + v[1] * f.et[i]! + v[2] * f.ep[i]!) as Vec3;
+  const axes = properBodyAxes(F, { r: f.r, theta: f.th, phi: f.ph, zamo: zamo(f.r, f.th, spin), beta: b } as CameraFrame);
+  const direction = (v: Vec3): Vec3 => cart([0, 1, 2].map((i) => axes.reduce((sum, a, j) => sum + a[i]! * v[j]!, 0)) as Vec3);
+  const east = Math.hypot(q[0], q[1]) > 1e-6 ? unit([-q[1], q[0], 0]) : ([1, 0, 0] as Vec3);
+  const north = unit(cross(q, east));
+  const A = headingDeg * D;
+  const h = unit([0, 1, 2].map((i) => north[i]! * Math.cos(A) + east[i]! * Math.sin(A)) as Vec3);
+  return {
+    frame: "hole",
+    X: glob.X,
+    vel: cart(b),
+    fwd: direction(h),
+    up: direction(q),
+    localLanded: landed ? { body, xi } : undefined,
+    note: `${def.name}: ${lat.toFixed(1)}°, ${lon.toFixed(1)}° (${Math.round(altM)} m)`,
+  };
+}
+
+/**
  * Beside one of our bodies, at rest against it (the hover autopilot then holds it there): `altKm`
  * above its surface (by default two radii: three from its centre, the approach's stand-off), on its
  * sunlit side a little round towards its evening, nose on it; within its sphere of influence. The Sun:

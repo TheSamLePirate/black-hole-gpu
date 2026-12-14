@@ -820,6 +820,10 @@ export class PlanetCharacter {
     const placed = sp.rigWorld();
     this.placed = placed ? { X: [...placed.X] as Vec3, q } : null;
   }
+  /** Exact body-fixed camera position [m] on Gargantua's worlds — avoids float64 2026 M roundtrip cancellation on Edmunds. */
+  cameraBodyPos(): { body: string; qM: Vec3 } | null {
+    return this.active && !this.ours && this.camQ ? { body: this.body, qM: this.camQ } : null;
+  }
   frame(): CharacterFrame | null {
     if (!this.active) return null;
     const v = this.c.spectator?.rigWorld();

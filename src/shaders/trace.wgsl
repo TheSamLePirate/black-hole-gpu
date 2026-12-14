@@ -1627,6 +1627,34 @@ fn giantTileAt(ll: vec2f, m3: vec3f, L: f32, tn: f32, salt: u32, warp: vec2f) ->
   GT_LAST = gp / max(wsum, 1e-6);
   return acc / max(wsum, 1e-6);
 }
+// Edmunds' wispy cirrus & cyclonic frontal cloud field (~32% cover, drifting on zonal winds; single-loop -> 1 tfbmF call site)
+fn edmundsCloud(q: vec3f, tSec: f32, hi: bool) -> f32 {
+  let ang = tSec * 1.1e-5;
+  let ca = cos(ang);
+  let sa = sin(ang);
+  let qr = vec3f(q.x * ca - q.y * sa, q.x * sa + q.y * ca, q.z);
+  // Subtle zonal shear along latitude -> realistic trade-wind streaks & mid-latitude cyclonic fronts
+  let qs = vec3f(qr.x, qr.y, qr.z * 1.45);
+  var w = 0.0;
+  var c = 0.0;
+  let nIt = select(1u, 2u, hi);
+  for (var i = 0u; i < nIt; i++) {
+    let p = select(
+      qs * 7.5 + vec3f(w * 1.85, -w * 1.55, w * 0.75) + vec3f(9.2, 4.1, -2.8),
+      select(qs * 7.0 + vec3f(9.2, 4.1, -2.8), qs * 3.4 + vec3f(2.7, -1.4, 3.1), hi),
+      i == 0u,
+    );
+    let oct = select(4.5, select(2.0, 3.0, hi), i == 0u);
+    let v = tfbmF(p, oct);
+    if (i == 0u && hi) { w = v; } else { c = v; }
+  }
+  // Subtropical desert belts slightly clearer, mid-latitude storm tracks slightly cloudier
+  let latBelt = 0.08 * sin(abs(qr.z) * 5.8 - 0.5);
+  let band = 0.5 + 1.18 * c + latBelt;
+  let cl = smoothstep(0.48, 0.88, band);
+  return pow(cl, 1.35);
+}
+
 fn planetAlbedo(k: u32, qb: vec3f, tEm: f32) -> vec4f {
   let b2 = bodies[BV * k + 2u];
   let nrm = qb;
@@ -1661,22 +1689,174 @@ fn planetAlbedo(k: u32, qb: vec3f, tEm: f32) -> vec4f {
     alb = mix(alb, vec3f(0.25, 0.26, 0.28), smoothstep(0.85, 0.97, r) * 0.6);
     alb *= 0.9 + 0.1 * tfbmF(q * 40.0, max(oc - 2.0, 1.0));
   } else if (surf == 2u) {
-    // Edmunds: a desert — ochre, rust, grey rock, pale sand in the basins
-    let f1 = tfbmF(q * 1.2 + vec3f(7.1), oc);
-    let f2 = tfbmF(q * 4.0 + vec3f(2.3), max(oc - 1.0, 1.0));
-    alb = mix(vec3f(0.6, 0.45, 0.29), vec3f(0.52, 0.31, 0.19), smoothstep(-0.25, 0.25, f1));
-    alb = mix(alb, vec3f(0.36, 0.34, 0.32), smoothstep(0.2, 0.5, f2) * 0.8);
-    alb = mix(alb, vec3f(0.76, 0.7, 0.58), smoothstep(0.25, 0.5, -f1) * 0.7);
-    // (near: the rock's own mottling, kilometres down to metres)
-    alb *= 0.8 + 0.4 * (0.5 + 0.5 * tfbmF(q * 300.0 + vec3f(4.4), max(oc - 6.0, 0.0)));
-    // (near — the ground's height known, EDM_H —: its strata, bands of rust, cream and grey every ~23 m, seen on the mesas'
-    // cliffs and the canyons' walls — PLAN-PLANETES-AAA P5)
-    if (EDM_H > -1e8) {
-      let band = EDM_H / 23.0 + 0.6 * tfbmF(q * 2000.0 + vec3f(1.3), 2.0);
-      let b = fract(band);
-      let layer = fract(floor(band) * 0.618);
-      let strata = mix(mix(vec3f(0.62, 0.36, 0.22), vec3f(0.78, 0.66, 0.5), smoothstep(0.3, 0.7, layer)), vec3f(0.45, 0.42, 0.4), step(0.85, layer));
-      alb = mix(alb, strata, 0.55 * smoothstep(0.0, 0.15, b) * smoothstep(1.0, 0.85, b));
+    // Edmunds (Option 1 — living arid exo-Earth): 8 coherent biomes from orbit (satellite photorealism) to ground
+    let M = edmundsMacro(qb);
+    let landRaw = M[0].x;
+    let humid = M[0].y;
+    let tect = M[0].z;
+    let volc = M[0].w;
+    let polar = M[1].x;
+    let erg = M[1].y;
+    let oasis = M[1].z;
+    let mesaZone = M[1].w;
+    let lat = abs(qb.z);
+    let near = EDM_H > -1e8;
+    // Continuous transition from ground (< 450 m/px) to orbital satellite view (> 4.5 km/px)
+    let orbMix = select(1.0, smoothstep(450.0, 4500.0, EDM_FOOT), near);
+    // Single-loop 3-scale noise: ground mottle + orbital fractal coastlines/fjords & geomorphology (1 tfbmF call site -> lean D3D12 inlining)
+    var mottle = 0.5;
+    var orbCoast = 0.0;
+    var orbGeo = 0.0;
+    let nScale = select(1u, 3u, orbMix > 0.001);
+    for (var oi = 0u; oi < nScale; oi++) {
+      let op = select(
+        select(
+          qb * 46.0 + vec3f(orbCoast * 1.35, -orbCoast * 1.15, 2.9),
+          qb * 16.0 + vec3f(3.7, -2.1, 5.4),
+          oi == 1u,
+        ),
+        qb * 240.0 + vec3f(4.4),
+        oi == 0u,
+      );
+      let oo = select(
+        select(clamp(oc - 2.0, 2.5, 5.5), clamp(oc - 1.0, 3.0, 6.5), oi == 1u),
+        clamp(oc - 5.0, 1.0, 5.0),
+        oi == 0u,
+      );
+      let ov = tfbmF(op, oo);
+      if (oi == 0u) { mottle = 0.5 + 0.5 * ov; }
+      else if (oi == 1u) { orbCoast = ov; }
+      else { orbGeo = ov; }
+    }
+    let landEff = landRaw + 0.10 * orbCoast * orbMix;
+    let depthNear = select(max(-landRaw * 1300.0, 0.0), EDM_DEPTH, near);
+    let depthOrb = max(-landEff * 1300.0, 0.0);
+    let depth = mix(depthNear, depthOrb, orbMix);
+    let isWater = depth > 0.0;
+    EDM_WATER_ORB = select(0.0, smoothstep(0.0, 12.0, depth), !near);
+    if (isWater) {
+      // Inland seas, turquoise lagoons & canyon rivers: realistic dark satellite navy ocean -> bright turquoise shallow shelves
+      let shallow = exp(-depth / mix(22.0, 16.0, orbMix));
+      let mid = exp(-depth / mix(110.0, 65.0, orbMix));
+      let deepCol = mix(vec3f(0.014, 0.050, 0.115), vec3f(0.006, 0.017, 0.048), orbMix);
+      let midCol = mix(vec3f(0.038, 0.195, 0.255), vec3f(0.014, 0.055, 0.110), orbMix);
+      let shelfCol = mix(vec3f(0.13, 0.44, 0.46), vec3f(0.045, 0.19, 0.23), orbMix);
+      let waterAlb = mix(deepCol, midCol, mid);
+      let coastWater = mix(waterAlb, shelfCol, shallow) * (0.90 + 0.18 * mix(mottle, 0.5 + 0.5 * orbGeo, orbMix));
+      // Smooth 2.5 m beach/shallow-water anti-aliased edge on ground
+      let wetBeach = vec3f(0.32, 0.23, 0.14) * (0.9 + 0.18 * mottle);
+      alb = mix(wetBeach, coastWater, select(1.0, mix(smoothstep(0.0, 2.5, depth), 1.0, orbMix), near));
+      EDM_ROUGH = mix(0.18, mix(0.06, 0.14, orbMix), select(1.0, mix(smoothstep(0.0, 2.5, depth), 1.0, orbMix), near));
+      EDM_F0 = mix(0.04, 0.02, select(1.0, mix(smoothstep(0.0, 2.5, depth), 1.0, orbMix), near));
+      EDM_AO = 1.0;
+    } else {
+      // Base badlands & arid continental ochre/terracotta (desaturated natural NASA/ESA satellite albedos from orbit)
+      let redRock = mix(vec3f(0.54, 0.28, 0.16), vec3f(0.36, 0.19, 0.12), orbMix);
+      let ochre = mix(vec3f(0.64, 0.44, 0.26), vec3f(0.46, 0.33, 0.21), orbMix);
+      let paleSand = mix(vec3f(0.79, 0.64, 0.43), vec3f(0.60, 0.48, 0.33), orbMix);
+      let warmGold = mix(vec3f(0.68, 0.49, 0.29), vec3f(0.52, 0.38, 0.24), orbMix);
+      let oliveSteppe = mix(vec3f(0.24, 0.31, 0.13), vec3f(0.13, 0.18, 0.085), orbMix);
+      let amberFlora = mix(vec3f(0.39, 0.35, 0.15), vec3f(0.24, 0.23, 0.12), orbMix);
+      let granite = mix(vec3f(0.31, 0.29, 0.28), vec3f(0.22, 0.20, 0.19), orbMix);
+      let basalt = mix(vec3f(0.12, 0.115, 0.125), vec3f(0.11, 0.10, 0.105), orbMix);
+      let snowCol = vec3f(0.84, 0.88, 0.92);
+      let iceBlue = vec3f(0.50, 0.65, 0.78);
+      let texF = mix(mottle, 0.5 + 0.5 * orbGeo, orbMix);
+
+      alb = mix(ochre, redRock, smoothstep(0.06, 0.38, landEff) * (0.40 + 0.60 * texF));
+      var rough = 0.78;
+      var f0 = 0.04;
+
+      // Golden sand ergs (with fine wind-scoured orbital sand streaks)
+      let ergEff = clamp(erg + 0.22 * orbCoast * orbMix, 0.0, 1.0) * smoothstep(0.0, 0.08, landEff);
+      let ergCol = mix(warmGold, paleSand, 0.30 + 0.70 * texF);
+      alb = mix(alb, ergCol, ergEff);
+      rough = mix(rough, 0.88, ergEff);
+
+      // Terraced mesas & sedimentary plateaus
+      let mesaTop = mix(mix(vec3f(0.60, 0.36, 0.21), vec3f(0.41, 0.25, 0.16), orbMix), mix(vec3f(0.69, 0.51, 0.33), vec3f(0.50, 0.37, 0.25), orbMix), texF);
+      alb = mix(alb, mesaTop, mesaZone * 0.72);
+
+      // Fertile valleys, badlands & K2 olive-amber oases (feathered organically in orbit so zero cartoon green blobs)
+      let canyonWet = select(0.0, EDM_CANYON * smoothstep(140.0, 5.0, EDM_H), near && orbMix < 0.5);
+      let flatOk = select(1.0, 1.0 - smoothstep(0.14, 0.30, EDM_SLOPE), near && orbMix < 0.5);
+      let oasisOrb = clamp(oasis * smoothstep(-0.18, 0.38, orbCoast + 0.25 * orbGeo), 0.0, 1.0);
+      let veg = clamp(max(mix(oasis, oasisOrb, orbMix), canyonWet * 0.85) * flatOk * (1.0 - polar), 0.0, 1.0);
+      let vegCol = mix(oliveSteppe, amberFlora, smoothstep(0.32, 0.76, texF));
+      alb = mix(alb, vegCol, veg * mix(0.88, 0.74, orbMix));
+      rough = mix(rough, 0.86, veg);
+
+      // Alpine cordilleras (granite + jagged ridged mountain spines in orbit + snowline)
+      let alpRock = mix(granite, vec3f(0.38, 0.32, 0.28), texF);
+      let alpW = smoothstep(0.10, 0.52, tect);
+      alb = mix(alb, alpRock, alpW);
+      rough = mix(rough, 0.68, alpW);
+
+      // Volcanic basalt provinces & calderas (feathered organically by fractal detail in orbit — zero cow-spots)
+      let volcEff = smoothstep(0.15, 0.58, volc + 0.20 * orbCoast * orbMix);
+      let volcCol = mix(basalt, vec3f(0.21, 0.18, 0.17), texF * 0.75);
+      alb = mix(alb, volcCol, volcEff * mix(1.0, 0.82, orbMix));
+      rough = mix(rough, 0.38, volcEff);
+      f0 = mix(f0, 0.06, volcEff);
+
+      // Sedimentary strata & talus — ONLY on steep cliffs & canyon walls when close to the ground
+      if (near && orbMix < 0.6) {
+        let groundW = 1.0 - orbMix;
+        let cliff = smoothstep(0.14, 0.36, EDM_SLOPE);
+        let talus = smoothstep(0.08, 0.22, EDM_SLOPE) * (1.0 - smoothstep(0.28, 0.50, EDM_SLOPE));
+        let band = EDM_H / 28.0 + 0.55 * (mottle - 0.5);
+        let b = fract(band);
+        let layer = fract(floor(band) * 0.618034);
+        let s1 = mix(vec3f(0.58, 0.27, 0.15), vec3f(0.76, 0.61, 0.44), smoothstep(0.25, 0.72, layer));
+        let strata = mix(s1, vec3f(0.38, 0.33, 0.31), step(0.82, layer));
+        let sedZone = (1.0 - 0.85 * volc) * (1.0 - 0.75 * polar);
+        alb = mix(alb, strata, cliff * sedZone * 0.72 * groundW * smoothstep(0.0, 0.12, b) * smoothstep(1.0, 0.88, b));
+        alb *= 1.0 - 0.22 * talus * sedZone * groundW;
+
+        // Alpine snowline (Andes/Tibet-like dry arid mountains)
+        let snowLine = mix(4100.0, 1100.0, smoothstep(0.18, 0.84, lat)) + 360.0 * (mottle - 0.5);
+        let alpSnow = smoothstep(snowLine - 220.0, snowLine + 280.0, EDM_H) * (1.0 - smoothstep(0.22, 0.40, EDM_SLOPE));
+        alb = mix(alb, snowCol, alpSnow * 0.90 * groundW);
+        rough = mix(rough, 0.28, alpSnow * groundW);
+
+        // Wet dark shoreline band within ~3.5 m of sea/river level
+        let wetShore = smoothstep(3.5, 0.0, EDM_H) * smoothstep(0.14, -0.02, landRaw) * groundW;
+        alb *= mix(1.0, 0.48, wetShore);
+        rough = mix(rough, 0.16, wetShore);
+        f0 = mix(f0, 0.045, wetShore);
+
+        // Analytical cavity AO (deep canyons & steep cliff bases)
+        EDM_AO = mix(1.0, clamp(1.0 - 0.35 * EDM_CANYON - 0.18 * cliff, 0.48, 1.0), groundW);
+      } else {
+        EDM_AO = 1.0;
+      }
+
+      // Orbital snow-capped jagged mountain spines & dendritic continental geological shading
+      if (orbMix > 0.01) {
+        let ridgeSpines = pow(1.0 - abs(orbGeo), 2.2);
+        let orbSnow = smoothstep(0.30, 0.72, tect + 0.18 * ridgeSpines) * (0.45 + 0.55 * smoothstep(0.12, 0.62, lat));
+        alb = mix(alb, snowCol, orbSnow * 0.86 * orbMix);
+        // Subtle geological shadow-carving of continental basins & ridges from space
+        alb *= mix(1.0, 0.72 + 0.50 * (0.5 + 0.5 * orbGeo) - 0.14 * (1.0 - ridgeSpines) * tect, orbMix);
+      }
+
+      // Polar ice caps & frozen tundra (fractured sea-ice margin in orbit)
+      let polarEff = smoothstep(0.15, 0.85, polar + 0.16 * orbCoast * orbMix);
+      let polarCol = mix(iceBlue, snowCol, smoothstep(0.30, 0.80, polarEff) * (0.75 + 0.25 * texF));
+      alb = mix(alb, polarCol, polarEff);
+      rough = mix(rough, 0.24, polarEff);
+      f0 = mix(f0, 0.035, polarEff);
+
+      // Subtle kilometre-to-metre mineral mottling on ground
+      alb *= mix(0.86 + 0.28 * mottle, 1.0, orbMix);
+      EDM_ROUGH = rough;
+      EDM_F0 = f0;
+    }
+    if (!near) {
+      let tSec = select(tEm * 492.549, tEm * P.near5.w, u32(P.near1.w) == k);
+      let cl = edmundsCloud(qb, tSec, true);
+      alb = mix(alb, vec3f(0.88, 0.90, 0.93), cl * 0.90);
+      EDM_WATER_ORB *= 1.0 - cl * 0.94;
     }
   } else if (surf >= 4u) {
     // its map: longitude about the pole, latitude (linear: an sRGB view; scaled to its albedo)
@@ -2375,7 +2555,17 @@ var<private> HD_N_ON: bool = false;
 var<private> REL_SH: f32 = 1.0;
 // (nearShadow without the horizon map: its caller — earthNear — reads it itself, after the march's fade — H3)
 var<private> HZ_SKIP: bool = false;
-var<private> EDM_H: f32 = -1e9; // (near Edmunds: the ground's height [m] — its strata's colours, planetAlbedo)
+var<private> EDM_H: f32 = -1e9; // (near Edmunds: the ground's height [m] — its strata & biomes, planetAlbedo)
+var<private> EDM_DEPTH: f32 = 0.0; // (near Edmunds: bathymetric water depth [m] on inland seas & canyon rivers)
+var<private> EDM_CANYON: f32 = 0.0; // (near Edmunds: incised canyon intensity 0..1 for AO & oasis floor)
+var<private> EDM_SLOPE: f32 = 0.0; // (near Edmunds: 1 - dot(n, up) so strata appear only on steep cliffs)
+var<private> EDM_ROUGH: f32 = 0.78; // (near Edmunds: per-biome PBR roughness)
+var<private> EDM_F0: f32 = 0.04; // (near Edmunds: per-biome dielectric F0)
+var<private> EDM_AO: f32 = 1.0; // (near Edmunds: analytical cavity ambient occlusion)
+var<private> EDM_WATER_ORB: f32 = 0.0; // (orbit Edmunds: inland sea glint mask)
+var<private> EDM_FOOT: f32 = 1.0; // (near Edmunds: current pixel footprint [m] for smooth ground->orbit satellite transition)
+var<private> EDM_MACRO_Q: vec3f = vec3f(0.0); // (cached macro fields over ~25 km -> 20x faster nearShadow + reliefNormal)
+var<private> EDM_MACRO_C: mat2x4f = mat2x4f(vec4f(0.0), vec4f(0.0));
 var<private> BODYW: mat3x3f = mat3x3f(1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0);
 
 // Lit by its source alone (the disk seen as one light, or its star): the far view's shading. nrm,
@@ -2487,10 +2677,10 @@ fn planetShade(k: u32, nrm: vec3f, pat: vec3f, ldir: vec3f, view: vec3f, tEm: f3
   A = vec4f(A.rgb * ALB_GAIN * ALB_TINT, A.w);
   let surf = u32(A.w);
   var spec = 0.0;
-  if (surf == 0u) {
-    // the glint of the light source on the water
+  if (surf == 0u || (surf == 2u && EDM_WATER_ORB > 0.0)) {
+    // the glint of the light source on the water (Miller's sea or Edmunds' inland seas from orbit)
     let hv = normalize(ldir + view);
-    spec = 0.6 * pow(max(dot(nrm, hv), 0.0), 180.0);
+    spec = select(0.55 * EDM_WATER_ORB, 0.6, surf == 0u) * pow(max(dot(nrm, hv), 0.0), 180.0);
   }
   // atmosphere: the sunlit air (Rayleigh blue) over the whole day side, brighter along the limb
   let rim = pow(1.0 - mu, 3.0) * smoothstep(-0.1, 0.4, dot(nrm, ldir));
@@ -4208,7 +4398,8 @@ fn trace(ndc: vec2f, rnd: f32, tNow: f32) -> TraceOut {
       if (k < ourStart() && bodyKind(k) != 0u) {
         let le = nearLight(k).e;
         let ll = luminance(le);
-        if (ll > 0.0) { wb = ll / max(mix(vec3f(ll), le, 0.6), vec3f(1e-30)); }
+        let wbAmt = select(0.6, 0.28, u32(bodies[BV * k + 2u].z) == 2u);
+        if (ll > 0.0) { wb = ll / max(mix(vec3f(ll), le, wbAmt), vec3f(1e-30)); }
       }
       let nair = nearAir(look, select(1e30, hitT, hitT > 0.0), k);
       if (hitT > 0.0) {
@@ -4308,7 +4499,7 @@ fn reliefMax(surf: u32) -> f32 {
   if (titanKernel() && surf == TITAN_SURF) { return 1100.0; }
   if (surf == 0u) { return 1300.0; }
   if (surf == 1u) { return 4600.0; }
-  if (surf == 2u) { return 1800.0; }
+  if (surf == 2u) { return 6000.0; }
   // (the moons' own ground over their craters — moonOwn: Io's massifs up to 8 km; Europa's ridges, Ganymede's grooves,
   // Enceladus's stripes within the craters' 500 m — their rims ~100 m, the swell 90 m —: a higher shell, a longer march)
   if (surf == 14u) { return 8600.0; }
@@ -4570,6 +4761,158 @@ fn reliefStep(surf: u32, q: vec3f, foot: f32, mR: f32, tSec: f32) -> f32 {
   if (!hasDem(surf)) { return base; }
   return base + demFine(q, foot, true);
 }
+// Edmunds' planet-scale climate & tectonic fields (terrain.ts edmundsMacro, identical — cached over ~25 km so nearShadow & reliefNormal evaluate it ONCE):
+// col[0] = (landRaw, humid, tect, volc), col[1] = (polar, erg, oasis, mesaZone)
+fn edmundsMacro(q: vec3f) -> mat2x4f {
+  if (dot(q, EDM_MACRO_Q) > 0.99999) { return EDM_MACRO_C; }
+  var n = array<f32, 6>(0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
+  let freqs = array<f32, 6>(2.2, 2.2, 2.9, 4.2, 4.4, 6.8);
+  let offs = array<f32, 6>(5.7, 19.3, 1.1, 8.1, 5.2, 13.4);
+  let octs = array<i32, 6>(1, 1, 4, 3, 2, 2);
+  for (var i = 0u; i < 6u; i++) {
+    var p = q * freqs[i] + vec3f(offs[i]);
+    if (i == 2u) { p += vec3f(0.34 * n[0], 0.34 * n[1], -0.28 * n[0]); }
+    else if (i == 4u) { p += vec3f(0.25 * n[1], -0.25 * n[0], 0.0); }
+    n[i] = tfbm(p, octs[i]);
+  }
+  let cont = n[2];
+  let humidN = n[3];
+  let tectN = n[4];
+  let volcN = n[5];
+  let lat = abs(q.z);
+  let landRaw = cont + 0.13;
+  let tectRidge = 1.0 - abs(tectN);
+  let tect = smoothstep(0.86, 0.985, tectRidge) * smoothstep(-0.02, 0.13, landRaw);
+  let polar = smoothstep(0.81, 0.93, lat + 0.09 * cont - 0.05 * humidN);
+  let coastWet = exp(-max(landRaw, 0.0) * 6.5);
+  let humid = clamp(0.40 + 0.85 * humidN + 0.28 * coastWet - 0.28 * tect, 0.0, 1.0);
+  let volc = smoothstep(0.11, 0.29, volcN) * smoothstep(0.02, 0.15, landRaw) * (1.0 - 0.8 * tect) * (1.0 - 0.75 * polar);
+  let erg = smoothstep(0.03, 0.15, landRaw) * smoothstep(0.46, 0.23, humid) * (1.0 - tect) * (1.0 - volc) * (1.0 - polar);
+  let oasis = smoothstep(0.0, 0.10, landRaw) * smoothstep(0.51, 0.71, humid) * (1.0 - 0.85 * tect) * (1.0 - 0.85 * volc) * (1.0 - polar);
+  let mesaZone = smoothstep(0.04, 0.20, landRaw) * (1.0 - 0.85 * tect) * (1.0 - 0.85 * volc) * (1.0 - 0.72 * erg) * (1.0 - 0.7 * polar);
+  EDM_MACRO_Q = q;
+  EDM_MACRO_C = mat2x4f(vec4f(landRaw, humid, tect, volc), vec4f(polar, erg, oasis, mesaZone));
+  return EDM_MACRO_C;
+}
+
+// Shield volcanoes & sunken calderas inside Edmunds' volcanic provinces (terrain.ts edmundsCaldera, identical)
+fn edmundsCaldera(q: vec3f, foot: f32) -> f32 {
+  let w = ownFade(12000.0, foot);
+  if (w <= 0.0) { return 0.0; }
+  let p = q * 28.0;
+  let c = floor(p);
+  let r = hash4(bitcast<vec3u>(vec3i(c)) ^ vec3u(0x9e3779b9u, 0x2545f491u, 0x85ebca6bu));
+  if (r.w >= 0.42) { return 0.0; }
+  let ctr = c + vec3f(0.5) + (r.xyz - 0.5) * 0.35;
+  let x = length(p - ctr);
+  let rad = 0.13 + 0.11 * fract(r.x * 7.13);
+  let shield = 640.0 * smoothstep(rad * 2.6, rad * 0.95, x);
+  let bowl = 440.0 * (1.0 - smoothstep(rad * 0.78, rad * 1.02, x));
+  let dr = (x - rad * 1.02) / (0.14 * rad);
+  let rim = 110.0 * exp(-dr * dr);
+  return w * (shield + rim - bowl);
+}
+
+// Edmunds' relief (terrain.ts edmundsSample, identical — continuous fractional-octave LOD, zero clipmap seams, cached macro):
+fn edmundsRelief(q: vec3f, foot: f32, mR: f32) -> f32 {
+  let M = edmundsMacro(q);
+  let landRaw = M[0].x;
+  let tect = M[0].z;
+  let volc = M[0].w;
+  let polar = M[1].x;
+  let erg = M[1].y;
+  let mesaZone = M[1].w;
+  var h = landRaw * 1250.0;
+  var canyon = 0.0;
+  if (landRaw > -0.04) {
+    let landFade = smoothstep(-0.01, 0.05, landRaw);
+    let canyonMask = smoothstep(0.05, 0.20, landRaw) * (1.0 - 0.85 * polar);
+    let freqs = array<f32, 7>(180.0, 380.0, 320.0, 340.0, 140.0, 2600.0, 22000.0);
+    let offs = array<f32, 7>(11.2, 2.1, 9.0, 5.4, 15.2, 3.2, 14.1);
+    let maxO = array<f32, 7>(2.0, 3.5, 3.5, 4.0, 3.0, 3.0, 2.5);
+    let gates = array<bool, 7>(
+      true,
+      mesaZone > 0.01,
+      canyonMask > 0.01,
+      tect > 0.01,
+      volc > 0.01,
+      landFade > 0.01,
+      landFade > 0.01 && !NO_OWN,
+    );
+    var nz = array<f32, 7>(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
+    var octs = array<f32, 7>(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
+    for (var i = 0u; i < 7u; i++) {
+      if (!gates[i]) { continue; }
+      let o = layerOctF(freqs[i], foot, mR, maxO[i]);
+      if (o <= 0.0) { continue; }
+      var p = q * freqs[i] + vec3f(offs[i]);
+      if (i == 1u) { p += vec3f(0.40 * nz[0], -0.40 * nz[0], 0.0); }
+      else if (i == 2u) { p += vec3f(0.55 * nz[0], -0.55 * nz[0], 0.0); }
+      nz[i] = tfbmF(p, o);
+      octs[i] = o;
+    }
+    let warp = nz[0] * min(octs[0], 1.0);
+    if (octs[1] > 0.0) {
+      let mesaN = 0.5 + 0.5 * nz[1];
+      let talus = smoothstep(0.32, 0.54, mesaN) * 150.0;
+      let bench1 = smoothstep(0.46, 0.54, mesaN) * 260.0;
+      let bench2 = smoothstep(0.60, 0.65, mesaN) * 440.0;
+      h += (talus + bench1 + bench2) * mesaZone * min(octs[1], 1.0);
+    }
+    if (octs[2] > 0.0) {
+      let ridge = 1.0 - abs(nz[2]);
+      let gorgeOuter = smoothstep(0.70, 0.89, ridge);
+      let gorgeInner = smoothstep(0.86, 0.97, ridge);
+      let w = min(octs[2], 1.0);
+      canyon = max(gorgeOuter * 0.5, gorgeInner) * canyonMask * w;
+      h -= (gorgeOuter * 360.0 + gorgeInner * 420.0) * canyonMask * w;
+    }
+    if (octs[3] > 0.0) {
+      let alpN = 1.0 - abs(nz[3]);
+      h += (1450.0 + 2850.0 * alpN * alpN) * tect * tect * min(octs[3], 1.0);
+    }
+    if (volc > 0.01) {
+      if (octs[4] > 0.0) { h += (320.0 + 780.0 * (0.5 + 0.5 * nz[4])) * volc * min(octs[4], 1.0); }
+      h += edmundsCaldera(q, foot) * volc;
+    }
+    let meso = nz[5];
+    if (octs[5] > 0.0) {
+      let crag = 1.0 - abs(meso);
+      let amp = (130.0 + 230.0 * tect + 150.0 * volc + 95.0 * mesaZone) * (1.0 - 0.72 * erg);
+      h += (0.45 * (0.5 + 0.5 * meso) + 0.55 * crag * crag) * amp * landFade * min(octs[5], 1.0);
+    }
+    let wDune = ownFade(220.0, foot);
+    if (erg > 0.01 && wDune > 0.0 && !NO_OWN) {
+      // Fixed base wind axes + bounded domain warp -> natural sinuous dunes, ZERO concentric bullseye rings!
+      let u1 = q.x * 0.6 + q.y * 0.8 + q.z * 0.15;
+      let u2 = -q.x * 0.8 + q.y * 0.6 + q.z * 0.1;
+      let ph1 = u1 * 14000.0 + 3.2 * warp + 1.8 * meso;
+      let x1 = fract(ph1 / TAU);
+      let d1 = select(smoothstep(1.0, 0.76, x1), smoothstep(0.0, 0.76, x1), x1 < 0.76);
+      let ph2 = u2 * 9500.0 - 2.4 * meso + 1.6 * warp;
+      let x2 = fract(ph2 / TAU);
+      let d2 = select(smoothstep(1.0, 0.74, x2), smoothstep(0.0, 0.74, x2), x2 < 0.74);
+      h += (d1 * 32.0 + d2 * 12.0) * erg * wDune;
+    }
+    if (octs[6] > 0.0) {
+      let outRidge = 1.0 - abs(nz[6]);
+      h += (0.5 + 0.5 * nz[6] + 0.6 * outRidge * outRidge) * 20.0 * (1.0 - 0.8 * erg) * landFade * min(octs[6], 1.0);
+    }
+    h += 280.0 * polar * smoothstep(-0.05, 0.08, landRaw);
+  }
+  // Brand's Camp (-4° S, 123° E): natural 180 m flat landing terrace at 380 m (eased smoothly out to 420 m)
+  let dCamp = length(q - vec3f(-0.54331232, 0.83662760, -0.06975647));
+  if (dCamp < 6.6e-5) {
+    let flat = smoothstep(6.6e-5, 2.8e-5, dCamp);
+    h = mix(h, 380.0, flat);
+  }
+  if (!NO_OWN) {
+    EDM_DEPTH = max(-h, 0.0);
+    EDM_CANYON = canyon;
+  }
+  return max(h, 0.0);
+}
+
 // the relief alone (its normal: the measured heights' is the finer map's, hdNormal)
 // foot: the pixel's footprint on the ground [m], mR: metres per radius (the layers' detail)
 fn reliefBase(surf: u32, q: vec3f, foot: f32, mR: f32, tSec: f32) -> f32 {
@@ -4592,31 +4935,7 @@ fn reliefBase(surf: u32, q: vec3f, foot: f32, mR: f32, tSec: f32) -> f32 {
     if (ou > 0) { h += (0.5 + 0.5 * tfbm(q * 300000.0, ou)) * 4.0; }
     return h;
   }
-  if (surf == 2u) {
-    // Edmunds: plateaus, mesas, dunes
-    let base = 0.5 + 0.5 * tfbm(q * 5.0, max(layerOct(5.0, foot, mR, 5), 1));
-    var h = base * 1000.0;
-    // (mesas: flat tops, steep cliffs — their strata are the albedo's, planetAlbedo: stepped in the relief, a gentle flank drew
-    // them as contour lines in shadow — PLAN-PLANETES-AAA P5)
-    let om = layerOct(300.0, foot, mR, 3);
-    if (om > 0) { h += smoothstep(0.572, 0.588, 0.5 + 0.5 * tfbm(q * 300.0, om)) * 380.0; }
-    // (canyons cut into the high plateaus: a network of steep-walled gorges, ~200 m deep)
-    let ocn = layerOct(200.0, foot, mR, 4);
-    if (ocn > 0) { h -= smoothstep(0.8, 0.95, 1.0 - abs(tfbm(q * 200.0 + vec3f(9.0), ocn))) * 200.0 * smoothstep(0.5, 0.62, base); }
-    let oh = layerOct(3000.0, foot, mR, 3);
-    if (oh > 0) { h += (0.5 + 0.5 * tfbm(q * 3000.0 + vec3f(3.0), oh)) * 200.0; }
-    let ou = layerOct(300000.0, foot, mR, 2);
-    if (ou > 0) { h += (0.5 + 0.5 * tfbm(q * 300000.0, ou)) * 3.0; }
-    let od = layerOct(30000.0, foot, mR, 1);
-    if (od > 0) {
-      // (the dunes: their long windward slope, their steep slip face downwind — a fifth of their wavelength)
-      let ph = dot(q, vec3f(0.6, 0.8, 0.0)) * 30000.0 + 4.0 * tfbm(q * 80.0, 2);
-      let x = fract(ph / TAU);
-      let dune = select(smoothstep(1.0, 0.8, x), smoothstep(0.0, 0.8, x), x < 0.8);
-      h += dune * 25.0 * smoothstep(0.45, 0.25, base);
-    }
-    return h;
-  }
+  if (surf == 2u) { return edmundsRelief(q, foot, mR); }
   if (surf == 0u) { return millerWave(q, foot, mR, tSec).x; }
   return 0.0;
 }
@@ -4837,9 +5156,10 @@ fn reliefNormal(surf: u32, qb: vec3f, t: f32, tSec: f32, minFoot: f32) -> vec3f 
   let e = max(t * pixFoot(), 2.0 * max(minFoot, 5.0) / mR);
   let t1 = normalize(cross(qb, select(vec3f(0.0, 0.0, 1.0), vec3f(1.0, 0.0, 0.0), abs(qb.z) > 0.9)));
   let t2 = cross(qb, t1);
-  // (the three samples in a loop: one copy of the relief — P9)
+  // (the three samples in a loop: one copy of the relief — P9; countdown j=2,1,0 leaves EDM_DEPTH/EDM_CANYON/MANN_CREV exact at qb)
   var hs: array<f32, 3>;
-  for (var j = 0u; j < 3u; j++) {
+  for (var jj = 0u; jj < 3u; jj++) {
+    let j = 2u - jj;
     let qj = select(qb, normalize(qb + select(t1, t2, j == 2u) * e), j > 0u);
     hs[j] = reliefBase(surf, qj, foot, mR, tSec);
   }
@@ -4889,19 +5209,82 @@ fn nearAir(look: vec3f, tEnd: f32, k: u32) -> Air {
   o.T = vec3f(1.0);
   o.L = vec3f(0.0);
   if (P.near5.y <= 0.0) { return o; }
+  let isEdm = u32(bodies[BV * k + 2u].z) == 2u;
   // (the world's air — its scale height, its density — in the solar system's model: the Earth's
   // molecules and aerosols scaled by its density, no ozone; the world a sphere. Built whole: the
   // constructor names every field, none left at zero — a zero ab once flattened this air onto the ground)
+  let hm = select(0.15, 0.18, isEdm) * P.near5.x;
+  let bms = select(vec3f(2.1e-5), vec3f(2.9e-5, 2.2e-5, 1.5e-5), isEdm) * P.near5.y;
+  let bme = select(2.33e-5, 3.1e-5, isEdm) * P.near5.y;
+  let g = select(vec3f(0.8), vec3f(0.76), isEdm);
   AIR = AirSpec(
     1.0, P.near4.w, (P.near5.z - 1.0) * P.near4.w, // ab, rm, top
-    P.near5.x, 0.15 * P.near5.x, // hr, hm
+    P.near5.x, hm, // hr, hm
     vec3f(5.802e-6, 13.558e-6, 33.1e-6) * P.near5.y, vec3f(0.0), // br, bo
-    vec3f(2.1e-5) * P.near5.y, 2.33e-5 * P.near5.y, vec3f(0.8), // bms, bme, g
+    bms, bme, g, // bms, bme, g
     1.0, vec3f(0.0), 0.0); // k, sky, moon
   let lt = nearLight(k);
   let e = earthAir(-P.near0.xyz, look, tEnd, lt.dir, lt.e, 0.5, 3e38);
   o.T = e.T;
   o.L = e.L;
+  if (isEdm) {
+    // High-altitude wispy cirrus & scattered cumulus cloud deck at 7.5 km with K2 silver lining & dusk warmth
+    let ro = -P.near0.xyz;
+    let Rc = 1.0 + 7500.0 / P.near4.w;
+    let b = dot(ro, look);
+    let c = dot(ro, ro) - Rc * Rc;
+    let disc = b * b - c;
+    if (disc > 0.0) {
+      let sq = sqrt(disc);
+      let tc = select(-b - sq, -b + sq, c < 0.0);
+      if (tc > 0.0 && tc < tEnd) {
+        let qc = normalize(toBody(ro + look * tc));
+        let cl = edmundsCloud(qc, P.time.x * P.near5.w, true);
+        let altM = max(length(ro) - 1.0, 0.0) * P.near4.w;
+        // Fade sky cloud shell smoothly above 80 km as orbital surface cloud layer takes over
+        let altFade = smoothstep(3.5e5, 6.0e4, altM);
+        let fade = smoothstep(0.055, 0.010, tc) * altFade;
+        let alpha = clamp(cl * 0.90 * fade, 0.0, 0.92);
+        if (alpha > 0.002) {
+          let muSun = dot(fromBody(qc), lt.dir);
+          let dayG = smoothstep(-0.12, 0.14, muSun);
+          let clTint = mix(vec3f(1.0, 0.50, 0.24), vec3f(0.98, 0.96, 0.92), smoothstep(0.0, 0.35, muSun));
+          let hg = 0.25 + 0.85 * pow(max(dot(look, lt.dir), 0.0), 6.0);
+          let clLit = lt.e * dayG * (clTint * (0.38 + 0.62 * max(muSun, 0.0) + 0.32 * hg * (1.0 - 0.45 * cl)) + vec3f(0.06, 0.11, 0.20) * 0.18);
+          let ext = vec3f(5.802e-6, 13.558e-6, 33.1e-6) * 0.55 + vec3f(3.1e-5) * 0.35;
+          let T_c = exp(-ext * P.near5.y * min(tc * P.near4.w, 3.0e5));
+          o.L = o.L * (1.0 - alpha * 0.45) + clLit * T_c * alpha;
+          o.T *= (1.0 - alpha);
+        }
+      }
+    }
+    // Outer Rayleigh atmospheric limb halo extending smoothly into black space when viewed from orbit (> 150 km)
+    let altOrbM = max(length(ro) - 1.0, 0.0) * P.near4.w;
+    if (tEnd > 1e10 && altOrbM > 1.5e5 && b < 0.0) {
+      let perp = ro - look * b;
+      let hMin = (length(perp) - 1.0) * P.near4.w;
+      if (hMin > -4000.0 && hMin < 520000.0) {
+        let qLimb = normalize(perp);
+        let muL = dot(qLimb, lt.dir);
+        let litL = smoothstep(-0.24, 0.28, muL);
+        let duskL = exp(-pow((muL + 0.02) / 0.17, 2.0));
+        let hPos = max(hMin, 0.0);
+        // C1 smooth outer taper -> reaches exact 0.0 with zero hard cutoff against space
+        let taper = smoothstep(520000.0, 140000.0, hPos);
+        let halo = (0.85 * exp(-hPos / 20000.0) + 0.22 * exp(-hPos / 72000.0)) * taper * taper;
+        let haloCol = mix(vec3f(0.22, 0.54, 1.0), vec3f(0.98, 0.52, 0.22), duskL * 0.55);
+        let orbAlt = smoothstep(1.5e5, 1.0e6, altOrbM);
+        o.L += lt.e * haloCol * halo * litL * 0.78 * orbAlt;
+      }
+    }
+    // Desert dust devils on sunlit sandy ergs (only past 80 m so close ground pays 0 cost)
+    if (P.fine0.w > 0.5 && P.fine0.w < 1.5 && P.mars.z > 0.01 && tEnd * P.near4.w > 80.0) {
+      let skyFill = vec3f(0.28, 0.38, 0.55) * max(dot(normalize(ro), lt.dir), 0.0) * 0.25;
+      let dd = marsDevils(toBody(look), min(tEnd * P.near4.w, 2.0e4), toBody(lt.dir), lt.e, skyFill);
+      o.L = o.L * dd.w + dd.rgb;
+      o.T *= dd.w;
+    }
+  }
   return o;
 }
 
@@ -4997,7 +5380,7 @@ fn nearShadow(surf: u32, q: vec3f, h: f32, L: vec3f, foot: f32, tSec: f32) -> f3
     // (one call of each: every call site is a copy the compiler builds)
     let near = airless(surf) && !far;
     NO_SWELL = near;
-    NO_OWN = d * mR > 600.0;
+    NO_OWN = d * mR > 600.0 || surf == 2u;
     var hb = reliefBase(surf, pp / r, fs, mR, tSec);
     NO_SWELL = false;
     NO_OWN = false;
@@ -5007,8 +5390,8 @@ fn nearShadow(surf: u32, q: vec3f, h: f32, L: vec3f, foot: f32, tSec: f32) -> f3
     let cl = (r - 1.0 - hh) * mR + 0.5 + 0.01 * d * mR;
     s = min(s, smoothstep(-1.0, 1.0, cl / (d * mR * 0.0087)));
     if (s <= 0.0) { break; }
-    // (the light probe's texels wide: its shadows coarser)
-    d *= select(select(select(select(1.23, 1.3, airless(surf)), 1.6, far), 1.4, marsLike()), 1.6, probeBeam > 0.0);
+    // (the light probe's texels wide: its shadows coarser; Edmunds: faster step growth with cached macro -> 3-4x faster)
+    d *= select(select(select(select(select(1.23, 1.38, surf == 2u), 1.3, airless(surf)), 1.6, far), 1.4, marsLike()), 1.6, probeBeam > 0.0);
   }
   return min(hz, select(s, min(s, smap.x), smap.x >= 0.0));
 }
@@ -5285,14 +5668,155 @@ fn shadeNear(look: vec3f, hit: NearHit) -> vec3f {
         }
       }
     }
-    // (in the shadows the light the lit ground around sheds: a few per cent — and a world's sky's, where it has air: a sixth —
-    // PLAN-PLANETES-AAA P5, Edmunds' canyons were black)
+    if (surf == 2u) {
+      // Edmunds PBR + 2-hemisphere indirect lighting (sky + warm desert canyon bounce) + biome boulders/fineGround + water
+      let up = normalize(fromBody(qb));
+      let L = P.near4.xyz;
+      let V = -look;
+      let foot = reliefFoot(t);
+      var nw = n;
+      var shEdm = sh;
+      let depth = EDM_DEPTH;
+      let M = edmundsMacro(qb);
+      // Lot 2: float64 close-up micro-detail (wind-carved sand ripples, rock grain/fissures) + biome-modulated 3D boulders & shadows
+      if (depth <= 0.0 && P.fine0.w > 0.5 && P.fine0.w < 1.5 && foot < 10.0) {
+        let x = toBody(look * t) * P.near4.w + P.fine1.xyz;
+        let a1 = normalize(cross(qb, select(vec3f(0.0, 0.0, 1.0), vec3f(1.0, 0.0, 0.0), abs(qb.z) > 0.9)));
+        let a2 = cross(qb, a1);
+        let campClear = smoothstep(1.8e-5, 3.2e-5, length(qb - vec3f(-0.54331232, 0.83662760, -0.06975647)));
+        let rockDens = clamp(0.75 * M[0].w + 0.65 * M[0].z + 0.45 * M[1].w + 0.55 * EDM_CANYON, 0.0, 1.0) * (1.0 - 0.95 * M[1].y) * (1.0 - 0.80 * M[1].x) * smoothstep(10.0, 45.0, hit.h) * campClear;
+        if (foot < 1.2 && rockDens > 0.03 && (liteSkip() & 512u) == 0u) {
+          let talus = clamp(EDM_CANYON * 0.65 + M[0].w * 0.45 + M[0].z * 0.4, 0.0, 1.0);
+          let rl = rockLight(x, qb, toBody(L), foot, talus, rockDens, !NEAR_SHADOW_OFF);
+          let cover = ROCK_COVER;
+          nw = normalize(nw - fromBody(rl.xyz));
+          ALB_GAIN *= 1.0 - 0.14 * cover + 0.10 * cover * (1.0 - M[0].w);
+          shEdm *= rl.w;
+        }
+        // Fine 16 m -> 25 cm rock grain & stones (damped on smooth sand ergs; anti-aliased step avoids on-foot shimmer)
+        let e = max(foot * 2.0, 0.08);
+        let h0 = fineGround(x, foot);
+        let g = ((fineGround(x + a1 * e, foot) - h0) * a1 + (fineGround(x + a2 * e, foot) - h0) * a2) / e;
+        let grainW = smoothstep(10.0, 1.5, foot) * (1.0 - 0.68 * M[1].y) * (1.0 - 0.45 * M[1].x);
+        nw = normalize(nw - fromBody(g) * grainW);
+        ALB_GAIN *= 1.0 + clamp(h0 * 0.22, -0.14, 0.18) * grainW;
+        // Anisotropic wind-carved sand ripples (~35 cm wavelength) in ergs, beaches & dry sandy plains
+        let sandW = clamp(M[1].y + 0.45 * (1.0 - M[0].z) * (1.0 - M[0].w) * (1.0 - M[1].x) * (1.0 - M[1].z), 0.0, 1.0) * smoothstep(0.65, 0.05, foot);
+        if (sandW > 0.01) {
+          let rp = dot(x, a1 * 0.78 + a2 * 0.62) * 16.0 + 1.8 * gnoiseI(vec3i(P.fine0.xyz) >> vec3u(2u), x * 0.25);
+          let rip = cos(rp) * 0.18 * sandW;
+          nw = normalize(nw - fromBody((a1 * 0.78 + a2 * 0.62) * rip));
+        }
+      }
+      EDM_H = hit.h;
+      EDM_FOOT = foot;
+      EDM_SLOPE = 1.0 - clamp(dot(n, up), 0.0, 1.0);
+      let orbMix = smoothstep(450.0, 4500.0, foot);
+      var A = planetAlbedo(k, qb, P.time.x).rgb * ALB_GAIN * ALB_TINT;
+      var rough = EDM_ROUGH;
+      let f0 = EDM_F0;
+      let ao = EDM_AO;
+      let src = lightSource(k);
+      let b3 = bodies[BV * k + 3u];
+      let rs = ringShadow(k, look * t - P.near0.xyz, P.near3.xyz, L) * bodyShadow(k, qb);
+      let sunE = blackbody(src.x, P.disk.w) * src.y * b3.y;
+      let muSun = max(dot(up, L), 0.0);
+      let dayGate = smoothstep(-0.08, 0.08, dot(up, L));
+      // Drifting cloud shadows + orbital cloud layer in a single 1-call-site loop (keeps D3D12 inlining lean)
+      let Lb = toBody(L);
+      let sunUp = dot(qb, Lb) > 0.02;
+      var clOrb = 0.0;
+      let nCl = select(1u, 2u, orbMix > 0.01);
+      for (var ci = 0u; ci < nCl; ci++) {
+        if (ci == 0u && !sunUp) { continue; }
+        let shH = mix(7500.0, 26000.0, orbMix);
+        let qCl = select(qb, normalize(qb + Lb * (shH / (P.near4.w * max(dot(qb, Lb), 0.16)))), ci == 0u);
+        let cv = edmundsCloud(qCl, tSec, ci == 1u);
+        if (ci == 0u) { shEdm *= 1.0 - mix(0.55, 0.68, orbMix) * cv; }
+        else { clOrb = cv * orbMix; }
+      }
+      var waterSpecW = select(0.0, smoothstep(0.0, 2.5, depth), depth > 0.0);
+      if (orbMix > 0.01) {
+        // From orbit, water mask follows fractal orbital coastline and is cleanly occluded under cloud decks
+        waterSpecW = mix(waterSpecW, select(0.0, 1.0, EDM_ROUGH < 0.20 && M[1].x < 0.3), orbMix) * (1.0 - clOrb * 0.94);
+      }
+      if (depth > 0.0 && orbMix < 0.8) {
+        let shoreCalm = smoothstep(0.0, 6.0, depth) * (1.0 - orbMix);
+        if (P.seafft[0].x > 0.5 && P.sea[1].w > 0.0) {
+          // Lot 3: 4-cascade GPU FFT ocean waves + LEAN sub-pixel slope roughness + shallow turquoise caustics & shoreline foam
+          SEA_D = toBody(look) * (t * P.near4.w);
+          let sw = seaWavesFft(qb, P.sea[0].xyz, P.sea[1].xyz, foot);
+          nw = normalize(mix(up, normalize(fromBody(sw.n)), shoreCalm));
+          let fftRough = clamp(sqrt(sw.vu + sw.vc + P.seafft[2].x + P.seafft[2].y) * 1.45, 0.035, 0.42);
+          rough = mix(rough, fftRough, shoreCalm);
+          let caustic = 1.0 + 1.5 * clamp(1.0 - sw.foam, -0.25, 0.5) * exp(-depth / 12.0) * smoothstep(2.5, 0.1, foot);
+          A *= caustic;
+          let foam = clamp(max(sw.res * 0.65, smoothstep(2.6, 0.3, depth) * (0.28 + 0.72 * max(0.0, 1.0 - sw.foam))), 0.0, 0.85) * smoothstep(0.0, 0.9, depth);
+          A = mix(A, vec3f(0.80, 0.85, 0.88), foam);
+          rough = mix(rough, 0.65, foam);
+        } else {
+          // Far fallback: gentle procedural wind chop on inland seas & canyon rivers
+          var g = vec3f(0.0);
+          for (var i = 0u; i < 2u; i++) {
+            let lam = select(28.0, 220.0, i == 0u);
+            let w = smoothstep(lam * 0.6, lam * 0.12, foot);
+            if (w > 0.0) {
+              let p = qb * (P.near4.w / lam) + vec3f(f32(i) * 7.3, 0.0, tSec * 0.14 / lam);
+              g += w * 0.045 * vec3f(gnoise(p), gnoise(p + vec3f(17.1)), gnoise(p + vec3f(31.7)));
+            }
+          }
+          nw = normalize(up + (g - up * dot(g, up)) * shoreCalm);
+        }
+      }
+      let nl = max(dot(nw, L), 0.0);
+      let nv = max(dot(nw, V), 1e-4);
+      let hv = normalize(L + V);
+      let nh = max(dot(nw, hv), 0.0);
+      let vh = clamp(dot(V, hv), 0.0, 1.0);
+      let a2 = max(rough * rough, 0.0025);
+      let dd = nh * nh * (a2 - 1.0) + 1.0;
+      let D = a2 / (PI * dd * dd);
+      let F = f0 + (1.0 - f0) * pow(1.0 - vh, 5.0);
+      let Gv = 1.0 / max(4.0 * max(nl, 0.08) * max(nv, 0.08), 0.05);
+      let spec = D * F * Gv * nl * mix(select(0.55, 1.0, depth > 0.0), 0.55 * waterSpecW, orbMix);
+      // Sky hemisphere (Rayleigh azure → golden dusk horizon) & warm desert bounce in shadowed canyons
+      let skyVis = (0.5 + 0.5 * dot(nw, up)) * ao;
+      let skyCol = mix(vec3f(0.46, 0.30, 0.18), vec3f(0.28, 0.50, 0.86), smoothstep(0.0, 0.45, muSun)) * (0.14 + 0.24 * muSun) * dayGate;
+      let bounceCol = vec3f(0.58, 0.34, 0.16) * (0.22 * muSun * dayGate * (1.0 - skyVis));
+      let nightFill = vec3f(0.0025, 0.0035, 0.0055) * skyVis;
+      var col = sunE * ((A * nl * (1.0 - F) + vec3f(spec)) * shEdm * rs * dayGate + A * (skyCol * skyVis + bounceCol + nightFill));
+      if (waterSpecW > 0.0 && orbMix < 0.9) {
+        // Fresnel sky dome reflection on inland seas & rivers (blended smoothly across 2.5 m shoreline)
+        let rDir = reflect(-V, nw);
+        let rEl = clamp(dot(rDir, up), 0.0, 1.0);
+        let reflSky = mix(vec3f(0.64, 0.48, 0.34), vec3f(0.18, 0.38, 0.78), pow(rEl, 0.55)) * (0.18 + 0.45 * muSun) * dayGate + vec3f(0.004, 0.006, 0.01);
+        let Fr = (0.02 + 0.98 * pow(1.0 - clamp(dot(nw, V), 0.0, 1.0), 5.0)) * waterSpecW * (1.0 - orbMix);
+        col = mix(col, sunE * reflSky, Fr * 0.88) + sunE * vec3f(spec) * shEdm * rs * dayGate * 0.85 * waterSpecW * (1.0 - orbMix);
+      }
+      if (clOrb > 0.002) {
+        // Composite crisp sunlit planetary clouds above the shaded ground/ocean + warm terminator tint
+        let clTint = mix(vec3f(1.0, 0.52, 0.28), vec3f(0.95, 0.96, 0.98), smoothstep(0.0, 0.35, muSun));
+        let clLit = sunE * (clTint * (muSun * 0.95 + 0.06) * rs * dayGate + vec3f(0.003, 0.004, 0.006));
+        col = mix(col, clLit, clamp(clOrb * 0.86, 0.0, 0.90));
+      }
+      if (orbMix > 0.01) {
+        // Subtle Rayleigh atmospheric veil & bright azure limb scatter merging seamlessly into outer space halo
+        let rim = pow(1.0 - clamp(dot(up, V), 0.0, 1.0), 2.6) * smoothstep(-0.18, 0.36, dot(up, L));
+        col += sunE * vec3f(0.22, 0.50, 1.0) * (0.055 * muSun * dayGate + 0.65 * rim) * orbMix;
+      }
+      ALB_GAIN = 1.0;
+      ALB_TINT = vec3f(1.0);
+      EDM_H = -1e9;
+      EDM_FOOT = 1.0;
+      EDM_SLOPE = 0.0;
+      HD_N_ON = false;
+      return col;
+    }
+    // (in the shadows the light the lit ground around sheds: a few per cent — and a world's sky's, where it has air: a sixth)
     let fill = select(0.03, 0.16, P.near5.y > 0.0);
-    EDM_H = select(-1e9, hit.h, surf == 2u);
     let c = planetShade(k, n, qb, P.near4.xyz, -look, P.time.x, 1.0, ringShadow(k, look * t - P.near0.xyz, P.near3.xyz, P.near4.xyz));
     ALB_GAIN = 1.0;
     ALB_TINT = vec3f(1.0);
-    EDM_H = -1e9;
     HD_N_ON = false;
     return c * (sh + (1.0 - sh) * fill);
   }
@@ -5311,8 +5835,6 @@ fn shadeNear(look: vec3f, hit: NearHit) -> vec3f {
     // (inside a crevasse — the last relief's MANN_CREV, PLAN-PLANETES-AAA P4 —: the glacier's deep blue ice, darker down it)
     let crev = MANN_CREV;
     A = vec4f(mix(A.rgb, vec3f(0.12, 0.38, 0.68), crev * 0.85) * (1.0 - 0.55 * crev), A.w);
-  } else if (surf == 2u) {
-    A = vec4f(A.rgb * mix(1.0, 0.6, smoothstep(0.08, 0.3, slope)), A.w);
   }
   var n = n0;
   // (the slopes finer than the pixel resolves: their variance roughens the glint)
@@ -16453,7 +16975,8 @@ fn bodyLite(gid: vec2u, k: u32) {
   if (k < ourStart() && bodyKind(k) != 0u) {
     let le = nearLight(k).e;
     let ll = luminance(le);
-    if (ll > 0.0) { wb = ll / max(mix(vec3f(ll), le, 0.6), vec3f(1e-30)); }
+    let wbAmt = select(0.6, 0.28, surf == 2u);
+    if (ll > 0.0) { wb = ll / max(mix(vec3f(ll), le, wbAmt), vec3f(1e-30)); }
   }
   let nair = nearAir(look, tR, k);
   setMapLod(pixFoot() * tR, 0.0, k);

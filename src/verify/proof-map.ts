@@ -94,6 +94,7 @@ export const PROOF_MAP: ProofEntry[] = [
   { prefix: "src/util/now.ts", kind: "e2e", by: ["gpu-startup"], why: "the page's clock source" },
   { prefix: "src/sky.ts", kind: "e2e", by: ["sky-open", "twilight-sky"], why: "the sky drawn" },
   { prefix: "src/jwst.ts", kind: "e2e", by: ["lagrange-jwst"], why: "the JWST at L2" },
+  { prefix: "src/camp.ts", kind: "e2e", by: ["edmunds"], why: "Brand's Camp 3D outpost mesh, leveling & rendering on Edmunds" },
   { prefix: "src/station.ts", kind: "e2e", by: ["dock-undock", "iss-cameras"], why: "the station drawn and docked to" },
   { prefix: "src/endurance.ts", kind: "e2e", by: ["dock-undock"], why: "the Endurance drawn and docked to" },
   { prefix: "src/docking-guidance.ts", kind: "e2e", by: ["assist-dock", "dock-undock"], why: "the docking's guidance flown" },

@@ -5824,14 +5824,34 @@ export const PRESET_INFO: Record<string, { title?: string; description: string; 
   },
   "Edmunds: the desert world": {
     title: "Edmunds' planet",
-    description: "The third world, round the orange K2 star: a desert of ochre, rust and grey rock under an Earth-like air.",
+    description:
+      "The third world, round the golden K2 star: turquoise inland seas, red mesas, deep canyons, olive-amber oases, volcanic calderas and polar caps under drifting clouds.",
     icon: "◔",
     group: "gargantua",
   },
   "Edmunds: the plains": {
     title: "Edmunds' plains",
-    description: "2 km over its plains, the warm light of its star, the haze towards the horizon.",
+    description: "2 km over its canyons, turquoise lakes and golden desert ergs under warm K2 light.",
     icon: "▭",
+    group: "gargantua",
+  },
+  "Edmunds: Brand's camp": {
+    title: "Brand's camp",
+    description:
+      "Free camera over humanity's outpost on Edmunds' canyon-rim terrace: pressurized domes, solar arrays, landing pad and Wolf Edmunds' cairn.",
+    icon: "⌂",
+    group: "gargantua",
+  },
+  "Edmunds: the canyon oasis": {
+    title: "Edmunds' canyon oasis",
+    description: "Free camera low over a stratified desert canyon: turquoise river, K2 olive-gold oasis flora and towering red mesas.",
+    icon: "⛰",
+    group: "gargantua",
+  },
+  "Edmunds: the turquoise coast": {
+    title: "Edmunds' turquoise coast",
+    description: "Free camera skimming a sunlit golden sand beach and animated FFT waves of an inland lagoon.",
+    icon: "≈",
     group: "gargantua",
   },
   "Miller: Gargantua over the sea": {

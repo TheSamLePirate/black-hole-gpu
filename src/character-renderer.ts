@@ -124,6 +124,8 @@ export interface GrassView {
   toCamera: (v: Vec3) => Vec3;
   /** a point's height over the ground [m] (the walker's own query: our-surface.ts heightOverGround) */
   raw: (p: Vec3) => number;
+  /** procedural vegetation provider on non-Earth habitable worlds (e.g. Edmunds' K2 oases); omitted on Earth (uses scenery contact) */
+  vegetation?: VegetationAt;
 }
 /** the camera higher over the ground than this [m]: no living ground (its blades under a pixel, the grid's work for nothing) */
 export const GRASS_CAMERA_MAX = 25;
@@ -510,8 +512,13 @@ export class CharacterRenderer {
   ) {
     const c = this.coverGround;
     const above = view ? view.raw(view.q) : Infinity;
+    const procedural = !!view?.vegetation;
     const off =
-      !this.coverEnabled || !view || !contact || (walker && (walker.c.body !== "earth" || !walker.c.ours)) || !(above <= COVER_CAMERA_MAX);
+      !this.coverEnabled ||
+      !view ||
+      (!procedural && !contact) ||
+      (walker && !procedural && (walker.c.body !== "earth" || !walker.c.ours)) ||
+      !(above <= COVER_CAMERA_MAX);
     if (off) {
       if (c.frame) c.clear();
       this.coverOn = false;
@@ -521,6 +528,7 @@ export class CharacterRenderer {
     }
     const v = view!;
     const vegetation: VegetationAt = (q) => {
+      if (v.vegetation) return v.vegetation(q);
       const veg = contact!.vegetation(q);
       return world.paved(q) ? { cover: 0, rgb: veg.rgb } : veg;
     };
@@ -576,13 +584,14 @@ export class CharacterRenderer {
     const g = this.grassGround;
     // (the camera's height over the ground: the gate — high above it, a jump or a jetpack's included, none)
     const above = view ? view.raw(view.q) : Infinity;
+    const procedural = !!view?.vegetation;
     const reason = !grass
       ? "off"
-      : !view || (walker && (walker.c.body !== "earth" || !walker.c.ours))
+      : !view || (walker && !procedural && (walker.c.body !== "earth" || !walker.c.ours))
         ? "other-planet"
         : above > GRASS_CAMERA_MAX
           ? "above-ground"
-          : !contact
+          : !procedural && !contact
             ? "mask-unavailable"
             : null;
     if (reason) {
@@ -596,11 +605,12 @@ export class CharacterRenderer {
     const v = view!;
     const begin = performance.now();
     const vegetation: VegetationAt = (q) => {
+      if (v.vegetation) return v.vegetation(q);
       const veg = contact!.vegetation(q);
       return world.paved(q) ? { cover: 0, rgb: veg.rgb } : veg;
     };
     // (the grid round the ground under the camera — the walker's own ground patch is his contact's, apart)
-    g.build(add(v.q, v.up, -above), v.up, v.raw, vegetation, revision);
+    g.build(add(v.q, v.up, -above), v.up, v.raw, vegetation, revision, procedural ? 3 : 1);
     this.generationMs = performance.now() - begin;
     if (!g.ready) {
       this.reason = "loading";

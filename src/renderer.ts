@@ -94,6 +94,8 @@ import {
   CASCADES,
   dispersion,
   EARTH_SEA,
+  EDMUNDS_SEA,
+  EDMUNDS_WIND,
   MILLER_SEA,
   MILLER_WIND,
   normalQuantile,
@@ -206,6 +208,7 @@ import { seaCascadesOff } from "./system/cpu-client";
 import { EnduranceRenderer } from "./endurance";
 import { StationRenderer, type StationView } from "./station";
 import { JWST_DRAW_KM, JWST_PREPARE_KM, JwstRenderer, type JwstView } from "./jwst";
+import { BRANDS_CAMP_H, BRANDS_CAMP_Q, CAMP_DRAW_KM, CAMP_PREPARE_KM, CampRenderer, type CampView } from "./camp";
 import { issAxes, issTrack, refreshIssElements, stationAngles } from "./system/iss";
 import { jwstAxes, jwstTrack } from "./system/jwst";
 import { loadRingProfile, ringOpacitySums } from "./system/ring-profile";
@@ -319,7 +322,17 @@ import {
   setGroundHeights,
   setGroundRelief,
 } from "./system/our-surface";
-import { EARTH_RM, earthHeightSampler, mapHeightSampler, setTitanSeas, tileFallbackSampler, titanSeaAt } from "./terrain";
+import {
+  EARTH_RM,
+  earthHeightSampler,
+  edmundsMacro,
+  edmundsSample,
+  edmundsVegetationAt,
+  mapHeightSampler,
+  setTitanSeas,
+  tileFallbackSampler,
+  titanSeaAt,
+} from "./terrain";
 import {
   cartToGeodetic,
   figureDiskShare,
@@ -956,6 +969,8 @@ export class Renderer {
   readonly station: StationRenderer;
   /** The James Webb Space Telescope on its Sun–Earth L2 Halo orbit (jwst.ts, system/jwst.ts). */
   readonly jwst: JwstRenderer;
+  /** Brand's Camp 3D outpost on Edmunds (-4° S, 123° E — camp.ts, lazily prepared within 50 km). */
+  readonly camp: CampRenderer;
   readonly characterRenderer: CharacterRenderer;
   character: PlanetCharacter | null = null;
   private stationLoading: Promise<void> | null = null;
@@ -1924,6 +1939,7 @@ export class Renderer {
     this.endurance = new EnduranceRenderer(device, src.endurance);
     this.station = new StationRenderer(device, src.station);
     this.jwst = new JwstRenderer(device, src.jwst);
+    this.camp = new CampRenderer(device, src.jwst);
     this.station.onLoaded = () => this.invalidate();
     this.ship.onLoaded = () => this.invalidate();
     this.endurance.onLoaded = () => this.invalidate();
@@ -3902,7 +3918,7 @@ export class Renderer {
                 ? solarState(bodies[k]!.id, time).vel
                 : bodyVelocity(s, bodies[k]!.id as unknown as Body, time),
             dRdL,
-            { time, spin: s.spin, massSolar: s.massSolar },
+            { time, spin: s.spin, massSolar: s.massSolar, camBody: this.character?.cameraBodyPos() ?? undefined },
           )
         : null;
     if (near) bodies[near.index]!.where = 3;
@@ -4326,19 +4342,32 @@ export class Renderer {
         this.marsSeason = [(c.north * Math.PI) / 180, (c.south * Math.PI) / 180, d.north, d.south];
       }
       f.set(this.marsSeason, MARS_AT);
-      // (and the camera's height over Mars's ground [m] — trace.wgsl marsDevils: where their columns stand — in zamo2.w)
+      // (and the camera's height over Mars's or Edmunds' ground [m] — trace.wgsl marsDevils: where their columns stand — in zamo2.w)
       const nearId = near ? bodies[near.index]?.id : undefined;
-      f[PARAMS_V4.zamo2 * 4 + 3] =
-        near && nearId === "mars" ? heightOverGround("mars", bodyEye(near).map((x) => x * near.radius) as Vec3) : 0;
+      if (near && nearId === "edmunds") {
+        const mR = near.radius * 1476.625 * s.massSolar;
+        const cb = near.axes.map((a) => -(a[0] * near.centre[0] + a[1] * near.centre[1] + a[2] * near.centre[2]) * mR);
+        const r = Math.hypot(cb[0]!, cb[1]!, cb[2]!) || 1;
+        const q = [cb[0]! / r, cb[1]! / r, cb[2]! / r] as Vec3;
+        const es = edmundsSample(q, mR, 1);
+        const em = es.macro;
+        const act = em.erg > 0.25 && em.polar < 0.15 && em.tect < 0.25 ? Math.min(1, Math.max(0, em.erg * (1 - 0.85 * em.oasis))) : 0;
+        f.set([0, 0, act, act], MARS_AT);
+        f[PARAMS_V4.zamo2 * 4 + 3] = Math.max(r - (mR + es.h), 0);
+      } else {
+        f[PARAMS_V4.zamo2 * 4 + 3] =
+          near && nearId === "mars" ? heightOverGround("mars", bodyEye(near).map((x) => x * near.radius) as Vec3) : 0;
+      }
     }
     // an airless world's finest ground (trace.wgsl: fineGround): the camera on the body's axes in metres,
     // in float64 — an anchor of whole metres (multiples of 64) near it, and the camera from the anchor
     const fineMap = near ? solarBody(bodies[near.index]!.id)?.map : undefined;
     const fm = fineMap ? mapIndex(fineMap) : -1;
     // (and Mars's, its relief marched — PLAN-PLANETES-AAA P7 —, Titan's: Huygens's rounded pebbles —, Venus's: the Veneras'
-    // basalt slabs — P8)
-    if (near && (fm === 1 || fm === 2 || fm === 3 || fm === 6 || (fm >= 7 && fm <= 19)) && Math.hypot(...near.centre) < 1.02) {
-      const mR = near.radius * M_METRES;
+    // basalt slabs — P8, and Edmunds: biome boulders, scree & wind-carved sand ripples — Lot 2)
+    const isEdm = near ? bodies[near.index]?.id === "edmunds" : false;
+    if (near && (isEdm || fm === 1 || fm === 2 || fm === 3 || fm === 6 || (fm >= 7 && fm <= 19)) && Math.hypot(...near.centre) < 1.02) {
+      const mR = isEdm ? near.radius * 1476.625 * s.massSolar : near.radius * M_METRES;
       const cb = near.axes.map((a) => -(a[0] * near.centre[0] + a[1] * near.centre[1] + a[2] * near.centre[2]) * mR);
       const an = cb.map((c) => Math.round(c / 64) * 64);
       set(PARAMS_V4.fine0, an[0]!, an[1]!, an[2]!, 1);
@@ -5749,6 +5778,8 @@ export class Renderer {
     if (near && bodies[near.index]?.id === "miller") return this.millerSeaParams(near, out, tSec, s);
     // (Titan's seas of methane — P8: near one of them, its FFT's waves)
     if (near && bodies[near.index]?.id === "titan") return this.millerSeaParams(near, out, tSec, s, "titan");
+    // (Edmunds' inland seas & lagoons — Lot 3: animated 4-cascade FFT water near water basins)
+    if (near && bodies[near.index]?.id === "edmunds") return this.millerSeaParams(near, out, tSec, s, "edmunds");
     if (!near || near.index !== earthK || !(altKm < 30)) return out;
     // (in metres as the shader has it: P.near4.w)
     const mR = near.radius * 1476.625 * s.massSolar;
@@ -5845,7 +5876,7 @@ export class Renderer {
     out: Float32Array,
     tSec: number,
     s: Settings,
-    world: "miller" | "titan" = "miller",
+    world: "miller" | "titan" | "edmunds" = "miller",
   ): Float32Array {
     const mR = near.radius * 1476.625 * s.massSolar;
     const cb = near.axes.map((a) => -(a[0]! * near.centre[0]! + a[1]! * near.centre[1]! + a[2]! * near.centre[2]!) * mR);
@@ -5853,7 +5884,9 @@ export class Renderer {
     // (Titan: a sea within ~30 km — its map's distance stops at −32 — and the camera under 150 km — the tracer draws them so —,
     // or no waves: their FFT ~2 ms)
     if (world === "titan" && (r - mR > 150e3 || titanSeaAt(cb.map((x) => x / r) as Vec3) < -30)) return out;
-    const phys = world === "titan" ? TITAN_SEA : MILLER_SEA;
+    // (Edmunds: run FFT only under 45 km altitude and near inland seas / canyon river basins)
+    if (world === "edmunds" && (r - mR > 45e3 || edmundsMacro(cb.map((x) => x / r) as Vec3).landRaw > 0.3)) return out;
+    const phys = world === "titan" ? TITAN_SEA : world === "edmunds" ? EDMUNDS_SEA : MILLER_SEA;
     // (the camera's place in the patch — the camera's rest frame, Miller at a third of light's speed in Gargantua's: its distance
     // from the centre no measure of the height, 0.93 to 1.07 radii at a few metres —: within half a radius, the sea's waves on,
     // whole; their detail fades with the pixels' footprint — trace.wgsl)
@@ -5865,7 +5898,7 @@ export class Renderer {
     const eh = Math.hypot(up[0]!, up[1]!) || 1;
     const east = [-up[1]! / eh, up[0]! / eh, 0];
     const north = [up[1]! * east[2]! - up[2]! * east[1]!, up[2]! * east[0]! - up[0]! * east[2]!, up[0]! * east[1]! - up[1]! * east[0]!];
-    const { U, to } = world === "titan" ? TITAN_WIND : MILLER_WIND;
+    const { U, to } = world === "titan" ? TITAN_WIND : world === "edmunds" ? EDMUNDS_WIND : MILLER_WIND;
     const tu = [0, 1, 2].map((i) => east[i]! * Math.sin(to) + north[i]! * Math.cos(to));
     const tc = [up[1]! * tu[2]! - up[2]! * tu[1]!, up[2]! * tu[0]! - up[0]! * tu[2]!, up[0]! * tu[1]! - up[1]! * tu[0]!];
     const weight = 1;
@@ -6157,7 +6190,8 @@ export class Renderer {
     const sys = st.swell.hs > st.wind.hs ? st.swell : st.wind;
     return { to: sys.to, tp: sys.tp, hs: this.seaHs, timeS: this.seaFftT, ablate: this.shoreSwellAblate };
   }
-  private seaHere: { U: number; to: number; lat: number; lon: number; weight: number; world?: "miller" | "titan" } | null = null;
+  private seaHere: { U: number; to: number; lat: number; lon: number; weight: number; world?: "miller" | "titan" | "edmunds" } | null =
+    null;
 
   /**
    * The sea's FFT waves for this frame (trace.wgsl: Params.seafft; sea/fft-gpu.ts): the sea's state about the camera
@@ -6189,7 +6223,9 @@ export class Renderer {
             const w = windSea(H.U, H.to);
             return { ...w, wind: { ...w.wind, hs: (0.21 * H.U * H.U) / TITAN_SEA.g, tp: (7.16 * H.U) / TITAN_SEA.g } };
           })()
-        : (this.seaOverride ?? this.marine.peek(H.lat, H.lon, utcOf(time)) ?? windSea(H.U, H.to));
+        : H.world === "edmunds"
+          ? windSea(H.U, H.to)
+          : (this.seaOverride ?? this.marine.peek(H.lat, H.lon, utcOf(time)) ?? windSea(H.U, H.to));
     // (a swell imposed — a heavy sea's qualification: controller/quals.ts —, from the wind's way)
     const state = this.seaSwell ? { ...base, swell: { hs: this.seaSwell, tp: 11, to: H.to } } : base;
     this.seaState = state;
@@ -6206,7 +6242,7 @@ export class Renderer {
       deg(H.to),
       H.world ?? "earth",
     ].join();
-    this.seaPhys = miller ? MILLER_SEA : H.world === "titan" ? TITAN_SEA : EARTH_SEA;
+    this.seaPhys = miller ? MILLER_SEA : H.world === "titan" ? TITAN_SEA : H.world === "edmunds" ? EDMUNDS_SEA : EARTH_SEA;
     if (key !== this.seaKey) {
       this.seaKey = key;
       // (a new sea state — a placement, the real weather's arrival —: its spectrum computed off the page's thread, ~45 ms held an image
@@ -9350,7 +9386,9 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
           ? { depth: this.station.depthTexture()!, rect: this.station.rect }
           : this.jwst.depthTexture()
             ? { depth: this.jwst.depthTexture()!, rect: this.jwst.rect }
-            : undefined),
+            : this.camp.depthTexture()
+              ? { depth: this.camp.depthTexture()!, rect: this.camp.rect }
+              : undefined),
       t.sceneDepth,
       compose,
     );
@@ -9420,6 +9458,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       if (s && i === r0) {
         this.encodeStation(enc, t, s);
         this.encodeJwst(enc, t, s);
+        this.encodeCamp(enc, t, s);
       }
       if (s && shipOn && !inScene) this.encodeShipNow(enc, t, s, false);
       else if (i === r0 && !shipOn) {
@@ -9656,16 +9695,33 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
    * body-fixed], the body's up there, the body's axes in the camera's (those the tracer draws the ground on), the
    * walker's own height query. Null: the camera is not by the Earth.
    */
-  private grassView(): GrassView | null {
+  private grassView(s: Settings): GrassView | null {
     const near = this.lastNear,
       cam = this.lastCam;
-    if (!near || !cam || this.lastBodies[near.index]?.id !== "earth") return null;
-    const q = bodyEye(near).map((x) => x * near.radius * M_METRES) as Vec3;
+    const nearId = near ? this.lastBodies[near.index]?.id : undefined;
+    if (!near || !cam || (nearId !== "earth" && nearId !== "edmunds")) return null;
     const A = near.axes;
     const toCamera = (v: Vec3): Vec3 => {
       const r = [0, 1, 2].map((i) => v[0] * A[0][i]! + v[1] * A[1][i]! + v[2] * A[2][i]!) as Vec3;
       return [dot3(r, cam.right), dot3(r, cam.up), dot3(r, cam.fwd)];
     };
+    if (nearId === "edmunds") {
+      const mR = near.radius * 1476.625 * s.massSolar;
+      const q = bodyEye(near).map((x) => x * mR) as Vec3;
+      const ql = Math.hypot(...q) || 1;
+      const up: Vec3 = [q[0] / ql, q[1] / ql, q[2] / ql];
+      return {
+        q,
+        up,
+        toCamera,
+        raw: (p) => {
+          const pl = Math.hypot(p[0], p[1], p[2]) || 1;
+          return pl - mR - edmundsSample([p[0] / pl, p[1] / pl, p[2] / pl], mR, 0.25).h;
+        },
+        vegetation: (p) => edmundsVegetationAt(p, mR),
+      };
+    }
+    const q = bodyEye(near).map((x) => x * near.radius * M_METRES) as Vec3;
     // (the ellipsoid's normal: the walker's own up, controller/character.ts)
     const a = WGS84_A,
       b = a * (1 - WGS84_F);
@@ -9724,15 +9780,16 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     // (the astronaut where he walks; the living ground round the camera on the Earth, with him or without)
     // (VIPER B5: and the low cover round a camera low over it)
     this.characterRenderer.coverEnabled = s.earthLowCover;
-    const view = s.earthGrass !== "off" || s.earthLowCover ? this.grassView() : null;
+    const view = s.earthGrass !== "off" || s.earthLowCover ? this.grassView(s) : null;
     const cam = this.lastCam;
     if ((!frame && !view) || !cam) {
       if (this.characterRenderer.drawing) this.characterRenderer.reset();
       return;
     }
-    const ours = frame ? frame.ours : true,
-      body = frame ? frame.body : "earth";
-    const sp = c && frame ? c.metres() : M_METRES;
+    const nearId = this.lastNear ? this.lastBodies[this.lastNear.index]?.id : undefined;
+    const body = frame ? frame.body : nearId === "edmunds" ? "edmunds" : "earth";
+    const ours = frame ? frame.ours : body === "earth";
+    const sp = c && frame ? c.metres() : body === "edmunds" ? 1476.625 * s.massSolar : M_METRES;
     const planet = this.lastBodies.find((b) => b.id === body);
     const sunBody = ours
       ? this.lastBodies.find((b) => b.id === "sun")
@@ -9740,13 +9797,20 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
         ? this.lastBodies[planet.light]
         : this.lastBodies.find((b) => b.id === "star");
     // (where the light is taken: the astronaut's place, else the camera's)
-    const sunOrigin = frame ? frame.sunOrigin : (homePosition(s) ?? solarState("earth", this.lastTime).pos);
+    const sunOrigin = frame
+      ? frame.sunOrigin
+      : body === "edmunds" && planet
+        ? planet.pos
+        : (homePosition(s) ?? solarState("earth", this.lastTime).pos);
     const sunWorld = ours ? solarState("sun", this.lastTime).pos : ((sunBody?.pos ?? [0, 0, 0]) as Vec3);
     const d = !ours && planet?.lightDir ? planet.lightDir : (sunWorld.map((v, i) => v - sunOrigin[i]!) as Vec3);
     const dist = Math.hypot(...d) || 1;
     // The camera-frame Sun agrees with the traced scene and the same radiance normalization.
     let L: Vec3;
-    if (ours) {
+    if (!ours && body === "edmunds" && this.lastNear) {
+      const nl = this.lastNear.light;
+      L = [dot3(nl, cam.right), dot3(nl, cam.up), dot3(nl, cam.fwd)];
+    } else if (ours) {
       const home = homeToRep(mouth(s).w, cam.ell, cam.n, d.map((v) => v / dist) as Vec3);
       L = [dot3(home, cam.right), dot3(home, cam.up), dot3(home, cam.fwd)];
     } else {
@@ -9764,7 +9828,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       (sunBody?.brightness ?? 1) *
       (!ours && planet ? planet.illum : ((sunBody?.radius ?? 0) / dist) ** 2);
     const share = ours ? sunShare(sunOrigin, this.lastTime) : Math.max(0, Math.min(1, (elevation + 0.005) / 0.01));
-    const transmission = body === "earth" ? Math.exp(-0.15 / Math.max(0.08, elevation)) : 0.98;
+    const transmission = body === "earth" || body === "edmunds" ? Math.exp(-0.15 / Math.max(0.08, elevation)) : 0.98;
     const daylight = Math.max(0, Math.min(1, (elevation + 0.08) / 0.2));
     const e = E * share * transmission;
     this.characterRenderer.encode(
@@ -9776,7 +9840,12 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       {
         sun: L,
         irradiance: [e, e * (0.7 + 0.3 * daylight), e * (0.45 + 0.55 * daylight)],
-        sky: body === "earth" ? [E * 0.045 * daylight, E * 0.07 * daylight, E * 0.11 * daylight] : [E * 0.007, E * 0.007, E * 0.007],
+        sky:
+          body === "earth"
+            ? [E * 0.045 * daylight, E * 0.07 * daylight, E * 0.11 * daylight]
+            : body === "edmunds"
+              ? [E * 0.055 * daylight, E * 0.068 * daylight, E * 0.088 * daylight]
+              : [E * 0.007, E * 0.007, E * 0.007],
         pre: preExposure(this.ev(s)),
         metres: sp,
         fov: s.fov,
@@ -10368,6 +10437,67 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       mPerM: mR,
     };
     this.jwst.encode(enc, t.hdr, t.sceneDepth, view, t.taau?.on ? t.taau.out : undefined);
+  }
+
+  /** Draws Brand's Camp 3D modular outpost on Edmunds (-4° S, 123° E — camp.ts) when within 25 km. */
+  private encodeCamp(enc: GPUCommandEncoder, t: Target, s: Settings) {
+    this.camp.rect = [0, 0, 0, 0];
+    const now = this.frameMs();
+    const near = this.lastNear,
+      cam = this.lastCam;
+    const nearBody = near ? this.lastBodies[near.index] : undefined;
+    if (!near || !cam || nearBody?.id !== "edmunds") return this.camp.distance(Number.POSITIVE_INFINITY, now);
+    const mPerM = 1476.625 * s.massSolar;
+    const mR = near.radius * mPerM;
+    const cb = bodyEye(near).map((x) => x * mR) as Vec3;
+    const rCamp = mR + BRANDS_CAMP_H;
+    const relB: Vec3 = [BRANDS_CAMP_Q[0] * rCamp - cb[0], BRANDS_CAMP_Q[1] * rCamp - cb[1], BRANDS_CAMP_Q[2] * rCamp - cb[2]];
+    const distKm = Math.hypot(...relB) / 1000;
+    this.camp.distance(distKm, now);
+    if (distKm < CAMP_PREPARE_KM && !this.camp.ready && !this.camp.preparing) void this.camp.prepare();
+    if (!(distKm < CAMP_DRAW_KM) || !this.camp.ready) return;
+    const A = near.axes;
+    const toCam = (v: Vec3): Vec3 => {
+      const r = [0, 1, 2].map((i) => v[0] * A[0][i]! + v[1] * A[1][i]! + v[2] * A[2][i]!) as Vec3;
+      return [dot3(r, cam.right), dot3(r, cam.up), dot3(r, cam.fwd)];
+    };
+    const unitV = (v: Vec3): Vec3 => {
+      const l = Math.hypot(...v) || 1;
+      return [v[0] / l, v[1] / l, v[2] / l];
+    };
+    const upB = BRANDS_CAMP_Q;
+    const eastB = unitV([-upB[1], upB[0], 0]);
+    const southB = unitV([
+      eastB[1] * upB[2] - eastB[2] * upB[1],
+      eastB[2] * upB[0] - eastB[0] * upB[2],
+      eastB[0] * upB[1] - eastB[1] * upB[0],
+    ]);
+    const rel = toCam(relB);
+    const axes: [Vec3, Vec3, Vec3] = [unitV(toCam(eastB)), unitV(toCam(upB)), unitV(toCam(southB))];
+    const nl = near.light;
+    const sun = unitV([dot3(nl, cam.right), dot3(nl, cam.up), dot3(nl, cam.fwd)]);
+    const T = nearBody.lightT || 4900;
+    const bb = blackbodyXYZ(T);
+    const rgb0 = xyzToLinearSRGB([bb[0] / bb[1], 1, bb[2] / bb[1]]).map((c) => Math.max(c, 0)) as Vec3;
+    const lum = 0.2126 * rgb0[0] + 0.7152 * rgb0[1] + 0.0722 * rgb0[2];
+    const sunEl = dot3(sun, axes[1]);
+    const dayGate = Math.max(0, Math.min(1, (sunEl + 0.06) / 0.14));
+    const trans = Math.exp(-0.18 / Math.max(0.08, sunEl));
+    const Esun = Math.PI * 10 ** (this.logYOf(Math.round(T / 50) * 50) - this.lastLogY) * nearBody.illum * dayGate * trans * 0.55;
+    const sunE = rgb0.map((c) => (c / lum) * Esun) as Vec3;
+    const view: CampView = {
+      rel,
+      axes,
+      sun,
+      sunRadius: 0.005,
+      sunE,
+      timeS: now * 0.001,
+      tanH: Math.tan((s.fov * Math.PI) / 360),
+      aspect: t.width / t.height,
+      pre: preExposure(this.ev(s)),
+      mPerM,
+    };
+    this.camp.encode(enc, t.hdr, t.sceneDepth, view, t.taau?.on ? t.taau.out : undefined);
   }
 
   /**
@@ -13319,7 +13449,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     const tr = this.terrainRaster;
     const br = this.bodyRaster;
     let on = false;
-    // (our worlds alone, lit by the Sun: Gargantua's by its disc — a wide source, its light's direction not one —, their march)
+    // (our worlds alone, lit by the Sun: Gargantua's worlds keep analytical raymarched penumbra shadows — zero shadow-map acne on steep 5 km canyons)
     const ours = near ? !!solarBody(this.lastBodies[near.index]?.id ?? "") : false;
     if (this.sunShadow && this.sunShadowOn && this.rasterPrimaryOn && near && tr && br && ours) {
       const L = near.axes.map((a) => a[0]! * near.light[0]! + a[1]! * near.light[1]! + a[2]! * near.light[2]!) as Vec3;

@@ -11,6 +11,7 @@ import { App, E2E, stopServer } from "./lib/app";
 const OUT = process.env.OUT ?? "remote-results/edmunds";
 const HOLD = `Object.assign(__bh.settings, { animate: false, damage: false, crashSpeed: 1e9, dynamicResolution: false });`;
 const VIEWS: [string, string][] = [
+  ["orbit", `__bh.game.preset("Edmunds: the desert world"); ${HOLD}`],
   [
     "horizon",
     `__bh.presets.ed1 = { ...__bh.presets["Edmunds: the plains"], shipMount: "chase", fov: 70, pose: { body: "edmunds", altKm: 2.6, nu: 240, off: [0, 86] } }; __bh.game.preset("ed1"); ${HOLD}`,
@@ -19,6 +20,10 @@ const VIEWS: [string, string][] = [
     "down",
     `__bh.presets.ed2 = { ...__bh.presets["Edmunds: the plains"], ship: false, fov: 60, pose: { body: "edmunds", altKm: 6, nu: 240, off: [0, 55] } }; __bh.game.preset("ed2"); ${HOLD}`,
   ],
+  ["brands-camp", `__bh.game.preset("Edmunds: Brand's camp"); ${HOLD}`],
+  ["canyon-free", `__bh.game.preset("Edmunds: the canyon oasis"); ${HOLD}`],
+  ["coast-free", `__bh.game.preset("Edmunds: the turquoise coast"); ${HOLD}`],
+  ["dusk", `__bh.game.preset("Edmunds: Gargantua at dusk"); ${HOLD}`],
 ];
 
 describe.skipIf(!E2E)("P5: Edmunds", () => {
@@ -35,7 +40,7 @@ describe.skipIf(!E2E)("P5: Edmunds", () => {
   const settle = () =>
     app.js(`(async () => { const r = __bh.renderer; const t0 = performance.now();
       for (let i = 0; i < 4; i++) { __bh.touch(); await new Promise((q) => requestAnimationFrame(q)); }
-      while ((!r.kernelsSettled || r.compilesPending > 0 || r.compilingNow.length > 0) && performance.now() - t0 < 600000) { __bh.touch(); await new Promise((q) => requestAnimationFrame(q)); }
+      while ((!r.kernelsSettled || r.compilesPending > 0 || r.compilingNow.length > 0 || r.camp?.preparing) && performance.now() - t0 < 600000) { __bh.touch(); await new Promise((q) => requestAnimationFrame(q)); }
       for (let i = 0; i < 60; i++) { __bh.touch(); await new Promise((q) => requestAnimationFrame(q)); } return 1; })()`);
   const shot = async (name: string) => {
     await app.js(`(() => { document.body.classList.add("hide-ui"); return 1; })()`);
@@ -44,7 +49,7 @@ describe.skipIf(!E2E)("P5: Edmunds", () => {
   };
   const state = () =>
     app.js<Record<string, unknown>>(
-      `(() => { const r = __bh.renderer; return { raster: r.bodyRasterNow, levels: r.bodyRaster?.levels ?? 0, err: r.bodyRaster?.error ?? null, gpuErrors: r.gpuErrors }; })()`,
+      `(() => { const r = __bh.renderer; return { raster: r.bodyRasterNow, levels: r.bodyRaster?.levels ?? 0, campDraws: r.camp?.stats?.draws ?? 0, err: r.bodyRaster?.error ?? null, gpuErrors: r.gpuErrors }; })()`,
     );
 
   for (const [name, set] of VIEWS)
@@ -63,7 +68,7 @@ describe.skipIf(!E2E)("P5: Edmunds", () => {
     await settle();
     let best = 0;
     let lum = -1;
-    for (const lon of [0, 90, 180, 270]) {
+    for (const lon of [240, 210, 150, 125]) {
       await app.js(
         `(() => { __bh.camera.character.start("edmunds", 0, ${lon}); for (let i = 0; i < 30; i++) __bh.step(1 / 60); __bh.touch(); return 1; })()`,
       );
@@ -82,6 +87,24 @@ describe.skipIf(!E2E)("P5: Edmunds", () => {
     );
     await settle();
     await shot("foot");
+    await app.js(`(() => { __bh.camera.character.stop(); return 1; })()`);
+    // Lot 2: sunlit canyon-oasis on foot (K2 olive-gold 3D grass, shrubs, boulders & mesa walls)
+    await app.js(
+      `(() => { __bh.camera.character.start("edmunds", -54, 174); for (let i = 0; i < 45; i++) __bh.step(1 / 60); __bh.touch(); return 1; })()`,
+    );
+    await settle();
+    const gState = await app.js<Record<string, unknown>>(
+      `(() => { const cr = __bh.renderer.characterRenderer; return { reason: cr?.reason, vegetated: cr?.grassGround?.vegetated ?? 0, ready: cr?.grassGround?.ready ?? false }; })()`,
+    );
+    console.log(`  foot-oasis grass: ${JSON.stringify(gState)}`);
+    await shot("foot-oasis");
+    await app.js(`(() => { __bh.camera.character.stop(); return 1; })()`);
+    // Lot 3: sunlit coastal cove on foot looking East directly over Edmunds' turquoise water (4-cascade FFT waves + clouds)
+    await app.js(
+      `(() => { __bh.camera.character.start("edmunds", 0, 195.7023); __bh.camera.character.yaw = Math.PI * 0.5; for (let i = 0; i < 45; i++) __bh.step(1 / 60); __bh.touch(); return 1; })()`,
+    );
+    await settle();
+    await shot("foot-coast");
     const st = await state();
     console.log(`  foot: ${JSON.stringify(st)}`);
     expect(st.gpuErrors).toBe(0);

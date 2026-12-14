@@ -1421,11 +1421,20 @@ export default {
   "Low over the ice: the ridges and snowfields under a deep blue sky.":
     "En rase-mottes sur la glace : les crêtes et les champs de neige sous un ciel d'un bleu profond.",
   "Edmunds' planet": "La planète d'Edmunds",
-  "The third world, round the orange K2 star: a desert of ochre, rust and grey rock under an Earth-like air.":
-    "Le troisième monde, autour de l'étoile orange K2 : un désert d'ocre, de rouille et de roche grise sous un air semblable à celui de la Terre.",
+  "The third world, round the golden K2 star: turquoise inland seas, red mesas, deep canyons, olive-amber oases, volcanic calderas and polar caps under drifting clouds.":
+    "Le troisième monde, autour de l'étoile dorée K2 : mers intérieures turquoise, mesas rouges, canyons profonds, oasis olive-ambre, caldeiras volcaniques et calottes polaires sous les nuages.",
   "Edmunds' plains": "Les plaines d'Edmunds",
-  "2 km over its plains, the warm light of its star, the haze towards the horizon.":
-    "À 2 km au-dessus de ses plaines, la lumière chaude de son étoile, la brume vers l'horizon.",
+  "2 km over its canyons, turquoise lakes and golden desert ergs under warm K2 light.":
+    "À 2 km au-dessus de ses canyons, lacs turquoise et ergs dorés sous la lumière chaude de son étoile K2.",
+  "Brand's camp": "Le camp de Brand",
+  "Free camera over humanity's outpost on Edmunds' canyon-rim terrace: pressurized domes, solar arrays, landing pad and Wolf Edmunds' cairn.":
+    "Caméra libre au-dessus de l'avant-poste humain sur la terrasse d'Edmunds : dômes pressurisés, panneaux solaires, aire d'atterrissage et cairn de Wolf Edmunds.",
+  "Edmunds' canyon oasis": "L'oasis du canyon d'Edmunds",
+  "Free camera low over a stratified desert canyon: turquoise river, K2 olive-gold oasis flora and towering red mesas.":
+    "Caméra libre rasant un canyon stratifié : rivière turquoise, flore d'oasis olive-or et mesas rouges.",
+  "Edmunds' turquoise coast": "La côte turquoise d'Edmunds",
+  "Free camera skimming a sunlit golden sand beach and animated FFT waves of an inland lagoon.":
+    "Caméra libre longeant une plage de sable doré et les vagues FFT animées d'une lagune intérieure.",
   "Gargantua over Miller": "Gargantua au-dessus de Miller",
   "Landed in Miller's knee-deep sea: Gargantua fills a third of the sky, its disk's near side blazing — the planet moves at half the speed of light.":
     "Posé dans la mer peu profonde de Miller : Gargantua occupe un tiers du ciel, le côté proche de son disque flamboie — la planète file à la moitié de la vitesse de la lumière.",

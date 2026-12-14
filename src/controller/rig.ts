@@ -20,7 +20,7 @@ import {
   onOurSide,
   ourTarget,
 } from "../targeting";
-import { planetFrame, toGlobal, toLocal, zamoBeta } from "../landing";
+import { groundR, planetFrame, toGlobal, toLocal, zamoBeta } from "../landing";
 import { toU } from "../pilot";
 import { mouth, sphericalFrame } from "../wormhole";
 import { ourState, repToHomeVec } from "../system/our-side";
@@ -296,7 +296,15 @@ function rigStep(this: CameraController, dt: number, move: number[], fast: boole
     // (not below the surface: a metre above its ground — the figure, its relief where known —, its sphere else)
     const r = sub3(X, ref!.C);
     const l = Math.hypot(...r);
-    const g = w.ours && solidBody(ref!.id) && l < ref!.R * 1.01 ? groundAboveSphere(ref!.id, toBodyFixed(ref!.id, X, t)) : 0;
+    let g = 0;
+    if (l < ref!.R * 1.01) {
+      if (w.ours && solidBody(ref!.id)) g = groundAboveSphere(ref!.id, toBodyFixed(ref!.id, X, t));
+      else if (!w.ours && ["miller", "mann", "edmunds"].includes(ref!.id)) {
+        const F = planetFrame(ref!.id, t, s.spin, s.massSolar);
+        const xi = toLocal(F, X, F.V).xi;
+        g = (groundR(F, xi) - F.R) * F.mPerM;
+      }
+    }
     // (a giant of ours: no ground — its clouds' decks under its 1 bar level: the floor a hundredth of its radius under its
     // ellipsoid, ~700 km — PLAN-PLANETES-AAA P11 D2)
     if (w.ours && solarBody(ref!.id)?.surface === "gas") {
@@ -507,10 +515,14 @@ function rigStep(this: CameraController, dt: number, move: number[], fast: boole
   return true;
 }
 
-/** The ground's height above a world's sphere under the camera [m] (known: our solid worlds' — the Earth's ellipsoid below it, its relief). */
+/** The ground's height above a world's sphere under the camera [m] (known: our solid worlds' and Gargantua's solid planets'). */
 function reliefUnder(this: CameraController, ref: { id: Body; C: Vec3; R: number }, w: { ours: boolean; X: Vec3 }, t: number) {
-  if (!w.ours || !solidBody(ref.id) || Math.hypot(...sub3(w.X, ref.C)) > 1.01 * ref.R) return 0;
-  return groundAboveSphere(ref.id, toBodyFixed(ref.id, w.X, t));
+  if (Math.hypot(...sub3(w.X, ref.C)) > 1.01 * ref.R) return 0;
+  if (w.ours) return solidBody(ref.id) ? groundAboveSphere(ref.id, toBodyFixed(ref.id, w.X, t)) : 0;
+  if (!["miller", "mann", "edmunds"].includes(ref.id)) return 0;
+  const F = planetFrame(ref.id, t, this.s.spin, this.s.massSolar);
+  const xi = toLocal(F, w.X, F.V).xi;
+  return (groundR(F, xi) - F.R) * F.mPerM;
 }
 
 /** A place on a body's own (turning) axes: ours — its body-fixed axes [M]; Gargantua's planets — their frame's ξ. */

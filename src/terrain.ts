@@ -72,6 +72,224 @@ function ridged(p: V3, oct: number) {
 
 const sc = (q: V3, k: number, o = 0): V3 => [q[0] * k + o, q[1] * k + o, q[2] * k + o];
 
+const clamp = (x: number, a: number, b: number) => Math.min(Math.max(x, a), b);
+
+export interface EdmundsMacro {
+  landRaw: number;
+  humid: number;
+  tect: number;
+  volc: number;
+  polar: number;
+  erg: number;
+  oasis: number;
+  mesaZone: number;
+}
+
+export interface EdmundsSample {
+  /** surface height [m] (>= 0; 0 on inland seas and canyon rivers) */
+  h: number;
+  /** bathymetric water depth [m] (> 0 on inland seas and canyon rivers) */
+  depth: number;
+  /** incised canyon intensity (0…1) */
+  canyon: number;
+  macro: EdmundsMacro;
+}
+
+/**
+ * Edmunds' planet-scale climate & tectonic fields (trace.wgsl edmundsMacro, identical):
+ * continents & inland sea basins, moisture with coastal boost & mountain rain shadow,
+ * alpine tectonic belts, volcanic basalt provinces, polar ice caps, ergs, oases & mesas.
+ */
+let edmMacroQ: V3 = [0, 0, 0];
+let edmMacroC: EdmundsMacro | null = null;
+
+export function edmundsMacro(q: V3): EdmundsMacro {
+  if (edmMacroC && Math.abs(q[0] - edmMacroQ[0]) + Math.abs(q[1] - edmMacroQ[1]) + Math.abs(q[2] - edmMacroQ[2]) < 2e-4) {
+    return edmMacroC;
+  }
+  // Domain-warped 4-octave continents -> crisp fractal coastlines, peninsulas & archipelagos (lean: 13 octaves total)
+  const wx = tfbm(sc(q, 2.2, 5.7), 1);
+  const wy = tfbm(sc(q, 2.2, 19.3), 1);
+  const cont = tfbm([q[0] * 2.9 + 1.1 + 0.34 * wx, q[1] * 2.9 + 1.1 + 0.34 * wy, q[2] * 2.9 + 1.1 - 0.28 * wx], 4);
+  const humidN = tfbm(sc(q, 4.2, 8.1), 3);
+  const tectN = tfbm([q[0] * 4.4 + 5.2 + 0.25 * wy, q[1] * 4.4 + 5.2 - 0.25 * wx, q[2] * 4.4 + 5.2], 2);
+  const volcN = tfbm(sc(q, 6.8, 13.4), 2);
+  const lat = Math.abs(q[2]);
+  const landRaw = cont + 0.13;
+  const tectRidge = 1 - Math.abs(tectN);
+  const tect = smooth(0.86, 0.985, tectRidge) * smooth(-0.02, 0.13, landRaw);
+  const polar = smooth(0.81, 0.93, lat + 0.09 * cont - 0.05 * humidN);
+  const coastWet = Math.exp(-Math.max(landRaw, 0) * 6.5);
+  const humid = clamp(0.4 + 0.85 * humidN + 0.28 * coastWet - 0.28 * tect, 0, 1);
+  const volc = smooth(0.11, 0.29, volcN) * smooth(0.02, 0.15, landRaw) * (1 - 0.8 * tect) * (1 - 0.75 * polar);
+  const erg = smooth(0.03, 0.15, landRaw) * smooth(0.46, 0.23, humid) * (1 - tect) * (1 - volc) * (1 - polar);
+  const oasis = smooth(0.0, 0.1, landRaw) * smooth(0.51, 0.71, humid) * (1 - 0.85 * tect) * (1 - 0.85 * volc) * (1 - polar);
+  const mesaZone = smooth(0.04, 0.2, landRaw) * (1 - 0.85 * tect) * (1 - 0.85 * volc) * (1 - 0.72 * erg) * (1 - 0.7 * polar);
+  edmMacroQ = [q[0], q[1], q[2]];
+  edmMacroC = { landRaw, humid, tect, volc, polar, erg, oasis, mesaZone };
+  return edmMacroC;
+}
+
+/** Brand's Camp (-4° S, 123° E) natural leveled terrace: unit direction & elevation [m] (identical in trace.wgsl edmundsRelief). */
+const BRANDS_CAMP_Q: V3 = [
+  Math.cos((-4 * Math.PI) / 180) * Math.cos((123 * Math.PI) / 180),
+  Math.cos((-4 * Math.PI) / 180) * Math.sin((123 * Math.PI) / 180),
+  Math.sin((-4 * Math.PI) / 180),
+];
+const BRANDS_CAMP_H = 380;
+
+/** Shield volcano & sunken caldera height contribution [m] inside Edmunds' volcanic provinces (trace.wgsl edmundsCaldera). */
+function edmundsCaldera(q: V3, foot: number, mR: number): number {
+  const w = ownFade(12000, foot);
+  if (w <= 0) return 0;
+  const p = sc(q, 28);
+  const c = [Math.floor(p[0]), Math.floor(p[1]), Math.floor(p[2])];
+  const r = hash4(c[0]! ^ 0x9e3779b9, c[1]! ^ 0x2545f491, c[2]! ^ 0x85ebca6b);
+  if (r[3] >= 0.42) return 0;
+  const ctr = [c[0]! + 0.5 + (r[0] - 0.5) * 0.35, c[1]! + 0.5 + (r[1] - 0.5) * 0.35, c[2]! + 0.5 + (r[2] - 0.5) * 0.35];
+  const x = Math.hypot(p[0] - ctr[0]!, p[1] - ctr[1]!, p[2] - ctr[2]!);
+  const rad = 0.13 + 0.11 * fract(r[0] * 7.13);
+  const shield = 640 * smooth(rad * 2.6, rad * 0.95, x);
+  const bowl = 440 * (1 - smooth(rad * 0.78, rad * 1.02, x));
+  const dr = (x - rad * 1.02) / (0.14 * rad);
+  const rim = 110 * Math.exp(-dr * dr);
+  void mR;
+  return w * (shield + rim - bowl);
+}
+
+/** Full Edmunds terrain & biome sample (trace.wgsl edmundsRelief, identical — continuous fractional-octave LOD, zero clipmap seams). */
+export function edmundsSample(q: V3, mR = 6.371e6, foot = 0.05): EdmundsSample {
+  const m = edmundsMacro(q);
+  let h = m.landRaw * 1250;
+  let canyon = 0;
+  if (m.landRaw > -0.04) {
+    const landFade = smooth(-0.01, 0.05, m.landRaw);
+    const ow = layerOctF(180, foot, mR, 2);
+    const warp = ow > 0 ? tfbmF(sc(q, 180, 11.2), ow) * Math.min(ow, 1) : 0;
+
+    // 1) Multi-tier Monument Valley mesas & buttes (1.5–12 km scale, continuous fractional octave fade)
+    if (m.mesaZone > 0.01) {
+      const om = layerOctF(380, foot, mR, 3.5);
+      if (om > 0) {
+        const mesaN = 0.5 + 0.5 * tfbmF([q[0] * 380 + 2.1 + 0.4 * warp, q[1] * 380 + 2.1 - 0.4 * warp, q[2] * 380 + 2.1], om);
+        const talus = smooth(0.32, 0.54, mesaN) * 150;
+        const bench1 = smooth(0.46, 0.54, mesaN) * 260;
+        const bench2 = smooth(0.6, 0.65, mesaN) * 440;
+        h += (talus + bench1 + bench2) * m.mesaZone * Math.min(om, 1);
+      }
+    }
+
+    // 2) Deep meandering Grand Canyons (2–18 km scale, 500–850 m deep gorges slicing down to canyon rivers)
+    const canyonMask = smooth(0.05, 0.2, m.landRaw) * (1 - 0.85 * m.polar);
+    if (canyonMask > 0.01) {
+      const ocn = layerOctF(320, foot, mR, 3.5);
+      if (ocn > 0) {
+        const cn = tfbmF([q[0] * 320 + 9 + 0.55 * warp, q[1] * 320 + 9 - 0.55 * warp, q[2] * 320 + 9], ocn);
+        const ridge = 1 - Math.abs(cn);
+        const gorgeOuter = smooth(0.7, 0.89, ridge);
+        const gorgeInner = smooth(0.86, 0.97, ridge);
+        const w = Math.min(ocn, 1);
+        canyon = Math.max(gorgeOuter * 0.5, gorgeInner) * canyonMask * w;
+        h -= (gorgeOuter * 360 + gorgeInner * 420) * canyonMask * w;
+      }
+    }
+
+    // 3) Sweeping Alpine Cordilleras (sharp jagged ridges up to ~5 200 m)
+    if (m.tect > 0.01) {
+      const oa = layerOctF(340, foot, mR, 4);
+      if (oa > 0) {
+        const alpN = 1 - Math.abs(tfbmF(sc(q, 340, 5.4), oa));
+        h += (1450 + 2850 * alpN * alpN) * m.tect * m.tect * Math.min(oa, 1);
+      }
+    }
+
+    // 4) Volcanic basalt shields & circular calderas
+    if (m.volc > 0.01) {
+      const ov = layerOctF(140, foot, mR, 3);
+      if (ov > 0) {
+        const volcH = 0.5 + 0.5 * tfbmF(sc(q, 140, 15.2), ov);
+        h += (320 + 780 * volcH) * m.volc * Math.min(ov, 1);
+      }
+      h += edmundsCaldera(q, foot, mR) * m.volc;
+    }
+
+    // 5) Meso-scale crags, ravines, badlands ridges & sculpted cliffs (300 m – 2.2 km scale, continuous LOD)
+    let meso = 0;
+    if (landFade > 0.01) {
+      const oh = layerOctF(2600, foot, mR, 3);
+      if (oh > 0) {
+        meso = tfbmF(sc(q, 2600, 3.2), oh);
+        const crag = 1 - Math.abs(meso);
+        const amp = (130 + 230 * m.tect + 150 * m.volc + 95 * m.mesaZone) * (1 - 0.72 * m.erg);
+        h += (0.45 * (0.5 + 0.5 * meso) + 0.55 * crag * crag) * amp * landFade * Math.min(oh, 1);
+      }
+    }
+
+    // 6) Sinuous wind-carved sand dunes (fixed base wind axes + bounded domain warp -> organic curved dunes, ZERO bullseye rings)
+    const wDune = ownFade(220, foot);
+    if (m.erg > 0.01 && wDune > 0) {
+      const u1 = q[0] * 0.6 + q[1] * 0.8 + q[2] * 0.15;
+      const u2 = -q[0] * 0.8 + q[1] * 0.6 + q[2] * 0.1;
+      const ph1 = u1 * 14000 + 3.2 * warp + 1.8 * meso;
+      const x1 = fract(ph1 / (2 * Math.PI));
+      const d1 = x1 < 0.76 ? smooth(0, 0.76, x1) : smooth(1, 0.76, x1);
+      const ph2 = u2 * 9500 - 2.4 * meso + 1.6 * warp;
+      const x2 = fract(ph2 / (2 * Math.PI));
+      const d2 = x2 < 0.74 ? smooth(0, 0.74, x2) : smooth(1, 0.74, x2);
+      h += (d1 * 32 + d2 * 12) * m.erg * wDune;
+    }
+
+    // 7) Close-range rock outcrops, arroyos & cliff buttresses (80–300 m scale -> silhouettes on foot, continuous LOD)
+    if (landFade > 0.01) {
+      const oo = layerOctF(22000, foot, mR, 2.5);
+      if (oo > 0) {
+        const outN = tfbmF(sc(q, 22000, 14.1), oo);
+        const outRidge = 1 - Math.abs(outN);
+        h += (0.5 + 0.5 * outN + 0.6 * outRidge * outRidge) * 20 * (1 - 0.8 * m.erg) * landFade * Math.min(oo, 1);
+      }
+    }
+
+    h += 280 * m.polar * smooth(-0.05, 0.08, m.landRaw);
+  }
+  const dCamp = Math.hypot(q[0] - BRANDS_CAMP_Q[0], q[1] - BRANDS_CAMP_Q[1], q[2] - BRANDS_CAMP_Q[2]);
+  if (dCamp < 6.6e-5) {
+    const flat = smooth(6.6e-5, 2.8e-5, dCamp);
+    h = h + (BRANDS_CAMP_H - h) * flat;
+  }
+  return { h: Math.max(h, 0), depth: Math.max(-h, 0), canyon, macro: m };
+}
+
+/**
+ * Edmunds' ground vegetation class (ESA WorldCover codes reused by grass-layout.ts / character-renderer.ts)
+ * and linear K2-adapted flora tint at a body-fixed point `p` [m] on Edmunds' axes.
+ */
+export function edmundsVegetationAt(p: V3, mR = 6.371e6): { cover: number; rgb: number } {
+  const l = Math.hypot(p[0], p[1], p[2]) || 1;
+  const q: V3 = [p[0] / l, p[1] / l, p[2] / l];
+  if (Math.hypot(q[0] - BRANDS_CAMP_Q[0], q[1] - BRANDS_CAMP_Q[1], q[2] - BRANDS_CAMP_Q[2]) < 1.8e-5) {
+    return { cover: 0, rgb: 0x8a7254 };
+  }
+  const m = edmundsMacro(q);
+  if (m.landRaw < -0.02 || m.polar > 0.35 || m.volc > 0.45 || m.erg > 0.45) {
+    return { cover: 0, rgb: 0x8a7254 };
+  }
+  if (m.oasis < 0.15 && m.humid < 0.48) return { cover: 0, rgb: 0x8a7254 };
+  const s = edmundsSample(q, mR, 8);
+  if (s.depth > 0 || s.h < 2.2) return { cover: 0, rgb: 0x8a7254 };
+  const canyonOasis = s.canyon * smooth(240, 15, s.h);
+  const fertility = Math.max(m.oasis, canyonOasis * 0.92);
+  if (fertility < 0.2 && m.humid < 0.52) return { cover: 0, rgb: 0x8a7254 };
+  // Shoreline / canyon riverbank reeds (warm K2 olive-bronze sRGB)
+  if (s.h < 22 && fertility > 0.28) return { cover: 90, rgb: 0x7c8a46 };
+  // Lush K2 golden-olive oasis meadow or steppe shrubs
+  const patch = 0.5 + 0.5 * gnoise(sc(q, 60000, 4.1));
+  if (fertility > 0.36) {
+    return patch > 0.68 ? { cover: 20, rgb: 0xa09148 } : { cover: 30, rgb: 0x88944a };
+  }
+  // Sparse dry golden steppe tufts on semi-arid plains & valley margins
+  return patch > 0.45 ? { cover: 60, rgb: 0xa89254 } : { cover: 0, rgb: 0x8a7254 };
+}
+
 /**
  * The ground's height [m] at a unit direction on the body's axes, as the tracer draws it at a pixel
  * footprint `foot` [m] (the finest detail: 0.05 m) on a body of `mR` metres per radius. Miller: its giant waves at the
@@ -93,30 +311,7 @@ export function relief(surf: number, q: V3, mR: number, foot = 0.05, tSec?: numb
     if (ou > 0) h += (0.5 + 0.5 * tfbm(sc(q, 300000), ou)) * 4;
     return h;
   }
-  if (surf === SURF.rock) {
-    const base = 0.5 + 0.5 * tfbm(sc(q, 5), Math.max(layerOct(5, foot, mR, 5), 1));
-    let h = base * 1000;
-    // (mesas: flat tops, steep cliffs — their strata are the albedo's, trace.wgsl planetAlbedo: stepped in the relief, a gentle
-    // flank drew them as contour lines in shadow — PLAN-PLANETES-AAA P5)
-    const om = layerOct(300, foot, mR, 3);
-    if (om > 0) h += smooth(0.572, 0.588, 0.5 + 0.5 * tfbm(sc(q, 300), om)) * 380;
-    // (canyons cut into the high plateaus: a network of steep-walled gorges, ~200 m deep)
-    const ocn = layerOct(200, foot, mR, 4);
-    if (ocn > 0) h -= smooth(0.8, 0.95, 1 - Math.abs(tfbm(sc(q, 200, 9), ocn))) * 200 * smooth(0.5, 0.62, base);
-    const oh = layerOct(3000, foot, mR, 3);
-    if (oh > 0) h += (0.5 + 0.5 * tfbm(sc(q, 3000, 3), oh)) * 200;
-    const ou = layerOct(300000, foot, mR, 2);
-    if (ou > 0) h += (0.5 + 0.5 * tfbm(sc(q, 300000), ou)) * 3;
-    const od = layerOct(30000, foot, mR, 1);
-    if (od > 0) {
-      // (the dunes: their long windward slope, their steep slip face downwind — a fifth of their wavelength)
-      const ph = (q[0] * 0.6 + q[1] * 0.8) * 30000 + 4 * tfbm(sc(q, 80), 2);
-      const x = ph / (2 * Math.PI) - Math.floor(ph / (2 * Math.PI));
-      const dune = x < 0.8 ? smooth(0, 0.8, x) : smooth(1, 0.8, x);
-      h += dune * 25 * smooth(0.45, 0.25, base);
-    }
-    return h;
-  }
+  if (surf === SURF.rock) return edmundsSample(q, mR, foot).h;
   return 0;
 }
 

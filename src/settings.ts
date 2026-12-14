@@ -1760,6 +1760,27 @@ export const presets: Record<string, Preset> = {
   "Mann: the glaciers": { ...GARGANTUA_WORLD, target: "mann", fov: 60, pose: { body: "mann", altKm: 3, nu: 225, off: [0, 80] } },
   "Edmunds: the desert world": { ...GARGANTUA_WORLD, target: "edmunds", pose: { tilt: 60, body: "edmunds", altKm: 25000, nu: 225 } },
   "Edmunds: the plains": { ...GARGANTUA_WORLD, target: "edmunds", fov: 60, pose: { body: "edmunds", altKm: 2, nu: 240, off: [0, 80] } },
+  "Edmunds: Brand's camp": {
+    ...GARGANTUA_WORLD,
+    target: "edmunds",
+    ship: false,
+    fov: 58,
+    pose: { body: "edmunds", at: [-4.00085, 122.99925], altKm: 0.028, heading: 46, off: [0, -20] },
+  },
+  "Edmunds: the canyon oasis": {
+    ...GARGANTUA_WORLD,
+    target: "edmunds",
+    ship: false,
+    fov: 65,
+    pose: { body: "edmunds", at: [-54, 174], altKm: 0.095, heading: 300, off: [0, -14] },
+  },
+  "Edmunds: the turquoise coast": {
+    ...GARGANTUA_WORLD,
+    target: "edmunds",
+    ship: false,
+    fov: 65,
+    pose: { body: "edmunds", at: [0, 195.7023], altKm: 0.025, heading: 90, off: [0, -10] },
+  },
   // …and on their grounds, Gargantua in their sky: over Miller's sea (10 M from it: its shadow 60° across,
   // the disk's near side beamed by the planet's half light speed), over Mann's ice, low over Edmunds' desert
   "Miller: Gargantua over the sea": {
@@ -1772,8 +1793,8 @@ export const presets: Record<string, Preset> = {
   "Edmunds: Gargantua at dusk": {
     ...GARGANTUA_WORLD,
     target: "hole",
-    fov: 10,
-    pose: { body: "edmunds", holeEl: 3, holeAz: 0, off: [0, -3] },
+    fov: 38,
+    pose: { body: "edmunds", holeEl: 6, holeAz: 0, off: [0, -2] },
   },
   // the game: the film's journey from the Earth (on the pad at the Kennedy Space Center, 2067-01-01
   // 10:00 local), in real time, the Ranger on the Crew engine at 2 g (a lift-off needs more than 1 g);

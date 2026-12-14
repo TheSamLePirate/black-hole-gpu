@@ -5,10 +5,12 @@
 // image (lightM.w = 1); otherwise a 1×1 stand-in is bound and the sunlit side is unshadowed.
 //
 // Surface kinds (encoded in vertex color alpha × 255):
-//   0: dark composite booms, radiator, optical bench, brackets
-//   1: 24k gold-coated beryllium hexagonal primary & secondary mirrors (high metal, crisp GGX, starlight sheen)
+//   0: dark composite booms, radiator, optical bench, brackets (or matte/composite outpost hulls)
+//   1: 24k gold-coated beryllium hexagonal primary & secondary mirrors (or gold Kapton collars)
 //   2: 5-layer Kapton sunshield foils & silver/lavender MLI blankets (micro-crinkled anisotropic-like foil normal)
 //   3: spacecraft bus solar array (deep blue photovoltaic cell grid)
+//   4: steady warm emissive lights (habitat viewports, hydroponic glow, landing pad approach beacons)
+//   5: blinking red aviation/radio mast warning beacon (clock in u.comp.y [s])
 
 struct U {
   view: vec4f,     // tan(fov/2)·aspect, tan(fov/2), near, far [m]
@@ -152,6 +154,8 @@ fn fs(in: VOut) -> FOut {
   var metal = 0.15;
   var rough = 0.55;
   var f0 = 0.04;
+  var emit = vec3f(0.0);
+  let sunPower = max(length(u.sunE.rgb), 1e-5);
 
   switch (in.kind) {
     case 1u: {
@@ -180,8 +184,21 @@ fn fs(in: VOut) -> FOut {
       rough = 0.14;
       f0 = 0.05;
     }
+    case 4u: {
+      // Steady warm emissive windows, hydroponic strips & landing pad approach beacons (scaled to scene sunPower)
+      metal = 0.0;
+      rough = 0.18;
+      emit = in.col * sunPower * 0.35;
+    }
+    case 5u: {
+      // Blinking red radio-tower aviation warning strobe (u.comp.y = real time [s])
+      metal = 0.0;
+      rough = 0.12;
+      let pulse = 0.15 + 0.85 * smoothstep(0.35, 0.65, sin(u.comp.y * 4.2));
+      emit = in.col * sunPower * 1.15 * pulse;
+    }
     default: {
-      // Carbon-fiber booms, radiator, optical bench
+      // Carbon-fiber booms, radiator, optical bench, composite domes & masonry
       metal = 0.12;
       rough = 0.52;
     }
@@ -192,7 +209,6 @@ fn fs(in: VOut) -> FOut {
   let albedo = base * (1.0 - metal);
 
   // Deep-space starlight + subtle Milky Way + sunshield bounce ambient so the cold golden mirror reads cleanly
-  let sunPower = max(length(u.sunE.rgb), 1e-5);
   let ambStrength = sunPower * u.sunE.w;
   let R = reflect(-V, N);
   let skyTint = mix(vec3f(0.55, 0.68, 0.95), vec3f(1.0, 0.88, 0.68), 0.5 + 0.5 * clamp(R.y, -1.0, 1.0));
@@ -211,6 +227,7 @@ fn fs(in: VOut) -> FOut {
     col += (albedo * (1.0 - F) / PI + ggx(nh, nv, nl, rough, u.sun.w) * F) * u.sunE.rgb * nl * vis;
   }
 
+  col += emit;
   var o: FOut;
   o.color = vec4f(col * u.img.w, 1.0);
   o.depth = vec4f(dist, 1.0, 0.0, 1.0);

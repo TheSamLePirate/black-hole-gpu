@@ -33,6 +33,10 @@ export const MILLER_WIND = { U: 9, to: 1.1 };
 export const TITAN_SEA: SeaPhysics = { g: 1.352, depth: Infinity };
 /** its wind over them: a breath of 0.6 m/s (Cassini's glints: seas mostly mirror-smooth, waves of centimetres) */
 export const TITAN_WIND = { U: 0.6, to: 0.9 };
+/** Edmunds' inland seas and turquoise lagoons: ~1 g, deep gravity waves */
+export const EDMUNDS_SEA: SeaPhysics = { g: G, depth: Infinity };
+/** Edmunds' steady desert breeze over its inland seas [m/s] and direction [rad from north, eastwards] */
+export const EDMUNDS_WIND = { U: 5.5, to: 1.05 };
 /** a wave's pulsation [rad/s] at a wavenumber k [rad/m], and its group derivative dω/dk */
 export function dispersion(k: number, p: SeaPhysics = EARTH_SEA): { w: number; dwdk: number } {
   if (!Number.isFinite(p.depth)) {

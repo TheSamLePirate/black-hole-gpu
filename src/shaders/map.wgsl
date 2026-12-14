@@ -163,11 +163,25 @@ fn procColour(kind: f32, nb: vec3f) -> vec3f {
     let ice = mix(vec3f(0.55, 0.62, 0.7), vec3f(0.86, 0.9, 0.95), smoothstep(0.3, 0.7, n));
     return mix(ice, vec3f(0.28, 0.42, 0.6), 0.35 * pow(ridge, 8.0));
   }
-  // Edmunds: plateaus and dunes, ochre and rust
-  let n = fbm(nb * 4.0);
-  let m = fbm(nb * 16.0 + 4.0);
-  let rock = mix(vec3f(0.24, 0.16, 0.1), vec3f(0.5, 0.36, 0.22), smoothstep(0.35, 0.7, n));
-  return mix(rock, vec3f(0.62, 0.5, 0.36), 0.35 * smoothstep(0.55, 0.8, m));
+  // Edmunds: living arid exo-Earth — turquoise inland seas, ochre mesas, golden ergs, K2 olive oases, volcanic basalt, polar caps & clouds
+  let w = vec3f(fbm(nb * 2.2 + 5.7), fbm(nb * 2.2 + 19.3), 0.0) - 0.5;
+  let cont = fbm(nb * 3.0 + 1.1 + 0.45 * w) - 0.43;
+  let humid = fbm(nb * 4.2 + 8.1);
+  let volc = smoothstep(0.60, 0.78, fbm(nb * 6.8 + 13.4));
+  let polar = smoothstep(0.79, 0.92, abs(nb.z) + 0.14 * cont);
+  var col: vec3f;
+  if (cont < 0.0) {
+    let shallow = exp(cont * 9.0);
+    col = mix(vec3f(0.02, 0.08, 0.17), vec3f(0.11, 0.38, 0.42), shallow);
+  } else {
+    let ochre = mix(vec3f(0.58, 0.34, 0.19), vec3f(0.78, 0.61, 0.39), smoothstep(0.55, 0.25, humid));
+    let oasis = smoothstep(0.52, 0.72, humid) * (1.0 - polar);
+    col = mix(ochre, vec3f(0.28, 0.34, 0.15), oasis * 0.8);
+    col = mix(col, vec3f(0.15, 0.14, 0.15), volc * 0.75);
+  }
+  col = mix(col, vec3f(0.84, 0.88, 0.92), polar);
+  let cl = smoothstep(0.54, 0.78, fbm(nb * 8.0 + vec3f(2.4, -1.8, 3.1)));
+  return mix(col, vec3f(0.90, 0.91, 0.93), cl * 0.78);
 }
 
 /**
