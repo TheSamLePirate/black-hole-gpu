@@ -10,6 +10,9 @@ import { MeshoptEncoder } from "meshoptimizer";
 import {
   EDMUNDS_FLORA_ALBEDO_SIZE,
   EDMUNDS_FLORA_BARK_LAYERS,
+  EDMUNDS_FLORA_COUNT,
+  EDMUNDS_FLORA_IMP_NORM_SIZE,
+  EDMUNDS_FLORA_IMP_SIZE,
   EDMUNDS_FLORA_NORM_SIZE,
   EDMUNDS_FLORA_SPECIES,
   EDMUNDS_FLORA_TEX_LAYERS,
@@ -243,8 +246,265 @@ function packNormRough(norm: Uint8Array, orm: Uint8Array, srcW: number, dstW: nu
   return out;
 }
 
+/**
+ * Software-rasterize 4 orthographic views (2x2 atlas) of a canonical Z-up ProcThreeTree model using its exact
+ * bark & leaf PBR textures, 2x supersampled + border-dilated to eliminate black alpha fringes:
+ *   Tile (0, 0): Front 0 deg  (px in [-R, R], pz in [0, 1])
+ *   Tile (1, 0): Side 90 deg  (py in [-R, R], pz in [0, 1])
+ *   Tile (0, 1): Elevated 35 deg (azimuth 45 deg, pitch 35 deg)
+ *   Tile (1, 1): Top-down 90 deg (px in [-R, R], py in [-R, R])
+ */
+function bakeSpeciesImpostor(
+  m: RawModel,
+  barkAlb: Uint8Array,
+  leafAlb: Uint8Array,
+  texSize: number,
+  alphaCutoff: number,
+): { impAlb: Uint8Array; impNorm: Uint8Array } {
+  const tileOut = EDMUNDS_FLORA_IMP_SIZE / 2; // 128
+  const tileNorm = EDMUNDS_FLORA_IMP_NORM_SIZE / 2; // 64
+  const SS = tileOut * 2; // 256 (2x supersampled)
+  const impAlb = new Uint8Array(EDMUNDS_FLORA_IMP_SIZE * EDMUNDS_FLORA_IMP_SIZE * 4);
+  const impNorm = new Uint8Array(EDMUNDS_FLORA_IMP_NORM_SIZE * EDMUNDS_FLORA_IMP_NORM_SIZE * 4);
+  const R = Math.max(m.radius * 1.04, 0.12);
+  const cut255 = alphaCutoff * 255;
+
+  const sampleTex = (tex: Uint8Array, u: number, v: number, repeat: boolean) => {
+    let uu = repeat ? u - Math.floor(u) : Math.min(Math.max(u, 0), 0.9999);
+    let vv = repeat ? v - Math.floor(v) : Math.min(Math.max(v, 0), 0.9999);
+    if (uu < 0) uu += 1;
+    if (vv < 0) vv += 1;
+    const x = Math.min(texSize - 1, Math.floor(uu * texSize));
+    const y = Math.min(texSize - 1, Math.floor(vv * texSize));
+    return (y * texSize + x) * 4;
+  };
+
+  // Project canonical (px, py, pz) into [sx, sy, depth] for view 0..3
+  const project = (view: number, px: number, py: number, pz: number): [number, number, number] => {
+    if (view === 0) {
+      // Front 0 deg
+      return [(px / R) * 0.5 + 0.5, 1 - pz, py];
+    }
+    if (view === 1) {
+      // Side 90 deg
+      return [(py / R) * 0.5 + 0.5, 1 - pz, -px];
+    }
+    if (view === 2) {
+      // Elevated 35 deg, azimuth 45 deg
+      const c45 = 0.70710678;
+      const rx = px * c45 - py * c45;
+      const ry = px * c45 + py * c45;
+      const cz = pz - 0.5;
+      const c35 = 0.819152;
+      const s35 = 0.573576;
+      const ey = cz * c35 - ry * s35;
+      const ez = cz * s35 + ry * c35;
+      const span = Math.max(R * 1.12, 0.62);
+      return [(rx / span) * 0.5 + 0.5, 0.5 - ey / (span * 2), ez];
+    }
+    // Top-down 90 deg
+    return [(px / R) * 0.5 + 0.5, 0.5 - (py / R) * 0.5, pz];
+  };
+
+  const zBuf = new Float32Array(SS * SS);
+  const cBuf = new Uint8Array(SS * SS * 4);
+  const nBuf = new Uint8Array(SS * SS * 4);
+
+  for (let view = 0; view < 4; view++) {
+    zBuf.fill(-1e9);
+    cBuf.fill(0);
+    nBuf.fill(0);
+
+    for (let t = 0; t < m.indices.length; t += 3) {
+      const v0 = m.verts[m.indices[t]!]!;
+      const v1 = m.verts[m.indices[t + 1]!]!;
+      const v2 = m.verts[m.indices[t + 2]!]!;
+      const p0 = project(view, v0.px, v0.py, v0.pz);
+      const p1 = project(view, v1.px, v1.py, v1.pz);
+      const p2 = project(view, v2.px, v2.py, v2.pz);
+
+      const x0 = p0[0] * SS,
+        y0 = p0[1] * SS;
+      const x1 = p1[0] * SS,
+        y1 = p1[1] * SS;
+      const x2 = p2[0] * SS,
+        y2 = p2[1] * SS;
+      const den = (y1 - y2) * (x0 - x2) + (x2 - x1) * (y0 - y2);
+      if (Math.abs(den) < 1e-4) continue;
+      const invDen = 1 / den;
+
+      const minX = Math.max(0, Math.floor(Math.min(x0, x1, x2)));
+      const maxX = Math.min(SS - 1, Math.ceil(Math.max(x0, x1, x2)));
+      const minY = Math.max(0, Math.floor(Math.min(y0, y1, y2)));
+      const maxY = Math.min(SS - 1, Math.ceil(Math.max(y0, y1, y2)));
+      const isLeaf = v0.isLeaf;
+      const tex = isLeaf ? leafAlb : barkAlb;
+
+      for (let py = minY; py <= maxY; py++) {
+        const cy = py + 0.5;
+        for (let px = minX; px <= maxX; px++) {
+          const cx = px + 0.5;
+          const w0 = ((y1 - y2) * (cx - x2) + (x2 - x1) * (cy - y2)) * invDen;
+          const w1 = ((y2 - y0) * (cx - x2) + (x0 - x2) * (cy - y2)) * invDen;
+          const w2 = 1 - w0 - w1;
+          if (w0 < -1e-4 || w1 < -1e-4 || w2 < -1e-4) continue;
+
+          const z = w0 * p0[2] + w1 * p1[2] + w2 * p2[2];
+          const pIdx = py * SS + px;
+          if (z <= zBuf[pIdx]!) continue;
+
+          const u = w0 * v0.u + w1 * v1.u + w2 * v2.u;
+          const v = w0 * v0.v + w1 * v1.v + w2 * v2.v;
+          const ti = sampleTex(tex, u, v, !isLeaf);
+          const a = isLeaf ? tex[ti + 3]! : 255;
+          if (isLeaf && a < cut255) continue;
+
+          zBuf[pIdx] = z;
+          const o = pIdx * 4;
+          cBuf[o] = tex[ti]!;
+          cBuf[o + 1] = tex[ti + 1]!;
+          cBuf[o + 2] = tex[ti + 2]!;
+          cBuf[o + 3] = 255;
+
+          // Blend vertex normal with volumetric crown normal for lush spherical relighting
+          let nx = w0 * v0.nx + w1 * v1.nx + w2 * v2.nx;
+          let ny = w0 * v0.ny + w1 * v1.ny + w2 * v2.ny;
+          let nz = w0 * v0.nz + w1 * v1.nz + w2 * v2.nz;
+          if (isLeaf) {
+            const bx = (w0 * v0.px + w1 * v1.px + w2 * v2.px) * 2.0;
+            const by = (w0 * v0.py + w1 * v1.py + w2 * v2.py) * 2.0;
+            const bz = (w0 * v0.pz + w1 * v1.pz + w2 * v2.pz - 0.52) * 1.4 + 0.15;
+            const bl = Math.hypot(bx, by, bz) || 1;
+            nx = nx * 0.45 + (bx / bl) * 0.55;
+            ny = ny * 0.45 + (by / bl) * 0.55;
+            nz = nz * 0.45 + (bz / bl) * 0.55;
+          }
+          const nl = Math.hypot(nx, ny, nz) || 1;
+          const ao = Math.min(1, Math.max(0.15, w0 * v0.ao + w1 * v1.ao + w2 * v2.ao));
+          nBuf[o] = Math.round(((nx / nl) * 0.5 + 0.5) * 255);
+          nBuf[o + 1] = Math.round(((ny / nl) * 0.5 + 0.5) * 255);
+          nBuf[o + 2] = Math.round(((nz / nl) * 0.5 + 0.5) * 255);
+          // Encode bark vs leaf slightly in AO floor (kept in [0.15, 1.0])
+          nBuf[o + 3] = Math.round(ao * 255);
+        }
+      }
+    }
+
+    // 2x2 coverage-weighted downsample into 128x128 tile + 4x4 into 64x64 normal tile
+    const tx0 = (view & 1) * tileOut;
+    const ty0 = (view >> 1) * tileOut;
+    const tileC = new Uint8Array(tileOut * tileOut * 4);
+    for (let y = 0; y < tileOut; y++) {
+      for (let x = 0; x < tileOut; x++) {
+        let r = 0,
+          g = 0,
+          b = 0,
+          a = 0,
+          cnt = 0;
+        for (let dy = 0; dy < 2; dy++) {
+          for (let dx = 0; dx < 2; dx++) {
+            const i = ((y * 2 + dy) * SS + (x * 2 + dx)) * 4;
+            const ca = cBuf[i + 3]!;
+            if (ca > 0) {
+              r += cBuf[i]!;
+              g += cBuf[i + 1]!;
+              b += cBuf[i + 2]!;
+              cnt++;
+            }
+            a += ca;
+          }
+        }
+        const o = (y * tileOut + x) * 4;
+        if (cnt > 0) {
+          tileC[o] = Math.round(r / cnt);
+          tileC[o + 1] = Math.round(g / cnt);
+          tileC[o + 2] = Math.round(b / cnt);
+          tileC[o + 3] = Math.round(a * 0.25);
+        }
+      }
+    }
+    // 2-pass RGB border dilation so transparent edge texels carry neighboring leaf/bark color (no dark halo!)
+    for (let pass = 0; pass < 2; pass++) {
+      const snap = tileC.slice();
+      for (let y = 0; y < tileOut; y++) {
+        for (let x = 0; x < tileOut; x++) {
+          const o = (y * tileOut + x) * 4;
+          if (snap[o + 3]! > 0) continue;
+          let r = 0,
+            g = 0,
+            b = 0,
+            cnt = 0;
+          for (const [dx, dy] of [
+            [-1, 0],
+            [1, 0],
+            [0, -1],
+            [0, 1],
+          ] as const) {
+            const nx = x + dx,
+              ny = y + dy;
+            if (nx < 0 || nx >= tileOut || ny < 0 || ny >= tileOut) continue;
+            const ni = (ny * tileOut + nx) * 4;
+            if (snap[ni + 3]! > 0 || (pass > 0 && (snap[ni]! | snap[ni + 1]! | snap[ni + 2]!) > 0)) {
+              r += snap[ni]!;
+              g += snap[ni + 1]!;
+              b += snap[ni + 2]!;
+              cnt++;
+            }
+          }
+          if (cnt > 0) {
+            tileC[o] = Math.round(r / cnt);
+            tileC[o + 1] = Math.round(g / cnt);
+            tileC[o + 2] = Math.round(b / cnt);
+          }
+        }
+      }
+    }
+    for (let y = 0; y < tileOut; y++) {
+      impAlb.set(tileC.subarray(y * tileOut * 4, (y + 1) * tileOut * 4), ((ty0 + y) * EDMUNDS_FLORA_IMP_SIZE + tx0) * 4);
+    }
+
+    // 4x4 downsample normal+AO into 64x64 tile
+    const nx0 = (view & 1) * tileNorm;
+    const ny0 = (view >> 1) * tileNorm;
+    for (let y = 0; y < tileNorm; y++) {
+      for (let x = 0; x < tileNorm; x++) {
+        let sx = 0,
+          sy = 0,
+          sz = 0,
+          sao = 0,
+          cnt = 0;
+        for (let dy = 0; dy < 4; dy++) {
+          for (let dx = 0; dx < 4; dx++) {
+            const i = ((y * 4 + dy) * SS + (x * 4 + dx)) * 4;
+            if (cBuf[i + 3]! > 0) {
+              sx += nBuf[i]!;
+              sy += nBuf[i + 1]!;
+              sz += nBuf[i + 2]!;
+              sao += nBuf[i + 3]!;
+              cnt++;
+            }
+          }
+        }
+        const o = ((ny0 + y) * EDMUNDS_FLORA_IMP_NORM_SIZE + (nx0 + x)) * 4;
+        if (cnt > 0) {
+          impNorm[o] = Math.round(sx / cnt);
+          impNorm[o + 1] = Math.round(sy / cnt);
+          impNorm[o + 2] = Math.round(sz / cnt);
+          impNorm[o + 3] = Math.round(sao / cnt);
+        } else {
+          impNorm[o] = 128;
+          impNorm[o + 1] = 128;
+          impNorm[o + 2] = 255;
+          impNorm[o + 3] = 200;
+        }
+      }
+    }
+  }
+  return { impAlb, impNorm };
+}
+
 const t0 = performance.now();
-console.log(`Building Edmunds AAA Flora (24 species x 2 LODs + 32 PBR texture layers) from ${pttDir}...`);
+console.log(`Building Edmunds AAA Flora (24 species x 2 LODs + 32 PBR layers + 24x4-view impostors) from ${pttDir}...`);
 
 const rawModels: RawModel[] = [];
 const manifestSpecies: Record<string, unknown>[] = [];
@@ -252,6 +512,8 @@ const manifestSpecies: Record<string, unknown>[] = [];
 // Texture pack buffers
 const albedoPack = new Uint8Array(EDMUNDS_FLORA_TEX_LAYERS * EDMUNDS_FLORA_ALBEDO_SIZE * EDMUNDS_FLORA_ALBEDO_SIZE * 4);
 const normPack = new Uint8Array(EDMUNDS_FLORA_TEX_LAYERS * EDMUNDS_FLORA_NORM_SIZE * EDMUNDS_FLORA_NORM_SIZE * 4);
+const impAlbPack = new Uint8Array(EDMUNDS_FLORA_COUNT * EDMUNDS_FLORA_IMP_SIZE * EDMUNDS_FLORA_IMP_SIZE * 4);
+const impNormPack = new Uint8Array(EDMUNDS_FLORA_COUNT * EDMUNDS_FLORA_IMP_NORM_SIZE * EDMUNDS_FLORA_IMP_NORM_SIZE * 4);
 
 // 1. Generate 8 distinct PBR bark layers (0..7)
 for (const b of BARK_REPS) {
@@ -285,6 +547,15 @@ for (const sp of EDMUNDS_FLORA_SPECIES) {
   const lNr = packNormRough(lMaps.normal.image.data, lMaps.orm.image.data, lw, EDMUNDS_FLORA_NORM_SIZE);
   albedoPack.set(lAlb, sp.leafLayer * EDMUNDS_FLORA_ALBEDO_SIZE * EDMUNDS_FLORA_ALBEDO_SIZE * 4);
   normPack.set(lNr, sp.leafLayer * EDMUNDS_FLORA_NORM_SIZE * EDMUNDS_FLORA_NORM_SIZE * 4);
+
+  // Bake 2x2 multi-angle botanical impostor sprites directly from r0 + PBR bark/leaf textures!
+  const barkSlice = albedoPack.subarray(
+    sp.barkLayer * EDMUNDS_FLORA_ALBEDO_SIZE * EDMUNDS_FLORA_ALBEDO_SIZE * 4,
+    (sp.barkLayer + 1) * EDMUNDS_FLORA_ALBEDO_SIZE * EDMUNDS_FLORA_ALBEDO_SIZE * 4,
+  );
+  const { impAlb, impNorm } = bakeSpeciesImpostor(r0, barkSlice, lAlb, EDMUNDS_FLORA_ALBEDO_SIZE, sp.alphaCutoff);
+  impAlbPack.set(impAlb, sp.id * EDMUNDS_FLORA_IMP_SIZE * EDMUNDS_FLORA_IMP_SIZE * 4);
+  impNormPack.set(impNorm, sp.id * EDMUNDS_FLORA_IMP_NORM_SIZE * EDMUNDS_FLORA_IMP_NORM_SIZE * 4);
 
   manifestSpecies.push({
     id: sp.id,
@@ -380,8 +651,13 @@ const texRaw = encodeEdmundsFloraTex({
   layers: EDMUNDS_FLORA_TEX_LAYERS,
   albedoSize: EDMUNDS_FLORA_ALBEDO_SIZE,
   normSize: EDMUNDS_FLORA_NORM_SIZE,
+  impLayers: EDMUNDS_FLORA_COUNT,
+  impSize: EDMUNDS_FLORA_IMP_SIZE,
+  impNormSize: EDMUNDS_FLORA_IMP_NORM_SIZE,
   albedo: albedoPack,
   normRough: normPack,
+  impAlbedo: impAlbPack,
+  impNormAO: impNormPack,
 });
 const texGz = Bun.gzipSync(texRaw, { level: 9 });
 const texHash = createHash("sha256").update(texGz).digest("hex").slice(0, 16);

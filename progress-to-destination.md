@@ -18492,3 +18492,14 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
   - Statique & unitaires : `tsc --noEmit` 0 erreur, `check-wgsl` **101/101**, `check-proofs` PASS, `pipeline-inventory --check` PASS, `proof-map --check` PASS (0 fichier non prouvé), `edmunds-flora.test.ts` + `edmunds-biomes.test.ts` **13/13 PASS**.
   - E2E WebGPU M1 Max (`bun run e2e edmunds`, `1600×1000`, `dynamicResolution: false`, `20261214-144201-MacBook-Pro-de-olivier`) : **13/13 PASS, 0 erreur GPU** ; `brands-camp` **44 fps (22,7 ms)**, `coast-free` **39 fps (25,8 ms)**, `foot-oasis` **38 fps (26,3 ms)**, `canyon-free` (4 532 arbres 3D + 22 000 billboards) **35 fps (28,2 ms)** — **aucune régression de cadence** vs les 12 anciens arbres synthétiques (35–45 fps).
 - **Limites & suite** : mesures réalisées sur M1 Max uniquement (`kerr-mini` non mesuré sur ce lot) ; si validé visuellement par Sam, même architecture transposable à la Terre (`trees-v1.bin` + impostors hémi-octaédriques).
+
+
+### 2026-12-14 14:52 UTC — Edmunds Flora AAA : profondeur logarithmique unifiée & 24×4-vues sprites impostors ProcThreeTree (`feat/edmunds-flora-aaa`)
+
+- **Contribution à la destination** : élimination du bug de profondeur des billboards lointains par-dessus les troncs 3D proches (causé par `u.view.w` différent entre `vs` 667 m et `vsFar` 22 500 m dans le même tampon `depth24plus`) et remplacement intégral des billboards procéduraux lointains par des **sprites impostors botaniques réels des 24 espèces ProcThreeTree**.
+- **Réalisé** (branche `feat/edmunds-flora-aaa`) :
+  - [scripts/build-edmunds-flora.ts](scripts/build-edmunds-flora.ts) & [src/vegetation/edmunds-flora.ts](src/vegetation/edmunds-flora.ts) : extension `KTT1` v2 (`edmunds-flora-tex-v1-a35c48f15a459f46.bin`, 6,72 Mo gz) ajoutant 24 couches d'impostors multi-angles 2×2 (Front 0°, Side 90°, Élevé 35°, Top-Down 90°, suréchantillonnés 2× + dilatation de bordure sans halo noir) en albédo+alpha 256² (mips Castaño) et normales/AO relightables 128².
+  - [src/shaders/edmunds-forest.wgsl](src/shaders/edmunds-forest.wgsl) & [src/edmunds-forest.ts](src/edmunds-forest.ts) : `clipDepth(q.z)` logarithmique unifiée (`0,25 m → 25 000 m`) partagée entre `vs` et `vsFar` ; 3 cartes mappées sur Front/Side/Top-Down par espèce réelle (`pal + speciesId * 8`) avec ré-éclairage soleil K2, ombres de relief (`terShadowTex`) et brume atmosphérique.
+- **Preuves mesurées** :
+  - `tsc --noEmit` 0 erreur, `check-wgsl` **101/101**, `edmunds-flora.test.ts` + `edmunds-biomes.test.ts` **13/13 PASS**, `pipeline-inventory --check` PASS.
+  - E2E WebGPU M1 Max (`bun run e2e edmunds`, `20261214-144937-MacBook-Pro-de-olivier`) : **13/13 PASS, 0 erreur GPU** ; `brands-camp` **41 fps (24,2 ms)**, `foot-coast` **44 fps (22,7 ms)**, `foot-oasis` **35 fps (28,2 ms)** (zéro artefact de profondeur), `canyon-free` **31 fps (31,8 ms)** (transition 430 m totalement fondue entre 3D proche et sprites botaniques lointains).

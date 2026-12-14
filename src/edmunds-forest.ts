@@ -339,25 +339,36 @@ export function placeEdmundsFarTrees(camBodyM: Vec3, mR: number): FarTreePlaceme
 
       let prob = 0;
       let pal = 0;
+      let speciesId = 0;
       let height = 18;
       let crownR = 13;
       const r1 = hash2(ci, cj, 44);
       const r2 = hash2(ci, cj, 45);
+      const r3 = hash2(ci, cj, 48);
       if (alpineZone) {
         prob = 0.72 * Math.max(0, Math.min(1, (3650 - s.h) / 550));
         pal = 3;
+        speciesId = r3 < 0.45 ? 15 : r3 < 0.8 ? 16 : 17;
         height = 16 + r1 * 14;
         crownR = 10 + r2 * 6;
       } else if (fertility > 0.16) {
         prob = Math.min(0.82, 0.38 + 0.48 * Math.min(fertility * 1.4, 1));
-        if (latAbs < 0.45 && s.h < 75) pal = 2;
-        else if (s.canyon > 0.22) pal = 1;
-        else pal = 0;
+        if (latAbs < 0.45 && s.h < 75) {
+          pal = 2;
+          speciesId = r3 < 0.3 ? 10 : r3 < 0.48 ? 11 : r3 < 0.74 ? 12 : 13;
+        } else if (s.canyon > 0.22) {
+          pal = 1;
+          speciesId = r3 < 0.3 ? 5 : r3 < 0.58 ? 6 : r3 < 0.84 ? 7 : 8;
+        } else {
+          pal = 0;
+          speciesId = r3 < 0.22 ? 0 : r3 < 0.38 ? 1 : r3 < 0.72 ? 2 : 3;
+        }
         height = 15 + r1 * 14;
         crownR = 12 + r2 * 8;
       } else if (woodlandZone) {
         prob = 0.26;
         pal = 4;
+        speciesId = r3 < 0.4 ? 19 : r3 < 0.56 ? 20 : r3 < 0.72 ? 21 : 22;
         height = 12 + r1 * 10;
         crownR = 10 + r2 * 6;
       } else {
@@ -368,7 +379,7 @@ export function placeEdmundsFarTrees(camBodyM: Vec3, mR: number): FarTreePlaceme
       const ly = s.h - d2 / (2 * mR) - 1.2;
       const yaw = hash2(ci, cj, 46) * Math.PI * 2;
       const seed = hash2(ci, cj, 47);
-      out.push(lx, ly, lz, height, crownR, yaw, pal, seed);
+      out.push(lx, ly, lz, height, crownR, yaw, pal + speciesId * 8, seed);
       total++;
     }
   }
@@ -413,17 +424,30 @@ export function placeEdmundsFarTrees(camBodyM: Vec3, mR: number): FarTreePlaceme
 
       let prob = 0;
       let pal = 0;
+      let speciesId = 0;
       const r1 = hash2(ci, cj, 64);
       const r2 = hash2(ci, cj, 65);
+      const r3 = hash2(ci, cj, 68);
       if (alpineZone) {
         prob = 0.68 * Math.max(0, Math.min(1, (3650 - s.h) / 550));
         pal = 3;
+        speciesId = r3 < 0.5 ? 15 : 16;
       } else if (fertility > 0.16) {
         prob = Math.min(0.72, 0.36 + 0.44 * Math.min(fertility * 1.4, 1));
-        pal = latAbs < 0.45 && s.h < 75 ? 2 : s.canyon > 0.22 ? 1 : 0;
+        if (latAbs < 0.45 && s.h < 75) {
+          pal = 2;
+          speciesId = r3 < 0.4 ? 10 : r3 < 0.75 ? 12 : 13;
+        } else if (s.canyon > 0.22) {
+          pal = 1;
+          speciesId = r3 < 0.35 ? 5 : r3 < 0.7 ? 6 : 7;
+        } else {
+          pal = 0;
+          speciesId = r3 < 0.25 ? 0 : r3 < 0.7 ? 2 : 3;
+        }
       } else if (woodlandZone) {
         prob = 0.24;
         pal = 4;
+        speciesId = r3 < 0.55 ? 19 : 22;
       } else {
         continue;
       }
@@ -435,22 +459,22 @@ export function placeEdmundsFarTrees(camBodyM: Vec3, mR: number): FarTreePlaceme
       const crownR = 46 + r2 * 38;
       const yaw = hash2(ci, cj, 66) * Math.PI * 2;
       const seed = hash2(ci, cj, 67);
-      out.push(lx, ly, lz, height, crownR, yaw, pal, seed);
+      out.push(lx, ly, lz, height, crownR, yaw, pal + speciesId * 8, seed);
       total++;
     }
   }
   return { instances: new Float32Array(out), count: total, origin, east, up, south };
 }
 
-/** 3-card crossed canopy mesh (12 vertices, 18 indices) for far-distance forest impostors. */
+/** 3-card crossed ProcThreeTree impostor mesh (12 vertices, 18 indices) mapped to our 2x2 multi-angle atlas. */
 function makeFarCardMesh(): { verts: Float32Array<ArrayBuffer>; idx: Uint16Array<ArrayBuffer> } {
   const verts = new Float32Array([
-    // Card 1: vertical X-Y plane
-    -1, 0, 0, 0, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1, 1, -1, 1, 0, 0, 1,
-    // Card 2: vertical Z-Y plane (90° crossed)
-    0, 0, -1, 0, 0, 0, 0, 1, 1, 0, 0, 1, 1, 1, 1, 0, 1, -1, 0, 1,
-    // Card 3: horizontal crown top cap (for aerial/high-angle forest views!)
-    -1, 0.68, -1, 0, 0.2, 1, 0.68, -1, 1, 0.2, 1, 0.68, 1, 1, 1, -1, 0.68, 1, 0, 1,
+    // Card 1: vertical X-Y plane -> Tile (0,0) Front 0° [u: 0.004..0.496, v: 0.496 (base) .. 0.004 (top)]
+    -1, 0, 0, 0.004, 0.496, 1, 0, 0, 0.496, 0.496, 1, 1, 0, 0.496, 0.004, -1, 1, 0, 0.004, 0.004,
+    // Card 2: vertical Z-Y plane (90° crossed) -> Tile (1,0) Side 90° [u: 0.504..0.996, v: 0.496 .. 0.004]
+    0, 0, -1, 0.504, 0.496, 0, 0, 1, 0.996, 0.496, 0, 1, 1, 0.996, 0.004, 0, 1, -1, 0.504, 0.004,
+    // Card 3: horizontal crown top cap -> Tile (1,1) Top-Down 90° [u: 0.504..0.996, v: 0.504..0.996]
+    -1, 0.66, -1, 0.504, 0.504, 1, 0.66, -1, 0.996, 0.504, 1, 0.66, 1, 0.996, 0.996, -1, 0.66, 1, 0.504, 0.996,
   ]);
   const idx = new Uint16Array([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7, 8, 9, 10, 8, 10, 11]);
   return { verts, idx };
@@ -471,6 +495,8 @@ interface Gpu {
   shadowSamp: GPUSampler;
   floraAlbTex: GPUTexture;
   floraNormTex: GPUTexture;
+  impAlbTex: GPUTexture;
+  impNormTex: GPUTexture;
   floraSamp: GPUSampler;
   sunGroups: GPUBindGroup[];
   sunG1: GPUBindGroup;
@@ -644,9 +670,11 @@ export class EdmundsForestRenderer {
           d.queue.writeBuffer(ibuf, 0, flora.geo.indices);
 
           // Upload 32-layer PBR Texture2DArray (layers 0..7 = barks, 8..31 = species leaves with Castaño coverage mips)
-          const { layers, albedoSize, normSize, albedo, normRough } = flora.tex;
+          const { layers, albedoSize, normSize, impLayers, impSize, impNormSize, albedo, normRough, impAlbedo, impNormAO } = flora.tex;
           const albMips = Math.floor(Math.log2(albedoSize)) + 1;
           const normMips = Math.floor(Math.log2(normSize)) + 1;
+          const impMips = Math.floor(Math.log2(impSize)) + 1;
+          const impNormMips = Math.floor(Math.log2(impNormSize)) + 1;
           const floraAlbTex = d.createTexture({
             label: "edmunds flora albedo+alpha array",
             size: [albedoSize, albedoSize, layers],
@@ -658,6 +686,20 @@ export class EdmundsForestRenderer {
             label: "edmunds flora normal+roughness+ao array",
             size: [normSize, normSize, layers],
             mipLevelCount: normMips,
+            format: "rgba8unorm",
+            usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
+          });
+          const impAlbTex = d.createTexture({
+            label: "edmunds flora impostor sprite albedo array",
+            size: [impSize, impSize, impLayers],
+            mipLevelCount: impMips,
+            format: "rgba8unorm",
+            usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
+          });
+          const impNormTex = d.createTexture({
+            label: "edmunds flora impostor sprite normal+ao array",
+            size: [impNormSize, impNormSize, impLayers],
+            mipLevelCount: impNormMips,
             format: "rgba8unorm",
             usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
           });
@@ -682,6 +724,30 @@ export class EdmundsForestRenderer {
               d.queue.writeTexture(
                 { texture: floraNormTex, mipLevel: mip, origin: [0, 0, l] },
                 nChain[mip]!,
+                { bytesPerRow: mw * 4, rowsPerImage: mw },
+                [mw, mw, 1],
+              );
+            }
+          }
+          const iaLayerBytes = impSize * impSize * 4;
+          const inLayerBytes = impNormSize * impNormSize * 4;
+          for (let l = 0; l < impLayers; l++) {
+            const iaChain = buildMipChain(impAlbedo.subarray(l * iaLayerBytes, (l + 1) * iaLayerBytes), impSize, 0.34);
+            for (let mip = 0; mip < iaChain.length; mip++) {
+              const mw = impSize >> mip;
+              d.queue.writeTexture(
+                { texture: impAlbTex, mipLevel: mip, origin: [0, 0, l] },
+                iaChain[mip]!,
+                { bytesPerRow: mw * 4, rowsPerImage: mw },
+                [mw, mw, 1],
+              );
+            }
+            const inChain = buildMipChain(impNormAO.subarray(l * inLayerBytes, (l + 1) * inLayerBytes), impNormSize, 0);
+            for (let mip = 0; mip < inChain.length; mip++) {
+              const mw = impNormSize >> mip;
+              d.queue.writeTexture(
+                { texture: impNormTex, mipLevel: mip, origin: [0, 0, l] },
+                inChain[mip]!,
                 { bytesPerRow: mw * 4, rowsPerImage: mw },
                 [mw, mw, 1],
               );
@@ -770,6 +836,8 @@ export class EdmundsForestRenderer {
             shadowSamp,
             floraAlbTex,
             floraNormTex,
+            impAlbTex,
+            impNormTex,
             floraSamp,
             sunGroups,
             sunG1,
@@ -930,6 +998,9 @@ export class EdmundsForestRenderer {
             { binding: 1, resource: g.shadowSamp },
             { binding: 2, resource: terView },
             { binding: 3, resource: { buffer: g.terUniform, offset: 256, size: TSH_BYTES } },
+            { binding: 6, resource: g.floraSamp },
+            { binding: 7, resource: g.impAlbTex.createView({ dimension: "2d-array" }) },
+            { binding: 8, resource: g.impNormTex.createView({ dimension: "2d-array" }) },
           ],
         }),
       };

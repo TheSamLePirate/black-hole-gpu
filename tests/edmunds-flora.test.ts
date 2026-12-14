@@ -10,6 +10,8 @@ import {
   EDMUNDS_FLORA_ALBEDO_SIZE,
   EDMUNDS_FLORA_BARK_LAYERS,
   EDMUNDS_FLORA_COUNT,
+  EDMUNDS_FLORA_IMP_NORM_SIZE,
+  EDMUNDS_FLORA_IMP_SIZE,
   EDMUNDS_FLORA_LODS,
   EDMUNDS_FLORA_NORM_SIZE,
   EDMUNDS_FLORA_SPECIES,
@@ -79,10 +81,28 @@ describe("Edmunds AAA K2 Flora (KTF1 + KTT1 + 24 species dual-LOD)", () => {
       }
     }
     const normRough = new Uint8Array(2 * nSize * nSize * 4).fill(128);
-    const dec = decodeEdmundsFloraTex(encodeEdmundsFloraTex({ layers: 2, albedoSize: aSize, normSize: nSize, albedo, normRough }));
+    const impAlbedo = new Uint8Array(2 * aSize * aSize * 4).fill(200);
+    const impNormAO = new Uint8Array(2 * nSize * nSize * 4).fill(128);
+    const dec = decodeEdmundsFloraTex(
+      encodeEdmundsFloraTex({
+        layers: 2,
+        albedoSize: aSize,
+        normSize: nSize,
+        impLayers: 2,
+        impSize: aSize,
+        impNormSize: nSize,
+        albedo,
+        normRough,
+        impAlbedo,
+        impNormAO,
+      }),
+    );
     expect(dec.layers).toBe(2);
     expect(dec.albedoSize).toBe(aSize);
     expect(dec.normSize).toBe(nSize);
+    expect(dec.impLayers).toBe(2);
+    expect(dec.impSize).toBe(aSize);
+    expect(dec.impNormSize).toBe(nSize);
 
     const layer1 = dec.albedo.subarray(aSize * aSize * 4);
     const mips = buildMipChain(layer1, aSize, 0.35);
@@ -105,6 +125,17 @@ describe("Edmunds AAA K2 Flora (KTF1 + KTT1 + 24 species dual-LOD)", () => {
     expect(tex.layers).toBe(EDMUNDS_FLORA_TEX_LAYERS);
     expect(tex.albedoSize).toBe(EDMUNDS_FLORA_ALBEDO_SIZE);
     expect(tex.normSize).toBe(EDMUNDS_FLORA_NORM_SIZE);
+    expect(tex.impLayers).toBe(EDMUNDS_FLORA_COUNT);
+    expect(tex.impSize).toBe(EDMUNDS_FLORA_IMP_SIZE);
+    expect(tex.impNormSize).toBe(EDMUNDS_FLORA_IMP_NORM_SIZE);
+    // Verify every species impostor sprite has real non-empty opaque pixels baked
+    const impLayerBytes = EDMUNDS_FLORA_IMP_SIZE * EDMUNDS_FLORA_IMP_SIZE * 4;
+    for (let s = 0; s < EDMUNDS_FLORA_COUNT; s++) {
+      let opaque = 0;
+      const base = s * impLayerBytes;
+      for (let i = 3; i < impLayerBytes; i += 4) if (tex.impAlbedo[base + i]! > 100) opaque++;
+      expect(opaque, `species ${s} impostor sprite empty`).toBeGreaterThan(2500);
+    }
 
     for (const m of geo.models) {
       expect(m.speciesId).toBeGreaterThanOrEqual(0);

@@ -44,6 +44,16 @@ struct TerShU {
 @group(1) @binding(4) var floraAlbTex: texture_2d_array<f32>;
 @group(1) @binding(5) var floraNormTex: texture_2d_array<f32>;
 @group(1) @binding(6) var floraSamp: sampler;
+@group(1) @binding(7) var impAlbTex: texture_2d_array<f32>;
+@group(1) @binding(8) var impNormTex: texture_2d_array<f32>;
+
+// Unified logarithmic depth shared by near 3D trees (vs) AND far impostor sprites (vsFar):
+// Guarantees strict monotonic depth ordering across 0.25 m -> 25 000 m so far sprites NEVER draw over near 3D trunks!
+const DEPTH_NEAR = 0.25;
+const DEPTH_FAR = 25000.0;
+fn clipDepth(qz: f32) -> f32 {
+  return clamp(log2(max(qz, DEPTH_NEAR) / DEPTH_NEAR) / log2(DEPTH_FAR / DEPTH_NEAR), 0.0, 1.0);
+}
 
 struct VIn {
   @location(0) posQ: vec4f,    // unorm16x4: xyz in [lo, lo + ext] (canonical Z-up, height 1), w = wind flex weight [0, 1]
@@ -286,7 +296,7 @@ fn vs(v: VIn) -> VOut {
   o.matShade = vec2f(v.attr.z, v.attr.w);
   o.pal = vec2f(v.inst1.z, v.inst1.w);
   let ndc = vec2f(q.x / (q.z * u.view.x), q.y / (q.z * u.view.y));
-  let z = clamp((q.z - u.view.z) / (u.view.w - u.view.z), 0.0, 1.0);
+  let z = clipDepth(q.z);
   o.pos = vec4f(ndc * q.z, z * q.z, q.z);
   return o;
 }
@@ -373,12 +383,12 @@ fn fs(in: VOut) -> @location(0) vec4f {
   return vec4f(col * u.img.w * fade, fade);
 }
 
-// ---- Pass 4: Horizon-to-Horizon Forest Billboards (430 m -> 18 km, up to 22 000) ----
+// ---- Pass 4: Horizon-to-Horizon ProcThreeTree Impostor Sprites (430 m -> 18 km, up to 22 000) ----
 struct FarVIn {
-  @location(0) pos: vec3f,     // canonical card vertex in [-1,1] x [0,1] x [-1,1]
-  @location(1) uv: vec2f,      // card UV in [0,1]^2 (v=0 base, v=1 crown top)
+  @location(0) pos: vec3f,     // canonical 3-card billboard vertex in [-1,1] x [0,1] x [-1,1]
+  @location(1) uv: vec2f,      // 2x2 impostor atlas UV (Card1=Front, Card2=Side90, Card3=TopDown)
   @location(2) inst0: vec4f,   // footPos (local East, Up, South [m]), height [m]
-  @location(3) inst1: vec4f,   // crownRadius [m], yaw [rad], paletteIdx (0..4), seed (0..1)
+  @location(3) inst1: vec4f,   // crownRadius [m], yaw [rad], packed(pal + speciesId*8), seed (0..1)
 };
 
 struct FarVOut {
@@ -387,7 +397,7 @@ struct FarVOut {
   @location(1) uv: vec2f,
   @location(2) @interpolate(flat) pal: vec2f,
   @location(3) localP: vec3f,
-  @location(4) camUp: vec3f,
+  @location(4) @interpolate(flat) yawSinCos: vec2f,
 };
 
 @vertex
@@ -410,26 +420,27 @@ fn vsFar(v: FarVIn) -> FarVOut {
   let q = toCam(localP, 1.0);
   o.camP = q;
   o.localP = localP;
-  o.camUp = normalize(toCam(vec3f(0.0, 1.0, 0.0), 0.0));
+  o.yawSinCos = vec2f(sy, cy);
   o.uv = v.uv;
   o.pal = vec2f(v.inst1.z, v.inst1.w);
   let ndc = vec2f(q.x / (q.z * u.view.x), q.y / (q.z * u.view.y));
-  let z = clamp((q.z - u.view.z) / (u.view.w - u.view.z), 0.0, 1.0);
+  let z = clipDepth(q.z);
   o.pos = vec4f(ndc * q.z, z * q.z, q.z);
   return o;
 }
 
 @fragment
 fn fsFar(in: FarVOut) -> @location(0) vec4f {
+  // Sample real 24-species ProcThreeTree multi-angle impostor sprites in uniform control flow
+  let packed = u32(in.pal.x + 0.5);
+  let pIdx = packed & 7u;
+  let spId = i32((packed >> 3u) % 24u);
+  let impAlb = textureSample(impAlbTex, floraSamp, in.uv, spId);
+  let impNr = textureSample(impNormTex, floraSamp, in.uv, spId);
+
+  if (impAlb.a < 0.34) { discard; }
   let dist = length(in.camP);
   if (dist < 420.0 || dist > u.view.w * 0.98) { discard; }
-  let c = vec2f(in.uv.x * 2.0 - 1.0, (in.uv.y - 0.56) * 2.25);
-  let seed = in.pal.y;
-  let ang = atan2(c.y, c.x);
-  let lobe = 0.84 + 0.16 * sin(ang * 5.0 + seed * 12.56) + 0.08 * cos(ang * 9.0 - seed * 6.28);
-  let inCrown = dot(c, c) < lobe * lobe && in.uv.y > 0.18;
-  let inTrunk = !inCrown && abs(in.uv.x - 0.5) < 0.065 && in.uv.y <= 0.34;
-  if (!inCrown && !inTrunk) { discard; }
 
   let iw = u32(u.img.x);
   let ih = u32(u.img.y);
@@ -439,34 +450,38 @@ fn fsFar(in: FarVOut) -> @location(0) vec4f {
   let sd = sceneDepth[idx] * u.img.z;
   if (sd > 0.0 && sd < dist * 0.996) { discard; }
 
-  let domeY = clamp(in.uv.y * 1.15 - 0.12, 0.0, 1.0);
-  let canopyOcc = mix(0.42, 0.96, domeY);
-  let V = -in.camP / max(dist, 1e-4);
-  let upC = normalize(in.camUp);
-  let rightC = normalize(cross(upC, V) + vec3f(1e-5, 0.0, 0.0));
+  // Relight object-space canonical Z-up normal rotated by instance yaw -> camera space
+  let nCanon = normalize(impNr.rgb * 2.0 - 1.0);
+  let sy = in.yawSinCos.x;
+  let cy = in.yawSinCos.y;
+  let localN = normalize(vec3f(nCanon.x * cy - nCanon.y * sy, nCanon.z, nCanon.x * sy + nCanon.y * cy));
+  let N = normalize(toCam(localN, 0.0));
   let L = normalize(u.sun.xyz);
-  let N = normalize(rightC * (c.x * 0.65) + upC * (0.32 + 0.68 * domeY) + V * 0.42);
-  let nl = max((dot(N, L) + 0.24) / 1.24, 0.0);
+  let V = -in.camP / max(dist, 1e-4);
+  let nl = max((dot(N, L) + 0.28) / 1.28, 0.0);
+  let voxAO = clamp(impNr.a, 0.28, 1.0);
+  let crownAO = mix(0.48, 1.08, voxAO);
   let shTer = sampleTerrainShadow(in.localP, 4.0);
 
-  var albedo: vec3f;
-  if (inTrunk) {
-    albedo = vec3f(0.16, 0.11, 0.07) * 0.72;
-  } else {
-    // Match mean luminance & natural botanical saturation of the near 24-species PBR flora for a seamless 430 m hand-off
-    let rawFar = k2BiomeLeafTint(u32(in.pal.x + 0.5), seed);
-    let farLum = dot(rawFar, vec3f(0.2126, 0.7152, 0.0722));
-    albedo = mix(vec3f(farLum), rawFar, 0.76) * 0.72;
-  }
+  // Harmonize botanical impostor albedo with Edmunds' K2 biome palette (identical to near 3D trees!)
+  let seed = in.pal.y;
+  let baseLin = srgbToLinear(impAlb.rgb);
+  let k2Col = k2BiomeLeafTint(pIdx, seed);
+  let lum = max(dot(baseLin, vec3f(0.2126, 0.7152, 0.0722)), 0.04);
+  let tinted = k2Col * clamp(lum * 3.8, 0.55, 1.45);
+  let albedo = mix(baseLin * mix(0.88, 1.15, seed), tinted, 0.40);
+
+  let backLit = pow(max(dot(-V, L), 0.0), 2.5) * 0.42 * voxAO * shTer;
   let sunC = u.sunE.rgb;
-  let skyAmb = vec3f(0.18, 0.36, 0.74) * 0.14 * mix(0.60, 1.05, domeY);
-  let bounceAmb = vec3f(0.56, 0.35, 0.16) * 0.11 * (1.0 - 0.5 * domeY);
-  var col = sunC * (albedo * (nl * 1.15 * canopyOcc * shTer + skyAmb + bounceAmb));
+  let skyUp = 0.35 + 0.65 * clamp(localN.y * 0.5 + 0.5, 0.0, 1.0);
+  let skyAmb = vec3f(0.18, 0.36, 0.74) * 0.16 * mix(0.55, 1.05, voxAO) * skyUp;
+  let bounceAmb = vec3f(0.56, 0.35, 0.16) * 0.14 * (0.45 + 0.55 * clamp(-localN.y, 0.0, 1.0));
+  var col = sunC * (albedo * ((nl * 1.28 * crownAO + backLit * vec3f(1.25, 0.96, 0.38)) * shTer + skyAmb + bounceAmb));
   let hazeF = 1.0 - exp(-dist / 18000.0);
   let hazeCol = sunC * vec3f(0.28, 0.28, 0.32) * 0.26;
   col = mix(col, hazeCol, hazeF * 0.55);
-  let fadeIn = smoothstep(420.0, 560.0, dist);
-  let fadeOut = smoothstep(u.view.w * 0.96, u.view.w * 0.65, dist);
+  let fadeIn = smoothstep(420.0, 540.0, dist);
+  let fadeOut = smoothstep(u.view.w * 0.96, u.view.w * 0.68, dist);
   let fade = fadeIn * fadeOut;
   return vec4f(col * u.img.w * fade, fade);
 }

@@ -9,9 +9,12 @@
 // Bark UVs are mapped linearly from [-4, 12] x [-4, 28] into [0, 1]^2 (zero wrap seam).
 // Leaf UVs are exact [0, 1]^2.
 //
-// KTT1 texture pack (32 layers: layers 0..7 = 8 distinct PBR barks, layers 8..31 = 24 species-specific PBR leaves):
-//   albedoAlpha: 32 x 256 x 256 RGBA8 (sRGB albedo + linear alpha cutout)
+// KTT1 v2 texture pack:
+//   albedoAlpha: 32 x 256 x 256 RGBA8 (layers 0..7 = 8 distinct PBR barks, layers 8..31 = 24 species-specific PBR leaves)
 //   normRough:   32 x 128 x 128 RGBA8 (tangent normal xy in RG, roughness in B, texture AO in A)
+//   impAlbedo:   24 x 256 x 256 RGBA8 (2x2 multi-angle orthographic sprites of all 24 ProcThreeTree species:
+//                                      (0,0)=front 0 deg, (1,0)=side 90 deg, (0,1)=elevated 40 deg, (1,1)=top-down 90 deg)
+//   impNormAO:   24 x 128 x 128 RGBA8 (relightable canonical normal xyz in RGB + voxelized canopy AO in A)
 
 import { noteAsset } from "../pwa/seen";
 import { inflated } from "../util/inflate";
@@ -25,12 +28,14 @@ export const EDMUNDS_FLORA_BARK_LAYERS = 8;
 export const EDMUNDS_FLORA_TEX_LAYERS = EDMUNDS_FLORA_BARK_LAYERS + EDMUNDS_FLORA_COUNT; // 32
 export const EDMUNDS_FLORA_ALBEDO_SIZE = 256;
 export const EDMUNDS_FLORA_NORM_SIZE = 128;
+export const EDMUNDS_FLORA_IMP_SIZE = 256;
+export const EDMUNDS_FLORA_IMP_NORM_SIZE = 128;
 
 export const KTF1_MAGIC = 0x3146544b; // "KTF1"
 export const KTT1_MAGIC = 0x3154544b; // "KTT1"
 const GEO_HEADER = 64;
 const GEO_RECORD = 64;
-const TEX_HEADER = 32;
+const TEX_HEADER = 64;
 const MAX_BYTES = 64 * 1024 * 1024;
 
 export interface EdmundsSpeciesDef {
@@ -397,10 +402,17 @@ export interface PackedEdmundsFloraTex {
   layers: number;
   albedoSize: number;
   normSize: number;
+  impLayers: number;
+  impSize: number;
+  impNormSize: number;
   /** layers * albedoSize * albedoSize * 4 bytes (RGBA8) */
   albedo: Uint8Array<ArrayBuffer>;
   /** layers * normSize * normSize * 4 bytes (RGBA8: RG=normal.xy, B=roughness, A=AO) */
   normRough: Uint8Array<ArrayBuffer>;
+  /** impLayers * impSize * impSize * 4 bytes (RGBA8: 2x2 multi-angle botanical sprites) */
+  impAlbedo: Uint8Array<ArrayBuffer>;
+  /** impLayers * impNormSize * impNormSize * 4 bytes (RGBA8: RGB=canonical normal, A=canopy AO) */
+  impNormAO: Uint8Array<ArrayBuffer>;
 }
 
 export interface LoadedEdmundsFlora {
@@ -536,18 +548,29 @@ export function decodeEdmundsFlora(raw: ArrayBuffer | Uint8Array): PackedEdmunds
 }
 
 export function encodeEdmundsFloraTex(t: PackedEdmundsFloraTex): Uint8Array<ArrayBuffer> {
-  const total = TEX_HEADER + t.albedo.byteLength + t.normRough.byteLength;
+  const total = TEX_HEADER + t.albedo.byteLength + t.normRough.byteLength + t.impAlbedo.byteLength + t.impNormAO.byteLength;
   const buf = new ArrayBuffer(total);
   const dv = new DataView(buf);
   dv.setUint32(0, KTT1_MAGIC, true);
-  dv.setUint32(4, 1, true);
+  dv.setUint32(4, 2, true); // version 2: includes 24-species multi-angle impostor sprites
   dv.setUint32(8, t.layers, true);
   dv.setUint32(12, t.albedoSize, true);
   dv.setUint32(16, t.normSize, true);
   dv.setUint32(20, t.albedo.byteLength, true);
   dv.setUint32(24, t.normRough.byteLength, true);
-  new Uint8Array(buf, TEX_HEADER, t.albedo.byteLength).set(t.albedo);
-  new Uint8Array(buf, TEX_HEADER + t.albedo.byteLength, t.normRough.byteLength).set(t.normRough);
+  dv.setUint32(28, t.impLayers, true);
+  dv.setUint32(32, t.impSize, true);
+  dv.setUint32(36, t.impNormSize, true);
+  dv.setUint32(40, t.impAlbedo.byteLength, true);
+  dv.setUint32(44, t.impNormAO.byteLength, true);
+  let off = TEX_HEADER;
+  new Uint8Array(buf, off, t.albedo.byteLength).set(t.albedo);
+  off += t.albedo.byteLength;
+  new Uint8Array(buf, off, t.normRough.byteLength).set(t.normRough);
+  off += t.normRough.byteLength;
+  new Uint8Array(buf, off, t.impAlbedo.byteLength).set(t.impAlbedo);
+  off += t.impAlbedo.byteLength;
+  new Uint8Array(buf, off, t.impNormAO.byteLength).set(t.impNormAO);
   return new Uint8Array(buf);
 }
 
@@ -556,26 +579,43 @@ export function decodeEdmundsFloraTex(raw: ArrayBuffer | Uint8Array): PackedEdmu
   if (bytes.byteLength < TEX_HEADER || bytes.byteLength > MAX_BYTES) throw new Error("Invalid KTT1 size");
   const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   if (dv.getUint32(0, true) !== KTT1_MAGIC) throw new Error("Bad KTT1 magic");
-  if (dv.getUint32(4, true) !== 1) throw new Error("Unsupported KTT1 version");
+  if (dv.getUint32(4, true) !== 2) throw new Error("Unsupported KTT1 version");
   const layers = dv.getUint32(8, true);
   const albedoSize = dv.getUint32(12, true);
   const normSize = dv.getUint32(16, true);
   const aBytes = dv.getUint32(20, true);
   const nBytes = dv.getUint32(24, true);
+  const impLayers = dv.getUint32(28, true);
+  const impSize = dv.getUint32(32, true);
+  const impNormSize = dv.getUint32(36, true);
+  const iaBytes = dv.getUint32(40, true);
+  const inBytes = dv.getUint32(44, true);
   if (
     layers < 1 ||
     layers > 64 ||
+    impLayers < 1 ||
+    impLayers > 64 ||
     aBytes !== layers * albedoSize * albedoSize * 4 ||
     nBytes !== layers * normSize * normSize * 4 ||
-    TEX_HEADER + aBytes + nBytes > bytes.byteLength
+    iaBytes !== impLayers * impSize * impSize * 4 ||
+    inBytes !== impLayers * impNormSize * impNormSize * 4 ||
+    TEX_HEADER + aBytes + nBytes + iaBytes + inBytes > bytes.byteLength
   ) {
     throw new Error("Invalid KTT1 payload");
   }
+  let off = TEX_HEADER;
   const albedo = new Uint8Array(aBytes);
-  albedo.set(bytes.subarray(TEX_HEADER, TEX_HEADER + aBytes));
+  albedo.set(bytes.subarray(off, off + aBytes));
+  off += aBytes;
   const normRough = new Uint8Array(nBytes);
-  normRough.set(bytes.subarray(TEX_HEADER + aBytes, TEX_HEADER + aBytes + nBytes));
-  return { layers, albedoSize, normSize, albedo, normRough };
+  normRough.set(bytes.subarray(off, off + nBytes));
+  off += nBytes;
+  const impAlbedo = new Uint8Array(iaBytes);
+  impAlbedo.set(bytes.subarray(off, off + iaBytes));
+  off += iaBytes;
+  const impNormAO = new Uint8Array(inBytes);
+  impNormAO.set(bytes.subarray(off, off + inBytes));
+  return { layers, albedoSize, normSize, impLayers, impSize, impNormSize, albedo, normRough, impAlbedo, impNormAO };
 }
 
 /**
