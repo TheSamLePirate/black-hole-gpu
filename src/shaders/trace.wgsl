@@ -5377,7 +5377,7 @@ fn nearShadow(surf: u32, q: vec3f, h: f32, L: vec3f, foot: f32, tSec: f32) -> f3
   var s = 1.0;
   // (Mars's — earthNear's, NEAR_KIND 2 —: from 8 m, steps a 0.4 longer — its relief has no occluder under a few metres, and a
   // low Sun's ray took its 56 steps through every lit pixel: a third of the frame at sunset)
-  var d = max(select(0.5, 8.0, marsLike()), foot) / mR * exp2(0.3 * RND);
+  var d = max(select(0.5, 8.0, marsLike() || surf == 2u), foot) / mR * exp2(0.3 * RND);
   for (var i = 0u; i < 56u; i++) {
     cost(2u);
     let pp = p0 + L * d;
@@ -5408,8 +5408,8 @@ fn nearShadow(surf: u32, q: vec3f, h: f32, L: vec3f, foot: f32, tSec: f32) -> f3
     let cl = (r - 1.0 - hh) * mR + 0.5 + select(0.01, 0.0025, surf == 2u) * d * mR;
     s = min(s, smoothstep(-1.0, 1.0, cl / (d * mR * 0.0087)));
     if (s <= 0.0) { break; }
-    // (the light probe's texels wide: its shadows coarser; Edmunds: tighter 1.24 growth so ridges never get jumped)
-    d *= select(select(select(select(select(1.23, 1.24, surf == 2u), 1.3, airless(surf)), 1.6, far), 1.4, marsLike()), 1.6, probeBeam > 0.0);
+    // (the light probe's texels wide: its shadows coarser; Edmunds: tight 1.24 near < 800 m, fast 1.40 past the 2048² relief map)
+    d *= select(select(select(select(select(1.23, select(1.24, 1.4, d * mR > 800.0), surf == 2u), 1.3, airless(surf)), 1.6, far), 1.4, marsLike()), 1.6, probeBeam > 0.0);
   }
   return min(hz, select(s, min(s, smap.x), smap.x >= 0.0));
 }

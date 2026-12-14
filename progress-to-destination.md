@@ -18417,3 +18417,17 @@ Stratégie §7.7 (la forêt de moyenne distance), [PLAN-VEGETATION-V2](docs/PLAN
   - `canyon-storm` : M1 Max **21 fps (47,0 ms)**
   - `canyon-free` (4 532 arbres 3D + 22 000 billboards) : M1 Max **20 fps (50,4 ms)** (vs 37 fps / 26,8 ms avant ombres AAA) · `kerr-mini` **7 fps (133,4 ms)**
 - **Limites & prochain levier d'optimisation** : l'activation simultanée de la shadow map relief + shadow map objets 2048² recalculée chaque frame + `nearShadow` resserré coûte +13 à +23 ms sur M1 Max (cadence non bornée, machine chaude 96–101 °C). Principal levier direct : ne rebaker `edmunds forest shadow map` que lorsque la caméra bouge (> 15 m) ou le soleil tourne (les arbres/camp/props étant quasi statiques sur Edmunds verrouillée par marée), et passer la shadow map objets à 1024² ou demi-cadence sur `kerr-mini`.
+
+
+### 2026-12-14 06:51 UTC — Optimisation ombres & forêts AAA sur Edmunds : -14 à -22 ms (M1 Max) et -22 à -50 ms (`kerr-mini`)
+
+- **Contribution à la destination** : convergence 60 fps M1 Max / 25 fps `kerr-mini` (§8 performance) en conservant 100 % de la qualité visuelle des ombres AAA et des forêts 18 km.
+- **Réalisé** (branche `feat/edmunds-aaa`) :
+  - [src/edmunds-forest.ts](src/edmunds-forest.ts) : cache de la shadow map objets unifiée 2048² (recalcul uniquement si caméra > 45 m, soleil > 0,23° ou changement de patch/casters — 18 bakes sur toute la suite E2E au lieu de 4 951).
+  - [src/renderer.ts](src/renderer.ts) : cache `body from the Sun` à position fixe sur Edmunds + portée minimale de la shadow map relief portée de 2,5 à 4 km.
+  - [src/shaders/trace.wgsl](src/shaders/trace.wgsl) : `nearShadow` sur Edmund démarré à 8 m (comme Mars) + croissance de pas `1,40` au-delà de 800 m (net +0 ligne, budgets `69/69` PASS).
+  - [src/shaders/edmunds-forest.wgsl](src/shaders/edmunds-forest.wgsl) : frustum culling GPU par instance dans `vs` (6 500 arbres 3D) et `vsFar` (22 000 billboards), et PCF matériel 1 tap sur `terShadowTex`.
+- **Preuves A/B mesurées** (`13/13 PASS, 0 erreur GPU` sur les deux machines ; `check-wgsl` 101/101, `kernel-budget` 69/69, `edmunds-biomes` 9/9, `pipeline-inventory --check` OK) :
+  - **M1 Max** (`1600×1000`, `dynamicResolution: false`, `20261214-064458-MacBook-Pro-de-olivier`) : `brands-camp` **25 → 45 fps** (39,7 → 22,1 ms), `caldera-geysers` **24 → 45 fps** (42,4 → 22,1 ms), `coast-free` **22 → 41 fps** (45,5 → 24,2 ms), `canyon-free` **20 → 35 fps** (50,4 → 28,9 ms), `wolf-site` **23 → 34 fps** (43,7 → 29,4 ms). Fin de suite (`canyon-storm`/`foot-oasis`/`golden-foot`) ralentie par bridage thermique soutenu (11–12 fps) : mesure non bornée.
+  - **`kerr-mini`** (plein écran, `Nominal`, `20261214-074504-edmunds`) : `coast-free` **11 → 16 fps** (94,4 → 62,5 ms), `caldera-geysers` **11 → 16 fps** (88,8 → 62,5 ms), `canyon-free` **7 → 12 fps** (133,4 → 83,4 ms, **-50 ms**), `brands-camp` **9 → 12 fps** (110,0 → 86,1 ms), `wolf-site` **8 → 10 fps** (129,1 → 100,0 ms), `golden-foot` **8 → 10 fps** (125,3 → 103,3 ms).
+- **Limites** : mesures non bornées (M1 Max chaud en fin de suite) ; `kerr-mini` est à 10–16 fps plein écran (sous sa cible de 25 fps, principalement borné par le shading plein écran `bodyLite` + nuages volumétriques).

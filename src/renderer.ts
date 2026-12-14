@@ -12585,6 +12585,8 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
   private tsmDrawn = false;
   /** the relief's shadow map drawn this frame (encodeSunShadow): its frame cleared otherwise — not the last one's read */
   private sunDrawn = false;
+  /** Cached body-from-the-Sun bake on Edmunds when camera position & sun direction are unchanged (0 ms steady-state). */
+  private bodySunCache: { id: string; e: Vec3; L: Vec3; H: number } | null = null;
   /** The Sun's view for the trees' shadow map in the scenery's frame (its axes and the camera in it: `scp`, P.scenery): right,
    *  up, towards the Sun — each with its half-extent —, the centre (the camera, snapped to the map's texels: no shimmer as it
    *  moves), drawn or not (the Sun up). */
@@ -13657,22 +13659,36 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       const el = Math.hypot(...e) || 1;
       const up = e.map((x) => x / el) as Vec3;
       const { r, u } = sunAxes(L, up);
-      // (its half-width by the camera's height: 2.5 km on foot — texels of 2.4 m: a grazing Sun's texel long on the ground,
-      // sunShadowFar's reach by it, the march with it —, 10 km from 1 km up)
-      const H = Math.min(Math.max(10 * br.above, 2500), Renderer.SUN_HALF_M),
+      // (its half-width by the camera's height: 2.5 km on foot — 4 km on Edmunds so nearShadow skips 32 m..4 km in 1 tap —, 10 km from 1 km up)
+      const minH = nearId === "edmunds" ? 4000 : 2500;
+      const H = Math.min(Math.max(10 * br.above, minH), Renderer.SUN_HALF_M),
         D = Renderer.SUN_DEPTH_M;
       this.sunOut.set([...r, H, ...u, H, ...L, D]);
-      on = tr.encodeBodySun(enc, br, this.sunOut, (label, descriptor) => this.prof.pass(label, descriptor));
-      // (its one map, the first cascade's square, centred on the camera; the second off)
-      if (on) {
-        this.sunCascadeRows.set([0, 0, H, 0, 0, 0, 0, 0]);
-        this.device.queue.writeBuffer(this.bodyBuf, (TABLE_SUN + 6) * 16, this.sunCascadeRows);
-      }
-      if (on) {
-        this.sunTable.set([...r, H, ...u, H, ...L, D, 1, Renderer.BODY_SUN_NEAR_M, H * 0.98, 0, ...up, 0]);
-        this.device.queue.writeBuffer(this.bodyBuf, TABLE_SUN * 16, this.sunTable);
+      const bc = this.bodySunCache;
+      const reuseSun =
+        nearId === "edmunds" &&
+        this.sunTableOn &&
+        br.rebuilt === 0 &&
+        !!bc &&
+        bc.id === nearId &&
+        Math.abs(H - bc.H) < 10 &&
+        Math.hypot(e[0] - bc.e[0], e[1] - bc.e[1], e[2] - bc.e[2]) < 3e-7 &&
+        Math.hypot(L[0] - bc.L[0], L[1] - bc.L[1], L[2] - bc.L[2]) < 1e-4;
+      if (reuseSun) {
+        on = true;
+      } else {
+        on = tr.encodeBodySun(enc, br, this.sunOut, (label, descriptor) => this.prof.pass(label, descriptor));
+        // (its one map, the first cascade's square, centred on the camera; the second off)
+        if (on) {
+          this.sunCascadeRows.set([0, 0, H, 0, 0, 0, 0, 0]);
+          this.device.queue.writeBuffer(this.bodyBuf, (TABLE_SUN + 6) * 16, this.sunCascadeRows);
+          this.sunTable.set([...r, H, ...u, H, ...L, D, 1, Renderer.BODY_SUN_NEAR_M, H * 0.98, 0, ...up, 0]);
+          this.device.queue.writeBuffer(this.bodyBuf, TABLE_SUN * 16, this.sunTable);
+          this.bodySunCache = nearId === "edmunds" ? { id: nearId, e: [...e], L: [...L], H } : null;
+        }
       }
     }
+    if (!on) this.bodySunCache = null;
     if (!on && this.sunTableOn) this.device.queue.writeBuffer(this.bodyBuf, (TABLE_SUN + 3) * 16, new Float32Array(4));
     this.sunTableOn = on;
     this.sunDrawn = on;

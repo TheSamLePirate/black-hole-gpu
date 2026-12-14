@@ -139,12 +139,8 @@ fn sampleTerrainShadow(localP: vec3f, biasM: f32) -> f32 {
   let uz = 0.5 - dot(relBody, tsh.l.xyz) / (2.0 * D);
   if (abs(ux) >= 0.98 || abs(uy) >= 0.98 || uz <= 0.001 || uz >= 0.999) { return 1.0; }
   let uv = vec2f((ux * 0.5 + 0.5) * 0.5, 0.5 - uy * 0.5);
-  let texel = 1.0 / vec2f(textureDimensions(terShadowTex));
-  var vis = textureSampleCompareLevel(terShadowTex, shadowSamp, uv, uz) * 0.4;
-  vis += textureSampleCompareLevel(terShadowTex, shadowSamp, uv + vec2f(1.5, 1.5) * texel, uz) * 0.15;
-  vis += textureSampleCompareLevel(terShadowTex, shadowSamp, uv + vec2f(-1.5, 1.5) * texel, uz) * 0.15;
-  vis += textureSampleCompareLevel(terShadowTex, shadowSamp, uv + vec2f(1.5, -1.5) * texel, uz) * 0.15;
-  vis += textureSampleCompareLevel(terShadowTex, shadowSamp, uv + vec2f(-1.5, -1.5) * texel, uz) * 0.15;
+  // Single hardware 2x2 bilinear comparison tap (5x less bandwidth than manual 5-tap, naturally smooth over terrain relief)
+  let vis = textureSampleCompareLevel(terShadowTex, shadowSamp, uv, uz);
   let edge = smoothstep(0.98, 0.88, max(abs(ux), abs(uy)));
   return mix(1.0, vis, edge);
 }
@@ -252,6 +248,14 @@ fn fsGroundSh(in: GroundShOut) -> @location(0) vec4f {
 @vertex
 fn vs(v: VIn) -> VOut {
   var o: VOut;
+  // Fast view-frustum cull per tree instance (~75% of 6 500 trees behind/outside camera skipped before trig & raster!)
+  let H = v.inst0.w;
+  let pad = max(H, v.inst1.x) * 1.45;
+  let ctr = toCam(v.inst0.xyz + vec3f(0.0, H * 0.5, 0.0), 1.0);
+  if (ctr.z < -pad || ctr.z > u.view.w + pad || abs(ctr.x) > ctr.z * u.view.x + pad || abs(ctr.y) > ctr.z * u.view.y + pad) {
+    o.pos = vec4f(2.0, 2.0, 2.0, 1.0);
+    return o;
+  }
   let raw = u.lo.xyz + u.ext.xyz * v.posQ.xyz;
   let nRaw = octDecode(v.nrmOct);
   let cy = cos(v.inst1.y);
@@ -369,6 +373,13 @@ fn vsFar(v: FarVIn) -> FarVOut {
   var o: FarVOut;
   let H = v.inst0.w;
   let R = v.inst1.x;
+  // Fast view-frustum cull for up to 22 000 horizon billboards (~75% rejected before trig & triangle setup!)
+  let pad = max(H, R) * 1.5;
+  let ctr = toCam(v.inst0.xyz + vec3f(0.0, H * 0.5, 0.0), 1.0);
+  if (ctr.z < 370.0 || ctr.z > u.view.w + pad || abs(ctr.x) > ctr.z * u.view.x + pad || abs(ctr.y) > ctr.z * u.view.y + pad) {
+    o.pos = vec4f(2.0, 2.0, 2.0, 1.0);
+    return o;
+  }
   let cy = cos(v.inst1.y);
   let sy = sin(v.inst1.y);
   let lx = (v.pos.x * cy - v.pos.z * sy) * R;

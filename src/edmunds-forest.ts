@@ -508,6 +508,14 @@ export class EdmundsForestRenderer {
   private farPatch: FarTreePlacement | null = null;
   private farPatchCam: Vec3 | null = null;
   private objShadowReady = false;
+  /** Cached 2048² object shadow frustum: rebaked only when camera moves > 45 m, sun turns > 0.23°, or casters/patch change (0 ms steady-state!). */
+  private bakedShadow: {
+    cam: Vec3;
+    sunBody: Vec3;
+    patch: TreePlacement;
+    casterSig: string;
+    sh: { shR: Vec3; shU: Vec3; shL: Vec3; shC: Vec3 };
+  } | null = null;
   stats = { prepared: 0, draws: 0, shadowDraws: 0, trees: 0, farTrees: 0 };
 
   constructor(
@@ -712,6 +720,7 @@ export class EdmundsForestRenderer {
     this.farPatch = null;
     this.farPatchCam = null;
     this.shBind = null;
+    this.bakedShadow = null;
     const dts = this.depthTex;
     this.depthTex = [null, null];
     this.depthSize = [
@@ -942,73 +951,94 @@ export class EdmundsForestRenderer {
 
     const casters = (v.casters ?? []).slice(0, MAX_CASTERS);
     const hasCasters = p.total > 0 || casters.length > 0;
-    const sh = this.computeShadowFrustum(p, v);
-    const sunAbove = v.dayGate > 0.02 && sh.shL[1] > 0.025;
+    const shNow = this.computeShadowFrustum(p, v);
+    const sunAbove = v.dayGate > 0.02 && shNow.shL[1] > 0.025;
     const objShadowOn = hasCasters && sunAbove;
     this.objShadowReady = objShadowOn;
 
     const terTex = v.terrainShadow?.tex ?? g.terShadowDummy;
     this.ensureBinds(g, sceneDepth, terTex);
     this.writeTerrainShadowUniform(g, 0, p, v);
-    this.writeNearUniforms(g, 0, 1, hdr, p, v, sh, objShadowOn);
-    if (shown) this.writeNearUniforms(g, 1, shown.width / hdr.width, hdr, p, v, sh, objShadowOn);
 
-    if (!objShadowOn) return;
-
-    // Upload local-to-forest affine transform for each static 3D caster (props + Brand's Camp)
-    if (casters.length > 0) {
-      const mBuf = new ArrayBuffer(casters.length * 256);
-      for (let i = 0; i < casters.length; i++) {
-        const c = casters[i]!;
-        const mu = new Float32Array(mBuf, i * 256, 52);
-        const dO: Vec3 = [c.origin[0] - p.origin[0], c.origin[1] - p.origin[1], c.origin[2] - p.origin[2]];
-        mu.set([dotV(c.east, p.east), dotV(c.up, p.east), dotV(c.south, p.east), dotV(dO, p.east)], 24);
-        mu.set([dotV(c.east, p.up), dotV(c.up, p.up), dotV(c.south, p.up), dotV(dO, p.up)], 28);
-        mu.set([dotV(c.east, p.south), dotV(c.up, p.south), dotV(c.south, p.south), dotV(dO, p.south)], 32);
-        mu.set([...sh.shR, OBJ_SHADOW_HALF_M], 36);
-        mu.set([...sh.shU, OBJ_SHADOW_DEPTH_M], 40);
-        mu.set([...sh.shL, v.dayGate], 44);
-        mu.set([...sh.shC, 1], 48);
-      }
-      this.device.queue.writeBuffer(g.meshUniform, 0, mBuf);
+    if (!objShadowOn) {
+      this.writeNearUniforms(g, 0, 1, hdr, p, v, shNow, false);
+      if (shown) this.writeNearUniforms(g, 1, shown.width / hdr.width, hdr, p, v, shNow, false);
+      return;
     }
 
-    // Pass 1: Unified 2048×2048 sun shadow map (near 3D trees + static 3D meshes)
-    const sp = enc.beginRenderPass({
-      label: "edmunds forest shadow map",
-      colorAttachments: [],
-      depthStencilAttachment: {
-        view: g.objShadowTex.createView(),
-        depthClearValue: 1,
-        depthLoadOp: "clear",
-        depthStoreOp: "store",
-      },
-    });
-    if (p.total > 0) {
-      sp.setPipeline(g.sunPipe);
-      sp.setVertexBuffer(0, g.vbuf);
-      sp.setIndexBuffer(g.ibuf, "uint16");
-      for (let m = 0; m < MODELS; m++) {
-        const count = p.counts[m]!;
-        if (count === 0 || !this.instBufs[m]) continue;
-        const rec = this.modelRecord(g, m);
-        sp.setBindGroup(0, g.sunGroups[m]!);
-        sp.setVertexBuffer(1, this.instBufs[m]!);
-        sp.drawIndexed(rec.indexCount, count, rec.firstIndex, rec.baseVertex, 0);
+    // Reuse cached 2048² shadow map when patch, casters, sun direction (< 0.23°) and camera position (< 45 m) are unchanged!
+    const casterSig = casters
+      .map((c) => `${c.count}:${c.origin[0].toFixed(1)},${c.origin[1].toFixed(1)},${c.origin[2].toFixed(1)}`)
+      .join("|");
+    const bs = this.bakedShadow;
+    const needsBake =
+      !bs ||
+      bs.patch !== p ||
+      bs.casterSig !== casterSig ||
+      Math.hypot(v.camBodyM[0] - bs.cam[0], v.camBodyM[1] - bs.cam[1], v.camBodyM[2] - bs.cam[2]) > 45 ||
+      Math.hypot(v.sunBody[0] - bs.sunBody[0], v.sunBody[1] - bs.sunBody[1], v.sunBody[2] - bs.sunBody[2]) > 0.004;
+    const sh = needsBake ? shNow : bs.sh;
+
+    this.writeNearUniforms(g, 0, 1, hdr, p, v, sh, true);
+    if (shown) this.writeNearUniforms(g, 1, shown.width / hdr.width, hdr, p, v, sh, true);
+
+    if (needsBake) {
+      // Upload local-to-forest affine transform for each static 3D caster (props + Brand's Camp)
+      if (casters.length > 0) {
+        const mBuf = new ArrayBuffer(casters.length * 256);
+        for (let i = 0; i < casters.length; i++) {
+          const c = casters[i]!;
+          const mu = new Float32Array(mBuf, i * 256, 52);
+          const dO: Vec3 = [c.origin[0] - p.origin[0], c.origin[1] - p.origin[1], c.origin[2] - p.origin[2]];
+          mu.set([dotV(c.east, p.east), dotV(c.up, p.east), dotV(c.south, p.east), dotV(dO, p.east)], 24);
+          mu.set([dotV(c.east, p.up), dotV(c.up, p.up), dotV(c.south, p.up), dotV(dO, p.up)], 28);
+          mu.set([dotV(c.east, p.south), dotV(c.up, p.south), dotV(c.south, p.south), dotV(dO, p.south)], 32);
+          mu.set([...sh.shR, OBJ_SHADOW_HALF_M], 36);
+          mu.set([...sh.shU, OBJ_SHADOW_DEPTH_M], 40);
+          mu.set([...sh.shL, v.dayGate], 44);
+          mu.set([...sh.shC, 1], 48);
+        }
+        this.device.queue.writeBuffer(g.meshUniform, 0, mBuf);
       }
-    }
-    if (casters.length > 0) {
-      sp.setPipeline(g.meshSunPipe);
-      for (let i = 0; i < casters.length; i++) {
-        const c = casters[i]!;
-        sp.setBindGroup(0, g.meshSunGroups[i]!);
-        sp.setVertexBuffer(0, c.vbuf);
-        sp.setIndexBuffer(c.ibuf, "uint32");
-        sp.drawIndexed(c.count);
+
+      // Pass 1: Unified 2048×2048 sun shadow map (near 3D trees + static 3D meshes)
+      const sp = enc.beginRenderPass({
+        label: "edmunds forest shadow map",
+        colorAttachments: [],
+        depthStencilAttachment: {
+          view: g.objShadowTex.createView(),
+          depthClearValue: 1,
+          depthLoadOp: "clear",
+          depthStoreOp: "store",
+        },
+      });
+      if (p.total > 0) {
+        sp.setPipeline(g.sunPipe);
+        sp.setVertexBuffer(0, g.vbuf);
+        sp.setIndexBuffer(g.ibuf, "uint16");
+        for (let m = 0; m < MODELS; m++) {
+          const count = p.counts[m]!;
+          if (count === 0 || !this.instBufs[m]) continue;
+          const rec = this.modelRecord(g, m);
+          sp.setBindGroup(0, g.sunGroups[m]!);
+          sp.setVertexBuffer(1, this.instBufs[m]!);
+          sp.drawIndexed(rec.indexCount, count, rec.firstIndex, rec.baseVertex, 0);
+        }
       }
+      if (casters.length > 0) {
+        sp.setPipeline(g.meshSunPipe);
+        for (let i = 0; i < casters.length; i++) {
+          const c = casters[i]!;
+          sp.setBindGroup(0, g.meshSunGroups[i]!);
+          sp.setVertexBuffer(0, c.vbuf);
+          sp.setIndexBuffer(c.ibuf, "uint32");
+          sp.drawIndexed(c.count);
+        }
+      }
+      sp.end();
+      this.stats.shadowDraws++;
+      this.bakedShadow = { cam: [...v.camBodyM], sunBody: [...v.sunBody], patch: p, casterSig, sh };
     }
-    sp.end();
-    this.stats.shadowDraws++;
 
     // Pass 2: Fullscreen sceneDepth ground-shadow projection (drapes crisp PCF shadows over hills, dunes & canyons)
     const drawGround = (target: GPUTexture, slot: 0 | 1, label: string) => {
