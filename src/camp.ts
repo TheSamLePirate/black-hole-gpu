@@ -558,6 +558,18 @@ export class CampRenderer {
     return this.rect[2] > 0 ? (this.box.current?.resDepth ?? null) : null;
   }
 
+  /** Expose GPU mesh for Edmunds' unified 2048x2048 sun shadow map so Brand's Camp casts real ground shadows. */
+  shadowMesh(mR: number): { vbuf: GPUBuffer; ibuf: GPUBuffer; count: number; origin: Vec3; east: Vec3; up: Vec3; south: Vec3 } | null {
+    if (!this.ready || !this.mesh) return null;
+    const up = BRANDS_CAMP_Q;
+    const el = Math.hypot(-up[1], up[0]) || 1;
+    const east: Vec3 = [-up[1] / el, up[0] / el, 0];
+    const south: Vec3 = [east[1] * up[2] - east[2] * up[1], east[2] * up[0] - east[0] * up[2], east[0] * up[1] - east[1] * up[0]];
+    const rCamp = mR + BRANDS_CAMP_H;
+    const origin: Vec3 = [up[0] * rCamp, up[1] * rCamp, up[2] * rCamp];
+    return { vbuf: this.mesh.vbuf, ibuf: this.mesh.ibuf, count: this.mesh.count, origin, east, up, south };
+  }
+
   constructor(
     private device: GPUDevice,
     private wgsl: string,
@@ -670,8 +682,8 @@ export class CampRenderer {
     u.set([bx, by, box.w, box.h], 4);
     u.set([W, H, v.mPerM, v.pre], 8);
     u.set([...v.sun, v.sunRadius], 12);
-    // Warm planetary sky + desert ground bounce ambient (balanced to match Edmunds terrain exposure)
-    u.set([...v.sunE, 0.12], 16);
+    // AAA crisp sun-to-sky contrast (deep cool shadows vs warm sunlit K2 facades)
+    u.set([...v.sunE, 0.065], 16);
     u.set([...p, R], 20);
     for (let r = 0; r < 3; r++) u.set([v.axes[0][r]!, v.axes[1][r]!, v.axes[2][r]!, p[r]!], 24 + 4 * r);
     u.set([...sunM, shadowed ? 1 : 0], 36);

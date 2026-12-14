@@ -10595,11 +10595,64 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       this.edmundsClouds.encode(enc, t.hdr, t.sceneDepth, cView, shown);
     }
 
-    // 2) Lots 7 & 8: Sculpted stone arches, spires, geothermal pools, basalt columns, crystals, Wolf's site, stations, rovers & wildlife
-    // Drawn BEFORE near trees so distant monuments/stations never overdraw foreground tree trunks!
+    // 2) Prepare Lots 4, 6, 7 & 8 renderers on approach and collect static 3D shadow casters
     if (altKm < EDMUNDS_PROPS_PREPARE_KM && !this.edmundsProps.ready && !this.edmundsProps.preparing) {
       void this.edmundsProps.prepare();
     }
+    if (altKm < EDMUNDS_FOREST_PREPARE_KM && !this.edmundsForest.ready && !this.edmundsForest.preparing) {
+      void this.edmundsForest.prepare();
+    }
+    const rCamp = mR + BRANDS_CAMP_H;
+    const relB: Vec3 = [BRANDS_CAMP_Q[0] * rCamp - cb[0], BRANDS_CAMP_Q[1] * rCamp - cb[1], BRANDS_CAMP_Q[2] * rCamp - cb[2]];
+    const distKm = Math.hypot(...relB) / 1000;
+    this.camp.distance(distKm, now);
+    if (distKm < CAMP_PREPARE_KM && !this.camp.ready && !this.camp.preparing) void this.camp.prepare();
+
+    const casters = [];
+    if (altKm < EDMUNDS_PROPS_DRAW_KM && this.edmundsProps.ready) {
+      const pm = this.edmundsProps.shadowMesh(cb, mR);
+      if (pm) casters.push(pm);
+    }
+    if (distKm < CAMP_DRAW_KM && this.camp.ready) {
+      const cm = this.camp.shadowMesh(mR);
+      if (cm) casters.push(cm);
+    }
+    const terrainShadow =
+      this.sunDrawn && this.terrainRaster?.sunDepth
+        ? {
+            tex: this.terrainRaster.sunDepth,
+            r: [this.sunTable[0]!, this.sunTable[1]!, this.sunTable[2]!] as Vec3,
+            u: [this.sunTable[4]!, this.sunTable[5]!, this.sunTable[6]!] as Vec3,
+            l: [this.sunTable[8]!, this.sunTable[9]!, this.sunTable[10]!] as Vec3,
+            H: this.sunTable[3]!,
+            D: this.sunTable[11]!,
+          }
+        : undefined;
+    const fView: EdmundsForestView | null =
+      altKm < EDMUNDS_FOREST_DRAW_KM && this.edmundsForest.ready
+        ? {
+            camBodyM: cb,
+            mR,
+            toCam,
+            sun: sunCam,
+            sunBody,
+            dayGate,
+            sunE,
+            wind: this.edmundsWx?.wind ?? 5.5,
+            timeS,
+            tanH,
+            aspect,
+            pre,
+            mPerM,
+            terrainShadow,
+            casters,
+          }
+        : null;
+
+    // 3) Unified 2048x2048 Edmunds object shadow map + fullscreen PCF ground shadows (drawn BEFORE props, trees & camp)
+    if (fView) this.edmundsForest.encodeShadows(enc, t.hdr, t.sceneDepth, fView, shown);
+
+    // 4) Lots 7 & 8: Sculpted stone arches, spires, geothermal pools, basalt columns, crystals, Wolf's site, stations, rovers & wildlife
     if (altKm < EDMUNDS_PROPS_DRAW_KM && this.edmundsProps.ready) {
       const pView: EdmundsPropsView = {
         camBodyM: cb,
@@ -10617,33 +10670,10 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       this.edmundsProps.encode(enc, t.hdr, t.sceneDepth, pView, shown);
     }
 
-    // 3) Lot 6: Dense procedural 3D K2 trees & forests (lazily loaded within 20 km, drawn within 8 km)
-    if (altKm < EDMUNDS_FOREST_PREPARE_KM && !this.edmundsForest.ready && !this.edmundsForest.preparing) {
-      void this.edmundsForest.prepare();
-    }
-    if (altKm < EDMUNDS_FOREST_DRAW_KM && this.edmundsForest.ready) {
-      const fView: EdmundsForestView = {
-        camBodyM: cb,
-        mR,
-        toCam,
-        sun: sunCam,
-        sunE,
-        wind: this.edmundsWx?.wind ?? 5.5,
-        timeS,
-        tanH,
-        aspect,
-        pre,
-        mPerM,
-      };
-      this.edmundsForest.encode(enc, t.hdr, t.sceneDepth, fView, shown);
-    }
+    // 5) Lot 6: AAA volumetric 3D K2 forests (0 -> 580 m) + horizon-to-horizon billboards (430 m -> 18 km)
+    if (fView) this.edmundsForest.encodeTrees(enc, t.hdr, t.sceneDepth, fView, shown);
 
-    // 4) Lot 4: Brand's Camp 3D outpost at (-4° S, 123° E)
-    const rCamp = mR + BRANDS_CAMP_H;
-    const relB: Vec3 = [BRANDS_CAMP_Q[0] * rCamp - cb[0], BRANDS_CAMP_Q[1] * rCamp - cb[1], BRANDS_CAMP_Q[2] * rCamp - cb[2]];
-    const distKm = Math.hypot(...relB) / 1000;
-    this.camp.distance(distKm, now);
-    if (distKm < CAMP_PREPARE_KM && !this.camp.ready && !this.camp.preparing) void this.camp.prepare();
+    // 6) Lot 4: Brand's Camp 3D outpost at (-4° S, 123° E)
     if (distKm < CAMP_DRAW_KM && this.camp.ready) {
       const upB = BRANDS_CAMP_Q;
       const eastB = unitV([-upB[1], upB[0], 0]);
@@ -13618,9 +13648,10 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     const tr = this.terrainRaster;
     const br = this.bodyRaster;
     let on = false;
-    // (our worlds alone, lit by the Sun: Gargantua's worlds keep analytical raymarched penumbra shadows — zero shadow-map acne on steep 5 km canyons)
-    const ours = near ? !!solarBody(this.lastBodies[near.index]?.id ?? "") : false;
-    if (this.sunShadow && this.sunShadowOn && this.rasterPrimaryOn && near && tr && br && ours) {
+    // Our solid worlds + Edmunds: bake real 2048x2048 directional terrain relief shadow map from the Sun / K2 star!
+    const nearId = near ? (this.lastBodies[near.index]?.id ?? "") : "";
+    const sunEligible = !!solarBody(nearId) || nearId === "edmunds";
+    if (this.sunShadow && this.sunShadowOn && this.rasterPrimaryOn && near && tr && br && sunEligible) {
       const L = near.axes.map((a) => a[0]! * near.light[0]! + a[1]! * near.light[1]! + a[2]! * near.light[2]!) as Vec3;
       const e = bodyEye(near);
       const el = Math.hypot(...e) || 1;

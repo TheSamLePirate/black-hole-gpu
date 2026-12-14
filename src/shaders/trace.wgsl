@@ -5398,18 +5398,18 @@ fn nearShadow(surf: u32, q: vec3f, h: f32, L: vec3f, foot: f32, tSec: f32) -> f3
     // (one call of each: every call site is a copy the compiler builds)
     let near = airless(surf) && !far;
     NO_SWELL = near;
-    NO_OWN = d * mR > 600.0 || surf == 2u;
+    NO_OWN = d * mR > 600.0;
     var hb = reliefBase(surf, pp / r, fs, mR, tSec);
     NO_SWELL = false;
     NO_OWN = false;
     if (near) { hb += h0 + dot(pl, pp / r - q); } else if (hasDem(surf)) { hb += demFine(pp / r, fs, true) - b0; }
     let hh = hb / mR;
-    // (its clearance [m], less a bias: the ground there drawn at a coarser footprint than the pixel's)
-    let cl = (r - 1.0 - hh) * mR + 0.5 + 0.01 * d * mR;
+    // (its clearance [m], less a bias: tight on Edmunds so hills & canyon rims cast crisp relief shadows)
+    let cl = (r - 1.0 - hh) * mR + 0.5 + select(0.01, 0.0025, surf == 2u) * d * mR;
     s = min(s, smoothstep(-1.0, 1.0, cl / (d * mR * 0.0087)));
     if (s <= 0.0) { break; }
-    // (the light probe's texels wide: its shadows coarser; Edmunds: faster step growth with cached macro -> 3-4x faster)
-    d *= select(select(select(select(select(1.23, 1.38, surf == 2u), 1.3, airless(surf)), 1.6, far), 1.4, marsLike()), 1.6, probeBeam > 0.0);
+    // (the light probe's texels wide: its shadows coarser; Edmunds: tighter 1.24 growth so ridges never get jumped)
+    d *= select(select(select(select(select(1.23, 1.24, surf == 2u), 1.3, airless(surf)), 1.6, far), 1.4, marsLike()), 1.6, probeBeam > 0.0);
   }
   return min(hz, select(s, min(s, smap.x), smap.x >= 0.0));
 }
@@ -5805,12 +5805,12 @@ fn shadeNear(look: vec3f, hit: NearHit) -> vec3f {
       let F = f0 + (1.0 - f0) * pow(1.0 - vh, 5.0);
       let Gv = 1.0 / max(4.0 * max(nl, 0.08) * max(nv, 0.08), 0.05);
       let spec = D * F * Gv * nl * mix(select(0.55, 1.0, depth > 0.0), 0.55 * waterSpecW, orbMix);
-      // Sky hemisphere (Rayleigh azure → golden dusk horizon) & warm desert bounce in shadowed canyons
-      let skyVis = (0.5 + 0.5 * dot(nw, up)) * ao;
-      let skyCol = mix(vec3f(0.46, 0.30, 0.18), vec3f(0.28, 0.50, 0.86), smoothstep(0.0, 0.45, muSun)) * (0.14 + 0.24 * muSun) * dayGate;
-      let bounceCol = vec3f(0.58, 0.34, 0.16) * (0.22 * muSun * dayGate * (1.0 - skyVis));
-      let nightFill = vec3f(0.0025, 0.0035, 0.0055) * skyVis;
-      var col = sunE * ((A * nl * (1.0 - F) + vec3f(spec)) * shEdm * rs * dayGate + A * (skyCol * skyVis + bounceCol + nightFill));
+      // AAA cinematic sun-to-sky contrast (~7:1): vivid golden K2 sunlight vs deep cool Rayleigh-indigo relief shadows!
+      let skyVis = (0.42 + 0.58 * dot(nw, up)) * ao;
+      let skyCol = mix(vec3f(0.38, 0.24, 0.16), vec3f(0.18, 0.36, 0.78), smoothstep(0.0, 0.45, muSun)) * (0.085 + 0.125 * muSun) * dayGate;
+      let bounceCol = vec3f(0.56, 0.31, 0.14) * (0.11 * muSun * dayGate * (1.0 - skyVis));
+      let nightFill = vec3f(0.0020, 0.0030, 0.0050) * skyVis;
+      var col = sunE * ((A * nl * 1.38 * (1.0 - F) + vec3f(spec) * 1.15) * shEdm * rs * dayGate + A * (skyCol * skyVis + bounceCol + nightFill));
       // Lot 8: subtle twilight & night bioluminescent spores on fertile oases & geothermal pools
       let nightMask = (1.0 - dayGate) * (1.0 - orbMix);
       if (nightMask > 0.02 && depth <= 0.0) {
@@ -17018,7 +17018,7 @@ fn bodyLite(gid: vec2u, k: u32) {
   setMapLod(pixFoot() * tR, 0.0, k);
   // (the point from the camera on the body's axes [m]: the relief's shadow map's — nearShadow, past its near reach)
   SHADOW_REL = toBody(look) * tM;
-  SHADOW_REL_ON = k >= ourStart();
+  SHADOW_REL_ON = k >= ourStart() || surf == 2u;
   SEA_SKY_SSR = true;
   var col = (shadeNear(look, hit) * nair.T + nair.L) * wb;
   SEA_SKY_SSR = false;

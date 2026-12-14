@@ -923,7 +923,24 @@ export class EdmundsPropsRenderer {
     this.box = new MeshBox(device);
   }
 
-  /** Return up to 2 nearest active volcanic geyser vents relative to camera [m] (body-fixed) for volumetric steam. */
+  /** Ensure prop patch around `camBodyM` is up to date and expose its GPU mesh for Edmunds' unified sun shadow map. */
+  shadowMesh(
+    camBodyM?: Vec3,
+    mR?: number,
+  ): { vbuf: GPUBuffer; ibuf: GPUBuffer; count: number; origin: Vec3; east: Vec3; up: Vec3; south: Vec3 } | null {
+    if (!this.ready) return null;
+    if (
+      camBodyM &&
+      mR &&
+      (!this.patchCam ||
+        Math.hypot(camBodyM[0] - this.patchCam[0], camBodyM[1] - this.patchCam[1], camBodyM[2] - this.patchCam[2]) > REBUILD_MOVE_M)
+    ) {
+      this.rebuild(camBodyM, mR);
+    }
+    const m = this.mesh;
+    if (!m || m.indexCount === 0) return null;
+    return { vbuf: m.vbuf, ibuf: m.ibuf, count: m.indexCount, origin: m.origin, east: m.east, up: m.up, south: m.south };
+  }
   nearestGeysers(camBodyM: Vec3): { rel: Vec3; height: number }[] {
     if (!this.mesh || this.mesh.geysers.length === 0) return [];
     const list = this.mesh.geysers
@@ -1071,7 +1088,7 @@ export class EdmundsPropsRenderer {
     u.set([bx, by, box.w, box.h], 4);
     u.set([W, H, v.mPerM, v.pre], 8);
     u.set([...v.sun, v.sunRadius], 12);
-    u.set([...v.sunE, 0.14], 16);
+    u.set([...v.sunE, 0.07], 16);
     u.set([...rel, R], 20);
     for (let r = 0; r < 3; r++) u.set([axes[0][r]!, axes[1][r]!, axes[2][r]!, rel[r]!], 24 + 4 * r);
     u.set([...sunM, 0], 36);

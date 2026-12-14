@@ -4,6 +4,7 @@
 // Lazily loaded & allocated ONLY when approaching Edmunds (< 12 km); zero GPU cost elsewhere.
 import { BRANDS_CAMP_Q } from "./camp";
 import { WOLF_SITE_Q } from "./edmunds-props";
+import { MESH_STRIDE } from "./meshbox";
 import type { Vec3 } from "./physics";
 import { edmundsMacro, edmundsSample } from "./terrain";
 import { loadTreeAssets, type LoadedTreeAssets } from "./vegetation/tree-asset-load";
@@ -25,6 +26,31 @@ const HORIZ_PATCH_HALF_M = 18000;
 const HORIZ_CELL_M = 160;
 const FAR_REBUILD_MOVE_M = 750;
 const MODELS = 12;
+const OBJ_SHADOW_SIZE = 2048;
+const OBJ_SHADOW_HALF_M = 360;
+const OBJ_SHADOW_DEPTH_M = 650;
+const MAX_CASTERS = 4;
+const U_BYTES = 208; // 13 * vec4f
+const TSH_BYTES = 112; // 7 * vec4f
+
+export interface EdmundsShadowCaster {
+  vbuf: GPUBuffer;
+  ibuf: GPUBuffer;
+  count: number;
+  origin: Vec3;
+  east: Vec3;
+  up: Vec3;
+  south: Vec3;
+}
+
+export interface EdmundsTerrainShadow {
+  tex: GPUTexture;
+  r: Vec3;
+  u: Vec3;
+  l: Vec3;
+  H: number;
+  D: number;
+}
 
 export interface EdmundsForestView {
   /** Camera position [m] on Edmunds' body-fixed axes and planet radius [m]. */
@@ -32,8 +58,10 @@ export interface EdmundsForestView {
   mR: number;
   /** Transform from body-fixed vector to camera frame. */
   toCam: (v: Vec3) => Vec3;
-  /** K2 star direction (camera frame), irradiance (tracer units), wind [m/s]. */
+  /** K2 star direction (camera frame), body-fixed K2 star direction, irradiance (tracer units), wind [m/s]. */
   sun: Vec3;
+  sunBody: Vec3;
+  dayGate: number;
   sunE: Vec3;
   wind: number;
   timeS: number;
@@ -41,6 +69,10 @@ export interface EdmundsForestView {
   aspect: number;
   pre: number;
   mPerM: number;
+  /** Directional terrain relief shadow map (bodyRaster -> terrainRaster.sunDepth) for mountain-on-forest shadows. */
+  terrainShadow?: EdmundsTerrainShadow;
+  /** Static 3D meshes (Brand's Camp, stone arches, basalt, Wolf's Lander, stations, rovers) rendered into the unified shadow map. */
+  casters?: readonly EdmundsShadowCaster[];
 }
 
 export interface TreePlacement {
@@ -64,6 +96,7 @@ const unitV = (v: Vec3): Vec3 => {
   const l = Math.hypot(v[0], v[1], v[2]) || 1;
   return [v[0] / l, v[1] / l, v[2] / l];
 };
+const dotV = (a: Vec3, b: Vec3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const crossV = (a: Vec3, b: Vec3): Vec3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 
 /**
@@ -426,15 +459,22 @@ function makeFarCardMesh(): { verts: Float32Array<ArrayBuffer>; idx: Uint16Array
 interface Gpu {
   uniform: GPUBuffer;
   farUniform: GPUBuffer;
+  meshUniform: GPUBuffer;
+  terUniform: GPUBuffer;
   pipe: GPURenderPipeline;
   farPipe: GPURenderPipeline;
-  shadowPipe: GPURenderPipeline;
+  sunPipe: GPURenderPipeline;
+  meshSunPipe: GPURenderPipeline;
+  groundShPipe: GPURenderPipeline;
+  objShadowTex: GPUTexture;
+  terShadowDummy: GPUTexture;
+  shadowSamp: GPUSampler;
+  sunGroups: GPUBindGroup[];
+  meshSunGroups: GPUBindGroup[];
   vbuf: GPUBuffer;
   ibuf: GPUBuffer;
   farVbuf: GPUBuffer;
   farIbuf: GPUBuffer;
-  shVbuf: GPUBuffer;
-  shIbuf: GPUBuffer;
   assets: LoadedTreeAssets;
 }
 
@@ -447,7 +487,18 @@ export class EdmundsForestRenderer {
     [0, 0],
     [0, 0],
   ];
-  private bind: { groups: GPUBindGroup[]; farGroups: GPUBindGroup[]; shGroups: GPUBindGroup[]; sceneDepth: GPUBuffer } | null = null;
+  private bind: {
+    groups: GPUBindGroup[];
+    farGroups: GPUBindGroup[];
+    groundShGroups: GPUBindGroup[];
+    sceneDepth: GPUBuffer;
+  } | null = null;
+  private shBind: {
+    terTex: GPUTexture;
+    treeG1: GPUBindGroup;
+    groundG1: GPUBindGroup;
+    farG1: GPUBindGroup;
+  } | null = null;
   private instBufs: (GPUBuffer | null)[] = Array.from({ length: MODELS }, () => null);
   private instCaps: number[] = Array.from({ length: MODELS }, () => 0);
   private farInstBuf: GPUBuffer | null = null;
@@ -456,7 +507,8 @@ export class EdmundsForestRenderer {
   private patchCam: Vec3 | null = null;
   private farPatch: FarTreePlacement | null = null;
   private farPatchCam: Vec3 | null = null;
-  stats = { prepared: 0, draws: 0, trees: 0, farTrees: 0 };
+  private objShadowReady = false;
+  stats = { prepared: 0, draws: 0, shadowDraws: 0, trees: 0, farTrees: 0 };
 
   constructor(
     private device: GPUDevice,
@@ -471,45 +523,34 @@ export class EdmundsForestRenderer {
         const assets = await loadTreeAssets();
         if (!this.gpu) {
           const module = d.createShaderModule({ code: this.wgsl, label: "edmunds 3d forest" });
-          const [pipe, farPipe, shadowPipe] = await Promise.all([
+          const treeBuffers: GPUVertexBufferLayout[] = [
+            {
+              arrayStride: TREE_VERTEX_BYTES,
+              attributes: [
+                { shaderLocation: 0, offset: 0, format: "unorm16x4" },
+                { shaderLocation: 1, offset: 8, format: "snorm16x2" },
+                { shaderLocation: 2, offset: 12, format: "unorm8x4" },
+              ],
+            },
+            {
+              arrayStride: 32,
+              stepMode: "instance",
+              attributes: [
+                { shaderLocation: 3, offset: 0, format: "float32x4" },
+                { shaderLocation: 4, offset: 16, format: "float32x4" },
+              ],
+            },
+          ];
+          const premulBlend: GPUBlendState = {
+            color: { srcFactor: "one", dstFactor: "one-minus-src-alpha", operation: "add" },
+            alpha: { srcFactor: "zero", dstFactor: "one", operation: "add" },
+          };
+          const [pipe, farPipe, sunPipe, meshSunPipe, groundShPipe] = await Promise.all([
             d.createRenderPipelineAsync({
               label: "edmunds 3d forest",
               layout: "auto",
-              vertex: {
-                module,
-                entryPoint: "vs",
-                buffers: [
-                  {
-                    arrayStride: TREE_VERTEX_BYTES,
-                    attributes: [
-                      { shaderLocation: 0, offset: 0, format: "unorm16x4" },
-                      { shaderLocation: 1, offset: 8, format: "snorm16x2" },
-                      { shaderLocation: 2, offset: 12, format: "unorm8x4" },
-                    ],
-                  },
-                  {
-                    arrayStride: 32,
-                    stepMode: "instance",
-                    attributes: [
-                      { shaderLocation: 3, offset: 0, format: "float32x4" },
-                      { shaderLocation: 4, offset: 16, format: "float32x4" },
-                    ],
-                  },
-                ],
-              },
-              fragment: {
-                module,
-                entryPoint: "fs",
-                targets: [
-                  {
-                    format: "rgba16float",
-                    blend: {
-                      color: { srcFactor: "one", dstFactor: "one-minus-src-alpha", operation: "add" },
-                      alpha: { srcFactor: "zero", dstFactor: "one", operation: "add" },
-                    },
-                  },
-                ],
-              },
+              vertex: { module, entryPoint: "vs", buffers: treeBuffers },
+              fragment: { module, entryPoint: "fs", targets: [{ format: "rgba16float", blend: premulBlend }] },
               primitive: { topology: "triangle-list", cullMode: "none" },
               depthStencil: { format: "depth24plus", depthWriteEnabled: true, depthCompare: "less" },
             }),
@@ -537,58 +578,47 @@ export class EdmundsForestRenderer {
                   },
                 ],
               },
-              fragment: {
-                module,
-                entryPoint: "fsFar",
-                targets: [
-                  {
-                    format: "rgba16float",
-                    blend: {
-                      color: { srcFactor: "one", dstFactor: "one-minus-src-alpha", operation: "add" },
-                      alpha: { srcFactor: "zero", dstFactor: "one", operation: "add" },
-                    },
-                  },
-                ],
-              },
+              fragment: { module, entryPoint: "fsFar", targets: [{ format: "rgba16float", blend: premulBlend }] },
               primitive: { topology: "triangle-list", cullMode: "none" },
               depthStencil: { format: "depth24plus", depthWriteEnabled: true, depthCompare: "less" },
             }),
             d.createRenderPipelineAsync({
-              label: "edmunds forest ground shadows",
+              label: "edmunds forest sun shadow",
+              layout: "auto",
+              vertex: { module, entryPoint: "vsSun", buffers: treeBuffers },
+              fragment: { module, entryPoint: "fsSun", targets: [] },
+              primitive: { topology: "triangle-list", cullMode: "none" },
+              depthStencil: {
+                format: "depth32float",
+                depthWriteEnabled: true,
+                depthCompare: "less",
+                depthBias: 2,
+                depthBiasSlopeScale: 2.0,
+              },
+            }),
+            d.createRenderPipelineAsync({
+              label: "edmunds mesh sun shadow",
               layout: "auto",
               vertex: {
                 module,
-                entryPoint: "vsShadow",
-                buffers: [
-                  {
-                    arrayStride: 8,
-                    attributes: [{ shaderLocation: 0, offset: 0, format: "float32x2" }],
-                  },
-                  {
-                    arrayStride: 32,
-                    stepMode: "instance",
-                    attributes: [
-                      { shaderLocation: 1, offset: 0, format: "float32x4" },
-                      { shaderLocation: 2, offset: 16, format: "float32x4" },
-                    ],
-                  },
-                ],
-              },
-              fragment: {
-                module,
-                entryPoint: "fsShadow",
-                targets: [
-                  {
-                    format: "rgba16float",
-                    blend: {
-                      color: { srcFactor: "one", dstFactor: "one-minus-src-alpha", operation: "add" },
-                      alpha: { srcFactor: "zero", dstFactor: "one", operation: "add" },
-                    },
-                  },
-                ],
+                entryPoint: "vsMeshSun",
+                buffers: [{ arrayStride: MESH_STRIDE, attributes: [{ shaderLocation: 0, offset: 0, format: "float32x3" }] }],
               },
               primitive: { topology: "triangle-list", cullMode: "none" },
-              depthStencil: { format: "depth24plus", depthWriteEnabled: false, depthCompare: "always" },
+              depthStencil: {
+                format: "depth32float",
+                depthWriteEnabled: true,
+                depthCompare: "less",
+                depthBias: 2,
+                depthBiasSlopeScale: 2.0,
+              },
+            }),
+            d.createRenderPipelineAsync({
+              label: "edmunds ground shadows",
+              layout: "auto",
+              vertex: { module, entryPoint: "vsGroundSh" },
+              fragment: { module, entryPoint: "fsGroundSh", targets: [{ format: "rgba16float", blend: premulBlend }] },
+              primitive: { topology: "triangle-list", cullMode: "none" },
             }),
           ]);
           const errors = (await module.getCompilationInfo()).messages.filter((m) => m.type === "error");
@@ -603,16 +633,69 @@ export class EdmundsForestRenderer {
           d.queue.writeBuffer(farVbuf, 0, fc.verts);
           const farIbuf = d.createBuffer({ size: fc.idx.byteLength, usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST });
           d.queue.writeBuffer(farIbuf, 0, fc.idx);
-          const shVerts = new Float32Array([-1, -1, 1, -1, 1, 1, -1, 1]);
-          const shIdx = new Uint16Array([0, 1, 2, 0, 2, 3]);
-          const shVbuf = d.createBuffer({ size: shVerts.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
-          d.queue.writeBuffer(shVbuf, 0, shVerts);
-          const shIbuf = d.createBuffer({ size: shIdx.byteLength, usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST });
-          d.queue.writeBuffer(shIbuf, 0, shIdx);
           // 2 × 12 model uniform slots (slot 0 = hdr, slot 1 = shown TAAU; aligned to 256 B)
           const uniform = d.createBuffer({ size: 2 * MODELS * 256, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
           const farUniform = d.createBuffer({ size: 2 * 256, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
-          this.gpu = { uniform, farUniform, pipe, farPipe, shadowPipe, vbuf, ibuf, farVbuf, farIbuf, shVbuf, shIbuf, assets };
+          const meshUniform = d.createBuffer({ size: MAX_CASTERS * 256, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+          const terUniform = d.createBuffer({ size: 2 * 256, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+          const objShadowTex = d.createTexture({
+            label: "edmunds unified shadow map",
+            size: [OBJ_SHADOW_SIZE, OBJ_SHADOW_SIZE],
+            format: "depth32float",
+            usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+          });
+          const terShadowDummy = d.createTexture({
+            label: "edmunds terrain shadow dummy",
+            size: [2, 1],
+            format: "depth32float",
+            usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+          });
+          const shadowSamp = d.createSampler({ compare: "less-equal", magFilter: "linear", minFilter: "linear" });
+          // Clear both depth textures once so they are guaranteed initialized even at night or before terrainRaster draws
+          const initEnc = d.createCommandEncoder();
+          for (const tex of [objShadowTex, terShadowDummy]) {
+            const p = initEnc.beginRenderPass({
+              colorAttachments: [],
+              depthStencilAttachment: { view: tex.createView(), depthClearValue: 1, depthLoadOp: "clear", depthStoreOp: "store" },
+            });
+            p.end();
+          }
+          d.queue.submit([initEnc.finish()]);
+          const sunLayout = sunPipe.getBindGroupLayout(0);
+          const sunGroups = Array.from({ length: MODELS }, (_, m) =>
+            d.createBindGroup({
+              layout: sunLayout,
+              entries: [{ binding: 0, resource: { buffer: uniform, offset: m * 256, size: U_BYTES } }],
+            }),
+          );
+          const meshSunLayout = meshSunPipe.getBindGroupLayout(0);
+          const meshSunGroups = Array.from({ length: MAX_CASTERS }, (_, c) =>
+            d.createBindGroup({
+              layout: meshSunLayout,
+              entries: [{ binding: 0, resource: { buffer: meshUniform, offset: c * 256, size: U_BYTES } }],
+            }),
+          );
+          this.gpu = {
+            uniform,
+            farUniform,
+            meshUniform,
+            terUniform,
+            pipe,
+            farPipe,
+            sunPipe,
+            meshSunPipe,
+            groundShPipe,
+            objShadowTex,
+            terShadowDummy,
+            shadowSamp,
+            sunGroups,
+            meshSunGroups,
+            vbuf,
+            ibuf,
+            farVbuf,
+            farIbuf,
+            assets,
+          };
         }
         this.ready = true;
         this.stats.prepared++;
@@ -628,6 +711,7 @@ export class EdmundsForestRenderer {
     this.patchCam = null;
     this.farPatch = null;
     this.farPatchCam = null;
+    this.shBind = null;
     const dts = this.depthTex;
     this.depthTex = [null, null];
     this.depthSize = [
@@ -690,14 +774,271 @@ export class EdmundsForestRenderer {
     d.queue.writeBuffer(this.farInstBuf!, 0, fp.instances);
   }
 
-  encode(enc: GPUCommandEncoder, hdr: GPUTexture, sceneDepth: GPUBuffer, v: EdmundsForestView, shown?: GPUTexture) {
+  private ensureBinds(g: Gpu, sceneDepth: GPUBuffer, terTex: GPUTexture) {
+    if (!this.bind || this.bind.sceneDepth !== sceneDepth) {
+      const layout = g.pipe.getBindGroupLayout(0);
+      const farLayout = g.farPipe.getBindGroupLayout(0);
+      const groundLayout = g.groundShPipe.getBindGroupLayout(0);
+      this.bind = {
+        sceneDepth,
+        groups: Array.from({ length: 2 * MODELS }, (_, idx) =>
+          this.device.createBindGroup({
+            layout,
+            entries: [
+              { binding: 0, resource: { buffer: g.uniform, offset: idx * 256, size: U_BYTES } },
+              { binding: 1, resource: { buffer: sceneDepth } },
+            ],
+          }),
+        ),
+        farGroups: [0, 1].map((sIdx) =>
+          this.device.createBindGroup({
+            layout: farLayout,
+            entries: [
+              { binding: 0, resource: { buffer: g.farUniform, offset: sIdx * 256, size: U_BYTES } },
+              { binding: 1, resource: { buffer: sceneDepth } },
+            ],
+          }),
+        ),
+        groundShGroups: [0, 1].map((sIdx) =>
+          this.device.createBindGroup({
+            layout: groundLayout,
+            entries: [
+              { binding: 0, resource: { buffer: g.uniform, offset: sIdx * MODELS * 256, size: U_BYTES } },
+              { binding: 1, resource: { buffer: sceneDepth } },
+            ],
+          }),
+        ),
+      };
+    }
+    if (!this.shBind || this.shBind.terTex !== terTex) {
+      const objView = g.objShadowTex.createView();
+      const terView = terTex.createView();
+      this.shBind = {
+        terTex,
+        treeG1: this.device.createBindGroup({
+          layout: g.pipe.getBindGroupLayout(1),
+          entries: [
+            { binding: 0, resource: objView },
+            { binding: 1, resource: g.shadowSamp },
+            { binding: 2, resource: terView },
+            { binding: 3, resource: { buffer: g.terUniform, offset: 0, size: TSH_BYTES } },
+          ],
+        }),
+        groundG1: this.device.createBindGroup({
+          layout: g.groundShPipe.getBindGroupLayout(1),
+          entries: [
+            { binding: 0, resource: objView },
+            { binding: 1, resource: g.shadowSamp },
+            { binding: 2, resource: terView },
+            { binding: 3, resource: { buffer: g.terUniform, offset: 0, size: TSH_BYTES } },
+          ],
+        }),
+        farG1: this.device.createBindGroup({
+          layout: g.farPipe.getBindGroupLayout(1),
+          entries: [
+            { binding: 1, resource: g.shadowSamp },
+            { binding: 2, resource: terView },
+            { binding: 3, resource: { buffer: g.terUniform, offset: 256, size: TSH_BYTES } },
+          ],
+        }),
+      };
+    }
+  }
+
+  private writeTerrainShadowUniform(g: Gpu, slot: 0 | 1, patch: { origin: Vec3; east: Vec3; up: Vec3; south: Vec3 }, v: EdmundsForestView) {
+    const tu = new Float32Array(28);
+    const ts = v.terrainShadow;
+    if (ts) {
+      tu.set([...ts.r, ts.H], 0);
+      tu.set([...ts.u, ts.H], 4);
+      tu.set([...ts.l, ts.D], 8);
+      tu.set([patch.origin[0] - v.camBodyM[0], patch.origin[1] - v.camBodyM[1], patch.origin[2] - v.camBodyM[2], 1], 12);
+      tu.set([...patch.east, 0], 16);
+      tu.set([...patch.up, 0], 20);
+      tu.set([...patch.south, 0], 24);
+    }
+    this.device.queue.writeBuffer(g.terUniform, slot * 256, tu);
+  }
+
+  private computeShadowFrustum(p: TreePlacement, v: EdmundsForestView) {
+    const shL = unitV([dotV(v.sunBody, p.east), dotV(v.sunBody, p.up), dotV(v.sunBody, p.south)]);
+    const ref: Vec3 = Math.abs(shL[1]) > 0.92 ? [1, 0, 0] : [0, 1, 0];
+    const shR = unitV(crossV(ref, shL));
+    const shU = unitV(crossV(shL, shR));
+    const camRel: Vec3 = [v.camBodyM[0] - p.origin[0], v.camBodyM[1] - p.origin[1], v.camBodyM[2] - p.origin[2]];
+    const camLocal: Vec3 = [dotV(camRel, p.east), dotV(camRel, p.up), dotV(camRel, p.south)];
+    const texelM = (2 * OBJ_SHADOW_HALF_M) / OBJ_SHADOW_SIZE;
+    const sx = Math.round(dotV(camLocal, shR) / texelM) * texelM;
+    const sy = Math.round(dotV(camLocal, shU) / texelM) * texelM;
+    const sz = dotV(camLocal, shL);
+    const shC: Vec3 = [
+      shR[0] * sx + shU[0] * sy + shL[0] * sz,
+      shR[1] * sx + shU[1] * sy + shL[1] * sz,
+      shR[2] * sx + shU[2] * sy + shL[2] * sz,
+    ];
+    return { shR, shU, shL, shC };
+  }
+
+  private writeNearUniforms(
+    g: Gpu,
+    slot: 0 | 1,
+    scaleK: number,
+    hdr: GPUTexture,
+    p: TreePlacement,
+    v: EdmundsForestView,
+    sh: { shR: Vec3; shU: Vec3; shL: Vec3; shC: Vec3 },
+    objShadowOn: boolean,
+  ) {
+    const relB: Vec3 = [p.origin[0] - v.camBodyM[0], p.origin[1] - v.camBodyM[1], p.origin[2] - v.camBodyM[2]];
+    const rel = v.toCam(relB);
+    const axE = unitV(v.toCam(p.east));
+    const axU = unitV(v.toCam(p.up));
+    const axS = unitV(v.toCam(p.south));
+    const buf = new ArrayBuffer(MODELS * 256);
+    for (let m = 0; m < MODELS; m++) {
+      const u = new Float32Array(buf, m * 256, 52);
+      const kind = TREE_MODEL_KINDS[Math.floor(m / 2)]!;
+      u.set([v.tanH * v.aspect, v.tanH, 0.25, PATCH_HALF_M * 1.15], 0);
+      u.set([hdr.width, hdr.height, v.mPerM, v.pre], 4);
+      u.set([...v.sun, v.timeS], 8);
+      u.set([...v.sunE, v.wind], 12);
+      u.set([...g.assets.lo, scaleK], 16);
+      u.set([...g.assets.ext, kind], 20);
+      for (let r = 0; r < 3; r++) u.set([axE[r]!, axU[r]!, axS[r]!, rel[r]!], 24 + 4 * r);
+      u.set([...sh.shR, OBJ_SHADOW_HALF_M], 36);
+      u.set([...sh.shU, OBJ_SHADOW_DEPTH_M], 40);
+      u.set([...sh.shL, v.dayGate], 44);
+      u.set([...sh.shC, objShadowOn ? 1 : 0], 48);
+    }
+    this.device.queue.writeBuffer(g.uniform, slot * MODELS * 256, buf);
+  }
+
+  private modelRecord(g: Gpu, m: number) {
+    return (
+      g.assets.models.find(
+        (x) => x.kind === TREE_MODEL_KINDS[Math.floor(m / 2)] && x.lod === 1 && (m % 2 === 0 ? x.aspect >= 0.15 : x.aspect < 0.15),
+      ) ??
+      g.assets.models.find(
+        (x) => x.kind === TREE_MODEL_KINDS[Math.floor(m / 2)] && x.lod === 0 && (m % 2 === 0 ? x.aspect >= 0.15 : x.aspect < 0.15),
+      ) ??
+      g.assets.models[m * 2] ??
+      g.assets.models[0]!
+    );
+  }
+
+  /**
+   * Passes 1 & 2: Bake the unified 2048×2048 Edmunds sun shadow map (near 3D trees with leafMask cutout + Brand's Camp
+   * + geological arches/basalt/stations/Wolf's Lander) and drape crisp 5-tap PCF ground shadows onto `hdr` via `sceneDepth`.
+   * Call BEFORE `edmundsProps`, `encodeTrees`, and `camp` so ground shadows lie cleanly beneath all 3D geometry.
+   */
+  encodeShadows(enc: GPUCommandEncoder, hdr: GPUTexture, sceneDepth: GPUBuffer, v: EdmundsForestView, shown?: GPUTexture) {
     const g = this.gpu;
+    this.objShadowReady = false;
     if (!this.ready || !g) return;
     this.ensurePatch(v.camBodyM, v.mR);
     this.ensureFarPatch(v.camBodyM, v.mR);
     const p = this.patch;
+    if (!p) return;
+
+    const casters = (v.casters ?? []).slice(0, MAX_CASTERS);
+    const hasCasters = p.total > 0 || casters.length > 0;
+    const sh = this.computeShadowFrustum(p, v);
+    const sunAbove = v.dayGate > 0.02 && sh.shL[1] > 0.025;
+    const objShadowOn = hasCasters && sunAbove;
+    this.objShadowReady = objShadowOn;
+
+    const terTex = v.terrainShadow?.tex ?? g.terShadowDummy;
+    this.ensureBinds(g, sceneDepth, terTex);
+    this.writeTerrainShadowUniform(g, 0, p, v);
+    this.writeNearUniforms(g, 0, 1, hdr, p, v, sh, objShadowOn);
+    if (shown) this.writeNearUniforms(g, 1, shown.width / hdr.width, hdr, p, v, sh, objShadowOn);
+
+    if (!objShadowOn) return;
+
+    // Upload local-to-forest affine transform for each static 3D caster (props + Brand's Camp)
+    if (casters.length > 0) {
+      const mBuf = new ArrayBuffer(casters.length * 256);
+      for (let i = 0; i < casters.length; i++) {
+        const c = casters[i]!;
+        const mu = new Float32Array(mBuf, i * 256, 52);
+        const dO: Vec3 = [c.origin[0] - p.origin[0], c.origin[1] - p.origin[1], c.origin[2] - p.origin[2]];
+        mu.set([dotV(c.east, p.east), dotV(c.up, p.east), dotV(c.south, p.east), dotV(dO, p.east)], 24);
+        mu.set([dotV(c.east, p.up), dotV(c.up, p.up), dotV(c.south, p.up), dotV(dO, p.up)], 28);
+        mu.set([dotV(c.east, p.south), dotV(c.up, p.south), dotV(c.south, p.south), dotV(dO, p.south)], 32);
+        mu.set([...sh.shR, OBJ_SHADOW_HALF_M], 36);
+        mu.set([...sh.shU, OBJ_SHADOW_DEPTH_M], 40);
+        mu.set([...sh.shL, v.dayGate], 44);
+        mu.set([...sh.shC, 1], 48);
+      }
+      this.device.queue.writeBuffer(g.meshUniform, 0, mBuf);
+    }
+
+    // Pass 1: Unified 2048×2048 sun shadow map (near 3D trees + static 3D meshes)
+    const sp = enc.beginRenderPass({
+      label: "edmunds forest shadow map",
+      colorAttachments: [],
+      depthStencilAttachment: {
+        view: g.objShadowTex.createView(),
+        depthClearValue: 1,
+        depthLoadOp: "clear",
+        depthStoreOp: "store",
+      },
+    });
+    if (p.total > 0) {
+      sp.setPipeline(g.sunPipe);
+      sp.setVertexBuffer(0, g.vbuf);
+      sp.setIndexBuffer(g.ibuf, "uint16");
+      for (let m = 0; m < MODELS; m++) {
+        const count = p.counts[m]!;
+        if (count === 0 || !this.instBufs[m]) continue;
+        const rec = this.modelRecord(g, m);
+        sp.setBindGroup(0, g.sunGroups[m]!);
+        sp.setVertexBuffer(1, this.instBufs[m]!);
+        sp.drawIndexed(rec.indexCount, count, rec.firstIndex, rec.baseVertex, 0);
+      }
+    }
+    if (casters.length > 0) {
+      sp.setPipeline(g.meshSunPipe);
+      for (let i = 0; i < casters.length; i++) {
+        const c = casters[i]!;
+        sp.setBindGroup(0, g.meshSunGroups[i]!);
+        sp.setVertexBuffer(0, c.vbuf);
+        sp.setIndexBuffer(c.ibuf, "uint32");
+        sp.drawIndexed(c.count);
+      }
+    }
+    sp.end();
+    this.stats.shadowDraws++;
+
+    // Pass 2: Fullscreen sceneDepth ground-shadow projection (drapes crisp PCF shadows over hills, dunes & canyons)
+    const drawGround = (target: GPUTexture, slot: 0 | 1, label: string) => {
+      const gp = enc.beginRenderPass({
+        label,
+        colorAttachments: [{ view: target.createView({ baseMipLevel: 0, mipLevelCount: 1 }), loadOp: "load", storeOp: "store" }],
+      });
+      gp.setPipeline(g.groundShPipe);
+      gp.setBindGroup(0, this.bind!.groundShGroups[slot]!);
+      gp.setBindGroup(1, this.shBind!.groundG1);
+      gp.draw(3);
+      gp.end();
+    };
+    drawGround(hdr, 0, "edmunds ground shadows");
+    if (shown) drawGround(shown, 1, "edmunds ground shadows (shown)");
+  }
+
+  /** Passes 3 & 4: AAA volumetric 3D K2 trees (0 -> 580 m) + horizon-to-horizon forest billboards (430 m -> 18 km). */
+  encodeTrees(enc: GPUCommandEncoder, hdr: GPUTexture, sceneDepth: GPUBuffer, v: EdmundsForestView, shown?: GPUTexture) {
+    const g = this.gpu;
+    if (!this.ready || !g) return;
+    if (!this.patch) this.ensurePatch(v.camBodyM, v.mR);
+    if (!this.farPatch) this.ensureFarPatch(v.camBodyM, v.mR);
+    const p = this.patch;
     const fp = this.farPatch;
     if ((!p || p.total === 0) && (!fp || fp.count === 0)) return;
+
+    const terTex = v.terrainShadow?.tex ?? g.terShadowDummy;
+    this.ensureBinds(g, sceneDepth, terTex);
+    if (fp && fp.count > 0) this.writeTerrainShadowUniform(g, 1, fp, v);
 
     const drawTarget = (target: GPUTexture, slot: 0 | 1, scaleK: number, label: string) => {
       const W = target.width,
@@ -713,35 +1054,13 @@ export class EdmundsForestRenderer {
         this.depthSize[slot] = [W, H];
         if (old) void this.device.queue.onSubmittedWorkDone().then(() => old.destroy());
       }
-      if (p && p.total > 0) {
-        const relB: Vec3 = [p.origin[0] - v.camBodyM[0], p.origin[1] - v.camBodyM[1], p.origin[2] - v.camBodyM[2]];
-        const rel = v.toCam(relB);
-        const axE = unitV(v.toCam(p.east));
-        const axU = unitV(v.toCam(p.up));
-        const axS = unitV(v.toCam(p.south));
-
-        // Upload 12 model uniform blocks into this slot's range (slot 0 = hdr, slot 1 = shown)
-        const buf = new ArrayBuffer(MODELS * 256);
-        for (let m = 0; m < MODELS; m++) {
-          const u = new Float32Array(buf, m * 256, 36);
-          const kind = TREE_MODEL_KINDS[Math.floor(m / 2)]!;
-          u.set([v.tanH * v.aspect, v.tanH, 0.25, PATCH_HALF_M * 1.15], 0);
-          u.set([hdr.width, hdr.height, v.mPerM, v.pre], 4);
-          u.set([...v.sun, v.timeS], 8);
-          u.set([...v.sunE, v.wind], 12);
-          u.set([...g.assets.lo, scaleK], 16);
-          u.set([...g.assets.ext, kind], 20);
-          for (let r = 0; r < 3; r++) u.set([axE[r]!, axU[r]!, axS[r]!, rel[r]!], 24 + 4 * r);
-        }
-        this.device.queue.writeBuffer(g.uniform, slot * MODELS * 256, buf);
-      }
       if (fp && fp.count > 0) {
         const fRelB: Vec3 = [fp.origin[0] - v.camBodyM[0], fp.origin[1] - v.camBodyM[1], fp.origin[2] - v.camBodyM[2]];
         const fRel = v.toCam(fRelB);
         const fAxE = unitV(v.toCam(fp.east));
         const fAxU = unitV(v.toCam(fp.up));
         const fAxS = unitV(v.toCam(fp.south));
-        const fu = new Float32Array(36);
+        const fu = new Float32Array(52);
         fu.set([v.tanH * v.aspect, v.tanH, 0.25, HORIZ_PATCH_HALF_M * 1.25], 0);
         fu.set([hdr.width, hdr.height, v.mPerM, v.pre], 4);
         fu.set([...v.sun, v.timeS], 8);
@@ -749,44 +1068,11 @@ export class EdmundsForestRenderer {
         fu.set([0, 0, 0, scaleK], 16);
         fu.set([1, 1, 1, 0], 20);
         for (let r = 0; r < 3; r++) fu.set([fAxE[r]!, fAxU[r]!, fAxS[r]!, fRel[r]!], 24 + 4 * r);
+        fu.set([0, 0, 0, v.dayGate], 44);
+        fu.set([0, 0, 0, this.objShadowReady ? 1 : 0], 48);
         this.device.queue.writeBuffer(g.farUniform, slot * 256, fu);
       }
 
-      if (!this.bind || this.bind.sceneDepth !== sceneDepth) {
-        const layout = g.pipe.getBindGroupLayout(0);
-        const farLayout = g.farPipe.getBindGroupLayout(0);
-        const shLayout = g.shadowPipe.getBindGroupLayout(0);
-        this.bind = {
-          sceneDepth,
-          groups: Array.from({ length: 2 * MODELS }, (_, idx) =>
-            this.device.createBindGroup({
-              layout,
-              entries: [
-                { binding: 0, resource: { buffer: g.uniform, offset: idx * 256, size: 144 } },
-                { binding: 1, resource: { buffer: sceneDepth } },
-              ],
-            }),
-          ),
-          farGroups: [0, 1].map((sIdx) =>
-            this.device.createBindGroup({
-              layout: farLayout,
-              entries: [
-                { binding: 0, resource: { buffer: g.farUniform, offset: sIdx * 256, size: 144 } },
-                { binding: 1, resource: { buffer: sceneDepth } },
-              ],
-            }),
-          ),
-          shGroups: [0, 1].map((sIdx) =>
-            this.device.createBindGroup({
-              layout: shLayout,
-              entries: [
-                { binding: 0, resource: { buffer: g.uniform, offset: sIdx * MODELS * 256, size: 144 } },
-                { binding: 1, resource: { buffer: sceneDepth } },
-              ],
-            }),
-          ),
-        };
-      }
       const rp = enc.beginRenderPass({
         label,
         colorAttachments: [{ view: target.createView({ baseMipLevel: 0, mipLevelCount: 1 }), loadOp: "load", storeOp: "store" }],
@@ -798,41 +1084,23 @@ export class EdmundsForestRenderer {
         },
       });
       if (p && p.total > 0) {
-        // 1) Projected dappled canopy ground shadows stretched away from K2 star
-        rp.setPipeline(g.shadowPipe);
-        rp.setBindGroup(0, this.bind.shGroups[slot]!);
-        rp.setVertexBuffer(0, g.shVbuf);
-        rp.setIndexBuffer(g.shIbuf, "uint16");
-        for (let m = 0; m < MODELS; m++) {
-          const count = p.counts[m]!;
-          if (count === 0 || !this.instBufs[m]) continue;
-          rp.setVertexBuffer(1, this.instBufs[m]!);
-          rp.drawIndexed(6, count, 0, 0, 0);
-        }
-        // 2) Full 3D instanced K2 trees (0 -> 580 m)
         rp.setPipeline(g.pipe);
+        rp.setBindGroup(1, this.shBind!.treeG1);
         rp.setVertexBuffer(0, g.vbuf);
         rp.setIndexBuffer(g.ibuf, "uint16");
         for (let m = 0; m < MODELS; m++) {
           const count = p.counts[m]!;
           if (count === 0 || !this.instBufs[m]) continue;
-          const rec =
-            g.assets.models.find(
-              (x) => x.kind === TREE_MODEL_KINDS[Math.floor(m / 2)] && x.lod === 1 && (m % 2 === 0 ? x.aspect >= 0.15 : x.aspect < 0.15),
-            ) ??
-            g.assets.models.find(
-              (x) => x.kind === TREE_MODEL_KINDS[Math.floor(m / 2)] && x.lod === 0 && (m % 2 === 0 ? x.aspect >= 0.15 : x.aspect < 0.15),
-            ) ??
-            g.assets.models[m * 2] ??
-            g.assets.models[0]!;
-          rp.setBindGroup(0, this.bind.groups[slot * MODELS + m]!);
+          const rec = this.modelRecord(g, m);
+          rp.setBindGroup(0, this.bind!.groups[slot * MODELS + m]!);
           rp.setVertexBuffer(1, this.instBufs[m]!);
           rp.drawIndexed(rec.indexCount, count, rec.firstIndex, rec.baseVertex, 0);
         }
       }
       if (fp && fp.count > 0 && this.farInstBuf) {
         rp.setPipeline(g.farPipe);
-        rp.setBindGroup(0, this.bind.farGroups[slot]!);
+        rp.setBindGroup(0, this.bind!.farGroups[slot]!);
+        rp.setBindGroup(1, this.shBind!.farG1);
         rp.setVertexBuffer(0, g.farVbuf);
         rp.setVertexBuffer(1, this.farInstBuf);
         rp.setIndexBuffer(g.farIbuf, "uint16");
@@ -844,5 +1112,10 @@ export class EdmundsForestRenderer {
     drawTarget(hdr, 0, 1, "edmunds 3d forest");
     if (shown) drawTarget(shown, 1, shown.width / hdr.width, "edmunds 3d forest (shown)");
     this.stats.draws++;
+  }
+
+  encode(enc: GPUCommandEncoder, hdr: GPUTexture, sceneDepth: GPUBuffer, v: EdmundsForestView, shown?: GPUTexture) {
+    this.encodeShadows(enc, hdr, sceneDepth, v, shown);
+    this.encodeTrees(enc, hdr, sceneDepth, v, shown);
   }
 }

@@ -45,32 +45,16 @@ describe.skipIf(!E2E)("P5: Edmunds", () => {
       for (let i = 0; i < 6; i++) { __bh.touch(); await new Promise((q) => requestAnimationFrame(q)); }
       while ((!r.kernelsSettled || r.compilesPending > 0 || r.compilingNow.length > 0 || r.camp?.preparing || r.edmundsClouds?.preparing || r.edmundsForest?.preparing || r.edmundsProps?.preparing) && performance.now() - t0 < 600000) { __bh.touch(); await new Promise((q) => requestAnimationFrame(q)); }
       for (let i = 0; i < 60; i++) { __bh.touch(); await new Promise((q) => requestAnimationFrame(q)); } return 1; })()`);
-  /** Rotate Edmunds via game clock until the K2 star sits at golden hour (~targetElDeg above horizon). */
-  const setGoldenHour = (targetElDeg = 9) =>
-    app.js<number>(`(async () => {
-      const target = Math.sin(${targetElDeg} * Math.PI / 180);
-      const baseMs = Date.UTC(2067, 0, 1, 12, 0, 0);
-      const sunElNow = () => {
-        const n = __bh.renderer.lastNear;
-        const p = n?.eye ?? n?.rel;
-        if (!n || !p || !n.light) return 0.5;
-        const l = Math.hypot(p[0], p[1], p[2]) || 1;
-        return -(p[0] * n.light[0] + p[1] * n.light[1] + p[2] * n.light[2]) / l;
-      };
-      let bestH = 0, bestErr = 1e9, bestEl = 0;
-      for (let h = 0; h < 24; h += 0.5) {
-        __bh.game.setDate(new Date(baseMs + h * 3600000).toISOString());
-        __bh.touch();
-        await new Promise((q) => requestAnimationFrame(q));
-        const el = sunElNow();
-        if (el > 0.07 && el < 0.28) {
-          const err = Math.abs(el - target);
-          if (err < bestErr) { bestErr = err; bestH = h; bestEl = el; }
-        }
-      }
-      __bh.game.setDate(new Date(baseMs + bestH * 3600000).toISOString());
-      __bh.touch();
-      return Math.round(Math.asin(Math.max(-1, Math.min(1, bestEl))) * 1800 / Math.PI) / 10;
+  /** Read K2 star elevation [deg] at the current camera position on tidally-locked Edmunds. */
+  const sunElDeg = () =>
+    app.js<number>(`(() => {
+      const n = __bh.renderer.lastNear;
+      const p = n?.centre;
+      if (!n || !p || !n.light) return -99;
+      const lp = Math.hypot(p[0], p[1], p[2]) || 1;
+      const ll = Math.hypot(n.light[0], n.light[1], n.light[2]) || 1;
+      const s = -(p[0] * n.light[0] + p[1] * n.light[1] + p[2] * n.light[2]) / (lp * ll);
+      return Math.round(Math.asin(Math.max(-1, Math.min(1, s))) * 1800 / Math.PI) / 10;
     })()`);
   const shot = async (name: string) => {
     await app.js(`(() => { document.body.classList.add("hide-ui"); return 1; })()`);
@@ -79,7 +63,7 @@ describe.skipIf(!E2E)("P5: Edmunds", () => {
   };
   const state = () =>
     app.js<Record<string, unknown>>(
-      `(() => { const r = __bh.renderer; return { raster: r.bodyRasterNow, levels: r.bodyRaster?.levels ?? 0, campDraws: r.camp?.stats?.draws ?? 0, cloudDraws: r.edmundsClouds?.stats?.draws ?? 0, forestTrees: r.edmundsForest?.stats?.trees ?? 0, propsDraws: r.edmundsProps?.stats?.draws ?? 0, err: r.bodyRaster?.error ?? null, gpuErrors: r.gpuErrors }; })()`,
+      `(() => { const r = __bh.renderer; return { raster: r.bodyRasterNow, levels: r.bodyRaster?.levels ?? 0, sunDrawn: !!r.sunDrawn, campDraws: r.camp?.stats?.draws ?? 0, cloudDraws: r.edmundsClouds?.stats?.draws ?? 0, forestTrees: r.edmundsForest?.stats?.trees ?? 0, forestShadows: r.edmundsForest?.stats?.shadowDraws ?? 0, propsDraws: r.edmundsProps?.stats?.draws ?? 0, err: r.bodyRaster?.error ?? null, gpuErrors: r.gpuErrors }; })()`,
     );
 
   for (const [name, set] of VIEWS)
@@ -143,40 +127,54 @@ describe.skipIf(!E2E)("P5: Edmunds", () => {
   }, 900_000);
 
   test("golden hour", async () => {
-    // 1) Grand Canyon Oasis at golden hour (~9 deg K2 star elevation): long terrain relief shadows + fiery clouds + forest + arch
-    await app.js(`(() => { __bh.game.preset("Edmunds: the canyon oasis"); ${HOLD} return 1; })()`);
+    // Edmunds is tidally locked to K2 (lon 180° = noon, lon 90°/270° = terminator):
+    // shoot real golden-hour sites along the permanent twilight belt (~8–12° K2 elevation)!
+    // 1) Golden-hour canyon mesas & ridges (lon 100°, lat -18° -> ~9.5° K2 elevation): kilometre-long relief shadows!
+    await app.js(`(() => {
+      __bh.presets.edGoldMesa = { ...__bh.presets["Edmunds: the canyon oasis"], pose: { body: "edmunds", altKm: 0.45, lat: -18, nu: 100, off: [-45, 78] } };
+      __bh.game.preset("edGoldMesa"); ${HOLD} return 1;
+    })()`);
     await settle();
-    const elCanyon = await setGoldenHour(9);
-    await settle();
-    const stCanyon = await state();
-    console.log(`  golden-canyon (sun ${elCanyon}°): ${JSON.stringify(stCanyon)}`);
-    await shot("golden-canyon");
-    expect(stCanyon.err).toBeNull();
-    expect(stCanyon.gpuErrors).toBe(0);
+    const elMesa = await sunElDeg();
+    const stMesa = await state();
+    console.log(`  golden-mesa (sun ${elMesa}°): ${JSON.stringify(stMesa)}`);
+    await shot("golden-mesa");
+    expect(elMesa).toBeGreaterThan(5);
+    expect(elMesa).toBeLessThan(16);
+    expect(stMesa.sunDrawn).toBe(true);
+    expect(stMesa.err).toBeNull();
+    expect(stMesa.gpuErrors).toBe(0);
 
-    // 2) Brand's Camp at golden hour (~8 deg): dramatic red-mesa relief shadows across the desert & camp
-    await app.js(`(() => { __bh.game.preset("Edmunds: Brand's camp"); ${HOLD} return 1; })()`);
+    // 2) Golden-hour forest & valley (lon 258°, lat -8° -> ~11.8° K2 dawn elevation): long tree & hill shadows!
+    await app.js(`(() => {
+      __bh.presets.edGoldForest = { ...__bh.presets["Edmunds: the canyon oasis"], pose: { body: "edmunds", altKm: 0.14, lat: -8, nu: 258, off: [65, 76] } };
+      __bh.game.preset("edGoldForest"); ${HOLD} return 1;
+    })()`);
     await settle();
-    const elCamp = await setGoldenHour(8);
-    await settle();
-    const stCamp = await state();
-    console.log(`  golden-camp (sun ${elCamp}°): ${JSON.stringify(stCamp)}`);
-    await shot("golden-camp");
-    expect(stCamp.err).toBeNull();
-    expect(stCamp.gpuErrors).toBe(0);
+    const elForest = await sunElDeg();
+    const stForest = await state();
+    console.log(`  golden-forest (sun ${elForest}°): ${JSON.stringify(stForest)}`);
+    await shot("golden-forest");
+    expect(elForest).toBeGreaterThan(5);
+    expect(elForest).toBeLessThan(16);
+    expect(stForest.sunDrawn).toBe(true);
+    expect(stForest.err).toBeNull();
+    expect(stForest.gpuErrors).toBe(0);
 
-    // 3) On foot in the oasis forest at golden hour (~10 deg): slanting golden sunbeams beneath 3D canopy
+    // 3) On foot at golden hour (lon 258°, lat -8°): slanting golden sunbeams, long astronaut & tree shadows
     await app.js(
-      `(() => { __bh.camera.character.start("edmunds", -54, 174); for (let i = 0; i < 45; i++) __bh.step(1 / 60); __bh.touch(); return 1; })()`,
+      `(() => { __bh.camera.character.start("edmunds", -8, 258); for (let i = 0; i < 45; i++) __bh.step(1 / 60); __bh.touch(); return 1; })()`,
     );
     await settle();
-    const elFoot = await setGoldenHour(10);
-    await settle();
+    const elFoot = await sunElDeg();
     const stFoot = await state();
     console.log(`  golden-foot (sun ${elFoot}°): ${JSON.stringify(stFoot)}`);
     await shot("golden-foot");
+    expect(elFoot).toBeGreaterThan(5);
+    expect(elFoot).toBeLessThan(16);
     expect(stFoot.gpuErrors).toBe(0);
     expect(app.cdp.errors).toEqual([]);
+    await app.js(`(() => { __bh.camera.character.stop(); return 1; })()`);
   }, 900_000);
 
   test("atlas edmunds & k2 star", async () => {
