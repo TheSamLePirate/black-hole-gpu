@@ -23,11 +23,12 @@ import { floraGeoUrl, floraTexUrl } from "./edmunds-flora-url";
 
 export const EDMUNDS_FLORA_TREE_COUNT = 24;
 export const EDMUNDS_FLORA_ROCK_COUNT = 6;
-export const EDMUNDS_FLORA_COUNT = EDMUNDS_FLORA_TREE_COUNT + EDMUNDS_FLORA_ROCK_COUNT; // 30 total (24 trees + 6 rocks)
+export const EDMUNDS_FLORA_LOG_COUNT = 2;
+export const EDMUNDS_FLORA_COUNT = EDMUNDS_FLORA_TREE_COUNT + EDMUNDS_FLORA_ROCK_COUNT + EDMUNDS_FLORA_LOG_COUNT; // 32 total (24 trees + 6 rocks + 2 fallen logs)
 export const EDMUNDS_FLORA_LODS = 2;
 export const EDMUNDS_FLORA_VERTEX_BYTES = 16;
 export const EDMUNDS_FLORA_BARK_LAYERS = 8;
-export const EDMUNDS_FLORA_TEX_LAYERS = EDMUNDS_FLORA_BARK_LAYERS + EDMUNDS_FLORA_COUNT; // 38 (8 barks + 24 leaves + 6 stones)
+export const EDMUNDS_FLORA_TEX_LAYERS = EDMUNDS_FLORA_BARK_LAYERS + EDMUNDS_FLORA_TREE_COUNT + EDMUNDS_FLORA_ROCK_COUNT; // 38 (logs reuse bark layers 2 & 6)
 export const EDMUNDS_FLORA_ALBEDO_SIZE = 256;
 export const EDMUNDS_FLORA_NORM_SIZE = 128;
 export const EDMUNDS_FLORA_IMP_SIZE = 256;
@@ -45,7 +46,7 @@ export interface EdmundsSpeciesDef {
   biome: 0 | 1 | 2 | 3 | 4; // 0=oasis, 1=canyon, 2=coast, 3=alpine, 4=savanna
   species: string;
   seed: number;
-  role: "emergent" | "canopy" | "understory" | "spire" | "shrub" | "palm" | "conifer" | "gnarled" | "arid" | "rock";
+  role: "emergent" | "canopy" | "understory" | "spire" | "shrub" | "palm" | "conifer" | "gnarled" | "arid" | "rock" | "log";
   barkLayer: number; // 0..7 for trees, 32..37 for rocks
   leafLayer: number; // 8..31 for trees, 32..37 for rocks
   minH: number;
@@ -455,6 +456,34 @@ export const EDMUNDS_FLORA_SPECIES: readonly EdmundsSpeciesDef[] = [
     leafLayer: 37,
     minH: 1.0,
     maxH: 3.4,
+    k2TintMix: 0,
+    alphaCutoff: 0,
+  },
+
+  // 2 ProcThreeTree uprooted fallen mossy logs (ids 30..31, reuse bark layers 2 & 6 — +0 B to KTT1!)
+  {
+    id: 30,
+    biome: 0,
+    species: "Indian Banyan",
+    seed: 801,
+    role: "log",
+    barkLayer: 2,
+    leafLayer: 2,
+    minH: 2.2,
+    maxH: 4.5,
+    k2TintMix: 0,
+    alphaCutoff: 0,
+  },
+  {
+    id: 31,
+    biome: 3,
+    species: "Sitka Spruce",
+    seed: 802,
+    role: "log",
+    barkLayer: 6,
+    leafLayer: 6,
+    minH: 2.0,
+    maxH: 4.2,
     k2TintMix: 0,
     alphaCutoff: 0,
   },

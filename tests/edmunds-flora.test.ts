@@ -142,9 +142,11 @@ describe("Edmunds AAA K2 Flora (KTF1 + KTT1 + 24 species dual-LOD)", () => {
       expect(m.speciesId).toBeGreaterThanOrEqual(0);
       expect(m.speciesId).toBeLessThan(EDMUNDS_FLORA_COUNT);
       expect(m.lod === 0 || m.lod === 1).toBe(true);
-      const isRock = EDMUNDS_FLORA_SPECIES[m.speciesId]!.role === "rock";
-      if (isRock) {
+      const role = EDMUNDS_FLORA_SPECIES[m.speciesId]!.role;
+      if (role === "rock") {
         expect(m.barkLayer).toBeGreaterThanOrEqual(EDMUNDS_FLORA_BARK_LAYERS + EDMUNDS_FLORA_TREE_COUNT);
+      } else if (role === "log") {
+        expect(m.barkLayer).toBeLessThan(EDMUNDS_FLORA_BARK_LAYERS);
       } else {
         expect(m.barkLayer).toBeLessThan(EDMUNDS_FLORA_BARK_LAYERS);
         expect(m.leafLayer).toBeGreaterThanOrEqual(EDMUNDS_FLORA_BARK_LAYERS);

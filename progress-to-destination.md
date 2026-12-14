@@ -18515,3 +18515,17 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
 - **Preuves mesurées** :
   - `tsc --noEmit` 0 erreur, `check-wgsl` **101/101**, `edmunds-flora.test.ts` + `edmunds-biomes.test.ts` **13/13 PASS (43 050 assertions)**, `pipeline-inventory --check` PASS.
   - E2E WebGPU M1 Max (`bun run e2e edmunds`, `20261214-145733-MacBook-Pro-de-olivier`) : **13/13 PASS, 0 erreur GPU** ; `foot-oasis` **42 fps (23,8 ms)**, `foot-coast` **40 fps (25,0 ms)**, `canyon-free` (5 049 instances 3D + 22 000 impostors) **30 fps (33,9 ms)**, `caldera-geysers` (240 rochers volcaniques) **27 fps (36,8 ms)**.
+
+
+### 2026-12-14 15:11 UTC — Edmunds AAA Hyper-Réalisme : troncs couchés, micro-relief, Mie K2, particules atmosphériques & 342 oiseaux (nuées, aigles, mouettes, vols en V) (`feat/edmunds-flora-aaa`)
+
+- **Contribution à la destination** : vie et atmosphère AAA sur Edmunds (faune aviaire 100 % GPU, particules atmosphériques par biome, micro-relief écorce/roche, diffusion Mie K2).
+- **Réalisé** (branche `feat/edmunds-flora-aaa`) :
+  - [scripts/build-edmunds-flora.ts](scripts/build-edmunds-flora.ts) & [src/vegetation/edmunds-flora.ts](src/vegetation/edmunds-flora.ts) : ajout de **2 troncs couchés déracinés** (`ProcThreeTree` `habit: "uprooted"`, réutilisant les couches d'écorce existantes → +0 o sur `KTT1` ; 32 modèles × 2 LODs, `edmunds-flora-v1-cd9e5ecf1b431214.bin` 4,30 Mo gz).
+  - [src/shaders/edmunds-forest.wgsl](src/shaders/edmunds-forest.wgsl) & [src/edmunds-forest.ts](src/edmunds-forest.ts) :
+    - **Micro-relief & lumière hyper-réaliste** : fissures d'écorce déformées en normale proche (0–38 m), grain minéral tri-planaire sur rochers, basalte-obsidienne sombre avec croûte soufrée dans la caldeira, feuilles double-face + halo Fresnel rétro-éclairé, diffusion Mie dorée K2 + brume de vallée sur 3D proche et impostors.
+    - **900 particules atmosphériques GPU** (`vsPart`/`fsPart`, 0 coût CPU) : pollen doré en forêt, spores bioluminescentes cyan-émeraude au crépuscule/nuit, braises volcaniques fines dans la caldeira, poussière dorée en savane.
+    - **342 oiseaux GPU en 4 espèces et 4 types de vol** (`vsBird`/`fsBird`, maillage 12 triangles articulé à battement d'ailes + roulis en virage, 0 coût CPU) : **240 étourneaux en 2 nuées ondulantes de 120** (*murmurations*), **18 aigles/condors** en thermiques circulaires, **48 mouettes côtières** en vols en 8 au ras des lagons, **36 grues migratrices** en **3 formations en V de 12**.
+- **Preuves mesurées** :
+  - `tsc --noEmit` 0 erreur, `check-wgsl` **101/101**, `edmunds-flora.test.ts` + `edmunds-biomes.test.ts` **13/13 PASS (43 086 assertions)**, `pipeline-inventory --check` PASS, `check-proofs` PASS.
+  - E2E WebGPU M1 Max (`bun run e2e edmunds`, `20261214-150803-MacBook-Pro-de-olivier`) : **13/13 PASS, 0 erreur GPU** ; `brands-camp` **39 fps (25,4 ms)**, `foot-oasis` **38 fps (26,6 ms)**, `canyon-free` **31 fps (31,8 ms)**, `coast-free` **28 fps (36,3 ms)**, `caldera-geysers` **27 fps (36,8 ms)**.

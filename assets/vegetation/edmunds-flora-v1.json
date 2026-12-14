@@ -1,9 +1,9 @@
 {
   "format": "KTF1+KTT1",
   "source": "SamG-Coder/ProcThreeTree (MIT)",
-  "geoFile": "edmunds-flora-v1-0a3bb6067a67e8b0.bin",
-  "geoRawBytes": 5356128,
-  "geoBytes": 4107263,
+  "geoFile": "edmunds-flora-v1-cd9e5ecf1b431214.bin",
+  "geoRawBytes": 5685712,
+  "geoBytes": 4301528,
   "texFile": "edmunds-flora-tex-v1-df8736f7deaea310.bin",
   "texRawBytes": 20316224,
   "texBytes": 7795240,
@@ -17,13 +17,13 @@
       0
     ],
     "ext": [
-      2.036986827850342,
+      3.3629071712493896,
       2.0092647075653076,
       1.0000100135803223
     ]
   },
-  "totalVerts": 268562,
-  "totalTris": 175872,
+  "totalVerts": 284282,
+  "totalTris": 188840,
   "species": [
     {
       "id": 0,
@@ -414,6 +414,32 @@
       "lod1Tris": 432,
       "lod0Verts": 726,
       "lod1Verts": 294
+    },
+    {
+      "id": 30,
+      "biome": 0,
+      "species": "Indian Banyan",
+      "role": "log",
+      "barkLayer": 2,
+      "leafLayer": 2,
+      "radius": 1.1565,
+      "lod0Tris": 2804,
+      "lod1Tris": 2804,
+      "lod0Verts": 3296,
+      "lod1Verts": 3296
+    },
+    {
+      "id": 31,
+      "biome": 3,
+      "species": "Sitka Spruce",
+      "role": "log",
+      "barkLayer": 6,
+      "leafLayer": 6,
+      "radius": 2.4306,
+      "lod0Tris": 3680,
+      "lod1Tris": 3680,
+      "lod0Verts": 4564,
+      "lod1Verts": 4564
     }
   ]
 }

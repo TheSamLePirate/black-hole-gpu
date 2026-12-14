@@ -308,17 +308,17 @@ export function placeEdmundsTrees(camBodyM: Vec3, mR: number): TreePlacement {
         pal = 3;
       } else if (alpineZone) {
         if (r0 > 0.24) continue;
-        speciesId = r1 < 0.55 ? 18 : 24; // Alpine Rose + Granite Boulder
+        speciesId = r1 < 0.48 ? 18 : r1 < 0.88 ? 24 : 31; // Alpine Rose + Granite Boulder + Fallen Alpine Trunk
         pal = 3;
       } else if (fertility > 0.16) {
         if (latAbs < 0.45 && s.h < 75) {
-          speciesId = r1 < 0.62 ? 14 : 27; // Coastal Silver Tree Fern + Limestone Outcrop
+          speciesId = r1 < 0.56 ? 14 : r1 < 0.9 ? 27 : 30; // Coastal Silver Tree Fern + Limestone + Fallen Log
           pal = 2;
         } else if (s.canyon > 0.22) {
-          speciesId = r1 < 0.55 ? 9 : 26; // Canyon Gum Rockrose + Red Sandstone boulder
+          speciesId = r1 < 0.48 ? 9 : r1 < 0.88 ? 26 : 30; // Canyon Gum Rockrose + Red Sandstone + Fallen Log
           pal = 1;
         } else {
-          speciesId = r1 < 0.68 ? 4 : 25; // Oasis Tasmanian Tree Fern + moss-topped Basalt boulder
+          speciesId = r1 < 0.58 ? 4 : r1 < 0.86 ? 25 : 30; // Oasis Tree Fern + Basalt Boulder + Fallen Oasis Log
           pal = 0;
         }
       } else if (m.erg <= 0.45) {
@@ -332,9 +332,10 @@ export function placeEdmundsTrees(camBodyM: Vec3, mR: number): TreePlacement {
 
       const sp = EDMUNDS_FLORA_SPECIES[speciesId]!;
       const isRock = sp.role === "rock";
+      const isLog = sp.role === "log";
       const height = sp.minH + r2 * (sp.maxH - sp.minH);
-      const sx = height * (isRock ? 0.9 + 0.45 * r3 : 0.85 + 0.3 * r3);
-      const sinkM = isRock ? height * 0.22 : 0.25;
+      const sx = height * (isRock ? 0.9 + 0.45 * r3 : isLog ? 1.0 + 0.25 * r3 : 0.85 + 0.3 * r3);
+      const sinkM = isRock ? height * 0.22 : isLog ? 0.18 : 0.25;
       const ly = s.h - d2 / (2 * mR) - sinkM;
       const yaw = hash2(ci, cj, 87) * Math.PI * 2;
       const seed = hash2(ci, cj, 88);
@@ -578,6 +579,8 @@ interface Gpu {
   terUniform: GPUBuffer;
   pipe: GPURenderPipeline;
   farPipe: GPURenderPipeline;
+  partPipe: GPURenderPipeline;
+  birdPipe: GPURenderPipeline;
   sunPipe: GPURenderPipeline;
   meshSunPipe: GPURenderPipeline;
   groundShPipe: GPURenderPipeline;
@@ -614,6 +617,8 @@ export class EdmundsForestRenderer {
     groups: GPUBindGroup[];
     farGroups: GPUBindGroup[];
     groundShGroups: GPUBindGroup[];
+    partGroups: GPUBindGroup[];
+    birdGroups: GPUBindGroup[];
     sceneDepth: GPUBuffer;
   } | null = null;
   private shBind: {
@@ -676,7 +681,7 @@ export class EdmundsForestRenderer {
             color: { srcFactor: "one", dstFactor: "one-minus-src-alpha", operation: "add" },
             alpha: { srcFactor: "zero", dstFactor: "one", operation: "add" },
           };
-          const [pipe, farPipe, sunPipe, meshSunPipe, groundShPipe] = await Promise.all([
+          const [pipe, farPipe, partPipe, birdPipe, sunPipe, meshSunPipe, groundShPipe] = await Promise.all([
             d.createRenderPipelineAsync({
               label: "edmunds 3d forest",
               layout: "auto",
@@ -710,6 +715,22 @@ export class EdmundsForestRenderer {
                 ],
               },
               fragment: { module, entryPoint: "fsFar", targets: [{ format: "rgba16float", blend: premulBlend }] },
+              primitive: { topology: "triangle-list", cullMode: "none" },
+              depthStencil: { format: "depth24plus", depthWriteEnabled: true, depthCompare: "less" },
+            }),
+            d.createRenderPipelineAsync({
+              label: "edmunds atmospheric particles",
+              layout: "auto",
+              vertex: { module, entryPoint: "vsPart" },
+              fragment: { module, entryPoint: "fsPart", targets: [{ format: "rgba16float", blend: premulBlend }] },
+              primitive: { topology: "triangle-list", cullMode: "none" },
+              depthStencil: { format: "depth24plus", depthWriteEnabled: false, depthCompare: "less" },
+            }),
+            d.createRenderPipelineAsync({
+              label: "edmunds avian flocks",
+              layout: "auto",
+              vertex: { module, entryPoint: "vsBird" },
+              fragment: { module, entryPoint: "fsBird", targets: [{ format: "rgba16float", blend: premulBlend }] },
               primitive: { topology: "triangle-list", cullMode: "none" },
               depthStencil: { format: "depth24plus", depthWriteEnabled: true, depthCompare: "less" },
             }),
@@ -919,6 +940,8 @@ export class EdmundsForestRenderer {
             terUniform,
             pipe,
             farPipe,
+            partPipe,
+            birdPipe,
             sunPipe,
             meshSunPipe,
             groundShPipe,
@@ -1053,6 +1076,24 @@ export class EdmundsForestRenderer {
             ],
           }),
         ),
+        partGroups: [0, 1].map((sIdx) =>
+          this.device.createBindGroup({
+            layout: g.partPipe.getBindGroupLayout(0),
+            entries: [
+              { binding: 0, resource: { buffer: g.uniform, offset: sIdx * MODELS * 256, size: U_BYTES } },
+              { binding: 1, resource: { buffer: sceneDepth } },
+            ],
+          }),
+        ),
+        birdGroups: [0, 1].map((sIdx) =>
+          this.device.createBindGroup({
+            layout: g.birdPipe.getBindGroupLayout(0),
+            entries: [
+              { binding: 0, resource: { buffer: g.uniform, offset: sIdx * MODELS * 256, size: U_BYTES } },
+              { binding: 1, resource: { buffer: sceneDepth } },
+            ],
+          }),
+        ),
       };
     }
     if (!this.shBind || this.shBind.terTex !== terTex) {
@@ -1147,6 +1188,9 @@ export class EdmundsForestRenderer {
     const axE = unitV(v.toCam(p.east));
     const axU = unitV(v.toCam(p.up));
     const axS = unitV(v.toCam(p.south));
+    const mCam = edmundsMacro(unitV(v.camBodyM));
+    // Atmospheric particle & avian biome mode: 0=forest pollen/spores, 1=volcanic embers, 2=desert dust, 3=coastal
+    const atmoMode = mCam.volc > 0.32 ? 1 : mCam.oasis > 0.14 || mCam.humid > 0.32 ? 0 : 2;
     const buf = new ArrayBuffer(MODELS * 256);
     for (let s = 0; s < MODELS; s++) {
       const sp = EDMUNDS_FLORA_SPECIES[s]!;
@@ -1156,7 +1200,7 @@ export class EdmundsForestRenderer {
       u.set([...v.sun, v.timeS], 8);
       u.set([...v.sunE, v.wind], 12);
       u.set([...g.flora.geo.lo, scaleK], 16);
-      u.set([...g.flora.geo.ext, 0], 20);
+      u.set([...g.flora.geo.ext, atmoMode], 20);
       for (let r = 0; r < 3; r++) u.set([axE[r]!, axU[r]!, axS[r]!, rel[r]!], 24 + 4 * r);
       u.set([...sh.shR, OBJ_SHADOW_HALF_M], 36);
       u.set([...sh.shU, OBJ_SHADOW_DEPTH_M], 40);
@@ -1379,6 +1423,14 @@ export class EdmundsForestRenderer {
         rp.setIndexBuffer(g.farIbuf, "uint16");
         rp.drawIndexed(18, fp.count, 0, 0, 0);
       }
+      // Pass 6: 4-species GPU avian flocks (240 murmuration nuée starlings, 18 soaring eagles, 48 coastal gulls, 36 V-cranes)
+      rp.setPipeline(g.birdPipe);
+      rp.setBindGroup(0, this.bind!.birdGroups[slot]!);
+      rp.draw(36, 342, 0, 0);
+      // Pass 5: 900 GPU volumetric atmospheric particles (golden pollen, bioluminescent spores, volcanic embers, desert dust)
+      rp.setPipeline(g.partPipe);
+      rp.setBindGroup(0, this.bind!.partGroups[slot]!);
+      rp.draw(6, 900, 0, 0);
       rp.end();
     };
 

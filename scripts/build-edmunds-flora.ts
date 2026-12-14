@@ -89,14 +89,22 @@ function buildLodMesh(tree: any, targetTris: number) {
 }
 
 /** Extract wood + foliage BufferGeometries into canonical Z-up height-1 frame (foot at z=0). */
-function extractCanonical(meshGroup: any, speciesId: number, lod: number, barkLayer: number, leafLayer: number, isRock = false): RawModel {
+function extractCanonical(
+  meshGroup: any,
+  speciesId: number,
+  lod: number,
+  barkLayer: number,
+  leafLayer: number,
+  isRock = false,
+  woodOnly = false,
+): RawModel {
   const wood = meshGroup.children[0].geometry;
   const foliage = meshGroup.children[1].geometry;
 
   // Compute exact Y extent across wood + foliage in Three.js Y-up space
   let minY = Infinity,
     maxY = -Infinity;
-  for (const g of isRock ? [wood] : [wood, foliage]) {
+  for (const g of isRock || woodOnly ? [wood] : [wood, foliage]) {
     const pos = g.attributes.position;
     for (let i = 0; i < pos.count; i++) {
       const y = pos.getY(i);
@@ -148,8 +156,8 @@ function extractCanonical(meshGroup: any, speciesId: number, lod: number, barkLa
         ao = Math.min(1, Math.max(0.15, 0.2126 * cr + 0.7152 * cg + 0.0722 * cb));
       }
 
-      // Per-vertex wind flex weight: rocks are 100% rigid (0), bark sways with pz^2, leaves use leaf-wind
-      let w = matKind === 1 ? 0 : Math.min(1, pz * pz);
+      // Per-vertex wind flex weight: rocks & fallen logs are 100% rigid (0), bark sways with pz^2, leaves use leaf-wind
+      let w = matKind === 1 || woodOnly ? 0 : Math.min(1, pz * pz);
       if (matKind === 2 && wind) {
         w = Math.min(1, Math.max(0, 0.35 * pz * pz + 0.65 * wind.getX(i)));
       }
@@ -165,7 +173,7 @@ function extractCanonical(meshGroup: any, speciesId: number, lod: number, barkLa
   };
 
   pushGeo(wood, isRock ? 1 : 0);
-  if (!isRock && foliage.attributes.position.count > 0) pushGeo(foliage, 2);
+  if (!isRock && !woodOnly && foliage.attributes.position.count > 0) pushGeo(foliage, 2);
 
   if (verts.length > 65535) {
     throw new Error(`Species ${speciesId} LOD ${lod} exceeds uint16 vertex limit (${verts.length})`);
@@ -528,17 +536,24 @@ for (const b of BARK_REPS) {
 }
 console.log(`  Baked ${EDMUNDS_FLORA_BARK_LAYERS} PBR bark layers.`);
 
-// 2. Generate 24 botanical species (2 LODs + 24x4-view impostors) + 6 PBR geological rocks (2 LODs)
+// 2. Generate 24 botanical species (2 LODs + 24x4-view impostors) + 6 PBR rocks + 2 uprooted fallen mossy logs
 for (const sp of EDMUNDS_FLORA_SPECIES) {
   const isRock = sp.role === "rock";
-  const tree = new ThreeJSTreeGen(isRock ? { asset: "rock", species: sp.species, seed: sp.seed } : { species: sp.species, seed: sp.seed });
-  const targetLod0 = isRock ? 1100 : sp.role === "shrub" || sp.role === "understory" ? 2600 : 4600;
-  const targetLod1 = isRock ? 450 : sp.role === "shrub" || sp.role === "understory" ? 1100 : 1850;
+  const isLog = sp.role === "log";
+  const tree = new ThreeJSTreeGen(
+    isRock
+      ? { asset: "rock", species: sp.species, seed: sp.seed }
+      : isLog
+        ? { species: sp.species, seed: sp.seed, habit: "uprooted" }
+        : { species: sp.species, seed: sp.seed },
+  );
+  const targetLod0 = isRock || isLog ? 1100 : sp.role === "shrub" || sp.role === "understory" ? 2600 : 4600;
+  const targetLod1 = isRock || isLog ? 450 : sp.role === "shrub" || sp.role === "understory" ? 1100 : 1850;
   const m0 = buildLodMesh(tree, targetLod0);
   const m1 = buildLodMesh(tree, targetLod1);
 
-  const r0 = extractCanonical(m0, sp.id, 0, sp.barkLayer, sp.leafLayer, isRock);
-  const r1 = extractCanonical(m1, sp.id, 1, sp.barkLayer, sp.leafLayer, isRock);
+  const r0 = extractCanonical(m0, sp.id, 0, sp.barkLayer, sp.leafLayer, isRock, isLog);
+  const r1 = extractCanonical(m1, sp.id, 1, sp.barkLayer, sp.leafLayer, isRock, isLog);
   rawModels.push(r0, r1);
 
   if (isRock) {
@@ -549,7 +564,7 @@ for (const sp of EDMUNDS_FLORA_SPECIES) {
     const sNr = packNormRough(sMaps.normal.image.data, sMaps.orm.image.data, sw, EDMUNDS_FLORA_NORM_SIZE);
     albedoPack.set(sAlb, sp.barkLayer * EDMUNDS_FLORA_ALBEDO_SIZE * EDMUNDS_FLORA_ALBEDO_SIZE * 4);
     normPack.set(sNr, sp.barkLayer * EDMUNDS_FLORA_NORM_SIZE * EDMUNDS_FLORA_NORM_SIZE * 4);
-  } else {
+  } else if (!isLog) {
     const lMaps = generateMaps({ species: sp.species, seed: sp.seed }, "leaf");
     const lw = lMaps.albedo.image.width;
     const lAlb = downsampleRgba(lMaps.albedo.image.data, lw, EDMUNDS_FLORA_ALBEDO_SIZE, true);

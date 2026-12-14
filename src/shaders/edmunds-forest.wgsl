@@ -116,12 +116,35 @@ fn ign(px: vec2f) -> f32 {
   return fract(52.9829189 * fract(dot(floor(px), vec2f(0.06711056, 0.00583715))));
 }
 
-// High-frequency procedural bark fissure & wood-grain detail for razor-sharp close-up trunks (0..35 m)
-fn barkMicroGrain(localP: vec3f, seed: f32) -> f32 {
-  let p = localP * vec3f(7.5, 2.2, 7.5) + vec3f(seed * 19.3);
-  let g1 = sin(p.x * 3.1 + sin(p.y * 2.4 + p.z * 2.7)) * 0.5 + 0.5;
-  let g2 = sin(p.z * 5.7 - p.x * 4.3 + p.y * 1.9) * 0.5 + 0.5;
-  return g1 * 0.65 + g2 * 0.35;
+// High-frequency multi-octave domain-warped bark fissure & wood-grain detail (0..38 m)
+fn barkMicroGrain(localP: vec3f, seed: f32) -> vec2f {
+  let p = localP * vec3f(8.5, 2.4, 8.5) + vec3f(seed * 19.3);
+  let w = sin(p.y * 2.1 + p.x * 1.7) * 0.65;
+  let g1 = sin((p.x + w) * 3.4 + p.z * 2.9) * 0.5 + 0.5;
+  let g2 = sin((p.z - w) * 6.2 - p.x * 4.7 + p.y * 1.8) * 0.5 + 0.5;
+  let ridge = 1.0 - abs(g1 * 2.0 - 1.0);
+  return vec2f(ridge * 0.68 + g2 * 0.32, (g1 - g2) * 0.5);
+}
+
+// Tri-planar stone pore & mineral micro-detail for close-up PBR boulders (0..40 m)
+fn rockMicroGrain(localP: vec3f, seed: f32) -> f32 {
+  let p = localP * 5.2 + vec3f(seed * 13.7);
+  let n1 = sin(p.x * 2.9 + sin(p.z * 3.1 + p.y * 4.2)) * 0.5 + 0.5;
+  let n2 = sin(p.y * 7.3 + p.x * 5.1 - p.z * 4.8) * 0.5 + 0.5;
+  return n1 * 0.6 + n2 * 0.4;
+}
+
+// K2 warm golden Mie forward-scattering + valley aerial perspective mist
+fn applyK2Aerial(col: vec3f, dist: f32, camP: vec3f, localY: f32, sunC: vec3f) -> vec3f {
+  let V = normalize(camP);
+  let L = normalize(u.sun.xyz);
+  let cosT = max(dot(V, L), 0.0);
+  // Subtle golden Mie forward-scatter halo when looking towards K2 star through forest mist
+  let mie = pow(cosT, 6.0) * 0.42 + pow(cosT, 2.0) * 0.14;
+  let valleyFactor = clamp(1.0 - max(localY, 0.0) / 380.0, 0.25, 1.0);
+  let mistAmt = (1.0 - exp(-dist / 4200.0)) * (0.28 + 0.28 * valleyFactor);
+  let mistCol = sunC * (vec3f(0.26, 0.27, 0.32) * 0.22 + vec3f(1.0, 0.78, 0.46) * mie * 0.32 * u.shL.w);
+  return mix(col, mistCol, clamp(mistAmt, 0.0, 0.78));
 }
 
 fn k2BiomeLeafTint(pIdx: u32, seed: f32) -> vec3f {
@@ -320,7 +343,7 @@ fn vs(v: VIn) -> VOut {
 }
 
 @fragment
-fn fs(in: VOut) -> @location(0) vec4f {
+fn fs(in: VOut, @builtin(front_facing) front: bool) -> @location(0) vec4f {
   let isLeaf = in.matShade.x > 0.75;
   let isRock = in.matShade.x >= 0.25 && in.matShade.x <= 0.75;
   let uv = decodeUv(in.uv, in.matShade.x);
@@ -354,7 +377,12 @@ fn fs(in: VOut) -> @location(0) vec4f {
   let T = normalize(cross(refUp, cardN));
   let B = cross(cardN, T);
   let nXY = (nrSample.rg * 2.0 - 1.0) * select(0.95, 0.48, isLeaf);
-  let pertN = normalize(cardN + T * nXY.x + B * nXY.y);
+  let closeW = smoothstep(38.0, 4.0, dist);
+  let seed = in.pal.y;
+  let pIdx = u32(in.pal.x + 0.5);
+  let bGrain = barkMicroGrain(in.localP, seed);
+  let extraBarkN = select(0.0, bGrain.y * 0.55 * closeW, !isLeaf && !isRock);
+  let pertN = normalize(cardN + T * (nXY.x + extraBarkN) + B * nXY.y);
   let sphN = normalize(in.crownN);
   // Blend perturbed leaf normal with volumetric canopy sphere normal for sculptural sunlit crowns
   let N = select(pertN, normalize(mix(pertN, sphN, 0.52)), isLeaf);
@@ -363,11 +391,9 @@ fn fs(in: VOut) -> @location(0) vec4f {
 
   // Combine ProcThreeTree voxelized canopy AO with PBR texture AO + ground-contact root-flare AO darkening
   let voxAO = clamp(in.matShade.y, 0.22, 1.0);
-  let rootAO = select(mix(0.54, 1.0, smoothstep(0.0, 0.15, in.rawZ)), 1.0, isLeaf);
-  let crownAO = mix(0.42, 1.10, voxAO) * texAO * rootAO;
+  let rootAO = select(mix(0.50, 1.0, smoothstep(0.0, 0.16, in.rawZ)), 1.0, isLeaf);
+  let crownAO = mix(0.42, 1.12, voxAO) * texAO * rootAO;
   let ambAO = mix(0.55, 1.05, voxAO) * texAO * rootAO;
-  let seed = in.pal.y;
-  let pIdx = u32(in.pal.x + 0.5);
 
   // Real 3D shadow reception: tree-on-tree + arch/camp-on-tree (objShadow) AND mountain/hill-on-tree (terrainShadow)!
   let shObj = sampleObjShadow(in.localP, select(0.55, 1.15, isLeaf));
@@ -377,44 +403,58 @@ fn fs(in: VOut) -> @location(0) vec4f {
   let baseLin = srgbToLinear(albSample.rgb);
   var albedo: vec3f;
   if (isRock) {
-    // Authentic ProcThreeTree PBR stone with subtle moss in humid biomes & warm dust on lower faces
+    // Authentic ProcThreeTree PBR stone + close-up tri-planar mineral grain + obsidian caldera integration
+    let rGrain = mix(1.0, 0.82 + 0.34 * rockMicroGrain(in.localP, seed), closeW);
     let rockVar = mix(vec3f(0.84, 0.82, 0.80), vec3f(1.14, 1.08, 1.02), seed);
-    let humidBiome = f32(pIdx == 0u || pIdx == 2u || pIdx == 3u);
-    let mossMask = humidBiome * smoothstep(0.45, 0.88, cardN.y) * smoothstep(0.12, 0.65, in.rawZ) * 0.34;
-    let dustMask = (1.0 - humidBiome) * smoothstep(0.35, 0.0, in.rawZ) * 0.28;
-    albedo = mix(baseLin * rockVar, vec3f(0.09, 0.16, 0.05), mossMask);
+    let isVolc = u32(u.ext.w + 0.5) == 1u;
+    let humidBiome = f32(pIdx == 0u || pIdx == 2u || (pIdx == 3u && !isVolc));
+    var stoneCol = baseLin * rockVar * rGrain;
+    if (isVolc) {
+      // Dark wet obsidian-basalt with subtle mineral sulfur/turquoise crust in the geothermal caldera
+      let obs = vec3f(0.05, 0.052, 0.06) * (0.75 + 0.55 * rGrain);
+      let crust = smoothstep(0.55, 0.92, cardN.y) * smoothstep(0.35, 0.85, seed) * 0.22;
+      stoneCol = mix(mix(stoneCol * 0.35, obs, 0.72), vec3f(0.22, 0.20, 0.10), crust);
+    }
+    let mossMask = humidBiome * smoothstep(0.45, 0.88, cardN.y) * smoothstep(0.12, 0.65, in.rawZ) * 0.36;
+    let dustMask = (1.0 - humidBiome) * select(1.0, 0.0, isVolc) * smoothstep(0.35, 0.0, in.rawZ) * 0.28;
+    albedo = mix(stoneCol, vec3f(0.08, 0.16, 0.05), mossMask);
     albedo = mix(albedo, vec3f(0.34, 0.22, 0.12), dustMask);
   } else if (!isLeaf) {
-    // Authentic botanical bark + close-up procedural bark fissure micro-grain (0..35 m) + root moss/dust grounding
+    // Authentic botanical bark + close-up domain-warped bark fissure relief + root moss/dust grounding
     let barkVar = mix(vec3f(0.86, 0.84, 0.82), vec3f(1.12, 1.06, 0.98), seed);
-    let closeW = smoothstep(38.0, 4.0, dist);
-    let grain = mix(1.0, 0.80 + 0.36 * barkMicroGrain(in.localP, seed), closeW);
+    let grain = mix(1.0, 0.76 + 0.42 * bGrain.x, closeW);
     let humidBiome = f32(pIdx == 0u || pIdx == 2u || pIdx == 3u);
-    let baseTint = mix(vec3f(0.30, 0.20, 0.11), vec3f(0.08, 0.14, 0.05), humidBiome);
-    let baseW = smoothstep(0.22, 0.0, in.rawZ) * 0.26;
+    let baseTint = mix(vec3f(0.30, 0.20, 0.11), vec3f(0.07, 0.14, 0.05), humidBiome);
+    let baseW = smoothstep(0.24, 0.0, in.rawZ) * 0.30;
     albedo = mix(baseLin * barkVar * grain, baseTint, baseW);
   } else {
-    // Harmonize botanical leaf albedo with Edmunds' K2 biome palette while preserving natural veins & species identity
+    // Harmonize botanical leaf albedo with Edmunds' K2 biome palette + two-sided underside subtlety
     let k2Col = k2BiomeLeafTint(pIdx, seed);
     let lum = max(dot(baseLin, vec3f(0.2126, 0.7152, 0.0722)), 0.04);
     let tinted = k2Col * clamp(lum * 3.8, 0.55, 1.45);
-    albedo = mix(baseLin * mix(0.88, 1.15, seed), tinted, u.mat.w);
+    var leafCol = mix(baseLin * mix(0.88, 1.15, seed), tinted, u.mat.w);
+    // Undersides of real botanical leaves are slightly lighter & more yellow-green transmissive
+    if (!front) { leafCol = mix(leafCol, leafCol * vec3f(1.12, 1.16, 0.94), 0.38); }
+    albedo = leafCol;
   }
 
-  // Wrapped foliage diffuse + warm backlit leaf subsurface translucency + roughness-driven cuticle specular
+  // Wrapped foliage diffuse + warm backlit leaf subsurface translucency + Fresnel golden rim + cuticle specular
   let nlRaw = dot(N, L);
   let nl = select(max(nlRaw, 0.0), max((nlRaw + 0.28) / 1.28, 0.0), isLeaf);
-  let backLit = select(0.0, pow(max(dot(-V, L), 0.0), 2.5) * 0.62 * (0.35 + 0.65 * voxAO) * shTer, isLeaf);
+  let backLit = select(0.0, pow(max(dot(-V, L), 0.0), 2.5) * 0.68 * (0.35 + 0.65 * voxAO) * shTer, isLeaf);
+  let fres = pow(1.0 - max(dot(N, V), 0.0), 3.2);
+  let rimGlow = select(0.0, fres * (0.18 + 0.45 * max(dot(-V, L), 0.0)) * voxAO * shTer, isLeaf);
   let specPow = mix(42.0, 8.0, rough);
-  let specStr = select(select(0.05, 0.10, isRock), 0.22, isLeaf) * (1.0 - rough * 0.7);
+  let specStr = select(select(0.05, 0.12, isRock), 0.24, isLeaf) * (1.0 - rough * 0.7);
   let spec = pow(max(dot(N, H), 0.0), specPow) * specStr * max(nlRaw, 0.0);
   let sunC = u.sunE.rgb;
   let skyUp = 0.35 + 0.65 * clamp(sphN.y * 0.5 + 0.5, 0.0, 1.0);
   let skyAmb = vec3f(0.18, 0.36, 0.74) * 0.16 * ambAO * skyUp;
   let bounceAmb = vec3f(0.56, 0.35, 0.16) * 0.14 * (0.45 + 0.55 * clamp(-sphN.y, 0.0, 1.0));
-  let canopyTrans = select(vec3f(0.0), vec3f(0.18, 0.28, 0.08) * 0.14 * shTer * (1.0 - sunVis), isLeaf);
-  let direct = (albedo * (nl * 1.32 * crownAO + backLit * vec3f(1.25, 0.96, 0.38)) + vec3f(spec) * vec3f(1.0, 0.94, 0.78)) * sunVis;
-  let col = sunC * (direct + albedo * (skyAmb + bounceAmb + canopyTrans));
+  let canopyTrans = select(vec3f(0.0), vec3f(0.18, 0.28, 0.08) * 0.15 * shTer * (1.0 - sunVis), isLeaf);
+  let direct = (albedo * (nl * 1.32 * crownAO + (backLit + rimGlow) * vec3f(1.28, 0.98, 0.40)) + vec3f(spec) * vec3f(1.0, 0.94, 0.78)) * sunVis;
+  var col = sunC * (direct + albedo * (skyAmb + bounceAmb + canopyTrans));
+  col = applyK2Aerial(col, dist, in.camP, in.localP.y, sunC);
   return vec4f(col * u.img.w, 1.0);
 }
 
@@ -522,12 +562,338 @@ fn fsFar(in: FarVOut) -> @location(0) vec4f {
   let skyAmb = vec3f(0.18, 0.36, 0.74) * 0.16 * mix(0.55, 1.05, voxAO) * skyUp;
   let bounceAmb = vec3f(0.56, 0.35, 0.16) * 0.14 * (0.45 + 0.55 * clamp(-localN.y, 0.0, 1.0));
   var col = sunC * (albedo * ((nl * 1.28 * crownAO + backLit * vec3f(1.25, 0.96, 0.38)) * shTer + skyAmb + bounceAmb));
-  let hazeF = 1.0 - exp(-dist / 18000.0);
-  let hazeCol = sunC * vec3f(0.28, 0.28, 0.32) * 0.26;
-  col = mix(col, hazeCol, hazeF * 0.55);
+  col = applyK2Aerial(col, dist, in.camP, in.localP.y, sunC);
   let fadeIn = smoothstep(420.0, 540.0, dist);
   let fadeOut = smoothstep(u.view.w * 0.96, u.view.w * 0.68, dist);
   let fade = fadeIn * fadeOut;
   if (fade < 0.99 && ign(in.pos.xy + vec2f(17.0, 31.0)) > fade) { discard; }
   return vec4f(col * u.img.w, 1.0);
+}
+
+// ---- Pass 5: GPU Volumetric Atmospheric Particles (pollen, bioluminescent spores, volcanic embers, desert dust) ----
+// 900 instanced bokeh motes wrapped toroidally in 64x24x64 m around the camera — 0 CPU cost per frame!
+struct PartOut {
+  @builtin(position) pos: vec4f,
+  @location(0) camP: vec3f,
+  @location(1) uv: vec2f,
+  @location(2) @interpolate(flat) col: vec3f,
+  @location(3) @interpolate(flat) alpha: f32,
+};
+
+fn hash1(n: f32) -> f32 {
+  return fract(sin(n * 127.1 + 311.7) * 43758.5453);
+}
+
+@vertex
+fn vsPart(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> PartOut {
+  var o: PartOut;
+  let mode = u32(u.ext.w + 0.5); // 0=forest pollen/spores, 1=volcanic embers, 2=desert dust, 3=coastal mist
+  let id = f32(ii);
+  let rx = hash1(id * 1.13 + 0.1);
+  let ry = hash1(id * 2.37 + 0.7);
+  let rz = hash1(id * 3.71 + 1.3);
+  let r4 = hash1(id * 5.19 + 2.9);
+  let t = u.sun.w;
+  let wind = max(u.sunE.w, 2.0);
+  let camL = camToLocal(vec3f(0.0));
+  let spanXZ = 64.0;
+  let spanY = 24.0;
+  // Toroidal drift around camera so particles never pop or leave empty zones
+  if (mode == 1u && (ii % 3u) != 0u) {
+    // Keep caldera embers delicate and sparse (300 embers instead of 900)
+    o.pos = vec4f(2.0, 2.0, 2.0, 1.0);
+    return o;
+  }
+  let driftX = t * (0.35 + 0.08 * wind) * (0.6 + 0.8 * r4) + sin(t * 0.7 + id) * 1.1;
+  let driftZ = t * (0.20 + 0.06 * wind) * (0.5 + 0.7 * rx) + cos(t * 0.6 + id * 1.7) * 1.1;
+  let driftY = select(sin(t * 0.9 + id * 2.3) * 0.6 - t * 0.14, t * (0.42 + 0.35 * r4), mode == 1u);
+  let px = camL.x + (fract(rx + (driftX - camL.x) / spanXZ) - 0.5) * spanXZ;
+  let py = camL.y + (fract(ry + (driftY - camL.y) / spanY) - 0.35) * spanY;
+  let pz = camL.z + (fract(rz + (driftZ - camL.z) / spanXZ) - 0.5) * spanXZ;
+
+  let q0 = toCam(vec3f(px, py, pz), 1.0);
+  if (q0.z < 2.0 || q0.z > 48.0) {
+    o.pos = vec4f(2.0, 2.0, 2.0, 1.0);
+    return o;
+  }
+  let quad = array<vec2f, 6>(
+    vec2f(-1.0, -1.0), vec2f(1.0, -1.0), vec2f(1.0, 1.0),
+    vec2f(-1.0, -1.0), vec2f(1.0, 1.0), vec2f(-1.0, 1.0),
+  )[vi];
+  let sz = select(mix(0.024, 0.062, r4), mix(0.014, 0.032, r4), mode == 1u);
+  let q = q0 + vec3f(quad.x * sz, quad.y * sz, 0.0);
+  let ndc = vec2f(q.x / (q.z * u.view.x), q.y / (q.z * u.view.y));
+  o.pos = vec4f(ndc * q.z, clipDepth(q.z) * q.z, q.z);
+  o.camP = q;
+  o.uv = quad;
+
+  let day = u.shL.w;
+  let V = normalize(q0);
+  let mie = pow(max(dot(V, normalize(u.sun.xyz)), 0.0), 4.0);
+  let pulse = 0.65 + 0.35 * sin(t * 2.4 + id * 4.1);
+  if (mode == 1u) {
+    // Delicate glowing volcanic embers & fine ash sparks drifting softly above the caldera
+    o.col = mix(vec3f(0.85, 0.22, 0.04), vec3f(1.25, 0.58, 0.12), r4) * pulse * 0.48;
+    o.alpha = 0.58 * smoothstep(42.0, 8.0, q0.z) * smoothstep(2.0, 5.5, q0.z);
+  } else if (mode == 2u) {
+    // Sunlit golden desert dust motes skimming with the wind
+    o.col = u.sunE.rgb * vec3f(1.1, 0.82, 0.48) * (0.25 + 0.9 * mie) * day;
+    o.alpha = 0.45 * day * smoothstep(42.0, 6.0, q0.z) * smoothstep(1.5, 3.5, q0.z);
+  } else {
+    // Sunlit golden forest pollen by day + soft bioluminescent cyan-emerald spores at dusk/night!
+    let dayPollen = u.sunE.rgb * vec3f(1.25, 1.02, 0.42) * (0.35 + 1.45 * mie);
+    let nightSpore = vec3f(0.18, 1.35, 1.15) * (0.55 + 0.45 * pulse);
+    o.col = mix(nightSpore, dayPollen, smoothstep(0.08, 0.45, day));
+    o.alpha = mix(0.68, 0.55, day) * smoothstep(45.0, 6.0, q0.z) * smoothstep(1.5, 3.5, q0.z);
+  }
+  return o;
+}
+
+@fragment
+fn fsPart(in: PartOut) -> @location(0) vec4f {
+  let r2 = dot(in.uv, in.uv);
+  if (r2 > 1.0) { discard; }
+  let dist = length(in.camP);
+  let iw = u32(u.img.x);
+  let ih = u32(u.img.y);
+  let k = max(u.lo.w, 1.0);
+  let ip = vec2u(in.pos.xy / k);
+  let idx = min(ip.y, ih - 1u) * iw + min(ip.x, iw - 1u);
+  let sd = sceneDepth[idx] * u.img.z;
+  if (sd > 0.0 && sd < dist * 0.995) { discard; }
+  let soft = exp(-r2 * 3.8) * in.alpha;
+  return vec4f(in.col * u.img.w * soft, soft);
+}
+
+// ---- Pass 6: GPU 4-Species Avian / Bird Ecosystem (Murmuration Nuées, Soaring Eagles, Coastal Gulls, V-Cranes) ----
+// 342 birds rendered in ONE instanced draw call (12-triangle articulated wing-flapping bird mesh, 0 CPU per-frame cost!)
+struct BirdOut {
+  @builtin(position) pos: vec4f,
+  @location(0) camP: vec3f,
+  @location(1) camN: vec3f,
+  @location(2) @interpolate(flat) col: vec3f,
+  @location(3) wingTip: f32,
+};
+
+// Analytical 3D trajectory in local [East, Up, South] metres for bird `ii` at time `t`
+fn birdTrajectory(ii: u32, t: f32, camL: vec3f) -> vec4f {
+  // Returns xyz = local pos, w = flap phase multiplier (0 = pure glide, 1 = active flap)
+  let id = f32(ii);
+  if (ii < 240u) {
+    // Species 0: MURMURATION STARLINGS ("Nuées" — 2 huge undulating flocks of 120 birds!)
+    let flockId = f32(ii / 120u);
+    let member = f32(ii % 120u);
+    let u0 = member / 120.0;
+    let phi = u0 * 6.283185 * 3.0;
+    let ring = hash1(member * 7.13 + flockId * 31.0);
+    let spread = hash1(member * 13.37 + flockId * 17.0);
+    // Cohesive flock center weaving smoothly across the mid-sky valley corridor (visible above trees & lakes!)
+    let ft = t * 0.14 + flockId * 3.14159 + 0.9;
+    let cx = camL.x + sin(ft) * 95.0 + cos(ft * 2.1 + flockId) * 35.0;
+    let cz = camL.z + cos(ft * 0.82) * 95.0 + sin(ft * 1.7) * 32.0;
+    let cy = camL.y + 10.0 + flockId * 14.0 + sin(ft * 1.9 + flockId) * 9.0;
+    // Ribbon-vortex murmuration wave: density pulses & twists cohesively as the flock turns!
+    let wave = t * 0.95 + u0 * 6.283185;
+    let rad = (9.0 + 15.0 * ring) * (0.65 + 0.35 * sin(t * 0.65 + u0 * 4.0));
+    let ox = cos(wave) * rad + sin(wave * 2.3 + phi) * 5.5 * spread;
+    let oz = sin(wave * 0.9 + flockId) * rad + cos(wave * 1.9 - phi) * 5.5 * spread;
+    let oy = sin(wave * 1.6 + phi) * (4.0 + 6.0 * spread);
+    return vec4f(cx + ox, cy + oy, cz + oz, 1.0);
+  } else if (ii < 258u) {
+    // Species 1: THERMAL SOARING EAGLES / K2 CONDORS (18 large raptors in wide high circular thermals)
+    let k = f32(ii - 240u);
+    let r1 = hash1(k * 9.17 + 4.1);
+    let r2 = hash1(k * 15.3 + 8.7);
+    let r3 = hash1(k * 23.7 + 1.9);
+    let rad = 55.0 + 85.0 * r1;
+    let ang = t * (0.09 + 0.05 * r2) * select(-1.0, 1.0, (ii & 1u) == 0u) + r3 * 6.283185;
+    let ox = (r1 - 0.5) * 140.0;
+    let oz = (r2 - 0.5) * 140.0;
+    let px = camL.x + ox + cos(ang) * rad;
+    let pz = camL.z + oz + sin(ang) * rad;
+    let py = camL.y + 18.0 + 48.0 * r3 + sin(t * 0.25 + k) * 7.0;
+    // Long serene thermal glides interrupted by occasional deep flaps
+    let glide = smoothstep(0.62, 0.85, sin(t * 0.45 + k * 2.7));
+    return vec4f(px, py, pz, glide);
+  } else if (ii < 306u) {
+    // Species 2: COASTAL GULLS / SEABIRDS (48 agile figure-8 skimming & swooping birds)
+    let k = f32(ii - 258u);
+    let r1 = hash1(k * 6.31 + 2.3);
+    let r2 = hash1(k * 11.9 + 5.7);
+    let r3 = hash1(k * 19.1 + 9.1);
+    let ft = t * (0.22 + 0.10 * r1) + r3 * 6.283185;
+    let span = 45.0 + 65.0 * r2;
+    let px = camL.x + (r1 - 0.5) * 120.0 + sin(ft) * span;
+    let pz = camL.z + (r2 - 0.5) * 120.0 + sin(ft * 2.0) * span * 0.55;
+    let py = camL.y - 4.0 + 24.0 * r3 + sin(ft * 3.0 + k) * 4.5;
+    let flap = 0.35 + 0.65 * smoothstep(-0.1, 0.5, sin(t * 0.9 + k * 1.9));
+    return vec4f(px, py, pz, flap);
+  } else {
+    // Species 3: V-FORMATION MIGRATORY CRANES (36 birds in 3 classic synchronized V-echelons of 12!)
+    let vId = f32((ii - 306u) / 12u);
+    let slot = i32((ii - 306u) % 12u);
+    let side = select(-1.0, 1.0, (slot & 1) == 0);
+    let rank = f32((slot + 1) / 2); // 0 = leader, 1..6 = wingmen
+    let speed = 13.5 + vId * 2.0;
+    let hdg = vId * 2.094 + 0.4; // 3 different migration corridors
+    let dirX = cos(hdg);
+    let dirZ = sin(hdg);
+    let rightX = -dirZ;
+    let rightZ = dirX;
+    // Wrap V-formation smoothly across a 420 m sky corridor around the camera
+    let travel = (fract((t * speed + vId * 140.0 + 60.0) / 420.0) - 0.5) * 420.0;
+    let latOff = (vId - 1.0) * 50.0;
+    let lx = camL.x + dirX * travel + rightX * latOff;
+    let lz = camL.z + dirZ * travel + rightZ * latOff;
+    let ly = camL.y + 14.0 + vId * 14.0;
+    // Classic 35° chevron V spacing with subtle living bob
+    let back = rank * 4.8;
+    let out = rank * 3.4 * side;
+    let bob = sin(t * 2.2 + rank * 0.9 + vId) * 0.55;
+    return vec4f(lx - dirX * back + rightX * out, ly + bob, lz - dirZ * back + rightZ * out, 0.95);
+  }
+}
+
+@vertex
+fn vsBird(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> BirdOut {
+  var o: BirdOut;
+  // Hide birds in the volcanic caldera (mode == 1) or at deep night
+  let mode = u32(u.ext.w + 0.5);
+  if (mode == 1u || u.shL.w < 0.03) {
+    o.pos = vec4f(2.0, 2.0, 2.0, 1.0);
+    return o;
+  }
+  let t = u.sun.w;
+  let camL = camToLocal(vec3f(0.0));
+  let p0 = birdTrajectory(ii, t, camL);
+  let p1 = birdTrajectory(ii, t + 0.08, camL);
+  let p2 = birdTrajectory(ii, t + 0.16, camL);
+
+  let fwd = normalize(p1.xyz - p0.xyz + vec3f(1e-4, 0.0, 0.0));
+  let fwd2 = normalize(p2.xyz - p1.xyz + vec3f(1e-4, 0.0, 0.0));
+  var right = normalize(cross(vec3f(0.0, 1.0, 0.0), fwd) + vec3f(1e-5, 0.0, 0.0));
+  var up = cross(fwd, right);
+  // Natural aerodynamic bank angle into turns
+  let turn = clamp(dot(fwd2 - fwd, right) * 14.0, -0.85, 0.85);
+  let cr = cos(turn);
+  let sr = sin(turn);
+  let bRight = right * cr + up * sr;
+  let bUp = up * cr - right * sr;
+
+  // Species wingspan, flap frequency & plumage palette
+  let id = f32(ii);
+  var scale = 0.55;
+  var freq = 7.5;
+  var baseCol = vec3f(0.05, 0.07, 0.10);
+  if (ii < 240u) {
+    // Murmuration starlings / K2 swifts: sleek, fast, dark iridescent indigo-emerald
+    scale = 0.66 + 0.20 * hash1(id * 3.1);
+    freq = 7.6 + 1.2 * hash1(id * 5.7);
+    baseCol = mix(vec3f(0.03, 0.05, 0.08), vec3f(0.06, 0.11, 0.10), hash1(id * 11.3));
+  } else if (ii < 258u) {
+    // Thermal soaring eagles / condors: majestic 2.4 m wingspan, warm bronze-ochre
+    scale = 1.95 + 0.45 * hash1(id * 4.3);
+    freq = 1.85;
+    baseCol = vec3f(0.24, 0.16, 0.09);
+  } else if (ii < 306u) {
+    // Coastal gulls: crisp white-silver with dark wingtips
+    scale = 0.92 + 0.22 * hash1(id * 6.7);
+    freq = 3.9;
+    baseCol = vec3f(0.76, 0.78, 0.80);
+  } else {
+    // V-formation cranes: graceful 1.6 m wingspan, warm ivory & terracotta
+    scale = 1.45;
+    freq = 2.8;
+    baseCol = vec3f(0.68, 0.62, 0.52);
+  }
+
+  // 12-triangle articulated bird mesh (36 vertices):
+  //   0..5: sleek fusiform body (beak -> torso -> tail)
+  //   6..17: left inner wing + left outer tapered wingtip (2 articulated segments!)
+  //   18..29: right inner wing + right outer tapered wingtip
+  //   30..35: fanned tail
+  let flap = sin(t * freq * 6.283185 + hash1(id * 9.7) * 6.283185) * p0.w;
+  let innerY = flap * 0.32 + 0.08 * (1.0 - p0.w); // slight soaring dihedral when gliding!
+  let outerY = flap * 0.62 - cos(t * freq * 6.283185 + hash1(id * 9.7) * 6.283185) * 0.14 * p0.w + 0.14 * (1.0 - p0.w);
+
+  // Local bird coordinates: x = right, y = up, z = forward
+  let beak = vec3f(0.0, 0.01, 0.58);
+  let chestL = vec3f(-0.10, 0.0, 0.12);
+  let chestR = vec3f(0.10, 0.0, 0.12);
+  let hipL = vec3f(-0.07, 0.0, -0.26);
+  let hipR = vec3f(0.07, 0.0, -0.26);
+  let tailL = vec3f(-0.16, 0.02, -0.62);
+  let tailR = vec3f(0.16, 0.02, -0.62);
+  let tailC = vec3f(0.0, 0.01, -0.50);
+
+  let lMidF = vec3f(-0.56, innerY, 0.18);
+  let lMidB = vec3f(-0.52, innerY, -0.14);
+  let lTip = vec3f(-1.12, outerY, -0.16);
+  let rMidF = vec3f(0.56, innerY, 0.18);
+  let rMidB = vec3f(0.52, innerY, -0.14);
+  let rTip = vec3f(1.12, outerY, -0.16);
+
+  let verts = array<vec3f, 36>(
+    // Body (2 tris)
+    beak, chestL, chestR,
+    chestL, hipL, chestR,
+    chestR, hipL, hipR,
+    // Tail (2 tris)
+    hipL, tailL, tailC,
+    hipR, tailC, tailR,
+    hipL, tailC, hipR,
+    // Left inner wing (2 tris)
+    chestL, lMidF, lMidB,
+    chestL, lMidB, hipL,
+    // Left outer wingtip (1 tri)
+    lMidF, lTip, lMidB,
+    // Right inner wing (2 tris)
+    chestR, rMidB, rMidF,
+    chestR, hipR, rMidB,
+    // Right outer wingtip (1 tri)
+    rMidF, rMidB, rTip,
+  );
+  let bp = verts[vi] * scale;
+  let localP = p0.xyz + bRight * bp.x + bUp * bp.y + fwd * bp.z;
+  let q = toCam(localP, 1.0);
+  if (q.z < 1.0 || q.z > 900.0) {
+    o.pos = vec4f(2.0, 2.0, 2.0, 1.0);
+    return o;
+  }
+  let ndc = vec2f(q.x / (q.z * u.view.x), q.y / (q.z * u.view.y));
+  o.pos = vec4f(ndc * q.z, clipDepth(q.z) * q.z, q.z);
+  o.camP = q;
+  // Approximate wing normal tilted by flap angle for dynamic sunlight flashes as the flock banks!
+  let wingSide = sign(bp.x);
+  let localN = normalize(bUp + bRight * (-wingSide * flap * 0.45));
+  o.camN = normalize(toCam(localN, 0.0));
+  o.col = baseCol;
+  o.wingTip = smoothstep(0.55, 1.05, abs(verts[vi].x));
+  return o;
+}
+
+@fragment
+fn fsBird(in: BirdOut) -> @location(0) vec4f {
+  let dist = length(in.camP);
+  let iw = u32(u.img.x);
+  let ih = u32(u.img.y);
+  let k = max(u.lo.w, 1.0);
+  let ip = vec2u(in.pos.xy / k);
+  let idx = min(ip.y, ih - 1u) * iw + min(ip.x, iw - 1u);
+  let sd = sceneDepth[idx] * u.img.z;
+  if (sd > 0.0 && sd < dist * 0.996) { discard; }
+
+  let V = -in.camP / max(dist, 1e-4);
+  var N = normalize(in.camN);
+  if (dot(N, V) < 0.0) { N = -N; }
+  let L = normalize(u.sun.xyz);
+  let nl = max((dot(N, L) + 0.25) / 1.25, 0.0);
+  let backLit = pow(max(dot(-V, L), 0.0), 3.0) * 0.45;
+  // Darker primary wingtip feathers for realistic silhouette contrast (gulls, eagles, cranes)
+  let alb = mix(in.col, in.col * 0.28, in.wingTip * 0.85);
+  let sunC = u.sunE.rgb;
+  var col = sunC * alb * (nl * 1.35 + backLit * vec3f(1.2, 0.95, 0.5) + vec3f(0.18, 0.24, 0.36) * 0.35);
+  col = applyK2Aerial(col, dist, in.camP, 40.0, sunC);
+  let fade = smoothstep(880.0, 620.0, dist);
+  return vec4f(col * u.img.w * fade, fade);
 }
