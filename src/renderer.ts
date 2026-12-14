@@ -10666,8 +10666,9 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
             D: this.sunTable[11]!,
           }
         : undefined;
+    const farForestKm = Math.max(4, Math.min(EDMUNDS_FOREST_DRAW_KM, s.edmundsFarTreeDist));
     const fView: EdmundsForestView | null =
-      altKm < EDMUNDS_FOREST_DRAW_KM && this.edmundsForest.ready
+      altKm < farForestKm && this.edmundsForest.ready
         ? {
             camBodyM: cb,
             mR,
@@ -10685,6 +10686,10 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
             terrainShadow,
             casters,
             aglM,
+            treeDist: s.edmundsTreeDist,
+            treeLod: s.edmundsTreeLod,
+            farTreeDistKm: s.edmundsFarTreeDist,
+            treeDensity: s.edmundsTreeDensity,
           }
         : null;
 

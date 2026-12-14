@@ -20,22 +20,22 @@ import {
   type PackedFloraModel,
 } from "./vegetation/edmunds-flora";
 
-export const EDMUNDS_FOREST_PREPARE_KM = 20;
-export const EDMUNDS_FOREST_DRAW_KM = 12;
+export const EDMUNDS_FOREST_PREPARE_KM = 32;
+export const EDMUNDS_FOREST_DRAW_KM = 28;
 /** Max instanced 3D flora + boulders per rebuilt near patch around the camera (dense multi-story AAA forests + understory). */
-export const EDMUNDS_FOREST_CAP = 7600;
-/** Max instanced far + horizon canopy impostors stretching from 430 m all the way to 18 km! */
+export const EDMUNDS_FOREST_CAP = 12000;
+/** Max instanced far + horizon canopy impostors stretching from 0 m (dither-masked inside 3D forest) all the way to 28 km! */
 export const EDMUNDS_FAR_FOREST_CAP = 12000;
-const PATCH_HALF_M = 580;
-const HERO_LOD_M = 135;
-const UNDER_HALF_M = 145;
+const DEFAULT_NEAR_DIST = 720;
+const DEFAULT_LOD_DIST = 180;
+const DEFAULT_FAR_DIST_KM = 18;
+const UNDER_HALF_M = 160;
 const UNDER_CELL_M = 6.5;
-const CELL_M = 11;
+const CELL_M = 11.5;
 const REBUILD_MOVE_M = 210;
 const FAR_PATCH_HALF_M = 3600;
-const FAR_CELL_M = 72;
-const HORIZ_PATCH_HALF_M = 18000;
-const HORIZ_CELL_M = 360;
+const FAR_CELL_M = 74;
+const HORIZ_CELL_M = 340;
 const FAR_REBUILD_MOVE_M = 3200;
 const MODELS = EDMUNDS_FLORA_COUNT; // 24 curated botanical species
 const BUCKETS = MODELS * 2; // 48 buckets: speciesId * 2 + lod (0 = hero < 135 m, 1 = mid 135..580 m)
@@ -88,6 +88,14 @@ export interface EdmundsForestView {
   casters?: readonly EdmundsShadowCaster[];
   /** True camera altitude above local Edmunds terrain [m] (gates near trees, shadows, birds & particles at high altitude). */
   aglM?: number;
+  /** User-configurable 3D forest reach [m] (250..1400, default 720). */
+  treeDist?: number;
+  /** User-configurable Hero LOD 0 distance [m] (60..400, default 180). */
+  treeLod?: number;
+  /** User-configurable far impostor forest horizon reach [km] (4..28, default 18). */
+  farTreeDistKm?: number;
+  /** User-configurable forest density multiplier (0.4..1.6, default 1.0). */
+  treeDensity?: number;
 }
 
 export interface TreePlacement {
@@ -114,11 +122,24 @@ const unitV = (v: Vec3): Vec3 => {
 const dotV = (a: Vec3, b: Vec3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const crossV = (a: Vec3, b: Vec3): Vec3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 
+export interface EdmundsForestConfig {
+  nearDist?: number;
+  lodDist?: number;
+  farDistM?: number;
+  density?: number;
+}
+
 /**
  * Pure deterministic procedural placement of K2-adapted 3D trees around `camBodyM` on Edmunds.
  * Unit-testable without WebGPU.
  */
-export function placeEdmundsTrees(camBodyM: Vec3, mR: number): TreePlacement {
+export function placeEdmundsTrees(camBodyM: Vec3, mR: number, cfg?: EdmundsForestConfig): TreePlacement {
+  const nearDist = Math.max(250, Math.min(1400, cfg?.nearDist ?? DEFAULT_NEAR_DIST));
+  const lodDist = Math.max(60, Math.min(nearDist * 0.85, cfg?.lodDist ?? DEFAULT_LOD_DIST));
+  const density = Math.max(0.4, Math.min(1.6, cfg?.density ?? 1));
+  const cellM = CELL_M / Math.sqrt(density);
+  const underCellM = UNDER_CELL_M / Math.sqrt(density);
+
   const up = unitV(camBodyM);
   const east = Math.hypot(up[0], up[1]) > 1e-4 ? unitV([-up[1], up[0], 0]) : ([1, 0, 0] as Vec3);
   const south = unitV(crossV(east, up));
@@ -127,9 +148,9 @@ export function placeEdmundsTrees(camBodyM: Vec3, mR: number): TreePlacement {
   // World-locked anchor indices so tree positions NEVER pop/swim as the camera moves
   const latM = Math.asin(Math.max(-1, Math.min(1, up[2]))) * mR;
   const lonM = Math.atan2(up[1], up[0]) * mR * Math.max(Math.cos(Math.asin(Math.max(-1, Math.min(1, up[2])))), 0.15);
-  const baseI = Math.round(lonM / CELL_M);
-  const baseJ = Math.round(latM / CELL_M);
-  const halfCells = Math.floor(PATCH_HALF_M / CELL_M);
+  const baseI = Math.round(lonM / cellM);
+  const baseJ = Math.round(latM / cellM);
+  const halfCells = Math.floor(nearDist / cellM);
 
   const buckets: number[][] = Array.from({ length: BUCKETS }, () => []);
   let total = 0;
@@ -171,14 +192,15 @@ export function placeEdmundsTrees(camBodyM: Vec3, mR: number): TreePlacement {
       const cj = baseJ + dj;
       const r0 = hash2(ci, cj, 1);
 
-      const jx = (hash2(ci, cj, 2) - 0.5) * CELL_M * 0.88;
-      const jz = (hash2(ci, cj, 3) - 0.5) * CELL_M * 0.88;
-      const lx = (ci - lonM / CELL_M) * CELL_M + jx;
-      const lz = -(cj - latM / CELL_M) * CELL_M + jz;
+      const jx = (hash2(ci, cj, 2) - 0.5) * cellM * 0.88;
+      const jz = (hash2(ci, cj, 3) - 0.5) * cellM * 0.88;
+      const lx = (ci - lonM / cellM) * cellM + jx;
+      const lz = -(cj - latM / cellM) * cellM + jz;
       const d2 = lx * lx + lz * lz;
-      if (d2 > PATCH_HALF_M * PATCH_HALF_M) continue;
-      // Full wall-to-wall density within 320 m; gracefully thin distant perimeter (> 320 m) to keep CPU & cap focused nearby
-      if (d2 > 320 * 320 && hash2(ci, cj, 9) > 0.52) continue;
+      if (d2 > nearDist * nearDist) continue;
+      // Smoothly thin only the far outer skirt (> 62% of nearDist) so density flows naturally into the far impostors
+      const thinR = nearDist * 0.62;
+      if (d2 > thinR * thinR && hash2(ci, cj, 9) > 0.64) continue;
 
       const px = origin[0] + east[0] * lx + south[0] * lz;
       const py = origin[1] + east[1] * lx + south[1] * lz;
@@ -252,18 +274,18 @@ export function placeEdmundsTrees(camBodyM: Vec3, mR: number): TreePlacement {
       const ly = s.h - d2 / (2 * mR) - sinkM;
       const yaw = hash2(ci, cj, 7) * Math.PI * 2;
       const seed = hash2(ci, cj, 8);
-      const lod = d2 <= HERO_LOD_M * HERO_LOD_M ? 0 : 1;
+      const lod = d2 <= lodDist * lodDist ? 0 : 1;
 
       buckets[speciesId * 2 + lod]!.push(lx, ly, lz, height, sx, yaw, pal, seed);
       total++;
     }
   }
 
-  // Pass 2: Dense near-field understory (ferns & forest-floor shrubs) + ProcThreeTree PBR geological boulders (0..145 m)
-  const uBaseI = Math.round(lonM / UNDER_CELL_M);
-  const uBaseJ = Math.round(latM / UNDER_CELL_M);
-  const uHalf = Math.floor(UNDER_HALF_M / UNDER_CELL_M);
-  const underCap = Math.min(EDMUNDS_FOREST_CAP, total + 1100);
+  // Pass 2: Dense near-field understory (ferns & forest-floor shrubs) + ProcThreeTree PBR geological boulders (0..160 m)
+  const uBaseI = Math.round(lonM / underCellM);
+  const uBaseJ = Math.round(latM / underCellM);
+  const uHalf = Math.floor(UNDER_HALF_M / underCellM);
+  const underCap = Math.min(EDMUNDS_FOREST_CAP, total + Math.round(1150 * density));
   for (let dj = -uHalf; dj <= uHalf && total < underCap; dj++) {
     for (let di = -uHalf; di <= uHalf && total < underCap; di++) {
       const ci = uBaseI + di;
@@ -373,7 +395,13 @@ export interface FarTreePlacement {
  * Uses the exact same biome/grove rules as `placeEdmundsTrees` so near 3D trees blend seamlessly into
  * continuous valleys and mountain forests stretching out to 3.6 km. Unit-testable without WebGPU.
  */
-export function placeEdmundsFarTrees(camBodyM: Vec3, mR: number): FarTreePlacement {
+export function placeEdmundsFarTrees(camBodyM: Vec3, mR: number, cfg?: EdmundsForestConfig): FarTreePlacement {
+  const farDistM = Math.max(4000, Math.min(28000, cfg?.farDistM ?? DEFAULT_FAR_DIST_KM * 1000));
+  const density = Math.max(0.4, Math.min(1.6, cfg?.density ?? 1));
+  const farCellM = FAR_CELL_M / Math.sqrt(Math.max(0.5, density));
+  const horizCellM = HORIZ_CELL_M / Math.sqrt(Math.max(0.5, density));
+  const farPatchHalf = Math.min(FAR_PATCH_HALF_M, farDistM);
+
   const up = unitV(camBodyM);
   const east = Math.hypot(up[0], up[1]) > 1e-4 ? unitV([-up[1], up[0], 0]) : ([1, 0, 0] as Vec3);
   const south = unitV(crossV(east, up));
@@ -382,9 +410,9 @@ export function placeEdmundsFarTrees(camBodyM: Vec3, mR: number): FarTreePlaceme
   const latRad = Math.asin(Math.max(-1, Math.min(1, up[2])));
   const latM = latRad * mR;
   const lonM = Math.atan2(up[1], up[0]) * mR * Math.max(Math.cos(latRad), 0.15);
-  const baseI = Math.round(lonM / FAR_CELL_M);
-  const baseJ = Math.round(latM / FAR_CELL_M);
-  const halfCells = Math.floor(FAR_PATCH_HALF_M / FAR_CELL_M);
+  const baseI = Math.round(lonM / farCellM);
+  const baseJ = Math.round(latM / farCellM);
+  const halfCells = Math.floor(farPatchHalf / farCellM);
 
   const mCam = edmundsMacro(up);
   if (mCam.polar > 0.65) {
@@ -393,22 +421,22 @@ export function placeEdmundsFarTrees(camBodyM: Vec3, mR: number): FarTreePlaceme
 
   const out: number[] = [];
   let total = 0;
-  const minD2 = 430 * 430;
-  const maxD2 = FAR_PATCH_HALF_M * FAR_PATCH_HALF_M;
+  // Cover right down to 0 m (shader dither-masks inside 3D forest when low, and fills smoothly under camera when high!)
+  const maxD2 = farPatchHalf * farPatchHalf;
 
   for (let dj = -halfCells; dj <= halfCells && total < EDMUNDS_FAR_FOREST_CAP; dj++) {
     for (let di = -halfCells; di <= halfCells && total < EDMUNDS_FAR_FOREST_CAP; di++) {
       const ci = baseI + di;
       const cj = baseJ + dj;
-      const jx = (hash2(ci, cj, 42) - 0.5) * FAR_CELL_M * 0.85;
-      const jz = (hash2(ci, cj, 43) - 0.5) * FAR_CELL_M * 0.85;
-      const lx = (ci - lonM / FAR_CELL_M) * FAR_CELL_M + jx;
-      const lz = -(cj - latM / FAR_CELL_M) * FAR_CELL_M + jz;
+      const jx = (hash2(ci, cj, 42) - 0.5) * farCellM * 0.85;
+      const jz = (hash2(ci, cj, 43) - 0.5) * farCellM * 0.85;
+      const lx = (ci - lonM / farCellM) * farCellM + jx;
+      const lz = -(cj - latM / farCellM) * farCellM + jz;
       const d2 = lx * lx + lz * lz;
-      if (d2 < minD2 || d2 > maxD2) continue;
+      if (d2 > maxD2) continue;
 
       const r0 = hash2(ci, cj, 41);
-      if (r0 > 0.82) continue;
+      if (r0 > 0.86) continue;
 
       const px = origin[0] + east[0] * lx + south[0] * lz;
       const py = origin[1] + east[1] * lx + south[1] * lz;
@@ -419,10 +447,13 @@ export function placeEdmundsFarTrees(camBodyM: Vec3, mR: number): FarTreePlaceme
       if (Math.hypot(q[0] - BRANDS_CAMP_Q[0], q[1] - BRANDS_CAMP_Q[1], q[2] - BRANDS_CAMP_Q[2]) < 2.3e-5) continue;
       if (Math.hypot(q[0] - WOLF_SITE_Q[0], q[1] - WOLF_SITE_Q[1], q[2] - WOLF_SITE_Q[2]) < 9.2e-6) continue;
 
+      // Fast macro pre-cull: skip ocean, polar, volcanic & dry ergs BEFORE running 7-octave edmundsSample!
+      const m0 = edmundsMacro(q);
+      if (m0.landRaw < -0.02 || m0.polar > 0.38 || m0.volc > 0.36 || m0.erg > 0.45) continue;
+
       const s = edmundsSample(q, mR, 80);
       if (s.depth > 0 || s.h < 2.2) continue;
       const m = s.macro;
-      if (m.polar > 0.38 || m.volc > 0.36 || m.erg > 0.45) continue;
 
       const latAbs = Math.abs(q[2]);
       const canyonFert = s.canyon * Math.max(0, Math.min(1, (290 - s.h) / 240));
@@ -443,10 +474,10 @@ export function placeEdmundsFarTrees(camBodyM: Vec3, mR: number): FarTreePlaceme
         prob = 0.72 * Math.max(0, Math.min(1, (3650 - s.h) / 550));
         pal = 3;
         speciesId = r3 < 0.45 ? 15 : r3 < 0.8 ? 16 : 17;
-        height = 16 + r1 * 14;
-        crownR = 10 + r2 * 6;
+        height = 18 + r1 * 15;
+        crownR = 14 + r2 * 8;
       } else if (fertility > 0.16) {
-        prob = Math.min(0.82, 0.38 + 0.48 * Math.min(fertility * 1.4, 1));
+        prob = Math.min(0.86, 0.42 + 0.48 * Math.min(fertility * 1.4, 1));
         if (latAbs < 0.45 && s.h < 75) {
           pal = 2;
           speciesId = r3 < 0.3 ? 10 : r3 < 0.48 ? 11 : r3 < 0.74 ? 12 : 13;
@@ -457,14 +488,14 @@ export function placeEdmundsFarTrees(camBodyM: Vec3, mR: number): FarTreePlaceme
           pal = 0;
           speciesId = r3 < 0.22 ? 0 : r3 < 0.38 ? 1 : r3 < 0.72 ? 2 : 3;
         }
-        height = 15 + r1 * 14;
-        crownR = 12 + r2 * 8;
+        height = 19 + r1 * 15;
+        crownR = 20 + r2 * 10;
       } else if (woodlandZone) {
-        prob = 0.26;
+        prob = 0.3;
         pal = 4;
         speciesId = r3 < 0.4 ? 19 : r3 < 0.56 ? 20 : r3 < 0.72 ? 21 : 22;
-        height = 12 + r1 * 10;
-        crownR = 10 + r2 * 6;
+        height = 14 + r1 * 10;
+        crownR = 14 + r2 * 8;
       } else {
         continue;
       }
@@ -478,83 +509,87 @@ export function placeEdmundsFarTrees(camBodyM: Vec3, mR: number): FarTreePlaceme
     }
   }
 
-  // Ring 3 (Horizon billboards: 3.2 km -> 18 km): multi-tree grove clumps covering entire distant valleys & mountainsides!
-  const hBaseI = Math.round(lonM / HORIZ_CELL_M);
-  const hBaseJ = Math.round(latM / HORIZ_CELL_M);
-  const hHalf = Math.floor(HORIZ_PATCH_HALF_M / HORIZ_CELL_M);
-  const hMinD2 = 3200 * 3200;
-  const hMaxD2 = HORIZ_PATCH_HALF_M * HORIZ_PATCH_HALF_M;
-  for (let dj = -hHalf; dj <= hHalf && total < EDMUNDS_FAR_FOREST_CAP; dj++) {
-    for (let di = -hHalf; di <= hHalf && total < EDMUNDS_FAR_FOREST_CAP; di++) {
-      const ci = hBaseI + di;
-      const cj = hBaseJ + dj;
-      const jx = (hash2(ci, cj, 62) - 0.5) * HORIZ_CELL_M * 0.85;
-      const jz = (hash2(ci, cj, 63) - 0.5) * HORIZ_CELL_M * 0.85;
-      const lx = (ci - lonM / HORIZ_CELL_M) * HORIZ_CELL_M + jx;
-      const lz = -(cj - latM / HORIZ_CELL_M) * HORIZ_CELL_M + jz;
-      const d2 = lx * lx + lz * lz;
-      if (d2 < hMinD2 || d2 > hMaxD2) continue;
+  // Ring 3 (Horizon billboards: 3.4 km -> farDistM): multi-tree grove clumps covering entire distant valleys & mountainsides!
+  if (farDistM > 3600) {
+    const hBaseI = Math.round(lonM / horizCellM);
+    const hBaseJ = Math.round(latM / horizCellM);
+    const hHalf = Math.floor(farDistM / horizCellM);
+    const hMinD2 = 3400 * 3400;
+    const hMaxD2 = farDistM * farDistM;
+    for (let dj = -hHalf; dj <= hHalf && total < EDMUNDS_FAR_FOREST_CAP; dj++) {
+      for (let di = -hHalf; di <= hHalf && total < EDMUNDS_FAR_FOREST_CAP; di++) {
+        const ci = hBaseI + di;
+        const cj = hBaseJ + dj;
+        const jx = (hash2(ci, cj, 62) - 0.5) * horizCellM * 0.85;
+        const jz = (hash2(ci, cj, 63) - 0.5) * horizCellM * 0.85;
+        const lx = (ci - lonM / horizCellM) * horizCellM + jx;
+        const lz = -(cj - latM / horizCellM) * horizCellM + jz;
+        const d2 = lx * lx + lz * lz;
+        if (d2 < hMinD2 || d2 > hMaxD2) continue;
 
-      const r0 = hash2(ci, cj, 61);
-      if (r0 > 0.72) continue;
+        const r0 = hash2(ci, cj, 61);
+        if (r0 > 0.76) continue;
 
-      const px = origin[0] + east[0] * lx + south[0] * lz;
-      const py = origin[1] + east[1] * lx + south[1] * lz;
-      const pz = origin[2] + east[2] * lx + south[2] * lz;
-      const pl = Math.hypot(px, py, pz) || 1;
-      const q: Vec3 = [px / pl, py / pl, pz / pl];
+        const px = origin[0] + east[0] * lx + south[0] * lz;
+        const py = origin[1] + east[1] * lx + south[1] * lz;
+        const pz = origin[2] + east[2] * lx + south[2] * lz;
+        const pl = Math.hypot(px, py, pz) || 1;
+        const q: Vec3 = [px / pl, py / pl, pz / pl];
 
-      const s = edmundsSample(q, mR, 350);
-      if (s.depth > 0 || s.h < 2.2) continue;
-      const m = s.macro;
-      if (m.polar > 0.38 || m.volc > 0.36 || m.erg > 0.45) continue;
+        const m0 = edmundsMacro(q);
+        if (m0.landRaw < -0.02 || m0.polar > 0.38 || m0.volc > 0.36 || m0.erg > 0.45) continue;
 
-      const latAbs = Math.abs(q[2]);
-      const canyonFert = s.canyon * Math.max(0, Math.min(1, (290 - s.h) / 240));
-      const coastLush = s.h < 130 && latAbs < 0.58 && m.humid > 0.28 ? (1 - s.h / 130) * 0.72 : 0;
-      const fertility = Math.max(m.oasis, canyonFert * 0.95, coastLush);
-      const alpineZone = m.tect > 0.12 && s.h > 1150 && s.h < 3650;
-      const woodlandZone = fertility <= 0.16 && m.humid > 0.32 && s.h < 1350;
+        const s = edmundsSample(q, mR, 350);
+        if (s.depth > 0 || s.h < 2.2) continue;
+        const m = s.macro;
 
-      let prob = 0;
-      let pal = 0;
-      let speciesId = 0;
-      const r1 = hash2(ci, cj, 64);
-      const r2 = hash2(ci, cj, 65);
-      const r3 = hash2(ci, cj, 68);
-      if (alpineZone) {
-        prob = 0.68 * Math.max(0, Math.min(1, (3650 - s.h) / 550));
-        pal = 3;
-        speciesId = r3 < 0.5 ? 15 : 16;
-      } else if (fertility > 0.16) {
-        prob = Math.min(0.72, 0.36 + 0.44 * Math.min(fertility * 1.4, 1));
-        if (latAbs < 0.45 && s.h < 75) {
-          pal = 2;
-          speciesId = r3 < 0.4 ? 10 : r3 < 0.75 ? 12 : 13;
-        } else if (s.canyon > 0.22) {
-          pal = 1;
-          speciesId = r3 < 0.35 ? 5 : r3 < 0.7 ? 6 : 7;
+        const latAbs = Math.abs(q[2]);
+        const canyonFert = s.canyon * Math.max(0, Math.min(1, (290 - s.h) / 240));
+        const coastLush = s.h < 130 && latAbs < 0.58 && m.humid > 0.28 ? (1 - s.h / 130) * 0.72 : 0;
+        const fertility = Math.max(m.oasis, canyonFert * 0.95, coastLush);
+        const alpineZone = m.tect > 0.12 && s.h > 1150 && s.h < 3650;
+        const woodlandZone = fertility <= 0.16 && m.humid > 0.32 && s.h < 1350;
+
+        let prob = 0;
+        let pal = 0;
+        let speciesId = 0;
+        const r1 = hash2(ci, cj, 64);
+        const r2 = hash2(ci, cj, 65);
+        const r3 = hash2(ci, cj, 68);
+        if (alpineZone) {
+          prob = 0.68 * Math.max(0, Math.min(1, (3650 - s.h) / 550));
+          pal = 3;
+          speciesId = r3 < 0.5 ? 15 : 16;
+        } else if (fertility > 0.16) {
+          prob = Math.min(0.72, 0.36 + 0.44 * Math.min(fertility * 1.4, 1));
+          if (latAbs < 0.45 && s.h < 75) {
+            pal = 2;
+            speciesId = r3 < 0.4 ? 10 : r3 < 0.75 ? 12 : 13;
+          } else if (s.canyon > 0.22) {
+            pal = 1;
+            speciesId = r3 < 0.35 ? 5 : r3 < 0.7 ? 6 : 7;
+          } else {
+            pal = 0;
+            speciesId = r3 < 0.25 ? 0 : r3 < 0.7 ? 2 : 3;
+          }
+        } else if (woodlandZone) {
+          prob = 0.24;
+          pal = 4;
+          speciesId = r3 < 0.55 ? 19 : 22;
         } else {
-          pal = 0;
-          speciesId = r3 < 0.25 ? 0 : r3 < 0.7 ? 2 : 3;
+          continue;
         }
-      } else if (woodlandZone) {
-        prob = 0.24;
-        pal = 4;
-        speciesId = r3 < 0.55 ? 19 : 22;
-      } else {
-        continue;
-      }
-      if (r0 > prob) continue;
+        if (r0 > prob) continue;
 
-      // Multi-tree forest grove clump billboard (65-115 m wide, 22-36 m tall) covering the entire horizon!
-      const ly = s.h - d2 / (2 * mR) - 2.5;
-      const height = 22 + r1 * 15;
-      const crownR = 46 + r2 * 38;
-      const yaw = hash2(ci, cj, 66) * Math.PI * 2;
-      const seed = hash2(ci, cj, 67);
-      out.push(lx, ly, lz, height, crownR, yaw, pal + speciesId * 8, seed);
-      total++;
+        // Multi-tree forest grove clump billboard (65-115 m wide, 22-36 m tall) covering the entire horizon!
+        const ly = s.h - d2 / (2 * mR) - 2.5;
+        const height = 22 + r1 * 15;
+        const crownR = 46 + r2 * 38;
+        const yaw = hash2(ci, cj, 66) * Math.PI * 2;
+        const seed = hash2(ci, cj, 67);
+        out.push(lx, ly, lz, height, crownR, yaw, pal + speciesId * 8, seed);
+        total++;
+      }
     }
   }
   return { instances: new Float32Array(out), count: total, origin, east, up, south };
@@ -639,8 +674,10 @@ export class EdmundsForestRenderer {
   private farInstCap = 0;
   private patch: TreePlacement | null = null;
   private patchCam: Vec3 | null = null;
+  private patchSig = "";
   private farPatch: FarTreePlacement | null = null;
   private farPatchCam: Vec3 | null = null;
+  private farPatchSig = "";
   private objShadowReady = false;
   /** Cached 2048² object shadow frustum: rebaked only when camera moves > 45 m, sun turns > 0.23°, or casters/patch change (0 ms steady-state!). */
   private bakedShadow: {
@@ -1026,18 +1063,29 @@ export class EdmundsForestRenderer {
     });
   }
 
-  private ensurePatch(camBodyM: Vec3, mR: number) {
-    // Compare horizontal ground-projected distance so climbing vertically never rebuilds ground trees!
+  private cfgOf(v: EdmundsForestView): Required<EdmundsForestConfig> {
+    const nearDist = Math.max(250, Math.min(1400, v.treeDist ?? DEFAULT_NEAR_DIST));
+    const lodDist = Math.max(60, Math.min(nearDist * 0.85, v.treeLod ?? DEFAULT_LOD_DIST));
+    const farDistM = Math.max(4000, Math.min(28000, (v.farTreeDistKm ?? DEFAULT_FAR_DIST_KM) * 1000));
+    const density = Math.max(0.4, Math.min(1.6, v.treeDensity ?? 1));
+    return { nearDist, lodDist, farDistM, density };
+  }
+
+  private ensurePatch(camBodyM: Vec3, mR: number, cfg: Required<EdmundsForestConfig>) {
+    // Compare horizontal ground-projected distance + settings signature so climbing vertically never rebuilds ground trees,
+    // while dragging any forest slider rebuilds immediately!
+    const sig = `${cfg.nearDist}|${cfg.lodDist}|${cfg.density}`;
     const uNow = unitV(camBodyM);
-    if (this.patch && this.patchCam) {
+    if (this.patch && this.patchCam && this.patchSig === sig) {
       const uPrev = unitV(this.patchCam);
       if (Math.hypot(uNow[0] - uPrev[0], uNow[1] - uPrev[1], uNow[2] - uPrev[2]) * mR < REBUILD_MOVE_M) {
         return;
       }
     }
-    const p = placeEdmundsTrees(camBodyM, mR);
+    const p = placeEdmundsTrees(camBodyM, mR, cfg);
     this.patch = p;
     this.patchCam = [...camBodyM];
+    this.patchSig = sig;
     this.stats.trees = p.total;
     const d = this.device;
     for (let b = 0; b < BUCKETS; b++) {
@@ -1053,18 +1101,20 @@ export class EdmundsForestRenderer {
     }
   }
 
-  private ensureFarPatch(camBodyM: Vec3, mR: number) {
-    // Compare horizontal ground-projected distance so climbing 0 -> 20 km triggers 0 wasted far-forest rebuilds!
+  private ensureFarPatch(camBodyM: Vec3, mR: number, cfg: Required<EdmundsForestConfig>) {
+    // Compare horizontal ground-projected distance + settings signature so climbing 0 -> 20 km triggers 0 wasted rebuilds!
+    const sig = `${cfg.farDistM}|${cfg.density}`;
     const uNow = unitV(camBodyM);
-    if (this.farPatch && this.farPatchCam) {
+    if (this.farPatch && this.farPatchCam && this.farPatchSig === sig) {
       const uPrev = unitV(this.farPatchCam);
       if (Math.hypot(uNow[0] - uPrev[0], uNow[1] - uPrev[1], uNow[2] - uPrev[2]) * mR < FAR_REBUILD_MOVE_M) {
         return;
       }
     }
-    const fp = placeEdmundsFarTrees(camBodyM, mR);
+    const fp = placeEdmundsFarTrees(camBodyM, mR, cfg);
     this.farPatch = fp;
     this.farPatchCam = [...camBodyM];
+    this.farPatchSig = sig;
     this.stats.farTrees = fp.count;
     if (fp.instances.byteLength === 0) return;
     const d = this.device;
@@ -1244,7 +1294,8 @@ export class EdmundsForestRenderer {
     for (let s = 0; s < MODELS; s++) {
       const sp = EDMUNDS_FLORA_SPECIES[s]!;
       const u = new Float32Array(buf, s * 256, 56);
-      u.set([v.tanH * v.aspect, v.tanH, 0.25, PATCH_HALF_M * 1.15], 0);
+      const nearDist = Math.max(250, Math.min(1400, v.treeDist ?? DEFAULT_NEAR_DIST));
+      u.set([v.tanH * v.aspect, v.tanH, 0.25, nearDist * 1.05], 0);
       u.set([hdr.width, hdr.height, v.mPerM, v.pre], 4);
       u.set([...v.sun, v.timeS], 8);
       u.set([...v.sunE, v.wind], 12);
@@ -1274,11 +1325,12 @@ export class EdmundsForestRenderer {
     this.objShadowReady = false;
     if (!this.ready || !g) return;
     const agl = v.aglM ?? 0;
-    // At high altitude (> 950 m AGL), near 3D trees (580 m radius) and the 2048² tree shadow map are out of range:
-    // skip CPU near-patch rebuilds and shadow-map bakes so fast free-camera / ship flight stays silky smooth!
-    this.ensureFarPatch(v.camBodyM, v.mR);
-    if (agl > 950) return;
-    this.ensurePatch(v.camBodyM, v.mR);
+    const cfg = this.cfgOf(v);
+    // Once AGL > nearDist * 1.12, every 3D tree has already 100% dither-faded out (0.74..0.96 * nearDist -> zero pop!):
+    // skip CPU near-patch rebuilds and 2048² shadow-map bakes so fast free-camera / ship flight stays silky smooth!
+    this.ensureFarPatch(v.camBodyM, v.mR, cfg);
+    if (agl > cfg.nearDist * 1.12) return;
+    this.ensurePatch(v.camBodyM, v.mR, cfg);
     const p = this.patch;
     if (!p) return;
 
@@ -1406,11 +1458,12 @@ export class EdmundsForestRenderer {
     const g = this.gpu;
     if (!this.ready || !g) return;
     const agl = v.aglM ?? 0;
-    const drawNear = agl <= 950;
+    const cfg = this.cfgOf(v);
+    const drawNear = agl <= cfg.nearDist * 1.12;
     const drawBirds = agl <= 950;
     const drawParts = agl <= 120;
-    if (drawNear && !this.patch) this.ensurePatch(v.camBodyM, v.mR);
-    if (!this.farPatch) this.ensureFarPatch(v.camBodyM, v.mR);
+    if (drawNear && !this.patch) this.ensurePatch(v.camBodyM, v.mR, cfg);
+    if (!this.farPatch) this.ensureFarPatch(v.camBodyM, v.mR, cfg);
     const p = drawNear ? this.patch : null;
     const fp = this.farPatch;
     if ((!p || p.total === 0) && (!fp || fp.count === 0)) return;
@@ -1440,13 +1493,15 @@ export class EdmundsForestRenderer {
         const fAxU = unitV(v.toCam(fp.up));
         const fAxS = unitV(v.toCam(fp.south));
         const fu = new Float32Array(52);
-        fu.set([v.tanH * v.aspect, v.tanH, 0.25, HORIZ_PATCH_HALF_M * 1.25], 0);
+        fu.set([v.tanH * v.aspect, v.tanH, 0.25, cfg.farDistM * 1.12], 0);
         fu.set([hdr.width, hdr.height, v.mPerM, v.pre], 4);
         fu.set([...v.sun, v.timeS], 8);
         fu.set([...v.sunE, v.wind], 12);
         fu.set([0, 0, 0, scaleK], 16);
         fu.set([1, 1, 1, 0], 20);
         for (let r = 0; r < 3; r++) fu.set([fAxE[r]!, fAxU[r]!, fAxS[r]!, fRel[r]!], 24 + 4 * r);
+        // u.shR.w = nearCut: smooth dither fade-in overlapping near 3D trees when low; 0 when high (zero empty hole under camera!)
+        fu.set([0, 0, 0, drawNear ? cfg.nearDist : 0], 36);
         fu.set([0, 0, 0, v.dayGate], 44);
         fu.set([0, 0, 0, this.objShadowReady ? 1 : 0], 48);
         this.device.queue.writeBuffer(g.farUniform, slot * 256, fu);

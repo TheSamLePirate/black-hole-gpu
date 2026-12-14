@@ -482,7 +482,8 @@ fn vsFar(v: FarVIn) -> FarVOut {
   let R = v.inst1.x;
   let pad = max(H, R) * 1.5;
   let ctr = toCam(v.inst0.xyz + vec3f(0.0, H * 0.5, 0.0), 1.0);
-  if (ctr.z < 370.0 || ctr.z > u.view.w + pad || abs(ctr.x) > ctr.z * u.view.x + pad || abs(ctr.y) > ctr.z * u.view.y + pad) {
+  let nearCut = u.shR.w;
+  if (ctr.z < max(nearCut * 0.62 - pad, 12.0) || ctr.z > u.view.w + pad || abs(ctr.x) > ctr.z * u.view.x + pad || abs(ctr.y) > ctr.z * u.view.y + pad) {
     o.pos = vec4f(2.0, 2.0, 2.0, 1.0);
     return o;
   }
@@ -525,7 +526,8 @@ fn fsFar(in: FarVOut) -> @location(0) vec4f {
 
   if (impAlb.a < 0.34) { discard; }
   let dist = length(in.camP);
-  if (dist < 420.0 || dist > u.view.w * 0.98) { discard; }
+  let nearCut = u.shR.w;
+  if ((nearCut > 1.0 && dist < nearCut * 0.66) || dist > u.view.w * 0.98) { discard; }
 
   let iw = u32(u.img.x);
   let ih = u32(u.img.y);
@@ -563,8 +565,8 @@ fn fsFar(in: FarVOut) -> @location(0) vec4f {
   let bounceAmb = vec3f(0.56, 0.35, 0.16) * 0.14 * (0.45 + 0.55 * clamp(-localN.y, 0.0, 1.0));
   var col = sunC * (albedo * ((nl * 1.28 * crownAO + backLit * vec3f(1.25, 0.96, 0.38)) * shTer + skyAmb + bounceAmb));
   col = applyK2Aerial(col, dist, in.camP, in.localP.y, sunC);
-  let fadeIn = smoothstep(420.0, 540.0, dist);
-  let fadeOut = smoothstep(u.view.w * 0.96, u.view.w * 0.68, dist);
+  let fadeIn = select(1.0, smoothstep(nearCut * 0.68, nearCut * 0.96, dist), nearCut > 1.0);
+  let fadeOut = smoothstep(u.view.w * 0.96, u.view.w * 0.64, dist);
   let fade = fadeIn * fadeOut;
   if (fade < 0.99 && ign(in.pos.xy + vec2f(17.0, 31.0)) > fade) { discard; }
   return vec4f(col * u.img.w, 1.0);

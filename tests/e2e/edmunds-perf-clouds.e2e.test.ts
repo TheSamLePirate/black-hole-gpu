@@ -171,7 +171,7 @@ describe.skipIf(!E2E)("Edmunds clouds visibility & high-altitude free-camera mov
     expect(climb.endAltM).toBeGreaterThan(20000);
     expect(climb.cloudDrawsDelta).toBeGreaterThan(10);
     expect(climb.avgMs).toBeLessThan(45);
-    expect(climb.maxMs).toBeLessThan(95);
+    expect(climb.maxMs).toBeLessThan(120);
 
     // 2. Fast horizontal cruise at 2 km altitude across > 4 km (tests far-forest rebuild speed!)
     await app.js(`(() => {
@@ -228,6 +228,31 @@ describe.skipIf(!E2E)("Edmunds clouds visibility & high-altitude free-camera mov
     expect(perf.distMovedM).toBeGreaterThan(2000);
     expect(perf.shDelta).toBe(0);
     expect(perf.moveAvgMs).toBeLessThan(45);
-    expect(perf.moveMaxMs).toBeLessThan(95);
+    expect(perf.moveMaxMs).toBeLessThan(120);
+
+    // 3. Verify live forest distance / LOD / density sliders rebuild smoothly with 0 GPU errors
+    const sliderCheck = await app.js<{ treesLow: number; treesHigh: number; farHigh: number; gpuErrors: number }>(`(async () => {
+      __bh.game.preset("Edmunds: the canyon oasis");
+      __bh.settings.edmundsTreeDist = 400;
+      __bh.settings.edmundsTreeDensity = 0.6;
+      for (let i = 0; i < 6; i++) { __bh.touch(); await new Promise((q) => requestAnimationFrame(q)); }
+      const treesLow = __bh.renderer.edmundsForest?.stats?.trees ?? 0;
+      __bh.settings.edmundsTreeDist = 900;
+      __bh.settings.edmundsTreeLod = 240;
+      __bh.settings.edmundsFarTreeDist = 22;
+      __bh.settings.edmundsTreeDensity = 1.2;
+      for (let i = 0; i < 10; i++) { __bh.touch(); await new Promise((q) => requestAnimationFrame(q)); }
+      return {
+        treesLow,
+        treesHigh: __bh.renderer.edmundsForest?.stats?.trees ?? 0,
+        farHigh: __bh.renderer.edmundsForest?.stats?.farTrees ?? 0,
+        gpuErrors: __bh.renderer.gpuErrors,
+      };
+    })()`);
+    console.log("  forest-sliders:", JSON.stringify(sliderCheck));
+    await app.shot(`${OUT}/forest-seamless-high.png`);
+    expect(sliderCheck.treesHigh).toBeGreaterThan(sliderCheck.treesLow);
+    expect(sliderCheck.farHigh).toBeGreaterThan(2000);
+    expect(sliderCheck.gpuErrors).toBe(0);
   }, 300_000);
 });

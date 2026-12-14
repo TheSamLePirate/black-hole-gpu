@@ -18569,3 +18569,15 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
 - **Preuves mesurées** (M1 Max WebGPU, `20261214-164824-MacBook-Pro-de-olivier`) :
   - Montée 288 m → 20 999 m : **12,2 ms moy (~82 fps)**, max **91,8 ms** (`0–1 km` 13,0 ms, `1–5 km` 9,9 ms, `5–12 km` 14,6 ms, `12–20 km` 11,7 ms), `cloudDrawsDelta = 44`, 0 erreur GPU.
   - Croisière rapide à 2 km (4 851 m parcourus) : **12,1 ms moy (~82 fps)**, max **85,8 ms** (contre **252,5 ms** avant), `shDelta = 0`, 0 erreur GPU.
+
+
+### 2026-12-14 17:00 UTC — Edmunds : réglages distance/LOD/densité des forêts & transitions 3D ↔ impostors fondues sans pop (`feat/edmunds-flora-aaa`)
+
+- **Contribution à la destination** : contrôle joueur & TARS sur la distance/LOD/densité des forêts d'Edmunds et élimination des transitions brutales (pas d'arbres → peu d'arbres → beaucoup d'arbres).
+- **Réalisé** (branche `feat/edmunds-flora-aaa`) :
+  - [src/settings.ts](src/settings.ts), [src/ui/schema.ts](src/ui/schema.ts), [src/ui/settings/menu.ts](src/ui/settings/menu.ts) : ajout de 4 réglages en direct dans **Paramètres → Graphismes → Forêts d'Edmunds** (et Labo / TARS / `__bh.settings`) : `edmundsTreeDist` (250–1 400 m, défaut 720 m), `edmundsTreeLod` (60–400 m, défaut 180 m), `edmundsFarTreeDist` (4–28 km, défaut 18 km), `edmundsTreeDensity` (0,4–1,6×, défaut 1,0×).
+  - [src/edmunds-forest.ts](src/edmunds-forest.ts), [src/shaders/edmunds-forest.wgsl](src/shaders/edmunds-forest.wgsl) & [src/renderer.ts](src/renderer.ts) :
+    - Fondu dithered croisé synchronisé (`0,74 → 0,96 × edmundsTreeDist` pour la sortie 3D, `0,68 → 0,96 × edmundsTreeDist` pour l'entrée impostors `u.shR.w`) ; au-delà de `1,12 × edmundsTreeDist` AGL, `nearCut = 0` pour couvrir jusqu'à `0 m` sous la caméra sans trou vide ni pop.
+    - Pré-filtrage rapide `edmundsMacro` avant `edmundsSample` sur les impostors lointains + couronnes élargies (`20–30 m`) et plafond 3D porté à `12 000` instances.
+- **Preuves mesurées** (M1 Max WebGPU, `edmunds-perf-clouds.e2e.test.ts`, `20261214-165904-MacBook-Pro-de-olivier`) :
+  - `check-wgsl` **101/101**, E2E **2/2 PASS (17 assertions, 0 erreur GPU)** : montée surface → 21,1 km à **13,4 ms moy (~75 fps)** / max **92,3 ms**, croisière 2 km (4 849 m) à **12,0 ms moy (~83 fps)** / max **82,7 ms**, sliders en direct `1 427 → 12 000` arbres 3D + `12 000` impostors.
