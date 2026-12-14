@@ -1,8 +1,8 @@
-// Lot 6 + AAA Shadows & Shading:
-// 1) Unified 2048x2048 Edmunds sun shadow map (vsSun/fsSun for 3D trees with leafMask cutout + vsMeshSun for Brand's Camp & props)
+// Lot 6 + AAA Botanical PBR K2 Flora (24 ProcThreeTree species x 2 LODs + 32-layer PBR Texture2DArray):
+// 1) Unified 2048x2048 Edmunds sun shadow map (vsSun/fsSun with real botanical leaf alpha cutout + vsMeshSun for Brand's Camp & props)
 // 2) Fullscreen sceneDepth ground-shadow projection (vsGroundSh/fsGroundSh) draping crisp PCF shadows over every hill, dune & canyon
-// 3) AAA volumetric 3D K2 forests (vs/fs) with crown-sphere normal blending, 4-tap PCF self-shadowing, terrain relief shadow reception,
-//    subsurface backlit foliage translucency & glossy leaf cuticle sheen
+// 3) AAA volumetric 3D K2 flora (vs/fs) with PBR bark & leaf albedo/alpha/normal/roughness arrays, voxelized canopy AO,
+//    per-vertex wind flex & leaf flutter, 5-tap PCF self-shadowing, terrain relief shadows, backlit translucency & cuticle sheen
 // 4) Horizon-to-horizon forest billboards (vsFar/fsFar: 430 m -> 18 km, up to 22 000) with mountain relief shadows & atmospheric haze.
 // Zero inlining into trace.wgsl -> zero impact on D3D12 kernel budgets.
 
@@ -11,8 +11,8 @@ struct U {
   img: vec4f,     // fullWidth, fullHeight, mPerM (sceneDepth -> metres), pre-exposure
   sun: vec4f,     // towards K2 star (camera frame), w = timeS [s] (wind sway clock)
   sunE: vec4f,    // K2 irradiance (rgb, tracer units), w = windSpeed [m/s]
-  lo: vec4f,      // tree asset quantisation box lo (xyz), w = shownScale (taau / hdr)
-  ext: vec4f,     // tree asset quantisation box ext (xyz), w = modelKind (1..6 for leafMask)
+  lo: vec4f,      // flora asset quantisation box lo (xyz), w = shownScale (taau / hdr)
+  ext: vec4f,     // flora asset quantisation box ext (xyz), w = unused
   row0: vec4f,    // local frame [east, up, south] -> camera affine row 0 (xyz + tx)
   row1: vec4f,    // row 1 (xyz + ty)
   row2: vec4f,    // row 2 (xyz + tz)
@@ -20,6 +20,7 @@ struct U {
   shU: vec4f,     // shadow map up axis (local frame), w = shDepthM [m]
   shL: vec4f,     // shadow map light dir (local frame), w = dayGate (0..1)
   shC: vec4f,     // snapped shadow center (local frame), w = objShadowOn (0 or 1)
+  mat: vec4f,     // x = barkLayer (0..7), y = leafLayer (8..31), z = alphaCutoff, w = k2TintMix
 };
 
 // Terrain relief shadow map projection (from bodyRaster drawSun -> terrainRaster.sunDepth)
@@ -40,11 +41,14 @@ struct TerShU {
 @group(1) @binding(1) var shadowSamp: sampler_comparison;
 @group(1) @binding(2) var terShadowTex: texture_depth_2d;
 @group(1) @binding(3) var<uniform> tsh: TerShU;
+@group(1) @binding(4) var floraAlbTex: texture_2d_array<f32>;
+@group(1) @binding(5) var floraNormTex: texture_2d_array<f32>;
+@group(1) @binding(6) var floraSamp: sampler;
 
 struct VIn {
-  @location(0) posQ: vec4f,    // unorm16x4 within [lo, lo + ext] (canonical Z-up, height 1)
+  @location(0) posQ: vec4f,    // unorm16x4: xyz in [lo, lo + ext] (canonical Z-up, height 1), w = wind flex weight [0, 1]
   @location(1) nrmOct: vec2f,  // snorm16x2 octahedral normal
-  @location(2) attr: vec4f,    // unorm8x4: u, v, material (0 bark / 1 leaf), crown shade
+  @location(2) attr: vec4f,    // unorm8x4: u, v, material (0 bark / 1 leaf), voxelized canopy AO shade
   // Per-instance (stepMode: instance)
   @location(3) inst0: vec4f,   // footPos (local East, Up, South [m]), height [m]
   @location(4) inst1: vec4f,   // sx [m], yaw [rad], paletteIdx (0..4), seed (0..1)
@@ -55,13 +59,11 @@ struct VOut {
   @location(0) camP: vec3f,
   @location(1) camN: vec3f,
   @location(2) uv: vec2f,
-  @location(3) matShade: vec2f,     // x = material (0 bark, 1 leaf), y = crown shade
+  @location(3) matShade: vec2f,               // x = material (0 bark, 1 leaf), y = voxelized canopy AO
   @location(4) @interpolate(flat) pal: vec2f, // x = paletteIdx, y = seed
-  @location(5) localP: vec3f,       // world-local [East, Up, South] for exact shadow-map lookup
-  @location(6) crownN: vec3f,       // volumetric 3D canopy sphere normal (camera frame)
+  @location(5) localP: vec3f,                 // world-local [East, Up, South] for exact shadow-map lookup
+  @location(6) crownN: vec3f,                 // volumetric 3D canopy sphere normal (camera frame)
 };
-
-const PI = 3.14159265;
 
 fn octDecode(o: vec2f) -> vec3f {
   var v = vec3f(o.x, o.y, 1.0 - abs(o.x) - abs(o.y));
@@ -85,24 +87,28 @@ fn camToLocal(camP: vec3f) -> vec3f {
   );
 }
 
-// Shared alpha-cutout leaf card mask (matching src/vegetation/tree-leaf.ts)
-fn leafMask(uv: vec2f, kind: f32) -> bool {
-  let c = uv * 2.0 - 1.0;
-  if (kind == 2.0 || kind == 4.0) {
-    let blades = abs(fract(c.y * 3.5 + 0.5 * c.x * c.x) - 0.5);
-    return blades < 0.32 * (1.0 - c.x * c.x) && abs(c.x) < 0.98;
+fn srgbToLinear(c: vec3f) -> vec3f {
+  return pow(max(c, vec3f(0.0)), vec3f(2.2));
+}
+
+fn decodeUv(uv: vec2f, isLeaf: bool) -> vec2f {
+  if (isLeaf) {
+    return clamp(uv, vec2f(0.004), vec2f(0.996));
   }
-  var hit = false;
-  for (var i = 0; i < 5; i++) {
-    let a = f32(i) * 1.2566 + 0.3;
-    let ctr = vec2f(cos(a), sin(a)) * 0.42;
-    let dd = c - ctr;
-    let ax = vec2f(cos(a), sin(a));
-    let along = dot(dd, ax);
-    let across = dot(dd, vec2f(-ax.y, ax.x));
-    if ((along * along) / 0.2 + (across * across) / 0.07 < 1.0) { hit = true; }
+  return vec2f(uv.x * 16.0 - 4.0, uv.y * 32.0 - 4.0);
+}
+
+fn k2BiomeLeafTint(pIdx: u32, seed: f32) -> vec3f {
+  if (pIdx == 0u) {
+    return mix(vec3f(0.07, 0.22, 0.05), vec3f(0.26, 0.30, 0.07), seed);
+  } else if (pIdx == 1u) {
+    return mix(vec3f(0.14, 0.23, 0.06), vec3f(0.38, 0.23, 0.07), seed);
+  } else if (pIdx == 2u) {
+    return mix(vec3f(0.06, 0.25, 0.08), vec3f(0.19, 0.32, 0.10), seed);
+  } else if (pIdx == 3u) {
+    return mix(vec3f(0.04, 0.14, 0.07), vec3f(0.10, 0.21, 0.09), seed);
   }
-  return hit || dot(c, c) < 0.12;
+  return mix(vec3f(0.16, 0.22, 0.07), vec3f(0.32, 0.26, 0.10), seed);
 }
 
 // Project localP into the 2048x2048 unified Edmunds object shadow map (trees + camp + arches + props)
@@ -130,7 +136,6 @@ fn sampleObjShadow(localP: vec3f, biasM: f32) -> f32 {
 // Project localP into Edmunds' 2048x2048 directional terrain relief shadow map (mountains & hills casting shadows on forests!)
 fn sampleTerrainShadow(localP: vec3f, biasM: f32) -> f32 {
   if (tsh.o0.w < 0.5) { return 1.0; }
-  // Offset from camera on Edmunds' body-fixed axes [m]
   let relBody = tsh.o0.xyz + tsh.axE.xyz * localP.x + tsh.axU.xyz * localP.y + tsh.axS.xyz * localP.z + tsh.l.xyz * biasM;
   let H = max(tsh.r.w, 1.0);
   let D = max(tsh.l.w, 1.0);
@@ -139,7 +144,6 @@ fn sampleTerrainShadow(localP: vec3f, biasM: f32) -> f32 {
   let uz = 0.5 - dot(relBody, tsh.l.xyz) / (2.0 * D);
   if (abs(ux) >= 0.98 || abs(uy) >= 0.98 || uz <= 0.001 || uz >= 0.999) { return 1.0; }
   let uv = vec2f((ux * 0.5 + 0.5) * 0.5, 0.5 - uy * 0.5);
-  // Single hardware 2x2 bilinear comparison tap (5x less bandwidth than manual 5-tap, naturally smooth over terrain relief)
   let vis = textureSampleCompareLevel(terShadowTex, shadowSamp, uv, uz);
   let edge = smoothstep(0.98, 0.88, max(abs(ux), abs(uy)));
   return mix(1.0, vis, edge);
@@ -149,20 +153,26 @@ fn sampleTerrainShadow(localP: vec3f, biasM: f32) -> f32 {
 fn treeLocalPos(v: VIn) -> vec3f {
   let raw = u.lo.xyz + u.ext.xyz * v.posQ.xyz;
   let H = v.inst0.w;
-  let R = v.inst1.x;
+  let sx = v.inst1.x;
   let cy = cos(v.inst1.y);
   let sy = sin(v.inst1.y);
-  let isLeaf = v.attr.z > 0.5;
-  let sxEff = select(min(R, H * 0.72), R, isLeaf);
-  let lx = (raw.x * cy - raw.y * sy) * sxEff;
-  let lz = (raw.x * sy + raw.y * cy) * sxEff;
+  let lx = (raw.x * cy - raw.y * sy) * sx;
+  let lz = (raw.x * sy + raw.y * cy) * sx;
   let ly = raw.z * H;
-  let windA = clamp(u.sunE.w / 10.0, 0.2, 2.0) * 0.22 * raw.z * raw.z;
-  let ph = u.sun.w * (1.4 + 0.5 * v.inst1.w) + v.inst0.x * 0.08 + v.inst0.z * 0.06;
-  return vec3f(v.inst0.x + lx + sin(ph) * windA, v.inst0.y + ly, v.inst0.z + lz + cos(ph * 0.77 + 1.3) * windA * 0.65);
+  // Macro trunk sway + high-frequency per-vertex leaf flutter driven by ProcThreeTree wind weight (posQ.w)
+  let windS = clamp(u.sunE.w / 10.0, 0.2, 2.0);
+  let swayA = windS * 0.18 * raw.z * raw.z * (0.4 + 0.6 * v.posQ.w);
+  let ph = u.sun.w * (1.35 + 0.45 * v.inst1.w) + v.inst0.x * 0.08 + v.inst0.z * 0.06;
+  let isLeaf = v.attr.z > 0.5;
+  let flutter = select(0.0, sin(u.sun.w * 5.2 + raw.x * 11.0 + raw.y * 9.0 + v.inst1.w * 6.28) * 0.045 * windS * v.posQ.w, isLeaf);
+  return vec3f(
+    v.inst0.x + lx + sin(ph) * swayA + flutter,
+    v.inst0.y + ly + flutter * 0.35,
+    v.inst0.z + lz + cos(ph * 0.77 + 1.3) * swayA * 0.65 - flutter * 0.6,
+  );
 }
 
-// ---- Pass 1A: 3D Trees -> 2048x2048 Unified Sun Shadow Map (with exact leafMask alpha-cutout!) ----
+// ---- Pass 1A: 3D Trees -> 2048x2048 Unified Sun Shadow Map (real botanical leaf alpha cutout!) ----
 struct SunVOut {
   @builtin(position) pos: vec4f,
   @location(0) uv: vec2f,
@@ -187,11 +197,11 @@ fn vsSun(v: VIn) -> SunVOut {
 
 @fragment
 fn fsSun(in: SunVOut) {
-  if (in.isLeaf > 0.5 && !leafMask(in.uv, u.ext.w)) { discard; }
+  let a = textureSample(floraAlbTex, floraSamp, clamp(in.uv, vec2f(0.004), vec2f(0.996)), i32(u.mat.y + 0.5)).a;
+  if (in.isLeaf > 0.5 && a < u.mat.z) { discard; }
 }
 
 // ---- Pass 1B: Static 3D Meshes (Brand's Camp, Arches, Basalt, Wolf's Lander, Stations, Rovers) -> Same Shadow Map ----
-// Uses u.row0..row2 as affine transform from mesh-local [East, Up, South] into forest-local [East, Up, South]!
 @vertex
 fn vsMeshSun(@location(0) mPos: vec3f) -> @builtin(position) vec4f {
   let lp = toCam(mPos, 1.0);
@@ -230,7 +240,6 @@ fn fsGroundSh(in: GroundShOut) -> @location(0) vec4f {
   let sd = sceneDepth[idx] * u.img.z;
   let maxDist = u.shR.w * 1.15;
   if (sd <= 0.2 || sd > maxDist) { discard; }
-  // Reconstruct exact camera-space terrain point from ray direction & exact distance sd
   let rayCam = normalize(vec3f(in.ndc.x * u.view.x, in.ndc.y * u.view.y, 1.0));
   let camP = rayCam * sd;
   let localP = camToLocal(camP);
@@ -238,17 +247,15 @@ fn fsGroundSh(in: GroundShOut) -> @location(0) vec4f {
   if (vis >= 0.995) { discard; }
   let terVis = sampleTerrainShadow(localP, 2.5);
   let fade = smoothstep(maxDist, maxDist * 0.72, sd);
-  // Darken sunlit ground cleanly (~68% depth); inside mountain shadows leave only subtle 18% contact AO (zero double-darkening!)
   let shDepth = mix(0.18, 0.68, terVis);
   let alpha = clamp((1.0 - vis) * shDepth * u.shL.w * fade, 0.0, 0.72);
   return vec4f(0.0, 0.0, 0.0, alpha);
 }
 
-// ---- Pass 3: AAA Volumetric 3D K2 Trees (0 -> 580 m) ----
+// ---- Pass 3: AAA PBR Botanical 3D K2 Flora (0 -> 580 m, Dual-LOD) ----
 @vertex
 fn vs(v: VIn) -> VOut {
   var o: VOut;
-  // Fast view-frustum cull per tree instance (~75% of 6 500 trees behind/outside camera skipped before trig & raster!)
   let H = v.inst0.w;
   let pad = max(H, v.inst1.x) * 1.45;
   let ctr = toCam(v.inst0.xyz + vec3f(0.0, H * 0.5, 0.0), 1.0);
@@ -264,8 +271,8 @@ fn vs(v: VIn) -> VOut {
   let nx = nRaw.x * cy - nRaw.y * sy;
   let nz = nRaw.x * sy + nRaw.y * cy;
   let localN = normalize(vec3f(nx, nRaw.z, nz));
-  // Volumetric 3D crown sphere normal pointing outward from canopy center (eliminates flat leaf-card look!)
-  let cDirRaw = normalize(vec3f(raw.x * 2.2, (raw.z - 0.52) * 1.4, raw.y * 2.2) + vec3f(0.0, 0.15, 0.0));
+  // Volumetric 3D crown sphere normal pointing outward from canopy center
+  let cDirRaw = normalize(vec3f(raw.x * 2.0, (raw.z - 0.52) * 1.4, raw.y * 2.0) + vec3f(0.0, 0.15, 0.0));
   let cx = cDirRaw.x * cy - cDirRaw.z * sy;
   let cz = cDirRaw.x * sy + cDirRaw.z * cy;
   let localCrownN = normalize(vec3f(cx, cDirRaw.y, cz));
@@ -287,7 +294,12 @@ fn vs(v: VIn) -> VOut {
 @fragment
 fn fs(in: VOut) -> @location(0) vec4f {
   let isLeaf = in.matShade.x > 0.5;
-  if (isLeaf && !leafMask(in.uv, u.ext.w)) { discard; }
+  let uv = decodeUv(in.uv, isLeaf);
+  let layer = i32(select(u.mat.x, u.mat.y, isLeaf) + 0.5);
+  let albSample = textureSample(floraAlbTex, floraSamp, uv, layer);
+  let nrSample = textureSample(floraNormTex, floraSamp, uv, layer);
+  if (isLeaf && albSample.a < u.mat.z) { discard; }
+
   let dist = length(in.camP);
   if (dist > u.view.w * 0.98) { discard; }
   // Exact terrain occlusion via sceneDepth
@@ -299,16 +311,28 @@ fn fs(in: VOut) -> @location(0) vec4f {
   let sd = sceneDepth[idx] * u.img.z;
   if (sd > 0.0 && sd < dist * 0.998) { discard; }
 
+  let rough = clamp(nrSample.b, 0.18, 0.96);
+  let texAO = mix(0.62, 1.0, nrSample.a);
+
   let V = -in.camP / max(dist, 1e-4);
   var cardN = normalize(in.camN);
   if (dot(cardN, V) < 0.0) { cardN = -cardN; }
+  // Perturb normal with PBR normal map (bark crevices & leaf veins) using an orthonormal frame around cardN
+  let refUp = select(vec3f(0.0, 1.0, 0.0), vec3f(1.0, 0.0, 0.0), abs(cardN.y) > 0.92);
+  let T = normalize(cross(refUp, cardN));
+  let B = cross(cardN, T);
+  let nXY = (nrSample.rg * 2.0 - 1.0) * select(0.95, 0.48, isLeaf);
+  let pertN = normalize(cardN + T * nXY.x + B * nXY.y);
   let sphN = normalize(in.crownN);
-  // Blend card normal with volumetric 3D canopy sphere normal for sculptural sunlit crowns & shaded undersides
-  let N = select(cardN, normalize(mix(cardN, sphN, 0.62)), isLeaf);
+  // Blend perturbed leaf normal with volumetric canopy sphere normal for sculptural sunlit crowns
+  let N = select(pertN, normalize(mix(pertN, sphN, 0.52)), isLeaf);
   let L = normalize(u.sun.xyz);
   let H = normalize(L + V);
-  let crownAO = mix(0.56, 1.08, in.matShade.y);
-  let ambAO = mix(0.64, 1.05, in.matShade.y);
+
+  // Combine ProcThreeTree voxelized canopy AO (in.matShade.y) with PBR texture AO
+  let voxAO = clamp(in.matShade.y, 0.22, 1.0);
+  let crownAO = mix(0.42, 1.10, voxAO) * texAO;
+  let ambAO = mix(0.55, 1.05, voxAO) * texAO;
   let seed = in.pal.y;
 
   // Real 3D shadow reception: tree-on-tree + arch/camp-on-tree (objShadow) AND mountain/hill-on-tree (terrainShadow)!
@@ -316,37 +340,35 @@ fn fs(in: VOut) -> @location(0) vec4f {
   let shTer = sampleTerrainShadow(in.localP, 2.5);
   let sunVis = shObj * shTer;
 
+  let baseLin = srgbToLinear(albSample.rgb);
   var albedo: vec3f;
   if (!isLeaf) {
-    albedo = mix(vec3f(0.16, 0.11, 0.07), vec3f(0.26, 0.17, 0.10), seed) * (0.65 + 0.35 * ambAO);
+    // Authentic botanical bark with subtle per-tree warmth variation
+    let barkVar = mix(vec3f(0.86, 0.84, 0.82), vec3f(1.12, 1.06, 0.98), seed);
+    albedo = baseLin * barkVar;
   } else {
+    // Harmonize botanical leaf albedo with Edmunds' K2 biome palette while preserving natural veins & species identity
     let pIdx = u32(in.pal.x + 0.5);
-    if (pIdx == 0u) {
-      albedo = mix(vec3f(0.07, 0.21, 0.05), vec3f(0.25, 0.29, 0.07), seed);
-    } else if (pIdx == 1u) {
-      albedo = mix(vec3f(0.13, 0.23, 0.06), vec3f(0.37, 0.23, 0.07), seed);
-    } else if (pIdx == 2u) {
-      albedo = mix(vec3f(0.06, 0.24, 0.08), vec3f(0.18, 0.31, 0.09), seed);
-    } else if (pIdx == 3u) {
-      albedo = mix(vec3f(0.04, 0.13, 0.07), vec3f(0.09, 0.20, 0.09), seed);
-    } else {
-      albedo = mix(vec3f(0.15, 0.21, 0.07), vec3f(0.31, 0.26, 0.10), seed);
-    }
+    let k2Col = k2BiomeLeafTint(pIdx, seed);
+    let lum = max(dot(baseLin, vec3f(0.2126, 0.7152, 0.0722)), 0.04);
+    let tinted = k2Col * clamp(lum * 3.8, 0.55, 1.45);
+    albedo = mix(baseLin * mix(0.88, 1.15, seed), tinted, u.mat.w);
   }
 
-  // Wrapped foliage diffuse + warm backlit leaf subsurface translucency + subtle sunlit leaf cuticle sheen
+  // Wrapped foliage diffuse + warm backlit leaf subsurface translucency + roughness-driven cuticle specular
   let nlRaw = dot(N, L);
   let nl = select(max(nlRaw, 0.0), max((nlRaw + 0.28) / 1.28, 0.0), isLeaf);
-  let backLit = select(0.0, pow(max(dot(-V, L), 0.0), 2.5) * 0.62 * (0.35 + 0.65 * in.matShade.y) * shTer, isLeaf);
-  let spec = select(0.0, pow(max(dot(N, H), 0.0), 18.0) * 0.16 * max(nlRaw, 0.0), isLeaf);
+  let backLit = select(0.0, pow(max(dot(-V, L), 0.0), 2.5) * 0.62 * (0.35 + 0.65 * voxAO) * shTer, isLeaf);
+  let specPow = mix(42.0, 8.0, rough);
+  let specStr = select(0.05, 0.22, isLeaf) * (1.0 - rough * 0.7);
+  let spec = pow(max(dot(N, H), 0.0), specPow) * specStr * max(nlRaw, 0.0);
   let sunC = u.sunE.rgb;
-  // Crisp AAA sun-to-sky contrast without black underside voids: cool Rayleigh-blue sky + warm desert bounce + canopy translucency!
   let skyUp = 0.35 + 0.65 * clamp(sphN.y * 0.5 + 0.5, 0.0, 1.0);
-  let skyAmb = vec3f(0.18, 0.36, 0.74) * 0.15 * ambAO * skyUp;
+  let skyAmb = vec3f(0.18, 0.36, 0.74) * 0.16 * ambAO * skyUp;
   let bounceAmb = vec3f(0.56, 0.35, 0.16) * 0.14 * (0.45 + 0.55 * clamp(-sphN.y, 0.0, 1.0));
   let canopyTrans = select(vec3f(0.0), vec3f(0.18, 0.28, 0.08) * 0.14 * shTer * (1.0 - sunVis), isLeaf);
-  let direct = (albedo * (nl * 1.30 * crownAO + backLit * vec3f(1.25, 0.96, 0.38)) + vec3f(spec) * vec3f(1.0, 0.94, 0.78)) * sunVis;
-  var col = sunC * (direct + albedo * (skyAmb + bounceAmb + canopyTrans));
+  let direct = (albedo * (nl * 1.32 * crownAO + backLit * vec3f(1.25, 0.96, 0.38)) + vec3f(spec) * vec3f(1.0, 0.94, 0.78)) * sunVis;
+  let col = sunC * (direct + albedo * (skyAmb + bounceAmb + canopyTrans));
   let fade = smoothstep(u.view.w * 0.96, u.view.w * 0.70, dist);
   return vec4f(col * u.img.w * fade, fade);
 }
@@ -373,7 +395,6 @@ fn vsFar(v: FarVIn) -> FarVOut {
   var o: FarVOut;
   let H = v.inst0.w;
   let R = v.inst1.x;
-  // Fast view-frustum cull for up to 22 000 horizon billboards (~75% rejected before trig & triangle setup!)
   let pad = max(H, R) * 1.5;
   let ctr = toCam(v.inst0.xyz + vec3f(0.0, H * 0.5, 0.0), 1.0);
   if (ctr.z < 370.0 || ctr.z > u.view.w + pad || abs(ctr.x) > ctr.z * u.view.x + pad || abs(ctr.y) > ctr.z * u.view.y + pad) {
@@ -424,28 +445,18 @@ fn fsFar(in: FarVOut) -> @location(0) vec4f {
   let upC = normalize(in.camUp);
   let rightC = normalize(cross(upC, V) + vec3f(1e-5, 0.0, 0.0));
   let L = normalize(u.sun.xyz);
-  // Camera-space volumetric dome normal so far forest lighting & contrast match near 3D trees seamlessly
   let N = normalize(rightC * (c.x * 0.65) + upC * (0.32 + 0.68 * domeY) + V * 0.42);
   let nl = max((dot(N, L) + 0.24) / 1.24, 0.0);
-  // Receive real mountain & hill shadows across 430 m -> 15 km!
   let shTer = sampleTerrainShadow(in.localP, 4.0);
 
   var albedo: vec3f;
   if (inTrunk) {
     albedo = vec3f(0.16, 0.11, 0.07) * 0.72;
   } else {
-    let pIdx = u32(in.pal.x + 0.5);
-    if (pIdx == 0u) {
-      albedo = mix(vec3f(0.07, 0.21, 0.05), vec3f(0.25, 0.29, 0.07), seed);
-    } else if (pIdx == 1u) {
-      albedo = mix(vec3f(0.13, 0.23, 0.06), vec3f(0.37, 0.23, 0.07), seed);
-    } else if (pIdx == 2u) {
-      albedo = mix(vec3f(0.06, 0.24, 0.08), vec3f(0.18, 0.31, 0.09), seed);
-    } else if (pIdx == 3u) {
-      albedo = mix(vec3f(0.04, 0.13, 0.07), vec3f(0.09, 0.20, 0.09), seed);
-    } else {
-      albedo = mix(vec3f(0.15, 0.21, 0.07), vec3f(0.31, 0.26, 0.10), seed);
-    }
+    // Match mean luminance & natural botanical saturation of the near 24-species PBR flora for a seamless 430 m hand-off
+    let rawFar = k2BiomeLeafTint(u32(in.pal.x + 0.5), seed);
+    let farLum = dot(rawFar, vec3f(0.2126, 0.7152, 0.0722));
+    albedo = mix(vec3f(farLum), rawFar, 0.76) * 0.72;
   }
   let sunC = u.sunE.rgb;
   let skyAmb = vec3f(0.18, 0.36, 0.74) * 0.14 * mix(0.60, 1.05, domeY);

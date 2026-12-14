@@ -1,15 +1,23 @@
-// Lot 6: Procedural 3D K2 trees & forests on Edmunds (src/shaders/edmunds-forest.wgsl).
-// Reuses the engine's 12 real 3D tree models (assets/trees/trees.bin via loadTreeAssets) placed deterministically
-// across Edmunds' oases, canyon rivers, coastal coves, semi-arid savannas, and alpine foothills.
-// Lazily loaded & allocated ONLY when approaching Edmunds (< 12 km); zero GPU cost elsewhere.
+// Lot 6 + AAA Botanical PBR K2 Flora (src/shaders/edmunds-forest.wgsl):
+// 24 curated ProcThreeTree species × 2 LODs (Hero LOD 0 < 135 m, Mid LOD 1 135–580 m) + 32-layer PBR Texture2DArray
+// (8 distinct barks + 24 species-specific leaves with Castaño alpha-coverage mipmaps), placed deterministically
+// across Edmunds' 5 vegetated biomes (oases, canyon rivers, coastal coves, alpine valleys, semi-arid savannas).
+// Lazily loaded & allocated ONLY when approaching Edmunds (< 20 km); zero GPU cost elsewhere.
 import { BRANDS_CAMP_Q } from "./camp";
 import { WOLF_SITE_Q } from "./edmunds-props";
 import { MESH_STRIDE } from "./meshbox";
 import type { Vec3 } from "./physics";
 import { edmundsMacro, edmundsSample } from "./terrain";
-import { loadTreeAssets, type LoadedTreeAssets } from "./vegetation/tree-asset-load";
-import { TREE_VERTEX_BYTES } from "./vegetation/tree-assets";
-import { TREE_ASPECTS, TREE_MODEL_KINDS } from "./vegetation/tree-model";
+import {
+  buildMipChain,
+  EDMUNDS_FLORA_BARK_LAYERS,
+  EDMUNDS_FLORA_COUNT,
+  EDMUNDS_FLORA_SPECIES,
+  EDMUNDS_FLORA_VERTEX_BYTES,
+  loadEdmundsFlora,
+  type LoadedEdmundsFlora,
+  type PackedFloraModel,
+} from "./vegetation/edmunds-flora";
 
 export const EDMUNDS_FOREST_PREPARE_KM = 20;
 export const EDMUNDS_FOREST_DRAW_KM = 12;
@@ -18,6 +26,7 @@ export const EDMUNDS_FOREST_CAP = 6500;
 /** Max instanced far + horizon canopy billboards stretching from 430 m all the way to 18 km! */
 export const EDMUNDS_FAR_FOREST_CAP = 22000;
 const PATCH_HALF_M = 580;
+const HERO_LOD_M = 135;
 const CELL_M = 11;
 const REBUILD_MOVE_M = 140;
 const FAR_PATCH_HALF_M = 3600;
@@ -25,12 +34,13 @@ const FAR_CELL_M = 32;
 const HORIZ_PATCH_HALF_M = 18000;
 const HORIZ_CELL_M = 160;
 const FAR_REBUILD_MOVE_M = 750;
-const MODELS = 12;
+const MODELS = EDMUNDS_FLORA_COUNT; // 24 curated botanical species
+const BUCKETS = MODELS * 2; // 48 buckets: speciesId * 2 + lod (0 = hero < 135 m, 1 = mid 135..580 m)
 const OBJ_SHADOW_SIZE = 2048;
 const OBJ_SHADOW_HALF_M = 360;
 const OBJ_SHADOW_DEPTH_M = 650;
 const MAX_CASTERS = 4;
-const U_BYTES = 208; // 13 * vec4f
+const U_BYTES = 224; // 14 * vec4f (fits inside 256 B uniform alignment)
 const TSH_BYTES = 112; // 7 * vec4f
 
 export interface EdmundsShadowCaster {
@@ -76,7 +86,7 @@ export interface EdmundsForestView {
 }
 
 export interface TreePlacement {
-  /** Per-model instance arrays (model 0..11), each instance = 8 floats (inst0, inst1). */
+  /** Per-(species, lod) instance arrays (48 buckets = 24 species × 2 LODs), each instance = 8 floats (inst0, inst1). */
   byModel: Float32Array<ArrayBuffer>[];
   counts: number[];
   total: number;
@@ -116,7 +126,7 @@ export function placeEdmundsTrees(camBodyM: Vec3, mR: number): TreePlacement {
   const baseJ = Math.round(latM / CELL_M);
   const halfCells = Math.floor(PATCH_HALF_M / CELL_M);
 
-  const buckets: number[][] = Array.from({ length: MODELS }, () => []);
+  const buckets: number[][] = Array.from({ length: BUCKETS }, () => []);
   let total = 0;
 
   // Quick macro rejection: skip deep open ocean, polar ice caps, high volcanic zones & dry sand ergs
@@ -188,68 +198,58 @@ export function placeEdmundsTrees(camBodyM: Vec3, mR: number): TreePlacement {
       const groveVal = grove(ci, cj);
       const woodlandZone = fertility <= 0.16 && m.humid > 0.32 && s.h < 1350 && groveVal > 0.38;
 
-      // Biome forest composition & natural full-canopy proportions
+      // Biome botanical composition (24 distinct ProcThreeTree species across 5 K2 biomes!)
       let prob = 0;
-      let modelIdx = 0;
+      let speciesId = 0;
       let pal = 0;
-      let height = 14;
-      let crownRatio = 0.42; // real physical crownRadius / height
       const r1 = hash2(ci, cj, 4);
       const r2 = hash2(ci, cj, 5);
       const r3 = hash2(ci, cj, 6);
 
       if (alpineZone) {
-        // Dense mountain conifer taiga climbing alpine valleys up to the snowline
+        // Biome 3 — Alpine Taiga: Sitka Spruce (15), Silver Fir (16), gnarled Andean Polylepis (17), Alpine Rose (18)
         prob = (0.48 + 0.44 * groveVal) * Math.max(0, Math.min(1, (3650 - s.h) / 550));
-        modelIdx = r1 < 0.65 ? 2 : r1 < 0.88 ? 3 : 8; // Broad/slender conifers + alpine bushes
+        speciesId = r1 < 0.4 ? 15 : r1 < 0.72 ? 16 : r1 < 0.88 ? 17 : 18;
         pal = 3;
-        height = modelIdx === 8 ? 2.6 + r2 * 2.4 : 12 + r2 * 15;
-        crownRatio = modelIdx === 8 ? 0.85 : 0.28 + 0.08 * r3;
       } else if (fertility > 0.16) {
-        // True dense lush K2 forest canopy (75-95% fill in groves, overlapping crowns + understory!)
+        // Dense lush K2 multi-story forest canopy (75-95% fill in groves, overlapping crowns + understory!)
         prob = Math.min(0.94, 0.36 + 0.54 * Math.min(fertility * 1.4, 1) * (0.55 + 0.55 * groveVal));
-        if (latAbs < 0.45 && s.h < 75 && r1 < 0.58) {
-          // Dense equatorial turquoise-lagoon palm & coastal umbrella-pine groves + undergrowth
-          modelIdx = r1 < 0.32 ? 6 : r1 < 0.48 ? 4 : r1 < 0.54 ? 7 : 8;
+        if (latAbs < 0.45 && s.h < 75 && r1 < 0.78) {
+          // Biome 2 — Equatorial Coast: Coconut Palm (10), Traveller's Tree (11), Stone Pine (12), Red Mangrove (13), Silver Tree Fern (14)
+          speciesId = r1 < 0.24 ? 10 : r1 < 0.38 ? 11 : r1 < 0.54 ? 12 : r1 < 0.68 ? 13 : 14;
           pal = 2;
-          height = modelIdx === 8 ? 2.4 + r2 * 2.8 : 10 + r2 * 11;
-          crownRatio = modelIdx === 8 ? 0.9 : 0.4 + 0.1 * r3;
         } else if (s.canyon > 0.22) {
-          // Rich canyon gallery woodland: wide amber broadleafs, umbrella pines, columnar cypresses & shrubs
-          modelIdx = r1 < 0.44 ? 0 : r1 < 0.72 ? 4 : r1 < 0.86 ? 10 : 8;
+          // Biome 1 — Canyon Gallery: Ghost Gum (5), Cedar of Lebanon (6), Aleppo Pine (7), Italian Cypress (8), Gum Rockrose (9)
+          speciesId = r1 < 0.26 ? 5 : r1 < 0.5 ? 6 : r1 < 0.72 ? 7 : r1 < 0.86 ? 8 : 9;
           pal = 1;
-          height = modelIdx === 8 ? 2.8 + r2 * 2.8 : 12 + r2 * 14;
-          crownRatio = modelIdx === 8 ? 0.88 : modelIdx === 10 ? 0.22 : 0.42 + 0.12 * r3;
         } else {
-          // Deep K2 olive-emerald oasis forests: multi-story broad oak-like canopies + tall emergents + bushes
-          modelIdx = r1 < 0.54 ? 0 : r1 < 0.74 ? 4 : r1 < 0.84 ? 1 : 8;
+          // Biome 0 — K2 Oasis Forest: Australian Boab (0), Dragon's Blood Tree (1), Indian Banyan (2), Wollemi Pine (3), Tree Fern (4)
+          speciesId = r1 < 0.18 ? 0 : r1 < 0.32 ? 1 : r1 < 0.6 ? 2 : r1 < 0.8 ? 3 : 4;
           pal = 0;
-          height = modelIdx === 8 ? 2.6 + r2 * 3.0 : 12 + r2 * 15;
-          crownRatio = modelIdx === 8 ? 0.9 : 0.42 + 0.14 * r3;
         }
       } else if (woodlandZone) {
-        // Clustered highland acacia & umbrella-pine savanna woods
-        prob = 0.22 + 0.42 * (groveVal - 0.38) * 1.6;
-        modelIdx = r1 < 0.58 ? 4 : r1 < 0.82 ? 0 : 8;
+        // Biome 4 — Highland Savanna & Arid: Flat-top Acacia (19), Joshua Tree (20), Quiver Tree (21), Desert Oak (22), Mulga (23)
+        prob = 0.24 + 0.44 * (groveVal - 0.38) * 1.6;
+        speciesId = r1 < 0.32 ? 19 : r1 < 0.48 ? 20 : r1 < 0.62 ? 21 : r1 < 0.82 ? 22 : 23;
         pal = 4;
-        height = modelIdx === 8 ? 2.4 + r2 * 2.4 : 9 + r2 * 10;
-        crownRatio = modelIdx === 8 ? 0.92 : 0.44 + 0.12 * r3;
       } else {
         continue;
       }
 
       if (r0 > prob) continue;
 
-      // Exact local Y including spherical curvature sag -(lx²+lz²)/(2*mR) and 0.85 m slope root embed
-      const ly = s.h - d2 / (2 * mR) - 0.85;
-      const kind = TREE_MODEL_KINDS[Math.floor(modelIdx / 2)]!;
-      const asp = TREE_ASPECTS[kind]![modelIdx % 2]!;
-      // Canonical tree model has horizontal radius = `asp`; pass `sx = physicalCrownRadius / asp` capped at 1.85*H
-      const sx = Math.min((height * crownRatio * (0.85 + 0.3 * r3)) / Math.max(asp, 0.05), height * 1.85);
+      const sp = EDMUNDS_FLORA_SPECIES[speciesId]!;
+      const height = sp.minH + r2 * (sp.maxH - sp.minH);
+      // Authentic botanical aspect ratio (KTF1 models are normalized by height = 1) with natural ±12% horizontal variation
+      const sx = height * (0.88 + 0.24 * r3);
+      // Exact local Y including spherical curvature sag -(lx²+lz²)/(2*mR) and root embed (scaled to plant height)
+      const sinkM = sp.role === "shrub" || sp.role === "understory" ? 0.25 : 0.75;
+      const ly = s.h - d2 / (2 * mR) - sinkM;
       const yaw = hash2(ci, cj, 7) * Math.PI * 2;
       const seed = hash2(ci, cj, 8);
+      const lod = d2 <= HERO_LOD_M * HERO_LOD_M ? 0 : 1;
 
-      buckets[modelIdx]!.push(lx, ly, lz, height, sx, yaw, pal, seed);
+      buckets[speciesId * 2 + lod]!.push(lx, ly, lz, height, sx, yaw, pal, seed);
       total++;
     }
   }
@@ -469,13 +469,19 @@ interface Gpu {
   objShadowTex: GPUTexture;
   terShadowDummy: GPUTexture;
   shadowSamp: GPUSampler;
+  floraAlbTex: GPUTexture;
+  floraNormTex: GPUTexture;
+  floraSamp: GPUSampler;
   sunGroups: GPUBindGroup[];
+  sunG1: GPUBindGroup;
   meshSunGroups: GPUBindGroup[];
   vbuf: GPUBuffer;
   ibuf: GPUBuffer;
   farVbuf: GPUBuffer;
   farIbuf: GPUBuffer;
-  assets: LoadedTreeAssets;
+  flora: LoadedEdmundsFlora;
+  /** Fast O(1) lookup: modelTable[speciesId * 2 + lod] */
+  modelTable: PackedFloraModel[];
 }
 
 export class EdmundsForestRenderer {
@@ -499,8 +505,8 @@ export class EdmundsForestRenderer {
     groundG1: GPUBindGroup;
     farG1: GPUBindGroup;
   } | null = null;
-  private instBufs: (GPUBuffer | null)[] = Array.from({ length: MODELS }, () => null);
-  private instCaps: number[] = Array.from({ length: MODELS }, () => 0);
+  private instBufs: (GPUBuffer | null)[] = Array.from({ length: BUCKETS }, () => null);
+  private instCaps: number[] = Array.from({ length: BUCKETS }, () => 0);
   private farInstBuf: GPUBuffer | null = null;
   private farInstCap = 0;
   private patch: TreePlacement | null = null;
@@ -528,12 +534,12 @@ export class EdmundsForestRenderer {
     return (this.preparing ??= (async () => {
       try {
         const d = this.device;
-        const assets = await loadTreeAssets();
+        const flora = await loadEdmundsFlora();
         if (!this.gpu) {
           const module = d.createShaderModule({ code: this.wgsl, label: "edmunds 3d forest" });
           const treeBuffers: GPUVertexBufferLayout[] = [
             {
-              arrayStride: TREE_VERTEX_BYTES,
+              arrayStride: EDMUNDS_FLORA_VERTEX_BYTES,
               attributes: [
                 { shaderLocation: 0, offset: 0, format: "unorm16x4" },
                 { shaderLocation: 1, offset: 8, format: "snorm16x2" },
@@ -632,16 +638,70 @@ export class EdmundsForestRenderer {
           const errors = (await module.getCompilationInfo()).messages.filter((m) => m.type === "error");
           if (errors.length)
             throw new Error(`edmunds-forest.wgsl: ${errors.map((m) => `${m.lineNum}:${m.linePos} ${m.message}`).join("; ")}`);
-          const vbuf = d.createBuffer({ size: assets.vertices.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
-          d.queue.writeBuffer(vbuf, 0, assets.vertices);
-          const ibuf = d.createBuffer({ size: assets.indices.byteLength, usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST });
-          d.queue.writeBuffer(ibuf, 0, assets.indices);
+          const vbuf = d.createBuffer({ size: flora.geo.vertices.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
+          d.queue.writeBuffer(vbuf, 0, flora.geo.vertices);
+          const ibuf = d.createBuffer({ size: flora.geo.indices.byteLength, usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST });
+          d.queue.writeBuffer(ibuf, 0, flora.geo.indices);
+
+          // Upload 32-layer PBR Texture2DArray (layers 0..7 = barks, 8..31 = species leaves with Castaño coverage mips)
+          const { layers, albedoSize, normSize, albedo, normRough } = flora.tex;
+          const albMips = Math.floor(Math.log2(albedoSize)) + 1;
+          const normMips = Math.floor(Math.log2(normSize)) + 1;
+          const floraAlbTex = d.createTexture({
+            label: "edmunds flora albedo+alpha array",
+            size: [albedoSize, albedoSize, layers],
+            mipLevelCount: albMips,
+            format: "rgba8unorm",
+            usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
+          });
+          const floraNormTex = d.createTexture({
+            label: "edmunds flora normal+roughness+ao array",
+            size: [normSize, normSize, layers],
+            mipLevelCount: normMips,
+            format: "rgba8unorm",
+            usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
+          });
+          const aLayerBytes = albedoSize * albedoSize * 4;
+          const nLayerBytes = normSize * normSize * 4;
+          for (let l = 0; l < layers; l++) {
+            const isLeafLayer = l >= EDMUNDS_FLORA_BARK_LAYERS;
+            const cut = isLeafLayer ? (EDMUNDS_FLORA_SPECIES[l - EDMUNDS_FLORA_BARK_LAYERS]?.alphaCutoff ?? 0.35) : 0;
+            const aChain = buildMipChain(albedo.subarray(l * aLayerBytes, (l + 1) * aLayerBytes), albedoSize, cut);
+            for (let mip = 0; mip < aChain.length; mip++) {
+              const mw = albedoSize >> mip;
+              d.queue.writeTexture(
+                { texture: floraAlbTex, mipLevel: mip, origin: [0, 0, l] },
+                aChain[mip]!,
+                { bytesPerRow: mw * 4, rowsPerImage: mw },
+                [mw, mw, 1],
+              );
+            }
+            const nChain = buildMipChain(normRough.subarray(l * nLayerBytes, (l + 1) * nLayerBytes), normSize, 0);
+            for (let mip = 0; mip < nChain.length; mip++) {
+              const mw = normSize >> mip;
+              d.queue.writeTexture(
+                { texture: floraNormTex, mipLevel: mip, origin: [0, 0, l] },
+                nChain[mip]!,
+                { bytesPerRow: mw * 4, rowsPerImage: mw },
+                [mw, mw, 1],
+              );
+            }
+          }
+          const floraSamp = d.createSampler({
+            addressModeU: "repeat",
+            addressModeV: "repeat",
+            magFilter: "linear",
+            minFilter: "linear",
+            mipmapFilter: "linear",
+            maxAnisotropy: 4,
+          });
+
           const fc = makeFarCardMesh();
           const farVbuf = d.createBuffer({ size: fc.verts.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
           d.queue.writeBuffer(farVbuf, 0, fc.verts);
           const farIbuf = d.createBuffer({ size: fc.idx.byteLength, usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST });
           d.queue.writeBuffer(farIbuf, 0, fc.idx);
-          // 2 × 12 model uniform slots (slot 0 = hdr, slot 1 = shown TAAU; aligned to 256 B)
+          // 2 × 24 species uniform slots (slot 0 = hdr, slot 1 = shown TAAU; aligned to 256 B)
           const uniform = d.createBuffer({ size: 2 * MODELS * 256, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
           const farUniform = d.createBuffer({ size: 2 * 256, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
           const meshUniform = d.createBuffer({ size: MAX_CASTERS * 256, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
@@ -676,6 +736,13 @@ export class EdmundsForestRenderer {
               entries: [{ binding: 0, resource: { buffer: uniform, offset: m * 256, size: U_BYTES } }],
             }),
           );
+          const sunG1 = d.createBindGroup({
+            layout: sunPipe.getBindGroupLayout(1),
+            entries: [
+              { binding: 4, resource: floraAlbTex.createView({ dimension: "2d-array" }) },
+              { binding: 6, resource: floraSamp },
+            ],
+          });
           const meshSunLayout = meshSunPipe.getBindGroupLayout(0);
           const meshSunGroups = Array.from({ length: MAX_CASTERS }, (_, c) =>
             d.createBindGroup({
@@ -683,6 +750,11 @@ export class EdmundsForestRenderer {
               entries: [{ binding: 0, resource: { buffer: meshUniform, offset: c * 256, size: U_BYTES } }],
             }),
           );
+          const modelTable: PackedFloraModel[] = new Array(BUCKETS);
+          for (const rec of flora.geo.models) {
+            if (rec.speciesId < MODELS && rec.lod < 2) modelTable[rec.speciesId * 2 + rec.lod] = rec;
+          }
+          for (let i = 0; i < BUCKETS; i++) modelTable[i] ??= flora.geo.models[0]!;
           this.gpu = {
             uniform,
             farUniform,
@@ -696,13 +768,18 @@ export class EdmundsForestRenderer {
             objShadowTex,
             terShadowDummy,
             shadowSamp,
+            floraAlbTex,
+            floraNormTex,
+            floraSamp,
             sunGroups,
+            sunG1,
             meshSunGroups,
             vbuf,
             ibuf,
             farVbuf,
             farIbuf,
-            assets,
+            flora,
+            modelTable,
           };
         }
         this.ready = true;
@@ -746,16 +823,16 @@ export class EdmundsForestRenderer {
     this.patchCam = [...camBodyM];
     this.stats.trees = p.total;
     const d = this.device;
-    for (let m = 0; m < MODELS; m++) {
-      const data = p.byModel[m]!;
+    for (let b = 0; b < BUCKETS; b++) {
+      const data = p.byModel[b]!;
       if (data.byteLength === 0) continue;
-      if (data.byteLength > this.instCaps[m]!) {
-        this.instBufs[m]?.destroy();
-        const cap = Math.max(data.byteLength, 4096);
-        this.instBufs[m] = d.createBuffer({ size: cap, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
-        this.instCaps[m] = cap;
+      if (data.byteLength > this.instCaps[b]!) {
+        this.instBufs[b]?.destroy();
+        const cap = Math.max(data.byteLength, 2048);
+        this.instBufs[b] = d.createBuffer({ size: cap, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
+        this.instCaps[b] = cap;
       }
-      d.queue.writeBuffer(this.instBufs[m]!, 0, data);
+      d.queue.writeBuffer(this.instBufs[b]!, 0, data);
     }
   }
 
@@ -822,6 +899,8 @@ export class EdmundsForestRenderer {
     if (!this.shBind || this.shBind.terTex !== terTex) {
       const objView = g.objShadowTex.createView();
       const terView = terTex.createView();
+      const albView = g.floraAlbTex.createView({ dimension: "2d-array" });
+      const normView = g.floraNormTex.createView({ dimension: "2d-array" });
       this.shBind = {
         terTex,
         treeG1: this.device.createBindGroup({
@@ -831,6 +910,9 @@ export class EdmundsForestRenderer {
             { binding: 1, resource: g.shadowSamp },
             { binding: 2, resource: terView },
             { binding: 3, resource: { buffer: g.terUniform, offset: 0, size: TSH_BYTES } },
+            { binding: 4, resource: albView },
+            { binding: 5, resource: normView },
+            { binding: 6, resource: g.floraSamp },
           ],
         }),
         groundG1: this.device.createBindGroup({
@@ -904,35 +986,27 @@ export class EdmundsForestRenderer {
     const axU = unitV(v.toCam(p.up));
     const axS = unitV(v.toCam(p.south));
     const buf = new ArrayBuffer(MODELS * 256);
-    for (let m = 0; m < MODELS; m++) {
-      const u = new Float32Array(buf, m * 256, 52);
-      const kind = TREE_MODEL_KINDS[Math.floor(m / 2)]!;
+    for (let s = 0; s < MODELS; s++) {
+      const sp = EDMUNDS_FLORA_SPECIES[s]!;
+      const u = new Float32Array(buf, s * 256, 56);
       u.set([v.tanH * v.aspect, v.tanH, 0.25, PATCH_HALF_M * 1.15], 0);
       u.set([hdr.width, hdr.height, v.mPerM, v.pre], 4);
       u.set([...v.sun, v.timeS], 8);
       u.set([...v.sunE, v.wind], 12);
-      u.set([...g.assets.lo, scaleK], 16);
-      u.set([...g.assets.ext, kind], 20);
+      u.set([...g.flora.geo.lo, scaleK], 16);
+      u.set([...g.flora.geo.ext, 0], 20);
       for (let r = 0; r < 3; r++) u.set([axE[r]!, axU[r]!, axS[r]!, rel[r]!], 24 + 4 * r);
       u.set([...sh.shR, OBJ_SHADOW_HALF_M], 36);
       u.set([...sh.shU, OBJ_SHADOW_DEPTH_M], 40);
       u.set([...sh.shL, v.dayGate], 44);
       u.set([...sh.shC, objShadowOn ? 1 : 0], 48);
+      u.set([sp.barkLayer, sp.leafLayer, sp.alphaCutoff, sp.k2TintMix], 52);
     }
     this.device.queue.writeBuffer(g.uniform, slot * MODELS * 256, buf);
   }
 
-  private modelRecord(g: Gpu, m: number) {
-    return (
-      g.assets.models.find(
-        (x) => x.kind === TREE_MODEL_KINDS[Math.floor(m / 2)] && x.lod === 1 && (m % 2 === 0 ? x.aspect >= 0.15 : x.aspect < 0.15),
-      ) ??
-      g.assets.models.find(
-        (x) => x.kind === TREE_MODEL_KINDS[Math.floor(m / 2)] && x.lod === 0 && (m % 2 === 0 ? x.aspect >= 0.15 : x.aspect < 0.15),
-      ) ??
-      g.assets.models[m * 2] ??
-      g.assets.models[0]!
-    );
+  private modelRecord(g: Gpu, speciesId: number, lod: 0 | 1): PackedFloraModel {
+    return g.modelTable[speciesId * 2 + lod]!;
   }
 
   /**
@@ -1014,15 +1088,19 @@ export class EdmundsForestRenderer {
       });
       if (p.total > 0) {
         sp.setPipeline(g.sunPipe);
+        sp.setBindGroup(1, g.sunG1);
         sp.setVertexBuffer(0, g.vbuf);
         sp.setIndexBuffer(g.ibuf, "uint16");
-        for (let m = 0; m < MODELS; m++) {
-          const count = p.counts[m]!;
-          if (count === 0 || !this.instBufs[m]) continue;
-          const rec = this.modelRecord(g, m);
-          sp.setBindGroup(0, g.sunGroups[m]!);
-          sp.setVertexBuffer(1, this.instBufs[m]!);
-          sp.drawIndexed(rec.indexCount, count, rec.firstIndex, rec.baseVertex, 0);
+        for (let s = 0; s < MODELS; s++) {
+          const rec = this.modelRecord(g, s, 1); // Fast LOD 1 geometry for cached 2048² sun shadow map
+          sp.setBindGroup(0, g.sunGroups[s]!);
+          for (let lod = 0; lod < 2; lod++) {
+            const b = s * 2 + lod;
+            const count = p.counts[b]!;
+            if (count === 0 || !this.instBufs[b]) continue;
+            sp.setVertexBuffer(1, this.instBufs[b]!);
+            sp.drawIndexed(rec.indexCount, count, rec.firstIndex, rec.baseVertex, 0);
+          }
         }
       }
       if (casters.length > 0) {
@@ -1118,13 +1196,16 @@ export class EdmundsForestRenderer {
         rp.setBindGroup(1, this.shBind!.treeG1);
         rp.setVertexBuffer(0, g.vbuf);
         rp.setIndexBuffer(g.ibuf, "uint16");
-        for (let m = 0; m < MODELS; m++) {
-          const count = p.counts[m]!;
-          if (count === 0 || !this.instBufs[m]) continue;
-          const rec = this.modelRecord(g, m);
-          rp.setBindGroup(0, this.bind!.groups[slot * MODELS + m]!);
-          rp.setVertexBuffer(1, this.instBufs[m]!);
-          rp.drawIndexed(rec.indexCount, count, rec.firstIndex, rec.baseVertex, 0);
+        for (let s = 0; s < MODELS; s++) {
+          rp.setBindGroup(0, this.bind!.groups[slot * MODELS + s]!);
+          for (let lod = 0 as 0 | 1; lod < 2; lod = (lod + 1) as 0 | 1) {
+            const b = s * 2 + lod;
+            const count = p.counts[b]!;
+            if (count === 0 || !this.instBufs[b]) continue;
+            const rec = this.modelRecord(g, s, lod);
+            rp.setVertexBuffer(1, this.instBufs[b]!);
+            rp.drawIndexed(rec.indexCount, count, rec.firstIndex, rec.baseVertex, 0);
+          }
         }
       }
       if (fp && fp.count > 0 && this.farInstBuf) {
