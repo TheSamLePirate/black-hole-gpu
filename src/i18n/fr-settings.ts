@@ -1429,12 +1429,18 @@ export default {
   "Brand's camp": "Le camp de Brand",
   "Free camera over humanity's outpost on Edmunds' canyon-rim terrace: pressurized domes, solar arrays, landing pad and Wolf Edmunds' cairn.":
     "Caméra libre au-dessus de l'avant-poste humain sur la terrasse d'Edmunds : dômes pressurisés, panneaux solaires, aire d'atterrissage et cairn de Wolf Edmunds.",
+  "Wolf Edmunds' landing site": "Site d'atterrissage de Wolf Edmunds",
+  "Free camera over Wolf Edmunds' original sand-buried Lander hull and blinking distress transponder in a red canyon.":
+    "Caméra libre au-dessus du Lander ensablé de Wolf Edmunds et de sa balise de détresse clignotante dans un canyon rouge.",
   "Edmunds' canyon oasis": "L'oasis du canyon d'Edmunds",
-  "Free camera low over a stratified desert canyon: turquoise river, K2 olive-gold oasis flora and towering red mesas.":
-    "Caméra libre rasant un canyon stratifié : rivière turquoise, flore d'oasis olive-or et mesas rouges.",
+  "Free camera over a stratified desert canyon: 3D K2 olive-gold forest, natural stone arch, soaring gliders, volumetric clouds and turquoise river.":
+    "Caméra libre au-dessus d'un canyon stratifié : forêt 3D olive-or K2, arche naturelle monumentale, planeurs thermiques, nuages volumétriques et rivière turquoise.",
+  "Edmunds' obsidian caldera": "La caldeira d'obsidienne d'Edmunds",
+  "Free camera inside a dark volcanic basalt caldera with sulfurous turquoise hot springs, rising geyser plumes and science station.":
+    "Caméra libre dans une caldeira basaltique sombre aux sources chaudes turquoise-soufre, panaches de geysers et station scientifique.",
   "Edmunds' turquoise coast": "La côte turquoise d'Edmunds",
-  "Free camera skimming a sunlit golden sand beach and animated FFT waves of an inland lagoon.":
-    "Caméra libre longeant une plage de sable doré et les vagues FFT animées d'une lagune intérieure.",
+  "Free camera skimming a sunlit golden sand beach, coastal palms, volumetric clouds and animated FFT waves of an inland lagoon.":
+    "Caméra libre longeant une plage dorée, ses palmiers côtiers, ses nuages volumétriques et les vagues FFT animées d'une lagune intérieure.",
   "Gargantua over Miller": "Gargantua au-dessus de Miller",
   "Landed in Miller's knee-deep sea: Gargantua fills a third of the sky, its disk's near side blazing — the planet moves at half the speed of light.":
     "Posé dans la mer peu profonde de Miller : Gargantua occupe un tiers du ciel, le côté proche de son disque flamboie — la planète file à la moitié de la vitesse de la lumière.",

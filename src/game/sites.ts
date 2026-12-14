@@ -141,6 +141,7 @@ export const SITES: Site[] = [
   { body: "miller", name: "Miller's shallows (the Ranger's landing)", lat: 0, lon: 20 },
   { body: "mann", name: "Mann's camp", lat: 12, lon: -35 },
   { body: "edmunds", name: "Edmunds' plain (Brand's camp)", lat: -4, lon: 123, runway: true, rwy: 90 },
+  { body: "edmunds", name: "Wolf Edmunds' Landing Site", lat: -4.117, lon: 123.092 },
   { body: "edmunds", name: "Grand Canyon Oasis", lat: -54, lon: 174 },
   { body: "edmunds", name: "Turquoise Lagoon Coast", lat: 0, lon: 195.7023 },
   { body: "edmunds", name: "Golden Sand Erg", lat: -18, lon: 126 },

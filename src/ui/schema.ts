@@ -5842,15 +5842,30 @@ export const PRESET_INFO: Record<string, { title?: string; description: string; 
     icon: "⌂",
     group: "gargantua",
   },
+  "Edmunds: Wolf's landing site": {
+    title: "Wolf Edmunds' landing site",
+    description: "Free camera over Wolf Edmunds' original sand-buried Lander hull and blinking distress transponder in a red canyon.",
+    icon: "⚑",
+    group: "gargantua",
+  },
   "Edmunds: the canyon oasis": {
     title: "Edmunds' canyon oasis",
-    description: "Free camera low over a stratified desert canyon: turquoise river, K2 olive-gold oasis flora and towering red mesas.",
+    description:
+      "Free camera over a stratified desert canyon: 3D K2 olive-gold forest, natural stone arch, soaring gliders, volumetric clouds and turquoise river.",
     icon: "⛰",
+    group: "gargantua",
+  },
+  "Edmunds: the obsidian caldera": {
+    title: "Edmunds' obsidian caldera",
+    description:
+      "Free camera inside a dark volcanic basalt caldera with sulfurous turquoise hot springs, rising geyser plumes and science station.",
+    icon: "🌋",
     group: "gargantua",
   },
   "Edmunds: the turquoise coast": {
     title: "Edmunds' turquoise coast",
-    description: "Free camera skimming a sunlit golden sand beach and animated FFT waves of an inland lagoon.",
+    description:
+      "Free camera skimming a sunlit golden sand beach, coastal palms, volumetric clouds and animated FFT waves of an inland lagoon.",
     icon: "≈",
     group: "gargantua",
   },

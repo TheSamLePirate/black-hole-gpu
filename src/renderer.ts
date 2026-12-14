@@ -188,6 +188,8 @@ import shipWGSL from "./shaders/ship.wgsl" with { type: "text" };
 import enduranceWGSL from "./shaders/endurance.wgsl" with { type: "text" };
 import stationWGSL from "./shaders/station.wgsl" with { type: "text" };
 import jwstWGSL from "./shaders/jwst.wgsl" with { type: "text" };
+import edmundsCloudsWGSL from "./shaders/edmunds-clouds.wgsl" with { type: "text" };
+import edmundsForestWGSL from "./shaders/edmunds-forest.wgsl" with { type: "text" };
 import {
   ENV_H,
   ENV_W,
@@ -209,6 +211,9 @@ import { EnduranceRenderer } from "./endurance";
 import { StationRenderer, type StationView } from "./station";
 import { JWST_DRAW_KM, JWST_PREPARE_KM, JwstRenderer, type JwstView } from "./jwst";
 import { BRANDS_CAMP_H, BRANDS_CAMP_Q, CAMP_DRAW_KM, CAMP_PREPARE_KM, CampRenderer, type CampView } from "./camp";
+import { EdmundsCloudsRenderer, type EdmundsCloudsView } from "./edmunds-clouds";
+import { EDMUNDS_FOREST_DRAW_KM, EDMUNDS_FOREST_PREPARE_KM, EdmundsForestRenderer, type EdmundsForestView } from "./edmunds-forest";
+import { EDMUNDS_PROPS_DRAW_KM, EDMUNDS_PROPS_PREPARE_KM, EdmundsPropsRenderer, type EdmundsPropsView } from "./edmunds-props";
 import { issAxes, issTrack, refreshIssElements, stationAngles } from "./system/iss";
 import { jwstAxes, jwstTrack } from "./system/jwst";
 import { loadRingProfile, ringOpacitySums } from "./system/ring-profile";
@@ -971,6 +976,13 @@ export class Renderer {
   readonly jwst: JwstRenderer;
   /** Brand's Camp 3D outpost on Edmunds (-4° S, 123° E — camp.ts, lazily prepared within 50 km). */
   readonly camp: CampRenderer;
+  /** Lot 5: AAA volumetric 3D clouds, rain shafts & valley fog on Edmunds (driven by Earth's full weather system). */
+  readonly edmundsClouds: EdmundsCloudsRenderer;
+  /** Lot 6: Procedural 3D K2 trees & forests on Edmunds (12 real 3D tree models from assets/trees/trees.bin). */
+  readonly edmundsForest: EdmundsForestRenderer;
+  /** Lots 7 & 8: Procedural stone arches, hoodoos, geysers, cascades, Wolf Edmunds' crash site, science stations & gliders. */
+  readonly edmundsProps: EdmundsPropsRenderer;
+  private edmundsWx: { wx: Float32Array; rain: number; wind: number; drift: Vec3; altKm: number } | null = null;
   readonly characterRenderer: CharacterRenderer;
   character: PlanetCharacter | null = null;
   private stationLoading: Promise<void> | null = null;
@@ -1427,6 +1439,8 @@ export class Renderer {
       endurance: string;
       station: string;
       jwst: string;
+      edmundsClouds: string;
+      edmundsForest: string;
       overlay: string;
       seafft: string;
     },
@@ -1940,6 +1954,9 @@ export class Renderer {
     this.station = new StationRenderer(device, src.station);
     this.jwst = new JwstRenderer(device, src.jwst);
     this.camp = new CampRenderer(device, src.jwst);
+    this.edmundsClouds = new EdmundsCloudsRenderer(device, src.edmundsClouds);
+    this.edmundsForest = new EdmundsForestRenderer(device, src.edmundsForest);
+    this.edmundsProps = new EdmundsPropsRenderer(device, src.jwst);
     this.station.onLoaded = () => this.invalidate();
     this.ship.onLoaded = () => this.invalidate();
     this.endurance.onLoaded = () => this.invalidate();
@@ -2696,6 +2713,8 @@ export class Renderer {
       endurance: await wgsl(enduranceWGSL),
       station: await wgsl(stationWGSL),
       jwst: await wgsl(jwstWGSL),
+      edmundsClouds: await wgsl(edmundsCloudsWGSL),
+      edmundsForest: await wgsl(edmundsForestWGSL),
       overlay: await wgsl(overlayWGSL),
     };
     loading.set("shaders", 0.3);
@@ -4484,7 +4503,13 @@ export class Renderer {
     f.set(runways, PARAMS.runways);
     f.set(this.seaParams(near, bodies, earthK, altKm, time, tSec, s, !!o.probe), PARAMS.sea);
     const previousDrift = this.wxDrift;
-    f.set(this.weatherParams(earthSurface, altKm, time, tSec, s, !o.probe), PARAMS.wx);
+    const edmundsNear = near && bodies[near.index]?.id === "edmunds" ? near : null;
+    if (edmundsNear) {
+      f.set(this.edmundsWeatherParams(edmundsNear, time, tSec, s, !o.probe), PARAMS.wx);
+    } else {
+      if (!o.probe) this.edmundsWx = null;
+      f.set(this.weatherParams(earthSurface, altKm, time, tSec, s, !o.probe), PARAMS.wx);
+    }
     if (!o.probe && (weatherCut || cloudDriftJump(previousDrift, this.wxDrift, WX_DRIFT_PERIOD))) {
       this.cloudDiagonalNow = false;
       this.cloudAmortizedNow = false;
@@ -5627,6 +5652,51 @@ export class Renderer {
   /** (Q5 C5) the weather grid in use (the real weather's model about the camera), and its switch (a measure's A/B) */
   weatherGridOn = false;
   weatherGridEnabled = true;
+
+  /** Lot 5: Evaluates Earth's full weather system (presets + sliders) on Edmunds for volumetric 3D clouds, rain & fog. */
+  private edmundsWeatherParams(
+    near: NonNullable<ReturnType<typeof localPatch>>,
+    time: number,
+    tSec: number,
+    s: Settings,
+    live: boolean,
+  ): Float32Array {
+    const out = new Float32Array(WX_VEC4S * 4);
+    const mR = near.radius * 1476.625 * s.massSolar;
+    const cb = bodyEye(near).map((x) => x * mR) as Vec3;
+    const r = Math.hypot(cb[0], cb[1], cb[2]) || mR;
+    const altKm = Math.max((r - mR) / 1000, 0);
+    if (live) this.edmundsWx = null;
+    if (!(altKm < 32)) return out;
+    const up: Vec3 = [cb[0] / r, cb[1] / r, cb[2] / r];
+    const lat = (Math.asin(Math.max(-1, Math.min(1, up[2]))) * 180) / Math.PI;
+    const lon = (Math.atan2(up[1], up[0]) * 180) / Math.PI;
+    const effSettings = s.weather === "real" ? { ...s, weather: "fair" as const } : s;
+    const w = weatherHere(effSettings, { body: "earth", lat, lon }, daysOf(time), this.weatherReal, frameNow() / 1000);
+    const ground = edmundsSample(up, mR, 8).h;
+    const g = weatherGpu(w, ground, altKm, ground);
+    out.set(g.params, 0);
+    if (live) {
+      const dt = tSec - this.wxDriftAt;
+      this.wxDriftAt = tSec;
+      if (dt > 0 && dt < 600) {
+        const to = (windFromAt(w, { lat, lon }, daysOf(time)) * Math.PI) / 180 + Math.PI;
+        const eh = Math.hypot(up[0], up[1]) || 1;
+        const east = [-up[1] / eh, up[0] / eh, 0];
+        const north = [-up[2] * east[1]!, up[2] * east[0]!, up[0] * east[1]! - up[1] * east[0]!];
+        const speed = 2.5 * Math.max(w.wind.u10, 1.5);
+        const v = speed * dt;
+        this.wxDrift = this.wxDrift.map((d, i) => {
+          const x = d + v * (east[i]! * Math.sin(to) + north[i]! * Math.cos(to));
+          return x - Math.floor(x / WX_DRIFT_PERIOD) * WX_DRIFT_PERIOD;
+        }) as [number, number, number];
+      }
+      this.edmundsWx = { wx: new Float32Array(g.params), rain: w.rain, wind: Math.max(w.wind.u10, 1), drift: [...this.wxDrift], altKm };
+    }
+    out.set([ground, ...this.wxDrift], 16);
+    if (w.rain > 0) out.set([Math.min(1, w.rain * 1.4), w.rain, this.rainClock % 3600, 0], 20);
+    return out;
+  }
 
   private weatherParams(
     surface: ReturnType<typeof patchGeodetic> | null,
@@ -9441,6 +9511,10 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       if (s && i === r0 && t === this.live) this.craftMotionOn = false;
       // the occlusion depth the raster passes below test against (Z-P1: fresh, not the stale pixels' own)
       if (s && i === r0) this.encodeSceneDepth(enc, t);
+      // Edmunds AAA world passes (volumetric clouds/geysers, geological wonders/wildlife, 3D forests, Brand's Camp)
+      // drawn BEFORE the astronaut/grass & ship & temporal upsampling so foreground character/grass/ship ALWAYS
+      // occlude distant trees, props & clouds cleanly and TAAU upscales the entire scene in one single pass!
+      if (s && i === r0) this.encodeEdmundsWorld(enc, t, s);
       // (the live image's motion target, asked by the first mesh drawn into the scene — made, or cleared, once)
       let motion: GPUTexture | null = null;
       const motionNow = () => (motion ??= this.sceneMotion(enc, t));
@@ -9458,7 +9532,6 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       if (s && i === r0) {
         this.encodeStation(enc, t, s);
         this.encodeJwst(enc, t, s);
-        this.encodeCamp(enc, t, s);
       }
       if (s && shipOn && !inScene) this.encodeShipNow(enc, t, s, false);
       else if (i === r0 && !shipOn) {
@@ -10439,65 +10512,161 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     this.jwst.encode(enc, t.hdr, t.sceneDepth, view, t.taau?.on ? t.taau.out : undefined);
   }
 
-  /** Draws Brand's Camp 3D modular outpost on Edmunds (-4° S, 123° E — camp.ts) when within 25 km. */
-  private encodeCamp(enc: GPUCommandEncoder, t: Target, s: Settings) {
+  /** Draws Edmunds' Lots 4-8 procedural 3D world: K2 forests, geological wonders/POIs, Brand's Camp 3D, and volumetric 3D weather clouds. */
+  private encodeEdmundsWorld(enc: GPUCommandEncoder, t: Target, s: Settings) {
     this.camp.rect = [0, 0, 0, 0];
     const now = this.frameMs();
     const near = this.lastNear,
       cam = this.lastCam;
     const nearBody = near ? this.lastBodies[near.index] : undefined;
-    if (!near || !cam || nearBody?.id !== "edmunds") return this.camp.distance(Number.POSITIVE_INFINITY, now);
+    if (!near || !cam || nearBody?.id !== "edmunds") {
+      this.camp.distance(Number.POSITIVE_INFINITY, now);
+      this.edmundsClouds.release();
+      this.edmundsForest.release();
+      this.edmundsProps.release();
+      return;
+    }
     const mPerM = 1476.625 * s.massSolar;
     const mR = near.radius * mPerM;
     const cb = bodyEye(near).map((x) => x * mR) as Vec3;
-    const rCamp = mR + BRANDS_CAMP_H;
-    const relB: Vec3 = [BRANDS_CAMP_Q[0] * rCamp - cb[0], BRANDS_CAMP_Q[1] * rCamp - cb[1], BRANDS_CAMP_Q[2] * rCamp - cb[2]];
-    const distKm = Math.hypot(...relB) / 1000;
-    this.camp.distance(distKm, now);
-    if (distKm < CAMP_PREPARE_KM && !this.camp.ready && !this.camp.preparing) void this.camp.prepare();
-    if (!(distKm < CAMP_DRAW_KM) || !this.camp.ready) return;
+    const r = Math.hypot(cb[0], cb[1], cb[2]) || mR;
+    const altKm = Math.max((r - mR) / 1000, 0);
     const A = near.axes;
     const toCam = (v: Vec3): Vec3 => {
-      const r = [0, 1, 2].map((i) => v[0] * A[0][i]! + v[1] * A[1][i]! + v[2] * A[2][i]!) as Vec3;
-      return [dot3(r, cam.right), dot3(r, cam.up), dot3(r, cam.fwd)];
+      const rr = [0, 1, 2].map((i) => v[0] * A[0][i]! + v[1] * A[1][i]! + v[2] * A[2][i]!) as Vec3;
+      return [dot3(rr, cam.right), dot3(rr, cam.up), dot3(rr, cam.fwd)];
     };
     const unitV = (v: Vec3): Vec3 => {
       const l = Math.hypot(...v) || 1;
       return [v[0] / l, v[1] / l, v[2] / l];
     };
-    const upB = BRANDS_CAMP_Q;
-    const eastB = unitV([-upB[1], upB[0], 0]);
-    const southB = unitV([
-      eastB[1] * upB[2] - eastB[2] * upB[1],
-      eastB[2] * upB[0] - eastB[0] * upB[2],
-      eastB[0] * upB[1] - eastB[1] * upB[0],
-    ]);
-    const rel = toCam(relB);
-    const axes: [Vec3, Vec3, Vec3] = [unitV(toCam(eastB)), unitV(toCam(upB)), unitV(toCam(southB))];
     const nl = near.light;
-    const sun = unitV([dot3(nl, cam.right), dot3(nl, cam.up), dot3(nl, cam.fwd)]);
+    const sunCam = unitV([dot3(nl, cam.right), dot3(nl, cam.up), dot3(nl, cam.fwd)]);
+    const sunBody = unitV([dot3(nl, A[0]!), dot3(nl, A[1]!), dot3(nl, A[2]!)]);
     const T = nearBody.lightT || 4900;
     const bb = blackbodyXYZ(T);
     const rgb0 = xyzToLinearSRGB([bb[0] / bb[1], 1, bb[2] / bb[1]]).map((c) => Math.max(c, 0)) as Vec3;
     const lum = 0.2126 * rgb0[0] + 0.7152 * rgb0[1] + 0.0722 * rgb0[2];
-    const sunEl = dot3(sun, axes[1]);
+    const upCam = unitV(toCam([cb[0] / r, cb[1] / r, cb[2] / r]));
+    const sunEl = dot3(sunCam, upCam);
     const dayGate = Math.max(0, Math.min(1, (sunEl + 0.06) / 0.14));
-    const trans = Math.exp(-0.18 / Math.max(0.08, sunEl));
-    const Esun = Math.PI * 10 ** (this.logYOf(Math.round(T / 50) * 50) - this.lastLogY) * nearBody.illum * dayGate * trans * 0.55;
-    const sunE = rgb0.map((c) => (c / lum) * Esun) as Vec3;
-    const view: CampView = {
-      rel,
-      axes,
-      sun,
-      sunRadius: 0.005,
-      sunE,
-      timeS: now * 0.001,
-      tanH: Math.tan((s.fov * Math.PI) / 360),
-      aspect: t.width / t.height,
-      pre: preExposure(this.ev(s)),
-      mPerM,
-    };
-    this.camp.encode(enc, t.hdr, t.sceneDepth, view, t.taau?.on ? t.taau.out : undefined);
+    // Wavelength-dependent Rayleigh atmospheric transmission: neutral warm K2 light at noon, rich golden-amber at golden hour!
+    const el = Math.max(0.065, sunEl);
+    const transRGB: Vec3 = [Math.exp(-0.12 / el), Math.exp(-0.23 / el), Math.exp(-0.44 / el)];
+    const Esun = Math.PI * 10 ** (this.logYOf(Math.round(T / 50) * 50) - this.lastLogY) * nearBody.illum * dayGate * 0.62;
+    const sunE = rgb0.map((c, i) => (c / lum) * Esun * transRGB[i]!) as Vec3;
+    const pre = preExposure(this.ev(s));
+    const tanH = Math.tan((s.fov * Math.PI) / 360);
+    const aspect = t.width / t.height;
+    const shown = t.taau?.on ? t.taau.out : undefined;
+    const timeS = now * 0.001;
+
+    // 1) Lot 5: AAA volumetric 3D clouds, rain shafts, valley fog & volumetric volcanic geyser steam plumes
+    // Drawn BEFORE near trees/props/camp so high-altitude clouds strictly stay behind foreground 3D geometry.
+    if (altKm < 180 && !this.edmundsClouds.ready && !this.edmundsClouds.preparing) void this.edmundsClouds.prepare();
+    if (altKm < 32 && this.edmundsClouds.ready && this.edmundsWx) {
+      const camR = unitV([dot3(cam.right, A[0]!), dot3(cam.right, A[1]!), dot3(cam.right, A[2]!)]);
+      const camU = unitV([dot3(cam.up, A[0]!), dot3(cam.up, A[1]!), dot3(cam.up, A[2]!)]);
+      const camF = unitV([dot3(cam.fwd, A[0]!), dot3(cam.fwd, A[1]!), dot3(cam.fwd, A[2]!)]);
+      // Cloud radiance uses un-halved blackbody radiance matching Edmunds' sky
+      const Ecl = 10 ** (this.logYOf(Math.round(T / 50) * 50) - this.lastLogY) * nearBody.illum;
+      const sunECl = rgb0.map((c) => (c / lum) * Ecl) as Vec3;
+      const cView: EdmundsCloudsView = {
+        camR,
+        camU,
+        camF,
+        tanH,
+        aspect,
+        mPerM,
+        up: [cb[0] / r, cb[1] / r, cb[2] / r],
+        mR,
+        camH: r - mR,
+        sunDir: sunBody,
+        sunE: sunECl,
+        pre,
+        frame: this.frameStamp,
+        drift: this.edmundsWx.drift,
+        rain: this.edmundsWx.rain,
+        wx: this.edmundsWx.wx,
+        detail: cloudStyle(s).detail,
+        timeS,
+        geysers: this.edmundsProps.nearestGeysers(cb),
+      };
+      this.edmundsClouds.encode(enc, t.hdr, t.sceneDepth, cView, shown);
+    }
+
+    // 2) Lots 7 & 8: Sculpted stone arches, spires, geothermal pools, basalt columns, crystals, Wolf's site, stations, rovers & wildlife
+    // Drawn BEFORE near trees so distant monuments/stations never overdraw foreground tree trunks!
+    if (altKm < EDMUNDS_PROPS_PREPARE_KM && !this.edmundsProps.ready && !this.edmundsProps.preparing) {
+      void this.edmundsProps.prepare();
+    }
+    if (altKm < EDMUNDS_PROPS_DRAW_KM && this.edmundsProps.ready) {
+      const pView: EdmundsPropsView = {
+        camBodyM: cb,
+        mR,
+        toCam,
+        sun: sunCam,
+        sunRadius: 0.005,
+        sunE,
+        timeS,
+        tanH,
+        aspect,
+        pre,
+        mPerM,
+      };
+      this.edmundsProps.encode(enc, t.hdr, t.sceneDepth, pView, shown);
+    }
+
+    // 3) Lot 6: Dense procedural 3D K2 trees & forests (lazily loaded within 20 km, drawn within 8 km)
+    if (altKm < EDMUNDS_FOREST_PREPARE_KM && !this.edmundsForest.ready && !this.edmundsForest.preparing) {
+      void this.edmundsForest.prepare();
+    }
+    if (altKm < EDMUNDS_FOREST_DRAW_KM && this.edmundsForest.ready) {
+      const fView: EdmundsForestView = {
+        camBodyM: cb,
+        mR,
+        toCam,
+        sun: sunCam,
+        sunE,
+        wind: this.edmundsWx?.wind ?? 5.5,
+        timeS,
+        tanH,
+        aspect,
+        pre,
+        mPerM,
+      };
+      this.edmundsForest.encode(enc, t.hdr, t.sceneDepth, fView, shown);
+    }
+
+    // 4) Lot 4: Brand's Camp 3D outpost at (-4° S, 123° E)
+    const rCamp = mR + BRANDS_CAMP_H;
+    const relB: Vec3 = [BRANDS_CAMP_Q[0] * rCamp - cb[0], BRANDS_CAMP_Q[1] * rCamp - cb[1], BRANDS_CAMP_Q[2] * rCamp - cb[2]];
+    const distKm = Math.hypot(...relB) / 1000;
+    this.camp.distance(distKm, now);
+    if (distKm < CAMP_PREPARE_KM && !this.camp.ready && !this.camp.preparing) void this.camp.prepare();
+    if (distKm < CAMP_DRAW_KM && this.camp.ready) {
+      const upB = BRANDS_CAMP_Q;
+      const eastB = unitV([-upB[1], upB[0], 0]);
+      const southB = unitV([
+        eastB[1] * upB[2] - eastB[2] * upB[1],
+        eastB[2] * upB[0] - eastB[0] * upB[2],
+        eastB[0] * upB[1] - eastB[1] * upB[0],
+      ]);
+      const axes: [Vec3, Vec3, Vec3] = [unitV(toCam(eastB)), unitV(toCam(upB)), unitV(toCam(southB))];
+      const campView: CampView = {
+        rel: toCam(relB),
+        axes,
+        sun: sunCam,
+        sunRadius: 0.005,
+        sunE,
+        timeS,
+        tanH,
+        aspect,
+        pre,
+        mPerM,
+      };
+      this.camp.encode(enc, t.hdr, t.sceneDepth, campView, shown);
+    }
   }
 
   /**

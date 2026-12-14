@@ -1819,6 +1819,23 @@ fn planetAlbedo(k: u32, qb: vec3f, tEm: f32) -> vec4f {
         alb = mix(alb, snowCol, alpSnow * 0.90 * groundW);
         rough = mix(rough, 0.28, alpSnow * groundW);
 
+        // Lot 7: Mirror salt flats (Salar de Uyuni playas) in flat low arid inland basins
+        let playa = smoothstep(0.008, 0.022, landRaw) * smoothstep(0.062, 0.036, landRaw) * smoothstep(0.16, 0.35, erg) * smoothstep(0.045, 0.012, EDM_SLOPE) * smoothstep(55.0, 18.0, EDM_H) * groundW;
+        if (playa > 0.005) {
+          let hexSalt = 0.86 + 0.14 * mottle;
+          alb = mix(alb, vec3f(0.76, 0.75, 0.72) * hexSalt, playa * 0.88);
+          rough = mix(rough, 0.055, playa * 0.92);
+          f0 = mix(f0, 0.032, playa);
+        }
+
+        // Lot 7: Geothermal sulfur-gold & turquoise mineral terraces inside volcanic calderas
+        let geoTherm = smoothstep(0.34, 0.62, volc) * smoothstep(950.0, 420.0, EDM_H) * smoothstep(0.22, 0.06, EDM_SLOPE) * groundW;
+        if (geoTherm > 0.005) {
+          let mineral = mix(vec3f(0.72, 0.58, 0.18), vec3f(0.14, 0.52, 0.54), smoothstep(0.35, 0.72, mottle));
+          alb = mix(alb, mineral, geoTherm * 0.65);
+          rough = mix(rough, 0.22, geoTherm);
+        }
+
         // Wet dark shoreline band within ~3.5 m of sea/river level
         let wetShore = smoothstep(3.5, 0.0, EDM_H) * smoothstep(0.14, -0.02, landRaw) * groundW;
         alb *= mix(1.0, 0.48, wetShore);
@@ -5228,13 +5245,13 @@ fn nearAir(look: vec3f, tEnd: f32, k: u32) -> Air {
   o.T = e.T;
   o.L = e.L;
   if (isEdm) {
-    // High-altitude wispy cirrus & scattered cumulus cloud deck at 7.5 km with K2 silver lining & dusk warmth
+    // High-altitude wispy cirrus shell at 7.5 km — skipped below 30 km when Lot 5 volumetric weather clouds (P.wx) are active
     let ro = -P.near0.xyz;
     let Rc = 1.0 + 7500.0 / P.near4.w;
     let b = dot(ro, look);
     let c = dot(ro, ro) - Rc * Rc;
     let disc = b * b - c;
-    if (disc > 0.0) {
+    if (disc > 0.0 && P.wx[0].x < 0.01) {
       let sq = sqrt(disc);
       let tc = select(-b - sq, -b + sq, c < 0.0);
       if (tc > 0.0 && tc < tEnd) {
@@ -5723,6 +5740,14 @@ fn shadeNear(look: vec3f, hit: NearHit) -> vec3f {
       let muSun = max(dot(up, L), 0.0);
       let dayGate = smoothstep(-0.08, 0.08, dot(up, L));
       // Drifting cloud shadows + orbital cloud layer in a single 1-call-site loop (keeps D3D12 inlining lean)
+      // Lot 5: when volumetric weather is active on Edmunds (P.wx[0].x > 0.01), scale ground shadows & rain wetness dynamically
+      let wxOn = P.wx[0].x > 0.01 && orbMix < 0.5;
+      let wxCov = select(0.55, clamp(P.wx[1].z + P.wx[2].z + 0.5 * P.wx[3].z, 0.0, 1.0), wxOn);
+      let wxRain = select(0.0, clamp(P.wx[5].y, 0.0, 1.0), wxOn);
+      if (depth <= 0.0 && wxRain > 0.02) {
+        A *= mix(1.0, 0.62, wxRain);
+        rough = mix(rough, 0.14, wxRain * 0.85);
+      }
       let Lb = toBody(L);
       let sunUp = dot(qb, Lb) > 0.02;
       var clOrb = 0.0;
@@ -5732,7 +5757,7 @@ fn shadeNear(look: vec3f, hit: NearHit) -> vec3f {
         let shH = mix(7500.0, 26000.0, orbMix);
         let qCl = select(qb, normalize(qb + Lb * (shH / (P.near4.w * max(dot(qb, Lb), 0.16)))), ci == 0u);
         let cv = edmundsCloud(qCl, tSec, ci == 1u);
-        if (ci == 0u) { shEdm *= 1.0 - mix(0.55, 0.68, orbMix) * cv; }
+        if (ci == 0u) { shEdm *= 1.0 - mix(min(wxCov * 0.85, 0.82), 0.68, orbMix) * cv; }
         else { clOrb = cv * orbMix; }
       }
       var waterSpecW = select(0.0, smoothstep(0.0, 2.5, depth), depth > 0.0);
@@ -5785,6 +5810,16 @@ fn shadeNear(look: vec3f, hit: NearHit) -> vec3f {
       let bounceCol = vec3f(0.58, 0.34, 0.16) * (0.22 * muSun * dayGate * (1.0 - skyVis));
       let nightFill = vec3f(0.0025, 0.0035, 0.0055) * skyVis;
       var col = sunE * ((A * nl * (1.0 - F) + vec3f(spec)) * shEdm * rs * dayGate + A * (skyCol * skyVis + bounceCol + nightFill));
+      // Lot 8: subtle twilight & night bioluminescent spores on fertile oases & geothermal pools
+      let nightMask = (1.0 - dayGate) * (1.0 - orbMix);
+      if (nightMask > 0.02 && depth <= 0.0) {
+        let bioZone = max(smoothstep(0.32, 0.72, M[1].z) * smoothstep(260.0, 20.0, hit.h), smoothstep(0.42, 0.75, M[0].w) * smoothstep(900.0, 350.0, hit.h) * 0.65);
+        if (bioZone > 0.01) {
+          let pulse = 0.55 + 0.45 * sin(tSec * 1.6 + dot(qb, vec3f(9000.0, -7000.0, 5000.0)));
+          let bioCol = mix(vec3f(0.08, 0.78, 0.62), vec3f(0.85, 0.68, 0.18), smoothstep(0.3, 0.7, M[0].w));
+          col += sunE * bioCol * bioZone * pulse * nightMask * 0.014;
+        }
+      }
       if (waterSpecW > 0.0 && orbMix < 0.9) {
         // Fresnel sky dome reflection on inland seas & rivers (blended smoothly across 2.5 m shoreline)
         let rDir = reflect(-V, nw);

@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { BRANDS_CAMP_H, BRANDS_CAMP_LAT, BRANDS_CAMP_LON, BRANDS_CAMP_Q, buildBrandsCampMesh } from "../src/camp";
+import { placeEdmundsTrees } from "../src/edmunds-forest";
+import { buildEdmundsPropsMesh, EDMUNDS_POIS, WOLF_SITE_Q } from "../src/edmunds-props";
 import { sitesOf } from "../src/game/sites";
 import { planetFrame, toGlobal, toLocal } from "../src/landing";
 import { MESH_STRIDE } from "../src/meshbox";
@@ -136,9 +138,9 @@ describe("Edmunds AAA biomes, relief & CPU/GPU parity", () => {
     for (let i = 0; i < mesh.indexCount; i++) expect(mesh.indices[i]!).toBeLessThan(mesh.vertexCount);
   });
 
-  test("Lot 4: 7 named Edmunds sites and free-camera raster presets are wired cleanly", () => {
+  test("Lot 4-8: 8 named Edmunds sites and free-camera raster presets are wired cleanly", () => {
     const sites = sitesOf("edmunds");
-    expect(sites.length).toBe(7);
+    expect(sites.length).toBe(8);
     const camp = sites.find((s) => s.name.includes("Brand's camp"));
     expect(camp).toBeDefined();
     expect(camp!.lat).toBe(BRANDS_CAMP_LAT);
@@ -147,7 +149,9 @@ describe("Edmunds AAA biomes, relief & CPU/GPU parity", () => {
       "Edmunds: the desert world",
       "Edmunds: the plains",
       "Edmunds: Brand's camp",
+      "Edmunds: Wolf's landing site",
       "Edmunds: the canyon oasis",
+      "Edmunds: the obsidian caldera",
       "Edmunds: the turquoise coast",
       "Edmunds: Gargantua at dusk",
     ]) {
@@ -156,8 +160,46 @@ describe("Edmunds AAA biomes, relief & CPU/GPU parity", () => {
       expect(SCENE_THUMBS[key], `missing SCENE_THUMBS ${key}`).toBeTruthy();
     }
     expect(presets["Edmunds: Brand's camp"]!.ship).toBe(false);
+    expect(presets["Edmunds: Wolf's landing site"]!.ship).toBe(false);
     expect(presets["Edmunds: the canyon oasis"]!.ship).toBe(false);
+    expect(presets["Edmunds: the obsidian caldera"]!.ship).toBe(false);
     expect(presets["Edmunds: the turquoise coast"]!.ship).toBe(false);
+  });
+
+  test("Lot 6: procedural 3D K2 trees populate oases & alpine cordilleras and stay clear of poles & Brand's Camp", () => {
+    // Grand Canyon Oasis (-54, 174) grows rich 3D K2 gallery forests
+    const oasisPoi = EDMUNDS_POIS.find((p) => p.id === "arch-oasis")!;
+    const oasisTrees = placeEdmundsTrees([oasisPoi.q[0] * MR, oasisPoi.q[1] * MR, oasisPoi.q[2] * MR], MR);
+    expect(oasisTrees.total).toBeGreaterThan(80);
+    // South Pole is frozen: zero trees
+    const poleTrees = placeEdmundsTrees([0, 0, -MR], MR);
+    expect(poleTrees.total).toBe(0);
+    // Brand's Camp clearing: no tree inside 120 m of center
+    const campTrees = placeEdmundsTrees([BRANDS_CAMP_Q[0] * MR, BRANDS_CAMP_Q[1] * MR, BRANDS_CAMP_Q[2] * MR], MR);
+    for (const buf of campTrees.byModel) {
+      for (let i = 0; i < buf.length; i += 8) {
+        expect(Math.hypot(buf[i]!, buf[i + 2]!)).toBeGreaterThan(100);
+      }
+    }
+  });
+
+  test("Lots 7-8: procedural arches, volcanic geysers, Wolf Edmunds' crash site, stations & gliders build watertight meshes", () => {
+    const wolfMesh = buildEdmundsPropsMesh([WOLF_SITE_Q[0] * MR, WOLF_SITE_Q[1] * MR, WOLF_SITE_Q[2] * MR], MR);
+    expect(wolfMesh.counts.wolf).toBe(1);
+    expect(wolfMesh.vertexCount).toBeGreaterThan(200);
+    expect(wolfMesh.indexCount % 3).toBe(0);
+
+    const oasisPoi = EDMUNDS_POIS.find((p) => p.id === "arch-oasis")!;
+    const oasisMesh = buildEdmundsPropsMesh([oasisPoi.q[0] * MR, oasisPoi.q[1] * MR, oasisPoi.q[2] * MR], MR);
+    expect(oasisMesh.counts.arches).toBeGreaterThanOrEqual(1);
+    expect(oasisMesh.counts.stations).toBeGreaterThanOrEqual(1);
+    expect(oasisMesh.counts.gliders).toBeGreaterThanOrEqual(5);
+
+    const calderaPoi = EDMUNDS_POIS.find((p) => p.id === "geyser-caldera")!;
+    const calderaMesh = buildEdmundsPropsMesh([calderaPoi.q[0] * MR, calderaPoi.q[1] * MR, calderaPoi.q[2] * MR], MR);
+    expect(calderaMesh.counts.geysers).toBeGreaterThanOrEqual(2);
+    expect(calderaMesh.counts.stations).toBeGreaterThanOrEqual(1);
+    for (let i = 0; i < calderaMesh.indexCount; i++) expect(calderaMesh.indices[i]!).toBeLessThan(calderaMesh.vertexCount);
   });
 
   test("On-foot precision witness: 2026 M roundtrip loses centimetres on Edmunds, camBody bypass is exact", () => {
