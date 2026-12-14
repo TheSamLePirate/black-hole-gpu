@@ -665,59 +665,54 @@ fn fsPart(in: PartOut) -> @location(0) vec4f {
   return vec4f(in.col * u.img.w * soft, soft);
 }
 
-// ---- Pass 6: GPU 4-Species Avian / Bird Ecosystem (Murmuration Nuées, Soaring Eagles, Coastal Gulls, V-Cranes) ----
-// 342 birds rendered in ONE instanced draw call (12-triangle articulated wing-flapping bird mesh, 0 CPU per-frame cost!)
+// ---- Pass 6: GPU Silhouette Avian Flocks (900 Murmuration Nuées + Soaring Raptors + Coastal Skimmers + V-Formations) ----
+// 1 032 birds rendered in ONE instanced draw call (ultra-clean 2-triangle flapping V-silhouette = 2 064 tris total, 0 CPU cost!)
 struct BirdOut {
   @builtin(position) pos: vec4f,
   @location(0) camP: vec3f,
-  @location(1) camN: vec3f,
-  @location(2) @interpolate(flat) col: vec3f,
-  @location(3) wingTip: f32,
 };
 
 // Analytical 3D trajectory in local [East, Up, South] metres for bird `ii` at time `t`
 fn birdTrajectory(ii: u32, t: f32, camL: vec3f) -> vec4f {
-  // Returns xyz = local pos, w = flap phase multiplier (0 = pure glide, 1 = active flap)
-  let id = f32(ii);
-  if (ii < 240u) {
-    // Species 0: MURMURATION STARLINGS ("Nuées" — 2 huge undulating flocks of 120 birds!)
-    let flockId = f32(ii / 120u);
-    let member = f32(ii % 120u);
-    let u0 = member / 120.0;
-    let phi = u0 * 6.283185 * 3.0;
+  // Returns xyz = local pos, w = flap amplitude (0 = pure glide, 1 = active flap)
+  if (ii < 900u) {
+    // Species 0: MASSIVE MURMURATION STARLINGS ("Nuées" — 3 cohesive undulating flocks of 300 birds = 900!)
+    let flockId = f32(ii / 300u);
+    let member = f32(ii % 300u);
+    let u0 = member / 300.0;
+    let phi = u0 * 6.283185 * 5.0;
     let ring = hash1(member * 7.13 + flockId * 31.0);
     let spread = hash1(member * 13.37 + flockId * 17.0);
-    // Cohesive flock center weaving smoothly across the mid-sky valley corridor (visible above trees & lakes!)
-    let ft = t * 0.14 + flockId * 3.14159 + 0.9;
-    let cx = camL.x + sin(ft) * 95.0 + cos(ft * 2.1 + flockId) * 35.0;
-    let cz = camL.z + cos(ft * 0.82) * 95.0 + sin(ft * 1.7) * 32.0;
-    let cy = camL.y + 10.0 + flockId * 14.0 + sin(ft * 1.9 + flockId) * 9.0;
-    // Ribbon-vortex murmuration wave: density pulses & twists cohesively as the flock turns!
-    let wave = t * 0.95 + u0 * 6.283185;
-    let rad = (9.0 + 15.0 * ring) * (0.65 + 0.35 * sin(t * 0.65 + u0 * 4.0));
-    let ox = cos(wave) * rad + sin(wave * 2.3 + phi) * 5.5 * spread;
-    let oz = sin(wave * 0.9 + flockId) * rad + cos(wave * 1.9 - phi) * 5.5 * spread;
-    let oy = sin(wave * 1.6 + phi) * (4.0 + 6.0 * spread);
+    // Cohesive flock center weaving smoothly across the mid-sky valley corridor
+    let ft = t * (0.13 + 0.02 * flockId) + flockId * 2.0944 + 0.9;
+    let cx = camL.x + sin(ft) * (88.0 + 18.0 * flockId) + cos(ft * 2.1 + flockId) * 32.0;
+    let cz = camL.z + cos(ft * 0.84) * (88.0 + 18.0 * flockId) + sin(ft * 1.7) * 30.0;
+    let cy = camL.y + 12.0 + flockId * 11.0 + sin(ft * 1.8 + flockId) * 8.0;
+    // Organic murmuration ribbon-wave: dense twisting swarm that stretches and compresses in mid-air
+    let wave = t * 0.92 + u0 * 6.283185 * 1.5;
+    let rad = (6.0 + 17.0 * ring) * (0.60 + 0.40 * sin(t * 0.65 + u0 * 6.28));
+    let ox = cos(wave) * rad + sin(wave * 2.1 + phi) * 5.5 * spread;
+    let oz = sin(wave * 0.88 + flockId) * rad + cos(wave * 1.8 - phi) * 5.5 * spread;
+    let oy = sin(wave * 1.5 + phi) * (3.5 + 6.5 * spread);
     return vec4f(cx + ox, cy + oy, cz + oz, 1.0);
-  } else if (ii < 258u) {
-    // Species 1: THERMAL SOARING EAGLES / K2 CONDORS (18 large raptors in wide high circular thermals)
-    let k = f32(ii - 240u);
+  } else if (ii < 924u) {
+    // Species 1: THERMAL SOARING RAPTORS (24 large silhouettes in wide circular thermals)
+    let k = f32(ii - 900u);
     let r1 = hash1(k * 9.17 + 4.1);
     let r2 = hash1(k * 15.3 + 8.7);
     let r3 = hash1(k * 23.7 + 1.9);
-    let rad = 55.0 + 85.0 * r1;
+    let rad = 55.0 + 90.0 * r1;
     let ang = t * (0.09 + 0.05 * r2) * select(-1.0, 1.0, (ii & 1u) == 0u) + r3 * 6.283185;
-    let ox = (r1 - 0.5) * 140.0;
-    let oz = (r2 - 0.5) * 140.0;
+    let ox = (r1 - 0.5) * 145.0;
+    let oz = (r2 - 0.5) * 145.0;
     let px = camL.x + ox + cos(ang) * rad;
     let pz = camL.z + oz + sin(ang) * rad;
-    let py = camL.y + 18.0 + 48.0 * r3 + sin(t * 0.25 + k) * 7.0;
-    // Long serene thermal glides interrupted by occasional deep flaps
-    let glide = smoothstep(0.62, 0.85, sin(t * 0.45 + k * 2.7));
+    let py = camL.y + 20.0 + 48.0 * r3 + sin(t * 0.25 + k) * 7.0;
+    let glide = smoothstep(0.65, 0.88, sin(t * 0.45 + k * 2.7));
     return vec4f(px, py, pz, glide);
-  } else if (ii < 306u) {
-    // Species 2: COASTAL GULLS / SEABIRDS (48 agile figure-8 skimming & swooping birds)
-    let k = f32(ii - 258u);
+  } else if (ii < 984u) {
+    // Species 2: COASTAL SKIMMERS (60 agile figure-8 sweeping & swooping silhouettes)
+    let k = f32(ii - 924u);
     let r1 = hash1(k * 6.31 + 2.3);
     let r2 = hash1(k * 11.9 + 5.7);
     let r3 = hash1(k * 19.1 + 9.1);
@@ -729,27 +724,25 @@ fn birdTrajectory(ii: u32, t: f32, camL: vec3f) -> vec4f {
     let flap = 0.35 + 0.65 * smoothstep(-0.1, 0.5, sin(t * 0.9 + k * 1.9));
     return vec4f(px, py, pz, flap);
   } else {
-    // Species 3: V-FORMATION MIGRATORY CRANES (36 birds in 3 classic synchronized V-echelons of 12!)
-    let vId = f32((ii - 306u) / 12u);
-    let slot = i32((ii - 306u) % 12u);
+    // Species 3: V-FORMATION MIGRATORS (48 birds in 4 classic synchronized V-echelons of 12!)
+    let vId = f32((ii - 984u) / 12u);
+    let slot = i32((ii - 984u) % 12u);
     let side = select(-1.0, 1.0, (slot & 1) == 0);
-    let rank = f32((slot + 1) / 2); // 0 = leader, 1..6 = wingmen
-    let speed = 13.5 + vId * 2.0;
-    let hdg = vId * 2.094 + 0.4; // 3 different migration corridors
+    let rank = f32((slot + 1) / 2);
+    let speed = 13.5 + vId * 1.8;
+    let hdg = vId * 1.5708 + 0.35;
     let dirX = cos(hdg);
     let dirZ = sin(hdg);
     let rightX = -dirZ;
     let rightZ = dirX;
-    // Wrap V-formation smoothly across a 420 m sky corridor around the camera
-    let travel = (fract((t * speed + vId * 140.0 + 60.0) / 420.0) - 0.5) * 420.0;
-    let latOff = (vId - 1.0) * 50.0;
+    let travel = (fract((t * speed + vId * 110.0 + 50.0) / 420.0) - 0.5) * 420.0;
+    let latOff = (vId - 1.5) * 45.0;
     let lx = camL.x + dirX * travel + rightX * latOff;
     let lz = camL.z + dirZ * travel + rightZ * latOff;
-    let ly = camL.y + 14.0 + vId * 14.0;
-    // Classic 35° chevron V spacing with subtle living bob
-    let back = rank * 4.8;
-    let out = rank * 3.4 * side;
-    let bob = sin(t * 2.2 + rank * 0.9 + vId) * 0.55;
+    let ly = camL.y + 15.0 + vId * 11.0;
+    let back = rank * 4.5;
+    let out = rank * 3.2 * side;
+    let bob = sin(t * 2.2 + rank * 0.9 + vId) * 0.5;
     return vec4f(lx - dirX * back + rightX * out, ly + bob, lz - dirZ * back + rightZ * out, 0.95);
   }
 }
@@ -757,7 +750,6 @@ fn birdTrajectory(ii: u32, t: f32, camL: vec3f) -> vec4f {
 @vertex
 fn vsBird(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> BirdOut {
   var o: BirdOut;
-  // Hide birds in the volcanic caldera (mode == 1) or at deep night
   let mode = u32(u.ext.w + 0.5);
   if (mode == 1u || u.shL.w < 0.03) {
     o.pos = vec4f(2.0, 2.0, 2.0, 1.0);
@@ -771,104 +763,52 @@ fn vsBird(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> B
 
   let fwd = normalize(p1.xyz - p0.xyz + vec3f(1e-4, 0.0, 0.0));
   let fwd2 = normalize(p2.xyz - p1.xyz + vec3f(1e-4, 0.0, 0.0));
-  var right = normalize(cross(vec3f(0.0, 1.0, 0.0), fwd) + vec3f(1e-5, 0.0, 0.0));
-  var up = cross(fwd, right);
-  // Natural aerodynamic bank angle into turns
+  let right = normalize(cross(vec3f(0.0, 1.0, 0.0), fwd) + vec3f(1e-5, 0.0, 0.0));
+  let up = cross(fwd, right);
   let turn = clamp(dot(fwd2 - fwd, right) * 14.0, -0.85, 0.85);
   let cr = cos(turn);
   let sr = sin(turn);
   let bRight = right * cr + up * sr;
   let bUp = up * cr - right * sr;
 
-  // Species wingspan, flap frequency & plumage palette
   let id = f32(ii);
   var scale = 0.55;
-  var freq = 7.5;
-  var baseCol = vec3f(0.05, 0.07, 0.10);
-  if (ii < 240u) {
-    // Murmuration starlings / K2 swifts: sleek, fast, dark iridescent indigo-emerald
-    scale = 0.66 + 0.20 * hash1(id * 3.1);
-    freq = 7.6 + 1.2 * hash1(id * 5.7);
-    baseCol = mix(vec3f(0.03, 0.05, 0.08), vec3f(0.06, 0.11, 0.10), hash1(id * 11.3));
-  } else if (ii < 258u) {
-    // Thermal soaring eagles / condors: majestic 2.4 m wingspan, warm bronze-ochre
-    scale = 1.95 + 0.45 * hash1(id * 4.3);
+  var freq = 7.6;
+  if (ii < 900u) {
+    scale = 0.50 + 0.18 * hash1(id * 3.1);
+    freq = 7.5 + 1.4 * hash1(id * 5.7);
+  } else if (ii < 924u) {
+    scale = 1.65 + 0.40 * hash1(id * 4.3);
     freq = 1.85;
-    baseCol = vec3f(0.24, 0.16, 0.09);
-  } else if (ii < 306u) {
-    // Coastal gulls: crisp white-silver with dark wingtips
-    scale = 0.92 + 0.22 * hash1(id * 6.7);
+  } else if (ii < 984u) {
+    scale = 0.78 + 0.20 * hash1(id * 6.7);
     freq = 3.9;
-    baseCol = vec3f(0.76, 0.78, 0.80);
   } else {
-    // V-formation cranes: graceful 1.6 m wingspan, warm ivory & terracotta
-    scale = 1.45;
+    scale = 1.15;
     freq = 2.8;
-    baseCol = vec3f(0.68, 0.62, 0.52);
   }
 
-  // 12-triangle articulated bird mesh (36 vertices):
-  //   0..5: sleek fusiform body (beak -> torso -> tail)
-  //   6..17: left inner wing + left outer tapered wingtip (2 articulated segments!)
-  //   18..29: right inner wing + right outer tapered wingtip
-  //   30..35: fanned tail
+  // Ultra-clean 2-triangle (6-vertex) flapping V-wing bird silhouette
   let flap = sin(t * freq * 6.283185 + hash1(id * 9.7) * 6.283185) * p0.w;
-  let innerY = flap * 0.32 + 0.08 * (1.0 - p0.w); // slight soaring dihedral when gliding!
-  let outerY = flap * 0.62 - cos(t * freq * 6.283185 + hash1(id * 9.7) * 6.283185) * 0.14 * p0.w + 0.14 * (1.0 - p0.w);
-
-  // Local bird coordinates: x = right, y = up, z = forward
-  let beak = vec3f(0.0, 0.01, 0.58);
-  let chestL = vec3f(-0.10, 0.0, 0.12);
-  let chestR = vec3f(0.10, 0.0, 0.12);
-  let hipL = vec3f(-0.07, 0.0, -0.26);
-  let hipR = vec3f(0.07, 0.0, -0.26);
-  let tailL = vec3f(-0.16, 0.02, -0.62);
-  let tailR = vec3f(0.16, 0.02, -0.62);
-  let tailC = vec3f(0.0, 0.01, -0.50);
-
-  let lMidF = vec3f(-0.56, innerY, 0.18);
-  let lMidB = vec3f(-0.52, innerY, -0.14);
-  let lTip = vec3f(-1.12, outerY, -0.16);
-  let rMidF = vec3f(0.56, innerY, 0.18);
-  let rMidB = vec3f(0.52, innerY, -0.14);
-  let rTip = vec3f(1.12, outerY, -0.16);
-
-  let verts = array<vec3f, 36>(
-    // Body (2 tris)
-    beak, chestL, chestR,
-    chestL, hipL, chestR,
-    chestR, hipL, hipR,
-    // Tail (2 tris)
-    hipL, tailL, tailC,
-    hipR, tailC, tailR,
-    hipL, tailC, hipR,
-    // Left inner wing (2 tris)
-    chestL, lMidF, lMidB,
-    chestL, lMidB, hipL,
-    // Left outer wingtip (1 tri)
-    lMidF, lTip, lMidB,
-    // Right inner wing (2 tris)
-    chestR, rMidB, rMidF,
-    chestR, hipR, rMidB,
-    // Right outer wingtip (1 tri)
-    rMidF, rMidB, rTip,
+  let tipY = flap * 0.52 + 0.10 * (1.0 - p0.w);
+  let nose = vec3f(0.0, 0.0, 0.42);
+  let tail = vec3f(0.0, 0.0, -0.36);
+  let lTip = vec3f(-1.0, tipY, -0.18);
+  let rTip = vec3f(1.0, tipY, -0.18);
+  let verts = array<vec3f, 6>(
+    nose, lTip, tail,
+    nose, tail, rTip,
   );
   let bp = verts[vi] * scale;
   let localP = p0.xyz + bRight * bp.x + bUp * bp.y + fwd * bp.z;
   let q = toCam(localP, 1.0);
-  if (q.z < 1.0 || q.z > 900.0) {
+  if (q.z < 1.5 || q.z > 900.0) {
     o.pos = vec4f(2.0, 2.0, 2.0, 1.0);
     return o;
   }
   let ndc = vec2f(q.x / (q.z * u.view.x), q.y / (q.z * u.view.y));
   o.pos = vec4f(ndc * q.z, clipDepth(q.z) * q.z, q.z);
   o.camP = q;
-  // Approximate wing normal tilted by flap angle for dynamic sunlight flashes as the flock banks!
-  let wingSide = sign(bp.x);
-  let localN = normalize(bUp + bRight * (-wingSide * flap * 0.45));
-  o.camN = normalize(toCam(localN, 0.0));
-  o.col = baseCol;
-  o.wingTip = smoothstep(0.55, 1.05, abs(verts[vi].x));
   return o;
 }
 
@@ -883,17 +823,9 @@ fn fsBird(in: BirdOut) -> @location(0) vec4f {
   let sd = sceneDepth[idx] * u.img.z;
   if (sd > 0.0 && sd < dist * 0.996) { discard; }
 
-  let V = -in.camP / max(dist, 1e-4);
-  var N = normalize(in.camN);
-  if (dot(N, V) < 0.0) { N = -N; }
-  let L = normalize(u.sun.xyz);
-  let nl = max((dot(N, L) + 0.25) / 1.25, 0.0);
-  let backLit = pow(max(dot(-V, L), 0.0), 3.0) * 0.45;
-  // Darker primary wingtip feathers for realistic silhouette contrast (gulls, eagles, cranes)
-  let alb = mix(in.col, in.col * 0.28, in.wingTip * 0.85);
+  // Crisp pure black/charcoal silhouette gently softened by K2 aerial haze with distance
   let sunC = u.sunE.rgb;
-  var col = sunC * alb * (nl * 1.35 + backLit * vec3f(1.2, 0.95, 0.5) + vec3f(0.18, 0.24, 0.36) * 0.35);
-  col = applyK2Aerial(col, dist, in.camP, 40.0, sunC);
+  let col = applyK2Aerial(vec3f(0.014, 0.015, 0.018) * sunC, dist, in.camP, 40.0, sunC);
   let fade = smoothstep(880.0, 620.0, dist);
   return vec4f(col * u.img.w * fade, fade);
 }

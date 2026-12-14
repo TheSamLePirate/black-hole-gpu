@@ -1423,10 +1423,10 @@ export class EdmundsForestRenderer {
         rp.setIndexBuffer(g.farIbuf, "uint16");
         rp.drawIndexed(18, fp.count, 0, 0, 0);
       }
-      // Pass 6: 4-species GPU avian flocks (240 murmuration nuée starlings, 18 soaring eagles, 48 coastal gulls, 36 V-cranes)
+      // Pass 6: 1 032 black silhouette GPU birds (900 in 3 murmuration nuées, 24 thermal raptors, 60 coastal skimmers, 48 V-migrators)
       rp.setPipeline(g.birdPipe);
       rp.setBindGroup(0, this.bind!.birdGroups[slot]!);
-      rp.draw(36, 342, 0, 0);
+      rp.draw(6, 1032, 0, 0);
       // Pass 5: 900 GPU volumetric atmospheric particles (golden pollen, bioluminescent spores, volcanic embers, desert dust)
       rp.setPipeline(g.partPipe);
       rp.setBindGroup(0, this.bind!.partGroups[slot]!);
