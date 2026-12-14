@@ -130,3 +130,136 @@ export function parseBdtopoDecks(json: unknown): Map<string, DeckLine[]> {
   }
   return out;
 }
+
+// One hydrographic survey per z12 square, shared by the scene (z14), imagery and relief.
+// The IGN supplies a class, not an exact wetted width. Keep polygons and explicit OSM widths.
+export function hydroUrl(x: number, y: number, z: number): string {
+  const scale = 2 ** (z - 12);
+  const a = Math.floor(x / scale),
+    b = Math.floor(y / scale);
+  const lat = (v: number) => (Math.atan(Math.sinh(Math.PI * (1 - v / 2048))) * 180) / Math.PI;
+  const box = [lat(b + 1), (a * 360) / 4096 - 180, lat(b), ((a + 1) * 360) / 4096 - 180].map((v) => v.toFixed(7));
+  return (
+    "https://data.geopf.fr/wfs/ows?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&TYPENAMES=BDTOPO_V3:troncon_hydrographique" +
+    "&OUTPUTFORMAT=application/json&PROPERTYNAME=geometrie,classe_de_largeur,persistance,cpx_toponyme_de_cours_d_eau,position_par_rapport_au_sol" +
+    "&COUNT=1000&BBOX=" +
+    box.join(",") +
+    ",urn:ogc:def:crs:EPSG::4326&srsName=EPSG:4326"
+  );
+}
+
+/** Tile coordinates (fraction of the source MVT, not the output sub-tile). */
+export type HydroWidth = (u: number, v: number, name: unknown) => number | undefined;
+type HydroSegment = { ax: number; ay: number; dx: number; dy: number; len2: number; name: string; width: number };
+const hydroName = (s: unknown) => (typeof s === "string" ? s.trim().toLowerCase() : "");
+
+/** Index the survey once per z12 square. Local Web Mercator distances corrected at the
+ * square's latitude. The narrow search radius avoids importing a neighbouring arm's class. */
+export function hydroIndex(json: unknown, x12: number, y12: number): HydroWidth {
+  const scale = 40075016.7 / 4096 / Math.cosh(Math.PI * (1 - y12 / 2048));
+  const grid = new Map<number, HydroSegment[]>();
+  const features = (json as { features?: unknown })?.features;
+  if (!Array.isArray(features)) throw new Error("Missing IGN hydrography");
+  const cell = (m: number) => Math.floor(m / 64);
+  for (const f of features) {
+    const p = f?.properties,
+      g = f?.geometry;
+    if (p?.position_par_rapport_au_sol !== "0" || g?.type !== "LineString" || !Array.isArray(g.coordinates)) continue;
+    const width =
+      p.classe_de_largeur === "Entre 0 et 5 m"
+        ? p.persistance === "Intermittent"
+          ? 1.5
+          : 3
+        : p.classe_de_largeur === "Entre 5 et 15 m"
+          ? 10
+          : 0;
+    if (!width) continue;
+    const name = hydroName(p.cpx_toponyme_de_cours_d_eau);
+    let ax = NaN,
+      ay = NaN;
+    for (const c of g.coordinates) {
+      if (!Array.isArray(c) || !Number.isFinite(c[0]) || !Number.isFinite(c[1])) {
+        ax = NaN;
+        continue;
+      }
+      const bx = (((c[0] + 180) * 4096) / 360 - x12) * scale;
+      const by = ((1 - Math.asinh(Math.tan((c[1] * Math.PI) / 180)) / Math.PI) * 2048 - y12) * scale;
+      const dx = bx - ax,
+        dy = by - ay,
+        len2 = dx * dx + dy * dy;
+      if (len2 > 0 && len2 < 1e8) {
+        // A named reach may diverge near a covered section. Only carry its class across
+        // a short gap if the nearest surveyed line agrees, never to an unrelated stream.
+        const margin = name ? 64 : 4;
+        const segment = { ax, ay, dx, dy, len2, name, width };
+        for (let j = cell(Math.max(-32, Math.min(ay, by) - margin)); j <= cell(Math.min(scale + 32, Math.max(ay, by) + margin)); j++)
+          for (let i = cell(Math.max(-32, Math.min(ax, bx) - margin)); i <= cell(Math.min(scale + 32, Math.max(ax, bx) + margin)); i++) {
+            const key = j * 256 + i;
+            const bucket = grid.get(key);
+            if (bucket) bucket.push(segment);
+            else grid.set(key, [segment]);
+          }
+      }
+      ax = bx;
+      ay = by;
+    }
+  }
+  return (u, v, rawName) => {
+    const x = u * scale,
+      y = v * scale;
+    const bucket = grid.get(cell(y) * 256 + cell(x));
+    if (!bucket) return;
+    const name = hydroName(rawName);
+    let best = 64 ** 2,
+      width: number | undefined;
+    for (const s of bucket) {
+      const a = x - s.ax,
+        b = y - s.ay;
+      const t = Math.max(0, Math.min(1, (a * s.dx + b * s.dy) / s.len2));
+      const d = (a - t * s.dx) ** 2 + (b - t * s.dy) ** 2;
+      if (d < best) {
+        best = d;
+        width = name && s.name ? (name === s.name ? s.width : undefined) : d <= 16 ? s.width : undefined;
+      }
+    }
+    return width;
+  };
+}
+
+// Short-lived worker index above the persistent tile/zone cache. Misses retry after
+// a cooldown so an unavailable WFS cannot stall every child of a relief tile.
+const surveys = new Map<string, { until: number; index: Promise<HydroWidth | undefined> }>();
+export async function hydroForTile(
+  x: number,
+  y: number,
+  z: number,
+  load: (url: string) => Promise<unknown> = loadHydro,
+): Promise<HydroWidth | undefined> {
+  if (z < 12 || !inBdtopoBox(x, y, z)) return;
+  const url = hydroUrl(x, y, z),
+    scale = 2 ** (z - 12),
+    a = Math.floor(x / scale),
+    b = Math.floor(y / scale);
+  let entry = surveys.get(url);
+  if (!entry || entry.until < Date.now()) {
+    const next = {
+      until: Date.now() + 600000,
+      index: load(url)
+        .then((j) => hydroIndex(j, a, b))
+        .catch(() => {
+          next.until = Date.now() + 30000;
+          return undefined;
+        }),
+    };
+    surveys.set(url, next);
+    entry = next;
+    if (surveys.size > 24) surveys.delete(surveys.keys().next().value!);
+  }
+  const query = await entry.index;
+  return query ? (u, v, name) => query((x + u) / scale - a, (y + v) / scale - b, name) : undefined;
+}
+async function loadHydro(url: string): Promise<unknown> {
+  const r = await fetch(url, { signal: AbortSignal.timeout(4500) });
+  if (!r.ok) throw new Error(`IGN hydrography ${r.status}`);
+  return r.json();
+}

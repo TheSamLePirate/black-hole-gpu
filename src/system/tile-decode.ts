@@ -2,9 +2,10 @@
 // Terrarium's heights, the imagery's colours brought into the Blue Marble's (EOX's fit, the orthophotos'), the night's lights
 // packed with the day — pure functions, the same in the decode worker (tile-decode-worker.ts) and, where there is none (the
 // tests), in the page. No allocation a pixel: the colours' loops write their tile's words straight.
+import { hydroForTile } from "./bdtopo";
 import type { OrthoFit } from "./national";
 import { roadLightByte, roadMask, spreadLights, tileMetresPerPixel } from "./night-roads";
-import { bridgeMask, waterMask } from "./water-mask";
+import { bridgeMask, hasWaterways, waterMask } from "./water-mask";
 import { clearOverBridges, clearOverWater, clearSeaNoise, flattenUnderWater } from "./water-flatten";
 import { cellFootBoxesKept, cellLevelRoadsKept, levelTileMarked } from "./street-level";
 import { type DelightIn, type DelightStats, delightTile } from "./ortho-delight";
@@ -171,7 +172,7 @@ export type DecodeRequest =
       fit: OrthoFit | null;
       fine: boolean;
       /** (a street level's — night-roads.ts —: its tile, and OpenFreeMap's vector tile there, null if none came) */
-      roads?: { z: number; y: number; mvt: ArrayBuffer | null; sub: { k: number; x: number; y: number } } | null;
+      roads?: { hydroX?: number; z: number; y: number; mvt: ArrayBuffer | null; sub: { k: number; x: number; y: number } } | null;
     }
   /** (L7b's prototype — ortho-delight.ts) `delight`: the canopy under it, its cast shadows lifted before its colours */
   | { id: number; op: "ortho"; blob: Blob; fit: OrthoFit; delight?: DelightIn }
@@ -187,6 +188,7 @@ export type DecodeRequest =
       y: number;
       sub: { k: number; x: number; y: number };
       level?: boolean;
+      hydroX?: number;
     }
   /** (25 Nov 2026 — street-level.ts) a relief tile's ground (TILE², its marks kept) levelled under the roads of the street cells about
    *  it, their pavements to the façades of the building cells' footprints (street-level-book.ts orders it) */
@@ -204,6 +206,12 @@ export type DecodeReply = {
   error?: string;
 };
 
+// Source tile, before selecting a child square. The same index serves all its children.
+function hydroOf(q: { mvt: ArrayBuffer | null; hydroX?: number; y: number; z: number; sub: { k: number } }) {
+  const k = q.sub.k;
+  return q.hydroX === undefined || !q.mvt || !hasWaterways(q.mvt) ? undefined : hydroForTile(q.hydroX >> k, q.y >> k, q.z - k);
+}
+
 /** The request's work, wherever it runs: the arrays it gives (to be handed over, not copied) */
 export async function decodeTile(
   q: DecodeRequest,
@@ -216,7 +224,7 @@ export async function decodeTile(
     return { heights: q.heights, moved };
   }
   if (q.op === "flatten") {
-    const cover = waterMask(q.mvt, tileMetresPerPixel(q.z, q.y), q.sub, false);
+    const cover = waterMask(q.mvt, tileMetresPerPixel(q.z, q.y), q.sub, false, false, await hydroOf(q));
     const T2 = 256 * 256;
     if (cover && q.level !== false) flattenUnderWater(q.heights.subarray(0, T2), cover, tileMetresPerPixel(q.z, q.y));
     if (cover && q.heights.length >= 2 * T2) clearOverWater(q.heights.subarray(T2, 2 * T2), cover);
@@ -267,7 +275,7 @@ export async function decodeTile(
     roads = { mask, mpp };
     // (PLAN-J8 J8-E: the same tile's rivers and lakes — their cover, sRGB-encoded: the layer is read through an sRGB view)
     try {
-      const w = q.roads.mvt ? waterMask(q.roads.mvt, mpp, q.roads.sub) : null;
+      const w = q.roads.mvt ? waterMask(q.roads.mvt, mpp, q.roads.sub, true, false, await hydroOf(q.roads)) : null;
       if (w) water = waterBytes(w);
     } catch {
       /* (none: no water there) */

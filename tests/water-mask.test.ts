@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { PbfWriter } from "pbf";
 import { clearOverBridges } from "../src/system/water-flatten";
-import { bridgeMask, waterMask } from "../src/system/water-mask";
+import { bridgeMask, waterMask, waterwayWidth } from "../src/system/water-mask";
 import { earthDataDir, readKept } from "./e2e/lib/earth-cache";
 
 // PLAN-J8 J8-E: the inland water of a vector tile — its `water` polygons and `waterway` lines — drawn into a 256² coverage, the sea
@@ -110,7 +110,7 @@ test("(25 Nov 2026) the sea's coverage asked alone: its polygons, no lake, no ri
 });
 
 test("a river's line: its width over the pixel, a stream under a texel its share of it, a tunnel none", () => {
-  // (a river across the tile at y 2048; a stream at y 1024; at 10 m a texel a river 40 m wide covers ~4 texels, a stream 4 m 0.4)
+  // (a river across the tile at y 2048; a stream at y 1024; at 10 m a texel a river 14 m wide covers 1.4 texels, a stream 3 m 0.3)
   const t = tile({
     waterway: [
       {
@@ -136,14 +136,14 @@ test("a river's line: its width over the pixel, a stream under a texel its share
     ],
   });
   const m = waterMask(t, 10)!;
-  // (40 m at 10 m a texel: rows 126–129 whole, none two texels past)
-  expect(at(m, 100, 127)).toBe(1);
-  expect(at(m, 100, 129)).toBeGreaterThan(0.9);
-  expect(at(m, 100, 132)).toBe(0);
-  // (the stream: at most its share, 0.4, never a whole texel's — the mips fade it, no dotted line)
-  // (on the texels' seam: each its half — together its 0.4)
-  expect(at(m, 100, 63) + at(m, 100, 64)).toBeCloseTo(0.4, 3);
-  expect(Math.max(at(m, 100, 63), at(m, 100, 64))).toBeLessThanOrEqual(0.4 + 1e-6);
+  // (14 m at 10 m a texel, centred between two rows)
+  expect(at(m, 100, 127)).toBeCloseTo(0.7);
+  expect(at(m, 100, 128)).toBeCloseTo(0.7);
+  expect(at(m, 100, 129)).toBe(0);
+  // (the stream: at most its share, 0.3, never a whole texel's — the mips fade it, no dotted line)
+  // (on the texels' seam: each its half — together its 0.3)
+  expect(at(m, 100, 63) + at(m, 100, 64)).toBeCloseTo(0.3, 3);
+  expect(Math.max(at(m, 100, 63), at(m, 100, 64))).toBeLessThanOrEqual(0.3 + 1e-6);
   expect(
     waterMask(
       tile({
@@ -294,4 +294,38 @@ test("(3 Dec 2026) the bridges' decks for the far overground (bridgeMask): a mot
   expect(clearOverBridges(over, m)).toBe(1);
   expect(over[128 * 256 + 100]).toBe(0);
   expect(over[120 * 256 + 100]).toBe(120);
+});
+
+test("waterway widths prefer metric data and reject malformed or unknown classes", () => {
+  expect(waterwayWidth("stream", "1.25 m")).toBe(1.25);
+  expect(waterwayWidth("river", 6)).toBe(6);
+  expect(waterwayWidth("stream", "15 ft")).toBe(3);
+  expect(waterwayWidth("canal", -1)).toBe(8);
+  expect(waterwayWidth("not-water", 8)).toBe(0);
+});
+
+test("the IGN class narrows the same line in the river bed and in the distant mask, metric width wins", async () => {
+  const { surveyWidth } = await import("../src/system/water-mask");
+  const hydro = () => 3;
+  expect(surveyWidth(hydro, "river", { width: "6 m" }, 0, 0)).toBe(6);
+  expect(surveyWidth(hydro, "river", { brunnel: "bridge" }, 0, 0)).toBeUndefined();
+  const raw = tile({
+    waterway: [
+      {
+        type: 2,
+        cls: "river",
+        rings: [
+          [
+            [0, 2048],
+            [4096, 2048],
+          ],
+        ],
+      },
+    ],
+  });
+  const span = (m: Float32Array) => Array.from({ length: 256 }, (_, i) => at(m, 128, i)).reduce((a, b) => a + b, 0);
+  for (const cut of [true, false]) {
+    expect(span(waterMask(raw, 1, undefined, cut)!)).toBeCloseTo(14);
+    expect(span(waterMask(raw, 1, undefined, cut, false, hydro)!)).toBeCloseTo(3);
+  }
 });

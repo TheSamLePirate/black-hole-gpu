@@ -5,7 +5,7 @@
 // ask the same URLs, to the character.
 
 import { inUsa, mapterhornGroundTiles, mapterhornUrl, USA_GROUND_Z } from "./usa-ground";
-import { BDTOPO_Z, bdtopoUrl } from "./bdtopo";
+import { BDTOPO_Z, bdtopoUrl, hydroUrl, inBdtopoBox } from "./bdtopo";
 import { OVERTURE_LIST, overtureBaseZoneUrl, overtureZoneUrl } from "./pmtiles";
 import { TURBINE_REACH_M, TURBINE_Z } from "./turbines";
 import { tileUrl } from "./earth-tiles";
@@ -169,6 +169,9 @@ export function sceneryChains(q: SceneryAsk): string[][] {
   for (const u of demTiles(q.lat, bounds)) out.push([u]);
   const survey = surveyOf(q);
   if (survey === "ign") {
+    const hydro = new Set<string>();
+    for (const t of osmTiles(q.lat, q.lon, bounds, q.reach).tiles) if (inBdtopoBox(t.x, t.y, OSM_Z)) hydro.add(hydroUrl(t.x, t.y, OSM_Z));
+    for (const url of hydro) out.push([url]);
     out.push(...surveyChains(q.lat, q.lon, surveyReach(radius)));
     for (const t of bdtopoTiles(q.lat, q.lon, radius, q.reach)) out.push([bdtopoUrl(t.x, t.y)]);
   } else if (survey === "swisstopo")

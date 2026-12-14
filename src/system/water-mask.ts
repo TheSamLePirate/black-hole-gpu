@@ -11,8 +11,13 @@
 
 import { VectorTile } from "@mapbox/vector-tile";
 import { PbfReader } from "pbf";
+import type { HydroWidth } from "./bdtopo";
 import { roadWidth } from "./scenery-geometry";
 
+/** Skip the WFS for tiles without linear water, including open sea. */
+export function hasWaterways(raw: ArrayBuffer) {
+  return !!new VectorTile(new PbfReader(new Uint8Array(raw))).layers.waterway?.length;
+}
 const TILE = 256;
 /** the polygons' supersampling a side (4 × 4 a texel: the coverage in sixteenths) */
 const SS = 4;
@@ -21,7 +26,21 @@ const WATER_SKIP = new Set(["ocean", "sea", "swimming_pool"]);
 /** (25 Nov 2026) the sea's own classes — `sea` asks their coverage alone (water-flatten.ts clearSeaNoise) */
 const SEA_CLASSES = new Set(["ocean", "sea"]);
 /** each `waterway` class's width [m] (OpenMapTiles gives none): a river's, a canal's, a stream's, a ditch's */
-export const WATERWAY_WIDTH_M: Record<string, number> = { river: 40, canal: 18, stream: 4, drain: 2, ditch: 1.5 };
+export const WATERWAY_WIDTH_M: Record<string, number> = { river: 14, canal: 8, stream: 3, drain: 2, ditch: 1.5 };
+/** Shared by local geometry, distant coverage and bed flattening. Bare numbers are metres. */
+export function waterwayWidth(cls: string, width: unknown, survey?: number): number {
+  if (!Object.hasOwn(WATERWAY_WIDTH_M, cls)) return 0;
+  const metres = /^(\d+(?:\.\d+)?)\s*m?$/i.exec(String(width).trim());
+  const w = Number(metres?.[1]);
+  return w > 0 && w <= 1000 ? w : (survey ?? WATERWAY_WIDTH_M[cls]!);
+}
+/** Never expand a narrow stream based on a nearby wider class. */
+export function surveyWidth(hydro: HydroWidth | undefined, cls: string, props: Record<string, unknown>, u: number, v: number) {
+  if (!hydro || (cls !== "river" && cls !== "stream") || props.brunnel === "bridge") return;
+  const width = hydro(u, v, props.name);
+  if (width === undefined) return;
+  return waterwayWidth(cls, props.width, Math.min(width, WATERWAY_WIDTH_M[cls]!));
+}
 /** a bridge's deck beyond its class's carriageway: its parapets, both sides [m] (J8-RP RP7) */
 export const BRIDGE_SIDES_M = 2;
 
@@ -38,6 +57,7 @@ export function waterMask(
   cutBridges = true,
   /** (25 Nov 2026) the sea's coverage instead (its `ocean`/`sea` polygons alone: no line, no deck cut) — water-flatten.ts clearSeaNoise */
   sea = false,
+  hydro?: HydroWidth,
 ): Float32Array | null {
   const layers = new VectorTile(new PbfReader(raw instanceof Uint8Array ? raw : new Uint8Array(raw))).layers;
   const water = layers.water,
@@ -94,15 +114,20 @@ export function waterMask(
     for (let f = 0; f < ways.length; f++) {
       const ft = ways.feature(f);
       if (ft.type !== 2) continue;
-      const w = WATERWAY_WIDTH_M[String(ft.properties.class ?? "")];
+      const cls = String(ft.properties.class ?? "");
+      const w = waterwayWidth(cls, ft.properties.width);
       // (a tunnel's — a culvert, an underground channel —: not seen)
       if (!w || ft.properties.brunnel === "tunnel") continue;
       // (its width over the pixel: under a texel, its share of it — the coverage a line that thin leaves)
-      const half = Math.max(w / mpp / 2, 0.5),
-        share = Math.min(w / mpp, 1);
       for (const line of ft.loadGeometry()) {
         const pts = line.map((p) => [p.x * k - ox, p.y * k - oy] as [number, number]);
-        for (let i = 1; i < pts.length; i++) stroke(m, pts[i - 1]!, pts[i]!, half, share);
+        for (let i = 1; i < pts.length; i++) {
+          const a = line[i - 1]!,
+            b = line[i]!;
+          const measured = surveyWidth(hydro, cls, ft.properties, (a.x + b.x) / (2 * ways.extent), (a.y + b.y) / (2 * ways.extent));
+          const pixels = (measured ?? w) / mpp;
+          stroke(m, pts[i - 1]!, pts[i]!, Math.max(pixels / 2, 0.5), Math.min(pixels, 1));
+        }
       }
     }
   }

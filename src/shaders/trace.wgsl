@@ -10410,11 +10410,18 @@ fn boxCover(x:f32,a:f32,b:f32,f:f32)->f32 { return clamp((min(x+0.5*f,b)-max(x-0
 fn buildingLook(hit:SceneryHit,p:vec3f,alb:ptr<function,vec3f>,n:ptr<function,vec3f>) {
   let g=hit.geo;let head=scenery[g];let w=u32(scenery[g+2u].w);
   let roofMat=w&15u;let wallMat=(w>>4u)&15u;let storeys=max(1u,(w>>8u)&63u);
-  let base=head.x+1.0;let eave=scenery[g+3u+u32(head.z)].w;
+  // The first plane carries the additional skirt below a ground-level cell's walls.
+  let roofRecord=g+3u+u32(head.z);
+  var base=head.x+1.0;
+  if(((w>>14u)&15u)>0u){base+=scenery[roofRecord+1u].w;}
+  let eave=scenery[roofRecord].w;
   let foot=max(hit.t*pixFoot(),1e-4);
   let near=1.0-smoothstep(0.12,0.26,foot);
   let work=((w>>23u)&1u)==1u;let blindWall=hit.kind>1.1;
-  let id=g;
+  // Material colours are constant across the leaf even when its GPU slot changes.
+  let paint=scenery[g+2u].xyz;
+  let id=bitcast<u32>(paint.r)^bitcast<u32>(paint.b);
+  let fine=1.0-smoothstep(0.035,0.105,foot);
   // (a wall's hit has its coordinate along it — a mansard's steep brisis is roof)
   let wall=hit.aux.y>0.0;
   // (PLAN-J3 J3-5, a measuring lever for Sam's views — renderer.tune —: the tiles' and the bricks' albedo scaled, 1 as drawn; the inventory
@@ -10428,7 +10435,7 @@ fn buildingLook(hit:SceneryHit,p:vec3f,alb:ptr<function,vec3f>,n:ptr<function,ve
     // (a storey 2.6–4.2 m: a hall the registry counts one storey still has its windows a storey high)
     let hs=clamp((eave-base)/f32(storeys),2.6,4.2);
     let f=(p.z-base)/hs;let floorI=floor(f);let v=fract(f);
-    let bays=max(1.0,round(len/3.2));let bw=len/bays;let u=fract(along/bw);let bay=floor(along/bw);
+    let bays=max(1.0,round(len/select(3.2,2.85,storeys>=4u)));let bw=len/bays;let u=fract(along/bw);let bay=floor(along/bw);
     // (a curtain wall — Overture's facade_material glass —: its mullions every 1.5 m, a spandrel a storey, the sky mirrored
     // whole; a share of its panes lit at night)
     if(wallMat==7u){
@@ -10451,18 +10458,28 @@ fn buildingLook(hit:SceneryHit,p:vec3f,alb:ptr<function,vec3f>,n:ptr<function,ve
       WS_E+=vec3f(0.95,0.92,0.85)*mix(0.07*0.9*lit,farE,zoneW)*(1.0-near);
       return;
     }
-    // (the material's own grain: dressed stone's courses, brick's tone, render's stains)
-    if(wallMat==1u){*alb*=0.92+0.08*smoothstep(0.0,0.06,fract((p.z-base)/0.45))*near;}
-    else if(wallMat==4u){*alb*=0.85+0.3*hash31(vec3f(floor(along/0.25),floor((p.z-base)/0.075),f32(id)))*near;}
-    else{*alb*=0.9+0.2*gnoise(p*vec3f(0.15,0.15,0.4));}
+    // Stagger the bond and filter out thin mortar before it falls below a pixel.
+    let height=p.z-base;
+    if(wallMat==1u){
+      let course=height/0.45;
+      let joint=min(fract(course)*0.45,fract(along+0.5*floor(course)));
+      *alb*=0.96-0.15*fine*(1.0-smoothstep(0.0,0.024,joint));
+    }else if(wallMat==4u){
+      let row=height/0.085;
+      let col=along/0.245+floor(row)*0.5;
+      let mortar=min(fract(col)*0.245,fract(row)*0.085);
+      let brick=hash31(vec3f(col,row,f32(id&1023u)));
+      *alb*=0.94+(brick-0.5)*0.32*near;
+      *alb=mix(*alb,vec3f(0.38,0.33,0.27),0.5*fine*(1.0-smoothstep(0.0,0.014,mortar)));
+    }else{*alb*=0.93+0.055*v;}
     // (above the eave a gable, a party wall's rise: blank)
     // (a chimney stack — shape 5 —: no window)
     // (windows — not on a blind wall, a chimney stack —: beyond the detail their mean — their dark glass a fifth of the wall,
     // the lit ones' glow —, near each its own)
-    if(p.z<eave-0.3 && len>2.4 && ((w>>18u)&7u)!=5u && !blindWall){
+    if(height>=0.0 && p.z<eave-0.3 && len>2.4 && ((w>>18u)&7u)!=5u && !blindWall){
       let shop=floorI<0.5 && storeys>=4u;
       let share=select(select(0.28,0.08,work),0.55,shop);
-      if(p.z>base+0.5){
+      if(near<1.0 && p.z>base+0.5){
         *alb*=1.0-0.22*(1.0-near);
         // (each bay's window lit or dark — the same draw as near, its pane box-filtered over the pixel's footprint: the same mean
         // — while a bay spans a pixel and more; past that the mean)
@@ -10473,22 +10490,46 @@ fn buildingLook(hit:SceneryHit,p:vec3f,alb:ptr<function,vec3f>,n:ptr<function,ve
         WS_E+=vec3f(1.0,0.8,0.52)*mix(0.0257*share,cellE,smoothstep(1.0,2.0,min(bw,hs)/foot))*(1.0-near);
       }
       if(near<=0.0){return;}
-      let wu=select(0.26,0.12,shop);let wv0=select(0.28,0.08,shop);let wv1=select(0.86,0.82,shop);
-      let inWin=u>wu && u<1.0-wu && v>wv0 && v<wv1 && p.z>base+0.5;
-      if(inWin){
-        let frame=min(min(u-wu,1.0-wu-u)*bw,min(v-wv0,wv1-v)*hs);
-        if(frame>0.06){
-          *alb=mix(*alb,vec3f(0.035,0.045,0.055),near);WS_S=0.04*near;
-          // (lit at night: a third of a home's, more of a shop's — each its own warmth)
-          let hsh=hash3u(vec3u(id,u32(floorI),u32(bay+512.0)));
-          if(u2f(hsh)<share){WS_E+=vec3f(1.0,0.8,0.52)*(0.05+0.09*u2f(pcg(hsh)))*near;}
-        }else{*alb*=0.75;}
+      // Metres in a bay. Keep the extra trim inside the near footprint.
+      let hsh=hash3u(vec3u(id,u32(floorI),u32(bay+512.0)));
+      let x=abs(u-0.5)*bw;
+      let y=v*hs;
+      let door=height>=0.0 && floorI==0.0 && bays>=2.0 && bay==floor((bays-1.0)*0.5) && len>=5.0;
+      let halfW=select(select(0.24,0.38,shop)*bw,min(0.61,0.31*bw),door);
+      let sill=select(select(0.28,0.08,shop)*hs,0.0,door);
+      let lintel=select(0.86,0.82,shop)*hs;
+      let side=halfW-x;
+      let edge=min(side,min(y-sill,lintel-y));
+      let trim=select(vec3f(0.53,0.49,0.405),vec3f(0.31,0.30,0.27),wallMat==1u);
+      if(edge>0.075){
+        // A transom, a central mullion and a shaded reveal. The pane retains its
+        // own night light and only the glass reflects the sky.
+        let bar=min(x,abs(y-lintel+0.43));
+        let glazing=1.0-fine*(1.0-smoothstep(0.016,0.047,bar));
+        let sky=0.52+0.54*v+0.28*u2f(pcg(hsh));
+        var pane=vec3f(0.085,0.13,0.17)*sky;
+        let panel=door && y<lintel-0.48;
+        if(panel){pane=select(vec3f(0.075,0.125,0.112),vec3f(0.17,0.08,0.045),(id&2u)!=0u);}
+        let reveal=0.55+0.45*smoothstep(0.07,0.18,min(side,lintel-y));
+        *alb=mix(*alb,mix(trim,pane,glazing)*reveal,near);
+        if(!panel){
+          WS_S=0.055*near*glazing;
+          if(u2f(hsh)<share){WS_E+=vec3f(1.0,0.8,0.52)*(0.05+0.09*u2f(pcg(hsh)))*near*glazing;}
+        }
+      }else if(edge > -0.10){
+        *alb=mix(*alb,trim*select(1.0,0.4,edge>0.035),near);
+      }else if(side > -0.18 && y<sill && y>sill-0.22){
+        *alb*=1.0-0.38*fine;
+      }else if(storeys<=3u && !door && !work && (id&1u)!=0u && side<0.0 && side > -0.53 && y>sill && y<lintel){
+        let shutter=select(vec3f(0.08,0.17,0.145),vec3f(0.13,0.185,0.24),(id&4u)!=0u);
+        *alb=mix(*alb,shutter*(0.78+0.22*fract(y*9.0)),fine);
       }
-      // (a storey's line: the floor's slab, a cornice's shadow)
-      *alb*=1.0-0.12*near*(1.0-smoothstep(0.0,0.05,v));
-      // (a Haussmann block — dressed stone, six storeys and more —: its wrought-iron balconies running along the 2nd and 5th
-      // floors, a dark band at their sills)
-      if(wallMat==1u && storeys>=6u && (floorI==2.0 || floorI==5.0) && v>0.22 && v<0.34){*alb=mix(*alb,vec3f(0.03,0.032,0.035),0.8*near);}
+      *alb*=1.0-0.17*near*(1.0-smoothstep(0.0,0.055,v));
+      // Iron railing silhouette and stone ledge on the two continuous balconies.
+      if(storeys>=5u && (floorI==2.0 || floorI==5.0) && v>0.19 && v<0.46){
+        let rail=v<0.25 || v>0.439 || fract(along*6.0)<0.19;
+        if(rail){*alb=mix(*alb,select(vec3f(0.033),trim,v<0.23),fine);WS_E*=1.0-fine;}
+      }
     }
   }else{roofLook(hit,p,alb,n,roofMat,(w>>18u)&7u,eave,near,id);}
 }
@@ -10496,7 +10537,9 @@ fn roofLook(hit:SceneryHit,p:vec3f,alb:ptr<function,vec3f>,n:ptr<function,vec3f>
   if(hit.normal.z>0.98 || hit.normal.z<0.0){
     // (a flat roof: a terrace's gravel and its patches; a zinc terrasson's seams too)
     WS_AO=1.0;
-    *alb*=0.85+0.25*gnoise(p*vec3f(0.5,0.5,0.0))*near+0.1*gnoise(p*0.07);
+    let slab=fract(p.xy*0.8);
+    let joint=min(slab.x,slab.y);
+    *alb*=0.94-0.09*near*(1.0-smoothstep(0.0,0.035,joint));
     if(roofMat==3u){*alb*=1.0-0.18*near*(1.0-smoothstep(0.0,0.04,fract(p.x/0.5)));WS_S=0.06*near;}
   }else{
     // (a slope: its courses across the fall line, its tiles or slates staggered along them; zinc's seams down it)
@@ -10510,22 +10553,26 @@ fn roofLook(hit:SceneryHit,p:vec3f,alb:ptr<function,vec3f>,n:ptr<function,vec3f>
     }else if(roofMat==1u || roofMat==2u || roofMat==0u){
       let row=select(0.32,0.21,roofMat==2u);let wide=select(0.25,0.3,roofMat==2u);
       let r=s/row;let ri=floor(r);let t=fract(r);
-      let tile=hash31(vec3f(floor(c/wide+0.5*fract(ri*0.5)),ri,f32(id&1023u)));
+      let col=c/wide+fract(ri*0.5);
+      let tile=hash31(vec3f(floor(col),ri,f32(id&1023u)));
       // (each course shadowed under the one above it)
-      *alb*=mix(1.0,(0.72+0.28*smoothstep(0.0,0.35,t))*(0.85+0.3*tile),near);
+      *alb*=mix(1.0,(0.72+0.28*smoothstep(0.0,0.35,t))*(0.87+0.26*tile-0.13*(1.0-smoothstep(0.0,0.09,fract(col)))),near);
       *n=normalize(*n+vec3f(fall*0.25*(t-0.5),0.0)*near);
     }
-    // (weathering: moss and soot down the slope)
-    *alb*=0.82+0.18*gnoise(vec3f(c*0.4,s*0.15,f32(id&255u)));
+    // Slight darkening toward the gutter.
+    *alb*=0.86+0.09*smoothstep(0.0,1.3,p.z-eave);
     // (a mansard's brisis: its dormers, a bay's window each — their glass mirroring the sky, some lit at night)
     if(shape==3u && hit.normal.z<0.6 && near>0.0){
       let u=fract(c/3.2);let dz=p.z-eave;
       if(u>0.32 && u<0.68 && dz>0.7 && dz<2.5){
         let frame=min(min(u-0.32,0.68-u)*3.2,min(dz-0.7,2.5-dz));
         if(frame>0.08){
-          *alb=mix(*alb,vec3f(0.035,0.045,0.055),near);WS_S=0.04*near;
+          let bar=min(abs(u-0.5)*3.2,abs(dz-1.85));
+          let glass=smoothstep(0.015,0.05,bar);
+          let pane=vec3f(0.075,0.12,0.16)*(0.55+0.22*dz);
+          *alb=mix(*alb,mix(vec3f(0.39,0.38,0.35),pane,glass),near);WS_S=0.055*near*glass;
           let hsh=hash3u(vec3u(id,u32(floor(c/3.2)+4096.0),7u));
-          if(u2f(hsh)<0.3){WS_E=vec3f(1.0,0.8,0.52)*(0.05+0.09*u2f(pcg(hsh)))*near;}
+          if(u2f(hsh)<0.3){WS_E=vec3f(1.0,0.8,0.52)*(0.05+0.09*u2f(pcg(hsh)))*near*glass;}
         }else{*alb=mix(*alb,vec3f(0.42,0.4,0.36),near);}
       }
     }
@@ -10620,7 +10667,7 @@ fn sceneryGround(dirW:vec3f,tM:f32,fpM:f32)->ScenerySurface {
 }
 // (Q3 — shadeLite's raster building: its leaf's face found at the point drawn — tM along dirW, the Earth's axes —, the traced
 // pipeline's look on it; `photo` the orthophoto's colour there: a roof keeps its light and shade over its material's colour —
-// its skylights, chimneys, terraces' real patches: the material alone a uniform grey —, within 0.6–1.5 of the material's own
+// beyond the close detail, within 0.6–1.5 of the material's own
 // brightness. Inside the world scenery's block: the devices without it never draw a building's leaf)
 fn rasterBuilding(leaf:u32,dirW:vec3f,tM:f32,photo:vec3f)->RasterBuilding {
   let g = u32(scenery[0].y) + leaf - 1u;
@@ -10641,14 +10688,19 @@ fn rasterBuilding(leaf:u32,dirW:vec3f,tM:f32,photo:vec3f)->RasterBuilding {
     dL = vec3f(dot(dL, E), dot(dL, N), dot(dL, U));
   }
   let hit = buildingFaceAt(g, pL, dL, tM);
-  var alb = hit.albedo * (0.85 + 0.15 * gnoise(pL * 0.65));
+  var alb = hit.albedo * 0.89;
   var nL = hit.normal;
   WS_S = 0.0;
   WS_AO = 1.0;
   WS_E = vec3f(0.0);
   buildingLook(hit, pL, &alb, &nL);
   RB_ABOVE = max(pL.z - (scenery[g].x + 1.0), 0.0);
-  if (hit.aux.y < 0.0 && TUNE_BLD_PHOTO > 0.5) { alb *= clamp(luminance(photo) / max(luminance(alb), 0.02), 0.6, 1.5); }
+  // Oblique walls and dormers have no reliable correspondence in a nadir photo.
+  // Fade its luminance in over distance instead of projecting street pixels onto them.
+  if (hit.aux.y < 0.0 && TUNE_BLD_PHOTO > 0.5) {
+    let photoWeight = smoothstep(0.055, 0.22, tM * pixFoot());
+    alb *= mix(1.0, clamp(luminance(photo) / max(luminance(alb), 0.02), 0.6, 1.5), photoWeight);
+  }
   if (fc >= 0) { nL = E * nL.x + N * nL.y + U * nL.z; }
   return RasterBuilding(alb, normalize(sceneryGlobal(nL)), WS_S, WS_E, WS_AO);
 }
@@ -11211,7 +11263,8 @@ fn sceneryWaterAt(p: vec3f, foot: f32, dist: f32) -> vec2f {
     i++;
   }
   // (an island of a river's polygon: dry, whatever other water's outline covers it — scenerySurface's rule)
-  if (dryIsland && !bank) { water = 0.0; }
+  // Negative kind carries explicit dry land through the coarse sea and bathymetry fallback.
+  if (dryIsland && !bank) { return vec2f(0.0, -P.scenery[3].w * smoothstep(0.0, 300.0, P.scenery[1].w - dist)); }
   return vec2f(water * P.scenery[3].w * smoothstep(P.scenery[1].w, P.scenery[1].w - 300.0, dist), select(select(0.6, 0.92, lake), 0.0, ocean));
 }
 // END_WORLD_SCENERY
@@ -16521,7 +16574,9 @@ fn liteWater(gq: vec3f, fx: vec3f, fy: vec3f, hG: f32, fpM: f32, nW: vec3f, dirW
   // (the point's height known to half a footprint: the ray jittered within its pixel, the distance read at its centre — at
   // 10 km some 4–5 m —: the sea's tests at its level given that slack, or far off the sea mixed with the ground in grains, a
   // darker speckled band beyond ~7 km facing a low Sun, the T7 sunset series)
-  var hW = max(hG - 0.5 * fpM, 0.0);
+  // Near a coast, a horizontal footprint is not a vertical tide. Keep full jitter slack offshore.
+  let slack = min(0.5 * fpM, mix(0.5, 0.5 * max(fpM, 1.0), smoothstep(0.95, 1.0, rel0.b)));
+  var hW = max(hG - slack, 0.0);
   // (the mesh behind its data: a level baked before its tiles came — a change under the finer levels rebaked 10 s later (T4a),
   // a coarse level's island smeared over kilometres — stands metres over a sea the data already have at its level: shown as
   // land, plates out of the sea while the world loads (Toulon-Hyères, Porquerolles, the coast-loading e2e). The sea's tests
@@ -16529,7 +16584,9 @@ fn liteWater(gq: vec3f, fx: vec3f, fy: vec3f, hG: f32, fpM: f32, nW: vec3f, dirW
   // low coast of the global map, or where its mask has some sea within its kilometre: the cliffs — the Calanques' far rings,
   // their 150–600 m nodes tying a 300 m cliff to the sea, stood plates out over it (the coast-flight e2e) —; inland nothing)
   if (hW > 0.3 && (rel0.w < 50.0 || rel0.b > 0.02)) {
-    hW = min(hW, max(earthH(gq, max(fpM, 1.0), true).x - 0.5 * fpM, 0.0));
+    let terrain = earthH(gq, max(fpM, 1.0), true);
+    // Survey heights are sampled at the point, without the mesh depth jitter.
+    hW = select(min(hW, max(terrain.x - slack, 0.0)), max(terrain.x, 0.0), terrain.y < TILE_RES_MIN);
   }
   var sea0 = smoothstep(0.35, 0.65, rel0.b) * (1.0 - smoothstep(0.5, 2.0, hW));
   // (the sea the relief map's coarse mask misses — its texels of kilometres call the sea by a coast land: the water there shaded
@@ -16553,11 +16610,14 @@ fn liteWater(gq: vec3f, fx: vec3f, fy: vec3f, hG: f32, fpM: f32, nW: vec3f, dirW
   // rivers and lakes, earth-tiles.ts tileWaterAt —, faded in over the square's last 15 %: the whole view's rivers, a river's calm)
   let sceneR = select(0.0, P.scenery[1].w, HAS_SCENERY && P.scenery[0].w > 0.5 && P.scenery[2].w > 0.5);
   let farW = select(1.0, smoothstep(0.85 * sceneR, sceneR, tM), sceneR > 0.0);
+  let dry = max(-osm.y, 0.0);
+  sea0 *= 1.0 - dry;
+  osm.y = max(osm.y, 0.0);
   var tileW = false;
   if (TUNE_TILE_WATER > 0.5 && farW > 0.0 && osm.x < 0.999) {
     let tw = tileWaterAt(imageryUv(gq), max(length(fx), length(fy)) * EARTH_RM, sqrt(max(1.0 - gq.z * gq.z, 1e-12)));
-    if (tw * farW > osm.x) {
-      osm = vec2f(tw * farW, 0.6);
+    if (tw * farW * (1.0 - dry) > osm.x) {
+      osm = vec2f(tw * farW * (1.0 - dry), 0.6);
       tileW = true;
     }
   }
@@ -16579,7 +16639,7 @@ fn liteWater(gq: vec3f, fx: vec3f, fy: vec3f, hG: f32, fpM: f32, nW: vec3f, dirW
     }
     // (the tiles' cover as it is — filtered, a texel's share: its bank the filter's, a river under the pixel a share of it, fading —;
     // the scene's polygon's sharpened)
-    osm.x = select(smoothstep(0.35, 0.65, osm.x), osm.x, tileW) * flat * select(1.0, 1.0 - smoothstep(3.0, 8.0, hW), osm.y < 0.3);
+    osm.x = select(smoothstep(0.35, 0.65, osm.x), osm.x, tileW) * flat * select(1.0, 1.0 - smoothstep(0.5, 2.0, hW), osm.y < 0.3);
   }
   let water = max(sea0, osm.x) * (1.0 - lvl);
   let calm = osm.x * (1.0 - max(sea0, seaBed)) * osm.y;
@@ -17059,7 +17119,7 @@ fn liteMaterial(gq: vec3f, q: vec3f, ph: vec3f, rd: vec3f, look: vec3f, tM: f32,
     A = vec3f(0.5, 0.46, 0.39) * (0.8 + 0.35 * block) * P.earth2.z;
     // (PLAN-J8 J8-A: a far building's walls — its material's colour, the near records' — wallColour)
     let fwm = atFarMat(at);
-    if (fwm != 0u) { A = farWallAlbedo(fwm) * (0.9 + 0.2 * block); }
+    if (fwm != 0u) { A = farWallAlbedo(fwm); }
     let fw = fract(dot(spL.xy, along) / 2.6);
     let fz = fract(spL.z / 3.1);
     // (a bridge's part — its deck's sides, its parapets, its piers —: stone, no windows)

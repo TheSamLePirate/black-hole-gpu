@@ -214,3 +214,11 @@ test("the offline relief's rule (PLAN-J8 J8-A): a RGE ALTI grid's LiDAR twin, th
   expect(lidarTwinOf(ignHeightUrl(IGN_LIDAR, 17, 66380, 45080, 256))).toBeNull();
   expect(lidarTwinOf("https://data.geopf.fr/wmts?LAYERS=ELEVATION.ELEVATIONGRIDCOVERAGE.HIGHRES&x=1")).toBeNull();
 });
+
+test("IGN hydrography is a rate-limited persistent tile with a canonical URL", async () => {
+  const { hydroUrl } = await import("../src/system/bdtopo");
+  const u = hydroUrl(8289, 5666, 14);
+  expect(classify(u, SITE)).toBe("tile");
+  expect(geopfBudget(u)).toBe("rate");
+  expect(classify(u.replace("troncon_hydrographique", "other"), SITE)).toBe("pass");
+});

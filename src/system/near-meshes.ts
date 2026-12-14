@@ -12,7 +12,7 @@ import { CELL_Z, cellKey, cellOf, fromCell, MESH_NEAR_M, toCell } from "./buildi
 import { maskedBuildings } from "./building-masks";
 import { cellFrameInScene, cellPriority, type EyeState } from "./building-layer";
 import type { CellPool, CellPrepared, CellWant } from "./cell-pool";
-import { MeshCellFlag, type MeshCellHeader, meshViews, readMeshBuilding, readMeshHeader } from "./mesh-cells";
+import { MeshCellFlag, type MeshCellHeader, meshViews, readMeshBuilding, readMeshHeader, SKIRT_M } from "./mesh-cells";
 import { sceneryFrame } from "./scenery-data";
 import { NEAR_REC_BLOCK, NEAR_REGION_MARK, NEAR_TRI_BLOCK, NEAR_VERT_BLOCK, type SceneryRaster } from "./scenery-raster";
 
@@ -203,6 +203,9 @@ export function nearCellRecords(buf: ArrayBuffer, grounds: ArrayLike<number>): F
     for (let l = 0; l < b.records && o < h.records; l++) {
       const count = Math.round(rec[4 * o + 2]!);
       const np = (Math.floor(rec[4 * (o + 2) + 3]!) >> 14) & 15;
+      // buildingLook assumes a one-metre skirt on elevated parts and legacy meshes.
+      // Carry the extra depth in the first plane's unused w, only on ground-level parts.
+      if (np && rec[4 * o] === -SKIRT_M) rec[4 * (o + 4 + count) + 3] = SKIRT_M - 1;
       rec[4 * o]! += g;
       rec[4 * o + 1]! += g;
       rec[4 * (o + 3 + count) + 3]! += g;

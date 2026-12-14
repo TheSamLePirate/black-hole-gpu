@@ -160,6 +160,11 @@ export function wallColour(mat: WallMaterial, region: Region, s: number): [numbe
 export function osmColour(v: unknown): [number, number, number] | null {
   if (typeof v !== "string") return null;
   const named: Record<string, string> = {
+    green: "#597558",
+    blue: "#537398",
+    orange: "#c77540",
+    darkgrey: "#505050",
+    darkgray: "#505050",
     white: "#e8e6e0",
     beige: "#d8c9a8",
     lightyellow: "#efe6b8",
@@ -172,7 +177,9 @@ export function osmColour(v: unknown): [number, number, number] | null {
     black: "#303030",
     tan: "#c8a878",
   };
-  const hex = (named[v.toLowerCase()] ?? v).replace(/^#/, "");
+  const key = v.trim().toLowerCase();
+  let hex = (Object.hasOwn(named, key) ? named[key]! : key).replace(/^#/, "");
+  if (/^#[0-9a-f]{3}$/.test(key)) hex = hex.replace(/./g, "$&$&");
   if (!/^[0-9a-f]{6}$/i.test(hex)) return null;
   const lin = (i: number) => {
     const c = Number.parseInt(hex.slice(i, i + 2), 16) / 255;
@@ -183,6 +190,33 @@ export function osmColour(v: unknown): [number, number, number] | null {
   const c = [lin(0), lin(2), lin(4)];
   const y = 0.2126 * c[0]! + 0.7152 * c[1]! + 0.0722 * c[2]!;
   return c.map((v) => 0.05 + 0.55 * (y + 0.45 * (v - y))) as [number, number, number];
+}
+
+/** Inferred tint only. Two registry digits give materials, not their proportions.
+ * Keep the primary dominant and vary warmth independently of the palette's lightness. */
+export function inferredColour<T extends number>(
+  palette: (mat: T, region: Region, s: number) => [number, number, number],
+  mat: T,
+  region: Region,
+  seed: number,
+  code: unknown,
+  limit: number,
+) {
+  const rgb = palette(mat, region, seed);
+  if (code != null && mat >= 1 && mat <= limit) {
+    const pair = String(code);
+    const a = pair.charCodeAt(0) - 48,
+      b = pair.charCodeAt(1) - 48;
+    const second = a === mat ? b : b === mat ? a : 0;
+    if (pair.length === 2 && second >= 1 && second <= limit && second !== mat) {
+      const other = palette(second as T, region, seed);
+      for (let i = 0; i < 3; i++) rgb[i] = rgb[i]! * 0.8 + other[i]! * 0.2;
+    }
+  }
+  const warmth = (((seed * 31) % 1) - 0.5) * 0.18;
+  rgb[0] = Math.min(0.6, rgb[0] * (1 + warmth));
+  rgb[2] *= 1 - warmth;
+  return rgb;
 }
 
 // ---- footprints
@@ -229,7 +263,9 @@ export interface Obb {
   hv: number;
 }
 export function orientedBox(points: Pt[]): Obb {
-  const h = convexHull(points);
+  return hullBox(convexHull(points));
+}
+function hullBox(h: Pt[]): Obb {
   let best: Obb = { cx: 0, cy: 0, ux: 1, uy: 0, hu: 0, hv: 0 },
     area = Infinity;
   for (let i = 0; i < h.length; i++) {
@@ -550,13 +586,15 @@ const longest = (sides: Side[], n: number) => (sides.length <= n ? sides : [...s
 
 const DEG = Math.PI / 180;
 
-export function planRoof(b: RoofInput): RoofPlan {
+export function planRoof(b: RoofInput, metrics?: { simple: boolean }): RoofPlan {
   const outer = openRing(b.rings[0]!);
   const area = Math.abs(ringArea(outer));
   const sides = sidesOf(outer, b.party);
-  const box = orientedBox(outer);
-  const hullArea = Math.abs(ringArea(convexHull(outer)));
+  const hull = convexHull(outer);
+  const hullArea = Math.abs(ringArea(hull));
   const convex = hullArea > 0 ? area / hullArea : 0;
+  const simple = convex >= 0.88 && b.rings.length === 1 && sides.length <= 12;
+  if (metrics) metrics.simple = simple;
   // (unknown: a light construction's sheet metal, else what the region builds — Paris's zinc, Brittany's slate)
   const mat = b.roofMat === RoofMaterial.Unknown ? (b.light ? RoofMaterial.Metal : REGION[b.region].roof) : b.roofMat;
   const usage = b.usage ?? "";
@@ -576,7 +614,7 @@ export function planRoof(b: RoofInput): RoofPlan {
   const byData = flatByData(b, area);
   if (byData !== null) return flat(b.height, byData);
   if (b.hint?.shape === "flat") return flat(b.height);
-  if (!b.force && (convex < 0.88 || b.rings.length > 1 || sides.length > 12)) {
+  if (!b.force && !simple) {
     // (its measured roof's volume kept as a flat top halfway up it)
     return flat(b.height + (H0 !== null ? 0.5 * H0 : 0));
   }
@@ -584,6 +622,7 @@ export function planRoof(b: RoofInput): RoofPlan {
   // (a part with no free side — inside a block, between its wings —: flat at the building's top)
   if (!exterior.length) return flat(b.height + (b.force?.top ?? (H0 !== null ? 0.5 * H0 : 0)));
 
+  const box = hullBox(hull);
   // ---- the sloped sides
   const vx = -box.uy,
     vy = box.ux;
@@ -645,6 +684,9 @@ export function planRoof(b: RoofInput): RoofPlan {
     if (!sloped.length) sloped = exterior;
   }
   sloped = longest(sloped, shape === "mansard" ? (MAX_PLANES - 1) >> 1 : MAX_PLANES - 1);
+  // A merged or recessed edge can cross the footprint. Its supporting plane must
+  // clear the eave everywhere, including at the corners beyond that edge.
+  for (const s of sloped) for (const [x, y] of outer) s.q = Math.max(s.q, s.nx * x + s.ny * y);
   const run = apexDistance(sides, sloped, box);
   if (run < 0.5) return flat(b.height + (H0 !== null ? 0.5 * H0 : 0));
 
@@ -865,12 +907,9 @@ export function planBuilding(b: RoofInput, maxParts = 24): RoofPart[] {
   b = { ...b, party: simplified.party };
   const whole = { ...b, rings };
   const outer = rings[0]!;
-  const one = planRoof(whole);
-  const simple =
-    rings.length === 1 &&
-    Math.abs(ringArea(outer)) / Math.max(Math.abs(ringArea(convexHull(outer))), 1e-9) >= 0.88 &&
-    sidesOf(outer, b.party).length <= 12;
-  if (simple) return [{ ...one, rings, blind: b.party }];
+  const metrics = { simple: false };
+  const one = planRoof(whole, metrics);
+  if (metrics.simple) return [{ ...one, rings, blind: b.party }];
   // (flat whole: measured so, a terrace, a hall — planRoof's rules, its complexity's apart)
   const byData = flatByData(b, Math.abs(ringArea(outer)) - rings.slice(1).reduce((t, r) => t + Math.abs(ringArea(r)), 0));
   if (byData !== null)

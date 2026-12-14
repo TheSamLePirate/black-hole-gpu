@@ -65,7 +65,7 @@ test("the bytes: written and read back — header, identity by rank, vertices, i
   expect(readMeshBuilding(buf, 2)).toMatchObject({ firstRecord: 6, records: 1, firstTriangle: 3, triangles: 1, firstVertex: 7 });
   // (another format, a cut buffer: not a mesh cell)
   expect(readMeshHeader(buf.slice(0, buf.byteLength - 4))).toBeNull();
-  expect(meshCacheUrl("https://x", 7, 9, 20260301, true)).toBe("https://x/__mesh/1/15/7/9.kmc?g=20260301&c=1");
+  expect(meshCacheUrl("https://x", 7, 9, 20260301, true)).toBe("https://x/__mesh/1/15/7/9.kmc?g=20260301&c=1&r=2");
 });
 
 test("a real tile (Hyères, 250 buildings): J8-2's buildings in J8-2's order, every one planned, its triangles on its leaves", () => {
@@ -116,7 +116,7 @@ test("a real tile (Hyères, 250 buildings): J8-2's buildings in J8-2's order, ev
     }
   }
   expect(partsChecked).toBe(h.triangles);
-  expect(under / h.vertices).toBeLessThan(0.01);
+  expect(under).toBe(0);
   console.log(`  Hyères' tile: ${JSON.stringify({ ...m.stats, bytes: m.buf.byteLength, ms: Math.round(m.stats.ms), underSkirt: under })}`);
 });
 

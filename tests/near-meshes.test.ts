@@ -192,3 +192,16 @@ test("a masked building: its triangles degenerate, not met by the walker, not in
   expect(cellMirrorIndex(buf, rec, (o) => o)).not.toBeNull();
   expect(cellMirrorIndex(buf, rec, (o) => o, new Uint8Array([1]))).toBeNull();
 });
+
+test("facade floors start above the full cell skirt, preserving the one metre skirt on elevated parts", () => {
+  const part = (bottom: number) => [bottom, 12, 1, 1, 0, 0, 0, 0, 0.4, 0.3, 0.2, 1 << 14, 0, 0, 8, 0, 0.2, 0.2, 0.2, 12, 0, 0, 12, 0];
+  const buf = encodeMeshCell({ source: CellSource.BdTopo, z: 15, x: 1, y: 2, flags: 0, generation: 7, originLat: 43, originLon: 6 }, [
+    { leaves: [part(-3), part(4)], parts: [], flags: 0, foot: NaN },
+  ]);
+  const rec = nearCellRecords(buf, [104]);
+  const floors = (r: Float32Array) => [0, 24].map((offset) => r[offset]! + 1 + r[offset + 23]!);
+  expect(floors(rec)).toEqual([104, 109]);
+  expect(rec[0]).toBe(101);
+  rec[23] = 0;
+  expect(floors(rec)).toEqual([102, 109]);
+});

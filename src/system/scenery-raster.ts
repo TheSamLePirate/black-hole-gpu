@@ -1065,7 +1065,8 @@ fn farEnv(k: u32) -> Env {
 fn farMat(k: u32) -> f32 {
   let w = farRec[12u * k + 7u];
   let t = farRec[12u * k + 11u];
-  var seed = u32(farHash(k ^ 0x9e3779b9u) * 255.0);
+  // Byte 36 is the source identity hash. A recycled GPU slot must not recolour a building.
+  var seed = farRec[12u * k + 9u] & 255u;
   var mats = (w & 15u) | (((w >> 8u) & 15u) << 4u);
   if ((t & 0x80000000u) != 0u) {
     mats = 0xFFu;

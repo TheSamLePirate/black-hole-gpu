@@ -49,8 +49,9 @@ export const MESH_CELL_SECONDS_EST = 0.71;
 export const MESH_CACHE = `kerr-mesh-v${MESH_FORMAT}`;
 /** a mesh cell's key in it (a URL: Cache Storage's keys are requests; never fetched) — its J8-2 cell's generation and whether the
  *  canopy served its roofs in it: either changed, another key, the cell made again */
+export const MESH_RECIPE = 2;
 export const meshCacheUrl = (origin: string, x: number, y: number, generation: number, canopy: boolean) =>
-  `${origin}/__mesh/${MESH_FORMAT}/${CELL_Z}/${x}/${y}.kmc?g=${generation}&c=${canopy ? 1 : 0}`;
+  `${origin}/__mesh/${MESH_FORMAT}/${CELL_Z}/${x}/${y}.kmc?g=${generation}&c=${canopy ? 1 : 0}&r=${MESH_RECIPE}`;
 
 export enum MeshCellFlag {
   /** the IGN's canopy read for its roofs without a ridge (I4/B6) */

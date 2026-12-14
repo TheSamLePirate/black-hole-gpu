@@ -1306,7 +1306,16 @@ export class EarthTiles {
       const L = this.levels[t.z - Z0];
       if (!L) continue;
       let h = t.h;
-      if (t.z >= FLATTEN_Z0) h = await flattenInland(t.z, t.x, t.y, h, AbortSignal.timeout(NATIONAL_TIMEOUT_MS));
+      if (t.z >= FLATTEN_Z0)
+        h = await flattenInland(
+          t.z,
+          t.x,
+          t.y,
+          h,
+          AbortSignal.timeout(NATIONAL_TIMEOUT_MS),
+          true,
+          tileSource(NATIONAL, L.n, t.x, t.y)?.id === "ign",
+        );
       if (gen !== this.gen) return;
       const ux = [t.x, t.x - L.n, t.x + L.n].find((u) => inside(L.want, u, t.y)) ?? t.x;
       const s = this.slotOf(L, ux, t.y);
@@ -2800,12 +2809,12 @@ export class EarthTiles {
         // (25 Nov 2026 — water-flatten.ts: the ground under the inland water made level here, once, for every reader of the relief)
         if (!ground && L.z >= FLATTEN_Z0) {
           step("water");
-          h = await flattenInland(L.z, ((x % L.n) + L.n) % L.n, y, h, ctl.signal);
+          h = await flattenInland(L.z, ((x % L.n) + L.n) % L.n, y, h, ctl.signal, true, src.id === "ign");
         }
         // (25 Nov 2026 — the far levels' overground cleared over that water: a deck's surface model was a dam under the bridge, and the
         // inland water's falls took it for one — Cheviré's light band. Its ground levelled already at the first pass)
         else if (ground && h.length > TILE * TILE && L.z >= OVER_WATER_Z0)
-          h = await flattenInland(L.z, ((x % L.n) + L.n) % L.n, y, h, ctl.signal, false);
+          h = await flattenInland(L.z, ((x % L.n) + L.n) % L.n, y, h, ctl.signal, false, src.id === "ign");
       } finally {
         clearTimeout(timer);
       }
@@ -2874,7 +2883,15 @@ export class EarthTiles {
         const s = this.slotOf(L, x, y);
         if (gen !== this.gen || L.key[s] !== key) return;
         const signal = AbortSignal.timeout(TIMEOUT_MS);
-        const col = await imagery(L.z, ((x % L.n) + L.n) % L.n, y, signal, this.orthoOn ? src : null, this.nightRoads);
+        const col = await imagery(
+          L.z,
+          ((x % L.n) + L.n) % L.n,
+          y,
+          signal,
+          this.orthoOn ? src : null,
+          this.nightRoads,
+          this.reliefOn && src?.id === "ign",
+        );
         if (gen !== this.gen || L.key[s] !== key || !L.data[s]) return;
         if (col) this.arrivals.mark(key, "img");
         if (col) this.put(L.z, x, y, L.data[s]!, col);
@@ -2955,7 +2972,9 @@ export class EarthTiles {
     const src = tileSource(NATIONAL, L.n, xw, y);
     // (the relay removed once the imagery is in or given up: none left on the tile's signal)
     const img = (
-      L.z <= IMG_Z1 ? imagery(L.z, xw, y, imgCtl.signal, this.orthoOn ? src : null, this.nightRoads) : Promise.resolve(null)
+      L.z <= IMG_Z1
+        ? imagery(L.z, xw, y, imgCtl.signal, this.orthoOn ? src : null, this.nightRoads, this.reliefOn && src?.id === "ign")
+        : Promise.resolve(null)
     ).finally(() => {
       clearTimeout(imgTimer);
       ctl.signal.removeEventListener("abort", relay);
@@ -4288,13 +4307,21 @@ export const OVER_WATER_Z0 = ROAD_Z0;
  * own surface level): OpenFreeMap's vector tile over it (night-roads' z 13, its square of it), the work in the decode worker. No tile,
  * a failure: the heights as they came.
  */
-async function flattenInland(z: number, x: number, y: number, h: Float32Array, signal: AbortSignal, level = true): Promise<Float32Array> {
+async function flattenInland(
+  z: number,
+  x: number,
+  y: number,
+  h: Float32Array,
+  signal: AbortSignal,
+  level = true,
+  ign = false,
+): Promise<Float32Array> {
   const rk = Math.max(z - ROAD_MVT_Z1, 0);
   const sub = { k: rk, x: x - ((x >> rk) << rk), y: y - ((y >> rk) << rk) };
   try {
     const mvt = await fetchRoads(z - rk, x >> rk, y >> rk, signal);
     if (!mvt || signal.aborted) return h;
-    const r = await decodeOff({ op: "flatten", heights: h.slice(), mvt, z, y, sub, level });
+    const r = await decodeOff({ op: "flatten", heights: h.slice(), mvt, z, y, sub, level, hydroX: ign ? x : undefined });
     if (r.heights && r.heights.length === h.length) h.set(r.heights, 0);
   } catch {
     /* the heights as they came */
@@ -4327,6 +4354,7 @@ async function imagery(
   signal: AbortSignal,
   ortho: NationalSource | null = null,
   roads = false,
+  hydro = false,
 ): Promise<Uint32Array | null | undefined> {
   try {
     // (a file's bytes — the decoding the worker's —, a square of it to enlarge)
@@ -4395,7 +4423,7 @@ async function imagery(
       nightCrop: n?.crop ?? null,
       fit: photo?.fit ?? null,
       fine,
-      roads: street ? { z, y, mvt: roadTile, sub } : null,
+      roads: street ? { z, y, mvt: roadTile, sub, hydroX: hydro ? x : undefined } : null,
     });
     if (r.words && !n) nightless.add(r.words);
     if (r.words && r.water) waterOf.set(r.words, r.water);

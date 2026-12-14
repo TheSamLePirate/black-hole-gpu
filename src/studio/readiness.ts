@@ -12,7 +12,7 @@ import { FOREST_CACHE } from "../system/forest-cells";
 import { CELL_CACHE } from "../system/cell-pool";
 import { STREET_CACHE } from "../system/street-cells";
 import { FOREST_NEAR_M, MESH_NEAR_M } from "../system/building-cells";
-import { MESH_CACHE } from "../system/mesh-cells";
+import { MESH_CACHE, MESH_RECIPE } from "../system/mesh-cells";
 import { corridorDistance } from "../system/zones";
 import { tilesWithin } from "../system/ign-canopy";
 import { routeCells } from "./route";
@@ -229,7 +229,9 @@ export async function worldReadiness(d: ReadinessDeps, o?: { track?: { points: r
     // (a mesh cell's key: …/x/y.kmc?g=…&c=… — its generation and canopy in the query)
     const meshHave = new Set<string>();
     for (const r of await keysOf(MESH_CACHE)) {
-      const m = /\/(\d+)\/(\d+)\.kmc/.exec(new URL(r.url).pathname);
+      const url = new URL(r.url);
+      if (url.searchParams.get("r") !== String(MESH_RECIPE)) continue;
+      const m = /\/(\d+)\/(\d+)\.kmc/.exec(url.pathname);
       if (m) meshHave.add(`${m[1]}/${m[2]}`);
     }
     // (the zone's own selection — zone-cells.ts cellsAlong: they had disagreed by 8 cells over Paris)

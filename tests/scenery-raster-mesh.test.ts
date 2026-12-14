@@ -72,3 +72,26 @@ test("the lighter proxies (20 faces near, octahedra and 4-sided pyramids far) ho
   expect(holds(farRound!, 0, sphere)).toBeGreaterThanOrEqual(0);
   expect(holds(farCone!, 1, cone)).toBeGreaterThanOrEqual(0);
 });
+
+test("a far facade keeps the source's colour when a cell changes slot or crosses a 25 m boundary", async () => {
+  const raster = await Bun.file(new URL("../src/system/scenery-raster.ts", import.meta.url)).text();
+  const shader = await Bun.file(new URL("../src/shaders/trace.wgsl", import.meta.url)).text();
+  const stable = (r: string, s: string) =>
+    r.includes("var seed = farRec[12u * k + 9u] & 255u;") && r.includes("seed = t & 255u;") && s.includes("A = farWallAlbedo(fwm);");
+  expect(stable(raster, shader)).toBe(true);
+  expect(stable(raster.replace("farRec[12u * k + 9u]", "k"), shader)).toBe(false);
+  expect(stable(raster, shader.replace("farWallAlbedo(fwm);", "farWallAlbedo(fwm) * block;"))).toBe(false);
+});
+
+test("the near facade consumes the skirt, excludes party walls and keeps the orthophoto off close dormers", async () => {
+  const shader = await Bun.file(new URL("../src/shaders/trace.wgsl", import.meta.url)).text();
+  const guards = [
+    "base+=scenery[roofRecord+1u].w",
+    "height>=0.0 && p.z<eave-0.3",
+    "!=5u && !blindWall",
+    "mix(1.0, clamp(luminance(photo) / max(luminance(alb), 0.02), 0.6, 1.5), photoWeight)",
+  ];
+  const holds = (s: string) => guards.every((g) => s.includes(g));
+  expect(holds(shader)).toBe(true);
+  for (const guard of guards) expect(holds(shader.replace(guard, ""))).toBe(false);
+});

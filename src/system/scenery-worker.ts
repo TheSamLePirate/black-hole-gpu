@@ -8,7 +8,7 @@ import { earthDetail, toHalf } from "../terrain";
 import { gradeAt, levelOver } from "../game/runway-grade";
 import { geodeticToCart as cartOf, WGS84_A as RA, WGS84_F as RF } from "./ellipsoid";
 import { forestFrame, forestVec4s, growForest } from "./forest";
-import { BDTOPO_Z, bdtopoHeight, bdtopoStands, bdtopoUrl, clipRing, inBdtopoBox } from "./bdtopo";
+import { hydroForTile, type HydroWidth, BDTOPO_Z, bdtopoHeight, bdtopoStands, bdtopoUrl, clipRing, inBdtopoBox } from "./bdtopo";
 import { CANOPY_NEAR, IgnLand, isSurveyLand, tilesWithin } from "./ign-canopy";
 import { LuxLand } from "./lux-canopy";
 import {
@@ -68,6 +68,7 @@ import {
   stripPolygon,
   surfaceContains,
 } from "./scenery-geometry";
+import { surveyWidth, waterwayWidth } from "./water-mask";
 import { forestCacheUrl, FOREST_CACHE } from "./forest-cells";
 import { preparedForest } from "./forest-assembly";
 import { cellOf, cellOrigin, fromCell } from "./building-cells";
@@ -719,7 +720,7 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
   const osmLayers: NonNullable<SceneryReply["osmLayers"]> = {};
   const surfaceDistance = (p: Primitive) => Math.hypot(Math.max(p.min[0], 0, -p.max[0]), Math.max(p.min[1], 0, -p.max[1]));
   // All source layers/fields remain inspectable in telemetry. Only physical geometry is rendered.
-  const readNetworks = (layers: VectorTile["layers"], x: number, y: number) => {
+  const readNetworks = (layers: VectorTile["layers"], x: number, y: number, hydro?: HydroWidth) => {
     for (const [name, l] of Object.entries(layers)) {
       const entry = (osmLayers[name] ??= { features: 0, fields: [] });
       entry.features += l.length;
@@ -797,7 +798,7 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
               // (a river's polygon — OpenMapTiles' class — told from a lake's by its colour's blue: trace.wgsl sceneryWaterAt —
               // the material's inland water, a river's style or a lake's)
               water
-                ? cls === "ocean"
+                ? cls === "ocean" || cls === "sea"
                   ? OCEAN_COLOUR
                   : RIVER_CLASSES.has(cls)
                     ? RIVER_COLOUR
@@ -826,14 +827,9 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
             cls === "transit" ||
             ["tram", "light_rail", "narrow_gauge", "monorail", "funicular", "preserved"].includes(subclass);
           const width = water
-            ? cls === "river"
-              ? 14
-              : cls === "canal"
-                ? 8
-                : cls === "stream"
-                  ? 3
-                  : 1.5
+            ? waterwayWidth(cls, props.width)
             : roadWidth(rail ? "rail" : cls.replace("_construction", ""), subclass) * (props.ramp === 1 ? 0.65 : 1);
+          if (water && !width) continue;
           // (B1: a road's surface material — OpenMapTiles' surface, its class, its place: road-surface.ts — and its colour)
           const material = inferRoadSurface({
             cls: cls.replace("_construction", ""),
@@ -932,7 +928,8 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
               const s0 = along;
               along += L;
               if (mx < 0 || mx >= e || my < 0 || my >= e || L < 0.1) continue;
-              const p = surfaceSegment(a, b, width, water ? 3 : rail ? 2 : 1, color);
+              const span = water ? surveyWidth(hydro, cls, props, mx / e, my / e) : undefined;
+              const p = surfaceSegment(a, b, span ?? width, water ? 3 : rail ? 2 : 1, color);
               // (PLAN-J8 VB2: a road's class and way kept for its markings — roadMarkings, once the town is known; B1 its material)
               if (!water && !rail) {
                 p.data[6] = roadClassCode(cls);
@@ -965,6 +962,8 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
     storeys: number | null;
     roofMat: RoofMaterial;
     wallMat: WallMaterial;
+    wallCode?: unknown;
+    roofCode?: unknown;
     usage?: string;
     nature?: string;
     light?: boolean;
@@ -1109,6 +1108,8 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
           storeys: typeof pr.nombre_d_etages === "number" && pr.nombre_d_etages > 0 ? pr.nombre_d_etages : null,
           roofMat: roofMaterial(pr.materiaux_de_la_toiture, region),
           wallMat: wallMaterial(pr.materiaux_des_murs),
+          wallCode: pr.materiaux_des_murs,
+          roofCode: pr.materiaux_de_la_toiture,
           usage: typeof pr.usage_1 === "string" ? pr.usage_1 : undefined,
           nature: typeof pr.nature === "string" ? pr.nature : undefined,
           light: pr.construction_legere === true,
@@ -1351,7 +1352,13 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
       while (!osmRaw.has(`${x}/${y}`)) await new Promise((done) => setTimeout(done, 5));
       const raw = await osmRaw.get(`${x}/${y}`)!;
       const layers = new VectorTile(new PbfReader(raw)).layers;
-      readNetworks(layers, x, y);
+      const hydro =
+        survey === "ign" && layers.waterway?.length
+          ? await hydroForTile(x, y, 14, async (url) =>
+              JSON.parse(new TextDecoder().decode(await fetchCount(url, AbortSignal.timeout(4500)))),
+            )
+          : undefined;
+      readNetworks(layers, x, y, hydro);
       const layer = layers.building;
       if (!layer) continue;
       // (with the BD TOPO's, OSM's set aside: kept where it failed)

@@ -27,6 +27,8 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 
 ## État courant (tenu à jour à chaque lot — dernière mise à jour : 7 déc. 19:29 UTC)
 
+**Terre raster (14 déc. UTC)** — Largeurs IGN en cache, Louette et Chalouette estimées à 3 m, Prédecelle à 1,5 m. Teintes par matériau et maillage corrigé sur 4 709 bâtiments contrôlés, préparation médiane de neuf tuiles 886 → 840,5 ms sur M1 Max. Façades et mansardes détaillées, trois comparaisons alternées de la passe de matériau (−0,16 à +0,11 ms).
+
 **Nuages météo (13 déc.)** — [Contours stabilisés](docs/PLAN-NUAGES-AAA.md). Variation de luma sur une tour fixe
 6,92 → 5,03 puis 4,88. Orage en Performance, 17,2 complétions GPU/s sur mini et 18,8 sur Max.
 [Mesures](docs/GRAPHICS-PIPELINE.md#84-coûts-de-référence-publiés-passes-de-calcul), cadence à stabiliser.
@@ -18351,3 +18353,41 @@ Stratégie §7.7 (la forêt de moyenne distance), [PLAN-VEGETATION-V2](docs/PLAN
   - **Non vérifié dans ce lot** : coût GPU temps réel de la passe `F1c` à N couches non mesuré sur navigateur WebGPU.
 - **Limites / transitions restantes** : la dette de preuve sur `src/telescope/controller.ts` est retirée de `src/verify/proof-map.ts` (`DEBT_FILES` abaissé de 6 → 5 grâce aux tests unitaires de pile et suivi dans `tests/telescope-deepsky.test.ts`) ; le coût GPU temps réel de la passe `F1c` à N couches reste à mesurer dans le navigateur.
 - **Suite** : tester l'import simultané multi-couches (ex. M27 ZTF `g`+`r`+`i` + Mayall 4m, ou NGC 1365 DESI `griz` séparé en bandes) en direct dans le navigateur.
+
+### 2026-12-13 23:34 UTC — Terre raster, littoral et cours d’eau (§7, J8-E)
+
+- `trace.wgsl` limite la marge verticale côtière, tient compte du relief fin et protège les trous des polygones. `scenery-worker.ts` et `water-mask.ts` partagent les largeurs métriques ou estimées. Contrat et annexe dans GRAPHICS-PIPELINE.
+- 27 tests ciblés réussis (dont garde statique et mutations du shader), TypeScript sans diagnostic, 99/99 shaders Apple, inventaire conforme, check:impact sans explorateur à rejouer. M1 Max, b6e371123 + modifications locales, e2e coast-loading abrégé (14 s fixe, 16 s vol) réussi, captures dans remote-results/coast-water-dec14.
+- La sonde mesure la terre en mer au chargement. Les débordements sur terre restent à comparer à des contours de référence sur plusieurs côtes, ainsi que les largeurs en vol. Pas de mesure de performance ni de suite complète.
+
+### 2026-12-13 23:40 UTC — Vérification raster eau (§8, J8-E)
+
+- E2E ponctuel eau-14 réussi sur M1 Max, b6e371123 + modifications locales. Script, journal, JSON et paires rendu/masque dans `remote-results/eau-14/`. Deux vues stabilisées, sans compilation ni tuile en attente. Coûts dans GRAPHICS-PIPELINE §8.4.
+- Étretat, bandes claires au large à isoler. Paris, Seine et tour ensemble, quais et ponts distincts. Inspection visuelle sans vérité terrain métrique, sans petit ruisseau ni A/B. Aucun changement de code produit.
+
+### 2026-12-13 23:49 UTC — Vérification des petites rivières (§7, J8-E)
+
+- E2E ponctuel ruisseaux-14 réussi sur M1 Max, b6e371123 + modifications locales, 3 scènes entièrement chargées. Sources locales dans `remote-results/ruisseaux/` (script, log, images, masques et extraits WFS IGN BDTOPO_V3 troncon_hydrographique).
+- Les lignes OpenFreeMap z14 sans largeur reçoivent 14 m sur la Louette (TRON_EAU0000000003100400) et la Chalouette (TRON_EAU0000002223879663), classe IGN 0 à 5 m. Prédecelle (TRON_EAU0000000004804224), 3 m dans la classe mais écoulement intermittent. Largeurs nominales, aucune mesure de largeur mouillée exacte. Prochaine étape, exploiter la classe locale et vérifier ces trois cas après correction. Aucun changement de code produit.
+
+### 2026-12-14 00:05 UTC — Classes de largeur BD TOPO (§7, J8-E)
+
+- `bdtopo.ts`, `water-mask.ts`, `scenery-worker.ts`, `earth-tiles.ts`, `tile-decode.ts` partagent les classes de surface IGN pour les lignes de rivière et ruisseau. Même clé z12 pour le cache de tuiles existant (`pwa/rules.ts`), la préparation et les zones (`scenery-sources.ts`, `zones.ts`). Aucun nouveau cache persistant. Les contours et les largeurs métriques explicites restent prioritaires.
+- M1 Max, b6e371123 + modifications locales, sources `remote-results/hydro-bati/`. E2E ruisseaux-ign en ligne réussi. Premier résultat, élargissement près de la voie ferrée sur la Louette. Tolérance de rapprochement à nom identique portée à 64 m. Les 3 vues stabilisées et leurs masques ont été produits en relecture locale, sans manque hydrographique signalé. Échec du test hors ligne global à la fermeture pour des ressources annexes absentes (bâtiments, relief, pont, Overture). Ce mode utilise le disque du labo. Cache LRU de production vérifié par le routage et les tests unitaires, sans essai PWA dédié.
+- 84 tests ciblés réussis (relance avec délai étendu après dépassement du délai de 5 s sous charge), TypeScript et 99 shaders Apple, check:impact sans explorateur à relancer. Estimations de largeur, pas de mesure saisonnière. Limites de couverture et de rapprochement dans GRAPHICS-PIPELINE. À suivre, les bras voisins et les zones de confluence.
+
+### 2026-12-14 04:36 UTC — Géométrie et teintes des bâtiments (§7–8, J8)
+
+- `roofs.ts`, `roof-mesh.ts`, `building-mesh-prep.ts`, les deux workers et les cellules proches. Plans de toit au-dessus de l’égout, enveloppe réutilisée, voie directe pour les terrasses, sommets soudés par clé exacte et triangles effondrés supprimés en précision f32. Recette de préparation 2, tuiles sources conservées. Matériaux secondaires IGN, teintes explicites et courtes, héritage Overture dans les cellules, variation déterministe. Identité stable pour les teintes lointaines. Aucune passe ou texture ajoutée.
+- M1 Max, b6e371123 modifié, `remote-results/hydro-bati/`. Sur neuf tuiles, 4 709 bâtiments, aucun vide ni toit sans surface projetée selon audit.ts. 118 → 0 sommets sous la jupe et 9 397 → 0 triangles effondrés. A/A et injections de sommets non finis, triangle effondré et sommet sous la jupe détectées. Dix paires alternées, médiane CPU 886 → 840,5 ms (packed.log). Les neuf fichiers sont identiques avec et sans clé compacte (equal.ts). Sans canopée ni chargement réseau.
+- 98 tests ciblés, TypeScript, contrôle d’impact sans explorateur à relancer, inventaire des pipelines. E2E Paris en ligne réussi (construit), tour et Seine ensemble, scène stable après 66,1 s. Médiane des cinq séries 34,2 ms GPU. Comparaisons lointaines A/B puis B/A variables (GRAPHICS-PIPELINE). La clé compacte a été validée par comparaison binaire après la capture. Ni campagne complète ni garantie en vol soutenu. Les teintes déduites restent des approximations. Prochaine vérification utile, continuité de la teinte pendant le changement de distance en vol.
+
+### 2026-12-14 04:53 UTC — Inspection rapprochée du bâti (§19, J8)
+
+- M1 Max, b6e371123 modifié. E2E média local réussi, neuf vues raster à 9–46 m dans `remote-results/proximite`, 1 600 × 1 000 après stabilisation sur Étampes, Étretat et Paris. Les matériaux se distinguent, les fenêtres restent uniformes et les mansardes montrent des facettes. Deux arbres à vérifier à Étretat. Revoir en priorité les fenêtres et la continuité d’ombrage des toits. Aucune modification du rendu ni mesure de cadence pour cette inspection.
+
+### 2026-12-14 05:21 UTC — Façades et toitures proches (§7, §8, §19, J8)
+
+- `near-meshes.ts` corrige le repère du rez-de-chaussée des cellules au sol via le w libre du premier plan de toiture. `trace.wgsl` ajoute joints, menuiseries, volets, portes et garde-corps au matériau et retire les projections de photo à courte distance. Détails de surface sans saillie, ni nouvelles textures ou passes. Budget maximal du poste à Étampes avant modification 7,66 ms pour C17 entière, seule une partie concerne les façades. Lot justifié par la qualité visuelle.
+- M1 Max b6e371123 modifié. E2E fixes `remote-results/facades` avant/après puis alternance BAABABBA. Captures relues sur Étampes, Étretat et Paris. La trame triangulaire a disparu du gros plan de la mansarde. Entre lancements lastGpuMs augmente sur les trois vues, les passes inchangées aussi. Même page, écart médian de la passe +0,11 / −0,16 / −0,06 ms, inférieur à la variation des répétitions. Détails dans GRAPHICS-PIPELINE. Aucun gain de cadence revendiqué.
+- 52 tests ciblés dont témoin de jupe erronée et gardes WGSL, 99 shaders compilés sur Apple, TypeScript, inventaire et check:impact sans explorateur à relancer. Ni vol soutenu, ni nuit, ni autre machine vérifiés. À suivre, continuité en déplacement et répétition des ouvertures. Les arbres du constat précédent restent hors de ce lot.

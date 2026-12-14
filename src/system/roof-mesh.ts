@@ -44,9 +44,18 @@ const area = (r: Pt[]) => {
 export function buildingMesh(rings: Pt[][], bottom: number, base: number, planes: Plane[], parapet = 0): BuildingMesh {
   const positions: number[] = [],
     triangles: number[] = [];
-  const ids = new Map<string, number>();
+  const ids = new Map<string | number, number>();
+  const ox = Math.round((rings[0]?.[0]?.[0] ?? 0) * 1000);
+  const oy = Math.round((rings[0]?.[0]?.[1] ?? 0) * 1000);
+  const oz = Math.round(bottom * 1000);
   const vertex = (x: number, y: number, h: number) => {
-    const k = `${Math.round(x * 1000)},${Math.round(y * 1000)},${Math.round(h * 1000)}`;
+    // Pack the millimetre offsets into an exact 53-bit integer (18 + 18 + 17).
+    // Keep the original key for large footprints or elevations outside this range.
+    const ix = Math.round(x * 1000) - ox + 131072;
+    const iy = Math.round(y * 1000) - oy + 131072;
+    const iz = Math.round(h * 1000) - oz;
+    const k =
+      ix >= 0 && ix < 262144 && iy >= 0 && iy < 262144 && iz >= 0 && iz < 131072 ? (ix * 262144 + iy) * 131072 + iz : `${ix},${iy},${iz}`;
     let i = ids.get(k);
     if (i === undefined) {
       i = positions.length / 3;
@@ -54,6 +63,34 @@ export function buildingMesh(rings: Pt[][], bottom: number, base: number, planes
       ids.set(k, i);
     }
     return i;
+  };
+  // Millimetre welding can merge the ends of a clipped sliver.
+  const triangle = (a: number, b: number, c: number) => {
+    if (a === b || b === c || a === c) return;
+    // Test in the precision of the published vertex buffer. Distinct weld keys
+    // can still collapse to a line when converted to f32.
+    const delta = (i: number, j: number) => Math.fround(positions[i]!) - Math.fround(positions[j]!);
+    const i = 3 * a,
+      j = 3 * b,
+      k = 3 * c;
+    const x = delta(j, i),
+      y = delta(j + 1, i + 1),
+      u = delta(k, i),
+      v = delta(k + 1, i + 1);
+    if (x * v === y * u) {
+      const h = delta(j + 2, i + 2),
+        w = delta(k + 2, i + 2);
+      if (x * w === u * h && y * w === v * h) return;
+    }
+    triangles.push(a, b, c);
+  };
+  const wall = (p: Pt, q: Pt) => {
+    const p0 = vertex(p[0], p[1], bottom),
+      q0 = vertex(q[0], q[1], bottom);
+    const q1 = vertex(q[0], q[1], Math.max(bottom, roof(q[0], q[1]) + parapet));
+    const p1 = vertex(p[0], p[1], Math.max(bottom, roof(p[0], p[1]) + parapet));
+    triangle(p0, q0, q1);
+    triangle(p0, q1, p1);
   };
   const open = rings
     .map((r) => (r.length > 1 && r[0]![0] === r.at(-1)![0] && r[0]![1] === r.at(-1)![1] ? r.slice(0, -1) : r.slice()))
@@ -87,8 +124,7 @@ export function buildingMesh(rings: Pt[][], bottom: number, base: number, planes
       .filter((h) => h.length >= 3 && Math.abs(area(h)) > 1e-3);
     const t = earcut([outer, ...holes]);
     const at = t.points.map((p) => vertex(p[0], p[1], base + z(pi, p[0], p[1])));
-    for (let k = 0; k < t.triangles.length; k += 3)
-      triangles.push(at[t.triangles[k]!]!, at[t.triangles[k + 1]!]!, at[t.triangles[k + 2]!]!);
+    for (let k = 0; k < t.triangles.length; k += 3) triangle(at[t.triangles[k]!]!, at[t.triangles[k + 1]!]!, at[t.triangles[k + 2]!]!);
   }
 
   // ---- the walls: an edge cut where the roof above it changes plane (a gable's peak), a quad a piece
@@ -97,6 +133,10 @@ export function buildingMesh(rings: Pt[][], bottom: number, base: number, planes
       const a = ring[e]!,
         b = ring[(e + 1) % ring.length]!;
       if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 1e-4) continue;
+      if (planes.length === 1) {
+        wall(a, b);
+        continue;
+      }
       // (the planes along the edge, lines in t; where two cross within it, a break — kept where the lowest changes)
       const lines = planes.map((p) => [z(p, a[0], a[1]), z(p, b[0], b[1]) - z(p, a[0], a[1])] as const);
       const ts = [0, 1];
@@ -120,14 +160,7 @@ export function buildingMesh(rings: Pt[][], bottom: number, base: number, planes
       for (let i = 0; i + 1 < kept.length; i++) {
         const p = at(kept[i]!),
           q = at(kept[i + 1]!);
-        // (a terrace's walls a parapet over its roof)
-        const tp = Math.max(bottom, roof(p[0], p[1]) + parapet),
-          tq = Math.max(bottom, roof(q[0], q[1]) + parapet);
-        const p0 = vertex(p[0], p[1], bottom),
-          q0 = vertex(q[0], q[1], bottom),
-          q1 = vertex(q[0], q[1], tq),
-          p1 = vertex(p[0], p[1], tp);
-        triangles.push(p0, q0, q1, p0, q1, p1);
+        wall(p, q);
       }
     }
   return { positions, triangles };

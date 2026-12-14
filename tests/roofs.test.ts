@@ -1,9 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import { earcut } from "../src/system/earcut";
+import { buildingLeaves } from "../src/system/building-mesh-prep";
 import { buildingMesh } from "../src/system/roof-mesh";
 import { isWorkUsage, markedCoord } from "../src/system/scenery-data";
 import {
   apexDistance,
+  osmColour,
   convexParts,
   planBuilding,
   ringArea,
@@ -282,4 +284,58 @@ test("Q3: a building's blind sides — its party walls — carried to its plans,
   expect(isWorkUsage("Commercial et services")).toBe(true);
   expect(isWorkUsage("Résidentiel")).toBe(false);
   expect(isWorkUsage(undefined)).toBe(false);
+});
+
+test("a recessed edge cannot drive the hip through the eave on the projecting wing", () => {
+  const ring: Pt[] = [
+    [0, 0],
+    [12, 0],
+    [12, 9],
+    [7, 9],
+    [7, 8],
+    [5, 8],
+    [5, 9],
+    [0, 9],
+  ];
+  const plan = planRoof(house({ rings: [ring], roof: 3, hint: { shape: "hipped" } }));
+  expect(plan.shape).toBe("hipped");
+  for (const [x, y] of ring) expect(roofAt(plan.planes, x, y)).toBeGreaterThanOrEqual(plan.wall - 1e-6);
+});
+
+test("secondary materials tint the same geometry deterministically and explicit colours win", () => {
+  const plans = planBuilding(house({ rings: [rect(0, 0, 12, 8)] }));
+  const data = (wallCode: string, roofCode: string, colour?: string) =>
+    buildingLeaves({
+      plans,
+      a: { wallMat: WallMaterial.Stone, wallCode, roofCode, colour, roofColour: colour },
+      region: "france-north",
+      seed: 0.36,
+      floor: 0,
+      bottom: -2,
+      mesh: [],
+      stacks: () => false,
+    }).prims[0]!.data;
+  const plain = data("10", "10"),
+    mix = data("14", "12");
+  expect(mix).toEqual(data("14", "12"));
+  expect(mix).not.toEqual(plain);
+  expect(data("11", "11")).toEqual(plain);
+  expect(data("14", "12", " #abc ")).toEqual(data("10", "10", "#aabbcc"));
+  expect(data("14", "12", "#abc")).not.toEqual(mix);
+  expect(osmColour("constructor")).toBeNull();
+  expect(osmColour("#abc")).toEqual(osmColour("#aabbcc"));
+});
+
+test("welding a submillimetre wall leaves no collapsed triangle", () => {
+  const m = buildingMesh([rect(0, 0, 10, 6)], 0, 0, [[0, 0, 0.0001]]);
+  expect(m.triangles.length).toBe(6);
+  for (let i = 0; i < m.triangles.length; i += 3) expect(new Set(m.triangles.slice(i, i + 3)).size).toBe(3);
+});
+
+test("vertex keys stay distinct across the packed range and its overflow", () => {
+  for (const size of [131.071, 131.072, 262.144, 500]) {
+    const m = buildingMesh([rect(-500, -600, -500 + size, -600 + size)], -2, 0, [[0, 0, size - 2]]);
+    expect(m.positions.length / 3).toBe(8);
+    expect(m.triangles.length / 3).toBe(10);
+  }
 });

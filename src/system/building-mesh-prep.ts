@@ -9,12 +9,25 @@
 // the eave, its roof's planes (the floor added) — the leaves' layout scenery-data.ts packScenery and trace.wgsl buildingFaceAt read.
 // Pure: no DOM, no WebGPU.
 import { buildingMesh } from "./roof-mesh";
-import { osmColour, type Pt, type Region, RoofMaterial, type RoofPart, roofColour, stacksOf, WallMaterial, wallColour } from "./roofs";
+import {
+  inferredColour,
+  osmColour,
+  type Pt,
+  type Region,
+  RoofMaterial,
+  type RoofPart,
+  roofColour,
+  stacksOf,
+  WallMaterial,
+  wallColour,
+} from "./roofs";
 import { buildingPacked, isWorkUsage, markedCoord, orientedBox, PARAPET_M, type Primitive } from "./scenery-data";
 
 /** what a building's leaves read of its attributes (the scenery worker's Attr) */
 export interface LeafAttr {
   wallMat: WallMaterial;
+  wallCode?: unknown;
+  roofCode?: unknown;
   usage?: string;
   light?: boolean;
   /** its walls' and roof's colours as the data name them (OSM's, Overture's) */
@@ -51,8 +64,9 @@ export function buildingLeaves(o: {
   onStack?: () => void;
 }): { prims: Primitive[]; partLeaf: number[]; stacks: number; vertices: number; meshed: number } {
   const { plans, a, region, seed, floor, bottom } = o;
-  const wall = osmColour(a.colour) ?? wallColour(a.wallMat, region, seed);
-  const roof = osmColour(a.roofColour) ?? roofColour(plans[0]!.roofMat, region, (seed * 7.31) % 1);
+  const wall = osmColour(a.colour) ?? inferredColour(wallColour, a.wallMat, region, seed, a.wallCode, WallMaterial.Wood);
+  const roof =
+    osmColour(a.roofColour) ?? inferredColour(roofColour, plans[0]!.roofMat, region, (seed * 7.31) % 1, a.roofCode, RoofMaterial.Concrete);
   const stackColour = wallColour(WallMaterial.Brick, region, 0.7);
   const prims: Primitive[] = [];
   /** each part's leaf in `prims` (its chimneys' after it) */

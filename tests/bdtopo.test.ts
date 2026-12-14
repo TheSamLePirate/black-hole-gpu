@@ -72,3 +72,58 @@ test("the buildings' tiles: z 15, XYZ rows, the disc's nearest first", () => {
   expect(t[0]!.x).toBe(Math.floor(((2.2846 + 180) / 360) * n));
   expect(t.map((v) => v.d)).toEqual([...t.map((v) => v.d)].sort((a, b) => a - b));
 });
+
+test("IGN water: same WFS square at all zooms, shared in-flight, no unrelated arm or underground match", async () => {
+  const { hydroUrl, hydroForTile } = await import("../src/system/bdtopo");
+  const lat = 48.428531,
+    lon = 2.137924;
+  const x = ((lon + 180) / 360) * 16384,
+    y = (1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) * 8192;
+  const a = Math.floor(x),
+    b = Math.floor(y);
+  expect(hydroUrl(a, b, 14)).toBe(hydroUrl(a >> 1, b >> 1, 13));
+  let calls = 0;
+  const line = (name: string, offset: number, position: string, persistence: string) => ({
+    geometry: {
+      type: "LineString",
+      coordinates: [
+        [lon - 0.0004, lat + offset],
+        [lon + 0.0004, lat + offset],
+      ],
+    },
+    properties: {
+      position_par_rapport_au_sol: position,
+      classe_de_largeur: "Entre 0 et 5 m",
+      cpx_toponyme_de_cours_d_eau: name,
+      persistance: persistence,
+    },
+  });
+  const load = async () => {
+    calls++;
+    return {
+      features: [
+        line("La Louette", 0, "0", "Permanent"),
+        line("Ru", 0.0002, "0", "Intermittent"),
+        line("Tunnel", 0.0004, "-1", "Permanent"),
+      ],
+    };
+  };
+  const [near, far] = await Promise.all([hydroForTile(a, b, 14, load), hydroForTile(a >> 1, b >> 1, 13, load)]);
+  expect(calls).toBe(1);
+  expect(near?.(x - a, y - b, "la Louette")).toBe(3);
+  expect(far?.(x / 2 - (a >> 1), y / 2 - (b >> 1), "La Louette")).toBe(3);
+  expect(near?.(x - a, y - b, "Ru")).toBeUndefined();
+  // Near the railway the two source lines diverge. Carry only the nearest matching name.
+  const south = (metres: number) => y - b + (metres * 16384) / (40075016.7 * Math.cos((lat * Math.PI) / 180));
+  expect(near?.(x - a, south(45), "La Louette")).toBe(3);
+  expect(near?.(x - a, south(45), "")).toBeUndefined();
+  expect(near?.(x - a, south(70), "La Louette")).toBeUndefined();
+  expect(near?.(x - a, y - b - (0.0002 * 8192) / 180 / Math.cos((lat * Math.PI) / 180), "Ru")).toBe(1.5);
+  expect(near?.(x - a, y - b - (0.0004 * 8192) / 180 / Math.cos((lat * Math.PI) / 180), "Tunnel")).toBeUndefined();
+  expect(await hydroForTile(0, 0, 14, load)).toBeUndefined();
+  expect(
+    await hydroForTile(a + 8, b, 14, async () => {
+      throw new Error("offline");
+    }),
+  ).toBeUndefined();
+});

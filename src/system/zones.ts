@@ -35,7 +35,7 @@ import { WGS84_A } from "./ellipsoid";
 import { gisZoneChains, type ZoneGisLayer } from "../gis/zone-chains";
 import { LUX_BOX } from "./national-borders";
 import surfaceManifest from "../../assets/earth-surface/manifest.json";
-import { BDTOPO_Z, bdtopoDecksUrl, bdtopoUrl, inBdtopoBox } from "./bdtopo";
+import { BDTOPO_Z, hydroUrl, bdtopoDecksUrl, bdtopoUrl, inBdtopoBox } from "./bdtopo";
 import { blockChains, blockSides, CANOPY_NEAR, CANOPY_Z, tilesWithin } from "./ign-canopy";
 import { LUX_GROUND_G, luxTerrainUrl, SWISS_GROUND_G, swissTerrainUrl, tileSource } from "./national";
 import { luxZoneCellUrls } from "./lux-manifest";
@@ -400,6 +400,7 @@ export function reliefChains(z: number, x: number, y: number, o: ZoneSources): Z
     if (z >= ROAD_Z0) {
       const rk = Math.max(z - ROAD_MVT_Z1, 0);
       out.push([roadsUrl(z - rk, x >> rk, y >> rk)]);
+      if (z === 12 && src?.id === "ign" && o.relief) out.push([hydroUrl(x, y, z)]);
     }
   }
   return out;
@@ -474,7 +475,11 @@ export function sceneryZoneChains(
       if (s.satellite) out.push([coverUrl(true, col, row)]);
     }
   // (the vector tiles under the boxes)
-  for (const [x, y] of mercator(OSM_Z, spanLon, spanLat)) out.push([osmUrl(x, y)]);
+  const hydro = new Set<string>();
+  for (const [x, y] of mercator(OSM_Z, spanLon, spanLat)) {
+    out.push([osmUrl(x, y)]);
+    if (ign && inBdtopoBox(x, y, OSM_Z)) hydro.add(hydroUrl(x, y, OSM_Z));
+  }
   // (the global relief under them: their parents at the scenes' level, one more round — a line's points run past its tile)
   const seen = new Set<string>();
   for (const at of [lat - dLat, lat, lat + dLat]) {
@@ -500,6 +505,7 @@ export function sceneryZoneChains(
   const reach = surveyReach(box.radius),
     slack = 0.02 * rc + 100;
   if (under.ign) {
+    for (const url of hydro) out.push([url]);
     // (the IGN's blocks: the far ones' sides out to the forest's disc, the near ones' within CANOPY_NEAR of a centre)
     for (const b of tilesWithin(CANOPY_Z, lat, lon, rc + reach + slack)) {
       out.push(...blockChains(b.x, b.y, blockSides(Number.POSITIVE_INFINITY)));

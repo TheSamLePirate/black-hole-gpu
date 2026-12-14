@@ -60,7 +60,8 @@ export function classify(url: string, scope: string, method = "GET", dirs: reado
     u.hostname === "data.geopf.fr" &&
     u.pathname === "/wfs/ows" &&
     u.searchParams.get("REQUEST") === "GetFeature" &&
-    (u.searchParams.get("TYPENAMES") ?? "").includes("BDTOPO_V3:troncon_de_route")
+    ((u.searchParams.get("TYPENAMES") ?? "").includes("BDTOPO_V3:troncon_de_route") ||
+      u.searchParams.get("TYPENAMES") === "BDTOPO_V3:troncon_hydrographique")
   )
     return "tile";
   // (swisstopo's over Switzerland — I7 —: SWISSIMAGE's WMTS tiles, the terrain service's meshes)

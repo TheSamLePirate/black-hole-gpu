@@ -141,3 +141,24 @@ test("a river's steep relief well inside its polygon is water, not a bank (the L
   expect(lw).toContain("let inner = sceneryWaterAt(P.scenery[3].xyz + (dirW * tM) * toW2, WATER_INNER_M, tM);");
   expect(lw).toContain("flat = max(flat, smoothstep(0.97, 0.995, inner.x));");
 });
+
+test("raster coast: dry holes veto both fallbacks, only sea polygons get the sea height cutoff", () => {
+  const coast = (source: string) => {
+    const local = source.slice(
+      source.indexOf("fn sceneryWaterAt("),
+      source.indexOf("// END_WORLD_SCENERY", source.indexOf("fn sceneryWaterAt(")),
+    );
+    const water = source.slice(source.indexOf("fn liteWater("), source.indexOf("struct RasterAttr"));
+    return (
+      local.includes("dryIsland && !bank) { return vec2f(0.0, -") &&
+      water.includes("let dry = max(-osm.y, 0.0)") &&
+      water.includes("sea0 *= 1.0 - dry") &&
+      water.includes("vec2f(tw * farW * (1.0 - dry), 0.6)") &&
+      water.includes("max(terrain.x, 0.0), terrain.y < TILE_RES_MIN") &&
+      water.includes("smoothstep(0.5, 2.0, hW), osm.y < 0.3")
+    );
+  };
+  expect(coast(wgsl)).toBe(true);
+  expect(coast(wgsl.replace("sea0 *= 1.0 - dry", "sea0 *= 1.0"))).toBe(false);
+  expect(coast(wgsl.replace("smoothstep(0.5, 2.0, hW), osm.y", "smoothstep(3.0, 8.0, hW), osm.y"))).toBe(false);
+});

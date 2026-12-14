@@ -303,9 +303,13 @@ test("a zone's scenery: every fetch of every scene the game asks with the camera
   // (the scenery off, or not asked: none of its sources)
   const bare = zoneUrls(49.116, -1.09, 2000, ZONE_PROFILES.low, { ortho: true, relief: true, hlod: false, scenery: null });
   // (the relief's z 12–13 street tiles — NU1, the night's lights — are the tiles', not the scenery's)
-  expect(bare.some((u) => /terrascope|openfreemap\.org\/planet\/latest\/14\/|BDTOPO|MNH/.test(u))).toBe(false);
+  // The river bed is part of the relief, including when scenery is off.
+  const isHydro = (u: string) => u.includes("TYPENAMES=BDTOPO_V3:troncon_hydrographique");
+  expect(bare.some(isHydro)).toBe(true);
+  expect(bare.some((u) => !isHydro(u) && /terrascope|openfreemap\.org\/planet\/latest\/14\/|BDTOPO|MNH/.test(u))).toBe(false);
   // (the IGN's relief off: its survey's and buildings' left out, as the worker leaves them)
   const noIgn = zoneUrls(49.116, -1.09, 2000, ZONE_PROFILES.low, { ...sources("balanced", 1), relief: false });
+  expect(noIgn.some(isHydro)).toBe(false);
   // (the far buildings' cells apart — J8-9 (1): the far layer reads the BD TOPO whatever the relief's setting —)
   const farNoIgn = new Set(farCellZoneChains(49.116, -1.09, 2000).flat());
   expect(noIgn.some((u) => /BDTOPO|MNH/.test(u) && !farNoIgn.has(u))).toBe(false);

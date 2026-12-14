@@ -106,6 +106,8 @@ export function prepareMeshCell(
     const roof = typeof ridge === "number" && typeof eave === "number" && ridge >= eave ? Math.min(30, ridge - eave) : null;
     const a = {
       wallMat: wallMaterial(pr.materiaux_des_murs),
+      wallCode: pr.materiaux_des_murs,
+      roofCode: pr.materiaux_de_la_toiture,
       usage: typeof pr.usage_1 === "string" ? pr.usage_1 : undefined,
       nature: typeof pr.nature === "string" ? pr.nature : undefined,
       light: pr.construction_legere === true,
@@ -269,9 +271,9 @@ export function prepareOvertureMeshCells(bytes: ArrayBuffer | Uint8Array, x14: n
         if (!measured) out.flags |= MeshFlag.RoofGuessed;
         const shape = overtureShape(pr.roof_shape);
         const a = {
-          wallMat: overtureWallMaterial(pr.facade_material),
-          colour: pr.facade_color,
-          roofColour: pr.roof_color,
+          wallMat: overtureWallMaterial(pr.facade_material ?? b.properties.facade_material),
+          colour: pr.facade_color ?? b.properties.facade_color,
+          roofColour: pr.roof_color ?? b.properties.roof_color,
         };
         const outer = rings[0]!;
         const g = fromCell(origin, outer.reduce((t, q) => t + q[0], 0) / outer.length, outer.reduce((t, q) => t + q[1], 0) / outer.length);
@@ -283,7 +285,7 @@ export function prepareOvertureMeshCells(bytes: ArrayBuffer | Uint8Array, x14: n
           top: !measured,
           roof: measured ? rh! : null,
           storeys: floors,
-          roofMat: overtureRoofMaterial(pr.roof_material),
+          roofMat: overtureRoofMaterial(pr.roof_material ?? b.properties.roof_material),
           wallMat: a.wallMat,
           region,
           seed: s,
