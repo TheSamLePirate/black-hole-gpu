@@ -17,6 +17,8 @@ const STEP_M = 1.5;
 
 /** Where a ray from p along u (unit) first crosses one of a polygon primitive's edges, within `limit` [m]; Infinity none. */
 function rayToEdges(p: [number, number], u: [number, number], poly: Primitive, limit: number): number {
+  // Most polygons in the neighbouring 32 m bins cannot meet this short ray.
+  if (p[0] + limit < poly.min[0] || p[0] - limit > poly.max[0] || p[1] + limit < poly.min[1] || p[1] - limit > poly.max[1]) return Infinity;
   const v = poly.data;
   const end = Math.min(v.length, 12 + 4 * v[2]!);
   let best = Infinity;

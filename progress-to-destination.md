@@ -27,7 +27,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 
 ## État courant (tenu à jour à chaque lot — dernière mise à jour : 7 déc. 19:29 UTC)
 
-**Terre raster (14 déc. UTC)** — Largeurs IGN en cache, Louette et Chalouette estimées à 3 m, Prédecelle à 1,5 m. Teintes par matériau et maillage corrigé sur 4 709 bâtiments contrôlés, préparation médiane de neuf tuiles 886 → 840,5 ms sur M1 Max. Façades et mansardes détaillées, trois comparaisons alternées de la passe de matériau (−0,16 à +0,11 ms).
+**Terre raster (14 déc. UTC)** — Paris, préparation du décor optimisée côté worker, reconstruction tardive des rues encore à traiter. Largeurs IGN en cache, Louette et Chalouette estimées à 3 m, Prédecelle à 1,5 m. Teintes par matériau et maillage corrigé sur 4 709 bâtiments contrôlés, préparation médiane de neuf tuiles 886 → 840,5 ms sur M1 Max. Façades et mansardes détaillées, trois comparaisons alternées de la passe de matériau (−0,16 à +0,11 ms).
 
 **Nuages météo (13 déc.)** — [Contours stabilisés](docs/PLAN-NUAGES-AAA.md). Variation de luma sur une tour fixe
 6,92 → 5,03 puis 4,88. Orage en Performance, 17,2 complétions GPU/s sur mini et 18,8 sur Max.
@@ -18391,3 +18391,7 @@ Stratégie §7.7 (la forêt de moyenne distance), [PLAN-VEGETATION-V2](docs/PLAN
 - `near-meshes.ts` corrige le repère du rez-de-chaussée des cellules au sol via le w libre du premier plan de toiture. `trace.wgsl` ajoute joints, menuiseries, volets, portes et garde-corps au matériau et retire les projections de photo à courte distance. Détails de surface sans saillie, ni nouvelles textures ou passes. Budget maximal du poste à Étampes avant modification 7,66 ms pour C17 entière, seule une partie concerne les façades. Lot justifié par la qualité visuelle.
 - M1 Max b6e371123 modifié. E2E fixes `remote-results/facades` avant/après puis alternance BAABABBA. Captures relues sur Étampes, Étretat et Paris. La trame triangulaire a disparu du gros plan de la mansarde. Entre lancements lastGpuMs augmente sur les trois vues, les passes inchangées aussi. Même page, écart médian de la passe +0,11 / −0,16 / −0,06 ms, inférieur à la variation des répétitions. Détails dans GRAPHICS-PIPELINE. Aucun gain de cadence revendiqué.
 - 52 tests ciblés dont témoin de jupe erronée et gardes WGSL, 99 shaders compilés sur Apple, TypeScript, inventaire et check:impact sans explorateur à relancer. Ni vol soutenu, ni nuit, ni autre machine vérifiés. À suivre, continuité en déplacement et répétition des ouvertures. Les arbres du constat précédent restent hors de ce lot.
+
+### 14 décembre 2026 UTC — Paris, préparation du décor (§7–8, J8)
+
+Après fcaf972dc, premier lot dans scenery-worker, ign-canopy, mvt-layer, scenery-data, streetlamps et pavement-reach. Réutilisation des grilles IGN en mémoire avant limitation réseau et des infrastructures Overture filtrées, index des exclusions par latitude, distances des routes calculées une fois, index urbain partagé. Portées et budgets de contenu inchangés. Inventaire pipeline et check:impact passés. E2E local intermédiaire early2 à 69,443 s stabilisé avec révision tardive des rues. Pas de gain final établi. Reprendre par un A/B à cellules identiques, puis éviter de reconstruire tout le décor aux arrivées tardives. Sonde locale dans remote-results/ville, hors dépôt. Suite complète et campagne non effectuées.

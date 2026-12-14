@@ -173,7 +173,11 @@ export function builtUp(centres: Iterable<[number, number]>): (x: number, y: num
     const i = Math.floor(x / BUILT_CELL_M),
       j = Math.floor(y / BUILT_CELL_M);
     let n = 0;
-    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) n += cells.get(key(i + a, j + b)) ?? 0;
-    return n >= BUILT_MIN;
+    for (let a = -1; a <= 1; a++)
+      for (let b = -1; b <= 1; b++) {
+        n += cells.get(key(i + a, j + b)) ?? 0;
+        if (n >= BUILT_MIN) return true;
+      }
+    return false;
   };
 }

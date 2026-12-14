@@ -6,6 +6,7 @@ import {
   sceneryCentre,
   sceneryFrame,
   sceneryExcluded,
+  sceneryExclusionIndex,
   SCENERY_BYTES,
   SCENERY_GRID,
   seed,
@@ -365,4 +366,24 @@ test("world scenery: pending until the wanted scene is drawn, a quick near scene
   } finally {
     performance.now = realNow;
   }
+});
+
+test("the scene's latitude bands preserve runway extensions, circles and wrapped points", () => {
+  const zones = [
+    { lat: 48.85999, lon: 2.31, length: 3800, halfWidth: 153, heading: 32 },
+    { lat: 48.855, lon: 2.28, length: 0, halfWidth: 0, heading: 0, radius: 765 },
+    { lat: -0.001, lon: 179.99, length: 4500, halfWidth: 340, heading: 90 },
+    { lat: -61.01, lon: 31, length: 3100, halfWidth: 110, heading: 179 },
+  ];
+  const index = sceneryExclusionIndex(zones);
+  expect(index(0, -179.98)).toBe(true);
+  expect(index(0, -179.95)).toBe(false);
+  expect(index(48.85999 - 0.002, 2.31 - 0.002)).toBe(true);
+  for (const z of zones)
+    for (let y = -44; y <= 44; y++)
+      for (let x = -18; x <= 18; x++) {
+        const lat = z.lat + y / 1000,
+          lon = z.lon + x / 300;
+        expect(index(lat, lon)).toBe(sceneryExcluded(lat, lon, zones));
+      }
 });

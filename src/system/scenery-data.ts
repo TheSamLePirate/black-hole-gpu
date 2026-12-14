@@ -39,6 +39,24 @@ export function sceneryExcluded(lat: number, lon: number, zones: SceneryExclusio
     return along > -300 && along < v.length + 300 && Math.abs(across) < v.halfWidth;
   });
 }
+/** Narrow millions of forest lookups to exclusions intersecting the current latitude
+ * band. Keep the exact wrapped-longitude test, including runway extensions, at the end. */
+export function sceneryExclusionIndex(zones: SceneryExclusion[]) {
+  const bands = new Map<number, SceneryExclusion[]>();
+  return (lat: number, lon: number) => {
+    const row = Math.floor(lat * 200);
+    let list = bands.get(row);
+    if (!list) {
+      list = zones.filter((z) => {
+        const north = (z.lat - row / 200) * 111320;
+        const span = z.radius !== undefined ? Math.abs(z.radius) : Math.hypot(z.length + 300, z.halfWidth);
+        return north >= -span - 1 && north <= 111320 / 200 + span + 1;
+      });
+      bands.set(row, list);
+    }
+    return list.length > 0 && sceneryExcluded(lat, lon, list);
+  };
+}
 export function sceneryFrame(lat: number, lon: number) {
   const a = lat * D,
     b = lon * D;
@@ -50,8 +68,12 @@ export function sceneryFrame(lat: number, lon: number) {
   };
 }
 export function localPoint(frame: ReturnType<typeof sceneryFrame>, lat: number, lon: number, h: number): Vec3 {
-  const p = geodeticToCart(WGS84_A, WGS84_F, lat * D, lon * D, h).map((v, i) => v - frame.origin[i]!) as Vec3;
-  return [frame.east, frame.north, frame.up].map((v) => v[0] * p[0] + v[1] * p[1] + v[2] * p[2]) as Vec3;
+  const p = geodeticToCart(WGS84_A, WGS84_F, lat * D, lon * D, h);
+  const x = p[0] - frame.origin[0],
+    y = p[1] - frame.origin[1],
+    z = p[2] - frame.origin[2];
+  const { east, north, up } = frame;
+  return [east[0] * x + east[1] * y + east[2] * z, north[0] * x + north[1] * y + north[2] * z, up[0] * x + up[1] * y + up[2] * z];
 }
 export function sceneryCentre(lat: number, lon: number) {
   const y = Math.round(lat / 0.005) * 0.005;

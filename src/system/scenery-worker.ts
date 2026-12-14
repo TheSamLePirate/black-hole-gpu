@@ -1,6 +1,7 @@
 // Worldwide data preparation is isolated from the render loop. No complete COG download.
 import { carsAlong, LANE_M, PIECE_M, ROAD_TRAFFIC, TRAFFIC_MAX, TRAFFIC_REACH_M, trafficRunwayMask } from "./traffic";
 import { VectorTile, classifyRings } from "@mapbox/vector-tile";
+import { InfrastructureCache, type infrastructureTile } from "./mvt-layer";
 import { PbfReader } from "pbf";
 import { installNetActivity } from "./net-activity";
 import type { Vec3 } from "../physics";
@@ -12,9 +13,7 @@ import { hydroForTile, type HydroWidth, BDTOPO_Z, bdtopoHeight, bdtopoStands, bd
 import { CANOPY_NEAR, IgnLand, isSurveyLand, tilesWithin } from "./ign-canopy";
 import { LuxLand } from "./lux-canopy";
 import {
-  lineVolts,
   PYLON_MAX,
-  PYLON_MIN_VOLTS,
   PYLON_REACH_M,
   type Pylon,
   pylonHeight,
@@ -25,16 +24,7 @@ import {
   CABLE_SPANS_MAX,
 } from "./pylons";
 import { fetchRange, OVERTURE_BUCKET, OVERTURE_LIST, OVERTURE_Z, overtureReleases, overtureUrl, PmTiles } from "./pmtiles";
-import {
-  overtureBaseUrl,
-  TURBINE_MAX,
-  TURBINE_REACH_M,
-  TURBINE_Z,
-  type Turbine,
-  type TurbineMesh,
-  turbineMesh,
-  turbineOf,
-} from "./turbines";
+import { overtureBaseUrl, TURBINE_MAX, TURBINE_REACH_M, TURBINE_Z, type Turbine, type TurbineMesh, turbineMesh } from "./turbines";
 import { SwissGround } from "./national";
 import { MapterhornGround } from "./usa-ground";
 import {
@@ -189,7 +179,7 @@ import {
   sceneryGrid,
   SCENERY_BYTES,
   wrapLon,
-  sceneryExcluded,
+  sceneryExclusionIndex,
   seed,
   DECK_PLANE,
   BRIDGE_PAINT,
@@ -211,23 +201,30 @@ const FETCH_CACHE_BYTES =
 const FETCH_CACHE_ONE = 24 * 1024 * 1024;
 /** the BD TOPO's tiles loading at once in a scene (the Service Worker's budget orders them with the IGN's other requests) */
 const BDTOPO_RUNNERS = 6;
+const infrastructure = new InfrastructureCache();
 const fetchCache = new Map<string, { status: number; headers: [string, string][]; body: ArrayBuffer }>();
 let fetchCacheBytes = 0;
 /** this worker's hits and misses (the scene's stats) */
 export const fetchCacheStats = { hits: 0, misses: 0, hitBytes: 0 };
 // (the network counted under the cache: its hits are no download — net-activity.ts)
 installNetActivity("scenery");
-const rawFetch = globalThis.fetch.bind(globalThis);
-globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-  const req = new Request(input, init);
-  if (req.method !== "GET") return rawFetch(input, init);
-  const key = `${req.url}|${req.headers.get("range") ?? ""}`;
+function cachedResponse(key: string) {
   const hit = fetchCache.get(key);
   if (hit) {
     fetchCache.delete(key);
     fetchCache.set(key, hit);
     fetchCacheStats.hits++;
     fetchCacheStats.hitBytes += hit.body.byteLength;
+  }
+  return hit;
+}
+const rawFetch = globalThis.fetch.bind(globalThis);
+globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+  const req = new Request(input, init);
+  if (req.method !== "GET") return rawFetch(input, init);
+  const key = `${req.url}|${req.headers.get("range") ?? ""}`;
+  const hit = cachedResponse(key);
+  if (hit) {
     return new Response(hit.body.slice(0), { status: hit.status, headers: hit.headers });
   }
   fetchCacheStats.misses++;
@@ -454,11 +451,20 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
     return b;
   };
   // (over Switzerland, swisstopo's ground under the trees and the buildings — I7 —, its canopy none: the land cover's)
+  const cachedSurvey = (url: string) => {
+    const hit = cachedResponse(`${new URL(url).href}|`);
+    if (!hit) return;
+    if (hit.headers.some(([k, v]) => k === "x-kerr-zone" && v === "1")) served.zone++;
+    else served.other++;
+    networkBytes += hit.body.byteLength;
+    // IgnLand cleans heights in place. Never hand it the LRU's original.
+    return hit.body.slice(0);
+  };
   const survey = surveyOf(q);
   // (and over the USA, Mapterhorn's 3DEP ground — lot D —, the tracer's own there: the feet not on Terrarium's 10–30 m)
   const land: IgnLand | SwissGround | LuxLand | MapterhornGround | null =
     survey === "ign"
-      ? new IgnLand(fetchSurvey, q.swGate ? IGN_GATE_SW : undefined)
+      ? new IgnLand(fetchSurvey, q.swGate ? IGN_GATE_SW : undefined, cachedSurvey)
       : survey === "swisstopo"
         ? new SwissGround(fetchSurvey)
         : survey === "lux"
@@ -467,6 +473,58 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
             ? new MapterhornGround(fetchSurvey)
             : null;
   const landReady = land?.prepare(q.lat, q.lon, surveyReach(radius));
+  const surveyErrors: string[] = [];
+  const fetchRanged = async (url: string, init: RequestInit) => {
+    const r = await fetch(url, { ...init, signal: live(AbortSignal.timeout(FETCH_MS)) });
+    count(r);
+    networkBytes += Number(r.headers.get("content-length")) || 0;
+    return r;
+  };
+  // (Q8 D1: the base theme's infrastructure tiles round the centre — turbines, power lines — asked now, beside the other sources,
+  // read at the end: the scene not held for them — 21.6 s at Allaines from 60 m when they were asked last, 5 Nov 2026)
+  const infraTiles = (async () => {
+    try {
+      const list = await fetch(OVERTURE_LIST, { signal: live(AbortSignal.timeout(FETCH_MS)) });
+      count(list);
+      if (!list.ok) return null;
+      let pm: PmTiles | null = null;
+      for (const r of overtureReleases(await list.text())) {
+        const p = new PmTiles(overtureBaseUrl(OVERTURE_BUCKET, r), fetchRange(fetchRanged));
+        try {
+          await p.header();
+          pm = p;
+          break;
+        } catch {
+          // (that release's archive refused: the next)
+        }
+      }
+      if (!pm) return null;
+      const n13 = 2 ** TURBINE_Z;
+      // (the tiles six at a time, the nearest first)
+      const tiles = tilesWithin(TURBINE_Z, q.lat, q.lon, TURBINE_REACH_M);
+      const prepared: { t: (typeof tiles)[number]; features: ReturnType<typeof infrastructureTile> }[] = [];
+      let cursor = 0;
+      const read = async () => {
+        while (cursor < tiles.length && !gone.signal.aborted) {
+          const index = cursor++,
+            t = tiles[index]!;
+          const x = ((t.x % n13) + n13) % n13;
+          const features = await infrastructure
+            .read(`${pm!.url}/${TURBINE_Z}/${x}/${t.y}`, () => pm!.tile(TURBINE_Z, x, t.y))
+            .catch((err) => {
+              if (!gone.signal.aborted && surveyErrors.length < 4) surveyErrors.push(`infrastructure: ${String(err).slice(0, 200)}`);
+              return [];
+            });
+          prepared[index] = { t, features };
+        }
+      };
+      await Promise.all(Array.from({ length: Math.min(6, tiles.length) }, read));
+      return prepared;
+    } catch (e) {
+      if (surveyErrors.length < 4) surveyErrors.push(`infrastructure: ${String(e).slice(0, 200)}`);
+      return null;
+    }
+  })();
   await raster(false);
   if (q.satellite) await raster(true);
   phase("cover");
@@ -489,7 +547,10 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
   // ~700 000 nodes and the 32 000 buildings' feet read at once, not each through a promise)
   let landDone = !land;
   void landReady?.then(
-    () => void (landDone = true),
+    () => {
+      landDone = true;
+      phases["survey ready"] = Math.round(performance.now() - started);
+    },
     () => void (landDone = true),
   );
   const resolved = new Map<string, Uint8ClampedArray>();
@@ -595,7 +656,7 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
       return Number.NaN;
     }
   };
-  const excluded = (lat: number, lon: number) => sceneryExcluded(lat, lon, q.exclusions);
+  const excluded = sceneryExclusionIndex(q.exclusions);
   const prims: Primitive[] = [];
   // (the forest's grid: its bytes held from the start — the networks' and buildings' budgets after it)
   const reach = radius + 250;
@@ -702,7 +763,9 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
     });
   /** (B3) the notable bridges' cables (packScenery's structCables) */
   const structCables: { positions: number[]; triangles: number[]; tag: number }[] = [];
-  const surfaces: Primitive[] = [];
+  // Road boxes do not move until after selection. Rank each once, including
+  // during the intermediate stable trims between vector tiles.
+  const surfaces: { p: Primitive; d: number }[] = [];
   /** (B1) OpenMapTiles' road segments' surface material, until markRoad packs it */
   const omtMaterial = new Map<Primitive, RoadSurface>();
   const bridgeLines: {
@@ -817,7 +880,7 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
                     layer: Math.max(1, Math.min(5, Number(props.layer) || 1)),
                     d: surfaceDistance(p),
                   });
-              } else surfaces.push(p);
+              } else surfaces.push({ p, d: surfaceDistance(p) });
             }
           }
         } else if (f.type === 2 && (name === "transportation" || name === "waterway")) {
@@ -937,14 +1000,15 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
                 p.data[11] = -s0;
                 omtMaterial.set(p, material);
               }
-              if (surfaceDistance(p) <= radius + 500) surfaces.push(p);
+              const d = surfaceDistance(p);
+              if (d <= radius + 500) surfaces.push({ p, d });
             }
           }
         }
       }
     }
     if (surfaces.length > 48000 * k2) {
-      surfaces.sort((a, b) => surfaceDistance(a) - surfaceDistance(b));
+      surfaces.sort((a, b) => a.d - b.d);
       surfaces.length = Math.round(48000 * k2);
       budgetLimited = true;
     }
@@ -1042,7 +1106,6 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
     const t = 2 ** BDTOPO_Z;
     return `${Math.floor(((lon + 180) / 360) * t)}/${Math.floor(((1 - Math.asinh(Math.tan(lat * D)) / Math.PI) / 2) * t)}`;
   };
-  const surveyErrors: string[] = [];
   // (PLAN-J8 J8-RP RP2: the roads drawn from the street cells, and their cells)
   // (the BD TOPO's tiles left unasked, at sea)
   let bdtopoSea = 0;
@@ -1175,12 +1238,6 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
   // ---- elsewhere, Overture Maps' buildings near the centre (B7, pmtiles.ts): OSM's with the ML footprints of Microsoft's
   // and Google's, their roofs' shapes, heights, colours and materials where mapped — a z 14 tile 0.5–1.6 MB, so within
   // OVERTURE_REACH_M alone; OSM's own buildings kept beyond, and where an Overture tile failed
-  const fetchRanged = async (url: string, init: RequestInit) => {
-    const r = await fetch(url, { ...init, signal: live(AbortSignal.timeout(FETCH_MS)) });
-    count(r);
-    networkBytes += Number(r.headers.get("content-length")) || 0;
-    return r;
-  };
   const overtureTiles = async () => {
     const out: Choice[] = [],
       covered = new Set<string>();
@@ -1292,43 +1349,6 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
     return { out, covered, tileCount };
   };
   const overture = !bdtopo && q.overture ? overtureTiles() : null;
-  // (Q8 D1: the base theme's infrastructure tiles round the centre — turbines, power lines — asked now, beside the other sources,
-  // read at the end: the scene not held for them — 21.6 s at Allaines from 60 m when they were asked last, 5 Nov 2026)
-  const infraTiles = (async () => {
-    try {
-      const list = await fetch(OVERTURE_LIST, { signal: live(AbortSignal.timeout(FETCH_MS)) });
-      count(list);
-      if (!list.ok) return null;
-      let pm: PmTiles | null = null;
-      for (const r of overtureReleases(await list.text())) {
-        const p = new PmTiles(overtureBaseUrl(OVERTURE_BUCKET, r), fetchRange(fetchRanged));
-        try {
-          await p.header();
-          pm = p;
-          break;
-        } catch {
-          // (that release's archive refused: the next)
-        }
-      }
-      if (!pm) return null;
-      const n13 = 2 ** TURBINE_Z;
-      // (the tiles six at a time, the nearest first)
-      const tiles = tilesWithin(TURBINE_Z, q.lat, q.lon, TURBINE_REACH_M);
-      const raws: { t: (typeof tiles)[number]; raw: Uint8Array | null }[] = [];
-      for (let i = 0; i < tiles.length; i += 6)
-        raws.push(
-          ...(await Promise.all(
-            tiles
-              .slice(i, i + 6)
-              .map(async (t) => ({ t, raw: await pm!.tile(TURBINE_Z, ((t.x % n13) + n13) % n13, t.y).catch(() => null) })),
-          )),
-        );
-      return raws;
-    } catch (e) {
-      if (surveyErrors.length < 4) surveyErrors.push(`infrastructure: ${String(e).slice(0, 200)}`);
-      return null;
-    }
-  })();
   const osmChoices: Choice[] = [];
   phase("before osm");
   // (the tiles asked six at a time, ahead — one after the other, Paris's took 34 s —; read in their order still: the same scene)
@@ -1589,23 +1609,24 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
         // on kerr-mini, 17 Nov 2026)
         let kept = 0;
         for (let i = 0; i < surfaces.length; i++) {
-          const v = surfaces[i]!;
+          const v = surfaces[i]!.p;
           const d = v.data;
           // (their roads — kind 1 with a class kept — and, KSC5, their rails — kind 2 — the cells' in each cell found)
           if ((d[5] === 1 && d[6]! > 0) || d[5] === 2) {
             const c = cellOf(q.lat + (d[1]! + d[3]!) / 2 / 111_132, q.lon + (d[0]! + d[2]!) / 2 / (111_320 * cosL));
             if (found.has(`${c.x}/${c.y}`)) continue;
           }
-          surfaces[kept++] = v;
+          surfaces[kept++] = surfaces[i]!;
         }
         surfaces.length = kept;
-        for (const p of fresh) surfaces.push(p);
+        for (const p of fresh) surfaces.push({ p, d: surfaceDistance(p) });
         cellRoadCells = found.size;
         cellRoadCount = fresh.length;
       }
     } catch (e) {
       if (surveyErrors.length < 4) surveyErrors.push(`cell roads: ${String(e).slice(0, 200)}`);
     }
+  phase("streets");
   // (RP4: OpenMapTiles' bridges in a cell whose street cell is cached — France —: out; the cells' own bridges built below)
   if (roadCellsFound.size) {
     for (let i = bridgeLines.length - 1; i >= 0; i--) {
@@ -2112,9 +2133,11 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
       }
     // (25 Nov 2026: the halves joined, then the pieces that meet — end to end: one axis; a branch: built after, its end on the other
     // deck's top —, the nearest first)
+    phase("bridge cells");
     const list = clipJoined(joinDeckPieces(levelTwinDecks(joinBridgeHalves([...cellBridges.values()].map(geoOf)))))
       .map((j) => ({ ...j, d: nearestD(j.bridge.points) }))
       .sort((a, b) => Number(a.branchA || a.branchB) - Number(b.branchA || b.branchB) || a.d - b.d);
+    phase("bridge joins");
     for (const { bridge: b, branchA, branchB, d } of list) {
       try {
         // (a notable bridge's deck already there: this one its data's double)
@@ -2159,6 +2182,7 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
       }
     }
   }
+  phase("cell decks");
   // (OpenMapTiles' bridges — abroad, and in France where no street cell is cached —: each tile's part, the halves joined as the cells'
   // (review A1); none where a cell's deck already stands — the registry's grid, not a scan of every cell bridge (review A9))
   {
@@ -2217,6 +2241,7 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
       }
     }
   }
+  phase("bridge lines");
   bridgeAreas.sort((a, b) => a.d - b.d);
   // (PLAN-PONT-ROUTES-AAA PR3: OMT's bridge areas — a flat slab — only where no deck stands: their centre and outline tested against the
   // registry each (review A9: they were all dropped once any cell bridge existed, none checked otherwise but their centre)
@@ -2262,15 +2287,16 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
       if (!errors.length) errors.push(String(e).slice(0, 220));
     }
   }
+  phase("bridges");
   // Reserve the planar network before vegetation; analytic distance tests keep even narrow paths sharp.
-  surfaces.sort((a, b) => surfaceDistance(a) - surfaceDistance(b));
+  surfaces.sort((a, b) => a.d - b.d);
   const surfaceLimit = Math.round((q.mode === "high" ? 24000 : 16000) * k2);
   if (surfaces.length > surfaceLimit) {
     surfaces.length = surfaceLimit;
     budgetLimited = true;
   }
   const keptSurfaces: Primitive[] = [];
-  for (const v of surfaces) {
+  for (const { p: v } of surfaces) {
     const bytes = 64 + v.data.length * 4;
     if (storedBytes + bytes > budget - 4 * 1024 * 1024 * room) {
       budgetLimited = true;
@@ -2304,6 +2330,7 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
       const under = v.data[at]! * p[0] + v.data[at + 1]! * p[1] + v.data[at + 2]! - v.data[at + 3]!;
       return under - localPoint(frame, lat, lon, h)[2] < TREE_UNDER_DECK_M;
     }) ?? false;
+  phase("network index");
   // ---- the forests: at most one tree a cell of the world-fixed grid (forest.ts), decided here once —
   // the same tree at the same place whichever scenery holds it (the class, the roads, the ground at its foot)
   // (the survey's canopy holds the buildings too — its surface less its ground —: none of its trees in an OSM footprint)
@@ -2527,32 +2554,22 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
   const cables: { positions: number[]; triangles: number[] }[] = [];
   try {
     const infra = await infraTiles;
+    phase("infrastructure tiles");
     if (infra) {
       const n13 = 2 ** TURBINE_Z;
       const found: (Turbine & { d: number })[] = [];
-      for (const { t, raw } of infra) {
-        if (!raw) continue;
-        const layer = new VectorTile(new PbfReader(raw)).layers.infrastructure;
-        if (!layer) continue;
+      for (const { t, features } of infra) {
         const geoOf = (gx: number, gy: number, e: number) => ({
           lon: ((t.x + gx / e) / n13) * 360 - 180,
           lat: (Math.atan(Math.sinh(Math.PI * (1 - (2 * (t.y + gy / e)) / n13))) * 180) / Math.PI,
         });
-        for (let i = 0; i < layer.length; i++) {
-          const f = layer.feature(i);
+        for (const f of features) {
           // (a high-voltage line: a pylon at each of its vertices inside the tile — its nodes are its towers —, its arms across
           // the line's bearing there; a tower shared by two circuits once, the taller)
-          if (f.type === 2 && f.properties.class === "power_line" && t.d <= PYLON_REACH_M) {
-            let tags: Record<string, unknown> = {};
-            try {
-              tags = JSON.parse(String(f.properties.source_tags ?? "{}"));
-            } catch {
-              tags = {};
-            }
-            const volts = lineVolts(tags);
-            if (volts < PYLON_MIN_VOLTS) continue;
-            const e = f.extent;
-            for (const line of f.loadGeometry()) {
+          if ("lines" in f) {
+            if (t.d > PYLON_REACH_M) continue;
+            const { volts, extent: e } = f;
+            for (const line of f.lines) {
               const pts = line.map((g) => {
                 const q = geoOf(g.x, g.y, e);
                 const lp = localPoint(frame, q.lat, q.lon, 0);
@@ -2596,13 +2613,8 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
             }
             continue;
           }
-          if (f.type !== 1 || f.properties.class !== "generator") continue;
-          const g0 = f.loadGeometry()[0]?.[0];
-          if (!g0) continue;
-          const lon = ((t.x + g0.x / f.extent) / n13) * 360 - 180,
-            lat = (Math.atan(Math.sinh(Math.PI * (1 - (2 * (t.y + g0.y / f.extent)) / n13))) * 180) / Math.PI;
-          const tb = turbineOf(f.properties as Record<string, unknown>, lat, lon);
-          if (!tb) continue;
+          const { lat, lon } = geoOf(f.point.x, f.point.y, f.extent);
+          const tb = { lat, lon, hub: f.hub, rotor: f.rotor };
           // (G4-3D, 5 Dec 2026: none under a GIS object standing on the ground — the Eiffel Tower's two, OSM's, on its second floor in
           // truth, stood on the ground amid its legs: Sam, « ya 2 lampadaires au milieu de la tour … ou alors c'est des éoliennes »)
           if (objectMasks.length && maskedAt(lat, lon, objectMasks)) {
@@ -2762,6 +2774,7 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
   } catch (e) {
     if (surveyErrors.length < 4) surveyErrors.push(`traffic: ${String(e).slice(0, 200)}`);
   }
+  phase("infrastructure");
   // (PLAN-J8 VB4: the parked cars — the street cells' places within PARKED_REACH_M (street-cells.ts, the approaches' VB4 data; their
   // cells in the street cache — the far lamps' pool and the zones fill it), the nearest PARKED_MAX: each a car at rest (speed 0, its
   // piece a metre ahead) on its place, its shape by its seed (no bus), its lamps dark; on the left of its street it faces the other
@@ -2975,19 +2988,23 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
     } catch (e) {
       if (surveyErrors.length < 4) surveyErrors.push(`parked cars: ${String(e).slice(0, 200)}`);
     }
+  // The same building centres drive street lighting and road markings.
+  let townLookup: ReturnType<typeof builtUp> | undefined;
+  const townIndex = () =>
+    (townLookup ??= builtUp([
+      ...prims.filter((p) => p.data[3] === 1).map((p) => [(p.min[0] + p.max[0]) / 2, (p.min[1] + p.max[1]) / 2] as [number, number]),
+      ...cut.map((v) => {
+        const c = localPoint(frame, v.lat, v.lon, 0);
+        return [c[0], c[1]] as [number, number];
+      }),
+    ]));
   // (Q8 L10: the streets' lamps — along the town streets' runs where buildings stand about, the nearest first, their feet on the
   // ground already in (none without it) — and their light's grid; none on any failure)
   try {
     // (the town: the scene's buildings and those left to their mesh cells — `cut`'s footprints: with J8-8 the BD TOPO's are all there,
     // none in `prims`; without them the near lamps of France were gone, the far layer's left out within LAMP_REACH_M all the same — a
     // dark hole round the scene at night, 17 Nov 2026)
-    const town = builtUp([
-      ...prims.filter((p) => p.data[3] === 1).map((p) => [(p.min[0] + p.max[0]) / 2, (p.min[1] + p.max[1]) / 2] as [number, number]),
-      ...cut.map((v) => {
-        const c = localPoint(frame, v.lat, v.lon, 0);
-        return [c[0], c[1]] as [number, number];
-      }),
-    ]);
+    const town = townIndex();
     const all: (StreetLamp & { d: number })[] = [];
     // (G4-3D, 5 Dec 2026: none under a GIS object standing on the ground — Sam: « ya 2 lampadaires au milieu de la tour »)
     const lampMasks = objectMasks;
@@ -3025,6 +3042,7 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
   } catch (e) {
     if (surveyErrors.length < 4) surveyErrors.push(`lamps: ${String(e).slice(0, 200)}`);
   }
+  phase("lamps");
   // (25 Nov 2026: a town street's pavements out to its façades — pavement-reach.ts: each kerbed cell road's record widened to the
   // footprints beside it, the scene's and its mesh cells' — the relief's grass and photograph no longer between pavement and wall)
   let pavementsWidened = 0;
@@ -3049,19 +3067,14 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
   } catch (e) {
     if (surveyErrors.length < 4) surveyErrors.push(`pavements: ${String(e).slice(0, 200)}`);
   }
+  phase("pavements");
   // (PLAN-J8 J8-VB VB2: the roads' markings, kerbs and pavements — street-detail-prep.ts segmentSurface's rules, KSC3's —, from the
   // scene's own lines: their class, their width (OpenMapTiles' by class — the BD TOPO's measured ones are the cells'), their lanes by
   // the width (3.25 m each, two at least both ways), their way, the town at their middle; packed in the segment's free pair: data[6]
   // the flags (SurfaceFlag) + 16 one way + 32 lane lines + 512 the pavement [dm], data[7] the carriageway's half-width — a kerbed one's
   // record widened by its pavements (trace.wgsl scenerySurface paints them))
   try {
-    const town = builtUp([
-      ...prims.filter((p) => p.data[3] === 1).map((p) => [(p.min[0] + p.max[0]) / 2, (p.min[1] + p.max[1]) / 2] as [number, number]),
-      ...cut.map((v) => {
-        const c = localPoint(frame, v.lat, v.lon, 0);
-        return [c[0], c[1]] as [number, number];
-      }),
-    ]);
+    const town = townIndex();
     for (const p of keptSurfaces)
       if (!cellRoads.has(p)) markRoad(p, town((p.data[0]! + p.data[2]!) / 2, (p.data[1]! + p.data[3]!) / 2), omtMaterial.get(p));
   } catch (e) {

@@ -152,6 +152,8 @@ export class IgnLand implements SurveyLand {
   constructor(
     private fetchBytes: (url: string) => Promise<ArrayBuffer>,
     rate = SURVEY_RATE,
+    // A synchronous, owned copy only. A miss always takes the network gate.
+    private cached?: (url: string) => ArrayBuffer | undefined,
   ) {
     this.gate = new RateGate(rate);
   }
@@ -176,9 +178,13 @@ export class IgnLand implements SurveyLand {
   private async grid(layer: string, x: number, y: number, n: number): Promise<Float32Array | null> {
     for (let attempt = 0; attempt < ATTEMPTS; attempt++)
       try {
-        await this.gate.take();
-        this.requests++;
-        const b = await this.fetchBytes(ignHeightUrl(layer, CANOPY_Z, x, y, n));
+        const url = ignHeightUrl(layer, CANOPY_Z, x, y, n);
+        let b = this.cached?.(url);
+        if (!b) {
+          await this.gate.take();
+          this.requests++;
+          b = await this.fetchBytes(url);
+        } else this.requests++;
         return b.byteLength === n * n * 4 ? new Float32Array(b) : null;
       } catch (e) {
         if (attempt === ATTEMPTS - 1) {

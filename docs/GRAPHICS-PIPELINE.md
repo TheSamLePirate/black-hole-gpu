@@ -929,6 +929,12 @@ l'e2e, aucune requête IGN). GPU p50 = `renderer.lastGpuMs` sur 90 images ; le b
   `earth water: finishing` 0,38 ms. Le reflet des bâtiments proches par le
   repli tracé (option (a) de PROBLEMES) chiffré hors de portée sans index par cellule : non fait.
 
+### Préparation du décor urbain (14 décembre 2026 UTC)
+
+Le worker démarre les infrastructures Overture avec la couverture du sol. Six lectures au plus, restitution dans l’ordre des tuiles. Le cache LRU par archive et coordonnées conserve uniquement dimensions et géométrie utiles en coordonnées source (65 536 unités, au moins 256 par tuile). Les masques et projections sont recalculés. Pour le relief IGN, seule une copie privée déjà en mémoire évite le limiteur. Un défaut de cache conserve le budget réseau. Les phases cumulées isolent désormais rues, jonctions, disponibilité du relief, tabliers, index, lampadaires et trottoirs. Le temps des tabliers peut inclure l’attente du relief.
+
+Paris M1 Max, 14 décembre UTC, fcaf972dc + essai intermédiaire `remote-results/ville/early2/paris.json` — premier décor complet à 31,6 s puis révision des rues à 65 s. Mesure antérieure au raccourci IGN et au cache compact. A/B final à refaire à cellules identiques.
+
 ### Terre raster — hydrographie IGN et teintes des bâtiments lointains (14 décembre 2026 UTC)
 
 - En France métropolitaine, relevé IGN activé, les axes OpenFreeMap de rivière et ruisseau sans largeur exploitable reçoivent la classe du tronçon BD TOPO de surface le plus proche. La géométrie des polygones reste inchangée. Le rapprochement se fait au milieu du segment, à 4 m sans nom et jusqu’à 64 m à nom concordant pour les divergences locales de tracé. Noms différents exclus. Estimations dans la classe 0–5 m, 3 m ou 1,5 m si intermittent. Classe 5–15 m, 10 m au maximum, sans élargir le gabarit de la ligne. Les aqueducs gardent leur largeur. Pas de simulation du débit saisonnier.
@@ -2299,7 +2305,7 @@ Paris jusqu'à `earthSettled` » chronométré par étape.
 
 <!-- pipeline-inventory:begin (bun scripts/pipeline-inventory.ts --write) -->
 
-_Généré le 2026-12-14T05:21:34Z sur `b6e371123` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
+_Généré le 2026-12-14T05:38:17Z sur `fcaf972dc` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
 
 **146 sites de création de pipeline** (98 rendu, 48 calcul, dont 74 asynchrones) et 54 `createShaderModule` dans 38 fichiers ; **55 programmes WGSL** (20 fichiers .wgsl, 35 chaînes dans le TypeScript) ; **72 libellés de passes** du profileur GPU (+ 13 sites à libellé dynamique).
 
