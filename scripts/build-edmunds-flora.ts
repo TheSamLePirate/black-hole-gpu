@@ -10,12 +10,12 @@ import { MeshoptEncoder } from "meshoptimizer";
 import {
   EDMUNDS_FLORA_ALBEDO_SIZE,
   EDMUNDS_FLORA_BARK_LAYERS,
-  EDMUNDS_FLORA_COUNT,
   EDMUNDS_FLORA_IMP_NORM_SIZE,
   EDMUNDS_FLORA_IMP_SIZE,
   EDMUNDS_FLORA_NORM_SIZE,
   EDMUNDS_FLORA_SPECIES,
   EDMUNDS_FLORA_TEX_LAYERS,
+  EDMUNDS_FLORA_TREE_COUNT,
   EDMUNDS_FLORA_VERTEX_BYTES,
   encodeEdmundsFlora,
   encodeEdmundsFloraTex,
@@ -51,7 +51,7 @@ interface RawVert {
   nz: number;
   u: number;
   v: number;
-  isLeaf: boolean;
+  matKind: 0 | 1 | 2;
   ao: number;
 }
 
@@ -89,14 +89,14 @@ function buildLodMesh(tree: any, targetTris: number) {
 }
 
 /** Extract wood + foliage BufferGeometries into canonical Z-up height-1 frame (foot at z=0). */
-function extractCanonical(meshGroup: any, speciesId: number, lod: number, barkLayer: number, leafLayer: number): RawModel {
+function extractCanonical(meshGroup: any, speciesId: number, lod: number, barkLayer: number, leafLayer: number, isRock = false): RawModel {
   const wood = meshGroup.children[0].geometry;
   const foliage = meshGroup.children[1].geometry;
 
   // Compute exact Y extent across wood + foliage in Three.js Y-up space
   let minY = Infinity,
     maxY = -Infinity;
-  for (const g of [wood, foliage]) {
+  for (const g of isRock ? [wood] : [wood, foliage]) {
     const pos = g.attributes.position;
     for (let i = 0; i < pos.count; i++) {
       const y = pos.getY(i);
@@ -111,7 +111,7 @@ function extractCanonical(meshGroup: any, speciesId: number, lod: number, barkLa
   const rawIndices: number[] = [];
   let maxR = 0.05;
 
-  const pushGeo = (g: any, isLeaf: boolean) => {
+  const pushGeo = (g: any, matKind: 0 | 1 | 2) => {
     const pos = g.attributes.position;
     const nrm = g.attributes.normal;
     const uv = g.attributes.uv;
@@ -148,13 +148,13 @@ function extractCanonical(meshGroup: any, speciesId: number, lod: number, barkLa
         ao = Math.min(1, Math.max(0.15, 0.2126 * cr + 0.7152 * cg + 0.0722 * cb));
       }
 
-      // Per-vertex wind flex weight: leaf-wind attribute (component X) or trunk sway (pz^2)
-      let w = Math.min(1, pz * pz);
-      if (isLeaf && wind) {
+      // Per-vertex wind flex weight: rocks are 100% rigid (0), bark sways with pz^2, leaves use leaf-wind
+      let w = matKind === 1 ? 0 : Math.min(1, pz * pz);
+      if (matKind === 2 && wind) {
         w = Math.min(1, Math.max(0, 0.35 * pz * pz + 0.65 * wind.getX(i)));
       }
 
-      verts.push({ px, py, pz, wind: w, nx, ny, nz, u, v, isLeaf, ao });
+      verts.push({ px, py, pz, wind: w, nx, ny, nz, u, v, matKind, ao });
     }
 
     if (idx) {
@@ -164,8 +164,8 @@ function extractCanonical(meshGroup: any, speciesId: number, lod: number, barkLa
     }
   };
 
-  pushGeo(wood, false);
-  pushGeo(foliage, true);
+  pushGeo(wood, isRock ? 1 : 0);
+  if (!isRock && foliage.attributes.position.count > 0) pushGeo(foliage, 2);
 
   if (verts.length > 65535) {
     throw new Error(`Species ${speciesId} LOD ${lod} exceeds uint16 vertex limit (${verts.length})`);
@@ -337,7 +337,7 @@ function bakeSpeciesImpostor(
       const maxX = Math.min(SS - 1, Math.ceil(Math.max(x0, x1, x2)));
       const minY = Math.max(0, Math.floor(Math.min(y0, y1, y2)));
       const maxY = Math.min(SS - 1, Math.ceil(Math.max(y0, y1, y2)));
-      const isLeaf = v0.isLeaf;
+      const isLeaf = v0.matKind === 2;
       const tex = isLeaf ? leafAlb : barkAlb;
 
       for (let py = minY; py <= maxY; py++) {
@@ -512,8 +512,8 @@ const manifestSpecies: Record<string, unknown>[] = [];
 // Texture pack buffers
 const albedoPack = new Uint8Array(EDMUNDS_FLORA_TEX_LAYERS * EDMUNDS_FLORA_ALBEDO_SIZE * EDMUNDS_FLORA_ALBEDO_SIZE * 4);
 const normPack = new Uint8Array(EDMUNDS_FLORA_TEX_LAYERS * EDMUNDS_FLORA_NORM_SIZE * EDMUNDS_FLORA_NORM_SIZE * 4);
-const impAlbPack = new Uint8Array(EDMUNDS_FLORA_COUNT * EDMUNDS_FLORA_IMP_SIZE * EDMUNDS_FLORA_IMP_SIZE * 4);
-const impNormPack = new Uint8Array(EDMUNDS_FLORA_COUNT * EDMUNDS_FLORA_IMP_NORM_SIZE * EDMUNDS_FLORA_IMP_NORM_SIZE * 4);
+const impAlbPack = new Uint8Array(EDMUNDS_FLORA_TREE_COUNT * EDMUNDS_FLORA_IMP_SIZE * EDMUNDS_FLORA_IMP_SIZE * 4);
+const impNormPack = new Uint8Array(EDMUNDS_FLORA_TREE_COUNT * EDMUNDS_FLORA_IMP_NORM_SIZE * EDMUNDS_FLORA_IMP_NORM_SIZE * 4);
 
 // 1. Generate 8 distinct PBR bark layers (0..7)
 for (const b of BARK_REPS) {
@@ -528,34 +528,44 @@ for (const b of BARK_REPS) {
 }
 console.log(`  Baked ${EDMUNDS_FLORA_BARK_LAYERS} PBR bark layers.`);
 
-// 2. Generate 24 species geometries (LOD 0 hero + LOD 1 mid-range) + 24 species-specific PBR leaf textures (layers 8..31)
+// 2. Generate 24 botanical species (2 LODs + 24x4-view impostors) + 6 PBR geological rocks (2 LODs)
 for (const sp of EDMUNDS_FLORA_SPECIES) {
-  const tree = new ThreeJSTreeGen({ species: sp.species, seed: sp.seed });
-  // Tight AAA budgets: Hero LOD 0 ~4 500 tris (0..135 m), Mid LOD 1 ~1 800 tris (135..580 m & shadows)
-  const targetLod0 = sp.role === "shrub" || sp.role === "understory" ? 2600 : 4600;
-  const targetLod1 = sp.role === "shrub" || sp.role === "understory" ? 1100 : 1850;
+  const isRock = sp.role === "rock";
+  const tree = new ThreeJSTreeGen(isRock ? { asset: "rock", species: sp.species, seed: sp.seed } : { species: sp.species, seed: sp.seed });
+  const targetLod0 = isRock ? 1100 : sp.role === "shrub" || sp.role === "understory" ? 2600 : 4600;
+  const targetLod1 = isRock ? 450 : sp.role === "shrub" || sp.role === "understory" ? 1100 : 1850;
   const m0 = buildLodMesh(tree, targetLod0);
   const m1 = buildLodMesh(tree, targetLod1);
 
-  const r0 = extractCanonical(m0, sp.id, 0, sp.barkLayer, sp.leafLayer);
-  const r1 = extractCanonical(m1, sp.id, 1, sp.barkLayer, sp.leafLayer);
+  const r0 = extractCanonical(m0, sp.id, 0, sp.barkLayer, sp.leafLayer, isRock);
+  const r1 = extractCanonical(m1, sp.id, 1, sp.barkLayer, sp.leafLayer, isRock);
   rawModels.push(r0, r1);
 
-  const lMaps = generateMaps({ species: sp.species, seed: sp.seed }, "leaf");
-  const lw = lMaps.albedo.image.width;
-  const lAlb = downsampleRgba(lMaps.albedo.image.data, lw, EDMUNDS_FLORA_ALBEDO_SIZE, true);
-  const lNr = packNormRough(lMaps.normal.image.data, lMaps.orm.image.data, lw, EDMUNDS_FLORA_NORM_SIZE);
-  albedoPack.set(lAlb, sp.leafLayer * EDMUNDS_FLORA_ALBEDO_SIZE * EDMUNDS_FLORA_ALBEDO_SIZE * 4);
-  normPack.set(lNr, sp.leafLayer * EDMUNDS_FLORA_NORM_SIZE * EDMUNDS_FLORA_NORM_SIZE * 4);
+  if (isRock) {
+    const sMaps = generateMaps({ asset: "rock", species: sp.species, seed: sp.seed }, "stone");
+    const sw = sMaps.albedo.image.width;
+    const sAlb = downsampleRgba(sMaps.albedo.image.data, sw, EDMUNDS_FLORA_ALBEDO_SIZE, false);
+    for (let i = 3; i < sAlb.length; i += 4) sAlb[i] = 255;
+    const sNr = packNormRough(sMaps.normal.image.data, sMaps.orm.image.data, sw, EDMUNDS_FLORA_NORM_SIZE);
+    albedoPack.set(sAlb, sp.barkLayer * EDMUNDS_FLORA_ALBEDO_SIZE * EDMUNDS_FLORA_ALBEDO_SIZE * 4);
+    normPack.set(sNr, sp.barkLayer * EDMUNDS_FLORA_NORM_SIZE * EDMUNDS_FLORA_NORM_SIZE * 4);
+  } else {
+    const lMaps = generateMaps({ species: sp.species, seed: sp.seed }, "leaf");
+    const lw = lMaps.albedo.image.width;
+    const lAlb = downsampleRgba(lMaps.albedo.image.data, lw, EDMUNDS_FLORA_ALBEDO_SIZE, true);
+    const lNr = packNormRough(lMaps.normal.image.data, lMaps.orm.image.data, lw, EDMUNDS_FLORA_NORM_SIZE);
+    albedoPack.set(lAlb, sp.leafLayer * EDMUNDS_FLORA_ALBEDO_SIZE * EDMUNDS_FLORA_ALBEDO_SIZE * 4);
+    normPack.set(lNr, sp.leafLayer * EDMUNDS_FLORA_NORM_SIZE * EDMUNDS_FLORA_NORM_SIZE * 4);
 
-  // Bake 2x2 multi-angle botanical impostor sprites directly from r0 + PBR bark/leaf textures!
-  const barkSlice = albedoPack.subarray(
-    sp.barkLayer * EDMUNDS_FLORA_ALBEDO_SIZE * EDMUNDS_FLORA_ALBEDO_SIZE * 4,
-    (sp.barkLayer + 1) * EDMUNDS_FLORA_ALBEDO_SIZE * EDMUNDS_FLORA_ALBEDO_SIZE * 4,
-  );
-  const { impAlb, impNorm } = bakeSpeciesImpostor(r0, barkSlice, lAlb, EDMUNDS_FLORA_ALBEDO_SIZE, sp.alphaCutoff);
-  impAlbPack.set(impAlb, sp.id * EDMUNDS_FLORA_IMP_SIZE * EDMUNDS_FLORA_IMP_SIZE * 4);
-  impNormPack.set(impNorm, sp.id * EDMUNDS_FLORA_IMP_NORM_SIZE * EDMUNDS_FLORA_IMP_NORM_SIZE * 4);
+    // Bake 2x2 multi-angle botanical impostor sprites directly from r0 + PBR bark/leaf textures!
+    const barkSlice = albedoPack.subarray(
+      sp.barkLayer * EDMUNDS_FLORA_ALBEDO_SIZE * EDMUNDS_FLORA_ALBEDO_SIZE * 4,
+      (sp.barkLayer + 1) * EDMUNDS_FLORA_ALBEDO_SIZE * EDMUNDS_FLORA_ALBEDO_SIZE * 4,
+    );
+    const { impAlb, impNorm } = bakeSpeciesImpostor(r0, barkSlice, lAlb, EDMUNDS_FLORA_ALBEDO_SIZE, sp.alphaCutoff);
+    impAlbPack.set(impAlb, sp.id * EDMUNDS_FLORA_IMP_SIZE * EDMUNDS_FLORA_IMP_SIZE * 4);
+    impNormPack.set(impNorm, sp.id * EDMUNDS_FLORA_IMP_NORM_SIZE * EDMUNDS_FLORA_IMP_NORM_SIZE * 4);
+  }
 
   manifestSpecies.push({
     id: sp.id,
@@ -623,7 +633,7 @@ for (const m of rawModels) {
       v.nz,
       v.u,
       v.v,
-      v.isLeaf,
+      v.matKind,
       v.ao,
     );
   }
@@ -651,7 +661,7 @@ const texRaw = encodeEdmundsFloraTex({
   layers: EDMUNDS_FLORA_TEX_LAYERS,
   albedoSize: EDMUNDS_FLORA_ALBEDO_SIZE,
   normSize: EDMUNDS_FLORA_NORM_SIZE,
-  impLayers: EDMUNDS_FLORA_COUNT,
+  impLayers: EDMUNDS_FLORA_TREE_COUNT,
   impSize: EDMUNDS_FLORA_IMP_SIZE,
   impNormSize: EDMUNDS_FLORA_IMP_NORM_SIZE,
   albedo: albedoPack,

@@ -69,10 +69,11 @@ struct VOut {
   @location(0) camP: vec3f,
   @location(1) camN: vec3f,
   @location(2) uv: vec2f,
-  @location(3) matShade: vec2f,               // x = material (0 bark, 1 leaf), y = voxelized canopy AO
+  @location(3) matShade: vec2f,               // x = material (0 bark, 0.5 stone, 1 leaf), y = voxelized canopy AO
   @location(4) @interpolate(flat) pal: vec2f, // x = paletteIdx, y = seed
   @location(5) localP: vec3f,                 // world-local [East, Up, South] for exact shadow-map lookup
   @location(6) crownN: vec3f,                 // volumetric 3D canopy sphere normal (camera frame)
+  @location(7) rawZ: f32,                     // canonical normalized height [0, 1] for root-flare AO & bark grain
 };
 
 fn octDecode(o: vec2f) -> vec3f {
@@ -101,11 +102,26 @@ fn srgbToLinear(c: vec3f) -> vec3f {
   return pow(max(c, vec3f(0.0)), vec3f(2.2));
 }
 
-fn decodeUv(uv: vec2f, isLeaf: bool) -> vec2f {
-  if (isLeaf) {
+fn decodeUv(uv: vec2f, matVal: f32) -> vec2f {
+  if (matVal >= 0.25) {
+    // Leaf cards (1.0) and PBR rocks (0.5) use direct [0, 1]^2 UVs
     return clamp(uv, vec2f(0.004), vec2f(0.996));
   }
+  // Bark (0.0) maps linearly from [-4, 12] x [-4, 28] with zero wrap seam
   return vec2f(uv.x * 16.0 - 4.0, uv.y * 32.0 - 4.0);
+}
+
+// Interleaved gradient noise [0, 1) for artifact-free TAAU dithered LOD crossfade
+fn ign(px: vec2f) -> f32 {
+  return fract(52.9829189 * fract(dot(floor(px), vec2f(0.06711056, 0.00583715))));
+}
+
+// High-frequency procedural bark fissure & wood-grain detail for razor-sharp close-up trunks (0..35 m)
+fn barkMicroGrain(localP: vec3f, seed: f32) -> f32 {
+  let p = localP * vec3f(7.5, 2.2, 7.5) + vec3f(seed * 19.3);
+  let g1 = sin(p.x * 3.1 + sin(p.y * 2.4 + p.z * 2.7)) * 0.5 + 0.5;
+  let g2 = sin(p.z * 5.7 - p.x * 4.3 + p.y * 1.9) * 0.5 + 0.5;
+  return g1 * 0.65 + g2 * 0.35;
 }
 
 fn k2BiomeLeafTint(pIdx: u32, seed: f32) -> vec3f {
@@ -169,11 +185,12 @@ fn treeLocalPos(v: VIn) -> vec3f {
   let lx = (raw.x * cy - raw.y * sy) * sx;
   let lz = (raw.x * sy + raw.y * cy) * sx;
   let ly = raw.z * H;
-  // Macro trunk sway + high-frequency per-vertex leaf flutter driven by ProcThreeTree wind weight (posQ.w)
-  let windS = clamp(u.sunE.w / 10.0, 0.2, 2.0);
+  // Macro trunk sway + high-frequency per-vertex leaf flutter (rocks are 100% rigid: matVal ~ 0.5)
+  let isRock = v.attr.z >= 0.25 && v.attr.z <= 0.75;
+  let isLeaf = v.attr.z > 0.75;
+  let windS = select(clamp(u.sunE.w / 10.0, 0.2, 2.0), 0.0, isRock);
   let swayA = windS * 0.18 * raw.z * raw.z * (0.4 + 0.6 * v.posQ.w);
   let ph = u.sun.w * (1.35 + 0.45 * v.inst1.w) + v.inst0.x * 0.08 + v.inst0.z * 0.06;
-  let isLeaf = v.attr.z > 0.5;
   let flutter = select(0.0, sin(u.sun.w * 5.2 + raw.x * 11.0 + raw.y * 9.0 + v.inst1.w * 6.28) * 0.045 * windS * v.posQ.w, isLeaf);
   return vec3f(
     v.inst0.x + lx + sin(ph) * swayA + flutter,
@@ -208,7 +225,7 @@ fn vsSun(v: VIn) -> SunVOut {
 @fragment
 fn fsSun(in: SunVOut) {
   let a = textureSample(floraAlbTex, floraSamp, clamp(in.uv, vec2f(0.004), vec2f(0.996)), i32(u.mat.y + 0.5)).a;
-  if (in.isLeaf > 0.5 && a < u.mat.z) { discard; }
+  if (in.isLeaf > 0.75 && a < u.mat.z) { discard; }
 }
 
 // ---- Pass 1B: Static 3D Meshes (Brand's Camp, Arches, Basalt, Wolf's Lander, Stations, Rovers) -> Same Shadow Map ----
@@ -295,6 +312,7 @@ fn vs(v: VIn) -> VOut {
   o.uv = v.attr.xy;
   o.matShade = vec2f(v.attr.z, v.attr.w);
   o.pal = vec2f(v.inst1.z, v.inst1.w);
+  o.rawZ = raw.z;
   let ndc = vec2f(q.x / (q.z * u.view.x), q.y / (q.z * u.view.y));
   let z = clipDepth(q.z);
   o.pos = vec4f(ndc * q.z, z * q.z, q.z);
@@ -303,8 +321,9 @@ fn vs(v: VIn) -> VOut {
 
 @fragment
 fn fs(in: VOut) -> @location(0) vec4f {
-  let isLeaf = in.matShade.x > 0.5;
-  let uv = decodeUv(in.uv, isLeaf);
+  let isLeaf = in.matShade.x > 0.75;
+  let isRock = in.matShade.x >= 0.25 && in.matShade.x <= 0.75;
+  let uv = decodeUv(in.uv, in.matShade.x);
   let layer = i32(select(u.mat.x, u.mat.y, isLeaf) + 0.5);
   let albSample = textureSample(floraAlbTex, floraSamp, uv, layer);
   let nrSample = textureSample(floraNormTex, floraSamp, uv, layer);
@@ -312,6 +331,9 @@ fn fs(in: VOut) -> @location(0) vec4f {
 
   let dist = length(in.camP);
   if (dist > u.view.w * 0.98) { discard; }
+  // Smooth dithered crossfade at outer 440..560 m boundary (matches far impostor fadeIn without semi-transparent ghosting!)
+  let nearFade = smoothstep(u.view.w * 0.96, u.view.w * 0.74, dist);
+  if (nearFade < 0.99 && ign(in.pos.xy) > nearFade) { discard; }
   // Exact terrain occlusion via sceneDepth
   let iw = u32(u.img.x);
   let ih = u32(u.img.y);
@@ -327,7 +349,7 @@ fn fs(in: VOut) -> @location(0) vec4f {
   let V = -in.camP / max(dist, 1e-4);
   var cardN = normalize(in.camN);
   if (dot(cardN, V) < 0.0) { cardN = -cardN; }
-  // Perturb normal with PBR normal map (bark crevices & leaf veins) using an orthonormal frame around cardN
+  // Perturb normal with PBR normal map (bark crevices, stone facets & leaf veins)
   let refUp = select(vec3f(0.0, 1.0, 0.0), vec3f(1.0, 0.0, 0.0), abs(cardN.y) > 0.92);
   let T = normalize(cross(refUp, cardN));
   let B = cross(cardN, T);
@@ -339,11 +361,13 @@ fn fs(in: VOut) -> @location(0) vec4f {
   let L = normalize(u.sun.xyz);
   let H = normalize(L + V);
 
-  // Combine ProcThreeTree voxelized canopy AO (in.matShade.y) with PBR texture AO
+  // Combine ProcThreeTree voxelized canopy AO with PBR texture AO + ground-contact root-flare AO darkening
   let voxAO = clamp(in.matShade.y, 0.22, 1.0);
-  let crownAO = mix(0.42, 1.10, voxAO) * texAO;
-  let ambAO = mix(0.55, 1.05, voxAO) * texAO;
+  let rootAO = select(mix(0.54, 1.0, smoothstep(0.0, 0.15, in.rawZ)), 1.0, isLeaf);
+  let crownAO = mix(0.42, 1.10, voxAO) * texAO * rootAO;
+  let ambAO = mix(0.55, 1.05, voxAO) * texAO * rootAO;
   let seed = in.pal.y;
+  let pIdx = u32(in.pal.x + 0.5);
 
   // Real 3D shadow reception: tree-on-tree + arch/camp-on-tree (objShadow) AND mountain/hill-on-tree (terrainShadow)!
   let shObj = sampleObjShadow(in.localP, select(0.55, 1.15, isLeaf));
@@ -352,13 +376,25 @@ fn fs(in: VOut) -> @location(0) vec4f {
 
   let baseLin = srgbToLinear(albSample.rgb);
   var albedo: vec3f;
-  if (!isLeaf) {
-    // Authentic botanical bark with subtle per-tree warmth variation
+  if (isRock) {
+    // Authentic ProcThreeTree PBR stone with subtle moss in humid biomes & warm dust on lower faces
+    let rockVar = mix(vec3f(0.84, 0.82, 0.80), vec3f(1.14, 1.08, 1.02), seed);
+    let humidBiome = f32(pIdx == 0u || pIdx == 2u || pIdx == 3u);
+    let mossMask = humidBiome * smoothstep(0.45, 0.88, cardN.y) * smoothstep(0.12, 0.65, in.rawZ) * 0.34;
+    let dustMask = (1.0 - humidBiome) * smoothstep(0.35, 0.0, in.rawZ) * 0.28;
+    albedo = mix(baseLin * rockVar, vec3f(0.09, 0.16, 0.05), mossMask);
+    albedo = mix(albedo, vec3f(0.34, 0.22, 0.12), dustMask);
+  } else if (!isLeaf) {
+    // Authentic botanical bark + close-up procedural bark fissure micro-grain (0..35 m) + root moss/dust grounding
     let barkVar = mix(vec3f(0.86, 0.84, 0.82), vec3f(1.12, 1.06, 0.98), seed);
-    albedo = baseLin * barkVar;
+    let closeW = smoothstep(38.0, 4.0, dist);
+    let grain = mix(1.0, 0.80 + 0.36 * barkMicroGrain(in.localP, seed), closeW);
+    let humidBiome = f32(pIdx == 0u || pIdx == 2u || pIdx == 3u);
+    let baseTint = mix(vec3f(0.30, 0.20, 0.11), vec3f(0.08, 0.14, 0.05), humidBiome);
+    let baseW = smoothstep(0.22, 0.0, in.rawZ) * 0.26;
+    albedo = mix(baseLin * barkVar * grain, baseTint, baseW);
   } else {
     // Harmonize botanical leaf albedo with Edmunds' K2 biome palette while preserving natural veins & species identity
-    let pIdx = u32(in.pal.x + 0.5);
     let k2Col = k2BiomeLeafTint(pIdx, seed);
     let lum = max(dot(baseLin, vec3f(0.2126, 0.7152, 0.0722)), 0.04);
     let tinted = k2Col * clamp(lum * 3.8, 0.55, 1.45);
@@ -370,7 +406,7 @@ fn fs(in: VOut) -> @location(0) vec4f {
   let nl = select(max(nlRaw, 0.0), max((nlRaw + 0.28) / 1.28, 0.0), isLeaf);
   let backLit = select(0.0, pow(max(dot(-V, L), 0.0), 2.5) * 0.62 * (0.35 + 0.65 * voxAO) * shTer, isLeaf);
   let specPow = mix(42.0, 8.0, rough);
-  let specStr = select(0.05, 0.22, isLeaf) * (1.0 - rough * 0.7);
+  let specStr = select(select(0.05, 0.10, isRock), 0.22, isLeaf) * (1.0 - rough * 0.7);
   let spec = pow(max(dot(N, H), 0.0), specPow) * specStr * max(nlRaw, 0.0);
   let sunC = u.sunE.rgb;
   let skyUp = 0.35 + 0.65 * clamp(sphN.y * 0.5 + 0.5, 0.0, 1.0);
@@ -379,8 +415,7 @@ fn fs(in: VOut) -> @location(0) vec4f {
   let canopyTrans = select(vec3f(0.0), vec3f(0.18, 0.28, 0.08) * 0.14 * shTer * (1.0 - sunVis), isLeaf);
   let direct = (albedo * (nl * 1.32 * crownAO + backLit * vec3f(1.25, 0.96, 0.38)) + vec3f(spec) * vec3f(1.0, 0.94, 0.78)) * sunVis;
   let col = sunC * (direct + albedo * (skyAmb + bounceAmb + canopyTrans));
-  let fade = smoothstep(u.view.w * 0.96, u.view.w * 0.70, dist);
-  return vec4f(col * u.img.w * fade, fade);
+  return vec4f(col * u.img.w, 1.0);
 }
 
 // ---- Pass 4: Horizon-to-Horizon ProcThreeTree Impostor Sprites (430 m -> 18 km, up to 22 000) ----
@@ -421,7 +456,17 @@ fn vsFar(v: FarVIn) -> FarVOut {
   o.camP = q;
   o.localP = localP;
   o.yawSinCos = vec2f(sy, cy);
-  o.uv = v.uv;
+  // Select Elevated 35° tile (0, 1) on vertical cards when viewing from a hillside/aerial angle (> 20° pitch)
+  let camLocalPos = camToLocal(vec3f(0.0));
+  let toEye = camLocalPos - (v.inst0.xyz + vec3f(0.0, H * 0.5, 0.0));
+  let viewElev = toEye.y / max(length(toEye), 1.0);
+  var uv = v.uv;
+  if (uv.y < 0.5 && viewElev > 0.34) {
+    // Remap Card 1 (u in 0..0.5) or Card 2 (u in 0.5..1) onto Tile (0, 1) [u: 0.004..0.496, v: 0.504..0.996]
+    let localU = select(uv.x, uv.x - 0.5, uv.x >= 0.5);
+    uv = vec2f(clamp(localU, 0.004, 0.496), uv.y + 0.5);
+  }
+  o.uv = uv;
   o.pal = vec2f(v.inst1.z, v.inst1.w);
   let ndc = vec2f(q.x / (q.z * u.view.x), q.y / (q.z * u.view.y));
   let z = clipDepth(q.z);
@@ -483,5 +528,6 @@ fn fsFar(in: FarVOut) -> @location(0) vec4f {
   let fadeIn = smoothstep(420.0, 540.0, dist);
   let fadeOut = smoothstep(u.view.w * 0.96, u.view.w * 0.68, dist);
   let fade = fadeIn * fadeOut;
-  return vec4f(col * u.img.w * fade, fade);
+  if (fade < 0.99 && ign(in.pos.xy + vec2f(17.0, 31.0)) > fade) { discard; }
+  return vec4f(col * u.img.w, 1.0);
 }

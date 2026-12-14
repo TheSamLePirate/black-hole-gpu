@@ -16,6 +16,7 @@ import {
   EDMUNDS_FLORA_NORM_SIZE,
   EDMUNDS_FLORA_SPECIES,
   EDMUNDS_FLORA_TEX_LAYERS,
+  EDMUNDS_FLORA_TREE_COUNT,
   EDMUNDS_FLORA_VERTEX_BYTES,
   encodeEdmundsFlora,
   encodeEdmundsFloraTex,
@@ -28,8 +29,8 @@ describe("Edmunds AAA K2 Flora (KTF1 + KTT1 + 24 species dual-LOD)", () => {
     const ext: [number, number, number] = [3.0, 3.0, 1.4];
     const verts = new Uint8Array(2 * EDMUNDS_FLORA_VERTEX_BYTES);
     const dv = new DataView(verts.buffer);
-    encodeFloraVertex(dv, 0, lo, ext, 0.25, -0.5, 0.8, 0.72, 0, 0, 1, 0.4, 0.6, true, 0.85);
-    encodeFloraVertex(dv, EDMUNDS_FLORA_VERTEX_BYTES, lo, ext, -0.1, 0.1, 0.1, 0.05, 1, 0, 0, 2.0, 6.0, false, 0.55);
+    encodeFloraVertex(dv, 0, lo, ext, 0.25, -0.5, 0.8, 0.72, 0, 0, 1, 0.4, 0.6, 2, 0.85);
+    encodeFloraVertex(dv, EDMUNDS_FLORA_VERTEX_BYTES, lo, ext, -0.1, 0.1, 0.1, 0.05, 1, 0, 0, 2.0, 6.0, 0, 0.55);
     const indices = new Uint16Array([0, 1, 0, 0]);
     const packed = {
       lo,
@@ -125,12 +126,12 @@ describe("Edmunds AAA K2 Flora (KTF1 + KTT1 + 24 species dual-LOD)", () => {
     expect(tex.layers).toBe(EDMUNDS_FLORA_TEX_LAYERS);
     expect(tex.albedoSize).toBe(EDMUNDS_FLORA_ALBEDO_SIZE);
     expect(tex.normSize).toBe(EDMUNDS_FLORA_NORM_SIZE);
-    expect(tex.impLayers).toBe(EDMUNDS_FLORA_COUNT);
+    expect(tex.impLayers).toBe(EDMUNDS_FLORA_TREE_COUNT);
     expect(tex.impSize).toBe(EDMUNDS_FLORA_IMP_SIZE);
     expect(tex.impNormSize).toBe(EDMUNDS_FLORA_IMP_NORM_SIZE);
-    // Verify every species impostor sprite has real non-empty opaque pixels baked
+    // Verify every tree species impostor sprite has real non-empty opaque pixels baked
     const impLayerBytes = EDMUNDS_FLORA_IMP_SIZE * EDMUNDS_FLORA_IMP_SIZE * 4;
-    for (let s = 0; s < EDMUNDS_FLORA_COUNT; s++) {
+    for (let s = 0; s < EDMUNDS_FLORA_TREE_COUNT; s++) {
       let opaque = 0;
       const base = s * impLayerBytes;
       for (let i = 3; i < impLayerBytes; i += 4) if (tex.impAlbedo[base + i]! > 100) opaque++;
@@ -141,8 +142,13 @@ describe("Edmunds AAA K2 Flora (KTF1 + KTT1 + 24 species dual-LOD)", () => {
       expect(m.speciesId).toBeGreaterThanOrEqual(0);
       expect(m.speciesId).toBeLessThan(EDMUNDS_FLORA_COUNT);
       expect(m.lod === 0 || m.lod === 1).toBe(true);
-      expect(m.barkLayer).toBeLessThan(EDMUNDS_FLORA_BARK_LAYERS);
-      expect(m.leafLayer).toBeGreaterThanOrEqual(EDMUNDS_FLORA_BARK_LAYERS);
+      const isRock = EDMUNDS_FLORA_SPECIES[m.speciesId]!.role === "rock";
+      if (isRock) {
+        expect(m.barkLayer).toBeGreaterThanOrEqual(EDMUNDS_FLORA_BARK_LAYERS + EDMUNDS_FLORA_TREE_COUNT);
+      } else {
+        expect(m.barkLayer).toBeLessThan(EDMUNDS_FLORA_BARK_LAYERS);
+        expect(m.leafLayer).toBeGreaterThanOrEqual(EDMUNDS_FLORA_BARK_LAYERS);
+      }
       expect(m.leafLayer).toBeLessThan(EDMUNDS_FLORA_TEX_LAYERS);
       expect(m.vertexCount).toBeGreaterThan(10);
       expect(m.vertexCount).toBeLessThanOrEqual(65535);

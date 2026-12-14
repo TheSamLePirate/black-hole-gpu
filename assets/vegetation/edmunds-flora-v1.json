@@ -1,29 +1,29 @@
 {
   "format": "KTF1+KTT1",
   "source": "SamG-Coder/ProcThreeTree (MIT)",
-  "geoFile": "edmunds-flora-v1-5785a4d4b8a1d7fe.bin",
-  "geoRawBytes": 5198688,
-  "geoBytes": 4025806,
-  "texFile": "edmunds-flora-tex-v1-a35c48f15a459f46.bin",
-  "texRawBytes": 18350144,
-  "texBytes": 6718767,
+  "geoFile": "edmunds-flora-v1-0a3bb6067a67e8b0.bin",
+  "geoRawBytes": 5356128,
+  "geoBytes": 4107263,
+  "texFile": "edmunds-flora-tex-v1-df8736f7deaea310.bin",
+  "texRawBytes": 20316224,
+  "texBytes": 7795240,
   "albedoSize": 256,
   "normSize": 128,
-  "layers": 32,
+  "layers": 38,
   "box": {
     "lo": [
-      -0.7440282702445984,
+      -0.9323194622993469,
       -1.0542089939117432,
       0
     ],
     "ext": [
-      1.8486937284469604,
+      2.036986827850342,
       2.0092647075653076,
       1.0000100135803223
     ]
   },
-  "totalVerts": 262442,
-  "totalTris": 166080,
+  "totalVerts": 268562,
+  "totalTris": 175872,
   "species": [
     {
       "id": 0,
@@ -336,6 +336,84 @@
       "lod1Tris": 2476,
       "lod0Verts": 4128,
       "lod1Verts": 3896
+    },
+    {
+      "id": 24,
+      "biome": 3,
+      "species": "Granite Boulder",
+      "role": "rock",
+      "barkLayer": 32,
+      "leafLayer": 32,
+      "radius": 0.7731,
+      "lod0Tris": 1200,
+      "lod1Tris": 432,
+      "lod0Verts": 726,
+      "lod1Verts": 294
+    },
+    {
+      "id": 25,
+      "biome": 0,
+      "species": "Columnar Basalt",
+      "role": "rock",
+      "barkLayer": 33,
+      "leafLayer": 33,
+      "radius": 0.3218,
+      "lod0Tris": 1200,
+      "lod1Tris": 432,
+      "lod0Verts": 726,
+      "lod1Verts": 294
+    },
+    {
+      "id": 26,
+      "biome": 1,
+      "species": "Red Sandstone",
+      "role": "rock",
+      "barkLayer": 34,
+      "leafLayer": 34,
+      "radius": 0.9883,
+      "lod0Tris": 1200,
+      "lod1Tris": 432,
+      "lod0Verts": 726,
+      "lod1Verts": 294
+    },
+    {
+      "id": 27,
+      "biome": 2,
+      "species": "Limestone Outcrop",
+      "role": "rock",
+      "barkLayer": 35,
+      "leafLayer": 35,
+      "radius": 0.6773,
+      "lod0Tris": 1200,
+      "lod1Tris": 432,
+      "lod0Verts": 726,
+      "lod1Verts": 294
+    },
+    {
+      "id": 28,
+      "biome": 3,
+      "species": "Volcanic Scoria",
+      "role": "rock",
+      "barkLayer": 36,
+      "leafLayer": 36,
+      "radius": 0.7298,
+      "lod0Tris": 1200,
+      "lod1Tris": 432,
+      "lod0Verts": 726,
+      "lod1Verts": 294
+    },
+    {
+      "id": 29,
+      "biome": 4,
+      "species": "Desert Ironstone",
+      "role": "rock",
+      "barkLayer": 37,
+      "leafLayer": 37,
+      "radius": 0.8142,
+      "lod0Tris": 1200,
+      "lod1Tris": 432,
+      "lod0Verts": 726,
+      "lod1Verts": 294
     }
   ]
 }

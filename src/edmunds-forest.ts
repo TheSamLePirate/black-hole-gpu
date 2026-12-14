@@ -13,6 +13,7 @@ import {
   EDMUNDS_FLORA_BARK_LAYERS,
   EDMUNDS_FLORA_COUNT,
   EDMUNDS_FLORA_SPECIES,
+  EDMUNDS_FLORA_TREE_COUNT,
   EDMUNDS_FLORA_VERTEX_BYTES,
   loadEdmundsFlora,
   type LoadedEdmundsFlora,
@@ -21,12 +22,14 @@ import {
 
 export const EDMUNDS_FOREST_PREPARE_KM = 20;
 export const EDMUNDS_FOREST_DRAW_KM = 12;
-/** Max instanced 3D trees per rebuilt near patch around the camera (dense multi-story AAA forests). */
-export const EDMUNDS_FOREST_CAP = 6500;
-/** Max instanced far + horizon canopy billboards stretching from 430 m all the way to 18 km! */
+/** Max instanced 3D flora + boulders per rebuilt near patch around the camera (dense multi-story AAA forests + understory). */
+export const EDMUNDS_FOREST_CAP = 7600;
+/** Max instanced far + horizon canopy impostors stretching from 430 m all the way to 18 km! */
 export const EDMUNDS_FAR_FOREST_CAP = 22000;
 const PATCH_HALF_M = 580;
 const HERO_LOD_M = 135;
+const UNDER_HALF_M = 145;
+const UNDER_CELL_M = 6.5;
 const CELL_M = 11;
 const REBUILD_MOVE_M = 140;
 const FAR_PATCH_HALF_M = 3600;
@@ -248,6 +251,94 @@ export function placeEdmundsTrees(camBodyM: Vec3, mR: number): TreePlacement {
       const yaw = hash2(ci, cj, 7) * Math.PI * 2;
       const seed = hash2(ci, cj, 8);
       const lod = d2 <= HERO_LOD_M * HERO_LOD_M ? 0 : 1;
+
+      buckets[speciesId * 2 + lod]!.push(lx, ly, lz, height, sx, yaw, pal, seed);
+      total++;
+    }
+  }
+
+  // Pass 2: Dense near-field understory (ferns & forest-floor shrubs) + ProcThreeTree PBR geological boulders (0..145 m)
+  const uBaseI = Math.round(lonM / UNDER_CELL_M);
+  const uBaseJ = Math.round(latM / UNDER_CELL_M);
+  const uHalf = Math.floor(UNDER_HALF_M / UNDER_CELL_M);
+  const underCap = Math.min(EDMUNDS_FOREST_CAP, total + 1100);
+  for (let dj = -uHalf; dj <= uHalf && total < underCap; dj++) {
+    for (let di = -uHalf; di <= uHalf && total < underCap; di++) {
+      const ci = uBaseI + di;
+      const cj = uBaseJ + dj;
+      const r0 = hash2(ci, cj, 81);
+      if (r0 > 0.34) continue;
+
+      const jx = (hash2(ci, cj, 82) - 0.5) * UNDER_CELL_M * 0.85;
+      const jz = (hash2(ci, cj, 83) - 0.5) * UNDER_CELL_M * 0.85;
+      const lx = (ci - lonM / UNDER_CELL_M) * UNDER_CELL_M + jx;
+      const lz = -(cj - latM / UNDER_CELL_M) * UNDER_CELL_M + jz;
+      const d2 = lx * lx + lz * lz;
+      if (d2 > UNDER_HALF_M * UNDER_HALF_M || d2 < 9.0) continue; // keep 3 m immediate player spawn clear
+
+      const px = origin[0] + east[0] * lx + south[0] * lz;
+      const py = origin[1] + east[1] * lx + south[1] * lz;
+      const pz = origin[2] + east[2] * lx + south[2] * lz;
+      const pl = Math.hypot(px, py, pz) || 1;
+      const q: Vec3 = [px / pl, py / pl, pz / pl];
+
+      if (Math.hypot(q[0] - BRANDS_CAMP_Q[0], q[1] - BRANDS_CAMP_Q[1], q[2] - BRANDS_CAMP_Q[2]) < 2.3e-5) continue;
+      if (Math.hypot(q[0] - WOLF_SITE_Q[0], q[1] - WOLF_SITE_Q[1], q[2] - WOLF_SITE_Q[2]) < 9.2e-6) continue;
+
+      const s = edmundsSample(q, mR, 4);
+      if (s.depth > 0 || s.h < 2.2) continue;
+      const m = s.macro;
+      if (m.polar > 0.42) continue;
+
+      const latAbs = Math.abs(q[2]);
+      const canyonFert = s.canyon * Math.max(0, Math.min(1, (290 - s.h) / 240));
+      const coastLush = s.h < 130 && latAbs < 0.58 && m.humid > 0.28 ? (1 - s.h / 130) * 0.72 : 0;
+      const fertility = Math.max(m.oasis, canyonFert * 0.95, coastLush);
+      const alpineZone = m.tect > 0.12 && s.h > 1150 && s.h < 3650;
+      const r1 = hash2(ci, cj, 84);
+      const r2 = hash2(ci, cj, 85);
+      const r3 = hash2(ci, cj, 86);
+
+      let speciesId = -1;
+      let pal = 4;
+      if (m.volc > 0.32) {
+        // Volcanic caldera: scattered Volcanic Scoria & Columnar Basalt boulders
+        if (r0 > 0.16) continue;
+        speciesId = r1 < 0.65 ? 28 : 25;
+        pal = 3;
+      } else if (alpineZone) {
+        if (r0 > 0.24) continue;
+        speciesId = r1 < 0.55 ? 18 : 24; // Alpine Rose + Granite Boulder
+        pal = 3;
+      } else if (fertility > 0.16) {
+        if (latAbs < 0.45 && s.h < 75) {
+          speciesId = r1 < 0.62 ? 14 : 27; // Coastal Silver Tree Fern + Limestone Outcrop
+          pal = 2;
+        } else if (s.canyon > 0.22) {
+          speciesId = r1 < 0.55 ? 9 : 26; // Canyon Gum Rockrose + Red Sandstone boulder
+          pal = 1;
+        } else {
+          speciesId = r1 < 0.68 ? 4 : 25; // Oasis Tasmanian Tree Fern + moss-topped Basalt boulder
+          pal = 0;
+        }
+      } else if (m.erg <= 0.45) {
+        // Arid mesas, savannas & rocky hills: Mulga scrub + Red Sandstone / Desert Ironstone boulders
+        if (r0 > 0.14) continue;
+        speciesId = r1 < 0.35 ? 23 : r1 < 0.7 ? 26 : 29;
+        pal = 4;
+      } else {
+        continue;
+      }
+
+      const sp = EDMUNDS_FLORA_SPECIES[speciesId]!;
+      const isRock = sp.role === "rock";
+      const height = sp.minH + r2 * (sp.maxH - sp.minH);
+      const sx = height * (isRock ? 0.9 + 0.45 * r3 : 0.85 + 0.3 * r3);
+      const sinkM = isRock ? height * 0.22 : 0.25;
+      const ly = s.h - d2 / (2 * mR) - sinkM;
+      const yaw = hash2(ci, cj, 87) * Math.PI * 2;
+      const seed = hash2(ci, cj, 88);
+      const lod = d2 <= 75 * 75 ? 0 : 1;
 
       buckets[speciesId * 2 + lod]!.push(lx, ly, lz, height, sx, yaw, pal, seed);
       total++;
@@ -706,7 +797,7 @@ export class EdmundsForestRenderer {
           const aLayerBytes = albedoSize * albedoSize * 4;
           const nLayerBytes = normSize * normSize * 4;
           for (let l = 0; l < layers; l++) {
-            const isLeafLayer = l >= EDMUNDS_FLORA_BARK_LAYERS;
+            const isLeafLayer = l >= EDMUNDS_FLORA_BARK_LAYERS && l < EDMUNDS_FLORA_BARK_LAYERS + EDMUNDS_FLORA_TREE_COUNT;
             const cut = isLeafLayer ? (EDMUNDS_FLORA_SPECIES[l - EDMUNDS_FLORA_BARK_LAYERS]?.alphaCutoff ?? 0.35) : 0;
             const aChain = buildMipChain(albedo.subarray(l * aLayerBytes, (l + 1) * aLayerBytes), albedoSize, cut);
             for (let mip = 0; mip < aChain.length; mip++) {

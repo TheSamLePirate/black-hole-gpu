@@ -21,11 +21,13 @@ import { inflated } from "../util/inflate";
 import { octDecode, octEncode } from "./tree-assets";
 import { floraGeoUrl, floraTexUrl } from "./edmunds-flora-url";
 
-export const EDMUNDS_FLORA_COUNT = 24;
+export const EDMUNDS_FLORA_TREE_COUNT = 24;
+export const EDMUNDS_FLORA_ROCK_COUNT = 6;
+export const EDMUNDS_FLORA_COUNT = EDMUNDS_FLORA_TREE_COUNT + EDMUNDS_FLORA_ROCK_COUNT; // 30 total (24 trees + 6 rocks)
 export const EDMUNDS_FLORA_LODS = 2;
 export const EDMUNDS_FLORA_VERTEX_BYTES = 16;
 export const EDMUNDS_FLORA_BARK_LAYERS = 8;
-export const EDMUNDS_FLORA_TEX_LAYERS = EDMUNDS_FLORA_BARK_LAYERS + EDMUNDS_FLORA_COUNT; // 32
+export const EDMUNDS_FLORA_TEX_LAYERS = EDMUNDS_FLORA_BARK_LAYERS + EDMUNDS_FLORA_COUNT; // 38 (8 barks + 24 leaves + 6 stones)
 export const EDMUNDS_FLORA_ALBEDO_SIZE = 256;
 export const EDMUNDS_FLORA_NORM_SIZE = 128;
 export const EDMUNDS_FLORA_IMP_SIZE = 256;
@@ -43,9 +45,9 @@ export interface EdmundsSpeciesDef {
   biome: 0 | 1 | 2 | 3 | 4; // 0=oasis, 1=canyon, 2=coast, 3=alpine, 4=savanna
   species: string;
   seed: number;
-  role: "emergent" | "canopy" | "understory" | "spire" | "shrub" | "palm" | "conifer" | "gnarled" | "arid";
-  barkLayer: number; // 0..7
-  leafLayer: number; // 8..31
+  role: "emergent" | "canopy" | "understory" | "spire" | "shrub" | "palm" | "conifer" | "gnarled" | "arid" | "rock";
+  barkLayer: number; // 0..7 for trees, 32..37 for rocks
+  leafLayer: number; // 8..31 for trees, 32..37 for rocks
   minH: number;
   maxH: number;
   /** How strongly Edmunds K2 biome palette tints the botanical leaf albedo (0 = pure botanical, 1 = full K2 palette). */
@@ -211,8 +213,8 @@ export const EDMUNDS_FLORA_SPECIES: readonly EdmundsSpeciesDef[] = [
     role: "palm",
     barkLayer: 4,
     leafLayer: 19,
-    minH: 8,
-    maxH: 14,
+    minH: 6,
+    maxH: 10,
     k2TintMix: 0.3,
     alphaCutoff: 0.32,
   },
@@ -376,6 +378,86 @@ export const EDMUNDS_FLORA_SPECIES: readonly EdmundsSpeciesDef[] = [
     k2TintMix: 0.45,
     alphaCutoff: 0.35,
   },
+
+  // 6 ProcThreeTree PBR geological boulders & outcrops (ids 24..29, layers 32..37, rigid wind=0)
+  {
+    id: 24,
+    biome: 3,
+    species: "Granite Boulder",
+    seed: 701,
+    role: "rock",
+    barkLayer: 32,
+    leafLayer: 32,
+    minH: 1.2,
+    maxH: 3.8,
+    k2TintMix: 0,
+    alphaCutoff: 0,
+  },
+  {
+    id: 25,
+    biome: 0,
+    species: "Columnar Basalt",
+    seed: 702,
+    role: "rock",
+    barkLayer: 33,
+    leafLayer: 33,
+    minH: 1.4,
+    maxH: 4.2,
+    k2TintMix: 0,
+    alphaCutoff: 0,
+  },
+  {
+    id: 26,
+    biome: 1,
+    species: "Red Sandstone",
+    seed: 703,
+    role: "rock",
+    barkLayer: 34,
+    leafLayer: 34,
+    minH: 1.1,
+    maxH: 3.6,
+    k2TintMix: 0,
+    alphaCutoff: 0,
+  },
+  {
+    id: 27,
+    biome: 2,
+    species: "Limestone Outcrop",
+    seed: 704,
+    role: "rock",
+    barkLayer: 35,
+    leafLayer: 35,
+    minH: 1.0,
+    maxH: 3.2,
+    k2TintMix: 0,
+    alphaCutoff: 0,
+  },
+  {
+    id: 28,
+    biome: 3,
+    species: "Volcanic Scoria",
+    seed: 705,
+    role: "rock",
+    barkLayer: 36,
+    leafLayer: 36,
+    minH: 0.9,
+    maxH: 2.8,
+    k2TintMix: 0,
+    alphaCutoff: 0,
+  },
+  {
+    id: 29,
+    biome: 4,
+    species: "Desert Ironstone",
+    seed: 706,
+    role: "rock",
+    barkLayer: 37,
+    leafLayer: 37,
+    minH: 1.0,
+    maxH: 3.4,
+    k2TintMix: 0,
+    alphaCutoff: 0,
+  },
 ] as const;
 
 export interface PackedFloraModel {
@@ -423,7 +505,7 @@ export interface LoadedEdmundsFlora {
 
 const clamp01 = (x: number) => Math.min(Math.max(x, 0), 1);
 
-/** Encode a single 16-byte KTF1 vertex (identical layout to KTG1, using posQ.w for wind flex weight). */
+/** Encode a single 16-byte KTF1 vertex (matKind: 0 = bark, 1 = stone, 2 = leaf). */
 export function encodeFloraVertex(
   out: DataView,
   at: number,
@@ -438,7 +520,7 @@ export function encodeFloraVertex(
   nz: number,
   u: number,
   v: number,
-  isLeaf: boolean,
+  matKind: 0 | 1 | 2,
   aoShade: number,
 ): void {
   out.setUint16(at + 0, Math.round(clamp01((px - lo[0]!) / ext[0]!) * 65535), true);
@@ -448,11 +530,11 @@ export function encodeFloraVertex(
   const [ox, oy] = octEncode(nx, ny, nz);
   out.setInt16(at + 8, Math.round(Math.max(-1, Math.min(1, ox)) * 32767), true);
   out.setInt16(at + 10, Math.round(Math.max(-1, Math.min(1, oy)) * 32767), true);
-  const uq = isLeaf ? clamp01(u) : clamp01((u + 4) / 16);
-  const vq = isLeaf ? clamp01(v) : clamp01((v + 4) / 32);
+  const uq = matKind === 0 ? clamp01((u + 4) / 16) : clamp01(u);
+  const vq = matKind === 0 ? clamp01((v + 4) / 32) : clamp01(v);
   out.setUint8(at + 12, Math.round(uq * 255));
   out.setUint8(at + 13, Math.round(vq * 255));
-  out.setUint8(at + 14, isLeaf ? 255 : 0);
+  out.setUint8(at + 14, matKind === 2 ? 255 : matKind === 1 ? 128 : 0);
   out.setUint8(at + 15, Math.round(clamp01(aoShade) * 255));
 }
 

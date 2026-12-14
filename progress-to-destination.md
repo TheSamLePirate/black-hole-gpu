@@ -18503,3 +18503,15 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
 - **Preuves mesurées** :
   - `tsc --noEmit` 0 erreur, `check-wgsl` **101/101**, `edmunds-flora.test.ts` + `edmunds-biomes.test.ts` **13/13 PASS**, `pipeline-inventory --check` PASS.
   - E2E WebGPU M1 Max (`bun run e2e edmunds`, `20261214-144937-MacBook-Pro-de-olivier`) : **13/13 PASS, 0 erreur GPU** ; `brands-camp` **41 fps (24,2 ms)**, `foot-coast` **44 fps (22,7 ms)**, `foot-oasis` **35 fps (28,2 ms)** (zéro artefact de profondeur), `canyon-free` **31 fps (31,8 ms)** (transition 430 m totalement fondue entre 3D proche et sprites botaniques lointains).
+
+
+### 2026-12-14 15:00 UTC — Edmunds Flora AAA : sous-bois dense, 6 rochers PBR ProcThreeTree, micro-grain d'écorce, AO racinaire & vue 35° impostors (`feat/edmunds-flora-aaa`)
+
+- **Contribution à la destination** : densité AAA à pied et finition visuelle complète sur Edmunds (sous-bois, géologie PBR, ancrage au sol, fondu LOD sans ghosting).
+- **Réalisé** (branche `feat/edmunds-flora-aaa`) :
+  - [scripts/build-edmunds-flora.ts](scripts/build-edmunds-flora.ts) & [src/vegetation/edmunds-flora.ts](src/vegetation/edmunds-flora.ts) : ajout de **6 rochers géologiques PBR ProcThreeTree** (`Granite Boulder`, `Columnar Basalt`, `Red Sandstone`, `Limestone Outcrop`, `Volcanic Scoria`, `Desert Ironstone` — 30 modèles × 2 LODs, `edmunds-flora-v1-0a3bb6067a67e8b0.bin` 4,11 Mo gz ; 38 couches PBR + 24×4-vues impostors, `edmunds-flora-tex-v1-df8736f7deaea310.bin` 7,80 Mo gz), échelle côtière *Traveller's Tree* affinée (6–10 m).
+  - [src/edmunds-forest.ts](src/edmunds-forest.ts) : passe 2 de **sous-bois & rochers par biome** (grille 6,5 m, 0–145 m, dégagement 3 m autour du joueur) : fougères arborescentes, buissons fleuris, grès stratifié en canyon, calcaire côtier, scories volcaniques & basalte dans la caldeira, granite alpin, grès ferrugineux en savane.
+  - [src/shaders/edmunds-forest.wgsl](src/shaders/edmunds-forest.wgsl) : 3 matériaux (`écorce`, `roche rigide vent=0`, `feuille`), micro-grain d'écorce procédural proche (0–38 m), assombrissement AO au collet racinaire (`smoothstep(0, 0.15, rawZ)`), mousse/poussière par biome, fondu dithered `ign` TAAU à 420–560 m, sélection automatique de la tuile **Élevée 35°** (`Tile (0, 1)`) sur les vues en plongée (> 20°).
+- **Preuves mesurées** :
+  - `tsc --noEmit` 0 erreur, `check-wgsl` **101/101**, `edmunds-flora.test.ts` + `edmunds-biomes.test.ts` **13/13 PASS (43 050 assertions)**, `pipeline-inventory --check` PASS.
+  - E2E WebGPU M1 Max (`bun run e2e edmunds`, `20261214-145733-MacBook-Pro-de-olivier`) : **13/13 PASS, 0 erreur GPU** ; `foot-oasis` **42 fps (23,8 ms)**, `foot-coast` **40 fps (25,0 ms)**, `canyon-free` (5 049 instances 3D + 22 000 impostors) **30 fps (33,9 ms)**, `caldera-geysers` (240 rochers volcaniques) **27 fps (36,8 ms)**.
