@@ -177,7 +177,7 @@ export function onStreetCell(fn: (c: CellPrepared) => void): () => void {
 export function streetPool(): CellPool {
   if (!streets) {
     void sweepStreetCaches();
-    streets = new CellPool(new CellWorkers(2, "cell-worker.js", "street"), streetStore);
+    streets = new CellPool(new CellWorkers(2, "cell-worker.js", "street"), streetStore, { group: (x, y) => `${x >> 1}/${y >> 1}` });
     for (const fn of streetHearers) streets.listen(fn);
   }
   return streets;

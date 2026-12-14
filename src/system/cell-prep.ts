@@ -11,8 +11,8 @@
 // (roofs.ts orientedBox, in the cell's east-north metres); its ground over the ellipsoid (the registry's `altitude_minimale_sol`, over
 // the sea, plus the geoid's N — CLAUDE.md: WGS84 everywhere); a roof shape guessed without planning (a roof over 1 m: two slopes
 // on a long footprint, four on a squarish one; else flat).
-import { VectorTile, classifyRings } from "@mapbox/vector-tile";
-import { PbfReader } from "pbf";
+import { classifyRings } from "@mapbox/vector-tile";
+import { mvtLayer } from "./mvt-layer";
 import { BDTOPO_Z, bdtopoHeight, bdtopoStands } from "./bdtopo";
 import {
   CellSource,
@@ -62,7 +62,7 @@ export interface OwnedBuilding {
  * meshes share —, and every standing footprint it holds, kept or not (its buffer's neighbours: the party walls across its edges).
  */
 export function bdtopoOwned(bytes: ArrayBuffer | Uint8Array) {
-  const layer = bytes.byteLength ? new VectorTile(new PbfReader(bytes)).layers.batiment : undefined;
+  const layer = bytes.byteLength ? mvtLayer(bytes, "batiment") : undefined;
   // (the buffer's reach past the square, in tile units: the farthest any vertex goes — a footprint touching it is cut there)
   let reach = 0;
   const feats: { f: ReturnType<NonNullable<typeof layer>["feature"]>; polys: { x: number; y: number }[][][] }[] = [];

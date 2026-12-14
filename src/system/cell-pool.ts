@@ -42,6 +42,8 @@ export const cellCacheUrl = (origin: string, x: number, y: number) => `${origin}
 export interface CellPoolOptions {
   /** the queue's bound (cells waiting, not counting those under way) */
   maxQueue?: number;
+  /** Street jobs write a whole 2×2 group. Its siblings must look in storage after the writer finishes. */
+  group?: (x: number, y: number) => string;
   /** the clock [ms] (performance.now; the tests' own) */
   now?: () => number;
 }
@@ -50,11 +52,13 @@ export const RETRY_MS = 5_000;
 export const RETRY_MAX_MS = 120_000;
 
 export class CellPool {
+  private cacheOnly = false;
   private queue: CellWant[] = [];
   private running = new Map<string, { want: CellWant; abort: AbortController }>();
   private wanted = new Map<string, CellWant>();
   /** cells handed over (their key): asked again, not prepared again (`forget` lets one be) */
   private done = new Set<string>();
+  private readonly group?: CellPoolOptions["group"];
   private readonly maxQueue: number;
   /** who takes the cells (J8-4's GPU pool, the tools): each told every cell handed */
   private listeners = new Set<(c: CellPrepared) => void>();
@@ -74,12 +78,14 @@ export class CellPool {
     private store: CellStore | null = null,
     o: CellPoolOptions = {},
   ) {
+    this.group = o.group;
     this.maxQueue = o.maxQueue ?? 256;
     this.now = o.now ?? (() => performance.now());
   }
 
   /** The cells wanted now (the whole set: what is not in it is no longer wanted — dropped, or its work cancelled). */
-  want(list: readonly CellWant[]) {
+  want(list: readonly CellWant[], { cacheOnly = false }: { cacheOnly?: boolean } = {}) {
+    this.cacheOnly = cacheOnly;
     this.wanted = new Map(list.map((w) => [cellKey(w.x, w.y), w]));
     for (const [k, r] of this.running)
       if (!this.wanted.has(k)) {
@@ -128,7 +134,14 @@ export class CellPool {
 
   private pump() {
     while (this.running.size < this.exec.size && this.queue.length) {
-      const w = this.queue.shift()!;
+      let index = 0;
+      const group = this.group;
+      if (group && this.running.size) {
+        const busy = new Set(Array.from(this.running.values(), ({ want: w }) => group(w.x, w.y)));
+        index = this.queue.findIndex((w) => !busy.has(group(w.x, w.y)));
+        if (index < 0) return;
+      }
+      const w = this.queue.splice(index, 1)[0]!;
       const k = cellKey(w.x, w.y);
       if (this.done.has(k) || this.running.has(k)) continue;
       const abort = new AbortController();
@@ -165,8 +178,11 @@ export class CellPool {
   }
 
   private hand(k: string, c: CellPrepared) {
-    this.done.add(k);
     this.failedAt.delete(k);
+    // Before the GPU consumer is ready, only warm storage. A normal want
+    // will read the cell, or inherit the running job if still in progress.
+    if (this.cacheOnly) return;
+    this.done.add(k);
     for (const fn of this.listeners) fn(c);
   }
 }

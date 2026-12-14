@@ -12,7 +12,7 @@ import type { GradeRunway } from "../game/runway-grade";
 import { EARTH_RUNWAYS } from "../game/sites";
 import { sceneryFrame } from "./scenery-data";
 import type { SceneryRaster } from "./scenery-raster";
-import { BridgeFlag, readBridges, readLamp, readSegment, readStreetHeader, SegmentFlag } from "./street-cells";
+import { nearRoadCells, BridgeFlag, readBridges, readLamp, readSegment, readStreetHeader, SegmentFlag } from "./street-cells";
 import { onNotableBridge } from "./bridge-catalogue";
 import { geoidDeg } from "./geoid";
 import { LAMP_REACH_M } from "./streetlamps";
@@ -242,6 +242,7 @@ export class StreetFar {
       return;
     }
     const key = scene ? `${scene.lat.toFixed(6)}:${scene.lon.toFixed(6)}` : "";
+    const previousScene = this.sceneKey;
     if (key !== this.sceneKey) {
       this.sceneKey = key;
       this.frame = scene ? sceneryFrame(scene.lat, scene.lon) : null;
@@ -254,13 +255,22 @@ export class StreetFar {
     const w = this.wantedAt;
     const cosL = Math.cos((eye.lat * Math.PI) / 180);
     const moved = !w || Math.hypot((eye.lat - w.lat) * 111320, (eye.lon - w.lon) * 111320 * cosL) > 300;
-    if (moved || now - (w?.t ?? 0) > 2000) {
+    if (moved || key !== previousScene || now - (w?.t ?? 0) > 2000) {
       this.wantedAt = { lat: eye.lat, lon: eye.lon, heading: eye.heading, t: now };
-      this.want(eye);
+      this.want(eye, scene);
     }
   }
 
-  private want(eye: EyeState) {
+  private want(eye: EyeState, scene: { lat: number; lon: number } | null) {
+    // All four sides feed the near road replacement, including those behind the eye.
+    const near = nearRoadCells(
+      scene
+        ? [
+            [eye.lat, eye.lon],
+            [scene.lat, scene.lon],
+          ]
+        : [[eye.lat, eye.lon]],
+    );
     const c = cellOf(eye.lat, eye.lon);
     const side = (40075016 * Math.cos((eye.lat * Math.PI) / 180)) / 2 ** CELL_Z;
     const k = Math.ceil(LAMP_FAR_REACH_M / side) + 1;
@@ -274,7 +284,7 @@ export class StreetFar {
         if (y < 0 || y >= n) continue;
         const [priority, d] = cellPriority(x, y, eye);
         if (d > LAMP_FAR_REACH_M) continue;
-        const want = { x, y, priority: priority as CellWant["priority"], d };
+        const want = { x, y, priority: (near.has(`${x}/${y}`) ? 0 : priority) as CellWant["priority"], d };
         this.wanted.set(cellKey(x, y), want);
         if (!this.residents.has(cellKey(x, y))) list.push(want);
       }

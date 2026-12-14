@@ -462,6 +462,7 @@ export class EarthScenery {
         this.streetMissing = new Set(r.streetMissing ?? []);
         this.streetMissingDrawn = this.streetMissing.size;
         this.streetArrivedAt = 0;
+        this.streetPending.clear();
         // (those the pool handed while the scene was made: arrived already)
         for (const k of [...this.streetMissing]) {
           const [x, y] = k.split("/").map(Number) as [number, number];
@@ -624,6 +625,9 @@ export class EarthScenery {
   streetMissingDrawn = 0;
   /** the street cells a revision was asked for already (streetCellArrived) */
   private streetAsked = new Set<string>();
+  // An arrival during assembly can be newer than the worker's snapshot. Only
+  // consume it when it actually triggers a revision, never on notification.
+  private streetPending = new Set<string>();
   private streetArrivedAt = 0;
   private streetRevision = 0;
   private streetRebuiltAt = -Infinity;
@@ -660,8 +664,7 @@ export class EarthScenery {
     // made a new full scene every 20 s, studio-rv8 over Luxembourg-ville 5 Dec 2026: 2 such cells, the film's first frame waited
     // three scenes for them)
     if (this.streetAsked.has(k)) return;
-    if (this.streetAsked.size > 4096) this.streetAsked.clear();
-    this.streetAsked.add(k);
+    this.streetPending.add(k);
     if (!this.streetArrivedAt) this.streetArrivedAt = this.rhythm() || 1;
   }
   /** The scene under way given up — the worker told, which drops it at its next step —, the worker kept: its network's answers
@@ -679,6 +682,9 @@ export class EarthScenery {
     if (!this.streetArrivedAt || this.busy) return;
     const now = this.rhythm();
     if ((this.streetMissing.size === 0 || now - this.streetArrivedAt > 4000) && now - this.streetRebuiltAt > STREET_REBUILD_MS) {
+      if (this.streetAsked.size > 4096) this.streetAsked.clear();
+      for (const key of this.streetPending) this.streetAsked.add(key);
+      this.streetPending.clear();
       this.streetRevision++;
       this.streetRebuiltAt = now;
       this.streetArrivedAt = 0;

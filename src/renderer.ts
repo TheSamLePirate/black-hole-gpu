@@ -268,7 +268,7 @@ import { type AirState, airOfModel } from "./system/refraction-layered";
 import { gpuDiagnostics } from "./gpu-diagnostics";
 import { ADAPTER_WAITS, adapterPatiently, lossKind, markReleased, markSimulated, recovers } from "./gpu-loss";
 import { EarthTiles, TILE_REACH } from "./system/earth-tiles";
-import { STREET_CACHE, streetCacheUrl, streetCellComplete } from "./system/street-cells";
+import { nearRoadCells, STREET_CACHE, streetCacheUrl, streetCellComplete } from "./system/street-cells";
 import { HORIZON_BINDINGS, HORIZON_TEXTURE_LIMIT, HorizonMaps } from "./system/horizon-maps";
 import { ORTHO_BINDINGS, ORTHO_TEXTURE_LIMIT } from "./system/earth-tiles";
 import { capEdges, devilSeason, marsLs } from "./system/mars-season";
@@ -284,7 +284,7 @@ import { setNearBuildingsContact, setNearBuildingsSolids } from "./system/scener
 import type { EyeState } from "./system/building-layer";
 import { cellPool, forestPool, meshPool, onStreetCell, streetPool } from "./system/cell-workers";
 import { CELL_CACHE, cellCacheUrl } from "./system/cell-pool";
-import { cellKey, cellOf } from "./system/building-cells";
+import { CELL_Z, cellKey, cellOf } from "./system/building-cells";
 import { roadsAbout } from "./system/street-level";
 import { forestWants } from "./system/forest-assembly";
 import { LANDSCAPES, LANDSCAPE_CLEARING_M } from "./system/landscapes";
@@ -4640,6 +4640,37 @@ export class Renderer {
           : null,
         reach,
       );
+      // Start the near road dependencies while the first landscape is being
+      // built. StreetFar owns the same pool from its first live update onward.
+      if (
+        t === this.live &&
+        !this.streetFar &&
+        this.farEye &&
+        this.cellRoadsOn &&
+        this.farBuildingsOn &&
+        this.farLampsOn &&
+        this.sceneryRasterOn &&
+        this.rasterPrimaryOn &&
+        this.earthScenery.pending &&
+        detail.scenery !== "off"
+      ) {
+        const { lat, lon } = this.farEye;
+        const { x, y } = cellOf(lat, lon);
+        const key = cellKey(x, y);
+        if (this.streetWarmKey !== key) {
+          this.streetWarmKey = key;
+          const cells = nearRoadCells([[lat, lon]]);
+          const n = 2 ** CELL_Z;
+          const side = (40075016 * Math.cos((lat * Math.PI) / 180)) / n;
+          streetPool().want(
+            Array.from(cells.values(), (c) => {
+              const dx = Math.abs(c.x - x);
+              return { ...c, priority: 0 as const, d: side * Math.hypot(Math.min(dx, n - dx), c.y - y) };
+            }),
+            { cacheOnly: true },
+          );
+        }
+      }
       this.earthScenery.shadows = s.earthSceneryShadows;
       this.earthScenery.season(utcOf(time));
       this.earthTiles.setSeason(utcOf(time));
@@ -12046,6 +12077,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
    *  with the far layer; false: none) */
   farLampsOn = true;
   private streetFar: StreetFar | null = null;
+  private streetWarmKey = "";
   /** (review A3) the near scene's listener on the streets' pool */
   private streetSceneUnlisten: (() => void) | null = null;
   /** (the far lamps') what is resident: cells, lamps, the pool's blocks; the cells wanted, those missing */

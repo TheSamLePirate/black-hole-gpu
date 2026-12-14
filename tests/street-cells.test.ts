@@ -450,3 +450,19 @@ for (const P of PLACES) {
     });
   });
 }
+
+import { nearRoadCells } from "../src/system/street-cells";
+test("road scheduling and assembly cover Paris once and stay local across the date line", () => {
+  const cells = nearRoadCells([
+    [48.86, 2.30278],
+    [48.8597, 2.30007],
+  ]);
+  expect(cells.size).toBe(49);
+  const both = nearRoadCells([
+    [0, 179.999],
+    [0, -179.999],
+  ]);
+  expect(both.size).toBeLessThan(64);
+  expect(both.has("0/16384")).toBe(true);
+  expect(both.has("32767/16384")).toBe(true);
+});

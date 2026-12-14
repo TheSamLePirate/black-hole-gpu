@@ -387,3 +387,63 @@ test("the scene's latitude bands preserve runway extensions, circles and wrapped
         expect(index(lat, lon)).toBe(sceneryExcluded(lat, lon, zones));
       }
 });
+
+test("a street delivered after the full snapshot still requests one refresh, never a loop on an incomplete cell", () => {
+  (globalThis as { GPUBufferUsage?: unknown }).GPUBufferUsage ??= { STORAGE: 128, COPY_DST: 8 };
+  const device = {
+    limits: { maxStorageBuffersPerShaderStage: 9 },
+    createBuffer: ({ size }: { size: number }) => ({ size, destroy() {} }),
+    queue: { writeBuffer() {}, onSubmittedWorkDone: async () => {} },
+  } as unknown as GPUDevice;
+  const jobs: SceneryRequest[] = [];
+  const worker = {
+    postMessage(q: SceneryRequest) {
+      jobs.push(q);
+    },
+    terminate() {},
+  } as unknown as Worker;
+  const scene = new EarthScenery(device, () => worker);
+  scene.cellRoads = true;
+  let delivered = false;
+  scene.streetHas = () => delivered;
+  const at = geodeticToCart(1, WGS84_F, 48.86 * D, 2.35 * D, 400 / WGS84_A);
+  const real = performance.now.bind(performance);
+  let now = 100000;
+  performance.now = () => now;
+  const update = () => {
+    now += 3100;
+    scene.update(at, "balanced", true, true);
+  };
+  const publish = () => {
+    const q = jobs.at(-1)!;
+    worker.onmessage!({
+      data: {
+        id: q.id,
+        lat: q.lat,
+        lon: q.lon,
+        bounds: [2.3, 48.8, 2.4, 48.9],
+        buffer: packScenery([], new Uint32Array(SCENERY_GRID ** 2)),
+        streetMissing: ["1/2"],
+      },
+    } as MessageEvent<SceneryReply>);
+  };
+  try {
+    update();
+    publish();
+    update();
+    expect(jobs).toHaveLength(2);
+    delivered = true;
+    scene.streetCellArrived(1, 2);
+    publish();
+    update();
+    expect(jobs).toHaveLength(3);
+    expect(scene.stats().streetRevision).toBe(1);
+    publish();
+    now += 30000;
+    update();
+    expect(jobs).toHaveLength(3);
+  } finally {
+    performance.now = real;
+    scene.dispose();
+  }
+});

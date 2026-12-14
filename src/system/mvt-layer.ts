@@ -1,4 +1,4 @@
-// Overture's base tiles include large name and tag dictionaries unrelated to the
+// Vector tiles include large name and tag dictionaries unrelated to the
 // infrastructure we draw. Read only the requested layer with Mapbox's usual decoder.
 import { VectorTileLayer } from "@mapbox/vector-tile";
 import { PbfReader } from "pbf";
@@ -101,4 +101,19 @@ export class InfrastructureCache {
     }
     return features;
   }
+}
+
+// A single immutable payload is shared by the road, inland water, sea and
+// bridge masks. Never cache by coordinates: a fresh tile means fresh layers.
+// Cache misses too, especially common for waterways. Lifetime follows the bytes.
+type TileBytes = Uint8Array | ArrayBuffer;
+const layersByPayload = new WeakMap<TileBytes, Map<string, VectorTileLayer | undefined>>();
+export function maskLayer(raw: TileBytes, name: "water" | "waterway" | "transportation") {
+  let layers = layersByPayload.get(raw);
+  if (!layers) {
+    layers = new Map();
+    layersByPayload.set(raw, layers);
+  }
+  if (!layers.has(name)) layers.set(name, mvtLayer(raw, name));
+  return layers.get(name);
 }

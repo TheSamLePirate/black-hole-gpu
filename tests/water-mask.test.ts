@@ -329,3 +329,41 @@ test("the IGN class narrows the same line in the river bed and in the distant ma
     expect(span(waterMask(raw, 1, undefined, cut, false, hydro)!)).toBeCloseTo(3);
   }
 });
+
+import { maskLayer } from "../src/system/mvt-layer";
+test("mask readers share the same layer for one payload only, even when the tile is replaced", () => {
+  const a = tile({
+    waterway: [
+      {
+        cls: "river",
+        type: 2,
+        rings: [
+          [
+            [128, 128],
+            [512, 512],
+          ],
+        ],
+      },
+    ],
+  });
+  const layer = maskLayer(a, "waterway")!;
+  expect(layer.feature(0).properties.class).toBe("river");
+  expect(maskLayer(a, "waterway")).toBe(layer);
+  expect(maskLayer(a, "water")).toBeUndefined();
+  const b = tile({
+    waterway: [
+      {
+        cls: "stream",
+        type: 2,
+        rings: [
+          [
+            [128, 128],
+            [512, 512],
+          ],
+        ],
+      },
+    ],
+  });
+  expect(maskLayer(b, "waterway")!.feature(0).properties.class).toBe("stream");
+  expect(maskLayer(a, "waterway")!.feature(0).properties.class).toBe("river");
+});

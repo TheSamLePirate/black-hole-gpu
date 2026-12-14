@@ -146,3 +146,46 @@ test("a failed cell is not asked again before its wait, doubling (offline: no re
   expect(runs).toBe(3);
   expect(pool.stats().failed).toBe(3);
 });
+
+test("street writers serialize siblings, other parents run concurrently and siblings reuse the written cache", async () => {
+  const f = fake(2);
+  let stored = false;
+  const pool = new CellPool(
+    f.exec,
+    { get: async (x) => (stored && x === 1 ? new ArrayBuffer(16) : null) },
+    { group: (x) => String(x >> 1) },
+  );
+  pool.want([W(0, 0, 0), W(1, 0, 1), W(2, 0, 2)]);
+  await tick();
+  expect(f.started).toEqual(["0/0", "2/0"]);
+  stored = true;
+  f.finish("0/0");
+  await tick();
+  expect(pool.has(1, 0)).toBe(true);
+  expect(pool.stats().cached).toBe(1);
+  expect(f.started).toHaveLength(2);
+  f.finish("2/0");
+  await tick();
+});
+
+test("warming never claims GPU residency, a live consumer inherits outstanding work", async () => {
+  const f = fake(2),
+    got: number[] = [];
+  let stored = false;
+  const pool = new CellPool(f.exec, { get: async (x) => (x === 1 && stored ? new ArrayBuffer(8) : null) });
+  pool.listen((c) => got.push(c.x));
+  const list = [W(1, 0, 1), W(2, 0, 2)];
+  pool.want(list, { cacheOnly: true });
+  await tick();
+  stored = true;
+  f.finish("1/0");
+  await tick();
+  expect(got).toEqual([]);
+  expect(pool.has(1, 0)).toBe(false);
+  pool.want(list);
+  await tick();
+  f.finish("2/0");
+  await tick();
+  expect(got).toEqual([1, 2]);
+  expect(f.started).toEqual(["1/0", "2/0"]);
+});

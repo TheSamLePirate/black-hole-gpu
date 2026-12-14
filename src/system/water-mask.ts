@@ -9,14 +9,13 @@
 // BRIDGE_SIDES_M of parapets — cut out of the coverage, no water painted over a deck seen from afar. Pure, run in the decode worker
 // (tile-decode.ts); tests/water-mask.test.ts.
 
-import { VectorTile } from "@mapbox/vector-tile";
-import { PbfReader } from "pbf";
+import { maskLayer } from "./mvt-layer";
 import type { HydroWidth } from "./bdtopo";
 import { roadWidth } from "./scenery-geometry";
 
 /** Skip the WFS for tiles without linear water, including open sea. */
 export function hasWaterways(raw: ArrayBuffer) {
-  return !!new VectorTile(new PbfReader(new Uint8Array(raw))).layers.waterway?.length;
+  return !!maskLayer(raw, "waterway")?.length;
 }
 const TILE = 256;
 /** the polygons' supersampling a side (4 × 4 a texel: the coverage in sixteenths) */
@@ -59,9 +58,8 @@ export function waterMask(
   sea = false,
   hydro?: HydroWidth,
 ): Float32Array | null {
-  const layers = new VectorTile(new PbfReader(raw instanceof Uint8Array ? raw : new Uint8Array(raw))).layers;
-  const water = layers.water,
-    ways = sea ? undefined : layers.waterway;
+  const water = maskLayer(raw, "water"),
+    ways = sea ? undefined : maskLayer(raw, "waterway");
   if (!water && !ways) return null;
   const m = new Float32Array(TILE * TILE);
   if (water) {
@@ -133,7 +131,7 @@ export function waterMask(
   }
   // (J8-RP RP7: the bridges' decks cut out — a road's, a railway's, a footbridge's —, each its class's width and its parapets, their
   // share of a texel as a line's)
-  const roads = cutBridges && !sea ? layers.transportation : undefined;
+  const roads = cutBridges && !sea ? maskLayer(raw, "transportation") : undefined;
   if (roads) {
     const k = (TILE * 2 ** sub.k) / roads.extent;
     const ox = sub.x * TILE,
@@ -168,7 +166,7 @@ export function bridgeMask(
   mpp: number,
   sub: { k: number; x: number; y: number } = { k: 0, x: 0, y: 0 },
 ): Float32Array | null {
-  const roads = new VectorTile(new PbfReader(raw instanceof Uint8Array ? raw : new Uint8Array(raw))).layers.transportation;
+  const roads = maskLayer(raw, "transportation");
   if (!roads) return null;
   const m = new Float32Array(TILE * TILE);
   const k = (TILE * 2 ** sub.k) / roads.extent;

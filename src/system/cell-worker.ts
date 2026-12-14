@@ -86,8 +86,24 @@ g.onmessage = async (e) => {
   }
 };
 
+// One job, at most four source tiles. Buildings and their dependent geometry
+// use exactly the same bytes, still fetched through the Service Worker.
+type JobTiles = Map<string, ArrayBuffer>;
+async function bdBytes(x: number, y: number, signal: AbortSignal, tiles?: JobTiles) {
+  const key = `${x}/${y}`;
+  const prior = tiles?.get(key);
+  if (prior) return prior;
+  const r = await fetch(bdtopoUrl(x, y), { signal });
+  // (no tile there — the sea, a border —: an empty cell, cached as such)
+  const bytes = r.status === 404 || r.status === 204 ? new ArrayBuffer(0) : r.ok ? await r.arrayBuffer() : null;
+  if (!bytes) throw new Error(`BD TOPO ${x}/${y}: HTTP ${r.status}`);
+  // A 404 must leave street coverage absent so OpenMapTiles can fill it.
+  if (r.ok) tiles?.set(key, bytes);
+  return bytes;
+}
+
 /** a cell's building records prepared: LuxBati3D in Luxembourg (if published; merged with Overture on border cells), BD TOPO in France, Overture elsewhere */
-async function buildingCell(x: number, y: number, signal: AbortSignal) {
+async function buildingCell(x: number, y: number, signal: AbortSignal, tiles?: JobTiles) {
   const origin = cellOrigin(x, y);
   const straddles = cellStraddlesLuxBorder(x, y);
   // (PLAN-LUXEMBOURG-AAA LU-5: prebuilt BD-L-Bati3D 2023 cells from Sam's server when published in manifest)
@@ -118,10 +134,7 @@ async function buildingCell(x: number, y: number, signal: AbortSignal) {
   }
   let P: ReturnType<typeof prepareBdtopoCell> | null = null;
   if (inBdtopoBox(x, y)) {
-    const r = await fetch(bdtopoUrl(x, y), { signal });
-    // (no tile there — the sea, a border —: an empty cell, cached as such)
-    const bytes = r.status === 404 || r.status === 204 ? new ArrayBuffer(0) : r.ok ? await r.arrayBuffer() : null;
-    if (!bytes) throw new Error(`BD TOPO ${x}/${y}: HTTP ${r.status}`);
+    const bytes = await bdBytes(x, y, signal, tiles);
     P = prepareBdtopoCell(bytes, x, y, (lat, lon) => geoidDeg(lat, lon));
   }
   // (beyond the box, or none of the BD TOPO's in the cell — Belgium, Catalonia within the box —: Overture's; its archive's reads
@@ -154,14 +167,14 @@ async function keepCell(x: number, y: number, buf: ArrayBuffer) {
 }
 
 /** a z 15 cell's building bytes: from the prepared cache, else prepared now and kept */
-async function buildingBytes(x: number, y: number, signal: AbortSignal): Promise<ArrayBuffer> {
+async function buildingBytes(x: number, y: number, signal: AbortSignal, tiles?: JobTiles): Promise<ArrayBuffer> {
   try {
     const hit = await (await caches.open(CELL_CACHE)).match(cellCacheUrl(self.location.origin, x, y));
     if (hit) return await hit.arrayBuffer();
   } catch {
     /* no Cache Storage */
   }
-  const P = await buildingCell(x, y, signal);
+  const P = await buildingCell(x, y, signal, tiles);
   await keepCell(x, y, P.buf);
   return P.buf;
 }
@@ -172,7 +185,8 @@ async function buildingBytes(x: number, y: number, signal: AbortSignal): Promise
  *  SourceLater, the near scene draws there as before. The tile newer than the building cell: both made again from it (the ranks must
  *  agree). */
 async function meshCell(x: number, y: number, signal: AbortSignal) {
-  const cell = await buildingBytes(x, y, signal);
+  const tiles: JobTiles = new Map();
+  const cell = await buildingBytes(x, y, signal, tiles);
   let h = readHeader(cell)!;
   const key = (gen: number, canopy: boolean) => meshCacheUrl(self.location.origin, x, y, gen, canopy);
   // (Overture's buildings — abroad, or where the BD TOPO has none —: its z 14 tile's four mesh cells made and kept, the asked one
@@ -227,9 +241,7 @@ async function meshCell(x: number, y: number, signal: AbortSignal) {
     await keep(MESH_CACHE, key(h.generation, false), buf);
     return { buf, ms: 0, buildings: 0 };
   }
-  const r = await fetch(bdtopoUrl(x, y), { signal });
-  const bytes = r.status === 404 || r.status === 204 ? new ArrayBuffer(0) : r.ok ? await r.arrayBuffer() : null;
-  if (!bytes) throw new Error(`BD TOPO ${x}/${y}: HTTP ${r.status}`);
+  const bytes = await bdBytes(x, y, signal, tiles);
   const land = await zoneCanopy(x, y, signal);
   const M = prepareMeshCell(bytes, x, y, (lat, lon) => geoidDeg(lat, lon), land ? (lat, lon) => land.canopy(lat, lon) : undefined);
   if (M.generation !== h.generation) {
@@ -304,7 +316,8 @@ async function forestCell(x: number, y: number, signal: AbortSignal) {
     return r.arrayBuffer();
   };
   // (the footprints: its building cell's source — the BD TOPO's tile within the box, else Overture's z 14 —, every one the tile holds)
-  const cell = await buildingBytes(x, y, signal);
+  const tiles: JobTiles = new Map();
+  const cell = await buildingBytes(x, y, signal, tiles);
   const h = readHeader(cell)!;
   const rings: [number, number][][][] = [];
   const toRing = (r: { x: number; y: number }[], e: number, tx: number, ty: number, z: number) => {
@@ -318,7 +331,7 @@ async function forestCell(x: number, y: number, signal: AbortSignal) {
   };
   const toCellPoint = (lat: number, lon: number) => toCellOf(origin, lat, lon);
   if (h.source === CellSource.BdTopo && inBdtopoBox(x, y)) {
-    const d = bdtopoOwned(await fetchOk(bdtopoUrl(x, y)));
+    const d = bdtopoOwned(await bdBytes(x, y, signal, tiles));
     for (const o of [...d.owned, ...d.others])
       for (const p of o.polys) rings.push(p.filter((r) => r.length >= 4).map((r) => toRing(r, o.extent, x, y, 15)));
   } else if (h.source === CellSource.Overture) {
@@ -371,17 +384,23 @@ async function streetCell(x: number, y: number, signal: AbortSignal): Promise<{ 
   if (!roads) throw new Error(`roads ${x14}/${y14}: HTTP ${r.status}`);
   const quads = [0, 1, 2, 3].map((k) => [x14 * 2 + (k % 2), y14 * 2 + Math.floor(k / 2)] as const);
   const built = new Map<string, ArrayBuffer>();
-  for (const [cx, cy] of quads) built.set(`${cx}/${cy}`, await buildingBytes(cx, cy, signal));
+  const bd: JobTiles = new Map();
+  // Bound the whole job to four children, including cache misses. Drain them
+  // on error before the pool reuses this worker, and retain quadrant order.
+  const buildings = await Promise.allSettled(quads.map(([cx, cy]) => buildingBytes(cx, cy, signal, bd)));
+  for (const [i, result] of buildings.entries()) {
+    if (result.status === "rejected") throw result.reason;
+    const [cx, cy] = quads[i]!;
+    built.set(`${cx}/${cy}`, result.value);
+  }
   // (in France, each cell's BD TOPO tile — its troncon_de_route: the roads' widths, lanes, ways, bridges — through the Service Worker's
   // cache, the tile the building cell was prepared from; a tile that does not come: that cell's roads OpenMapTiles')
   // (25 Nov 2026: the four asked together — one round trip, not four, before the bridges' heights' own)
-  const bd = new Map<string, ArrayBuffer>();
   await Promise.all(
     quads.map(async ([cx, cy]) => {
       if (!inBdtopoBox(cx, cy)) return;
       try {
-        const t = await fetch(bdtopoUrl(cx, cy), { signal });
-        if (t.ok) bd.set(`${cx}/${cy}`, await t.arrayBuffer());
+        await bdBytes(cx, cy, signal, bd);
       } catch {
         /* its roads OpenMapTiles' */
       }
@@ -411,11 +430,13 @@ async function streetCell(x: number, y: number, signal: AbortSignal): Promise<{ 
     decks,
   );
   // (a street cell made over a Luxembourg stand-in's buildings: not kept, as that building cell — luxStandIn)
-  for (const c of cells) {
-    const b = built.get(`${c.x}/${c.y}`);
-    if (b && luxStandIn(c.x, c.y, b)) continue;
-    await keep(STREET_CACHE, streetCacheUrl(self.location.origin, c.x, c.y), c.buf);
-  }
+  await Promise.all(
+    cells.map(async (c) => {
+      const b = built.get(`${c.x}/${c.y}`);
+      if (b && luxStandIn(c.x, c.y, b)) return;
+      await keep(STREET_CACHE, streetCacheUrl(self.location.origin, c.x, c.y), c.buf);
+    }),
+  );
   const mine = cells.find((c) => c.x === x && c.y === y)!;
   return { buf: mine.buf, kept: mine.lamps.length + mine.segments.length };
 }

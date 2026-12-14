@@ -1,7 +1,7 @@
 // Worldwide data preparation is isolated from the render loop. No complete COG download.
 import { carsAlong, LANE_M, PIECE_M, ROAD_TRAFFIC, TRAFFIC_MAX, TRAFFIC_REACH_M, trafficRunwayMask } from "./traffic";
 import { VectorTile, classifyRings } from "@mapbox/vector-tile";
-import { InfrastructureCache, type infrastructureTile } from "./mvt-layer";
+import { InfrastructureCache, mvtLayer, type infrastructureTile } from "./mvt-layer";
 import { PbfReader } from "pbf";
 import { installNetActivity } from "./net-activity";
 import type { Vec3 } from "../physics";
@@ -80,6 +80,8 @@ import {
   readFurniture,
   readPlace,
   readStreetHeader,
+  CELL_ROAD_REACH_M,
+  nearRoadCells,
   STREET_CACHE,
   streetCacheUrl,
 } from "./street-cells";
@@ -147,7 +149,7 @@ export const PARKED_MAX = 2500;
 export const FURNITURE_REACH_M = 900;
 export const FURNITURE_MAX = 4000;
 /** (PLAN-J8 J8-RP RP2) the street cells whose roads the scene draws in place of OpenMapTiles' — within this of its centre [m] */
-export const CELL_ROAD_REACH_M = 2500;
+export { CELL_ROAD_REACH_M };
 import { buildingMesh } from "./roof-mesh";
 import { buildingLeaves, lidarRoof as measuredRoof, partMeshes, STACK_BYTES } from "./building-mesh-prep";
 import { builtUp, LAMP_CLASSES, LAMP_MAX, LAMP_REACH_M, lampLight, lampMesh, lampShape, lampsAlong, type StreetLamp } from "./streetlamps";
@@ -1154,7 +1156,7 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
       if (!raw) return;
       covered.add(`${x}/${y}`);
       tileCount++;
-      const layer = new VectorTile(new PbfReader(raw)).layers.batiment;
+      const layer = mvtLayer(raw, "batiment");
       if (!layer) return;
       for (let i = 0; i < layer.length; i++) {
         const feature = layer.feature(i);
@@ -1530,76 +1532,76 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
   if (q.cellRoads && typeof caches !== "undefined")
     try {
       const store = await caches.open(STREET_CACHE);
-      const dLat = CELL_ROAD_REACH_M / 111_000,
-        dLon = CELL_ROAD_REACH_M / (111_000 * Math.max(0.1, Math.cos(q.lat * D)));
       const centres: [number, number][] = [[q.lat, q.lon]];
       if (q.eye && Number.isFinite(q.eye[0]) && Number.isFinite(q.eye[1])) {
         const dEye = Math.hypot((q.eye[0] - q.lat) * 111_320, wrapLon(q.eye[1] - q.lon) * 111_320 * Math.cos(q.lat * D));
         if (dEye <= radius + CELL_ROAD_REACH_M) centres.push([q.eye[0], q.eye[1]]);
       }
-      const wantedCells = new Map<string, { x: number; y: number }>();
-      for (const [cLat, cLon] of centres) {
-        const a = cellOf(cLat - dLat, cLon - dLon),
-          b = cellOf(cLat + dLat, cLon + dLon);
-        for (let y = Math.min(a.y, b.y); y <= Math.max(a.y, b.y); y++)
-          for (let x = Math.min(a.x, b.x); x <= Math.max(a.x, b.x); x++) wantedCells.set(`${x}/${y}`, { x, y });
-      }
+      const wantedCells = nearRoadCells(centres);
       const found = new Set<string>();
       const fresh: Primitive[] = [];
       // (review A3, 24 Nov 2026: the cells come from the streets' pool alone — cell-workers.ts streetPool, its workers, its budget,
       // their building cells with them —; a cell not cached yet is named in the reply (streetMissing): the page asks the scene again
       // once the pool hands it (scenery.ts streetCellArrived). This scene no longer prepares a cell itself — it did since e633d82b, its
       // buildings left out and its generation 0, into the pool's cache, serially and silently)
-      for (const { x, y } of wantedCells.values()) {
+      // Bridges and tree roots already require this survey. Take the full
+      // street snapshot after it, so late cells are included and the catenary
+      // has ground. Keep the quick path independent of this barrier.
+      if (!q.quick && landReady && !landDone) await landReady;
+      phase("street snapshot");
+      // Cache Storage only, no provider requests. Read ahead in bounded groups
+      // and consume in canonical order (deck ownership and geometry budgets).
+      const ordered = Array.from(wantedCells.values());
+      const readStreet = async ({ x, y }: { x: number; y: number }) => {
         const res = await store.match(streetCacheUrl(self.location.origin, x, y));
-        if (!res) {
-          streetBufs.set(`${x}/${y}`, null);
-          streetMissing.push(`${x}/${y}`);
-          continue;
-        }
-        const buf = await res.arrayBuffer();
-        // (an incomplete cell — prepared without its building cells: no lamps, no places — read as missing: the pool replaces it)
-        if (!streetCellComplete(buf)) {
-          streetBufs.set(`${x}/${y}`, null);
-          streetMissing.push(`${x}/${y}`);
-          continue;
-        }
-        streetBufs.set(`${x}/${y}`, buf);
-        const o = cellOrigin(x, y);
-        const roads = cellRoadSurfaces(
-          buf,
-          (e, n) => {
+        const buf = res ? await res.arrayBuffer() : null;
+        return { x, y, buf };
+      };
+      for (let start = 0; start < ordered.length; start += 6) {
+        const group = await Promise.all(ordered.slice(start, start + 6).map(readStreet));
+        for (const { x, y, buf } of group) {
+          if (!buf || !streetCellComplete(buf)) {
+            streetBufs.set(`${x}/${y}`, null);
+            streetMissing.push(`${x}/${y}`);
+            continue;
+          }
+          streetBufs.set(`${x}/${y}`, buf);
+          const o = cellOrigin(x, y);
+          const roads = cellRoadSurfaces(
+            buf,
+            (e, n) => {
+              const g = fromCell(o, e, n);
+              return localPoint(frame, g.lat, g.lon, 0) as [number, number, number];
+            },
+            true,
+          );
+          found.add(`${x}/${y}`);
+          roadCellsFound.add(`${x}/${y}`);
+          // (RP9: the catenary's masts of the cell's electrified railways — on the ground already in; a steel mast, its arm over the
+          // tracks)
+          for (const m of catenaryMasts(buf, (e, n) => {
             const g = fromCell(o, e, n);
-            return localPoint(frame, g.lat, g.lon, 0) as [number, number, number];
-          },
-          true,
-        );
-        found.add(`${x}/${y}`);
-        roadCellsFound.add(`${x}/${y}`);
-        // (RP9: the catenary's masts of the cell's electrified railways — on the ground already in; a steel mast, its arm over the
-        // tracks)
-        for (const m of catenaryMasts(buf, (e, n) => {
-          const g = fromCell(o, e, n);
-          const z = heightNow(g.lat, g.lon);
-          return localPoint(frame, g.lat, g.lon, z ?? Number.NaN) as [number, number, number];
-        })) {
-          if (!Number.isFinite(m.foot[2]) || Math.hypot(m.foot[0], m.foot[1]) > radius) continue;
-          const f = m.foot;
-          const mast = [stripPolygon([f[0] - 0.15, f[1], 0], [f[0] + 0.15, f[1], 0], 0.3)];
-          addSolid(polygonPrimitive(mast, f[2] - 0.5, f[2] + 7.4, 3, [0.36, 0.37, 0.37]), mast);
-          const tip: [number, number, number] = [f[0] + m.across[0] * m.reach, f[1] + m.across[1] * m.reach, 0];
-          const arm = [stripPolygon([f[0], f[1], 0], tip, 0.12)];
-          addSolid(polygonPrimitive(arm, f[2] + 6.9, f[2] + 7.15, 3, [0.36, 0.37, 0.37]), arm);
-          catenaryCount++;
-        }
-        for (const br of readBridges(buf)) {
-          const g0 = fromCell(o, br.points[0]![0], br.points[0]![1]);
-          const key = bridgeCanonicalKey(br.id, g0);
-          if (!cellBridges.has(key)) cellBridges.set(key, { b: br, o });
-        }
-        for (const p of roads) {
-          cellRoads.add(p);
-          fresh.push(p);
+            const z = heightNow(g.lat, g.lon);
+            return localPoint(frame, g.lat, g.lon, z ?? Number.NaN) as [number, number, number];
+          })) {
+            if (!Number.isFinite(m.foot[2]) || Math.hypot(m.foot[0], m.foot[1]) > radius) continue;
+            const f = m.foot;
+            const mast = [stripPolygon([f[0] - 0.15, f[1], 0], [f[0] + 0.15, f[1], 0], 0.3)];
+            addSolid(polygonPrimitive(mast, f[2] - 0.5, f[2] + 7.4, 3, [0.36, 0.37, 0.37]), mast);
+            const tip: [number, number, number] = [f[0] + m.across[0] * m.reach, f[1] + m.across[1] * m.reach, 0];
+            const arm = [stripPolygon([f[0], f[1], 0], tip, 0.12)];
+            addSolid(polygonPrimitive(arm, f[2] + 6.9, f[2] + 7.15, 3, [0.36, 0.37, 0.37]), arm);
+            catenaryCount++;
+          }
+          for (const br of readBridges(buf)) {
+            const g0 = fromCell(o, br.points[0]![0], br.points[0]![1]);
+            const key = bridgeCanonicalKey(br.id, g0);
+            if (!cellBridges.has(key)) cellBridges.set(key, { b: br, o });
+          }
+          for (const p of roads) {
+            cellRoads.add(p);
+            fresh.push(p);
+          }
         }
       }
       if (found.size) {

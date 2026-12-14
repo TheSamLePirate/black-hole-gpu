@@ -573,7 +573,10 @@ async function decodeOff(
   const id = decodeId++;
   const r = await new Promise<DecodeReply>((ok, no) => {
     decodeWaiting.set(id, { ok, no });
-    w.postMessage({ ...q, id });
+    // fetchRoads already returned a private copy. Transfer it instead of
+    // cloning it a second time. The shared cache and original relief stay live.
+    const mvt = q.op === "flatten" ? q.mvt : q.op === "imagery" ? q.roads?.mvt : null;
+    w.postMessage({ ...q, id }, mvt ? [mvt] : []);
   });
   decodeWaiting.delete(id);
   const c = TILE_CPU.worker;

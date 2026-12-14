@@ -8,8 +8,7 @@
 // summed-area table): the town as bright as VIIRS says, its light where its lamps are — a floor of FLOOR between (windows, yards).
 // Where no street is near, VIIRS's as it was. Pure functions, run in the decode worker (tile-decode.ts); tests/night-roads.test.ts.
 
-import { VectorTile } from "@mapbox/vector-tile";
-import { PbfReader } from "pbf";
+import { maskLayer } from "./mvt-layer";
 import { LAMP_CLASSES, lampsAlong } from "./streetlamps";
 
 /** the first level whose tiles carry their streets' lights (z 12: ~25 m a pixel at 49°; OpenFreeMap's tiles go to z 14) */
@@ -57,7 +56,7 @@ export function roadMask(
   mpp: number,
   sub: { k: number; x: number; y: number } = { k: 0, x: 0, y: 0 },
 ): Float32Array | null {
-  const layer = new VectorTile(new PbfReader(raw instanceof Uint8Array ? raw : new Uint8Array(raw))).layers.transportation;
+  const layer = maskLayer(raw, "transportation");
   if (!layer) return null;
   const m = new Float32Array(TILE * TILE);
   // (a coarser tile's square — `sub`: k levels up, this tile's place in it —: its streets enlarged to this tile)

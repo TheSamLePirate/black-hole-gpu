@@ -7,8 +7,7 @@
 // its class), its junctions (the roads' ends met within JUNCTION_M, three or more), its places (VB4), and the details street-detail-prep.ts
 // derives (the surfaces, the continuations, the furniture). No ground. Pure: the cell workers run it, the tests too.
 import { inferRoadSurface } from "./road-surface";
-import { VectorTile } from "@mapbox/vector-tile";
-import { PbfReader } from "pbf";
+import { mvtLayer } from "./mvt-layer";
 import { type DeckLine, inBdtopoBox } from "./bdtopo";
 import { cellBounds, cellOrigin, fromCell, readHeader, readRecord, sourceKey, toCell } from "./building-cells";
 import { roadWidth } from "./scenery-geometry";
@@ -398,9 +397,8 @@ export function placesOf(
  *  then worth the WFS's request (bdtopo.ts bdtopoDecksUrl) */
 export function bdtopoHasBridges(bytes: ArrayBuffer | Uint8Array): boolean {
   if (!bytes.byteLength) return false;
-  const layers = new VectorTile(new PbfReader(bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes))).layers;
   for (const name of ["troncon_de_route", "troncon_de_voie_ferree"]) {
-    const l = layers[name];
+    const l = mvtLayer(bytes, name);
     for (let i = 0; l && i < l.length; i++) if ((Number(l.feature(i).properties.position_par_rapport_au_sol) || 0) > 0) return true;
   }
   return false;
@@ -562,7 +560,10 @@ export function prepareStreetCells(
   // (the BD TOPO's roads in France: each cell's own tile, its segments kept where their middle is that cell's)
   for (const c of cells) {
     if (!c.bd?.byteLength) continue;
-    const layers = new VectorTile(new PbfReader(c.bd)).layers;
+    const layers = {
+      troncon_de_route: mvtLayer(c.bd, "troncon_de_route"),
+      troncon_de_voie_ferree: mvtLayer(c.bd, "troncon_de_voie_ferree"),
+    };
     // (its roads, then its railways' tracks — J8-RP RP9)
     const feats = [
       ...Array.from({ length: layers.troncon_de_route?.length ?? 0 }, (_, i) => ({ f: layers.troncon_de_route!.feature(i), rail: false })),
@@ -610,7 +611,7 @@ export function prepareStreetCells(
   }
   const town = builtUp(centres);
   // (OpenMapTiles' roads: the lamps everywhere; the segments in the cells the BD TOPO does not give)
-  const layer = bytes.byteLength ? new VectorTile(new PbfReader(bytes)).layers.transportation : undefined;
+  const layer = bytes.byteLength ? mvtLayer(bytes, "transportation") : undefined;
   for (let i = 0; layer && i < layer.length; i++) {
     const f = layer.feature(i);
     if (f.type !== 2) continue;
@@ -683,9 +684,8 @@ export function prepareStreetCells(
     const ponts: [[number, number], [number, number]][] = [];
     for (const c of cells) {
       if (!c.bd?.byteLength) continue;
-      const L = new VectorTile(new PbfReader(c.bd)).layers;
       for (const name of ["construction_lineaire", "construction_surfacique"]) {
-        const l = L[name];
+        const l = mvtLayer(c.bd, name);
         for (let i = 0; l && i < l.length; i++) {
           const f = l.feature(i);
           if (String(f.properties.nature ?? "") !== "Pont") continue;

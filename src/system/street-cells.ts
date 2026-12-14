@@ -109,7 +109,27 @@
 //    SurfaceFlag.Electrified), OpenMapTiles' rail and transit elsewhere (not known electrified); their width the tracks' (RAIL_TRACK_M
 //    apart) and their ballast; no junction, no place, no lamp, no furniture of the roads' (no stop line on a track), no continuation
 //    between a track and a road; a railway's bridge BridgeKind.Rail; its tunnels' mouths as a road's.
-import { CELL_Z } from "./building-cells";
+import { CELL_Z, cellOf } from "./building-cells";
+
+export const CELL_ROAD_REACH_M = 2500;
+/** The same cells for scheduling and assembly. Walk east across the date line, never around the globe. */
+export function nearRoadCells(centres: readonly (readonly [number, number])[]) {
+  const cells = new Map<string, { x: number; y: number }>();
+  const dLat = CELL_ROAD_REACH_M / 111000,
+    n = 2 ** CELL_Z;
+  for (const [lat, lon] of centres) {
+    const dLon = dLat / Math.max(0.1, Math.cos((lat * Math.PI) / 180));
+    const a = cellOf(lat - dLat, lon - dLon),
+      b = cellOf(lat + dLat, lon + dLon);
+    const count = ((b.x - a.x + n) % n) + 1;
+    for (let y = b.y; y <= a.y; y++)
+      for (let i = 0; i < count; i++) {
+        const x = (a.x + i) % n;
+        cells.set(`${x}/${y}`, { x, y });
+      }
+  }
+  return cells;
+}
 
 // (format 6, 25 Nov 2026 — PLAN-PONT-ROUTES-AAA, the bridges' real decks: a bridge's points carry its deck's surveyed height, its clearance
 // two bytes; the rest as format 5)
