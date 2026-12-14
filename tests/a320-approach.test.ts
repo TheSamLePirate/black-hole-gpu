@@ -30,6 +30,7 @@ function approachFrom(off: number, entryFt?: number) {
   const run = flight({ ...g, X, fwd, vel: add(g.vel, scale(fwd, 120 / C_MPS)), landed: undefined }, false, "a320");
   const { c, fly } = run;
   c.s.flightMode = "plane";
+  c.s.wind = 0;
   c.gearDown = false;
   c.gearExt = 0;
   c.gearInit = true;

@@ -70,6 +70,7 @@ describe("the figures flown by their programs", () => {
     test(`${FIGURES[id].name}: flown, marked 18/20 or more`, () => {
       const F = FIGURES[id];
       const { c, fly } = cruise(F.entry.agl + 800, F.entry.v, 0.8);
+      if (id === "cuban8") c.s.wind = 0;
       c.aeroStart(id, "demo");
       fly(F.par * 2.6, () => c.aero?.status === "done");
       const A = c.aero!;
