@@ -18400,3 +18400,20 @@ Stratégie §7.7 (la forêt de moyenne distance), [PLAN-VEGETATION-V2](docs/PLAN
   - E2E WebGPU sur **kerr-mini** (`bun run e2e --remote edmunds`, `20261214-072856-edmunds`) : **13/13 PASS, 0 erreur GPU** (39 assertions, 93 s) — `sunDrawn: true` sur toutes les vues surface, `forestShadows` actif sur chaque frame, vérifié visuellement sur `golden-foot.png` (12°, ombres alpines et conifères), `brands-camp.png` (ombres du dôme, panneaux solaires, tour radio et grande ombre de colline), `wolf-site.png`, `canyon-free.png`, `coast-free.png` (ombres des Sky-Mantas sur l'eau) et `foot-oasis.png`.
 - **Limites / transitions restantes** : les captures de `golden-mesa`/`golden-forest` ont des angles caméra E2E perfectibles ; aucune mesure de cadence M1 Max dédiée effectuée sur ce lot (tests exécutés exclusivement sur `kerr-mini` comme demandé).
 - **Suite** : exploration visuelle par Sam sur `feat/edmunds-aaa`.
+
+
+### 2026-12-14 06:38 UTC — Mesures de cadence Edmunds AAA sur M1 Max vs `kerr-mini` (`7366635d2`)
+
+- **Contribution à la destination** : mesure réelle sur les deux machines cibles (§8 performance, paliers honnêtes non bornés, carnet [temps-image.md](docs/progress/reglages-machines/temps-image.md)).
+- **Mesures** (`bun run e2e edmunds` sur M1 Max 1600×1000 `dynamicResolution: false`, pression `Heavy` 94–101 °C ; `bun run e2e --remote edmunds` sur `kerr-mini` plein écran `Nominal` ; `showFps` stabilisé après 60 images, **13/13 PASS, 0 erreur GPU** sur les deux machines) :
+  - `orbit` : M1 Max **70 fps (14,3 ms)**
+  - `down` (6 km, relief ombré) : M1 Max **52 fps (19,2 ms)** · `kerr-mini` **15 fps (64,6 ms)**
+  - `brands-camp` : M1 Max **25 fps (39,7 ms)** (vs 37 fps / 26,8 ms avant ombres AAA) · `kerr-mini` **9 fps (110,0 ms)**
+  - `golden-foot` (12° Golden Hour) : M1 Max **25 fps (39,7 ms)** · `kerr-mini` **8 fps (125,3 ms)**
+  - `foot-oasis` (à pied + herbe 3D complète) : M1 Max **25 fps (39,7 ms)** · `kerr-mini` **7 fps (150,2 ms)**
+  - `caldera-geysers` : M1 Max **24 fps (42,4 ms)** · `kerr-mini` **11 fps (88,8 ms)**
+  - `wolf-site` : M1 Max **23 fps (43,7 ms)** · `kerr-mini` **8 fps (129,1 ms)**
+  - `coast-free` : M1 Max **22 fps (45,5 ms)** · `kerr-mini` **11 fps (94,4 ms)**
+  - `canyon-storm` : M1 Max **21 fps (47,0 ms)**
+  - `canyon-free` (4 532 arbres 3D + 22 000 billboards) : M1 Max **20 fps (50,4 ms)** (vs 37 fps / 26,8 ms avant ombres AAA) · `kerr-mini` **7 fps (133,4 ms)**
+- **Limites & prochain levier d'optimisation** : l'activation simultanée de la shadow map relief + shadow map objets 2048² recalculée chaque frame + `nearShadow` resserré coûte +13 à +23 ms sur M1 Max (cadence non bornée, machine chaude 96–101 °C). Principal levier direct : ne rebaker `edmunds forest shadow map` que lorsque la caméra bouge (> 15 m) ou le soleil tourne (les arbres/camp/props étant quasi statiques sur Edmunds verrouillée par marée), et passer la shadow map objets à 1024² ou demi-cadence sur `kerr-mini`.
