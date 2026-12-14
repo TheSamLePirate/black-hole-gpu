@@ -7,12 +7,13 @@
 
 import { dayUrl, eoxUrl, nightUrl } from "../system/earth-tiles";
 import { project, tilesFor, unproject, worldHeight, type ProjKind } from "../game/mapproj";
+import { edmundsSample } from "../terrain";
 import moonLo from "../../assets/planets/moon.jpg";
 import marsLo from "../../assets/planets/mars.jpg";
 import moonHd from "../../assets/planets-hd/moon-color.jpg";
 import marsHd from "../../assets/planets-hd/mars-color.jpg";
 
-export type MapBody = "earth" | "moon" | "mars";
+export type MapBody = "earth" | "moon" | "mars" | "edmunds";
 
 /** The tiles kept (the oldest dropped first). */
 const MAX_TILES = 360;
@@ -47,6 +48,7 @@ export class MapView {
   zoom = 2;
   private tiles = new Map<string, HTMLImageElement | "error">();
   private sheets = new Map<string, HTMLImageElement>();
+  private edmundsSheet: HTMLCanvasElement | null = null;
   private raf = 0;
   private fly: { from: [number, number, number]; to: [number, number, number]; t0: number; T: number } | null = null;
   /** the night's outline (the owner's path, built on the context; false: none) — the ground darkened in it, the
@@ -477,25 +479,136 @@ export class MapView {
     }
   }
 
-  /** The Moon's or Mars's map, repeated east and west; the coarse one until the fine one is in. */
-  private drawSheet(ctx: CanvasRenderingContext2D, W: number, H: number, s: number) {
-    const hd = this.body === "moon" ? moonHd : marsHd;
-    const lo = this.body === "moon" ? moonLo : marsLo;
-    const load = (u: string) => {
-      let im = this.sheets.get(u);
-      if (!im) {
-        im = new Image();
-        im.decoding = "async";
-        im.onload = () => this.request();
-        im.src = u;
-        this.sheets.set(u, im);
+  /** Procedurally bake a 1024×512 shaded-relief satellite map of Edmunds once from edmundsSample. */
+  private getEdmundsSheet(): HTMLCanvasElement {
+    if (this.edmundsSheet) return this.edmundsSheet;
+    const w = 1024,
+      h = 512;
+    const cv = document.createElement("canvas");
+    cv.width = w;
+    cv.height = h;
+    const ctx = cv.getContext("2d")!;
+    const img = ctx.createImageData(w, h);
+    const data = img.data;
+    const R = 6_371_000;
+    const heights = new Float32Array(w * h);
+    const rgb = new Uint8Array(w * h * 3);
+    for (let y = 0; y < h; y++) {
+      const lat = (0.5 - (y + 0.5) / h) * Math.PI;
+      const clat = Math.cos(lat),
+        slat = Math.sin(lat);
+      for (let x = 0; x < w; x++) {
+        const lon = ((x + 0.5) / w - 0.5) * Math.PI * 2;
+        const q: [number, number, number] = [clat * Math.cos(lon), clat * Math.sin(lon), slat];
+        const s = edmundsSample(q, R, 3);
+        const m = s.macro;
+        const idx = y * w + x;
+        heights[idx] = s.depth > 0 ? -s.depth : s.h;
+        let r = 0.52,
+          g = 0.36,
+          b = 0.24;
+        if (m.polar > 0.45) {
+          r = 0.84;
+          g = 0.88;
+          b = 0.93;
+        } else if (s.depth > 0) {
+          const sh = Math.exp(-s.depth / 38);
+          r = 0.04 + 0.14 * sh;
+          g = 0.12 + 0.42 * sh;
+          b = 0.28 + 0.36 * sh;
+        } else {
+          // Base arid red-ochre rock & mesas
+          r = 0.56 + 0.14 * m.mesaZone;
+          g = 0.36 + 0.08 * m.erg;
+          b = 0.22 + 0.05 * m.erg;
+          // Golden sand ergs
+          if (m.erg > 0.2) {
+            const k = Math.min(1, m.erg * 1.4);
+            r = r * (1 - k) + 0.78 * k;
+            g = g * (1 - k) + 0.62 * k;
+            b = b * (1 - k) + 0.36 * k;
+          }
+          // Volcanic obsidian basalt provinces
+          if (m.volc > 0.22) {
+            const k = Math.min(1, (m.volc - 0.22) * 2.2);
+            r = r * (1 - k) + 0.18 * k;
+            g = g * (1 - k) + 0.17 * k;
+            b = b * (1 - k) + 0.19 * k;
+          }
+          // Fertile K2 olive-emerald oases & gallery forests
+          const fert = Math.max(m.oasis, s.canyon * Math.max(0, (290 - s.h) / 240));
+          if (fert > 0.16) {
+            const k = Math.min(1, (fert - 0.16) * 2.2);
+            r = r * (1 - k) + 0.26 * k;
+            g = g * (1 - k) + 0.42 * k;
+            b = b * (1 - k) + 0.16 * k;
+          }
+          // Snow-capped alpine peaks (> 2 900 m)
+          if (s.h > 2600) {
+            const k = Math.min(1, (s.h - 2600) / 1400);
+            r = r * (1 - k) + 0.86 * k;
+            g = g * (1 - k) + 0.88 * k;
+            b = b * (1 - k) + 0.91 * k;
+          }
+        }
+        rgb[idx * 3] = Math.min(255, Math.max(0, Math.round(r * 255)));
+        rgb[idx * 3 + 1] = Math.min(255, Math.max(0, Math.round(g * 255)));
+        rgb[idx * 3 + 2] = Math.min(255, Math.max(0, Math.round(b * 255)));
       }
-      return im.complete && im.naturalWidth ? im : null;
-    };
-    // (the fine map only once looked at closely: 9 MB)
-    const fine = this.zoom > Math.log2(W / 256) + 0.6 ? load(hd) : this.sheets.get(hd)?.complete ? this.sheets.get(hd)! : null;
-    const img = fine ?? load(lo);
-    if (!img) return;
+    }
+    // Crisp NW hillshading for relief legibility
+    for (let y = 0; y < h; y++) {
+      const y1 = Math.min(h - 1, y + 1);
+      for (let x = 0; x < w; x++) {
+        const idx = y * w + x;
+        const h0 = heights[idx]!;
+        const dx = (heights[y * w + ((x + 1) % w)]! - h0) * 0.00055;
+        const dy = (heights[y1 * w + x]! - h0) * 0.00055;
+        const shade = h0 < 0 ? 1.0 : Math.max(0.58, Math.min(1.28, 1.0 - dx * 0.8 + dy * 0.6));
+        const o = idx * 4;
+        data[o] = Math.min(255, Math.round(rgb[idx * 3]! * shade));
+        data[o + 1] = Math.min(255, Math.round(rgb[idx * 3 + 1]! * shade));
+        data[o + 2] = Math.min(255, Math.round(rgb[idx * 3 + 2]! * shade));
+        data[o + 3] = 255;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    this.edmundsSheet = cv;
+    return cv;
+  }
+
+  /** The Moon's, Mars's or Edmunds' map, repeated east and west; the coarse one until the fine one is in. */
+  private drawSheet(ctx: CanvasRenderingContext2D, W: number, H: number, s: number) {
+    let img: HTMLImageElement | HTMLCanvasElement | null = null;
+    let iw = 0,
+      ih = 0;
+    if (this.body === "edmunds") {
+      const cv = this.getEdmundsSheet();
+      img = cv;
+      iw = cv.width;
+      ih = cv.height;
+    } else {
+      const hd = this.body === "moon" ? moonHd : marsHd;
+      const lo = this.body === "moon" ? moonLo : marsLo;
+      const load = (u: string) => {
+        let im = this.sheets.get(u);
+        if (!im) {
+          im = new Image();
+          im.decoding = "async";
+          im.onload = () => this.request();
+          im.src = u;
+          this.sheets.set(u, im);
+        }
+        return im.complete && im.naturalWidth ? im : null;
+      };
+      // (the fine map only once looked at closely: 9 MB)
+      const fine = this.zoom > Math.log2(W / 256) + 0.6 ? load(hd) : this.sheets.get(hd)?.complete ? this.sheets.get(hd)! : null;
+      const loaded = fine ?? load(lo);
+      if (!loaded) return;
+      img = loaded;
+      iw = loaded.naturalWidth;
+      ih = loaded.naturalHeight;
+    }
     const top = H / 2 - this.cy * s;
     for (let k = Math.floor(this.cx - W / 2 / s) - 1; k <= Math.ceil(this.cx + W / 2 / s); k++) {
       const left = W / 2 + (k - this.cx) * s;
@@ -506,8 +619,6 @@ export class MapView {
         y0 = Math.max(0, -top),
         y1 = Math.min(s / 2, H - top);
       if (x1 <= x0 || y1 <= y0) continue;
-      const iw = img.naturalWidth,
-        ih = img.naturalHeight;
       ctx.drawImage(
         img,
         (x0 / s) * iw,

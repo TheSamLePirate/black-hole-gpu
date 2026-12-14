@@ -12,6 +12,7 @@ export function atlasGis(g: GisService): AtlasGis {
   const cache = new Map<MapBody, { rev: number; layers: MapLayer[] }>();
   return {
     layers(body: MapBody = "earth") {
+      if (body === "edmunds") return [];
       const c = cache.get(body);
       if (c && c.rev === g.rev) return c.layers;
       const out: MapLayer[] = [];
@@ -34,6 +35,7 @@ export function atlasGis(g: GisService): AtlasGis {
       return out;
     },
     deepZoom: (body: MapBody = "earth") => {
+      if (body === "edmunds") return 0;
       let z = 0;
       for (const l of g.imageLayers(body)) z = Math.max(z, Math.min(20, l.image?.maxZ ?? 0) + 1);
       // (vectors: close enough to read a path)
@@ -41,6 +43,7 @@ export function atlasGis(g: GisService): AtlasGis {
       return z;
     },
     draw: (ctx, to, W, H, worldPx, body: MapBody = "earth") => {
+      if (body === "edmunds") return 0;
       // (the network links the map wants at its scale — a superoverlay's tiles —, then the features and their pictures)
       if (body === g.body) g.wantLinks((r) => regionPx(r, to, W, H, worldPx));
       const n = drawFeatures(ctx, to, W, H, g.shownFeatures(undefined, body), {
@@ -57,6 +60,7 @@ export function atlasGis(g: GisService): AtlasGis {
       return n;
     },
     pick(lat, lon, tolM, body: MapBody = "earth"): AtlasPlace | null {
+      if (body === "edmunds") return null;
       const f = g.pick(lat, lon, tolM, 8, body)[0];
       if (!f) return null;
       g.select(f.id);

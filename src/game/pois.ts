@@ -23,7 +23,7 @@ export type PoiKind =
 
 export interface Poi {
   id: string;
-  body: "earth" | "moon" | "mars";
+  body: "earth" | "moon" | "mars" | "edmunds";
   name: Text;
   kind: PoiKind;
   lat: number;
@@ -805,6 +805,111 @@ export const POIS: Poi[] = [
     0,
     { fr: "Calotte polaire sud", en: "South polar cap" },
     { fr: "La glace carbonique", en: "Carbon dioxide ice" },
+  ),
+  // ---- Edmunds (Gargantua system — K2 dwarf star exo-Earth) ----
+  P(
+    "edmunds-brands-camp",
+    "edmunds",
+    "landing",
+    -4,
+    123,
+    { fr: "Camp de Brand", en: "Brand's Camp" },
+    {
+      fr: "Avant-poste humain 3D sur terrasse à 380 m — dômes, serre, piste et rover Lazarus",
+      en: "3D human outpost on a 380 m terrace — domes, bio-dome, pad and Lazarus rover",
+    },
+    380,
+  ),
+  P(
+    "edmunds-wolf-site",
+    "edmunds",
+    "landing",
+    -4.117,
+    123.092,
+    { fr: "Site de Wolf Edmunds", en: "Wolf Edmunds' Landing Site" },
+    {
+      fr: "Lander ensablé de la mission Lazarus, cairn commémoratif et balise de détresse",
+      en: "Sand-buried Lazarus Lander wreckage, memorial stone cairn and distress beacon",
+    },
+    39,
+  ),
+  P(
+    "edmunds-canyon-oasis",
+    "edmunds",
+    "canyon",
+    -54,
+    174,
+    { fr: "Oasis du Grand Canyon", en: "Grand Canyon Oasis" },
+    {
+      fr: "Forêt K2 dense, arche naturelle en grès, lagune turquoise, Sky-Mantas et Striders",
+      en: "Dense K2 forest, natural red-sandstone arch, turquoise lagoon, Sky-Mantas and Striders",
+    },
+    233,
+  ),
+  P(
+    "edmunds-turquoise-coast",
+    "edmunds",
+    "sea",
+    0,
+    -164.2977,
+    { fr: "Côte de la Lagune Turquoise", en: "Turquoise Lagoon Coast" },
+    {
+      fr: "Plages dorées, palmeraie équatoriale, vagues FFT 4 cascades et station côtière",
+      en: "Golden beaches, equatorial palm grove, 4-cascade FFT waves and coastal station",
+    },
+    8,
+  ),
+  P(
+    "edmunds-obsidian-caldera",
+    "edmunds",
+    "volcano",
+    -34,
+    -144,
+    { fr: "Caldeira d'Obsidienne", en: "Obsidian Basalt Caldera" },
+    {
+      fr: "Bassins géothermaux Yellowstone, panaches de vapeur volumétriques, basalte et cristaux",
+      en: "Yellowstone geothermal travertine pools, volumetric steam plumes, basalt and crystals",
+    },
+    2044,
+  ),
+  P(
+    "edmunds-golden-erg",
+    "edmunds",
+    "nature",
+    -18,
+    126,
+    { fr: "Grand Erg Doré", en: "Golden Sand Erg" },
+    {
+      fr: "Dunes asymétriques sculptées par le vent, tourbillons de poussière et salars miroirs",
+      en: "Wind-carved asymmetric sand dunes, dust devils and mirror salt playas",
+    },
+    180,
+  ),
+  P(
+    "edmunds-alpine-cordillera",
+    "edmunds",
+    "summit",
+    -66,
+    160,
+    { fr: "Cordillère Alpine", en: "Alpine Cordillera" },
+    {
+      fr: "Chaîne tectonique enneigée jusqu'à 5 500 m et forêts de conifères d'altitude",
+      en: "Snow-capped tectonic peaks up to 5 500 m and high-altitude conifer taiga",
+    },
+    3850,
+  ),
+  P(
+    "edmunds-south-pole",
+    "edmunds",
+    "pole",
+    -84,
+    180,
+    { fr: "Calotte polaire sud", en: "South Polar Ice Cap" },
+    {
+      fr: "Banquise et glaciers polaires sous la lumière rasante de l'étoile K2",
+      en: "Polar ice sheet and glaciers under low K2 starlight",
+    },
+    620,
   ),
 ];
 

@@ -18370,3 +18370,18 @@ Stratégie §7.7 (la forêt de moyenne distance), [PLAN-VEGETATION-V2](docs/PLAN
   - Non effectué avant clôture rapide (limite 5 h) : `bun run check:impact` (explorateurs) à lancer avant push ; mesures kerr-mini non effectuées.
 - **Limites / transitions restantes** : lancer `bun run check:impact` avant un `git push` ; vérifier le cadrage final du crash de Wolf en vue libre ; mesures sur kerr-mini si besoin.
 - **Suite** : exploration libre par Sam dans le navigateur (`Edmunds: the canyon oasis`, `Brand's camp`, `the obsidian caldera`, `the turquoise coast`, `Wolf's landing site`).
+
+
+### 2026-12-14 06:00 UTC — Edmunds AAA : caméra libre exacte 1,5 m, disque K2 0,65°, forêts jusqu'à 18 km, ombres d'arbres & Atlas Edmunds
+
+- **Contribution à la destination** : immersion AAA complète sur Edmunds (§19 expérience complète) — navigation caméra libre au ras du sol sans traversée de relief, ciel physiquement fidèle (étoile K2 0,65°), forêts continues jusqu'à l'horizon, ombres portées au sol et carte planétaire Atlas interactive.
+- **Réalisé** (branche `feat/edmunds-aaa`) :
+  - **Caméra libre exacte (plancher 1,5 m)** : [src/controller/rig.ts](src/controller/rig.ts) — correction de la dérive orbitale (`ref.C(tNow)` vs `F.C(t)` à 6 655 km/s = 111 km/image) : `R.fixed` et `floor()` travaillent directement dans `planetFrame(t)` avec `groundR(F, xi) + 1.5 m` (zéro annulation 2 026 M, impossible de passer sous la surface).
+  - **Disque de l'étoile K2 dans le ciel** : [src/shaders/trace.wgsl](src/shaders/trace.wgsl) (`nearAir`) — disque limb-darkened `0,65°` (`0,72 R☉` à `0,5916 UA`) + auréole Mie, rougi par `o.T` au couchant, budget `moons shadeLite` maintenu sous 28 000 lignes (`69/69` PASS).
+  - **Forêts jusqu'à l'horizon (3 anneaux : 0 → 580 m 3D, 430 m → 3,6 km, 3,2 → 18 km)** & **ombres portées au sol des arbres** : [src/edmunds-forest.ts](src/edmunds-forest.ts), [src/shaders/edmunds-forest.wgsl](src/shaders/edmunds-forest.wgsl) — jusqu'à 22 000 imposteurs/billboards 3 cartes croisées + brume atmosphérique lointaine + passe d'ombres douces projetées au sol étirées à l'opposé de K2 (`vsShadow`/`fsShadow`).
+  - **Carte d'Edmunds & 8 POI dans Atlas/Map** : [src/ui/mapview.ts](src/ui/mapview.ts) (carte satellite/relief ombrée 1024×512 générée depuis `edmundsSample`), [src/ui/atlas.ts](src/ui/atlas.ts) (onglet `Edmunds`, crédit `Edmunds · Procedural K2 Survey`), [src/game/pois.ts](src/game/pois.ts) (8 POI FR/EN), [src/gis/atlas-layers.ts](src/gis/atlas-layers.ts), [src/main.ts](src/main.ts) (terminateur K2, position caméra/marcheur, téléportation 5 actions).
+- **Preuves** :
+  - Statique & unitaire : `tsc --noEmit` PASS, `biome` PASS, `check-wgsl.ts` 101/101 PASS, `check:proofs` PASS, `pipeline-inventory --check` PASS, `tests/kernel-budget.test.ts` 69/69 PASS, `tests/pois.test.ts` 6/6 PASS, `tests/edmunds-biomes.test.ts` 9/9 PASS.
+  - E2E WebGPU sur **kerr-mini** (`bun run e2e --remote edmunds`, `20261214-065636-edmunds`) : **13/13 PASS, 0 erreur GPU**, `atlas-edmunds` 16 entrées (8 POI + 8 sites), `forest-far: {"trees": 4532, "farTrees": 22000}`.
+- **Limites / transitions restantes** : lancer `bun run check:impact` avant `git push` ; ombres portées au sol de Brand's Camp et des props géologiques (`edmunds-props`) à ajouter si souhaité dans un lot ultérieur ; `setGoldenHour` dans `edmunds.e2e.test.ts` reste à brancher sur l'angle réel de K2 (`sun 0°` loggué).
+- **Suite** : revue visuelle par Sam dans l'app (`feat/edmunds-aaa`).

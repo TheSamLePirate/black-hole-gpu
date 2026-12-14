@@ -80,8 +80,9 @@ const BODIES: { id: MapBody; name: () => string }[] = [
   { id: "earth", name: () => t("Earth") },
   { id: "moon", name: () => t("Moon") },
   { id: "mars", name: () => t("Mars") },
+  { id: "edmunds", name: () => "Edmunds" },
 ];
-const RADIUS_M: Record<MapBody, number> = { earth: 6_371_000, moon: 1_737_400, mars: 3_389_500 };
+const RADIUS_M: Record<MapBody, number> = { earth: 6_371_000, moon: 1_737_400, mars: 3_389_500, edmunds: 6_371_000 };
 
 /** Each kind's colour on the map. */
 const KIND_COL: Record<PoiKind | "site" | "view" | "address" | "point", string> = {
@@ -281,7 +282,9 @@ export class AtlasPage {
         ? "NASA GIBS Blue Marble · EOX Sentinel-2 cloudless 2021 (CC BY-NC-SA 4.0) · © IGN BD ORTHO, RGE ALTI, LiDAR HD (Licence Ouverte 2.0) · © OpenStreetMap — Photon, Nominatim"
         : b === "moon"
           ? "NASA LRO LROC WAC · LOLA"
-          : "NASA Viking MDIM · MGS MOLA";
+          : this.body === "edmunds"
+            ? "Edmunds · Procedural K2 Survey"
+            : "NASA Viking MDIM · MGS MOLA";
     if (fit && this.selected && this.selected.body !== b) this.selected = null;
     this.fillChips();
     this.fillList();

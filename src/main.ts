@@ -251,6 +251,7 @@ import { events } from "./game/events";
 import { phaseOf, phaseText, PhaseWatcher } from "./game/phase";
 import {
   BODY_NAMES,
+  bodyCentre,
   bodyDisc,
   bodyLook,
   craftRadius,
@@ -7914,7 +7915,7 @@ async function main() {
   netVoice.cut = (slot) => !!netSession.groundOf(slot)?.cut;
   // the Atlas (ui/atlas.ts, PLAN-MODES-AAA M6): the Earth, the Moon and Mars as maps, their destinations, the
   // addresses — the game put there (in orbit, landed, on foot, the free camera, a tripod)
-  const ATLAS_ORBIT_KM: Record<MapBody, number> = { earth: 400, moon: 100, mars: 300 };
+  const ATLAS_ORBIT_KM: Record<MapBody, number> = { earth: 400, moon: 100, mars: 300, edmunds: 400 };
   /** The game ready for a placement on our worlds: a mission ended (said), our universe loaded, the walk left. */
   function atlasReady() {
     const m = MISSIONS.find((q) => q.scene === currentScene);
@@ -8722,6 +8723,13 @@ async function main() {
     lang: () => lang,
     subsolar: (body) => {
       const time = camera.nowTime();
+      if (body === "edmunds") {
+        const F = planetFrame("edmunds", time, settings.spin, settings.massSolar);
+        const k2 = bodyCentre(settings, "k2", time);
+        const q = toLocal(F, k2, [0, 0, 0]).xi;
+        const r = Math.hypot(q[0], q[1], q[2]);
+        return r > 0 ? { lat: (Math.asin(q[2] / r) * 180) / Math.PI, lon: (Math.atan2(q[1], q[0]) * 180) / Math.PI } : null;
+      }
       const q = toBodyFixed(body, ourState("sun", time).pos, time);
       const r = Math.hypot(...q);
       return r > 0 ? { lat: (Math.asin(q[2] / r) * 180) / Math.PI, lon: (Math.atan2(q[1], q[0]) * 180) / Math.PI } : null;
@@ -8737,7 +8745,7 @@ async function main() {
       };
       const ours = ["earth", "moon", "mars"];
       const p = camera.character.place();
-      if (p && ours.includes(p.body)) out.push({ body: p.body, lat: p.lat, lon: p.lon, who: "walker" });
+      if (p && (ours.includes(p.body) || p.body === "edmunds")) out.push({ body: p.body, lat: p.lat, lon: p.lon, who: "walker" });
       if (settings.ship && camera.piloting) {
         const st = tools.status();
         const pose = camera.activePoseNow();
@@ -8746,11 +8754,26 @@ async function main() {
       if (!p && (!settings.ship || camera.spectating)) {
         const g = camera.viewController().groundBelow(40);
         if (g && ours.includes(g.body)) out.push({ body: g.body, lat: g.lat, lon: g.lon, who: "camera" });
+        else if (settings.system === "gargantua") {
+          const w = camera.rigWorld();
+          if (w && !w.ours) {
+            const F = planetFrame("edmunds", time, settings.spin, settings.massSolar);
+            const q = toLocal(F, w.X, [0, 0, 0]).xi;
+            const r = Math.hypot(q[0], q[1], q[2]);
+            if (r > 0 && r < F.R * 25)
+              out.push({
+                body: "edmunds",
+                lat: (Math.asin(q[2] / r) * 180) / Math.PI,
+                lon: (Math.atan2(q[1], q[0]) * 180) / Math.PI,
+                who: "camera",
+              });
+          }
+        }
       }
       return out;
     },
     marks: () => [
-      ...SITES.filter((x) => x.body === "earth" || x.body === "moon" || x.body === "mars").map((x) => ({
+      ...SITES.filter((x) => x.body === "earth" || x.body === "moon" || x.body === "mars" || x.body === "edmunds").map((x) => ({
         body: x.body as MapBody,
         lat: x.lat,
         lon: x.lon,
@@ -8783,6 +8806,37 @@ async function main() {
   /** The game put at a place of the Atlas: why not, or null. */
   function atlasGo(to: AtlasAction, p: AtlasPlace): string | null {
     try {
+      if (p.body === "edmunds") {
+        if (to === "camera" || to === "tripod") {
+          presets["__atlas_edmunds"] = {
+            ...presets["Edmunds: the canyon oasis"]!,
+            ship: false,
+            pose: {
+              body: "edmunds",
+              at: [p.lat, p.lon],
+              altKm: to === "tripod" ? 0.004 : 0.085,
+              heading: 45,
+              off: [0, to === "tripod" ? -6 : -16],
+            },
+          };
+          applyPreset("__atlas_edmunds");
+          return null;
+        }
+        if (to === "walk") {
+          if (settings.system !== "gargantua") applyPreset("Edmunds: the desert world");
+          camera.character.start("edmunds", p.lat, p.lon);
+          return null;
+        }
+        if (to === "orbit") {
+          presets["__atlas_edmunds"] = {
+            ...presets["Edmunds: the desert world"]!,
+            ship: false,
+            pose: { body: "edmunds", at: [p.lat, p.lon], altKm: 400, heading: 0, off: [0, -75] },
+          };
+          applyPreset("__atlas_edmunds");
+          return null;
+        }
+      }
       if (to === "camera" || to === "tripod") return cameraAt(p.body, p.lat, p.lon, { ground: to === "tripod" });
       placeShip(() =>
         to === "orbit"

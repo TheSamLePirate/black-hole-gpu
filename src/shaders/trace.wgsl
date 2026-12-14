@@ -5245,6 +5245,14 @@ fn nearAir(look: vec3f, tEnd: f32, k: u32) -> Air {
   o.T = e.T;
   o.L = e.L;
   if (isEdm) {
+    // Physically-sized K2 dwarf star disc (0.65° diameter, 0.72 R_sun at 0.5916 AU) + Mie aureole, attenuated by o.T
+    let cs = dot(look, lt.dir);
+    if (tEnd > 1e10 && cs > 0.98) {
+      let ang = acos(clamp(cs, -1.0, 1.0));
+      let pw = max(beam() * 1.15, 0.00025);
+      let u2 = min(ang / 0.00566, 1.0);
+      o.L += lt.e * o.T * (smoothstep(0.00566 + pw, 0.00566 - pw, ang) * (0.42 + 0.58 * pow(sqrt(max(1.0 - u2 * u2, 0.0)), 0.65)) * 70.0 + exp(-ang / 0.018) * 2.4 + exp(-ang / 0.075) * 0.24);
+    }
     // High-altitude wispy cirrus shell at 7.5 km — skipped below 30 km when Lot 5 volumetric weather clouds (P.wx) are active
     let ro = -P.near0.xyz;
     let Rc = 1.0 + 7500.0 / P.near4.w;
@@ -5281,17 +5289,10 @@ fn nearAir(look: vec3f, tEnd: f32, k: u32) -> Air {
       let perp = ro - look * b;
       let hMin = (length(perp) - 1.0) * P.near4.w;
       if (hMin > -4000.0 && hMin < 520000.0) {
-        let qLimb = normalize(perp);
-        let muL = dot(qLimb, lt.dir);
-        let litL = smoothstep(-0.24, 0.28, muL);
-        let duskL = exp(-pow((muL + 0.02) / 0.17, 2.0));
+        let muL = dot(normalize(perp), lt.dir);
         let hPos = max(hMin, 0.0);
-        // C1 smooth outer taper -> reaches exact 0.0 with zero hard cutoff against space
         let taper = smoothstep(520000.0, 140000.0, hPos);
-        let halo = (0.85 * exp(-hPos / 20000.0) + 0.22 * exp(-hPos / 72000.0)) * taper * taper;
-        let haloCol = mix(vec3f(0.22, 0.54, 1.0), vec3f(0.98, 0.52, 0.22), duskL * 0.55);
-        let orbAlt = smoothstep(1.5e5, 1.0e6, altOrbM);
-        o.L += lt.e * haloCol * halo * litL * 0.78 * orbAlt;
+        o.L += lt.e * mix(vec3f(0.22, 0.54, 1.0), vec3f(0.98, 0.52, 0.22), exp(-pow((muL + 0.02) / 0.17, 2.0)) * 0.55) * (0.85 * exp(-hPos / 20000.0) + 0.22 * exp(-hPos / 72000.0)) * taper * taper * smoothstep(-0.24, 0.28, muL) * 0.78 * smoothstep(1.5e5, 1.0e6, altOrbM);
       }
     }
     // Desert dust devils on sunlit sandy ergs (only past 80 m so close ground pays 0 cost)

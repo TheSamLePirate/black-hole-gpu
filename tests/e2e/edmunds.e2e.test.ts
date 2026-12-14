@@ -178,4 +178,29 @@ describe.skipIf(!E2E)("P5: Edmunds", () => {
     expect(stFoot.gpuErrors).toBe(0);
     expect(app.cdp.errors).toEqual([]);
   }, 900_000);
+
+  test("atlas edmunds & k2 star", async () => {
+    // Verify Atlas Edmunds map tab + 8 POIs render cleanly
+    await app.js(`(() => { __bh.game.preset("Edmunds: the canyon oasis"); ${HOLD} return 1; })()`);
+    await settle();
+    await app.js(`(() => { window.dispatchEvent(new KeyboardEvent("keydown", { key: "F8", code: "F8", bubbles: true })); return 1; })()`);
+    await app.waitFor(`!!document.querySelector("[data-testid=atlas]")`, 5_000);
+    await app.click("[data-testid=atlas-body-edmunds]");
+    await new Promise((r) => setTimeout(r, 800));
+    await app.shot(`${OUT}/atlas-edmunds.png`);
+    const poiCount = await app.js<number>(`(() => document.querySelectorAll('.at-list li').length)()`);
+    console.log(`  atlas-edmunds POIs shown: ${poiCount}`);
+    await app.js(
+      `(() => { window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true })); return 1; })()`,
+    );
+    expect(poiCount).toBeGreaterThanOrEqual(8);
+
+    // Verify far forest impostors are active (> 0) alongside near 3D trees
+    const st = await app.js<Record<string, unknown>>(
+      `(() => { const r = __bh.renderer; return { trees: r.edmundsForest?.stats?.trees ?? 0, farTrees: r.edmundsForest?.stats?.farTrees ?? 0, gpuErrors: r.gpuErrors }; })()`,
+    );
+    console.log(`  forest-far: ${JSON.stringify(st)}`);
+    expect(Number(st.farTrees)).toBeGreaterThan(0);
+    expect(st.gpuErrors).toBe(0);
+  }, 900_000);
 });
