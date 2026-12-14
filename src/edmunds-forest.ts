@@ -580,7 +580,9 @@ interface Gpu {
   pipe: GPURenderPipeline;
   farPipe: GPURenderPipeline;
   partPipe: GPURenderPipeline;
+  partMotionPipe: GPURenderPipeline;
   birdPipe: GPURenderPipeline;
+  birdMotionPipe: GPURenderPipeline;
   sunPipe: GPURenderPipeline;
   meshSunPipe: GPURenderPipeline;
   groundShPipe: GPURenderPipeline;
@@ -618,7 +620,9 @@ export class EdmundsForestRenderer {
     farGroups: GPUBindGroup[];
     groundShGroups: GPUBindGroup[];
     partGroups: GPUBindGroup[];
+    partMotionGroup: GPUBindGroup;
     birdGroups: GPUBindGroup[];
+    birdMotionGroup: GPUBindGroup;
     sceneDepth: GPUBuffer;
   } | null = null;
   private shBind: {
@@ -681,98 +685,124 @@ export class EdmundsForestRenderer {
             color: { srcFactor: "one", dstFactor: "one-minus-src-alpha", operation: "add" },
             alpha: { srcFactor: "zero", dstFactor: "one", operation: "add" },
           };
-          const [pipe, farPipe, partPipe, birdPipe, sunPipe, meshSunPipe, groundShPipe] = await Promise.all([
-            d.createRenderPipelineAsync({
-              label: "edmunds 3d forest",
-              layout: "auto",
-              vertex: { module, entryPoint: "vs", buffers: treeBuffers },
-              fragment: { module, entryPoint: "fs", targets: [{ format: "rgba16float", blend: premulBlend }] },
-              primitive: { topology: "triangle-list", cullMode: "none" },
-              depthStencil: { format: "depth24plus", depthWriteEnabled: true, depthCompare: "less" },
-            }),
-            d.createRenderPipelineAsync({
-              label: "edmunds far forest impostors",
-              layout: "auto",
-              vertex: {
-                module,
-                entryPoint: "vsFar",
-                buffers: [
-                  {
-                    arrayStride: 20,
-                    attributes: [
-                      { shaderLocation: 0, offset: 0, format: "float32x3" },
-                      { shaderLocation: 1, offset: 12, format: "float32x2" },
-                    ],
-                  },
-                  {
-                    arrayStride: 32,
-                    stepMode: "instance",
-                    attributes: [
-                      { shaderLocation: 2, offset: 0, format: "float32x4" },
-                      { shaderLocation: 3, offset: 16, format: "float32x4" },
-                    ],
-                  },
-                ],
-              },
-              fragment: { module, entryPoint: "fsFar", targets: [{ format: "rgba16float", blend: premulBlend }] },
-              primitive: { topology: "triangle-list", cullMode: "none" },
-              depthStencil: { format: "depth24plus", depthWriteEnabled: true, depthCompare: "less" },
-            }),
-            d.createRenderPipelineAsync({
-              label: "edmunds atmospheric particles",
-              layout: "auto",
-              vertex: { module, entryPoint: "vsPart" },
-              fragment: { module, entryPoint: "fsPart", targets: [{ format: "rgba16float", blend: premulBlend }] },
-              primitive: { topology: "triangle-list", cullMode: "none" },
-              depthStencil: { format: "depth24plus", depthWriteEnabled: false, depthCompare: "less" },
-            }),
-            d.createRenderPipelineAsync({
-              label: "edmunds avian flocks",
-              layout: "auto",
-              vertex: { module, entryPoint: "vsBird" },
-              fragment: { module, entryPoint: "fsBird", targets: [{ format: "rgba16float", blend: premulBlend }] },
-              primitive: { topology: "triangle-list", cullMode: "none" },
-              depthStencil: { format: "depth24plus", depthWriteEnabled: true, depthCompare: "less" },
-            }),
-            d.createRenderPipelineAsync({
-              label: "edmunds forest sun shadow",
-              layout: "auto",
-              vertex: { module, entryPoint: "vsSun", buffers: treeBuffers },
-              fragment: { module, entryPoint: "fsSun", targets: [] },
-              primitive: { topology: "triangle-list", cullMode: "none" },
-              depthStencil: {
-                format: "depth32float",
-                depthWriteEnabled: true,
-                depthCompare: "less",
-                depthBias: 2,
-                depthBiasSlopeScale: 2.0,
-              },
-            }),
-            d.createRenderPipelineAsync({
-              label: "edmunds mesh sun shadow",
-              layout: "auto",
-              vertex: {
-                module,
-                entryPoint: "vsMeshSun",
-                buffers: [{ arrayStride: MESH_STRIDE, attributes: [{ shaderLocation: 0, offset: 0, format: "float32x3" }] }],
-              },
-              primitive: { topology: "triangle-list", cullMode: "none" },
-              depthStencil: {
-                format: "depth32float",
-                depthWriteEnabled: true,
-                depthCompare: "less",
-                depthBias: 2,
-                depthBiasSlopeScale: 2.0,
-              },
-            }),
-            d.createRenderPipelineAsync({
-              label: "edmunds ground shadows",
-              layout: "auto",
-              vertex: { module, entryPoint: "vsGroundSh" },
-              fragment: { module, entryPoint: "fsGroundSh", targets: [{ format: "rgba16float", blend: premulBlend }] },
-              primitive: { topology: "triangle-list", cullMode: "none" },
-            }),
-          ]);
+          const [pipe, farPipe, partPipe, partMotionPipe, birdPipe, birdMotionPipe, sunPipe, meshSunPipe, groundShPipe] = await Promise.all(
+            [
+              d.createRenderPipelineAsync({
+                label: "edmunds 3d forest",
+                layout: "auto",
+                vertex: { module, entryPoint: "vs", buffers: treeBuffers },
+                fragment: { module, entryPoint: "fs", targets: [{ format: "rgba16float", blend: premulBlend }] },
+                primitive: { topology: "triangle-list", cullMode: "none" },
+                depthStencil: { format: "depth24plus", depthWriteEnabled: true, depthCompare: "less" },
+              }),
+              d.createRenderPipelineAsync({
+                label: "edmunds far forest impostors",
+                layout: "auto",
+                vertex: {
+                  module,
+                  entryPoint: "vsFar",
+                  buffers: [
+                    {
+                      arrayStride: 20,
+                      attributes: [
+                        { shaderLocation: 0, offset: 0, format: "float32x3" },
+                        { shaderLocation: 1, offset: 12, format: "float32x2" },
+                      ],
+                    },
+                    {
+                      arrayStride: 32,
+                      stepMode: "instance",
+                      attributes: [
+                        { shaderLocation: 2, offset: 0, format: "float32x4" },
+                        { shaderLocation: 3, offset: 16, format: "float32x4" },
+                      ],
+                    },
+                  ],
+                },
+                fragment: { module, entryPoint: "fsFar", targets: [{ format: "rgba16float", blend: premulBlend }] },
+                primitive: { topology: "triangle-list", cullMode: "none" },
+                depthStencil: { format: "depth24plus", depthWriteEnabled: true, depthCompare: "less" },
+              }),
+              d.createRenderPipelineAsync({
+                label: "edmunds atmospheric particles",
+                layout: "auto",
+                vertex: { module, entryPoint: "vsPart" },
+                fragment: { module, entryPoint: "fsPart", targets: [{ format: "rgba16float", blend: premulBlend }] },
+                primitive: { topology: "triangle-list", cullMode: "none" },
+                depthStencil: { format: "depth24plus", depthWriteEnabled: false, depthCompare: "less" },
+              }),
+              d.createRenderPipelineAsync({
+                label: "edmunds atmospheric particles (motion)",
+                layout: "auto",
+                vertex: { module, entryPoint: "vsPart" },
+                fragment: {
+                  module,
+                  entryPoint: "fsPartMotion",
+                  targets: [{ format: "rgba16float", blend: premulBlend }, { format: "rgba16float" }],
+                },
+                primitive: { topology: "triangle-list", cullMode: "none" },
+                depthStencil: { format: "depth24plus", depthWriteEnabled: false, depthCompare: "less" },
+              }),
+              d.createRenderPipelineAsync({
+                label: "edmunds avian flocks",
+                layout: "auto",
+                vertex: { module, entryPoint: "vsBird" },
+                fragment: { module, entryPoint: "fsBird", targets: [{ format: "rgba16float", blend: premulBlend }] },
+                primitive: { topology: "triangle-list", cullMode: "none" },
+                depthStencil: { format: "depth24plus", depthWriteEnabled: true, depthCompare: "less" },
+              }),
+              d.createRenderPipelineAsync({
+                label: "edmunds avian flocks (motion)",
+                layout: "auto",
+                vertex: { module, entryPoint: "vsBird" },
+                fragment: {
+                  module,
+                  entryPoint: "fsBirdMotion",
+                  targets: [{ format: "rgba16float", blend: premulBlend }, { format: "rgba16float" }],
+                },
+                primitive: { topology: "triangle-list", cullMode: "none" },
+                depthStencil: { format: "depth24plus", depthWriteEnabled: true, depthCompare: "less" },
+              }),
+              d.createRenderPipelineAsync({
+                label: "edmunds forest sun shadow",
+                layout: "auto",
+                vertex: { module, entryPoint: "vsSun", buffers: treeBuffers },
+                fragment: { module, entryPoint: "fsSun", targets: [] },
+                primitive: { topology: "triangle-list", cullMode: "none" },
+                depthStencil: {
+                  format: "depth32float",
+                  depthWriteEnabled: true,
+                  depthCompare: "less",
+                  depthBias: 2,
+                  depthBiasSlopeScale: 2.0,
+                },
+              }),
+              d.createRenderPipelineAsync({
+                label: "edmunds mesh sun shadow",
+                layout: "auto",
+                vertex: {
+                  module,
+                  entryPoint: "vsMeshSun",
+                  buffers: [{ arrayStride: MESH_STRIDE, attributes: [{ shaderLocation: 0, offset: 0, format: "float32x3" }] }],
+                },
+                primitive: { topology: "triangle-list", cullMode: "none" },
+                depthStencil: {
+                  format: "depth32float",
+                  depthWriteEnabled: true,
+                  depthCompare: "less",
+                  depthBias: 2,
+                  depthBiasSlopeScale: 2.0,
+                },
+              }),
+              d.createRenderPipelineAsync({
+                label: "edmunds ground shadows",
+                layout: "auto",
+                vertex: { module, entryPoint: "vsGroundSh" },
+                fragment: { module, entryPoint: "fsGroundSh", targets: [{ format: "rgba16float", blend: premulBlend }] },
+                primitive: { topology: "triangle-list", cullMode: "none" },
+              }),
+            ],
+          );
           const errors = (await module.getCompilationInfo()).messages.filter((m) => m.type === "error");
           if (errors.length)
             throw new Error(`edmunds-forest.wgsl: ${errors.map((m) => `${m.lineNum}:${m.linePos} ${m.message}`).join("; ")}`);
@@ -941,7 +971,9 @@ export class EdmundsForestRenderer {
             pipe,
             farPipe,
             partPipe,
+            partMotionPipe,
             birdPipe,
+            birdMotionPipe,
             sunPipe,
             meshSunPipe,
             groundShPipe,
@@ -1085,6 +1117,13 @@ export class EdmundsForestRenderer {
             ],
           }),
         ),
+        partMotionGroup: this.device.createBindGroup({
+          layout: g.partMotionPipe.getBindGroupLayout(0),
+          entries: [
+            { binding: 0, resource: { buffer: g.uniform, offset: 0, size: U_BYTES } },
+            { binding: 1, resource: { buffer: sceneDepth } },
+          ],
+        }),
         birdGroups: [0, 1].map((sIdx) =>
           this.device.createBindGroup({
             layout: g.birdPipe.getBindGroupLayout(0),
@@ -1094,6 +1133,13 @@ export class EdmundsForestRenderer {
             ],
           }),
         ),
+        birdMotionGroup: this.device.createBindGroup({
+          layout: g.birdMotionPipe.getBindGroupLayout(0),
+          entries: [
+            { binding: 0, resource: { buffer: g.uniform, offset: 0, size: U_BYTES } },
+            { binding: 1, resource: { buffer: sceneDepth } },
+          ],
+        }),
       };
     }
     if (!this.shBind || this.shBind.terTex !== terTex) {
@@ -1340,8 +1386,16 @@ export class EdmundsForestRenderer {
     if (shown) drawGround(shown, 1, "edmunds ground shadows (shown)");
   }
 
-  /** Passes 3 & 4: AAA volumetric 3D K2 trees (0 -> 580 m) + horizon-to-horizon forest billboards (430 m -> 18 km). */
-  encodeTrees(enc: GPUCommandEncoder, hdr: GPUTexture, sceneDepth: GPUBuffer, v: EdmundsForestView, shown?: GPUTexture) {
+  /** Passes 3 & 4: AAA volumetric 3D K2 trees (0 -> 580 m) + horizon-to-horizon forest billboards (430 m -> 18 km),
+   *  followed by Pass 5 & 6 (dynamic birds + particles, writing temporal-history rejection into `motion` when live). */
+  encodeTrees(
+    enc: GPUCommandEncoder,
+    hdr: GPUTexture,
+    sceneDepth: GPUBuffer,
+    v: EdmundsForestView,
+    shown?: GPUTexture,
+    motion?: GPUTexture | null,
+  ) {
     const g = this.gpu;
     if (!this.ready || !g) return;
     if (!this.patch) this.ensurePatch(v.camBodyM, v.mR);
@@ -1387,6 +1441,7 @@ export class EdmundsForestRenderer {
         this.device.queue.writeBuffer(g.farUniform, slot * 256, fu);
       }
 
+      const useMotion = slot === 0 && !!motion && motion.width === W && motion.height === H;
       const rp = enc.beginRenderPass({
         label,
         colorAttachments: [{ view: target.createView({ baseMipLevel: 0, mipLevelCount: 1 }), loadOp: "load", storeOp: "store" }],
@@ -1394,7 +1449,7 @@ export class EdmundsForestRenderer {
           view: this.depthTex[slot]!.createView(),
           depthClearValue: 1,
           depthLoadOp: "clear",
-          depthStoreOp: "discard",
+          depthStoreOp: useMotion ? "store" : "discard",
         },
       });
       if (p && p.total > 0) {
@@ -1423,15 +1478,40 @@ export class EdmundsForestRenderer {
         rp.setIndexBuffer(g.farIbuf, "uint16");
         rp.drawIndexed(18, fp.count, 0, 0, 0);
       }
-      // Pass 6: 1 032 black silhouette GPU birds (900 in 3 murmuration nuées, 24 thermal raptors, 60 coastal skimmers, 48 V-migrators)
-      rp.setPipeline(g.birdPipe);
-      rp.setBindGroup(0, this.bind!.birdGroups[slot]!);
-      rp.draw(6, 1032, 0, 0);
-      // Pass 5: 900 GPU volumetric atmospheric particles (golden pollen, bioluminescent spores, volcanic embers, desert dust)
-      rp.setPipeline(g.partPipe);
-      rp.setBindGroup(0, this.bind!.partGroups[slot]!);
-      rp.draw(6, 900, 0, 0);
+      if (!useMotion) {
+        // Pass 6: 1 032 black silhouette GPU birds (900 in 3 murmuration nuées, 24 thermal raptors, 60 coastal skimmers, 48 V-migrators)
+        rp.setPipeline(g.birdPipe);
+        rp.setBindGroup(0, this.bind!.birdGroups[slot]!);
+        rp.draw(6, 1032, 0, 0);
+        // Pass 5: 900 GPU volumetric atmospheric particles (golden pollen, bioluminescent spores, volcanic embers, desert dust)
+        rp.setPipeline(g.partPipe);
+        rp.setBindGroup(0, this.bind!.partGroups[slot]!);
+        rp.draw(6, 900, 0, 0);
+      }
       rp.end();
+      if (useMotion && motion) {
+        // Separate lightweight pass for moving birds & particles: writes temporal-history rejection (z=2, w=1) into `motion`
+        // while keeping the preserved tree depth buffer so flocks/particles still occlude cleanly behind trunks & hills!
+        const dp = enc.beginRenderPass({
+          label: `${label} (dynamic birds & particles)`,
+          colorAttachments: [
+            { view: target.createView({ baseMipLevel: 0, mipLevelCount: 1 }), loadOp: "load", storeOp: "store" },
+            { view: motion.createView(), loadOp: "load", storeOp: "store" },
+          ],
+          depthStencilAttachment: {
+            view: this.depthTex[slot]!.createView(),
+            depthLoadOp: "load",
+            depthStoreOp: "discard",
+          },
+        });
+        dp.setPipeline(g.birdMotionPipe);
+        dp.setBindGroup(0, this.bind!.birdMotionGroup);
+        dp.draw(6, 1032, 0, 0);
+        dp.setPipeline(g.partMotionPipe);
+        dp.setBindGroup(0, this.bind!.partMotionGroup);
+        dp.draw(6, 900, 0, 0);
+        dp.end();
+      }
     };
 
     drawTarget(hdr, 0, 1, "edmunds 3d forest");

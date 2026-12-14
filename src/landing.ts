@@ -68,6 +68,8 @@ export interface PlanetFrame {
   aUnit: number;
   /** the scene's clock [s] (Miller's giant waves: its ground moves) */
   tSec: number;
+  /** orthonormal 3×3 matrix mapping local frame axes (x out from primary, y along orbit, z north) to ZAMO (r̂, θ̂, φ̂) at C */
+  l2z: [Vec3, Vec3, Vec3];
 }
 
 export interface LocalState {
@@ -124,6 +126,17 @@ export function planetFrame(id: string, t: number, a: number, massSolar: number)
   // to proper coordinates and time: s_p = T s, T = diag(S, uᵗ S); ds_p/dτ = uᵗ T A T⁻¹ s_p
   const Td = [S[0], S[1], S[2], ut * S[0], ut * S[1], ut * S[2]];
   const Ap = A.map((row, i) => row.map((v, j) => (ut * Td[i]! * v) / Td[j]!));
+  // Local axes (ex away from primary, ey along orbit around primary, ez north) → ZAMO (er, et, ep) at planet centre C.
+  // For Miller/Mann (parent = gargantua) ex = er, ey = ep, ez = -et; for Edmunds (parent = k2) ex points away from K2!
+  const ex: Vec3 = rOrb > 0 ? [rel[0] / rOrb, rel[1] / rOrb, 0] : [1, 0, 0];
+  const ey: Vec3 = [-ex[1], ex[0], 0];
+  const ez: Vec3 = [0, 0, 1];
+  const fc = sphericalFrame(C);
+  const l2z: [Vec3, Vec3, Vec3] = [
+    [dot(fc.er, ex), dot(fc.er, ey), dot(fc.er, ez)],
+    [dot(fc.et, ex), dot(fc.et, ey), dot(fc.et, ez)],
+    [dot(fc.ep, ex), dot(fc.ep, ey), dot(fc.ep, ez)],
+  ];
   return {
     id,
     R: b.radius,
@@ -142,6 +155,7 @@ export function planetFrame(id: string, t: number, a: number, massSolar: number)
     mPerM: 1476.625 * massSolar,
     aUnit: accelUnit({ massSolar }),
     tSec: t * 4.925490947e-6 * massSolar,
+    l2z,
   };
 }
 
@@ -207,9 +221,21 @@ export function betaToCoord(X: Vec3, b: Vec3, a: number): Vec3 {
   return [0, 1, 2].map((i) => c[0] * f.er[i]! + c[1] * f.et[i]! + c[2] * f.ep[i]!) as Vec3;
 }
 
-/** Local axes (x out, y along, z north) of a vector given along the ZAMO axes (r̂, θ̂, φ̂), and back. */
-export const zamoToLocal = (v: Vec3): Vec3 => [v[0], v[2], -v[1]];
-export const localToZamo = (v: Vec3): Vec3 => [v[0], -v[2], v[1]];
+/** Local axes (x out from primary, y along orbit, z north) of a vector given along the ZAMO axes (r̂, θ̂, φ̂), and back. */
+export const zamoToLocal = (v: Vec3, F?: Pick<PlanetFrame, "l2z">): Vec3 => {
+  if (!F) return [v[0], v[2], -v[1]];
+  const m = F.l2z;
+  return [
+    m[0][0] * v[0] + m[1][0] * v[1] + m[2][0] * v[2],
+    m[0][1] * v[0] + m[1][1] * v[1] + m[2][1] * v[2],
+    m[0][2] * v[0] + m[1][2] * v[1] + m[2][2] * v[2],
+  ];
+};
+export const localToZamo = (v: Vec3, F?: Pick<PlanetFrame, "l2z">): Vec3 => {
+  if (!F) return [v[0], -v[2], v[1]];
+  const m = F.l2z;
+  return [dot(m[0], v), dot(m[1], v), dot(m[2], v)];
+};
 
 /** Radius of the ground under a local position (the relief of terrain.ts) [M]. */
 export function groundR(F: PlanetFrame, xi: Vec3): number {

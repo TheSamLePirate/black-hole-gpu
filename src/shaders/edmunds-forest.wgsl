@@ -649,8 +649,12 @@ fn vsPart(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> P
   return o;
 }
 
-@fragment
-fn fsPart(in: PartOut) -> @location(0) vec4f {
+struct DynOut {
+  @location(0) col: vec4f,
+  @location(1) motion: vec4f,
+};
+
+fn evalPart(in: PartOut) -> vec4f {
   let r2 = dot(in.uv, in.uv);
   if (r2 > 1.0) { discard; }
   let dist = length(in.camP);
@@ -663,6 +667,19 @@ fn fsPart(in: PartOut) -> @location(0) vec4f {
   if (sd > 0.0 && sd < dist * 0.995) { discard; }
   let soft = exp(-r2 * 3.8) * in.alpha;
   return vec4f(in.col * u.img.w * soft, soft);
+}
+
+@fragment
+fn fsPart(in: PartOut) -> @location(0) vec4f {
+  return evalPart(in);
+}
+
+// Same particle shader + temporal-history rejection (z = 2, w = 1 in craft motion buffer) so moving particles stay crisp under TAAU
+@fragment
+fn fsPartMotion(in: PartOut) -> DynOut {
+  let c = evalPart(in);
+  if (c.a < 0.04) { discard; }
+  return DynOut(c, vec4f(0.0, 0.0, 2.0, 1.0));
 }
 
 // ---- Pass 6: GPU Silhouette Avian Flocks (900 Murmuration Nuées + Soaring Raptors + Coastal Skimmers + V-Formations) ----
@@ -812,8 +829,7 @@ fn vsBird(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> B
   return o;
 }
 
-@fragment
-fn fsBird(in: BirdOut) -> @location(0) vec4f {
+fn evalBird(in: BirdOut) -> vec4f {
   let dist = length(in.camP);
   let iw = u32(u.img.x);
   let ih = u32(u.img.y);
@@ -828,4 +844,15 @@ fn fsBird(in: BirdOut) -> @location(0) vec4f {
   let col = applyK2Aerial(vec3f(0.014, 0.015, 0.018) * sunC, dist, in.camP, 40.0, sunC);
   let fade = smoothstep(880.0, 620.0, dist);
   return vec4f(col * u.img.w * fade, fade);
+}
+
+@fragment
+fn fsBird(in: BirdOut) -> @location(0) vec4f {
+  return evalBird(in);
+}
+
+// Same bird silhouette shader + temporal-history rejection (z = 2, w = 1) so flying flocks & murmurations stay 100% crisp under temporal reprojection/TAAU
+@fragment
+fn fsBirdMotion(in: BirdOut) -> DynOut {
+  return DynOut(evalBird(in), vec4f(0.0, 0.0, 2.0, 1.0));
 }

@@ -9544,13 +9544,13 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       if (s && i === r0 && t === this.live) this.craftMotionOn = false;
       // the occlusion depth the raster passes below test against (Z-P1: fresh, not the stale pixels' own)
       if (s && i === r0) this.encodeSceneDepth(enc, t);
-      // Edmunds AAA world passes (volumetric clouds/geysers, geological wonders/wildlife, 3D forests, Brand's Camp)
-      // drawn BEFORE the astronaut/grass & ship & temporal upsampling so foreground character/grass/ship ALWAYS
-      // occlude distant trees, props & clouds cleanly and TAAU upscales the entire scene in one single pass!
-      if (s && i === r0) this.encodeEdmundsWorld(enc, t, s);
       // (the live image's motion target, asked by the first mesh drawn into the scene — made, or cleared, once)
       let motion: GPUTexture | null = null;
       const motionNow = () => (motion ??= this.sceneMotion(enc, t));
+      // Edmunds AAA world passes (volumetric clouds/geysers, geological wonders/wildlife, 3D forests, Brand's Camp)
+      // drawn BEFORE the astronaut/grass & ship & temporal upsampling so foreground character/grass/ship ALWAYS
+      // occlude distant trees, props & clouds cleanly and TAAU upscales the entire scene in one single pass!
+      if (s && i === r0) this.encodeEdmundsWorld(enc, t, s, t === this.live ? motionNow : null);
       // (the astronaut and the living ground — grass, stones, low cover — and the astronaut's shadow on the ground, into the
       // live image before the history (24 Nov 2026): drawn after it, as they were, the temporal upsampling's image — the one
       // shown whenever the live image is rendered under the canvas — never had them: a ghost of the frame before's, leaked
@@ -10546,7 +10546,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
   }
 
   /** Draws Edmunds' Lots 4-8 procedural 3D world: K2 forests, geological wonders/POIs, Brand's Camp 3D, and volumetric 3D weather clouds. */
-  private encodeEdmundsWorld(enc: GPUCommandEncoder, t: Target, s: Settings) {
+  private encodeEdmundsWorld(enc: GPUCommandEncoder, t: Target, s: Settings, motionNow: (() => GPUTexture) | null = null) {
     this.camp.rect = [0, 0, 0, 0];
     const now = this.frameMs();
     const near = this.lastNear,
@@ -10704,7 +10704,12 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     }
 
     // 5) Lot 6: AAA volumetric 3D K2 forests (0 -> 580 m) + horizon-to-horizon billboards (430 m -> 18 km)
-    if (fView) this.edmundsForest.encodeTrees(enc, t.hdr, t.sceneDepth, fView, shown);
+    //    + dynamic GPU birds & atmospheric particles (writing temporal-history rejection into `motion` when live)
+    if (fView) {
+      const mot = motionNow ? motionNow() : null;
+      if (mot) this.craftMotionOn = true;
+      this.edmundsForest.encodeTrees(enc, t.hdr, t.sceneDepth, fView, shown, mot);
+    }
 
     // 6) Lot 4: Brand's Camp 3D outpost at (-4° S, 123° E)
     if (distKm < CAMP_DRAW_KM && this.camp.ready) {

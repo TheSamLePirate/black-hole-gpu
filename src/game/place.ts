@@ -421,8 +421,8 @@ export function theirFlightPose(p: OrbitPlacement, t: number, spin: number, mass
   const cart = (q: Vec3): Vec3 => [0, 1, 2].map((i) => q[0] * f.er[i]! + q[1] * f.et[i]! + q[2] * f.ep[i]!) as Vec3;
   // (the attitude as the local flight reads it: its axes on the ZAMO's by localToZamo — the nose on the
   // motion through the air, the top away from the world's centre)
-  const fwd = cart(localToZamo(unit(w)));
-  const up = cart(localToZamo(ru));
+  const fwd = cart(localToZamo(unit(w), F));
+  const up = cart(localToZamo(ru, F));
   return {
     frame: "hole",
     X: g.X,
