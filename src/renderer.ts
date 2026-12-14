@@ -985,6 +985,8 @@ export class Renderer {
   private edmundsWx: { wx: Float32Array; rain: number; wind: number; drift: Vec3; altKm: number } | null = null;
   readonly characterRenderer: CharacterRenderer;
   character: PlanetCharacter | null = null;
+  /** Exact body-fixed camera position [m] on Gargantua's worlds (on foot, landed/low ship, or free/tripod rig) — eliminates 2 026 M float64 ground jitter. */
+  camBody: { body: string; qM: Vec3 } | null = null;
   private stationLoading: Promise<void> | null = null;
   /** the disk's reference luminance (log10 Y) of the last frame's parameters: the stars' scale */
   private walkStamp = -1;
@@ -3937,7 +3939,7 @@ export class Renderer {
                 ? solarState(bodies[k]!.id, time).vel
                 : bodyVelocity(s, bodies[k]!.id as unknown as Body, time),
             dRdL,
-            { time, spin: s.spin, massSolar: s.massSolar, camBody: this.character?.cameraBodyPos() ?? undefined },
+            { time, spin: s.spin, massSolar: s.massSolar, camBody: this.camBody ?? this.character?.cameraBodyPos() ?? undefined },
           )
         : null;
     if (near) bodies[near.index]!.where = 3;

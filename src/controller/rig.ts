@@ -66,6 +66,7 @@ declare module "../controls" {
     surfaceDistance: typeof surfaceDistance;
     nearestBody: typeof nearestBody;
     followFF: typeof followFF;
+    cameraBodyPos: typeof cameraBodyPos;
   }
 }
 
@@ -673,6 +674,26 @@ function followFF(this: CameraController, cam: ReturnType<typeof cameraFrame>, b
   return l > thr ? lin(ff, thr / l, ff, 0) : ff;
 }
 
+/**
+ * Exact body-fixed camera position [m] on Gargantua's solid worlds (Miller, Mann, Edmunds) —
+ * avoids float64 2 026 M global-coordinate roundtrip cancellation (cm-level ground vibration!)
+ * across ALL modes: on-foot character, landed/low-altitude vessel (`this.local`), and free/tripod camera (`rig.fixed`).
+ */
+function cameraBodyPos(this: CameraController): { body: string; qM: Vec3 } | null {
+  if (this.character.active) return this.character.cameraBodyPos();
+  const vc = this.viewController();
+  if (vc.piloting && vc.local) {
+    const { F, L } = vc.local;
+    return { body: F.id, qM: [L.xi[0] * F.mPerM, L.xi[1] * F.mPerM, L.xi[2] * F.mPerM] };
+  }
+  if (!vc.piloting && vc.rig.fixed && vc.rig.ref && ["miller", "mann", "edmunds"].includes(vc.rig.ref)) {
+    const mPerM = 1476.625 * vc.s.massSolar;
+    const q = vc.rig.fixed;
+    return { body: vc.rig.ref, qM: [q[0] * mPerM, q[1] * mPerM, q[2] * mPerM] };
+  }
+  return null;
+}
+
 /** Puts these methods on the controller's prototype (controls.ts, once). */
 export function installRig(C: { prototype: CameraController }) {
   Object.assign(C.prototype, {
@@ -690,5 +711,6 @@ export function installRig(C: { prototype: CameraController }) {
     surfaceDistance,
     nearestBody,
     followFF,
+    cameraBodyPos,
   });
 }
