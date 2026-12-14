@@ -18554,3 +18554,18 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
   - [src/landing.ts](src/landing.ts), [src/game/place.ts](src/game/place.ts), [src/controller/motion.ts](src/controller/motion.ts), [src/controller/piloting.ts](src/controller/piloting.ts) : ajout de `groundNormal(F, xi)` (normale terrain ±4 m) pour aligner les 3 roues (principales + roue avant) sur la pente à la pose, au toucher de roues et au roulage.
 - **Preuves mesurées** :
   - E2E WebGPU M1 Max (`bun run e2e edmunds-ranger`, `20261214-161307-MacBook-Pro-de-olivier`) : **4/4 PASS, 0 erreur GPU** ; Alpine Cordillera (`-66, 160`, 5 478 m, pente 18,8°) : `brAbove = 7,2 m` (maille 0,5 m), 3 roues collées au sol enneigé ; roulage cabré plein manche : `maxPitch = 15,000001°`, `hdgDiff = 0,000003°`, `vHor = 6,64 m/s`.
+
+
+### 2026-12-14 16:49 UTC — Edmunds : fluidité montée 0 → 20 km & croisière rapide en caméra libre + nuages par défaut en météo « Réelle » (`feat/edmunds-flora-aaa`)
+
+- **Contribution à la destination** : suppression des gels CPU (252 ms) lors des déplacements rapides / montées en caméra libre sur Edmunds et visibilité immédiate des nuages volumétriques 3D en mode `real`.
+- **Réalisé** (branche `feat/edmunds-flora-aaa`) :
+  - [src/edmunds-forest.ts](src/edmunds-forest.ts), [src/edmunds-props.ts](src/edmunds-props.ts) & [src/renderer.ts](src/renderer.ts) :
+    - Coupure propre par altitude vraie (`aglM`) : au-delà de **120 m AGL**, coupure des 900 particules atmosphériques (« lucioles GPU », invisibles > 45 m) ; au-delà de **950 m AGL**, coupure du patch 3D proche (5 000 arbres), de la shadow map 2048², des oiseaux et du buffer `motion` ; au-delà de **3 000 m AGL**, coupure des props géologiques proches.
+    - Distance de reconstruction mesurée en **projection horizontale au sol** (`unitV(camBodyM)`) au lieu de la distance 3D : une montée verticale de 0 à 20 km ne reconstruit plus les arbres ni les props.
+    - Optimisation de `placeEdmundsFarTrees()` (`FAR_CELL_M 32 → 72`, `HORIZ_CELL_M 160 → 360`, `foot = 80 / 350 m`, `FAR_REBUILD_MOVE_M 750 → 3 200 m`) : coût CPU ramené de ~230 ms à **70 ms** (9 454 impostors jusqu'à 18 km).
+    - En météo `"real"`, Edmunds bascule sur `"cloudy"` (cumulus 3D épars à 1 200 m) au lieu de `"fair"` (0 % de nuages).
+  - [tests/e2e/edmunds-perf-clouds.e2e.test.ts](tests/e2e/edmunds-perf-clouds.e2e.test.ts) : test E2E nuages (`cloudy`/`storm`) + montée continue surface → 20 km + croisière rapide 2 km.
+- **Preuves mesurées** (M1 Max WebGPU, `20261214-164824-MacBook-Pro-de-olivier`) :
+  - Montée 288 m → 20 999 m : **12,2 ms moy (~82 fps)**, max **91,8 ms** (`0–1 km` 13,0 ms, `1–5 km` 9,9 ms, `5–12 km` 14,6 ms, `12–20 km` 11,7 ms), `cloudDrawsDelta = 44`, 0 erreur GPU.
+  - Croisière rapide à 2 km (4 851 m parcourus) : **12,1 ms moy (~82 fps)**, max **85,8 ms** (contre **252,5 ms** avant), `shDelta = 0`, 0 erreur GPU.

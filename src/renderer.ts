@@ -5706,7 +5706,7 @@ export class Renderer {
     const up: Vec3 = [cb[0] / r, cb[1] / r, cb[2] / r];
     const lat = (Math.asin(Math.max(-1, Math.min(1, up[2]))) * 180) / Math.PI;
     const lon = (Math.atan2(up[1], up[0]) * 180) / Math.PI;
-    const effSettings = s.weather === "real" ? { ...s, weather: "fair" as const } : s;
+    const effSettings = s.weather === "real" ? { ...s, weather: "cloudy" as const } : s;
     const w = weatherHere(effSettings, { body: "earth", lat, lon }, daysOf(time), this.weatherReal, frameNow() / 1000);
     const ground = edmundsSample(up, mR, 8).h;
     const g = weatherGpu(w, ground, altKm, ground);
@@ -10643,8 +10643,11 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     this.camp.distance(distKm, now);
     if (distKm < CAMP_PREPARE_KM && !this.camp.ready && !this.camp.preparing) void this.camp.prepare();
 
+    const upB: Vec3 = [cb[0] / r, cb[1] / r, cb[2] / r];
+    const aglM = Math.max(0, r - mR - edmundsSample(upB, mR, 8).h);
+    const propsNear = aglM < 3000 && altKm < EDMUNDS_PROPS_DRAW_KM && this.edmundsProps.ready;
     const casters = [];
-    if (altKm < EDMUNDS_PROPS_DRAW_KM && this.edmundsProps.ready) {
+    if (propsNear && aglM <= 950) {
       const pm = this.edmundsProps.shadowMesh(cb, mR);
       if (pm) casters.push(pm);
     }
@@ -10681,6 +10684,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
             mPerM,
             terrainShadow,
             casters,
+            aglM,
           }
         : null;
 
@@ -10688,7 +10692,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     if (fView) this.edmundsForest.encodeShadows(enc, t.hdr, t.sceneDepth, fView, shown);
 
     // 4) Lots 7 & 8: Sculpted stone arches, spires, geothermal pools, basalt columns, crystals, Wolf's site, stations, rovers & wildlife
-    if (altKm < EDMUNDS_PROPS_DRAW_KM && this.edmundsProps.ready) {
+    if (propsNear) {
       const pView: EdmundsPropsView = {
         camBodyM: cb,
         mR,
@@ -10706,9 +10710,9 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     }
 
     // 5) Lot 6: AAA volumetric 3D K2 forests (0 -> 580 m) + horizon-to-horizon billboards (430 m -> 18 km)
-    //    + dynamic GPU birds & atmospheric particles (writing temporal-history rejection into `motion` when live)
+    //    + dynamic GPU birds & atmospheric particles (writing temporal-history rejection into `motion` only when drawn)
     if (fView) {
-      const mot = motionNow ? motionNow() : null;
+      const mot = motionNow && aglM <= 950 ? motionNow() : null;
       if (mot) this.craftMotionOn = true;
       this.edmundsForest.encodeTrees(enc, t.hdr, t.sceneDepth, fView, shown, mot);
     }

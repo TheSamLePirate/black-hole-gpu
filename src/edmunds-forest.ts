@@ -25,18 +25,18 @@ export const EDMUNDS_FOREST_DRAW_KM = 12;
 /** Max instanced 3D flora + boulders per rebuilt near patch around the camera (dense multi-story AAA forests + understory). */
 export const EDMUNDS_FOREST_CAP = 7600;
 /** Max instanced far + horizon canopy impostors stretching from 430 m all the way to 18 km! */
-export const EDMUNDS_FAR_FOREST_CAP = 22000;
+export const EDMUNDS_FAR_FOREST_CAP = 12000;
 const PATCH_HALF_M = 580;
 const HERO_LOD_M = 135;
 const UNDER_HALF_M = 145;
 const UNDER_CELL_M = 6.5;
 const CELL_M = 11;
-const REBUILD_MOVE_M = 140;
+const REBUILD_MOVE_M = 210;
 const FAR_PATCH_HALF_M = 3600;
-const FAR_CELL_M = 32;
+const FAR_CELL_M = 72;
 const HORIZ_PATCH_HALF_M = 18000;
-const HORIZ_CELL_M = 160;
-const FAR_REBUILD_MOVE_M = 750;
+const HORIZ_CELL_M = 360;
+const FAR_REBUILD_MOVE_M = 3200;
 const MODELS = EDMUNDS_FLORA_COUNT; // 24 curated botanical species
 const BUCKETS = MODELS * 2; // 48 buckets: speciesId * 2 + lod (0 = hero < 135 m, 1 = mid 135..580 m)
 const OBJ_SHADOW_SIZE = 2048;
@@ -86,6 +86,8 @@ export interface EdmundsForestView {
   terrainShadow?: EdmundsTerrainShadow;
   /** Static 3D meshes (Brand's Camp, stone arches, basalt, Wolf's Lander, stations, rovers) rendered into the unified shadow map. */
   casters?: readonly EdmundsShadowCaster[];
+  /** True camera altitude above local Edmunds terrain [m] (gates near trees, shadows, birds & particles at high altitude). */
+  aglM?: number;
 }
 
 export interface TreePlacement {
@@ -417,7 +419,7 @@ export function placeEdmundsFarTrees(camBodyM: Vec3, mR: number): FarTreePlaceme
       if (Math.hypot(q[0] - BRANDS_CAMP_Q[0], q[1] - BRANDS_CAMP_Q[1], q[2] - BRANDS_CAMP_Q[2]) < 2.3e-5) continue;
       if (Math.hypot(q[0] - WOLF_SITE_Q[0], q[1] - WOLF_SITE_Q[1], q[2] - WOLF_SITE_Q[2]) < 9.2e-6) continue;
 
-      const s = edmundsSample(q, mR, 2);
+      const s = edmundsSample(q, mR, 80);
       if (s.depth > 0 || s.h < 2.2) continue;
       const m = s.macro;
       if (m.polar > 0.38 || m.volc > 0.36 || m.erg > 0.45) continue;
@@ -502,7 +504,7 @@ export function placeEdmundsFarTrees(camBodyM: Vec3, mR: number): FarTreePlaceme
       const pl = Math.hypot(px, py, pz) || 1;
       const q: Vec3 = [px / pl, py / pl, pz / pl];
 
-      const s = edmundsSample(q, mR, 1);
+      const s = edmundsSample(q, mR, 350);
       if (s.depth > 0 || s.h < 2.2) continue;
       const m = s.macro;
       if (m.polar > 0.38 || m.volc > 0.36 || m.erg > 0.45) continue;
@@ -1025,12 +1027,13 @@ export class EdmundsForestRenderer {
   }
 
   private ensurePatch(camBodyM: Vec3, mR: number) {
-    if (
-      this.patch &&
-      this.patchCam &&
-      Math.hypot(camBodyM[0] - this.patchCam[0], camBodyM[1] - this.patchCam[1], camBodyM[2] - this.patchCam[2]) < REBUILD_MOVE_M
-    ) {
-      return;
+    // Compare horizontal ground-projected distance so climbing vertically never rebuilds ground trees!
+    const uNow = unitV(camBodyM);
+    if (this.patch && this.patchCam) {
+      const uPrev = unitV(this.patchCam);
+      if (Math.hypot(uNow[0] - uPrev[0], uNow[1] - uPrev[1], uNow[2] - uPrev[2]) * mR < REBUILD_MOVE_M) {
+        return;
+      }
     }
     const p = placeEdmundsTrees(camBodyM, mR);
     this.patch = p;
@@ -1051,13 +1054,13 @@ export class EdmundsForestRenderer {
   }
 
   private ensureFarPatch(camBodyM: Vec3, mR: number) {
-    if (
-      this.farPatch &&
-      this.farPatchCam &&
-      Math.hypot(camBodyM[0] - this.farPatchCam[0], camBodyM[1] - this.farPatchCam[1], camBodyM[2] - this.farPatchCam[2]) <
-        FAR_REBUILD_MOVE_M
-    ) {
-      return;
+    // Compare horizontal ground-projected distance so climbing 0 -> 20 km triggers 0 wasted far-forest rebuilds!
+    const uNow = unitV(camBodyM);
+    if (this.farPatch && this.farPatchCam) {
+      const uPrev = unitV(this.farPatchCam);
+      if (Math.hypot(uNow[0] - uPrev[0], uNow[1] - uPrev[1], uNow[2] - uPrev[2]) * mR < FAR_REBUILD_MOVE_M) {
+        return;
+      }
     }
     const fp = placeEdmundsFarTrees(camBodyM, mR);
     this.farPatch = fp;
@@ -1270,8 +1273,12 @@ export class EdmundsForestRenderer {
     const g = this.gpu;
     this.objShadowReady = false;
     if (!this.ready || !g) return;
-    this.ensurePatch(v.camBodyM, v.mR);
+    const agl = v.aglM ?? 0;
+    // At high altitude (> 950 m AGL), near 3D trees (580 m radius) and the 2048² tree shadow map are out of range:
+    // skip CPU near-patch rebuilds and shadow-map bakes so fast free-camera / ship flight stays silky smooth!
     this.ensureFarPatch(v.camBodyM, v.mR);
+    if (agl > 950) return;
+    this.ensurePatch(v.camBodyM, v.mR);
     const p = this.patch;
     if (!p) return;
 
@@ -1398,9 +1405,13 @@ export class EdmundsForestRenderer {
   ) {
     const g = this.gpu;
     if (!this.ready || !g) return;
-    if (!this.patch) this.ensurePatch(v.camBodyM, v.mR);
+    const agl = v.aglM ?? 0;
+    const drawNear = agl <= 950;
+    const drawBirds = agl <= 950;
+    const drawParts = agl <= 120;
+    if (drawNear && !this.patch) this.ensurePatch(v.camBodyM, v.mR);
     if (!this.farPatch) this.ensureFarPatch(v.camBodyM, v.mR);
-    const p = this.patch;
+    const p = drawNear ? this.patch : null;
     const fp = this.farPatch;
     if ((!p || p.total === 0) && (!fp || fp.count === 0)) return;
 
@@ -1441,7 +1452,8 @@ export class EdmundsForestRenderer {
         this.device.queue.writeBuffer(g.farUniform, slot * 256, fu);
       }
 
-      const useMotion = slot === 0 && !!motion && motion.width === W && motion.height === H;
+      const hasDyn = drawBirds || drawParts;
+      const useMotion = hasDyn && slot === 0 && !!motion && motion.width === W && motion.height === H;
       const rp = enc.beginRenderPass({
         label,
         colorAttachments: [{ view: target.createView({ baseMipLevel: 0, mipLevelCount: 1 }), loadOp: "load", storeOp: "store" }],
@@ -1478,15 +1490,19 @@ export class EdmundsForestRenderer {
         rp.setIndexBuffer(g.farIbuf, "uint16");
         rp.drawIndexed(18, fp.count, 0, 0, 0);
       }
-      if (!useMotion) {
-        // Pass 6: 1 032 black silhouette GPU birds (900 in 3 murmuration nuées, 24 thermal raptors, 60 coastal skimmers, 48 V-migrators)
-        rp.setPipeline(g.birdPipe);
-        rp.setBindGroup(0, this.bind!.birdGroups[slot]!);
-        rp.draw(6, 1032, 0, 0);
-        // Pass 5: 900 GPU volumetric atmospheric particles (golden pollen, bioluminescent spores, volcanic embers, desert dust)
-        rp.setPipeline(g.partPipe);
-        rp.setBindGroup(0, this.bind!.partGroups[slot]!);
-        rp.draw(6, 900, 0, 0);
+      if (hasDyn && !useMotion) {
+        if (drawBirds) {
+          // Pass 6: 1 032 black silhouette GPU birds (900 in 3 murmuration nuées, 24 thermal raptors, 60 coastal skimmers, 48 V-migrators)
+          rp.setPipeline(g.birdPipe);
+          rp.setBindGroup(0, this.bind!.birdGroups[slot]!);
+          rp.draw(6, 1032, 0, 0);
+        }
+        if (drawParts) {
+          // Pass 5: 900 GPU volumetric atmospheric particles (golden pollen, bioluminescent spores, volcanic embers, desert dust)
+          rp.setPipeline(g.partPipe);
+          rp.setBindGroup(0, this.bind!.partGroups[slot]!);
+          rp.draw(6, 900, 0, 0);
+        }
       }
       rp.end();
       if (useMotion && motion) {
@@ -1504,12 +1520,16 @@ export class EdmundsForestRenderer {
             depthStoreOp: "discard",
           },
         });
-        dp.setPipeline(g.birdMotionPipe);
-        dp.setBindGroup(0, this.bind!.birdMotionGroup);
-        dp.draw(6, 1032, 0, 0);
-        dp.setPipeline(g.partMotionPipe);
-        dp.setBindGroup(0, this.bind!.partMotionGroup);
-        dp.draw(6, 900, 0, 0);
+        if (drawBirds) {
+          dp.setPipeline(g.birdMotionPipe);
+          dp.setBindGroup(0, this.bind!.birdMotionGroup);
+          dp.draw(6, 1032, 0, 0);
+        }
+        if (drawParts) {
+          dp.setPipeline(g.partMotionPipe);
+          dp.setBindGroup(0, this.bind!.partMotionGroup);
+          dp.draw(6, 900, 0, 0);
+        }
         dp.end();
       }
     };
