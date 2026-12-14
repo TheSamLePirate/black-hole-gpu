@@ -24,7 +24,7 @@ test.skipIf(!E2E)(
         for (const on of [true, false]) {
           await app.js(`(() => { __bh.renderer.bodyRasterOn = ${on}; __bh.game.preset(${JSON.stringify(scene)});
             Object.assign(__bh.settings, { animate: false, damage: false, showFps: true });
-            __bh.camera.character.start(${JSON.stringify(body)}, 10, 0); for (let i = 0; i < 30; i++) __bh.step(1 / 60); __bh.touch(); return 1; })()`);
+            __bh.camera.character.start(${JSON.stringify(body)}, ${body === "edmunds" ? -54 : 10}, ${body === "edmunds" ? 174 : 0}); for (let i = 0; i < 30; i++) __bh.step(1 / 60); __bh.touch(); return 1; })()`);
           await app.js(`(async () => { const r = __bh.renderer, t0 = performance.now();
             for (let i = 0; i < 4; i++) { __bh.touch(); await new Promise((q) => requestAnimationFrame(q)); }
             while ((!r.kernelsSettled || r.compilesPending > 0) && performance.now() - t0 < 600000) { __bh.touch(); await new Promise((q) => requestAnimationFrame(q)); }

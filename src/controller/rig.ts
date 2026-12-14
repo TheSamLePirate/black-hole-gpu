@@ -20,7 +20,7 @@ import {
   onOurSide,
   ourTarget,
 } from "../targeting";
-import { planetFrame, toGlobal, toLocal, zamoBeta } from "../landing";
+import { groundR, planetFrame, toGlobal, toLocal, zamoBeta } from "../landing";
 import { toU } from "../pilot";
 import { mouth, sphericalFrame } from "../wormhole";
 import { ourState, repToHomeVec } from "../system/our-side";
@@ -273,11 +273,17 @@ function rigStep(this: CameraController, dt: number, move: number[], fast: boole
       bottom = -0.01 * ref.R * mR;
     return Math.max(hb >= top ? hb - top : Math.min(top - hb, hb - bottom), 3e3) / mR;
   };
+  const gargSolid = !w.ours && ["miller", "mann", "edmunds"].includes(ref.id);
   const above = gas
     ? giantAbove()
-    : Math.hypot(...(R.fixed ?? (mode === "follow" || mode === "free" ? R.off : rel))) -
-      ref.R -
-      this.reliefUnder(this.rigBody(ref.id, w.ours, tNow)!, w, tNow) / mR;
+    : gargSolid && R.fixed
+      ? (() => {
+          const Fn = planetFrame(ref.id as "miller" | "mann" | "edmunds", tNow, s.spin, s.massSolar);
+          return Math.hypot(...R.fixed) - groundR(Fn, R.fixed);
+        })()
+      : Math.hypot(...(R.fixed ?? (mode === "follow" || mode === "free" ? R.off : rel))) -
+        ref.R -
+        this.reliefUnder(this.rigBody(ref.id, w.ours, tNow)!, w, tNow) / mR;
   const h = Math.max(softHeight([Math.max(above, 1 / mR), this.nearShip, ...others]), (Number.isFinite(this.nearShip) ? 2 : 1) / mR);
   // (the keys held: the boost — a tripod's 1.4 m/s at a tap, hundreds of m/s held a while)
   // (near a solid world of ours: no more than the height over its ground as drawn and flown — the gear's —: the
@@ -292,11 +298,33 @@ function rigStep(this: CameraController, dt: number, move: number[], fast: boole
   if (!move.some((x) => x !== 0) && Math.hypot(...R.vel) < 1e-3 * h) R.vel = [0, 0, 0]; // (glided to a stop: a thousandth of the height per second)
   const step = lin(R.vel, dt, w.fwd, R.dolly * h);
   R.dolly = 0;
+  const clampGargFixed = (q: Vec3, time: number): Vec3 => {
+    const F = planetFrame(ref!.id as "miller" | "mann" | "edmunds", time, s.spin, s.massSolar);
+    const d = Math.hypot(q[0], q[1], q[2]) || F.R;
+    const minR = groundR(F, q) + 1.5 / F.mPerM;
+    if (d < minR) {
+      const k = minR / d;
+      return [q[0] * k, q[1] * k, q[2] * k];
+    }
+    return q;
+  };
   const floor = (X: Vec3) => {
+    // Gargantua's solid planets (Miller, Mann, Edmunds) move up to 6 655 km/s (111 km/frame): always evaluate
+    // floor directly in planetFrame(t) so stale ref.C(tNow) NEVER lets the camera go underground or pushes it up!
+    if (gargSolid) {
+      const F = planetFrame(ref!.id as "miller" | "mann" | "edmunds", t, s.spin, s.massSolar);
+      const xi = toLocal(F, X, F.V).xi;
+      const d = Math.hypot(xi[0], xi[1], xi[2]) || F.R;
+      const minR = groundR(F, xi) + 1.5 / F.mPerM;
+      if (d >= minR) return X;
+      const k = minR / d;
+      return toGlobal(F, { xi: [xi[0] * k, xi[1] * k, xi[2] * k], w: [0, 0, 0], landed: true }).X;
+    }
     // (not below the surface: a metre above its ground — the figure, its relief where known —, its sphere else)
     const r = sub3(X, ref!.C);
     const l = Math.hypot(...r);
-    const g = w.ours && solidBody(ref!.id) && l < ref!.R * 1.01 ? groundAboveSphere(ref!.id, toBodyFixed(ref!.id, X, t)) : 0;
+    let g = 0;
+    if (l < ref!.R * 1.01 && w.ours && solidBody(ref!.id)) g = groundAboveSphere(ref!.id, toBodyFixed(ref!.id, X, t));
     // (a giant of ours: no ground — its clouds' decks under its 1 bar level: the floor a hundredth of its radius under its
     // ellipsoid, ~700 km — PLAN-PLANETES-AAA P11 D2)
     if (w.ours && solarBody(ref!.id)?.surface === "gas") {
@@ -318,9 +346,13 @@ function rigStep(this: CameraController, dt: number, move: number[], fast: boole
   if (R.fixed && (mode === "tripod" || mode === "free")) {
     // (above the ground once its relief is known — the Earth's comes with its maps: set down before,
     // the tripod stood on the sea-level sphere, inside the mountains)
-    const P = this.rigUnfix(ref.id, w.ours, R.fixed, t);
-    const F = P && floor(P.X);
-    if (P && F !== P.X) R.fixed = this.rigFix(ref.id, w.ours, F!, t) ?? R.fixed;
+    if (gargSolid) {
+      R.fixed = clampGargFixed(R.fixed, t);
+    } else {
+      const P = this.rigUnfix(ref.id, w.ours, R.fixed, t);
+      const F = P && floor(P.X);
+      if (P && F !== P.X) R.fixed = this.rigFix(ref.id, w.ours, F!, t) ?? R.fixed;
+    }
     // (a tripod: held at its height over the ground — 1.7 m, or where the up and down keys took it —, as the
     // ground under it comes with its maps or as it walks over a hill or into a valley: set down before the
     // relief was known, it stood hundreds of metres over it, its keys as fast as that height)
@@ -407,9 +439,21 @@ function rigStep(this: CameraController, dt: number, move: number[], fast: boole
     this.rigPlace(w.ours, X, fwd, unitV(sub3(upRef, lin(fwd, dot3(upRef, fwd), fwd, 0))), ref.V);
   } else if (mode === "tripod" || (mode === "free" && R.fixed)) {
     if (Math.hypot(...step) > 0 && R.fixed) {
-      // (moved: from where the tripod stands now on the body)
-      const P0 = this.rigUnfix(ref.id, w.ours, R.fixed, t);
-      R.fixed = this.rigFix(ref.id, w.ours, floor(lin(P0?.X ?? w.X, 1, step, 1)), t);
+      if (gargSolid) {
+        // Move directly in body-fixed frame F (zero 2 026 M roundtrip cancellation, exact 1.5 m terrain floor!)
+        const F = planetFrame(ref.id as "miller" | "mann" | "edmunds", t, s.spin, s.massSolar);
+        const cx = F.C[0] - F.H[0],
+          cy = F.C[1] - F.H[1];
+        const ws = Math.hypot(cx, cy) || 1;
+        const dx = F.S[0] * ((step[0] * cx + step[1] * cy) / ws);
+        const dy = F.S[1] * ((-step[0] * cy + step[1] * cx) / ws);
+        const dz = F.S[2] * step[2];
+        R.fixed = clampGargFixed([R.fixed[0] + dx, R.fixed[1] + dy, R.fixed[2] + dz], t);
+      } else {
+        // (moved: from where the tripod stands now on the body)
+        const P0 = this.rigUnfix(ref.id, w.ours, R.fixed, t);
+        R.fixed = this.rigFix(ref.id, w.ours, floor(lin(P0?.X ?? w.X, 1, step, 1)), t);
+      }
     }
     const P = R.fixed ? this.rigUnfix(ref.id, w.ours, R.fixed, t) : null;
     const X = P?.X ?? floor(lin(ref.C, 1, R.off, 1));
@@ -507,10 +551,14 @@ function rigStep(this: CameraController, dt: number, move: number[], fast: boole
   return true;
 }
 
-/** The ground's height above a world's sphere under the camera [m] (known: our solid worlds' — the Earth's ellipsoid below it, its relief). */
+/** The ground's height above a world's sphere under the camera [m] (known: our solid worlds' and Gargantua's solid planets'). */
 function reliefUnder(this: CameraController, ref: { id: Body; C: Vec3; R: number }, w: { ours: boolean; X: Vec3 }, t: number) {
-  if (!w.ours || !solidBody(ref.id) || Math.hypot(...sub3(w.X, ref.C)) > 1.01 * ref.R) return 0;
-  return groundAboveSphere(ref.id, toBodyFixed(ref.id, w.X, t));
+  if (Math.hypot(...sub3(w.X, ref.C)) > 1.01 * ref.R) return 0;
+  if (w.ours) return solidBody(ref.id) ? groundAboveSphere(ref.id, toBodyFixed(ref.id, w.X, t)) : 0;
+  if (!["miller", "mann", "edmunds"].includes(ref.id)) return 0;
+  const F = planetFrame(ref.id, t, this.s.spin, this.s.massSolar);
+  const xi = toLocal(F, w.X, F.V).xi;
+  return (groundR(F, xi) - F.R) * F.mPerM;
 }
 
 /** A place on a body's own (turning) axes: ours — its body-fixed axes [M]; Gargantua's planets — their frame's ξ. */

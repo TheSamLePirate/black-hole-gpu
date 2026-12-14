@@ -39,7 +39,7 @@ const airless = (surf: number) => surf >= 4 && regolith(surf - 4) && surf - 4 !=
 export function reliefMax(surf: number): number {
   if (surf === 0) return 1300;
   if (surf === 1) return 4600;
-  if (surf === 2) return 1800;
+  if (surf === 2) return 6000;
   // (and Mars's craters: trace.wgsl cratered; Titan's dunes and hills: titanRelief)
   if (surf === 23) return 1100;
   // (Venus: its measured heights alone — Magellan's —, a margin for the raster's cells)
@@ -135,8 +135,7 @@ fn node(ij: vec2f, level: u32) -> Node {
   let surf = u32(u.east.w);
   var h = relief(surf, n.q, u.level[level].w, u.origin.w, P.time.x * P.near5.w);
   // (an airless world's boulders and cobbles — trace.wgsl airlessRocks —: the node on the sphere from the fine ground's anchor,
-  // exact — the camera from the anchor, the reference from the camera, the node from the reference —, the craters' ejecta
-  // just read by relief)
+  // exact — the camera from the anchor, the reference from the camera, the node from the reference)
   if (airless(surf) && P.fine0.w > 0.5 && P.fine0.w < 1.5 && (liteSkip() & 512u) == 0u) {
     let xs = P.fine1.xyz + u.origin.xyz + n.d * u.origin.w;
     h += airlessRocks(xs, n.q, u.level[level].w, CRATER_EJECTA, rockDensity(surf - 4u), 2u).x;

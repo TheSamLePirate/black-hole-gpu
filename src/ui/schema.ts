@@ -5824,14 +5824,49 @@ export const PRESET_INFO: Record<string, { title?: string; description: string; 
   },
   "Edmunds: the desert world": {
     title: "Edmunds' planet",
-    description: "The third world, round the orange K2 star: a desert of ochre, rust and grey rock under an Earth-like air.",
+    description:
+      "The third world, round the golden K2 star: turquoise inland seas, red mesas, deep canyons, olive-amber oases, volcanic calderas and polar caps under drifting clouds.",
     icon: "◔",
     group: "gargantua",
   },
   "Edmunds: the plains": {
     title: "Edmunds' plains",
-    description: "2 km over its plains, the warm light of its star, the haze towards the horizon.",
+    description: "2 km over its canyons, turquoise lakes and golden desert ergs under warm K2 light.",
     icon: "▭",
+    group: "gargantua",
+  },
+  "Edmunds: Brand's camp": {
+    title: "Brand's camp",
+    description:
+      "Free camera over humanity's outpost on Edmunds' canyon-rim terrace: pressurized domes, solar arrays, landing pad and Wolf Edmunds' cairn.",
+    icon: "⌂",
+    group: "gargantua",
+  },
+  "Edmunds: Wolf's landing site": {
+    title: "Wolf Edmunds' landing site",
+    description: "Free camera over Wolf Edmunds' original sand-buried Lander hull and blinking distress transponder in a red canyon.",
+    icon: "⚑",
+    group: "gargantua",
+  },
+  "Edmunds: the canyon oasis": {
+    title: "Edmunds' canyon oasis",
+    description:
+      "Free camera over a stratified desert canyon: 3D K2 olive-gold forest, natural stone arch, soaring gliders, volumetric clouds and turquoise river.",
+    icon: "⛰",
+    group: "gargantua",
+  },
+  "Edmunds: the obsidian caldera": {
+    title: "Edmunds' obsidian caldera",
+    description:
+      "Free camera inside a dark volcanic basalt caldera with sulfurous turquoise hot springs, rising geyser plumes and science station.",
+    icon: "🌋",
+    group: "gargantua",
+  },
+  "Edmunds: the turquoise coast": {
+    title: "Edmunds' turquoise coast",
+    description:
+      "Free camera skimming a sunlit golden sand beach, coastal palms, volumetric clouds and animated FFT waves of an inland lagoon.",
+    icon: "≈",
     group: "gargantua",
   },
   "Miller: Gargantua over the sea": {
