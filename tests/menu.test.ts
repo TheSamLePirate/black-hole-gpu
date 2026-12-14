@@ -101,7 +101,13 @@ beforeAll(() => {
     },
   });
 });
-afterAll(() => Object.assign(globalThis, saved));
+afterAll(() => {
+  const g = globalThis as Record<string, unknown>;
+  for (const [k, v] of Object.entries(saved)) {
+    if (v === undefined) delete g[k];
+    else g[k] = v;
+  }
+});
 
 const pad = (o: Partial<PadState> = {}): PadState => ({
   move: [0, 0, 0, 0],

@@ -32,7 +32,6 @@ export default {
     "Ombres des nuages dans l’air. À 100 %, la transmission est physique. Au-delà, les zones d’ombre sont accentuées.",
   "Applies to Custom weather. Heights are above local ground. Zero coverage removes a layer.":
     "En mode Sur mesure. Hauteurs au-dessus du sol. Une couverture nulle retire la couche.",
-  Fair: "Clair",
   Cloudy: "Nuageux",
   Overcast: "Couvert",
   Fog: "Brouillard",
@@ -41,7 +40,13 @@ export default {
   "Strong wind": "Vent fort",
   Dust: "Poussière",
   Random: "Aléatoire",
-  Real: "Réelle",
+  hPa: "hPa",
+  Cumulus: "Cumulus",
+  Cumulonimbus: "Cumulonimbus",
+  Cirrus: "Cirrus",
+  Mammatus: "Mammatus",
+  Stratocumulus: "Stratocumulus",
+  Performance: "Performance",
 
   "Terrain raster pilot": "Terrain par triangles (pilote)",
   "Raster depth": "Profondeur du terrain pilote",

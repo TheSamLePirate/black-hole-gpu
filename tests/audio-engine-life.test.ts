@@ -7,7 +7,9 @@ import { afterAll, expect, test } from "bun:test";
 // (the engine's module makes its engine on import: a page's document stood in for)
 // (and taken back after: the other files of a suite see no page — docs/E2E.md, test-state leaks)
 const G = globalThis as unknown as Record<string, unknown>;
-const stood = ["document", "addEventListener", "sampleRate", "AudioWorkletProcessor", "registerProcessor"].filter((k) => !(k in G));
+const stood = ["document", "addEventListener", "sampleRate", "AudioWorkletProcessor", "registerProcessor"].filter(
+  (k) => G[k] === undefined,
+);
 G.document ??= { hidden: false, addEventListener: () => {} };
 G.addEventListener ??= () => {};
 // (the worklet's scope: its processors kept by name as the module registers them, once)

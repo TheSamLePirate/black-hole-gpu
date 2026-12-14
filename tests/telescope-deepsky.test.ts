@@ -966,9 +966,13 @@ describe("Unified N-layer Observatory stack (TelescopeController + GPU stack syn
       api.clearImportedLayers();
       expect(api.layers().filter((l) => l.kind === "import").length).toBe(0);
     } finally {
-      (globalThis as unknown as { document: unknown }).document = prevDoc;
-      (globalThis as unknown as { window: unknown }).window = prevWin;
-      (globalThis as unknown as { localStorage: unknown }).localStorage = prevLs;
+      const g = globalThis as unknown as Record<string, unknown>;
+      if (prevDoc === undefined) delete g.document;
+      else g.document = prevDoc;
+      if (prevWin === undefined) delete g.window;
+      else g.window = prevWin;
+      if (prevLs === undefined) delete g.localStorage;
+      else g.localStorage = prevLs;
     }
   });
 });

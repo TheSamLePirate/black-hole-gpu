@@ -235,8 +235,12 @@ test("the AP and A/THR lamps and the next event's body: optional, read when sent
   setLang("en");
   expect(eventName(now.next!)).toBe("Impact · Moon");
   setLang("fr");
-  const old = readInstruments({ v: 1, t: 1, metrics: {}, auto: { mode: "plane" }, next: { kind: "exit", name: "Earth", in: 9 } })!;
-  expect(old.auto?.ap).toBeUndefined();
-  expect(eventName(old.next!)).toBe("Sortie de sphère · Earth");
-  expect(eventName({ kind: "mouth", name: "Wormhole", body: "wormhole" })).toBe("Bouche du trou de ver");
+  try {
+    const old = readInstruments({ v: 1, t: 1, metrics: {}, auto: { mode: "plane" }, next: { kind: "exit", name: "Earth", in: 9 } })!;
+    expect(old.auto?.ap).toBeUndefined();
+    expect(eventName(old.next!)).toBe("Sortie de sphère · Earth");
+    expect(eventName({ kind: "mouth", name: "Wormhole", body: "wormhole" })).toBe("Bouche du trou de ver");
+  } finally {
+    setLang("en");
+  }
 });

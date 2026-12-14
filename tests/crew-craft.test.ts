@@ -107,7 +107,11 @@ test("Gargantua's side: a Kerr orbit's state in words", async () => {
   expect(kerrState(1.02, "").text).toBe("UNBOUND");
   expect(kerrState(0.9, "horizon").text).toBe("PLUNGING");
   setLang("fr");
-  expect(kerrState(0.95, "").text).toBe("ORBITE LIÉE");
+  try {
+    expect(kerrState(0.95, "").text).toBe("ORBITE LIÉE");
+  } finally {
+    setLang("en");
+  }
 });
 
 test("the time gone by on the Earth: since the flight's start, its proper time's restart and a date set forward aside", async () => {

@@ -16,7 +16,11 @@ test("every code its words, in French and in English; an unknown code none", () 
     expect(new Set(said).size).toBe(codes.length);
   }
   setLang("fr");
-  expect(serverError("unknown-room")).toBe("Cette salle n’existe plus.");
-  expect(serverError("no-such-code")).toBeNull();
-  expect(serverError("toString")).toBeNull();
+  try {
+    expect(serverError("unknown-room")).toBe("Cette salle n’existe plus.");
+    expect(serverError("no-such-code")).toBeNull();
+    expect(serverError("toString")).toBeNull();
+  } finally {
+    setLang("en");
+  }
 });

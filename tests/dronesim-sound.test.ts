@@ -15,7 +15,7 @@ import { flight, resetFlights } from "./helpers/flight";
 afterEach(() => resetFlights());
 // (the engine's module makes its engine on import: a page's document stood in for, taken back after — as audio-engine-life)
 const G = globalThis as unknown as Record<string, unknown>;
-const stood = ["document", "addEventListener"].filter((k) => !(k in G));
+const stood = ["document", "addEventListener"].filter((k) => G[k] === undefined);
 afterAll(() => {
   setGroundRelief("earth", null);
   for (const k of stood) delete G[k];
