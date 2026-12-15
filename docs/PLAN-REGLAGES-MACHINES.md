@@ -481,6 +481,8 @@ Elles s'ajoutent au §6 ; Q1 (contenu ou précision) devient décisive pour D6.
 | Q21 | A2 | Le temps de ce Mac : les mesures du M1 Max demandent la machine calme, et la session de vérification formelle y travaille. Quels créneaux ? |
 | Q22 | A3 | Le réseau de référence d'un joueur qui découvre un lieu (20 Mbit/s comme E0b ?) |
 | Q23 | A2 | Le premier jeu d'environnements de la matrice (dix proposés en A2) est-il le bon ? |
+| Q24 | A4, B6 | L'orbite au raster demande d'abord un globe raster qui couvre le disque visible (la pièce actuelle fait ±314 km), puis les aurores et le canal des éclairs dans ses noyaux ([ANALYSE-ORBITE-TRACEE](ANALYSE-ORBITE-TRACEE-2026-12-15.md)). Proposition : garder l'orbite tracée, faire tout de suite l'hystérésis à 100 km et les deux appels manquants, et ne rouvrir B6 qu'avec un prototype de globe mesuré |
+| Q25 | A5, D | `lightScenery` (palier ≤ 1, d'office) retire du contenu : la ville lointaine jusqu'à 8 km au lieu de 20. D6 ne l'autorise pas d'office. Le garder d'office sur les petites machines (exception de Sam du 9 déc.), ou le proposer au joueur ? |
 
 ---
 
@@ -864,4 +866,153 @@ biaisée par les pages que le banc laissait vivantes ; **série équitable : 8 s
 | M1, M3 | non commencées (9 déc. 2026) ; M1 devient le chantier A (15 déc.) |
 | A0 | **fait le 15 déc. 2026** : le worktree fusionné dans `main` (10 conflits, contrôles statiques, `check:impact`), voir le journal |
 | A1 | **fait le 15 déc. 2026** : le registre des attentes (`src/load/register.ts`, `__bh.loads`) classe chaque image I/V/A/B et garde chaque travail avec ses dates ; témoins A/A, A (image retenue 2,5 s) et B (perte du GPU) passés en e2e `load-register` sur le M1 Max. Pas encore affiché dans Labo : C1 le montrera. Coût par image : < 20 µs en test unitaire, non mesuré en jeu |
-| A2–A5, B1–B6, C1–C6, D1–D4 | **écrits le 15 déc. 2026** (§0 quinquies, décisions D5–D15). Prochain lot : A2. E en pause (iPad exclu pour l'instant) |
+| A2 | **fait le 15 déc. 2026** : la matrice (`tests/e2e/probes/pipeline-matrix.e2e.test.ts`, `scripts/pipeline-matrix.ts`) écrite en annexe C de GRAPHICS-PIPELINE, kerr-mini et M1 Max ; témoins passés sur les deux (A/A à 1–10 %, passe `trace` coupée par 5 en blocs de 2). Le M1 Max n'était pas calme (pression thermique d'autres sessions) : une carte, pas un verdict. Les vols F-35 cabraient au premier passage : autopilote hauteur-cap-vitesse ajouté, assiette écrite dans chaque ligne. Vue du tableau de bord : pas encore |
+| A3 | **première partie faite le 15 déc. 2026** : `load-walk` (titre → Ranger → Gargantua, Terre, perte du GPU) à vrai froid et à chaud sur kerr-mini, à chaud sur le M1 Max ; frise à 1 Hz, classes observées. Restent : F-35 en vol bas et A320 en approche, réseau bridé (Q22) |
+| A4 | **fait le 15 déc. 2026** (lecture du code) : [ANALYSE-ORBITE-TRACEE](ANALYSE-ORBITE-TRACEE-2026-12-15.md), inventaire des fonctions de l'orbite tracée face au raster ; proposition Q24. Coût de présence du sol tracé dans les noyaux raster : non mesuré |
+| A5 | **fait le 15 déc. 2026** : `src/quality/knobs.ts` (126 réglages classés), annexe générée ci-dessous, `tests/knobs.test.ts` ; Q25 ouverte |
+| B1 | **première étape faite le 15 déc. 2026** : `composeKernelKey` (fonction pure, `src/system/kernel-key.ts`) recalcule la clé à chaque image à côté de `writeParams` ; 0 écart sur les parcours de A3 ; recensement des clés atteintes par génération (`renderer.keyCensus`). L'explorateur Bun des clés atteignables : à faire |
+| B2–B6, C1–C6, D1–D4 | **écrits le 15 déc. 2026** (§0 quinquies, décisions D5–D15). E en pause (iPad exclu pour l'instant) |
+
+## Annexe — les boutons (A5, RM0)
+
+Chaque réglage qui touche l'image ou son coût, avec sa classe : `src/quality/knobs.ts`. `tests/knobs.test.ts` fait échouer un
+réglage nouveau de la section Rendu, ou qui agit sur la scène, l'affichage ou la taille, tant qu'il n'est pas classé.
+La colonne « chargement » vient du graphe des chargements (LOAD-6). Le coût de chaque bouton viendra de la matrice (A2,
+annexe C de GRAPHICS-PIPELINE) quand sa passe y sera mesurée seule.
+
+<!-- knobs:begin (bun scripts/knobs.ts --write) -->
+
+_Généré par `bun scripts/knobs.ts --write` depuis `src/quality/knobs.ts`, `src/ui/schema.ts` et le graphe des chargements. Ne pas éditer à la main._
+
+126 réglages : 38 précision, 29 contenu, 17 rendu (goût), 35 monde, 7 outil. D6 : seule la précision cède d'office pour tenir le plancher ; un réglage de contenu réglé d'office par la machine est signalé (**à trancher**).
+
+| réglage | classe | ce qu'on perd en le baissant | d'office | interface (section · effet) | chargement |
+|---|---|---|---|---|---|
+| `pixelRatio` | précision | des pixels calculés par pixel d'écran | dynamicResolution, lightPixelCap | render · resize | — |
+| `denoise` | précision | le débruiteur : du bruit nettoyé, rien d'ôté | — | render · display | — |
+| `denoiseStrength` | précision | la force du débruiteur | — | render · display | — |
+| `realtimeSubsampling` | précision | des rayons par bloc de pixels en mouvement | auto : renderer.adaptBlock sur le budget d'image | render · — | — |
+| `dynamicResolution` | précision | le rapport de rendu gouverné par le temps d'image | allumé par défaut | render · none | — |
+| `temporalReprojection` | précision | l'historique réutilisé d'une image à l'autre | — | render · none | — |
+| `motionDetail` | précision | la netteté gardée en mouvement | — | render · — | — |
+| `realtimeBudget` | précision | le temps d'image visé par les gouverneurs | — | render · none | — |
+| `temporalBlend` | précision | la part d'historique gardée à chaque image | — | render · — | — |
+| `realtimeEps` | précision | le pas du traceur en mouvement | — | render · — | — |
+| `realtimeSteps` | précision | le plafond de pas du traceur en mouvement | — | render · — | — |
+| `targetSpp` | précision | les échantillons vers lesquels une image fixe converge | — | render · — | — |
+| `adaptiveIntegrator` | précision | le contrôle d'erreur de l'intégrateur | — | render · — | — |
+| `integratorTolerance` | précision | la tolérance de l'intégrateur | — | render · — | — |
+| `noiseThreshold` | précision | où l'échantillonnage adaptatif s'arrête | — | render · — | — |
+| `qualityEps` | précision | le pas du traceur sur une image fixe | — | render · — | — |
+| `qualitySteps` | précision | le plafond de pas du traceur sur une image fixe | — | render · — | — |
+| `farFieldLut` | précision | le champ lointain lu dans une table au lieu d'être tracé | — | render · none | — |
+| `lightPixelCap` | précision | le budget de pixels plafonne le rapport de rendu | palier ≤ 1 | render · resize | — |
+| `lightCraftMaps` | précision | les textures des avions un niveau plus grossières | palier ≤ 1 | render · scene | — |
+| `lightKernels` | précision | moins de noyaux compilés gardés en mémoire | palier ≤ 1 | render · none | — |
+| `lightStillTrace` | précision | une vue fixe près de la Terre non affinée par le traceur | palier ≤ 1 | render · none | — |
+| `lightSceneryStream` | précision | le décor préparé un peu à la fois | palier ≤ 1 | render · none | — |
+| `lightSceneryBuild` | précision | la scène construite à son propre tour | palier ≤ 1 | render · none | — |
+| `lightCellsFlow` | précision | les cellules de la ville préparées une à une | palier ≤ 1 | render · none | — |
+| `lightSceneryOnce` | précision | le décor complet construit une fois, le rapide en attendant | palier ≤ 1 | render · none | — |
+| `lightSky` | précision | la carte de la Voie lactée sans son niveau le plus fin | palier ≤ 1 | render · none | — |
+| `lightCraftShadow` | précision | les cartes d'ombre de l'appareil à moitié de taille | palier ≤ 1 | render · none | — |
+| `lightCockpitScreens` | précision | les écrans de l'A320 dessinés à 1024², montrés à 512² | palier ≤ 1 | render · none | — |
+| `lightEarthMaps` | précision | les cartes des lumières de nuit et du relief de la Terre à moitié de taille | palier ≤ 1 | render · none | — |
+| `lightSceneryWorker` | précision | le worker du décor arrêté entre deux scènes | palier ≤ 1 | render · none | — |
+| `orthoDelight` | précision | les ombres cuites des photographies levées | — | sky · scene | — |
+| `earthTerrainCache` | précision | le cache du sol (expérimental) | — | sky · scene | — |
+| `earthTerrainRasterUse` | précision | les indices du raster donnés au traceur (expérimental) | — | sky · scene | — |
+| `earthPipeline` | précision | la Terre proche dessinée par le raster ou le traceur (raster seul à la surface depuis le 15 déc. 2026) | — | sky · scene | — |
+| `earthRasterShading` | précision | la cadence d'ombrage du sol | auto : renderer.adaptRasterRate | sky · scene | — |
+| `earthRasterScale` | précision | l'échelle du raster en mouvement | — | sky · scene | — |
+| `cloudDetail` | précision | le détail des nuages de la météo | — | render · scene | — |
+| `dof` | contenu | un effet d'objectif dessiné ou non | — | camera · display | — |
+| `lensFlare` | contenu | un effet d'objectif dessiné ou non | — | camera · display | — |
+| `motionBlur` | contenu | un effet de mouvement dessiné ou non | — | render · none | — |
+| `lightScenery` | contenu | la ville lointaine dessinée jusqu'à 8 km au lieu de 20 ; lampes et voitures jusqu'à 4 km au lieu de 12 | **palier ≤ 1 — à trancher (D6)** | render · none | — |
+| `aurora` | contenu | les aurores dessinées ou non | — | sky · scene | — |
+| `iss` | contenu | la station spatiale dessinée ou non | — | sky · scene | — |
+| `jwst` | contenu | le télescope James Webb dessiné ou non | — | sky · scene | — |
+| `earthTerrain` | contenu | le vrai relief ou une Terre lisse | — | sky · scene | recharge |
+| `earthOrtho` | contenu | les photographies aériennes (France, Suisse) | — | sky · scene | recharge |
+| `earthIgnRelief` | contenu | le relief plus fin des relevés nationaux | — | sky · scene | recharge |
+| `earthIgnSilhouettes` | contenu | les silhouettes lointaines (France) | — | sky · scene | recharge |
+| `earthOverture` | contenu | les bâtiments hors de France | — | sky · scene | recharge |
+| `earthSurface` | contenu | l'imagerie satellite du sol | — | sky · scene | recharge |
+| `earthScenery` | contenu | le décor du monde : bâtiments, arbres, routes | — | sky · scene | recharge |
+| `earthGrass` | contenu | l'herbe à pied | — | sky · scene | — |
+| `earthDetail` | contenu | la portée du détail du sol | — | sky · scene | recharge |
+| `earthStreetLamps` | contenu | les lampadaires | — | sky · scene | recharge |
+| `earthLowCover` | contenu | la végétation basse vue d'avion (prototype) | — | sky · scene | — |
+| `earthGrassDensity` | contenu | le nombre de brins d'herbe | — | sky · scene | — |
+| `earthGrassReach` | contenu | la portée de l'herbe | — | sky · scene | — |
+| `earthGrassWind` | contenu | le balancement de l'herbe | — | sky · scene | — |
+| `earthSceneryShadows` | contenu | les ombres du décor | — | sky · scene | — |
+| `refraction` | contenu | la réfraction de l'air sur le Soleil et l'horizon | — | sky · scene | — |
+| `horizonMaps` | contenu | les ombres longues du relief | — | sky · scene | — |
+| `sunShafts` | contenu | les rayons crépusculaires | — | render · scene | — |
+| `cloudForm` | contenu | les formations nuageuses | — | render · scene | — |
+| `volumetricClouds` | contenu | les nuages en volume, ou plats | — | render · scene | — |
+| `glassBlur` | contenu | le verre dépoli des panneaux | — | render · none | — |
+| `pathInView` | contenu | la trajectoire future dessinée dans la vue | — | game · scene | — |
+| `dofAperture` | rendu (goût) | la force de la profondeur de champ | — | camera · display | — |
+| `dofFocus` | rendu (goût) | la distance de mise au point | — | camera · display | — |
+| `exposure` | rendu (goût) | l'exposition | — | render · display | — |
+| `autoExposure` | rendu (goût) | l'exposition suivie par la cellule | — | render · display | — |
+| `tonemap` | rendu (goût) | la courbe de tons | — | render · display | — |
+| `lookProfile` | rendu (goût) | le profil d'image | — | render · display | — |
+| `cameraLens` | rendu (goût) | la projection de l'objectif extérieur | — | render · display | — |
+| `hdr` | rendu (goût) | la sortie HDR de l'écran | — | render · display | — |
+| `hdrPeak` | rendu (goût) | le pic HDR | — | render · display | — |
+| `bloom` | rendu (goût) | le halo des lumières | — | render · display | — |
+| `sharpen` | rendu (goût) | l'accentuation finale | — | render · display | — |
+| `purkinje` | rendu (goût) | le glissement des couleurs la nuit | — | render · display | — |
+| `shipLight` | rendu (goût) | l'éclairage de l'appareil | — | game · display | — |
+| `shipAlbedo` | rendu (goût) | la clarté de la coque | — | game · display | — |
+| `shipMetal` | rendu (goût) | le métal de la coque | — | game · display | — |
+| `shipCoat` | rendu (goût) | le vernis de la coque | — | game · display | — |
+| `shipRough` | rendu (goût) | la rugosité de la coque | — | game · display | — |
+| `radioPeak` | monde | le niveau de blanc de l'image radio, une vue de physique | — | physics · display | — |
+| `beamUas` | monde | la taille du lobe radio, une vue de physique | — | physics · display | — |
+| `uasPerM` | monde | l'échelle angulaire, une vue de physique | — | physics · display | — |
+| `polView` | monde | la polarisation montrée, une vue de physique | — | physics · display | — |
+| `polTickSize` | monde | l'espacement des traits de polarisation | — | physics · display | — |
+| `earthClouds` | monde | la couverture nuageuse, un état du ciel | — | sky · scene | recharge |
+| `auroraLive` | monde | les aurores tirées de la vraie météo spatiale | — | sky · scene | — |
+| `weather` | monde | la météo locale | — | game · scene | recharge |
+| `wxSpeed` | monde | le vent | — | game · scene | — |
+| `wxFrom` | monde | la direction du vent | — | game · scene | — |
+| `wxGust` | monde | les rafales | — | game · scene | — |
+| `wxShear` | monde | le cisaillement du vent | — | game · scene | — |
+| `wxTurbulence` | monde | la turbulence | — | game · scene | — |
+| `wxVisibility` | monde | la visibilité | — | game · scene | — |
+| `wxFogTop` | monde | l'épaisseur du brouillard | — | game · scene | — |
+| `wxRain` | monde | les précipitations | — | game · scene | — |
+| `wxLightning` | monde | les éclairs | — | game · scene | — |
+| `wxDust` | monde | la poussière martienne | — | game · scene | — |
+| `wxTemperature` | monde | la température | — | game · scene | — |
+| `wxDew` | monde | le point de rosée | — | game · scene | — |
+| `wxPressure` | monde | la pression | — | game · scene | — |
+| `wx1Base` | monde | la base d'une couche nuageuse | — | game · scene | — |
+| `wx1Depth` | monde | l'épaisseur d'une couche nuageuse | — | game · scene | — |
+| `wx1Cover` | monde | la couverture d'une couche nuageuse | — | game · scene | — |
+| `wx1Density` | monde | la densité d'une couche nuageuse | — | game · scene | — |
+| `wx2Base` | monde | la base d'une couche nuageuse | — | game · scene | — |
+| `wx2Depth` | monde | l'épaisseur d'une couche nuageuse | — | game · scene | — |
+| `wx2Cover` | monde | la couverture d'une couche nuageuse | — | game · scene | — |
+| `wx2Density` | monde | la densité d'une couche nuageuse | — | game · scene | — |
+| `wx3Base` | monde | la base d'une couche nuageuse | — | game · scene | — |
+| `wx3Depth` | monde | l'épaisseur d'une couche nuageuse | — | game · scene | — |
+| `wx3Cover` | monde | la couverture d'une couche nuageuse | — | game · scene | — |
+| `wx3Density` | monde | la densité d'une couche nuageuse | — | game · scene | — |
+| `shipLookYaw` | monde | la visée du regard libre | — | game · scene | — |
+| `shipLookPitch` | monde | la visée du regard libre | — | game · scene | — |
+| `goproHud` | outil | l'incrustation GoPro | — | render · none | — |
+| `earthTerrainRasterView` | outil | la vue pilote du raster du terrain | — | sky · scene | — |
+| `earthTerrainRasterLevel` | outil | le niveau du pilote du raster | — | sky · scene | — |
+| `fpsCap` | outil | le plafond de cadence | — | render · none | — |
+| `showFps` | outil | la cadence affichée | — | render · none | — |
+| `showLoading` | outil | le chargement affiché | — | render · none | — |
+| `showNetwork` | outil | le réseau affiché | — | render · none | — |
+
+<!-- knobs:end -->
