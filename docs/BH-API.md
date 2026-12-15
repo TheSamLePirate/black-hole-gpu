@@ -1158,12 +1158,16 @@ while `earthTiles.pending > 0`, and `held image` while `holdImage` runs. The reg
 400 marks) and costs under 20 µs a frame (unit test).
 
 - `report()` → `{ now, worst, frames, counts: {I,V,A,B}, episodes: [{cls, start, end, works, why}], works: [{id, start, end, worst}], longestFrozenMs, longestHitchMs, marks }`.
-  `why` is `"veil/gpu"`, `"frozen"`, `"hitch"`, `"waiting-sky"` or `"stand-in"`. Times are in ms on `performance.now()`.
+  `why` is `"veil/gpu"`, `"frozen"`, `"hitch"`, `"stage-0"`, `"waiting-sky"` or `"stand-in"`. Times are in ms on `performance.now()`.
 - `reset()`: empties it (a test's start).
 - `running()` → `[{ id, ms }]`: the works under way now, and for how long.
 - `mark(name)`: notes a dated event (each occurrence is kept).
 - `holdImage(ms)`: does not dispatch the scene for `ms` (30 s at most), as if its kernel were missing. It is the register's positive
   witness (`renderer.holdSceneUntil`).
+- `missKernels(ms)` (15 Dec 2026, B2): for `ms` (30 s at most) the scene's realtime tracer kernels — and the waiting sky's — are taken
+  as missing, as on a cold cache: stage 0 draws (`renderer.missKernelsUntil`). The register then sees V `"stage-0"`, not A.
+- `stage0()` → `{ ready, failed, compileMs, now, on }`: stage 0 compiled (at the device's start), its compile [ms], drawing this frame,
+  switched on. `setStage0(on)`: off, a frame no kernel can draw keeps the last image again (the old path: A) — a lever of measure.
 
 ```js
 (__bh.loads.reset(), __bh.loads.holdImage(2500), true)
@@ -1171,7 +1175,7 @@ while `earthTiles.pending > 0`, and `held image` while `holdImage` runs. The reg
 __bh.loads.report().episodes.filter((e) => e.cls === "A")
 ```
 
-*Used in:* `tests/e2e/load-register.e2e.test.ts`.
+*Used in:* `tests/e2e/load-register.e2e.test.ts`, `tests/e2e/stage0.e2e.test.ts`.
 
 ### `__bh.renderer` → `Renderer` (class, several hundred members: `bun scripts/bh-api.ts` gives the live size)
 
@@ -1197,6 +1201,7 @@ The renderer (`src/renderer.ts`). The members the tests read. Many are TypeScrip
 | `skyPhotometryOff` / `skyPhysicalNow` / `skyAnchorEV` / `skyPaceOff` | boolean / boolean / number / boolean | (15 Dec 2026, `system/sky-photometry.ts`) the sky's photometry in our universe: the catalogue's stars and the Milky Way at one absolute scale — as the eye adapted to a dark night sees them at `skyAnchorEV` (the exposure the meter gives the night's floor, ~30.8 EV), 2^(EV − anchor) of that under any other exposure (none in daylight or a sunlit scene); the planets' points at the stars' point gain (~14) — on the raster's Earth drawn each at its own pixel with the catalogue's stars, their flux their lit disc's (a crescent Venus seen) —, the stars' veil off, the regolith's measured phase curve (the full Moon −12.7, the quarter −10.1), the earthshine on the Moon; away from the Earth's air, the meter opens to the night's exposure when nothing sunlit fills the image's brightest 0.05 % (`spaceRaiseNow` then reads it); the auto exposure opens up over ~2.5 s, closes down over ~1 s (at once past 6 EV, a new place at once). `skyPhysicalNow` true when the frame drew it; `skyPhotometryOff` a measure's lever: the sky kept on screen as before (and none of the above); `skyPaceOff` the old pace (`sky-photometry.e2e`) |
 | `issPointNow` / `issPointOff` | object \| null / boolean | (15 Dec 2026) the ISS drawn as a point among the catalogue's stars this frame — under half a pixel, the stars at their own pixels (the raster's Earth): `{ mag, ratio }` its magnitude as drawn (range, phase, its sunlit share, the point gain's fade) and its radius over the pixel's; null: its mesh, in the Earth's shadow, under the horizon, or nothing. `issPointOff` a measure's lever: the mesh at any size, no point |
 | `sceneFresh` / `holdSceneUntil` | boolean / number | (15 Dec 2026, A1) the last frame drew the scene anew — traced, rastered, the waiting sky, or a converged still — or showed the last image again (its kernel compiling); what `__bh.loads` reads for class A. `holdSceneUntil` [performance.now ms]: the scene not dispatched until then — `__bh.loads.holdImage`'s lever |
+| `stage0` / `stage0On` / `stage0Now` / `missKernelsUntil` | `Stage0 \| null` / boolean / boolean / number | (15 Dec 2026, B2, `system/stage0.ts`, `shaders/stage0.wgsl`) stage 0: the image when no tracer kernel of the scene can draw it (its own, the general, a covering one, the waiting sky) — the near body as a lit wireframe globe on its figure (WGS84's for the Earth), the air's blue near the ground, the hole's shadow and a ring, points for stars —, compiled at the device's start (≈ 1 s on this M1 Max, headless). `stage0On` false: the last image kept instead (the old path). `stage0Now`: this frame drawn by it. `missKernelsUntil` [performance.now ms]: `__bh.loads.missKernels`'s lever |
 | `keyInputs` / `keyMismatches` / `keyCensus` | object / number / `KeyCensus` | (15 Dec 2026, B1, `system/kernel-key.ts`) the tracer's kernel key as a pure function: `keyInputs` the named inputs of the last `writeParams` (features, bodies, near kind, runways, shadow, storm, aurora, terrain cache, raster hints, raster profile, surface, scenery, cost view, tune); `keyMismatches` counts the frames where `composeKernelKey(keyInputs)` differed from the renderer's key (0 expected: `load-walk` asserts it); `keyCensus.list()` → `[{ key, parts, inputs, first, last, frames }]` the live keys seen (256 at most), `keyCensus.clear()` |
 | `lastGpuMs` | number | the last frame's GPU time [ms] |
 | `liteSkip` | number | bit mask of raster-material parts cut for an A/B: 1 water, 2 scenery shadows, 4 relief shadow, 8 surfaces, 16 mesh normal, 32 cloud shadows, 64 trees, 128 imagery, 256 moons' ground, 512 airless rocks, 1024 shadeLite alone, 2048 giants' towers, 4096 Mars dust devils, 8192 bodies' relief shadow map, 16384 contact shadows, 32768 sky/bounce (Q2), 65536 imagery footprint, 524288 H3, 1048576 H5, 2097152 craft shadow, 4194304 valleys' sky, 16777216 ground occlusion, 67108864 specular (`renderer.ts` above `liteSkip`). **It reaches the kernels through a float** (`P.jet2.w`) with the switches `skyOpen`, `groundSpecular`, `shoreWash` off adding 2²², 2²⁶, 2²⁹: with `groundSpecular` off — the default — **the bits 1, 2 and 4 are lost** (float32's step 8 at 2²⁶), with `shoreWash` off the bits under 64 — a `liteSkip` 1 cuts no water then (found 12 Nov 2026, PROBLEMES-A-REGLER « points blancs ») |

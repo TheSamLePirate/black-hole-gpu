@@ -1,0 +1,24 @@
+{
+ "now": "I",
+ "worst": "V",
+ "frames": 248,
+ "counts": {
+  "I": 98,
+  "V": 150,
+  "A": 0,
+  "B": 0
+ },
+ "episodes": [
+  {
+   "cls": "V",
+   "start": 25322,
+   "end": 27805.3,
+   "works": [],
+   "why": "stage-0"
+  }
+ ],
+ "works": [],
+ "longestFrozenMs": 0,
+ "longestHitchMs": 17,
+ "marks": []
+}

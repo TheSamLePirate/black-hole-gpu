@@ -33,7 +33,8 @@ dater ([GRAPHICS-PIPELINE](docs/GRAPHICS-PIPELINE.md) §5.1).
 
 **Jouable partout (15 déc.)** — [PLAN-REGLAGES-MACHINES](docs/PLAN-REGLAGES-MACHINES.md) §0 quinquies : plancher de 30 images/s sur
 le M1 Max et de 24 sur le mini ; compilations prévues, sans image figée ; cockpit vivant et monde filaire pendant les attentes,
-simulation figée. Chantiers A (mesure) → B + C → D. A0 (fusion iPad) et A1 (registre des attentes, `__bh.loads`) faits ; prochain lot : A2, la matrice du pipeline.
+simulation figée. Chantiers A (mesure) → B + C → D. A0–A5 faits (registre des attentes, matrice mesurée sur les deux Macs, premier parcours à froid, orbite tracée inventoriée, boutons
+classés) ; B1 (clé en fonction pure) et B2 (étage 0 : plus d'image figée quand une clé manque, e2e `stage0`) faits ; prochain lot : B3.
 
 **Immeubles pendant une éclipse (15 déc.)** — En totalité, les murs de Burgos brillaient en orange : la lumière renvoyée par le sol
 prenait le plein Soleil. Corrigé dans le raster, le sol tracé et le décor tracé ; murs ÷ ciel 5,3 → 0,40, gardé par l'e2e
@@ -170,6 +171,28 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-15 18:10 UTC — B2 : l'étage 0, une image neuve quand les noyaux manquent (PLAN-REGLAGES-MACHINES, §7, §19)
+
+- **Contribution** : chantier B du [plan des réglages par machine](docs/PLAN-REGLAGES-MACHINES.md). Jusqu'ici, un traceur sans sa clé, sans la
+  générale et sans substitut gardait la dernière image : 20,3 s d'image figée (classe A) au passage de Gargantua à la Terre, à vrai froid sur
+  le mini (A3). Un étage 0 compilé au démarrage dessine désormais une image neuve dans ce cas.
+- **Changements** :
+  - `src/shaders/stage0.wgsl` et `src/system/stage0.ts` (nouveaux) : étoiles, ombre et anneau du trou noir, corps proche en filaire sur son
+    ellipsoïde (WGS84, aplatissements de Jupiter et Saturne vérifiés contre `trace.wgsl` par test), graticule de 30° à 0,001° qui s'étoffe
+    avec l'approche, ciel d'air au ras du sol. Il écrit les mêmes cibles que le traceur (`accum`, `moments`, `stamps`) avec l'exposition du
+    moment.
+  - `renderer.ts` : le cas « aucun pipeline » de `dispatchTrace` dessine l'étage 0 ; `missKernelsUntil` simule l'absence des noyaux.
+  - Registre (`register.ts`) : classe V « stage-0 ». `__bh.loads.missKernels`, `stage0`, `setStage0`.
+  - e2e `stage0` (contrat) ; graphe des chargements (P2), carte, BH-API, GRAPHICS-PIPELINE (C13b), E2E-CATALOGUE.
+- **Preuve** : mesuré sur le M1 Max, sans fenêtre, e2e `stage0`. Aucune image A sur 2,5 s de noyaux manquants en orbite, en F-35 à 600 m
+  et à Gargantua ; le témoin (étage 0 coupé) redonne 2,5 s de A. Compilation de l'étage 0 : 919 à 950 ms, en parallèle du démarrage.
+  Planche : [b2-etage0-2026-12-15.png](docs/progress/reglages-machines/b2-etage0-2026-12-15.png). Tests unitaires `stage0`,
+  `load-register` ; `check-wgsl` 102/102.
+- **Limites** : un seul noyau pour toutes les familles (pas de variante géante ni de raster terrestre dédiée). Le style du filaire n'est pas
+  définitif (C4, Q20). Coût de présence par image non mesuré. Le parcours A3 à vrai froid n'est pas encore rejoué : ce sera au gros e2e de
+  fin de B.
+- **Suite** : B3, la file d'anticipation unique.
 
 ### 2026-12-15 18:15 UTC — B1 (première étape) : la clé des noyaux en fonction pure (PLAN-REGLAGES-MACHINES, §7, §8)
 

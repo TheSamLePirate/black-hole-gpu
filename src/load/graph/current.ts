@@ -57,8 +57,8 @@ const WORKS: LoadWork[] = [
   {
     id: "P2",
     family: "pipeline",
-    label: "démarrage : post, display, masque du cockpit, warp, GTAO",
-    files: [R, ...sys("gtao", "warp-grid")],
+    label: "démarrage : post, display, masque du cockpit, warp, GTAO, étage 0 (B2)",
+    files: [R, ...sys("gtao", "warp-grid", "stage0")],
   },
   {
     id: "P4",

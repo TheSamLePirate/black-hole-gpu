@@ -12593,6 +12593,7 @@ async function main() {
           now,
           fresh: !!st && renderer.sceneFresh,
           waitingSky: renderer.skyWaiting,
+          stage0: renderer.stage0Now,
           standIns: done.standIns.length,
           simRuns: session.runs,
           inputsHeld: gameEntry.busy || session.gpuHeld,

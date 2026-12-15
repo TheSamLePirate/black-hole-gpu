@@ -1,0 +1,42 @@
+{
+ "now": "I",
+ "worst": "A",
+ "frames": 210,
+ "counts": {
+  "I": 120,
+  "V": 0,
+  "A": 90,
+  "B": 0
+ },
+ "episodes": [
+  {
+   "cls": "A",
+   "start": 29471.8,
+   "end": 31955,
+   "works": [
+    "scene-tracer"
+   ],
+   "why": "frozen"
+  }
+ ],
+ "works": [
+  {
+   "id": "scene-tracer",
+   "start": 29471.8,
+   "end": 31971.7,
+   "worst": "A"
+  }
+ ],
+ "longestFrozenMs": 2483,
+ "longestHitchMs": 17,
+ "marks": [
+  {
+   "name": "work+ scene-tracer",
+   "t": 29471.8
+  },
+  {
+   "name": "work- scene-tracer",
+   "t": 31971.7
+  }
+ ]
+}

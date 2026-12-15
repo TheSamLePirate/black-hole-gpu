@@ -114,3 +114,15 @@ test("cost: a frame with three works under 20 µs on average", () => {
   const us = ((performance.now() - t0) * 1000) / n;
   expect(us).toBeLessThan(20);
 });
+
+test("B2: frames drawn by stage 0 while a compile runs — class V « stage-0 », never A (the image is new each frame)", () => {
+  const r = new LoadRegister();
+  let t = run(r, 60, 16.7);
+  t = run(r, 180, 16.7, () => ({ stage0: true, works: ["main · rt"] }), t);
+  run(r, 60, 16.7, () => ({}), t);
+  const rep = r.report();
+  expect(rep.worst).toBe("V");
+  expect(rep.counts.A).toBe(0);
+  expect(rep.episodes.map((e) => e.why)).toEqual(["stage-0"]);
+  expect(rep.episodes[0]!.works).toContain("main · rt");
+});

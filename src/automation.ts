@@ -891,6 +891,21 @@ export function installBh(c: BhContext) {
         holdImage: (ms: number) => {
           renderer.holdSceneUntil = performance.now() + Math.max(0, Math.min(ms, 30_000));
         },
+        /** B2's witness: the scene's realtime tracer kernels taken as missing for `ms` — stage 0 draws (class V, "stage-0") */
+        missKernels: (ms: number) => {
+          renderer.missKernelsUntil = performance.now() + Math.max(0, Math.min(ms, 30_000));
+        },
+        /** B2 — stage 0: compiled, its compile [ms], drawing this frame, on (false: the last image kept, as before) */
+        stage0: () => ({
+          ready: !!renderer.stage0?.ready,
+          failed: !!renderer.stage0?.failed,
+          compileMs: Math.round(renderer.stage0?.compileMs ?? 0),
+          now: renderer.stage0Now,
+          on: renderer.stage0On,
+        }),
+        setStage0: (on: boolean) => {
+          renderer.stage0On = on;
+        },
       },
       hud: {
         boxes: () => {

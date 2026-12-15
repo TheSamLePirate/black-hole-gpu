@@ -871,7 +871,8 @@ biaisée par les pages que le banc laissait vivantes ; **série équitable : 8 s
 | A4 | **fait le 15 déc. 2026** (lecture du code) : [ANALYSE-ORBITE-TRACEE](ANALYSE-ORBITE-TRACEE-2026-12-15.md), inventaire des fonctions de l'orbite tracée face au raster ; proposition Q24. Coût de présence du sol tracé dans les noyaux raster : non mesuré |
 | A5 | **fait le 15 déc. 2026** : `src/quality/knobs.ts` (126 réglages classés), annexe générée ci-dessous, `tests/knobs.test.ts` ; Q25 ouverte |
 | B1 | **première étape faite le 15 déc. 2026** : `composeKernelKey` (fonction pure, `src/system/kernel-key.ts`) recalcule la clé à chaque image à côté de `writeParams` ; 0 écart sur les parcours de A3 ; recensement des clés atteintes par génération (`renderer.keyCensus`). L'explorateur Bun des clés atteignables : à faire |
-| B2–B6, C1–C6, D1–D4 | **écrits le 15 déc. 2026** (§0 quinquies, décisions D5–D15). E en pause (iPad exclu pour l'instant) |
+| B2 | **première étape faite le 15 déc. 2026** : un étage 0 unique (`src/shaders/stage0.wgsl`, `src/system/stage0.ts`), compilé au démarrage (≈ 0,94 s sur le M1 Max, parmi le reste du démarrage), dessine une image neuve quand le traceur n'a ni sa clé, ni la générale, ni un substitut : étoiles, ombre et anneau du trou noir, corps proche en filaire sur son ellipsoïde (WGS84 pour la Terre, aplatissement de Jupiter et Saturne), ciel d'air au ras du sol. Le registre classe ces images V « stage-0 ». e2e `stage0` (contrat) : 0 image A sur 2,5 s de noyaux manquants en orbite, en F-35 à 600 m et à Gargantua ; le témoin (étage 0 coupé) redonne 2,5 s de A. Restent : une variante par famille si la mesure le demande, le style définitif du filaire (C4, Q20), le coût de présence par image (non mesuré) |
+| B3–B6, C1–C6, D1–D4 | **écrits le 15 déc. 2026** (§0 quinquies, décisions D5–D15). E en pause (iPad exclu pour l'instant) |
 
 ## Annexe — les boutons (A5, RM0)
 

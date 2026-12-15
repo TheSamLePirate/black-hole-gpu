@@ -1,0 +1,105 @@
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { App, E2E, stopServer } from "./lib/app";
+
+// contract — stage 0 in the real page (PLAN-REGLAGES-MACHINES B2): when no tracer kernel of the scene can draw it — its own, the
+// general, a covering one, the waiting sky —, stage 0 (shaders/stage0.wgsl, compiled at the device's start) draws a new image each
+// frame instead of the last one kept: the near body as a lit wireframe globe, the air, the hole's shadow, the stars.
+// Its witnesses (rule 3), in three scenes (the Earth from orbit, an F-35 low over Edwards, Gargantua):
+// - positive: the scene's kernels taken as missing 2.5 s (__bh.loads.missKernels) — the register sees V « stage-0 », never A, and the
+//   image shows the stand-in (shot);
+// - negative, the old path: stage 0 off (__bh.loads.setStage0(false)) and the kernels missing — the register sees A (the image held).
+// What it learns: passing, a cold compile no longer freezes the picture in these scenes; failing, which: stage 0 not compiled, not
+// dispatched (A seen), or the register blind to it.
+// Done when: stage 0 compiled at the start, the three scenes V and not A, the old path A, 0 JS error. Duration: ~2 min on this Mac.
+
+const OUT = "remote-results/stage0";
+const KERNELS_IN =
+  "(() => { const c = __bh.renderer.frameCompleteness(); return c.complete && c.standIns.length === 0 && !__bh.renderer.skyWaiting && __bh.renderer.sceneFresh; })()";
+
+interface Ep {
+  cls: string;
+  start: number;
+  end: number;
+  works: string[];
+  why: string;
+}
+interface Rep {
+  worst: string;
+  frames: number;
+  counts: Record<string, number>;
+  episodes: Ep[];
+  longestFrozenMs: number;
+}
+
+const SCENES: { id: string; set: string }[] = [
+  { id: "orbit", set: `__bh.preset("Earth: the Himalaya from orbit");` },
+  {
+    id: "f35-low",
+    set: `__bh.freeze(true); __bh.game.setDate("2026-06-21T18:00:00Z"); __bh.settings.vessel = "f35"; __bh.settings.flightMode = "plane";
+      __bh.settings.wind = 0; for (let i = 0; i < 5; i++) __bh.step(1 / 30);
+      __bh.game.flyAt(34.905, -117.884, 600, 90, 200); __bh.settings.shipMount = "cockpit";
+      for (let i = 0; i < 10; i++) __bh.step(1 / 30); __bh.freeze(false); __bh.refresh(); __bh.camera.viewReset();
+      const c = __bh.camera; c.pilot.throttle = 0.7; c.pilot.engineNow = 0.7;`,
+  },
+  {
+    id: "gargantua",
+    // (its time running: a still view converges and is not traced again — the realtime path, where a missing kernel shows, is the moving one)
+    set: `__bh.preset("Interstellar: along the disk (the film's close pass)"); __bh.game.warp(1);`,
+  },
+];
+
+describe.skipIf(!E2E)("stage 0: an image when no tracer kernel can draw the scene", () => {
+  let app: App;
+  const report = () => app.js<Rep>("__bh.loads.report()");
+  beforeAll(async () => {
+    mkdirSync(OUT, { recursive: true });
+    app = await App.boot({ width: 1280, height: 800, hash: "scene=game:artemis", tiles: false });
+    await app.waitFor("__bh.camera.piloting", 60_000);
+  }, 120_000);
+  afterAll(() => {
+    app?.close();
+    stopServer();
+  });
+
+  test("stage 0 compiled at the start, its time said", async () => {
+    await app.waitFor("__bh.loads.stage0().ready", 10_000);
+    const s = await app.js<{ ready: boolean; compileMs: number; failed: boolean }>("__bh.loads.stage0()");
+    console.log(`  stage 0: ready ${s.ready}, compiled in ${s.compileMs} ms`);
+    expect(s.failed).toBe(false);
+  }, 30_000);
+
+  for (const sc of SCENES)
+    test(`${sc.id}: the kernels missing 2.5 s — stage 0 draws, the register sees V « stage-0 », never A`, async () => {
+      await app.js(`(() => { ${sc.set} return 1; })()`);
+      if ((await app.waitOptional(KERNELS_IN, 60_000)) === null) console.log(`  ${sc.id}: kernels not all in at 60 s`);
+      await Bun.sleep(1500);
+      await app.shot(`${OUT}/${sc.id}-0-scene.png`);
+      await app.js("(__bh.loads.reset(), __bh.loads.missKernels(2500), true)");
+      await Bun.sleep(900);
+      const mid = await app.js<{ now: boolean }>("__bh.loads.stage0()");
+      await app.shot(`${OUT}/${sc.id}-1-stage0.png`);
+      await Bun.sleep(2600);
+      const r = await report();
+      const kinds = r.episodes.map((e) => `${e.cls} ${e.why} ${Math.round(e.end - e.start)} ms`);
+      console.log(`  ${sc.id}: stage 0 drawing mid-way ${mid.now}; worst ${r.worst}; episodes ${kinds.join(" · ") || "—"}`);
+      writeFileSync(`${OUT}/${sc.id}.json`, JSON.stringify(r, null, 1));
+      expect(mid.now).toBe(true);
+      expect(r.counts.A ?? 0).toBe(0);
+      expect(r.episodes.some((e) => e.cls === "V" && e.why === "stage-0" && e.end - e.start >= 1500)).toBe(true);
+      // (the scene's own image back after it)
+      expect(await app.js<boolean>("__bh.loads.stage0().now")).toBe(false);
+    }, 240_000);
+
+  test("the old path (stage 0 off): the kernels missing 2.5 s — the image held, A", async () => {
+    await app.js("(__bh.loads.setStage0(false), __bh.loads.reset(), __bh.loads.missKernels(2500), true)");
+    await Bun.sleep(3500);
+    const r = await report();
+    await app.js("(__bh.loads.setStage0(true), true)");
+    console.log(`  stage 0 off: worst ${r.worst}, longest frozen ${Math.round(r.longestFrozenMs)} ms`);
+    writeFileSync(`${OUT}/off.json`, JSON.stringify(r, null, 1));
+    expect(r.worst).toBe("A");
+    expect(r.longestFrozenMs).toBeGreaterThanOrEqual(2000);
+    expect(app.cdp.errors).toEqual([]);
+  }, 30_000);
+});

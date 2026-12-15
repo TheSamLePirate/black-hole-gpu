@@ -41,6 +41,7 @@ import {
   tracerEntryPoint,
 } from "./system/tracer-kernels";
 import { composeKernelKey, KeyCensus, type KeyInputs, NO_KEY_INPUTS } from "./system/kernel-key";
+import { Stage0, stage0Look } from "./system/stage0";
 import { WgslSpecialiser } from "./system/wgsl-specialise";
 import { RASTER_HINT_BINDING, RASTER_HINT_TEXTURE_LIMIT, SUN_SHADOW_BINDING, SUN_SHADOW_TEXTURE_LIMIT } from "./system/terrain-raster-hint";
 import {
@@ -1894,6 +1895,9 @@ export class Renderer {
     // LUT and the quality kernel compile in the background; until they land a still view stays on the
     // realtime path and the LUT pass is skipped — see frame() and dispatchTrace)
     this.firstImage = new Promise<void>((resolve) => (this.resolveFirstImage = resolve));
+    // (B2: stage 0 first — ≈ 1 s on the M1 Max among the start's work —, before any scene asks the tracer's kernels)
+    this.stage0 = new Stage0(device);
+    void this.stage0.compile();
     this.generalCompile = new AsyncResource(
       async () => {
         const t0 = performance.now();
@@ -6947,6 +6951,40 @@ export class Renderer {
    * and more on an M1 —, the near Earth traced in blocks of 6 to 8 pixels: sharp in flight until the buildings came, then a
    * mush. The shading and its marks taken from the same key.
    */
+  /**
+   * B2 — stage 0 drawn into the live target: the camera of the last writeParams, its near body (lastNear) and the hole. Its colours
+   * shown as written under the EV of its first frame (an exposure followed frame by frame would chase its own image).
+   */
+  private drawStage0(enc: GPUCommandEncoder, t: Target, s?: Settings): boolean {
+    const st = this.stage0;
+    const cam = this.lastCam;
+    if (!this.stage0On || !st?.ready || !cam || !s || t !== this.live) return false;
+    if (!this.stage0Prev) this.stage0EV = this.ev(s);
+    const near = this.lastNear;
+    const nb = near ? this.lastBodies[near.index] : undefined;
+    const drawn = st.encode(
+      enc,
+      t,
+      {
+        width: t.width,
+        height: t.height,
+        frame: this.frameStamp,
+        right: cam.right as [number, number, number],
+        up: cam.up as [number, number, number],
+        fwd: cam.fwd as [number, number, number],
+        tanH: Math.tan((s.fov * Math.PI) / 360),
+        near,
+        body: nb ? stage0Look(nb.id, bodyHasAir(nb.kind, nb.surface)) : undefined,
+        holeR: cam.region === "hole" ? cam.r : null,
+        gain: preExposure(this.stage0EV) / 2 ** this.stage0EV,
+        time: this.lastTime,
+      },
+      this.prof.pass("stage 0"),
+    );
+    this.stage0Now = drawn;
+    return drawn;
+  }
+
   private rasterStandIn(key: number, kind: string): GPUComputePipeline | null {
     if (
       kind !== "shade" &&
@@ -7679,6 +7717,21 @@ export class Renderer {
   sceneFresh = true;
   /** A1's witness lever (__bh.loads.holdImage): until this time [ms, performance.now] the scene is not dispatched, as a missing kernel */
   holdSceneUntil = 0;
+  /**
+   * PLAN-REGLAGES-MACHINES B2 — stage 0 (system/stage0.ts, shaders/stage0.wgsl): the image when no tracer kernel of the scene can draw
+   * it (its own, the general, a covering one, the waiting sky) — the near body as a lit wireframe globe, the air, the hole's shadow,
+   * points for stars —, compiled at the device's start. Before it, such a frame kept the last image: class A.
+   */
+  stage0: Stage0 | null = null;
+  /** false: stage 0 off, the last image kept as before (a lever of measure: the A/B of B2) */
+  stage0On = true;
+  /** this frame drawn by stage 0 */
+  stage0Now = false;
+  private stage0Prev = false;
+  private stage0EV = 0;
+  /** B2's witness lever (__bh.loads.missKernels): until this time [ms, performance.now] the scene's realtime tracer kernels are taken as
+   *  missing — stage 0 draws, as on a cold cache */
+  missKernelsUntil = 0;
   /** PLAN-REGLAGES-MACHINES B1 — the kernel key's inputs of the last writeParams, named (system/kernel-key.ts) */
   readonly keyInputs: KeyInputs = { ...NO_KEY_INPUTS };
   /** writeParams's key differing from composeKernelKey(keyInputs): 0 expected (the e2e assert it) */
@@ -7999,9 +8052,13 @@ export class Renderer {
     }
     // A bounded surface level, prepared before the rays; all atmosphere/optics remain in their existing path.
     // Wait for the specialised kernel: the general fallback draws the reference surface.
-    const pipeline = this.traceVariant(quality ? "q" : "rt");
+    // (B2's witness: the scene's realtime kernels taken as missing — the waiting sky's too —, stage 0 drawing)
+    const missing = !quality && performance.now() < this.missKernelsUntil;
+    this.stage0Prev = this.stage0Now;
+    this.stage0Now = false;
+    const pipeline = missing ? null : this.traceVariant(quality ? "q" : "rt");
     // (the scene's tracer still compiling: the raster's ground and the waiting sky — trace.wgsl skyFill — draw the image)
-    const waiting = !pipeline && !quality && this.skyFillOn && this.rasterLite ? this.traceVariant("skyFill") : null;
+    const waiting = !pipeline && !quality && !missing && this.skyFillOn && this.rasterLite ? this.traceVariant("skyFill") : null;
     if (!quality && this.terrainCacheWanted && (pipeline ? pipeline !== this.tracePipeline : !!waiting)) {
       this.terrainSurfaceCache ??= TerrainCache.create(this.device, this.traceSource);
       this.terrainSurfaceCache.setSources({
@@ -8164,7 +8221,8 @@ export class Renderer {
     // can draw it)
     this.skyWaiting = false;
     if (!pipeline) {
-      if (!waiting || !hint || !this.rasterLiteNow) return false;
+      // (no kernel can draw the scene: stage 0 — B2 —, else the last image kept)
+      if (!waiting || !hint || !this.rasterLiteNow) return !quality && this.drawStage0(enc, t, s);
       this.starsRasterNow = false;
       this.discsDrawn = 0;
       const wp = enc.beginComputePass(this.prof.pass("sky (waiting)"));

@@ -29,6 +29,8 @@ export interface LoadSample {
   fresh: boolean;
   /** the waiting sky drew the frame (the scene's kernel still compiling) */
   waitingSky?: boolean;
+  /** stage 0 drew the frame (no kernel of the scene could — PLAN-REGLAGES-MACHINES B2) */
+  stage0?: boolean;
   /** parts drawn by a stand-in kernel, or not at all, while their own compiles */
   standIns?: number;
   /** the flight's step ran this frame (nothing holds the session) */
@@ -56,7 +58,7 @@ export interface LoadEpisode {
   end: number;
   /** the works under way during it */
   works: string[];
-  /** why it has its class: "veil/gpu", "frozen", "hitch", "waiting-sky", "stand-in" */
+  /** why it has its class: "veil/gpu", "frozen", "hitch", "stage-0", "waiting-sky", "stand-in" */
   why: string;
 }
 
@@ -82,6 +84,7 @@ export function classify(s: LoadSample, gapMs: number, frozenMs: number): { cls:
   if (s.inputsHeld) return { cls: "B", why: "veil/gpu" };
   if (s.simRuns && frozenMs >= BLIND_MS) return { cls: "A", why: "frozen" };
   if (gapMs >= HITCH_MS) return { cls: "V", why: "hitch" };
+  if (s.stage0) return { cls: "V", why: "stage-0" };
   if (s.waitingSky) return { cls: "V", why: "waiting-sky" };
   if ((s.standIns ?? 0) > 0) return { cls: "V", why: "stand-in" };
   return { cls: "I", why: "" };

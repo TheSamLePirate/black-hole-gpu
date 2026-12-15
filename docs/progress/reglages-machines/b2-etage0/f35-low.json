@@ -1,0 +1,140 @@
+{
+ "now": "I",
+ "worst": "V",
+ "frames": 248,
+ "counts": {
+  "I": 98,
+  "V": 150,
+  "A": 0,
+  "B": 0
+ },
+ "episodes": [
+  {
+   "cls": "V",
+   "start": 19022.2,
+   "end": 21505.5,
+   "works": [
+    "tiles"
+   ],
+   "why": "stage-0"
+  }
+ ],
+ "works": [
+  {
+   "id": "tiles",
+   "start": 19172.2,
+   "end": 19188.9,
+   "worst": "V"
+  },
+  {
+   "id": "tiles",
+   "start": 19355.6,
+   "end": 19372.2,
+   "worst": "V"
+  },
+  {
+   "id": "tiles",
+   "start": 19988.9,
+   "end": 20005.5,
+   "worst": "V"
+  },
+  {
+   "id": "tiles",
+   "start": 20522.2,
+   "end": 20538.9,
+   "worst": "V"
+  },
+  {
+   "id": "tiles",
+   "start": 21272.2,
+   "end": 21288.8,
+   "worst": "V"
+  },
+  {
+   "id": "tiles",
+   "start": 21688.8,
+   "end": 21705.5,
+   "worst": "I"
+  },
+  {
+   "id": "tiles",
+   "start": 22322.1,
+   "end": 22338.8,
+   "worst": "I"
+  },
+  {
+   "id": "tiles",
+   "start": 22822.1,
+   "end": 22838.8,
+   "worst": "I"
+  }
+ ],
+ "longestFrozenMs": 17,
+ "longestHitchMs": 17,
+ "marks": [
+  {
+   "name": "work+ tiles",
+   "t": 19172.2
+  },
+  {
+   "name": "work- tiles",
+   "t": 19188.9
+  },
+  {
+   "name": "work+ tiles",
+   "t": 19355.6
+  },
+  {
+   "name": "work- tiles",
+   "t": 19372.2
+  },
+  {
+   "name": "work+ tiles",
+   "t": 19988.9
+  },
+  {
+   "name": "work- tiles",
+   "t": 20005.5
+  },
+  {
+   "name": "work+ tiles",
+   "t": 20522.2
+  },
+  {
+   "name": "work- tiles",
+   "t": 20538.9
+  },
+  {
+   "name": "work+ tiles",
+   "t": 21272.2
+  },
+  {
+   "name": "work- tiles",
+   "t": 21288.8
+  },
+  {
+   "name": "work+ tiles",
+   "t": 21688.8
+  },
+  {
+   "name": "work- tiles",
+   "t": 21705.5
+  },
+  {
+   "name": "work+ tiles",
+   "t": 22322.1
+  },
+  {
+   "name": "work- tiles",
+   "t": 22338.8
+  },
+  {
+   "name": "work+ tiles",
+   "t": 22822.1
+  },
+  {
+   "name": "work- tiles",
+   "t": 22838.8
+  }
+ ]
+}

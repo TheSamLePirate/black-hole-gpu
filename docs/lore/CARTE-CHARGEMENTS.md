@@ -119,7 +119,7 @@ GRAPHICS-PIPELINE (`bun scripts/pipeline-inventory.ts`).
 | Id | Quand | Quoi | Sync ? | Classe déclarée | Mesuré ? |
 |---|---|---|---|---|---|
 | P1 | Démarrage, constructeur de `Renderer` | ≈ 56 pipelines : vaisseau 23, personnage 17, FFT de la mer 5, station 3, Endurance 2, ciel 2, cartes 2, bruit 1, atlas météo 1 | sync | B (avant la 1re image) | **jamais** (tâche longue 200–380 ms juste après) |
-| P2 | Démarrage | post ×18, display ×2, attendus | async | B (avant la 1re image) | non |
+| P2 | Démarrage | post ×18, display ×2, attendus ; **l'étage 0** (B2, 15 déc. 2026 : `stage0.wgsl`, ≈ 1 s parmi le travail du démarrage sur le M1 Max, non attendu — l'image qu'il dessine quand aucun noyau du traceur ne peut le faire, classe V au lieu de A) | async | B (avant la 1re image) | non |
 | P3 | Démarrage | masque du cockpit ×2, grille du warp, GTAO, non attendus | async | I | non |
 | P4 | Première tuile de la Terre | cache de terrain, raster du terrain, horizons, rivage | async | I ou V | non |
 | P5 | Arrivée du décor | raster du décor (26 sites), arbres proches et imposteurs | async | V (fondu) | non |
@@ -144,7 +144,7 @@ GRAPHICS-PIPELINE (`bun scripts/pipeline-inventory.ts`).
 | Ligne | Fichiers |
 |---|---|
 | P1 | `ship.ts`, `character-renderer.ts`, `sea/fft-gpu.ts`, `station.ts`, `endurance.ts`, `sky.ts`, `chartoverlay.ts`, `noise3d.ts`, `mipgen.ts` |
-| P2, P3 | `renderer.ts`, `system/gtao.ts`, `system/warp-grid.ts` |
+| P2, P3 | `renderer.ts`, `system/gtao.ts`, `system/warp-grid.ts`, `system/stage0.ts` |
 | P4 | `system/terrain-cache.ts`, `system/terrain-raster.ts`, `system/earth-horizons.ts`, `system/earth-shore.ts`, `system/earth-tiles.ts` (mips d'imagerie) |
 | P5 | `system/scenery-raster.ts`, `vegetation/tree-near.ts`, `vegetation/tree-impostors.ts` |
 | P6 | `system/body-raster.ts`, `system/horizon-maps.ts` |
