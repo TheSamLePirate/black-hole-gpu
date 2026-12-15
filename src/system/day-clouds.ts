@@ -134,6 +134,8 @@ fn coverOf(day: vec3f, bl: vec3f) -> vec2f {
  * The day's mosaic made into the cloud cover, in the green of the night cube (rg8: its every level; its red,
  * the lights, kept), the fixed day cube (its colour: the Blue Marble, its alpha: the fixed cover) read beside.
  */
+const dayPipes = new WeakMap<GPUDevice, { mod: GPUShaderModule; pipes: Map<string, GPURenderPipeline> }>();
+
 export function buildDayClouds(
   device: GPUDevice,
   mosaic: ImageBitmap,
@@ -158,15 +160,25 @@ export function buildDayClouds(
   const imgB = next ? upload(next) : img;
   const time = device.createBuffer({ size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   device.queue.writeBuffer(time, 0, new Float32Array([hours, next ? 1 : 0, 0, 0]));
-  const mod = device.createShaderModule({ code: PACK, label: "day clouds" });
-  // (the green alone written: the lights stay)
-  const pipe = (entry: string) =>
-    device.createRenderPipeline({
-      layout: "auto",
-      vertex: { module: mod, entryPoint: "vs" },
-      fragment: { module: mod, entryPoint: entry, targets: [{ format: night.format, writeMask: GPUColorWrite.GREEN }] },
-      primitive: { topology: "triangle-list" },
-    });
+  // (the green alone written: the lights stay. PLAN-REGLAGES-MACHINES B5: the module and its pipelines made once a device — before,
+  // anew at each day's clouds)
+  let cache = dayPipes.get(device);
+  if (!cache) dayPipes.set(device, (cache = { mod: device.createShaderModule({ code: PACK, label: "day clouds" }), pipes: new Map() }));
+  const { mod, pipes } = cache;
+  const pipe = (entry: string) => {
+    const key = `${entry}/${night.format}`;
+    let p = pipes.get(key);
+    if (!p) {
+      p = device.createRenderPipeline({
+        layout: "auto",
+        vertex: { module: mod, entryPoint: "vs" },
+        fragment: { module: mod, entryPoint: entry, targets: [{ format: night.format, writeMask: GPUColorWrite.GREEN }] },
+        primitive: { topology: "triangle-list" },
+      });
+      pipes.set(key, p);
+    }
+    return p;
+  };
   const coverPipe = pipe("cover");
   const downPipe = pipe("down");
   const samp = device.createSampler({ magFilter: "linear", minFilter: "linear", mipmapFilter: "linear", addressModeU: "repeat" });

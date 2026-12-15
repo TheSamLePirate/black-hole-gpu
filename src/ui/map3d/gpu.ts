@@ -84,6 +84,70 @@ export function cssColour(s: string): [number, number, number, number] {
 const srgbView = (t: GPUTexture, dimension: GPUTextureViewDimension) =>
   t.createView({ dimension, ...(t.format === "rgba8unorm" ? { format: "rgba8unorm-srgb" as GPUTextureFormat } : {}) });
 
+interface MapPipes {
+  body: GPURenderPipeline;
+  depth: GPURenderPipeline;
+  sky: GPURenderPipeline;
+  line: GPURenderPipeline;
+  plani: GPURenderPipeline;
+  mark: GPURenderPipeline;
+}
+// (PLAN-REGLAGES-MACHINES B5, LOAD-4: the map's six pipelines compiled asynchronously, once a device and a canvas format, shared by
+// the map and the ground track — before, each instance made them synchronously, a hitch at each opening)
+const mapPipes = new WeakMap<GPUDevice, Map<GPUTextureFormat, Promise<MapPipes>>>();
+export function mapPipelines(device: GPUDevice, format: GPUTextureFormat): Promise<MapPipes> {
+  let byFormat = mapPipes.get(device);
+  if (!byFormat) mapPipes.set(device, (byFormat = new Map()));
+  let p = byFormat.get(format);
+  if (!p) {
+    p = (async () => {
+      // (a development server may hand the shader over by its URL rather than its text: fetched then)
+      const code = mapWGSL.includes("@fragment") ? mapWGSL : await (await fetch(mapWGSL)).text();
+      device.pushErrorScope("validation");
+      const module = device.createShaderModule({ code, label: "map" });
+      const moduleErr = device.popErrorScope();
+      const blend: GPUBlendState = {
+        color: { srcFactor: "one", dstFactor: "one-minus-src-alpha", operation: "add" },
+        alpha: { srcFactor: "one", dstFactor: "one-minus-src-alpha", operation: "add" },
+      };
+      const target = [{ format, blend }];
+      // (one pass, one depth buffer: the sky and the bodies' colours ignore it, the bodies' depth fills
+      // it, the lines are tested against it)
+      const ds = (write: boolean, compare: GPUCompareFunction): GPUDepthStencilState => ({
+        format: "depth32float",
+        depthWriteEnabled: write,
+        depthCompare: compare,
+      });
+      const tri: GPUPrimitiveState = { topology: "triangle-list" };
+      const make = (label: string, vs: string, fs: string, depth: GPUDepthStencilState, targets: GPUColorTargetState[] = target) =>
+        device.createRenderPipelineAsync({
+          label,
+          layout: "auto",
+          primitive: tri,
+          depthStencil: depth,
+          vertex: { module, entryPoint: vs },
+          fragment: { module, entryPoint: fs, targets },
+        });
+      const [body, depth, sky, line, plani, mark] = await Promise.all([
+        make("map: bodies", "bodyVs", "bodyFs", ds(false, "always")),
+        make("map: the bodies' depth", "bodyVs", "bodyDepthFs", ds(true, "less"), [{ format, writeMask: 0 }]),
+        make("map: stars", "skyVs", "skyFs", ds(false, "always")),
+        make("map: lines", "lineVs", "lineFs", ds(false, "less-equal")),
+        make("map: planisphere", "planiVs", "planiFs", ds(false, "always")),
+        make("map: marks", "markVs", "markFs", ds(false, "always")),
+      ]);
+      const err = await moduleErr;
+      if (err) throw new Error(err.message);
+      return { body: body!, depth: depth!, sky: sky!, line: line!, plani: plani!, mark: mark! };
+    })();
+    // (a failure not kept: the next opening asks again)
+    const mine = p;
+    p.catch(() => byFormat!.get(format) === mine && byFormat!.delete(format));
+    byFormat.set(format, p);
+  }
+  return p;
+}
+
 export class MapGpu {
   readonly canvas = document.createElement("canvas");
   private ctx: GPUCanvasContext;
@@ -146,71 +210,14 @@ export class MapGpu {
   private async build() {
     const device = this.device;
     try {
-      // (a development server may hand the shader over by its URL rather than its text: fetched then)
-      const code = mapWGSL.includes("@fragment") ? mapWGSL : await (await fetch(mapWGSL)).text();
+      const p = await mapPipelines(device, this.format);
+      this.bodyPipe = p.body;
+      this.depthPipe = p.depth;
+      this.skyPipe = p.sky;
+      this.linePipe = p.line;
+      this.planiPipe = p.plani;
+      this.markPipe = p.mark;
       device.pushErrorScope("validation");
-      const module = device.createShaderModule({ code, label: "map" });
-      const blend: GPUBlendState = {
-        color: { srcFactor: "one", dstFactor: "one-minus-src-alpha", operation: "add" },
-        alpha: { srcFactor: "one", dstFactor: "one-minus-src-alpha", operation: "add" },
-      };
-      const target = [{ format: this.format, blend }];
-      // (one pass, one depth buffer: the sky and the bodies' colours ignore it, the bodies' depth fills
-      // it, the lines are tested against it)
-      const ds = (write: boolean, compare: GPUCompareFunction): GPUDepthStencilState => ({
-        format: "depth32float",
-        depthWriteEnabled: write,
-        depthCompare: compare,
-      });
-      const tri: GPUPrimitiveState = { topology: "triangle-list" };
-      this.bodyPipe = device.createRenderPipeline({
-        label: "map: bodies",
-        layout: "auto",
-        primitive: tri,
-        depthStencil: ds(false, "always"),
-        vertex: { module, entryPoint: "bodyVs" },
-        fragment: { module, entryPoint: "bodyFs", targets: target },
-      });
-      this.depthPipe = device.createRenderPipeline({
-        label: "map: the bodies' depth",
-        layout: "auto",
-        primitive: tri,
-        depthStencil: ds(true, "less"),
-        vertex: { module, entryPoint: "bodyVs" },
-        fragment: { module, entryPoint: "bodyDepthFs", targets: [{ format: this.format, writeMask: 0 }] },
-      });
-      this.skyPipe = device.createRenderPipeline({
-        label: "map: stars",
-        layout: "auto",
-        primitive: tri,
-        depthStencil: ds(false, "always"),
-        vertex: { module, entryPoint: "skyVs" },
-        fragment: { module, entryPoint: "skyFs", targets: target },
-      });
-      this.linePipe = device.createRenderPipeline({
-        label: "map: lines",
-        layout: "auto",
-        primitive: tri,
-        depthStencil: ds(false, "less-equal"),
-        vertex: { module, entryPoint: "lineVs" },
-        fragment: { module, entryPoint: "lineFs", targets: target },
-      });
-      this.planiPipe = device.createRenderPipeline({
-        label: "map: planisphere",
-        layout: "auto",
-        primitive: tri,
-        depthStencil: ds(false, "always"),
-        vertex: { module, entryPoint: "planiVs" },
-        fragment: { module, entryPoint: "planiFs", targets: target },
-      });
-      this.markPipe = device.createRenderPipeline({
-        label: "map: marks",
-        layout: "auto",
-        primitive: tri,
-        depthStencil: ds(false, "always"),
-        vertex: { module, entryPoint: "markVs" },
-        fragment: { module, entryPoint: "markFs", targets: target },
-      });
       this.skyBind = device.createBindGroup({
         layout: this.skyPipe.getBindGroupLayout(0),
         entries: [{ binding: 0, resource: { buffer: this.uniform } }],

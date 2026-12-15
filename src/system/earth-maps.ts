@@ -285,12 +285,18 @@ export function placeholderEarth(device: GPUDevice): EarthMaps {
   };
 }
 
+// (PLAN-REGLAGES-MACHINES B5: the packer's module and pipelines kept a device — before, a new Packer made them anew at each load)
+const packers = new WeakMap<GPUDevice, { mod: GPUShaderModule; pipes: Map<string, GPURenderPipeline> }>();
+
 class Packer {
   private mod: GPUShaderModule;
-  private pipes = new Map<string, GPURenderPipeline>();
+  private pipes: Map<string, GPURenderPipeline>;
   private samp: GPUSampler;
   constructor(private device: GPUDevice) {
-    this.mod = device.createShaderModule({ code: PACK, label: "earth pack" });
+    let cache = packers.get(device);
+    if (!cache) packers.set(device, (cache = { mod: device.createShaderModule({ code: PACK, label: "earth pack" }), pipes: new Map() }));
+    this.mod = cache.mod;
+    this.pipes = cache.pipes;
     this.samp = device.createSampler({ magFilter: "linear", minFilter: "linear", addressModeU: "repeat" });
   }
   private pipe(entry: string, format: GPUTextureFormat) {

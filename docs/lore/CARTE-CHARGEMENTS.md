@@ -124,9 +124,9 @@ GRAPHICS-PIPELINE (`bun scripts/pipeline-inventory.ts`).
 | P4 | Première tuile de la Terre | cache de terrain, raster du terrain, horizons, rivage | async | I ou V | non |
 | P5 | Arrivée du décor | raster du décor (26 sites), arbres proches et imposteurs | async | V (fondu) | non |
 | P6 | Approche d'un autre corps | raster des corps ×4 (async), horizons des corps ×2 (sync) | mixte | V | non |
-| P7 | Près d'une géante | tuile des géantes ×7, **recréés à chaque appel** | sync | V (à-coup) | non |
-| P8 | Chargement d'une carte | packers Terre, HD, nuages du jour : **nouveau module à chaque chargement** | sync | V (à-coup) | non |
-| P9 | Ouverture de la carte 3D | `MapGpu` ×6 par instance | sync | V (à-coup) | non |
+| P7 | Près d'une géante | tuile des géantes ×7 ; **depuis B5 (15 déc. 2026) asynchrones, une fois par device** (avant : recréés à chaque cuisson, synchrones) | async | I | non |
+| P8 | Chargement d'une carte | packers Terre, HD, nuages du jour ; **depuis B5, module et pipelines gardés par device** (avant : nouveaux à chaque chargement) ; encore synchrones à leur première création | sync (1ʳᵉ fois) | V (à-coup, 1ʳᵉ fois) | non |
+| P9 | Ouverture de la carte 3D | `MapGpu` ×6 ; **depuis B5, asynchrones, une fois par device et format, partagés par la carte et la trace au sol** (avant : synchrones à chaque instance) ; la carte reste en 2D le temps de leur compilation | async | I | non |
 | P10 | JWST à moins de 100 000 km | ×3 | async | I | non |
 | P11 | Premier objet SIG à matériau MASK ou BLEND | découpe ×3 | async | I | non |
 | P12 | Première couche SIG montrée | drapé ×1 par format, atlas de 36 Mio | sync | V (à-coup) | non |

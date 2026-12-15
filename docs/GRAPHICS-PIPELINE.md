@@ -1366,14 +1366,14 @@ du ciel coûtent chacun 0,5–2,5 ms.
 | `Gtao`, `WarpGrid` | `system/gtao.ts`, `system/warp-grid.ts` | AO demi-résolution ; table `TABLE_WARP` | async au démarrage |
 | `HorizonMaps` | `system/horizon-maps.ts` (`horizon.wgsl`) | cartes d'horizon des corps HD (Lune, Mars…) | 2 sync au premier bake |
 | `EarthTiles` | `system/earth-tiles.ts` | textures relief/imagerie, mips d'imagerie | 1 sync (mips) au 1er tuile |
-| Cartes | `system/earth-maps.ts`, `system/hd-maps.ts`, `system/day-clouds.ts`, `system/bc-encode.ts`, `system/giant-tile.ts`, `sky.ts` (`sky.wgsl`), `noise3d.ts`, `mipgen.ts` (`mips.wgsl`) | packers de cartes, BC7/BC5, tuile des géantes, ciel, bruit 3D, mips des écrans ; **10 déc. 2026, petites machines** : `lightEarthMaps` (auto au tier ≤ 1, son réglage) — les lumières de nuit de la Terre (`rg8unorm`, cube) en 1024² par face au lieu de 2048² (16 Mio avec mips au lieu de 64), la carte du relief (`rg16float`, `earthElev`) à la moitié de sa largeur, 2048×1024 au tier `med` (11 Mio au lieu de 43) ; le traceur lit leurs tailles (`textureDimensions`), les hauteurs CPU restent entières ; changé en jeu, les cartes refaites ; textures nommées (`the Earth's night lights N²`, `the Earth's relief map W×H`) ; non mesuré à l'écriture | sync, à chaque chargement (certains recréés à chaque appel, §5.6) |
+| Cartes | `system/earth-maps.ts`, `system/hd-maps.ts`, `system/day-clouds.ts`, `system/bc-encode.ts`, `system/giant-tile.ts`, `sky.ts` (`sky.wgsl`), `noise3d.ts`, `mipgen.ts` (`mips.wgsl`) | packers de cartes, BC7/BC5, tuile des géantes, ciel, bruit 3D, mips des écrans ; **10 déc. 2026, petites machines** : `lightEarthMaps` (auto au tier ≤ 1, son réglage) — les lumières de nuit de la Terre (`rg8unorm`, cube) en 1024² par face au lieu de 2048² (16 Mio avec mips au lieu de 64), la carte du relief (`rg16float`, `earthElev`) à la moitié de sa largeur, 2048×1024 au tier `med` (11 Mio au lieu de 43) ; le traceur lit leurs tailles (`textureDimensions`), les hauteurs CPU restent entières ; changé en jeu, les cartes refaites ; textures nommées (`the Earth's night lights N²`, `the Earth's relief map W×H`) ; non mesuré à l'écriture | sync à leur première création, gardés par device depuis B5 (15 déc. 2026) ; la tuile des géantes asynchrone |
 | `SeaFft` | `sea/fft-gpu.ts` (`seafft.wgsl`) | spectre et houle FFT 256²×9 | 4 sync au démarrage (`rowsSpec`, `colsAssemble`, `mip`, `foamWorld` ; 15 nov.) |
 | `ShipRenderer` | `ship.ts` (`ship.wgsl`) | vaisseau : sondes env/GGX/SH, ombre, MSAA, masque, panaches, verrières ; mouvement et composition dans la scène (J1-5) | 23 sync au démarrage (+ verrières A320 paresseuses) + 3 async (J1-5 : `motionVs/motionFs`, `composeColor`, `composeSurface`) |
 | `CharacterRenderer` | `character-renderer.ts` (`character.wgsl` + `forest.wgsl`) | marcheur, herbe, pierres, couvert bas | 17 sync au démarrage |
 | `StationRenderer`, `EnduranceRenderer` | `station.ts` (`station.wgsl`), `endurance.ts` (`endurance.wgsl`) | ISS, Endurance | 3 + 2 sync au démarrage |
 | `ChartOverlay` ×2 | `chartoverlay.ts` (`overlay.wgsl`) | carte du ciel, lignes de la magnétosphère | 2 sync au démarrage + composites paresseux |
 | Shaders composés | `forest-shader.ts`, `system/aerial.ts`, `system/scenery.ts`, `system/earth-surface.ts`… | fragments WGSL injectés dans le traceur | — |
-| `MapGpu` (carte 3D, trace au sol) | `ui/map3d/gpu.ts` (`map.wgsl`) | sa toile ; **même device**, lit les cartes du traceur | 6 sync à l'ouverture |
+| `MapGpu` (carte 3D, trace au sol) | `ui/map3d/gpu.ts` (`map.wgsl`) | sa toile ; **même device**, lit les cartes du traceur | 6 async, une fois par device et format (B5, 15 déc. 2026 ; avant : 6 sync par ouverture) |
 | Console d'équipage | `crew/sys3d/gpu.ts`, `crew/draw/earth.ts` | page `/crew/`, **devices séparés** | sync |
 | Profileur GPU | `gpuprof.ts` | 128 requêtes d'horodatage, 1 frame sur 8 | — |
 
@@ -1887,9 +1887,11 @@ mesuré + 10 %). **Depuis `da4e75bd` plusieurs budgets Terre-raster sont à leur
   grid, GTAO. Puis `getCompilationInfo` sur 9 modules (`renderer.ts:2427–2465`).
 - **Paresseux** : **JWST (3, `createRenderPipelineAsync`, à l'approche — < 100 000 km —, `src/jwst.ts` ; synchrones au
   constructeur avant le 24 nov. 2026)**, **découpe des objets SIG (3, `createRenderPipelineAsync`, au premier modèle SIG à matériau MASK ou BLEND — `ship.ts cutPipesFor`, 5 déc. 2026)**, cache de terrain (2), horizons et rivage terrestres, raster du terrain, raster du décor (16), raster des
-  corps (4), horizons des corps (2 sync), tuile des géantes (7 sync, **recréés à chaque appel**), mips d'imagerie (1),
-  packers des cartes Terre/HD et nuages du jour (sync, **nouveau module à chaque chargement**), BC7/BC5 (2, en cache), mips
-  des écrans (`MipGen.warm` pour le F-35), carte 3D (6 sync par instance, à l'ouverture), `carryHistory` (au 1er
+  corps (4), horizons des corps (2 sync), tuile des géantes (7, **asynchrones et gardés par device depuis B5, 15 déc. 2026** ;
+  avant : synchrones, recréés à chaque cuisson), mips d'imagerie (1), packers des cartes Terre/HD et nuages du jour (sync,
+  **module et pipelines gardés par device depuis B5** ; avant : nouveaux à chaque chargement), BC7/BC5 (2, en cache), mips
+  des écrans (`MipGen.warm` pour le F-35), carte 3D (6, **asynchrones, une fois par device et format, partagés par la carte
+  et la trace au sol depuis B5** ; avant : synchrones par instance), `carryHistory` (au 1er
   redimensionnement), **sonde de netteté** (`src/frame-probes.ts`, 1 sync, à la première image où `renderer.sharpProbe` est
   allumé — diagnostic de J2-0), **drapé SIG** (`src/gis/drape-pass.ts`, 1 sync par format de toile, à la première image où une
   couche SIG est montrée ; son atlas de 36 Mio créé alors — PLAN-GIS-VIEWER-AAA G2).
@@ -2016,7 +2018,7 @@ navigation — sur l'iPad une page quittée y gardait ~1,7 Gio de mémoire WebGP
 | 10 c | Rentrée vers une piste : zone d'arrivée préchargée (26/11/2026) | de la planification de la désorbitation à l'arrêt sur la piste, l'autopilote de rentrée vers une piste de la Terre : les tuiles que les fenêtres voudront sur les points de l'approche (`ARRIVAL_PROFILE` : 40 km à 12 km de haut … le roulage), relief (premiers maillons des chaînes `zones.ts` reliefChains : hauteurs, surface, image, lumières) et orthophotos, demandées dans le cache de tuiles du SW (LRU 300 Mo), IGN par la porte de débit du relief (`ignTurn`), niveaux grossiers d'abord, **150 Mo au plus** (`ARRIVAL_BUDGET`), rien tant que les tuiles de la vue sont en attente (`system/arrival-prefetch.ts`, `EarthTiles.arrivalTiles`, main.ts) — aucun décodage, aucun upload GPU | — | la zone d'atterrissage dessinée plus tôt pendant la descente (attendu, non mesuré) | non | **avant** (kerr-mini, 26/11, Edwards, `live-entry --tiles`) : le relief au site dessiné z 8 à 35 km de haut, z 12 à 20 km, z 14 au toucher, jamais le niveau de contact z 17 ; **après** (kerr-mini, 26/11, données de la Terre servies par le disque de l'e2e) : Edwards 2 400 requêtes / 93 Mo en 22 s, site z 11 à 24 km, z 13 à 11 km, z 17 à 57 m, décor prêt au toucher ; Le Bourget 3 726 requêtes / **706 Mo** en 362 s (d'où la borne de 150 Mo, posée après — non remesurée), site z 13 à 10 km, z 17 à 11 m | `__bh.renderer.arrival.stats`, `earthTiles.contactAt(lat, lon)`, `scripts/live-entry.ts --tiles` |
 | 11 | Vol | re-cuissons du cache (≈16/s en vol bas, M0b), nouvelles tuiles (publiées au début de l'image sous budget, une soumission de mips par image — J2-1), décor reconstruit 40–50 s, bandes des horizons ; gouverneurs (bloc, taux raster, échelle, palier) | clé en avance (`aheadKey`) ; rien de neuf sous le profil | — | non | vol de 2 min à Chamonix 30–32 ms médian, p95 37–40, max 72,6 (kerr-mini, M0b) | `game.perf()`, `gpu.frames()` |
 | 12 | Voyage vers un autre corps | `NEAR_KIND` change → nouvelle clé — **depuis le 13/11, le noyau du corps visé demandé dès le départ du voyage** (`renderer.prewarmNear`, `main.ts` `travelTo`, non urgent ; levier de mesure `prewarmVoyage`) ; cartes HD + tuiles Lune/Mars ; bake des horizons ; raster des corps | `main`/`env`/`shadeLite` du corps (Mars 86k, Lune 73k lignes) ; **Jupiter proche 203–219 s à froid** (M1 Max, 6/11) ; **60 s** sur kerr-mini (13/11), ~47 s à l'arrivée d'un voyage anticipé | l'ancienne clé couvre si possible | parfois | Lune prête 7,9 s, trou de ver 8,6 s (kerr-mini 27/10) | `compileReport()` ; aucun chrono de re-streaming |
-| 13 | Carte 3D, trace au sol | `MapGpu` : 6 pipelines sync à l'ouverture, même device | 6 sync | carte | court | non mesuré | aucun |
+| 13 | Carte 3D, trace au sol | `MapGpu` : 6 pipelines asynchrones à la première ouverture, gardés ensuite (B5, 15 déc. 2026), même device ; la carte en 2D le temps de leur compilation | 6 async | carte | court | non mesuré | aucun |
 | 13 b | Visualiseur SIG : un objet 3D montré (PLAN-GIS-VIEWER-AAA G4-3D) | son fichier lu (réseau ou magasin du projet), **lu et maillé dans le worker `gis-model-worker.js`** depuis le 8ᵉ lot (`gis/model-work.ts` : `parseModel`, `shipVertsCore` ; son pied posé ensuite sur le sol sur le fil, `footOnGround` ; refait sur un sol plus fin sans être remaillé), ses images décodées et montées dans `gisMaps`, ses niveaux de détail dans le worker CPU de la passe | aucune (la passe de l'appareil déjà compilée) | l'objet quand il est fait | non | **la tour Eiffel de l'exemple, à chaud** (kerr-mini, 5 déc., e2e `gis-eiffel` run `20261205-210018`, deux passages chaque) : **plus longue tâche du fil 1 113 ms sur le fil contre 62 ms avec le worker** (somme 1 285 contre 119 ms) ; affichée 1,4 s contre 1,75–2,3 s après la demande (le worker copie le fichier et rend les tableaux) | `__bh.gis.modelsWorker(false)` (levier), `PerformanceObserver` « longtask », `state().models.work` |
 | 13 c | Visualiseur SIG · grues du monde OSM | Le KMZ hors ligne porte 349 positions et neuf GLB préparés (7 formes, 4 764 à 10 624 triangles). Le modèle choisi selon ses attributs et ses références suit 13 b. Dans `gis/models3d.ts`, `building_mask=off` garde les bâtiments sous la flèche. `building_mask=foot` masque uniquement les bâtiments dont le centre tombe dans l’enveloppe des sommets statiques de contact, sans changer l’emprise de sélection. Animation en quatre groupes mobiles et chemin E12a pour l’éclairage et l’ombre. | E12a | Grues animées près de la caméra | non | Coût GPU dédié non mesuré | `__bh.gis.state().models`, `__bh.gis.animations()` |
 | 13 d | Exemples SIG actifs au démarrage | Après la restauration du projet, le KMZ des grues et celui de la tour Eiffel sont importés une fois comme des fichiers locaux du projet. Les téléchargements des deux ressources livrées sont asynchrones. Le lecteur de modèles utilise 13 b pour les objets proches. | E12a | Grues et Tour Eiffel visibles sur Terre sans ouvrir le panneau | non | Non mesuré | `__bh.gis.sources()`, `__bh.gis.state().models` |
@@ -2393,9 +2395,9 @@ Paris jusqu'à `earthSettled` » chronométré par étape.
 
 <!-- pipeline-inventory:begin (bun scripts/pipeline-inventory.ts --write) -->
 
-_Généré le 2026-12-15T18:06:34Z sur `399a8b3e6` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
+_Généré le 2026-12-15T18:42:02Z sur `0383de71f` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
 
-**159 sites de création de pipeline** (109 rendu, 50 calcul, dont 87 asynchrones) et 59 `createShaderModule` dans 43 fichiers ; **58 programmes WGSL** (23 fichiers .wgsl, 35 chaînes dans le TypeScript) ; **73 libellés de passes** du profileur GPU (+ 13 sites à libellé dynamique).
+**154 sites de création de pipeline** (104 rendu, 50 calcul, dont 89 asynchrones) et 59 `createShaderModule` dans 43 fichiers ; **58 programmes WGSL** (23 fichiers .wgsl, 35 chaînes dans le TypeScript) ; **73 libellés de passes** du profileur GPU (+ 13 sites à libellé dynamique).
 
 #### A.1 Sites de création de pipeline, par fichier
 
@@ -2406,7 +2408,6 @@ _Généré le 2026-12-15T18:06:34Z sur `399a8b3e6` (arbre de travail). Ne pas é
 | `src/renderer.ts` | 1 | 12 | 8 | 11 |
 | `src/character-renderer.ts` | 8 | 1 | 1 | 0 |
 | `src/system/terrain-raster.ts` | 5 | 1 | 1 | 6 |
-| `src/ui/map3d/gpu.ts` | 6 | 0 | 1 | 0 |
 | `src/edmunds-forest.ts` | 5 | 0 | 1 | 5 |
 | `src/chartoverlay.ts` | 4 | 0 | 1 | 0 |
 | `src/system/body-raster.ts` | 3 | 1 | 1 | 4 |
@@ -2437,13 +2438,14 @@ _Généré le 2026-12-15T18:06:34Z sur `399a8b3e6` (arbre de travail). Ne pas é
 | `src/system/day-clouds.ts` | 1 | 0 | 1 | 0 |
 | `src/system/earth-horizons.ts` | 0 | 1 | 1 | 1 |
 | `src/system/earth-maps.ts` | 1 | 0 | 1 | 0 |
-| `src/system/giant-tile.ts` | 0 | 1 | 1 | 0 |
+| `src/system/giant-tile.ts` | 0 | 1 | 1 | 1 |
 | `src/system/gtao.ts` | 0 | 1 | 1 | 1 |
 | `src/system/hd-maps.ts` | 1 | 0 | 1 | 0 |
 | `src/system/stage0.ts` | 0 | 1 | 1 | 1 |
 | `src/system/warp-grid.ts` | 0 | 1 | 1 | 1 |
 | `src/telescope/deep-sky-pass.ts` | 1 | 0 | 1 | 0 |
 | `src/traffic/light-renderer.ts` | 1 | 0 | 1 | 0 |
+| `src/ui/map3d/gpu.ts` | 1 | 0 | 1 | 1 |
 
 <details><summary>Détail des sites (fichier:ligne, type, libellé, points d'entrée)</summary>
 
@@ -2541,17 +2543,17 @@ _Généré le 2026-12-15T18:06:34Z sur `399a8b3e6` (arbre de travail). Ne pas é
 | `src/system/body-raster.ts:381` | compute async | — | `bodyHeights` |
 | `src/system/body-raster.ts:384` | render async | — | `bodyCloudVs`, `bodyCloudFs` |
 | `src/system/body-raster.ts:398` | render async | — | `bodySunVs` |
-| `src/system/day-clouds.ts:164` | render | — | `vs`, `entry` |
+| `src/system/day-clouds.ts:172` | render | — | `vs`, `entry` |
 | `src/system/earth-horizons.ts:405` | compute async | `earth horizons staging` | `bake` |
-| `src/system/earth-maps.ts:300` | render | `the Earth` | `vs`, `entry` |
+| `src/system/earth-maps.ts:306` | render | `the Earth` | `vs`, `entry` |
 | `src/system/earth-shore.ts:245` | compute async | — | — |
 | `src/system/earth-shore.ts:272` | compute async | `earth shore bake` | — |
 | `src/system/earth-tiles.ts:1526` | compute | — | `main` |
 | `src/system/earth-tiles.ts:1527` | compute | `bc7 study: a layer` | `main` |
 | `src/system/earth-tiles.ts:3778` | render | `imagery mips` | `vs`, `fs` |
-| `src/system/giant-tile.ts:244` | compute | `giant tile` | `e` |
+| `src/system/giant-tile.ts:244` | compute async | `giant tile` | `e` |
 | `src/system/gtao.ts:118` | compute async | — | `gtao` |
-| `src/system/hd-maps.ts:300` | render | — | `vs`, `entry` |
+| `src/system/hd-maps.ts:304` | render | — | `vs`, `entry` |
 | `src/system/horizon-maps.ts:628` | compute | `horizon bake` | `bake` |
 | `src/system/horizon-maps.ts:629` | compute | `horizon mips` | `mip` |
 | `src/system/scenery-raster.ts:1531` | compute async | — | `cull` |
@@ -2596,12 +2598,7 @@ _Généré le 2026-12-15T18:06:34Z sur `399a8b3e6` (arbre de travail). Ne pas é
 | `src/system/warp-grid.ts:133` | compute async | — | — |
 | `src/telescope/deep-sky-pass.ts:478` | render | — | `vsDeepSky`, `fsDeepSky` |
 | `src/traffic/light-renderer.ts:29` | render | `traffic lamps` | `vs`, `fs` |
-| `src/ui/map3d/gpu.ts:166` | render | `map: bodies` | `bodyVs`, `bodyFs` |
-| `src/ui/map3d/gpu.ts:174` | render | `map: the bodies` | `bodyVs`, `bodyDepthFs` |
-| `src/ui/map3d/gpu.ts:182` | render | `map: stars` | `skyVs`, `skyFs` |
-| `src/ui/map3d/gpu.ts:190` | render | `map: lines` | `lineVs`, `lineFs` |
-| `src/ui/map3d/gpu.ts:198` | render | `map: planisphere` | `planiVs`, `planiFs` |
-| `src/ui/map3d/gpu.ts:206` | render | `map: marks` | `markVs`, `markFs` |
+| `src/ui/map3d/gpu.ts:123` | render async | — | `vs`, `fs` |
 | `src/vegetation/tree-impostors.ts:347` | render async | `tree impostor bake` | `vs`, `fs` |
 | `src/vegetation/tree-impostors.ts:364` | compute async | `tree impostor down` | `down` |
 | `src/vegetation/tree-impostors.ts:475` | render async | `tree canopy bake` | `vsTop`, `fs` |
@@ -2811,19 +2808,19 @@ Leur coût n'apparaît que dans l'intervalle de complétion de la frame (ou d'un
 | station: shadow map | `src/station.ts:213` |
 | station | `src/station.ts:243` |
 | compute pass | `src/system/bc-encode.ts:220` |
-| render pass | `src/system/day-clouds.ts:181` |
-| render pass | `src/system/earth-maps.ts:322` |
+| render pass | `src/system/day-clouds.ts:193` |
+| render pass | `src/system/earth-maps.ts:328` |
 | compute pass | `src/system/earth-tiles.ts:1551` |
 | compute pass | `src/system/earth-tiles.ts:1580` |
 | imagery mips | `src/system/earth-tiles.ts:3809` |
-| render pass | `src/system/hd-maps.ts:320` |
+| render pass | `src/system/hd-maps.ts:324` |
 | horizon mips | `src/system/horizon-maps.ts:767` |
 | terrain cache fade | `src/system/terrain-cache.ts:482` |
 | compute pass | `src/system/terrain-raster.ts:1023` |
 | eots thermal | `src/system/thermal-view.ts:476` |
 | eots inset | `src/system/thermal-view.ts:712` |
 | warp grid | `src/system/warp-grid.ts:164` |
-| render pass | `src/ui/map3d/gpu.ts:503` |
+| render pass | `src/ui/map3d/gpu.ts:510` |
 | tree impostor down | `src/vegetation/tree-impostors.ts:379` |
 | render pass | `src/vegetation/tree-impostors.ts:412` |
 | render pass | `src/vegetation/tree-impostors.ts:551` |

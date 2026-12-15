@@ -218,8 +218,41 @@ var<workgroup> psis: array<f32, N>;
 }
 `;
 
+interface TilePipes {
+  layout: GPUBindGroupLayout;
+  pipe: Record<string, GPUComputePipeline>;
+}
+// (PLAN-REGLAGES-MACHINES B5: the seven pipelines made once a device, asynchronously — before, each bake made them anew,
+// synchronously, on the frame's thread)
+const tilePipes = new WeakMap<GPUDevice, Promise<TilePipes>>();
+export function giantTilePipes(device: GPUDevice): Promise<TilePipes> {
+  let p = tilePipes.get(device);
+  if (!p) {
+    const module = device.createShaderModule({ code: WGSL, label: "giant tile" });
+    const S = GPUShaderStage.COMPUTE;
+    const layout = device.createBindGroupLayout({
+      entries: [
+        { binding: 0, visibility: S, buffer: { type: "uniform", hasDynamicOffset: true } },
+        { binding: 1, visibility: S, buffer: { type: "read-only-storage" } },
+        ...[2, 3, 4, 5, 6, 7].map((binding) => ({ binding, visibility: S, buffer: { type: "storage" as const } })),
+        { binding: 8, visibility: S, storageTexture: { access: "write-only", format: "rgba16float", viewDimension: "3d" } },
+      ],
+    });
+    const pl = device.createPipelineLayout({ bindGroupLayouts: [layout] });
+    const entries = ["seed", "rowsInv", "colsInv", "rowsFwd", "start", "update", "frame"];
+    p = Promise.all(
+      entries.map((e) => device.createComputePipelineAsync({ label: `giant tile ${e}`, layout: pl, compute: { module, entryPoint: e } })),
+    ).then((list) => ({ layout, pipe: Object.fromEntries(entries.map((e, i) => [e, list[i]!])) }));
+    // (a failure not kept: the next bake asks again)
+    p.catch(() => tilePipes.delete(device));
+    tilePipes.set(device, p);
+  }
+  return p;
+}
+
 /** Bakes the tile into the noise texture (noise3d.ts: its slices TILE_Z0 − 1 … TILE_Z0 + TILE_FRAMES): resolves when the GPU
- *  is done, with the time it took [ms] — on the clock, and the GPU's own (NaN: no timestamps). */
+ *  is done, with the time it took [ms] — on the clock (the first bake of a device: its pipelines' compile included), and the
+ *  GPU's own (NaN: no timestamps). */
 export async function bakeGiantTile(
   device: GPUDevice,
   noise: GPUTexture,
@@ -227,23 +260,7 @@ export async function bakeGiantTile(
 ): Promise<{ ms: number; gpuMs: number }> {
   const c = { ...GIANT_TILE, ...o };
   const t0 = performance.now();
-  const module = device.createShaderModule({ code: WGSL, label: "giant tile" });
-  const S = GPUShaderStage.COMPUTE;
-  const layout = device.createBindGroupLayout({
-    entries: [
-      { binding: 0, visibility: S, buffer: { type: "uniform", hasDynamicOffset: true } },
-      { binding: 1, visibility: S, buffer: { type: "read-only-storage" } },
-      ...[2, 3, 4, 5, 6, 7].map((binding) => ({ binding, visibility: S, buffer: { type: "storage" as const } })),
-      { binding: 8, visibility: S, storageTexture: { access: "write-only", format: "rgba16float", viewDimension: "3d" } },
-    ],
-  });
-  const pl = device.createPipelineLayout({ bindGroupLayouts: [layout] });
-  const pipe = Object.fromEntries(
-    ["seed", "rowsInv", "colsInv", "rowsFwd", "start", "update", "frame"].map((e) => [
-      e,
-      device.createComputePipeline({ layout: pl, compute: { module, entryPoint: e } }),
-    ]),
-  ) as Record<string, GPUComputePipeline>;
+  const { layout, pipe } = await giantTilePipes(device);
   const buf = (size: number, usage = GPUBufferUsage.STORAGE) => device.createBuffer({ size, usage });
   const tw = buf(N * 8, GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST);
   const t = new Float32Array(2 * N);

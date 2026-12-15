@@ -284,6 +284,8 @@ async function jupiterCompressed(device: GPUDevice): Promise<HdMap | null> {
   }
 }
 
+const hdPipes = new WeakMap<GPUDevice, { mod: GPUShaderModule; pipes: Map<string, GPURenderPipeline> }>();
+
 export async function loadHdMap(device: GPUDevice, name: MapName, tier: Pick<Tier, "level">, mode: HdMode = "full"): Promise<HdMap | null> {
   const set = HD_SETS[name];
   if (!set || (mode === "relief" && !set.dem)) return null;
@@ -291,9 +293,11 @@ export async function loadHdMap(device: GPUDevice, name: MapName, tier: Pick<Tie
     const compressed = await jupiterCompressed(device);
     if (compressed) return compressed;
   }
-  const mod = device.createShaderModule({ code: PACK, label: "hd pack" });
+  // (PLAN-REGLAGES-MACHINES B5: the module and its pipelines made once a device — before, anew at each map's load)
+  let cache = hdPipes.get(device);
+  if (!cache) hdPipes.set(device, (cache = { mod: device.createShaderModule({ code: PACK, label: "hd pack" }), pipes: new Map() }));
+  const { mod, pipes } = cache;
   const samp = device.createSampler({ magFilter: "linear", minFilter: "linear", addressModeU: "repeat" });
-  const pipes = new Map<string, GPURenderPipeline>();
   const pipe = (entry: string, format: GPUTextureFormat) => {
     let p = pipes.get(entry + format);
     if (!p) {

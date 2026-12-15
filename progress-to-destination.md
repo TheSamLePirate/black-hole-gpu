@@ -34,7 +34,8 @@ dater ([GRAPHICS-PIPELINE](docs/GRAPHICS-PIPELINE.md) §5.1).
 **Jouable partout (15 déc.)** — [PLAN-REGLAGES-MACHINES](docs/PLAN-REGLAGES-MACHINES.md) §0 quinquies : plancher de 30 images/s sur
 le M1 Max et de 24 sur le mini ; compilations prévues, sans image figée ; cockpit vivant et monde filaire pendant les attentes,
 simulation figée. Chantiers A (mesure) → B + C → D. A0–A5 faits (registre des attentes, matrice mesurée sur les deux Macs, premier parcours à froid, orbite tracée inventoriée, boutons
-classés) ; B1 (clé en fonction pure) et B2 (étage 0 : plus d'image figée quand une clé manque, e2e `stage0`) faits ; B3 (file d'anticipation unique) et B4 (calibration après un changement des shaders) faits en première étape, ainsi que C1 (un seul état d'attente, `__bh.loads.wait()`, lu par TARS) ; prochain lot : B5.
+classés) ; B1 (clé en fonction pure) et B2 (étage 0 : plus d'image figée quand une clé manque, e2e `stage0`) faits ; B3 (file d'anticipation unique) et B4 (calibration après un changement des shaders) faits en première étape, ainsi que C1 (un seul état d'attente, `__bh.loads.wait()`, lu par TARS) et le premier lot de B5 (pipelines tardifs une fois par device) ;
+prochain lot : B5, les clés et les gros noyaux.
 
 **Immeubles pendant une éclipse (15 déc.)** — En totalité, les murs de Burgos brillaient en orange : la lumière renvoyée par le sol
 prenait le plein Soleil. Corrigé dans le raster, le sol tracé et le décor tracé ; murs ÷ ciel 5,3 → 0,40, gardé par l'e2e
@@ -171,6 +172,20 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-15 18:45 UTC — B5 (premier lot) : les pipelines tardifs créés une fois, en asynchrone (PLAN-REGLAGES-MACHINES, §7, LOAD-4)
+
+- **Contribution** : chantier B. Trois familles de pipelines étaient créées en synchrone sur le fil de l'image à chaque usage : la
+  tuile des géantes (7, à chaque cuisson), les packers des cartes et des nuages du jour (un module neuf à chaque chargement), la carte 3D
+  (6 à chaque ouverture, une fois pour la carte et une pour la trace au sol). La tuile et la carte sont maintenant compilées en
+  asynchrone une fois par device (et par format de toile), les packers gardent leur module et leurs pipelines par device.
+- **Changements** : `src/system/giant-tile.ts` (`giantTilePipes`), `src/ui/map3d/gpu.ts` (`mapPipelines`), `earth-maps.ts`, `hd-maps.ts`,
+  `day-clouds.ts` ; graphe des chargements (P7–P9, deux lignes de base LOAD-4 retirées, 25 → 23), CARTE-CHARGEMENTS, GRAPHICS-PIPELINE.
+- **Preuve** : test témoin `tests/pipeline-cache.test.ts` (un faux device compte les créations : 7 et 6 une fois par device, un refus
+  redemandé ; sans le cache il en compterait 14 et 12) ; `tsc`, `check-wgsl` 102/102, `load-graph --check`. **Gain non mesuré** : ces
+  à-coups ne l'ont jamais été (CARTE-CHARGEMENTS §5), et Chrome garde déjà les pipelines compilés en cache.
+- **Limites** : la carte reste en 2D le temps de sa première compilation ; les packers restent synchrones à leur première création ;
+  23 sites synchrones tardifs restent au cliquet. Prochain lot de B5 : les clés et les gros noyaux, mesurés sur la matrice A2.
 
 ### 2026-12-15 18:45 UTC — C1 (première étape) : un seul état d'attente (PLAN-REGLAGES-MACHINES, §19, LOAD-5, D14)
 
