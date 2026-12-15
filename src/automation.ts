@@ -1,4 +1,5 @@
 import { calibrator } from "./load/calibration";
+import { waitTracker } from "./load/wait-state";
 import { loadRegister } from "./load/register";
 import { trafficAudit } from "./traffic/audit";
 import { escapeStack } from "./ui/keys";
@@ -913,6 +914,9 @@ export function installBh(c: BhContext) {
         /** B4 — the calibration: its plan ("first", "changed", "done" and the keys), started at, the fingerprint, the store, the keys
          *  total / ready / left / dropped, the time announced [s]. `calibrate(keys?)`: started now (keys given: those, a test's);
          *  `calibrationStop()`: its keys left dropped (the player's choice — interruptible) */
+        /** C1 — the one wait state (load/wait-state.ts): waiting, its kind (gpu, veil, compile, data), what, since [ms], the time
+         *  announced [s], what the world shows (full, partial, stage0, held), the works the image does not wait for */
+        wait: () => waitTracker.state,
         calibration: () => calibrator.state(renderer),
         calibrate: (keys?: number[]) => (keys ? renderer.calibrate(keys) : calibrator.start(renderer, Date.now())),
         calibrationStop: () => renderer.anticipation.drop("calibration", performance.now()),

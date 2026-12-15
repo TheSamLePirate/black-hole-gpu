@@ -34,7 +34,7 @@ dater ([GRAPHICS-PIPELINE](docs/GRAPHICS-PIPELINE.md) §5.1).
 **Jouable partout (15 déc.)** — [PLAN-REGLAGES-MACHINES](docs/PLAN-REGLAGES-MACHINES.md) §0 quinquies : plancher de 30 images/s sur
 le M1 Max et de 24 sur le mini ; compilations prévues, sans image figée ; cockpit vivant et monde filaire pendant les attentes,
 simulation figée. Chantiers A (mesure) → B + C → D. A0–A5 faits (registre des attentes, matrice mesurée sur les deux Macs, premier parcours à froid, orbite tracée inventoriée, boutons
-classés) ; B1 (clé en fonction pure) et B2 (étage 0 : plus d'image figée quand une clé manque, e2e `stage0`) faits ; B3 (file d'anticipation unique) et B4 (calibration après un changement des shaders) faits en première étape ; prochain lot : C1.
+classés) ; B1 (clé en fonction pure) et B2 (étage 0 : plus d'image figée quand une clé manque, e2e `stage0`) faits ; B3 (file d'anticipation unique) et B4 (calibration après un changement des shaders) faits en première étape, ainsi que C1 (un seul état d'attente, `__bh.loads.wait()`, lu par TARS) ; prochain lot : B5.
 
 **Immeubles pendant une éclipse (15 déc.)** — En totalité, les murs de Burgos brillaient en orange : la lumière renvoyée par le sol
 prenait le plein Soleil. Corrigé dans le raster, le sol tracé et le décor tracé ; murs ÷ ciel 5,3 → 0,40, gardé par l'e2e
@@ -171,6 +171,18 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-15 18:45 UTC — C1 (première étape) : un seul état d'attente (PLAN-REGLAGES-MACHINES, §19, LOAD-5, D14)
+
+- **Contribution** : chantier C, décision D14 (« un état lisible d'abord »). Quatre systèmes disaient chacun une part de l'attente
+  (étapes de chargement, compilations, tuiles, voile et reprise du GPU) ; la jauge lisait le renderer, le voile le sien, TARS rien.
+  `src/load/wait-state.ts` les lit une fois par image en un état unique : sa sorte, ce qu'on attend, depuis quand, la durée annoncée et ce
+  que le monde montre (tout, en partie, étage 0, image retenue). C2–C6 (cockpit, volets, filaire, simulation figée) en décideront.
+- **Changements** : `main.ts` (écrit l'état après le registre ; la jauge des compilations prend son temps restant), `__bh.loads.wait()`,
+  `game/tools.ts` (`perf().graphics.wait`, la situation de TARS) ; BH-API.
+- **Preuve** : tests unitaires (`tests/wait-state.test.ts`, 5) ; `tsc`. **En jeu : non mesuré** (gros e2e de fin de C).
+- **Limites** : le voile et Labo lisent encore leurs systèmes directement (retrait à dater avec C2) ; le registre A1 pas encore affiché
+  dans Labo.
 
 ### 2026-12-15 18:35 UTC — B4 (première étape) : la calibration après un changement des shaders (PLAN-REGLAGES-MACHINES, §7, D10)
 

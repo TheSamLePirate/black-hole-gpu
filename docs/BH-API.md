@@ -1179,6 +1179,12 @@ while `earthTiles.pending > 0`, and `held image` while `holdImage` runs. The reg
   the keys left × this session's mean compile (null: none measured yet). `calibrate(keys?)`: started now (keys given: those, a test's);
   `calibrationStop()`: its keys not yet ready dropped (interruptible — then not marked done, asked again next session);
   `calibrationSave()`: the census merged into the store now (main.ts does it every 30 s and when the page goes).
+- `wait()` (15 Dec 2026, C1, `load/wait-state.ts`) → `{ waiting, kind: "none"|"gpu"|"veil"|"compile"|"data", what, since, etaS, world:
+  "full"|"partial"|"stage0"|"held", background }`: the one wait state, written each frame by main.ts from the veil, the GPU's recovery,
+  the loading stages, the compiles, the tiles and what the image shows. `waiting` only when the player lacks something (a compile
+  behind a full image is `background`); `since` [performance.now ms] kept while the same kind lasts; `etaS` the time announced (the
+  scene's tracer's for a compile, the stages' own for data; null: unknown). The compile meter's time left and TARS's
+  `game.perf().graphics.wait` read the same state.
 
 ```js
 (__bh.loads.reset(), __bh.loads.holdImage(2500), true)

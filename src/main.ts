@@ -388,6 +388,7 @@ import { mouth, setSceneTime } from "./wormhole";
 import { fmtWarp, realTimeSpeed, stepWarp, warpLadder } from "./clock";
 import { clock, loading, setLeftWord } from "./loading";
 import { calibrator } from "./load/calibration";
+import { waitTracker } from "./load/wait-state";
 import { loadRegister } from "./load/register";
 import { preventPageZoom } from "./ui/nozoom";
 import { watchMobile } from "./ui/mobile";
@@ -12108,8 +12109,10 @@ async function main() {
       // (which: the kernel and the features of its variant — the first one, the others counted)
       if (compiling) {
         const now = renderer.compilingNow;
-        // (and the scene's tracer's time left, once a compile's pace is known — renderer.sceneCompileEta)
-        const eta = renderer.sceneCompileEta();
+        // (and the time left: the wait state's — C1: the scene's tracer's once a compile's pace is known, a stage's own —, or the
+        // scene's tracer's for a background compile)
+        const w = waitTracker.state;
+        const eta = w.waiting && w.etaS !== null ? w.etaS : renderer.sceneCompileEta();
         const left = eta && eta > 0 ? ` · ~${clock(eta)}` : "";
         compileText.textContent = now.length
           ? `${t("Compiling shaders")} · ${now[0]}${compiling > 1 ? ` · +${compiling - 1}` : ""}${left}`
@@ -12602,6 +12605,22 @@ async function main() {
           simRuns: session.runs,
           inputsHeld: gameEntry.busy || session.gpuHeld,
           works,
+        });
+        // (C1: the one wait state — the veil, the GPU's recovery, the stages, the compiles, the tiles, what the world shows —, read by
+        // the meter, __bh.loads.wait() and TARS's situation)
+        waitTracker.update({
+          now,
+          veil: gameEntry.busy,
+          gpuRecovering: session.gpuHeld,
+          stages: loading.pending,
+          compiles: renderer.compilesPending,
+          compilingNow: renderer.compilingNow,
+          compileEtaS: renderer.sceneCompileEta(),
+          stage0: renderer.stage0Now,
+          waitingSky: renderer.skyWaiting,
+          standIns: done.standIns.length,
+          imageHeld: !!st && !renderer.sceneFresh,
+          tiles: renderer.earthTiles.pending,
         });
       });
     // (a recording kept — RV7 —: the frame just encoded, as it was drawn)

@@ -10,6 +10,7 @@
 //   __bh.game.save("before TMI"); __bh.game.load("before TMI")
 //   await __bh.game.audit({ planner: true })
 
+import { waitTracker } from "../load/wait-state";
 import { windowsIntegratedGpu } from "../tier";
 import { gpuTipText } from "../ui/gpu-tip";
 import { runwaySitesNear, siteByName, worldSite } from "../world/fieldsite";
@@ -1166,6 +1167,8 @@ export class GameTools {
       // (the shader compiles: running, queued, the scene's tracer's time left; a Windows laptop on its integrated GPU, and
       // the way out — docs/PLAN-LEAN-TRACER-KERNELS.md P2)
       graphics: {
+        // (C1: what the player waits for now — load/wait-state.ts —, as the meter and __bh.loads.wait() say it)
+        wait: waitTracker.state,
         compiling: r.compilingNow,
         compilesPending: r.compilesPending,
         sceneCompileEtaS: r.sceneCompileEta(),
