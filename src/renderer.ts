@@ -6986,6 +6986,17 @@ export class Renderer {
     this.drawStage0(enc, t, s, k);
   }
   private stage0FadeAt = -1;
+  /** PLAN-REGLAGES-MACHINES D1: the environment's signals the renderer holds — the body the view is near and the eye's height over
+   *  its sphere [km], the sea drawn this frame, the far buildings resident round the eye (quality/environment.ts) */
+  envSignals(): { near: string | null; altKm: number; sea: boolean; buildings: number } {
+    const n = this.lastNear;
+    return {
+      near: n ? (this.lastBodies[n.index]?.id ?? null) : null,
+      altKm: n ? ((n.distance - n.radius) * M_METRES) / 1e3 : Number.POSITIVE_INFINITY,
+      sea: this.seaSurfaceDrawn,
+      buildings: this.buildingFar?.recordsResident() ?? 0,
+    };
+  }
   private rtMissing = false;
   /** C5 — D7: the world cannot be shown — the last realtime trace drew stage 0 or nothing (the image held) — the flight held by it */
   get sceneMissing(): boolean {

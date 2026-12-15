@@ -37,7 +37,8 @@ simulation figée. Chantiers A (mesure) → B + C → D. A0–A5 faits (registre
 classés) ; B1 (clé en fonction pure) et B2 (étage 0 : plus d'image figée quand une clé manque, e2e `stage0`) faits ; B3 (file d'anticipation unique) et B4 (calibration après un changement des shaders) faits en première étape, ainsi que C1 (un seul état d'attente, `__bh.loads.wait()`, lu par TARS) et le premier lot de B5 (pipelines tardifs une fois par device). **Gros e2e de fin de B à vrai froid sur le mini : 0 s d'image
 figée (avant 20,3 s), voile du lancement 3,1 s (avant 27,9 s)** ; reste la saccade (≈ 0,7 s entre images pendant les compilations).
 chantier C fini (C1–C6, gros e2e à vrai froid sur kerr-mini : 0 s d'image figée, 0 s aveugle) ; B6 attend Q24, Q19 appliquée selon
-sa proposition, Q20 (style du filaire) à Sam ; prochain lot : D1 (le classificateur d'environnement).
+sa proposition, Q20 (style du filaire) à Sam ; D1 (le classificateur d'environnement) fait ; prochain lot : D2 (le banc de coût par
+environnement).
 
 **Immeubles pendant une éclipse (15 déc.)** — En totalité, les murs de Burgos brillaient en orange : la lumière renvoyée par le sol
 prenait le plein Soleil. Corrigé dans le raster, le sol tracé et le décor tracé ; murs ÷ ciel 5,3 → 0,40, gardé par l'e2e
@@ -174,6 +175,20 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-15 21:05 UTC — D1 : le jeu sait dans quel environnement il est (PLAN-REGLAGES-MACHINES RM1, §8, §19)
+
+- **Contribution** : chantier D ouvert. Un profil de réglages par machine et par environnement suppose que le jeu reconnaisse
+  l'environnement ; il le fait désormais à partir de ses propres signaux, de façon stable.
+- **Changements** : `src/quality/environment.ts` (onze environnements, classificateur pur, seuils à bande, temps de garde 1,5 s) ;
+  `renderer.envSignals()`, `BuildingFar.recordsResident()` ; la lecture à chaque image dans `main.ts` (le Soleil à l'œil redemandé
+  toutes les 5 s) ; `__bh.env()` ; une ligne « environnement » du HUD de diagnostic (FR/EN) ; BH-API, E2E-CATALOGUE, plan (découpage
+  de D en D1–D4).
+- **Preuve** : 17 tests unitaires ; e2e `environment` sur ce Mac sans fenêtre : orbite E-ORB, 11 km E-HAUT, Toulon à 600 m E-VILLE
+  (48 203 bâtiments résidents), Edwards E-RELIEF (1 531). Liste des environnements non validée par Sam (Q2) ; seuil de la ville calé
+  sur une seule mesure.
+- **Limites** : hauteur sur la mer pour le vol haut ; E-NUIT, E-METEO, E-PISTE, E-SOL et E-ASTRE vérifiés seulement en unitaires ;
+  rien n'est appliqué d'après l'environnement avant D4. Suite : D2, le banc de coût par environnement.
 
 ### 2026-12-15 20:50 UTC — C6 et la fin de C : toutes les transitions sous le même mécanisme, parcours à vrai froid sans image figée (PLAN-REGLAGES-MACHINES, §19)
 

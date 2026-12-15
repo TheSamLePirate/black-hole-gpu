@@ -1,6 +1,7 @@
 import { calibrator } from "./load/calibration";
 import { waitTracker } from "./load/wait-state";
 import { waitView } from "./load/wait-view";
+import { envTracker } from "./quality/environment";
 import { loadRegister } from "./load/register";
 import { trafficAudit } from "./traffic/audit";
 import { escapeStack } from "./ui/keys";
@@ -883,6 +884,9 @@ export function installBh(c: BhContext) {
         lost: () => renderer.lost,
         frames: () => renderer.frameTelemetry,
       },
+      /** PLAN-REGLAGES-MACHINES D1 — the environment the game reads itself in (quality/environment.ts): the one held, since when, the
+       *  frame's own answer waiting its dwell, the changes, and the signals it was read from (read only) */
+      env: () => ({ ...envTracker.state, signals: envTracker.signals }),
       /** PLAN-REGLAGES-MACHINES A1 — the loads' register (load/register.ts): each frame's class I/V/A/B, the episodes V/A/B with the
        *  works under way, the longest frozen span; `holdImage(ms)`: the scene not drawn for that long, as a missing kernel (the
        *  register's positive witness) */

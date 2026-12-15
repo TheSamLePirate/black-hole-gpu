@@ -390,6 +390,7 @@ import { clock, loading, setLeftWord } from "./loading";
 import { calibrator } from "./load/calibration";
 import { waitTracker } from "./load/wait-state";
 import { craftClass, waitView } from "./load/wait-view";
+import { ENVIRONMENTS, envTracker } from "./quality/environment";
 import { loadRegister } from "./load/register";
 import { preventPageZoom } from "./ui/nozoom";
 import { watchMobile } from "./ui/mobile";
@@ -12021,6 +12022,9 @@ async function main() {
   const jitterProbe = new JitterProbe();
   const camProbe = new CamProbe();
   let jitterClock = 0;
+  // (D1: the Sun's height at the eye, asked again every 5 s or 20 km — it moves slowly)
+  let envSunAt = Number.NEGATIVE_INFINITY;
+  let envSun = { lat: 0, lon: 0, deg: 0 };
   /** the probe's lever: the flight stepped by this each turn whatever the loop's interval [s] (null: the interval) */
   let jitterStep: number | null = null;
   renderer.onSubmitDone = (sub, done) => jitterProbe.submitted(sub, done);
@@ -12646,6 +12650,24 @@ async function main() {
           refreshGui();
         }
         renderer.shuttersTarget = waitView.state.shutters;
+        // (D1 — the environment: the class of scene whose costs look alike, the unit of a machine's profile — read, applied later)
+        const es = renderer.envSignals();
+        const g = es.near === "earth" ? camera.geoNow() : null;
+        if (g && (now - envSunAt > 5000 || Math.abs(g.lat - envSun.lat) > 0.2 || Math.abs(g.lon - envSun.lon) > 0.2)) {
+          envSunAt = now;
+          envSun = { lat: g.lat, lon: g.lon, deg: azAltAt("sun", g.lat, g.lon, 0, dateOf(sim.time).getTime()).alt };
+        }
+        envTracker.update(now, {
+          ours: camera.rigWorld()?.ours ?? true,
+          near: es.near,
+          altKm: g ? g.alt / 1e3 : es.altKm,
+          onFoot: camera.character.active,
+          rain: renderer.rain && !renderer.rain.dust ? renderer.rain.rain : 0,
+          sunDeg: g ? envSun.deg : null,
+          sea: es.sea,
+          buildings: es.buildings,
+          gearDown: settings.ship && craftClass(settings.vessel) === "aircraft" && camera.gearDown,
+        });
       });
     // (a recording kept — RV7 —: the frame just encoded, as it was drawn)
     // (its clock the flight's steps, every one — a frame not drawn (the rate's cap) still stepped: its step carried to the next kept)
@@ -13608,6 +13630,9 @@ async function main() {
     else if (settings.motion === "barycentric") lines.push(t("at rest in the centre-of-mass frame"));
     for (const g of camera.pad.list())
       lines.push(tf("controller: {0} · {1} · {2} buttons", g.id, g.mapping || t("no mapping"), g.buttons.length));
+    // (D1: the environment the game reads itself in)
+    const env = envTracker.state.id;
+    if (env) lines.push(tf("environment: {0} · {1}", env, ENVIRONMENTS[env][lang === "fr" ? "fr" : "en"]));
     statsEl.innerHTML = lines.join("<br>");
     const cam = cameraFrame(settings);
     readoutEl.innerHTML = physicalReadouts(settings.spin, settings.massSolar, cam)

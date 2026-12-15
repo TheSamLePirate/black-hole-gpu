@@ -373,6 +373,12 @@ export class BuildingFar {
   remask(keys: ReadonlySet<string>) {
     for (const k of keys) if (this.residents.has(k)) this.evict(k);
   }
+  /** (PLAN-REGLAGES-MACHINES D1) the buildings resident round the eye — the city's density, an environment's signal */
+  recordsResident(): number {
+    let n = 0;
+    for (const r of this.residents.values()) if (r.slot >= 0) n += r.records;
+    return n;
+  }
   /** the buildings left out under imported objects in the resident cells */
   maskedCount(): number {
     let n = 0;

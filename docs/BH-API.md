@@ -1140,6 +1140,17 @@ The loss's reason when the device is lost (null while it is up).
 
 *Used in:* `tests/e2e/gpu-recovery.e2e.test.ts`.
 
+### `__bh.env()` → `{ id, since, next, nextSince, changes, signals }`
+
+The environment the game reads itself in (PLAN-REGLAGES-MACHINES D1 = RM1, 15 Dec 2026 — `src/quality/environment.ts`): `id` one of
+`E-ESP`, `E-ORB`, `E-HAUT`, `E-RELIEF`, `E-VILLE`, `E-MER`, `E-PISTE`, `E-METEO`, `E-NUIT`, `E-SOL`, `E-ASTRE` (the plan's §4, Q2:
+Sam to validate the list), held since `since` [ms]; `next` this frame's own answer — taken once it has held 1.5 s (`ENV_DWELL_MS`) —
+and `changes` the changes taken. `signals`: what it was read from — `near` (the body), `altKm` (over the sea on the Earth,
+`camera.geoNow`; over the body's sphere elsewhere), `onFoot`, `rain`, `sunDeg`, `sea` (drawn this frame), `buildings` (the far layer's
+resident round the eye), `gearDown`. Read only: no profile is applied from it yet (D2–D4). Shown in the diagnostic HUD's line
+« environment ».
+*Used in:* `environment.e2e.test.ts`.
+
 ### `__bh.loads` → object
 
 PLAN-REGLAGES-MACHINES A1 (= PLAN-VERIFICATION-CHARGEMENTS VC5), since 15 Dec 2026: the loads' register at run time
