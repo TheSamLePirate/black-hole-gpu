@@ -43,6 +43,7 @@ import {
 import { composeKernelKey, KeyCensus, type KeyInputs, NO_KEY_INPUTS } from "./system/kernel-key";
 import { Stage0, stage0Look } from "./system/stage0";
 import { AnticipationQueue } from "./load/anticipation";
+import { calibrationEstimateS, fingerprint } from "./load/calibration";
 import { WgslSpecialiser } from "./system/wgsl-specialise";
 import { RASTER_HINT_BINDING, RASTER_HINT_TEXTURE_LIMIT, SUN_SHADOW_BINDING, SUN_SHADOW_TEXTURE_LIMIT } from "./system/terrain-raster-hint";
 import {
@@ -7793,7 +7794,34 @@ export class Renderer {
     this.anticipation.ask("title", key, performance.now());
     this.traceVariant("rt", key);
   }
-  /** the compiles queued ahead of a launch dropped (the one running finishes: a compile cannot be cancelled) */
+  private traceFingerprintMemo = "";
+  /** B4 — the tracer's source's fingerprint (load/calibration.ts): the calibration compiles again when it changes */
+  get traceFingerprint(): string {
+    this.traceFingerprintMemo ||= fingerprint(this.traceSource);
+    return this.traceFingerprintMemo;
+  }
+  /** B4 — the calibration's keys asked ahead (source "calibration"), those not already compiled; their count */
+  calibrate(keys: readonly number[]): number {
+    if (this.lost) return 0;
+    let n = 0;
+    for (const key of keys) {
+      if (this.variants.get(key)?.rt) continue;
+      if (this.anticipation.ask("calibration", key, performance.now())) n++;
+      this.traceVariant("rt", key);
+    }
+    return n;
+  }
+  /** B4 — the calibration under way: its keys, those ready, those left, the time announced [s] (the session's compiles' mean) */
+  calibration() {
+    const mine = this.anticipation.report().entries.filter((e) => e.source === "calibration");
+    const ready = mine.filter((e) => e.readyAt !== null || e.usedAt !== null).length;
+    const dropped = mine.filter((e) => e.droppedAt !== null && e.readyAt === null).length;
+    const left = mine.length - ready - dropped;
+    const secs = this.compileLog.filter((c) => c.ok && c.pipeline === "main").map((c) => c.seconds);
+    return { total: mine.length, ready, left, dropped, estimateS: left ? calibrationEstimateS(left, secs) : 0 };
+  }
+  /** the compiles queued ahead of a launch dropped (the one running finishes: a compile cannot be cancelled) — the calibration's
+   *  stay (B4: it runs through the play) */
   prewarmStop() {
     const now = performance.now();
     this.anticipation.drop("title", now);

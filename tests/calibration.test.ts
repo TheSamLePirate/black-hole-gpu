@@ -1,0 +1,144 @@
+import { expect, test } from "bun:test";
+import {
+  CALIBRATION_MAX,
+  CALIBRATION_STORE,
+  type CalibrationTarget,
+  Calibrator,
+  calibrationEstimateS,
+  calibrationPlan,
+  emptyStore,
+  fingerprint,
+  mergeSeen,
+  parseStore,
+  SEEN_TTL_MS,
+} from "../src/load/calibration";
+
+// PLAN-REGLAGES-MACHINES B4 (D10) — the calibration (src/load/calibration.ts): the keys a player reached kept with their use, compiled
+// again ahead when the tracer's source changed. Witnesses: a changed source asks the most used keys (positive); the same source, or
+// nothing kept, asks none (negative).
+
+test("the fingerprint: stable for a text, changed by one character", () => {
+  expect(fingerprint("fn main() {}")).toBe(fingerprint("fn main() {}"));
+  expect(fingerprint("fn main() {}")).not.toBe(fingerprint("fn main() { }"));
+  expect(fingerprint("")).toMatch(/^[0-9a-f]{8}$/);
+});
+
+test("the store read back: malformed values dropped, never a throw", () => {
+  expect(parseStore(null)).toEqual(emptyStore());
+  expect(parseStore("{nope")).toEqual(emptyStore());
+  const s = parseStore(JSON.stringify({ calibrated: "ab", keys: [{ key: 5, frames: 3, last: 1 }, { key: -1 }, null, { key: 2.5 }] }));
+  expect(s).toEqual({ calibrated: "ab", keys: [{ key: 5, frames: 3, last: 1 }] });
+});
+
+test("merged: frames added, most used first, the unseen for 60 days dropped", () => {
+  let s = mergeSeen(
+    emptyStore(),
+    [
+      { key: 1, frames: 10 },
+      { key: 2, frames: 50 },
+    ],
+    0,
+  );
+  s = mergeSeen(s, [{ key: 1, frames: 100 }], 1000);
+  expect(s.keys.map((k) => [k.key, k.frames])).toEqual([
+    [1, 110],
+    [2, 50],
+  ]);
+  s = mergeSeen(s, [{ key: 1, frames: 1 }], SEEN_TTL_MS + 500);
+  expect(s.keys.map((k) => k.key)).toEqual([1]);
+});
+
+test("the plan: nothing kept — none; the same shaders — none; changed — the most used, at most 8", () => {
+  expect(calibrationPlan(emptyStore(), "aa").reason).toBe("first");
+  const keys = Array.from({ length: 12 }, (_, i) => ({ key: i, frames: 100 - i, last: 0 }));
+  expect(calibrationPlan({ calibrated: "aa", keys }, "aa")).toEqual({ needed: false, reason: "done", keys: [] });
+  const p = calibrationPlan({ calibrated: "aa", keys }, "bb");
+  expect(p.needed).toBe(true);
+  expect(p.keys).toEqual(keys.slice(0, CALIBRATION_MAX).map((k) => k.key));
+});
+
+test("the time announced: the keys left × the session's mean compile; none measured — null", () => {
+  expect(calibrationEstimateS(3, [10, 20])).toBe(45);
+  expect(calibrationEstimateS(3, [])).toBeNull();
+});
+
+function fakeRenderer(print: string, census: { key: number; frames: number }[]) {
+  const asked: number[] = [];
+  let left = 0;
+  let dropped = 0;
+  const r: CalibrationTarget & { asked: number[]; finish(): void; stop(): void } = {
+    traceFingerprint: print,
+    keyCensus: { list: () => census },
+    calibrate: (keys) => {
+      asked.push(...keys);
+      left = keys.length;
+      return keys.length;
+    },
+    calibration: () => ({ total: asked.length, ready: asked.length - left - dropped, left, dropped, estimateS: null }),
+    asked,
+    finish: () => {
+      left = 0;
+    },
+    stop: () => {
+      dropped = left;
+      left = 0;
+    },
+  };
+  return r;
+}
+
+test("a session after a shader change: the kept keys asked, then marked calibrated once in; the next session asks none", () => {
+  const mem = new Map<string, string>();
+  const storage = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v) };
+  // (session 1, shaders "v1": nothing kept — no calibration; the keys seen saved, calibrated for v1)
+  const c1 = new Calibrator(() => storage);
+  const r1 = fakeRenderer("v1", [
+    { key: 11, frames: 500 },
+    { key: 22, frames: 20 },
+  ]);
+  expect(c1.start(r1, 0)).toBe(0);
+  c1.save(r1, 1);
+  expect(JSON.parse(mem.get(CALIBRATION_STORE)!).calibrated).toBe("v1");
+  // (session 2, shaders "v2": the two keys asked, most used first; not calibrated until they are in)
+  const c2 = new Calibrator(() => storage);
+  const r2 = fakeRenderer("v2", []);
+  expect(c2.start(r2, 2)).toBe(2);
+  expect(r2.asked).toEqual([11, 22]);
+  expect(c2.start(r2, 3)).toBe(0); // (once a session)
+  c2.save(r2, 4);
+  expect(JSON.parse(mem.get(CALIBRATION_STORE)!).calibrated).toBe("v1");
+  r2.finish();
+  c2.save(r2, 5);
+  expect(JSON.parse(mem.get(CALIBRATION_STORE)!).calibrated).toBe("v2");
+  // (session 3, still "v2": nothing asked)
+  const c3 = new Calibrator(() => storage);
+  const r3 = fakeRenderer("v2", []);
+  expect(c3.start(r3, 6)).toBe(0);
+  expect(c3.plan?.reason).toBe("done");
+});
+
+test("an interrupted calibration (its keys dropped before ready) is not marked done: the next session asks them again", () => {
+  const mem = new Map<string, string>();
+  const storage = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v) };
+  mem.set(CALIBRATION_STORE, JSON.stringify({ calibrated: "v1", keys: [{ key: 11, frames: 9, last: 0 }] }));
+  const c = new Calibrator(() => storage);
+  const r = fakeRenderer("v2", []);
+  expect(c.start(r, 1)).toBe(1);
+  r.stop();
+  c.save(r, 2);
+  expect(JSON.parse(mem.get(CALIBRATION_STORE)!).calibrated).toBe("v1");
+  const again = new Calibrator(() => storage);
+  expect(again.start(fakeRenderer("v2", []), 3)).toBe(1);
+});
+
+test("a census read lower than before (a new renderer after a GPU loss) counts from zero, not negative", () => {
+  const mem = new Map<string, string>();
+  const storage = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v) };
+  const c = new Calibrator(() => storage);
+  const census = [{ key: 7, frames: 100 }];
+  const r = fakeRenderer("v1", census);
+  c.save(r, 0);
+  census[0]!.frames = 30;
+  c.save(r, 1);
+  expect(JSON.parse(mem.get(CALIBRATION_STORE)!).keys[0].frames).toBe(130);
+});

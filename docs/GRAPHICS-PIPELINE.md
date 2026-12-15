@@ -1850,7 +1850,9 @@ profil, le mémo la rend instantanée.
 terrestre du titre (`prewarmEarthFlight`), le but d'un voyage (`prewarmNear`), la clé en avance (`aheadKey`) et la calibration (B4) —
 passent par une seule file qui nomme leur source et garde leur sort : prête avant sa première image (à temps, avec son avance), utilisée
 avant d'être prête (en retard : un substitut ou l'étage 0 entre-temps), abandonnée prête (compilée pour rien). Elle remplace l'ensemble
-`prewarmKeys`. Lue par `__bh.loads.anticipation()`. Les autres demandeurs du plan (outils de placement, préréglages, sauvegardes, trou de
+`prewarmKeys`. Lue par `__bh.loads.anticipation()`. **La calibration** (B4, `load/calibration.ts`) y verse, une fois par session avec le
+titre, les clés que ce navigateur a atteintes avant (gardées dans `localStorage`, les 8 plus vues) quand l'empreinte du source du traceur
+a changé ; elle continue pendant le jeu, la clé d'un lancement passant devant (place urgente de la file des compilations). Les autres demandeurs du plan (outils de placement, préréglages, sauvegardes, trou de
 ver, météo, plan de vol) et le budget commun avec les tuiles restent à brancher.
 
 ### 5.3 Taille des noyaux (statique, mesurée aujourd'hui)

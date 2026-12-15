@@ -1,0 +1,168 @@
+// PLAN-REGLAGES-MACHINES B4 (Sam's D10) — the calibration: at the first launch after the shaders changed, the kernels this player is
+// likely to need compiled ahead, in the background, while they play (the title, the cockpit), interruptible. "Likely": the keys this
+// browser's renderer reached before (B1's census, kept in localStorage with how long each was the camera's), most used first; the
+// tracer's source's fingerprint says when they must be compiled again (the browser's shader cache keeps the old ones only). The
+// compiles go through the anticipation queue (B3, source "calibration"): a launch's own key passes them (CompileQueue's urgent slot).
+// Pure parts here, tested under Bun (tests/calibration.test.ts); main.ts wires them.
+
+/** FNV-1a 32 of a text: the tracer's source's fingerprint */
+export function fingerprint(text: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return (h >>> 0).toString(16).padStart(8, "0");
+}
+
+export interface SeenKey {
+  key: number;
+  /** frames it was the live key */
+  frames: number;
+  /** last seen [ms since 1970] */
+  last: number;
+}
+
+/** what localStorage keeps (CALIBRATION_STORE) */
+export interface CalibrationStore {
+  /** the fingerprint the keys were last compiled for (the calibration done); "" never */
+  calibrated: string;
+  keys: SeenKey[];
+}
+
+export const CALIBRATION_STORE = "bh.kernelKeys.v1";
+/** at most so many keys compiled by a calibration: the most used */
+export const CALIBRATION_MAX = 8;
+/** a key kept this long unseen at most (60 days) */
+export const SEEN_TTL_MS = 60 * 86_400_000;
+const KEEP = 32;
+
+export function emptyStore(): CalibrationStore {
+  return { calibrated: "", keys: [] };
+}
+
+/** a stored value read back, anything malformed dropped */
+export function parseStore(raw: string | null): CalibrationStore {
+  if (!raw) return emptyStore();
+  try {
+    const v = JSON.parse(raw) as Partial<CalibrationStore>;
+    const keys = Array.isArray(v.keys)
+      ? v.keys.filter(
+          (k): k is SeenKey => !!k && Number.isInteger(k.key) && k.key >= 0 && Number.isFinite(k.frames) && Number.isFinite(k.last),
+        )
+      : [];
+    return { calibrated: typeof v.calibrated === "string" ? v.calibrated : "", keys };
+  } catch {
+    return emptyStore();
+  }
+}
+
+/** the census's keys merged into the store: frames added, last seen updated; the oldest past the TTL and beyond 32 dropped */
+export function mergeSeen(store: CalibrationStore, seen: { key: number; frames: number }[], now: number): CalibrationStore {
+  const m = new Map(store.keys.map((k) => [k.key, { ...k }]));
+  for (const s of seen) {
+    if (!(s.frames > 0)) continue;
+    const k = m.get(s.key);
+    if (k) (k.frames += s.frames), (k.last = now);
+    else m.set(s.key, { key: s.key, frames: s.frames, last: now });
+  }
+  const keys = [...m.values()]
+    .filter((k) => now - k.last <= SEEN_TTL_MS)
+    .sort((a, b) => b.frames - a.frames)
+    .slice(0, KEEP);
+  return { calibrated: store.calibrated, keys };
+}
+
+export interface CalibrationPlan {
+  needed: boolean;
+  /** "first" (nothing kept yet), "changed" (the shaders changed since), "done" (calibrated for these shaders) */
+  reason: "first" | "changed" | "done";
+  keys: number[];
+}
+
+/** what a launch must compile ahead: the most used keys, when the shaders changed since they were last compiled */
+export function calibrationPlan(store: CalibrationStore, print: string): CalibrationPlan {
+  if (!store.keys.length) return { needed: false, reason: "first", keys: [] };
+  if (store.calibrated === print) return { needed: false, reason: "done", keys: [] };
+  return { needed: true, reason: "changed", keys: store.keys.slice(0, CALIBRATION_MAX).map((k) => k.key) };
+}
+
+/** the time announced [s]: the keys left × the mean of the compiles measured this session (null: none measured yet) */
+export function calibrationEstimateS(left: number, compileSeconds: number[]): number | null {
+  const s = compileSeconds.filter((x) => x > 0);
+  if (!s.length) return null;
+  return Math.round((left * s.reduce((a, b) => a + b, 0)) / s.length);
+}
+
+/** what the calibrator needs of the renderer */
+export interface CalibrationTarget {
+  readonly traceFingerprint: string;
+  readonly keyCensus: { list(): { key: number; frames: number }[] };
+  calibrate(keys: readonly number[]): number;
+  calibration(): { total: number; ready: number; left: number; dropped: number; estimateS: number | null };
+}
+
+/** where it keeps its store (localStorage in the page; a Map in the tests) */
+export interface CalibrationStorage {
+  getItem(k: string): string | null;
+  setItem(k: string, v: string): void;
+}
+
+/**
+ * The page's calibrator: the store read once, the census's keys merged into it now and then (`save`), the calibration started once
+ * a session (`start`, main.ts: the title open some seconds) and marked done for these shaders when its keys are all in.
+ */
+export class Calibrator {
+  plan: CalibrationPlan | null = null;
+  startedAt: number | null = null;
+  private store: CalibrationStore | null = null;
+  private saved = new Map<number, number>();
+  constructor(private storage: () => CalibrationStorage | null) {}
+
+  private read(): CalibrationStore {
+    if (!this.store) {
+      let raw: string | null = null;
+      try {
+        raw = this.storage()?.getItem(CALIBRATION_STORE) ?? null;
+      } catch {}
+      this.store = parseStore(raw);
+    }
+    return this.store;
+  }
+
+  /** the calibration started for this session: its plan, the keys asked (0: none needed) */
+  start(r: CalibrationTarget, now: number): number {
+    if (this.startedAt !== null) return 0;
+    this.startedAt = now;
+    this.plan = calibrationPlan(this.read(), r.traceFingerprint);
+    return this.plan.needed ? r.calibrate(this.plan.keys) : 0;
+  }
+
+  /** the census's new frames merged and kept; the shaders marked calibrated when nothing is left to compile for them */
+  save(r: CalibrationTarget, now: number) {
+    const s = this.read();
+    const delta: { key: number; frames: number }[] = [];
+    for (const e of r.keyCensus.list()) {
+      // (a census read lower than last time: a new renderer — a GPU loss —, its counts from zero again)
+      const prev = this.saved.get(e.key) ?? 0;
+      const d = e.frames >= prev ? e.frames - prev : e.frames;
+      if (d > 0) delta.push({ key: e.key, frames: d });
+      this.saved.set(e.key, e.frames);
+    }
+    const next = mergeSeen(s, delta, now);
+    // (calibrated for these shaders: no calibration was needed — the keys of this session compiled under them —, or its keys are all
+    // in; interrupted — keys dropped before they were ready —, the next session asks them again)
+    const c = this.plan?.needed ? r.calibration() : null;
+    if (this.plan && (!c || (c.left === 0 && c.dropped === 0))) next.calibrated = r.traceFingerprint;
+    this.store = next;
+    try {
+      this.storage()?.setItem(CALIBRATION_STORE, JSON.stringify(next));
+    } catch {}
+  }
+
+  state(r: CalibrationTarget) {
+    return { plan: this.plan, startedAt: this.startedAt, fingerprint: r.traceFingerprint, stored: this.read(), ...r.calibration() };
+  }
+}
+
+export const calibrator = new Calibrator(() => (typeof localStorage === "undefined" ? null : localStorage));

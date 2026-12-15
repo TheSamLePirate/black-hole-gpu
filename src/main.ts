@@ -387,6 +387,7 @@ import { C_MPS, M_SECONDS } from "./units";
 import { mouth, setSceneTime } from "./wormhole";
 import { fmtWarp, realTimeSpeed, stepWarp, warpLadder } from "./clock";
 import { clock, loading, setLeftWord } from "./loading";
+import { calibrator } from "./load/calibration";
 import { loadRegister } from "./load/register";
 import { preventPageZoom } from "./ui/nozoom";
 import { watchMobile } from "./ui/mobile";
@@ -10717,9 +10718,12 @@ async function main() {
       restart: currentScene ? () => applyPreset(currentScene!) : null,
     });
   });
+  // (B4: the keys the renderer reached kept for the next calibration — every 30 s and when the page goes)
+  setInterval(() => calibrator.save(renderer, Date.now()), 30_000);
   addEventListener("pagehide", (e) => {
     const cached = (e as PageTransitionEvent).persisted;
     persistence.leaving();
+    calibrator.save(renderer, Date.now());
     // (said in the report the next page reads — PLAN-REGLAGES-MACHINES M2, 9 Dec 2026)
     gpuDiagnostics.record("page-left", cached ? "kept in the back-forward cache: its GPU freed all the same" : "left");
     gpuDiagnostics.flush();
@@ -13239,7 +13243,12 @@ async function main() {
           setTimeout(() => {
             // (not on a test's page — ?e2e= —: its timings and its other pages' intros measured without it; a test calls
             // __bh.renderer.prewarmEarthFlight itself)
-            if (held === prewarmAsk && titleScreen.isOpen && !/[?&]e2e=/.test(location.search)) renderer.prewarmEarthFlight(settings);
+            if (held === prewarmAsk && titleScreen.isOpen && !/[?&]e2e=/.test(location.search)) {
+              renderer.prewarmEarthFlight(settings);
+              // (B4: the calibration — the keys this player reached before, compiled again when the shaders changed —, once a
+              // session; it goes on through the play, a launch's own key passing it)
+              calibrator.start(renderer, Date.now());
+            }
           }, PREWARM_DELAY_MS),
         );
       } else {
