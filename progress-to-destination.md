@@ -147,6 +147,28 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2026-12-15 01:35 UTC — Carte des chargements et plan de vérification formelle des chargements (documentation, §8, §19, §20)
+
+- **Contribution** : préparer des compilations et des chargements prévus et prouvés (§8 « anticiper les compilations », §19
+  expérience complète). Session de documentation : aucun fichier de `src/`, `tests/` ni `scripts/` modifié.
+- **Réalisé** :
+  - [docs/lore/CARTE-CHARGEMENTS.md](docs/lore/CARTE-CHARGEMENTS.md) : les 22 conditions qui changent la clé des noyaux du
+    traceur (`renderer.ts`, avec leurs lignes), les pipelines hors traceur, les familles de données, 20 transitions de jeu,
+    classées invisible, visible mais jouable, à l'aveugle (image figée, simulation qui avance) ou injouable, à froid et à chaud ;
+  - [docs/lore/PLAN-VERIFICATION-CHARGEMENTS.md](docs/lore/PLAN-VERIFICATION-CHARGEMENTS.md) : décisions de Sam du 15 déc.
+    (quatre classes, seuils 100 ms et 1 s, froid et chaud sur M1 Max et kerr-mini, instrumentation acceptée, premier parcours
+    en vaisseau du titre à Gargantua), invariants LOAD-1…7, lots VC0–VC8 ;
+  - contre-analyse du méta-plan Lore du 14 déc. (README du dossier, état en tête du méta-plan) : trois affirmations de
+    l'analyse contredites par le code, plusieurs répliques sans signal réel.
+- **Preuve** : lu dans le code à `1b713b229` ; complet pour la clé des noyaux seulement. Les classes sont déclarées par
+  lecture, aucune n'est observée. Les durées citées sont celles de GRAPHICS-PIPELINE §5.5 et §7, plusieurs périmées.
+- **Non fait** : aucun test, e2e, `check:explore` ni mesure ; `pipeline-inventory --check` non lancé (pipeline non touché) ;
+  la page « État courant » non mise à jour. Carte incomplète sur les familles de données, les premiers usages et les
+  transitions hors titre, voyage et téléportation (§8 de la carte).
+- **Suite** : VC1 (finir la carte par lecture). Tranché par Sam le 15 déc. : RM8 de PLAN-REGLAGES-MACHINES reste le lot de
+  mesure et lit le registre de VC5 ; la clé des noyaux sort de `writeParams` en fonction pure (VC4) ; parcours après le
+  vaisseau : caméra libre, Terre, système solaire.
+
 ### 2026-12-13 20:15 UTC — Raffinement qualité AAA, optimisation `giantInside` et mesures perf/E2E sur M1 Max et kerr-mini (`feat/nuages-geantes-aaa`, §7, §8, §19)
 
 - Contribution à la destination : renforce la qualité visuelle Cloud Lab des nuages joviens/kroniens (4 octaves de sites dans l'atlas 3D, cisaillement thermique vertical, stratification chimique terracotta/crème/ambrée, double lobe *silver lining*) tout en ajoutant un filtrage rapide hors couches nuageuses et un chemin d'ombre solaire direct sur le squelette cuit.
@@ -18478,3 +18500,16 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
   - **M1 Max** (`1600×1000`, `dynamicResolution: false`, `20261214-064458-MacBook-Pro-de-olivier`) : `brands-camp` **25 → 45 fps** (39,7 → 22,1 ms), `caldera-geysers` **24 → 45 fps** (42,4 → 22,1 ms), `coast-free` **22 → 41 fps** (45,5 → 24,2 ms), `canyon-free` **20 → 35 fps** (50,4 → 28,9 ms), `wolf-site` **23 → 34 fps** (43,7 → 29,4 ms). Fin de suite (`canyon-storm`/`foot-oasis`/`golden-foot`) ralentie par bridage thermique soutenu (11–12 fps) : mesure non bornée.
   - **`kerr-mini`** (plein écran, `Nominal`, `20261214-074504-edmunds`) : `coast-free` **11 → 16 fps** (94,4 → 62,5 ms), `caldera-geysers` **11 → 16 fps** (88,8 → 62,5 ms), `canyon-free` **7 → 12 fps** (133,4 → 83,4 ms, **-50 ms**), `brands-camp` **9 → 12 fps** (110,0 → 86,1 ms), `wolf-site` **8 → 10 fps** (129,1 → 100,0 ms), `golden-foot` **8 → 10 fps** (125,3 → 103,3 ms).
 - **Limites** : mesures non bornées (M1 Max chaud en fin de suite) ; `kerr-mini` est à 10–16 fps plein écran (sous sa cible de 25 fps, principalement borné par le shading plein écran `bodyLite` + nuages volumétriques).
+
+
+### 2026-12-14 16:15 UTC — Dossier `docs/lore/` : Bible narrative, analyse des chargements/cohérences et méta-plan « Lore parfait »
+
+- **Contribution à la destination** : conception de l'expérience complète et continue (§19 de [ANALYSE-STRATEGIE-RENDU-2026-11-03.md](docs/ANALYSE-STRATEGIE-RENDU-2026-11-03.md)) — réduction des temps morts évitables et intégration narrative/UX des chargements WebGPU inévitables via TARS, l'OBC Linux (`src/obc/`) et le HUD.
+- **Réalisé** (session de documentation uniquement, **aucune modification de code**) :
+  - [docs/lore/README.md](docs/lore/README.md) : index du dossier et liens vers le pipeline, l'OBC, TARS et la vérification formelle.
+  - [docs/lore/BIBLE-NARRATIVE-LORE.md](docs/lore/BIBLE-NARRATIVE-LORE.md) : bible narrative unifiée (« L'Univers est un observateur paresseux / administrateur système sous pression »), corpus scientifique et philosophique complet, arc narratif, rôle de TARS (`read-only`), triches par véhicule, banque de répliques & logs Linux, mécaniques UX.
+  - [docs/lore/ANALYSE-CHARGEMENTS-COHERENCE.md](docs/lore/ANALYSE-CHARGEMENTS-COHERENCE.md) : inventaire factuel des chargements/compilations/ordres d'après `src/`, `GRAPHICS-PIPELINE.md` et `docs/progress/reglages-machines/`, 6 défauts de cohérence relevés, classement des pires attentes, cartographie des surfaces narratives déjà prêtes dans le code.
+  - [docs/lore/META-PLAN-LORE-PARFAIT.md](docs/lore/META-PLAN-LORE-PARFAIT.md) : architecture cible (`UniverseTelemetry`), lots ordonnés **L0 à L8**, contraintes de vérification formelle (`loreMode` dans `src/settings.ts`, graphes UI/Sim, priorité voix 3), et 4 décisions ouvertes pour Sam.
+  - [docs/README.md](docs/README.md) : entrée ajoutée dans la carte de la documentation.
+- **Preuve** : documenté et vérifié par lecture statique du code et des carnets de mesures existants ; aucune exécution de test, aucun build, aucune mesure nouvelle.
+- **Suite** : arbitrage par Sam des 4 questions ouvertes en §4 du méta-plan avant lancement éventuel de L0/L1.
