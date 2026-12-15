@@ -39,11 +39,15 @@ const TRACED: Probe[] = [
 const RASTER: Probe[] = [
   ["earthRasterShading", "quarter", "half"],
   ["earthRasterScale", 0.6, 0.75],
+  // (the ratio's second step — D's big e2e, 15 Dec 2026: kerr-mini at Tarifa held its floor only at 0.6; the optimiser's ladder)
+  ["pixelRatio", 0.6, 1],
 ];
 const probesOf = (e: Env): Probe[] => [
   ...ALL,
   ...(e.earth ? RASTER : TRACED),
-  ...(e.id === "storm" ? ([["cloudDetail", "low", "balanced"]] as Probe[]) : []),
+  // ("performance": the lighter detail — "low", probed until 15 Dec 2026, is no value of CLOUD_DETAILS: its « −11.7 ms » measured a
+  // value the game does not have)
+  ...(e.id === "storm" ? ([["cloudDetail", "performance", "balanced"]] as Probe[]) : []),
   ...(e.id === "gargantua" ? ([["farFieldLut", true, false]] as Probe[]) : []),
 ];
 
@@ -123,8 +127,10 @@ describe.skipIf(!E2E)("the cost bench v2: each precision knob, each environment,
   afterAll(() => {
     if (rows.length) {
       const day = new Date().toISOString().slice(0, 10);
-      const commit = Bun.spawnSync(["git", "rev-parse", "--short", "HEAD"]).stdout.toString().trim();
-      const file = `${OUT}/${MACHINE}-${day}.json`;
+      // (a remote job's copy has no .git: the commit it was sent from — scripts/remote.ts KERR_COMMIT)
+      const commit = Bun.spawnSync(["git", "rev-parse", "--short", "HEAD"]).stdout.toString().trim() || (process.env.KERR_COMMIT ?? "");
+      // (COST_TAG: a partial sheet beside the day's whole one — scripts/profiles.ts takes each environment from its newest sheet)
+      const file = `${OUT}/${MACHINE}-${day}${process.env.COST_TAG ? `-${process.env.COST_TAG}` : ""}.json`;
       writeFileSync(
         file,
         JSON.stringify(
@@ -172,8 +178,10 @@ describe.skipIf(!E2E)("the cost bench v2: each precision knob, each environment,
         if (!KNOBS[key as keyof typeof KNOBS] || KNOBS[key as keyof typeof KNOBS]!.cls !== "precision")
           throw new Error(`${key} is no precision knob (src/quality/knobs.ts) — D6: only precision is measured here`);
         const was = await app.js<Value>(`__bh.settings[${JSON.stringify(key)}]`);
-        // (each value once first: its kernels compiled, its data in)
+        // (each value once first: its kernels compiled, its data in — and taken: a value the game refuses or does not have is no measure)
         await at(key, light);
+        const took = await app.js<Value>(`__bh.settings[${JSON.stringify(key)}]`);
+        if (key !== "realtimeSubsampling" && took !== light) throw new Error(`${key}: ${String(light)} asked, ${String(took)} taken`);
         await at(key, heavy);
         const a1 = await at(key, light);
         const b1 = await at(key, heavy);

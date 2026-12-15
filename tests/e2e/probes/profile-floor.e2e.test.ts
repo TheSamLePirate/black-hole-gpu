@@ -19,7 +19,19 @@ const DATA_MAX_S = Number(process.env.DATA_MAX_S ?? 60);
 const MACHINE = process.env.FLOOR_MACHINE ?? hostname().replace(/\.local$/, "");
 const OUT = process.env.FLOOR_OUT ?? "docs/progress/reglages-machines/profils";
 const picked = process.env.ENVS ? process.env.ENVS.split(",") : null;
-const INJECT = process.env.FLOOR_INJECT ? (JSON.parse(process.env.FLOOR_INJECT) as Record<string, unknown>) : null;
+const FREEZE = process.env.FLOOR_FREEZE === "1";
+// (JSON, or k=v,k=v — the form that survives a remote command's quoting; numbers and booleans read as such)
+const INJECT = (() => {
+  const raw = process.env.FLOOR_INJECT;
+  if (!raw) return null;
+  if (raw.trim().startsWith("{")) return JSON.parse(raw) as Record<string, unknown>;
+  return Object.fromEntries(
+    raw.split(",").map((kv) => {
+      const [k, v = ""] = kv.split("=");
+      return [k, v === "true" ? true : v === "false" ? false : Number.isFinite(Number(v)) && v !== "" ? Number(v) : v];
+    }),
+  ) as Record<string, unknown>;
+})();
 const list = picked ? ENVS.filter((e) => picked.includes(e.id)) : ENVS;
 
 const thermal = () =>
@@ -93,7 +105,8 @@ describe.skipIf(!E2E)("the profiles played: the floor in each environment, this 
     thermals.push(thermal());
     if (rows.length) {
       const day = new Date().toISOString().slice(0, 10);
-      const commit = Bun.spawnSync(["git", "rev-parse", "--short", "HEAD"]).stdout.toString().trim();
+      // (a remote job's copy has no .git: the commit it was sent from — scripts/remote.ts KERR_COMMIT)
+      const commit = Bun.spawnSync(["git", "rev-parse", "--short", "HEAD"]).stdout.toString().trim() || (process.env.KERR_COMMIT ?? "");
       writeFileSync(
         `${OUT}/${MACHINE}-${day}.json`,
         JSON.stringify(
@@ -119,7 +132,10 @@ describe.skipIf(!E2E)("the profiles played: the floor in each environment, this 
       await Bun.sleep(4000);
       const env = await app.js<string | null>("__bh.env().id");
       const profile = await app.js<unknown>("__bh.machine().profile?.settings ?? null");
-      const play = await app.js<Row["play"]>(`${PLAY}(${SECONDS}, ${!e.earth})`);
+      // (FLOOR_FREEZE=1: the flight frozen, the view turned — no data streams in: a diagnosis, the stream's share of the spikes)
+      if (FREEZE) await app.js("(__bh.freeze(true), true)");
+      const play = await app.js<Row["play"]>(`${PLAY}(${SECONDS}, ${!e.earth || FREEZE})`);
+      if (FREEZE) await app.js("(__bh.freeze(false), true)");
       const holds = play.fps >= floor && play.ivP95 <= 1.5 * (1000 / floor);
       // (the signals the environment was read from: a view read as another than the plan's says which one misled the classifier)
       const signals = await app.js<Record<string, unknown> | null>("__bh.env().signals");

@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 15 déc. 22:55 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 16 déc. 00:05 UTC)
 
 **Décision de Sam (15 déc.) : plus de mode tracé à la surface de la Terre.** Le sol et le décor proches se rendent en raster
 seulement ; le chemin tracé n'y est plus validé ni mesuré. Son retrait (réglage `earthPipeline`, noyaux, compilations) reste à
@@ -39,9 +39,9 @@ figée (avant 20,3 s), voile du lancement 3,1 s (avant 27,9 s)** ; reste la sacc
 chantier C fini (C1–C6, gros e2e à vrai froid sur kerr-mini : 0 s d'image figée, 0 s aveugle) ; B6 attend Q24, Q19 appliquée selon
 sa proposition, Q20 (style du filaire) à Sam. D1 (le classificateur d'environnement), D2 (le banc de coût par environnement sur les
 deux Macs), D3 (les profils : le budget des gouverneurs par machine) et D4 (la machine reconnue, son profil pris ; le rafraîchissement
-de l'écran mesuré juste — le mini vise 30 ms, avant 15) faits ; **gros e2e de D joué : kerr-mini 8/10 environnements au plancher de
-24 (2/10 avant), M1 Max 9/10 au plancher de 30** ; restent les pointes de Tarifa sur le mini (p95 66 ms), Toulon jamais posé sur le
-M1 Max, les votes de qualité (RM3/RM4), Q25 (le mini à 60 Hz).
+de l'écran mesuré juste — le mini vise 30 ms, avant 15) faits ; **fin de D tenue : le plancher dans les dix environnements, kerr-mini
+10/10 (2/10 avec le budget seul), M1 Max 10/10 joué chaud** ; RM13 (banc de nuit des profils, kit machine, vue « Profils ») fait sauf
+le profil de kerr-pc (injoignable) ; restent la marge de l'orage du mini, les votes de qualité (RM3/RM4), Q25 (le mini à 60 Hz).
 
 **Immeubles pendant une éclipse (15 déc.)** — En totalité, les murs de Burgos brillaient en orange : la lumière renvoyée par le sol
 prenait le plein Soleil. Corrigé dans le raster, le sol tracé et le décor tracé ; murs ÷ ciel 5,3 → 0,40, gardé par l'e2e
@@ -179,7 +179,34 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
-### 2026-12-15 23:35 UTC — RM13 : la vue « Profils » du tableau de bord (PLAN-REGLAGES-MACHINES)
+### 2026-12-16 00:05 UTC — Fin de D tenue : le plancher dans les dix environnements, kerr-mini 10/10 et M1 Max 10/10 (PLAN-REGLAGES-MACHINES RM5–RM6, §8, J0 §2)
+
+- **Contribution** : le critère de fin de D est atteint, sur un passage par machine. Le mini tient 24 images/s partout, contre 2
+  environnements sur 10 avec le budget seul. Le M1 Max tient 30 partout, joué chaud.
+- **Changements** :
+  - le banc : deuxième marche de ratio (0,6), `COST_TAG` (fiches partielles), une valeur non prise refusée ;
+  - le « low » de `cloudDetail` (valeur absente du jeu) remplacé par `performance` ;
+  - l'optimiseur : échelle de marches, chaleur de la classe (`heat` 1,5 sur le M1 Max) ;
+  - `scripts/profiles.ts` : fiches fusionnées, `TIGHTEN` (les valeurs trouvées par le gros e2e, appliquées telles que jouées) ;
+  - e2e `profile-floor` : `FLOOR_INJECT` en `k=v`, `FLOOR_FREEZE` ; e2e `spike-hunt` (diagnostic) ;
+  - fiches dans `couts-env/` (ladder, clouds) et `profils/`, planche `d-fin-plancher-10-10-2026-12-16.png` ;
+  - documentation : plan, carnet, GRAPHICS-PIPELINE, E2E-CATALOGUE. Les heures des entrées du 15 décembre, décalées, sont recalées sur
+    les commits.
+- **Preuve (mesuré)** :
+  - kerr-mini, run `20261215-235958` : 10/10. Vol haut 57,5 images/s, j0 52,6, mer 57,5 (p95 45,5 ms), orage 32,1 (p95 50,6), Lune
+    29,9 ;
+  - M1 Max, sans fenêtre : 10/10, autour de 60 images/s, Lune 31,2 ;
+  - diagnostic des pointes de Tarifa : nuages coupés sans effet ; vol figé, p95 50 ; aucune arrivée de données en cause ; ratio 0,6
+    tient la mer et l'orage ;
+  - 21 tests unitaires des profils ; `check:impact`.
+- **Limites** :
+  - l'orage du mini est fragile (p95 de 54 à 66 ms sur les passages précédents) ;
+  - un seul passage par machine, pas d'heure de jeu soutenu ;
+  - `tsc` a tourné sur ce Mac pendant le passage du M1 Max ;
+  - la qualité des images allégées (ratio 0,6) n'est pas jugée : votes de Sam (RM3/RM4) ;
+  - Q25 (le mini à 60 Hz).
+
+### 2026-12-15 22:01 UTC — RM13 : la vue « Profils » du tableau de bord (PLAN-REGLAGES-MACHINES)
 
 - **Contribution** : les profils, leur partie au plancher et les nuits qui les surveillent se lisent d'un coup d'œil, au même endroit
   que les preuves.
@@ -193,7 +220,7 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 - **Non fait** : le rendu de la page n'a pas été regardé dans un navigateur.
 - **Reste de RM13** : le profil de kerr-pc (la machine était injoignable).
 
-### 2026-12-15 23:15 UTC — RM13, le kit machine : une commande donne à une machine nouvelle sa classe et ses profils proposés (PLAN-REGLAGES-MACHINES)
+### 2026-12-15 21:58 UTC — RM13, le kit machine : une commande donne à une machine nouvelle sa classe et ses profils proposés (PLAN-REGLAGES-MACHINES)
 
 - **Contribution** : ouvrir une machine nouvelle (kerr-pc, d'autres ordinateurs) au profil mesuré se fait désormais par une
   commande lancée sur la machine, plutôt qu'à la main.
@@ -211,7 +238,7 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
   - la vue « Profils » du tableau de bord reste à faire ;
   - le plancher et la visée d'une machine nouvelle sont à fixer par Sam.
 
-### 2026-12-15 23:00 UTC — RM13, première partie : le banc de nuit revérifie les profils et alerte (PLAN-REGLAGES-MACHINES, §8)
+### 2026-12-15 21:51 UTC — RM13, première partie : le banc de nuit revérifie les profils et alerte (PLAN-REGLAGES-MACHINES, §8)
 
 - **Contribution** : le plancher atteint par D est surveillé. Un commit qui ferait sortir un environnement de son plancher, ou lui
   ferait perdre 15 % de cadence, est signalé dès la nuit suivante.
@@ -229,7 +256,7 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
   - la règle de cadence demande trois nuits d'historique ;
   - restent la vue « Profils » du tableau de bord et le kit machine (le profil de kerr-pc).
 
-### 2026-12-15 22:55 UTC — Fin de D : le plancher joué avec les profils, sur les deux Macs (PLAN-REGLAGES-MACHINES RM6, §8, J0 §2)
+### 2026-12-15 21:39 UTC — Fin de D : le plancher joué avec les profils, sur les deux Macs (PLAN-REGLAGES-MACHINES RM6, §8, J0 §2)
 
 - **Contribution** : le profil par machine et par environnement, joué comme un joueur le joue, rapproche les deux Macs de leur
   plancher. Sur kerr-mini, 8 environnements sur 10 tiennent 24 images/s, contre 2 sur 10 avec le budget seul ; le M1 Max en tient
@@ -258,7 +285,7 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
   - Q25 (le mini à 60 Hz) ;
   - le profil n'est pas montré dans Paramètres, et rien n'est proposé sur une machine inconnue.
 
-### 2026-12-15 21:50 UTC — D3 et D4 : chaque machine reconnue prend son profil, et son budget n'est plus faussé par un démarrage lent (PLAN-REGLAGES-MACHINES RM5, RM7, §8)
+### 2026-12-15 20:30 UTC — D3 et D4 : chaque machine reconnue prend son profil, et son budget n'est plus faussé par un démarrage lent (PLAN-REGLAGES-MACHINES RM5, RM7, §8)
 
 - **Contribution** : les réglages trouvés arrivent chez le joueur en mode Jeu automatique. Le mini cesse de viser 15 ms d'image
   qu'il ne peut pas tenir et que son plancher de 24 images/s ne demande pas : il vise 30 ms.
@@ -289,7 +316,7 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
   - les votes de qualité (RM3/RM4) ne sont pas faits ;
   - j0 est à remesurer.
 
-### 2026-12-15 21:35 UTC — D2 : ce que coûte chaque réglage de précision, par environnement, sur les deux Macs (PLAN-REGLAGES-MACHINES RM2, §8)
+### 2026-12-15 20:29 UTC — D2 : ce que coûte chaque réglage de précision, par environnement, sur les deux Macs (PLAN-REGLAGES-MACHINES RM2, §8)
 
 - **Contribution** : la mesure qui manquait pour régler par machine et par environnement. Elle oriente D3 : le levier est le budget
   des gouverneurs, pas des réglages figés.
@@ -311,7 +338,7 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
     coûte 2,45 ms de plus au vol haut du mini.
   - Les temps de la fiche sont mesurés résolution dynamique coupée : ce n'est pas l'image du joueur.
 
-### 2026-12-15 21:05 UTC — D1 : le jeu sait dans quel environnement il est (PLAN-REGLAGES-MACHINES RM1, §8, §19)
+### 2026-12-15 19:43 UTC — D1 : le jeu sait dans quel environnement il est (PLAN-REGLAGES-MACHINES RM1, §8, §19)
 
 - **Contribution** : chantier D ouvert. Un profil de réglages par machine et par environnement suppose que le jeu reconnaisse
   l'environnement ; il le fait désormais à partir de ses propres signaux, de façon stable.
@@ -325,7 +352,7 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 - **Limites** : hauteur sur la mer pour le vol haut ; E-NUIT, E-METEO, E-PISTE, E-SOL et E-ASTRE vérifiés seulement en unitaires ;
   rien n'est appliqué d'après l'environnement avant D4. Suite : D2, le banc de coût par environnement.
 
-### 2026-12-15 20:50 UTC — C6 et la fin de C : toutes les transitions sous le même mécanisme, parcours à vrai froid sans image figée (PLAN-REGLAGES-MACHINES, §19)
+### 2026-12-15 19:42 UTC — C6 et la fin de C : toutes les transitions sous le même mécanisme, parcours à vrai froid sans image figée (PLAN-REGLAGES-MACHINES, §19)
 
 - **Contribution** : chantier C terminé. L'attente jouable n'est pas posée transition par transition. L'étage 0, la vue cockpit et les
   volets, le fondu et le vol tenu se déclenchent sur ce que le renderer n'a pas pu dessiner, d'où que vienne le joueur.
@@ -339,7 +366,7 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 - **Limites** : deux images d'étage 0 surexposées (l'exposition prise de la scène d'avant) ; T4b, T10, T12–T15 et T19 restent
   déclarés A, faute d'être parcourus ; parcours F-35/A320 et M1 Max à froid non faits ; Q19 et Q20 à Sam. Suite : chantier D.
 
-### 2026-12-15 20:10 UTC — C5 : la simulation figée tant que le monde ne peut pas s'afficher (PLAN-REGLAGES-MACHINES D7, §19)
+### 2026-12-15 19:29 UTC — C5 : la simulation figée tant que le monde ne peut pas s'afficher (PLAN-REGLAGES-MACHINES D7, §19)
 
 - **Contribution** : chantier C, décision D7 de Sam. Le vol ne tourne plus à l'aveugle : pendant que l'étage 0 tient lieu du monde
   ou que l'image est gardée, la session le tient (détenteur `wait`) ; le cockpit, ses écrans et TARS restent vivants.
@@ -354,7 +381,7 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 - **Limites** : Q19 (les salons) appliquée selon la proposition, à confirmer par Sam ; l'effet sur les parcours longs (le lancement à
   froid tient maintenant le vol ~21 s sur le mini) se verra au gros e2e de C. Suite : C6.
 
-### 2026-12-15 19:30 UTC — C4 (première étape) : l'étage 0 fond dans l'image revenue (PLAN-REGLAGES-MACHINES, §19)
+### 2026-12-15 19:13 UTC — C4 (première étape) : l'étage 0 fond dans l'image revenue (PLAN-REGLAGES-MACHINES, §19)
 
 - **Contribution** : chantier C. Quand le noyau de la scène arrive, l'image vraie remplaçait l'étage 0 d'un coup. L'étage 0 est
   maintenant encore dessiné 600 ms par-dessus, à un poids décroissant : le filaire et les volets (C3) fondent dans l'image.
@@ -367,7 +394,7 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 - **Limites** : coût du passage de fondu non mesuré ; le terrain raster en filaire là où ses tuiles manquent et le style définitif
   (Q20) restent. Suite : C5 (la simulation figée pendant l'attente).
 
-### 2026-12-15 19:15 UTC — C3 : la vue cockpit prise et les volets fermés pendant l'attente (PLAN-REGLAGES-MACHINES, §19, D8)
+### 2026-12-15 19:07 UTC — C3 : la vue cockpit prise et les volets fermés pendant l'attente (PLAN-REGLAGES-MACHINES, §19, D8)
 
 - **Contribution** : chantier C, décision D8 de Sam. Quand le monde ne peut pas s'afficher (étage 0 ou image retenue, 400 ms au
   moins), la vue cockpit est prise ; dans un vaisseau (Ranger, Lander, Endurance), des volets se ferment sur les fenêtres ; le monde

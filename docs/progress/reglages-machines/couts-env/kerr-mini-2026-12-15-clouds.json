@@ -1,0 +1,204 @@
+{
+ "machine": "kerr-mini",
+ "commit": "89023bb8f+",
+ "at": "2026-12-15T22:58:15.646Z",
+ "frames": 60,
+ "seen": {
+  "fingerprint": {
+   "vendor": "apple",
+   "architecture": "metal-3",
+   "description": "",
+   "cores": 8,
+   "memoryGB": 16,
+   "screen": [
+    1920,
+    1080
+   ],
+   "dpr": 1,
+   "refreshMs": 16.65
+  },
+  "class": "kerr-mini"
+ },
+ "witness": {
+  "full": 87.4,
+  "half": 30.5
+ },
+ "envs": [
+  {
+   "id": "storm",
+   "code": "E-METEO",
+   "seen": "E-METEO",
+   "label": "a storm over Tarifa",
+   "missing": [],
+   "pinnedBlock": 8,
+   "base": {
+    "p50": 77.8,
+    "p95": 99,
+    "n": 19
+   },
+   "costs": [
+    {
+     "key": "pixelRatio",
+     "light": 0.75,
+     "heavy": 1,
+     "a": [
+      45.8,
+      48.4
+     ],
+     "b": [
+      72.9,
+      72.3
+     ],
+     "a95": [
+      75.5,
+      70.2
+     ],
+     "b95": [
+      96.3,
+      101
+     ],
+     "saving": 25.5,
+     "noise": 2.6
+    },
+    {
+     "key": "denoise",
+     "light": false,
+     "heavy": true,
+     "a": [
+      69.7,
+      68.9
+     ],
+     "b": [
+      72.2,
+      72.3
+     ],
+     "a95": [
+      83.1,
+      84.1
+     ],
+     "b95": [
+      110.8,
+      87.4
+     ],
+     "saving": 2.95,
+     "noise": 0.8
+    },
+    {
+     "key": "motionDetail",
+     "light": "off",
+     "heavy": "low",
+     "a": [
+      74.3,
+      70.9
+     ],
+     "b": [
+      71.7,
+      67.9
+     ],
+     "a95": [
+      85.4,
+      85
+     ],
+     "b95": [
+      84.5,
+      84.7
+     ],
+     "saving": -2.8,
+     "noise": 3.4
+    },
+    {
+     "key": "earthRasterShading",
+     "light": "quarter",
+     "heavy": "half",
+     "a": [
+      64.4,
+      65.3
+     ],
+     "b": [
+      68.8,
+      71.7
+     ],
+     "a95": [
+      76.7,
+      83.5
+     ],
+     "b95": [
+      81.4,
+      92.6
+     ],
+     "saving": 5.4,
+     "noise": 0.9
+    },
+    {
+     "key": "earthRasterScale",
+     "light": 0.6,
+     "heavy": 0.75,
+     "a": [
+      51.4,
+      51
+     ],
+     "b": [
+      70.8,
+      71.4
+     ],
+     "a95": [
+      74.7,
+      77.8
+     ],
+     "b95": [
+      83.4,
+      80.3
+     ],
+     "saving": 19.9,
+     "noise": 0.4
+    },
+    {
+     "key": "pixelRatio",
+     "light": 0.6,
+     "heavy": 1,
+     "a": [
+      33.6,
+      34.4
+     ],
+     "b": [
+      65.8,
+      67.2
+     ],
+     "a95": [
+      59.1,
+      65.9
+     ],
+     "b95": [
+      82.5,
+      80.9
+     ],
+     "saving": 32.5,
+     "noise": 0.8
+    },
+    {
+     "key": "cloudDetail",
+     "light": "performance",
+     "heavy": "balanced",
+     "a": [
+      61.2,
+      62.4
+     ],
+     "b": [
+      64.9,
+      67
+     ],
+     "a95": [
+      79.1,
+      79.8
+     ],
+     "b95": [
+      84.3,
+      87.1
+     ],
+     "saving": 4.15,
+     "noise": 1.2
+    }
+   ]
+  }
+ ]
+}

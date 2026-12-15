@@ -40,6 +40,8 @@ export interface MachineClass {
   /** the floor and the aim, images/s (Sam's D5: 30 on the M1 Max, 24 on kerr-mini; the aims 60 and 25) */
   floorFps: number;
   aimFps: number;
+  /** the GPU's frame time hot (the state a long play leaves it in) over cool (the bench's) — the floor is judged sustained (J0 §2) */
+  heat?: number;
   /** how it is told from the others: every field given must match */
   match: { vendor?: RegExp; architecture?: RegExp; cores?: number; dpr?: number; refreshHz?: [number, number] };
 }
@@ -53,6 +55,8 @@ export const MACHINE_CLASSES: MachineClass[] = [
     label: "M1 Max",
     floorFps: 30,
     aimFps: 60,
+    // (15 Dec 2026, D's big e2e: GPU p50 at J0 16.5 → 25.4 ms, at the sea 16.9 → 25.2 ms, the machine at 90 °C after an hour of runs)
+    heat: 1.5,
     match: { vendor: /apple/i, cores: 10 },
   },
   {
@@ -149,29 +153,44 @@ export interface Profile {
  */
 export function optimise(c: EnvCosts, machine: MachineClass, source: string): Profile {
   const budgetMs = 1000 / machine.aimFps;
-  const floorMs = FLOOR_MARGIN * (1000 / machine.floorFps);
+  // (the floor in the state a long play leaves the machine in: the bench's cool frame times multiplied by its heat)
+  const floorMs = (FLOOR_MARGIN * (1000 / machine.floorFps)) / (machine.heat ?? 1);
   const settings: Partial<Settings> = { realtimeBudget: Math.round(budgetMs) };
   const ratio = c.base.p50 > 0 ? c.base.p95 / c.base.p50 : 1;
   const counts = (k: KnobCost) => k.saving > SAVING_MIN_MS && k.saving > 2 * k.noise;
   const governorsMs = c.costs.filter((k) => GOVERNED.has(k.key) && counts(k)).reduce((a, k) => a + k.saving * ratio, 0);
   let p95 = c.base.p95 - governorsMs;
-  const useful = c.costs
-    .filter((k) => counts(k) && !GOVERNED.has(k.key) && LOSS[k.key] !== undefined)
-    .sort((a, b) => LOSS[a.key]! / a.saving - LOSS[b.key]! / b.saving);
+  // (the rank, a loss per millisecond: a ladder's deeper step by its saving beyond the step before and a loss growing with its depth —
+  // the ratio's 0.6 taken only once 0.75 is not enough)
+  const rank = (k: KnobCost) => {
+    const steps = c.costs.filter((x) => x.key === k.key && x.saving > 0).sort((a, b) => a.saving - b.saving);
+    const i = steps.indexOf(k);
+    const marginal = i > 0 ? k.saving - steps[i - 1]!.saving : k.saving;
+    return marginal > 0 ? (LOSS[k.key]! * (i + 1)) / marginal : Number.POSITIVE_INFINITY;
+  };
+  const useful = c.costs.filter((k) => counts(k) && !GOVERNED.has(k.key) && LOSS[k.key] !== undefined).sort((a, b) => rank(a) - rank(b));
+  // (a knob measured at two lighter values — the ratio's 0.75 and 0.6 — is a ladder: its deeper step saves only what the step before
+  // had not; never counted twice)
+  const taken = new Map<string, number>();
+  const take = (k: KnobCost) => {
+    const before = taken.get(k.key) ?? 0;
+    if (k.saving <= before) return;
+    (settings as Record<string, Value>)[k.key] = k.light;
+    p95 -= (k.saving - before) * ratio;
+    taken.set(k.key, k.saving);
+  };
   for (const k of useful) {
     if (p95 <= floorMs) break;
-    (settings as Record<string, Value>)[k.key] = k.light;
-    p95 -= k.saving * ratio;
+    take(k);
   }
   // (still over: the weaker savings — above their noise, under twice it —, the cheapest loss first. The M1 Max's storm sheet was all
   // of them, 15 Dec 2026: nothing applied, its frame left at 55 ms p95 for a 33 ms floor)
   const weak = c.costs
     .filter((k) => !counts(k) && k.saving > SAVING_MIN_MS && k.saving > k.noise && !GOVERNED.has(k.key) && LOSS[k.key] !== undefined)
-    .sort((a, b) => LOSS[a.key]! / a.saving - LOSS[b.key]! / b.saving);
+    .sort((a, b) => rank(a) - rank(b));
   for (const k of weak) {
     if (p95 <= floorMs) break;
-    (settings as Record<string, Value>)[k.key] = k.light;
-    p95 -= k.saving * ratio;
+    take(k);
   }
   return {
     machine: machine.id,

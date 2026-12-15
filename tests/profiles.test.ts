@@ -111,7 +111,7 @@ describe("D3 — the optimiser", () => {
           { key: "earthRasterScale", light: 0.6, heavy: 0.75, saving: 5.55, noise: 3 },
           { key: "earthRasterShading", light: "quarter", heavy: "half", saving: 2.65, noise: 2.6 },
           { key: "denoise", light: false, heavy: true, saving: -0.3, noise: 2.7 },
-          { key: "cloudDetail", light: "low", heavy: "balanced", saving: 1, noise: 3.7 },
+          { key: "cloudDetail", light: "performance", heavy: "balanced", saving: 1, noise: 3.7 },
         ],
       },
       m1max,
@@ -215,5 +215,31 @@ describe("RM13 — the machine kit's proposal (proposeClass)", () => {
     const odd = fp({ vendor: "a.b (x)" });
     expect(recogniseMachine(odd, [proposeClass(odd, "odd")])?.id).toBe("odd");
     expect(recogniseMachine(fp({ vendor: "aXb (x)" }), [proposeClass(odd, "odd")])).toBeNull();
+  });
+});
+
+describe("the ladder (a knob at two lighter values) and the heat", () => {
+  const ladder = (p95: number): EnvCosts => ({
+    id: "sea",
+    env: "E-MER",
+    base: { p50: p95 / 1.2, p95 },
+    costs: [
+      { key: "pixelRatio", light: 0.75, heavy: 1, saving: 10, noise: 0.2 },
+      { key: "pixelRatio", light: 0.6, heavy: 1, saving: 16, noise: 0.2 },
+    ],
+  });
+  test("the first step when it is enough; the deeper one only beyond, its saving never counted twice", () => {
+    // (mini's target 37.5: 45 − 12 = 33 → 0.75 enough)
+    expect(optimise(ladder(45), mini, "t").settings.pixelRatio).toBe(0.75);
+    // (55 − 12 = 43 > 37.5 → 0.6: 55 − 16·1.2 = 35.8, not 55 − 26·1.2)
+    const deep = optimise(ladder(55), mini, "t");
+    expect(deep.settings.pixelRatio).toBe(0.6);
+    expect(deep.p95Estimated).toBeCloseTo(35.8, 1);
+  });
+
+  test("the M1 Max's heat: its floor judged hot — a cool 25 ms frame (under 30) not enough", () => {
+    const p = optimise(ladder(25), m1max, "t");
+    expect(m1max.heat).toBe(1.5);
+    expect(p.settings.pixelRatio).toBeDefined();
   });
 });

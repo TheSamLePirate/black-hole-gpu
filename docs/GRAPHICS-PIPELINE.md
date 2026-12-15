@@ -1672,7 +1672,11 @@ d'environnement ; les réglages du joueur ne sont jamais écrits. **Sur la Terre
 suit le budget pour la résolution ni l'ombrage** : le gouverneur tient l'échelle à celle du raster (`earthRasterScale`) et la cadence
 « auto » vaut 1 (J2-7) ; seuls les blocs du ciel tracé suivent le budget. Les profils y fixent donc l'échelle, le ratio et la cadence
 (lu dans le code après le gros e2e de D, 15 déc. 2026). Les blocs du traceur (`realtimeSubsampling` « auto ») ne sont jamais figés.
-Seule la précision est touchée (D6) ; une valeur changée à la main reste au joueur.
+Le banc mesure deux marches de ratio (0,75 et 0,6), l'optimiseur les prend en échelle ; une classe porte la chaleur de sa machine
+(`heat`, 1,5 sur le M1 Max : les profils sont calculés pour la machine chaude) ; les valeurs trouvées par le gros e2e là où
+l'estimation ne suffit pas s'appliquent telles que jouées (`scripts/profiles.ts TIGHTEN`). Mesuré le 15–16 déc. 2026 : plancher tenu
+dans les dix environnements sur kerr-mini (24) et le M1 Max (30). Seule la précision est touchée (D6) ; une valeur changée à la main
+reste au joueur.
 
 ### 5.1 Quels groupes de passes pour quel chemin
 

@@ -8,6 +8,7 @@
 
 import { readdirSync } from "node:fs";
 import { classifyEnv, type EnvId, type EnvSignals } from "../src/quality/environment";
+import type { Settings } from "../src/settings";
 import { type EnvCosts, MACHINE_CLASSES, optimise, type Profile } from "../src/quality/profiles";
 
 const ROOT = new URL("..", import.meta.url).pathname;
@@ -27,6 +28,22 @@ const ENV_OF: Record<string, EnvId> = {
   moon: "E-ASTRE",
   jupiter: "E-ASTRE",
   gargantua: "E-ESP",
+};
+
+/**
+ * RM6 back to RM5 — the values an environment takes over the optimiser's, where D's big e2e found it under its floor with the
+ * estimated profile and found what held it (FLOOR_INJECT): applied as they were played, never loosened by a script — each entry with
+ * the run that failed and the one that held. Precision only (D6; the profiles' test checks it).
+ */
+const TIGHTEN: Record<string, Partial<Record<EnvId, Partial<Settings>>>> = {
+  "kerr-mini": {
+    // (sea at Tarifa: p95 66.6 ms with ratio 0.75, scale 0.6 — run 20261215-221737; ratio 0.6 held it, 49.4 ms — run -231605; with
+    // the profile then, 57.8 images/s, p95 46.1 — run -234425)
+    "E-MER": { pixelRatio: 0.6 },
+    // (the storm: with ratio 0.6 its p95 went 54, 66, 54 ms over three runs — -231605, -234425, -235410 —; the clouds' detail at
+    // « performance » over it held 47 images/s, p95 51 ms — run -235402)
+    "E-METEO": { pixelRatio: 0.6, cloudDetail: "performance" },
+  },
 };
 
 /** the kin whose sheet an environment borrows when it has none settled (the heaviest of them measured) */
@@ -70,20 +87,48 @@ const files = (() => {
     return [];
   }
 })();
-const latest = new Map<string, string>();
-for (const f of files.sort()) {
-  const m = f.match(/^(.+)-\d{4}-\d{2}-\d{2}\.json$/);
-  if (m) latest.set(m[1]!, f);
+// (a machine's sheets — the day's whole one, a partial one beside it tagged `-<tag>`, COST_TAG —: a view's frame and what was missing
+// from its first sheet, its probes from all of them, the newest's for a knob measured twice at the same value. A partial sheet adds
+// probes, it does not move the base: the M1 Max's ladder sheet measured the sea after J0's load still streaming, 68 ms for 17)
+const sheetsOf = new Map<string, { f: string; s: Sheet }[]>();
+for (const f of files) {
+  const m = f.match(/^(.+?)-\d{4}-\d{2}-\d{2}(?:-[a-z0-9]+)?\.json$/);
+  if (!m) continue;
+  const list = sheetsOf.get(m[1]!) ?? [];
+  list.push({ f, s: (await Bun.file(`${DIR}/${f}`).json()) as Sheet });
+  sheetsOf.set(m[1]!, list);
+}
+const merged = new Map<string, { f: string; sheet: Sheet }>();
+for (const [machine, list] of sheetsOf) {
+  list.sort((a, b) => a.s.at.localeCompare(b.s.at));
+  const views = new Map<string, Sheet["envs"][number]>();
+  for (const { s } of list)
+    for (const e of s.envs) {
+      const had = views.get(e.id);
+      if (!had) {
+        views.set(e.id, { ...e, costs: [...e.costs] });
+        continue;
+      }
+      for (const k of e.costs) {
+        const i = had.costs.findIndex((x) => x.key === k.key && x.light === k.light);
+        if (i >= 0) had.costs[i] = k;
+        else had.costs.push(k);
+      }
+    }
+  const last = list.at(-1)!;
+  merged.set(machine, {
+    f: list.map((x) => x.f).join(" + "),
+    sheet: { ...last.s, envs: [...views.values()] },
+  });
 }
 
 const profiles: Profile[] = [];
-for (const [machine, f] of latest) {
+for (const [machine, { f, sheet }] of merged) {
   const cls = MACHINE_CLASSES.find((c) => c.id === machine);
   if (!cls) {
     console.log(`  ${f}: no machine class « ${machine} » (src/quality/profiles.ts MACHINE_CLASSES) — left out`);
     continue;
   }
-  const sheet = (await Bun.file(`${DIR}/${f}`).json()) as Sheet;
   // (the environment the game itself reads at each view — the one it will look its profile up by —: the cost sheet's own when it has
   // it, else the one D's big e2e recorded on this machine (profils/), else the plan's. 15 Dec 2026: kerr-mini read the Alps at
   // 2 500 m, the sea and the storm at Tarifa as E-VILLE — their profile the relief's, too light: under the floor)
@@ -120,6 +165,11 @@ for (const [machine, f] of latest) {
       cls,
       `${f} (${sheet.commit}, ${sheet.at.slice(0, 10)})${from ? ` — borrowed from ${from}` : ""}`,
     );
+    const tight = TIGHTEN[machine]?.[env];
+    if (tight) {
+      Object.assign(p.settings, tight);
+      p.source += " — tightened by D's big e2e (scripts/profiles.ts TIGHTEN)";
+    }
     profiles.push(p);
     console.log(`  ${machine} ${env} (${e.id}): p95 ${p.p95} ms → est. ${p.p95Estimated} ms — ${JSON.stringify(p.settings)}`);
   }
