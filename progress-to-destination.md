@@ -171,6 +171,34 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2026-12-15 18:05 UTC — A2 : la matrice du pipeline mesurée sur les deux Macs (PLAN-REGLAGES-MACHINES, §8)
+
+- **Contribution** : la première carte mesurée de ce que coûte chaque passe, dans dix environnements, sur kerr-mini et le M1 Max.
+  C'est la liste de travail des chantiers B (noyaux) et D (profils).
+- **Changements** :
+  - l'e2e `tests/e2e/probes/pipeline-matrix.e2e.test.ts` (probe-perf). Pour chaque environnement, il attend les noyaux et les données,
+    puis mesure :
+    - l'intervalle entre deux images neuves ;
+    - le temps GPU par passe, profileur à chaque image ;
+    - la mémoire par créateur ;
+    - les compilations et les pipelines créés.
+  - Pour les vols, il change d'appareil gelé avant de placer (E2E-VOLS §5.3), engage l'autopilote (hauteur, cap, vitesse), et écrit
+    l'assiette et le lieu de chaque mesure. Un avion mal placé est signalé (« placed wrong »).
+  - `scripts/pipeline-matrix.ts --write/--check` joint chaque passe à son site dans le code et écrit l'annexe C de GRAPHICS-PIPELINE.
+- **Un défaut de mesure trouvé et corrigé dans le même lot** : au premier passage, les vols F-35 mesuraient un Ranger, ou le F-35
+  aligné sur la piste du Bourget (le changement d'appareil arrivait après `flyAt`). Les captures le montraient : un ciel, un HUD
+  cabré. Ces lignes sont refaites ; la colonne « assiette » de l'annexe le prouve maintenant ligne par ligne.
+- **Mesuré** (intervalle médian entre images, 1600×1000 ; kerr-mini au repos ; le M1 Max sans fenêtre et **pas calme**, d'autres
+  sessions au travail) : voir l'annexe C et la page montrée à Sam.
+  - **kerr-mini, en vol bas sur la Terre : 50 à 78 ms** (13 à 20 images/s ; le relief 37,9 ms). Pire environnement : l'orage (77,5 ms), puis la mer et Paris
+    la nuit (≈ 65 ms). Le plancher de 24 images/s (41,7 ms) n'est tenu que dans l'espace (orbite, Jupiter, Gargantua) et le vol en relief.
+  - **M1 Max** : orbite, vol haut, relief, J0, mer et Jupiter à 16,6–16,9 ms (60 images/s, la cadence de l'écran) ; Paris la nuit 86,9, l'orage 70,6, la Lune 50,2, Gargantua 33,6 ms. Ces quatre-là sont pris en fin de passage, **à chaud** (pression « Trapping », état sérieux ; le témoin A/A y échoue à 25 %). Paris la nuit plus lent que sur le mini : à remesurer machine calme avant d'en tirer quoi que ce soit.
+  - L'état thermique est désormais écrit par l'e2e dans chaque fichier (début et fin) et affiché dans l'annexe.
+- **Témoins** (règle 3) : passés sur kerr-mini (A/A sur l'orbite, deux mesures de suite ; la passe `trace` coupée par 5 en blocs de
+  2 pixels) ; sur le M1 Max, le positif passe au premier passage et l'A/A échoue au second, à chaud.
+- Plaque : `docs/progress/reglages-machines/a2-matrice-2026-12-15.png`.
+- **Non fait** : la vue du tableau de bord ; les compilations à froid par environnement (`KC_COLD`) ; la mesure au repos du M1 Max.
+
 ### 2026-12-15 17:15 UTC — A1 : le registre des attentes à l'exécution, `__bh.loads` (PLAN-REGLAGES-MACHINES, §8, §19)
 
 - **Contribution** : le jeu sait maintenant ce que le joueur subit pendant un chargement. Chaque image reçoit une classe : I

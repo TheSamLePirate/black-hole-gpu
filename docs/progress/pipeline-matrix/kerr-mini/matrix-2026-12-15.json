@@ -1,0 +1,3738 @@
+{
+ "machine": "kerr-mini",
+ "commit": "",
+ "at": "2026-12-15T17:52:48.928Z",
+ "frames": 60,
+ "envs": [
+  {
+   "id": "orbit",
+   "code": "E-ORB",
+   "label": "low orbit, the Himalaya",
+   "missing": [],
+   "attitude": {
+    "pitchDeg": -86.6,
+    "bankDeg": -2.2,
+    "altSea": 400056,
+    "lat": 24.5,
+    "lon": 87.035
+   },
+   "frame": {
+    "gpuP50": 22.3,
+    "gpuP95": 27,
+    "ivP50": 18.6,
+    "ivP95": 35.4,
+    "n": 45
+   },
+   "passes": [
+    {
+     "label": "display",
+     "ms": 17.144,
+     "n": 60
+    },
+    {
+     "label": "ship: shading (MSAA)",
+     "ms": 7.086,
+     "n": 60
+    },
+    {
+     "label": "ship: motion",
+     "ms": 6.962,
+     "n": 60
+    },
+    {
+     "label": "trace",
+     "ms": 3.942,
+     "n": 60
+    },
+    {
+     "label": "taau",
+     "ms": 3.439,
+     "n": 60
+    },
+    {
+     "label": "temporal",
+     "ms": 1.998,
+     "n": 60
+    },
+    {
+     "label": "ship probe: mips",
+     "ms": 1.938,
+     "n": 10
+    },
+    {
+     "label": "gather",
+     "ms": 1.196,
+     "n": 60
+    },
+    {
+     "label": "resolve",
+     "ms": 1.001,
+     "n": 60
+    },
+    {
+     "label": "stars",
+     "ms": 0.971,
+     "n": 60
+    },
+    {
+     "label": "ship probe: GGX",
+     "ms": 0.97,
+     "n": 10
+    },
+    {
+     "label": "ship probe: SH",
+     "ms": 0.634,
+     "n": 10
+    },
+    {
+     "label": "occlusion depth",
+     "ms": 0.601,
+     "n": 60
+    },
+    {
+     "label": "bloom down 1",
+     "ms": 0.59,
+     "n": 60
+    },
+    {
+     "label": "ship probe: trace",
+     "ms": 0.555,
+     "n": 22
+    },
+    {
+     "label": "light meter",
+     "ms": 0.21,
+     "n": 12
+    },
+    {
+     "label": "sky ambient",
+     "ms": 0.11,
+     "n": 19
+    },
+    {
+     "label": "clouds' shadow map",
+     "ms": 0.103,
+     "n": 60
+    },
+    {
+     "label": "bloom up 1",
+     "ms": 0.102,
+     "n": 60
+    },
+    {
+     "label": "bloom down 2",
+     "ms": 0.094,
+     "n": 60
+    },
+    {
+     "label": "bloom down 3",
+     "ms": 0.046,
+     "n": 60
+    },
+    {
+     "label": "clouds' light volume",
+     "ms": 0.036,
+     "n": 60
+    },
+    {
+     "label": "bloom down 4",
+     "ms": 0.031,
+     "n": 60
+    },
+    {
+     "label": "ship: into the scene",
+     "ms": 0.029,
+     "n": 60
+    },
+    {
+     "label": "bloom up 2",
+     "ms": 0.017,
+     "n": 60
+    },
+    {
+     "label": "bloom down 5",
+     "ms": 0.012,
+     "n": 60
+    },
+    {
+     "label": "bloom up 3",
+     "ms": 0.006,
+     "n": 60
+    },
+    {
+     "label": "bloom up 4",
+     "ms": 0.004,
+     "n": 60
+    }
+   ],
+   "vram": {
+    "totalMiB": 1365.1,
+    "top": [
+     {
+      "label": "the Earth's relief map 8192×4096 · gpu",
+      "count": 1,
+      "mib": 170.7
+     },
+     {
+      "label": "earth tiles",
+      "count": 1,
+      "mib": 144
+     },
+     {
+      "label": "texture bc7-rgba-unorm-srgb 4096×4096×6 @at F.c.<computed> [as createTexture] (chunk-3j2sf9q8.js:34500:140)",
+      "count": 1,
+      "mib": 128
+     },
+     {
+      "label": "orthophotos · gpu",
+      "count": 1,
+      "mib": 101.3
+     },
+     {
+      "label": "texture rgba16float 1440×810 @at F.c.<computed> [as createTexture] (chunk-3j2sf9q8.js:34500:140) · gpu",
+      "count": 8,
+      "mib": 100.9
+     },
+     {
+      "label": "imagery 2048 · gpu",
+      "count": 1,
+      "mib": 85.3
+     },
+     {
+      "label": "texture rgba16float 4096×2048 @at F.c.<computed> [as createTexture] (chunk-3j2sf9q8.js:34500:140) · gpu",
+      "count": 1,
+      "mib": 85.3
+     },
+     {
+      "label": "texture rgba16float 128×128×597 @at F.c.<computed> [as createTexture] (chunk-3j2sf9q8.js:34500:140) · gpu",
+      "count": 1,
+      "mib": 74.6
+     },
+     {
+      "label": "the Earth's night lights 2048² · gpu",
+      "count": 1,
+      "mib": 64
+     },
+     {
+      "label": "buffer usage 140",
+      "count": 5,
+      "mib": 61.4
+     },
+     {
+      "label": "ship: shadow maps · gpu",
+      "count": 1,
+      "mib": 32
+     },
+     {
+      "label": "buffer usage 132",
+      "count": 5,
+      "mib": 31.6
+     }
+    ]
+   },
+   "scale": 1,
+   "canvas": [
+    1920,
+    1080
+   ],
+   "compiles": {
+    "count": 0,
+    "cold": 0,
+    "seconds": 0,
+    "list": []
+   },
+   "pipelines": {
+    "pipelines": 101,
+    "shaders": 24,
+    "shaderKiB": 2268,
+    "ms": 25675
+   }
+  },
+  {
+   "id": "high",
+   "code": "E-HAUT",
+   "label": "high flight, 9 km over the Alps",
+   "missing": [],
+   "attitude": {
+    "pitchDeg": 4.7,
+    "bankDeg": -0.1,
+    "altSea": 11094,
+    "lat": 45.814,
+    "lon": 6.731
+   },
+   "frame": {
+    "gpuP50": 48,
+    "gpuP95": 78.8,
+    "ivP50": 50.2,
+    "ivP95": 85.3,
+    "n": 20
+   },
+   "passes": [
+    {
+     "label": "display",
+     "ms": 33.317,
+     "n": 60
+    },
+    {
+     "label": "ship: shading (MSAA)",
+     "ms": 25.277,
+     "n": 60
+    },
+    {
+     "label": "ship: thrusters and plasma",
+     "ms": 24.09,
+     "n": 60
+    },
+    {
+     "label": "ship: shadow map",
+     "ms": 19.075,
+     "n": 18
+    },
+    {
+     "label": "earth lite (raster)",
+     "ms": 6.17,
+     "n": 60
+    },
+    {
+     "label": "earth lite: light",
+     "ms": 4.265,
+     "n": 60
+    },
+    {
+     "label": "taau",
+     "ms": 3.864,
+     "n": 60
+    },
+    {
+     "label": "terrain from the Sun",
+     "ms": 3.301,
+     "n": 27
+    },
+    {
+     "label": "trace",
+     "ms": 2.758,
+     "n": 60
+    },
+    {
+     "label": "terrain raster visibility",
+     "ms": 2.542,
+     "n": 60
+    },
+    {
+     "label": "aerial perspective",
+     "ms": 2.157,
+     "n": 60
+    },
+    {
+     "label": "ship: own mask",
+     "ms": 2.152,
+     "n": 60
+    },
+    {
+     "label": "clouds (half)",
+     "ms": 2.14,
+     "n": 60
+    },
+    {
+     "label": "terrain surface cache",
+     "ms": 2.115,
+     "n": 15
+    },
+    {
+     "label": "sea fft",
+     "ms": 2.069,
+     "n": 60
+    },
+    {
+     "label": "temporal",
+     "ms": 1.853,
+     "n": 60
+    },
+    {
+     "label": "earth horizons",
+     "ms": 1.493,
+     "n": 20
+    },
+    {
+     "label": "earth lite: finishing",
+     "ms": 1.276,
+     "n": 60
+    },
+    {
+     "label": "gather",
+     "ms": 1.253,
+     "n": 60
+    },
+    {
+     "label": "cockpit mask",
+     "ms": 1.058,
+     "n": 60
+    },
+    {
+     "label": "ship probe: trace",
+     "ms": 0.997,
+     "n": 13
+    },
+    {
+     "label": "resolve",
+     "ms": 0.955,
+     "n": 60
+    },
+    {
+     "label": "earth shore",
+     "ms": 0.828,
+     "n": 5
+    },
+    {
+     "label": "scenery raster cull",
+     "ms": 0.825,
+     "n": 60
+    },
+    {
+     "label": "occlusion depth",
+     "ms": 0.8,
+     "n": 60
+    },
+    {
+     "label": "clouds' history",
+     "ms": 0.653,
+     "n": 60
+    },
+    {
+     "label": "bloom down 1",
+     "ms": 0.6,
+     "n": 60
+    },
+    {
+     "label": "trees' shadow map",
+     "ms": 0.498,
+     "n": 15
+    },
+    {
+     "label": "earth water (raster)",
+     "ms": 0.408,
+     "n": 60
+    },
+    {
+     "label": "earth raster: left pixels",
+     "ms": 0.376,
+     "n": 60
+    },
+    {
+     "label": "earth water: tiles",
+     "ms": 0.242,
+     "n": 60
+    },
+    {
+     "label": "clouds' shadow map",
+     "ms": 0.238,
+     "n": 60
+    },
+    {
+     "label": "ship probe: SH",
+     "ms": 0.234,
+     "n": 7
+    },
+    {
+     "label": "sky ambient",
+     "ms": 0.21,
+     "n": 17
+    },
+    {
+     "label": "ship: into the scene",
+     "ms": 0.181,
+     "n": 60
+    },
+    {
+     "label": "ship probe: GGX",
+     "ms": 0.175,
+     "n": 7
+    },
+    {
+     "label": "earth water: finishing",
+     "ms": 0.173,
+     "n": 60
+    },
+    {
+     "label": "light meter",
+     "ms": 0.168,
+     "n": 12
+    },
+    {
+     "label": "earth water open (raster)",
+     "ms": 0.126,
+     "n": 60
+    },
+    {
+     "label": "bloom down 2",
+     "ms": 0.091,
+     "n": 60
+    },
+    {
+     "label": "bloom up 1",
+     "ms": 0.084,
+     "n": 60
+    },
+    {
+     "label": "ship probe: mips",
+     "ms": 0.065,
+     "n": 7
+    },
+    {
+     "label": "bloom down 3",
+     "ms": 0.046,
+     "n": 60
+    },
+    {
+     "label": "clouds' light volume",
+     "ms": 0.037,
+     "n": 60
+    },
+    {
+     "label": "bloom down 4",
+     "ms": 0.031,
+     "n": 60
+    },
+    {
+     "label": "bloom up 2",
+     "ms": 0.016,
+     "n": 60
+    },
+    {
+     "label": "bloom down 5",
+     "ms": 0.012,
+     "n": 60
+    },
+    {
+     "label": "bloom up 3",
+     "ms": 0.006,
+     "n": 60
+    },
+    {
+     "label": "bloom up 4",
+     "ms": 0.004,
+     "n": 60
+    }
+   ],
+   "vram": {
+    "totalMiB": 2106.8,
+    "top": [
+     {
+      "label": "the Earth's relief map 8192×4096 · gpu",
+      "count": 1,
+      "mib": 170.7
+     },
+     {
+      "label": "earth tiles",
+      "count": 1,
+      "mib": 144
+     },
+     {
+      "label": "texture bc7-rgba-unorm-srgb 4096×4096×6 @at F.c.<computed> [as createTexture] (chunk-3j2sf9q8.js:34500:140)",
+      "count": 1,
+      "mib": 128
+     },
+     {
+      "label": "world forests and OSM scenery",
+      "count": 1,
+      "mib": 112
+     },
+     {
+      "label": "orthophotos · gpu",
+      "count": 1,
+      "mib": 101.3
+     },
+     {
+      "label": "texture rgba16float 1440×810 @at F.c.<computed> [as createTexture] (chunk-3j2sf9q8.js:34500:140) · gpu",
+      "count": 8,
+      "mib": 100.9
+     },
+     {
+      "label": "imagery 2048 · gpu",
+      "count": 1,
+      "mib": 85.3
+     },
+     {
+      "label": "texture rgba16float 4096×2048 @at F.c.<computed> [as createTexture] (chunk-3j2sf9q8.js:34500:140) · gpu",
+      "count": 1,
+      "mib": 85.3
+     },
+     {
+      "label": "near mesh cells triangles",
+      "count": 1,
+      "mib": 85.3
+     },
+     {
+      "label": "texture rgba16float 128×128×597 @at F.c.<computed> [as createTexture] (chunk-3j2sf9q8.js:34500:140) · gpu",
+      "count": 1,
+      "mib": 74.6
+     },
+     {
+      "label": "far buildings records",
+      "count": 1,
+      "mib": 72
+     },
+     {
+      "label": "the Earth's night lights 2048² · gpu",
+      "count": 1,
+      "mib": 64
+     }
+    ]
+   },
+   "scale": 1,
+   "canvas": [
+    1920,
+    1080
+   ],
+   "compiles": {
+    "count": 28,
+    "cold": 0,
+    "seconds": 4,
+    "list": [
+     {
+      "label": "shadeLiteLight · 1677722336",
+      "seconds": 0.2,
+      "cached": true
+     },
+     {
+      "label": "shadeLite · 1677722336",
+      "seconds": 0.28,
+      "cached": true
+     },
+     {
+      "label": "skyFill · 1677722336",
+      "seconds": 0.15,
+      "cached": true
+     },
+     {
+      "label": "clouds · 1677722336",
+      "seconds": 0.22,
+      "cached": true
+     },
+     {
+      "label": "main · 1677722336",
+      "seconds": 0.59,
+      "cached": true
+     },
+     {
+      "label": "shadeWaterFinish · 1677722336",
+      "seconds": 0.2,
+      "cached": true
+     },
+     {
+      "label": "shadeWater · 1677722336",
+      "seconds": 0.25,
+      "cached": true
+     },
+     {
+      "label": "shadeMark · 1677722336",
+      "seconds": 0.15,
+      "cached": true
+     },
+     {
+      "label": "shadeStars · 1677722336",
+      "seconds": 0.17,
+      "cached": true
+     },
+     {
+      "label": "env · 1677722336",
+      "seconds": 0.56,
+      "cached": true
+     },
+     {
+      "label": "discs · 1677722336",
+      "seconds": 0.29,
+      "cached": true
+     },
+     {
+      "label": "shadeWaterOpen · 1677722336",
+      "seconds": 0.24,
+      "cached": true
+     },
+     {
+      "label": "shadeLiteFinish · 1677730528",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "aerial · 1677722336",
+      "seconds": 0.16,
+      "cached": true
+     },
+     {
+      "label": "shadeLiteLight · 1677730528",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "shadeLite · 1677730528",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "skyFill · 1677730528",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "clouds · 1677730528",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "main · 1677730528",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "shadeWaterFinish · 1677730528",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "shadeWater · 1677730528",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "shadeMark · 1677730528",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "shadeStars · 1677730528",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "env · 1677730528",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "discs · 1677730528",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "shadeWaterOpen · 1677730528",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "aerial · 1677730528",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "shade · 1677730528",
+      "seconds": 0.56,
+      "cached": true
+     }
+    ]
+   },
+   "pipelines": {
+    "pipelines": 162,
+    "shaders": 50,
+    "shaderKiB": 4590,
+    "ms": 36791
+   }
+  },
+  {
+   "id": "relief",
+   "code": "E-RELIEF",
+   "label": "low flight over the Alps",
+   "missing": [],
+   "attitude": {
+    "pitchDeg": 12.9,
+    "bankDeg": -0.1,
+    "altSea": 4212,
+    "lat": 45.828,
+    "lon": 6.738
+   },
+   "frame": {
+    "gpuP50": 41.3,
+    "gpuP95": 44.8,
+    "ivP50": 37.9,
+    "ivP95": 49.6,
+    "n": 24
+   },
+   "passes": [
+    {
+     "label": "display",
+     "ms": 29.359,
+     "n": 60
+    },
+    {
+     "label": "ship: shading (MSAA)",
+     "ms": 21.256,
+     "n": 60
+    },
+    {
+     "label": "ship: thrusters and plasma",
+     "ms": 20.367,
+     "n": 60
+    },
+    {
+     "label": "ship: shadow map",
+     "ms": 15.447,
+     "n": 22
+    },
+    {
+     "label": "earth lite (raster)",
+     "ms": 4.188,
+     "n": 60
+    },
+    {
+     "label": "trees' shadow map",
+     "ms": 3.925,
+     "n": 2
+    },
+    {
+     "label": "taau",
+     "ms": 3.615,
+     "n": 60
+    },
+    {
+     "label": "terrain from the Sun",
+     "ms": 3.195,
+     "n": 9
+    },
+    {
+     "label": "terrain surface cache",
+     "ms": 3.172,
+     "n": 4
+    },
+    {
+     "label": "trace",
+     "ms": 3.034,
+     "n": 60
+    },
+    {
+     "label": "earth lite: light",
+     "ms": 2.888,
+     "n": 60
+    },
+    {
+     "label": "terrain raster visibility",
+     "ms": 2.466,
+     "n": 60
+    },
+    {
+     "label": "sea fft",
+     "ms": 2.069,
+     "n": 60
+    },
+    {
+     "label": "scenery raster cull",
+     "ms": 1.968,
+     "n": 60
+    },
+    {
+     "label": "temporal",
+     "ms": 1.801,
+     "n": 60
+    },
+    {
+     "label": "earth horizons",
+     "ms": 1.707,
+     "n": 15
+    },
+    {
+     "label": "aerial perspective",
+     "ms": 1.647,
+     "n": 60
+    },
+    {
+     "label": "ship: own mask",
+     "ms": 1.621,
+     "n": 60
+    },
+    {
+     "label": "gather",
+     "ms": 1.201,
+     "n": 60
+    },
+    {
+     "label": "earth shore",
+     "ms": 1.165,
+     "n": 5
+    },
+    {
+     "label": "ship probe: trace",
+     "ms": 1.164,
+     "n": 14
+    },
+    {
+     "label": "cockpit mask",
+     "ms": 1.005,
+     "n": 60
+    },
+    {
+     "label": "earth lite: finishing",
+     "ms": 0.931,
+     "n": 60
+    },
+    {
+     "label": "resolve",
+     "ms": 0.918,
+     "n": 60
+    },
+    {
+     "label": "earth water (raster)",
+     "ms": 0.876,
+     "n": 60
+    },
+    {
+     "label": "occlusion depth",
+     "ms": 0.677,
+     "n": 60
+    },
+    {
+     "label": "clouds (half)",
+     "ms": 0.659,
+     "n": 60
+    },
+    {
+     "label": "clouds' history",
+     "ms": 0.638,
+     "n": 60
+    },
+    {
+     "label": "bloom down 1",
+     "ms": 0.567,
+     "n": 60
+    },
+    {
+     "label": "earth raster: left pixels",
+     "ms": 0.301,
+     "n": 60
+    },
+    {
+     "label": "earth water: tiles",
+     "ms": 0.232,
+     "n": 60
+    },
+    {
+     "label": "ship probe: SH",
+     "ms": 0.215,
+     "n": 6
+    },
+    {
+     "label": "ship probe: GGX",
+     "ms": 0.211,
+     "n": 6
+    },
+    {
+     "label": "earth water: finishing",
+     "ms": 0.205,
+     "n": 60
+    },
+    {
+     "label": "clouds' shadow map",
+     "ms": 0.186,
+     "n": 60
+    },
+    {
+     "label": "light meter",
+     "ms": 0.17,
+     "n": 11
+    },
+    {
+     "label": "ship: into the scene",
+     "ms": 0.158,
+     "n": 60
+    },
+    {
+     "label": "sky ambient",
+     "ms": 0.152,
+     "n": 15
+    },
+    {
+     "label": "bloom down 2",
+     "ms": 0.084,
+     "n": 60
+    },
+    {
+     "label": "bloom up 1",
+     "ms": 0.072,
+     "n": 60
+    },
+    {
+     "label": "ship probe: mips",
+     "ms": 0.061,
+     "n": 6
+    },
+    {
+     "label": "clouds' light volume",
+     "ms": 0.053,
+     "n": 60
+    },
+    {
+     "label": "bloom down 3",
+     "ms": 0.045,
+     "n": 60
+    },
+    {
+     "label": "bloom down 4",
+     "ms": 0.031,
+     "n": 60
+    },
+    {
+     "label": "bloom up 2",
+     "ms": 0.015,
+     "n": 60
+    },
+    {
+     "label": "bloom down 5",
+     "ms": 0.011,
+     "n": 60
+    },
+    {
+     "label": "bloom up 3",
+     "ms": 0.006,
+     "n": 60
+    },
+    {
+     "label": "bloom up 4",
+     "ms": 0.004,
+     "n": 60
+    }
+   ],
+   "vram": {
+    "totalMiB": 2106.8,
+    "top": [
+     {
+      "label": "the Earth's relief map 8192×4096 · gpu",
+      "count": 1,
+      "mib": 170.7
+     },
+     {
+      "label": "earth tiles",
+      "count": 1,
+      "mib": 144
+     },
+     {
+      "label": "texture bc7-rgba-unorm-srgb 4096×4096×6 @at F.c.<computed> [as createTexture] (chunk-3j2sf9q8.js:34500:140)",
+      "count": 1,
+      "mib": 128
+     },
+     {
+      "label": "world forests and OSM scenery",
+      "count": 1,
+      "mib": 112
+     },
+     {
+      "label": "orthophotos · gpu",
+      "count": 1,
+      "mib": 101.3
+     },
+     {
+      "label": "texture rgba16float 1440×810 @at F.c.<computed> [as createTexture] (chunk-3j2sf9q8.js:34500:140) · gpu",
+      "count": 8,
+      "mib": 100.9
+     },
+     {
+      "label": "imagery 2048 · gpu",
+      "count": 1,
+      "mib": 85.3
+     },
+     {
+      "label": "texture rgba16float 4096×2048 @at F.c.<computed> [as createTexture] (chunk-3j2sf9q8.js:34500:140) · gpu",
+      "count": 1,
+      "mib": 85.3
+     },
+     {
+      "label": "near mesh cells triangles",
+      "count": 1,
+      "mib": 85.3
+     },
+     {
+      "label": "texture rgba16float 128×128×597 @at F.c.<computed> [as createTexture] (chunk-3j2sf9q8.js:34500:140) · gpu",
+      "count": 1,
+      "mib": 74.6
+     },
+     {
+      "label": "far buildings records",
+      "count": 1,
+      "mib": 72
+     },
+     {
+      "label": "the Earth's night lights 2048² · gpu",
+      "count": 1,
+      "mib": 64
+     }
+    ]
+   },
+   "scale": 1,
+   "canvas": [
+    1920,
+    1080
+   ],
+   "compiles": {
+    "count": 0,
+    "cold": 0,
+    "seconds": 0,
+    "list": []
+   },
+   "pipelines": {
+    "pipelines": 162,
+    "shaders": 50,
+    "shaderKiB": 4590,
+    "ms": 36791
+   }
+  },
+  {
+   "id": "j0",
+   "code": "E-VILLE/E-MER",
+   "label": "J0 Toulon-Hyères, the coast",
+   "missing": [
+    "Earth data not settled at 60 s"
+   ],
+   "attitude": {
+    "pitchDeg": 5.5,
+    "bankDeg": -0.1,
+    "altSea": 498,
+    "lat": 43.06,
+    "lon": 6.215
+   },
+   "frame": {
+    "gpuP50": 52.9,
+    "gpuP95": 78.8,
+    "ivP50": 50.9,
+    "ivP95": 83.7,
+    "n": 20
+   },
+   "passes": [
+    {
+     "label": "display",
+     "ms": 38.889,
+     "n": 60
+    },
+    {
+     "label": "ship: shading (MSAA)",
+     "ms": 32.426,
+     "n": 60
+    },
+    {
+     "label": "ship: thrusters and plasma",
+     "ms": 30.13,
+     "n": 60
+    },
+    {
+     "label": "ship: shadow map",
+     "ms": 25.476,
+     "n": 17
+    },
+    {
+     "label": "sea surface",
+     "ms": 18.136,
+     "n": 60
+    },
+    {
+     "label": "earth lite (raster)",
+     "ms": 7.999,
+     "n": 60
+    },
+    {
+     "label": "earth water (raster)",
+     "ms": 6.222,
+     "n": 60
+    },
+    {
+     "label": "clouds (half)",
+     "ms": 5.508,
+     "n": 60
+    },
+    {
+     "label": "terrain from the Sun",
+     "ms": 4.21,
+     "n": 25
+    },
+    {
+     "label": "taau",
+     "ms": 3.581,
+     "n": 60
+    },
+    {
+     "label": "terrain raster visibility",
+     "ms": 3.266,
+     "n": 60
+    },
+    {
+     "label": "earth water: finishing",
+     "ms": 2.85,
+     "n": 60
+    },
+    {
+     "label": "ship: own mask",
+     "ms": 2.587,
+     "n": 60
+    },
+    {
+     "label": "sea fft",
+     "ms": 2.1,
+     "n": 60
+    },
+    {
+     "label": "aerial perspective",
+     "ms": 1.74,
+     "n": 60
+    },
+    {
+     "label": "temporal",
+     "ms": 1.737,
+     "n": 60
+    },
+    {
+     "label": "trees' shadow map",
+     "ms": 1.678,
+     "n": 8
+    },
+    {
+     "label": "trace",
+     "ms": 1.498,
+     "n": 60
+    },
+    {
+     "label": "earth lite: light",
+     "ms": 1.426,
+     "n": 60
+    },
+    {
+     "label": "earth horizons",
+     "ms": 1.373,
+     "n": 31
+    },
+    {
+     "label": "scenery raster cull",
+     "ms": 1.291,
+     "n": 60
+    },
+    {
+     "label": "terrain surface cache",
+     "ms": 1.229,
+     "n": 20
+    },
+    {
+     "label": "cockpit mask",
+     "ms": 0.984,
+     "n": 60
+    },
+    {
+     "label": "ship probe: trace",
+     "ms": 0.858,
+     "n": 15
+    },
+    {
+     "label": "resolve",
+     "ms": 0.804,
+     "n": 60
+    },
+    {
+     "label": "earth water open (raster)",
+     "ms": 0.709,
+     "n": 60
+    },
+    {
+     "label": "earth shore",
+     "ms": 0.57,
+     "n": 8
+    },
+    {
+     "label": "earth lite: finishing",
+     "ms": 0.561,
+     "n": 60
+    },
+    {
+     "label": "bloom down 1",
+     "ms": 0.555,
+     "n": 60
+    },
+    {
+     "label": "clouds' history",
+     "ms": 0.554,
+     "n": 60
+    },
+    {
+     "label": "occlusion depth",
+     "ms": 0.544,
+     "n": 60
+    },
+    {
+     "label": "clouds' shadow map",
+     "ms": 0.485,
+     "n": 60
+    },
+    {
+     "label": "earth raster: left pixels",
+     "ms": 0.288,
+     "n": 60
+    },
+    {
+     "label": "earth water: tiles",
+     "ms": 0.208,
+     "n": 60
+    },
+    {
+     "label": "ship probe: SH",
+     "ms": 0.18,
+     "n": 9
+    },
+    {
+     "label": "ship probe: GGX",
+     "ms": 0.175,
+     "n": 9
+    },
+    {
+     "label": "light meter",
+     "ms": 0.15,
+     "n": 14
+    },
+    {
+     "label": "ship: into the scene",
+     "ms": 0.145,
+     "n": 60
+    },
+    {
+     "label": "gather",
+     "ms": 0.127,
+     "n": 60
+    },
+    {
+     "label": "sky ambient",
+     "ms": 0.113,
+     "n": 18
+    },
+    {
+     "label": "bloom down 2",
+     "ms": 0.08,
+     "n": 60
+    },
+    {
+     "label": "sea surface resolve",
+     "ms": 0.076,
+     "n": 60
+    },
+    {
+     "label": "bloom up 1",
+     "ms": 0.058,
+     "n": 60
+    },
+    {
+     "label": "ship probe: mips",
+     "ms": 0.05,
+     "n": 9
+    },
+    {
+     "label": "bloom down 3",
+     "ms": 0.045,
+     "n": 60
+    },
+    {
+     "label": "bloom down 4",
+     "ms": 0.031,
+     "n": 60
+    },
+    {
+     "label": "clouds' light volume",
+     "ms": 0.026,
+     "n": 60
+    },
+    {
+     "label": "trace (discs)",
+     "ms": 0.018,
+     "n": 60
+    },
+    {
+     "label": "bloom up 2",
+     "ms": 0.014,
+     "n": 60
+    },
+    {
+     "label": "bloom down 5",
+     "ms": 0.012,
+     "n": 60
+    },
+    {
+     "label": "bloom up 3",
+     "ms": 0.006,
+     "n": 60
+    },
+    {
+     "label": "bloom up 4",
+     "ms": 0.004,
+     "n": 60
+    }
+   ],
+   "vram": {
+    "totalMiB": 2231.5,
+    "top": [
+     {
+      "label": "the Earth's relief map 8192×4096 · gpu",
+      "count": 1,
+      "mib": 170.7
+     },
+     {
+      "label": "earth tiles",
+      "count": 1,
+      "mib": 144
+     },
+     {
+      "label": "texture bc7-rgba-unorm-srgb 4096×4096×6 @at F.c.<computed> [as createTexture] (chunk-3j2sf9q8.js:34500:140)",
+      "count": 1,
+      "mib": 128
+     },
+     {
+      "label": "world forests and OSM scenery",
+      "count": 1,
+      "mib": 112
+     },
+     {
+      "label": "texture rgba8unorm-srgb 2048×2048×5 @at F.c.<computed> [as createTexture] (chunk-3j2sf9q8.js:34500:140) · gpu",
+      "count": 1,
+      "mib": 106.7
+     },
+     {
+      "label": "orthophotos · gpu",
+      "count": 1,
+      "mib": 101.3
+     },
+     {
+      "label": "texture rgba16float 1440×810 @at F.c.<computed> [as createTexture] (chunk-3j2sf9q8.js:34500:140) · gpu",
+      "count": 8,
+      "mib": 100.9
+     },
+     {
+      "label": "imagery 2048 · gpu",
+      "count": 1,
+      "mib": 85.3
+     },
+     {
+      "label": "texture rgba16float 4096×2048 @at F.c.<computed> [as createTexture] (chunk-3j2sf9q8.js:34500:140) · gpu",
+      "count": 1,
+      "mib": 85.3
+     },
+     {
+      "label": "near mesh cells triangles",
+      "count": 1,
+      "mib": 85.3
+     },
+     {
+      "label": "texture rgba16float 128×128×597 @at F.c.<computed> [as createTexture] (chunk-3j2sf9q8.js:34500:140) · gpu",
+      "count": 1,
+      "mib": 74.6
+     },
+     {
+      "label": "far buildings records",
+      "count": 1,
+      "mib": 72
+     }
+    ]
+   },
+   "scale": 1,
+   "canvas": [
+    1920,
+    1080
+   ],
+   "compiles": {
+    "count": 0,
+    "cold": 0,
+    "seconds": 0,
+    "list": []
+   },
+   "pipelines": {
+    "pipelines": 164,
+    "shaders": 50,
+    "shaderKiB": 4590,
+    "ms": 36875
+   }
+  },
+  {
+   "id": "sea",
+   "code": "E-MER",
+   "label": "sea at Tarifa",
+   "missing": [],
+   "attitude": {
+    "pitchDeg": 3,
+    "bankDeg": 0.5,
+    "altSea": 1328,
+    "lat": 36.074,
+    "lon": -5.569
+   },
+   "frame": {
+    "gpuP50": 62.5,
+    "gpuP95": 89.9,
+    "ivP50": 66.5,
+    "ivP95": 97.8,
+    "n": 17
+   },
+   "passes": [
+    {
+     "label": "display",
+     "ms": 49.29,
+     "n": 60
+    },
+    {
+     "label": "ship: shading (MSAA)",
+     "ms": 41.251,
+     "n": 60
+    },
+    {
+     "label": "ship: thrusters and plasma",
+     "ms": 40.496,
+     "n": 60
+    },
+    {
+     "label": "ship: shadow map",
+     "ms": 35.054,
+     "n": 26
+    },
+    {
+     "label": "sea surface",
+     "ms": 28.825,
+     "n": 60
+    },
+    {
+     "label": "clouds (half)",
+     "ms": 13.648,
+     "n": 60
+    },
+    {
+     "label": "earth lite (raster)",
+     "ms": 8.777,
+     "n": 60
+    },
+    {
+     "label": "trees' shadow map",
+     "ms": 7.109,
+     "n": 7
+    },
+    {
+     "label": "terrain from the Sun",
+     "ms": 5.447,
+     "n": 24
+    },
+    {
+     "label": "taau",
+     "ms": 3.651,
+     "n": 60
+    },
+    {
+     "label": "terrain raster visibility",
+     "ms": 3.484,
+     "n": 60
+    },
+    {
+     "label": "ship: own mask",
+     "ms": 3.394,
+     "n": 60
+    },
+    {
+     "label": "earth lite: light",
+     "ms": 2.949,
+     "n": 60
+    },
+    {
+     "label": "earth water (raster)",
+     "ms": 2.762,
+     "n": 60
+    },
+    {
+     "label": "earth water open (raster)",
+     "ms": 2.736,
+     "n": 60
+    },
+    {
+     "label": "aerial perspective",
+     "ms": 2.412,
+     "n": 60
+    },
+    {
+     "label": "earth water: finishing",
+     "ms": 2.257,
+     "n": 60
+    },
+    {
+     "label": "sea fft",
+     "ms": 2.108,
+     "n": 60
+    },
+    {
+     "label": "scenery raster cull",
+     "ms": 2.005,
+     "n": 60
+    },
+    {
+     "label": "temporal",
+     "ms": 1.725,
+     "n": 60
+    },
+    {
+     "label": "clouds' shadow map",
+     "ms": 1.586,
+     "n": 60
+    },
+    {
+     "label": "terrain surface cache",
+     "ms": 1.546,
+     "n": 17
+    },
+    {
+     "label": "trace",
+     "ms": 1.469,
+     "n": 60
+    },
+    {
+     "label": "earth horizons",
+     "ms": 1.441,
+     "n": 29
+    },
+    {
+     "label": "earth shore",
+     "ms": 1.184,
+     "n": 21
+    },
+    {
+     "label": "earth lite: finishing",
+     "ms": 1.036,
+     "n": 60
+    },
+    {
+     "label": "cockpit mask",
+     "ms": 1.021,
+     "n": 60
+    },
+    {
+     "label": "resolve",
+     "ms": 0.923,
+     "n": 60
+    },
+    {
+     "label": "ship probe: trace",
+     "ms": 0.755,
+     "n": 15
+    },
+    {
+     "label": "occlusion depth",
+     "ms": 0.575,
+     "n": 60
+    },
+    {
+     "label": "clouds' history",
+     "ms": 0.566,
+     "n": 60
+    },
+    {
+     "label": "bloom down 1",
+     "ms": 0.552,
+     "n": 60
+    },
+    {
+     "label": "clouds' light volume",
+     "ms": 0.391,
+     "n": 60
+    },
+    {
+     "label": "earth raster: left pixels",
+     "ms": 0.279,
+     "n": 60
+    },
+    {
+     "label": "earth water: tiles",
+     "ms": 0.193,
+     "n": 60
+    },
+    {
+     "label": "ship probe: SH",
+     "ms": 0.183,
+     "n": 9
+    },
+    {
+     "label": "ship probe: GGX",
+     "ms": 0.174,
+     "n": 9
+    },
+    {
+     "label": "ship: into the scene",
+     "ms": 0.147,
+     "n": 60
+    },
+    {
+     "label": "light meter",
+     "ms": 0.145,
+     "n": 14
+    },
+    {
+     "label": "gather",
+     "ms": 0.109,
+     "n": 60
+    },
+    {
+     "label": "sky ambient",
+     "ms": 0.085,
+     "n": 18
+    },
+    {
+     "label": "bloom down 2",
+     "ms": 0.08,
+     "n": 60
+    },
+    {
+     "label": "sea surface resolve",
+     "ms": 0.065,
+     "n": 60
+    },
+    {
+     "label": "bloom up 1",
+     "ms": 0.057,
+     "n": 60
+    },
+    {
+     "label": "bloom down 3",
+     "ms": 0.045,
+     "n": 60
+    },
+    {
+     "label": "ship probe: mips",
+     "ms": 0.042,
+     "n": 9
+    },
+    {
+     "label": "bloom down 4",
+     "ms": 0.031,
+     "n": 60
+    },
+    {
+     "label": "bloom up 2",
+     "ms": 0.015,
+     "n": 60
+    },
+    {
+     "label": "bloom down 5",
+     "ms": 0.011,
+     "n": 60
+    },
+    {
+     "label": "bloom up 3",
+     "ms": 0.006,
+     "n": 60
+    },
+    {
+     "label": "bloom up 4",
+     "ms": 0.004,
+     "n": 60
+    }
+   ],
+   "vram": {
+    "totalMiB": 2232.8,
+    "top": [
+     {
+      "label": "the Earth's relief map 8192×4096 · gpu",
+      "count": 1,
+      "mib": 170.7
+     },
+     {
+      "label": "earth tiles",
+      "count": 1,
+      "mib": 144
+     },
+     {
+      "label": "texture bc7-rgba-unorm-srgb 4096×4096×6 @at F.c.<computed> [as createTexture] (chunk-3j2sf9q8.js:34500:140)",
+      "count": 1,
+      "mib": 128
+     },
+     {
+      "label": "world forests and OSM scenery",
+      "count": 1,
+      "mib": 112
+     },
+     {
+      "label": "texture rgba8unorm-srgb 2048×2048×5 @at F.c.<computed> [as createTexture] (chunk-3j2sf9q8.js:34500:140) · gpu",
+      "count": 1,
+      "mib": 106.7
+     },
+     {
+      "label": "orthophotos · gpu",
+      "count": 1,
+      "mib": 101.3
+     },
+     {
+      "label": "texture rgba16float 1440×810 @at F.c.<computed> [as createTexture] (chunk-3j2sf9q8.js:34500:140) · gpu",
+      "count": 8,
+      "mib": 100.9
+     },
+     {
+      "label": "imagery 2048 · gpu",
+      "count": 1,
+      "mib": 85.3
+     },
+     {
+      "label": "texture rgba16float 4096×2048 @at F.c.<computed> [as createTexture] (chunk-3j2sf9q8.js:34500:140) · gpu",
+      "count": 1,
+      "mib": 85.3
+     },
+     {
+      "label": "near mesh cells triangles",
+      "count": 1,
+      "mib": 85.3
+     },
+     {
+      "label": "texture rgba16float 128×128×597 @at F.c.<computed> [as createTexture] (chunk-3j2sf9q8.js:34500:140) · gpu",
+      "count": 1,
+      "mib": 74.6
+     },
+     {
+      "label": "far buildings records",
+      "count": 1,
+      "mib": 72
+     }
+    ]
+   },
+   "scale": 1,
+   "canvas": [
+    1920,
+    1080
+   ],
+   "compiles": {
+    "count": 29,
+    "cold": 0,
+    "seconds": 0,
+    "list": [
+     {
+      "label": "shadeLiteFinish · 1677723360",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "shadeLiteLight · 1677723360",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "shadeLite · 1677723360",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "skyFill · 1677723360",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "clouds · 1677723360",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "main · 1677723360",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "shadeWaterFinish · 1677723360",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "shadeWater · 1677723360",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "shadeMark · 1677723360",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "shadeStars · 1677723360",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "env · 1677723360",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "discs · 1677723360",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "shadeWaterOpen · 1677723360",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "shadeLiteFinish · 1677731552",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "aerial · 1677723360",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "shadeLiteLight · 1677731552",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "shadeLite · 1677731552",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "skyFill · 1677731552",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "clouds · 1677731552",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "main · 1677731552",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "shadeWaterFinish · 1677731552",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "shadeWater · 1677731552",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "shadeMark · 1677731552",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "shadeStars · 1677731552",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "env · 1677731552",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "discs · 1677731552",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "shadeWaterOpen · 1677731552",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "aerial · 1677731552",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "shade · 1677731552",
+      "seconds": 0,
+      "cached": true
+     }
+    ]
+   },
+   "pipelines": {
+    "pipelines": 164,
+    "shaders": 50,
+    "shaderKiB": 4590,
+    "ms": 36875
+   }
+  },
+  {
+   "id": "night",
+   "code": "E-NUIT",
+   "label": "Paris by night, 600 m",
+   "missing": [],
+   "attitude": {
+    "pitchDeg": 7.7,
+    "bankDeg": -0.1,
+    "altSea": 653,
+    "lat": 48.858,
+    "lon": 2.374
+   },
+   "frame": {
+    "gpuP50": 64.7,
+    "gpuP95": 75.5,
+    "ivP50": 64.5,
+    "ivP95": 123.5,
+    "n": 19
+   },
+   "passes": [
+    {
+     "label": "display",
+     "ms": 38.22,
+     "n": 60
+    },
+    {
+     "label": "ship: shading (MSAA)",
+     "ms": 29.527,
+     "n": 60
+    },
+    {
+     "label": "ship: thrusters and plasma",
+     "ms": 28.812,
+     "n": 60
+    },
+    {
+     "label": "ship: shadow map",
+     "ms": 24.334,
+     "n": 27
+    },
+    {
+     "label": "terrain raster visibility",
+     "ms": 12.349,
+     "n": 60
+    },
+    {
+     "label": "earth lite (raster)",
+     "ms": 10.833,
+     "n": 60
+    },
+    {
+     "label": "terrain from the Sun",
+     "ms": 10.817,
+     "n": 30
+    },
+    {
+     "label": "earth lite: light",
+     "ms": 4.806,
+     "n": 60
+    },
+    {
+     "label": "ship: own mask",
+     "ms": 4.501,
+     "n": 60
+    },
+    {
+     "label": "taau",
+     "ms": 3.643,
+     "n": 60
+    },
+    {
+     "label": "scenery raster cull",
+     "ms": 3.211,
+     "n": 60
+    },
+    {
+     "label": "temporal",
+     "ms": 1.823,
+     "n": 60
+    },
+    {
+     "label": "earth horizons",
+     "ms": 1.574,
+     "n": 41
+    },
+    {
+     "label": "trace",
+     "ms": 1.527,
+     "n": 60
+    },
+    {
+     "label": "terrain surface cache",
+     "ms": 1.362,
+     "n": 27
+    },
+    {
+     "label": "earth lite: finishing",
+     "ms": 1.323,
+     "n": 60
+    },
+    {
+     "label": "aerial perspective",
+     "ms": 1.201,
+     "n": 60
+    },
+    {
+     "label": "clouds (half)",
+     "ms": 1.101,
+     "n": 60
+    },
+    {
+     "label": "resolve",
+     "ms": 0.993,
+     "n": 60
+    },
+    {
+     "label": "cockpit mask",
+     "ms": 0.975,
+     "n": 60
+    },
+    {
+     "label": "stars (raster)",
+     "ms": 0.903,
+     "n": 60
+    },
+    {
+     "label": "stars",
+     "ms": 0.883,
+     "n": 60
+    },
+    {
+     "label": "occlusion depth",
+     "ms": 0.703,
+     "n": 60
+    },
+    {
+     "label": "ship probe: trace",
+     "ms": 0.669,
+     "n": 11
+    },
+    {
+     "label": "earth water (raster)",
+     "ms": 0.624,
+     "n": 60
+    },
+    {
+     "label": "clouds' history",
+     "ms": 0.62,
+     "n": 60
+    },
+    {
+     "label": "bloom down 1",
+     "ms": 0.574,
+     "n": 60
+    },
+    {
+     "label": "earth raster: left pixels",
+     "ms": 0.346,
+     "n": 60
+    },
+    {
+     "label": "earth shore",
+     "ms": 0.276,
+     "n": 9
+    },
+    {
+     "label": "earth water: tiles",
+     "ms": 0.24,
+     "n": 60
+    },
+    {
+     "label": "ship probe: SH",
+     "ms": 0.239,
+     "n": 3
+    },
+    {
+     "label": "gather",
+     "ms": 0.232,
+     "n": 60
+    },
+    {
+     "label": "ship probe: GGX",
+     "ms": 0.223,
+     "n": 3
+    },
+    {
+     "label": "ship probe: mips",
+     "ms": 0.223,
+     "n": 3
+    },
+    {
+     "label": "ship: into the scene",
+     "ms": 0.174,
+     "n": 60
+    },
+    {
+     "label": "light meter",
+     "ms": 0.172,
+     "n": 12
+    },
+    {
+     "label": "sky ambient",
+     "ms": 0.165,
+     "n": 26
+    },
+    {
+     "label": "earth water: finishing",
+     "ms": 0.093,
+     "n": 60
+    },
+    {
+     "label": "clouds' shadow map",
+     "ms": 0.091,
+     "n": 60
+    },
+    {
+     "label": "bloom down 2",
+     "ms": 0.087,
+     "n": 60
+    },
+    {
+     "label": "bloom up 1",
+     "ms": 0.082,
+     "n": 60
+    },
+    {
+     "label": "bloom down 3",
+     "ms": 0.046,
+     "n": 60
+    },
+    {
+     "label": "clouds' light volume",
+     "ms": 0.036,
+     "n": 60
+    },
+    {
+     "label": "bloom down 4",
+     "ms": 0.031,
+     "n": 60
+    },
+    {
+     "label": "bloom up 2",
+     "ms": 0.016,
+     "n": 60
+    },
+    {
+     "label": "bloom down 5",
+     "ms": 0.011,
+     "n": 60
+    },
+    {
+     "label": "bloom up 3",
+     "ms": 0.006,
+     "n": 60
+    },
+    {
+     "label": "bloom up 4",
+     "ms": 0.004,
+     "n": 60
+    }
+   ],
+   "vram": {
+    "totalMiB": 2318.1,
+    "top": [
+     {
+      "label": "the Earth's relief map 8192×4096 · gpu",
+      "count": 1,
+      "mib": 170.7
+     },
+     {
+      "label": "earth tiles",
+      "count": 1,
+      "mib": 144
+     },
+     {
+      "label": "texture bc7-rgba-unorm-srgb 4096×4096×6 @at F.c.<computed> [as createTexture] (chunk-3j2sf9q8.js:34500:140)",
+      "count": 1,
+      "mib": 128
+     },
+     {
+      "label": "world forests and OSM scenery",
+      "count": 1,
+      "mib": 112
+     },
+     {
+      "label": "texture rgba8unorm-srgb 2048×2048×5 @at F.c.<computed> [as createTexture] (chunk-3j2sf9q8.js:34500:140) · gpu",
+      "count": 1,
+      "mib": 106.7
+     },
+     {
+      "label": "orthophotos · gpu",
+      "count": 1,
+      "mib": 101.3
+     },
+     {
+      "label": "texture rgba16float 1440×810 @at F.c.<computed> [as createTexture] (chunk-3j2sf9q8.js:34500:140) · gpu",
+      "count": 8,
+      "mib": 100.9
+     },
+     {
+      "label": "imagery 2048 · gpu",
+      "count": 1,
+      "mib": 85.3
+     },
+     {
+      "label": "texture rgba16float 4096×2048 @at F.c.<computed> [as createTexture] (chunk-3j2sf9q8.js:34500:140) · gpu",
+      "count": 1,
+      "mib": 85.3
+     },
+     {
+      "label": "near mesh cells triangles",
+      "count": 1,
+      "mib": 85.3
+     },
+     {
+      "label": "texture rgba16float 128×128×597 @at F.c.<computed> [as createTexture] (chunk-3j2sf9q8.js:34500:140) · gpu",
+      "count": 1,
+      "mib": 74.6
+     },
+     {
+      "label": "far buildings records",
+      "count": 1,
+      "mib": 72
+     }
+    ]
+   },
+   "scale": 1,
+   "canvas": [
+    1920,
+    1080
+   ],
+   "compiles": {
+    "count": 41,
+    "cold": 0,
+    "seconds": 0,
+    "list": [
+     {
+      "label": "shadeLiteFinish · 1677722336",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "shadeLiteLight · 1677722336",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "shadeLite · 1677722336",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "shadeWaterFinish · 1677722336",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "shadeWater · 1677722336",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "shadeMark · 1677722336",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "shadeStars · 1677722336",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "clouds · 1677722336",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "main · 1677722336",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "env · 1677722336",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "discs · 1677722336",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "shadeWaterOpen · 1677722336",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "shadeLiteFinish · 1677734624",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "aerial · 1677722336",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "shadeLiteLight · 1677734624",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "shadeLite · 1677734624",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "skyFill · 1677734624",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "clouds · 1677734624",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "main · 1677734624",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "shadeWaterFinish · 1677734624",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "shadeWater · 1677734624",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "shadeMark · 1677734624",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "shadeStars · 1677734624",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "env · 1677734624",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "discs · 1677734624",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "shadeWaterOpen · 1677734624",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "aerial · 1677734624",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "shadeLiteFinish · 1677726432",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "shadeLiteLight · 1677726432",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "shadeLite · 1677726432",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "shadeWaterFinish · 1677726432",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "shadeWater · 1677726432",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "shadeMark · 1677726432",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "shadeStars · 1677726432",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "clouds · 1677726432",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "main · 1677726432",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "env · 1677726432",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "discs · 1677726432",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "shadeWaterOpen · 1677726432",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "aerial · 1677726432",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "shade · 1677734624",
+      "seconds": 0,
+      "cached": true
+     }
+    ]
+   },
+   "pipelines": {
+    "pipelines": 164,
+    "shaders": 50,
+    "shaderKiB": 4590,
+    "ms": 36875
+   }
+  },
+  {
+   "id": "storm",
+   "code": "E-METEO",
+   "label": "a storm over Tarifa",
+   "missing": [],
+   "attitude": {
+    "pitchDeg": 5.2,
+    "bankDeg": -5.7,
+    "altSea": 1927,
+    "lat": 36.079,
+    "lon": -5.564
+   },
+   "frame": {
+    "gpuP50": 75.3,
+    "gpuP95": 87.6,
+    "ivP50": 77.5,
+    "ivP95": 88.4,
+    "n": 20
+   },
+   "passes": [
+    {
+     "label": "display",
+     "ms": 49.998,
+     "n": 60
+    },
+    {
+     "label": "ship: shading (MSAA)",
+     "ms": 41.952,
+     "n": 60
+    },
+    {
+     "label": "ship: thrusters and plasma",
+     "ms": 41.225,
+     "n": 60
+    },
+    {
+     "label": "ship: shadow map",
+     "ms": 32.001,
+     "n": 24
+    },
+    {
+     "label": "sea surface",
+     "ms": 28.186,
+     "n": 60
+    },
+    {
+     "label": "clouds (half)",
+     "ms": 18.578,
+     "n": 60
+    },
+    {
+     "label": "terrain from the Sun",
+     "ms": 9.311,
+     "n": 19
+    },
+    {
+     "label": "terrain raster visibility",
+     "ms": 5.153,
+     "n": 60
+    },
+    {
+     "label": "earth lite (raster)",
+     "ms": 4.687,
+     "n": 60
+    },
+    {
+     "label": "taau",
+     "ms": 3.774,
+     "n": 60
+    },
+    {
+     "label": "ship: own mask",
+     "ms": 3.73,
+     "n": 60
+    },
+    {
+     "label": "earth water open (raster)",
+     "ms": 3.183,
+     "n": 60
+    },
+    {
+     "label": "trees' shadow map",
+     "ms": 3.115,
+     "n": 5
+    },
+    {
+     "label": "aerial perspective",
+     "ms": 2.762,
+     "n": 60
+    },
+    {
+     "label": "earth water (raster)",
+     "ms": 2.745,
+     "n": 60
+    },
+    {
+     "label": "trace",
+     "ms": 2.742,
+     "n": 60
+    },
+    {
+     "label": "earth water: finishing",
+     "ms": 2.726,
+     "n": 60
+    },
+    {
+     "label": "sea fft",
+     "ms": 2.286,
+     "n": 60
+    },
+    {
+     "label": "clouds' shadow map",
+     "ms": 2.268,
+     "n": 60
+    },
+    {
+     "label": "temporal",
+     "ms": 1.737,
+     "n": 60
+    },
+    {
+     "label": "terrain surface cache",
+     "ms": 1.534,
+     "n": 7
+    },
+    {
+     "label": "earth lite: light",
+     "ms": 1.381,
+     "n": 60
+    },
+    {
+     "label": "earth horizons",
+     "ms": 1.381,
+     "n": 39
+    },
+    {
+     "label": "gather",
+     "ms": 1.066,
+     "n": 60
+    },
+    {
+     "label": "cockpit mask",
+     "ms": 1.063,
+     "n": 60
+    },
+    {
+     "label": "ship probe: trace",
+     "ms": 0.923,
+     "n": 14
+    },
+    {
+     "label": "clouds' light volume",
+     "ms": 0.886,
+     "n": 60
+    },
+    {
+     "label": "resolve",
+     "ms": 0.809,
+     "n": 60
+    },
+    {
+     "label": "earth shore",
+     "ms": 0.706,
+     "n": 25
+    },
+    {
+     "label": "clouds' history",
+     "ms": 0.608,
+     "n": 60
+    },
+    {
+     "label": "scenery raster cull",
+     "ms": 0.607,
+     "n": 60
+    },
+    {
+     "label": "occlusion depth",
+     "ms": 0.553,
+     "n": 60
+    },
+    {
+     "label": "bloom down 1",
+     "ms": 0.55,
+     "n": 60
+    },
+    {
+     "label": "earth lite: finishing",
+     "ms": 0.53,
+     "n": 60
+    },
+    {
+     "label": "earth raster: left pixels",
+     "ms": 0.243,
+     "n": 60
+    },
+    {
+     "label": "earth water: tiles",
+     "ms": 0.199,
+     "n": 60
+    },
+    {
+     "label": "ship probe: GGX",
+     "ms": 0.171,
+     "n": 5
+    },
+    {
+     "label": "ship probe: SH",
+     "ms": 0.167,
+     "n": 5
+    },
+    {
+     "label": "light meter",
+     "ms": 0.145,
+     "n": 9
+    },
+    {
+     "label": "ship: into the scene",
+     "ms": 0.144,
+     "n": 60
+    },
+    {
+     "label": "bloom down 2",
+     "ms": 0.079,
+     "n": 60
+    },
+    {
+     "label": "sky ambient",
+     "ms": 0.073,
+     "n": 21
+    },
+    {
+     "label": "sea surface resolve",
+     "ms": 0.07,
+     "n": 60
+    },
+    {
+     "label": "bloom up 1",
+     "ms": 0.055,
+     "n": 60
+    },
+    {
+     "label": "ship probe: mips",
+     "ms": 0.051,
+     "n": 5
+    },
+    {
+     "label": "bloom down 3",
+     "ms": 0.045,
+     "n": 60
+    },
+    {
+     "label": "bloom down 4",
+     "ms": 0.031,
+     "n": 60
+    },
+    {
+     "label": "bloom up 2",
+     "ms": 0.014,
+     "n": 60
+    },
+    {
+     "label": "bloom down 5",
+     "ms": 0.012,
+     "n": 60
+    },
+    {
+     "label": "bloom up 3",
+     "ms": 0.006,
+     "n": 60
+    },
+    {
+     "label": "bloom up 4",
+     "ms": 0.004,
+     "n": 60
+    }
+   ],
+   "vram": {
+    "totalMiB": 2232.8,
+    "top": [
+     {
+      "label": "the Earth's relief map 8192×4096 · gpu",
+      "count": 1,
+      "mib": 170.7
+     },
+     {
+      "label": "earth tiles",
+      "count": 1,
+      "mib": 144
+     },
+     {
+      "label": "texture bc7-rgba-unorm-srgb 4096×4096×6 @at F.c.<computed> [as createTexture] (chunk-3j2sf9q8.js:34500:140)",
+      "count": 1,
+      "mib": 128
+     },
+     {
+      "label": "world forests and OSM scenery",
+      "count": 1,
+      "mib": 112
+     },
+     {
+      "label": "texture rgba8unorm-srgb 2048×2048×5 @at F.c.<computed> [as createTexture] (chunk-3j2sf9q8.js:34500:140) · gpu",
+      "count": 1,
+      "mib": 106.7
+     },
+     {
+      "label": "orthophotos · gpu",
+      "count": 1,
+      "mib": 101.3
+     },
+     {
+      "label": "texture rgba16float 1440×810 @at F.c.<computed> [as createTexture] (chunk-3j2sf9q8.js:34500:140) · gpu",
+      "count": 8,
+      "mib": 100.9
+     },
+     {
+      "label": "imagery 2048 · gpu",
+      "count": 1,
+      "mib": 85.3
+     },
+     {
+      "label": "texture rgba16float 4096×2048 @at F.c.<computed> [as createTexture] (chunk-3j2sf9q8.js:34500:140) · gpu",
+      "count": 1,
+      "mib": 85.3
+     },
+     {
+      "label": "near mesh cells triangles",
+      "count": 1,
+      "mib": 85.3
+     },
+     {
+      "label": "texture rgba16float 128×128×597 @at F.c.<computed> [as createTexture] (chunk-3j2sf9q8.js:34500:140) · gpu",
+      "count": 1,
+      "mib": 74.6
+     },
+     {
+      "label": "far buildings records",
+      "count": 1,
+      "mib": 72
+     }
+    ]
+   },
+   "scale": 1,
+   "canvas": [
+    1920,
+    1080
+   ],
+   "compiles": {
+    "count": 13,
+    "cold": 0,
+    "seconds": 0,
+    "list": [
+     {
+      "label": "shadeLiteFinish · 1677723360",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "shadeLiteLight · 1677723360",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "shadeLite · 1677723360",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "shadeWaterFinish · 1677723360",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "shadeWater · 1677723360",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "shadeMark · 1677723360",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "shadeStars · 1677723360",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "clouds · 1677723360",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "main · 1677723360",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "env · 1677723360",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "discs · 1677723360",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "shadeWaterOpen · 1677723360",
+      "seconds": 0,
+      "cached": true
+     },
+     {
+      "label": "aerial · 1677723360",
+      "seconds": 0,
+      "cached": true
+     }
+    ]
+   },
+   "pipelines": {
+    "pipelines": 164,
+    "shaders": 50,
+    "shaderKiB": 4590,
+    "ms": 36875
+   }
+  },
+  {
+   "id": "moon",
+   "code": "E-ASTRE",
+   "label": "the Moon's plains",
+   "missing": [
+    "kernels asked after the data, still compiling at 60 s: the light probe, compute pipeline, 1 queued, stand-in env (none)"
+   ],
+   "attitude": {
+    "pitchDeg": 1.4,
+    "bankDeg": -0.7,
+    "altSea": null,
+    "lat": null,
+    "lon": null
+   },
+   "frame": {
+    "gpuP50": 44.9,
+    "gpuP95": 47.3,
+    "ivP50": 48.6,
+    "ivP95": 51.6,
+    "n": 22
+   },
+   "passes": [
+    {
+     "label": "display",
+     "ms": 41.528,
+     "n": 60
+    },
+    {
+     "label": "ship: shading (MSAA)",
+     "ms": 31.969,
+     "n": 60
+    },
+    {
+     "label": "ship: motion",
+     "ms": 31.104,
+     "n": 60
+    },
+    {
+     "label": "body lite (raster)",
+     "ms": 19.961,
+     "n": 60
+    },
+    {
+     "label": "taau",
+     "ms": 4.087,
+     "n": 60
+    },
+    {
+     "label": "trace",
+     "ms": 1.757,
+     "n": 60
+    },
+    {
+     "label": "temporal",
+     "ms": 1.698,
+     "n": 60
+    },
+    {
+     "label": "resolve",
+     "ms": 1.392,
+     "n": 60
+    },
+    {
+     "label": "gather",
+     "ms": 1.151,
+     "n": 60
+    },
+    {
+     "label": "body raster heights",
+     "ms": 0.957,
+     "n": 60
+    },
+    {
+     "label": "stars",
+     "ms": 0.807,
+     "n": 60
+    },
+    {
+     "label": "ship probe: trace",
+     "ms": 0.722,
+     "n": 16
+    },
+    {
+     "label": "bloom down 1",
+     "ms": 0.549,
+     "n": 60
+    },
+    {
+     "label": "occlusion depth",
+     "ms": 0.534,
+     "n": 60
+    },
+    {
+     "label": "body from the Sun",
+     "ms": 0.516,
+     "n": 60
+    },
+    {
+     "label": "body raster visibility",
+     "ms": 0.404,
+     "n": 60
+    },
+    {
+     "label": "ship: into the scene",
+     "ms": 0.227,
+     "n": 60
+    },
+    {
+     "label": "ship probe: SH",
+     "ms": 0.195,
+     "n": 10
+    },
+    {
+     "label": "ship probe: GGX",
+     "ms": 0.187,
+     "n": 10
+    },
+    {
+     "label": "light meter",
+     "ms": 0.114,
+     "n": 13
+    },
+    {
+     "label": "bloom down 2",
+     "ms": 0.081,
+     "n": 60
+    },
+    {
+     "label": "bloom up 1",
+     "ms": 0.067,
+     "n": 60
+    },
+    {
+     "label": "bloom down 3",
+     "ms": 0.045,
+     "n": 60
+    },
+    {
+     "label": "ship probe: mips",
+     "ms": 0.044,
+     "n": 10
+    },
+    {
+     "label": "bloom down 4",
+     "ms": 0.031,
+     "n": 60
+    },
+    {
+     "label": "bloom up 2",
+     "ms": 0.015,
+     "n": 60
+    },
+    {
+     "label": "bloom down 5",
+     "ms": 0.011,
+     "n": 60
+    },
+    {
+     "label": "bloom up 3",
+     "ms": 0.006,
+     "n": 60
+    },
+    {
+     "label": "bloom up 4",
+     "ms": 0.004,
+     "n": 60
+    }
+   ],
+   "vram": {
+    "totalMiB": 2288.8,
+    "top": [
+     {
+      "label": "the Earth's relief map 8192×4096 · gpu",
+      "count": 1,
+      "mib": 170.7
+     },
+     {
+      "label": "earth tiles",
+      "count": 1,
+      "mib": 144
+     },
+     {
+      "label": "texture bc7-rgba-unorm-srgb 4096×4096×6 @at F.c.<computed> [as createTexture] (chunk-3j2sf9q8.js:34500:140)",
+      "count": 1,
+      "mib": 128
+     },
+     {
+      "label": "texture rgba8unorm-srgb 2048×2048×5 @at F.c.<computed> [as createTexture] (chunk-3j2sf9q8.js:34500:140) · gpu",
+      "count": 1,
+      "mib": 106.7
+     },
+     {
+      "label": "orthophotos · gpu",
+      "count": 1,
+      "mib": 101.3
+     },
+     {
+      "label": "texture rgba16float 1440×810 @at F.c.<computed> [as createTexture] (chunk-3j2sf9q8.js:34500:140) · gpu",
+      "count": 8,
+      "mib": 100.9
+     },
+     {
+      "label": "imagery 2048 · gpu",
+      "count": 1,
+      "mib": 85.3
+     },
+     {
+      "label": "texture rgba16float 4096×2048 @at F.c.<computed> [as createTexture] (chunk-3j2sf9q8.js:34500:140) · gpu",
+      "count": 1,
+      "mib": 85.3
+     },
+     {
+      "label": "near mesh cells triangles",
+      "count": 1,
+      "mib": 85.3
+     },
+     {
+      "label": "texture rgba16float 128×128×597 @at F.c.<computed> [as createTexture] (chunk-3j2sf9q8.js:34500:140) · gpu",
+      "count": 1,
+      "mib": 74.6
+     },
+     {
+      "label": "far buildings records",
+      "count": 1,
+      "mib": 72
+     },
+     {
+      "label": "the Earth's night lights 2048² · gpu",
+      "count": 1,
+      "mib": 64
+     }
+    ]
+   },
+   "scale": 1,
+   "canvas": [
+    1920,
+    1080
+   ],
+   "compiles": {
+    "count": 11,
+    "cold": 3,
+    "seconds": 64.6,
+    "list": [
+     {
+      "label": "shadeLiteFinish · 1811940064",
+      "seconds": 0.27,
+      "cached": true
+     },
+     {
+      "label": "shadeLiteLight · 1811940064",
+      "seconds": 0.15,
+      "cached": true
+     },
+     {
+      "label": "shadeLite · 1811940064",
+      "seconds": 7.42,
+      "cached": false
+     },
+     {
+      "label": "skyFill · 1811940064",
+      "seconds": 0.1,
+      "cached": true
+     },
+     {
+      "label": "clouds · 1811940064",
+      "seconds": 0.18,
+      "cached": true
+     },
+     {
+      "label": "main · 1811940064",
+      "seconds": 34.13,
+      "cached": false
+     },
+     {
+      "label": "shadeWaterFinish · 1811940064",
+      "seconds": 0.16,
+      "cached": true
+     },
+     {
+      "label": "shadeWater · 1811940064",
+      "seconds": 0.13,
+      "cached": true
+     },
+     {
+      "label": "shadeMark · 1811940064",
+      "seconds": 0.09,
+      "cached": true
+     },
+     {
+      "label": "shadeStars · 1811940064",
+      "seconds": 0.12,
+      "cached": true
+     },
+     {
+      "label": "env · 1811940064",
+      "seconds": 21.88,
+      "cached": false
+     }
+    ]
+   },
+   "pipelines": {
+    "pipelines": 186,
+    "shaders": 58,
+    "shaderKiB": 5969,
+    "ms": 102044
+   }
+  },
+  {
+   "id": "jupiter",
+   "code": "E-ASTRE",
+   "label": "Jupiter from orbit",
+   "missing": [],
+   "attitude": null,
+   "frame": {
+    "gpuP50": 16.7,
+    "gpuP95": 21.5,
+    "ivP50": 16.8,
+    "ivP95": 31.8,
+    "n": 60
+   },
+   "passes": [
+    {
+     "label": "display",
+     "ms": 12.875,
+     "n": 60
+    },
+    {
+     "label": "ship: shading (MSAA)",
+     "ms": 4.148,
+     "n": 60
+    },
+    {
+     "label": "taau",
+     "ms": 4.115,
+     "n": 60
+    },
+    {
+     "label": "temporal",
+     "ms": 1.932,
+     "n": 60
+    },
+    {
+     "label": "trace",
+     "ms": 1.837,
+     "n": 60
+    },
+    {
+     "label": "gather",
+     "ms": 1.053,
+     "n": 60
+    },
+    {
+     "label": "resolve",
+     "ms": 0.942,
+     "n": 60
+    },
+    {
+     "label": "ship probe: mips",
+     "ms": 0.864,
+     "n": 13
+    },
+    {
+     "label": "stars",
+     "ms": 0.722,
+     "n": 60
+    },
+    {
+     "label": "ship probe: trace",
+     "ms": 0.639,
+     "n": 26
+    },
+    {
+     "label": "ship probe: SH",
+     "ms": 0.599,
+     "n": 13
+    },
+    {
+     "label": "ship: motion",
+     "ms": 0.569,
+     "n": 60
+    },
+    {
+     "label": "bloom down 1",
+     "ms": 0.522,
+     "n": 60
+    },
+    {
+     "label": "occlusion depth",
+     "ms": 0.437,
+     "n": 60
+    },
+    {
+     "label": "ship probe: GGX",
+     "ms": 0.291,
+     "n": 13
+    },
+    {
+     "label": "light meter",
+     "ms": 0.179,
+     "n": 10
+    },
+    {
+     "label": "bloom down 2",
+     "ms": 0.081,
+     "n": 60
+    },
+    {
+     "label": "bloom up 1",
+     "ms": 0.08,
+     "n": 60
+    },
+    {
+     "label": "bloom down 3",
+     "ms": 0.046,
+     "n": 60
+    },
+    {
+     "label": "ship: into the scene",
+     "ms": 0.032,
+     "n": 60
+    },
+    {
+     "label": "bloom down 4",
+     "ms": 0.031,
+     "n": 60
+    },
+    {
+     "label": "bloom up 2",
+     "ms": 0.015,
+     "n": 60
+    },
+    {
+     "label": "bloom down 5",
+     "ms": 0.012,
+     "n": 60
+    },
+    {
+     "label": "bloom up 3",
+     "ms": 0.006,
+     "n": 60
+    },
+    {
+     "label": "bloom up 4",
+     "ms": 0.004,
+     "n": 60
+    }
+   ],
+   "vram": {
+    "totalMiB": 1757.8,
+    "top": [
+     {
+      "label": "earth tiles",
+      "count": 1,
+      "mib": 144
+     },
+     {
+      "label": "texture rgba8unorm-srgb 2048×2048×5 @at F.c.<computed> [as createTexture] (chunk-3j2sf9q8.js:34500:140) · gpu",
+      "count": 1,
+      "mib": 106.7
+     },
+     {
+      "label": "orthophotos · gpu",
+      "count": 1,
+      "mib": 101.3
+     },
+     {
+      "label": "texture rgba16float 1440×810 @at F.c.<computed> [as createTexture] (chunk-3j2sf9q8.js:34500:140) · gpu",
+      "count": 8,
+      "mib": 100.9
+     },
+     {
+      "label": "imagery 2048 · gpu",
+      "count": 1,
+      "mib": 85.3
+     },
+     {
+      "label": "texture rgba16float 4096×2048 @at F.c.<computed> [as createTexture] (chunk-3j2sf9q8.js:34500:140) · gpu",
+      "count": 1,
+      "mib": 85.3
+     },
+     {
+      "label": "near mesh cells triangles",
+      "count": 1,
+      "mib": 85.3
+     },
+     {
+      "label": "texture rgba16float 128×128×597 @at F.c.<computed> [as createTexture] (chunk-3j2sf9q8.js:34500:140) · gpu",
+      "count": 1,
+      "mib": 74.6
+     },
+     {
+      "label": "far buildings records",
+      "count": 1,
+      "mib": 72
+     },
+     {
+      "label": "buffer usage 140",
+      "count": 5,
+      "mib": 61.4
+     },
+     {
+      "label": "texture bc7-rgba-unorm-srgb 4096×4096×2 @at F.c.<computed> [as createTexture] (chunk-3j2sf9q8.js:34500:140)",
+      "count": 1,
+      "mib": 42.7
+     },
+     {
+      "label": "texture bc7-rgba-unorm 4096×4096×2 @at F.c.<computed> [as createTexture] (chunk-3j2sf9q8.js:34500:140)",
+      "count": 1,
+      "mib": 42.7
+     }
+    ]
+   },
+   "scale": 1,
+   "canvas": [
+    1920,
+    1080
+   ],
+   "compiles": {
+    "count": 3,
+    "cold": 1,
+    "seconds": 49.4,
+    "list": [
+     {
+      "label": "main · 134218464",
+      "seconds": 49.01,
+      "cached": false
+     },
+     {
+      "label": "env · 134218464",
+      "seconds": 0.32,
+      "cached": true
+     },
+     {
+      "label": "aerial · 134218464",
+      "seconds": 0.09,
+      "cached": true
+     }
+    ]
+   },
+   "pipelines": {
+    "pipelines": 207,
+    "shaders": 63,
+    "shaderKiB": 6696,
+    "ms": 172589
+   }
+  },
+  {
+   "id": "gargantua",
+   "code": "E-ESP",
+   "label": "Gargantua, the disk's close pass",
+   "missing": [],
+   "attitude": null,
+   "frame": {
+    "gpuP50": 39,
+    "gpuP95": 43,
+    "ivP50": 34.3,
+    "ivP95": 52.8,
+    "n": 27
+   },
+   "passes": [
+    {
+     "label": "display",
+     "ms": 25.924,
+     "n": 60
+    },
+    {
+     "label": "ship: shading (MSAA)",
+     "ms": 19.276,
+     "n": 60
+    },
+    {
+     "label": "ship: motion",
+     "ms": 16.941,
+     "n": 60
+    },
+    {
+     "label": "ship: shadow map",
+     "ms": 8.107,
+     "n": 27
+    },
+    {
+     "label": "trace",
+     "ms": 8.001,
+     "n": 60
+    },
+    {
+     "label": "ship probe: mips",
+     "ms": 4.676,
+     "n": 10
+    },
+    {
+     "label": "taau",
+     "ms": 3.332,
+     "n": 60
+    },
+    {
+     "label": "ship probe: trace",
+     "ms": 2.226,
+     "n": 18
+    },
+    {
+     "label": "temporal",
+     "ms": 1.167,
+     "n": 60
+    },
+    {
+     "label": "gather",
+     "ms": 0.727,
+     "n": 60
+    },
+    {
+     "label": "resolve",
+     "ms": 0.664,
+     "n": 60
+    },
+    {
+     "label": "depth of field",
+     "ms": 0.622,
+     "n": 60
+    },
+    {
+     "label": "lens flare meter",
+     "ms": 0.547,
+     "n": 60
+    },
+    {
+     "label": "stars",
+     "ms": 0.439,
+     "n": 60
+    },
+    {
+     "label": "occlusion depth",
+     "ms": 0.387,
+     "n": 60
+    },
+    {
+     "label": "bloom down 1",
+     "ms": 0.381,
+     "n": 60
+    },
+    {
+     "label": "ship probe: GGX",
+     "ms": 0.381,
+     "n": 10
+    },
+    {
+     "label": "ship probe: SH",
+     "ms": 0.252,
+     "n": 10
+    },
+    {
+     "label": "ship: into the scene",
+     "ms": 0.194,
+     "n": 60
+    },
+    {
+     "label": "bloom up 1",
+     "ms": 0.09,
+     "n": 60
+    },
+    {
+     "label": "bloom down 2",
+     "ms": 0.066,
+     "n": 60
+    },
+    {
+     "label": "bloom down 3",
+     "ms": 0.045,
+     "n": 60
+    },
+    {
+     "label": "bloom up 2",
+     "ms": 0.039,
+     "n": 60
+    },
+    {
+     "label": "bloom up 3",
+     "ms": 0.028,
+     "n": 60
+    },
+    {
+     "label": "bloom down 4",
+     "ms": 0.023,
+     "n": 60
+    },
+    {
+     "label": "bloom up 4",
+     "ms": 0.013,
+     "n": 60
+    },
+    {
+     "label": "bloom down 5",
+     "ms": 0.009,
+     "n": 60
+    }
+   ],
+   "vram": {
+    "totalMiB": 1527.3,
+    "top": [
+     {
+      "label": "earth tiles",
+      "count": 1,
+      "mib": 144
+     },
+     {
+      "label": "texture rgba8unorm-srgb 2048×2048×5 @at F.c.<computed> [as createTexture] (chunk-3j2sf9q8.js:34500:140) · gpu",
+      "count": 1,
+      "mib": 106.7
+     },
+     {
+      "label": "orthophotos · gpu",
+      "count": 1,
+      "mib": 101.3
+     },
+     {
+      "label": "imagery 2048 · gpu",
+      "count": 1,
+      "mib": 85.3
+     },
+     {
+      "label": "texture rgba16float 4096×2048 @at F.c.<computed> [as createTexture] (chunk-3j2sf9q8.js:34500:140) · gpu",
+      "count": 1,
+      "mib": 85.3
+     },
+     {
+      "label": "near mesh cells triangles",
+      "count": 1,
+      "mib": 85.3
+     },
+     {
+      "label": "texture rgba16float 128×128×597 @at F.c.<computed> [as createTexture] (chunk-3j2sf9q8.js:34500:140) · gpu",
+      "count": 1,
+      "mib": 74.6
+     },
+     {
+      "label": "far buildings records",
+      "count": 1,
+      "mib": 72
+     },
+     {
+      "label": "buffer usage 140",
+      "count": 5,
+      "mib": 51.5
+     },
+     {
+      "label": "texture rgba16float 960×540 @at F.c.<computed> [as createTexture] (chunk-3j2sf9q8.js:34500:140) · gpu",
+      "count": 8,
+      "mib": 44.8
+     },
+     {
+      "label": "texture bc7-rgba-unorm-srgb 4096×4096×2 @at F.c.<computed> [as createTexture] (chunk-3j2sf9q8.js:34500:140)",
+      "count": 1,
+      "mib": 42.7
+     },
+     {
+      "label": "texture bc7-rgba-unorm 4096×4096×2 @at F.c.<computed> [as createTexture] (chunk-3j2sf9q8.js:34500:140)",
+      "count": 1,
+      "mib": 42.7
+     }
+    ]
+   },
+   "scale": 1,
+   "canvas": [
+    1920,
+    1080
+   ],
+   "compiles": {
+    "count": 5,
+    "cold": 0,
+    "seconds": 1.9,
+    "list": [
+     {
+      "label": "main · 268436032",
+      "seconds": 0.38,
+      "cached": true
+     },
+     {
+      "label": "env · 268436032",
+      "seconds": 0.34,
+      "cached": true
+     },
+     {
+      "label": "main (quality) · 268436032",
+      "seconds": 0.34,
+      "cached": true
+     },
+     {
+      "label": "lut · 268436032",
+      "seconds": 0.38,
+      "cached": true
+     },
+     {
+      "label": "lut (quality) · 268436032",
+      "seconds": 0.43,
+      "cached": true
+     }
+    ]
+   },
+   "pipelines": {
+    "pipelines": 212,
+    "shaders": 68,
+    "shaderKiB": 8153,
+    "ms": 173987
+   }
+  }
+ ],
+ "note": "run `20261215-184422-a2-matrix-mini3`, kiosque ; état thermique non écrit par ce passage (ajouté après) : nominal juste après (scripts/thermal.ts --all), non relevé avant. Témoins A/A et positif passés."
+}

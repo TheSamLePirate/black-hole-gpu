@@ -3004,3 +3004,204 @@ PLAN-VIDEOS-PROMO, entrées de PROBLEMES-A-REGLER relevées dans les films PV4. 
 **Coûts non mesurés** : une grille de 81 lectures de sol par cellule lointaine à sa pose (CPU), un flottant de plus lu par voiture
 (déjà dans l'enregistrement), un test et une projection de plus par sommet de traînée, l'échantillonnage tous les 15 m des tabliers
 proches contre les ponts du catalogue construits (worker, à la construction de la scène).
+
+## Annexe C — la matrice mesurée : chaque passe, chaque environnement, chaque machine (PLAN-REGLAGES-MACHINES A2)
+
+Mesurée par l'e2e `tests/e2e/probes/pipeline-matrix.e2e.test.ts` (probe-perf). Chaque passage écrit
+`docs/progress/pipeline-matrix/<machine>/matrix-<jour>.json`. `bun scripts/pipeline-matrix.ts --write` relie ensuite chaque libellé
+mesuré à son site dans le code, tel que l'inventaire AST le lit (annexe A). `--check` échoue si une passe mesurée n'a pas de site,
+ou si l'annexe n'est pas à jour. Lancer un passage : `E2E_HEADED=0 bun run e2e pipeline-matrix` sur ce Mac, ou
+`bun scripts/remote.ts … pipeline-matrix` sur kerr-mini. `ENVS=orbit,j0` limite les environnements, `WITNESS=1` ajoute les
+témoins de la règle 3.
+
+Les chiffres valent pour leur machine, leur date, leur commit et l'état thermique du passage (voir le journal). Ce ne sont pas
+des paliers bornés et soutenus au sens du J0 : c'est une carte, pas un verdict.
+
+<!-- pipeline-matrix:begin (bun scripts/pipeline-matrix.ts --write) -->
+
+_Généré par `bun scripts/pipeline-matrix.ts --write` depuis `docs/progress/pipeline-matrix/kerr-mini/matrix-2026-12-15.json`, `docs/progress/pipeline-matrix/m1max/matrix-2026-12-15.json`. Ne pas éditer à la main._
+
+Chaque fichier : un passage de l'e2e `tests/e2e/probes/pipeline-matrix.e2e.test.ts` sur une machine. « GPU » : l'intervalle entre
+deux fins de frame sur le GPU, profileur coupé (`__bh.gpu.frames()`, ce que lit le gouverneur : le temps d'une frame quand le GPU
+est le goulot, pas son travail seul). « Images » : l'intervalle entre deux images neuves vu par la page. Puis chaque passe,
+profileur allumé (médiane). La colonne « sorte » est lue près du libellé dans le code : sur Apple, les passes de **rendu** se
+chevauchent et leur temps est un intervalle ; seuls les temps des passes de **calcul** leur sont propres. Mémoire : recensement
+des allocations vivantes (`#vram`).
+Compilations : celles que l'environnement a demandées depuis son réglage, dans l'état de cache de ce passage (à chaud sauf mention).
+
+#### C.kerr-mini — kerr-mini, 2026-12-15 17:52 UTC, ``, 60 images
+
+Note : run `20261215-184422-a2-matrix-mini3`, kiosque ; état thermique non écrit par ce passage (ajouté après) : nominal juste après (scripts/thermal.ts --all), non relevé avant. Témoins A/A et positif passés.
+
+| environnement | code | GPU p50 / p95 [ms] | images p50 / p95 [ms] | mémoire [MiB] | compilations (froides, s) | pipelines créés | manque |
+|---|---|---|---|---|---|---|---|
+| orbit — low orbit, the Himalaya (assiette -86.6°, 400056 m) | E-ORB | 22.3 / 27.0 | 18.6 / 35.4 | 1365.1 | 0 (0, 0) | 101 | — |
+| high — high flight, 9 km over the Alps (assiette 4.7°, 11094 m) | E-HAUT | 48.0 / 78.8 | 50.2 / 85.3 | 2106.8 | 28 (0, 4) | 162 | — |
+| relief — low flight over the Alps (assiette 12.9°, 4212 m) | E-RELIEF | 41.3 / 44.8 | 37.9 / 49.6 | 2106.8 | 0 (0, 0) | 162 | — |
+| j0 — J0 Toulon-Hyères, the coast (assiette 5.5°, 498 m) | E-VILLE/E-MER | 52.9 / 78.8 | 50.9 / 83.7 | 2231.5 | 0 (0, 0) | 164 | Earth data not settled at 60 s |
+| sea — sea at Tarifa (assiette 3°, 1328 m) | E-MER | 62.5 / 89.9 | 66.5 / 97.8 | 2232.8 | 29 (0, 0) | 164 | — |
+| night — Paris by night, 600 m (assiette 7.7°, 653 m) | E-NUIT | 64.7 / 75.5 | 64.5 / 123.5 | 2318.1 | 41 (0, 0) | 164 | — |
+| storm — a storm over Tarifa (assiette 5.2°, 1927 m) | E-METEO | 75.3 / 87.6 | 77.5 / 88.4 | 2232.8 | 13 (0, 0) | 164 | — |
+| moon — the Moon's plains (assiette 1.4°, null m) | E-ASTRE | 44.9 / 47.3 | 48.6 / 51.6 | 2288.8 | 11 (3, 64.6) | 186 | kernels asked after the data, still compiling at 60 s: the light probe, compute pipeline, 1 queued, stand-in env (none) |
+| jupiter — Jupiter from orbit | E-ASTRE | 16.7 / 21.5 | 16.8 / 31.8 | 1757.8 | 3 (1, 49.4) | 207 | — |
+| gargantua — Gargantua, the disk's close pass | E-ESP | 39.0 / 43.0 | 34.3 / 52.8 | 1527.3 | 5 (0, 1.9) | 212 | — |
+
+| passe | sorte | site (AST) | orbit | high | relief | j0 | sea | night | storm | moon | jupiter | gargantua |
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `display` | rendu | `src/renderer.ts:11938` | 17.1 | 33.3 | 29.4 | 38.9 | 49.3 | 38.2 | 50.0 | 41.5 | 12.9 | 25.9 |
+| `ship: shading (MSAA)` | rendu | `src/ship.ts:3719` | 7.09 | 25.3 | 21.3 | 32.4 | 41.3 | 29.5 | 42.0 | 32.0 | 4.15 | 19.3 |
+| `ship: thrusters and plasma` | rendu | `src/ship.ts:4022` |  | 24.1 | 20.4 | 30.1 | 40.5 | 28.8 | 41.2 |  |  |  |
+| `ship: shadow map` | rendu | `src/ship.ts:3689` |  | 19.1 | 15.4 | 25.5 | 35.1 | 24.3 | 32.0 |  |  | 8.11 |
+| `ship: motion` | rendu | `src/ship.ts:4170` | 6.96 |  |  |  |  |  |  | 31.1 | 0.57 | 16.9 |
+| `sea surface` | rendu | `src/system/terrain-raster.ts:1007` |  |  |  | 18.1 | 28.8 |  | 28.2 |  |  |  |
+| `body lite (raster)` | calcul | `src/renderer.ts:8517` |  |  |  |  |  |  |  | 20.0 |  |  |
+| `clouds (half)` | calcul | `src/renderer.ts:8243` |  | 2.14 | 0.66 | 5.51 | 13.6 | 1.10 | 18.6 |  |  |  |
+| `terrain raster visibility` | rendu | `src/system/terrain-raster.ts:1187` |  | 2.54 | 2.47 | 3.27 | 3.48 | 12.3 | 5.15 |  |  |  |
+| `earth lite (raster)` | calcul | `src/renderer.ts:8540` |  | 6.17 | 4.19 | 8.00 | 8.78 | 10.8 | 4.69 |  |  |  |
+| `terrain from the Sun` | rendu | `src/system/terrain-raster.ts:1472` |  | 3.30 | 3.19 | 4.21 | 5.45 | 10.8 | 9.31 |  |  |  |
+| `trace` | calcul | `src/renderer.ts:8324` | 3.94 | 2.76 | 3.03 | 1.50 | 1.47 | 1.53 | 2.74 | 1.76 | 1.84 | 8.00 |
+| `trees' shadow map` | ? | `src/renderer.ts:14516` |  | 0.50 | 3.92 | 1.68 | 7.11 |  | 3.12 |  |  |  |
+| `earth water (raster)` | calcul | `src/renderer.ts:8573` |  | 0.41 | 0.88 | 6.22 | 2.76 | 0.62 | 2.75 |  |  |  |
+| `earth lite: light` | calcul | `src/renderer.ts:8549` |  | 4.26 | 2.89 | 1.43 | 2.95 | 4.81 | 1.38 |  |  |  |
+| `ship probe: mips` | calcul | `src/ship.ts:2589` | 1.94 | 0.07 | 0.06 | 0.05 | 0.04 | 0.22 | 0.05 | 0.04 | 0.86 | 4.68 |
+| `ship: own mask` | rendu | `src/ship.ts:3972` |  | 2.15 | 1.62 | 2.59 | 3.39 | 4.50 | 3.73 |  |  |  |
+| `taau` | calcul | `src/renderer.ts:9433` | 3.44 | 3.86 | 3.62 | 3.58 | 3.65 | 3.64 | 3.77 | 4.09 | 4.12 | 3.33 |
+| `scenery raster cull` | ? | `src/renderer.ts:14467` |  | 0.82 | 1.97 | 1.29 | 2.00 | 3.21 | 0.61 |  |  |  |
+| `earth water open (raster)` | calcul | `src/renderer.ts:8594` |  | 0.13 |  | 0.71 | 2.74 |  | 3.18 |  |  |  |
+| `terrain surface cache` | ? | `src/renderer.ts:8118` |  | 2.12 | 3.17 | 1.23 | 1.55 | 1.36 | 1.53 |  |  |  |
+| `earth water: finishing` | calcul | `src/renderer.ts:8605` |  | 0.17 | 0.20 | 2.85 | 2.26 | 0.09 | 2.73 |  |  |  |
+| `aerial perspective` | calcul | `src/renderer.ts:8193` |  | 2.16 | 1.65 | 1.74 | 2.41 | 1.20 | 2.76 |  |  |  |
+| `sea fft` | ? | `src/renderer.ts:8068` |  | 2.07 | 2.07 | 2.10 | 2.11 |  | 2.29 |  |  |  |
+| `clouds' shadow map` | calcul | `src/renderer.ts:12463` | 0.10 | 0.24 | 0.19 | 0.48 | 1.59 | 0.09 | 2.27 |  |  |  |
+| `ship probe: trace` | calcul | `src/renderer.ts:6650` | 0.56 | 1.00 | 1.16 | 0.86 | 0.76 | 0.67 | 0.92 | 0.72 | 0.64 | 2.23 |
+| `temporal` | calcul | `src/renderer.ts:9256` | 2.00 | 1.85 | 1.80 | 1.74 | 1.73 | 1.82 | 1.74 | 1.70 | 1.93 | 1.17 |
+| `earth horizons` | ? | `src/renderer.ts:8134` |  | 1.49 | 1.71 | 1.37 | 1.44 | 1.57 | 1.38 |  |  |  |
+| `resolve` | ? | `src/renderer.ts:3741` | 1.00 | 0.95 | 0.92 | 0.80 | 0.92 | 0.99 | 0.81 | 1.39 | 0.94 | 0.66 |
+| `earth lite: finishing` | calcul | `src/renderer.ts:8559` |  | 1.28 | 0.93 | 0.56 | 1.04 | 1.32 | 0.53 |  |  |  |
+| `gather` | ? | `src/renderer.ts:3724` | 1.20 | 1.25 | 1.20 | 0.13 | 0.11 | 0.23 | 1.07 | 1.15 | 1.05 | 0.73 |
+| `earth shore` | ? | `src/renderer.ts:8146` |  | 0.83 | 1.17 | 0.57 | 1.18 | 0.28 | 0.71 |  |  |  |
+| `cockpit mask` | calcul | `src/renderer.ts:8019` |  | 1.06 | 1.00 | 0.98 | 1.02 | 0.97 | 1.06 |  |  |  |
+| `stars` | calcul | `src/renderer.ts:9474` | 0.97 |  |  |  |  | 0.88 |  | 0.81 | 0.72 | 0.44 |
+| `ship probe: GGX` | calcul | `src/ship.ts:2601` | 0.97 | 0.17 | 0.21 | 0.17 | 0.17 | 0.22 | 0.17 | 0.19 | 0.29 | 0.38 |
+| `body raster heights` | ? | `src/renderer.ts:14159` |  |  |  |  |  |  |  | 0.96 |  |  |
+| `stars (raster)` | calcul | `src/renderer.ts:8332` |  |  |  |  |  | 0.90 |  |  |  |  |
+| `clouds' light volume` | calcul | `src/renderer.ts:12544` | 0.04 | 0.04 | 0.05 | 0.03 | 0.39 | 0.04 | 0.89 |  |  |  |
+| `occlusion depth` | calcul | `src/renderer.ts:9640` | 0.60 | 0.80 | 0.68 | 0.54 | 0.57 | 0.70 | 0.55 | 0.53 | 0.44 | 0.39 |
+| `clouds' history` | calcul | `src/renderer.ts:13432` |  | 0.65 | 0.64 | 0.55 | 0.57 | 0.62 | 0.61 |  |  |  |
+| `ship probe: SH` | calcul | `src/ship.ts:2608` | 0.63 | 0.23 | 0.21 | 0.18 | 0.18 | 0.24 | 0.17 | 0.20 | 0.60 | 0.25 |
+| `depth of field` | calcul | `src/renderer.ts:9914` |  |  |  |  |  |  |  |  |  | 0.62 |
+| `bloom down 1` | ? | `src/renderer.ts:3764` | 0.59 | 0.60 | 0.57 | 0.56 | 0.55 | 0.57 | 0.55 | 0.55 | 0.52 | 0.38 |
+| `lens flare meter` | calcul | `src/renderer.ts:9924` |  |  |  |  |  |  |  |  |  | 0.55 |
+| `body from the Sun` | rendu | `src/system/terrain-raster.ts:1530` |  |  |  |  |  |  |  | 0.52 |  |  |
+| `body raster visibility` | rendu | `src/system/terrain-raster.ts:1240` |  |  |  |  |  |  |  | 0.40 |  |  |
+| `earth raster: left pixels` | calcul | `src/renderer.ts:8364` |  | 0.38 | 0.30 | 0.29 | 0.28 | 0.35 | 0.24 |  |  |  |
+| `earth water: tiles` | calcul | `src/renderer.ts:8494` |  | 0.24 | 0.23 | 0.21 | 0.19 | 0.24 | 0.20 |  |  |  |
+| `ship: into the scene` | calcul | `src/ship.ts:4237` | 0.03 | 0.18 | 0.16 | 0.14 | 0.15 | 0.17 | 0.14 | 0.23 | 0.03 | 0.19 |
+| `light meter` | calcul | `src/renderer.ts:9948` | 0.21 | 0.17 | 0.17 | 0.15 | 0.14 | 0.17 | 0.14 | 0.11 | 0.18 |  |
+| `sky ambient` | calcul | `src/renderer.ts:12626` | 0.11 | 0.21 | 0.15 | 0.11 | 0.09 | 0.17 | 0.07 |  |  |  |
+| `bloom up 1` | ? | `src/renderer.ts:3788` | 0.10 | 0.08 | 0.07 | 0.06 | 0.06 | 0.08 | 0.06 | 0.07 | 0.08 | 0.09 |
+| `bloom down 2` | ? | `src/renderer.ts:3764` | 0.09 | 0.09 | 0.08 | 0.08 | 0.08 | 0.09 | 0.08 | 0.08 | 0.08 | 0.07 |
+| `sea surface resolve` | calcul | `src/system/terrain-raster.ts:1023` |  |  |  | 0.08 | 0.07 |  | 0.07 |  |  |  |
+
+Mémoire, les plus gros créateurs par environnement :
+
+- **orbit** (1365.1 MiB) : the Earth's relief map 8192×4096 (écrite par le GPU) 170.7 · earth tiles 144 · texture bc7-rgba-unorm-srgb 4096×4096×6 128 · orthophotos (écrite par le GPU) 101.3 · texture rgba16float 1440×810 (écrite par le GPU) 100.9 · imagery 2048 (écrite par le GPU) 85.3 · texture rgba16float 4096×2048 (écrite par le GPU) 85.3 · texture rgba16float 128×128×597 (écrite par le GPU) 74.6
+- **high** (2106.8 MiB) : the Earth's relief map 8192×4096 (écrite par le GPU) 170.7 · earth tiles 144 · texture bc7-rgba-unorm-srgb 4096×4096×6 128 · world forests and OSM scenery 112 · orthophotos (écrite par le GPU) 101.3 · texture rgba16float 1440×810 (écrite par le GPU) 100.9 · imagery 2048 (écrite par le GPU) 85.3 · texture rgba16float 4096×2048 (écrite par le GPU) 85.3
+- **relief** (2106.8 MiB) : the Earth's relief map 8192×4096 (écrite par le GPU) 170.7 · earth tiles 144 · texture bc7-rgba-unorm-srgb 4096×4096×6 128 · world forests and OSM scenery 112 · orthophotos (écrite par le GPU) 101.3 · texture rgba16float 1440×810 (écrite par le GPU) 100.9 · imagery 2048 (écrite par le GPU) 85.3 · texture rgba16float 4096×2048 (écrite par le GPU) 85.3
+- **j0** (2231.5 MiB) : the Earth's relief map 8192×4096 (écrite par le GPU) 170.7 · earth tiles 144 · texture bc7-rgba-unorm-srgb 4096×4096×6 128 · world forests and OSM scenery 112 · texture rgba8unorm-srgb 2048×2048×5 (écrite par le GPU) 106.7 · orthophotos (écrite par le GPU) 101.3 · texture rgba16float 1440×810 (écrite par le GPU) 100.9 · imagery 2048 (écrite par le GPU) 85.3
+- **sea** (2232.8 MiB) : the Earth's relief map 8192×4096 (écrite par le GPU) 170.7 · earth tiles 144 · texture bc7-rgba-unorm-srgb 4096×4096×6 128 · world forests and OSM scenery 112 · texture rgba8unorm-srgb 2048×2048×5 (écrite par le GPU) 106.7 · orthophotos (écrite par le GPU) 101.3 · texture rgba16float 1440×810 (écrite par le GPU) 100.9 · imagery 2048 (écrite par le GPU) 85.3
+- **night** (2318.1 MiB) : the Earth's relief map 8192×4096 (écrite par le GPU) 170.7 · earth tiles 144 · texture bc7-rgba-unorm-srgb 4096×4096×6 128 · world forests and OSM scenery 112 · texture rgba8unorm-srgb 2048×2048×5 (écrite par le GPU) 106.7 · orthophotos (écrite par le GPU) 101.3 · texture rgba16float 1440×810 (écrite par le GPU) 100.9 · imagery 2048 (écrite par le GPU) 85.3
+- **storm** (2232.8 MiB) : the Earth's relief map 8192×4096 (écrite par le GPU) 170.7 · earth tiles 144 · texture bc7-rgba-unorm-srgb 4096×4096×6 128 · world forests and OSM scenery 112 · texture rgba8unorm-srgb 2048×2048×5 (écrite par le GPU) 106.7 · orthophotos (écrite par le GPU) 101.3 · texture rgba16float 1440×810 (écrite par le GPU) 100.9 · imagery 2048 (écrite par le GPU) 85.3
+- **moon** (2288.8 MiB) : the Earth's relief map 8192×4096 (écrite par le GPU) 170.7 · earth tiles 144 · texture bc7-rgba-unorm-srgb 4096×4096×6 128 · texture rgba8unorm-srgb 2048×2048×5 (écrite par le GPU) 106.7 · orthophotos (écrite par le GPU) 101.3 · texture rgba16float 1440×810 (écrite par le GPU) 100.9 · imagery 2048 (écrite par le GPU) 85.3 · texture rgba16float 4096×2048 (écrite par le GPU) 85.3
+- **jupiter** (1757.8 MiB) : earth tiles 144 · texture rgba8unorm-srgb 2048×2048×5 (écrite par le GPU) 106.7 · orthophotos (écrite par le GPU) 101.3 · texture rgba16float 1440×810 (écrite par le GPU) 100.9 · imagery 2048 (écrite par le GPU) 85.3 · texture rgba16float 4096×2048 (écrite par le GPU) 85.3 · near mesh cells triangles 85.3 · texture rgba16float 128×128×597 (écrite par le GPU) 74.6
+- **gargantua** (1527.3 MiB) : earth tiles 144 · texture rgba8unorm-srgb 2048×2048×5 (écrite par le GPU) 106.7 · orthophotos (écrite par le GPU) 101.3 · imagery 2048 (écrite par le GPU) 85.3 · texture rgba16float 4096×2048 (écrite par le GPU) 85.3 · near mesh cells triangles 85.3 · texture rgba16float 128×128×597 (écrite par le GPU) 74.6 · far buildings records 72
+
+#### C.m1max — m1max, 2026-12-15 17:58 UTC, `536a4e643`, 60 images
+
+Note : passage du 15 déc. ~19:15 UTC, ce Mac sans fenêtre ; état thermique non écrit par ce passage (ajouté après) : nominal au début, **« Trapping », état sérieux à la fin** (scripts/thermal.ts), d'autres sessions au travail. Témoin A/A **échoué** (10,1 → 12,6 ms, 25 %) : les lignes de la fin (nuit, orage, Lune, Gargantua) sont prises à chaud. Une carte, pas un verdict.
+
+| environnement | code | GPU p50 / p95 [ms] | images p50 / p95 [ms] | mémoire [MiB] | compilations (froides, s) | pipelines créés | manque |
+|---|---|---|---|---|---|---|---|
+| orbit — low orbit, the Himalaya (assiette -86.6°, 400056 m) | E-ORB | 8.70 / 9.80 | 16.5 / 19.4 | 1365.6 | 0 (0, 0) | 102 | — |
+| high — high flight, 9 km over the Alps (assiette 4.7°, 11092 m) | E-HAUT | 16.5 / 24.1 | 16.6 / 24.4 | 2006.3 | 28 (0, 2.5) | 163 | — |
+| relief — low flight over the Alps (assiette 12.8°, 4211 m) | E-RELIEF | 12.8 / 21.1 | 16.7 / 32.6 | 2006.3 | 0 (0, 0) | 163 | — |
+| j0 — J0 Toulon-Hyères, the coast (assiette 5.5°, 499 m) | E-VILLE/E-MER | 16.3 / 21.2 | 16.7 / 21.1 | 2129 | 0 (0, 0) | 165 | Earth data not settled at 60 s |
+| sea — sea at Tarifa (assiette 2.2°, 1326 m) | E-MER | 16.8 / 27.4 | 16.9 / 32.5 | 2130.2 | 29 (0, 0) | 165 | — |
+| night — Paris by night, 600 m (assiette 7.7°, 653 m) | E-NUIT | 87.6 / 105.9 | 86.9 / 153.2 | 2215.6 | 41 (0, 0) | 165 | Earth data not settled at 60 s |
+| storm — a storm over Tarifa (assiette 3.9°, 1929 m) | E-METEO | 71.3 / 102.3 | 70.6 / 146.3 | 2130.2 | 13 (0, 0) | 165 | — |
+| moon — the Moon's plains (assiette 1.4°, null m) | E-ASTRE | 48.8 / 55.9 | 50.2 / 51.0 | 2185.5 | 14 (0, 9.9) | 190 | — |
+| jupiter — Jupiter from orbit | E-ASTRE | 17.0 / 26.8 | 16.6 / 34.5 | 1662.7 | 3 (0, 1.5) | 206 | — |
+| gargantua — Gargantua, the disk's close pass | E-ESP | 37.7 / 65.5 | 33.6 / 52.7 | 1483.6 | 5 (0, 2.9) | 211 | — |
+
+| passe | sorte | site (AST) | orbit | high | relief | j0 | sea | night | storm | moon | jupiter | gargantua |
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `display` | rendu | `src/renderer.ts:11938` | 6.86 | 9.87 | 9.25 | 11.4 | 13.6 | 39.0 | 48.4 | 40.9 | 9.55 | 26.9 |
+| `ship: shading (MSAA)` | rendu | `src/ship.ts:3719` | 4.32 | 7.93 | 7.39 | 9.85 | 11.5 | 33.4 | 42.6 | 33.5 | 3.95 | 20.7 |
+| `ship: thrusters and plasma` | rendu | `src/ship.ts:4022` |  | 7.42 | 6.87 | 9.32 | 11.2 | 32.2 | 41.5 |  |  |  |
+| `ship: motion` | rendu | `src/ship.ts:4170` | 1.39 |  |  |  |  |  |  | 32.6 | 2.25 | 17.9 |
+| `ship: shadow map` | rendu | `src/ship.ts:3689` |  | 6.36 | 5.75 |  | 10.1 | 28.8 | 17.0 |  |  | 10.4 |
+| `sea surface` | rendu | `src/system/terrain-raster.ts:1007` |  |  |  | 5.33 | 7.94 |  | 27.9 |  |  |  |
+| `body lite (raster)` | calcul | `src/renderer.ts:8517` |  |  |  |  |  |  |  | 18.6 |  |  |
+| `terrain raster visibility` | rendu | `src/system/terrain-raster.ts:1187` |  | 0.90 | 0.81 | 1.27 | 1.44 | 16.8 | 5.66 |  |  |  |
+| `clouds (half)` | calcul | `src/renderer.ts:8243` |  | 0.31 | 0.23 | 0.99 | 2.24 | 1.21 | 15.0 |  |  |  |
+| `earth lite (raster)` | calcul | `src/renderer.ts:8540` |  | 1.58 | 1.18 | 2.03 | 2.67 | 11.7 | 4.04 |  |  |  |
+| `trace` | calcul | `src/renderer.ts:8324` | 3.45 | 1.26 | 1.64 | 1.10 | 0.87 | 3.83 | 4.50 | 2.52 | 1.79 | 11.2 |
+| `terrain from the Sun` | rendu | `src/system/terrain-raster.ts:1472` |  | 0.90 | 0.89 | 1.20 | 0.94 | 10.2 | 6.54 |  |  |  |
+| `ship probe: trace` | calcul | `src/renderer.ts:6650` | 0.89 | 0.72 | 0.87 | 0.58 | 0.58 | 1.20 | 2.14 | 1.23 | 1.16 | 6.45 |
+| `ship: own mask` | rendu | `src/ship.ts:3972` |  | 0.20 | 0.27 | 0.21 | 0.70 | 5.46 | 3.27 |  |  |  |
+| `earth water open (raster)` | calcul | `src/renderer.ts:8594` |  | 0.11 |  | 0.29 | 0.63 |  | 4.70 |  |  |  |
+| `earth lite: light` | calcul | `src/renderer.ts:8549` |  | 1.06 | 0.73 | 0.38 | 1.00 | 4.47 | 0.99 |  |  |  |
+| `aerial perspective` | calcul | `src/renderer.ts:8193` |  | 0.70 | 0.55 | 1.10 | 2.30 | 1.46 | 3.68 |  |  |  |
+| `earth horizons` | ? | `src/renderer.ts:8134` |  |  | 1.24 |  | 1.74 | 3.20 | 2.77 | 2.70 |  |  |
+| `taau` | calcul | `src/renderer.ts:9433` | 1.00 | 0.98 | 0.96 | 0.88 | 0.90 | 2.51 | 2.85 | 3.13 | 2.50 | 2.29 |
+| `earth water: finishing` | calcul | `src/renderer.ts:8605` |  | 0.06 | 0.06 | 0.82 | 0.54 | 0.14 | 2.94 |  |  |  |
+| `horizon bake` | ? | `src/renderer.ts:14814` |  |  |  |  |  |  |  | 2.85 |  |  |
+| `body raster heights` | ? | `src/renderer.ts:14159` |  |  |  |  |  |  |  | 2.81 |  |  |
+| `stars (raster)` | calcul | `src/renderer.ts:8332` |  |  |  |  |  | 2.60 | 2.54 |  |  |  |
+| `terrain surface cache` | ? | `src/renderer.ts:8118` |  | 0.39 | 1.67 | 0.34 | 0.29 | 1.28 | 2.00 |  |  |  |
+| `ship probe: mips` | calcul | `src/ship.ts:2589` | 1.84 | 0.03 | 0.03 | 0.03 | 0.03 | 0.07 | 0.07 | 0.07 | 0.10 | 0.07 |
+| `scenery raster cull` | ? | `src/renderer.ts:14467` |  | 0.12 | 0.35 | 0.21 | 0.42 | 1.78 | 0.28 |  |  |  |
+| `earth water (raster)` | calcul | `src/renderer.ts:8573` |  | 0.21 | 0.33 | 1.76 | 0.72 | 0.87 | 1.48 |  |  |  |
+| `resolve` | ? | `src/renderer.ts:3741` | 0.27 | 0.17 | 0.18 | 0.07 | 0.07 | 0.21 | 0.62 | 1.49 | 0.95 | 0.44 |
+| `temporal` | calcul | `src/renderer.ts:9256` | 0.67 | 0.45 | 0.46 | 0.44 | 0.44 | 1.30 | 1.28 | 1.20 | 1.45 | 0.54 |
+| `earth shore` | ? | `src/renderer.ts:8146` |  | 0.29 | 0.19 | 0.21 | 0.47 | 0.35 | 1.33 |  |  |  |
+| `earth lite: finishing` | calcul | `src/renderer.ts:8559` |  | 0.36 | 0.28 | 0.18 | 0.43 | 1.19 | 0.64 |  |  |  |
+| `clouds' shadow map` | calcul | `src/renderer.ts:12463` | 0.02 | 0.13 | 0.03 | 0.24 | 0.41 | 0.07 | 1.18 |  |  |  |
+| `trees' shadow map` | ? | `src/renderer.ts:14516` |  | 0.04 | 0.59 | 0.13 | 0.83 |  | 0.91 |  |  |  |
+| `gather` | ? | `src/renderer.ts:3724` | 0.30 | 0.17 | 0.18 | 0.06 | 0.07 | 0.15 | 0.56 | 0.69 | 0.81 | 0.42 |
+| `ship probe: SH` | calcul | `src/ship.ts:2608` | 0.34 | 0.23 | 0.21 | 0.23 | 0.23 | 0.62 | 0.62 | 0.62 | 0.78 | 0.65 |
+| `sea fft` | ? | `src/renderer.ts:8068` |  | 0.27 |  | 0.30 | 0.30 |  | 0.74 |  |  |  |
+| `body from the Sun` | rendu | `src/system/terrain-raster.ts:1530` |  |  |  |  |  |  |  | 0.61 |  |  |
+| `cockpit mask` | calcul | `src/renderer.ts:8019` |  | 0.24 | 0.32 | 0.26 | 0.25 | 0.27 | 0.61 |  |  |  |
+| `ship probe: GGX` | calcul | `src/ship.ts:2601` | 0.27 | 0.15 | 0.16 | 0.15 | 0.15 | 0.53 | 0.52 | 0.52 | 0.54 | 0.55 |
+| `clouds' light volume` | calcul | `src/renderer.ts:12544` | 0.02 | 0.02 | 0.02 | 0.02 | 0.12 | 0.06 | 0.55 |  |  |  |
+| `clouds' history` | calcul | `src/renderer.ts:13432` |  | 0.21 | 0.28 | 0.23 | 0.14 | 0.43 | 0.45 |  |  |  |
+| `depth of field` | calcul | `src/renderer.ts:9914` |  |  |  |  |  |  |  |  |  | 0.42 |
+| `sky ambient` | calcul | `src/renderer.ts:12626` | 0.11 | 0.09 | 0.10 | 0.08 | 0.08 | 0.40 | 0.25 |  |  |  |
+| `lens flare meter` | calcul | `src/renderer.ts:9924` |  |  |  |  |  |  |  |  |  | 0.36 |
+| `body raster visibility` | rendu | `src/system/terrain-raster.ts:1240` |  |  |  |  |  |  |  | 0.35 |  |  |
+| `bloom down 1` | ? | `src/renderer.ts:3764` | 0.13 | 0.10 | 0.10 | 0.10 | 0.10 | 0.30 | 0.30 | 0.30 | 0.30 | 0.15 |
+| `occlusion depth` | calcul | `src/renderer.ts:9640` | 0.10 | 0.06 | 0.06 | 0.07 | 0.07 | 0.15 | 0.22 | 0.17 | 0.18 | 0.21 |
+| `stars` | calcul | `src/renderer.ts:9474` | 0.11 |  |  |  |  | 0.20 | 0.20 | 0.20 | 0.15 | 0.05 |
+| `bloom down 2` | ? | `src/renderer.ts:3764` | 0.05 | 0.05 | 0.05 | 0.05 | 0.05 | 0.17 | 0.17 | 0.17 | 0.17 | 0.17 |
+| `ship: into the scene` | calcul | `src/ship.ts:4237` | 0.02 | 0.04 | 0.04 | 0.04 | 0.04 | 0.10 | 0.10 | 0.12 | 0.04 | 0.07 |
+| `bloom down 3` | ? | `src/renderer.ts:3764` | 0.04 | 0.03 | 0.03 | 0.03 | 0.03 | 0.12 | 0.12 | 0.12 | 0.12 | 0.07 |
+| `earth raster: left pixels` | calcul | `src/renderer.ts:8364` |  | 0.05 | 0.05 | 0.05 | 0.06 | 0.12 | 0.11 |  |  |  |
+| `earth water: tiles` | calcul | `src/renderer.ts:8494` |  | 0.02 | 0.02 | 0.03 | 0.02 | 0.05 | 0.06 |  |  |  |
+| `light meter` | calcul | `src/renderer.ts:9948` | 0.03 | 0.03 | 0.03 | 0.03 | 0.02 | 0.05 | 0.05 | 0.05 | 0.05 |  |
+| `sea surface resolve` | calcul | `src/system/terrain-raster.ts:1023` |  |  |  | 0.03 | 0.02 |  | 0.05 |  |  |  |
+
+Mémoire, les plus gros créateurs par environnement :
+
+- **orbit** (1365.6 MiB) : the Earth's relief map 8192×4096 (écrite par le GPU) 170.7 · earth tiles 144 · texture bc7-rgba-unorm-srgb 4096×4096×6 128 · texture rgba16float 1400×875 (écrite par le GPU) 105.9 · orthophotos (écrite par le GPU) 101.3 · imagery 2048 (écrite par le GPU) 85.3 · texture rgba16float 4096×2048 (écrite par le GPU) 85.3 · texture rgba16float 128×128×597 (écrite par le GPU) 74.6
+- **high** (2006.3 MiB) : the Earth's relief map 8192×4096 (écrite par le GPU) 170.7 · earth tiles 144 · texture bc7-rgba-unorm-srgb 4096×4096×6 128 · world forests and OSM scenery 112 · orthophotos (écrite par le GPU) 101.3 · imagery 2048 (écrite par le GPU) 85.3 · texture rgba16float 4096×2048 (écrite par le GPU) 85.3 · near mesh cells triangles 85.3
+- **relief** (2006.3 MiB) : the Earth's relief map 8192×4096 (écrite par le GPU) 170.7 · earth tiles 144 · texture bc7-rgba-unorm-srgb 4096×4096×6 128 · world forests and OSM scenery 112 · orthophotos (écrite par le GPU) 101.3 · imagery 2048 (écrite par le GPU) 85.3 · texture rgba16float 4096×2048 (écrite par le GPU) 85.3 · near mesh cells triangles 85.3
+- **j0** (2129 MiB) : the Earth's relief map 8192×4096 (écrite par le GPU) 170.7 · earth tiles 144 · texture bc7-rgba-unorm-srgb 4096×4096×6 128 · world forests and OSM scenery 112 · texture rgba8unorm-srgb 2048×2048×5 (écrite par le GPU) 106.7 · orthophotos (écrite par le GPU) 101.3 · imagery 2048 (écrite par le GPU) 85.3 · texture rgba16float 4096×2048 (écrite par le GPU) 85.3
+- **sea** (2130.2 MiB) : the Earth's relief map 8192×4096 (écrite par le GPU) 170.7 · earth tiles 144 · texture bc7-rgba-unorm-srgb 4096×4096×6 128 · world forests and OSM scenery 112 · texture rgba8unorm-srgb 2048×2048×5 (écrite par le GPU) 106.7 · orthophotos (écrite par le GPU) 101.3 · imagery 2048 (écrite par le GPU) 85.3 · texture rgba16float 4096×2048 (écrite par le GPU) 85.3
+- **night** (2215.6 MiB) : the Earth's relief map 8192×4096 (écrite par le GPU) 170.7 · earth tiles 144 · texture bc7-rgba-unorm-srgb 4096×4096×6 128 · world forests and OSM scenery 112 · texture rgba8unorm-srgb 2048×2048×5 (écrite par le GPU) 106.7 · orthophotos (écrite par le GPU) 101.3 · imagery 2048 (écrite par le GPU) 85.3 · texture rgba16float 4096×2048 (écrite par le GPU) 85.3
+- **storm** (2130.2 MiB) : the Earth's relief map 8192×4096 (écrite par le GPU) 170.7 · earth tiles 144 · texture bc7-rgba-unorm-srgb 4096×4096×6 128 · world forests and OSM scenery 112 · texture rgba8unorm-srgb 2048×2048×5 (écrite par le GPU) 106.7 · orthophotos (écrite par le GPU) 101.3 · imagery 2048 (écrite par le GPU) 85.3 · texture rgba16float 4096×2048 (écrite par le GPU) 85.3
+- **moon** (2185.5 MiB) : the Earth's relief map 8192×4096 (écrite par le GPU) 170.7 · earth tiles 144 · texture bc7-rgba-unorm-srgb 4096×4096×6 128 · texture rgba8unorm-srgb 2048×2048×5 (écrite par le GPU) 106.7 · orthophotos (écrite par le GPU) 101.3 · imagery 2048 (écrite par le GPU) 85.3 · texture rgba16float 4096×2048 (écrite par le GPU) 85.3 · near mesh cells triangles 85.3
+- **jupiter** (1662.7 MiB) : earth tiles 144 · texture rgba8unorm-srgb 2048×2048×5 (écrite par le GPU) 106.7 · orthophotos (écrite par le GPU) 101.3 · imagery 2048 (écrite par le GPU) 85.3 · texture rgba16float 4096×2048 (écrite par le GPU) 85.3 · near mesh cells triangles 85.3 · texture rgba16float 1200×750 (écrite par le GPU) 77.8 · texture rgba16float 128×128×597 (écrite par le GPU) 74.6
+- **gargantua** (1483.6 MiB) : earth tiles 144 · texture rgba8unorm-srgb 2048×2048×5 (écrite par le GPU) 106.7 · orthophotos (écrite par le GPU) 101.3 · imagery 2048 (écrite par le GPU) 85.3 · texture rgba16float 4096×2048 (écrite par le GPU) 85.3 · near mesh cells triangles 85.3 · texture rgba16float 128×128×597 (écrite par le GPU) 74.6 · far buildings records 72
+
+<!-- pipeline-matrix:end -->
