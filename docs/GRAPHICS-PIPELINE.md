@@ -1834,6 +1834,9 @@ fermé, adouci en 0,6 s par le renderer) ; le verre du cockpit, dessiné dans la
 **Le fondu** (C4, 15 déc. 2026) : l'image de la scène revenue, l'étage 0 est encore dispatché 600 ms après le tracé temps réel, mêlé
 par-dessus à un poids décroissant (`shut.y` < 1 : il lit `accum`, n'écrit ni `moments` ni `stamps`) — le filaire et les volets fondent
 dans l'image au lieu de disparaître d'un coup. Coût : un passage plein écran de plus pendant 0,6 s, non mesuré.
+**L'attente tient le vol** (C5, 15 déc. 2026) : tant que le dernier tracé temps réel n'a pas dessiné le monde (l'étage 0, ou l'image
+gardée), `renderer.sceneMissing` est vrai, la session tient le vol (`wait`) et la phase reste « temps réel » à chaque image : les
+noyaux de la scène sont redemandés à chaque image, la vue immobile ne converge pas sur le noyau de qualité pendant l'attente.
 `shadeLite` → `skyFill` → `clouds` (une image du ciel et du sol en quelques secondes) → `main` → `shadeWater`,
 `shadeMark`, `shadeStars` → `env` → `shade` (si décor), `discs` → [attente 1re image et fin du titre] → `lut`, `aerial`.
 Si une autre clé couvre déjà le tracé (`coveringVariant`), les noyaux raster passent avant `main`. Le **noyau général**

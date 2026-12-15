@@ -12,11 +12,12 @@ import { type ExploreAction, explore } from "./explorer";
 //   SES-3:HOLDER — (9 Dec 2026, the mutation bench's session domain: the four other holders never driven) the flight is held by
 //   the first of what holds it, in the session's order — an automation's freeze, a menu (out of a room), the GPU lost, an
 //   offline render, a replay —, runs only when nothing does, and the world moves unless frozen or paused.
+//   (15 Dec 2026, PLAN-REGLAGES-MACHINES C5 — Sam's D7: the wait — the world not shown — holds it after the GPU's, in a room too)
 
 // (depth 6: every state of the room and the five menus — 64 — is reached; with the four other holders, their mixes up to it)
 const DEPTH = Math.max(6, Number(process.env.EXPLORE_DEPTH ?? 6));
 const MENUS = ["pause", "settings", "instructor", "title", "mission-select"] as const;
-const OTHERS = ["frozen", "gpu", "render", "replay"] as const;
+const OTHERS = ["frozen", "gpu", "wait", "render", "replay"] as const;
 
 interface W {
   s: Session;
@@ -31,13 +32,15 @@ const setup = (): W => {
   w.s = new Session({ rendering: () => w.on.has("render"), replaying: () => w.on.has("replay"), inRoom: () => w.room });
   return w;
 };
-/** each of the other holders turned on and off as the game does it: __bh.freeze, the device lost and its first image, a render's
- *  start and end (the renderer's offlineActive), a replay's (ReplayPlayer.active) */
+/** each of the other holders turned on and off as the game does it: __bh.freeze, the device lost and its first image, the world
+ *  missing and shown again (main.ts from the wait state), a render's start and end (the renderer's offlineActive), a replay's
+ *  (ReplayPlayer.active) */
 const turn = (w: W, h: (typeof OTHERS)[number], on: boolean) => {
   if (on) w.on.add(h);
   else w.on.delete(h);
   if (h === "frozen") w.s.frozen = on;
   if (h === "gpu") w.s.gpuHeld = on;
+  if (h === "wait") w.s.waitHeld = on;
 };
 
 const ACTIONS: ExploreAction<W>[] = [
@@ -77,6 +80,7 @@ function expected(w: W): string | null {
   if (w.on.has("frozen")) return "frozen";
   if (!w.room && w.open.size) return "paused";
   if (w.on.has("gpu")) return "gpu";
+  if (w.on.has("wait")) return "wait";
   if (w.on.has("render")) return "render";
   if (w.on.has("replay")) return "replay";
   return null;
@@ -122,6 +126,23 @@ describe("V8 — the flight's holders and the room's clock, on the real session"
     expect(rooms.size).toBe(64);
     expect(r.reached.has("false|pause|frozen,gpu")).toBe(true);
     expect(r.reached.has("true||gpu,render,replay")).toBe(true);
+    // (the wait in a room and under a menu: held by it, by the menu first)
+    expect(r.reached.has("true||wait")).toBe(true);
+    expect(r.reached.has("false|pause|render,wait")).toBe(true);
+  });
+
+  test("witness SES-3: the wait forgotten by the holder — the flight run blind while the world cannot be shown — is seen", () => {
+    const was = Session.prototype.holder;
+    Session.prototype.holder = function (this: Session) {
+      const h = was.call(this);
+      return h === "wait" ? null : h;
+    };
+    try {
+      const ids = new Set(explore(spec(2)).counterexamples.map((c) => c.invariant));
+      expect(ids.has("SES-3:HOLDER")).toBe(true);
+    } finally {
+      Session.prototype.holder = was;
+    }
   });
 
   test("witness SES-3: the GPU's loss forgotten by the holder — the flight run without an image — is seen", () => {

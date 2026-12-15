@@ -4,13 +4,16 @@
 // - `frozen` — an automation steps the flight itself (__bh.freeze; __bh.step is then the only stepper);
 // - `paused` — a menu holds the game (the pause, the title, the missions; in a network room the pause holds nothing);
 // - `gpuHeld` — from a GPU device's loss to the new renderer's first image (the flight never runs without an image);
+// - `waitHeld` — (PLAN-REGLAGES-MACHINES C5, Sam's D7, 15 Dec 2026) the world cannot be shown: stage 0 stands in for it, or the last
+//   image is held — the flight never runs blind; the cockpit, its screens and TARS stay alive. In a room too, as the GPU's: the
+//   player waiting is held alone, the room goes on (Q19's proposal, applied as the GPU's hold already did — Sam to confirm);
 // - a render — an offline still or a video steps the scene itself;
 // - a replay — the tape plays its own frames.
 // `moving` (the rain, the camera's motion blur): held by the automation and the menus only.
 // (13 Nov 2026: the flight clock and the replay's tape still read their own mixes of these — the clock runs during an offline
 // render, the tape records while the GPU is made again: noticed, kept as they were — not reproduced, not changed here)
 
-export type Holder = "frozen" | "paused" | "gpu" | "render" | "replay";
+export type Holder = "frozen" | "paused" | "gpu" | "wait" | "render" | "replay";
 
 export interface SessionDeps {
   /** an offline render or a video running (renderer.offlineActive) */
@@ -30,6 +33,8 @@ export class Session {
   private legacyPaused = false;
   /** from a GPU device's loss to the new renderer's first image */
   gpuHeld = false;
+  /** the world cannot be shown (C5 — load/wait-state.ts: stage 0, or the last image held) */
+  waitHeld = false;
 
   constructor(private d: SessionDeps) {}
 
@@ -54,6 +59,7 @@ export class Session {
     if (this.frozen) return "frozen";
     if (this.paused) return "paused";
     if (this.gpuHeld) return "gpu";
+    if (this.waitHeld) return "wait";
     if (this.d.rendering()) return "render";
     if (this.d.replaying()) return "replay";
     return null;

@@ -12062,7 +12062,8 @@ async function main() {
     const wallDt = Math.max(0, (now - last) / 1000);
     const dt = Math.min(0.1, wallDt);
     // (the flight's clock: the frame's time while it runs — frozen, only the steps move it)
-    if (!session.frozen && !session.paused && !session.gpuHeld && !replay.active && !renderer.offlineActive) advanceFrameClock(dt * 1000);
+    if (!session.frozen && !session.paused && !session.gpuHeld && !session.waitHeld && !replay.active && !renderer.offlineActive)
+      advanceFrameClock(dt * 1000);
     if (!session.paused && firstFrame) playedMs += dt * 1000;
     // (the flight's time against the wall's while it runs — under 10 images/s the step's bound slows it: said, below)
     if (session.runs) {
@@ -12603,7 +12604,8 @@ async function main() {
           waitingSky: renderer.skyWaiting,
           stage0: renderer.stage0Now,
           standIns: done.standIns.length,
-          simRuns: session.runs,
+          // (the wait's own hold — C5 — kept out: an image frozen while the player plays is still judged, as before D7)
+          simRuns: session.runs || session.holder() === "wait",
           inputsHeld: gameEntry.busy || session.gpuHeld,
           works,
         });
@@ -12626,9 +12628,14 @@ async function main() {
         // (C3 — D8: the world not shown, the cockpit view taken — a spacecraft's shutters shut — and the player's view given back
         // after; their own choice meanwhile wins — load/wait-view.ts. Not saved in the URL: the forced view is the wait's)
         const ww = waitTracker.state;
+        // (the renderer's own: what its last realtime trace drew — the frame's picture alone flickers, the view still refining on
+        // another kernel as soon as the flight is held)
+        const worldMissing = renderer.sceneMissing && ww.world !== "full";
+        // (C5 — D7: the flight held while the world cannot be shown — from the next frame's step on)
+        session.waitHeld = worldMissing;
         const wantMount = waitView.step({
           now,
-          worldMissing: ww.world === "stage0" || ww.world === "held",
+          worldMissing,
           flying: settings.ship && !camera.spectating,
           craft: craftClass(settings.vessel),
           mount: settings.shipMount,

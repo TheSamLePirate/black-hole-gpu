@@ -36,8 +36,8 @@ le M1 Max et de 24 sur le mini ; compilations prévues, sans image figée ; cock
 simulation figée. Chantiers A (mesure) → B + C → D. A0–A5 faits (registre des attentes, matrice mesurée sur les deux Macs, premier parcours à froid, orbite tracée inventoriée, boutons
 classés) ; B1 (clé en fonction pure) et B2 (étage 0 : plus d'image figée quand une clé manque, e2e `stage0`) faits ; B3 (file d'anticipation unique) et B4 (calibration après un changement des shaders) faits en première étape, ainsi que C1 (un seul état d'attente, `__bh.loads.wait()`, lu par TARS) et le premier lot de B5 (pipelines tardifs une fois par device). **Gros e2e de fin de B à vrai froid sur le mini : 0 s d'image
 figée (avant 20,3 s), voile du lancement 3,1 s (avant 27,9 s)** ; reste la saccade (≈ 0,7 s entre images pendant les compilations).
-C2 (cockpit sur l'étage 0), C3 (vue cockpit prise, volets des vaisseaux) et C4 (fondu de l'étage 0, première étape) faits ; B6 attend
-Q24 ; prochain lot : C5.
+C2 (cockpit sur l'étage 0), C3 (vue cockpit prise, volets des vaisseaux), C4 (fondu de l'étage 0, première étape) et C5 (le vol tenu
+pendant l'attente) faits ; B6 attend Q24, Q19 appliquée selon sa proposition ; prochain lot : C6.
 
 **Immeubles pendant une éclipse (15 déc.)** — En totalité, les murs de Burgos brillaient en orange : la lumière renvoyée par le sol
 prenait le plein Soleil. Corrigé dans le raster, le sol tracé et le décor tracé ; murs ÷ ciel 5,3 → 0,40, gardé par l'e2e
@@ -174,6 +174,21 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-15 20:10 UTC — C5 : la simulation figée tant que le monde ne peut pas s'afficher (PLAN-REGLAGES-MACHINES D7, §19)
+
+- **Contribution** : chantier C, décision D7 de Sam. Le vol ne tourne plus à l'aveugle : pendant que l'étage 0 tient lieu du monde
+  ou que l'image est gardée, la session le tient (détenteur `wait`) ; le cockpit, ses écrans et TARS restent vivants.
+- **Changements** : `game/session.ts` (`waitHeld`, détenteur `wait` après le GPU) ; `renderer.ts` (`sceneMissing` : le dernier tracé
+  temps réel n'a pas dessiné le monde ; le tracé reste en temps réel pendant l'attente) ; `main.ts` (la prise, l'horloge du vol, le
+  registre qui juge toujours l'image figée) ; `__bh.held()` « wait » ; graphe de simulation (`waitHeld`) ; explorateur
+  `session-explore` (+ témoin) ; e2e `stage0` ; BH-API, E2E-CATALOGUE (avec la ligne C4 oubliée au lot précédent).
+- **Preuve** : explorateur `session-explore` (1 486 états, témoin de l'attente oubliée vu) ; e2e `stage0` sur ce Mac sans fenêtre,
+  6/6 : « wait » deux fois à 300 ms d'écart et le temps arrêté dans les trois scènes, plus rien après ; C3 et C4 inchangés ; l'ancien
+  chemin toujours A. Le premier essai a montré la prise qui clignotait (la vue immobile s'affinait sur le noyau de qualité, l'étage 0
+  s'éteignait, la prise lâchait) : corrigé en gardant le tracé temps réel tant que le monde manque.
+- **Limites** : Q19 (les salons) appliquée selon la proposition, à confirmer par Sam ; l'effet sur les parcours longs (le lancement à
+  froid tient maintenant le vol ~21 s sur le mini) se verra au gros e2e de C. Suite : C6.
 
 ### 2026-12-15 19:30 UTC — C4 (première étape) : l'étage 0 fond dans l'image revenue (PLAN-REGLAGES-MACHINES, §19)
 

@@ -89,6 +89,10 @@ describe.skipIf(!E2E)("stage 0: an image when no tracer kernel can draw the scen
         cockpit.push(await app.js<boolean>(`__bh.loads.stage0().now && ${DRAWN}`));
       }
       const mid = await app.js<{ now: boolean }>("__bh.loads.stage0()");
+      // (C5 — D7: the flight held by the wait while stage 0 stands in — the scene's time still, 300 ms apart)
+      const held = await app.js<{ h: string | null; t: number }>("({ h: __bh.held(), t: __bh.time() })");
+      await Bun.sleep(300);
+      const held2 = await app.js<{ h: string | null; t: number }>("({ h: __bh.held(), t: __bh.time() })");
       await app.shot(`${OUT}/${sc.id}-1-stage0.png`);
       // (its negative witness — rule 3: the craft's passes left out, the probe sees no cockpit)
       const skipped: boolean[] = [];
@@ -107,8 +111,14 @@ describe.skipIf(!E2E)("stage 0: an image when no tracer kernel can draw the scen
         fades.push(await app.js<boolean>("__bh.loads.stage0().fading"));
         await Bun.sleep(50);
       }
+      const heldAfter = await app.js<string | null>("__bh.held()");
       const r = await report();
       const kinds = r.episodes.map((e) => `${e.cls} ${e.why} ${Math.round(e.end - e.start)} ms`);
+      console.log(`  ${sc.id}: C5 held mid-wait ${held.h} → ${held2.h} (time ${held.t} → ${held2.t}), after ${heldAfter ?? "nothing"}`);
+      expect(held.h).toBe("wait");
+      expect(held2.h).toBe("wait");
+      expect(held2.t).toBe(held.t);
+      expect(heldAfter).not.toBe("wait");
       console.log(
         `  ${sc.id}: stage 0 drawing mid-way ${mid.now}; cockpit drawn over it ${cockpit.filter(Boolean).length}/${cockpit.length} (flown before: ${flown}); worst ${r.worst}; episodes ${kinds.join(" · ") || "—"}`,
       );

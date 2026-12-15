@@ -6986,6 +6986,11 @@ export class Renderer {
     this.drawStage0(enc, t, s, k);
   }
   private stage0FadeAt = -1;
+  private rtMissing = false;
+  /** C5 — D7: the world cannot be shown — the last realtime trace drew stage 0 or nothing (the image held) — the flight held by it */
+  get sceneMissing(): boolean {
+    return this.rtMissing;
+  }
   /** C4: stage 0 fading out over the scene's image come back (since when [ms]; -1 none) */
   get stage0Fading(): boolean {
     return this.stage0FadeAt >= 0;
@@ -14908,6 +14913,9 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       timeChanged ||
       rasterInspecting ||
       rasterHeld ||
+      // (C5: the world not drawn by the last realtime trace — stage 0 stood in, or the image was held —: the realtime path kept,
+      // the scene's kernels tried again each frame; still, the view would refine on another kernel and the wait's hold let go)
+      this.rtMissing ||
       (adaptive && this.sampleIndex < targetSpp && !(this.firstFrameDoneAt && this.traceVariant("q", this.cameraKey)))
     ) {
       phase = "realtime";
@@ -14971,6 +14979,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
         performance.now() >= this.holdSceneUntil &&
         this.dispatchTrace(enc, t, Math.ceil(t.width / block), Math.ceil(t.height / block), false, s);
       this.tracingRealtime = false;
+      this.rtMissing = !traced || this.stage0Now;
       // (C4: stage 0 faded out over the scene's image come back)
       this.fadeStage0(enc, t, s, traced);
       this.dispatchEnv(enc, t, s);

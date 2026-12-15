@@ -487,7 +487,7 @@ export const CURRENT_SIM_GRAPH: SimGraph = {
       label: "Session Hold Authority, Multiplayer Room Clock & Studio FilmClock",
       file: "src/game/session.ts",
       anchor: "holder()",
-      states: ["running", "frozen", "paused", "gpuHeld", "rendering", "replaying", "roomSynced"],
+      states: ["running", "frozen", "paused", "gpuHeld", "waitHeld", "rendering", "replaying", "roomSynced"],
       crafts: "all",
       mustClearOnRelease: false,
       mustResetOnVesselSwitch: false,

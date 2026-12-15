@@ -239,7 +239,7 @@ export interface BhContext {
     { p: readonly number[]; v: readonly number[]; fwd: readonly number[]; up: readonly number[]; len: number; name: string }
   >;
   /** what holds the flight's step this frame (game/session.ts), null when it runs */
-  held(): "frozen" | "paused" | "gpu" | "render" | "replay" | null;
+  held(): "frozen" | "paused" | "gpu" | "wait" | "render" | "replay" | null;
   /** this frame's view pose, frozen (game/view-pose.ts), null before the first frame */
   viewPose(): import("./game/view-pose").ViewPose | null;
   /** the flight's accepted state at this frame's end, frozen (game/view-pose.ts), null before the first frame */
