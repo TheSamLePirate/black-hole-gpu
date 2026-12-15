@@ -25,7 +25,11 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 15 déc. 13:22 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 15 déc. 15:05 UTC)
+
+**Le ciel à l'échelle absolue (15 déc.)** — Étoiles, planètes, Lune et ISS sous l'exposition automatique : plus d'étoiles au
+soleil, la Lune à sa courbe de phase mesurée, Vénus, Jupiter et Mars au crépuscule à leur place, l'ISS en point (−3,59 au-dessus
+de Paris). Apollo 11 exposé comme le film : Terre · Lune 126 · 118 contre 146 · 110 sur la photo. [Images](docs/progress/photometrie-ciel/).
 
 **Lumières des villes depuis l'espace (15 déc.)** — Les villes disparaissaient dès que la caméra sortait de l'ombre de la Terre
 (exposition de jour). L'exposition se règle désormais sur l'image au-dessus de l'air (`system/space-eye.ts`). Mesuré sur les deux
@@ -150,6 +154,66 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-15 15:05 UTC — Le ciel à une échelle absolue : étoiles, planètes, Lune, ISS et exposition automatique (§19 expérience, §7 lumière)
+
+- **Contribution** : la lumière du ciel de notre univers suit une seule échelle physique sous l'exposition automatique, au
+  lieu d'un fond collé à l'écran (§7 « partager les modèles de lumière », §19 l'expérience du ciel). Demande de Sam : ciel,
+  étoiles, Lune, planètes, Terre vue de la Lune, ISS ; vues de l'espace, du sol, conjonctions, la Terre d'Apollo 11.
+- **Réalisé** (`src/system/sky-photometry.ts`, nouveau ; `renderer.ts`, `trace.wgsl`, `sky.ts`, `space-eye.ts`) :
+  - les étoiles et la Voie lactée telles que l'œil adapté à une nuit noire les voit, à l'exposition de cette nuit
+    (`skyAnchorEV` ≈ 30,8 IL), et 2^(IL − ancre) de cet aspect sous toute autre exposition : plus aucune au soleil ; le
+    voile des étoiles retiré ; l'univers de Gargantua inchangé ;
+  - les planètes en point au gain des étoiles (~14, fondu de ¼ à ½ pixel). Sur la Terre raster, chacune est dessinée à son
+    pixel avec les étoiles (`shadeStars`, un groupe de plus), son flux étant la partie éclairée du disque intégrée
+    (`pointFlux`, 4 × 4 points, à 3 % de la loi de Lambert à toute phase). Avant, un croissant de Vénus était noir (ombré à son
+    point sous-observateur) ; au crépuscule, par le rayon d'un bloc, Jupiter ou Mars disparaissaient ou se dédoublaient selon
+    l'image ;
+  - le régolithe suit la courbe de phase mesurée de la Lune (Allen) : pleine Lune −12,7, quartier −10,1. L'ancien sursaut de
+    Hapke rendait la pleine Lune 0,7 mag trop brillante et le quartier 1,5 mag. La lumière cendrée éclaire la Lune ;
+  - hors de l'air, l'œil s'ouvre jusqu'à l'exposition de nuit quand rien d'éclairé n'occupe les 0,05 % les plus brillants
+    de l'image. L'adaptation s'ouvre en ~2,5 s et se ferme en ~1 s ; elle saute d'un coup à un changement de lieu ;
+  - l'ISS est dessinée en point quand elle fait moins d'un demi-pixel (case de réserve du catalogue d'étoiles). Sa magnitude
+    suit la distance, la phase et la part ensoleillée ; elle est cachée sous l'horizon ;
+  - tests : l'e2e `sky-photometry` (douze vues, levier `skyPhotometryOff`, diagnostics `SKY_JS` et `SKY_DIAG`) et
+    `tests/sky-photometry.test.ts` (8 tests, dont les témoins de l'ancien sursaut et du point sous-observateur) ;
+  - références mises à jour : BH-API, GRAPHICS-PIPELINE (C16, E19), E2E-CATALOGUE, carnet des réglages.
+- **Preuves** (M1 Max, Chrome visible, e2e final 1 réussite / 0 échec ; mesures dans `docs/progress/photometrie-ciel/reads.json`,
+  images dans ce dossier) :
+  - **mesuré, Apollo 11** (17:45 UTC, 110 km, 2° N 101,6° E, champ 12,6°, exposé comme le film à +2 IL) :
+    - rendu : Terre 126, Lune 118 (moyennes sRGB des régions) ;
+    - photo NASA (magasin 44 V) : Terre 146, Lune 110 ;
+    - avant, à la même exposition : Terre 126, Lune 193 ;
+  - **mesuré, conjonctions** : Jupiter, Mars (15 avril 2027) et Vénus (27 avril 2028) dessinées à 2 px de leur place
+    calculée (par exemple Vénus en 630,140 pour 631,142 prévu). Avant, Vénus n'apparaissait sur aucune image et Mars ou
+    Jupiter seulement sur certaines ;
+  - **mesuré, ISS au-dessus de Paris** (16 déc. 2026 06:22 UTC) : magnitude dessinée −3,59, éphémérides −3,54, visible ;
+    invisible avant ;
+  - **mesuré, étoiles** (sources ponctuelles détectées, avant → après) :
+    - orbite basse de jour : 1 638 → 2 ;
+    - plaines lunaires : 115 → 2 ;
+    - nuits inchangées : Atacama 253 → 241, Japon 1 154 → 1 152 ;
+    - orbite lunaire tournée vers l'espace : 14,3 → 30,9 IL ;
+  - **statique** :
+    - `check-wgsl` 101/101, `tsc`, Biome ;
+    - `pipeline-inventory --check`, `proof-map --check` ;
+    - `tests/e2e-*.test.ts` ;
+    - `proof-impact` : aucun explorateur touché.
+- **Non mesuré** :
+  - coût GPU du passage des étoiles ;
+  - compilation des noyaux : `shadeStars` passe de 0,3 k à 2,5 k lignes inlinées, `main` de 43 à 44 k, `discs` de 30 à 31 k.
+    Les attentes de `discs` vues à froid (40 s avant, 63 à 165 s après, machine chargée) ne sont pas attribuées au lot ;
+  - kerr-mini.
+- **Limites** :
+  - hors Terre raster (traceur, Lune, espace), un croissant reste ombré à son point sous-observateur : l'intégration y
+    ajoutait 3 k lignes à `main`, `discs` et `env` ;
+  - une planète résolue saute jusqu'à ×14 en passant ½ pixel ;
+  - Vénus vue de l'orbite lunaire est un carré saturé (bloc du traceur, déjà là avant) ;
+  - le relief n'est pas pris en compte dans la lumière cendrée.
+- **Suite** : décisions de Sam sur trois points :
+  - plus d'étoiles dans les scènes ensoleillées (c'est le réalisme) ;
+  - la Lune plus sombre qu'avant ;
+  - le rythme de l'adaptation.
 
 ### 2026-12-15 11:37 UTC — VC3 : le graphe des chargements et son cliquet (vérification, §8, §19)
 

@@ -79,3 +79,10 @@ export function rimCap(m: number, lit: number, w: number): number {
   const top = RIM_LEVEL / lit;
   return top < m ? m * (top / m) ** w : m;
 }
+
+// Away from the Earth's air (15 Dec 2026 — sky-photometry.ts, renderer.ts readMeter): anywhere else in our universe the same eye —
+// the image's brightest SPACE_LIT_SHARE (two of the meter's 4 096 cells: a sunlit body however small — the Earth from the Moon, a
+// crescent — or the Sun's disc) read by spaceRaise; the ratio the light at the camera over the night's floor's.
+
+/** the image's share read for something sunlit in view away from the Earth */
+export const SPACE_LIT_SHARE = 5e-4;

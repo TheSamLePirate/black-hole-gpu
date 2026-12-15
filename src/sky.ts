@@ -103,18 +103,22 @@ export async function loadPackedTexture(
   return tex;
 }
 
-/** Star catalogue as one u32 storage buffer: [magic, grid, count, 0, cellStart[6·grid²+1], stars…]. */
+/** Star catalogue as one u32 storage buffer: [magic, grid, count, 0, cellStart[6·grid²+1], stars…] — and one star more, spare
+ *  (15 Dec 2026: a moving point among them, the ISS — renderer.ts issPoint; the cells never list it, shadeStars reads it when the
+ *  count word, cellStart's last, is raised by one). count: the catalogue's stars; countWord: that word's index. */
 export async function loadStarCatalogue(
   device: GPUDevice,
   url: string,
   get: (url: string) => Promise<Response> = fetch,
-): Promise<GPUBuffer> {
+): Promise<{ buffer: GPUBuffer; count: number; countWord: number }> {
   const buf = await gunzip(await get(url));
   const head = new Uint32Array(buf, 0, 4);
   if (head[0] !== 0x31525453) throw new Error("sky asset: bad catalogue header");
-  const gpu = device.createBuffer({ size: buf.byteLength, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+  const gpu = device.createBuffer({ size: buf.byteLength + 16, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
   device.queue.writeBuffer(gpu, 0, buf);
-  return gpu;
+  const grid = Math.max(head[1]!, 1);
+  const countWord = 4 + 6 * grid * grid;
+  return { buffer: gpu, count: new Uint32Array(buf, countWord * 4, 1)[0]!, countWord };
 }
 
 /**

@@ -349,7 +349,18 @@ import {
   WGS84_F,
 } from "./system/ellipsoid";
 import { AIR_K, MSLUT_OFF, setTransmittanceLut, sunThroughY, TransmittanceLutBuilder } from "./system/earth-air";
-import { RIM_SHARE, rimCap, rimWeight, spaceDarkRatio, spaceRaise } from "./system/space-eye";
+import { RIM_SHARE, rimCap, rimWeight, SPACE_LIT_SHARE, spaceDarkRatio, spaceRaise } from "./system/space-eye";
+import {
+  ISS_HALF,
+  issMagnitude,
+  METER_ALBEDO,
+  packHalf2,
+  pointFadeMag,
+  SKY_EYE_INCIDENT,
+  STARS_HIDDEN_BELOW,
+  skyAnchorEV,
+  skyAnchorScale,
+} from "./system/sky-photometry";
 import { AerosolFeed, AOD_DEFAULT } from "./system/aerosols";
 import { sameWeatherSamples } from "./system/weather-grid-layout";
 import { WeatherGridFeed, WXGRID_STEP, WXGRID_VEC4S } from "./system/weather-grid";
@@ -1273,6 +1284,9 @@ export class Renderer {
   spotRead: { core: number; sky: number; total: number; m: number; gain: number; hist: number[] } | null = null;
   private meterPre = 1;
   private meterSkyUsed = 0;
+  /** the meter's sky threshold read at the sky's absolute scale (sky-photometry.ts: not scaled with the exposure) */
+  private meterSkyPhysical = false;
+  private meterSkyPhysicalUsed = false;
   /** the auto exposure the meter's sky threshold was scaled with */
   private meterEVUsed = 0;
   private meterSky = 0;
@@ -2180,7 +2194,10 @@ export class Renderer {
         this.lensDirt = tex;
       })
       .catch(() => {});
-    this.catalogue = cat;
+    this.catalogue = cat.buffer;
+    this.catalogueCount = cat.count;
+    this.catalogueCountWord = cat.countWord;
+    this.issPointOn = false;
     this.skyReady = true;
     if (this.live) this.bindTarget(this.live);
     if (this.offline) this.bindTarget(this.offline.target);
@@ -3846,8 +3863,13 @@ export class Renderer {
     // disk's pattern), so that it keeps its precision over years of simulated time.
     const wrap = Math.max(s.flowPeriod, 1) * 1024;
     const tGpu = time > wrap ? time % wrap : time;
-    // (auto exposure: the sky — an artistic backdrop — keeps its brightness on screen)
-    const bg = s.bgIntensity * this.skyScale(s);
+    // (auto exposure, Gargantua's universe: the sky — an artistic backdrop — keeps its brightness on screen; ours — 15 Dec 2026,
+    // sky-photometry.ts —: one absolute scale, the stars as the eye adapted to a dark night sees them, under any exposure)
+    const skyPhysical = !this.skyPhotometryOff && s.wormhole && cam.region === "throat" && cam.ell < 0;
+    if (!o.probe) this.skyPhysicalNow = skyPhysical;
+    const lumSun0 = 10 ** (blackbodyLogY(5772) - dc.logY);
+    if (!o.probe) this.skyAnchorEV = skyAnchorEV(lumSun0, (6.957e8 / AU_M) ** 2);
+    const bg = s.bgIntensity * (skyPhysical ? skyAnchorScale(lumSun0, (6.957e8 / AU_M) ** 2) : this.skyScale(s));
     set(PARAMS_V4.time, tGpu, s.flowPeriod, bg, pixelAngle * 0.35 * s.starSize);
     set(PARAMS_V4.vol, s.hotFlow ? 1 : 0, s.hotFlowHR, s.hotFlowAlpha, s.hotFlowIntensity);
     set(PARAMS_V4.region, o.y0, o.y1, o.accumulate ? 1 : 0, Math.random());
@@ -3886,7 +3908,9 @@ export class Renderer {
     const sky = skyMatrix(s);
     set(PARAMS_V4.skyX, ...sky[0], s.starBrightness * STAR_FLUX_SCALE);
     set(PARAMS_V4.skyY, ...sky[1], this.skyReady ? 1 : 0);
-    set(PARAMS_V4.skyZ, ...sky[2], 0);
+    // (w: the sky's absolute scale — trace.wgsl skyPhysical: the stars' veil off, the planets' points at the stars' gain, the
+    // regolith's measured phase curve, the earthshine)
+    set(PARAMS_V4.skyZ, ...sky[2], skyPhysical ? 1 : 0);
     // (polarization is not carried through the wormhole's gluing)
     set(PARAMS_V4.pol, s.polarization && !s.wormhole ? 1 : 0, s.polFraction, POL_FIELDS[s.polField], (s.polJetPitch * Math.PI) / 180);
     // returning radiation: offline renders only by default (≈ 6× the cost of the converged view)
@@ -4090,7 +4114,10 @@ export class Renderer {
     // light falling where the camera is
     if (!o.probe) {
       this.meterSky = (3 * f2) / (Math.PI * (0.75 * pixelAngle) ** 2);
+      this.meterSkyPhysical = skyPhysical;
       this.meterHome = s.wormhole ? homePosition(s) : null;
+      this.meterMPerM = 1476.625 * s.massSolar;
+      this.meterDarkIncident = METER_ALBEDO * lumSun0 * (6.957e8 / AU_M) ** 2 * SKY_EYE_INCIDENT;
       this.meterTime = time;
       this.meterIncident =
         this.incidentLight(s, cam, bodies, origin, dc.logY, near, earthSurface) *
@@ -8062,7 +8089,8 @@ export class Renderer {
       sp.setPipeline(starsPipe);
       sp.setBindGroup(0, this.hintBindFor(t, hint));
       sp.setBindGroup(1, t.lut ? t.lut.read : this.lutDummy!);
-      sp.dispatchWorkgroups(Math.ceil(STARS_MAX / 64));
+      // (and a group more: our planets smaller than half a pixel, past the catalogue — trace.wgsl shadeStars, sky-photometry.ts)
+      sp.dispatchWorkgroups(Math.ceil(STARS_MAX / 64) + 1);
       sp.end();
     }
     // The raster's primary visibility (docs/PLAN-RENDU-RASTER-AAA.md étape 1): the patch's pixels, left by the trace,
@@ -8587,6 +8615,8 @@ fn main(@builtin(global_invocation_id) g: vec3u, @builtin(workgroup_id) w: vec3u
   /** the history is dropped on the next frame (a new scene, a jump) */
   resetTemporal() {
     this.taPrev = null;
+    // (another scene: its exposure found at once, not adapted to)
+    this.meterCut = true;
   }
   /**
    * How far the nearest of the near body's ground or scenery may be [m]: the camera's height over the ground
@@ -9687,6 +9717,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       this.meterPending = true;
       this.meterPre = preExposure(this.ev(s));
       this.meterSkyUsed = this.meterSky;
+      this.meterSkyPhysicalUsed = this.meterSkyPhysical;
       this.meterEVUsed = this.autoEVDrawn;
       this.device.queue.onSubmittedWorkDone().then(() =>
         this.histStage
@@ -10322,16 +10353,51 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
    */
   private encodeStation(enc: GPUCommandEncoder, t: Target, s: Settings) {
     this.station.rect = [0, 0, 0, 0];
+    // (the ISS as a point — sky-photometry.ts —: set below when it is one this frame, else the catalogue's count put back)
+    let point: { dir: Vec3; mag: number; T: number } | null = null;
+    try {
+      point = this.encodeStationOrPoint(enc, t, s);
+    } finally {
+      this.setIssPoint(point);
+    }
+  }
+  /** the catalogue's own stars, the word their count is in, the spare slot holding the ISS's point (sky.ts loadStarCatalogue) */
+  private catalogueCount = 0;
+  private catalogueCountWord = 0;
+  private issPointOn = false;
+  /** the ISS's point this frame: its magnitude as drawn (the point gain's fade in), or none (the tests') */
+  issPointNow: { mag: number; ratio: number } | null = null;
+  /** (a measure's lever) the ISS's mesh at any size, no point */
+  issPointOff = false;
+  private setIssPoint(p: { dir: Vec3; mag: number; T: number } | null) {
+    if (!this.catalogueCount || !this.skyReady) return;
+    if (p) {
+      const w = new Uint32Array(4);
+      new Float32Array(w.buffer, 0, 3).set(p.dir);
+      w[3] = packHalf2(p.mag, p.T / 1000);
+      this.device.queue.writeBuffer(this.catalogue, (this.catalogueCountWord + 1 + 4 * this.catalogueCount) * 4, w);
+    }
+    if (!!p !== this.issPointOn) {
+      this.issPointOn = !!p;
+      this.device.queue.writeBuffer(this.catalogue, this.catalogueCountWord * 4, new Uint32Array([this.catalogueCount + (p ? 1 : 0)]));
+    }
+  }
+  private encodeStationOrPoint(enc: GPUCommandEncoder, t: Target, s: Settings): { dir: Vec3; mag: number; T: number } | null {
+    this.issPointNow = null;
     const cam = this.lastCam;
-    if (!s.iss || !cam || s.system !== "gargantua" || !s.wormhole || cam.region !== "throat" || cam.ell >= 0) return;
+    if (!s.iss || !cam || s.system !== "gargantua" || !s.wormhole || cam.region !== "throat" || cam.ell >= 0) return null;
     const time = this.lastTime;
     const w = mouth(s).w;
     const Xc = homeOf(w, cam.ell, cam.n);
     const E = solarState("earth", time);
     const mR = 1476.625 * (s.massSolar || 1);
     const hE = altitudeOver("earth", Xc, time) / 1e3;
-    if (!(hE < 3000)) return;
+    if (!(hE < 3000)) return null;
     void refreshIssElements();
+    // (the point needs no mesh: from the ground it is the station's only image)
+    const st0 = issTrack.state(time, Xc);
+    const pt = st0 ? this.issPointOf(s, t, st0, Xc, time, mR) : null;
+    if (pt) return pt;
     if (!this.station.ready) {
       this.stationLoading ??= loading
         .track(
@@ -10343,10 +10409,10 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
           () => this.invalidate(),
           (e) => console.error("ISS:", e),
         );
-      return;
+      return null;
     }
-    const st = issTrack.state(time, Xc);
-    if (!st) return;
+    const st = st0;
+    if (!st) return null;
     const toCam = (v: Vec3): Vec3 => {
       const r = homeToRep(w, cam.ell, cam.n, v);
       return [
@@ -10366,7 +10432,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       const e = shipToCamera(this.shipPose, s.shipLookYaw, s.shipLookPitch).t;
       for (let k = 0; k < 3; k++) rel[k]! += e[k]!;
     }
-    if (Math.hypot(...rel) > 3.5e6) return;
+    if (Math.hypot(...rel) > 3.5e6) return null;
     const A = issAxes(st.X, st.V, time);
     const axes = A.map((a) => unitV(toCam(a))) as [Vec3, Vec3, Vec3];
     // the Sun from the station: its direction, its disc's share above the Earth's limb (the air's 30 km
@@ -10462,6 +10528,60 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     };
     // (also into the temporal upsampling's image when it is the one shown: made before the station, it never had it)
     this.station.encode(enc, t.hdr, t.sceneDepth, view, t.taau?.on ? t.taau.out : undefined);
+    return null;
+  }
+
+  /**
+   * The ISS as a point of the catalogue's (15 Dec 2026 — sky-photometry.ts): when the catalogue's stars are drawn at their own
+   * pixels (shadeStars: the raster's Earth) and the station is under half a pixel — its mesh then a sliver of a pixel, its 4×
+   * MSAA's samples missing it frame after frame —: its magnitude (range, phase, its share of the Sun above the Earth's limb, the
+   * point gain's fade), its colour reddened as it enters the shadow, its way in the catalogue's ICRS axes (the home frame's J2000
+   * ecliptic: main.ts starMatrixNow's rows). None in the shadow, or nearer: the mesh.
+   */
+  private issPointOf(
+    s: Settings,
+    t: Target,
+    st: { X: Vec3; V: Vec3 },
+    Xc: Vec3,
+    time: number,
+    mR: number,
+  ): { dir: Vec3; mag: number; T: number } | null {
+    if (this.issPointOff || !this.starsRasterNow || !this.skyPhysicalNow || t !== this.live) return null;
+    const rel: Vec3 = [st.X[0] - Xc[0], st.X[1] - Xc[1], st.X[2] - Xc[2]];
+    const range = Math.hypot(...rel) * mR;
+    const pixelAngle = (2 * Math.tan((s.fov * Math.PI) / 360)) / t.height;
+    const ratio = ISS_HALF / (pixelAngle * Math.max(range, 1));
+    if (ratio >= 0.5) return null;
+    const S = solarState("sun", time).pos;
+    const E = solarState("earth", time).pos;
+    // (under the horizon — the Earth between: its polar radius, the sight line's nearest point to its centre — none)
+    {
+      const ce: Vec3 = [E[0] - Xc[0], E[1] - Xc[1], E[2] - Xc[2]];
+      const tc = Math.max(0, Math.min(1, (ce[0] * rel[0] + ce[1] * rel[1] + ce[2] * rel[2]) / (rel[0] ** 2 + rel[1] ** 2 + rel[2] ** 2)));
+      if (Math.hypot(ce[0] - tc * rel[0], ce[1] - tc * rel[1], ce[2] - tc * rel[2]) * mR < WGS84_A * (1 - WGS84_F)) return null;
+    }
+    const toSun: Vec3 = [S[0] - st.X[0], S[1] - st.X[1], S[2] - st.X[2]];
+    const dS = Math.hypot(...toSun);
+    const sunB = this.lastBodies.find((b) => b.id === "sun");
+    const earthAxes = bodyAxes(solarBody("earth")!, time);
+    const inEarth = (v: Vec3): Vec3 => earthAxes.map((a) => a[0] * v[0] + a[1] * v[1] + a[2] * v[2]) as Vec3;
+    const observer = inEarth([st.X[0] - E[0], st.X[1] - E[1], st.X[2] - E[2]]);
+    const source = inEarth([toSun[0] / dS, toSun[1] / dS, toSun[2] / dS]);
+    const rhoS = Math.asin(Math.min((sunB?.radius ?? 0.00471 * dS) / dS, 1));
+    const airA = (WGS84_A + 30e3) / mR;
+    const airF = (WGS84_A * WGS84_F) / (WGS84_A + 30e3);
+    const share = figureDiskShare(observer, source, rhoS, airA, airF);
+    if (!(share > 1e-3)) return null;
+    const x = Math.max(-1, Math.min(1, figureSourceElevation(observer, source, airA, airF) / Math.max(rhoS, 1e-6)));
+    const red = Math.sqrt(Math.max(0, Math.min(1, (x + 1) / 2)));
+    const cosA = -(rel[0] * toSun[0] + rel[1] * toSun[1] + rel[2] * toSun[2]) / (Math.hypot(...rel) * dS);
+    const mag = issMagnitude(range / 1e3, Math.acos(Math.max(-1, Math.min(1, cosA)))) - 2.5 * Math.log10(share) + pointFadeMag(ratio);
+    this.issPointNow = { mag, ratio };
+    // (ICRS: the rows of the J2000 ecliptic's — main.ts starMatrixNow)
+    const l = Math.hypot(...rel);
+    const u: Vec3 = [rel[0] / l, rel[1] / l, rel[2] / l];
+    const dir: Vec3 = [u[0], 0.91748206 * u[1] - 0.39777716 * u[2], 0.39777716 * u[1] + 0.91748206 * u[2]];
+    return { dir, mag, T: 3000 + 2800 * red };
   }
 
   /**
@@ -11140,6 +11260,21 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
   private skyScale(s: Settings) {
     return 2 ** -(s.autoExposure ? this.autoEVDrawn : s.exposure);
   }
+  /** (a measure's lever, 15 Dec 2026 — sky-photometry.ts) the sky kept on screen in our universe too, as before: the stars at any
+   *  exposure as at the night's, the planets' points at their bare flux, the stars' veil, the regolith's old surge, no earthshine */
+  skyPhotometryOff = false;
+  /** the sky drawn at its absolute scale this frame (ours, the lever on) */
+  skyPhysicalNow = false;
+  /** the exposure the sky's absolute scale draws the stars at as they were [EV] (the eye adapted to a dark night) */
+  skyAnchorEV = 0;
+  /** (a measure's lever) the auto exposure's old pace: opening up as fast as closing, at once past 6 EV */
+  skyPaceOff = false;
+  /** the meter's light at the night's floor, in its units (sky-photometry.ts SKY_EYE_INCIDENT): the eye's darkest */
+  private meterDarkIncident = 0;
+  /** metres per M (the home frame's unit), the camera's place at the last reading, a cut (a new scene, a jump) */
+  private meterMPerM = 0;
+  private meterLastHome: Vec3 | null = null;
+  private meterCut = true;
 
   /**
    * The light falling where the camera is (the disk's units: luminance of a white surface over π,
@@ -11326,7 +11461,8 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     // exposure in use: the sky's scale follows it, and a haze at that threshold made the meter swing
     // 0.3 EV from one reading to the next, the image pumping)
     const evRef = this.meterIncident > 0 ? Math.min(Math.max(Math.log2(0.4 / this.meterIncident), -6), 32) : this.meterEVUsed;
-    const skyRef = this.meterSkyUsed * 2 ** (this.meterEVUsed - evRef);
+    // (the sky at its absolute scale — ours —: its threshold the same at any exposure)
+    const skyRef = this.meterSkyPhysicalUsed ? this.meterSkyUsed : this.meterSkyUsed * 2 ** (this.meterEVUsed - evRef);
     for (let b = 127; b >= 1; b--) {
       if (Lof(b) < skyRef) break;
       const before = acc;
@@ -11354,6 +11490,27 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
         }
       }
       m = spaceRaise(mInc, this.spaceDark, lit2 * this.meterGain);
+    } else if (!this.meterInAir && this.skyPhysicalNow && !this.meterSpotUsed && this.meterIncident > 0 && !this.spaceEyeOff) {
+      // (15 Dec 2026 — sky-photometry.ts: anywhere else in our universe, away from the Earth's air — the Moon's orbit and ground, the
+      // planets' space — the same eye: nothing sunlit in the image's brightest SPACE_LIT_SHARE — a sunlit body a few of the meter's
+      // cells, the Earth seen from the Moon; the Sun's disc —, the exposure opens to the night's: the stars, the Moon's earthlit
+      // night. A sunlit ground in view holds the incident meter's, as the Apollo photographs: no stars)
+      const ratio = this.meterIncident / Math.max(this.meterDarkIncident, 1e-30);
+      if (ratio > 1) {
+        const quantile = (q: number) => {
+          let a = 0;
+          for (let b = 127; b >= 1; b--) {
+            const before = a;
+            a += h[b]!;
+            if (a >= q * total) return within(b, before, q * total);
+          }
+          return 0;
+        };
+        m = spaceRaise(mInc, ratio, quantile(SPACE_LIT_SHARE) * this.meterGain);
+        // (opened: the earthlit ground — its brightest 5 % — under 0.6, as the night's rule in the air; never under the incident's)
+        const l5 = m > mInc ? quantile(0.05) : 0;
+        if (l5 > 0) m = Math.max(mInc, Math.min(m, 0.6 / (this.meterGain * l5)));
+      }
     }
     this.spaceRaiseNow = m / mInc;
     const darkEye = this.eyeIncident < 3e-5 || this.spaceRaiseNow > 8;
@@ -11497,10 +11654,22 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     // (eased over ~1 s, a third of the gap at most a reading — the eye's pace; the brightest pixels the
     // exposure itself clips made a bolder easing swing from one reading to the next; a jump of more than
     // 6 EV — a new scene — at once)
-    if (!this.autoEVSet || Math.abs(target - this.autoEV) > 6) {
+    // (15 Dec 2026 — sky-photometry.ts: the eye's two paces. Closing down — a brighter view — over ~1 s, at once past 6 EV (a dazzle);
+    // opening up — a darker one — over ~2.5 s whatever the gap: turned from the sunlit Moon to the black sky, the stars come out in
+    // a few seconds, no longer at once. A new place — a scene, a jump of the camera: meterCut — at once either way)
+    const home = this.meterHome;
+    const lastHome = this.meterLastHome;
+    if (home && lastHome && this.meterMPerM > 0) {
+      const moved = Math.hypot(home[0] - lastHome[0], home[1] - lastHome[1], home[2] - lastHome[2]) * this.meterMPerM;
+      if (moved > 1e5 + 5e4 * Math.max(dt, 0.05)) this.meterCut = true;
+    }
+    this.meterLastHome = home ? [home[0], home[1], home[2]] : null;
+    const gap = target - this.autoEV;
+    if (!this.autoEVSet || this.meterCut || gap < -6 || (this.skyPaceOff && gap > 6)) {
       this.autoEV = target;
       this.autoEVSet = true;
-    } else this.autoEV += (target - this.autoEV) * Math.min(0.3, dt / 1.0);
+    } else this.autoEV += gap * Math.min(0.3, dt / (gap > 0 && !this.skyPaceOff ? 2.5 : 1.0));
+    this.meterCut = false;
     // (the scene moving — time running, the camera turning —: each frame is new anyway, the exposure
     // follows it smoothly; in steps of a twentieth of a stop it flickered, the ground's brightness 6 % up
     // and down from one frame to the next)
@@ -14462,7 +14631,13 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       // its lensed stars — always)
       // (the Earth's blue sky's rule: another world's — the Moon's black one — keeps its stars, as traced)
       this.starsSplat =
-        s.temporalReprojection && this.splatStars && !(this.rasterEligibleNow && !this.bodyRasterNow && this.ev(s) < STARS_MIN_EV);
+        s.temporalReprojection &&
+        this.splatStars &&
+        !(
+          this.rasterEligibleNow &&
+          !this.bodyRasterNow &&
+          (this.skyPhysicalNow ? this.ev(s) < this.skyAnchorEV - STARS_HIDDEN_BELOW : this.ev(s) < STARS_MIN_EV)
+        );
       if (this.starsSplat) enc.clearBuffer(t.stars);
       this.writeParams(t, s, time, {
         block,

@@ -1,0 +1,345 @@
+[
+ {
+  "name": "apollo11",
+  "lever": "off",
+  "ev": 14.33,
+  "raise": 1,
+  "anchor": 30.85,
+  "iss": null,
+  "points": 79,
+  "sat": 13,
+  "mean": 57.3,
+  "regions": {
+   "earth": 99.6,
+   "moon": 103.1,
+   "sky": 2.4
+  },
+  "shot": "remote-results/sky-photometry-final/apollo11-off.png"
+ },
+ {
+  "name": "apollo11",
+  "lever": "on",
+  "ev": 14.33,
+  "raise": 1,
+  "anchor": 30.85,
+  "iss": null,
+  "points": 2,
+  "sat": 0,
+  "mean": 33.7,
+  "regions": {
+   "earth": 82.1,
+   "moon": 61.4,
+   "sky": 0.4
+  },
+  "shot": "remote-results/sky-photometry-final/apollo11-on.png"
+ },
+ {
+  "name": "apollo11-film",
+  "lever": "off",
+  "ev": 14.33,
+  "raise": 1,
+  "anchor": 30.85,
+  "iss": null,
+  "points": 76,
+  "sat": 14634,
+  "mean": 110.8,
+  "regions": {
+   "earth": 132.4,
+   "moon": 192.6,
+   "sky": 8.9
+  },
+  "shot": "remote-results/sky-photometry-final/apollo11-film-off.png"
+ },
+ {
+  "name": "apollo11-film",
+  "lever": "on",
+  "ev": 14.33,
+  "raise": 1,
+  "anchor": 30.85,
+  "iss": null,
+  "points": 2,
+  "sat": 1600,
+  "mean": 65.5,
+  "regions": {
+   "earth": 126.2,
+   "moon": 117.9,
+   "sky": 1.1
+  },
+  "shot": "remote-results/sky-photometry-final/apollo11-film-on.png"
+ },
+ {
+  "name": "moon-plains",
+  "lever": "off",
+  "ev": 14.24,
+  "raise": 1,
+  "anchor": 30.85,
+  "iss": null,
+  "points": 115,
+  "sat": 59,
+  "mean": 84.2,
+  "regions": {},
+  "shot": "remote-results/sky-photometry-final/moon-plains-off.png"
+ },
+ {
+  "name": "moon-plains",
+  "lever": "on",
+  "ev": 14.24,
+  "raise": 1,
+  "anchor": 30.85,
+  "iss": null,
+  "points": 2,
+  "sat": 0,
+  "mean": 37.9,
+  "regions": {},
+  "shot": "remote-results/sky-photometry-final/moon-plains-on.png"
+ },
+ {
+  "name": "lunar-orbit-space",
+  "lever": "off",
+  "ev": 14.33,
+  "raise": 1,
+  "anchor": 30.85,
+  "iss": null,
+  "points": 278,
+  "sat": 0,
+  "mean": 9,
+  "regions": {},
+  "shot": "remote-results/sky-photometry-final/lunar-orbit-space-off.png"
+ },
+ {
+  "name": "lunar-orbit-space",
+  "lever": "on",
+  "ev": 30.85,
+  "raise": 94421.52541811035,
+  "anchor": 30.85,
+  "iss": null,
+  "points": 127,
+  "sat": 17,
+  "mean": 8,
+  "regions": {},
+  "shot": "remote-results/sky-photometry-final/lunar-orbit-space-on.png"
+ },
+ {
+  "name": "leo-day",
+  "lever": "off",
+  "ev": 14.23,
+  "raise": 1,
+  "anchor": 30.85,
+  "iss": null,
+  "points": 1638,
+  "sat": 25,
+  "mean": 79.1,
+  "regions": {},
+  "shot": "remote-results/sky-photometry-final/leo-day-off.png"
+ },
+ {
+  "name": "leo-day",
+  "lever": "on",
+  "ev": 14.23,
+  "raise": 1,
+  "anchor": 30.85,
+  "iss": null,
+  "points": 2,
+  "sat": 0,
+  "mean": 75.4,
+  "regions": {},
+  "shot": "remote-results/sky-photometry-final/leo-day-on.png"
+ },
+ {
+  "name": "leo-night",
+  "lever": "off",
+  "ev": 30.83,
+  "raise": 1,
+  "anchor": 30.85,
+  "iss": null,
+  "points": 1154,
+  "sat": 4,
+  "mean": 4.9,
+  "regions": {},
+  "shot": "remote-results/sky-photometry-final/leo-night-off.png"
+ },
+ {
+  "name": "leo-night",
+  "lever": "on",
+  "ev": 30.83,
+  "raise": 1,
+  "anchor": 30.85,
+  "iss": null,
+  "points": 1152,
+  "sat": 3,
+  "mean": 5.1,
+  "regions": {},
+  "shot": "remote-results/sky-photometry-final/leo-night-on.png"
+ },
+ {
+  "name": "atacama-night",
+  "lever": "off",
+  "ev": 30.83,
+  "raise": 1,
+  "anchor": 30.85,
+  "iss": null,
+  "points": 253,
+  "sat": 10,
+  "mean": 9.5,
+  "regions": {},
+  "shot": "remote-results/sky-photometry-final/atacama-night-off.png"
+ },
+ {
+  "name": "atacama-night",
+  "lever": "on",
+  "ev": 30.83,
+  "raise": 1,
+  "anchor": 30.85,
+  "iss": {
+   "mag": 9.326933208437168,
+   "ratio": 0.0024560197739139883
+  },
+  "points": 241,
+  "sat": 10,
+  "mean": 9.5,
+  "regions": {},
+  "shot": "remote-results/sky-photometry-final/atacama-night-on.png"
+ },
+ {
+  "name": "uluru-moon",
+  "lever": "off",
+  "ev": 30.61,
+  "raise": 1,
+  "anchor": 30.85,
+  "iss": null,
+  "points": 30,
+  "sat": 144,
+  "mean": 35.4,
+  "regions": {},
+  "shot": "remote-results/sky-photometry-final/uluru-moon-off.png"
+ },
+ {
+  "name": "uluru-moon",
+  "lever": "on",
+  "ev": 30.61,
+  "raise": 1,
+  "anchor": 30.85,
+  "iss": {
+   "mag": 4.710715486088296,
+   "ratio": 0.0022336589486357207
+  },
+  "points": 25,
+  "sat": 135,
+  "mean": 35.3,
+  "regions": {},
+  "shot": "remote-results/sky-photometry-final/uluru-moon-on.png"
+ },
+ {
+  "name": "brittany-day",
+  "lever": "off",
+  "ev": 15.38,
+  "raise": 1,
+  "anchor": 30.85,
+  "iss": null,
+  "points": 21,
+  "sat": 0,
+  "mean": 86.4,
+  "regions": {},
+  "shot": "remote-results/sky-photometry-final/brittany-day-off.png"
+ },
+ {
+  "name": "brittany-day",
+  "lever": "on",
+  "ev": 15.38,
+  "raise": 1,
+  "anchor": 30.85,
+  "iss": null,
+  "points": 20,
+  "sat": 0,
+  "mean": 86.2,
+  "regions": {},
+  "shot": "remote-results/sky-photometry-final/brittany-day-on.png"
+ },
+ {
+  "name": "conjunction-2027",
+  "lever": "off",
+  "ev": 28.7,
+  "raise": 1,
+  "anchor": 30.85,
+  "iss": null,
+  "points": 13,
+  "sat": 85,
+  "mean": 96.8,
+  "regions": {},
+  "shot": "remote-results/sky-photometry-final/conjunction-2027-off.png"
+ },
+ {
+  "name": "conjunction-2027",
+  "lever": "on",
+  "ev": 28.71,
+  "raise": 1,
+  "anchor": 30.85,
+  "iss": {
+   "mag": 5.646649792942661,
+   "ratio": 0.005477095877421681
+  },
+  "points": 13,
+  "sat": 50,
+  "mean": 97,
+  "regions": {},
+  "shot": "remote-results/sky-photometry-final/conjunction-2027-on.png"
+ },
+ {
+  "name": "conjunction-2028",
+  "lever": "off",
+  "ev": 27.1,
+  "raise": 1,
+  "anchor": 30.85,
+  "iss": null,
+  "points": 14,
+  "sat": 40850,
+  "mean": 155.6,
+  "regions": {},
+  "shot": "remote-results/sky-photometry-final/conjunction-2028-off.png"
+ },
+ {
+  "name": "conjunction-2028",
+  "lever": "on",
+  "ev": 27.1,
+  "raise": 1,
+  "anchor": 30.85,
+  "iss": {
+   "mag": 4.710948491451033,
+   "ratio": 0.005031213133295686
+  },
+  "points": 14,
+  "sat": 40386,
+  "mean": 155.2,
+  "regions": {},
+  "shot": "remote-results/sky-photometry-final/conjunction-2028-on.png"
+ },
+ {
+  "name": "iss-pass",
+  "lever": "off",
+  "ev": 28.84,
+  "raise": 1,
+  "anchor": 30.85,
+  "iss": null,
+  "points": 75,
+  "sat": 25,
+  "mean": 31.6,
+  "regions": {},
+  "shot": "remote-results/sky-photometry-final/iss-pass-off.png"
+ },
+ {
+  "name": "iss-pass",
+  "lever": "on",
+  "ev": 28.84,
+  "raise": 1,
+  "anchor": 30.85,
+  "iss": {
+   "mag": -3.5895798628560303,
+   "ratio": 0.05202579832891192
+  },
+  "points": 26,
+  "sat": 30,
+  "mean": 31.1,
+  "regions": {},
+  "shot": "remote-results/sky-photometry-final/iss-pass-on.png"
+ }
+]

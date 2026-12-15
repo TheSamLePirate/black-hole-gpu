@@ -1029,6 +1029,39 @@ fn glowProfile(q: f32) -> f32 { return (1.0 - smoothstep(0.75, 1.0, q)) * 1.28; 
 // them. The boost fades out as the body grows to a few pixels (R/rEff from ½ to 4), where it is seen
 // at the physical scale of the disk.
 fn pointBoost(ratio: f32) -> f32 { return exp2(log2(max(P.bodyCfg2.x, 1.0)) * (1.0 - smoothstep(0.5, 4.0, ratio))); }
+// (15 Dec 2026 — src/system/sky-photometry.ts) Our universe's sky at one absolute scale (P.skyZ.w): the catalogue's stars as the eye
+// adapted to a dark night sees them, under any exposure (P.time.z then a constant); the stars' veil off; the planets' points at
+// the stars' point gain (P.bodyCfg2.x, ~14), faded out as they grow to half a pixel (R / (beam D) from ¼ to ½: their disc then
+// drawn at its radiance); the regolith's measured phase curve; the Earth's light on the Moon.
+fn skyPhysical() -> bool { return P.skyZ.w > 0.5; }
+fn ourPointGain(ratio: f32) -> f32 { return exp2(log2(max(P.bodyCfg2.x, 1.0)) * (1.0 - smoothstep(0.25, 0.5, ratio))); }
+// The regolith's phase function (sky-photometry.ts regolithPhase): Lommel–Seeliger's local law times it follows the Moon's measured
+// integrated phase curve (Allen: 0.026 α + 4·10⁻⁹ α⁴ mag) — 1 at α 0, 0.24 at the quarter; cosA the cosine of the phase angle.
+fn regolithPhase(cosA: f32) -> f32 {
+  let a = min(acos(clamp(cosA, -1.0, 1.0)), 2.96706); // (170°)
+  if (a < 1e-3) { return 1.0; }
+  let h = 0.5 * a;
+  let ls = 1.0 - sin(h) * tan(h) * log(1.0 / tan(0.25 * a));
+  let ad = a * 57.29578;
+  return exp2(-1.3287712 * (0.026 * ad + 4e-9 * ad * ad * ad * ad)) / max(ls, 1e-4);
+}
+// The Earth's light on the Moon (sky-photometry.ts earthshine), over the sunlight there, and its way (xyz, on the axes the rays
+// and bodies are on): the Earth a Lambert sphere of geometric albedo 0.367 at its phase. k the Moon's index; ldir the Sun's way.
+// (only ours: the Earth found among our bodies; 0 without it)
+fn earthshineAt(k: u32, ldir: vec3f, tEm: f32) -> vec4f {
+  for (var j = ourStart(); j < bodyCount(); j++) {
+    if (!isEarth(j)) { continue; }
+    let v = bodyCentre(j, tEm) - bodyCentre(k, tEm);
+    let D = length(v);
+    let e = v / D;
+    // (the Earth's phase angle seen from the Moon: at the Earth, between the Sun — along ldir — and the Moon)
+    let a = acos(clamp(dot(ldir, -e), -1.0, 1.0));
+    let ph = (sin(a) + (PI - a) * cos(a)) / PI;
+    let R = bodyRadius(j);
+    return vec4f(e, 0.367 * ph * (R * R) / (D * D));
+  }
+  return vec4f(0.0);
+}
 // Points brighter than magnitude −2 (Jupiter) are compressed logarithmically: the order of the
 // brightnesses is kept, a magnitude −10 star no longer floods the frame with its bloom.
 fn compressPoint(c: vec3f) -> vec3f {
@@ -1109,6 +1142,35 @@ var<private> probeNoStar: bool = false;
 // (the light probe: its ray's offset from the texel's centre — the points' filter is taken there, so
 // that a texel's share of a point does not depend on where its ray fell)
 var<private> probeShift: vec3f = vec3f(0.0);
+// A point's flux × its distance² (its radiance over its disc as seen, ∫ L dA): the lit part of the disc integrated — 4 × 4 points,
+// Chebyshev across the Sun's way (y = −cos θ), even along it from the terminator to the limb (sky-photometry.ts pointFluxLune: within
+// 3 % of Lambert's phase law at every phase) —, not its sub-observer point's radiance alone, on the night side past a phase of 90°
+// (a crescent Venus was black, 15 Dec 2026). bd the way to it; the night side's own light (cities, earthshine) left out.
+fn pointFlux(k: u32, c: vec3f, R: f32, bd: vec3f, g: f32, tEm: f32) -> vec3f {
+  // (the Sun's way from it: our star — the first of kind 0 among ours —; none: full phase)
+  var Ls = -bd;
+  for (var j = ourStart(); j < bodyCount(); j++) {
+    if (bodyKind(j) == 0u) { Ls = normalize(bodyCentre(j, tEm) - c); break; }
+  }
+  var e1 = Ls - dot(Ls, bd) * bd;
+  if (dot(e1, e1) < 1e-12) { e1 = cross(bd, select(vec3f(0.0, 0.0, 1.0), vec3f(1.0, 0.0, 0.0), abs(bd.z) > 0.9)); }
+  e1 = normalize(e1);
+  let e2 = cross(bd, e1);
+  let ca = dot(Ls, -bd);
+  var Fm = vec3f(0.0);
+  for (var i = 0u; i < 4u; i++) {
+    let th = (f32(i) + 0.5) * (PI / 4.0);
+    let y = -cos(th);
+    let h = sin(th);
+    let w = h * (1.0 + ca);
+    for (var s = 0u; s < 4u; s++) {
+      let x = -h * ca + (f32(s) + 0.5) * 0.25 * w;
+      let n = x * e1 + y * e2 - sqrt(max(1.0 - x * x - y * y, 0.0)) * bd;
+      Fm += shadeBody(k, c + R * n, c, g, bd, tEm) * (h * (PI / 4.0) * 0.25 * w);
+    }
+  }
+  return Fm * (R * R);
+}
 fn farPoints(side: u32, d: vec3f, org: vec4f, filt: SkyFilter, g: f32) -> vec3f {
   var col = vec3f(0.0);
   let k0 = select(0u, ourStart(), side == 2u);
@@ -1125,15 +1187,19 @@ fn farPoints(side: u32, d: vec3f, org: vec4f, filt: SkyFilter, g: f32) -> vec3f 
     let R = bodyRadius(k);
     // (ours: only when smaller than the pixel — larger, the rays meet it: ourSegment)
     if (ours && R * max(ringOuter(k), 1.0) >= 0.5 * beam() * (D + org.w)) { continue; }
+    // (ours on the raster's sky at its absolute scale: drawn at their own pixels with the catalogue's stars — shadeStars)
+    if (ours && rasterStarsOn() && skyPhysical() && !physicalPoints) { continue; }
     // (the filter lives in the tangent plane at d: a point behind the ray would land on its centre)
     if (dot(d, bd) <= 0.0) { continue; }
     let kern = skyKernel(filt, d - probeShift - bd);
     if (kern < 1e-4 * filt.norm) { continue; }
     // the side it shows (a planet's phase, at its sub-observer point), its flux there
+    // (its sub-observer point's radiance: a crescent past a phase of 90° black — pointFlux integrates the lit disc, in shadeStars
+    // only: here it put a third copy of shadeBody in main, discs and env, +3 k lines each, 15 Dec 2026)
     let F = shadeBody(k, c - R * bd, c, g, bd, org.w - D) * (PI * R * R / (D * D));
-    // (our universe: at its true flux, like the resolved bodies around it)
+    // (our universe: at its true flux, like the resolved bodies around it — at the sky's absolute scale, at the stars' point gain)
     if (physicalPoints || ours) {
-      col += F * kern;
+      col += F * kern * select(1.0, ourPointGain(R * max(ringOuter(k), 1.0) / (beam() * (D + org.w))), ours && !physicalPoints && skyPhysical());
       continue;
     }
     let Fs = F * P.bodyCfg2.x;
@@ -2713,8 +2779,23 @@ fn planetShade(k: u32, nrm: vec3f, pat: vec3f, ldir: vec3f, view: vec3f, tEm: f3
     f = 2.0 * cosi / max(cosi + mu, 1e-4);
     // (and its opposition surge — Hapke's shadow hiding, B₀ 1, width h 0.06 —: the dust brighter as the light comes from behind
     // the eye, the full Moon's glare, the halo round a walker's shadow; normalised to 1 at a quarter phase — PLAN-PLANETES-AAA P6)
-    let ta = tan(0.5 * acos(clamp(dot(ldir, view), -1.0, 1.0)));
-    f *= (1.0 + 1.0 / (1.0 + ta / 0.06)) / 1.0566;
+    // (at the sky's absolute scale: the Moon's measured phase curve instead — regolithPhase —, the albedo its geometric one)
+    if (skyPhysical()) {
+      f *= regolithPhase(dot(ldir, view));
+    } else {
+      let ta = tan(0.5 * acos(clamp(dot(ldir, view), -1.0, 1.0)));
+      f *= (1.0 + 1.0 / (1.0 + ta / 0.06)) / 1.0566;
+    }
+  }
+  // (the Moon's night lit by the Earth — earthshineAt —: Lommel–Seeliger's from the Earth's way, the eye's phase from it; the
+  // relief's slopes left out — the bodies' axes are the rays': bodyFixed)
+  var es = 0.0;
+  if (skyPhysical() && surf == 5u && k >= ourStart()) {
+    let ear = earthshineAt(k, ldir, tEm);
+    if (ear.w > 0.0) {
+      let ci = max(dot(nrm, ear.xyz), 0.0);
+      es = ear.w * 2.0 * ci / max(ci + mu, 1e-4) * regolithPhase(dot(ear.xyz, view));
+    }
   }
   // (a ringed planet's night and twilight: the rings' light — its own axes, pat's: the pole z)
   var shine = vec3f(0.0);
@@ -2722,7 +2803,7 @@ fn planetShade(k: u32, nrm: vec3f, pat: vec3f, ldir: vec3f, view: vec3f, tEm: f3
     let Lb = spunAxes(k) * ldir;
     shine = ringShine(k, pat, Lb) * (1.0 / PI) * (1.0 - 4.0 * cosi);
   }
-  return blackbody(Tl * g, P.disk.w) * Bl * b3.y * (((A.rgb + sky) * f + spec * cosi) * rs + A.rgb * shine);
+  return blackbody(Tl * g, P.disk.w) * Bl * b3.y * (((A.rgb + sky) * f + spec * cosi) * rs + A.rgb * (shine + es));
 }
 
 // Optically thin atmosphere above the photosphere (emission per unit length): the pink chromosphere
@@ -12444,6 +12525,8 @@ fn otherGround(k: u32, q: vec3f, rd: vec3f, Ls: vec3f, E: vec3f, fp: f32) -> vec
     f = pow(cosi, km) * pow(mu, km - 1.0);
   } else if (regolith(m)) {
     f = 2.0 * cosi / (cosi + mu);
+    // (at the sky's absolute scale: the measured phase curve — regolithPhase —, as the world's disc from afar)
+    if (skyPhysical()) { f *= regolithPhase(dot(Ls, -rd)); }
   }
   // (the rings' shadow: their plane the equator's; their shine on the night and the twilight — from the point, on its
   // ellipsoid: the normal's (x, y, z / ab²), x² + y² + ab² z² = 1)
@@ -14241,7 +14324,8 @@ fn earthNear(look: vec3f, rnd: f32, k: u32) -> EarthNear {
   // (the moonlit share's luminance taken off, not its colour: the aerial table keeps it as a grey luminance — a grey
   // off a blue sky left its blue, and veiled a moonlit night's stars; the same for a ray's own air, linear)
   let s = max(luminance(e.col) - luminance(e.Lm), 0.0) / max(luminance(lt.e) / PI, 1e-30);
-  let veil = clamp(log(1e-2 / max(s, 1e-12)) / log(100.0), 0.0, 1.0);
+  // (at the sky's absolute scale — skyPhysical —: none, the stars as faint against the sky as they are)
+  let veil = select(clamp(log(1e-2 / max(s, 1e-12)) / log(100.0), 0.0, 1.0), 1.0, skyPhysical());
   // (the airport's rotating beacon — A3 —: faint by day, a sweeping flash by night)
   var col = e.col;
   if (HAS_RWY && any(BEACON > vec3f(0.0))) {
@@ -19649,22 +19733,47 @@ fn shadeStars(@builtin(global_invocation_id) gid: vec3u, @builtin(num_workgroups
   if (!HAS_BODIES || P.near0.w < 0.5) { return; }
   let i = gid.x + gid.y * nw.x * 64u;
   let grid = max(catalogue[1], 1u);
-  if (i >= catalogue[4u + 6u * grid * grid]) { return; }
+  let n = catalogue[4u + 6u * grid * grid];
   let k = u32(P.near1.w);
   if (!isEarth(k) || !earthOn()) { return; }
-  setAir(k);
-  let b = 4u + 6u * grid * grid + 1u + 4u * i;
-  let sd = vec3f(bitcast<f32>(catalogue[b]), bitcast<f32>(catalogue[b + 1u]), bitcast<f32>(catalogue[b + 2u]));
-  // (on the camera's axes: right, up, forward)
-  let c = sd.x * starColumn(0u) + sd.y * starColumn(1u) + sd.z * starColumn(2u);
   let tanH = P.cam.w;
   let asp = P.camRight.w;
-  // (out of the field — the refraction's 0.03 rad at most round it —: not drawn)
-  if (c.z <= 0.0 || abs(c.x / c.z) > tanH * asp * 1.05 + 0.04 || abs(c.y / c.z) > tanH * 1.05 + 0.04) { return; }
-  let mt = unpack2x16float(catalogue[b + 3u]);
-  let F = blackbodyShifted(mt.y * 1000.0, 1.0) * (exp2(-1.3287712 * mt.x) * P.skyX.w * 0.5);
+  // the true look (the camera's world axes) and its flux there (radiance × sr, the sky's scale: catalogue × P.time.z)
+  var t = vec3f(0.0);
+  var F = vec3f(0.0);
+  if (i >= n) {
+    // (the threads past the catalogue's: our planets smaller than half a pixel at the sky's absolute scale — sky-photometry.ts,
+    // farPoints leaves them here —: each drawn at its own pixel like a star — through the block's one ray, at the stars' gain,
+    // Jupiter and Venus vanished from a twilight, 15 Dec 2026)
+    let j = ourStart() + (i - n);
+    if (!skyPhysical() || j >= bodyCount() || !isOurs(j) || j == k || bodyKind(j) == 0u) { return; }
+    if (!(HAS_WH && P.wh.x > 0.5 && P.wh2.x > 0.5)) { return; }
+    let cj = bodyCentre(j, 0.0);
+    let D = length(cj);
+    let R = bodyRadius(j);
+    let ratio = R * max(ringOuter(j), 1.0) / (beam() * D);
+    if (ratio >= 0.5) { return; }
+    let bd = cj / D;
+    F = pointFlux(j, cj, R, bd, 1.0, -D) * (1.0 / (D * D)) * ourPointGain(ratio);
+    // (the home frame back to the camera's: traceLook's repToHome undone — the camera in the throat region, our side)
+    let u = vec3f(bd.x, -bd.y, bd.z);
+    let wn = P.whN.xyz;
+    t = normalize(u - 2.0 * dot(u, wn) * wn);
+    let cf = vec3f(dot(t, P.camRight.xyz), dot(t, P.camUp.xyz), dot(t, P.camFwd.xyz));
+    if (cf.z <= 0.0 || abs(cf.x / cf.z) > tanH * asp * 1.05 + 0.04 || abs(cf.y / cf.z) > tanH * 1.05 + 0.04) { return; }
+  } else {
+    let b = 4u + 6u * grid * grid + 1u + 4u * i;
+    let sd = vec3f(bitcast<f32>(catalogue[b]), bitcast<f32>(catalogue[b + 1u]), bitcast<f32>(catalogue[b + 2u]));
+    // (on the camera's axes: right, up, forward)
+    let c = sd.x * starColumn(0u) + sd.y * starColumn(1u) + sd.z * starColumn(2u);
+    // (out of the field — the refraction's 0.03 rad at most round it —: not drawn)
+    if (c.z <= 0.0 || abs(c.x / c.z) > tanH * asp * 1.05 + 0.04 || abs(c.y / c.z) > tanH * 1.05 + 0.04) { return; }
+    let mt = unpack2x16float(catalogue[b + 3u]);
+    F = blackbodyShifted(mt.y * 1000.0, 1.0) * (exp2(-1.3287712 * mt.x) * P.skyX.w * 0.5 * P.time.z);
+    t = normalize(c.x * P.camRight.xyz + c.y * P.camUp.xyz + c.z * P.camFwd.xyz);
+  }
+  setAir(k);
   // (where it shows: the true look bent back by the refraction — the apparent a with airBend(a) = t, a few fixed-point steps)
-  let t = normalize(c.x * P.camRight.xyz + c.y * P.camUp.xyz + c.z * P.camFwd.xyz);
   var a = t;
   if (P.sky.x > 0.0) {
     for (var it = 0; it < 3; it++) { a = normalize(a + (t - airBend(a))); }
@@ -19689,7 +19798,7 @@ fn shadeStars(@builtin(global_invocation_id) gid: vec3u, @builtin(num_workgroups
   // (the pixel's solid angle there — the plain camera's —, the splat's spread)
   let om = pow(2.0 * tanH / P.res.y, 2.0) * f * f * f;
   let sg = clamp(sqrt(0.1225 + P.time.w * P.time.w / om), 0.5, 1.2);
-  let L = T * F * (P.time.z * P.camFwd.w / om);
+  let L = T * F * (P.camFwd.w / om);
   if (max(L.r, max(L.g, L.b)) < 0.5) { return; }
   var wt: array<f32, 9>;
   var ws = 0.0;
