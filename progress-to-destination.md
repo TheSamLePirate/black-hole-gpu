@@ -147,7 +147,28 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
-### 2026-12-15 02:20 UTC — VC1 : la carte des chargements complétée par lecture (documentation, §8, §19)
+### 2026-12-15 01:42 UTC — VC2 : l'inventaire des chargements par l'arbre syntaxique (outil et carte, §8, §19)
+
+- **Contribution** : la carte des chargements est maintenant tenue par un outil, dans les deux sens (§8 « anticiper les
+  compilations » ; base du graphe de VC3). Aucun fichier de `src/` modifié.
+- **Réalisé** : `scripts/load-inventory.ts` (arbre syntaxique de TypeScript, 0,95 s sur le M1 Max) : pipelines et modules de
+  shader, écritures de la clé des noyaux, anticipations, étapes de chargement, voile, workers, `fetch`, `import()` réels ;
+  `--json`, `--check` (la carte nomme chaque fichier, chaque bit de la clé, chaque étape ; chaque fichier et ligne cités par la
+  carte existent), `--write` (annexe B de la carte). `tests/load-inventory.test.ts`, 7 tests.
+- **Compté** : 407 sites dans 110 fichiers — 158 pipelines (37 synchrones dans un constructeur, 35 synchrones ailleurs,
+  86 asynchrones), 58 modules, 23 écritures de la clé, 5 anticipations, 29 étapes, 1 voile, 16 workers, 107 `fetch`,
+  10 `import()` réels. Le premier passage a refusé la carte sur 56 points : 51 fichiers non nommés (services de TARS, écrans
+  de l'A320, terminal du Linux embarqué, workers de calcul, surface régionale…), un bit et quatre étapes ; la carte les nomme
+  maintenant (D24–D31, P20, table des fichiers de §4).
+- **Preuve** : témoins positifs et négatifs dans le test (un site écrit est vu ; un `import()` de type, un commentaire, une
+  chaîne, `toString()` ne le sont pas ; une carte qui oublie un fichier, un bit ou une étape est refusée). `--check` passe ;
+  Biome et `tsc` passent ; `pipeline-inventory --check` passe (pipeline non touché).
+- **Limites** : ce n'est pas une preuve du comportement. « Hors d'un constructeur » est syntaxique, pas « après la première
+  image ». `--check` n'est branché ni dans `bun run check` ni dans le pre-push : ce sera VC3, avec le cliquet. Corrigé au
+  passage : les heures des deux entrées ci-dessous (écrites 02:20 et 01:35, en fait 01:33 et 01:25, heures de leurs commits).
+- **Suite** : VC3 (le graphe `src/load/graph/`).
+
+### 2026-12-15 01:33 UTC — VC1 : la carte des chargements complétée par lecture (documentation, §8, §19)
 
 - **Contribution** : savoir quelles transitions du jeu lancent un chargement ou un changement de shader sans rien anticiper
   (§8 « anticiper les compilations »). Lecture seule, `main` à `148181651`.
@@ -162,7 +183,7 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
   observée, aucun test ni mesure ; quelques points inférés, listés en §8 de la carte.
 - **Suite** : VC2 (inventaire par AST).
 
-### 2026-12-15 01:35 UTC — Carte des chargements et plan de vérification formelle des chargements (documentation, §8, §19, §20)
+### 2026-12-15 01:25 UTC — Carte des chargements et plan de vérification formelle des chargements (documentation, §8, §19, §20)
 
 - **Contribution** : préparer des compilations et des chargements prévus et prouvés (§8 « anticiper les compilations », §19
   expérience complète). Session de documentation : aucun fichier de `src/`, `tests/` ni `scripts/` modifié.

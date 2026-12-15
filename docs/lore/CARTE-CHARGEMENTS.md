@@ -1,7 +1,8 @@
 # Carte des chargements, compilations et changements de shader
 
 *Premier jet du 15 décembre 2026 (01:18 UTC), `main` à `1b713b229` ; **complétée par VC1 le même jour** (transitions de jeu,
-appareils, scènes, premiers usages). Lecture statique du code et de [GRAPHICS-PIPELINE.md](../GRAPHICS-PIPELINE.md) §5 et §7.
+appareils, scènes, premiers usages) **et tenue depuis VC2 par `bun scripts/load-inventory.ts --check`** (chaque fichier, bit de
+la clé et étape de chargement du code y est nommé ; annexe B générée). Lecture statique du code et de [GRAPHICS-PIPELINE.md](../GRAPHICS-PIPELINE.md) §5 et §7.
 Aucun code modifié, aucun test lancé, aucune mesure nouvelle.*
 
 **But** : savoir, pour chaque événement du jeu qui lance un chargement, une compilation ou un changement de shader, ce que le
@@ -53,7 +54,7 @@ Les cas 1 à 3 sont I, le cas 4 est V, le cas 5 est A.
 | Signal | Où | Ce qu'il dit |
 |---|---|---|
 | `compileReport()` | `renderer.ts:12286` | `complete`, `compiling`, `standIns` (« stand-in » ou « none » par noyau), `failed` |
-| `loading` (`LoadTracker`) | `src/loading.ts` | étapes en cours : `gpu`, `shaders`, `pipelines`, `ephemeris`, `sky`, `stars`, `maps`, `earth`, `scene-tracer` |
+| `loading` (`LoadTracker`) | `src/loading.ts` | étapes en cours : `gpu`, `shaders`, `pipelines`, `ephemeris`, `sky`, `stars`, `maps`, `earth`, `scene-tracer`, et les maillages demandés en jeu `ranger`, `endurance`, `iss`, `jwst` |
 | `gameEntry.busy`, `lastWait` | `src/ui/entry.ts` | voile levé ou non, ce qu'il a attendu et combien |
 | `earthTiles.pending`, `arrivals` | `src/system/earth-tiles.ts` | tuiles en attente, parcours d'une tuile (demandée → dessinée) |
 | `earthScenery.stats()` | `src/system/scenery.ts` | état du décor |
@@ -80,7 +81,7 @@ Chaque ligne est une condition qui change `featureKey` dans `src/renderer.ts`, d
 | K6 | Trou de ver | 32 | 6662 | réglage, scène | non |
 | K7 | Disque épais | 64 | 6663 | réglage, scène | non |
 | K8 | Des corps dans la scène | 128 | 4058 | scène, côté du trou de ver | non |
-| K9 | Genre du corps proche (`NEAR_KIND`) | 3 bits | 4063 | voyage, téléportation, approche | **oui** au départ d'un voyage (`prewarmNear`, `renderer.ts:7587`) ; non pour une téléportation |
+| K9 | Genre du corps proche (`NEAR_KIND`) | 3 bits à `NEAR_KIND_SHIFT` | 4063 | voyage, téléportation, approche | **oui** au départ d'un voyage (`prewarmNear`, `renderer.ts:7587`) ; non pour une téléportation |
 | K10 | Pistes proches, sol non raster | 256 | 4495 | approche d'un aérodrome en vue tracée | non |
 | K11 | Métrique de Kerr nécessaire | 512 | 3996 | éloignement de la Terre, côté Gargantua | non |
 | K12 | Météo, orage ou poussière près de la caméra | 1024 | 4978, 5852 | météo réelle ou choisie, Mars | figé par le profil Terre-raster |
@@ -107,8 +108,11 @@ cache du navigateur et du pilote : rapide sur Mac, sans effet sur les gros noyau
 
 ## 4. Pipelines hors traceur
 
-Comptage `grep` du 15 décembre : ≈ 70 sites de création **synchrone** dans 26 fichiers, ≈ 85 **asynchrones** dans 19 fichiers.
-L'inventaire exact est celui de `bun scripts/pipeline-inventory.ts` (annexe A de GRAPHICS-PIPELINE).
+Compté par l'arbre syntaxique (`bun scripts/load-inventory.ts`, VC2, 15 décembre) : **158 sites de création de pipeline** dans
+42 fichiers — 72 **synchrones** (37 dans un constructeur, 35 ailleurs) et 86 **asynchrones**. « Hors d'un constructeur » est
+une lecture de la syntaxe : une fonction appelée au démarrage (le bruit 3D, la FFT de la mer) y compte aussi ; seule
+l'observation dira lesquels tombent après la première image. Le détail des sites est en annexe B, et dans l'annexe A de
+GRAPHICS-PIPELINE (`bun scripts/pipeline-inventory.ts`).
 
 | Id | Quand | Quoi | Sync ? | Classe déclarée | Mesuré ? |
 |---|---|---|---|---|---|
@@ -131,6 +135,29 @@ L'inventaire exact est celui de `bun scripts/pipeline-inventory.ts` (annexe A de
 | P17 | Console Crew : page séparée (`crew/index.html`, son propre build), hors de la page du jeu | — | sync | hors parcours du jeu | non |
 | P18 | Studio : accumulation au premier rendu (`renderer.ts:15148`, `accumulate.ts:82`) ; sonde de netteté | outils | sync | B (le Studio tient le vol, T26) | non |
 | P19 | Feux du trafic, au premier avion éclairé (`renderer.ts:9596`) | ×1 | sync | V (à-coup possible) | non |
+| P20 | Camp d'Edmunds ×3 | async | à l'arrivée | I (supposé) | non |
+
+**Fichiers de chaque ligne** (chaque fichier qui crée un pipeline ou un module de shader) :
+
+| Ligne | Fichiers |
+|---|---|
+| P1 | `ship.ts`, `character-renderer.ts`, `sea/fft-gpu.ts`, `station.ts`, `endurance.ts`, `sky.ts`, `chartoverlay.ts`, `noise3d.ts`, `mipgen.ts` |
+| P2, P3 | `renderer.ts`, `system/gtao.ts`, `system/warp-grid.ts` |
+| P4 | `system/terrain-cache.ts`, `system/terrain-raster.ts`, `system/earth-horizons.ts`, `system/earth-shore.ts`, `system/earth-tiles.ts` (mips d'imagerie) |
+| P5 | `system/scenery-raster.ts`, `vegetation/tree-near.ts`, `vegetation/tree-impostors.ts` |
+| P6 | `system/body-raster.ts`, `system/horizon-maps.ts` |
+| P7 | `system/giant-tile.ts` |
+| P8 | `system/earth-maps.ts`, `system/hd-maps.ts`, `system/day-clouds.ts`, `system/bc-encode.ts` |
+| P9 | `ui/map3d/gpu.ts` |
+| P10 | `jwst.ts` |
+| P11 | `ship.ts` (`cutPipesFor`) |
+| P12 | `gis/drape-pass.ts`, `gis/lines-pass.ts` |
+| P14 | `system/thermal-view.ts` |
+| P15 | `telescope/deep-sky-pass.ts` |
+| P16, P20 | `edmunds-forest.ts`, `edmunds-clouds.ts`, `edmunds-props.ts`, `camp.ts` |
+| P17 | `crew/sys3d/gpu.ts`, `crew/draw/earth.ts` |
+| P18 | `studio/accumulate.ts`, `frame-probes.ts` |
+| P19 | `traffic/light-renderer.ts` |
 
 ---
 
@@ -157,10 +184,21 @@ des fichiers ; **les colonnes « déclencheur » et « classe » sont des hypoth
 | D14 | Personnage | `character-renderer.ts:740` → `character-model.ts:196` | sortie à pied, EVA, marcheurs d'un salon | V (non dessiné avant son maillage, inféré) |
 | D15 | Arbres proches | `vegetation/tree-asset-load.ts` | dès le voile d'entrée | I |
 | D16 | Objets et couches SIG | `gis/*.ts`, worker `gis-model-worker.js` | projet SIG | V |
-| D17 | Télescope (images HiPS, services) | `telescope/deep-sky-loader.ts:287` | `toggleTelescope` | V (images qui arrivent), jeu non tenu |
+| D17 | Télescope (images HiPS, services) | `telescope/deep-sky-loader.ts:287`, `telescope/astro-services.ts`, `telescope/controller.ts` | `toggleTelescope` | V (images qui arrivent), jeu non tenu |
 | D18 | Linux embarqué (`unkernel/web`, `unkernel.wasm`, `alpine.erofs`, `obc-rs`) | `obc/runtime.ts:480`, `:513–571` | premier `boot()` : écran du cockpit, page A320, Crew, bouton de la console | V (terminal en démarrage), jeu non tenu |
 | D19 | Sons et voix | `audio/engine.ts:313` (premier geste), `:919` (worklet), `audio/samples.ts:128` (par son) ; voix de TARS par ligne (`main.ts:1981`) | premier geste, puis à la demande | I |
 | D23 | Réseau des salons | `net/load.ts:13` (`net.js`, fichier à part) | ouverture du panneau réseau, `#join=` | I |
+| D24 | Services de TARS (modèle, écoute) | `ai/openrouter.ts`, `ai/deepgram.ts` | une question à TARS, le push-to-talk | I pour le jeu (TARS répond plus tard) |
+| D25 | Écrans de l'A320 (dessins SVG) | `a320/du/display.ts`, `a320/du/dcdu.ts`, `a320/du/ecam-common.ts` | premier affichage de chaque écran | V (écran vide puis dessiné, supposé) |
+| D26 | Terminal du Linux embarqué (xterm, catalogue de scripts, commandes de l'hôte) | `ui/obc-console.ts:970` (trois `import()`), `obc/scripts-catalog.ts`, `obc/host-commands.ts` | ouverture de la console | V |
+| D27 | Workers de calcul : spécialisation des shaders, mirages et réfraction, planificateur de vol, travaux CPU | `renderer.ts:7630`, `renderer.ts:5572`, `system/plan-client.ts`, `system/cpu-client.ts` | à la demande | I |
+| D28 | Surface régionale (Sentinel-2, WorldCover) | `system/earth-surface.ts`, `system/earth-surface-worker.ts` | arrivée dans la zone (K14) | V |
+| D29 | Fichiers de hauteurs, transcodage KTX2, arbres | `system/heights-file.ts`, `system/ktx-worker.ts`, `vegetation/tree-asset-worker.ts` | avec D4, D13, D15 | comme eux |
+| D30 | Intro (peinture en worker), noms des aéroports du titre, mise en cache hors ligne | `intro/intro.ts`, `ui/title/plane.ts`, `pwa.ts` | démarrage, titre | I |
+| D31 | Outils : captures et vidéos de l'automatisation | `automation.ts` | tests et captures seulement | hors parcours joueur |
+
+Compté par l'arbre syntaxique : 107 appels de `fetch`, 16 créations de worker, 29 étapes de chargement annoncées, et
+**10 `import()` réels** (`net.js`, `unkernel/web` six fois, xterm et deux de ses modules).
 | D20 | Zone d'arrivée d'une rentrée | `system/arrival-prefetch.ts` | désorbitation planifiée | I |
 | D21 | Zones hors ligne | `pwa-zones.ts` | demande du joueur | hors parcours |
 | D22 | Adresses | `game/geocode.ts` | saisie | I |
@@ -284,7 +322,289 @@ Reste, et ne se saura que par l'observation (VC5–VC7) ou une lecture ciblée :
 4. Ce que voit le joueur pendant T13 quand la clé de l'autre côté n'est pas prête ; si `prewarmNear` vaut pour un but de l'autre
    univers.
 5. Les bits des corps (K8, K9, K11) de chaque scène (§6.3 ne classe que K1–K7, à ± 2 près).
-6. Si le serveur de développement découpe les `import()` autrement que le build.
+6. Si le serveur de développement découpe les `import()` autrement que le build ; si xterm (trois `import()` de
+   `ui/obc-console.ts`) est un fichier à part.
 7. Les déclencheurs un par un de D9–D11 (météo, espace, trafic) : supposés liés au lieu et à la date, non relus.
 8. Les points marqués « inféré » : le point de reprise (T9), le personnage non dessiné avant son maillage (D14), l'à-coup du
    télescope (P15), l'appareil hors de la clé des noyaux.
+
+---
+
+## Annexe B — inventaire généré
+
+<!-- load-inventory:begin (bun scripts/load-inventory.ts --write) -->
+
+_Généré le 2026-12-15T01:38:10Z sur `a4a718dce` (arbre de travail) par `bun scripts/load-inventory.ts --write`. Ne pas éditer à la main._
+
+**407 sites** dans 110 fichiers : 158 créations de pipeline (72 synchrones, dont 35 hors d'un constructeur ; 86 asynchrones), 58 modules de shader, 23 écritures de la clé des noyaux, 5 anticipations, 29 étapes de chargement, 1 voile(s), 16 workers, 107 téléchargements, 10 `import()` réels.
+
+#### B.1 Clé des noyaux (23)
+
+| site | dans | quoi |
+|---|---|---|
+| `src/renderer.ts:3806` | `Renderer.writeParams` | featureKey = this.featuresOf(s) \| ((this.costViewMode & 15) << 16) \| … |
+| `src/renderer.ts:3996` | `Renderer.writeParams` | featureKey \|= 512 |
+| `src/renderer.ts:4058` | `Renderer.writeParams` | featureKey \|= 128 |
+| `src/renderer.ts:4063` | `Renderer.writeParams` | featureKey \|= (nb ? nearKindOf(nb) : 4) << NEAR_KIND_SHIFT |
+| `src/renderer.ts:4495` | `Renderer.writeParams` | featureKey \|= 256 |
+| `src/renderer.ts:4533` | `Renderer.writeParams` | featureKey \|= 2048 |
+| `src/renderer.ts:4873` | `Renderer.writeParams` | featureKey \|= 16384 |
+| `src/renderer.ts:4961` | `Renderer.writeParams` | featureKey \|= FEATURE_TERRAIN_CACHE |
+| `src/renderer.ts:4962` | `Renderer.writeParams` | featureKey \|= FEATURE_TERRAIN_RASTER |
+| `src/renderer.ts:4964` | `Renderer.writeParams` | featureKey \|= FEATURE_RASTER_PRIMARY |
+| `src/renderer.ts:4978` | `Renderer.writeParams` | featureKey \|= 1024 |
+| `src/renderer.ts:4991` | `Renderer.writeParams` | featureKey \|= 4096 |
+| `src/renderer.ts:4994` | `Renderer.writeParams` | featureKey \|= 8192 |
+| `src/renderer.ts:5852` | `Renderer.weatherParams` | featureKey \|= 1024 |
+| `src/renderer.ts:6657` | `Renderer.featuresOf` | featuresOf: BANDS[s.band] ? 1 |
+| `src/renderer.ts:6658` | `Renderer.featuresOf` | featuresOf: s.polarization && !s.wormhole ? 2 |
+| `src/renderer.ts:6659` | `Renderer.featuresOf` | featuresOf: s.jet ? 4 |
+| `src/renderer.ts:6660` | `Renderer.featuresOf` | featuresOf: s.hotSpot ? 8 |
+| `src/renderer.ts:6661` | `Renderer.featuresOf` | featuresOf: s.hotFlow ? 16 |
+| `src/renderer.ts:6662` | `Renderer.featuresOf` | featuresOf: s.wormhole ? 32 |
+| `src/renderer.ts:6663` | `Renderer.featuresOf` | featuresOf: s.diskThickness > 0 ? 64 |
+| `src/renderer.ts:8524` | `Renderer.costView` | costViewMode = v |
+| `src/renderer.ts:8578` | `Renderer.tune` | tuneKey = k |
+
+#### B.2 Anticipations (5)
+
+| site | dans | quoi |
+|---|---|---|
+| `src/main.ts:2598` | `travelTo` | prewarmNear() |
+| `src/main.ts:12383` | `loop` | renderer.departure = … |
+| `src/main.ts:13204` | `main` | prewarmEarthFlight() |
+| `src/main.ts:13209` | `main` | prewarmStop() |
+| `src/renderer.ts:4987` | `Renderer.writeParams` | this.aheadKey = … |
+
+#### B.3 Voile d'entrée (1)
+
+| site | dans | quoi |
+|---|---|---|
+| `src/main.ts:617` | `entry` | gameEntry.play() |
+
+#### B.4 Étapes de chargement annoncées (29)
+
+| site | dans | quoi |
+|---|---|---|
+| `src/main.ts:655` | `ephemerisFetch` | fetch ephemeris |
+| `src/main.ts:662` | `main` | stage ephemeris |
+| `src/main.ts:663` | `main` | track ephemeris |
+| `src/main.ts:664` | `main` | stage sky |
+| `src/main.ts:665` | `main` | stage stars |
+| `src/main.ts:669` | `main` | fetch (id) |
+| `src/main.ts:11131` | `compile` | stage scene-tracer |
+| `src/renderer.ts:634` | `skyAsset` | fetch (id) |
+| `src/renderer.ts:634` | `skyAsset` | fetch (id) |
+| `src/renderer.ts:2157` | `Renderer.loadSky` | track sky |
+| `src/renderer.ts:2164` | `Renderer.loadSky` | track stars |
+| `src/renderer.ts:2192` | `Renderer.requestPlanetMaps` | stage maps |
+| `src/renderer.ts:2193` | `Renderer.requestPlanetMaps` | track maps |
+| `src/renderer.ts:2197` | `Renderer.requestPlanetMaps` | fetch maps |
+| `src/renderer.ts:2214` | `Renderer.requestEarthMaps` | stage earth |
+| `src/renderer.ts:2217` | `Renderer.requestEarthMaps` | fetch earth |
+| `src/renderer.ts:2238` | `Renderer.requestEarthMaps` | track earth |
+| `src/renderer.ts:2615` | `Renderer.createGraphics` | stage gpu |
+| `src/renderer.ts:2616` | `Renderer.createGraphics` | stage shaders |
+| `src/renderer.ts:2791` | `Renderer.createGraphics` | stage pipelines |
+| `src/renderer.ts:6463` | `Renderer.dispatchEnv` | track ranger |
+| `src/renderer.ts:6467` | `Renderer.dispatchEnv` | fetch ranger |
+| `src/renderer.ts:9576` | `Renderer.encodePost` | track endurance |
+| `src/renderer.ts:9580` | `Renderer.encodePost` | fetch endurance |
+| `src/renderer.ts:10335` | `Renderer.encodeStation` | track iss |
+| `src/renderer.ts:10339` | `Renderer.encodeStation` | fetch iss |
+| `src/renderer.ts:10487` | `Renderer.encodeJwst` | track jwst |
+| `src/renderer.ts:10491` | `Renderer.encodeJwst` | fetch jwst |
+| `src/renderer.ts:14579` | `Renderer.noteSceneTracer` | stage scene-tracer |
+
+#### B.5 Pipelines synchrones hors d'un constructeur (35)
+
+| site | dans | quoi |
+|---|---|---|
+| `src/character-renderer.ts:349` | `CharacterRenderer.grassPipe` | createRenderPipeline |
+| `src/character-renderer.ts:420` | `CharacterRenderer.compute` | createComputePipeline |
+| `src/chartoverlay.ts:122` | `ChartOverlay.encodeVolume` | createRenderPipeline |
+| `src/chartoverlay.ts:146` | `ChartOverlay.encodeVolume` | createRenderPipeline |
+| `src/chartoverlay.ts:187` | `ChartOverlay.composite` | createRenderPipeline |
+| `src/gis/drape-pass.ts:99` | `GisDrapePass.pipe` | gis drape |
+| `src/gis/lines-pass.ts:73` | `GisLinesPass.pipe` | createRenderPipeline |
+| `src/mipgen.ts:31` | `MipGen.pipe` | createRenderPipeline |
+| `src/noise3d.ts:342` | `bakeNoise3d` | createRenderPipeline |
+| `src/noise3d.ts:367` | `bakeNoise3d` | weather formations |
+| `src/noise3d.ts:376` | `bakeNoise3d` | giant cloud formations |
+| `src/renderer.ts:8166` | `Renderer.encodeWaterTiles` | earth water: tiles |
+| `src/renderer.ts:9236` | `Renderer.carryHistory` | createComputePipeline |
+| `src/sea/fft-gpu.ts:131` | `SeaFft.pipe` | createComputePipeline |
+| `src/ship.ts:974` | `ShipRenderer.cp` | createComputePipeline |
+| `src/ship.ts:994` | `ShipRenderer.glassPipe` | createRenderPipeline |
+| `src/ship.ts:1069` | `ShipRenderer.plume` | createRenderPipeline |
+| `src/system/bc-encode.ts:186` | `pipeline` | createComputePipeline |
+| `src/system/day-clouds.ts:164` | `pipe` | createRenderPipeline |
+| `src/system/earth-maps.ts:254` | `Packer.pipe` | createRenderPipeline |
+| `src/system/earth-tiles.ts:1525` | `EarthTiles.bc7Study` | createComputePipeline |
+| `src/system/earth-tiles.ts:1526` | `EarthTiles.bc7Study` | createComputePipeline |
+| `src/system/earth-tiles.ts:3777` | `EarthTiles.flushMips` | imagery mips |
+| `src/system/giant-tile.ts:244` | `bakeGiantTile` | createComputePipeline |
+| `src/system/hd-maps.ts:300` | `pipe` | createRenderPipeline |
+| `src/system/horizon-maps.ts:628` | `HorizonMaps.pipelines` | horizon bake |
+| `src/system/horizon-maps.ts:629` | `HorizonMaps.pipelines` | horizon mips |
+| `src/telescope/deep-sky-pass.ts:478` | `DeepSkyPass.ensurePipeline` | createRenderPipeline |
+| `src/traffic/light-renderer.ts:29` | `TrafficLightRenderer.encode` | traffic lamps |
+| `src/ui/map3d/gpu.ts:166` | `MapGpu.build` | map: bodies |
+| `src/ui/map3d/gpu.ts:174` | `MapGpu.build` | map: the bodies |
+| `src/ui/map3d/gpu.ts:182` | `MapGpu.build` | map: stars |
+| `src/ui/map3d/gpu.ts:190` | `MapGpu.build` | map: lines |
+| `src/ui/map3d/gpu.ts:198` | `MapGpu.build` | map: planisphere |
+| `src/ui/map3d/gpu.ts:206` | `MapGpu.build` | map: marks |
+
+#### B.6 Workers (16)
+
+| site | dans | quoi |
+|---|---|---|
+| `src/gis/model-work.ts:117` | `ask` | new URL(url, location.href) |
+| `src/intro/intro.ts:140` | `Intro.startPainter` | new URL("intro-worker.js", location.href) |
+| `src/renderer.ts:5572` | `Renderer.updateLift` | new URL("mirage-worker.js", location.href) |
+| `src/renderer.ts:5602` | `Renderer.updatePlanetRefraction` | new URL("mirage-worker.js", location.href) |
+| `src/renderer.ts:5662` | `Renderer.updateMirage` | new URL("mirage-worker.js", location.href) |
+| `src/renderer.ts:7630` | `Renderer.specialiseCode` | new URL("wgsl-specialise-worker.js", location.href) |
+| `src/system/cell-workers.ts:33` | `CellWorkers.constructor` | new URL(url, location.href) |
+| `src/system/cog.ts:624` | `getCogWorker` | new URL("lux-cog-worker.js", location.href) |
+| `src/system/cpu-client.ts:17` | `the` | new URL("cpu-worker.js", location.href) |
+| `src/system/earth-surface.ts:85` | `cover` | new URL("earth-surface-worker.js", location.href) |
+| `src/system/earth-tiles.ts:546` | `decodeWorker` | new URL("tile-decode-worker.js", location.href) |
+| `src/system/ktx2.ts:25` | `getWorker` | new URL("ktx-worker.js", location.href) |
+| `src/system/plan-client.ts:73` | `getWorker` | new URL("plan-worker.js", location.href) |
+| `src/system/scenery.ts:191` | `EarthScenery.constructor` | new URL("scenery-worker.js", location.href) |
+| `src/system/terrain-raster.ts:1089` | `TerrainRaster.prepare` | new URL("terrain-mesh-worker.js", location.href) |
+| `src/vegetation/tree-asset-load.ts:52` | `inWorker` | new URL("tree-asset-worker.js", location.href) |
+
+#### B.7 `import()` réels (10)
+
+| site | dans | quoi |
+|---|---|---|
+| `src/net/load.ts:16` | `loadNet` | url |
+| `src/obc/runtime.ts:513` | `ObcRuntime.doBoot` | "unkernel/web" |
+| `src/obc/runtime.ts:744` | `ObcRuntime.resetDataDisk` | "unkernel/web" |
+| `src/obc/runtime.ts:1157` | `ObcRuntime.diskInfo` | "unkernel/web" |
+| `src/obc/runtime.ts:1212` | `ObcRuntime.exportVmSnapshot` | "unkernel/web" |
+| `src/obc/runtime.ts:1229` | `ObcRuntime.importVmSnapshot` | "unkernel/web" |
+| `src/obc/runtime.ts:1346` | `ObcRuntime.getProfile` | "unkernel/web" |
+| `src/ui/obc-console.ts:970` | `ObcConsoleOverlay.loadXtermModules` | "@xterm/xterm" |
+| `src/ui/obc-console.ts:971` | `ObcConsoleOverlay.loadXtermModules` | "@xterm/addon-fit" |
+| `src/ui/obc-console.ts:972` | `ObcConsoleOverlay.loadXtermModules` | "@xterm/addon-image" |
+
+#### B.8 Par fichier
+
+| fichier | pipeline | module | key | prewarm | stage | veil | worker | fetch | import |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `src/a320/du/dcdu.ts` |  |  |  |  |  |  |  | 1 |  |
+| `src/a320/du/display.ts` |  |  |  |  |  |  |  | 1 |  |
+| `src/a320/du/ecam-common.ts` |  |  |  |  |  |  |  | 1 |  |
+| `src/ai/deepgram.ts` |  |  |  |  |  |  |  | 1 |  |
+| `src/ai/openrouter.ts` |  |  |  |  |  |  |  | 1 |  |
+| `src/audio/samples.ts` |  |  |  |  |  |  |  | 1 |  |
+| `src/automation.ts` |  |  |  |  |  |  |  | 3 |  |
+| `src/camp.ts` | 3 | 1 |  |  |  |  |  |  |  |
+| `src/character-model.ts` |  |  |  |  |  |  |  | 1 |  |
+| `src/character-renderer.ts` | 9 | 1 |  |  |  |  |  |  |  |
+| `src/chartoverlay.ts` | 4 | 1 |  |  |  |  |  |  |  |
+| `src/controller/carriers.ts` |  |  |  |  |  |  |  | 1 |  |
+| `src/crew/draw/earth.ts` | 1 | 1 |  |  |  |  |  | 1 |  |
+| `src/crew/sys3d/gpu.ts` | 2 | 1 |  |  |  |  |  |  |  |
+| `src/edmunds-clouds.ts` | 2 | 1 |  |  |  |  |  |  |  |
+| `src/edmunds-forest.ts` | 5 | 1 |  |  |  |  |  |  |  |
+| `src/edmunds-props.ts` | 2 | 1 |  |  |  |  |  |  |  |
+| `src/endurance.ts` | 2 | 1 |  |  |  |  |  |  |  |
+| `src/frame-probes.ts` | 1 | 1 |  |  |  |  |  |  |  |
+| `src/game/airportfetch.ts` |  |  |  |  |  |  |  | 3 |  |
+| `src/game/geocode.ts` |  |  |  |  |  |  |  | 2 |  |
+| `src/game/seasim.ts` |  |  |  |  |  |  |  | 1 |  |
+| `src/gis/drape-pass.ts` | 1 | 1 |  |  |  |  |  |  |  |
+| `src/gis/images.ts` |  |  |  |  |  |  |  | 1 |  |
+| `src/gis/lines-pass.ts` | 1 | 1 |  |  |  |  |  |  |  |
+| `src/gis/model-work.ts` |  |  |  |  |  |  | 1 |  |  |
+| `src/gis/net.ts` |  |  |  |  |  |  |  | 1 |  |
+| `src/gis/samples.ts` |  |  |  |  |  |  |  | 1 |  |
+| `src/gis/service.ts` |  |  |  |  |  |  |  | 2 |  |
+| `src/intro/intro.ts` |  |  |  |  |  |  | 1 |  |  |
+| `src/jwst.ts` | 3 | 1 |  |  |  |  |  |  |  |
+| `src/loading.ts` |  |  |  |  |  |  |  | 1 |  |
+| `src/main.ts` |  |  |  | 4 | 7 | 1 |  | 2 |  |
+| `src/metar.ts` |  |  |  |  |  |  |  | 1 |  |
+| `src/mipgen.ts` | 2 | 1 |  |  |  |  |  |  |  |
+| `src/net/load.ts` |  |  |  |  |  |  |  |  | 1 |
+| `src/noise3d.ts` | 3 | 3 |  |  |  |  |  | 1 |  |
+| `src/obc/host-commands.ts` |  |  |  |  |  |  |  | 1 |  |
+| `src/obc/runtime.ts` |  |  |  |  |  |  |  | 2 | 6 |
+| `src/obc/scripts-catalog.ts` |  |  |  |  |  |  |  | 1 |  |
+| `src/openmeteo.ts` |  |  |  |  |  |  |  | 1 |  |
+| `src/pwa.ts` |  |  |  |  |  |  |  | 1 |  |
+| `src/renderer.ts` | 13 | 8 | 23 | 1 | 22 |  | 4 | 4 |  |
+| `src/sea/fft-gpu.ts` | 1 | 1 |  |  |  |  |  |  |  |
+| `src/sea/marine.ts` |  |  |  |  |  |  |  | 1 |  |
+| `src/ship.ts` | 25 | 1 |  |  |  |  |  |  |  |
+| `src/sky.ts` | 2 | 1 |  |  |  |  |  |  |  |
+| `src/station.ts` | 3 | 1 |  |  |  |  |  |  |  |
+| `src/studio/accumulate.ts` | 2 | 1 |  |  |  |  |  |  |  |
+| `src/system/aerosols.ts` |  |  |  |  |  |  |  | 1 |  |
+| `src/system/arrival-prefetch.ts` |  |  |  |  |  |  |  | 1 |  |
+| `src/system/bc-encode.ts` | 1 | 1 |  |  |  |  |  |  |  |
+| `src/system/bdtopo.ts` |  |  |  |  |  |  |  | 1 |  |
+| `src/system/body-raster.ts` | 4 | 1 |  |  |  |  |  |  |  |
+| `src/system/cell-overture.ts` |  |  |  |  |  |  |  | 2 |  |
+| `src/system/cell-worker.ts` |  |  |  |  |  |  |  | 5 |  |
+| `src/system/cell-workers.ts` |  |  |  |  |  |  | 1 |  |  |
+| `src/system/cog.ts` |  |  |  |  |  |  | 1 | 1 |  |
+| `src/system/cpu-client.ts` |  |  |  |  |  |  | 1 |  |  |
+| `src/system/day-clouds.ts` | 1 | 1 |  |  |  |  |  |  |  |
+| `src/system/de440.ts` |  |  |  |  |  |  |  | 1 |  |
+| `src/system/earth-horizons.ts` | 1 | 1 |  |  |  |  |  |  |  |
+| `src/system/earth-maps.ts` | 1 | 1 |  |  |  |  |  | 2 |  |
+| `src/system/earth-shore.ts` | 2 | 2 |  |  |  |  |  |  |  |
+| `src/system/earth-surface-worker.ts` |  |  |  |  |  |  |  | 1 |  |
+| `src/system/earth-surface.ts` |  |  |  |  |  |  | 1 |  |  |
+| `src/system/earth-tiles.ts` | 3 | 3 |  |  |  |  | 1 | 9 |  |
+| `src/system/giant-tile.ts` | 1 | 1 |  |  |  |  |  |  |  |
+| `src/system/gtao.ts` | 1 | 1 |  |  |  |  |  |  |  |
+| `src/system/hd-maps.ts` | 1 | 1 |  |  |  |  |  | 1 |  |
+| `src/system/heights-file.ts` |  |  |  |  |  |  |  | 1 |  |
+| `src/system/horizon-maps.ts` | 2 | 1 |  |  |  |  |  |  |  |
+| `src/system/iss.ts` |  |  |  |  |  |  |  | 1 |  |
+| `src/system/ktx-worker.ts` |  |  |  |  |  |  |  | 1 |  |
+| `src/system/ktx2.ts` |  |  |  |  |  |  | 1 |  |  |
+| `src/system/lux-manifest.ts` |  |  |  |  |  |  |  | 3 |  |
+| `src/system/moon-tiles.ts` |  |  |  |  |  |  |  | 3 |  |
+| `src/system/national.ts` |  |  |  |  |  |  |  | 1 |  |
+| `src/system/plan-client.ts` |  |  |  |  |  |  | 1 |  |  |
+| `src/system/planet-maps.ts` |  |  |  |  |  |  |  | 1 |  |
+| `src/system/pmtiles.ts` |  |  |  |  |  |  |  | 1 |  |
+| `src/system/ring-profile.ts` |  |  |  |  |  |  |  | 1 |  |
+| `src/system/scenery-raster.ts` | 26 | 1 |  |  |  |  |  |  |  |
+| `src/system/scenery-worker.ts` |  |  |  |  |  |  |  | 6 |  |
+| `src/system/scenery.ts` |  |  |  |  |  |  | 1 | 1 |  |
+| `src/system/solar-wind.ts` |  |  |  |  |  |  |  | 1 |  |
+| `src/system/space-weather.ts` |  |  |  |  |  |  |  | 1 |  |
+| `src/system/terrain-cache.ts` | 2 | 2 |  |  |  |  |  |  |  |
+| `src/system/terrain-raster.ts` | 6 | 1 |  |  |  |  | 1 |  |  |
+| `src/system/thermal-view.ts` | 4 | 4 |  |  |  |  |  |  |  |
+| `src/system/warp-grid.ts` | 1 | 1 |  |  |  |  |  |  |  |
+| `src/system/water-kd.ts` |  |  |  |  |  |  |  | 1 |  |
+| `src/system/weather-grid.ts` |  |  |  |  |  |  |  | 1 |  |
+| `src/telescope/astro-services.ts` |  |  |  |  |  |  |  | 3 |  |
+| `src/telescope/controller.ts` |  |  |  |  |  |  |  | 2 |  |
+| `src/telescope/deep-sky-loader.ts` |  |  |  |  |  |  |  | 2 |  |
+| `src/telescope/deep-sky-pass.ts` | 1 | 1 |  |  |  |  |  |  |  |
+| `src/traffic/feed.ts` |  |  |  |  |  |  |  | 1 |  |
+| `src/traffic/light-renderer.ts` | 1 | 1 |  |  |  |  |  |  |  |
+| `src/ui/map3d/gpu.ts` | 6 | 1 |  |  |  |  |  | 1 |  |
+| `src/ui/obc-console.ts` |  |  |  |  |  |  |  |  | 3 |
+| `src/ui/title/plane.ts` |  |  |  |  |  |  |  | 1 |  |
+| `src/vegetation/tree-asset-load.ts` |  |  |  |  |  |  | 1 | 1 |  |
+| `src/vegetation/tree-asset-worker.ts` |  |  |  |  |  |  |  | 1 |  |
+| `src/vegetation/tree-impostors.ts` | 3 | 2 |  |  |  |  |  |  |  |
+| `src/vegetation/tree-near.ts` | 3 |  |  |  |  |  |  |  |  |
+| `src/world/approaches.ts` |  |  |  |  |  |  |  | 2 |  |
+| `src/world/navdb.ts` |  |  |  |  |  |  |  | 1 |  |
+| `src/world/runways.ts` |  |  |  |  |  |  |  | 3 |  |
+| `src/world/terminals.ts` |  |  |  |  |  |  |  | 1 |  |
+
+<!-- load-inventory:end -->

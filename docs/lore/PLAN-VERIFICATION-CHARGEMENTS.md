@@ -1,7 +1,8 @@
 # Plan — la vérification formelle des chargements
 
-**État (15 décembre 2026) : VC0 et VC1 faits (documentation), rien d'implémenté. Mode de travail : normal (aucune mention
-contraire de Sam).** VC0 : les décisions ci-dessous. VC1 : la carte complétée par lecture (§7 ci-dessous). Prochain lot : VC2. La carte de départ est [CARTE-CHARGEMENTS](CARTE-CHARGEMENTS.md).
+**État (15 décembre 2026) : VC0, VC1 et VC2 faits ; rien dans `src/`. Mode de travail : normal (aucune mention contraire de
+Sam).** VC0 : les décisions ci-dessous. VC1 : la carte complétée par lecture. VC2 : l'inventaire par l'arbre syntaxique
+(`scripts/load-inventory.ts`). Détail en §7. Prochain lot : VC3. La carte de départ est [CARTE-CHARGEMENTS](CARTE-CHARGEMENTS.md).
 
 Ce plan remplace la phase A et l'architecture `UniverseTelemetry` du [méta-plan Lore](META-PLAN-LORE-PARFAIT.md) : on ne décore
 pas une attente qu'on ne sait ni nommer ni mesurer. Les « triches » narratives viennent après, sur la carte prouvée.
@@ -116,6 +117,20 @@ Lecture seule, `main` à `148181651`. Résultat dans [CARTE-CHARGEMENTS](CARTE-C
   le Linux embarqué et `net.js`).
 - **Non fait** : aucune observation ; les classes restent déclarées. Ce qui reste incertain est en §8 de la carte. « Plus aucun
   ? » n'est donc tenu que pour les déclencheurs : les « ? » restants portent sur des classes, que seuls VC5 à VC7 trancheront.
+
+### VC2 — l'inventaire par l'arbre syntaxique : fait (15 décembre 2026)
+
+`bun scripts/load-inventory.ts` (`--json`, `--check`, `--write`), `tests/load-inventory.test.ts` (7 tests, témoins positifs et
+négatifs). Un script à part plutôt qu'une extension de `pipeline-inventory.ts` : celui-ci lit le texte par expressions
+régulières et tient GRAPHICS-PIPELINE ; le nouveau lit l'arbre syntaxique (un `import()` de type n'est pas un chargement) et
+tient la carte. Les deux comptent les mêmes 158 pipelines.
+
+- **Compté** : 407 sites dans 110 fichiers (détail en annexe B de la carte) ; 0,95 s sur le M1 Max.
+- **Trouvé** : la carte écrite à la main oubliait 51 fichiers, un bit et quatre étapes ; ils y sont (D24–D31, P20).
+- **Fini** : `--check` passe dans les deux sens. Le critère « tous les sites » est tenu au grain du fichier, du bit et de
+  l'étape ; le site par site est le travail du graphe (VC3, LOAD-7).
+- **Non fait** : `--check` n'est branché ni dans `bun run check` ni dans le pre-push (VC3, avec le cliquet et la consigne
+  dans CLAUDE.md, à valider par Sam).
 
 ## 8. Questions ouvertes
 
