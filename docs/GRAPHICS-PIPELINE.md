@@ -1798,6 +1798,14 @@ mortes et fonctions inatteignables retirées du source (`wgsl-specialise.ts`, da
 compilé par `createComputePipelineAsync`. Le **profil Terre-raster** (bit 29) fixe météo, aurore, ombre, surface, décor
 pour tout le vol bas : une seule série de constantes, donc pas de recompilation quand le décor ou la météo arrivent.
 
+**Depuis le 15 déc. 2026 (B1)**, la clé a une forme pure : `system/kernel-key.ts` (`composeKernelKey`, `decodeKernelKey`,
+`describeKernelKey`). `writeParams` pose toujours ses bits là où il calcule l'état de la scène, mais il nomme en même temps
+chaque entrée (`renderer.keyInputs`). Chaque image, le renderer vérifie que la fonction pure redonne sa clé : un écart compte
+dans `keyMismatches`, et l'e2e `load-walk` exige 0. Les clés vivantes sont gardées avec leurs entrées (`keyCensus`, 256 au
+plus) : c'est la liste des clés qu'un parcours atteint, celle dont partiront l'anticipation (B3) et la calibration (B4). Les
+entrées restent calculées dans `writeParams`. Les extraire de l'état du jeu, sans le renderer, est la suite de B1 (un
+explorateur des clés sous Bun).
+
 | Emplacement | Entrée | Rôle | Compilé |
 |---|---|---|---|
 | `rt` / `q` | `main` | rayons du temps réel / intégrateur de qualité | `rt` dans la cascade ; `q` pour une vue fixe, photo, offline |

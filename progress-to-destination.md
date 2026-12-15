@@ -171,6 +171,27 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2026-12-15 18:15 UTC — B1 (première étape) : la clé des noyaux en fonction pure (PLAN-REGLAGES-MACHINES, §7, §8)
+
+- **Contribution** : la chaîne de compilation refondue (chantier B) part d'une clé qu'on peut calculer sans le renderer. C'est la
+  condition pour lister d'avance les noyaux qu'un parcours demandera (B3, B4) et pour retirer des bits de clé (B5).
+- **Changements** :
+  - `src/system/kernel-key.ts` : `KeyInputs` (les entrées de la clé), `composeKernelKey` (fonction pure), `describeKernelKey` /
+    `decodeKernelKey` (lisibles) et `KeyCensus` (les clés atteintes, par génération du renderer).
+  - `src/renderer.ts` (`writeParams`) : chaque bit posé note aussi son entrée ; la clé recalculée par `composeKernelKey` est comparée
+    à `featureKey` à chaque image (`renderer.keyMismatches`) et la clé vivante entre au recensement (`renderer.keyCensus`).
+  - `tests/kernel-key.test.ts` (5 tests) ; BH-API (`keyInputs`, `keyMismatches`, `keyCensus`), GRAPHICS-PIPELINE §5.2.
+- **Preuve** : tests unitaires ; l'e2e `load-walk` lit le recensement à chaque étape et exige 0 écart : **0 écart, 4 clés
+  atteintes** sur le parcours titre → Gargantua → Terre → Gargantua → perte du GPU (kerr-mini et M1 Max).
+- **Constaté** : la clé de la Terre en orbite (67109600) porte les bits du trou de ver, du disque épais et des métriques du trou
+  alors qu'aucun trou n'est dans la scène : un noyau plus gros que nécessaire, candidat de B5.
+- **Un défaut de ce lot, trouvé avant son commit** : les deux lignes du recensement insérées entre `if (sceneryOn)` et son
+  `else` avaient pris l'`else` — les paramètres du décor restaient posés quand son bit était coupé, et étaient effacés sur les
+  images de sonde. Corrigé ; une garde textuelle (`tests/kernel-key.test.ts`) le surveille. Les passages A2 et A3 ont tourné avec
+  ce défaut dans le code : le noyau ne lit ces paramètres que bit allumé, l'effet attendu est nul, il n'est pas mesuré.
+- **Non fait** : l'explorateur Bun qui parcourt modes, placements, scènes et sauvegardes pour donner l'ensemble des clés
+  atteignables ; le retrait de l'ancien calcul (la fonction pure le doublera tant que l'explorateur ne l'a pas couvert).
+
 ### 2026-12-15 18:05 UTC — A2 : la matrice du pipeline mesurée sur les deux Macs (PLAN-REGLAGES-MACHINES, §8)
 
 - **Contribution** : la première carte mesurée de ce que coûte chaque passe, dans dix environnements, sur kerr-mini et le M1 Max.

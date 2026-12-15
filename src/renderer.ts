@@ -40,6 +40,7 @@ import {
   tracerConstants,
   tracerEntryPoint,
 } from "./system/tracer-kernels";
+import { composeKernelKey, KeyCensus, type KeyInputs, NO_KEY_INPUTS } from "./system/kernel-key";
 import { WgslSpecialiser } from "./system/wgsl-specialise";
 import { RASTER_HINT_BINDING, RASTER_HINT_TEXTURE_LIMIT, SUN_SHADOW_BINDING, SUN_SHADOW_TEXTURE_LIMIT } from "./system/terrain-raster-hint";
 import {
@@ -3878,6 +3879,11 @@ export class Renderer {
     const f = this.paramsF;
     const u = this.paramsU;
     this.featureKey = this.featuresOf(s) | ((this.costViewMode & 15) << 16) | (this.tuneKey << 20);
+    // (B1: the key's inputs, named, beside its bits — system/kernel-key.ts composes the same key from them, checked below)
+    const ki = Object.assign(this.keyInputs, NO_KEY_INPUTS);
+    ki.features = this.featuresOf(s);
+    ki.costView = this.costViewMode & 15;
+    ki.tune = this.tuneKey;
     // (the live frame's camera: the frame's description's — computed once at frame()'s start, PLAN-J1 J1-1 —; an offline job's,
     // another instant's, its own)
     const fd = this.frameDesc;
@@ -4074,7 +4080,7 @@ export class Renderer {
     // beyond the mouth's Dneg region and the region is under a pixel: the Earth-only tracer)
     const dMouth = Math.hypot(...origin);
     const earthOnly = !o.probe && dMouth > 100 * m.w.rho && (100 * m.w.rho) / dMouth < pixelAngle;
-    if (!earthOnly) this.featureKey |= 512;
+    if (!earthOnly) (this.featureKey |= 512), (ki.holeMetrics = true);
     for (const b of bodies) {
       const map = b.surface >= SURFACE_MAPPED ? GARGANTUA_SYSTEM.bodies.find((q) => q.id === b.id)?.map : undefined;
       if (map) {
@@ -4136,12 +4142,13 @@ export class Renderer {
       17 * 4,
     );
 
-    if (bodies.length) this.featureKey |= 128;
+    if (bodies.length) (this.featureKey |= 128), (ki.bodies = true);
     // (the body near the camera, for the camera's rays: the other near paths out of the kernel — P7; the probes' frames
     // keep "any")
     if (!o.probe && this.nearKinds) {
       const nb = near ? bodies[near.index] : undefined;
-      this.featureKey |= (nb ? nearKindOf(nb) : 4) << NEAR_KIND_SHIFT;
+      ki.nearKind = nb ? nearKindOf(nb) : 4;
+      this.featureKey |= ki.nearKind << NEAR_KIND_SHIFT;
     }
     // (the Ranger's shadow on the near ground: its bounding sphere in the camera's axes; 0: none)
     // (the ship seen from outside — a spectator, the astronaut on foot — casts its shadow too)
@@ -4580,7 +4587,7 @@ export class Renderer {
       // going back and forth, each side's kernels compiled in turn; the photo mode's still view traced, with them)
       // (on foot the raster stands aside — the tracer draws the walker's ground —: the bit kept)
       const rasterGround = this.earthPipelineNow(s) === "raster" && this.rasterLite && this.rasterHold && !this.character?.active;
-      if (runways[0]! > 0 && !rasterGround) this.featureKey |= 256;
+      if (runways[0]! > 0 && !rasterGround) (this.featureKey |= 256), (ki.runways = true);
     } else {
       this.nearAnchor = null;
       if (!o.probe) this.nearCamera = null;
@@ -4618,7 +4625,7 @@ export class Renderer {
     f.set(shade, PARAMS.shade);
     // (a shadow falling: 2048 — none, its code out of the kernel: the kernel is register-bound, a pair's loop
     // cost 6–12 % over the Earth where no shadow ever fell)
-    if (shade[8]! > 0) this.featureKey |= 2048;
+    if (shade[8]! > 0) (this.featureKey |= 2048), (ki.shadow = true);
     // (R2: the layered air's tables for the air in force, built a slice a frame and published to the GPU and the CPU at once)
     if (s.refraction) this.stepRefrTable(s);
     // (Q5 C1: the air's tables, built once — C3: again for the day's aerosols at the camera's place and hour, the real weather's)
@@ -5003,7 +5010,7 @@ export class Renderer {
         : giantNear || rockyNear
           ? 1024 * Math.round(2 * Math.max(eyeGain, jupD2))
           : (((tSec % 900) + 900) % 900) + 1024 * Math.round(2 * eyeGain);
-    if (kp > 0) this.featureKey |= 16384;
+    if (kp > 0) (this.featureKey |= 16384), (ki.aurora = true);
     // (the magnetospheres' diagram — AM7 —: the camera's frame, the near body)
     if (!o.probe) this.updateMagneto(s, cam, near, bodies, t.width / t.height, tanH, J2000_MS + daysOf(time) * 86400e3);
     // Keep reference rendering for optical/scientific kernels and contact with the walking patch.
@@ -5091,10 +5098,10 @@ export class Renderer {
     // (the trees drawn as raster instances this frame: set once they are — encodeTerrainRasterVisibility)
     f[MOUTH_LIST_AT + 6] = 0;
     // Keep a stable key when a still frame starts refining; its quality kernel compiles the cache out.
-    if (terrainCacheEligible) this.featureKey |= FEATURE_TERRAIN_CACHE;
-    if (hinting) this.featureKey |= FEATURE_TERRAIN_RASTER;
+    if (terrainCacheEligible) (this.featureKey |= FEATURE_TERRAIN_CACHE), (ki.terrainCache = true);
+    if (hinting) (this.featureKey |= FEATURE_TERRAIN_RASTER), (ki.terrainRaster = true);
     // (the Earth-raster profile: the raster draws the near Earth — its kernels' constants fixed for the flight, tracer-kernels.ts)
-    if (rasterPrimary && this.stableProfiles) this.featureKey |= FEATURE_RASTER_PRIMARY;
+    if (rasterPrimary && this.stableProfiles) (this.featureKey |= FEATURE_RASTER_PRIMARY), (ki.rasterPrimary = true);
     this.terrainCacheWanted = (terrainCacheEligible || inspecting || hinting) && (o.flags & FLAG_INTERLEAVED) !== 0;
     if (!o.probe) {
       this.terrainRasterRequested = inspecting || hinting;
@@ -5108,7 +5115,7 @@ export class Renderer {
     f[MOUTH_LIST_AT + 7] = terrainCacheEligible && this.terrainCacheWanted && s.earthTerrainCache ? 1 : 0;
     if (!o.probe) this.marsDustNow = f[PARAMS_V4.earth4 * 4 + 2]!;
     // (the storm's diffuse light in the kernel's weather code: compiled in only then)
-    if (f[PARAMS_V4.earth4 * 4 + 2]! > 0) this.featureKey |= 1024;
+    if (f[PARAMS_V4.earth4 * 4 + 2]! > 0) (this.featureKey |= 1024), (ki.storm = true);
     // the regional surface's and the scenery's code in the kernel (4096, 8192): their kernel compiled ahead,
     // from the moment their data is asked for — its compile (three of a ~7 000-line kernel, seconds of the GPU
     // process) falls while they load, not in the frame they appear (E2E campaign item 5) —, and their bits
@@ -5123,15 +5130,21 @@ export class Renderer {
       if (this.aheadKey >= 0) this.traceVariant("rt", this.aheadKey);
     }
     const surfaceOn = this.earthSurface.active && this.kernelReady(this.featureKey | 4096) && this.rasterReady(this.featureKey | 4096);
-    if (surfaceOn) this.featureKey |= 4096;
+    if (surfaceOn) (this.featureKey |= 4096), (ki.surface = true);
     else f.fill(0, PARAMS.surface, PARAMS.surface + PARAMS_SIZE.surface);
     const sceneryOn =
       this.sceneryKernelOn &&
       this.earthScenery.active &&
       this.kernelReady(this.featureKey | 8192) &&
       this.rasterReady(this.featureKey | 8192);
-    if (sceneryOn) this.featureKey |= 8192;
+    if (sceneryOn) (this.featureKey |= 8192), (ki.scenery = true);
     else f.fill(0, PARAMS.scenery, PARAMS.scenery + PARAMS_SIZE.scenery);
+    // (B1: the pure key from the named inputs — any difference counted, never silent; the live keys kept with their inputs)
+    if (composeKernelKey(ki) !== this.featureKey >>> 0) this.keyMismatches++;
+    if (!o.probe && t === this.live) {
+      const now = performance.now();
+      this.keyCensus.note(this.featureKey >>> 0, ki, now);
+    }
     if (!o.probe) {
       // (held back, the settled frame waits; let through, the image changes: drawn anew once this frame is out)
       const held = (this.earthSurface.active && !surfaceOn) || (this.earthScenery.active && !sceneryOn);
@@ -7666,6 +7679,12 @@ export class Renderer {
   sceneFresh = true;
   /** A1's witness lever (__bh.loads.holdImage): until this time [ms, performance.now] the scene is not dispatched, as a missing kernel */
   holdSceneUntil = 0;
+  /** PLAN-REGLAGES-MACHINES B1 — the kernel key's inputs of the last writeParams, named (system/kernel-key.ts) */
+  readonly keyInputs: KeyInputs = { ...NO_KEY_INPUTS };
+  /** writeParams's key differing from composeKernelKey(keyInputs): 0 expected (the e2e assert it) */
+  keyMismatches = 0;
+  /** the live keys seen, with their inputs, first and last seen, frames (bounded) — what a journey reaches (B3, B4) */
+  readonly keyCensus = new KeyCensus();
   /**
    * The leftovers' kernel (shade) wanted: without the material (rasterLite off) it draws the whole ground; with it, only
    * the pixels the material does not take — the scenery's: a tree against the sky, a box's margin. No scenery in, no
