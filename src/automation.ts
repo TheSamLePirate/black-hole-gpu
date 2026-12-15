@@ -1,3 +1,4 @@
+import { loadRegister } from "./load/register";
 import { trafficAudit } from "./traffic/audit";
 import { escapeStack } from "./ui/keys";
 import { wm } from "./ui/wm/window-manager";
@@ -878,6 +879,18 @@ export function installBh(c: BhContext) {
         generation: () => renderer.generation,
         lost: () => renderer.lost,
         frames: () => renderer.frameTelemetry,
+      },
+      /** PLAN-REGLAGES-MACHINES A1 — the loads' register (load/register.ts): each frame's class I/V/A/B, the episodes V/A/B with the
+       *  works under way, the longest frozen span; `holdImage(ms)`: the scene not drawn for that long, as a missing kernel (the
+       *  register's positive witness) */
+      loads: {
+        report: () => loadRegister.report(),
+        reset: () => loadRegister.reset(),
+        running: () => loadRegister.running(performance.now()),
+        mark: (name: string) => loadRegister.mark(name, performance.now()),
+        holdImage: (ms: number) => {
+          renderer.holdSceneUntil = performance.now() + Math.max(0, Math.min(ms, 30_000));
+        },
       },
       hud: {
         boxes: () => {

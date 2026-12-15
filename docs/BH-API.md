@@ -1140,6 +1140,39 @@ The loss's reason when the device is lost (null while it is up).
 
 *Used in:* `tests/e2e/gpu-recovery.e2e.test.ts`.
 
+### `__bh.loads` → object
+
+PLAN-REGLAGES-MACHINES A1 (= PLAN-VERIFICATION-CHARGEMENTS VC5), since 15 Dec 2026: the loads' register at run time
+(`src/load/register.ts`). The frame loop (`main.ts`) hands it each frame it draws (a frame the rate cap skips is not counted),
+judged by the classes of [CARTE-CHARGEMENTS](lore/CARTE-CHARGEMENTS.md) §1:
+
+- **B**: the inputs are held (the entry veil `gameEntry.busy`, the GPU's recovery `session.gpuHeld`);
+- **A**: the scene's image not renewed for ≥ 1 s (`renderer.sceneFresh` false: its kernel compiling, the last image shown) while the
+  flight runs (`session.runs`); the episode is dated from the last renewed image;
+- **V**: a gap ≥ 100 ms between two frames, the waiting sky drawn (`renderer.skyWaiting`), or a stand-in
+  (`frameCompleteness().standIns`);
+- **I**: otherwise.
+
+Each frame also hands it the works under way: the compiles (`frameCompleteness().compiling`), the active loading stages' ids, `tiles`
+while `earthTiles.pending > 0`, and `held image` while `holdImage` runs. The register is bounded (400 episodes, 600 works,
+400 marks) and costs under 20 µs a frame (unit test).
+
+- `report()` → `{ now, worst, frames, counts: {I,V,A,B}, episodes: [{cls, start, end, works, why}], works: [{id, start, end, worst}], longestFrozenMs, longestHitchMs, marks }`.
+  `why` is `"veil/gpu"`, `"frozen"`, `"hitch"`, `"waiting-sky"` or `"stand-in"`. Times are in ms on `performance.now()`.
+- `reset()`: empties it (a test's start).
+- `running()` → `[{ id, ms }]`: the works under way now, and for how long.
+- `mark(name)`: notes a dated event (each occurrence is kept).
+- `holdImage(ms)`: does not dispatch the scene for `ms` (30 s at most), as if its kernel were missing. It is the register's positive
+  witness (`renderer.holdSceneUntil`).
+
+```js
+(__bh.loads.reset(), __bh.loads.holdImage(2500), true)
+// 3.5 s later: one A episode, about 2500 ms, its works including "held image"
+__bh.loads.report().episodes.filter((e) => e.cls === "A")
+```
+
+*Used in:* `tests/e2e/load-register.e2e.test.ts`.
+
 ### `__bh.renderer` → `Renderer` (class, several hundred members: `bun scripts/bh-api.ts` gives the live size)
 
 The renderer (`src/renderer.ts`). The members the tests read. Many are TypeScript-`private` in the source but readable from the page (`featureKey`, `variants`, `lastPhase`, `lastDoneAt`, `earthMaps`, `hdLoading`, `hdMap`, `device`, `variantQueue`, `live`, `liveEyeHM`, `terrainRaster`, `terrainSurfaceCache`, `completedDurations`): a test may read them, a refactor may rename them.
@@ -1163,6 +1196,7 @@ The renderer (`src/renderer.ts`). The members the tests read. Many are TypeScrip
 | `spaceRaiseNow` / `spaceEyeOff` | number / boolean | (15 Dec 2026, `system/space-eye.ts`) the last meter reading's raise over the incident exposure [×, 1 none]: above the air, the camera sunlit over the Earth's night side and nothing sunlit filling 2 % of the image, the exposure the Earth's shadow would give — the night side's cities shown from orbit; and, the camera above the air in the Earth's shadow, a thin bright rim — the air's ring round the Earth before the Sun — held under white (`rimCap`: the image's brightest 0.05 % of the meter's cells at 1, past the night's 3-EV floor; never with the camera sunlit: a limb's sliver would pull the raised exposure down); `rimWeightNow` its weight at the last reading (0: none); `spaceEyeOff` a measure's lever: both left out, the meter as before (`night-lights-space.e2e`) |
 | `skyPhotometryOff` / `skyPhysicalNow` / `skyAnchorEV` / `skyPaceOff` | boolean / boolean / number / boolean | (15 Dec 2026, `system/sky-photometry.ts`) the sky's photometry in our universe: the catalogue's stars and the Milky Way at one absolute scale — as the eye adapted to a dark night sees them at `skyAnchorEV` (the exposure the meter gives the night's floor, ~30.8 EV), 2^(EV − anchor) of that under any other exposure (none in daylight or a sunlit scene); the planets' points at the stars' point gain (~14) — on the raster's Earth drawn each at its own pixel with the catalogue's stars, their flux their lit disc's (a crescent Venus seen) —, the stars' veil off, the regolith's measured phase curve (the full Moon −12.7, the quarter −10.1), the earthshine on the Moon; away from the Earth's air, the meter opens to the night's exposure when nothing sunlit fills the image's brightest 0.05 % (`spaceRaiseNow` then reads it); the auto exposure opens up over ~2.5 s, closes down over ~1 s (at once past 6 EV, a new place at once). `skyPhysicalNow` true when the frame drew it; `skyPhotometryOff` a measure's lever: the sky kept on screen as before (and none of the above); `skyPaceOff` the old pace (`sky-photometry.e2e`) |
 | `issPointNow` / `issPointOff` | object \| null / boolean | (15 Dec 2026) the ISS drawn as a point among the catalogue's stars this frame — under half a pixel, the stars at their own pixels (the raster's Earth): `{ mag, ratio }` its magnitude as drawn (range, phase, its sunlit share, the point gain's fade) and its radius over the pixel's; null: its mesh, in the Earth's shadow, under the horizon, or nothing. `issPointOff` a measure's lever: the mesh at any size, no point |
+| `sceneFresh` / `holdSceneUntil` | boolean / number | (15 Dec 2026, A1) the last frame drew the scene anew — traced, rastered, the waiting sky, or a converged still — or showed the last image again (its kernel compiling); what `__bh.loads` reads for class A. `holdSceneUntil` [performance.now ms]: the scene not dispatched until then — `__bh.loads.holdImage`'s lever |
 | `lastGpuMs` | number | the last frame's GPU time [ms] |
 | `liteSkip` | number | bit mask of raster-material parts cut for an A/B: 1 water, 2 scenery shadows, 4 relief shadow, 8 surfaces, 16 mesh normal, 32 cloud shadows, 64 trees, 128 imagery, 256 moons' ground, 512 airless rocks, 1024 shadeLite alone, 2048 giants' towers, 4096 Mars dust devils, 8192 bodies' relief shadow map, 16384 contact shadows, 32768 sky/bounce (Q2), 65536 imagery footprint, 524288 H3, 1048576 H5, 2097152 craft shadow, 4194304 valleys' sky, 16777216 ground occlusion, 67108864 specular (`renderer.ts` above `liteSkip`). **It reaches the kernels through a float** (`P.jet2.w`) with the switches `skyOpen`, `groundSpecular`, `shoreWash` off adding 2²², 2²⁶, 2²⁹: with `groundSpecular` off — the default — **the bits 1, 2 and 4 are lost** (float32's step 8 at 2²⁶), with `shoreWash` off the bits under 64 — a `liteSkip` 1 cuts no water then (found 12 Nov 2026, PROBLEMES-A-REGLER « points blancs ») |
 | `bodyRasterNow` / `rasterLiteActive` / `realtimeBlockNow` | boolean / boolean / number | the body raster draws the near ground this frame; the raster's ground drawn by `shadeLite`; the realtime subsampling block (1 ray per block²) |

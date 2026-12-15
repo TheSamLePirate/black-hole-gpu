@@ -2302,6 +2302,14 @@ entière **93,2 ms** au p50 à 30 m vers le Soleil, **85,0 ms** à 2,4 m en vue 
    fois ; un second `scene-tracer` (voyage, changement de mode) est perdu ; `earthSettled` et `tracerSettled` n'ont pas
    d'horodatage ; aucune marque « image pilotable », « couverture utile », « détail complet » (§8.3 de la stratégie) dans
    le jeu — l'e2e `j0-reference` les chronomètre de l'extérieur depuis le 10 novembre (ses fiches, `progress/j0/`).
+   **En partie levé le 15 déc. 2026 (A1)** : le registre des attentes (`src/load/register.ts`, `__bh.loads`) garde chaque
+   travail à chaque occurrence (un second `scene-tracer` est un second travail), avec ses dates, et classe chaque image
+   I/V/A/B. Il lit `renderer.sceneFresh`, `skyWaiting` et `frameCompleteness()`. Les marques « image pilotable » et
+   « détail complet » restent à poser (A3).
+   Première lecture (ce Mac, headless, F-35 à Edwards) : `compileReport().pending` est déjà à 0 alors que l'eau, les rayons
+   du sol, les étoiles et la sonde de lumière sont encore demandés ensuite. Cela fait 1,6 à 2,6 s d'images V (attente ou
+   substitut) en vol stable, après la première image complète.
+   Beaucoup de pipelines compilés n'ont pas de libellé : `frameCompleteness().compiling` affiche « compute pipeline ».
 6. Le profileur : 64 libellés au plus par frame (au-delà, ignorés en silence) ; un même libellé est additionné
    (`temporal` ×2) ; le bench ne garde que les 10 passes les plus chères.
 

@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 15 déc. 16:45 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 15 déc. 17:15 UTC)
 
 **Décision de Sam (15 déc.) : plus de mode tracé à la surface de la Terre.** Le sol et le décor proches se rendent en raster
 seulement ; le chemin tracé n'y est plus validé ni mesuré. Son retrait (réglage `earthPipeline`, noyaux, compilations) reste à
@@ -33,7 +33,7 @@ dater ([GRAPHICS-PIPELINE](docs/GRAPHICS-PIPELINE.md) §5.1).
 
 **Jouable partout (15 déc.)** — [PLAN-REGLAGES-MACHINES](docs/PLAN-REGLAGES-MACHINES.md) §0 quinquies : plancher de 30 images/s sur
 le M1 Max et de 24 sur le mini ; compilations prévues, sans image figée ; cockpit vivant et monde filaire pendant les attentes,
-simulation figée. Chantiers A (mesure) → B + C → D. Prochain lot : A0, la fusion du worktree iPad.
+simulation figée. Chantiers A (mesure) → B + C → D. A0 (fusion iPad) et A1 (registre des attentes, `__bh.loads`) faits ; prochain lot : A2, la matrice du pipeline.
 
 **Immeubles pendant une éclipse (15 déc.)** — En totalité, les murs de Burgos brillaient en orange : la lumière renvoyée par le sol
 prenait le plein Soleil. Corrigé dans le raster, le sol tracé et le décor tracé ; murs ÷ ciel 5,3 → 0,40, gardé par l'e2e
@@ -170,6 +170,37 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-15 17:15 UTC — A1 : le registre des attentes à l'exécution, `__bh.loads` (PLAN-REGLAGES-MACHINES, §8, §19)
+
+- **Contribution** : le jeu sait maintenant ce que le joueur subit pendant un chargement. Chaque image reçoit une classe : I
+  (invisible), V (à-coup ≥ 100 ms, ciel d'attente ou substitut), A (image figée ≥ 1 s pendant que le vol tourne) ou B (entrées
+  retenues). Le registre garde aussi les travaux en cours, avec leurs dates. Les parcours (A3) et l'état d'attente unique (C1) le
+  liront.
+- **Réalisé** :
+  - `src/load/register.ts` : un module pur et borné (400 épisodes, 600 travaux, 400 marques) ;
+  - `renderer.sceneFresh` : vrai si la dernière image a été redessinée (traceur, raster, ciel d'attente ou image convergée) ;
+  - `renderer.holdSceneUntil` : retient l'image exprès, c'est le levier du témoin ;
+  - la boucle de `main.ts` passe au registre chaque image dessinée, ainsi que les compilations, les étapes de chargement, les
+    tuiles et l'image retenue ;
+  - `__bh.loads` : `report`, `reset`, `running`, `mark`, `holdImage` ;
+  - documentation : BH-API, E2E-CATALOGUE, GRAPHICS-PIPELINE §9.5 (en partie levé), le plan, VC5, le carnet `compilations.md`.
+- **Preuves** :
+  - 10 tests unitaires : A/A, A daté depuis la dernière image, V, B, ordre des classes, bornes, < 20 µs par image ;
+  - e2e `load-register` (contract, ce Mac sans fenêtre, ≈ 70 s), trois témoins passés :
+    - 4 s de vol stable : aucune image A ni B ;
+    - image retenue 2,5 s : un épisode A de 2 500 ms qui nomme « held image » ;
+    - perte du GPU : un épisode B de 2 083 ms, puis I ;
+  - `tsc`, Biome, `pipeline-inventory`, `load-inventory` et `load-graph` `--check`, `check:proofs`, `check:impact` (3 explorateurs).
+- **Constaté** : `compileReport().pending` passe à 0 alors que la scène demande encore ses noyaux (eau, rayons du sol, étoiles,
+  sonde). Cela fait 1,6 à 2,6 s d'images V en vol stable après la première image complète. Beaucoup de pipelines n'ont pas de
+  libellé. Ces deux points vont à B3 et B5.
+- **Non fait** :
+  - l'affichage dans Labo (en C1) ;
+  - le coût du registre en jeu (il n'a été mesuré qu'en test unitaire) ;
+  - `loading.stage()` écrase toujours une étape répétée dans la pastille : le registre garde chaque occurrence, la pastille ne
+    change pas avant C1.
+- **Suite** : A2, la matrice du pipeline.
 
 ### 2026-12-15 17:05 UTC — A0 : le travail iPad du 9–10 décembre fusionné dans main (PLAN-REGLAGES-MACHINES, §8)
 

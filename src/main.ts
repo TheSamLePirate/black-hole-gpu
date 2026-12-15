@@ -387,6 +387,7 @@ import { C_MPS, M_SECONDS } from "./units";
 import { mouth, setSceneTime } from "./wormhole";
 import { fmtWarp, realTimeSpeed, stepWarp, warpLadder } from "./clock";
 import { clock, loading, setLeftWord } from "./loading";
+import { loadRegister } from "./load/register";
 import { preventPageZoom } from "./ui/nozoom";
 import { watchMobile } from "./ui/mobile";
 import { TouchFlight } from "./ui/touchflight";
@@ -12579,6 +12580,25 @@ async function main() {
           // rendered rectilinear over a wider field, bent by the display — src/lens.ts), the scene's time — and the preferences')
           renderer.frame(pose, settings, changed, sim.timeDirty, displayChanged),
         );
+    // (PLAN-REGLAGES-MACHINES A1 — the loads' register: this frame as the player saw it, and the works under way; a frame the rate's
+    // cap leaves undrawn is no wait — not counted)
+    if (!capped)
+      frameGuard.run("loads", () => {
+        const done = renderer.frameCompleteness();
+        const works = done.compiling.filter((c) => !c.endsWith(" queued"));
+        for (const s of loading.pending) works.push(s.id);
+        if (renderer.earthTiles.pending > 0) works.push("tiles");
+        if (now < renderer.holdSceneUntil) works.push("held image");
+        loadRegister.frame({
+          now,
+          fresh: !!st && renderer.sceneFresh,
+          waitingSky: renderer.skyWaiting,
+          standIns: done.standIns.length,
+          simRuns: session.runs,
+          inputsHeld: gameEntry.busy || session.gpuHeld,
+          works,
+        });
+      });
     // (a recording kept — RV7 —: the frame just encoded, as it was drawn)
     // (its clock the flight's steps, every one — a frame not drawn (the rate's cap) still stepped: its step carried to the next kept)
     if (recs.recorder.active) {

@@ -863,4 +863,5 @@ biaisée par les pages que le banc laissait vivantes ; **série équitable : 8 s
 (ceux-ci gardent le processus GPU sous 300 Mo 3 fois sur 4) ; outils de l'iPad (`ipad-device.ts`) |
 | M1, M3 | non commencées (9 déc. 2026) ; M1 devient le chantier A (15 déc.) |
 | A0 | **fait le 15 déc. 2026** : le worktree fusionné dans `main` (10 conflits, contrôles statiques, `check:impact`), voir le journal |
-| A1–A5, B1–B6, C1–C6, D1–D4 | **écrits le 15 déc. 2026** (§0 quinquies, décisions D5–D15). Prochain lot : A1. E en pause (iPad exclu pour l'instant) |
+| A1 | **fait le 15 déc. 2026** : le registre des attentes (`src/load/register.ts`, `__bh.loads`) classe chaque image I/V/A/B et garde chaque travail avec ses dates ; témoins A/A, A (image retenue 2,5 s) et B (perte du GPU) passés en e2e `load-register` sur le M1 Max. Pas encore affiché dans Labo : C1 le montrera. Coût par image : < 20 µs en test unitaire, non mesuré en jeu |
+| A2–A5, B1–B6, C1–C6, D1–D4 | **écrits le 15 déc. 2026** (§0 quinquies, décisions D5–D15). Prochain lot : A2. E en pause (iPad exclu pour l'instant) |

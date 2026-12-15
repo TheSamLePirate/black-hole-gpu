@@ -7660,6 +7660,13 @@ export class Renderer {
   /** this frame drawn by the waiting sky (main still compiling) */
   skyWaiting = false;
   /**
+   * PLAN-REGLAGES-MACHINES A1 — the scene's image drawn anew by the last frame (traced, rastered, the waiting sky, or a converged still
+   * kept on purpose); false: its kernel still compiling, the last image shown again (load/register.ts reads it each frame)
+   */
+  sceneFresh = true;
+  /** A1's witness lever (__bh.loads.holdImage): until this time [ms, performance.now] the scene is not dispatched, as a missing kernel */
+  holdSceneUntil = 0;
+  /**
    * The leftovers' kernel (shade) wanted: without the material (rasterLite off) it draws the whole ground; with it, only
    * the pixels the material does not take — the scenery's: a tree against the sky, a box's margin. No scenery in, no
    * leftovers: not compiled (a third of the tracer — 50 s of DXC — for no pixel); compiled when the scenery comes
@@ -14807,7 +14814,10 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       });
       this.encodeCockpitMask(enc, t, s, block);
       this.tracingRealtime = true;
-      traced = this.dispatchTrace(enc, t, Math.ceil(t.width / block), Math.ceil(t.height / block), false, s);
+      // (A1's witness: the scene held back as if its kernel were missing — __bh.loads.holdImage)
+      traced =
+        performance.now() >= this.holdSceneUntil &&
+        this.dispatchTrace(enc, t, Math.ceil(t.width / block), Math.ceil(t.height / block), false, s);
       this.tracingRealtime = false;
       this.dispatchEnv(enc, t, s);
       this.lastBlock = block;
@@ -14852,6 +14862,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       // (PLAN-J7 J7-4: a converged image is no wait — the pill closed here, the early return below skipped its note; a converging
       // band left it open on a still scene, « Compiling … · 2 s » frozen for minutes, a320-deck 14 Nov)
       if (this.firstFrameDoneAt) this.noteSceneTracer(false);
+      this.sceneFresh = true;
       // (the rain moving over a still image: drawn every frame — held with the time, not)
       const rainMoves = !!this.rain && this.rainClock !== this.rainDrawn;
       this.rainDrawn = this.rainClock;
@@ -14953,6 +14964,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     );
     // (a scene whose kernel still compiles, the general one not in yet: the last image stays — said)
     if (this.firstFrameDoneAt && phase !== "converged") this.noteSceneTracer(!traced);
+    this.sceneFresh = phase === "converged" || traced;
     this.lastPhase = phase;
     return this.stats(phase, t);
   }
