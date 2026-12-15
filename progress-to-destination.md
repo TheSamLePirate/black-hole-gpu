@@ -192,6 +192,48 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 - **Non fait** : l'explorateur Bun qui parcourt modes, placements, scènes et sauvegardes pour donner l'ensemble des clés
   atteignables ; le retrait de l'ancien calcul (la fonction pure le doublera tant que l'explorateur ne l'a pas couvert).
 
+### 2026-12-15 18:10 UTC — A3, A4, A5 : le parcours mesuré, l'orbite tracée inventoriée, les boutons classés (PLAN-REGLAGES-MACHINES, §8, §19)
+
+- **A3 — le parcours mesuré (= VC6)** : l'e2e `load-walk` (contract) va de l'ouverture de la page à Gargantua en vaisseau, puis
+  choisit en jeu la Terre en orbite, revient à Gargantua et perd le GPU. Il fait un passage à froid, puis un passage à chaud sur
+  le même profil. Chaque étape est une transition du graphe des chargements : il écrit sa classe déclarée à côté de sa classe
+  observée par `__bh.loads`, le temps passé en V, A et B, les travaux en cours, et garde une image par seconde.
+  - **kerr-mini à vrai froid** (cache Metal vidé, `WALK_COLD=1`) :
+    - ouverture → titre : 29,2 s (V) ;
+    - lancement : 48,4 s, dont 27,9 s de B ;
+    - **la Terre choisie en jeu : 20,3 s d'image figée (A)** ;
+    - retour à Gargantua : 13,1 s de V ;
+    - perte du GPU : 1,7 s de B.
+  - **À chaud** : 2 à 4 s par étape sur les deux Macs.
+  - **Écarts au graphe** :
+    - l'ouverture est observée V, alors que T1 est déclarée B ;
+    - le retour à Gargantua à froid et la Terre sur le M1 Max sont observés V, alors que T5 est déclarée A à froid : le noyau
+      général couvre une fois compilé.
+    - La seule classe A observée est un changement de scène pendant que le noyau général n'est pas encore là. C'est la cible de
+      B2 et B3.
+  - **Constaté** : sur macOS, un profil Chrome neuf n'est pas un froid. Le cache Metal du système survit : 43,4 s puis 3,2 s pour
+    le même lancement.
+  - Frise : `docs/progress/reglages-machines/a3-parcours-2026-12-15.png`. Rapports : `docs/progress/verification/load-walk-last.json`
+    (mini) et `load-walk-m1max-2026-12-15.json`.
+- **A4 — l'orbite tracée** : [ANALYSE-ORBITE-TRACEE-2026-12-15](docs/ANALYSE-ORBITE-TRACEE-2026-12-15.md).
+  - Le raster n'est pas un second moteur : il ombre le sol d'une pièce de ±314 km, et le traceur dessine tout le reste. Une orbite
+    au raster demande d'abord un globe qui couvre le disque visible.
+  - Il manque aux noyaux raster les aurores (`auroraLight`) et le canal des éclairs.
+  - Pas d'hystérésis à 100 km, pas de raster au-delà de 70° de latitude.
+  - Le coût de présence du sol tracé dans les noyaux raster n'est pas mesuré.
+  - Proposition à Sam (Q24) : garder l'orbite tracée, ajouter l'hystérésis et les deux appels manquants.
+- **A5 — les boutons (RM0)** : `src/quality/knobs.ts` classe 126 réglages (38 précision, 29 contenu, 17 rendu, 35 monde,
+  7 outil). `tests/knobs.test.ts` fait échouer un réglage nouveau non classé. `bun scripts/knobs.ts --write` génère la table
+  dans l'annexe du plan, avec la colonne « chargement » de LOAD-6.
+  - Un bouton automatique est du contenu : `lightScenery` (palier ≤ 1, la ville lointaine à 8 km). D6 ne l'autorise pas d'office :
+    question Q25 à Sam.
+- **Preuves** : e2e `load-walk` sur les deux Macs (exit 0) ; tests unitaires `knobs` (6) ; `tsc`, Biome, inventaires.
+- **Non fait** :
+  - le parcours avec réseau bridé (Q22) ;
+  - les parcours F-35 et A320 (VC7) ;
+  - le coût de présence (A4) ;
+  - le coût par bouton (il viendra de la matrice passe par passe).
+
 ### 2026-12-15 18:05 UTC — A2 : la matrice du pipeline mesurée sur les deux Macs (PLAN-REGLAGES-MACHINES, §8)
 
 - **Contribution** : la première carte mesurée de ce que coûte chaque passe, dans dix environnements, sur kerr-mini et le M1 Max.

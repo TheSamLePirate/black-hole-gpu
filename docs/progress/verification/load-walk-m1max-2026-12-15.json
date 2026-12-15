@@ -1,0 +1,436 @@
+{
+ "machine": "m1max",
+ "commit": "536a4e643",
+ "at": "2026-12-15T17:16:31.958Z",
+ "passes": [
+  {
+   "pass": "cold",
+   "steps": [
+    {
+     "id": "open",
+     "transitions": [
+      "T1",
+      "T2"
+     ],
+     "label": "the page opened → the title usable, its first image",
+     "declared": "B",
+     "observed": "V",
+     "verdict": "better than declared",
+     "seconds": 4.8,
+     "ended": true,
+     "keys": [
+      268435972,
+      268435972
+     ],
+     "missing": "",
+     "ms": {
+      "I": 0,
+      "V": 1250,
+      "A": 0,
+      "B": 0
+     },
+     "episodes": [],
+     "frames": [
+      "remote-results/load-walk/cold/open-000.jpg"
+     ]
+    },
+    {
+     "id": "launch",
+     "transitions": [
+      "T4"
+     ],
+     "label": "the title → by ship, the Ranger, Gargantua's side (the entry's veil)",
+     "declared": "B",
+     "observed": "B",
+     "verdict": "as declared",
+     "seconds": 3.2,
+     "ended": true,
+     "keys": [
+      268435972,
+      268436192
+     ],
+     "missing": "",
+     "ms": {
+      "I": 0,
+      "V": 467,
+      "A": 0,
+      "B": 2050
+     },
+     "episodes": [
+      {
+       "cls": "B",
+       "ms": 2050,
+       "why": "veil/gpu",
+       "works": [
+        "maps",
+        "ranger",
+        "scene-tracer",
+        "the tracer",
+        "compute pipeline",
+        "the light probe",
+        "the aerial perspective"
+       ]
+      }
+     ],
+     "frames": [
+      "remote-results/load-walk/cold/launch-000.jpg",
+      "remote-results/load-walk/cold/launch-001.jpg",
+      "remote-results/load-walk/cold/launch-002.jpg",
+      "remote-results/load-walk/cold/launch-003.jpg"
+     ]
+    },
+    {
+     "id": "earth",
+     "transitions": [
+      "T5"
+     ],
+     "label": "a scene chosen in game: the Earth, the Himalaya from orbit",
+     "declared": "A",
+     "observed": "V",
+     "verdict": "better than declared",
+     "seconds": 2.1,
+     "ended": true,
+     "keys": [
+      268436192,
+      67109600
+     ],
+     "missing": "",
+     "ms": {
+      "I": 0,
+      "V": 683,
+      "A": 0,
+      "B": 0
+     },
+     "episodes": [],
+     "frames": [
+      "remote-results/load-walk/cold/earth-000.jpg",
+      "remote-results/load-walk/cold/earth-001.jpg",
+      "remote-results/load-walk/cold/earth-002.jpg"
+     ]
+    },
+    {
+     "id": "gargantua",
+     "transitions": [
+      "T5"
+     ],
+     "label": "a scene chosen in game: Gargantua again, along the disk",
+     "declared": "A",
+     "observed": "V",
+     "verdict": "better than declared",
+     "seconds": 2.1,
+     "ended": true,
+     "keys": [
+      67109600,
+      268436032
+     ],
+     "missing": "",
+     "ms": {
+      "I": 0,
+      "V": 1200,
+      "A": 0,
+      "B": 0
+     },
+     "episodes": [
+      {
+       "cls": "V",
+       "ms": 950,
+       "why": "stand-in",
+       "works": [
+        "the tracer",
+        "earth",
+        "compute pipeline",
+        "the light probe",
+        "the refining tracer",
+        "the far field"
+       ]
+      }
+     ],
+     "frames": [
+      "remote-results/load-walk/cold/gargantua-000.jpg",
+      "remote-results/load-walk/cold/gargantua-001.jpg",
+      "remote-results/load-walk/cold/gargantua-002.jpg"
+     ]
+    },
+    {
+     "id": "gpu-loss",
+     "transitions": [
+      "T28"
+     ],
+     "label": "the GPU device lost, recovered",
+     "declared": "B",
+     "observed": "B",
+     "verdict": "as declared",
+     "seconds": 3.3,
+     "ended": true,
+     "keys": [
+      268436032,
+      268436032
+     ],
+     "missing": "",
+     "ms": {
+      "I": 0,
+      "V": 167,
+      "A": 0,
+      "B": 2017
+     },
+     "episodes": [
+      {
+       "cls": "B",
+       "ms": 2017,
+       "why": "veil/gpu",
+       "works": [
+        "gpu",
+        "shaders",
+        "pipelines",
+        "sky",
+        "stars",
+        "ranger",
+        "the tracer",
+        "compute pipeline",
+        "the light probe"
+       ]
+      }
+     ],
+     "frames": [
+      "remote-results/load-walk/cold/gpu-loss-000.jpg",
+      "remote-results/load-walk/cold/gpu-loss-001.jpg",
+      "remote-results/load-walk/cold/gpu-loss-002.jpg",
+      "remote-results/load-walk/cold/gpu-loss-003.jpg"
+     ]
+    }
+   ]
+  },
+  {
+   "pass": "warm",
+   "steps": [
+    {
+     "id": "open",
+     "transitions": [
+      "T1",
+      "T2"
+     ],
+     "label": "the page opened → the title usable, its first image",
+     "declared": "B",
+     "observed": "V",
+     "verdict": "better than declared",
+     "seconds": 6.3,
+     "ended": true,
+     "keys": [
+      268436032,
+      268436032
+     ],
+     "missing": "",
+     "ms": {
+      "I": 0,
+      "V": 1950,
+      "A": 0,
+      "B": 0
+     },
+     "episodes": [
+      {
+       "cls": "V",
+       "ms": 550,
+       "why": "hitch",
+       "works": [
+        "the tracer",
+        "sky",
+        "pipelines",
+        "ranger"
+       ]
+      },
+      {
+       "cls": "V",
+       "ms": 1100,
+       "why": "stand-in",
+       "works": [
+        "the tracer",
+        "sky",
+        "pipelines",
+        "ranger",
+        "compute pipeline",
+        "the light probe",
+        "the refining tracer"
+       ]
+      }
+     ],
+     "frames": [
+      "remote-results/load-walk/warm/open-000.jpg"
+     ]
+    },
+    {
+     "id": "launch",
+     "transitions": [
+      "T4"
+     ],
+     "label": "the title → by ship, the Ranger, Gargantua's side (the entry's veil)",
+     "declared": "B",
+     "observed": "B",
+     "verdict": "as declared",
+     "seconds": 2.2,
+     "ended": true,
+     "keys": [
+      268436032,
+      268436192
+     ],
+     "missing": "",
+     "ms": {
+      "I": 0,
+      "V": 0,
+      "A": 0,
+      "B": 2000
+     },
+     "episodes": [
+      {
+       "cls": "B",
+       "ms": 2000,
+       "why": "veil/gpu",
+       "works": [
+        "the far field",
+        "maps",
+        "scene-tracer",
+        "the tracer",
+        "compute pipeline",
+        "the light probe",
+        "the aerial perspective"
+       ]
+      }
+     ],
+     "frames": [
+      "remote-results/load-walk/warm/launch-000.jpg",
+      "remote-results/load-walk/warm/launch-001.jpg",
+      "remote-results/load-walk/warm/launch-002.jpg"
+     ]
+    },
+    {
+     "id": "earth",
+     "transitions": [
+      "T5"
+     ],
+     "label": "a scene chosen in game: the Earth, the Himalaya from orbit",
+     "declared": "V",
+     "observed": "V",
+     "verdict": "as declared",
+     "seconds": 2.1,
+     "ended": true,
+     "keys": [
+      268436192,
+      67109600
+     ],
+     "missing": "",
+     "ms": {
+      "I": 0,
+      "V": 700,
+      "A": 0,
+      "B": 0
+     },
+     "episodes": [
+      {
+       "cls": "V",
+       "ms": 567,
+       "why": "stand-in",
+       "works": [
+        "compute pipeline",
+        "scene-tracer",
+        "earth",
+        "iss",
+        "the tracer"
+       ]
+      }
+     ],
+     "frames": [
+      "remote-results/load-walk/warm/earth-000.jpg",
+      "remote-results/load-walk/warm/earth-001.jpg",
+      "remote-results/load-walk/warm/earth-002.jpg"
+     ]
+    },
+    {
+     "id": "gargantua",
+     "transitions": [
+      "T5"
+     ],
+     "label": "a scene chosen in game: Gargantua again, along the disk",
+     "declared": "V",
+     "observed": "I",
+     "verdict": "better than declared",
+     "seconds": 2.1,
+     "ended": true,
+     "keys": [
+      67109600,
+      268436032
+     ],
+     "missing": "",
+     "ms": {
+      "I": 0,
+      "V": 0,
+      "A": 0,
+      "B": 0
+     },
+     "episodes": [],
+     "frames": [
+      "remote-results/load-walk/warm/gargantua-000.jpg",
+      "remote-results/load-walk/warm/gargantua-001.jpg",
+      "remote-results/load-walk/warm/gargantua-002.jpg"
+     ]
+    },
+    {
+     "id": "gpu-loss",
+     "transitions": [
+      "T28"
+     ],
+     "label": "the GPU device lost, recovered",
+     "declared": "B",
+     "observed": "B",
+     "verdict": "as declared",
+     "seconds": 4.3,
+     "ended": true,
+     "keys": [
+      268436032,
+      268436032
+     ],
+     "missing": "",
+     "ms": {
+      "I": 0,
+      "V": 667,
+      "A": 0,
+      "B": 2200
+     },
+     "episodes": [
+      {
+       "cls": "B",
+       "ms": 2200,
+       "why": "veil/gpu",
+       "works": [
+        "gpu",
+        "shaders",
+        "pipelines",
+        "sky",
+        "stars",
+        "ranger",
+        "the tracer",
+        "compute pipeline",
+        "the light probe"
+       ]
+      },
+      {
+       "cls": "V",
+       "ms": 667,
+       "why": "stand-in",
+       "works": [
+        "the light probe",
+        "compute pipeline",
+        "the refining tracer"
+       ]
+      }
+     ],
+     "frames": [
+      "remote-results/load-walk/warm/gpu-loss-000.jpg",
+      "remote-results/load-walk/warm/gpu-loss-001.jpg",
+      "remote-results/load-walk/warm/gpu-loss-002.jpg",
+      "remote-results/load-walk/warm/gpu-loss-003.jpg",
+      "remote-results/load-walk/warm/gpu-loss-004.jpg"
+     ]
+    }
+   ]
+  }
+ ]
+}
