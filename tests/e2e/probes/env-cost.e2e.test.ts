@@ -111,10 +111,14 @@ describe.skipIf(!E2E)("the cost bench v2: each precision knob, each environment,
   let app: App;
   const rows: Row[] = [];
   let witness: { full: number; half: number } | null = null;
+  let seenMachine: unknown = null;
   beforeAll(async () => {
     mkdirSync(OUT, { recursive: true });
     app = await App.boot({ width: 1600, height: 1000, hash: "scene=game:artemis", tiles: true });
     await app.waitFor("__bh.camera && __bh.renderer.firstFrameDoneAt > 0", 120_000);
+    // (the machine as the game sees it — its fingerprint, the class recognised —: kept with the sheet, the machine kit's input, RM13)
+    await app.waitFor("!!__bh.machine().fingerprint", 30_000).catch(() => {});
+    seenMachine = await app.js<unknown>("(({ fingerprint, class: c }) => ({ fingerprint, class: c?.id ?? null }))(__bh.machine())");
   }, 300_000);
   afterAll(() => {
     if (rows.length) {
@@ -123,7 +127,11 @@ describe.skipIf(!E2E)("the cost bench v2: each precision knob, each environment,
       const file = `${OUT}/${MACHINE}-${day}.json`;
       writeFileSync(
         file,
-        JSON.stringify({ machine: MACHINE, commit, at: new Date().toISOString(), frames: FRAMES, witness, envs: rows }, null, 1),
+        JSON.stringify(
+          { machine: MACHINE, commit, at: new Date().toISOString(), frames: FRAMES, seen: seenMachine, witness, envs: rows },
+          null,
+          1,
+        ),
       );
       console.log(`  written: ${file}`);
     }

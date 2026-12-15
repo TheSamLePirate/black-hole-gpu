@@ -189,3 +189,19 @@ export function profileFor(machine: string | null, env: EnvId | null, profiles: 
   if (!machine || !env) return null;
   return profiles.find((p) => p.machine === machine && p.env === env) ?? null;
 }
+
+/**
+ * RM13 — the machine kit's proposal for a machine no class recognises: a class told by its adapter's vendor, its cores and its screen's
+ * ratio (the lab's Macs are told so), Sam's floor and aim to set (the M1 Max's 30 and 60 as the starting point). Printed by
+ * scripts/machine-kit.ts, written into MACHINE_CLASSES by hand — a machine's floor is Sam's decision.
+ */
+export function proposeClass(fp: MachineFingerprint, id: string): MachineClass {
+  const vendor = fp.vendor.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return {
+    id,
+    label: id,
+    floorFps: 30,
+    aimFps: 60,
+    match: { ...(vendor ? { vendor: new RegExp(vendor, "i") } : {}), cores: fp.cores, dpr: fp.dpr },
+  };
+}

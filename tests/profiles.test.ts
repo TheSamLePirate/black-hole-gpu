@@ -7,6 +7,7 @@ import {
   type MachineFingerprint,
   optimise,
   profileFor,
+  proposeClass,
   recogniseMachine,
 } from "../src/quality/profiles";
 import { KNOBS } from "../src/quality/knobs";
@@ -198,5 +199,21 @@ describe("D4 — the display's refresh (displayRefresh)", () => {
   });
   test("negative witness: too few samples change nothing", () => {
     expect(displayRefresh([16.7, 16.7], 20)).toBe(20);
+  });
+});
+
+describe("RM13 — the machine kit's proposal (proposeClass)", () => {
+  test("a class that recognises its own fingerprint, not another's; the floor and aim left at the M1 Max's for Sam to set", () => {
+    const pc = fp({ vendor: "nvidia", architecture: "blackwell", cores: 32, dpr: 1, refreshMs: 6.9 });
+    const c = proposeClass(pc, "kerr-pc");
+    expect(recogniseMachine(pc, [c])?.id).toBe("kerr-pc");
+    expect(recogniseMachine({ ...pc, cores: 16 }, [c])).toBeNull();
+    expect(recogniseMachine({ ...pc, vendor: "apple" }, [c])).toBeNull();
+    expect([c.floorFps, c.aimFps]).toEqual([30, 60]);
+  });
+  test("a vendor with regex characters is matched literally", () => {
+    const odd = fp({ vendor: "a.b (x)" });
+    expect(recogniseMachine(odd, [proposeClass(odd, "odd")])?.id).toBe("odd");
+    expect(recogniseMachine(fp({ vendor: "aXb (x)" }), [proposeClass(odd, "odd")])).toBeNull();
   });
 });

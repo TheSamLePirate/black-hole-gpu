@@ -179,6 +179,24 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2026-12-15 23:15 UTC — RM13, le kit machine : une commande donne à une machine nouvelle sa classe et ses profils proposés (PLAN-REGLAGES-MACHINES)
+
+- **Contribution** : ouvrir une machine nouvelle (kerr-pc, d'autres ordinateurs) au profil mesuré se fait désormais par une
+  commande lancée sur la machine, plutôt qu'à la main.
+- **Changements** :
+  - `scripts/machine-kit.ts` ;
+  - `proposeClass` (`src/quality/profiles.ts`) ;
+  - le banc `env-cost` garde avec sa fiche la machine vue par le jeu (empreinte, classe) ;
+  - la fiche du mini dans `docs/progress/reglages-machines/kit/` ; le plan.
+- **Preuve** :
+  - sur kerr-mini (run `20261215-225324`) : reconnu, trois profils proposés, témoin positif du banc passé (27,3 → 9,6 ms) ;
+  - sur une empreinte inconnue (fictive, pour le test) : la classe proposée est imprimée et la reconnaît ;
+  - 2 tests unitaires (la proposition reconnaît sa propre empreinte, pas une autre ; un fabricant aux caractères spéciaux).
+- **Limites** :
+  - kerr-pc était injoignable le 15 décembre au soir : son profil reste à produire ;
+  - la vue « Profils » du tableau de bord reste à faire ;
+  - le plancher et la visée d'une machine nouvelle sont à fixer par Sam.
+
 ### 2026-12-15 23:00 UTC — RM13, première partie : le banc de nuit revérifie les profils et alerte (PLAN-REGLAGES-MACHINES, §8)
 
 - **Contribution** : le plancher atteint par D est surveillé. Un commit qui ferait sortir un environnement de son plancher, ou lui
