@@ -147,6 +147,21 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2026-12-15 02:20 UTC — VC1 : la carte des chargements complétée par lecture (documentation, §8, §19)
+
+- **Contribution** : savoir quelles transitions du jeu lancent un chargement ou un changement de shader sans rien anticiper
+  (§8 « anticiper les compilations »). Lecture seule, `main` à `148181651`.
+- **Réalisé** : [CARTE-CHARGEMENTS](docs/lore/CARTE-CHARGEMENTS.md) §4–§6 et §8 — 30 transitions avec leur fonction, les
+  chargements des appareils, les 102 scènes classées par bits K1–K7 (à ± 2 près), les premiers usages ;
+  [PLAN-VERIFICATION-CHARGEMENTS](docs/lore/PLAN-VERIFICATION-CHARGEMENTS.md) §7.
+- **Établi par lecture** : trois appelants seulement anticipent (`travelTo`, `titleHold`, `titleDepart`, tous dans
+  `main.ts`) ; le voile n'existe que pour un lancement direct depuis le titre ; `src/game/tools.ts` (missions, école, défis,
+  salons, TARS, `__bh`), les scènes choisies en jeu, les sauvegardes, le voyage du vaisseau piloté et la traversée du trou de
+  ver n'anticipent rien ; aucune pause n'est posée pour un chargement.
+- **Preuve** : lu dans le code (un agent de lecture, ses trois constats principaux revérifiés par `grep`). Aucune classe
+  observée, aucun test ni mesure ; quelques points inférés, listés en §8 de la carte.
+- **Suite** : VC2 (inventaire par AST).
+
 ### 2026-12-15 01:35 UTC — Carte des chargements et plan de vérification formelle des chargements (documentation, §8, §19, §20)
 
 - **Contribution** : préparer des compilations et des chargements prévus et prouvés (§8 « anticiper les compilations », §19

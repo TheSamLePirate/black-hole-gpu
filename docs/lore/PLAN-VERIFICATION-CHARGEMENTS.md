@@ -1,7 +1,7 @@
 # Plan — la vérification formelle des chargements
 
-**État (15 décembre 2026) : plan proposé, rien d'implémenté. Mode de travail : normal (aucune mention contraire de Sam).**
-VC0 est fait (les décisions ci-dessous). La carte de départ est [CARTE-CHARGEMENTS](CARTE-CHARGEMENTS.md).
+**État (15 décembre 2026) : VC0 et VC1 faits (documentation), rien d'implémenté. Mode de travail : normal (aucune mention
+contraire de Sam).** VC0 : les décisions ci-dessous. VC1 : la carte complétée par lecture (§7 ci-dessous). Prochain lot : VC2. La carte de départ est [CARTE-CHARGEMENTS](CARTE-CHARGEMENTS.md).
 
 Ce plan remplace la phase A et l'architecture `UniverseTelemetry` du [méta-plan Lore](META-PLAN-LORE-PARFAIT.md) : on ne décore
 pas une attente qu'on ne sait ni nommer ni mesurer. Les « triches » narratives viennent après, sur la carte prouvée.
@@ -100,7 +100,24 @@ VC1 à VC3 sont de la lecture et du statique. VC4 et VC5 touchent `src/`. VC6 et
 | Le registre devient un cinquième système de retour | il **remplace** la lecture directe des quatre existants pour le Lore et l'interface ; leur retrait daté dans le plan (règle 2) |
 | Classes déclarées trop optimistes | elles sont des hypothèses jusqu'à VC6 ; seule la classe observée compte |
 
-## 7. Questions ouvertes
+## 7. État des lots
+
+### VC1 — compléter la carte par lecture : fait (15 décembre 2026)
+
+Lecture seule, `main` à `148181651`. Résultat dans [CARTE-CHARGEMENTS](CARTE-CHARGEMENTS.md) §4 à §6 et §8.
+
+- **Trouvé** : dans tout le jeu, trois appelants seulement anticipent un chargement (`travelTo`, `titleHold`, `titleDepart`).
+  Le voile n'existe que pour un lancement direct depuis le titre. Une vingtaine de chemins de placement passent par
+  `src/game/tools.ts` sans rien anticiper (missions, école, défis, salons, TARS, `__bh`) ; de même les scènes choisies en jeu,
+  les sauvegardes, le voyage du vaisseau piloté et la traversée du trou de ver. Aucune pause du jeu n'est posée pour un
+  chargement. Un appareil sans maillage est invisible mais pilotable ; le drone est refusé tant que le relief n'est pas connu.
+- **Conséquences pour la suite** : VC4 doit explorer les placements de `tools.ts` et `applyPreset`, pas seulement les modes ;
+  les 102 scènes ne donnent que huit combinaisons des bits K1–K7 ; les `import()` ne sont pas un sujet (types seulement, sauf
+  le Linux embarqué et `net.js`).
+- **Non fait** : aucune observation ; les classes restent déclarées. Ce qui reste incertain est en §8 de la carte. « Plus aucun
+  ? » n'est donc tenu que pour les déclencheurs : les « ? » restants portent sur des classes, que seuls VC5 à VC7 trancheront.
+
+## 8. Questions ouvertes
 
 Aucune au 15 décembre 2026 : les trois questions posées (RM8, clé en fonction pure, ordre des parcours) sont devenues les
 décisions 7, 8 et 9.
