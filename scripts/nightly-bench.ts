@@ -24,7 +24,7 @@
 // consent (TCC), a dialog no one saw; ssh has the access, launchd not. Its own clone outside ~/Documents since, the remote runner's
 // GPU lock taken while J0 flies — the other sessions' night jobs on the same GPU —, each step written to progress.log.)
 
-import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { $ } from "bun";
@@ -91,6 +91,8 @@ const alive = (pid: number) => {
 /** The runner's GPU lock taken (a dead holder's taken over), `maxMs` at most: true when held. */
 async function takeGpu(maxMs: number): Promise<boolean> {
   if (!existsSync(dirname(GPU_LOCK))) return true;
+  // (run as a remote runner's job — scripts/remote.ts: the runner holds the lock for it already; waiting on it was a deadlock)
+  if (process.env.KERR_REMOTE_JOB) return true;
   const t0 = Date.now();
   for (;;) {
     try {
@@ -261,6 +263,105 @@ async function runContracts(commit: string, only: string[] | null) {
   }
 }
 
+/**
+ * PLAN-REGLAGES-MACHINES RM13 — the profiles' night: D's big e2e (tests/e2e/probes/profile-floor.e2e.test.ts) on a few environments,
+ * the game as the player has it (Game, automatic, the machine's profile), each environment's images a second kept. Judged against its
+ * own last nights: under the floor where it held, or a fifth of its rate lost — an alert. `--inject pixelRatio=2`: a regression
+ * set by hand on top of the profile (its positive witness), its rows marked and never a baseline.
+ */
+export const PROFILE_ENVS = ["orbit", "high", "night", "gargantua"] as const;
+export interface ProfileNight {
+  at: string;
+  commit: string;
+  host: string;
+  env: string;
+  /** the environment the game read, the images a second (median of the intervals), their p95 [ms], the floor held */
+  seen: string | null;
+  fps: number;
+  ivP95: number;
+  holds: boolean;
+  /** the regression injected (a witness): never a baseline */
+  inject?: string;
+}
+const PROFILES_LOG = join(DIR, "profiles.jsonl");
+
+/** The night's alerts: each environment against the median of its last seven nights (not injected) — under the floor where it held
+ *  the last time, or `limit` (0.15) of its rate lost. Fewer than three nights: only the floor. */
+export function judgeProfiles(night: ProfileNight[], before: ProfileNight[], limit = 0.15): string[] {
+  const out: string[] = [];
+  for (const r of night) {
+    const past = before.filter((b) => b.env === r.env && !b.inject).slice(-7);
+    const last = past.at(-1);
+    if (!r.holds && (!last || last.holds)) out.push(`${r.env}: under the floor, ${r.fps} images/s (p95 ${r.ivP95} ms)`);
+    if (past.length < 3) continue;
+    const v = past.map((b) => b.fps).sort((a, b) => a - b);
+    const base = v.length % 2 ? v[(v.length - 1) / 2]! : (v[v.length / 2 - 1]! + v[v.length / 2]!) / 2;
+    if (r.fps < base * (1 - limit))
+      out.push(`${r.env}: ${r.fps} images/s against ${base} the last nights (${((r.fps / base - 1) * 100).toFixed(0)} %)`);
+  }
+  return out;
+}
+
+/** The profiles' step: the e2e run, its sheet read, its rows appended, judged; the alerts written. Returns the alerts. */
+async function profilesNight(commit: string, inject: string | null): Promise<string[]> {
+  const host = (await $`hostname -s`.nothrow().quiet().text()).trim();
+  const out = join(DIR, "profiles-run");
+  rmSync(out, { recursive: true, force: true });
+  say(`profiles${inject ? ` (injected ${inject})` : ""}`);
+  const p = Bun.spawn([process.execPath, "test", "tests/e2e/probes/profile-floor.e2e.test.ts", "--timeout", "1800000"], {
+    cwd: ROOT,
+    env: {
+      ...process.env,
+      PATH: BUN_PATH,
+      E2E: "1",
+      E2E_HEADED: "0",
+      ENVS: PROFILE_ENVS.join(","),
+      SECONDS_EACH: "15",
+      FLOOR_MACHINE: "nightly",
+      FLOOR_OUT: out,
+      ...(inject ? { FLOOR_INJECT: inject } : {}),
+    },
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+  const [o, e] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text()]);
+  await p.exited;
+  writeFileSync(join(DIR, "profiles.log"), o + e);
+  const sheet = existsSync(out) ? (readdirSync(out).find((f) => f.endsWith(".json")) ?? null) : null;
+  if (!sheet) {
+    say("profiles: no sheet written");
+    return ["profiles: the e2e wrote no sheet (profiles.log)"];
+  }
+  const s = JSON.parse(readFileSync(join(out, sheet), "utf8")) as {
+    envs: { id: string; env: string | null; holds: boolean; play: { fps: number; ivP95: number } }[];
+  };
+  const at = new Date().toISOString();
+  const rows: ProfileNight[] = s.envs.map((r) => ({
+    at,
+    commit,
+    host,
+    env: r.id,
+    seen: r.env,
+    fps: r.play.fps,
+    ivP95: r.play.ivP95,
+    holds: r.holds,
+    ...(inject ? { inject } : {}),
+  }));
+  const before = existsSync(PROFILES_LOG)
+    ? readFileSync(PROFILES_LOG, "utf8")
+        .split("\n")
+        .filter(Boolean)
+        .map((l) => JSON.parse(l) as ProfileNight)
+    : [];
+  appendFileSync(PROFILES_LOG, rows.map((r) => JSON.stringify(r)).join("\n") + "\n");
+  const alerts = judgeProfiles(rows, before);
+  for (const a of alerts) appendFileSync(ALERTS, `- ${at} ${commit} profiles${inject ? ` (injected ${inject})` : ""}: ${a}\n`);
+  say(`profiles: ${rows.map((r) => `${r.env} ${r.fps}`).join(", ")}; ${alerts.length} alert(s)`);
+  console.log(`nightly profiles: ${rows.map((r) => `${r.env} ${r.fps}${r.holds ? "" : "✗"}`).join(", ")}`);
+  for (const a of alerts) console.log(`  ALERT ${a}`);
+  return alerts;
+}
+
 const readRows = (file: string): NightRow[] =>
   existsSync(file)
     ? readFileSync(file, "utf8")
@@ -327,6 +428,8 @@ async function run(pull: boolean, dry = false) {
   }
   // (the contracts, the GPU still held — the machine's warmth does not matter to a verdict)
   if (held) await contracts(commit, null);
+  // (RM13: the profiles played — after the contracts, the machine warm as a player's would be)
+  if (held) await profilesNight(commit, null).catch((e) => (say(`profiles: ${e}`), []));
   dropGpu();
   say(row.ok ? `measured: GPU p50 ${row.gpuP50} ms` : `not measured: ${row.note}`);
   const before = readRows(HISTORY);
@@ -415,6 +518,31 @@ async function fetchHistory(host: string) {
     console.log(`  ${r.at.slice(0, 16)} ${r.commit} ${r.ok ? `GPU p50 ${r.gpuP50?.toFixed(2)} ms, p95 ${r.gpuP95?.toFixed(2)}` : r.note}`);
   if (alerts.trim()) console.log(`  alerts:\n${alerts.trim()}`);
   await fetchContracts(host);
+  await fetchProfiles(host);
+}
+
+/** RM13 — the profiles' nights (profiles.jsonl) appended to docs/progress/reglages-machines/nightly-profiles.jsonl. */
+async function fetchProfiles(host: string) {
+  const text = await $`ssh -o ConnectTimeout=10 -o BatchMode=yes ${host} ${"cat ~/.kerr-lab/nightly/profiles.jsonl 2>/dev/null"}`
+    .nothrow()
+    .quiet()
+    .text();
+  const theirs = text
+    .split("\n")
+    .filter(Boolean)
+    .map((l) => JSON.parse(l) as ProfileNight);
+  const file = join(ROOT, "docs", "progress", "reglages-machines", "nightly-profiles.jsonl");
+  const ours = existsSync(file)
+    ? readFileSync(file, "utf8")
+        .split("\n")
+        .filter(Boolean)
+        .map((l) => JSON.parse(l) as ProfileNight)
+    : [];
+  const key = (r: ProfileNight) => `${r.at} ${r.env}`;
+  const had = new Set(ours.map(key));
+  const fresh = theirs.filter((r) => !had.has(key(r)));
+  if (fresh.length) appendFileSync(file, fresh.map((r) => JSON.stringify(r)).join("\n") + "\n");
+  console.log(`nightly: ${fresh.length} new profile rows from ${host} into ${file}`);
 }
 
 /** The contracts' nights (contracts.jsonl) appended to docs/progress/verification/nightly-contracts.jsonl — what the dashboard reads —,
@@ -467,8 +595,35 @@ if (import.meta.main) {
     } finally {
       dropGpu();
     }
+  } else if (cmd === "profiles") {
+    const at = process.argv.indexOf("--inject");
+    const commit = (await $`git -C ${ROOT} rev-parse --short HEAD`.nothrow().quiet().text()).trim() || process.env.KERR_COMMIT || "unknown";
+    if (!(await takeGpu(30 * 60_000))) {
+      console.error("nightly-bench profiles: the GPU lock not free in 30 min");
+      process.exit(1);
+    }
+    try {
+      // (--inject pixelRatio=2,earthRasterScale=1: the settings a witness night sets by hand, numbers read as numbers)
+      const inject =
+        at > 0
+          ? JSON.stringify(
+              Object.fromEntries(
+                process.argv[at + 1]!.split(",").map((kv) => {
+                  const [k, v = ""] = kv.split("=");
+                  return [k, v === "true" ? true : v === "false" ? false : Number.isFinite(Number(v)) ? Number(v) : v];
+                }),
+              ),
+            )
+          : null;
+      const alerts = await profilesNight(commit, inject);
+      process.exitCode = alerts.length ? 2 : 0;
+    } finally {
+      dropGpu();
+    }
   } else {
-    console.error("nightly-bench: run [--pull] [--dry] | install [--dry-now] | fetch [--host kerr-mini] | contracts [--only a,b]");
+    console.error(
+      "nightly-bench: run [--pull] [--dry] | install [--dry-now] | fetch [--host kerr-mini] | contracts [--only a,b] | profiles [--inject k=v,…]",
+    );
     process.exit(1);
   }
 }

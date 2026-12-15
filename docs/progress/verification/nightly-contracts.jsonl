@@ -19,3 +19,21 @@
 {"at":"2026-12-11T02:50:16.201Z","commit":"d71bd3e6","host":"mini-de-olivier","name":"topbar-map","ok":true,"pass":4,"fail":0,"ms":850699}
 {"at":"2026-12-11T02:50:43.974Z","commit":"d71bd3e6","host":"mini-de-olivier","name":"topbar-states","ok":true,"pass":4,"fail":0,"ms":27772}
 {"at":"2026-12-11T02:51:13.752Z","commit":"d71bd3e6","host":"mini-de-olivier","name":"ui-graph-census","ok":true,"pass":9,"fail":0,"ms":29777}
+{"at":"2026-12-13T02:36:07.436Z","commit":"9fe989ee","host":"Mac-mini-de-olivier","name":"ui-walk","ok":true,"pass":1,"fail":0,"ms":87133}
+{"at":"2026-12-13T02:37:42.321Z","commit":"9fe989ee","host":"Mac-mini-de-olivier","name":"ui-explore","ok":true,"pass":5,"fail":0,"ms":94885}
+{"at":"2026-12-13T02:38:20.131Z","commit":"9fe989ee","host":"Mac-mini-de-olivier","name":"settings-parity","ok":true,"pass":1,"fail":0,"ms":37809}
+{"at":"2026-12-13T02:51:33.388Z","commit":"9fe989ee","host":"Mac-mini-de-olivier","name":"topbar-map","ok":false,"pass":3,"fail":1,"note":"error: [data-testid=tb-render-stop] is not clickable: canvas#view > body.has-topbar.jet-hud.piloting > html.intro-short","ms":793258}
+{"at":"2026-12-13T02:52:00.572Z","commit":"9fe989ee","host":"Mac-mini-de-olivier","name":"topbar-states","ok":true,"pass":4,"fail":0,"ms":27184}
+{"at":"2026-12-13T02:52:30.204Z","commit":"9fe989ee","host":"Mac-mini-de-olivier","name":"ui-graph-census","ok":true,"pass":9,"fail":0,"ms":29631}
+{"at":"2026-12-14T02:35:38.037Z","commit":"b6e37112","host":"mini-de-olivier","name":"ui-walk","ok":true,"pass":1,"fail":0,"ms":95128}
+{"at":"2026-12-14T02:38:20.035Z","commit":"b6e37112","host":"mini-de-olivier","name":"ui-explore","ok":true,"pass":5,"fail":0,"ms":161997}
+{"at":"2026-12-14T02:39:07.835Z","commit":"b6e37112","host":"mini-de-olivier","name":"settings-parity","ok":true,"pass":1,"fail":0,"ms":47799}
+{"at":"2026-12-14T03:04:06.138Z","commit":"b6e37112","host":"mini-de-olivier","name":"topbar-map","ok":true,"pass":4,"fail":0,"ms":1498304}
+{"at":"2026-12-14T03:04:45.820Z","commit":"b6e37112","host":"mini-de-olivier","name":"topbar-states","ok":true,"pass":4,"fail":0,"ms":39680}
+{"at":"2026-12-14T03:05:25.943Z","commit":"b6e37112","host":"mini-de-olivier","name":"ui-graph-census","ok":true,"pass":9,"fail":0,"ms":40122}
+{"at":"2026-12-15T02:34:52.629Z","commit":"15167811","host":"mini-de-olivier","name":"ui-walk","ok":true,"pass":1,"fail":0,"ms":90160}
+{"at":"2026-12-15T02:37:09.953Z","commit":"15167811","host":"mini-de-olivier","name":"ui-explore","ok":true,"pass":5,"fail":0,"ms":137323}
+{"at":"2026-12-15T02:37:49.027Z","commit":"15167811","host":"mini-de-olivier","name":"settings-parity","ok":true,"pass":1,"fail":0,"ms":39075}
+{"at":"2026-12-15T02:57:13.013Z","commit":"15167811","host":"mini-de-olivier","name":"topbar-map","ok":true,"pass":4,"fail":0,"ms":1163985}
+{"at":"2026-12-15T02:57:40.324Z","commit":"15167811","host":"mini-de-olivier","name":"topbar-states","ok":true,"pass":4,"fail":0,"ms":27309}
+{"at":"2026-12-15T02:58:18.609Z","commit":"15167811","host":"mini-de-olivier","name":"ui-graph-census","ok":true,"pass":9,"fail":0,"ms":38285}

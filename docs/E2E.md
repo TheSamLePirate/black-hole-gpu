@@ -232,6 +232,14 @@ them: `ssh kerr-mini 'cd ~/kerr-nightly/black-hole-gpu && bun scripts/nightly-be
 condensed maps (`topbar-map.json` by `scripts/topbar-map.ts`, `topbar-states.json`) stay a session's to write: a night
 reports, it does not rewrite what the unit tests hold the graph to.
 
+**The profiles each night (15 Dec 2026, PLAN-REGLAGES-MACHINES RM13).** After the contracts, the same night plays
+`profile-floor` on four environments (orbit, high flight, Paris by night, Gargantua; 15 s each), the game as the player has it
+(Game, automatic, the machine's profile). Each environment is judged against its own last seven nights
+(`scripts/nightly-bench.ts judgeProfiles`): the floor lost where it held, or 15 % of its rate lost — an alert in
+`~/.kerr-lab/nightly/alerts.md`. `fetch` brings the rows into `docs/progress/reglages-machines/nightly-profiles.jsonl`. Alone:
+`bun scripts/nightly-bench.ts profiles`; its positive witness: `profiles --inject pixelRatio=2` (settings set by hand over the
+profile, the rows marked, never a baseline) — on 15 Dec it raised two alerts, the reference night none.
+
 ### Which Mac
 
 - A single quick file (< 1 min), or a test being written or debugged: **here** (Sam watches it in its window).

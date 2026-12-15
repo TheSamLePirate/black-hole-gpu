@@ -1,0 +1,8 @@
+{"at":"2026-12-15T21:46:37.219Z","commit":"473817075+","host":"mini-de-olivier","env":"orbit","seen":"E-ORB","fps":61.3,"ivP95":32.5,"holds":true}
+{"at":"2026-12-15T21:46:37.219Z","commit":"473817075+","host":"mini-de-olivier","env":"high","seen":"E-HAUT","fps":58.1,"ivP95":46.7,"holds":true}
+{"at":"2026-12-15T21:46:37.219Z","commit":"473817075+","host":"mini-de-olivier","env":"night","seen":"E-NUIT","fps":31.9,"ivP95":42.2,"holds":true}
+{"at":"2026-12-15T21:46:37.219Z","commit":"473817075+","host":"mini-de-olivier","env":"gargantua","seen":"E-ESP","fps":52.1,"ivP95":42.5,"holds":true}
+{"at":"2026-12-15T21:49:50.598Z","commit":"473817075+","host":"mini-de-olivier","env":"orbit","seen":"E-ORB","fps":55.2,"ivP95":35.2,"holds":true,"inject":"{\"pixelRatio\":2}"}
+{"at":"2026-12-15T21:49:50.598Z","commit":"473817075+","host":"mini-de-olivier","env":"high","seen":"E-HAUT","fps":30.4,"ivP95":66.1,"holds":false,"inject":"{\"pixelRatio\":2}"}
+{"at":"2026-12-15T21:49:50.598Z","commit":"473817075+","host":"mini-de-olivier","env":"night","seen":"E-NUIT","fps":20.7,"ivP95":69.3,"holds":false,"inject":"{\"pixelRatio\":2}"}
+{"at":"2026-12-15T21:49:50.598Z","commit":"473817075+","host":"mini-de-olivier","env":"gargantua","seen":"E-ESP","fps":30,"ivP95":60.5,"holds":true,"inject":"{\"pixelRatio\":2}"}

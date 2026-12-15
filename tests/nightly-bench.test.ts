@@ -49,3 +49,34 @@ test("a Git LFS pointer read (the night's clone has pointers, made real for the 
   expect(lfsPointer("export const x = 1;\n")).toBeNull();
   expect(lfsPointer(`version https://git-lfs.github.com/spec/v1\noid sha256:short\nsize 1\n`)).toBeNull();
 });
+
+// PLAN-REGLAGES-MACHINES RM13 — the profiles' night: each environment against its own last nights. Witnesses: a fifth of the rate lost
+// and the floor newly lost are caught; the same night and a 10 % dip are not; an injected night is never a baseline.
+describe("the profiles' night: its alerts", () => {
+  const { judgeProfiles } = require("../scripts/nightly-bench") as typeof import("../scripts/nightly-bench");
+  const r = (env: string, fps: number, holds = true, inject?: string) => ({
+    at: `${Math.random()}`,
+    commit: "x",
+    host: "kerr-mini",
+    env,
+    seen: null,
+    fps,
+    ivP95: 35,
+    holds,
+    ...(inject ? { inject } : {}),
+  });
+  const before = [57, 56, 58, 57, 56].map((v) => r("high", v));
+  test("positive: the rate lost by a fifth, and the floor newly lost, are alerts", () => {
+    expect(judgeProfiles([r("high", 40)], before)).toHaveLength(1);
+    expect(judgeProfiles([r("high", 20, false)], before)).toHaveLength(2);
+  });
+  test("negative: the same night, a 10 % dip — nothing; a floor already lost the night before — not said again", () => {
+    expect(judgeProfiles([r("high", 57)], before)).toEqual([]);
+    expect(judgeProfiles([r("high", 52)], before)).toEqual([]);
+    expect(judgeProfiles([r("sea", 30, false)], [r("sea", 30, false)])).toEqual([]);
+  });
+  test("an injected night is never a baseline", () => {
+    const injected = [20, 20, 20, 20].map((v) => r("high", v, false, '{"pixelRatio":2}'));
+    expect(judgeProfiles([r("high", 40)], [...before, ...injected])).toHaveLength(1);
+  });
+});

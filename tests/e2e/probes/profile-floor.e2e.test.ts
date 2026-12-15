@@ -19,6 +19,7 @@ const DATA_MAX_S = Number(process.env.DATA_MAX_S ?? 60);
 const MACHINE = process.env.FLOOR_MACHINE ?? hostname().replace(/\.local$/, "");
 const OUT = process.env.FLOOR_OUT ?? "docs/progress/reglages-machines/profils";
 const picked = process.env.ENVS ? process.env.ENVS.split(",") : null;
+const INJECT = process.env.FLOOR_INJECT ? (JSON.parse(process.env.FLOOR_INJECT) as Record<string, unknown>) : null;
 const list = picked ? ENVS.filter((e) => picked.includes(e.id)) : ENVS;
 
 const thermal = () =>
@@ -109,6 +110,11 @@ describe.skipIf(!E2E)("the profiles played: the floor in each environment, this 
   for (const e of list)
     test(`${e.id}: ${e.label}`, async () => {
       const { missing } = await placeEnv(app, e, DATA_MAX_S);
+      // (FLOOR_INJECT: a regression set by hand over the profile — the nightly's positive witness, RM13 —, through the game's own set)
+      if (INJECT)
+        await app.js(
+          `(() => { for (const [k, v] of Object.entries(${JSON.stringify(INJECT)})) __bh.game.set(k, v); __bh.touch(); return 1; })()`,
+        );
       // (the environment taken — its dwell — and the governors settled from the load)
       await Bun.sleep(4000);
       const env = await app.js<string | null>("__bh.env().id");

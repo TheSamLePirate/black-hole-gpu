@@ -179,6 +179,24 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2026-12-15 23:00 UTC — RM13, première partie : le banc de nuit revérifie les profils et alerte (PLAN-REGLAGES-MACHINES, §8)
+
+- **Contribution** : le plancher atteint par D est surveillé. Un commit qui ferait sortir un environnement de son plancher, ou lui
+  ferait perdre 15 % de cadence, est signalé dès la nuit suivante.
+- **Changements** :
+  - `scripts/nightly-bench.ts` : l'étape `profiles` (après J0 et les contrats), `judgeProfiles`, la commande `profiles
+    [--inject k=v]`, le rapatriement par `fetch` ; sous un job du lanceur distant, le verrou GPU est considéré comme déjà pris (c'était
+    une attente sans fin) ;
+  - e2e `profile-floor` : l'option `FLOOR_INJECT` ;
+  - documentation : E2E.md, E2E-CATALOGUE, le plan ; les nuits dans `docs/progress/reglages-machines/nightly-profiles.jsonl`.
+- **Preuve (mesuré)** :
+  - sur kerr-mini, une nuit de référence : orbite 61, vol haut 58, nuit 32, Gargantua 52 images/s, sans alerte ;
+  - puis une nuit avec `--inject pixelRatio=2` : deux alertes (vol haut 30, nuit 21, sous le plancher) ;
+  - 3 tests unitaires du verdict, avec témoins positifs et négatifs.
+- **Limites** :
+  - la règle de cadence demande trois nuits d'historique ;
+  - restent la vue « Profils » du tableau de bord et le kit machine (le profil de kerr-pc).
+
 ### 2026-12-15 22:55 UTC — Fin de D : le plancher joué avec les profils, sur les deux Macs (PLAN-REGLAGES-MACHINES RM6, §8, J0 §2)
 
 - **Contribution** : le profil par machine et par environnement, joué comme un joueur le joue, rapproche les deux Macs de leur
