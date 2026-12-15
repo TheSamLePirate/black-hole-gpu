@@ -34,8 +34,9 @@ dater ([GRAPHICS-PIPELINE](docs/GRAPHICS-PIPELINE.md) §5.1).
 **Jouable partout (15 déc.)** — [PLAN-REGLAGES-MACHINES](docs/PLAN-REGLAGES-MACHINES.md) §0 quinquies : plancher de 30 images/s sur
 le M1 Max et de 24 sur le mini ; compilations prévues, sans image figée ; cockpit vivant et monde filaire pendant les attentes,
 simulation figée. Chantiers A (mesure) → B + C → D. A0–A5 faits (registre des attentes, matrice mesurée sur les deux Macs, premier parcours à froid, orbite tracée inventoriée, boutons
-classés) ; B1 (clé en fonction pure) et B2 (étage 0 : plus d'image figée quand une clé manque, e2e `stage0`) faits ; B3 (file d'anticipation unique) et B4 (calibration après un changement des shaders) faits en première étape, ainsi que C1 (un seul état d'attente, `__bh.loads.wait()`, lu par TARS) et le premier lot de B5 (pipelines tardifs une fois par device) ;
-prochain lot : B5, les clés et les gros noyaux.
+classés) ; B1 (clé en fonction pure) et B2 (étage 0 : plus d'image figée quand une clé manque, e2e `stage0`) faits ; B3 (file d'anticipation unique) et B4 (calibration après un changement des shaders) faits en première étape, ainsi que C1 (un seul état d'attente, `__bh.loads.wait()`, lu par TARS) et le premier lot de B5 (pipelines tardifs une fois par device). **Gros e2e de fin de B à vrai froid sur le mini : 0 s d'image
+figée (avant 20,3 s), voile du lancement 3,1 s (avant 27,9 s)** ; reste la saccade (≈ 0,7 s entre images pendant les compilations).
+C2 (cockpit sur l'étage 0) fait ; B6 attend Q24 ; prochain lot : C3.
 
 **Immeubles pendant une éclipse (15 déc.)** — En totalité, les murs de Burgos brillaient en orange : la lumière renvoyée par le sol
 prenait le plein Soleil. Corrigé dans le raster, le sol tracé et le décor tracé ; murs ÷ ciel 5,3 → 0,40, gardé par l'e2e
@@ -172,6 +173,23 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-15 18:55 UTC — Fin de B (gros e2e, en partie) et C2 : plus d'image figée à vrai froid, le cockpit sur l'étage 0 (PLAN-REGLAGES-MACHINES, §7, §19)
+
+- **Contribution** : le gros e2e de fin du chantier B, sur kerr-mini à vrai froid (cache Metal vidé) : le parcours A3 (titre → Ranger
+  à Gargantua → la Terre → Gargantua → perte du GPU) rejoué après B2–B5. **0 s d'image figée** sur tout le parcours (avant : 20,3 s vers
+  la Terre) ; le voile du lancement passe de 27,9 s à 3,1 s (il ne retient plus l'entrée pour le noyau de la scène, l'étage 0 la
+  montre). C2 : le cockpit est dessiné sur l'étage 0 à chaque image, prouvé par e2e.
+- **Changements** : `tests/e2e/load-walk.e2e.test.ts` (l'anticipation et la calibration relevées par passage ; aucun A attendu) ;
+  `tests/e2e/stage0.e2e.test.ts` (C2 : le cockpit sur l'étage 0, témoins positif 8/8 et négatif 0/3) ; graphe des chargements (T5
+  déclaré V à froid, ligne de base LOAD-2 13 → 12) ; CARTE-CHARGEMENTS ; plan (lignes fin de B, B6, C2) ; carnet (`compilations.md`).
+- **Preuve** : mesuré, run `20261215-194608-b-end-walk` (kerr-mini, plein écran), `docs/progress/verification/load-walk-last.json` ;
+  e2e `stage0` sur ce Mac (5/5). Planche [b-fin-parcours-2026-12-15.png](docs/progress/reglages-machines/b-fin-parcours-2026-12-15.png).
+- **Limites** : pendant les compilations du lancement à froid les images arrivent à ≈ 0,7 s d'écart (l'étage 0 se voit, saccadé) ;
+  le M1 Max à froid n'est pas mesuré (le vidage du cache Metal n'est permis que sur le mini) ; les parcours F-35 et A320 restent ;
+  l'anticipation (B3) et la calibration (B4) ne sont pas exercées par une page e2e (ni titre ni voyage) ; le seuil d'attente (Q10)
+  revient à Sam. B6 attend la décision Q24.
+- **Suite** : C3 (volets et vue cockpit forcée, machine d'état déclarée).
 
 ### 2026-12-15 18:45 UTC — B5 (premier lot) : les pipelines tardifs créés une fois, en asynchrone (PLAN-REGLAGES-MACHINES, §7, LOAD-4)
 

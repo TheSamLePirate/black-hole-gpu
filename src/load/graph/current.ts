@@ -288,7 +288,9 @@ export const CURRENT_LOAD_GRAPH: LoadGraph = {
       at: { file: M, anchor: "function applyPreset(name: string)" },
       works: ["K1", "K2", "K3", "K4", "K5", "K6", "K7", "K8", "K9", "K11", "D4", "D5", "D7", "D8"],
       ahead: [],
-      cold: "A",
+      // (V since B2 — stage 0 draws while the scene's kernel compiles —: observed at true cold on kerr-mini, the walk's Earth and
+      // Gargantua, 15 Dec 2026, run 20261215-194608-b-end-walk; before, A 20.3 s)
+      cold: "V",
       warm: "V",
     },
     {
@@ -534,7 +536,7 @@ export const LOAD_BASELINE: readonly string[] = [
   "load1:holds:T29",
   // LOAD-2 — the transitions declared blind
   "load2:blind:T4b:cold",
-  "load2:blind:T5:cold",
+
   "load2:blind:T6:cold",
   "load2:blind:T7:cold",
   "load2:blind:T8:cold",

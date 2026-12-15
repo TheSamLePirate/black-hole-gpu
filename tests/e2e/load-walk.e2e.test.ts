@@ -160,7 +160,14 @@ const result: {
   machine: string;
   commit: string;
   at: string;
-  passes: { pass: string; steps: StepResult[]; keys: { mismatches: number; census: unknown[] } }[];
+  passes: {
+    pass: string;
+    steps: StepResult[];
+    keys: { mismatches: number; census: unknown[] };
+    /** B3: the kernels asked ahead and their fate (in time, late, wasted); B4: the calibration's state */
+    anticipation?: unknown;
+    calibration?: unknown;
+  }[];
 } = {
   machine: MACHINE,
   commit: Bun.spawnSync(["git", "rev-parse", "--short", "HEAD"]).stdout.toString().trim(),
@@ -287,18 +294,33 @@ describe.skipIf(!E2E)("the loads' walk: by ship from the page to Gargantua, cold
     const keys = { mismatches: [...mismatchesBy.values()].reduce((a, b) => a + b, 0), census: [...census.values()] };
     console.log(`  ${pass}: ${keys.census.length} kernel keys reached, ${keys.mismatches} key mismatches`);
     for (const k of keys.census) console.log(`      ${k.key} (${k.frames} frames): ${k.parts.join(", ")}`);
-    result.passes.push({ pass, steps, keys });
+    // (B3/B4: what the anticipation asked and what became of it; the calibration — none on a first profile: nothing kept yet)
+    const anticipation = await app.js<{ asked: number; inTime: number; late: number; wasted: number; headStartMs: number | null }>(
+      "(() => { const r = __bh.loads.anticipation(); return { ...r, entries: r.entries.slice(-40) }; })()",
+    );
+    const calibration = await app.js<unknown>(
+      "(() => { const c = __bh.loads.calibration(); return { ...c, stored: { calibrated: c.stored.calibrated, keys: c.stored.keys.length } }; })()",
+    );
+    console.log(
+      `  ${pass}: anticipation — ${anticipation.asked} asked, ${anticipation.inTime} in time (head start ${anticipation.headStartMs ?? "—"} ms), ${anticipation.late} late, ${anticipation.wasted} wasted`,
+    );
+    result.passes.push({ pass, steps, keys, anticipation, calibration });
     const errors = app.cdp.errors.filter((e) => !/WebGPU device lost/i.test(e));
     app.close();
     app = null;
     return { steps, errors, mismatches: keys.mismatches };
   };
+  // (B's end — PLAN-REGLAGES-MACHINES: no compile leaves a frozen image — since B2, stage 0 draws when no kernel can: the walk's
+  // A episodes, none expected)
+  const frozen = (steps: StepResult[]) =>
+    steps.flatMap((s) => s.episodes.filter((e) => e.cls === "A").map((e) => `${s.id}: A ${e.ms} ms (${e.why})`));
 
   test("cold: a fresh Chrome profile, no shader cache", async () => {
     const { steps, errors, mismatches } = await walk("cold");
     expect(steps.filter((s) => !s.ended).map((s) => s.id)).toEqual([]);
     expect(mismatches).toBe(0);
     expect(errors).toEqual([]);
+    expect(frozen(steps)).toEqual([]);
   }, 1_800_000);
 
   test("warm: the same profile again — the returning player", async () => {
@@ -306,5 +328,6 @@ describe.skipIf(!E2E)("the loads' walk: by ship from the page to Gargantua, cold
     expect(steps.filter((s) => !s.ended).map((s) => s.id)).toEqual([]);
     expect(mismatches).toBe(0);
     expect(errors).toEqual([]);
+    expect(frozen(steps)).toEqual([]);
   }, 1_800_000);
 });

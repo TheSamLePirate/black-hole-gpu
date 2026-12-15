@@ -11,7 +11,10 @@ import { App, E2E, stopServer } from "./lib/app";
 // - negative, the old path: stage 0 off (__bh.loads.setStage0(false)) and the kernels missing — the register sees A (the image held).
 // What it learns: passing, a cold compile no longer freezes the picture in these scenes; failing, which: stage 0 not compiled, not
 // dispatched (A seen), or the register blind to it.
-// Done when: stage 0 compiled at the start, the three scenes V and not A, the old path A, 0 JS error. Duration: ~2 min on this Mac.
+// C2 (the cockpit without the world): in a scene with a flown craft, its cockpit is drawn over stage 0 on every sample
+// (`renderer.ship.ownDrawn`) — the frame goes on past a trace that found no kernel (resolve, display, the craft).
+// Done when: stage 0 compiled at the start, the three scenes V and not A, the cockpit drawn over it, the old path A, 0 JS error.
+// Duration: ~2 min on this Mac.
 
 const OUT = "remote-results/stage0";
 const KERNELS_IN =
@@ -75,14 +78,39 @@ describe.skipIf(!E2E)("stage 0: an image when no tracer kernel can draw the scen
       if ((await app.waitOptional(KERNELS_IN, 60_000)) === null) console.log(`  ${sc.id}: kernels not all in at 60 s`);
       await Bun.sleep(1500);
       await app.shot(`${OUT}/${sc.id}-0-scene.png`);
+      // (C2: the craft flown before — its cockpit drawn this frame: the own mask's stamp the frame's —, read again each 100 ms while
+      // stage 0 stands in for the world)
+      const DRAWN = "__bh.renderer.ownMaskStamp === __bh.renderer.frameStamp";
+      const flown = await app.js<boolean>(DRAWN);
       await app.js("(__bh.loads.reset(), __bh.loads.missKernels(2500), true)");
-      await Bun.sleep(900);
+      const cockpit: boolean[] = [];
+      for (let i = 0; i < 8; i++) {
+        await Bun.sleep(100);
+        cockpit.push(await app.js<boolean>(`__bh.loads.stage0().now && ${DRAWN}`));
+      }
       const mid = await app.js<{ now: boolean }>("__bh.loads.stage0()");
       await app.shot(`${OUT}/${sc.id}-1-stage0.png`);
-      await Bun.sleep(2600);
+      // (its negative witness — rule 3: the craft's passes left out, the probe sees no cockpit)
+      const skipped: boolean[] = [];
+      if (flown) {
+        await app.js("(__bh.renderer.debugSkipShip = true, true)");
+        for (let i = 0; i < 3; i++) {
+          await Bun.sleep(100);
+          skipped.push(await app.js<boolean>(DRAWN));
+        }
+        await app.js("(__bh.renderer.debugSkipShip = false, true)");
+      }
+      await Bun.sleep(1400);
       const r = await report();
       const kinds = r.episodes.map((e) => `${e.cls} ${e.why} ${Math.round(e.end - e.start)} ms`);
-      console.log(`  ${sc.id}: stage 0 drawing mid-way ${mid.now}; worst ${r.worst}; episodes ${kinds.join(" · ") || "—"}`);
+      console.log(
+        `  ${sc.id}: stage 0 drawing mid-way ${mid.now}; cockpit drawn over it ${cockpit.filter(Boolean).length}/${cockpit.length} (flown before: ${flown}); worst ${r.worst}; episodes ${kinds.join(" · ") || "—"}`,
+      );
+      // (C2 — the cockpit without the world: a craft drawn before stage 0 is drawn over it, every sample)
+      if (flown) {
+        expect(cockpit.every(Boolean)).toBe(true);
+        expect(skipped.some(Boolean)).toBe(false);
+      }
       writeFileSync(`${OUT}/${sc.id}.json`, JSON.stringify(r, null, 1));
       expect(mid.now).toBe(true);
       expect(r.counts.A ?? 0).toBe(0);
