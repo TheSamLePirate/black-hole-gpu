@@ -1831,6 +1831,9 @@ celle de sa première image (une exposition suivie image à image courrait aprè
 (12 vec4) et les `accum`, `moments`, `stamps` de la cible. **Les volets** (C3, 15 déc. 2026, D8) : dans un vaisseau, la vue cockpit
 prise pendant l'attente (`load/wait-view.ts`), l'étage 0 dessine des lames sombres là où serait le monde (`shut.x`, 0 ouvert … 1
 fermé, adouci en 0,6 s par le renderer) ; le verre du cockpit, dessiné dans la scène, les montre comme il montrerait le monde.
+**Le fondu** (C4, 15 déc. 2026) : l'image de la scène revenue, l'étage 0 est encore dispatché 600 ms après le tracé temps réel, mêlé
+par-dessus à un poids décroissant (`shut.y` < 1 : il lit `accum`, n'écrit ni `moments` ni `stamps`) — le filaire et les volets fondent
+dans l'image au lieu de disparaître d'un coup. Coût : un passage plein écran de plus pendant 0,6 s, non mesuré.
 `shadeLite` → `skyFill` → `clouds` (une image du ciel et du sol en quelques secondes) → `main` → `shadeWater`,
 `shadeMark`, `shadeStars` → `env` → `shade` (si décor), `discs` → [attente 1re image et fin du titre] → `lut`, `aerial`.
 Si une autre clé couvre déjà le tracé (`coveringVariant`), les noyaux raster passent avant `main`. Le **noyau général**

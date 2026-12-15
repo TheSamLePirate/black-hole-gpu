@@ -41,7 +41,7 @@ import {
   tracerEntryPoint,
 } from "./system/tracer-kernels";
 import { composeKernelKey, KeyCensus, type KeyInputs, NO_KEY_INPUTS } from "./system/kernel-key";
-import { Stage0, stage0Look } from "./system/stage0";
+import { STAGE0_FADE_MS, Stage0, stage0Look } from "./system/stage0";
 import { AnticipationQueue } from "./load/anticipation";
 import { calibrationEstimateS, fingerprint } from "./load/calibration";
 import { WgslSpecialiser } from "./system/wgsl-specialise";
@@ -6971,7 +6971,26 @@ export class Renderer {
    * B2 — stage 0 drawn into the live target: the camera of the last writeParams, its near body (lastNear) and the hole. Its colours
    * shown as written under the EV of its first frame (an exposure followed frame by frame would chase its own image).
    */
-  private drawStage0(enc: GPUCommandEncoder, t: Target, s?: Settings): boolean {
+  /**
+   * C4 — the world filling in: the scene's own image back after stage 0, stage 0 faded out over it (STAGE0_FADE_MS) rather than
+   * cut — the wireframe and the shutters (opening) melting into the image. Called after a realtime trace that drew.
+   */
+  private fadeStage0(enc: GPUCommandEncoder, t: Target, s: Settings, traced: boolean) {
+    if (!traced || this.stage0Now) return;
+    const now = performance.now();
+    if (this.stage0Prev) this.stage0FadeAt = now;
+    if (this.stage0FadeAt < 0) return;
+    // (below 1 from the first frame: a fade is the scene's frame, never stage 0's — else it would start itself again)
+    const k = Math.min(0.98, 1 - (now - this.stage0FadeAt) / STAGE0_FADE_MS);
+    if (k <= 0) return void (this.stage0FadeAt = -1);
+    this.drawStage0(enc, t, s, k);
+  }
+  private stage0FadeAt = -1;
+  /** C4: stage 0 fading out over the scene's image come back (since when [ms]; -1 none) */
+  get stage0Fading(): boolean {
+    return this.stage0FadeAt >= 0;
+  }
+  private drawStage0(enc: GPUCommandEncoder, t: Target, s?: Settings, fade = 1): boolean {
     const st = this.stage0;
     const cam = this.lastCam;
     if (!this.stage0On || !st?.ready || !cam || !s || t !== this.live) return false;
@@ -6995,10 +7014,12 @@ export class Renderer {
         gain: preExposure(this.stage0EV) / 2 ** this.stage0EV,
         time: this.lastTime,
         shutters: s.ship ? this.shutters : 0,
+        fade,
       },
       this.prof.pass("stage 0"),
     );
-    this.stage0Now = drawn;
+    // (a fade over the scene's own image: the scene drew this frame, not stage 0)
+    if (fade >= 1) this.stage0Now = drawn;
     return drawn;
   }
 
@@ -14950,6 +14971,8 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
         performance.now() >= this.holdSceneUntil &&
         this.dispatchTrace(enc, t, Math.ceil(t.width / block), Math.ceil(t.height / block), false, s);
       this.tracingRealtime = false;
+      // (C4: stage 0 faded out over the scene's image come back)
+      this.fadeStage0(enc, t, s, traced);
       this.dispatchEnv(enc, t, s);
       this.lastBlock = block;
       this.lastOffset = offset;

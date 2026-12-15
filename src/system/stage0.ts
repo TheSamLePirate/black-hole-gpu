@@ -29,7 +29,12 @@ export interface Stage0View {
   time: number;
   /** C3 (D8): a spacecraft's shutters closed over the windows, 0 open … 1 shut (drawn where the world would be) */
   shutters?: number;
+  /** C4: 1 the stage's image alone (the default); below, mixed over the scene's own image by that much — its fade-out */
+  fade?: number;
 }
+
+/** C4: how long stage 0 takes to fade out over the scene's image come back [ms] */
+export const STAGE0_FADE_MS = 600;
 
 export const STAGE0_FLOATS = 12 * 4;
 
@@ -58,7 +63,7 @@ export function stage0Inputs(v: Stage0View, out: Float32Array<ArrayBuffer> = new
   // aberration left out: a stand-in)
   set(9, -1, 0, 0, b.ab);
   set(10, ...b.tint, n?.radius ?? 1);
-  set(11, Math.min(1, Math.max(0, v.shutters ?? 0)), 0, 0, 0);
+  set(11, Math.min(1, Math.max(0, v.shutters ?? 0)), Math.min(1, Math.max(0, v.fade ?? 1)), 0, 0);
   return out;
 }
 

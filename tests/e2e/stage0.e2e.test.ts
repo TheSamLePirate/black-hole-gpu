@@ -100,12 +100,22 @@ describe.skipIf(!E2E)("stage 0: an image when no tracer kernel can draw the scen
         }
         await app.js("(__bh.renderer.debugSkipShip = false, true)");
       }
-      await Bun.sleep(1400);
+      await Bun.sleep(400);
+      // (C4: the scene's image back — stage 0 fading out over it, not cut: seen in 50 ms samples over 1.2 s)
+      const fades: boolean[] = [];
+      for (let i = 0; i < 24; i++) {
+        fades.push(await app.js<boolean>("__bh.loads.stage0().fading"));
+        await Bun.sleep(50);
+      }
       const r = await report();
       const kinds = r.episodes.map((e) => `${e.cls} ${e.why} ${Math.round(e.end - e.start)} ms`);
       console.log(
         `  ${sc.id}: stage 0 drawing mid-way ${mid.now}; cockpit drawn over it ${cockpit.filter(Boolean).length}/${cockpit.length} (flown before: ${flown}); worst ${r.worst}; episodes ${kinds.join(" · ") || "—"}`,
       );
+      console.log(`  ${sc.id}: C4 fading seen in ${fades.filter(Boolean).length}/${fades.length} samples after the kernels came back`);
+      // (seen, and over: STAGE0_FADE_MS is 600 ms — a fade that never ended, stage 0 starting itself again, fills every sample)
+      expect(fades.some(Boolean)).toBe(true);
+      expect(fades.filter(Boolean).length).toBeLessThan(20);
       // (C2 — the cockpit without the world: a craft drawn before stage 0 is drawn over it, every sample)
       if (flown) {
         expect(cockpit.every(Boolean)).toBe(true);

@@ -18,7 +18,8 @@ struct Stage0 {
   light: vec4f,  // the direction the light comes from, camera frame; w: the hole shadow's sine of angular radius
   hole: vec4f,   // the hole's direction, camera frame; w: the near body's a/b (its polar squash; 1 a sphere)
   tint: vec4f,   // the body's colour (linear); w: its radius in the tracer's depth unit (moments.y)
-  shut: vec4f,   // x: C3's shutters over a spacecraft's windows (0 open … 1 shut — PLAN-REGLAGES-MACHINES, D8); yzw unused
+  shut: vec4f,   // x: C3's shutters over a spacecraft's windows (0 open … 1 shut — PLAN-REGLAGES-MACHINES, D8); y: C4's fade (1: the
+                 // stage alone; below, mixed by that much over the scene's own image come back — its depth and stamp kept); zw unused
 }
 
 @group(0) @binding(0) var<uniform> S: Stage0;
@@ -132,6 +133,11 @@ fn stage0(@builtin(global_invocation_id) gid: vec3u) {
     let seam = smoothstep(0.0, 0.05, f) * (1.0 - smoothstep(0.95, 1.0, f));
     let brush = 0.92 + 0.08 * f32(hash3(vec3u(gid.x / 2u, gid.y / 20u, 7u)) & 1023u) / 1023.0;
     col = mix(col, vec3f(0.030, 0.034, 0.040) * (0.6 + 0.9 * lip) * seam * brush, S.shut.x);
+  }
+  // (C4: fading out over the scene's own image — its depth and its stamp, this frame's, left as the tracer wrote them)
+  if (S.shut.y < 1.0) {
+    accum[idx] = vec4f(mix(accum[idx].rgb, col * S.fwd.w, S.shut.y), 1.0);
+    return;
   }
   accum[idx] = vec4f(col * S.fwd.w, 1.0);
   moments[idx] = vec2f(0.0, depth);

@@ -905,6 +905,8 @@ export function installBh(c: BhContext) {
           compileMs: Math.round(renderer.stage0?.compileMs ?? 0),
           now: renderer.stage0Now,
           on: renderer.stage0On,
+          // (C4: fading out over the scene's own image come back)
+          fading: renderer.stage0Fading,
         }),
         setStage0: (on: boolean) => {
           renderer.stage0On = on;

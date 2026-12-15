@@ -1166,8 +1166,8 @@ while `earthTiles.pending > 0`, and `held image` while `holdImage` runs. The reg
   witness (`renderer.holdSceneUntil`).
 - `missKernels(ms)` (15 Dec 2026, B2): for `ms` (30 s at most) the scene's realtime tracer kernels — and the waiting sky's — are taken
   as missing, as on a cold cache: stage 0 draws (`renderer.missKernelsUntil`). The register then sees V `"stage-0"`, not A.
-- `stage0()` → `{ ready, failed, compileMs, now, on }`: stage 0 compiled (at the device's start), its compile [ms], drawing this frame,
-  switched on. `setStage0(on)`: off, a frame no kernel can draw keeps the last image again (the old path: A) — a lever of measure.
+- `stage0()` → `{ ready, failed, compileMs, now, on, fading }`: stage 0 compiled (at the device's start), its compile [ms], drawing
+  this frame, switched on, fading out over the scene's own image come back (C4, 600 ms — `renderer.stage0Fading`). `setStage0(on)`: off, a frame no kernel can draw keeps the last image again (the old path: A) — a lever of measure.
 - `anticipation()` (15 Dec 2026, B3) → `{ asked, inTime, late, wasted, wanted, bySource: {title|voyage|ahead|calibration: {asked,
   inTime, late, wasted}}, headStartMs, entries: [{key, source, askedAt, readyAt, usedAt, droppedAt}] }`: the kernels compiled ahead
   (`renderer.anticipation`) and what became of each — ready before the camera's first frame on it (in time; `headStartMs` the median
