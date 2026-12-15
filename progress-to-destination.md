@@ -36,8 +36,8 @@ le M1 Max et de 24 sur le mini ; compilations prévues, sans image figée ; cock
 simulation figée. Chantiers A (mesure) → B + C → D. A0–A5 faits (registre des attentes, matrice mesurée sur les deux Macs, premier parcours à froid, orbite tracée inventoriée, boutons
 classés) ; B1 (clé en fonction pure) et B2 (étage 0 : plus d'image figée quand une clé manque, e2e `stage0`) faits ; B3 (file d'anticipation unique) et B4 (calibration après un changement des shaders) faits en première étape, ainsi que C1 (un seul état d'attente, `__bh.loads.wait()`, lu par TARS) et le premier lot de B5 (pipelines tardifs une fois par device). **Gros e2e de fin de B à vrai froid sur le mini : 0 s d'image
 figée (avant 20,3 s), voile du lancement 3,1 s (avant 27,9 s)** ; reste la saccade (≈ 0,7 s entre images pendant les compilations).
-C2 (cockpit sur l'étage 0), C3 (vue cockpit prise, volets des vaisseaux), C4 (fondu de l'étage 0, première étape) et C5 (le vol tenu
-pendant l'attente) faits ; B6 attend Q24, Q19 appliquée selon sa proposition ; prochain lot : C6.
+chantier C fini (C1–C6, gros e2e à vrai froid sur kerr-mini : 0 s d'image figée, 0 s aveugle) ; B6 attend Q24, Q19 appliquée selon
+sa proposition, Q20 (style du filaire) à Sam ; prochain lot : D1 (le classificateur d'environnement).
 
 **Immeubles pendant une éclipse (15 déc.)** — En totalité, les murs de Burgos brillaient en orange : la lumière renvoyée par le sol
 prenait le plein Soleil. Corrigé dans le raster, le sol tracé et le décor tracé ; murs ÷ ciel 5,3 → 0,40, gardé par l'e2e
@@ -174,6 +174,20 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-15 20:50 UTC — C6 et la fin de C : toutes les transitions sous le même mécanisme, parcours à vrai froid sans image figée (PLAN-REGLAGES-MACHINES, §19)
+
+- **Contribution** : chantier C terminé. L'attente jouable n'est pas posée transition par transition. L'étage 0, la vue cockpit et les
+  volets, le fondu et le vol tenu se déclenchent sur ce que le renderer n'a pas pu dessiner, d'où que vienne le joueur.
+- **Changements** : `tests/e2e/load-walk.e2e.test.ts` (le voyage du Ranger vers la Lune T11, un placement par les outils T6, une
+  sauvegarde rechargée T9 ; chaque seconde, l'étage 0, la prise du vol, la vue cockpit ; « aveugle » refusé) ; `src/load/graph/current.ts`
+  (T6–T9 et T11 déclarés V à froid, LOAD-2 : 12 → 7) ; CARTE-CHARGEMENTS, E2E-CATALOGUE, plan ; planche
+  `docs/progress/reglages-machines/c-fin-parcours-images-2026-12-15.png` ; carnet (attentes, qualité d'image).
+- **Preuve** : le gros e2e de C, `load-walk` à vrai froid sur kerr-mini (run `20261215-203510-c-end-walk`, deux passes) : 0 s d'image
+  figée, 0 s aveugle, le vol tenu 88 s par l'attente à froid, la vue cockpit prise à chaque fois. Le même parcours sur ce Mac sans
+  fenêtre (pas un vrai froid) : passé. Graphe des chargements : `load-graph --check` sans erreur.
+- **Limites** : deux images d'étage 0 surexposées (l'exposition prise de la scène d'avant) ; T4b, T10, T12–T15 et T19 restent
+  déclarés A, faute d'être parcourus ; parcours F-35/A320 et M1 Max à froid non faits ; Q19 et Q20 à Sam. Suite : chantier D.
 
 ### 2026-12-15 20:10 UTC — C5 : la simulation figée tant que le monde ne peut pas s'afficher (PLAN-REGLAGES-MACHINES D7, §19)
 

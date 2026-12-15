@@ -299,7 +299,9 @@ export const CURRENT_LOAD_GRAPH: LoadGraph = {
       at: { file: "src/game/tools.ts", anchor: "flyAt" },
       works: ["K9", "K17", "K18", "K19", "D4", "D5", "D6", "D7"],
       ahead: [],
-      cold: "A",
+      // (V since B2 and C5 — stage 0 while the kernels compile, the flight held —: observed at true cold on kerr-mini, the walk's
+      // hover over Edwards, 15 Dec 2026, run 20261215-203510-c-end-walk — PLAN-REGLAGES-MACHINES C6)
+      cold: "V",
       warm: "V",
     },
     {
@@ -308,7 +310,8 @@ export const CURRENT_LOAD_GRAPH: LoadGraph = {
       at: { file: M, anchor: "const lessonPlace" },
       works: ["K9", "K17", "K18", "K19", "D4", "D5", "D6"],
       ahead: [],
-      cold: "A",
+      // (V: T6's road — flyAt — observed V at true cold, C6; not walked itself)
+      cold: "V",
       warm: "V",
     },
     {
@@ -317,7 +320,8 @@ export const CURRENT_LOAD_GRAPH: LoadGraph = {
       at: { file: "src/ui/netmatch.ts", anchor: "T.flyAt" },
       works: ["K9", "K17", "K18", "K19", "D4", "D5", "D6", "D23"],
       ahead: [],
-      cold: "A",
+      // (V: T6's road — flyAt — observed V at true cold, C6; not walked itself)
+      cold: "V",
       warm: "V",
     },
     {
@@ -326,7 +330,8 @@ export const CURRENT_LOAD_GRAPH: LoadGraph = {
       at: { file: "src/game/tools.ts", anchor: "importSave" },
       works: ["K1", "K2", "K3", "K4", "K5", "K6", "K7", "K9", "K19", "D4", "D5"],
       ahead: [],
-      cold: "A",
+      // (observed at true cold on kerr-mini — the walk's save loaded, back by the Moon —, C6, run 20261215-203510-c-end-walk)
+      cold: "V",
       warm: "V",
     },
     {
@@ -345,7 +350,9 @@ export const CURRENT_LOAD_GRAPH: LoadGraph = {
       at: { file: M, anchor: "function shipVoyage(" },
       works: ["K9", "K11", "D7", "D8", "P6", "P7"],
       ahead: [],
-      cold: "A",
+      // (observed at true cold on kerr-mini — the Ranger's voyage to the Moon, 60 s, stage 0 and the flight held 39 s, none blind —,
+      // C6, run 20261215-203510-c-end-walk)
+      cold: "V",
       warm: "V",
     },
     {
@@ -536,13 +543,7 @@ export const LOAD_BASELINE: readonly string[] = [
   "load1:holds:T29",
   // LOAD-2 — the transitions declared blind
   "load2:blind:T4b:cold",
-
-  "load2:blind:T6:cold",
-  "load2:blind:T7:cold",
-  "load2:blind:T8:cold",
-  "load2:blind:T9:cold",
   "load2:blind:T10:cold",
-  "load2:blind:T11:cold",
   "load2:blind:T12:cold",
   "load2:blind:T13:cold",
   "load2:blind:T14:cold",

@@ -12,6 +12,10 @@ import { App, E2E, stopServer } from "./lib/app";
 // loadings' graph (src/load/graph/current.ts, its class DECLARED from reading the code); the loads' register (__bh.loads, A1) gives
 // its class OBSERVED — the worst of the frames between the step's start and its end — with the time spent in V, A and B and the
 // works under way. A film strip, one picture a second, is kept for each step.
+// (15 Dec 2026, PLAN-REGLAGES-MACHINES C6 — the other transitions under the same mechanism: the Ranger's own voyage to the Moon (T11),
+// a placement by the tools — hovering over Edwards — (T6, the road of T7/T8's missions, lessons and rooms), a save loaded (T9).
+// Each second also reads the wait's mechanism: stage 0 standing in, the flight held by the wait (C5 — a second with stage 0 drawing
+// and nothing holding the flight is « blind »: none expected), the cockpit view taken (C3).)
 //
 // What it learns: passing, every step of the walk reached, its observed class written next to its declared one (an observed class
 // worse than the declared one is a defect, dated in the report and the journal; a better one settles a « ? » or corrects the map);
@@ -83,6 +87,39 @@ const STEPS: Step[] = [
     cap: 300,
   },
   {
+    id: "voyage",
+    transitions: ["T11"],
+    label: "the Ranger's own voyage, from the Earth's orbit to the Moon",
+    act: async (app) => {
+      const why = await app.js<string | null>(`(__bh.settings.voyageWho = "ship", __bh.goTo("moon"))`);
+      if (why) throw new Error(`no voyage: ${why}`);
+    },
+    until: `!__bh.voyage() && __bh.settings.target === "moon" && ${IN_GAME}`,
+    cap: 180,
+  },
+  {
+    id: "hover",
+    transitions: ["T6"],
+    label: "a placement by the tools: the Ranger hovering 1.5 km over Edwards (the game by the Moon saved first)",
+    act: async (app) => {
+      await app.js(
+        `(window.__walkSave = JSON.stringify(__bh.game.snapshot("walk")), __bh.game.hoverOver("earth", 34.9, -117.88, 1.5), true)`,
+      );
+    },
+    until: IN_GAME,
+    cap: 180,
+  },
+  {
+    id: "save",
+    transitions: ["T9"],
+    label: "a save loaded: back by the Moon",
+    act: async (app) => {
+      await app.js(`(__bh.freeze(false), __bh.game.importSave(window.__walkSave, false), true)`);
+    },
+    until: IN_GAME,
+    cap: 180,
+  },
+  {
     id: "gargantua",
     transitions: ["T5"],
     label: "a scene chosen in game: Gargantua again, along the disk",
@@ -129,6 +166,9 @@ interface StepResult {
   /** its episodes A and B, and its longest V */
   episodes: { cls: LoadClass; ms: number; why: string; works: string[] }[];
   frames: string[];
+  /** C6: the wait's mechanism read each second — stage 0 drawing, the flight held by the wait, blind (stage 0 drawing, nothing
+   *  holding the flight), the cockpit view taken */
+  wait: { seconds: number; stage0: number; held: number; blind: number; forced: number };
 }
 
 /** Chrome's GPU-process Metal cache emptied (tests/e2e/probes/kernel-compile.e2e.test.ts) — the true cold of a first launch */
@@ -217,8 +257,21 @@ describe.skipIf(!E2E)("the loads' walk: by ship from the page to Gargantua, cold
       const frames: string[] = [];
       const wall0 = Date.now();
       let ended = false;
+      const wait = { seconds: 0, stage0: 0, held: 0, blind: 0, forced: 0 };
       for (let i = 0; ; i++) {
         const tick = Date.now();
+        const w = await app
+          .js<{ s0: boolean; h: string | null; f: boolean }>(
+            "({ s0: __bh.loads.stage0().now, h: __bh.held(), f: __bh.loads.waitView().phase === 'forced' })",
+          )
+          .catch(() => null);
+        if (w) {
+          wait.seconds++;
+          if (w.s0) wait.stage0++;
+          if (w.h === "wait") wait.held++;
+          if (w.s0 && w.h === null) wait.blind++;
+          if (w.f) wait.forced++;
+        }
         // (a scene's change takes a frame or more to reach the renderer: never ended before 1.5 s, the old scene's state not read as
         // the new one's — first walk, 15 Dec: the Earth « ready » in 0.5 s)
         ended =
@@ -280,9 +333,10 @@ describe.skipIf(!E2E)("the loads' walk: by ship from the page to Gargantua, cold
         ms,
         episodes: eps.slice(0, 20),
         frames,
+        wait,
       });
       console.log(
-        `  ${pass} ${s.id} (${s.transitions.join("+")}): ${seconds.toFixed(1)} s${ended ? "" : ` — NOT ENDED (${missing})`}; declared ${declared}, observed ${observed} (${verdict}); V ${ms.V} ms, A ${ms.A} ms, B ${ms.B} ms; key ${key0} → ${key1}`,
+        `  ${pass} ${s.id} (${s.transitions.join("+")}): ${seconds.toFixed(1)} s${ended ? "" : ` — NOT ENDED (${missing})`}; declared ${declared}, observed ${observed} (${verdict}); V ${ms.V} ms, A ${ms.A} ms, B ${ms.B} ms; key ${key0} → ${key1}; wait: stage 0 ${wait.stage0}/${wait.seconds} s, held ${wait.held}, blind ${wait.blind}, cockpit taken ${wait.forced}`,
       );
       for (const e of eps.filter((x) => x.cls === "A" || x.cls === "B"))
         console.log(`      ${e.cls} ${e.ms} ms (${e.why}): ${e.works.join(", ")}`);
@@ -312,8 +366,11 @@ describe.skipIf(!E2E)("the loads' walk: by ship from the page to Gargantua, cold
   };
   // (B's end — PLAN-REGLAGES-MACHINES: no compile leaves a frozen image — since B2, stage 0 draws when no kernel can: the walk's
   // A episodes, none expected)
-  const frozen = (steps: StepResult[]) =>
-    steps.flatMap((s) => s.episodes.filter((e) => e.cls === "A").map((e) => `${s.id}: A ${e.ms} ms (${e.why})`));
+  // (C's end: no second with stage 0 drawing and the flight running — C5 —, each walk's transitions included)
+  const frozen = (steps: StepResult[]) => [
+    ...steps.flatMap((s) => s.episodes.filter((e) => e.cls === "A").map((e) => `${s.id}: A ${e.ms} ms (${e.why})`)),
+    ...steps.filter((s) => s.wait.blind > 0).map((s) => `${s.id}: ${s.wait.blind} s blind (stage 0, the flight running)`),
+  ];
 
   test("cold: a fresh Chrome profile, no shader cache", async () => {
     const { steps, errors, mismatches } = await walk("cold");
