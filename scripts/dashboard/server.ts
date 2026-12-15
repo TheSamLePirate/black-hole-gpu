@@ -14,6 +14,7 @@ import index from "./ui/index.html";
 import { doctor, flightCtl, heat, lab, peek, pollHere, pollMini, pollPc } from "./lab";
 import { promoOffer, promoOutputs } from "./promo";
 import { getProofsSnapshot } from "./proofs";
+import { profilesSnapshot } from "./profiles";
 import { auditAllE2e } from "../e2e-taxonomy";
 import { behaviourSnapshot } from "./behaviour";
 import { campaigns, e2eReports, report, reportRootOf, safeDir, scenarios, series } from "./reports";
@@ -306,6 +307,7 @@ const server = Bun.serve<{ frames: boolean }>({
       });
     },
     "/api/bh": () => json(bhEntries()),
+    "/api/profiles": () => guard(() => json(profilesSnapshot())),
     "/api/docs/:name": (req: Req) => {
       const d = doc(req.params.name);
       return d === null

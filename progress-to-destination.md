@@ -179,6 +179,20 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2026-12-15 23:35 UTC — RM13 : la vue « Profils » du tableau de bord (PLAN-REGLAGES-MACHINES)
+
+- **Contribution** : les profils, leur partie au plancher et les nuits qui les surveillent se lisent d'un coup d'œil, au même endroit
+  que les preuves.
+- **Changements** :
+  - `scripts/dashboard/profiles.ts` et la route `/api/profiles` ;
+  - la vue `#profiles` dans `scripts/dashboard/ui/app.ts` ;
+  - E2E.md (la table des vues) et le plan.
+- **Preuve** :
+  - 2 tests unitaires (`tests/dashboard-profiles.test.ts` : un dossier à nous et celui du dépôt) ;
+  - la route interrogée sur un tableau de bord lancé pour l'occasion : 11 profils par Mac, 10 vues jouées chacun, 8 nuits.
+- **Non fait** : le rendu de la page n'a pas été regardé dans un navigateur.
+- **Reste de RM13** : le profil de kerr-pc (la machine était injoignable).
+
 ### 2026-12-15 23:15 UTC — RM13, le kit machine : une commande donne à une machine nouvelle sa classe et ses profils proposés (PLAN-REGLAGES-MACHINES)
 
 - **Contribution** : ouvrir une machine nouvelle (kerr-pc, d'autres ordinateurs) au profil mesuré se fait désormais par une

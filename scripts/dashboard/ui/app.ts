@@ -5,6 +5,7 @@ import type { Chart, Pt } from "../../../tests/flight/lib/charts";
 import type { FileResult, LogEvent, LogSummary, TestResult } from "../parse-log";
 import type { E2eLive } from "../../../tests/e2e/lib/live";
 import type { ThermalBrief, ThermalSeries } from "../../lib/thermal";
+import type { ProfilesSnapshot } from "../profiles";
 import { chartEl, clearZooms, fmt, setZoomListener, type Timeline, timelineEl } from "./charts";
 import { gauge, levelBands, lineChart, PRESSURE_COLOR, PRESSURE_NAMES, pill, wireSparks } from "./spark";
 import { liveReplayHolder, mountReplays, replayHolder } from "./replay";
@@ -115,6 +116,7 @@ const S = {
   files: null as FileInfo[] | null,
   shots: null as Shot[] | null,
   bh: null as BhEntry[] | null,
+  profiles: null as ProfilesSnapshot | null,
   meta: { host: "", commit: "", dirty: false, cwd: "" },
   connected: false,
   // the run picker's choices (kept across views)
@@ -357,6 +359,7 @@ const load = {
   files: async () => (S.files = await api<FileInfo[]>("/api/files")),
   shots: () => loadShots(),
   bh: async () => (S.bh = await api<BhEntry[]>("/api/bh")),
+  profiles: async () => (S.profiles = await api<ProfilesSnapshot>("/api/profiles")),
 };
 
 // ------------------------------------------------------------------------------------------- socket
@@ -523,6 +526,7 @@ const VIEWS: [string, string, string][] = [
   ["captures", "▣", "Captures"],
   ["flight", "✈", "Flight lab"],
   ["proofs", "✓", "Proofs & Graphs"],
+  ["profiles", "◐", "Profils"],
   ["page", "◈", "Live page · __bh"],
   ["api", "ƒ", "__bh API"],
   ["doc", "¶", "Docs"],
@@ -2446,6 +2450,118 @@ function paintPconsole() {
 // ------------------------------------------------------------------------------------------- __bh reference
 
 let apiQ = "";
+/** PLAN-REGLAGES-MACHINES RM13 — the « Profils » view: each machine's profile per environment, its last play against the floor (D's big
+ *  e2e), the nightly bench's nights (scripts/dashboard/profiles.ts). */
+function profilesPage() {
+  if (!S.profiles) {
+    load.profiles().then(schedule);
+    return h("div", { class: "page" }, h("div", { class: "empty" }, h("span", { class: "spinner" }), " Loading the profiles…"));
+  }
+  const P = S.profiles;
+  const light = (s: Record<string, unknown>) =>
+    Object.entries(s)
+      .filter(([k]) => k !== "realtimeBudget")
+      .map(([k, v]) => `${k} ${String(v)}`)
+      .join(", ") || "budget only";
+  const fpsCell = (fps: number, holds: boolean, p95: number) =>
+    h("td", { style: `color:var(${holds ? "--ok" : "--bad"})` }, `${fps} im/s · p95 ${p95} ms${holds ? "" : " ✗"}`);
+  const machines = P.machines.map((m) => {
+    const played = m.played;
+    return h(
+      "div",
+      { class: "card" },
+      h(
+        "h3",
+        {},
+        `${m.label} — floor ${m.floorFps}, aim ${m.aimFps} im/s`,
+        played ? ` · played ${played.at.slice(0, 16)} (${played.commit})` : " · never played",
+      ),
+      h(
+        "table",
+        { class: "t" },
+        h(
+          "tr",
+          {},
+          h("th", {}, "environment"),
+          h("th", {}, "profile (beside the budget)"),
+          h("th", {}, "bench p95 → est."),
+          h("th", {}, "played"),
+        ),
+        ...m.profiles.map((p) => {
+          const views = played?.envs.filter((e) => e.env === p.env) ?? [];
+          return h(
+            "tr",
+            {},
+            h("td", {}, p.env),
+            h("td", { title: p.source }, light(p.settings)),
+            h("td", {}, `${p.p95} → ${p.p95Estimated} ms`),
+            views.length
+              ? h(
+                  "td",
+                  {},
+                  ...views.map((v) =>
+                    h(
+                      "div",
+                      { style: `color:var(${v.holds ? "--ok" : "--bad"})` },
+                      `${v.id}: ${v.fps} im/s · p95 ${v.ivP95} ms${v.holds ? "" : " ✗"}`,
+                    ),
+                  ),
+                )
+              : h("td", { style: "color:var(--muted)" }, "—"),
+          );
+        }),
+      ),
+    );
+  });
+  // (the nights: one row a night, its environments' rates; an injected one — a witness — said)
+  const byNight = new Map<string, typeof P.nights>();
+  for (const n of P.nights) byNight.set(n.at, [...(byNight.get(n.at) ?? []), n]);
+  const nights = [...byNight.entries()].slice(-14).reverse();
+  const envs = [...new Set(P.nights.map((n) => n.env))];
+  return h(
+    "div",
+    { class: "page wide" },
+    h(
+      "div",
+      { class: "head" },
+      h(
+        "div",
+        {},
+        h("h1", {}, "Profils"),
+        h(
+          "div",
+          { class: "sub" },
+          "Each machine's profile in each environment (src/quality/profiles-data.ts), its last play against the floor (profile-floor), and the nightly bench's nights (PLAN-REGLAGES-MACHINES D, RM13). Quality votes (RM3/RM4): none yet.",
+        ),
+      ),
+    ),
+    ...machines,
+    h(
+      "div",
+      { class: "card" },
+      h("h3", {}, `Nights — ${byNight.size} (kerr-mini, scripts/nightly-bench.ts profiles)`),
+      nights.length
+        ? h(
+            "table",
+            { class: "t" },
+            h("tr", {}, h("th", {}, "night"), ...envs.map((e) => h("th", {}, e))),
+            ...nights.map(([at, rows]) =>
+              h(
+                "tr",
+                {},
+                h("td", {}, `${at.slice(0, 16)} ${rows[0]!.commit}${rows[0]!.inject ? ` — witness ${rows[0]!.inject}` : ""}`),
+                ...envs.map((e) => {
+                  const r = rows.find((x) => x.env === e);
+                  return r ? fpsCell(r.fps, r.holds, r.ivP95) : h("td", {}, "—");
+                }),
+              ),
+            ),
+          )
+        : h("div", { class: "empty" }, "No night yet — bun scripts/nightly-bench.ts fetch"),
+    ),
+  );
+}
+
 function apiPage() {
   if (!S.bh) {
     load.bh().then(schedule);
@@ -5516,6 +5632,7 @@ const PAGES: Record<string, () => HTMLElement> = {
   captures: capturesPage,
   flight: flightPage,
   proofs: proofsPage,
+  profiles: profilesPage,
   campaign: campaignPage,
   report: reportPage,
   page: probePage,
