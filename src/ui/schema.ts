@@ -5687,6 +5687,13 @@ export const PRESET_INFO: Record<string, { title?: string; description: string; 
     icon: "◒",
     group: "solar",
   },
+  "Moon: Apollo 11's Earthrise, 20 July 1969": {
+    title: "Apollo 11's Earthrise",
+    description:
+      "20 July 1969, 110 km over the Moon's eastern limb, the crew's view through the 250 mm lens: the Earth rises over Mare Smythii (photograph AS11-44).",
+    icon: "◐",
+    group: "solar",
+  },
   "Moon: an afternoon on the plains": {
     title: "On the Moon",
     description:

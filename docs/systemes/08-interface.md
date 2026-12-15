@@ -174,8 +174,11 @@ Un `Preset` (`settings.ts:476`) est un `Partial<Settings>` qui peut porter en pl
 - `mission` : lance la mission automatique (`mission.ts`) ;
 - `pose` : un placement calculé à l’application. Les valeurs possibles sont `"saturn"`, `"earth"`,
   `"earthGround"`, `"earthMoon"`, `"iss"` et `"fleet"`, ou un `BodyView` de `system/our-side.ts`
-  (corps, `at` [lat, lon], `altKm`, `look`, `off`, `tilt`, `phase`, `holeEl`, `holeAz`…) ;
-- `issDistance` et `issOffset` pour la pose `iss`.
+  (corps, `at` [lat, lon], `altKm`, `look`, `off`, `tilt`, `phase`, `holeEl`, `holeAz`, `retrograde` — l'orbite vers
+  l'ouest, comme celles d'Apollo…) ;
+- `issDistance` et `issOffset` pour la pose `iss` ;
+- `fall` (sans vaisseau) : la caméra tombe librement depuis la pose, sur sa vitesse — une orbite —, comme la vue
+  « chute libre » du panneau de la caméra (le Lever de Terre d'Apollo 11, 15 déc. 2026).
 
 Les scènes sont composées par étalement d’objets : `EARTH_VIEW` (le système Gargantua à 10⁸ M☉, la
 bouche du trou de ver près de Saturne, `timeSpeed = 1/492,549` soit le temps réel, exposition

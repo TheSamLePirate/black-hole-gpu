@@ -421,7 +421,7 @@ Loads a scene by its key in `__bh.presets` (the same as `#scene=…` at start, s
 
 ### `__bh.presets` → object `Record<string, Preset>` (96 keys on 6 Nov 2026)
 
-The built-in scenes. Each value is a partial `Settings` plus `time?`, `mission?`, `pose?` (a body view such as `"iss"`, `"earth"`, `"fleet"`, or `{ body, at:[lat,lon], altKm, look, … }`), and `issDistance?`. Tests add or override a scene by writing a key and then loading it with `preset`.
+The built-in scenes. Each value is a partial `Settings` plus `time?`, `mission?`, `pose?` (a body view such as `"iss"`, `"earth"`, `"fleet"`, or `{ body, at:[lat,lon], altKm, look, retrograde?, … }`), `issDistance?`, and `fall?` (no ship: the camera falls freely from the pose on its velocity, the camera panel's « fall » view — Apollo 11's Earthrise). Tests add or override a scene by writing a key and then loading it with `preset`.
 
 ```js
 __bh.presets["WGS84 polar audit"] = { ...__bh.presets["Earth: the Blue Marble"], animate: false, pose: { body: "earth", at: [90, 0], altKm: 400, look: "earth" }, earthClouds: 0 };

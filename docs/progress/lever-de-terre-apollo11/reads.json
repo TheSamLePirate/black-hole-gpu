@@ -1,0 +1,41 @@
+[
+ {
+  "label": "start",
+  "date": "1969-07-20 17:44",
+  "ev": 14.33,
+  "horizon": 307,
+  "earthTop": 243,
+  "earthX": [
+   382,
+   516
+  ],
+  "topOverLimb": 0.896,
+  "shot": "remote-results/apollo11-earthrise/start.png"
+ },
+ {
+  "label": "photo",
+  "date": "1969-07-20 17:45",
+  "ev": 14.33,
+  "horizon": 412,
+  "earthTop": 244,
+  "earthX": [
+   382,
+   517
+  ],
+  "topOverLimb": 2.352,
+  "shot": "remote-results/apollo11-earthrise/photo.png"
+ },
+ {
+  "label": "later",
+  "date": "1969-07-20 17:45",
+  "ev": 14.33,
+  "horizon": 520,
+  "earthTop": 244,
+  "earthX": [
+   382,
+   518
+  ],
+  "topOverLimb": 3.864,
+  "shot": "remote-results/apollo11-earthrise/later.png"
+ }
+]

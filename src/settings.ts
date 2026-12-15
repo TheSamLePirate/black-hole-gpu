@@ -1152,6 +1152,8 @@ export type Preset = Partial<Settings> & {
     | BodyView /** pose "iss": the ship's distance from the port [m], off its axis [m, station frame] */;
   issDistance?: number;
   issOffset?: [number, number, number];
+  /** (no ship) the camera falls freely from the pose, on its velocity — an orbit (the camera panel's view « fall ») */
+  fall?: boolean;
 };
 
 const GARGANTUA: Preset = {
@@ -1605,6 +1607,25 @@ export const presets: Record<string, Preset> = {
     exposure: 1.5,
     time: T0 + 13.5 * DAY,
     pose: { body: "moon", at: [0, 0], lookEl: 4, look: "earth", off: [0, -4] },
+  },
+  // Apollo 11's Earthrise, 20 July 1969, as AS11-44 (magazine V, frames 6547–6564) has it: from the CSM/LM's orbit, 110 km over
+  // the eastern limb, the Earth 68 % lit rising over Mare Smythii (3° N 85° E), the Sun high; the 250 mm lens on the Hasselblad's
+  // 55 mm frame: 12.6°; exposed as the film was, 2 EV over the meter (its scan: Earth 146, ground 110 — tests/e2e/sky-photometry).
+  // The orbit westward as Apollo's (from the far side, over the limb): the scene starts 30 s before the photograph — the Earth half
+  // risen —, the frame the photograph's at 17:45:00 (the camera 1.52° further east then: 0.0505°/s at 110 km); the photograph is
+  // published turned a quarter (its limb upright, the Moon on the right): here the horizon level, the Earth rising over it
+  "Moon: Apollo 11's Earthrise, 20 July 1969": {
+    ...EARTH_VIEW,
+    ship: false,
+    target: "earth",
+    rotation: "free",
+    lookAt: false,
+    fov: 12.6,
+    exposure: 2,
+    time: (Date.UTC(1969, 6, 20, 17, 44, 30) - Date.UTC(2067, 0, 1)) / 1000 / M_SECONDS,
+    pose: { body: "moon", at: [2, 103.12], altKm: 110, retrograde: true, look: "earth", off: [0, -1.93] },
+    // (the camera on Apollo's orbit: falling freely, its attitude held on the stars — the limb goes down, the Earth rises)
+    fall: true,
   },
   "Moon: an afternoon on the plains": {
     ...EARTH_VIEW,

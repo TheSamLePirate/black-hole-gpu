@@ -267,6 +267,9 @@ export interface BodyView {
   /** in orbit: the ship's nose that far [°] below the body, its back towards it (the look turned onto
    *  the body passes over the cockpit: the hull out of the image) */
   tilt?: number;
+  /** in orbit: westward, against the body's turn (Apollo's lunar orbits: from the far side over the eastern limb, the
+   *  Earth rising ahead); eastward by default */
+  retrograde?: boolean;
   /** Gargantua's worlds (main.ts), on the ground (no altKm): Gargantua that high above the horizon [°],
    *  that far round from the north [°] */
   holeEl?: number;
@@ -342,7 +345,7 @@ export function bodyView(t: number, v: BodyView) {
     // at 45°)
     up = id === "earth" ? figureUp(id, X, t) : unit(r);
     east = unit(cross(pole, up));
-    const vc = Math.sqrt(body.mass / Math.hypot(...r));
+    const vc = (v.retrograde ? -1 : 1) * Math.sqrt(body.mass / Math.hypot(...r));
     vel = [B.vel[0] + vc * east[0], B.vel[1] + vc * east[1], B.vel[2] + vc * east[2]];
   }
   // the body's direction (the Moon's from here: its parallax is a degree)

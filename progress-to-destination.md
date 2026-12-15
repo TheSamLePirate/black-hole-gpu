@@ -25,7 +25,11 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 15 déc. 15:05 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 15 déc. 15:30 UTC)
+
+**Lever de Terre d'Apollo 11 (15 déc.)** — Nouvelle scène de la galerie (Système solaire) : 20 juillet 1969, 110 km au-dessus
+du limbe est, téléobjectif de 250 mm, la caméra en chute libre sur l'orbite rétrograde d'Apollo. La Terre se lève sur la mer de
+Smyth ; à +30 s, cadrage de la photo AS11-44 (centre de la Terre 1,40° au-dessus du limbe, 1,37° sur le cliché). [Images](docs/progress/lever-de-terre-apollo11/).
 
 **Le ciel à l'échelle absolue (15 déc.)** — Étoiles, planètes, Lune et ISS sous l'exposition automatique : plus d'étoiles au
 soleil, la Lune à sa courbe de phase mesurée, Vénus, Jupiter et Mars au crépuscule à leur place, l'ISS en point (−3,59 au-dessus
@@ -154,6 +158,32 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-15 15:30 UTC — La scène « Lever de Terre d'Apollo 11 » (§19 expérience, contenu)
+
+**Contribution.** Une scène jouable de la galerie reconstruit la photographie AS11-44 (magazine V, vues 6547–6564, mer de Smyth,
+250 mm) : la caméra seule à 110 km, sur l'orbite d'Apollo (vers l'ouest), sa pose à l'instant de la photo (calée par la vue
+`apollo11-film` de l'e2e photométrie), l'exposition du film (+2 EV). Elle démarre 30 s avant la photo, la Terre à moitié levée,
+et la laisse monter en temps réel (0,051°/s).
+
+**Changements.**
+- `src/settings.ts` : la scène « Moon: Apollo 11's Earthrise, 20 July 1969 » ; le champ de scène `fall` (sans vaisseau, la
+  caméra tombe librement depuis la pose : la vue « chute libre » du panneau de la caméra), appliqué dans `applyPreset`
+  (`src/main.ts`).
+- `src/system/our-side.ts` : `BodyView.retrograde` (l'orbite vers l'ouest).
+- `src/ui/schema.ts`, `src/i18n/fr-settings.ts` : titre et description EN/FR ; vignette
+  `assets/scenes/moon-apollo-11-s-earthrise-20-july-1969.webp` (faite de la prise de départ de l'e2e, `src/ui/scene-thumbs.ts` complété à la main).
+- `tests/earth-view.test.ts` : la géométrie (la Terre sous le limbe de moins d'un rayon au départ, à la place de la photo à +30 s,
+  +1,52° en 30 s ; témoin : l'orbite vers l'est la couche). `tests/e2e/apollo11-earthrise.e2e.test.ts` (functional).
+- Docs : `BH-API.md` (`fall?`, `retrograde?`), `systemes/08-interface.md`, `E2E-CATALOGUE.md`.
+
+**Preuves.** Observé et mesuré (e2e en fenêtre, ce Mac, 15 déc.) : sommet de la Terre au-dessus du limbe 0,90° → 2,35° → 3,86°
+(départ, +30 s, +60 s), soit +1,46° et +1,51° par 30 s (attendu 1,53°) ; à +30 s, le centre de la Terre à 1,40° au-dessus du limbe
+contre 1,37° sur le cliché (lignes 0,347/0,458 de l'image contre 0,346/0,455). Témoin négatif de l'e2e : avant `fall`, la caméra ne bougeait pas
+(montée 0°) et l'assertion échouait. Unitaires, `tsc`, `check:proofs`, `proof-map --check`, `check:impact` (4 explorateurs) : passent.
+
+**Limites.** Le sol rendu reste plus brun et plus lisse que le régolithe gris de la photo ; le ciel noir contre le bleu nuit du
+film. La photo publiée est tournée d'un quart de tour : la scène garde l'horizon horizontal. Coût GPU non mesuré (scène sans passe nouvelle).
 
 ### 2026-12-15 15:05 UTC — Le ciel à une échelle absolue : étoiles, planètes, Lune, ISS et exposition automatique (§19 expérience, §7 lumière)
 

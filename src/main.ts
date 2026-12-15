@@ -2226,7 +2226,7 @@ async function main() {
     currentScene = presets[name] ? name : null;
     if (camera.spectating) setSpectator(false);
     renderer.resetTemporal(); // (another scene: no history carried into it)
-    const { time, mission: withMission, pose, issDistance, issOffset, ...preset } = presets[name] ?? {};
+    const { time, mission: withMission, pose, issDistance, issOffset, fall, ...preset } = presets[name] ?? {};
     const kept = exposedForOurSide ? KEEP_ON_PRESET.filter((k) => k !== "exposure" && k !== "bgIntensity") : KEEP_ON_PRESET;
     const keep = Object.fromEntries(kept.map((k) => [k, settings[k]]));
     exposedForOurSide = pose !== undefined;
@@ -2349,6 +2349,9 @@ async function main() {
     if (time !== undefined) sim.setTime(time);
     camera.setCinematic(null);
     camera.sync();
+    // (a scene that falls — Apollo 11's Earthrise —: the camera alone in free fall from its pose, on the orbit it gives; the
+    // view « fall » of the camera panel, the same command)
+    if (fall && !settings.ship) camera.setGravity(true);
     if (settings.ship) camera.setPilot(true); // the Ranger starts afresh (on a circular orbit near the hole)
     if (settings.ship && landedAt) {
       const F = planetFrame(landedAt.body, sim.time, settings.spin, settings.massSolar);

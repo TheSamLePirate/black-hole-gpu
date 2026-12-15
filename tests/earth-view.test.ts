@@ -4,6 +4,7 @@ import { bodyView, earthView, ourState } from "../src/system/our-side";
 import { bodyFixedOf, fromBodyFixed, gearHeight } from "../src/system/our-surface";
 import { presets } from "../src/settings";
 import { LANDSCAPES } from "../src/system/landscapes";
+import { M_METRES, M_SECONDS } from "../src/units";
 
 // The Earth's scenes' placements: on the ground, the ship level on its gear, its nose under the body
 // it looks at; in orbit, its nose on it (the north up when it looks straight down).
@@ -58,6 +59,41 @@ test("Earthrise: from the Moon's limb, the Earth 4° over the horizon, in the ea
   const E = ourState("earth", p.time!).pos;
   const d = unit([E[0] - v.X[0], E[1] - v.X[1], E[2] - v.X[2]]);
   expect(Math.abs((Math.asin(dot(d, v.up)) * 180) / Math.PI - 4)).toBeLessThan(0.3);
+});
+
+// Apollo 11's Earthrise (AS11-44): 110 km up, westward as Apollo's orbits; the Earth's centre over the Moon's limb
+// (the apparent horizon, the dip of a 1 737.4 km sphere) rising ~0.05°/s: a third of it over the limb at the scene's
+// start, 30 s on where it stands from the photograph's pose (2° N 101.6° E at 17:45:00 — the e2e's, framed on the scan).
+// Witness: the same place eastward (no `retrograde`) — the Earth setting.
+test("Apollo 11's Earthrise: westward, the Earth rising over the limb to the photograph's place", () => {
+  const p = presets["Moon: Apollo 11's Earthrise, 20 July 1969"]!;
+  const pose = p.pose as Parameters<typeof bodyView>[1];
+  expect(p.ship).toBe(false);
+  const R = 1737.4e3 / M_METRES;
+  // (the Earth's centre over the limb [°], dt [s] on: the camera carried along its speed from the Moon, in the Moon's
+  // frame at t — 49 km in 30 s, the orbit's bend a few hundred metres)
+  const overLimb = (t: number, v: ReturnType<typeof bodyView>, dt: number) => {
+    const M = ourState("moon", t);
+    const r: Vec3 = [0, 1, 2].map((i) => v.X[i]! - M.pos[i]! + (v.vel[i]! - M.vel[i]!) * (dt / M_SECONDS)) as Vec3;
+    const E = ourState("earth", t).pos;
+    const d = unit([E[0] - M.pos[0] - r[0], E[1] - M.pos[1] - r[1], E[2] - M.pos[2] - r[2]]);
+    const el = (Math.asin(dot(d, unit(r))) * 180) / Math.PI;
+    const dip = (Math.acos(R / Math.hypot(...r)) * 180) / Math.PI;
+    return el + dip;
+  };
+  const v = bodyView(p.time!, pose);
+  const start = overLimb(p.time!, v, 0);
+  const photo = overLimb(p.time!, v, 30);
+  const tPhoto = p.time! + 30 / M_SECONDS;
+  const ref = overLimb(tPhoto, bodyView(tPhoto, { ...pose, at: [2, 101.6] }), 0);
+  expect(Math.abs(photo - ref)).toBeLessThan(0.15);
+  expect(Math.abs(photo - start - 1.52)).toBeLessThan(0.1);
+  // (partly risen: its centre under the limb by less than its 0.95° radius)
+  expect(start).toBeGreaterThan(-0.9);
+  expect(start).toBeLessThan(0);
+  // (witness: eastward, the same place — the Earth going down behind the limb)
+  const east = bodyView(p.time!, { ...pose, retrograde: undefined });
+  expect(overLimb(p.time!, east, 30)).toBeLessThan(start - 1.2);
 });
 
 test("a view aimed at a place: the nose on it (the Moon's shadow from orbit)", () => {
@@ -125,6 +161,7 @@ test("the real ground's scenes: on the ground there, level, the nose towards the
 test("every world's scene has its gallery entry", async () => {
   const { PRESET_INFO } = await import("../src/ui/schema");
   const worlds = Object.keys(presets).filter((n) => typeof presets[n]!.pose === "object");
-  expect(worlds.length).toBe(22 + 28 + LANDSCAPES.length);
+  // (28 + 1: Apollo 11's Earthrise, 15 Dec 2026)
+  expect(worlds.length).toBe(22 + 29 + LANDSCAPES.length);
   for (const n of worlds) expect(PRESET_INFO[n]?.group).toBeDefined();
 });

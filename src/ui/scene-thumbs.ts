@@ -96,6 +96,7 @@ import t92 from "../../assets/scenes/extreme-spin-a-0-998-edge-on.webp";
 import t93 from "../../assets/scenes/orbiting-at-r-8-aberration.webp";
 import t94 from "../../assets/scenes/falling-in-rain-frame.webp";
 import t95 from "../../assets/scenes/lensing-grid-shadow-guide.webp";
+import t96 from "../../assets/scenes/moon-apollo-11-s-earthrise-20-july-1969.webp";
 
 export const SCENE_THUMBS: Record<string, string> = {
   "Kerr a=0.94, near edge-on": t0,
@@ -140,6 +141,7 @@ export const SCENE_THUMBS: Record<string, string> = {
   "Earth: Monument Valley's Mittens": t39,
   "Earth: Mount Moran from Oxbow Bend": t40,
   "Moon: Earthrise": t41,
+  "Moon: Apollo 11's Earthrise, 20 July 1969": t96,
   "Moon: an afternoon on the plains": t42,
   "Moon: the terminator from orbit": t43,
   "Moon: the half Moon from orbit": t44,

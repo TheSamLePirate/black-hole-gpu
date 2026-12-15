@@ -1368,6 +1368,9 @@ export default {
   Earthrise: "Lever de Terre",
   "On the Moon's far edge, the gibbous Earth just over the horizon, the ground's craters and stones lit by a low Sun.":
     "Au bord de la face cachée de la Lune, la Terre gibbeuse juste au-dessus de l'horizon, les cratères et les pierres du sol éclairés par un Soleil rasant.",
+  "Apollo 11's Earthrise": "Lever de Terre d'Apollo 11",
+  "20 July 1969, 110 km over the Moon's eastern limb, the crew's view through the 250 mm lens: the Earth rises over Mare Smythii (photograph AS11-44).":
+    "20 juillet 1969, à 110 km au-dessus du limbe est de la Lune, la vue de l'équipage au téléobjectif de 250 mm : la Terre se lève sur la mer de Smyth (photographie AS11-44).",
   "On the Moon": "Sur la Lune",
   "Beside the Ranger on the lunar plains: craters from kilometres down to metres, the regolith's grain, stones, the black sky.":
     "À côté du Ranger sur les plaines lunaires : des cratères du kilomètre au mètre, le grain du régolithe, des pierres, le ciel noir.",
