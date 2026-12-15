@@ -1,0 +1,1444 @@
+{
+ "machine": "kerr-mini",
+ "commit": "",
+ "at": "2026-12-15T20:09:23.953Z",
+ "frames": 60,
+ "witness": {
+  "full": 23,
+  "half": 9
+ },
+ "envs": [
+  {
+   "id": "orbit",
+   "code": "E-ORB",
+   "label": "low orbit, the Himalaya",
+   "missing": [],
+   "pinnedBlock": 8,
+   "base": {
+    "p50": 22.4,
+    "p95": 26.6,
+    "n": 44
+   },
+   "costs": [
+    {
+     "key": "pixelRatio",
+     "light": 0.75,
+     "heavy": 1,
+     "a": [
+      12.9,
+      13
+     ],
+     "b": [
+      21.9,
+      21.8
+     ],
+     "a95": [
+      22.9,
+      20.7
+     ],
+     "b95": [
+      24.5,
+      25
+     ],
+     "saving": 8.9,
+     "noise": 0.1
+    },
+    {
+     "key": "denoise",
+     "light": false,
+     "heavy": true,
+     "a": [
+      21.7,
+      22.1
+     ],
+     "b": [
+      21.7,
+      21.9
+     ],
+     "a95": [
+      26.5,
+      24.3
+     ],
+     "b95": [
+      24.1,
+      25.9
+     ],
+     "saving": -0.1,
+     "noise": 0.4
+    },
+    {
+     "key": "motionDetail",
+     "light": "off",
+     "heavy": "low",
+     "a": [
+      21.6,
+      22
+     ],
+     "b": [
+      21.7,
+      22.1
+     ],
+     "a95": [
+      26,
+      25.5
+     ],
+     "b95": [
+      24.8,
+      24.2
+     ],
+     "saving": 0.1,
+     "noise": 0.4
+    },
+    {
+     "key": "realtimeSubsampling",
+     "light": 8,
+     "heavy": 8,
+     "a": [
+      21.7,
+      21.7
+     ],
+     "b": [
+      21.9,
+      21.8
+     ],
+     "a95": [
+      24.7,
+      24
+     ],
+     "b95": [
+      24.8,
+      25.3
+     ],
+     "saving": 0.15,
+     "noise": 0
+    },
+    {
+     "key": "realtimeEps",
+     "light": 0.2,
+     "heavy": 0.12,
+     "a": [
+      22.1,
+      22.2
+     ],
+     "b": [
+      22.4,
+      22.2
+     ],
+     "a95": [
+      26.1,
+      24.7
+     ],
+     "b95": [
+      26.1,
+      25.7
+     ],
+     "saving": 0.15,
+     "noise": 0.1
+    },
+    {
+     "key": "realtimeSteps",
+     "light": 200,
+     "heavy": 300,
+     "a": [
+      22.9,
+      22.9
+     ],
+     "b": [
+      22.9,
+      22.9
+     ],
+     "a95": [
+      27.5,
+      25.9
+     ],
+     "b95": [
+      26.6,
+      27.9
+     ],
+     "saving": 0,
+     "noise": 0
+    }
+   ]
+  },
+  {
+   "id": "high",
+   "code": "E-HAUT",
+   "label": "high flight, 9 km over the Alps",
+   "missing": [],
+   "pinnedBlock": 8,
+   "base": {
+    "p50": 47.8,
+    "p95": 71,
+    "n": 21
+   },
+   "costs": [
+    {
+     "key": "pixelRatio",
+     "light": 0.75,
+     "heavy": 1,
+     "a": [
+      29.4,
+      28.2
+     ],
+     "b": [
+      44.1,
+      46.6
+     ],
+     "a95": [
+      61.6,
+      62.8
+     ],
+     "b95": [
+      73.4,
+      71.1
+     ],
+     "saving": 16.55,
+     "noise": 1.2
+    },
+    {
+     "key": "denoise",
+     "light": false,
+     "heavy": true,
+     "a": [
+      45.7,
+      44.7
+     ],
+     "b": [
+      42.7,
+      42.8
+     ],
+     "a95": [
+      75,
+      72.2
+     ],
+     "b95": [
+      71.2,
+      69.5
+     ],
+     "saving": -2.45,
+     "noise": 1
+    },
+    {
+     "key": "motionDetail",
+     "light": "off",
+     "heavy": "low",
+     "a": [
+      43.5,
+      43.4
+     ],
+     "b": [
+      42.7,
+      43.8
+     ],
+     "a95": [
+      74.4,
+      68.6
+     ],
+     "b95": [
+      72.7,
+      67.7
+     ],
+     "saving": -0.2,
+     "noise": 0.1
+    },
+    {
+     "key": "earthRasterShading",
+     "light": "quarter",
+     "heavy": "half",
+     "a": [
+      34.7,
+      35
+     ],
+     "b": [
+      39.8,
+      41.1
+     ],
+     "a95": [
+      69.5,
+      67.5
+     ],
+     "b95": [
+      74.4,
+      74.8
+     ],
+     "saving": 5.6,
+     "noise": 0.3
+    },
+    {
+     "key": "earthRasterScale",
+     "light": 0.6,
+     "heavy": 0.75,
+     "a": [
+      33.1,
+      31.5
+     ],
+     "b": [
+      42.8,
+      42.9
+     ],
+     "a95": [
+      64.9,
+      59.4
+     ],
+     "b95": [
+      76.4,
+      70.9
+     ],
+     "saving": 10.55,
+     "noise": 1.6
+    }
+   ]
+  },
+  {
+   "id": "relief",
+   "code": "E-RELIEF",
+   "label": "low flight over the Alps",
+   "missing": [],
+   "pinnedBlock": 8,
+   "base": {
+    "p50": 39.3,
+    "p95": 45.6,
+    "n": 25
+   },
+   "costs": [
+    {
+     "key": "pixelRatio",
+     "light": 0.75,
+     "heavy": 1,
+     "a": [
+      24.7,
+      25.2
+     ],
+     "b": [
+      36.8,
+      35.3
+     ],
+     "a95": [
+      56.4,
+      59.8
+     ],
+     "b95": [
+      63.4,
+      71.2
+     ],
+     "saving": 11.1,
+     "noise": 0.5
+    },
+    {
+     "key": "denoise",
+     "light": false,
+     "heavy": true,
+     "a": [
+      37.1,
+      40.2
+     ],
+     "b": [
+      36.4,
+      38.8
+     ],
+     "a95": [
+      40.7,
+      71.8
+     ],
+     "b95": [
+      66.6,
+      71.1
+     ],
+     "saving": -1.05,
+     "noise": 3.1
+    },
+    {
+     "key": "motionDetail",
+     "light": "off",
+     "heavy": "low",
+     "a": [
+      37.3,
+      35.5
+     ],
+     "b": [
+      38.2,
+      38
+     ],
+     "a95": [
+      66.9,
+      67.7
+     ],
+     "b95": [
+      51.1,
+      66.2
+     ],
+     "saving": 1.7,
+     "noise": 1.8
+    },
+    {
+     "key": "earthRasterShading",
+     "light": "quarter",
+     "heavy": "half",
+     "a": [
+      33.5,
+      32.8
+     ],
+     "b": [
+      34.3,
+      36.9
+     ],
+     "a95": [
+      74,
+      36.7
+     ],
+     "b95": [
+      40.8,
+      70.3
+     ],
+     "saving": 2.45,
+     "noise": 0.7
+    },
+    {
+     "key": "earthRasterScale",
+     "light": 0.6,
+     "heavy": 0.75,
+     "a": [
+      27.9,
+      28.4
+     ],
+     "b": [
+      38.3,
+      38.5
+     ],
+     "a95": [
+      32.8,
+      33.6
+     ],
+     "b95": [
+      43.9,
+      42.8
+     ],
+     "saving": 10.25,
+     "noise": 0.5
+    }
+   ]
+  },
+  {
+   "id": "j0",
+   "code": "E-VILLE/E-MER",
+   "label": "J0 Toulon-Hyères, the coast",
+   "missing": [
+    "Earth data not settled at 60 s"
+   ],
+   "pinnedBlock": 8,
+   "base": {
+    "p50": 57.8,
+    "p95": 85.1,
+    "n": 20
+   },
+   "costs": [
+    {
+     "key": "pixelRatio",
+     "light": 0.75,
+     "heavy": 1,
+     "a": [
+      35.9,
+      36.5
+     ],
+     "b": [
+      58,
+      59.3
+     ],
+     "a95": [
+      42,
+      55.7
+     ],
+     "b95": [
+      82.9,
+      85.9
+     ],
+     "saving": 22.45,
+     "noise": 0.6
+    },
+    {
+     "key": "denoise",
+     "light": false,
+     "heavy": true,
+     "a": [
+      59.9,
+      61.7
+     ],
+     "b": [
+      61.8,
+      60.4
+     ],
+     "a95": [
+      75,
+      74.7
+     ],
+     "b95": [
+      85.5,
+      85
+     ],
+     "saving": 0.3,
+     "noise": 1.8
+    },
+    {
+     "key": "motionDetail",
+     "light": "off",
+     "heavy": "low",
+     "a": [
+      59.4,
+      56.5
+     ],
+     "b": [
+      56.2,
+      56.9
+     ],
+     "a95": [
+      63.9,
+      82.5
+     ],
+     "b95": [
+      90.7,
+      88.3
+     ],
+     "saving": -1.4,
+     "noise": 2.9
+    },
+    {
+     "key": "earthRasterShading",
+     "light": "quarter",
+     "heavy": "half",
+     "a": [
+      46.5,
+      51.9
+     ],
+     "b": [
+      55.2,
+      54.3
+     ],
+     "a95": [
+      59.5,
+      81.5
+     ],
+     "b95": [
+      89.5,
+      89.9
+     ],
+     "saving": 5.55,
+     "noise": 5.4
+    },
+    {
+     "key": "earthRasterScale",
+     "light": 0.6,
+     "heavy": 0.75,
+     "a": [
+      39.4,
+      41.9
+     ],
+     "b": [
+      58.9,
+      55.9
+     ],
+     "a95": [
+      46.8,
+      77.4
+     ],
+     "b95": [
+      83.8,
+      86.3
+     ],
+     "saving": 16.75,
+     "noise": 2.5
+    }
+   ]
+  },
+  {
+   "id": "sea",
+   "code": "E-MER",
+   "label": "sea at Tarifa",
+   "missing": [],
+   "pinnedBlock": 8,
+   "base": {
+    "p50": 68.4,
+    "p95": 84.3,
+    "n": 20
+   },
+   "costs": [
+    {
+     "key": "pixelRatio",
+     "light": 0.75,
+     "heavy": 1,
+     "a": [
+      40.2,
+      41.9
+     ],
+     "b": [
+      68.5,
+      65.2
+     ],
+     "a95": [
+      61.5,
+      51.7
+     ],
+     "b95": [
+      83.4,
+      83.7
+     ],
+     "saving": 25.8,
+     "noise": 1.7
+    },
+    {
+     "key": "denoise",
+     "light": false,
+     "heavy": true,
+     "a": [
+      69.7,
+      57.1
+     ],
+     "b": [
+      65.2,
+      59
+     ],
+     "a95": [
+      89.6,
+      79.8
+     ],
+     "b95": [
+      78,
+      83.6
+     ],
+     "saving": -1.3,
+     "noise": 12.6
+    },
+    {
+     "key": "motionDetail",
+     "light": "off",
+     "heavy": "low",
+     "a": [
+      62.3,
+      55.1
+     ],
+     "b": [
+      62.4,
+      59.6
+     ],
+     "a95": [
+      74.7,
+      87.2
+     ],
+     "b95": [
+      89.6,
+      77.6
+     ],
+     "saving": 2.3,
+     "noise": 7.2
+    },
+    {
+     "key": "earthRasterShading",
+     "light": "quarter",
+     "heavy": "half",
+     "a": [
+      56.9,
+      56.9
+     ],
+     "b": [
+      60.5,
+      57.8
+     ],
+     "a95": [
+      70.2,
+      80.6
+     ],
+     "b95": [
+      79.6,
+      81.7
+     ],
+     "saving": 2.25,
+     "noise": 0
+    },
+    {
+     "key": "earthRasterScale",
+     "light": 0.6,
+     "heavy": 0.75,
+     "a": [
+      47,
+      43.5
+     ],
+     "b": [
+      61,
+      64.5
+     ],
+     "a95": [
+      69.4,
+      62.4
+     ],
+     "b95": [
+      80.6,
+      81.8
+     ],
+     "saving": 17.5,
+     "noise": 3.5
+    }
+   ]
+  },
+  {
+   "id": "night",
+   "code": "E-NUIT",
+   "label": "Paris by night, 600 m",
+   "missing": [],
+   "pinnedBlock": 8,
+   "base": {
+    "p50": 67.7,
+    "p95": 85.5,
+    "n": 19
+   },
+   "costs": [
+    {
+     "key": "pixelRatio",
+     "light": 0.75,
+     "heavy": 1,
+     "a": [
+      45.7,
+      50.9
+     ],
+     "b": [
+      67.8,
+      70.1
+     ],
+     "a95": [
+      74.1,
+      68.6
+     ],
+     "b95": [
+      82,
+      84.4
+     ],
+     "saving": 20.65,
+     "noise": 5.2
+    },
+    {
+     "key": "denoise",
+     "light": false,
+     "heavy": true,
+     "a": [
+      64,
+      61.3
+     ],
+     "b": [
+      63.7,
+      64.7
+     ],
+     "a95": [
+      73.4,
+      78.3
+     ],
+     "b95": [
+      70.6,
+      75.9
+     ],
+     "saving": 1.55,
+     "noise": 2.7
+    },
+    {
+     "key": "motionDetail",
+     "light": "off",
+     "heavy": "low",
+     "a": [
+      64.3,
+      62.1
+     ],
+     "b": [
+      63.6,
+      65.8
+     ],
+     "a95": [
+      75,
+      76.3
+     ],
+     "b95": [
+      69.9,
+      78.2
+     ],
+     "saving": 1.5,
+     "noise": 2.2
+    },
+    {
+     "key": "earthRasterShading",
+     "light": "quarter",
+     "heavy": "half",
+     "a": [
+      48.4,
+      50.2
+     ],
+     "b": [
+      56.9,
+      56
+     ],
+     "a95": [
+      58.3,
+      60.8
+     ],
+     "b95": [
+      69.2,
+      62.4
+     ],
+     "saving": 7.15,
+     "noise": 1.8
+    },
+    {
+     "key": "earthRasterScale",
+     "light": 0.6,
+     "heavy": 0.75,
+     "a": [
+      47.8,
+      50.8
+     ],
+     "b": [
+      60.3,
+      59.2
+     ],
+     "a95": [
+      56.9,
+      58.9
+     ],
+     "b95": [
+      66.3,
+      68.9
+     ],
+     "saving": 10.45,
+     "noise": 3
+    }
+   ]
+  },
+  {
+   "id": "storm",
+   "code": "E-METEO",
+   "label": "a storm over Tarifa",
+   "missing": [],
+   "pinnedBlock": 8,
+   "base": {
+    "p50": 73.1,
+    "p95": 85.3,
+    "n": 19
+   },
+   "costs": [
+    {
+     "key": "pixelRatio",
+     "light": 0.75,
+     "heavy": 1,
+     "a": [
+      50.1,
+      50.8
+     ],
+     "b": [
+      84.3,
+      69.3
+     ],
+     "a95": [
+      77.4,
+      66.9
+     ],
+     "b95": [
+      106,
+      89.4
+     ],
+     "saving": 26.35,
+     "noise": 0.7
+    },
+    {
+     "key": "denoise",
+     "light": false,
+     "heavy": true,
+     "a": [
+      76.4,
+      74.3
+     ],
+     "b": [
+      75.2,
+      70.9
+     ],
+     "a95": [
+      91.1,
+      95.3
+     ],
+     "b95": [
+      83.7,
+      101.5
+     ],
+     "saving": -2.3,
+     "noise": 2.1
+    },
+    {
+     "key": "motionDetail",
+     "light": "off",
+     "heavy": "low",
+     "a": [
+      67.5,
+      71
+     ],
+     "b": [
+      68.3,
+      74.7
+     ],
+     "a95": [
+      94.2,
+      94.6
+     ],
+     "b95": [
+      88.7,
+      89
+     ],
+     "saving": 2.25,
+     "noise": 3.5
+    },
+    {
+     "key": "earthRasterShading",
+     "light": "quarter",
+     "heavy": "half",
+     "a": [
+      66.4,
+      67.9
+     ],
+     "b": [
+      69.3,
+      71.1
+     ],
+     "a95": [
+      78.5,
+      92.7
+     ],
+     "b95": [
+      83.6,
+      96.2
+     ],
+     "saving": 3.05,
+     "noise": 1.5
+    },
+    {
+     "key": "earthRasterScale",
+     "light": 0.6,
+     "heavy": 0.75,
+     "a": [
+      54.1,
+      53.6
+     ],
+     "b": [
+      66.5,
+      68
+     ],
+     "a95": [
+      69.3,
+      74.6
+     ],
+     "b95": [
+      84.2,
+      87.3
+     ],
+     "saving": 13.4,
+     "noise": 0.5
+    },
+    {
+     "key": "cloudDetail",
+     "light": "low",
+     "heavy": "balanced",
+     "a": [
+      79.9,
+      78.5
+     ],
+     "b": [
+      66.9,
+      68.1
+     ],
+     "a95": [
+      88.1,
+      91.2
+     ],
+     "b95": [
+      81.1,
+      91.6
+     ],
+     "saving": -11.7,
+     "noise": 1.4
+    }
+   ]
+  },
+  {
+   "id": "moon",
+   "code": "E-ASTRE",
+   "label": "the Moon's plains",
+   "missing": [
+    "kernels asked after the data, still compiling at 60 s: the light probe, compute pipeline, 1 queued, stand-in env (none)"
+   ],
+   "pinnedBlock": 8,
+   "base": {
+    "p50": 50.6,
+    "p95": 56.2,
+    "n": 20
+   },
+   "costs": [
+    {
+     "key": "pixelRatio",
+     "light": 0.75,
+     "heavy": 1,
+     "a": [
+      29.2,
+      29.1
+     ],
+     "b": [
+      50,
+      50.3
+     ],
+     "a95": [
+      30.7,
+      30.9
+     ],
+     "b95": [
+      56.1,
+      52.2
+     ],
+     "saving": 21,
+     "noise": 0.1
+    },
+    {
+     "key": "denoise",
+     "light": false,
+     "heavy": true,
+     "a": [
+      49.8,
+      49.3
+     ],
+     "b": [
+      50.4,
+      49.8
+     ],
+     "a95": [
+      51.9,
+      52.4
+     ],
+     "b95": [
+      55.5,
+      53.3
+     ],
+     "saving": 0.55,
+     "noise": 0.5
+    },
+    {
+     "key": "motionDetail",
+     "light": "off",
+     "heavy": "low",
+     "a": [
+      50.1,
+      50.2
+     ],
+     "b": [
+      49.9,
+      50.4
+     ],
+     "a95": [
+      58.6,
+      56.2
+     ],
+     "b95": [
+      53.7,
+      56.2
+     ],
+     "saving": 0,
+     "noise": 0.1
+    },
+    {
+     "key": "realtimeSubsampling",
+     "light": 8,
+     "heavy": 8,
+     "a": [
+      49.7,
+      50.1
+     ],
+     "b": [
+      49.9,
+      50.2
+     ],
+     "a95": [
+      52.5,
+      53.1
+     ],
+     "b95": [
+      53.1,
+      53.7
+     ],
+     "saving": 0.15,
+     "noise": 0.4
+    },
+    {
+     "key": "realtimeEps",
+     "light": 0.2,
+     "heavy": 0.12,
+     "a": [
+      50.2,
+      50.4
+     ],
+     "b": [
+      49.8,
+      50.6
+     ],
+     "a95": [
+      53.6,
+      53.4
+     ],
+     "b95": [
+      56.3,
+      52.3
+     ],
+     "saving": -0.1,
+     "noise": 0.2
+    },
+    {
+     "key": "realtimeSteps",
+     "light": 200,
+     "heavy": 300,
+     "a": [
+      50.4,
+      49.9
+     ],
+     "b": [
+      50.3,
+      50.8
+     ],
+     "a95": [
+      51.4,
+      55.3
+     ],
+     "b95": [
+      53.1,
+      55.9
+     ],
+     "saving": 0.4,
+     "noise": 0.5
+    }
+   ]
+  },
+  {
+   "id": "jupiter",
+   "code": "E-ASTRE",
+   "label": "Jupiter from orbit",
+   "missing": [],
+   "pinnedBlock": 8,
+   "base": {
+    "p50": 52.7,
+    "p95": 60.8,
+    "n": 20
+   },
+   "costs": [
+    {
+     "key": "pixelRatio",
+     "light": 0.75,
+     "heavy": 1,
+     "a": [
+      31.6,
+      31.6
+     ],
+     "b": [
+      53.4,
+      52.6
+     ],
+     "a95": [
+      33.4,
+      33.2
+     ],
+     "b95": [
+      60.9,
+      58.4
+     ],
+     "saving": 21.4,
+     "noise": 0
+    },
+    {
+     "key": "denoise",
+     "light": false,
+     "heavy": true,
+     "a": [
+      53.2,
+      52.1
+     ],
+     "b": [
+      53.5,
+      52.8
+     ],
+     "a95": [
+      58.5,
+      58.4
+     ],
+     "b95": [
+      79.3,
+      59.3
+     ],
+     "saving": 0.5,
+     "noise": 1.1
+    },
+    {
+     "key": "motionDetail",
+     "light": "off",
+     "heavy": "low",
+     "a": [
+      53.3,
+      52.9
+     ],
+     "b": [
+      53.3,
+      52.6
+     ],
+     "a95": [
+      59,
+      59.9
+     ],
+     "b95": [
+      57,
+      60.4
+     ],
+     "saving": -0.15,
+     "noise": 0.4
+    },
+    {
+     "key": "realtimeSubsampling",
+     "light": 8,
+     "heavy": 8,
+     "a": [
+      52,
+      52.2
+     ],
+     "b": [
+      53.2,
+      52.5
+     ],
+     "a95": [
+      56.3,
+      59
+     ],
+     "b95": [
+      60,
+      56.8
+     ],
+     "saving": 0.75,
+     "noise": 0.2
+    },
+    {
+     "key": "realtimeEps",
+     "light": 0.2,
+     "heavy": 0.12,
+     "a": [
+      51.9,
+      53.1
+     ],
+     "b": [
+      53.7,
+      52.8
+     ],
+     "a95": [
+      70.2,
+      58.8
+     ],
+     "b95": [
+      59.4,
+      56
+     ],
+     "saving": 0.75,
+     "noise": 1.2
+    },
+    {
+     "key": "realtimeSteps",
+     "light": 200,
+     "heavy": 300,
+     "a": [
+      53.2,
+      52.3
+     ],
+     "b": [
+      52.7,
+      54.2
+     ],
+     "a95": [
+      60.7,
+      61.5
+     ],
+     "b95": [
+      56.2,
+      63.6
+     ],
+     "saving": 0.7,
+     "noise": 0.9
+    }
+   ]
+  },
+  {
+   "id": "gargantua",
+   "code": "E-ESP",
+   "label": "Gargantua, the disk's close pass",
+   "missing": [],
+   "pinnedBlock": 8,
+   "base": {
+    "p50": 55.3,
+    "p95": 59.3,
+    "n": 20
+   },
+   "costs": [
+    {
+     "key": "pixelRatio",
+     "light": 0.75,
+     "heavy": 1,
+     "a": [
+      32.4,
+      32.6
+     ],
+     "b": [
+      54.8,
+      55.1
+     ],
+     "a95": [
+      35.4,
+      34.2
+     ],
+     "b95": [
+      58.5,
+      58.2
+     ],
+     "saving": 22.45,
+     "noise": 0.2
+    },
+    {
+     "key": "denoise",
+     "light": false,
+     "heavy": true,
+     "a": [
+      54.6,
+      54
+     ],
+     "b": [
+      54.9,
+      55.4
+     ],
+     "a95": [
+      59.7,
+      58.6
+     ],
+     "b95": [
+      57.1,
+      58.9
+     ],
+     "saving": 0.85,
+     "noise": 0.6
+    },
+    {
+     "key": "motionDetail",
+     "light": "off",
+     "heavy": "low",
+     "a": [
+      55.5,
+      55.4
+     ],
+     "b": [
+      55,
+      55.1
+     ],
+     "a95": [
+      57.8,
+      59.1
+     ],
+     "b95": [
+      58.2,
+      59.5
+     ],
+     "saving": -0.4,
+     "noise": 0.1
+    },
+    {
+     "key": "realtimeSubsampling",
+     "light": 8,
+     "heavy": 8,
+     "a": [
+      55,
+      55.2
+     ],
+     "b": [
+      55.7,
+      56.1
+     ],
+     "a95": [
+      60.3,
+      59.6
+     ],
+     "b95": [
+      57.5,
+      58.9
+     ],
+     "saving": 0.8,
+     "noise": 0.2
+    },
+    {
+     "key": "realtimeEps",
+     "light": 0.2,
+     "heavy": 0.12,
+     "a": [
+      54.4,
+      54.3
+     ],
+     "b": [
+      55,
+      55.9
+     ],
+     "a95": [
+      58.7,
+      56.4
+     ],
+     "b95": [
+      58.9,
+      58.5
+     ],
+     "saving": 1.1,
+     "noise": 0.1
+    },
+    {
+     "key": "realtimeSteps",
+     "light": 200,
+     "heavy": 300,
+     "a": [
+      55.1,
+      58.1
+     ],
+     "b": [
+      55,
+      55.9
+     ],
+     "a95": [
+      57.6,
+      61.1
+     ],
+     "b95": [
+      58,
+      59.8
+     ],
+     "saving": -1.15,
+     "noise": 3
+    },
+    {
+     "key": "farFieldLut",
+     "light": true,
+     "heavy": false,
+     "a": [
+      56.8,
+      55
+     ],
+     "b": [
+      55.5,
+      56
+     ],
+     "a95": [
+      60.5,
+      59.2
+     ],
+     "b95": [
+      61.7,
+      58.7
+     ],
+     "saving": -0.15,
+     "noise": 1.8
+    }
+   ]
+  }
+ ]
+}

@@ -176,6 +176,28 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2026-12-15 21:35 UTC — D2 : ce que coûte chaque réglage de précision, par environnement, sur les deux Macs (PLAN-REGLAGES-MACHINES RM2, §8)
+
+- **Contribution** : la mesure qui manquait pour régler par machine et par environnement. Elle oriente D3 : le levier est le budget
+  des gouverneurs, pas des réglages figés.
+- **Changements** :
+  - l'e2e `env-cost` (banc de coût v2) ;
+  - les environnements de la matrice mis en commun (`tests/e2e/lib/environments.ts`, repris par `pipeline-matrix`) ;
+  - les fiches `docs/progress/reglages-machines/couts-env/` et la planche `d2-couts-env-2026-12-15.png` ;
+  - le carnet (`couts-reglages.md`), E2E-CATALOGUE et le plan.
+- **Preuve (mesuré)** : mini run `20261215-205248-d2-cost-mini` ; M1 Max sur ce Mac, sans fenêtre. Mesures en A B B A, 60 images par
+  jambe.
+  - Ce qui rend : l'échelle (9 à 26 ms sur le mini), l'échelle du raster (10 à 18 ms) et la cadence d'ombrage (2 à 7 ms). Les trois
+    sont déjà tournées par les gouverneurs.
+  - Ce qui ne rend rien au-delà du bruit : `denoise`, `motionDetail`, `realtimeEps`, `realtimeSteps`, `farFieldLut`.
+  - Témoin positif, un quart des pixels : 23 → 9 ms sur le mini, 10 → 7 ms sur le M1 Max. Le seuil de l'e2e est ramené de 30 % à 20 %
+    après ce relevé ; l'e2e n'a pas été relancé avec le nouveau seuil.
+- **Limites** :
+  - Pas posés à 60 s, donc à remesurer : j0 (Toulon) sur les deux Macs, la nuit sur le M1 Max, la Lune sur le mini.
+  - Deux anomalies à comprendre : les nuages `low` coûtent 11,7 ms de plus que `balanced` à l'orage sur le mini, et `denoise` coupé
+    coûte 2,45 ms de plus au vol haut du mini.
+  - Les temps de la fiche sont mesurés résolution dynamique coupée : ce n'est pas l'image du joueur.
+
 ### 2026-12-15 21:05 UTC — D1 : le jeu sait dans quel environnement il est (PLAN-REGLAGES-MACHINES RM1, §8, §19)
 
 - **Contribution** : chantier D ouvert. Un profil de réglages par machine et par environnement suppose que le jeu reconnaisse

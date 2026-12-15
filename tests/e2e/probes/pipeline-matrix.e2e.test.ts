@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { hostname } from "node:os";
 import { App, E2E, stopServer } from "../lib/app";
-import { J0_SCENE } from "../lib/j0-scene";
+import { ENVS, type Env, placeEnv } from "../lib/environments";
 
 // probe-perf — the pipeline's matrix (PLAN-REGLAGES-MACHINES A2): each pass of the frame, in each environment of the first set (Q23),
 // on the machine it runs on — its GPU time, the frame's, the memory alive by creator, the pipelines and kernels made, the compiles
@@ -26,120 +26,7 @@ import { J0_SCENE } from "../lib/j0-scene";
 // (default docs/progress/pipeline-matrix), DATA_MAX_S (60: the data's wait cap per environment).
 // Duration: ~1 min per environment on this Mac (the data from the lab's cache).
 
-interface Env {
-  id: string;
-  label: string;
-  /** what the plan calls it (§4) */
-  code: string;
-  setup: string;
-  /** a flight over the Earth: its data awaited, the autopilot holding height, heading and speed */
-  earth?: boolean;
-  /** the placed speed [m/s], the autothrottle's */
-  spd?: number;
-  /** where it is placed [°] (asserted when measured) */
-  at?: [number, number];
-}
-
-const fly = (date: string, weather: string, clouds: number, lat: number, lon: number, h: number, hdg: number, spd: number) =>
-  `__bh.game.setDate("${date}"); Object.assign(__bh.settings, { vessel: "f35", traffic: false, autosave: false, wind: 0, damage: false,
-   crashSpeed: 1e9, f35Invulnerable: true, weather: "${weather}", earthClouds: ${clouds} });
-   __bh.game.flyAt(${lat}, ${lon}, ${h}, ${hdg}, ${spd}); __bh.settings.shipMount = "cockpit";
-   const c = __bh.camera; c.pilot.throttle = 0.6; c.pilot.engineNow = 0.6;`;
-const scene = (name: string) => `__bh.preset(${JSON.stringify(name)});`;
-// (Sam's steady flight, E2E-VOLS §5.4: a placing cuts the autopilots — engaged again until they hold (jetToggle refuses until the craft
-// flies as a plane), the height and heading of the moment held, the autothrottle at the placed speed, the cockpit view reset. Without
-// it the F-35 pitched up and the flight rows of 15 Dec measured mostly sky.)
-const HOLD = (spd: number) => `(async () => {
-  const c = __bh.camera, frame = () => new Promise((q) => requestAnimationFrame(q)); let note = "";
-  for (let i = 0; i < 60; i++) {
-    await frame();
-    if (c.jetModes.alt === null) note = c.jetToggle("ap");
-    if (c.jetModes.spd === null) note = c.jetToggle("athr");
-    if (c.jetModes.alt !== null && c.jetModes.spd !== null && i >= 10) break;
-  }
-  const g = c.geoNow(); if (g) { c.jetModes.alt = g.alt; c.jetModes.hdg = g.track; }
-  c.jetModes.spd = ${spd}; __bh.refresh(); c.viewReset();
-  return { ap: c.jetModes.alt !== null, athr: c.jetModes.spd !== null, note }; })()`;
-/** the flown craft's attitude when measured: pitch and bank [°], height over the sea [m] (null off a flight) */
-const ATTITUDE = `(() => { const a = __bh.camera.attitudeNow(); if (a.pitch === undefined) return null;
-  const g = __bh.camera.geoNow();
-  return { pitchDeg: +(a.pitch * 57.2958).toFixed(1), bankDeg: +(a.bank * 57.2958).toFixed(1), altSea: Math.round(g?.alt ?? NaN),
-    lat: +(g?.lat ?? NaN).toFixed(3), lon: +(g?.lon ?? NaN).toFixed(3) }; })()`;
-
-const ENVS: Env[] = [
-  { id: "orbit", code: "E-ORB", label: "low orbit, the Himalaya", setup: scene("Earth: the Himalaya from orbit") },
-  {
-    id: "high",
-    code: "E-HAUT",
-    label: "high flight, 9 km over the Alps",
-    setup: fly("2026-07-10T11:00:00Z", "fair", 0.2, 45.85, 6.75, 9000, 200, 230),
-    earth: true,
-    spd: 230,
-    at: [45.85, 6.75],
-  },
-  {
-    id: "relief",
-    code: "E-RELIEF",
-    label: "low flight over the Alps",
-    setup: fly("2026-07-10T11:00:00Z", "fair", 0, 45.85, 6.75, 2500, 200, 110),
-    earth: true,
-    spd: 110,
-    at: [45.85, 6.75],
-  },
-  {
-    id: "j0",
-    code: "E-VILLE/E-MER",
-    label: "J0 Toulon-Hyères, the coast",
-    setup: fly(
-      J0_SCENE.date,
-      "fair",
-      J0_SCENE.earthClouds,
-      J0_SCENE.start[0],
-      J0_SCENE.start[1],
-      J0_SCENE.start[2],
-      J0_SCENE.start[3],
-      J0_SCENE.start[4],
-    ),
-    earth: true,
-    spd: J0_SCENE.start[4],
-    at: [J0_SCENE.start[0], J0_SCENE.start[1]],
-  },
-  {
-    id: "sea",
-    code: "E-MER",
-    label: "sea at Tarifa",
-    setup: fly("2026-07-10T10:00:00Z", "cloudy", 0.3, 36.1, -5.55, 900, 210, 200),
-    earth: true,
-    spd: 200,
-    at: [36.1, -5.55],
-  },
-  {
-    id: "night",
-    code: "E-NUIT",
-    label: "Paris by night, 600 m",
-    setup: fly("2026-12-10T21:00:00Z", "fair", 0, 48.8584, 2.2945, 600, 90, 120),
-    earth: true,
-    spd: 120,
-    at: [48.8584, 2.2945],
-  },
-  {
-    id: "storm",
-    code: "E-METEO",
-    label: "a storm over Tarifa",
-    setup: fly("2026-07-10T15:00:00Z", "storm", 0.9, 36.1, -5.55, 1500, 210, 180),
-    earth: true,
-    spd: 180,
-    at: [36.1, -5.55],
-  },
-  { id: "moon", code: "E-ASTRE", label: "the Moon's plains", setup: scene("Moon: an afternoon on the plains") },
-  { id: "jupiter", code: "E-ASTRE", label: "Jupiter from orbit", setup: scene("Jupiter: from orbit") },
-  {
-    id: "gargantua",
-    code: "E-ESP",
-    label: "Gargantua, the disk's close pass",
-    setup: scene("Interstellar: along the disk (the film's close pass)"),
-  },
-];
+// (the environments and their setting — tests/e2e/lib/environments.ts, shared with D2's cost bench)
 
 /** this machine's thermal line (scripts/thermal.ts: pressure, GPU clock, temperatures), "" when it cannot say */
 const thermal = () =>
@@ -173,11 +60,6 @@ export interface MatrixEnv {
   scale: number;
   canvas: [number, number];
 }
-
-const KERNELS_IN =
-  "(() => { const r = __bh.renderer, c = r.frameCompleteness(); return c.complete && c.standIns.length === 0 && !r.skyWaiting && r.sceneFresh; })()";
-const COMPILING =
-  "(() => { const c = __bh.renderer.frameCompleteness(); return [...c.compiling, ...c.standIns.map((s) => 'stand-in ' + s)].join(', ') || 'the waiting sky'; })()";
 
 const MEASURE = `(async (frames) => {
   const r = __bh.renderer, frame = () => new Promise((res) => requestAnimationFrame(() => res(null)));
@@ -249,45 +131,7 @@ describe.skipIf(!E2E)("the pipeline's matrix: each pass, each environment, this 
   });
 
   const measureEnv = async (e: Env): Promise<MatrixEnv> => {
-    const missing: string[] = [];
-    // (E2E-VOLS rule 3: the craft changed first, fleet.active awaited, then placed — the first change to a plane lines it up on a
-    // runway after a placing made before it; the 15 Dec rows placed before measured a Ranger or the F-35 at Le Bourget)
-    // (E2E-VOLS §5.3: frozen, the change applied by 5 steps — its runway's line-up done before the placing —, placed, 10 steps in the
-    // air as a plane — the holds accepted —, then the clock back)
-    if (e.earth) {
-      await app.js(`(() => { __bh.freeze(true); __bh.settings.vessel = "f35"; __bh.settings.flightMode = "plane";
-        for (let i = 0; i < 5; i++) __bh.step(1 / 30); return 1; })()`);
-      if ((await app.waitOptional(`__bh.fleet.active === "f35"`, 30_000)) === null)
-        missing.push(`the F-35 not active at 30 s (${await app.js<string>("String(__bh.fleet.active)")})`);
-    }
-    const since = await app.js<number>(
-      `(() => { const t = performance.now(); ${e.setup} ${e.earth ? "for (let i = 0; i < 10; i++) __bh.step(1 / 30); __bh.freeze(false);" : ""} return t; })()`,
-    );
-    const hold = async () => {
-      if (!e.earth) return;
-      const h = await app.js<{ ap: boolean; athr: boolean; note: string }>(HOLD(e.spd ?? 200));
-      if (!h.ap || !h.athr) missing.push(`autopilot ${h.ap} / autothrottle ${h.athr} — ${h.note}`);
-    };
-    await hold();
-    // (the kernels first, then the data; capped and said — complete: nothing compiling, no stand-in, no waiting sky; compileReport's
-    // pending alone reads 0 before the water's, the ground's rays' and the stars' kernels are asked — A1, 15 Dec 2026)
-    const kernels = await app.waitOptional(KERNELS_IN, 240_000);
-    if (kernels === null) missing.push(`kernels still compiling at 240 s: ${await app.js<string>(COMPILING)}`);
-    if (e.earth) {
-      const data = await app.waitOptional("__bh.renderer.earthSettled", DATA_MAX_S * 1000);
-      if (data === null) missing.push(`Earth data not settled at ${DATA_MAX_S} s`);
-    } else await Bun.sleep(2000);
-    // (the data in may have asked kernels again: once more, shorter)
-    if ((await app.waitOptional(KERNELS_IN, 60_000)) === null && kernels !== null)
-      missing.push(`kernels asked after the data, still compiling at 60 s: ${await app.js<string>(COMPILING)}`);
-    const attitude = await app.js<MatrixEnv["attitude"]>(ATTITUDE);
-    // (the place asserted — E2E-VOLS §7: a test over Chamonix measured a hull on the stars): the F-35 flown, near its placing
-    if (e.earth && e.at && attitude) {
-      const craft = await app.js<string>("String(__bh.fleet.active)");
-      const off = Math.hypot(attitude.lat - e.at[0], (attitude.lon - e.at[1]) * Math.cos((e.at[0] * Math.PI) / 180)) * 111;
-      if (craft !== "f35" || off > 60)
-        missing.push(`placed wrong: ${craft} at ${attitude.lat}, ${attitude.lon} (${off.toFixed(0)} km off)`);
-    }
+    const { missing, since, attitude } = await placeEnv(app, e, DATA_MAX_S);
     const m = await app.js<Omit<MatrixEnv, "id" | "code" | "label" | "missing" | "compiles" | "pipelines" | "attitude">>(
       `${MEASURE}(${FRAMES})`,
     );
