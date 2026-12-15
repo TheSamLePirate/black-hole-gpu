@@ -349,6 +349,7 @@ import {
   WGS84_F,
 } from "./system/ellipsoid";
 import { AIR_K, MSLUT_OFF, setTransmittanceLut, sunThroughY, TransmittanceLutBuilder } from "./system/earth-air";
+import { spaceDarkRatio, spaceRaise } from "./system/space-eye";
 import { AerosolFeed, AOD_DEFAULT } from "./system/aerosols";
 import { sameWeatherSamples } from "./system/weather-grid-layout";
 import { WeatherGridFeed, WXGRID_STEP, WXGRID_VEC4S } from "./system/weather-grid";
@@ -11199,6 +11200,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
   /** (NU1, a comparison) the streets' lights left out: the street levels keep VIIRS's light as it is */
   nightRoadsOff = false;
   private earthSunlight(bodies: GpuBody[], near: ReturnType<typeof localPatch>, surface: ReturnType<typeof patchGeodetic> | null) {
+    this.spaceDark = 1;
     // (Mars in a dust storm — W6 —: the day a third as bright under it; the eye opens to it)
     if (near && bodies[near.index]?.id === "mars") {
       // (in its shadow — its night side, from orbit or on the ground —: the eye adapts to the dark, as at the giants — AM6, its
@@ -11269,12 +11271,23 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     const I = (Math.max(sun, sky) + moonI + NIGHT_ILLUMINANCE) * this.wxLight + city;
     this.eyeIncident = I;
     this.eyeSkyLight = (Math.max(sun, sky) + NIGHT_ILLUMINANCE) * this.wxLight;
+    // (15 Dec 2026: above the air, out of the Earth's shadow — its sunlight on the camera, the ground under it at night —, how far
+    // the meter may open towards the shadow's exposure if the image is dark: space-eye.ts; the night side's cities were black
+    // from ~1 000 km over a ground with the Sun 30° under its horizon)
+    this.spaceDark = spaceDarkRatio(hM, I + EYE_ADAPTATION, (moonI + NIGHT_ILLUMINANCE) * this.wxLight + city + EYE_ADAPTATION);
     return I + EYE_ADAPTATION;
   }
   /** the light falling at the camera over the full sunlight's (earthSunlight; 1 away from the Earth): the eye's Purkinje shift */
   private eyeIncident = 1;
   /** (NU5) of it, the town's own light round the camera (0 away from a lit town) */
   cityLight = 0;
+  /** (space-eye.ts) how far the meter may open over the incident exposure, the image dark: the light at the camera over the
+   *  shadow's there — above the air, sunlit —; 1 elsewhere */
+  private spaceDark = 1;
+  /** (__bh) the last meter reading's space raise [×] (1: none) — what spaceRaise gave over the incident meter */
+  spaceRaiseNow = 1;
+  /** (a measure's lever — the A/B of night-lights-space.e2e) the space raise left out: the incident meter alone, as before 15 Dec 2026 */
+  spaceEyeOff = false;
   /** the same without the Moon: the light the sky is drawn by (its twilight, the night's floor — the moonlit sky stays dark), what
    *  the eye looking at the auroras adapts to (AM2) */
   private eyeSkyLight = 1;
@@ -11317,10 +11330,30 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       }
     }
     let m = this.meterIncident > 0 ? 0.4 / this.meterIncident : 2 ** this.autoEV;
+    // (15 Dec 2026 — space-eye.ts: above the air and sunlit over the night side, the eye adapts to what it sees — the meter opens
+    // to the shadow's exposure when nothing sunlit fills the image's brightest 2 % (under SPACE_DARK_LO as the incident meter draws
+    // it): the night side alone shows its cities as from inside the shadow, the day side in view holds the exposure as before; the
+    // night's rules below then as in the shadow)
+    const mInc = m;
+    if (this.meterInAir && !this.meterSpotUsed && this.meterIncident > 0 && this.spaceDark > 1 && !this.spaceEyeOff) {
+      let a = 0,
+        lit2 = 0;
+      for (let b = 127; b >= 1; b--) {
+        const before = a;
+        a += h[b]!;
+        if (a >= 0.02 * total) {
+          lit2 = within(b, before, 0.02 * total);
+          break;
+        }
+      }
+      m = spaceRaise(mInc, this.spaceDark, lit2 * this.meterGain);
+    }
+    this.spaceRaiseNow = m / mInc;
+    const darkEye = this.eyeIncident < 3e-5 || this.spaceRaiseNow > 8;
     // (the Camera profile — Q6 I6, decision 32 (2): the exposure breathing, the incident meter still its base —: a camera's
     // own meter mixed in by a third — the image's median to a mid grey —, at most 1.5 EV away: ±0.5 EV, the view towards the
     // bright sky a little darker, towards the ground a little brighter; by day in the Earth's air only, never the spot's)
-    if (this.lookCamera && this.meterInAir && !this.meterSpotUsed && this.meterIncident > 0 && this.eyeIncident > 3e-5) {
+    if (this.lookCamera && this.meterInAir && !this.meterSpotUsed && this.meterIncident > 0 && this.eyeIncident > 3e-5 && !darkEye) {
       let a = 0;
       for (let b = 127; b >= 1; b--) {
         const before = a;
@@ -11386,8 +11419,8 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     // ground under it was put to black)
     // (at night, the image's rules — these and the 2 % one below — at most 3 stops under the light's own exposure: a city's
     // wash took ~2; a dusk sky's glow, the image's brightest after the Sun has set, had put the lit town under it to black)
-    const nightFloor = this.meterInAir && !this.meterSpotUsed && this.eyeIncident < 3e-5 ? m / 8 : 0;
-    if (this.meterInAir && !this.meterSpotUsed && this.eyeIncident < 3e-5) {
+    const nightFloor = this.meterInAir && !this.meterSpotUsed && darkEye ? m / 8 : 0;
+    if (this.meterInAir && !this.meterSpotUsed && darkEye) {
       // (and its brightest 15 % — a lit town's wide glow, its 500 m map seen from high or before its streets are in — a dim
       // grey: the eye adapted to a sea of light sees it dim)
       for (const [share, level] of [

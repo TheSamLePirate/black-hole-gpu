@@ -8169,7 +8169,7 @@ fn tileLightsAt(uv: vec2f) -> f32 {
     if (min(min(p.x, p.y), min(b.x - p.x, b.y - p.y)) <= 2.0) { continue; }
     return tileLights(l, p);
   }
-  return 0.0;
+  return -1.0;
 }
 // (PLAN-J8 J8-E: the inland water of the street levels — earth-tiles.ts —; none here)
 fn tileWaterAt(uv: vec2f, fpM: f32, cosLat: f32) -> f32 { return -1.0; }
@@ -8198,6 +8198,9 @@ fn tileLights(l: u32, p: vec2f) -> f32 {
     f32(tileImage(l, i0 + vec2i(1, 1)) >> 24u)) / 255.0;
   return mix(mix(a.x, a.y, f.x), mix(a.z, a.w, f.x), f.y);
 }
+// The night's lights at a point: the tiles' over the global map's by their weight — the global map's alone where the tiles' read
+// none (img.c.a < 0: their lights' layer not in yet, a window's edge; black before 15 Dec 2026 — a tile's day in, its night not)
+fn tileNightLights(global: f32, img: TileImage) -> f32 { return select(mix(global, img.c.a, img.w), global, img.c.a < 0.0); }
 // (the coarser levels' night lights — their alpha — wanted: the raster's material says when its ground is in the day, the
 // orthophotos covering it then all it reads — TERRE-UNREAL U6)
 var<private> IMG_LIGHTS: bool = true;
@@ -8289,7 +8292,8 @@ fn earthImagery(q: vec3f, foot: f32) -> TileImage {
   }
   if (o.w > 0.0) { o.c /= o.w; }
   // (the night's lights, wanted: their own read — T9c —, the same at every level)
-  if (IMG_LIGHTS && o.w > 0.0) { o.c.a = tileLightsAt(vec2f(dlon, -dM)); }
+  // (none read where no level holds them yet — -1: the global map's, not black over the tiles' weight)
+  o.c.a = select(-1.0, tileLightsAt(vec2f(dlon, -dM)), IMG_LIGHTS && (o.w > 0.0 || wf > 0.0));
   // (over France, the orthophotos on: the relief's levels' imagery is the IGN's — a photograph as the finer ones, drawn
   // over the regional pilot's 10 m as they are)
   let box = bodies[ORTHO_OFF + 3u * ORTHO_LEVELS];
@@ -8393,7 +8397,7 @@ fn earthImageryAniso(gq: vec3f, fx: vec3f, fy: vec3f) -> TileImage {
   }
   if (o.w > 0.0) { o.c /= o.w; }
   // (the night's lights, wanted: their own read — T9c —, the same at every level)
-  if (IMG_LIGHTS && o.w > 0.0) { o.c.a = tileLightsAt(uv0); }
+  o.c.a = select(-1.0, tileLightsAt(uv0), IMG_LIGHTS && (o.w > 0.0 || wf > 0.0));
   let box = bodies[ORTHO_OFF + 3u * ORTHO_LEVELS];
   if (bodies[ORTHO_OFF + 3u * ORTHO_LEVELS + 1u].x > 0.5 && o.w > 0.0) {
     let lat = asin(clamp(q.z, -1.0, 1.0));
@@ -12274,7 +12278,7 @@ fn earthGround(q: vec3f, rd: vec3f, Ls: vec3f, E: vec3f, fx: vec3f, fy: vec3f, h
     col = mix(col, seaShade(q, V, Ls, Eg, sky, col, footSea, calm, mirror), ocean);
   }
   // the cities at night (sodium's orange, whiter at their hearts), fading into the twilight
-  let lights = mix(textureSampleGrad(earthNight, bgSamp, eCube(gq), eCube(fx), eCube(fy)).r, img.c.a, img.w);
+  let lights = tileNightLights(textureSampleGrad(earthNight, bgSamp, eCube(gq), eCube(fx), eCube(fy)).r, img);
   let lamp = max(lights - 0.07, 0.0) / 0.93;
   let dark = 1.0 - smoothstep(-0.12, 0.06, mu0);
   if (lamp > 0.0 && dark > 0.0) {
@@ -17850,7 +17854,7 @@ fn liteMaterial(gq: vec3f, q: vec3f, ph: vec3f, rd: vec3f, look: vec3f, tM: f32,
     }
   }
   return LiteMat(A, n, ng, bldE, rwyLamps, glass, bldS, bldAO, wetS, ripple, img.o, rwyPaved, sv.cover, sv.kind,
-    mix(textureSampleGrad(earthNight, bgSamp, eCube(gq), eCube(fx), eCube(fy)).r, img.c.a, img.w), select(0u, surface.cover, surface.w > 0.5));
+    tileNightLights(textureSampleGrad(earthNight, bgSamp, eCube(gq), eCube(fx), eCube(fy)).r, img), select(0u, surface.cover, surface.w > 0.5));
 }
 // (its light: the Sun's through its shadows, the sky's, the bounce, the moon, the specular, the wet's sheen, the night's lights)
 fn liteLight(gq: vec3f, q: vec3f, tM: f32, fx: vec3f, fy: vec3f, hG: f32, look: vec3f, Ls: vec3f, Lp: vec3f, Li: vec3f, E: vec3f,

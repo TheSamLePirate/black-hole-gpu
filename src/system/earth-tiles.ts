@@ -388,7 +388,8 @@ fn tileLightsAt(uv: vec2f) -> f32 {
     let s = textureSampleLevel(orthoTex, orthoSamp, tileImgUv(l, p).xy, ${IMG_LIGHT0}u + l, 0.0);
     if (s.r > 0.5) { return s.a; }
   }
-  return 0.0;
+  // (none: the global map's — trace.wgsl tileNightLights)
+  return -1.0;
 }
 // (PLAN-J8 J8-E) the inland water at uv — earthImagery's (dlon, −dM) —: the street levels' g (water-mask.ts: a lake's, a river's
 // cover, the sea's none), the finest level that holds it, at the footprint's mip (fpM [m] over the level's texel — a river under it

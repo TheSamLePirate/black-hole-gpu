@@ -25,7 +25,11 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 7 déc. 19:29 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 15 déc. 11:46 UTC)
+
+**Lumières des villes depuis l'espace (15 déc.)** — Les villes disparaissaient dès que la caméra sortait de l'ombre de la Terre
+(exposition de jour). L'exposition se règle désormais sur l'image au-dessus de l'air (`system/space-eye.ts`). Mesuré sur les deux
+vues de Sam : à 1 393 km, 14,32 → 30,92 IL, et 0 → 126 882 pixels de villes.
 
 **Terre raster (14 déc. UTC)** — Paris, rues préchargées et couches vectorielles partagées. Aucune révision des rues sur les deux derniers essais optimisés, première vue plus lente. Largeurs IGN en cache, Louette et Chalouette estimées à 3 m, Prédecelle à 1,5 m. Teintes par matériau et maillage corrigé sur 4 709 bâtiments contrôlés, préparation médiane de neuf tuiles 886 → 840,5 ms sur M1 Max. Façades et mansardes détaillées, trois comparaisons alternées de la passe de matériau (−0,16 à +0,11 ms).
 
@@ -220,6 +224,34 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 - **Suite** : VC1 (finir la carte par lecture). Tranché par Sam le 15 déc. : RM8 de PLAN-REGLAGES-MACHINES reste le lot de
   mesure et lit le registre de VC5 ; la clé des noyaux sort de `writeParams` en fonction pure (VC4) ; parcours après le
   vaisseau : caméra libre, Terre, système solaire.
+
+### 2026-12-15 11:46 UTC — Lumières des villes vues de l'espace : l'œil s'adapte à ce qu'il voit (§19 expérience, §7 lumière)
+
+- **Contribution** : la face nocturne de la Terre et ses villes restent visibles depuis l'orbite, quelle que soit l'altitude
+  (vue spatiale, §19). Le posemètre réglait l'exposition sur la lumière reçue par la caméra. Au-dessus d'un sol de nuit, elle
+  sort de l'ombre de la Terre à h = R(1/cos e − 1), soit 986 km pour un Soleil à −30°, puis reçoit le plein jour : exposition
+  de jour, villes à 2·10⁻⁵ d'un blanc au soleil, donc invisibles.
+- **Réalisé** :
+  - `src/system/space-eye.ts` (fonctions pures) et `renderer.ts` (`earthSunlight`, `readMeter`) : au-dessus de l'air
+    (pondéré de 40 à 100 km) et au soleil, l'exposition monte jusqu'à celle de l'ombre quand rien d'éclairé ne remplit 2 % de
+    l'image. Seuil : moins de 10⁻³ à l'exposition incidente, retour proportionnel jusqu'à 10⁻². Les règles de nuit s'appliquent
+    ensuite comme dans l'ombre. La face de jour dans le cadre garde l'exposition d'avant ;
+  - levier de mesure `renderer.spaceEyeOff`, lecture `spaceRaiseNow` (BH-API) ;
+  - `trace.wgsl` / `earth-tiles.ts` (`tileNightLights`) : une tuile dont le jour est arrivé mais pas la couche de lumières
+    rendait ses villes noires ; la carte globale Black Marble les dessine désormais ;
+  - e2e `night-lights-space` (probe-perf) sur les deux vues de Sam (`tests/e2e/fixtures/night-lights-space.json`), unitaire
+    `tests/space-eye.test.ts` ; GRAPHICS-PIPELINE E19, BH-API, E2E-CATALOGUE, carnet `qualite-image.md`.
+- **Preuves** (M1 Max, Chrome headless 892×753, base `5c7257e69` + ce lot) :
+  - mesuré : 1 012 km dans l'ombre, 29,15 IL et 38 199 px de villes, levier sans effet (A/A nul) ;
+  - mesuré : 1 393 km au soleil sans correctif, 14,32 IL et 0 px, soit le défaut de Sam (29,15 / 14,33 chez lui) ; avec le
+    correctif, 30,92 IL, relèvement ×99 011 et 126 882 px ;
+  - captures dans `docs/progress/lumieres-espace/` ; 4/4 tests unitaires, tsc, Biome, check-wgsl 101/101,
+    `pipeline-inventory --check`, carte des preuves.
+- **Limites** :
+  - non vérifié en jeu : le correctif des tuiles sans lumières (compilé seulement) et la montée continue en vol ;
+  - la vue « après » est 1,8 IL plus claire que celle à 1 012 km (bord de l'ombre, cause probable non vérifiée) ;
+  - le gain des aurores (`eyeGain`) et le Purkinje suivent toujours la lumière reçue par la caméra, pas le relèvement.
+- **Suite** : un vol de montée filmé pour juger la transition, et l'avis de Sam sur l'éclat de la vue « après ».
 
 ### 2026-12-13 20:15 UTC — Raffinement qualité AAA, optimisation `giantInside` et mesures perf/E2E sur M1 Max et kerr-mini (`feat/nuages-geantes-aaa`, §7, §8, §19)
 
