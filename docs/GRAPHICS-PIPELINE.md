@@ -1646,6 +1646,13 @@ chargement), carte 3D. Leur coût GPU n'est pas mesuré : il tombe dans l'interv
 
 ### 5.1 Quels groupes de passes pour quel chemin
 
+**Décision de Sam (15 déc. 2026) : le mode tracé ne sera plus utilisé à la surface de la Terre.** Près du sol, la visibilité
+est celle du raster (`earthPipeline: "raster"`). Le chemin tracé du sol et du décor (`earthGround`, `windsockShade`, le profil
+`earth-trace`) n'y est plus une cible : ne pas y valider de rendu ni y mesurer de coût. Aujourd'hui le raster y retombe encore
+sur le tracé là où il ne peut pas servir (sans relief réel, à pied, hors ligne, sondes, vues relativistes — `settings.ts`
+`earthPipeline`) : ces cas sont à reprendre en raster. Le retrait du chemin (réglage, noyaux, compilations) reste à dater dans un
+lot à part, selon la règle 2 (un levier allumé perd son ancien chemin).
+
 **Formations météo (13 déc. 2026).** `TABLE_WXGRID` garde sa taille. Le dernier mot, zw, porte les indices de
 `cloudForm` et `cloudDetail`. En automatique, épaisseur, hauteur et couverture de chaque couche guident la famille.
 Le choix manuel concerne la couche météo la plus basse. C7 et C8 lisent la même densité grossière que C11.
