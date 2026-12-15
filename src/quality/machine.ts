@@ -48,8 +48,11 @@ export class MachineNow {
     const c = this.state.class;
     if (!c) return null;
     this.state.profile = profileFor(c.id, env, PROFILES);
-    return this.state.profile ?? { settings: { realtimeBudget: Math.round(1000 / c.aimFps) } };
+    // (one object a class: the caller tells a change of profile by identity — main.ts makes its targets again on one)
+    if (this.budgetOnly?.c !== c) this.budgetOnly = { c, p: { settings: { realtimeBudget: Math.round(1000 / c.aimFps) } } };
+    return this.state.profile ?? this.budgetOnly.p;
   }
+  private budgetOnly: { c: MachineClass; p: { settings: Profile["settings"] } } | null = null;
 }
 
 export const machineNow = new MachineNow();

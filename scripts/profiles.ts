@@ -7,7 +7,7 @@
 //   bun scripts/profiles.ts --check    profiles-data.ts as the sheets give it
 
 import { readdirSync } from "node:fs";
-import type { EnvId } from "../src/quality/environment";
+import { classifyEnv, type EnvId, type EnvSignals } from "../src/quality/environment";
 import { type EnvCosts, MACHINE_CLASSES, optimise, type Profile } from "../src/quality/profiles";
 
 const ROOT = new URL("..", import.meta.url).pathname;
@@ -29,11 +29,38 @@ const ENV_OF: Record<string, EnvId> = {
   gargantua: "E-ESP",
 };
 
+/** the kin whose sheet an environment borrows when it has none settled (the heaviest of them measured) */
+const KIN: Partial<Record<EnvId, EnvId[]>> = {
+  "E-VILLE": ["E-RELIEF", "E-MER"],
+  "E-RELIEF": ["E-VILLE", "E-MER"],
+  "E-MER": ["E-VILLE", "E-RELIEF"],
+  "E-METEO": ["E-VILLE", "E-MER"],
+  "E-NUIT": ["E-VILLE", "E-METEO", "E-RELIEF"],
+  "E-PISTE": ["E-VILLE", "E-RELIEF"],
+  "E-SOL": ["E-VILLE", "E-RELIEF"],
+  "E-ASTRE": ["E-ESP"],
+  "E-ESP": ["E-ASTRE"],
+};
+
+/** the environments D's big e2e saw the game read on a machine, by view (docs/progress/reglages-machines/profils/, its latest) */
+async function seenOn(machine: string): Promise<Map<string, string>> {
+  const dir = `${ROOT}docs/progress/reglages-machines/profils`;
+  let names: string[] = [];
+  try {
+    names = readdirSync(dir).filter((n) => new RegExp(`^${machine}-\\d{4}-\\d{2}-\\d{2}\\.json$`).test(n));
+  } catch {}
+  const last = names.sort().at(-1);
+  if (!last) return new Map();
+  const s = (await Bun.file(`${dir}/${last}`).json()) as { envs: { id: string; env: string | null; signals?: EnvSignals | null }[] };
+  // (read again from the signals it recorded, by today's classifier — its thresholds may have moved since; a run without signals: not used)
+  return new Map(s.envs.filter((r) => r.signals).map((r) => [r.id, classifyEnv(r.signals!)]));
+}
+
 interface Sheet {
   machine: string;
   commit: string;
   at: string;
-  envs: { id: string; base: { p50: number; p95: number }; costs: EnvCosts["costs"]; missing: string[] }[];
+  envs: { id: string; seen?: string | null; base: { p50: number; p95: number }; costs: EnvCosts["costs"]; missing: string[] }[];
 }
 
 const files = (() => {
@@ -57,10 +84,14 @@ for (const [machine, f] of latest) {
     continue;
   }
   const sheet = (await Bun.file(`${DIR}/${f}`).json()) as Sheet;
+  // (the environment the game itself reads at each view — the one it will look its profile up by —: the cost sheet's own when it has
+  // it, else the one D's big e2e recorded on this machine (profils/), else the plan's. 15 Dec 2026: kerr-mini read the Alps at
+  // 2 500 m, the sea and the storm at Tarifa as E-VILLE — their profile the relief's, too light: under the floor)
+  const seenAt = await seenOn(machine);
   // (two views for one environment — the Moon and Jupiter for E-ASTRE —: the heavier frame's, the profile holding both)
   const byEnv = new Map<EnvId, Sheet["envs"][number]>();
   for (const e of sheet.envs) {
-    const env = ENV_OF[e.id];
+    const env = (e.seen ?? seenAt.get(e.id) ?? ENV_OF[e.id]) as EnvId | undefined;
     if (!env) continue;
     // (measured before its data or kernels settled — the loads in the frame —: no profile from it, the machine's budget alone)
     if (e.missing.length) {
@@ -70,8 +101,25 @@ for (const [machine, f] of latest) {
     const had = byEnv.get(env);
     if (!had || had.base.p95 < e.base.p95) byEnv.set(env, e);
   }
+  // (an environment with no settled view of its own borrows its kin's sheet — the same pipeline at the same height — said in its source:
+  // the game read the Alps at 2 500 m as E-VILLE, the buildings resident over the valleys, while J0's view was not settled; D's big e2e,
+  // 15 Dec 2026)
+  const borrowed = new Map<EnvId, string>();
+  for (const [env, kin] of Object.entries(KIN) as [EnvId, EnvId[]][]) {
+    if (byEnv.has(env)) continue;
+    // (the heaviest kin measured: the floor held at its cost — kerr-mini's J0 on the relief's lighter profile ran at 21 images/s)
+    const k = kin.filter((x) => byEnv.has(x)).sort((a, b) => byEnv.get(b)!.base.p95 - byEnv.get(a)!.base.p95)[0];
+    if (!k) continue;
+    byEnv.set(env, byEnv.get(k)!);
+    borrowed.set(env, k);
+  }
   for (const [env, e] of byEnv) {
-    const p = optimise({ id: e.id, env, base: e.base, costs: e.costs }, cls, `${f} (${sheet.commit}, ${sheet.at.slice(0, 10)})`);
+    const from = borrowed.get(env);
+    const p = optimise(
+      { id: e.id, env, base: e.base, costs: e.costs },
+      cls,
+      `${f} (${sheet.commit}, ${sheet.at.slice(0, 10)})${from ? ` — borrowed from ${from}` : ""}`,
+    );
     profiles.push(p);
     console.log(`  ${machine} ${env} (${e.id}): p95 ${p.p95} ms → est. ${p.p95Estimated} ms — ${JSON.stringify(p.settings)}`);
   }

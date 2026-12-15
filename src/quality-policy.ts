@@ -152,7 +152,15 @@ export function displayRefresh(intervals: readonly number[], prev: number): numb
 
 /** (D4) the profile's knobs no governor turns, read from the frame's settings (profiled) — the tracer's eps and steps go through
  *  effectiveQuality, the budget through governedBudget */
-export const PROFILE_ROUTED = ["denoise", "motionDetail", "cloudDetail", "farFieldLut"] as const;
+export const PROFILE_ROUTED = [
+  "pixelRatio",
+  "earthRasterScale",
+  "earthRasterShading",
+  "denoise",
+  "motionDetail",
+  "cloudDetail",
+  "farFieldLut",
+] as const;
 /**
  * The settings a frame is drawn with: in Game's automatic mode, a machine's profile's values for PROFILE_ROUTED, each one the player
  * left as the Game quality (or the defaults) set it — one changed by hand is the player's, kept (audit M8). The player's own settings

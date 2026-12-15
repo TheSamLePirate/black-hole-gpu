@@ -29,20 +29,23 @@ const thermal = () =>
     .trim();
 
 /** SECONDS of play: the intervals between new images [ms], the GPU frames [ms], the render scale and blocks the governors chose */
-const PLAY = `(async (seconds) => {
+// (turn: a view placed by a scene — no craft flying it — turned slowly, as a player looking round: held, it is the refinement the game
+// measures, its governor leaves the scale at the full one — game/governor.ts — and the floor is the player's in motion)
+const PLAY = `(async (seconds, turn) => {
   const r = __bh.renderer, frame = () => new Promise((res) => requestAnimationFrame(() => res(null)));
   const q = (a, p) => { const b = [...a].sort((x, y) => x - y); return b.length ? b[Math.min(b.length - 1, Math.floor(p * b.length))] : 0; };
   r.prof.enabled = false;
   const iv = []; let tl = performance.now(), done = r.completedFrames; const t0 = performance.now(); const f0 = __bh.gpu.frames().completedFrames;
   while (performance.now() - t0 < seconds * 1000) {
     await frame();
+    if (turn) { __bh.settings.yaw = (__bh.settings.yaw + 0.25) % 360; __bh.touch(); }
     const now = performance.now();
     if (r.completedFrames !== done) { const n = r.completedFrames - done; for (let i = 0; i < n; i++) iv.push((now - tl) / n); done = r.completedFrames; tl = now; }
   }
   const g = __bh.gpu.frames().durationsMs.slice(-Math.min(400, __bh.gpu.frames().completedFrames - f0));
   const ivs = iv.slice(3);
   return { fps: +(1000 / q(ivs, 0.5)).toFixed(1), ivP50: +q(ivs, 0.5).toFixed(1), ivP95: +q(ivs, 0.95).toFixed(1), gpuP50: +q(g, 0.5).toFixed(1), gpuP95: +q(g, 0.95).toFixed(1), images: ivs.length,
-    block: r.lastBlock, budget: +r.frameBudget(__bh.settings).toFixed(1) };
+    block: r.lastBlock, budget: +r.frameBudget(__bh.settings).toFixed(1), px: (() => { const c = document.querySelector("canvas"); return c ? c.width + "x" + c.height : "?"; })() };
 })`;
 
 interface Row {
@@ -50,8 +53,20 @@ interface Row {
   code: string;
   missing: string[];
   env: string | null;
+  signals: Record<string, unknown> | null;
   profile: unknown;
-  play: { fps: number; ivP50: number; ivP95: number; gpuP50: number; gpuP95: number; images: number; block: number; budget: number };
+  play: {
+    fps: number;
+    ivP50: number;
+    ivP95: number;
+    gpuP50: number;
+    gpuP95: number;
+    images: number;
+    block: number;
+    budget: number;
+    /** the canvas's pixels (the ratio the profile gave, under the tier's cap) */
+    px: string;
+  };
   holds: boolean;
 }
 
@@ -98,11 +113,13 @@ describe.skipIf(!E2E)("the profiles played: the floor in each environment, this 
       await Bun.sleep(4000);
       const env = await app.js<string | null>("__bh.env().id");
       const profile = await app.js<unknown>("__bh.machine().profile?.settings ?? null");
-      const play = await app.js<Row["play"]>(`${PLAY}(${SECONDS})`);
+      const play = await app.js<Row["play"]>(`${PLAY}(${SECONDS}, ${!e.earth})`);
       const holds = play.fps >= floor && play.ivP95 <= 1.5 * (1000 / floor);
-      rows.push({ id: e.id, code: e.code, missing, env, profile, play, holds });
+      // (the signals the environment was read from: a view read as another than the plan's says which one misled the classifier)
+      const signals = await app.js<Record<string, unknown> | null>("__bh.env().signals");
+      rows.push({ id: e.id, code: e.code, missing, env, signals, profile, play, holds });
       console.log(
-        `  ${e.id} (${env ?? "?"}): ${play.fps} images/s (p95 ${play.ivP95} ms), GPU ${play.gpuP50}/${play.gpuP95} ms, budget ${play.budget} ms, blocks ${play.block}; profile ${JSON.stringify(profile)} — ${holds ? "floor held" : "UNDER THE FLOOR"}${missing.length ? ` — MISSING: ${missing.join("; ")}` : ""}`,
+        `  ${e.id} (${env ?? "?"}): ${play.fps} images/s (p95 ${play.ivP95} ms), GPU ${play.gpuP50}/${play.gpuP95} ms, budget ${play.budget} ms, blocks ${play.block}, canvas ${play.px}; profile ${JSON.stringify(profile)} — ${holds ? "floor held" : "UNDER THE FLOOR"}${missing.length ? ` — MISSING: ${missing.join("; ")}` : ""}`,
       );
       await app.shot(`${OUT}/${MACHINE}-${e.id}.png`);
       expect(play.images).toBeGreaterThan(0);

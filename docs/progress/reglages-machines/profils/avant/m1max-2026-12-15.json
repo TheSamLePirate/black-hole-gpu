@@ -1,0 +1,345 @@
+{
+ "machine": "m1max",
+ "commit": "b94b98591",
+ "at": "2026-12-15T21:13:51.586Z",
+ "floor": 30,
+ "seconds": 20,
+ "thermal": [
+  "Nominal (pm) · GPU 567/1296 MHz (44 %) active 17.1 % · GPU 63.4 °C CPU 68.9 °C · GPU 0.6 W · sys 21.6 W · state nominal",
+  "Heavy (pm) · GPU 1194/1296 MHz (92 %) active 79.5 % · GPU 82.3 °C CPU 83.7 °C · GPU 8 W · sys 35 W · state fair"
+ ],
+ "envs": [
+  {
+   "id": "orbit",
+   "code": "E-ORB",
+   "missing": [],
+   "env": "E-ORB",
+   "signals": {
+    "ours": true,
+    "near": "earth",
+    "altKm": 400.05018670559446,
+    "onFoot": false,
+    "rain": 0,
+    "sunDeg": 12.50972019137852,
+    "sea": false,
+    "buildings": 0,
+    "gearDown": false
+   },
+   "profile": {
+    "realtimeBudget": 17
+   },
+   "play": {
+    "fps": 60.2,
+    "ivP50": 16.6,
+    "ivP95": 20.3,
+    "gpuP50": 11,
+    "gpuP95": 19.6,
+    "images": 1197,
+    "block": 3,
+    "budget": 15,
+    "px": "1600x1000"
+   },
+   "holds": true
+  },
+  {
+   "id": "high",
+   "code": "E-HAUT",
+   "missing": [],
+   "env": "E-HAUT",
+   "signals": {
+    "ours": true,
+    "near": "earth",
+    "altKm": 11.09798800023179,
+    "onFoot": false,
+    "rain": 0,
+    "sunDeg": 65.17781259693373,
+    "sea": false,
+    "buildings": 82847,
+    "gearDown": false
+   },
+   "profile": {
+    "realtimeBudget": 17
+   },
+   "play": {
+    "fps": 61.3,
+    "ivP50": 16.3,
+    "ivP95": 33.2,
+    "gpuP50": 16.1,
+    "gpuP95": 24.6,
+    "images": 1166,
+    "block": 8,
+    "budget": 15,
+    "px": "1600x1000"
+   },
+   "holds": true
+  },
+  {
+   "id": "relief",
+   "code": "E-RELIEF",
+   "missing": [],
+   "env": "E-VILLE",
+   "signals": {
+    "ours": true,
+    "near": "earth",
+    "altKm": 4.2138557945885315,
+    "onFoot": false,
+    "rain": 0,
+    "sunDeg": 65.15844848867378,
+    "sea": false,
+    "buildings": 82955,
+    "gearDown": false
+   },
+   "profile": {
+    "realtimeBudget": 17
+   },
+   "play": {
+    "fps": 60.8,
+    "ivP50": 16.4,
+    "ivP95": 32.2,
+    "gpuP50": 12.4,
+    "gpuP95": 19.8,
+    "images": 1191,
+    "block": 8,
+    "budget": 15,
+    "px": "1600x1000"
+   },
+   "holds": true
+  },
+  {
+   "id": "j0",
+   "code": "E-VILLE/E-MER",
+   "missing": [
+    "Earth data not settled at 60 s"
+   ],
+   "env": "E-VILLE",
+   "signals": {
+    "ours": true,
+    "near": "earth",
+    "altKm": 0.4986239928611642,
+    "onFoot": false,
+    "rain": 0,
+    "sunDeg": 38.29056240650867,
+    "sea": true,
+    "buildings": 169666,
+    "gearDown": false
+   },
+   "profile": {
+    "realtimeBudget": 17
+   },
+   "play": {
+    "fps": 59.9,
+    "ivP50": 16.7,
+    "ivP95": 31.8,
+    "gpuP50": 16.5,
+    "gpuP95": 26.6,
+    "images": 1127,
+    "block": 16,
+    "budget": 15,
+    "px": "1600x1000"
+   },
+   "holds": true
+  },
+  {
+   "id": "sea",
+   "code": "E-MER",
+   "missing": [],
+   "env": "E-VILLE",
+   "signals": {
+    "ours": true,
+    "near": "earth",
+    "altKm": 1.3297320374287398,
+    "onFoot": false,
+    "rain": 0,
+    "sunDeg": 55.251968235778776,
+    "sea": true,
+    "buildings": 59596,
+    "gearDown": false
+   },
+   "profile": {
+    "realtimeBudget": 17
+   },
+   "play": {
+    "fps": 59.5,
+    "ivP50": 16.8,
+    "ivP95": 33.3,
+    "gpuP50": 16.8,
+    "gpuP95": 27.1,
+    "images": 1087,
+    "block": 16,
+    "budget": 15,
+    "px": "1600x1000"
+   },
+   "holds": true
+  },
+  {
+   "id": "night",
+   "code": "E-NUIT",
+   "missing": [
+    "Earth data not settled at 60 s"
+   ],
+   "env": "E-NUIT",
+   "signals": {
+    "ours": true,
+    "near": "earth",
+    "altKm": 0.6527838094949532,
+    "onFoot": false,
+    "rain": 0,
+    "sunDeg": -49.02954443314851,
+    "sea": false,
+    "buildings": 1313443,
+    "gearDown": false
+   },
+   "profile": {
+    "realtimeBudget": 17
+   },
+   "play": {
+    "fps": 14.7,
+    "ivP50": 67.9,
+    "ivP95": 131.5,
+    "gpuP50": 68.6,
+    "gpuP95": 94.8,
+    "images": 280,
+    "block": 16,
+    "budget": 15,
+    "px": "1600x1000"
+   },
+   "holds": false
+  },
+  {
+   "id": "storm",
+   "code": "E-METEO",
+   "missing": [
+    "Earth data not settled at 60 s"
+   ],
+   "env": "E-VILLE",
+   "signals": {
+    "ours": true,
+    "near": "earth",
+    "altKm": 1.929513069455669,
+    "onFoot": false,
+    "rain": 0,
+    "sunDeg": 54.03966860988808,
+    "sea": true,
+    "buildings": 57565,
+    "gearDown": false
+   },
+   "profile": {
+    "realtimeBudget": 17
+   },
+   "play": {
+    "fps": 14.4,
+    "ivP50": 69.4,
+    "ivP95": 166.3,
+    "gpuP50": 76.3,
+    "gpuP95": 118.8,
+    "images": 244,
+    "block": 8,
+    "budget": 15,
+    "px": "1600x1000"
+   },
+   "holds": false
+  },
+  {
+   "id": "moon",
+   "code": "E-ASTRE",
+   "missing": [],
+   "env": "E-ASTRE",
+   "signals": {
+    "ours": true,
+    "near": "moon",
+    "altKm": -3.5045105893592017,
+    "onFoot": false,
+    "rain": 0,
+    "sunDeg": null,
+    "sea": true,
+    "buildings": 56055,
+    "gearDown": false
+   },
+   "profile": {
+    "realtimeBudget": 17,
+    "pixelRatio": 0.75,
+    "denoise": false
+   },
+   "play": {
+    "fps": 29.7,
+    "ivP50": 33.7,
+    "ivP95": 51,
+    "gpuP50": 34.1,
+    "gpuP95": 49.1,
+    "images": 552,
+    "block": 8,
+    "budget": 15,
+    "px": "1200x750"
+   },
+   "holds": false
+  },
+  {
+   "id": "jupiter",
+   "code": "E-ASTRE",
+   "missing": [],
+   "env": "E-ESP",
+   "signals": {
+    "ours": true,
+    "near": "jupiter",
+    "altKm": 199993.5492260856,
+    "onFoot": false,
+    "rain": 0,
+    "sunDeg": null,
+    "sea": true,
+    "buildings": 56055,
+    "gearDown": false
+   },
+   "profile": {
+    "realtimeBudget": 17,
+    "pixelRatio": 0.75,
+    "farFieldLut": true
+   },
+   "play": {
+    "fps": 60.6,
+    "ivP50": 16.5,
+    "ivP95": 20.7,
+    "gpuP50": 8.6,
+    "gpuP95": 12.4,
+    "images": 1191,
+    "block": 2,
+    "budget": 15,
+    "px": "1200x750"
+   },
+   "holds": true
+  },
+  {
+   "id": "gargantua",
+   "code": "E-ESP",
+   "missing": [],
+   "env": "E-ESP",
+   "signals": {
+    "ours": false,
+    "near": null,
+    "altKm": null,
+    "onFoot": false,
+    "rain": 0,
+    "sunDeg": null,
+    "sea": true,
+    "buildings": 56055,
+    "gearDown": false
+   },
+   "profile": {
+    "realtimeBudget": 17,
+    "pixelRatio": 0.75,
+    "farFieldLut": true
+   },
+   "play": {
+    "fps": 60.2,
+    "ivP50": 16.6,
+    "ivP95": 19,
+    "gpuP50": 10.1,
+    "gpuP95": 13.4,
+    "images": 1190,
+    "block": 3,
+    "budget": 15,
+    "px": "1200x750"
+   },
+   "holds": true
+  }
+ ]
+}

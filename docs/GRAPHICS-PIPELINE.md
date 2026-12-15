@@ -1665,12 +1665,14 @@ chargement), carte 3D. Leur coût GPU n'est pas mesuré : il tombe dans l'interv
 automatique, le profil (`src/quality/profiles-data.ts`, écrit par `bun scripts/profiles.ts --write` depuis le banc de coût
 `env-cost`) fixe le temps d'image que visent les gouverneurs (`renderer.frameBudget` → `governedBudget` : 60 images/s sur le M1 Max,
 25 sur kerr-mini) et remplace les plafonds devinés du palier pour `realtimeEps` et `realtimeSteps` (`effectiveQuality`). Les
-réglages qu'aucun gouverneur ne tourne (`denoise`, `motionDetail`, `cloudDetail`, `farFieldLut`) passent par une copie des réglages de
-l'image (`quality-policy.ts profiled`, appelée par `main.ts` avant `renderer.frame`) ; les réglages du joueur ne sont jamais
-écrits. Les réglages déjà gouvernés par le budget (`pixelRatio` et l'échelle du raster sous la résolution dynamique, les blocs
-du traceur, la cadence d'ombrage du raster « auto ») ne sont jamais figés par un profil : leurs économies au banc disent la marge que
-les gouverneurs reprennent seuls (`Profile.governorsMs`). Seule la précision est touchée (D6) ; une valeur changée à la main reste au
-joueur. Aucun gain n'est attribué avant le parcours RM6.
+autres réglages du profil (`pixelRatio`, `earthRasterScale`, `earthRasterShading`, `denoise`, `motionDetail`, `cloudDetail`,
+`farFieldLut`) passent par une copie des réglages (`quality-policy.ts profiled`), lue par `renderer.frame`, par le dimensionnement des
+cibles (`main.ts resize`) et par le gouverneur (`game/governor.ts`, ses dépendances) ; les cibles sont refaites quand le profil change
+d'environnement ; les réglages du joueur ne sont jamais écrits. **Sur la Terre avec son matériau (`shadeLite`), aucun gouverneur ne
+suit le budget pour la résolution ni l'ombrage** : le gouverneur tient l'échelle à celle du raster (`earthRasterScale`) et la cadence
+« auto » vaut 1 (J2-7) ; seuls les blocs du ciel tracé suivent le budget. Les profils y fixent donc l'échelle, le ratio et la cadence
+(lu dans le code après le gros e2e de D, 15 déc. 2026). Les blocs du traceur (`realtimeSubsampling` « auto ») ne sont jamais figés.
+Seule la précision est touchée (D6) ; une valeur changée à la main reste au joueur.
 
 ### 5.1 Quels groupes de passes pour quel chemin
 

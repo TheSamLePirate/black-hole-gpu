@@ -399,7 +399,7 @@ import { clock, loading, setLeftWord } from "./loading";
 import { calibrator } from "./load/calibration";
 import { waitTracker } from "./load/wait-state";
 import { craftClass, waitView } from "./load/wait-view";
-import { ENVIRONMENTS, envTracker } from "./quality/environment";
+import { ENVIRONMENTS, envTracker, sunDegAt } from "./quality/environment";
 import { machineNow } from "./quality/machine";
 import { loadRegister } from "./load/register";
 import { preventPageZoom } from "./ui/nozoom";
@@ -6835,7 +6835,11 @@ async function main() {
   // the resolution governor: the render scale, the tier, the raster pipeline's fallback (game/governor.ts — audit AR-12)
   const governor: Governor = new Governor({
     renderer,
-    settings,
+    // (D4: the frame's settings — the machine's profile over the knobs the player left as Game set them: the scale's ceiling, the
+    // raster's rate — quality-policy profiled)
+    get settings() {
+      return profiled(settings, renderer.profile);
+    },
     canvas,
     resize: () => resize(),
     benching: () => bench.running,
@@ -6896,10 +6900,12 @@ async function main() {
     // (the lightening lightPixelCap — auto: a modest machine, tier ≤ 1 —: the budget a ceiling always. 9 Dec 2026, the iPad's
     // first resize, dynamic resolution not yet on, made its targets at the canvas's full 4.06 Mpx — 210 MiB of buffers, the page's
     // peak — before the game's 0.9; its memory is what jetsam judges — PLAN-REGLAGES-MACHINES M2)
+    // (D4: the pixel ratio the machine's profile gives in this environment, where the player left Game's — quality-policy profiled)
+    const pixelRatio = profiled(settings, renderer.profile).pixelRatio;
     const ratio =
       dynamicResolutionOn(settings) || lightOn(settings.lightPixelCap, renderer.tier)
-        ? cappedRatio(settings.pixelRatio, canvas.clientWidth, canvas.clientHeight, renderer.tier.capMpx)
-        : settings.pixelRatio;
+        ? cappedRatio(pixelRatio, canvas.clientWidth, canvas.clientHeight, renderer.tier.capMpx)
+        : pixelRatio;
     // (the canvas at the display's size; the image rendered at its scale of it — upscaled by the display
     // pass, not by the browser: R10. A film's: its own size × its ratio)
     const w = studioFrame ? Math.round(studioFrame.width * studioFrame.ratio) : Math.round(canvas.clientWidth * ratio);
@@ -12667,14 +12673,16 @@ async function main() {
         const g = es.near === "earth" ? camera.geoNow() : null;
         if (g && (now - envSunAt > 5000 || Math.abs(g.lat - envSun.lat) > 0.2 || Math.abs(g.lon - envSun.lon) > 0.2)) {
           envSunAt = now;
-          envSun = { lat: g.lat, lon: g.lon, deg: azAltAt("sun", g.lat, g.lon, 0, dateOf(sim.time).getTime()).alt };
+          envSun = { lat: g.lat, lon: g.lon, deg: sunDegAt(g.lat, g.lon, dateOf(sim.time).getTime()) };
         }
         envTracker.update(now, {
           ours: camera.rigWorld()?.ours ?? true,
           near: es.near,
           altKm: g ? g.alt / 1e3 : es.altKm,
           onFoot: camera.character.active,
-          rain: renderer.rain && !renderer.rain.dust ? renderer.rain.rain : 0,
+          // (the weather of the place — the storm's 1 —, not only the drops round the camera: 1 900 m over the storm at Tarifa the
+          // camera's rain read 0 and the storm was taken for a city — D's big e2e, 15 Dec 2026)
+          rain: Math.max(renderer.rain && !renderer.rain.dust ? renderer.rain.rain : 0, camera.weatherNow?.rain ?? 0),
           sunDeg: g ? envSun.deg : null,
           sea: es.sea,
           buildings: es.buildings,
@@ -12682,7 +12690,12 @@ async function main() {
         });
         // (D4 — the machine recognised, its profile in this environment: what the governors aim at and the tracer's precision, in
         // Game's automatic mode — quality/machine.ts)
-        renderer.profile = machineNow.update(renderer.adapter, renderer.refreshMs, envTracker.state.id);
+        const profile = machineNow.update(renderer.adapter, renderer.refreshMs, envTracker.state.id);
+        // (another profile — another environment —: the targets made again at its pixel ratio and the raster's scale)
+        if (profile !== renderer.profile) {
+          renderer.profile = profile;
+          resize();
+        }
       });
     // (a recording kept — RV7 —: the frame just encoded, as it was drawn)
     // (its clock the flight's steps, every one — a frame not drawn (the rate's cap) still stepped: its step carried to the next kept)

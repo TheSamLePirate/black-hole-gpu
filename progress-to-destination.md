@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 15 déc. 21:50 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 15 déc. 22:55 UTC)
 
 **Décision de Sam (15 déc.) : plus de mode tracé à la surface de la Terre.** Le sol et le décor proches se rendent en raster
 seulement ; le chemin tracé n'y est plus validé ni mesuré. Son retrait (réglage `earthPipeline`, noyaux, compilations) reste à
@@ -39,8 +39,9 @@ figée (avant 20,3 s), voile du lancement 3,1 s (avant 27,9 s)** ; reste la sacc
 chantier C fini (C1–C6, gros e2e à vrai froid sur kerr-mini : 0 s d'image figée, 0 s aveugle) ; B6 attend Q24, Q19 appliquée selon
 sa proposition, Q20 (style du filaire) à Sam. D1 (le classificateur d'environnement), D2 (le banc de coût par environnement sur les
 deux Macs), D3 (les profils : le budget des gouverneurs par machine) et D4 (la machine reconnue, son profil pris ; le rafraîchissement
-de l'écran mesuré juste — le mini vise 30 ms, avant 15) faits ; Q25 (le mini à 60 Hz) à Sam ; prochain : le gros e2e de D
-(`profile-floor`, le plancher joué sur les deux Macs).
+de l'écran mesuré juste — le mini vise 30 ms, avant 15) faits ; **gros e2e de D joué : kerr-mini 8/10 environnements au plancher de
+24 (2/10 avant), M1 Max 9/10 au plancher de 30** ; restent les pointes de Tarifa sur le mini (p95 66 ms), Toulon jamais posé sur le
+M1 Max, les votes de qualité (RM3/RM4), Q25 (le mini à 60 Hz).
 
 **Immeubles pendant une éclipse (15 déc.)** — En totalité, les murs de Burgos brillaient en orange : la lumière renvoyée par le sol
 prenait le plein Soleil. Corrigé dans le raster, le sol tracé et le décor tracé ; murs ÷ ciel 5,3 → 0,40, gardé par l'e2e
@@ -177,6 +178,35 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-15 22:55 UTC — Fin de D : le plancher joué avec les profils, sur les deux Macs (PLAN-REGLAGES-MACHINES RM6, §8, J0 §2)
+
+- **Contribution** : le profil par machine et par environnement, joué comme un joueur le joue, rapproche les deux Macs de leur
+  plancher. Sur kerr-mini, 8 environnements sur 10 tiennent 24 images/s, contre 2 sur 10 avec le budget seul ; le M1 Max en tient
+  9 sur 10 à 30 images/s. Palier mesuré : ce n'est ni la cible de 60 sur le M1 Max, ni un jeu soutenu de longue durée.
+- **Changements** :
+  - e2e `profile-floor` : vues de scène tournées lentement, environnement lu par le jeu, signaux, toile ;
+  - profils : la résolution et la cadence d'ombrage de la Terre deviennent des réglages du profil (aucun gouverneur ne les tourne sur
+    le matériau du sol) ; `profiled` est lu aussi par le dimensionnement des cibles et par le gouverneur, et les cibles sont refaites
+    quand le profil change ;
+  - optimiseur : vise 90 % du plancher, accepte les économies faibles en second, prend l'environnement que le jeu lit (reclassé depuis
+    les signaux) ou le plus lourd des proches ;
+  - classificateur : le Soleil en radians (`sunDegAt`), la pluie de la météo du lieu, le seuil de ville porté à 120 000 ;
+  - fiches `docs/progress/reglages-machines/profils/` (et `avant/`), planche `d-fin-plancher-2026-12-15.png` ; plan, carnet
+    (`temps-image.md`, `qualite-image.md`), GRAPHICS-PIPELINE, E2E-CATALOGUE.
+- **Preuve (mesuré)** :
+  - kerr-mini, runs `20261215-213132` (budget seul) et `-221737` (profils), images/s : vol haut 20 → 57, nuit à Paris 15 → 31,
+    Gargantua 15 → 55, j0 19 → 31 ;
+  - M1 Max sur ce Mac, sans fenêtre : environ 60 images/s ; la mer, seule sur une page neuve : 56,5 ;
+  - témoins : Soleil (Tarifa de jour, Paris de nuit, et l'erreur des degrés vue) et environnements mesurés (Alpes, Tarifa) ; e2e
+    `environment` repassé ; 38 tests unitaires ; `check:impact`.
+- **Limites** :
+  - sur le mini, la mer et l'orage à Tarifa gardent un 95ᵉ centile de 66 ms, insensible à la résolution ;
+  - sur le M1 Max, les données de Toulon ne sont pas posées à 150 s ;
+  - la qualité des images allégées n'est pas jugée (la nuit paraît plus lumineuse ; votes de Sam, RM3/RM4) ;
+  - le signal de ville (compte des bâtiments résidents) croît avec le temps passé ;
+  - Q25 (le mini à 60 Hz) ;
+  - le profil n'est pas montré dans Paramètres, et rien n'est proposé sur une machine inconnue.
 
 ### 2026-12-15 21:50 UTC — D3 et D4 : chaque machine reconnue prend son profil, et son budget n'est plus faussé par un démarrage lent (PLAN-REGLAGES-MACHINES RM5, RM7, §8)
 

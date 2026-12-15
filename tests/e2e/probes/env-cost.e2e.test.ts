@@ -97,6 +97,8 @@ interface Cost {
 interface Row {
   id: string;
   code: string;
+  /** the environment the game read (quality/environment.ts) */
+  seen: string | null;
   label: string;
   missing: string[];
   /** the realtime blocks the governor had, pinned for the measure */
@@ -187,7 +189,9 @@ describe.skipIf(!E2E)("the cost bench v2: each precision knob, each environment,
           `    ${e.id} ${key} ${String(light)} → ${String(heavy)}: ${a1.p50}/${a2.p50} vs ${b1.p50}/${b2.p50} ms — saves ${saving} ms (noise ${noise})`,
         );
       }
-      rows.push({ id: e.id, code: e.code, label: e.label, missing, pinnedBlock: pinned, base, costs });
+      // (the environment the game itself read there — the profile it will look up — beside the plan's)
+      const seen = await app.js<string | null>("__bh.env().id");
+      rows.push({ id: e.id, code: e.code, seen, label: e.label, missing, pinnedBlock: pinned, base, costs });
       console.log(`  ${e.id}: frame ${base.p50} / ${base.p95} ms${missing.length ? ` — MISSING: ${missing.join("; ")}` : ""}`);
       await app.shot(`${OUT}/${MACHINE}-${e.id}.png`);
       expect(costs.length).toBeGreaterThan(0);

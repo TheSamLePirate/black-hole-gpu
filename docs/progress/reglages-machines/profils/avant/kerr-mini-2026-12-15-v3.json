@@ -1,0 +1,246 @@
+{
+ "machine": "kerr-mini",
+ "commit": "",
+ "at": "2026-12-15T21:04:34.885Z",
+ "floor": 24,
+ "seconds": 20,
+ "thermal": [
+  "Nominal (pm) · GPU 707/1278 MHz (55 %) active 10.4 % · GPU ? °C CPU 62.7 °C · GPU 0.1 W · sys 11.1 W · state nominal",
+  "Nominal (pm) · GPU 1278/1278 MHz (100 %) active 99.9 % · GPU ? °C CPU 73.8 °C · GPU 6.4 W · sys 20.7 W · state nominal"
+ ],
+ "envs": [
+  {
+   "id": "orbit",
+   "code": "E-ORB",
+   "missing": [],
+   "env": "E-ORB",
+   "profile": {
+    "realtimeBudget": 40
+   },
+   "play": {
+    "fps": 58.1,
+    "ivP50": 17.2,
+    "ivP95": 35.3,
+    "gpuP50": 20.2,
+    "gpuP95": 25,
+    "images": 976,
+    "block": 6,
+    "budget": 29.9,
+    "px": "1920x1080"
+   },
+   "holds": true
+  },
+  {
+   "id": "high",
+   "code": "E-HAUT",
+   "missing": [],
+   "env": "E-HAUT",
+   "profile": {
+    "realtimeBudget": 40,
+    "earthRasterShading": "quarter",
+    "pixelRatio": 0.75,
+    "earthRasterScale": 0.6
+   },
+   "play": {
+    "fps": 57.1,
+    "ivP50": 17.5,
+    "ivP95": 50.7,
+    "gpuP50": 20,
+    "gpuP95": 52.3,
+    "images": 865,
+    "block": 8,
+    "budget": 30.1,
+    "px": "1440x810"
+   },
+   "holds": true
+  },
+  {
+   "id": "relief",
+   "code": "E-RELIEF",
+   "missing": [],
+   "env": "E-VILLE",
+   "profile": {
+    "realtimeBudget": 40,
+    "pixelRatio": 0.75,
+    "earthRasterScale": 0.6,
+    "earthRasterShading": "quarter"
+   },
+   "play": {
+    "fps": 59.2,
+    "ivP50": 16.9,
+    "ivP95": 34.6,
+    "gpuP50": 18.2,
+    "gpuP95": 24.6,
+    "images": 1005,
+    "block": 6,
+    "budget": 30.1,
+    "px": "1440x810"
+   },
+   "holds": true
+  },
+  {
+   "id": "j0",
+   "code": "E-VILLE/E-MER",
+   "missing": [
+    "Earth data not settled at 60 s"
+   ],
+   "env": "E-VILLE",
+   "profile": {
+    "realtimeBudget": 40,
+    "pixelRatio": 0.75,
+    "earthRasterScale": 0.6,
+    "earthRasterShading": "quarter"
+   },
+   "play": {
+    "fps": 52.4,
+    "ivP50": 19.1,
+    "ivP95": 44.6,
+    "gpuP50": 24.1,
+    "gpuP95": 35.5,
+    "images": 773,
+    "block": 16,
+    "budget": 30.1,
+    "px": "1440x810"
+   },
+   "holds": true
+  },
+  {
+   "id": "sea",
+   "code": "E-MER",
+   "missing": [],
+   "env": "E-VILLE",
+   "profile": {
+    "realtimeBudget": 40,
+    "pixelRatio": 0.75,
+    "earthRasterScale": 0.6,
+    "earthRasterShading": "quarter"
+   },
+   "play": {
+    "fps": 30.9,
+    "ivP50": 32.4,
+    "ivP95": 50.9,
+    "gpuP50": 26.6,
+    "gpuP95": 56.4,
+    "images": 699,
+    "block": 16,
+    "budget": 30.1,
+    "px": "1440x810"
+   },
+   "holds": true
+  },
+  {
+   "id": "night",
+   "code": "E-NUIT",
+   "missing": [],
+   "env": "E-NUIT",
+   "profile": {
+    "realtimeBudget": 40,
+    "earthRasterShading": "quarter",
+    "pixelRatio": 0.75,
+    "earthRasterScale": 0.6
+   },
+   "play": {
+    "fps": 30.6,
+    "ivP50": 32.7,
+    "ivP95": 50.1,
+    "gpuP50": 27.7,
+    "gpuP95": 38.9,
+    "images": 667,
+    "block": 16,
+    "budget": 30.1,
+    "px": "1440x810"
+   },
+   "holds": true
+  },
+  {
+   "id": "storm",
+   "code": "E-METEO",
+   "missing": [],
+   "env": "E-VILLE",
+   "profile": {
+    "realtimeBudget": 40,
+    "pixelRatio": 0.75,
+    "earthRasterScale": 0.6,
+    "earthRasterShading": "quarter"
+   },
+   "play": {
+    "fps": 29.4,
+    "ivP50": 34,
+    "ivP95": 67.6,
+    "gpuP50": 36,
+    "gpuP95": 72,
+    "images": 499,
+    "block": 8,
+    "budget": 30.1,
+    "px": "1440x810"
+   },
+   "holds": false
+  },
+  {
+   "id": "moon",
+   "code": "E-ASTRE",
+   "missing": [],
+   "env": "E-ASTRE",
+   "profile": {
+    "realtimeBudget": 40,
+    "pixelRatio": 0.75
+   },
+   "play": {
+    "fps": 29.9,
+    "ivP50": 33.4,
+    "ivP95": 35.7,
+    "gpuP50": 29.2,
+    "gpuP95": 31.3,
+    "images": 681,
+    "block": 8,
+    "budget": 30.1,
+    "px": "1440x810"
+   },
+   "holds": true
+  },
+  {
+   "id": "jupiter",
+   "code": "E-ASTRE",
+   "missing": [],
+   "env": "E-ESP",
+   "profile": {
+    "realtimeBudget": 40,
+    "pixelRatio": 0.75
+   },
+   "play": {
+    "fps": 54.9,
+    "ivP50": 18.2,
+    "ivP95": 34.9,
+    "gpuP50": 24.5,
+    "gpuP95": 29.6,
+    "images": 890,
+    "block": 8,
+    "budget": 30.1,
+    "px": "1440x810"
+   },
+   "holds": true
+  },
+  {
+   "id": "gargantua",
+   "code": "E-ESP",
+   "missing": [],
+   "env": "E-ESP",
+   "profile": {
+    "realtimeBudget": 40,
+    "pixelRatio": 0.75
+   },
+   "play": {
+    "fps": 32.9,
+    "ivP50": 30.4,
+    "ivP95": 35,
+    "gpuP50": 23,
+    "gpuP95": 25.8,
+    "images": 791,
+    "block": 8,
+    "budget": 30,
+    "px": "1440x810"
+   },
+   "holds": true
+  }
+ ]
+}

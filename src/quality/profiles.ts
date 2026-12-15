@@ -112,13 +112,21 @@ export const LOSS: Record<string, number> = {
 };
 /** a saving counted only past this and twice its noise [ms] */
 export const SAVING_MIN_MS = 0.3;
+/** the estimated p95 aimed under the floor's interval by this margin: the game's frames spike more than the bench's — D's big e2e,
+ *  15 Dec 2026, kerr-mini at the sea: GPU p95/p50 2.0 in flight against 1.17 at the bench, the floor's p95 missed by 5 % with the
+ *  estimate under it */
+export const FLOOR_MARGIN = 0.9;
 /**
- * The knobs the governors already turn against the budget in Game's automatic mode — the dynamic resolution (pixelRatio, and the raster's
- * scale under it: game/governor.ts rasterScale is null with it on), the tracer's blocks (realtimeSubsampling "auto", renderer
- * adaptBlock), the raster's shading rate ("auto", renderer adaptRasterRate). A profile never pins them (a pinned one would stop its
- * governor): their savings on the sheet say how much the governors can take back by themselves once the budget is right.
+ * The knobs a governor turns against the budget in Game's automatic mode in every environment: the tracer's blocks
+ * (realtimeSubsampling "auto", renderer adaptBlock). A profile never pins them (a pinned one would stop its governor): their savings on
+ * the sheet say how much the governor takes back by itself once the budget is right.
+ * Not the others, read in the code after D's big e2e (15 Dec 2026, kerr-mini 20 images/s at 9 km with the right budget): on the Earth
+ * with its material (shadeLite, renderer.rasterLiteNow) the governor holds the scale at the raster's own (game/governor.ts: `raster &&
+ * rasterLiteActive → rasterTop()`, earthRasterScale) and the shading rate "auto" is 1 (renderer earthOne, J2-7) — nothing there
+ * follows the budget but the sky's blocks; the scale is lowered only off the Earth's material, once the blocks are coarse. So the
+ * resolution's knobs (pixelRatio, earthRasterScale) and the raster's rate are the profile's.
  */
-export const GOVERNED = new Set(["pixelRatio", "earthRasterScale", "realtimeSubsampling", "earthRasterShading"]);
+export const GOVERNED = new Set(["realtimeSubsampling"]);
 
 export interface Profile {
   machine: string;
@@ -141,7 +149,7 @@ export interface Profile {
  */
 export function optimise(c: EnvCosts, machine: MachineClass, source: string): Profile {
   const budgetMs = 1000 / machine.aimFps;
-  const floorMs = 1000 / machine.floorFps;
+  const floorMs = FLOOR_MARGIN * (1000 / machine.floorFps);
   const settings: Partial<Settings> = { realtimeBudget: Math.round(budgetMs) };
   const ratio = c.base.p50 > 0 ? c.base.p95 / c.base.p50 : 1;
   const counts = (k: KnobCost) => k.saving > SAVING_MIN_MS && k.saving > 2 * k.noise;
@@ -151,6 +159,16 @@ export function optimise(c: EnvCosts, machine: MachineClass, source: string): Pr
     .filter((k) => counts(k) && !GOVERNED.has(k.key) && LOSS[k.key] !== undefined)
     .sort((a, b) => LOSS[a.key]! / a.saving - LOSS[b.key]! / b.saving);
   for (const k of useful) {
+    if (p95 <= floorMs) break;
+    (settings as Record<string, Value>)[k.key] = k.light;
+    p95 -= k.saving * ratio;
+  }
+  // (still over: the weaker savings — above their noise, under twice it —, the cheapest loss first. The M1 Max's storm sheet was all
+  // of them, 15 Dec 2026: nothing applied, its frame left at 55 ms p95 for a 33 ms floor)
+  const weak = c.costs
+    .filter((k) => !counts(k) && k.saving > SAVING_MIN_MS && k.saving > k.noise && !GOVERNED.has(k.key) && LOSS[k.key] !== undefined)
+    .sort((a, b) => LOSS[a.key]! / a.saving - LOSS[b.key]! / b.saving);
+  for (const k of weak) {
     if (p95 <= floorMs) break;
     (settings as Record<string, Value>)[k.key] = k.light;
     p95 -= k.saving * ratio;

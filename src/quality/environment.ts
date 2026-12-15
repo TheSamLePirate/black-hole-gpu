@@ -6,7 +6,18 @@
 // Pure: `classifyEnv` reads one frame's signals; `EnvTracker` keeps the answer steady — the thresholds crossed back only past a band
 // (hysteresis), and a new environment taken only once it has held for `ENV_DWELL_MS` (a profile changed at every frame where a
 // threshold is crossed would compile and reload for nothing). main.ts hands it the signals each frame; `__bh.env()` reads it, and so
-// does the diagnostic HUD. Nothing is applied from it yet: the profiles (D2–D4) will be.
+// does the diagnostic HUD. The machine's profile is looked up by it (D4, quality/machine.ts).
+
+import { azAltAt } from "../eclipse/earth-moon";
+
+/**
+ * The Sun's height over a place [°], its latitude and longitude in DEGREES (camera.geoNow's) — the ephemeris takes radians. Until
+ * 15 Dec 2026 main.ts handed it the degrees: the Sun was looked at from nowhere, and the sea at Tarifa at 10:00 UTC in July was read as
+ * E-NUIT (D's big e2e on kerr-mini).
+ */
+export function sunDegAt(latDeg: number, lonDeg: number, ms: number): number {
+  return azAltAt("sun", (latDeg * Math.PI) / 180, (lonDeg * Math.PI) / 180, 0, ms).alt;
+}
 
 export type EnvId =
   | "E-ESP"
@@ -69,8 +80,10 @@ export const ENV_RAIN: [number, number] = [0.15, 0.08];
 export const ENV_WEATHER_KM = 12;
 /** the night's: the Sun under this height [°] (civil twilight's end) — a city's night when buildings are round */
 export const ENV_NIGHT_DEG: [number, number] = [-6, -4];
-/** a dense city: so many buildings resident round the eye (provisional — not measured against the reference views yet) */
-export const ENV_CITY_BUILDINGS: [number, number] = [20_000, 15_000];
+/** a dense city: so many buildings resident round the eye (the far layer's records — a wide area). Provisional, set on D's big e2e of
+ *  15 Dec 2026 on the M1 Max: the Alps at 4 km 83 000, Tarifa's sea 60 000, Toulon at 500 m 170 000, Paris at 650 m 1.3 million — the
+ *  20 000 it was took the Alps and the sea for cities */
+export const ENV_CITY_BUILDINGS: [number, number] = [120_000, 100_000];
 /** a new environment held this long before it is taken [ms] */
 export const ENV_DWELL_MS = 1500;
 

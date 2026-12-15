@@ -1,6 +1,14 @@
 import { describe, expect, test } from "bun:test";
 import { PROFILES } from "../src/quality/profiles-data";
-import { type EnvCosts, MACHINE_CLASSES, type MachineFingerprint, optimise, profileFor, recogniseMachine } from "../src/quality/profiles";
+import {
+  type EnvCosts,
+  FLOOR_MARGIN,
+  MACHINE_CLASSES,
+  type MachineFingerprint,
+  optimise,
+  profileFor,
+  recogniseMachine,
+} from "../src/quality/profiles";
 import { KNOBS } from "../src/quality/knobs";
 import { MachineNow } from "../src/quality/machine";
 import { displayRefresh, governedBudget, profiled } from "../src/quality-policy";
@@ -45,24 +53,39 @@ describe("D3 — the optimiser", () => {
     const p = optimise(sheet(14, [{ key: "realtimeEps", light: 0.2, heavy: 0.12, saving: 2, noise: 0.1 }]), m1max, "t");
     expect(p.settings).toEqual({ realtimeBudget: 17 });
   });
-  test("the governed knobs never pinned: their savings are the governors' margin", () => {
+  test("the governed knob (the blocks) never pinned: its saving is the governor's margin", () => {
+    const p = optimise(sheet(36, [{ key: "realtimeSubsampling", light: 8, heavy: 6, saving: 10, noise: 0.2 }]), m1max, "t");
+    expect(p.settings).toEqual({ realtimeBudget: 17 });
+    // (10 ms × 1.2)
+    expect(p.governorsMs).toBeCloseTo(12, 1);
+    expect(p.p95Estimated).toBeCloseTo(24, 1);
+  });
+  test("the Earth's resolution and shading rate are the profile's (no governor turns them on its material): kerr-mini at 9 km", () => {
+    // (D2's sheet, kerr-mini high: p50 47.8, p95 71)
     const p = optimise(
-      sheet(40, [
-        { key: "pixelRatio", light: 0.75, heavy: 1, saving: 10, noise: 0.2 },
-        { key: "earthRasterShading", light: "quarter", heavy: "half", saving: 5, noise: 0.2 },
-      ]),
-      m1max,
+      {
+        id: "high",
+        env: "E-HAUT",
+        base: { p50: 47.8, p95: 71 },
+        costs: [
+          { key: "pixelRatio", light: 0.75, heavy: 1, saving: 16.55, noise: 1.2 },
+          { key: "denoise", light: false, heavy: true, saving: -2.45, noise: 1 },
+          { key: "earthRasterShading", light: "quarter", heavy: "half", saving: 5.6, noise: 0.3 },
+          { key: "earthRasterScale", light: 0.6, heavy: 0.75, saving: 10.55, noise: 1.6 },
+        ],
+      },
+      mini,
       "t",
     );
-    expect(p.settings).toEqual({ realtimeBudget: 17 });
-    // (15 ms × 1.2)
-    expect(p.governorsMs).toBeCloseTo(18, 1);
-    expect(p.p95Estimated).toBeCloseTo(22, 1);
+    // (the rate first — 0.5 a ms per 5.6 —, then the pixel ratio — 3 per 16.55 against the scale's 2 per 10.55 —, then the scale:
+    // under 90 % of 41.7 ms)
+    expect(p.settings).toEqual({ realtimeBudget: 40, earthRasterShading: "quarter", pixelRatio: 0.75, earthRasterScale: 0.6 });
+    expect(p.p95Estimated).toBeLessThan(FLOOR_MARGIN * (1000 / mini.floorFps));
   });
   test("past the governors, over the floor: the cheapest loss per millisecond first, noise and tiny savings ignored, stopped once under", () => {
     const p = optimise(
       sheet(48, [
-        { key: "pixelRatio", light: 0.75, heavy: 1, saving: 6, noise: 0.2 },
+        { key: "realtimeSubsampling", light: 8, heavy: 6, saving: 6, noise: 0.2 },
         { key: "realtimeEps", light: 0.2, heavy: 0.12, saving: 3, noise: 0.2 },
         { key: "denoise", light: false, heavy: true, saving: 0.2, noise: 0.05 },
         { key: "realtimeSteps", light: 200, heavy: 300, saving: 2, noise: 1.5 },
@@ -71,9 +94,29 @@ describe("D3 — the optimiser", () => {
       m1max,
       "t",
     );
-    // (governors 7.2: 40.8 > 33.3; motionDetail 0.5/4 first → 36; then eps 1/3 → 32.4 ≤ 33.3, stopped; denoise and steps not counted)
-    expect(p.settings).toEqual({ realtimeBudget: 17, motionDetail: "off", realtimeEps: 0.2 });
-    expect(p.p95Estimated).toBeCloseTo(32.4, 1);
+    // (governors 7.2: 40.8 > 30 (90 % of 33.3); motionDetail 0.5/4 first → 36; then eps 1/3 → 32.4; denoise and steps not counted —
+    // still over: the weaker steps — 2 ms over a 1.5 ms noise — → 30.0, stopped)
+    expect(p.settings).toEqual({ realtimeBudget: 17, motionDetail: "off", realtimeEps: 0.2, realtimeSteps: 200 });
+    expect(p.p95Estimated).toBeCloseTo(30, 1);
+  });
+  test("still over after the sure savings: the weaker ones (above their noise) — the M1 Max's storm; never those under their noise", () => {
+    const p = optimise(
+      {
+        id: "storm",
+        env: "E-METEO",
+        base: { p50: 29.3, p95: 55.1 },
+        costs: [
+          { key: "pixelRatio", light: 0.75, heavy: 1, saving: 7.15, noise: 6.3 },
+          { key: "earthRasterScale", light: 0.6, heavy: 0.75, saving: 5.55, noise: 3 },
+          { key: "earthRasterShading", light: "quarter", heavy: "half", saving: 2.65, noise: 2.6 },
+          { key: "denoise", light: false, heavy: true, saving: -0.3, noise: 2.7 },
+          { key: "cloudDetail", light: "low", heavy: "balanced", saving: 1, noise: 3.7 },
+        ],
+      },
+      m1max,
+      "t",
+    );
+    expect(p.settings).toEqual({ realtimeBudget: 17, earthRasterShading: "quarter", earthRasterScale: 0.6, pixelRatio: 0.75 });
   });
   test("kerr-mini aims at 25 images/s: a 40 ms budget, not the Game quality's 16", () => {
     expect(optimise(sheet(30, []), mini, "t").settings.realtimeBudget).toBe(40);
