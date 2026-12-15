@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 15 déc. 17:15 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 15 déc. 21:50 UTC)
 
 **Décision de Sam (15 déc.) : plus de mode tracé à la surface de la Terre.** Le sol et le décor proches se rendent en raster
 seulement ; le chemin tracé n'y est plus validé ni mesuré. Son retrait (réglage `earthPipeline`, noyaux, compilations) reste à
@@ -37,8 +37,10 @@ simulation figée. Chantiers A (mesure) → B + C → D. A0–A5 faits (registre
 classés) ; B1 (clé en fonction pure) et B2 (étage 0 : plus d'image figée quand une clé manque, e2e `stage0`) faits ; B3 (file d'anticipation unique) et B4 (calibration après un changement des shaders) faits en première étape, ainsi que C1 (un seul état d'attente, `__bh.loads.wait()`, lu par TARS) et le premier lot de B5 (pipelines tardifs une fois par device). **Gros e2e de fin de B à vrai froid sur le mini : 0 s d'image
 figée (avant 20,3 s), voile du lancement 3,1 s (avant 27,9 s)** ; reste la saccade (≈ 0,7 s entre images pendant les compilations).
 chantier C fini (C1–C6, gros e2e à vrai froid sur kerr-mini : 0 s d'image figée, 0 s aveugle) ; B6 attend Q24, Q19 appliquée selon
-sa proposition, Q20 (style du filaire) à Sam ; D1 (le classificateur d'environnement) fait ; prochain lot : D2 (le banc de coût par
-environnement).
+sa proposition, Q20 (style du filaire) à Sam. D1 (le classificateur d'environnement), D2 (le banc de coût par environnement sur les
+deux Macs), D3 (les profils : le budget des gouverneurs par machine) et D4 (la machine reconnue, son profil pris ; le rafraîchissement
+de l'écran mesuré juste — le mini vise 30 ms, avant 15) faits ; Q25 (le mini à 60 Hz) à Sam ; prochain : le gros e2e de D
+(`profile-floor`, le plancher joué sur les deux Macs).
 
 **Immeubles pendant une éclipse (15 déc.)** — En totalité, les murs de Burgos brillaient en orange : la lumière renvoyée par le sol
 prenait le plein Soleil. Corrigé dans le raster, le sol tracé et le décor tracé ; murs ÷ ciel 5,3 → 0,40, gardé par l'e2e
@@ -175,6 +177,37 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-15 21:50 UTC — D3 et D4 : chaque machine reconnue prend son profil, et son budget n'est plus faussé par un démarrage lent (PLAN-REGLAGES-MACHINES RM5, RM7, §8)
+
+- **Contribution** : les réglages trouvés arrivent chez le joueur en mode Jeu automatique. Le mini cesse de viser 15 ms d'image
+  qu'il ne peut pas tenir et que son plancher de 24 images/s ne demande pas : il vise 30 ms.
+- **Changements** :
+  - l'optimiseur et les profils : `src/quality/profiles.ts`, `profiles-data.ts` (généré par `bun scripts/profiles.ts --write`) ;
+  - la machine reconnue chaque image : `src/quality/machine.ts`, `__bh.machine()` ;
+  - les profils lus par le jeu : `quality-policy.ts` (`governedBudget`, `profiled`, `displayRefresh`, et `effectiveQuality` qui reçoit le
+    profil) ; `renderer.frameBudget`, `renderer.profile`, `main.ts` ;
+  - une ligne « profil » au HUD de diagnostic (FR/EN) ;
+  - les e2e `machine` et `profile-floor` (le gros e2e RM6) ;
+  - la documentation : BH-API, GRAPHICS-PIPELINE, E2E-CATALOGUE, le plan (D3, D4, Q25) et le carnet (`machines.md`).
+- **Ce que disent les mesures de D2** : les profils se réduisent au budget des gouverneurs. Aucun autre réglage n'est figé ; ceux qui
+  rendent sont déjà tournés par les gouverneurs.
+- **Défaut trouvé et corrigé** : `renderer.refreshMs` était la médiane des intervalles de la boucle, donc le temps d'image quand le GPU
+  est lent. Il valait 50 ms au démarrage du mini, et le budget s'y ajustait : 40 ms visés devenaient 45 ms, sous le plancher. Un
+  minimum glissant dérivait ensuite avec la gigue (15,6 ms). Le rafraîchissement est désormais la médiane de la grappe d'intervalles
+  la plus rapide.
+- **Preuve** :
+  - 14 tests unitaires (`tests/profiles.test.ts`), dont le témoin de gigue et le démarrage lent ;
+  - e2e `machine` sur le mini (run `20261215-211349`) : reconnu, rafraîchissement 16,69 ms, budget 30 ms, budget changé à la main gardé
+    (45 ms) ;
+  - e2e `machine` sur ce Mac (avant le correctif du rafraîchissement) ;
+  - `check:impact` : 3 explorateurs, 0 échec ; `check:proofs`.
+- **Non mesuré** : aucun gain de cadence n'est attribué avant le gros e2e `profile-floor`.
+- **Limites** :
+  - l'écran du mini est à 60 Hz, pas à 50 : Q25 à Sam ;
+  - le profil n'est pas encore montré dans Paramètres, et rien n'est proposé sur une machine inconnue ;
+  - les votes de qualité (RM3/RM4) ne sont pas faits ;
+  - j0 est à remesurer.
 
 ### 2026-12-15 21:35 UTC — D2 : ce que coûte chaque réglage de précision, par environnement, sur les deux Macs (PLAN-REGLAGES-MACHINES RM2, §8)
 

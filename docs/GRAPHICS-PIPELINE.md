@@ -1660,6 +1660,18 @@ chargement), carte 3D. Leur coût GPU n'est pas mesuré : il tombe dans l'interv
 
 ## 5. Profils de rendu et compilation
 
+**Profils machine × environnement (PLAN-REGLAGES-MACHINES D1–D4, 15 déc. 2026).** Le jeu lit l'environnement où il est
+(`src/quality/environment.ts`, `__bh.env()`) et la machine reconnue (`src/quality/machine.ts`, `__bh.machine()`). En mode Jeu
+automatique, le profil (`src/quality/profiles-data.ts`, écrit par `bun scripts/profiles.ts --write` depuis le banc de coût
+`env-cost`) fixe le temps d'image que visent les gouverneurs (`renderer.frameBudget` → `governedBudget` : 60 images/s sur le M1 Max,
+25 sur kerr-mini) et remplace les plafonds devinés du palier pour `realtimeEps` et `realtimeSteps` (`effectiveQuality`). Les
+réglages qu'aucun gouverneur ne tourne (`denoise`, `motionDetail`, `cloudDetail`, `farFieldLut`) passent par une copie des réglages de
+l'image (`quality-policy.ts profiled`, appelée par `main.ts` avant `renderer.frame`) ; les réglages du joueur ne sont jamais
+écrits. Les réglages déjà gouvernés par le budget (`pixelRatio` et l'échelle du raster sous la résolution dynamique, les blocs
+du traceur, la cadence d'ombrage du raster « auto ») ne sont jamais figés par un profil : leurs économies au banc disent la marge que
+les gouverneurs reprennent seuls (`Profile.governorsMs`). Seule la précision est touchée (D6) ; une valeur changée à la main reste au
+joueur. Aucun gain n'est attribué avant le parcours RM6.
+
 ### 5.1 Quels groupes de passes pour quel chemin
 
 **Décision de Sam (15 déc. 2026) : le mode tracé ne sera plus utilisé à la surface de la Terre.** Près du sol, la visibilité

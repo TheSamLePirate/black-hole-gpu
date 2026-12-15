@@ -1,0 +1,159 @@
+import { describe, expect, test } from "bun:test";
+import { PROFILES } from "../src/quality/profiles-data";
+import { type EnvCosts, MACHINE_CLASSES, type MachineFingerprint, optimise, profileFor, recogniseMachine } from "../src/quality/profiles";
+import { KNOBS } from "../src/quality/knobs";
+import { MachineNow } from "../src/quality/machine";
+import { displayRefresh, governedBudget, profiled } from "../src/quality-policy";
+import { defaultSettings, QUALITY } from "../src/settings";
+
+// PLAN-REGLAGES-MACHINES D3–D4: the machine recognised, the optimiser's choices, the profiles' data (precision only — D6).
+
+const fp = (o: Partial<MachineFingerprint>): MachineFingerprint => ({
+  vendor: "apple",
+  architecture: "metal-3",
+  description: "",
+  cores: 10,
+  memoryGB: 8,
+  screen: [1512, 982],
+  dpr: 2,
+  refreshMs: 16.7,
+  ...o,
+});
+const m1max = MACHINE_CLASSES.find((c) => c.id === "m1max")!;
+const mini = MACHINE_CLASSES.find((c) => c.id === "kerr-mini")!;
+
+describe("D4 — the machine recognised", () => {
+  test("the M1 Max and kerr-mini told apart; an unknown machine has no class", () => {
+    expect(recogniseMachine(fp({}))?.id).toBe("m1max");
+    // (the mini's fingerprint as read on it, 15 Dec 2026 — its refresh read at the boot's slow frames)
+    expect(recogniseMachine(fp({ cores: 8, memoryGB: 16, screen: [1920, 1080], dpr: 1, refreshMs: 50 }))?.id).toBe("kerr-mini");
+    expect(recogniseMachine(fp({ vendor: "nvidia", cores: 16 }))).toBeNull();
+    // (the mini's cores on a Retina screen — an 8-core laptop —: not the lab's mini)
+    expect(recogniseMachine(fp({ cores: 8, dpr: 2 }))).toBeNull();
+  });
+});
+
+const sheet = (p95: number, costs: EnvCosts["costs"]): EnvCosts => ({
+  id: "orbit",
+  env: "E-ORB",
+  base: { p50: p95 / 1.2, p95 },
+  costs,
+});
+
+describe("D3 — the optimiser", () => {
+  test("a frame under the budget keeps the game's values, its budget set", () => {
+    const p = optimise(sheet(14, [{ key: "realtimeEps", light: 0.2, heavy: 0.12, saving: 2, noise: 0.1 }]), m1max, "t");
+    expect(p.settings).toEqual({ realtimeBudget: 17 });
+  });
+  test("the governed knobs never pinned: their savings are the governors' margin", () => {
+    const p = optimise(
+      sheet(40, [
+        { key: "pixelRatio", light: 0.75, heavy: 1, saving: 10, noise: 0.2 },
+        { key: "earthRasterShading", light: "quarter", heavy: "half", saving: 5, noise: 0.2 },
+      ]),
+      m1max,
+      "t",
+    );
+    expect(p.settings).toEqual({ realtimeBudget: 17 });
+    // (15 ms × 1.2)
+    expect(p.governorsMs).toBeCloseTo(18, 1);
+    expect(p.p95Estimated).toBeCloseTo(22, 1);
+  });
+  test("past the governors, over the floor: the cheapest loss per millisecond first, noise and tiny savings ignored, stopped once under", () => {
+    const p = optimise(
+      sheet(48, [
+        { key: "pixelRatio", light: 0.75, heavy: 1, saving: 6, noise: 0.2 },
+        { key: "realtimeEps", light: 0.2, heavy: 0.12, saving: 3, noise: 0.2 },
+        { key: "denoise", light: false, heavy: true, saving: 0.2, noise: 0.05 },
+        { key: "realtimeSteps", light: 200, heavy: 300, saving: 2, noise: 1.5 },
+        { key: "motionDetail", light: "off", heavy: "low", saving: 4, noise: 0.2 },
+      ]),
+      m1max,
+      "t",
+    );
+    // (governors 7.2: 40.8 > 33.3; motionDetail 0.5/4 first → 36; then eps 1/3 → 32.4 ≤ 33.3, stopped; denoise and steps not counted)
+    expect(p.settings).toEqual({ realtimeBudget: 17, motionDetail: "off", realtimeEps: 0.2 });
+    expect(p.p95Estimated).toBeCloseTo(32.4, 1);
+  });
+  test("kerr-mini aims at 25 images/s: a 40 ms budget, not the Game quality's 16", () => {
+    expect(optimise(sheet(30, []), mini, "t").settings.realtimeBudget).toBe(40);
+  });
+});
+
+describe("the profiles' data", () => {
+  test("only precision knobs and the budget (D6: content never gives way by itself)", () => {
+    for (const p of PROFILES)
+      for (const k of Object.keys(p.settings))
+        expect(k === "realtimeBudget" || KNOBS[k as keyof typeof KNOBS]?.cls === "precision").toBe(true);
+  });
+  test("each profile's machine is a class, its environment found by profileFor", () => {
+    for (const p of PROFILES) {
+      expect(MACHINE_CLASSES.some((c) => c.id === p.machine)).toBe(true);
+      expect(profileFor(p.machine, p.env, PROFILES)).toBe(p);
+    }
+    expect(profileFor(null, "E-ORB", PROFILES)).toBeNull();
+  });
+});
+
+describe("D4 — the machine each frame (MachineNow)", () => {
+  test("nothing before the refresh is measured; then its class, and always its budget where no environment was measured", async () => {
+    const m = new MachineNow();
+    const adapter = { vendor: "apple", architecture: "metal-3", description: "" };
+    expect(m.update(null, 16.7, "E-ORB")).toBeNull();
+    const cores = globalThis.navigator?.hardwareConcurrency ?? 0;
+    const p = m.update(adapter, 16.7, "E-PISTE");
+    expect(m.state.fingerprint?.cores).toBe(cores);
+    // (the class follows the fingerprint: on an unknown one, nothing; on the M1 Max — 10 cores —, its budget at least)
+    if (m.state.class) expect(p?.settings.realtimeBudget).toBe(Math.round(1000 / m.state.class.aimFps));
+    else expect(p).toBeNull();
+  });
+});
+
+describe("D4 — the profile over the frame's settings (profiled)", () => {
+  const game = () => ({ ...defaultSettings(), ...QUALITY.game, quality: "game" as const });
+  test("the knobs left as Game set them take the profile's; the player's own kept; the player's object never written", () => {
+    const s = game();
+    const out = profiled(s, { settings: { denoise: false, motionDetail: "off" } });
+    expect(out.denoise).toBe(false);
+    expect(s.denoise).toBe(true);
+    const hand = { ...game(), farFieldLut: false };
+    expect(profiled(hand, { settings: { farFieldLut: true } }).farFieldLut).toBe(false);
+  });
+  test("no profile, nothing different, or not Game's automatic mode: the same object", () => {
+    const s = game();
+    expect(profiled(s, null)).toBe(s);
+    expect(profiled(s, { settings: { denoise: true } })).toBe(s);
+    const fixed = { ...game(), dynamicResolution: false };
+    expect(profiled(fixed, { settings: { denoise: false } })).toBe(fixed);
+  });
+  test("the budget: the profile's in automatic mode, a budget set by hand kept", () => {
+    expect(governedBudget(game(), { settings: { realtimeBudget: 40 } })).toBe(40);
+    expect(governedBudget({ ...game(), realtimeBudget: 30 }, { settings: { realtimeBudget: 40 } })).toBe(30);
+  });
+});
+
+describe("D4 — the display's refresh (displayRefresh)", () => {
+  const n = (v: number, k = 20) => Array.from({ length: k }, () => v);
+  test("a slow boot's frames are not the refresh: once the loop runs at the display's pace, the shortest interval is kept", () => {
+    // (kerr-mini's boot, 15 Dec 2026: the loop at 50 ms — then the display's 16.7 found, never raised again by slow frames)
+    let r = displayRefresh(n(50), 0);
+    expect(r).toBe(50);
+    r = displayRefresh([...n(50, 10), ...n(16.7, 10)], r);
+    expect(r).toBeCloseTo(16.7, 1);
+    expect(displayRefresh(n(50), r)).toBeCloseTo(16.7, 1);
+  });
+  test("a few short intervals among slow frames are the refresh; back-to-back callbacks (< 4 ms) are not", () => {
+    expect(displayRefresh([...n(40, 17), 20, 20, 20], 0)).toBe(20);
+    expect(displayRefresh([...n(16.7, 18), 0.5, 1], 0)).toBeCloseTo(16.7, 1);
+  });
+  test("the loop's jitter does not drag it down (a 60 Hz screen read 15.6 ms by a running minimum)", () => {
+    const jitter = (k: number) => Array.from({ length: 31 }, (_, i) => 16.67 + (((i * 7 + k) % 9) - 4) * 0.3);
+    let r = 0;
+    for (let k = 0; k < 200; k++) r = displayRefresh(jitter(k), r);
+    expect(r).toBeGreaterThan(16.2);
+    expect(r).toBeLessThan(17.1);
+  });
+  test("negative witness: too few samples change nothing", () => {
+    expect(displayRefresh([16.7, 16.7], 20)).toBe(20);
+  });
+});

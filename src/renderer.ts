@@ -144,7 +144,15 @@ import {
 import { anchorTileCoord } from "./system/earth-tiles";
 import { AsyncResource, CompileQueue } from "./util/async-resource";
 import { visibleTimeout } from "./util/visible-timeout";
-import { automaticQuality, earthDetailFor, effectiveQuality, earthMapQuality, lightOn } from "./quality-policy";
+import {
+  automaticQuality,
+  earthDetailFor,
+  effectiveQuality,
+  earthMapQuality,
+  governedBudget,
+  lightOn,
+  type ProfileValues,
+} from "./quality-policy";
 import { adapterId, guessTier, rememberedLevel, tierAt, type Tier } from "./tier";
 import { GOPRO, GOPRO_F, GOPRO_SRC_TAN } from "./lens";
 import displayWGSL from "./shaders/display.wgsl" with { type: "text" };
@@ -1433,7 +1441,7 @@ export class Renderer {
    * on a 120 Hz one two refreshes, 15 —, and no less than the frame rate cap's interval.
    */
   frameBudget(s: Settings) {
-    let b = Math.max(8, s.realtimeBudget);
+    let b = Math.max(8, governedBudget(s, this.profile));
     const r = this.refreshMs;
     if (r > 4) b = Math.max(1, Math.round(b / r)) * r * 0.9;
     if (s.fpsCap > 0) b = Math.max(b, (1000 / s.fpsCap) * 0.9);
@@ -12267,8 +12275,12 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
   }
   /** The effective live quality used by both the renderer and diagnostics. */
   effectiveQuality(s: Settings) {
-    return effectiveQuality(s, this.tier);
+    return effectiveQuality(s, this.tier, this.profile);
   }
+  /** PLAN-REGLAGES-MACHINES D4: the recognised machine's profile in the environment now (main.ts, from quality/profiles.ts) — read in
+   *  Game's automatic mode for the values the player left as the Game quality set them; null: none (an unknown machine, an
+   *  environment not measured) */
+  profile: ProfileValues | null = null;
   /**
    * Whether the image is the scene's own (the tests wait for it before they look): the first frame out, the scene's
    * specialised kernel there (or given up — the general one drawing), none still compiling ahead (the surface's,

@@ -306,7 +306,16 @@ import { fmtDate, GameTools } from "./game/tools";
 import { rangerStatus, type RangerStatus } from "./game/status";
 import { GameToolsWindow, rangerView } from "./ui/gametools";
 import { applyTuning } from "./game/tuning";
-import { dynamicResolutionOn, earthDetailFor, LOW_RATE_FLOOR, LOW_RATE_REFUSED_KEY, lighterSettings, lightOn } from "./quality-policy";
+import {
+  displayRefresh,
+  dynamicResolutionOn,
+  earthDetailFor,
+  LOW_RATE_FLOOR,
+  LOW_RATE_REFUSED_KEY,
+  lighterSettings,
+  lightOn,
+  profiled,
+} from "./quality-policy";
 import { cappedRatio, windowsIntegratedGpu } from "./tier";
 import { gpuTipText } from "./ui/gpu-tip";
 import { cpuProf } from "./perf";
@@ -391,6 +400,7 @@ import { calibrator } from "./load/calibration";
 import { waitTracker } from "./load/wait-state";
 import { craftClass, waitView } from "./load/wait-view";
 import { ENVIRONMENTS, envTracker } from "./quality/environment";
+import { machineNow } from "./quality/machine";
 import { loadRegister } from "./load/register";
 import { preventPageZoom } from "./ui/nozoom";
 import { watchMobile } from "./ui/mobile";
@@ -12076,10 +12086,11 @@ async function main() {
     }
     // (the rain's: only while the time runs — paused, the drops stand still)
     if (session.moving && settings.animate) renderer.rainClock += dt;
-    // (the display's refresh: the median of the loop's last intervals — the frame budget is fitted to it)
+    // (the display's refresh: the shortest of the loop's intervals, found once — the frame budget is fitted to it; quality-policy
+    // displayRefresh)
     loopIv.push(now - last);
     if (loopIv.length > 31) loopIv.shift();
-    if (loopIv.length >= 15) renderer.refreshMs = [...loopIv].sort((a, b) => a - b)[loopIv.length >> 1]!;
+    if (loopIv.length >= 15) renderer.refreshMs = displayRefresh(loopIv, renderer.refreshMs);
     last = now;
     fpsAcc += wallDt;
     if (fpsAcc > 0.5) {
@@ -12591,7 +12602,8 @@ async function main() {
       : cpuProf.time("render (encode, submit)", () =>
           // (AR-07, wave 4.3: the frame's frozen pose — the view's own settings, the GoPro lens's field when it is on (the scene
           // rendered rectilinear over a wider field, bent by the display — src/lens.ts), the scene's time — and the preferences')
-          renderer.frame(pose, settings, changed, sim.timeDirty, displayChanged),
+          // (D4: the machine's profile in this environment over the knobs the player left as Game set them — quality-policy profiled)
+          renderer.frame(pose, profiled(settings, renderer.profile), changed, sim.timeDirty, displayChanged),
         );
     // (PLAN-REGLAGES-MACHINES A1 — the loads' register: this frame as the player saw it, and the works under way; a frame the rate's
     // cap leaves undrawn is no wait — not counted)
@@ -12668,6 +12680,9 @@ async function main() {
           buildings: es.buildings,
           gearDown: settings.ship && craftClass(settings.vessel) === "aircraft" && camera.gearDown,
         });
+        // (D4 — the machine recognised, its profile in this environment: what the governors aim at and the tracer's precision, in
+        // Game's automatic mode — quality/machine.ts)
+        renderer.profile = machineNow.update(renderer.adapter, renderer.refreshMs, envTracker.state.id);
       });
     // (a recording kept — RV7 —: the frame just encoded, as it was drawn)
     // (its clock the flight's steps, every one — a frame not drawn (the rate's cap) still stepped: its step carried to the next kept)
@@ -13632,7 +13647,13 @@ async function main() {
       lines.push(tf("controller: {0} · {1} · {2} buttons", g.id, g.mapping || t("no mapping"), g.buttons.length));
     // (D1: the environment the game reads itself in)
     const env = envTracker.state.id;
-    if (env) lines.push(tf("environment: {0} · {1}", env, ENVIRONMENTS[env][lang === "fr" ? "fr" : "en"]));
+    if (env)
+      lines.push(
+        tf("environment: {0} · {1}", env, ENVIRONMENTS[env][lang === "fr" ? "fr" : "en"]) +
+          (machineNow.state.class
+            ? ` · ${tf("profile {0}", machineNow.state.class.label)}${machineNow.state.profile ? "" : ` (${t("budget only")})`}`
+            : ""),
+      );
     statsEl.innerHTML = lines.join("<br>");
     const cam = cameraFrame(settings);
     readoutEl.innerHTML = physicalReadouts(settings.spin, settings.massSolar, cam)

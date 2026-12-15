@@ -1,6 +1,11 @@
 import { defaultSettings, type LightToggle, QUALITY, type Settings } from "./settings";
 import type { Tier } from "./tier";
 
+/** (PLAN-REGLAGES-MACHINES D4) a machine's profile in this environment, as the policy reads it (quality/profiles.ts Profile) */
+export interface ProfileValues {
+  settings: Partial<Pick<Settings, "realtimeEps" | "realtimeSteps" | "realtimeBudget">> & Partial<Settings>;
+}
+
 /** A small machine's lightening on (PLAN-REGLAGES-MACHINES M2, Sam's decision of 9 Dec 2026): "on" always, "off" never, "auto"
  *  on a modest device — tier ≤ 1: a tablet, a phone, an integrated GPU, 4 GB of memory, the software adapter. */
 export function lightOn(toggle: LightToggle, tier: Pick<Tier, "level">): boolean {
@@ -23,18 +28,31 @@ export function automaticQuality(s: Pick<Settings, "quality" | "dynamicResolutio
   return s.quality === "game" && dynamicResolutionOn(s);
 }
 
+/** (D4) the frame time the governors aim at: the machine's profile's in Game's automatic mode, the budget not changed by hand; else the
+ *  setting's */
+export function governedBudget(
+  s: Pick<Settings, "quality" | "dynamicResolution" | "realtimeSubsampling" | "realtimeBudget">,
+  profile: ProfileValues | null,
+): number {
+  const p = profile?.settings.realtimeBudget;
+  return p !== undefined && automaticQuality(s) && s.realtimeBudget === QUALITY.game.realtimeBudget ? p : s.realtimeBudget;
+}
+
 /**
  * Effective live values. Game's automatic mode caps them by the tier — only the values the Game
  * quality set: one raised or lowered by hand (the panel's "Custom") is the player's, kept as set
  * (audit M8). A disabled noise threshold stays disabled.
  */
-export function effectiveQuality(s: Settings, tier: Tier) {
+export function effectiveQuality(s: Settings, tier: Tier, profile: ProfileValues | null = null) {
   const auto = automaticQuality(s);
   const level = tier.level;
   const governed = (k: "realtimeSteps" | "realtimeEps" | "targetSpp" | "noiseThreshold") => auto && s[k] === QUALITY.game[k];
+  // (D4: the machine's measured profile, where it has one, in place of the tier's guessed caps — rule 2: the guess loses its path
+  // where a measure exists)
+  const P = profile?.settings;
   const result = {
-    realtimeSteps: governed("realtimeSteps") ? Math.min(s.realtimeSteps, STEPS[level]) : s.realtimeSteps,
-    realtimeEps: governed("realtimeEps") ? Math.max(s.realtimeEps, EPS[level]) : s.realtimeEps,
+    realtimeSteps: governed("realtimeSteps") ? (P?.realtimeSteps ?? Math.min(s.realtimeSteps, STEPS[level])) : s.realtimeSteps,
+    realtimeEps: governed("realtimeEps") ? (P?.realtimeEps ?? Math.max(s.realtimeEps, EPS[level])) : s.realtimeEps,
     targetSpp: governed("targetSpp") ? Math.min(s.targetSpp, SPP[level]) : s.targetSpp,
     noiseThreshold: governed("noiseThreshold") && s.noiseThreshold > 0 ? Math.max(s.noiseThreshold, NOISE[level]) : s.noiseThreshold,
   };
@@ -111,6 +129,49 @@ export function demotionEligible(o: {
 }
 
 const DEFAULTS = defaultSettings();
+
+/**
+ * (D4) The display's refresh interval from the main loop's last intervals [ms]: the median of their fastest cluster (within 25 % of
+ * their 10th centile). Taken at once when it is a tenth faster than the one known (the first one, a slow boot's frames left behind, a
+ * faster screen); else only refined, a tenth of the way, while the loop runs at that pace (half its intervals in the cluster) — never
+ * raised by slow frames. The median of all the intervals it was read from until 15 Dec 2026 was the frame time whenever the GPU was
+ * slower than the display — kerr-mini's boot read 50 ms — and the budget fitted to it followed the slow frame (a 40 ms aim on a
+ * 50 ms "refresh": 45 ms, under the 24 images/s floor); a running minimum of the 10th centile drifted down with the loop's jitter
+ * (15.6 ms on a 60 Hz screen — 40 ms then fitted to three refreshes, 42 ms). Intervals under 4 ms (callbacks back to back after a
+ * stall) are not a refresh.
+ */
+export function displayRefresh(intervals: readonly number[], prev: number): number {
+  const s = intervals.filter((x) => x >= 4).sort((a, b) => a - b);
+  if (s.length < 8) return prev;
+  const p = s[Math.floor(s.length * 0.1)]!;
+  const fast = s.filter((x) => x <= p * 1.25);
+  const e = fast[fast.length >> 1]!;
+  if (prev <= 0 || e < prev * 0.9) return e;
+  return fast.length * 2 >= s.length && Math.abs(e - prev) < 0.15 * prev ? prev + (e - prev) * 0.1 : prev;
+}
+
+/** (D4) the profile's knobs no governor turns, read from the frame's settings (profiled) — the tracer's eps and steps go through
+ *  effectiveQuality, the budget through governedBudget */
+export const PROFILE_ROUTED = ["denoise", "motionDetail", "cloudDetail", "farFieldLut"] as const;
+/**
+ * The settings a frame is drawn with: in Game's automatic mode, a machine's profile's values for PROFILE_ROUTED, each one the player
+ * left as the Game quality (or the defaults) set it — one changed by hand is the player's, kept (audit M8). The player's own settings
+ * are never written (saved, shown in the panel as chosen): a copy, made only when a value differs.
+ */
+export function profiled(s: Settings, profile: ProfileValues | null): Settings {
+  const P = profile?.settings;
+  if (!P || !automaticQuality(s)) return s;
+  let out: Settings | null = null;
+  for (const k of PROFILE_ROUTED) {
+    const v = P[k];
+    if (v === undefined || s[k] === v) continue;
+    const ref = (QUALITY.game as Partial<Settings>)[k] ?? DEFAULTS[k];
+    if (s[k] !== ref) continue;
+    out ??= { ...s };
+    (out as unknown as Record<string, unknown>)[k] = v;
+  }
+  return out ?? s;
+}
 /**
  * The Earth's detail as this device draws it: the defaults — the scenery high, its detail very far — kept on a capable
  * machine; on a modest one (tier ≤ 1: a phone, a tablet, an integrated GPU, 4 GB of memory, the software adapter), with the

@@ -192,6 +192,8 @@ export default {
   "free fall": "chute libre",
   "co-moving with the star": "co-mobile avec l'étoile",
   "environment: {0} · {1}": "environnement : {0} · {1}",
+  "profile {0}": "profil {0}",
+  "budget only": "budget seul",
   "at rest in the centre-of-mass frame": "au repos dans le référentiel du centre de masse",
   "controller: {0} · {1} · {2} buttons": "manette : {0} · {1} · {2} boutons",
   "no mapping": "sans correspondance",

@@ -1151,6 +1151,18 @@ resident round the eye), `gearDown`. Read only: no profile is applied from it ye
 « environment ».
 *Used in:* `environment.e2e.test.ts`.
 
+### `__bh.machine()` → `{ fingerprint, class, profile, budgetMs }`
+
+The machine as the game sees it (PLAN-REGLAGES-MACHINES D4 = RM7, 15 Dec 2026 — `src/quality/machine.ts`, `profiles.ts`):
+`fingerprint` (`vendor`, `architecture`, `description` of the adapter, `cores` — `navigator.hardwareConcurrency` —, `memoryGB`,
+`screen`, `dpr`, `refreshMs` the display's measured refresh; null before it is measured), `class` the class recognised
+(`MACHINE_CLASSES`: `m1max`, `kerr-mini` — their floor and aim in images/s; null: an unknown machine, the guessed tier alone), `profile`
+the profile taken in the environment now (`profiles-data.ts`, written by `bun scripts/profiles.ts --write` from D2's sheets; null:
+none measured there — the class's budget alone), `budgetMs` the frame time the governors aim at now (`renderer.frameBudget`: in Game's
+automatic mode the profile's budget unless `realtimeBudget` was changed by hand). The profile also replaces the tier's guessed caps of
+`realtimeEps`/`realtimeSteps` where they are the Game quality's (`effectiveQuality`). Read only.
+*Used in:* `machine.e2e.test.ts`.
+
 ### `__bh.loads` → object
 
 PLAN-REGLAGES-MACHINES A1 (= PLAN-VERIFICATION-CHARGEMENTS VC5), since 15 Dec 2026: the loads' register at run time
