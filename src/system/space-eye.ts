@@ -44,3 +44,26 @@ export function spaceRaise(mInc: number, ratio: number, lit2: number): number {
   const w = d > 0 ? 1 - smooth(Math.log10(SPACE_DARK_LO), Math.log10(SPACE_DARK_HI), Math.log10(d)) : 1;
   return w > 0 ? mInc * ratio ** w : mInc;
 }
+
+// The bright rim over the night (15 Dec 2026, Sam: « l'anneau de l'atmosphère est brûlé en blanc »): the Earth before the Sun
+// seen from its shadow (59 445 km, 29.15 EV) — its air's ring, the sunlight through it, 6–9 EV over the night's exposure and a
+// tenth of a per cent of the image, under the 0.5 % the meter's highlight rule reads and under the night's 3-EV floor: burnt
+// white. Above the air, the eye adapted to the night: the image's brightest RIM_SHARE (more than the stars' few pixels, the Sun's
+// disc) held at RIM_LEVEL; the night side then darker, as a camera exposing the ring shows it (Kaguya's, Apollo 12's). Weighed in
+// from SPACE_EYE_H0 to SPACE_EYE_H1, never past the night's floor in the air.
+
+/** the image's share the rim's level is read at (a thin ring at 1 000 px over 670 000: ~0.15 %) */
+export const RIM_SHARE = 5e-4;
+/** that share's displayed level, at most (1: white — the tone map's shoulder keeps its hue under it) */
+export const RIM_LEVEL = 1;
+
+/**
+ * The exposure with the rim held [the meter's m]: m the meter's so far, lit the image's brightest RIM_SHARE displayed at the
+ * exposure 1 (the meter's gain in; 0 or less: nothing lit), hM the camera's height [m]. Only ever less.
+ */
+export function rimCap(m: number, lit: number, hM: number): number {
+  const w = smooth(SPACE_EYE_H0, SPACE_EYE_H1, hM);
+  if (!(w > 0) || !(lit > 0) || !(m > 0)) return m;
+  const top = RIM_LEVEL / lit;
+  return top < m ? m * (top / m) ** w : m;
+}

@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 15 déc. 12:31 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 15 déc. 12:41 UTC)
 
 **Lumières des villes depuis l'espace (15 déc.)** — Les villes disparaissaient dès que la caméra sortait de l'ombre de la Terre
 (exposition de jour). L'exposition se règle désormais sur l'image au-dessus de l'air (`system/space-eye.ts`). Mesuré sur les deux
@@ -224,6 +224,30 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 - **Suite** : VC1 (finir la carte par lecture). Tranché par Sam le 15 déc. : RM8 de PLAN-REGLAGES-MACHINES reste le lot de
   mesure et lit le registre de VC5 ; la clé des noyaux sort de `writeParams` en fonction pure (VC4) ; parcours après le
   vaisseau : caméra libre, Terre, système solaire.
+
+### 2026-12-15 12:41 UTC — L'anneau de l'atmosphère n'est plus brûlé vu de l'ombre de la Terre (§19 expérience, §7 lumière)
+
+- **Contribution** : la Terre devant le Soleil, vue de son ombre, montre son anneau d'atmosphère au lieu d'un cercle blanc
+  saturé (demande de Sam : « l'anneau de l'atmosphère est brûlé en blanc, règle ça »).
+- **Réalisé** :
+  - `system/space-eye.ts` (`rimCap`) et `renderer.ts` (`readMeter`) : au-dessus de l'air, avec l'œil adapté à la nuit, les
+    0,05 % les plus brillants de l'image sont tenus sous le blanc, au-delà du plancher de nuit de 3 IL ;
+  - l'anneau (environ 0,15 % de l'image, sous la référence « étoile » du posemètre) échappait à la règle des 0,5 % et au
+    plancher. Le levier `spaceEyeOff` coupe aussi cette règle ;
+  - troisième cas dans `night-lights-space` ; sonde `save-view` avec expositions fixes (`SV_EVS`) ; BH-API,
+    GRAPHICS-PIPELINE E19, E2E-CATALOGUE, carnet.
+- **Preuves** (M1 Max, headless 892×753) :
+  - mesuré : à expositions fixes, l'anneau est bien exposé vers 20–23 IL (fin, gris-blanc, Soleil réfracté rouge). À 29,15 IL,
+    909 px blancs saturés ; avec la règle, 23,85 IL et 16 px ;
+  - mesuré : les vues à 1 012 et 1 393 km sont inchangées (mêmes IL, mêmes pixels de villes) ; e2e 3/3, unitaires 5/5, tsc ;
+  - capture : `docs/progress/lumieres-espace/anneau-avant-apres.png`.
+- **Limites** :
+  - compromis : exposée pour l'anneau, la face nocturne devient noire et ses villes disparaissent, comme sur les photos
+    réelles (Kaguya, Apollo 12) ;
+  - un croissant de jour fin au-dessus d'une face nocturne baissera aussi l'exposition (non mesuré) ;
+  - les points blancs sur le bord de l'anneau côté Soleil restent (non traités) ;
+  - le gain des aurores suit toujours la lumière reçue par la caméra.
+- **Suite** : l'avis de Sam sur le compromis anneau / villes.
 
 ### 2026-12-15 12:31 UTC — Les villes de loin et la couronne vue de l'ombre de la Terre (§19 expérience, §7 lumière)
 

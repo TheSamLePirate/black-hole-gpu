@@ -41,6 +41,16 @@ test.skipIf(!E2E || !FILE)(
         reads.push({ tag, ...(v as object) });
         console.log(`  ${tag}: ${JSON.stringify(v)}`);
       }
+      // (SV_EVS: the same view at fixed exposures [EV, the setting's] — what a burnt part holds, its colour)
+      for (const ev of (process.env.SV_EVS ?? "").split(",").filter(Boolean).map(Number)) {
+        const tag = `${NAME}-ev${ev}`;
+        await app.scenario(tag);
+        await app.js(`(async () => { __bh.settings.autoExposure = false; __bh.settings.exposure = ${ev}; __bh.touch();
+          for (let k = 0; k < 8; k++) await new Promise((q) => requestAnimationFrame(q)); return true; })()`);
+        await app.settled();
+        await app.shot(`${OUT}/${tag}.png`);
+        reads.push({ tag, ev });
+      }
       writeFileSync(`${OUT}/${NAME}-reads.json`, JSON.stringify(reads, null, 1));
       expect(app.cdp.errors).toEqual([]);
     } finally {

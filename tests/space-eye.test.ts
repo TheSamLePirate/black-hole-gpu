@@ -48,3 +48,19 @@ test("between: in proportion, monotonic, continuous", () => {
   expect(spaceDarkRatio(400e3, Number.NaN, NIGHT)).toBe(1);
   expect(spaceDarkRatio(400e3, DAY, 0)).toBe(1);
 });
+
+test("the rim held under white above the air, only ever less, nothing low in the air", async () => {
+  const { RIM_LEVEL, rimCap } = await import("../src/system/space-eye");
+  // (Sam's ring at 59 445 km: 6–9 EV over the night's exposure — its brightest at 2^8 as displayed)
+  const m = 1;
+  expect(rimCap(m, 256, 59_445e3)).toBeCloseTo(RIM_LEVEL / 256, 9);
+  // (nothing brighter than the sky's reference, or the rim already under white: unchanged)
+  expect(rimCap(m, 0, 59_445e3)).toBe(m);
+  expect(rimCap(m, 0.5, 59_445e3)).toBe(m);
+  // (in the air: the night's floor and rules as they were)
+  expect(rimCap(m, 256, 10e3)).toBe(m);
+  // (through the air's top, between)
+  const mid = rimCap(m, 256, (SPACE_EYE_H0 + SPACE_EYE_H1) / 2);
+  expect(mid).toBeLessThan(m);
+  expect(mid).toBeGreaterThan(RIM_LEVEL / 256);
+});

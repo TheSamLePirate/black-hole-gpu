@@ -9,10 +9,12 @@ import { readPng } from "./lib/png";
 // sunlit, they went black — the incident meter's exposure the day's. Each view frozen, its data and kernels in, the exposure brought
 // to the meter, the interface hidden (⇧H): the exposure [EV], the space raise (renderer.spaceRaiseNow) and the warm lit pixels of the
 // image counted. The sunlit view twice — the raise left out (renderer.spaceEyeOff, as before the fix: the defect seen) and in —, the
-// shadow's view twice (the lever does nothing there: A/A).
+// shadow's view twice (the lever does nothing there: A/A). Then his third (59 445 km, 23:35 UTC): the Earth before the Sun from its
+// shadow, its air's ring burnt white at the night's exposure — with the lever off (the defect) and on (the rim held: rimCap).
 // Done when: the sunlit view without the raise is ≥ 10 EV under the shadow's with ≤ 10 % of its lit pixels (the defect reproduced);
-// with it, within 2 EV of the shadow's with ≥ 50 % of its lit pixels; the shadow's view the same with the lever on or off.
-// Duration: ~2 min (this Mac, in a window).
+// with it, within 2 EV of the shadow's with ≥ 50 % of its lit pixels; the shadow's view the same with the lever on or off; the
+// ring's white-saturated pixels ≥ 200 without the rim's cap, under a tenth of that with it, its exposure ≥ 3 EV lower.
+// Duration: ~3 min (this Mac).
 const OUT = "remote-results/night-lights-space";
 
 interface Read {
@@ -24,6 +26,8 @@ interface Read {
   city: number;
   /** all lit pixels (luma ≥ 30) */
   lit: number;
+  /** white-saturated pixels (every channel ≥ 250: burnt) */
+  sat: number;
   mean: number;
   shot: string;
 }
@@ -32,6 +36,7 @@ function measure(file: string) {
   const p = readPng(new Uint8Array(readFileSync(file)));
   let city = 0,
     lit = 0,
+    sat = 0,
     sum = 0;
   const n = p.width * p.height;
   for (let i = 0; i < n; i++) {
@@ -40,15 +45,16 @@ function measure(file: string) {
       b = p.data[i * p.channels + 2]!;
     const y = 0.2126 * r + 0.7152 * g + 0.0722 * b;
     sum += y;
+    if (r >= 250 && g >= 250 && b >= 250) sat++;
     if (y >= 30) {
       lit++;
       if (r >= 1.15 * b) city++;
     }
   }
-  return { city, lit, mean: sum / n };
+  return { city, lit, sat, mean: sum / n };
 }
 
-describe.skipIf(!E2E)("the night side's cities from space: Sam's two views", () => {
+describe.skipIf(!E2E)("the night side's cities from space: Sam's views", () => {
   let app: App;
   const reads: Read[] = [];
 
@@ -81,7 +87,14 @@ describe.skipIf(!E2E)("the night side's cities from space: Sam's two views", () 
   beforeAll(async () => {
     mkdirSync(OUT, { recursive: true });
     app = await App.boot({ hash: `scene=${views.inShadow.scene}`, width: 892, height: 753, tiles: true });
-    app.steps(["shadow, lever off", "shadow, lever on", "sunlit, before (lever off)", "sunlit, after (lever on)"]);
+    app.steps([
+      "shadow, lever off",
+      "shadow, lever on",
+      "sunlit, before (lever off)",
+      "sunlit, after (lever on)",
+      "eclipse, before (lever off)",
+      "eclipse, after (lever on)",
+    ]);
     // (the interface hidden as the player does: ⇧H)
     await app.press("KeyH", undefined, { shift: true });
     await app.waitFor("document.body.classList.contains('hide-ui')", 5000);
@@ -120,6 +133,19 @@ describe.skipIf(!E2E)("the night side's cities from space: Sam's two views", () 
     expect(after.raise).toBeGreaterThan(1000);
     expect(Math.abs(after.ev - shadow.ev)).toBeLessThan(2);
     expect(after.city).toBeGreaterThan(0.5 * shadow.city);
+    expect(app.cdp.errors).toEqual([]);
+  }, 300_000);
+
+  test("the Earth before the Sun (59 445 km): its air's ring burnt before, held under white after", async () => {
+    await app.step("eclipse, before (lever off)");
+    const before = await look("eclipse-before", views.eclipse, true);
+    await app.step("eclipse, after (lever on)");
+    const after = await look("eclipse-after", views.eclipse, false);
+    expect(before.altKm).toBeGreaterThan(59_000);
+    expect(before.altKm).toBeLessThan(60_000);
+    expect(before.sat).toBeGreaterThan(200);
+    expect(after.sat).toBeLessThan(0.1 * before.sat);
+    expect(before.ev - after.ev).toBeGreaterThan(3);
     expect(app.cdp.errors).toEqual([]);
   }, 300_000);
 });

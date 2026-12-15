@@ -349,7 +349,7 @@ import {
   WGS84_F,
 } from "./system/ellipsoid";
 import { AIR_K, MSLUT_OFF, setTransmittanceLut, sunThroughY, TransmittanceLutBuilder } from "./system/earth-air";
-import { spaceDarkRatio, spaceRaise } from "./system/space-eye";
+import { RIM_SHARE, rimCap, spaceDarkRatio, spaceRaise } from "./system/space-eye";
 import { AerosolFeed, AOD_DEFAULT } from "./system/aerosols";
 import { sameWeatherSamples } from "./system/weather-grid-layout";
 import { WeatherGridFeed, WXGRID_STEP, WXGRID_VEC4S } from "./system/weather-grid";
@@ -11201,6 +11201,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
   nightRoadsOff = false;
   private earthSunlight(bodies: GpuBody[], near: ReturnType<typeof localPatch>, surface: ReturnType<typeof patchGeodetic> | null) {
     this.spaceDark = 1;
+    this.meterHeightM = 0;
     // (Mars in a dust storm — W6 —: the day a third as bright under it; the eye opens to it)
     if (near && bodies[near.index]?.id === "mars") {
       // (in its shadow — its night side, from orbit or on the ground —: the eye adapts to the dark, as at the giants — AM6, its
@@ -11275,6 +11276,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     // the meter may open towards the shadow's exposure if the image is dark: space-eye.ts; the night side's cities were black
     // from ~1 000 km over a ground with the Sun 30° under its horizon)
     this.spaceDark = spaceDarkRatio(hM, I + EYE_ADAPTATION, (moonI + NIGHT_ILLUMINANCE) * this.wxLight + city + EYE_ADAPTATION);
+    this.meterHeightM = hM;
     return I + EYE_ADAPTATION;
   }
   /** the light falling at the camera over the full sunlight's (earthSunlight; 1 away from the Earth): the eye's Purkinje shift */
@@ -11284,9 +11286,12 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
   /** (space-eye.ts) how far the meter may open over the incident exposure, the image dark: the light at the camera over the
    *  shadow's there — above the air, sunlit —; 1 elsewhere */
   private spaceDark = 1;
+  /** (space-eye.ts rimCap) the camera's height over the Earth the meter reads at [m] (0: not near the Earth) */
+  private meterHeightM = 0;
   /** (__bh) the last meter reading's space raise [×] (1: none) — what spaceRaise gave over the incident meter */
   spaceRaiseNow = 1;
-  /** (a measure's lever — the A/B of night-lights-space.e2e) the space raise left out: the incident meter alone, as before 15 Dec 2026 */
+  /** (a measure's lever — the A/B of night-lights-space.e2e) the space eye left out — its raise and its rim's cap (space-eye.ts):
+   *  the meter as before 15 Dec 2026 */
   spaceEyeOff = false;
   /** the same without the Moon: the light the sky is drawn by (its twilight, the night's floor — the moonlit sky stays dark), what
    *  the eye looking at the auroras adapts to (AM2) */
@@ -11451,6 +11456,21 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       }
     }
     if (nightFloor > 0) m = Math.max(m, nightFloor);
+    // (15 Dec 2026 — space-eye.ts rimCap: above the air, the eye adapted to the night, a thin bright rim — the air's ring round the
+    // Earth before the Sun, a sunlit crescent — held under white, past the night's floor: the image's brightest RIM_SHARE (more
+    // than the stars' few pixels, the Sun's disc, the Moon's — the ring under the sky's reference the 0.5 % rule reads above), as a
+    // camera exposing it shows it)
+    if (this.meterInAir && !this.meterSpotUsed && darkEye && this.meterHeightM > 0 && !this.spaceEyeOff) {
+      let a = 0;
+      for (let b = 127; b >= 1; b--) {
+        const before = a;
+        a += h[b]!;
+        if (a >= RIM_SHARE * total) {
+          m = rimCap(m, within(b, before, RIM_SHARE * total) * this.meterGain, this.meterHeightM);
+          break;
+        }
+      }
+    }
     const target = Math.min(Math.max(Math.log2(m), -6), 32);
     this.meterTarget = target;
     const now = performance.now();

@@ -1451,7 +1451,7 @@ R reconstruction/sortie, S ombres/sondes amorties, Z hors budget (diagnostic, ch
 | E16 | `bloom up …` | `up` | `s.bloom > 0` | → `bloomTex` W/2×H/2 | R |
 | E17 | `depth of field` | `dof`, demi-résolution | `dofOn` | → `dof.tex` | R |
 | E18 | `lens flare meter` | `flareMeter` | `lensFlare > 0` | → `flare.out` | R |
-| E19 | `light meter` | `meter` | exposition auto, 1 frame sur 4 | → histogramme → lecture CPU (`readMeter` : l'exposition de la lumière reçue par la caméra ; depuis le 15 déc. 2026, au-dessus de l'air et au soleil, relevée jusqu'à celle de l'ombre quand rien d'éclairé ne remplit 2 % de l'image — `system/space-eye.ts`, levier de mesure `renderer.spaceEyeOff`) | R |
+| E19 | `light meter` | `meter` | exposition auto, 1 frame sur 4 | → histogramme → lecture CPU (`readMeter` : l'exposition de la lumière reçue par la caméra ; depuis le 15 déc. 2026, au-dessus de l'air et au soleil, relevée jusqu'à celle de l'ombre quand rien d'éclairé ne remplit 2 % de l'image ; l'œil adapté à la nuit au-dessus de l'air, les 0,05 % les plus brillants de l'image tenus sous le blanc, au-delà du plancher de nuit — l'anneau de l'atmosphère devant le Soleil — : `system/space-eye.ts`, levier de mesure `renderer.spaceEyeOff`) | R |
 
 **E11 avant le temporel (24 nov. 2026).** Sur l'image vivante, E11 est encodé juste après `encodeSceneDepth` et **avant E5
 `temporal`** (et avant l'appareil dans la scène, J1-5, qui lit donc l'occulteur de cette image) : dessiné après, comme avant, il
@@ -2318,7 +2318,7 @@ Paris jusqu'à `earthSettled` » chronométré par étape.
 
 <!-- pipeline-inventory:begin (bun scripts/pipeline-inventory.ts --write) -->
 
-_Généré le 2026-12-15T12:31:14Z sur `b2befe489` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
+_Généré le 2026-12-15T12:41:37Z sur `387f0e9ac` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
 
 **158 sites de création de pipeline** (109 rendu, 49 calcul, dont 86 asynchrones) et 58 `createShaderModule` dans 42 fichiers ; **57 programmes WGSL** (22 fichiers .wgsl, 35 chaînes dans le TypeScript) ; **72 libellés de passes** du profileur GPU (+ 13 sites à libellé dynamique).
 
@@ -2423,10 +2423,10 @@ _Généré le 2026-12-15T12:31:14Z sur `b2befe489` (arbre de travail). Ne pas é
 | `src/renderer.ts:7451` | compute async | — | `ep` |
 | `src/renderer.ts:8167` | compute | — | — |
 | `src/renderer.ts:9237` | compute | — | — |
-| `src/renderer.ts:11988` | compute async | `clouds` | `cloudShadow` |
-| `src/renderer.ts:12070` | compute async | `sky ambient write` | `cloudLightVolume` |
-| `src/renderer.ts:12152` | compute async | — | `skyAmbient` |
-| `src/renderer.ts:15036` | compute async | — | `probe` |
+| `src/renderer.ts:12008` | compute async | `clouds` | `cloudShadow` |
+| `src/renderer.ts:12090` | compute async | `sky ambient write` | `cloudLightVolume` |
+| `src/renderer.ts:12172` | compute async | — | `skyAmbient` |
+| `src/renderer.ts:15056` | compute async | — | `probe` |
 | `src/sea/fft-gpu.ts:131` | compute | — | — |
 | `src/ship.ts:974` | compute | — | `vs` |
 | `src/ship.ts:994` | render | — | `fsJetGlass` |
@@ -2643,18 +2643,18 @@ _Généré le 2026-12-15T12:31:14Z sur `b2befe489` (arbre de travail). Ne pas é
 | `depth of field` | `src/renderer.ts:9636` | 1 |
 | `lens flare meter` | `src/renderer.ts:9646` | 1 |
 | `light meter` | `src/renderer.ts:9670` | 1 |
-| `display` | `src/renderer.ts:11495` | 2 |
-| `clouds' shadow map` | `src/renderer.ts:12020` | 1 |
-| `clouds' light volume` | `src/renderer.ts:12101` | 1 |
-| `sky ambient` | `src/renderer.ts:12183` | 1 |
-| `clouds' history` | `src/renderer.ts:12967` | 1 |
-| `body raster heights` | `src/renderer.ts:13694` | 1 |
-| `scenery raster cull` | `src/renderer.ts:13996` | 1 |
-| `ground occlusion` | `src/renderer.ts:14040` | 1 |
-| `trees' shadow map` | `src/renderer.ts:14045` | 1 |
-| `horizon bake` | `src/renderer.ts:14343` | 1 |
-| `gis drape` | `src/renderer.ts:14531` | 1 |
-| `gis lines` | `src/renderer.ts:14550` | 1 |
+| `display` | `src/renderer.ts:11515` | 2 |
+| `clouds' shadow map` | `src/renderer.ts:12040` | 1 |
+| `clouds' light volume` | `src/renderer.ts:12121` | 1 |
+| `sky ambient` | `src/renderer.ts:12203` | 1 |
+| `clouds' history` | `src/renderer.ts:12987` | 1 |
+| `body raster heights` | `src/renderer.ts:13714` | 1 |
+| `scenery raster cull` | `src/renderer.ts:14016` | 1 |
+| `ground occlusion` | `src/renderer.ts:14060` | 1 |
+| `trees' shadow map` | `src/renderer.ts:14065` | 1 |
+| `horizon bake` | `src/renderer.ts:14363` | 1 |
+| `gis drape` | `src/renderer.ts:14551` | 1 |
+| `gis lines` | `src/renderer.ts:14570` | 1 |
 | `ship probe: mips` | `src/ship.ts:2518` | 1 |
 | `ship probe: GGX` | `src/ship.ts:2530` | 1 |
 | `ship probe: SH` | `src/ship.ts:2537` | 1 |
@@ -2680,13 +2680,13 @@ Libellés dynamiques (calculés à l'exécution) :
 - `src/renderer.ts:8153` — `label`
 - `src/renderer.ts:8154` — `label`
 - `src/renderer.ts:9530` — `label`
-- `src/renderer.ts:12879` — `label`
-- `src/renderer.ts:13700` — `label`
-- `src/renderer.ts:13745` — `label`
-- `src/renderer.ts:14025` — `label`
-- `src/renderer.ts:14071` — `label`
-- `src/renderer.ts:15185` — `label`
-- `src/renderer.ts:15195` — `label`
+- `src/renderer.ts:12899` — `label`
+- `src/renderer.ts:13720` — `label`
+- `src/renderer.ts:13765` — `label`
+- `src/renderer.ts:14045` — `label`
+- `src/renderer.ts:14091` — `label`
+- `src/renderer.ts:15205` — `label`
+- `src/renderer.ts:15215` — `label`
 - `src/ship.ts:924` — `label`
 
 #### A.3b Passes jamais chronométrées (ni libellé du profileur, ni horodatage transmis)
@@ -2722,7 +2722,7 @@ Leur coût n'apparaît que dans l'intervalle de complétion de la frame (ou d'un
 | giant cloud formations | `src/noise3d.ts:380` |
 | render pass | `src/renderer.ts:6092` |
 | compute pass | `src/renderer.ts:9256` |
-| compute pass | `src/renderer.ts:15055` |
+| compute pass | `src/renderer.ts:15075` |
 | compute pass | `src/sea/fft-gpu.ts:275` |
 | compute pass | `src/sea/fft-gpu.ts:279` |
 | render pass | `src/ship.ts:4036` |
