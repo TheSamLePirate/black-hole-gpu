@@ -140,7 +140,7 @@ import {
 import { anchorTileCoord } from "./system/earth-tiles";
 import { AsyncResource, CompileQueue } from "./util/async-resource";
 import { visibleTimeout } from "./util/visible-timeout";
-import { automaticQuality, earthDetailFor, effectiveQuality, earthMapQuality } from "./quality-policy";
+import { automaticQuality, earthDetailFor, effectiveQuality, earthMapQuality, lightOn } from "./quality-policy";
 import { adapterId, guessTier, rememberedLevel, tierAt, type Tier } from "./tier";
 import { GOPRO, GOPRO_F, GOPRO_SRC_TAN } from "./lens";
 import displayWGSL from "./shaders/display.wgsl" with { type: "text" };
@@ -285,12 +285,23 @@ import { WarpGrid } from "./system/warp-grid";
 import { EarthSurface, SURFACE_TEXTURE_LIMIT } from "./system/earth-surface";
 import { EarthScenery } from "./system/scenery";
 import { DETAIL_REACH, localPoint, SCENERY_STORAGE_LIMIT, type SceneryExclusion, sceneryFrame } from "./system/scenery-data";
-import { BuildingFar, FAR_BUDGET_BYTES } from "./system/building-far";
-import { StreetFar } from "./system/street-far";
+import { BuildingFar, FAR_BUDGET_BYTES, FAR_BUDGET_LIGHT_MIB, FAR_REACH_LIGHT_M, FAR_REACH_M } from "./system/building-far";
+import { LAMP_FAR_REACH_LIGHT_M, LAMP_FAR_REACH_M, StreetFar } from "./system/street-far";
 import { type BuildingTint, NEAR_REGION_BYTES, NearMeshes } from "./system/near-meshes";
 import { setNearBuildingsContact, setNearBuildingsSolids } from "./system/scenery-contact";
 import type { EyeState } from "./system/building-layer";
-import { cellPool, forestPool, meshPool, onStreetCell, streetPool } from "./system/cell-workers";
+import {
+  CELL_FLOW_SPACING_MS,
+  CELL_JOBS_FLOW,
+  CELL_JOBS_LIGHT,
+  cellGate,
+  cellPool,
+  forestPool,
+  meshPool,
+  onStreetCell,
+  SCENE_FETCH_CACHE_LIGHT_MIB,
+  streetPool,
+} from "./system/cell-workers";
 import { CELL_CACHE, cellCacheUrl } from "./system/cell-pool";
 import { CELL_Z, cellKey, cellOf } from "./system/building-cells";
 import { roadsAbout } from "./system/street-level";
@@ -392,7 +403,7 @@ import { solarWindFor } from "./system/solar-wind";
 import { AU_M, C_MPS } from "./units";
 import { windFrom } from "./wind";
 import { WEATHER_DIAL_KEYS, weatherAt, weatherGpu, weatherHere, windFromAt, type WeatherState } from "./weather";
-import { pipelinesFailed, pipelinesPending, trackPipelines } from "./gpu-pipelines";
+import { type PipelineCensus, pipelineCensus, pipelinesFailed, pipelinesPending, trackPipelines } from "./gpu-pipelines";
 import { StudioAccumulator } from "./studio/accumulate";
 
 /** Venus's ground's mean albedo (a weathered basalt under its clouds — P8 V1; its coarse map's 0.689 its clouds') */
@@ -1209,6 +1220,8 @@ export class Renderer {
   /** the sea's significant height about the camera [m] (the ships' motion — controller/seatraffic.ts) */
   seaHs = 1;
   private earthWant: EarthTier | null = null;
+  /** the Earth's maps asked light (lightEarthMaps — the night's lights at 1024², the relief map at half its width) */
+  private earthLight = false;
   /** the finest Earth tier this GPU's memory held (lowered when one ran out) */
   private earthCap: EarthTier | "none" = "high";
   /** the Earth maps' latest request (an older one landing late is dropped) */
@@ -1534,7 +1547,14 @@ export class Renderer {
     }
     // (V2c — the trees' impostors: bound where the device takes one more sampled texture than the deferred ground's light kernel;
     // their texture made now, empty, baked when the forest is first drawn)
-    if (device.limits.maxSampledTexturesPerShaderStage >= IMPOSTOR_TEXTURE_LIMIT) this.treeImpostors = new TreeImpostors(device);
+    if (device.limits.maxSampledTexturesPerShaderStage >= IMPOSTOR_TEXTURE_LIMIT) {
+      this.treeImpostors = new TreeImpostors(device);
+      // (a placeholder until their first bake — 9 Dec 2026, the iPad's memory —: the bind groups holding it made again then)
+      this.treeImpostors.onTexture = () => {
+        if (this.live) this.bindTarget(this.live);
+        if (this.offline) this.bindTarget(this.offline.target);
+      };
+    }
     this.gtaoBound = device.limits.maxSampledTexturesPerShaderStage >= GTAO_TEXTURE_LIMIT;
     if (this.gtaoBound) {
       this.gtao = new Gtao(device);
@@ -2178,7 +2198,10 @@ export class Renderer {
       ),
       loading.track("stars", "", stars),
     ]);
-    this.mwTexture = this.skyBuilder.build(bitmap, "log16", this.device.limits.maxTextureDimension2D);
+    // (lightSky: its finest level left out on a small machine — the frames have run meanwhile, the toggle read: skyLight)
+    this.skyBuiltLight = this.skyLight;
+    this.mwTexture = this.skyBuilder.build(bitmap, "log16", this.device.limits.maxTextureDimension2D, this.skyLight ? 1 : 0);
+    bitmap.close();
     this.starLodTexture = lod;
     // (the lens's dust: shown by the glare over white, with the flare — display.wgsl lensDirtGlow)
     await fetch(lensDirtUrl)
@@ -2204,6 +2227,38 @@ export class Renderer {
     this.invalidate();
   }
 
+  /** the lightening lightSky (PLAN-REGLAGES-MACHINES M2, Sam's decision of 9 Dec 2026): the Milky Way's map without its finest level —
+   *  2048×1024 instead of 4096×2048, 21 MiB instead of 85 on the iPad — asked (set each frame), and as built (null: not yet) */
+  private skyLight = false;
+  private skyBuiltLight: boolean | null = null;
+  private skyRemaking = false;
+  /** (lightSky changed once the sky is in) the Milky Way's map made again at the size asked — its file read again, the Service
+   *  Worker's copy —, the old one destroyed once the GPU is done with it */
+  private async remakeSky() {
+    if (this.skyRemaking) return;
+    this.skyRemaking = true;
+    try {
+      while (this.skyBuiltLight !== null && this.skyBuiltLight !== this.skyLight) {
+        const light = this.skyLight;
+        const bitmap = await fetch(milkyWayUrl)
+          .then((r) => r.blob())
+          .then((b) => createImageBitmap(b, { colorSpaceConversion: "none", premultiplyAlpha: "none" }));
+        const old = this.mwTexture;
+        this.mwTexture = this.skyBuilder.build(bitmap, "log16", this.device.limits.maxTextureDimension2D, light ? 1 : 0);
+        bitmap.close();
+        this.skyBuiltLight = light;
+        if (this.live) this.bindTarget(this.live);
+        if (this.offline) this.bindTarget(this.offline.target);
+        this.device.queue.onSubmittedWorkDone().then(() => old.destroy());
+        this.invalidate();
+      }
+    } catch (e) {
+      console.warn("The sky's map not made again:", e);
+    } finally {
+      this.skyRemaking = false;
+    }
+  }
+
   /** Loads the solar system's maps in the background, the first time a scene needs them. */
   private requestPlanetMaps() {
     this.mapsRequested = true;
@@ -2227,6 +2282,7 @@ export class Renderer {
   /** Loads the Earth's maps of a tier in the background (the ones it has kept till they are in). */
   private requestEarthMaps(tier: EarthTier) {
     this.earthWant = tier;
+    const light = this.earthLight;
     const token = ++this.earthJob;
     const first = !this.earthMaps.tier;
     if (first) loading.stage("earth", t("The Earth — day, night, clouds and relief"), { weight: 3 });
@@ -2245,7 +2301,7 @@ export class Renderer {
           this.waterIn = true;
         })
         .catch((e) => console.warn("The sea's water map unavailable:", e));
-    const job = Promise.all([loadEarthMaps(this.device, tier, fetcher), geoidJob]).then(([maps, geoid]) => {
+    const job = Promise.all([loadEarthMaps(this.device, tier, fetcher, light), geoidJob]).then(([maps, geoid]) => {
       if (geoid && !this.geoidIn) {
         this.device.queue.writeBuffer(this.bodyBuf, TABLE_GEOID * 16, geoidTable(geoid));
         this.geoidIn = true;
@@ -4292,7 +4348,11 @@ export class Renderer {
       // (the tier's texture cap — plan §3.5: the live view only, exports keep their choice — and the
       // memory's: quality-policy.ts)
       want = earthMapQuality(want, automaticQuality(s), t !== this.live, this.tier, this.earthCap);
-      if (want !== have) {
+      // (lightEarthMaps: the night's lights and the relief map lighter on a small machine; changed, the maps made again)
+      const light = lightOn(s.lightEarthMaps, this.tier);
+      const relight = !!want && want === have && light !== this.earthLight;
+      this.earthLight = light;
+      if (want !== have || relight) {
         if (want) this.requestEarthMaps(want);
         else this.releaseEarthMaps();
       }
@@ -4792,13 +4852,58 @@ export class Renderer {
       this.orthoSent = ortho;
     }
     f.set(this.earthSurface.params(), PARAMS.surface);
+    // (the lightening lightCraftMaps — PLAN-REGLAGES-MACHINES M2 —: the aircraft's textures halved on a small machine; only a change
+    // reloads them)
+    this.ship.setLightMaps(lightOn(s.lightCraftMaps, this.tier));
+    // (lightCockpitScreens: the A320's displays' atlas at 2048², each display brought down to 512²)
+    this.ship.setLightScreens(lightOn(s.lightCockpitScreens, this.tier));
+    // (lightCraftShadow: the craft's shadow maps at 1024 a side; made again, the tracer's and the walker's views of them bound again)
+    if (this.ship.setLightShadow(lightOn(s.lightCraftShadow, this.tier))) {
+      this.characterViews = null;
+      if (this.live) this.bindTarget(this.live);
+      if (this.offline) this.bindTarget(this.offline.target);
+    }
+    // (lightSky: the Milky Way's map without its finest level; changed once it is in, made again)
+    this.skyLight = lightOn(s.lightSky, this.tier);
+    if (this.skyBuiltLight !== null && this.skyBuiltLight !== this.skyLight) void this.remakeSky();
+    this.lightKernels = lightOn(s.lightKernels, this.tier);
+    this.lightStillTrace = lightOn(s.lightStillTrace, this.tier);
+    // (lightSceneryStream: the scenery's cells prepared two at a time, near meshes first, their idle workers ended; the scene worker's
+    // network cache at 32 MiB — a small machine's arrival over a dense city spread out)
+    const stream = lightOn(s.lightSceneryStream, this.tier);
+    // (lightCellsFlow: the cells one at a time, 250 ms apart — on top of lightSceneryStream's bound or alone)
+    const flow = lightOn(s.lightCellsFlow, this.tier);
+    const cellLimit = flow ? CELL_JOBS_FLOW : stream ? CELL_JOBS_LIGHT : 0;
+    if (cellLimit !== (cellGate.bounded ? cellGate.stats().limit : 0)) cellGate.setLimit(cellLimit);
+    if ((flow ? CELL_FLOW_SPACING_MS : 0) !== cellGate.spacingMs) cellGate.setSpacing(flow ? CELL_FLOW_SPACING_MS : 0);
+    // (lightSceneryOnce: the full scene asked once its street cells are in — built once, not again when they come)
+    this.earthScenery.streetsFirst = lightOn(s.lightSceneryOnce, this.tier);
+    // (lightSceneryWorker: the scene's worker ended after each scene, its heap given back)
+    this.earthScenery.endWorker = lightOn(s.lightSceneryWorker, this.tier);
+    this.earthScenery.fetchCacheMiB = stream ? SCENE_FETCH_CACHE_LIGHT_MIB : 0;
+    // (lightSceneryBuild: the scene's build takes its turn at the cells' gate alone — the two never at once)
+    const build = lightOn(s.lightSceneryBuild, this.tier);
+    cellGate.alone = build;
+    this.earthScenery.buildGate = build ? cellGate : null;
+    // (lightScenery: the far buildings within 8 km in a 32 MiB pool, the far lamps and cars within 4 km — a small machine's city;
+    // the budget only at a change of the toggle: farBudgetMiB stays a lever of measure)
+    this.lightScenery = lightOn(s.lightScenery, this.tier);
+    if (this.lightScenery !== this.lightSceneryWas) {
+      this.lightSceneryWas = this.lightScenery;
+      this.farBudgetMiB = this.lightScenery ? FAR_BUDGET_LIGHT_MIB : FAR_BUDGET_BYTES / (1024 * 1024);
+    }
     // (Q7 L8: the detail scans drawn when asked and in)
     this.earthScenery.detailOn = s.earthDetail && !!this.detail?.ready;
     // (V2c: the impostors baked the first time the forest is drawn; drawn once ready — treeImpostorsOn the A/B)
-    if (this.treeImpostors && this.sceneryRaster && !this.treeImpostors.ready) void this.treeImpostors.bake();
+    // (only once a scene is there: the scenery off, no 37 MiB array made — 9 Dec 2026, the iPad)
+    if (this.treeImpostors && this.sceneryRaster && !this.treeImpostors.ready && this.earthScenery.active) void this.treeImpostors.bake();
     this.earthScenery.impostorsOn = this.treeImpostorsOn && !!this.treeImpostors?.ready;
     this.earthScenery.nearGeometryOn = this.nearTreeGeometryOn && !!this.sceneryRaster?.nearTrees.ready;
-    f.set(this.earthScenery.params(), PARAMS.scenery);
+    const scp = this.earthScenery.params();
+    // (a measure lever — the iPad's GPU loss, PLAN-REGLAGES-MACHINES M2 lot 2, 9 Dec 2026: the kernels keep the scenery's code,
+    // their walks through it skipped at run time — P.scenery[0].w and [2].w, every HAS_SCENERY walk's guard)
+    if (!this.sceneryTraceOn) (scp[3] = 0), (scp[11] = 0);
+    f.set(scp, PARAMS.scenery);
     if (!o.probe && this.character?.active && this.character.body === "earth")
       this.character.groundPatch.build(this.character.q, this.character.up(), (q) => this.character!.rawHeight(q), this.earthTiles.stamp);
     const walking = this.character?.active && this.character.ours && this.character.body === "earth" ? this.character.groundPatch : null;
@@ -5009,7 +5114,9 @@ export class Renderer {
     // process) falls while they load, not in the frame they appear (E2E campaign item 5) —, and their bits
     // switched on only once it is there: until then their params stay zero, the kernel without them draws on
     const surfaceAsked = this.earthSurface.active || this.earthSurface.pending;
-    const sceneryAsked = this.earthScenery.active || this.earthScenery.pending;
+    // (sceneryKernelOn false — a measure lever, the iPad's GPU loss, 9 Dec 2026 —: the scenery's data loaded and sent, its kernels' bit
+    // never asked for nor switched on)
+    const sceneryAsked = (this.earthScenery.active || this.earthScenery.pending) && this.sceneryKernelOn;
     const ahead = this.featureKey | (surfaceAsked ? 4096 : 0) | (sceneryAsked ? 8192 : 0);
     if (!o.probe) {
       this.aheadKey = this.firstFrameDoneAt && ahead !== this.featureKey ? ahead : -1;
@@ -5018,7 +5125,11 @@ export class Renderer {
     const surfaceOn = this.earthSurface.active && this.kernelReady(this.featureKey | 4096) && this.rasterReady(this.featureKey | 4096);
     if (surfaceOn) this.featureKey |= 4096;
     else f.fill(0, PARAMS.surface, PARAMS.surface + PARAMS_SIZE.surface);
-    const sceneryOn = this.earthScenery.active && this.kernelReady(this.featureKey | 8192) && this.rasterReady(this.featureKey | 8192);
+    const sceneryOn =
+      this.sceneryKernelOn &&
+      this.earthScenery.active &&
+      this.kernelReady(this.featureKey | 8192) &&
+      this.rasterReady(this.featureKey | 8192);
     if (sceneryOn) this.featureKey |= 8192;
     else f.fill(0, PARAMS.scenery, PARAMS.scenery + PARAMS_SIZE.scenery);
     if (!o.probe) {
@@ -7703,7 +7814,8 @@ export class Renderer {
       this.specialisedModules.delete(code);
     } else {
       m = this.device.createShaderModule({ code, label: `trace ${entryPoint} (specialised)` });
-      if (this.specialisedModules.size >= 32) this.specialisedModules.delete(this.specialisedModules.keys().next().value!);
+      if (this.specialisedModules.size >= (this.lightKernels ? 12 : 32))
+        this.specialisedModules.delete(this.specialisedModules.keys().next().value!);
     }
     this.specialisedModules.set(code, m);
     return m;
@@ -7715,8 +7827,17 @@ export class Renderer {
    *  key is up to five specialised compiles — and the browser's shader disk cache has a budget (plan §2.2-F). */
   private evictVariants() {
     const keys = [...this.variants.keys()];
-    for (const k of keys.slice(0, Math.max(0, keys.length - this.variantCacheMax))) this.variants.delete(k);
+    const max = this.lightKernels ? Math.min(2, this.variantCacheMax) : this.variantCacheMax;
+    for (const k of keys.slice(0, Math.max(0, keys.length - max))) this.variants.delete(k);
   }
+  /** (the lightening lightKernels — PLAN-REGLAGES-MACHINES M2, 9 Dec 2026 —: two keys' variants kept, not four, and 12 specialised
+   *  modules, not 32 — on the iPad Safari's GPU process grew ~100 MiB with each key's set compiled, 190 → 442 MiB from space to
+   *  Toulon's scenery, and jetsam killed it over its 300 MB soft limit; a key gone back to is compiled again) */
+  lightKernels = false;
+  /** (the lightening lightStillTrace — PLAN-REGLAGES-MACHINES M2, 9 Dec 2026 —: near the Earth a still view held on the realtime frames
+   *  as the raster holds it, the quality kernel never compiled — on the iPad, frozen at the start, it was a second kernel set in
+   *  Safari's GPU process when the flight's compiled, and jetsam killed it; the photo mode clears rasterHold and refines) */
+  lightStillTrace = false;
   /** how many keys' variants are kept (four in play; a measuring bench that goes back and forth between many tunings keeps
    *  them all: each compiled once — tests/e2e/raster-shade-ablation.e2e.test.ts) */
   variantCacheMax = 4;
@@ -8098,11 +8219,14 @@ export class Renderer {
     // (a rate above 1: the frame's pattern alone, its threads packed — and the pixels it leaves marked for resolve)
     // (the Earth's leftovers' kernel: none on another world's raster — bodyLite takes every pixel)
     const shade =
-      !quality && hint && this.rasterPrimaryOn && !this.rasterShadeLate && !this.bodyRasterNow ? this.traceVariant("shade") : null;
+      !quality && hint && this.rasterPrimaryOn && !this.rasterShadeLate && !this.bodyRasterNow && this.shadeKernel !== "off"
+        ? this.traceVariant("shade")
+        : null;
     // (at every rate since 3 Dec 2026: at 1 its only work the marks of an earlier frame where the raster covers nothing now taken off — a
     // crown's copies in a pan, resolve's two frames' keep — PROBLEMES « Toulon-Hyères : copies en chevrons »; cost not measured)
     const mark = shade ? this.traceVariant("shadeMark") : null;
-    if (shade && hint && (this.rasterRate === 1 || mark)) {
+    this.shadeDispatched = false;
+    if (shade && hint && (this.rasterRate === 1 || mark) && this.shadeKernel === "on") {
       // (the frame's pattern's block — trace.wgsl rasterPixel: 2 × 1, 2 × 2, 4 × 2, 4 × 4 —: a thread a block)
       const bw = this.rasterRate >= 8 ? 4 : this.rasterRate > 1 ? 2 : 1;
       const bh = this.rasterRate >= 16 ? 4 : this.rasterRate > 2 ? 2 : 1;
@@ -8120,6 +8244,7 @@ export class Renderer {
         if (!liteAll) {
           sp.setPipeline(shade);
           sp.dispatchWorkgroups(Math.ceil(sx / 8), Math.ceil(sy / 8));
+          this.shadeDispatched = true;
         }
         if (mark) {
           sp.setPipeline(mark);
@@ -12537,6 +12662,14 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     if (queued > 0) compiling.push(`${queued} queued`);
     return { complete: compiling.length === 0, compiling, standIns: [...this.standInsNow], failed: pipelinesFailed(this.device) };
   }
+  /**
+   * PLAN-REGLAGES-MACHINES M2 (9 Dec 2026) — every pipeline and shader module the device made since its creation (gpu-pipelines.ts):
+   * counts, WGSL size, time, and the last 1 500 with when [ms, the page's clock] and their label; `since`: the log from then on. Read
+   * against Safari's GPU process on the iPad, which grows when the scenery appears.
+   */
+  pipelineCensus(since = 0): PipelineCensus | null {
+    return pipelineCensus(this.device, since);
+  }
   get compilingNow(): string[] {
     const out = [...this.compiling.keys()];
     if (this.generalCompile.state === "pending") out.push(t("the general tracer"));
@@ -12630,6 +12763,9 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     return this.farBudgetBytes / (1024 * 1024);
   }
   private farBudgetBytes = FAR_BUDGET_BYTES;
+  /** PLAN-REGLAGES-MACHINES M2 (settings.lightScenery through lightOn): the far layers' reach and budget a small machine's */
+  private lightScenery = false;
+  private lightSceneryWas = false;
   /** PLAN-J8 J8-L: the far street lamps (street-far.ts) — the street cells within 12 km, their heads drawn at night as the near ones' (on
    *  with the far layer; false: none) */
   farLampsOn = true;
@@ -12891,6 +13027,17 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
   }
   /** the trees drawn as raster instances under earthPipeline "raster" (a switch for comparisons: off, the grid walked) */
   sceneryRasterOn = true;
+  /** a measure lever (9 Dec 2026, the iPad's GPU loss): false keeps the scenery's code in the tracer's kernels but skips its
+   *  walks at run time (P.scenery's on words at 0) — the image then wrong */
+  sceneryTraceOn = true;
+  /** a measure lever (9 Dec 2026, the iPad's GPU loss): the raster's leftovers' kernel (C17 `shade`, + `shadeMark`) — "on" as
+   *  ever, "compiled-only" asked for (compiled) but never dispatched, "off" never asked for — the image then wrong */
+  shadeKernel: "on" | "compiled-only" | "off" = "on";
+  /** a measure lever (9 Dec 2026, the iPad's GPU loss): false never asks for the scenery's kernel bit (8192) — its data still
+   *  loaded and sent, its code out of every kernel, the scenery not drawn by the tracer */
+  sceneryKernelOn = true;
+  /** C17's `shade` dispatched at the last frame (not `liteAll`) — what the iPad's bisection reads */
+  shadeDispatched = false;
   /** the trees' proxies' detail (system/scenery-raster.ts SceneryRasterLod; a switch for comparisons) */
   get sceneryRasterLod(): SceneryRasterLod {
     return this.sceneryRaster?.getLod() ?? { ...SCENERY_RASTER_LOD };
@@ -14133,6 +14280,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
           // (the ground as drawn — the records without their own: Overture's, OSM's)
           this.buildingFar.groundAt = (lat, lon) => groundBare("earth", bodyFixedOf("earth", lat, lon, 0));
         }
+        this.buildingFar.reachM = this.lightScenery ? FAR_REACH_LIGHT_M : FAR_REACH_M;
         const box = this.earthScenery.drawnBox();
         const st = this.earthScenery.stats();
         // (the scene keeps its buildings within its kept reach where its cap cut, else its box; PLAN-J8 J8-8 lot 4: its BD TOPO and
@@ -14149,7 +14297,12 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
             this.streetSceneUnlisten?.();
             this.streetSceneUnlisten = streetPool().listen((c) => scene.streetCellArrived(c.x, c.y));
             scene.streetHas = (x, y) => streetPool().has(x, y);
+            scene.streetComing = (x, y) => {
+              const p = streetPool();
+              return p.asked ? p.coming(x, y) : !p.has(x, y);
+            };
           }
+          this.streetFar.reachM = this.lightScenery ? LAMP_FAR_REACH_LIGHT_M : LAMP_FAR_REACH_M;
           this.streetFar.update(this.farEye, box, this.earthTiles.nightRoads, performance.now(), {
             lamps: st.lampReachM,
             cars: st.trafficReachM,
@@ -14572,7 +14725,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     // (the raster drawing the near Earth, held — the camera still, the game paused —: realtime frames go on, the image the
     // flight's, its kernels the same — no other key, nothing to compile —; the tracer refines in the photo mode alone)
     // (wanted and eligible — the near Earth, the raster chosen —: held before its kernels are in too, a pause at the load)
-    const rasterHeld = this.rasterHold && this.rasterEligibleNow;
+    const rasterHeld = this.rasterHold && (this.rasterEligibleNow || (this.lightStillTrace && this.nearEarthNow));
     // (the general quality kernel — every feature, the later scenes' fallback — only once the general
     // realtime one is in: two kernels this size compiling side by side are minutes on a slow D3D12 driver,
     // 5 min each on an RX 5700 XT; the still view does not wait for it, below; not while the raster holds the view —

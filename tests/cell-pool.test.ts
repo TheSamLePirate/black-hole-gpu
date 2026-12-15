@@ -189,3 +189,33 @@ test("warming never claims GPU residency, a live consumer inherits outstanding w
   expect(got).toEqual([1, 2]);
   expect(f.started).toEqual(["1/0", "2/0"]);
 });
+
+// PLAN-REGLAGES-MACHINES M2 — lightSceneryOnce waits only for the street cells still to come (CellPool.coming): positive — a wanted cell
+// not handed is coming; negative — handed, never wanted, or failed and waiting out its back-off: not coming.
+test("coming: wanted and not handed; not when handed, unwanted or failed (lightSceneryOnce)", async () => {
+  let t = 0;
+  let fail = false;
+  const exec: CellExecutor = {
+    size: 1,
+    run: () => (fail ? Promise.reject(new Error("bad")) : Promise.resolve({ buf: new ArrayBuffer(64), ms: 1 })),
+  };
+  const pool = new CellPool(exec, null, { now: () => t });
+  expect(pool.asked).toBe(false);
+  pool.want([W(1, 0, 1), W(2, 0, 2)]);
+  expect(pool.asked).toBe(true);
+  expect(pool.coming(1, 0)).toBe(true);
+  expect(pool.coming(9, 0)).toBe(false);
+  await tick();
+  await tick();
+  await tick();
+  expect(pool.has(1, 0)).toBe(true);
+  expect(pool.coming(1, 0)).toBe(false);
+  fail = true;
+  pool.want([W(3, 0, 1)]);
+  await tick();
+  await tick();
+  expect(pool.stats().failed).toBeGreaterThan(0);
+  expect(pool.coming(3, 0)).toBe(false);
+  t = 3_600_000;
+  expect(pool.coming(3, 0)).toBe(true);
+});

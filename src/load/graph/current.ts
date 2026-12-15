@@ -170,7 +170,7 @@ const WORKS: LoadWork[] = [
     id: "D29",
     family: "data",
     label: "hauteurs, transcodage KTX2, arbres (workers)",
-    files: [...sys("heights-file", "ktx-worker"), "src/vegetation/tree-asset-worker.ts"],
+    files: [...sys("heights-file", "ktx-worker", "fetch-stalled"), "src/vegetation/tree-asset-worker.ts"],
   },
   {
     id: "D30",

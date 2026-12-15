@@ -30,6 +30,8 @@ export type Motion = "static" | "orbit" | "infall" | "forward" | "geodesic" | "c
  *  body; with gravity on, falling freely), on a tripod (fixed on the nearest body, turning with it).
  *  Where it looks is apart (Settings.lookAt): locked on the target, or free. */
 export type Rotation = "orbit" | "follow" | "free" | "tripod";
+/** A small machine's lightening (PLAN-REGLAGES-MACHINES M2): auto — on a modest device —, always, never (quality-policy.ts lightOn). */
+export type LightToggle = "auto" | "on" | "off";
 /** Bodies of the registered Gargantua system that can be targeted (src/system/bodies.ts). */
 export type SystemBody = "miller" | "mann" | "k2" | "edmunds";
 export const SYSTEM_BODIES: SystemBody[] = ["miller", "mann", "k2", "edmunds"];
@@ -375,6 +377,23 @@ export interface Settings extends DroneTuning {
   groundRelight: "auto" | "photo" | "full"; // Q2 (decision 29): the aerial photographs' own light kept where our Sun stands near theirs (auto), always (photo: the photograph's shading alone), or never (full: the relief's n·L whole, as before)
   detailReach: "normal" | "far" | "veryFar"; // the ground's detail drawn farther — the scenery's box, the relief's windows — and led farther where the view looks
   sceneryHitboxes: boolean; // CPU collision wireframes, on foot only (diagnostic)
+  // The small machines' lightenings (PLAN-REGLAGES-MACHINES M2, Sam's decision of 9 Dec 2026: each one a toggle, to tune them for
+  // the iPad and every machine): auto — on a modest device (tier ≤ 1: a tablet, a phone, an integrated GPU) —, on, off.
+  // quality-policy.ts lightOn decides; each one's cost and gain in docs/progress/reglages-machines/.
+  lightPixelCap: LightToggle; // the tier's pixel budget caps the render ratio even without dynamic resolution
+  lightCraftMaps: LightToggle; // the aircraft's textures (real traffic's atlas, the F-35's maps) at half their size: a quarter of their memory
+  lightKernels: LightToggle; // the tracer's compiled variants kept for two feature keys, not four (the browser's GPU process memory)
+  lightStillTrace: LightToggle; // near the Earth, a still view keeps the flight's realtime frames: no traced refinement, no quality kernel compiled
+  lightSceneryStream: LightToggle; // the scenery's cells prepared two at a time (near meshes first), idle cell workers ended, the scene's network cache 32 MiB
+  lightScenery: LightToggle; // the far buildings within 8 km (20) in a 32 MiB pool (72), the far lamps and cars within 4 km (12): content left out
+  lightSceneryBuild: LightToggle; // the scene's build and the scenery's cells never at once: the scene waits for the cells under way, they wait for it
+  lightCellsFlow: LightToggle; // the scenery's cells prepared one at a time, 250 ms apart: the far city arrives more slowly, nothing left out
+  lightSceneryOnce: LightToggle; // the full scene asked once its street cells are in (120 s at most): built once, not again when they come
+  lightSky: LightToggle; // the Milky Way's map at 2048×1024 (4096×2048): 21 MiB of rgba16float instead of 85
+  lightCraftShadow: LightToggle; // the craft's shadow maps at 2048×1024 for the two (4096×2048): 8 MiB of depth instead of 32
+  lightCockpitScreens: LightToggle; // the A320's displays' atlas at 2048² (4096²), each display at 512²: 21 MiB instead of 85
+  lightEarthMaps: LightToggle; // the Earth's night lights at 1024² a face (2048²), its relief map at half its width: ~27 MiB instead of ~107
+  lightSceneryWorker: LightToggle; // the scene's worker ended once each scene is handed (its heap given back), made again for the next
   earthGrass: "off" | "balanced";
   earthStreetLamps: boolean; // Q8 L10: the streets' lamps along the town streets (plausible places, not the real ones) and their pools of light at night in place of the streets' even wash
   earthDetail: boolean; // Q7 L8 / VIPER B3: the ground's detail scans near (grass, soil, gravel, rock, asphalt; CC0 ambientCG) over the photographs, their hue kept
@@ -833,6 +852,20 @@ export function defaultSettings(): Settings {
     groundRelight: "auto",
     detailReach: "veryFar",
     sceneryHitboxes: false,
+    lightPixelCap: "auto",
+    lightCraftMaps: "auto",
+    lightKernels: "auto",
+    lightStillTrace: "auto",
+    lightSceneryStream: "auto",
+    lightScenery: "auto",
+    lightSceneryBuild: "auto",
+    lightCellsFlow: "auto",
+    lightSceneryOnce: "auto",
+    lightSky: "auto",
+    lightCraftShadow: "auto",
+    lightCockpitScreens: "auto",
+    lightEarthMaps: "auto",
+    lightSceneryWorker: "auto",
     earthGrass: "balanced",
     earthLowCover: false,
     earthDetail: true,
@@ -2377,6 +2410,20 @@ export const SETTING_KIND: Record<keyof Settings, SettingKind> = {
   detailReach: "pref",
   earthSceneryShadows: "scene",
   sceneryHitboxes: "pref",
+  lightPixelCap: "pref",
+  lightCraftMaps: "pref",
+  lightKernels: "pref",
+  lightStillTrace: "pref",
+  lightSceneryStream: "pref",
+  lightScenery: "pref",
+  lightSceneryBuild: "pref",
+  lightCellsFlow: "pref",
+  lightSceneryOnce: "pref",
+  lightSky: "pref",
+  lightCraftShadow: "pref",
+  lightCockpitScreens: "pref",
+  lightEarthMaps: "pref",
+  lightSceneryWorker: "pref",
   earthGrass: "pref",
   earthLowCover: "pref",
   earthDetail: "pref",

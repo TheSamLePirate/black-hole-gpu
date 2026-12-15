@@ -289,7 +289,7 @@ fn sceneryTreeImpostor(o: vec3f, d: vec3f, ci: i32, cj: i32, hd: ForestHead, tre
  * (bound from the start, empty), the twelve models baked into it on the first ask; `ready` once they are (P.scenery[6].w).
  */
 export class TreeImpostors {
-  readonly texture: GPUTexture;
+  texture: GPUTexture;
   ready = false;
   failed: string | null = null;
   /** where the bake is: idle, pipelines, models (n), ready */
@@ -298,12 +298,21 @@ export class TreeImpostors {
   models: { kind: number; aspect: number; leaves: number; tris: number; radius: number }[] = [];
   private baking: Promise<void> | null = null;
 
+  /** called when the real texture replaces the placeholder: the bind groups holding it are to be made again */
+  onTexture: (() => void) | null = null;
+
   constructor(private device: GPUDevice) {
-    this.texture = device.createTexture({
-      label: "tree impostors",
-      size: [IMPOSTOR_SIZE, IMPOSTOR_SIZE, IMPOSTOR_ARRAY_LAYERS],
+    // (a texel per layer until the first bake — PLAN-REGLAGES-MACHINES M2, 9 Dec 2026: the full array, 37 MiB, was made at the
+    // start even with the scenery off, never drawn; on the iPad the page's memory is what jetsam judges)
+    this.texture = this.make(1, 1);
+  }
+
+  private make(size: number, mips: number) {
+    return this.device.createTexture({
+      label: size > 1 ? "tree impostors" : "tree impostors (placeholder)",
+      size: [size, size, IMPOSTOR_ARRAY_LAYERS],
       format: "rgba8unorm",
-      mipLevelCount: IMPOSTOR_TEX_MIPS,
+      mipLevelCount: mips,
       usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.COPY_SRC,
     });
   }
@@ -321,6 +330,13 @@ export class TreeImpostors {
     const d = this.device;
     const t0 = performance.now();
     const big = IMPOSTOR_SIZE * 2;
+    // (the real array now; the placeholder dropped once the bind groups hold the new one)
+    if (this.texture.width === 1) {
+      const old = this.texture;
+      this.texture = this.make(IMPOSTOR_SIZE, IMPOSTOR_TEX_MIPS);
+      this.onTexture?.();
+      void d.queue.onSubmittedWorkDone().then(() => old.destroy());
+    }
     const tex = this.texture;
     const rtUsage = GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING;
     const rtA = d.createTexture({ label: "tree impostor bake A", size: [big, big], format: "rgba8unorm", usage: rtUsage });

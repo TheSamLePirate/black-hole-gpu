@@ -139,7 +139,32 @@ export class SkyTextureBuilder {
     this.down = device.createComputePipeline({ layout: "auto", compute: { module, entryPoint: "down" } });
   }
 
-  build(bitmap: ImageBitmap, encoding: "log16" | "srgb", maxSize: number): GPUTexture {
+  /** The map decoded to linear radiance with its mips. `drop` (the lightening lightSky — PLAN-REGLAGES-MACHINES M2): its finest
+   *  levels left out — built whole, then levels `drop`… copied into a smaller texture: the log16 map is averaged in linear radiance
+   *  as before, never filtered encoded; the whole one lives only until the copy is done. */
+  build(bitmap: ImageBitmap, encoding: "log16" | "srgb", maxSize: number, drop = 0): GPUTexture {
+    const full = this.buildWhole(bitmap, encoding, maxSize, drop > 0);
+    if (!(drop > 0) || full.mipLevelCount <= drop) return full;
+    const d = this.device;
+    const out = d.createTexture({
+      size: [Math.max(1, full.width >> drop), Math.max(1, full.height >> drop)],
+      format: full.format,
+      mipLevelCount: full.mipLevelCount - drop,
+      usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
+      label: "sky (lightened)",
+    });
+    const enc = d.createCommandEncoder();
+    for (let l = 0; l < out.mipLevelCount; l++)
+      enc.copyTextureToTexture({ texture: full, mipLevel: l + drop }, { texture: out, mipLevel: l }, [
+        Math.max(1, out.width >> l),
+        Math.max(1, out.height >> l),
+      ]);
+    d.queue.submit([enc.finish()]);
+    d.queue.onSubmittedWorkDone().then(() => full.destroy());
+    return out;
+  }
+
+  private buildWhole(bitmap: ImageBitmap, encoding: "log16" | "srgb", maxSize: number, copied: boolean): GPUTexture {
     const d = this.device;
     const w = Math.min(bitmap.width, maxSize);
     const h = Math.min(bitmap.height, maxSize);
@@ -154,7 +179,7 @@ export class SkyTextureBuilder {
       size: [w, h],
       format: "rgba16float",
       mipLevelCount: levels,
-      usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.STORAGE_BINDING,
+      usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.STORAGE_BINDING | (copied ? GPUTextureUsage.COPY_SRC : 0),
     });
     const modeBuf = d.createBuffer({ size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
     d.queue.writeBuffer(modeBuf, 0, new Uint32Array([encoding === "log16" ? 0 : 1, 0, 0, 0]));

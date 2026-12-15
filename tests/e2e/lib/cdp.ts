@@ -26,6 +26,9 @@ export interface Cdp {
    *  attached target's it came from (a dedicated worker's — Target.setAutoAttach, flatten), none for the page's own */
   on(method: string, fn: (params: Record<string, unknown>, sessionId?: string) => void): () => void;
   close(): void;
+  /** a loss that ends the test, whatever waits on the page (the iPad's GPU process killed — lib/ipad-cdp.ts): its cause, or null;
+   *  the waits that retry a failed call (App.waitFor) stop on it */
+  fatal?(): string | null;
   /**
    * The network cut — or given back — for the page **and its Service Worker**. `Network.emulateNetworkConditions` on the
    * page's session alone leaves the worker online (another DevTools target: measured 10 Nov 2026, a tile never loaded came
@@ -82,6 +85,8 @@ for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"] as const)
   });
 
 export async function launch(o: { width?: number; height?: number; dpr?: number; args?: string[]; profile?: string } = {}): Promise<Cdp> {
+  // (E2E_DEVICE=ipad: the page a tab of the real iPad's Safari, driven over Web Inspector's DevTools bridge — lib/ipad-cdp.ts)
+  if (process.env.E2E_DEVICE === "ipad") return (await import("./ipad-cdp")).launchIpad();
   const W = o.width ?? 1440,
     H = o.height ?? 900;
   // (one Chrome at a time on this machine: scripts/lib/chrome-lock.ts — waits its turn here)

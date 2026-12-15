@@ -3,6 +3,7 @@
 // level, off the frame loop. Built on its own (server.ts, scripts/build-pages.ts) as ktx-worker.js.
 // @ts-expect-error (an Emscripten module, CommonJS, untyped)
 import BASIS from "../../vendor/basis/basis_transcoder.js";
+import { fetchStalled } from "./fetch-stalled";
 import { installNetActivity } from "./net-activity";
 
 // (its downloads counted in the page's network indicator — net-activity.ts)
@@ -44,11 +45,7 @@ async function handle(q: KtxRequest) {
     const [name, num] = FORMAT[q.target];
     const format = m.transcoder_texture_format?.[name]?.value ?? num;
     let data = q.bytes;
-    if (!data) {
-      const response = await fetch(q.url, { signal: AbortSignal.timeout(30_000) });
-      if (!response.ok) throw new Error(`KTX2 HTTP ${response.status}: ${q.url}`);
-      data = new Uint8Array(await response.arrayBuffer());
-    }
+    if (!data) data = await fetchStalled(q.url, 30_000);
     const f = new m.KTX2File(data);
     try {
       if (!f.isValid() || !f.startTranscoding()) throw new Error(`not a valid KTX2 file: ${q.url}`);

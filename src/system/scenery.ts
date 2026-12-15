@@ -9,6 +9,7 @@ import { cartToGeodetic, geodeticToCart, WGS84_A, WGS84_F } from "./ellipsoid";
 import { EARTH_RUNWAYS, runwayLevelMovesSince, runwayLevelsRev } from "../game/sites";
 import { GRADE_REACH, type GradeRunway, RUNWAY_GRADE } from "../game/runway-grade";
 import { geoidN } from "./geoid-grid";
+import { tilesWithin } from "./ign-canopy";
 import { PIECE_M, TRAFFIC_REACH_M, trafficRunwayMask } from "./traffic";
 import {
   D,
@@ -49,6 +50,19 @@ export function sceneryShader(code: string, supported: boolean) {
 const CENTRE_HOLD_M = 1500;
 /** (review A3) a scene made again for the street cells it lacked at most this often [ms] */
 const STREET_REBUILD_MS = 20_000;
+/** (lightSceneryOnce, PLAN-REGLAGES-MACHINES M2, Sam's decision of 9 Dec 2026: small machines only) the street cells a full scene
+ *  waits for about its centre: within its roads' reach (scenery-worker.ts CELL_ROAD_REACH_M, a square of ±2.5 km — its corners at
+ *  3.54 km) and a margin, as a film's first scene (readiness.ts NEAR_FIRST_M) [m]; and how long it waits for them at most [ms] */
+export const STREETS_FIRST_M = 3700;
+export const STREETS_FIRST_CAP_MS = 120_000;
+/** How many of the street cells about a full scene's centre [° WGS84] are still to come from the streets' pool (lightSceneryOnce):
+ *  `coming` — wanted, not handed, not failed (CellPool.coming). A cell the pool does not want never comes: not waited for (on the
+ *  iPad over KLAX, 9 Dec 2026, 15 such cells held the scene to the 120 s cap). */
+export function streetsFirstMissing(lat: number, lon: number, coming: (x: number, y: number) => boolean): number {
+  let n = 0;
+  for (const { x, y } of tilesWithin(15, lat, lon, STREETS_FIRST_M)) if (coming(x, y)) n++;
+  return n;
+}
 /** the quick first scene's box, a share of the reach's (~2 km round its centre at the very far reach), asked while no drawn
  *  scene covers the camera — the camera outside the square, or none drawn: a first arrival, a jump —:
  *  the near buildings, roads and trees in a fraction of the full scene's time, the full one right after; not when a flight
@@ -238,6 +252,7 @@ export class EarthScenery {
     this.worker?.terminate();
     this.worker = null;
     this.busy = false;
+    this.releaseBuild();
     this.requested = "";
     this.requestedCentre = null;
     // (a new place: its scene asked at once, not after the throttle)
@@ -377,6 +392,24 @@ export class EarthScenery {
       performance.now() - this.attempted < 3000
     )
       return;
+    // (lightSceneryOnce: a full scene asked once its street cells are in — made without them, it was made whole again when they came,
+    // the old one still held: on the iPad over KLAX, that second build closed Safari's GPU process, two runs of two, 9 Dec 2026; the
+    // quick scene drawn meanwhile; 120 s at most, then made as it stands. A film's focus prepares its own cells. The 120 s counted from
+    // the hold's start, not from each centre: in flight the centre moves every few seconds — counted per centre, the iPad's approach
+    // to KLAX, 9 Dec 2026, held the full scene the whole way, the quick one drawn 5 min.)
+    if (this.streetsFirst && !quick && !F && this.cellRoads) {
+      const now = performance.now();
+      if (!this.holding) {
+        this.holding = true;
+        this.holdSince = now;
+      }
+      // (the streets' pool not yet made, or not yet asked for any cell: waited for — it asks within seconds of the quick scene)
+      const coming = this.streetComing;
+      this.streetsFirstWaiting = now - this.holdSince < STREETS_FIRST_CAP_MS ? (coming ? streetsFirstMissing(c.lat, c.lon, coming) : 1) : 0;
+      if (this.streetsFirstWaiting > 0) return;
+    } else this.streetsFirstWaiting = 0;
+    // (a scene asked now: the next hold counts afresh)
+    this.holding = false;
     if (key !== this.requested) this.failures = 0;
     this.requested = key;
     this.requestedCentre = c;
@@ -395,9 +428,18 @@ export class EarthScenery {
         }
         this.progress = null;
         this.busy = false;
+        this.releaseBuild();
         // (drawn, or failed and waiting to be tried again: no longer waited for — the worker kept for the next scene, its
         // network's answers with it: T8m)
         this.wanted = false;
+        // (lightSceneryWorker: the worker ended once its scene is handed — its heap given back at once: a full scene's build left
+        //  ~250 MiB more in Safari's page on the iPad, 10 Dec 2026, the GPU process killed at the approach's start —; made again for
+        //  the next scene, its network's answers read again from the browser's cache)
+        if (this.endWorker) {
+          this.worker?.terminate();
+          this.worker = null;
+          this.workersEnded++;
+        }
         const r = e.data;
         if (r.workerMs) this.lastMs[this.requested.endsWith(":q") ? "quick" : "full"] = r.workerMs;
         if (r.error || !r.buffer || r.buffer.byteLength > this.budget()) {
@@ -488,11 +530,12 @@ export class EarthScenery {
         this.retryAt = performance.now() + this.backoff();
         this.reason = "degraded";
         this.busy = false;
+        this.releaseBuild();
         this.worker?.terminate();
         this.worker = null;
         this.onContent?.();
       };
-      this.worker.postMessage({
+      const msg = {
         id,
         lat: c.lat,
         lon: c.lon,
@@ -507,6 +550,7 @@ export class EarthScenery {
         lamps: this.lamps,
         corridor: this.corridor,
         ...(this.meshCells ? { meshCells: true } : {}),
+        ...(this.fetchCacheMiB > 0 ? { fetchCacheMiB: this.fetchCacheMiB } : {}),
         ...(buildingMasks().masks.length
           ? { masks: buildingMasks().masks.map((m) => m.ring.map((p) => [p[0], p[1]] as [number, number])) }
           : {}),
@@ -519,13 +563,15 @@ export class EarthScenery {
         swGate: swControls(),
         ...(notableMeshes && this.surveyedBridges ? { notableMeshes } : {}),
         runways: runwaysAround(c.lat, c.lon),
-      } satisfies SceneryRequest);
+      } satisfies SceneryRequest;
+      this.send(id, msg);
     } catch (e) {
       this.lastError = String(e);
       this.failures++;
       this.retryAt = performance.now() + this.backoff();
       this.reason = "degraded";
       this.busy = false;
+      this.releaseBuild();
     }
   }
   /** The forest's season at the sim's date (UTC ms): the kinds' table rewritten when it moves two days. */
@@ -602,6 +648,41 @@ export class EarthScenery {
    *  the scene made again */
   meshCells = false;
   private meshCellsApplied = false;
+  /** (PLAN-REGLAGES-MACHINES M2, lightSceneryStream) the scene worker's network cache bound [MiB] (0: its own) — taken at the next scene */
+  fetchCacheMiB = 0;
+  /** (PLAN-REGLAGES-MACHINES M2, lightSceneryBuild — renderer.ts, cell-workers.ts cellGate) the gate the scene's build takes its turn
+   *  at alone — no cell prepared meanwhile —; null: built at once, as before */
+  buildGate: { enter(rank: number, signal: AbortSignal, alone: boolean): Promise<void>; leave(alone: boolean): void } | null = null;
+  /** the build's turn: waited for, then held from the request's sending to its answer; given back when the build is given up */
+  private buildTurn: { gate: NonNullable<EarthScenery["buildGate"]>; held: boolean; done: boolean; abort: AbortController } | null = null;
+  private send(id: number, msg: SceneryRequest) {
+    const gate = this.buildGate;
+    if (!gate) return this.worker!.postMessage(msg);
+    const turn = { gate, held: false, done: false, abort: new AbortController() };
+    this.buildTurn = turn;
+    gate.enter(-1, turn.abort.signal, true).then(
+      () => {
+        // (given up, or another asked, while it waited: the turn given back at once)
+        if (turn.done || this.buildTurn !== turn || this.disposed || id !== this.id || !this.worker) {
+          turn.done = true;
+          if (this.buildTurn === turn) this.buildTurn = null;
+          return gate.leave(true);
+        }
+        turn.held = true;
+        this.worker.postMessage(msg);
+      },
+      () => {},
+    );
+  }
+  /** the build's turn given back (its answer in, given up, the worker ended); a turn still waited for, its wait ended */
+  private releaseBuild() {
+    const turn = this.buildTurn;
+    if (!turn || turn.done) return;
+    turn.done = true;
+    this.buildTurn = null;
+    if (turn.held) turn.gate.leave(true);
+    else turn.abort.abort();
+  }
   /** PLAN-J8 J8-8b lot (2): the forest assembled from its prepared cells where they are (renderer.forestCellsOn); changed, the scene made
    *  again */
   forestPrepared = false;
@@ -633,6 +714,20 @@ export class EarthScenery {
   private streetRebuiltAt = -Infinity;
   /** whether the streets' pool has handed a cell already (renderer: CellPool.has) */
   streetHas: ((x: number, y: number) => boolean) | null = null;
+  /** (lightSceneryOnce — renderer.ts from settings) a full scene asked only once the street cells about its centre are in */
+  streetsFirst = false;
+  /** (lightSceneryWorker — renderer.ts from settings) the scene's worker ended once each scene is handed, made again for the next */
+  endWorker = false;
+  /** the workers ended so (lightSceneryWorker) */
+  workersEnded = 0;
+  /** (lightSceneryOnce) whether a street cell is still to come from the streets' pool (renderer: CellPool.coming, every cell while
+   *  the pool has been asked for none); null: the pool not made yet */
+  streetComing: ((x: number, y: number) => boolean) | null = null;
+  /** (lightSceneryOnce) the street cells the next full scene waits for (0: none, or not held) */
+  streetsFirstWaiting = 0;
+  /** (lightSceneryOnce) a full scene held for its street cells, since `holdSince` [ms] — until a scene is asked */
+  private holding = false;
+  private holdSince = 0;
   /** (PLAN-RENDU-VIDEO-AAA RV8) the clock the streets' rebuilds keep their rhythm by [ms]: the wall's (performance.now) as the game
    *  plays; a film's (frameclock.ts frameNow — one step a frame) while one is captured — renderer.ts sets it. On the wall, a film's
    *  frame of 20–30 s made each frame a street revision, so a new full scene (~30 s with Luxembourg-ville's forests), its frames held
@@ -673,6 +768,8 @@ export class EarthScenery {
   private giveUpBuild() {
     this.worker?.postMessage({ cancel: this.id });
     this.busy = false;
+    // (its turn given back now: the worker drops the scene at its next step, a short while — not waited for)
+    this.releaseBuild();
     this.requested = "";
     this.id++;
     this.attempted = -Infinity;
@@ -777,6 +874,8 @@ export class EarthScenery {
     const P = this.progress;
     if (this.busy)
       return `building a ${kind(this.requested)} scene (${P?.step ?? "?"}${P?.of ? ` ${P.done ?? 0}/${P.of}` : ""}, ${((performance.now() - this.attempted) / 1000).toFixed(1)} s)`;
+    if (this.wanted && this.streetsFirstWaiting > 0)
+      return `the full scene waits for ${this.streetsFirstWaiting} street cell(s) (lightSceneryOnce, ${((performance.now() - this.holdSince) / 1000).toFixed(0)} s)`;
     if (this.wanted)
       return `a new scene wanted (${this.applied ? `${kind(this.applied)} drawn` : "none drawn"}, next ${this.fastFlight() ? "quick" : "full"}, ${this.lastError ? `error: ${this.lastError}` : `last asked ${((performance.now() - this.attempted) / 1000).toFixed(1)} s ago`})`;
     return this.pending ? "just drawn" : "";
@@ -887,6 +986,10 @@ export class EarthScenery {
       /** (review A3) the street cells the drawn scene wanted and lacked, still awaited; the scene's street revision (bumped as they come) */
       streetMissing: this.streetMissing.size,
       streetRevision: this.streetRevision,
+      /** (lightSceneryOnce) the street cells the next full scene waits for */
+      streetsFirstWaiting: this.streetsFirstWaiting,
+      /** (lightSceneryWorker) the scene's workers ended once their scene was handed */
+      workersEnded: this.workersEnded,
       /** (PLAN-J8 J8-RP RP9) the catenary masts */
       catenaryMasts: d?.catenaryMasts ?? 0,
       keptReachM: d?.keptReachM ?? 0,
@@ -977,6 +1080,7 @@ export class EarthScenery {
     this.disposed = true;
     this.worker?.terminate();
     this.worker = null;
+    this.releaseBuild();
     this.id++;
     this.buffer.destroy();
     this.data = null;

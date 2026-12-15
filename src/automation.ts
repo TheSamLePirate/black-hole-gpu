@@ -45,7 +45,7 @@ import type { GameTools } from "./game/tools";
 import { BENCH_SCENES, estimateSeconds, type KerrBench } from "./bench/runner";
 import { BENCH_ITEMS } from "./bench/suites";
 import type { BenchMode, SuiteId } from "./bench/report";
-import { vram } from "./bench/vram";
+import { gpuOps, vram, vramCensus } from "./bench/vram";
 import type { Mission } from "./mission";
 import type { CockpitScreens } from "./ui/cockpitscreens";
 import type { SoundDirector } from "./audio/director";
@@ -100,7 +100,7 @@ import type { GameMode, ModeState } from "./game/modes";
 import { DeckPicker } from "./a320/deckpick";
 import { fieldByCode } from "./world/runways";
 import { approachesForAsync } from "./world/approaches";
-import { cellPool, forestPool, meshPool, readBuildingCells, streetPool } from "./system/cell-workers";
+import { cellGate, cellPool, forestPool, meshPool, readBuildingCells, streetPool } from "./system/cell-workers";
 import { readForestHeader } from "./system/forest-cells";
 import type { CellWant } from "./system/cell-pool";
 import { tilesWithin } from "./system/ign-canopy";
@@ -591,6 +591,10 @@ export function installBh(c: BhContext) {
         items: BENCH_ITEMS.map((i) => `${i.suite}/${i.id} (${i.depth})`),
         estimate: (mode: BenchMode, suites: SuiteId[]) => estimateSeconds(mode, suites),
         vram,
+        /** the live GPU allocations by label, largest first (`#vram` in the address, or the bench page) */
+        vramCensus,
+        /** the last 4 000 WebGPU calls (allocations, destructions, uploads, pipelines, submissions), each big unlabelled one named by its caller — `#vram` */
+        gpuOps,
       },
       settings,
       renderer,
@@ -984,6 +988,8 @@ export function installBh(c: BhContext) {
             stats: () => P().stats(),
             got: () => [...got].map(([key, v]) => ({ key, ...v })),
             clear: () => got.clear(),
+            /** (PLAN-REGLAGES-MACHINES M2, lightSceneryStream) the game's cell pools' shared bound: { limit, used, waiting, entered, waited } */
+            gate: () => cellGate.stats(),
           };
         })(),
         /** PLAN-J8 J8-A — « all loaded before the flight » (Sam, 16 Nov 2026): whether the place is ready to be flown with nothing more to

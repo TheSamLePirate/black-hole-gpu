@@ -122,6 +122,20 @@ export class CellPool {
     return this.done.has(cellKey(x, y));
   }
 
+  /** (lightSceneryOnce) whether a cell is still to come: wanted by the pool's last `want`, not handed, not failed and waiting to be
+   *  tried again — a cell outside the wanted list never comes (the far streets' reach), one failed comes later if at all */
+  coming(x: number, y: number) {
+    const k = cellKey(x, y);
+    if (!this.wanted.has(k) || this.done.has(k)) return false;
+    const f = this.failedAt.get(k);
+    return !(f && this.now() < f.until);
+  }
+
+  /** whether the pool has been asked for any cell yet */
+  get asked() {
+    return this.wanted.size > 0;
+  }
+
   /** a cell to prepare again when next wanted (its source's newer generation, its bytes evicted) */
   forget(x: number, y: number) {
     this.done.delete(cellKey(x, y));

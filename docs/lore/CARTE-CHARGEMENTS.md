@@ -195,7 +195,7 @@ des fichiers ; **les colonnes « déclencheur » et « classe » sont des hypoth
 | D26 | Terminal du Linux embarqué (xterm, catalogue de scripts, commandes de l'hôte) | `ui/obc-console.ts:970` (trois `import()`), `obc/scripts-catalog.ts`, `obc/host-commands.ts` | ouverture de la console | V |
 | D27 | Workers de calcul : spécialisation des shaders, mirages et réfraction, planificateur de vol, travaux CPU | `renderer.ts:7630`, `renderer.ts:5572`, `system/plan-client.ts`, `system/cpu-client.ts` | à la demande | I |
 | D28 | Surface régionale (Sentinel-2, WorldCover) | `system/earth-surface.ts`, `system/earth-surface-worker.ts` | arrivée dans la zone (K14) | V |
-| D29 | Fichiers de hauteurs, transcodage KTX2, arbres | `system/heights-file.ts`, `system/ktx-worker.ts`, `vegetation/tree-asset-worker.ts` | avec D4, D13, D15 | comme eux |
+| D29 | Fichiers de hauteurs, transcodage KTX2 (téléchargement jugé à son avancée, `system/fetch-stalled.ts`), arbres | `system/heights-file.ts`, `system/ktx-worker.ts`, `system/fetch-stalled.ts`, `vegetation/tree-asset-worker.ts` | avec D4, D13, D15 | comme eux |
 | D30 | Intro (peinture en worker), noms des aéroports du titre, mise en cache hors ligne | `intro/intro.ts`, `ui/title/plane.ts`, `pwa.ts` | démarrage, titre | I |
 | D31 | Outils : captures et vidéos de l'automatisation | `automation.ts` | tests et captures seulement | hors parcours joueur |
 
@@ -336,47 +336,47 @@ Reste, et ne se saura que par l'observation (VC5–VC7) ou une lecture ciblée :
 
 <!-- load-inventory:begin (bun scripts/load-inventory.ts --write) -->
 
-_Généré le 2026-12-15T01:38:10Z sur `a4a718dce` (arbre de travail) par `bun scripts/load-inventory.ts --write`. Ne pas éditer à la main._
+_Généré le 2026-12-15T16:52:27Z sur `7528f0dee` (arbre de travail) par `bun scripts/load-inventory.ts --write`. Ne pas éditer à la main._
 
-**407 sites** dans 110 fichiers : 158 créations de pipeline (72 synchrones, dont 35 hors d'un constructeur ; 86 asynchrones), 58 modules de shader, 23 écritures de la clé des noyaux, 5 anticipations, 29 étapes de chargement, 1 voile(s), 16 workers, 107 téléchargements, 10 `import()` réels.
+**408 sites** dans 110 fichiers : 158 créations de pipeline (72 synchrones, dont 35 hors d'un constructeur ; 86 asynchrones), 58 modules de shader, 23 écritures de la clé des noyaux, 5 anticipations, 29 étapes de chargement, 1 voile(s), 16 workers, 108 téléchargements, 10 `import()` réels.
 
 #### B.1 Clé des noyaux (23)
 
 | site | dans | quoi |
 |---|---|---|
-| `src/renderer.ts:3806` | `Renderer.writeParams` | featureKey = this.featuresOf(s) \| ((this.costViewMode & 15) << 16) \| … |
-| `src/renderer.ts:3996` | `Renderer.writeParams` | featureKey \|= 512 |
-| `src/renderer.ts:4058` | `Renderer.writeParams` | featureKey \|= 128 |
-| `src/renderer.ts:4063` | `Renderer.writeParams` | featureKey \|= (nb ? nearKindOf(nb) : 4) << NEAR_KIND_SHIFT |
-| `src/renderer.ts:4495` | `Renderer.writeParams` | featureKey \|= 256 |
-| `src/renderer.ts:4533` | `Renderer.writeParams` | featureKey \|= 2048 |
-| `src/renderer.ts:4873` | `Renderer.writeParams` | featureKey \|= 16384 |
-| `src/renderer.ts:4961` | `Renderer.writeParams` | featureKey \|= FEATURE_TERRAIN_CACHE |
-| `src/renderer.ts:4962` | `Renderer.writeParams` | featureKey \|= FEATURE_TERRAIN_RASTER |
-| `src/renderer.ts:4964` | `Renderer.writeParams` | featureKey \|= FEATURE_RASTER_PRIMARY |
-| `src/renderer.ts:4978` | `Renderer.writeParams` | featureKey \|= 1024 |
-| `src/renderer.ts:4991` | `Renderer.writeParams` | featureKey \|= 4096 |
-| `src/renderer.ts:4994` | `Renderer.writeParams` | featureKey \|= 8192 |
-| `src/renderer.ts:5852` | `Renderer.weatherParams` | featureKey \|= 1024 |
-| `src/renderer.ts:6657` | `Renderer.featuresOf` | featuresOf: BANDS[s.band] ? 1 |
-| `src/renderer.ts:6658` | `Renderer.featuresOf` | featuresOf: s.polarization && !s.wormhole ? 2 |
-| `src/renderer.ts:6659` | `Renderer.featuresOf` | featuresOf: s.jet ? 4 |
-| `src/renderer.ts:6660` | `Renderer.featuresOf` | featuresOf: s.hotSpot ? 8 |
-| `src/renderer.ts:6661` | `Renderer.featuresOf` | featuresOf: s.hotFlow ? 16 |
-| `src/renderer.ts:6662` | `Renderer.featuresOf` | featuresOf: s.wormhole ? 32 |
-| `src/renderer.ts:6663` | `Renderer.featuresOf` | featuresOf: s.diskThickness > 0 ? 64 |
-| `src/renderer.ts:8524` | `Renderer.costView` | costViewMode = v |
-| `src/renderer.ts:8578` | `Renderer.tune` | tuneKey = k |
+| `src/renderer.ts:3880` | `Renderer.writeParams` | featureKey = this.featuresOf(s) \| ((this.costViewMode & 15) << 16) \| … |
+| `src/renderer.ts:4077` | `Renderer.writeParams` | featureKey \|= 512 |
+| `src/renderer.ts:4139` | `Renderer.writeParams` | featureKey \|= 128 |
+| `src/renderer.ts:4144` | `Renderer.writeParams` | featureKey \|= (nb ? nearKindOf(nb) : 4) << NEAR_KIND_SHIFT |
+| `src/renderer.ts:4583` | `Renderer.writeParams` | featureKey \|= 256 |
+| `src/renderer.ts:4621` | `Renderer.writeParams` | featureKey \|= 2048 |
+| `src/renderer.ts:5006` | `Renderer.writeParams` | featureKey \|= 16384 |
+| `src/renderer.ts:5094` | `Renderer.writeParams` | featureKey \|= FEATURE_TERRAIN_CACHE |
+| `src/renderer.ts:5095` | `Renderer.writeParams` | featureKey \|= FEATURE_TERRAIN_RASTER |
+| `src/renderer.ts:5097` | `Renderer.writeParams` | featureKey \|= FEATURE_RASTER_PRIMARY |
+| `src/renderer.ts:5111` | `Renderer.writeParams` | featureKey \|= 1024 |
+| `src/renderer.ts:5126` | `Renderer.writeParams` | featureKey \|= 4096 |
+| `src/renderer.ts:5133` | `Renderer.writeParams` | featureKey \|= 8192 |
+| `src/renderer.ts:5991` | `Renderer.weatherParams` | featureKey \|= 1024 |
+| `src/renderer.ts:6796` | `Renderer.featuresOf` | featuresOf: BANDS[s.band] ? 1 |
+| `src/renderer.ts:6797` | `Renderer.featuresOf` | featuresOf: s.polarization && !s.wormhole ? 2 |
+| `src/renderer.ts:6798` | `Renderer.featuresOf` | featuresOf: s.jet ? 4 |
+| `src/renderer.ts:6799` | `Renderer.featuresOf` | featuresOf: s.hotSpot ? 8 |
+| `src/renderer.ts:6800` | `Renderer.featuresOf` | featuresOf: s.hotFlow ? 16 |
+| `src/renderer.ts:6801` | `Renderer.featuresOf` | featuresOf: s.wormhole ? 32 |
+| `src/renderer.ts:6802` | `Renderer.featuresOf` | featuresOf: s.diskThickness > 0 ? 64 |
+| `src/renderer.ts:8678` | `Renderer.costView` | costViewMode = v |
+| `src/renderer.ts:8732` | `Renderer.tune` | tuneKey = k |
 
 #### B.2 Anticipations (5)
 
 | site | dans | quoi |
 |---|---|---|
-| `src/main.ts:2598` | `travelTo` | prewarmNear() |
-| `src/main.ts:12383` | `loop` | renderer.departure = … |
-| `src/main.ts:13204` | `main` | prewarmEarthFlight() |
-| `src/main.ts:13209` | `main` | prewarmStop() |
-| `src/renderer.ts:4987` | `Renderer.writeParams` | this.aheadKey = … |
+| `src/main.ts:2601` | `travelTo` | prewarmNear() |
+| `src/main.ts:12400` | `loop` | renderer.departure = … |
+| `src/main.ts:13221` | `main` | prewarmEarthFlight() |
+| `src/main.ts:13226` | `main` | prewarmStop() |
+| `src/renderer.ts:5122` | `Renderer.writeParams` | this.aheadKey = … |
 
 #### B.3 Voile d'entrée (1)
 
@@ -394,29 +394,29 @@ _Généré le 2026-12-15T01:38:10Z sur `a4a718dce` (arbre de travail) par `bun s
 | `src/main.ts:664` | `main` | stage sky |
 | `src/main.ts:665` | `main` | stage stars |
 | `src/main.ts:669` | `main` | fetch (id) |
-| `src/main.ts:11131` | `compile` | stage scene-tracer |
-| `src/renderer.ts:634` | `skyAsset` | fetch (id) |
-| `src/renderer.ts:634` | `skyAsset` | fetch (id) |
-| `src/renderer.ts:2157` | `Renderer.loadSky` | track sky |
-| `src/renderer.ts:2164` | `Renderer.loadSky` | track stars |
-| `src/renderer.ts:2192` | `Renderer.requestPlanetMaps` | stage maps |
-| `src/renderer.ts:2193` | `Renderer.requestPlanetMaps` | track maps |
-| `src/renderer.ts:2197` | `Renderer.requestPlanetMaps` | fetch maps |
-| `src/renderer.ts:2214` | `Renderer.requestEarthMaps` | stage earth |
-| `src/renderer.ts:2217` | `Renderer.requestEarthMaps` | fetch earth |
-| `src/renderer.ts:2238` | `Renderer.requestEarthMaps` | track earth |
-| `src/renderer.ts:2615` | `Renderer.createGraphics` | stage gpu |
-| `src/renderer.ts:2616` | `Renderer.createGraphics` | stage shaders |
-| `src/renderer.ts:2791` | `Renderer.createGraphics` | stage pipelines |
-| `src/renderer.ts:6463` | `Renderer.dispatchEnv` | track ranger |
-| `src/renderer.ts:6467` | `Renderer.dispatchEnv` | fetch ranger |
-| `src/renderer.ts:9576` | `Renderer.encodePost` | track endurance |
-| `src/renderer.ts:9580` | `Renderer.encodePost` | fetch endurance |
-| `src/renderer.ts:10335` | `Renderer.encodeStation` | track iss |
-| `src/renderer.ts:10339` | `Renderer.encodeStation` | fetch iss |
-| `src/renderer.ts:10487` | `Renderer.encodeJwst` | track jwst |
-| `src/renderer.ts:10491` | `Renderer.encodeJwst` | fetch jwst |
-| `src/renderer.ts:14579` | `Renderer.noteSceneTracer` | stage scene-tracer |
+| `src/main.ts:11148` | `compile` | stage scene-tracer |
+| `src/renderer.ts:657` | `skyAsset` | fetch (id) |
+| `src/renderer.ts:657` | `skyAsset` | fetch (id) |
+| `src/renderer.ts:2192` | `Renderer.loadSky` | track sky |
+| `src/renderer.ts:2199` | `Renderer.loadSky` | track stars |
+| `src/renderer.ts:2265` | `Renderer.requestPlanetMaps` | stage maps |
+| `src/renderer.ts:2266` | `Renderer.requestPlanetMaps` | track maps |
+| `src/renderer.ts:2270` | `Renderer.requestPlanetMaps` | fetch maps |
+| `src/renderer.ts:2288` | `Renderer.requestEarthMaps` | stage earth |
+| `src/renderer.ts:2291` | `Renderer.requestEarthMaps` | fetch earth |
+| `src/renderer.ts:2312` | `Renderer.requestEarthMaps` | track earth |
+| `src/renderer.ts:2689` | `Renderer.createGraphics` | stage gpu |
+| `src/renderer.ts:2690` | `Renderer.createGraphics` | stage shaders |
+| `src/renderer.ts:2865` | `Renderer.createGraphics` | stage pipelines |
+| `src/renderer.ts:6602` | `Renderer.dispatchEnv` | track ranger |
+| `src/renderer.ts:6606` | `Renderer.dispatchEnv` | fetch ranger |
+| `src/renderer.ts:9732` | `Renderer.encodePost` | track endurance |
+| `src/renderer.ts:9736` | `Renderer.encodePost` | fetch endurance |
+| `src/renderer.ts:10527` | `Renderer.encodeStationOrPoint` | track iss |
+| `src/renderer.ts:10531` | `Renderer.encodeStationOrPoint` | fetch iss |
+| `src/renderer.ts:10733` | `Renderer.encodeJwst` | track jwst |
+| `src/renderer.ts:10737` | `Renderer.encodeJwst` | fetch jwst |
+| `src/renderer.ts:14966` | `Renderer.noteSceneTracer` | stage scene-tracer |
 
 #### B.5 Pipelines synchrones hors d'un constructeur (35)
 
@@ -433,18 +433,18 @@ _Généré le 2026-12-15T01:38:10Z sur `a4a718dce` (arbre de travail) par `bun s
 | `src/noise3d.ts:342` | `bakeNoise3d` | createRenderPipeline |
 | `src/noise3d.ts:367` | `bakeNoise3d` | weather formations |
 | `src/noise3d.ts:376` | `bakeNoise3d` | giant cloud formations |
-| `src/renderer.ts:8166` | `Renderer.encodeWaterTiles` | earth water: tiles |
-| `src/renderer.ts:9236` | `Renderer.carryHistory` | createComputePipeline |
+| `src/renderer.ts:8320` | `Renderer.encodeWaterTiles` | earth water: tiles |
+| `src/renderer.ts:9392` | `Renderer.carryHistory` | createComputePipeline |
 | `src/sea/fft-gpu.ts:131` | `SeaFft.pipe` | createComputePipeline |
-| `src/ship.ts:974` | `ShipRenderer.cp` | createComputePipeline |
-| `src/ship.ts:994` | `ShipRenderer.glassPipe` | createRenderPipeline |
-| `src/ship.ts:1069` | `ShipRenderer.plume` | createRenderPipeline |
+| `src/ship.ts:1039` | `ShipRenderer.cp` | createComputePipeline |
+| `src/ship.ts:1059` | `ShipRenderer.glassPipe` | createRenderPipeline |
+| `src/ship.ts:1134` | `ShipRenderer.plume` | createRenderPipeline |
 | `src/system/bc-encode.ts:186` | `pipeline` | createComputePipeline |
 | `src/system/day-clouds.ts:164` | `pipe` | createRenderPipeline |
-| `src/system/earth-maps.ts:254` | `Packer.pipe` | createRenderPipeline |
-| `src/system/earth-tiles.ts:1525` | `EarthTiles.bc7Study` | createComputePipeline |
+| `src/system/earth-maps.ts:300` | `Packer.pipe` | createRenderPipeline |
 | `src/system/earth-tiles.ts:1526` | `EarthTiles.bc7Study` | createComputePipeline |
-| `src/system/earth-tiles.ts:3777` | `EarthTiles.flushMips` | imagery mips |
+| `src/system/earth-tiles.ts:1527` | `EarthTiles.bc7Study` | createComputePipeline |
+| `src/system/earth-tiles.ts:3778` | `EarthTiles.flushMips` | imagery mips |
 | `src/system/giant-tile.ts:244` | `bakeGiantTile` | createComputePipeline |
 | `src/system/hd-maps.ts:300` | `pipe` | createRenderPipeline |
 | `src/system/horizon-maps.ts:628` | `HorizonMaps.pipelines` | horizon bake |
@@ -464,18 +464,18 @@ _Généré le 2026-12-15T01:38:10Z sur `a4a718dce` (arbre de travail) par `bun s
 |---|---|---|
 | `src/gis/model-work.ts:117` | `ask` | new URL(url, location.href) |
 | `src/intro/intro.ts:140` | `Intro.startPainter` | new URL("intro-worker.js", location.href) |
-| `src/renderer.ts:5572` | `Renderer.updateLift` | new URL("mirage-worker.js", location.href) |
-| `src/renderer.ts:5602` | `Renderer.updatePlanetRefraction` | new URL("mirage-worker.js", location.href) |
-| `src/renderer.ts:5662` | `Renderer.updateMirage` | new URL("mirage-worker.js", location.href) |
-| `src/renderer.ts:7630` | `Renderer.specialiseCode` | new URL("wgsl-specialise-worker.js", location.href) |
-| `src/system/cell-workers.ts:33` | `CellWorkers.constructor` | new URL(url, location.href) |
+| `src/renderer.ts:5711` | `Renderer.updateLift` | new URL("mirage-worker.js", location.href) |
+| `src/renderer.ts:5741` | `Renderer.updatePlanetRefraction` | new URL("mirage-worker.js", location.href) |
+| `src/renderer.ts:5801` | `Renderer.updateMirage` | new URL("mirage-worker.js", location.href) |
+| `src/renderer.ts:7769` | `Renderer.specialiseCode` | new URL("wgsl-specialise-worker.js", location.href) |
+| `src/system/cell-workers.ts:182` | `CellWorkers.spawn` | new URL(this.url, location.href) |
 | `src/system/cog.ts:624` | `getCogWorker` | new URL("lux-cog-worker.js", location.href) |
 | `src/system/cpu-client.ts:17` | `the` | new URL("cpu-worker.js", location.href) |
 | `src/system/earth-surface.ts:85` | `cover` | new URL("earth-surface-worker.js", location.href) |
-| `src/system/earth-tiles.ts:546` | `decodeWorker` | new URL("tile-decode-worker.js", location.href) |
+| `src/system/earth-tiles.ts:547` | `decodeWorker` | new URL("tile-decode-worker.js", location.href) |
 | `src/system/ktx2.ts:25` | `getWorker` | new URL("ktx-worker.js", location.href) |
 | `src/system/plan-client.ts:73` | `getWorker` | new URL("plan-worker.js", location.href) |
-| `src/system/scenery.ts:191` | `EarthScenery.constructor` | new URL("scenery-worker.js", location.href) |
+| `src/system/scenery.ts:205` | `EarthScenery.constructor` | new URL("scenery-worker.js", location.href) |
 | `src/system/terrain-raster.ts:1089` | `TerrainRaster.prepare` | new URL("terrain-mesh-worker.js", location.href) |
 | `src/vegetation/tree-asset-load.ts:52` | `inWorker` | new URL("tree-asset-worker.js", location.href) |
 
@@ -540,7 +540,7 @@ _Généré le 2026-12-15T01:38:10Z sur `a4a718dce` (arbre de travail) par `bun s
 | `src/obc/scripts-catalog.ts` |  |  |  |  |  |  |  | 1 |  |
 | `src/openmeteo.ts` |  |  |  |  |  |  |  | 1 |  |
 | `src/pwa.ts` |  |  |  |  |  |  |  | 1 |  |
-| `src/renderer.ts` | 13 | 8 | 23 | 1 | 22 |  | 4 | 4 |  |
+| `src/renderer.ts` | 13 | 8 | 23 | 1 | 22 |  | 4 | 5 |  |
 | `src/sea/fft-gpu.ts` | 1 | 1 |  |  |  |  |  |  |  |
 | `src/sea/marine.ts` |  |  |  |  |  |  |  | 1 |  |
 | `src/ship.ts` | 25 | 1 |  |  |  |  |  |  |  |
@@ -565,13 +565,13 @@ _Généré le 2026-12-15T01:38:10Z sur `a4a718dce` (arbre de travail) par `bun s
 | `src/system/earth-surface-worker.ts` |  |  |  |  |  |  |  | 1 |  |
 | `src/system/earth-surface.ts` |  |  |  |  |  |  | 1 |  |  |
 | `src/system/earth-tiles.ts` | 3 | 3 |  |  |  |  | 1 | 9 |  |
+| `src/system/fetch-stalled.ts` |  |  |  |  |  |  |  | 1 |  |
 | `src/system/giant-tile.ts` | 1 | 1 |  |  |  |  |  |  |  |
 | `src/system/gtao.ts` | 1 | 1 |  |  |  |  |  |  |  |
 | `src/system/hd-maps.ts` | 1 | 1 |  |  |  |  |  | 1 |  |
 | `src/system/heights-file.ts` |  |  |  |  |  |  |  | 1 |  |
 | `src/system/horizon-maps.ts` | 2 | 1 |  |  |  |  |  |  |  |
 | `src/system/iss.ts` |  |  |  |  |  |  |  | 1 |  |
-| `src/system/ktx-worker.ts` |  |  |  |  |  |  |  | 1 |  |
 | `src/system/ktx2.ts` |  |  |  |  |  |  | 1 |  |  |
 | `src/system/lux-manifest.ts` |  |  |  |  |  |  |  | 3 |  |
 | `src/system/moon-tiles.ts` |  |  |  |  |  |  |  | 3 |  |

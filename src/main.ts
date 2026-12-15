@@ -306,7 +306,7 @@ import { fmtDate, GameTools } from "./game/tools";
 import { rangerStatus, type RangerStatus } from "./game/status";
 import { GameToolsWindow, rangerView } from "./ui/gametools";
 import { applyTuning } from "./game/tuning";
-import { dynamicResolutionOn, earthDetailFor, LOW_RATE_FLOOR, LOW_RATE_REFUSED_KEY, lighterSettings } from "./quality-policy";
+import { dynamicResolutionOn, earthDetailFor, LOW_RATE_FLOOR, LOW_RATE_REFUSED_KEY, lighterSettings, lightOn } from "./quality-policy";
 import { cappedRatio, windowsIntegratedGpu } from "./tier";
 import { gpuTipText } from "./ui/gpu-tip";
 import { cpuProf } from "./perf";
@@ -6878,9 +6878,13 @@ async function main() {
     // (with the dynamic resolution — the Game quality turns it on, any quality may —, the image within
     // the hardware tier's pixel budget, then its scale; without it the ratio asked for: the still image
     // is the point)
-    const ratio = dynamicResolutionOn(settings)
-      ? cappedRatio(settings.pixelRatio, canvas.clientWidth, canvas.clientHeight, renderer.tier.capMpx)
-      : settings.pixelRatio;
+    // (the lightening lightPixelCap — auto: a modest machine, tier ≤ 1 —: the budget a ceiling always. 9 Dec 2026, the iPad's
+    // first resize, dynamic resolution not yet on, made its targets at the canvas's full 4.06 Mpx — 210 MiB of buffers, the page's
+    // peak — before the game's 0.9; its memory is what jetsam judges — PLAN-REGLAGES-MACHINES M2)
+    const ratio =
+      dynamicResolutionOn(settings) || lightOn(settings.lightPixelCap, renderer.tier)
+        ? cappedRatio(settings.pixelRatio, canvas.clientWidth, canvas.clientHeight, renderer.tier.capMpx)
+        : settings.pixelRatio;
     // (the canvas at the display's size; the image rendered at its scale of it — upscaled by the display
     // pass, not by the browser: R10. A film's: its own size × its ratio)
     const w = studioFrame ? Math.round(studioFrame.width * studioFrame.ratio) : Math.round(canvas.clientWidth * ratio);
@@ -10713,11 +10717,21 @@ async function main() {
     });
   });
   addEventListener("pagehide", (e) => {
+    const cached = (e as PageTransitionEvent).persisted;
     persistence.leaving();
+    // (said in the report the next page reads — PLAN-REGLAGES-MACHINES M2, 9 Dec 2026)
+    gpuDiagnostics.record("page-left", cached ? "kept in the back-forward cache: its GPU freed all the same" : "left");
     gpuDiagnostics.flush();
-    // (the GPU's memory — the Earth's maps are hundreds of MB — freed now, not when the old page is
-    // collected: reloads in a row would stack them)
-    if (!(e as PageTransitionEvent).persisted) renderer.release();
+    // (the GPU's memory — the Earth's maps are hundreds of MB — freed now, not when the old page is collected: reloads in a row
+    // would stack them. Also when the page goes into the back-forward cache (since 9 Dec 2026; before, kept there whole): on the
+    // iPad, the pages after the first in one tab were refused their allocations — « Unable to create texture » — and lost the
+    // GPU, the first one holding; a page taken back from the cache is reloaded, below). The browser's event only: a pagehide a
+    // test dispatches — the preferences' writing checked, a film rendering on (saves-storage, studio-rv5) — leaves the GPU be
+    if (e.isTrusted) renderer.release();
+  });
+  addEventListener("pageshow", (e) => {
+    // (back from the back-forward cache: its GPU freed when it left — the page loaded again, as at its address)
+    if ((e as PageTransitionEvent).persisted) location.reload();
   });
 
   // (the network's light in the top-left corner — Settings › Render › Show the network —: green while requests are in flight,

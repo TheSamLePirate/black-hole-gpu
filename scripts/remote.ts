@@ -233,8 +233,16 @@ async function sync(id?: string) {
       stdout: "pipe",
       stderr: "inherit",
     });
+    // (a transfer that hangs — 9 Dec 2026, twice: the launch stuck after « not pulled », nothing started on the mini, nothing said —:
+    // stopped after 2 min and tried again)
+    const stall = setTimeout(() => {
+      console.error("remote: rsync stalled 2 min — stopped");
+      rs.kill();
+    }, 120_000);
     stats = await new Response(rs.stdout).text();
-    if ((await rs.exited) === 0) break;
+    const code = await rs.exited;
+    clearTimeout(stall);
+    if (code === 0) break;
     if (attempt === 3) die(`rsync failed 3 times — is ${HOST} reachable? (ssh ${HOST} true)`);
     console.error(`remote: rsync cut short, again (${attempt + 1}/3)…`);
     await Bun.sleep(3000);
@@ -271,7 +279,24 @@ async function fetch(id: string) {
 }
 
 async function follow(id: string) {
-  const { code } = await runner(["follow", id]);
+  // (the link dropped — ssh's 255 — while the run goes on: followed again from the log's byte reached, 10 times at most — the iPad's
+  //  e2e, 10 Dec 2026, waiting minutes in silence for the device's memory, lost its follow twice, the run itself still going)
+  let from = 0,
+    code = 255;
+  for (let k = 0; k <= 10; k++) {
+    if (k) console.error(`remote: the link to ${HOST} dropped — ${id} followed again from byte ${from} (${k}/10)`);
+    const p = Bun.spawn(sh(`${RUNNER} 'follow' '${id}' '--from' '${from}'`), { stdin: "ignore", stdout: "pipe", stderr: "inherit" });
+    const reader = (p.stdout as ReadableStream<Uint8Array>).getReader();
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      from += value.byteLength;
+      process.stdout.write(value);
+    }
+    code = await p.exited;
+    if (code !== 255) break;
+    await Bun.sleep(3000);
+  }
   await fetch(id);
   console.error(`remote: ${id} ended, exit ${code}`);
   return code;

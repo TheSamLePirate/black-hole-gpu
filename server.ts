@@ -91,7 +91,18 @@ const server = Bun.serve({
   routes: {
     "/__app": index,
     "/__crew": crew,
-    "/": async (req: Request): Promise<Response> => withCoiHeaders(req, await fetch(self("/__app"))),
+    "/": async (req: Request): Promise<Response> => {
+      const res = withCoiHeaders(req, await fetch(self("/__app")));
+      // (the game's page never kept in a back-forward cache — PLAN-REGLAGES-MACHINES M2, 9 Dec 2026: on the iPad a page left kept
+      // ~1.7 GiB there, its WebGPU memory freed only with its process — the device's destroy, each resource's, did nothing —, and
+      // a second page of the game then pushed Safari's GPU process under jetsam; served no-store, the page left fell to 228 MiB in a
+      // minute, 105 MiB with its window closed (scripts/ipad.ts leftover). Nothing lost: a page taken back from that cache was
+      // reloaded anyway — main.ts pageshow. KERR_PAGE_BFCACHE=1: the cache allowed, as before)
+      if (process.env.KERR_PAGE_BFCACHE === "1") return res;
+      const headers = new Headers(res.headers);
+      headers.set("cache-control", "no-store");
+      return new Response(res.body, { status: res.status, headers });
+    },
     // (the lab's Earth data for a device without DevTools — the iPad —: on with KERR_LAB_EARTH=<folder> only, server/lab-earth.ts)
     "/lab/earth/on": () => labEarthStatus(),
     "/lab/earth": (req: Request) => labEarth(req),

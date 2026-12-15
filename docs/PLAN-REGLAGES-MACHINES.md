@@ -122,6 +122,183 @@ déclenche toujours la reprise ; invariant et témoins positif/négatif, règle 
 recensement des ressources GPU (octets vivants par créateur), les horodatages par passe (`timestamp-query` existe sur l'iPad),
 une soumission par passe pour isoler celle qui dure, et la bissection par les leviers existants (échelle, eau, décor, ombres).
 
+**Lot 2 — la cause (9 déc. 2026, 03:00–04:10 UTC, runs `ipad-*` sur kerr-mini, serveur du worktree)** :
+
+- **Ce n'est pas la durée des images** : à basse résolution la perte vient aussi ; l'avion figé sur Toulon à 60 images/s
+  (`ipad-frozen`, images de 45–50 ms puis de 16 ms) perd le GPU ~1,5 s après l'arrivée du décor. Ce n'est pas non plus le vol.
+- **Ce n'est ni un noyau ni une passe du décor** : chacun des leviers (`sceneryTraceOn`, `shadeKernel` off ou compilé seul,
+  `sceneryKernelOn`, `nearCellsOn`, `farBuildingsOn`, `sceneryRasterOn`, arbres proches, imposteurs, ombres) coupé seul : perte
+  2 fois sur 2. **Seul `earthScenery = "off"` la supprime** (2 sur 2, 130 s chacun) : il est le seul à ne pas construire la scène.
+- **Le journal des appels WebGPU** (`#vram`, `__bh.bench.gpuOps`, l'appelant de chaque gros appel anonyme) montre l'arrivée de
+  la scène en ~40 ms : `world forests and OSM scenery` 64 Mio, `far buildings records` 72 Mio, `near mesh cells` 85 + 43 Mio,
+  `scenery raster instances` 32 Mio, voitures, lampadaires, carte d'ombre des arbres 32 Mio — ~340 Mio d'un coup —, puis la
+  perte. Les allocations recensées montent alors à ~1,6–1,9 Gio (les 30 premières lignes : 1,25 Gio). Le journal Safari dit
+  `GPUProcessProxy::gpuProcessExited: reason=Crash`, sans rapport jetsam ni `.ips`.
+- **Témoin positif de la mémoire** (`ipad-ballast-toulon`) : Toulon **sans décor** (base 1 117 Mio recensés, tenait 130 s),
+  plus un lest de 256 Mio effacé par le GPU toutes les 8 s : **perte quand le total recensé passe ~1,9–2,1 Gio**. Dans l'espace,
+  le même lest était monté à 3,8 Gio avant que la session ne meure : la limite porte sur l'empreinte du processus GPU, dont le
+  recensement ne voit pas tout (pipelines compilés — les noyaux spécialisés de la Terre font 50–290 k caractères —, copies de
+  transit des `writeTexture`, surfaces du canevas).
+- **Mais la perte est aléatoire** (04:13–04:35 UTC) : le décor « balanced » perd aussi, à ~1,36 Gio recensés seulement, sous
+  le seuil du lest ; « tous les leviers du décor coupés ensemble » perd une fois (~3 s après l'arrivée de la scène, +16 Mio
+  seulement) et tient 150 s l'autre ; le décor complet, avion figé, perd une fois (`ipad-frozen`) et tient 150 s l'autre
+  (`ipad-destroys`). Les essais « un levier à la fois » (un ou deux passages chacun) ne prouvent donc rien levier par levier ;
+  seul « décor off » a tenu à chaque fois (2 sur 2). Les runs qui ont tenu ont suivi le signalement par Sam des fenêtres Safari
+  accumulées (une par session WebDriver, que iPadOS garde) : **la mémoire libre de tout l'iPad**, pas seulement celle du jeu, est
+  désormais la première hypothèse — une allocation Metal refusée sous pression, qui ferait planter le processus GPU (`Crash`,
+  sans jetsam). Rien de prouvé : il faut des séries (5 passages par configuration, les fenêtres fermées et comptées), et
+  `destroyBuffer`/`destroyTexture` sont au journal pour l'hypothèse concurrente (un tampon libéré pendant qu'une image le lit).
+- **Les séries (9 déc., 05:00–05:20 UTC, l'iPad redémarré, `ipad.ts diag --repeat`, pilote automatique engagé)** — plusieurs
+  chargements dans le même onglet :
+  - espace seul ×3 : tenu · perdu au démarrage (10 s) · tenu ;
+  - Toulon décor off ×5 : tenu · perdu au démarrage · perdu au démarrage (`createTexture`/`createBuffer` : « Unable to
+    create » — **des allocations refusées**) · tenu · perdu au démarrage ;
+  - Toulon décor complet ×5 : **le 1ᵉʳ tient 150 s** (en vol, pilote automatique, ~60 images/s) · les 4 suivants perdus 18–29 s
+    après le chargement, dès l'arrivée sur Toulon.
+  - **Le premier chargement d'un onglet propre tient, les suivants tombent** : la mémoire GPU d'une page n'est pas rendue tout
+    de suite quand l'onglet change de page, et la page suivante manque d'allocations. Deux conséquences : (1) une série dans
+    un même onglet n'est pas faite d'essais indépendants — il faut un onglet neuf (et donc une fenêtre que iPadOS garde, à
+    fermer) ou un délai mesuré entre deux essais ; (2) **la reprise du jeu par rechargement (`#resume=1`, lot 1) rencontre
+    le même mur** : c'est la « reperte » vue après chaque rechargement. Une reprise sur l'iPad devra d'abord libérer (ou
+    attendre la libération de) la mémoire, ou recharger avec un profil plus léger.
+- **Correctif essayé (9 déc., 05:25 UTC) : le GPU libéré au `pagehide` même quand la page entre dans le cache avant/arrière**
+  (avant : gardé entier ; une page ressortie du cache se recharge ; seul l'événement du navigateur libère). Safari y mettait
+  bien les pages (`page-left` : 6 fois sur 8 « kept in the back-forward cache »). **Mais la série refaite donne 5 pertes sur 5,
+  le premier essai compris** (perdu à 44 s, ~1,1 Gio recensés) : ce cache n'était pas la cause, ou pas la seule. Le correctif
+  reste (une page en cache ne doit pas garder des centaines de Mio de GPU), sans gain mesuré sur la perte. L'hypothèse « le
+  premier chargement tient » ne tient pas (2 sur 3 en tout). **La cause reste inconnue** : une perte aléatoire du processus GPU
+  autour de l'arrivée sur Toulon, ~1,0–1,4 Gio recensés, sans message. Il faut le journal du système de l'iPad au moment du
+  plantage (`idevicesyslog` en direct sur le mini, ou `log collect` avec sudo) pour lire ce que WebKit et Metal disent.
+- **LA CAUSE, lue dans le journal système de l'iPad (9 déc., 05:30 UTC, `idevicesyslog` sur kerr-mini — libimobiledevice
+  installé par décision de Sam —, extrait : [ipad-logs/2026-12-09-0530-gpu-process-jetsam.log](progress/reglages-machines/ipad-logs/2026-12-09-0530-gpu-process-jetsam.log))** :
+  ce n'est pas un plantage de WebKit, c'est **jetsam** — le noyau tue le processus GPU de Safari faute de mémoire libre :
+  `memorystatus: killing process 1279 [com.apple.WebKit.GPU] in high band FOREGROUND (100) - memorystatus_available_pages: 39905`,
+  puis `killing_highwater_process … 319971KB`, `exceeded mem limit: ActiveSoft 300 MB`. Deux fois de suite (05:30:54, 05:31:15,
+  320 et 322 Mo d'empreinte), la mémoire libre de l'iPad passée de ~91 000 pages à 05:30:09 à ~40 000–55 000 au moment de la
+  mise à mort. Safari la rapporte comme `reason=Crash` (d'où `destroyed` sans message) ; il n'y a pas de JetsamEvent : les
+  rapports écrits sont des `ExcUserFault_com.apple.WebKit.GPU-….ips`. **Le mécanisme** : le processus GPU de Safari a une
+  limite douce de 300 Mo ; il la dépasse dès la Terre basse ; quand la mémoire libre de tout l'iPad tombe sous le seuil
+  critique, il est la première victime. Ce qui fait tomber la mémoire libre : l'ensemble du jeu (processus GPU + contenu web
+  — tuiles, décor, tas JavaScript — + les autres fenêtres et apps). D'où l'aléa (l'état du reste de l'iPad), l'effet du
+  décor (un gros ajout d'un coup) et les pertes au démarrage (compilations et envois).
+  **Remède** : un budget mémoire du jeu sur l'iPad (classe `touch`), mesuré sur la mémoire libre du système pendant le vol
+  (`memorystatus_available_pages` dans le même journal) — témoin négatif : 5 vols sur 5 sans mise à mort.
+- **Conclusion provisoire (observée, pas encore prouvée par la correction)** : sur l'iPad, Safari tue son processus GPU quand
+  la mémoire disponible ne suffit plus en scène terrestre — ~2 Gio d'allocations WebGPU dans l'essai au lest ; le décor
+  (~0,3–0,8 Gio, arrivé d'un coup) fait passer le seuil. Remèdes à mesurer : un budget mémoire par classe de machine (tier `touch` 8 Go), le décor et ses tampons dimensionnés par ce
+  budget, les pics des cibles recréées (`rgba16float` 132 Mio, pic 342 Mio : les cibles du redimensionnement de la résolution
+  dynamique, recréées toutes les 3–5 s, vivent avec les anciennes), les orthophotos (101 Mio) et la texture `rgba8unorm-srgb` ×5
+  (107 Mio). Le témoin négatif attendu : le décor allumé sous ce budget, plus de perte en 150 s.
+- **La série A/B des allègements (9 déc., 10:56–11:33 UTC, Paris 11:56–12:33 ; commits `2537a7354` → `4bbc133af`, kerr-mini
+  `ipad-server`)** : Toulon, F-35 au pilote automatique et à l'auto-manette, décor complet, 150 s ; `auto` (les trois allègements
+  au tier 1 de l'iPad) contre `off`, en alternance, chaque essai dans sa session, sans nettoyage (Sam se servait de l'iPad).
+  **Allègements : 1 mise à mort sur 6 ; sans : 5 sur 6.** Avec : page 1 921–2 286 Mio au plus haut, processus GPU 261–472 Mio,
+  mémoire libre au plus bas 901–1 413 Mio (médiane ~1 270) ; sans : page 2 262–2 405 Mio, processus GPU 337–451 Mio, mémoire
+  libre au plus bas 889–902 Mio (le seuil de jetsam, ~59 000 pages, à chaque essai). **Mesuré, mais pas encore la cible de
+  5 sur 5.** Ce qui reste au-dessus : le processus GPU (au-dessus de sa limite douce de 300 Mo dans 5 essais allégés sur 6) ; les
+  mises à mort tombent vers 2 min–2 min 30, quand le jeu de noyaux du vol raster (features 1677722336, 1677730528) compile alors
+  qu'un premier jeu (67109600, dont `main (quality)`, compilé pendant que l'avion est gelé) est encore tenu — **hypothèse, non
+  mesurée** : une vue immobile compile le noyau tracé de raffinement ; sur l'iPad (règle « sur la Terre, le raster »), le prochain
+  allègement à essayer est de ne pas le compiler.
+  **Deux défauts trouvés au passage, corrigés :** (1) les cartes compressées des planètes — `Promise.all` détruisait leur tableau
+  au premier échec pendant que les autres couches y écrivaient encore (20 `writeTexture` dans une texture détruite par essai ;
+  `159d75c1b`, 0 sur 4 essais après) ; (2) la cause de cet échec : le worker KTX2 abandonnait un fichier après 30 s **en tout**,
+  et sur le tailnet une carte encore en route l'était à chaque essai — les planètes retombaient sur leurs JPEG non compressés ;
+  désormais 30 s **sans un octet** (`4bbc133af`, test aux deux témoins ; pas encore revu sur l'iPad).
+- **Cette série était biaisée par le banc (trouvé le 9 déc., 12:00 UTC)** : une fenêtre WebDriver fermée sur l'iPad garde sa
+  page — 1,3 à 1,8 Gio vivants des minutes durant, dans le cache de navigation quand `close()` passait par `about:blank` — et
+  les mises à mort suivaient cette page restante (7 sur 9 avec 1,4 Gio ou plus restés, 1 sur 9 sous 1 Gio). Le même jour,
+  `lightStillTrace` (`ddb0d8526`, pas de noyau `main (quality)` compilé quand l'avion est gelé, vérifié dans les journaux) n'a rien
+  changé sur une série encore biaisée (1 sur 4 allégé, 3 sur 4 sans) : **son gain mémoire n'est pas mesuré**.
+- **La série équitable (9 déc., 12:58–13:28 UTC ; `e2b50f4d4`)** : chaque essai précédé de `--kill-leftover` (les pages
+  Safari ≥ 1 Gio arrêtées, autorisé par Sam ; 1,3 à 1,6 Gio arrêtés avant 7 essais sur 8), 4 + 4 en alternance, même scène.
+  **8 essais sur 8 sans mise à mort, avec et sans allègements** — la cible « 5 sur 5 » atteinte sur un iPad propre, sans
+  allègement nécessaire sur cette scène. Les allègements gardent de la marge : processus GPU au plus haut 214–331 Mio (3 sur 4
+  sous sa limite douce de 300 Mo) contre 235–350 Mio (1 sur 4) ; page 1 966–2 483 Mio contre 2 237–2 436 Mio. **Conclusion** : le
+  jeu tient sur l'iPad seul ; ce qui le faisait tomber, c'était une seconde page du jeu dans Safari — chez un joueur, un
+  deuxième onglet du jeu ou une page gardée en cache aurait le même effet. Suite : mesurer ce qui reste de la page dans le cache
+  de navigation (le jeu y garde ~1,5 Gio après `pagehide`, le GPU libéré), et un parcours plus long que 150 s.
+- **Le vol long et la page laissée (9 déc., 14:17–15:05 UTC, `d3b207596`)** :
+  - **10 min de vol tenues** (Toulon, F-35 au pilote automatique, décor complet, allègements `auto`) : page ~2,48 Gio stable dès
+    4 min (pic 2 744), processus GPU 420 → 470 Mio en 5 min (~+10 Mio/min, pic 502, au-dessus de sa limite douce sans mise à mort :
+    1,06 Gio disponibles au plus bas selon jetsam), allocations du pilote GPU 2 693 Mio au plus haut, écran 34 images/s en moyenne
+    (5ᵉ centile 23), GPU occupé à 97 %, batterie 32,5 → 35,3 °C. **Mesuré.**
+  - **Ce que la page garde** (`ipad.ts leftover`) : en vol 2,1–2,3 Gio ; 90 s après une autre page du site (le jeu y note
+    `page-left`, gardée dans le cache de navigation, son device détruit) **1,7–1,8 Gio** ; 90 s après la fenêtre fermée
+    **1,55–1,59 Gio**. Le pilote GPU suit : 2 158 → 1 619 → 1 555 Mio. **Arrêter ce seul processus de page rend 983 Mio au pilote
+    GPU** (1 436 → 453 Mio) et ~1 Gio de mémoire disponible : ce gigaoctet est bien celui de la page, que WebKit ne rend qu'à la
+    mort de son processus.
+  - **Deux remèdes essayés, sans effet mesuré** : détruire à `pagehide` chaque texture et tampon encore vivant (284 détruits —
+    le pilote garde 1 664 Mio ; essai retiré, pas de code sans gain) ; sur une page vivante, `renderer.release()` et le canevas
+    déconfiguré rendent 140 Mio au pilote (1 841 → 1 698) et arrêtent le rendu (GPU 100 → 37 %), la page restant à ~1,5 Gio.
+  - **Conclusion provisoire** : sur l'iPad, la mémoire WebGPU d'une page n'est rendue qu'avec son processus ; une page du jeu
+    quittée (cache de navigation, onglet fermé) garde ~1,5 Gio tant que Safari la garde. Un joueur qui revient au jeu par un second
+    onglet ou par « précédent » cumule deux pages. Pistes, non essayées : rendre la page inéligible au cache de navigation
+    (`Cache-Control: no-store` du document — à vérifier sur WebKit), laisser le ramasse-miettes reprendre les objets (références du
+    renderer coupées à `pagehide`). Q à Sam : faut-il le traiter avant d'autres allègements ?
+  - **Remède trouvé : la page servie `Cache-Control: no-store`** (Sam, 9 déc. : « explore les pistes, seulement si ça fait
+    avancer » ; run `ipad-leftover-nostore`, 15:39 UTC, iPad nettoyé des pages ≥ 256 Mio) : à sa sortie le jeu note « left » (plus
+    gardée dans le cache de navigation) ; la page tombe de 2 078 Mio en vol à **228 Mio** 90 s après une autre page, **105 Mio**
+    fenêtre fermée ; le pilote GPU de 2 172 à 699 puis 661 Mio — contre 1,7–1,8 Gio et 1,55 Gio gardés sans. **Mesuré.** Fait le
+    défaut de `server.ts` (la page `/` ; `KERR_PAGE_BFCACHE=1` le retire) : rien de perdu, une page reprise du cache était déjà
+    rechargée (`main.ts` `pageshow`). **Limite** : un hébergement qui ne pose pas d'en-têtes (GitHub Pages) n'en bénéficie pas ; la
+    piste du ramasse-miettes n'a pas été essayée, `no-store` suffisant.
+- **Une ville dense : l'A320 gelé à 24 km de KLAX (9 déc., 15:57–16:43 UTC)** — sans les nouveaux allègements, le processus GPU de
+  Safari tué 3 fois sur 3 pendant le chargement de Los Angeles. Décision de Sam (« les 2 », pour le réglage des petites machines
+  seulement, le standard inchangé) : deux allègements réglables, auto au tier ≤ 1.
+  - **`lightSceneryStream`** (`297fc4483`) — étaler sans rien retirer : les quatre pools de cellules du jeu préparent 2 cellules à
+    la fois en tout (jusqu'à 7 sans), maillages proches d'abord, un tour tenu jusqu'à la fin réelle du travail, les workers inactifs
+    fermés après 15 s ; le cache réseau du worker de la scène à 32 Mio.
+  - **`lightScenery`** (`dfcd7b245`) — du contenu en moins au loin : bâtiments lointains jusqu'à 8 km (20) dans 32 Mio (72),
+    réverbères et voitures lointains jusqu'à 4 km (12).
+  - **Mesuré** (`ipad.ts diag --vram`, un essai chacun, runs `ipad-klax-stream-on`, `-both`, `-probe`) : avec l'un ou les deux,
+    l'iPad tient les 4 min ; pilote GPU au plus haut 2 789 Mio (stream seul) puis 2 551 (les deux) ; mémoire libre au plus bas
+    928 puis 1 006–1 024 Mio (903 à la mise à mort de référence). **Le bond de la page reste** (1,9 → 3,1–3,2 Gio), et le
+    processus GPU passe toujours de ~220 à ~385 Mo au même instant (au-dessus de sa limite douce de 300 Mo : il survit tant que
+    la mémoire libre reste au-dessus d'environ 900 Mio). Un essai par configuration : la survie n'est pas encore attribuable aux allègements.
+  - **Ce que le bond n'est pas** : ni la mémoire WebGPU (le pilote GPU ne bouge pas au bond ; une sonde de 256 Mio de tampons
+    montre qu'un tampon créé ne compte pas dans la page, écrit il compte une fois — +260 à 430 Mio, −190 détruit) ; ni les
+    cellules (le bond reste avec 2 préparations à la fois ; la sonde de `ipad.ts diag` — `window.__diagProbe`, nouvelle — montre
+    leurs pools au repos à cet instant). **Ce qu'il accompagne** : le passage de la scène rapide à la scène complète du décor
+    (arbres 612 → 3 971), puis +410 Mio passagers à la reconstruction suivante de la scène. Hypothèse, **non mesurée** (iOS ne
+    donne que le processus entier) : le tas du worker de la scène pendant qu'il construit la scène complète (Overture dans
+    1 800 m, OSM, couverture du sol, plans de toits). Prochaine étape : mesurer ce tas sur Chrome (le tas d'un worker par CDP) et
+    le borner pour les petites machines.
+- **Les données de la Terre et le réseau local (9 déc., 17:00–18:15 UTC).** Par Internet (127 ms, 25–110 ko/s), les cartes de la
+  Terre arrivaient à ~230 s et le relief après elles ; sur le réseau local du mini (décision de Sam : les deux appareils sur le même
+  réseau), page en 25 s, cartes à 67–77 s, relief complet à 90–107 s. La file du transcodeur KTX2 (`90b5a4d11`, `93d2e48d4`) met
+  les cartes des planètes après celles de la Terre. Mais le processus GPU de Safari est tué 3 fois sur 3, 10–25 s après la scène
+  rapide, quand la scène complète et les cellules proches et lointaines démarrent ensemble : −1,6 Gio de mémoire disponible en ~6 s,
+  processus GPU 345–364 Mio. Recensement WebGPU au kill (`--vram`, désormais séparé en « écrit par le GPU » et téléversé,
+  `e693b720a`) : 1 330 Mio dont 638 écrits par le GPU. Décision de Sam (les quatre, petites machines seulement, chacun son réglage) :
+  - **`lightSceneryBuild`** — la construction de la scène prend son tour seule à la porte des cellules : jamais en même temps qu'elles ;
+  - **`lightSky`** — la carte de la Voie lactée en 2048×1024 (−64 Mio) ;
+  - **`lightCraftMaps` étendu à l'A320** — ses deux tableaux bc7 sans leur niveau 4096 (−96 Mio) ;
+  - **`lightCraftShadow`** — les cartes d'ombre de l'appareil en 2048×1024 pour les deux (−24 Mio).
+  Gains écrits d'après les descripteurs ; **non mesurés sur l'iPad** à l'écriture de ces lignes.
+- **9 déc. 2026, 21:30 UTC — le flot des cellules.** Mesuré ensuite (carnet `machines.md` 19:10–21:04) : les quatre allègements
+  baissent le pic WebGPU de 184 Mio, mais l'iPad est encore tué ; le processus GPU de Safari prend ~140 Mio à la première arrivée du
+  décor et les garde (ni les buffers, ni les cibles, ni des pipelines recréés ne le font bouger : tout cela compte dans la page) ; sans
+  les couches des cellules, pas de kill en 330 s (2 runs), avec leur flot (15 cellules en 5 s) la mémoire disponible perd 500 Mio et
+  iOS le ferme. Décision de Sam : **`lightCellsFlow`** (petites machines, son réglage) — les cellules préparées une à une, 250 ms entre
+  deux (`cellGate` `setLimit(1)`, `setSpacing(250)`) ; rien de retiré, la ville lointaine arrive plus lentement. Non mesuré à l'écriture.
+  Mesuré ensuite (2 runs) : le flot passe, le kill se déplace au second build complet du décor quand ses cellules de rues arrivent
+  (`streetRevision`). Décision de Sam : **`lightSceneryOnce`** (petites machines, son réglage) — la scène complète attend les cellules
+  de rues à 3,7 km de son centre (120 s au plus), construite une seule fois ; la scène rapide reste affichée. Non mesuré à l'écriture.
+  Mesuré ensuite : 2 runs de 420 s sans kill en vue extérieure. L'e2e `a320-klax-landing` sur l'iPad (vue cockpit) perd encore le
+  processus GPU (3 essais : le domaine `Network` du pont, puis la capture de la page, puis le début du vol) — WebGPU 1 310 Mio au
+  moment « prêt ». Décisions de Sam (22:20 UTC) : chercher les ~140 Mio du processus GPU, **et** **`lightCockpitScreens`** (petites
+  machines, son réglage) — l'atlas des écrans de l'A320 en 2048² (−64 Mio), chaque écran réduit à 512². Non mesuré à l'écriture.
+  10 déc. 2026 (UTC ~23:50) : l'e2e suit la mémoire de Safari (`ipad: MEM`). Au 10ᵉ essai, le processus GPU est tué (jetsam) pendant
+  l'attente des données, **la page à 2,56–2,73 Gio** et le processus GPU à ~400 Mio : la page (WebGPU ~1,25 Gio + ~1,35 Gio hors
+  WebGPU : tas JS des workers, décodages…) est la vraie charge, le processus GPU la victime désignée (au-dessus de sa limite douce de
+  300 Mo). L'estimation « disponible » de `systemMemory` surestime de ~1,1 Gio ce que jetsam compte (2 051 contre 911 au kill).
+  Allègement suivant, dans la règle de Sam (petites machines, son réglage) : **`lightEarthMaps`** — lumières de nuit 1024², relief à
+  demi-largeur (≈ −80 Mio). Mesuré au 11ᵉ essai : la page ~90 Mio plus basse au même moment, toujours tuée à t ≈ 190 s. Au 12ᵉ
+  (départ 4,7 Gio), l'attente passe ; la scène complète fait monter la page de 2,50 à 2,75 Gio (pic 2,86, WebGPU stable à 1 166 Mio) :
+  tué au début de l'approche. Allègement suivant : **`lightSceneryWorker`** — le worker de la scène arrêté dès sa scène rendue (son
+  tas rendu), refait pour la suivante. Non mesuré à l'écriture.
+
 ## 0 quater. Le banc de l'iPad : l'arbre local et le cache du lab (9 décembre 2026, décisions de Sam)
 
 Sam : le travail de ce plan se fait **dans un worktree** (`.claude/worktrees/reglages-machines`), ses essais **sur kerr-mini et
@@ -679,6 +856,11 @@ carnet est la première source de RM2, RM3, RM8 et de la décision D4.
 | Lot | État |
 |---|---|
 | RM0–RM13 | non commencés (4 déc. 2026) |
-| M2 (iPad) | **commencée le 9 déc. 2026** : l'iPad relié et piloté (`ipad.ts diag`), le plantage reproduit 5 fois sur 6, deux constats (§0 ter). **Lot 1 fait** : la reprise après une perte que la page n'a pas demandée, puis le rechargement sur le vol sauvé quand Safari ne rend plus d'adaptateur (`gpu-loss.ts`, témoins unitaires et e2e, vu sur l'iPad). Serveur du lab et cache e2e servis à l'iPad (§0 quater). Reste : la cause de la perte (lot 2 : mémoire, horodatages par passe, bissection) |
+| M2 (iPad) | **commencée le 9 déc. 2026** : l'iPad relié et piloté (`ipad.ts diag`), le plantage reproduit 5 fois sur 6, deux constats (§0 ter). **Lot 1 fait** : la reprise après une perte que la page n'a pas demandée, puis le rechargement sur le vol sauvé quand Safari ne rend plus d'adaptateur (`gpu-loss.ts`, témoins unitaires et e2e, vu sur l'iPad). Serveur du lab et cache e2e servis à l'iPad (§0 quater). Reste : la cause de la perte (lot 2 : mémoire, horodatages par passe, bissection). **Lot 2, 9 déc.** : la cause trouvée (jetsam,
+§0 ter) ; les allègements des petites machines, chacun un réglage (Labo › Rendu › Petites machines : `lightPixelCap`,
+`lightCraftMaps`, `lightKernels`, `lightStillTrace`, `auto` = tier ≤ 1), plus les imposteurs paresseux ; première série A/B
+biaisée par les pages que le banc laissait vivantes ; **série équitable : 8 sur 8 sans mise à mort, avec et sans allègements**
+(ceux-ci gardent le processus GPU sous 300 Mo 3 fois sur 4) ; outils de l'iPad (`ipad-device.ts`) |
 | M1, M3 | non commencées (9 déc. 2026) ; M1 devient le chantier A (15 déc.) |
-| A0–A5, B1–B6, C1–C6, D1–D4 | **écrits le 15 déc. 2026** (§0 quinquies, décisions D5–D15) ; non commencés. Prochain lot : A0 (fusion du worktree, analyse faite) puis A1. E en pause (iPad exclu pour l'instant) |
+| A0 | **fait le 15 déc. 2026** : le worktree fusionné dans `main` (10 conflits, contrôles statiques, `check:impact`), voir le journal |
+| A1–A5, B1–B6, C1–C6, D1–D4 | **écrits le 15 déc. 2026** (§0 quinquies, décisions D5–D15). Prochain lot : A1. E en pause (iPad exclu pour l'instant) |

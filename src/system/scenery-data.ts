@@ -68,12 +68,17 @@ export function sceneryFrame(lat: number, lon: number) {
   };
 }
 export function localPoint(frame: ReturnType<typeof sceneryFrame>, lat: number, lon: number, h: number): Vec3 {
-  const p = geodeticToCart(WGS84_A, WGS84_F, lat * D, lon * D, h);
-  const x = p[0] - frame.origin[0],
-    y = p[1] - frame.origin[1],
-    z = p[2] - frame.origin[2];
-  const { east, north, up } = frame;
-  return [east[0] * x + east[1] * y + east[2] * z, north[0] * x + north[1] * y + north[2] * z, up[0] * x + up[1] * y + up[2] * z];
+  // (PLAN-REGLAGES-MACHINES M2, 9 Dec 2026: the same operations in the same order — the same bits — without the two mapped arrays and
+  // their closures: called for every point of every footprint, 95 MiB allocated by a Los Angeles scene's builds)
+  const c = geodeticToCart(WGS84_A, WGS84_F, lat * D, lon * D, h);
+  const o = frame.origin;
+  const p0 = c[0]! - o[0]!,
+    p1 = c[1]! - o[1]!,
+    p2 = c[2]! - o[2]!;
+  const e = frame.east,
+    n = frame.north,
+    u = frame.up;
+  return [e[0] * p0 + e[1] * p1 + e[2] * p2, n[0] * p0 + n[1] * p1 + n[2] * p2, u[0] * p0 + u[1] * p1 + u[2] * p2];
 }
 export function sceneryCentre(lat: number, lon: number) {
   const y = Math.round(lat / 0.005) * 0.005;
@@ -634,6 +639,9 @@ export interface SceneryRequest {
   /** PLAN-J8 J8-8 lot (4): the BD TOPO's buildings drawn from their mesh cells (near-meshes.ts) — left out of the scene (their
    *  footprints kept for the trees, as the cap's cut ones; counted `meshLeft`); Overture's and OSM's kept */
   meshCells?: boolean;
+  /** (PLAN-REGLAGES-MACHINES M2, lightSceneryStream) the worker's network answers kept up to this many MiB (absent: 192, or 96 where
+   *  the browser says less than 8 GB) — a small machine's heap */
+  fetchCacheMiB?: number;
   /** (PLAN-GIS-VIEWER-AAA G4-3D) the outlines ([lon, lat]) of the GIS objects standing on the ground (building-masks.ts): the street
    *  lamps, wind turbines and trees under them left out (counted `lampsMasked`, `turbinesMasked`, `treesMasked`) */
   masks?: [number, number][][];

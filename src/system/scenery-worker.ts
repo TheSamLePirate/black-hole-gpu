@@ -206,6 +206,16 @@ const BDTOPO_RUNNERS = 6;
 const infrastructure = new InfrastructureCache();
 const fetchCache = new Map<string, { status: number; headers: [string, string][]; body: ArrayBuffer }>();
 let fetchCacheBytes = 0;
+/** the cache's bound now: FETCH_CACHE_BYTES, or the request's own (lightSceneryStream on a small machine — SceneryRequest.fetchCacheMiB) */
+let fetchCacheCap = FETCH_CACHE_BYTES;
+/** the least recently used answers dropped past the bound */
+function trimFetchCache() {
+  for (const [k, v] of fetchCache) {
+    if (fetchCacheBytes <= fetchCacheCap) break;
+    fetchCache.delete(k);
+    fetchCacheBytes -= v.body.byteLength;
+  }
+}
 /** this worker's hits and misses (the scene's stats) */
 export const fetchCacheStats = { hits: 0, misses: 0, hitBytes: 0 };
 // (the network counted under the cache: its hits are no download — net-activity.ts)
@@ -237,11 +247,7 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   if (body.byteLength <= FETCH_CACHE_ONE) {
     fetchCache.set(key, { status: r.status, headers, body: body.slice(0) });
     fetchCacheBytes += body.byteLength;
-    for (const [k, v] of fetchCache) {
-      if (fetchCacheBytes <= FETCH_CACHE_BYTES) break;
-      fetchCache.delete(k);
-      fetchCacheBytes -= v.body.byteLength;
-    }
+    trimFetchCache();
   }
   return new Response(body, { status: r.status, headers });
 }) as typeof fetch;
@@ -3213,6 +3219,8 @@ g.onmessage = async (e: MessageEvent<SceneryRequest | { cancel: number }>) => {
     return;
   }
   try {
+    fetchCacheCap = e.data.fetchCacheMiB ? e.data.fetchCacheMiB * 1024 * 1024 : FETCH_CACHE_BYTES;
+    trimFetchCache();
     const r = await prepare(e.data);
     g.postMessage(r, [r.buffer!]);
   } catch (e0) {

@@ -1,0 +1,72 @@
+Dec  9 05:30:54.680454 kernel[0] <Notice>: com.apple.WebKit.GPU[1279] Corpse allowed 1 of 5
+Dec  9 05:30:54.681281 kernel[0] <Notice>: vm: WARNING truncating corpse footprint buffer (28704 KiB) to maximum size (512 KiB) -- footprint data may be lost
+Dec  9 05:30:54.850400 kernel[0] <Notice>: memorystatus: no victim found (action: 3)
+Dec  9 05:30:54.850496 kernel[0] <Notice>: memorystatus: System will begin enforcing soft memory limits. memorystatus_available_pages: 38509 compressor_size: 109638
+Dec  9 05:30:54.850546 kernel[0] <Notice>: memorystatus: {"available_pages_below_critical": 0, "available_pages_below_idle": 1, "available_pages_below_soft": 1, "available_pages_below_reaper": 0, "compressor_needs_to_swap": 0, "compressor_low": 0, "compressor_exhausted": 0, "compressor_is_thrashing": 0, "filecache_is_thrashing": 0, "zone_map_is_exhausted": 0, "phantom_cache_pressure": 0, "swappable_compressor_segments_over_limit": 1, "swapin_queue_over_limit": 0, "swap_low": 0, "swap_exhausted": 0}
+Dec  9 05:30:54.851404 kernel[0] <Notice>: memorystatus: killing process 1279 [com.apple.WebKit.GPU] in high band FOREGROUND (100) - memorystatus_available_pages: 39905
+Dec  9 05:30:54.859501 MobileSafari(WebKit)[681] <Error>: 0x7440114200 - GPUProcessProxy::didClose:
+Dec  9 05:30:54.860069 MobileSafari(WebKit)[681] <Error>: 0x7440114200 - GPUProcessProxy::gpuProcessExited: reason=Crash
+Dec  9 05:30:54.861090 MobileSafari(WebKit)[681] <Notice>: 0x1056d54f8 - WebProcessPool::gpuProcessDidExit: PID=1279, reason=Crash
+Dec  9 05:30:54.861107 MobileSafari(WebKit)[681] <Error>: 0x74400ae900 - [PID=1229] WebProcessProxy::gpuProcessExited: reason=Crash
+Dec  9 05:30:54.861120 MobileSafari(WebKit)[681] <Error>: 0x74400ae340 - [PID=1320] WebProcessProxy::gpuProcessExited: reason=Crash
+Dec  9 05:30:54.869411 runningboardd(RunningBoard)[35] <Debug>: [app<com.apple.mobilesafari(AAD1EDB0-4455-4017-B8FE-264E0DBBC5D5)>:681] query resolved to [extension<com.apple.WebKit.GPU[config:6E69CA09-34E3-3493-B8FC-B5021E1ACB71]((null):681)>[uuid:2A90BCB1-AF11-4B6F-BDB6-14FE24B19A18]:1279]
+Dec  9 05:30:54.871059 runningboardd(RunningBoard)[35] <Notice>: XPC connection invalidated: [extension<com.apple.WebKit.GPU[config:6E69CA09-34E3-3493-B8FC-B5021E1ACB71]((null):681)>[uuid:2A90BCB1-AF11-4B6F-BDB6-14FE24B19A18]:1279]
+Dec  9 05:30:54.872001 runningboardd(RunningBoard)[35] <Notice>: Invalidating assertion 35-681-4095 (target:[extension<com.apple.WebKit.GPU[config:6E69CA09-34E3-3493-B8FC-B5021E1ACB71]((null):681)>[uuid:2A90BCB1-AF11-4B6F-BDB6-14FE24B19A18]:1279](681-75-com.apple.mobilesafari)) from originator [app<com.apple.mobilesafari(AAD1EDB0-4455-4017-B8FE-264E0DBBC5D5)>:681]
+Dec  9 05:30:54.872494 MobileSafari(WebKit)[681] <Error>: 0x74400aeec0 - [PID=1321] WebProcessProxy::gpuProcessExited: reason=Crash
+Dec  9 05:30:54.872627 MobileSafari(WebKit)[681] <Notice>: 0x7b36aa3608 - WebProcessPool::gpuProcessDidExit: PID=1279, reason=Crash
+Dec  9 05:30:54.874277 kernel[0] <Notice>: Failed to generate corpse for com.apple.WebKit.GPU[1279]: 			task_start_halt returned 0x5
+Dec  9 05:30:54.876979 MobileSafari(WebKit)[681] <Notice>: 0x7440114200 - GPUProcessProxy::sendPrepareToSuspend:
+Dec  9 05:30:54.878884 MobileSafari(WebKit)[681] <Notice>: 0x74401680c0 - ProcessAssertion::acquireSync Trying to take RBS assertion 'GPUProcess Background Assertion' for process with PID=1279
+Dec  9 05:30:54.880983 kernel[0] <Notice>: memorystatus: killing_highwater_process pid 1279 [com.apple.WebKit.GPU] (highwater 100 51s rf:- type:app) 319971KB - memorystatus_available_pages: 82987 compressor_size:105887
+Dec  9 05:30:54.881008 kernel[0] <Notice>: memorystatus: System is healthy. memorystatus_available_pages: 83242 compressor_size:105887
+Dec  9 05:30:54.881024 kernel[0] <Notice>: memorystatus: {"available_pages_below_critical": 0, "available_pages_below_idle": 0, "available_pages_below_soft": 0, "available_pages_below_reaper": 0, "compressor_needs_to_swap": 0, "compressor_low": 0, "compressor_exhausted": 0, "compressor_is_thrashing": 0, "filecache_is_thrashing": 0, "zone_map_is_exhausted": 0, "phantom_cache_pressure": 0, "swappable_compressor_segments_over_limit": 0, "swapin_queue_over_limit": 0, "swap_low": 0, "swap_exhausted": 0}
+Dec  9 05:30:54.881815 UserEventAgent(MemoryMonitor)[32] <Notice>: kernel jetsam snapshot note received
+Dec  9 05:30:54.882623 runningboardd(RunningBoard)[35] <Notice>: ignoring [extension<com.apple.WebKit.GPU[config:6E69CA09-34E3-3493-B8FC-B5021E1ACB71]((null):681)>[uuid:2A90BCB1-AF11-4B6F-BDB6-14FE24B19A18]:1279] as candidate for concrete target as it is terminating
+Dec  9 05:30:54.885917 runningboardd(RunningBoard)[35] <Notice>: ignoring [extension<com.apple.WebKit.GPU[config:6E69CA09-34E3-3493-B8FC-B5021E1ACB71]((null):681)>[uuid:2A90BCB1-AF11-4B6F-BDB6-14FE24B19A18]:1279] as candidate for concrete target as it is terminating
+Dec  9 05:30:54.886737 MobileSafari(WebKit)[681] <Error>: 0x74401680c0 - ProcessAssertion::acquireSync Failed to acquire RBS assertion 'GPUProcess Background Assertion' for process with PID=1279, error: (null)
+Dec  9 05:30:54.886767 MobileSafari(WebKit)[681] <Notice>: 0x7440168180 - ProcessAssertion::acquireSync Trying to take RBS assertion 'XPCConnectionTerminationWatchdog' for process with PID=1279
+Dec  9 05:30:54.886798 MobileSafari(WebKit)[681] <Notice>: 0x74401683c0 - ~ProcessAssertion: Releasing process assertion 'GPUProcess Foreground Assertion' for process with PID=1279
+Dec  9 05:30:54.886879 MobileSafari(WebKit)[681] <Error>: 0x7440168180 - ProcessAssertion::acquireSync Failed to acquire RBS assertion 'XPCConnectionTerminationWatchdog' for process with PID=1279, error: (null)
+Dec  9 05:30:54.886904 audiomxd(MediaExperience)[125] <Notice>: -FigRouteDiscoverer- discoverer_Finalize: Finalizing discoverer of type AudioInput uuid=F273DBB8-A5C8-446D-87D4-62F40881471F pid=1279 clientName=com.apple.WebKit.GPU
+Dec  9 05:30:54.887883 MobileSafari(WebKit)[681] <Notice>: 0x74401680c0 - ~ProcessAssertion: Releasing process assertion 'GPUProcess Background Assertion' for process with PID=1279
+Dec  9 05:30:54.887920 runningboardd(RunningBoard)[35] <Notice>: Invalidating assertion 35-681-4215 (target:[extension<com.apple.WebKit.GPU[config:6E69CA09-34E3-3493-B8FC-B5021E1ACB71]((null):681)>[uuid:2A90BCB1-AF11-4B6F-BDB6-14FE24B19A18]:1279]) from originator [app<com.apple.mobilesafari(AAD1EDB0-4455-4017-B8FE-264E0DBBC5D5)>:681]
+Dec  9 05:30:54.890877 MobileSafari(WebKit)[681] <Error>: WebContent[1320] 0x111043640 - GPUProcessConnection::didClose
+Dec  9 05:30:54.891925 audiomxd(RunningBoardServices)[125] <Info>: Update skipped for [extension<com.apple.WebKit.GPU[config:6E69CA09-34E3-3493-B8FC-B5021E1ACB71]((null):681)>[uuid:2A90BCB1-AF11-4B6F-BDB6-14FE24B19A18]:1279]
+Dec  9 05:30:54.893837 MobileSafari(WebKit)[681] <Notice>: WebContent[1320]: GPUProcessConnection::create(130948)
+Dec  9 05:30:54.904119 UserEventAgent(com.apple.fsevents.matching)[32] <Info>: Received FSEvent about /private/var/mobile/Containers/Data/Application/9F9C53DB-F6F0-46A1-9920-C100D3A82041/Library/Caches/com.apple.WebKit.GPU/functions.data
+Dec  9 05:30:54.904181 UserEventAgent(com.apple.fsevents.matching)[32] <Info>: Received FSEvent about /private/var/mobile/Containers/Data/Application/9F9C53DB-F6F0-46A1-9920-C100D3A82041/Library/Caches/com.apple.WebKit.GPU/32024/libraries.data
+Dec  9 05:30:54.904661 kernel[0] <Notice>: memorystatus: com.apple.WebKit.GPU [1279] exceeded mem limit: ActiveSoft 300 MB (non-fatal)
+Dec  9 05:30:54.905084 MobileSafari(WebKit)[681] <Notice>: 0x7440114200 - GPUProcessProxy is taking a background assertion because a web process is requesting a connection
+Dec  9 05:30:54.907453 audiomxd(RunningBoardServices)[125] <Notice>: Received state update for 1279 (extension<com.apple.WebKit.GPU[config:6E69CA09-34E3-3493-B8FC-B5021E1ACB71]((null):681)>[uuid:2A90BCB1-AF11-4B6F-BDB6-14FE24B19A18], running-active-Visible
+Dec  9 05:30:54.908233 audiomxd(RunningBoardServices)[125] <Info>: Update skipped for [extension<com.apple.WebKit.GPU[config:6E69CA09-34E3-3493-B8FC-B5021E1ACB71]((null):681)>[uuid:2A90BCB1-AF11-4B6F-BDB6-14FE24B19A18]:1279]
+Dec  9 05:30:54.908696 audiomxd(RunningBoardServices)[125] <Info>: Update skipped for [extension<com.apple.WebKit.GPU[config:6E69CA09-34E3-3493-B8FC-B5021E1ACB71]((null):681)>[uuid:2A90BCB1-AF11-4B6F-BDB6-14FE24B19A18]:1279]
+Dec  9 05:30:54.908734 audiomxd(MediaExperience)[125] <Notice>: -FigRouteDiscoverer- discoverer_Finalize: Finalizing discoverer of type Audio uuid=B03DBC0B-25DF-4165-9861-4861B6359129 pid=1279 clientName=com.apple.WebKit.GPU
+Dec  9 05:31:14.968930 kernel[0] <Notice>: com.apple.WebKit.GPU[1328] Corpse allowed 1 of 5
+Dec  9 05:31:14.969512 kernel[0] <Notice>: vm: WARNING truncating corpse footprint buffer (28688 KiB) to maximum size (512 KiB) -- footprint data may be lost
+Dec  9 05:31:15.189609 kernel[0] <Notice>: Full corpse enqueued for com.apple.WebKit.GPU
+Dec  9 05:31:15.189770 MobileSafari(WebKit)[681] <Error>: 0x7440114200 - GPUProcessProxy::didClose:
+Dec  9 05:31:15.190970 MobileSafari(WebKit)[681] <Error>: 0x7440114200 - GPUProcessProxy::gpuProcessExited: reason=Crash
+Dec  9 05:31:15.191046 MobileSafari(WebKit)[681] <Notice>: 0x1056d54f8 - WebProcessPool::gpuProcessDidExit: PID=1328, reason=Crash
+Dec  9 05:31:15.192126 MobileSafari(WebKit)[681] <Error>: 0x74400ae900 - [PID=1229] WebProcessProxy::gpuProcessExited: reason=Crash
+Dec  9 05:31:15.192191 MobileSafari(WebKit)[681] <Error>: 0x74400ae340 - [PID=1320] WebProcessProxy::gpuProcessExited: reason=Crash
+Dec  9 05:31:15.193995 MobileSafari(WebKit)[681] <Error>: 0x74400aeec0 - [PID=1321] WebProcessProxy::gpuProcessExited: reason=Crash
+Dec  9 05:31:15.194025 kernel[0] <Notice>: memorystatus: com.apple.WebKit.GPU [1328] exceeded mem limit: ActiveSoft 300 MB (non-fatal)
+Dec  9 05:31:15.194056 kernel[0] <Notice>: memorystatus: no victim found (action: 3)
+Dec  9 05:31:15.194635 MobileSafari(WebKit)[681] <Notice>: 0x7b36aa3608 - WebProcessPool::gpuProcessDidExit: PID=1328, reason=Crash
+Dec  9 05:31:15.194740 runningboardd(RunningBoard)[35] <Debug>: [app<com.apple.mobilesafari(AAD1EDB0-4455-4017-B8FE-264E0DBBC5D5)>:681] query resolved to [extension<com.apple.WebKit.GPU[config:6E69CA09-34E3-3493-B8FC-B5021E1ACB71]((null):681)>[uuid:2A751F40-B6F8-42E7-8C25-35B622D09053]:1328]
+Dec  9 05:31:15.194771 MobileSafari(WebKit)[681] <Error>: WebContent[1320] 0x747a796d80 - GPUProcessConnection::didClose
+Dec  9 05:31:15.195246 MobileSafari(WebKit)[681] <Notice>: WebContent[1320]: GPUProcessConnection::create(161269)
+Dec  9 05:31:15.195327 MobileSafari(WebKit)[681] <Notice>: 0x7440114200 - GPUProcessProxy::sendPrepareToSuspend:
+Dec  9 05:31:15.195438 kernel[0] <Notice>: memorystatus: killing process 1328 [com.apple.WebKit.GPU] in high band FOREGROUND (100) - memorystatus_available_pages: 54528
+Dec  9 05:31:15.195654 MobileSafari(WebKit)[681] <Notice>: 0x7440168240 - ProcessAssertion::acquireSync Trying to take RBS assertion 'GPUProcess Background Assertion' for process with PID=1328
+Dec  9 05:31:15.205408 audiomxd(RunningBoardServices)[125] <Info>: Update skipped for [extension<com.apple.WebKit.GPU[config:6E69CA09-34E3-3493-B8FC-B5021E1ACB71]((null):681)>[uuid:2A751F40-B6F8-42E7-8C25-35B622D09053]:1328]
+Dec  9 05:31:15.205709 audiomxd(RunningBoardServices)[125] <Notice>: Received state update for 1328 (extension<com.apple.WebKit.GPU[config:6E69CA09-34E3-3493-B8FC-B5021E1ACB71]((null):681)>[uuid:2A751F40-B6F8-42E7-8C25-35B622D09053], running-active-Visible
+Dec  9 05:31:15.205953 runningboardd(RunningBoard)[35] <Notice>: Acquiring assertion targeting [extension<com.apple.WebKit.GPU[config:6E69CA09-34E3-3493-B8FC-B5021E1ACB71]((null):681)>[uuid:2A751F40-B6F8-42E7-8C25-35B622D09053]:1328] from originator [app<com.apple.mobilesafari(AAD1EDB0-4455-4017-B8FE-264E0DBBC5D5)>:681] with description <RBSAssertionDescriptor| "Browser Engine helper assertion targeting pid 1328" ID:35-681-4294 target:1328 attributes:[
+Dec  9 05:31:15.206153 audiomxd(RunningBoardServices)[125] <Info>: Update skipped for [extension<com.apple.WebKit.GPU[config:6E69CA09-34E3-3493-B8FC-B5021E1ACB71]((null):681)>[uuid:2A751F40-B6F8-42E7-8C25-35B622D09053]:1328]
+Dec  9 05:31:15.206508 MobileSafari(WebKit)[681] <Notice>: 0x7440114200 - GPUProcessProxy is taking a background assertion because a web process is requesting a connection
+Dec  9 05:31:15.207723 ReportCrash[1248] <Debug>: catch_mach_exception_raise_identity_protected [FULLCORPSE]
+Dec  9 05:31:15.208576 kernel[0] <Notice>: memorystatus: killing_highwater_process pid 1328 [com.apple.WebKit.GPU] (highwater 100 20s rf:- type:app) 321842KB - memorystatus_available_pages: 74522 compressor_size:114993
+Dec  9 05:31:15.208611 kernel[0] <Notice>: memorystatus: System is healthy. memorystatus_available_pages: 74522 compressor_size:114993
+Dec  9 05:31:15.208631 kernel[0] <Notice>: memorystatus: {"available_pages_below_critical": 0, "available_pages_below_idle": 0, "available_pages_below_soft": 0, "available_pages_below_reaper": 0, "compressor_needs_to_swap": 0, "compressor_low": 0, "compressor_exhausted": 0, "compressor_is_thrashing": 0, "filecache_is_thrashing": 0, "zone_map_is_exhausted": 0, "phantom_cache_pressure": 0, "swappable_compressor_segments_over_limit": 0, "swapin_queue_over_limit": 0, "swap_low": 0, "swap_exhausted": 0}
+Dec  9 05:31:15.217305 MobileSafari(ExtensionFoundation)[681] <Notice>: Launching process with config: identity: RecordIdentity(record: ExtensionFoundation.Database._ExtensionRecord(lsRecord: <LSApplicationExtensionRecord 0x7b333ed860> { bundleID: com.apple.WebKit.GPU, URL: file:///private/preboot/Cryptexes/OS/System/Library/ExtensionKit/Extensions/GPUExtension.appex/, super: <LSApplicationExtensionRecord 0x7b333ed860> { table: 20, unit: c80, attached: yes } })) instance: _InstanceIdentifier(_id: Optional(338ABE11-32A2-42A7-9D9A-1BE88475C14F))
+Dec  9 05:31:15.217326 MobileSafari(RunningBoardServices)[681] <Info>: Sending launch request: <RBSLaunchRequest| extension<com.apple.WebKit.GPU[config:6E69CA09-34E3-3493-B8FC-B5021E1ACB71]((null):681)>[uuid:338ABE11-32A2-42A7-9D9A-1BE88475C14F]; "(null)">
