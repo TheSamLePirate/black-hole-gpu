@@ -906,6 +906,9 @@ export function installBh(c: BhContext) {
         setStage0: (on: boolean) => {
           renderer.stage0On = on;
         },
+        /** B3 — the kernels asked ahead (load/anticipation.ts): asked, in time, late, wasted, by source, the head start; `reset` too */
+        anticipation: () => renderer.anticipation.report(),
+        anticipationReset: () => renderer.anticipation.reset(),
       },
       hud: {
         boxes: () => {

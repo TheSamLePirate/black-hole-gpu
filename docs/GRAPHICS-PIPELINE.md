@@ -1846,6 +1846,13 @@ qualité/offline ; `csmEvery`/`clvEvery`/`skyAirN` (modules entiers) ; classe de
 Une clé « en avance » est compilée quand la surface ou le décor vont arriver (`aheadKey`, `renderer.ts:4342`) ; sous le
 profil, le mémo la rend instantanée.
 
+**La file d'anticipation** (B3, 15 déc. 2026, `load/anticipation.ts`, `renderer.anticipation`) : les clés compilées d'avance — le vol
+terrestre du titre (`prewarmEarthFlight`), le but d'un voyage (`prewarmNear`), la clé en avance (`aheadKey`) et la calibration (B4) —
+passent par une seule file qui nomme leur source et garde leur sort : prête avant sa première image (à temps, avec son avance), utilisée
+avant d'être prête (en retard : un substitut ou l'étage 0 entre-temps), abandonnée prête (compilée pour rien). Elle remplace l'ensemble
+`prewarmKeys`. Lue par `__bh.loads.anticipation()`. Les autres demandeurs du plan (outils de placement, préréglages, sauvegardes, trou de
+ver, météo, plan de vol) et le budget commun avec les tuiles restent à brancher.
+
 ### 5.3 Taille des noyaux (statique, mesurée aujourd'hui)
 
 Lignes WGSL une fois chaque appel inliné (ce que compile D3D12 ; proxy du coût Metal aussi). `bun

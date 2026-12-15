@@ -34,7 +34,7 @@ dater ([GRAPHICS-PIPELINE](docs/GRAPHICS-PIPELINE.md) §5.1).
 **Jouable partout (15 déc.)** — [PLAN-REGLAGES-MACHINES](docs/PLAN-REGLAGES-MACHINES.md) §0 quinquies : plancher de 30 images/s sur
 le M1 Max et de 24 sur le mini ; compilations prévues, sans image figée ; cockpit vivant et monde filaire pendant les attentes,
 simulation figée. Chantiers A (mesure) → B + C → D. A0–A5 faits (registre des attentes, matrice mesurée sur les deux Macs, premier parcours à froid, orbite tracée inventoriée, boutons
-classés) ; B1 (clé en fonction pure) et B2 (étage 0 : plus d'image figée quand une clé manque, e2e `stage0`) faits ; prochain lot : B3.
+classés) ; B1 (clé en fonction pure) et B2 (étage 0 : plus d'image figée quand une clé manque, e2e `stage0`) faits ; B3 (file d'anticipation unique, première étape) fait ; prochain lot : B4.
 
 **Immeubles pendant une éclipse (15 déc.)** — En totalité, les murs de Burgos brillaient en orange : la lumière renvoyée par le sol
 prenait le plein Soleil. Corrigé dans le raster, le sol tracé et le décor tracé ; murs ÷ ciel 5,3 → 0,40, gardé par l'e2e
@@ -171,6 +171,19 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-15 18:25 UTC — B3 (première étape) : une seule file d'anticipation des noyaux (PLAN-REGLAGES-MACHINES, §7)
+
+- **Contribution** : chantier B. Trois chemins (vol terrestre du titre, but d'un voyage, clé en avance) gardaient chacun leurs clés dans
+  l'ensemble `prewarmKeys` sans dire ensuite si la compilation était arrivée à temps. Ils passent maintenant par une file unique
+  (`src/load/anticipation.ts`, `renderer.anticipation`) qui nomme la source et garde le sort de chaque clé : à temps (avec son avance), en
+  retard, compilée pour rien. La calibration (B4) y entre aussi.
+- **Changements** : `renderer.ts` (`prewarmEarthFlight`, `prewarmStop`, `prewarmNear`, `aheadKey`, `wanted`, le recensement à chaque
+  image) ; `__bh.loads.anticipation()` et `anticipationReset()` ; BH-API, GRAPHICS-PIPELINE §5.2.
+- **Preuve** : tests unitaires (`tests/anticipation.test.ts`, 5) ; `tsc`. **En jeu : non mesuré** (mode speed ; le gros e2e de fin de B
+  lira `anticipation()` sur le parcours A3 à froid).
+- **Limites** : les autres demandeurs du plan (outils de placement, préréglages, sauvegardes, trou de ver, météo, plan de vol), le budget
+  commun avec les tuiles et le placement des démarrages de compilation (J7-7) restent à faire.
 
 ### 2026-12-15 18:10 UTC — B2 : l'étage 0, une image neuve quand les noyaux manquent (PLAN-REGLAGES-MACHINES, §7, §19)
 

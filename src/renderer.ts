@@ -42,6 +42,7 @@ import {
 } from "./system/tracer-kernels";
 import { composeKernelKey, KeyCensus, type KeyInputs, NO_KEY_INPUTS } from "./system/kernel-key";
 import { Stage0, stage0Look } from "./system/stage0";
+import { AnticipationQueue } from "./load/anticipation";
 import { WgslSpecialiser } from "./system/wgsl-specialise";
 import { RASTER_HINT_BINDING, RASTER_HINT_TEXTURE_LIMIT, SUN_SHADOW_BINDING, SUN_SHADOW_TEXTURE_LIMIT } from "./system/terrain-raster-hint";
 import {
@@ -5131,7 +5132,10 @@ export class Renderer {
     const ahead = this.featureKey | (surfaceAsked ? 4096 : 0) | (sceneryAsked ? 8192 : 0);
     if (!o.probe) {
       this.aheadKey = this.firstFrameDoneAt && ahead !== this.featureKey ? ahead : -1;
-      if (this.aheadKey >= 0) this.traceVariant("rt", this.aheadKey);
+      if (this.aheadKey >= 0) {
+        this.anticipation.ask("ahead", this.aheadKey, performance.now());
+        this.traceVariant("rt", this.aheadKey);
+      }
     }
     const surfaceOn = this.earthSurface.active && this.kernelReady(this.featureKey | 4096) && this.rasterReady(this.featureKey | 4096);
     if (surfaceOn) (this.featureKey |= 4096), (ki.surface = true);
@@ -5148,6 +5152,8 @@ export class Renderer {
     if (!o.probe && t === this.live) {
       const now = performance.now();
       this.keyCensus.note(this.featureKey >>> 0, ki, now);
+      // (B3: the keys asked ahead — ready now? the camera's? —, their fate kept)
+      this.anticipation.frame(now, this.featureKey, (k) => !!this.variants.get(k)?.rt);
     }
     if (!o.probe) {
       // (held back, the settled frame waits; let through, the image changes: drawn anew once this frame is out)
@@ -7017,7 +7023,7 @@ export class Renderer {
    *  scene's back */
   private wanted(key: number, slot: unknown) {
     return () =>
-      this.variants.get(key) === slot && !this.lost && (key === this.cameraKey || key === this.aheadKey || this.prewarmKeys.has(key));
+      this.variants.get(key) === slot && !this.lost && (key === this.cameraKey || key === this.aheadKey || this.anticipation.has(key));
   }
 
   /** a key's realtime kernel is there — its own, an earlier scene's covering it, or the general one (every
@@ -7748,8 +7754,10 @@ export class Renderer {
     return !this.rasterLite || this.earthScenery.active;
   }
 
-  /** keys compiled ahead of a launch (prewarm): their queued compiles wanted though the camera is elsewhere */
-  private prewarmKeys = new Set<number>();
+  /** PLAN-REGLAGES-MACHINES B3 — the keys compiled ahead (load/anticipation.ts): the title's flight, a voyage's goal, the data's next
+   *  key, the calibration; their queued compiles wanted though the camera is elsewhere, and what became of each (in time, late,
+   *  wasted). It replaces the set `prewarmKeys` (15 Dec 2026) */
+  readonly anticipation = new AnticipationQueue();
   /**
    * The likely next scene's kernels compiled ahead — the title open, the player choosing —: the Earth's low flight in the
    * raster (its profile: the scene's own features, the hole's metric when the universe has a wormhole, the bodies, the
@@ -7782,12 +7790,15 @@ export class Renderer {
       FEATURE_RASTER_PRIMARY |
       ((this.costViewMode & 15) << 16);
     if (this.variants.get(key)?.rt) return;
-    this.prewarmKeys.add(key);
+    this.anticipation.ask("title", key, performance.now());
     this.traceVariant("rt", key);
   }
   /** the compiles queued ahead of a launch dropped (the one running finishes: a compile cannot be cancelled) */
   prewarmStop() {
-    this.prewarmKeys.clear();
+    const now = performance.now();
+    this.anticipation.drop("title", now);
+    this.anticipation.drop("voyage", now);
+    this.anticipation.drop("ahead", now);
     this.voyageKey = -1;
   }
   /** (a measuring lever) false: a voyage's goal's kernel not compiled ahead (prewarmNear), as before 13 Nov 2026 */
@@ -7804,7 +7815,7 @@ export class Renderer {
    */
   prewarmNear(id: string) {
     const drop = () => {
-      if (this.voyageKey !== -1) this.prewarmKeys.delete(this.voyageKey);
+      if (this.voyageKey !== -1) this.anticipation.drop("voyage", performance.now());
       this.voyageKey = -1;
     };
     drop();
@@ -7818,7 +7829,7 @@ export class Renderer {
     key |= kind << NEAR_KIND_SHIFT;
     if (key === this.cameraKey || this.variants.get(key)?.rt) return;
     this.voyageKey = key;
-    this.prewarmKeys.add(key);
+    this.anticipation.ask("voyage", key, performance.now());
     this.traceVariant("rt", key);
   }
 
