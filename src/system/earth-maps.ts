@@ -172,6 +172,20 @@ export interface EarthMaps {
   tier: EarthTier | null;
 }
 
+/** the night map's dark ground (its level under which nothing is lit) and the power its light is drawn with (trace.wgsl
+ *  earthGround: pow(max(l − 0.07, 0) / 0.93, 1.4)) — the lights' mips keep that light's mean (lightsDown) */
+export const LIGHTS_FLOOR = 0.07;
+export const LIGHTS_POW = 1.4;
+/** (CPU twin of PACK's downLights, for its tests) a lights level from the four texels above it */
+export function lightsDown(r: readonly number[]): number {
+  const f = r.reduce((a, x) => a + lightsDrawn(x), 0) / r.length;
+  return f > 0 ? LIGHTS_FLOOR + (1 - LIGHTS_FLOOR) * f ** (1 / LIGHTS_POW) : r.reduce((a, b) => a + b, 0) / r.length;
+}
+/** the light the tracer draws for a level l of the night map (its lamp's power) */
+export function lightsDrawn(l: number): number {
+  return (Math.max(l - LIGHTS_FLOOR, 0) / (1 - LIGHTS_FLOOR)) ** LIGHTS_POW;
+}
+
 const PACK = /* wgsl */ `
 @group(0) @binding(0) var a: texture_2d<f32>;
 @group(0) @binding(1) var b: texture_2d<f32>;
@@ -213,6 +227,22 @@ fn quad(p: vec2u) -> array<vec4f, 4> {
 @fragment fn downLin(v: V) -> @location(0) vec4f {
   let q = quad(vec2u(v.p.xy));
   return (q[0] + q[1] + q[2] + q[3]) * 0.25;
+}
+// the city lights' level (r): the light the tracer draws averaged — its law pow(max(l − ${LIGHTS_FLOOR}, 0) / ${1 - LIGHTS_FLOOR}, ${LIGHTS_POW})
+// (trace.wgsl earthGround, shadeLite, cityGlowUp) —, put back into the map's own scale; where none is lit, the dark ground's mean.
+// Averaged plainly (15 Dec 2026: Sam's view from 59 445 km), a town in a dark countryside fell under the floor once its texel
+// was a few times wider than it: the cities faded out with the distance, at the same exposure. g (the day's clouds) plainly
+@fragment fn downLights(v: V) -> @location(0) vec4f {
+  let q = quad(vec2u(v.p.xy));
+  var f = 0.0;
+  var l = 0.0;
+  for (var i = 0; i < 4; i++) {
+    f += pow(max(q[i].r - ${LIGHTS_FLOOR}, 0.0) / ${1 - LIGHTS_FLOOR}, ${LIGHTS_POW});
+    l += q[i].r;
+  }
+  f *= 0.25;
+  let r = select(l * 0.25, ${LIGHTS_FLOOR} + ${1 - LIGHTS_FLOOR} * pow(f, ${1 / LIGHTS_POW}), f > 0.0);
+  return vec4f(r, (q[0].g + q[1].g + q[2].g + q[3].g) * 0.25, 0.0, 1.0);
 }
 `;
 
@@ -290,10 +320,11 @@ class Packer {
     d.queue.submit([enc.finish()]);
   }
   /** the mip chain of one layer, from its level 0 */
-  mips(dst: GPUTexture, layer: number, srgb: boolean) {
+  mips(dst: GPUTexture, layer: number, mode: "srgb" | "lin" | "lights") {
+    const entry = mode === "srgb" ? "downSrgb" : mode === "lights" ? "downLights" : "downLin";
     for (let l = 1; l < dst.mipLevelCount; l++) {
       const above = dst.createView({ dimension: "2d", baseArrayLayer: layer, arrayLayerCount: 1, baseMipLevel: l - 1, mipLevelCount: 1 });
-      this.draw(srgb ? "downSrgb" : "downLin", dst, layer, l, [above]);
+      this.draw(entry, dst, layer, l, [above]);
     }
   }
 }
@@ -334,7 +365,7 @@ export async function loadEarthMaps(device: GPUDevice, tier: EarthTier, fetcher?
     for (let f = 0; f < 6; f++) {
       const [day, cloud] = await Promise.all([upload(device, set.day[f]!), upload(device, set.cloud[f]!, "r8unorm")]);
       pk.draw("face", cube, f, 0, [day.createView(), cloud.createView()]);
-      pk.mips(cube, f, true);
+      pk.mips(cube, f, "srgb");
       day.destroy();
       cloud.destroy();
     }
@@ -342,7 +373,7 @@ export async function loadEarthMaps(device: GPUDevice, tier: EarthTier, fetcher?
   for (let f = 0; f < 6; f++) {
     const lights = await upload(device, NIGHT[f]!, "r8unorm");
     pk.draw("lights", night, f, 0, [lights.createView()]);
-    pk.mips(night, f, false);
+    pk.mips(night, f, "lights");
     lights.destroy();
   }
   const [heights, o] = await Promise.all([loadHeights(set.relief, get), upload(device, set.ocean, "r8unorm")]);
@@ -354,7 +385,7 @@ export async function loadEarthMaps(device: GPUDevice, tier: EarthTier, fetcher?
   });
   device.queue.writeTexture({ texture: whole }, heights.map, { bytesPerRow: heights.W * 2 }, [heights.W, heights.H]);
   pk.draw("elev", elev, 0, 0, [whole.createView(), o.createView()]);
-  pk.mips(elev, 0, false);
+  pk.mips(elev, 0, "lin");
   whole.destroy();
   o.destroy();
   await device.queue.onSubmittedWorkDone();

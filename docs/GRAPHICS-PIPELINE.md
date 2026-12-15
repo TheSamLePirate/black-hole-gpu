@@ -2318,7 +2318,7 @@ Paris jusqu'à `earthSettled` » chronométré par étape.
 
 <!-- pipeline-inventory:begin (bun scripts/pipeline-inventory.ts --write) -->
 
-_Généré le 2026-12-15T11:47:15Z sur `5c7257e69` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
+_Généré le 2026-12-15T12:31:14Z sur `b2befe489` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
 
 **158 sites de création de pipeline** (109 rendu, 49 calcul, dont 86 asynchrones) et 58 `createShaderModule` dans 42 fichiers ; **57 programmes WGSL** (22 fichiers .wgsl, 35 chaînes dans le TypeScript) ; **72 libellés de passes** du profileur GPU (+ 13 sites à libellé dynamique).
 
@@ -2467,7 +2467,7 @@ _Généré le 2026-12-15T11:47:15Z sur `5c7257e69` (arbre de travail). Ne pas é
 | `src/system/body-raster.ts:398` | render async | — | `bodySunVs` |
 | `src/system/day-clouds.ts:164` | render | — | `vs`, `entry` |
 | `src/system/earth-horizons.ts:405` | compute async | `earth horizons staging` | `bake` |
-| `src/system/earth-maps.ts:254` | render | — | `vs`, `entry` |
+| `src/system/earth-maps.ts:284` | render | — | `vs`, `entry` |
 | `src/system/earth-shore.ts:245` | compute async | — | — |
 | `src/system/earth-shore.ts:272` | compute async | `earth shore bake` | — |
 | `src/system/earth-tiles.ts:1526` | compute | — | `main` |
@@ -2538,7 +2538,7 @@ _Généré le 2026-12-15T11:47:15Z sur `5c7257e69` (arbre de travail). Ne pas é
 
 | source | lignes | points d'entrée |
 |---|---:|---|
-| `src/shaders/trace.wgsl` | 19709 | 18 entrées : cloudLightVolume, aerial, lut, main, shade, shadeMark, shadeLiteFinish, shadeWaterFinish, shadeLiteLight, shadeLite, skyFill, shadeWater, clouds, skyAmbient, cloudShadow, env, probe, shadeStars |
+| `src/shaders/trace.wgsl` | 19711 | 18 entrées : cloudLightVolume, aerial, lut, main, shade, shadeMark, shadeLiteFinish, shadeWaterFinish, shadeLiteLight, shadeLite, skyFill, shadeWater, clouds, skyAmbient, cloudShadow, env, probe, shadeStars |
 | `src/shaders/ship.wgsl` | 3111 | 40 entrées : envCopy, envDown, envGGX, envSH, ctlVs, depthVs, depthCutVs, depthCutFs, shadowCutVs, shadowCutFs, vs, mirrorVs, shadowVs, fs, hullDepthVs, hullDepthFs, ownMaskFs, plumeVs, plumeFs, glowVs, glowFs, distVs, distFs, sheathVs, sheathFs, trailVs, trailFs, lampVs, lampFs, compVs, compFs, fsCabin, fsCabinGlass, fsJetGlass, motionVs, motionCutVs, motionCutFs, motionFs, composeColor, composeSurface |
 | `src/shaders/post.wgsl` | 1416 | 18 entrées : gatherH, atrous, beamH, beamV, polgrid, resolve, down, downShip, dof, flareMeter, up, meter, stars, motionBlur, temporal, occlusion, cloudTemporal, taau |
 | `src/system/scenery-raster.ts:208` | 1213 | 31 entrées : cull, cullBoxes, clampBoxes, shadowVs, shadowFs, proxyVs, proxyFs, boxVs, boxFs, bridgeMarkFs, boxMarkVs, boxShadowVs, meshShadowVs, meshVs, meshFs, boxSolidVs, benchCull, benchQuadVs, benchVs, benchShadowVs, farCull, farVs, farQuadVs, farFs, farLampCull, farLampVs, farCarCull, farCarVs, nearCellVs, nearCellShadowVs, farShadowVs |
@@ -2574,10 +2574,10 @@ _Généré le 2026-12-15T11:47:15Z sur `5c7257e69` (arbre de travail). Ne pas é
 | `src/noise3d.ts:256` | 71 | vs (v), fs (f) |
 | `src/system/gtao.ts:34` | 67 | gtao (c) |
 | `src/system/earth-shore.ts:100` | 64 | seeds (c), flood (c), finish (c) |
+| `src/system/earth-maps.ts:189` | 59 | vs (v), face (f), lights (f), elev (f), downSrgb (f), downLin (f), downLights (f) |
 | `src/studio/accumulate.ts:8` | 58 | add (c), resolve (c) |
 | `src/system/thermal-view.ts:157` | 55 | fullVs (v), compositeFs (f) |
 | `src/system/hd-maps.ts:122` | 52 | vs (v), copy (f), fromSeas (f), fromDem (f), fromHeight (f), downSrgb (f), downLin (f), downDem (f) |
-| `src/system/earth-maps.ts:175` | 43 | vs (v), face (f), lights (f), elev (f), downSrgb (f), downLin (f) |
 | `src/shaders/sky.wgsl` | 40 | decode (c), down (c) |
 | `src/crew/draw/earth.ts:45` | 38 | vs (v), fs (f) |
 | `src/frame-probes.ts:14` | 36 | main (c) |
@@ -2733,7 +2733,7 @@ Leur coût n'apparaît que dans l'intervalle de complétion de la frame (ou d'un
 | station | `src/station.ts:243` |
 | compute pass | `src/system/bc-encode.ts:220` |
 | render pass | `src/system/day-clouds.ts:181` |
-| render pass | `src/system/earth-maps.ts:276` |
+| render pass | `src/system/earth-maps.ts:306` |
 | compute pass | `src/system/earth-tiles.ts:1551` |
 | compute pass | `src/system/earth-tiles.ts:1580` |
 | imagery mips | `src/system/earth-tiles.ts:3809` |

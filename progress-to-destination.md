@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 15 déc. 11:46 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 15 déc. 12:31 UTC)
 
 **Lumières des villes depuis l'espace (15 déc.)** — Les villes disparaissaient dès que la caméra sortait de l'ombre de la Terre
 (exposition de jour). L'exposition se règle désormais sur l'image au-dessus de l'air (`system/space-eye.ts`). Mesuré sur les deux
@@ -224,6 +224,32 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 - **Suite** : VC1 (finir la carte par lecture). Tranché par Sam le 15 déc. : RM8 de PLAN-REGLAGES-MACHINES reste le lot de
   mesure et lit le registre de VC5 ; la clé des noyaux sort de `writeParams` en fonction pure (VC4) ; parcours après le
   vaisseau : caméra libre, Terre, système solaire.
+
+### 2026-12-15 12:31 UTC — Les villes de loin et la couronne vue de l'ombre de la Terre (§19 expérience, §7 lumière)
+
+- **Contribution** : deux défauts de la Terre vue de loin, relevés sur une troisième vue de Sam (Terre devant le Soleil,
+  caméra dans son ombre à 59 445 km, 29,15 IL).
+- **Réalisé** :
+  - `earth-maps.ts` (`downLights`, son double CPU `lightsDown`) : les mips de la carte des lumières moyennent la lumière
+    affichée (`max(l − 0,07, 0)/0,93` puis puissance 1,4), réencodée dans l'échelle de la carte. Avant, le niveau brut était
+    moyenné et le seuil appliqué ensuite : une ville isolée perdait 91 % de sa lumière dès 4×4 texels, toute au-delà, donc les
+    villes s'éteignaient avec la distance à exposition égale. Format (rg8) et mémoire inchangés ;
+  - `trace.wgsl` : la couronne du Soleil, coupée net à 12 rayons, s'estompe de 6 à 12 rayons. À l'exposition de nuit, sa
+    coupure dessinait un cercle dur autour du Soleil ;
+  - sonde `tests/e2e/probes/save-view.e2e.test.ts` (une vue partagée rejouée et photographiée, levier coupé puis actif),
+    test unitaire `tests/earth-night-mips.test.ts` (témoins positif et négatif, loi identique à `trace.wgsl`).
+- **Preuves** (M1 Max, headless 892×753) :
+  - mesuré : sur la vue de Sam, la lumière chaude du disque n'augmente que de 8 % (100 → 129 px). Le disque montre surtout
+    l'Afrique et l'Atlantique (point antisolaire vers 6° E, 15° S), peu éclairés ;
+  - observé : l'éventail à bord dur a disparu (captures `docs/progress/lumieres-espace/v59k-*.png`) ;
+  - 3/3 tests unitaires, tsc, Biome, check-wgsl 101/101, `pipeline-inventory`.
+- **Limites** :
+  - le gain des mips n'est pas mesuré sur une vue lointaine de l'Europe ou de l'Asie ;
+  - aux niveaux les plus grossiers, l'arrondi 8 bits retient environ −15 % (niveau 4) ;
+  - la carte du système solaire (`map.wgsl`, `night²`) lit les mêmes mips, donc un peu plus de lumière ;
+  - non traités : l'anneau de l'atmosphère brûlé en blanc (il occupe moins de 0,5 % de l'image, aucune règle du posemètre
+    ne le retient) et les points blancs sur son bord côté Soleil.
+- **Suite** : ces deux points de l'anneau, à décider avec Sam.
 
 ### 2026-12-15 11:46 UTC — Lumières des villes vues de l'espace : l'œil s'adapte à ce qu'il voit (§19 expérience, §7 lumière)
 
