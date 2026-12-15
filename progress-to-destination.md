@@ -25,7 +25,11 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 15 déc. 15:30 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 15 déc. 16:10 UTC)
+
+**Immeubles pendant une éclipse (15 déc.)** — En totalité, les murs de Burgos brillaient en orange : la lumière renvoyée par le sol
+prenait le plein Soleil. Corrigé dans le raster, le sol tracé et le décor tracé ; murs ÷ ciel 5,3 → 0,40, gardé par l'e2e
+`eclipse-buildings` (témoin : 20,6). [Images](docs/progress/eclipse-immeubles/).
 
 **Lever de Terre d'Apollo 11 (15 déc.)** — Nouvelle scène de la galerie (Système solaire) : 20 juillet 1969, 110 km au-dessus
 du limbe est, téléobjectif de 250 mm, la caméra en chute libre sur l'orbite rétrograde d'Apollo. La Terre se lève sur la mer de
@@ -158,6 +162,26 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-15 16:10 UTC — Les immeubles pendant une éclipse totale (§19 expérience, §7 lumière)
+
+**Contribution.** Une lumière partagée tient l'éclipse partout : la part du Soleil que la Lune laisse (`sunSeen`) entre dans
+l'irradiance du Soleil au sol avant qu'elle soit lue par la lumière directe et par celle que le sol renvoie sur les faces.
+
+**Changements** (`src/shaders/trace.wgsl`). `liteSun` ne l'applique plus lui-même : ses deux appelants la mettent dans `Esun`
+(raster : `liteLight`, le `bounce` la lit ; l'eau) ; le voile des nuages garde `EsunAir × skySeen`. Le sol tracé partage
+`eclipseSun` entre direct et `bounce`. `windsockShade` (décor tracé : arbres, manches, bâtiments) prend `sunSeen` et `skySeen`.
+Garde : `tests/e2e/eclipse-buildings.e2e.test.ts` (functional). `tests/kernel-budget.json` : `shadeStars` 1 000 → 3 000 — le lot
+du ciel (`8ec7aa107`) l'avait fait passer à 2 528 lignes et le test échouait depuis ; sa suite unitaire complète n'avait pas fini.
+Docs : `GRAPHICS-PIPELINE.md` (section du 15 déc., annexe régénérée avec les tailles), `E2E-CATALOGUE.md`, carnet `qualite-image.md`.
+
+**Preuves.** Mesuré (ce Mac, fenêtre 900×584, Burgos 12 août 2026 18:29 UTC) : murs ÷ ciel 5,3 (cliché de `0e7f563a9`) → 0,40 ;
+IL 22,87 → 24,41 ; témoin positif `liteSkip` 4096 (lumière plate, sans éclipse) 20,6 ; à 18:27:40 les façades à contre-jour dans
+leur ombre, les arêtes des toits au dernier croissant. `eclipses` et `eclipse-atmosphere` passent (3/3). `check-wgsl` 101/101 ;
+48 fichiers unitaires qui lisent le shader : 336/336. Tailles inlinées +0,4 à +1,0 % (`main`, `env`).
+
+**Limites.** Le chemin tracé n'est pas observé sur des immeubles : en `earthPipeline: "trace"` cette vue n'en dessine aucun.
+Coût GPU et compilation non mesurés. La suite unitaire complète ne tient pas dans 20 min sur ce Mac (non finie, aucun échec vu).
 
 ### 2026-12-15 15:30 UTC — La scène « Lever de Terre d'Apollo 11 » (§19 expérience, contenu)
 

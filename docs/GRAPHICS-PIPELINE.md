@@ -929,6 +929,20 @@ l'e2e, aucune requête IGN). GPU p50 = `renderer.lastGpuMs` sur 90 images ; le b
   `earth water: finishing` 0,38 ms. Le reflet des bâtiments proches par le
   repli tracé (option (a) de PROBLEMES) chiffré hors de portée sans index par cellule : non fait.
 
+### Éclipse — la lumière renvoyée sur les murs (15 décembre 2026 UTC)
+
+- Pendant une éclipse totale, les immeubles brillaient en orange : la lumière que le sol renvoie sur une face (`bounce`) prenait le
+  plein Soleil (`Esun` sans `sunSeen`), le sol lui-même l'éclipse. `liteSun` ne multiplie plus par `sunSeen` : ses appelants le font
+  dans `Esun` (`shadeLite`/`shadeLiteLight` — le `bounce` le lit aussi — et l'eau, `shadeWater*`) ; le voile des nuages garde
+  `EsunAir × skySeen`. Le sol tracé (`earthGround`) partage `eclipseSun` entre sa lumière directe et son `bounce` ; `windsockShade`
+  (arbres, manches, bâtiments tracés) prend `sunSeen` et le ciel de l'éclipse (`skySeen`), comme le sol.
+- Tailles inlinées (`wgsl-inline-size.ts`, `a3de55907` → ce lot) : `main` +0,4 à +1,0 % selon le profil (earth-raster 43 527 →
+  43 972), `env` +0,6 à +0,9 %, `shade` 27 155 → 27 304 ; les deux sites de `windsockShade` copient `sunSeen` et `skySeen`.
+  Coût et compilation non mesurés.
+- Mesuré (e2e `eclipse-buildings`, ce Mac, Burgos 18:29 UTC) : murs ÷ ciel 5,3 → 0,40 ; IL 22,87 → 24,41 (l'œil s'ouvre sur
+  la scène redevenue sombre) ; témoin `liteSkip` 4096 : 20,6.
+- `tests/kernel-budget.json` : `shadeStars` 1 000 → 3 000 (la croissance du lot du ciel, C16 — le test échouait depuis `8ec7aa107`).
+
 ### Paris — relief et rues en parallèle (14 décembre 2026 UTC)
 
 - Au premier chargement raster, la vue lance la préparation des rues proches dans le pool existant avant la disponibilité du décor. En mode cache seul, aucune cellule ne devient résidente. StreetFar reprend les travaux en cours et relit les cellules déjà préparées. Sa portée reste de 12 km. Le carré proche de ±2,5 km vient de `nearRoadCells`, commun au planificateur et au worker, avec continuité à l’antiméridien.
@@ -2318,7 +2332,7 @@ Paris jusqu'à `earthSettled` » chronométré par étape.
 
 <!-- pipeline-inventory:begin (bun scripts/pipeline-inventory.ts --write) -->
 
-_Généré le 2026-12-15T15:04:06Z sur `0e7f563a9` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
+_Généré le 2026-12-15T16:08:54Z sur `a3de55907` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
 
 **158 sites de création de pipeline** (109 rendu, 49 calcul, dont 86 asynchrones) et 58 `createShaderModule` dans 42 fichiers ; **57 programmes WGSL** (22 fichiers .wgsl, 35 chaînes dans le TypeScript) ; **72 libellés de passes** du profileur GPU (+ 13 sites à libellé dynamique).
 
@@ -2538,7 +2552,7 @@ _Généré le 2026-12-15T15:04:06Z sur `0e7f563a9` (arbre de travail). Ne pas é
 
 | source | lignes | points d'entrée |
 |---|---:|---|
-| `src/shaders/trace.wgsl` | 19821 | 18 entrées : cloudLightVolume, aerial, lut, main, shade, shadeMark, shadeLiteFinish, shadeWaterFinish, shadeLiteLight, shadeLite, skyFill, shadeWater, clouds, skyAmbient, cloudShadow, env, probe, shadeStars |
+| `src/shaders/trace.wgsl` | 19832 | 18 entrées : cloudLightVolume, aerial, lut, main, shade, shadeMark, shadeLiteFinish, shadeWaterFinish, shadeLiteLight, shadeLite, skyFill, shadeWater, clouds, skyAmbient, cloudShadow, env, probe, shadeStars |
 | `src/shaders/ship.wgsl` | 3111 | 40 entrées : envCopy, envDown, envGGX, envSH, ctlVs, depthVs, depthCutVs, depthCutFs, shadowCutVs, shadowCutFs, vs, mirrorVs, shadowVs, fs, hullDepthVs, hullDepthFs, ownMaskFs, plumeVs, plumeFs, glowVs, glowFs, distVs, distFs, sheathVs, sheathFs, trailVs, trailFs, lampVs, lampFs, compVs, compFs, fsCabin, fsCabinGlass, fsJetGlass, motionVs, motionCutVs, motionCutFs, motionFs, composeColor, composeSurface |
 | `src/shaders/post.wgsl` | 1416 | 18 entrées : gatherH, atrous, beamH, beamV, polgrid, resolve, down, downShip, dof, flareMeter, up, meter, stars, motionBlur, temporal, occlusion, cloudTemporal, taau |
 | `src/system/scenery-raster.ts:208` | 1213 | 31 entrées : cull, cullBoxes, clampBoxes, shadowVs, shadowFs, proxyVs, proxyFs, boxVs, boxFs, bridgeMarkFs, boxMarkVs, boxShadowVs, meshShadowVs, meshVs, meshFs, boxSolidVs, benchCull, benchQuadVs, benchVs, benchShadowVs, farCull, farVs, farQuadVs, farFs, farLampCull, farLampVs, farCarCull, farCarVs, nearCellVs, nearCellShadowVs, farShadowVs |
@@ -2753,20 +2767,20 @@ Leur coût n'apparaît que dans l'intervalle de complétion de la frame (ou d'un
 
 | profil | noyaux (lignes inlinées, en milliers) | total |
 |---|---|---:|
-| `earth-raster` | shade 27.2 · shadeMark 0.3 · shadeLite 7.8 · shadeLiteFinish 1.0 · shadeLiteLight 2.0 · shadeWater 5.8 · shadeWaterOpen 5.0 · shadeWaterFinish 1.3 · shadeStars 2.5 · discs 30.6 · clouds 3.8 · skyFill 0.8 · main 43.5 · env 60.0 · aerial 0.7 | 192k |
-| `earth-raster-wx` | shade 32.3 · shadeMark 0.3 · shadeLite 7.8 · shadeLiteFinish 1.0 · shadeLiteLight 2.0 · shadeWater 5.8 · shadeWaterOpen 5.0 · shadeWaterFinish 1.3 · shadeStars 2.5 · discs 30.6 · clouds 3.8 · skyFill 0.8 · main 46.5 · env 60.0 · aerial 0.7 | 200k |
-| `earth-trace` | main 67.3 · env 64.3 · aerial 0.7 | 132k |
-| `earth-photo` | main 69.1 | 69k |
-| `game-space` | main 55.4 · env 51.7 · aerial 0.7 | 108k |
-| `moon` | main 78.4 · env 51.7 · aerial 0.7 · shadeLite 27.6 | 158k |
-| `moons` | main 79.3 · env 51.7 · aerial 0.7 · shadeLite 27.7 | 159k |
-| `mars` | main 88.6 · env 51.7 · aerial 0.7 · shadeLite 36.5 | 177k |
-| `titan` | main 90.8 · env 51.7 · aerial 0.7 · shadeLite 41.4 | 185k |
-| `venus` | main 90.5 · env 51.7 · aerial 0.7 · shadeLite 42.0 | 185k |
-| `earth-only` | main 50.8 · env 44.8 · aerial 0.7 | 96k |
-| `kerr-jet` | main 32.8 · env 28.5 · lut 28.9 | 90k |
-| `eclipse` | main 46.8 · env 38.7 · aerial 0.7 | 86k |
-| `general` | main 154.2 · env 75.0 · lut 149.7 | 379k |
+| `earth-raster` | shade 27.3 · shadeMark 0.3 · shadeLite 7.8 · shadeLiteFinish 1.0 · shadeLiteLight 2.0 · shadeWater 5.8 · shadeWaterOpen 5.0 · shadeWaterFinish 1.3 · shadeStars 2.5 · discs 30.6 · clouds 3.8 · skyFill 0.8 · main 44.0 · env 60.4 · aerial 0.7 | 193k |
+| `earth-raster-wx` | shade 32.4 · shadeMark 0.3 · shadeLite 7.8 · shadeLiteFinish 1.0 · shadeLiteLight 2.0 · shadeWater 5.8 · shadeWaterOpen 5.0 · shadeWaterFinish 1.3 · shadeStars 2.5 · discs 30.6 · clouds 3.8 · skyFill 0.8 · main 47.0 · env 60.4 · aerial 0.7 | 201k |
+| `earth-trace` | main 67.8 · env 64.7 · aerial 0.7 | 133k |
+| `earth-photo` | main 69.6 | 70k |
+| `game-space` | main 55.7 · env 52.2 · aerial 0.7 | 109k |
+| `moon` | main 78.7 · env 52.2 · aerial 0.7 · shadeLite 27.6 | 159k |
+| `moons` | main 79.6 · env 52.2 · aerial 0.7 · shadeLite 27.7 | 160k |
+| `mars` | main 89.0 · env 52.2 · aerial 0.7 · shadeLite 36.7 | 179k |
+| `titan` | main 91.2 · env 52.2 · aerial 0.7 · shadeLite 41.6 | 186k |
+| `venus` | main 90.9 · env 52.2 · aerial 0.7 · shadeLite 42.2 | 186k |
+| `earth-only` | main 51.1 · env 45.1 · aerial 0.7 | 97k |
+| `kerr-jet` | main 32.9 · env 28.7 · lut 29.0 | 91k |
+| `eclipse` | main 47.1 · env 39.0 · aerial 0.7 | 87k |
+| `general` | main 154.7 · env 75.5 · lut 150.1 | 380k |
 
 <!-- pipeline-inventory:end -->
 

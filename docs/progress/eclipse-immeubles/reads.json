@@ -1,0 +1,20 @@
+[
+ {
+  "label": "totality",
+  "date": "2026-08-12 18:29",
+  "ev": 24.41,
+  "walls": 23.8,
+  "sky": 60.2,
+  "ratio": 0.4,
+  "shot": "remote-results/eclipse-buildings/totality.png"
+ },
+ {
+  "label": "witness-plain-light",
+  "date": "2026-08-12 18:29",
+  "ev": 18.19,
+  "walls": 196.1,
+  "sky": 9.5,
+  "ratio": 20.57,
+  "shot": "remote-results/eclipse-buildings/witness-plain-light.png"
+ }
+]

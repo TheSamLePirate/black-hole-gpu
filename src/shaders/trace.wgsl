@@ -8008,8 +8008,11 @@ fn windsockShade(q: vec3f, Ls: vec3f, E: vec3f, h: f32, view: vec3f) -> vec3f {
   // (N3: the sunlight through the clouds as the map has it — the trees in a cloud's shadow, beside one in the sun)
   let csT = select(-1.0, cloudShadowAt(q * (1.0 + h / EARTH_RM)), (TUNE_GSKIP & 8192u) == 0u);
   if (csT >= 0.0) { vl.x = csT * vl.y; }
-  let Ts = sunThrough(h, mu0);
-  let sky = max(skyFlat(q, h, E, mu0, 1.0), E * nightFloor(1.0, mu0));
+  // (15 Dec 2026 — a solar eclipse: the Sun's share the Moon leaves at the object and its sky's, as the ground's — before, the
+  // near buildings, trees and windsocks kept the full Sun and the day's sky in totality: bright under the eye opened to the dark)
+  let Ts = sunThrough(h, mu0) * sunSeen(q * (1.0 + h / (EARTH_RM * earthSq(q))), Ls);
+  let sk = skySeen(q, Ls);
+  let sky = max(skyFlat(q, h, E, mu0, sk), E * nightFloor(sk, mu0));
   var scShadow = 1.0;
   if (NEAR_DETAIL) { scShadow = sceneryShadow(Lp,WS.xyz); }
   let sun = E * Ts * vl.x * scShadow;
@@ -12281,7 +12284,10 @@ fn earthGround(q: vec3f, rd: vec3f, Ls: vec3f, E: vec3f, fx: vec3f, fy: vec3f, h
   // covers above beyond it)
   let csT = select(-1.0, cloudShadowAt(q * (1.0 + hG / EARTH_RM)), (TUNE_GSKIP & 8192u) == 0u);
   if (csT >= 0.0) { shade = csT; }
-  var Eg = E * sunThrough(hG, mu0) * shade * sunSeen(q * (1.0 + hG / (EARTH_RM * earthSq(q))), Ls);
+  // (the eclipse's share of the Sun: the direct light's and the bounce's below — 15 Dec 2026, the walls lit by the ground round in
+  // totality as by the full Sun)
+  let eclipseSun = sunSeen(q * (1.0 + hG / (EARTH_RM * earthSq(q))), Ls);
+  var Eg = E * sunThrough(hG, mu0) * shade * eclipseSun;
   if (NEAR_DETAIL) { Eg *= sceneryShadow(physicalLs,physicalNormal); }
   if (EARTH_SHADOW_ON) { Eg *= shipShadow(EARTH_SHADOW_POINT); }
   // (near, the mountains' shadows: a peak between the sun and the valley)
@@ -12327,7 +12333,7 @@ fn earthGround(q: vec3f, rd: vec3f, Ls: vec3f, E: vec3f, fx: vec3f, fy: vec3f, h
   // sun's and the sky's on it, at an albedo of 0.18: a cliff's shadow 2–3 stops under the sunlit ground,
   // as the eye sees it, not black)
   let up = dot(physicalNormal, gq);
-  let bounce = (E * sunThrough(hG, mu0) * shade * max(mu0, 0.0) + sky) * groundAlbedoMean(gq) * 0.5 * (1.0 - up);
+  let bounce = (E * sunThrough(hG, mu0) * shade * eclipseSun * max(mu0, 0.0) + sky) * groundAlbedoMean(gq) * 0.5 * (1.0 - up);
   // (Q2: the photograph's light kept by its Sun's — the ground's colour a photograph throughout: the orthophotos, the tiles'
   // imagery, the Blue Marble under them, the regional materials only tinting it —; OSM's colours no photograph: ours whole)
   let rk = mix(photoRelightK(gq, physicalLs, img.o), 1.0, osm.cover * (1.0 - img.o));
@@ -16835,7 +16841,9 @@ fn rasterNormal(px: vec2f, tM: f32, k: u32) -> vec3f {
 // cover's shadow along the Sun's slant —, the Sun's disc over the horizon, the relief's shadow map, the trees' and buildings'
 // (a building's own face lifted off its triangles, along its normal and towards the Sun)
 fn liteSun(q: vec3f, gq: vec3f, hG: f32, Ls: vec3f, Lp: vec3f, Esun: vec3f, fx: vec3f, fy: vec3f, dirW: vec3f, tM: f32, n: vec3f, mesh: bool) -> vec3f {
-  // (Esun: E through the air down to the ground — sunThrough, worked out once by the caller: the bounce reads it too)
+  // (Esun: E through the air down to the ground and the eclipse's share of it — sunThrough, sunSeen, worked out once by the
+  // caller: the bounce reads it too. 15 Dec 2026: the eclipse was applied here alone, the bounce off the ground kept the full Sun —
+  // the walls of Burgos bright orange in totality under the eye opened to the dark)
   var Eg = Esun;
   let csT = select(cloudShadowAt(q * (1.0 + hG / EARTH_RM)), 1.0, (liteSkip() & 32u) != 0u);
   if (csT >= 0.0) {
@@ -16859,7 +16867,6 @@ fn liteSun(q: vec3f, gq: vec3f, hG: f32, Ls: vec3f, Lp: vec3f, Esun: vec3f, fx: 
     }
     Eg *= shade;
   }
-  Eg *= sunSeen(q * (1.0 + hG / (EARTH_RM * earthSq(q))), Ls);
   // (the shadows' normal: a mesh's — a building's, a runway's — its own; the ground's the vertical. 25 Nov 2026: the ground's n
   // here was the depth image's normal (rasterNormal, its neighbours' distances), across the relief's steps — a survey's metre
   // cells, their edges in contour lines — a face turned from the Sun: the relief's and the scenery's shadows skipped there while
@@ -17964,7 +17971,9 @@ fn liteLight(gq: vec3f, q: vec3f, tM: f32, fx: vec3f, fy: vec3f, hG: f32, look: 
   let leaf = atLeaf(at);
   // (liteSkip 4096: the Sun's and the sky's light plain — their transmittances and shadows not read: a measure)
   let plainLight = (liteSkip() & 4096u) != 0u;
-  let Esun = E * sunThrough(hG, mu0);
+  // (EsunAir: through the air; Esun: and the eclipse's share — the direct light's and the bounce's)
+  let EsunAir = E * sunThrough(hG, mu0);
+  let Esun = EsunAir * sunSeen(q * (1.0 + hG / (EARTH_RM * earthSq(q))), Ls);
   var Eg = E;
   if (!plainLight) { Eg = liteSun(q, gq, hG, Ls, Li, Esun, fx, fy, dirW, tM, ng, mesh); }
   var sky = E * 0.15;
@@ -17980,7 +17989,7 @@ fn liteLight(gq: vec3f, q: vec3f, tM: f32, fx: vec3f, fy: vec3f, hG: f32, look: 
   if (HAS_WX && wg > 0.0) {
     let vl = wxVeil(hG, wg, 3u);
     let side = 0.5 * vl.x * (1.0 - vl.x);
-    sky = sky * vl.x + (Esun * max(mu0, 0.0) * skySeen(q, Ls) + sky) * (vl.y - vl.x + side);
+    sky = sky * vl.x + (EsunAir * max(mu0, 0.0) * skySeen(q, Ls) + sky) * (vl.y - vl.x + side);
     moonVeil = vl.y;
   }
   // (a lightning flash — N5 —: its light on the ground for kilometres round)
@@ -18937,7 +18946,9 @@ fn shadeWater(@builtin(workgroup_id) wid: vec3u, @builtin(local_invocation_id) l
   let Li = incidentSun(Lp);
   let LsI = normalize(squashed(Li, ab));
   var Eg = E * sunThrough(hG, dot(gq, Li));
-  if ((liteSkip() & 4096u) == 0u) { Eg = liteSun(q, gq, hG, Ls, Li, Eg, fx, fy, dirW, tM, n, false); }
+  if ((liteSkip() & 4096u) == 0u) {
+    Eg = liteSun(q, gq, hG, Ls, Li, Eg * sunSeen(q * (1.0 + hG / (EARTH_RM * earthSq(q))), Ls), fx, fy, dirW, tM, n, false);
+  }
   var sky = liteSky(q, hG, E, Ls, dot(gq, Lp));
   if ((liteSkip() & 4194304u) == 0u) { sky *= earthSkyOpen(gq, hG, n); }
   var G = accum[idx].rgb;
