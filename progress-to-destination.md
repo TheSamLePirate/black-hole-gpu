@@ -147,6 +147,22 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2026-12-15 11:37 UTC — VC3 : le graphe des chargements et son cliquet (vérification, §8, §19)
+
+- **Contribution** : la vérification formelle des chargements a son graphe, comme l'interface et la simulation (§8
+  « anticiper les compilations »).
+- **Réalisé** : `src/load/graph/` (schéma, graphe courant, règles LOAD-0…7, ancrage), `scripts/load-graph.ts --check`,
+  `tests/load-graph.test.ts` (13 tests, témoins positifs et négatifs), `featureSettings` dans `scripts/load-inventory.ts`,
+  une ligne de la carte des preuves.
+- **Établi** : le graphe (30 transitions, 71 travaux, 7 anticipations) est ancré à 100 % et possède chacun des 407 sites ;
+  57 écarts sont tenus au cliquet : 6 transitions qui tiennent les entrées, 13 classes « à l'aveugle » déclarées, 13 bits de la
+  clé sans anticipation, 25 fonctions qui créent un pipeline synchrone hors d'un constructeur.
+- **Preuve** : vérifié statiquement (Biome, `tsc`, tests, carte des preuves, `check:proofs`, `check:impact` — flight-explore
+  1/1, 10 min, relancé parce que `proof-map.ts` est touché). Les classes restent déclarées, aucune observée.
+- **Limites** : décision de Sam du 15 déc. : rien n'est branché dans `check`, `bun test` (hors `KERR_LOAD_GATE=1`) ni le
+  pre-push avant que le contrôle ait fait ses preuves. Les étiquettes « recharge » des réglages sont déclarées.
+- **Suite** : VC4 (la clé des noyaux en fonction pure, son explorateur).
+
 ### 2026-12-15 01:42 UTC — VC2 : l'inventaire des chargements par l'arbre syntaxique (outil et carte, §8, §19)
 
 - **Contribution** : la carte des chargements est maintenant tenue par un outil, dans les deux sens (§8 « anticiper les

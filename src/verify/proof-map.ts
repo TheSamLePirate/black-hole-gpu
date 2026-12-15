@@ -113,6 +113,12 @@ export const PROOF_MAP: ProofEntry[] = [
   // ---- the proofs' own inventories
   { prefix: "src/sim/graph/", kind: "inventory", by: ["scripts/check-proofs.ts"], why: "the simulation graph's schema" },
   { prefix: "src/systems/graph/", kind: "inventory", by: ["scripts/check-proofs.ts"], why: "the pillars' manifests" },
+  {
+    prefix: "src/load/graph/",
+    kind: "inventory",
+    by: ["scripts/load-graph.ts", "tests/load-graph.test.ts"],
+    why: "the loadings' graph (docs/lore/PLAN-VERIFICATION-CHARGEMENTS.md VC3): its rules' witnesses in the test, the live code by the script",
+  },
   // ---- debts: logic without a test of its own (9 Dec 2026)
   {
     prefix: "src/crew/commands.ts",

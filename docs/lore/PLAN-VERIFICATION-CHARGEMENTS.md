@@ -1,8 +1,9 @@
 # Plan — la vérification formelle des chargements
 
-**État (15 décembre 2026) : VC0, VC1 et VC2 faits ; rien dans `src/`. Mode de travail : normal (aucune mention contraire de
-Sam).** VC0 : les décisions ci-dessous. VC1 : la carte complétée par lecture. VC2 : l'inventaire par l'arbre syntaxique
-(`scripts/load-inventory.ts`). Détail en §7. Prochain lot : VC3. La carte de départ est [CARTE-CHARGEMENTS](CARTE-CHARGEMENTS.md).
+**État (15 décembre 2026) : VC0 à VC3 faits. Mode de travail : normal (aucune mention contraire de Sam).** VC0 : les
+décisions ci-dessous. VC1 : la carte complétée par lecture. VC2 : l'inventaire par l'arbre syntaxique
+(`scripts/load-inventory.ts`). VC3 : le graphe `src/load/graph/` et son contrôle `scripts/load-graph.ts`, **pas encore
+branché** (décision 10). Détail en §7. Prochain lot : VC4. La carte de départ est [CARTE-CHARGEMENTS](CARTE-CHARGEMENTS.md).
 
 Ce plan remplace la phase A et l'architecture `UniverseTelemetry` du [méta-plan Lore](META-PLAN-LORE-PARFAIT.md) : on ne décore
 pas une attente qu'on ne sait ni nommer ni mesurer. Les « triches » narratives viennent après, sur la carte prouvée.
@@ -19,6 +20,7 @@ pas une attente qu'on ne sait ni nommer ni mesurer. Les « triches » narratives
 | 7 | Ce plan est la partie statique et prouvée ; **RM8 de PLAN-REGLAGES-MACHINES reste le lot de mesure**, qui lit le registre de VC5. Les « triches » du Lore sont des réponses candidates à RM11 (D4) |
 | 8 | La clé des noyaux sort de `writeParams` en fonction pure (VC4), pour un explorateur sous Bun |
 | 9 | Ordre des parcours après le vaisseau : caméra libre, parcours sur la Terre, système solaire |
+| 10 | Les contrôles (`load-inventory --check`, `load-graph --check`) ne sont branchés dans `bun run check`, `bun test` ni le pre-push **que quand ils auront fait leurs preuves** (Sam, 15 déc.) |
 | 6 | La méthode est celle de [VERIFICATION-FORMELLE](../VERIFICATION-FORMELLE.md) : graphes existants réutilisés, nouveaux graphes, ancrage par AST, parcours de joueur |
 
 ## 1. Ce qu'on prouve
@@ -131,6 +133,27 @@ tient la carte. Les deux comptent les mêmes 158 pipelines.
   l'étape ; le site par site est le travail du graphe (VC3, LOAD-7).
 - **Non fait** : `--check` n'est branché ni dans `bun run check` ni dans le pre-push (VC3, avec le cliquet et la consigne
   dans CLAUDE.md, à valider par Sam).
+
+### VC3 — le graphe des chargements : fait (15 décembre 2026)
+
+- **Le graphe** (`src/load/graph/`) : `schema.ts` (classes I, V, A, B ; travaux, anticipations, transitions, étiquettes des
+  réglages), `current.ts` (la carte en données : 30 transitions, 71 travaux, 7 anticipations ; sa ligne de base),
+  `verify.ts` (LOAD-0 à LOAD-7, pur), `grounding.ts` (fichiers et ancres). Ligne dans la carte des preuves
+  (`src/verify/proof-map.ts`, sorte « inventory »).
+- **Le contrôle** : `bun scripts/load-graph.ts --check` joint le graphe et les 407 sites de l'inventaire. Ancrage 100 % ;
+  LOAD-0, LOAD-6, LOAD-7 sans erreur ; **57 écarts tenus au cliquet** (`LOAD_BASELINE`) : 6 transitions qui tiennent les
+  entrées (LOAD-1), 13 classes « à l'aveugle » déclarées, à froid ou à chaud (LOAD-2), 13 bits de la clé que rien n'anticipe
+  (LOAD-3), 25 fonctions qui créent un pipeline synchrone hors d'un constructeur (LOAD-4). Un écart peut sortir, aucun ne
+  peut entrer.
+- **Ce que vaut chaque règle** : LOAD-0, LOAD-6, LOAD-7 et la cohérence de LOAD-3 (« aucune transition déclarée invisible à
+  froid sur un bit qu'elle n'anticipe pas ») sont des erreurs. LOAD-1, LOAD-2 et LOAD-3 jugent des classes **déclarées** ;
+  LOAD-4 lit la syntaxe. LOAD-5 n'a pas de règle ici (VC5). Les étiquettes « recharge » de LOAD-6 sont déclarées, pas
+  dérivées ; « recompile » est vérifiée contre `featuresOf` lu dans l'arbre syntaxique.
+- **Témoins** (`tests/load-graph.test.ts`, 13 tests) : un petit monde propre (témoin négatif) ; chaque règle voit son défaut
+  injecté (témoin positif). Le contrôle du vrai code n'est dans `bun test` que sous `KERR_LOAD_GATE=1` (décision 10) ; passé
+  ainsi le 15 déc.
+- **Vérifié** : Biome, `tsc`, la carte des preuves, `check:proofs`, `check:impact` (flight-explore relancé par la carte des
+  preuves touchée, 1/1 en 10 min). **Non fait** : aucune observation ; le contrôle n'est pas branché.
 
 ## 8. Questions ouvertes
 

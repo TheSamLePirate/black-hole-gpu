@@ -201,6 +201,25 @@ export function mapRefs(body: string): { path: string; line: number | null }[] {
   return out;
 }
 
+/** The settings a `featuresOf(s)` method reads (`s.<name>`), from its syntax tree: what changes the kernels' key (LOAD-6). */
+export function featureSettings(text: string): string[] {
+  const sf = ts.createSourceFile("x.ts", text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+  const out = new Set<string>();
+  const visit = (n: ts.Node) => {
+    if (ts.isMethodDeclaration(n) && n.name.getText(sf) === "featuresOf" && n.body) {
+      const param = n.parameters[0]?.name.getText(sf);
+      const read = (e: ts.Node) => {
+        if (ts.isPropertyAccessExpression(e) && ts.isIdentifier(e.expression) && e.expression.text === param) out.add(e.name.text);
+        ts.forEachChild(e, read);
+      };
+      read(n.body);
+    }
+    ts.forEachChild(n, visit);
+  };
+  visit(sf);
+  return [...out].sort();
+}
+
 const ROOT = new URL("..", import.meta.url).pathname;
 const DOC = `${ROOT}docs/lore/CARTE-CHARGEMENTS.md`;
 const BEGIN = "<!-- load-inventory:begin (bun scripts/load-inventory.ts --write) -->";

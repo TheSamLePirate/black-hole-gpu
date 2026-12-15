@@ -2,7 +2,9 @@
 
 *Premier jet du 15 décembre 2026 (01:18 UTC), `main` à `1b713b229` ; **complétée par VC1 le même jour** (transitions de jeu,
 appareils, scènes, premiers usages) **et tenue depuis VC2 par `bun scripts/load-inventory.ts --check`** (chaque fichier, bit de
-la clé et étape de chargement du code y est nommé ; annexe B générée). Lecture statique du code et de [GRAPHICS-PIPELINE.md](../GRAPHICS-PIPELINE.md) §5 et §7.
+la clé et étape de chargement du code y est nommé ; annexe B générée) ; **écrite en données depuis VC3** dans
+`src/load/graph/current.ts`, vérifiée par `bun scripts/load-graph.ts --check`. Les deux se tiennent ensemble : une ligne
+changée ici change là. Lecture statique du code et de [GRAPHICS-PIPELINE.md](../GRAPHICS-PIPELINE.md) §5 et §7.
 Aucun code modifié, aucun test lancé, aucune mesure nouvelle.*
 
 **But** : savoir, pour chaque événement du jeu qui lance un chargement, une compilation ou un changement de shader, ce que le
