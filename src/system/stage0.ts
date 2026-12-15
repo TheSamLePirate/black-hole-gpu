@@ -27,9 +27,11 @@ export interface Stage0View {
   /** the gain that shows the stage's colours as written: pre-exposure ÷ 2^EV, the EV of the stage's start */
   gain: number;
   time: number;
+  /** C3 (D8): a spacecraft's shutters closed over the windows, 0 open … 1 shut (drawn where the world would be) */
+  shutters?: number;
 }
 
-export const STAGE0_FLOATS = 11 * 4;
+export const STAGE0_FLOATS = 12 * 4;
 
 /** the shadow's angular radius seen from r [M] (Schwarzschild's: b = 3√3 M; sin α = b √(1 − 2M/r) / r), as a sine */
 export function shadowSine(r: number): number {
@@ -56,6 +58,7 @@ export function stage0Inputs(v: Stage0View, out: Float32Array<ArrayBuffer> = new
   // aberration left out: a stand-in)
   set(9, -1, 0, 0, b.ab);
   set(10, ...b.tint, n?.radius ?? 1);
+  set(11, Math.min(1, Math.max(0, v.shutters ?? 0)), 0, 0, 0);
   return out;
 }
 

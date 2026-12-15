@@ -36,7 +36,7 @@ le M1 Max et de 24 sur le mini ; compilations prévues, sans image figée ; cock
 simulation figée. Chantiers A (mesure) → B + C → D. A0–A5 faits (registre des attentes, matrice mesurée sur les deux Macs, premier parcours à froid, orbite tracée inventoriée, boutons
 classés) ; B1 (clé en fonction pure) et B2 (étage 0 : plus d'image figée quand une clé manque, e2e `stage0`) faits ; B3 (file d'anticipation unique) et B4 (calibration après un changement des shaders) faits en première étape, ainsi que C1 (un seul état d'attente, `__bh.loads.wait()`, lu par TARS) et le premier lot de B5 (pipelines tardifs une fois par device). **Gros e2e de fin de B à vrai froid sur le mini : 0 s d'image
 figée (avant 20,3 s), voile du lancement 3,1 s (avant 27,9 s)** ; reste la saccade (≈ 0,7 s entre images pendant les compilations).
-C2 (cockpit sur l'étage 0) fait ; B6 attend Q24 ; prochain lot : C3.
+C2 (cockpit sur l'étage 0) et C3 (vue cockpit prise, volets des vaisseaux) faits ; B6 attend Q24 ; prochain lot : C4.
 
 **Immeubles pendant une éclipse (15 déc.)** — En totalité, les murs de Burgos brillaient en orange : la lumière renvoyée par le sol
 prenait le plein Soleil. Corrigé dans le raster, le sol tracé et le décor tracé ; murs ÷ ciel 5,3 → 0,40, gardé par l'e2e
@@ -173,6 +173,22 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-15 19:15 UTC — C3 : la vue cockpit prise et les volets fermés pendant l'attente (PLAN-REGLAGES-MACHINES, §19, D8)
+
+- **Contribution** : chantier C, décision D8 de Sam. Quand le monde ne peut pas s'afficher (étage 0 ou image retenue, 400 ms au
+  moins), la vue cockpit est prise ; dans un vaisseau (Ranger, Lander, Endurance), des volets se ferment sur les fenêtres ; le monde
+  revenu, la vue d'avant est rendue. Un choix de vue du joueur pendant l'attente l'emporte. ⌫ et Escape inchangés.
+- **Changements** : `src/load/wait-view.ts` (machine pure) et `tests/wait-view.test.ts` (7) ; machine `cam-wait-view` au graphe de la
+  simulation ; `main.ts` (appliquée à chaque image, sans toast ni URL) ; `renderer.ts` (`shuttersTarget`, `shutters` adoucis) ;
+  `shaders/stage0.wgsl` et `system/stage0.ts` (les lames, 12ᵉ vec4) ; `__bh.loads.waitView()`, TARS `perf().graphics.waitView` ;
+  BH-API, GRAPHICS-PIPELINE.
+- **Preuve** : tests unitaires ; e2e `stage0` sur ce Mac sans fenêtre (6/6) : un Ranger en poursuite passe en cockpit, volets à 1,00,
+  puis la poursuite revient, volets à 0. Planche [c3-volets-2026-12-15.png](docs/progress/reglages-machines/c3-volets-2026-12-15.png).
+  Premier essai : les volets dessinés par l'affichage ne se voyaient pas, le verre du Ranger étant dessiné dans la scène ; ils sont
+  maintenant dessinés par l'étage 0, là où serait le monde.
+- **Limites** : le style des lames est un premier jet, à montrer à Sam (avec Q20) ; à l'ouverture le monde revient d'un coup (l'étage 0
+  cesse) ; coût non mesuré. Suite : C4 (le filaire qui s'étoffe).
 
 ### 2026-12-15 18:55 UTC — Fin de B (gros e2e, en partie) et C2 : plus d'image figée à vrai froid, le cockpit sur l'étage 0 (PLAN-REGLAGES-MACHINES, §7, §19)
 

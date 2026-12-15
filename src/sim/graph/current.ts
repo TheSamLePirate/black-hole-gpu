@@ -372,6 +372,24 @@ export const CURRENT_SIM_GRAPH: SimGraph = {
       bhReachable: true,
     },
     {
+      // (PLAN-REGLAGES-MACHINES C3, Sam's D8, 15 Dec 2026: while the world cannot be shown — stage 0 or the image held — the cockpit
+      // view taken, a spacecraft's shutters shut; the player's view given back after, their own choice meanwhile winning. Not an
+      // automation ⌫ cuts: the plan keeps ⌫ and Escape as they were. Proved by tests/wait-view.test.ts — a pure machine —, the
+      // shutters drawn by display.wgsl eye.z)
+      id: "cam-wait-view",
+      domain: "camera",
+      label: "The View While the World Loads (forced cockpit, spacecraft shutters)",
+      file: "src/load/wait-view.ts",
+      anchor: "export function waitViewStep",
+      states: ["free", "forced", "yielded"],
+      // (every craft the game flies — load/wait-view.ts craftClass: spacecraft shuttered, aircraft not)
+      crafts: "all",
+      mustClearOnRelease: false,
+      mustResetOnVesselSwitch: false,
+      tarsReachable: true,
+      bhReachable: true,
+    },
+    {
       id: "cam-spectator-free",
       domain: "camera",
       label: "Free Camera, Spectator, Cinematics, Voyage & CineVoyage",

@@ -11,6 +11,7 @@
 //   await __bh.game.audit({ planner: true })
 
 import { waitTracker } from "../load/wait-state";
+import { waitView } from "../load/wait-view";
 import { windowsIntegratedGpu } from "../tier";
 import { gpuTipText } from "../ui/gpu-tip";
 import { runwaySitesNear, siteByName, worldSite } from "../world/fieldsite";
@@ -1169,6 +1170,8 @@ export class GameTools {
       graphics: {
         // (C1: what the player waits for now — load/wait-state.ts —, as the meter and __bh.loads.wait() say it)
         wait: waitTracker.state,
+        // (C3: the view while the world cannot be shown — forced cockpit, shutters)
+        waitView: { phase: waitView.state.phase, shutters: waitView.state.shutters },
         compiling: r.compilingNow,
         compilesPending: r.compilesPending,
         sceneCompileEtaS: r.sceneCompileEta(),

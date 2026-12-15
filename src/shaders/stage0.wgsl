@@ -18,6 +18,7 @@ struct Stage0 {
   light: vec4f,  // the direction the light comes from, camera frame; w: the hole shadow's sine of angular radius
   hole: vec4f,   // the hole's direction, camera frame; w: the near body's a/b (its polar squash; 1 a sphere)
   tint: vec4f,   // the body's colour (linear); w: its radius in the tracer's depth unit (moments.y)
+  shut: vec4f,   // x: C3's shutters over a spacecraft's windows (0 open … 1 shut — PLAN-REGLAGES-MACHINES, D8); yzw unused
 }
 
 @group(0) @binding(0) var<uniform> S: Stage0;
@@ -122,6 +123,15 @@ fn stage0(@builtin(global_invocation_id) gid: vec3u) {
       // (the depth in the tracer's unit — moments.y, as skyFill writes it)
       depth = t * S.tint.w;
     }
+  }
+  // (C3, D8: a spacecraft's shutters drawn where the world would be — dark brushed slats a few tens of pixels apart, a lip of light
+  // on each, their seams black; the cockpit's glass, drawn in the scene, shows them as it would show the world)
+  if (S.shut.x > 0.0) {
+    let f = fract(f32(gid.y) / max(S.res.y / 22.0, 12.0));
+    let lip = smoothstep(0.0, 0.18, f) * (1.0 - smoothstep(0.55, 1.0, f));
+    let seam = smoothstep(0.0, 0.05, f) * (1.0 - smoothstep(0.95, 1.0, f));
+    let brush = 0.92 + 0.08 * f32(hash3(vec3u(gid.x / 2u, gid.y / 20u, 7u)) & 1023u) / 1023.0;
+    col = mix(col, vec3f(0.030, 0.034, 0.040) * (0.6 + 0.9 * lip) * seam * brush, S.shut.x);
   }
   accum[idx] = vec4f(col * S.fwd.w, 1.0);
   moments[idx] = vec2f(0.0, depth);

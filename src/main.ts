@@ -389,6 +389,7 @@ import { fmtWarp, realTimeSpeed, stepWarp, warpLadder } from "./clock";
 import { clock, loading, setLeftWord } from "./loading";
 import { calibrator } from "./load/calibration";
 import { waitTracker } from "./load/wait-state";
+import { craftClass, waitView } from "./load/wait-view";
 import { loadRegister } from "./load/register";
 import { preventPageZoom } from "./ui/nozoom";
 import { watchMobile } from "./ui/mobile";
@@ -12622,6 +12623,22 @@ async function main() {
           imageHeld: !!st && !renderer.sceneFresh,
           tiles: renderer.earthTiles.pending,
         });
+        // (C3 — D8: the world not shown, the cockpit view taken — a spacecraft's shutters shut — and the player's view given back
+        // after; their own choice meanwhile wins — load/wait-view.ts. Not saved in the URL: the forced view is the wait's)
+        const ww = waitTracker.state;
+        const wantMount = waitView.step({
+          now,
+          worldMissing: ww.world === "stage0" || ww.world === "held",
+          flying: settings.ship && !camera.spectating,
+          craft: craftClass(settings.vessel),
+          mount: settings.shipMount,
+        });
+        if (wantMount && wantMount !== settings.shipMount && (MOUNTS as Record<string, unknown>)[wantMount]) {
+          settings.shipMount = wantMount;
+          camera.viewReset();
+          refreshGui();
+        }
+        renderer.shuttersTarget = waitView.state.shutters;
       });
     // (a recording kept — RV7 —: the frame just encoded, as it was drawn)
     // (its clock the flight's steps, every one — a frame not drawn (the rate's cap) still stepped: its step carried to the next kept)

@@ -1,5 +1,6 @@
 import { calibrator } from "./load/calibration";
 import { waitTracker } from "./load/wait-state";
+import { waitView } from "./load/wait-view";
 import { loadRegister } from "./load/register";
 import { trafficAudit } from "./traffic/audit";
 import { escapeStack } from "./ui/keys";
@@ -917,6 +918,9 @@ export function installBh(c: BhContext) {
         /** C1 — the one wait state (load/wait-state.ts): waiting, its kind (gpu, veil, compile, data), what, since [ms], the time
          *  announced [s], what the world shows (full, partial, stage0, held), the works the image does not wait for */
         wait: () => waitTracker.state,
+        /** C3 — the view while the world cannot be shown (load/wait-view.ts): its phase, the view to give back, the shutters wanted
+         *  and drawn */
+        waitView: () => ({ ...waitView.state, shuttersDrawn: renderer.shutters }),
         calibration: () => calibrator.state(renderer),
         calibrate: (keys?: number[]) => (keys ? renderer.calibrate(keys) : calibrator.start(renderer, Date.now())),
         calibrationStop: () => renderer.anticipation.drop("calibration", performance.now()),

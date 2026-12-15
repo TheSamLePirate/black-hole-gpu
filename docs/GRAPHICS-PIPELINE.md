@@ -1827,8 +1827,10 @@ compilation à la création du device, mesuré sur le M1 Max en headless) dessin
 en globe filaire éclairé sur sa vraie figure (WGS84 pour la Terre ; son graticule de 30° à 0,001°, chaque niveau apparu quand ses
 lignes s'écartent de 4 pixels), le bleu de l'air près du sol, l'ombre du trou noir et un anneau, des points pour les étoiles. Il
 remplace le dernier cas de `traceVariant` (l'image gardée : classe A) ; `__bh.loads` le classe V « stage-0 ». Son exposition est
-celle de sa première image (une exposition suivie image à image courrait après sa propre image). Les liaisons : un uniforme à lui et
-les `accum`, `moments`, `stamps` de la cible.
+celle de sa première image (une exposition suivie image à image courrait après sa propre image). Les liaisons : un uniforme à lui
+(12 vec4) et les `accum`, `moments`, `stamps` de la cible. **Les volets** (C3, 15 déc. 2026, D8) : dans un vaisseau, la vue cockpit
+prise pendant l'attente (`load/wait-view.ts`), l'étage 0 dessine des lames sombres là où serait le monde (`shut.x`, 0 ouvert … 1
+fermé, adouci en 0,6 s par le renderer) ; le verre du cockpit, dessiné dans la scène, les montre comme il montrerait le monde.
 `shadeLite` → `skyFill` → `clouds` (une image du ciel et du sol en quelques secondes) → `main` → `shadeWater`,
 `shadeMark`, `shadeStars` → `env` → `shade` (si décor), `discs` → [attente 1re image et fin du titre] → `lut`, `aerial`.
 Si une autre clé couvre déjà le tracé (`coveringVariant`), les noyaux raster passent avant `main`. Le **noyau général**

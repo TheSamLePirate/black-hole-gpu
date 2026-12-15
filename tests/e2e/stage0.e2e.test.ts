@@ -119,6 +119,34 @@ describe.skipIf(!E2E)("stage 0: an image when no tracer kernel can draw the scen
       expect(await app.js<boolean>("__bh.loads.stage0().now")).toBe(false);
     }, 240_000);
 
+  test("C3: a Ranger in the chase view — the world missing: the cockpit taken, the shutters shut, then the chase view given back", async () => {
+    await app.js(`(() => { __bh.preset("Earth: the Himalaya from orbit"); __bh.settings.vessel = "ranger"; __bh.settings.ship = true;
+      __bh.settings.shipMount = "chase"; __bh.refresh(); __bh.camera.viewReset(); return 1; })()`);
+    if ((await app.waitOptional(KERNELS_IN, 60_000)) === null) console.log("  C3: kernels not all in at 60 s");
+    await Bun.sleep(1500);
+    await app.shot(`${OUT}/c3-0-chase.png`);
+    const before = await app.js<string>("__bh.settings.shipMount");
+    await app.js("(__bh.loads.reset(), __bh.loads.missKernels(2500), true)");
+    await Bun.sleep(1400);
+    const mid = await app.js<{ phase: string; shutters: number; shuttersDrawn: number; mount: string }>(
+      "({ ...__bh.loads.waitView(), mount: __bh.settings.shipMount })",
+    );
+    await app.shot(`${OUT}/c3-1-shut.png`);
+    await Bun.sleep(2200);
+    const after = await app.js<{ phase: string; shutters: number; shuttersDrawn: number; mount: string }>(
+      "({ ...__bh.loads.waitView(), mount: __bh.settings.shipMount })",
+    );
+    await app.shot(`${OUT}/c3-2-back.png`);
+    console.log(
+      `  C3: before ${before}; mid-wait ${mid.mount}, ${mid.phase}, shutters ${mid.shutters} (drawn ${mid.shuttersDrawn.toFixed(2)}); after ${after.mount}, ${after.phase}, shutters drawn ${after.shuttersDrawn.toFixed(2)}`,
+    );
+    expect(before).toBe("chase");
+    expect(mid).toMatchObject({ phase: "forced", mount: "cockpit", shutters: 1 });
+    expect(mid.shuttersDrawn).toBeGreaterThan(0.9);
+    expect(after).toMatchObject({ phase: "free", mount: "chase", shutters: 0 });
+    expect(after.shuttersDrawn).toBeLessThan(0.05);
+  }, 120_000);
+
   test("the old path (stage 0 off): the kernels missing 2.5 s — the image held, A", async () => {
     await app.js("(__bh.loads.setStage0(false), __bh.loads.reset(), __bh.loads.missKernels(2500), true)");
     await Bun.sleep(3500);

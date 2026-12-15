@@ -5263,6 +5263,15 @@ export class Renderer {
     // (the telescope's spot — a sensor's frame, not the eye's —: no Purkinje shift; its black point, the sky behind
     // the target as the frame exposes it, a little under it)
     const spot = target === this.live && this.meterSpot && this.spotSky > 0;
+    // (C3 — PLAN-REGLAGES-MACHINES, D8: the shutters eased towards what load/wait-view.ts wants, 0.6 s from open to shut; the live
+    // image's — stage 0 draws them where the world would be: the cockpit's glass, drawn in the scene, shows them as it shows it)
+    if (target === this.live) {
+      const now = performance.now();
+      const dt = Math.min(0.1, Math.max(0, (now - this.shuttersAt) / 1000));
+      this.shuttersAt = now;
+      const d = this.shuttersTarget - this.shutters;
+      this.shutters += Math.sign(d) * Math.min(Math.abs(d), dt / 0.6);
+    }
     this.device.queue.writeBuffer(
       this.displayBuf,
       128,
@@ -6985,6 +6994,7 @@ export class Renderer {
         holeR: cam.region === "hole" ? cam.r : null,
         gain: preExposure(this.stage0EV) / 2 ** this.stage0EV,
         time: this.lastTime,
+        shutters: s.ship ? this.shutters : 0,
       },
       this.prof.pass("stage 0"),
     );
@@ -7736,6 +7746,11 @@ export class Renderer {
   stage0Now = false;
   private stage0Prev = false;
   private stage0EV = 0;
+  /** PLAN-REGLAGES-MACHINES C3 (D8): the spacecraft's shutters over its windows — wanted (load/wait-view.ts, main.ts: 0 open … 1
+   *  shut) and drawn (eased, 0.6 s from open to shut: stage 0 draws them, shaders/stage0.wgsl shut) */
+  shuttersTarget = 0;
+  shutters = 0;
+  private shuttersAt = 0;
   /** B2's witness lever (__bh.loads.missKernels): until this time [ms, performance.now] the scene's realtime tracer kernels are taken as
    *  missing — stage 0 draws, as on a cold cache */
   missKernelsUntil = 0;
