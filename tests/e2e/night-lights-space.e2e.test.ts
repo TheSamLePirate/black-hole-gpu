@@ -22,6 +22,10 @@ interface Read {
   altKm: number;
   ev: number;
   raise: number;
+  /** the night side's shown share and the rim cap's weight the meter read (renderer.rimNightShare, rimWeightNow) */
+  rimW: number;
+  /** the shot's pixels */
+  px: number;
   /** warm lit pixels (the cities: luma ≥ 30, red over blue by 15 %) */
   city: number;
   /** all lit pixels (luma ≥ 30) */
@@ -51,7 +55,7 @@ function measure(file: string) {
       if (r >= 1.15 * b) city++;
     }
   }
-  return { city, lit, sat, mean: sum / n };
+  return { city, lit, sat, mean: sum / n, px: n };
 }
 
 describe.skipIf(!E2E)("the night side's cities from space: Sam's views", () => {
@@ -68,8 +72,9 @@ describe.skipIf(!E2E)("the night side's cities from space: Sam's views", () => {
     await app.exposureSettled(8000);
     await app.exposureSettled(8000);
     await app.waitFor("document.querySelectorAll('.sp-toast').length === 0", 12_000);
-    const v = await app.js<{ altKm: number; ev: number; raise: number }>(
-      `({ altKm: __bh.renderer.liveAltKm, ev: __bh.renderer.autoExposureEV, raise: __bh.renderer.spaceRaiseNow })`,
+    const v = await app.js<{ altKm: number; ev: number; raise: number; rimW: number }>(
+      `({ altKm: __bh.renderer.liveAltKm, ev: __bh.renderer.autoExposureEV, raise: __bh.renderer.spaceRaiseNow,
+        rimW: __bh.renderer.rimWeightNow })`,
     );
     const shot = `${OUT}/${name}.png`;
     await app.shot(shot);
@@ -143,8 +148,9 @@ describe.skipIf(!E2E)("the night side's cities from space: Sam's views", () => {
     const after = await look("eclipse-after", views.eclipse, false);
     expect(before.altKm).toBeGreaterThan(59_000);
     expect(before.altKm).toBeLessThan(60_000);
-    expect(before.sat).toBeGreaterThan(200);
-    expect(after.sat).toBeLessThan(0.1 * before.sat);
+    // (in shares of the image: the same at every size — the rim's brightest RIM_SHARE, 0.02 %, may reach white)
+    expect(before.sat / before.px).toBeGreaterThan(1e-3);
+    expect(after.sat / after.px).toBeLessThan(6e-4);
     expect(before.ev - after.ev).toBeGreaterThan(3);
     expect(app.cdp.errors).toEqual([]);
   }, 300_000);

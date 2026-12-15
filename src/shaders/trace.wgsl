@@ -2340,10 +2340,11 @@ fn ourSegment(o: vec3f, d: vec3f, tMax: f32, out: ptr<function, WhOut>, gObs: f3
     let R = bodyRadius(k);
     if (b <= 0.0 || (hit && tBest < b)) { continue; }
     let r = length(c - b * d) / R;
-    if (r <= 1.0 || r > 12.0) { continue; }
-    // (faded out from 6 to 12 radii, where it stops: seen from the Earth's shadow — the exposure a night's, 15 Dec 2026, Sam's view
-    // from 59 445 km — its cut at 12 radii was a hard circle round the Sun, as bright as a city's lights there)
-    (*out).glow += (*out).tint * sunCorona(k, normalize(d * b - c), r, gObs, P.time.x) * (1.0 - smoothstep(6.0, 12.0, r));
+    if (r <= 1.0 || r > 16.0) { continue; }
+    // (faded out from 10 to 16 radii, where it stops: seen from the Earth's shadow — the exposure a night's, 15 Dec 2026, Sam's view
+    // from 59 445 km — its cut at 12 radii was a hard circle round the Sun, as bright as a city's lights there; within 10 radii as
+    // before — the totality's streamers from Burgos, 12 Aug 2026, unchanged: faded from 6, their tips were shortened)
+    (*out).glow += (*out).tint * sunCorona(k, normalize(d * b - c), r, gObs, P.time.x) * (1.0 - smoothstep(10.0, 16.0, r));
   }
   // our stars' disks, their edges antialiased: a pixel's share of the disk (not a point: in or out as the
   // samples jitter) — the image's brightest light by far, its bloom over the whole frame steady from frame

@@ -52,17 +52,29 @@ export function spaceRaise(mInc: number, ratio: number, lit2: number): number {
 // disc) held at RIM_LEVEL; the night side then darker, as a camera exposing the ring shows it (Kaguya's, Apollo 12's). Weighed in
 // from SPACE_EYE_H0 to SPACE_EYE_H1, never past the night's floor in the air.
 
-/** the image's share the rim's level is read at (a thin ring at 1 000 px over 670 000: ~0.15 %) */
+// Only with the camera in the Earth's shadow (the same day: sunlit 1 393 km over the night, the exposure raised for the cities —
+// spaceRaise —, a sunlit limb's sliver entering a wider frame pulled the exposure 12 EV down with them). The image's shares and
+// their ratios did not tell the two apart: the meter's histogram is 64 × 64 cells, each a mean of 16 points — a 1-px ring and a
+// sliver alike a few cells —, and the sliver's cells over white outnumbered the ring's. Whether the camera itself is in the
+// shadow does: there the eye is the night's for its own sake and a bright rim is what it looks at; sunlit, the night side is.
+
+/** the image's share the rim's level is read at — of the meter's 4 096 cells, two: the ring's brightest, not the refracted Sun's
+ *  one cell (0.02 % read that one: the ring then dim grey, 17.9 EV) */
 export const RIM_SHARE = 5e-4;
 /** that share's displayed level, at most (1: white — the tone map's shoulder keeps its hue under it) */
 export const RIM_LEVEL = 1;
 
+/** The rim cap's weight [0 … 1]: hM the camera's height [m] (the air's top weighed in), inShadow the camera in the Earth's shadow
+ *  (the meter's light at the camera under the night's 3·10⁻⁵ of the sunlight). */
+export function rimWeight(hM: number, inShadow: boolean): number {
+  return inShadow ? smooth(SPACE_EYE_H0, SPACE_EYE_H1, hM) : 0;
+}
+
 /**
  * The exposure with the rim held [the meter's m]: m the meter's so far, lit the image's brightest RIM_SHARE displayed at the
- * exposure 1 (the meter's gain in; 0 or less: nothing lit), hM the camera's height [m]. Only ever less.
+ * exposure 1 (the meter's gain in; 0 or less: nothing lit), w rimWeight's. Only ever less.
  */
-export function rimCap(m: number, lit: number, hM: number): number {
-  const w = smooth(SPACE_EYE_H0, SPACE_EYE_H1, hM);
+export function rimCap(m: number, lit: number, w: number): number {
   if (!(w > 0) || !(lit > 0) || !(m > 0)) return m;
   const top = RIM_LEVEL / lit;
   return top < m ? m * (top / m) ** w : m;

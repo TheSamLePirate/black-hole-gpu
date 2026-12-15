@@ -50,17 +50,27 @@ test("between: in proportion, monotonic, continuous", () => {
 });
 
 test("the rim held under white above the air, only ever less, nothing low in the air", async () => {
-  const { RIM_LEVEL, rimCap } = await import("../src/system/space-eye");
-  // (Sam's ring at 59 445 km: 6–9 EV over the night's exposure — its brightest at 2^8 as displayed)
+  const { RIM_LEVEL, rimCap, rimWeight } = await import("../src/system/space-eye");
+  // (Sam's ring at 59 445 km: 6–9 EV over the night's exposure — its brightest at 2^8 as displayed —, a night side of few lights)
   const m = 1;
-  expect(rimCap(m, 256, 59_445e3)).toBeCloseTo(RIM_LEVEL / 256, 9);
-  // (nothing brighter than the sky's reference, or the rim already under white: unchanged)
-  expect(rimCap(m, 0, 59_445e3)).toBe(m);
-  expect(rimCap(m, 0.5, 59_445e3)).toBe(m);
+  // (the ring seen from the Earth's shadow)
+  const w = rimWeight(59_445e3, true);
+  expect(w).toBe(1);
+  expect(rimCap(m, 256, w)).toBeCloseTo(RIM_LEVEL / 256, 9);
+  // (nothing lit, or the rim already under white: unchanged)
+  expect(rimCap(m, 0, w)).toBe(m);
+  expect(rimCap(m, 0.5, w)).toBe(m);
   // (in the air: the night's floor and rules as they were)
-  expect(rimCap(m, 256, 10e3)).toBe(m);
+  expect(rimWeight(10e3, true)).toBe(0);
   // (through the air's top, between)
-  const mid = rimCap(m, 256, (SPACE_EYE_H0 + SPACE_EYE_H1) / 2);
+  const mid = rimCap(m, 256, rimWeight((SPACE_EYE_H0 + SPACE_EYE_H1) / 2, true));
   expect(mid).toBeLessThan(m);
   expect(mid).toBeGreaterThan(RIM_LEVEL / 256);
+});
+
+test("sunlit over the night side (the exposure raised for the cities): a limb's sliver does not pull it down", async () => {
+  const { rimCap, rimWeight } = await import("../src/system/space-eye");
+  // (1 393 km, the camera sunlit, a wide frame with the sunlit limb in a corner — its cells far over white)
+  expect(rimWeight(1393e3, false)).toBe(0);
+  expect(rimCap(1, 4096, rimWeight(1393e3, false))).toBe(1);
 });

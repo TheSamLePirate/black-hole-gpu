@@ -8,7 +8,9 @@ import { WGS84_F } from "../../src/system/ellipsoid";
 import type { Vec3 } from "../../src/math/vec3";
 
 const trace = await Bun.file(new URL("../../src/shaders/trace.wgsl", import.meta.url)).text();
-const helpers = trace.slice(trace.indexOf("fn eclipsePhysical("), trace.indexOf("// The air along ro + t rd"));
+// (the eclipse's helpers alone, up to the auroras' section: the auroras came to lie between them and « The air along », and the
+// slice read their airHeight and EARTH_AB — « unresolved value 'EARTH_AB' », found 15 Dec 2026)
+const helpers = trace.slice(trace.indexOf("fn eclipsePhysical("), trace.indexOf("// ---- The auroras ("));
 afterAll(stopServer);
 
 test.skipIf(!E2E)(

@@ -349,7 +349,7 @@ import {
   WGS84_F,
 } from "./system/ellipsoid";
 import { AIR_K, MSLUT_OFF, setTransmittanceLut, sunThroughY, TransmittanceLutBuilder } from "./system/earth-air";
-import { RIM_SHARE, rimCap, spaceDarkRatio, spaceRaise } from "./system/space-eye";
+import { RIM_SHARE, rimCap, rimWeight, spaceDarkRatio, spaceRaise } from "./system/space-eye";
 import { AerosolFeed, AOD_DEFAULT } from "./system/aerosols";
 import { sameWeatherSamples } from "./system/weather-grid-layout";
 import { WeatherGridFeed, WXGRID_STEP, WXGRID_VEC4S } from "./system/weather-grid";
@@ -11290,6 +11290,8 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
   private meterHeightM = 0;
   /** (__bh) the last meter reading's space raise [×] (1: none) — what spaceRaise gave over the incident meter */
   spaceRaiseNow = 1;
+  /** (__bh) the last meter reading's rim cap weight (space-eye.ts rimWeight; 0: none) */
+  rimWeightNow = 0;
   /** (a measure's lever — the A/B of night-lights-space.e2e) the space eye left out — its raise and its rim's cap (space-eye.ts):
    *  the meter as before 15 Dec 2026 */
   spaceEyeOff = false;
@@ -11460,13 +11462,17 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     // Earth before the Sun, a sunlit crescent — held under white, past the night's floor: the image's brightest RIM_SHARE (more
     // than the stars' few pixels, the Sun's disc, the Moon's — the ring under the sky's reference the 0.5 % rule reads above), as a
     // camera exposing it shows it)
+    // (only with the camera in the Earth's shadow — the eye adapted to the night for its own sake —: sunlit over the night side,
+    // the exposure raised for the cities, a limb's sliver in a wider frame pulled it 12 EV down with them — rimWeight)
+    this.rimWeightNow = 0;
     if (this.meterInAir && !this.meterSpotUsed && darkEye && this.meterHeightM > 0 && !this.spaceEyeOff) {
+      this.rimWeightNow = rimWeight(this.meterHeightM, this.eyeIncident < 3e-5);
       let a = 0;
-      for (let b = 127; b >= 1; b--) {
+      for (let b = 127; b >= 1 && this.rimWeightNow > 0; b--) {
         const before = a;
         a += h[b]!;
         if (a >= RIM_SHARE * total) {
-          m = rimCap(m, within(b, before, RIM_SHARE * total) * this.meterGain, this.meterHeightM);
+          m = rimCap(m, within(b, before, RIM_SHARE * total) * this.meterGain, this.rimWeightNow);
           break;
         }
       }

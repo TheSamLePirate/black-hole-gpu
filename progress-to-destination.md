@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 15 déc. 12:41 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 15 déc. 13:22 UTC)
 
 **Lumières des villes depuis l'espace (15 déc.)** — Les villes disparaissaient dès que la caméra sortait de l'ombre de la Terre
 (exposition de jour). L'exposition se règle désormais sur l'image au-dessus de l'air (`system/space-eye.ts`). Mesuré sur les deux
@@ -224,6 +224,38 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 - **Suite** : VC1 (finir la carte par lecture). Tranché par Sam le 15 déc. : RM8 de PLAN-REGLAGES-MACHINES reste le lot de
   mesure et lit le registre de VC5 ; la clé des noyaux sort de `writeParams` en fonction pure (VC4) ; parcours après le
   vaisseau : caméra libre, Terre, système solaire.
+
+### 2026-12-15 13:22 UTC — L'éclipse totale du 12 août 2026 vérifiée ; règle de l'anneau corrigée (§19 expérience)
+
+- **Contribution** : les vues de l'éclipse du 12 août 2026 sont vérifiées avant/après les trois lots du jour, et deux défauts
+  apparus en chemin sont corrigés (demande de Sam).
+- **Réalisé** :
+  - `trace.wgsl` : la couronne s'estompe de 10 à 16 rayons au lieu de 6 à 12. Estompée dès 6 rayons, elle raccourcissait le
+    bout des longs rayons de la totalité vue de Burgos ;
+  - `space-eye.ts` / `renderer.ts` : la règle de l'anneau (`rimCap`) ne s'applique plus que si la caméra est dans l'ombre
+    de la Terre (`rimWeight`). En plein écran, la vue à 1 393 km fait entrer un liseré de limbe ensoleillé, et la règle
+    éteignait les villes (30,9 → 17,8 IL). Les parts et rapports de l'histogramme (64×64 cases) ne séparaient pas les deux
+    cas ; `RIM_SHARE` revient à 0,05 % (2 cases) ;
+  - `tests/e2e/eclipse-atmosphere.e2e.test.ts` : le test découpait le shader jusqu'à un repère situé après la section des
+    aurores, ajoutée depuis (« unresolved value 'EARTH_AB' »). Il échouait déjà avant ces lots, et le découpage s'arrête
+    désormais aux aurores ;
+  - sonde `tests/e2e/probes/preset-view.e2e.test.ts` (scènes prêtes, avant/après entre deux arbres), e2e
+    `night-lights-space` rendu indépendant de la taille (parts de l'image) ; BH-API, GRAPHICS-PIPELINE E19, E2E-CATALOGUE,
+    carnet.
+- **Preuves** (M1 Max, Chrome visible, plein écran 1800×1169 sauf mention ; « avant » = copie de travail à `5c7257e69`) :
+  - mesuré :
+    - Burgos 30 s avant la totalité : 22,28 → 22,33 IL ;
+    - Burgos en totalité : 22,875 → 22,877 IL, couronne au-dessus du Soleil identique à 1 % près par anneau (1,2 à 24 rayons) ;
+    - l'ombre de la Lune vue à 3 000 km : 14,878 → 14,879 IL ;
+  - mesuré : `eclipse-atmosphere` 1/1, `eclipses` 2/2 ; `night-lights-space` 3/3 en fenêtre (892×753) et en plein écran ;
+    unitaires 6/6, check-wgsl 101/101, tsc ;
+  - captures : `docs/progress/lumieres-espace/eclipse-*`.
+- **Limites** :
+  - défaut antérieur, non traité : en totalité à Burgos, les façades sont jaune vif. L'exposition s'adapte en ~1 s à la
+    lumière de la totalité, un œil réel non (cause probable, non vérifiée) ;
+  - les comptes de pixels varient entre une passe sans fenêtre et une passe visible : seules les comparaisons au sein d'une
+    même passe valent.
+- **Suite** : décider avec Sam du rythme d'adaptation de l'œil pendant la totalité.
 
 ### 2026-12-15 12:41 UTC — L'anneau de l'atmosphère n'est plus brûlé vu de l'ombre de la Terre (§19 expérience, §7 lumière)
 
