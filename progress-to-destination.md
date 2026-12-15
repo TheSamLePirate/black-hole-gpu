@@ -25,11 +25,15 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 15 déc. 16:20 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 15 déc. 16:45 UTC)
 
 **Décision de Sam (15 déc.) : plus de mode tracé à la surface de la Terre.** Le sol et le décor proches se rendent en raster
 seulement ; le chemin tracé n'y est plus validé ni mesuré. Son retrait (réglage `earthPipeline`, noyaux, compilations) reste à
 dater ([GRAPHICS-PIPELINE](docs/GRAPHICS-PIPELINE.md) §5.1).
+
+**Jouable partout (15 déc.)** — [PLAN-REGLAGES-MACHINES](docs/PLAN-REGLAGES-MACHINES.md) §0 quinquies : plancher de 30 images/s sur
+le M1 Max et de 24 sur le mini ; compilations prévues, sans image figée ; cockpit vivant et monde filaire pendant les attentes,
+simulation figée. Chantiers A (mesure) → B + C → D. Prochain lot : A0, la fusion du worktree iPad.
 
 **Immeubles pendant une éclipse (15 déc.)** — En totalité, les murs de Burgos brillaient en orange : la lumière renvoyée par le sol
 prenait le plein Soleil. Corrigé dans le raster, le sol tracé et le décor tracé ; murs ÷ ciel 5,3 → 0,40, gardé par l'e2e
@@ -166,6 +170,34 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-15 16:45 UTC — PLAN-REGLAGES-MACHINES réorienté : jouable partout, compilations prévues, attentes jouables (documentation, §8, §19, §20)
+
+- **Contribution à la destination** : le plan des réglages par machine devient le plan de la jouabilité (stratégie §8 : régularité,
+  temps jusqu'à une scène utile ; §19 : expérience continue pendant les attentes). Il reprend la carte et le plan de vérification
+  des chargements (VC4–VC8) dans cinq chantiers : A, le socle de mesure ; B, la chaîne de compilation refondue ; C, l'attente
+  jouable ; D, les profils machine × environnement ; E, le pipeline allégé, en pause.
+- **Réalisé** :
+  - [PLAN-REGLAGES-MACHINES](docs/PLAN-REGLAGES-MACHINES.md) §0 quinquies : la demande de Sam, ce qui manque (relu à `6ff1ce9fe`),
+    ses décisions D5–D15 du 15 déc. et les lots A0–A5, B1–B6, C1–C6, D1–D4 avec leurs critères de fin ;
+  - les questions Q19–Q23 ; l'en-tête, le mode et l'état des lots ;
+  - [PLAN-VERIFICATION-CHARGEMENTS](docs/lore/PLAN-VERIFICATION-CHARGEMENTS.md) §4 dit où tombent VC4–VC8.
+- **Les décisions de Sam (15 déc.)** :
+  - plancher de 30 images/s sur le M1 Max et de 24 sur kerr-mini, bornés et soutenus ; l'iPad est exclu pour l'instant ;
+  - seule la précision cède, d'office, jamais le contenu ;
+  - la simulation est figée tant que le monde ne peut pas s'afficher ;
+  - volets et vue cockpit forcée pour les vaisseaux, filaire progressif ailleurs ;
+  - ordre A puis B+C puis D ;
+  - calibration en jeu, interruptible ;
+  - refonte profonde et mesurée du traceur ;
+  - l'orbite passe au raster seulement à qualité et fonctionnalités égales ou meilleures, et plus rapide ;
+  - mode normal pour A, speed pour B à D ;
+  - un état d'attente lisible avant le Lore.
+- **Preuves** : lecture du code et des documents ; `git merge-tree` du worktree `reglages-machines` contre `main` (78 commits,
+  9 fichiers en conflit, dont 6 de `src/`). **Aucun code modifié, aucun test ni mesure lancé** ; les ordres de grandeur cités
+  viennent du carnet et de GRAPHICS-PIPELINE, avec leurs dates.
+- **Limites** : la fusion du worktree reste à faire (lot A0, recommandée) ; Q19 (salons et simulation figée) est ouverte.
+- **Suite** : A0, puis A1 (registre à l'exécution, = VC5).
 
 ### 2026-12-15 16:10 UTC — Les immeubles pendant une éclipse totale (§19 expérience, §7 lumière)
 

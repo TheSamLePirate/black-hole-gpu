@@ -83,6 +83,9 @@ VC1 à VC3 sont de la lecture et du statique. VC4 et VC5 touchent `src/`. VC6 et
   partie statique et prouvée : le graphe, l'ancrage et le registre de VC5 sont ce que RM8 mesurera. **RM8 reste le lot de
   mesure** et lit le registre ; VC6 et VC7 prouvent les classes, RM8 mesure les durées par machine, cache plein et vide.
 - **Les « triches » du Lore sont des réponses candidates à RM11/D4**, pas un chantier séparé.
+- **Depuis le 15 décembre 2026**, PLAN-REGLAGES-MACHINES §0 quinquies range les lots restants dans ses chantiers, critères inchangés :
+  VC5 = A1, VC6 = A3, VC4 = B1 ; VC7 suit A3 ; LOAD-5 = C1 ; VC8 se ferme avec B et C. Sam y a aussi décidé que la simulation est
+  figée pendant une attente où le monde ne peut pas s'afficher (D7) et ce que montrent les appareils pendant ce temps (D8).
 - Les mesures entrent dans le carnet [reglages-machines](../progress/reglages-machines/README.md) (`attentes-parcours.md`,
   `compilations.md`) et dans GRAPHICS-PIPELINE §5.5 et §7.
 - Réduire une attente reste le travail de son plan propriétaire (J7, J8, [PLAN-CHARGEMENT-MONDE](../PLAN-CHARGEMENT-MONDE.md)).

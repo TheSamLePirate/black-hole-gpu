@@ -1,9 +1,10 @@
 # PLAN-REGLAGES-MACHINES — le bon réglage pour chaque machine et chaque lieu, des compilations prévues, des films vrais
 
 **Écrit le 4 décembre 2026 (04:45 UTC), à la demande de Sam. Réorienté le 9 décembre 2026 (§0 bis) : le pipeline par machine,
-deux pipelines à la fin (grosse machine, petite machine), l'iPad dans le lab. État : phase M0 (l'iPad) commencée le 9 déc.,
-premiers relevés au §0 ter ; RM0–RM13 non commencés.**
-**Mode : à choisir par Sam (question Q0). Sans mention, mode normal.**
+deux pipelines à la fin (grosse machine, petite machine), l'iPad dans le lab. Réorienté de nouveau le 15 décembre 2026 (§0 quinquies) :
+jouable partout, au-dessus d'un plancher de cadence, des compilations prévues et des attentes jouables ; cinq chantiers A–E, l'iPad en
+pause. État : chantier A à ouvrir (lot A0) ; le travail iPad du 9–10 déc. (M2) est dans le worktree, non fusionné.**
+**Mode (décision de Sam, 15 déc.) : normal pour le chantier A, speed pour les chantiers B, C et D.**
 
 Références : [stratégie](ANALYSE-STRATEGIE-RENDU-2026-11-03.md) §8 (contrat de performances), §19 (expérience continue), §24
 (paliers bornés et soutenus) ; [J0-CONTRAT](J0-CONTRAT.md) ; [GRAPHICS-PIPELINE](GRAPHICS-PIPELINE.md) §5 (profils et compilation),
@@ -134,6 +135,175 @@ Ce que le plan ne remet pas en cause (décisions antérieures) : 60 images/s bor
 régulières (40 ms) pour kerr-mini (13 nov.) ; un palier se juge borné et soutenu, la machine dans l'état d'un jeu prolongé ;
 aucun contenu supprimé en silence pour gagner une cadence ; aucune image dégradée pour le mini (15 nov. : MSAA, petits arbres et
 nuages amortis refusés) ; sous 15 images/s, proposer plutôt qu'imposer (15 nov.) ; sol différé, petits noyaux (12–13 nov.).
+
+## 0 quinquies. La demande du 15 décembre 2026 : jouable partout, des compilations prévues, des attentes jouables
+
+> « À qualité égale ou supérieure, avoir de meilleures perfs, de meilleurs temps de chargement et de compilation, des réglages
+> optimisés selon les situations du jeu et la machine de l'utilisateur. Chaque partie du pipeline graphique dans chaque situation
+> doit être cartographiée, sur de vraies mesures et sur le code (AST). Le but : une image nickel dans toutes les conditions avec une
+> cadence acceptable, toujours au-dessus de 24/30 images/s. Refondre la structure des chaînes de compilation et de chargement pour
+> prévoir et faire beaucoup plus d'avance. Pendant les chargements et compilations qui empêchent de jouer, trouver des choses à
+> faire : un cockpit complètement fonctionnel (vitres noires, fermées par un bouclier) même pendant les compilations, la vue cockpit
+> forcée ; des shaders allégés pendant les compilations de l'espace, de la Terre, des planètes (un filaire qui s'étoffe au fil du
+> chargement). Bref, rendre ce jeu jouable. »
+
+Ce plan reprend à son compte [CARTE-CHARGEMENTS](lore/CARTE-CHARGEMENTS.md) et [PLAN-VERIFICATION-CHARGEMENTS](lore/PLAN-VERIFICATION-CHARGEMENTS.md)
+(VC0–VC3 faits le 15 déc. : 407 sites relevés par l'AST, le graphe `src/load/graph/`, 57 écarts au cliquet) : VC4 à VC8 deviennent
+des lots des chantiers ci-dessous, sans changer leurs critères ni la décision 10 de ce plan-là (contrôles branchés seulement quand ils
+ont fait leurs preuves).
+
+### Ce qui manque, relu le 15 décembre (`6ff1ce9fe`)
+
+1. **Pas de carte passe × situation × machine.** `gpuprof` donne le coût de chaque passe, mais aucune matrice par environnement n'a
+   été faite ; les coûts des réglages datent du 20 oct. ; les pipelines hors traceur n'ont jamais été chronométrés ; quatre systèmes
+   de retour de chargement séparés (`loading`, `entry`, `compileReport`/`earthTiles`/`earthScenery`, `gpu-tip`).
+2. **Des compilations subies.** Un `trace.wgsl` spécialisé par une clé de 23 écritures (~18 sortes de noyaux) : **chaque
+   modification de `trace.wgsl` remet tous les joueurs à froid**. Ordres de grandeur relevés : Terre basse ~90 s de compilations sur
+   l'iPad, Jupiter proche 203 s sur le M1 Max, `main` ~2 min sur kerr-pc sans gain de cache, `discs` 40–165 s sur ce Mac (carnet,
+   15 déc.). Trois anticipations seulement ; rien pour la vingtaine de placements de `src/game/tools.ts` (missions, école, défis,
+   salons, TARS, `__bh`), les scènes, les sauvegardes, le voyage du vaisseau piloté, le trou de ver (CARTE §6.4).
+3. **Rien à voir pendant une compilation hors de la Terre.** Sur Terre, le ciel d'attente (`skyFill`) et le sol grossier existent ;
+   dans l'espace et près des autres corps, sans noyau la dernière image reste (`traceVariant`, cas 5 : classe A). Le cockpit n'a pas
+   de chemin garanti indépendant du noyau de la scène (à relire en C2).
+4. **La mémoire** est le mur des petites machines (iPad : jetsam à ~900 Mio libres, la page Safari à 2,5–2,9 Gio, rapport du 10 déc.
+   dans le worktree).
+
+### Les décisions de Sam (15 décembre 2026)
+
+| # | Question | Décision |
+|---|---|---|
+| D5 | Le plancher de cadence | **30 images/s sur le M1 Max, 24 sur kerr-mini**, dans le pire environnement, borné et soutenu. Les cibles restent 60 (M1 Max) et 25 (mini). **L'iPad est exclu pour l'instant** ; kerr-pc non fixé |
+| D6 | Ce qui cède quand une machine ne tient pas son plancher à pleine qualité | **La précision seule, d'office** (résolution interne avec TAAU, rythmes amortis, portée du détail, tailles des tables) ; **le contenu jamais** (bâtiments, arbres, nuages, eau) ; si cela ne suffit pas, le jeu propose au joueur sans imposer. « À qualité égale ou supérieure » vaut pour les chantiers B et C : une optimisation garde l'image identique (`kernel-golden`) ou la rend meilleure |
+| D7 | La simulation pendant une attente où le monde ne peut pas s'afficher | **Toujours figée.** Cockpit, écrans, terminal Linux et TARS restent vivants. (Salons : Q19) |
+| D8 | Le cockpit blindé, la vue cockpit forcée | **Vaisseaux** (Ranger, Lander, Endurance) : volets ou bouclier fermés, vue cockpit forcée. **F-35, A320, drone sur la Terre** : vue cockpit forcée, ciel d'attente et sol filaire qui s'étoffe, pas de volets. **Caméra libre, à pied, SIG** : le filaire progressif seulement |
+| D9 | L'ordre | **A en socle court, puis B et C ensemble, puis D.** E (pipeline allégé, iPad) en pause |
+| D10 | Une calibration au premier lancement et après chaque mise à jour des shaders | **Oui, en jeu et interruptible** : elle compile d'avance le probable pendant une activité jouable (cockpit blindé, briefing, école) ; le joueur part quand il veut ; ce qui n'est pas prêt retombe sur l'étage 0 ; la durée est affichée honnêtement |
+| D11 | La latitude de la refonte du traceur | **Profonde et mesurée** : bits de clé changés en branches uniformes, gros noyaux découpés, étages 0 légers par famille, cache et file réorganisés. Chaque lot mesuré à froid sur deux machines, son gain maximal écrit avant (règle 1), l'image identique (`kernel-golden`, `kernel-equivalence`) |
+| D12 | La Terre au-dessus de 100 km passe-t-elle au raster ? | **Seulement si elle y est d'aussi bonne qualité, avec toutes ses fonctionnalités, voire mieux, et plus performante.** Décidé sur les mesures de A4 et une parité fonction par fonction (lot B6). (Le marcheur, lui, passe au raster par la décision du 15 déc. : plus de tracé à la surface de la Terre — Q16 tranchée pour lui) |
+| D13 | Le mode | **Normal pour A** (sondes neuves, témoins), **speed pour B à D** (contrôles rapides par lot, un gros e2e en fin de chantier) |
+| D14 | TARS et le Lore pendant les attentes | **Un état d'attente lisible d'abord** (ce qui compile ou charge, depuis quand, la durée estimée : LOAD-5), dit sobrement par TARS ; les répliques et le terminal de [BIBLE-NARRATIVE-LORE](lore/BIBLE-NARRATIVE-LORE.md) viennent après, dans leur plan |
+| D15 | Les 78 commits du worktree `reglages-machines` (iPad, 9–10 déc.) | **À analyser, puis décider** (Sam). Analyse ci-dessous ; recommandation : les fusionner au lot A0 |
+
+D1–D4 restent : profils appliqués d'office en mode Jeu automatique (D1), métriques puis œil de Sam (D2), films au profil réel (D3).
+D4 (que montrer pendant une longue attente) est **tranchée en partie** par D7, D8, D10 et D14 ; reste à choisir, attente par attente,
+sur la carte mesurée (A3), ce que l'étage 0 ne couvre pas.
+
+### Le worktree `reglages-machines` : analyse (15 décembre 2026)
+
+78 commits depuis `6c5b09d67` (9 déc.), 68 fichiers (+5 480 / −194), dont 29 de `src/` (+1 583). `main` a avancé de 147 commits
+depuis. `git merge-tree` : **9 fichiers en conflit**, dont 6 de `src/` (`renderer.ts`, `system/cell-workers.ts`, `ktx-worker.ts`,
+`scenery-data.ts`, `street-far.ts`, `tests/cell-pool.test.ts`) et 3 docs (BH-API, E2E-CATALOGUE, journal).
+
+- **Ce qui sert le nouveau plan** : le recensement de la mémoire par créateur (`src/bench/vram.ts` +204, `tests/vram-census.test.ts`)
+  — c'est la colonne « mémoire » de la matrice A2 ; les réglages `light*` (pixels, cartes des appareils et de la Terre, ciel, ombres,
+  flot des cellules, écrans de l'A320) — des boutons « précision » pour le plancher du mini (D6), à classer en RM0 ; le décodage KTX2
+  redemandé avant le repli JPEG (−96 Mio quand il échoue) ; `fetch-stalled.ts` (une requête bloquée arrêtée).
+- **Ce qui n'en a pas besoin tout de suite** : l'outillage des e2e iPad et `ipad-runs` (l'iPad est en pause), utile à la reprise.
+- **Ce que la fusion demande** : les conflits résolus contre le `main` d'aujourd'hui ; les réglages nouveaux dans l'UI (Labo › Rendu ›
+  Petites machines) et dans le graphe de vérification (parité des réglages) ; une ligne dans la carte des preuves pour chaque fichier
+  nouveau de `src/` ; `check:impact`, `tsc`, Biome, `check-wgsl`, les tests unitaires du code touché ; `pipeline-inventory` et
+  `load-inventory` à jour (les sites de chargement changent).
+- **Recommandation** : fusionner (lot A0), sur une branche, puis dans `main` après ces contrôles. Le risque est dans `renderer.ts`
+  (191 lignes changées des deux côtés). Les commits de documentation iPad restent tels quels (historique).
+
+### Les cinq chantiers
+
+Les lots RM0–RM13 du §5 restent la référence de méthode ; ce tableau dit dans quel chantier ils tombent et ce qui s'ajoute.
+
+| Chantier | Ce qu'il livre | Lots | Reprend |
+|---|---|---|---|
+| **A — Socle de mesure** (normal) | la vérité sur ce qui coûte, où, sur quelle machine | A0–A5 | VC5, VC6, RM0, RM1 (version courte), RM8, M1 |
+| **B — Chaîne de compilation refondue** (speed) | toujours une image, des compilations prévues, moins nombreuses, plus courtes | B1–B6 | VC4, RM9, RM10, D10, D11, D12 |
+| **C — Attente jouable** (speed) | le joueur garde un cockpit vivant et un monde lisible pendant toute attente | C1–C6 | LOAD-5, D4 (en partie), D7, D8, D14 |
+| **D — Profils machine × environnement** (speed) | le plancher 30/24 tenu partout, la précision réglée d'office | D1–D4 | RM1–RM7, D5, D6 |
+| **E — Pipeline allégé** | les petites machines (iPad, iGPU) | en pause | M2, M3 |
+
+Les films au profil réel et la qualification continue (RM12, RM13) viennent après D, inchangés.
+
+#### A — Socle de mesure (mode normal)
+
+- **A0 — Fusion du worktree** (D15) : conflits, réglages dans l'UI et le graphe, carte des preuves, contrôles. *Fini quand* : `main`
+  contient le recensement de la mémoire et les réglages `light*`, `check:impact` passe, le journal le dit.
+- **A1 — Le registre à l'exécution** (= VC5) : d'abord `loading.stage()` qui écrase une étape répétée et les horodatages manquants
+  (GRAPHICS-PIPELINE §9.5) ; puis un module unique qui note chaque travail (début, fin, déclencheur, ce qui couvrait) et calcule sa
+  classe I/V/A/B ; exposé par `__bh` et dans Labo. Témoins : une compilation retardée exprès est vue A, A/A nul ; coût par image
+  mesuré (il ne doit rien coûter de visible).
+- **A2 — La matrice du pipeline** : pour chaque passe (libellé du profileur, fichier et ligne joints par l'AST de
+  `pipeline-inventory`/`load-inventory`), dans chaque environnement d'un premier jeu court (orbite, vol haut, relief, ville J0, mer,
+  nuit, orage, Lune, Jupiter proche, Gargantua — la liste du §4 réduite, Q23), sur le M1 Max et kerr-mini : temps GPU p50/p95 borné,
+  mémoire par créateur, pipelines et noyaux vivants, temps de compilation à froid (`KC_COLD`) et à chaud. **Générée** (un script, comme
+  l'annexe A) dans GRAPHICS-PIPELINE, et une vue du tableau de bord. Témoin : une passe ralentie exprès retrouvée à sa place.
+- **A3 — Les parcours mesurés** (= VC6, début de RM8) : en vaisseau du titre à Gargantua (VC6), puis titre → F-35 en vol bas et A320
+  en approche ; à froid et à chaud, cache du lab coupé et réseau bridé (Q22) puis plein. Frise seconde par seconde en captures ;
+  classes observées contre déclarées ; classement des attentes durée × fréquence × classe.
+- **A4 — L'orbite tracée et le marcheur, mesurés** : coût d'image et de compilation de la Terre au-dessus de 100 km et du marcheur
+  tracé, coût de présence du code du sol tracé dans les noyaux raster ; **l'inventaire des fonctionnalités de l'orbite tracée** (limbe
+  et réfraction, nuages vus d'en haut, aurores, lumières des villes et exposition au-dessus de l'air, ombres et éclipses, reflet du
+  Soleil sur la mer, couronne d'atmosphère…) avec, pour chacune, son existence ou non dans le raster. C'est la base de D12.
+- **A5 — RM0, les boutons** : la table générée des réglages qui touchent l'image ou le coût, chacun classé « contenu » ou
+  « précision » (Q1, maintenant décisive : D6 n'autorise d'office que la précision) et étiqueté « recompile / recharge / rien »
+  (LOAD-6).
+
+*A est fini quand* la matrice A2 et les frises A3 sont montrées à Sam, mesurées sur les deux Macs, et que chaque ligne de la carte des
+chargements touchée par les parcours a sa classe observée.
+
+#### B — La chaîne de compilation refondue (mode speed)
+
+- **B1 — La clé en fonction pure** (= VC4) : le calcul de `featureKey` sorti de `writeParams` à résultat égal ; un explorateur sous Bun
+  parcourt modes, placements de `tools.ts`, scènes, sauvegardes, voyages, réglages, et donne **l'ensemble des clés atteignables** par
+  parcours et les transitions qui les changent. C'est la liste de travail de B3 et B4.
+- **B2 — L'étage 0** : pour chaque famille (espace et trou noir, Terre raster, autres corps, géantes), un noyau minuscule compilé au
+  démarrage, qui dessine toujours une image (le filaire ou l'image allégée de C4). Il remplace le cas 5 de `traceVariant` : **la classe A
+  due à une compilation disparaît** (LOAD-2, la ligne de base rétrécit). Coût de compilation et de présence mesurés.
+- **B3 — Une seule file d'anticipation** (= RM9) : `prewarmNear`, `prewarmEarthFlight` et `departure` en deviennent des cas ; branchée
+  sur `tools.ts`, `applyPreset`, les sauvegardes, le voyage du vaisseau piloté, le trou de ver, la météo qui arrive, le plan de vol ;
+  un budget commun avec le préchargement des tuiles ; les démarrages de compilation placés là où leur à-coup ne se voit pas (J7-7).
+  Mesures : clé prête à temps, compilations pour rien, coût de l'anticipation.
+- **B4 — La calibration** (D10) : au premier lancement et quand l'empreinte des shaders a changé, la file B3 reçoit tout le probable
+  (B1) pendant l'activité jouable de C ; interruptible ; durée annoncée ; mesurée à froid sur les deux Macs.
+- **B5 — Moins de clés, des noyaux plus petits** (= RM10, D11), lot par lot sur la matrice A2 : bits de clé changés en branches
+  uniformes quand la mesure le permet ; découpe des plus gros noyaux ; les pipelines synchrones tardifs (LOAD-4) rendus asynchrones ou
+  créés une fois — d'abord ceux qui se **recréent à chaque appel** (tuile des géantes P7, packers des cartes P8, carte 3D P9).
+- **B6 — L'orbite au raster** (si D12 l'accepte sur A4) : seulement à parité de fonctionnalités et de qualité, plus rapide, mesuré.
+
+*B est fini quand*, sur les parcours de A3 à froid, aucune compilation ne laisse une image figée, et les attentes de compilation des
+cas prévisibles sont sous le seuil choisi par Sam (Q10), sur les deux Macs.
+
+#### C — L'attente jouable (mode speed)
+
+- **C1 — Un état d'attente unique** (LOAD-5, D14) : lu par l'interface, TARS, `__bh` et plus tard le Lore ; il remplace la lecture
+  directe des quatre systèmes actuels (leur retrait daté, règle 2).
+- **C2 — Le cockpit sans le monde** : le vaisseau, son cockpit, ses écrans, le HUD et le terminal dessinés même quand le noyau de la
+  scène manque (fond noir ou volets), relu et prouvé dans le code.
+- **C3 — Volets et vue cockpit forcée** (D8) : les volets ou le bouclier des vaisseaux, la vue cockpit imposée pendant l'attente puis
+  rendue ; machine d'état déclarée (graphe UI et simulation) ; ⌫ et Escape inchangés.
+- **C4 — Le filaire qui s'étoffe** : la Terre raster (maillage du terrain), les corps (raster des corps), l'espace ; le monde passe du
+  filaire à l'image vraie au fil des données et des noyaux. Style à montrer à Sam (Q20).
+- **C5 — La simulation figée** (D7) : un détenteur « attente » dans la session (`game/session.ts`), tenu tant que le monde ne peut pas
+  s'afficher, avec son explorateur ; le cas des salons à trancher (Q19).
+- **C6 — Toutes les transitions couvertes** : le voile d'entrée n'existe aujourd'hui que pour T4 ; T4b, T5, T6–T9, T11, T12, T13
+  reçoivent le même mécanisme.
+
+*C est fini quand* le gros e2e du chantier joue les parcours de A3 à froid et ne trouve aucune image figée sans cockpit vivant ni
+filaire, montré à Sam.
+
+#### D — Les profils machine × environnement (mode speed)
+
+RM1 (le classificateur d'environnement complet), RM2 (le banc de coût v2), RM3 et RM4 (qualité et votes, D2), RM5 (l'optimiseur, sous
+les contraintes du plancher D5 et de D6), RM6 (les parcours réels), RM7 (les profils dans le jeu), tels qu'écrits au §5. *D est fini
+quand* le M1 Max tient 30 images/s et kerr-mini 24 dans chaque environnement de la liste, bornés et soutenus, mesurés par RM6.
+
+### Questions nouvelles (15 décembre)
+
+Elles s'ajoutent au §6 ; Q1 (contenu ou précision) devient décisive pour D6.
+
+| # | Lot | Question |
+|---|---|---|
+| Q19 | C5 | **En salon, l'horloge est commune** (une seule règle : aucun menu n'arrête le vol). La simulation figée (D7) peut-elle s'y appliquer ? Proposition : en salon, le joueur qui attend est tenu seul (son appareil gelé à sa place pour les autres), le salon continue |
+| Q20 | C4 | Le style du filaire : maillage vrai en lignes, balayage de type scanner, ou hologramme — trois maquettes montrées à Sam |
+| Q21 | A2 | Le temps de ce Mac : les mesures du M1 Max demandent la machine calme, et la session de vérification formelle y travaille. Quels créneaux ? |
+| Q22 | A3 | Le réseau de référence d'un joueur qui découvre un lieu (20 Mbit/s comme E0b ?) |
+| Q23 | A2 | Le premier jeu d'environnements de la matrice (dix proposés en A2) est-il le bon ? |
 
 ---
 
@@ -510,4 +680,5 @@ carnet est la première source de RM2, RM3, RM8 et de la décision D4.
 |---|---|
 | RM0–RM13 | non commencés (4 déc. 2026) |
 | M2 (iPad) | **commencée le 9 déc. 2026** : l'iPad relié et piloté (`ipad.ts diag`), le plantage reproduit 5 fois sur 6, deux constats (§0 ter). **Lot 1 fait** : la reprise après une perte que la page n'a pas demandée, puis le rechargement sur le vol sauvé quand Safari ne rend plus d'adaptateur (`gpu-loss.ts`, témoins unitaires et e2e, vu sur l'iPad). Serveur du lab et cache e2e servis à l'iPad (§0 quater). Reste : la cause de la perte (lot 2 : mémoire, horodatages par passe, bissection) |
-| M1, M3 | non commencées (9 déc. 2026) |
+| M1, M3 | non commencées (9 déc. 2026) ; M1 devient le chantier A (15 déc.) |
+| A0–A5, B1–B6, C1–C6, D1–D4 | **écrits le 15 déc. 2026** (§0 quinquies, décisions D5–D15) ; non commencés. Prochain lot : A0 (fusion du worktree, analyse faite) puis A1. E en pause (iPad exclu pour l'instant) |
