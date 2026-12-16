@@ -1,0 +1,203 @@
+{
+ "at": "2026-12-16T04:41:36.223Z",
+ "votes": 39,
+ "controls": {
+  "n": 6,
+  "guessed": [
+   "sea-aa"
+  ]
+ },
+ "all": {
+  "flip": {
+   "at": 0.02685,
+   "agree": 25,
+   "of": 33,
+   "disagree": [
+    {
+     "pair": "sea-blend",
+     "value": 0.029,
+     "seen": false
+    },
+    {
+     "pair": "night-blend",
+     "value": 0.0363,
+     "seen": false
+    },
+    {
+     "pair": "sea-rasterScale",
+     "value": 0.0318,
+     "seen": false
+    },
+    {
+     "pair": "night-shadeHalf",
+     "value": 0.1266,
+     "seen": false
+    },
+    {
+     "pair": "orbit-noDenoise",
+     "value": 0.097,
+     "seen": false
+    },
+    {
+     "pair": "sea-full",
+     "value": 0.0365,
+     "seen": false
+    },
+    {
+     "pair": "orbit-ratio85",
+     "value": 0.0474,
+     "seen": false
+    },
+    {
+     "pair": "night-shadeQuarter",
+     "value": 0.0833,
+     "seen": false
+    }
+   ]
+  },
+  "ssim": {
+   "at": 0.08285,
+   "agree": 30,
+   "of": 33,
+   "disagree": [
+    {
+     "pair": "sea-blend",
+     "value": 0.1735,
+     "seen": false
+    },
+    {
+     "pair": "sea-rasterScale",
+     "value": 0.27749999999999997,
+     "seen": false
+    },
+    {
+     "pair": "sea-full",
+     "value": 0.0907,
+     "seen": false
+    }
+   ]
+  },
+  "votes": 33,
+  "variantBetter": [
+   "night-rasterScale",
+   "night-ratio50",
+   "orbit-sub3",
+   "night-ratio75",
+   "orbit-sub2",
+   "sea-shadeEvery",
+   "night-shadeEvery",
+   "orbit-full",
+   "night-full",
+   "orbit-sub4",
+   "night-ratio85"
+  ]
+ },
+ "envs": {
+  "night": {
+   "flip": {
+    "at": 0.08955,
+    "agree": 10,
+    "of": 11,
+    "disagree": [
+     {
+      "pair": "night-shadeHalf",
+      "value": 0.1266,
+      "seen": false
+     }
+    ]
+   },
+   "ssim": {
+    "at": 0.09485,
+    "agree": 11,
+    "of": 11,
+    "disagree": []
+   },
+   "votes": 11,
+   "variantBetter": [
+    "night-rasterScale",
+    "night-ratio50",
+    "night-ratio75",
+    "night-shadeEvery",
+    "night-full",
+    "night-ratio85"
+   ]
+  },
+  "orbit": {
+   "flip": {
+    "at": 0.05655,
+    "agree": 10,
+    "of": 11,
+    "disagree": [
+     {
+      "pair": "orbit-noDenoise",
+      "value": 0.097,
+      "seen": false
+     }
+    ]
+   },
+   "ssim": {
+    "at": 0.10315,
+    "agree": 11,
+    "of": 11,
+    "disagree": []
+   },
+   "votes": 11,
+   "variantBetter": [
+    "orbit-sub3",
+    "orbit-sub2",
+    "orbit-full",
+    "orbit-sub4"
+   ]
+  },
+  "sea": {
+   "flip": {
+    "at": 0.0289,
+    "agree": 8,
+    "of": 11,
+    "disagree": [
+     {
+      "pair": "sea-blend",
+      "value": 0.029,
+      "seen": false
+     },
+     {
+      "pair": "sea-rasterScale",
+      "value": 0.0318,
+      "seen": false
+     },
+     {
+      "pair": "sea-full",
+      "value": 0.0365,
+      "seen": false
+     }
+    ]
+   },
+   "ssim": {
+    "at": 0.0854,
+    "agree": 8,
+    "of": 11,
+    "disagree": [
+     {
+      "pair": "sea-blend",
+      "value": 0.1735,
+      "seen": false
+     },
+     {
+      "pair": "sea-rasterScale",
+      "value": 0.27749999999999997,
+      "seen": false
+     },
+     {
+      "pair": "sea-full",
+      "value": 0.0907,
+      "seen": false
+     }
+    ]
+   },
+   "votes": 11,
+   "variantBetter": [
+    "sea-shadeEvery"
+   ]
+  }
+ }
+}
