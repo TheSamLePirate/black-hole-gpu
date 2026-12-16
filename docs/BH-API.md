@@ -1213,6 +1213,13 @@ while `earthTiles.pending > 0`, and `held image` while `holdImage` runs. The reg
   view taken (`before`: the view to give back once the world is back 300 ms), a spacecraft's shutters wanted shut (`shutters` 1;
   `shuttersDrawn` the renderer's eased value, 0.6 s from open to shut, drawn by stage 0); the player's own view meanwhile wins
   (`yielded`, nothing forced again until the wait ends). TARS: `game.perf().graphics.waitView`.
+- `waitRail()` (16 Dec 2026, RM11 — Sam's D17, `load/wait-rail.ts`) → `{ phase: "idle"|"rolling"|"returning"|"yielded", channel:
+  "cockpit"|"free"|"none", base, last, startedAt, returnAt, returnFrom, periodS }`: a long wait's rail — a slow look over what is
+  there while the world cannot be shown (2 s at least, or 0.6 s when 4 s or more are announced): in a cockpit the head turned on its
+  mount (`camera.setLook`), with the free camera a turn in place (`settings.yaw`/`pitch`); one there-and-back over the wait announced
+  (`periodS`, 8–40 s, 14 unknown), ±24° and 8° down; never a step of the simulation nor a move of the camera's place. The wait over,
+  the view eased back to `base` in 0.7 s; the player's own look wins (`yielded` until the wait ends). TARS:
+  `game.perf().graphics.waitRail`.
 
 ```js
 (__bh.loads.reset(), __bh.loads.holdImage(2500), true)

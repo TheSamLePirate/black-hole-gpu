@@ -11,6 +11,7 @@
 //   await __bh.game.audit({ planner: true })
 
 import { waitTracker } from "../load/wait-state";
+import { waitRail } from "../load/wait-rail";
 import { waitView } from "../load/wait-view";
 import { windowsIntegratedGpu } from "../tier";
 import { gpuTipText } from "../ui/gpu-tip";
@@ -1172,6 +1173,8 @@ export class GameTools {
         wait: waitTracker.state,
         // (C3: the view while the world cannot be shown — forced cockpit, shutters)
         waitView: { phase: waitView.state.phase, shutters: waitView.state.shutters },
+        // (RM11: the rail of a long wait — a slow look over the cockpit or from the free camera; the player's look wins)
+        waitRail: { phase: waitRail.state.phase, channel: waitRail.state.channel },
         compiling: r.compilingNow,
         compilesPending: r.compilesPending,
         sceneCompileEtaS: r.sceneCompileEta(),

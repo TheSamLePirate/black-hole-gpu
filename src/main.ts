@@ -398,6 +398,7 @@ import { fmtWarp, realTimeSpeed, stepWarp, warpLadder } from "./clock";
 import { clock, loading, setLeftWord } from "./loading";
 import { calibrator } from "./load/calibration";
 import { waitTracker } from "./load/wait-state";
+import { type RailChannel, waitRail } from "./load/wait-rail";
 import { craftClass, waitView } from "./load/wait-view";
 import { ENVIRONMENTS, envTracker, sunDegAt } from "./quality/environment";
 import { machineNow } from "./quality/machine";
@@ -12221,6 +12222,15 @@ async function main() {
         }
       }
     });
+    // (C3 — the flight held by a wait — the world not shown, D7 —: the view's own blend between mounts goes on on the frame's time, the
+    // flight not stepped: the cockpit forced at the wait's start was never reached — the camera.update that eases it runs with the
+    // flight's step, held —, the chase's pose kept the whole wait (RM11's e2e, 16 Dec 2026))
+    if (session.holder() === "wait" && camera.piloting && !camera.spectating)
+      frameGuard.run("wait view", () => {
+        const easing = !!camera.mountAnim || settings.shipMount !== camera.lastMount;
+        camera.stepMount(dt, true);
+        if (easing || camera.mountAnim) changed = true;
+      });
     // what the renderer draws of the flight (the ship, its flames, the predicted path) — an offline job
     // or a video holds its own
     frameGuard.run("on foot", () => {
@@ -12668,6 +12678,32 @@ async function main() {
           refreshGui();
         }
         renderer.shuttersTarget = waitView.state.shutters;
+        // (RM11 — D17: a long wait's rail, a slow look over what is there — a craft's cockpit, its head turned on the mount; the free
+        // camera turned in place —; the simulation frozen still (D7), the camera's place not moved; the player's own look wins —
+        // load/wait-rail.ts)
+        const mode = gameMode();
+        const railChannel: RailChannel =
+          mode === "ship" && settings.shipMount === "cockpit" ? "cockpit" : mode === "free" ? "free" : "none";
+        // (the free camera's view: the settings drawn — the spectator's own when it is out, the page's being the craft's view then)
+        const railView = camera.viewSettings();
+        const railLook = waitRail.step({
+          now,
+          worldMissing,
+          waitSince: ww.since,
+          etaS: ww.etaS,
+          channel: railChannel,
+          look: railChannel === "cockpit" ? [settings.shipLookYaw, settings.shipLookPitch] : [railView.yaw, railView.pitch],
+          // (the player's last input — a drag, a key, a stick: the camera's activity, on the frame's clock)
+          inputAt: camera.activity ?? null,
+        });
+        if (railLook && railChannel === "cockpit") camera.setLook(railLook[0], railLook[1]);
+        else if (railLook && railChannel === "free" && (railLook[0] !== railView.yaw || railLook[1] !== railView.pitch)) {
+          // (written where the view is drawn from: in the page's settings while the spectator is out, the rail turned the craft's
+          // own view instead, and the spectator's view came back to its own as the flight ran again — wait-rail e2e, 16 Dec 2026)
+          railView.yaw = railLook[0];
+          railView.pitch = railLook[1];
+          touch();
+        }
         // (D1 — the environment: the class of scene whose costs look alike, the unit of a machine's profile — read, applied later)
         const es = renderer.envSignals();
         const g = es.near === "earth" ? camera.geoNow() : null;

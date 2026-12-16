@@ -154,6 +154,17 @@ aucun parcours au sol n'est inventé. Les feux sont cachés par le fuselage et l
 
 À bord d'un appareil, **G** reste le train d'atterrissage.
 
+## Pendant que le monde se charge (le rail d'attente)
+
+Quand le monde ne peut pas être dessiné un moment (un noyau du traceur qui compile, des données en route), le vol est tenu et
+la vue montre ce qui est déjà là : le cockpit forcé, les volets fermés dans un vaisseau, le filaire de l'étage 0
+([CARTE-CHARGEMENTS](lore/CARTE-CHARGEMENTS.md) §6.5). Si l'attente est longue — le monde absent depuis 2 s, ou depuis 0,6 s
+quand l'attente prévue dépasse 4 s —, la caméra tourne lentement d'elle-même : la tête dans le cockpit (le même regard libre
+que celui du joueur), ou la caméra libre autour de sa direction ; ±24° en lacet, jusqu'à 8° vers le bas, sa période réglée
+sur l'attente prévue. Le monde revenu, le regard revient en douceur où il était (0,7 s). Un geste de la souris (glisser,
+molette) l'arrête, et la vue reste où le joueur l'a mise. À pied, pas de rail. `src/load/wait-rail.ts` (décision D17 de Sam,
+16 déc. 2026), `__bh.loads.waitRail()`, e2e `wait-rail`.
+
 ## Pour les tests et les outils
 
 - `__bh.goTo(cible)`, `__bh.tour(étapes, pause?)`, `__bh.touring()`, `__bh.voyage()` (les chiffres du voyage),

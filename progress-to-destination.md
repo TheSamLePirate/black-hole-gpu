@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 16 déc. 01:40 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 16 déc. 02:20 UTC)
 
 **Décision de Sam (15 déc.) : plus de mode tracé à la surface de la Terre.** Le sol et le décor proches se rendent en raster
 seulement ; le chemin tracé n'y est plus validé ni mesuré. Son retrait (réglage `earthPipeline`, noyaux, compilations) reste à
@@ -41,7 +41,7 @@ sa proposition, Q20 (style du filaire) à Sam. D1 (le classificateur d'environne
 deux Macs), D3 (les profils : le budget des gouverneurs par machine) et D4 (la machine reconnue, son profil pris ; le rafraîchissement
 de l'écran mesuré juste — le mini vise 30 ms, avant 15) faits ; **fin de D tenue : le plancher dans les dix environnements, kerr-mini
 10/10 (2/10 avec le budget seul), M1 Max 10/10 joué chaud** ; RM13 (banc de nuit des profils, kit machine, vue « Profils ») fait sauf
-le profil de kerr-pc (injoignable) ; **RM12 fait (16 déc.) : films au profil réel sur les deux Macs, la cadence mesurée en mouvement à chaque plan, parité structurelle 6/6, parité d’image 4/6 (mer non jugeable à pose figée)** ; **réponses de Sam du 16 déc. (D16–D19)** : orbite tracée gardée (la bande 98–102 km et les éclairs et aurores du raster faits), rails pendant les attentes (RM11 à faire), films PV5 en vitrine, le mini vise 30 images/s (plancher 24) — Q13, Q15 à Sam ; restent la marge de l'orage du mini, les votes de qualité (RM3/RM4), Q26 (le mini à 60 Hz).
+le profil de kerr-pc (injoignable) ; **RM12 fait (16 déc.) : films au profil réel sur les deux Macs, la cadence mesurée en mouvement à chaque plan, parité structurelle 6/6, parité d’image 4/6 (mer non jugeable à pose figée)** ; **réponses de Sam du 16 déc. (D16–D19)** : orbite tracée gardée (la bande 98–102 km et les éclairs et aurores du raster faits), rails pendant les attentes (**RM11 fait** : la tête ou la caméra libre tournent lentement pendant une attente longue, le regard rendu au retour ; le cockpit forcé de C3 enfin dessiné pendant le vol tenu ; e2e `wait-rail` 4/4), films PV5 en vitrine, le mini vise 30 images/s (plancher 24) — Q13, Q15 à Sam ; restent la marge de l'orage du mini, les votes de qualité (RM3/RM4).
 
 **Immeubles pendant une éclipse (15 déc.)** — En totalité, les murs de Burgos brillaient en orange : la lumière renvoyée par le sol
 prenait le plein Soleil. Corrigé dans le raster, le sol tracé et le décor tracé ; murs ÷ ciel 5,3 → 0,40, gardé par l'e2e
@@ -178,6 +178,22 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-16 02:20 UTC — RM11 : les rails d'une longue attente (PLAN-REGLAGES-MACHINES, décision D17 de Sam)
+
+- **Destination** : stratégie §19 (expérience continue : pas d'image morte ni de vol aveugle pendant un chargement) ; plan
+  RM11, carte des chargements §6.5.
+- **Fait** : `src/load/wait-rail.ts` (machine pure, au graphe de la simulation `cam-wait-rail`), lue chaque image dans
+  `main.ts` : une attente longue (monde absent 2 s, ou 0,6 s si l'attente prévue dépasse 4 s) fait tourner la tête dans le
+  cockpit forcé ou la caméra libre (±24°, période sur l'attente prévue), retour en douceur, un geste de la souris cède.
+  `__bh.loads.waitRail()`, `game.perf().graphics.waitRail`. **Défaut de C3 corrigé** : pendant le vol tenu, la bascule vers
+  le cockpit forcé ne progressait pas (le cockpit demandé, jamais dessiné) — `stepMount(dt, true)` (`controller/piloting.ts`).
+- **Preuve** : 7 tests unitaires ; e2e contrat `wait-rail` 4/4 sur le M1 Max (mesuré : rail à 2,05 s, 24,0° au plus, ≤ 15,6°/s,
+  vol figé, regard rendu ; à-coup sans rail ; glisser réel → cédé ; caméra libre rendue à 3·10⁻⁸ °) ; `stage0` repassé
+  après le correctif (cockpit dessiné 8/8). Planche `docs/progress/reglages-machines/rm11-rails-2026-12-16.jpg`.
+- **Limites** : non joué dans un parcours complet à froid ni sur kerr-mini ; le son et TARS non coupés (lu, non écouté) ; le
+  regard au clavier/à la manette pendant l'attente n'existe pas (lu par `camera.update`, tenu) ; pas de rail à pied.
+- **Suite** : le prochain `load-walk` à froid sur kerr-mini avec le rail ; le profil de kerr-pc quand il revient.
 
 ### 2026-12-16 01:40 UTC — Les réponses de Sam (D16–D19) : la cible du mini à 30 images/s, la bande des 100 km, les éclairs et les aurores du raster (PLAN-REGLAGES-MACHINES B6, D, §8, J0 §2)
 

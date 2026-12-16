@@ -298,6 +298,30 @@ Huit combinaisons de K1–K7, dont une porte ≈ 80 % des scènes. Les bits des 
    boîte, l'amarrage est refusé. Le Ranger se charge au premier usage d'un vaisseau (`renderer.ts:6463`) ; les autres seulement
    une fois le Ranger prêt (`ship.ts:1568`).
 
+### 6.5 Ce qu'on montre pendant une attente longue (RM11, décision D17 de Sam, 16 décembre 2026)
+
+Le mécanisme de C (étage 0, vue cockpit et volets, fondu, vol tenu) se déclenche sur ce que le renderer n'a pas pu dessiner, d'où
+qu'on vienne. RM11 y ajoute, **pour une attente longue seulement**, un rail dans le moteur : la caméra tourne lentement sur ce qui est
+déjà chargé (le cockpit, le ciel, le filaire de l'étage 0), le son et TARS continuent, aucune vidéo pré-rendue
+(`src/load/wait-rail.ts`, machine `cam-wait-rail` du graphe de la simulation, `__bh.loads.waitRail()`).
+
+- **Longue** : le monde absent depuis 2 s, ou depuis 0,6 s quand l'attente prévue (`waitTracker.etaS`) dépasse 4 s. Un à-coup
+  plus court reste sans rail.
+- **Le geste** : un regard de ±24° en lacet et jusqu'à 8° vers le bas, entré en 2 s ; sa période suit l'attente prévue
+  (8 à 40 s, 14 s si elle est inconnue) ; à la fin, retour en douceur (0,7 s) au regard d'avant, puis rien.
+- **Le joueur garde la main** : un geste de la souris (glisser, molette, `camera.activity`) cède le rail, et la vue reste où il l'a
+  mise. Les touches et la manette de vue sont lues par `camera.update`, tenu pendant l'attente (C5) : elles ne bougent pas la vue
+  et ne cèdent pas le rail ; le rail ne les combat donc pas (limite connue, à reprendre si Sam veut regarder au clavier pendant
+  une attente).
+
+| Classe d'attente (transitions de §6.2) | Ce qui est montré | Canal du rail |
+|---|---|---|
+| Un appareil piloté ou un vaisseau : T5–T9, T11, T13, T17 | le cockpit forcé (C3), les volets fermés dans un vaisseau, le regard qui tourne dans le cockpit | `cockpit` (`shipLookYaw`/`shipLookPitch`, comme le regard libre du joueur) |
+| La caméra libre ou spectateur : T10, T12, T15 | le ciel et le filaire de l'étage 0, la vue qui tourne autour de sa direction | `free` (la vue dessinée, `camera.viewSettings()`) |
+| À pied, EVA : T19 | l'étage 0 seul, sans rail (canal `none`) | — |
+
+Prouvé dans l'e2e `wait-rail` (contrat, 16 déc. 2026) : chiffres dans le [plan](../PLAN-REGLAGES-MACHINES.md) (ligne RM11).
+
 ---
 
 ## 7. Premier parcours à prouver : en vaisseau, du titre à Gargantua

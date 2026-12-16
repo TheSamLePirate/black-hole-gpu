@@ -173,6 +173,17 @@ Without a known network, ground routes are not invented. Aircraft hulls and obst
 
 Aboard a craft, **G** stays the landing gear.
 
+## While the world loads (the wait rail)
+
+When the world cannot be drawn for a while (a tracer kernel compiling, data on their way), the flight is held and the view
+shows what is already there: the cockpit forced, the shutters shut in a spacecraft, stage 0's wireframe
+([CARTE-CHARGEMENTS](lore/CARTE-CHARGEMENTS.md) §6.5). If the wait is long — the world missing for 2 s, or for 0.6 s
+when the predicted wait is past 4 s — the camera turns slowly on its own: the head in the cockpit (the same free look as
+the player's), or the free camera about its direction; ±24° of yaw, down to 8° of pitch, its period set on the
+predicted wait. When the world is back, the look eases back to where it was (0.7 s). A mouse gesture (drag, wheel)
+stops it, and the view stays where the player put it. On foot there is no rail. `src/load/wait-rail.ts` (Sam's D17,
+16 Dec 2026), `__bh.loads.waitRail()`, e2e `wait-rail`.
+
 ## For tests and tools
 
 - `__bh.goTo(target)`, `__bh.tour(stops, hold?)`, `__bh.touring()`, `__bh.voyage()` (the voyage's figures),

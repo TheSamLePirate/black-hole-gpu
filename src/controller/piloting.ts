@@ -785,7 +785,9 @@ function settleMount(this: CameraController) {
 }
 
 /** Eases the camera towards the chosen attach point; keeps the ship's attitude while it moves. */
-function stepMount(this: CameraController, dt: number) {
+/** `held` (PLAN-REGLAGES-MACHINES C3/RM11): the flight held by a wait — the view's blend between two mounts goes on on the frame's
+ *  time, the rig's softening and the flight's shake (the craft's motion's) do not */
+function stepMount(this: CameraController, dt: number, held = false) {
   const s = this.s;
   // (the outside views' poses change between frames — dragged, moved —: from where the camera was)
   const S0 = this.lastPose && !this.mountAnim ? shipToCamera(this.lastPose, s.shipLookYaw, s.shipLookPitch).S : this.shipMatrix();
@@ -834,7 +836,7 @@ function stepMount(this: CameraController, dt: number) {
   // them with a quad's flips)
   const v0 = this.outsideView();
   const droneLevel = fleet.active === "drone" && !!this.droneRun && (v0 === "around" || (!v0 && s.shipMount === "chase"));
-  const to = droneLevel ? this.mountTarget() : this.camRigStep(this.mountTarget(), dt);
+  const to = droneLevel ? this.mountTarget() : this.camRigStep(this.mountTarget(), held ? 0 : dt);
   let pose: MountPose | null = this.softMount() && !droneLevel ? to : null;
   if (this.mountAnim) {
     // (the blend between two views — its curve and time the settings' —: the eye swung round the craft, the
@@ -858,7 +860,7 @@ function stepMount(this: CameraController, dt: number) {
   // (and every spacecraft's — its rocket, the plasma, a contact, the ring: PLAN-VAISSEAUX X7)
   // (not the telescope's: its mount stabilised — at 0.02° the seat's shake would sweep the field)
   this.lastShake = [0, 0, 0];
-  if (s.flightShake > 0 && !this.cinematic && this.piloting && !(s.telescope && s.lookAt)) pose = this.shakePose(pose ?? to, dt);
+  if (!held && s.flightShake > 0 && !this.cinematic && this.piloting && !(s.telescope && s.lookAt)) pose = this.shakePose(pose ?? to, dt);
   this.mountEff = pose;
   if (s.ship && !this.cinematic) this.reorient(S0, this.shipMatrix());
   this.lastPose = this.shipPose();

@@ -1,5 +1,6 @@
 import { calibrator } from "./load/calibration";
 import { waitTracker } from "./load/wait-state";
+import { waitRail } from "./load/wait-rail";
 import { waitView } from "./load/wait-view";
 import { envTracker } from "./quality/environment";
 import { machineNow } from "./quality/machine";
@@ -931,6 +932,9 @@ export function installBh(c: BhContext) {
         /** C3 — the view while the world cannot be shown (load/wait-view.ts): its phase, the view to give back, the shutters wanted
          *  and drawn */
         waitView: () => ({ ...waitView.state, shuttersDrawn: renderer.shutters }),
+        /** RM11 (D17) — a long wait's rail (load/wait-rail.ts): its phase (idle, rolling, returning, yielded), what it turns
+         *  (cockpit: the head on the mount; free: the free camera), the look given back after, one turn's length [s] */
+        waitRail: () => ({ ...waitRail.state }),
         calibration: () => calibrator.state(renderer),
         calibrate: (keys?: number[]) => (keys ? renderer.calibrate(keys) : calibrator.start(renderer, Date.now())),
         calibrationStop: () => renderer.anticipation.drop("calibration", performance.now()),

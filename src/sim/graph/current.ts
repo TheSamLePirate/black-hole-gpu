@@ -390,6 +390,23 @@ export const CURRENT_SIM_GRAPH: SimGraph = {
       bhReachable: true,
     },
     {
+      // (PLAN-REGLAGES-MACHINES RM11, Sam's D17, 16 Dec 2026: a long wait's rail — a slow look over the cockpit (the head on its
+      // mount) or from the free camera (a turn in place), the simulation frozen still, the camera's place unmoved; the view eased back
+      // after; the player's own look wins until the wait ends. Proved by tests/wait-rail.test.ts — a pure machine, each rule with its
+      // positive and negative witness)
+      id: "cam-wait-rail",
+      domain: "camera",
+      label: "The Rail of a Long Wait (a slow look over the cockpit or from the free camera)",
+      file: "src/load/wait-rail.ts",
+      anchor: "export function waitRailStep",
+      states: ["idle", "rolling", "returning", "yielded"],
+      crafts: "all",
+      mustClearOnRelease: false,
+      mustResetOnVesselSwitch: false,
+      tarsReachable: true,
+      bhReachable: true,
+    },
+    {
       id: "cam-spectator-free",
       domain: "camera",
       label: "Free Camera, Spectator, Cinematics, Voyage & CineVoyage",
