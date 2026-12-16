@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 16 déc. 17:39 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 16 déc. 17:46 UTC)
 
 **Décision de Sam (15 déc.) : plus de mode tracé à la surface de la Terre.** Le sol et le décor proches se rendent en raster
 seulement ; le chemin tracé n'y est plus validé ni mesuré. Son retrait (réglage `earthPipeline`, noyaux, compilations) reste à
@@ -178,6 +178,12 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-16 17:46 UTC — D32 sur kerr-mini : l'étage 0 et son filaire, 4,4–4,8 ms au sol
+
+- **Mesuré** (kerr-mini, e2e `stage0-styles` 5/5, run `20261216-184236-stage0-mini`, sans A/A) : Edwards 4,4 ms, Toulon 4,8 ms (étage 0 +
+  préparation + lignes), orbite avec les contours 2,4–2,6 ms, Gargantua 0,6–0,9 ms. Tenable dans les 33 ms du mini pendant une attente.
+- Plan (C4 ter), GRAPHICS-PIPELINE (C13b′, C13b″), carnet `couts-reglages`.
 
 ### 2026-12-16 17:39 UTC — B4 : le premier lancement mesuré à froid — un défaut de file corrigé, 8 noyaux en 3 à 4 min
 
