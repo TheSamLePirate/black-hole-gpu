@@ -532,6 +532,7 @@ Elles s'ajoutent au §6 ; Q1 (contenu ou précision) devient décisive pour D6.
 | Q28 | E (EW1) | Quelle machine Windows modeste viser (ex. un portable Intel Iris Xe, une GTX 1650), à quelle définition, avec quelle visée et quel plancher (24 ? 30 ?) ? | Sam — **répondu le 16 déc. 2026 : une petite carte, plancher 30 (D30)** |
 | Q29 | E (EW3) | Comment prouver E sur une vraie machine Windows : un PC modeste prêté ou acheté pour le parc, ou des joueurs volontaires qui renvoient la fiche du kit ? | Sam — **répondu le 16 déc. 2026 : un PC à NVIDIA 4050 dans quelques jours, et les joueurs volontaires (D31)** |
 | Q30 | RM4 suite | La nuit au M1 Max : le profil actuel (ratio 0,6, ombrage au quart) tient 55–61 images/s ; ratio 0,8 + ombrage complet, l'image que les votes préfèrent, tient 51–60 (mesuré le 16 déc., chaud et frais). Changer le profil de nuit du M1 Max pour celui-ci ? | Sam — **répondu le 16 déc. 2026 : oui (D33), appliqué** |
+| Q31 | B1 | L'explorateur des clés atteignables (B1, 16 déc.) ne voit le bit du cache de terrain (K17) dans aucune clé atteignable : la Terre du jeu est toujours dans le monde du trou de ver, avec sa métrique. Le bit garde-t-il une raison d'être (un monde sans trou noir à venir), ou se retire-t-il avec son code ? | Sam |
 
 ---
 
