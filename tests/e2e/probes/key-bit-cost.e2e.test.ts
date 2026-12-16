@@ -64,15 +64,24 @@ test.skipIf(!E2E)(
       const m = (x: number[]) => x.reduce((s, y) => s + y, 0) / x.length;
       return { ...r, deltaMs: +(m(r.b) - m(r.a)).toFixed(3), aMs: +m(r.a).toFixed(3) };
     };
+    // (KB_SET=weather: the near weather's bit, 1024 — renderer.debugWeatherCode, fair weather —, a dust storm drawn the witness)
+    const WX = process.env.KB_SET === "weather";
+    const off = WX ? `__bh.renderer.debugWeatherCode = false; __bh.game.set("weather", "fair")` : OFF;
+    const codeOn = WX
+      ? `__bh.renderer.debugWeatherCode = true; __bh.game.set("weather", "fair")`
+      : `__bh.renderer.debugAuroraCode = true; __bh.settings.aurora = 0`;
+    const drawnOn = WX
+      ? `__bh.renderer.debugWeatherCode = false; __bh.game.set("weather", "dust")`
+      : `__bh.renderer.debugAuroraCode = false; __bh.settings.aurora = 4`;
     const view = async (name: string, place: string) => {
-      await app.js(`(() => { __bh.settings.dynamicResolution = false; __bh.settings.fpsCap = 30; ${OFF}; ${place}; return 1; })()`);
+      await app.js(`(() => { __bh.settings.dynamicResolution = false; __bh.settings.fpsCap = 30; ${off}; ${place}; return 1; })()`);
       await settle();
       const key = await app.js<number>(`__bh.renderer.kernelKey >>> 0`);
-      const aa = await pair(OFF, OFF);
-      const code = await pair(OFF, `__bh.renderer.debugAuroraCode = true; __bh.settings.aurora = 0`);
-      const drawn = await pair(OFF, `__bh.renderer.debugAuroraCode = false; __bh.settings.aurora = 4`);
-      await app.shot(`${OUT}/${machine}-${name}.png`);
-      await app.js(`(() => { ${OFF}; return 1; })()`);
+      const aa = await pair(off, off);
+      const code = await pair(off, codeOn);
+      const drawn = await pair(off, drawnOn);
+      await app.shot(`${OUT}/${machine}-${WX ? "wx-" : ""}${name}.png`);
+      await app.js(`(() => { ${off}; return 1; })()`);
       cost[name] = { key, aa, code, drawn };
       console.log(`  ${name} (key ${key}, ${aa.aMs} ms): A/A ${aa.deltaMs} ms · code ${code.deltaMs} ms · drawn ${drawn.deltaMs} ms`);
     };
@@ -117,14 +126,20 @@ test.skipIf(!E2E)(
         "orbit-south",
         `__bh.game.setDate("2026-12-21T07:00:00Z"); __bh.viewAt(58, -95, { altM: 400_000, heading: 180, pitch: -20, fov: 90 })`,
       );
-      await view(
-        "jupiter-night",
-        `__bh.game.setDate("2026-12-21T10:02:00Z"); const ss = __bh.sys.subsolar("jupiter"); __bh.viewAt(45, ss[1] + 180, { body: "jupiter", altM: 7.15e6, heading: 0, pitch: -22, fov: 70 })`,
-      );
+      if (WX)
+        await view(
+          "mars-orbit",
+          `__bh.game.setDate("2026-12-21T12:00:00Z"); const ss = __bh.sys.subsolar("mars"); __bh.viewAt(ss[0], ss[1], { body: "mars", altM: 1.5e6, heading: 0, pitch: -30, fov: 70 })`,
+        );
+      else
+        await view(
+          "jupiter-night",
+          `__bh.game.setDate("2026-12-21T10:02:00Z"); const ss = __bh.sys.subsolar("jupiter"); __bh.viewAt(45, ss[1] + 180, { body: "jupiter", altM: 7.15e6, heading: 0, pitch: -22, fov: 70 })`,
+        );
       gpuErrors = await app.js<number>(`__bh.renderer.gpuErrors`);
     } finally {
       await Bun.write(
-        `${OUT}/${machine}${LAB ? "-lab" : ""}.json`,
+        `${OUT}/${machine}${LAB ? "-lab" : WX ? "-weather" : ""}.json`,
         JSON.stringify({ machine, at: new Date().toISOString(), cost }, null, 1),
       );
       await app.close();

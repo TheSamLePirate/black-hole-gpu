@@ -5141,7 +5141,8 @@ export class Renderer {
     f[MOUTH_LIST_AT + 7] = terrainCacheEligible && this.terrainCacheWanted && s.earthTerrainCache ? 1 : 0;
     if (!o.probe) this.marsDustNow = f[PARAMS_V4.earth4 * 4 + 2]!;
     // (the storm's diffuse light in the kernel's weather code: compiled in only then)
-    if (f[PARAMS_V4.earth4 * 4 + 2]! > 0) (this.featureKey |= 1024), (ki.storm = true);
+    // (debugWeatherCode: B5's measure — the weather's code in the kernel with fair weather, earth4.z 0 —, false in play)
+    if (f[PARAMS_V4.earth4 * 4 + 2]! > 0 || this.debugWeatherCode) (this.featureKey |= 1024), (ki.storm = true);
     // the regional surface's and the scenery's code in the kernel (4096, 8192): their kernel compiled ahead,
     // from the moment their data is asked for — its compile (three of a ~7 000-line kernel, seconds of the GPU
     // process) falls while they load, not in the frame they appear (E2E campaign item 5) —, and their bits
@@ -7955,6 +7956,9 @@ export class Renderer {
    *  (its bit 16384 set, its runtime gate P.bary.z at 0): what the bit's removal — a uniform branch instead — would cost a frame
    *  (tests/e2e/probes/key-bit-cost.e2e.test.ts) */
   debugAuroraCode = false;
+  /** (a measuring lever, false in play — B5) the weather's code kept in the traced kernel with fair weather (its key bit 1024 set, its
+   *  storm parameter earth4.z at 0): what the bit as a uniform branch would cost (tests/e2e/probes/key-bit-cost.e2e.test.ts KB_SET=weather) */
+  debugWeatherCode = false;
   /** (a measuring lever, 0 in play — B5) the hole's features' bits forced into the key (1 band, 2 polarisation, 4 jet, 8 hot spot, 16
    *  hot flow): their code in the kernel while their settings are off (tests/e2e/probes/key-bit-cost.e2e.test.ts KB_SET=lab). Each
    *  alone measured free at Gargantua, the four together +21 % of the trace pass on kerr-mini: Sam's D37 (16 Dec 2026), taking them
