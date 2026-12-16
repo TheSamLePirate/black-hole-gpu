@@ -187,28 +187,31 @@ override NEAR_DETAIL: bool = true;
 // relief's shadows then the map's — half its size gone, the scenery's trees and buildings kept
 override GROUND_DETAIL: bool = true;
 // the body near the camera, for the camera's rays (main, discs): 0 any — both paths —, 1 the Earth, 2 another world with
-// air (Mars), 3 a world without air (the Moon, Gargantua's worlds), 4 none, 5 Titan (an air world — 2's paths — whose relief
-// is procedural: titanRelief, out of the others' kernels and theirs out of its own — PLAN-PLANETES-AAA P8), 6 Venus (2's paths
-// and its cloud deck's slab: AIR_SLAB, out of Mars's and Titan's kernels). The other paths compiled out: the Earth's
-// near ground in a Moon scene, the airless worlds' relief in an Earth flight (docs/PLAN-LEAN-TRACER-KERNELS.md P7)
+// air (Mars), 3 a world without air not drawn from a map (Gargantua's worlds, a star), 4 none, 5 Titan (an air world — 2's paths
+// — whose relief is procedural: titanRelief, out of the others' kernels and theirs out of its own — PLAN-PLANETES-AAA P8), 6
+// Venus (2's paths and its cloud deck's slab: AIR_SLAB, out of Mars's and Titan's kernels), 7 the airless moons with a ground of
+// their own (moonOwn), 8 another airless world of ours drawn from its map (the Moon, Mercury: 3's paths without Gargantua's
+// worlds — gargantuaNear —, EW2's third lot). The other paths compiled out: the Earth's near ground in a Moon scene, the airless
+// worlds' relief in an Earth flight (docs/PLAN-LEAN-TRACER-KERNELS.md P7). Every test of an airless kind names 3, 7 and 8.
 override NEAR_KIND: u32 = 0u;
 // (the near body is the Earth — as far as the constants allow: the Earth's own near code out of the other worlds' kernels)
-fn nearEarth(k: u32) -> bool { return NEAR_KIND != 2u && NEAR_KIND != 3u && NEAR_KIND != 4u && NEAR_KIND != 5u && NEAR_KIND != 6u && NEAR_KIND != 7u && isEarth(k); }
+fn nearEarth(k: u32) -> bool { return NEAR_KIND != 2u && NEAR_KIND != 3u && NEAR_KIND != 8u && NEAR_KIND != 4u && NEAR_KIND != 5u && NEAR_KIND != 6u && NEAR_KIND != 7u && isEarth(k); }
 // (another world with air near: Mars's kind or Titan's — conjunctions, which wgsl-specialise.ts folds: a top-level || it
 // leaves alone)
-fn nearAirWorld() -> bool { return NEAR_KIND != 0u && NEAR_KIND != 1u && NEAR_KIND != 3u && NEAR_KIND != 4u && NEAR_KIND != 7u; }
+fn nearAirWorld() -> bool { return NEAR_KIND != 0u && NEAR_KIND != 1u && NEAR_KIND != 3u && NEAR_KIND != 8u && NEAR_KIND != 4u && NEAR_KIND != 7u; }
 // (Venus's cloud slab in this kernel: its own, and those for any near body — not Mars's nor Titan's: register-bound, it cost
 // them 4–8 % unused)
-fn venusKernel() -> bool { return NEAR_KIND != 1u && NEAR_KIND != 2u && NEAR_KIND != 3u && NEAR_KIND != 4u && NEAR_KIND != 5u && NEAR_KIND != 7u; }
+fn venusKernel() -> bool { return NEAR_KIND != 1u && NEAR_KIND != 2u && NEAR_KIND != 3u && NEAR_KIND != 8u && NEAR_KIND != 4u && NEAR_KIND != 5u && NEAR_KIND != 7u; }
 // (an air world whose heights are measured — Mars's kind, Venus's —: its relief marched, its shadows)
-fn marsLike() -> bool { return NEAR_KIND != 0u && NEAR_KIND != 1u && NEAR_KIND != 3u && NEAR_KIND != 4u && NEAR_KIND != 5u && NEAR_KIND != 7u; }
+fn marsLike() -> bool { return NEAR_KIND != 0u && NEAR_KIND != 1u && NEAR_KIND != 3u && NEAR_KIND != 8u && NEAR_KIND != 4u && NEAR_KIND != 5u && NEAR_KIND != 7u; }
 // (Titan's relief in this kernel: its own, and those for any near body — the probes', the body raster's library)
-fn titanKernel() -> bool { return NEAR_KIND != 1u && NEAR_KIND != 2u && NEAR_KIND != 3u && NEAR_KIND != 4u && NEAR_KIND != 7u; }
+fn titanKernel() -> bool { return NEAR_KIND != 1u && NEAR_KIND != 2u && NEAR_KIND != 3u && NEAR_KIND != 8u && NEAR_KIND != 4u && NEAR_KIND != 7u; }
 // (one of Gargantua's worlds near — Miller, Mann, Edmunds: their surfaces 0–2, without air, lit by the disk through their light
 // probe — or a star: in the airless kernel — 3 — and any's; out of the others', whose near body is a world of ours drawn from
-// its map, its surface 4 and over, lit by the Sun — scene-bodies.ts. Their relief and shading were a quarter of the moons'
-// kernel that D3D12's compiler built for nothing — EW2, docs/PLAN-REGLAGES-MACHINES.md)
-fn gargantuaNear() -> bool { return NEAR_KIND != 1u && NEAR_KIND != 2u && NEAR_KIND != 5u && NEAR_KIND != 6u && NEAR_KIND != 7u; }
+// its map, its surface 4 and over, lit by the Sun — scene-bodies.ts nearKindOf —, the Moon's and Mercury's — 8 — among them.
+// Their relief and shading were a quarter of the moons' kernel that D3D12's compiler built for nothing — EW2, second and third
+// lots, docs/PLAN-REGLAGES-MACHINES.md)
+fn gargantuaNear() -> bool { return NEAR_KIND != 1u && NEAR_KIND != 2u && NEAR_KIND != 5u && NEAR_KIND != 6u && NEAR_KIND != 7u && NEAR_KIND != 8u; }
 
 // Kernel specialisation (renderer.ts: traceVariant): a feature the scene does not use compiled out —
 // the uber-kernel's branches and their registers, on the scenes that have none of them (the Gargantua
@@ -2764,7 +2767,7 @@ fn planetShade(k: u32, nrm: vec3f, pat: vec3f, ldir: vec3f, view: vec3f, tEm: f3
   let s0 = u32(bodies[BV * k + 2u].z);
   let gm = s0 - 4u;
   var A: vec4f;
-  if (NEAR_DETAIL && NEAR_KIND != 1u && NEAR_KIND != 3u && NEAR_KIND != 6u && s0 >= 4u && (gm == 4u || gm == 5u) && P.near5.w > 0.0) { A = vec4f(giantAlbedo(gm, pat, tEm, bodies[BV * k + 2u].y), f32(s0)); } else { A = planetAlbedo(k, pat, tEm); }
+  if (NEAR_DETAIL && NEAR_KIND != 1u && NEAR_KIND != 3u && NEAR_KIND != 8u && NEAR_KIND != 6u && s0 >= 4u && (gm == 4u || gm == 5u) && P.near5.w > 0.0) { A = vec4f(giantAlbedo(gm, pat, tEm, bodies[BV * k + 2u].y), f32(s0)); } else { A = planetAlbedo(k, pat, tEm); }
   A = vec4f(A.rgb * ALB_GAIN * ALB_TINT, A.w);
   let surf = u32(A.w);
   var spec = 0.0;
@@ -4499,13 +4502,13 @@ fn trace(ndc: vec2f, rnd: f32, tNow: f32) -> TraceOut {
     var hit: NearHit;
     var e: EarthNear;
     // (the two paths apart, each out of the kernels whose near body cannot take it — NEAR_KIND)
-    if (NEAR_KIND != 3u && NEAR_KIND != 7u && air) {
+    if (NEAR_KIND != 3u && NEAR_KIND != 8u && NEAR_KIND != 7u && air) {
       // (a giant's clouds round the camera: their volume — P11 D2 —; else its deck from above)
       // (the constants' conjunction written here: the specialiser folds it — the general kernel, the Earth's, without the volume)
       // (in the band over the clouds both, mixed — giantInsideW —; earthNear called once: each call is a copy the compiler builds)
       var w = 0.0;
       var gv = EarthNear(vec3f(0.0), vec3f(1.0), -1.0, 1.0);
-      if (NEAR_DETAIL && !HAS_SURFACE && NEAR_KIND != 1u && NEAR_KIND != 3u && NEAR_KIND != 4u && NEAR_KIND != 5u && NEAR_KIND != 6u && NEAR_KIND != 7u && giantInsideOn(k)) {
+      if (NEAR_DETAIL && !HAS_SURFACE && NEAR_KIND != 1u && NEAR_KIND != 3u && NEAR_KIND != 8u && NEAR_KIND != 4u && NEAR_KIND != 5u && NEAR_KIND != 6u && NEAR_KIND != 7u && giantInsideOn(k)) {
         gv = giantInside(look, k);
         w = giantInsideW(k, look);
       }
@@ -4532,7 +4535,7 @@ fn trace(ndc: vec2f, rnd: f32, tNow: f32) -> TraceOut {
       // (the camera among Saturn's rings' blocks — ringBlocks, P9 G5 —: one met, or none in the slab it crossed — the slab's
       // average then not added again —, or the slab beyond the blocks drawn)
       var blk = vec4f(-1.0);
-      if (NEAR_DETAIL && NEAR_KIND != 1u && NEAR_KIND != 3u && NEAR_KIND != 4u && NEAR_KIND != 5u && NEAR_KIND != 6u && NEAR_KIND != 7u &&
+      if (NEAR_DETAIL && NEAR_KIND != 1u && NEAR_KIND != 3u && NEAR_KIND != 8u && NEAR_KIND != 4u && NEAR_KIND != 5u && NEAR_KIND != 6u && NEAR_KIND != 7u &&
         P.fine0.w > 1.5) {
         blk = ringBlocks(k, look, select(3e38, hitT, hitT > 0.0));
       }
@@ -4547,7 +4550,7 @@ fn trace(ndc: vec2f, rnd: f32, tNow: f32) -> TraceOut {
         ring = vec4f(rl.rgb * blackbody(src.x, P.disk.w) * src.y * bodies[BV * k + 3u].y, rl.w);
       }
     }
-    if (NEAR_KIND != 3u && NEAR_KIND != 7u && air) {
+    if (NEAR_KIND != 3u && NEAR_KIND != 8u && NEAR_KIND != 7u && air) {
       // (in a giant's clouds — giantInside —: the rings beyond its volume, seen through what it lets through — 7 000 km and more
       // away, past the march's end where it met something; the constants first: the other kernels fold it away)
       let behind = NEAR_DETAIL && !HAS_SURFACE && NEAR_KIND != 1u && NEAR_KIND != 4u && NEAR_KIND != 5u && NEAR_KIND != 6u && GI_IN;
@@ -12524,14 +12527,14 @@ fn otherGround(k: u32, q: vec3f, rd: vec3f, Ls: vec3f, E: vec3f, fp: f32) -> vec
   // (Jupiter's, Saturn's cloud deck near — under their air: their clouds moving, in place of the fixed map, as planetShade's
   // discs; Mars's kernel carries it, its branch never taken. Only where a giant can be the near body — NEAR_KIND 0, 2 —, and
   // not the Earth's material kernels — NEAR_KIND 0 there, the regional surface's code in: a giant is never near with it)
-  if (NEAR_DETAIL && !HAS_SURFACE && NEAR_KIND != 1u && NEAR_KIND != 3u && NEAR_KIND != 4u && NEAR_KIND != 5u && NEAR_KIND != 6u && NEAR_KIND != 7u && (m == 4u || m == 5u) && P.near5.w > 0.0) { A = giantAlbedo(m, q, P.time.x, bodies[BV * k + 2u].y) * ALB_TINT; } else { A = planetAlbedo(k, q, P.time.x).rgb * ALB_TINT; }
+  if (NEAR_DETAIL && !HAS_SURFACE && NEAR_KIND != 1u && NEAR_KIND != 3u && NEAR_KIND != 8u && NEAR_KIND != 4u && NEAR_KIND != 5u && NEAR_KIND != 6u && NEAR_KIND != 7u && (m == 4u || m == 5u) && P.near5.w > 0.0) { A = giantAlbedo(m, q, P.time.x, bodies[BV * k + 2u].y) * ALB_TINT; } else { A = planetAlbedo(k, q, P.time.x).rgb * ALB_TINT; }
   // (Jupiter's, Saturn's deck under the map's texel — PLAN-GEANTES-VOLUME V10 —: the volume's own banks and holes, ~80 km,
   // and its storms' anvils, read on the deck as giantSigma reads them — its large noise at the top deck's level, carried by
   // the same wind (giantInside's two phases, a pixel's by its weight) —: the holes the lower decks' warmer, darker colour,
   // the anvils white; faded in as the pixel gets finer than ~40 km, out where a bank seen edge-on is too few pixels. The
   // volume fading in under 450 km goes on with what was
   // there. The same conjunction as giantAlbedo's)
-  if (NEAR_DETAIL && !HAS_SURFACE && NEAR_KIND != 1u && NEAR_KIND != 3u && NEAR_KIND != 4u && NEAR_KIND != 5u && NEAR_KIND != 6u && NEAR_KIND != 7u && (m == 4u || m == 5u) && P.near5.w > 0.0) {
+  if (NEAR_DETAIL && !HAS_SURFACE && NEAR_KIND != 1u && NEAR_KIND != 3u && NEAR_KIND != 8u && NEAR_KIND != 4u && NEAR_KIND != 5u && NEAR_KIND != 6u && NEAR_KIND != 7u && (m == 4u || m == 5u) && P.near5.w > 0.0) {
     let rkv = AIR.rm * 1e-3;
     // (and a bank seen edge-on — towards the horizon, 80 km shrunk by μ — a dozen pixels at least: else salt)
     let wv = smoothstep(40.0, 10.0, fp * rkv) * smoothstep(4.0, 12.0, 80.0 * max(dot(q, -rd), 0.0) / max(fp * rkv, 1e-6));
@@ -12555,7 +12558,7 @@ fn otherGround(k: u32, q: vec3f, rd: vec3f, Ls: vec3f, E: vec3f, fp: f32) -> vec
   // (Mars's frost: its seasonal CO₂ caps, its winter mornings' water frost — marsFrost; near and from orbit alike)
   // (the constants first: only Mars's kernels — NEAR_KIND 2, the raster's lean main one too: the ground past the raster — and the
   // general one with its detail — its disc from afar —; not the probes')
-  if ((NEAR_DETAIL || NEAR_KIND == 2u) && NEAR_KIND != 1u && NEAR_KIND != 3u && NEAR_KIND != 4u && NEAR_KIND != 5u && NEAR_KIND != 6u && NEAR_KIND != 7u && m == 2u) { A = marsFrost(A, q, select(q, HD_N, HD_N_ON), Ls, fp * AIR.rm); }
+  if ((NEAR_DETAIL || NEAR_KIND == 2u) && NEAR_KIND != 1u && NEAR_KIND != 3u && NEAR_KIND != 8u && NEAR_KIND != 4u && NEAR_KIND != 5u && NEAR_KIND != 6u && NEAR_KIND != 7u && m == 2u) { A = marsFrost(A, q, select(q, HD_N, HD_N_ON), Ls, fp * AIR.rm); }
   let mu0 = dot(q, Ls);
   let mu = max(dot(q, -rd), 0.02);
   // (Mars's relief marched: its normal and shadow from earthNear — HD_N, REL_SH)
@@ -12568,7 +12571,7 @@ fn otherGround(k: u32, q: vec3f, rd: vec3f, Ls: vec3f, E: vec3f, fp: f32) -> vec
   // 2° — and the pixel finer than that shadow, from orbit too along the terminator; the slope towards the Sun and the
   // shadows cast, by a short march towards it on the heights the clouds carry. Elsewhere the flat deck, as before. The same
   // conjunction as giantAlbedo's: only in the kernels that draw a giant large)
-  if (NEAR_DETAIL && !HAS_SURFACE && NEAR_KIND != 1u && NEAR_KIND != 3u && NEAR_KIND != 4u && NEAR_KIND != 5u && NEAR_KIND != 6u && NEAR_KIND != 7u && (m == 4u || m == 5u) && P.near5.w > 0.0 && mu0 > -0.02 && mu0 < 0.35) {
+  if (NEAR_DETAIL && !HAS_SURFACE && NEAR_KIND != 1u && NEAR_KIND != 3u && NEAR_KIND != 8u && NEAR_KIND != 4u && NEAR_KIND != 5u && NEAR_KIND != 6u && NEAR_KIND != 7u && (m == 4u || m == 5u) && P.near5.w > 0.0 && mu0 > -0.02 && mu0 < 0.35) {
     let rk = AIR.rm * 1e-3;
     let te = max(mu0, 0.01) * inverseSqrt(1.0 - mu0 * mu0);
     let Lsh = min(12.0 / te, 1500.0);
@@ -14435,7 +14438,7 @@ fn earthNear(look: vec3f, rnd: f32, k: u32) -> EarthNear {
   // (Mars's dust devils — marsDevils —, between the camera and what the ray meets; constants first: Mars's kernel alone)
   var Tn = e.T;
   // (not NEAR_DETAIL: the raster's lean main kernel traces the sky and the ground past the raster)
-  if (NEAR_KIND != 0u && NEAR_KIND != 1u && NEAR_KIND != 3u && NEAR_KIND != 4u && NEAR_KIND != 5u && NEAR_KIND != 6u && NEAR_KIND != 7u &&
+  if (NEAR_KIND != 0u && NEAR_KIND != 1u && NEAR_KIND != 3u && NEAR_KIND != 8u && NEAR_KIND != 4u && NEAR_KIND != 5u && NEAR_KIND != 6u && NEAR_KIND != 7u &&
     u32(bodies[BV * k + 2u].z) == 6u) {
     let dd = marsDevils(toBody(look), select(2e4, t / m * AIR.rm, t > 0.0), toBody(lt.dir), lt.e, AIR.sky);
     col = dd.rgb + dd.a * col;
@@ -14607,7 +14610,7 @@ fn giantLevel(m: u32, q: vec3f) -> vec2f {
 }
 fn giantVolumeOK(k: u32) -> bool {
   let m = u32(bodies[BV * k + 2u].z) - 4u;
-  return NEAR_DETAIL && !HAS_SURFACE && NEAR_KIND != 1u && NEAR_KIND != 3u && NEAR_KIND != 4u && NEAR_KIND != 5u && NEAR_KIND != 6u && NEAR_KIND != 7u && (m == 4u || m == 5u);
+  return NEAR_DETAIL && !HAS_SURFACE && NEAR_KIND != 1u && NEAR_KIND != 3u && NEAR_KIND != 8u && NEAR_KIND != 4u && NEAR_KIND != 5u && NEAR_KIND != 6u && NEAR_KIND != 7u && (m == 4u || m == 5u);
 }
 fn giantInsideW(k: u32, look: vec3f) -> f32 {
   if (!giantVolumeOK(k)) { return 0.0; }
@@ -18740,7 +18743,7 @@ fn shadeLite(@builtin(global_invocation_id) gp: vec3u, @builtin(workgroup_id) wi
   if (TUNE_LITE_HALF_TILES != 0u && ((wid.x + wid.y + P.frame.x) & 1u) == 1u) { return; }
   let k = u32(P.near1.w);
   // (another world than the Earth, without its air: the body raster's — bodyLite, its threads the rate's pattern's; compiled out
-  // of the Earth's kernel — NEAR_KIND 1 — and the Earth's material out of the worlds' — 3)
+  // of the Earth's kernel — NEAR_KIND 1 — and the Earth's material out of the airless worlds' — 3, 7, 8)
   if (NEAR_KIND != 1u && NEAR_KIND != 2u && NEAR_KIND != 5u && NEAR_KIND != 6u && !hasAir(k) && bodyKind(k) != 0u) {
     bodyLite(gid.xy, k);
     return;
@@ -18750,7 +18753,7 @@ fn shadeLite(@builtin(global_invocation_id) gp: vec3u, @builtin(workgroup_id) wi
     bodyLiteAir(gid.xy, k);
     return;
   }
-  if (NEAR_KIND == 3u || NEAR_KIND == 7u) { return; }
+  if (NEAR_KIND == 3u || NEAR_KIND == 7u || NEAR_KIND == 8u) { return; }
   // (PLAN-J5 J5-6 — the shading rate above 1, earthRasterShading —: a thread a pixel of the frame's pattern, packed as shade's and
   // bodyLite's — the dispatch's width divided —; the others left to the reconstruction, shadeMark's RASTER_STALE: their colour kept)
   let rate = rasterRate();

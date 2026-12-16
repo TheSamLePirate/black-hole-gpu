@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import {
   CALIBRATION_MAX,
   CALIBRATION_STORE,
+  CALIBRATION_STORE_V1,
   type CalibrationTarget,
   Calibrator,
   calibrationEstimateS,
@@ -9,7 +10,9 @@ import {
   emptyStore,
   fingerprint,
   mergeSeen,
+  migrateStoreV1,
   parseStore,
+  readStore,
   SEEN_TTL_MS,
 } from "../src/load/calibration";
 
@@ -129,6 +132,42 @@ test("an interrupted calibration (its keys dropped before ready) is not marked d
   expect(JSON.parse(mem.get(CALIBRATION_STORE)!).calibrated).toBe("v1");
   const again = new Calibrator(() => storage);
   expect(again.start(fakeRenderer("v2", []), 3)).toBe(1);
+});
+
+// EW2's third lot (Sam's D34, 16 Dec 2026): the key's layout changed — the near body's kind 4 bits at 25 —; the v1 store's keys are
+// read once in today's layout, those that cannot be told (the old airless kind: the Moon's and Gargantua's worlds' at once) dropped.
+test("the v1 store's keys migrated to the new layout, the old airless kind dropped; a v2 store read as it is", () => {
+  const mem = new Map<string, string>();
+  const storage = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v) };
+  // (the title — none near, 4 —, the Earth from orbit — 1 —, the Moon then — 3)
+  const v1 = {
+    calibrated: "old",
+    keys: [
+      { key: 268435972, frames: 50, last: 1 },
+      { key: 67109600, frames: 30, last: 2 },
+      { key: 201327328, frames: 90, last: 3 },
+    ],
+  };
+  mem.set(CALIBRATION_STORE_V1, JSON.stringify(v1));
+  expect(readStore(storage)).toEqual({
+    calibrated: "old",
+    keys: [
+      { key: 134218244, frames: 50, last: 1 },
+      { key: 33555168, frames: 30, last: 2 },
+    ],
+  });
+  expect(migrateStoreV1(parseStore(JSON.stringify(v1))).keys.map((k) => k.key)).toEqual([134218244, 33555168]);
+  // (the calibration of the next session asks the migrated keys — the source changed —, and keeps them under v2)
+  const c = new Calibrator(() => storage);
+  const r = fakeRenderer("new", []);
+  expect(c.start(r, 4)).toBe(2);
+  expect(r.asked).toEqual([134218244, 33555168]);
+  c.save(r, 5);
+  expect(JSON.parse(mem.get(CALIBRATION_STORE)!).keys.map((k: { key: number }) => k.key)).toEqual([134218244, 33555168]);
+  // (a v2 store: v1 no longer read)
+  mem.set(CALIBRATION_STORE_V1, JSON.stringify({ calibrated: "", keys: [{ key: 67109600, frames: 999, last: 9 }] }));
+  expect(readStore(storage).keys.map((k) => k.key)).toEqual([134218244, 33555168]);
+  expect(readStore(null)).toEqual(emptyStore());
 });
 
 test("a census read lower than before (a new renderer after a GPU loss) counts from zero, not negative", () => {

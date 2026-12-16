@@ -249,3 +249,19 @@ export const AIR_SURFACES: readonly number[] = [0, 2, 4, 5, 6, 19, 20, 21, 22];
 export function bodyHasAir(kind: number, surface: number): boolean {
   return kind !== 0 && surface >= 4 && AIR_SURFACES.includes(surface - 4);
 }
+
+/** the airless moons whose ground is their own (trace.wgsl moonOwn — PLAN-PLANETES-AAA P8 A4): their kernel, NEAR_KIND 7 */
+export const OWN_GROUND: ReadonlySet<string> = new Set(["io", "europa", "ganymede", "enceladus"]);
+
+/** the near body's kind in the camera's key (NEAR_KIND — P7; tracer-kernels.ts NEAR_KIND_SHIFT): 1 the Earth, 2 another world with
+ *  air (Mars, the giants), 3 airless and not drawn from a map — Gargantua's worlds (their surfaces 0–2: Miller, Mann, Edmunds), a
+ *  star —, 5 Titan, 6 Venus, 7 the airless moons with a ground of their own, 8 another airless world of ours, drawn from its map
+ *  (the Moon, Mercury…: its surface SURFACE_MAPPED and over — trace.wgsl gargantuaNear false, EW2's third lot, Sam's D34) (4: none
+ *  near — the caller's) */
+export function nearKindOf(nb: { id: string; kind: number; surface: number }): number {
+  if (!bodyHasAir(nb.kind, nb.surface)) {
+    if (OWN_GROUND.has(nb.id)) return 7;
+    return nb.kind !== BODY_STAR && nb.surface >= SURFACE_MAPPED ? 8 : 3;
+  }
+  return nb.id === "earth" ? 1 : nb.id === "titan" ? 5 : nb.id === "venus" ? 6 : 2;
+}

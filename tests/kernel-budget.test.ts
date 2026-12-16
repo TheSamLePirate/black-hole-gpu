@@ -80,7 +80,8 @@ describe("ourSegment: one copy in every kernel", () => {
 // - the Earth's own ground (earthGround) in earthLook, earthNear's: in the kernels of another world with air near (Mars's,
 //   Titan's, Venus's) the near body is never the Earth — its ground there a second copy of earthLookFar's, a fifth of `main`;
 // - Gargantua's worlds (Miller, Mann, Edmunds: their relief, their shading by a light probe) and a star's surface: out of the
-//   kernels whose near body is a world of ours drawn from its map (gargantuaNear) — a quarter of the moons' `main`.
+//   kernels whose near body is a world of ours drawn from its map (gargantuaNear) — a quarter of the moons' `main`; the Moon's
+//   and Mercury's too since the third lot (their own NEAR_KIND, 8 — Sam's D34: their kernel was the one of Gargantua's worlds).
 const copiesIn = (source: string, fn: string, ids: string[], entries: string[]) =>
   PROFILES.filter((p) => ids.includes(p.id)).flatMap((p) =>
     p.entries
@@ -112,10 +113,10 @@ describe("Gargantua's worlds: out of the kernels whose near body is ours", () =>
   // (their relief and their shading by a light probe — Mann's crevasses, Edmunds's, Miller's waves; Edmunds's colours and a
   // star's granulation stay: the far bodies' too)
   const FNS = ["shadeNearProbe", "edmundsRelief", "mannCrevasse", "millerWave"];
-  const OURS = ["moons", "mars", "titan", "venus"];
+  const OURS = ["moon", "moons", "mars", "titan", "venus"];
   for (const fn of FNS) {
-    test(`${fn}: in the airless kernel — the Moon's, Gargantua's worlds' (the guard sees something)`, () => {
-      expect(copiesIn(src, fn, ["moon"], ["main"])[0]?.copies ?? 0).toBeGreaterThan(0);
+    test(`${fn}: in the kernel of Gargantua's worlds (the guard sees something)`, () => {
+      expect(copiesIn(src, fn, ["gargantua-worlds"], ["main"])[0]?.copies ?? 0).toBeGreaterThan(0);
     });
     for (const c of copiesIn(src, fn, OURS, ["main", "shadeLite"]))
       test(`${fn}: ${c.id}`, () => expect(c.copies, `${c.id}: ${fn} inlined ${c.copies} times`).toBe(0));
@@ -125,5 +126,12 @@ describe("Gargantua's worlds: out of the kernels whose near body is ours", () =>
     expect(src.includes(gate)).toBe(true);
     const back = src.replace(gate, "  if (surf == 2u) { return edmundsRelief(q, foot, mR); }");
     expect(copiesIn(back, "edmundsRelief", ["moons"], ["main"])[0]?.copies ?? 0).toBeGreaterThan(0);
+  }, 30_000);
+  test("witness: the Moon's kind sharing Gargantua's worlds' kernel, as before EW2's third lot, is seen in the Moon's kernel", () => {
+    const gate = "NEAR_KIND != 6u && NEAR_KIND != 7u && NEAR_KIND != 8u; }";
+    expect(src.includes(`fn gargantuaNear() -> bool { return NEAR_KIND != 1u && NEAR_KIND != 2u && NEAR_KIND != 5u && ${gate}`)).toBe(true);
+    const back = src.replace(gate, "NEAR_KIND != 6u && NEAR_KIND != 7u; }");
+    for (const fn of ["shadeNearProbe", "edmundsRelief"])
+      expect(copiesIn(back, fn, ["moon"], ["main"])[0]?.copies ?? 0, fn).toBeGreaterThan(0);
   }, 30_000);
 });

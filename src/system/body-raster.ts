@@ -1,6 +1,6 @@
 // The near ground of a world other than the Earth drawn by the raster (docs/PLAN-PLANETES-AAA.md P1): the worlds the tracer
 // marches without the Earth's air — Gargantua's (Miller, Mann, Edmunds), the Moon, Mercury, the airless moons (trace.wgsl
-// nearMarch, NEAR_KIND 3). Their relief is the tracer's own function (trace.wgsl relief: the procedural layers, the measured
+// nearMarch, NEAR_KIND 3, 7, 8). Their relief is the tracer's own function (trace.wgsl relief: the procedural layers, the measured
 // heights over them), evaluated at the vertices here; the triangles write the Earth raster's distance target (system/
 // terrain-raster.ts encodeBody — r the ground's distance [m], a 1), which the tracer's kernels already read: main leaves those
 // pixels, shadeLite shades each one (trace.wgsl bodyLite). The Earth's own path — its cache, runways, geoid, scenery — is

@@ -1,11 +1,13 @@
 import { describe, expect, test } from "bun:test";
-import { composeKernelKey, decodeKernelKey, describeKernelKey, KeyCensus, NO_KEY_INPUTS } from "../src/system/kernel-key";
+import { composeKernelKey, decodeKernelKey, describeKernelKey, KeyCensus, migrateKeyV1, NO_KEY_INPUTS } from "../src/system/kernel-key";
 
 // PLAN-REGLAGES-MACHINES B1: the kernel key as a pure function of named inputs. The renderer checks each frame that this function
 // gives its own key (renderer.keyMismatches — the walk's e2e asserts 0); here, the function itself.
 
-// (keys the game reached in the first walk, 15 Dec 2026 — load-walk: the title, Gargantua by ship, the Earth from orbit, the disk)
-const SEEN = [268435972, 268436192, 67109600, 268436032];
+// (keys the game reached in the first walk, 15 Dec 2026 — load-walk: the title, Gargantua by ship, the Earth from orbit, the disk —,
+// in the layout of then: the kind 3 bits at 26; and in today's — EW2's third lot, 16 Dec 2026: 4 bits at 25)
+const SEEN_V1 = [268435972, 268436192, 67109600, 268436032];
+const SEEN = [134218244, 134218464, 33555168, 134218304];
 
 describe("the kernel key (B1)", () => {
   test("the keys the game reached decode and compose back, bit for bit", () => {
@@ -23,10 +25,40 @@ describe("the kernel key (B1)", () => {
   });
 
   test("named parts: the Earth from orbit and Gargantua read as what they are", () => {
-    expect(describeKernelKey(67109600)).toContain("bodies");
-    expect(describeKernelKey(67109600)).toContain("near: Earth");
-    expect(describeKernelKey(268436032)).toContain("hole metrics");
-    expect(describeKernelKey(268436032)).toContain("thick disk");
+    expect(describeKernelKey(SEEN[2]!)).toContain("bodies");
+    expect(describeKernelKey(SEEN[2]!)).toContain("near: Earth");
+    expect(describeKernelKey(SEEN[3]!)).toContain("hole metrics");
+    expect(describeKernelKey(SEEN[3]!)).toContain("thick disk");
+    expect(describeKernelKey(SEEN[3]!)).toContain("near: none");
+    expect(describeKernelKey(736 | (8 << 25))).toContain("near: airless world mapped (the Moon, Mercury…)");
+  });
+
+  test("a key of the layout before EW2's third lot read in today's (the calibration's kept keys)", () => {
+    expect(SEEN_V1.map(migrateKeyV1)).toEqual(SEEN);
+    // (the old airless kind — the Moon's and Gargantua's worlds' at once —: not told; a tune past 31: no place)
+    expect(migrateKeyV1(736 | (3 << 26))).toBeNull();
+    expect(migrateKeyV1(736 | (40 << 20) | (1 << 26))).toBeNull();
+    expect(migrateKeyV1(-1)).toBeNull();
+    // (every other key: the same inputs, read the old way and the new)
+    let seed = 11;
+    const rnd = () => ((seed = (seed * 1103515245 + 12345) >>> 0) / 2 ** 32) * 2 ** 31;
+    let n = 0;
+    for (let i = 0; i < 2000; i++) {
+      const old = Math.floor(rnd()) >>> 0;
+      const m = migrateKeyV1(old);
+      const tune = (old >>> 20) & 63;
+      const nk = (old >>> 26) & 7;
+      if (nk === 3 || tune > 31) {
+        expect(m).toBeNull();
+        continue;
+      }
+      n++;
+      const d = decodeKernelKey(m!);
+      expect(d.tune).toBe(tune);
+      expect(d.nearKind).toBe(nk === 0 ? null : nk);
+      expect(m! & ~((31 << 20) | (15 << 25))).toBe(old & ~((63 << 20) | (7 << 26)));
+    }
+    expect(n).toBeGreaterThan(500);
   });
 
   test("negative witness: an input changed changes the key", () => {

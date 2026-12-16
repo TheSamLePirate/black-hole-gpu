@@ -37,14 +37,17 @@ const SHADE = 2048;
 const SURFACE = 4096;
 const SCENERY = 8192;
 const AURORA = 16384;
-/** the body near the camera (NEAR_KIND — P7): the Earth, a world with air, a world without air, none */
+/** the body near the camera (NEAR_KIND — P7; scene-bodies.ts nearKindOf): the Earth, a world with air, Gargantua's worlds or a
+ *  star (airless, not drawn from a map), none, Titan, Venus, the moons with their own ground, the Moon or Mercury (airless, drawn
+ *  from its map — EW2's third lot) */
 const NEAR_EARTH = 1 << NEAR_KIND_SHIFT;
 const NEAR_AIR = 2 << NEAR_KIND_SHIFT;
-const NEAR_AIRLESS = 3 << NEAR_KIND_SHIFT;
+const NEAR_GARGANTUA = 3 << NEAR_KIND_SHIFT;
 const NEAR_TITAN = 5 << NEAR_KIND_SHIFT;
 const NEAR_VENUS = 6 << NEAR_KIND_SHIFT;
 const NEAR_NONE = 4 << NEAR_KIND_SHIFT;
 const NEAR_MOONS = 7 << NEAR_KIND_SHIFT;
+const NEAR_MAPPED_AIRLESS = 8 << NEAR_KIND_SHIFT;
 const RASTER_ENTRIES: TracerEntry[] = [
   "shade",
   "shadeMark",
@@ -98,9 +101,16 @@ export const PROFILES: KernelProfile[] = [
   },
   {
     id: "moon",
-    label: "The Moon's surface in the game's universe (a world without air near)",
-    key: GAME | NEAR_AIRLESS,
+    label: "The Moon's surface in the game's universe (a world without air near, drawn from its map: Mercury's too — NEAR_KIND 8)",
+    key: GAME | NEAR_MAPPED_AIRLESS,
     // (its raster's pixels shaded by shadeLite — PLAN-PLANETES-AAA: raster for all —; its entry and budget M0b's)
+    entries: ["main", "env", "aerial", "shadeLite"],
+  },
+  {
+    id: "gargantua-worlds",
+    label:
+      "Miller's, Mann's, Edmunds's surface, or a star near (airless, not drawn from a map — NEAR_KIND 3: the Moon's key before EW2's third lot)",
+    key: GAME | NEAR_GARGANTUA,
     entries: ["main", "env", "aerial", "shadeLite"],
   },
   {

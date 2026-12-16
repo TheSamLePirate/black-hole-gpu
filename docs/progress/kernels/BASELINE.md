@@ -366,3 +366,57 @@ is expected; none distinguishable from the reload is seen. **Metal** (`trace-ab`
 compiled its kernels during the measure): the Moon 0.77 → 0.77 ms, Europa 2.86 → 2.99 (runs 2.9, 2.9 | 2.7, 3.3); Mars, Titan,
 Venus bimodal on **both** builds (Titan ref 1.9–4.0, new 1.8–3.9; Venus ref 1.9–4.0, new 1.8–4.4; Mars 1.7–2.3 warm, a 9–13 ms
 run on either build while something compiled) — not worse, no gain claimed.
+
+## EW2, third lot — the Moon apart from Gargantua's worlds (16/12/2026, kerr-mini; Sam's D34)
+
+After the second lot the Moon's `main` (164 s) was the longest of the worlds: its kind (3, airless) was also Gargantua's worlds'
+and the Sun's, so `gargantuaNear()` was true in its kernel and nothing of Miller, Mann, Edmunds, the light-probe lighting or a
+star's surface was dead there. Sam (D34): « Oui, séparer la Lune » — one more key bit, one more kernel, the keys change.
+
+**The key** (`tracer-kernels.ts`, `kernel-key.ts`): `NEAR_KIND` 4 bits at 25–28 (3 at 26–28 before), the tune 5 bits at 20–24
+(6 at 20–25: tunings 1–31, a debug lever). Every key with a near kind changes value (the browser's shader cache keys on the
+specialised source: only the Moon's kernel is new). `nearKindOf` (now in `scene-bodies.ts`, pure): **8** an airless world of
+ours drawn from its map — Mercury, Ceres, the Moon, Phobos, Deimos, Callisto, Mimas, Tethys, Dione, Rhea; **3** the others
+without air — Gargantua's worlds, a star (the Sun included), and Iapetus, Triton, Charon (no map yet: their surface code 1–2 is
+Mann's or Edmunds's, which only 3's kernel draws). `trace.wgsl`: every test that names 3 names 8 too (`NEAR_KIND != 3u && NEAR_KIND
+!= 8u`, `… || NEAR_KIND == 8u`), `gargantuaNear()` excludes 8. The calibration (B4) keeps its keys under `bh.kernelKeys.v2`; a v1
+store is read once through `migrateKeyV1` (the old kind 3 dropped: the Moon's or Gargantua's, not told; a tune over 31 dropped).
+
+**Proofs, static.** (1) The kinds 0–7 unchanged: 384 specialised sources (4 keys × kinds 0–7 × `main`, `discs`, `shadeLite`,
+`shadeLiteFinish`, `shadeLiteLight`, `shade` × realtime/quality) of this lot and of HEAD's `trace.wgsl` identical once the added
+`8` terms are taken out (a one-off script, not kept: HEAD moves). (2) `tests/near-kind.test.ts`: kind 8's specialised source
+(`main`, `discs`, `shadeLite`, the game's key and the body raster's) is exactly kind 3's with `gargantuaNear()` false — witness: one
+airless test that forgets the 8 is seen; each body of the game's universe and its kind. (3) `tests/kernel-budget.test.ts`: none of
+`shadeNearProbe`, `edmundsRelief`, `mannCrevasse`, `millerWave` in the Moon's `main`/`shadeLite`, all in `gargantua-worlds`
+(positive witness: `gargantuaNear()` without the 8 puts them back in the Moon's). Inlined: Moon `main` 57.2k → 41.6k, `discs`
+40.9k → 25.3k, `shadeLite` 27.6k → 14.4k; budgets `moon main` 63k → 46k, `shadeLite` 28k → 16k; `gargantua-worlds` takes the
+Moon's former budgets.
+
+**D3D12 proxy, DXC wall seconds, kerr-mini, Dawn 8154, `--specialise`, one run** (`d3d12-proxy-2026-12-16-ew2c.json`, run
+`20261216-162256-ew2c-d34-proxy`). `gargantua-worlds` is the Moon's key before the lot (kind 3, the same source to the folded
+terms): the before and the after in the same run.
+
+| profile | pipeline | kind 3 (before) [s] | kind 8 (after) [s] | | DXIL KB |
+|---|---|---:|---:|---:|---|
+| moon | `main` | 162.9 | **81.3** | −50 % | 1217 → 858 |
+| moon | `env` | 44.8 | 50.6 | same DXIL (noise) | 900 |
+| moon | `shadeLite` | 2.0 | 0.7 | (2 KB DXIL: the key lacks the raster's bits) | 2 |
+| moons (control) | `main` / `env` | 84 / 45 (lot 2) | 84.1 / 45.8 | control | 937 / 900 |
+
+(The `moon` profile is the game's key without the body raster's bits — 29, 30 —, as in EW0 and the earlier lots; the Moon at its
+surface in the game has them: its `main` then lean, its `shadeLite` whole — not measured at the proxy.)
+
+**The image.** `kernel-golden` (M1 Max, headless; HEAD recorded, HEAD reloaded — A/A —, this lot reloaded), values of 92 160 off by
+more than a level: the Moon A/A 32 873 (worst 10) / lot 32 559 (worst 156); Mercury 19 699 (8) / 21 738 (47); Mann 41 010 (121) /
+48 315 (94); Edmunds 60 013 (155) / 61 406 (156); Miller 39 292 (49) / 38 199 (48); Kerr 2 (4) / 4 (4). The same page, the near
+kinds off (the general paths) against on (`kernel-equivalence`, `KE_FLAG=nearKinds`), HEAD / lot: the Moon 22 585 (9) / 28 129 (4),
+Mercury 15 668 (111) / 37 078 (5), Mann 19 961 (26) / 65 232 (64), Edmunds 60 217 (8) / 60 109 (10). Both inside the spread of the
+same code; with the sources' identity above, no change is expected and none is distinguishable.
+
+**Metal** (`trace-ab`, M1 Max, HEAD's build against this lot's, 2 runs alternated, twice): the Moon's `trace` 0.94 → 0.84 ms and
+0.96 → 0.84 (runs 0.93, 0.95 | 0.84, 0.84 and 0.95, 0.98 | 0.84, 0.85), Mercury 0.77 → 0.69 (0.75, 0.78 | 0.69, 0.69) — −10 to
+−13 %, the four runs apart; Edmunds 0.08 → 0.08; Mann (its kernel the same source) 1.21 → 1.61 in the first pair (ref 1.09, 1.33),
+1.61 → 1.60 in the second: bimodal on HEAD itself, as Mars was. The probes' sum rose on the Moon and Mercury in `trace-ab`
+(0.78 → 1.05–1.21 ms); timed pass by pass on the Moon (`ship probe: trace`, `SH`, `GGX`, `mips`, two loads of each build) it is
+0.39 / 0.24 / 0.14 / 0.03 ms on both builds but one load of the new one (mips 0.85, GGX 0.72, 231 frames of 450: the machine
+busy) — the noise, not the lot (the probe's kernel, `env`, has no near kind: the same source).

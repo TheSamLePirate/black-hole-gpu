@@ -83,7 +83,7 @@ Chaque ligne est une condition qui change `featureKey` dans `src/renderer.ts`, d
 | K6 | Trou de ver | 32 | 6662 | réglage, scène | non |
 | K7 | Disque épais | 64 | 6663 | réglage, scène | non |
 | K8 | Des corps dans la scène | 128 | 4058 | scène, côté du trou de ver | non |
-| K9 | Genre du corps proche (`NEAR_KIND`) | 3 bits à `NEAR_KIND_SHIFT` | 4063 | voyage, téléportation, approche | **oui** au départ d'un voyage (`prewarmNear`, `renderer.ts:7587`) ; non pour une téléportation |
+| K9 | Genre du corps proche (`NEAR_KIND`) | 4 bits à `NEAR_KIND_SHIFT` (25–28 ; 3 bits à 26 avant le 3ᵉ lot d'EW2, 16 déc. 2026 : la Lune et Mercure, 8, à part des mondes de Gargantua et d'une étoile, 3) | 4063 | voyage, téléportation, approche | **oui** au départ d'un voyage (`prewarmNear`, `renderer.ts:7587`) ; non pour une téléportation |
 | K10 | Pistes proches, sol non raster | 256 | 4495 | approche d'un aérodrome en vue tracée | non |
 | K11 | Métrique de Kerr nécessaire | 512 | 3996 | éloignement de la Terre, côté Gargantua | non |
 | K12 | Météo, orage ou poussière près de la caméra | 1024 | 4978, 5852 | météo réelle ou choisie, Mars | figé par le profil Terre-raster |

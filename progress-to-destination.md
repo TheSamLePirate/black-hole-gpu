@@ -179,6 +179,40 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2026-12-16 15:45 UTC — EW2 (troisième lot, D34) : la Lune à part des mondes de Gargantua — son noyau deux fois plus court sur D3D12
+
+- **Destination** : §8/§15 (compilations courtes, un PC Windows modeste) ; PLAN-REGLAGES-MACHINES E, EW2 ; décision D34 de Sam
+  (« Oui, séparer la Lune »), consignée au tableau des décisions.
+- **La cause** : la Lune partageait son genre de corps proche (`NEAR_KIND` 3, sans air) avec les mondes de Gargantua et le Soleil ;
+  rien de Miller, Mann, Edmunds, de l'éclairage par sonde ni de la surface d'une étoile n'était mort dans son noyau. Les 3 bits de
+  `NEAR_KIND` étaient pris.
+- **Fait** : `NEAR_KIND` en 4 bits (25–28), le réglage fin en 5 (20–24) — toutes les clés changent de valeur ; valeur 8 pour un monde
+  sans air de notre côté tiré de sa carte (Lune, Mercure, Cérès, Phobos, Deimos, Callisto, Mimas, Téthys, Dioné, Rhéa), 3 pour les
+  mondes de Gargantua, une étoile et les mondes sans carte (`scene-bodies.ts` `nearKindOf`, sorti du renderer). `trace.wgsl` : chaque
+  test d'un genre sans air nomme 8 avec 3 ; `gargantuaNear()` exclut 8. Suivent : `tracer-kernels.ts` (`nearKindOfKey`, `tuneOfKey`),
+  `kernel-key.ts` (composition, recensement B1, `migrateKeyV1`), `renderer.ts` (`coveringVariant`, `prewarmNear`, `SWAPPABLE` de la
+  sonde, `tune`), `load/calibration.ts` (B4 : `bh.kernelKeys.v2`, le v1 migré une fois, l'ancien 3 abandonné), le graphe des
+  chargements (K9), `kernel-profiles` (`moon` en 8, `gargantua-worlds` en 3), BH-API, GRAPHICS-PIPELINE (§5 et annexe
+  `--write --sizes`), CARTE-CHARGEMENTS, BASELINE « EW2, third lot », PROGRESS des noyaux, carnet `compilations.md`, plan (D34, EW2).
+  `kernel-golden` nomme désormais la clé de chaque vue.
+- **Preuves** : statique — les noyaux des genres 0–7 identiques à HEAD (384 sources spécialisés comparés, script ponctuel) ;
+  `tests/near-kind.test.ts` : le source spécialisé de 8 est exactement celui de 3 sans les mondes de Gargantua (témoin positif : un 8
+  oublié dans un test sans air est vu ; négatif : le source actuel passe), chaque corps du jeu et son genre, la disposition de la clé ;
+  `kernel-budget` : rien des mondes de Gargantua dans le noyau de la Lune, tout dans `gargantua-worlds` (témoin : l'ancien partage
+  remis est vu), budgets de la Lune resserrés (`main` 63k → 46k, `shadeLite` 28k → 16k) ; `kernel-key` (migration, 2 000 clés
+  aléatoires) ; `calibration` (le v1 migré). **Mesuré (proxy D3D12, kerr-mini, Dawn 8154, une même course ; aucun Windows)** : `main`
+  de la Lune 162,9 → **81,3 s** (DXIL 1 217 → 858 Ko), `env` 44,8 / 50,6 s (même DXIL), lunes glacées (témoin) 84,1 s —
+  `docs/progress/kernels/d3d12-proxy-2026-12-16-ew2c.json`. **Image** (M1 Max) : `kernel-golden` (HEAD enregistré, A/A sur HEAD, ce
+  lot) et `kernel-equivalence` (`KE_FLAG=nearKinds`, sur HEAD et sur ce lot) dans le bruit des A/A, qui est grand sur ces vues.
+  **Metal** (`trace-ab`, M1 Max) : le pas `trace` de la Lune 0,94–0,96 → 0,84 ms, Mercure 0,77 → 0,69 (−10 à −13 %, quatre courses) ;
+  Mann (même source) bimodal sur HEAD même ; les sondes égales passe par passe.
+- **Vérifié** : `check-wgsl` 104/104, `tsc`, Biome, `kernel-budget` (222), tests unitaires qui lisent les modules touchés (401),
+  `load-graph --check`, `pipeline-inventory --check` puis `--write --sizes`, `check:proofs`, `check:impact` (aucun explorateur
+  touché). **Non mesuré** : la Lune au sol avec les bits du raster des corps (sa vraie clé de jeu) au proxy ; la compilation Metal à
+  froid ; aucune minute Windows.
+- **Suite** : le plus long des astres est maintenant Vénus/Titan/Mars (110–118 s au proxy) ; mesurer la clé de la Lune au sol ; le
+  noyau général (à la demande) ; l'anticipation au premier lancement ; la calibration sur le PC 4050 (EW3).
+
 ### 2026-12-16 10:48 UTC — B5, 2ᵉ lot : quatre pipelines tardifs de plus hors de l'image (SIG, télescope, feux du trafic)
 
 - **Destination** : §15/§19 (aucun à-coup de compilation dans le parcours) ; PLAN-REGLAGES-MACHINES B5, LOAD-4.

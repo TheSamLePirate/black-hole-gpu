@@ -35,10 +35,15 @@ import {
   FEATURE_RASTER_PRIMARY,
   FEATURE_TERRAIN_CACHE,
   FEATURE_TERRAIN_RASTER,
+  NEAR_KIND_MASK,
   NEAR_KIND_SHIFT,
+  nearKindOfKey,
   strippedBits,
+  TUNE_MASK,
+  TUNE_SHIFT,
   tracerConstants,
   tracerEntryPoint,
+  tuneOfKey,
 } from "./system/tracer-kernels";
 import { composeKernelKey, KeyCensus, type KeyInputs, NO_KEY_INPUTS } from "./system/kernel-key";
 import { STAGE0_FADE_MS, Stage0, type Stage0Style, stage0Look } from "./system/stage0";
@@ -264,6 +269,7 @@ import {
   BODY_VEC4,
   bodyHasAir,
   MAX_BODIES,
+  nearKindOf,
   ourStart,
   packBodies,
   sceneBodies,
@@ -940,18 +946,9 @@ function placeOnBody(near: { centre: Vec3; radius: number; axes: Vec3[] }, mPerM
   return bodyEye(near).map((x) => x * near.radius * mPerM) as Vec3;
 }
 
-/** the airless moons whose ground is their own (trace.wgsl moonOwn — PLAN-PLANETES-AAA P8 A4): their kernel, NEAR_KIND 7 */
-const OWN_GROUND = new Set(["io", "europa", "ganymede", "enceladus"]);
-
 /** the Sun's turn on the near body's axes [rad] past which the craft's light probe is written over whole (renderer probeDrift) */
 const PROBE_SUN_JUMP = (0.25 * Math.PI) / 180;
 
-/** the near body's kind in the camera's key (NEAR_KIND — P7): 1 the Earth, 2 another world with air (Mars, the giants), 3 airless,
- *  5 Titan, 6 Venus, 7 the airless moons with a ground of their own (4: none near — the caller's) */
-function nearKindOf(nb: { id: string; kind: number; surface: number }): number {
-  if (!bodyHasAir(nb.kind, nb.surface)) return OWN_GROUND.has(nb.id) ? 7 : 3;
-  return nb.id === "earth" ? 1 : nb.id === "titan" ? 5 : nb.id === "venus" ? 6 : 2;
-}
 export class Renderer {
   private device: GPUDevice;
   private context: GPUCanvasContext;
@@ -3895,7 +3892,7 @@ export class Renderer {
   ) {
     const f = this.paramsF;
     const u = this.paramsU;
-    this.featureKey = this.featuresOf(s) | ((this.costViewMode & 15) << 16) | (this.tuneKey << 20);
+    this.featureKey = this.featuresOf(s) | ((this.costViewMode & 15) << 16) | (this.tuneKey << TUNE_SHIFT);
     // (B1: the key's inputs, named, beside its bits — system/kernel-key.ts composes the same key from them, checked below)
     const ki = Object.assign(this.keyInputs, NO_KEY_INPUTS);
     ki.features = this.featuresOf(s);
@@ -5053,7 +5050,7 @@ export class Renderer {
       earthSurface.h * WGS84_A < rasterCeiling(this.terrainRasterWas)
     );
     if (!o.probe && t === this.live) this.terrainRasterWas = terrainRasterEligible;
-    // (another world's ground — Gargantua's, the Moon, the airless worlds the tracer marches: NEAR_KIND 3 — drawn by the body
+    // (another world's ground — Gargantua's, the Moon, the airless worlds the tracer marches: NEAR_KIND 3, 7, 8 — drawn by the body
     // raster, the same pipeline's choice: system/body-raster.ts, PLAN-PLANETES-AAA P1; under half a radius over it)
     const nbR = near ? bodies[near.index] : undefined;
     const bodyRasterEligible = !!(
@@ -6665,7 +6662,7 @@ export class Renderer {
     // compiled — tens of seconds on kerr-mini —, the last one drawing, if its key differs from this one only by those bits; before, the
     // probe and the craft's key light stood frozen meanwhile — 13 Nov 2026, PROBLEMES « le premier renderer.tune »)
     const own = this.traceVariant("env");
-    const SWAPPABLE = 4096 | 8192 | (63 << 20);
+    const SWAPPABLE = 4096 | 8192 | (TUNE_MASK << TUNE_SHIFT);
     const kept = this.lastShipEnv;
     const pipeline = own ?? (kept && (kept.key & ~SWAPPABLE) >>> 0 === (this.featureKey & ~SWAPPABLE) >>> 0 ? kept.pipe : null);
     if (own) this.lastShipEnv = { key: this.featureKey, pipe: own };
@@ -7550,10 +7547,10 @@ export class Renderer {
     // (the same debug views and tuning — the bits from 16 on are ids, not features: none other's constants; the near body's
     // kind — P7 — only in the camera's kernels: elsewhere — a planet's probe, its key without it, on the camera's env —
     // left out of the comparison, and there a kernel for any near body covers a given one)
-    const NEAR = 7 << NEAR_KIND_SHIFT;
+    const NEAR = NEAR_KIND_MASK << NEAR_KIND_SHIFT;
     const nearMatters = kind === "rt" || kind === "q" || kind === "discs" || kind === "shadeLite" || kind === "shadeLiteFinish";
     const kq = key & ~NEAR;
-    const nq = (key >> NEAR_KIND_SHIFT) & 7;
+    const nq = nearKindOfKey(key);
     // (a kernel that compiled out a bit the key needs does not cover it, whatever its own key says — strippedBits)
     const quality = kind === "q" || kind === "lutq";
     const opts = { quality, otherUniverse: !this.otherUniverseOut };
@@ -7563,7 +7560,7 @@ export class Renderer {
       const kk = k & ~NEAR;
       if ((kk & kq) !== kq || kk >>> 16 !== kq >>> 16) continue;
       if ((strippedBits(k, opts) & need) !== 0) continue;
-      const nk = (k >> NEAR_KIND_SHIFT) & 7;
+      const nk = nearKindOfKey(k);
       if (nearMatters && nk !== nq && nk !== 0) continue;
       return v[kind];
     }
@@ -7577,7 +7574,7 @@ export class Renderer {
       tracerConstants(k, entry, {
         quality,
         rasterHint: this.rasterHint,
-        tune: this.tunes.get((k >> 20) & 63),
+        tune: this.tunes.get(tuneOfKey(k)),
         companion: this.leanMain,
         coarseProbe: this.coarseProbe,
         leftovers: this.rasterLite && this.leanShade,
@@ -7586,7 +7583,7 @@ export class Renderer {
     const want = consts(key);
     for (const [k, v] of this.variants) {
       if (!v[kind]) continue;
-      const nk = (k >> NEAR_KIND_SHIFT) & 7;
+      const nk = nearKindOfKey(k);
       if (nearMatters && nk !== nq && nk !== 0) continue;
       const have = consts(k);
       const covers = Object.entries(want).every(([name, x]) =>
@@ -7694,7 +7691,7 @@ export class Renderer {
       waterFull: full,
       quality,
       rasterHint: this.rasterHint,
-      tune: this.tunes.get((key >> 20) & 63),
+      tune: this.tunes.get(tuneOfKey(key)),
       companion: this.leanMain,
       coarseProbe: this.coarseProbe,
       leftovers: this.rasterLite && this.leanShade,
@@ -7945,7 +7942,7 @@ export class Renderer {
     if (!nb) return;
     const kind = nearKindOf(nb);
     const EARTH_ONLY = 256 | 4096 | 8192 | FEATURE_TERRAIN_CACHE | FEATURE_TERRAIN_RASTER | FEATURE_RASTER_PRIMARY;
-    let key = this.cameraKey & ~(7 << NEAR_KIND_SHIFT) & ~(16384 | 2048 | 1024);
+    let key = this.cameraKey & ~(NEAR_KIND_MASK << NEAR_KIND_SHIFT) & ~(16384 | 2048 | 1024);
     if (kind !== 1) key &= ~EARTH_ONLY;
     key |= kind << NEAR_KIND_SHIFT;
     if (key === this.cameraKey || this.variants.get(key)?.rt) return;
@@ -8941,7 +8938,7 @@ fn main(@builtin(global_invocation_id) g: vec3u, @builtin(workgroup_id) w: vec3u
     if (json !== "{}") {
       for (const [key, v] of this.tunes) if (JSON.stringify(v) === json) k = key;
       if (!k) {
-        k = (this.tunes.size % 63) + 1;
+        k = (this.tunes.size % TUNE_MASK) + 1;
         this.tunes.set(k, { ...t });
       }
     }
@@ -12832,7 +12829,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       this.specialiser ??= new WgslSpecialiser(this.traceSource);
       const c = tracerConstants(key, "main", {
         rasterHint: this.rasterHint,
-        tune: this.tunes.get((key >> 20) & 63),
+        tune: this.tunes.get(tuneOfKey(key)),
         companion: this.leanMain,
         coarseProbe: this.coarseProbe,
         otherUniverse: !this.otherUniverseOut,

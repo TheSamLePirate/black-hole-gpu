@@ -32,7 +32,9 @@ const WORKS: LoadWork[] = [
   key("K6", "trou de ver", ["32"]),
   key("K7", "disque épais", ["64"]),
   key("K8", "des corps dans la scène", ["128"]),
-  key("K9", "genre du corps proche (NEAR_KIND)", ["NEAR_KIND_SHIFT"]),
+  key("K9", "genre du corps proche (NEAR_KIND, 4 bits depuis EW2 3ᵉ lot : la Lune, 8, à part des mondes de Gargantua, 3)", [
+    "NEAR_KIND_SHIFT",
+  ]),
   key("K10", "pistes proches, sol non raster", ["256"]),
   key("K11", "métrique de Kerr", ["512"]),
   key("K12", "météo, orage, poussière près de la caméra", ["1024"]),

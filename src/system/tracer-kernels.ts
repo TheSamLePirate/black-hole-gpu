@@ -8,10 +8,22 @@
 export const FEATURES_ALL = 16383;
 /** the terrain height cache read by the realtime kernels */
 export const FEATURE_TERRAIN_CACHE = 1 << 15;
-/** the body near the camera (bits 26–28: NEAR_KIND — 0 any, 1 the Earth, 2 another world with air, 3 airless, 4 none,
- * 5 Titan, 6 Venus, 7 the airless moons with a ground of their own) */
-export const NEAR_KIND_SHIFT = 26;
-/** the realtime kernel's ground march starts from the raster patch's distances (bits 16–19: the cost view; 20–25: the tune) */
+/** the body near the camera (bits 25–28: NEAR_KIND — 0 any, 1 the Earth, 2 another world with air, 3 airless and not drawn
+ * from a map: Gargantua's worlds (Miller, Mann, Edmunds), a star, 4 none, 5 Titan, 6 Venus, 7 the airless moons with a ground
+ * of their own, 8 an airless world of ours drawn from its map: the Moon, Mercury… — scene-bodies.ts nearKindOf). Four bits
+ * since EW2's third lot (Sam's D34, 16 Dec 2026: the Moon apart from Gargantua's worlds — its kernel without their code); 3
+ * bits at 26 before, the keys then all renumbered (load/calibration.ts migrates the ones it kept) */
+export const NEAR_KIND_SHIFT = 25;
+/** NEAR_KIND's values: 4 bits */
+export const NEAR_KIND_MASK = 15;
+/** the debug tuning's id (renderer.tune): bits 20–24 — 1 to 31 (6 bits, 20–25, before EW2's third lot) */
+export const TUNE_SHIFT = 20;
+export const TUNE_MASK = 31;
+/** a key's near body's kind (NEAR_KIND) */
+export const nearKindOfKey = (key: number) => (key >>> NEAR_KIND_SHIFT) & NEAR_KIND_MASK;
+/** a key's tuning id */
+export const tuneOfKey = (key: number) => (key >>> TUNE_SHIFT) & TUNE_MASK;
+/** the realtime kernel's ground march starts from the raster patch's distances (bits 16–19: the cost view; 20–24: the tune) */
 export const FEATURE_TERRAIN_RASTER = 1 << 30;
 /**
  * The raster is the near Earth's primary visibility (renderer: rasterPrimary): its material kernels draw the ground, the
@@ -94,7 +106,7 @@ export interface TracerConstantsOptions {
   quality?: boolean;
   /** the device takes the raster's hint texture (renderer.rasterHint) */
   rasterHint?: boolean;
-  /** a debug tuning's constants (renderer.tune: the key's bits 20–27 name it) */
+  /** a debug tuning's constants (renderer.tune: the key's bits 20–24 name it — TUNE_SHIFT) */
   tune?: Record<string, number>;
   /** the raster's companion kernels lean (NEAR_DETAIL off in the Earth-raster profile's main and discs; renderer.leanMain) */
   companion?: boolean;
@@ -122,7 +134,7 @@ const WATER_KERNELS: ReadonlySet<TracerEntry> = new Set(["shadeWater", "shadeWat
  *  cover another key that needs them (renderer coveringVariant): the Earth flight's light probe, lent to Miller's while its
  *  own compiled, saw neither Gargantua nor its disk — Miller and Mann drawn black without the Ranger (PLAN-PLANETES-AAA P0, #1). */
 export function strippedBits(key: number, o: { quality?: boolean; otherUniverse?: boolean } = {}): number {
-  const earthNear = !o.quality && (key & 32) !== 0 && ((key >> NEAR_KIND_SHIFT) & 7) === 1;
+  const earthNear = !o.quality && (key & 32) !== 0 && nearKindOfKey(key) === 1;
   return earthNear && !o.otherUniverse ? key & (64 | 512) : 0;
 }
 
@@ -176,10 +188,11 @@ export function tracerConstants(key: number, entry: TracerEntry, o: TracerConsta
       (profile && o.companion !== false && (entry === "main" || entry === "discs")) || (entry === "env" && o.coarseProbe !== false) ? 0 : 1,
     GROUND_DETAIL: profile && entry === "shade" && o.leftovers !== false ? 0 : 1,
     // (the camera's rays only: the probes — env — see the near body from elsewhere — P7)
-    // (and the raster's material: the Earth's — NEAR_KIND 1 — or another world's — 3, trace.wgsl bodyLite —, the other compiled out)
+    // (and the raster's material: the Earth's — NEAR_KIND 1 — or another world's — 2, 3, 5–8, trace.wgsl bodyLite —, the other
+    // compiled out)
     NEAR_KIND:
       entry === "main" || entry === "discs" || entry === "shadeLite" || entry === "shadeLiteFinish" || entry === "shadeLiteLight"
-        ? (key >> NEAR_KIND_SHIFT) & 7
+        ? nearKindOfKey(key)
         : 0,
     COST_VIEW: (key >> 16) & 15,
     // (the Studio's full-rate water: given only then — the game's pipelines keep their constants as they were)

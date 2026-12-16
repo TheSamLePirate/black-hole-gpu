@@ -5,6 +5,8 @@
 // compiles go through the anticipation queue (B3, source "calibration"): a launch's own key passes them (CompileQueue's urgent slot).
 // Pure parts here, tested under Bun (tests/calibration.test.ts); main.ts wires them.
 
+import { migrateKeyV1 } from "../system/kernel-key";
+
 /** FNV-1a 32 of a text: the tracer's source's fingerprint */
 export function fingerprint(text: string): string {
   let h = 0x811c9dc5;
@@ -30,7 +32,10 @@ export interface CalibrationStore {
   keys: SeenKey[];
 }
 
-export const CALIBRATION_STORE = "bh.kernelKeys.v1";
+/** v2 since EW2's third lot (16 Dec 2026, Sam's D34: the key's layout changed — the near body's kind 4 bits at 25); the v1 store's
+ *  keys read once through migrateKeyV1 (readStore) */
+export const CALIBRATION_STORE = "bh.kernelKeys.v2";
+export const CALIBRATION_STORE_V1 = "bh.kernelKeys.v1";
 /** at most so many keys compiled by a calibration: the most used */
 export const CALIBRATION_MAX = 8;
 /** a key kept this long unseen at most (60 days) */
@@ -55,6 +60,28 @@ export function parseStore(raw: string | null): CalibrationStore {
   } catch {
     return emptyStore();
   }
+}
+
+/** a v1 store (the key's layout before EW2's third lot) in today's layout: each key migrated, those that cannot be told dropped
+ *  (migrateKeyV1: the old airless kind, the Moon's and Gargantua's worlds' at once; a tune over 31), two that became one merged */
+export function migrateStoreV1(v1: CalibrationStore): CalibrationStore {
+  const m = new Map<number, SeenKey>();
+  for (const k of v1.keys) {
+    const key = migrateKeyV1(k.key);
+    if (key === null) continue;
+    const e = m.get(key);
+    if (e) (e.frames += k.frames), (e.last = Math.max(e.last, k.last));
+    else m.set(key, { ...k, key });
+  }
+  return { calibrated: v1.calibrated, keys: [...m.values()].sort((a, b) => b.frames - a.frames) };
+}
+
+/** the store as kept: v2, else v1's migrated (null storage: none) */
+export function readStore(storage: CalibrationStorage | null): CalibrationStore {
+  const raw = storage?.getItem(CALIBRATION_STORE) ?? null;
+  if (raw) return parseStore(raw);
+  const old = storage?.getItem(CALIBRATION_STORE_V1) ?? null;
+  return old ? migrateStoreV1(parseStore(old)) : emptyStore();
 }
 
 /** the census's keys merged into the store: frames added, last seen updated; the oldest past the TTL and beyond 32 dropped */
@@ -121,11 +148,11 @@ export class Calibrator {
 
   private read(): CalibrationStore {
     if (!this.store) {
-      let raw: string | null = null;
       try {
-        raw = this.storage()?.getItem(CALIBRATION_STORE) ?? null;
-      } catch {}
-      this.store = parseStore(raw);
+        this.store = readStore(this.storage());
+      } catch {
+        this.store = emptyStore();
+      }
     }
     return this.store;
   }

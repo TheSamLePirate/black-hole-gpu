@@ -1,5 +1,6 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { describeKernelKey } from "../../src/system/kernel-key";
 import { App, E2E, stopServer } from "./lib/app";
 import { readPng } from "./lib/png";
 
@@ -53,13 +54,15 @@ describe.skipIf(!E2E)(`the tracer's restructured code draws the same images (${M
           await Bun.sleep(3000);
           await app.waitOptional("!__bh.renderer.hdLoading", 180_000);
         }
-        await app.js(`(async () => {
+        // (the camera's key, named: which near body's kernel drew it — NEAR_KIND)
+        const key = await app.js<number>(`(async () => {
           __bh.freeze(true);
           const r = __bh.renderer, T = ${T};
           const k = r.featureKey, t0 = performance.now();
           while (!r.variants.get(k)?.q && performance.now() - t0 < 300000) { r.traceVariant("q", k); await new Promise((q) => setTimeout(q, 200)); }
           r.startOffline(__bh.settings, T, ${OPTIONS});
-          return 1; })()`);
+          return k >>> 0; })()`);
+        console.log(`  ${scene}: key ${key} — ${describeKernelKey(key).join(", ")}`);
         await app.waitFor("__bh.renderer.offlineState?.done || __bh.renderer.offlineState?.error", 600_000);
         const b64 = await app.js<string>(`(async () => {
           const blob = await __bh.renderer.exportPNG(__bh.settings);

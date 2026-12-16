@@ -28,6 +28,7 @@ Measurements: [BASELINE.md](BASELINE.md).
 | P10 guard, docs | done | see git log "P10" | budget test; docs; final proxy; kerr-mini cold Earth image 19 s, settled 42 s; relaunched 3.8 s / 10 s; perf-suite: no frame slower |
 | (EW2, 16/12) the Dneg run's copy | done | PLAN-REGLAGES-MACHINES EW2 | P9's left-over `ourSegment` copy in `dnegTrace` gone (the run pauses, `dnegRun`); proxy kerr-mini: space `main` 161 → 52 s, Moon 317 → 164 s, Mars/Titan/Venus 472–508 → 228–273 s; images identical (`kernel-golden`); Metal trace −30 % on the wormhole views — BASELINE.md « EW2 » |
 | (EW2, 16/12) the near body's impossible paths | done | PLAN-REGLAGES-MACHINES EW2 | the Earth's ground out of `earthLook` in Mars's, Titan's, Venus's kernels (a second copy of `earthLookFar`'s); Gargantua's worlds and a star out of the moons', Mars's, Titan's, Venus's (`gargantuaNear`, `shadeNearProbe`); proxy kerr-mini `main`: moons 181 → 84 s, Mars 228 → 110, Titan 266 → 115, Venus 273 → 118, Moon unchanged; images inside the reload's spread (`kernel-golden`) — BASELINE.md « EW2, second lot » |
+| (EW2, 16/12) the Moon apart (Sam's D34) | done | PLAN-REGLAGES-MACHINES EW2 | `NEAR_KIND` 4 bits (25–28; the tune 20–24): 8 the airless worlds of ours drawn from their map (the Moon, Mercury…), 3 Gargantua's worlds, a star, the unmapped; the Moon's kernel is 3's without Gargantua's worlds (`gargantuaNear`), the kinds 0–7 unchanged; proxy kerr-mini, one run: Moon `main` 162.9 → 81.3 s; calibration's kept keys migrated (`migrateKeyV1`) — BASELINE.md « EW2, third lot » |
 
 ## Journal
 

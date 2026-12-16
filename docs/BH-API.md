@@ -1225,7 +1225,8 @@ while `earthTiles.pending > 0`, and `held image` while `holdImage` runs. The reg
   margin), used before it was ready (late), dropped once ready (a compile for nothing). `anticipationReset()`: its past emptied.
 - `calibration()` (15 Dec 2026, B4, `load/calibration.ts`) → `{ plan: {needed, reason: "first"|"changed"|"done", keys}, startedAt,
   fingerprint, stored: {calibrated, keys: [{key, frames, last}]}, total, ready, left, dropped, estimateS }`: the calibration — the keys
-  this browser's renderer reached before (kept in `localStorage["bh.kernelKeys.v1"]`, most used first, 8 at most), compiled again in the
+  this browser's renderer reached before (kept in `localStorage["bh.kernelKeys.v2"]` since 16 Dec 2026 — the key's layout changed, EW2's
+  third lot: a `v1` store is read once, its keys migrated, the old airless kind dropped —, most used first, 8 at most), compiled again in the
   background when the tracer's source's fingerprint changed; started once a session with the title (never on `?e2e=` pages). `estimateS`:
   the keys left × this session's mean compile (null: none measured yet). `calibrate(keys?)`: started now (keys given: those, a test's);
   `calibrationStop()`: its keys not yet ready dropped (interruptible — then not marked done, asked again next session);
@@ -1268,7 +1269,7 @@ The renderer (`src/renderer.ts`). The members the tests read. Many are TypeScrip
 | `tracerSettled` | getter boolean | **the scene's image is its own**: the first frame done, no "scene-tracer" or "pipelines" pill, the surface/scenery kernel compiled ahead ready, and the current key's realtime kernel compiled (or failed, or given up). The primary wait (`App.settled`). Covers the current kernel key only: moving the view can change the key (raster, bodies, runways, weather, eclipses, surface, scenery, auroras) and start a new compile |
 | `compilesPending` | getter number | kernels still queued or compiling (the variant queue + the general/quality/LUT compiles). Stays above 0 for a while after `tracerSettled` (probe, raster, LUT, aerial kernels follow); a compile hung past 60 s of visible time (or 3× the longest seen) stops being counted |
 | `compilingNow` | getter string[] | the kernels compiling now, as the pill names them — **localised labels**: test the length, not the text. Each label once however many run (since 13 Nov 2026 counted: two « the tracer » at once — the camera's and a key compiled ahead — no longer lose the label when the first ends) |
-| `featureKey` | number (private) | the scene's kernel key (bit field); `FEATURES_ALL = 16383` is the general family, also the value at start |
+| `featureKey` | number (private) | the scene's kernel key (bit field — its layout in `system/kernel-key.ts`: the tune bits 20–24, the near body's kind 25–28 since 16 Dec 2026); `FEATURES_ALL = 16383` is the general family, also the value at start |
 | `variants` | Map (private) | key → `{ rt, q, env, lut, lutq, air, shade, …, failed?, rtGivenUp?, busy? }`; `!!r.variants.get(r.featureKey)?.rt` = the scene's realtime kernel compiled |
 | `kernelsSettled` | getter boolean | the current kernel with its realtime cascade (probe, aerial table) and the surface/scenery its key asks for — what a measure needs |
 | `lastPhase` | string (private) | the last frame's `"realtime" \| "converging" \| "converged" \| "offline"`. Near the Earth in the raster pipeline it stays `realtime` forever: never wait for `converged` there (use Photo mode for a converged still) |
@@ -1332,7 +1333,7 @@ The other members tests read:
 | `leanMain` | boolean | the Earth-raster profile's traced kernels (`main`, `discs`) without the near ground's sub-pixel detail (`NEAR_DETAIL` off — the raster draws it; default true, P4) |
 | `coarseProbe` | boolean | the light probe (`env`) without the near ground's sub-pixel detail, whatever the scene (default true, P5) |
 | `discsKernel` | boolean | the sky's discs in their own kernel (`main` with `DISC_ONLY`; default true); false: in `main`'s layers, one compile less (P6) |
-| `nearKinds` | boolean | the near body's kind in the camera's kernels' key (`NEAR_KIND`: the Earth, a world with air, without, none — default true, P7) |
+| `nearKinds` | boolean | the near body's kind in the camera's kernels' key (`NEAR_KIND`, bits 25–28: 1 the Earth, 2 a world with air, 3 Gargantua's worlds or a star, 4 none, 5 Titan, 6 Venus, 7 the moons with their own ground, 8 the Moon, Mercury and the other airless worlds drawn from their map — 4 bits since 16 Dec 2026, EW2's third lot; `scene-bodies.ts` `nearKindOf` — default true, P7) |
 | `generalOnDemand` | boolean | the general kernel family (every feature) compiled only when asked — a scene's kernels failing, the `FEATURES_ALL` key, an explicit start (default true, P8); false: after every start, as before |
 | `otherUniverseOut` | boolean | the realtime kernels of the wormhole's world with the Earth near the camera without the other universe's hole (`HAS_KERR`, `HAS_THICK` off — Gargantua seen only through the mouth by Saturn; default true, P11); false: kept, as before |
 | `leanShade` | boolean | the raster's leftovers' kernel (`shade`, the material on) without the relief's procedural detail (`GROUND_DETAIL` off — its heights the terrain cache's; default true, P11) |

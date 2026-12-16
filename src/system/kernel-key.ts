@@ -8,21 +8,32 @@
 //
 // The bits (tracer-kernels.ts): 0–6 the black hole's features (featuresOf), 7 bodies, 8 runways near, 9 the hole's metrics,
 // 10 a storm's light, 11 a body's shadow, 12 the regional surface, 13 the scenery, 14 the aurora, 15 the terrain cache, 16–19 the
-// cost view, 20–25 the tune, 26–28 the near body's kind, 29 the Earth-raster profile, 30 the raster's hints.
+// cost view, 20–24 the tune, 25–28 the near body's kind, 29 the Earth-raster profile, 30 the raster's hints. (Before EW2's third
+// lot — Sam's D34, 16 Dec 2026 —: 20–25 the tune, 26–28 the kind; migrateKeyV1 reads a key of then.)
 
-import { FEATURE_RASTER_PRIMARY, FEATURE_TERRAIN_CACHE, FEATURE_TERRAIN_RASTER, NEAR_KIND_SHIFT } from "./tracer-kernels";
+import {
+  FEATURE_RASTER_PRIMARY,
+  FEATURE_TERRAIN_CACHE,
+  FEATURE_TERRAIN_RASTER,
+  NEAR_KIND_MASK,
+  NEAR_KIND_SHIFT,
+  nearKindOfKey,
+  TUNE_MASK,
+  TUNE_SHIFT,
+  tuneOfKey,
+} from "./tracer-kernels";
 
 export interface KeyInputs {
   /** the black hole's features from the settings (renderer.featuresOf: band, polarisation, jet, hot spot, flow, wormhole, disk) */
   features: number;
-  /** the cost view (0–15) and the tune (0–63): measures' levers */
+  /** the cost view (0–15) and the tune (0–31): measures' levers */
   costView: number;
   tune: number;
   /** the hole's metrics traced (not the Earth-only tracer from afar — O13): 512 */
   holeMetrics: boolean;
   /** bodies drawn: 128 */
   bodies: boolean;
-  /** the near body's kind (null: the kinds off, or a probe's key): bits 26–28 */
+  /** the near body's kind (null: the kinds off, or a probe's key): bits 25–28 */
   nearKind: number | null;
   /** runways near and the ground not the raster's: 256 */
   runways: boolean;
@@ -64,10 +75,10 @@ export const NO_KEY_INPUTS: Readonly<KeyInputs> = {
 
 /** the key the inputs make (the renderer's writeParams, bit for bit) */
 export function composeKernelKey(i: KeyInputs): number {
-  let k = i.features | ((i.costView & 15) << 16) | (i.tune << 20);
+  let k = i.features | ((i.costView & 15) << 16) | ((i.tune & TUNE_MASK) << TUNE_SHIFT);
   if (i.holeMetrics) k |= 512;
   if (i.bodies) k |= 128;
-  if (i.nearKind !== null) k |= i.nearKind << NEAR_KIND_SHIFT;
+  if (i.nearKind !== null) k |= (i.nearKind & NEAR_KIND_MASK) << NEAR_KIND_SHIFT;
   if (i.runways) k |= 256;
   if (i.shadow) k |= 2048;
   if (i.aurora) k |= 16384;
@@ -89,7 +100,17 @@ const FEATURE_NAMES: [number, string][] = [
   [32, "wormhole"],
   [64, "thick disk"],
 ];
-const NEAR_NAMES = ["any", "Earth", "world with air", "airless", "none", "Titan", "Venus", "airless moon with ground"];
+const NEAR_NAMES = [
+  "any",
+  "Earth",
+  "world with air",
+  "airless (Gargantua's worlds, a star)",
+  "none",
+  "Titan",
+  "Venus",
+  "airless moon with ground",
+  "airless world mapped (the Moon, Mercury…)",
+];
 
 /** a key's parts, named (a census's, a report's) */
 export function describeKernelKey(key: number): string[] {
@@ -106,10 +127,10 @@ export function describeKernelKey(key: number): string[] {
   if (key & FEATURE_TERRAIN_CACHE) out.push("terrain cache");
   const cv = (key >>> 16) & 15;
   if (cv) out.push(`cost view ${cv}`);
-  const tune = (key >>> 20) & 63;
+  const tune = tuneOfKey(key);
   if (tune) out.push(`tune ${tune}`);
-  const nk = (key >>> NEAR_KIND_SHIFT) & 7;
-  out.push(`near: ${NEAR_NAMES[nk]}`);
+  const nk = nearKindOfKey(key);
+  out.push(`near: ${NEAR_NAMES[nk] ?? `kind ${nk}`}`);
   if (key & FEATURE_RASTER_PRIMARY) out.push("raster profile");
   if (key & FEATURE_TERRAIN_RASTER) out.push("raster hints");
   return out;
@@ -149,11 +170,11 @@ export class KeyCensus {
 
 /** the inputs a key was made from (composeKernelKey's inverse: every input has its own bits) */
 export function decodeKernelKey(key: number): KeyInputs {
-  const nk = (key >>> NEAR_KIND_SHIFT) & 7;
+  const nk = nearKindOfKey(key);
   return {
     features: key & 127,
     costView: (key >>> 16) & 15,
-    tune: (key >>> 20) & 63,
+    tune: tuneOfKey(key),
     holeMetrics: (key & 512) !== 0,
     bodies: (key & 128) !== 0,
     // (0 « any » is also no kind at all: the inverse reads null — the kinds off — for 0)
@@ -168,4 +189,18 @@ export function decodeKernelKey(key: number): KeyInputs {
     surface: (key & 4096) !== 0,
     scenery: (key & 8192) !== 0,
   };
+}
+
+/**
+ * A key of the layout before EW2's third lot (16 Dec 2026: the tune 6 bits at 20, the near body's kind 3 bits at 26) in today's,
+ * or null when it cannot be told: its kind 3 was then the Moon's and Mercury's as well as Gargantua's worlds' and a star's — two
+ * kernels now —, a tune over 31 has no place. The calibration's kept keys (load/calibration.ts) pass through it once.
+ */
+export function migrateKeyV1(key: number): number | null {
+  if (!Number.isInteger(key) || key < 0 || key >= 2 ** 31) return null;
+  const tune = (key >>> 20) & 63;
+  const nk = (key >>> 26) & 7;
+  if (tune > TUNE_MASK || nk === 3) return null;
+  const rest = key & ~((63 << 20) | (7 << 26));
+  return (rest | (tune << TUNE_SHIFT) | (nk << NEAR_KIND_SHIFT)) >>> 0;
 }
