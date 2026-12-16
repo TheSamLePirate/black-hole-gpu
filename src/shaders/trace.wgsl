@@ -17039,6 +17039,17 @@ fn liteFinish(idx: u32, centre: vec2f, pos: vec2f, G: vec3f, rd: vec3f, tH: f32,
   }
   AP_UV = vec2f(-1.0);
   var col = (1.0 - alpha) * (air.L + air.T * G) + alpha * (air.Lc + air.Tc * cs.cl);
+  // (PLAN-REGLAGES-MACHINES D16 — ANALYSE-ORBITE-TRACEE §5, 15 Dec 2026: two of the tracer's lights before its ground were missing
+  // here — earthLookCompose's —: a flash's channel to the ground, and the auroras; the raster's kernels carry HAS_WX and HAS_AURORA.
+  // A sky pixel — tM past LITE_SKY_M — reaches the sky's end, as a tracer's ray that met nothing)
+  if (isEarth(k) && earthOn()) {
+    let tEnd = select(3e38, tH, tH > 0.0 && tM < LITE_SKY_M);
+    if (HAS_WX && P.wx[6].w > 0.0) { col += boltRadiance(ro, rd, tEnd, E) * air.T * (1.0 - 0.7 * alpha); }
+    if (HAS_AURORA && P.bary.z > 0.0) {
+      let aur = auroraLight(ro, rd, tEnd, blueDraws(vec2u(centre), frameStamp).z, Ls, luminance(E));
+      col += aur * air.T * select(1.0 - alpha, 1.0, airHeight(ro) > 120e3);
+    }
+  }
   if (isNan(col.r + col.g + col.b)) { col = vec3f(0.0); }
   let old = accum[idx];
   if (blend && (flags & FLAG_TEMPORAL) != 0u && stamps[idx] >= P.frame.y && old.a > 0.0) { col = mix(old.rgb / old.a, col, P.ext.w); }

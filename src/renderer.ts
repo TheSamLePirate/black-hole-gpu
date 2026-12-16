@@ -47,6 +47,7 @@ import { calibrationEstimateS, fingerprint } from "./load/calibration";
 import { WgslSpecialiser } from "./system/wgsl-specialise";
 import { RASTER_HINT_BINDING, RASTER_HINT_TEXTURE_LIMIT, SUN_SHADOW_BINDING, SUN_SHADOW_TEXTURE_LIMIT } from "./system/terrain-raster-hint";
 import {
+  rasterCeiling,
   TERRAIN_CACHE_LEVELS,
   TERRAIN_CACHE_MAX_LAT,
   TERRAIN_CACHE_PATCH_REF,
@@ -5045,8 +5046,10 @@ export class Renderer {
       (!walking || this.walkRasterOn) &&
       earthSurface &&
       Math.abs(earthSurface.lat) <= TERRAIN_CACHE_MAX_LAT &&
-      earthSurface.h * WGS84_A < 100_000
+      // (D16: in a band — 102 km to leave the raster, 98 to enter it —, not a plain 100 km each frame)
+      earthSurface.h * WGS84_A < rasterCeiling(this.terrainRasterWas)
     );
+    if (!o.probe && t === this.live) this.terrainRasterWas = terrainRasterEligible;
     // (another world's ground — Gargantua's, the Moon, the airless worlds the tracer marches: NEAR_KIND 3 — drawn by the body
     // raster, the same pipeline's choice: system/body-raster.ts, PLAN-PLANETES-AAA P1; under half a radius over it)
     const nbR = near ? bodies[near.index] : undefined;
@@ -8169,7 +8172,8 @@ export class Renderer {
       });
       const near = this.lastNear;
       const geo = near ? patchGeodetic(near, WGS84_F) : null;
-      const at = geo && geo.h * WGS84_A < 100_000 ? geo : null;
+      // (the surface cache up to the raster's band's top: it may draw there — D16)
+      const at = geo && geo.h * WGS84_A < rasterCeiling(true) ? geo : null;
       const changed = this.terrainSurfaceCache.encode(
         enc,
         at,
@@ -12443,6 +12447,8 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
   shoreWash = true;
   /** the live view's raster wanted and eligible at the last frame (writeParams): what rasterHold holds */
   private rasterEligibleNow = false;
+  /** (D16) the live view's Earth ground was the raster's at the last frame — the 100 km band's side (terrain-cache-layout rasterCeiling) */
+  private terrainRasterWas = false;
   /** the clouds' transmittance map seen from the Sun (trace.wgsl cloudShadow — docs/PLAN-NUAGES-AAA.md N3; read by
    *  cloudShadowAt): the device binds it; a switch for comparisons (off: the old shadows, the 2D covers) */
   private cloudShadow = false;

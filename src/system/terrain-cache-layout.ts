@@ -16,6 +16,15 @@ export const TERRAIN_CACHE_HEADER = 2 * TERRAIN_CACHE_LEVELS;
 export const TERRAIN_CACHE_NODE_VEC4S = Math.ceil((TERRAIN_CACHE_N * TERRAIN_CACHE_N) / 4);
 export const TERRAIN_CACHE_VEC4S = TERRAIN_CACHE_HEADER + TERRAIN_CACHE_LEVELS * TERRAIN_CACHE_NODE_VEC4S;
 export const TERRAIN_CACHE_MAX_LAT = (70 * Math.PI) / 180;
+/** (PLAN-REGLAGES-MACHINES D16 — ANALYSE-ORBITE-TRACEE §3: a plain comparison each frame, an orbit grazing 100 km switched pipeline
+ *  from frame to frame) the Earth's raster up to 100 km over the ellipsoid, in a band of ±2 km: a ground drawn by the raster stays so
+ *  up to 102 km, a traced one turns raster under 98 km */
+export const RASTER_CEIL_M = 100_000;
+export const RASTER_CEIL_BAND_M = 2_000;
+/** the height over the ellipsoid [m] under which the Earth's ground is the raster's, given whether it was the last frame */
+export function rasterCeiling(wasRaster: boolean): number {
+  return RASTER_CEIL_M + (wasRaster ? RASTER_CEIL_BAND_M : -RASTER_CEIL_BAND_M);
+}
 
 // (H5 — system/earth-horizons.ts: the Earth's horizons on levels 4 to 6, in the tracer's table after the near body's maps)
 /** the cache's levels that carry horizons (their nodes 153 m, 611 m, 2.4 km apart) */

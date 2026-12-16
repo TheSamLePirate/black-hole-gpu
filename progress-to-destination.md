@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 16 déc. 00:10 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 16 déc. 01:40 UTC)
 
 **Décision de Sam (15 déc.) : plus de mode tracé à la surface de la Terre.** Le sol et le décor proches se rendent en raster
 seulement ; le chemin tracé n'y est plus validé ni mesuré. Son retrait (réglage `earthPipeline`, noyaux, compilations) reste à
@@ -41,7 +41,7 @@ sa proposition, Q20 (style du filaire) à Sam. D1 (le classificateur d'environne
 deux Macs), D3 (les profils : le budget des gouverneurs par machine) et D4 (la machine reconnue, son profil pris ; le rafraîchissement
 de l'écran mesuré juste — le mini vise 30 ms, avant 15) faits ; **fin de D tenue : le plancher dans les dix environnements, kerr-mini
 10/10 (2/10 avec le budget seul), M1 Max 10/10 joué chaud** ; RM13 (banc de nuit des profils, kit machine, vue « Profils ») fait sauf
-le profil de kerr-pc (injoignable) ; **RM12 fait (16 déc.) : films au profil réel sur les deux Macs, la cadence mesurée en mouvement à chaque plan, parité structurelle 6/6, parité d’image 4/6 (mer non jugeable à pose figée)** — Q12, Q13, Q15 à Sam ; restent la marge de l'orage du mini, les votes de qualité (RM3/RM4), Q26 (le mini à 60 Hz).
+le profil de kerr-pc (injoignable) ; **RM12 fait (16 déc.) : films au profil réel sur les deux Macs, la cadence mesurée en mouvement à chaque plan, parité structurelle 6/6, parité d’image 4/6 (mer non jugeable à pose figée)** ; **réponses de Sam du 16 déc. (D16–D19)** : orbite tracée gardée (la bande 98–102 km et les éclairs et aurores du raster faits), rails pendant les attentes (RM11 à faire), films PV5 en vitrine, le mini vise 30 images/s (plancher 24) — Q13, Q15 à Sam ; restent la marge de l'orage du mini, les votes de qualité (RM3/RM4), Q26 (le mini à 60 Hz).
 
 **Immeubles pendant une éclipse (15 déc.)** — En totalité, les murs de Burgos brillaient en orange : la lumière renvoyée par le sol
 prenait le plein Soleil. Corrigé dans le raster, le sol tracé et le décor tracé ; murs ÷ ciel 5,3 → 0,40, gardé par l'e2e
@@ -178,6 +178,52 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-16 01:40 UTC — Les réponses de Sam (D16–D19) : la cible du mini à 30 images/s, la bande des 100 km, les éclairs et les aurores du raster (PLAN-REGLAGES-MACHINES B6, D, §8, J0 §2)
+
+**Contribution à la destination.** Quatre questions tranchées par Sam le 16 déc. :
+
+- **D16 (Q24)** : l'orbite reste tracée.
+- **D17 (Q11)** : des rails dans le moteur pendant les attentes longues (RM11, lot suivant).
+- **D18 (Q12)** : les films de PV5 restent en vitrine.
+- **D19 (Q26)** : le mini vise 30 images/s, plancher 24.
+
+Ce qui en découle tout de suite :
+
+- un passage raster ↔ tracé sans bascule à chaque image ;
+- deux lumières du traceur rendues au sol raster ;
+- la cible du mini alignée sur son écran réel.
+
+**Changements.**
+
+- **Le mini (D19).** Dans `src/quality/profiles.ts`, `aimFps` passe de 25 à 30. `profiles-data.ts` est régénéré : budget 40 → 33 ms.
+  À 60 Hz, `frameBudget` quantifie les deux valeurs à 30 ms : le budget joué ne change pas. CLAUDE.md, AGENTS.md et le contrat J0
+  sont corrigés : l'écran du mini y était dit à 50 Hz.
+- **La bande des 100 km (D16).** Nouvelle fonction `rasterCeiling` dans `system/terrain-cache-layout.ts`, et l'état
+  `terrainRasterWas` dans le renderer. Le raster se quitte à 102 km et se reprend sous 98 km. Le cache de surface est tenu jusqu'à
+  102 km. Test `raster-ceiling`.
+- **Les deux appels manquants (D16).** `trace.wgsl liteFinish` appelle maintenant `boltRadiance` et `auroraLight`, sur la Terre.
+  Budget d'inlining de `shadeLiteFinish` porté de 1 000 à 2 000 (1 166 lignes).
+- **Documentation et e2e.** e2e `aurora-oval` : une vue à 95 km et l'assertion de la bande. GRAPHICS-PIPELINE (annexe régénérée
+  avec les tailles), E2E-CATALOGUE, plan (D16–D19, Q11/Q12/Q24/Q26 répondues, ligne B6).
+- **Correction.** Deux questions portaient le numéro Q25 ; celle de l'écran du mini devient Q26.
+
+**Preuves.**
+
+- **Observé** sur ce Mac (e2e `aurora-oval` réussi, sans fenêtre), la bande en jeu : `rasterInView` vaut raster, raster, tracé,
+  tracé, raster à 95, 101, 103, 99 et 97 km.
+- À 95 km au-dessus du Manitoba (Kp 7), les rideaux sont les mêmes en raster et en tracé : [planche](docs/progress/reglages-machines/d16-aurores-raster-2026-12-16.jpg).
+- `check-wgsl` : 102 shaders sur 102 compilent.
+- tsc, Biome, `kernel-budget` (69), `profiles` (21), `raster-ceiling` (2), `pipeline-inventory --check`.
+
+**Limites.**
+
+- Pas d'A/B contre le commit d'avant : que les aurores manquaient au sol raster vient de l'analyse, pas de cette vue.
+- Les éclairs ne sont pas vus à l'image.
+- Le coût GPU et de compilation de la finition n'est pas mesuré (mode speed).
+- Le budget du mini n'a pas été rejoué : il est le même une fois quantifié.
+
+**Suite.** RM11, les rails pendant les attentes (D17).
 
 ### 2026-12-16 00:10 UTC — RM12 : les films au profil réel de la machine, la cadence du jeu mesurée à chaque plan (PLAN-REGLAGES-MACHINES phase D, §19 parcours complets, §8)
 

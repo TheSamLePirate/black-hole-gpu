@@ -7,7 +7,7 @@ import { App, E2E, stopServer } from "./lib/app";
 // AM2: their light in kR → cd/m², thin slabs along the field, the eye adapted to the night sky. Seen from 4 000 km over the
 // Canadian prairies in the Earth's shadow (Kp 3, then 7: the oval's night side in front of the Earth, its noon side towards the
 // pole), from 400 km over Manitoba looking south across the oval (Kp 5), from 400 km looking north to the limb (Kp 5: the
-// oval beyond the pole), then from the ground at Tromsø (Kp 4, looking south).
+// oval beyond the pole), then from the ground at Tromsø (Kp 4, looking south), then from 95 km over Manitoba at Kp 7, the curtains before the raster's ground and the same traced, and the raster's 100 km band (D16).
 // The live Kp off (the setting's values). AO_OUT. AO_TUNE=NAME=value,…: a renderer.tune for every view (a measuring lever).
 // Output: remote-results/aurora-oval/*.png, stats.json. Done when: the aurora kernel in (featureKey 16384), each view shot, no
 // GPU error. Duration: ~2.5 min.
@@ -64,12 +64,33 @@ test.skipIf(!E2E)(
         4,
         `__bh.game.setDate("2026-12-21T22:00:00Z"); __bh.viewAt(69.65, 18.96, { altM: 60 + __bh.sys.geoid(69.65, 18.96), heading: 180, pitch: 30, fov: 80 })`,
       );
+      // (PLAN-REGLAGES-MACHINES D16, 16 Dec 2026 — the raster's ground with the auroras before it: from 95 km — over the curtains'
+      // feet, under the raster's band — over Manitoba at Kp 7, looking south: the raster's liteFinish now adds them over
+      // its ground, as the tracer's earthLookCompose does; the same view traced, its witness (the orbit-south-kp5 view's place and
+      // hour, brought down to 95 km: from northern Norway at 22:00 UTC the oval lay south of the view, none in either image). Then the band: from there up to 101 km
+      // the raster kept, at 103 km traced; down to 99 km traced still, at 97 km the raster again — rasterInView read at each)
+      await app.js(`(__bh.game.setDate("2026-12-21T07:00:00Z"), 1)`);
+      const air95 = `__bh.viewAt(58, -95, { altM: 95_000, heading: 180, pitch: -20, fov: 90 })`;
+      await view("air95-raster-kp7", 7, `__bh.settings.earthPipeline = "raster"; ${air95}`);
+      stats["air95-raster-kp7-inView"] = await app.js<boolean>("__bh.renderer.rasterInView");
+      await view("air95-traced-kp7", 7, `__bh.settings.earthPipeline = "trace"; ${air95}`);
+      await app.js(`(__bh.settings.earthPipeline = "raster", 1)`);
+      const band: Record<string, boolean> = {};
+      for (const km of [95, 101, 103, 99, 97]) {
+        await app.js(`(${air95.replace("95_000", String(km * 1000))}, 1)`);
+        await app.js("(async () => { for (let i = 0; i < 10; i++) await new Promise((q) => requestAnimationFrame(q)); return 1; })()");
+        band[`${km} km`] = await app.js<boolean>("__bh.renderer.rasterInView");
+      }
+      stats.band = band;
+      console.log(`  D16 band (raster in view): ${JSON.stringify(band)}`);
       gpuErrors = await app.js<number>(`__bh.renderer.gpuErrors`);
     } finally {
       await Bun.write(`${OUT}/stats.json`, JSON.stringify(stats, null, 1));
       await app.close();
     }
     expect(gpuErrors).toBe(0);
+    // (D16: the band — raster kept to 101 km going up, traced at 103, traced still at 99 coming down, raster at 97)
+    expect(stats.band).toEqual({ "95 km": true, "101 km": true, "103 km": false, "99 km": false, "97 km": true });
   },
   6 * 60_000,
 );
