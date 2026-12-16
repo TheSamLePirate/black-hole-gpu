@@ -1,0 +1,81 @@
+{
+ "date": "2026-12-16T22:05:47.471Z",
+ "tint": "~/.cache/bh-d3d12/dawn/out/tint",
+ "dxc": "~/.cache/bh-d3d12/dawn/out/dxc",
+ "shaderModel": "6_6",
+ "specialise": true,
+ "rows": [
+  {
+   "profile": "moon",
+   "entry": "main",
+   "key": 268436192,
+   "tintS": 2.4546198329999998,
+   "tintMB": 172.375,
+   "hlslKB": 648.00390625,
+   "dxcS": 79.22012104099998,
+   "dxcMB": 781.28125,
+   "dxilKB": 858.48828125,
+   "ok": true
+  },
+  {
+   "profile": "moon",
+   "entry": "env",
+   "key": 268436192,
+   "tintS": 1.4460239160000055,
+   "tintMB": 149.609375,
+   "hlslKB": 534.9658203125,
+   "dxcS": 44.891225042,
+   "dxcMB": 725.265625,
+   "dxilKB": 899.67578125,
+   "ok": true
+  },
+  {
+   "profile": "moon",
+   "entry": "shadeLite",
+   "key": 268436192,
+   "tintS": 0.8220491249999905,
+   "tintMB": 114.359375,
+   "hlslKB": 371.248046875,
+   "dxcS": 0.6968170410000021,
+   "dxcMB": 142.4375,
+   "dxilKB": 2.04296875,
+   "ok": true
+  },
+  {
+   "profile": "moon-ground",
+   "entry": "main",
+   "key": 1879048928,
+   "tintS": 2.1464622079999827,
+   "tintMB": 170.515625,
+   "hlslKB": 643.1923828125,
+   "dxcS": 46.18427120800002,
+   "dxcMB": 722.21875,
+   "dxilKB": 767.10546875,
+   "ok": true
+  },
+  {
+   "profile": "moon-ground",
+   "entry": "env",
+   "key": 1879048928,
+   "tintS": 1.839529125000001,
+   "tintMB": 162.296875,
+   "hlslKB": 598.2763671875,
+   "dxcS": 47.76267887500001,
+   "dxcMB": 919.71875,
+   "dxilKB": 941.95703125,
+   "ok": true
+  },
+  {
+   "profile": "moon-ground",
+   "entry": "shadeLite",
+   "key": 1879048928,
+   "tintS": 1.0756169590000064,
+   "tintMB": 128.28125,
+   "hlslKB": 445.029296875,
+   "dxcS": 2.033217833999981,
+   "dxcMB": 149.65625,
+   "dxilKB": 165.546875,
+   "ok": true
+  }
+ ]
+}

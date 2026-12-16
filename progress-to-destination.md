@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 16 déc. 21:54 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 16 déc. 22:08 UTC)
 
 **Décision de Sam (15 déc.) : plus de mode tracé à la surface de la Terre.** Le sol et le décor proches se rendent en raster
 seulement ; le chemin tracé n'y est plus validé ni mesuré. Son retrait (réglage `earthPipeline`, noyaux, compilations) reste à
@@ -178,6 +178,15 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-16 22:08 UTC — EW2 : la Lune au sol mesurée au proxy D3D12 — pas plus lourde que la Lune d'orbite
+
+- **Destination** : §8 et §19 (les compilations d'un PC Windows modeste), PLAN-REGLAGES-MACHINES EW2.
+- **Fait** : profil `moon-ground` (`scripts/lib/kernel-profiles.ts`, la clé « Alunir » du titre avec les bits du raster), ses budgets
+  `kernel-budget` (lui seul ; les autres inchangés).
+- **Mesuré** (proxy D3D12 sur kerr-mini, une même course, run `20261216-230147-ew2-moon-ground`) : `main` 46,2 s contre 79,2 s
+  pour la Lune d'orbite, `env` 47,8 contre 44,9 s, `shadeLite` 2,0 contre 0,7 s. Rien à couper ; GRAPHICS-PIPELINE §5.5, carnet.
+- **Reste d'EW2** : le noyau général (à la demande) ; EW1/EW3 attendent une machine Windows réelle (le PC RTX 4050).
 
 ### 2026-12-16 21:54 UTC — B3/J7-7 : les compilations d'avance attendent un moment calme (décision D38 de Sam)
 

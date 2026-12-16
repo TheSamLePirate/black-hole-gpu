@@ -107,6 +107,13 @@ export const PROFILES: KernelProfile[] = [
     entries: ["main", "env", "aerial", "shadeLite"],
   },
   {
+    id: "moon-ground",
+    label:
+      "The Moon's ground in the raster (title › land on the Moon, key 1879048928: the Moon's key with the raster's bits — EW2's « reste », 16 Dec 2026)",
+    key: GAME | NEAR_MAPPED_AIRLESS | FEATURE_TERRAIN_RASTER | FEATURE_RASTER_PRIMARY,
+    entries: ["main", "env", "aerial", "shadeLite"],
+  },
+  {
     id: "gargantua-worlds",
     label:
       "Miller's, Mann's, Edmunds's surface, or a star near (airless, not drawn from a map — NEAR_KIND 3: the Moon's key before EW2's third lot)",
