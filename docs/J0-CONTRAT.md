@@ -22,7 +22,7 @@ rapide. Il dit où part la frame (§5) et donne le témoin de J1 (l'opaque terre
 | | Valeur | Source |
 |---|---|---|
 | Machine du palier | MacBook Pro M1 Max (ce Mac) | D3 |
-| Second témoin | kerr-mini (Mac mini M1, 16 Go) ; son écran est à 50 Hz ; sa fréquence GPU stable en fait la machine de la répartition par poste (§5). **Sa propre cible depuis le 13 novembre : 25 images/s régulières** (40 ms par image nouvelle, deux rafraîchissements) — pas les 60 images/s, qui restent la cible du M1 Max (le 13 : GPU p50 58,4 ms, intervalle alterné 60 / 80 ms) | D3, §8.1 « profil matériel plus modeste », décision de Sam du 13 nov. |
+| Second témoin | kerr-mini (Mac mini M1, 16 Go) ; son écran est à 60 Hz (mesuré le 15 déc. 2026 ; écrit 50 Hz jusque-là) ; sa fréquence GPU stable en fait la machine de la répartition par poste (§5). **Sa propre cible : 30 images/s régulières, plancher 24, depuis le 16 décembre** (deux rafraîchissements, ~33 ms ; décision de Sam, Q26 de PLAN-REGLAGES-MACHINES — du 13 novembre au 16 décembre : 25 images/s, 40 ms par image nouvelle) — pas les 60 images/s, qui restent la cible du M1 Max (le 13 : GPU p50 58,4 ms, intervalle alterné 60 / 80 ms) | D3, §8.1 « profil matériel plus modeste », décision de Sam du 13 nov. |
 | Sortie | 1920 × 1080, `devicePixelRatio` 1 | §8.1 profil principal |
 | Navigateur | Chrome (version relevée dans la fiche), WebGPU sur Metal | — |
 | Réglages | **le profil du joueur tel que livré** (qualité, résolution dynamique, décor, look) ; seuls ceux de la scène sont fixés (§3) | — |
@@ -40,15 +40,16 @@ rejoué après les ablations, la machine chaude), chacun avec sa fréquence GPU 
 palier se juge **la cadence bornée** (`fpsCap`, ou un verrou sur un nombre entier de rafraîchissements) et la machine
 soutenue ; un vol frais non borné (le 12 : 22,5 ms de GPU à 98–100 °C) reste relevé comme capacité, il ne valide pas le
 palier. **À faire avant la prochaine fiche** : l'essai de la borne sur le M1 Max (bride-t-il encore, borné à 30 puis à
-40 images/s ?) ; la valeur de la borne se fixe sur cet essai, non mesuré à ce jour. Sur kerr-mini, la cible de 25 images/s
-régulières se lit de la même façon : intervalle p50 et p95 ≤ 40 ms, sans alternance 60 / 80 ms (le p99 et le CPU :
+40 images/s ?) ; la valeur de la borne se fixe sur cet essai, non mesuré à ce jour. Sur kerr-mini, la cible de 30 images/s
+régulières (depuis le 16 déc. ; 25 avant, ≤ 40 ms sans alternance 60 / 80 ms) se lit de la même façon : intervalle p50 et p95
+≤ 33,4 ms, sans alternance 33 / 50 ms (le p99 et le CPU :
 seuils à transposer et à valider avec la première fiche bornée). **Décision de Sam (15 nov., ~19:55 UTC)** : ces deux seuils
 se fixent quand la cible de 40 ms sera reprise, sur la première fiche bornée du mini — pas avant (le palier intermédiaire ~48 ms
 n'en a pas besoin) ; point de départ, la règle du M1 Max : p99 ≤ 1,5 × le budget (60 ms) ; le CPU mesuré sur le mini, non recopié.
 
 **Palier intermédiaire du mini — *décision de Sam, 15 novembre 2026, 16:08 UTC*** : après PLAN-J5 (l'eau à demi-rythme, la FFT en deux
 passes ; aucun compromis d'image accepté), **~48 ms de GPU sur J0 est nommé palier intermédiaire de kerr-mini** ; la cible de 25 images/s
-(40 ms) reste la destination du mini, reprise plus tard. Le plan reprend sa suite (lumière, contenu) ; ce palier ne déclare pas la cible
+(40 ms) reste la destination du mini, reprise plus tard (portée à 30 images/s le 16 déc. 2026, Q26 : l'écran du mini est à 60 Hz). Le plan reprend sa suite (lumière, contenu) ; ce palier ne déclare pas la cible
 atteinte.
 
 **Premier essai de la borne (M1 Max, 13 novembre 2026 ~08:10–08:21 UTC, arbre de a371c946, `J0_FPSCAP=30`,
@@ -148,7 +149,7 @@ Le vocabulaire suit §8.3 : un compteur de boucle n'est pas une cadence du jeu.
 | Thermique | `scripts/thermal.ts status --json` au départ, au milieu et à la fin de chaque vol, au début et à la fin de chaque ablation (pression, fréquence GPU, température) | — |
 | Le chemin d'entrée, à froid | secondes depuis le démarrage : première image, appareil prêt, **image pilotable** (noyau de la scène compilé), **couverture utile** (relief fin, 3 s calme), **détail complet** (imagerie, décor, noyaux) | le parcours du joueur par l'écran titre (la page démarre sur `game:artemis`, puis l'appareil est placé) |
 
-Une fenêtre visible plafonne à la fréquence de l'écran (120 Hz ici, 50 Hz sur kerr-mini) : au-dessus de 8,3 ms par image
+Une fenêtre visible plafonne à la fréquence de l'écran (120 Hz ici, 60 Hz sur kerr-mini — mesuré le 15 déc. 2026, écrit 50 Hz jusque-là) : au-dessus de 8,3 ms par image
 ici, elle ne fausse pas les intervalles ; sur le mini, tout intervalle se quantifie par pas de 20 ms. Le profil Chrome est
 neuf à chaque lancement : la fiche est celle d'un **premier lancement** (caches vides) ; un second lancement sur profil
 gardé est une autre fiche.
@@ -174,7 +175,7 @@ deux ablations ne se comparent qu'à fréquence égale.
 **Sur quelle machine.** Le M1 Max ne tient pas sa fréquence GPU : en jeu prolongé elle oscille entre 389 et 1 296 MHz
 (10 novembre), et deux ablations successives y mesurent la fréquence plutôt que le poste (`scripts/j0-fiche.ts` les marque
 ⚠). **La répartition par poste se lit sur kerr-mini**, dont la fréquence reste à 1 278 MHz sur toute la séance ; on y lit
-ΔGPU et Δ images/s, son écran à 50 Hz quantifiant l'intervalle par pas de 20 ms. Le M1 Max porte le palier (§2), frais et
+ΔGPU et Δ images/s, son écran quantifiant l'intervalle par pas d'un rafraîchissement (16,7 ms : 60 Hz, mesuré le 15 déc. 2026 ; on le croyait à 50 Hz, des pas de 20 ms). Le M1 Max porte le palier (§2), frais et
 soutenu.
 
 Le gain d'une ablation dit ce que le poste coûte **dans cette scène**, pas ce qu'un remède rapporterait : les postes ne
@@ -248,7 +249,7 @@ même commit. Il débloque J1, jugé sur cette scène : l'opaque terrestre en fo
 M1 Max, l'écart avec l'état frais est d'un facteur ≈ 1,7 à 3 selon l'instant).
 
 **Prises (Sam, 13 novembre)** : le palier se juge **borné et soutenu** (§2) ; kerr-mini a sa propre cible, **25 images/s
-régulières** (§2) ; l'eau et le découpage des noyaux passent avant J3 ([stratégie](ANALYSE-STRATEGIE-RENDU-2026-11-03.md) §24).
+régulières** (§2 — portée à 30 images/s, plancher 24, le 16 décembre : Q26) ; l'eau et le découpage des noyaux passent avant J3 ([stratégie](ANALYSE-STRATEGIE-RENDU-2026-11-03.md) §24).
 
 **Ouvertes** :
 

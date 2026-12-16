@@ -360,6 +360,10 @@ ont fait leurs preuves).
 | D13 | Le mode | **Normal pour A** (sondes neuves, témoins), **speed pour B à D** (contrôles rapides par lot, un gros e2e en fin de chantier) |
 | D14 | TARS et le Lore pendant les attentes | **Un état d'attente lisible d'abord** (ce qui compile ou charge, depuis quand, la durée estimée : LOAD-5), dit sobrement par TARS ; les répliques et le terminal de [BIBLE-NARRATIVE-LORE](lore/BIBLE-NARRATIVE-LORE.md) viennent après, dans leur plan |
 | D15 | Les 78 commits du worktree `reglages-machines` (iPad, 9–10 déc.) | **À analyser, puis décider** (Sam). Analyse ci-dessous ; recommandation : les fusionner au lot A0 |
+| D16 | L'orbite au raster (Q24, B6) — 16 déc. 2026 | **Garder l'orbite tracée.** Faire tout de suite l'hystérésis à 100 km et les deux appels manquants ; B6 ne se rouvre qu'avec un prototype de globe raster plein disque, mesuré contre le traceur (qualité, fonctions, coût) |
+| D17 | Que montrer pendant une longue attente (Q11, RM11 ; tranche D4) — 16 déc. 2026 | **Des rails dans le moteur** : une caméra cinématique sur ce qui est déjà chargé (cockpit, ciel, filaire), son et TARS qui continuent, durée réglée sur l'attente prévue ; pas de vidéo pré-rendue |
+| D18 | Les films de PV5 tournés au maximum (Q12) — 16 déc. 2026 | **Gardés en vitrine, avec la mention de leurs réglages** ; les films nouveaux se tournent au profil réel (RM12) |
+| D19 | La cible du mini, son écran à 60 Hz (Q26) — 16 déc. 2026 | **Viser 30 images/s (deux rafraîchissements, 30 ms), plancher 24** ; CLAUDE.md, AGENTS.md et le contrat J0 mis à jour |
 
 D1–D4 restent : profils appliqués d'office en mode Jeu automatique (D1), métriques puis œil de Sam (D2), films au profil réel (D3).
 D4 (que montrer pendant une longue attente) est **tranchée en partie** par D7, D8, D10 et D14 ; reste à choisir, attente par attente,
@@ -481,8 +485,8 @@ Elles s'ajoutent au §6 ; Q1 (contenu ou précision) devient décisive pour D6.
 | Q21 | A2 | Le temps de ce Mac : les mesures du M1 Max demandent la machine calme, et la session de vérification formelle y travaille. Quels créneaux ? |
 | Q22 | A3 | Le réseau de référence d'un joueur qui découvre un lieu (20 Mbit/s comme E0b ?) |
 | Q23 | A2 | Le premier jeu d'environnements de la matrice (dix proposés en A2) est-il le bon ? |
-| Q26 | D4 | (numérotée Q25 par erreur dans les entrées du 15 déc. — Q25 était déjà celle de `lightScenery`, A5) L'écran de kerr-mini tourne à **60 Hz** (mesuré le 15 déc. 2026, 16,69 ms), pas à 50 Hz comme l'écrivent CLAUDE.md et le contrat J0 : 25 images/s n'y tombent pas sur un nombre entier de rafraîchissements. Proposition : viser 30 images/s (deux rafraîchissements, budget 30 ms — ce que fait D4) avec le plancher de 24 ; ou remettre l'écran à 50 Hz |
-| Q24 | A4, B6 | L'orbite au raster demande d'abord un globe raster qui couvre le disque visible (la pièce actuelle fait ±314 km), puis les aurores et le canal des éclairs dans ses noyaux ([ANALYSE-ORBITE-TRACEE](ANALYSE-ORBITE-TRACEE-2026-12-15.md)). Proposition : garder l'orbite tracée, faire tout de suite l'hystérésis à 100 km et les deux appels manquants, et ne rouvrir B6 qu'avec un prototype de globe mesuré |
+| Q26 | D4 | (numérotée Q25 par erreur dans les entrées du 15 déc. — Q25 était déjà celle de `lightScenery`, A5) L'écran de kerr-mini tourne à **60 Hz** (mesuré le 15 déc. 2026, 16,69 ms), pas à 50 Hz comme l'écrivent CLAUDE.md et le contrat J0 : 25 images/s n'y tombent pas sur un nombre entier de rafraîchissements. Proposition : viser 30 images/s (deux rafraîchissements, budget 30 ms — ce que fait D4) avec le plancher de 24 ; ou remettre l'écran à 50 Hz — **répondu le 16 déc. 2026 : viser 30, plancher 24 (D19)** |
+| Q24 | A4, B6 | L'orbite au raster demande d'abord un globe raster qui couvre le disque visible (la pièce actuelle fait ±314 km), puis les aurores et le canal des éclairs dans ses noyaux ([ANALYSE-ORBITE-TRACEE](ANALYSE-ORBITE-TRACEE-2026-12-15.md)). Proposition : garder l'orbite tracée, faire tout de suite l'hystérésis à 100 km et les deux appels manquants, et ne rouvrir B6 qu'avec un prototype de globe mesuré — **répondu le 16 déc. 2026 : garder l’orbite tracée (D16)** |
 | Q25 | A5, D | `lightScenery` (palier ≤ 1, d'office) retire du contenu : la ville lointaine jusqu'à 8 km au lieu de 20. D6 ne l'autorise pas d'office. Le garder d'office sur les petites machines (exception de Sam du 9 déc.), ou le proposer au joueur ? |
 
 ---
@@ -799,8 +803,8 @@ kerr-pc.
 | Q8 | RM7 | En vol, un changement de profil peut-il changer la clé du noyau (compilée d'avance), ou seulement des valeurs sans recompilation ? | la mesure RM8/RM9, puis Sam |
 | Q9 | RM7 | Sur une machine inconnue, un micro-banc au premier lancement est-il acceptable ? Combien de secondes, à quel moment (pendant l'intro) ? | Sam |
 | Q10 | RM9 | Quelle attente de compilation est acceptable à froid, par moment (lancement, voyage, changement de lieu) ? | Sam, sur la carte RM8 |
-| Q11 | RM11 | **(D4)** Pour chaque classe d'attente longue : rail dans le moteur, vidéo pré-rendue, secours, ou mélange ? | Sam, sur la carte RM8 |
-| Q12 | RM12 | Les films déjà tournés au maximum (les sept films et la bande-annonce de PV5) : retournés au profil réel, ou gardés comme vitrine avec la mention de leurs réglages ? | Sam |
+| Q11 | RM11 | **(D4)** Pour chaque classe d'attente longue : rail dans le moteur, vidéo pré-rendue, secours, ou mélange ? | Sam — **répondu le 16 déc. 2026 : rails dans le moteur (D17)** |
+| Q12 | RM12 | Les films déjà tournés au maximum (les sept films et la bande-annonce de PV5) : retournés au profil réel, ou gardés comme vitrine avec la mention de leurs réglages ? | Sam — **répondu le 16 déc. 2026 : gardés en vitrine, réglages mentionnés (D18)** |
 | Q13 | RM12 | La bande-annonce publique montre-t-elle le mini, le M1 Max, ou les deux côte à côte ? | Sam |
 | Q14 | RM13 | Quand ajouter kerr-pc, l'iPad, d'autres ordinateurs ? Avec quelle cible pour le PC ? | Sam |
 | Q15 | RM3/RM12 | Les profils doivent-ils aussi couvrir le HDR (l'écran de ce Mac) ? Les mesures de couleur restent sur le SDR du mini. | Sam |

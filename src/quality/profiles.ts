@@ -10,7 +10,7 @@
 //   machine's budget, the cheapest loss first. Only precision (Sam's D6): the sheet holds no content knob. The losses are weighed by a
 //   reading of what each knob removes (`LOSS`), provisional until the quality probes and Sam's votes (RM3, RM4) replace it.
 // - The budget itself is the first precision a profile sets: the frame time the governors aim at (`realtimeBudget`) — the Game
-//   quality's 16 ms on every machine made kerr-mini's governors lower its resolution for a rate it does not aim at (25 images/s: 40 ms,
+//   quality's 16 ms on every machine made kerr-mini's governors lower its resolution for a rate it does not aim at (25 images/s: 40 ms then — 30 since 16 Dec, D19 —,
 //   Sam's 13 Nov decision).
 //
 // Pure: no DOM, no GPU. The data (`PROFILES`, profiles-data.ts) are written by `bun scripts/profiles.ts --write` from the sheets kept
@@ -63,7 +63,9 @@ export const MACHINE_CLASSES: MachineClass[] = [
     id: "kerr-mini",
     label: "kerr-mini",
     floorFps: 24,
-    aimFps: 25,
+    // (Sam, 16 Dec 2026 — D19/Q26: its screen runs at 60 Hz, not 50: aim 30, two refreshes — frameBudget quantises 33 ms to 2 × 16.7 ×
+    // 0.9 = 30 ms, as the 40 ms of the old aim of 25 already did —, the floor 24)
+    aimFps: 30,
     match: { vendor: /apple/i, cores: 8, dpr: 1 },
   },
 ];

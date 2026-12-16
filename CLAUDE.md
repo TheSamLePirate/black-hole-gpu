@@ -225,7 +225,8 @@ paliers intermédiaires explicitement nommés ; ils ne déclarent pas la cible f
 
 - **Un palier se juge borné et soutenu** : la cadence bornée (pas un GPU à 100 % qui chauffe), la machine dans l'état qu'un
   jeu prolongé lui laisse. Un vol « frais » à 100 °C ne valide rien.
-- **kerr-mini a sa propre cible : 25 images/s régulières** (40 ms, deux rafraîchissements de son écran à 50 Hz) ; les
+- **kerr-mini a sa propre cible : 30 images/s régulières, plancher 24** (deux rafraîchissements de son écran, mesuré à 60 Hz le
+  15 déc. 2026 ; décision de Sam du 16 déc., Q26 — jusque-là 25 images/s à 40 ms, l'écran cru à 50 Hz) ; les
   60 images/s restent la cible du M1 Max. Le mini reste la machine des A/B et de la répartition par poste.
 - **L'eau et le découpage des noyaux passent avant J3** : l'eau étagée, puis la classification de l'écran par tuiles et les
   lancements indirects ; J3 (lumière, cockpit) ensuite.

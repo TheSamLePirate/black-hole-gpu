@@ -80,7 +80,7 @@ describe("D3 — the optimiser", () => {
     );
     // (the rate first — 0.5 a ms per 5.6 —, then the pixel ratio — 3 per 16.55 against the scale's 2 per 10.55 —, then the scale:
     // under 90 % of 41.7 ms)
-    expect(p.settings).toEqual({ realtimeBudget: 40, earthRasterShading: "quarter", pixelRatio: 0.75, earthRasterScale: 0.6 });
+    expect(p.settings).toEqual({ realtimeBudget: 33, earthRasterShading: "quarter", pixelRatio: 0.75, earthRasterScale: 0.6 });
     expect(p.p95Estimated).toBeLessThan(FLOOR_MARGIN * (1000 / mini.floorFps));
   });
   test("past the governors, over the floor: the cheapest loss per millisecond first, noise and tiny savings ignored, stopped once under", () => {
@@ -119,8 +119,8 @@ describe("D3 — the optimiser", () => {
     );
     expect(p.settings).toEqual({ realtimeBudget: 17, earthRasterShading: "quarter", earthRasterScale: 0.6, pixelRatio: 0.75 });
   });
-  test("kerr-mini aims at 25 images/s: a 40 ms budget, not the Game quality's 16", () => {
-    expect(optimise(sheet(30, []), mini, "t").settings.realtimeBudget).toBe(40);
+  test("kerr-mini aims at 30 images/s (D19, its screen at 60 Hz): a 33 ms budget, not the Game quality's 16", () => {
+    expect(optimise(sheet(30, []), mini, "t").settings.realtimeBudget).toBe(33);
   });
 });
 

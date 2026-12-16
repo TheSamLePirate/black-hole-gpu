@@ -8,7 +8,7 @@ export const PROFILES: readonly Profile[] = [
     machine: "kerr-mini",
     env: "E-ORB",
     settings: {
-      realtimeBudget: 40,
+      realtimeBudget: 33,
     },
     p95: 26.6,
     p95Estimated: 26.6,
@@ -19,7 +19,7 @@ export const PROFILES: readonly Profile[] = [
     machine: "kerr-mini",
     env: "E-HAUT",
     settings: {
-      realtimeBudget: 40,
+      realtimeBudget: 33,
       earthRasterShading: "quarter",
       earthRasterScale: 0.6,
       pixelRatio: 0.75,
@@ -33,7 +33,7 @@ export const PROFILES: readonly Profile[] = [
     machine: "kerr-mini",
     env: "E-RELIEF",
     settings: {
-      realtimeBudget: 40,
+      realtimeBudget: 33,
       pixelRatio: 0.75,
     },
     p95: 45.6,
@@ -45,7 +45,7 @@ export const PROFILES: readonly Profile[] = [
     machine: "kerr-mini",
     env: "E-MER",
     settings: {
-      realtimeBudget: 40,
+      realtimeBudget: 33,
       earthRasterShading: "quarter",
       earthRasterScale: 0.6,
       pixelRatio: 0.6,
@@ -60,7 +60,7 @@ export const PROFILES: readonly Profile[] = [
     machine: "kerr-mini",
     env: "E-NUIT",
     settings: {
-      realtimeBudget: 40,
+      realtimeBudget: 33,
       pixelRatio: 0.6,
       earthRasterScale: 0.6,
     },
@@ -73,7 +73,7 @@ export const PROFILES: readonly Profile[] = [
     machine: "kerr-mini",
     env: "E-METEO",
     settings: {
-      realtimeBudget: 40,
+      realtimeBudget: 33,
       earthRasterShading: "quarter",
       earthRasterScale: 0.6,
       pixelRatio: 0.6,
@@ -89,7 +89,7 @@ export const PROFILES: readonly Profile[] = [
     machine: "kerr-mini",
     env: "E-ESP",
     settings: {
-      realtimeBudget: 40,
+      realtimeBudget: 33,
       pixelRatio: 0.75,
     },
     p95: 60.8,
@@ -101,7 +101,7 @@ export const PROFILES: readonly Profile[] = [
     machine: "kerr-mini",
     env: "E-VILLE",
     settings: {
-      realtimeBudget: 40,
+      realtimeBudget: 33,
       earthRasterShading: "quarter",
       earthRasterScale: 0.6,
       pixelRatio: 0.75,
@@ -116,7 +116,7 @@ export const PROFILES: readonly Profile[] = [
     machine: "kerr-mini",
     env: "E-PISTE",
     settings: {
-      realtimeBudget: 40,
+      realtimeBudget: 33,
       earthRasterShading: "quarter",
       earthRasterScale: 0.6,
       pixelRatio: 0.75,
@@ -131,7 +131,7 @@ export const PROFILES: readonly Profile[] = [
     machine: "kerr-mini",
     env: "E-SOL",
     settings: {
-      realtimeBudget: 40,
+      realtimeBudget: 33,
       earthRasterShading: "quarter",
       earthRasterScale: 0.6,
       pixelRatio: 0.75,
@@ -146,7 +146,7 @@ export const PROFILES: readonly Profile[] = [
     machine: "kerr-mini",
     env: "E-ASTRE",
     settings: {
-      realtimeBudget: 40,
+      realtimeBudget: 33,
       pixelRatio: 0.75,
     },
     p95: 60.8,
