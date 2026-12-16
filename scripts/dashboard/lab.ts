@@ -1,20 +1,19 @@
 // The lab's state for the dashboard: each machine's Chrome lock, its waiters, its live test Chromes, the remote
-// runner's jobs, the flight lab's campaigns — scripts/lab-monitor.ts --json, here and over ssh on kerr-mini and
-// kerr-pc (scripts/lib/lab-hosts.ts) — and each one's Chrome mode (~/.kerr-lab/config.json). Polled, the last
-// answer kept.
+// runner's jobs, the flight lab's campaigns — scripts/lab-monitor.ts --json, here and over ssh on kerr-mini
+// (scripts/lib/lab-hosts.ts) — and each one's Chrome mode (~/.kerr-lab/config.json). Polled, the last answer kept.
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { E2eLive } from "../../tests/e2e/lib/live";
 import { LIVE_DIR } from "../../tests/e2e/lib/live";
 import { labConfig } from "../lib/chrome-lock";
-import { labHost, remoteCommand } from "../lib/lab-hosts";
+import { labHost } from "../lib/lab-hosts";
 import { type ThermalBrief, type ThermalSeries, thermalSeries } from "../lib/thermal";
 
 const HOST = process.env.KERR_REMOTE ?? "kerr-mini";
 const SSH = ["-o", "BatchMode=yes", "-o", "ConnectTimeout=6"];
 
 /** The dashboard's names of the remote machines → their ssh aliases. */
-export const REMOTES = { mini: HOST, pc: "kerr-pc" } as const;
+export const REMOTES = { mini: HOST } as const;
 
 export interface MacState {
   host: string;
@@ -68,7 +67,7 @@ function track(where: string, m: MacState) {
   for (const k of flightTracks.keys()) if (k.startsWith(`${where}:`) && !alive.has(k)) flightTracks.delete(k);
 }
 
-export const lab: { here: MacState | null; mini: MacState | null; pc: MacState | null } = { here: null, mini: null, pc: null };
+export const lab: { here: MacState | null; mini: MacState | null } = { here: null, mini: null };
 
 const blank = (host: string, error: string): MacState => ({
   host,
@@ -104,7 +103,7 @@ export async function pollHere(): Promise<MacState> {
   return lab.here!;
 }
 
-/** A remote machine's state (the mini, the PC): its own monitor over ssh, its Chrome mode with it. */
+/** A remote machine's state (the mini): its own monitor over ssh, its Chrome mode with it. */
 async function pollRemote(key: keyof typeof REMOTES): Promise<MacState> {
   const h = labHost(REMOTES[key]);
   const r = await run(
@@ -112,10 +111,7 @@ async function pollRemote(key: keyof typeof REMOTES): Promise<MacState> {
       "ssh",
       ...SSH,
       h.name,
-      remoteCommand(
-        h,
-        `cd ${h.dir}/base 2>/dev/null && ${h.bun} scripts/lab-monitor.ts --json; echo; sed -n 's/.*"chrome": *"\\([a-z]*\\)".*/\\1/p' ~/.kerr-lab/config.json 2>/dev/null`,
-      ),
+      `cd ${h.dir}/base 2>/dev/null && ${h.bun} scripts/lab-monitor.ts --json; echo; sed -n 's/.*"chrome": *"\\([a-z]*\\)".*/\\1/p' ~/.kerr-lab/config.json 2>/dev/null`,
     ],
     25_000,
   );
@@ -135,7 +131,6 @@ async function pollRemote(key: keyof typeof REMOTES): Promise<MacState> {
   return lab[key]!;
 }
 export const pollMini = () => pollRemote("mini");
-export const pollPc = () => pollRemote("pc");
 
 /** A remote machine's health, as `remote.ts doctor` prints it. */
 export async function doctor(key: keyof typeof REMOTES = "mini") {
@@ -185,7 +180,7 @@ export async function flightCtl(where: "here" | "mini", port: number, verb: stri
 /**
  * A picture of a running e2e's page, now (tests/e2e/lib/live.ts's peek): the request file made — here, or on the
  * mini over ssh —, the recorder's JPEG waited for (its next pull: ≤ 2 s, longer while the page is held) and kept
- * in remote-results/dash/peeks/. Not on the PC (no POSIX shell to wait with).
+ * in remote-results/dash/peeks/.
  */
 export async function peek(where: "here" | "mini", pid: number): Promise<{ url: string; at: number }> {
   if (!Number.isInteger(pid) || pid <= 1) throw new Error("a process id");
@@ -240,10 +235,7 @@ export async function heat(where: "here" | "mini", minutes: number, to?: number)
         "ssh",
         ...SSH,
         h.name,
-        remoteCommand(
-          h,
-          `cd ${h.dir}/base 2>/dev/null && ${h.bun} scripts/thermal.ts series --minutes ${m} --points 240${end ? ` --to ${end}` : ""}`,
-        ),
+        `cd ${h.dir}/base 2>/dev/null && ${h.bun} scripts/thermal.ts series --minutes ${m} --points 240${end ? ` --to ${end}` : ""}`,
       ],
       20_000,
     );

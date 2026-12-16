@@ -50,8 +50,8 @@ const read = (f: string): Holder | null => {
 
 /**
  * The test Chromes left behind — a browser started with a DevTools port whose process died hard (a crash,
- * a SIGKILL, an agent stopped) runs on, its GPU taken: on a Mac adopted by launchd (parent 1), on Windows its
- * parent simply gone (scripts/lib/procs.ts, orphaned) — a main Chrome process with --remote-debugging-port (the
+ * a SIGKILL, an agent stopped) runs on, its GPU taken: adopted by launchd (parent 1; scripts/lib/procs.ts,
+ * orphaned) — a main Chrome process with --remote-debugging-port (the
  * user's own Chrome has no such port) and, with `kill`, ended. Swept whenever the lock is taken;
  * scripts/lab-monitor.ts shows them.
  */

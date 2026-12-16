@@ -2,10 +2,9 @@
 // show (docs/REMOTE-TESTS.md). Each is an ssh alias of ~/.ssh/config; paths are relative to its home.
 //
 //   kerr-mini  the Mac mini M1 on the LAN: its copy of the tree sent by rsync, jobs in APFS clones of it
-//   kerr-pc    the Windows PC (RTX 5070 Ti, Ryzen 9 5950X) over Tailscale: OpenSSH's shell is cmd, so every
-//              command goes through Git Bash; its tree is a git worktree of its own clone, put at the pushed
-//              commit this tree comes from with this tree's changes laid over it (no rsync there); jobs run
-//              in its desktop session (a scheduled task: the full-screen Chrome shows on its screen)
+//
+// (kerr-pc, the Windows PC, left the lab on 16 Dec 2026 — D20, docs/PLAN-REGLAGES-MACHINES.md — and the
+// Windows-only paths of the tooling with it.)
 //
 // KERR_REMOTE chooses the host when no --host is given (kerr-mini); KERR_REMOTE_DIR / KERR_REMOTE_CLONE still
 // override the default host's folders.
@@ -13,7 +12,6 @@
 export interface LabHost {
   /** its ssh alias */
   name: string;
-  os: "mac" | "windows";
   /** what the monitor calls it */
   label: string;
   /** the runner's folder (base/, runs/, gpu.lock) */
@@ -27,7 +25,6 @@ export interface LabHost {
 export const HOSTS: LabHost[] = [
   {
     name: "kerr-mini",
-    os: "mac",
     label: "Mac mini M1",
     dir: "kerr-runner",
     clone: "Documents/DEV/black-hole-gpu",
@@ -51,17 +48,4 @@ export function takeHost(argv: string[]): string | undefined {
   const v = argv[i + 1];
   argv.splice(i, 2);
   return v;
-}
-
-// (Git Bash, where Git for Windows puts it)
-const WIN_BASH = String.raw`"C:\Program Files\Git\bin\bash.exe"`;
-
-/**
- * A POSIX shell script as the command line ssh sends: as it is to a Mac (its login shell, zsh, runs it); to
- * Windows, whose OpenSSH hands it to cmd, carried in base64 into Git Bash — no quote or `|` for cmd to read,
- * stdin and the exit code passed through.
- */
-export function remoteCommand(h: LabHost, script: string): string {
-  if (h.os !== "windows") return script;
-  return `${WIN_BASH} -c "source <(base64 -d <<<${Buffer.from(script).toString("base64")})"`;
 }

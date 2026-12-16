@@ -7,7 +7,7 @@ For any AI agent (Claude, Codex, Kimi, …) working in this repository.
 - **The map of every document** — what to read for which task, the nature of each doc, which doc to update when the
   code changes: [docs/README.md](docs/README.md).
 - **Testing in the browser, e2e tests, test campaigns:** [docs/E2E.md](docs/E2E.md) — the lab (this Mac in a visible
-  window, `kerr-mini` full screen, `kerr-pc` on demand; one test Chrome at a time on each), `bun run e2e`, `--remote`,
+  window, `kerr-mini` full screen; one test Chrome at a time on each), `bun run e2e`, `--remote`,
   `--each`, writing a test, the campaign procedure, troubleshooting.
 - **E2E tests that fly a craft, wait on compiles or tiles, or play with time:** [docs/E2E-VOLS.md](docs/E2E-VOLS.md) —
   placing a craft, freeze / step / pause / warp, the readiness waits, autopilots, throttle, gear, the camera, and the

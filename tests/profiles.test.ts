@@ -205,8 +205,8 @@ describe("D4 — the display's refresh (displayRefresh)", () => {
 describe("RM13 — the machine kit's proposal (proposeClass)", () => {
   test("a class that recognises its own fingerprint, not another's; the floor and aim left at the M1 Max's for Sam to set", () => {
     const pc = fp({ vendor: "nvidia", architecture: "blackwell", cores: 32, dpr: 1, refreshMs: 6.9 });
-    const c = proposeClass(pc, "kerr-pc");
-    expect(recogniseMachine(pc, [c])?.id).toBe("kerr-pc");
+    const c = proposeClass(pc, "test-pc");
+    expect(recogniseMachine(pc, [c])?.id).toBe("test-pc");
     expect(recogniseMachine({ ...pc, cores: 16 }, [c])).toBeNull();
     expect(recogniseMachine({ ...pc, vendor: "apple" }, [c])).toBeNull();
     expect([c.floorFps, c.aimFps]).toEqual([30, 60]);

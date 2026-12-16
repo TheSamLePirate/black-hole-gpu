@@ -68,8 +68,8 @@ ssh -t kerr-mini sudo sh ~/.local/share/kerr-thermal/install-root.sh    # Sam, u
 
 Après un changement dans `tools/mac-thermal/`, relancer `install` (sur chaque Mac) ; la moitié root ne change que si
 `powermetrics-feed.sh` change. Pour retirer : `bun scripts/thermal.ts uninstall [--host h]` et
-`sudo sh ~/.local/share/kerr-thermal/install-root.sh --uninstall`. Le PC Windows n'a pas ce service : l'outil lit
-les capteurs d'Apple Silicon.
+`sudo sh ~/.local/share/kerr-thermal/install-root.sh --uninstall`. L'outil lit les capteurs d'Apple Silicon : Macs
+seulement.
 
 ## Ce que ça coûte
 

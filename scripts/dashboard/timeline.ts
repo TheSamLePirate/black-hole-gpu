@@ -1,6 +1,6 @@
 // The lab's last hours, machine by machine, for the Monitor's timeline: the runs and remote jobs (their verdicts,
 // runs.ts's history), every e2e test recorded (its summary: tests/e2e/lib/telemetry.ts — here in
-// remote-results/e2e-reports/, the mini's and the PC's in their jobs' fetched artifacts) and the machine's heat
+// remote-results/e2e-reports/, the mini's in its jobs' fetched artifacts) and the machine's heat
 // over the same span (lab.ts's heat()). What ran when, and how hot it was meanwhile.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -8,7 +8,7 @@ import type { ThermalSeries } from "../lib/thermal";
 import { heat } from "./lab";
 import { history, RESULTS } from "./runs";
 
-export type Machine = "here" | "mini" | "pc";
+export type Machine = "here" | "mini";
 export interface TimelineRun {
   id: string;
   title: string;
@@ -39,7 +39,8 @@ export interface Timeline {
   lanes: Record<Machine, { runs: TimelineRun[]; tests: TimelineTest[]; heat: ThermalSeries | null }>;
 }
 
-const machineOf = (where: string): Machine => (/pc|win/i.test(where) ? "pc" : /mini/i.test(where) ? "mini" : "here");
+// (a run of kerr-pc, the Windows PC retired from the lab on 16 Dec 2026 — D20 —: none of the lanes')
+const machineOf = (where: string): Machine | null => (/pc|win/i.test(where) ? null : /mini/i.test(where) ? "mini" : "here");
 
 function readJson<T>(p: string): T | null {
   try {
@@ -86,6 +87,7 @@ function testsUnder(base: string, t0: number, t1: number, machine: Machine | nul
         if (!s?.start || !s.end || s.end < t0 || s.start > t1) continue;
         // (setup records — k 0 — kept: a file's boot is time spent too)
         const m = machine ?? machineOf(s.host ?? "");
+        if (!m) continue;
         out[m].push({
           file: (s.file ?? f).replace(/^.*\//, "").replace(/\.e2e\.test\.ts$/, ""),
           k: s.k ?? Number(k),
@@ -106,13 +108,14 @@ function testsUnder(base: string, t0: number, t1: number, machine: Machine | nul
 export async function timeline(hours: number): Promise<Timeline> {
   const to = Date.now();
   const from = to - Math.min(24, Math.max(0.5, hours || 6)) * 3600_000;
-  const runs: Record<Machine, TimelineRun[]> = { here: [], mini: [], pc: [] };
-  const tests: Record<Machine, TimelineTest[]> = { here: [], mini: [], pc: [] };
+  const runs: Record<Machine, TimelineRun[]> = { here: [], mini: [] };
+  const tests: Record<Machine, TimelineTest[]> = { here: [], mini: [] };
   for (const r of history()) {
     if (r.source === "flightlab") continue;
     const end = r.ended ?? (r.state === "running" ? to : r.started);
     if (end < from || r.started > to) continue;
     const m = machineOf(r.where);
+    if (!m) continue;
     const n = r.counts.pass + r.counts.fail;
     runs[m].push({
       id: r.id,
@@ -150,7 +153,6 @@ export async function timeline(hours: number): Promise<Timeline> {
     lanes: {
       here: { runs: sort(runs.here), tests: sort(tests.here).slice(-1500), heat: hHere },
       mini: { runs: sort(runs.mini), tests: sort(tests.mini).slice(-1500), heat: hMini },
-      pc: { runs: sort(runs.pc), tests: sort(tests.pc).slice(-1500), heat: null },
     },
   };
 }
