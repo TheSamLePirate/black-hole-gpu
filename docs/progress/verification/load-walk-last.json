@@ -1,7 +1,7 @@
 {
  "machine": "kerr-mini",
  "commit": "",
- "at": "2026-12-15T19:35:18.051Z",
+ "at": "2026-12-16T22:08:08.173Z",
  "passes": [
   {
    "pass": "cold",
@@ -16,43 +16,33 @@
      "declared": "B",
      "observed": "V",
      "verdict": "better than declared",
-     "seconds": 29.7,
+     "seconds": 29.3,
      "ended": true,
      "keys": [
-      268435972,
-      268435972
+      134218244,
+      134218244
      ],
      "missing": "",
      "ms": {
       "I": 0,
-      "V": 12500,
+      "V": 10884,
       "A": 0,
       "B": 0
      },
      "episodes": [
       {
        "cls": "V",
-       "ms": 1284,
+       "ms": 549,
        "why": "hitch",
        "works": [
         "the tracer",
-        "sky",
-        "pipelines"
+        "compute pipeline",
+        "sky"
        ]
       },
       {
        "cls": "V",
-       "ms": 500,
-       "why": "hitch",
-       "works": [
-        "the tracer",
-        "sky",
-        "compute pipeline"
-       ]
-      },
-      {
-       "cls": "V",
-       "ms": 3200,
+       "ms": 2651,
        "why": "stage-0",
        "works": [
         "the tracer",
@@ -61,7 +51,7 @@
       },
       {
        "cls": "V",
-       "ms": 3432,
+       "ms": 2849,
        "why": "stand-in",
        "works": [
         "the light probe",
@@ -71,7 +61,7 @@
       },
       {
        "cls": "V",
-       "ms": 2917,
+       "ms": 2867,
        "why": "stand-in",
        "works": [
         "the refining tracer",
@@ -99,49 +89,79 @@
      "declared": "B",
      "observed": "B",
      "verdict": "as declared",
-     "seconds": 44.2,
+     "seconds": 30.1,
      "ended": true,
      "keys": [
-      268435972,
-      268436192
+      134218244,
+      134218464
      ],
      "missing": "",
      "ms": {
       "I": 0,
-      "V": 41261,
+      "V": 26000,
       "A": 0,
-      "B": 3367
+      "B": 3500
      },
      "episodes": [
       {
        "cls": "V",
-       "ms": 500,
+       "ms": 533,
        "why": "hitch",
        "works": []
       },
       {
        "cls": "B",
-       "ms": 3367,
+       "ms": 3500,
        "why": "veil/gpu",
        "works": [
         "maps",
         "ranger",
         "the tracer",
-        "compute pipeline"
+        "compute pipeline",
+        "mips rgba8unorm-srgb"
        ]
       },
       {
        "cls": "V",
-       "ms": 20017,
+       "ms": 10300,
        "why": "stage-0",
        "works": [
         "the tracer",
+        "compute pipeline",
+        "mips rgba8unorm-srgb"
+       ]
+      },
+      {
+       "cls": "V",
+       "ms": 650,
+       "why": "hitch",
+       "works": [
+        "the light probe",
         "compute pipeline"
        ]
       },
       {
        "cls": "V",
-       "ms": 666,
+       "ms": 916,
+       "why": "hitch",
+       "works": [
+        "the light probe",
+        "compute pipeline",
+        "map: bodies"
+       ]
+      },
+      {
+       "cls": "V",
+       "ms": 534,
+       "why": "hitch",
+       "works": [
+        "the light probe",
+        "compute pipeline"
+       ]
+      },
+      {
+       "cls": "V",
+       "ms": 550,
        "why": "hitch",
        "works": [
         "the light probe",
@@ -154,24 +174,12 @@
        "why": "hitch",
        "works": [
         "the light probe",
-        "compute pipeline",
-        "map: bodies",
-        "map: planisphere"
+        "compute pipeline"
        ]
       },
       {
        "cls": "V",
-       "ms": 782,
-       "why": "hitch",
-       "works": [
-        "the light probe",
-        "compute pipeline",
-        "map: bodies"
-       ]
-      },
-      {
-       "cls": "V",
-       "ms": 700,
+       "ms": 583,
        "why": "hitch",
        "works": [
         "the light probe",
@@ -180,7 +188,7 @@
       },
       {
        "cls": "V",
-       "ms": 683,
+       "ms": 550,
        "why": "hitch",
        "works": [
         "the light probe",
@@ -189,7 +197,7 @@
       },
       {
        "cls": "V",
-       "ms": 500,
+       "ms": 550,
        "why": "hitch",
        "works": [
         "the light probe",
@@ -198,7 +206,7 @@
       },
       {
        "cls": "V",
-       "ms": 716,
+       "ms": 584,
        "why": "hitch",
        "works": [
         "the light probe",
@@ -207,92 +215,10 @@
       },
       {
        "cls": "V",
-       "ms": 701,
+       "ms": 584,
        "why": "hitch",
        "works": [
         "the light probe",
-        "compute pipeline"
-       ]
-      },
-      {
-       "cls": "V",
-       "ms": 718,
-       "why": "hitch",
-       "works": [
-        "the light probe",
-        "compute pipeline"
-       ]
-      },
-      {
-       "cls": "V",
-       "ms": 716,
-       "why": "hitch",
-       "works": [
-        "the light probe",
-        "compute pipeline"
-       ]
-      },
-      {
-       "cls": "V",
-       "ms": 716,
-       "why": "hitch",
-       "works": [
-        "the light probe",
-        "compute pipeline"
-       ]
-      },
-      {
-       "cls": "V",
-       "ms": 732,
-       "why": "hitch",
-       "works": [
-        "the light probe",
-        "compute pipeline"
-       ]
-      },
-      {
-       "cls": "V",
-       "ms": 718,
-       "why": "hitch",
-       "works": [
-        "the light probe",
-        "compute pipeline"
-       ]
-      },
-      {
-       "cls": "V",
-       "ms": 700,
-       "why": "hitch",
-       "works": [
-        "the light probe",
-        "compute pipeline"
-       ]
-      },
-      {
-       "cls": "V",
-       "ms": 700,
-       "why": "hitch",
-       "works": [
-        "the light probe",
-        "compute pipeline"
-       ]
-      },
-      {
-       "cls": "V",
-       "ms": 733,
-       "why": "hitch",
-       "works": [
-        "the light probe",
-        "compute pipeline",
-        "the aerial perspective"
-       ]
-      },
-      {
-       "cls": "V",
-       "ms": 750,
-       "why": "hitch",
-       "works": [
-        "the aerial perspective",
         "compute pipeline"
        ]
       }
@@ -326,25 +252,14 @@
       "remote-results/load-walk/cold/launch-025.jpg",
       "remote-results/load-walk/cold/launch-026.jpg",
       "remote-results/load-walk/cold/launch-027.jpg",
-      "remote-results/load-walk/cold/launch-028.jpg",
-      "remote-results/load-walk/cold/launch-029.jpg",
-      "remote-results/load-walk/cold/launch-030.jpg",
-      "remote-results/load-walk/cold/launch-031.jpg",
-      "remote-results/load-walk/cold/launch-032.jpg",
-      "remote-results/load-walk/cold/launch-033.jpg",
-      "remote-results/load-walk/cold/launch-034.jpg",
-      "remote-results/load-walk/cold/launch-035.jpg",
-      "remote-results/load-walk/cold/launch-036.jpg",
-      "remote-results/load-walk/cold/launch-037.jpg",
-      "remote-results/load-walk/cold/launch-038.jpg",
-      "remote-results/load-walk/cold/launch-039.jpg"
+      "remote-results/load-walk/cold/launch-028.jpg"
      ],
      "wait": {
-      "seconds": 40,
-      "stage0": 22,
-      "held": 22,
+      "seconds": 29,
+      "stage0": 13,
+      "held": 13,
       "blind": 0,
-      "forced": 22
+      "forced": 13
      }
     },
     {
@@ -356,37 +271,40 @@
      "declared": "V",
      "observed": "V",
      "verdict": "as declared",
-     "seconds": 29.2,
+     "seconds": 29.1,
      "ended": true,
      "keys": [
-      268436192,
-      67109600
+      134218464,
+      33555168
      ],
      "missing": "",
      "ms": {
       "I": 0,
-      "V": 17816,
+      "V": 16067,
       "A": 0,
       "B": 0
      },
      "episodes": [
       {
        "cls": "V",
-       "ms": 2167,
+       "ms": 2917,
        "why": "stage-0",
        "works": [
         "the tracer",
         "compute pipeline",
-        "earth"
+        "earth",
+        "render pipeline"
        ]
       },
       {
        "cls": "V",
-       "ms": 12818,
+       "ms": 12050,
        "why": "stage-0",
        "works": [
         "the tracer",
         "compute pipeline",
+        "render pipeline",
+        "earth",
         "tiles"
        ]
       }
@@ -428,7 +346,7 @@
       "stage0": 16,
       "held": 16,
       "blind": 0,
-      "forced": 17
+      "forced": 16
      }
     },
     {
@@ -437,32 +355,26 @@
       "T11"
      ],
      "label": "the Ranger's own voyage, from the Earth's orbit to the Moon",
-     "declared": "A",
+     "declared": "V",
      "observed": "V",
-     "verdict": "better than declared",
-     "seconds": 60.1,
+     "verdict": "as declared",
+     "seconds": 36.1,
      "ended": true,
      "keys": [
-      67109600,
-      201327328
+      33555168,
+      268436192
      ],
      "missing": "",
      "ms": {
       "I": 0,
-      "V": 41600,
+      "V": 16416,
       "A": 0,
       "B": 0
      },
      "episodes": [
       {
        "cls": "V",
-       "ms": 534,
-       "why": "hitch",
-       "works": []
-      },
-      {
-       "cls": "V",
-       "ms": 39432,
+       "ms": 15866,
        "why": "stage-0",
        "works": [
         "the tracer",
@@ -507,37 +419,14 @@
       "remote-results/load-walk/cold/voyage-033.jpg",
       "remote-results/load-walk/cold/voyage-034.jpg",
       "remote-results/load-walk/cold/voyage-035.jpg",
-      "remote-results/load-walk/cold/voyage-036.jpg",
-      "remote-results/load-walk/cold/voyage-037.jpg",
-      "remote-results/load-walk/cold/voyage-038.jpg",
-      "remote-results/load-walk/cold/voyage-039.jpg",
-      "remote-results/load-walk/cold/voyage-040.jpg",
-      "remote-results/load-walk/cold/voyage-041.jpg",
-      "remote-results/load-walk/cold/voyage-042.jpg",
-      "remote-results/load-walk/cold/voyage-043.jpg",
-      "remote-results/load-walk/cold/voyage-044.jpg",
-      "remote-results/load-walk/cold/voyage-045.jpg",
-      "remote-results/load-walk/cold/voyage-046.jpg",
-      "remote-results/load-walk/cold/voyage-047.jpg",
-      "remote-results/load-walk/cold/voyage-048.jpg",
-      "remote-results/load-walk/cold/voyage-049.jpg",
-      "remote-results/load-walk/cold/voyage-050.jpg",
-      "remote-results/load-walk/cold/voyage-051.jpg",
-      "remote-results/load-walk/cold/voyage-052.jpg",
-      "remote-results/load-walk/cold/voyage-053.jpg",
-      "remote-results/load-walk/cold/voyage-054.jpg",
-      "remote-results/load-walk/cold/voyage-055.jpg",
-      "remote-results/load-walk/cold/voyage-056.jpg",
-      "remote-results/load-walk/cold/voyage-057.jpg",
-      "remote-results/load-walk/cold/voyage-058.jpg",
-      "remote-results/load-walk/cold/voyage-059.jpg"
+      "remote-results/load-walk/cold/voyage-036.jpg"
      ],
      "wait": {
-      "seconds": 61,
-      "stage0": 39,
-      "held": 39,
+      "seconds": 37,
+      "stage0": 16,
+      "held": 16,
       "blind": 0,
-      "forced": 40
+      "forced": 16
      }
     },
     {
@@ -546,48 +435,51 @@
       "T6"
      ],
      "label": "a placement by the tools: the Ranger hovering 1.5 km over Edwards (the game by the Moon saved first)",
-     "declared": "A",
+     "declared": "V",
      "observed": "V",
-     "verdict": "better than declared",
-     "seconds": 68.1,
+     "verdict": "as declared",
+     "seconds": 69.1,
      "ended": true,
      "keys": [
-      201327328,
-      1677730528
+      268436192,
+      1644176096
      ],
      "missing": "",
      "ms": {
       "I": 0,
-      "V": 59200,
+      "V": 60254,
       "A": 0,
       "B": 0
      },
      "episodes": [
       {
        "cls": "V",
-       "ms": 1800,
+       "ms": 2600,
        "why": "stage-0",
        "works": [
         "the ground's material",
+        "render pipeline",
+        "stage 0 wire prep",
         "compute pipeline",
+        "imagery mips",
         "tiles"
        ]
       },
       {
        "cls": "V",
-       "ms": 5033,
+       "ms": 4799,
        "why": "stage-0",
        "works": [
         "the ground's material",
-        "compute pipeline",
         "tiles",
+        "compute pipeline",
         "skyFill",
         "the clouds"
        ]
       },
       {
        "cls": "V",
-       "ms": 517,
+       "ms": 1034,
        "why": "waiting-sky",
        "works": [
         "the clouds",
@@ -595,24 +487,13 @@
         "render pipeline",
         "tree impostor down",
         "tiles",
-        "tree canopy bake"
-       ]
-      },
-      {
-       "cls": "V",
-       "ms": 667,
-       "why": "waiting-sky",
-       "works": [
-        "the clouds",
-        "compute pipeline",
         "tree canopy bake",
-        "tiles",
         "the tracer"
        ]
       },
       {
        "cls": "V",
-       "ms": 1917,
+       "ms": 1100,
        "why": "waiting-sky",
        "works": [
         "the tracer",
@@ -622,7 +503,7 @@
       },
       {
        "cls": "V",
-       "ms": 1967,
+       "ms": 1466,
        "why": "waiting-sky",
        "works": [
         "the tracer",
@@ -632,7 +513,47 @@
       },
       {
        "cls": "V",
-       "ms": 1284,
+       "ms": 868,
+       "why": "waiting-sky",
+       "works": [
+        "the tracer",
+        "compute pipeline",
+        "tiles"
+       ]
+      },
+      {
+       "cls": "V",
+       "ms": 2267,
+       "why": "waiting-sky",
+       "works": [
+        "the tracer",
+        "compute pipeline",
+        "tiles"
+       ]
+      },
+      {
+       "cls": "V",
+       "ms": 3334,
+       "why": "waiting-sky",
+       "works": [
+        "the tracer",
+        "compute pipeline",
+        "tiles"
+       ]
+      },
+      {
+       "cls": "V",
+       "ms": 1183,
+       "why": "waiting-sky",
+       "works": [
+        "the tracer",
+        "compute pipeline",
+        "tiles"
+       ]
+      },
+      {
+       "cls": "V",
+       "ms": 767,
        "why": "waiting-sky",
        "works": [
         "the tracer",
@@ -641,7 +562,7 @@
       },
       {
        "cls": "V",
-       "ms": 3450,
+       "ms": 1899,
        "why": "waiting-sky",
        "works": [
         "the tracer",
@@ -650,34 +571,7 @@
       },
       {
        "cls": "V",
-       "ms": 632,
-       "why": "waiting-sky",
-       "works": [
-        "the tracer",
-        "compute pipeline"
-       ]
-      },
-      {
-       "cls": "V",
-       "ms": 2367,
-       "why": "waiting-sky",
-       "works": [
-        "the tracer",
-        "compute pipeline"
-       ]
-      },
-      {
-       "cls": "V",
-       "ms": 4100,
-       "why": "waiting-sky",
-       "works": [
-        "the tracer",
-        "compute pipeline"
-       ]
-      },
-      {
-       "cls": "V",
-       "ms": 8417,
+       "ms": 10633,
        "why": "stand-in",
        "works": [
         "shadeWaterFinish",
@@ -692,7 +586,7 @@
       },
       {
        "cls": "V",
-       "ms": 6783,
+       "ms": 2783,
        "why": "stand-in",
        "works": [
         "the light probe",
@@ -701,12 +595,57 @@
       },
       {
        "cls": "V",
-       "ms": 16800,
+       "ms": 567,
+       "why": "stand-in",
+       "works": [
+        "the light probe",
+        "compute pipeline"
+       ]
+      },
+      {
+       "cls": "V",
+       "ms": 6317,
        "why": "stand-in",
        "works": [
         "the light probe",
         "compute pipeline",
         "the ground's rays"
+       ]
+      },
+      {
+       "cls": "V",
+       "ms": 1934,
+       "why": "stand-in",
+       "works": [
+        "the ground's rays",
+        "compute pipeline"
+       ]
+      },
+      {
+       "cls": "V",
+       "ms": 3900,
+       "why": "stand-in",
+       "works": [
+        "the ground's rays",
+        "compute pipeline"
+       ]
+      },
+      {
+       "cls": "V",
+       "ms": 4199,
+       "why": "stand-in",
+       "works": [
+        "the ground's rays",
+        "compute pipeline"
+       ]
+      },
+      {
+       "cls": "V",
+       "ms": 1516,
+       "why": "stand-in",
+       "works": [
+        "the ground's rays",
+        "compute pipeline"
        ]
       }
      ],
@@ -773,7 +712,7 @@
       "remote-results/load-walk/cold/hover-059.jpg"
      ],
      "wait": {
-      "seconds": 69,
+      "seconds": 70,
       "stage0": 8,
       "held": 8,
       "blind": 0,
@@ -786,19 +725,19 @@
       "T9"
      ],
      "label": "a save loaded: back by the Moon",
-     "declared": "A",
-     "observed": "I",
-     "verdict": "better than declared",
+     "declared": "V",
+     "observed": "V",
+     "verdict": "as declared",
      "seconds": 2.1,
      "ended": true,
      "keys": [
-      1677730528,
-      201327328
+      1644176096,
+      268436192
      ],
      "missing": "",
      "ms": {
       "I": 0,
-      "V": 0,
+      "V": 251,
       "A": 0,
       "B": 0
      },
@@ -825,23 +764,23 @@
      "declared": "V",
      "observed": "V",
      "verdict": "as declared",
-     "seconds": 11.1,
+     "seconds": 11.2,
      "ended": true,
      "keys": [
-      201327328,
-      268436032
+      268436192,
+      134218304
      ],
      "missing": "",
      "ms": {
       "I": 0,
-      "V": 4167,
+      "V": 4116,
       "A": 0,
       "B": 0
      },
      "episodes": [
       {
        "cls": "V",
-       "ms": 3800,
+       "ms": 3683,
        "why": "stage-0",
        "works": [
         "the tracer",
@@ -865,8 +804,8 @@
      ],
      "wait": {
       "seconds": 12,
-      "stage0": 3,
-      "held": 3,
+      "stage0": 4,
+      "held": 4,
       "blind": 0,
       "forced": 4
      }
@@ -883,20 +822,20 @@
      "seconds": 2.8,
      "ended": true,
      "keys": [
-      268436032,
-      268436032
+      134218304,
+      134218304
      ],
      "missing": "",
      "ms": {
       "I": 0,
-      "V": 1783,
+      "V": 1799,
       "A": 0,
-      "B": 1168
+      "B": 1217
      },
      "episodes": [
       {
        "cls": "B",
-       "ms": 1168,
+       "ms": 1217,
        "why": "veil/gpu",
        "works": [
         "gpu",
@@ -927,13 +866,35 @@
     "mismatches": 0,
     "census": [
      {
-      "key": 268435972,
+      "key": 134218244,
       "parts": [
        "jet",
        "hole metrics",
        "near: none"
       ],
-      "frames": 375
+      "frames": 370
+     },
+     {
+      "key": 134218464,
+      "parts": [
+       "wormhole",
+       "thick disk",
+       "bodies",
+       "hole metrics",
+       "near: none"
+      ],
+      "frames": 261
+     },
+     {
+      "key": 33555168,
+      "parts": [
+       "wormhole",
+       "thick disk",
+       "bodies",
+       "hole metrics",
+       "near: Earth"
+      ],
+      "frames": 904
      },
      {
       "key": 268436192,
@@ -942,34 +903,12 @@
        "thick disk",
        "bodies",
        "hole metrics",
-       "near: none"
+       "near: airless world mapped (the Moon, Mercury…)"
       ],
-      "frames": 723
+      "frames": 597
      },
      {
-      "key": 67109600,
-      "parts": [
-       "wormhole",
-       "thick disk",
-       "bodies",
-       "hole metrics",
-       "near: Earth"
-      ],
-      "frames": 1162
-     },
-     {
-      "key": 201327328,
-      "parts": [
-       "wormhole",
-       "thick disk",
-       "bodies",
-       "hole metrics",
-       "near: airless"
-      ],
-      "frames": 1566
-     },
-     {
-      "key": 1677722336,
+      "key": 1644167904,
       "parts": [
        "wormhole",
        "thick disk",
@@ -979,10 +918,10 @@
        "raster profile",
        "raster hints"
       ],
-      "frames": 955
+      "frames": 877
      },
      {
-      "key": 1677730528,
+      "key": 1644176096,
       "parts": [
        "wormhole",
        "thick disk",
@@ -993,16 +932,16 @@
        "raster profile",
        "raster hints"
       ],
-      "frames": 17
+      "frames": 7
      },
      {
-      "key": 268436032,
+      "key": 134218304,
       "parts": [
        "thick disk",
        "hole metrics",
        "near: none"
       ],
-      "frames": 244
+      "frames": 209
      }
     ]
    },
@@ -1019,7 +958,8 @@
    "calibration": {
     "plan": null,
     "startedAt": null,
-    "fingerprint": "fba21f3a",
+    "stopped": null,
+    "fingerprint": "b09e29dc",
     "stored": {
      "calibrated": "",
      "keys": 5
@@ -1044,23 +984,23 @@
      "declared": "B",
      "observed": "V",
      "verdict": "better than declared",
-     "seconds": 12.7,
+     "seconds": 12.9,
      "ended": true,
      "keys": [
-      268436032,
-      268436032
+      134218304,
+      134218304
      ],
      "missing": "",
      "ms": {
       "I": 0,
-      "V": 6132,
+      "V": 6215,
       "A": 0,
       "B": 0
      },
      "episodes": [
       {
        "cls": "V",
-       "ms": 2751,
+       "ms": 3416,
        "why": "stand-in",
        "works": [
         "the refining tracer",
@@ -1088,45 +1028,44 @@
      "declared": "B",
      "observed": "B",
      "verdict": "as declared",
-     "seconds": 2.2,
+     "seconds": 3.1,
      "ended": true,
      "keys": [
-      268436032,
-      268436192
+      134218304,
+      134218464
      ],
      "missing": "",
      "ms": {
       "I": 0,
-      "V": 483,
+      "V": 333,
       "A": 0,
-      "B": 1450
+      "B": 1233
      },
      "episodes": [
       {
        "cls": "B",
-       "ms": 1450,
+       "ms": 1233,
        "why": "veil/gpu",
        "works": [
-        "the far field",
         "maps",
         "the tracer",
         "compute pipeline",
-        "the light probe",
-        "the aerial perspective"
+        "the light probe"
        ]
       }
      ],
      "frames": [
       "remote-results/load-walk/warm/launch-000.jpg",
       "remote-results/load-walk/warm/launch-001.jpg",
-      "remote-results/load-walk/warm/launch-002.jpg"
+      "remote-results/load-walk/warm/launch-002.jpg",
+      "remote-results/load-walk/warm/launch-003.jpg"
      ],
      "wait": {
-      "seconds": 3,
-      "stage0": 0,
-      "held": 0,
+      "seconds": 4,
+      "stage0": 1,
+      "held": 1,
       "blind": 0,
-      "forced": 1
+      "forced": 0
      }
     },
     {
@@ -1141,13 +1080,13 @@
      "seconds": 2.1,
      "ended": true,
      "keys": [
-      268436192,
-      67109600
+      134218464,
+      33555168
      ],
      "missing": "",
      "ms": {
       "I": 0,
-      "V": 567,
+      "V": 733,
       "A": 0,
       "B": 0
      },
@@ -1162,7 +1101,7 @@
       "stage0": 0,
       "held": 0,
       "blind": 0,
-      "forced": 0
+      "forced": 1
      }
     },
     {
@@ -1177,20 +1116,20 @@
      "seconds": 20.2,
      "ended": true,
      "keys": [
-      67109600,
-      201327328
+      33555168,
+      268436192
      ],
      "missing": "",
      "ms": {
       "I": 0,
-      "V": 1417,
+      "V": 1399,
       "A": 0,
       "B": 0
      },
      "episodes": [
       {
        "cls": "V",
-       "ms": 500,
+       "ms": 550,
        "why": "hitch",
        "works": [
         "earth"
@@ -1225,7 +1164,7 @@
       "stage0": 0,
       "held": 0,
       "blind": 0,
-      "forced": 1
+      "forced": 0
      }
     },
     {
@@ -1237,59 +1176,41 @@
      "declared": "V",
      "observed": "V",
      "verdict": "as declared",
-     "seconds": 5.3,
+     "seconds": 5.1,
      "ended": true,
      "keys": [
-      201327328,
-      1677730528
+      268436192,
+      1644176096
      ],
      "missing": "",
      "ms": {
       "I": 0,
-      "V": 3550,
+      "V": 3648,
       "A": 0,
       "B": 0
      },
      "episodes": [
       {
        "cls": "V",
-       "ms": 917,
+       "ms": 550,
        "why": "stage-0",
        "works": [
-        "render pipeline",
-        "tiles",
         "the ground's material",
         "compute pipeline",
+        "tiles",
+        "imagery mips",
         "skyFill",
         "the clouds"
        ]
       },
       {
        "cls": "V",
-       "ms": 667,
-       "why": "waiting-sky",
-       "works": [
-        "the clouds",
-        "near tree geometry",
-        "near tree shadow",
-        "near tree cut proxy",
-        "compute pipeline",
-        "render pipeline",
-        "tiles",
-        "tree impostor bake",
-        "the tracer",
-        "tree impostor down",
-        "tree canopy bake"
-       ]
-      },
-      {
-       "cls": "V",
-       "ms": 1867,
+       "ms": 1500,
        "why": "stand-in",
        "works": [
         "shadeWaterFinish",
-        "tiles",
         "compute pipeline",
+        "tiles",
         "the water",
         "the ground's rays",
         "sea surface",
@@ -1309,8 +1230,8 @@
      ],
      "wait": {
       "seconds": 6,
-      "stage0": 0,
-      "held": 0,
+      "stage0": 1,
+      "held": 1,
       "blind": 0,
       "forced": 1
      }
@@ -1322,18 +1243,18 @@
      ],
      "label": "a save loaded: back by the Moon",
      "declared": "V",
-     "observed": "I",
-     "verdict": "better than declared",
-     "seconds": 2.2,
+     "observed": "V",
+     "verdict": "as declared",
+     "seconds": 2.1,
      "ended": true,
      "keys": [
-      1677730528,
-      201327328
+      1644176096,
+      268436192
      ],
      "missing": "",
      "ms": {
       "I": 0,
-      "V": 0,
+      "V": 117,
       "A": 0,
       "B": 0
      },
@@ -1360,16 +1281,16 @@
      "declared": "V",
      "observed": "V",
      "verdict": "as declared",
-     "seconds": 2.1,
+     "seconds": 2.3,
      "ended": true,
      "keys": [
-      201327328,
-      268436032
+      268436192,
+      134218304
      ],
      "missing": "",
      "ms": {
       "I": 0,
-      "V": 33,
+      "V": 647,
       "A": 0,
       "B": 0
      },
@@ -1381,8 +1302,8 @@
      ],
      "wait": {
       "seconds": 3,
-      "stage0": 1,
-      "held": 1,
+      "stage0": 0,
+      "held": 0,
       "blind": 0,
       "forced": 0
      }
@@ -1396,23 +1317,23 @@
      "declared": "B",
      "observed": "B",
      "verdict": "as declared",
-     "seconds": 3.5,
+     "seconds": 3.4,
      "ended": true,
      "keys": [
-      268436032,
-      268436032
+      134218304,
+      134218304
      ],
      "missing": "",
      "ms": {
       "I": 0,
-      "V": 2352,
+      "V": 2034,
       "A": 0,
-      "B": 1117
+      "B": 1183
      },
      "episodes": [
       {
        "cls": "B",
-       "ms": 1117,
+       "ms": 1183,
        "why": "veil/gpu",
        "works": [
         "gpu",
@@ -1444,13 +1365,35 @@
     "mismatches": 0,
     "census": [
      {
-      "key": 268436032,
+      "key": 134218304,
       "parts": [
        "thick disk",
        "hole metrics",
        "near: none"
       ],
-      "frames": 206
+      "frames": 207
+     },
+     {
+      "key": 134218464,
+      "parts": [
+       "wormhole",
+       "thick disk",
+       "bodies",
+       "hole metrics",
+       "near: none"
+      ],
+      "frames": 34
+     },
+     {
+      "key": 33555168,
+      "parts": [
+       "wormhole",
+       "thick disk",
+       "bodies",
+       "hole metrics",
+       "near: Earth"
+      ],
+      "frames": 300
      },
      {
       "key": 268436192,
@@ -1459,34 +1402,12 @@
        "thick disk",
        "bodies",
        "hole metrics",
-       "near: none"
+       "near: airless world mapped (the Moon, Mercury…)"
       ],
-      "frames": 20
+      "frames": 286
      },
      {
-      "key": 67109600,
-      "parts": [
-       "wormhole",
-       "thick disk",
-       "bodies",
-       "hole metrics",
-       "near: Earth"
-      ],
-      "frames": 333
-     },
-     {
-      "key": 201327328,
-      "parts": [
-       "wormhole",
-       "thick disk",
-       "bodies",
-       "hole metrics",
-       "near: airless"
-      ],
-      "frames": 278
-     },
-     {
-      "key": 1677722336,
+      "key": 1644167904,
       "parts": [
        "wormhole",
        "thick disk",
@@ -1496,10 +1417,10 @@
        "raster profile",
        "raster hints"
       ],
-      "frames": 58
+      "frames": 61
      },
      {
-      "key": 1677730528,
+      "key": 1644176096,
       "parts": [
        "wormhole",
        "thick disk",
@@ -1510,7 +1431,7 @@
        "raster profile",
        "raster hints"
       ],
-      "frames": 14
+      "frames": 9
      }
     ]
    },
@@ -1527,7 +1448,8 @@
    "calibration": {
     "plan": null,
     "startedAt": null,
-    "fingerprint": "fba21f3a",
+    "stopped": null,
+    "fingerprint": "b09e29dc",
     "stored": {
      "calibrated": "",
      "keys": 6

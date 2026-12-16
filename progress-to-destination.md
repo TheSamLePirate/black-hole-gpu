@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 16 déc. 22:08 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 16 déc. 22:14 UTC)
 
 **Décision de Sam (15 déc.) : plus de mode tracé à la surface de la Terre.** Le sol et le décor proches se rendent en raster
 seulement ; le chemin tracé n'y est plus validé ni mesuré. Son retrait (réglage `earthPipeline`, noyaux, compilations) reste à
@@ -178,6 +178,15 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-16 22:14 UTC — Fin de B rejouée à vrai froid sur kerr-mini : 0 ms d'image figée sur tout le parcours
+
+- **Destination** : §19 (le parcours joueur, ses attentes), PLAN-REGLAGES-MACHINES « Fin de B ».
+- **Mesuré** (e2e `load-walk`, `WALK_COLD=1`, kerr-mini plein écran, run `20261216-230800-b-end-walk2`, commit 8973571c8) : à froid
+  comme à chaud, 0 ms en classe A (image figée), 0 s aveugle, 0 clé discordante ; voile du lancement à froid 3,5 s (3,1 s le 15 déc.),
+  à chaud 1,2 s ; les attentes longues à froid restent tenues par l'étage 0 (lancement 26 s, survol d'Edwards 60 s). Rapport
+  `docs/progress/verification/load-walk-last.json` (relu par `keys-explore`, 9/9), planche `b-fin-parcours-2026-12-16.png`.
+- **Pas fait** : le M1 Max à froid, les parcours F-35/A320, le seuil Q10 (à Sam), la saccade des compilations du lancement.
 
 ### 2026-12-16 22:08 UTC — EW2 : la Lune au sol mesurée au proxy D3D12 — pas plus lourde que la Lune d'orbite
 
