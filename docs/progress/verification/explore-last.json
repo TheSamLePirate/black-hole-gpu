@@ -27,10 +27,10 @@
    "failures": 0,
    "skipped": 0,
    "time": 0,
-   "at": "2026-12-13T20:50:08.870Z",
-   "rev": "62746b8e7+changes",
+   "at": "2026-12-16T06:08:10.731Z",
+   "rev": "630bd50a3+changes",
    "failed": [],
-   "digest": "39a7e7d2adb71f12",
+   "digest": "b03677ca178b0e18",
    "inputs": 9
   },
   "machine.test.ts": {
@@ -135,10 +135,10 @@
    "failures": 0,
    "skipped": 0,
    "time": 0,
-   "at": "2026-12-16T02:43:26.370Z",
-   "rev": "256cc9239+changes",
+   "at": "2026-12-16T06:15:47.817Z",
+   "rev": "630bd50a3+changes",
    "failed": [],
-   "digest": "ca5f756baeb7d2f9",
+   "digest": "8e64c79e89768ef7",
    "inputs": 211
   },
   "a320-ground-explore.test.ts": {
@@ -230,11 +230,11 @@
    "tests": 20,
    "failures": 0,
    "skipped": 0,
-   "time": 45.5,
-   "at": "2026-12-16T02:28:26.117Z",
-   "rev": "6e6d894d2+changes",
+   "time": 29.29,
+   "at": "2026-12-16T06:08:53.434Z",
+   "rev": "630bd50a3+changes",
    "failed": [],
-   "digest": "6fb0fc22b9c9e6c7",
+   "digest": "782c4130ad8dd36e",
    "inputs": 101
   },
   "camera-release-explore.test.ts": {
@@ -291,10 +291,10 @@
    "failures": 0,
    "skipped": 0,
    "time": 0.02,
-   "at": "2026-12-16T02:43:26.370Z",
-   "rev": "256cc9239+changes",
+   "at": "2026-12-16T06:15:47.817Z",
+   "rev": "630bd50a3+changes",
    "failed": [],
-   "digest": "b8d1ff05217d10a4",
+   "digest": "ef0831249af99be1",
    "inputs": 5
   },
   "protections-explore.test.ts": {
@@ -351,10 +351,10 @@
    "failures": 0,
    "skipped": 0,
    "time": 0.22,
-   "at": "2026-12-16T02:43:26.370Z",
-   "rev": "256cc9239+changes",
+   "at": "2026-12-16T06:15:47.817Z",
+   "rev": "630bd50a3+changes",
    "failed": [],
-   "digest": "d0d23413c10ab565",
+   "digest": "81a0091891e35606",
    "inputs": 6
   },
   "room-explore.test.ts": {

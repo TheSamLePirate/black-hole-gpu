@@ -15,6 +15,8 @@ export interface GroundingIssue {
     | "missing-topbar-id"
     | "topbar-modes-mismatch"
     | "lab-sections-mismatch"
+    | "lab-menu-mismatch"
+    | "missing-tars-tool"
     | "missing-bh-root"
     | "missing-tars-open"
     | "uncovered-topbar-add"
@@ -187,6 +189,48 @@ export async function groundUiGraph(graph: UiGraph, repoRoot = process.cwd()): P
         subject: "lab:sections",
         detail: `SECTIONS in src/ui/schema.ts is [${codeSections.join(", ")}], but UiGraph.menus["lab:sections"] has [${graphSections.join(", ")}].`,
       });
+    }
+  }
+
+  // R1c. The Labo's ⋯ menu ("lab:more") is LAB_MORE_ITEMS in src/ui/panel.ts, each item drawn there (`item("<id>", …)`); an item's
+  // other ways in (EW4, 16 Dec 2026: the machine sheet) exist — its __bh path's members in src/automation.ts, its TARS tool's name
+  // in src/ai/game-tools.ts
+  const panelTs = (await read("src/ui/panel.ts")) ?? "";
+  const moreMatch = panelTs.match(/export const LAB_MORE_ITEMS\s*=\s*\[([\s\S]*?)\]/);
+  const moreMenu = graph.menus.find((m) => m.id === "lab:more");
+  if (moreMatch && moreMenu) {
+    const codeItems = [...moreMatch[1]!.matchAll(/"([^"]+)"/g)].map((x) => x[1]!);
+    const drawn = codeItems.filter((id) => new RegExp(`item\\(\\s*"${id}"`).test(panelTs));
+    if (codeItems.join(",") !== moreMenu.items.join(",") || drawn.length !== codeItems.length) {
+      issues.push({
+        kind: "lab-menu-mismatch",
+        subject: "lab:more",
+        detail: `LAB_MORE_ITEMS in src/ui/panel.ts is [${codeItems.join(", ")}] (drawn: ${drawn.join(", ")}), but UiGraph.menus["lab:more"] has [${moreMenu.items.join(", ")}].`,
+      });
+    }
+  }
+  const gameToolsTs = (await read("src/ai/game-tools.ts")) ?? "";
+  for (const menu of graph.menus) {
+    for (const [item, a] of Object.entries(menu.automation ?? {})) {
+      if (!menu.items.includes(item))
+        issues.push({
+          kind: "lab-menu-mismatch",
+          subject: `${menu.id}:${item}`,
+          detail: `automation given for "${item}", not an item of ${menu.id}.`,
+        });
+      const path = a.bh?.startsWith("__bh.") ? a.bh.split(".").slice(1) : [];
+      if (a.bh && (!path.length || !path.every((k) => automationTs.includes(`${k}:`) || automationTs.includes(`${k}(`))))
+        issues.push({
+          kind: "missing-bh-root",
+          subject: `${menu.id}:${item}`,
+          detail: `__bh path ${a.bh} not found in src/automation.ts.`,
+        });
+      if (a.tars && !gameToolsTs.includes(`name: "${a.tars}"`))
+        issues.push({
+          kind: "missing-tars-tool",
+          subject: `${menu.id}:${item}`,
+          detail: `TARS tool "${a.tars}" not found in src/ai/game-tools.ts.`,
+        });
     }
   }
 

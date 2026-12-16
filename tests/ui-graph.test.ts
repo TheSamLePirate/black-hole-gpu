@@ -23,6 +23,29 @@ describe("UI Reference Graph — current baseline", () => {
     expect(issues).toEqual([]);
   });
 
+  // (EW4, 16 Dec 2026 — R1c: the Labo's ⋯ menu as panel.ts draws it, its machine sheet's __bh and TARS ways. Negative witness: the
+  //  graph as it is, grounded above; positive: each defect injected is seen)
+  test("R1c witnesses: the Labo's ⋯ item dropped, its __bh path or TARS tool renamed — each seen", async () => {
+    const withMore = (f: (m: UiGraph["menus"][number]) => UiGraph["menus"][number]): UiGraph => ({
+      ...CURRENT_UI_GRAPH,
+      menus: CURRENT_UI_GRAPH.menus.map((m) => (m.id === "lab:more" ? f(m) : m)),
+    });
+    const kinds = async (g: UiGraph) => (await groundUiGraph(g)).map((i) => `${i.kind} ${i.subject}`);
+    expect(await kinds(withMore((m) => ({ ...m, items: m.items.filter((i) => i !== "machine-sheet") })))).toContain(
+      "lab-menu-mismatch lab:more",
+    );
+    expect(
+      await kinds(
+        withMore((m) => ({ ...m, automation: { "machine-sheet": { bh: "__bh.machine.measureSheetX", tars: "machine_sheet" } } })),
+      ),
+    ).toContain("missing-bh-root lab:more:machine-sheet");
+    expect(
+      await kinds(
+        withMore((m) => ({ ...m, automation: { "machine-sheet": { bh: "__bh.machine.measureSheet", tars: "machine_sheets" } } })),
+      ),
+    ).toContain("missing-tars-tool lab:more:machine-sheet");
+  });
+
   test("INV-1: zero dangling references or duplicate IDs", () => {
     const report = verifyUiGraph(CURRENT_UI_GRAPH);
     expect(report.byInvariant["INV-1:GRAPH-INTEGRITY"]).toEqual([]);

@@ -179,6 +179,35 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2026-12-16 06:20 UTC — EW4 : la fiche machine des joueurs volontaires (D31)
+
+- **Destination** : §8 (mesurer la cadence là où le joueur la vit) et §19 (une fonction produit accessible par l'interface, `__bh` et
+  TARS) ; PLAN-REGLAGES-MACHINES E (Windows modestes), lot EW4, décision D31 ; prépare EW3 (la preuve sur une vraie machine).
+- **Fait** (un agent, dans son worktree) : `src/quality/machine-sheet.ts` — une action métier (`MachineSheetAction`) : 15 s mesurées
+  là où le joueur vole (intervalles entre images neuves comme `profile-floor`, médiane, p95, p99, histogramme, intervalles bruts
+  bornés, GPU, perturbations : page cachée, pause, attente, étage 0), puis la fiche (`kerr-machine-sheet` v1 : build, date UTC,
+  plateforme et moteur, empreinte, palier, classe reconnue ou proposée, environnement, réglages de qualité, profil, budget, compilations
+  de `compileReport`), téléchargée et copiée. Trois entrées, la même action : Labo ⋯ › « Fiche machine (15 s)… » (`panel.ts`,
+  `LAB_MORE_ITEMS`), `__bh.machine.measureSheet` / `.sheet` / `.sheetState` (`automation.ts`), outil TARS `machine_sheet`
+  (`game-tools.ts`, groupe « monde » ; 79 outils). Pas de donnée personnelle par construction : `cleanSheet` reconstruit la fiche
+  champ par champ depuis son schéma, dans le jeu avant l'écriture et dans le kit à la lecture. `scripts/machine-kit.ts --sheet` lit
+  une fiche (classe, plancher jugé, compilations ; la classe proposée à ajouter). Graphe de l'interface : branche `lab:more` avec ses
+  liaisons `__bh`/TARS, ancrée au code (règle R1c de `grounding.ts`, nouveaux types `lab-menu-mismatch`, `missing-tars-tool`).
+  **Défaut trouvé et corrigé** : le Labo ouvert sous la barre du haut, son en-tête (annuler, rétablir, ⋯, fermer) inatteignable à la
+  souris (`style.css` : le Labo ouvert descend sous la barre, écrans ≥ 801 px hors tactile).
+- **Preuves** : `tests/machine-sheet.test.ts` 10/10 (mesure, contenu, une mesure à la fois, **témoin négatif** : nom d'hôte, utilisateur,
+  IP, chemin, lieu injectés retirés et listés ; kit lancé sur une fiche ; outil TARS sur la même action) ; `tests/ui-graph.test.ts`
+  (R1c : trois défauts injectés vus) ; `tars-tools` 33/33 ; tsc, Biome ; `ui-graph --check`, `check:proofs`, `proof-map --check`,
+  `check:impact` passés (runtime et crew-explore après avoir sorti les fichiers LFS des porte-avions dans le worktree). e2e
+  `machine-sheet` (classe *functional*, clics réels CDP, sans fenêtre, ce Mac) **passé** : m1max reconnu, E-ORB, 898 images, médiane
+  16,5 ms, p95 20,3, p99 32,9, rien de perturbé, fichier téléchargé et copié, sans nom d'hôte ni utilisateur ; `ui-graph-census` 9/9
+  après le correctif du Labo. **Non vérifié** : un navigateur Windows réel, Firefox/Safari (presse-papiers sans geste utilisateur après
+  15 s), le Labo en tactile et en petit écran après le correctif (règles inchangées pour eux), `check:explore` complet.
+- **Limites** : la fiche ne donne pas de profil (pas de banc de coûts) ; WebGPU ne dit pas le modèle de carte (D31) — la classe
+  proposée se distingue par fabricant, cœurs et ratio ; son plancher et sa visée restent à Sam.
+- **Suite** : une première fiche d'un joueur volontaire ou du PC 4050 (EW3) relue par le kit ; l'interface du joueur (Réglages)
+  si Sam veut la fiche hors du Labo.
+
 ### 2026-12-16 05:55 UTC — D32 : le maillage vrai retenu, allégé, avec les côtes et les frontières de la Terre
 
 - **Destination** : §19 (une attente lisible) et §8 (coût mesuré) ; PLAN-REGLAGES-MACHINES C4 ter, Q20 → D32.

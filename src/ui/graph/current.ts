@@ -120,6 +120,15 @@ export const CURRENT_UI_GRAPH: UiGraph = {
       label: "Labo (#panel) sections",
       items: ["camera", "scene", "matter", "sky", "physics", "render", "game"],
     },
+    // Labo ⋯ menu (src/ui/panel.ts LAB_MORE_ITEMS — grounded by R1c; "controller" only where WebHID is, "machine-sheet" the
+    // volunteers' machine sheet, PLAN-REGLAGES-MACHINES EW4, 16 Dec 2026: the same action as __bh's and TARS's)
+    {
+      id: "lab:more",
+      parent: "lab-panel",
+      label: "Labo › ⋯ (More)",
+      items: ["share-link", "export", "import", "shortcuts", "controller", "machine-sheet", "reset"],
+      automation: { "machine-sheet": { bh: "__bh.machine.measureSheet", tars: "machine_sheet" } },
+    },
   ],
 
   surfaces: [

@@ -8,10 +8,14 @@
 // Then: the class added, the sheet copied into couts-env/, `bun scripts/profiles.ts --write`, and D's big e2e (profile-floor) on it.
 //
 //   bun scripts/machine-kit.ts [--label <name>] [--envs orbit,relief,gargantua] [--sheet <file>]   (--sheet: step 1 skipped)
+//
+// --sheet also reads a volunteer's machine sheet (EW4, D31: `kerr-machine-sheet-….json`, exported from the game by the player —
+// Labo ⋯ › Machine sheet): its class recognised or proposed, its 15 s measure against the floor, its compiles; no profile (no costs).
 
 import { mkdirSync, readdirSync } from "node:fs";
 import { hostname } from "node:os";
 import type { EnvId } from "../src/quality/environment";
+import { cleanSheet, judgeSheet, SHEET_FORMAT } from "../src/quality/machine-sheet";
 import { type EnvCosts, MACHINE_CLASSES, type MachineFingerprint, optimise, proposeClass, recogniseMachine } from "../src/quality/profiles";
 
 const ROOT = new URL("..", import.meta.url).pathname;
@@ -54,7 +58,31 @@ if (!sheetFile) {
     process.exit(1);
   }
 }
-const sheet = (await Bun.file(sheetFile).json()) as {
+// (EW4, D31 — a volunteer's machine sheet, made in the game — Labo ⋯ › Machine sheet, __bh.machine.measureSheet, TARS's machine_sheet
+// —: read through the game's own schema (quality/machine-sheet.ts cleanSheet: what it does not name is dropped and said), its class
+// recognised or proposed, its measure against that class's floor. No cost sheet in it: no profile to optimise — the cost bench on the
+// machine itself (step 1) gives one)
+const raw = await Bun.file(sheetFile).json();
+if ((raw as { format?: string })?.format === SHEET_FORMAT) {
+  const { sheet: v, dropped } = cleanSheet(raw);
+  console.log(`machine kit: a volunteer's machine sheet (${sheetFile})\n`);
+  if (dropped.length) console.log(`  dropped (not in the sheet's schema): ${dropped.join(", ")}\n`);
+  const j = judgeSheet(v);
+  for (const l of j.lines) console.log(`  ${l}`);
+  const p = j.proposed;
+  if (p)
+    console.log(`\n  a class to add to MACHINE_CLASSES (src/quality/profiles.ts), its floor and aim Sam's to set:\n
+  {
+    id: "${p.id}",
+    label: "${p.label}",
+    floorFps: ${p.floorFps},
+    aimFps: ${p.aimFps},
+    match: { ${p.match.vendor ? `vendor: ${p.match.vendor}, ` : ""}cores: ${p.match.cores}, dpr: ${p.match.dpr} },
+  },`);
+  console.log("\n  no cost sheet in a volunteer's sheet: no profile optimised (the cost bench, step 1, on the machine gives one)");
+  process.exit(0);
+}
+const sheet = raw as {
   seen: { fingerprint: MachineFingerprint | null; class: string | null } | null;
   envs: { id: string; base: EnvCosts["base"]; costs: EnvCosts["costs"]; missing: string[] }[];
 };

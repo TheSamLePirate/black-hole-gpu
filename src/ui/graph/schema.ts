@@ -236,6 +236,8 @@ export interface MenuBranch {
   parent: "title" | "pause" | "player-settings" | "lab-panel";
   label: string;
   items: readonly string[];
+  /** an item's other ways in (§3.2: the same action by the interface, __bh and TARS), by its id — grounded (grounding.ts R1c) */
+  automation?: Readonly<Record<string, AutomationBinding>>;
 }
 
 /** The top bar in one of the game's states (V10 lot 6: measured by tests/e2e/topbar-states.e2e.test.ts). */

@@ -1163,6 +1163,27 @@ automatic mode the profile's budget unless `realtimeBudget` was changed by hand)
 `realtimeEps`/`realtimeSteps` where they are the Game quality's (`effectiveQuality`). Read only.
 *Used in:* `machine.e2e.test.ts`.
 
+**The volunteers' machine sheet** (PLAN-REGLAGES-MACHINES EW4, Sam's D31, 16 Dec 2026 — `src/quality/machine-sheet.ts`): three members
+of the function `__bh.machine`, the same action as the Lab's ⋯ › « Machine sheet (15 s)… » and TARS's `machine_sheet` tool:
+
+- `__bh.machine.measureSheet(seconds = 15, { deliver } = {})` → Promise of the sheet: a measure of `seconds` (3–60) where the game is,
+  then the sheet; `deliver: true` downloads it (`kerr-machine-sheet-<date>.json`) and copies it to the clipboard, as the Lab and TARS
+  do. One measure at a time: asked again while it runs, the same promise answers.
+- `__bh.machine.sheet()` → the sheet now, with the last measure (null if none) — no new measure.
+- `__bh.machine.sheetState()` → `{ running, seconds, progress, last, delivered }`: the measure under way (progress 0…1), the last sheet,
+  how it was handed over (`{ file, downloaded, copied }`, null when not delivered).
+
+The sheet (`format: "kerr-machine-sheet"`, `version: 1`): `build` (version.json's commit), `date` (UTC), `browser` (`platform`, the
+engine and its major version — no full user agent), `fingerprint` (as `__bh.machine()`), `tier` (`level`, `label`), `class` (`id`,
+`label`, `floorFps`, `aimFps`, `recognised` — false: the class the kit would propose, `volunteer-<vendor>-<cores>c`), `env`, `settings`
+(`quality`, `dynamicResolution`, `realtimeSubsampling`, `pixelRatio`, `realtimeBudget`), `profile`, `budgetMs`, `measure` (`seconds`,
+`images`, `medianMs`, `p95Ms`, `p99Ms`, `fps`, `gpuMedianMs`, `gpuP95Ms`, `histogram` `{ edgesMs, counts }`, `intervalsMs` — the first
+2 400 —, `intervalsCut`, `disturbed` and `reasons` — the frames hidden, paused, frozen, waiting, at stage 0… —, `compilesDuring`, `envs`),
+`compiles` (`count`, `cold`, `seconds`, `pending`, `list` — the last 120: `pipeline`, `key`, `seconds`, `ok`, `cached`,
+`beforeFirstImage` —, `cut`). It is rebuilt field by field from this schema before it leaves the page (`cleanSheet`): no host name,
+user, address or place can be in it. Read back by `bun scripts/machine-kit.ts --sheet <file>`.
+*Used in:* `machine-sheet.e2e.test.ts`.
+
 ### `__bh.loads` → object
 
 PLAN-REGLAGES-MACHINES A1 (= PLAN-VERIFICATION-CHARGEMENTS VC5), since 15 Dec 2026: the loads' register at run time

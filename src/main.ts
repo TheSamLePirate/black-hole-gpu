@@ -402,6 +402,7 @@ import { type RailChannel, waitRail } from "./load/wait-rail";
 import { craftClass, waitView } from "./load/wait-view";
 import { ENVIRONMENTS, envTracker, sunDegAt } from "./quality/environment";
 import { machineNow } from "./quality/machine";
+import { browserOf, deliverSheet, MachineSheetAction, SHEET_SECONDS } from "./quality/machine-sheet";
 import { loadRegister } from "./load/register";
 import { preventPageZoom } from "./ui/nozoom";
 import { watchMobile } from "./ui/mobile";
@@ -1046,6 +1047,55 @@ async function main() {
   let currentScene: string | null = null;
   /** the scene's clock when it was applied [M] */
   let sceneStart = 0;
+  // (PLAN-REGLAGES-MACHINES EW4, D31 — the volunteers' machine sheet: one action, the Labo's ⋯, __bh.machine.measureSheet and TARS's
+  // machine_sheet call it — quality/machine-sheet.ts)
+  const machineSheet = new MachineSheetAction({
+    probe: {
+      now: () => performance.now(),
+      // (a hidden page has no animation frame: the measure goes on by the clock, the frames counted as hidden)
+      frame: () =>
+        new Promise((res) => {
+          const id = setTimeout(res, 250);
+          requestAnimationFrame(() => {
+            clearTimeout(id);
+            res(null);
+          });
+        }),
+      completedFrames: () => renderer.frameTelemetry.completedFrames,
+      gpuDurations: () => renderer.frameTelemetry.durationsMs,
+      disturbance: () => (document.hidden ? "hidden" : (session.holder() ?? (renderer.stage0Now ? "stage-0" : null))),
+      env: () => envTracker.state.id,
+    },
+    machine: () => ({ ...machineNow.state, budgetMs: renderer.frameBudget(settings) }),
+    tier: () => ({ level: renderer.tier.level, label: renderer.tier.label }),
+    settings: () => ({
+      quality: settings.quality,
+      dynamicResolution: settings.dynamicResolution,
+      realtimeSubsampling: settings.realtimeSubsampling,
+      pixelRatio: settings.pixelRatio,
+      realtimeBudget: settings.realtimeBudget,
+    }),
+    compileReport: () => renderer.compileReport(),
+    build: () => (appVersion === "dev" ? null : appVersion),
+    browser: () => browserOf(navigator as Parameters<typeof browserOf>[0]),
+    date: () => new Date(),
+  });
+  machineSheet.deliver = deliverSheet;
+  /** the sheet made for the player (the Labo's, TARS's): measured, downloaded and copied; what to tell him */
+  const machineSheetForPlayer = async () => {
+    const s = await machineSheet.run(SHEET_SECONDS, { deliver: true });
+    const d = machineSheet.state().delivered;
+    const m = s.measure;
+    const fig = m
+      ? `${m.fps} ${tr({ fr: "images/s", en: "images/s" })}, p95 ${m.p95Ms} ms${m.disturbed ? tr({ fr: " (mesure perturbée)", en: " (measure disturbed)" }) : ""}`
+      : "";
+    const where = d?.downloaded
+      ? `${tr({ fr: "téléchargée", en: "downloaded" })} (${d.file})${d.copied ? tr({ fr: " et copiée", en: " and copied" }) : ""}`
+      : d?.copied
+        ? tr({ fr: "copiée", en: "copied" })
+        : tr({ fr: "prête (__bh.machine.sheet())", en: "ready (__bh.machine.sheet())" });
+    return `${tr({ fr: "Fiche machine :", en: "Machine sheet:" })} ${fig} — ${where}. ${tr({ fr: "Renvoyez-la-nous.", en: "Send it to us." })}`;
+  };
   const panel = new SettingsPanel($("panel"), {
     settings,
     defaults: defaultSettings,
@@ -1057,6 +1107,7 @@ async function main() {
     loadImage: () => fileInput.click(),
     connectController: HidPads.supported ? () => connectController() : undefined,
     shareUrl: () => tools.shareLink(),
+    machineSheet: machineSheetForPlayer,
     // (under "TARS's ear": his Deepgram key — pasted, tried, changed, forgotten)
     controlExtra: (key) =>
       key === "tarsEar"
@@ -10259,6 +10310,7 @@ async function main() {
     // (the room by its panel's own actions, the offline zones by the Offline tab's — TA-17)
     net: netPanel,
     zones: () => pwa.zones ?? null,
+    machineSheet,
     pcd: () => jetPcd,
     key: (a, arg) => keyActions[a]?.(new KeyboardEvent("keydown"), arg),
     applyScene: (name) => panel.applyScene(name),
@@ -11368,6 +11420,7 @@ async function main() {
       bar: () => ({ mode: topBar.mode, hidden: topBar.hidden }),
       hideBar: (on: boolean) => topBar.hide(on),
     },
+    machineSheet,
     pwa,
     netLight,
     gis: gisHandle,

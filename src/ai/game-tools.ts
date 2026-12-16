@@ -158,6 +158,8 @@ export interface GameHost {
   };
   /** the offline zones (src/pwa-zones.ts, the settings' Offline tab's own; null: no service worker — the dev page) — TA-17 */
   zones?: () => import("../pwa-zones").Zones | null;
+  /** PLAN-REGLAGES-MACHINES EW4 — the volunteers' machine sheet (quality/machine-sheet.ts): the Labo's and __bh's one action */
+  machineSheet?: Pick<import("../quality/machine-sheet").MachineSheetAction, "run" | "state" | "sheet">;
   /** the network's room through its panel's own actions (ui/netpanel.ts NetPanel; null in a page without it) — TA-17 */
   net?: {
     readonly net: {
@@ -4440,6 +4442,43 @@ export function gameTools(h: GameHost): Tool[] {
           }
         }
         return "done";
+      }),
+    },
+    {
+      // (PLAN-REGLAGES-MACHINES EW4, D31: the same action as the Labo's ⋯ › Machine sheet and __bh.machine.measureSheet)
+      name: "machine_sheet",
+      description:
+        "The machine sheet a volunteer player sends us (his computer as the game sees it — graphics adapter, cores, screen, the class recognised —, the environment, the quality settings, a 15 s measure of the images a second where he flies, the shader compiles; no personal data: no name, no place, no address). make: measured for `seconds` (15) where the player is now — tell him to keep playing as usual meanwhile —, then downloaded as a JSON file and copied to the clipboard; status: running or not, the last sheet's figures; read: the sheet now (no new measure). Only when the player asks for it.",
+      params: {
+        action: { type: "string", enum: ["make", "status", "read"] },
+        seconds: { type: "number", minimum: 3, maximum: 60 },
+      },
+      required: ["action"],
+      run: act(async (a) => {
+        const M = h.machineSheet;
+        if (!M) throw new Error("no machine sheet in this page");
+        const brief = (s: import("../quality/machine-sheet").MachineSheet | null) =>
+          s && {
+            class: s.class,
+            env: s.env,
+            tier: s.tier?.level ?? null,
+            measure: s.measure && {
+              fps: s.measure.fps,
+              medianMs: s.measure.medianMs,
+              p95Ms: s.measure.p95Ms,
+              p99Ms: s.measure.p99Ms,
+              disturbed: s.measure.disturbed,
+              reasons: s.measure.reasons,
+            },
+            compiles: { count: s.compiles.count, cold: s.compiles.cold, seconds: s.compiles.seconds },
+          };
+        if (a.action === "make") {
+          const s = await M.run(a.seconds === undefined ? undefined : Number(a.seconds), { deliver: true });
+          return { ...brief(s), delivered: M.state().delivered };
+        }
+        if (a.action === "read") return brief(M.sheet());
+        const st = M.state();
+        return { running: st.running, progress: +st.progress.toFixed(2), last: brief(st.last), delivered: st.delivered };
       }),
     },
     {

@@ -44,7 +44,15 @@ export interface PanelOptions {
   connectController?: () => void;
   /** a line under a setting's control (its own action: TARS's ear's key under "TARS's ear") */
   controlExtra?: (key: Key) => HTMLElement | null;
+  /** PLAN-REGLAGES-MACHINES EW4 — the volunteers' machine sheet (quality/machine-sheet.ts, the one action __bh and TARS call too):
+   *  a 15 s measure where the player is, then the JSON downloaded and copied; resolves to what to tell him */
+  machineSheet?: () => Promise<string>;
 }
+
+/** The Labo's ⋯ menu, its items in order (each drawn with `data-testid="lab-more-<id>"`): the UI graph's "lab:more" says the same
+ *  list, grounded against this one (src/ui/graph/grounding.ts R1c) */
+export const LAB_MORE_ITEMS = ["share-link", "export", "import", "shortcuts", "controller", "machine-sheet", "reset"] as const;
+type LabMoreItem = (typeof LAB_MORE_ITEMS)[number];
 
 const STORE_PRESETS = "kerr.userPresets.v1";
 const STORE_UI = "kerr.panel.v1";
@@ -306,7 +314,12 @@ export class SettingsPanel {
     );
     const menuBtn = h(
       "button",
-      { class: "sp-icon", title: tr({ fr: "Plus", en: "More" }), onclick: (e: Event) => this.openMenu(e.currentTarget as HTMLElement) },
+      {
+        class: "sp-icon",
+        title: tr({ fr: "Plus", en: "More" }),
+        dataset: { testid: "lab-more" },
+        onclick: (e: Event) => this.openMenu(e.currentTarget as HTMLElement),
+      },
       icon("menu"),
     );
     const closeBtn = h(
@@ -1001,11 +1014,12 @@ export class SettingsPanel {
       this.closeMenu();
       return;
     }
-    const item = (label: string, hint: string, fn: () => void, danger = false) =>
+    const item = (id: LabMoreItem, label: string, hint: string, fn: () => void, danger = false) =>
       h(
         "button",
         {
           class: `sp-mitem${danger ? " danger" : ""}`,
+          dataset: { testid: `lab-more-${id}` },
           onclick: () => {
             this.closeMenu();
             fn();
@@ -1017,16 +1031,30 @@ export class SettingsPanel {
     const menu = h(
       "div",
       { class: "sp-menu glass", role: "menu" },
-      item(t("Copy share link"), t("URL with every non-default setting"), () => this.copyLink()),
-      item(t("Export settings…"), t("Download as JSON"), () => this.exportJSON()),
-      item(t("Import settings…"), t("Load a JSON file"), () => this.importJSON()),
+      item("share-link", t("Copy share link"), t("URL with every non-default setting"), () => this.copyLink()),
+      item("export", t("Export settings…"), t("Download as JSON"), () => this.exportJSON()),
+      item("import", t("Import settings…"), t("Load a JSON file"), () => this.importJSON()),
       h("hr", {}),
-      item(t("Keyboard shortcuts"), "", () => this.showShortcuts()),
+      item("shortcuts", t("Keyboard shortcuts"), "", () => this.showShortcuts()),
       ...(this.o.connectController
-        ? [item(t("Connect a USB controller…"), t("If the browser does not see it"), () => this.o.connectController!())]
+        ? [item("controller", t("Connect a USB controller…"), t("If the browser does not see it"), () => this.o.connectController!())]
+        : []),
+      ...(this.o.machineSheet
+        ? [
+            item(
+              "machine-sheet",
+              tr({ fr: "Fiche machine (15 s)…", en: "Machine sheet (15 s)…" }),
+              tr({
+                fr: "Mesure 15 s ici, puis télécharge et copie la fiche à nous renvoyer — sans donnée personnelle",
+                en: "Measures 15 s here, then downloads and copies the sheet to send us — no personal data",
+              }),
+              () => void this.runMachineSheet(),
+            ),
+          ]
         : []),
       h("hr", {}),
       item(
+        "reset",
         t("Reset everything"),
         t("Restore all defaults (undoable)"),
         () => {
@@ -1061,6 +1089,21 @@ export class SettingsPanel {
       this.toast(t("Link copied to the clipboard"));
     } catch {
       prompt(t("Copy this link:"), url);
+    }
+  }
+
+  /** EW4: the machine sheet's measure, said as it starts and as it ends */
+  private async runMachineSheet() {
+    this.toast(
+      tr({
+        fr: "Fiche machine : mesure de 15 s en cours — continuez à jouer ici",
+        en: "Machine sheet: measuring 15 s — keep playing here",
+      }),
+    );
+    try {
+      this.toast(await this.o.machineSheet!());
+    } catch (e) {
+      this.toast(`${tr({ fr: "Fiche machine impossible :", en: "Machine sheet failed:" })} ${(e as Error).message}`);
     }
   }
 

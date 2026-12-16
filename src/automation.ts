@@ -266,6 +266,8 @@ export interface BhContext {
   spectate(on: boolean): boolean;
   /** a photograph's view on the Earth: the tripod there, or the free camera at altM over the ellipsoid; why not, or null */
   viewAt(lat: number, lon: number, o?: { altM?: number; heading?: number; pitch?: number; fov?: number; tripod?: boolean }): string | null;
+  /** PLAN-REGLAGES-MACHINES EW4 — the volunteers' machine sheet (quality/machine-sheet.ts): the one action the Labo and TARS call */
+  machineSheet: import("./quality/machine-sheet").MachineSheetAction;
   /** the PWA (src/pwa.ts): the worker's state, the caches' figures */
   pwa: Pwa;
   /** the GIS viewer (gis/api.ts — docs/PLAN-GIS-VIEWER-AAA.md): its project, its explorer, its actions */
@@ -892,7 +894,14 @@ export function installBh(c: BhContext) {
       env: () => ({ ...envTracker.state, signals: envTracker.signals }),
       /** PLAN-REGLAGES-MACHINES D4 — the machine as the game sees it (quality/machine.ts): its fingerprint, the class recognised (null:
        *  unknown), the profile taken in the environment now and the governors' budget it gives */
-      machine: () => ({ ...machineNow.state, budgetMs: renderer.frameBudget(settings) }),
+      // (EW4, D31: and the volunteers' machine sheet — the same action as the Labo's ⋯ › Machine sheet and TARS's machine_sheet:
+      // `sheet()` now, with the last measure; `measureSheet(seconds = 15, { deliver })` a measure then the sheet, downloaded and
+      // copied with deliver; `sheetState()` running, its progress, the last sheet and how it was handed over)
+      machine: Object.assign(() => ({ ...machineNow.state, budgetMs: renderer.frameBudget(settings) }), {
+        sheet: () => c.machineSheet.sheet(),
+        measureSheet: (seconds?: number, o?: { deliver?: boolean }) => c.machineSheet.run(seconds, o),
+        sheetState: () => c.machineSheet.state(),
+      }),
       /** PLAN-REGLAGES-MACHINES A1 — the loads' register (load/register.ts): each frame's class I/V/A/B, the episodes V/A/B with the
        *  works under way, the longest frozen span; `holdImage(ms)`: the scene not drawn for that long, as a missing kernel (the
        *  register's positive witness) */
