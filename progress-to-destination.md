@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 16 déc. 04:42 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 16 déc. 04:54 UTC)
 
 **Décision de Sam (15 déc.) : plus de mode tracé à la surface de la Terre.** Le sol et le décor proches se rendent en raster
 seulement ; le chemin tracé n'y est plus validé ni mesuré. Son retrait (réglage `earthPipeline`, noyaux, compilations) reste à
@@ -178,6 +178,14 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-16 04:54 UTC — D26 : pas de simulation figée en salon
+
+- **Destination** : §19 (expérience continue, réseau) ; PLAN-REGLAGES-MACHINES C5, Q19 → D26.
+- **Fait** : `src/game/session.ts` — `waitHeld` devient un accesseur : en salon (`inRoom`) l'attente ne tient plus le vol,
+  l'horloge commune continue ; l'étage 0, le cockpit forcé et les volets restent. BH-API (`held()`) et le plan (C5) mis à jour.
+- **Preuve** : explorateur `session-explore` (SES-1 compte l'attente avec les menus ; témoin positif : la règle du salon
+  retirée, SES-1 vu ; rétablie, 5/5) ; `check:impact` 6 explorateurs prouvés. **Non joué** dans un salon réel.
 
 ### 2026-12-16 04:42 UTC — RM4 : les votes de Sam calent les sondes ; décisions D25–D28
 

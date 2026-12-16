@@ -5,8 +5,8 @@
 // - `paused` — a menu holds the game (the pause, the title, the missions; in a network room the pause holds nothing);
 // - `gpuHeld` — from a GPU device's loss to the new renderer's first image (the flight never runs without an image);
 // - `waitHeld` — (PLAN-REGLAGES-MACHINES C5, Sam's D7, 15 Dec 2026) the world cannot be shown: stage 0 stands in for it, or the last
-//   image is held — the flight never runs blind; the cockpit, its screens and TARS stay alive. In a room too, as the GPU's: the
-//   player waiting is held alone, the room goes on (Q19's proposal, applied as the GPU's hold already did — Sam to confirm);
+//   image is held — the flight never runs blind; the cockpit, its screens and TARS stay alive. Solo only: in a network room the
+//   room's clock goes on through the wait (Sam's D26, Q19, 16 Dec 2026 — the player sees stage 0, the cockpit, the shutters);
 // - a render — an offline still or a video steps the scene itself;
 // - a replay — the tape plays its own frames.
 // `moving` (the rain, the camera's motion blur): held by the automation and the menus only.
@@ -33,8 +33,8 @@ export class Session {
   private legacyPaused = false;
   /** from a GPU device's loss to the new renderer's first image */
   gpuHeld = false;
-  /** the world cannot be shown (C5 — load/wait-state.ts: stage 0, or the last image held) */
-  waitHeld = false;
+  /** the world cannot be shown (C5 — load/wait-state.ts: stage 0, or the last image held), as main.ts writes it */
+  private waitWanted = false;
 
   constructor(private d: SessionDeps) {}
 
@@ -46,6 +46,15 @@ export class Session {
   set paused(on: boolean) {
     this.legacyPaused = on;
     if (!on) this.pauseHolders.clear();
+  }
+
+  /** the wait holds the flight (C5, D7) — not in a room (D26: the room's clock is common, the wait holds nothing there) */
+  get waitHeld(): boolean {
+    if (this.d.inRoom?.()) return false;
+    return this.waitWanted;
+  }
+  set waitHeld(on: boolean) {
+    this.waitWanted = on;
   }
 
   /** Named refcounted pause holder (preferred over direct `paused = ...`). */

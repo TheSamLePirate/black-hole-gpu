@@ -343,7 +343,7 @@ Null before the first frame. **Since 13 Nov 2026 the renderer draws from it** (`
 
 ### `__bh.held()` → `"frozen"` | `"paused"` | `"gpu"` | `"wait"` | `"render"` | `"replay"` | null
 
-What holds the flight's own step this frame, the first of them (`src/game/session.ts`, 13 Nov 2026 — audit AR-02, AR-12): `freeze(true)`; a menu holding the game (the pause, the title, the missions — not in a network room); a GPU device made again (from its loss to the new renderer's first image); the wait — the world cannot be shown, the renderer's last realtime trace drew stage 0 or held the image (`renderer.sceneMissing`; PLAN-REGLAGES-MACHINES C5, Sam's D7, 15 Dec 2026; in a room too, the player held alone); an offline render or a video; a replay. `null`: `sim.step` runs in the loop. One answer the loop itself asks (`session.runs`), where the same condition was copied four times.
+What holds the flight's own step this frame, the first of them (`src/game/session.ts`, 13 Nov 2026 — audit AR-02, AR-12): `freeze(true)`; a menu holding the game (the pause, the title, the missions — not in a network room); a GPU device made again (from its loss to the new renderer's first image); the wait — the world cannot be shown, the renderer's last realtime trace drew stage 0 or held the image (`renderer.sceneMissing`; PLAN-REGLAGES-MACHINES C5, Sam's D7, 15 Dec 2026; solo only — in a network room the clock goes on through the wait, Sam's D26, 16 Dec 2026); an offline render or a video; a replay. `null`: `sim.step` runs in the loop. One answer the loop itself asks (`session.runs`), where the same condition was copied four times.
 
 ### `__bh.freeze(on: boolean)` → void
 

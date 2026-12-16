@@ -12,7 +12,8 @@ import { type ExploreAction, explore } from "./explorer";
 //   SES-3:HOLDER — (9 Dec 2026, the mutation bench's session domain: the four other holders never driven) the flight is held by
 //   the first of what holds it, in the session's order — an automation's freeze, a menu (out of a room), the GPU lost, an
 //   offline render, a replay —, runs only when nothing does, and the world moves unless frozen or paused.
-//   (15 Dec 2026, PLAN-REGLAGES-MACHINES C5 — Sam's D7: the wait — the world not shown — holds it after the GPU's, in a room too)
+//   (15 Dec 2026, PLAN-REGLAGES-MACHINES C5 — Sam's D7: the wait — the world not shown — holds it after the GPU's; solo only since
+//   Sam's D26, 16 Dec 2026: in a room the wait holds nothing, SES-1 counts it with the menus)
 
 // (depth 6: every state of the room and the five menus — 64 — is reached; with the four other holders, their mixes up to it)
 const DEPTH = Math.max(6, Number(process.env.EXPLORE_DEPTH ?? 6));
@@ -80,7 +81,7 @@ function expected(w: W): string | null {
   if (w.on.has("frozen")) return "frozen";
   if (!w.room && w.open.size) return "paused";
   if (w.on.has("gpu")) return "gpu";
-  if (w.on.has("wait")) return "wait";
+  if (w.on.has("wait") && !w.room) return "wait";
   if (w.on.has("render")) return "render";
   if (w.on.has("replay")) return "replay";
   return null;
@@ -89,7 +90,7 @@ function expected(w: W): string | null {
 function check(w: W): { id: string; why: string }[] {
   const v: { id: string; why: string }[] = [];
   const h = w.s.holder();
-  if (w.room && (h === "paused" || (!w.s.moving && !w.on.has("frozen"))))
+  if (w.room && (h === "paused" || h === "wait" || (!w.s.moving && !w.on.has("frozen"))))
     v.push({ id: "SES-1:ROOM-NEVER-HELD", why: `in a room: ${h}, menus ${[...w.open]}` });
   const want = expected(w);
   const moving = !w.on.has("frozen") && !(!w.room && w.open.size);
