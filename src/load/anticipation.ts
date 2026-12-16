@@ -54,14 +54,31 @@ export class AnticipationQueue {
     return true;
   }
 
-  /** the keys a source asked given up (the title closed, the voyage over); a key in use stays in the past as used */
-  drop(source: AnticipationSource | "all", now: number, except?: number) {
+  /** the keys a source asked given up (the title closed, the voyage over); a key in use stays in the past as used. Their count */
+  drop(source: AnticipationSource | "all", now: number, except?: number): number {
+    let n = 0;
     for (const [k, e] of this.live) {
       if ((source !== "all" && e.source !== source) || k === except) continue;
       e.droppedAt = now;
       this.live.delete(k);
       this.keep(e);
+      n++;
     }
+    return n;
+  }
+
+  /** the keys a source asked that are not ready yet given up (the calibration stopped, B4: those compiled stay as they are — their
+   *  kernels there, not compiles for nothing); their count */
+  dropPending(source: AnticipationSource, now: number): number {
+    let n = 0;
+    for (const [k, e] of this.live) {
+      if (e.source !== source || e.readyAt !== null) continue;
+      e.droppedAt = now;
+      this.live.delete(k);
+      this.keep(e);
+      n++;
+    }
+    return n;
   }
 
   /** whether a queued compile of this key is still wanted */

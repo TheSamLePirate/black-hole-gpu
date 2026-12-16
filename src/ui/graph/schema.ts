@@ -143,6 +143,10 @@ export interface UiSurface {
   sideEffects?: SurfaceSideEffects;
   /** Automation reachability on __bh and TARS. */
   automation: AutomationBinding;
+  /** The surface's own actions by id (§3.2: one business action by the interface, __bh and TARS) — grounded (grounding.ts R1d): the
+   *  control `data-testid="<domAnchor>-<id>"` in its file (except "read", a reading with no control), the __bh path's members in
+   *  src/automation.ts, the TARS tool's name in src/ai/game-tools.ts. */
+  actions?: Readonly<Record<string, AutomationBinding>>;
   /** Optional map engine if this surface hosts a map. */
   mapEngine?: string;
   /** Optional explicit geometry, visibility condition, and window-grid contract (INV-12). */

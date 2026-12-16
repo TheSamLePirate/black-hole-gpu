@@ -160,6 +160,9 @@ export interface GameHost {
   zones?: () => import("../pwa-zones").Zones | null;
   /** PLAN-REGLAGES-MACHINES EW4 — the volunteers' machine sheet (quality/machine-sheet.ts): the Labo's and __bh's one action */
   machineSheet?: Pick<import("../quality/machine-sheet").MachineSheetAction, "run" | "state" | "sheet">;
+  /** PLAN-REGLAGES-MACHINES B4/C1 — the loads' one action (load/loads-summary.ts): the Labo's « Loads » reading, the calibration's
+   *  notice and its stop — the compile meter's Stop and __bh.loads.calibrationStop call the same */
+  loads?: Pick<import("../load/loads-summary").LoadsAction, "summary" | "notice" | "stopCalibration">;
   /** the network's room through its panel's own actions (ui/netpanel.ts NetPanel; null in a page without it) — TA-17 */
   net?: {
     readonly net: {
@@ -4479,6 +4482,37 @@ export function gameTools(h: GameHost): Tool[] {
         if (a.action === "read") return brief(M.sheet());
         const st = M.state();
         return { running: st.running, progress: +st.progress.toFixed(2), last: brief(st.last), delivered: st.delivered };
+      }),
+    },
+    {
+      // (PLAN-REGLAGES-MACHINES B4 and C1, 16 Dec 2026: the same action as the compile meter's Stop, the Labo's « Loads » and __bh.loads)
+      name: "loads",
+      description:
+        "What the game is loading or compiling, and the shader preparation. status: the wait now (kind: gpu, veil — the entry's —, compile, data; what; for how long [s]; the time announced [s]; what the world shows: all, part, stage 0, the image held), the works running and the last ended, the frames' classes since the start (I invisible, V visible but playable, A blind — the image frozen 1 s or more —, B unplayable — the inputs held) with their counts and shares, and the shader preparation (calibration: after a game update the shaders this player uses most are compiled again in the background — phase running/done/stopped/idle, keys ready of total, the time announced [s]). stop_calibration: that preparation stopped (the shaders left then compile when a scene asks for them; it resumes at the next launch) — when the player asks it, or wants the machine free.",
+      params: { action: { type: "string", enum: ["status", "stop_calibration"] } },
+      required: ["action"],
+      run: act((a) => {
+        const L = h.loads;
+        if (!L) throw new Error("no loads' register in this page");
+        if (a.action === "stop_calibration") {
+          const { stopped } = L.stopCalibration("tars");
+          return stopped
+            ? {
+                stopped,
+                note: "the shader preparation stopped: the shaders left compile when a scene asks for them; it resumes at the next launch",
+              }
+            : { stopped: 0, note: `nothing to stop: the shader preparation is ${L.notice().phase}` };
+        }
+        const s = L.summary();
+        return {
+          wait: s.wait,
+          running: s.running,
+          recent: s.recent,
+          frames: { total: s.frames, now: s.now, worst: s.worst, counts: s.counts, sharePct: s.share },
+          longestFrozenMs: s.longestFrozenMs,
+          longestHitchMs: s.longestHitchMs,
+          calibration: s.calibration,
+        };
       }),
     },
     {

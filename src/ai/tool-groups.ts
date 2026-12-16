@@ -43,9 +43,9 @@ export const TOOL_GROUPS = {
   },
   world: {
     // (his sub-agents and skills are his own ways of working: always sent — the e2e of his console found them missing)
-    tools: ["character", "offline_zones", "room", "mission", "weather_at", "machine_sheet"],
+    tools: ["character", "offline_zones", "room", "mission", "weather_at", "machine_sheet", "loads"],
     about:
-      "on foot (the explorer), the offline zones, the network room and its fleet, missions (listed, created, flown), the real weather anywhere at any date, the machine sheet a volunteer sends us",
+      "on foot (the explorer), the offline zones, the network room and its fleet, missions (listed, created, flown), the real weather anywhere at any date, the machine sheet a volunteer sends us, what the game is loading or compiling and the shader preparation (stopped on demand)",
   },
 } as const;
 export type ToolGroup = keyof typeof TOOL_GROUPS;

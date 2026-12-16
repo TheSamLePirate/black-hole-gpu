@@ -234,6 +234,35 @@ export async function groundUiGraph(graph: UiGraph, repoRoot = process.cwd()): P
     }
   }
 
+  // R1d. A surface's own actions (B4/C1, 16 Dec 2026: the calibration's Stop, the Labo's « Loads » reading): each one's control drawn in
+  // the surface's file (`"<domAnchor>-<id>"`, a "read" has none), its __bh path's members in src/automation.ts, its TARS tool's name
+  // (and the action word after it, `"loads stop_calibration"`) in src/ai/game-tools.ts
+  for (const s of graph.surfaces) {
+    const src = (await read(s.file)) ?? "";
+    for (const [id, a] of Object.entries(s.actions ?? {})) {
+      if (id !== "read" && !src.includes(`"${s.domAnchor}-${id}"`))
+        issues.push({
+          kind: "missing-anchor",
+          subject: `${s.id}:${id}`,
+          detail: `the control "${s.domAnchor}-${id}" of action "${id}" not found in ${s.file}.`,
+        });
+      const path = a.bh?.startsWith("__bh.") ? a.bh.split(".").slice(1) : [];
+      if (a.bh && (!path.length || !path.every((k) => automationTs.includes(`${k}:`) || automationTs.includes(`${k}(`))))
+        issues.push({
+          kind: "missing-bh-root",
+          subject: `${s.id}:${id}`,
+          detail: `__bh path ${a.bh} not found in src/automation.ts.`,
+        });
+      const [tool, word] = (a.tars ?? "").split(" ");
+      if (a.tars && (!gameToolsTs.includes(`name: "${tool}"`) || (word && !gameToolsTs.includes(`"${word}"`))))
+        issues.push({
+          kind: "missing-tars-tool",
+          subject: `${s.id}:${id}`,
+          detail: `TARS tool "${a.tars}" not found in src/ai/game-tools.ts.`,
+        });
+    }
+  }
+
   // R2. Every TARS interface.open key in src/main.ts
   const openMatch = mainTs.match(/const open:\s*Record<typeof p,\s*\(\)\s*=>\s*void>\s*=\s*\{([\s\S]*?)\};/);
   if (openMatch) {

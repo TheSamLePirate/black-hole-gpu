@@ -48,7 +48,7 @@ import {
 import { composeKernelKey, KeyCensus, type KeyInputs, NO_KEY_INPUTS } from "./system/kernel-key";
 import { STAGE0_FADE_MS, Stage0, type Stage0Style, stage0Look } from "./system/stage0";
 import { AnticipationQueue } from "./load/anticipation";
-import { calibrationEstimateS, fingerprint } from "./load/calibration";
+import { calibrationCounts, fingerprint } from "./load/calibration";
 import { WgslSpecialiser } from "./system/wgsl-specialise";
 import { RASTER_HINT_BINDING, RASTER_HINT_TEXTURE_LIMIT, SUN_SHADOW_BINDING, SUN_SHADOW_TEXTURE_LIMIT } from "./system/terrain-raster-hint";
 import {
@@ -7903,12 +7903,14 @@ export class Renderer {
   }
   /** B4 — the calibration under way: its keys, those ready, those left, the time announced [s] (the session's compiles' mean) */
   calibration() {
-    const mine = this.anticipation.report().entries.filter((e) => e.source === "calibration");
-    const ready = mine.filter((e) => e.readyAt !== null || e.usedAt !== null).length;
-    const dropped = mine.filter((e) => e.droppedAt !== null && e.readyAt === null).length;
-    const left = mine.length - ready - dropped;
     const secs = this.compileLog.filter((c) => c.ok && c.pipeline === "main").map((c) => c.seconds);
-    return { total: mine.length, ready, left, dropped, estimateS: left ? calibrationEstimateS(left, secs) : 0 };
+    return calibrationCounts(this.anticipation.report().entries, secs);
+  }
+  /** B4 — the calibration's keys not ready yet dropped (their queued compiles no longer wanted; the one running finishes; those
+   *  compiled stay); their count —
+   *  through load/calibration.ts Calibrator.stop, the one action of the meter's button, __bh and TARS */
+  stopCalibration(): number {
+    return this.anticipation.dropPending("calibration", performance.now());
   }
   /** the compiles queued ahead of a launch dropped (the one running finishes: a compile cannot be cancelled) — the calibration's
    *  stay (B4: it runs through the play) */

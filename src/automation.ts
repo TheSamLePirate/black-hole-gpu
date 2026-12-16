@@ -268,6 +268,9 @@ export interface BhContext {
   viewAt(lat: number, lon: number, o?: { altM?: number; heading?: number; pitch?: number; fov?: number; tripod?: boolean }): string | null;
   /** PLAN-REGLAGES-MACHINES EW4 — the volunteers' machine sheet (quality/machine-sheet.ts): the one action the Labo and TARS call */
   machineSheet: import("./quality/machine-sheet").MachineSheetAction;
+  /** PLAN-REGLAGES-MACHINES B4/C1 — the loads' one action (load/loads-summary.ts): the summary the Labo shows, the calibration's
+   *  notice and its stop — the compile meter's button and TARS's `loads` call it too */
+  loadsAction: import("./load/loads-summary").LoadsAction;
   /** the PWA (src/pwa.ts): the worker's state, the caches' figures */
   pwa: Pwa;
   /** the GIS viewer (gis/api.ts — docs/PLAN-GIS-VIEWER-AAA.md): its project, its explorer, its actions */
@@ -957,7 +960,14 @@ export function installBh(c: BhContext) {
         waitRail: () => ({ ...waitRail.state }),
         calibration: () => calibrator.state(renderer),
         calibrate: (keys?: number[]) => (keys ? renderer.calibrate(keys) : calibrator.start(renderer, Date.now())),
-        calibrationStop: () => renderer.anticipation.drop("calibration", performance.now()),
+        // (the loads' one action — load/loads-summary.ts —, as the compile meter's Stop and TARS's `loads` stop_calibration: the keys
+        // left dropped, `calibration().stopped` says by whom; the keys dropped returned)
+        calibrationStop: () => c.loadsAction.stopCalibration("bh").stopped,
+        /** B4 — what the player is told: phase (idle, running, done, stopped), shown, why, keys total/ready/left, the time announced */
+        calibrationNotice: () => c.loadsAction.notice(),
+        /** C1 — the Labo's « Loads » reading (TARS's `loads` status too): the register's counts and shares by class, the wait now,
+         *  the works running, the last ended, the last episodes, the calibration's notice */
+        summary: () => c.loadsAction.summary(),
         calibrationSave: () => calibrator.save(renderer, Date.now()),
       },
       hud: {

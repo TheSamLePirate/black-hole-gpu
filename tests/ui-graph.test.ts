@@ -46,6 +46,29 @@ describe("UI Reference Graph — current baseline", () => {
     ).toContain("missing-tars-tool lab:more:machine-sheet");
   });
 
+  // (B4/C1, 16 Dec 2026 — R1d: a surface's own actions — the calibration's Stop in the compile meter, the Labo's « Loads » reading —,
+  //  each with its control in its file, its __bh path and its TARS tool. Negative witness: the graph as is, grounded above; positive:
+  //  each defect injected is seen)
+  test("R1d witnesses: the calibration's Stop control, its __bh path, its TARS tool or action word renamed — each seen", async () => {
+    const withNotice = (actions: Record<string, { bh: string | null; tars: string | null }>): UiGraph => ({
+      ...CURRENT_UI_GRAPH,
+      surfaces: CURRENT_UI_GRAPH.surfaces.map((s) => (s.id === "calibration-notice" ? { ...s, actions } : s)),
+    });
+    const kinds = async (g: UiGraph) => (await groundUiGraph(g)).map((i) => `${i.kind} ${i.subject}`);
+    const ok = { bh: "__bh.loads.calibrationStop", tars: "loads stop_calibration" };
+    expect(CURRENT_UI_GRAPH.surfaces.find((s) => s.id === "calibration-notice")?.actions).toEqual({ stop: ok });
+    expect(await kinds(withNotice({ halt: ok }))).toContain("missing-anchor calibration-notice:halt");
+    expect(await kinds(withNotice({ stop: { ...ok, bh: "__bh.loads.calibrationStopX" } }))).toContain(
+      "missing-bh-root calibration-notice:stop",
+    );
+    expect(await kinds(withNotice({ stop: { ...ok, tars: "loading stop_calibration" } }))).toContain(
+      "missing-tars-tool calibration-notice:stop",
+    );
+    expect(await kinds(withNotice({ stop: { ...ok, tars: "loads stop_calibrationX" } }))).toContain(
+      "missing-tars-tool calibration-notice:stop",
+    );
+  });
+
   test("INV-1: zero dangling references or duplicate IDs", () => {
     const report = verifyUiGraph(CURRENT_UI_GRAPH);
     expect(report.byInvariant["INV-1:GRAPH-INTEGRITY"]).toEqual([]);

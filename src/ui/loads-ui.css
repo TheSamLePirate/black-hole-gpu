@@ -1,0 +1,48 @@
+/* PLAN-REGLAGES-MACHINES B4 and C1 (ui/loads-ui.ts): the calibration's line in the compile meter, the Labo's « Loads » group */
+
+/* the compile meter's second line: the calibration announced, its progress and its Stop (the meter itself lets the clicks through) */
+.compile-meter > .cm-calib {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0 1px;
+  color: #d8f1ff;
+}
+.compile-meter > .cm-calib[hidden] { display: none; }
+/* (the compiles' own line hidden while none runs: the calibration's alone — its "ready" a few seconds) */
+.compile-meter[data-compiling="0"] > :not(.cm-calib) { display: none; }
+.compile-meter[data-compiling="1"] > .cm-calib:not([hidden]) { border-top: 1px solid rgba(124, 214, 255, 0.16); margin-top: 1px; }
+.cm-calib .cn-title { font-weight: 700; color: #eaf7ff; }
+.cm-calib .cn-detail { color: #9fcbe6; font-variant-numeric: tabular-nums; }
+.cm-calib .cn-bar {
+  position: relative; width: 54px; height: 3px; border-radius: 2px; overflow: hidden; background: rgba(124, 214, 255, 0.16);
+}
+.cm-calib .cn-fill { position: absolute; inset: 0 auto 0 0; width: 0; background: #7cd6ff; transition: width 0.4s ease; }
+.cm-calib[data-phase="done"] .cn-fill { background: #3ddc84; }
+.cm-calib[data-phase="done"] .cn-title { color: #b8f5c8; }
+.cm-calib .cn-stop {
+  pointer-events: auto; cursor: pointer; margin-left: 2px; padding: 0 7px; border-radius: 3px;
+  border: 1px solid rgba(124, 214, 255, 0.35); background: rgba(124, 214, 255, 0.08); color: #d8f1ff;
+  font: 700 9px/14px var(--mono); letter-spacing: 0.06em; text-transform: uppercase;
+}
+.cm-calib .cn-stop:hover, .cm-calib .cn-stop:focus-visible { background: rgba(124, 214, 255, 0.22); border-color: rgba(124, 214, 255, 0.7); outline: none; }
+.cm-calib .cn-stop[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) { .cm-calib .cn-fill { transition: none; } }
+
+/* the Labo's « Loads » group: the frames' shares by class, the wait now, the works */
+.lab-loads .ll-rows { padding: 0 10px 8px; display: flex; flex-direction: column; gap: 5px; font-size: 11px; color: var(--k-text); }
+.lab-loads .ll-stack { display: flex; height: 6px; border-radius: 3px; overflow: hidden; background: rgba(255, 255, 255, 0.06); }
+.lab-loads .ll-seg { display: block; min-width: 2px; }
+.lab-loads .ll-I { --ll: #3ddc84; }
+.lab-loads .ll-V { --ll: #7cd6ff; }
+.lab-loads .ll-A { --ll: #ffb547; }
+.lab-loads .ll-B { --ll: #ff5a5a; }
+.lab-loads .ll-seg { background: var(--ll); }
+.lab-loads .ll-legend { display: flex; flex-wrap: wrap; gap: 2px 10px; font-variant-numeric: tabular-nums; }
+.lab-loads .ll-key b { display: inline-block; min-width: 12px; padding: 0 3px; border-radius: 2px; background: var(--ll); color: #0b1016; text-align: center; }
+.lab-loads .ll-facts, .lab-loads .ll-wait { color: var(--dim); font-variant-numeric: tabular-nums; }
+.lab-loads .ll-wait:not([data-kind="none"]) { color: #ffd28a; }
+.lab-loads .ll-lists { display: flex; flex-direction: column; gap: 4px; }
+.lab-loads .ll-list small { display: block; color: var(--dim); text-transform: uppercase; letter-spacing: 0.1em; font-size: 9px; }
+.lab-loads .ll-item { font: 10px/14px var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

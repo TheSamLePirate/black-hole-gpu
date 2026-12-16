@@ -2663,7 +2663,8 @@ body.mobile.portrait .tf-right { right: calc(14px + env(safe-area-inset-right));
 /* the shaders compiling in the background: a thinking orb and their count, under the frame rate */
 .compile-meter {
   position: fixed; top: calc(var(--tb-bottom, 52px) + 6px); left: 50%; transform: translateX(-50%); z-index: var(--z-toast); pointer-events: none;
-  display: flex; align-items: center; gap: 6px; padding: 1px 8px 1px 4px; border-radius: 4px;
+  /* (a grid: the orb and the compiles on one line, the calibration's announcement — ui/loads-ui.css .cm-calib, B4 — under them) */
+  display: grid; grid-template-columns: auto auto; align-items: center; gap: 0 6px; padding: 1px 8px 1px 4px; border-radius: 4px;
   background: rgba(4, 8, 14, 0.78); border: 1px solid rgba(124, 214, 255, 0.25);
   font: 600 10px/14px var(--mono); color: #bfe9ff; letter-spacing: 0.02em; white-space: nowrap;
 }

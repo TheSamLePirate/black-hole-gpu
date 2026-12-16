@@ -121,12 +121,85 @@ export function calibrationEstimateS(left: number, compileSeconds: number[]): nu
   return Math.round((left * s.reduce((a, b) => a + b, 0)) / s.length);
 }
 
+/** the calibration's counts from the anticipation queue's entries (renderer.calibration): those of source "calibration" — ready (its
+ *  kernel there, or used), dropped before ready, left —, the time announced over the session's compiles [s] */
+export function calibrationCounts(
+  entries: readonly { source: string; readyAt: number | null; usedAt: number | null; droppedAt: number | null }[],
+  compileSeconds: number[],
+): CalibrationCounts {
+  const mine = entries.filter((e) => e.source === "calibration");
+  const ready = mine.filter((e) => e.readyAt !== null || e.usedAt !== null).length;
+  const dropped = mine.filter((e) => e.droppedAt !== null && e.readyAt === null && e.usedAt === null).length;
+  const left = mine.length - ready - dropped;
+  return { total: mine.length, ready, left, dropped, estimateS: left ? calibrationEstimateS(left, compileSeconds) : 0 };
+}
+
 /** what the calibrator needs of the renderer */
 export interface CalibrationTarget {
   readonly traceFingerprint: string;
   readonly keyCensus: { list(): { key: number; frames: number }[] };
   calibrate(keys: readonly number[]): number;
-  calibration(): { total: number; ready: number; left: number; dropped: number; estimateS: number | null };
+  calibration(): CalibrationCounts;
+}
+
+/** the calibration's keys as the anticipation queue (B3) keeps them: asked, ready, left to compile, dropped unready; the time
+ *  announced [s] (null: no compile measured this session yet) */
+export interface CalibrationCounts {
+  total: number;
+  ready: number;
+  left: number;
+  dropped: number;
+  estimateS: number | null;
+}
+
+/** ...and to stop it: its keys left dropped (the compile running finishes — a compile cannot be cancelled); their count */
+export interface StoppableTarget extends CalibrationTarget {
+  stopCalibration(): number;
+}
+
+/** who stopped it: the player (the compile meter's button), an automation (__bh.loads.calibrationStop), TARS (`loads`) */
+export type CalibrationStopper = "player" | "bh" | "tars";
+
+/** B4 — what the player is told of a calibration (the compile meter's line, __bh.loads.calibrationNotice(), TARS's `loads`):
+ *  idle (none asked), running (keys left: shown, with the stop), done (all in: shown NOTICE_DONE_MS, then gone), stopped (its keys
+ *  dropped before they were ready: gone at once — the next session asks them again) */
+export type CalibrationPhase = "idle" | "running" | "done" | "stopped";
+
+export interface CalibrationNotice {
+  phase: CalibrationPhase;
+  /** on the screen now */
+  shown: boolean;
+  /** why: the shaders changed since this player's keys were compiled ("changed"), or keys asked by hand (__bh, a test: "asked") */
+  reason: "changed" | "asked";
+  total: number;
+  ready: number;
+  left: number;
+  /** the time announced [s]; null: no compile measured yet this session */
+  etaS: number | null;
+}
+
+/** "Shaders ready" stays this long once the calibration is in [ms] */
+export const NOTICE_DONE_MS = 4000;
+
+/** the notice of these counts; `doneAt`: when it was seen done after running (null: not so — a done one never seen running is
+ *  not announced) */
+export function calibrationNotice(
+  c: CalibrationCounts,
+  planReason: CalibrationPlan["reason"] | null,
+  now: number,
+  doneAt: number | null,
+): CalibrationNotice {
+  const phase: CalibrationPhase = !c.total ? "idle" : c.left > 0 ? "running" : c.dropped > 0 ? "stopped" : "done";
+  const shown = phase === "running" || (phase === "done" && doneAt !== null && now - doneAt < NOTICE_DONE_MS);
+  return {
+    phase,
+    shown,
+    reason: planReason === "changed" ? "changed" : "asked",
+    total: c.total,
+    ready: c.ready,
+    left: c.left,
+    etaS: phase === "running" ? c.estimateS : null,
+  };
 }
 
 /** where it keeps its store (localStorage in the page; a Map in the tests) */
@@ -187,8 +260,45 @@ export class Calibrator {
     } catch {}
   }
 
+  /** stopped by whom, when [ms]; null: never this session */
+  stopped: { by: CalibrationStopper; at: number; keys: number } | null = null;
+  private sawRunning = false;
+  private doneAt: number | null = null;
+
+  /**
+   * B4 — the one action that stops the calibration, behind its three ways in (the compile meter's button, __bh.loads.calibrationStop,
+   * TARS's `loads` stop_calibration): its keys left dropped — the compile running finishes —, not marked done (the next session asks
+   * them again, `save`). The keys dropped (0: nothing was running).
+   */
+  stop(r: StoppableTarget, now: number, by: CalibrationStopper): number {
+    const n = r.stopCalibration();
+    if (n > 0) this.stopped = { by, at: now, keys: n };
+    return n;
+  }
+
+  /** what the player is told now (read each half second by the meter; "done" shown a few seconds once seen running) */
+  notice(r: CalibrationTarget, now: number): CalibrationNotice {
+    const c = r.calibration();
+    const running = c.total > 0 && c.left > 0;
+    if (running) {
+      this.sawRunning = true;
+      this.doneAt = null;
+    } else if (this.sawRunning) {
+      this.sawRunning = false;
+      this.doneAt = c.total > 0 && c.dropped === 0 ? now : null;
+    }
+    return calibrationNotice(c, this.plan?.reason ?? null, now, this.doneAt);
+  }
+
   state(r: CalibrationTarget) {
-    return { plan: this.plan, startedAt: this.startedAt, fingerprint: r.traceFingerprint, stored: this.read(), ...r.calibration() };
+    return {
+      plan: this.plan,
+      startedAt: this.startedAt,
+      stopped: this.stopped,
+      fingerprint: r.traceFingerprint,
+      stored: this.read(),
+      ...r.calibration(),
+    };
   }
 }
 

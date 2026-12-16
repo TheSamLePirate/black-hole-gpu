@@ -47,6 +47,9 @@ export interface PanelOptions {
   /** PLAN-REGLAGES-MACHINES EW4 — the volunteers' machine sheet (quality/machine-sheet.ts, the one action __bh and TARS call too):
    *  a 15 s measure where the player is, then the JSON downloaded and copied; resolves to what to tell him */
   machineSheet?: () => Promise<string>;
+  /** a read-only group at the foot of a section (not while searching): the Render tab's « Loads », the register A1 and the wait
+   *  state C1 (ui/loads-ui.ts LabLoadsView — PLAN-REGLAGES-MACHINES C1), refreshed by its owner */
+  sectionExtra?: (section: SectionId) => HTMLElement | null;
 }
 
 /** The Labo's ⋯ menu, its items in order (each drawn with `data-testid="lab-more-<id>"`): the UI graph's "lab:more" says the same
@@ -655,6 +658,7 @@ export class SettingsPanel {
           {
             role: "tab",
             class: sec.id === this.tab ? "on" : "",
+            dataset: { testid: `lab-tab-${sec.id}` },
             "aria-selected": String(sec.id === this.tab),
             onclick: () => {
               this.tab = sec.id;
@@ -749,6 +753,10 @@ export class SettingsPanel {
           ),
         ),
       );
+    }
+    if (!searching) {
+      const extra = this.o.sectionExtra?.(this.tab);
+      if (extra) this.body.append(extra);
     }
     this.refreshDependents();
   }

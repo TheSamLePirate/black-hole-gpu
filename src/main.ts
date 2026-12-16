@@ -397,6 +397,8 @@ import { mouth, setSceneTime } from "./wormhole";
 import { fmtWarp, realTimeSpeed, stepWarp, warpLadder } from "./clock";
 import { clock, loading, setLeftWord } from "./loading";
 import { calibrator } from "./load/calibration";
+import { LoadsAction, STOPPED_TEXT } from "./load/loads-summary";
+import { CalibNotice, LabLoadsView } from "./ui/loads-ui";
 import { waitTracker } from "./load/wait-state";
 import { type RailChannel, waitRail } from "./load/wait-rail";
 import { craftClass, waitView } from "./load/wait-view";
@@ -1081,6 +1083,23 @@ async function main() {
     date: () => new Date(),
   });
   machineSheet.deliver = deliverSheet;
+  // (PLAN-REGLAGES-MACHINES B4 and C1 — the loads' one action: the register A1, the wait state and the calibration's notice read
+  // together, and the calibration's stop — the compile meter's button, the Labo's « Loads », __bh.loads and TARS's `loads` call it;
+  // load/loads-summary.ts)
+  const loadsAction = new LoadsAction({
+    now: () => performance.now(),
+    report: () => loadRegister.report(),
+    running: (now) => loadRegister.running(now),
+    wait: () => waitTracker.state,
+    // (the renderer not made yet — the Labo built before the GPU —: no calibration)
+    notice: (now) =>
+      renderer
+        ? calibrator.notice(renderer, now)
+        : { phase: "idle", shown: false, reason: "asked", total: 0, ready: 0, left: 0, etaS: null },
+    stop: (now, by) => (renderer ? calibrator.stop(renderer, now, by) : 0),
+  });
+  /** the Labo's « Loads » group (Render tab), refreshed with the meters while it is shown */
+  const labLoads = new LabLoadsView();
   /** the sheet made for the player (the Labo's, TARS's): measured, downloaded and copied; what to tell him */
   const machineSheetForPlayer = async () => {
     const s = await machineSheet.run(SHEET_SECONDS, { deliver: true });
@@ -1108,6 +1127,11 @@ async function main() {
     connectController: HidPads.supported ? () => connectController() : undefined,
     shareUrl: () => tools.shareLink(),
     machineSheet: machineSheetForPlayer,
+    sectionExtra: (section) => {
+      if (section !== "render") return null;
+      labLoads.update(loadsAction.summary());
+      return labLoads.el;
+    },
     // (under "TARS's ear": his Deepgram key — pasted, tried, changed, forgotten)
     controlExtra: (key) =>
       key === "tarsEar"
@@ -10311,6 +10335,7 @@ async function main() {
     net: netPanel,
     zones: () => pwa.zones ?? null,
     machineSheet,
+    loads: loadsAction,
     pcd: () => jetPcd,
     key: (a, arg) => keyActions[a]?.(new KeyboardEvent("keydown"), arg),
     applyScene: (name) => panel.applyScene(name),
@@ -11421,6 +11446,7 @@ async function main() {
       hideBar: (on: boolean) => topBar.hide(on),
     },
     machineSheet,
+    loadsAction,
     pwa,
     netLight,
     gis: gisHandle,
@@ -11523,7 +11549,14 @@ async function main() {
   compileMeter.dataset.testid = "compile-meter";
   compileMeter.dataset.pending = "0";
   const compileText = document.createElement("span");
-  compileMeter.append(TarsOrb.mark("solving", TINT.blue, 14), compileText);
+  // (B4: the calibration announced under the compiles — what, the keys done of all, the time announced — and its Stop, the loads'
+  // one action; "Shaders ready" a few seconds once in — ui/loads-ui.ts)
+  const calibNotice = new CalibNotice(() => {
+    if (loadsAction.stopCalibration("player").stopped > 0) panel.toast(tr(STOPPED_TEXT));
+    calibNotice.update(loadsAction.notice());
+  });
+  compileMeter.dataset.compiling = "0";
+  compileMeter.append(TarsOrb.mark("solving", TINT.blue, 14), compileText, calibNotice.el);
   document.body.append(compileMeter);
   // (the compiles' light beside the network's, always shown — Sam, 6 Nov 2026: « un indicateur de compilation, une couleur et
   // le nombre de compilations restantes, toujours visible » —: grey 0 when none, blue with the count while shaders compile)
@@ -12177,8 +12210,14 @@ async function main() {
             ? `${fps.toFixed(0)} fps · ${(1000 / fps).toFixed(1)} ms${slowRun > 0 ? ` · ${t("time")} ${Math.round(slowRate * 100)} %` : ""}`
             : "— fps";
       const compiling = renderer.compilesPending;
-      compileMeter.hidden = compiling === 0;
+      // (B4: the calibration's line — shown while it runs, its Stop, and "ready" a few seconds —; the meter shown for it alone too)
+      const notice = loadsAction.notice();
+      calibNotice.update(notice);
+      compileMeter.hidden = compiling === 0 && !notice.shown;
+      compileMeter.dataset.compiling = compiling ? "1" : "0";
       compileMeter.dataset.pending = String(compiling);
+      // (C1: the Labo's « Loads », the register A1 and the wait state, while it shows them)
+      if (labLoads.el.isConnected && panel.isOpen) labLoads.update(loadsAction.summary());
       if (compileLight.dataset.pending !== String(compiling)) {
         compileLight.dataset.pending = String(compiling);
         compileLight.textContent = String(compiling);

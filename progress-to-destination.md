@@ -179,6 +179,45 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2026-12-16 16:10 UTC — B4 et C1 : la calibration annoncée et arrêtable (interface, `__bh`, TARS), le registre A1 dans Labo
+
+- **Destination** : §19 (l'expérience complète : une attente du jeu dite au joueur et qu'il peut arrêter, par l'interface, `__bh` et
+  TARS au moyen d'une seule action métier) et §8 (les attentes lisibles par l'expert) ; PLAN-REGLAGES-MACHINES B4 (D10) et C1 (LOAD-5,
+  D14) ; mode speed.
+- **Fait** (un agent, dans son worktree) : `src/load/calibration.ts` — l'annonce (`calibrationNotice`, `Calibrator.notice` : idle,
+  running, done montré 4 s une fois vu en cours, stopped), l'arrêt (`Calibrator.stop`, qui garde qui l'a arrêtée), le calcul des
+  compteurs sorti du renderer (`calibrationCounts`) ; `AnticipationQueue.drop` rend son compte, `dropPending` ne retire que les clés pas
+  encore prêtes ; `renderer.stopCalibration()`. `src/load/loads-summary.ts` — **une action** (`LoadsAction` : `summary`, `notice`,
+  `stopCalibration`) et la lecture commune (`loadsSummary` : classes I/V/A/B, parts, attente en cours, travaux en cours et finis,
+  épisodes, calibration), ses mots FR/EN. `src/ui/loads-ui.ts` (+ `.css`) — `CalibNotice`, seconde ligne de la jauge des compilations
+  (« Préparation des shaders · jeu mis à jour · 3 sur 8 · ~1:20 », barre, « Arrêter » ; la jauge passe en grille, ses clics ne vont
+  qu'au bouton) ; `LabLoadsView`, le groupe « Chargements » de Labo › Rendu (`PanelOptions.sectionExtra`, onglets du Labo avec
+  `data-testid`). Trois entrées, la même action : le bouton (auteur `player`, un toast), `__bh.loads.calibrationStop()` (`bh`, désormais
+  par l'action et non plus par la file), l'outil TARS `loads` (`status`, `stop_calibration` ; groupe « monde » ; 80 outils) ; plus
+  `__bh.loads.calibrationNotice()` et `__bh.loads.summary()`. Graphe de l'interface : surfaces `calibration-notice` et `lab-loads`,
+  champ `actions` d'une surface ancré au code (règle R1d de `grounding.ts` : contrôle `"<ancre>-<action>"`, chemin `__bh`, outil TARS et
+  son action) ; manifeste META-11 (`loads-ui.ts`). C1 : **le voile** lit encore `loading` — son retrait daté dans le plan (premier lot
+  de C6 qui touche une transition à voile, au plus tard la fin de C).
+- **Preuves** : `tests/loads-summary.test.ts` 8/8 (annonce, mots, suivi jusqu'à « prêts » ; **témoin positif** : un arrêt avec des clés
+  restantes les retire et nomme son auteur ; **négatif** : rien en cours, rien retiré, personne nommé ; les trois chemins jusqu'à
+  `Calibrator.stop`, l'outil TARS appelé comme il l'appelle) ; `tests/ui-graph.test.ts` (R1d : contrôle, chemin `__bh`, outil et action
+  renommés — chacun vu) ; `calibration`, `anticipation`, `wait-state`, `load-register`, `load-graph`, `tars-tools` (compte des outils dans
+  les docs), `ui-graph*`, `settings-graph` passés ; tsc, Biome ; `ui-graph --check`, `load-graph --check`, `check:proofs`, `proof-map
+  --check`, `pipeline-inventory --check`, `check:impact` (runtime, crew-explore, modes-explore, surfaces-parity, ui-walk-coverage)
+  passés — après `git lfs pull` dans le worktree (les ponts des porte-avions y étaient des pointeurs LFS). **e2e `calibration-notice`**
+  (classe *functional*, ce Mac, sans fenêtre, souris CDP) **passé deux fois** (31,9 s puis 12,8 s) : 4 clés annoncées dans la jauge
+  (« Preparing shaders 0 of 4 · ~26 s », puis ~2 s au second passage), égales pour `__bh` et TARS, « Stop » cliqué → 4 retirées,
+  auteur `player`, ligne partie, toast ; puis `__bh` (`bh`) et TARS (`tars`, un second arrêt répond 0) ; Labo › Rendu ouvert à la souris :
+  1 653 puis 496 images, pire V, classes sommant aux images, égal à `__bh.loads.summary()`, rafraîchi. Captures :
+  `remote-results/calibration-notice/` (non commitées). **Non vérifié** : une vraie calibration lancée par un changement d'empreinte au
+  titre (le test force la sienne par des clés données) ; le français à l'écran ; kerr-mini ; `check:explore` complet ; `ui-graph-census`.
+- **Limites** : après l'arrêt, les compilations déjà en file restent comptées dans `compilesPending` (« 12 travaux en arrière-plan »
+  vus) jusqu'à ce que la compilation en cours finisse et qu'elles soient sautées : la jauge dit encore « Compiling shaders · +N » un
+  moment ; la jauge des données se recale sous la jauge des compilations avec une demi-seconde de retard (déjà le cas avant, plus visible
+  avec deux lignes) ; coût par image non mesuré (des compteurs relus toutes les 0,5 s).
+- **Suite** : le premier lancement de B4 (l'explorateur des clés atteignables de B1), la mesure à froid sur les deux Macs ; le voile
+  lu depuis l'état unique (C6).
+
 ### 2026-12-16 15:45 UTC — EW2 (troisième lot, D34) : la Lune à part des mondes de Gargantua — son noyau deux fois plus court sur D3D12
 
 - **Destination** : §8/§15 (compilations courtes, un PC Windows modeste) ; PLAN-REGLAGES-MACHINES E, EW2 ; décision D34 de Sam
