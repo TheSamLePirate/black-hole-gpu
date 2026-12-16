@@ -21,7 +21,7 @@ const key = (id: string, label: string, bits: string[], more: Partial<LoadWork> 
 const WORKS: LoadWork[] = [
   // ---- the tracer's kernels' key (CARTE §3)
   key("K0", "le jeu de noyaux de la scène (cascade realtimeCascade ; « scene-tracer » quand rien ne le couvre)", [], {
-    keySites: ["featureKey = this.featuresOf"],
+    keySites: ["featureKey = feats"],
     stages: ["scene-tracer"],
   }),
   key("K1", "bande d'observation", ["1"]),

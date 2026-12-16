@@ -11,7 +11,8 @@ import { App, E2E, stopServer } from "../lib/app";
 //   code — the bit's code in, nothing to draw: the cost asked;
 //   drawn — an aurora at Kp 4 drawn: a known cost (positive witness, aurora-cost: > 0).
 // Views: 400 km over Manitoba looking south (the Earth's look, its auroral oval) and 7 000 km over Jupiter's night side (the giants'
-// code, AURORA_OTHERS). Output: remote-results/key-bit-cost/<class>.json, a shot of each view. Fails on a GPU error only.
+// code, AURORA_OTHERS). The frame rate capped at 30 (a pass's time is its own; uncapped, the M1 Max throttled within minutes at
+// Gargantua — its trace pass 29 → 100 ms, 16 Dec 2026). Output: remote-results/key-bit-cost/<class>.json, a shot of each view. Fails on a GPU error only.
 // Duration: ~6 min warm.
 //   E2E_HEADED=0 E2E=1 bun test tests/e2e/probes/key-bit-cost.e2e.test.ts --timeout 1200000
 const OUT = process.env.KB_OUT ?? "remote-results/key-bit-cost";
@@ -21,7 +22,17 @@ test.skipIf(!E2E)(
   "the auroras' code with nothing to draw: A/A, code, drawn",
   async () => {
     mkdirSync(OUT, { recursive: true });
-    const app = await App.boot({ width: 1400, height: 900, hash: "scene=game:artemis", tiles: true });
+    // (KB_SET=lab: the hole's Lab bits — band, polarisation, jet, hot spot, hot flow — at Gargantua, renderer.debugFeatureBits, each
+    // alone and the four last together (30): data in docs/progress/reglages-machines/key-bits/. Lesson of 16 Dec 2026: each alone
+    // read free, the four together cost +21 % of the trace pass on kerr-mini — the register-bound kernel pays the sum past a
+    // threshold —, Sam's D37 undone after its check (key-bits/ab-d37): a bit's removal is judged with the others it joins)
+    const LAB = process.env.KB_SET === "lab";
+    const app = await App.boot({
+      width: 1400,
+      height: 900,
+      hash: LAB ? "scene=Interstellar (no shifts)" : "scene=game:artemis",
+      tiles: !LAB,
+    });
     const cost: Record<string, unknown> = {};
     let gpuErrors = -1;
     let machine = "unknown";
@@ -54,7 +65,7 @@ test.skipIf(!E2E)(
       return { ...r, deltaMs: +(m(r.b) - m(r.a)).toFixed(3), aMs: +m(r.a).toFixed(3) };
     };
     const view = async (name: string, place: string) => {
-      await app.js(`(() => { __bh.settings.dynamicResolution = false; ${OFF}; ${place}; return 1; })()`);
+      await app.js(`(() => { __bh.settings.dynamicResolution = false; __bh.settings.fpsCap = 30; ${OFF}; ${place}; return 1; })()`);
       await settle();
       const key = await app.js<number>(`__bh.renderer.kernelKey >>> 0`);
       const aa = await pair(OFF, OFF);
@@ -66,6 +77,39 @@ test.skipIf(!E2E)(
       console.log(`  ${name} (key ${key}, ${aa.aMs} ms): A/A ${aa.deltaMs} ms · code ${code.deltaMs} ms · drawn ${drawn.deltaMs} ms`);
     };
     try {
+      if (LAB) {
+        machine = await app.js<string>(`__bh.machine().class?.id ?? "unknown"`);
+        const LOFF = `__bh.renderer.debugFeatureBits = 0; Object.assign(__bh.settings, { hotSpot: false })`;
+        await app.js(
+          `(() => { __bh.settings.dynamicResolution = false; __bh.settings.fpsCap = 30; __bh.freeze(true); ${LOFF}; return 1; })()`,
+        );
+        await settle();
+        const key = await app.js<number>(`__bh.renderer.kernelKey >>> 0`);
+        const row: Record<string, unknown> = { key, aa: await pair(LOFF, LOFF) };
+        // (KB_BITS: those bits alone, comma-separated — a short run while the M1 Max stays cool)
+        for (const [bit, name] of [
+          [1, "band"],
+          [2, "polarisation"],
+          [4, "jet"],
+          [8, "hotSpot"],
+          [16, "hotFlow"],
+          [30, "fourTogether"],
+        ] as const)
+          if (!process.env.KB_BITS || process.env.KB_BITS.split(",").includes(String(bit)))
+            row[name] = await pair(LOFF, `__bh.renderer.debugFeatureBits = ${bit}`);
+        row.drawn = await pair(LOFF, `__bh.renderer.debugFeatureBits = 0; __bh.settings.hotSpot = true`);
+        await app.shot(`${OUT}/${machine}-lab.png`);
+        cost.lab = row;
+        console.log(
+          `  lab (key ${key}): ${Object.entries(row)
+            .filter(([k]) => k !== "key")
+            .map(([k, v]) => `${k} ${(v as { deltaMs: number }).deltaMs} ms`)
+            .join(" · ")}`,
+        );
+        gpuErrors = await app.js<number>(`__bh.renderer.gpuErrors`);
+        expect(gpuErrors).toBe(0);
+        return;
+      }
       await app.waitProgress("__bh.camera.piloting", "the flight");
       machine = await app.js<string>(`__bh.machine().class?.id ?? "unknown"`);
       await app.js(`(() => { __bh.game.set("weather", "fair"); __bh.settings.auroraLive = false; return 1; })()`);
@@ -79,7 +123,10 @@ test.skipIf(!E2E)(
       );
       gpuErrors = await app.js<number>(`__bh.renderer.gpuErrors`);
     } finally {
-      await Bun.write(`${OUT}/${machine}.json`, JSON.stringify({ machine, at: new Date().toISOString(), cost }, null, 1));
+      await Bun.write(
+        `${OUT}/${machine}${LAB ? "-lab" : ""}.json`,
+        JSON.stringify({ machine, at: new Date().toISOString(), cost }, null, 1),
+      );
       await app.close();
     }
     expect(gpuErrors).toBe(0);

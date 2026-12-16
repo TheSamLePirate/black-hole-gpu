@@ -3898,10 +3898,12 @@ export class Renderer {
   ) {
     const f = this.paramsF;
     const u = this.paramsU;
-    this.featureKey = this.featuresOf(s) | ((this.costViewMode & 15) << 16) | (this.tuneKey << TUNE_SHIFT);
+    // (debugFeatureBits: B5's measure — the hole's features' code in the kernel, their settings off —, 0 in play)
+    const feats = this.featuresOf(s) | (this.debugFeatureBits & 31);
+    this.featureKey = feats | ((this.costViewMode & 15) << 16) | (this.tuneKey << TUNE_SHIFT);
     // (B1: the key's inputs, named, beside its bits — system/kernel-key.ts composes the same key from them, checked below)
     const ki = Object.assign(this.keyInputs, NO_KEY_INPUTS);
-    ki.features = this.featuresOf(s);
+    ki.features = feats;
     ki.costView = this.costViewMode & 15;
     ki.tune = this.tuneKey;
     // (the live frame's camera: the frame's description's — computed once at frame()'s start, PLAN-J1 J1-1 —; an offline job's,
@@ -7953,6 +7955,11 @@ export class Renderer {
    *  (its bit 16384 set, its runtime gate P.bary.z at 0): what the bit's removal — a uniform branch instead — would cost a frame
    *  (tests/e2e/probes/key-bit-cost.e2e.test.ts) */
   debugAuroraCode = false;
+  /** (a measuring lever, 0 in play — B5) the hole's features' bits forced into the key (1 band, 2 polarisation, 4 jet, 8 hot spot, 16
+   *  hot flow): their code in the kernel while their settings are off (tests/e2e/probes/key-bit-cost.e2e.test.ts KB_SET=lab). Each
+   *  alone measured free at Gargantua, the four together +21 % of the trace pass on kerr-mini: Sam's D37 (16 Dec 2026), taking them
+   *  out of the key, was undone */
+  debugFeatureBits = 0;
   /** the keys a menu offers asked ahead, those not compiled yet (the list replaces the last menu's); their count */
   menuAhead(keys: readonly number[]): number {
     if (this.lost) return 0;

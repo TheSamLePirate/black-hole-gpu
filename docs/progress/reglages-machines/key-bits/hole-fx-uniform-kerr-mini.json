@@ -1,0 +1,69 @@
+{
+ "machine": "kerr-mini",
+ "at": "2026-12-16T21:04:19.287Z",
+ "result": {
+  "off": {
+   "key": 134218304,
+   "traceMs": 105.572,
+   "noiseMad": {
+    "mean": 0.734,
+    "max": 39.58
+   }
+  },
+  "jet": {
+   "key": 134218304,
+   "traceMs": 122.534,
+   "drawnMad": {
+    "mean": 6.046,
+    "max": 221.43
+   },
+   "backMad": {
+    "mean": 0.786,
+    "max": 39.79
+   },
+   "compiled": []
+  },
+  "hotSpot": {
+   "key": 134218304,
+   "traceMs": 110.686,
+   "drawnMad": {
+    "mean": 2.578,
+    "max": 246.52
+   },
+   "backMad": {
+    "mean": 0.732,
+    "max": 39.77
+   },
+   "compiled": []
+  },
+  "hotFlow": {
+   "key": 134218304,
+   "traceMs": 108.506,
+   "drawnMad": {
+    "mean": 15.768,
+    "max": 246.3
+   },
+   "backMad": {
+    "mean": 0.947,
+    "max": 40.11
+   },
+   "compiled": []
+  },
+  "polarization": {
+   "key": 134218304,
+   "traceMs": 113.887,
+   "drawnMad": {
+    "mean": 5.847,
+    "max": 40.71
+   },
+   "backMad": {
+    "mean": 0.872,
+    "max": 39.5
+   },
+   "compiled": []
+  },
+  "band": {
+   "key": 134218305
+  }
+ }
+}
