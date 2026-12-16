@@ -4908,8 +4908,9 @@ export class Renderer {
     cellGate.alone = build;
     this.earthScenery.buildGate = build ? cellGate : null;
     // (lightScenery: the far buildings within 8 km in a 32 MiB pool, the far lamps and cars within 4 km — a small machine's city;
-    // the budget only at a change of the toggle: farBudgetMiB stays a lever of measure)
-    this.lightScenery = lightOn(s.lightScenery, this.tier);
+    // the budget only at a change of the toggle: farBudgetMiB stays a lever of measure. Content left out: never on by itself — Sam's
+    // D23 (Q25, 16 Dec 2026): « auto » is proposed to the player (quality-policy.ts lighterSettings), on only once they said yes)
+    this.lightScenery = s.lightScenery === "on";
     if (this.lightScenery !== this.lightSceneryWas) {
       this.lightSceneryWas = this.lightScenery;
       this.farBudgetMiB = this.lightScenery ? FAR_BUDGET_LIGHT_MIB : FAR_BUDGET_BYTES / (1024 * 1024);
@@ -12956,7 +12957,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     return this.farBudgetBytes / (1024 * 1024);
   }
   private farBudgetBytes = FAR_BUDGET_BYTES;
-  /** PLAN-REGLAGES-MACHINES M2 (settings.lightScenery through lightOn): the far layers' reach and budget a small machine's */
+  /** PLAN-REGLAGES-MACHINES M2 (settings.lightScenery "on" — the player's yes, D23): the far layers' reach and budget a small machine's */
   private lightScenery = false;
   private lightSceneryWas = false;
   /** PLAN-J8 J8-L: the far street lamps (street-far.ts) — the street cells within 12 km, their heads drawn at night as the near ones' (on

@@ -82,7 +82,10 @@ export const KNOBS: Partial<Record<keyof Settings, Knob>> = {
   lightKernels: P("moins de noyaux compilés gardés en mémoire", "palier ≤ 1"),
   lightStillTrace: P("une vue fixe près de la Terre non affinée par le traceur", "palier ≤ 1"),
   lightSceneryStream: P("le décor préparé un peu à la fois", "palier ≤ 1"),
-  lightScenery: C("la ville lointaine dessinée jusqu'à 8 km au lieu de 20 ; lampes et voitures jusqu'à 4 km au lieu de 12", "palier ≤ 1"),
+  // (D23, Sam 16 Dec 2026 — Q25: content, so never by itself: proposed to the player, quality-policy.ts lighterSettings)
+  lightScenery: C(
+    "la ville lointaine dessinée jusqu'à 8 km au lieu de 20 ; lampes et voitures jusqu'à 4 km au lieu de 12 — proposé au joueur (D23)",
+  ),
   lightSceneryBuild: P("la scène construite à son propre tour", "palier ≤ 1"),
   lightCellsFlow: P("les cellules de la ville préparées une à une", "palier ≤ 1"),
   lightSceneryOnce: P("le décor complet construit une fois, le rapide en attendant", "palier ≤ 1"),

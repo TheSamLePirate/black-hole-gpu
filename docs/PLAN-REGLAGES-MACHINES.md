@@ -365,6 +365,10 @@ ont fait leurs preuves).
 | D18 | Les films de PV5 tournés au maximum (Q12) — 16 déc. 2026 | **Gardés en vitrine, avec la mention de leurs réglages** ; les films nouveaux se tournent au profil réel (RM12) |
 | D19 | La cible du mini, son écran à 60 Hz (Q26) — 16 déc. 2026 | **Viser 30 images/s (deux rafraîchissements, 30 ms), plancher 24** ; CLAUDE.md, AGENTS.md et le contrat J0 mis à jour |
 | D20 | kerr-pc — 16 déc. 2026 | **kerr-pc ne fait plus partie du parc** (Sam). Son profil (fin de RM13) est retiré du plan ; les mesures prises sur lui restent dans l'historique, marquées périmées. Le kit machine reste l'outil pour une machine nouvelle (Q14 pour l'iPad et d'autres ordinateurs) |
+| D21 | La bande-annonce publique (Q13) — 16 déc. 2026 | **Le M1 Max, sa machine et son profil indiqués** sur la carte du film (RM12) ; le mini reste dans les films de preuve |
+| D22 | Le HDR dans les profils (Q15) — 16 déc. 2026 | **Non : les profils restent SDR.** Le HDR reste un réglage du joueur, sans profil propre ; les mesures de couleur restent sur le SDR du mini |
+| D23 | `lightScenery` (Q25) — 16 déc. 2026 | **Proposé au joueur, jamais d'office** (D6 sans exception) : « auto » ne l'allume plus ; il entre dans la proposition des réglages plus légers (TARS, Accepter/Refuser) quand l'image passe sous son plancher — sur une petite machine (palier ≤ 1) avec le reste, ailleurs en dernier ; « Désactivé » le refuse |
+| D24 | Les sondes de qualité et les votes (RM3/RM4) — 16 déc. 2026 | **Les construire** : sondes en TS, témoins positif et négatif, puis une séance de votes à l'aveugle d'**environ 40 paires** (Q5) ; les votes calent les seuils |
 
 D1–D4 restent : profils appliqués d'office en mode Jeu automatique (D1), métriques puis œil de Sam (D2), films au profil réel (D3).
 D4 (que montrer pendant une longue attente) est **tranchée en partie** par D7, D8, D10 et D14 ; reste à choisir, attente par attente,
@@ -488,7 +492,7 @@ Elles s'ajoutent au §6 ; Q1 (contenu ou précision) devient décisive pour D6.
 | Q23 | A2 | Le premier jeu d'environnements de la matrice (dix proposés en A2) est-il le bon ? |
 | Q26 | D4 | (numérotée Q25 par erreur dans les entrées du 15 déc. — Q25 était déjà celle de `lightScenery`, A5) L'écran de kerr-mini tourne à **60 Hz** (mesuré le 15 déc. 2026, 16,69 ms), pas à 50 Hz comme l'écrivent CLAUDE.md et le contrat J0 : 25 images/s n'y tombent pas sur un nombre entier de rafraîchissements. Proposition : viser 30 images/s (deux rafraîchissements, budget 30 ms — ce que fait D4) avec le plancher de 24 ; ou remettre l'écran à 50 Hz — **répondu le 16 déc. 2026 : viser 30, plancher 24 (D19)** |
 | Q24 | A4, B6 | L'orbite au raster demande d'abord un globe raster qui couvre le disque visible (la pièce actuelle fait ±314 km), puis les aurores et le canal des éclairs dans ses noyaux ([ANALYSE-ORBITE-TRACEE](ANALYSE-ORBITE-TRACEE-2026-12-15.md)). Proposition : garder l'orbite tracée, faire tout de suite l'hystérésis à 100 km et les deux appels manquants, et ne rouvrir B6 qu'avec un prototype de globe mesuré — **répondu le 16 déc. 2026 : garder l’orbite tracée (D16)** |
-| Q25 | A5, D | `lightScenery` (palier ≤ 1, d'office) retire du contenu : la ville lointaine jusqu'à 8 km au lieu de 20. D6 ne l'autorise pas d'office. Le garder d'office sur les petites machines (exception de Sam du 9 déc.), ou le proposer au joueur ? |
+| Q25 | A5, D | `lightScenery` (palier ≤ 1, d'office) retire du contenu : la ville lointaine jusqu'à 8 km au lieu de 20. D6 ne l'autorise pas d'office. Le garder d'office sur les petites machines (exception de Sam du 9 déc.), ou le proposer au joueur ? **Répondu le 16 déc. 2026 : proposé au joueur (D23), fait le même jour.** |
 
 ---
 
@@ -798,7 +802,7 @@ kerr-pc (critère retiré le 16 déc. 2026 : kerr-pc n'est plus dans le parc, D2
 | Q2 | RM1 | La liste des environnements est-elle juste et assez fine ? (Ville de jour et de nuit séparées ? Cockpit et vue extérieure séparés ? Les astres un par un ?) | Sam, sur les captures de RM1 |
 | Q3 | RM2 | Quel temps de lab par semaine pour les campagnes ? Le mini fait aussi le banc de nuit, les e2e et les films ; ce Mac doit rester calme pendant ses mesures. | Sam, avant RM2 |
 | Q4 | RM3 | FLIP et SSIM conviennent-ils, ou faut-il aussi une mesure apprise (LPIPS : poids d'un réseau, Python) ? Calcul en TS (portable) ou en Python ? | la mesure (témoins), puis Sam |
-| Q5 | RM4 | Combien de paires par séance de votes, et à quel rythme ? | Sam |
+| Q5 | RM4 | Combien de paires par séance de votes, et à quel rythme ? | Sam — **répondu le 16 déc. 2026 : environ 40 paires (D24)** |
 | Q6 | RM5 | La cible est-elle la même dans tous les environnements ? (60 sur le M1 Max partout, ou 30 accepté pour l'espace tracé et la vue fixe de l'observatoire ? 25 sur le mini partout ?) | Sam, sur la frontière de RM5 |
 | Q7 | RM5 | Le plancher de résolution interne : 2/3 par axe (hypothèse de la stratégie §8.1) ? 0,5 seulement avec sa preuve après désocclusion ? | la mesure, puis Sam |
 | Q8 | RM7 | En vol, un changement de profil peut-il changer la clé du noyau (compilée d'avance), ou seulement des valeurs sans recompilation ? | la mesure RM8/RM9, puis Sam |
@@ -806,9 +810,9 @@ kerr-pc (critère retiré le 16 déc. 2026 : kerr-pc n'est plus dans le parc, D2
 | Q10 | RM9 | Quelle attente de compilation est acceptable à froid, par moment (lancement, voyage, changement de lieu) ? | Sam, sur la carte RM8 |
 | Q11 | RM11 | **(D4)** Pour chaque classe d'attente longue : rail dans le moteur, vidéo pré-rendue, secours, ou mélange ? | Sam — **répondu le 16 déc. 2026 : rails dans le moteur (D17)** |
 | Q12 | RM12 | Les films déjà tournés au maximum (les sept films et la bande-annonce de PV5) : retournés au profil réel, ou gardés comme vitrine avec la mention de leurs réglages ? | Sam — **répondu le 16 déc. 2026 : gardés en vitrine, réglages mentionnés (D18)** |
-| Q13 | RM12 | La bande-annonce publique montre-t-elle le mini, le M1 Max, ou les deux côte à côte ? | Sam |
+| Q13 | RM12 | La bande-annonce publique montre-t-elle le mini, le M1 Max, ou les deux côte à côte ? | Sam — **répondu le 16 déc. 2026 : le M1 Max, indiqué (D21)** |
 | Q14 | RM13 | Quand ajouter kerr-pc, l'iPad, d'autres ordinateurs ? Avec quelle cible pour le PC ? | Sam — **kerr-pc retiré du parc le 16 déc. 2026 (D20)** ; l'iPad et d'autres ordinateurs restent à Sam |
-| Q15 | RM3/RM12 | Les profils doivent-ils aussi couvrir le HDR (l'écran de ce Mac) ? Les mesures de couleur restent sur le SDR du mini. | Sam |
+| Q15 | RM3/RM12 | Les profils doivent-ils aussi couvrir le HDR (l'écran de ce Mac) ? Les mesures de couleur restent sur le SDR du mini. | Sam — **répondu le 16 déc. 2026 : non, SDR seul (D22)** |
 | Q16 | M1/M3 | La Terre **au-dessus de 100 km** (orbite) et **le marcheur** passent-ils au raster, pour qu'il n'y ait plus de Terre tracée ? (Le ciel resterait dessiné par `main`.) | Sam, sur les mesures de M1 |
 | Q17 | M2 | La cible de l'iPad (et du pipeline allégé) : 30 images/s régulières ? 25 comme le mini ? Le plancher de résolution interne de la petite machine ? | Sam, sur les mesures de M1/M2 |
 | Q18 | M2 | Qu'est-ce qui est **intouchable** dans le pipeline allégé (le monde contient la même chose) et qu'est-ce qui peut y être remplacé par une version plus simple (eau, nuages, ombres, décor lointain) ? | Sam, sur les fiches de M1 |
@@ -957,7 +961,7 @@ _Généré par `bun scripts/knobs.ts --write` depuis `src/quality/knobs.ts`, `sr
 | `dof` | contenu | un effet d'objectif dessiné ou non | — | camera · display | — |
 | `lensFlare` | contenu | un effet d'objectif dessiné ou non | — | camera · display | — |
 | `motionBlur` | contenu | un effet de mouvement dessiné ou non | — | render · none | — |
-| `lightScenery` | contenu | la ville lointaine dessinée jusqu'à 8 km au lieu de 20 ; lampes et voitures jusqu'à 4 km au lieu de 12 | **palier ≤ 1 — à trancher (D6)** | render · none | — |
+| `lightScenery` | contenu | la ville lointaine dessinée jusqu'à 8 km au lieu de 20 ; lampes et voitures jusqu'à 4 km au lieu de 12 — proposé au joueur (D23) | — | render · none | — |
 | `aurora` | contenu | les aurores dessinées ou non | — | sky · scene | — |
 | `iss` | contenu | la station spatiale dessinée ou non | — | sky · scene | — |
 | `jwst` | contenu | le télescope James Webb dessiné ou non | — | sky · scene | — |

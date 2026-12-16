@@ -6853,7 +6853,7 @@ async function main() {
     try {
       if (localStorage.getItem(LOW_RATE_REFUSED_KEY)) return false;
     } catch {}
-    const next = lighterSettings(settings);
+    const next = lighterSettings(settings, renderer.tier.level <= 1);
     const keys = Object.keys(next) as (keyof typeof next)[];
     if (!keys.length) return false;
     // (named as the settings name them — their labels, translated)

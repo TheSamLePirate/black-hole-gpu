@@ -33,11 +33,14 @@ describe("the knobs (A5)", () => {
     expect(wanted.filter((x) => !(x in without))).toEqual([k]);
   });
 
-  test("an automatic knob is precision, or content said by its machine tier only (lightScenery — to bring to Sam, D6)", () => {
-    const autoContent = Object.entries(KNOBS)
-      .filter(([, v]) => v?.auto && v.cls === "content")
-      .map(([k]) => k);
-    expect(autoContent).toEqual(["lightScenery"]);
+  test("no content knob is automatic (D6; lightScenery proposed to the player since D23, 16 Dec 2026)", () => {
+    const autoContent = (k: typeof KNOBS) =>
+      Object.entries(k)
+        .filter(([, v]) => v?.auto && v.cls === "content")
+        .map(([key]) => key);
+    expect(autoContent(KNOBS)).toEqual([]);
+    // (positive witness: a content knob given an automatic rule is caught)
+    expect(autoContent({ ...KNOBS, lightScenery: { ...KNOBS.lightScenery!, auto: "palier ≤ 1" } })).toEqual(["lightScenery"]);
   });
 });
 

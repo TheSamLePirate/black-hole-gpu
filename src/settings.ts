@@ -385,7 +385,7 @@ export interface Settings extends DroneTuning {
   lightKernels: LightToggle; // the tracer's compiled variants kept for two feature keys, not four (the browser's GPU process memory)
   lightStillTrace: LightToggle; // near the Earth, a still view keeps the flight's realtime frames: no traced refinement, no quality kernel compiled
   lightSceneryStream: LightToggle; // the scenery's cells prepared two at a time (near meshes first), idle cell workers ended, the scene's network cache 32 MiB
-  lightScenery: LightToggle; // the far buildings within 8 km (20) in a 32 MiB pool (72), the far lamps and cars within 4 km (12): content left out
+  lightScenery: LightToggle; // the far buildings within 8 km (20) in a 32 MiB pool (72), the far lamps and cars within 4 km (12): content left out — "auto" = proposed to the player, never on by itself (D23)
   lightSceneryBuild: LightToggle; // the scene's build and the scenery's cells never at once: the scene waits for the cells under way, they wait for it
   lightCellsFlow: LightToggle; // the scenery's cells prepared one at a time, 250 ms apart: the far city arrives more slowly, nothing left out
   lightSceneryOnce: LightToggle; // the full scene asked once its street cells are in (120 s at most): built once, not again when they come

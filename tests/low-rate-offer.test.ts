@@ -17,15 +17,30 @@ afterEach(() => {
 test("one step lighter: the raster's scale the settings' next one down, the scenery balanced, the reach one step nearer", () => {
   const s = defaultSettings();
   expect(lighterSettings(s)).toEqual({ earthRasterScale: 0.667, earthScenery: "balanced", detailReach: "far" });
-  expect(lighterSettings({ earthRasterScale: 1, earthScenery: "balanced", detailReach: "far" })).toEqual({
+  expect(lighterSettings({ earthRasterScale: 1, earthScenery: "balanced", detailReach: "far", lightScenery: "off" })).toEqual({
     earthRasterScale: 0.833,
     detailReach: "normal",
   });
   // (at the lightest of each: nothing left to propose)
-  expect(lighterSettings({ earthRasterScale: 0.667, earthScenery: "off", detailReach: "normal" })).toEqual({});
+  expect(lighterSettings({ earthRasterScale: 0.667, earthScenery: "off", detailReach: "normal", lightScenery: "off" })).toEqual({});
   // (the scales the settings offer, the same list)
   const opts = (SCHEMA_BY_KEY.get("earthRasterScale") as ChoiceDef).options.map((o) => Number(o.value));
   expect([...RASTER_SCALES] as number[]).toEqual(opts);
+});
+
+test("the smaller city (lightScenery, content — D23): proposed, never set by itself; with the rest on a small machine, else last; never after a no", () => {
+  const s = defaultSettings();
+  expect(s.lightScenery).toBe("auto");
+  // (a big machine with precision left to give: not proposed yet)
+  expect(lighterSettings(s).lightScenery).toBeUndefined();
+  // (a small machine — tier ≤ 1: proposed with the rest)
+  expect(lighterSettings(s, true)).toEqual({ earthRasterScale: 0.667, earthScenery: "balanced", detailReach: "far", lightScenery: "on" });
+  // (nothing else left: proposed last, on any machine)
+  const lightest = { earthRasterScale: 0.667, earthScenery: "off", detailReach: "normal", lightScenery: "auto" } as const;
+  expect(lighterSettings(lightest)).toEqual({ lightScenery: "on" });
+  // (the player's « Off » is a no; « On » already: nothing to propose)
+  expect(lighterSettings({ ...lightest, lightScenery: "off" }, true)).toEqual({});
+  expect(lighterSettings({ ...lightest, lightScenery: "on" }, true)).toEqual({});
 });
 
 /** the governor ticked every 1.5 s of a fake clock, `fps` images finished a second; what it proposed */

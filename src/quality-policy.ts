@@ -205,19 +205,26 @@ export const LOW_RATE_HOLD_S = 12;
 /** the device's refusal remembered (not proposed again on it); the e2e set it at boot — no proposal over a measure */
 export const LOW_RATE_REFUSED_KEY = "kerr.lowrate-refused";
 
-export type LighterSettings = Partial<Pick<Settings, "earthRasterScale" | "earthScenery" | "detailReach">>;
+export type LighterSettings = Partial<Pick<Settings, "earthRasterScale" | "earthScenery" | "detailReach" | "lightScenery">>;
 /** the raster's motion scales the settings offer (ui/schema.ts earthRasterScale's options — tests/low-rate-offer.test.ts holds them
  *  equal), finest first */
 export const RASTER_SCALES = [1, 0.833, 0.75, 0.667] as const;
 /** One step lighter than these, on what costs most and shows least: the raster's motion scale the next one down in the settings'
  *  list (the held view refines at the full one anyway), the scenery balanced, the detail's reach one step nearer. Only what is not
- *  already at its lightest; empty: nothing left to propose. */
-export function lighterSettings(s: Pick<Settings, "earthRasterScale" | "earthScenery" | "detailReach">): LighterSettings {
+ *  already at its lightest; empty: nothing left to propose.
+ *  The smaller city (lightScenery, content — Sam's D23, Q25, 16 Dec 2026: proposed to the player, never on by itself): proposed while
+ *  its setting is « auto » (an « off » is the player's no), on a small machine (tier ≤ 1) with the rest, elsewhere only once nothing
+ *  else is left to propose. */
+export function lighterSettings(
+  s: Pick<Settings, "earthRasterScale" | "earthScenery" | "detailReach" | "lightScenery">,
+  small = false,
+): LighterSettings {
   const o: LighterSettings = {};
   const down = RASTER_SCALES.find((v) => v < s.earthRasterScale - 1e-3);
   if (down !== undefined) o.earthRasterScale = down;
   if (s.earthScenery === "high") o.earthScenery = "balanced";
   if (s.detailReach === "veryFar") o.detailReach = "far";
   else if (s.detailReach === "far") o.detailReach = "normal";
+  if (s.lightScenery === "auto" && (small || !Object.keys(o).length)) o.lightScenery = "on";
   return o;
 }

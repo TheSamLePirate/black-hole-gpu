@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 16 déc. 02:45 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 16 déc. 02:43 UTC)
 
 **Décision de Sam (15 déc.) : plus de mode tracé à la surface de la Terre.** Le sol et le décor proches se rendent en raster
 seulement ; le chemin tracé n'y est plus validé ni mesuré. Son retrait (réglage `earthPipeline`, noyaux, compilations) reste à
@@ -41,7 +41,7 @@ sa proposition, Q20 (style du filaire) à Sam. D1 (le classificateur d'environne
 deux Macs), D3 (les profils : le budget des gouverneurs par machine) et D4 (la machine reconnue, son profil pris ; le rafraîchissement
 de l'écran mesuré juste — le mini vise 30 ms, avant 15) faits ; **fin de D tenue : le plancher dans les dix environnements, kerr-mini
 10/10 (2/10 avec le budget seul), M1 Max 10/10 joué chaud** ; RM13 (banc de nuit des profils, kit machine, vue « Profils ») fait
-(kerr-pc retiré du parc le 16 déc., D20) ; **RM12 fait (16 déc.) : films au profil réel sur les deux Macs, la cadence mesurée en mouvement à chaque plan, parité structurelle 6/6, parité d’image 4/6 (mer non jugeable à pose figée)** ; **réponses de Sam du 16 déc. (D16–D19)** : orbite tracée gardée (la bande 98–102 km et les éclairs et aurores du raster faits), rails pendant les attentes (**RM11 fait** : la tête ou la caméra libre tournent lentement pendant une attente longue, le regard rendu au retour ; le cockpit forcé de C3 enfin dessiné pendant le vol tenu ; e2e `wait-rail` 4/4), films PV5 en vitrine, le mini vise 30 images/s (plancher 24) — Q13, Q15 à Sam ; restent la marge de l'orage du mini, les votes de qualité (RM3/RM4).
+(kerr-pc retiré du parc le 16 déc., D20) ; **RM12 fait (16 déc.) : films au profil réel sur les deux Macs, la cadence mesurée en mouvement à chaque plan, parité structurelle 6/6, parité d’image 4/6 (mer non jugeable à pose figée)** ; **réponses de Sam du 16 déc. (D16–D24)** : bande-annonce sur le M1 Max indiqué (D21), profils SDR seuls (D22), `lightScenery` proposé au joueur et non plus d'office (D23, fait), RM3/RM4 à construire avec ~40 paires de votes (D24) ; orbite tracée gardée (la bande 98–102 km et les éclairs et aurores du raster faits), rails pendant les attentes (**RM11 fait** : la tête ou la caméra libre tournent lentement pendant une attente longue, le regard rendu au retour ; le cockpit forcé de C3 enfin dessiné pendant le vol tenu ; e2e `wait-rail` 4/4), films PV5 en vitrine, le mini vise 30 images/s (plancher 24) ; restent la marge de l'orage du mini (A/B de D16 sur kerr-mini), RM3 puis RM4 (D24).
 
 **Immeubles pendant une éclipse (15 déc.)** — En totalité, les murs de Burgos brillaient en orange : la lumière renvoyée par le sol
 prenait le plein Soleil. Corrigé dans le raster, le sol tracé et le décor tracé ; murs ÷ ciel 5,3 → 0,40, gardé par l'e2e
@@ -178,6 +178,19 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-16 02:43 UTC — Réponses de Sam D20–D24 ; `lightScenery` proposé au joueur (D23)
+
+- **Destination** : §8 (qualité tenue sur chaque machine sans retirer de contenu d'office) ; PLAN-REGLAGES-MACHINES D6, Q13, Q15, Q25, Q5.
+- **Décisions** : D20 kerr-pc retiré du parc ; D21 la bande-annonce publique sur le M1 Max, indiqué ; D22 profils SDR seuls ;
+  D23 `lightScenery` proposé au joueur, jamais d'office ; D24 RM3/RM4 à construire, séance d'environ 40 paires.
+- **Fait (D23)** : `renderer.ts` n'allume plus la ville réduite que sur « on » ; `quality-policy.ts lighterSettings(s, small)` la
+  propose (TARS, Accepter/Refuser, `offerLighter`) quand l'image passe sous son plancher — avec le reste sur une petite machine
+  (palier ≤ 1), ailleurs en dernier ; « off » est un refus. `knobs.ts` : plus aucun réglage de contenu automatique (test et
+  témoin positif) ; libellé « Proposé au besoin » et aide FR/EN.
+- **Preuve** : tests unitaires (`low-rate-offer`, `knobs`, i18n) ; vérifié statiquement. **Non mesuré, non joué** : le palier ≤ 1
+  ne concerne aucune des deux machines du parc (l'iPad est exclu, D5).
+- **Suite** : RM3 (sondes) puis RM4 (page de votes, ~40 paires) ; l'A/B de D16 sur kerr-mini après son banc de nuit.
 
 ### 2026-12-16 02:20 UTC — RM11 : les rails d'une longue attente (PLAN-REGLAGES-MACHINES, décision D17 de Sam)
 

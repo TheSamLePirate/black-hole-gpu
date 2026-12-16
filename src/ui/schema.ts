@@ -2143,11 +2143,11 @@ export const SCHEMA: ControlDef[] = [
     advanced: true,
     effect: "none",
     options: [
-      { value: "auto", label: "Auto (small machines)" },
+      { value: "auto", label: "Proposed when needed" },
       { value: "on", label: "On" },
       { value: "off", label: "Off" },
     ],
-    help: "The far buildings drawn within 8 km instead of 20, in a 32 MB reserve instead of 72; the far street lamps and cars within 4 km instead of 12. The near buildings, forests and streets are kept. Over a dense city this is content left out at a distance, for the memory of a small machine: on the iPad, Los Angeles's scenery took the page past 3 GB. Auto: on a modest device.",
+    help: "The far buildings drawn within 8 km instead of 20, in a 32 MB reserve instead of 72; the far street lamps and cars within 4 km instead of 12. The near buildings, forests and streets are kept. Over a dense city this is content left out at a distance, for the memory of a small machine: on the iPad, Los Angeles's scenery took the page past 3 GB. Proposed: never on by itself — offered to you with the lighter settings when the image runs under its floor (on a small machine with the rest, elsewhere last); « Off » refuses it.",
     keywords:
       "lightening small machine ipad tablet memory scenery far buildings lamps cars reach distance city allegement petite machine memoire decor batiments lointains",
   },
