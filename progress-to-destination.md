@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 16 déc. 02:43 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 16 déc. 04:20 UTC)
 
 **Décision de Sam (15 déc.) : plus de mode tracé à la surface de la Terre.** Le sol et le décor proches se rendent en raster
 seulement ; le chemin tracé n'y est plus validé ni mesuré. Son retrait (réglage `earthPipeline`, noyaux, compilations) reste à
@@ -41,7 +41,7 @@ sa proposition, Q20 (style du filaire) à Sam. D1 (le classificateur d'environne
 deux Macs), D3 (les profils : le budget des gouverneurs par machine) et D4 (la machine reconnue, son profil pris ; le rafraîchissement
 de l'écran mesuré juste — le mini vise 30 ms, avant 15) faits ; **fin de D tenue : le plancher dans les dix environnements, kerr-mini
 10/10 (2/10 avec le budget seul), M1 Max 10/10 joué chaud** ; RM13 (banc de nuit des profils, kit machine, vue « Profils ») fait
-(kerr-pc retiré du parc le 16 déc., D20) ; **RM12 fait (16 déc.) : films au profil réel sur les deux Macs, la cadence mesurée en mouvement à chaque plan, parité structurelle 6/6, parité d’image 4/6 (mer non jugeable à pose figée)** ; **réponses de Sam du 16 déc. (D16–D24)** : bande-annonce sur le M1 Max indiqué (D21), profils SDR seuls (D22), `lightScenery` proposé au joueur et non plus d'office (D23, fait), RM3/RM4 à construire avec ~40 paires de votes (D24) ; orbite tracée gardée (la bande 98–102 km et les éclairs et aurores du raster faits), rails pendant les attentes (**RM11 fait** : la tête ou la caméra libre tournent lentement pendant une attente longue, le regard rendu au retour ; le cockpit forcé de C3 enfin dessiné pendant le vol tenu ; e2e `wait-rail` 4/4), films PV5 en vitrine, le mini vise 30 images/s (plancher 24) ; restent la marge de l'orage du mini (A/B de D16 sur kerr-mini), RM3 puis RM4 (D24).
+(kerr-pc retiré du parc le 16 déc., D20) ; **RM12 fait (16 déc.) : films au profil réel sur les deux Macs, la cadence mesurée en mouvement à chaque plan, parité structurelle 6/6, parité d’image 4/6 (mer non jugeable à pose figée)** ; **réponses de Sam du 16 déc. (D16–D24)** : bande-annonce sur le M1 Max indiqué (D21), profils SDR seuls (D22), `lightScenery` proposé au joueur et non plus d'office (D23, fait), RM3/RM4 à construire avec ~40 paires de votes (D24) ; orbite tracée gardée (la bande 98–102 km et les éclairs et aurores du raster faits), rails pendant les attentes (**RM11 fait** : la tête ou la caméra libre tournent lentement pendant une attente longue, le regard rendu au retour ; le cockpit forcé de C3 enfin dessiné pendant le vol tenu ; e2e `wait-rail` 4/4), films PV5 en vitrine, le mini vise 30 images/s (plancher 24) ; **RM3 fait** (FLIP égal à celui de NVIDIA, sondes sur les deux Macs : la nuit sur Paris au profil du M1 Max la plus loin de sa référence, FLIP 0,137) ; **RM4 prêt** (39 paires, vue « Votes » à l'aveugle), en attente des votes de Sam ; l'orage de D16 coûte ≈ 2 ms sur le mini, plancher et visée tenus.
 
 **Immeubles pendant une éclipse (15 déc.)** — En totalité, les murs de Burgos brillaient en orange : la lumière renvoyée par le sol
 prenait le plein Soleil. Corrigé dans le raster, le sol tracé et le décor tracé ; murs ÷ ciel 5,3 → 0,40, gardé par l'e2e
@@ -178,6 +178,26 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-16 04:20 UTC — RM3 les sondes de qualité, RM4 les votes à l'aveugle (D24) ; le coût de D16 mesuré ; kerr-pc retiré de l'outillage
+
+- **Destination** : §8 (qualité effective suivie, pas seulement la cadence) ; PLAN-REGLAGES-MACHINES RM3, RM4, B6, D20, D24.
+- **Fait** :
+  - RM3 : `tests/e2e/lib/image-quality.ts` — FLIP en TypeScript **égal à `flip-evaluator` 1.7 de NVIDIA à 4 décimales**
+    (10 paires), SSIM, netteté, scintillement recalé ; e2e `probes/quality-probes` (orbite, mer, nuit ; référence de la même
+    pose ; complétude lue dans le moteur ; témoins A/A et défauts injectés).
+  - RM4 : e2e `probes/quality-pairs` (39 paires de précision seule, 6 contrôles), vue « Votes » du tableau de bord à
+    l'aveugle (`scripts/dashboard/votes.ts`), `scripts/quality-thresholds.ts` (seuils et désaccords).
+  - D16 : A/B entrelacé sur kerr-mini — l'orage ≈ +2,1 ms GPU (31,3–31,9 images/s, plancher et visée tenus), la mer rien.
+  - D20 : kerr-pc et le code Windows retirés de l'outillage (`c4e242b94`, par un agent ; kerr-mini inchangé, `status`/`doctor`).
+- **Preuve** : mesuré sur les deux Macs (fiches `progress/reglages-machines/qualite/`) ; tests unitaires (image-quality 8,
+  quality-thresholds 4, dashboard-votes 2) ; la page de votes vue dans Chrome (39 paires, images et clips chargés, 0 erreur).
+- **Constat** : la nuit sur Paris au profil du M1 Max est l'image la plus loin de sa référence (FLIP 0,137, PSNR 16,8 —
+  réverbères en pavés). À trancher par les votes de Sam, puis l'optimiseur (RM5).
+- **Limites** : l'orbite du mini mesurée avant le correctif de pose (chiffre fixe douteux) ; la nuit des paires prise avant
+  ses données posées ; les seuils attendent les votes.
+- **Suite** : les votes de Sam (http://localhost:4700/#votes), `bun scripts/quality-thresholds.ts`, puis les profils revus
+  sur la qualité (RM5) ; l'orbite du mini à refaire.
 
 ### 2026-12-16 02:43 UTC — Réponses de Sam D20–D24 ; `lightScenery` proposé au joueur (D23)
 

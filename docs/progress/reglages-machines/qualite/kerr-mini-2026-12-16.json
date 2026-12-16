@@ -1,0 +1,164 @@
+{
+ "machine": "kerr-mini",
+ "commit": "c4e242b94+",
+ "at": "2026-12-16T03:29:44.706Z",
+ "envs": [
+  {
+   "id": "orbit",
+   "missing": [],
+   "env": "E-ORB",
+   "profile": {
+    "realtimeBudget": 33
+   },
+   "completeness": {
+    "complete": true,
+    "missing": [],
+    "tiles": 0,
+    "scenery": 0
+   },
+   "converged": true,
+   "ref": {
+    "samples": 32,
+    "seconds": 15
+   },
+   "still": {
+    "flip": 0.1977,
+    "ssim": 0.6923,
+    "psnr": 20.77,
+    "sharp": 0.349
+   },
+   "moving": {
+    "flip": 0.108,
+    "ssim": 0.7779,
+    "psnr": 25.24,
+    "sharp": 1.144
+   },
+   "flickerStill": {
+    "mean": 0.00874,
+    "p99": 0.0302
+   },
+   "flickerPan": {
+    "mean": 0.02204,
+    "p99": 0.1713,
+    "stepPx": 6
+   },
+   "witnesses": {
+    "aa": 0.0342,
+    "blur": 0.0575,
+    "noise": 0.0423,
+    "late": 0.1133,
+    "seen": true,
+    "blurSeen": true
+   },
+   "gpuErrors": 0
+  },
+  {
+   "id": "sea",
+   "missing": [],
+   "env": "E-MER",
+   "profile": {
+    "realtimeBudget": 33,
+    "earthRasterShading": "quarter",
+    "earthRasterScale": 0.6,
+    "pixelRatio": 0.6
+   },
+   "completeness": {
+    "complete": false,
+    "missing": [
+     "the scenery refreshing",
+     "the scenery's quick first scene"
+    ],
+    "tiles": 0,
+    "scenery": 2
+   },
+   "converged": true,
+   "ref": {
+    "samples": -1,
+    "seconds": 9
+   },
+   "still": {
+    "flip": 0.0417,
+    "ssim": 0.8625,
+    "psnr": 35.62,
+    "sharp": 0.049
+   },
+   "moving": {
+    "flip": 0.04,
+    "ssim": 0.8648,
+    "psnr": 35.6,
+    "sharp": 0.037
+   },
+   "flickerStill": {
+    "mean": 0.00602,
+    "p99": 0.0244
+   },
+   "flickerPan": {
+    "mean": 0.00543,
+    "p99": 0.036,
+    "stepPx": 9
+   },
+   "witnesses": {
+    "aa": 0.0233,
+    "blur": 0.0187,
+    "noise": 0.0504,
+    "late": 0.035,
+    "seen": true,
+    "blurSeen": false
+   },
+   "gpuErrors": 0
+  },
+  {
+   "id": "night",
+   "missing": [],
+   "env": "E-NUIT",
+   "profile": {
+    "realtimeBudget": 33,
+    "pixelRatio": 0.6,
+    "earthRasterScale": 0.6
+   },
+   "completeness": {
+    "complete": false,
+    "missing": [
+     "12 tiles pending"
+    ],
+    "tiles": 12,
+    "scenery": 0
+   },
+   "converged": true,
+   "ref": {
+    "samples": -1,
+    "seconds": 9
+   },
+   "still": {
+    "flip": 0.1314,
+    "ssim": 0.7472,
+    "psnr": 17.29,
+    "sharp": 0.029
+   },
+   "moving": {
+    "flip": 0.1335,
+    "ssim": 0.7488,
+    "psnr": 17.18,
+    "sharp": 0.024
+   },
+   "flickerStill": {
+    "mean": 0.0038,
+    "p99": 0.0263
+   },
+   "flickerPan": {
+    "mean": 0.02303,
+    "p99": 0.3624,
+    "stepPx": 9
+   },
+   "witnesses": {
+    "aa": 0.019,
+    "blur": 0.0632,
+    "noise": 0.0355,
+    "late": 0.0871,
+    "seen": true,
+    "blurSeen": true
+   },
+   "gpuErrors": 0
+  }
+ ]
+}

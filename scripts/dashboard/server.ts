@@ -15,6 +15,7 @@ import { doctor, flightCtl, heat, lab, peek, pollHere, pollMini } from "./lab";
 import { promoOffer, promoOutputs } from "./promo";
 import { getProofsSnapshot } from "./proofs";
 import { profilesSnapshot } from "./profiles";
+import { castVote, voteFile, votesSnapshot } from "./votes";
 import { auditAllE2e } from "../e2e-taxonomy";
 import { behaviourSnapshot } from "./behaviour";
 import { campaigns, e2eReports, report, reportRootOf, safeDir, scenarios, series } from "./reports";
@@ -308,6 +309,20 @@ const server = Bun.serve<{ frames: boolean }>({
     },
     "/api/bh": () => json(bhEntries()),
     "/api/profiles": () => guard(() => json(profilesSnapshot())),
+    // (RM4: the blind vote session — the page sees the sides' files only; a vote resolved and kept here)
+    "/api/votes": (req: Req) => guard(() => json(votesSnapshot(new URL(req.url).searchParams.get("session")))),
+    "/api/votes/file/:session/:i/:side/:kind": (req: Request & { params: Record<string, string> }) => {
+      const P = req.params;
+      const f = voteFile(decodeURIComponent(P.session ?? ""), Number(P.i), P.side ?? "", P.kind ?? "");
+      return f
+        ? new Response(Bun.file(f), {
+            headers: { "content-type": P.kind === "clip" ? "video/mp4" : "image/png", "cache-control": "no-cache" },
+          })
+        : new Response("not found", { status: 404 });
+    },
+    "/api/votes/cast": {
+      POST: (req: Req) => guard(async () => json(castVote(await body<Parameters<typeof castVote>[0]>(req)))),
+    },
     "/api/docs/:name": (req: Req) => {
       const d = doc(req.params.name);
       return d === null

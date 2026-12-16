@@ -6,6 +6,7 @@ import type { FileResult, LogEvent, LogSummary, TestResult } from "../parse-log"
 import type { E2eLive } from "../../../tests/e2e/lib/live";
 import type { ThermalBrief, ThermalSeries } from "../../lib/thermal";
 import type { ProfilesSnapshot } from "../profiles";
+import type { Choice, VotesSnapshot } from "../votes";
 import { chartEl, clearZooms, fmt, setZoomListener, type Timeline, timelineEl } from "./charts";
 import { gauge, levelBands, lineChart, PRESSURE_COLOR, PRESSURE_NAMES, pill, wireSparks } from "./spark";
 import { liveReplayHolder, mountReplays, replayHolder } from "./replay";
@@ -117,6 +118,9 @@ const S = {
   shots: null as Shot[] | null,
   bh: null as BhEntry[] | null,
   profiles: null as ProfilesSnapshot | null,
+  /** RM4's vote session: the pairs as the page may see them (no side, no figure), the pair shown and since when */
+  votes: null as VotesSnapshot | null,
+  vote: { at: 0, back: 0 },
   meta: { host: "", commit: "", dirty: false, cwd: "" },
   connected: false,
   // the run picker's choices (kept across views)
@@ -360,6 +364,7 @@ const load = {
   shots: () => loadShots(),
   bh: async () => (S.bh = await api<BhEntry[]>("/api/bh")),
   profiles: async () => (S.profiles = await api<ProfilesSnapshot>("/api/profiles")),
+  votes: async () => (S.votes = await api<VotesSnapshot>("/api/votes")),
 };
 
 // ------------------------------------------------------------------------------------------- socket
@@ -527,6 +532,7 @@ const VIEWS: [string, string, string][] = [
   ["flight", "✈", "Flight lab"],
   ["proofs", "✓", "Proofs & Graphs"],
   ["profiles", "◐", "Profils"],
+  ["votes", "◑", "Votes"],
   ["page", "◈", "Live page · __bh"],
   ["api", "ƒ", "__bh API"],
   ["doc", "¶", "Docs"],
@@ -2522,7 +2528,7 @@ function profilesPage() {
         h(
           "div",
           { class: "sub" },
-          "Each machine's profile in each environment (src/quality/profiles-data.ts), its last play against the floor (profile-floor), and the nightly bench's nights (PLAN-REGLAGES-MACHINES D, RM13). Quality votes (RM3/RM4): none yet.",
+          "Each machine's profile in each environment (src/quality/profiles-data.ts), its last play against the floor (profile-floor), and the nightly bench's nights (PLAN-REGLAGES-MACHINES D, RM13). Quality: the probes (RM3, docs/progress/reglages-machines/qualite/) and Sam's blind votes in the « Votes » view (RM4).",
         ),
       ),
     ),
@@ -2551,6 +2557,107 @@ function profilesPage() {
         : h("div", { class: "empty" }, "No night yet — bun scripts/nightly-bench.ts fetch"),
     ),
   );
+}
+
+/** PLAN-REGLAGES-MACHINES RM4 — the « Votes » view (Sam's D2, D24): a blind session, pair by pair — two sides A and B, each a 1:1 crop
+ *  of the still and its 2-second clip; « A better », « the same », « B better » (keys A, S, B). Which side is the base, which variant,
+ *  and their measures stay on the server (scripts/dashboard/votes.ts) until the vote; docs/quality/votes.jsonl keeps them. */
+function votesPage() {
+  if (!S.votes) {
+    load.votes().then(schedule);
+    return h("div", { class: "page" }, h("div", { class: "empty" }, h("span", { class: "spinner" }), " Loading the session…"));
+  }
+  const V = S.votes;
+  const head = (sub: string) => h("div", { class: "page-head" }, h("div", {}, h("h1", {}, "Votes"), h("div", { class: "sub" }, sub)));
+  if (!V.current)
+    return h(
+      "div",
+      { class: "page" },
+      head("RM4's blind votes. No session yet — make one: E2E=1 bun test tests/e2e/probes/quality-pairs.e2e.test.ts"),
+    );
+  const C = V.current;
+  const done = C.pairs.filter((p) => p.voted).length;
+  // (the pair shown: the first not voted, or one gone back to)
+  const open = C.pairs.findIndex((p) => !p.voted);
+  const i = S.vote.back > 0 ? Math.max(0, (open < 0 ? C.pairs.length : open) - S.vote.back) : open;
+  const sub = `Session ${C.session} (${C.machine}) — ${done}/${C.pairs.length} voted. Each pair: the same view, two settings of its precision; which looks better, A or B — or the same? Keys A · S · B.`;
+  if (i < 0 || i >= C.pairs.length)
+    return h(
+      "div",
+      { class: "page" },
+      head(sub),
+      h(
+        "div",
+        { class: "card" },
+        h("h3", {}, "Session done — thank you"),
+        h("p", {}, `${done} votes in docs/quality/votes.jsonl. The thresholds: bun scripts/quality-thresholds.ts`),
+        h("button", { class: "btn", onclick: () => ((S.vote.back = 1), schedule()) }, "← the last pair again"),
+      ),
+    );
+  const p = C.pairs[i]!;
+  if (!S.vote.at) S.vote.at = performance.now();
+  const side = (name: "A" | "B", s: { still: string; clip: string }) =>
+    h(
+      "div",
+      { class: "card vote-side" },
+      h("h3", {}, name),
+      h("img", { src: s.still, width: C.crop[0], height: C.crop[1], style: { imageRendering: "pixelated" } }),
+      h("video", {
+        src: s.clip,
+        autoplay: true,
+        loop: true,
+        muted: true,
+        playsInline: true,
+        width: C.crop[0],
+        height: C.crop[1],
+        style: { marginTop: "6px" },
+      }),
+    );
+  return h(
+    "div",
+    { class: "page" },
+    head(sub),
+    h(
+      "div",
+      { class: "card" },
+      h("h3", {}, `Pair ${i + 1} / ${C.pairs.length} — ${p.env}${p.voted ? ` (voted ${p.voted})` : ""}`),
+      // (the choice above the images — seen without scrolling —; the sides at the crop's own size: 1:1, scrolled across if the
+      // window is narrow)
+      h(
+        "div",
+        { style: { display: "flex", gap: "8px", margin: "6px 0 10px", justifyContent: "center" } },
+        h("button", { class: "btn", onclick: () => castVote("A") }, "A better (A)"),
+        h("button", { class: "btn", onclick: () => castVote("same") }, "The same (S)"),
+        h("button", { class: "btn", onclick: () => castVote("B") }, "B better (B)"),
+        h("button", { class: "btn sm", onclick: () => ((S.vote.back += 1), (S.vote.at = 0), schedule()) }, "← back"),
+      ),
+      h(
+        "div",
+        { style: { display: "grid", gridTemplateColumns: `repeat(2, ${C.crop[0] + 34}px)`, gap: "12px", overflowX: "auto" } },
+        side("A", p.a),
+        side("B", p.b),
+      ),
+    ),
+  );
+}
+
+/** a vote on the pair shown: sent, the session read again, the next pair shown */
+async function castVote(choice: Choice) {
+  const C = S.votes?.current;
+  if (!C) return;
+  const open = C.pairs.findIndex((p) => !p.voted);
+  const i = S.vote.back > 0 ? Math.max(0, (open < 0 ? C.pairs.length : open) - S.vote.back) : open;
+  const p = C.pairs[i];
+  if (!p) return;
+  const seconds = S.vote.at ? (performance.now() - S.vote.at) / 1000 : undefined;
+  try {
+    await api("/api/votes/cast", { session: C.session, pair: p.id, choice, seconds });
+    S.vote = { at: 0, back: Math.max(0, S.vote.back - 1) };
+    await load.votes();
+    schedule();
+  } catch (e) {
+    toast(`Vote not kept: ${(e as Error).message}`, "bad");
+  }
 }
 
 function apiPage() {
@@ -5626,6 +5733,7 @@ const PAGES: Record<string, () => HTMLElement> = {
   flight: flightPage,
   proofs: proofsPage,
   profiles: profilesPage,
+  votes: votesPage,
   campaign: campaignPage,
   report: reportPage,
   page: probePage,
@@ -5647,6 +5755,15 @@ document.addEventListener("keydown", (e) => {
     return;
   }
   if (typing) return;
+  // (RM4: the vote keys on the « Votes » view)
+  if (view() === "votes" && !e.metaKey && !e.ctrlKey) {
+    const k = e.key.toLowerCase();
+    if (k === "a" || k === "b" || k === "s") {
+      e.preventDefault();
+      void castVote(k === "a" ? "A" : k === "b" ? "B" : "same");
+      return;
+    }
+  }
   if (e.key === "/") {
     const f = $("#filter") ?? $("#aq") ?? $("#hq") ?? $("#sq");
     if (f) {
