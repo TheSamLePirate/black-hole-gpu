@@ -5168,6 +5168,7 @@ export class Renderer {
       this.keyCensus.note(this.featureKey >>> 0, ki, now);
       // (B3: the keys asked ahead — ready now? the camera's? —, their fate kept)
       this.anticipation.frame(now, this.featureKey, (k) => !!this.variants.get(k)?.rt);
+      this.pumpCalibration();
     }
     if (!o.probe) {
       // (held back, the settled frame waits; let through, the image changes: drawn anew once this frame is out)
@@ -7428,6 +7429,9 @@ export class Renderer {
       }
       if (!slot.rt) {
         slot.rt = await compile("main", () => (slot.rtGivenUp = true));
+        // (B4: the calibration carried on by its compiles, not by frames — a title held still draws none, and the next key waited
+        // for an image that never came; 16 Dec 2026, the first-launch probe)
+        if (this.calibrationTodo.length) this.calibrationTick();
         if (!slot.rt) return;
       }
       // (the raster's primary visibility: its kernels right after the image's — the trace leaves the patch's pixels to them)
@@ -7904,9 +7908,27 @@ export class Renderer {
     for (const key of keys) {
       if (this.variants.get(key)?.rt) continue;
       if (this.anticipation.ask("calibration", key, performance.now())) n++;
-      this.traceVariant("rt", key);
+      if (!this.calibrationTodo.includes(key)) this.calibrationTodo.push(key);
     }
+    this.pumpCalibration();
     return n;
+  }
+  /** B4 — the calibration's keys still to start, in order. One compiled at a time (16 Dec 2026, the first-launch probe): asked all at
+   *  once, eight keys' variants passed the four the renderer keeps (variantCacheMax) — those evicted while compiling were abandoned
+   *  (`wanted`), never ready, and the calibration stood at 2–3 of 8 for good */
+  private calibrationTodo: number[] = [];
+  /** the next calibration key started once the one before is in (or given up, dropped by a stop): called each live frame */
+  private pumpCalibration() {
+    while (this.calibrationTodo.length) {
+      const key = this.calibrationTodo[0]!;
+      const v = this.variants.get(key);
+      if (!this.anticipation.has(key) || v?.rt || v?.failed || v?.rtGivenUp) {
+        this.calibrationTodo.shift();
+        continue;
+      }
+      if (!v?.busy) this.traceVariant("rt", key);
+      return;
+    }
   }
   /** B4 — the first launch's keys (no key kept): B1's reachable keys' most likely on this device (its raster's hint or not), one per
    *  kernel, those not compiled yet — the title's own is, the first image's —, at most the calibration's budget */
@@ -7917,7 +7939,14 @@ export class Renderer {
   /** B4 — the calibration under way: its keys, those ready, those left, the time announced [s] (the session's compiles' mean) */
   calibration() {
     const secs = this.compileLog.filter((c) => c.ok && c.pipeline === "main").map((c) => c.seconds);
-    return calibrationCounts(this.anticipation.report().entries, secs);
+    const counts = calibrationCounts(this.anticipation.report().entries, secs);
+    // (16 Dec 2026, the first-launch probe: 29 s announced, 217 s taken on the M1 Max cold — the session's mean was the title's one
+    // compile. Each key left by its own size and the session's cold pace, as the scene's stage announces its own)
+    if (counts.left && this.calibrationTodo.length) {
+      const etas = this.calibrationTodo.map((k) => this.keyCompileEta(k));
+      if (etas.every((x) => x !== null)) counts.estimateS = Math.round(etas.reduce((a, b) => a + (b ?? 0), 0));
+    }
+    return counts;
   }
   /** B4 — the calibration's keys not ready yet dropped (their queued compiles no longer wanted; the one running finishes; those
    *  compiled stay); their count —
@@ -12836,9 +12865,13 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
    * long it has run instead) — docs/PLAN-LEAN-TRACER-KERNELS.md P2.
    */
   sceneCompileEta(): number | null {
+    return this.keyCompileEta(this.featureKey, true);
+  }
+  /** a key's seconds left before its realtime kernel is in, by the session's pace (sceneCompileEta's): null with no pace yet;
+   *  `covered`: a covering kernel counts as in (the scene's image is), not for a key compiled ahead (B4's calibration) */
+  private keyCompileEta(key: number, covered = false): number | null {
     if (this.pace.kb <= 0 || !this.sourceSpecialise) return null;
-    const key = this.featureKey;
-    if (this.variants.get(key)?.rt || this.coveringVariant(key, "rt")) return 0;
+    if (this.variants.get(key)?.rt || (covered && this.coveringVariant(key, "rt"))) return 0;
     let kb = this.mainKB.get(key);
     if (kb === undefined) {
       this.specialiser ??= new WgslSpecialiser(this.traceSource);
@@ -12866,6 +12899,11 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       beforeFirstImage: !this.firstFrameDoneAt,
     });
     if (this.compileLog.length > 400) this.compileLog.shift();
+  }
+  /** B4 — the calibration's keys ready now marked (as each live frame marks them), the next one started */
+  private calibrationTick() {
+    this.anticipation.frame(performance.now(), this.featureKey, (k) => !!this.variants.get(k)?.rt);
+    this.pumpCalibration();
   }
   /** The tracer's compiles so far (docs/PLAN-LEAN-TRACER-KERNELS.md P0): each pipeline (its entry, "(quality)" for the
    *  refining one, "general …" for the every-feature ones), its features key, when it started [performance.now ms], how
