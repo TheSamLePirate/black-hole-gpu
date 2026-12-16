@@ -917,8 +917,10 @@ export function installBh(c: BhContext) {
           on: renderer.stage0On,
           // (C4: fading out over the scene's own image come back)
           fading: renderer.stage0Fading,
-          // (D27: its look — 0 grid, 1 mesh, 2 scan, 3 holo —; the mesh's lines drawn by the last stage 0; their pipeline)
+          // (D27 → D32: its look — 1 the mesh, the default; 0 the graticule alone —; the mesh's lines drawn by the last stage 0; their
+          // pipeline; the Earth's outlines loaded)
           style: renderer.stage0Style,
+          outlines: !!renderer.stage0?.outlinesReady,
           wireNow: renderer.stage0WireNow,
           wire: renderer.stage0Wire(),
         }),
@@ -927,7 +929,7 @@ export function installBh(c: BhContext) {
         },
         /** D27 (Q20) — stage 0's look, Sam's mock-ups: 0 the graticule (the default), 1 the mesh in lines, 2 the scanner, 3 the hologram */
         setStage0Style: (style: number) => {
-          renderer.setStage0Style(Math.max(0, Math.min(3, Math.round(style))) as Stage0Style);
+          renderer.setStage0Style((Math.round(style) === 0 ? 0 : 1) as Stage0Style);
         },
         /** B3 — the kernels asked ahead (load/anticipation.ts): asked, in time, late, wasted, by source, the head start; `reset` too */
         anticipation: () => renderer.anticipation.report(),

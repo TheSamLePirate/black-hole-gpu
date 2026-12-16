@@ -486,78 +486,87 @@ fn thermalRunway(g: vec3f, px: f32) -> vec2f {
   return GroundOut(vec4f(d, 0.0, d, rasterCode(ring.w, v.n)), 0u);
 }
 // D27 (PLAN-REGLAGES-MACHINES, Q20) — the mesh in lines, stage 0's style 1: the patch's and the rings' own triangles drawn again as
-// their edges (a line list pulled from their index and vertex buffers — WebGPU has no polygon mode), each vertex placed as
-// terrainVs places it (its heights, the geoid, the air's lift), against the visibility's kept depth (read-only, the lines pulled 0.2 %
-// toward the eye: the faces drawn by the visibility hide the lines behind them). r 1 where a line is, g the mesh (0 the patch, k the
-// k-th ring) over 16 — shaders/stage0.wgsl reads it.
+// their edges (a line list pulled from their index buffers — WebGPU has no polygon mode), against the visibility's kept depth
+// (read-only, the lines pulled toward the eye: the faces drawn by the visibility hide the lines behind them). r 1 where a line is, g the
+// mesh (0 the patch, k the k-th ring) over 16 — shaders/stage0.wgsl reads it.
+// D32 (Sam's choice, made lean): each vertex placed once — wirePrep, a compute pass a mesh, as terrainVs places it (its heights, the
+// geoid, the air's lift), its clip position kept in wirePoints at the mesh's base —; then each edge once (the way its indices grow),
+// its two ends read from there: off the image, thinned out, or under the threshold, an empty line before any rasterising. Measured
+// before (D27's: every edge's end placed again, each edge twice): 4.3–6.0 ms on the M1 Max, the vertices' count the cost.
 @group(2) @binding(0) var<storage, read> wireIndex: array<u32>;
 @group(2) @binding(1) var<storage, read> wireVertex: array<f32>;
+@group(2) @binding(2) var<storage, read_write> wirePrepOut: array<vec4f>;
+@group(2) @binding(3) var<storage, read> wirePoints: array<vec4f>;
+// (the mesh's first point in wirePoints, its vertices' count)
+struct WireMesh { base: u32, count: u32, pad0: u32, pad1: u32 };
+@group(2) @binding(4) var<uniform> wireMesh: WireMesh;
 struct WireV { @builtin(position) clip: vec4f, @location(0) @interpolate(flat) mesh: f32, @location(1) @interpolate(flat) px: f32 };
-fn wireCorner(t: u32, c: u32) -> vec3f {
-  let i = wireIndex[t * 3u + c];
+fn wireNode(i: u32) -> vec3f {
   return vec3f(wireVertex[3u * i], wireVertex[3u * i + 1u], wireVertex[3u * i + 2u]);
 }
-// (a grid offset from the vertex drawn (camera axes [m]), on the ground's tangent plane there — the slope left out — and its place on the
-// image [px]; z < 0: behind the eye)
-fn wireOffset(p: vec3f, up: vec3f, dij: vec2f) -> vec3f {
-  let east = normalize(vec3f(-up.y, up.x, 0.0) + vec3f(1e-9, 0.0, 0.0));
-  let north = cross(up, east);
-  let off = dij * u.figure.x / u.figure.w;
-  let w = off.x * length(up.xy) * east + off.y * north;
-  let q = p + vec3f(dot(w, u.right.xyz), dot(w, u.up.xyz), dot(w, u.forward.xyz));
-  if (q.z < 1.0) { return vec3f(0.0, 0.0, -1.0); }
-  return vec3f(q.xy / (q.z * vec2f(u.right.w, u.up.w)) * 0.5 * u.image.xy, 1.0);
+@compute @workgroup_size(64) fn wirePrep(@builtin(global_invocation_id) g: vec3u) {
+  if (g.x >= wireMesh.count) { return; }
+  let v = terrainVertex(wireNode(g.x));
+  // (pulled toward the eye by a pixel's depth across the face — more at grazing incidence, where one pixel of the ground spans much
+  // depth: the line on its own face kept, the faces nearer — a ridge — still hiding it)
+  let nE = select(v.n, TP_UP, dot(v.n, v.n) < 0.25);
+  let nC = vec3f(dot(nE, u.right.xyz), dot(nE, u.up.xyz), dot(nE, u.forward.xyz));
+  let inc = max(abs(dot(normalize(nC), normalize(v.p))), 0.03);
+  let pull = 1.002 + 4.0 * u.up.w / (u.image.y * inc);
+  wirePrepOut[wireMesh.base + g.x] = vec4f(v.clip.xy, v.clip.z * pull, v.clip.w);
 }
+// (a clip position on the image [px from its centre])
+fn wirePx(c: vec4f) -> vec2f { return c.xy / c.w * 0.5 * u.image.xy; }
 @vertex fn wireVs(@builtin(vertex_index) k: u32, @builtin(instance_index) mesh: u32) -> WireV {
-  // (six vertices a triangle: its edges 0–1, 1–2, 2–0; this vertex one end, b the other, c the third corner)
+  // (six vertices a triangle: its edges 0–1, 1–2, 2–0, in its winding; a the edge's first corner, b its second, c the third; this
+  // vertex a (k even) or b. What an edge drops, both its ends drop alike — decided from the edge, not the vertex: an empty line, out of
+  // the clip volume)
+  let t = k / 6u;
   let e = (k % 6u) / 2u;
-  let ca = (e + (k & 1u)) % 3u;
-  let cb = (e + 1u - (k & 1u)) % 3u;
-  let a = wireCorner(k / 6u, ca);
-  let b = wireCorner(k / 6u, cb);
-  let c = wireCorner(k / 6u, 3u - ca - cb);
-  let v = terrainVertex(a);
-  // (the mesh's density on the image: a node's steps along its grid's two axes [px] — put on the ground's tangent plane there, the
-  // slope left out: one projection, not three. Where two neighbouring rows (columns) of the grid stand under 8 px apart, only one row
-  // in n is drawn — n a power of two, the edges along it whole: the mesh's own lines, thinned —; a diagonal, or a runway's cut,
-  // only where its triangle stands 6 px high: from 600 m the far ground, foreshortened, is a felt of lines otherwise)
-  let up = TP_UP;
-  let pa = wireOffset(v.p, up, vec2f(0.0));
-  let pi = wireOffset(v.p, up, vec2f(1.0, 0.0));
-  let pj = wireOffset(v.p, up, vec2f(0.0, 1.0));
+  let i0 = wireIndex[t * 3u + e];
+  let i1 = wireIndex[t * 3u + (e + 1u) % 3u];
+  var o: WireV;
+  o.clip = vec4f(0.0, 0.0, -1.0, 1.0);
+  o.mesh = f32(mesh);
+  o.px = 0.0;
+  // (each edge once — the mesh's triangles wound alike, an edge between two of them runs both ways: the way its indices grow kept.
+  // Lost, the edges along the grid's last row and first column — under the next ring's overlap, which draws them — and those round a
+  // ring's hole — under the finer level's ground)
+  if (i0 >= i1) { return o; }
+  let A = wirePoints[wireMesh.base + i0];
+  let B = wirePoints[wireMesh.base + i1];
+  // (both ends off the same side of the image, in front of the eye: not seen)
+  if (A.w > 0.0 && B.w > 0.0 &&
+      ((A.x < -A.w && B.x < -B.w) || (A.x > A.w && B.x > B.w) || (A.y < -A.w && B.y < -B.w) || (A.y > A.w && B.y > B.w))) {
+    return o;
+  }
+  // (the mesh's density on the image, from its triangle there: where two neighbouring rows (columns) of the grid stand under 8 px apart
+  // — c's distance from the edge —, only one row in n is drawn, n a power of two, the edges along it whole: the mesh's own lines,
+  // thinned —; a diagonal, or a runway's cut, only where its triangle stands 6 px high: from 600 m the far ground, foreshortened, is a
+  // felt of lines otherwise)
+  let C = wirePoints[wireMesh.base + wireIndex[t * 3u + (e + 2u) % 3u]];
   var px = 1e4;
-  if (min(pa.z, min(pi.z, pj.z)) > 0.0) {
-    let si = pi.xy - pa.xy;
-    let sj = pj.xy - pa.xy;
-    let cr = abs(si.x * sj.y - si.y * sj.x);
-    let d = b.xy - a.xy;
+  if (min(A.w, min(B.w, C.w)) > 1.0) {
+    let sa = wirePx(A);
+    let ab = wirePx(B) - sa;
+    let ac = wirePx(C) - sa;
+    let cr = abs(ab.x * ac.y - ab.y * ac.x);
+    let a = wireNode(i0).xy;
+    let d = wireNode(i1).xy - a;
     if (abs(d.y) < 1e-3 || abs(d.x) < 1e-3) {
       // (along i: the rows' gap, its row a.y; along j: the columns', its column a.x)
       let along = abs(d.y) < 1e-3;
-      let gap = cr / max(length(select(sj, si, along)), 1e-6);
+      let gap = cr / max(length(ab), 1e-6);
       let n = exp2(clamp(ceil(log2(8.0 / max(gap, 1e-4))), 0.0, 10.0));
       let r = select(a.x, a.y, along) / n;
       px = select(0.0, 1e4, abs(r - round(r)) < 1e-3);
     } else {
-      let pb = wireOffset(v.p, up, b.xy - a.xy);
-      let pc = wireOffset(v.p, up, c.xy - a.xy);
-      if (min(pb.z, pc.z) > 0.0) {
-        let ab = pb.xy - pa.xy;
-        let ac = pc.xy - pa.xy;
-        let longest = max(max(length(ab), length(ac)), length(pc.xy - pb.xy));
-        px = abs(ab.x * ac.y - ab.y * ac.x) / max(longest, 1e-6);
-      }
+      px = cr / max(max(length(ab), max(length(ac), length(ac - ab))), 1e-6);
     }
   }
-  // (pulled toward the eye by a pixel's depth across the face — more at grazing incidence, where one pixel of the ground spans much
-  // depth: the line on its own face kept, the faces nearer — a ridge — still hiding it)
-  let nE = select(v.n, up, dot(v.n, v.n) < 0.25);
-  let nC = vec3f(dot(nE, u.right.xyz), dot(nE, u.up.xyz), dot(nE, u.forward.xyz));
-  let inc = max(abs(dot(normalize(nC), normalize(v.p))), 0.03);
-  let pull = 1.002 + 4.0 * u.up.w / (u.image.y * inc);
-  var o: WireV;
-  o.clip = vec4f(v.clip.xy, v.clip.z * pull, v.clip.w);
-  o.mesh = f32(mesh);
+  // (thinned out, or under the fragment's threshold: empty — smoothstep(2, 6) below)
+  if (px <= 2.0) { return o; }
+  o.clip = select(A, B, (k & 1u) == 1u);
   o.px = px;
   return o;
 }
@@ -676,6 +685,8 @@ interface RingState {
   cutKey: string;
   vertexLevel: number;
   indexCount: number;
+  /** D32: its vertices written (the wire's placing pass) */
+  vertexCount: number;
   vertex: GPUBuffer;
   index: GPUBuffer;
   uniform: GPUBuffer;
@@ -714,6 +725,8 @@ export class TerrainRaster {
   private vertex: GPUBuffer | null = null;
   private meshKey = "";
   private indexCount = 0;
+  /** D32: the patch's vertices written (the wire's placing pass: one invocation each) */
+  private vertexCount = 0;
   private columns = 0;
   private rows = 0;
   private meshBuilds = 0;
@@ -890,6 +903,7 @@ export class TerrainRaster {
         cutKey: "",
         vertexLevel: -1,
         indexCount: 0,
+        vertexCount: 0,
         vertex: d.createBuffer({
           size: RASTER_MESH_VERTEX_BYTES,
           usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST | GPUBufferUsage.STORAGE,
@@ -1239,6 +1253,7 @@ export class TerrainRaster {
       this.device.queue.writeBuffer(this.vertex!, 0, mesh.vertices);
       this.device.queue.writeBuffer(this.index!, 0, mesh.indices);
       this.indexCount = mesh.indices.length;
+      this.vertexCount = mesh.vertices.length / 3;
       this.columns = mesh.columns;
       this.rows = mesh.rows;
       this.conforming = mesh.conforming;
@@ -1368,6 +1383,7 @@ export class TerrainRaster {
       // (its vertices only when its level changed: the same grid for every window and cut of a level)
       if (!this.ringReuse || r.vertexLevel !== ring.level) {
         d.queue.writeBuffer(r.vertex, 0, v);
+        r.vertexCount = v.length / 3;
         r.vertexLevel = ring.level;
         this.ringStats.vertexWrites++;
       }
@@ -1503,49 +1519,64 @@ export class TerrainRaster {
     return true;
   }
 
-  /** D27 — the mesh in lines' pipeline (wireVs/wireFs): asked once, compiled in the background (from the pilot's module) */
+  /** D27 — the mesh in lines' pipelines (D32: wirePrep, the vertices placed once; wireVs/wireFs, the edges): asked once, compiled in
+   *  the background (from the pilot's module) */
   prepareWire(): void {
     if (this.wirePipe || this.wirePending || this.disposed || this.error) return;
     this.wirePending = true;
     const t0 = performance.now();
-    void this.device
-      .createRenderPipelineAsync({
-        label: "stage 0 wire",
-        layout: "auto",
-        vertex: { module: this.module, entryPoint: "wireVs" },
-        fragment: {
-          module: this.module,
-          entryPoint: "wireFs",
-          // (the brightest line kept where two cross — a long edge not dimmed by a short one drawn after it)
-          targets: [
-            {
-              format: "rgba8unorm",
-              blend: {
-                color: { operation: "max", srcFactor: "one", dstFactor: "one" },
-                alpha: { operation: "max", srcFactor: "one", dstFactor: "one" },
-              },
+    const prep = this.device.createComputePipelineAsync({
+      label: "stage 0 wire prep",
+      layout: "auto",
+      compute: { module: this.module, entryPoint: "wirePrep" },
+    });
+    const draw = this.device.createRenderPipelineAsync({
+      label: "stage 0 wire",
+      layout: "auto",
+      vertex: { module: this.module, entryPoint: "wireVs" },
+      fragment: {
+        module: this.module,
+        entryPoint: "wireFs",
+        // (the brightest line kept where two cross — a long edge not dimmed by a short one drawn after it)
+        targets: [
+          {
+            format: "rgba8unorm",
+            blend: {
+              color: { operation: "max", srcFactor: "one", dstFactor: "one" },
+              alpha: { operation: "max", srcFactor: "one", dstFactor: "one" },
             },
-          ],
-        },
-        primitive: { topology: "line-list" },
-        depthStencil: { format: "depth32float", depthWriteEnabled: false, depthCompare: "greater-equal" },
-      })
-      .then(
-        (p) => {
-          this.wireCompileMs = performance.now() - t0;
-          if (!this.disposed) this.wirePipe = p;
-        },
-        (e) => {
-          this.wirePending = false;
-          console.warn("stage 0 wire: compile failed", e);
-        },
-      );
+          },
+        ],
+      },
+      primitive: { topology: "line-list" },
+      depthStencil: { format: "depth32float", depthWriteEnabled: false, depthCompare: "greater-equal" },
+    });
+    void Promise.all([prep, draw]).then(
+      ([c, p]) => {
+        this.wireCompileMs = performance.now() - t0;
+        if (!this.disposed) {
+          this.wirePrep = c;
+          this.wirePipe = p;
+        }
+      },
+      (e) => {
+        this.wirePending = false;
+        console.warn("stage 0 wire: compile failed", e);
+      },
+    );
   }
   private wirePipe: GPURenderPipeline | null = null;
+  private wirePrep: GPUComputePipeline | null = null;
   private wirePending = false;
   private wireTex: GPUTexture | null = null;
   private wireHeight: { sources: TerrainCacheSources; bind: GPUBindGroup } | null = null;
-  private wireBinds = new Map<GPUBuffer, { table: GPUBuffer; g0: GPUBindGroup; g2: GPUBindGroup }>();
+  /** D32: every mesh's vertices placed (clip positions, the patch's then the rings'), grown to the meshes drawn */
+  private wirePoints: GPUBuffer | null = null;
+  private wireEmpty: GPUBindGroup | null = null;
+  private wireBinds = new Map<
+    GPUBuffer,
+    { table: GPUBuffer; points: GPUBuffer; mesh: GPUBuffer; g0: GPUBindGroup; g2: GPUBindGroup; c0: GPUBindGroup; c2: GPUBindGroup }
+  >();
   /** the wire pipeline's compile [ms] (0: not compiled); the lines' passes encoded */
   wireCompileMs = 0;
   wireFrames = 0;
@@ -1567,12 +1598,13 @@ export class TerrainRaster {
     const sources = this.heightSources;
     if (this.disposed || this.error || !this.active || this.reason !== "pilot" || !a || !sources) return null;
     if (!this.uniform || !this.vertex || !this.index || !this.table) return null;
-    if (!this.wirePipe) {
+    if (!this.wirePipe || !this.wirePrep) {
       this.prepareWire();
       return null;
     }
     const d = this.device;
     const P = this.wirePipe;
+    const Q = this.wirePrep;
     if (!this.wireTex || this.wireTex.width !== a.width || this.wireTex.height !== a.height) {
       this.wireTex?.destroy();
       this.wireTex = d.createTexture({
@@ -1587,7 +1619,7 @@ export class TerrainRaster {
       this.wireHeight = {
         sources,
         bind: d.createBindGroup({
-          layout: P.getBindGroupLayout(1),
+          layout: Q.getBindGroupLayout(1),
           entries: [
             { binding: 0, resource: { buffer: sources.params } },
             { binding: 4, resource: sources.sampler },
@@ -1598,9 +1630,79 @@ export class TerrainRaster {
       };
     const table = this.table;
     const meshes = [
-      { u: this.uniform, vertex: this.vertex, index: this.index, count: this.indexCount },
-      ...this.ringsLast.map((x) => ({ u: x.r.uniform, vertex: x.r.vertex, index: x.r.index, count: x.r.indexCount })),
+      { u: this.uniform, vertex: this.vertex, index: this.index, count: this.indexCount, vertices: this.vertexCount },
+      ...this.ringsLast.map((x) => ({
+        u: x.r.uniform,
+        vertex: x.r.vertex,
+        index: x.r.index,
+        count: x.r.indexCount,
+        vertices: x.r.vertexCount,
+      })),
     ];
+    // (D32: each mesh's points at its base in one buffer — grown, never shrunk: the meshes' sizes are bounded)
+    const bases: number[] = [];
+    let total = 0;
+    for (const m of meshes) {
+      bases.push(total);
+      total += m.vertices;
+    }
+    if (!this.wirePoints || this.wirePoints.size < total * 16) {
+      this.wirePoints?.destroy();
+      this.wirePoints = d.createBuffer({ label: "stage 0 wire points", size: Math.max(16, total * 16), usage: GPUBufferUsage.STORAGE });
+    }
+    const points = this.wirePoints;
+    this.wireEmpty ??= d.createBindGroup({ layout: P.getBindGroupLayout(1), entries: [] });
+    const binds = meshes.map((m, k) => {
+      let B = this.wireBinds.get(m.u);
+      if (!B || B.table !== table || B.points !== points) {
+        const mesh =
+          B?.mesh ?? d.createBuffer({ label: "stage 0 wire mesh", size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+        B = {
+          table,
+          points,
+          mesh,
+          g0: d.createBindGroup({ layout: P.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: m.u } }] }),
+          g2: d.createBindGroup({
+            layout: P.getBindGroupLayout(2),
+            entries: [
+              { binding: 0, resource: { buffer: m.index } },
+              { binding: 1, resource: { buffer: m.vertex } },
+              { binding: 3, resource: { buffer: points } },
+              { binding: 4, resource: { buffer: mesh } },
+            ],
+          }),
+          c0: d.createBindGroup({
+            layout: Q.getBindGroupLayout(0),
+            entries: [
+              { binding: 0, resource: { buffer: m.u } },
+              { binding: 1, resource: { buffer: table } },
+            ],
+          }),
+          c2: d.createBindGroup({
+            layout: Q.getBindGroupLayout(2),
+            entries: [
+              { binding: 1, resource: { buffer: m.vertex } },
+              { binding: 2, resource: { buffer: points } },
+              { binding: 4, resource: { buffer: mesh } },
+            ],
+          }),
+        };
+        this.wireBinds.set(m.u, B);
+      }
+      d.queue.writeBuffer(B.mesh, 0, new Uint32Array([bases[k]!, m.vertices, 0, 0]));
+      return B;
+    });
+    // (each vertex placed once — its heights, the geoid, the air's lift, its pull toward the eye)
+    const cp = enc.beginComputePass(profile("stage 0 wire prep", {} as GPURenderPassDescriptor) as GPUComputePassDescriptor);
+    cp.setPipeline(Q);
+    cp.setBindGroup(1, this.wireHeight!.bind);
+    meshes.forEach((m, k) => {
+      if (!m.vertices) return;
+      cp.setBindGroup(0, binds[k]!.c0);
+      cp.setBindGroup(2, binds[k]!.c2);
+      cp.dispatchWorkgroups(Math.ceil(m.vertices / 64));
+    });
+    cp.end();
     const pass = enc.beginRenderPass(
       profile("stage 0 wire", {
         colorAttachments: [{ view: this.wireTex.createView(), loadOp: "clear", storeOp: "store", clearValue: [0, 0, 0, 0] }],
@@ -1608,32 +1710,10 @@ export class TerrainRaster {
       }),
     );
     pass.setPipeline(P);
-    pass.setBindGroup(1, this.wireHeight!.bind);
+    pass.setBindGroup(1, this.wireEmpty);
     meshes.forEach((m, k) => {
-      let B = this.wireBinds.get(m.u);
-      if (!B || B.table !== table)
-        this.wireBinds.set(
-          m.u,
-          (B = {
-            table,
-            g0: d.createBindGroup({
-              layout: P.getBindGroupLayout(0),
-              entries: [
-                { binding: 0, resource: { buffer: m.u } },
-                { binding: 1, resource: { buffer: table } },
-              ],
-            }),
-            g2: d.createBindGroup({
-              layout: P.getBindGroupLayout(2),
-              entries: [
-                { binding: 0, resource: { buffer: m.index } },
-                { binding: 1, resource: { buffer: m.vertex } },
-              ],
-            }),
-          }),
-        );
-      pass.setBindGroup(0, B.g0);
-      pass.setBindGroup(2, B.g2);
+      pass.setBindGroup(0, binds[k]!.g0);
+      pass.setBindGroup(2, binds[k]!.g2);
       // (two line vertices an edge, three edges a triangle: twice the triangles' indices; the instance the mesh's rank)
       pass.draw(m.count * 2, 1, 0, k);
     });
@@ -1872,6 +1952,8 @@ export class TerrainRaster {
     this.index?.destroy();
     this.vertex?.destroy();
     this.wireTex?.destroy();
+    this.wirePoints?.destroy();
+    for (const b of this.wireBinds.values()) b.mesh.destroy();
     this.wireBinds.clear();
     for (const r of this.rings) for (const b of [r.vertex, r.index, r.uniform, r.hole]) b.destroy();
     this.rings = [];

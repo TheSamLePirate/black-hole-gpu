@@ -5,6 +5,7 @@
 
 import stage0WGSL from "../shaders/stage0.wgsl" with { type: "text" };
 import { WGS84_F } from "./ellipsoid";
+import { loadStage0Geo } from "./stage0-geo";
 
 type Vec3 = [number, number, number];
 
@@ -31,19 +32,24 @@ export interface Stage0View {
   shutters?: number;
   /** C4: 1 the stage's image alone (the default); below, mixed over the scene's own image by that much — its fade-out */
   fade?: number;
-  /** D27 (Q20): the look — 0 the graticule (the default), 1 the mesh in lines, 2 the scanner's sweep, 3 the hologram */
+  /** D27 → D32 (Q20): the look — 1 the mesh in lines (the default), 0 the graticule alone (a lever of measure) */
   style?: Stage0Style;
+  /** D32: the near body is the Earth — its coastlines and borders drawn (once their map is loaded) */
+  earth?: boolean;
+  /** D32: the outlines' map loaded (set by Stage0.encode) */
+  outlines?: boolean;
   /** D27: the mesh's lines bound this frame (style 1 and the Earth's raster drawn: TerrainRaster.encodeWire) */
   wire?: boolean;
-  /** D27: the wall clock [s] — the sweep's and the flicker's: the scene's time is held during the wait (C5) */
+  /** D27: the wall clock [s] (the mock-ups' sweep and flicker; no reader since D32) */
   wall?: number;
   /** D27: metres per depth unit (the tracer's M — the raster's distances written into moments.y) */
   mPerM?: number;
 }
 
-/** D27 (PLAN-REGLAGES-MACHINES, Q20): stage 0's looks — Sam's mock-ups of the wireframe, one to be chosen */
-export const STAGE0_STYLES = ["grid", "mesh", "scan", "holo"] as const;
-export type Stage0Style = 0 | 1 | 2 | 3;
+/** D27 → D32 (PLAN-REGLAGES-MACHINES, Q20): stage 0's looks — Sam chose the mesh in lines (16 Dec 2026); the scanner and the hologram,
+ *  his other mock-ups, removed; the graticule alone kept as a lever of measure (the wire pass off) */
+export const STAGE0_STYLES = ["grid", "mesh"] as const;
+export type Stage0Style = 0 | 1;
 
 /** C4: how long stage 0 takes to fade out over the scene's image come back [ms] */
 export const STAGE0_FADE_MS = 600;
@@ -75,8 +81,8 @@ export function stage0Inputs(v: Stage0View, out: Float32Array<ArrayBuffer> = new
   // aberration left out: a stand-in)
   set(9, -1, 0, 0, b.ab);
   set(10, ...b.tint, n?.radius ?? 1);
-  set(11, Math.min(1, Math.max(0, v.shutters ?? 0)), Math.min(1, Math.max(0, v.fade ?? 1)), 0, 0);
-  const style = v.style ?? 0;
+  set(11, Math.min(1, Math.max(0, v.shutters ?? 0)), Math.min(1, Math.max(0, v.fade ?? 1)), v.earth && v.outlines ? 1 : 0, 0);
+  const style = v.style ?? 1;
   set(12, (v.wall ?? 0) % 4096, style, style === 1 && v.wire ? 1 : 0, v.mPerM ?? 1476.625);
   return out;
 }
@@ -120,6 +126,10 @@ export class Stage0 {
   private layout1: GPUBindGroupLayout;
   private wireBinds = new WeakMap<GPUTexture, { distance: GPUTexture; identity: GPUTexture; bind: GPUBindGroup }>();
   private noWire: GPUBindGroup | null = null;
+  /** D32: the Earth's outlines (system/stage0-geo.ts) — their cells' first pieces and the pieces —, empty stand-ins until they load */
+  private outlineCells: GPUBuffer;
+  private outlinePieces: GPUBuffer;
+  private outlinesLoaded = false;
   constructor(private device: GPUDevice) {
     this.uniform = device.createBuffer({
       label: "stage 0 uniform",
@@ -142,8 +152,31 @@ export class Stage0 {
         { binding: 0, visibility: C, texture: { sampleType: "float" } },
         { binding: 1, visibility: C, texture: { sampleType: "unfilterable-float" } },
         { binding: 2, visibility: C, texture: { sampleType: "uint" } },
+        { binding: 3, visibility: C, buffer: { type: "read-only-storage" } },
+        { binding: 4, visibility: C, buffer: { type: "read-only-storage" } },
       ],
     });
+    // (the stand-ins: never read — the stage reads the outlines only once loaded, shut.z)
+    const empty = (label: string) => device.createBuffer({ label, size: 16, usage: GPUBufferUsage.STORAGE });
+    this.outlineCells = empty("stage 0 no outline cells");
+    this.outlinePieces = empty("stage 0 no outline pieces");
+  }
+
+  /** D32: the Earth's outlines fetched and unpacked off the frame (once, at the device's start — the stage draws without them until
+   *  then); the wire bind groups made again with them */
+  async loadOutlines(): Promise<void> {
+    const geo = await loadStage0Geo(this.device);
+    if (!geo) return;
+    this.outlineCells.destroy();
+    this.outlinePieces.destroy();
+    this.outlineCells = geo.cells;
+    this.outlinePieces = geo.pieces;
+    this.outlinesLoaded = true;
+    this.wireBinds = new WeakMap();
+    this.noWire = null;
+  }
+  get outlinesReady(): boolean {
+    return this.outlinesLoaded;
   }
 
   private wireBind(w: { wire: GPUTexture; distance: GPUTexture; identity: GPUTexture } | null): GPUBindGroup {
@@ -155,6 +188,8 @@ export class Stage0 {
           { binding: 0, resource: wire.createView() },
           { binding: 1, resource: distance.createView() },
           { binding: 2, resource: identity.createView() },
+          { binding: 3, resource: { buffer: this.outlineCells } },
+          { binding: 4, resource: { buffer: this.outlinePieces } },
         ],
       });
     if (!w) {
@@ -203,7 +238,7 @@ export class Stage0 {
   ): boolean {
     const p = this.pipeline;
     if (!p) return false;
-    this.device.queue.writeBuffer(this.uniform, 0, stage0Inputs({ ...view, wire: !!wire }, this.floats));
+    this.device.queue.writeBuffer(this.uniform, 0, stage0Inputs({ ...view, wire: !!wire, outlines: this.outlinesLoaded }, this.floats));
     let bind = this.binds.get(target.accum);
     if (!bind) {
       bind = this.device.createBindGroup({
@@ -229,5 +264,7 @@ export class Stage0 {
 
   destroy() {
     this.uniform.destroy();
+    this.outlineCells.destroy();
+    this.outlinePieces.destroy();
   }
 }

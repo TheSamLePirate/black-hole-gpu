@@ -5,9 +5,10 @@
 // it, such a frame kept the last image (class A, renderer.traceVariant's last case): a scene chosen in game on a cold cache froze the
 // picture 20 s on kerr-mini (A3, 15 Dec 2026). It writes what the tracer writes — accum (colour, weight 1, pre-exposed), moments
 // (depth), stamps — so the reconstruction, the TAA and the display take it as any frame.
-// D27 (16 Dec 2026, Q20 — Sam's mock-ups, one to be chosen): its looks (anim.y, renderer.stage0Style): 0 the graticule (above, the
-// default), 1 the mesh in lines (the Earth's raster's own triangles as edges, near the ground — group 1), 2 the scanner's sweep,
-// 3 the hologram.
+// D27 → D32 (16 Dec 2026, Q20 — Sam chose the mesh in lines among his mock-ups): its looks (anim.y, renderer.stage0Style): 1 the mesh
+// in lines (the default: the Earth's raster's own triangles as edges near the ground — group 1 —, the graticule's globe elsewhere),
+// 0 the graticule alone (a lever of measure). On the Earth, its coastlines and land borders over both (D32: « montrer grossièrement
+// les formes des continents, pays sur le maillage » — group 1's outlines, system/stage0-geo.ts).
 
 struct Stage0 {
   res: vec4f,    // width, height, frame, what: bit 1 the near body, bit 2 the hole
@@ -22,9 +23,9 @@ struct Stage0 {
   hole: vec4f,   // the hole's direction, camera frame; w: the near body's a/b (its polar squash; 1 a sphere)
   tint: vec4f,   // the body's colour (linear); w: its radius in the tracer's depth unit (moments.y)
   shut: vec4f,   // x: C3's shutters over a spacecraft's windows (0 open … 1 shut — PLAN-REGLAGES-MACHINES, D8); y: C4's fade (1: the
-                 // stage alone; below, mixed by that much over the scene's own image come back — its depth and stamp kept); zw unused
-  anim: vec4f,   // D27 (Q20): x the wall clock [s] (mod 4096: the scene's time is held during the wait — C5 —, the sweep and the flicker
-                 // run on); y the look — 0 the graticule, 1 the mesh in lines, 2 the scanner's sweep, 3 the hologram; z 1: the mesh's
+                 // stage alone; below, mixed by that much over the scene's own image come back — its depth and stamp kept); z 1: the
+                 // Earth's outlines drawn (the near body the Earth, their map loaded — D32); w unused
+  anim: vec4f,   // D27 (Q20): x the wall clock [s] (mod 4096 — no reader since D32); y the look — 1 the mesh in lines, 0 the graticule alone; z 1: the mesh's
                  // lines bound (style 1, the Earth's raster drawn this frame); w metres per depth unit (the raster's distances → moments.y)
 }
 
@@ -38,6 +39,64 @@ struct Stage0 {
 @group(1) @binding(0) var wireLines: texture_2d<f32>;
 @group(1) @binding(1) var wireDist: texture_2d<f32>;
 @group(1) @binding(2) var wireId: texture_2d<u32>;
+// D32: the Earth's coastlines and land borders (Natural Earth 1:50 M simplified to 0.01°) cut into cells of 1° — row 0 from the north
+// pole, column 0 from 180° W, the coasts' cells then the borders' —: a cell's pieces are outlinePieces[outlineCells[c] ..
+// outlineCells[c + 1]], each its two ends from the cell's centre in 1e-4 ° (int16 pairs, longitude low), reaching 0.1° of latitude past
+// the cell (system/stage0-geo.ts — read only once loaded, shut.z)
+@group(1) @binding(3) var<storage, read> outlineCells: array<u32>;
+@group(1) @binding(4) var<storage, read> outlinePieces: array<vec2u>;
+const SEG_COLS = 360u;
+const SEG_ROWS = 180u;
+const SEG_UNIT = 1e-4;
+const SEG_MARGIN = 0.1;
+
+fn i16lo(x: u32) -> f32 { return f32(bitcast<i32>(x << 16u) >> 16u); }
+fn i16hi(x: u32) -> f32 { return f32(bitcast<i32>(x) >> 16u); }
+
+// (the distance [° of latitude, east–west shortened by the cosine c] from a point (dx, dy) [°] off a cell's centre to that cell's pieces)
+fn cellDistance(cell: u32, dx: f32, dy: f32, c: f32) -> f32 {
+  var best = 1e9;
+  let q = vec2f(dx * c, dy);
+  for (var i = outlineCells[cell]; i < outlineCells[cell + 1u]; i++) {
+    let p = outlinePieces[i];
+    let a = vec2f(i16lo(p.x) * c, i16hi(p.x)) * SEG_UNIT;
+    let b = vec2f(i16lo(p.y) * c, i16hi(p.y)) * SEG_UNIT;
+    let e = b - a;
+    let t = clamp(dot(q - a, e) / max(dot(e, e), 1e-12), 0.0, 1.0);
+    best = min(best, length(q - a - t * e));
+  }
+  return best;
+}
+
+// (D32: the coast's (x) and the border's (y) coverage at a geodetic latitude, longitude [°], for a pixel's footprint fp [°]: a line a
+// pixel and a half wide. Its own cell's pieces reach 0.1° past it; a footprint wider than that reads the eight cells round it too; past
+// half a degree a pixel — the Earth a few hundred pixels across — the lines fade out)
+fn outlines(lat: f32, lon: f32, fp: f32) -> vec2f {
+  if (S.shut.z < 0.5 || fp > 0.5) { return vec2f(0.0); }
+  let row = u32(clamp(floor(90.0 - lat), 0.0, f32(SEG_ROWS - 1u)));
+  let col = u32(clamp(floor(lon + 180.0), 0.0, f32(SEG_COLS - 1u)));
+  let c = max(cos(radians(lat)), 1e-3);
+  let n = select(0i, 1i, 1.25 * fp > SEG_MARGIN);
+  var d = vec2f(1e9);
+  for (var j = -n; j <= n; j++) {
+    let r = i32(row) + j;
+    if (r < 0 || r >= i32(SEG_ROWS)) { continue; }
+    for (var i = -n; i <= n; i++) {
+      let k = u32((i32(col) + i + i32(SEG_COLS)) % i32(SEG_COLS));
+      // (the point off this cell's centre — its longitude the short way round)
+      let dx = (lon + 180.0) - (f32(i32(col) + i) + 0.5);
+      let dy = lat - (90.0 - (f32(r) + 0.5));
+      let cell = u32(r) * SEG_COLS + k;
+      d = min(d, vec2f(cellDistance(cell, dx, dy, c), cellDistance(SEG_COLS * SEG_ROWS + cell, dx, dy, c)));
+    }
+  }
+  let px = d / max(fp, 1e-9);
+  return clamp(vec2f(1.25) - px, vec2f(0.0), vec2f(1.0)) * (1.0 - smoothstep(0.25, 0.5, fp));
+}
+// (their ink: the coasts a warm white, the borders amber, dimmer)
+fn outlineInk(col: vec3f, o: vec2f) -> vec3f {
+  return mix(mix(col, vec3f(1.0, 0.62, 0.28) * 0.8, o.g * 0.8), vec3f(1.0, 0.92, 0.7), o.r);
+}
 
 // (the raster's octahedral normal — terrain-raster.ts rasterCode: code × 262144 + its two 9-bit halves; none: the zero vector)
 fn rasterNormalOf(a: f32) -> vec3f {
@@ -51,14 +110,6 @@ fn rasterNormalOf(a: f32) -> vec3f {
   return normalize(n);
 }
 
-// (a sweep's front at u ∈ [0, 1] — period 3 s, a short rest between —: the bright band, and its afterglow behind it)
-fn sweep(u: f32, wall: f32) -> vec2f {
-  let front = fract(wall / 3.0) * 1.2 - 0.1;
-  let ahead = u - front;
-  let band = exp(-ahead * ahead / 0.00035);
-  let trail = select(0.0, exp(ahead / 0.14), ahead < 0.0);
-  return vec2f(band, trail);
-}
 
 fn hash3(p: vec3u) -> u32 {
   var h = (p.x * 73856093u) ^ (p.y * 19349663u) ^ (p.z * 83492791u);
@@ -96,11 +147,8 @@ fn stage0(@builtin(global_invocation_id) gid: vec3u) {
   let ndc = vec2f((f32(gid.x) + 0.5) / f32(W) * 2.0 - 1.0, 1.0 - (f32(gid.y) + 0.5) / f32(H) * 2.0);
   let rd = normalize(S.fwd.xyz + ndc.x * S.right.w * S.up.w * S.right.xyz + ndc.y * S.right.w * S.up.xyz);
   let what = u32(S.res.w);
-  let style = u32(S.anim.y + 0.5);
-  let wall = S.anim.x;
   var col = stars(rd) * 0.02;
   var depth = 1e9;
-  var onBody = false;
   // (the hole: its shadow black, a thin warm ring at its edge)
   if ((what & 2u) != 0u) {
     let c = dot(rd, normalize(S.hole.xyz));
@@ -156,24 +204,7 @@ fn stage0(@builtin(global_invocation_id) gid: vec3u) {
       let base = S.tint.rgb * S.ax1.w * (lit + 0.04);
       // (the lines lit by day, glowing cyan on the night side: the wireframe read in the dark)
       let wire = mix(vec3f(0.15, 0.75, 0.9) * 0.35, vec3f(0.9, 0.95, 1.0) * (0.4 + lit), clamp(lit * 3.0, 0.0, 1.0));
-      if (style == 2u) {
-        // (D27 style 2, the scanner: the globe dim, its grid faint, a bright band sweeping from under the camera to the horizon — evenly
-        // in the log of the distance, so near and far take their share — and the grid lit in its wake)
-        let tmin = max(alt, 1e-7);
-        let thor = sqrt(max(dot(o, o) - 1.0, 1e-12));
-        let s = sweep(clamp(log(max(t, tmin) / tmin) / max(log(thor / tmin), 1e-3), 0.0, 1.0), wall);
-        let glow = vec3f(0.35, 1.0, 0.8);
-        col = base * 0.22 + glow * (g * (0.1 + 0.9 * s.y) + s.x * 0.9 + s.y * 0.05);
-      } else if (style == 3u) {
-        // (D27 style 3, the hologram: the globe translucent — the stars behind it seen through —, its rim glowing (Fresnel), its grid
-        // cyan; the scanlines and the flicker over the whole image, below)
-        let rim = pow(1.0 - abs(dot(n, rd)), 2.5);
-        let holo = vec3f(0.3, 0.85, 1.0);
-        col = col * 0.6 + holo * (0.04 + 0.08 * lit + 0.9 * rim + 0.8 * g);
-      } else {
-        col = mix(base, wire, g);
-      }
-      onBody = true;
+      col = outlineInk(mix(base, wire, g), outlines(lat, lon, fp));
       // (the depth in the tracer's unit — moments.y, as skyFill writes it)
       depth = t * S.tint.w;
     }
@@ -211,26 +242,22 @@ fn stage0(@builtin(global_invocation_id) gid: vec3u) {
       let face = vec3f(0.006, 0.012, 0.018) + S.tint.rgb * S.ax1.w * lit * 0.12 * (0.4 + 0.6 * haze);
       let ink = mix(vec3f(0.15, 0.7, 0.9) * 0.6, vec3f(0.85, 0.97, 1.0), clamp(lit * 2.0 + 0.3, 0.0, 1.0));
       col = face + ink * line + vec3f(1.0, 0.7, 0.3) * edge * (0.5 + 0.5 * haze);
+      // (D32: the coasts and borders under this pixel — its ground's point from the body's centre, in its radii and own axes; its
+      // footprint as the globe's, stretched at grazing incidence)
+      if (S.shut.z > 0.5) {
+        let ab = max(S.hole.w, 1.0);
+        let tr = dist / (S.tint.w * S.anim.w);
+        let pc = rd * tr - S.centre.xyz;
+        let q = vec3f(dot(pc, S.ax0.xyz), dot(pc, S.ax1.xyz), dot(pc, S.ax2.xyz));
+        let lat = degrees(atan2(q.z * ab * ab, length(q.xy)));
+        let lon = degrees(atan2(q.y, q.x));
+        let fp = max(degrees(tr * S.ax0.w) / max(abs(dot(nn, rd)), 0.08), 1e-9);
+        col = outlineInk(col, outlines(lat, lon, fp) * (0.4 + 0.6 * haze));
+      }
       depth = dist / S.anim.w;
-      onBody = true;
     }
   }
-  // (D27 style 2 off the body — the sky, the hole —: the same sweep down the screen, faint)
-  if (style == 2u && !onBody) {
-    let s = sweep(0.5 - 0.5 * ndc.y, wall);
-    col = col * 0.5 + vec3f(0.35, 1.0, 0.8) * (s.x * 0.25 + s.y * 0.02);
-  }
-  // (D27 style 3 over the whole image: cyan, scanlines every three rows, a band rolling down, a flicker 15 times a second)
-  if (style == 3u) {
-    let lum = dot(col, vec3f(0.3, 0.55, 0.15));
-    col = mix(col, vec3f(0.3, 0.85, 1.0) * lum * 1.4, 0.65);
-    let scanline = select(1.0, 0.55, (gid.y % 3u) == 0u);
-    let roll = fract(f32(gid.y) / f32(H) - wall * 0.12);
-    let r = (roll - 0.5) / 0.04;
-    let band = 1.0 + 0.35 * exp(-r * r);
-    let flick = 0.9 + 0.1 * f32(hash3(vec3u(u32(wall * 15.0), 3u, 5u)) & 255u) / 255.0;
-    col *= scanline * band * flick;
-  }
+
   // (C3, D8: a spacecraft's shutters drawn where the world would be — dark brushed slats a few tens of pixels apart, a lip of light
   // on each, their seams black; the cockpit's glass, drawn in the scene, shows them as it would show the world)
   if (S.shut.x > 0.0) {

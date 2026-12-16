@@ -77,9 +77,99 @@ test("the figures squashed as the tracer squashes them (trace.wgsl EARTH_AB, JUP
 test("D27 — the look in anim (y), the mesh's lines bound only for style 1 (z), the wall clock wrapped (x), metres per depth unit (w)", () => {
   const f = stage0Inputs({ ...base, style: 1, wire: true, wall: 5000, mPerM: 1476.625 });
   expect([...f.subarray(48, 52)].map((x) => Math.round(x * 1000) / 1000)).toEqual([5000 % 4096, 1, 1, 1476.625]);
-  // (the lines bound but another look: not read)
-  expect(stage0Inputs({ ...base, style: 3, wire: true })[50]).toBe(0);
-  // (the default: the graticule, no lines)
-  expect([...stage0Inputs(base).subarray(49, 51)]).toEqual([0, 0]);
-  expect(STAGE0_STYLES).toEqual(["grid", "mesh", "scan", "holo"]);
+  // (the lines bound but the graticule alone asked: not read)
+  expect(stage0Inputs({ ...base, style: 0, wire: true })[50]).toBe(0);
+  // (D32, the default: the mesh in lines — none bound here)
+  expect([...stage0Inputs(base).subarray(49, 51)]).toEqual([1, 0]);
+  // (D32: the scanner and the hologram removed — Sam's choice)
+  expect(STAGE0_STYLES).toEqual(["grid", "mesh"]);
+});
+
+test("D32 — the Earth's outlines drawn (shut.z) only on the Earth with their map loaded", () => {
+  expect(stage0Inputs({ ...base, earth: true, outlines: true })[46]).toBe(1);
+  expect(stage0Inputs({ ...base, earth: true, outlines: false })[46]).toBe(0);
+  expect(stage0Inputs({ ...base, earth: false, outlines: true })[46]).toBe(0);
+  expect(stage0Inputs(base)[46]).toBe(0);
+});
+
+// (the shader's measure — shaders/stage0.wgsl cellDistance — over the decoded buffers: a point's distance [°] to a kind's lines in its
+// cell, 0 the coasts, 1 the borders)
+async function outlineDistance(geo: { cells: Uint32Array; pieces: Uint32Array }, lat: number, lon: number, kind: 0 | 1) {
+  const { SEG_COLS, SEG_ROWS, SEG_UNIT } = await import("../src/system/stage0-geo");
+  const row = Math.min(SEG_ROWS - 1, Math.floor(90 - lat));
+  const col = Math.min(SEG_COLS - 1, Math.floor(lon + 180));
+  const c = Math.cos((lat * Math.PI) / 180);
+  const qx = (lon + 180 - (col + 0.5)) * c;
+  const qy = lat - (90 - (row + 0.5));
+  const cell = kind * SEG_COLS * SEG_ROWS + row * SEG_COLS + col;
+  const s16 = (x: number) => (x << 16) >> 16;
+  let best = Infinity;
+  for (let i = geo.cells[cell]!; i < geo.cells[cell + 1]!; i++) {
+    const x = geo.pieces[2 * i]!;
+    const y = geo.pieces[2 * i + 1]!;
+    const a = [s16(x) * c * SEG_UNIT, (x >> 16) * SEG_UNIT];
+    const b = [s16(y) * c * SEG_UNIT, (y >> 16) * SEG_UNIT];
+    const e = [b[0]! - a[0]!, b[1]! - a[1]!];
+    const ll = e[0]! ** 2 + e[1]! ** 2;
+    const t = Math.min(1, Math.max(0, ((qx - a[0]!) * e[0]! + (qy - a[1]!) * e[1]!) / Math.max(ll, 1e-12)));
+    best = Math.min(best, Math.hypot(qx - a[0]! - t * e[0]!, qy - a[1]! - t * e[1]!));
+  }
+  return best;
+}
+
+test("D32 — the outlines cut into cells: a meridian's pieces in its cells and their margins, measured as the shader measures", async () => {
+  const { cellPieces, encodeSegs, simplify } = await import("../scripts/build-stage0-geo");
+  const { decodeSegs, SEG_COLS, SEG_ROWS } = await import("../src/system/stage0-geo");
+  const line = [
+    [0.3, -70],
+    [0.3, 70],
+  ];
+  const geo = decodeSegs(encodeSegs(cellPieces([line]), cellPieces([])));
+  expect(geo.cells.length).toBe(2 * SEG_COLS * SEG_ROWS + 1);
+  // (on the equator, 0.2° east of the line: 0.2°; at 60.5° N, 0.4° east: 0.4° × cos 60.5°)
+  expect(await outlineDistance(geo, 0.5, 0.5, 0)).toBeCloseTo(0.2, 3);
+  expect(await outlineDistance(geo, 60.5, 0.7, 0)).toBeCloseTo(0.4 * Math.cos((60.5 * Math.PI) / 180), 3);
+  // (the cell west of the line: the line 0.3° past its edge, beyond its 0.1° margin — not held; a line 0.05° past it, held)
+  expect(await outlineDistance(geo, 10.5, -0.05, 0)).toBe(Infinity);
+  const near = decodeSegs(
+    encodeSegs(
+      cellPieces([
+        [
+          [0.05, -70],
+          [0.05, 70],
+        ],
+      ]),
+      cellPieces([]),
+    ),
+  );
+  expect(await outlineDistance(near, 10.5, -0.05, 0)).toBeCloseTo(0.1 * Math.cos((10.5 * Math.PI) / 180), 3);
+  // (none past the line's end, none among the borders)
+  expect(await outlineDistance(geo, 80.5, 0.3, 0)).toBe(Infinity);
+  expect(await outlineDistance(geo, 0.5, 0.3, 1)).toBe(Infinity);
+  // (simplified: the points within 0.01° of the chord dropped, a bend kept)
+  expect(
+    simplify([
+      [0, 0],
+      [1, 0.005],
+      [2, 0],
+    ]).length,
+  ).toBe(2);
+  expect(
+    simplify([
+      [0, 0],
+      [1, 0.5],
+      [2, 0],
+    ]).length,
+  ).toBe(3);
+});
+
+test("D32 — the committed outlines: the coast at Brest, the Pyrenees' border, the open Atlantic empty", async () => {
+  const { gunzipSync } = await import("node:zlib");
+  const { decodeSegs } = await import("../src/system/stage0-geo");
+  const file = gunzipSync(await Bun.file(new URL("../assets/stage0/earth-outline-segments.bin", import.meta.url)).arrayBuffer());
+  const geo = decodeSegs(new Uint8Array(file));
+  expect(await outlineDistance(geo, 48.36, -4.55, 0)).toBeLessThan(0.05); // Brest's roadstead
+  expect(await outlineDistance(geo, 42.55, 1.5, 1)).toBeLessThan(0.1); // Andorra
+  expect(await outlineDistance(geo, 40.5, -40.5, 0)).toBe(Infinity);
+  expect(await outlineDistance(geo, 40.5, -40.5, 1)).toBe(Infinity);
 });

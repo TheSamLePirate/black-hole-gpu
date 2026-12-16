@@ -1909,6 +1909,8 @@ export class Renderer {
     // (B2: stage 0 first — ≈ 1 s on the M1 Max among the start's work —, before any scene asks the tracer's kernels)
     this.stage0 = new Stage0(device);
     void this.stage0.compile();
+    // (D32: the Earth's coastlines and borders, fetched and unpacked off the frame)
+    void this.stage0.loadOutlines();
     this.generalCompile = new AsyncResource(
       async () => {
         const t0 = performance.now();
@@ -7050,6 +7052,7 @@ export class Renderer {
         shutters: s.ship ? this.shutters : 0,
         fade,
         style: this.stage0Style,
+        earth: nb?.id === "earth",
         wall: performance.now() / 1000,
         mPerM: 1476.625 * s.massSolar,
       },
@@ -7803,10 +7806,10 @@ export class Renderer {
   stage0On = true;
   /** this frame drawn by stage 0 */
   stage0Now = false;
-  /** D27 (PLAN-REGLAGES-MACHINES, Q20 — Sam's mock-ups, not yet chosen): stage 0's look — 0 the graticule (the default), 1 the mesh in
-   *  lines (the Earth's raster's own triangles as edges, near the ground; elsewhere as 0), 2 the scanner's sweep, 3 the hologram
-   *  (__bh.loads.setStage0Style: a lever, no player setting) */
-  stage0Style: Stage0Style = 0;
+  /** D27 → D32 (PLAN-REGLAGES-MACHINES, Q20 — Sam's choice, 16 Dec 2026): stage 0's look — 1 the mesh in lines (the default: the Earth's
+   *  raster's own triangles as edges near the ground, the graticule's globe elsewhere; the Earth's coastlines and borders over both),
+   *  0 the graticule alone (__bh.loads.setStage0Style: a lever of measure, no player setting) */
+  stage0Style: Stage0Style = 1;
   /** D27: the last stage 0 drew the mesh's lines (style 1, the Earth's raster drawn, the wire pipeline compiled) */
   stage0WireNow = false;
   /** D27: the look chosen; style 1 asks the wire pipeline at once (compiled in the background — else at its first wait) */
@@ -14356,6 +14359,9 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       return;
     }
     this.terrainRaster ??= new TerrainRaster(this.device, this.traceSource);
+    // (D32: stage 0's mesh in lines, its pipeline compiled in the background as soon as the Earth's raster exists — ready for the first
+    // wait, not compiled during it; asked once)
+    if (this.stage0Style === 1) this.terrainRaster.prepareWire();
     // (its map from the Sun read by the craft's pass too: the scene's shadow on the GIS objects — G4-3D, 7th lot)
     this.ship.setSunMap(this.terrainRaster.sunDepth);
     this.terrainRaster.maxPixels = this.rasterMaxPixelsNow;

@@ -3,21 +3,23 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { $ } from "bun";
 import { App, E2E, stopServer } from "../../tests/e2e/lib/app";
 
-// tool-media — D27 (PLAN-REGLAGES-MACHINES, Q20, 16 Dec 2026): stage 0's three wireframe mock-ups beside today's graticule, shown to
-// Sam before he picks one. For each look (`__bh.loads.setStage0Style`: 0 the graticule, 1 the mesh in lines — the Earth's raster's
-// own triangles as edges —, 2 the scanner's sweep, 3 the hologram), in three scenes (the Earth from orbit, an F-35 at 600 m over
-// Edwards, Gargantua), the wait forced (`loads.missKernels`), the frame shot while stage 0 stands in; its GPU cost read from the
-// profiler (« stage 0 », « stage 0 wire ») when the device times its passes. The plate: rows the looks, columns the scenes →
-// docs/progress/reglages-machines/d27-filaire-maquettes-2026-12-16.jpg.
-// Asserted only what makes a shot valid: stage 0 drawing at the shot, the mesh's lines drawn in the low flight (style 1), 0 JS error.
-// Done when: 12 shots, the plate, the costs in remote-results/stage0-styles/costs.json.
+// tool-media — D27 → D32 (PLAN-REGLAGES-MACHINES, Q20, 16 Dec 2026): stage 0's looks — Sam chose the mesh in lines among his mock-ups
+// (D32), its edges each drawn once and thinned before the relief is read, the Earth's coastlines and borders over it. For each look
+// (`__bh.loads.setStage0Style`: 0 the graticule alone, 1 the mesh in lines — the default), in four scenes (the Earth from orbit, an
+// F-35 at 600 m over Edwards, an F-35 at 3 000 m off Toulon — the coast in view —, Gargantua), the wait forced (`loads.missKernels`),
+// the frame shot while stage 0 stands in; its GPU cost read from the profiler (« stage 0 », « stage 0 wire ») when the device times
+// its passes. The plate: rows the looks, columns the scenes → docs/progress/reglages-machines/d32-filaire-contours-2026-12-16.jpg
+// (D27's mock-ups: d27-filaire-maquettes-2026-12-16.jpg, kept).
+// Asserted only what makes a shot valid: stage 0 drawing at the shot, the mesh's lines drawn in the low flights (style 1), the Earth's
+// outlines loaded, 0 JS error.
+// Done when: 8 shots, the plate, the costs in remote-results/stage0-styles/costs.json.
 // Duration: ~3 min on this Mac, headless.
 
 const OUT = "remote-results/stage0-styles";
-const PLATE = "docs/progress/reglages-machines/d27-filaire-maquettes-2026-12-16.jpg";
+const PLATE = "docs/progress/reglages-machines/d32-filaire-contours-2026-12-16.jpg";
 const KERNELS_IN =
   "(() => { const c = __bh.renderer.frameCompleteness(); return c.complete && c.standIns.length === 0 && !__bh.renderer.skyWaiting && __bh.renderer.sceneFresh; })()";
-const STYLES = ["grid", "mesh", "scan", "holo"] as const;
+const STYLES = ["grid", "mesh"] as const;
 
 const SCENES: { id: string; set: string; low?: boolean; free?: boolean }[] = [
   // (the free camera taken — wait-rail's way —: in the preset's spacecraft the wait shuts its shutters over the world (C3) and the
@@ -33,6 +35,16 @@ const SCENES: { id: string; set: string; low?: boolean; free?: boolean }[] = [
       const c = __bh.camera; c.pilot.throttle = 0.7; c.pilot.engineNow = 0.7;`,
   },
   {
+    // (off Toulon, heading west at 3 000 m: the coast and the Hyères islands in view — D32's coasts over the mesh)
+    id: "f35-toulon",
+    low: true,
+    set: `__bh.freeze(true); __bh.game.setDate("2026-06-21T10:00:00Z"); __bh.settings.vessel = "f35"; __bh.settings.flightMode = "plane";
+      __bh.settings.wind = 0; for (let i = 0; i < 5; i++) __bh.step(1 / 30);
+      __bh.game.flyAt(42.95, 6.3, 3000, 300, 200); __bh.settings.shipMount = "cockpit";
+      for (let i = 0; i < 10; i++) __bh.step(1 / 30); __bh.freeze(false); __bh.refresh(); __bh.camera.viewReset();
+      const c = __bh.camera; c.pilot.throttle = 0.7; c.pilot.engineNow = 0.7;`,
+  },
+  {
     id: "gargantua",
     free: true,
     set: `__bh.preset("Interstellar: along the disk (the film's close pass)"); __bh.game.warp(1);`,
@@ -43,12 +55,13 @@ interface Cost {
   scene: string;
   style: string;
   stage0Ms: number | null;
+  prepMs: number | null;
   wireMs: number | null;
   frames: number;
   wireNow: boolean;
 }
 
-describe.skipIf(!E2E)("stage 0's looks (D27): the graticule, the mesh in lines, the scanner, the hologram — shots and costs", () => {
+describe.skipIf(!E2E)("stage 0's looks (D32): the graticule alone, the mesh in lines with the Earth's outlines — shots and costs", () => {
   let app: App;
   const costs: Cost[] = [];
   beforeAll(async () => {
@@ -56,6 +69,7 @@ describe.skipIf(!E2E)("stage 0's looks (D27): the graticule, the mesh in lines, 
     app = await App.boot({ width: 1280, height: 800, hash: "scene=game:artemis", tiles: true });
     await app.waitFor("__bh.camera.piloting", 60_000);
     await app.waitFor("__bh.loads.stage0().ready", 10_000);
+    await app.waitFor("__bh.loads.stage0().outlines", 20_000);
   }, 120_000);
   afterAll(() => {
     app?.close();
@@ -94,13 +108,14 @@ describe.skipIf(!E2E)("stage 0's looks (D27): the graticule, the mesh in lines, 
           scene: sc.id,
           style: STYLES[s]!,
           stage0Ms: of("stage 0")?.ms ?? null,
+          prepMs: of("stage 0 wire prep")?.ms ?? null,
           wireMs: of("stage 0 wire")?.ms ?? null,
           frames: of("stage 0")?.n ?? 0,
           wireNow: st.wireNow,
         };
         costs.push(c);
         console.log(
-          `  ${sc.id} · ${STYLES[s]}: stage 0 now ${st.now}, style ${st.style}, mesh lines ${st.wireNow}; GPU stage 0 ${c.stage0Ms?.toFixed(3) ?? "not timed"} ms, wire ${c.wireMs?.toFixed(3) ?? "—"} ms (${c.frames} frames)`,
+          `  ${sc.id} · ${STYLES[s]}: stage 0 now ${st.now}, style ${st.style}, mesh lines ${st.wireNow}; GPU stage 0 ${c.stage0Ms?.toFixed(3) ?? "not timed"} ms, wire prep ${c.prepMs?.toFixed(3) ?? "—"} ms, wire ${c.wireMs?.toFixed(3) ?? "—"} ms (${c.frames} frames)`,
         );
         expect(st.now).toBe(true);
         expect(st.style).toBe(s);
@@ -108,7 +123,7 @@ describe.skipIf(!E2E)("stage 0's looks (D27): the graticule, the mesh in lines, 
         if (s === 1 && sc.low) expect(st.wireNow).toBe(true);
         await app.waitFor("!__bh.loads.stage0().now && !__bh.loads.stage0().fading", 10_000);
       }
-      await app.js("(__bh.loads.setStage0Style(0), true)");
+      await app.js("(__bh.loads.setStage0Style(1), true)");
     }, 300_000);
 
   test("the plate: rows the looks, columns the scenes; the costs written", async () => {
