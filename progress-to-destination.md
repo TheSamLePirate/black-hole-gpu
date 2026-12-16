@@ -194,10 +194,10 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
   quality-thresholds 4, dashboard-votes 2) ; la page de votes vue dans Chrome (39 paires, images et clips chargés, 0 erreur).
 - **Constat** : la nuit sur Paris au profil du M1 Max est l'image la plus loin de sa référence (FLIP 0,137, PSNR 16,8 —
   réverbères en pavés). À trancher par les votes de Sam, puis l'optimiseur (RM5).
-- **Limites** : l'orbite du mini mesurée avant le correctif de pose (chiffre fixe douteux) ; la nuit des paires prise avant
+- **Limites** : l'orbite du mini refaite après le correctif de pose (0,198 périmé → 0,132) ; la nuit des paires prise avant
   ses données posées ; les seuils attendent les votes.
 - **Suite** : les votes de Sam (http://localhost:4700/#votes), `bun scripts/quality-thresholds.ts`, puis les profils revus
-  sur la qualité (RM5) ; l'orbite du mini à refaire.
+  sur la qualité (RM5).
 
 ### 2026-12-16 02:43 UTC — Réponses de Sam D20–D24 ; `lightScenery` proposé au joueur (D23)
 
