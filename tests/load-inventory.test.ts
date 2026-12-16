@@ -24,6 +24,31 @@ test("a pipeline is a site, async or not, with the function it stands in", () =>
   ]);
 });
 
+test("a constructor's helper closure only called there runs at creation; one kept or called late does not (B5, witnesses)", () => {
+  const sites = scanSource(
+    "src/x.ts",
+    `class Ship {
+       constructor(d: GPUDevice) {
+         const cp = (e: string) => d.createComputePipeline({ layout, compute: { entryPoint: e } });
+         this.a = cp("a");
+         this.p = { ...(() => { const plume = (i: boolean) => d.createRenderPipeline({ layout }); return { plume: plume(false) }; })() };
+         const glass = (m: number) => d.createRenderPipeline({ layout });
+         this.glass = glass;
+         const lazy = (m: number) => d.createRenderPipeline({ layout });
+         this.draw = () => lazy(1);
+       }
+     }`,
+  );
+  expect(sites.map((s) => [s.within, s.atCreation])).toEqual([
+    ["Ship.cp", true],
+    ["Ship.plume", true],
+    // (kept in a field: the frame calls it — late)
+    ["Ship.glass", false],
+    // (called from a closure that outlives the constructor — late)
+    ["Ship.lazy", false],
+  ]);
+});
+
 test("a look-alike is not a site: a type-only import, a comment, a string, an inherited method's name", () => {
   const sites = scanSource(
     "src/x.ts",

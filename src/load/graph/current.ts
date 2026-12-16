@@ -578,8 +578,9 @@ export const LOAD_BASELINE: readonly string[] = [
   "load3:unanticipated:K21",
   "load3:unanticipated:K22",
   // LOAD-4 — the synchronous pipelines outside a constructor (file#function)
-  "load4:late-sync:src/character-renderer.ts#CharacterRenderer.grassPipe",
-  "load4:late-sync:src/character-renderer.ts#CharacterRenderer.compute",
+  // (16 Dec 2026, B5: the character's grassPipe and compute, the sea's pipe, the ship's cp and plume out — constructors' helpers only
+  // called there, read as late by the inventory until it followed them: scripts/load-inventory.ts calledOnlyInConstructor; the
+  // ship's glassPipe out: its variants compiled asynchronously, asked ahead — ShipRenderer.glassOf)
   "load4:late-sync:src/chartoverlay.ts#ChartOverlay.encodeVolume",
   "load4:late-sync:src/chartoverlay.ts#ChartOverlay.composite",
 
@@ -587,10 +588,7 @@ export const LOAD_BASELINE: readonly string[] = [
   "load4:late-sync:src/noise3d.ts#bakeNoise3d",
   "load4:late-sync:src/renderer.ts#Renderer.encodeWaterTiles",
   "load4:late-sync:src/renderer.ts#Renderer.carryHistory",
-  "load4:late-sync:src/sea/fft-gpu.ts#SeaFft.pipe",
-  "load4:late-sync:src/ship.ts#ShipRenderer.cp",
-  "load4:late-sync:src/ship.ts#ShipRenderer.glassPipe",
-  "load4:late-sync:src/ship.ts#ShipRenderer.plume",
+
   "load4:late-sync:src/system/bc-encode.ts#pipeline",
   "load4:late-sync:src/system/day-clouds.ts#pipe",
   "load4:late-sync:src/system/earth-maps.ts#Packer.pipe",

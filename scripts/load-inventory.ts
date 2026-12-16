@@ -82,6 +82,7 @@ export function scanSource(file: string, text: string): Site[] {
             atCreation = true;
         } else if ((ts.isArrowFunction(p) || ts.isFunctionExpression(p)) && ts.isVariableDeclaration(p.parent)) {
           fn = p.parent.name.getText(sf);
+          atCreation = calledOnlyInConstructor(p.parent);
         } else if ((ts.isArrowFunction(p) || ts.isFunctionExpression(p)) && ts.isPropertyAssignment(p.parent)) {
           fn = p.parent.name.getText(sf);
         } else if (ts.isPropertyDeclaration(p) && !fn) {
@@ -93,6 +94,41 @@ export function scanSource(file: string, text: string): Site[] {
       if (!cls && (ts.isClassDeclaration(p) || ts.isClassExpression(p)) && p.name) cls = p.name.getText(sf);
     }
     return { within: cls && fn ? `${cls}.${fn}` : fn || cls || "(module)", atCreation };
+  };
+  /** a helper closure of a constructor (`const cp = (entry) => device.createComputePipeline(…)`) only called there, never kept nor
+   *  passed: it runs at creation (B5, 16 Dec 2026 — ShipRenderer's cp and plume were read as late; its glassPipe, kept in a field and
+   *  called by the frame, stays late) */
+  /** a function run where it is written: `(() => { … })()` (its body runs with what holds it) */
+  const isIife = (f: ts.Node): boolean => {
+    let e: ts.Node = f;
+    while (ts.isParenthesizedExpression(e.parent)) e = e.parent;
+    return ts.isCallExpression(e.parent) && e.parent.expression === e;
+  };
+  const calledOnlyInConstructor = (decl: ts.VariableDeclaration): boolean => {
+    let ctor: ts.Node | undefined = decl.parent;
+    while (ctor && !ts.isConstructorDeclaration(ctor)) {
+      if (ts.isFunctionLike(ctor) && !isIife(ctor)) return false;
+      ctor = ctor.parent;
+    }
+    if (!ctor || !ts.isIdentifier(decl.name)) return false;
+    const name = decl.name.text;
+    let only = true;
+    const visit = (n: ts.Node) => {
+      if (!only) return;
+      const key =
+        (ts.isPropertyAssignment(n.parent) || ts.isPropertyAccessExpression(n.parent) || ts.isMethodDeclaration(n.parent)) &&
+        n.parent.name === n;
+      if (ts.isIdentifier(n) && n.text === name && n !== decl.name && !key) {
+        const call = n.parent;
+        if (!(ts.isCallExpression(call) && call.expression === n)) only = false;
+        // (called from a closure that outlives the constructor: late)
+        for (let q: ts.Node | undefined = n.parent; q && q !== ctor; q = q.parent)
+          if (ts.isFunctionLike(q) && q !== decl.initializer && !isIife(q)) only = false;
+      }
+      ts.forEachChild(n, visit);
+    };
+    visit(ctor);
+    return only;
   };
   const add = (n: ts.Node, kind: SiteKind, what: string, more: Partial<Site> = {}) =>
     out.push({ kind, file, line: lineOf(n), ...place(n), what: short(what), ...more });

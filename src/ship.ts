@@ -1055,29 +1055,30 @@ export class ShipRenderer {
     };
     // (the F-35's canopy and visor: after the opaque draws, blended (premultiplied), the depth tested not written —
     // its mode the e2e's A/B: ship.wgsl GLASS_MODE)
-    const glassPipe = (mode: number, a320 = mode === 3) =>
-      d.createRenderPipeline({
-        layout: "auto",
-        vertex,
-        fragment: {
-          module,
-          entryPoint: "fsJetGlass",
-          constants: { GLASS_MODE: mode, GLASS_A320: a320 ? 1 : 0 },
-          targets: [
-            {
-              format: "rgba16float",
-              blend: {
-                color: { srcFactor: "one", dstFactor: "one-minus-src-alpha", operation: "add" },
-                alpha: { srcFactor: "one", dstFactor: "one-minus-src-alpha", operation: "add" },
-              },
+    // (B5, 16 Dec 2026: the variants past the F-35's own — the A320's, the deck's highlight, the lab's A/B modes — compiled apart,
+    // asynchronously, asked ahead: glassOf)
+    const glassDesc = (mode: number, a320 = mode === 3): GPURenderPipelineDescriptor => ({
+      layout: "auto",
+      vertex,
+      fragment: {
+        module,
+        entryPoint: "fsJetGlass",
+        constants: { GLASS_MODE: mode, GLASS_A320: a320 ? 1 : 0 },
+        targets: [
+          {
+            format: "rgba16float",
+            blend: {
+              color: { srcFactor: "one", dstFactor: "one-minus-src-alpha", operation: "add" },
+              alpha: { srcFactor: "one", dstFactor: "one-minus-src-alpha", operation: "add" },
             },
-          ],
-        },
-        primitive: { topology: "triangle-list", cullMode: "none" },
-        depthStencil: { format: "depth32float", depthWriteEnabled: false, depthCompare: "greater-equal" },
-        multisample: { count: SHIP_MSAA },
-      });
-    this.glassPipe = glassPipe;
+          },
+        ],
+      },
+      primitive: { topology: "triangle-list", cullMode: "none" },
+      depthStencil: { format: "depth32float", depthWriteEnabled: false, depthCompare: "greater-equal" },
+      multisample: { count: SHIP_MSAA },
+    });
+    this.glassCompile = (mode, a320) => d.createRenderPipelineAsync(glassDesc(mode, a320));
     this.shipVertex = vertex;
     this.pipes = {
       copy: cp("envCopy"),
@@ -1252,7 +1253,7 @@ export class ShipRenderer {
         depthStencil: { format: "depth32float", depthWriteEnabled: false, depthCompare: "greater-equal" },
         multisample: { count: SHIP_MSAA },
       }),
-      jetGlass: glassPipe(0),
+      jetGlass: d.createRenderPipeline(glassDesc(0)),
       // the flown craft's own opaque parts alone, covered or not (the next frame's cockpit mask)
       ownMask: d.createRenderPipeline({
         layout: "auto",
@@ -1892,6 +1893,8 @@ export class ShipRenderer {
     const ibuf = d.createBuffer({ size: idx.byteLength, usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST });
     d.queue.writeBuffer(ibuf, 0, idx);
     this.meshes.a320 = { vbuf, ibuf, count: idx.length, solid, bound: { c, r, lo, hi } };
+    // (its glass's pipeline compiled now, before its first frame — B5)
+    this.glassOf(0, true);
     // (its levels of detail — the traffic's A320s, drawn rigged near the view: their parts apart, ship-lod.ts; never the flown one)
     this.lodsFor(this.meshes.a320, verts, idx);
     void this.loadA320Maps();
@@ -1974,6 +1977,8 @@ export class ShipRenderer {
           if (!g) solid = 3 * o;
         }
     this.deckRuns = runs;
+    // (the highlight of the control under the pointer: compiled now, before the first hover — B5)
+    this.glassOf(3);
     const c: V3 = [0, 1, 2].map((j) => (lo[j]! + hi[j]!) / 2) as V3;
     const r = Math.hypot(...sub(hi, lo)) / 2;
     const vbuf = d.createBuffer({ size: verts.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
@@ -2577,10 +2582,22 @@ export class ShipRenderer {
   debugOthers: ((o: ShipInstance) => boolean) | null = null;
   /** the craft's pass's samples this page (SHIP_MSAA: 4, or 1 set before the load as a measure) */
   readonly msaa = SHIP_MSAA;
-  private glassPipe?: (mode: number, a320?: boolean) => GPURenderPipeline;
-  /** the glass's pipeline with the A320's code (GLASS_A320): made when one is first drawn */
-  private a320GlassPipe?: GPURenderPipeline;
-  private glassModes: GPURenderPipeline[] = [];
+  /** the glass's variants compiled apart ("mode:a320"): null while compiling; a refused one forgotten (asked again) */
+  private glassPipes = new Map<string, GPURenderPipeline | null>();
+  private glassCompile?: (mode: number, a320: boolean) => Promise<GPURenderPipeline>;
+  /** a glass variant (ship.wgsl GLASS_MODE, GLASS_A320): null until its asynchronous compile is in — asked ahead where its use
+   *  becomes possible (the A320's loaded, the deck's controls mapped), never compiled synchronously in a frame (B5) */
+  glassOf(mode: number, a320 = mode === 3): GPURenderPipeline | null {
+    const k = `${mode}:${a320 ? 1 : 0}`;
+    if (this.glassPipes.has(k)) return this.glassPipes.get(k) ?? null;
+    if (!this.glassCompile) return null;
+    this.glassPipes.set(k, null);
+    this.glassCompile(mode, a320).then(
+      (p) => this.glassPipes.set(k, p),
+      () => this.glassPipes.delete(k),
+    );
+    return null;
+  }
 
   /** Probe → box mips, GGX pre-filtered mips, spherical harmonics (after the tracer's env pass). */
   encodeEnv(enc: GPUCommandEncoder) {
@@ -3839,10 +3856,10 @@ export class ShipRenderer {
       // (inside the A320: its hull's glass too — its windshield's water and frost only, ship.wgsl a320Glass: tinted, it
       // would hide the view)
       const glassy = this.draws.filter((dr) => !dr.cabin && dr.mesh.solid !== undefined && dr.mesh.solid < dr.mesh.count);
-      if (glassy.length && !this.debugSkip.has("glass")) {
-        // (an A320 among them: the pipeline with its glass's code — GLASS_A320)
-        const a320 = glassy.some((dr) => dr.mesh === this.meshes.a320);
-        const main = a320 ? (this.a320GlassPipe ??= this.glassPipe!(0, true)) : this.pipes.jetGlass;
+      // (an A320 among them: the pipeline with its glass's code — GLASS_A320; its glass left out the frames its compile runs)
+      const a320 = glassy.some((dr) => dr.mesh === this.meshes.a320);
+      const main = a320 ? this.glassOf(0, true) : this.pipes.jetGlass;
+      if (glassy.length && !this.debugSkip.has("glass") && main) {
         // (11: the occlusion depth — the glass hidden where the scene is nearer, as the hull — 25 Nov 2026)
         const glassEntries = (): GPUBindGroupEntry[] => [
           ...this.shipEntries!.filter((e) => [0, 1, 2, 3, 12, 16, 22, 27, 41, 42, 43].includes(e.binding)),
@@ -3863,12 +3880,12 @@ export class ShipRenderer {
           res.jetGlassMoments = mb;
         }
         const gm = this.debugSkip.has("glass-flat") ? 2 : this.debugSkip.has("glass-sr") ? 1 : 0;
-        if (gm && !this.glassModes[gm]) this.glassModes[gm] = this.glassPipe!(gm);
-        const gp = gm ? this.glassModes[gm]! : main;
+        // (the lab's A/B modes: the usual glass while theirs compiles)
+        const gp = (gm ? this.glassOf(gm) : null) ?? main;
         rp.setPipeline(gp);
         rp.setBindGroup(
           0,
-          gm ? this.device.createBindGroup({ layout: gp.getBindGroupLayout(0), entries: glassEntries() }) : res.jetGlassBind,
+          gp !== main ? this.device.createBindGroup({ layout: gp.getBindGroupLayout(0), entries: glassEntries() }) : res.jetGlassBind,
         );
         for (const dr of glassy) {
           rp.setVertexBuffer(0, dr.mesh.vbuf);
@@ -3879,9 +3896,8 @@ export class ShipRenderer {
       // the deck's control under the pointer: its triangles again, lit (FlightGear's highlight — GLASS_MODE 3)
       const hov = this.deckDrawn && this.deckHover?.length && this.deckRuns && this.deckMesh ? this.deckHover : null;
       const deckDraw = hov ? this.draws.find((dr) => dr.mesh === this.deckMesh) : null;
-      if (hov && deckDraw) {
-        this.glassModes[3] ??= this.glassPipe!(3);
-        const gp = this.glassModes[3]!;
+      const gp = hov && deckDraw ? this.glassOf(3) : null;
+      if (hov && deckDraw && gp) {
         if (!this.hoverBind || this.hoverBind.gen !== this.bindGen || this.hoverBind.hdr !== hdr || this.hoverBind.mb !== mb)
           this.hoverBind = {
             g: this.device.createBindGroup({

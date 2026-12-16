@@ -101,3 +101,38 @@ test("B5, 2nd lot — the traffic lamps' pipeline: asked once, asynchronously; n
   r.encode(enc, hdr, {} as GPUBuffer, [], 60, 1, 1);
   expect(passes).toBe(1);
 });
+
+test("B5, 3rd lot — the craft's glass variants (the A320's, the deck's highlight): asked once, asynchronously, never in a frame; null until in; a refusal asked again", async () => {
+  const { ShipRenderer } = await import("../src/ship");
+  let asked = 0;
+  let refuse = true;
+  const resolves: (() => void)[] = [];
+  const me = {
+    glassPipes: new Map<string, GPURenderPipeline | null>(),
+    glassCompile: (mode: number, a320: boolean) => {
+      asked++;
+      return new Promise<GPURenderPipeline>((res, rej) =>
+        resolves.push(() => (refuse ? rej(new Error("refused")) : res({ label: `${mode}:${a320}` } as GPURenderPipeline))),
+      );
+    },
+  };
+  const glassOf = (mode: number, a320?: boolean) => ShipRenderer.prototype.glassOf.call(me as never, mode, a320);
+  // (negative: refused — none kept, asked again)
+  expect(glassOf(0, true)).toBeNull();
+  expect(glassOf(0, true)).toBeNull();
+  expect(asked).toBe(1);
+  resolves.shift()!();
+  await Bun.sleep(0);
+  expect(glassOf(0, true)).toBeNull();
+  expect(asked).toBe(2);
+  // (positive: compiled once, then the same pipeline every frame; the deck's highlight its own variant, A320 code by default)
+  refuse = false;
+  resolves.shift()!();
+  await Bun.sleep(0);
+  expect(glassOf(0, true)?.label).toBe("0:true");
+  expect(glassOf(3)).toBeNull();
+  resolves.shift()!();
+  await Bun.sleep(0);
+  expect(glassOf(3)?.label).toBe("3:true");
+  expect(asked).toBe(3);
+});
