@@ -60,7 +60,7 @@ function png(W = 16, H = 16, noise = false): string {
   return Buffer.concat(parts).toString("base64");
 }
 
-function fakePage(o: { blackAt?: number; driftAt?: number } = {}) {
+function fakePage(o: { blackAt?: number; driftAt?: number; drawMs?: () => number; env?: () => string } = {}) {
   const log: string[] = [];
   let completed = 0;
   let missing = 3;
@@ -90,8 +90,18 @@ function fakePage(o: { blackAt?: number; driftAt?: number } = {}) {
       }
       // (a sound the page has none of: no tape — the film without its sound, said)
       if (expr.includes("__bh.film.audio()")) return null as T;
+      // (RM12: the game's environment and the machine's profile, as the classifier has them)
+      if (expr.includes("__bh.env()") && !expr.includes("out[k] = s[k]"))
+        return JSON.stringify([o.env?.() ?? "orbit", "kerr-mini", { pixelRatio: 0.6 }]) as T;
+      // (RM12: the rate measured in motion, in the page — 48 frames in drawMs, over its 2 s)
+      if (expr.includes("f.state()?.held")) {
+        log.push(`measured in motion${expr.includes("__bh.settings.yaw") ? " (turned)" : ""}`);
+        return { frames: Math.round((2 * 48_000) / (o.drawMs?.() ?? 1000)), s: 2, steps: 150 } as T;
+      }
       if (expr.includes("__bh.film.frame(")) {
         log.push("step");
+        const dt = /dt: ([\d.e-]+)/.exec(expr)?.[1];
+        if (dt) log.push(`dt ${Math.round(1 / Number(dt))}`);
         // (a setting changed under the film — something in the game set it back —: the director's next check sees it)
         if (++steps === o.driftAt) settings.earthRasterShading = "auto";
         const before = completed;
@@ -111,7 +121,8 @@ function fakePage(o: { blackAt?: number; driftAt?: number } = {}) {
         log.push("converge");
         const n = Number(/converge\((\d+)\)/.exec(expr)?.[1] ?? 1);
         const before = completed;
-        setTimeout(() => (completed += n), 5);
+        // (drawn at the page's rate: the 48 frames of a measure take drawMs)
+        setTimeout(() => (completed += n), n >= 48 && o.drawMs ? o.drawMs() : 5);
         return before as T;
       }
       if (expr.includes("setFov(") && !expr.includes("subject.group")) log.push(`fov ${/setFov\((\d+)\)/.exec(expr)?.[1]}`);
@@ -447,6 +458,47 @@ test("PV6: PROMO_FPS=game — the game's rate measured over frames drawn back to
   expect(cuts.frames).toBe(30);
   expect(cuts.render.asked.fps).toBe("game");
   expect(cuts.render.measured.fps).toBe(60);
+}, 60_000);
+
+test("RM12 — at the machine's real profile: no quality setting asked, the rate measured at each shot, each frame its shot's step", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "promo-"));
+  let drawMs = 1000;
+  let env = "orbit";
+  const page = fakePage({ drawMs: () => drawMs, env: () => env });
+  const D = new Director(page, { filmDir: dir });
+  // (HDR refused: the profiles are SDR's — Q15)
+  await expect(new Director(fakePage(), { filmDir: dir }).recordPromo({ profile: true, hdr: true })).rejects.toThrow("Q15");
+  await D.recordPromo({ fps: "game", profile: true, width: 320, height: 180, audio: false });
+  // (the game's automatic mode asked, nothing it chooses: no pixel ratio, shading, scale written — negative: the asked film writes them)
+  expect(page.settings).toMatchObject({ quality: "game", dynamicResolution: true, realtimeSubsampling: "auto", earthPipeline: "raster" });
+  for (const k of ["pixelRatio", "earthRasterShading", "earthRasterScale"]) expect(page.settings[k]).toBeUndefined();
+  // (two shots, the game drawing 48 frames in 1 s at the first, in 1.6 s at the second: 48 then 30 i/s)
+  await D.play({ kind: "free", every: "__bh.settings.yaw += 15 * dt", hold: 0.5, label: "orbit" });
+  await D.roll(0.5);
+  drawMs = 1600;
+  env = "relief";
+  await D.play({ kind: "group", targets: ["self"], yaw: 90, pitch: 10, fov: 40, hold: 0.5, label: "relief" });
+  await D.roll(0.5);
+  const film = await D.stop();
+  // (the film not started again at a measure: its tape, its clock one)
+  expect(page.log.filter((x) => x === "film start").length).toBe(1);
+  const cuts = JSON.parse(readFileSync(join(dir, "cuts.json"), "utf8"));
+  expect(cuts.render.profile).toBe(true);
+  expect(cuts.render.rates.map((r: { label: string }) => r.label)).toEqual(["orbit", "relief (alone)"]);
+  // (in motion: the free camera's own motion played with the steps measured; the chase's without)
+  expect(page.log.filter((x) => x.startsWith("measured in motion"))).toEqual(["measured in motion (turned)", "measured in motion"]);
+  expect(cuts.render.rates.map((r: { measured: { env: string } }) => r.measured.env)).toEqual(["orbit", "relief"]);
+  const [a, b] = cuts.render.rates.map((r: { fps: number }) => r.fps);
+  expect(Math.abs(a - 48)).toBeLessThanOrEqual(4);
+  expect(Math.abs(b - 30)).toBeLessThanOrEqual(3);
+  // (each frame stepped at its shot's rate, the film's length its seconds asked, to a frame)
+  const steps = page.log.filter((x) => x.startsWith("dt ")).map((x) => Number(x.slice(3)));
+  expect(new Set(steps)).toEqual(new Set([a, b]));
+  expect(Math.abs(cuts.render.seconds - 1)).toBeLessThanOrEqual(1 / b);
+  expect(cuts.frames).toBe(Math.round(0.5 * a) + Math.round(0.5 * b));
+  // (encoded from each frame's own length, shown at 60 i/s)
+  expect(film).toBeTruthy();
+  expect(existsSync(join(dir, "frames.txt"))).toBe(false);
 }, 60_000);
 
 test("a free camera's path (PV5): through its keys, its height on a log scale, longitudes the short way round", async () => {

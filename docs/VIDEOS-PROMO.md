@@ -32,6 +32,7 @@ Lus dans l'environnement, vérifiés : une valeur non proposée fait échouer le
 | `PROMO_SCALE` | 1, 0.833, 0.75, 0.667, 0.5 | 0.5 en 720p, 1 en 1080p | l'échelle du raster en mouvement (film promo : tenue par `__bh.forceScale` ; temps réel : `settings.earthRasterScale`, la règle du gouverneur) |
 | `PROMO_FPS` | 24, 25, 30, 50, 60, game | 24 | la cadence du film ; `game` : celle du jeu (voir §3) |
 | `PROMO_FLARE` | 0, 1 | 0 | les reflets d'objectif (`settings.lensFlare` : 1 → 0,02, 0 → aucun) |
+| `PROMO_PROFILE` | 0, 1 | 0 | (RM12) le film au **profil réel de la machine** : le jeu en mode Jeu automatique choisit lui-même, par environnement, le ratio, l'échelle, l'ombrage et le sous-échantillonnage (`src/quality/machine.ts`) ; `PROMO_PIXEL_RATIO`, `_SUBSAMPLING`, `_SHADING`, `_SCALE` et `PROMO_HDR=1` refusés avec lui (HDR : Q15) ; avec `PROMO_FPS=game`, la cadence mesurée **à chaque plan** — voir §3 |
 | `PROMO_S` | 1–120 | celui du film | la durée filmée (films promo) |
 | `PROMO_WAIT` / `PROMO_FULL` | 0, 1 | 0 | attendre toutes les données de la scène / 1080p à l'échelle 1 |
 | `PROMO_SHUTTER` | 0–1 | 0,25 (90°) | l'obturateur du film (part du mouvement d'une image ; 0,5 = 180°) — §8.1 |
@@ -48,6 +49,13 @@ Un film temps réel n'applique que les réglages donnés : les autres restent ce
 - **`PROMO_FPS=game`** : au premier plan posé (les données là), 48 images enchaînées sur 2 s mesurent la cadence du jeu à ces
   réglages (bornée 5–60) ; le film est ensuite tourné, pas à pas, à cette cadence. Le mouvement est celui du jeu à cette cadence,
   sans à-coups (le pas est régulier). Le chiffre est dans `cuts.json › render.measured`.
+- **`PROMO_PROFILE=1`** (PLAN-REGLAGES-MACHINES RM12, 16 décembre 2026) : le réalisateur ne demande que ce qui n'est pas un réglage
+  de qualité (le raster, les reflets, la trajectoire cachée, SDR) et laisse le jeu en mode automatique ; `__bh.forceScale` n'est
+  pas appelé. Chaque seconde, `cuts.json › render.seen` garde l'environnement lu par le jeu, la classe de machine, le profil appliqué
+  et la toile. Avec `PROMO_FPS=game`, la cadence est mesurée à chaque plan, l'environnement posé d'abord (stable 2 s, 15 s au plus) ;
+  chaque image est un pas de 1/cadence du plan, `render.rates` garde chaque mesure, et le film est encodé avec la durée propre de
+  chaque image (concat de ffmpeg), montré à 60 i/s comme un écran à 60 Hz montre le jeu. La bande son suit ces durées
+  (`FilmTape.at`). Le film de preuve : `scripts/media/promo-profile.e2e.test.ts` (témoin en temps réel, film, sonde de parité).
 - **HDR10** : chaque image est relue en flottant (`__bh.film.hdrFrame`, `renderer.exportHDR` : l'image affichée en `rgba16float`,
   avant l'écran), l'interface composée au blanc SDR (203 cd/m², BT.2408), convertie BT.709 → BT.2020, encodée PQ (ST 2084), 10 bits,
   `libx265`, étiquette `hvc1` ; métadonnées d'affichage maître et MaxCLL bornées par `settings.hdrPeak` × 203. Un aperçu SDR

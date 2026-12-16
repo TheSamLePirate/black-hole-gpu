@@ -14,6 +14,11 @@
 //   PROMO_FPS          24 | 25 | 30 | 50 | 60 | game       the film's rate; `game`: the game's own, measured at these settings before
 //                                                         the film (frames drawn in a 2 s window), then filmed at it
 //   PROMO_FLARE        0 | 1                               the lens's ghosts and halo (settings.lensFlare: 1 → 0.02, 0 → none)
+//   PROMO_PROFILE      0 | 1                               (PLAN-REGLAGES-MACHINES RM12) the film at the machine's real profile: the
+//                                                         game in its automatic mode chooses the pixel ratio, the scale, the shading
+//                                                         and the subsampling per environment, as for the player (PROMO_PIXEL_RATIO,
+//                                                         _SUBSAMPLING, _SHADING, _SCALE refused with it; HDR too — Q15); with
+//                                                         PROMO_FPS=game the rate measured at each shot
 
 /** The values each setting offers (the dashboard's choices, the server's check). */
 export const PROMO_CHOICES = {
@@ -25,6 +30,7 @@ export const PROMO_CHOICES = {
   scale: [1, 0.833, 0.75, 0.667, 0.5],
   fps: [24, 25, 30, 50, 60, "game"],
   flare: [false, true],
+  profile: [false, true],
 } as const;
 
 /** lensFlare's strength when on (Sam: « on : 0.02, off : 0 ») */
@@ -51,6 +57,8 @@ export interface PromoRender {
   fps: number | "game";
   /** settings.lensFlare */
   flare: number;
+  /** (RM12) at the machine's real profile: the game's own choice of the four settings above, per environment */
+  profile: boolean;
 }
 
 /** The environment's names (the dashboard's allowed list). */
@@ -63,6 +71,7 @@ export const PROMO_ENV = [
   "PROMO_SCALE",
   "PROMO_FPS",
   "PROMO_FLARE",
+  "PROMO_PROFILE",
   // (the films' own: their length, their data waited for, the 1080p films' defaults)
   "PROMO_S",
   "PROMO_WAIT",
@@ -89,6 +98,14 @@ const pick = <T extends string | number | boolean>(name: string, raw: string | u
 export function promoRender(env: Record<string, string | undefined> = process.env): PromoRender {
   const full = env.PROMO_FULL === "1";
   const res = pick("PROMO_RES", env.PROMO_RES, PROMO_CHOICES.res, full ? 1080 : 720);
+  const profile = pick("PROMO_PROFILE", env.PROMO_PROFILE, PROMO_CHOICES.profile, false);
+  // (RM12: the game's choice — a setting of quality asked over it would film another game than the player's)
+  if (profile) {
+    const over = ["PROMO_PIXEL_RATIO", "PROMO_SUBSAMPLING", "PROMO_SHADING", "PROMO_SCALE", "PROMO_HDR"].filter(
+      (k) => env[k] !== undefined && env[k] !== "" && !(k === "PROMO_HDR" && ["0", "off", "false"].includes(env[k]!.trim().toLowerCase())),
+    );
+    if (over.length) throw new Error(`PROMO_PROFILE=1 with ${over.join(", ")}: the profile chooses them (HDR: Q15)`);
+  }
   return {
     width: res === 1080 ? 1920 : 1280,
     height: res,
@@ -100,6 +117,7 @@ export function promoRender(env: Record<string, string | undefined> = process.en
     scale: pick("PROMO_SCALE", env.PROMO_SCALE, PROMO_CHOICES.scale, res === 1080 ? 1 : 0.5),
     fps: pick("PROMO_FPS", env.PROMO_FPS, PROMO_CHOICES.fps, 24),
     flare: pick("PROMO_FLARE", env.PROMO_FLARE, PROMO_CHOICES.flare, false) ? PROMO_FLARE_ON : 0,
+    profile,
   };
 }
 
@@ -110,10 +128,19 @@ export function promoTimeout(ms: number, env: Record<string, string | undefined>
   return Math.round(ms * Math.max(1, r * r));
 }
 
-/** The settings in a few words (the scenario's banner, the dashboard's run titles, cuts.json). */
-export function promoLabel(r: PromoRender, fps?: number): string {
-  const rate = r.fps === "game" ? `${fps ? `${fps} i/s` : "?"} (le jeu)` : `${r.fps} i/s`;
+/** The settings in a few words (the scenario's banner, the dashboard's run titles, cuts.json) — at the real profile (RM12), the machine
+ *  named when known (`machine`: its class's label, `__bh.machine().class.label`). */
+export function promoLabel(r: PromoRender, fps?: number, machine?: string | null): string {
+  const rate =
+    r.fps === "game" ? (r.profile ? "la cadence du jeu, plan par plan" : `${fps ? `${fps} i/s` : "?"} (le jeu)`) : `${r.fps} i/s`;
   const pct = (x: number) => `${Math.round(x * 1000) / 10} %`;
+  if (r.profile)
+    return [
+      `${r.height}p SDR`,
+      rate,
+      `profil réel${machine ? ` de ${machine}` : machine === null ? " (machine inconnue : budget seul)" : ""}`,
+      `reflets ${r.flare > 0 ? r.flare : "non"}`,
+    ].join(" · ");
   return [
     `${r.height}p ${r.hdr ? "HDR10" : "SDR"}`,
     rate,

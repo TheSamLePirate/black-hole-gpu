@@ -63,19 +63,44 @@ export class FilmTape {
 
   /** the step armed is a later sub-image's of the frame taped last (RV6): its pass tapes into that frame */
   private same = false;
+  /** the armed step's length [s] (NaN: not said — the frame's time is then its index at the film's rate) */
+  private dtArmed = Number.NaN;
+  /** (PLAN-REGLAGES-MACHINES RM12) each captured frame's start on the film's time [s], when every step said its length — a film whose
+   *  rate changes from shot to shot (the game's, measured at each): its frames do not lie at f/fps */
+  at: number[] = [];
+  /** the film's time at the end of the last frame captured [s] */
+  private end = 0;
 
   /** A step made by the film (`__bh.film.frame`): `take` — a frame the director captures (false: a pre-roll's, played unseen);
-   *  `same` — a later sub-image's step of the frame under way (PLAN-RENDU-VIDEO-AAA RV6): taped into it, not a new frame. */
-  stepped(take: boolean, same = false) {
+   *  `same` — a later sub-image's step of the frame under way (PLAN-RENDU-VIDEO-AAA RV6): taped into it, not a new frame; `dt` — its
+   *  length [s], the frame's share of the film's time. */
+  stepped(take: boolean, same = false, dt = Number.NaN) {
     this.armed = take;
     this.same = same;
+    this.dtArmed = dt;
   }
 
   /** The loop's pass begins (main.ts): the frame stepped since the last pass is taped by this one, nothing else is. */
   pass() {
-    this.open = this.armed ? (this.same && this.taken > 0 ? this.taken - 1 : this.taken++) : -1;
+    if (this.armed && !(this.same && this.taken > 0)) {
+      // (its time on the film's clock kept while every frame said its length: one not said and the times are the index's again)
+      if (Number.isFinite(this.dtArmed) && this.at.length === this.taken) {
+        this.at.push(this.end);
+        this.end += this.dtArmed;
+      }
+      this.open = this.taken++;
+    } else this.open = this.armed ? this.taken - 1 : -1;
     this.armed = false;
     this.same = false;
+  }
+
+  /** A frame's start on the film's time [s]: its own when every frame said its length, else its index at `fps`. */
+  timeOf(f: number, fps: number): number {
+    return this.at.length === this.taken && f < this.at.length ? this.at[f]! : f / fps;
+  }
+  /** The film's length [s]: its frames' own lengths summed, else its frames at `fps`. */
+  seconds(fps: number): number {
+    return this.at.length === this.taken && this.taken > 0 ? this.end : this.taken / fps;
   }
 
   /** A recording's pass (studio/rec-session.ts, PLAN-RENDU-VIDEO-AAA RV4): every pass tapes, into the frame the recording keeps next —
@@ -190,7 +215,7 @@ export interface TimedCall {
 
 /** A film's tape as timed calls: frame f at f / fps. */
 export function tapeCalls(tape: FilmTape, fps: number): TimedCall[] {
-  return tape.recs.map((r) => ({ t: r.f / fps, r }));
+  return tape.recs.map((r) => ({ t: tape.timeOf(r.f, fps), r }));
 }
 
 /** A recording's sound cut for a film of [from, to] of it (PLAN-RENDU-VIDEO-AAA RV4): each call at its frame's time less `from`; before
@@ -264,7 +289,8 @@ export function renderTape(
   tape: FilmTape,
   o: { fps: number; frames: number; mix: FilmMix; sampleRate?: number; make: (ctx: BaseAudioContext) => SoundEngine },
 ): Promise<AudioBuffer> {
-  return renderCalls(tapeCalls(tape, o.fps), { seconds: o.frames / o.fps, mix: o.mix, sampleRate: o.sampleRate, make: o.make });
+  const seconds = o.frames === tape.taken ? tape.seconds(o.fps) : o.frames / o.fps;
+  return renderCalls(tapeCalls(tape, o.fps), { seconds, mix: o.mix, sampleRate: o.sampleRate, make: o.make });
 }
 
 /** An audio buffer as a 16-bit PCM WAV file (its channels interleaved, clipped to ±1). */

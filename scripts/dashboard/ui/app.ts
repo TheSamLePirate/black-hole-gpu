@@ -5041,6 +5041,16 @@ const PROMO_OPTS: { key: string; label: string; opts: [string, string][]; hint?:
     ],
   },
   {
+    // (PLAN-REGLAGES-MACHINES RM12: the game's own choice per environment — the four settings below and HDR then not sent)
+    key: "PROMO_PROFILE",
+    label: "Settings",
+    opts: [
+      ["0", "chosen below"],
+      ["1", "the machine's real profile"],
+    ],
+    hint: "« real profile »: the game in its automatic mode picks pixel ratio, scale, shading, subsampling per environment, as for a player (SDR)",
+  },
+  {
     key: "PROMO_HDR",
     label: "HDR",
     opts: [
@@ -5151,7 +5161,7 @@ const isRealtime = (film: string) => !film.startsWith("promo-");
  *  cadence first */
 function promoOpts(realtime: boolean): typeof PROMO_OPTS {
   if (!realtime) return PROMO_OPTS;
-  return PROMO_OPTS.filter((o) => o.key !== "PROMO_HDR" && o.key !== "PROMO_WAIT").map((o) =>
+  return PROMO_OPTS.filter((o) => o.key !== "PROMO_HDR" && o.key !== "PROMO_WAIT" && o.key !== "PROMO_PROFILE").map((o) =>
     o.key === "PROMO_FPS"
       ? {
           ...o,
@@ -5169,6 +5179,9 @@ const promoEnv = (): Record<string, string> => {
     const v = store[o.key] ?? o.def ?? o.opts[0]![0];
     if (v !== "") env[o.key] = v;
   }
+  // (RM12: at the real profile, the game chooses them — promoRender refuses them asked)
+  if (env.PROMO_PROFILE === "1")
+    for (const k of ["PROMO_HDR", "PROMO_PIXEL_RATIO", "PROMO_SUBSAMPLING", "PROMO_SHADING", "PROMO_SCALE"]) delete env[k];
   if (!rt && PR.seconds.trim()) env.PROMO_S = PR.seconds.trim();
   return env;
 };

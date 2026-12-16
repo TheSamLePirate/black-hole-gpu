@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { FilmTape, levelOf, tapeStops, wavOf } from "../src/audio/film-sound";
+import { FilmTape, levelOf, tapeCalls, tapeStops, wavOf } from "../src/audio/film-sound";
 
 // A film's sound taped frame by frame (docs/PLAN-VIDEOS-PROMO.md PV3): only the pass after a captured frame's step tapes, the
 // continuous calls one state a frame, the beeps and alerts left out; the offline render's stops on its quantum; the WAV written.
@@ -50,6 +50,41 @@ test("the tape: a captured frame's pass alone, one state a frame, the game's own
   // (a call that cannot be copied — a function in it — dropped, not thrown)
   T.rec("craftFrame", [null, { toEar: () => 0 }, 0.04]);
   expect(T.recs).toHaveLength(5);
+});
+
+test("RM12 — a film whose rate changes shot to shot: each frame at its own time, the length its frames' summed", () => {
+  // (two frames at 24 i/s, a pre-roll, then three at 32 i/s — the game's rate measured at the next shot —, one sub-image (RV6) taped
+  // into its frame: no time of its own)
+  const T = new FilmTape();
+  for (const dt of [1 / 24, 1 / 24]) {
+    T.stepped(true, false, dt);
+    T.pass();
+    T.rec("update", [{ f: T.taken }]);
+  }
+  T.stepped(false, false, 1 / 32);
+  T.pass();
+  for (const dt of [1 / 32, 1 / 32, 1 / 32]) {
+    T.stepped(true, false, dt);
+    T.pass();
+    T.rec("update", [{ f: T.taken }]);
+  }
+  T.stepped(true, true, 1 / 64);
+  T.pass();
+  expect(T.taken).toBe(5);
+  const at = tapeCalls(T, 24).map((c) => c.t);
+  expect(at.map((t) => Math.round(t * 1e6) / 1e6)).toEqual(
+    [0, 1 / 24, 2 / 24, 2 / 24 + 1 / 32, 2 / 24 + 2 / 32].map((t) => Math.round(t * 1e6) / 1e6),
+  );
+  expect(T.seconds(24)).toBeCloseTo(2 / 24 + 3 / 32, 9);
+  // (negative witness: steps that do not say their length — a recording's, the Studio's — keep the index's time at the film's rate)
+  const U = new FilmTape();
+  for (let k = 0; k < 3; k++) {
+    U.stepped(true);
+    U.pass();
+    U.rec("update", [{ k }]);
+  }
+  expect(tapeCalls(U, 25).map((c) => c.t)).toEqual([0, 1 / 25, 2 / 25]);
+  expect(U.seconds(25)).toBeCloseTo(3 / 25, 9);
 });
 
 test("the offline render's stops: each frame's time on the 128-sample quantum", () => {

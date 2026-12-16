@@ -12,6 +12,7 @@ test("promo settings: the e2e's defaults (720p, raster at 0.5, every pixel, 24 i
     scale: 0.5,
     fps: 24,
     flare: 0,
+    profile: false,
   });
   const full = promoRender({ PROMO_FULL: "1" });
   expect([full.width, full.height, full.scale]).toEqual([1920, 1080, 1]);
@@ -41,6 +42,7 @@ test("promo settings: every choice Sam listed read, a value not offered refused 
     scale: 0.833,
     fps: "game",
     flare: PROMO_FLARE_ON,
+    profile: false,
   });
   expect(promoRender({ PROMO_SUBSAMPLING: "auto", PROMO_FPS: "30" })).toMatchObject({ subsampling: "auto", fps: 30 });
   expect(() => promoRender({ PROMO_RES: "900" })).toThrow("PROMO_RES=900");
@@ -58,6 +60,25 @@ test("promo settings: the dashboard's environment — only PROMO_* names through
   expect(() => promoEnvChecked({ PROMO_S: "1000" })).toThrow("PROMO_S");
   expect(() => promoEnvChecked({ PROMO_SCALE: "0.4" })).toThrow("PROMO_SCALE");
   expect(() => promoEnvChecked({ PROMO_WAIT: "yes" })).toThrow("PROMO_WAIT");
+});
+
+test("RM12 — PROMO_PROFILE: the machine's real profile, the settings it chooses refused when asked over it, its label", () => {
+  const r = promoRender({ PROMO_PROFILE: "1", PROMO_FPS: "game", PROMO_FLARE: "1" });
+  expect(r).toMatchObject({ profile: true, fps: "game", flare: PROMO_FLARE_ON, hdr: false });
+  // (a quality setting asked over the profile: another game than the player's — refused, by name; SDR said explicitly is the same)
+  expect(() => promoRender({ PROMO_PROFILE: "1", PROMO_PIXEL_RATIO: "1" })).toThrow("PROMO_PIXEL_RATIO");
+  expect(() => promoRender({ PROMO_PROFILE: "1", PROMO_SCALE: "0.5", PROMO_SHADING: "every" })).toThrow("PROMO_SHADING, PROMO_SCALE");
+  expect(() => promoRender({ PROMO_PROFILE: "1", PROMO_HDR: "1" })).toThrow("PROMO_HDR");
+  expect(promoRender({ PROMO_PROFILE: "1", PROMO_HDR: "0" }).profile).toBe(true);
+  expect(() => promoRender({ PROMO_PROFILE: "yes" })).toThrow("PROMO_PROFILE=yes");
+  // (without it, the asked settings as before: negative witness)
+  expect(promoRender({ PROMO_PROFILE: "0", PROMO_PIXEL_RATIO: "1.5" })).toMatchObject({ profile: false, pixelRatio: 1.5 });
+  expect(promoLabel(r, undefined, "kerr-mini")).toBe(
+    "720p SDR · la cadence du jeu, plan par plan · profil réel de kerr-mini · reflets 0.02",
+  );
+  expect(promoLabel(r, undefined, null)).toContain("machine inconnue");
+  expect(promoEnvChecked({ PROMO_PROFILE: "1", PROMO_FPS: "game" })).toEqual({ PROMO_PROFILE: "1", PROMO_FPS: "game" });
+  expect(() => promoEnvChecked({ PROMO_PROFILE: "1", PROMO_SUBSAMPLING: "2" })).toThrow("PROMO_SUBSAMPLING");
 });
 
 test("promo settings: label and folder", () => {

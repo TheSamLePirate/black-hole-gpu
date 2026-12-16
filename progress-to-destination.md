@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 16 déc. 00:05 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 16 déc. 00:10 UTC)
 
 **Décision de Sam (15 déc.) : plus de mode tracé à la surface de la Terre.** Le sol et le décor proches se rendent en raster
 seulement ; le chemin tracé n'y est plus validé ni mesuré. Son retrait (réglage `earthPipeline`, noyaux, compilations) reste à
@@ -41,7 +41,7 @@ sa proposition, Q20 (style du filaire) à Sam. D1 (le classificateur d'environne
 deux Macs), D3 (les profils : le budget des gouverneurs par machine) et D4 (la machine reconnue, son profil pris ; le rafraîchissement
 de l'écran mesuré juste — le mini vise 30 ms, avant 15) faits ; **fin de D tenue : le plancher dans les dix environnements, kerr-mini
 10/10 (2/10 avec le budget seul), M1 Max 10/10 joué chaud** ; RM13 (banc de nuit des profils, kit machine, vue « Profils ») fait sauf
-le profil de kerr-pc (injoignable) ; restent la marge de l'orage du mini, les votes de qualité (RM3/RM4), Q25 (le mini à 60 Hz).
+le profil de kerr-pc (injoignable) ; **RM12 fait (16 déc.) : films au profil réel sur les deux Macs, la cadence mesurée en mouvement à chaque plan, parité structurelle 6/6, parité d’image 4/6 (mer non jugeable à pose figée)** — Q12, Q13, Q15 à Sam ; restent la marge de l'orage du mini, les votes de qualité (RM3/RM4), Q25 (le mini à 60 Hz).
 
 **Immeubles pendant une éclipse (15 déc.)** — En totalité, les murs de Burgos brillaient en orange : la lumière renvoyée par le sol
 prenait le plein Soleil. Corrigé dans le raster, le sol tracé et le décor tracé ; murs ÷ ciel 5,3 → 0,40, gardé par l'e2e
@@ -179,7 +179,53 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
-### 2026-12-16 00:05 UTC — Fin de D tenue : le plancher dans les dix environnements, kerr-mini 10/10 et M1 Max 10/10 (PLAN-REGLAGES-MACHINES RM5–RM6, §8, J0 §2)
+### 2026-12-16 00:10 UTC — RM12 : les films au profil réel de la machine, la cadence du jeu mesurée à chaque plan (PLAN-REGLAGES-MACHINES phase D, §19 parcours complets, §8)
+
+**Contribution à la destination.** Les films promo montrent enfin le jeu tel qu'un joueur l'a sur la machine (décision D3 du plan) : même
+profil par environnement, même toile, même cadence — et non plus des réglages forcés au maximum. Mode speed (B–D) ; e2e de preuve sur
+kerr-mini et le M1 Max.
+
+**Changements.**
+- `tests/e2e/lib/promo-settings.ts` : `PROMO_PROFILE` (0/1) ; les réglages de qualité demandés par-dessus sont refusés par leur nom, HDR
+  compris (Q15). Le tableau de bord propose « the machine's real profile » et n'envoie alors plus ces réglages.
+- `tests/e2e/lib/director.ts` : en mode profil, seuls les réglages hors qualité sont posés, sans `forceScale`. `render.seen` garde
+  l'environnement, la classe, le profil et la toile. La cadence est mesurée à chaque plan, en mouvement, dans la page. Le temps du
+  film se compte en durées d'images (`P.t`), avec `render.rates` et `render.seconds`. L'encodage passe par le concat de ffmpeg quand
+  les cadences varient, montré à 60 i/s. La feuille de style « film propre » est partagée (`FILM_CLEAN_JS`).
+- `src/audio/film-sound.ts`, `src/studio/film-clock.ts` : la bande garde l'instant de chaque image (`FilmTape.at`), de sorte que le
+  son suit des cadences qui changent. Les films à pas fixe gardent le même son ; un test le vérifie dans les deux sens.
+- `scripts/media/promo-profile.e2e.test.ts` (nouveau, tool-media) : le témoin en temps réel, puis le film, la sonde de parité et le
+  carton dessiné par la page.
+- Les références : VIDEOS-PROMO §2–3, E2E.md, E2E-CATALOGUE, la ligne RM12 du plan, le carnet `films-rendus.md` et
+  `reglages-machines/films/`.
+- Correction : l'entrée « Fin de D tenue » était datée du 16 déc. 00:05 UTC ; son commit est du 15 déc. 23:09 UTC. Elle est
+  redatée au 15 déc. 23:05.
+
+**Preuves.**
+- **Mesuré, kerr-mini** (run `20261216-005729-rm12-film-mini5`, réussi), cadence du film au plan contre cadence jouée :
+  - orbite 42 contre 42,6 ;
+  - mer 54 contre 59,9 ;
+  - Gargantua 47 contre 41,4.
+- **Mesuré, M1 Max** (e2e local, réussi) : 60/60,2, 59/60,6, 60/61,7.
+- **Parité structurelle 6/6** : environnement, profil et toile identiques, aucun écart.
+- **Parité d'image (SSIM à pose figée) 4/6** : l'orbite et Gargantua sur les deux machines. La mer n'est pas jugeable : ses données
+  proches ne sont jamais prêtes à 60 s, et ses nuages avancent sur l'horloge réelle.
+- **Témoins de la sonde.** A/A en négatif ; profil défait (ratio moitié, ombrage quart) en positif, vu partout sauf sur la mer.
+  Avant la toile pleine taille et `__bh.resize`, ces témoins ne séparaient rien (4 passages corrigés en route).
+- **Ce que la mesure a appris.** L'ancienne cadence `game`, prise sur une vue figée, donnait 21 i/s pour un jeu à 58 : le jeu affine
+  la vue immobile.
+- **Statique** : tsc, Biome, 28 tests ciblés (`film-sound`, `promo-settings`, `director-promo`), les garde-fous e2e (32),
+  `check:impact`, `check:proofs`, `proof-map --check`, `pipeline-inventory --check`.
+
+**Limites et suite.**
+- Les films de 4 s par environnement sont des films de preuve, pas des films promo.
+- Les films de PV5 attendent **Q12**, la bande-annonce **Q13**, les profils HDR **Q15**.
+- Il n'y a pas de film `E2E_RECORD=1` : la partie jouée du test tient lieu de témoin.
+- La sonde de parité en mouvement reste à écrire.
+- Un seul passage réussi par machine.
+- kerr-pc est toujours injoignable.
+
+### 2026-12-15 23:05 UTC — Fin de D tenue : le plancher dans les dix environnements, kerr-mini 10/10 et M1 Max 10/10 (PLAN-REGLAGES-MACHINES RM5–RM6, §8, J0 §2)
 
 - **Contribution** : le critère de fin de D est atteint, sur un passage par machine. Le mini tient 24 images/s partout, contre 2
   environnements sur 10 avec le budget seul. Le M1 Max tient 30 partout, joué chaud.

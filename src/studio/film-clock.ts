@@ -80,7 +80,7 @@ export class FilmClock {
       this.d.advance(dt);
       o.apply();
     } else this.d.step(dt);
-    sound.tape?.stepped(o.take !== false, !!o.sub);
+    sound.tape?.stepped(o.take !== false, !!o.sub, dt);
     if (!o.sub) r.frames++;
     // (the craft's poses — its gear, its control surfaces — moved by the step: main.ts's loop gives them this, not its wall time)
     this.d.filmHold.dt += dt;

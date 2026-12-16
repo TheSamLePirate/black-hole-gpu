@@ -413,7 +413,7 @@ de Jupiter ».
   sans fin) — seuls les dossiers sont lus, une erreur est dite ; la durée tapée était perdue (réglages lus au dernier affichage, pas au
   clic) ; un run annulé était étiqueté « réglages non enregistrés (avant PV6) ».
 
-**Limites** : le film temps réel est SDR, sans son ; `PROMO_FPS=game` n'est mesuré qu'une fois ; le gain de vitesse de `veryfast` sur
+**Limites** : le film temps réel est SDR, sans son ; `PROMO_FPS=game` n'est mesuré qu'une fois (au profil réel, `PROMO_PROFILE=1`, il l'est à chaque plan et en mouvement depuis RM12 de PLAN-REGLAGES-MACHINES, 16 déc. 2026) ; le gain de vitesse de `veryfast` sur
 un long film n'est pas mesuré (3 s pour 24 s de 720p). Prochain : PV5, la bande-annonce (titres à demander à Sam).
 
 ## PV5 — les sept films et la bande-annonce (ouvert le 3 décembre 2026)

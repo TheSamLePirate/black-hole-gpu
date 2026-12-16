@@ -1,0 +1,191 @@
+{
+ "machine": "m1max",
+ "commit": "fbdcbb057",
+ "at": "2026-12-16T00:04:49.159Z",
+ "label": "720p SDR · la cadence du jeu, plan par plan · profil réel · reflets non",
+ "filmS": 4,
+ "witnessS": 6,
+ "envs": [
+  {
+   "id": "orbit",
+   "code": "E-ORB",
+   "missing": [],
+   "witness": {
+    "env": "E-ORB",
+    "machine": "m1max",
+    "label": "M1 Max",
+    "profile": {
+     "realtimeBudget": 17,
+     "pixelRatio": 0.75
+    },
+    "canvas": [
+     960,
+     540
+    ],
+    "fps": 60.2,
+    "ivP95": 19.4,
+    "images": 357
+   },
+   "film": {
+    "rate": 60,
+    "frames": 240,
+    "seconds": 4,
+    "seen": {
+     "t": 4,
+     "s": {
+      "quality": "game",
+      "earthPipeline": "raster",
+      "realtimeSubsampling": "auto",
+      "dynamicResolution": true,
+      "lensFlare": 0,
+      "hdr": "off",
+      "pathInView": false,
+      "hudPath": false
+     },
+     "canvas": [
+      960,
+      540
+     ],
+     "scale": 1,
+     "hdr": false,
+     "env": "E-ORB",
+     "machine": "m1max",
+     "profile": {
+      "realtimeBudget": 17,
+      "pixelRatio": 0.75
+     }
+    },
+    "drift": [],
+    "file": "remote-results/promo-profile/orbit/film.mp4"
+   },
+   "ssim": {
+    "film": 0.973554,
+    "aa": 0.979254,
+    "defeated": 0.850759
+   },
+   "parity": true
+  },
+  {
+   "id": "sea",
+   "code": "E-MER",
+   "missing": [
+    "scene data still missing for the stills at 60 s: near scene ready (quick)"
+   ],
+   "witness": {
+    "env": "E-MER",
+    "machine": "m1max",
+    "label": "M1 Max",
+    "profile": {
+     "realtimeBudget": 17,
+     "earthRasterScale": 0.6
+    },
+    "canvas": [
+     1280,
+     720
+    ],
+    "fps": 60.6,
+    "ivP95": 31,
+    "images": 357
+   },
+   "film": {
+    "rate": 59,
+    "frames": 236,
+    "seconds": 4,
+    "seen": {
+     "t": 4,
+     "s": {
+      "quality": "game",
+      "earthPipeline": "raster",
+      "realtimeSubsampling": "auto",
+      "dynamicResolution": true,
+      "lensFlare": 0,
+      "hdr": "off",
+      "pathInView": false,
+      "hudPath": false
+     },
+     "canvas": [
+      1280,
+      720
+     ],
+     "scale": 0.6,
+     "hdr": false,
+     "env": "E-MER",
+     "machine": "m1max",
+     "profile": {
+      "realtimeBudget": 17,
+      "earthRasterScale": 0.6
+     }
+    },
+    "drift": [],
+    "file": "remote-results/promo-profile/sea/film.mp4"
+   },
+   "ssim": {
+    "film": 0.674768,
+    "aa": 0.85264,
+    "defeated": 0.841933
+   },
+   "parity": false
+  },
+  {
+   "id": "gargantua",
+   "code": "E-ESP",
+   "missing": [],
+   "witness": {
+    "env": "E-ESP",
+    "machine": "m1max",
+    "label": "M1 Max",
+    "profile": {
+     "realtimeBudget": 17,
+     "pixelRatio": 0.75,
+     "farFieldLut": true
+    },
+    "canvas": [
+     960,
+     540
+    ],
+    "fps": 61.7,
+    "ivP95": 22.2,
+    "images": 357
+   },
+   "film": {
+    "rate": 60,
+    "frames": 240,
+    "seconds": 4,
+    "seen": {
+     "t": 4,
+     "s": {
+      "quality": "game",
+      "earthPipeline": "raster",
+      "realtimeSubsampling": "auto",
+      "dynamicResolution": true,
+      "lensFlare": 0,
+      "hdr": "off",
+      "pathInView": false,
+      "hudPath": false
+     },
+     "canvas": [
+      960,
+      540
+     ],
+     "scale": 0.6,
+     "hdr": false,
+     "env": "E-ESP",
+     "machine": "m1max",
+     "profile": {
+      "realtimeBudget": 17,
+      "pixelRatio": 0.75,
+      "farFieldLut": true
+     }
+    },
+    "drift": [],
+    "file": "remote-results/promo-profile/gargantua/film.mp4"
+   },
+   "ssim": {
+    "film": 0.9751,
+    "aa": 0.978761,
+    "defeated": 0.927925
+   },
+   "parity": true
+  }
+ ]
+}
