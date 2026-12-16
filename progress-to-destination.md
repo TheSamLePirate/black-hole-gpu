@@ -194,7 +194,8 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
   l'ancien appel remis donne 2 copies ; négatif : le source actuel 1) ; budgets resserrés. Docs : BASELINE « EW2 », PROGRESS,
   carnet `compilations.md`, GRAPHICS-PIPELINE §5.3/§5.5/§8 et annexe (`--write --sizes`), plan EW2.
 - **Mesuré (proxy D3D12, kerr-mini, Dawn 8154 ; aucun Windows)** : titre/espace `main` 161 → **52 s**, `env` 86 → 45 s ; Lune
-  317 → 164 s ; lunes 367 → 181 s ; Mars, Titan, Vénus 472–508 → 228–273 s ; photo de la Terre 486 → 347 s ; raster de la
+  317 → 164 s ; lunes 367 → 181 s ; Mars, Titan, Vénus 472–508 → 228–273 s ; photo de la Terre 486 → 347 s ; noyau général
+  (à la demande) `main` 3 010 → 1 568 s, `lut` 1 132 → 543 s ; raster de la
   Terre et témoins sans trou de ver inchangés (±10 %, le bruit) — `docs/progress/kernels/d3d12-proxy-2026-12-16-ew2.json`.
   **Image** : e2e `kernel-golden` (M1 Max, HEAD enregistré puis ce lot comparé) 0 valeur différente sur trois vues du trou de
   ver et Kerr, la Voie lactée 28 (A/A 26), la Lune 1,8 % (sous son A/A, qui ne se recharge pas pareil). **Metal** : `trace-ab`

@@ -272,7 +272,7 @@ read the traced kernels as ×2.5–12 heavier than at P10. **Most of that was th
   `tests/kernel-budget.test.ts` keeps one copy per kernel (witness: the old call site put back is seen, 2 copies).
 
 **D3D12 proxy, DXC wall seconds, kerr-mini, Dawn 8154, `--specialise`** — EW0 (07:55 UTC) → EW2
-(`d3d12-proxy-2026-12-16-ew2.json`, run `20261216-102237-ew2-proxy-after`). Unchanged code as a control: `earth-only` and
+(`d3d12-proxy-2026-12-16-ew2.json` and `-ew2-general.json`, run `20261216-102237-ew2-proxy-after`). Unchanged code as a control: `earth-only` and
 `eclipse` (no hole: no Dneg run) −11 … +3 % with the same DXIL — the noise.
 
 | profile | pipeline | EW0 [s] | EW2 [s] | | DXIL KB |
@@ -286,6 +286,8 @@ read the traced kernels as ×2.5–12 heavier than at P10. **Most of that was th
 | venus | `main` | 508 | 273 | −46 % | 1732 → 1350 |
 | (all game worlds) | `env` | 82–86 | 45–58 | −33 … −47 % | 1165 → 900 |
 | earth-photo | `main` | 486 | 347 | −29 % | 1704 → 1528 |
+| general (on demand) | `main` | 3010 | 1568 | −48 % | 3684 → 2915 |
+| general | `env` / `lut` | 161 / 1132 | 84 / 543 | −48 / −52 % | 1513 → 1142 / 3261 → 2498 |
 | earth-trace | `main` / `env` | 298 / 58 | 269 / 47 | noise | same DXIL |
 | earth-raster | `main` / `env` | 61 / 39 | 62 / 39 | 0 | same DXIL |
 | earth-only, eclipse | `main` / `env` | 77, 66 / 17, 16 | 70, 61 / 15, 16 | control | same DXIL |

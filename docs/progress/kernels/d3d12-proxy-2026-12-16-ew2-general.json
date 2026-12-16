@@ -1,0 +1,45 @@
+{
+ "date": "2026-12-16T10:40:01.286Z",
+ "tint": "/Users/olivierveinand/.cache/bh-d3d12/dawn/out/tint",
+ "dxc": "/Users/olivierveinand/.cache/bh-d3d12/dawn/out/dxc",
+ "shaderModel": "6_6",
+ "specialise": true,
+ "rows": [
+  {
+   "profile": "general",
+   "entry": "main",
+   "key": 16383,
+   "tintS": 4.482184209,
+   "tintMB": 243.171875,
+   "hlslKB": 911.5615234375,
+   "dxcS": 1567.703121625,
+   "dxcMB": 2595.90625,
+   "dxilKB": 2915.35546875,
+   "ok": true
+  },
+  {
+   "profile": "general",
+   "entry": "env",
+   "key": 16383,
+   "tintS": 2.5425787919999565,
+   "tintMB": 193.015625,
+   "hlslKB": 688.599609375,
+   "dxcS": 84.16681937499996,
+   "dxcMB": 1116.296875,
+   "dxilKB": 1141.84765625,
+   "ok": true
+  },
+  {
+   "profile": "general",
+   "entry": "lut",
+   "key": 16383,
+   "tintS": 3.9421674579998944,
+   "tintMB": 230.15625,
+   "hlslKB": 843.9765625,
+   "dxcS": 543.098672959,
+   "dxcMB": 2167.125,
+   "dxilKB": 2498.01953125,
+   "ok": true
+  }
+ ]
+}
