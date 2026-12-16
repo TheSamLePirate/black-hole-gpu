@@ -278,11 +278,11 @@
    "tests": 1,
    "failures": 0,
    "skipped": 0,
-   "time": 689.88,
-   "at": "2026-12-16T18:54:25.337Z",
-   "rev": "b9b9083e1",
+   "time": 509.79,
+   "at": "2026-12-16T19:18:30.819Z",
+   "rev": "dc338d5be",
    "failed": [],
-   "digest": "d50932e7a2e5c962",
+   "digest": "dde1524ecfb97e26",
    "inputs": 310
   },
   "modes-explore.test.ts": {
@@ -398,11 +398,11 @@
    "tests": 15,
    "failures": 0,
    "skipped": 0,
-   "time": 257.76,
-   "at": "2026-12-16T18:54:25.337Z",
-   "rev": "b9b9083e1",
+   "time": 169.92,
+   "at": "2026-12-16T19:18:30.819Z",
+   "rev": "dc338d5be",
    "failed": [],
-   "digest": "c5223dbebd3459d7",
+   "digest": "2bdf4b8633051b3b",
    "inputs": 309
   },
   "track-play-explore.test.ts": {
