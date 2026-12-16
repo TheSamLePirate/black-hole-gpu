@@ -243,6 +243,17 @@ export const CURRENT_LOAD_GRAPH: LoadGraph = {
       covers: ["K6", "K7", "K8", "K9", "K11"],
     },
     {
+      // (PLAN-REGLAGES-MACHINES B3, Sam's D36 — 16 Dec 2026: the gallery's scenes are B1's direct paths « scene:<name> », among them the
+      // hole's own — the observation band, polarisation, jet, hot spot, hot flow —; the weather panel's, the near weather's bit; the load
+      // screen's, the key each save kept)
+      id: "AH9",
+      label:
+        "un menu ouvert : les clés de ses choix compilées d'avance, deux à la fois, abandonnées à sa fermeture — galerie des scènes, météo, écran Charger",
+      at: { file: R, anchor: "menuAhead(keys: readonly number[])" },
+      covers: ["K1", "K2", "K3", "K4", "K5", "K9", "K12"],
+      sites: ["menuAhead()", "menuAheadStop()"],
+    },
+    {
       id: "AH7",
       label: "les arbres proches demandés dès le voile d'entrée",
       at: { file: "src/vegetation/tree-asset-load.ts", anchor: "export function preloadTreeAssets" },
@@ -304,7 +315,8 @@ export const CURRENT_LOAD_GRAPH: LoadGraph = {
       label: "scène choisie en jeu (panneau, #scene=, TARS, éclipse)",
       at: { file: M, anchor: "function applyPreset(name: string)" },
       works: ["K1", "K2", "K3", "K4", "K5", "K6", "K7", "K8", "K9", "K11", "D4", "D5", "D7", "D8"],
-      ahead: [],
+      // (the gallery's scenes asked ahead while it is open — B3, D36)
+      ahead: ["AH9"],
       // (V since B2 — stage 0 draws while the scene's kernel compiles —: observed at true cold on kerr-mini, the walk's Earth and
       // Gargantua, 15 Dec 2026, run 20261215-194608-b-end-walk; before, A 20.3 s)
       cold: "V",
@@ -346,7 +358,8 @@ export const CURRENT_LOAD_GRAPH: LoadGraph = {
       label: "sauvegarde chargée, import, #save=, #resume=1, point de reprise",
       at: { file: "src/game/tools.ts", anchor: "importSave" },
       works: ["K1", "K2", "K3", "K4", "K5", "K6", "K7", "K9", "K19", "D4", "D5"],
-      ahead: [],
+      // (the saves' kept keys asked ahead while the load screen is shown — B3, D36)
+      ahead: ["AH9"],
       // (observed at true cold on kerr-mini — the walk's save loaded, back by the Moon —, C6, run 20261215-203510-c-end-walk)
       cold: "V",
       warm: "V",
@@ -415,7 +428,7 @@ export const CURRENT_LOAD_GRAPH: LoadGraph = {
       label: "changement de météo",
       at: { file: M, anchor: "weatherChanged: () =>" },
       works: ["K12"],
-      ahead: ["AH5"],
+      ahead: ["AH5", "AH9"],
       cold: "V",
       warm: "I",
     },
@@ -567,11 +580,7 @@ export const LOAD_BASELINE: readonly string[] = [
   "load2:blind:T15:cold",
   "load2:blind:T19:cold",
   // LOAD-3 — the key bits nothing asks ahead
-  "load3:unanticipated:K1",
-  "load3:unanticipated:K2",
-  "load3:unanticipated:K3",
-  "load3:unanticipated:K4",
-  "load3:unanticipated:K5",
+  // (K1–K5 out, 16 Dec 2026: the scenes' gallery asks the hole's scenes' keys ahead — AH9, Sam's D36)
   // (K6, K7, K8, K11 out, 16 Dec 2026: the calibration's first launch asks the game's world's keys ahead — AH8, B1's explorer's list)
   "load3:unanticipated:K10",
   "load3:unanticipated:K20",

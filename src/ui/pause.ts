@@ -82,6 +82,9 @@ export interface PauseDeps {
   settings(): void;
   /** the Lab: every control (ui/panel.ts) */
   lab(): void;
+  /** PLAN-REGLAGES-MACHINES B3 (Sam's D36) — the load screen shown: the saves' kernels compiled ahead (renderer.menuAhead); left: dropped */
+  ahead?(keys: number[]): void;
+  aheadStop?(): void;
   help(): void;
   /** the controls screen (its back: this menu again) */
   controls(): void;
@@ -500,6 +503,12 @@ export class PauseMenu {
   private loadScreen(): MenuScreen {
     return {
       id: "pause:load",
+      // (the saves' own keys — the autosave first, then the most recent —, as many as a calibration)
+      enter: () => {
+        const keys = [autosave.get(), ...slots.list()].flatMap((g) => (g?.kernelKey?.v === 2 ? [g.kernelKey.key] : []));
+        this.d.ahead?.([...new Set(keys)].slice(0, 8));
+      },
+      leave: () => this.d.aheadStop?.(),
       build: () => {
         const list = h("div", { class: "pz-saves" });
         const load = (nm: string) => {

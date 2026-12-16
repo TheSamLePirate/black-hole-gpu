@@ -6,7 +6,7 @@
 // compile wanted while its key is here (renderer.wanted). Pure: tested under Bun (tests/anticipation.test.ts).
 
 /** who asked a key ahead */
-export type AnticipationSource = "title" | "voyage" | "ahead" | "calibration";
+export type AnticipationSource = "title" | "voyage" | "ahead" | "calibration" | "menu";
 
 export interface Anticipation {
   key: number;

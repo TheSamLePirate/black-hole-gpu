@@ -950,6 +950,7 @@ export class GameTools {
       scene: this.ctx.scene?.get() ?? null,
       // (not the player's own: a save is the game, not the screen it was played on)
       settings: pickSettings(s, "carried", "scene"),
+      ...(this.ctx.renderer ? { kernelKey: { v: 2 as const, key: this.ctx.renderer.kernelKey >>> 0 } } : {}),
       time: this.ctx.time(),
       ship: {
         piloting: c.piloting,

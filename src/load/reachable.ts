@@ -28,3 +28,23 @@ export function firstLaunchKeys(list: readonly ReachableKey[], device: { rasterH
   }
   return out;
 }
+
+/** B3 (Sam's D36, 16 Dec 2026) — the keys a menu of scenes offers, to compile ahead while it is open: each scene's own key on this
+ *  device (the explorer's direct path `scene:<name>`), the most likely first, one per kernel, those of `skip` (compiled) left out */
+export function sceneKeys(
+  list: readonly ReachableKey[],
+  names: readonly string[],
+  device: { rasterHint: boolean },
+  skip: (key: number) => boolean = () => false,
+): number[] {
+  const rank = (k: ReachableKey) => (device.rasterHint ? k.hint : k.noHint);
+  const wanted = new Set(names.map((n) => `scene:${n}`));
+  const kernels = new Set<number>();
+  const out: number[] = [];
+  for (const k of list.filter((x) => wanted.has(x.via) && rank(x) >= 0).sort((a, b) => rank(a) - rank(b))) {
+    if (kernels.has(k.kernel) || skip(k.key)) continue;
+    kernels.add(k.kernel);
+    out.push(k.key);
+  }
+  return out;
+}

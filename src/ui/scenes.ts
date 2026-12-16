@@ -12,6 +12,10 @@ export interface SceneGalleryOptions {
   apply: (name: string) => void;
   /** the scene applied last (null: none, or a saved flight) */
   current: () => string | null;
+  /** PLAN-REGLAGES-MACHINES B3 (Sam's D36) — the scenes shown, their kernels compiled ahead while the gallery is open (renderer.menuAhead) */
+  ahead?: (names: string[]) => void;
+  /** the gallery closed: those not compiled yet dropped */
+  aheadStop?: () => void;
 }
 
 export function sceneTitle(name: string) {
@@ -99,6 +103,7 @@ export class SceneGallery {
     if (!this.isOpen) return;
     this.unEscape?.();
     this.unEscape = undefined;
+    this.o.aheadStop?.();
     this.root.classList.remove("show");
     setTimeout(() => (this.root.hidden = true), 180);
     this.returnFocus?.focus?.();
@@ -136,6 +141,7 @@ export class SceneGallery {
     this.body.replaceChildren();
     const current = this.o.current();
     let any = false;
+    const shown: string[] = [];
     for (const g of SCENE_GROUPS) {
       // (in the gallery's own order)
       const order = Object.keys(PRESET_INFO);
@@ -143,11 +149,14 @@ export class SceneGallery {
       const names = this.o.names.filter((n) => sceneGroup(n) === g.id && this.matches(n)).sort((a, b) => rank(a) - rank(b));
       if (!names.length) continue;
       any = true;
+      shown.push(...names);
       const grid = h("div", "sg-grid");
       for (const name of names) grid.append(this.card(name, name === current));
       this.body.append(h("h3", "sg-gtitle", t(g.label), h("small", "", t(g.hint))), grid);
     }
     if (!any) this.body.append(h("p", "sg-empty", `No scene matches “${this.query}”.`));
+    // (the scenes shown — a group, a search — asked ahead, the gallery open)
+    if (this.isOpen) this.o.ahead?.(shown);
   }
 
   private card(name: string, current: boolean) {

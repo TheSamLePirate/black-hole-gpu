@@ -1219,7 +1219,8 @@ while `earthTiles.pending > 0`, and `held image` while `holdImage` runs. The reg
   objects outlined; elsewhere the graticule's globe; on the Earth its coastlines and land borders over both), 0 the graticule alone
   (no wire pass — a lever of measure). Any other value is taken as 1; the mock-ups 2 (scanner) and 3 (hologram) were removed with
   D32. A lever, no player setting.
-- `anticipation()` (15 Dec 2026, B3) → `{ asked, inTime, late, wasted, wanted, bySource: {title|voyage|ahead|calibration: {asked,
+- `anticipation()` (15 Dec 2026, B3; source `menu` since 16 Dec — Sam's D36: the keys an open menu offers, `renderer.menuAhead`)
+  → `{ asked, inTime, late, wasted, wanted, bySource: {title|voyage|ahead|calibration|menu: {asked,
   inTime, late, wasted}}, headStartMs, entries: [{key, source, askedAt, readyAt, usedAt, droppedAt}] }`: the kernels compiled ahead
   (`renderer.anticipation`) and what became of each — ready before the camera's first frame on it (in time; `headStartMs` the median
   margin), used before it was ready (late), dropped once ready (a compile for nothing). `anticipationReset()`: its past emptied.

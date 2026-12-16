@@ -33,6 +33,10 @@ export interface WeatherHost {
   realInfo?(): RealInfo;
   /** the setting changed: the scene redrawn */
   changed(keys: (keyof Settings)[]): void;
+  /** PLAN-REGLAGES-MACHINES B3 (Sam's D36) — the panel opened: the kernel its choices lead to compiled ahead (renderer.menuAhead) */
+  ahead?(): void;
+  /** the panel closed: that compile dropped if not in yet */
+  aheadStop?(): void;
 }
 
 export const WEATHER_NAMES: Record<WeatherPreset, { fr: string; en: string }> = {
@@ -360,10 +364,12 @@ export class WeatherPanel {
         this.close = null;
         clearInterval(this.timer);
         cancelAnimationFrame(this.raf);
+        this.host.aheadStop?.();
       },
     });
     this.close = m.close;
     this.build(root);
+    this.host.ahead?.();
   }
 
   private build(root: HTMLElement) {

@@ -406,7 +406,7 @@ import { C_MPS, M_SECONDS } from "./units";
 import { mouth, setSceneTime } from "./wormhole";
 import { fmtWarp, realTimeSpeed, stepWarp, warpLadder } from "./clock";
 import { clock, loading, setLeftWord } from "./loading";
-import { calibrator } from "./load/calibration";
+import { CALIBRATION_MAX, calibrator } from "./load/calibration";
 import { LoadsAction, STOPPED_TEXT } from "./load/loads-summary";
 import { CalibNotice, LabLoadsView } from "./ui/loads-ui";
 import { waitTracker } from "./load/wait-state";
@@ -2193,7 +2193,14 @@ async function main() {
     if (!pcm) return (await fallback()) ?? undefined;
     return (await sound.playRobot(pcm, VOICE_RATE, inside, effect)) ?? undefined;
   }
-  const scenes = new SceneGallery({ names: Object.keys(presets), apply: (name) => panel.applyScene(name), current: () => currentScene });
+  const scenes = new SceneGallery({
+    names: Object.keys(presets),
+    apply: (name) => panel.applyScene(name),
+    current: () => currentScene,
+    // (B3, Sam's D36: the scenes shown compiled ahead while the gallery is open — the most likely first, as many as a calibration)
+    ahead: (names) => void renderer.menuAhead(renderer.sceneKeysAhead(names).slice(0, CALIBRATION_MAX)),
+    aheadStop: () => void renderer.menuAheadStop(),
+  });
   panel.holdToasts = splash.gone.then(() => void (panel.holdToasts = null));
   const refreshGui = () => {
     panel.refresh();
@@ -4629,6 +4636,9 @@ async function main() {
       },
       settings: () => playerSettings.open(() => pauseMenu?.open()),
       lab: () => panel.openLab(),
+      // (B3, Sam's D36: the saves' kernels compiled ahead while the load screen is shown)
+      ahead: (keys) => void renderer.menuAhead(keys),
+      aheadStop: () => void renderer.menuAheadStop(),
       help: () => actions["btn-help"]!(),
       controls: () => {
         controlsBack = () => (pauseMenu ??= makePauseMenu()).open();
@@ -8985,6 +8995,9 @@ async function main() {
   // the weather (ui/weatherpanel.ts, PLAN-METEO W2): the HUD's Weather button, the pause menu
   const weatherPanel = new WeatherPanel({
     settings,
+    // (B3, Sam's D36: the near weather's kernel the panel's choices lead to, compiled ahead while it is open)
+    ahead: () => void renderer.menuAhead(renderer.weatherKeysAhead()),
+    aheadStop: () => void renderer.menuAheadStop(),
     place: () => camera.weatherPlace(),
     real: () => camera.weatherReal,
     realInfo: () => realWeather.last.info,

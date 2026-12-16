@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { CALIBRATION_MAX } from "../src/load/calibration";
-import { firstLaunchKeys, type ReachableKey } from "../src/load/reachable";
+import { firstLaunchKeys, type ReachableKey, sceneKeys } from "../src/load/reachable";
 import { REACHABLE_BY_SETTINGS, REACHABLE_KEYS } from "../src/load/reachable-keys";
 import { describeKernelKey } from "../src/system/kernel-key";
 import { FEATURE_RASTER_PRIMARY, nearKindOfKey } from "../src/system/tracer-kernels";
@@ -70,5 +70,34 @@ describe("the first launch's keys (firstLaunchKeys)", () => {
     expect(firstLaunchKeys(L, { rasterHint: false }, 2)).toEqual([1, 3]);
     // (the order is the device's rank, not the rows')
     expect(firstLaunchKeys([L[3]!, L[0]!], { rasterHint: true }, 8)).toEqual([1, 4]);
+  });
+});
+
+describe("B3 (Sam's D36) — the keys a menu of scenes offers", () => {
+  const list: ReachableKey[] = [
+    { key: 10, hint: 0, noHint: 0, kernel: 0, via: "scene:A" },
+    { key: 11, hint: 2, noHint: -1, kernel: 1, via: "scene:B" },
+    { key: 12, hint: 1, noHint: 1, kernel: 0, via: "scene:C" },
+    { key: 13, hint: 3, noHint: 2, kernel: 2, via: "scene:A › weather cloudy" },
+    { key: 14, hint: 4, noHint: 3, kernel: 3, via: "scene:D" },
+  ];
+  test("positive: each scene's own key on this device, the most likely first, one per kernel, those compiled left out", () => {
+    expect(sceneKeys(list, ["A", "B", "C", "D"], { rasterHint: true })).toEqual([10, 11, 14]);
+    // (no hint: B never there)
+    expect(sceneKeys(list, ["A", "B", "C", "D"], { rasterHint: false })).toEqual([10, 14]);
+    // (A compiled: C, of the same kernel, is the one asked)
+    expect(sceneKeys(list, ["A", "C"], { rasterHint: true }, (k) => k === 10)).toEqual([12]);
+  });
+  test("negative: a scene not shown, a path past a scene (not the scene's own key), an unknown scene — none", () => {
+    expect(sceneKeys(list, ["Z"], { rasterHint: true })).toEqual([]);
+    expect(sceneKeys(list, [], { rasterHint: true })).toEqual([]);
+    expect(sceneKeys(list, ["A"], { rasterHint: true })).not.toContain(13);
+  });
+  test("the real list: every scene key is a scene's direct path, and the hole's scenes carry the bits K1–K5 (AH9)", () => {
+    const direct = REACHABLE_KEYS.filter((k) => k.via.startsWith("scene:") && !k.via.includes("›"));
+    const names = direct.map((k) => k.via.slice("scene:".length));
+    const keys = sceneKeys(REACHABLE_KEYS, names, { rasterHint: true });
+    expect(keys.length).toBeGreaterThan(0);
+    for (const bit of [1, 2, 4, 8, 16]) expect(direct.some((k) => k.key & bit)).toBe(true);
   });
 });

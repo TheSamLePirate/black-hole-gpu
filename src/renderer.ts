@@ -49,7 +49,7 @@ import { composeKernelKey, KeyCensus, type KeyInputs, NO_KEY_INPUTS } from "./sy
 import { STAGE0_FADE_MS, Stage0, type Stage0Style, stage0Look } from "./system/stage0";
 import { AnticipationQueue } from "./load/anticipation";
 import { CALIBRATION_MAX, calibrationCounts, fingerprint, keyCostEta, TITLE_MAIN } from "./load/calibration";
-import { firstLaunchKeys } from "./load/reachable";
+import { firstLaunchKeys, sceneKeys } from "./load/reachable";
 import { REACHABLE_KEYS } from "./load/reachable-keys";
 import { WgslSpecialiser } from "./system/wgsl-specialise";
 import { RASTER_HINT_BINDING, RASTER_HINT_TEXTURE_LIMIT, SUN_SHADOW_BINDING, SUN_SHADOW_TEXTURE_LIMIT } from "./system/terrain-raster-hint";
@@ -5173,6 +5173,7 @@ export class Renderer {
       // (B3: the keys asked ahead — ready now? the camera's? —, their fate kept)
       this.anticipation.frame(now, this.featureKey, (k) => !!this.variants.get(k)?.rt);
       this.pumpCalibration();
+      if (this.menuTodo.length) this.pumpMenu();
     }
     if (!o.probe) {
       // (held back, the settled frame waits; let through, the image changes: drawn anew once this frame is out)
@@ -7435,7 +7436,7 @@ export class Renderer {
         slot.rt = await compile("main", () => (slot.rtGivenUp = true));
         // (B4: the calibration carried on by its compiles, not by frames — a title held still draws none, and the next key waited
         // for an image that never came; 16 Dec 2026, the first-launch probe)
-        if (this.calibrationTodo.length) this.calibrationTick();
+        if (this.calibrationTodo.length || this.menuTodo.length) this.calibrationTick();
         if (!slot.rt) return;
       }
       // (the raster's primary visibility: its kernels right after the image's — the trace leaves the patch's pixels to them)
@@ -7943,6 +7944,53 @@ export class Renderer {
   /** B4 — the calibration key under way and when it started; the keys in, each its time to ready [s] (calibration's announce) */
   private calibrationHead: { key: number; at: number } | null = null;
   private calibrationTook: { key: number; seconds: number }[] = [];
+  /** B3 (Sam's D36, 16 Dec 2026) — the keys an open menu offers (the scenes' gallery, the weather, the saves to load), compiled ahead
+   *  while it is open: at most two at a time (one while a calibration runs — the renderer keeps four kernels' sets), the next started
+   *  as one is in; dropped when it closes (those compiled stay). Their keys also enter the census once played, the next calibration's */
+  private menuTodo: number[] = [];
+  /** the keys a menu offers asked ahead, those not compiled yet (the list replaces the last menu's); their count */
+  menuAhead(keys: readonly number[]): number {
+    if (this.lost) return 0;
+    const now = performance.now();
+    this.anticipation.dropPending("menu", now);
+    this.menuTodo = [];
+    for (const key of keys) {
+      if (key === this.featureKey || this.variants.get(key)?.rt || this.menuTodo.includes(key)) continue;
+      this.anticipation.ask("menu", key, now);
+      this.menuTodo.push(key);
+    }
+    this.pumpMenu();
+    return this.menuTodo.length;
+  }
+  /** the menu closed: its keys not compiled yet dropped (the compile running finishes); their count */
+  menuAheadStop(): number {
+    this.menuTodo = [];
+    return this.anticipation.dropPending("menu", performance.now());
+  }
+  /** the menu's keys under way, at most two (one beside a calibration): the next started as one is in */
+  private pumpMenu() {
+    this.menuTodo = this.menuTodo.filter((k) => {
+      const v = this.variants.get(k);
+      return this.anticipation.has(k) && !v?.rt && !v?.failed && !v?.rtGivenUp;
+    });
+    const cap = this.calibrationTodo.length ? 1 : 2;
+    for (const k of this.menuTodo.slice(0, cap)) if (!this.variants.get(k)?.busy) this.traceVariant("rt", k);
+  }
+  /** B3 — the scenes' own keys on this device, to ask ahead when a menu of them opens (the gallery): the most likely first, one per
+   *  kernel, those compiled left out */
+  sceneKeysAhead(names: readonly string[]): number[] {
+    return sceneKeys(REACHABLE_KEYS, names, { rasterHint: this.rasterHint }, (k) => !!this.variants.get(k)?.rt);
+  }
+  /** B3 — the keys the weather panel's choices lead to from here: the near weather's bit (K12, 1024) turned the other way — the one
+   *  bit a change of weather moves; none under the Earth-raster profile, which fixes it for the whole low flight (AH5) */
+  weatherKeysAhead(): number[] {
+    if (this.featureKey === FEATURES_ALL || this.featureKey & FEATURE_RASTER_PRIMARY) return [];
+    return [this.featureKey ^ 1024];
+  }
+  /** the tracer's key of the live frame (a save keeps it: its kernel asked ahead when the load menu opens — B3) */
+  get kernelKey(): number {
+    return this.featureKey;
+  }
   /** B4 — the first launch's keys (no key kept): B1's reachable keys' most likely on this device (its raster's hint or not), one per
    *  kernel, those not compiled yet — the title's own is, the first image's —, at most the calibration's budget */
   firstKeys(): number[] {
@@ -12975,6 +13023,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
   private calibrationTick() {
     this.anticipation.frame(performance.now(), this.featureKey, (k) => !!this.variants.get(k)?.rt);
     this.pumpCalibration();
+    if (this.menuTodo.length) this.pumpMenu();
   }
   /** The tracer's compiles so far (docs/PLAN-LEAN-TRACER-KERNELS.md P0): each pipeline (its entry, "(quality)" for the
    *  refining one, "general …" for the every-feature ones), its features key, when it started [performance.now ms], how

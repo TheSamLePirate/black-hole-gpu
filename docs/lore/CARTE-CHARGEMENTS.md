@@ -75,11 +75,11 @@ Chaque ligne est une condition qui change `featureKey` dans `src/renderer.ts`, d
 
 | Id | Condition | Bit | Ligne | Déclencheurs de jeu | Anticipé ? |
 |---|---|---|---|---|---|
-| K1 | Bande d'observation (`band`) | 1 | 6657 | réglage | non |
-| K2 | Polarisation (hors trou de ver) | 2 | 6658 | réglage | non |
-| K3 | Jet | 4 | 6659 | réglage, scène | non |
-| K4 | Point chaud | 8 | 6660 | réglage, scène | non |
-| K5 | Flot chaud | 16 | 6661 | réglage, scène | non |
+| K1 | Bande d'observation (`band`) | 1 | 6657 | réglage | galerie des scènes ouverte (AH9, D36 — 16 déc. 2026) |
+| K2 | Polarisation (hors trou de ver) | 2 | 6658 | réglage | galerie des scènes ouverte (AH9) |
+| K3 | Jet | 4 | 6659 | réglage, scène | galerie des scènes ouverte (AH9) |
+| K4 | Point chaud | 8 | 6660 | réglage, scène | galerie des scènes ouverte (AH9) |
+| K5 | Flot chaud | 16 | 6661 | réglage, scène | galerie des scènes ouverte (AH9) |
 | K6 | Trou de ver | 32 | 6662 | réglage, scène | au premier lancement : la calibration (AH8, 16 déc. 2026) |
 | K7 | Disque épais | 64 | 6663 | réglage, scène | au premier lancement (AH8) |
 | K8 | Des corps dans la scène | 128 | 4058 | scène, côté du trou de ver | au premier lancement (AH8) |
@@ -221,6 +221,7 @@ Dans tout `src/`, **trois** endroits du jeu demandent une anticipation au render
 | `prewarmEarthFlight` | `titleHold`, titre ouvert depuis 8 s, hors e2e | 13204 | K19 et la cascade Terre-raster |
 | `renderer.departure` | `titleDepart` (titre : Vol libre, À pied) et `travelTo` quand le but est à moins de 60 km de la Terre | 598–609, 12383, 2590 | D4, D5 du lieu de départ |
 | `calibrator.start` (B4, AH8 ; ajout du 16 déc. 2026) | `titleHold`, titre ouvert depuis 8 s, hors e2e, une fois par session | à côté de `prewarmEarthFlight` | au premier lancement (aucune clé gardée), les clés atteignables les plus probables de l'appareil (B1, `load/reachable-keys.ts`, une par noyau, 8 au plus : le jeu du trou de ver, ses corps, la métrique, la Terre, la Lune, Mars, Vénus — K6, K7, K8, K9, K11) ; après un changement des shaders, les clés gardées du joueur |
+| `renderer.menuAhead` (B3, AH9, D36 ; ajout du 16 déc. 2026) | la galerie des scènes ouverte (ses scènes affichées), le panneau Météo ouvert, l'écran Charger montré ; `menuAheadStop` à leur fermeture | `ui/scenes.ts` `ahead`, `ui/weatherpanel.ts` `ahead`, `ui/pause.ts` `pause:load` `enter` | les clés de leurs choix : les scènes (explorateur B1, `sceneKeys`), le bit de météo proche retourné, les clés gardées par les sauvegardes (`GameSave.kernelKey`) ; deux compilations à la fois, abandonnées à la fermeture |
 
 (16 déc. 2026, B1 : `prewarmEarthFlight` compile le vol avec ses propres réglages — `settings.ts` `gameWorldSettings`, ceux du monde du
 jeu comme `atlasReady` les pose — et non plus avec ceux du titre. Au premier lancement, ceux du titre sont les réglages par défaut : il

@@ -32,6 +32,9 @@ export interface GameSave {
   scene?: string | null;
   /** the game's settings: the scene and what it carried (not the player's own) */
   settings: Partial<Settings>;
+  /** PLAN-REGLAGES-MACHINES B3 (Sam's D36, 16 Dec 2026) — the tracer's kernel key when saved, in its layout (v2: the near body's kind 4
+   *  bits since EW2's third lot): its kernel compiled ahead when the load menu opens (older saves: none) */
+  kernelKey?: { v: 2; key: number };
   time: number;
   character?: CharacterSave | null;
   ship: {
