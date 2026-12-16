@@ -99,7 +99,6 @@ export const PROOF_MAP: ProofEntry[] = [
   { prefix: "src/endurance.ts", kind: "e2e", by: ["dock-undock"], why: "the Endurance drawn and docked to" },
   { prefix: "src/docking-guidance.ts", kind: "e2e", by: ["assist-dock", "dock-undock"], why: "the docking's guidance flown" },
   { prefix: "src/holefleet.ts", kind: "e2e", by: ["gargantua-ground"], why: "the fleet around Gargantua" },
-  { prefix: "src/mipgen.ts", kind: "e2e", by: ["terrain-raster", "scripts/check-wgsl.ts"], why: "the mips generated on the GPU" },
   { prefix: "src/forest-shader.ts", kind: "e2e", by: ["forest-aaa", "scripts/check-wgsl.ts"], why: "the forest's shader" },
   { prefix: "src/readouts.ts", kind: "e2e", by: ["title-plane"], why: "the HUD's readouts" },
   { prefix: "src/chartoverlay.ts", kind: "e2e", by: ["sky-events"], why: "the sky chart's overlay" },
