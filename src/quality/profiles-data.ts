@@ -262,13 +262,14 @@ export const PROFILES: readonly Profile[] = [
     settings: {
       realtimeBudget: 17,
       earthRasterScale: 0.6,
-      pixelRatio: 0.6,
-      earthRasterShading: "quarter",
+      pixelRatio: 0.8,
+      earthRasterShading: "every",
     },
     p95: 55.1,
     p95Estimated: 15.14,
     governorsMs: 0,
-    source: "m1max-2026-12-15.json + m1max-2026-12-15-ladder.json (89023bb8f, 2026-12-15) — borrowed from E-METEO",
+    source:
+      "m1max-2026-12-15.json + m1max-2026-12-15-ladder.json (89023bb8f, 2026-12-15) — borrowed from E-METEO — Sam's choice after the votes (scripts/profiles.ts CHOSEN)",
   },
   {
     machine: "m1max",

@@ -46,6 +46,19 @@ const TIGHTEN: Record<string, Partial<Record<EnvId, Partial<Settings>>>> = {
   },
 };
 
+/**
+ * Sam's choices after his blind votes (RM4) — the values an environment takes over the optimiser's and TIGHTEN's, where he picked a finer
+ * image once its cost at the floor was measured: each entry with its decision and the run that measured it. Precision only (D6).
+ */
+const CHOSEN: Record<string, Partial<Record<EnvId, Partial<Settings>>>> = {
+  m1max: {
+    // (D33, Q30 — 16 Dec 2026: the night over Paris, ratio 0.8 and the full shading — the two levers the votes preferred: 60.2 / 50.8
+    // images/s fresh / hot against the profile's 61.2 / 55.6; the game off its profile 34.6 / 14, under the floor — run
+    // remote-results/inject-ab/2026-12-16T0618, docs/progress/reglages-machines/couts-reglages.md)
+    "E-NUIT": { pixelRatio: 0.8, earthRasterShading: "every" },
+  },
+};
+
 /** the kin whose sheet an environment borrows when it has none settled (the heaviest of them measured) */
 const KIN: Partial<Record<EnvId, EnvId[]>> = {
   "E-VILLE": ["E-RELIEF", "E-MER"],
@@ -169,6 +182,11 @@ for (const [machine, { f, sheet }] of merged) {
     if (tight) {
       Object.assign(p.settings, tight);
       p.source += " — tightened by D's big e2e (scripts/profiles.ts TIGHTEN)";
+    }
+    const chosen = CHOSEN[machine]?.[env];
+    if (chosen) {
+      Object.assign(p.settings, chosen);
+      p.source += " — Sam's choice after the votes (scripts/profiles.ts CHOSEN)";
     }
     profiles.push(p);
     console.log(`  ${machine} ${env} (${e.id}): p95 ${p.p95} ms → est. ${p.p95Estimated} ms — ${JSON.stringify(p.settings)}`);
