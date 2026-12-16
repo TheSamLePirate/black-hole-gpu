@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 16 déc. 05:16 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 16 déc. 05:24 UTC)
 
 **Décision de Sam (15 déc.) : plus de mode tracé à la surface de la Terre.** Le sol et le décor proches se rendent en raster
 seulement ; le chemin tracé n'y est plus validé ni mesuré. Son retrait (réglage `earthPipeline`, noyaux, compilations) reste à
@@ -178,6 +178,16 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-16 05:24 UTC — E pour Windows : décisions D29–D31, le proxy D3D12 en construction
+
+- **Destination** : §8, §19 (les machines modestes), PLAN-REGLAGES-MACHINES E (D28).
+- **Décisions de Sam** : D29 construire le proxy D3D12 ; D30 la cible, une petite carte (GTX 1650 / RX 6400), plancher 30 ;
+  D31 un PC à NVIDIA 4050 dans quelques jours (faire le maximum d'ici là) et la fiche des joueurs volontaires (EW4, au plan).
+- **En cours** : le proxy (Dawn `chromium/8154`, Tint + DXC) construit sur kerr-mini (run `20261216-062209-d3d12-proxy-build`,
+  `ninja` installé par Homebrew pour lui), ce Mac n'ayant que 27 Go libres et étant occupé.
+- **Noté** : le support de Windows de l'outillage, retiré avec kerr-pc (D20), se restaurera depuis `c4e242b94^` pour le PC à la
+  4050 ; WebGPU ne donne pas le modèle d'une carte — la classe de ce PC viendra du kit machine lancé dessus.
 
 ### 2026-12-16 05:16 UTC — Les votes relus : le profil ne s'applique qu'en automatique ; le coût d'une nuit plus fine sur le mini ; E pour Windows écrit
 
