@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 16 déc. 05:24 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 16 déc. 05:26 UTC)
 
 **Décision de Sam (15 déc.) : plus de mode tracé à la surface de la Terre.** Le sol et le décor proches se rendent en raster
 seulement ; le chemin tracé n'y est plus validé ni mesuré. Son retrait (réglage `earthPipeline`, noyaux, compilations) reste à
@@ -178,6 +178,17 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-16 05:26 UTC — D27 : trois maquettes du filaire de l'étage 0, dont le maillage vrai en lignes
+
+- **Destination** : §19 (une attente lisible) ; PLAN-REGLAGES-MACHINES C4, Q20 → D27.
+- **Fait** (par un agent dans son worktree, `1bb523223`) : `__bh.loads.setStage0Style(n)` — 0 graticule (défaut), 1 maillage vrai
+  en lignes (nouvelle passe raster `stage 0 wire` sur les triangles réels du sol posés par le raster du terrain), 2 balayage
+  scanner, 3 hologramme ; e2e `scripts/media/stage0-styles` et sa planche ; GRAPHICS-PIPELINE (C13b, C13b′), BH-API, catalogue.
+- **Preuve** : tsc, Biome, check-wgsl 102/102, `stage0` 6/6, tests unitaires 107 ; **coût mesuré (M1 Max, sans A/A)** : l'étage 0
+  0,04–0,30 ms, la passe du maillage 4,3–6,0 ms (non optimisée).
+- **Limites** : le maillage vrai ne vaut que près du sol terrestre (ailleurs le graticule) ; à Edwards, plat, il ressemble à une
+  grille ; kerr-mini non mesuré. **Suite** : le choix de Sam.
 
 ### 2026-12-16 05:24 UTC — E pour Windows : décisions D29–D31, le proxy D3D12 en construction
 
