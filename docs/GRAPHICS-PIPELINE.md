@@ -2151,6 +2151,14 @@ navigation — sur l'iPad une page quittée y gardait ~1,7 Gio de mémoire WebGP
 | 17 | Onglet caché | cartes et tuiles libérées (`renderer.ts:2146`) | — | — | — | — | — |
 | 18 | Perte du device | tout recréé ; cache navigateur des pipelines | tout | image figée puis reprise | oui | recréation à chaud 357 ms (8/10, PLAN-MONDE) | `__bh.gpu.lose()`, `generation()` |
 
+**Les compilations d'avance attendent un moment calme** (décision D38 de Sam, 16 déc. 2026, PLAN-REGLAGES-MACHINES B3/J7-7) : sur le
+M1 Max, le démarrage d'un pipeline fige l'image 58–91 ms (≈ 150–250 ms après lui, même servi par le cache de Chrome ; kerr-mini rien
+au-delà de son bruit — sonde `probes/anticipation-hitch`). Une compilation **non urgente** de la file `variantQueue` (calibration,
+clé en avance, voyage, menus, noyau général, LUT) ne démarre que si `renderer.compileQuiet()` : le jeu tenu (`session.holder()` : un
+menu, le titre, le voile, le retour du GPU) ou les mains du joueur lâchées depuis 2 s (clavier, pointeur sur la vue, manette) ; sinon
+elle est reprise un quart de seconde plus tard (`compilesHeldQuiet` les compte). Celle de l'image elle-même (urgente) part toujours.
+Mesuré sur le M1 Max (16 déc.) : mains sur les commandes, 0 compilation démarrée, 0 à-coup ; mains lâchées, 21 compilations, 9 à-coups.
+
 **Ce qui n'attend jamais les tuiles** : l'intro se lève sur la 1re image et les étapes de `loading` (cartes globales
 comprises, jamais les tuiles) ; le voile d'entrée n'attend que le noyau de la scène. La 1re image d'un vol terrestre est donc
 le ciel d'attente + le sol grossier ; la couverture utile arrive en ~8–40 s selon la région et le cache (France, mesures

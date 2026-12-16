@@ -223,6 +223,8 @@ export class GamepadInput {
   get connected() {
     return this.pad() !== null;
   }
+  /** the last poll that found the pad moved or pressed [performance.now()] (D38: the compiles ahead wait while the player flies) */
+  activeAt = -1e9;
 
   poll(): PadState | null {
     const p = this.pad();
@@ -245,6 +247,7 @@ export class GamepadInput {
     const zoom = (b(12) ? 1 : 0) - (b(13) ? 1 : 0);
     const move: PadState["move"] = [ly ? -ly : 0, lx, up, roll]; // (no −0: stick up is forward)
     const active = actions.length > 0 || zoom !== 0 || move.some((x) => x !== 0) || rx !== 0 || ry !== 0;
+    if (active) this.activeAt = performance.now();
     return {
       move,
       look: [rx, ry ? -ry : 0],

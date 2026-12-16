@@ -1,0 +1,259 @@
+{
+ "machine": "m1max",
+ "at": "2026-12-16T21:51:17.137Z",
+ "asked": 13,
+ "held": 1,
+ "before": {
+  "frames": 1778,
+  "medianMs": 8.3,
+  "p95Ms": 9.8,
+  "p99Ms": 16.3,
+  "maxMs": 18.2,
+  "bar": 50,
+  "hitches": 0
+ },
+ "active": {
+  "frames": 2395,
+  "medianMs": 8.3,
+  "p95Ms": 9.9,
+  "p99Ms": 10.3,
+  "maxMs": 17.8,
+  "bar": 50,
+  "hitches": 0,
+  "compilesStarted": 0
+ },
+ "idle": {
+  "frames": 2802,
+  "medianMs": 8.3,
+  "p95Ms": 10.3,
+  "p99Ms": 17,
+  "maxMs": 91.7,
+  "bar": 50,
+  "hitches": 9,
+  "compilesStarted": 21,
+  "nearStart": 9,
+  "placed": [
+   {
+    "ms": 83.4,
+    "afterStartMs": 250
+   },
+   {
+    "ms": 75.8,
+    "afterStartMs": 194
+   },
+   {
+    "ms": 82.7,
+    "afterStartMs": 201
+   },
+   {
+    "ms": 83.4,
+    "afterStartMs": 206
+   },
+   {
+    "ms": 59.5,
+    "afterStartMs": 175
+   },
+   {
+    "ms": 66.6,
+    "afterStartMs": 188
+   },
+   {
+    "ms": 66.5,
+    "afterStartMs": 194
+   },
+   {
+    "ms": 75.1,
+    "afterStartMs": 188
+   },
+   {
+    "ms": 91.7,
+    "afterStartMs": 246
+   }
+  ]
+ },
+ "after": {
+  "frames": 1455,
+  "medianMs": 8.4,
+  "p95Ms": 17,
+  "p99Ms": 25,
+  "maxMs": 33.1,
+  "bar": 50,
+  "hitches": 0
+ },
+ "starts": [
+  {
+   "pipeline": "main",
+   "key": 201327328,
+   "startedAt": 47895.300000071526,
+   "seconds": 0.40669999992847444
+  },
+  {
+   "pipeline": "main",
+   "key": 67109600,
+   "startedAt": 48302.200000047684,
+   "seconds": 0.4345
+  },
+  {
+   "pipeline": "shadeLiteFinish",
+   "key": 1845494496,
+   "startedAt": 48736.800000071526,
+   "seconds": 0.14860000002384186
+  },
+  {
+   "pipeline": "main",
+   "key": 167772896,
+   "startedAt": 48885.60000002384,
+   "seconds": 0.3918000000715256
+  },
+  {
+   "pipeline": "shadeLiteLight",
+   "key": 1845494496,
+   "startedAt": 49277.5,
+   "seconds": 0.17080000007152557
+  },
+  {
+   "pipeline": "main",
+   "key": 100664032,
+   "startedAt": 49448.300000071526,
+   "seconds": 0.42179999995231626
+  },
+  {
+   "pipeline": "env",
+   "key": 167772896,
+   "startedAt": 49870.200000047684,
+   "seconds": 0.33120000004768374
+  },
+  {
+   "pipeline": "shadeLiteFinish",
+   "key": 1711276768,
+   "startedAt": 50201.40000009537,
+   "seconds": 0.134
+  },
+  {
+   "pipeline": "env",
+   "key": 100664032,
+   "startedAt": 50335.5,
+   "seconds": 0
+  },
+  {
+   "pipeline": "shadeLiteFinish",
+   "key": 1845494496,
+   "startedAt": 50335.5,
+   "seconds": 0
+  },
+  {
+   "pipeline": "shadeLiteLight",
+   "key": 1711276768,
+   "startedAt": 50335.60000002384,
+   "seconds": 0.12560000002384186
+  },
+  {
+   "pipeline": "aerial",
+   "key": 100664032,
+   "startedAt": 50461.200000047684,
+   "seconds": 0.13
+  },
+  {
+   "pipeline": "shadeLiteLight",
+   "key": 1845494496,
+   "startedAt": 50591.300000071526,
+   "seconds": 0
+  },
+  {
+   "pipeline": "shadeLite",
+   "key": 1711276768,
+   "startedAt": 50591.300000071526,
+   "seconds": 0.36029999995231626
+  },
+  {
+   "pipeline": "shadeLite",
+   "key": 1845494496,
+   "startedAt": 50951.700000047684,
+   "seconds": 0.29310000002384184
+  },
+  {
+   "pipeline": "skyFill",
+   "key": 1711276768,
+   "startedAt": 51245,
+   "seconds": 0.143
+  },
+  {
+   "pipeline": "skyFill",
+   "key": 1845494496,
+   "startedAt": 51388.10000002384,
+   "seconds": 0
+  },
+  {
+   "pipeline": "clouds",
+   "key": 1711276768,
+   "startedAt": 51388.10000002384,
+   "seconds": 0.15280000007152558
+  },
+  {
+   "pipeline": "clouds",
+   "key": 1845494496,
+   "startedAt": 51541,
+   "seconds": 0
+  },
+  {
+   "pipeline": "main",
+   "key": 1711276768,
+   "startedAt": 51541,
+   "seconds": 0.46710000002384183
+  },
+  {
+   "pipeline": "main",
+   "key": 1845494496,
+   "startedAt": 52008.40000009537,
+   "seconds": 23.336799999952316
+  },
+  {
+   "pipeline": "shadeWaterFinish",
+   "key": 1711276768,
+   "startedAt": 75345.40000009537,
+   "seconds": 0.2235
+  },
+  {
+   "pipeline": "shadeWater",
+   "key": 1711276768,
+   "startedAt": 75569.10000002384,
+   "seconds": 0.2932000000476837
+  },
+  {
+   "pipeline": "shadeMark",
+   "key": 1711276768,
+   "startedAt": 75862.40000009537,
+   "seconds": 0.20469999992847443
+  },
+  {
+   "pipeline": "shadeStars",
+   "key": 1711276768,
+   "startedAt": 76067.20000004768,
+   "seconds": 0.19129999995231628
+  },
+  {
+   "pipeline": "env",
+   "key": 1711276768,
+   "startedAt": 76258.60000002384,
+   "seconds": 0.41730000007152557
+  },
+  {
+   "pipeline": "discs",
+   "key": 1711276768,
+   "startedAt": 76676.10000002384,
+   "seconds": 23.555399999976157
+  },
+  {
+   "pipeline": "shadeWaterOpen",
+   "key": 1711276768,
+   "startedAt": 100231.60000002384,
+   "seconds": 0.18770000004768372
+  },
+  {
+   "pipeline": "aerial",
+   "key": 1711276768,
+   "startedAt": 100419.5,
+   "seconds": 0.14030000007152557
+  }
+ ]
+}

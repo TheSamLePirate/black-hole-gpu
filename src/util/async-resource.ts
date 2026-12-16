@@ -65,6 +65,16 @@ export class CompileQueue {
   private running: Job[] = [];
   /** told when no urgent compile is waiting or running any more (renderer: the general kernel's start, held till then) */
   onIdle: () => void = () => {};
+  /**
+   * Whether a compile that is not urgent may start now (Sam's D38, 16 Dec 2026 — PLAN-REGLAGES-MACHINES B3/J7-7): a pipeline's start
+   * freezes the image 58–91 ms on an M1 Max even out of the browser's cache (tests/e2e/probes/anticipation-hitch) — the compiles
+   * ahead (calibration, a key ahead, a voyage's, the general kernel) start only at a quiet moment: the game held (a menu, the title,
+   * the veil) or the player's hands off for a while (main.ts). An urgent one — the frame's own — never waits for it.
+   */
+  quiet: () => boolean = () => true;
+  /** the compiles not urgent held for a quiet moment since the start, each counted once (the gate's count) */
+  heldForQuiet = 0;
+  private quietRetry: ReturnType<typeof setTimeout> | null = null;
 
   constructor(
     private readonly stallMs = 60_000,
@@ -100,6 +110,18 @@ export class CompileQueue {
         i = this.waiting.findIndex((j) => j.preempt && isUrgent(j));
         if (i < 0) break;
       } else break;
+      // (D38: a compile ahead waits for a quiet moment — checked again in a quarter of a second)
+      const next = this.waiting[i];
+      if (next && !isUrgent(next) && !this.quiet()) {
+        if (!next.heldQuiet) (next.heldQuiet = true), this.heldForQuiet++;
+        if (!this.quietRetry) {
+          this.quietRetry = setTimeout(() => {
+            this.quietRetry = null;
+            this.pump();
+          }, 250);
+        }
+        break;
+      }
       const job = this.waiting.splice(i, 1)[0];
       if (!job) break;
       this.running.push(job);
@@ -182,5 +204,7 @@ interface Job {
   urgent: boolean | (() => boolean);
   preempt: boolean;
   start: () => void;
+  /** held once for a quiet moment (D38: counted once) */
+  heldQuiet?: boolean;
 }
 const isUrgent = (j: Job) => (typeof j.urgent === "function" ? j.urgent() : j.urgent);

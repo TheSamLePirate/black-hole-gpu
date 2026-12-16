@@ -1,0 +1,73 @@
+{
+ "machine": "kerr-mini",
+ "at": "2026-12-16T21:30:17.946Z",
+ "asked": 13,
+ "compiles": 6,
+ "before": {
+  "frames": 882,
+  "medianMs": 16.7,
+  "p95Ms": 17.4,
+  "p99Ms": 33.3,
+  "maxMs": 66.7,
+  "bar": 50,
+  "hitches": 2
+ },
+ "during": {
+  "frames": 1786,
+  "medianMs": 16.7,
+  "p95Ms": 17.6,
+  "p99Ms": 17.7,
+  "maxMs": 50,
+  "bar": 50,
+  "hitches": 0,
+  "nearStart": 0,
+  "nearStartMs": []
+ },
+ "after": {
+  "frames": 900,
+  "medianMs": 16.7,
+  "p95Ms": 17.6,
+  "p99Ms": 17.7,
+  "maxMs": 17.7,
+  "bar": 50,
+  "hitches": 0
+ },
+ "starts": [
+  {
+   "pipeline": "main",
+   "key": 201327328,
+   "startedAt": 24254,
+   "seconds": 0.38689999997615815
+  },
+  {
+   "pipeline": "main",
+   "key": 67109600,
+   "startedAt": 24641.30000001192,
+   "seconds": 0.4432999999523163
+  },
+  {
+   "pipeline": "shadeLiteFinish",
+   "key": 1845494496,
+   "startedAt": 25084.69999998808,
+   "seconds": 0.12589999997615814
+  },
+  {
+   "pipeline": "main",
+   "key": 167772896,
+   "startedAt": 25210.599999964237,
+   "seconds": 21.0645
+  },
+  {
+   "pipeline": "shadeLiteLight",
+   "key": 1845494496,
+   "startedAt": 46275.30000001192,
+   "seconds": 0.19469999998807908
+  },
+  {
+   "pipeline": "main",
+   "key": 100664032,
+   "startedAt": 46470.09999996424,
+   "seconds": 33.384
+  }
+ ]
+}

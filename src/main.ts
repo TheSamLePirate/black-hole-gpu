@@ -700,8 +700,11 @@ async function main() {
   // overlays keeping the handle they were given — PLAN-MONDE M2)
   let renderer: Renderer;
   let rendererSlot: ReturnType<typeof swappable<Renderer>>;
+  // (Sam's D38, 16 Dec 2026 — B3/J7-7: the compiles ahead start at a quiet moment; set once the session and the camera exist, below)
+  let compileQuietNow: () => boolean = () => true;
   try {
     const [created] = await Promise.all([Renderer.create(canvas), new Promise((r) => setTimeout(r, slowBootS * 1000))]);
+    created.compileQuiet = () => compileQuietNow();
     rendererSlot = swappable(created);
     renderer = rendererSlot.proxy;
     bootMark("renderer");
@@ -5119,6 +5122,12 @@ async function main() {
       touch();
     },
   };
+  // (Sam's D38, 16 Dec 2026 — B3/J7-7: a compile ahead starts at a quiet moment — the game held by a menu, the title, the veil or the
+  // GPU's return (session.holder), or the player's hands off for 2 s: no key, no pointer on the view, no stick. A pipeline's start froze
+  // the image 58–91 ms on an M1 Max, tests/e2e/probes/anticipation-hitch)
+  let keyAt = -1e9;
+  addEventListener("keydown", () => void (keyAt = performance.now()), { capture: true });
+  compileQuietNow = () => session.holder() !== null || performance.now() - Math.max(keyAt, camera.activity, camera.pad.activeAt) > 2000;
   // (a controller's button bound to a keymap action — PLAN-HOTAS: the same as its key)
   camera.onPadKeyAction = (a, arg) => keyActions[a]?.(new KeyboardEvent("keydown"), arg);
   // the F-35's pad layout (input/jetpad.ts): its keymap actions, and its own — Y's lock (the fight's, else the

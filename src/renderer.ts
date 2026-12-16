@@ -1947,6 +1947,8 @@ export class Renderer {
     );
     // (the general kernel's start, held while the frame's own compiles run: retried when the queue goes idle)
     this.variantQueue.onIdle = () => this.maybeStartGeneral();
+    // (D38: the compiles ahead start at a quiet moment — main.ts says when)
+    this.variantQueue.quiet = () => this.compileQuiet();
     // (a compile timed out but landing later, the device still there: taken after all)
     const optional = (label: string, make: () => Promise<GPUComputePipeline>, publish: (p: GPUComputePipeline) => void) => {
       const compile = async () => {
@@ -7956,6 +7958,14 @@ export class Renderer {
    *  (its bit 16384 set, its runtime gate P.bary.z at 0): what the bit's removal — a uniform branch instead — would cost a frame
    *  (tests/e2e/probes/key-bit-cost.e2e.test.ts) */
   debugAuroraCode = false;
+  /** Sam's D38 (16 Dec 2026, B3/J7-7): whether a compile ahead — not the frame's own — may start now: a pipeline's start froze the image
+   *  58–91 ms on an M1 Max (tests/e2e/probes/anticipation-hitch). main.ts: the game held (a menu, the title, the veil) or the player's
+   *  hands off for 2 s; true until it is set (and in the tests) */
+  compileQuiet: () => boolean = () => true;
+  /** the compiles ahead held for a quiet moment since the start, each once (D38) */
+  get compilesHeldQuiet(): number {
+    return this.variantQueue.heldForQuiet;
+  }
   /** (a measuring lever, false in play — B5) the weather's code kept in the traced kernel with fair weather (its key bit 1024 set, its
    *  storm parameter earth4.z at 0): what the bit as a uniform branch would cost (tests/e2e/probes/key-bit-cost.e2e.test.ts KB_SET=weather) */
   debugWeatherCode = false;
@@ -15009,6 +15019,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
    */
   adopt(old: Renderer) {
     this.generation = old.generation + 1;
+    this.compileQuiet = old.compileQuiet;
     this.onLost = old.onLost;
     this.onGpuError = old.onGpuError;
     this.onTracerFailure = old.onTracerFailure;

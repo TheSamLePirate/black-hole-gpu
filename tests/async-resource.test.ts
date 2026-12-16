@@ -345,3 +345,27 @@ test("a compile that may not preempt waits for the slot", async () => {
   lut.resolve("lut");
   expect(await Promise.all([a, b])).toEqual(["lut", "shade"]);
 });
+
+// Sam's D38 (16 Dec 2026, B3/J7-7): a compile ahead starts only at a quiet moment — a pipeline's start froze the image 58–91 ms on an
+// M1 Max (tests/e2e/probes/anticipation-hitch). Positive: not quiet, the compile ahead waits (counted), and starts once quiet;
+// negative: an urgent one — the frame's own — starts at once, quiet or not.
+test("D38: a compile that is not urgent waits for a quiet moment; an urgent one does not", async () => {
+  const queue = new CompileQueue();
+  let quiet = false;
+  queue.quiet = () => quiet;
+  const calls: string[] = [];
+  const job = (name: string) => async () => (calls.push(name), name);
+  const ahead = queue.run(() => true, job("ahead"));
+  await Bun.sleep(300);
+  expect(calls).toEqual([]);
+  expect(queue.heldForQuiet).toBe(1);
+  const own = queue.run(() => true, job("own"), undefined, true);
+  expect(await own).toBe("own");
+  expect(calls).toEqual(["own"]);
+  await Bun.sleep(300);
+  expect(calls).toEqual(["own"]);
+  quiet = true;
+  expect(await ahead).toBe("ahead");
+  expect(calls).toEqual(["own", "ahead"]);
+  expect(queue.pending).toBe(0);
+});
