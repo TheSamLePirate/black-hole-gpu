@@ -5031,7 +5031,8 @@ export class Renderer {
         : giantNear || rockyNear
           ? 1024 * Math.round(2 * Math.max(eyeGain, jupD2))
           : (((tSec % 900) + 900) % 900) + 1024 * Math.round(2 * eyeGain);
-    if (kp > 0) (this.featureKey |= 16384), (ki.aurora = true);
+    // (debugAuroraCode: B5's measure — the auroras' code in the kernel with no aurora to draw, P.bary.z 0 —, false in play)
+    if (kp > 0 || this.debugAuroraCode) (this.featureKey |= 16384), (ki.aurora = true);
     // (the magnetospheres' diagram — AM7 —: the camera's frame, the near body)
     if (!o.probe) this.updateMagneto(s, cam, near, bodies, t.width / t.height, tanH, J2000_MS + daysOf(time) * 86400e3);
     // Keep reference rendering for optical/scientific kernels and contact with the walking patch.
@@ -7948,6 +7949,10 @@ export class Renderer {
    *  while it is open: at most two at a time (one while a calibration runs — the renderer keeps four kernels' sets), the next started
    *  as one is in; dropped when it closes (those compiled stay). Their keys also enter the census once played, the next calibration's */
   private menuTodo: number[] = [];
+  /** (a measuring lever, false in play — PLAN-REGLAGES-MACHINES B5, 16 Dec 2026) the auroras' code kept in the kernel when none is drawn
+   *  (its bit 16384 set, its runtime gate P.bary.z at 0): what the bit's removal — a uniform branch instead — would cost a frame
+   *  (tests/e2e/probes/key-bit-cost.e2e.test.ts) */
+  debugAuroraCode = false;
   /** the keys a menu offers asked ahead, those not compiled yet (the list replaces the last menu's); their count */
   menuAhead(keys: readonly number[]): number {
     if (this.lost) return 0;

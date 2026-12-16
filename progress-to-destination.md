@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 16 déc. 19:45 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 16 déc. 20:08 UTC)
 
 **Décision de Sam (15 déc.) : plus de mode tracé à la surface de la Terre.** Le sol et le décor proches se rendent en raster
 seulement ; le chemin tracé n'y est plus validé ni mesuré. Son retrait (réglage `earthPipeline`, noyaux, compilations) reste à
@@ -178,6 +178,15 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-16 20:08 UTC — B5 : le bit de l'aurore mesuré — il reste une spécialisation
+
+- **Destination** : §8 (le coût par image), PLAN-REGLAGES-MACHINES B5 (bits de clé en branches uniformes « quand la mesure le permet »).
+- **Fait** : sonde `tests/e2e/probes/key-bit-cost.e2e.test.ts` et levier de mesure `renderer.debugAuroraCode` (faux en jeu).
+- **Mesuré** (kerr-mini plein écran, M1 Max avec fenêtre ; témoins A/A et positif) : le code de l'aurore inactif coûte +0,25 ms (+5,8 %,
+  kerr-mini) et +0,10 ms (+1,7 %, M1 Max) à la passe « trace » en orbite, +0,13 ms (+4,6 %) sur Jupiter (kerr-mini). Le bit reste.
+  Données `docs/progress/reglages-machines/key-bits/`, carnet `couts-reglages.md`.
+- **Suite** : la météo proche (1024), les bits de Labo (K1–K5) ; B3 budget/J7-7 ; EW1/EW3 au PC 4050.
 
 ### 2026-12-16 19:45 UTC — B3 : la traversée du trou de ver mesurée — elle ne change pas la clé
 
