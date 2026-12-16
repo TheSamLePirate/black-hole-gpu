@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 16 déc. 06:17 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 16 déc. 06:30 UTC)
 
 **Décision de Sam (15 déc.) : plus de mode tracé à la surface de la Terre.** Le sol et le décor proches se rendent en raster
 seulement ; le chemin tracé n'y est plus validé ni mesuré. Son retrait (réglage `earthPipeline`, noyaux, compilations) reste à
@@ -179,7 +179,16 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
-### 2026-12-16 06:20 UTC — EW4 : la fiche machine des joueurs volontaires (D31)
+### 2026-12-16 06:30 UTC — RM4 suite : la nuit au M1 Max, ce que coûte l'image que les votes préfèrent
+
+- **Destination** : §8 (cadence mesurée contre la qualité) ; PLAN-REGLAGES-MACHINES, RM4 suite, Q30.
+- **Mesuré** (M1 Max sans fenêtre, `inject-ab` + `profile-floor` nuit 20 s, ordre miroir, `remote-results/inject-ab/2026-12-16T0618`) :
+  profil 61,2 / 55,6 images/s (frais / chaud) ; ratio 0,8 + ombrage complet 60,2 / 50,8 ; ratio 0,99 + ombrage complet 59,9 / 34,4 ;
+  Game manuel 34,6 / 14 (sous le plancher). La seconde moitié sous pression thermique Heavy : ses chiffres sont ralentis.
+- **Lecture** : le jeu hors profil, préféré aux votes, ne tient pas le plancher la nuit ; le ratio 0,8 avec l'ombrage complet le tient.
+  Rien n'est changé dans le profil : Q30 posée à Sam. **Non fait** : un A/A, une reprise à machine fraîche de la seconde moitié.
+
+### 2026-12-16 06:15 UTC — EW4 : la fiche machine des joueurs volontaires (D31)
 
 - **Destination** : §8 (mesurer la cadence là où le joueur la vit) et §19 (une fonction produit accessible par l'interface, `__bh` et
   TARS) ; PLAN-REGLAGES-MACHINES E (Windows modestes), lot EW4, décision D31 ; prépare EW3 (la preuve sur une vraie machine).
