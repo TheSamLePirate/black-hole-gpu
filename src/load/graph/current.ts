@@ -42,6 +42,8 @@ const WORKS: LoadWork[] = [
   key("K14", "surface régionale", ["4096"]),
   key("K15", "décor", ["8192"]),
   key("K16", "aurore", ["16384"]),
+  // (D35, Q31 — Sam, 16 Dec 2026: kept. B1's explorer reaches no key with it — the game's Earth is always in the hole's world, with its
+  // metric —; it stays for a world without the hole, should one come back)
   key("K17", "cache de terrain", ["FEATURE_TERRAIN_CACHE"]),
   key("K18", "raster du terrain", ["FEATURE_TERRAIN_RASTER"]),
   key("K19", "raster primaire (profil Terre-raster)", ["FEATURE_RASTER_PRIMARY"]),
