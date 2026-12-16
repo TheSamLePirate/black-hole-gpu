@@ -1925,7 +1925,7 @@ ver, météo, plan de vol) et le budget commun avec les tuiles restent à branch
 ### 5.3 Taille des noyaux (statique, mesurée aujourd'hui)
 
 Lignes WGSL une fois chaque appel inliné (ce que compile D3D12 ; proxy du coût Metal aussi). `bun
-scripts/wgsl-inline-size.ts`, lot EW2 (16/12/2026 ; avant : `da4e75bd`, 6/11) — tableau complet en annexe A.4 :
+scripts/wgsl-inline-size.ts`, lots EW2 (16/12/2026 ; avant : `da4e75bd`, 6/11) — tableau complet en annexe A.4 :
 
 | Profil | Noyaux (milliers de lignes inlinées) | Total |
 |---|---|---:|
@@ -1934,8 +1934,9 @@ scripts/wgsl-inline-size.ts`, lot EW2 (16/12/2026 ; avant : `da4e75bd`, 6/11) �
 | Terre tracée (marche) | `main` 59 · `env` 49 | 109k |
 | Photo (Terre, qualité) | `main` 61 | 61k |
 | Espace (titre, Lune, planètes ; clé 736) | `env` 40 · `main` 34 | 75k |
-| Lune / lunes glacées | `main` 57–58 · `env` 40 · `shadeLite` 28 | 126–127k |
-| Mars / Titan / Vénus | `main` 67–70 · `env` 40 · `shadeLite` 37–42 | 144–153k |
+| Lune | `main` 57 · `env` 40 · `shadeLite` 28 | 126k |
+| Lunes glacées (Io, Europe, Ganymède, Encelade) | `main` 42 · `env` 40 · `shadeLite` 14 | 98k |
+| Mars / Titan / Vénus | `main` 48–49 · `env` 40 · `shadeLite` 18–22 | 106–112k |
 | Kerr + jet (clé 516) | `main` 33 · `lut` 29 · `env` 29 | 91k |
 | Noyau général | `main` 119 · `lut` 115 · `env` 57 | 291k |
 
@@ -1945,6 +1946,18 @@ de notre côté (morceau 3 de la boucle des segments). Sa deuxième copie faisai
 `tests/kernel-budget.test.ts` garde une copie par noyau, et ses budgets ont été resserrés. Images identiques (`kernel-golden` :
 0 valeur différente sur les vues du trou de ver et Kerr) ; sur Metal, le pas `trace` des vues du trou de ver −29 à −31 %
 (`trace-ab`, M1 Max, 16/12 : « Interstellar: wormhole to Gargantua » 27,8 → 19,7 ms ; Saturne à contre-jour inchangé) — mesuré.
+
+**EW2, second lot (16/12)** : ce que le corps proche ne peut pas être, hors de ses noyaux (`NEAR_KIND`, que le spécialiseur
+plie). (1) Le sol propre de la Terre (`earthGround`) dans `earthLook` — celui d'`earthNear` — hors des noyaux d'un autre monde
+à air proche (Mars, Titan, Vénus : 2, 5, 6) : le corps proche n'y est jamais la Terre, et c'était une deuxième copie de celle
+d'`earthLookFar` (13k lignes, un cinquième de `main`). (2) Les mondes de Gargantua (Miller, Mann, Edmunds : leur relief dans
+`reliefBase`, la branche d'Edmunds et l'éclairage par sonde de `shadeNear` — devenu `shadeNearProbe` —) et la surface d'une
+étoile, hors des noyaux dont le corps proche est un monde à nous tiré de sa carte (`gargantuaNear()` : 1, 2, 5, 6, 7) ; ils
+restent dans le noyau sans air (3 : la Lune, les mondes de Gargantua, le Soleil) et le noyau général. `main` : lunes 57,9k → 42,3k,
+Mars 66,7k → 47,6k, Titan/Vénus 69,5k → 49,2k ; la Lune et l'espace inchangés. `tests/kernel-budget.test.ts` garde une copie
+d'`earthGround` par noyau de caméra et aucune trace des mondes de Gargantua dans ceux des lunes, de Mars, Titan et Vénus (témoins :
+l'ancienne branche remise est vue). Le source spécialisé ne diffère de l'ancien que par des branches mortes retirées ; images
+dans le bruit de rechargement de `kernel-golden` (BASELINE « EW2, second lot ») — mesuré.
 
 Budgets : `tests/kernel-budget.json` (61 valeurs, gardées par `tests/kernel-budget.test.ts`, `KB_WRITE=1` réécrit à
 mesuré + 10 %). **Depuis `da4e75bd` plusieurs budgets Terre-raster sont à leur taille mesurée, sans marge** (`main`
@@ -1991,7 +2004,8 @@ strict.** Aucune mesure récente de la Terre sur kerr-mini après P11 et le ciel
 | Proxy D3D12 (Tint + DXC sur ce Mac) | ce Mac | Terre raster `main` 265 → 34,5 → 20 s ; **3,4× trop optimiste** face à kerr-pc | 27–28/10, BASELINE | estimé |
 | Proxy D3D12, recensement EW0 (DXC, Dawn 8154) | kerr-mini (CPU) | titre/espace `main` 161 s, `env` 86 ; Lune `main` 317 ; Mars/Titan/Vénus `main` 472–508 ; Terre raster `main` 61, `env` 39, `shade` 47 ; `general/main` 3 010 | 16/12, `docs/progress/kernels/d3d12-proxy-2026-12-16.json` | mesuré (proxy), **périmé** pour les noyaux des mondes (EW2) |
 | Proxy D3D12 : facteur machine kerr-mini / M1 Max | kerr-mini, M1 Max | le source de P10, même DXC (Dawn 8078) : `game-space main` 81 s contre 28 s — **×2,7–2,9 sur un DXIL de ~1 Mo** (×1,3–1,5 sur les petits noyaux de Kerr) | 16/12, BASELINE « EW2 » | mesuré (proxy) |
-| Proxy D3D12 après EW2 (`ourSegment` une fois) | kerr-mini (CPU) | titre/espace `main` **52 s**, `env` 45 ; Lune `main` 164 ; lunes 181 ; Mars/Titan/Vénus `main` 228–273 ; `env` des mondes 45–58 ; photo Terre 347 ; `general` `main` 1 568 (3 010), `env` 84, `lut` 543 ; Terre raster et Terre tracée inchangées (même DXIL) | 16/12, `docs/progress/kernels/d3d12-proxy-2026-12-16-ew2.json` (et `-ew2-general.json`), run `20261216-102237-ew2-proxy-after` | mesuré (proxy ; aucun Windows) |
+| Proxy D3D12 après EW2 (`ourSegment` une fois) | kerr-mini (CPU) | titre/espace `main` **52 s**, `env` 45 ; Lune `main` 164 ; lunes 181 ; Mars/Titan/Vénus `main` 228–273 ; `env` des mondes 45–58 ; photo Terre 347 ; `general` `main` 1 568 (3 010), `env` 84, `lut` 543 ; Terre raster et Terre tracée inchangées (même DXIL) | 16/12, `docs/progress/kernels/d3d12-proxy-2026-12-16-ew2.json` (et `-ew2-general.json`), run `20261216-102237-ew2-proxy-after` | mesuré (proxy ; aucun Windows), **périmé** pour les lunes, Mars, Titan, Vénus (EW2 second lot) |
+| Proxy D3D12 après EW2, second lot (ce que le corps proche ne peut pas être, hors de ses noyaux) | kerr-mini (CPU) | `main` : lunes **84 s** (181), Mars **110** (228), Titan **115** (266), Vénus **118** (273) ; inchangés (même DXIL, le bruit) : Lune `main` 164, titre/espace `main` 52, `env` 32–57, Terre raster `main` 50, Terre seule 69 | 16/12, `docs/progress/kernels/d3d12-proxy-2026-12-16-ew2b.json`, run `20261216-115221-ew2b-proxy-after` | mesuré (proxy ; aucun Windows) |
 | Noyau proche de Jupiter, froid | ce Mac | `main` **203 s** (219 s avec aurore) + `env` ≈ 60 s | 6/11, `docs/PROBLEMES-A-REGLER.md` | mesuré, actuel |
 | Noyau proche de Jupiter, froid (pilote poussé d'un cheveu, `AJ_COLD`) / chaud | kerr-mini | vue demandée → rien ne compile : **60,3 s / 5,2 s** ; à l'arrivée d'un voyage G (20 s) : `main` 42–47 s + `env` 19–20 s, attente **73,7 s** (×2) sans anticipation, **46,7–47,6 s** avec `prewarmNear` | 13/11, e2e `aurora-jupiter`, `voyage-prewarm` (lot « prewarmNear ») | mesuré |
 | Spécialisation du source (CPU, worker) | ce Mac | 14 variantes : 1,3 s, ≤ 174 ms chacune | 3/11, T8b | mesuré |
@@ -2472,7 +2486,7 @@ Paris jusqu'à `earthSettled` » chronométré par étape.
 
 <!-- pipeline-inventory:begin (bun scripts/pipeline-inventory.ts --write) -->
 
-_Généré le 2026-12-16T10:48:12Z sur `4eef51028` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
+_Généré le 2026-12-16T11:41:40Z sur `9b568f7e2` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
 
 **156 sites de création de pipeline** (105 rendu, 51 calcul, dont 95 asynchrones) et 59 `createShaderModule` dans 43 fichiers ; **58 programmes WGSL** (23 fichiers .wgsl, 35 chaînes dans le TypeScript) ; **75 libellés de passes** du profileur GPU (+ 14 sites à libellé dynamique).
 
@@ -2691,7 +2705,7 @@ _Généré le 2026-12-16T10:48:12Z sur `4eef51028` (arbre de travail). Ne pas é
 
 | source | lignes | points d'entrée |
 |---|---:|---|
-| `src/shaders/trace.wgsl` | 19935 | 18 entrées : cloudLightVolume, aerial, lut, main, shade, shadeMark, shadeLiteFinish, shadeWaterFinish, shadeLiteLight, shadeLite, skyFill, shadeWater, clouds, skyAmbient, cloudShadow, env, probe, shadeStars |
+| `src/shaders/trace.wgsl` | 19955 | 18 entrées : cloudLightVolume, aerial, lut, main, shade, shadeMark, shadeLiteFinish, shadeWaterFinish, shadeLiteLight, shadeLite, skyFill, shadeWater, clouds, skyAmbient, cloudShadow, env, probe, shadeStars |
 | `src/shaders/ship.wgsl` | 3111 | 40 entrées : envCopy, envDown, envGGX, envSH, ctlVs, depthVs, depthCutVs, depthCutFs, shadowCutVs, shadowCutFs, vs, mirrorVs, shadowVs, fs, hullDepthVs, hullDepthFs, ownMaskFs, plumeVs, plumeFs, glowVs, glowFs, distVs, distFs, sheathVs, sheathFs, trailVs, trailFs, lampVs, lampFs, compVs, compFs, fsCabin, fsCabinGlass, fsJetGlass, motionVs, motionCutVs, motionCutFs, motionFs, composeColor, composeSurface |
 | `src/shaders/post.wgsl` | 1416 | 18 entrées : gatherH, atrous, beamH, beamV, polgrid, resolve, down, downShip, dof, flareMeter, up, meter, stars, motionBlur, temporal, occlusion, cloudTemporal, taau |
 | `src/system/scenery-raster.ts:208` | 1213 | 31 entrées : cull, cullBoxes, clampBoxes, shadowVs, shadowFs, proxyVs, proxyFs, boxVs, boxFs, bridgeMarkFs, boxMarkVs, boxShadowVs, meshShadowVs, meshVs, meshFs, boxSolidVs, benchCull, benchQuadVs, benchVs, benchShadowVs, farCull, farVs, farQuadVs, farFs, farLampCull, farLampVs, farCarCull, farCarVs, nearCellVs, nearCellShadowVs, farShadowVs |
@@ -2917,14 +2931,14 @@ Leur coût n'apparaît que dans l'intervalle de complétion de la frame (ou d'un
 | `earth-photo` | main 61.2 | 61k |
 | `game-space` | main 34.0 · env 40.3 · aerial 0.7 | 75k |
 | `moon` | main 57.2 · env 40.3 · aerial 0.7 · shadeLite 27.6 | 126k |
-| `moons` | main 57.9 · env 40.3 · aerial 0.7 · shadeLite 27.7 | 127k |
-| `mars` | main 66.7 · env 40.3 · aerial 0.7 · shadeLite 36.7 | 144k |
-| `titan` | main 69.5 · env 40.3 · aerial 0.7 · shadeLite 41.6 | 152k |
-| `venus` | main 69.4 · env 40.3 · aerial 0.7 · shadeLite 42.2 | 153k |
+| `moons` | main 42.3 · env 40.3 · aerial 0.7 · shadeLite 14.5 | 98k |
+| `mars` | main 47.6 · env 40.3 · aerial 0.7 · shadeLite 17.6 | 106k |
+| `titan` | main 49.2 · env 40.3 · aerial 0.7 · shadeLite 21.3 | 111k |
+| `venus` | main 49.1 · env 40.3 · aerial 0.7 · shadeLite 21.9 | 112k |
 | `earth-only` | main 51.1 · env 45.1 · aerial 0.7 | 97k |
 | `kerr-jet` | main 32.9 · env 28.7 · lut 29.0 | 91k |
 | `eclipse` | main 47.1 · env 39.0 · aerial 0.7 | 87k |
-| `general` | main 119.3 · env 56.9 · lut 114.8 | 291k |
+| `general` | main 119.4 · env 56.9 · lut 114.8 | 291k |
 
 <!-- pipeline-inventory:end -->
 

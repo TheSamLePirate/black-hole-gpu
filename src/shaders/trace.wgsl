@@ -204,6 +204,11 @@ fn venusKernel() -> bool { return NEAR_KIND != 1u && NEAR_KIND != 2u && NEAR_KIN
 fn marsLike() -> bool { return NEAR_KIND != 0u && NEAR_KIND != 1u && NEAR_KIND != 3u && NEAR_KIND != 4u && NEAR_KIND != 5u && NEAR_KIND != 7u; }
 // (Titan's relief in this kernel: its own, and those for any near body — the probes', the body raster's library)
 fn titanKernel() -> bool { return NEAR_KIND != 1u && NEAR_KIND != 2u && NEAR_KIND != 3u && NEAR_KIND != 4u && NEAR_KIND != 7u; }
+// (one of Gargantua's worlds near — Miller, Mann, Edmunds: their surfaces 0–2, without air, lit by the disk through their light
+// probe — or a star: in the airless kernel — 3 — and any's; out of the others', whose near body is a world of ours drawn from
+// its map, its surface 4 and over, lit by the Sun — scene-bodies.ts. Their relief and shading were a quarter of the moons'
+// kernel that D3D12's compiler built for nothing — EW2, docs/PLAN-REGLAGES-MACHINES.md)
+fn gargantuaNear() -> bool { return NEAR_KIND != 1u && NEAR_KIND != 2u && NEAR_KIND != 5u && NEAR_KIND != 6u && NEAR_KIND != 7u; }
 
 // Kernel specialisation (renderer.ts: traceVariant): a feature the scene does not use compiled out —
 // the uber-kernel's branches and their registers, on the scenes that have none of them (the Gargantua
@@ -5092,7 +5097,8 @@ fn edmundsRelief(q: vec3f, foot: f32, mR: f32) -> f32 {
 fn reliefBase(surf: u32, q: vec3f, foot: f32, mR: f32, tSec: f32) -> f32 {
   if (titanKernel() && surf == TITAN_SURF) { return titanRelief(q, foot, mR); }
   if (surf >= 4u) { return select(0.0, craterRelief(surf - 4u, q, foot, mR), cratered(surf)); }
-  if (surf == 1u) {
+  // (Gargantua's worlds: in their kernels alone — gargantuaNear)
+  if (gargantuaNear() && surf == 1u) {
     // Mann: ice sheets, ridges, hills, rubble, its glaciers' crevasses
     // (noise cells: continents 1 000 km, ridges 270 km, mountains 21 km, crags 2 km, rocks 210 m, rubble 21 m)
     let base = 0.5 + 0.5 * tfbm(q * 6.0, max(layerOct(6.0, foot, mR, 5), 1));
@@ -5109,8 +5115,8 @@ fn reliefBase(surf: u32, q: vec3f, foot: f32, mR: f32, tSec: f32) -> f32 {
     if (ou > 0) { h += (0.5 + 0.5 * tfbm(q * 300000.0, ou)) * 4.0; }
     return h;
   }
-  if (surf == 2u) { return edmundsRelief(q, foot, mR); }
-  if (surf == 0u) { return millerWave(q, foot, mR, tSec).x; }
+  if (gargantuaNear() && surf == 2u) { return edmundsRelief(q, foot, mR); }
+  if (gargantuaNear() && surf == 0u) { return millerWave(q, foot, mR, tSec).x; }
   return 0.0;
 }
 
@@ -5779,7 +5785,8 @@ fn shadeNear(look: vec3f, hit: NearHit) -> vec3f {
   let surf = u32(bodies[BV * k + 2u].z);
   let tSec = P.time.x * P.near5.w;
   let n0 = select(normalize(fromBody(qb)), reliefNormal(surf, qb, t, tSec, 0.0), reliefMax(surf) > 0.0 && bodyKind(k) != 0u);
-  if (bodyKind(k) == 0u) {
+  // (a star and Gargantua's worlds — Edmunds, the light probe's below —: in their kernels alone, gargantuaNear)
+  if (gargantuaNear() && bodyKind(k) == 0u) {
     // a star: limb darkening in the camera frame, its granulation fixed on it
     let mu = clamp(-dot(n0, look), 0.0, 1.0);
     let sf = starSurface(qb, P.time.x);
@@ -5843,7 +5850,7 @@ fn shadeNear(look: vec3f, hit: NearHit) -> vec3f {
         }
       }
     }
-    if (surf == 2u) {
+    if (gargantuaNear() && surf == 2u) {
       // Edmunds PBR + 2-hemisphere indirect lighting (sky + warm desert canyon bounce) + biome boulders/fineGround + water
       let up = normalize(fromBody(qb));
       let L = P.near4.xyz;
@@ -6013,8 +6020,18 @@ fn shadeNear(look: vec3f, hit: NearHit) -> vec3f {
     HD_N_ON = false;
     return c * (sh + (1.0 - sh) * fill);
   }
-  // lit by a light probe (the environment of the planet: the lensed disk, Gargantua, the sky):
-  // diffuse albedo/π · E(n); water mirroring the environment (Fresnel)
+  // (lit by a light probe: Gargantua's worlds alone — in their kernels, gargantuaNear)
+  if (gargantuaNear()) { return shadeNearProbe(look, hit, n0); }
+  return vec3f(0.0);
+}
+// shadeNear's world lit by a light probe (the environment of the planet: the lensed disk, Gargantua, the sky):
+// diffuse albedo/π · E(n); water mirroring the environment (Fresnel). n0: the relief's normal at the hit
+fn shadeNearProbe(look: vec3f, hit: NearHit, n0: vec3f) -> vec3f {
+  let k = u32(P.near1.w);
+  let t = hit.t;
+  let qb = hit.qb;
+  let surf = u32(bodies[BV * k + 2u].z);
+  let tSec = P.time.x * P.near5.w;
   let ranger = P.near3.w < 1.5;
   var A = planetAlbedo(k, qb, P.time.x);
   let up = normalize(fromBody(qb));
@@ -13950,8 +13967,11 @@ fn earthLook(k: u32, ro: vec3f, rd: vec3f, tHit: f32, Ls: vec3f, E: vec3f, gx: v
     // HAS_SCENERY — met: without either, windsockShade and all it calls compile out — R-H3)
     if ((HAS_RWY || HAS_SCENERY) && WS.w > 0.5) {
       G = windsockShade(q, Ls, E, max(airHeight(ph) - geoidN(geoQ(q)), 0.0), airPhysicalDirection(rd));
-    } else if (s.earth) {
+    } else if (NEAR_KIND != 2u && NEAR_KIND != 5u && NEAR_KIND != 6u && s.earth) {
       // (the height above the sea: the sea's surface at the geoid)
+      // (its callers — earthNear, the light probe's — look at the near body: in the kernels of another world with air near —
+      // Mars's, Titan's, Venus's — never the Earth, its ground there a second copy of earthLookFar's, a fifth of the kernel,
+      // that D3D12's compiler built for nothing — EW2, docs/PLAN-REGLAGES-MACHINES.md)
       G = earthGround(q, rd, Ls, E, earthFoot(q, rd, gx, fp), earthFoot(q, rd, gy, fp), max(airHeight(ph) - geoidN(geoQ(q)), 0.0));
     } else {
       G = otherGround(k, airPhysicalNormal(q), airPhysicalDirection(rd), airPhysicalDirection(Ls), E, fp);

@@ -189,6 +189,35 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 - **Preuve** : témoin `pipeline-cache` 4/4, tests SIG, télescope, trafic, `load-graph` (288 tests), `load-graph --check`, tsc, Biome,
   `check:proofs`. **Non mesuré** : la durée des à-coups retirés (jamais mesurés).
 - **Suite** : les 19 sites restants, dont ceux dont le résultat est attendu tout de suite (mipgen, BC7, bruit 3D).
+### 2026-12-16 11:40 UTC — EW2 (second lot) : ce que le corps proche ne peut pas être, hors de ses noyaux — les lunes et les mondes à air deux fois plus vite sur D3D12
+
+- **Destination** : §8/§15 (compilations courtes, un PC Windows modeste) ; PLAN-REGLAGES-MACHINES E, EW2 ; suite de
+  PLAN-LEAN-TRACER-KERNELS (P7, les chemins du corps proche).
+- **La cause** (arbres d'appels inlinés) : des chemins que le corps proche ne peut pas prendre restaient compilés derrière des
+  tests faits à l'exécution. Mars, Titan, Vénus (`NEAR_KIND` 2, 5, 6) : `earthLook`, celui d'`earthNear`, gardait le sol de la
+  Terre (`earthGround`, 13k lignes), deuxième copie de celle d'`earthLookFar`. Lunes glacées (7), Mars, Titan, Vénus : les mondes
+  de Gargantua (relief de Miller, Mann, Edmunds, inliné 5 à 7 fois ; branche d'Edmunds ; éclairage par sonde) et la surface
+  d'une étoile.
+- **Fait** : `trace.wgsl` — `earthLook` sous `NEAR_KIND` ≠ 2, 5, 6 ; `gargantuaNear()` devant ces branches ; l'éclairage par
+  sonde déplacé tel quel dans `shadeNearProbe`. Le source spécialisé ne diffère de l'ancien que par des branches mortes retirées.
+  `tests/kernel-budget.test.ts` : une copie d'`earthGround` par noyau de caméra, rien des mondes de Gargantua chez les lunes,
+  Mars, Titan, Vénus (témoin positif : l'ancienne branche remise est vue ; négatif : le source actuel passe) ; budgets
+  resserrés. Docs : BASELINE « EW2, second lot », PROGRESS des noyaux, carnet `compilations.md`, GRAPHICS-PIPELINE §5.3/§5.5 et
+  annexe (`--write --sizes`), plan EW2.
+- **Mesuré (proxy D3D12, kerr-mini, Dawn 8154 ; aucun Windows)** : `main` des lunes 181 → **84 s**, Mars 228 → **110 s**, Titan
+  266 → **115 s**, Vénus 273 → **118 s** ; témoins de même DXIL (Lune 164 s, titre 52 s, `env`, Terre raster, Terre seule)
+  −22 … +18 % : le bruit ; A/B dans une même course : lunes 178,9 → 84,5 s, Mars 225,9 → 109,3 s —
+  `docs/progress/kernels/d3d12-proxy-2026-12-16-ew2b.json`. **Image** : e2e `kernel-golden` (M1 Max) dans le bruit de
+  rechargement des vues, mesuré par des A/A (HEAD rechargé deux fois, ce lot une à trois fois) ; Titan a un second état au
+  rechargement que les trois chargements de HEAD n'ont pas rencontré, et que deux chargements de ce lot séparent autant.
+  **Metal** (`trace-ab`, M1 Max) : Lune et Europe égales ; Mars, Titan, Vénus bimodales sur les deux versions — pas de perte,
+  aucun gain revendiqué.
+- **Vérifié** : `check-wgsl` 102/102, `tsc`, Biome, `kernel-budget` (203) et tests du traceur (239 + 275 ; `earth-surface`
+  échoue de même sur HEAD dans ce worktree : les empreintes des paquets d'actifs, sans lien), `pipeline-inventory --check`,
+  `check:proofs`, `check:impact` (aucun explorateur touché). **Non mesuré** : la compilation Metal à froid ; aucune minute Windows.
+- **Suite** : la Lune (`main` 164 s), désormais la plus longue — son noyau (3) est partagé avec les mondes de Gargantua et le
+  Soleil : les séparer demande une valeur de plus pour `NEAR_KIND` (ses 3 bits sont pris), à décider ; le noyau général ;
+  l'anticipation au premier lancement ; la calibration sur le PC 4050 (EW3).
 
 ### 2026-12-16 10:15 UTC — EW2 (premier lot) : `ourSegment` une seule fois — le noyau du titre compile en un tiers du temps sur D3D12
 

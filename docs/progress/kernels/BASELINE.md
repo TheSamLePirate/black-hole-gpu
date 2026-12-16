@@ -302,3 +302,67 @@ strong-lensing wormhole, the departure near Saturn, Kerr a=0.94: **0 values off*
 values off (A/A on HEAD alone: 26) ; the Moon's plains 1 685 (1.8 %, worst 6 — A/A on HEAD alone: 36 154, worst 145: the scene
 does not reload the same). **On Metal the trace pass got faster**: `trace-ab` (M1 Max, 2 runs alternated, frozen views) the
 wormhole scenes −29 to −31 % (Interstellar's wormhole 27.8 → 19.7 ms), Saturn backlit +0.6 % (noise).
+
+## EW2, second lot — what the near body cannot be, out of its kernels (16/12/2026, kerr-mini)
+
+After the first lot the near worlds' `main` stayed the longest (Moon 164 s, moons 181, Mars 228, Titan 266, Venus 273). The
+inlined call trees (`wgsl-inline-size.ts <profile> main`, and a tree printer over `InlineModel`) said why:
+
+- **Mars, Titan, Venus: the Earth's ground twice.** `earthNear` (the near world with air) calls `earthLook`, whose ground is
+  `earthGround` (the Earth's own: imagery, scenery, `earthTerrainShadow`'s marches — 13.1k inlined lines) when `s.earth`, else
+  `otherGround`; `ourSegment` calls `earthLookFar`, with its own copy. `s.earth` is a runtime test (`isEarth(k) && earthOn()`),
+  so the specialiser kept the first copy — yet `earthNear`'s body there is the near one, and with `NEAR_KIND` 2, 5 or 6 it is
+  never the Earth (1). 13.1k of 66.7–69.5k lines, a fifth of `main`.
+- **The moons (NEAR_KIND 7): Gargantua's worlds.** `shadeNear` and `reliefBase` carry Miller's waves, Mann's ice and crevasses,
+  Edmunds's relief and PBR branch, the light-probe lighting of Gargantua's worlds and a star's surface. The moons' kernel
+  (Io, Europa, Ganymede, Enceladus) can meet none of them: their surface code is 4 and over (drawn from a map), they are lit by
+  the Sun (`near3.w` 0), they are no star. `reliefBase` alone is inlined 5–7 times per kernel.
+- **The Moon (3)** shares its kernel with Gargantua's worlds and the Sun (all airless, `nearKindOf`): nothing of it is dead
+  there. Its `main` is `nearMarch` + `shadeNear` (23k) over the space kernel's 34k — DXC's cost grows faster than the size.
+
+**The cut** (`trace.wgsl`): `earthLook`'s Earth ground behind `NEAR_KIND != 2u && NEAR_KIND != 5u && NEAR_KIND != 6u && s.earth`;
+`gargantuaNear()` (`NEAR_KIND` not 1, 2, 5, 6, 7 — the specialiser folds the helper) before `reliefBase`'s Mann/Edmunds/Miller
+branches, `shadeNear`'s star and Edmunds branches, and the light-probe lighting, moved whole into `shadeNearProbe(look, hit, n0)`
+(one call site). The specialised sources (`specialiseWgsl`, realtime and quality `main`) differ from HEAD's only by branches
+removed (`if (false) {}`): moons −481 lines, Mars −202, Titan/Venus −198; the Moon's and the space kernel's are the same code.
+Inlined `main`: moons 57.9k → 42.3k, Mars 66.7k → 47.6k, Titan 69.5k → 49.2k, Venus 69.4k → 49.1k (`shadeLite` 37–42k → 18–22k,
+but see below). `tests/kernel-budget.test.ts`: `earthGround` at most once in each camera kernel (`main`, `discs`, `shade`,
+`shadeLite`; `env` and the general kernel keep both — their near body's kind is not in their constants) and none of
+`shadeNearProbe`, `edmundsRelief`, `mannCrevasse`, `millerWave` in the moons', Mars's, Titan's, Venus's `main`/`shadeLite`
+(positive witnesses: the old branches put back are seen — Mars 2 copies, moons' `edmundsRelief` > 0; negative: the current
+source passes); budgets tightened (moons `main` 64k → 47k, Mars 74k → 53k, Titan/Venus 77k → 55k).
+
+**D3D12 proxy, DXC wall seconds, kerr-mini, Dawn 8154, `--specialise`** — EW2 first lot (10:03 UTC, `…-ew2.json`) → second lot
+(`d3d12-proxy-2026-12-16-ew2b.json`, run `20261216-115221-ew2b-proxy-after`, 11:12 UTC). Controls with the same DXIL: −22 … +18 %
+(the noise of a wall clock on the mini).
+
+| profile | pipeline | lot 1 [s] | lot 2 [s] | | DXIL KB |
+|---|---|---:|---:|---:|---|
+| moons | `main` | 181 | **84** | −54 % | 1311 → 937 |
+| mars | `main` | 228 | **110** | −52 % | 1359 → 1035 |
+| titan | `main` | 266 | **115** | −57 % | 1255 → 953 |
+| venus | `main` | 273 | **118** | −57 % | 1350 → 996 |
+| moon | `main` | 164 | 164 | control | same 1217 |
+| game-space | `main` / `env` | 52 / 45 | 52 / 54 | control | same |
+| (worlds) | `env` | 45–58 | 45–57 | control | same 900 |
+| earth-raster | `main` / `env` | 62 / 39 | 50 / 32 | control | same |
+| earth-only | `main` / `env` | 70 / 15 | 69 / 15 | control | same |
+
+A/B in one run (`d3d12-ab.ts`, CPU seconds, HEAD's `trace.wgsl` against this lot's, run `20261216-121225-ew2b-ab`): moons
+`main` 178.9 → 84.5 s, Mars 225.9 → 109.3 s, the Moon 167.2 → 163.6 s (same DXIL: the noise). (The worlds' `shadeLite` is 2 KB
+of DXIL at the proxy: their keys lack `FEATURE_TERRAIN_RASTER`, the entry returns at once — the inline model, which leaves a
+top-level `||` alone, counts its body.)
+
+**The image.** `kernel-golden` (M1 Max, headless, quality kernels at 192×120, 4 spp, values of 92 160 off by more than a level):
+HEAD recorded and reloaded twice, this lot reloaded once on all seven views, Titan and Venus twice, Mann and Edmunds three times.
+The reload is not deterministic on most views — between loads of HEAD alone: Mars 51 834–67 530 (worst 255), Europa
+10 749–38 450, the Moon 17 041–36 310, Mann 47 275–50 584, Edmunds 56 126–61 096; Titan 15–35, Venus 65–104. Between loads of
+this lot alone: Mann 50 307–58 166, Edmunds 35 666–62 541, Titan 2 259 (worst 69), Venus 97. This lot against HEAD: Mars
+23 744–67 727, Europa 10 224–38 969, the Moon 24 815–34 602, Mann 42 844–58 257, Edmunds 3 694–63 063, Venus 9–94 — inside the
+spread of the same code; Titan 496 (worst 5) for one load, 2 061–2 070 (worst 69, sparse dots on the ground) for the other, as
+far from this lot's own other load: Titan's reload has a second state that HEAD's three loads did not happen to meet (the two
+half-cuts alone, loaded once each, land there too). With the specialised sources' identity (dead branches only), no image change
+is expected; none distinguishable from the reload is seen. **Metal** (`trace-ab`, M1 Max, 2 runs alternated, after a first run whose new build
+compiled its kernels during the measure): the Moon 0.77 → 0.77 ms, Europa 2.86 → 2.99 (runs 2.9, 2.9 | 2.7, 3.3); Mars, Titan,
+Venus bimodal on **both** builds (Titan ref 1.9–4.0, new 1.8–3.9; Venus ref 1.9–4.0, new 1.8–4.4; Mars 1.7–2.3 warm, a 9–13 ms
+run on either build while something compiled) — not worse, no gain claimed.
