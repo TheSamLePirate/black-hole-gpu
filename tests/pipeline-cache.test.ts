@@ -67,3 +67,37 @@ test("the map's pipelines: six a device and canvas format, shared by its instanc
   await mapPipelines(f.dev, "bgra8unorm");
   expect(f.n.render).toBe(12);
 });
+
+test("B5, 2nd lot — the traffic lamps' pipeline: asked once, asynchronously; no pass until it is in, drawn from then; a refusal asked again", async () => {
+  (globalThis as { GPUBufferUsage?: unknown }).GPUBufferUsage ??= { UNIFORM: 64, COPY_DST: 8, STORAGE: 128 };
+  const { TrafficLightRenderer } = await import("../src/traffic/light-renderer");
+  const { dev, n, ok } = fakeDevice(true);
+  let passes = 0;
+  const d = dev as unknown as Record<string, unknown>;
+  d.createBuffer = () => ({});
+  d.createBindGroup = () => ({});
+  d.queue = { writeBuffer: () => {} };
+  const enc = {
+    beginRenderPass: () => (passes++, { setPipeline() {}, setBindGroup() {}, draw() {}, end() {} }),
+  } as unknown as GPUCommandEncoder;
+  const hdr = { width: 4, height: 4, createView: () => ({}) } as unknown as GPUTexture;
+  const lamp = [{ at: [0, 0, 1], colour: [1, 1, 1], size: 1 }];
+  const r = new TrafficLightRenderer(dev);
+  const draw = () => r.encode(enc, hdr, {} as GPUBuffer, lamp, 60, 1, 1);
+  // (refused: no pass, asked again at the next frame)
+  draw();
+  await Bun.sleep(0);
+  expect(passes).toBe(0);
+  ok();
+  draw();
+  draw();
+  expect(n.render).toBe(2);
+  expect(passes).toBe(0);
+  await Bun.sleep(0);
+  draw();
+  expect(passes).toBe(1);
+  expect(n.render).toBe(2);
+  // (no lamps: nothing asked, nothing drawn)
+  r.encode(enc, hdr, {} as GPUBuffer, [], 60, 1, 1);
+  expect(passes).toBe(1);
+});

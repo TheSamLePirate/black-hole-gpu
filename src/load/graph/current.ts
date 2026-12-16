@@ -178,6 +178,9 @@ const WORKS: LoadWork[] = [
     label: "intro, noms des aéroports du titre, cache hors ligne",
     files: src("intro/intro", "ui/title/plane", "pwa"),
   },
+  // (D32, 16 Dec 2026: stage 0's Earth outlines — Natural Earth's coasts and borders, 504 KiB — fetched at the device's start, off the
+  // frame; the stage draws without them until they come)
+  { id: "D32", family: "data", label: "contours de la Terre de l'étage 0 (côtes, frontières)", files: sys("stage0-geo") },
 ];
 
 export const CURRENT_LOAD_GRAPH: LoadGraph = {
@@ -568,8 +571,7 @@ export const LOAD_BASELINE: readonly string[] = [
   "load4:late-sync:src/character-renderer.ts#CharacterRenderer.compute",
   "load4:late-sync:src/chartoverlay.ts#ChartOverlay.encodeVolume",
   "load4:late-sync:src/chartoverlay.ts#ChartOverlay.composite",
-  "load4:late-sync:src/gis/drape-pass.ts#GisDrapePass.pipe",
-  "load4:late-sync:src/gis/lines-pass.ts#GisLinesPass.pipe",
+
   "load4:late-sync:src/mipgen.ts#MipGen.pipe",
   "load4:late-sync:src/noise3d.ts#bakeNoise3d",
   "load4:late-sync:src/renderer.ts#Renderer.encodeWaterTiles",
@@ -586,6 +588,4 @@ export const LOAD_BASELINE: readonly string[] = [
 
   "load4:late-sync:src/system/hd-maps.ts#pipe",
   "load4:late-sync:src/system/horizon-maps.ts#HorizonMaps.pipelines",
-  "load4:late-sync:src/telescope/deep-sky-pass.ts#DeepSkyPass.ensurePipeline",
-  "load4:late-sync:src/traffic/light-renderer.ts#TrafficLightRenderer.encode",
 ];

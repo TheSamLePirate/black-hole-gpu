@@ -7,6 +7,7 @@ export interface TrafficLamp {
 }
 export class TrafficLightRenderer {
   private pipeline: GPURenderPipeline | null = null;
+  private pending = false;
   private uniform: GPUBuffer | null = null;
   private lamps: GPUBuffer | null = null;
   static readonly MAX = 256;
@@ -24,30 +25,44 @@ export class TrafficLightRenderer {
   ) {
     if (!lamps.length) return;
     const d = this.device;
-    if (!this.pipeline) {
+    // (B5, LOAD-4: compiled asynchronously at the first lamps — drawn from the frame it is in, the frame never waits; a refusal asked
+    // again)
+    if (!this.pipeline && !this.pending) {
+      this.pending = true;
       const module = d.createShaderModule({ code: shader });
-      this.pipeline = d.createRenderPipeline({
-        label: "traffic lamps",
-        layout: "auto",
-        vertex: { module, entryPoint: "vs" },
-        fragment: {
-          module,
-          entryPoint: "fs",
-          targets: [
-            {
-              format: "rgba16float",
-              blend: {
-                color: { srcFactor: "one", dstFactor: "one", operation: "add" },
-                alpha: { srcFactor: "zero", dstFactor: "one", operation: "add" },
+      void d
+        .createRenderPipelineAsync({
+          label: "traffic lamps",
+          layout: "auto",
+          vertex: { module, entryPoint: "vs" },
+          fragment: {
+            module,
+            entryPoint: "fs",
+            targets: [
+              {
+                format: "rgba16float",
+                blend: {
+                  color: { srcFactor: "one", dstFactor: "one", operation: "add" },
+                  alpha: { srcFactor: "zero", dstFactor: "one", operation: "add" },
+                },
               },
-            },
-          ],
-        },
-        primitive: { topology: "triangle-list" },
-      });
-      this.uniform = d.createBuffer({ size: 48, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
-      this.lamps = d.createBuffer({ size: TrafficLightRenderer.MAX * 32, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+            ],
+          },
+          primitive: { topology: "triangle-list" },
+        })
+        .then(
+          (p) => {
+            this.pipeline = p;
+            this.pending = false;
+          },
+          () => {
+            this.pending = false;
+          },
+        );
+      this.uniform ??= d.createBuffer({ size: 48, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+      this.lamps ??= d.createBuffer({ size: TrafficLightRenderer.MAX * 32, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
     }
+    if (!this.pipeline) return;
     const n = Math.min(TrafficLightRenderer.MAX, lamps.length),
       data = new Float32Array(n * 8);
     for (let i = 0; i < n; i++) {

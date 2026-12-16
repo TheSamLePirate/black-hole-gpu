@@ -129,14 +129,14 @@ GRAPHICS-PIPELINE (`bun scripts/pipeline-inventory.ts`).
 | P9 | Ouverture de la carte 3D | `MapGpu` ×6 ; **depuis B5, asynchrones, une fois par device et format, partagés par la carte et la trace au sol** (avant : synchrones à chaque instance) ; la carte reste en 2D le temps de leur compilation | async | I | non |
 | P10 | JWST à moins de 100 000 km | ×3 | async | I | non |
 | P11 | Premier objet SIG à matériau MASK ou BLEND | découpe ×3 | async | I | non |
-| P12 | Première couche SIG montrée | drapé ×1 par format, atlas de 36 Mio | sync | V (à-coup) | non |
+| P12 | Première couche SIG montrée | drapé ×1 par format, atlas de 36 Mio ; **depuis B5 (2ᵉ lot, 16 déc. 2026), le drapé et les lignes asynchrones** : la couche paraît dès son pipeline prêt, l'image n'attend pas | async | I | non |
 | P13 | Premier redimensionnement | `carryHistory` | sync | V (à-coup) | non |
 | P14 | Première vue thermique de l'EOTS (`renderer.ts:13413`) | ×4 | async | I (supposé) | non |
-| P15 | Télescope : un pipeline par mode de fondu, à son premier usage (`deep-sky-pass.ts:433`, `:478`) ; la passe elle-même est créée au démarrage (`renderer.ts:2109`) | ×1 par mode | sync | V (à-coup possible) | non |
+| P15 | Télescope : un pipeline par mode de fondu, à son premier usage (`deep-sky-pass.ts:433`, `:478`) ; la passe elle-même est créée au démarrage (`renderer.ts:2109`) ; **depuis B5 (2ᵉ lot, 16 déc. 2026), asynchrones** : un calque attend son pipeline, l'image non | ×1 par mode | async | I | non |
 | P16 | Edmunds (forêt ×5, nuages ×2, objets ×1) : **créés au démarrage** dans le constructeur (`renderer.ts:1957–1959`), pas à l'arrivée sur la planète | — | async | I | non |
 | P17 | Console Crew : page séparée (`crew/index.html`, son propre build), hors de la page du jeu | — | sync | hors parcours du jeu | non |
 | P18 | Studio : accumulation au premier rendu (`renderer.ts:15148`, `accumulate.ts:82`) ; sonde de netteté | outils | sync | B (le Studio tient le vol, T26) | non |
-| P19 | Feux du trafic, au premier avion éclairé (`renderer.ts:9596`) | ×1 | sync | V (à-coup possible) | non |
+| P19 | Feux du trafic, au premier avion éclairé (`renderer.ts:9596`) ; **depuis B5 (2ᵉ lot, 16 déc. 2026), asynchrone** : les feux paraissent une image ou deux plus tard | ×1 | async | I | non |
 | P20 | Camp d'Edmunds ×3 | async | à l'arrivée | I (supposé) | non |
 
 **Fichiers de chaque ligne** (chaque fichier qui crée un pipeline ou un module de shader) :
@@ -198,6 +198,7 @@ des fichiers ; **les colonnes « déclencheur » et « classe » sont des hypoth
 | D29 | Fichiers de hauteurs, transcodage KTX2 (téléchargement jugé à son avancée, `system/fetch-stalled.ts`), arbres | `system/heights-file.ts`, `system/ktx-worker.ts`, `system/fetch-stalled.ts`, `vegetation/tree-asset-worker.ts` | avec D4, D13, D15 | comme eux |
 | D30 | Intro (peinture en worker), noms des aéroports du titre, mise en cache hors ligne | `intro/intro.ts`, `ui/title/plane.ts`, `pwa.ts` | démarrage, titre | I |
 | D31 | Outils : captures et vidéos de l'automatisation | `automation.ts` | tests et captures seulement | hors parcours joueur |
+| D32 | Contours de la Terre de l'étage 0 (côtes et frontières de Natural Earth, 504 Kio — D32 du plan, 16 déc. 2026) | `system/stage0-geo.ts` | démarrage du device, hors de l'image | I (l'étage 0 dessine sans eux jusqu'à leur arrivée) |
 
 Compté par l'arbre syntaxique : 107 appels de `fetch`, 16 créations de worker, 29 étapes de chargement annoncées, et
 **10 `import()` réels** (`net.js`, `unkernel/web` six fois, xterm et deux de ses modules).
@@ -443,6 +444,10 @@ _Généré le 2026-12-15T16:52:27Z sur `7528f0dee` (arbre de travail) par `bun s
 | `src/renderer.ts:14966` | `Renderer.noteSceneTracer` | stage scene-tracer |
 
 #### B.5 Pipelines synchrones hors d'un constructeur (35)
+
+*État au 16 déc. 2026 : 19 au cliquet `LOAD-4` (`src/load/graph/current.ts`) — B5 a rendu asynchrones la tuile des géantes, la carte 3D
+(1er lot, 15 déc.), puis le drapé et les lignes SIG, les calques du télescope, les feux du trafic (2ᵉ lot, 16 déc.). La liste ci-dessous
+est l'inventaire d'origine.*
 
 | site | dans | quoi |
 |---|---|---|

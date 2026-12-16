@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 16 déc. 10:43 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 16 déc. 10:48 UTC)
 
 **Décision de Sam (15 déc.) : plus de mode tracé à la surface de la Terre.** Le sol et le décor proches se rendent en raster
 seulement ; le chemin tracé n'y est plus validé ni mesuré. Son retrait (réglage `earthPipeline`, noyaux, compilations) reste à
@@ -178,6 +178,17 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-16 10:48 UTC — B5, 2ᵉ lot : quatre pipelines tardifs de plus hors de l'image (SIG, télescope, feux du trafic)
+
+- **Destination** : §15/§19 (aucun à-coup de compilation dans le parcours) ; PLAN-REGLAGES-MACHINES B5, LOAD-4.
+- **Fait** : `gis/drape-pass.ts`, `gis/lines-pass.ts`, `telescope/deep-sky-pass.ts`, `traffic/light-renderer.ts` compilent leurs
+  pipelines par `create*PipelineAsync` à leur premier usage (une demande, redemandée après un refus) ; la passe attend, l'image non.
+  Cliquet LOAD-4 23 → 19 ; LOAD-7 réparé (les contours de l'étage 0, D32, déclarés dans le graphe des chargements) ; carte des
+  chargements (P12, P15, P19, D32), annexe de GRAPHICS-PIPELINE régénérée.
+- **Preuve** : témoin `pipeline-cache` 4/4, tests SIG, télescope, trafic, `load-graph` (288 tests), `load-graph --check`, tsc, Biome,
+  `check:proofs`. **Non mesuré** : la durée des à-coups retirés (jamais mesurés).
+- **Suite** : les 19 sites restants, dont ceux dont le résultat est attendu tout de suite (mipgen, BC7, bruit 3D).
 
 ### 2026-12-16 10:15 UTC — EW2 (premier lot) : `ourSegment` une seule fois — le noyau du titre compile en un tiers du temps sur D3D12
 

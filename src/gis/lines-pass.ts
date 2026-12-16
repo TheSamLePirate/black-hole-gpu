@@ -37,7 +37,8 @@ export class GisLinesPass {
   private segBuf: GPUBuffer | null = null;
   private veilBuf: GPUBuffer | null = null;
   private noTex: GPUTexture | null = null;
-  private pipes = new Map<string, GPURenderPipeline>();
+  /** (B5, LOAD-4: compiled asynchronously at their first use — a draw waits for its own, the frame never does; a refusal asked again) */
+  private pipes = new Map<string, GPURenderPipeline | null>();
   /** (D3) the photos' pictures on the GPU, by key, with the frame they were last drawn at (dropped 120 frames unused) */
   private photoTex = new Map<string, { tex: GPUTexture; at: number }>();
   private photoBuf: GPUBuffer | null = null;
@@ -66,32 +67,36 @@ export class GisLinesPass {
     return this.device.createBuffer({ label, size, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
   }
 
-  private pipe(format: GPUTextureFormat, kind: "seg" | "veil" | "photo") {
+  private pipe(format: GPUTextureFormat, kind: "seg" | "veil" | "photo"): GPURenderPipeline | null {
     const key = `${kind}:${format}`;
-    let p = this.pipes.get(key);
-    if (!p) {
-      p = this.device.createRenderPipeline({
-        label: `gis lines ${kind}`,
-        layout: "auto",
-        vertex: { module: this.module!, entryPoint: `${kind}Vs` },
-        fragment: {
-          module: this.module!,
-          entryPoint: `${kind}Fs`,
-          targets: [
-            {
-              format,
-              blend: {
-                color: { srcFactor: "one", dstFactor: "one-minus-src-alpha" },
-                alpha: { srcFactor: "zero", dstFactor: "one" },
+    if (!this.pipes.has(key)) {
+      this.pipes.set(key, null);
+      void this.device
+        .createRenderPipelineAsync({
+          label: `gis lines ${kind}`,
+          layout: "auto",
+          vertex: { module: this.module!, entryPoint: `${kind}Vs` },
+          fragment: {
+            module: this.module!,
+            entryPoint: `${kind}Fs`,
+            targets: [
+              {
+                format,
+                blend: {
+                  color: { srcFactor: "one", dstFactor: "one-minus-src-alpha" },
+                  alpha: { srcFactor: "zero", dstFactor: "one" },
+                },
               },
-            },
-          ],
-        },
-        primitive: { topology: "triangle-list" },
-      });
-      this.pipes.set(key, p);
+            ],
+          },
+          primitive: { topology: "triangle-list" },
+        })
+        .then(
+          (p) => this.pipes.set(key, p),
+          () => this.pipes.delete(key),
+        );
     }
-    return p;
+    return this.pipes.get(key) ?? null;
   }
 
   /**
@@ -171,51 +176,54 @@ export class GisLinesPass {
         addressModeV: "clamp-to-edge",
       });
       const p = this.pipe(format, "photo");
-      pass.setPipeline(p);
-      photos.forEach((ph, k) => {
-        let T = this.photoTex.get(ph.key);
-        if (!T) {
-          const w = ph.bitmap.width,
-            h = ph.bitmap.height;
-          const tex = d.createTexture({
-            label: `gis photo ${ph.key}`,
-            size: [w, h],
-            format: "rgba8unorm",
-            usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT,
-          });
-          d.queue.copyExternalImageToTexture({ source: ph.bitmap }, { texture: tex }, [w, h]);
-          T = { tex, at: 0 };
-          this.photoTex.set(ph.key, T);
-        }
-        T.at = this.stats.drawn;
-        pass.setBindGroup(
-          0,
-          d.createBindGroup({
-            layout: p.getBindGroupLayout(0),
-            entries: [
-              { binding: 0, resource: { buffer: this.ubuf! } },
-              { binding: 1, resource: { buffer: depth } },
-              { binding: 2, resource: (craft?.tex ?? this.noTex!).createView() },
-              { binding: 3, resource: (craft?.mask ?? this.noTex!).createView() },
-              { binding: 9, resource: distView },
-              { binding: 6, resource: T.tex.createView() },
-              { binding: 7, resource: this.sampler! },
-              { binding: 8, resource: { buffer: this.photoBuf! } },
-            ],
-          }),
-        );
-        pass.draw(6, 1, 0, k);
-      });
+      if (p) pass.setPipeline(p);
+      if (p)
+        photos.forEach((ph, k) => {
+          let T = this.photoTex.get(ph.key);
+          if (!T) {
+            const w = ph.bitmap.width,
+              h = ph.bitmap.height;
+            const tex = d.createTexture({
+              label: `gis photo ${ph.key}`,
+              size: [w, h],
+              format: "rgba8unorm",
+              usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT,
+            });
+            d.queue.copyExternalImageToTexture({ source: ph.bitmap }, { texture: tex }, [w, h]);
+            T = { tex, at: 0 };
+            this.photoTex.set(ph.key, T);
+          }
+          T.at = this.stats.drawn;
+          pass.setBindGroup(
+            0,
+            d.createBindGroup({
+              layout: p.getBindGroupLayout(0),
+              entries: [
+                { binding: 0, resource: { buffer: this.ubuf! } },
+                { binding: 1, resource: { buffer: depth } },
+                { binding: 2, resource: (craft?.tex ?? this.noTex!).createView() },
+                { binding: 3, resource: (craft?.mask ?? this.noTex!).createView() },
+                { binding: 9, resource: distView },
+                { binding: 6, resource: T.tex.createView() },
+                { binding: 7, resource: this.sampler! },
+                { binding: 8, resource: { buffer: this.photoBuf! } },
+              ],
+            }),
+          );
+          pass.draw(6, 1, 0, k);
+        });
     }
     // (the curtains first: the lines over them)
-    if (F.nVeil && this.levers.veil) {
-      const p = this.pipe(format, "veil");
+    const veil = F.nVeil && this.levers.veil ? this.pipe(format, "veil") : null;
+    if (veil) {
+      const p = veil;
       pass.setPipeline(p);
       pass.setBindGroup(0, common(p, { binding: 5, resource: { buffer: this.veilBuf } }));
       pass.draw(F.nVeil);
     }
-    if (F.nSegs && this.levers.segs) {
-      const p = this.pipe(format, "seg");
+    const seg = F.nSegs && this.levers.segs ? this.pipe(format, "seg") : null;
+    if (seg) {
+      const p = seg;
       pass.setPipeline(p);
       pass.setBindGroup(0, common(p, { binding: 4, resource: { buffer: this.segBuf } }));
       pass.draw(6, F.nSegs);

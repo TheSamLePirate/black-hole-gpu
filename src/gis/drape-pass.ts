@@ -33,7 +33,8 @@ export class GisDrapePass {
   private views: (GPUTextureView | null)[] = [null, null, null];
   private empty: GPUTexture | null = null;
   private emptyView: GPUTextureView | null = null;
-  private pipes = new Map<GPUTextureFormat, GPURenderPipeline>();
+  /** (B5, LOAD-4: compiled asynchronously at its first use — the drape waits for it, the frame never does; a refusal asked again) */
+  private pipes = new Map<GPUTextureFormat, GPURenderPipeline | null>();
   private module: GPUShaderModule | null = null;
   private ubuf: GPUBuffer | null = null;
   private samp: GPUSampler | null = null;
@@ -93,32 +94,36 @@ export class GisDrapePass {
     }
   }
 
-  private pipe(format: GPUTextureFormat) {
-    let p = this.pipes.get(format);
-    if (!p) {
-      p = this.device.createRenderPipeline({
-        label: "gis drape",
-        layout: "auto",
-        vertex: { module: this.module!, entryPoint: "vs" },
-        fragment: {
-          module: this.module!,
-          entryPoint: "fs",
-          // (premultiplied over the image)
-          targets: [
-            {
-              format,
-              blend: {
-                color: { srcFactor: "one", dstFactor: "one-minus-src-alpha" },
-                alpha: { srcFactor: "zero", dstFactor: "one" },
+  private pipe(format: GPUTextureFormat): GPURenderPipeline | null {
+    if (!this.pipes.has(format)) {
+      this.pipes.set(format, null);
+      void this.device
+        .createRenderPipelineAsync({
+          label: "gis drape",
+          layout: "auto",
+          vertex: { module: this.module!, entryPoint: "vs" },
+          fragment: {
+            module: this.module!,
+            entryPoint: "fs",
+            // (premultiplied over the image)
+            targets: [
+              {
+                format,
+                blend: {
+                  color: { srcFactor: "one", dstFactor: "one-minus-src-alpha" },
+                  alpha: { srcFactor: "zero", dstFactor: "one" },
+                },
               },
-            },
-          ],
-        },
-        primitive: { topology: "triangle-list" },
-      });
-      this.pipes.set(format, p);
+            ],
+          },
+          primitive: { topology: "triangle-list" },
+        })
+        .then(
+          (p) => this.pipes.set(format, p),
+          () => this.pipes.delete(format),
+        );
     }
-    return p;
+    return this.pipes.get(format) ?? null;
   }
 
   /**
@@ -170,8 +175,9 @@ export class GisDrapePass {
     }
     u.set(craft ? craft.rect : [0, 0, 0, 0], 36 + DRAPE_LEVELS * 4);
     if (!any) return;
-    this.device.queue.writeBuffer(this.ubuf!, 0, u);
     const pipe = this.pipe(format);
+    if (!pipe) return;
+    this.device.queue.writeBuffer(this.ubuf!, 0, u);
     const pass = enc.beginRenderPass({
       label: "gis drape",
       colorAttachments: [{ view: out, loadOp: "load", storeOp: "store" }],

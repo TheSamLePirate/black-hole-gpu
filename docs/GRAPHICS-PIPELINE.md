@@ -2472,9 +2472,9 @@ Paris jusqu'à `earthSettled` » chronométré par étape.
 
 <!-- pipeline-inventory:begin (bun scripts/pipeline-inventory.ts --write) -->
 
-_Généré le 2026-12-16T10:06:07Z sur `355cca176` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
+_Généré le 2026-12-16T10:48:12Z sur `4eef51028` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
 
-**156 sites de création de pipeline** (105 rendu, 51 calcul, dont 91 asynchrones) et 59 `createShaderModule` dans 43 fichiers ; **58 programmes WGSL** (23 fichiers .wgsl, 35 chaînes dans le TypeScript) ; **75 libellés de passes** du profileur GPU (+ 14 sites à libellé dynamique).
+**156 sites de création de pipeline** (105 rendu, 51 calcul, dont 95 asynchrones) et 59 `createShaderModule` dans 43 fichiers ; **58 programmes WGSL** (23 fichiers .wgsl, 35 chaînes dans le TypeScript) ; **75 libellés de passes** du profileur GPU (+ 14 sites à libellé dynamique).
 
 #### A.1 Sites de création de pipeline, par fichier
 
@@ -2508,8 +2508,8 @@ _Généré le 2026-12-16T10:06:07Z sur `355cca176` (arbre de travail). Ne pas é
 | `src/system/terrain-cache.ts` | 0 | 2 | 2 | 2 |
 | `src/crew/draw/earth.ts` | 1 | 0 | 1 | 0 |
 | `src/frame-probes.ts` | 0 | 1 | 1 | 0 |
-| `src/gis/drape-pass.ts` | 1 | 0 | 1 | 0 |
-| `src/gis/lines-pass.ts` | 1 | 0 | 1 | 0 |
+| `src/gis/drape-pass.ts` | 1 | 0 | 1 | 1 |
+| `src/gis/lines-pass.ts` | 1 | 0 | 1 | 1 |
 | `src/sea/fft-gpu.ts` | 0 | 1 | 1 | 0 |
 | `src/system/bc-encode.ts` | 0 | 1 | 1 | 0 |
 | `src/system/day-clouds.ts` | 1 | 0 | 1 | 0 |
@@ -2520,8 +2520,8 @@ _Généré le 2026-12-16T10:06:07Z sur `355cca176` (arbre de travail). Ne pas é
 | `src/system/hd-maps.ts` | 1 | 0 | 1 | 0 |
 | `src/system/stage0.ts` | 0 | 1 | 1 | 1 |
 | `src/system/warp-grid.ts` | 0 | 1 | 1 | 1 |
-| `src/telescope/deep-sky-pass.ts` | 1 | 0 | 1 | 0 |
-| `src/traffic/light-renderer.ts` | 1 | 0 | 1 | 0 |
+| `src/telescope/deep-sky-pass.ts` | 1 | 0 | 1 | 1 |
+| `src/traffic/light-renderer.ts` | 1 | 0 | 1 | 1 |
 | `src/ui/map3d/gpu.ts` | 1 | 0 | 1 | 1 |
 
 <details><summary>Détail des sites (fichier:ligne, type, libellé, points d'entrée)</summary>
@@ -2559,8 +2559,8 @@ _Généré le 2026-12-16T10:06:07Z sur `355cca176` (arbre de travail). Ne pas é
 | `src/endurance.ts:162` | render | — | `vs`, `fs` |
 | `src/endurance.ts:185` | render | — | `compVs`, `compFs` |
 | `src/frame-probes.ts:86` | compute | `sharpness probe` | `main` |
-| `src/gis/drape-pass.ts:99` | render | `gis drape` | `vs`, `fs` |
-| `src/gis/lines-pass.ts:73` | render | `gis lines` | `$` |
+| `src/gis/drape-pass.ts:101` | render async | `gis drape` | `vs`, `fs` |
+| `src/gis/lines-pass.ts:75` | render async | `gis lines` | `$` |
 | `src/jwst.ts:105` | render async | — | — |
 | `src/jwst.ts:106` | render async | — | — |
 | `src/jwst.ts:107` | render async | — | — |
@@ -2675,8 +2675,8 @@ _Généré le 2026-12-16T10:06:07Z sur `355cca176` (arbre de travail). Ne pas é
 | `src/system/thermal-view.ts:355` | render async | `eots composite` | `fullVs`, `compositeFs` |
 | `src/system/thermal-view.ts:684` | render async | `eots inset` | `fullVs`, `insetFs` |
 | `src/system/warp-grid.ts:133` | compute async | — | — |
-| `src/telescope/deep-sky-pass.ts:478` | render | — | `vsDeepSky`, `fsDeepSky` |
-| `src/traffic/light-renderer.ts:29` | render | `traffic lamps` | `vs`, `fs` |
+| `src/telescope/deep-sky-pass.ts:480` | render async | — | `vsDeepSky`, `fsDeepSky` |
+| `src/traffic/light-renderer.ts:34` | render async | `traffic lamps` | `vs`, `fs` |
 | `src/ui/map3d/gpu.ts:123` | render async | — | `vs`, `fs` |
 | `src/vegetation/tree-impostors.ts:347` | render async | `tree impostor bake` | `vs`, `fs` |
 | `src/vegetation/tree-impostors.ts:364` | compute async | `tree impostor down` | `down` |

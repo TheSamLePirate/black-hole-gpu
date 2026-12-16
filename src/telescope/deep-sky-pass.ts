@@ -314,7 +314,8 @@ export class DeepSkyPass {
   private module: GPUShaderModule | null = null;
   private bgl: GPUBindGroupLayout | null = null;
   private layout: GPUPipelineLayout | null = null;
-  private pipelines = new Map<string, GPURenderPipeline>();
+  /** (B5, LOAD-4: compiled asynchronously at their first use — a layer waits for its own, the frame never does; a refusal asked again) */
+  private pipelines = new Map<string, GPURenderPipeline | null>();
   private uniformBuf: GPUBuffer;
   private uniformData = new Float32Array((LAYER_UNIFORM_BYTES / 4) * MAX_DEEP_SKY_LAYERS);
   private sampler: GPUSampler;
@@ -430,10 +431,9 @@ export class DeepSkyPass {
     this.stackLayers = null;
   }
 
-  private ensurePipeline(format: GPUTextureFormat, blendMode: LayerBlendMode): GPURenderPipeline {
+  private ensurePipeline(format: GPUTextureFormat, blendMode: LayerBlendMode): GPURenderPipeline | null {
     const key = `${format}:${blendMode}`;
-    const existing = this.pipelines.get(key);
-    if (existing) return existing;
+    if (this.pipelines.has(key)) return this.pipelines.get(key) ?? null;
 
     if (!this.module) {
       this.module = this.device.createShaderModule({ code: deepSkyWgsl });
@@ -475,18 +475,23 @@ export class DeepSkyPass {
       };
     }
 
-    const pipe = this.device.createRenderPipeline({
-      layout: this.layout!,
-      vertex: { module: this.module, entryPoint: "vsDeepSky" },
-      fragment: {
-        module: this.module,
-        entryPoint: "fsDeepSky",
-        targets: [{ format, blend }],
-      },
-      primitive: { topology: "triangle-list" },
-    });
-    this.pipelines.set(key, pipe);
-    return pipe;
+    this.pipelines.set(key, null);
+    void this.device
+      .createRenderPipelineAsync({
+        layout: this.layout!,
+        vertex: { module: this.module, entryPoint: "vsDeepSky" },
+        fragment: {
+          module: this.module,
+          entryPoint: "fsDeepSky",
+          targets: [{ format, blend }],
+        },
+        primitive: { topology: "triangle-list" },
+      })
+      .then(
+        (p) => this.pipelines.set(key, p),
+        () => this.pipelines.delete(key),
+      );
+    return null;
   }
 
   private collectDrawList(): DeepSkyStackLayerGpu[] {
@@ -624,6 +629,7 @@ export class DeepSkyPass {
     for (let idx = 0; idx < drawList.length; idx++) {
       const layer = drawList[idx]!;
       const pipe = this.ensurePipeline(format, layer.style.blendMode);
+      if (!pipe) continue;
       if (pipe !== lastPipe) {
         pass.setPipeline(pipe);
         lastPipe = pipe;
