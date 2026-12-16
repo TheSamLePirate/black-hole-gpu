@@ -1,7 +1,7 @@
 {
  "machine": "kerr-mini",
  "commit": "",
- "at": "2026-12-16T22:08:08.173Z",
+ "at": "2026-12-16T22:20:18.112Z",
  "passes": [
   {
    "pass": "cold",
@@ -25,24 +25,34 @@
      "missing": "",
      "ms": {
       "I": 0,
-      "V": 10884,
+      "V": 12066,
       "A": 0,
       "B": 0
      },
      "episodes": [
       {
        "cls": "V",
-       "ms": 549,
+       "ms": 833,
        "why": "hitch",
        "works": [
         "the tracer",
         "compute pipeline",
-        "sky"
+        "sky",
+        "pipelines"
        ]
       },
       {
        "cls": "V",
-       "ms": 2651,
+       "ms": 1150,
+       "why": "hitch",
+       "works": [
+        "the tracer",
+        "compute pipeline"
+       ]
+      },
+      {
+       "cls": "V",
+       "ms": 2450,
        "why": "stage-0",
        "works": [
         "the tracer",
@@ -51,7 +61,7 @@
       },
       {
        "cls": "V",
-       "ms": 2849,
+       "ms": 2467,
        "why": "stand-in",
        "works": [
         "the light probe",
@@ -61,7 +71,7 @@
       },
       {
        "cls": "V",
-       "ms": 2867,
+       "ms": 3150,
        "why": "stand-in",
        "works": [
         "the refining tracer",
@@ -89,7 +99,7 @@
      "declared": "B",
      "observed": "B",
      "verdict": "as declared",
-     "seconds": 30.1,
+     "seconds": 28.8,
      "ended": true,
      "keys": [
       134218244,
@@ -98,20 +108,20 @@
      "missing": "",
      "ms": {
       "I": 0,
-      "V": 26000,
+      "V": 25901,
       "A": 0,
-      "B": 3500
+      "B": 3266
      },
      "episodes": [
       {
        "cls": "V",
-       "ms": 533,
+       "ms": 500,
        "why": "hitch",
        "works": []
       },
       {
        "cls": "B",
-       "ms": 3500,
+       "ms": 3266,
        "why": "veil/gpu",
        "works": [
         "maps",
@@ -123,17 +133,16 @@
       },
       {
        "cls": "V",
-       "ms": 10300,
+       "ms": 10184,
        "why": "stage-0",
        "works": [
         "the tracer",
-        "compute pipeline",
-        "mips rgba8unorm-srgb"
+        "compute pipeline"
        ]
       },
       {
        "cls": "V",
-       "ms": 650,
+       "ms": 501,
        "why": "hitch",
        "works": [
         "the light probe",
@@ -142,26 +151,18 @@
       },
       {
        "cls": "V",
-       "ms": 916,
+       "ms": 1134,
        "why": "hitch",
        "works": [
         "the light probe",
         "compute pipeline",
-        "map: bodies"
+        "map: bodies",
+        "map: planisphere"
        ]
       },
       {
        "cls": "V",
-       "ms": 534,
-       "why": "hitch",
-       "works": [
-        "the light probe",
-        "compute pipeline"
-       ]
-      },
-      {
-       "cls": "V",
-       "ms": 550,
+       "ms": 584,
        "why": "hitch",
        "works": [
         "the light probe",
@@ -188,7 +189,7 @@
       },
       {
        "cls": "V",
-       "ms": 550,
+       "ms": 567,
        "why": "hitch",
        "works": [
         "the light probe",
@@ -206,7 +207,7 @@
       },
       {
        "cls": "V",
-       "ms": 584,
+       "ms": 567,
        "why": "hitch",
        "works": [
         "the light probe",
@@ -215,10 +216,37 @@
       },
       {
        "cls": "V",
-       "ms": 584,
+       "ms": 517,
        "why": "hitch",
        "works": [
         "the light probe",
+        "compute pipeline"
+       ]
+      },
+      {
+       "cls": "V",
+       "ms": 567,
+       "why": "hitch",
+       "works": [
+        "the light probe",
+        "compute pipeline"
+       ]
+      },
+      {
+       "cls": "V",
+       "ms": 583,
+       "why": "hitch",
+       "works": [
+        "the aerial perspective",
+        "compute pipeline"
+       ]
+      },
+      {
+       "cls": "V",
+       "ms": 600,
+       "why": "hitch",
+       "works": [
+        "the aerial perspective",
         "compute pipeline"
        ]
       }
@@ -251,11 +279,10 @@
       "remote-results/load-walk/cold/launch-024.jpg",
       "remote-results/load-walk/cold/launch-025.jpg",
       "remote-results/load-walk/cold/launch-026.jpg",
-      "remote-results/load-walk/cold/launch-027.jpg",
-      "remote-results/load-walk/cold/launch-028.jpg"
+      "remote-results/load-walk/cold/launch-027.jpg"
      ],
      "wait": {
-      "seconds": 29,
+      "seconds": 28,
       "stage0": 13,
       "held": 13,
       "blind": 0,
@@ -280,14 +307,14 @@
      "missing": "",
      "ms": {
       "I": 0,
-      "V": 16067,
+      "V": 16201,
       "A": 0,
       "B": 0
      },
      "episodes": [
       {
        "cls": "V",
-       "ms": 2917,
+       "ms": 3083,
        "why": "stage-0",
        "works": [
         "the tracer",
@@ -298,7 +325,7 @@
       },
       {
        "cls": "V",
-       "ms": 12050,
+       "ms": 11816,
        "why": "stage-0",
        "works": [
         "the tracer",
@@ -367,14 +394,14 @@
      "missing": "",
      "ms": {
       "I": 0,
-      "V": 16416,
+      "V": 16432,
       "A": 0,
       "B": 0
      },
      "episodes": [
       {
        "cls": "V",
-       "ms": 15866,
+       "ms": 15816,
        "why": "stage-0",
        "works": [
         "the tracer",
@@ -438,7 +465,7 @@
      "declared": "V",
      "observed": "V",
      "verdict": "as declared",
-     "seconds": 69.1,
+     "seconds": 68.1,
      "ended": true,
      "keys": [
       268436192,
@@ -447,53 +474,39 @@
      "missing": "",
      "ms": {
       "I": 0,
-      "V": 60254,
+      "V": 59403,
       "A": 0,
       "B": 0
      },
      "episodes": [
       {
        "cls": "V",
-       "ms": 2600,
+       "ms": 2899,
        "why": "stage-0",
        "works": [
         "the ground's material",
         "render pipeline",
         "stage 0 wire prep",
         "compute pipeline",
-        "imagery mips",
-        "tiles"
+        "tiles",
+        "imagery mips"
        ]
       },
       {
        "cls": "V",
-       "ms": 4799,
+       "ms": 4417,
        "why": "stage-0",
        "works": [
         "the ground's material",
-        "tiles",
         "compute pipeline",
+        "tiles",
         "skyFill",
         "the clouds"
        ]
       },
       {
        "cls": "V",
-       "ms": 1034,
-       "why": "waiting-sky",
-       "works": [
-        "the clouds",
-        "compute pipeline",
-        "render pipeline",
-        "tree impostor down",
-        "tiles",
-        "tree canopy bake",
-        "the tracer"
-       ]
-      },
-      {
-       "cls": "V",
-       "ms": 1100,
+       "ms": 1201,
        "why": "waiting-sky",
        "works": [
         "the tracer",
@@ -503,7 +516,7 @@
       },
       {
        "cls": "V",
-       "ms": 1466,
+       "ms": 5000,
        "why": "waiting-sky",
        "works": [
         "the tracer",
@@ -513,7 +526,7 @@
       },
       {
        "cls": "V",
-       "ms": 868,
+       "ms": 2816,
        "why": "waiting-sky",
        "works": [
         "the tracer",
@@ -523,7 +536,7 @@
       },
       {
        "cls": "V",
-       "ms": 2267,
+       "ms": 566,
        "why": "waiting-sky",
        "works": [
         "the tracer",
@@ -533,7 +546,7 @@
       },
       {
        "cls": "V",
-       "ms": 3334,
+       "ms": 1750,
        "why": "waiting-sky",
        "works": [
         "the tracer",
@@ -543,7 +556,7 @@
       },
       {
        "cls": "V",
-       "ms": 1183,
+       "ms": 4784,
        "why": "waiting-sky",
        "works": [
         "the tracer",
@@ -553,25 +566,7 @@
       },
       {
        "cls": "V",
-       "ms": 767,
-       "why": "waiting-sky",
-       "works": [
-        "the tracer",
-        "compute pipeline"
-       ]
-      },
-      {
-       "cls": "V",
-       "ms": 1899,
-       "why": "waiting-sky",
-       "works": [
-        "the tracer",
-        "compute pipeline"
-       ]
-      },
-      {
-       "cls": "V",
-       "ms": 10633,
+       "ms": 10200,
        "why": "stand-in",
        "works": [
         "shadeWaterFinish",
@@ -586,7 +581,7 @@
       },
       {
        "cls": "V",
-       "ms": 2783,
+       "ms": 2767,
        "why": "stand-in",
        "works": [
         "the light probe",
@@ -595,16 +590,7 @@
       },
       {
        "cls": "V",
-       "ms": 567,
-       "why": "stand-in",
-       "works": [
-        "the light probe",
-        "compute pipeline"
-       ]
-      },
-      {
-       "cls": "V",
-       "ms": 6317,
+       "ms": 4917,
        "why": "stand-in",
        "works": [
         "the light probe",
@@ -614,7 +600,7 @@
       },
       {
        "cls": "V",
-       "ms": 1934,
+       "ms": 1067,
        "why": "stand-in",
        "works": [
         "the ground's rays",
@@ -623,7 +609,7 @@
       },
       {
        "cls": "V",
-       "ms": 3900,
+       "ms": 2283,
        "why": "stand-in",
        "works": [
         "the ground's rays",
@@ -632,7 +618,7 @@
       },
       {
        "cls": "V",
-       "ms": 4199,
+       "ms": 3483,
        "why": "stand-in",
        "works": [
         "the ground's rays",
@@ -641,7 +627,7 @@
       },
       {
        "cls": "V",
-       "ms": 1516,
+       "ms": 6783,
        "why": "stand-in",
        "works": [
         "the ground's rays",
@@ -712,7 +698,7 @@
       "remote-results/load-walk/cold/hover-059.jpg"
      ],
      "wait": {
-      "seconds": 70,
+      "seconds": 69,
       "stage0": 8,
       "held": 8,
       "blind": 0,
@@ -737,7 +723,7 @@
      "missing": "",
      "ms": {
       "I": 0,
-      "V": 251,
+      "V": 250,
       "A": 0,
       "B": 0
      },
@@ -756,6 +742,92 @@
      }
     },
     {
+     "id": "f35",
+     "transitions": [
+      "T17",
+      "T6"
+     ],
+     "label": "the F-35 taken, then placed cruising 3 000 m over Edwards, held",
+     "declared": "V",
+     "observed": "V",
+     "verdict": "as declared",
+     "seconds": 2.2,
+     "ended": true,
+     "keys": [
+      268436192,
+      1644176096
+     ],
+     "missing": "",
+     "ms": {
+      "I": 0,
+      "V": 716,
+      "A": 0,
+      "B": 0
+     },
+     "episodes": [],
+     "frames": [
+      "remote-results/load-walk/cold/f35-000.jpg",
+      "remote-results/load-walk/cold/f35-001.jpg",
+      "remote-results/load-walk/cold/f35-002.jpg"
+     ],
+     "wait": {
+      "seconds": 3,
+      "stage0": 0,
+      "held": 0,
+      "blind": 0,
+      "forced": 0
+     }
+    },
+    {
+     "id": "a320",
+     "transitions": [
+      "T17",
+      "T6"
+     ],
+     "label": "the A320 taken, then placed cruising 3 000 m north-east of Paris-Le Bourget, held",
+     "declared": "V",
+     "observed": "V",
+     "verdict": "as declared",
+     "seconds": 4.6,
+     "ended": true,
+     "keys": [
+      1644176096,
+      1644180192
+     ],
+     "missing": "",
+     "ms": {
+      "I": 0,
+      "V": 3301,
+      "A": 0,
+      "B": 0
+     },
+     "episodes": [
+      {
+       "cls": "V",
+       "ms": 2467,
+       "why": "stand-in",
+       "works": [
+        "render pipeline",
+        "tiles"
+       ]
+      }
+     ],
+     "frames": [
+      "remote-results/load-walk/cold/a320-000.jpg",
+      "remote-results/load-walk/cold/a320-001.jpg",
+      "remote-results/load-walk/cold/a320-002.jpg",
+      "remote-results/load-walk/cold/a320-003.jpg",
+      "remote-results/load-walk/cold/a320-004.jpg"
+     ],
+     "wait": {
+      "seconds": 5,
+      "stage0": 0,
+      "held": 0,
+      "blind": 0,
+      "forced": 0
+     }
+    },
+    {
      "id": "gargantua",
      "transitions": [
       "T5"
@@ -764,27 +836,38 @@
      "declared": "V",
      "observed": "V",
      "verdict": "as declared",
-     "seconds": 11.2,
+     "seconds": 19.2,
      "ended": true,
      "keys": [
-      268436192,
+      1644180192,
       134218304
      ],
      "missing": "",
      "ms": {
       "I": 0,
-      "V": 4116,
+      "V": 13033,
       "A": 0,
       "B": 0
      },
      "episodes": [
       {
        "cls": "V",
-       "ms": 3683,
+       "ms": 4100,
        "why": "stage-0",
        "works": [
         "the tracer",
-        "compute pipeline"
+        "compute pipeline",
+        "the light probe"
+       ]
+      },
+      {
+       "cls": "V",
+       "ms": 7199,
+       "why": "stand-in",
+       "works": [
+        "the light probe",
+        "compute pipeline",
+        "the refining tracer"
        ]
       }
      ],
@@ -800,14 +883,22 @@
       "remote-results/load-walk/cold/gargantua-008.jpg",
       "remote-results/load-walk/cold/gargantua-009.jpg",
       "remote-results/load-walk/cold/gargantua-010.jpg",
-      "remote-results/load-walk/cold/gargantua-011.jpg"
+      "remote-results/load-walk/cold/gargantua-011.jpg",
+      "remote-results/load-walk/cold/gargantua-012.jpg",
+      "remote-results/load-walk/cold/gargantua-013.jpg",
+      "remote-results/load-walk/cold/gargantua-014.jpg",
+      "remote-results/load-walk/cold/gargantua-015.jpg",
+      "remote-results/load-walk/cold/gargantua-016.jpg",
+      "remote-results/load-walk/cold/gargantua-017.jpg",
+      "remote-results/load-walk/cold/gargantua-018.jpg",
+      "remote-results/load-walk/cold/gargantua-019.jpg"
      ],
      "wait": {
-      "seconds": 12,
-      "stage0": 4,
-      "held": 4,
+      "seconds": 20,
+      "stage0": 5,
+      "held": 5,
       "blind": 0,
-      "forced": 4
+      "forced": 5
      }
     },
     {
@@ -819,7 +910,7 @@
      "declared": "B",
      "observed": "B",
      "verdict": "as declared",
-     "seconds": 2.8,
+     "seconds": 3.5,
      "ended": true,
      "keys": [
       134218304,
@@ -828,14 +919,14 @@
      "missing": "",
      "ms": {
       "I": 0,
-      "V": 1799,
+      "V": 1665,
       "A": 0,
-      "B": 1217
+      "B": 1250
      },
      "episodes": [
       {
        "cls": "B",
-       "ms": 1217,
+       "ms": 1250,
        "why": "veil/gpu",
        "works": [
         "gpu",
@@ -851,10 +942,11 @@
      "frames": [
       "remote-results/load-walk/cold/gpu-loss-000.jpg",
       "remote-results/load-walk/cold/gpu-loss-001.jpg",
-      "remote-results/load-walk/cold/gpu-loss-002.jpg"
+      "remote-results/load-walk/cold/gpu-loss-002.jpg",
+      "remote-results/load-walk/cold/gpu-loss-003.jpg"
      ],
      "wait": {
-      "seconds": 3,
+      "seconds": 4,
       "stage0": 1,
       "held": 1,
       "blind": 0,
@@ -872,7 +964,7 @@
        "hole metrics",
        "near: none"
       ],
-      "frames": 370
+      "frames": 389
      },
      {
       "key": 134218464,
@@ -883,7 +975,7 @@
        "hole metrics",
        "near: none"
       ],
-      "frames": 261
+      "frames": 248
      },
      {
       "key": 33555168,
@@ -894,7 +986,7 @@
        "hole metrics",
        "near: Earth"
       ],
-      "frames": 904
+      "frames": 861
      },
      {
       "key": 268436192,
@@ -905,7 +997,7 @@
        "hole metrics",
        "near: airless world mapped (the Moon, Mercury…)"
       ],
-      "frames": 597
+      "frames": 603
      },
      {
       "key": 1644167904,
@@ -918,7 +1010,7 @@
        "raster profile",
        "raster hints"
       ],
-      "frames": 877
+      "frames": 886
      },
      {
       "key": 1644176096,
@@ -932,7 +1024,36 @@
        "raster profile",
        "raster hints"
       ],
-      "frames": 7
+      "frames": 42
+     },
+     {
+      "key": 1644172000,
+      "parts": [
+       "wormhole",
+       "thick disk",
+       "bodies",
+       "hole metrics",
+       "surface",
+       "near: Earth",
+       "raster profile",
+       "raster hints"
+      ],
+      "frames": 39
+     },
+     {
+      "key": 1644180192,
+      "parts": [
+       "wormhole",
+       "thick disk",
+       "bodies",
+       "hole metrics",
+       "surface",
+       "scenery",
+       "near: Earth",
+       "raster profile",
+       "raster hints"
+      ],
+      "frames": 20
      },
      {
       "key": 134218304,
@@ -941,7 +1062,7 @@
        "hole metrics",
        "near: none"
       ],
-      "frames": 209
+      "frames": 307
      }
     ]
    },
@@ -962,7 +1083,7 @@
     "fingerprint": "b09e29dc",
     "stored": {
      "calibrated": "",
-     "keys": 5
+     "keys": 9
     },
     "total": 0,
     "ready": 0,
@@ -984,7 +1105,7 @@
      "declared": "B",
      "observed": "V",
      "verdict": "better than declared",
-     "seconds": 12.9,
+     "seconds": 6.8,
      "ended": true,
      "keys": [
       134218304,
@@ -993,18 +1114,22 @@
      "missing": "",
      "ms": {
       "I": 0,
-      "V": 6215,
+      "V": 2450,
       "A": 0,
       "B": 0
      },
      "episodes": [
       {
        "cls": "V",
-       "ms": 3416,
-       "why": "stand-in",
+       "ms": 549,
+       "why": "stage-0",
        "works": [
-        "the refining tracer",
-        "compute pipeline"
+        "the tracer",
+        "sky",
+        "pipelines",
+        "ranger",
+        "compute pipeline",
+        "mips rgba8unorm-srgb"
        ]
       }
      ],
@@ -1028,7 +1153,7 @@
      "declared": "B",
      "observed": "B",
      "verdict": "as declared",
-     "seconds": 3.1,
+     "seconds": 3.3,
      "ended": true,
      "keys": [
       134218304,
@@ -1037,14 +1162,14 @@
      "missing": "",
      "ms": {
       "I": 0,
-      "V": 333,
+      "V": 1285,
       "A": 0,
-      "B": 1233
+      "B": 1401
      },
      "episodes": [
       {
        "cls": "B",
-       "ms": 1233,
+       "ms": 1401,
        "why": "veil/gpu",
        "works": [
         "maps",
@@ -1065,7 +1190,7 @@
       "stage0": 1,
       "held": 1,
       "blind": 0,
-      "forced": 0
+      "forced": 1
      }
     },
     {
@@ -1086,7 +1211,7 @@
      "missing": "",
      "ms": {
       "I": 0,
-      "V": 733,
+      "V": 532,
       "A": 0,
       "B": 0
      },
@@ -1098,10 +1223,10 @@
      ],
      "wait": {
       "seconds": 3,
-      "stage0": 0,
-      "held": 0,
+      "stage0": 1,
+      "held": 1,
       "blind": 0,
-      "forced": 1
+      "forced": 0
      }
     },
     {
@@ -1113,7 +1238,7 @@
      "declared": "V",
      "observed": "V",
      "verdict": "as declared",
-     "seconds": 20.2,
+     "seconds": 21.2,
      "ended": true,
      "keys": [
       33555168,
@@ -1122,14 +1247,14 @@
      "missing": "",
      "ms": {
       "I": 0,
-      "V": 1399,
+      "V": 1566,
       "A": 0,
       "B": 0
      },
      "episodes": [
       {
        "cls": "V",
-       "ms": 550,
+       "ms": 517,
        "why": "hitch",
        "works": [
         "earth"
@@ -1157,14 +1282,15 @@
       "remote-results/load-walk/warm/voyage-017.jpg",
       "remote-results/load-walk/warm/voyage-018.jpg",
       "remote-results/load-walk/warm/voyage-019.jpg",
-      "remote-results/load-walk/warm/voyage-020.jpg"
+      "remote-results/load-walk/warm/voyage-020.jpg",
+      "remote-results/load-walk/warm/voyage-021.jpg"
      ],
      "wait": {
-      "seconds": 21,
+      "seconds": 22,
       "stage0": 0,
       "held": 0,
       "blind": 0,
-      "forced": 0
+      "forced": 1
      }
     },
     {
@@ -1176,7 +1302,7 @@
      "declared": "V",
      "observed": "V",
      "verdict": "as declared",
-     "seconds": 5.1,
+     "seconds": 5.2,
      "ended": true,
      "keys": [
       268436192,
@@ -1185,14 +1311,14 @@
      "missing": "",
      "ms": {
       "I": 0,
-      "V": 3648,
+      "V": 3518,
       "A": 0,
       "B": 0
      },
      "episodes": [
       {
        "cls": "V",
-       "ms": 550,
+       "ms": 617,
        "why": "stage-0",
        "works": [
         "the ground's material",
@@ -1205,12 +1331,12 @@
       },
       {
        "cls": "V",
-       "ms": 1500,
+       "ms": 1783,
        "why": "stand-in",
        "works": [
         "shadeWaterFinish",
-        "compute pipeline",
         "tiles",
+        "compute pipeline",
         "the water",
         "the ground's rays",
         "sea surface",
@@ -1243,8 +1369,8 @@
      ],
      "label": "a save loaded: back by the Moon",
      "declared": "V",
-     "observed": "V",
-     "verdict": "as declared",
+     "observed": "I",
+     "verdict": "better than declared",
      "seconds": 2.1,
      "ended": true,
      "keys": [
@@ -1254,7 +1380,7 @@
      "missing": "",
      "ms": {
       "I": 0,
-      "V": 117,
+      "V": 0,
       "A": 0,
       "B": 0
      },
@@ -1273,6 +1399,92 @@
      }
     },
     {
+     "id": "f35",
+     "transitions": [
+      "T17",
+      "T6"
+     ],
+     "label": "the F-35 taken, then placed cruising 3 000 m over Edwards, held",
+     "declared": "V",
+     "observed": "V",
+     "verdict": "as declared",
+     "seconds": 2.1,
+     "ended": true,
+     "keys": [
+      268436192,
+      1644176096
+     ],
+     "missing": "",
+     "ms": {
+      "I": 0,
+      "V": 200,
+      "A": 0,
+      "B": 0
+     },
+     "episodes": [],
+     "frames": [
+      "remote-results/load-walk/warm/f35-000.jpg",
+      "remote-results/load-walk/warm/f35-001.jpg",
+      "remote-results/load-walk/warm/f35-002.jpg"
+     ],
+     "wait": {
+      "seconds": 3,
+      "stage0": 0,
+      "held": 0,
+      "blind": 0,
+      "forced": 0
+     }
+    },
+    {
+     "id": "a320",
+     "transitions": [
+      "T17",
+      "T6"
+     ],
+     "label": "the A320 taken, then placed cruising 3 000 m north-east of Paris-Le Bourget, held",
+     "declared": "V",
+     "observed": "V",
+     "verdict": "as declared",
+     "seconds": 3.2,
+     "ended": true,
+     "keys": [
+      1644176096,
+      1644180192
+     ],
+     "missing": "",
+     "ms": {
+      "I": 0,
+      "V": 3117,
+      "A": 0,
+      "B": 0
+     },
+     "episodes": [
+      {
+       "cls": "V",
+       "ms": 2317,
+       "why": "stand-in",
+       "works": [
+        "render pipeline",
+        "traffic lamps",
+        "tiles"
+       ]
+      }
+     ],
+     "frames": [
+      "remote-results/load-walk/warm/a320-000.jpg",
+      "remote-results/load-walk/warm/a320-001.jpg",
+      "remote-results/load-walk/warm/a320-002.jpg",
+      "remote-results/load-walk/warm/a320-003.jpg"
+     ],
+     "wait": {
+      "seconds": 4,
+      "stage0": 0,
+      "held": 0,
+      "blind": 0,
+      "forced": 0
+     }
+    },
+    {
      "id": "gargantua",
      "transitions": [
       "T5"
@@ -1284,13 +1496,13 @@
      "seconds": 2.3,
      "ended": true,
      "keys": [
-      268436192,
+      1644180192,
       134218304
      ],
      "missing": "",
      "ms": {
       "I": 0,
-      "V": 647,
+      "V": 100,
       "A": 0,
       "B": 0
      },
@@ -1317,7 +1529,7 @@
      "declared": "B",
      "observed": "B",
      "verdict": "as declared",
-     "seconds": 3.4,
+     "seconds": 3.3,
      "ended": true,
      "keys": [
       134218304,
@@ -1326,14 +1538,14 @@
      "missing": "",
      "ms": {
       "I": 0,
-      "V": 2034,
+      "V": 1997,
       "A": 0,
-      "B": 1183
+      "B": 1150
      },
      "episodes": [
       {
        "cls": "B",
-       "ms": 1183,
+       "ms": 1150,
        "why": "veil/gpu",
        "works": [
         "gpu",
@@ -1371,7 +1583,7 @@
        "hole metrics",
        "near: none"
       ],
-      "frames": 207
+      "frames": 114
      },
      {
       "key": 134218464,
@@ -1382,7 +1594,7 @@
        "hole metrics",
        "near: none"
       ],
-      "frames": 34
+      "frames": 22
      },
      {
       "key": 33555168,
@@ -1393,7 +1605,7 @@
        "hole metrics",
        "near: Earth"
       ],
-      "frames": 300
+      "frames": 331
      },
      {
       "key": 268436192,
@@ -1404,7 +1616,7 @@
        "hole metrics",
        "near: airless world mapped (the Moon, Mercury…)"
       ],
-      "frames": 286
+      "frames": 263
      },
      {
       "key": 1644167904,
@@ -1417,7 +1629,7 @@
        "raster profile",
        "raster hints"
       ],
-      "frames": 61
+      "frames": 75
      },
      {
       "key": 1644176096,
@@ -1431,7 +1643,36 @@
        "raster profile",
        "raster hints"
       ],
-      "frames": 9
+      "frames": 49
+     },
+     {
+      "key": 1644172000,
+      "parts": [
+       "wormhole",
+       "thick disk",
+       "bodies",
+       "hole metrics",
+       "surface",
+       "near: Earth",
+       "raster profile",
+       "raster hints"
+      ],
+      "frames": 34
+     },
+     {
+      "key": 1644180192,
+      "parts": [
+       "wormhole",
+       "thick disk",
+       "bodies",
+       "hole metrics",
+       "surface",
+       "scenery",
+       "near: Earth",
+       "raster profile",
+       "raster hints"
+      ],
+      "frames": 5
      }
     ]
    },
@@ -1452,7 +1693,7 @@
     "fingerprint": "b09e29dc",
     "stored": {
      "calibrated": "",
-     "keys": 6
+     "keys": 9
     },
     "total": 0,
     "ready": 0,

@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { CLASS_RANK, type LoadClass } from "../../src/load/graph/schema";
 import { CURRENT_LOAD_GRAPH } from "../../src/load/graph/current";
 import { App, E2E, stopServer } from "./lib/app";
+import { HELD_JS } from "./lib/held";
 
 // contract — the first measured walk (PLAN-REGLAGES-MACHINES A3 = PLAN-VERIFICATION-CHARGEMENTS VC6): by ship, from the page's
 // opening to Gargantua, then the Earth from orbit chosen in game, Gargantua again, the GPU lost — once on a fresh Chrome profile
@@ -16,6 +17,8 @@ import { App, E2E, stopServer } from "./lib/app";
 // a placement by the tools — hovering over Edwards — (T6, the road of T7/T8's missions, lessons and rooms), a save loaded (T9).
 // Each second also reads the wait's mechanism: stage 0 standing in, the flight held by the wait (C5 — a second with stage 0 drawing
 // and nothing holding the flight is « blind »: none expected), the cockpit view taken (C3).)
+// (16 Dec 2026, « Fin de B »: the aircraft too — the F-35 taken and placed cruising over Edwards, the A320 over Paris-Le Bourget, each
+// held by its autopilot (T17 + T6), between the save and Gargantua.)
 //
 // What it learns: passing, every step of the walk reached, its observed class written next to its declared one (an observed class
 // worse than the declared one is a defect, dated in the report and the journal; a better one settles a « ? » or corrects the map);
@@ -118,6 +121,36 @@ const STEPS: Step[] = [
     },
     until: IN_GAME,
     cap: 180,
+  },
+  // (16 Dec 2026, Sam's go — PLAN-REGLAGES-MACHINES « Fin de B »: the aircraft's walks, A3's F-35 and A320. Each: the craft changed
+  // (T17), then placed in flight by the tools (T6) and held — thrust, autopilot, autothrottle (lib/held.ts, E2E-VOLS rule 13) —, so it
+  // cruises the step through; its end: the craft the active one and the game in (its kernels, its data). The change of craft in the
+  // flight's own step: the simulation running (E2E-VOLS §5.2).)
+  {
+    id: "f35",
+    transitions: ["T17", "T6"],
+    label: "the F-35 taken, then placed cruising 3 000 m over Edwards, held",
+    act: async (app) => {
+      await app.js(`(() => { __bh.freeze(false); __bh.settings.vessel = "f35"; __bh.settings.wind = 0; return 1; })()`);
+      await app.waitFor(`__bh.fleet.active === "f35"`, 30_000);
+      await app.js(`(__bh.game.flyAt(34.95, -117.8, 3000, 90, 180), true)`);
+      await app.js(HELD_JS);
+    },
+    until: `__bh.fleet.active === "f35" && ${IN_GAME}`,
+    cap: 240,
+  },
+  {
+    id: "a320",
+    transitions: ["T17", "T6"],
+    label: "the A320 taken, then placed cruising 3 000 m north-east of Paris-Le Bourget, held",
+    act: async (app) => {
+      await app.js(`(() => { __bh.settings.vessel = "a320"; return 1; })()`);
+      await app.waitFor(`__bh.fleet.active === "a320"`, 30_000);
+      await app.js(`(__bh.game.flyAt(49.05, 2.6, 3000, 270, 130), true)`);
+      await app.js(HELD_JS);
+    },
+    until: `__bh.fleet.active === "a320" && ${IN_GAME}`,
+    cap: 300,
   },
   {
     id: "gargantua",
