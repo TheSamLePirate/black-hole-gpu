@@ -129,6 +129,63 @@ export function calibrationEstimateS(left: number, compileSeconds: number[]): nu
   return Math.round((left * s.reduce((a, b) => a + b, 0)) / s.length);
 }
 
+/**
+ * B4 — each calibration key's time to ready [s] on the reference machine (kerr-mini, Metal, Chrome's shader cache emptied): from
+ * its start to its last pipeline in (the realtime `main`, `env`, the deferred shading's, the water's… — a key is ready when all are),
+ * the keys a first launch compiles, in their order — tests/e2e/probes/first-launch.e2e.test.ts, the mean of runs
+ * 20261216-184851-first-launch-eta and 20261216-190712-first-launch-costs2 (within 1 s of each other).
+ * (16 Dec 2026: neither the session's mean compile nor the source's size says a key's time — the eight keys' specialised `main` are
+ * 324–391 KB, their time to ready 13–55 s, the title's small kernel learnt a pace that announced 39 s for 195. The keys' ratios hold
+ * across machines: the M1 Max, hot, took 2.1–2.6× kerr-mini's on seven keys of eight.) A machine's own times are these × its factor
+ * (keyCostEta). A key not here costs the table's mean.
+ */
+export const KEY_READY_S: ReadonlyMap<number, number> = new Map([
+  [1644167904, 23.4],
+  [33555168, 12.6],
+  [33563360, 22.5],
+  [1879048928, 37.1],
+  [268436192, 13.0],
+  [1677722336, 55.1],
+  [201327328, 16.5],
+  [67109600, 16.0],
+]);
+/** the title's own key and its `main` kernel's cold compile on the reference machine [s] (the same runs): the machine's factor
+ *  before any calibration key is in */
+export const TITLE_MAIN = { key: 134218244, s: 4.9 } as const;
+/** a title compile shorter than this came out of the browser's shader cache: it says nothing of the machine's cold pace */
+const CACHED_S = 1.5;
+
+/**
+ * B4 — the seconds left before the calibration's keys left are ready: each key's time on the reference (KEY_READY_S) × this
+ * machine's factor — the time its calibration keys already in took over their reference's, or before any, its title's `main` compile
+ * over the reference's (TITLE_MAIN). `left`: each key left, `ranS` how long it has run (the one under way); `took`: the keys in, each
+ * its own time; `titleS`: this session's cold compile of the title's `main` (null: not the title's key, or none). Null while nothing
+ * says the factor (the caller falls back to the source's size).
+ */
+export function keyCostEta(
+  left: readonly { key: number; ranS: number }[],
+  took: readonly { key: number; seconds: number }[],
+  titleS: number | null,
+  costs: ReadonlyMap<number, number> = KEY_READY_S,
+  titleRef: number = TITLE_MAIN.s,
+): number | null {
+  if (!costs.size) return null;
+  let spent = 0;
+  let ref = 0;
+  for (const c of took) {
+    const r = costs.get(c.key);
+    if (r === undefined) continue;
+    spent += c.seconds;
+    ref += r;
+  }
+  const factor = ref > 0 ? spent / ref : titleS !== null && titleS >= CACHED_S ? titleS / titleRef : null;
+  if (factor === null) return null;
+  const mean = [...costs.values()].reduce((a, b) => a + b, 0) / costs.size;
+  let s = 0;
+  for (const k of left) s += Math.max(k.ranS > 0 ? 3 : 0, (costs.get(k.key) ?? mean) * factor - k.ranS);
+  return Math.round(s);
+}
+
 /** the calibration's counts from the anticipation queue's entries (renderer.calibration): those of source "calibration" — ready (its
  *  kernel there, or used), dropped before ready, left —, the time announced over the session's compiles [s] */
 export function calibrationCounts(

@@ -9,6 +9,9 @@ import {
   calibrationPlan,
   emptyStore,
   fingerprint,
+  KEY_READY_S,
+  keyCostEta,
+  TITLE_MAIN,
   mergeSeen,
   migrateStoreV1,
   parseStore,
@@ -63,6 +66,40 @@ test("the plan: nothing kept — none; the same shaders — none; changed — th
 test("the time announced: the keys left × the session's mean compile; none measured — null", () => {
   expect(calibrationEstimateS(3, [10, 20])).toBe(45);
   expect(calibrationEstimateS(3, [])).toBeNull();
+});
+
+test("the time announced by the keys' own times × the machine's factor (B4, kerr-mini's first launch: 39 s said for 195)", () => {
+  const costs = new Map([
+    [1, 10],
+    [2, 40],
+    [3, 20],
+  ]);
+  const left = [
+    { key: 2, ranS: 0 },
+    { key: 3, ranS: 0 },
+  ];
+  // positive: a machine twice the reference on key 1 — the big key 2 announced at its own time, not key 1's
+  expect(keyCostEta(left, [{ key: 1, seconds: 20 }], null, costs)).toBe(120);
+  // before any key in, the title's compile says the factor (3 s against the reference's 1.5: ×2)
+  expect(keyCostEta(left, [], 3, costs, 1.5)).toBe(120);
+  // the keys in win over the title
+  expect(keyCostEta(left, [{ key: 1, seconds: 10 }], 3, costs, 1.5)).toBe(60);
+  // the key under way: what it has run taken off, never under 3 s
+  expect(keyCostEta([{ key: 2, ranS: 30 }], [{ key: 1, seconds: 20 }], null, costs)).toBe(50);
+  expect(keyCostEta([{ key: 2, ranS: 300 }], [{ key: 1, seconds: 20 }], null, costs)).toBe(3);
+  // a key not costed: the table's mean
+  expect(keyCostEta([{ key: 9, ranS: 0 }], [{ key: 1, seconds: 10 }], null, costs)).toBe(Math.round(70 / 3));
+  // negative: nothing says the factor (nothing in, no title, the title out of the browser's cache, keys in with no time) — null
+  expect(keyCostEta(left, [], null, costs)).toBeNull();
+  expect(keyCostEta(left, [], 0.4, costs)).toBeNull();
+  expect(keyCostEta(left, [{ key: 7, seconds: 30 }], null, costs)).toBeNull();
+  // the reference measured: the first launch's eight keys, each over the title's compile; kerr-mini's own announce at its start
+  // (its title's 4.9 s) is the table's sum
+  expect(KEY_READY_S.size).toBeGreaterThanOrEqual(8);
+  for (const s of KEY_READY_S.values()) expect(s).toBeGreaterThan(TITLE_MAIN.s);
+  const all = [...KEY_READY_S.keys()].map((key) => ({ key, ranS: 0 }));
+  const sum = [...KEY_READY_S.values()].reduce((a, b) => a + b, 0);
+  expect(keyCostEta(all, [], TITLE_MAIN.s)).toBe(Math.round(sum));
 });
 
 function fakeRenderer(print: string, census: { key: number; frames: number }[]) {

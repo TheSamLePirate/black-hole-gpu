@@ -77,6 +77,11 @@ describe.skipIf(!E2E)("a first launch's calibration, cold (B4)", () => {
         await Bun.sleep(1000);
       }
       const totalS = Math.round((Date.now() - t0) / 100) / 10;
+      // (each tracer compile of the session — the title's first, then the calibration's — its key and seconds: the per-key cold costs
+      // of load/key-cost.ts are read from these)
+      const compiles = await app.js<{ pipeline: string; key: number; seconds: number; ok: boolean }[]>(
+        "__bh.renderer.compileReport().compiles.map(c => ({ pipeline: c.pipeline, key: c.key, seconds: Math.round(c.seconds * 10) / 10, ok: c.ok }))",
+      );
       const out = {
         machine,
         cold: process.env.FIRST_COLD === "1",
@@ -86,6 +91,7 @@ describe.skipIf(!E2E)("a first launch's calibration, cold (B4)", () => {
         totalS,
         steps,
         left: s.left,
+        compiles,
       };
       writeFileSync(join(OUT, `${machine}.json`), JSON.stringify(out, null, 1));
       console.log(`  ${machine}: ${s.ready}/${s.total} keys in ${totalS} s (announced ${first.estimateS ?? "?"} s), ${s.left} left`);

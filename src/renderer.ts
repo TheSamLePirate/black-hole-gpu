@@ -48,7 +48,7 @@ import {
 import { composeKernelKey, KeyCensus, type KeyInputs, NO_KEY_INPUTS } from "./system/kernel-key";
 import { STAGE0_FADE_MS, Stage0, type Stage0Style, stage0Look } from "./system/stage0";
 import { AnticipationQueue } from "./load/anticipation";
-import { CALIBRATION_MAX, calibrationCounts, fingerprint } from "./load/calibration";
+import { CALIBRATION_MAX, calibrationCounts, fingerprint, keyCostEta, TITLE_MAIN } from "./load/calibration";
 import { firstLaunchKeys } from "./load/reachable";
 import { REACHABLE_KEYS } from "./load/reachable-keys";
 import { WgslSpecialiser } from "./system/wgsl-specialise";
@@ -7919,17 +7919,26 @@ export class Renderer {
   private calibrationTodo: number[] = [];
   /** the next calibration key started once the one before is in (or given up, dropped by a stop): called each live frame */
   private pumpCalibration() {
+    const now = performance.now();
     while (this.calibrationTodo.length) {
       const key = this.calibrationTodo[0]!;
       const v = this.variants.get(key);
       if (!this.anticipation.has(key) || v?.rt || v?.failed || v?.rtGivenUp) {
+        if (this.calibrationHead?.key === key) {
+          if (v?.rt) this.calibrationTook.push({ key, seconds: (now - this.calibrationHead.at) / 1000 });
+          this.calibrationHead = null;
+        }
         this.calibrationTodo.shift();
         continue;
       }
+      if (this.calibrationHead?.key !== key) this.calibrationHead = { key, at: now };
       if (!v?.busy) this.traceVariant("rt", key);
       return;
     }
   }
+  /** B4 — the calibration key under way and when it started; the keys in, each its time to ready [s] (calibration's announce) */
+  private calibrationHead: { key: number; at: number } | null = null;
+  private calibrationTook: { key: number; seconds: number }[] = [];
   /** B4 — the first launch's keys (no key kept): B1's reachable keys' most likely on this device (its raster's hint or not), one per
    *  kernel, those not compiled yet — the title's own is, the first image's —, at most the calibration's budget */
   firstKeys(): number[] {
@@ -7943,6 +7952,20 @@ export class Renderer {
     // (16 Dec 2026, the first-launch probe: 29 s announced, 217 s taken on the M1 Max cold — the session's mean was the title's one
     // compile. Each key left by its own size and the session's cold pace, as the scene's stage announces its own)
     if (counts.left && this.calibrationTodo.length) {
+      // (each key's own time on the reference × this machine's factor, learnt on its keys in or its title's compile —
+      // load/calibration.ts KEY_READY_S: 39 s announced for 195 on kerr-mini by the source's size)
+      const now = performance.now();
+      const head = this.calibrationHead;
+      const title = this.compileLog.find((c) => c.ok && c.pipeline === "main" && c.key === TITLE_MAIN.key);
+      const byCost = keyCostEta(
+        this.calibrationTodo.map((key) => ({ key, ranS: head?.key === key ? (now - head.at) / 1000 : 0 })),
+        this.calibrationTook,
+        title?.seconds ?? null,
+      );
+      if (byCost !== null) {
+        counts.estimateS = byCost;
+        return counts;
+      }
       const etas = this.calibrationTodo.map((k) => this.keyCompileEta(k));
       if (etas.every((x) => x !== null)) counts.estimateS = Math.round(etas.reduce((a, b) => a + (b ?? 0), 0));
       // (the pace learnt on the title's small kernel says too little of the big ones — a compile grows faster than its source: 68 s
