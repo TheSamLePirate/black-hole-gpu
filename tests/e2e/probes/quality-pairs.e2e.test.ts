@@ -44,15 +44,30 @@ interface Variant {
 const VARIANTS: Variant[] = [
   { id: "aa", label: "the base again (control)", set: {} },
   { id: "aa2", label: "the base again (control)", set: {} },
-  { id: "ratio85", label: "no dynamic resolution, ratio × 0.85", set: { dynamicResolution: false }, ratio: 0.85 },
-  { id: "ratio75", label: "no dynamic resolution, ratio × 0.75", set: { dynamicResolution: false }, ratio: 0.75 },
-  { id: "ratio50", label: "no dynamic resolution, ratio × 0.5", set: { dynamicResolution: false }, ratio: 0.5 },
-  { id: "full", label: "full ratio, no dynamic resolution (heavier)", set: { dynamicResolution: false }, ratio: 0 },
+  // (the profile is applied only in Game's automatic mode — quality-policy.ts profiled: the dynamic resolution on AND the
+  // subsampling « auto »: a variant turning either off leaves the WHOLE profile, not one lever — the session of 16 Dec 2026 voted
+  // such variants as « no dynamic resolution » when they were the game without its profile. The ratios now stay in the profile: the
+  // pixel ratio set by hand over the profile's own — that key alone is the player's —, the dynamic resolution kept; « manual » is the
+  // profile left, named so; a value equal to the Game quality's own reads as untouched and the profile takes the key back —
+  // the « full ratio » variant, pixelRatio 1, was the profile itself: dropped)
+  { id: "ratio85", label: "the profile's ratio × 0.85", set: {}, ratio: 0.85 },
+  { id: "ratio75", label: "the profile's ratio × 0.75", set: {}, ratio: 0.75 },
+  { id: "ratio50", label: "the profile's ratio × 0.5", set: {}, ratio: 0.5 },
+  { id: "manual", label: "Game manual — the machine's profile left (heavier)", set: { dynamicResolution: false } },
   { id: "noHistory", label: "no temporal reprojection", set: { temporalReprojection: false } },
   { id: "blend", label: "less history kept", set: { temporalBlend: 0.5 } },
-  { id: "sub2", label: "subsampling 2 in motion", set: { realtimeSubsampling: 2 }, only: "traced" },
-  { id: "sub3", label: "subsampling 3 in motion", set: { realtimeSubsampling: 3 }, only: "traced" },
-  { id: "sub4", label: "subsampling 4 in motion", set: { realtimeSubsampling: 4 }, only: "traced" },
+  {
+    id: "sub2",
+    label: "subsampling 2 — the profile left (a fixed block stops the automatic mode)",
+    set: { realtimeSubsampling: 2 },
+    only: "traced",
+  },
+  {
+    id: "sub4",
+    label: "subsampling 4 — the profile left (a fixed block stops the automatic mode)",
+    set: { realtimeSubsampling: 4 },
+    only: "traced",
+  },
   { id: "noDenoise", label: "no denoiser", set: { denoise: false }, only: "traced" },
   { id: "steps", label: "fewer tracer steps in motion", set: { realtimeSteps: 120 }, only: "traced" },
   { id: "shadeEvery", label: "every pixel shaded (heavier)", set: { earthRasterShading: "every" }, only: "raster" },
@@ -146,6 +161,7 @@ describe.skipIf(!E2E)("RM4 — the pairs of a blind vote session", () => {
         ])}.map((k) => [k, s[k]])); })()`,
       );
       const dpr = await app.js<number>("devicePixelRatio || 1");
+      const profileRatio = await app.js<number>("__bh.machine().profile?.settings?.pixelRatio ?? __bh.settings.pixelRatio");
       const box = await app.js<[number, number]>("[innerWidth, innerHeight]");
       // (the crop where the view has its detail: the centre; the sea's lower — its centre is haze, the coast below —; the night's
       // the city's lights, at the bottom of the view)
@@ -164,7 +180,8 @@ describe.skipIf(!E2E)("RM4 — the pairs of a blind vote session", () => {
       // (one take: the settings applied, 60 frames, the still's crop, then the pan out and back, its crops made a 2 s clip)
       const take = async (name: string, v: Variant | null) => {
         const set = { ...(v?.set ?? {}) } as Record<string, unknown>;
-        if (v?.ratio !== undefined) set.pixelRatio = v.ratio === 0 ? dpr : Number(base.pixelRatio) * v.ratio;
+        // (the ratio the frame is drawn with: the profile's when it routes one, else the player's)
+        if (v?.ratio !== undefined) set.pixelRatio = v.ratio === 0 ? dpr : Number(profileRatio) * v.ratio;
         await app.js(`(() => { Object.assign(__bh.settings, ${JSON.stringify(set)}); __bh.resize(); __bh.touch(); return 1; })()`);
         for (let i = 0; i < 60; i++) await app.js(NEXT);
         const still = await crop(`${name}-still`);

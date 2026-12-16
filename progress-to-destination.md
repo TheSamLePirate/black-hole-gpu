@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 16 déc. 04:54 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 16 déc. 05:16 UTC)
 
 **Décision de Sam (15 déc.) : plus de mode tracé à la surface de la Terre.** Le sol et le décor proches se rendent en raster
 seulement ; le chemin tracé n'y est plus validé ni mesuré. Son retrait (réglage `earthPipeline`, noyaux, compilations) reste à
@@ -41,7 +41,7 @@ sa proposition, Q20 (style du filaire) à Sam. D1 (le classificateur d'environne
 deux Macs), D3 (les profils : le budget des gouverneurs par machine) et D4 (la machine reconnue, son profil pris ; le rafraîchissement
 de l'écran mesuré juste — le mini vise 30 ms, avant 15) faits ; **fin de D tenue : le plancher dans les dix environnements, kerr-mini
 10/10 (2/10 avec le budget seul), M1 Max 10/10 joué chaud** ; RM13 (banc de nuit des profils, kit machine, vue « Profils ») fait
-(kerr-pc retiré du parc le 16 déc., D20) ; **RM12 fait (16 déc.) : films au profil réel sur les deux Macs, la cadence mesurée en mouvement à chaque plan, parité structurelle 6/6, parité d’image 4/6 (mer non jugeable à pose figée)** ; **réponses de Sam du 16 déc. (D16–D24)** : bande-annonce sur le M1 Max indiqué (D21), profils SDR seuls (D22), `lightScenery` proposé au joueur et non plus d'office (D23, fait), RM3/RM4 à construire avec ~40 paires de votes (D24) ; orbite tracée gardée (la bande 98–102 km et les éclairs et aurores du raster faits), rails pendant les attentes (**RM11 fait** : la tête ou la caméra libre tournent lentement pendant une attente longue, le regard rendu au retour ; le cockpit forcé de C3 enfin dessiné pendant le vol tenu ; e2e `wait-rail` 4/4), films PV5 en vitrine, le mini vise 30 images/s (plancher 24) ; **RM3 fait** (FLIP égal à celui de NVIDIA, sondes sur les deux Macs : la nuit sur Paris au profil du M1 Max la plus loin de sa référence, FLIP 0,137) ; **RM4 fait** (39 paires votées par Sam à l'aveugle : la nuit du M1 Max battue par toutes les variantes sans résolution dynamique ; seuils FLIP 0,029–0,090 selon l'environnement) ; décisions D25–D28 (pas de simulation figée en salon, trois maquettes du filaire, E repris pour les PC Windows modestes) ; l'orage de D16 coûte ≈ 2 ms sur le mini, plancher et visée tenus.
+(kerr-pc retiré du parc le 16 déc., D20) ; **RM12 fait (16 déc.) : films au profil réel sur les deux Macs, la cadence mesurée en mouvement à chaque plan, parité structurelle 6/6, parité d’image 4/6 (mer non jugeable à pose figée)** ; **réponses de Sam du 16 déc. (D16–D24)** : bande-annonce sur le M1 Max indiqué (D21), profils SDR seuls (D22), `lightScenery` proposé au joueur et non plus d'office (D23, fait), RM3/RM4 à construire avec ~40 paires de votes (D24) ; orbite tracée gardée (la bande 98–102 km et les éclairs et aurores du raster faits), rails pendant les attentes (**RM11 fait** : la tête ou la caméra libre tournent lentement pendant une attente longue, le regard rendu au retour ; le cockpit forcé de C3 enfin dessiné pendant le vol tenu ; e2e `wait-rail` 4/4), films PV5 en vitrine, le mini vise 30 images/s (plancher 24) ; **RM3 fait** (FLIP égal à celui de NVIDIA, sondes sur les deux Macs : la nuit sur Paris au profil du M1 Max la plus loin de sa référence, FLIP 0,137) ; **RM4 fait** (39 paires votées par Sam à l'aveugle : la nuit et l'orbite du M1 Max : le jeu hors profil préféré au profil automatique — lecture corrigée, les variantes « sans résolution dynamique » sortaient du profil entier ; seuils FLIP 0,029–0,090 selon l'environnement) ; décisions D25–D28 (pas de simulation figée en salon, trois maquettes du filaire, E repris pour les PC Windows modestes) ; l'orage de D16 coûte ≈ 2 ms sur le mini, plancher et visée tenus.
 
 **Immeubles pendant une éclipse (15 déc.)** — En totalité, les murs de Burgos brillaient en orange : la lumière renvoyée par le sol
 prenait le plein Soleil. Corrigé dans le raster, le sol tracé et le décor tracé ; murs ÷ ciel 5,3 → 0,40, gardé par l'e2e
@@ -178,6 +178,20 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-16 05:16 UTC — Les votes relus : le profil ne s'applique qu'en automatique ; le coût d'une nuit plus fine sur le mini ; E pour Windows écrit
+
+- **Destination** : §8 (qualité contre cadence, mesurées) ; PLAN-REGLAGES-MACHINES RM4, RM5, E (D28).
+- **Correction** : les variantes « sans résolution dynamique » et « sous-échantillonnage fixé » des votes sortaient du profil
+  entier (`quality-policy.ts profiled` : profil seulement en mode automatique) ; lecture juste : la nuit et l'orbite du M1 Max,
+  le jeu hors profil est préféré au profil automatique. Le générateur de paires corrigé (ratios dans le profil, variante
+  « Game manuel » nommée ; une valeur égale à celle de Game est lue comme non touchée — la variante « ratio plein » retirée).
+- **Mesuré (kerr-mini, `scripts/inject-ab.ts`, A B C C B A)** : la nuit sur Paris, profil 30,9 images/s ; ratio 0,99 18–19 ;
+  Game manuel 15 — sur le mini l'image allégée est le prix du plancher. Le premier passage (ratio 1, échelle 0,75) était un
+  A/A de fait (valeurs égales à Game, reprises par le profil), noté comme tel.
+- **E (D28)** : la section « E — PC Windows modestes » écrite (EW0 recensement D3D12 par le proxy, EW1 classe « Windows
+  modeste », EW2 moins de code au palier bas, EW3 la preuve sur une vraie machine) ; questions Q27–Q29 à Sam.
+- **Non mesuré** : le coût d'une nuit plus fine sur le M1 Max (ce Mac occupé par l'agent des maquettes D27).
 
 ### 2026-12-16 04:54 UTC — D26 : pas de simulation figée en salon
 
