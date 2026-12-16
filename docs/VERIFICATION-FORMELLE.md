@@ -254,6 +254,13 @@ bun scripts/explore.ts formation-explore aar-law   # des explorateurs nommés ; 
 #  src/verify/machines/escape.ts construite depuis ESCAPE_RULES — ~0,3 s, 246 états à la profondeur 6)
 EXPLORE_DEPTH=6 bun test tests/verify/ui-escape.test.ts
 EXPLORE_DEPTH=3 bun test tests/verify/flight-explore.test.ts -t baseline   # plus profond, les six mondes
+# (16 déc. 2026, PLAN-REGLAGES-MACHINES B1 : les clés de noyau du traceur que le joueur atteint — tests/verify/keys-explore.test.ts, monde
+#  tests/verify/key-world.ts : réglages des scènes, corps, météo, featuresOf du renderer, conditions de writeParams, composeKernelKey.
+#  Depuis le titre du premier lancement, chaque état jugé dans toutes ses vues (météo, aurores, nuit, éclipse, piste), deux appareils
+#  (indice raster ou non) : 624 états, exploration close, 160 clés de parcours (107 noyaux) + 1 140 par les réglages du trou noir ;
+#  KEY-1…5 avec leurs témoins ; la liste générée src/load/reachable-keys.ts tenue — ~6 s. Domaine de mutation kernel-keys.)
+bun test tests/verify/keys-explore.test.ts
+bun scripts/reachable-keys.ts --check          # la liste générée à jour (--write la régénère)
 
 # Le banc de mutation (V4, décision D3) : prouve les preuves. Chaque mutant = le vrai code avec un défaut qu'une régression
 # pourrait apporter, écrit dans une copie de l'arbre ; la vérification du domaine doit échouer. Score par domaine, prouvé à 90 %,
@@ -262,6 +269,7 @@ EXPLORE_DEPTH=3 bun test tests/verify/flight-explore.test.ts -t baseline   # plu
 # Depuis le 9 déc. 2026 : 21 domaines, un par explorateur (ou sa raison : NO_MUTATION) ; le score de chacun sur sa carte.
 bun scripts/mutate.ts --domain guidance        # 93 mutants, ~8 min sur le M1 Max (4 copies) ; prouvé à 92,5 % le 8 déc.
 bun scripts/mutate.ts --domain escape          # la touche Escape (V5c) : 36 mutants, ~1 min ; 100 % le 8 déc.
+bun scripts/mutate.ts --domain kernel-keys     # les clés atteignables et le premier lancement (B1, B4) : 35 mutants (+ 1 équivalent), ~2 min ; 100 % le 16 déc.
 bun test tests/ui-graph-measured.test.ts       # le graphe de l'interface tenu aux mesures de ui-explore (V5d) — < 1 s
 bun scripts/mutate.ts --list                   # les mutants seulement
 # Les contrats e2e, chaque nuit sur kerr-mini après J0 (scripts/nightly-bench.ts) ; leurs nuits ramenées ici :

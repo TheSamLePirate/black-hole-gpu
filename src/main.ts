@@ -293,7 +293,17 @@ import {
 } from "./skychart";
 import { drawChartLabels } from "./ui/skylabels";
 import { SkyPanel } from "./ui/skypanel";
-import { defaultSettings, presets, QUALITY, settingKeys, type Preset, type Settings, type Target } from "./settings";
+import {
+  defaultSettings,
+  EARTH_WORLD_SCENE,
+  isGameWorld,
+  presets,
+  QUALITY,
+  settingKeys,
+  type Preset,
+  type Settings,
+  type Target,
+} from "./settings";
 import { SettingsPanel } from "./ui/panel";
 import { type ChoiceDef, DRONE_PRESET_TEXT, SCHEMA, SCHEMA_BY_KEY } from "./ui/schema";
 import { DRONE_PRESET_IDS, type DronePresetId } from "./drone/tuning";
@@ -8027,7 +8037,8 @@ async function main() {
       mission.stop(t("Mission ended — the ship placed"));
       currentScene = null;
     }
-    if (!settings.wormhole || settings.system !== "gargantua") applyPreset("Earth: the Blue Marble");
+    // (the same world the title's Earth flight is compiled ahead in — settings.ts gameWorldSettings, renderer.prewarmEarthFlight)
+    if (!isGameWorld(settings)) applyPreset(EARTH_WORLD_SCENE);
   }
   /**
    * The ship placed — the Place panel, the Atlas, TARS: one way. A mission running ended, the game's world loaded,

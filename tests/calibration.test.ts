@@ -170,6 +170,58 @@ test("the v1 store's keys migrated to the new layout, the old airless kind dropp
   expect(readStore(null)).toEqual(emptyStore());
 });
 
+// B4's first launch (16 Dec 2026): no key kept — the most likely reachable keys (B1's explorer, load/reachable.ts firstLaunchKeys).
+test("the plan at a first launch: the reachable keys given, at most 8; none given — none; these shaders done — none", () => {
+  const first = Array.from({ length: 12 }, (_, i) => 100 + i);
+  expect(calibrationPlan(emptyStore(), "aa", first)).toEqual({ needed: true, reason: "first", keys: first.slice(0, CALIBRATION_MAX) });
+  expect(calibrationPlan(emptyStore(), "aa", [])).toEqual({ needed: false, reason: "first", keys: [] });
+  expect(calibrationPlan({ calibrated: "aa", keys: [] }, "aa", first)).toEqual({ needed: false, reason: "done", keys: [] });
+  // (keys kept: theirs, not the list's)
+  const kept = { calibrated: "", keys: [{ key: 7, frames: 1, last: 0 }] };
+  expect(calibrationPlan(kept, "aa", first)).toEqual({ needed: true, reason: "changed", keys: [7] });
+});
+
+test("a first launch: the renderer's first keys asked and announced as such, marked done once in; with keys kept, not asked", () => {
+  const mem = new Map<string, string>();
+  const storage = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v) };
+  let firstAsked = 0;
+  const withFirst = (print: string, census: { key: number; frames: number }[]) =>
+    Object.assign(fakeRenderer(print, census), {
+      firstKeys: () => {
+        firstAsked++;
+        return [5, 6, 7];
+      },
+    });
+  const c = new Calibrator(() => storage);
+  const r = withFirst("v1", [{ key: 5, frames: 40 }]);
+  expect(c.start(r, 0)).toBe(3);
+  expect(r.asked).toEqual([5, 6, 7]);
+  expect(c.plan?.reason).toBe("first");
+  expect(c.notice(r, 1)).toMatchObject({ phase: "running", reason: "first", total: 3, left: 3 });
+  c.save(r, 2);
+  expect(JSON.parse(mem.get(CALIBRATION_STORE)!).calibrated).toBe("");
+  r.finish();
+  c.save(r, 3);
+  expect(JSON.parse(mem.get(CALIBRATION_STORE)!).calibrated).toBe("v1");
+  // (the next session, the shaders changed: its own kept keys — the census's —, the list not even asked)
+  firstAsked = 0;
+  const next = withFirst("v2", []);
+  expect(new Calibrator(() => storage).start(next, 4)).toBe(1);
+  expect(next.asked).toEqual([5]);
+  expect(firstAsked).toBe(0);
+});
+
+test("a v1 store whose every key was dropped by the migration is a first launch again", () => {
+  const mem = new Map<string, string>();
+  const storage = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v) };
+  // (the Moon then — the old airless kind 3, ambiguous —: dropped)
+  mem.set(CALIBRATION_STORE_V1, JSON.stringify({ calibrated: "old", keys: [{ key: 201327328, frames: 90, last: 3 }] }));
+  const r = Object.assign(fakeRenderer("new", []), { firstKeys: () => [42] });
+  const c = new Calibrator(() => storage);
+  expect(c.start(r, 0)).toBe(1);
+  expect(c.plan).toEqual({ needed: true, reason: "first", keys: [42] });
+});
+
 test("a census read lower than before (a new renderer after a GPU loss) counts from zero, not negative", () => {
   const mem = new Map<string, string>();
   const storage = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v) };

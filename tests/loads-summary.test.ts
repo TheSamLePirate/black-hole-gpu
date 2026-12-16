@@ -73,6 +73,12 @@ test("the meter's words, French and English: what, the keys ready of all, the ti
   expect(l.title).toEqual({ fr: "Préparation des shaders", en: "Preparing shaders" });
   expect(l.detail).toEqual({ fr: "jeu mis à jour · 3 sur 8 · ~1:35", en: "game updated · 3 of 8 · ~1:35" });
   expect(noticeLines({ ...n, reason: "asked", etaS: null }).detail).toEqual({ fr: "3 sur 8", en: "3 of 8" });
+  // (B4's first launch: the reachable keys' most likely — B1's explorer —, said so)
+  expect(noticeLines({ ...n, reason: "first", etaS: null }).detail).toEqual({
+    fr: "premier lancement · 3 sur 8",
+    en: "first launch · 3 of 8",
+  });
+  expect(calibrationNotice({ total: 8, ready: 3, left: 5, dropped: 0, estimateS: null }, "first", 0, null).reason).toBe("first");
   expect(noticeLines({ ...n, phase: "done", ready: 8, left: 0, etaS: null }).title.en).toBe("Shaders ready");
   expect(STOPPED_TEXT.fr).toContain("prochain lancement");
 });

@@ -81,6 +81,23 @@ describe("the kernel key (B1)", () => {
   });
 });
 
+/** the renderer's lines that set a bit of the key without naming its input (ki.… or this.keyInputs.…): composeKernelKey would miss it */
+function unpairedKeySites(src: string): string[] {
+  return src
+    .split("\n")
+    .filter((l) => /\bfeatureKey \|=/.test(l) && !/\b(ki|this\.keyInputs)\.\w+/.test(l))
+    .map((l) => l.trim());
+}
+
+test("every bit the renderer sets in its key names its input (16 Dec 2026: the Earth's weather, 1024, did not — every cloudy frame a mismatch)", async () => {
+  const src = await Bun.file(new URL("../src/renderer.ts", import.meta.url)).text();
+  expect(unpairedKeySites(src)).toEqual([]);
+  // (witnesses: the line as it was is seen; the near kind's, its input on the right, is not)
+  expect(unpairedKeySites("    if (g.params[0]! > 0) this.featureKey |= 1024;")).toHaveLength(1);
+  expect(unpairedKeySites("      this.featureKey |= ki.nearKind << NEAR_KIND_SHIFT;")).toEqual([]);
+  expect(unpairedKeySites("    if (x) (this.featureKey |= 1024), (this.keyInputs.storm = true);")).toEqual([]);
+});
+
 test("the renderer's surface and scenery bits keep their own else (B1's insertion once took the scenery's: its params not cleared)", async () => {
   // (15 Dec 2026: the census lines put between `if (sceneryOn)` and its `else` made the else the census's — the scenery's params were
   // left set while its bit was off, and cleared on probe frames while it was on. A textual guard: the else right after its if.)

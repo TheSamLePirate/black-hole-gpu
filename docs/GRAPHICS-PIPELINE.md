@@ -1831,8 +1831,17 @@ pour tout le vol bas : une seule série de constantes, donc pas de recompilation
 chaque entrée (`renderer.keyInputs`). Chaque image, le renderer vérifie que la fonction pure redonne sa clé : un écart compte
 dans `keyMismatches`, et l'e2e `load-walk` exige 0. Les clés vivantes sont gardées avec leurs entrées (`keyCensus`, 256 au
 plus) : c'est la liste des clés qu'un parcours atteint, celle dont partiront l'anticipation (B3) et la calibration (B4). Les
-entrées restent calculées dans `writeParams`. Les extraire de l'état du jeu, sans le renderer, est la suite de B1 (un
-explorateur des clés sous Bun).
+entrées restent calculées dans `writeParams`. **Depuis le 16 déc. 2026, l'explorateur des clés atteignables**
+(`tests/verify/keys-explore.test.ts`, son monde `tests/verify/key-world.ts`) les recalcule sous Bun à partir de l'état du jeu :
+réglages des scènes (`presets`, `applyPreset`), corps de la scène (`sceneBodies`, `nearKindOf`), météo (`weatherAt`,
+`weatherGpu`), `featuresOf` du renderer lui-même, et les conditions de `writeParams` écrites une fois chacune. Depuis le titre
+du premier lancement, il parcourt les lancements du titre, les 37 groupes de scènes, les voyages vers chaque corps, les hauteurs,
+le marcheur, les latitudes et les zones du sol satellite. À chaque état, il essaie toutes les vues possibles (météo, aurores, nuit,
+éclipse, piste proche), sur un appareil avec l'indice raster et sur un appareil sans. Résultat : 624 états, exploration close,
+**160 clés pour les parcours (107 noyaux distincts)**, et 1 140 de plus quand on change un ou deux réglages du trou noir. La liste
+est générée dans `src/load/reachable-keys.ts` (`bun scripts/reachable-keys.ts --write|--check`) et lue par le premier lancement
+de la calibration (B4). L'explorateur a trouvé que le bit 1024 de la météo terrestre était posé sans son entrée : chaque image
+nuageuse sous 32 km comptait un écart. C'est corrigé, et un test exige désormais que chaque site nomme son entrée.
 
 | Emplacement | Entrée | Rôle | Compilé |
 |---|---|---|---|
@@ -1919,8 +1928,15 @@ passent par une seule file qui nomme leur source et garde leur sort : prête ava
 avant d'être prête (en retard : un substitut ou l'étage 0 entre-temps), abandonnée prête (compilée pour rien). Elle remplace l'ensemble
 `prewarmKeys`. Lue par `__bh.loads.anticipation()`. **La calibration** (B4, `load/calibration.ts`) y verse, une fois par session avec le
 titre, les clés que ce navigateur a atteintes avant (gardées dans `localStorage`, les 8 plus vues) quand l'empreinte du source du traceur
-a changé ; elle continue pendant le jeu, la clé d'un lancement passant devant (place urgente de la file des compilations). Les autres demandeurs du plan (outils de placement, préréglages, sauvegardes, trou de
-ver, météo, plan de vol) et le budget commun avec les tuiles restent à brancher.
+a changé ; elle continue pendant le jeu, la clé d'un lancement passant devant (place urgente de la file des compilations). **Au premier
+lancement** (aucune clé gardée, ou toutes perdues à la migration v1 → v2 ; 16 déc. 2026), elle prend les clés atteignables les plus
+probables de B1 (`renderer.firstKeys()`, `load/reachable.ts` `firstLaunchKeys`) : celles de cet appareil, avec ou sans l'indice raster,
+une par noyau, pas encore compilées, 8 au plus. Avec l'indice, ce sont le vol terrestre raster, la Terre tracée et avec son décor, la
+Lune posée puis en orbite, Mars, Vénus. L'annonce dit « premier lancement ». Coût et durée à froid : non mesurés. Le même jour, le vol
+terrestre du titre (`prewarmEarthFlight`, AH1) est compilé avec les réglages du vol (`gameWorldSettings`) et non plus ceux du titre :
+au premier lancement, il compilait le jet des réglages par défaut, sans trou de ver, pour un vol qui n'a ni l'un ni l'autre. Les autres
+demandeurs du plan (outils de placement, préréglages, sauvegardes, trou de ver, météo, plan de vol) et le budget commun avec les tuiles
+restent à brancher.
 
 ### 5.3 Taille des noyaux (statique, mesurée aujourd'hui)
 

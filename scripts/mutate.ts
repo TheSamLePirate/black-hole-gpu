@@ -1424,6 +1424,32 @@ const INPUT_DOMAIN: Domain = {
   mutants: (read) => ["rebind", "heldRow", "asKindOf", "physicalOf"].flatMap((f) => stepMutants(read, "src/input/bindings.ts", f)),
 };
 
+const KERNEL_KEYS_DOMAIN: Domain = {
+  id: "kernel-keys",
+  text:
+    "the tracer's kernel keys the player reaches (PLAN-REGLAGES-MACHINES B1, B4): system/kernel-key.ts composeKernelKey (the key from " +
+    "its inputs), system/scene-bodies.ts nearKindOf (the near body's kind), load/reachable.ts firstLaunchKeys and load/calibration.ts " +
+    "calibrationPlan (the first launch's choice)",
+  threshold: 0.9,
+  // (tests/kernel-key.test.ts too: the terrain cache's bit — K17 — is in no reachable key, the game's Earth being in the wormhole's
+  // world, its hole's metrics always in: only the key's own round trip sees it dropped — first run, 16 Dec 2026)
+  verify: [
+    ["bun", "test", "tests/reachable-keys.test.ts", "tests/calibration.test.ts", "tests/kernel-key.test.ts"],
+    ["bun", "test", "tests/verify/keys-explore.test.ts"],
+  ],
+  equivalent: {
+    "nearKindOf:nb.surface >= SURFACE_MAPPED":
+      "SURFACE_MAPPED (4) is the Earth's surface code, a world with air: no airless body has it, so `>` and `>=` give every body the " +
+      "same kind (tests/near-kind.test.ts lists them)",
+  },
+  mutants: (read) => [
+    ...stepMutants(read, "src/system/kernel-key.ts", "composeKernelKey"),
+    ...stepMutants(read, "src/system/scene-bodies.ts", "nearKindOf"),
+    ...stepMutants(read, "src/load/reachable.ts", "firstLaunchKeys"),
+    ...stepMutants(read, "src/load/calibration.ts", "calibrationPlan"),
+  ],
+};
+
 export const DOMAINS: Domain[] = [
   GUIDANCE_DOMAIN,
   ESCAPE_DOMAIN,
@@ -1446,6 +1472,7 @@ export const DOMAINS: Domain[] = [
   CAMERA_RELEASE_DOMAIN,
   CRAFT_GUARDS_DOMAIN,
   INPUT_DOMAIN,
+  KERNEL_KEYS_DOMAIN,
   TRACK_DOMAIN,
   DRONE_DOMAIN,
   RACE_DOMAIN,

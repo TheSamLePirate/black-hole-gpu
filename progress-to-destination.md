@@ -179,6 +179,56 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2026-12-16 16:45 UTC — B1 : l'explorateur des clés atteignables ; B4 : le premier lancement calibré sur elles
+
+- **Destination** : §8 (anticiper les compilations, une image jamais figée par une compilation) et §19 (le premier lancement d'un
+  joueur) ; PLAN-REGLAGES-MACHINES B1 (son explorateur, VC4) et B4 (le premier lancement, D10) ; EW2 (« l'anticipation au premier
+  lancement ») ; mode speed.
+- **Fait** (un agent, dans son worktree) :
+  - **L'explorateur** `tests/verify/keys-explore.test.ts`, avec son monde `tests/verify/key-world.ts`. Les entrées de `composeKernelKey`
+    y sont tirées de l'état du jeu par les fonctions du jeu : le `featuresOf` du renderer lui-même, `sceneBodies`, `nearKindOf`,
+    `weatherAt`/`weatherGpu`, les préréglages tels qu'`applyPreset` les pose. Les conditions de `writeParams` sont écrites une fois
+    chacune. Le parcours part du titre du premier lancement et couvre les lancements du titre, 37 groupes de scènes (89 scènes), les
+    voyages, les hauteurs, la marche, les latitudes, les zones du sol satellite. Chaque état est jugé dans toutes ses vues (météo,
+    aurores, nuit, éclipse, piste), sur deux appareils (avec ou sans indice raster). Les réglages du trou noir sont changés une ou
+    deux fois depuis chaque départ. Les décisions « raster seul à la surface » (15 déc.) et « orbite tracée » (D16) sont appliquées.
+    Invariants KEY-1…5 avec témoins. Entrée au registre ; domaine de mutation `kernel-keys`.
+  - **La liste générée** `src/load/reachable-keys.ts`, produite par `bun scripts/reachable-keys.ts --write|--check`. Pour chaque clé :
+    son rang sur chaque appareil, son noyau (les clés aux mêmes constantes partagent une compilation), son chemin. Le choix du premier
+    lancement est dans `src/load/reachable.ts` (`firstLaunchKeys`).
+  - **B4** : `calibrationPlan(store, print, first)` et `renderer.firstKeys()`. Quand aucune clé n'est gardée, la calibration compile
+    les clés atteignables les plus probables de l'appareil : une par noyau, déjà compilées sautées, 8 au plus. L'annonce dit
+    « premier lancement · n sur 8 ». Le graphe des chargements reçoit l'anticipation **AH8** ; K6, K7, K8 et K11 sortent du cliquet
+    LOAD-3 (13 → 9).
+  - **Trouvés par l'explorateur et corrigés** :
+    - `weatherParams` posait le bit 1024 de la météo terrestre sans son entrée `storm` : chaque image nuageuse sous 32 km comptait
+      un écart dans `keyMismatches`. Un test exige désormais que chaque site du renderer nomme son entrée.
+    - AH1 (`prewarmEarthFlight`) compilait au premier lancement la clé des réglages du titre, c'est-à-dire le jet sans trou de ver,
+      au lieu de celle du vol. Il prend maintenant `gameWorldSettings` (`settings.ts`, le même monde que `atlasReady`, qui lit
+      désormais `isGameWorld` et `EARTH_WORLD_SCENE`). Le test « AH1 » de l'explorateur le vérifie, depuis les réglages du premier
+      lancement et ceux d'un joueur qui revient.
+  - **Trouvé, non changé** : le cache de terrain (K17) n'est dans aucune clé atteignable. La Terre du jeu est dans le monde du trou de
+    ver et a toujours la métrique.
+  - Fichiers : `src/load/reachable.ts`, `src/load/reachable-keys.ts`, `src/load/calibration.ts`, `src/load/loads-summary.ts`,
+    `src/load/graph/current.ts`, `src/renderer.ts`, `src/settings.ts`, `src/main.ts`, `src/verify/explorers.ts`, `scripts/mutate.ts`,
+    `scripts/reachable-keys.ts`, tests.
+- **Preuves** :
+  - Explorateur : **624 états, exploration close, 160 clés de parcours (107 noyaux), 1 140 par les réglages, 0 violation**, en ~6 s.
+    Les 8 genres de corps sont atteints. Les clés vues par la vraie marche du 15 déc. (migrées) sont toutes dans la liste.
+  - Témoins : une clé injectée qu'aucune action n'atteint est vue ; une clé retirée est vue ; un rang déplacé est vu ; un bit hors du
+    graphe, un mauvais genre, la Terre tracée à basse altitude, du raster en orbite sont vus.
+  - Mutation `kernel-keys` : **35/35 tués (100 %)**, 1 équivalent motivé.
+  - Tests unitaires `calibration` (premier lancement et ses témoins), `reachable-keys`, `kernel-key` (sites appariés), `loads-summary`,
+    `mutate`, `verify-register`, `near-kind`, `load-graph`.
+  - tsc, Biome ; `load-graph --check`, `load-inventory --check`, `reachable-keys --check`, `pipeline-inventory --check`,
+    `check:proofs`, `proof-map --check`, `check:impact` (voir le compte rendu du commit).
+  - **Non vérifié** : aucun e2e ; `check-wgsl` non lancé (aucun shader touché) ; la durée à froid du premier lancement n'est pas
+    mesurée, ni sur kerr-mini ni sur le M1 Max ; l'annonce « premier lancement » n'a pas été vue à l'écran.
+- **Limites** : le monde reprend `writeParams` à la main. La preuve à l'exécution reste `keyMismatches` et le recensement. Restent
+  hors du modèle, et c'est écrit en tête du monde : les leviers du Labo, le noyau de qualité, les sondes, `earthPipeline: "trace"`.
+- **Suite** : mesurer à froid le premier lancement sur les deux Macs (combien de minutes en arrière-plan), puis sur un PC modeste
+  (EW3) ; décider si K17 (le cache de terrain) garde une raison d'être.
+
 ### 2026-12-16 16:10 UTC — B4 et C1 : la calibration annoncée et arrêtable (interface, `__bh`, TARS), le registre A1 dans Labo
 
 - **Destination** : §19 (l'expérience complète : une attente du jeu dite au joueur et qu'il peut arrêter, par l'interface, `__bh` et

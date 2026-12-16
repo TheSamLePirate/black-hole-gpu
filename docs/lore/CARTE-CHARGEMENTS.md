@@ -80,12 +80,12 @@ Chaque ligne est une condition qui change `featureKey` dans `src/renderer.ts`, d
 | K3 | Jet | 4 | 6659 | réglage, scène | non |
 | K4 | Point chaud | 8 | 6660 | réglage, scène | non |
 | K5 | Flot chaud | 16 | 6661 | réglage, scène | non |
-| K6 | Trou de ver | 32 | 6662 | réglage, scène | non |
-| K7 | Disque épais | 64 | 6663 | réglage, scène | non |
-| K8 | Des corps dans la scène | 128 | 4058 | scène, côté du trou de ver | non |
+| K6 | Trou de ver | 32 | 6662 | réglage, scène | au premier lancement : la calibration (AH8, 16 déc. 2026) |
+| K7 | Disque épais | 64 | 6663 | réglage, scène | au premier lancement (AH8) |
+| K8 | Des corps dans la scène | 128 | 4058 | scène, côté du trou de ver | au premier lancement (AH8) |
 | K9 | Genre du corps proche (`NEAR_KIND`) | 4 bits à `NEAR_KIND_SHIFT` (25–28 ; 3 bits à 26 avant le 3ᵉ lot d'EW2, 16 déc. 2026 : la Lune et Mercure, 8, à part des mondes de Gargantua et d'une étoile, 3) | 4063 | voyage, téléportation, approche | **oui** au départ d'un voyage (`prewarmNear`, `renderer.ts:7587`) ; non pour une téléportation |
 | K10 | Pistes proches, sol non raster | 256 | 4495 | approche d'un aérodrome en vue tracée | non |
-| K11 | Métrique de Kerr nécessaire | 512 | 3996 | éloignement de la Terre, côté Gargantua | non |
+| K11 | Métrique de Kerr nécessaire | 512 | 3996 | éloignement de la Terre, côté Gargantua | au premier lancement (AH8) |
 | K12 | Météo, orage ou poussière près de la caméra | 1024 | 4978, 5852 | météo réelle ou choisie, Mars | figé par le profil Terre-raster |
 | K13 | Ombre d'un corps sur un autre | 2048 | 4533 | éclipse | figé par le profil |
 | K14 | Surface régionale | 4096 | 4991 | arrivée des données de la zone | **oui** (`aheadKey`, `renderer.ts:4987`) |
@@ -220,6 +220,12 @@ Dans tout `src/`, **trois** endroits du jeu demandent une anticipation au render
 | `prewarmNear` | `travelTo` (voyage de la caméra libre ou du spectateur, « aller à » un corps, outil TARS `goTo`) | 2598 | K9 du corps visé |
 | `prewarmEarthFlight` | `titleHold`, titre ouvert depuis 8 s, hors e2e | 13204 | K19 et la cascade Terre-raster |
 | `renderer.departure` | `titleDepart` (titre : Vol libre, À pied) et `travelTo` quand le but est à moins de 60 km de la Terre | 598–609, 12383, 2590 | D4, D5 du lieu de départ |
+| `calibrator.start` (B4, AH8 ; ajout du 16 déc. 2026) | `titleHold`, titre ouvert depuis 8 s, hors e2e, une fois par session | à côté de `prewarmEarthFlight` | au premier lancement (aucune clé gardée), les clés atteignables les plus probables de l'appareil (B1, `load/reachable-keys.ts`, une par noyau, 8 au plus : le jeu du trou de ver, ses corps, la métrique, la Terre, la Lune, Mars, Vénus — K6, K7, K8, K9, K11) ; après un changement des shaders, les clés gardées du joueur |
+
+(16 déc. 2026, B1 : `prewarmEarthFlight` compile le vol avec ses propres réglages — `settings.ts` `gameWorldSettings`, ceux du monde du
+jeu comme `atlasReady` les pose — et non plus avec ceux du titre. Au premier lancement, ceux du titre sont les réglages par défaut : il
+compilait alors une clé avec le jet et sans trou de ver, qui ne servait pas au vol. Le test `keys-explore` vérifie que la clé demandée
+est celle du vol, sans son genre de corps.)
 
 S'y ajoute, dans le renderer lui-même, `aheadKey` (K14, K15) et le préchargement de la zone d'arrivée d'une rentrée (D20).
 **Tout autre placement du jeu n'anticipe rien.**

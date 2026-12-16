@@ -135,10 +135,10 @@
    "failures": 0,
    "skipped": 0,
    "time": 0,
-   "at": "2026-12-16T16:04:11.938Z",
-   "rev": "a936ccc59+changes",
+   "at": "2026-12-16T16:41:07.246Z",
+   "rev": "982e59173+changes",
    "failed": [],
-   "digest": "dd6c7d3b2b9b4e03",
+   "digest": "31f548000d90cf44",
    "inputs": 213
   },
   "a320-ground-explore.test.ts": {
@@ -278,11 +278,11 @@
    "tests": 1,
    "failures": 0,
    "skipped": 0,
-   "time": 503.23,
-   "at": "2026-12-16T04:52:47.418Z",
-   "rev": "80ca8469c+changes",
+   "time": 458.64,
+   "at": "2026-12-16T16:49:05.555Z",
+   "rev": "982e59173+changes",
    "failed": [],
-   "digest": "9c2a2f58ab2c2b89",
+   "digest": "e9e6ae0a0464bc85",
    "inputs": 310
   },
   "modes-explore.test.ts": {
@@ -290,11 +290,11 @@
    "tests": 3,
    "failures": 0,
    "skipped": 0,
-   "time": 0.03,
-   "at": "2026-12-16T16:01:06.690Z",
-   "rev": "a936ccc59+changes",
+   "time": 0.04,
+   "at": "2026-12-16T16:41:07.246Z",
+   "rev": "982e59173+changes",
    "failed": [],
-   "digest": "06dd1a6a1181816f",
+   "digest": "2e2baec1e6afb5bb",
    "inputs": 5
   },
   "protections-explore.test.ts": {
@@ -350,11 +350,11 @@
    "tests": 4,
    "failures": 0,
    "skipped": 0,
-   "time": 0.23,
-   "at": "2026-12-16T16:01:55.877Z",
-   "rev": "a936ccc59+changes",
+   "time": 0.25,
+   "at": "2026-12-16T16:49:05.555Z",
+   "rev": "982e59173+changes",
    "failed": [],
-   "digest": "7ea62ca666f53db3",
+   "digest": "c56fc36459780901",
    "inputs": 6
   },
   "room-explore.test.ts": {
@@ -374,11 +374,11 @@
    "tests": 4,
    "failures": 0,
    "skipped": 0,
-   "time": 0.16,
-   "at": "2026-12-16T02:43:26.370Z",
-   "rev": "256cc9239+changes",
+   "time": 0.17,
+   "at": "2026-12-16T16:41:07.246Z",
+   "rev": "982e59173+changes",
    "failed": [],
-   "digest": "4e07b0f7830217dd",
+   "digest": "0a7102913e23ea5e",
    "inputs": 13
   },
   "input-explore.test.ts": {
@@ -398,11 +398,11 @@
    "tests": 15,
    "failures": 0,
    "skipped": 0,
-   "time": 168.73,
-   "at": "2026-12-16T04:52:47.418Z",
-   "rev": "80ca8469c+changes",
+   "time": 170.51,
+   "at": "2026-12-16T16:49:05.555Z",
+   "rev": "982e59173+changes",
    "failed": [],
-   "digest": "cdd81934d09306c8",
+   "digest": "d565fbfaa7860e02",
    "inputs": 309
   },
   "track-play-explore.test.ts": {
@@ -428,6 +428,18 @@
    "failed": [],
    "digest": "385d199ba28595ad",
    "inputs": 18
+  },
+  "keys-explore.test.ts": {
+   "file": "keys-explore.test.ts",
+   "tests": 9,
+   "failures": 0,
+   "skipped": 0,
+   "time": 0.14,
+   "at": "2026-12-16T16:49:17.706Z",
+   "rev": "982e59173+changes",
+   "failed": [],
+   "digest": "a3ab69931f928947",
+   "inputs": 14
   }
  }
 }

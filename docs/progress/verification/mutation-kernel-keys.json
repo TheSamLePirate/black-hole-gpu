@@ -1,0 +1,25 @@
+{
+ "domain": "kernel-keys",
+ "text": "the tracer's kernel keys the player reaches (PLAN-REGLAGES-MACHINES B1, B4): system/kernel-key.ts composeKernelKey (the key from its inputs), system/scene-bodies.ts nearKindOf (the near body's kind), load/reachable.ts firstLaunchKeys and load/calibration.ts calibrationPlan (the first launch's choice)",
+ "date": "2026-12-16T16:37:16.842Z",
+ "commit": "982e59173",
+ "dirty": true,
+ "host": "MacBook-Pro-de-olivier",
+ "mutants": 35,
+ "killed": 35,
+ "score": 1,
+ "threshold": 0.9,
+ "verify": [
+  "bun test tests/reachable-keys.test.ts tests/calibration.test.ts tests/kernel-key.test.ts",
+  "bun test tests/verify/keys-explore.test.ts"
+ ],
+ "equivalent": [
+  {
+   "id": "comparison-flipped:system/scene-bodies.ts:264:nearKindOf:nb.surface >= SURFACE_MAPPED",
+   "file": "src/system/scene-bodies.ts",
+   "line": 264,
+   "why": "SURFACE_MAPPED (4) is the Earth's surface code, a world with air: no airless body has it, so `>` and `>=` give every body the same kind (tests/near-kind.test.ts lists them)"
+  }
+ ],
+ "survivors": []
+}

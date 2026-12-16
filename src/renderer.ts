@@ -48,7 +48,9 @@ import {
 import { composeKernelKey, KeyCensus, type KeyInputs, NO_KEY_INPUTS } from "./system/kernel-key";
 import { STAGE0_FADE_MS, Stage0, type Stage0Style, stage0Look } from "./system/stage0";
 import { AnticipationQueue } from "./load/anticipation";
-import { calibrationCounts, fingerprint } from "./load/calibration";
+import { CALIBRATION_MAX, calibrationCounts, fingerprint } from "./load/calibration";
+import { firstLaunchKeys } from "./load/reachable";
+import { REACHABLE_KEYS } from "./load/reachable-keys";
 import { WgslSpecialiser } from "./system/wgsl-specialise";
 import { RASTER_HINT_BINDING, RASTER_HINT_TEXTURE_LIMIT, SUN_SHADOW_BINDING, SUN_SHADOW_TEXTURE_LIMIT } from "./system/terrain-raster-hint";
 import {
@@ -412,7 +414,7 @@ import {
   ntFluxMax,
   powerLawRGB,
 } from "./physics";
-import { cloudStyle, type Settings } from "./settings";
+import { cloudStyle, gameWorldSettings, type Settings } from "./settings";
 import { secondsPerM, timeRate } from "./clock";
 import { encodeEXR, encodePNG16 } from "./exporters";
 import { ioFeet } from "./system/aurora-bodies";
@@ -6032,7 +6034,9 @@ export class Renderer {
       out.set([ground, fl.f.ground ? 1 : 0, fl.f.seed, 3000], 28);
     }
     // (the kernel with the weather's code: fair weather — every scene but these — without it, +20 % before)
-    if (g.params[0]! > 0) this.featureKey |= 1024;
+    // (B1: its input named too — the reachable keys' explorer found it unnamed, 16 Dec 2026: every cloudy frame under 32 km counted a
+    // mismatch, composeKernelKey without the bit; tests/kernel-key.test.ts keeps each site paired)
+    if (g.params[0]! > 0) (this.featureKey |= 1024), (this.keyInputs.storm = true);
     return out;
   }
 
@@ -7873,9 +7877,12 @@ export class Renderer {
     if (!this.stableProfiles || !this.rasterHint || s.earthPipeline !== "raster" || this.lost) return;
     // (J9: the near trees' geometry asked too — fetched and checked in its worker —, its pipelines with the scenery raster's)
     if (this.nearTreeGeometryOn && !this.sceneryRaster?.nearTrees.ready) preloadTreeAssets();
+    // (the flight's settings, not the title's: from the first launch's — the defaults, the black hole alone — the flight is the game's
+    // world's, as placeShip sets it — PLAN-REGLAGES-MACHINES B1, tests/verify/keys-explore.test.ts « AH1 »)
+    const f = gameWorldSettings(s);
     const key =
-      this.featuresOf(s) |
-      (s.wormhole ? 512 : 0) |
+      this.featuresOf(f) |
+      (f.wormhole ? 512 : 0) |
       128 |
       FEATURE_TERRAIN_RASTER |
       FEATURE_RASTER_PRIMARY |
@@ -7900,6 +7907,12 @@ export class Renderer {
       this.traceVariant("rt", key);
     }
     return n;
+  }
+  /** B4 — the first launch's keys (no key kept): B1's reachable keys' most likely on this device (its raster's hint or not), one per
+   *  kernel, those not compiled yet — the title's own is, the first image's —, at most the calibration's budget */
+  firstKeys(): number[] {
+    const todo = REACHABLE_KEYS.filter((k) => !this.variants.get(k.key)?.rt);
+    return firstLaunchKeys(todo, { rasterHint: this.rasterHint }, CALIBRATION_MAX);
   }
   /** B4 — the calibration under way: its keys, those ready, those left, the time announced [s] (the session's compiles' mean) */
   calibration() {

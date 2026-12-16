@@ -231,6 +231,16 @@ export const CURRENT_LOAD_GRAPH: LoadGraph = {
       covers: ["D5", "D20"],
     },
     {
+      // (PLAN-REGLAGES-MACHINES B4, 16 Dec 2026: the first launch's keys are B1's explorer's — src/load/reachable-keys.ts —, the most
+      // likely this device reaches, one per kernel: the game's world — wormhole, thick disk, bodies, the hole's metrics — and its near
+      // bodies' kinds — the Earth, the Moon, Mars, Venus —, tests/reachable-keys.test.ts)
+      id: "AH8",
+      label:
+        "la calibration, titre ouvert depuis 8 s : au premier lancement les clés atteignables les plus probables de l'appareil (B1), après un changement des shaders les clés gardées du joueur",
+      at: { file: M, anchor: "calibrator.start(renderer" },
+      covers: ["K6", "K7", "K8", "K9", "K11"],
+    },
+    {
       id: "AH7",
       label: "les arbres proches demandés dès le voile d'entrée",
       at: { file: "src/vegetation/tree-asset-load.ts", anchor: "export function preloadTreeAssets" },
@@ -560,11 +570,8 @@ export const LOAD_BASELINE: readonly string[] = [
   "load3:unanticipated:K3",
   "load3:unanticipated:K4",
   "load3:unanticipated:K5",
-  "load3:unanticipated:K6",
-  "load3:unanticipated:K7",
-  "load3:unanticipated:K8",
+  // (K6, K7, K8, K11 out, 16 Dec 2026: the calibration's first launch asks the game's world's keys ahead — AH8, B1's explorer's list)
   "load3:unanticipated:K10",
-  "load3:unanticipated:K11",
   "load3:unanticipated:K20",
   "load3:unanticipated:K21",
   "load3:unanticipated:K22",

@@ -3,6 +3,8 @@
 // browser's renderer reached before (B1's census, kept in localStorage with how long each was the camera's), most used first; the
 // tracer's source's fingerprint says when they must be compiled again (the browser's shader cache keeps the old ones only). The
 // compiles go through the anticipation queue (B3, source "calibration"): a launch's own key passes them (CompileQueue's urgent slot).
+// With no key kept (the first launch, or the kept keys all lost to a change of the key's layout), the most likely keys the player's
+// actions reach, from B1's explorer (load/reachable-keys.ts, load/reachable.ts firstLaunchKeys — 16 Dec 2026).
 // Pure parts here, tested under Bun (tests/calibration.test.ts); main.ts wires them.
 
 import { migrateKeyV1 } from "../system/kernel-key";
@@ -102,15 +104,21 @@ export function mergeSeen(store: CalibrationStore, seen: { key: number; frames: 
 
 export interface CalibrationPlan {
   needed: boolean;
-  /** "first" (nothing kept yet), "changed" (the shaders changed since), "done" (calibrated for these shaders) */
+  /** "first" (nothing kept yet: the reachable keys' most likely — B1's explorer —, or none when none is given), "changed" (the
+   *  shaders changed since), "done" (calibrated for these shaders) */
   reason: "first" | "changed" | "done";
   keys: number[];
 }
 
-/** what a launch must compile ahead: the most used keys, when the shaders changed since they were last compiled */
-export function calibrationPlan(store: CalibrationStore, print: string): CalibrationPlan {
-  if (!store.keys.length) return { needed: false, reason: "first", keys: [] };
+/**
+ * What a launch must compile ahead: the most used keys, when the shaders changed since they were last compiled; with no key kept — a
+ * first launch, or every kept key lost to a change of the key's layout (migrateStoreV1) —, `first`: the most likely keys this device
+ * can reach (load/reachable.ts firstLaunchKeys over the explorer's list), at most CALIBRATION_MAX, unless these shaders were
+ * calibrated already.
+ */
+export function calibrationPlan(store: CalibrationStore, print: string, first: readonly number[] = []): CalibrationPlan {
   if (store.calibrated === print) return { needed: false, reason: "done", keys: [] };
+  if (!store.keys.length) return { needed: first.length > 0, reason: "first", keys: first.slice(0, CALIBRATION_MAX) };
   return { needed: true, reason: "changed", keys: store.keys.slice(0, CALIBRATION_MAX).map((k) => k.key) };
 }
 
@@ -138,6 +146,8 @@ export function calibrationCounts(
 export interface CalibrationTarget {
   readonly traceFingerprint: string;
   readonly keyCensus: { list(): { key: number; frames: number }[] };
+  /** the first launch's keys (no key kept): the reachable keys' most likely on this device, those not compiled yet (B1, B4) */
+  firstKeys?(): readonly number[];
   calibrate(keys: readonly number[]): number;
   calibration(): CalibrationCounts;
 }
@@ -169,8 +179,9 @@ export interface CalibrationNotice {
   phase: CalibrationPhase;
   /** on the screen now */
   shown: boolean;
-  /** why: the shaders changed since this player's keys were compiled ("changed"), or keys asked by hand (__bh, a test: "asked") */
-  reason: "changed" | "asked";
+  /** why: the shaders changed since this player's keys were compiled ("changed"), a first launch — the reachable keys' most likely
+   *  ("first") —, or keys asked by hand (__bh, a test: "asked") */
+  reason: "changed" | "first" | "asked";
   total: number;
   ready: number;
   left: number;
@@ -194,7 +205,7 @@ export function calibrationNotice(
   return {
     phase,
     shown,
-    reason: planReason === "changed" ? "changed" : "asked",
+    reason: planReason === "changed" || planReason === "first" ? planReason : "asked",
     total: c.total,
     ready: c.ready,
     left: c.left,
@@ -234,7 +245,9 @@ export class Calibrator {
   start(r: CalibrationTarget, now: number): number {
     if (this.startedAt !== null) return 0;
     this.startedAt = now;
-    this.plan = calibrationPlan(this.read(), r.traceFingerprint);
+    const store = this.read();
+    // (the first launch's keys only asked of the renderer when none is kept: B1's list, filtered by the device)
+    this.plan = calibrationPlan(store, r.traceFingerprint, store.keys.length ? [] : (r.firstKeys?.() ?? []));
     return this.plan.needed ? r.calibrate(this.plan.keys) : 0;
   }
 

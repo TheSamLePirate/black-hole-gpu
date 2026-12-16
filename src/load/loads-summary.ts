@@ -162,7 +162,12 @@ export function noticeLines(n: CalibrationNotice): { title: Text; detail: Text }
       detail: { fr: `${n.total} préparés d'avance`, en: `${n.total} prepared ahead` },
     };
   const eta = n.etaS !== null && n.etaS > 0 ? ` · ~${clock(n.etaS)}` : "";
-  const why: Text = n.reason === "changed" ? { fr: "jeu mis à jour · ", en: "game updated · " } : { fr: "", en: "" };
+  const why: Text =
+    n.reason === "changed"
+      ? { fr: "jeu mis à jour · ", en: "game updated · " }
+      : n.reason === "first"
+        ? { fr: "premier lancement · ", en: "first launch · " }
+        : { fr: "", en: "" };
   return {
     title: { fr: "Préparation des shaders", en: "Preparing shaders" },
     detail: {

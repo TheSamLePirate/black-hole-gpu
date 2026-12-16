@@ -251,6 +251,25 @@ export const EXPLORERS: readonly ExplorerEntry[] = [
       "src/verify/machines/drone.ts",
     ],
   },
+  {
+    // (PLAN-REGLAGES-MACHINES B1, 16 Dec 2026)
+    file: "keys-explore.test.ts",
+    title:
+      "Les clés de noyau atteignables depuis le premier lancement (titre, scènes, voyages, hauteurs, météo, aurores, éclipses, réglages du trou noir) : chacune se compose, son genre de corps, ses bits connus du graphe des chargements, le raster en surface, l'orbite tracée ; la liste générée tenue (KEY-1…5)",
+    lot: "PLAN-REGLAGES-MACHINES B1",
+    guards: [
+      "src/system/kernel-key.ts",
+      "src/system/tracer-kernels.ts",
+      "src/system/scene-bodies.ts",
+      "src/system/body-raster.ts",
+      "src/system/terrain-cache-layout.ts",
+      "src/load/reachable",
+      "src/load/graph/current.ts",
+      "src/settings.ts",
+      "src/weather.ts",
+      "src/renderer.ts",
+    ],
+  },
 ];
 
 /** A guard's test on a path: a prefix, or a regular expression's source when it starts with « ^ ». */

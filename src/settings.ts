@@ -2733,3 +2733,19 @@ export const settingKeys = (...kinds: SettingKind[]) =>
 /** The settings of these kinds, taken from `s`. */
 export const pickSettings = (s: Settings, ...kinds: SettingKind[]): Partial<Settings> =>
   Object.fromEntries(settingKeys(...kinds).map((k) => [k, s[k]]));
+
+/** The scene a craft placed from the title or the Atlas flies in when the world is not yet the game's (main.ts atlasReady). */
+export const EARTH_WORLD_SCENE = "Earth: the Blue Marble";
+/** The world is the game's: the wormhole's, Gargantua's system with ours (main.ts atlasReady keeps the scene then). */
+export const isGameWorld = (s: Pick<Settings, "wormhole" | "system">) => s.wormhole && s.system === "gargantua";
+/**
+ * The settings a craft placed from the title flies with (main.ts placeShip → atlasReady): these, when the world is already the game's;
+ * else EARTH_WORLD_SCENE's, as applyPreset sets them (the defaults, the « pref » and « carried » settings kept, the preset). What the
+ * title's Earth flight is compiled ahead with (renderer.prewarmEarthFlight) — from the first launch's defaults too (PLAN-REGLAGES-MACHINES
+ * B1, 16 Dec 2026: it compiled the defaults' jet, no wormhole, for a flight that has neither).
+ */
+export function gameWorldSettings(s: Settings): Settings {
+  if (isGameWorld(s)) return s;
+  const { time: _t, mission: _m, pose: _p, issDistance: _d, issOffset: _o, fall: _f, ...preset } = presets[EARTH_WORLD_SCENE]!;
+  return { ...defaultSettings(), ...pickSettings(s, "pref", "carried"), ...preset };
+}
