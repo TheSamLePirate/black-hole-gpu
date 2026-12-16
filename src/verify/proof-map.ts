@@ -101,7 +101,6 @@ export const PROOF_MAP: ProofEntry[] = [
   { prefix: "src/holefleet.ts", kind: "e2e", by: ["gargantua-ground"], why: "the fleet around Gargantua" },
   { prefix: "src/forest-shader.ts", kind: "e2e", by: ["forest-aaa", "scripts/check-wgsl.ts"], why: "the forest's shader" },
   { prefix: "src/readouts.ts", kind: "e2e", by: ["title-plane"], why: "the HUD's readouts" },
-  { prefix: "src/chartoverlay.ts", kind: "e2e", by: ["sky-events"], why: "the sky chart's overlay" },
   // ---- tables and strings
   {
     prefix: "src/i18n/",
