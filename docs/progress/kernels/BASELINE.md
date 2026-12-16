@@ -246,3 +246,57 @@ cloud pass's clouds before it; the clouds' kernel (2.5 s on the PC) compiled wit
 - So: what the page can still do is make its whole set smaller than that cache (or ask for less at the start); the rest
   is Chrome's (its cache's size and entry limit for WebGPU on Windows, and the GPU sandbox that keeps NVIDIA's own cache
   from being written).
+
+## EW2 — the Dneg run's own `ourSegment` (16/12/2026, kerr-mini)
+
+PLAN-REGLAGES-MACHINES E (modest Windows PCs). EW0's census (`d3d12-proxy-2026-12-16.json`, kerr-mini, Dawn `chromium/8154`)
+read the traced kernels as ×2.5–12 heavier than at P10. **Most of that was the machine, not the code.**
+
+- **The machine factor is not ×1.3–1.5 on the big kernels.** P10's own source (`9311d813c`), compiled on kerr-mini by a
+  DXC built from Dawn 8078 — P10's toolchain (`HOME=~/ew2-dawn8078 BRANCH=8078 sh scripts/setup-d3d12-proxy.sh`) —:
+  `game-space main` **81 s** (DXIL 905 KB, the same as P10's), against **28 s** on the M1 Max on 27/10. Dawn 8154's DXC: 76 s.
+  So ×2.7–2.9 between the two Macs on a 1 MB DXIL (×1.3–1.5 was kerr-jet's small kernels; both Macs are M1 cores, the big
+  compile's memory traffic is the likely difference — not established). The toolchain itself changed nothing (8078 ≥ 8154).
+- **What the code added since P10, same machine, same DXC** (CPU seconds, serial; runs beside another job ±15 %):
+  `game-space main` 76 (27/10) → 92 (28/10) → 94 (30/10) → 113 (2/11) → **147 (4/11)**, then flat to 147 (16/12): ×1.9, spread
+  over PLAN-PLANETES-AAA (Mars, Titan, Venus, the moons, the giants) and T7/Q5 (the sea, the air's tables), no single commit.
+  The inlined size grew 49k → 56k lines (+13 %), the loops in it 682 → 818: DXC grows faster than the code.
+- **Where DXC spends it** (`dxc -ftime-report`, `game-space main`, HEAD): loop passes ~85 % — loop unrolling 81 s (two
+  passes), induction-variable simplification 53 s, LCSSA 15 s, dead-loop deletion 10 s — each a cost per loop of the one giant
+  function. Tried and dropped (`d3d12-ab.ts`, `game-space main`): every small constant loop given a runtime bound (no unroll)
+  **+28 %**; the same loops written out **+56 %** (DXIL 1107 → 1381 KB). The lever is the function's size.
+- **The cut: `ourSegment` once.** P9 left its second copy inside `dnegTrace`'s integration (21.7k inlined lines, 39 % of
+  `game-space main`). Ceiling first (that call emptied): `game-space main` 150 → 51 s, `env` 79 → 57 s, `moon main` 310 → 160 s.
+  Then `dnegTrace` split into `dnegStart` + `dnegRun` (its state in a `DnegRun`): the run pauses when a straight piece on our
+  side is ready, `traceLook` looks at our bodies at its one call site (piece 3), the run resumes the same step.
+  `tests/kernel-budget.test.ts` keeps one copy per kernel (witness: the old call site put back is seen, 2 copies).
+
+**D3D12 proxy, DXC wall seconds, kerr-mini, Dawn 8154, `--specialise`** — EW0 (07:55 UTC) → EW2
+(`d3d12-proxy-2026-12-16-ew2.json`, run `20261216-102237-ew2-proxy-after`). Unchanged code as a control: `earth-only` and
+`eclipse` (no hole: no Dneg run) −11 … +3 % with the same DXIL — the noise.
+
+| profile | pipeline | EW0 [s] | EW2 [s] | | DXIL KB |
+|---|---|---:|---:|---:|---|
+| game-space | `main` | 161 | 52 | −68 % | 1107 → 720 |
+| game-space | `env` | 86 | 45 | −47 % | 1165 → 900 |
+| moon | `main` | 317 | 164 | −48 % | 1600 → 1217 |
+| moons | `main` | 367 | 181 | −51 % | 1699 → 1311 |
+| mars | `main` | 472 | 228 | −52 % | 1772 → 1359 |
+| titan | `main` | 494 | 266 | −46 % | 1644 → 1255 |
+| venus | `main` | 508 | 273 | −46 % | 1732 → 1350 |
+| (all game worlds) | `env` | 82–86 | 45–58 | −33 … −47 % | 1165 → 900 |
+| earth-photo | `main` | 486 | 347 | −29 % | 1704 → 1528 |
+| earth-trace | `main` / `env` | 298 / 58 | 269 / 47 | noise | same DXIL |
+| earth-raster | `main` / `env` | 61 / 39 | 62 / 39 | 0 | same DXIL |
+| earth-only, eclipse | `main` / `env` | 77, 66 / 17, 16 | 70, 61 / 15, 16 | control | same DXIL |
+
+(The Earth's kernels keep the same DXIL to the byte count — the second copy apparently already folded away there by DXC;
+not established. The traced Earth's 269–347 s are another task: no traced mode at the surface since 15/12.) Inlined lines
+(`wgsl-inline-size.ts`): `game-space main` 55.7k → 34.0k, `moon main` 78.7k → 57.2k, `mars main` 89.0k → 66.7k, worlds' `env`
+52.2k → 40.3k, `general main` 154.7k → 119.3k.
+
+**The image.** `kernel-golden` (HEAD recorded, this change compared, same Mac, M1 Max): Interstellar's wormhole, the
+strong-lensing wormhole, the departure near Saturn, Kerr a=0.94: **0 values off**; our Milky Way from Gargantua's side 28
+values off (A/A on HEAD alone: 26) ; the Moon's plains 1 685 (1.8 %, worst 6 — A/A on HEAD alone: 36 154, worst 145: the scene
+does not reload the same). **On Metal the trace pass got faster**: `trace-ab` (M1 Max, 2 runs alternated, frozen views) the
+wormhole scenes −29 to −31 % (Interstellar's wormhole 27.8 → 19.7 ms), Saturn backlit +0.6 % (noise).

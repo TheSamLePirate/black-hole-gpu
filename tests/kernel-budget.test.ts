@@ -42,3 +42,34 @@ describe("the tracer's inlined kernels stay under their budgets", () => {
         );
     });
 });
+
+// ourSegment (our bodies along a straight piece: the kernel's largest function) has one call site, traceLook's — the Dneg
+// run pauses for its pieces (dnegRun). DXC's loop passes grow faster than the code: its second copy, inside the Dneg
+// loop, was two thirds of game-space main's DXC time (150 → 51 s at the proxy, kerr-mini, 16 Dec 2026 —
+// docs/PLAN-REGLAGES-MACHINES.md EW2). A budget's 10 % would not see it come back in a small kernel; this does.
+const copiesOf = (source: string, fn: string, only?: string) =>
+  PROFILES.filter((p) => !only || p.id === only).flatMap((p) =>
+    p.entries
+      .filter((e) => !only || e === "main")
+      .map((entry) => {
+        const m = new InlineModel(source, profileConstants(p, entry));
+        return { id: `${p.id} ${entry}`, copies: m.multipliers(tracerEntryPoint(entry)).find((x) => x.name === fn)?.copies ?? 0 };
+      }),
+  );
+
+describe("ourSegment: one copy in every kernel", () => {
+  const ours = copiesOf(src, "ourSegment");
+  test("the game's kernels have it (the guard sees something)", () => {
+    expect(ours.filter((c) => c.copies > 0).length).toBeGreaterThan(10);
+  });
+  for (const c of ours) test(c.id, () => expect(c.copies, `${c.id}: ourSegment inlined ${c.copies} times`).toBeLessThanOrEqual(1));
+  test("witness: a second call site, inside the Dneg run as before EW2, is seen", () => {
+    const pause = "        if (lL > 0.0) {\n          // (the piece to traceLook's look at our bodies";
+    expect(src.includes(pause)).toBe(true);
+    const twice = src.replace(
+      pause,
+      `        if (lL > 0.0 && ourSegment(q0, L / lL, lL, &out, 1.0, segTravel, true)) { out.side = -1.0; break; }\n${pause}`,
+    );
+    expect(copiesOf(twice, "ourSegment", "game-space")[0]?.copies).toBe(2);
+  }, 30_000);
+});

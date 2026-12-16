@@ -26,6 +26,7 @@ Measurements: [BASELINE.md](BASELINE.md).
 | P8 general on demand | done | see git log "P8" | no general kernel at start; kerr-mini cold Earth: settled 166 → 73 s, raster at 31 s |
 | P9 inlining | done | see git log "P9" | ourSegment once in traceLook; D3D12 Earth raster main 58 → 32 s, Earth traced 167 → 60 s; kerr-mini raster at 24 s, settled 47 s |
 | P10 guard, docs | done | see git log "P10" | budget test; docs; final proxy; kerr-mini cold Earth image 19 s, settled 42 s; relaunched 3.8 s / 10 s; perf-suite: no frame slower |
+| (EW2, 16/12) the Dneg run's copy | done | PLAN-REGLAGES-MACHINES EW2 | P9's left-over `ourSegment` copy in `dnegTrace` gone (the run pauses, `dnegRun`); proxy kerr-mini: space `main` 161 → 52 s, Moon 317 → 164 s, Mars/Titan/Venus 472–508 → 228–273 s; images identical (`kernel-golden`); Metal trace −30 % on the wormhole views — BASELINE.md « EW2 » |
 
 ## Journal
 

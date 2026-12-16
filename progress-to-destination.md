@@ -179,6 +179,32 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2026-12-16 10:15 UTC — EW2 (premier lot) : `ourSegment` une seule fois — le noyau du titre compile en un tiers du temps sur D3D12
+
+- **Destination** : §8/§15 (compilations anticipées et courtes, un PC Windows modeste) ; PLAN-REGLAGES-MACHINES E, EW2 (D28–D31) ;
+  suite de PLAN-LEAN-TRACER-KERNELS (la copie que P9 avait laissée).
+- **La cause** : la croissance lue en EW0 venait surtout de la machine. Le source de P10, compilé sur kerr-mini par le DXC de
+  P10 (Dawn 8078 reconstruit), prend 81 s contre 28 s sur le M1 Max le 27 oct. : ×2,7–2,9 sur un DXIL de ~1 Mo (×1,3–1,5 ne
+  valait que pour les petits noyaux). Sur la même machine, `game-space main` a grossi ×1,9 depuis P10 (76 → 147 s, entre le
+  28 oct. et le 4 nov., sans commit unique). DXC passe ~85 % de son temps dans ses passes de boucles (`-ftime-report`), dont le
+  coût suit la taille de l'unique grosse fonction : rouler les petites boucles (+28 %) ou les dérouler (+56 %) est pire.
+- **Fait** : `trace.wgsl` — `dnegTrace` scindé en `dnegStart` + `dnegRun` (état `DnegRun`) : la course du Dneg se met en pause
+  pour chaque morceau droit de notre côté, et l'unique appel d'`ourSegment` de `traceLook` le regarde (morceau 3) ; la deuxième
+  copie (39 % de `game-space main`) est partie. `tests/kernel-budget.test.ts` garde une copie par noyau (témoin positif :
+  l'ancien appel remis donne 2 copies ; négatif : le source actuel 1) ; budgets resserrés. Docs : BASELINE « EW2 », PROGRESS,
+  carnet `compilations.md`, GRAPHICS-PIPELINE §5.3/§5.5/§8 et annexe (`--write --sizes`), plan EW2.
+- **Mesuré (proxy D3D12, kerr-mini, Dawn 8154 ; aucun Windows)** : titre/espace `main` 161 → **52 s**, `env` 86 → 45 s ; Lune
+  317 → 164 s ; lunes 367 → 181 s ; Mars, Titan, Vénus 472–508 → 228–273 s ; photo de la Terre 486 → 347 s ; raster de la
+  Terre et témoins sans trou de ver inchangés (±10 %, le bruit) — `docs/progress/kernels/d3d12-proxy-2026-12-16-ew2.json`.
+  **Image** : e2e `kernel-golden` (M1 Max, HEAD enregistré puis ce lot comparé) 0 valeur différente sur trois vues du trou de
+  ver et Kerr, la Voie lactée 28 (A/A 26), la Lune 1,8 % (sous son A/A, qui ne se recharge pas pareil). **Metal** : `trace-ab`
+  (M1 Max, 2 passages alternés) le pas `trace` des vues du trou de ver −29 à −31 %, Saturne inchangé.
+- **Vérifié** : `check-wgsl` 102/102, `tsc`, Biome, `kernel-budget` 140/140 et tests du traceur, `pipeline-inventory --check`,
+  `check:impact` (aucun explorateur touché). **Non mesuré** : le temps de compilation Metal à froid ; aucune minute Windows (les
+  minutes d'EW0 sont environ deux fois trop fortes avec le facteur corrigé — estimé).
+- **Suite** : les mondes proches (`main` de Mars, Titan, Vénus 228–273 s, Lune 164 s) ; le noyau général (à la demande) ;
+  l'anticipation au premier lancement ; la calibration sur le PC 4050 (EW3).
+
 ### 2026-12-16 07:56 UTC — EW0 : le recensement D3D12 — la surface tient, les noyaux tracés ont grossi
 
 - **Destination** : §8/§15 (compilations anticipées, un PC Windows modeste) ; PLAN-REGLAGES-MACHINES E, EW0 (D29).

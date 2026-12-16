@@ -4079,41 +4079,91 @@ const WATER_K0 = 150.0; // longest ripples: wavelength 2π/150 of the throat rad
 // glow: light scattered by the liquid towards the camera (added in front of the tint)
 struct WhOut { side: f32, n: vec3f, d: vec3f, len: f32, tint: vec3f, glow: vec3f };
 
-// Follows a ray from (l0, n0) with unit rep direction d0 until ℓ ≥ lPlus or ℓ ≤ −lMinus.
-// u: a random number in [0, 1) (the liquid surface's reflect / transmit choice).
-fn dnegTrace(l0: f32, n0: vec3f, d0: vec3f, lPlus: f32, lMinus: f32, u0: f32, gObs: f32, travel0: f32) -> WhOut {
+// A ray's run through the Dneg region (dnegStart, then dnegRun until it ends), its integration's state kept across the
+// pauses where a straight piece on our side waits for its look at our bodies: traceLook's one call of ourSegment, the
+// kernel's largest function. On D3D12 every call site is a copy: the second one this loop held was ~40 % of each game
+// kernel's inlined code and two thirds of its DXC time (game-space main 150 → 51 s at the proxy, kerr-mini, 16 Dec 2026 —
+// docs/PLAN-REGLAGES-MACHINES.md EW2; the pause the one P9 of docs/PLAN-LEAN-TRACER-KERNELS.md left undone).
+struct DnegRun {
+  st: Planar,
+  nA: vec3f,
+  e2: vec3f,
+  b: f32,
+  u: f32,
+  travel: f32,
+  // (the straight piece on our side gathered so far: on, its start, the travel there)
+  segOn: bool,
+  q0: vec3f,
+  segTravel: f32,
+  // (the step it paused in, that step's start ℓ and length; paused: the rest of that step to run; met: the piece hit a body)
+  i: u32,
+  lPrev: f32,
+  h: f32,
+  paused: bool,
+  met: bool,
+  // (the piece waiting: its start, direction, length, the travel at its start)
+  pO: vec3f,
+  pD: vec3f,
+  pT: f32,
+  pTr: f32,
+  out: WhOut,
+};
+
+// A ray from (l0, n0) with unit rep direction d0 into the Dneg region; u0: a random number in [0, 1) (the liquid surface's
+// reflect / transmit choice).
+fn dnegStart(l0: f32, n0: vec3f, d0: vec3f, u0: f32) -> DnegRun {
+  var r: DnegRun;
+  let tv = d0 - dot(d0, n0) * n0;
+  var tl = length(tv);
+  if (tl > 1e-6) {
+    r.e2 = tv / tl;
+  } else {
+    r.e2 = normalize(cross(n0, select(vec3f(1.0, 0.0, 0.0), vec3f(0.0, 0.0, 1.0), abs(n0.x) > 0.9)));
+    tl = 0.0;
+  }
+  r.b = dnegR(l0).x * tl;
+  r.st = Planar(l0, dot(d0, n0), 0.0);
+  r.nA = n0; // plane of motion: (nA, e2); re-derived after each kick of the hole's field
+  r.out.tint = vec3f(1.0);
+  r.u = u0;
+  return r;
+}
+
+// Follows the run until ℓ ≥ lPlus or ℓ ≤ −lMinus (false: r.out its result), or until a straight piece on our side is
+// ready (true: r.pO, pD, pT, pTr the piece; its look at our bodies added to r.out, r.met set if it met one, the run
+// resumed by the next call where it paused).
+fn dnegRun(run: ptr<function, DnegRun>, lPlus: f32, lMinus: f32, travel0: f32) -> bool {
   let rho = P.wh.y;
   let a = P.wh.z;
   let M = P.wh.w;
-  var tv = d0 - dot(d0, n0) * n0;
-  var tl = length(tv);
-  var e2: vec3f;
-  if (tl > 1e-6) {
-    e2 = tv / tl;
-  } else {
-    e2 = normalize(cross(n0, select(vec3f(1.0, 0.0, 0.0), vec3f(0.0, 0.0, 1.0), abs(n0.x) > 0.9)));
-    tl = 0.0;
-  }
-  var b = dnegR(l0).x * tl;
-  var st = Planar(l0, dot(d0, n0), 0.0);
-  var nA = n0; // plane of motion: (nA, e2); re-derived after each kick of the hole's field
-  var out: WhOut;
-  out.tint = vec3f(1.0);
+  var b = (*run).b;
+  var st = (*run).st;
+  var nA = (*run).nA;
+  var e2 = (*run).e2;
+  var out = (*run).out;
   let waterOn = P.water.x > 0.5;
-  var u = u0;
+  var u = (*run).u;
   // our universe's planets (Saturn): home coordinates of the ray's points, their distance
   let ours = ourStart() < bodyCount();
-  var travel = 0.0;
-  // (the straight piece on our side gathered so far: its start, the travel there; none)
-  var segOn = false;
-  var q0 = vec3f(0.0);
-  var segTravel = 0.0;
-  for (var i = 0u; i < 3000u; i++) {
+  var travel = (*run).travel;
+  var segOn = (*run).segOn;
+  var q0 = (*run).q0;
+  var segTravel = (*run).segTravel;
+  var lPrev = (*run).lPrev;
+  var h = (*run).h;
+  var paused = (*run).paused;
+  (*run).paused = false;
+  for (var i = (*run).i; i < 3000u; i++) {
+    if (paused) {
+      // (back from the piece's look: the rest of the step — or the run's end, the piece having met a body)
+      paused = false;
+      if ((*run).met) { out.side = -1.0; break; }
+    } else {
     cost(11u);
     if (st.l >= lPlus && st.pl > 0.0) { out.side = 1.0; break; }
     if (st.l <= -lMinus && st.pl < 0.0) { out.side = -1.0; break; }
     let r = dnegR(st.l).x;
-    var h = min(min(0.05 * r * r / max(b, 1e-3 * rho), 0.25 * r), 0.08 * (max(abs(st.l) - a, 0.0) + M) + 0.006 * rho);
+    h = min(min(0.05 * r * r / max(b, 1e-3 * rho), 0.25 * r), 0.08 * (max(abs(st.l) - a, 0.0) + M) + 0.006 * rho);
     if (ours && st.l < -a) {
       // (short steps by them: the chord stays on the ray)
       let X = homePoint(st.l, st.psi, nA, e2);
@@ -4139,7 +4189,7 @@ fn dnegTrace(l0: f32, n0: vec3f, d0: vec3f, lPlus: f32, lMinus: f32, u0: f32, gO
       if (t3 > 1e-7 * rho && t3 < h) { h = t3; }
       if (t4 > 1e-7 * rho && t4 < h) { h = t4; }
     }
-    let lPrev = st.l;
+    lPrev = st.l;
     let psiPrev = st.psi;
     let k1 = dnegRHS(st.l, st.pl, b);
     let k2 = dnegRHS(st.l + 0.5 * h * k1.l, st.pl + 0.5 * h * k1.pl, b);
@@ -4170,9 +4220,31 @@ fn dnegTrace(l0: f32, n0: vec3f, d0: vec3f, lPlus: f32, lMinus: f32, u0: f32, gO
       let leaving = !onOurs || st.l <= -lMinus || st.l >= -a || i + 1u >= 3000u;
       if (TUNE_MERGE == 0u || leaving || dev > 0.25 * beam() * (travel0 + travel)) {
         segOn = false;
-        if (lL > 0.0 && ourSegment(q0, L / lL, lL, &out, gObs, segTravel, true)) { out.side = -1.0; break; }
+        if (lL > 0.0) {
+          // (the piece to traceLook's look at our bodies; the run paused, the rest of this step for the next call)
+          (*run).pO = q0;
+          (*run).pD = L / lL;
+          (*run).pT = lL;
+          (*run).pTr = segTravel;
+          (*run).b = b;
+          (*run).st = st;
+          (*run).nA = nA;
+          (*run).e2 = e2;
+          (*run).out = out;
+          (*run).u = u;
+          (*run).travel = travel;
+          (*run).segOn = segOn;
+          (*run).q0 = q0;
+          (*run).segTravel = segTravel;
+          (*run).i = i;
+          (*run).lPrev = lPrev;
+          (*run).h = h;
+          (*run).paused = true;
+          return true;
+        }
       }
     }
+    } // (the step's first part: done before a pause)
     if (waterOn && (lPrev * st.l < 0.0 || (st.l == 0.0 && lPrev != 0.0))) {
       // through the liquid surface: reflected (probability F, Schlick) or refracted by the ripples
       let r0 = dnegR(0.0).x;
@@ -4236,7 +4308,8 @@ fn dnegTrace(l0: f32, n0: vec3f, d0: vec3f, lPlus: f32, lMinus: f32, u0: f32, gO
   out.n = cos(st.psi) * nA + sin(st.psi) * e2;
   let t = -sin(st.psi) * nA + cos(st.psi) * e2;
   out.d = normalize(st.pl * out.n + (b / r) * t);
-  return out;
+  (*run).out = out;
+  return false;
 }
 
 // A point of our side (ℓ < 0, at angle ψ in the plane (nA, e2)) in our universe's home coordinates
@@ -15360,7 +15433,7 @@ fn traceLook(look: vec3f, rnd: f32, tNow: f32) -> TraceOut {
   var outward = false; // (the ray never enters the Dneg region: nothing further to meet)
   // (a straight piece through our bodies: 1 the camera's, up to the Dneg region; 2 the one out of our end of the wormhole.
   // Both met at one call site, in the segments' loop: ourSegment is the kernel's largest function, and on D3D12 every
-  // call is a copy — docs/PLAN-LEAN-TRACER-KERNELS.md P9)
+  // call is a copy — docs/PLAN-LEAN-TRACER-KERNELS.md P9; the Dneg run's own pieces too since EW2, below)
   var piece = 0u;
   var pieceO = vec3f(0.0);
   var pieceD = vec3f(0.0);
@@ -15412,23 +15485,42 @@ fn traceLook(look: vec3f, rnd: f32, tNow: f32) -> TraceOut {
     skyId = SKY_HOME;
     skyOrg = vec4f(0.0);
   }
-  for (var segN = 0u; segN < 7u; segN++) {
+  // (3: a piece on our side inside the Dneg region, its run — dneg — paused for it, resumed after without a new segment)
+  var dneg = false;
+  var dr: DnegRun;
+  for (var segN = 0u; segN < 7u; segN += select(1u, 0u, dneg)) {
   if (piece != 0u) {
     var wo: WhOut;
     wo.tint = vec3f(1.0);
-    let stop = ourSegment(pieceO, pieceD, pieceT, &wo, 1.0 / eloc, pieceTr, false);
-    colW += thr * wo.glow;
-    thr *= wo.tint;
-    if (piece == 2u) {
-      if (stop) { thr = vec3f(0.0); }
-      break;
+    if (piece == 3u) { wo = dr.out; }
+    let stop = ourSegment(pieceO, pieceD, pieceT, &wo, 1.0 / eloc, pieceTr, piece == 3u);
+    if (piece == 3u) {
+      dr.out = wo;
+      dr.met = stop;
+    } else {
+      colW += thr * wo.glow;
+      thr *= wo.tint;
+      if (piece == 2u) {
+        if (stop) { thr = vec3f(0.0); }
+        break;
+      }
+      if (stop) { return traceOut(colW); }
     }
-    if (stop) { return traceOut(colW); }
     piece = 0u;
   }
   if (straight || segN == 6u) { break; }
   if (seg == 1u) {
-    let w = dnegTrace(wl, wn, wd, P.wh2.w, P.whN.w, fract(RNDV.w + 0.2718 * f32(segN)), 1.0 / eloc, travel);
+    if (!dneg) { dr = dnegStart(wl, wn, wd, fract(RNDV.w + 0.2718 * f32(segN))); }
+    dneg = dnegRun(&dr, P.wh2.w, P.whN.w, travel);
+    if (dneg) {
+      piece = 3u;
+      pieceO = dr.pO;
+      pieceD = dr.pD;
+      pieceT = dr.pT;
+      pieceTr = dr.pTr;
+      continue;
+    }
+    let w = dr.out;
     // light from beyond the liquid surface is tinted by it; what was gathered before is not
     colW += thr * (col + w.glow);
     col = vec3f(0.0);
