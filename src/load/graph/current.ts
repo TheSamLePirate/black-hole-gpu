@@ -399,6 +399,9 @@ export const CURRENT_LOAD_GRAPH: LoadGraph = {
       label: "traversée du trou de ver (le côté est le signe de ell)",
       at: { file: "src/wormhole.ts", anchor: "export function tunnelState" },
       works: ["K9", "K11", "K8"],
+      // (B3, 16 Dec 2026 — probe probes/wormhole-key on the M1 Max: the key the same at our mouth, in the throat and on Gargantua's side,
+      // 134218464 — wormhole, thick disk, bodies, hole metrics, near: none —: the crossing itself compiles nothing, nothing to ask
+      // ahead; its cold class stays A until a cold crossing is watched — its data, not its kernels)
       ahead: [],
       cold: "A",
       warm: "V",

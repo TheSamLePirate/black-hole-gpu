@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 16 déc. 19:33 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 16 déc. 19:45 UTC)
 
 **Décision de Sam (15 déc.) : plus de mode tracé à la surface de la Terre.** Le sol et le décor proches se rendent en raster
 seulement ; le chemin tracé n'y est plus validé ni mesuré. Son retrait (réglage `earthPipeline`, noyaux, compilations) reste à
@@ -178,6 +178,15 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-16 19:45 UTC — B3 : la traversée du trou de ver mesurée — elle ne change pas la clé
+
+- **Destination** : §19 (l'attente), PLAN-REGLAGES-MACHINES B3, transition T13 du graphe des chargements.
+- **Fait** : sonde `tests/e2e/probes/wormhole-key.e2e.test.ts` (la chute de `wormhole-map`, la clé lue à chaque étape).
+- **Mesuré** (M1 Max, sans fenêtre) : la clé 134218464 (trou de ver, disque épais, corps, métrique, aucun corps proche) à notre embouchure,
+  dans la gorge et du côté de Gargantua — la traversée ne compile rien ; T13 annoté. Le plan de vol : couvert par AH2/AH5 (raisonné,
+  non mesuré).
+- **Suite** : le budget commun avec les tuiles et J7-7 ; B5 (bits en branches, découpe des noyaux) ; EW1/EW3 au PC 4050.
 
 ### 2026-12-16 19:33 UTC — B3 : les menus compilent d'avance les noyaux de leurs choix (décision D36 de Sam)
 
