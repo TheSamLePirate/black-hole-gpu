@@ -1,0 +1,48 @@
+{
+ "machine": "MacBook-Pro-de-olivier",
+ "commit": "93eecaaca",
+ "at": "2026-12-16T16:58:45.953Z",
+ "floor": 30,
+ "seconds": 20,
+ "thermal": [
+  "Nominal (pm) · GPU 463/1296 MHz (36 %) active 17.9 % · GPU 73.1 °C CPU 80 °C · GPU 0.2 W · sys 23.5 W · state nominal",
+  "Moderate (pm) · GPU 1291/1296 MHz (100 %) active 94.9 % · GPU 94.1 °C CPU 98.7 °C · GPU 11.1 W · sys 55.9 W · state fair"
+ ],
+ "envs": [
+  {
+   "id": "night",
+   "code": "E-NUIT",
+   "missing": [],
+   "env": "E-NUIT",
+   "signals": {
+    "ours": true,
+    "near": "earth",
+    "altKm": 0.6535032955456649,
+    "onFoot": false,
+    "rain": 0,
+    "sunDeg": -49.02669790933695,
+    "sea": false,
+    "buildings": 1315296,
+    "gearDown": false
+   },
+   "profile": {
+    "realtimeBudget": 17,
+    "earthRasterScale": 0.6,
+    "pixelRatio": 0.8,
+    "earthRasterShading": "every"
+   },
+   "play": {
+    "fps": 60.2,
+    "ivP50": 16.6,
+    "ivP95": 19.3,
+    "gpuP50": 16.6,
+    "gpuP95": 19.7,
+    "images": 1195,
+    "block": 16,
+    "budget": 15,
+    "px": "1280x800"
+   },
+   "holds": true
+  }
+ ]
+}

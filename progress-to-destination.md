@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 16 déc. 17:46 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 16 déc. 17:53 UTC)
 
 **Décision de Sam (15 déc.) : plus de mode tracé à la surface de la Terre.** Le sol et le décor proches se rendent en raster
 seulement ; le chemin tracé n'y est plus validé ni mesuré. Son retrait (réglage `earthPipeline`, noyaux, compilations) reste à
@@ -178,6 +178,13 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-16 17:53 UTC — B4 : la durée annoncée du premier lancement, plus juste dès la première clé
+
+- **Fait** : `renderer.calibration()` — dès qu'une clé de la calibration est prête, sa moyenne × les clés restantes quand elle dit plus que
+  l'allure de la session (apprise sur le petit noyau du titre) ; la sonde `first-launch` note l'annonce à chaque pas.
+- **Mesuré** (kerr-mini, run `20261216-184851-first-launch-eta`) : 8/8 en 197 s ; restant réel / annoncé 173/120 s à 24 s, 101/63 à 96 s,
+  33/30 à 164 s — un tiers trop court au lieu d'un facteur 5 ; l'annonce de départ toujours fausse (39 s).
 
 ### 2026-12-16 17:46 UTC — D32 sur kerr-mini : l'étage 0 et son filaire, 4,4–4,8 ms au sol
 

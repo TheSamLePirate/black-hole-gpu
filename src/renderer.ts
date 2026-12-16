@@ -7945,6 +7945,19 @@ export class Renderer {
     if (counts.left && this.calibrationTodo.length) {
       const etas = this.calibrationTodo.map((k) => this.keyCompileEta(k));
       if (etas.every((x) => x !== null)) counts.estimateS = Math.round(etas.reduce((a, b) => a + (b ?? 0), 0));
+      // (the pace learnt on the title's small kernel says too little of the big ones — a compile grows faster than its source: 68 s
+      // announced for 429 — so once a calibration key is in, its own keys' mean time × those left, when that says more)
+      const mine = new Set(
+        this.anticipation
+          .report()
+          .entries.filter((e) => e.source === "calibration")
+          .map((e) => e.key),
+      );
+      const own = this.compileLog.filter((c) => c.ok && c.pipeline === "main" && mine.has(c.key)).map((c) => c.seconds);
+      if (own.length) {
+        const byOwn = Math.round((counts.left * own.reduce((a, b) => a + b, 0)) / own.length);
+        counts.estimateS = Math.max(counts.estimateS ?? 0, byOwn);
+      }
     }
     return counts;
   }

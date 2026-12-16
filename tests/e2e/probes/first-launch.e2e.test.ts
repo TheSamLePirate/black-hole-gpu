@@ -62,15 +62,15 @@ describe.skipIf(!E2E)("a first launch's calibration, cold (B4)", () => {
       expect(first.plan?.keys.length ?? 0).toBeGreaterThan(0);
       const notice = await app.js<{ shown: boolean; phase: string }>("__bh.loads.calibrationNotice()");
       expect(notice.shown).toBe(true);
-      const steps: { s: number; ready: number; left: number }[] = [];
+      const steps: { s: number; ready: number; left: number; estimateS: number | null }[] = [];
       let s: CalState = first;
       let lastReady = -1;
       while ((Date.now() - t0) / 1000 < CAP_S) {
         s = await app.js<CalState>("__bh.loads.calibration()");
         if (s.ready !== lastReady) {
           const at = Math.round((Date.now() - t0) / 100) / 10;
-          steps.push({ s: at, ready: s.ready, left: s.left });
-          console.log(`  ${at} s: ${s.ready}/${s.total} in, ${s.left} left`);
+          steps.push({ s: at, ready: s.ready, left: s.left, estimateS: s.estimateS ?? null });
+          console.log(`  ${at} s: ${s.ready}/${s.total} in, ${s.left} left, announced ${s.estimateS ?? "?"} s more`);
           lastReady = s.ready;
         }
         if (s.left === 0) break;
