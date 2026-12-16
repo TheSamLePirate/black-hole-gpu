@@ -485,6 +485,87 @@ fn thermalRunway(g: vec3f, px: f32) -> vec2f {
   let d = length(v.p);
   return GroundOut(vec4f(d, 0.0, d, rasterCode(ring.w, v.n)), 0u);
 }
+// D27 (PLAN-REGLAGES-MACHINES, Q20) — the mesh in lines, stage 0's style 1: the patch's and the rings' own triangles drawn again as
+// their edges (a line list pulled from their index and vertex buffers — WebGPU has no polygon mode), each vertex placed as
+// terrainVs places it (its heights, the geoid, the air's lift), against the visibility's kept depth (read-only, the lines pulled 0.2 %
+// toward the eye: the faces drawn by the visibility hide the lines behind them). r 1 where a line is, g the mesh (0 the patch, k the
+// k-th ring) over 16 — shaders/stage0.wgsl reads it.
+@group(2) @binding(0) var<storage, read> wireIndex: array<u32>;
+@group(2) @binding(1) var<storage, read> wireVertex: array<f32>;
+struct WireV { @builtin(position) clip: vec4f, @location(0) @interpolate(flat) mesh: f32, @location(1) @interpolate(flat) px: f32 };
+fn wireCorner(t: u32, c: u32) -> vec3f {
+  let i = wireIndex[t * 3u + c];
+  return vec3f(wireVertex[3u * i], wireVertex[3u * i + 1u], wireVertex[3u * i + 2u]);
+}
+// (a grid offset from the vertex drawn (camera axes [m]), on the ground's tangent plane there — the slope left out — and its place on the
+// image [px]; z < 0: behind the eye)
+fn wireOffset(p: vec3f, up: vec3f, dij: vec2f) -> vec3f {
+  let east = normalize(vec3f(-up.y, up.x, 0.0) + vec3f(1e-9, 0.0, 0.0));
+  let north = cross(up, east);
+  let off = dij * u.figure.x / u.figure.w;
+  let w = off.x * length(up.xy) * east + off.y * north;
+  let q = p + vec3f(dot(w, u.right.xyz), dot(w, u.up.xyz), dot(w, u.forward.xyz));
+  if (q.z < 1.0) { return vec3f(0.0, 0.0, -1.0); }
+  return vec3f(q.xy / (q.z * vec2f(u.right.w, u.up.w)) * 0.5 * u.image.xy, 1.0);
+}
+@vertex fn wireVs(@builtin(vertex_index) k: u32, @builtin(instance_index) mesh: u32) -> WireV {
+  // (six vertices a triangle: its edges 0–1, 1–2, 2–0; this vertex one end, b the other, c the third corner)
+  let e = (k % 6u) / 2u;
+  let ca = (e + (k & 1u)) % 3u;
+  let cb = (e + 1u - (k & 1u)) % 3u;
+  let a = wireCorner(k / 6u, ca);
+  let b = wireCorner(k / 6u, cb);
+  let c = wireCorner(k / 6u, 3u - ca - cb);
+  let v = terrainVertex(a);
+  // (the mesh's density on the image: a node's steps along its grid's two axes [px] — put on the ground's tangent plane there, the
+  // slope left out: one projection, not three. Where two neighbouring rows (columns) of the grid stand under 8 px apart, only one row
+  // in n is drawn — n a power of two, the edges along it whole: the mesh's own lines, thinned —; a diagonal, or a runway's cut,
+  // only where its triangle stands 6 px high: from 600 m the far ground, foreshortened, is a felt of lines otherwise)
+  let up = TP_UP;
+  let pa = wireOffset(v.p, up, vec2f(0.0));
+  let pi = wireOffset(v.p, up, vec2f(1.0, 0.0));
+  let pj = wireOffset(v.p, up, vec2f(0.0, 1.0));
+  var px = 1e4;
+  if (min(pa.z, min(pi.z, pj.z)) > 0.0) {
+    let si = pi.xy - pa.xy;
+    let sj = pj.xy - pa.xy;
+    let cr = abs(si.x * sj.y - si.y * sj.x);
+    let d = b.xy - a.xy;
+    if (abs(d.y) < 1e-3 || abs(d.x) < 1e-3) {
+      // (along i: the rows' gap, its row a.y; along j: the columns', its column a.x)
+      let along = abs(d.y) < 1e-3;
+      let gap = cr / max(length(select(sj, si, along)), 1e-6);
+      let n = exp2(clamp(ceil(log2(8.0 / max(gap, 1e-4))), 0.0, 10.0));
+      let r = select(a.x, a.y, along) / n;
+      px = select(0.0, 1e4, abs(r - round(r)) < 1e-3);
+    } else {
+      let pb = wireOffset(v.p, up, b.xy - a.xy);
+      let pc = wireOffset(v.p, up, c.xy - a.xy);
+      if (min(pb.z, pc.z) > 0.0) {
+        let ab = pb.xy - pa.xy;
+        let ac = pc.xy - pa.xy;
+        let longest = max(max(length(ab), length(ac)), length(pc.xy - pb.xy));
+        px = abs(ab.x * ac.y - ab.y * ac.x) / max(longest, 1e-6);
+      }
+    }
+  }
+  // (pulled toward the eye by a pixel's depth across the face — more at grazing incidence, where one pixel of the ground spans much
+  // depth: the line on its own face kept, the faces nearer — a ridge — still hiding it)
+  let nE = select(v.n, up, dot(v.n, v.n) < 0.25);
+  let nC = vec3f(dot(nE, u.right.xyz), dot(nE, u.up.xyz), dot(nE, u.forward.xyz));
+  let inc = max(abs(dot(normalize(nC), normalize(v.p))), 0.03);
+  let pull = 1.002 + 4.0 * u.up.w / (u.image.y * inc);
+  var o: WireV;
+  o.clip = vec4f(v.clip.xy, v.clip.z * pull, v.clip.w);
+  o.mesh = f32(mesh);
+  o.px = px;
+  return o;
+}
+@fragment fn wireFs(v: WireV) -> @location(0) vec4f {
+  let a = smoothstep(2.0, 6.0, v.px);
+  if (a <= 0.0) { discard; }
+  return vec4f(a, v.mesh / 16.0, 0.0, 1.0);
+}
 
 @vertex fn screenVs(@builtin(vertex_index) k: u32) -> @builtin(position) vec4f {
   let p = array<vec2f, 3>(vec2f(-1,-1), vec2f(3,-1), vec2f(-1,3));
@@ -809,8 +890,14 @@ export class TerrainRaster {
         cutKey: "",
         vertexLevel: -1,
         indexCount: 0,
-        vertex: d.createBuffer({ size: RASTER_MESH_VERTEX_BYTES, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST }),
-        index: d.createBuffer({ size: RASTER_MESH_INDEX_BYTES, usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST }),
+        vertex: d.createBuffer({
+          size: RASTER_MESH_VERTEX_BYTES,
+          usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST | GPUBufferUsage.STORAGE,
+        }),
+        index: d.createBuffer({
+          size: RASTER_MESH_INDEX_BYTES,
+          usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST | GPUBufferUsage.STORAGE,
+        }),
         uniform: d.createBuffer({ size: TERRAIN_RASTER_UNIFORM_BYTES, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }),
         hole: d.createBuffer({ size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }),
         bind: null,
@@ -1132,8 +1219,14 @@ export class TerrainRaster {
         size: TERRAIN_RASTER_UNIFORM_BYTES,
         usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
       });
-      this.index = this.device.createBuffer({ size: RASTER_MESH_INDEX_BYTES, usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST });
-      this.vertex = this.device.createBuffer({ size: RASTER_MESH_VERTEX_BYTES, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
+      this.index = this.device.createBuffer({
+        size: RASTER_MESH_INDEX_BYTES,
+        usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST | GPUBufferUsage.STORAGE,
+      });
+      this.vertex = this.device.createBuffer({
+        size: RASTER_MESH_VERTEX_BYTES,
+        usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST | GPUBufferUsage.STORAGE,
+      });
     }
     const key = `${level}:${window.i}:${window.j}:${runwayMeshKey(runways)}`;
     if (key !== this.meshKey) {
@@ -1410,6 +1503,145 @@ export class TerrainRaster {
     return true;
   }
 
+  /** D27 — the mesh in lines' pipeline (wireVs/wireFs): asked once, compiled in the background (from the pilot's module) */
+  prepareWire(): void {
+    if (this.wirePipe || this.wirePending || this.disposed || this.error) return;
+    this.wirePending = true;
+    const t0 = performance.now();
+    void this.device
+      .createRenderPipelineAsync({
+        label: "stage 0 wire",
+        layout: "auto",
+        vertex: { module: this.module, entryPoint: "wireVs" },
+        fragment: {
+          module: this.module,
+          entryPoint: "wireFs",
+          // (the brightest line kept where two cross — a long edge not dimmed by a short one drawn after it)
+          targets: [
+            {
+              format: "rgba8unorm",
+              blend: {
+                color: { operation: "max", srcFactor: "one", dstFactor: "one" },
+                alpha: { operation: "max", srcFactor: "one", dstFactor: "one" },
+              },
+            },
+          ],
+        },
+        primitive: { topology: "line-list" },
+        depthStencil: { format: "depth32float", depthWriteEnabled: false, depthCompare: "greater-equal" },
+      })
+      .then(
+        (p) => {
+          this.wireCompileMs = performance.now() - t0;
+          if (!this.disposed) this.wirePipe = p;
+        },
+        (e) => {
+          this.wirePending = false;
+          console.warn("stage 0 wire: compile failed", e);
+        },
+      );
+  }
+  private wirePipe: GPURenderPipeline | null = null;
+  private wirePending = false;
+  private wireTex: GPUTexture | null = null;
+  private wireHeight: { sources: TerrainCacheSources; bind: GPUBindGroup } | null = null;
+  private wireBinds = new Map<GPUBuffer, { table: GPUBuffer; g0: GPUBindGroup; g2: GPUBindGroup }>();
+  /** the wire pipeline's compile [ms] (0: not compiled); the lines' passes encoded */
+  wireCompileMs = 0;
+  wireFrames = 0;
+  get wireReady(): boolean {
+    return !!this.wirePipe;
+  }
+
+  /**
+   * D27 (PLAN-REGLAGES-MACHINES, Q20) — stage 0's style 1, the mesh in lines: the Earth's patch and rings drawn this frame (their own
+   * meshes, uniforms and heights — encodeVisibility's) again as their triangles' edges, into an rgba8 target the size of the
+   * visibility's, against its kept depth. Returns what stage 0 reads (the lines, the distances, the identities), or null: no Earth
+   * visibility this frame (another world's, none), the pipeline compiling (asked then).
+   */
+  encodeWire(
+    enc: GPUCommandEncoder,
+    profile: (label: string, descriptor: GPURenderPassDescriptor) => GPURenderPassDescriptor,
+  ): { wire: GPUTexture; distance: GPUTexture; identity: GPUTexture } | null {
+    const a = this.attachments;
+    const sources = this.heightSources;
+    if (this.disposed || this.error || !this.active || this.reason !== "pilot" || !a || !sources) return null;
+    if (!this.uniform || !this.vertex || !this.index || !this.table) return null;
+    if (!this.wirePipe) {
+      this.prepareWire();
+      return null;
+    }
+    const d = this.device;
+    const P = this.wirePipe;
+    if (!this.wireTex || this.wireTex.width !== a.width || this.wireTex.height !== a.height) {
+      this.wireTex?.destroy();
+      this.wireTex = d.createTexture({
+        label: "stage 0 wire",
+        size: [a.width, a.height],
+        format: "rgba8unorm",
+        usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+      });
+    }
+    const old = this.wireHeight;
+    if (!old || !(Object.keys(sources) as (keyof TerrainCacheSources)[]).every((k) => old.sources[k] === sources[k]))
+      this.wireHeight = {
+        sources,
+        bind: d.createBindGroup({
+          layout: P.getBindGroupLayout(1),
+          entries: [
+            { binding: 0, resource: { buffer: sources.params } },
+            { binding: 4, resource: sources.sampler },
+            { binding: 21, resource: sources.elevation.createView() },
+            { binding: 28, resource: sources.tiles.createView({ dimension: "2d-array" }) },
+          ],
+        }),
+      };
+    const table = this.table;
+    const meshes = [
+      { u: this.uniform, vertex: this.vertex, index: this.index, count: this.indexCount },
+      ...this.ringsLast.map((x) => ({ u: x.r.uniform, vertex: x.r.vertex, index: x.r.index, count: x.r.indexCount })),
+    ];
+    const pass = enc.beginRenderPass(
+      profile("stage 0 wire", {
+        colorAttachments: [{ view: this.wireTex.createView(), loadOp: "clear", storeOp: "store", clearValue: [0, 0, 0, 0] }],
+        depthStencilAttachment: { view: a.depth.createView(), depthReadOnly: true },
+      }),
+    );
+    pass.setPipeline(P);
+    pass.setBindGroup(1, this.wireHeight!.bind);
+    meshes.forEach((m, k) => {
+      let B = this.wireBinds.get(m.u);
+      if (!B || B.table !== table)
+        this.wireBinds.set(
+          m.u,
+          (B = {
+            table,
+            g0: d.createBindGroup({
+              layout: P.getBindGroupLayout(0),
+              entries: [
+                { binding: 0, resource: { buffer: m.u } },
+                { binding: 1, resource: { buffer: table } },
+              ],
+            }),
+            g2: d.createBindGroup({
+              layout: P.getBindGroupLayout(2),
+              entries: [
+                { binding: 0, resource: { buffer: m.index } },
+                { binding: 1, resource: { buffer: m.vertex } },
+              ],
+            }),
+          }),
+        );
+      pass.setBindGroup(0, B.g0);
+      pass.setBindGroup(2, B.g2);
+      // (two line vertices an edge, three edges a triangle: twice the triangles' indices; the instance the mesh's rank)
+      pass.draw(m.count * 2, 1, 0, k);
+    });
+    pass.end();
+    this.wireFrames++;
+    return { wire: this.wireTex, distance: a.distance, identity: a.identity };
+  }
+
   /**
    * The patch seen from the Sun, after this frame's visibility (its mesh and heights): `sun` its orthographic view —
    * right, up over their half-widths, the Sun's direction over the depth's half-range (vec4s; the Earth's axes, camera-
@@ -1639,6 +1871,8 @@ export class TerrainRaster {
     for (const b of this.sunUniforms) b.destroy();
     this.index?.destroy();
     this.vertex?.destroy();
+    this.wireTex?.destroy();
+    this.wireBinds.clear();
     for (const r of this.rings) for (const b of [r.vertex, r.index, r.uniform, r.hole]) b.destroy();
     this.rings = [];
     for (const a of [...this.retired, ...(this.attachments ? [this.attachments] : [])]) {

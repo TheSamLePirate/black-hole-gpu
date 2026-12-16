@@ -41,7 +41,7 @@ import {
   tracerEntryPoint,
 } from "./system/tracer-kernels";
 import { composeKernelKey, KeyCensus, type KeyInputs, NO_KEY_INPUTS } from "./system/kernel-key";
-import { STAGE0_FADE_MS, Stage0, stage0Look } from "./system/stage0";
+import { STAGE0_FADE_MS, Stage0, type Stage0Style, stage0Look } from "./system/stage0";
 import { AnticipationQueue } from "./load/anticipation";
 import { calibrationEstimateS, fingerprint } from "./load/calibration";
 import { WgslSpecialiser } from "./system/wgsl-specialise";
@@ -7025,6 +7025,12 @@ export class Renderer {
     if (!this.stage0Prev) this.stage0EV = this.ev(s);
     const near = this.lastNear;
     const nb = near ? this.lastBodies[near.index] : undefined;
+    // (D27, style 1: the Earth's raster drawn this frame — its patch and rings — drawn again as their edges, before the stage reads them)
+    const wire =
+      this.stage0Style === 1
+        ? (this.terrainRaster?.encodeWire(enc, (label, descriptor) => this.prof.pass(label, descriptor)) ?? null)
+        : null;
+    this.stage0WireNow = !!wire;
     const drawn = st.encode(
       enc,
       t,
@@ -7043,8 +7049,12 @@ export class Renderer {
         time: this.lastTime,
         shutters: s.ship ? this.shutters : 0,
         fade,
+        style: this.stage0Style,
+        wall: performance.now() / 1000,
+        mPerM: 1476.625 * s.massSolar,
       },
       this.prof.pass("stage 0"),
+      wire,
     );
     // (a fade over the scene's own image: the scene drew this frame, not stage 0)
     if (fade >= 1) this.stage0Now = drawn;
@@ -7793,6 +7803,22 @@ export class Renderer {
   stage0On = true;
   /** this frame drawn by stage 0 */
   stage0Now = false;
+  /** D27 (PLAN-REGLAGES-MACHINES, Q20 — Sam's mock-ups, not yet chosen): stage 0's look — 0 the graticule (the default), 1 the mesh in
+   *  lines (the Earth's raster's own triangles as edges, near the ground; elsewhere as 0), 2 the scanner's sweep, 3 the hologram
+   *  (__bh.loads.setStage0Style: a lever, no player setting) */
+  stage0Style: Stage0Style = 0;
+  /** D27: the last stage 0 drew the mesh's lines (style 1, the Earth's raster drawn, the wire pipeline compiled) */
+  stage0WireNow = false;
+  /** D27: the look chosen; style 1 asks the wire pipeline at once (compiled in the background — else at its first wait) */
+  setStage0Style(style: Stage0Style) {
+    this.stage0Style = style;
+    if (style === 1) this.terrainRaster?.prepareWire();
+  }
+  /** D27: the wire pipeline compiled, its compile [ms], the lines' passes encoded */
+  stage0Wire(): { ready: boolean; compileMs: number; frames: number } {
+    const r = this.terrainRaster;
+    return { ready: !!r?.wireReady, compileMs: Math.round(r?.wireCompileMs ?? 0), frames: r?.wireFrames ?? 0 };
+  }
   private stage0Prev = false;
   private stage0EV = 0;
   /** PLAN-REGLAGES-MACHINES C3 (D8): the spacecraft's shutters over its windows — wanted (load/wait-view.ts, main.ts: 0 open … 1

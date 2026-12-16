@@ -31,12 +31,24 @@ export interface Stage0View {
   shutters?: number;
   /** C4: 1 the stage's image alone (the default); below, mixed over the scene's own image by that much — its fade-out */
   fade?: number;
+  /** D27 (Q20): the look — 0 the graticule (the default), 1 the mesh in lines, 2 the scanner's sweep, 3 the hologram */
+  style?: Stage0Style;
+  /** D27: the mesh's lines bound this frame (style 1 and the Earth's raster drawn: TerrainRaster.encodeWire) */
+  wire?: boolean;
+  /** D27: the wall clock [s] — the sweep's and the flicker's: the scene's time is held during the wait (C5) */
+  wall?: number;
+  /** D27: metres per depth unit (the tracer's M — the raster's distances written into moments.y) */
+  mPerM?: number;
 }
+
+/** D27 (PLAN-REGLAGES-MACHINES, Q20): stage 0's looks — Sam's mock-ups of the wireframe, one to be chosen */
+export const STAGE0_STYLES = ["grid", "mesh", "scan", "holo"] as const;
+export type Stage0Style = 0 | 1 | 2 | 3;
 
 /** C4: how long stage 0 takes to fade out over the scene's image come back [ms] */
 export const STAGE0_FADE_MS = 600;
 
-export const STAGE0_FLOATS = 12 * 4;
+export const STAGE0_FLOATS = 13 * 4;
 
 /** the shadow's angular radius seen from r [M] (Schwarzschild's: b = 3√3 M; sin α = b √(1 − 2M/r) / r), as a sine */
 export function shadowSine(r: number): number {
@@ -64,6 +76,8 @@ export function stage0Inputs(v: Stage0View, out: Float32Array<ArrayBuffer> = new
   set(9, -1, 0, 0, b.ab);
   set(10, ...b.tint, n?.radius ?? 1);
   set(11, Math.min(1, Math.max(0, v.shutters ?? 0)), Math.min(1, Math.max(0, v.fade ?? 1)), 0, 0);
+  const style = v.style ?? 0;
+  set(12, (v.wall ?? 0) % 4096, style, style === 1 && v.wire ? 1 : 0, v.mPerM ?? 1476.625);
   return out;
 }
 
@@ -100,12 +114,62 @@ export class Stage0 {
   private uniform: GPUBuffer;
   private floats = new Float32Array(STAGE0_FLOATS);
   private binds = new WeakMap<GPUBuffer, GPUBindGroup>();
+  /** D27: group 1 — the mesh's lines, the raster's distances and identities (style 1) — its layout, a bind group by lines' target,
+   *  and one of 1 × 1 stand-ins (no lines bound) */
+  private layout0: GPUBindGroupLayout;
+  private layout1: GPUBindGroupLayout;
+  private wireBinds = new WeakMap<GPUTexture, { distance: GPUTexture; identity: GPUTexture; bind: GPUBindGroup }>();
+  private noWire: GPUBindGroup | null = null;
   constructor(private device: GPUDevice) {
     this.uniform = device.createBuffer({
       label: "stage 0 uniform",
       size: STAGE0_FLOATS * 4,
       usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     });
+    const C = GPUShaderStage.COMPUTE;
+    this.layout0 = device.createBindGroupLayout({
+      label: "stage 0",
+      entries: [
+        { binding: 0, visibility: C, buffer: { type: "uniform" } },
+        { binding: 1, visibility: C, buffer: { type: "storage" } },
+        { binding: 2, visibility: C, buffer: { type: "storage" } },
+        { binding: 3, visibility: C, buffer: { type: "storage" } },
+      ],
+    });
+    this.layout1 = device.createBindGroupLayout({
+      label: "stage 0 wire",
+      entries: [
+        { binding: 0, visibility: C, texture: { sampleType: "float" } },
+        { binding: 1, visibility: C, texture: { sampleType: "unfilterable-float" } },
+        { binding: 2, visibility: C, texture: { sampleType: "uint" } },
+      ],
+    });
+  }
+
+  private wireBind(w: { wire: GPUTexture; distance: GPUTexture; identity: GPUTexture } | null): GPUBindGroup {
+    const make = (wire: GPUTexture, distance: GPUTexture, identity: GPUTexture) =>
+      this.device.createBindGroup({
+        label: "stage 0 wire",
+        layout: this.layout1,
+        entries: [
+          { binding: 0, resource: wire.createView() },
+          { binding: 1, resource: distance.createView() },
+          { binding: 2, resource: identity.createView() },
+        ],
+      });
+    if (!w) {
+      if (!this.noWire) {
+        const tex = (format: GPUTextureFormat) =>
+          this.device.createTexture({ label: "stage 0 no wire", size: [1, 1], format, usage: GPUTextureUsage.TEXTURE_BINDING });
+        this.noWire = make(tex("rgba8unorm"), tex("rgba32float"), tex("r32uint"));
+      }
+      return this.noWire;
+    }
+    const b = this.wireBinds.get(w.wire);
+    if (b && b.distance === w.distance && b.identity === w.identity) return b.bind;
+    const bind = make(w.wire, w.distance, w.identity);
+    this.wireBinds.set(w.wire, { distance: w.distance, identity: w.identity, bind });
+    return bind;
   }
 
   /** compiled once, at the device's start: tiny, it is in before any scene asks for it */
@@ -115,7 +179,7 @@ export class Stage0 {
       const module = this.device.createShaderModule({ label: "stage 0", code: stage0WGSL });
       this.pipeline = await this.device.createComputePipelineAsync({
         label: "stage 0",
-        layout: "auto",
+        layout: this.device.createPipelineLayout({ bindGroupLayouts: [this.layout0, this.layout1] }),
         compute: { module, entryPoint: "stage0" },
       });
     } catch (e) {
@@ -134,15 +198,17 @@ export class Stage0 {
     target: { accum: GPUBuffer; moments: GPUBuffer; stamps: GPUBuffer; width: number; height: number },
     view: Stage0View,
     pass: GPUComputePassDescriptor,
+    /** D27, style 1: the mesh's lines drawn this frame (TerrainRaster.encodeWire), else null */
+    wire: { wire: GPUTexture; distance: GPUTexture; identity: GPUTexture } | null = null,
   ): boolean {
     const p = this.pipeline;
     if (!p) return false;
-    this.device.queue.writeBuffer(this.uniform, 0, stage0Inputs(view, this.floats));
+    this.device.queue.writeBuffer(this.uniform, 0, stage0Inputs({ ...view, wire: !!wire }, this.floats));
     let bind = this.binds.get(target.accum);
     if (!bind) {
       bind = this.device.createBindGroup({
         label: "stage 0",
-        layout: p.getBindGroupLayout(0),
+        layout: this.layout0,
         entries: [
           { binding: 0, resource: { buffer: this.uniform } },
           { binding: 1, resource: { buffer: target.accum } },
@@ -155,6 +221,7 @@ export class Stage0 {
     const cp = enc.beginComputePass(pass);
     cp.setPipeline(p);
     cp.setBindGroup(0, bind);
+    cp.setBindGroup(1, this.wireBind(wire));
     cp.dispatchWorkgroups(Math.ceil(target.width / 8), Math.ceil(target.height / 8));
     cp.end();
     return true;

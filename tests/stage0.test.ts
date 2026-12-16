@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { STAGE0_FLOATS, type Stage0View, shadowSine, stage0Inputs, stage0Look } from "../src/system/stage0";
+import { STAGE0_FLOATS, STAGE0_STYLES, type Stage0View, shadowSine, stage0Inputs, stage0Look } from "../src/system/stage0";
 
 // PLAN-REGLAGES-MACHINES B2 — stage 0's inputs (system/stage0.ts): the uniform shaders/stage0.wgsl reads, built from the camera, the
 // near body and the hole. The GPU side is proved by the e2e `stage0` (the image drawn, class V).
@@ -72,4 +72,14 @@ test("the figures squashed as the tracer squashes them (trace.wgsl EARTH_AB, JUP
   expect(stage0Look("jupiter", true).ab).toBe(read("JUPITER_AB"));
   expect(stage0Look("saturn", true).ab).toBe(read("SATURN_AB"));
   expect(stage0Inputs({ ...base, body: stage0Look("earth", true) })[39]).toBeCloseTo(read("EARTH_AB"), 6);
+});
+
+test("D27 — the look in anim (y), the mesh's lines bound only for style 1 (z), the wall clock wrapped (x), metres per depth unit (w)", () => {
+  const f = stage0Inputs({ ...base, style: 1, wire: true, wall: 5000, mPerM: 1476.625 });
+  expect([...f.subarray(48, 52)].map((x) => Math.round(x * 1000) / 1000)).toEqual([5000 % 4096, 1, 1, 1476.625]);
+  // (the lines bound but another look: not read)
+  expect(stage0Inputs({ ...base, style: 3, wire: true })[50]).toBe(0);
+  // (the default: the graticule, no lines)
+  expect([...stage0Inputs(base).subarray(49, 51)]).toEqual([0, 0]);
+  expect(STAGE0_STYLES).toEqual(["grid", "mesh", "scan", "holo"]);
 });
