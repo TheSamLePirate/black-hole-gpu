@@ -32,7 +32,7 @@ pour la vérification formelle des chargements ([PLAN-VERIFICATION-CHARGEMENTS](
 | **À l'aveugle** | A | L'image est figée ou absente alors que la simulation avance : les commandes répondent, le joueur ne voit pas | image figée ≥ 1 s |
 | **Injouable** | B | Les entrées de jeu sont bloquées (voile, intro, reprise du GPU) | toute durée |
 
-Chaque arête se classe **deux fois, à froid et à chaud**, sur le M1 Max et kerr-mini (kerr-pc et l'iPad plus tard). « À froid » :
+Chaque arête se classe **deux fois, à froid et à chaud**, sur le M1 Max et kerr-mini (l'iPad plus tard ; kerr-pc retiré du parc le 16 déc. 2026). « À froid » :
 cache des pipelines du pilote vidé (`KC_COLD=1`, `tests/e2e/probes/kernel-compile.e2e.test.ts`) et cache de tuiles vide. Un même
 voyage peut être I à chaud et A à froid.
 
