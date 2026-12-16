@@ -1,6 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
-import { hostname } from "node:os";
 import { App, E2E, stopServer } from "../lib/app";
 import { ENVS, placeEnv } from "../lib/environments";
 
@@ -16,7 +15,9 @@ import { ENVS, placeEnv } from "../lib/environments";
 
 const SECONDS = Number(process.env.SECONDS_EACH ?? 20);
 const DATA_MAX_S = Number(process.env.DATA_MAX_S ?? 60);
-const MACHINE = process.env.FLOOR_MACHINE ?? hostname().replace(/\.local$/, "");
+// (the machine named by the class the game recognised — never the host's name, which carries its owner's: 16 Dec 2026, a sheet and a
+// shot named after it were committed and withdrawn —; FLOOR_MACHINE overrides; set in beforeAll)
+let MACHINE = process.env.FLOOR_MACHINE ?? "unknown";
 const OUT = process.env.FLOOR_OUT ?? "docs/progress/reglages-machines/profils";
 const picked = process.env.ENVS ? process.env.ENVS.split(",") : null;
 const FREEZE = process.env.FLOOR_FREEZE === "1";
@@ -99,6 +100,7 @@ describe.skipIf(!E2E)("the profiles played: the floor in each environment, this 
     );
     const m = await app.js<{ class: { id: string; floorFps: number } | null }>("__bh.machine()");
     floor = m.class?.floorFps ?? 30;
+    if (!process.env.FLOOR_MACHINE) MACHINE = m.class?.id ?? "unknown";
     console.log(`  machine: ${m.class?.id ?? "unknown"} — floor ${floor} images/s`);
   }, 300_000);
   afterAll(() => {
