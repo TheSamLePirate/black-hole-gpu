@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 16 déc. 22:26 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 16 déc. 22:34 UTC)
 
 **Décision de Sam (15 déc.) : plus de mode tracé à la surface de la Terre.** Le sol et le décor proches se rendent en raster
 seulement ; le chemin tracé n'y est plus validé ni mesuré. Son retrait (réglage `earthPipeline`, noyaux, compilations) reste à
@@ -178,6 +178,16 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-16 22:34 UTC — Fin de B : la saccade du lancement à froid mesurée image par image
+
+- **Destination** : §8 (régularité), §19 (le premier lancement), PLAN-REGLAGES-MACHINES « Fin de B ».
+- **Fait** : `load-walk` relève chaque image (rAF) et donne par étape la médiane, le 95ᵉ centile, le plus long intervalle et le
+  nombre au-delà de 250 ms (`pace`).
+- **Mesuré** (kerr-mini, vrai froid, run `20261216-232752-b-end-walk-pace`) : lancement à froid 48 intervalles > 250 ms, le plus
+  long 1,37 s, p95 267 ms (les compilations urgentes du lancement prennent le processus GPU) ; à chaud 0 ; les autres étapes à
+  froid ≤ 2. Le parcours passe toujours : 0 ms figée, 0 clé discordante.
+- **Reste** : corriger cette saccade (mesurée, pas traitée) ; le M1 Max à froid.
 
 ### 2026-12-16 22:26 UTC — Fin de B : les appareils au parcours à froid ; Q10 tranchée (D39) — RM9 fini
 

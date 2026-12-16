@@ -202,6 +202,9 @@ interface StepResult {
   /** C6: the wait's mechanism read each second — stage 0 drawing, the flight held by the wait, blind (stage 0 drawing, nothing
    *  holding the flight), the cockpit view taken */
   wait: { seconds: number; stage0: number; held: number; blind: number; forced: number };
+  /** the page's frames during the step (rAF, recorded from the boot on): their intervals' median, 95th percentile and longest [ms], how
+   *  many over 250 ms — the saccade of a compile under way (16 Dec 2026, « Fin de B »: ≈ 0.7 s read on the strips the 15th) */
+  pace: { frames: number; medianMs: number; p95Ms: number; maxMs: number; over250: number };
 }
 
 /** Chrome's GPU-process Metal cache emptied (tests/e2e/probes/kernel-compile.e2e.test.ts) — the true cold of a first launch */
@@ -267,6 +270,10 @@ describe.skipIf(!E2E)("the loads' walk: by ship from the page to Gargantua, cold
     }
     mkdirSync(`${OUT}/${pass}`, { recursive: true });
     app = await App.boot({ width: 1440, height: 900, profile: PROFILE });
+    // (every frame's time from here on — the steps' pace read from it; at most the last 30 000)
+    await app.js(
+      `(() => { const t = (window.__walkFrames = []); const f = (x) => { t.push(x); if (t.length > 30000) t.splice(0, 5000); requestAnimationFrame(f); }; requestAnimationFrame(f); return 1; })()`,
+    );
     const steps: StepResult[] = [];
     // (B1: the keys reached and the pure key's mismatches, read before each step and at the end — a GPU loss makes a new renderer,
     // its census and its count begin again: each renderer's kept by its generation)
@@ -345,6 +352,11 @@ describe.skipIf(!E2E)("the loads' walk: by ship from the page to Gargantua, cold
         if (e.cls !== "V" || b - a >= 500) eps.push({ cls: e.cls, ms: Math.round(b - a), why: e.why, works: e.works.slice(0, 12) });
       }
       for (const k of Object.keys(ms) as LoadClass[]) ms[k] = Math.round(ms[k]);
+      const pace = await app.js<StepResult["pace"]>(`(() => {
+        const t = window.__walkFrames.filter((x) => x >= ${t0} && x <= ${t1}), d = t.slice(1).map((x, i) => x - t[i]).sort((a, b) => a - b);
+        const q = (f) => d.length ? +d[Math.min(d.length - 1, Math.floor(f * d.length))].toFixed(1) : 0;
+        return { frames: t.length, medianMs: q(0.5), p95Ms: q(0.95), maxMs: d.length ? +d[d.length - 1].toFixed(1) : 0, over250: d.filter((x) => x > 250).length };
+      })()`);
       const declared = declaredOf(s.transitions, pass);
       const verdict =
         CLASS_RANK[observed] > CLASS_RANK[declared]
@@ -367,9 +379,13 @@ describe.skipIf(!E2E)("the loads' walk: by ship from the page to Gargantua, cold
         episodes: eps.slice(0, 20),
         frames,
         wait,
+        pace,
       });
       console.log(
         `  ${pass} ${s.id} (${s.transitions.join("+")}): ${seconds.toFixed(1)} s${ended ? "" : ` — NOT ENDED (${missing})`}; declared ${declared}, observed ${observed} (${verdict}); V ${ms.V} ms, A ${ms.A} ms, B ${ms.B} ms; key ${key0} → ${key1}; wait: stage 0 ${wait.stage0}/${wait.seconds} s, held ${wait.held}, blind ${wait.blind}, cockpit taken ${wait.forced}`,
+      );
+      console.log(
+        `      pace: ${pace.frames} frames, median ${pace.medianMs} ms, p95 ${pace.p95Ms}, longest ${pace.maxMs}, ${pace.over250} over 250 ms`,
       );
       for (const e of eps.filter((x) => x.cls === "A" || x.cls === "B"))
         console.log(`      ${e.cls} ${e.ms} ms (${e.why}): ${e.works.join(", ")}`);

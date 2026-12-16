@@ -1,7 +1,7 @@
 {
  "machine": "kerr-mini",
  "commit": "",
- "at": "2026-12-16T22:20:18.112Z",
+ "at": "2026-12-16T22:28:00.003Z",
  "passes": [
   {
    "pass": "cold",
@@ -16,7 +16,7 @@
      "declared": "B",
      "observed": "V",
      "verdict": "better than declared",
-     "seconds": 29.3,
+     "seconds": 29.4,
      "ended": true,
      "keys": [
       134218244,
@@ -25,14 +25,14 @@
      "missing": "",
      "ms": {
       "I": 0,
-      "V": 12066,
+      "V": 11300,
       "A": 0,
       "B": 0
      },
      "episodes": [
       {
        "cls": "V",
-       "ms": 833,
+       "ms": 517,
        "why": "hitch",
        "works": [
         "the tracer",
@@ -43,16 +43,7 @@
       },
       {
        "cls": "V",
-       "ms": 1150,
-       "why": "hitch",
-       "works": [
-        "the tracer",
-        "compute pipeline"
-       ]
-      },
-      {
-       "cls": "V",
-       "ms": 2450,
+       "ms": 3167,
        "why": "stage-0",
        "works": [
         "the tracer",
@@ -61,7 +52,7 @@
       },
       {
        "cls": "V",
-       "ms": 2467,
+       "ms": 2816,
        "why": "stand-in",
        "works": [
         "the light probe",
@@ -71,7 +62,7 @@
       },
       {
        "cls": "V",
-       "ms": 3150,
+       "ms": 2917,
        "why": "stand-in",
        "works": [
         "the refining tracer",
@@ -88,6 +79,13 @@
       "held": 0,
       "blind": 0,
       "forced": 0
+     },
+     "pace": {
+      "frames": 10,
+      "medianMs": 16.7,
+      "p95Ms": 484.2,
+      "maxMs": 484.2,
+      "over250": 1
      }
     },
     {
@@ -99,7 +97,7 @@
      "declared": "B",
      "observed": "B",
      "verdict": "as declared",
-     "seconds": 28.8,
+     "seconds": 29.6,
      "ended": true,
      "keys": [
       134218244,
@@ -108,20 +106,20 @@
      "missing": "",
      "ms": {
       "I": 0,
-      "V": 25901,
+      "V": 25954,
       "A": 0,
-      "B": 3266
+      "B": 3433
      },
      "episodes": [
       {
        "cls": "V",
-       "ms": 500,
+       "ms": 517,
        "why": "hitch",
        "works": []
       },
       {
        "cls": "B",
-       "ms": 3266,
+       "ms": 3433,
        "why": "veil/gpu",
        "works": [
         "maps",
@@ -133,16 +131,18 @@
       },
       {
        "cls": "V",
-       "ms": 10184,
+       "ms": 10249,
        "why": "stage-0",
        "works": [
         "the tracer",
-        "compute pipeline"
+        "compute pipeline",
+        "mips rgba8unorm-srgb",
+        "the light probe"
        ]
       },
       {
        "cls": "V",
-       "ms": 501,
+       "ms": 551,
        "why": "hitch",
        "works": [
         "the light probe",
@@ -151,13 +151,21 @@
       },
       {
        "cls": "V",
-       "ms": 1134,
+       "ms": 917,
        "why": "hitch",
        "works": [
         "the light probe",
         "compute pipeline",
-        "map: bodies",
-        "map: planisphere"
+        "map: bodies"
+       ]
+      },
+      {
+       "cls": "V",
+       "ms": 567,
+       "why": "hitch",
+       "works": [
+        "the light probe",
+        "compute pipeline"
        ]
       },
       {
@@ -171,25 +179,7 @@
       },
       {
        "cls": "V",
-       "ms": 567,
-       "why": "hitch",
-       "works": [
-        "the light probe",
-        "compute pipeline"
-       ]
-      },
-      {
-       "cls": "V",
-       "ms": 583,
-       "why": "hitch",
-       "works": [
-        "the light probe",
-        "compute pipeline"
-       ]
-      },
-      {
-       "cls": "V",
-       "ms": 567,
+       "ms": 568,
        "why": "hitch",
        "works": [
         "the light probe",
@@ -202,42 +192,6 @@
        "why": "hitch",
        "works": [
         "the light probe",
-        "compute pipeline"
-       ]
-      },
-      {
-       "cls": "V",
-       "ms": 567,
-       "why": "hitch",
-       "works": [
-        "the light probe",
-        "compute pipeline"
-       ]
-      },
-      {
-       "cls": "V",
-       "ms": 517,
-       "why": "hitch",
-       "works": [
-        "the light probe",
-        "compute pipeline"
-       ]
-      },
-      {
-       "cls": "V",
-       "ms": 567,
-       "why": "hitch",
-       "works": [
-        "the light probe",
-        "compute pipeline"
-       ]
-      },
-      {
-       "cls": "V",
-       "ms": 583,
-       "why": "hitch",
-       "works": [
-        "the aerial perspective",
         "compute pipeline"
        ]
       },
@@ -279,14 +233,22 @@
       "remote-results/load-walk/cold/launch-024.jpg",
       "remote-results/load-walk/cold/launch-025.jpg",
       "remote-results/load-walk/cold/launch-026.jpg",
-      "remote-results/load-walk/cold/launch-027.jpg"
+      "remote-results/load-walk/cold/launch-027.jpg",
+      "remote-results/load-walk/cold/launch-028.jpg"
      ],
      "wait": {
-      "seconds": 28,
+      "seconds": 29,
       "stage0": 13,
       "held": 13,
       "blind": 0,
-      "forced": 13
+      "forced": 12
+     },
+     "pace": {
+      "frames": 746,
+      "medianMs": 16.7,
+      "p95Ms": 266.7,
+      "maxMs": 1366.7,
+      "over250": 48
      }
     },
     {
@@ -307,32 +269,30 @@
      "missing": "",
      "ms": {
       "I": 0,
-      "V": 16201,
+      "V": 15934,
       "A": 0,
       "B": 0
      },
      "episodes": [
       {
        "cls": "V",
-       "ms": 3083,
+       "ms": 7517,
        "why": "stage-0",
        "works": [
         "the tracer",
         "compute pipeline",
         "earth",
-        "render pipeline"
+        "render pipeline",
+        "tiles"
        ]
       },
       {
        "cls": "V",
-       "ms": 11816,
+       "ms": 7634,
        "why": "stage-0",
        "works": [
         "the tracer",
-        "compute pipeline",
-        "render pipeline",
-        "earth",
-        "tiles"
+        "compute pipeline"
        ]
       }
      ],
@@ -370,10 +330,17 @@
      ],
      "wait": {
       "seconds": 30,
-      "stage0": 16,
-      "held": 16,
+      "stage0": 15,
+      "held": 15,
       "blind": 0,
       "forced": 16
+     },
+     "pace": {
+      "frames": 1455,
+      "medianMs": 16.7,
+      "p95Ms": 49.7,
+      "maxMs": 266.6,
+      "over250": 1
      }
     },
     {
@@ -385,7 +352,7 @@
      "declared": "V",
      "observed": "V",
      "verdict": "as declared",
-     "seconds": 36.1,
+     "seconds": 36.3,
      "ended": true,
      "keys": [
       33555168,
@@ -394,14 +361,14 @@
      "missing": "",
      "ms": {
       "I": 0,
-      "V": 16432,
+      "V": 16049,
       "A": 0,
       "B": 0
      },
      "episodes": [
       {
        "cls": "V",
-       "ms": 15816,
+       "ms": 15566,
        "why": "stage-0",
        "works": [
         "the tracer",
@@ -454,6 +421,13 @@
       "held": 16,
       "blind": 0,
       "forced": 16
+     },
+     "pace": {
+      "frames": 1790,
+      "medianMs": 16.7,
+      "p95Ms": 50,
+      "maxMs": 350.1,
+      "over250": 1
      }
     },
     {
@@ -474,27 +448,27 @@
      "missing": "",
      "ms": {
       "I": 0,
-      "V": 59403,
+      "V": 59617,
       "A": 0,
       "B": 0
      },
      "episodes": [
       {
        "cls": "V",
-       "ms": 2899,
+       "ms": 2900,
        "why": "stage-0",
        "works": [
         "the ground's material",
         "render pipeline",
         "stage 0 wire prep",
         "compute pipeline",
-        "tiles",
-        "imagery mips"
+        "imagery mips",
+        "tiles"
        ]
       },
       {
        "cls": "V",
-       "ms": 4417,
+       "ms": 4467,
        "why": "stage-0",
        "works": [
         "the ground's material",
@@ -506,7 +480,21 @@
       },
       {
        "cls": "V",
-       "ms": 1201,
+       "ms": 1017,
+       "why": "waiting-sky",
+       "works": [
+        "the clouds",
+        "compute pipeline",
+        "render pipeline",
+        "tree impostor down",
+        "tiles",
+        "tree canopy bake",
+        "the tracer"
+       ]
+      },
+      {
+       "cls": "V",
+       "ms": 1067,
        "why": "waiting-sky",
        "works": [
         "the tracer",
@@ -516,7 +504,7 @@
       },
       {
        "cls": "V",
-       "ms": 5000,
+       "ms": 1933,
        "why": "waiting-sky",
        "works": [
         "the tracer",
@@ -526,7 +514,7 @@
       },
       {
        "cls": "V",
-       "ms": 2816,
+       "ms": 1167,
        "why": "waiting-sky",
        "works": [
         "the tracer",
@@ -536,7 +524,7 @@
       },
       {
        "cls": "V",
-       "ms": 566,
+       "ms": 567,
        "why": "waiting-sky",
        "works": [
         "the tracer",
@@ -546,7 +534,7 @@
       },
       {
        "cls": "V",
-       "ms": 1750,
+       "ms": 3916,
        "why": "waiting-sky",
        "works": [
         "the tracer",
@@ -556,7 +544,7 @@
       },
       {
        "cls": "V",
-       "ms": 4784,
+       "ms": 2916,
        "why": "waiting-sky",
        "works": [
         "the tracer",
@@ -566,31 +554,50 @@
       },
       {
        "cls": "V",
-       "ms": 10200,
+       "ms": 1850,
+       "why": "waiting-sky",
+       "works": [
+        "the tracer",
+        "compute pipeline",
+        "tiles"
+       ]
+      },
+      {
+       "cls": "V",
+       "ms": 2049,
+       "why": "waiting-sky",
+       "works": [
+        "the tracer",
+        "compute pipeline",
+        "tiles"
+       ]
+      },
+      {
+       "cls": "V",
+       "ms": 3517,
        "why": "stand-in",
        "works": [
         "shadeWaterFinish",
         "compute pipeline",
-        "the water",
+        "tiles",
+        "the water"
+       ]
+      },
+      {
+       "cls": "V",
+       "ms": 3217,
+       "why": "stand-in",
+       "works": [
         "the ground's rays",
         "sea surface",
-        "sea surface resolve",
+        "compute pipeline",
         "the stars",
         "the light probe"
        ]
       },
       {
        "cls": "V",
-       "ms": 2767,
-       "why": "stand-in",
-       "works": [
-        "the light probe",
-        "compute pipeline"
-       ]
-      },
-      {
-       "cls": "V",
-       "ms": 4917,
+       "ms": 18083,
        "why": "stand-in",
        "works": [
         "the light probe",
@@ -600,7 +607,7 @@
       },
       {
        "cls": "V",
-       "ms": 1067,
+       "ms": 567,
        "why": "stand-in",
        "works": [
         "the ground's rays",
@@ -609,7 +616,7 @@
       },
       {
        "cls": "V",
-       "ms": 2283,
+       "ms": 683,
        "why": "stand-in",
        "works": [
         "the ground's rays",
@@ -618,16 +625,7 @@
       },
       {
        "cls": "V",
-       "ms": 3483,
-       "why": "stand-in",
-       "works": [
-        "the ground's rays",
-        "compute pipeline"
-       ]
-      },
-      {
-       "cls": "V",
-       "ms": 6783,
+       "ms": 5683,
        "why": "stand-in",
        "works": [
         "the ground's rays",
@@ -699,10 +697,17 @@
      ],
      "wait": {
       "seconds": 69,
-      "stage0": 8,
-      "held": 8,
+      "stage0": 9,
+      "held": 9,
       "blind": 0,
       "forced": 8
+     },
+     "pace": {
+      "frames": 2446,
+      "medianMs": 16.7,
+      "p95Ms": 82.9,
+      "maxMs": 367.6,
+      "over250": 1
      }
     },
     {
@@ -723,7 +728,7 @@
      "missing": "",
      "ms": {
       "I": 0,
-      "V": 250,
+      "V": 167,
       "A": 0,
       "B": 0
      },
@@ -739,6 +744,13 @@
       "held": 0,
       "blind": 0,
       "forced": 0
+     },
+     "pace": {
+      "frames": 96,
+      "medianMs": 16.7,
+      "p95Ms": 66.6,
+      "maxMs": 167.2,
+      "over250": 0
      }
     },
     {
@@ -751,7 +763,7 @@
      "declared": "V",
      "observed": "V",
      "verdict": "as declared",
-     "seconds": 2.2,
+     "seconds": 2.3,
      "ended": true,
      "keys": [
       268436192,
@@ -760,7 +772,7 @@
      "missing": "",
      "ms": {
       "I": 0,
-      "V": 716,
+      "V": 500,
       "A": 0,
       "B": 0
      },
@@ -776,6 +788,13 @@
       "held": 0,
       "blind": 0,
       "forced": 0
+     },
+     "pace": {
+      "frames": 103,
+      "medianMs": 16.7,
+      "p95Ms": 50.1,
+      "maxMs": 333.4,
+      "over250": 1
      }
     },
     {
@@ -788,7 +807,7 @@
      "declared": "V",
      "observed": "V",
      "verdict": "as declared",
-     "seconds": 4.6,
+     "seconds": 4.4,
      "ended": true,
      "keys": [
       1644176096,
@@ -797,14 +816,14 @@
      "missing": "",
      "ms": {
       "I": 0,
-      "V": 3301,
+      "V": 3950,
       "A": 0,
       "B": 0
      },
      "episodes": [
       {
        "cls": "V",
-       "ms": 2467,
+       "ms": 3083,
        "why": "stand-in",
        "works": [
         "render pipeline",
@@ -825,6 +844,13 @@
       "held": 0,
       "blind": 0,
       "forced": 0
+     },
+     "pace": {
+      "frames": 180,
+      "medianMs": 16.7,
+      "p95Ms": 66.7,
+      "maxMs": 333.4,
+      "over250": 2
      }
     },
     {
@@ -845,24 +871,23 @@
      "missing": "",
      "ms": {
       "I": 0,
-      "V": 13033,
+      "V": 13267,
       "A": 0,
       "B": 0
      },
      "episodes": [
       {
        "cls": "V",
-       "ms": 4100,
+       "ms": 3966,
        "why": "stage-0",
        "works": [
         "the tracer",
-        "compute pipeline",
-        "the light probe"
+        "compute pipeline"
        ]
       },
       {
        "cls": "V",
-       "ms": 7199,
+       "ms": 7616,
        "why": "stand-in",
        "works": [
         "the light probe",
@@ -899,6 +924,13 @@
       "held": 5,
       "blind": 0,
       "forced": 5
+     },
+     "pace": {
+      "frames": 818,
+      "medianMs": 16.7,
+      "p95Ms": 50.7,
+      "maxMs": 333.2,
+      "over250": 1
      }
     },
     {
@@ -910,7 +942,7 @@
      "declared": "B",
      "observed": "B",
      "verdict": "as declared",
-     "seconds": 3.5,
+     "seconds": 3.4,
      "ended": true,
      "keys": [
       134218304,
@@ -919,14 +951,14 @@
      "missing": "",
      "ms": {
       "I": 0,
-      "V": 1665,
+      "V": 1385,
       "A": 0,
-      "B": 1250
+      "B": 1268
      },
      "episodes": [
       {
        "cls": "B",
-       "ms": 1250,
+       "ms": 1268,
        "why": "veil/gpu",
        "works": [
         "gpu",
@@ -951,6 +983,13 @@
       "held": 1,
       "blind": 0,
       "forced": 0
+     },
+     "pace": {
+      "frames": 89,
+      "medianMs": 16.7,
+      "p95Ms": 183.3,
+      "maxMs": 866.6,
+      "over250": 1
      }
     }
    ],
@@ -964,7 +1003,7 @@
        "hole metrics",
        "near: none"
       ],
-      "frames": 389
+      "frames": 398
      },
      {
       "key": 134218464,
@@ -975,7 +1014,7 @@
        "hole metrics",
        "near: none"
       ],
-      "frames": 248
+      "frames": 262
      },
      {
       "key": 33555168,
@@ -986,7 +1025,7 @@
        "hole metrics",
        "near: Earth"
       ],
-      "frames": 861
+      "frames": 902
      },
      {
       "key": 268436192,
@@ -997,7 +1036,7 @@
        "hole metrics",
        "near: airless world mapped (the Moon, Mercury…)"
       ],
-      "frames": 603
+      "frames": 564
      },
      {
       "key": 1644167904,
@@ -1010,7 +1049,7 @@
        "raster profile",
        "raster hints"
       ],
-      "frames": 886
+      "frames": 877
      },
      {
       "key": 1644176096,
@@ -1024,7 +1063,7 @@
        "raster profile",
        "raster hints"
       ],
-      "frames": 42
+      "frames": 45
      },
      {
       "key": 1644172000,
@@ -1038,7 +1077,7 @@
        "raster profile",
        "raster hints"
       ],
-      "frames": 39
+      "frames": 49
      },
      {
       "key": 1644180192,
@@ -1053,7 +1092,7 @@
        "raster profile",
        "raster hints"
       ],
-      "frames": 20
+      "frames": 11
      },
      {
       "key": 134218304,
@@ -1062,7 +1101,7 @@
        "hole metrics",
        "near: none"
       ],
-      "frames": 307
+      "frames": 309
      }
     ]
    },
@@ -1105,7 +1144,7 @@
      "declared": "B",
      "observed": "V",
      "verdict": "better than declared",
-     "seconds": 6.8,
+     "seconds": 6.9,
      "ended": true,
      "keys": [
       134218304,
@@ -1114,14 +1153,14 @@
      "missing": "",
      "ms": {
       "I": 0,
-      "V": 2450,
+      "V": 2851,
       "A": 0,
       "B": 0
      },
      "episodes": [
       {
        "cls": "V",
-       "ms": 549,
+       "ms": 567,
        "why": "stage-0",
        "works": [
         "the tracer",
@@ -1142,6 +1181,13 @@
       "held": 0,
       "blind": 0,
       "forced": 0
+     },
+     "pace": {
+      "frames": 7,
+      "medianMs": 16.9,
+      "p95Ms": 49.2,
+      "maxMs": 49.2,
+      "over250": 0
      }
     },
     {
@@ -1153,7 +1199,7 @@
      "declared": "B",
      "observed": "B",
      "verdict": "as declared",
-     "seconds": 3.3,
+     "seconds": 3.2,
      "ended": true,
      "keys": [
       134218304,
@@ -1162,14 +1208,14 @@
      "missing": "",
      "ms": {
       "I": 0,
-      "V": 1285,
+      "V": 1000,
       "A": 0,
-      "B": 1401
+      "B": 1384
      },
      "episodes": [
       {
        "cls": "B",
-       "ms": 1401,
+       "ms": 1384,
        "why": "veil/gpu",
        "works": [
         "maps",
@@ -1191,6 +1237,13 @@
       "held": 1,
       "blind": 0,
       "forced": 1
+     },
+     "pace": {
+      "frames": 152,
+      "medianMs": 16.7,
+      "p95Ms": 100,
+      "maxMs": 232.7,
+      "over250": 0
      }
     },
     {
@@ -1211,7 +1264,7 @@
      "missing": "",
      "ms": {
       "I": 0,
-      "V": 532,
+      "V": 733,
       "A": 0,
       "B": 0
      },
@@ -1223,10 +1276,17 @@
      ],
      "wait": {
       "seconds": 3,
-      "stage0": 1,
-      "held": 1,
+      "stage0": 0,
+      "held": 0,
       "blind": 0,
-      "forced": 0
+      "forced": 1
+     },
+     "pace": {
+      "frames": 98,
+      "medianMs": 16.7,
+      "p95Ms": 50,
+      "maxMs": 116.7,
+      "over250": 0
      }
     },
     {
@@ -1238,7 +1298,7 @@
      "declared": "V",
      "observed": "V",
      "verdict": "as declared",
-     "seconds": 21.2,
+     "seconds": 20.2,
      "ended": true,
      "keys": [
       33555168,
@@ -1247,20 +1307,11 @@
      "missing": "",
      "ms": {
       "I": 0,
-      "V": 1566,
+      "V": 1501,
       "A": 0,
       "B": 0
      },
-     "episodes": [
-      {
-       "cls": "V",
-       "ms": 517,
-       "why": "hitch",
-       "works": [
-        "earth"
-       ]
-      }
-     ],
+     "episodes": [],
      "frames": [
       "remote-results/load-walk/warm/voyage-000.jpg",
       "remote-results/load-walk/warm/voyage-001.jpg",
@@ -1282,15 +1333,21 @@
       "remote-results/load-walk/warm/voyage-017.jpg",
       "remote-results/load-walk/warm/voyage-018.jpg",
       "remote-results/load-walk/warm/voyage-019.jpg",
-      "remote-results/load-walk/warm/voyage-020.jpg",
-      "remote-results/load-walk/warm/voyage-021.jpg"
+      "remote-results/load-walk/warm/voyage-020.jpg"
      ],
      "wait": {
-      "seconds": 22,
+      "seconds": 21,
       "stage0": 0,
       "held": 0,
       "blind": 0,
       "forced": 1
+     },
+     "pace": {
+      "frames": 1014,
+      "medianMs": 16.7,
+      "p95Ms": 34.1,
+      "maxMs": 416.6,
+      "over250": 1
      }
     },
     {
@@ -1302,7 +1359,7 @@
      "declared": "V",
      "observed": "V",
      "verdict": "as declared",
-     "seconds": 5.2,
+     "seconds": 6.2,
      "ended": true,
      "keys": [
       268436192,
@@ -1311,36 +1368,33 @@
      "missing": "",
      "ms": {
       "I": 0,
-      "V": 3518,
+      "V": 4200,
       "A": 0,
       "B": 0
      },
      "episodes": [
       {
        "cls": "V",
-       "ms": 617,
-       "why": "stage-0",
+       "ms": 517,
+       "why": "stand-in",
        "works": [
-        "the ground's material",
+        "shadeWaterFinish",
         "compute pipeline",
         "tiles",
-        "imagery mips",
-        "skyFill",
-        "the clouds"
+        "the water",
+        "the ground's rays",
+        "sea surface",
+        "sea surface resolve"
        ]
       },
       {
        "cls": "V",
-       "ms": 1783,
+       "ms": 1467,
        "why": "stand-in",
        "works": [
-        "shadeWaterFinish",
-        "tiles",
-        "compute pipeline",
-        "the water",
         "the ground's rays",
-        "sea surface",
-        "sea surface resolve",
+        "compute pipeline",
+        "tiles",
         "the stars",
         "the light probe"
        ]
@@ -1352,14 +1406,22 @@
       "remote-results/load-walk/warm/hover-002.jpg",
       "remote-results/load-walk/warm/hover-003.jpg",
       "remote-results/load-walk/warm/hover-004.jpg",
-      "remote-results/load-walk/warm/hover-005.jpg"
+      "remote-results/load-walk/warm/hover-005.jpg",
+      "remote-results/load-walk/warm/hover-006.jpg"
      ],
      "wait": {
-      "seconds": 6,
-      "stage0": 1,
-      "held": 1,
+      "seconds": 7,
+      "stage0": 2,
+      "held": 2,
       "blind": 0,
       "forced": 1
+     },
+     "pace": {
+      "frames": 207,
+      "medianMs": 16.7,
+      "p95Ms": 83.3,
+      "maxMs": 199.9,
+      "over250": 0
      }
     },
     {
@@ -1371,7 +1433,7 @@
      "declared": "V",
      "observed": "I",
      "verdict": "better than declared",
-     "seconds": 2.1,
+     "seconds": 2.2,
      "ended": true,
      "keys": [
       1644176096,
@@ -1396,6 +1458,13 @@
       "held": 0,
       "blind": 0,
       "forced": 0
+     },
+     "pace": {
+      "frames": 112,
+      "medianMs": 16.7,
+      "p95Ms": 33.6,
+      "maxMs": 83.4,
+      "over250": 0
      }
     },
     {
@@ -1417,7 +1486,7 @@
      "missing": "",
      "ms": {
       "I": 0,
-      "V": 200,
+      "V": 150,
       "A": 0,
       "B": 0
      },
@@ -1433,6 +1502,13 @@
       "held": 0,
       "blind": 0,
       "forced": 0
+     },
+     "pace": {
+      "frames": 114,
+      "medianMs": 16.7,
+      "p95Ms": 50,
+      "maxMs": 150.1,
+      "over250": 0
      }
     },
     {
@@ -1454,18 +1530,16 @@
      "missing": "",
      "ms": {
       "I": 0,
-      "V": 3117,
+      "V": 2833,
       "A": 0,
       "B": 0
      },
      "episodes": [
       {
        "cls": "V",
-       "ms": 2317,
+       "ms": 2267,
        "why": "stand-in",
        "works": [
-        "render pipeline",
-        "traffic lamps",
         "tiles"
        ]
       }
@@ -1482,6 +1556,13 @@
       "held": 0,
       "blind": 0,
       "forced": 0
+     },
+     "pace": {
+      "frames": 146,
+      "medianMs": 16.7,
+      "p95Ms": 65.7,
+      "maxMs": 333.4,
+      "over250": 1
      }
     },
     {
@@ -1502,7 +1583,7 @@
      "missing": "",
      "ms": {
       "I": 0,
-      "V": 100,
+      "V": 99,
       "A": 0,
       "B": 0
      },
@@ -1518,6 +1599,13 @@
       "held": 0,
       "blind": 0,
       "forced": 0
+     },
+     "pace": {
+      "frames": 105,
+      "medianMs": 16.7,
+      "p95Ms": 50,
+      "maxMs": 83.3,
+      "over250": 0
      }
     },
     {
@@ -1529,7 +1617,7 @@
      "declared": "B",
      "observed": "B",
      "verdict": "as declared",
-     "seconds": 3.3,
+     "seconds": 3.8,
      "ended": true,
      "keys": [
       134218304,
@@ -1538,14 +1626,14 @@
      "missing": "",
      "ms": {
       "I": 0,
-      "V": 1997,
+      "V": 2316,
       "A": 0,
-      "B": 1150
+      "B": 1633
      },
      "episodes": [
       {
        "cls": "B",
-       "ms": 1150,
+       "ms": 1633,
        "why": "veil/gpu",
        "works": [
         "gpu",
@@ -1567,9 +1655,16 @@
      "wait": {
       "seconds": 4,
       "stage0": 1,
-      "held": 1,
+      "held": 0,
       "blind": 0,
       "forced": 0
+     },
+     "pace": {
+      "frames": 72,
+      "medianMs": 16.7,
+      "p95Ms": 183.5,
+      "maxMs": 1250,
+      "over250": 2
      }
     }
    ],
@@ -1583,7 +1678,7 @@
        "hole metrics",
        "near: none"
       ],
-      "frames": 114
+      "frames": 113
      },
      {
       "key": 134218464,
@@ -1594,7 +1689,7 @@
        "hole metrics",
        "near: none"
       ],
-      "frames": 22
+      "frames": 25
      },
      {
       "key": 33555168,
@@ -1605,7 +1700,7 @@
        "hole metrics",
        "near: Earth"
       ],
-      "frames": 331
+      "frames": 317
      },
      {
       "key": 268436192,
@@ -1616,7 +1711,7 @@
        "hole metrics",
        "near: airless world mapped (the Moon, Mercury…)"
       ],
-      "frames": 263
+      "frames": 243
      },
      {
       "key": 1644167904,
@@ -1629,7 +1724,7 @@
        "raster profile",
        "raster hints"
       ],
-      "frames": 75
+      "frames": 88
      },
      {
       "key": 1644176096,
@@ -1643,7 +1738,7 @@
        "raster profile",
        "raster hints"
       ],
-      "frames": 49
+      "frames": 54
      },
      {
       "key": 1644172000,
@@ -1657,7 +1752,7 @@
        "raster profile",
        "raster hints"
       ],
-      "frames": 34
+      "frames": 33
      },
      {
       "key": 1644180192,
@@ -1672,7 +1767,7 @@
        "raster profile",
        "raster hints"
       ],
-      "frames": 5
+      "frames": 7
      }
     ]
    },
