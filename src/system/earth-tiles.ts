@@ -1177,6 +1177,35 @@ export class EarthTiles {
   readonly orthoTexture: GPUTexture;
   imagery2k: GPUTexture;
   private orthoMip: { pipeline: GPURenderPipeline; uniform: GPUBuffer } | null = null;
+  private orthoMipAsked = false;
+  /** B5 (16 Dec 2026 — LOAD-4) — the imagery's mips' pipeline compiled asynchronously (it was compiled synchronously at the first
+   *  images' publication, in the frame), asked at the first page queued, a refusal asked again */
+  private askOrthoMip() {
+    if (this.orthoMip || this.orthoMipAsked) return;
+    this.orthoMipAsked = true;
+    const d = this.device;
+    const module = d.createShaderModule({ code: ORTHO_MIP_WGSL, label: "imagery mips" });
+    d.createRenderPipelineAsync({
+      layout: "auto",
+      vertex: { module, entryPoint: "vs" },
+      fragment: { module, entryPoint: "fs", targets: [{ format: "rgba8unorm" }] },
+      primitive: { topology: "triangle-list" },
+      label: "imagery mips",
+    }).then(
+      (pipeline) => {
+        // (a 256-byte slot a layer: its index — the source's layer)
+        const n = Math.max(IMG_1K_LAYERS, IMG_2K_LAYERS);
+        const uniform = d.createBuffer({ size: 256 * n, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+        const u = new Uint32Array(64 * n);
+        for (let k = 0; k < n; k++) u[64 * k] = k;
+        d.queue.writeBuffer(uniform, 0, u);
+        this.orthoMip = { pipeline, uniform };
+      },
+      () => {
+        this.orthoMipAsked = false;
+      },
+    );
+  }
   /** the levels' windows' tiles a side up to z 14 (TILE_REACH: 4, 8), the texture's side in texels its CLIP */
   private span = SPAN;
   /** the most the device holds (a farther reach's 256 MiB texture refused: back to SPAN, not asked again) */
@@ -3705,6 +3734,7 @@ export class EarthTiles {
    *  made at the image's publication with every other page's, in one submission (flushMips) */
   private orthoMips(ox: number, oy: number, layer: number, tex: GPUTexture = this.orthoTexture) {
     this.mips.add(tex, layer, ox, oy);
+    this.askOrthoMip();
   }
 
   /**
@@ -3778,22 +3808,10 @@ export class EarthTiles {
   private flushMips() {
     if (this.mips.empty) return;
     const d = this.device;
+    // (its pipeline not in yet — the first images' few ms —: the pages' mips kept queued, made at the next publication — B5)
     if (!this.orthoMip) {
-      const module = d.createShaderModule({ code: ORTHO_MIP_WGSL, label: "imagery mips" });
-      const pipeline = d.createRenderPipeline({
-        layout: "auto",
-        vertex: { module, entryPoint: "vs" },
-        fragment: { module, entryPoint: "fs", targets: [{ format: "rgba8unorm" }] },
-        primitive: { topology: "triangle-list" },
-        label: "imagery mips",
-      });
-      // (a 256-byte slot a layer: its index — the source's layer)
-      const n = Math.max(IMG_1K_LAYERS, IMG_2K_LAYERS);
-      const uniform = d.createBuffer({ size: 256 * n, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
-      const u = new Uint32Array(64 * n);
-      for (let k = 0; k < n; k++) u[64 * k] = k;
-      d.queue.writeBuffer(uniform, 0, u);
-      this.orthoMip = { pipeline, uniform };
+      this.askOrthoMip();
+      return;
     }
     const m = this.orthoMip;
     const m0 = this.pubProbe ? performance.now() : 0;

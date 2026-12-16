@@ -622,11 +622,27 @@ export class HorizonMaps {
     return new Float32Array([1, r.map.D0, r.pole.D0, capLattice(1).rmax, r.map.obsLevel, r.pole.obsLevel, 0, 0]);
   }
 
-  private pipelines() {
-    if (this.pipeline) return;
+  private pipesAsked = false;
+  /** the bake's two pipelines in: asked asynchronously the first frame a bake is wanted, a refusal asked again; the bake starts the
+   *  frame they are in (B5, 16 Dec 2026 — LOAD-4: they were compiled synchronously in that frame) */
+  private pipelines(): boolean {
+    if (this.pipeline && this.mipPipeline) return true;
+    if (this.pipesAsked) return false;
+    this.pipesAsked = true;
     const module = this.device.createShaderModule({ code: horizonWGSL, label: "horizon bake" });
-    this.pipeline = this.device.createComputePipeline({ layout: "auto", compute: { module, entryPoint: "bake" }, label: "horizon bake" });
-    this.mipPipeline = this.device.createComputePipeline({ layout: "auto", compute: { module, entryPoint: "mip" }, label: "horizon mips" });
+    Promise.all([
+      this.device.createComputePipelineAsync({ layout: "auto", compute: { module, entryPoint: "bake" }, label: "horizon bake" }),
+      this.device.createComputePipelineAsync({ layout: "auto", compute: { module, entryPoint: "mip" }, label: "horizon mips" }),
+    ]).then(
+      ([bake, mip]) => {
+        this.pipeline = bake;
+        this.mipPipeline = mip;
+      },
+      () => {
+        this.pipesAsked = false;
+      },
+    );
+    return false;
   }
 
   /** Drops the bake and its maps (the body's finer maps gone). */
@@ -662,6 +678,7 @@ export class HorizonMaps {
       if (this.body) this.cancel();
       return false;
     }
+    if (!this.pipelines()) return false;
     if (this.body !== hd.name || this.source !== hd.relief) this.start(hd.name!, hd.relief, hd.dem!, R);
     if (this.state !== "baking") return false;
     this.frames++;
@@ -699,7 +716,6 @@ export class HorizonMaps {
 
   private start(name: MapName, relief: GPUTexture, dem: { W: number; H: number; lo: number; hi: number }, R: number) {
     this.cancel();
-    this.pipelines();
     const d = this.device;
     this.body = name;
     this.source = relief;

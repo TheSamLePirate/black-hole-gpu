@@ -178,3 +178,40 @@ test("B5, 4th lot — the block encoder (BC7/BC5): compiled asynchronously once 
   await blockPipeline(dev, "bc5");
   expect(n.compute).toBe(3);
 });
+
+test("B5, 5th lot — the day's clouds: their two pipelines asked once, asynchronously; nothing built until both are in; a refusal asked again", async () => {
+  (globalThis as { GPUColorWrite?: unknown }).GPUColorWrite ??= { GREEN: 2 };
+  const { dayCloudsReady } = await import("../src/system/day-clouds");
+  const { dev, n, ok } = fakeDevice(true);
+  // (negative: refused — not ready, asked again)
+  expect(dayCloudsReady(dev, "rg8unorm")).toBe(false);
+  expect(dayCloudsReady(dev, "rg8unorm")).toBe(false);
+  expect(n.render).toBe(2);
+  await Bun.sleep(0);
+  ok();
+  expect(dayCloudsReady(dev, "rg8unorm")).toBe(false);
+  expect(n.render).toBe(4);
+  // (positive: in — ready, nothing asked any more)
+  await Bun.sleep(0);
+  expect(dayCloudsReady(dev, "rg8unorm")).toBe(true);
+  expect(n.render).toBe(4);
+});
+
+test("B5, 5th lot — the sky chart's late pipelines: null until in (the pass left out), asked once a key, a refusal asked again", async () => {
+  const { ChartOverlay } = await import("../src/chartoverlay");
+  const { dev, n, ok } = fakeDevice(true);
+  const me = { device: dev, late: new Map<string, GPURenderPipeline | null>() };
+  const lateOf = (k: string) =>
+    (
+      ChartOverlay.prototype as unknown as { lateOf: (k: string, d: () => GPURenderPipelineDescriptor) => GPURenderPipeline | null }
+    ).lateOf.call(me, k, () => ({}) as GPURenderPipelineDescriptor);
+  expect(lateOf("composite/rgba16float")).toBeNull();
+  await Bun.sleep(0);
+  ok();
+  expect(lateOf("composite/rgba16float")).toBeNull();
+  expect(lateOf("composite/rgba16float")).toBeNull();
+  expect(n.render).toBe(2);
+  await Bun.sleep(0);
+  expect(lateOf("composite/rgba16float")).not.toBeNull();
+  expect(n.render).toBe(2);
+});

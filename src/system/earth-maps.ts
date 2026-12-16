@@ -286,11 +286,11 @@ export function placeholderEarth(device: GPUDevice): EarthMaps {
 }
 
 // (PLAN-REGLAGES-MACHINES B5: the packer's module and pipelines kept a device — before, a new Packer made them anew at each load)
-const packers = new WeakMap<GPUDevice, { mod: GPUShaderModule; pipes: Map<string, GPURenderPipeline> }>();
+const packers = new WeakMap<GPUDevice, { mod: GPUShaderModule; pipes: Map<string, Promise<GPURenderPipeline>> }>();
 
 class Packer {
   private mod: GPUShaderModule;
-  private pipes: Map<string, GPURenderPipeline>;
+  private pipes: Map<string, Promise<GPURenderPipeline>>;
   private samp: GPUSampler;
   constructor(private device: GPUDevice) {
     let cache = packers.get(device);
@@ -299,24 +299,26 @@ class Packer {
     this.pipes = cache.pipes;
     this.samp = device.createSampler({ magFilter: "linear", minFilter: "linear", addressModeU: "repeat" });
   }
-  private pipe(entry: string, format: GPUTextureFormat) {
+  /** (B5, 16 Dec 2026 — LOAD-4: compiled asynchronously, awaited by the load; a refusal forgotten, asked again) */
+  private pipe(entry: string, format: GPUTextureFormat): Promise<GPURenderPipeline> {
     const key = `${entry}/${format}`;
     let p = this.pipes.get(key);
     if (!p) {
-      p = this.device.createRenderPipeline({
+      p = this.device.createRenderPipelineAsync({
         layout: "auto",
         vertex: { module: this.mod, entryPoint: "vs" },
         fragment: { module: this.mod, entryPoint: entry, targets: [{ format }] },
         primitive: { topology: "triangle-list" },
       });
+      p.catch(() => this.pipes.delete(key));
       this.pipes.set(key, p);
     }
     return p;
   }
   /** a full-screen pass of `entry` into one level of one layer of dst, reading a, b, c */
-  draw(entry: string, dst: GPUTexture, layer: number, level: number, src: GPUTextureView[]) {
+  async draw(entry: string, dst: GPUTexture, layer: number, level: number, src: GPUTextureView[]) {
     const d = this.device;
-    const p = this.pipe(entry, dst.format);
+    const p = await this.pipe(entry, dst.format);
     const layout = p.getBindGroupLayout(0);
     // (an entry point's layout holds only the bindings it uses)
     const used = entry === "face" ? [0, 1, 3] : entry === "elev" ? [1, 3, 4] : [0];
@@ -342,11 +344,11 @@ class Packer {
     d.queue.submit([enc.finish()]);
   }
   /** the mip chain of one layer, from its level 0 */
-  mips(dst: GPUTexture, layer: number, mode: "srgb" | "lin" | "lights") {
+  async mips(dst: GPUTexture, layer: number, mode: "srgb" | "lin" | "lights") {
     const entry = mode === "srgb" ? "downSrgb" : mode === "lights" ? "downLights" : "downLin";
     for (let l = 1; l < dst.mipLevelCount; l++) {
       const above = dst.createView({ dimension: "2d", baseArrayLayer: layer, arrayLayerCount: 1, baseMipLevel: l - 1, mipLevelCount: 1 });
-      this.draw(entry, dst, layer, l, [above]);
+      await this.draw(entry, dst, layer, l, [above]);
     }
   }
 }
@@ -398,16 +400,16 @@ export async function loadEarthMaps(
     // (face by face: a few large images decoded at a time)
     for (let f = 0; f < 6; f++) {
       const [day, cloud] = await Promise.all([upload(device, set.day[f]!), upload(device, set.cloud[f]!, "r8unorm")]);
-      pk.draw("face", cube, f, 0, [day.createView(), cloud.createView()]);
-      pk.mips(cube, f, "srgb");
+      await pk.draw("face", cube, f, 0, [day.createView(), cloud.createView()]);
+      await pk.mips(cube, f, "srgb");
       day.destroy();
       cloud.destroy();
     }
   }
   for (let f = 0; f < 6; f++) {
     const lights = await upload(device, NIGHT[f]!, "r8unorm");
-    pk.draw("lights", night, f, 0, [lights.createView()]);
-    pk.mips(night, f, "lights");
+    await pk.draw("lights", night, f, 0, [lights.createView()]);
+    await pk.mips(night, f, "lights");
     lights.destroy();
   }
   const [heights, o] = await Promise.all([loadHeights(set.relief, get), upload(device, set.ocean, "r8unorm")]);
@@ -425,8 +427,8 @@ export async function loadEarthMaps(
     usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
   });
   device.queue.writeTexture({ texture: whole }, heights.map, { bytesPerRow: heights.W * 2 }, [heights.W, heights.H]);
-  pk.draw("elev", elev, 0, 0, [whole.createView(), o.createView()]);
-  pk.mips(elev, 0, "lin");
+  await pk.draw("elev", elev, 0, 0, [whole.createView(), o.createView()]);
+  await pk.mips(elev, 0, "lin");
   whole.destroy();
   o.destroy();
   await device.queue.onSubmittedWorkDone();

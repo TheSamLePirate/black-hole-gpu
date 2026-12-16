@@ -284,7 +284,7 @@ async function jupiterCompressed(device: GPUDevice): Promise<HdMap | null> {
   }
 }
 
-const hdPipes = new WeakMap<GPUDevice, { mod: GPUShaderModule; pipes: Map<string, GPURenderPipeline> }>();
+const hdPipes = new WeakMap<GPUDevice, { mod: GPUShaderModule; pipes: Map<string, Promise<GPURenderPipeline>> }>();
 
 export async function loadHdMap(device: GPUDevice, name: MapName, tier: Pick<Tier, "level">, mode: HdMode = "full"): Promise<HdMap | null> {
   const set = HD_SETS[name];
@@ -298,22 +298,24 @@ export async function loadHdMap(device: GPUDevice, name: MapName, tier: Pick<Tie
   if (!cache) hdPipes.set(device, (cache = { mod: device.createShaderModule({ code: PACK, label: "hd pack" }), pipes: new Map() }));
   const { mod, pipes } = cache;
   const samp = device.createSampler({ magFilter: "linear", minFilter: "linear", addressModeU: "repeat" });
-  const pipe = (entry: string, format: GPUTextureFormat) => {
+  // (B5, 16 Dec 2026 — LOAD-4: compiled asynchronously, awaited by the load; a refusal forgotten, asked again)
+  const pipe = (entry: string, format: GPUTextureFormat): Promise<GPURenderPipeline> => {
     let p = pipes.get(entry + format);
     if (!p) {
-      p = device.createRenderPipeline({
+      p = device.createRenderPipelineAsync({
         layout: "auto",
         vertex: { module: mod, entryPoint: "vs" },
         fragment: { module: mod, entryPoint: entry, targets: [{ format }] },
         primitive: { topology: "triangle-list" },
       });
+      p.catch(() => pipes.delete(entry + format));
       pipes.set(entry + format, p);
     }
     return p;
   };
   const kBuf = device.createBuffer({ size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
-  const draw = (entry: string, dst: GPUTexture, level: number, src: GPUTextureView) => {
-    const p = pipe(entry, dst.format);
+  const draw = async (entry: string, dst: GPUTexture, level: number, src: GPUTextureView) => {
+    const p = await pipe(entry, dst.format);
     const uses =
       entry === "copy" ? [0, 1] : entry === "fromSeas" ? [0] : entry === "fromHeight" ? [0, 1, 2] : entry === "fromDem" ? [3] : [0];
     const bind = device.createBindGroup({
@@ -337,8 +339,8 @@ export async function loadHdMap(device: GPUDevice, name: MapName, tier: Pick<Tie
     pass.end();
     device.queue.submit([enc.finish()]);
   };
-  const mips = (t: GPUTexture, srgb: boolean, entry = srgb ? "downSrgb" : "downLin") => {
-    for (let l = 1; l < t.mipLevelCount; l++) draw(entry, t, l, t.createView({ baseMipLevel: l - 1, mipLevelCount: 1 }));
+  const mips = async (t: GPUTexture, srgb: boolean, entry = srgb ? "downSrgb" : "downLin") => {
+    for (let l = 1; l < t.mipLevelCount; l++) await draw(entry, t, l, t.createView({ baseMipLevel: l - 1, mipLevelCount: 1 }));
   };
   const usage = GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_DST;
   const upload = (img: ImageBitmap) => {
@@ -364,8 +366,8 @@ export async function loadHdMap(device: GPUDevice, name: MapName, tier: Pick<Tie
       usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
     });
     device.queue.writeTexture({ texture: whole }, h.map, { bytesPerRow: h.W * 2 }, [h.W, h.H]);
-    draw("fromDem", t, 0, whole.createView());
-    mips(t, false, "downDem");
+    await draw("fromDem", t, 0, whole.createView());
+    await mips(t, false, "downDem");
     await device.queue.onSubmittedWorkDone();
     whole.destroy();
     return { relief: t, dem: { ...h, lo, hi } };
@@ -386,8 +388,8 @@ export async function loadHdMap(device: GPUDevice, name: MapName, tier: Pick<Tie
     usage,
   });
   const cSrc = upload(cImg);
-  draw("copy", color, 0, cSrc.createView());
-  mips(color, true);
+  await draw("copy", color, 0, cSrc.createView());
+  await mips(color, true);
   const small = await createImageBitmap(cImg, { resizeWidth: 64, resizeHeight: 32, resizeQuality: "high" });
   const cv = new OffscreenCanvas(64, 32);
   const ctx = cv.getContext("2d")!;
@@ -425,12 +427,12 @@ export async function loadHdMap(device: GPUDevice, name: MapName, tier: Pick<Tie
       usage,
     });
     const rSrc = upload(rImg);
-    if (set.normal) draw("copy", relief, 0, rSrc.createView());
+    if (set.normal) await draw("copy", relief, 0, rSrc.createView());
     else {
       device.queue.writeBuffer(kBuf, 0, new Float32Array([set.relief ?? 4, 1 / rImg.width, 1 / rImg.height, 0]));
-      draw("fromHeight", relief, 0, rSrc.createView());
+      await draw("fromHeight", relief, 0, rSrc.createView());
     }
-    mips(relief, false);
+    await mips(relief, false);
     rImg.close();
     rSrc.destroy();
     hasRelief = true;
@@ -443,8 +445,8 @@ export async function loadHdMap(device: GPUDevice, name: MapName, tier: Pick<Tie
       usage,
     });
     const sSrc = upload(sImg);
-    draw("fromSeas", relief, 0, sSrc.createView());
-    mips(relief, false);
+    await draw("fromSeas", relief, 0, sSrc.createView());
+    await mips(relief, false);
     sImg.close();
     sSrc.destroy();
   } else {

@@ -133,7 +133,7 @@ import {
   type MapName,
   utcOf,
 } from "./system/solar";
-import { buildDayClouds, dayCloudsPair, dayCloudsUrl } from "./system/day-clouds";
+import { buildDayClouds, dayCloudsPair, dayCloudsReady, dayCloudsUrl } from "./system/day-clouds";
 import { incidentAltitude, refractionParams, seaRefractivity, setRefractionTable } from "./system/refraction";
 import { moonLightShare, shadowParams } from "./eclipse/shadows-gpu";
 import { lookOf } from "./skychart";
@@ -2404,7 +2404,9 @@ export class Renderer {
     const failed = (d: { date: string }) => this.dayCloudsFail?.date === d.date && Date.now() - this.dayCloudsFail.at < 5 * 60e3;
     // (the next day's failing: the first alone)
     const ready = need.length === 0 || (need.length === 1 && need[0] === pair.b && failed(pair.b!));
-    if (ready) {
+    // (its two pipelines asked ahead, while the day's images download — B5: never compiled in the frame)
+    const pipesIn = dayCloudsReady(this.device, this.earthMaps.night.format);
+    if (ready && pipesIn) {
       const a = this.dayCloudsImages.get(pair.a.date)!;
       const b = pair.b ? (this.dayCloudsImages.get(pair.b.date) ?? null) : null;
       buildDayClouds(this.device, a.img, this.earthMaps.cube, this.earthMaps.night, b?.img ?? null, pair.hours);

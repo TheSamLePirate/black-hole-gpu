@@ -9,7 +9,18 @@ export class ChartOverlay {
   /** the overlay's module (read back at start-up for its compilation messages) */
   readonly module: GPUShaderModule;
   private linePipe: GPURenderPipeline;
-  private composites = new Map<GPUTextureFormat, GPURenderPipeline>();
+  /** B5 (16 Dec 2026 — LOAD-4) — the overlay's pipelines made after its creation (the composite and the magnetic volume's, by the
+   *  output's format): compiled asynchronously, null until in — the pass left out meanwhile —, a refusal asked again */
+  private late = new Map<string, GPURenderPipeline | null>();
+  private lateOf(key: string, desc: () => GPURenderPipelineDescriptor): GPURenderPipeline | null {
+    if (this.late.has(key)) return this.late.get(key) ?? null;
+    this.late.set(key, null);
+    this.device.createRenderPipelineAsync(desc()).then(
+      (p) => this.late.set(key, p),
+      () => this.late.delete(key),
+    );
+    return null;
+  }
   private ubuf: GPUBuffer;
   private vbuf: GPUBuffer | null = null;
   private cap = 0;
@@ -22,8 +33,7 @@ export class ChartOverlay {
   private magU: GPUBuffer | null = null;
   private magData: Float32Array | null = null;
   private magTex: GPUTexture | null = null;
-  private magPipe: GPURenderPipeline | null = null;
-  private magComps = new Map<GPUTextureFormat, GPURenderPipeline>();
+
   private magSamp: GPUSampler | null = null;
   /** (code: overlay.wgsl's source; depth: lines in space, hidden behind what the traced rays met nearer — AM7) */
   constructor(
@@ -101,6 +111,32 @@ export class ChartOverlay {
     imgH: number,
   ) {
     const d = this.device;
+    const magPipe = this.lateOf("mag", () => ({
+      layout: "auto",
+      vertex: { module: this.module, entryPoint: "vsFull" },
+      fragment: { module: this.module, entryPoint: "fsMagVol", targets: [{ format: "rgba16float" }] },
+      primitive: { topology: "triangle-list" },
+    }));
+    const comp = this.lateOf(`magComp/${format}`, () => ({
+      layout: "auto",
+      vertex: { module: this.module, entryPoint: "vsFull" },
+      fragment: {
+        module: this.module,
+        entryPoint: "fsMagComp",
+        // (a glow: added over the image, what it covers dimmed by its alpha — premultiplied)
+        targets: [
+          {
+            format,
+            blend: {
+              color: { srcFactor: "one", dstFactor: "one-minus-src-alpha" },
+              alpha: { srcFactor: "one", dstFactor: "one-minus-src-alpha" },
+            },
+          },
+        ],
+      },
+      primitive: { topology: "triangle-list" },
+    }));
+    if (!magPipe || !comp) return;
     // (at half the traced image's size: each texel its 2 × 2 block's ray and depth)
     const hw = Math.max(1, Math.ceil(imgW / 2)),
       hh = Math.max(1, Math.ceil(imgH / 2));
@@ -119,20 +155,14 @@ export class ChartOverlay {
     u.set(view, 32);
     u.set([imgW, imgH, hw, hh, outW, outH, 0, 0], 36);
     d.queue.writeBuffer(this.magU, 0, u);
-    this.magPipe ??= d.createRenderPipeline({
-      layout: "auto",
-      vertex: { module: this.module, entryPoint: "vsFull" },
-      fragment: { module: this.module, entryPoint: "fsMagVol", targets: [{ format: "rgba16float" }] },
-      primitive: { topology: "triangle-list" },
-    });
     const p1 = enc.beginRenderPass({
       colorAttachments: [{ view: this.magTex.createView(), loadOp: "clear", storeOp: "store", clearValue: [0, 0, 0, 0] }],
     });
-    p1.setPipeline(this.magPipe);
+    p1.setPipeline(magPipe);
     p1.setBindGroup(
       0,
       d.createBindGroup({
-        layout: this.magPipe.getBindGroupLayout(0),
+        layout: magPipe.getBindGroupLayout(0),
         entries: [
           { binding: 1, resource: { buffer: moments } },
           { binding: 5, resource: { buffer: this.magU } },
@@ -141,29 +171,6 @@ export class ChartOverlay {
     );
     p1.draw(3);
     p1.end();
-    let comp = this.magComps.get(format);
-    if (!comp) {
-      comp = d.createRenderPipeline({
-        layout: "auto",
-        vertex: { module: this.module, entryPoint: "vsFull" },
-        fragment: {
-          module: this.module,
-          entryPoint: "fsMagComp",
-          // (a glow: added over the image, what it covers dimmed by its alpha — premultiplied)
-          targets: [
-            {
-              format,
-              blend: {
-                color: { srcFactor: "one", dstFactor: "one-minus-src-alpha" },
-                alpha: { srcFactor: "one", dstFactor: "one-minus-src-alpha" },
-              },
-            },
-          ],
-        },
-        primitive: { topology: "triangle-list" },
-      });
-      this.magComps.set(format, comp);
-    }
     const p2 = enc.beginRenderPass({ colorAttachments: [{ view: out, loadOp: "load", storeOp: "store" }] });
     p2.setPipeline(comp);
     p2.setBindGroup(
@@ -181,30 +188,25 @@ export class ChartOverlay {
     p2.end();
   }
 
-  private composite(format: GPUTextureFormat) {
-    let p = this.composites.get(format);
-    if (!p) {
-      p = this.device.createRenderPipeline({
-        layout: "auto",
-        vertex: { module: this.module, entryPoint: "vsFull" },
-        fragment: {
-          module: this.module,
-          entryPoint: "fsComposite",
-          targets: [
-            {
-              format,
-              blend: {
-                color: { srcFactor: "src-alpha", dstFactor: "one-minus-src-alpha" },
-                alpha: { srcFactor: "one", dstFactor: "one-minus-src-alpha" },
-              },
+  private composite(format: GPUTextureFormat): GPURenderPipeline | null {
+    return this.lateOf(`composite/${format}`, () => ({
+      layout: "auto",
+      vertex: { module: this.module, entryPoint: "vsFull" },
+      fragment: {
+        module: this.module,
+        entryPoint: "fsComposite",
+        targets: [
+          {
+            format,
+            blend: {
+              color: { srcFactor: "src-alpha", dstFactor: "one-minus-src-alpha" },
+              alpha: { srcFactor: "one", dstFactor: "one-minus-src-alpha" },
             },
-          ],
-        },
-        primitive: { topology: "triangle-list" },
-      });
-      this.composites.set(format, p);
-    }
-    return p;
+          },
+        ],
+      },
+      primitive: { topology: "triangle-list" },
+    }));
   }
 
   /**
@@ -227,6 +229,9 @@ export class ChartOverlay {
   ) {
     if (this.magData) this.encodeVolume(enc, out, format, outW, outH, view, moments, imgW, imgH);
     if (!this.count || !this.vbuf) return;
+    // (its composite not in yet: the lines left out this frame — B5)
+    const pipe = this.composite(format);
+    if (!pipe) return;
     const d = this.device;
     if (!this.tex || this.tex.width !== outW || this.tex.height !== outH) {
       this.tex?.destroy();
@@ -256,7 +261,6 @@ export class ChartOverlay {
     lines.setVertexBuffer(0, this.vbuf);
     lines.draw(6, this.count);
     lines.end();
-    const pipe = this.composite(format);
     const comp = enc.beginRenderPass({ colorAttachments: [{ view: out, loadOp: "load", storeOp: "store" }] });
     comp.setPipeline(pipe);
     comp.setBindGroup(

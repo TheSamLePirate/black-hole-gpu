@@ -338,13 +338,41 @@ export function bakeNoise3d(device: GPUDevice): GPUTexture {
       GPUTextureUsage.COPY_SRC |
       GPUTextureUsage.COPY_DST,
   });
+  void bakeInto(device, tex);
+  void loadBlueNoise(device, tex);
+  return tex;
+}
+
+/** the noises and the formations baked into the texture once their three pipelines are in — compiled asynchronously (B5, 16 Dec 2026 —
+ *  LOAD-4: synchronously before, at the renderer's creation); until then the texture reads 0, long before the first traced image (its
+ *  kernel's compile is seconds) */
+async function bakeInto(device: GPUDevice, tex: GPUTexture) {
   const mod = device.createShaderModule({ code: BAKE, label: "noise bake" });
-  const pipe = device.createRenderPipeline({
-    layout: "auto",
-    vertex: { module: mod, entryPoint: "vs" },
-    fragment: { module: mod, entryPoint: "fs", targets: [{ format: "rgba16float" }] },
-    primitive: { topology: "triangle-list" },
-  });
+  let pipe: GPURenderPipeline, sculpt: GPUComputePipeline, sculptGiant: GPUComputePipeline;
+  try {
+    [pipe, sculpt, sculptGiant] = await Promise.all([
+      device.createRenderPipelineAsync({
+        layout: "auto",
+        vertex: { module: mod, entryPoint: "vs" },
+        fragment: { module: mod, entryPoint: "fs", targets: [{ format: "rgba16float" }] },
+        primitive: { topology: "triangle-list" },
+      }),
+      device.createComputePipelineAsync({
+        layout: "auto",
+        compute: { module: device.createShaderModule({ code: FORM_BAKE, label: "weather formations" }), entryPoint: "sculpt" },
+      }),
+      device.createComputePipelineAsync({
+        layout: "auto",
+        compute: {
+          module: device.createShaderModule({ code: GIANT_FORM_BAKE, label: "giant cloud formations" }),
+          entryPoint: "sculptGiant",
+        },
+      }),
+    ]);
+  } catch (e) {
+    console.warn("noise bake: not compiled", e);
+    return;
+  }
   const bufs: GPUBuffer[] = [];
   const enc = device.createCommandEncoder();
   const view = tex.createView();
@@ -364,19 +392,11 @@ export function bakeNoise3d(device: GPUDevice): GPUTexture {
     pass.draw(3);
     pass.end();
   }
-  const sculpt = device.createComputePipeline({
-    layout: "auto",
-    compute: { module: device.createShaderModule({ code: FORM_BAKE, label: "weather formations" }), entryPoint: "sculpt" },
-  });
   const bake = enc.beginComputePass({ label: "weather formations" });
   bake.setPipeline(sculpt);
   bake.setBindGroup(0, device.createBindGroup({ layout: sculpt.getBindGroupLayout(0), entries: [{ binding: 0, resource: view }] }));
   bake.dispatchWorkgroups(N / 8, N / 8, FORM_COUNT);
   bake.end();
-  const sculptGiant = device.createComputePipeline({
-    layout: "auto",
-    compute: { module: device.createShaderModule({ code: GIANT_FORM_BAKE, label: "giant cloud formations" }), entryPoint: "sculptGiant" },
-  });
   const bakeGiant = enc.beginComputePass({ label: "giant cloud formations" });
   bakeGiant.setPipeline(sculptGiant);
   bakeGiant.setBindGroup(
@@ -387,8 +407,6 @@ export function bakeNoise3d(device: GPUDevice): GPUTexture {
   bakeGiant.end();
   device.queue.submit([enc.finish()]);
   void device.queue.onSubmittedWorkDone().then(() => bufs.forEach((b) => b.destroy()));
-  void loadBlueNoise(device, tex);
-  return tex;
 }
 
 /** a float in [2⁻¹⁴, 1) as a half's bits (rounded to nearest; the two lowest ranks clamped to the smallest normal) */

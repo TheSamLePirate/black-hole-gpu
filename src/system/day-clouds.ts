@@ -134,7 +134,35 @@ fn coverOf(day: vec3f, bl: vec3f) -> vec2f {
  * The day's mosaic made into the cloud cover, in the green of the night cube (rg8: its every level; its red,
  * the lights, kept), the fixed day cube (its colour: the Blue Marble, its alpha: the fixed cover) read beside.
  */
-const dayPipes = new WeakMap<GPUDevice, { mod: GPUShaderModule; pipes: Map<string, GPURenderPipeline> }>();
+const dayPipes = new WeakMap<GPUDevice, { mod: GPUShaderModule; pipes: Map<string, GPURenderPipeline | null> }>();
+
+/** B5 (16 Dec 2026 — LOAD-4) — the two passes' pipelines for a night cube's format (they were compiled synchronously at the first day's
+ *  clouds, in the frame): asked asynchronously, once a device, a refusal asked again; true once both are in (buildDayClouds waits for it) */
+export function dayCloudsReady(device: GPUDevice, format: GPUTextureFormat): boolean {
+  let cache = dayPipes.get(device);
+  if (!cache) dayPipes.set(device, (cache = { mod: device.createShaderModule({ code: PACK, label: "day clouds" }), pipes: new Map() }));
+  const { mod, pipes } = cache;
+  let ok = true;
+  for (const entry of ["cover", "down"]) {
+    const key = `${entry}/${format}`;
+    if (pipes.get(key)) continue;
+    ok = false;
+    if (pipes.has(key)) continue;
+    pipes.set(key, null);
+    device
+      .createRenderPipelineAsync({
+        layout: "auto",
+        vertex: { module: mod, entryPoint: "vs" },
+        fragment: { module: mod, entryPoint: entry, targets: [{ format, writeMask: GPUColorWrite.GREEN }] },
+        primitive: { topology: "triangle-list" },
+      })
+      .then(
+        (p) => pipes.set(key, p),
+        () => pipes.delete(key),
+      );
+  }
+  return ok;
+}
 
 export function buildDayClouds(
   device: GPUDevice,
@@ -143,7 +171,9 @@ export function buildDayClouds(
   night: GPUTexture,
   next: ImageBitmap | null = null,
   hours = 0,
-): void {
+): boolean {
+  // (its pipelines not in yet: nothing made — the caller asks again)
+  if (!dayCloudsReady(device, night.format)) return false;
   const size = night.width;
   const levels = night.mipLevelCount;
   const upload = (m: ImageBitmap) => {
@@ -162,23 +192,8 @@ export function buildDayClouds(
   device.queue.writeBuffer(time, 0, new Float32Array([hours, next ? 1 : 0, 0, 0]));
   // (the green alone written: the lights stay. PLAN-REGLAGES-MACHINES B5: the module and its pipelines made once a device — before,
   // anew at each day's clouds)
-  let cache = dayPipes.get(device);
-  if (!cache) dayPipes.set(device, (cache = { mod: device.createShaderModule({ code: PACK, label: "day clouds" }), pipes: new Map() }));
-  const { mod, pipes } = cache;
-  const pipe = (entry: string) => {
-    const key = `${entry}/${night.format}`;
-    let p = pipes.get(key);
-    if (!p) {
-      p = device.createRenderPipeline({
-        layout: "auto",
-        vertex: { module: mod, entryPoint: "vs" },
-        fragment: { module: mod, entryPoint: entry, targets: [{ format: night.format, writeMask: GPUColorWrite.GREEN }] },
-        primitive: { topology: "triangle-list" },
-      });
-      pipes.set(key, p);
-    }
-    return p;
-  };
+  const pipes = dayPipes.get(device)!.pipes;
+  const pipe = (entry: string) => pipes.get(`${entry}/${night.format}`)!;
   const coverPipe = pipe("cover");
   const downPipe = pipe("down");
   const samp = device.createSampler({ magFilter: "linear", minFilter: "linear", mipmapFilter: "linear", addressModeU: "repeat" });
@@ -225,4 +240,5 @@ export function buildDayClouds(
     uni.destroy();
     time.destroy();
   });
+  return true;
 }

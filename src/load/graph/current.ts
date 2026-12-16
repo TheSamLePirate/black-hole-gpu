@@ -582,17 +582,7 @@ export const LOAD_BASELINE: readonly string[] = [
   // called there, read as late by the inventory until it followed them: scripts/load-inventory.ts calledOnlyInConstructor; the
   // ship's glassPipe out: its variants compiled asynchronously, asked ahead — ShipRenderer.glassOf; 4th lot: the canvases' mips
   // (MipGen: owed, made whole once in), the block encoder (blockPipeline, awaited), the BC7 study's own, the renderer's water tiles
-  // and history resample (askSmallPipes, at its creation))
-  "load4:late-sync:src/chartoverlay.ts#ChartOverlay.encodeVolume",
-  "load4:late-sync:src/chartoverlay.ts#ChartOverlay.composite",
-
-  "load4:late-sync:src/noise3d.ts#bakeNoise3d",
-
-  "load4:late-sync:src/system/day-clouds.ts#pipe",
-  "load4:late-sync:src/system/earth-maps.ts#Packer.pipe",
-
-  "load4:late-sync:src/system/earth-tiles.ts#EarthTiles.flushMips",
-
-  "load4:late-sync:src/system/hd-maps.ts#pipe",
-  "load4:late-sync:src/system/horizon-maps.ts#HorizonMaps.pipelines",
+  // and history resample (askSmallPipes, at its creation); 5th lot, the last: the sky chart's (lateOf), the noise bake (bakeInto),
+  // the day's clouds (dayCloudsReady), the Earth's packer and the HD maps' (awaited by their loads), the imagery's mips
+  // (askOrthoMip), the horizons' bake (pipelines) — LOAD-4 empty: no synchronous pipeline outside a constructor)
 ];
