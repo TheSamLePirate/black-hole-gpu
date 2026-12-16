@@ -1743,6 +1743,8 @@ export class Renderer {
     });
     // (the disk's turbulence: a tiling noise baked once)
     this.noise3d = bakeNoise3d(device);
+    // (the frame's small compute pipelines asked now, off the frame — B5)
+    this.askSmallPipes();
     this.giantTile = { state: "none", ms: 0, gpuMs: 0 };
     // (the detail scans' — linear between their mips: system/detail-scans.ts detailRead, one read a level pair)
     this.detailSampler = device.createSampler({
@@ -8609,33 +8611,14 @@ export class Renderer {
    * arguments' buffer. Launched over the whole screen with nothing to do, the water's three kernels cost 2.1 ms on kerr-mini (J0,
    * 13 Nov 2026); the marks written by the ground's kernels instead cost them ~0.8 ms.
    */
-  private encodeWaterTiles(enc: GPUCommandEncoder, t: Target): GPUBuffer {
+  private encodeWaterTiles(enc: GPUCommandEncoder, t: Target): GPUBuffer | null {
     const n = Math.ceil(t.width / 8) * Math.ceil(t.height / 8);
-    this.waterTilesPipe ??= this.device.createComputePipeline({
-      layout: "auto",
-      compute: {
-        module: this.device.createShaderModule({
-          label: "earth water: tiles",
-          code: `struct TileOut { count: atomic<u32>, y: u32, z: u32, pad: u32, list: array<u32> }
-@group(0) @binding(0) var<storage, read> moments: array<vec2f>;
-@group(0) @binding(1) var<storage, read_write> out: TileOut;
-// (the image's width and height, its tiles across)
-@group(0) @binding(2) var<uniform> U: vec4u;
-var<workgroup> wet: atomic<u32>;
-// (a pixel marked water — trace.wgsl RASTER_WATER, less its kind and a quarter of its cover: (−8, −5])
-@compute @workgroup_size(8, 8)
-fn main(@builtin(global_invocation_id) g: vec3u, @builtin(workgroup_id) w: vec3u, @builtin(local_invocation_index) li: u32) {
-  if (g.x < U.x && g.y < U.y) {
-    let mk = moments[g.y * U.x + g.x].x;
-    if (mk <= -5.0 && mk > -8.0) { atomicOr(&wet, 1u); }
-  }
-  workgroupBarrier();
-  if (li == 0u && atomicLoad(&wet) != 0u) { out.list[atomicAdd(&out.count, 1u)] = w.y * U.z + w.x; }
-}`,
-        }),
-        entryPoint: "main",
-      },
-    });
+    // (B5: its pipeline compiled asynchronously from the renderer's creation — never here; the water waits for it, a few ms at the
+    // start, long before the water's own kernel)
+    if (!this.waterTilesPipe) {
+      this.askSmallPipes();
+      return null;
+    }
     let w = t.waterTiles;
     if (!w || w.n !== n) {
       w?.out.destroy();
@@ -8671,6 +8654,69 @@ fn main(@builtin(global_invocation_id) g: vec3u, @builtin(workgroup_id) w: vec3u
     return w.out;
   }
   private waterTilesPipe: GPUComputePipeline | null = null;
+  /** B5 (16 Dec 2026 — LOAD-4) — the frame's two small compute pipelines, the water's tiles and the history's resample (they were
+   *  compiled synchronously at their first frame): asked asynchronously at the renderer's creation, asked again after a refusal; the
+   *  frame skips their pass until they are in */
+  private smallPipesAsked = false;
+  private askSmallPipes() {
+    if (this.smallPipesAsked) return;
+    this.smallPipesAsked = true;
+    const ask = (desc: GPUComputePipelineDescriptor, set: (p: GPUComputePipeline) => void) =>
+      this.device.createComputePipelineAsync(desc).then(set, () => {
+        this.smallPipesAsked = false;
+      });
+    if (!this.waterTilesPipe)
+      void ask(
+        {
+          layout: "auto",
+          compute: {
+            module: this.device.createShaderModule({
+              label: "earth water: tiles",
+              code: `struct TileOut { count: atomic<u32>, y: u32, z: u32, pad: u32, list: array<u32> }
+@group(0) @binding(0) var<storage, read> moments: array<vec2f>;
+@group(0) @binding(1) var<storage, read_write> out: TileOut;
+// (the image's width and height, its tiles across)
+@group(0) @binding(2) var<uniform> U: vec4u;
+var<workgroup> wet: atomic<u32>;
+// (a pixel marked water — trace.wgsl RASTER_WATER, less its kind and a quarter of its cover: (−8, −5])
+@compute @workgroup_size(8, 8)
+fn main(@builtin(global_invocation_id) g: vec3u, @builtin(workgroup_id) w: vec3u, @builtin(local_invocation_index) li: u32) {
+  if (g.x < U.x && g.y < U.y) {
+    let mk = moments[g.y * U.x + g.x].x;
+    if (mk <= -5.0 && mk > -8.0) { atomicOr(&wet, 1u); }
+  }
+  workgroupBarrier();
+  if (li == 0u && atomicLoad(&wet) != 0u) { out.list[atomicAdd(&out.count, 1u)] = w.y * U.z + w.x; }
+}`,
+            }),
+            entryPoint: "main",
+          },
+        },
+        (p) => (this.waterTilesPipe = p),
+      );
+    if (!this.resamplePipe)
+      void ask(
+        {
+          layout: "auto",
+          compute: {
+            module: this.device.createShaderModule({
+              code: `@group(0) @binding(0) var src: texture_2d<f32>;
+@group(0) @binding(1) var samp: sampler;
+@group(0) @binding(2) var dst: texture_storage_2d<rgba16float, write>;
+@compute @workgroup_size(8, 8)
+fn main(@builtin(global_invocation_id) g: vec3u) {
+  let size = textureDimensions(dst);
+  if (g.x >= size.x || g.y >= size.y) { return; }
+  let c = textureSampleLevel(src, samp, (vec2f(g.xy) + 0.5) / vec2f(size), 0.0);
+  textureStore(dst, g.xy, vec4f(c.rgb, min(c.a, 1.0)));
+}`,
+            }),
+            entryPoint: "main",
+          },
+        },
+        (p) => (this.resamplePipe = p),
+      );
+  }
   /** the sea's surface drawn this frame (encodeSeaSurface) */
   seaSurfaceDrawn = false;
 
@@ -9683,24 +9729,11 @@ fn main(@builtin(global_invocation_id) g: vec3u, @builtin(workgroup_id) w: vec3u
     const c = this.historyCarry;
     if (!c) return;
     this.historyCarry = null;
-    this.resamplePipe ??= this.device.createComputePipeline({
-      layout: "auto",
-      compute: {
-        module: this.device.createShaderModule({
-          code: `@group(0) @binding(0) var src: texture_2d<f32>;
-@group(0) @binding(1) var samp: sampler;
-@group(0) @binding(2) var dst: texture_storage_2d<rgba16float, write>;
-@compute @workgroup_size(8, 8)
-fn main(@builtin(global_invocation_id) g: vec3u) {
-  let size = textureDimensions(dst);
-  if (g.x >= size.x || g.y >= size.y) { return; }
-  let c = textureSampleLevel(src, samp, (vec2f(g.xy) + 0.5) / vec2f(size), 0.0);
-  textureStore(dst, g.xy, vec4f(c.rgb, min(c.a, 1.0)));
-}`,
-        }),
-        entryPoint: "main",
-      },
-    });
+    // (its resample not in yet — the first frames —: the history starts afresh, as without a carry)
+    if (!this.resamplePipe) {
+      this.askSmallPipes();
+      return;
+    }
     const dst = ta.hist[ta.idx]!;
     const pass = enc.beginComputePass();
     pass.setPipeline(this.resamplePipe);

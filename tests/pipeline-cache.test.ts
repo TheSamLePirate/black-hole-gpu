@@ -136,3 +136,45 @@ test("B5, 3rd lot — the craft's glass variants (the A320's, the deck's highlig
   expect(glassOf(3)?.label).toBe("3:true");
   expect(asked).toBe(3);
 });
+
+test("B5, 4th lot — the canvases' mips: no compile in a run; before the pipeline, the texture owed its mips, made whole once it is in", async () => {
+  const { MipGen } = await import("../src/mipgen");
+  const { dev, n, ok } = fakeDevice(true);
+  let passes = 0;
+  const d = dev as unknown as Record<string, unknown>;
+  d.createSampler = () => ({});
+  d.createBindGroup = () => ({});
+  d.createCommandEncoder = () => ({
+    beginRenderPass: () => (passes++, { setPipeline() {}, setBindGroup() {}, draw() {}, setScissorRect() {}, end() {} }),
+    finish: () => ({}),
+  });
+  d.queue = { submit: () => {} };
+  const tex = { format: "rgba8unorm", width: 8, height: 8, mipLevelCount: 4, createView: () => ({}) } as unknown as GPUTexture;
+  const m = new MipGen(dev);
+  // (negative: refused — nothing made, asked again at the next run)
+  expect(m.run(tex)).toBe(false);
+  await Bun.sleep(0);
+  expect(passes).toBe(0);
+  ok();
+  expect(m.run(tex, undefined, [[0, 0, 4, 4]])).toBe(false);
+  expect(m.run(tex)).toBe(false);
+  expect(n.render).toBe(2);
+  // (positive: in — the owed texture's mips made whole, its three levels; then each run makes them at once)
+  await Bun.sleep(0);
+  expect(passes).toBe(3);
+  expect(m.run(tex)).toBe(true);
+  expect(passes).toBe(6);
+  expect(n.render).toBe(2);
+});
+
+test("B5, 4th lot — the block encoder (BC7/BC5): compiled asynchronously once a device, a refusal asked again", async () => {
+  const { blockPipeline } = await import("../src/system/bc-encode");
+  const { dev, n, ok } = fakeDevice(true);
+  await expect(blockPipeline(dev, "bc7")).rejects.toThrow("refused");
+  await Bun.sleep(0);
+  ok();
+  const a = await blockPipeline(dev, "bc7");
+  expect(await blockPipeline(dev, "bc7")).toBe(a);
+  await blockPipeline(dev, "bc5");
+  expect(n.compute).toBe(3);
+});

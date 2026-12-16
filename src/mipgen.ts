@@ -25,26 +25,47 @@ export class MipGen {
     };
   }
 
-  private pipe(format: GPUTextureFormat) {
-    let p = this.pipes.get(format);
-    if (!p) {
-      p = this.device.createRenderPipeline(this.desc(format));
-      this.pipes.set(format, p);
-    }
-    return p;
-  }
+  /** the formats whose pipeline is compiling */
+  private warming = new Map<GPUTextureFormat, Promise<void>>();
+  /** the textures whose mips were left while their format's pipeline compiled: remade whole once it is in (B5) */
+  private owed = new Set<GPUTexture>();
 
-  /** Compiles the pipeline ahead of its first use (off the frame). */
-  async warm(format: GPUTextureFormat) {
-    if (this.pipes.has(format)) return;
-    const p = await this.device.createRenderPipelineAsync(this.desc(format));
-    if (!this.pipes.has(format)) this.pipes.set(format, p);
+  /** Compiles the pipeline ahead of its first use (off the frame), once; a refusal forgotten (asked again at the next run). Then
+   *  the textures owed their mips get them. */
+  warm(format: GPUTextureFormat): Promise<void> {
+    if (this.pipes.has(format)) return Promise.resolve();
+    let w = this.warming.get(format);
+    if (!w) {
+      w = this.device.createRenderPipelineAsync(this.desc(format)).then(
+        (p) => {
+          this.warming.delete(format);
+          if (!this.pipes.has(format)) this.pipes.set(format, p);
+          for (const t of [...this.owed])
+            if (t.format === format) {
+              this.owed.delete(t);
+              this.run(t);
+            }
+        },
+        () => {
+          this.warming.delete(format);
+        },
+      );
+      this.warming.set(format, w);
+    }
+    return w;
   }
 
   /** Remakes tex's mips from its level 0 (a texture with RENDER_ATTACHMENT and TEXTURE_BINDING) — within `rects` alone
-   *  when given ([x, y, w, h] of level 0, px: an atlas's cells redrawn — the rest of each level kept). */
-  run(tex: GPUTexture, enc?: GPUCommandEncoder, rects?: [number, number, number, number][]) {
-    const pipe = this.pipe(tex.format);
+   *  when given ([x, y, w, h] of level 0, px: an atlas's cells redrawn — the rest of each level kept). Never compiles in the
+   *  frame (B5, 16 Dec 2026 — LOAD-4): before its format's pipeline is in, the texture is owed its mips, made whole when it is
+   *  (warm); returns whether they were made now. */
+  run(tex: GPUTexture, enc?: GPUCommandEncoder, rects?: [number, number, number, number][]): boolean {
+    const pipe = this.pipes.get(tex.format);
+    if (!pipe) {
+      this.owed.add(tex);
+      void this.warm(tex.format);
+      return false;
+    }
     let lv = this.levels.get(tex);
     if (!lv) {
       lv = [];
@@ -87,5 +108,6 @@ export class MipGen {
       pass.end();
     });
     if (!enc) this.device.queue.submit([e.finish()]);
+    return true;
   }
 }

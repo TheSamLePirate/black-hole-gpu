@@ -51,7 +51,7 @@ import { USA_LUT } from "./usa-colour";
 import { MAPTERHORN_Z1, mapterhornUrl, USA_OUTLINE, usgsImageryUrl } from "./usa-ground";
 import { IGN_MNH } from "./ign-canopy";
 import { ArrivalLog } from "./tile-arrivals";
-import { blockCompress, canBlockCompress } from "./bc-encode";
+import { blockCompress, blockPipeline, canBlockCompress } from "./bc-encode";
 import {
   FrameBudget,
   MipBatch,
@@ -1523,8 +1523,11 @@ export class EarthTiles {
   if (max(p.x, max(p.y, p.z)) > 0.0) { atomicAdd(&acc[2], 1u); }
 }`,
     });
-    const copyPipe = d.createComputePipeline({ layout: "auto", compute: { module: copyModule, entryPoint: "main" } });
-    const cmpPipe = d.createComputePipeline({ layout: "auto", compute: { module: cmpModule, entryPoint: "main" } });
+    // (a study's own pipelines, off the frame — B5)
+    const [copyPipe, cmpPipe] = await Promise.all([
+      d.createComputePipelineAsync({ layout: "auto", compute: { module: copyModule, entryPoint: "main" } }),
+      d.createComputePipelineAsync({ layout: "auto", compute: { module: cmpModule, entryPoint: "main" } }),
+    ]);
     const mipBytesOf = (w: number, bpp: number) => {
       let b = 0;
       for (let l = 0; l < mips; l++) b += Math.max(1, w >> l) ** 2 * bpp;
@@ -1567,8 +1570,10 @@ export class EarthTiles {
         d.queue.submit([enc.finish()]);
       }
       await d.queue.onSubmittedWorkDone();
+      // (its encoder compiled before the clock starts: the encode timed, not the compile)
+      await blockPipeline(d, "bc7");
       const t0 = performance.now();
-      const bc = blockCompress(d, flat, "bc7");
+      const bc = await blockCompress(d, flat, "bc7");
       await d.queue.onSubmittedWorkDone();
       const encodeMs = performance.now() - t0;
       const psnrByMip: number[] = [];

@@ -176,14 +176,18 @@ fn bc5(@builtin(global_invocation_id) gid: vec3u) {
 
 export type BlockFormat = "bc7" | "bc5";
 
-const pipes = new WeakMap<GPUDevice, Map<BlockFormat, GPUComputePipeline>>();
-function pipeline(device: GPUDevice, f: BlockFormat) {
+const pipes = new WeakMap<GPUDevice, Map<BlockFormat, Promise<GPUComputePipeline>>>();
+/** a format's encoder, compiled asynchronously once a device (B5, 16 Dec 2026 — LOAD-4: it was compiled synchronously at the first
+ *  map compressed, in the frame); a refusal forgotten (asked again) */
+export function blockPipeline(device: GPUDevice, f: BlockFormat): Promise<GPUComputePipeline> {
   let m = pipes.get(device);
   if (!m) pipes.set(device, (m = new Map()));
   let p = m.get(f);
   if (!p) {
     const module = device.createShaderModule({ code: ENCODE, label: "block compression" });
-    m.set(f, (p = device.createComputePipeline({ layout: "auto", compute: { module, entryPoint: f } })));
+    p = device.createComputePipelineAsync({ layout: "auto", compute: { module, entryPoint: f } });
+    p.catch(() => m.delete(f));
+    m.set(f, p);
   }
   return p;
 }
@@ -196,7 +200,8 @@ export const canBlockCompress = (device: GPUDevice) => device.features.has("text
  * (colour; an sRGB view allowed: "bc7-rgba-unorm-srgb") or BC5 (its red and green). The source is left
  * to the caller.
  */
-export function blockCompress(device: GPUDevice, srcTex: GPUTexture, f: BlockFormat): GPUTexture {
+export async function blockCompress(device: GPUDevice, srcTex: GPUTexture, f: BlockFormat): Promise<GPUTexture> {
+  const p = await blockPipeline(device, f);
   const format: GPUTextureFormat = f === "bc7" ? "bc7-rgba-unorm" : "bc5-rg-unorm";
   const dst = device.createTexture({
     size: [srcTex.width, srcTex.height],
@@ -205,7 +210,6 @@ export function blockCompress(device: GPUDevice, srcTex: GPUTexture, f: BlockFor
     mipLevelCount: srcTex.mipLevelCount,
     usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
   });
-  const p = pipeline(device, f);
   for (let l = 0; l < srcTex.mipLevelCount; l++) {
     const w = Math.max(1, srcTex.width >> l),
       h = Math.max(1, srcTex.height >> l);

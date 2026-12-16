@@ -451,11 +451,15 @@ _Généré le 2026-12-15T16:52:27Z sur `7528f0dee` (arbre de travail) par `bun s
 
 #### B.5 Pipelines synchrones hors d'un constructeur (35)
 
-*État au 16 déc. 2026 : 13 au cliquet `LOAD-4` (`src/load/graph/current.ts`) — B5 a rendu asynchrones la tuile des géantes, la carte 3D
+*État au 16 déc. 2026 : 8 au cliquet `LOAD-4` (`src/load/graph/current.ts`) — B5 a rendu asynchrones la tuile des géantes, la carte 3D
 (1er lot, 15 déc.), puis le drapé et les lignes SIG, les calques du télescope, les feux du trafic (2ᵉ lot, 16 déc.), puis les variantes
 de la verrière du vaisseau, demandées d'avance (3ᵉ lot, 16 déc. : `ShipRenderer.glassOf`) ; le même lot a retiré cinq faux positifs —
 le personnage (`grassPipe`, `compute`), la mer (`SeaFft.pipe`), le vaisseau (`cp`, `plume`) compilent dans leur constructeur, par une
-aide que l'inventaire suit désormais. La liste ci-dessous est l'inventaire d'origine.*
+aide que l'inventaire suit désormais. Le 4ᵉ lot (16 déc.) : les mips des écrans (`MipGen` — la texture leur est due, refaite entière
+dès son pipeline prêt), l'encodeur BC7/BC5 des cartes HD (`blockPipeline`, attendu) et l'étude BC7, l'eau en tuiles et le
+rééchantillonnage de l'historique (`Renderer.askSmallPipes`, demandés à la création). Restent la carte (`chartoverlay` ×2), le bruit 3D
+(appelé du constructeur du renderer : faux positif que l'inventaire ne suit pas d'un fichier à l'autre), les nuages de jour, la Terre
+(`Packer`, `flushMips`, `hd-maps`, `horizon-maps`). La liste ci-dessous est l'inventaire d'origine.*
 
 | site | dans | quoi |
 |---|---|---|

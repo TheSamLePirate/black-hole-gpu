@@ -463,8 +463,8 @@ export async function loadHdMap(device: GPUDevice, name: MapName, tier: Pick<Tie
   let c = color;
   let r = relief;
   if (canBlockCompress(device)) {
-    if (fits(color)) c = blockCompress(device, color, "bc7");
-    if (hasRelief && !dem && fits(relief)) r = blockCompress(device, relief, "bc5");
+    if (fits(color)) c = await blockCompress(device, color, "bc7");
+    if (hasRelief && !dem && fits(relief)) r = await blockCompress(device, relief, "bc5");
     await device.queue.onSubmittedWorkDone();
     if (c !== color) color.destroy();
     if (r !== relief) relief.destroy();

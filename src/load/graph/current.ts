@@ -580,19 +580,17 @@ export const LOAD_BASELINE: readonly string[] = [
   // LOAD-4 — the synchronous pipelines outside a constructor (file#function)
   // (16 Dec 2026, B5: the character's grassPipe and compute, the sea's pipe, the ship's cp and plume out — constructors' helpers only
   // called there, read as late by the inventory until it followed them: scripts/load-inventory.ts calledOnlyInConstructor; the
-  // ship's glassPipe out: its variants compiled asynchronously, asked ahead — ShipRenderer.glassOf)
+  // ship's glassPipe out: its variants compiled asynchronously, asked ahead — ShipRenderer.glassOf; 4th lot: the canvases' mips
+  // (MipGen: owed, made whole once in), the block encoder (blockPipeline, awaited), the BC7 study's own, the renderer's water tiles
+  // and history resample (askSmallPipes, at its creation))
   "load4:late-sync:src/chartoverlay.ts#ChartOverlay.encodeVolume",
   "load4:late-sync:src/chartoverlay.ts#ChartOverlay.composite",
 
-  "load4:late-sync:src/mipgen.ts#MipGen.pipe",
   "load4:late-sync:src/noise3d.ts#bakeNoise3d",
-  "load4:late-sync:src/renderer.ts#Renderer.encodeWaterTiles",
-  "load4:late-sync:src/renderer.ts#Renderer.carryHistory",
 
-  "load4:late-sync:src/system/bc-encode.ts#pipeline",
   "load4:late-sync:src/system/day-clouds.ts#pipe",
   "load4:late-sync:src/system/earth-maps.ts#Packer.pipe",
-  "load4:late-sync:src/system/earth-tiles.ts#EarthTiles.bc7Study",
+
   "load4:late-sync:src/system/earth-tiles.ts#EarthTiles.flushMips",
 
   "load4:late-sync:src/system/hd-maps.ts#pipe",
