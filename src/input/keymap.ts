@@ -15,6 +15,7 @@ export type KeyLayer = "system" | "flight" | "time" | "scene" | "character";
 export type KeyAction =
   // system
   | "tools"
+  | "loadsDebug"
   | "obcConsole"
   | "gameMode"
   | "atlas"
@@ -574,9 +575,9 @@ export const KEYMAP: KeySection[] = [
         bind: [codes("system", "F8", "skyEvents", { shift: true })],
       },
       {
-        keys: "F10",
-        text: "Game tools (developers: a local build or ?dev) — status, placement, targets, time, performance",
-        bind: [codes("system", "F10", "tools")],
+        keys: "F10 · ⇧F10",
+        text: "Game tools (developers: a local build or ?dev) — status, placement, targets, time, performance · the loads debugger (the Labo's ⋯): compiles, predictions, preloads, tiles, workers, memory on a live timeline",
+        bind: [codes("system", "F10", "tools", { shift: false }), codes("system", "F10", "loadsDebug", { shift: true })],
       },
       {
         keys: "F11 · ⌃\\ · ⌃²",

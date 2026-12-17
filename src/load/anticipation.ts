@@ -5,6 +5,8 @@
 // (late: the frame drew a stand-in or stage 0 meanwhile), or dropped unused (a compile for nothing). The renderer keeps a queued
 // compile wanted while its key is here (renderer.wanted). Pure: tested under Bun (tests/anticipation.test.ts).
 
+import { type LoadTrace, loadTrace } from "./trace";
+
 /** who asked a key ahead */
 export type AnticipationSource = "title" | "voyage" | "ahead" | "calibration" | "menu";
 
@@ -44,6 +46,11 @@ const KEEP = 200;
 export class AnticipationQueue {
   private live = new Map<number, Anticipation>();
   private past: Anticipation[] = [];
+  /** each key's span in the loads' trace (load/trace.ts, lane « ahead »): from its asking to its kernel ready — or its use, late, or
+   *  its drop —, its outcome said */
+  private spans = new Map<number, number>();
+
+  constructor(private trace: LoadTrace = loadTrace) {}
 
   /** a key asked ahead by `source`; asked again (any source), it stays one entry. True when new. */
   ask(source: AnticipationSource, key: number, now: number): boolean {
@@ -51,7 +58,16 @@ export class AnticipationQueue {
     const e = this.live.get(key);
     if (e) return false;
     this.live.set(key, { key, source, askedAt: now, readyAt: null, usedAt: null, droppedAt: null });
+    this.spans.set(key, this.trace.begin("ahead", `${source} · ${key}`, { source, key }));
     return true;
+  }
+
+  /** the key's span closed with its outcome (once) */
+  private close(key: number, ok: boolean, outcome: string) {
+    const id = this.spans.get(key);
+    if (id === undefined) return;
+    this.spans.delete(key);
+    this.trace.end(id, ok, { outcome });
   }
 
   /** the keys a source asked given up (the title closed, the voyage over); a key in use stays in the past as used. Their count */
@@ -62,6 +78,8 @@ export class AnticipationQueue {
       e.droppedAt = now;
       this.live.delete(k);
       this.keep(e);
+      if (e.readyAt === null) this.close(k, false, "dropped");
+      else this.trace.mark("ahead", `wasted · ${k}`, { source: e.source, key: k });
       n++;
     }
     return n;
@@ -76,6 +94,7 @@ export class AnticipationQueue {
       e.droppedAt = now;
       this.live.delete(k);
       this.keep(e);
+      this.close(k, false, "dropped");
       n++;
     }
     return n;
@@ -96,11 +115,17 @@ export class AnticipationQueue {
    */
   frame(now: number, cameraKey: number, ready: (key: number) => boolean) {
     for (const [k, e] of this.live) {
-      if (e.readyAt === null && ready(k)) e.readyAt = now;
+      if (e.readyAt === null && ready(k)) {
+        e.readyAt = now;
+        this.close(k, true, "ready");
+      }
       if (k === cameraKey) {
         e.usedAt = now;
         this.live.delete(k);
         this.keep(e);
+        // (used before its kernel was there: late — the span closed at its use; in time: the use marked, with its head start)
+        if (e.readyAt === null) this.close(k, true, "late");
+        else this.trace.mark("ahead", `used · ${k}`, { source: e.source, key: k, headStartMs: Math.round(now - e.readyAt) });
       }
     }
   }

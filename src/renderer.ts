@@ -51,6 +51,7 @@ import { AnticipationQueue } from "./load/anticipation";
 import { CALIBRATION_MAX, calibrationCounts, fingerprint, keyCostEta, TITLE_MAIN } from "./load/calibration";
 import { firstLaunchKeys, keysOfVias, sceneKeys } from "./load/reachable";
 import { REACHABLE_KEYS, START_KEYS } from "./load/reachable-keys";
+
 import { WgslSpecialiser } from "./system/wgsl-specialise";
 import { RASTER_HINT_BINDING, RASTER_HINT_TEXTURE_LIMIT, SUN_SHADOW_BINDING, SUN_SHADOW_TEXTURE_LIMIT } from "./system/terrain-raster-hint";
 import {
@@ -1884,11 +1885,14 @@ export class Renderer {
     // minute or more, and a synchronous compile stalls the GPU process until the browser's watchdog kills it)
     const mkTrace = (quality: boolean) =>
       device.createComputePipelineAsync({
+        // (the loads' trace reads « trace <entry> <key> » as a kernel of the tracer — load/trace.ts pipelineLane)
+        label: `trace main${quality ? " (quality)" : ""} general`,
         layout: this.mainLayout,
         compute: { module: traceModule, entryPoint: "main", constants: { QUALITY_PIPELINE: quality ? 1 : 0 } },
       });
     const mkLut = (quality: boolean) =>
       device.createComputePipelineAsync({
+        label: `trace lut${quality ? " (quality)" : ""} general`,
         layout: this.lutLayout,
         compute: { module: traceModule, entryPoint: "lut", constants: { QUALITY_PIPELINE: quality ? 1 : 0 } },
       });
@@ -1919,6 +1923,7 @@ export class Renderer {
           mkTrace(false),
           device.createComputePipelineAsync({
             layout,
+            label: "trace env general",
             compute: { module: traceModule, entryPoint: "env", constants: { QUALITY_PIPELINE: 0 } },
           }),
         ]).catch((e) => {
@@ -7739,6 +7744,8 @@ export class Renderer {
         ? await this.specialisedModule(constants, ep, `${key}:${entryPoint}:${quality ? 1 : 0}`)
         : this.traceModule;
       return this.device.createComputePipelineAsync({
+        // (the loads' trace reads « trace <entry> <key> » as a kernel of the tracer, its key decoded — load/trace.ts pipelineLane)
+        label: `trace ${entryPoint}${quality ? " (quality)" : ""} ${key}`,
         layout:
           entryPoint === "clouds"
             ? this.cloudsLayout!
@@ -12725,6 +12732,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
         const t0 = performance.now();
         void d
           .createComputePipelineAsync({
+            label: "cloudShadow",
             layout: d.createPipelineLayout({ bindGroupLayouts: [this.traceLayout, layout] }),
             compute: {
               module: this.traceModule,
@@ -12807,6 +12815,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
         const t0 = performance.now();
         void d
           .createComputePipelineAsync({
+            label: "cloudLightVolume",
             layout: d.createPipelineLayout({ bindGroupLayouts: [this.traceLayout, layout] }),
             compute: {
               module: this.traceModule,
@@ -12889,6 +12898,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
         const t0 = performance.now();
         void d
           .createComputePipelineAsync({
+            label: "skyAmbient",
             layout: d.createPipelineLayout({ bindGroupLayouts: [this.traceLayout, layout] }),
             compute: {
               module: this.traceModule,
@@ -15834,6 +15844,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     const module = d.createShaderModule({ code: this.traceSource });
     const pipeline = await d.createComputePipelineAsync({
       layout: "auto",
+      label: "precision probe",
       compute: { module, entryPoint: "probe", constants: { QUALITY_PIPELINE: 1 } },
     });
     const params = new Float32Array(PARAM_VEC4S * 4);

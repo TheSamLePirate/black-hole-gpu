@@ -25,7 +25,12 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 17 déc. 02:00 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 17 déc. 04:50 UTC)
+
+**Débogueur des chargements (17 déc.)** — Labo › ⋯ ou ⇧F10 : une frise en direct de tout ce que le jeu prépare. On y voit les noyaux
+et les pipelines compilés, les clés prédites (à temps, en retard, abandonnées), les étapes, le réseau, les textures, les tuiles et
+les workers, au-dessus de la bande des images (I/V/A/B). Sept cartes en dessous, dont la mémoire GPU, recensée désormais sur toute
+page. La même chose est lisible par `__bh.loads.trace()` et par TARS (`loads` debug / trace). e2e `loads-debug` ; coût non mesuré.
 
 **Décision de Sam (15 déc.) : plus de mode tracé à la surface de la Terre.** Le sol et le décor proches se rendent en raster
 seulement ; le chemin tracé n'y est plus validé ni mesuré. Son retrait (réglage `earthPipeline`, noyaux, compilations) reste à
@@ -178,6 +183,55 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-17 04:50 UTC — Le débogueur des chargements : une trace commune des travaux, une fenêtre du Labo pour la lire
+
+- Contribution à la destination : §19 (expérience complète : chargements et compilations lisibles), §8 (mesurer ce qui se prépare
+  avant de l'optimiser), §7 (une responsabilité par lecteur). Demande de Sam du 17 déc. (« un debug panel qui montre tout l'état des
+  compilations, prédictions, préchargements… », « AAA, parfait », pour servir plus tard au lore) ; ses choix : fenêtre dans le jeu,
+  frise + cartes, quatre familles (compilations et prédictions, tuiles et textures, assets et workers, image GPU et mémoire), Labo seul.
+- Réalisé :
+  - `src/load/trace.ts` : la trace des travaux en un anneau borné, sur l'horloge de la page — huit voies (noyaux du traceur, autres
+    pipelines, prédictions, étapes, réseau, textures, tuiles, workers), des marques, l'intervalle et la classe I/V/A/B de chaque image ;
+    `packRows`, `pipelineLane`, `urlKind`, `traceDigest`.
+  - Ses producteurs : `fetch` et `Worker` enveloppés au démarrage (`load/trace-wire.ts`, `load/trace-boot.ts`, premier import de
+    `main.ts`) ; les pipelines par l'unique suivi du device (`gpu-pipelines.ts trackPipelines`, pas une seconde enveloppe) ; la file
+    d'anticipation (une voie par clé demandée, son issue : à temps, en retard, abandonnée), les étapes de `loading.ts`, la publication des
+    pages de tuiles, les KTX2 (`ktxQueue()`).
+  - Libellés `trace <entrée>[ (quality)] <clé>` sur les noyaux du traceur, et sur sept pipelines sans libellé.
+  - La mémoire GPU : le recensement de `bench/vram.ts` tourne désormais sur toute page (`installVramCensus`). Le journal des appels
+    WebGPU reste réservé à `#vram`. Défaut corrigé au passage : sous `#vram`, l'appelant d'une texture sans libellé nommait l'enveloppe
+    du journal au lieu de l'appelant. Une première comptabilité propre à la trace a été retirée, pour ne garder qu'un seul livre.
+  - `src/load/loads-debug-model.ts` : sept cartes pures (image, compilations, prédictions, attente, tuiles et textures, assets et
+    workers, GPU et mémoire), leur ton et leurs lignes en français et en anglais.
+  - `src/ui/loads-debug.ts` et sa feuille de style : fenêtre du WindowManager.
+    - En haut, la frise : bande des images, une voie par famille, barres rayées tant qu'elles tournent, rouges en échec.
+    - Contrôles : figer, 15 s / 1 min / 5 min, survol (infobulle), clic (inspecteur), copier la trace, effacer.
+    - En dessous, les cartes.
+    - Rafraîchie seulement ouverte : frise à 20 Hz, cartes à 10 Hz.
+  - Les accès : Labo › ⋯ « Débogueur des chargements », ⇧F10 (F10 reste aux outils), `__bh.loads.debug.*`, `__bh.loads.trace()`,
+    `__bh.loads.cards()`. TARS : `interface` open: loads, et `loads` debug / trace / freeze / resume / clear_trace.
+  - Les graphes : surface `loads-debug` (graphe courant et cible), l'entrée `lab:more`, ses actions, la transition, les manifestes de
+    complétude ; la voie TARS de la surface (`surfaces-parity`) ; la carte des preuves.
+- Preuves :
+  - Tests unitaires : `load-trace`, `load-trace-wire` (fetch, Worker, `trackPipelines` sur des faux, globaux restaurés),
+    `loads-debug-model` (témoins positifs et négatifs des tons), `vram-census`, `anticipation`, graphes d'UI, `keymap`,
+    `surfaces-parity`, `e2e-catalogue`, `tars-tools` : tout passe. tsc, Biome, `check:proofs`, `proof-map --check` et
+    `pipeline-inventory --check` passent aussi (annexe régénérée).
+  - e2e `loads-debug` (ce Mac, headless, `game:artemis` sans tuiles) : passe. Par voie : noyaux 4, pipelines 100, textures 59,
+    workers 95, étapes 10. Les tuiles, bloquées par l'e2e, sont toutes en rouge, comme attendu. Une clé de calibration apparaît dans
+    la voie des prédictions. Mémoire : 1 208 Mio, pic 1 377 (observé).
+  - e2e `ui-explore` : 5/5. La surface est ouverte, fermée par Échap et par son action, sans fuite. Rapport recopié dans
+    `docs/progress/verification/ui-explore.json`.
+  - `check:impact` et l'e2e `ui-graph-census` : voir le commit.
+- Limites / transitions restantes :
+  - Le coût de la trace fermée (un span par travail) et de la fenêtre ouverte n'est pas mesuré.
+  - La voie des workers est une approximation : une demande est close par la réponse suivante.
+  - Une texture sans libellé n'est nommée que par son appelant. Les plus grosses (une BC7 4096×4096×6 de 128 Mio, des rgba16float
+    4096×2048) mériteraient un libellé.
+  - Les tuiles d'IGN, bloquées dans l'e2e, n'ont pas été vues réussir dans la frise.
+- Suite : libeller les grosses textures sans nom. Lire avec cette frise la saccade du lancement à froid et l'attente du départ (D40).
+  Plus tard, une vue « lore » qui pourra se nourrir de `__bh.loads.trace()`.
 
 ### 2026-12-17 02:00 UTC — PLAN-REGLAGES-MACHINES D41 : EW2 clos, le noyau général reste tel quel
 

@@ -1,3 +1,5 @@
+// (first: the loads' trace wraps fetch and Worker before any other module may use them — load/trace-boot.ts)
+import "./load/trace-boot";
 import { airportExperience } from "./traffic/experience";
 import { loadAirportNet } from "./game/airportfetch";
 import { AirportActivity } from "./traffic/airport-activity";
@@ -416,6 +418,10 @@ import { ENVIRONMENTS, envTracker, sunDegAt } from "./quality/environment";
 import { machineNow } from "./quality/machine";
 import { browserOf, deliverSheet, MachineSheetAction, SHEET_SECONDS } from "./quality/machine-sheet";
 import { loadRegister } from "./load/register";
+import { type GpuMemory, loadTrace, traceDigest } from "./load/trace";
+import { type DebugSources, debugCards } from "./load/loads-debug-model";
+import { LoadsDebugWindow } from "./ui/loads-debug";
+import { ktxQueue } from "./system/ktx2";
 import { preventPageZoom } from "./ui/nozoom";
 import { watchMobile } from "./ui/mobile";
 import { TouchFlight } from "./ui/touchflight";
@@ -440,7 +446,7 @@ import { JitterProbe } from "./jitter/probe";
 import { analyze as analyzeJitter, type AnalyzeOptions } from "./jitter/analyze";
 import { dateNow } from "./util/now";
 import { KerrBench } from "./bench/runner";
-import { installVramHook } from "./bench/vram";
+import { installVramHook, vram, vramCensus } from "./bench/vram";
 import { BenchScreen } from "./ui/bench";
 import { setSteady } from "./ui/clock";
 import { applyPalette } from "./ui/hudkit";
@@ -1113,6 +1119,51 @@ async function main() {
   });
   /** the Labo's « Loads » group (Render tab), refreshed with the meters while it is shown */
   const labLoads = new LabLoadsView();
+  // (the Labo's loads debugger — ui/loads-debug.ts: the trace's timeline and the systems' cards. Its sources read here, ten times a
+  // second while it is open; the window made at its first opening — the Labo's ⋯, ⇧F10, __bh.loads.debug, TARS's interface.open:loads)
+  // (the GPU's memory: the page's one census — bench/vram.ts, installed by load/trace-boot.ts)
+  const gpuMemoryNow = (): GpuMemory | null => {
+    const v = vram();
+    return v && { mib: v.mib, peakMiB: v.peakMiB, gpuWrittenMiB: v.gpuWrittenMiB, top: vramCensus(12) ?? [] };
+  };
+  const loadsDebugSources = (): DebugSources => {
+    const now = performance.now();
+    const r = renderer as Renderer | undefined;
+    let scale: number | null = null;
+    try {
+      scale = governor.renderScale;
+    } catch {
+      /* (before the governor is made: unknown) */
+    }
+    return {
+      now,
+      budgetMs: r ? r.frameBudget(settings) : 0,
+      gpuMs: r?.lastGpuMs ?? 0,
+      scale,
+      frames: loadTrace.frameStats(10, now),
+      compiles: r
+        ? {
+            running: r.compilingNow,
+            pending: r.compilesPending,
+            heldQuiet: r.compilesHeldQuiet,
+            etaS: r.sceneCompileEta(),
+            report: r.compileReport(),
+          }
+        : null,
+      anticipation: r ? r.anticipation.report() : null,
+      calibration: loadsAction.notice(),
+      wait: waitTracker.state,
+      tiles: r?.earthTiles ? { pending: r.earthTiles.pending, pages: r.earthTiles.pages.size } : null,
+      ktx: ktxQueue(),
+      lanes: loadTrace.laneCounts(),
+      running: loadTrace.running(),
+      passes: r ? r.prof.table(60).map((p) => ({ label: p.label, ms: p.ms })) : [],
+      memory: gpuMemoryNow(),
+    };
+  };
+  const loadsTraceDump = () => ({ ...loadTrace.dump(), memory: gpuMemoryNow() });
+  let loadsDebugWin: LoadsDebugWindow | null = null;
+  const loadsDebug = () => (loadsDebugWin ??= new LoadsDebugWindow({ trace: loadTrace, sources: loadsDebugSources, dump: loadsTraceDump }));
   /** the sheet made for the player (the Labo's, TARS's): measured, downloaded and copied; what to tell him */
   const machineSheetForPlayer = async () => {
     const s = await machineSheet.run(SHEET_SECONDS, { deliver: true });
@@ -1140,6 +1191,7 @@ async function main() {
     connectController: HidPads.supported ? () => connectController() : undefined,
     shareUrl: () => tools.shareLink(),
     machineSheet: machineSheetForPlayer,
+    loadsDebug: () => loadsDebug().toggle(true),
     sectionExtra: (section) => {
       if (section !== "render") return null;
       labLoads.update(loadsAction.summary());
@@ -4866,6 +4918,9 @@ async function main() {
       if (!e.repeat && flying()) wheel.open(orderItems(), { fr: "Patrouille", en: "Flight" });
     },
     tools: () => DEV_TOOLS && toolsWin.toggle(),
+    loadsDebug: (e) => {
+      if (!e.repeat) loadsDebug().toggle();
+    },
     obcConsole: () => obcConsole.toggle(),
     gameMode: (e, m) => {
       if (!e.repeat) setGameMode(m as GameMode);
@@ -10341,6 +10396,7 @@ async function main() {
         wheel: () => wheel.open(wheelItems(), { fr: "Actions", en: "Actions" }),
         hud: () => actions["btn-info"]!(),
         obc: () => obcConsole.open(),
+        loads: () => loadsDebug().toggle(true),
         tars: () => tarsPanel.show(),
         fleet: () => fleetPanel.open(),
         spacemissions: () => spaceMissionPanel(spaceMissionHost),
@@ -10369,6 +10425,12 @@ async function main() {
     zones: () => pwa.zones ?? null,
     machineSheet,
     loads: loadsAction,
+    loadsDebug: {
+      cards: () => debugCards(loadsDebugSources()),
+      trace: () => traceDigest(loadTrace, gpuMemoryNow()),
+      setPaused: (p) => loadsDebug().setPaused(p),
+      clear: () => loadsDebug().clear(),
+    },
     pcd: () => jetPcd,
     key: (a, arg) => keyActions[a]?.(new KeyboardEvent("keydown"), arg),
     applyScene: (name) => panel.applyScene(name),
@@ -11044,6 +11106,12 @@ async function main() {
     () => obcConsole.close(),
   );
   regDomSurface(
+    "loads-debug",
+    '[data-testid="loads-debug"]:not([hidden])',
+    () => loadsDebug().toggle(true),
+    () => loadsDebugWin?.toggle(false),
+  );
+  regDomSurface(
     "tars-panel",
     '[data-testid="tars-panel"]:not([hidden])',
     () => tarsPanel.show(),
@@ -11480,6 +11548,7 @@ async function main() {
     },
     machineSheet,
     loadsAction,
+    loadsDebug: { win: loadsDebug, sources: loadsDebugSources, trace: loadsTraceDump },
     pwa,
     netLight,
     gis: gisHandle,
@@ -12755,7 +12824,7 @@ async function main() {
         for (const s of loading.pending) works.push(s.id);
         if (renderer.earthTiles.pending > 0) works.push("tiles");
         if (now < renderer.holdSceneUntil) works.push("held image");
-        loadRegister.frame({
+        const cls = loadRegister.frame({
           now,
           fresh: !!st && renderer.sceneFresh,
           waitingSky: renderer.skyWaiting,
@@ -12766,6 +12835,8 @@ async function main() {
           inputsHeld: gameEntry.busy || session.gpuHeld,
           works,
         });
+        // (the loads' trace: this frame's interval and class, the GPU's last time — load/trace.ts, the Labo's loads debugger)
+        loadTrace.frame(cls, renderer.lastGpuMs, now);
         // (C1: the one wait state — the veil, the GPU's recovery, the stages, the compiles, the tiles, what the world shows —, read by
         // the meter, __bh.loads.wait() and TARS's situation)
         waitTracker.update({

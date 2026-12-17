@@ -113,6 +113,7 @@ const R: Record<string, Recipe> = {
   "t-game-settings": { reach: "game", fire: [{ click: "#btn-settings" }] },
   "t-game-tools": { reach: "game", fire: [{ key: "F10" }] },
   "t-game-obc": { reach: "game", fire: [{ key: "F11" }] },
+  "t-game-loads-debug": { reach: "game", fire: [{ key: "F10", shift: true }] },
   "t-game-time": { reach: "game", fire: [{ click: tid("time-open") }] },
   "t-game-warp": { reach: "game", fire: [{ click: ".tp-warp" }] },
   "t-game-photo": { reach: "game", fire: [{ key: "F4" }] },

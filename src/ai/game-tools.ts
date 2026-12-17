@@ -163,6 +163,14 @@ export interface GameHost {
   /** PLAN-REGLAGES-MACHINES B4/C1 — the loads' one action (load/loads-summary.ts): the Labo's « Loads » reading, the calibration's
    *  notice and its stop — the compile meter's Stop and __bh.loads.calibrationStop call the same */
   loads?: Pick<import("../load/loads-summary").LoadsAction, "summary" | "notice" | "stopCalibration">;
+  /** the Labo's loads debugger (ui/loads-debug.ts): its cards, the trace, frozen or live, emptied — the same as its buttons and
+   *  __bh.loads.debug */
+  loadsDebug?: {
+    cards: () => import("../load/loads-debug-model").Card[];
+    trace: () => import("../load/trace").TraceDigest;
+    setPaused: (p: boolean) => void;
+    clear: () => void;
+  };
   /** the network's room through its panel's own actions (ui/netpanel.ts NetPanel; null in a page without it) — TA-17 */
   net?: {
     readonly net: {
@@ -443,6 +451,7 @@ export const PANELS = [
   "wheel",
   "hud",
   "obc",
+  "loads",
   "tars",
   "fleet",
   "spacemissions",
@@ -1778,7 +1787,7 @@ export function gameTools(h: GameHost): Tool[] {
     {
       name: "interface",
       description:
-        "The interface: open a panel (settings, place, time, weather, eclipses — the eclipse calculator's page —, scenes, photo — the photo mode —, controls, help, pause, planner: the flight computer's MISSION tab over the map, sky, camera, music — the music console —, render — the offline render dialog, atlas, skyevents, observe — the observatory —, multiexposure, flighthub — the F-35's flight preparation —, route — its flight plan —, challenges, title — the title screen) or close the one on top; the map (open, tab: orbit/globe/map; on the ground: local planisphere, mapZoom 0–21, default 18); HUD density 0 full, 1 minimal, 2 clean; the ship's HUD (hudKind: auto — by the flight —, atmo, space, approach) and where it shows (hudViews: chaseDorsal — the default —, outside, all; in the cockpit the cabin's screens); a screenshot (PNG download).",
+        "The interface: open a panel (settings, place, time, weather, eclipses — the eclipse calculator's page —, scenes, photo — the photo mode —, controls, help, pause, planner: the flight computer's MISSION tab over the map, sky, camera, music — the music console —, render — the offline render dialog, atlas, skyevents, observe — the observatory —, multiexposure, flighthub — the F-35's flight preparation —, route — its flight plan —, challenges, title — the title screen, loads — the loads debugger: compiles, predictions, preloads, tiles, workers, GPU memory on a live timeline) or close the one on top; the map (open, tab: orbit/globe/map; on the ground: local planisphere, mapZoom 0–21, default 18); HUD density 0 full, 1 minimal, 2 clean; the ship's HUD (hudKind: auto — by the flight —, atmo, space, approach) and where it shows (hudViews: chaseDorsal — the default —, outside, all; in the cockpit the cabin's screens); a screenshot (PNG download).",
       params: {
         open: { type: "string", enum: PANELS },
         close: { type: "boolean" },
@@ -4488,10 +4497,30 @@ export function gameTools(h: GameHost): Tool[] {
       // (PLAN-REGLAGES-MACHINES B4 and C1, 16 Dec 2026: the same action as the compile meter's Stop, the Labo's « Loads » and __bh.loads)
       name: "loads",
       description:
-        "What the game is loading or compiling, and the shader preparation. status: the wait now (kind: gpu, veil — the entry's —, compile, data; what; for how long [s]; the time announced [s]; what the world shows: all, part, stage 0, the image held), the works running and the last ended, the frames' classes since the start (I invisible, V visible but playable, A blind — the image frozen 1 s or more —, B unplayable — the inputs held) with their counts and shares, and the shader preparation (calibration: after a game update the shaders this player uses most are compiled again in the background — phase running/done/stopped/idle, keys ready of total, the time announced [s]). stop_calibration: that preparation stopped (the shaders left then compile when a scene asks for them; it resumes at the next launch) — when the player asks it, or wants the machine free.",
-      params: { action: { type: "string", enum: ["status", "stop_calibration"] } },
+        "What the game is loading or compiling, and the shader preparation. status: the wait now (kind: gpu, veil — the entry's —, compile, data; what; for how long [s]; the time announced [s]; what the world shows: all, part, stage 0, the image held), the works running and the last ended, the frames' classes since the start (I invisible, V visible but playable, A blind — the image frozen 1 s or more —, B unplayable — the inputs held) with their counts and shares, and the shader preparation (calibration: after a game update the shaders this player uses most are compiled again in the background — phase running/done/stopped/idle, keys ready of total, the time announced [s]). stop_calibration: that preparation stopped (the shaders left then compile when a scene asks for them; it resumes at the next launch) — when the player asks it, or wants the machine free. The loads debugger (interface open: loads — the expert's window): debug, its seven cards (the frame, the compiles, the predictions — kernels compiled ahead, in time or late —, the player's wait, the tiles and textures, the assets and workers, the GPU's passes and memory), each with its tone (idle, ok, busy, warn, bad), figure and rows; trace, the works running and the last ended by lane (kernels, pipelines, ahead, stages, network, textures, tiles, workers) with their durations, the failures, the GPU memory by family (estimated); freeze / resume its timeline; clear_trace empties it.",
+      params: { action: { type: "string", enum: ["status", "stop_calibration", "debug", "trace", "freeze", "resume", "clear_trace"] } },
       required: ["action"],
       run: act((a) => {
+        const D = h.loadsDebug;
+        if (a.action === "debug" || a.action === "trace" || a.action === "freeze" || a.action === "resume" || a.action === "clear_trace") {
+          if (!D) throw new Error("no loads debugger in this page");
+          if (a.action === "trace") return D.trace();
+          if (a.action === "freeze" || a.action === "resume") {
+            D.setPaused(a.action === "freeze");
+            return a.action === "freeze" ? "the debugger's timeline frozen" : "the debugger's timeline live again";
+          }
+          if (a.action === "clear_trace") {
+            D.clear();
+            return "the loads' trace emptied (the works running stay)";
+          }
+          return D.cards().map((c) => ({
+            card: c.id,
+            tone: c.tone,
+            figure: `${c.big} ${c.unit.en}`,
+            line: c.sub.en,
+            rows: c.rows.map((r) => `${r.k.en}: ${typeof r.v === "string" ? r.v : r.v.en}`),
+          }));
+        }
         const L = h.loads;
         if (!L) throw new Error("no loads' register in this page");
         if (a.action === "stop_calibration") {

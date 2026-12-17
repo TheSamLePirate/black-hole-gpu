@@ -68,6 +68,7 @@ import type { DelightStats } from "./ortho-delight";
 import { STREET_CELL_Z } from "./street-level";
 import { StreetLevelBook } from "./street-level-book";
 import { type DecodeReply, type DecodeRequest, decodeTile, ORTHO_FIT, pixels as decodePixels } from "./tile-decode";
+import { loadTrace } from "../load/trace";
 export { EOX_FIT, eoxColour, ORTHO_FIT, orthoColour } from "./tile-decode";
 
 export const TILE = 256;
@@ -3795,6 +3796,12 @@ export class EarthTiles {
     const ms = p1 - p0;
     cpuOf("put", p0);
     this.frame.add(ms);
+    // (the loads' trace — load/trace.ts, lane « tiles »: the publication's pages and time, a span on the page's clock)
+    if (done.length)
+      loadTrace.span("tiles", `published · ${done.length} page${done.length > 1 ? "s" : ""}`, p0, p1, true, {
+        pages: done.length,
+        waiting: this.pages.size,
+      });
     if (this.pubProbe) {
       this.pubNow.putMs += ms;
       this.pubNow.pubMs += ms;

@@ -1,6 +1,9 @@
 // The GPU memory the page allocates, summed from its createTexture / createBuffer calls (less the
-// destroyed): WebGPU tells no VRAM figure. Installed before the renderer exists — on the benchmark's
-// page only (#bench), as it wraps every allocation. Same estimate as scripts/bench.ts.
+// destroyed): WebGPU tells no VRAM figure. Same estimate as scripts/bench.ts. Two parts:
+// - the census (`installVramCensus`): every page since 17 Dec 2026, installed before the renderer exists (load/trace-boot.ts) — the
+//   Labo's loads debugger and TARS's `loads trace` read it; its cost, a few arithmetic per allocation (an unlabelled texture: its
+//   caller read from a stack, once at its creation);
+// - the WebGPU calls' log (`gpuOps`, wrapping the queue's writes and submissions): on the benchmark's page (#bench) and #vram only.
 
 const BYTES: Record<string, number> = {
   rgba8unorm: 4,
@@ -36,6 +39,8 @@ let peak = 0;
 /** (of `total`) the textures the GPU writes itself — render attachments, storage —, never uploaded by the page */
 let gpuWritten = 0;
 let installed = false;
+/** the WebGPU calls' log on (#bench, #vram): it wraps the census, one more frame in an unlabelled texture's stack */
+let opLogged = false;
 
 /** The page's GPU allocations now and at their peak [MiB], and of them the textures the GPU writes (render targets, storage:
  *  `gpuWrittenMiB` — on the iPad, 9 Dec 2026, the suspects of the GPU process's own memory, a buffer or texture the page writes
@@ -69,7 +74,16 @@ export function vramCensus(top = 40): VramEntry[] | null {
     .map((e) => ({ label: e.label, kind: e.kind, n: e.n, mib: e.bytes / 2 ** 20, peakMiB: e.peakBytes / 2 ** 20 }));
 }
 
+/** the census and the WebGPU calls' log (#bench, #vram) */
 export function installVramHook() {
+  installVramCensus();
+  if (opLogged || !installed) return;
+  opLogged = true;
+  installOpLog();
+}
+
+/** the allocations' census alone (every page, load/trace-boot.ts) */
+export function installVramCensus() {
   if (installed || typeof GPUDevice === "undefined") return;
   installed = true;
   const live = new WeakMap<object, { n: number; key: string; gpu: boolean }>();
@@ -129,7 +143,6 @@ export function installVramHook() {
       return ds.call(this);
     };
   }
-  installOpLog();
 }
 
 /** One WebGPU call in the log: when [ms since the page's start], what, its label, its size [bytes or texels]. */
@@ -151,11 +164,11 @@ const stackOf = () =>
     .slice(2, 6)
     .join(" < ")
     .replace(/https?:\/\/[^/]+\//g, "")}`;
-/** (in the census's createTexture) its caller: past stackOf's own frames, the census's wrapper's and the op log's, wrapped over
- *  it (installOpLog) */
+/** (in the census's createTexture) its caller: past stackOf's own frames, the census's wrapper's, and the op log's when it is wrapped
+ *  over it (installOpLog, #vram — until 17 Dec 2026 its wrapper was named instead of the caller there) */
 const callerOf = () => {
   const f = stackOf().slice(1).split(" < ");
-  return `@${f[1] ?? f[0] ?? ""}`;
+  return `@${f[opLogged ? 2 : 1] ?? f.at(-1) ?? ""}`;
 };
 const ops: GpuOp[] = [];
 const note = (op: string, label: string | undefined, size = 0) => {
@@ -177,7 +190,7 @@ const note = (op: string, label: string | undefined, size = 0) => {
  * was sending just before is read here). Null without the hook.
  */
 export function gpuOps(): GpuOp[] | null {
-  return installed ? ops.slice() : null;
+  return opLogged ? ops.slice() : null;
 }
 
 function installOpLog() {

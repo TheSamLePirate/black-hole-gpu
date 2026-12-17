@@ -4,6 +4,7 @@
 
 import type { KtxReply, KtxRequest, KtxTarget } from "./ktx-worker";
 import { noteAsset } from "../pwa/seen";
+import { loadTrace } from "../load/trace";
 
 let worker: Worker | null = null;
 let failed = false;
@@ -63,6 +64,10 @@ export const KTX_PRIORITY = { earth: 1, normal: 1, planets: 2 } as const;
 const queued: { msg: KtxRequest; rank: number; seq: number }[] = [];
 let inFlight = false;
 let seq = 0;
+/** the worker's queue now: the files waiting, one in its hands or not (the Labo's loads debugger) */
+export function ktxQueue(): { queued: number; inFlight: boolean } {
+  return { queued: queued.length, inFlight };
+}
 /** (tests) the worker ended, the queue emptied: the next file starts a new worker */
 export function ktxReset() {
   clearTimeout(idle);
@@ -110,8 +115,17 @@ export function ktxLevels(
   const href = new URL(url, location.href).href;
   // (fetched by the worker, out of the page's resource timings: noted for the shell's warming — src/pwa/seen.ts)
   noteAsset(href);
+  // (the loads' trace — load/trace.ts, lane « textures »: from its asking to its levels back, its wait in the worker's queue included)
+  const span = loadTrace.begin("textures", `KTX2 ${href.split("/").pop()!.split("?")[0]}`, { target, rank });
   return new Promise((resolve, reject) => {
-    waiting.set(id, (r) => (r.error ? reject(new Error(r.error)) : resolve({ width: r.width!, height: r.height!, levels: r.levels! })));
+    waiting.set(id, (r) => {
+      loadTrace.end(
+        span,
+        !r.error,
+        r.error ? { error: r.error.slice(0, 120) } : { size: `${r.width}×${r.height}`, levels: r.levels?.length ?? 0 },
+      );
+      return r.error ? reject(new Error(r.error)) : resolve({ width: r.width!, height: r.height!, levels: r.levels! });
+    });
     queued.push({
       msg: { id, url: href, target, wasm: new URL("basis_transcoder.wasm", location.href).href } satisfies KtxRequest,
       rank,

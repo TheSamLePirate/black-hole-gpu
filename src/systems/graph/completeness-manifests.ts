@@ -410,6 +410,8 @@ export const UI_ROOT_OWNERS: Record<string, PillarOwner> = {
   "livecapture.ts": "ui-graph",
   // (B4/C1, 16 Dec 2026: the calibration's line in the compile meter and the Labo's « Loads » — surfaces calibration-notice, lab-loads)
   "loads-ui.ts": "ui-graph",
+  // (17 Dec 2026: the Labo's loads debugger — surface loads-debug, a WindowManager window)
+  "loads-debug.ts": "ui-graph",
   "local-ground-map.ts": "maps-wheels-graph",
   "mapview.ts": "maps-wheels-graph",
   "missioneditor.ts": "activities-graph",

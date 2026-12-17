@@ -396,6 +396,15 @@
    "shown": true
   },
   {
+   "id": "t-game-loads-debug",
+   "from": "game",
+   "to": "loads-debug",
+   "trigger": "⇧F10 / Labo ⋯ › loads-debug",
+   "reached": true,
+   "fired": "key F10",
+   "shown": true
+  },
+  {
    "id": "t-game-obc",
    "from": "game",
    "to": "obc-console",

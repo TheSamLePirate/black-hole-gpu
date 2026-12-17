@@ -5,6 +5,10 @@
 // PLAN-REGLAGES-MACHINES M2 (9 Dec 2026): every pipeline and shader module the device made is also counted, with when and how long
 // (pipelineCensus) — on the iPad, Safari's GPU process grows from ~232 to ~380 MB when the scenery appears and is then killed by
 // jetsam (its ActiveSoft limit is 300 MB): the compiles made then are the suspects, read here against the process's memory.
+// 17 Dec 2026: each also in the loads' trace (load/trace.ts — the Labo's loads debugger): a pipeline a span from its call to its
+// settling, in the kernels' lane for the tracer's (« trace <entry> <key> ») and the pipelines' for the others; a shader module a mark.
+
+import { loadTrace, pipelineLane } from "./load/trace";
 
 /** One pipeline or shader module the device made: when [ms since the page's start], which creator, its label, how long it took [ms]
  *  (a synchronous creator: its call; an asynchronous one: until it settled; a shader module: its call), its code's size [chars]. */
@@ -70,22 +74,27 @@ export function trackPipelines(device: object): void {
       const label = desc?.label || (name === "createComputePipelineAsync" ? "compute pipeline" : "render pipeline");
       t.pending.set(id, label);
       const t0 = now();
+      const { lane, detail } = pipelineLane(label);
+      const span = loadTrace.begin(lane, label, { ...detail, async: 1 });
       let p: Promise<unknown>;
       try {
         p = orig(desc);
       } catch (e) {
         t.pending.delete(id);
+        loadTrace.end(span, false, { error: String((e as Error)?.message ?? e).slice(0, 160) });
         throw e;
       }
       return p.then(
         (v) => {
           t.pending.delete(id);
           record(t, kind, label, t0);
+          loadTrace.end(span, true);
           return v;
         },
         (e) => {
           t.pending.delete(id);
           t.failed.push(desc?.label || name);
+          loadTrace.end(span, false, { error: String((e as Error)?.message ?? e).slice(0, 160) });
           throw e;
         },
       );
@@ -102,7 +111,18 @@ export function trackPipelines(device: object): void {
     d[name] = (desc: { label?: string; code?: string }) => {
       const t0 = now();
       const v = orig(desc);
-      record(t, kind, desc?.label || name, t0, kind === "shader" ? (desc?.code?.length ?? 0) : 0);
+      const label = desc?.label || name;
+      record(t, kind, label, t0, kind === "shader" ? (desc?.code?.length ?? 0) : 0);
+      // (the loads' trace: a module a mark — its size, its time —; a synchronous pipeline a span — the main thread held for it)
+      if (kind === "shader")
+        loadTrace.mark("pipelines", `module ${label}`, {
+          kb: Math.round((desc?.code?.length ?? 0) / 1024),
+          ms: Math.round((now() - t0) * 10) / 10,
+        });
+      else {
+        const { lane, detail } = pipelineLane(label);
+        loadTrace.span(lane, label, t0, now(), true, { ...detail, sync: 1 });
+      }
       return v;
     };
   }

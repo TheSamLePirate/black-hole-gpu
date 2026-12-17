@@ -38,6 +38,12 @@ const RENDER_E2E = [
 export const PROOF_MAP: ProofEntry[] = [
   // ---- the real page: rendering, workers, consoles' drawings, plumbing
   {
+    prefix: "src/load/trace-boot.ts",
+    kind: "e2e",
+    by: ["loads-debug"],
+    why: "the loads' trace wired at the page's start (fetch, workers): the debugger e2e reads every lane filled by the boot's works",
+  },
+  {
     prefix: "src/system/",
     kind: "e2e",
     by: [...RENDER_E2E, "scripts/check-wgsl.ts"],

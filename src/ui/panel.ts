@@ -47,6 +47,8 @@ export interface PanelOptions {
   /** PLAN-REGLAGES-MACHINES EW4 — the volunteers' machine sheet (quality/machine-sheet.ts, the one action __bh and TARS call too):
    *  a 15 s measure where the player is, then the JSON downloaded and copied; resolves to what to tell him */
   machineSheet?: () => Promise<string>;
+  /** the loads debugger opened (ui/loads-debug.ts: compiles, predictions, preloads, tiles, workers, memory — the expert's window) */
+  loadsDebug?: () => void;
   /** a read-only group at the foot of a section (not while searching): the Render tab's « Loads », the register A1 and the wait
    *  state C1 (ui/loads-ui.ts LabLoadsView — PLAN-REGLAGES-MACHINES C1), refreshed by its owner */
   sectionExtra?: (section: SectionId) => HTMLElement | null;
@@ -54,7 +56,16 @@ export interface PanelOptions {
 
 /** The Labo's ⋯ menu, its items in order (each drawn with `data-testid="lab-more-<id>"`): the UI graph's "lab:more" says the same
  *  list, grounded against this one (src/ui/graph/grounding.ts R1c) */
-export const LAB_MORE_ITEMS = ["share-link", "export", "import", "shortcuts", "controller", "machine-sheet", "reset"] as const;
+export const LAB_MORE_ITEMS = [
+  "share-link",
+  "export",
+  "import",
+  "shortcuts",
+  "controller",
+  "machine-sheet",
+  "loads-debug",
+  "reset",
+] as const;
 type LabMoreItem = (typeof LAB_MORE_ITEMS)[number];
 
 const STORE_PRESETS = "kerr.userPresets.v1";
@@ -1057,6 +1068,19 @@ export class SettingsPanel {
                 en: "Measures 15 s here, then downloads and copies the sheet to send us — no personal data",
               }),
               () => void this.runMachineSheet(),
+            ),
+          ]
+        : []),
+      ...(this.o.loadsDebug
+        ? [
+            item(
+              "loads-debug",
+              tr({ fr: "Débogueur des chargements (⇧F10)", en: "Loads debugger (⇧F10)" }),
+              tr({
+                fr: "Compilations, prédictions, préchargements, tuiles, textures, workers et mémoire, sur une frise en direct",
+                en: "Compiles, predictions, preloads, tiles, textures, workers and memory, on a live timeline",
+              }),
+              () => this.o.loadsDebug!(),
             ),
           ]
         : []),

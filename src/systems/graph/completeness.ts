@@ -305,6 +305,8 @@ export const CONTROLS_CLASS_CONTRACTS: Record<string, ControllerStateSpec> = {
 /** Explicit ownership of EVERY file in `src/` registering a `keydown` or `wheel` event listener. */
 export const INPUT_LISTENER_OWNERS: Record<string, PillarOwner> = {
   "src/main.ts": "actions-graph",
+  // (17 Dec 2026: the loads debugger's window keeps the game's keys while it has the focus — Escape let through to the stack)
+  "src/ui/loads-debug.ts": "ui-graph",
   "src/controls.ts": "camera-graph",
   "src/crew/views.ts": "net-graph",
   "src/crew/main.ts": "net-graph",
@@ -338,6 +340,7 @@ export const INPUT_LISTENER_OWNERS: Record<string, PillarOwner> = {
 /** Explicit 1-to-1 ownership of EVERY file in `src/` registering an `onEscape(...)` handler (AST-extracted). */
 export const ESCAPE_HANDLER_OWNERS: Record<string, PillarOwner> = {
   "src/main.ts": "ui-graph",
+  "src/ui/loads-debug.ts": "ui-graph",
   "src/renderdialog.ts": "ui-graph",
   "src/telescope/telescope-ui.ts": "camera-graph",
   "src/ui/bench.ts": "ui-graph",
@@ -754,6 +757,7 @@ export function verifyCompletenessGraph(opts: { repoRoot?: string; injectBug?: b
     "src/renderdialog.ts",
     "src/ui/gametools.ts",
     "src/ui/musicpanel.ts",
+    "src/ui/loads-debug.ts",
     "src/ui/tars-panel.ts",
     "src/ui/gis-panel.ts",
     // (V5c: the surfaces whose real layer is not the modals' — the Lab at 4, the photo bar at 40, the telescope at 60)

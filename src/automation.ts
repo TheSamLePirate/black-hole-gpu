@@ -5,6 +5,7 @@ import { waitView } from "./load/wait-view";
 import { envTracker } from "./quality/environment";
 import { machineNow } from "./quality/machine";
 import { loadRegister } from "./load/register";
+import { debugCards, type DebugWindow } from "./load/loads-debug-model";
 import { trafficAudit } from "./traffic/audit";
 import { escapeStack } from "./ui/keys";
 import { wm } from "./ui/wm/window-manager";
@@ -271,6 +272,12 @@ export interface BhContext {
   /** PLAN-REGLAGES-MACHINES B4/C1 — the loads' one action (load/loads-summary.ts): the summary the Labo shows, the calibration's
    *  notice and its stop — the compile meter's button and TARS's `loads` call it too */
   loadsAction: import("./load/loads-summary").LoadsAction;
+  /** the Labo's loads debugger (ui/loads-debug.ts): its window (made at its first call), its sources, the trace with the memory */
+  loadsDebug: {
+    win: () => import("./ui/loads-debug").LoadsDebugWindow;
+    sources: () => import("./load/loads-debug-model").DebugSources;
+    trace: () => unknown;
+  };
   /** the PWA (src/pwa.ts): the worker's state, the caches' figures */
   pwa: Pwa;
   /** the GIS viewer (gis/api.ts — docs/PLAN-GIS-VIEWER-AAA.md): its project, its explorer, its actions */
@@ -969,6 +976,24 @@ export function installBh(c: BhContext) {
          *  the works running, the last ended, the last episodes, the calibration's notice */
         summary: () => c.loadsAction.summary(),
         calibrationSave: () => calibrator.save(renderer, Date.now()),
+        /** the loads' trace (load/trace.ts): the works running and ended — kernels, pipelines, predictions, stages, network,
+         *  textures, tiles, workers —, the marks, the frames, the lanes' counts, and the GPU's memory estimated by family */
+        trace: () => c.loadsDebug.trace(),
+        /** the debugger's seven cards as it draws them (load/loads-debug-model.ts): their tone, figure and rows, both languages */
+        cards: () => debugCards(c.loadsDebug.sources()),
+        /** the Labo's loads debugger (ui/loads-debug.ts) — the same window as the Labo's ⋯ and ⇧F10, TARS's interface.open:loads */
+        debug: {
+          open: () => c.loadsDebug.win().toggle(true),
+          close: () => c.loadsDebug.win().toggle(false),
+          isOpen: () => c.loadsDebug.win().isOpen,
+          /** its window [s]: 15, 60 or 300 */
+          setWindow: (s: DebugWindow) => c.loadsDebug.win().setWindow(s),
+          setPaused: (p: boolean) => c.loadsDebug.win().setPaused(p),
+          /** the trace emptied (the works running stay), as its « Clear » */
+          clear: () => c.loadsDebug.win().clear(),
+          /** what it shows: open, window, paused, its tone, each card's tone, the bars drawn, the one pinned */
+          state: () => c.loadsDebug.win().state(),
+        },
       },
       hud: {
         boxes: () => {

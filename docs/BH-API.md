@@ -1252,6 +1252,27 @@ while `earthTiles.pending > 0`, and `held image` while `holdImage` runs. The reg
   episodes: [{cls, why, s, agoS, works}], calibration }`: the register A1, the wait state and the calibration's notice read together — what
   the Labo's « Loads » group (Render tab) shows and TARS's `loads` status says (the 6 longest works running, the 6 last ended, the 4
   last episodes).
+- `trace()` (17 Dec 2026, `load/trace.ts`) → `{ at, running, ended, marks, frames, lanes, memory }`: the loads' trace — every work the
+  game does to get its pictures ready, a span `{ id, lane, label, start, end, ok, detail }` on the page's clock in one of eight lanes:
+  `kernels` (the tracer's, labelled `trace <entry>[ (quality)] <key>`), `pipelines` (every other pipeline; the shader modules as marks
+  with their kb and ms), `ahead` (the keys asked ahead — `detail.outcome` ready, late or dropped; marks « used · key » with their head
+  start, « wasted · key »), `stages` (the loading stages), `network` (requests, by `urlKind`), `textures` (KTX2 files from their asking to
+  their levels back, images), `tiles` (tile downloads, the pages' publications), `workers` (each message to a worker closed by its next
+  reply — an approximation). Bounded (3 000 ended spans, 2 000 marks, 18 000 frames ≈ 5 min, dropped a tenth at a time); `frames`: each
+  frame's `{ t, ms, cls: I|V|A|B, gpuMs }`; `lanes`: per lane running, begun, failed since the start; `memory`: the VRAM census
+  `{ mib, peakMiB, gpuWrittenMiB, top: [{ label, kind, n, mib }] }` (`bench/vram.ts`, on every page since 17 Dec 2026 — the WebGPU calls'
+  log `__bh.bench.gpuOps()` stays #vram's). Wired at the page's start (`load/trace-boot.ts`: fetch, Worker, the census) and on the
+  renderer's device (`traceDevice`).
+- `cards()` (17 Dec 2026, `load/loads-debug-model.ts`) → the loads debugger's seven cards `[{ id: "image"|"compiles"|"predictions"|"wait"|
+  "tiles"|"assets"|"gpu", title, tone: "idle"|"ok"|"busy"|"warn"|"bad", big, unit, sub, rows: [{ k, v, tone }], meter }]`, every word
+  `{ fr, en }`: what the window draws, from the same sources (the register's frames over 10 s, the renderer's compiles and report, the
+  anticipation queue, the calibration's notice, the wait state, the Earth's tiles and pages, the KTX2 worker's queue, the trace's lanes,
+  the GPU profiler's passes, the VRAM census). TARS's `loads` debug reads them.
+- `debug.open()` / `debug.close()` / `debug.isOpen()` / `debug.setWindow(15|60|300)` / `debug.setPaused(bool)` / `debug.clear()` /
+  `debug.state()` (17 Dec 2026, `ui/loads-debug.ts`): the Labo's loads debugger — the same window as the Lab's ⋯ › « Loads debugger »,
+  ⇧F10 and TARS's `interface` open: loads. `state()` → `{ open, windowS, paused, tone, cards: {id: tone}, spansDrawn, pinned, bars: [{ lane,
+  label, running, x, y }] }` (each lane's last 8 bars drawn, their middle on the page in CSS px — for a real pointer). `clear()` empties
+  the trace, the works running kept; `setPaused(true)` holds the timeline (TARS's `loads` freeze / resume).
 - `wait()` (15 Dec 2026, C1, `load/wait-state.ts`) → `{ waiting, kind: "none"|"gpu"|"veil"|"compile"|"data", what, since, etaS, world:
   "full"|"partial"|"stage0"|"held", background }`: the one wait state, written each frame by main.ts from the veil, the GPU's recovery,
   the loading stages, the compiles, the tiles and what the image shows. `waiting` only when the player lacks something (a compile
@@ -3993,13 +4014,16 @@ await app.js(`__bh.bench.vram()?.peakMiB ?? null`);
 ```
 *Used in:* `scripts/bench.ts` (`__bh.bench.vram()?.peakMiB` printed after the run)
 
-The hook is installed on the bench page or with **`#vram`** in the address (e.g. `#scene=game:artemis&vram`).
+The census (allocations, `vram()`, `vramCensus()`) is installed on every page since 17 Dec 2026 (`load/trace-boot.ts`, before the
+renderer: the Labo's loads debugger and TARS's `loads` trace read it); the WebGPU calls' log (`gpuOps()`) only on the bench page or with
+**`#vram`** in the address (e.g. `#scene=game:artemis&vram`). An unlabelled texture's caller: the frame past the census's wrapper (and
+past the log's when it is installed — until 17 Dec 2026 the log's wrapper was named there instead).
 
 ### `__bh.bench.vramCensus(top = 40)` → `{ label, kind, n, mib, peakMiB }[] | null`
 
 The live allocations by label (unlabelled ones by kind and format or usage), largest first: how many live, their MiB now
 and at their most (9 Dec 2026, PLAN-REGLAGES-MACHINES M1/M2 — what fills the iPad's GPU memory before it is lost). The same
-estimate as `vram()` (descriptors, not the driver's figure). Null without the hook.
+estimate as `vram()` (descriptors, not the driver's figure). Null without the census (no WebGPU).
 
 ```js
 __bh.bench.vramCensus(10)

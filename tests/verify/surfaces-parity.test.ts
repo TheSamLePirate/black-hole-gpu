@@ -37,6 +37,7 @@ export const TARS_WAY: Record<string, Way> = {
   "help-shortcuts": { panel: "help" },
   "hud-details": { panel: "hud" },
   "map-view": { interface: "map" },
+  "loads-debug": { panel: "loads" },
   "lab-panel": {
     out: "the Lab, an expert's panel: TARS sets each of its settings by set_settings (tests/verify/settings-parity.test.ts) without opening it",
   },

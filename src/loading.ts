@@ -5,6 +5,7 @@
 // No DOM here: the views subscribe.
 
 import { bootMark } from "./boot-timeline";
+import { loadTrace } from "./load/trace";
 
 export type StageState = "pending" | "active" | "done" | "failed";
 
@@ -33,10 +34,19 @@ export interface Stage {
 
 class LoadTracker {
   private stages = new Map<string, Stage>();
+  /** each active stage's span in the loads' trace (load/trace.ts, lane « stages ») */
+  private spans = new Map<string, number>();
   private listeners = new Set<() => void>();
   private queued = false;
 
   /** Registers a stage (again: re-opens it, e.g. assets reloaded later). */
+  private endSpan(id: string, ok: boolean, detail?: Record<string, string | number>) {
+    const span = this.spans.get(id);
+    if (span === undefined) return;
+    this.spans.delete(id);
+    loadTrace.end(span, ok, detail);
+  }
+
   /** Whether a stage is showing now (its pill up: a compile, a download) — what the tests wait out. */
   isActive(id: string): boolean {
     return this.stages.get(id)?.state === "active";
@@ -57,6 +67,9 @@ class LoadTracker {
       startedAt: performance.now(),
     };
     this.stages.set(id, s);
+    const was = this.spans.get(id);
+    if (was !== undefined) loadTrace.end(was, true, { note: "restarted" });
+    this.spans.set(id, loadTrace.begin("stages", label, { id }));
     this.emit();
     return s;
   }
@@ -74,6 +87,7 @@ class LoadTracker {
     s.state = "done";
     s.frac = 1;
     s.doneAt = performance.now();
+    this.endSpan(id, true);
     bootMark(`${id} done`);
     this.emit();
   }
@@ -83,6 +97,7 @@ class LoadTracker {
     if (!s) return;
     s.state = "failed";
     s.error = e instanceof Error ? e.message : String(e);
+    this.endSpan(id, false, { error: s.error.slice(0, 160) });
     this.emit();
   }
 
