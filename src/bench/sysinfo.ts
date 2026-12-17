@@ -1,43 +1,36 @@
-// What the benchmark ran on: the GPU as WebGPU names it, its features and key limits, the browser, the
-// screen, the CPU threads and memory the browser tells — nothing that identifies a person.
-import type { Renderer } from "../renderer";
+// What the benchmark ran on: the GPU as WebGPU names it, its features and key limits, the browser's platform and engine (no full user
+// agent: the machine sheet's rule — quality/machine-sheet.ts browserOf), the screen — nothing that identifies a person.
+import { browserOf } from "../quality/machine-sheet";
 import type { BenchReport } from "./report";
 
-interface UAData {
-  brands?: { brand: string; version: string }[];
-  platform?: string;
-  mobile?: boolean;
+interface AdapterInfo {
+  vendor: string;
+  architecture: string;
+  description: string;
+  fallback?: boolean;
+  features?: string[];
+  limits?: Record<string, number>;
 }
 
-export function systemInfo(r: Renderer): BenchReport["system"] {
-  const a = r.adapter;
-  const nav = navigator as Navigator & { userAgentData?: UAData; deviceMemory?: number };
-  const ua = nav.userAgentData;
+export function systemInfo(a: AdapterInfo | null | undefined): Pick<BenchReport, "browser" | "gpu" | "features" | "limits" | "screen"> {
   const mq = (q: string) => typeof matchMedia !== "undefined" && matchMedia(q).matches;
+  const limits: Record<string, number> = {};
+  for (const [k, v] of Object.entries(a?.limits ?? {})) if (typeof v === "number" && Number.isFinite(v)) limits[k] = v;
   return {
+    browser: browserOf(navigator as Parameters<typeof browserOf>[0]),
     gpu: {
       vendor: a?.vendor ?? "",
       architecture: a?.architecture ?? "",
-      device: a?.device ?? "",
       description: a?.description ?? "",
       fallback: !!a?.fallback,
     },
-    features: a?.features ?? [],
-    limits: a?.limits ?? {},
-    browser: {
-      ua: navigator.userAgent,
-      brands: (ua?.brands ?? []).filter((b) => !/not.a.brand/i.test(b.brand)).map((b) => `${b.brand} ${b.version}`),
-      platform: ua?.platform ?? navigator.platform ?? "",
-      mobile: ua?.mobile ?? mq("(pointer: coarse)"),
-    },
+    features: [...(a?.features ?? [])].slice(0, 64),
+    limits,
     screen: {
       css: [screen.width, screen.height],
       dpr: devicePixelRatio,
       gamut: mq("(color-gamut: rec2020)") ? "rec2020" : mq("(color-gamut: p3)") ? "p3" : "srgb",
       hdr: mq("(dynamic-range: high)"),
     },
-    cpuThreads: navigator.hardwareConcurrency ?? 0,
-    deviceMemoryGB: nav.deviceMemory ?? null,
-    tier: { guessed: r.tier.level, label: r.tier.label, measured: null },
   };
 }

@@ -11,10 +11,17 @@
 //
 // --sheet also reads a volunteer's machine sheet (EW4, D31: `kerr-machine-sheet-….json`, exported from the game by the player —
 // Labo ⋯ › Machine sheet): its class recognised or proposed, its 15 s measure against the floor, its compiles; no profile (no costs).
+//
+// --sheet also reads a Kerr Bench report (kerr-bench/3, 17 Dec 2026: `kerr-bench-….json`, the player's #bench page): through its schema
+// (src/bench/report.ts readReport), each environment's verdict against the floor; its complete run's costs are a cost sheet — the
+// profiles are optimised from them as from the e2e's, and `--write-sheet` writes it into couts-env/ (then `bun scripts/profiles.ts
+// --write` takes it, once its class is in MACHINE_CLASSES).
 
-import { mkdirSync, readdirSync } from "node:fs";
+import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { hostname } from "node:os";
+import { costSheetOf, readReport, SCHEMA as BENCH_SCHEMA } from "../src/bench/report";
 import type { EnvId } from "../src/quality/environment";
+import { ENV_PLACES } from "../src/quality/env-places";
 import { cleanSheet, judgeSheet, SHEET_FORMAT } from "../src/quality/machine-sheet";
 import { type EnvCosts, MACHINE_CLASSES, type MachineFingerprint, optimise, proposeClass, recogniseMachine } from "../src/quality/profiles";
 
@@ -26,19 +33,8 @@ const arg = (k: string) => {
 const label = arg("--label") ?? hostname().replace(/\.local$/, "");
 const envs = arg("--envs") ?? "orbit,relief,gargantua";
 const OUT = `${ROOT}docs/progress/reglages-machines/kit`;
-/** the views' environments as the plan names them (scripts/profiles.ts ENV_OF) */
-const ENV_OF: Record<string, EnvId> = {
-  orbit: "E-ORB",
-  high: "E-HAUT",
-  relief: "E-RELIEF",
-  j0: "E-VILLE",
-  sea: "E-MER",
-  night: "E-NUIT",
-  storm: "E-METEO",
-  moon: "E-ASTRE",
-  jupiter: "E-ASTRE",
-  gargantua: "E-ESP",
-};
+/** the views' environments as the plan names them (src/quality/env-places.ts) */
+const ENV_OF: Record<string, EnvId> = Object.fromEntries(ENV_PLACES.map((p) => [p.id, p.env]));
 
 let sheetFile = arg("--sheet");
 if (!sheetFile) {
@@ -62,7 +58,40 @@ if (!sheetFile) {
 // —: read through the game's own schema (quality/machine-sheet.ts cleanSheet: what it does not name is dropped and said), its class
 // recognised or proposed, its measure against that class's floor. No cost sheet in it: no profile to optimise — the cost bench on the
 // machine itself (step 1) gives one)
-const raw = await Bun.file(sheetFile).json();
+let raw = await Bun.file(sheetFile).json();
+// (a Kerr Bench report, kerr-bench/3: its verdicts said, its costs made a cost sheet)
+if ((raw as { schema?: string })?.schema === BENCH_SCHEMA || /^kerr-bench\//.test(String((raw as { schema?: string })?.schema))) {
+  const read = readReport(raw);
+  if (read.kind === "legacy") {
+    console.error(`machine kit: an older Kerr Bench report (${read.schema}, the tracer's scenes): nothing for the profiles`);
+    process.exit(1);
+  }
+  const r = read.report;
+  console.log(`machine kit: a Kerr Bench report (${sheetFile}) — ${r.depth}, ${r.date}, build ${r.build ?? "dev"}\n`);
+  if (read.dropped.length) console.log(`  dropped (not in the report's schema): ${read.dropped.join(", ")}\n`);
+  console.log(`  class: ${r.class ? `${r.class.id} (${r.class.recognised ? "recognised" : "proposed"}), floor ${r.class.floorFps}` : "?"}`);
+  console.log(
+    `  Kerr Score ${r.score.kerrScore ?? "—"}${r.score.partial ? " (partial)" : ""}; floor held in ${r.score.held}/${r.score.measured}`,
+  );
+  for (const e of r.envs)
+    console.log(
+      `    ${e.id.padEnd(10)} ${e.verdict.padEnd(7)} ${e.play ? `${e.play.fps} images/s, p95 ${e.play.p95} ms, GPU ${e.play.gpuP50} ms` : e.status}; kernels ${(e.waits.kernelsMs / 1000).toFixed(1)} s, data ${(e.waits.dataMs / 1000).toFixed(1)} s${e.missing.length ? ` — ${e.missing.join("; ")}` : ""}`,
+    );
+  if (r.journey?.play)
+    console.log(`    J0 flight  ${r.journey.verdict.padEnd(7)} ${r.journey.play.fps} images/s, p95 ${r.journey.play.p95} ms`);
+  const cs = costSheetOf(r, label);
+  if (!cs) {
+    console.log("\n  no costs in it (only the complete run measures them): no profile optimised");
+    process.exit(0);
+  }
+  if (process.argv.includes("--write-sheet")) {
+    const dir = `${ROOT}docs/progress/reglages-machines/couts-env`;
+    const f = `${dir}/${cs.machine}-${r.date.slice(0, 10)}.json`;
+    writeFileSync(f, JSON.stringify(cs, null, 1));
+    console.log(`\n  cost sheet written: ${f}`);
+  }
+  raw = cs;
+}
 if ((raw as { format?: string })?.format === SHEET_FORMAT) {
   const { sheet: v, dropped } = cleanSheet(raw);
   console.log(`machine kit: a volunteer's machine sheet (${sheetFile})\n`);

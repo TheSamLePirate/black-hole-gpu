@@ -160,6 +160,12 @@ export interface GameHost {
   zones?: () => import("../pwa-zones").Zones | null;
   /** PLAN-REGLAGES-MACHINES EW4 — the volunteers' machine sheet (quality/machine-sheet.ts): the Labo's and __bh's one action */
   machineSheet?: Pick<import("../quality/machine-sheet").MachineSheetAction, "run" | "state" | "sheet">;
+  /** the Kerr Bench (bench/runner.ts, kerr-bench/3): its last report's summary, the page opened, « Apply » / « Remove » (bench/local-action.ts) */
+  kerrBench?: {
+    last(): import("../bench/report").BenchReport | null;
+    open(): void;
+    local: Pick<import("../bench/local-action").LocalProfileAction, "state" | "apply" | "clear"> | null;
+  };
   /** PLAN-REGLAGES-MACHINES B4/C1 — the loads' one action (load/loads-summary.ts): the Labo's « Loads » reading, the calibration's
    *  notice and its stop — the compile meter's Stop and __bh.loads.calibrationStop call the same */
   loads?: Pick<import("../load/loads-summary").LoadsAction, "summary" | "notice" | "stopCalibration">;
@@ -4491,6 +4497,44 @@ export function gameTools(h: GameHost): Tool[] {
         if (a.action === "read") return brief(M.sheet());
         const st = M.state();
         return { running: st.running, progress: +st.progress.toFixed(2), last: brief(st.last), delivered: st.delivered };
+      }),
+    },
+    {
+      // (17 Dec 2026 — the Kerr Bench, kerr-bench/3: the same actions as its screen and __bh.bench)
+      name: "kerr_bench",
+      description:
+        "The Kerr Bench: the game measures this machine in ten environments (the black hole, low orbit, high and low flight over the Alps, J0's coast at Toulon-Hyères, the sea at Tarifa, Paris by night, a storm, the Moon, Jupiter), played as the game ships and judged against the machine's floor (images a second), with the compile and loading waits; the Kerr Score is against the lab's M1 Max (1000). Its page reloads the game (the flight autosaved as the page goes, when autosave is on). status: the profile applied from it (its class, environments, source) and whether one can be applied now, the last report's summary in this page (score, floor held in how many environments, each environment's images a second and verdict); open: the bench's page (a reload — ask the player first); apply: the settings its complete run drew from this machine's own costs, kept for this machine (precision only: resolution, shading, denoising — never content), taken by the game's automatic mode in each environment; remove: the game's own choice back. Only when the player asks.",
+      params: { action: { type: "string", enum: ["status", "open", "apply", "remove"] } },
+      required: ["action"],
+      run: act(async (a) => {
+        const B = h.kerrBench;
+        if (!B) throw new Error("no Kerr Bench in this page");
+        if (a.action === "open") {
+          B.open();
+          return { opened: true };
+        }
+        if (a.action === "apply") {
+          if (!B.local) throw new Error("no profile action in this page");
+          return B.local.apply();
+        }
+        if (a.action === "remove") {
+          if (!B.local) throw new Error("no profile action in this page");
+          return B.local.clear();
+        }
+        const r = B.last();
+        return {
+          profile: B.local?.state() ?? null,
+          last: r && {
+            depth: r.depth,
+            kerrScore: r.score.kerrScore,
+            partial: r.score.partial,
+            held: r.score.held,
+            measured: r.score.measured,
+            class: r.class,
+            envs: r.envs.map((e) => ({ id: e.id, fps: e.play?.fps ?? null, p95: e.play?.p95 ?? null, verdict: e.verdict })),
+            proposed: !!r.proposed,
+          },
+        };
       }),
     },
     {

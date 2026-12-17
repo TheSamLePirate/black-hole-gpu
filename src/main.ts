@@ -432,7 +432,7 @@ import { defaultHaloAzM, haloState, isLagrangeId, lagrangeState } from "./system
 import { loadEphemerides } from "./system/de440";
 import { ephemerisUrls, JOVIAN } from "./system/ephemeris-files";
 import { store } from "./util/storage";
-import { caught, DEV, DEV_TOOLS } from "./debug";
+import { caught, caughtErrors, DEV, DEV_TOOLS } from "./debug";
 import { advanceFrameClock, frameNow } from "./frameclock";
 import { FilmClock } from "./studio/film-clock";
 import { worldReadiness } from "./studio/readiness";
@@ -446,6 +446,9 @@ import { JitterProbe } from "./jitter/probe";
 import { analyze as analyzeJitter, type AnalyzeOptions } from "./jitter/analyze";
 import { dateNow } from "./util/now";
 import { KerrBench } from "./bench/runner";
+import { systemInfo } from "./bench/sysinfo";
+import { cleanLocal, LOCAL_KEY } from "./quality/local-profile";
+import { LocalProfileAction } from "./bench/local-action";
 import { installVramHook, vram, vramCensus } from "./bench/vram";
 import { BenchScreen } from "./ui/bench";
 import { setSteady } from "./ui/clock";
@@ -1070,6 +1073,10 @@ async function main() {
   let sceneStart = 0;
   // (PLAN-REGLAGES-MACHINES EW4, D31 — the volunteers' machine sheet: one action, the Labo's ⋯, __bh.machine.measureSheet and TARS's
   // machine_sheet call it — quality/machine-sheet.ts)
+  // (the profiles the player applied from the Kerr Bench — quality/local-profile.ts —, taken by the machine's state from the start)
+  machineNow.setLocal(cleanLocal(store.getJSON<unknown>(LOCAL_KEY, null)));
+  /** the bench's « Apply » / « Remove » (made with the bench, below) */
+  let localProfile: LocalProfileAction | null = null;
   const machineSheet = new MachineSheetAction({
     probe: {
       now: () => performance.now(),
@@ -10424,6 +10431,17 @@ async function main() {
     net: netPanel,
     zones: () => pwa.zones ?? null,
     machineSheet,
+    // (the Kerr Bench: its screen's and __bh.bench's own actions — the page opened as the title's ⋯ opens it)
+    kerrBench: {
+      last: () => bench.lastReport,
+      open: () => {
+        location.hash = "bench";
+        location.reload();
+      },
+      get local() {
+        return localProfile;
+      },
+    },
     loads: loadsAction,
     loadsDebug: {
       cards: () => debugCards(loadsDebugSources()),
@@ -10806,46 +10824,129 @@ async function main() {
     },
   };
   window.setInterval(metarTick, 3000);
-  // the Kerr Bench (bench/runner.ts): __bh.bench, and its screen on …/#bench
+  // the Kerr Bench (bench/runner.ts, kerr-bench/3): the environments of PLAN-REGLAGES-MACHINES §4 placed as the e2e place them, the
+  // game played as shipped; __bh.bench, and its screen on …/#bench
+  const benchFrame = () =>
+    new Promise<void>((res) => {
+      // (a hidden page has no animation frame: the bench goes on by the clock — the frames counted as hidden)
+      const id = setTimeout(res, 250);
+      requestAnimationFrame(() => {
+        clearTimeout(id);
+        res();
+      });
+    });
   const bench = new KerrBench({
     settings,
-    renderer,
-    canvas,
-    presets,
+    hasScene: (name) => name in presets,
     preset: (name) => applyPreset(name),
-    resize,
+    set: (key, value) => tools.set(key, value),
+    setDate: (iso) => void tools.setDate(iso),
+    flyAt: (lat, lon, agl, hdg, spd) => void tools.flyAt(lat, lon, agl, hdg, spd),
     refresh: () => {
       refreshGui();
+      resize();
       touch();
       touchDisplay();
     },
     touch,
-    renderScale: () => governor.renderScale,
-    gpuPasses: () => {
-      if (!renderer.prof.enabled) (renderer.prof.enabled = true), renderer.prof.reset();
-      // (the passes running now: one left behind — the waiting sky after the start — kept its last value)
-      return renderer.prof.table(60).map((p) => ({ pass: p.label, ms: Math.round(p.ms * 100) / 100 }));
+    craft: () => String(fleet.active),
+    ourUniverse: () => camera.rigWorld()?.ours ?? true,
+    jet: {
+      modes: () => camera.jetModes,
+      toggle: (what) => camera.jetToggle(what),
+      hold: (alt, hdg, spd) => {
+        camera.jetModes.alt = alt;
+        camera.jetModes.hdg = hdg;
+        camera.jetModes.spd = spd;
+      },
+      throttle: (v) => {
+        camera.pilot.throttle = v;
+        camera.pilot.engineNow = v;
+      },
     },
-    resetPasses: () => {
-      renderer.prof.enabled = true;
-      renderer.prof.reset();
+    geo: () => {
+      const g = camera.geoNow();
+      return g ? { lat: g.lat, lon: g.lon, alt: g.alt, track: g.track } : null;
     },
-    gpuFrameMs: () => (renderer.prof.frames ? Math.round(renderer.prof.frameMs * 100) / 100 : null),
-    lastStats: () => lastStats,
-    firstImageAt: () => firstFrameAt,
-    get version() {
-      return appVersion;
+    attitude: () => {
+      const a = camera.attitudeNow() as { pitch?: number; bank?: number };
+      return a.pitch === undefined ? null : { pitch: a.pitch, bank: a.bank ?? 0 };
     },
-    game: tools,
-    autopilot: () => camera.pilot.auto,
+    viewReset: () => camera.viewReset(),
+    kernelsIn: () => {
+      const c = renderer.frameCompleteness();
+      return c.complete && c.standIns.length === 0 && !renderer.skyWaiting && renderer.sceneFresh;
+    },
+    compiling: () => {
+      const c = renderer.frameCompleteness();
+      return [...c.compiling, ...c.standIns.map((s) => `stand-in ${s}`)].join(", ") || "the waiting sky";
+    },
+    earthSettled: () => renderer.earthSettled,
+    frame: benchFrame,
+    now: () => performance.now(),
+    completedFrames: () => renderer.frameTelemetry.completedFrames,
+    gpuDurations: () => renderer.frameTelemetry.durationsMs,
+    disturbance: () => (document.hidden ? "hidden" : (session.holder() ?? (renderer.stage0Now ? "stage-0" : null))),
+    env: () => envTracker.state.id,
+    machine: () => machineNow.state,
+    tier: () => ({ level: renderer.tier.level, label: renderer.tier.label }),
+    block: () => renderer.realtimeBlockNow,
+    budgetMs: () => renderer.frameBudget(settings),
+    canvas: () => [canvas.width, canvas.height],
+    profiler: (on) => {
+      renderer.prof.enabled = on;
+    },
+    loads: (t0, t1) => {
+      const w = loadTrace.window(t0, t1);
+      return {
+        spans: w.spans,
+        stages: loading
+          .list()
+          .filter((s) => s.startedAt >= t0 && s.startedAt <= t1)
+          .map((s) => s.label),
+      };
+    },
+    tilesPending: () => renderer.earthTiles.pending,
+    compilingCount: () => renderer.frameCompleteness().compiling.length,
+    vramMiB: () => vram(),
+    // (the voices being said and the score let go; the settings — bench/runner.ts SILENT — keep the rest silent)
+    hush: () => {
+      voice.stop();
+      music.stop();
+      if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
+    },
+    system: () => systemInfo(renderer.adapter),
+    firstImageMs: () => (firstFrameAt === null ? null : Math.round(firstFrameAt)),
+    bootStages: () =>
+      loading
+        .list()
+        .filter((s) => s.doneAt !== undefined)
+        .map((s) => ({ id: s.id, ms: Math.round(s.doneAt! - s.startedAt) })),
+    build: () => (appVersion === "dev" ? null : appVersion),
+    lost: () => renderer.lost ?? null,
+    gpuErrors: () => renderer.gpuErrors,
+    caughtErrors: () => caughtErrors(),
+  });
+  // (the bench's « Apply » and « Remove » — bench/local-action.ts —: one action for its screen, the player's settings, __bh and TARS)
+  localProfile = new LocalProfileAction({
+    report: () => bench.lastReport,
+    fingerprint: () => machineNow.state.fingerprint,
+    stored: () => machineNow.localProfile,
+    store: (lp) => {
+      if (lp) store.setJSON(LOCAL_KEY, lp);
+      else store.remove(LOCAL_KEY);
+      machineNow.setLocal(lp);
+    },
+    now: () => new Date(),
   });
   if (benchPage) {
     // (a benchmark's scenes are not the player's flight: nothing autosaved on this page)
     settings.autosave = false;
+    const local = localProfile;
     void splash.gone.then(
       () =>
         new BenchScreen(bench, {
-          onStart: () => renderer.prof.reset(),
+          localProfile: local,
           onClose: () => {
             history.replaceState(null, "", location.pathname);
             location.reload();
@@ -11372,6 +11473,7 @@ async function main() {
     sim,
     tools,
     bench,
+    localProfile: () => localProfile,
     mission,
     cockpitScreens,
     pcd: { pcd: jetPcd, stats: pcdStats },

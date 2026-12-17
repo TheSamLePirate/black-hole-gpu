@@ -267,31 +267,16 @@ per tile; the temporal reprojection kept in low flight (its history is dropped a
   every frame's passes timed by timestamps, the trace pass's median. ±1 % on the heavy scenes (the Kerr
   Bench: ±20 % there, its clock and probes moving). Every change to the trace kernel goes through it: on
   Apple GPUs the kernel is register-bound — code added to its loop costs 3–15 % even where it never runs.
-- `bun scripts/bench.ts [--label name] [--scenes "a|b"] [--quick | --mode complete] [--subsampling auto,1,2,4,6,8] [--no-shots] [--out dir]`
-  — the Kerr Bench (`__bh.bench.run`) in headless Chrome: eight reference scenes, each at the Game
-  quality (frame intervals p50/p95/p99, rays per pixel), then a fixed subsampling 4 at ~1.44 Mpx (the
-  kernel's cost, Mrays/s — the Kerr Score), then **its realtime subsampling swept** — auto (with the
-  dynamic resolution, as in the game), 1×, 2×, 3×, 4×, 6×, 8× (at the Game pixel ratio, full scale): the
-  frame rate and its percentiles, a histogram of the frame times, the GPU time per frame and per pass,
-  Mrays/s, rays per frame and per pixel, the blocks the automatic choice took. Writes a folder
-  `docs/perf/bench-<label>/`: `report.json` and `shots/<scene>/` — each subsampling's image in motion
-  (`rt-auto.jpg`, `rt-x1.jpg` …, at the render's own pixels) and the image still, refined
-  (`still.jpg`). `--compare <url> [--reps 2]` alternates a reference build scene by scene instead
-  (`docs/perf/bench-<label>.json`). The in-app Complete run (…/#bench) sweeps the subsampling too.
-  Measure alone: another page rendering shares the GPU.
-- **The suites beyond the reference** (kerr-bench/2, `src/bench/suites.ts`): `--suites all` or
-  `--suites core,worlds,vessels,weather,flights` (default: `core`, the reference alone). *Heavy worlds*:
-  the real ground's tiles (Yosemite, Everest, the Cévennes), the Amazon from low orbit, Miller's sea, the
-  night side, the eclipse, Titan, the volumetric disk… *Vessels*: the ISS docking, the Endurance (still,
-  tumbling, before Gargantua), the Lander, the Ranger's cabin. *Weather*: each preset, the Ranger hovering
-  1.5 km over Le Bourget (Mars's dust over Jezero). *Flights*: the craft placed and flown in real time by
-  its autopilots — the final to Edwards, the entry's glide from 25 km, a final in a storm at Kennedy and in
-  fog at Le Bourget, the final from the cabin, a low orbit, a hover over the Moon, an orbit of Gargantua —
-  measured as it flies (the tiles streamed on the way: `flight.tilesLoaded/tilesPending`; the height and
-  speed at the window's start and end; the autopilot still flying). Each item has a least **depth**
-  (`--quick`, `--mode standard|complete|full`): quick ≈ 2 min (4 reference scenes + 5 items), standard
-  ≈ 9 min (8 + 14), complete ≈ 25 min (+ the sweeps, 26 items), full ≈ 40 min (all 36, measured longer).
-  The screen at …/#bench chooses the depth and the suites (kept between visits), shows the estimate, and a
-  table per suite (fps, p95, p99, frames over 33 ms, Mrays/s or the flight's height, the load) beside a
-  compared report's. `__bh.bench.item("final-edwards", "quick")` measures one item; `__bh.bench.items`
-  lists them. Only the reference scenes make the Kerr Score.
+- `bun scripts/bench.ts [--depth quick|standard|complete] [--envs a,b] [--label name] [--headless] [--out docs/perf/kerr-bench]`
+  — the Kerr Bench (**kerr-bench/3** since 17 Dec 2026; its scenes, sweeps and suites of `kerr-bench/2` retired with
+  `src/bench/suites.ts`): the page `…/#bench` in a Chrome (a window unless `--headless`), its screen clicked as a player clicks it,
+  the report saved as `kerr-bench-<label>-<depth>-<date>.json` with its results screen. The game **as it ships** in the ten
+  environments of PLAN-REGLAGES-MACHINES (`src/quality/env-places.ts`, the e2e's matrix): each placed (a scene, or the F-35B on its
+  holds), its waits (the image whole, the data settled — the load trace's spans behind them), then played at Game quality with its
+  automatic mode and governors, judged against the machine class's floor (held, near, under); the complete depth adds each knob's
+  cost (A B B A), a positive witness, J0's 70 s flight and the optimiser's profiles (the screen's « Apply »). The **Kerr Score** is
+  the environments' steady images a second (1000 / p95) over the lab's M1 Max's, their geometric mean × 1000.
+  `--lab <report> [--as class]` keeps a lab machine's run in `src/bench/lab-data.ts` (the M1 Max's is the score's reference);
+  `--merge [folder]` sets every report side by side (older schemas listed apart, never compared). A volunteer's report:
+  `bun scripts/machine-kit.ts --sheet <report> [--write-sheet]`. Measure alone: another page rendering shares the GPU. For a
+  kernel's own cost, `trace-ab` above, not the bench.

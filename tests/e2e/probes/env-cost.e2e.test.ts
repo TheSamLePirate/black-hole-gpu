@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { hostname } from "node:os";
+import { coarserBlock as coarser, envPlace, probesOf as placeProbes } from "../../../src/quality/env-places";
 import { KNOBS } from "../../../src/quality/knobs";
 import { App, E2E, stopServer } from "../lib/app";
 import { ENVS, type Env, KERNELS_IN, placeEnv } from "../lib/environments";
@@ -22,34 +23,8 @@ import { ENVS, type Env, KERNELS_IN, placeEnv } from "../lib/environments";
 // docs/progress/reglages-machines/couts-env), DATA_MAX_S (60). Duration: ~2–3 min per environment (four measures a knob).
 
 type Value = number | boolean | string;
-/** a precision knob: its lighter value and the game's own (the heavier, its default) */
-type Probe = [key: string, light: Value, heavy: Value];
-
-const ALL: Probe[] = [
-  ["pixelRatio", 0.75, 1],
-  ["denoise", false, true],
-  ["motionDetail", "off", "low"],
-];
-// (realtimeSubsampling's values: the pinned blocks and one step coarser — set when measured)
-const TRACED: Probe[] = [
-  ["realtimeSubsampling", 0, 0],
-  ["realtimeEps", 0.2, 0.12],
-  ["realtimeSteps", 200, 300],
-];
-const RASTER: Probe[] = [
-  ["earthRasterShading", "quarter", "half"],
-  ["earthRasterScale", 0.6, 0.75],
-  // (the ratio's second step — D's big e2e, 15 Dec 2026: kerr-mini at Tarifa held its floor only at 0.6; the optimiser's ladder)
-  ["pixelRatio", 0.6, 1],
-];
-const probesOf = (e: Env): Probe[] => [
-  ...ALL,
-  ...(e.earth ? RASTER : TRACED),
-  // ("performance": the lighter detail — "low", probed until 15 Dec 2026, is no value of CLOUD_DETAILS: its « −11.7 ms » measured a
-  // value the game does not have)
-  ...(e.id === "storm" ? ([["cloudDetail", "performance", "balanced"]] as Probe[]) : []),
-  ...(e.id === "gargantua" ? ([["farFieldLut", true, false]] as Probe[]) : []),
-];
+// (the knobs probed are the game's own list — src/quality/env-places.ts —, the Kerr Bench's complete run measures the same)
+const probesOf = (e: Env) => placeProbes(envPlace(e.id));
 
 const FRAMES = Number(process.env.FRAMES ?? 60);
 const DATA_MAX_S = Number(process.env.DATA_MAX_S ?? 60);
@@ -79,9 +54,7 @@ const PIN = (raster: boolean) => `(() => { const s = __bh.settings, r = __bh.ren
   Object.assign(s, { dynamicResolution: false, fpsCap: 0, autosave: false });
   if (!${raster} && s.realtimeSubsampling === "auto") s.realtimeSubsampling = b;
   __bh.touch(); return typeof s.realtimeSubsampling === "number" ? s.realtimeSubsampling : r.lastBlock || 0; })()`;
-/** the blocks one step coarser than the pinned ones (the knob's lighter value) */
-const BLOCKS = [1, 2, 3, 4, 6, 8];
-const coarser = (b: number) => BLOCKS.find((x) => x > b) ?? 8;
+
 const set = (k: string, v: Value) => `(() => { __bh.game.set(${JSON.stringify(k)}, ${JSON.stringify(v)}); __bh.touch(); return 1; })()`;
 
 interface Cost {

@@ -1,278 +1,164 @@
-// The Kerr Bench in a headless Chrome over the DevTools protocol, against a running server (bun --hot
-// server.ts). The measuring itself is the app's own — the Kerr Bench (src/bench/runner.ts, __bh.bench) —
-// so this, the nightly and a friend's browser measure the same thing.
+// The Kerr Bench (kerr-bench/3, 17 Dec 2026) driven from the lab: the game's page …/#bench in a Chrome, its own screen clicked as a player
+// clicks it — the depth, the machine's name, « Start » —, its rail followed, the report it builds saved. The measuring is the game's
+// (src/bench/runner.ts): this, a volunteer's browser and the e2e measure the same thing.
 //
-//   bun scripts/bench.ts [--url http://localhost:3000/] [--label name] [--scenes "a|b"] [--quick | --mode complete|full]
-//                        [--subsampling auto,1,2,4,6,8] [--suites all | core,worlds,vessels,weather,flights] [--no-shots] [--out dir]
-//   bun scripts/bench.ts --compare http://localhost:3012/ [--reps 2]
+//   bun scripts/bench.ts [--depth quick|standard|complete] [--envs gargantua,high] [--label m1max] [--headless] [--out docs/perf/kerr-bench]
+//       a run: the report as kerr-bench-<label>-<depth>-<date>.json and its results screen (.png) in --out. A window (kiosk) unless
+//       --headless: the game as a player has it, its frames the display's. The Earth's data from the disk (tests/e2e/lib/earth-cache.ts),
+//       the e2e's — the waits are then the cache's, not the network's (the report's own data).
+//   bun scripts/bench.ts --lab <report.json> [--as m1max] [--label "M1 Max"]
+//       a lab machine's run kept as its figures in src/bench/lab-data.ts (its class's entry replaced): what a player's run is compared
+//       with on the screen. The class m1max is the Kerr Score's reference — its run is 1000 (Sam, 17 Dec 2026).
+//   bun scripts/bench.ts --merge [folder]
+//       every report of a folder (default docs/perf/kerr-bench; volunteers' files, kerr-bench/1 and /2 read as such) in one table.
 //
-// A run writes a folder, docs/perf/bench-<label>/: report.json (the app's report, kerr-bench/1: the
-// system, the load, each scene's phase A — the Game quality, its automatic subsampling and dynamic
-// resolution — and phase B — subsampling 4, the image ~1.44 Mpx, its Mrays/s, the Kerr Score's figure —,
-// then its realtime subsampling swept: auto, 1×, 2×, 3×, 4×, 6×, 8× — the frame rate and its spread, a
-// histogram of the frame times, the GPU's time per frame and per pass, the rays, the blocks the automatic
-// one chose) and shots/<scene>/: each subsampling's image in motion (rt-auto.jpg, rt-x1.jpg …) and the
-// image still, refined to full resolution (still.jpg).
-//
-// Compare mode alternates a reference build scene by scene (the machine's drift, its clocks and heat,
-// falls on both) and writes docs/perf/bench-<label>.json.
-//
-// Measure alone: another page rendering (the browser pane, a second headless) shares the GPU and halves
-// both. Chrome is killed on exit.
-import { tmpdir } from "node:os";
-import { mkdirSync } from "node:fs";
-import { dirname } from "node:path";
-import type { BenchReport, SceneReport } from "../src/bench/report";
-import { chromeLock } from "./lib/chrome-lock";
-import { CHROME, endChrome } from "./lib/procs";
-import { thermalLine, thermalNow, thermalWarning, thermalWindow } from "./lib/thermal";
+// Measure alone: another page rendering shares the GPU. On this Mac, quiet (no push, tsc or tests during the run).
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { resolve } from "node:path";
+import type { LabMachine } from "../src/bench/lab-data";
+import { type BenchReport, BENCH_DEPTHS, type BenchDepth, labMachineOf, readReport, reportFileName } from "../src/bench/report";
+import { App, stopServer } from "../tests/e2e/lib/app";
 
-const arg = (k: string, d: string) => {
-  const i = process.argv.indexOf(`--${k}`);
-  return i > 0 ? process.argv[i + 1]! : d;
+const argv = process.argv.slice(2);
+const arg = (k: string, d = "") => {
+  const i = argv.indexOf(`--${k}`);
+  return i >= 0 && argv[i + 1] && !argv[i + 1]!.startsWith("--") ? argv[i + 1]! : d;
 };
-const URL = arg("url", "http://localhost:3000/");
-const quick = process.argv.includes("--quick");
-const MODE = quick ? "quick" : arg("mode", "standard");
-const SUBS = arg("subsampling", "auto,1,2,3,4,6,8")
-  .split(",")
-  .map((x) => (x === "auto" ? "auto" : Number(x)));
-const SHOTS = !process.argv.includes("--no-shots");
-const COMPARE = arg("compare", "");
-// (the suites beyond the reference scenes — src/bench/suites.ts —: "all", or a list; the default, the reference alone)
-const SUITES = arg("suites", "core") === "all" ? ["core", "worlds", "vessels", "weather", "flights"] : arg("suites", "core").split(",");
-// (a remote job's copy has no .git: remote.ts gives it the commit it was sent from)
-const sha = (await Bun.$`git rev-parse --short HEAD`.nothrow().quiet().text()).trim() || process.env.KERR_COMMIT || "unknown";
-const label = arg("label", sha);
-const port = 9350 + Math.floor(Math.random() * 40);
-const W = 1469,
-  H = 965,
-  DPR = 2;
+const has = (k: string) => argv.includes(`--${k}`);
+const LAB_FILE = "src/bench/lab-data.ts";
 
-// (one Chrome at a time on this machine: scripts/lib/chrome-lock.ts — waits its turn here, let go at exit)
-await chromeLock();
-// (the machine's heat at the start, and over the run in the report — docs/THERMAL.md: a Mac under Heavy pressure
-// measured ±40 %)
-const T0 = Date.now();
-const heat0 = thermalNow();
-console.log(`machine: ${thermalLine(heat0)}`);
-if (thermalWarning(heat0)) console.log(`  ⚠ ${thermalWarning(heat0)}`);
-const machineThermal = () => ({ before: heat0, after: thermalNow(), window: thermalWindow(T0) });
-const chrome = Bun.spawn(
-  [
-    CHROME,
-    "--headless=new",
-    `--remote-debugging-port=${port}`,
-    `--user-data-dir=${tmpdir()}/kerr-bench-profile`,
-    "--enable-unsafe-webgpu",
-    "--enable-gpu",
-    "--ignore-gpu-blocklist",
-    `--window-size=${W},${H}`,
-    "--no-first-run",
-    "--mute-audio",
-    "--disable-background-timer-throttling",
-    "--disable-renderer-backgrounding",
-    "--disable-backgrounding-occluded-windows",
-    "about:blank",
-  ],
-  { stdout: "ignore", stderr: "ignore" },
-);
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-const kill = () => {
-  endChrome(chrome, port);
-};
-process.on("SIGINT", () => (kill(), process.exit(1)));
+// ------------------------------------------------------------------------------------------------ --lab: a run into lab-data.ts
 
-type Evaluated = { result?: { value?: unknown }; exceptionDetails?: { exception?: { description?: string } } };
+if (has("lab")) {
+  const file = arg("lab");
+  if (!file) throw new Error("--lab <report.json>");
+  const read = readReport(JSON.parse(readFileSync(file, "utf8")));
+  if (read.kind !== "v3") throw new Error(`${file}: ${read.schema}, not kerr-bench/3`);
+  const r = read.report;
+  const classId = arg("as", r.class?.recognised ? r.class.id : "");
+  if (!classId) throw new Error("the run's machine is not a lab class: say which with --as <class>");
+  const m = labMachineOf(r, classId, arg("label", r.class?.label ?? classId));
+  const src = readFileSync(LAB_FILE, "utf8");
+  const at = src.indexOf("export const LAB_MACHINES");
+  if (at < 0) throw new Error(`${LAB_FILE}: no LAB_MACHINES`);
+  // (the machines kept as they are, this class's replaced; the file's head — its types, its reference — untouched)
+  const { LAB_MACHINES } = (await import(resolve(LAB_FILE))) as { LAB_MACHINES: LabMachine[] };
+  const machines = [...LAB_MACHINES.filter((x) => x.classId !== classId), m].sort((a, b) => a.classId.localeCompare(b.classId));
+  writeFileSync(LAB_FILE, `${src.slice(0, at)}export const LAB_MACHINES: LabMachine[] = ${JSON.stringify(machines, null, 2)};\n`);
+  await Bun.$`bunx biome format --write ${LAB_FILE}`.quiet().nothrow();
+  console.log(
+    `${LAB_FILE}: ${classId} (${m.label}) — ${Object.keys(m.envs).length} environments, ${m.depth}, ${m.date.slice(0, 10)}, ${m.build}`,
+  );
+  process.exit(0);
+}
 
-try {
-  let targets: { type: string; webSocketDebuggerUrl: string }[] = [];
-  for (let i = 0; i < 200; i++) {
+// ------------------------------------------------------------------------------------------------ --merge: the reports in one table
+
+if (has("merge")) {
+  const dir = arg("merge", "docs/perf/kerr-bench");
+  const rows: string[] = [];
+  const envs = new Set<string>();
+  const v3: BenchReport[] = [];
+  for (const f of readdirSync(dir)
+    .filter((x) => x.endsWith(".json"))
+    .sort()) {
     try {
-      targets = await (await fetch(`http://127.0.0.1:${port}/json`)).json();
-      if (targets.some((t) => t.type === "page")) break;
-    } catch {}
-    await sleep(200);
-  }
-  const ws = new WebSocket(targets.find((t) => t.type === "page")!.webSocketDebuggerUrl);
-  await new Promise((r) => (ws.onopen = r));
-  let id = 0;
-  const pending = new Map<number, (v: Evaluated) => void>();
-  const events = new Map<string, (params: { name: string; payload: string }) => void>();
-  ws.onmessage = (m) => {
-    const d = JSON.parse(String(m.data));
-    if (d.id && pending.has(d.id)) pending.get(d.id)!(d.result ?? d.error);
-    else if (d.method === "Runtime.bindingCalled") events.get(d.params.name)?.(d.params);
-  };
-  const cdp = (method: string, params: object = {}) =>
-    new Promise<Evaluated>((r) => {
-      pending.set(++id, r);
-      ws.send(JSON.stringify({ id, method, params }));
-    });
-  const js = async <T>(expr: string): Promise<T> => {
-    const r = await cdp("Runtime.evaluate", { expression: `(async () => (${expr}))()`, awaitPromise: true, returnByValue: true });
-    if (r?.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? "page error");
-    return r?.result?.value as T;
-  };
-  await cdp("Runtime.enable");
-  await cdp("Page.enable");
-  await cdp("Emulation.setDeviceMetricsOverride", { width: W, height: H, deviceScaleFactor: DPR, mobile: false });
-  const urls = COMPARE ? [COMPARE, URL] : [URL];
-  let at = "";
-  const open = async (url: string) => {
-    if (at === url) return;
-    // (#bench: the page counts its GPU memory from the first allocation)
-    await cdp("Page.navigate", { url: `${url}#bench` });
-    at = url;
-    await sleep(1000);
-    for (let i = 0; i < 240; i++) {
-      if (
-        await js<boolean>(`typeof __bh !== "undefined" && !!__bh.bench && !document.querySelector("#loading:not(.done)")`).catch(
-          () => false,
-        )
-      )
-        break;
-      await sleep(500);
+      const read = readReport(JSON.parse(readFileSync(`${dir}/${f}`, "utf8")));
+      if (read.kind === "legacy")
+        rows.push(`| ${f} | ${read.machineLabel} | ${read.gpu} | ${read.schema} | ${read.kerrScore ?? "—"} (old score) |`);
+      else {
+        v3.push(read.report);
+        for (const e of read.report.envs) envs.add(e.id);
+      }
+    } catch (e) {
+      console.log(`(${f} skipped: ${(e as Error).message})`);
     }
+  }
+  const ids = [...envs];
+  const fmt = (r: BenchReport, id: string) => {
+    const e = r.envs.find((x) => x.id === id);
+    return e?.play
+      ? `${e.play.fps} / ${e.play.p95} ms ${e.verdict === "held" ? "✓" : e.verdict === "near" ? "~" : "✗"}`
+      : (e?.status ?? "");
   };
-  await open(URL);
-  const scenes: string[] = arg("scenes", "") ? arg("scenes", "").split("|") : await js<string[]>("__bh.bench.scenes");
-
-  if (!COMPARE) {
-    // ---- a whole run: the report and its pictures
-    const out = arg("out", `docs/perf/bench-${label}`);
-    mkdirSync(`${out}/shots`, { recursive: true });
-    // (the pictures are the image alone: the page's panels — the bench's own screen — hidden)
-    await js(
-      `(() => { const st = document.createElement("style"); st.textContent = "body > :not(#view) { visibility: hidden !important; }"; document.head.append(st); })()`,
-    );
-    await cdp("Runtime.addBinding", { name: "kerrShot" });
-    await cdp("Runtime.addBinding", { name: "kerrProgress" });
-    // (a capture at the render's own pixels: the image the tracer made, its blocks as they are)
-    const renderPx = await js<number>("Math.min(devicePixelRatio, 1.25)");
-    events.set("kerrShot", async ({ payload: name }) => {
-      const r = (await cdp("Page.captureScreenshot", {
-        format: "jpeg",
-        quality: 90,
-        clip: { x: 0, y: 0, width: W, height: H, scale: renderPx / DPR },
-      })) as unknown as { data?: string };
-      const file = `shots/${name}.jpg`;
-      mkdirSync(dirname(`${out}/${file}`), { recursive: true });
-      if (r.data) await Bun.write(`${out}/${file}`, Buffer.from(r.data, "base64"));
-      await js(
-        `(window.__kerrShots.get(${JSON.stringify(name)})(${JSON.stringify(r.data ? file : null)}), window.__kerrShots.delete(${JSON.stringify(name)}))`,
-      );
-    });
-    let said = "";
-    const t0 = Date.now();
-    events.set("kerrProgress", ({ payload }) => {
-      const p = JSON.parse(payload) as { frac: number; scene: string; phase: string; fps: number };
-      // (the scene's own steps — compile, warm, A, B — said once each; the frame-by-frame updates not)
-      const line = `${p.scene}${p.phase ? ` · ${p.phase}` : ""}`;
-      if (line === said || (!p.phase && said.startsWith(p.scene))) return;
-      said = line;
-      console.log(
-        `[${String(Math.round(p.frac * 100)).padStart(3)} % ${String(Math.round((Date.now() - t0) / 1000)).padStart(4)} s] ${line}`,
-      );
-    });
-    const report = await js<BenchReport>(`__bh.bench.run({
-      mode: ${JSON.stringify(MODE)},
-      machineLabel: ${JSON.stringify(label)},
-      scenes: ${JSON.stringify(scenes)},
-      subsampling: ${JSON.stringify(SUBS)},
-      suites: ${JSON.stringify(SUITES)},
-      onProgress: (p) => kerrProgress(JSON.stringify(p)),
-      ${SHOTS ? `shot: (name) => new Promise((res) => { (window.__kerrShots ??= new Map()).set(name, res); kerrShot(name); }),` : ""}
-    })`);
-    const full = { ...report, bench: { label, sha, viewport: [W, H, DPR], chrome: CHROME, url: URL }, machineThermal: machineThermal() };
-    console.log(`machine at the end: ${thermalLine(full.machineThermal.after)}`);
-    await Bun.write(`${out}/report.json`, JSON.stringify(full, null, 1));
-    // the summary: each scene's subsampling sweep
-    const pad = (x: unknown, n: number) => String(x).padStart(n);
+  console.log(`| machine | GPU | depth | score | ${ids.join(" | ")} | J0 flight |`);
+  console.log(`|---|---|---|---|${ids.map(() => "---").join("|")}|---|`);
+  for (const r of v3.sort((a, b) => (b.score.kerrScore ?? 0) - (a.score.kerrScore ?? 0)))
     console.log(
-      `\nKerr Score ${report.score.kerrScore ?? "—"} (${report.score.reference}) · ${report.system.gpu.description || report.system.gpu.vendor}`,
+      `| ${r.machineLabel || r.class?.label || "?"} | ${r.gpu.description || r.gpu.architecture} | ${r.depth} | ${r.score.kerrScore ?? "—"} | ${ids.map((id) => fmt(r, id)).join(" | ")} | ${r.journey?.play ? `${r.journey.play.fps} / ${r.journey.play.p95} ms` : "—"} |`,
     );
-    for (const sc of report.scenes) {
-      console.log(
-        `\n${sc.scene}  [${sc.status}]  A: ${sc.auto?.fps ?? "—"} fps p95 ${sc.auto?.p95 ?? "—"} ms · B: ${sc.fixed?.mraysPerS ?? "—"} Mrays/s`,
-      );
-      if (sc.subsampling?.length) console.log("    sub     fps    p50    p95  gpu ms  Mrays/s  rays/px  scale  blocks");
-      for (const p of sc.subsampling ?? []) {
-        const sub = p.subsampling === "auto" ? "auto" : `${p.subsampling}×`;
-        const scales = Object.entries(p.scales)
-          .map(([k, v]) => `${(+k).toFixed(2)}:${v}`)
-          .join(" ");
-        const blocks = Object.entries(p.blocks)
-          .map(([k, v]) => `${k}:${v}`)
-          .join(" ");
-        console.log(
-          `    ${sub.padEnd(5)}${pad(p.fps, 6)}${pad(p.p50, 7)}${pad(p.p95, 7)}${pad(p.gpuMs.mean, 8)}${pad(p.mraysPerS, 9)}${pad(p.raysPerPx, 9)}  ${scales.padEnd(6)} ${blocks}`,
-        );
-      }
-      if (sc.still) console.log(`    still: ${sc.still.convergeMs} ms to converge, ${sc.still.spp} spp`);
-    }
-    // the suites beyond: an item by line (a flight: its height from the window's start to its end)
-    for (const su of report.suites ?? []) {
-      const m = su.summary;
-      console.log(`\n${su.id}: ${m.fpsGeo ?? "—"} fps (geo) · ${m.playable}/${m.n} ≥ 30 fps · worst p95 ${m.worstP95 ?? "—"} ms`);
-      for (const it of su.items) {
-        const f = it.flight;
-        const fl =
-          f?.start && f.end
-            ? `  ${f.start.altKm.toFixed(2)} → ${f.end.altKm.toFixed(2)} km, ${f.start.speed} → ${f.end.speed} m/s (${f.auto}) · tiles +${f.tilesLoaded}, ${f.tilesPending} pending`
-            : "";
-        console.log(
-          `    ${(it.id ?? it.scene).padEnd(22)} [${it.status}] ${pad(it.auto?.fps ?? "—", 6)} fps  p95 ${pad(it.auto?.p95 ?? "—", 6)}  >33 ${pad(it.auto?.over33 ?? "—", 4)}` +
-            `  ${it.fixed ? `${it.fixed.mraysPerS} Mrays/s` : ""}  assets ${(it.assetsMs / 1000).toFixed(1)} s${fl}${it.errors.length ? `  ⚠ ${it.errors.join(" | ")}` : ""}`,
-        );
-      }
-    }
-    console.log(`\n${report.durationS} s · ${out}/report.json${SHOTS ? ` + ${out}/shots/` : ""}`);
-    kill();
-    process.exit(0);
-  }
+  if (rows.length)
+    console.log(
+      `\nolder reports (their scores are not this one's):\n| file | machine | GPU | schema | score |\n|---|---|---|---|---|\n${rows.join("\n")}`,
+    );
+  process.exit(0);
+}
 
-  const mean = (a: number[]) => +(a.reduce((x, y) => x + y, 0) / a.length).toFixed(a[0]! < 1 ? 4 : 1);
-  const line = (tag: string, rs: SceneReport[]) =>
-    `  ${tag.padEnd(4)} auto ${String(mean(rs.map((r) => r.auto?.fps ?? 0))).padStart(5)} fps  p95 ${String(mean(rs.map((r) => r.auto?.p95 ?? 0))).padStart(6)}` +
-    `  >33ms ${String(mean(rs.map((r) => r.auto?.over33 ?? 0))).padStart(5)}  rays/px ${mean(rs.map((r) => r.auto?.raysPerPx ?? 0)).toFixed(4)}` +
-    `  | fixed b4 p50 ${String(mean(rs.map((r) => r.fixed?.p50 ?? 0))).padStart(6)} ms ${String(mean(rs.map((r) => r.fixed?.mraysPerS ?? 0))).padStart(6)} Mrays/s` +
-    `  | VRAM ${mean(rs.map((r) => r.vramMiB ?? 0))} MiB`;
+// ------------------------------------------------------------------------------------------------ a run
 
-  const results: Record<string, SceneReport[]> = {};
-  const reps = COMPARE ? Number(arg("reps", "2")) : 1;
-  for (const scene of scenes) {
-    const per: SceneReport[][] = urls.map(() => []);
-    for (let k = 0; k < reps; k++)
-      for (const [i, url] of urls.entries()) {
-        await open(url);
-        const r = await js<SceneReport>(`__bh.bench.scene(${JSON.stringify(scene)}, ${quick})`);
-        if (r.status === "ok") per[i]!.push(r);
-        else console.log(`  (${scene}: ${r.status} ${r.error ?? ""})`);
+const depth = arg("depth", "standard") as BenchDepth;
+if (!BENCH_DEPTHS.includes(depth)) throw new Error(`--depth ${BENCH_DEPTHS.join("|")}`);
+const envs = arg("envs") ? arg("envs").split(",") : null;
+const label = arg("label");
+const out = arg("out", "docs/perf/kerr-bench");
+if (!has("headless") && !process.env.E2E_HEADED) process.env.E2E_HEADED = "1";
+if (has("headless")) process.env.E2E_HEADED = "0";
+
+const app = await App.boot({ hash: "bench", tiles: true, telemetry: false });
+const t0 = Date.now();
+const said = new Map<string, string>();
+try {
+  await app.waitFor(`!!document.querySelector("[data-testid=kb-intro]")`, 120_000);
+  await app.waitFor(`!!__bh.bench.classSeen()`, 30_000);
+  console.log(`machine: ${JSON.stringify(await app.js("__bh.bench.classSeen()"))}`);
+  if (envs) await app.js(`__bh.bench.limit(${JSON.stringify({ envs })})`);
+  await app.click(`[data-testid=kb-depth-${depth}]`);
+  if (label)
+    await app.js(
+      `(() => { const i = document.querySelector("[data-testid=kb-name]"); i.value = ${JSON.stringify(label)}; i.dispatchEvent(new Event("input")); })()`,
+    );
+  console.log(
+    `depth ${depth}${envs ? ` (${envs.join(", ")})` : ""}, about ${await app.js<number>(`__bh.bench.estimate(${JSON.stringify(depth)}${envs ? `, ${envs.length}` : ""})`)} s`,
+  );
+  await app.click("[data-testid=kb-go]");
+  await app.waitFor("__bh.bench.running", 15_000);
+  // (the rail followed: each environment's state said once when it changes — pending, active, then its verdict)
+  for (;;) {
+    const st = await app.js<{ done: boolean; rows: [string, string][]; band: string }>(
+      `({ done: !!document.querySelector("[data-testid=kb-results]") || !__bh.bench.running,
+          rows: [...document.querySelectorAll("[data-testid^=kb-env-]")].filter((r) => r.dataset.state).map((r) => [r.dataset.testid.slice(7), r.dataset.state]),
+          band: document.querySelector("[data-testid=kb-run]")?.innerText.replace(/\\s+/g, " ").slice(0, 120) ?? "" })`,
+    );
+    for (const [id, s] of st.rows)
+      if (said.get(id) !== s) {
+        said.set(id, s);
+        if (s !== "pending")
+          console.log(`[${String(Math.round((Date.now() - t0) / 1000)).padStart(5)} s] ${id}: ${s}  ${s === "active" ? st.band : ""}`);
       }
-    if (!per[urls.length - 1]!.length) continue;
-    console.log(scene);
-    urls.forEach((_, i) => {
-      if (per[i]!.length) console.log(line(COMPARE ? (i ? "new" : "ref") : "", per[i]!));
-    });
-    results[scene] = per[urls.length - 1]!;
-    if (COMPARE) results[`${scene} (ref)`] = per[0]!;
+    if (st.done) break;
+    await Bun.sleep(2000);
   }
-  const peak = await js<number | null>(`__bh.bench.vram()?.peakMiB ?? null`);
-  const out = {
-    label,
-    sha,
-    date: new Date().toISOString(),
-    viewport: [W, H, DPR],
-    compare: COMPARE || null,
-    peakVramMiB: peak && Math.round(peak),
-    results,
-    machineThermal: machineThermal(),
-  };
-  console.log(`machine at the end: ${thermalLine(out.machineThermal.after)}`);
-  await Bun.write(`docs/perf/bench-${label}.json`, JSON.stringify(out, null, 1));
-  console.log(`peak VRAM ${out.peakVramMiB} MiB → docs/perf/bench-${label}.json`);
+  await app.waitFor(`!!document.querySelector("[data-testid=kb-results]")`, 30_000);
+  const r = await app.js<BenchReport | null>("__bh.bench.last()");
+  if (!r) throw new Error("no report: the run ended without one");
+  mkdirSync(out, { recursive: true });
+  const name = reportFileName(r);
+  writeFileSync(`${out}/${name}`, `${JSON.stringify(r, null, 1)}\n`);
+  await app.shot(`${out}/${name.replace(/\.json$/, ".png")}`);
+  console.log(
+    `\nKerr Score ${r.score.kerrScore ?? "— (no reference yet)"} · ${r.gpu.description || r.gpu.architecture} · ${r.durationS} s${r.cancelled ? " · CANCELLED" : ""}`,
+  );
+  for (const e of r.envs)
+    console.log(
+      `  ${e.id.padEnd(10)} ${e.status.padEnd(7)} ${e.verdict.padEnd(7)} ${e.play ? `${String(e.play.fps).padStart(6)} images/s  p95 ${String(e.play.p95).padStart(6)} ms  GPU ${String(e.play.gpuP50).padStart(5)} ms` : "".padEnd(45)}  kernels ${(e.waits.kernelsMs / 1000).toFixed(1)} s, data ${(e.waits.dataMs / 1000).toFixed(1)} s${e.missing.length ? `  — ${e.missing.join("; ")}` : ""}${e.error ? `  ⚠ ${e.error}` : ""}`,
+    );
+  if (r.journey?.play)
+    console.log(
+      `  J0 flight  ${r.journey.verdict}  ${r.journey.play.fps} images/s  p95 ${r.journey.play.p95} ms${r.journey.missing.length ? `  — ${r.journey.missing.join("; ")}` : ""}`,
+    );
+  console.log(`\n→ ${out}/${name}${r.class?.recognised ? `\n  as the lab's: bun scripts/bench.ts --lab ${out}/${name}` : ""}`);
 } finally {
-  kill();
+  app.close();
+  stopServer();
 }
 process.exit(0);

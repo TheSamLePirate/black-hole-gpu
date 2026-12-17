@@ -3,7 +3,7 @@
 // cost bench measure the same views.
 
 import type { App } from "./app";
-import { J0_SCENE } from "./j0-scene";
+import { ENV_PLACES } from "../../../src/quality/env-places";
 
 export interface Env {
   id: string;
@@ -45,80 +45,29 @@ export const ATTITUDE = `(() => { const a = __bh.camera.attitudeNow(); if (a.pit
   return { pitchDeg: +(a.pitch * 57.2958).toFixed(1), bankDeg: +(a.bank * 57.2958).toFixed(1), altSea: Math.round(g?.alt ?? NaN),
     lat: +(g?.lat ?? NaN).toFixed(3), lon: +(g?.lon ?? NaN).toFixed(3) }; })()`;
 
-export const ENVS: Env[] = [
-  { id: "orbit", code: "E-ORB", label: "low orbit, the Himalaya", setup: scene("Earth: the Himalaya from orbit") },
-  {
-    id: "high",
-    code: "E-HAUT",
-    label: "high flight, 9 km over the Alps",
-    setup: fly("2026-07-10T11:00:00Z", "fair", 0.2, 45.85, 6.75, 9000, 200, 230),
-    earth: true,
-    spd: 230,
-    at: [45.85, 6.75],
-  },
-  {
-    id: "relief",
-    code: "E-RELIEF",
-    label: "low flight over the Alps",
-    setup: fly("2026-07-10T11:00:00Z", "fair", 0, 45.85, 6.75, 2500, 200, 110),
-    earth: true,
-    spd: 110,
-    at: [45.85, 6.75],
-  },
-  {
-    id: "j0",
-    code: "E-VILLE/E-MER",
-    label: "J0 Toulon-Hyères, the coast",
-    setup: fly(
-      J0_SCENE.date,
-      "fair",
-      J0_SCENE.earthClouds,
-      J0_SCENE.start[0],
-      J0_SCENE.start[1],
-      J0_SCENE.start[2],
-      J0_SCENE.start[3],
-      J0_SCENE.start[4],
-    ),
-    earth: true,
-    spd: J0_SCENE.start[4],
-    at: [J0_SCENE.start[0], J0_SCENE.start[1]],
-  },
-  {
-    id: "sea",
-    code: "E-MER",
-    label: "sea at Tarifa",
-    setup: fly("2026-07-10T10:00:00Z", "cloudy", 0.3, 36.1, -5.55, 900, 210, 200),
-    earth: true,
-    spd: 200,
-    at: [36.1, -5.55],
-  },
-  {
-    id: "night",
-    code: "E-NUIT",
-    label: "Paris by night, 600 m",
-    setup: fly("2026-12-10T21:00:00Z", "fair", 0, 48.8584, 2.2945, 600, 90, 120),
-    earth: true,
-    spd: 120,
-    at: [48.8584, 2.2945],
-  },
-  {
-    id: "storm",
-    code: "E-METEO",
-    label: "a storm over Tarifa",
-    setup: fly("2026-07-10T15:00:00Z", "storm", 0.9, 36.1, -5.55, 1500, 210, 180),
-    earth: true,
-    spd: 180,
-    at: [36.1, -5.55],
-  },
-  { id: "moon", code: "E-ASTRE", label: "the Moon's plains", setup: scene("Moon: an afternoon on the plains") },
-  { id: "jupiter", code: "E-ASTRE", label: "Jupiter from orbit", setup: scene("Jupiter: from orbit") },
-  {
-    id: "gargantua",
-    code: "E-ESP",
-    label: "Gargantua, the disk's close pass",
-    setup: scene("Interstellar: along the disk (the film's close pass)"),
-  },
-];
+// (the places are the game's own — src/quality/env-places.ts —: the Kerr Bench in a player's browser measures the same views)
+export const ENVS: Env[] = ENV_PLACES.map((p) =>
+  p.flight
+    ? {
+        id: p.id,
+        code: p.code,
+        label: p.label.en,
+        setup: fly(
+          p.flight.date,
+          p.flight.weather,
+          p.flight.earthClouds,
+          p.flight.lat,
+          p.flight.lon,
+          p.flight.aglM,
+          p.flight.headingDeg,
+          p.flight.speed,
+        ),
+        earth: true,
+        spd: p.flight.speed,
+        at: [p.flight.lat, p.flight.lon] as [number, number],
+      }
+    : { id: p.id, code: p.code, label: p.label.en, setup: scene(p.scene!) },
+);
 
 export const KERNELS_IN =
   "(() => { const r = __bh.renderer, c = r.frameCompleteness(); return c.complete && c.standIns.length === 0 && !r.skyWaiting && r.sceneFresh; })()";

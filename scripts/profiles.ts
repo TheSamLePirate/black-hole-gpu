@@ -8,6 +8,7 @@
 
 import { readdirSync } from "node:fs";
 import { classifyEnv, type EnvId, type EnvSignals } from "../src/quality/environment";
+import { ENV_PLACES } from "../src/quality/env-places";
 import type { Settings } from "../src/settings";
 import { type EnvCosts, MACHINE_CLASSES, optimise, type Profile } from "../src/quality/profiles";
 
@@ -16,19 +17,8 @@ const DIR = `${ROOT}docs/progress/reglages-machines/couts-env`;
 const DATA = `${ROOT}src/quality/profiles-data.ts`;
 const args = new Set(process.argv.slice(2));
 
-/** the matrix's views (tests/e2e/lib/environments.ts) and the environment each stands for */
-const ENV_OF: Record<string, EnvId> = {
-  orbit: "E-ORB",
-  high: "E-HAUT",
-  relief: "E-RELIEF",
-  j0: "E-VILLE",
-  sea: "E-MER",
-  night: "E-NUIT",
-  storm: "E-METEO",
-  moon: "E-ASTRE",
-  jupiter: "E-ASTRE",
-  gargantua: "E-ESP",
-};
+/** the matrix's views (src/quality/env-places.ts) and the environment each stands for */
+const ENV_OF: Record<string, EnvId> = Object.fromEntries(ENV_PLACES.map((p) => [p.id, p.env]));
 
 /**
  * RM6 back to RM5 — the values an environment takes over the optimiser's, where D's big e2e found it under its floor with the

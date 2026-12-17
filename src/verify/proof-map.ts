@@ -85,7 +85,12 @@ export const PROOF_MAP: ProofEntry[] = [
   { prefix: "src/world/", kind: "e2e", by: ["airport-lights", "j7-approach-ground"], why: "the runways and fields drawn" },
   { prefix: "src/obc/", kind: "e2e", by: ["obc"], why: "the on-board computer's console" },
   { prefix: "src/ai/", kind: "e2e", by: ["tars", "tars-agent"], why: "TARS's commands and tool groups, in the page" },
-  { prefix: "src/bench/", kind: "e2e", by: ["gpu-startup"], why: "the machine's figures read at start" },
+  {
+    prefix: "src/bench/",
+    kind: "e2e",
+    by: ["kerr-bench", "gpu-startup"],
+    why: "the Kerr Bench run in the page (its screen, the environments placed and played, the costs, Apply); the machine's figures read at start",
+  },
   { prefix: "src/pwa", kind: "e2e", by: ["pwa", "pwa-update"], why: "the installed app and its updates" },
   { prefix: "src/sw.ts", kind: "e2e", by: ["pwa", "earth-cache-sw-witness"], why: "the service worker" },
   { prefix: "src/net-install.ts", kind: "e2e", by: ["pwa"], why: "the network install" },

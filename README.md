@@ -24,7 +24,7 @@ bun run e2e        # the end-to-end suite in Chrome (tests/e2e; slow — scripts
 bun run build      # the site in _site/ (app, every worker, gallery, docs) — the same as build:pages, which CI runs
 bun run build:pages  # the same
 bun run gallery    # the scene gallery's pictures recaptured and compared (visual regression; dev server running)
-bun scripts/bench.ts             # frame-time benchmark of the reference scenes (headless Chrome, dev server running)
+bun scripts/bench.ts             # the Kerr Bench (kerr-bench/3): the game as shipped in its ten environments, a report per machine
 bun scripts/build-sky.ts <dir>   # rebuild assets/sky/ from the NASA map + HYG catalogue (see assets/sky/README.md)
 ```
 

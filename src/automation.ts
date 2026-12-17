@@ -51,9 +51,11 @@ import { tabAt } from "./ui/cockpitscreens";
 import { defaultSettings, presets, QUALITY, type Settings, type Target } from "./settings";
 import type { Simulation } from "./sim";
 import type { GameTools } from "./game/tools";
-import { BENCH_SCENES, estimateSeconds, type KerrBench } from "./bench/runner";
-import { BENCH_ITEMS } from "./bench/suites";
-import type { BenchMode, SuiteId } from "./bench/report";
+import { benchEnvs, type KerrBench, type RunOptions } from "./bench/runner";
+import type { LocalProfileAction } from "./bench/local-action";
+import { type BenchDepth, DEPTH_ENVS, estimateSeconds, readReport } from "./bench/report";
+import { envPlace } from "./quality/env-places";
+import { benchLimit } from "./ui/bench";
 import { gpuOps, vram, vramCensus } from "./bench/vram";
 import type { Mission } from "./mission";
 import type { CockpitScreens } from "./ui/cockpitscreens";
@@ -147,6 +149,8 @@ export interface BhContext {
   sim: Simulation;
   tools: GameTools;
   bench: KerrBench;
+  /** the bench's « Apply » / « Remove » (bench/local-action.ts) */
+  localProfile: () => LocalProfileAction | null;
   mission: Mission;
   cockpitScreens: CockpitScreens;
   /** the F-35's panoramic display (src/f35/pcd.ts): the display, its cost (CPU ms a frame: the data, the drawing,
@@ -593,23 +597,48 @@ export function installBh(c: BhContext) {
       menu: c.menu,
       /** the game's tools: __bh.game.help() */
       game: tools,
-      /** the Kerr Bench: __bh.bench.run({ mode: "quick" }) → its report; scene(name) one scene's */
+      /**
+       * The Kerr Bench (kerr-bench/3): run({ depth: "quick" | "standard" | "complete", envs?, seconds?, costs?, flight? }) → its
+       * report; env(id, seconds?) one environment placed, played and judged; the environments each depth measures
+       */
       bench: {
-        run: (o: Parameters<KerrBench["run"]>[0]) => bench.run(o),
-        scene: (name: string, quick = false) =>
-          bench.scene(
-            name,
-            quick ? { warm: 2500, auto: 4000, fixedWarm: 1500, fixed: 3000 } : { warm: 4000, auto: 8000, fixedWarm: 2500, fixed: 5000 },
-          ),
-        scenes: BENCH_SCENES,
-        /** one suite's item (bench/suites.ts) by its id, at a depth: __bh.bench.item("final-edwards") */
-        item: (id: string, mode: BenchMode = "quick") => {
-          const it = BENCH_ITEMS.find((i) => i.id === id);
-          if (!it) throw new Error(`no bench item "${id}" — ${BENCH_ITEMS.map((i) => i.id).join(", ")}`);
-          return bench.item(it, mode);
+        run: (o: RunOptions) => bench.run(o),
+        cancel: () => bench.cancel(),
+        get running() {
+          return bench.running;
         },
-        items: BENCH_ITEMS.map((i) => `${i.suite}/${i.id} (${i.depth})`),
-        estimate: (mode: BenchMode, suites: SuiteId[]) => estimateSeconds(mode, suites),
+        env: (id: string, seconds = 5) => {
+          const { cls } = bench.classSeen();
+          return bench.env(envPlace(id), seconds, cls?.floorFps ?? 30);
+        },
+        envs: (depth: BenchDepth = "standard") => benchEnvs(depth).map((p) => ({ id: p.id, env: p.env, label: p.label.en })),
+        depths: DEPTH_ENVS,
+        estimate: (depth: BenchDepth, envs?: number) => estimateSeconds(depth, envs),
+        /** the last report made in this page (null: none) */
+        last: () => bench.lastReport,
+        /** the screen's next run narrowed (the e2e): { envs, seconds, costs, flight } — null: the depth's own */
+        limit: (o: (typeof benchLimit)["value"]) => {
+          benchLimit.value = o;
+          return o;
+        },
+        /** a report read back through its schema (a file's JSON): { kind: "v3", report, dropped } or an older one's summary */
+        read: (raw: unknown) => readReport(raw),
+        /** the class the machine is recognised as, else the one the kit would propose */
+        classSeen: () => bench.classSeen().seen,
+        /** the bench's « Apply » and « Remove »: the profiles of the last complete run kept for this machine */
+        localProfile: {
+          state: () => c.localProfile()?.state() ?? null,
+          apply: () => {
+            const a = c.localProfile();
+            if (!a) throw new Error("no local profile action in this page");
+            return a.apply();
+          },
+          clear: () => {
+            const a = c.localProfile();
+            if (!a) throw new Error("no local profile action in this page");
+            return a.clear();
+          },
+        },
         vram,
         /** the live GPU allocations by label, largest first (`#vram` in the address, or the bench page) */
         vramCensus,

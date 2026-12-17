@@ -25,7 +25,12 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 17 déc. 04:50 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 17 déc. 22:40 UTC)
+
+**Kerr Bench refait (17 déc., kerr-bench/3)** — `…/#bench` ou Mesurer › Kerr Bench : le jeu tel qu'il est livré, mesuré dans les
+dix environnements du plan des réglages, chacun jugé au plancher de la machine, avec ses attentes ; en profondeur complète, les coûts,
+le vol J0 et « Appliquer » (des profils gardés pour cette machine). Le rapport, sans donnée personnelle, est ce que les volontaires
+renvoient (EW3). Le score vaut 1000 pour le M1 Max : il reste nul tant que le passage de référence n'est pas fait (ce Mac, puis kerr-mini).
 
 **Débogueur des chargements (17 déc.)** — Labo › ⋯ ou ⇧F10 : une frise en direct de tout ce que le jeu prépare. On y voit les noyaux
 et les pipelines compilés, les clés prédites (à temps, en retard, abandonnées), les étapes, le réseau, les textures, les tuiles et
@@ -183,6 +188,43 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-17 22:40 UTC — Le Kerr Bench refait (kerr-bench/3) : le jeu tel qu'il est livré, mesuré dans les dix environnements, pour les machines des volontaires
+
+- Contribution à la destination : §8 (contrat de performances : mesurer le jeu tel que le joueur l'a, par machine et par lieu), §19 (outil
+  joueur complet : écran, `__bh`, TARS), PLAN-REGLAGES-MACHINES EW3/EW4 (les données des machines que le labo n'a pas). Demande de Sam :
+  « le Kerr Bench est vieux, plus adapté au jeu actuel ; des benchmarks utiles AAA » — ses choix : données pour les réglages machines,
+  environnements + parcours, nouveau score, à la fin un rapport JSON à renvoyer, appliquer les réglages, comparer aux machines du labo ;
+  tous les sons coupés pendant le banc ; le M1 Max vaut 1000.
+- Réalisé :
+  - **Les lieux, une seule table** : `src/quality/env-places.ts` — les dix environnements, chacun avec sa scène ou son vol (F-35B placé, tenues),
+    lue par le banc, l'e2e (`tests/e2e/lib/environments.ts`, `probes/env-cost`) et `scripts/profiles.ts`.
+  - **Le placement** `src/bench/place.ts` (vol : univers ramené à `game:artemis` après Gargantua, F-35 actif avant `flyAt`, cockpit, AP/ATHR
+    engagés et vérifiés, attentes bornées de l'image et des données, place vérifiée à 60 km) ; **le banc** `src/bench/runner.ts` réécrit (jeu
+    tel que livré, réglages et sons rendus en `finally`, intervalles des images rendues, verdict au plancher de la classe — règle de
+    `profile-floor` —, attentes et trace des chargements, en profondeur complète coûts A B B A + témoin positif + vol J0 de 70 s + profils de
+    l'optimiseur) ; **le rapport** `src/bench/report.ts` (schéma kerr-bench/3 relu champ par champ, aucune donnée personnelle ; /1 et /2 lus
+    comme anciens ; `costSheetOf` pour la fiche des coûts ; `labMachineOf`) ; **le score** : images/s régulières (1000/p95) sur celles du
+    M1 Max, moyenne géométrique × 1000 (`src/bench/lab-data.ts`, vide avant le passage de référence).
+  - **« Appliquer »** : `src/quality/local-profile.ts` + `src/bench/local-action.ts` — les profils mesurés ici gardés pour cette machine
+    (`bh.localProfile`, leviers de précision seulement), pris par l'automatique (`quality/machine.ts`) à la place de la classe ; « Retirer ».
+  - **L'écran** `src/ui/bench.ts` / `bench.css` réécrits (profondeurs, machine reconnue, rail, bandeau, résultats : score, graphique,
+    tableau, vol J0, coûts, « Pour votre machine », téléchargement, comparaison) ; `__bh.bench` refait (BH-API) ; outil TARS `kerr_bench`
+    (81 outils) ; `scripts/bench.ts` réécrit (un passage par les clics, `--lab`, `--merge` ; `bench-merge.ts`, `suites.ts` retirés) ;
+    `scripts/machine-kit.ts --sheet` lit un rapport kerr-bench/3.
+- Preuves : tests unitaires `bench-report` (11), `bench-runner` (4, hôte factice : sons coupés puis rendus, univers ramené), `env-places`
+  (4), `local-profile` (3), `tars-tools`, `i18n`, `ui-graph*` ; tsc, Biome, `check:proofs`, `proof-map --check`, `pipeline-inventory --check`.
+  e2e `kerr-bench` (contrat, 3/3, ce Mac sans fenêtre) : le banc lancé par clics sur Gargantua et le vol haut des Alpes, sons coupés pendant
+  et rendus, rapport relu sans perte, coûts et témoin positif vus (GPU 18,5 → 11,3 ms à pixelRatio × 0,5), « Appliquer »/« Retirer » par
+  TARS. Mesuré au passage (carnet `temps-image.md`) : Gargantua 59,9 images/s p95 17,3 ms ; vol haut 60,6 images/s p95 33,6 ms, image
+  complète en 11,3 s (les cartes de la Terre, aucun noyau). Deux défauts trouvés par l'e2e et corrigés : un vol placé après Gargantua
+  (l'univers de Gargantua refuse `flyAt`) ; les noms coupés du graphique. Non vérifié : `check:impact` en cours à l'écriture ; le passage
+  complet (28 min) et le passage de référence ne sont pas faits ; kerr-mini pas mesuré.
+- Limites / transitions restantes : le score est nul tant que le passage de référence du M1 Max n'est pas dans `lab-data.ts` ; le
+  rafraîchissement de l'écran plafonne la cadence (deux machines tenant 60 images/s ont le même score) ; les coûts de 60 images sont
+  courts pour les petits leviers (bruit A/A jusqu'à ± 4 ms sans fenêtre) ; la Terre des e2e vient du disque.
+- Suite : le passage de référence complet sur ce Mac (fenêtre, Mac au calme) → `bun scripts/bench.ts --lab` ; puis kerr-mini ; puis les
+  rapports des volontaires (EW3).
 
 ### 2026-12-17 04:50 UTC — Le débogueur des chargements : une trace commune des travaux, une fenêtre du Labo pour la lire
 

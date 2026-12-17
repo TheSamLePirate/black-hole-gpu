@@ -1,700 +1,599 @@
-// The Kerr Bench's runs: the reference scenes one after another, each measured as a player has it
-// (phase A: the Game quality, its automatic subsampling and dynamic resolution) and at a fixed setting
-// comparable between machines (phase B: subsampling 4, the image ~1.44 Mpx, its throughput in Mrays/s);
-// the first scene again at the end (the machine's heat); in the complete run, the qualities swept and,
-// on every scene, the realtime subsampling swept (auto, then one ray per 1×1 … 8×8 pixels: the frame
-// rate, the GPU's time per frame and per pass, the rays) — with the script's captures of each setting in
-// motion and of the image still (scripts/bench.ts: a JSON and its pictures).
-// The measuring logic of scripts/bench.ts, in the app: a friend's browser, the nightly headless run
-// and the local A/B all measure the same thing (__bh.bench).
+// The Kerr Bench's run (kerr-bench/3, 17 Dec 2026 — Sam: « des benchmarks utiles AAA » for the machines' settings): the environments
+// of PLAN-REGLAGES-MACHINES §4 one after another, each set as the e2e set them (bench/place.ts), its waits and the loads behind them
+// read from the load trace, then the game played as shipped and judged against the floor of the machine's class; in the complete run,
+// each precision knob's cost (the cost bench's A B B A, its witnesses), J0's reference flight played whole, and the profiles the
+// optimiser draws from the costs. The report: bench/report.ts.
+//
+// The game as shipped: the bench's page starts from the defaults (main.ts: no player's preferences read, none written), in Game's
+// automatic mode with its governors free — the machine's profile, when its class is recognised, taken by the game itself
+// (quality/machine.ts). Every sound of the game silenced while it runs (Sam, 17 Dec 2026), the settings given back at the end.
+//
+// One measuring logic for every reader: the bench's screen (ui/bench.ts), `__bh.bench`, scripts/bench.ts headless — and the same
+// views, knobs and rules as the e2e's cost and floor benches (src/quality/env-places.ts, profile-floor's verdict).
 
-// Beyond the reference scenes (kerr-bench/2), the suites of bench/suites.ts: the heavy worlds, the vessels,
-// the weather, measured as a view is; the flights, flown by the autopilots in real time and measured as they
-// fly (the tiles streaming in on the way, the flight's physics on the main thread). The depth takes more
-// items and measures each longer.
-
-import type { Renderer } from "../renderer";
-import { QUALITY, type Quality, type Settings } from "../settings";
-import { cpuProf } from "../perf";
-import { caughtErrors } from "../debug";
-import { gameLog } from "../game/log";
-import { loading } from "../loading";
 import { tr } from "../i18n";
-import { bodyFixedOf, groundRelief } from "../system/our-surface";
+import { ENV_PLACES, J0_FLIGHT, type EnvPlace, coarserBlock, envPlace, probesOf } from "../quality/env-places";
+import type { EnvId } from "../quality/environment";
+import { KNOBS } from "../quality/knobs";
+import { type MachineClass, type MachineFingerprint, MACHINE_CLASSES, optimise, proposeClass, recogniseMachine } from "../quality/profiles";
+import { volunteerId } from "../quality/machine-sheet";
+import { QUALITY, type Settings } from "../settings";
+import type { TraceSpan } from "../load/trace";
+import { type PlaceHost, placeEnv } from "./place";
 import {
-  SCHEMA,
-  frameStats,
-  kerrScore,
-  tierOfScore,
-  REFERENCE,
-  type BenchMode,
+  type BenchDepth,
   type BenchReport,
-  type FlightPoint,
-  histogram,
-  spread,
-  SUBSAMPLINGS,
-  suiteSummary,
-  type FrameStats,
-  type QualityPoint,
-  type SceneReport,
-  type Subsampling,
-  type SubsamplingPoint,
-  type SuiteId,
-  type SuiteReport,
+  COST_FRAMES,
+  DEPTH_ENVS,
+  type EnvLoads,
+  type EnvPlay,
+  type EnvResult,
+  type JourneyPoint,
+  type JourneyResult,
+  type KnobRow,
+  type MachineClassSeen,
+  PLAY_SECONDS,
+  SCHEMA,
+  knobRow,
+  loadsOf,
+  playOf,
+  scoreOf,
+  verdictOf,
 } from "./report";
-import { FLIGHT_TIMING, VIEW_TIMING, itemSeconds, itemsFor, type BenchGame, type BenchItem } from "./suites";
-import { systemInfo } from "./sysinfo";
-import { vram } from "./vram";
 
-/** What the benchmark drives (main.ts gives it). */
-export interface BenchContext {
-  settings: Settings;
-  renderer: Renderer;
-  canvas: HTMLCanvasElement;
-  presets: Record<string, unknown>;
-  preset(name: string): void;
-  resize(): void;
-  refresh(): void;
-  touch(): void;
-  renderScale(): number;
-  gpuPasses(): { pass: string; ms: number }[];
-  /** the GPU profiler's means started again (one measure's passes alone), its last frame's sum [ms] */
-  resetPasses(): void;
-  gpuFrameMs(): number | null;
-  /** the last frame drawn: realtime or converging, its samples per pixel */
-  lastStats(): { phase: string; spp: number } | null;
-  /** when the first image was on screen [performance.now() ms] */
-  firstImageAt(): number | null;
-  version: string;
-  /** the game's tools (the flights' and the hovers' placements), the craft's state, the autopilot flying it */
-  game: BenchGame & { status(): { soi: string; altKm: number; speed: number; label: string } };
-  autopilot(): string;
+type Value = number | boolean | string;
+
+/** what the bench drives beyond the placing (main.ts gives the live game; the tests a fake one) */
+export interface BenchHost extends PlaceHost {
+  /** the frames presented: the renderer's completed frames, the GPU's last durations [ms] */
+  completedFrames(): number;
+  gpuDurations(): number[];
+  /** what holds or hides the game now (hidden, paused, stage-0…), null: nothing */
+  disturbance(): string | null;
+  env(): EnvId | null;
+  machine(): { fingerprint: MachineFingerprint | null; class: MachineClass | null; profile: { settings: object; source: string } | null };
+  tier(): { level: number; label: string };
+  /** the tracer's realtime blocks now, the frame time the governors aim at [ms], the canvas [px] */
+  block(): number;
+  budgetMs(): number;
+  canvas(): [number, number];
+  /** the GPU profiler on or off (off while measuring: its timestamps cost the frame) */
+  profiler(on: boolean): void;
+  /** the load trace's spans over [t0, t1], the loading stages begun since t0 */
+  loads(t0: number, t1: number): { spans: TraceSpan[]; stages: string[] };
+  tilesPending(): number;
+  compilingCount(): number;
+  vramMiB(): { mib: number; peakMiB: number } | null;
+  /** every sound stopped now (the voices being said, the speech synthesis) — the settings silence the rest */
+  hush(): void;
+  /** the system as WebGPU and the browser tell it */
+  system(): Pick<BenchReport, "browser" | "gpu" | "features" | "limits" | "screen">;
+  firstImageMs(): number | null;
+  bootStages(): { id: string; ms: number }[];
+  build(): string | null;
+  lost(): string | null;
+  gpuErrors(): number;
+  caughtErrors(): Record<string, number>;
+  /** a capture of the screen (scripts/bench.ts, headless): its path, or null */
+  shot?: (name: string) => Promise<string | null>;
 }
-
-/** The reference scenes (scripts/bench.ts's): the quick run takes the first four. */
-export const BENCH_SCENES = [
-  "game:artemis",
-  "Ranger: approaching Gargantua",
-  "Interstellar: along the disk (the film's close pass)",
-  "Saturn: backlit",
-  "Kerr a=0.94, near edge-on",
-  "Interstellar: wormhole to Gargantua",
-  "Moon: an afternoon on the plains",
-  "Miller: Gargantua over the sea",
-];
-
-/** The fixed setting's image: about this many pixels, whatever the screen [px]. */
-const FIXED_PIXELS = 1.44e6;
 
 export interface BenchProgress {
   /** 0…1 */
   frac: number;
-  scene: string;
-  phase: string;
+  /** the environment measured (its id; "j0-flight" for the flight) */
+  env: string;
+  label: string;
+  phase: "start" | "placing" | "compiling" | "loading" | "settling" | "playing" | "costs" | "flight" | "done";
+  /** the knob measured (costs) */
+  detail?: string;
+  /** images a second, the last half-second's */
   fps: number;
-  /** the suite of the item measured (none: the reference scenes) */
-  suite?: SuiteId;
 }
 
-interface Timing {
-  warm: number;
-  auto: number;
-  fixedWarm: number;
-  fixed: number;
+export interface RunOptions {
+  depth: BenchDepth;
+  machineLabel?: string;
+  /** the environments measured (default: the depth's) */
+  envs?: string[];
+  /** the seconds played in each (default: the depth's) */
+  seconds?: number;
+  /** the complete run's costs and flight, apart (default: the depth's) */
+  costs?: boolean;
+  flight?: boolean;
+  onProgress?: (p: BenchProgress) => void;
+  /** an environment measured (the screen fills its card) */
+  onEnv?: (e: EnvResult) => void;
 }
-/** The subsampling sweep's timing per setting: warmed, then measured [ms]. */
-const SWEEP_TIMING: Record<BenchMode, { warm: number; ms: number }> = {
-  quick: { warm: 1000, ms: 2500 },
-  standard: { warm: 1500, ms: 4000 },
-  complete: { warm: 2000, ms: 5000 },
-  full: { warm: 2500, ms: 6000 },
-};
 
-/** A scene's name as a file's (the captures' folders). */
-export const slug = (n: string) =>
-  n
-    .normalize("NFKD")
-    .replace(/[^\w]+/g, "-")
-    .replace(/^-|-$/g, "")
-    .toLowerCase()
-    .slice(0, 60);
-
-const TIMING: Record<BenchMode, Timing> = {
-  quick: { warm: 2500, auto: 4000, fixedWarm: 1500, fixed: 3000 },
-  standard: { warm: 4000, auto: 8000, fixedWarm: 2500, fixed: 5000 },
-  complete: { warm: 5000, auto: 10000, fixedWarm: 3000, fixed: 6000 },
-  full: { warm: 6000, auto: 12000, fixedWarm: 3000, fixed: 8000 },
-};
-
-/** The deep runs (complete, full): the subsampling and the quality swept on the reference scenes. */
-const deep = (m: BenchMode) => m === "complete" || m === "full";
-
+/** every sound of the game off while the bench runs (Sam, 17 Dec 2026) */
+export const SILENT: Partial<Settings> = { sound: false, voice: false, music: false, tarsRemarks: false } as Partial<Settings>;
 /**
- * A run's estimated wall time [s]: the reference scenes (their tracer and assets ~3 s each), their sweeps,
- * the heat's scene again, the suites' items (the screen shows it before the start).
+ * The game as shipped, its automatic mode — the Game quality's values (the game's scene sets them, game:artemis), its governors free,
+ * no cap on the rate: what the floor bench plays (profile-floor). Its settings are the player's kind (« pref »): a scene keeps them.
  */
-export function estimateSeconds(mode: BenchMode, suites: SuiteId[], scenes = BENCH_SCENES.length): number {
-  let s = 0;
-  if (suites.includes("core")) {
-    const T = TIMING[mode],
-      n = mode === "quick" ? Math.min(4, scenes) : scenes;
-    s += n * ((T.warm + T.auto + T.fixedWarm + T.fixed) / 1000 + 3) + (T.warm + T.fixedWarm + T.fixed) / 1000 + 3;
-    if (deep(mode)) {
-      const S = SWEEP_TIMING[mode];
-      s += n * (SUBSAMPLINGS.length * ((S.warm + S.ms) / 1000 + 0.5) + 6);
-      s += 2 * SWEEP.length * ((T.fixedWarm + T.fixed) / 1000 + 1);
-    }
-  }
-  for (const i of itemsFor(mode, suites)) s += itemSeconds(i, mode);
-  return Math.round(s);
-}
+const SHIPPED: Partial<Settings> = { ...QUALITY.game, quality: "game", fpsCap: 0, autosave: false } as Partial<Settings>;
+/** the environment taken (its dwell) and the governors settled from the load, before the play [ms] */
+const DWELL_MS = 4000;
 
 class Cancelled extends Error {}
 
-const nextFrame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
-
 export class KerrBench {
-  private cancelled = false;
-  /** a run under way (the HUD is not drawn meanwhile) */
   running = false;
-  /** the page left the foreground during the scene: the browser slows a hidden page's frames */
-  private hiddenSeen = false;
+  private cancelled = false;
+  private fps = 0;
   private progressFn: (p: BenchProgress) => void = () => {};
-  private liveFps = 0;
+  private last: BenchProgress = { frac: 0, env: "", label: "", phase: "start", fps: 0 };
+  /** the profiles proposed by the last complete run (« Apply ») */
+  lastReport: BenchReport | null = null;
 
-  constructor(private c: BenchContext) {}
+  constructor(private h: BenchHost) {}
 
   cancel() {
     this.cancelled = true;
   }
 
-  /** A whole run: its report (a partial one, if the GPU was lost or the run cancelled). */
-  async run(o: {
-    mode: BenchMode;
-    machineLabel?: string;
-    scenes?: string[];
-    onProgress?: (p: BenchProgress) => void;
-    /** the realtime subsamplings swept on each scene (default: the complete run's all, else none) */
-    subsampling?: Subsampling[];
-    /**
-     * A capture of the screen as it is now (the script's, over the DevTools protocol): its path, or null.
-     * Called with "<scene>/<what>"; the frames keep being drawn as in the measure meanwhile.
-     */
-    shot?: (name: string) => Promise<string | null>;
-    /** the suites measured (default: the reference scenes alone — the script's run) */
-    suites?: SuiteId[];
-  }): Promise<BenchReport> {
+  /** the class the machine is recognised as, else the one the kit would propose (floor 30, aim 60 — Sam's to set) */
+  classSeen(): { cls: MachineClass | null; seen: MachineClassSeen | null } {
+    const fp = this.h.machine().fingerprint;
+    const rec = this.h.machine().class ?? (fp ? recogniseMachine(fp, MACHINE_CLASSES) : null);
+    const cls = rec ?? (fp ? proposeClass(fp, volunteerId(fp)) : null);
+    if (!cls) return { cls: null, seen: null };
+    return {
+      cls,
+      seen: { id: cls.id, label: cls.label, floorFps: cls.floorFps, aimFps: cls.aimFps, recognised: !!rec, estimated: !!cls.estimated },
+    };
+  }
+
+  /** a whole run: its report (a partial one when cancelled or the GPU lost) */
+  async run(o: RunOptions): Promise<BenchReport> {
+    const h = this.h;
     this.cancelled = false;
     this.running = true;
     this.progressFn = o.onProgress ?? (() => {});
-    const onVis = () => document.visibilityState !== "visible" && (this.hiddenSeen = true);
-    document.addEventListener("visibilitychange", onVis);
-    const t0 = performance.now();
-    const c = this.c;
-    const kept = { ...c.settings };
-    const suites = o.suites ?? ["core"];
-    const core = suites.includes("core");
-    const scenes = core ? (o.scenes ?? (o.mode === "quick" ? BENCH_SCENES.slice(0, 4) : BENCH_SCENES)).filter((n) => n in c.presets) : [];
-    const items = itemsFor(o.mode, suites).filter((i) => i.scene in c.presets);
-    const T = TIMING[o.mode];
-    const sweep = deep(o.mode) ? scenes.slice(0, 2) : [];
-    const subs = core ? (o.subsampling ?? (deep(o.mode) ? SUBSAMPLINGS : [])) : [];
-    const ST = SWEEP_TIMING[o.mode];
-    // (a scene with its subsampling sweep weighs about twice a scene alone; an item by its estimated time)
-    const sceneS = (T.warm + T.auto + T.fixedWarm + T.fixed) / 1000 + 3;
-    const per = subs.length ? 1 + (subs.length * (ST.warm + ST.ms)) / (T.warm + T.auto + T.fixedWarm + T.fixed) : 1;
-    const itemSteps = items.map((i) => itemSeconds(i, o.mode) / sceneS);
-    const steps = scenes.length * per + (core ? 1 : 0) + sweep.length * SWEEP.length + itemSteps.reduce((a, x) => a + x, 0) || 1;
+    const t0 = h.now();
+    const kept = { ...h.settings };
+    const ids = o.envs ?? DEPTH_ENVS[o.depth];
+    const places = ids.map((id) => envPlace(id));
+    const seconds = o.seconds ?? PLAY_SECONDS[o.depth];
+    const costs = o.costs ?? o.depth === "complete";
+    const flight = o.flight ?? o.depth === "complete";
+    // (the steps' weights, for the band of progress: a place and its play; its costs ~4 times that; the flight ~3)
+    const w = { env: 1, costs: costs ? 4 : 0, flight: flight ? 3 : 0 };
+    const total = places.length * (w.env + w.costs) + w.flight || 1;
     let done = 0;
-    const report = this.emptyReport(o.mode, o.machineLabel ?? "");
-    report.app.suites = suites;
-    report.run = {
-      viewport: [innerWidth, innerHeight, devicePixelRatio],
-      subsamplings: subs,
-      sweepWarmMs: ST.warm,
-      sweepMs: ST.ms,
-      shots: !!o.shot,
-    };
+    const report = this.emptyReport(o);
+    let witness: { full: number; half: number; seen: boolean } | null = null;
     try {
-      for (const name of scenes) {
-        const sr = await this.scene(name, T, (f) => this.progress((done + f) / steps, name));
-        report.scenes.push(sr);
-        done++;
-        if (subs.length && sr.status === "ok") {
-          sr.subsampling = [];
-          for (const [k, sub] of subs.entries()) {
-            this.progress((done + ((per - 1) * k) / subs.length) / steps, name, `subsampling ${sub === "auto" ? "auto" : `${sub}×`}`);
-            sr.subsampling.push(await this.subsamplingPoint(name, sub, ST, o.shot));
-          }
-          sr.still = await this.still(name, o.shot);
+      this.silence();
+      this.progress(0, "", "", "start");
+      // (the machine as the game sees it: its fingerprint waits for the display's refresh measured — a few seconds after the start)
+      const tw = h.now();
+      while (!h.machine().fingerprint && h.now() - tw < 10_000) await this.frame();
+      const { cls, seen } = this.classSeen();
+      report.fingerprint = h.machine().fingerprint;
+      report.class = seen;
+      report.tier = h.tier();
+      const floor = cls?.floorFps ?? 30;
+      for (const p of places) {
+        const label = tr(p.label);
+        const res = await this.env(p, seconds, floor, (f, phase) => this.progress((done + w.env * f) / total, p.id, label, phase));
+        done += w.env;
+        if (costs && res.status !== "skipped" && res.status !== "error") {
+          const c = await this.costs(p, !witness, (f, knob) => this.progress((done + w.costs * f) / total, p.id, label, "costs", knob));
+          res.costs = c.costs;
+          if (c.witness) witness = c.witness;
         }
-        done += per - 1;
+        done += w.costs;
+        report.envs.push(res);
+        o.onEnv?.(res);
       }
-      // the machine's heat: the first scene's fixed throughput again
-      const first = report.scenes.find((s) => s.status === "ok" && s.fixed);
-      if (first) {
-        this.progress(done / steps, first.scene, "thermal");
-        const again = await this.scene(first.scene, { ...T, auto: 0 }, () => {});
-        if (again.fixed) {
-          const a = first.fixed!.mraysPerS,
-            b = again.fixed.mraysPerS;
-          report.thermal = { scene: first.scene, firstMraysPerS: a, lastMraysPerS: b, driftPct: +((100 * (b - a)) / a).toFixed(1) };
-        }
+      if (flight) {
+        this.progress(done / total, "j0-flight", "J0", "flight");
+        report.journey = await this.journey(floor, (f) => this.progress((done + w.flight * f) / total, "j0-flight", "J0", "flight"));
+        done += w.flight;
       }
-      if (core) done++;
-      for (const name of sweep)
-        for (const q of SWEEP) {
-          this.progress(done / steps, name, `quality ${q}`);
-          report.quality.push(await this.qualityPoint(name, q, T));
-          done++;
-        }
-      // the suites beyond: each item measured, each suite summed up as it ends
-      const bySuite = new Map<SuiteId, SuiteReport>();
-      report.suites = [];
-      for (const [k, it] of items.entries()) {
-        let sr = bySuite.get(it.suite);
-        if (!sr) {
-          sr = { id: it.suite, items: [], summary: suiteSummary([]) };
-          bySuite.set(it.suite, sr);
-          report.suites.push(sr);
-        }
-        const w = itemSteps[k]!;
-        this.progress(done / steps, tr(it.title), "", it.suite);
-        // (the fraction alone moved: the window's phase kept as it said it)
-        sr.items.push(
-          await this.item(it, o.mode, (f) => this.progressFn((this.lastProgress = { ...this.lastProgress, frac: (done + w * f) / steps }))),
-        );
-        sr.summary = suiteSummary(sr.items);
-        done += w;
+      if (witness) {
+        const aa = report.envs.flatMap((e) => e.costs?.rows ?? []).reduce((a, r) => Math.max(a, r.noise), 0);
+        report.witness = { ...witness, aaMaxMs: +aa.toFixed(2) };
       }
+      if (costs && cls) report.proposed = this.propose(report, cls);
     } catch (e) {
-      if (!(e instanceof Cancelled)) report.errors.deviceLost = c.renderer.lost ?? (e as Error).message;
+      if (e instanceof Cancelled) report.cancelled = true;
+      else report.errors.deviceLost = h.lost() ?? (e as Error).message;
     } finally {
       this.running = false;
-      document.removeEventListener("visibilitychange", onVis);
-      Object.assign(c.settings, kept);
-      c.resize();
-      c.refresh();
+      h.profiler(true);
+      Object.assign(h.settings, kept);
+      h.refresh();
     }
-    report.peakVramMiB = vram()?.peakMiB ?? null;
-    report.errors.gpu = c.renderer.gpuErrors;
-    report.errors.caught = caughtErrors();
-    const score = kerrScore(report.scenes);
-    const t = tierOfScore(score);
-    report.score = { kerrScore: score, reference: REFERENCE.label, recommendedQuality: t.quality };
-    report.system.tier.measured = t.tier;
-    report.durationS = Math.round((performance.now() - t0) / 1000);
+    report.score = scoreOf(report.envs, o.depth);
+    report.memory.peakMiB = h.vramMiB()?.peakMiB ?? null;
+    report.errors.gpu = h.gpuErrors();
+    report.errors.caught = h.caughtErrors();
+    report.durationS = Math.round((h.now() - t0) / 1000);
+    this.progress(1, "", "", "done");
+    this.lastReport = report;
     return report;
   }
 
-  /** One scene: its tracer compiled, then phases A and B. */
-  async scene(name: string, T: Timing, onFrac: (f: number) => void = () => {}): Promise<SceneReport> {
-    const c = this.c;
-    if (!(name in c.presets)) return { ...emptyScene(name), status: "skipped", error: "no such scene" };
-    return this.guarded(emptyScene(name), async (out) => {
-      c.preset(name);
-      this.game();
-      await this.settle(out);
-      await this.hold(T.warm, (f) => onFrac(0.3 * f));
-      if (T.auto > 0) await this.phaseA(out, T.auto, (f) => onFrac(0.3 + 0.35 * f));
-      await this.phaseB(out, T, (f) => onFrac(0.65 + 0.35 * f));
-    });
-  }
-
-  /**
-   * One suite's item (bench/suites.ts): its scene, the Game quality with the item's settings and weather;
-   * a view measured as a scene is (phase B from the standard depth), a flight placed (its autopilot
-   * engaged) and measured as it flies — where it was at the window's start and end.
-   */
-  async item(it: BenchItem, mode: BenchMode, onFrac: (f: number) => void = () => {}): Promise<SceneReport> {
-    const c = this.c;
-    const base: SceneReport = { ...emptyScene(it.scene), id: it.id, title: tr(it.title) };
-    if (it.weather) base.weather = it.weather;
-    if (!(it.scene in c.presets)) return { ...base, status: "skipped", error: "no such scene" };
-    return this.guarded(base, async (out) => {
-      c.preset(it.scene);
-      this.game({ weather: it.weather ?? "fair", ...it.settings });
-      if (it.relief) {
-        // (the Earth's relief — one global map —: the glides' and the hovers' heights over the ground)
-        const t = performance.now();
-        const edwards = bodyFixedOf("earth", 34.905, -117.884, 0);
-        while (groundRelief("earth", edwards) < 100 && performance.now() - t < 30000) await this.frame();
-        if (groundRelief("earth", edwards) < 100) out.errors.push("the Earth's relief not loaded within 30 s");
-      }
-      // (a view placed first, its tiles waited for there; a flight placed once the scene is in — it would
-      // fly on while they come)
-      if (it.kind === "view") it.setup?.(c.game);
-      await this.settle(out, it.heavy);
-      if (it.kind === "flight") it.setup?.(c.game);
-      if (it.kind === "flight") {
-        const F = FLIGHT_TIMING[mode];
-        await this.hold(F.warm, (f) => onFrac(0.15 * f));
-        const start = this.probe();
-        const tiles = c.renderer.earthTiles.loaded;
-        await this.phaseA(out, F.ms, (f) => onFrac(0.15 + 0.85 * f));
-        out.flight = {
-          start,
-          end: this.probe(),
-          auto: c.autopilot(),
-          pendingAssets: loading.pending.length,
-          tilesLoaded: c.renderer.earthTiles.loaded - tiles,
-          tilesPending: c.renderer.earthTiles.pending,
-        };
-        out.vramMiB = vram() ? Math.round(vram()!.mib) : null;
-        return;
-      }
-      const V = VIEW_TIMING[mode];
-      await this.hold(V.warm, (f) => onFrac(0.25 * f));
-      await this.phaseA(out, V.auto, (f) => onFrac(0.25 + 0.45 * f));
-      if (V.fixed > 0) await this.phaseB(out, V, (f) => onFrac(0.7 + 0.3 * f));
-      else out.vramMiB = vram() ? Math.round(vram()!.mib) : null;
-    });
-  }
-
-  /** The craft now (a flight's start and end): null if the game cannot tell. */
-  private probe(): FlightPoint | null {
+  /** one environment: placed, awaited, its loads read, played, judged */
+  async env(
+    p: EnvPlace,
+    seconds: number,
+    floorFps: number,
+    onStep: (f: number, phase: BenchProgress["phase"]) => void = () => {},
+  ): Promise<EnvResult> {
+    const h = this.h;
+    const out: EnvResult = {
+      id: p.id,
+      env: p.env,
+      seen: null,
+      label: p.label.en,
+      status: "ok",
+      missing: [],
+      place: null,
+      waits: { kernelsMs: 0, dataMs: 0, againMs: 0 },
+      loads: loadsOf([]),
+      play: null,
+      profile: null,
+      verdict: "unknown",
+      costs: null,
+      vramMiB: null,
+    };
+    if (p.scene && !h.hasScene(p.scene)) return { ...out, status: "skipped", missing: [`no scene "${p.scene}" in this build`] };
     try {
-      const s = this.c.game.status();
-      return { body: s.soi, altKm: +s.altKm.toFixed(3), speed: +s.speed.toFixed(1), status: s.label };
-    } catch {
-      return null;
-    }
-  }
-
-  /** The scene's specialised tracer compiled (in the background the first time), its maps and tiles in. */
-  private async settle(out: SceneReport, heavy = false) {
-    const c = this.c;
-    const tc = performance.now();
-    while (!c.renderer.variantReady && performance.now() - tc < 30000) await this.frame();
-    out.compileMs = Math.round(performance.now() - tc);
-    if (!c.renderer.variantReady) out.errors.push("the specialised tracer did not compile within 30 s");
-    // (measured while they stream in, a scene reads slow — its maps asked by its first frames)
-    const ta = performance.now();
-    for (let k = 0; k < 10; k++) await this.frame();
-    while (loading.pending.length && performance.now() - ta < 45000) await this.frame();
-    if (loading.pending.length) out.errors.push(`assets still loading after 45 s: ${loading.pending.map((s) => s.label).join(", ")}`);
-    // the ground's tiles: while they come in (a view from orbit wants more than ever come: no tile in 3 s
-    // — 8 s on the real ground's views, their first ones slower — ends the wait), at most 30 s for those
-    // views, 10 s for the others
-    const tiles = c.renderer.earthTiles;
-    const tt = performance.now();
-    let last = tiles.loaded,
-      lastAt = tt;
-    while (tiles.pending > 0 && performance.now() - tt < (heavy ? 30000 : 10000)) {
-      await this.frame();
-      if (tiles.loaded !== last) (last = tiles.loaded), (lastAt = performance.now());
-      else if (performance.now() - lastAt > (heavy ? 8000 : 3000)) break;
-    }
-    out.assetsMs = Math.round(performance.now() - ta);
-    if (heavy && tiles.pending) out.errors.push(`${tiles.pending} ground tiles still wanted when measured`);
-  }
-
-  /** Phase A: the Game quality as a player has it — the frames, the GPU's passes, the main thread's sections. */
-  private async phaseA(out: SceneReport, ms: number, onFrac: (f: number) => void) {
-    const c = this.c;
-    out.auto = await this.window(ms, onFrac, "A");
-    out.gpuPasses = c.gpuPasses().slice(0, 10);
-    out.cpu = cpuProf
-      .table()
-      .slice(0, 10)
-      .map((s) => ({ label: s.label, ms: +s.ms.toFixed(2), max: +s.max.toFixed(2) }));
-    out.worstLoopMs = +cpuProf.worstLoop.toFixed(1);
-  }
-
-  /** Phase B: the fixed setting (subsampling 4, ~1.44 Mpx), its throughput; the GPU's memory then. */
-  private async phaseB(out: SceneReport, T: { fixedWarm: number; fixed: number }, onFrac: (f: number) => void) {
-    const c = this.c;
-    this.fixed();
-    // (the dynamic resolution's scale back to 1 — the governor's next turn —, then warm)
-    const ts = performance.now();
-    while (c.renderScale() !== 1 && performance.now() - ts < 5000) await this.frame();
-    await this.hold(T.fixedWarm, (f) => onFrac(0.3 * f));
-    const f = await this.window(T.fixed, (x) => onFrac(0.3 + 0.7 * x), "B");
-    out.fixed = { ...this.stats(f), mraysPerS: f.mraysPerS, width: c.canvas.width, height: c.canvas.height };
-    out.vramMiB = vram() ? Math.round(vram()!.mib) : null;
-  }
-
-  /**
-   * A measure's frame: the long tasks counted, the page's visibility watched, the game's errors collected;
-   * an error ends the measure (its status), a cancel or a lost GPU the run.
-   */
-  private async guarded(out: SceneReport, body: (out: SceneReport) => Promise<void>): Promise<SceneReport> {
-    const c = this.c;
-    const was = this.running;
-    this.running = true;
-    const errs0 = gameLog.events.length;
-    this.hiddenSeen = document.visibilityState !== "visible";
-    let longTasks = 0;
-    let obs: PerformanceObserver | null = null;
-    try {
-      obs = new PerformanceObserver((l) => (longTasks += l.getEntries().length));
-      obs.observe({ type: "longtask", buffered: false });
-    } catch {
-      obs = null;
-    }
-    try {
-      await body(out);
+      // (the game as shipped again — the environment before may have changed the weather, the craft, the mount —, silent)
+      Object.assign(h.settings, SHIPPED, SILENT);
+      h.refresh();
+      onStep(0, "placing");
+      const t0 = h.now();
+      h.profiler(false);
+      const placed = await placeEnv(
+        this.placeHost((phase) => onStep(0.2, phase)),
+        p,
+      );
+      out.missing.push(...placed.missing);
+      out.waits = placed.waits;
+      out.place = placed.place;
+      onStep(0.5, "settling");
+      await this.hold(DWELL_MS);
+      const t1 = h.now();
+      const l = h.loads(t0, t1);
+      out.loads = loadsOf(l.spans, l.stages);
+      onStep(0.6, "playing");
+      out.play = await this.play(seconds, !p.flight, (f) => onStep(0.6 + 0.4 * f, "playing"));
+      out.seen = h.env();
+      const prof = h.machine().profile;
+      out.profile = prof ? { settings: { ...(prof.settings as Record<string, Value>) }, source: prof.source } : null;
+      out.verdict = verdictOf(out.play, floorFps);
+      out.vramMiB = h.vramMiB() ? Math.round(h.vramMiB()!.mib) : null;
+      if (out.missing.length) out.status = "partial";
+      if (h.shot) await this.pose(() => h.shot!(`env-${p.id}`));
     } catch (e) {
-      if (e instanceof Cancelled) throw e;
-      if (c.renderer.lost) throw e;
+      if (e instanceof Cancelled || h.lost()) throw e;
       out.status = "error";
-      out.error = (e as Error).message;
-    } finally {
-      obs?.disconnect();
-      this.running = was;
+      out.error = (e as Error).message.slice(0, 160);
     }
-    out.longTasks = longTasks;
-    if (this.hiddenSeen)
-      out.errors.push("the page was not in the foreground: the browser slowed its frames — this scene's figures are low");
-    out.errors.push(
-      ...gameLog.events
-        .slice(errs0)
-        .filter((e) => e.kind === "error")
-        .map((e) => e.text),
-    );
     return out;
   }
 
-  /** A quality level's frame rate on a scene (the complete run's sweep). */
-  private async qualityPoint(scene: string, q: Quality, T: Timing): Promise<QualityPoint> {
-    const c = this.c;
-    c.preset(scene);
-    Object.assign(c.settings, QUALITY[q], { quality: q, fpsCap: 0 });
-    c.resize();
-    c.refresh();
-    await this.hold(T.fixedWarm);
-    const w = await this.window(T.fixed, () => {}, q);
-    return { scene, quality: q, fps: w.fps, p95: w.p95, raysPerPx: w.raysPerPx };
-  }
-
   /**
-   * One realtime subsampling on the scene loaded: the Game quality at its pixel ratio, the subsampling
-   * set (the automatic one with the dynamic resolution, as in the game; a fixed one without), warmed,
-   * measured, then captured in motion.
+   * `seconds` of the game as it runs: the intervals between new images (profile-floor's way — the renderer's completed frames between
+   * animation frames, the first three left out), the GPU's frames. A view placed by a scene (no craft flying it) is turned slowly, as a
+   * player looking round: held still, it is the refinement the game measures.
    */
-  async subsamplingPoint(
-    scene: string,
-    sub: Subsampling,
-    S: { warm: number; ms: number },
-    shot?: (name: string) => Promise<string | null>,
-  ): Promise<SubsamplingPoint> {
-    const c = this.c;
-    const pixelRatio = Math.min(devicePixelRatio, 1.25);
-    Object.assign(c.settings, QUALITY.game, {
-      quality: "game",
-      realtimeSubsampling: sub,
-      dynamicResolution: sub === "auto",
-      fpsCap: 0,
-      pixelRatio,
-      autosave: false,
-    });
-    c.resize();
-    c.refresh();
-    // (a fixed subsampling measured at the full scale: the dynamic resolution's last scale undone)
-    const ts = performance.now();
-    while (sub !== "auto" && c.renderScale() !== 1 && performance.now() - ts < 5000) await this.frame();
-    await this.hold(S.warm);
-    c.resetPasses();
-    const w = await this.window(S.ms, () => {}, sub === "auto" ? "auto" : `${sub}×`);
-    const point: SubsamplingPoint = {
-      subsampling: sub,
-      dynamicResolution: sub === "auto",
-      ...this.stats(w),
-      frames: w.frames,
-      windowMs: Math.round(w.spanMs),
-      histogram: histogram(w.intervals),
-      gpuMs: spread(w.gpu),
-      gpuPassesMs: c.gpuFrameMs(),
-      gpuPasses: c.gpuPasses().slice(0, 12),
-      mraysPerS: w.mraysPerS,
-      mraysPerFrame: +(w.raysPerFrame * 1e-6).toFixed(3),
-      raysPerPx: w.raysPerPx,
-      blocks: w.blocks,
-      scales: w.scales,
-      width: c.canvas.width,
-      height: c.canvas.height,
-      pixelRatio: +pixelRatio.toFixed(3),
-    };
-    if (shot) point.shot = await this.pose(() => shot(`${slug(scene)}/rt-${sub === "auto" ? "auto" : `x${sub}`}`));
-    return point;
-  }
-
-  /**
-   * The image still: the time held, nothing marked changed — the frames refine it to full resolution
-   * (at most 12 s) —, then captured.
-   */
-  private async still(scene: string, shot?: (name: string) => Promise<string | null>): Promise<SceneReport["still"]> {
-    const c = this.c;
-    c.settings.animate = false;
-    c.refresh();
-    const t0 = performance.now();
-    while (performance.now() - t0 < 12000) {
-      await nextFrame();
-      if (this.cancelled) throw new Cancelled();
-      if (c.renderer.lost) throw new Error(`the GPU was lost: ${c.renderer.lost}`);
-      if (performance.now() - t0 > 300 && c.lastStats()?.phase === "converged") break;
+  async play(seconds: number, turn: boolean, onFrac: (f: number) => void = () => {}): Promise<EnvPlay> {
+    const h = this.h;
+    const iv: number[] = [];
+    const reasons: Record<string, number> = {};
+    const t0 = h.now();
+    let tl = t0;
+    let done = h.completedFrames();
+    const f0 = done;
+    while (h.now() - t0 < seconds * 1000) {
+      if (turn) h.settings.yaw = (h.settings.yaw + 0.25) % 360;
+      h.touch();
+      await this.frame();
+      const now = h.now();
+      const d = h.disturbance();
+      if (d) reasons[d] = (reasons[d] ?? 0) + 1;
+      const c = h.completedFrames();
+      if (c !== done) {
+        const n = c - done;
+        for (let i = 0; i < n; i++) iv.push((now - tl) / n);
+        done = c;
+        tl = now;
+        const k = iv.slice(-15);
+        this.fps =
+          (1000 * k.length) /
+          Math.max(
+            1,
+            k.reduce((a, x) => a + x, 0),
+          );
+      }
+      onFrac(Math.min(1, (now - t0) / (seconds * 1000)));
     }
-    const convergeMs = Math.round(performance.now() - t0);
-    const spp = +(c.lastStats()?.spp ?? 0).toFixed(2);
-    return { shot: shot ? await shot(`${slug(scene)}/still`) : null, convergeMs, spp };
+    const g = h.gpuDurations();
+    return playOf(iv.slice(3), g.slice(-Math.max(0, Math.min(g.length, done - f0))), seconds, {
+      reasons,
+      block: h.block(),
+      budgetMs: h.budgetMs(),
+      canvas: h.canvas(),
+    });
   }
 
-  /** While `f` runs (a capture), the frames go on as in the measure (the realtime image, not refined). */
-  private async pose<T>(f: () => Promise<T>): Promise<T> {
-    let done = false;
-    const p = f().finally(() => (done = true));
-    while (!done) await this.frame();
-    return p;
+  /**
+   * The cost bench's measures (D2, tests/e2e/probes/env-cost.e2e.test.ts — the same knobs, values and order): the governors pinned
+   * where they were, the frame's GPU time at each knob's lighter and heavier value, A B B A; the positive witness once (the render scale
+   * halved must cut the frame).
+   */
+  async costs(
+    p: EnvPlace,
+    withWitness: boolean,
+    onStep: (f: number, knob: string) => void = () => {},
+  ): Promise<{ costs: EnvResult["costs"]; witness: { full: number; half: number; seen: boolean } | null }> {
+    const h = this.h;
+    const s = h.settings as unknown as Record<string, Value>;
+    const kept = { dynamicResolution: s.dynamicResolution, fpsCap: s.fpsCap, realtimeSubsampling: s.realtimeSubsampling };
+    // (the governors pinned: what they would do with a knob's change is not the knob's cost; the realtime blocks where the governor had
+    // them — on the raster Earth they stay « auto »: there the sky's rays go at 16 × 16 only under « auto »)
+    const b = [1, 2, 3, 4, 6, 8].filter((x) => x <= (h.block() || 2)).pop() ?? 1;
+    Object.assign(h.settings, { dynamicResolution: false, fpsCap: 0 });
+    if (!p.flight && s.realtimeSubsampling === "auto") s.realtimeSubsampling = b;
+    h.refresh();
+    const pinned = typeof s.realtimeSubsampling === "number" ? (s.realtimeSubsampling as number) : h.block();
+    const base = await this.gpuFrame(COST_FRAMES);
+    let witness: { full: number; half: number; seen: boolean } | null = null;
+    const probes = probesOf(p);
+    const steps = probes.length + (withWitness ? 1 : 0);
+    let k = 0;
+    if (withWitness) {
+      onStep(0, "pixelRatio ×0.5");
+      const pr = s.pixelRatio as number;
+      const full = (await this.at("pixelRatio", pr)).p50;
+      const half = (await this.at("pixelRatio", pr * 0.5)).p50;
+      await this.at("pixelRatio", pr);
+      // (20 %: a quarter of the pixels cut kerr-mini's orbit frame by 61 %, the M1 Max's by 30 % — env-cost's witness, 15 Dec 2026)
+      witness = { full, half, seen: half < full * 0.8 };
+      k++;
+    }
+    const rows: KnobRow[] = [];
+    for (const [key, l0, h0] of probes) {
+      onStep(k / steps, key);
+      const [light, heavy] = key === "realtimeSubsampling" ? [coarserBlock(pinned), pinned] : [l0, h0];
+      if (KNOBS[key as keyof typeof KNOBS]?.cls !== "precision") throw new Error(`${key} is no precision knob (quality/knobs.ts)`);
+      const was = s[key]!;
+      // (each value once first: its kernels compiled, its data in — and taken: a value the game refuses is no measure)
+      await this.at(key, light);
+      if (key !== "realtimeSubsampling" && s[key] !== light) {
+        await this.at(key, was);
+        k++;
+        continue;
+      }
+      await this.at(key, heavy);
+      const a1 = await this.at(key, light);
+      const b1 = await this.at(key, heavy);
+      const b2 = await this.at(key, heavy);
+      const a2 = await this.at(key, light);
+      await this.at(key, was);
+      rows.push(knobRow(key, light, heavy, a1, b1, b2, a2));
+      k++;
+    }
+    Object.assign(h.settings, kept);
+    h.refresh();
+    onStep(1, "");
+    return { costs: { pinnedBlock: pinned, base: { p50: base.p50, p95: base.p95 }, rows }, witness };
   }
 
-  /** The Game quality as a player has it (and an item's own settings over it). */
-  private game(extra: Partial<Settings> = {}) {
-    const c = this.c;
-    Object.assign(
-      c.settings,
-      QUALITY.game,
-      {
-        quality: "game",
-        realtimeSubsampling: "auto",
-        dynamicResolution: true,
-        fpsCap: 0,
-        pixelRatio: Math.min(devicePixelRatio, 1.25),
-        autosave: false,
+  /** one value applied through the game's setter, its kernels in, the frame measured */
+  private async at(key: string, v: Value) {
+    const h = this.h;
+    h.set(key as keyof Settings, v as never);
+    h.touch();
+    const t = h.now();
+    while (!h.kernelsIn() && h.now() - t < 60_000) await this.frame();
+    await this.hold(400);
+    return this.gpuFrame(COST_FRAMES);
+  }
+
+  /** the whole frame, the profiler off: the GPU's completed frames [ms] — median and 95th centile (the cost bench's FRAME) */
+  private async gpuFrame(frames: number): Promise<{ p50: number; p95: number }> {
+    const h = this.h;
+    for (let i = 0; i < 15; i++) {
+      h.touch();
+      await this.frame();
+    }
+    const f0 = h.completedFrames();
+    for (let i = 0; i < frames; i++) {
+      h.touch();
+      await this.frame();
+    }
+    const g = h.gpuDurations().slice(-Math.max(0, Math.min(frames, h.completedFrames() - f0)));
+    const q = (p: number) => {
+      const s = [...g].sort((a, b) => a - b);
+      return s.length ? s[Math.min(s.length - 1, Math.floor(p * s.length))]! : 0;
+    };
+    return { p50: +q(0.5).toFixed(2), p95: +q(0.95).toFixed(2) };
+  }
+
+  /** J0's reference flight played whole: placed as the e2e place it, its turn at 25 s to 340°, a point a second */
+  async journey(floorFps: number, onFrac: (f: number) => void = () => {}): Promise<JourneyResult> {
+    const h = this.h;
+    const p = envPlace("j0");
+    Object.assign(h.settings, SHIPPED, SILENT);
+    h.refresh();
+    const placed = await placeEnv(this.placeHost(), p);
+    await this.hold(DWELL_MS);
+    const t0 = h.now();
+    const iv: number[] = [];
+    const points: JourneyPoint[] = [];
+    let sec: number[] = [];
+    let secStart = t0;
+    let tl = t0;
+    let done = h.completedFrames();
+    const f0 = done;
+    let turned = false;
+    const total = J0_FLIGHT.flightS * 1000;
+    while (h.now() - t0 < total) {
+      h.touch();
+      await this.frame();
+      const now = h.now();
+      if (!turned && now - t0 >= J0_FLIGHT.turnAtS * 1000) {
+        const m = h.jet.modes();
+        const g = h.geo();
+        if (m.alt !== null && g) h.jet.hold(m.alt, J0_FLIGHT.turnTo, p.flight!.speed);
+        turned = m.alt !== null;
+      }
+      const c = h.completedFrames();
+      if (c !== done) {
+        const n = c - done;
+        for (let i = 0; i < n; i++) {
+          iv.push((now - tl) / n);
+          sec.push((now - tl) / n);
+        }
+        done = c;
+        tl = now;
+        const k = iv.slice(-15);
+        this.fps =
+          (1000 * k.length) /
+          Math.max(
+            1,
+            k.reduce((a, x) => a + x, 0),
+          );
+      }
+      if (now - secStart >= 1000) {
+        const s = [...sec].sort((a, b) => a - b);
+        const g = h.gpuDurations();
+        points.push({
+          t: Math.round((now - t0) / 100) / 10,
+          fps: s.length ? +(1000 / s[Math.floor(s.length / 2)]!).toFixed(1) : 0,
+          p95: s.length ? +s[Math.min(s.length - 1, Math.floor(0.95 * s.length))]!.toFixed(1) : 0,
+          gpu: g.length ? +g[g.length - 1]!.toFixed(1) : 0,
+          env: h.env(),
+          tilesPending: h.tilesPending(),
+          compiling: h.compilingCount(),
+        });
+        sec = [];
+        secStart = now;
+      }
+      onFrac((now - t0) / total);
+    }
+    const g = h.gpuDurations();
+    const play = playOf(iv.slice(3), g.slice(-Math.max(0, Math.min(g.length, done - f0))), J0_FLIGHT.flightS, {
+      block: h.block(),
+      budgetMs: h.budgetMs(),
+      canvas: h.canvas(),
+    });
+    const l = h.loads(t0, h.now());
+    return {
+      id: "j0-flight",
+      seconds: J0_FLIGHT.flightS,
+      turned,
+      missing: placed.missing,
+      play,
+      points,
+      loads: loadsOf(l.spans, l.stages),
+      verdict: verdictOf(play, floorFps),
+    };
+  }
+
+  /** the optimiser's profiles from this machine's costs (quality/profiles.ts optimise — the lab's sheets' own) */
+  propose(r: BenchReport, cls: MachineClass): BenchReport["proposed"] {
+    const source = `Kerr Bench ${r.runId.slice(0, 8)} ${r.date.slice(0, 10)}${r.build ? ` ${r.build}` : ""}`;
+    const profiles = [];
+    const seenEnv = new Set<EnvId>();
+    for (const e of r.envs) {
+      if (!e.costs || seenEnv.has(e.env)) continue;
+      seenEnv.add(e.env);
+      profiles.push(optimise({ id: e.id, env: e.env, base: e.costs.base, costs: e.costs.rows }, cls, source));
+    }
+    return profiles.length ? { classId: cls.id, floorFps: cls.floorFps, aimFps: cls.aimFps, profiles } : null;
+  }
+
+  // ---------------------------------------------------------------------------------------------- the loop
+
+  private placeHost(onPhase: (p: BenchProgress["phase"]) => void = () => {}): PlaceHost {
+    const h = this.h;
+    // (the placing's waits are the bench's frames: the cancel and a lost GPU end them; their phase said on the band)
+    let said: BenchProgress["phase"] | null = null;
+    return {
+      ...h,
+      settings: h.settings,
+      jet: h.jet,
+      frame: async () => {
+        const ph: BenchProgress["phase"] = !h.kernelsIn() ? "compiling" : !h.earthSettled() ? "loading" : "placing";
+        if (ph !== said) onPhase((said = ph));
+        await this.frame();
       },
-      extra,
-    );
-    c.resize();
-    c.refresh();
+    };
   }
 
-  /** The fixed setting: subsampling 4, the image ~1.44 Mpx whatever the screen. */
-  private fixed() {
-    const c = this.c;
-    const area = Math.max(c.canvas.clientWidth * c.canvas.clientHeight, 1);
-    Object.assign(c.settings, { realtimeSubsampling: 4, dynamicResolution: false, pixelRatio: Math.sqrt(FIXED_PIXELS / area) });
-    c.resize();
-    c.refresh();
+  private silence() {
+    Object.assign(this.h.settings, SILENT);
+    this.h.hush();
+    this.h.refresh();
   }
 
   private async frame() {
-    this.c.touch();
-    await nextFrame();
+    await this.h.frame();
     if (this.cancelled) throw new Cancelled();
-    if (this.c.renderer.lost) throw new Error(`the GPU was lost: ${this.c.renderer.lost}`);
+    const lost = this.h.lost();
+    if (lost) throw new Error(`the GPU was lost: ${lost}`);
   }
 
-  private async hold(ms: number, onFrac: (f: number) => void = () => {}) {
-    const t0 = performance.now();
-    while (performance.now() - t0 < ms) {
+  private async hold(ms: number) {
+    const t = this.h.now();
+    while (this.h.now() - t < ms) {
+      this.h.touch();
       await this.frame();
-      onFrac((performance.now() - t0) / ms);
     }
   }
 
-  /**
-   * A window of frames: every animation frame marks the view changed (the realtime path, as when
-   * flying); the intervals between the GPU's completions, the block and scale each was drawn with,
-   * the rays traced.
-   */
-  private async window(ms: number, onFrac: (f: number) => void, phase: string) {
-    const c = this.c,
-      r = c.renderer;
-    const iv: number[] = [];
-    const gpu: number[] = [];
-    const blocks: Record<string, number> = {},
-      scales: Record<string, number> = {};
-    let rays = 0,
-      raysPx = 0,
-      n = 0,
-      last = r.lastFrameDoneAt;
-    const t0 = performance.now();
-    while (performance.now() - t0 < ms) {
-      await this.frame();
-      const d = r.lastFrameDoneAt;
-      if (d === last) continue;
-      if (last) iv.push(d - last);
-      last = d;
-      gpu.push(r.lastGpuMs);
-      const b = r.realtimeBlockNow,
-        sc = c.renderScale();
-      blocks[b] = (blocks[b] ?? 0) + 1;
-      scales[sc] = (scales[sc] ?? 0) + 1;
-      const traced = (c.canvas.width * c.canvas.height) / (b * b);
-      rays += traced;
-      raysPx += traced / Math.max(c.canvas.clientWidth * c.canvas.clientHeight * devicePixelRatio ** 2, 1);
-      n++;
-      if (iv.length > 2) {
-        const k = iv.slice(-10);
-        this.liveFps = (1000 * k.length) / k.reduce((a, x) => a + x, 0);
-      }
-      onFrac((performance.now() - t0) / ms);
-      if (n % 10 === 0) this.progressFn((this.lastProgress = { ...this.lastProgress, phase, fps: this.liveFps }));
-    }
-    const span = performance.now() - t0;
-    return {
-      ...frameStats(iv, span),
-      raysPerPx: +(raysPx / Math.max(n, 1)).toFixed(4),
-      mraysPerS: +((rays / span) * 1e-3).toFixed(2),
-      raysPerFrame: rays / Math.max(n, 1),
-      blocks,
-      scales,
-      intervals: iv,
-      gpu,
-      frames: n,
-      spanMs: span,
-    };
+  /** while `f` runs (a capture), the frames go on */
+  private async pose<T>(f: () => Promise<T>): Promise<T> {
+    let over = false;
+    const p = f().finally(() => (over = true));
+    while (!over) await this.frame();
+    return p;
   }
 
-  private stats(w: FrameStats): FrameStats {
-    return { fps: w.fps, p50: w.p50, p95: w.p95, p99: w.p99, over33: w.over33 };
+  private progress(frac: number, env: string, label: string, phase: BenchProgress["phase"], detail?: string) {
+    this.last = { frac: Math.min(1, frac), env, label, phase, fps: +this.fps.toFixed(1), ...(detail ? { detail } : {}) };
+    this.progressFn(this.last);
   }
 
-  private lastProgress: BenchProgress = { frac: 0, scene: "", phase: "", fps: 0 };
-  private progress(frac: number, scene: string, phase = "", suite?: SuiteId) {
-    this.lastProgress = { frac, scene, phase, fps: this.liveFps, ...(suite ? { suite } : {}) };
-    this.progressFn(this.lastProgress);
-  }
-
-  private emptyReport(mode: BenchMode, machineLabel: string): BenchReport {
-    const c = this.c;
-    const first = c.firstImageAt();
+  private emptyReport(o: RunOptions): BenchReport {
+    const h = this.h;
+    const sys = h.system();
     return {
       schema: SCHEMA,
-      runId: crypto.randomUUID?.() ?? Math.random().toString(36).slice(2),
-      app: { version: c.version, date: new Date().toISOString(), mode, url: location.origin + location.pathname },
-      machineLabel: machineLabel.slice(0, 80),
-      system: systemInfo(c.renderer),
-      load: {
-        firstImageMs: first === null ? null : Math.round(first),
-        stages: loading
-          .list()
-          .filter((s) => s.doneAt !== undefined)
-          .map((s) => ({ id: s.id, label: s.label, ms: Math.round(s.doneAt! - s.startedAt) })),
-      },
-      scenes: [],
-      quality: [],
-      thermal: null,
-      peakVramMiB: null,
-      errors: { gpu: 0, caught: {}, deviceLost: null },
-      score: { kerrScore: null, reference: REFERENCE.label, recommendedQuality: null },
+      runId: globalThis.crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2),
+      depth: o.depth,
+      date: new Date().toISOString(),
+      build: h.build(),
+      url: typeof location !== "undefined" ? location.origin + location.pathname : "",
+      machineLabel: (o.machineLabel ?? "").slice(0, 80),
       durationS: 0,
+      cancelled: false,
+      ...sys,
+      fingerprint: null,
+      tier: null,
+      class: null,
+      viewport: typeof innerWidth !== "undefined" ? [innerWidth, innerHeight, devicePixelRatio] : [0, 0, 1],
+      boot: { firstImageMs: h.firstImageMs(), stages: h.bootStages() },
+      envs: [],
+      journey: null,
+      witness: null,
+      proposed: null,
+      score: { kerrScore: null, partial: true, held: 0, near: 0, under: 0, measured: 0 },
+      memory: { peakMiB: null },
+      errors: { gpu: 0, caught: {}, deviceLost: null },
     };
   }
 }
 
-/** The complete run's quality sweep. */
-const SWEEP: Quality[] = ["low", "medium", "high", "game", "realtime"];
+/** the environments a depth measures, with their labels (the screen's list) */
+export const benchEnvs = (depth: BenchDepth) => DEPTH_ENVS[depth].map((id) => ENV_PLACES.find((p) => p.id === id)!);
 
-/** A scene's report before it is measured. */
-const emptyScene = (scene: string): SceneReport => ({
-  scene,
-  status: "ok",
-  compileMs: 0,
-  assetsMs: 0,
-  gpuPasses: [],
-  cpu: [],
-  worstLoopMs: 0,
-  longTasks: 0,
-  vramMiB: null,
-  errors: [],
-});
+export type { EnvLoads };

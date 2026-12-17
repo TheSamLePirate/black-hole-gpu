@@ -246,10 +246,10 @@ describe.skipIf(!E2E)("smoke: in flight (Artemis, low Earth orbit)", () => {
     expect(await app.js<boolean>(`!!document.querySelector("[data-testid=settings]")`)).toBe(false);
   });
 
-  test("the Kerr Bench measures a scene", async () => {
-    const r = await app.js<{ status: string; fixed?: { mraysPerS: number; fps: number } }>(`__bh.bench.scene("game:artemis", true)`);
-    expect(r.status).toBe("ok");
-    expect(r.fixed!.mraysPerS).toBeGreaterThan(0);
+  test("the Kerr Bench measures an environment", async () => {
+    const r = await app.js<{ status: string; play: { images: number; fps: number } | null }>(`__bh.bench.env("gargantua", 2)`);
+    expect(r.status).not.toBe("error");
+    expect(r.play!.images).toBeGreaterThan(0);
     expect(app.cdp.errors).toEqual([]);
-  }, 120_000);
+  }, 300_000);
 });

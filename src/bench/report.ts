@@ -1,266 +1,656 @@
-// The Kerr Bench's report (kerr-bench/2): what a run measured, on what machine — the JSON a friend sends
-// back. No personal data: an anonymous run id, the machine's label only if typed. The Kerr Score, the
-// quality it recommends; the report checked when it is read back (to compare two runs).
-// kerr-bench/2 adds the suites beyond the reference scenes (the heavy worlds, the vessels, the weather,
-// the flights): a /1 report is still read back (it has none).
+// The Kerr Bench's report (kerr-bench/3, 17 Dec 2026 — Sam: « des benchmarks utiles AAA », the volunteers' data for the machines'
+// settings): what a run measured on a machine, the JSON a player sends back and the machine kit reads (scripts/machine-kit.ts).
+//
+// Its unit is the environment (PLAN-REGLAGES-MACHINES §4, src/quality/env-places.ts — the e2e's matrix, cost and floor benches measure
+// the same views): in each one, the waits before it is whole (its kernels compiled, its data in) and the loads behind them (the load
+// trace, src/load/trace.ts), the game played as shipped — Game's automatic mode, its governors free, the machine's profile taken — and
+// judged against the floor of the machine's class (profile-floor's rule); in the complete run, each precision knob's cost (D2's A B B A,
+// its A/A noise), J0's reference flight played whole, and the profiles the optimiser draws from those costs (quality/profiles.ts
+// optimise) — what « Apply » gives the game.
+//
+// The Kerr Score: each environment's steady images a second (1000 / the 95th centile of its intervals between new images) over the
+// reference machine's in the same environment — the lab's M1 Max, measured by this bench (bench/lab-data.ts; Sam, 17 Dec 2026: its run
+// makes 1000) —, their geometric mean × 1000. The quick run measures four environments: its score is partial, said so.
+//
+// No personal data, by construction: the report is rebuilt field by field from this schema when it is read (`cleanReport`) — the
+// machine kit, the comparison and the bench's own reading go through it —; the adapter's identity is WebGPU's own, the browser its
+// platform and engine (no full user agent), the machine's name only if the player typed one. A /1 or /2 report (the tracer's
+// reference scenes, until 17 Dec 2026) is recognised and said older: its figures measured another thing.
 
-export const SCHEMA = "kerr-bench/2";
-const SCHEMAS: string[] = ["kerr-bench/1", SCHEMA];
+import type { EnvId } from "../quality/environment";
+import type { MachineFingerprint, Profile } from "../quality/profiles";
+import type { TraceSpan } from "../load/trace";
+import { LAB_MACHINES, type LabMachine, SCORE_REFERENCE } from "./lab-data";
 
-/** The run's depth: how many items each suite takes, how long each is measured. */
-export type BenchMode = "quick" | "standard" | "complete" | "full";
-export const BENCH_MODES: BenchMode[] = ["quick", "standard", "complete", "full"];
+export const SCHEMA = "kerr-bench/3";
+/** the reports of the tracer's bench (8 Oct – 17 Dec 2026): read as older, never compared */
+export const LEGACY_SCHEMAS = ["kerr-bench/1", "kerr-bench/2"];
 
-/** The suites: the reference scenes (the Kerr Score's), then what a player meets beyond them. */
-export type SuiteId = "core" | "worlds" | "vessels" | "weather" | "flights";
-export const SUITES: SuiteId[] = ["core", "worlds", "vessels", "weather", "flights"];
+/** a run's depth */
+export type BenchDepth = "quick" | "standard" | "complete";
+export const BENCH_DEPTHS: BenchDepth[] = ["quick", "standard", "complete"];
 
-export interface FrameStats {
-  /** frames finished per second, their intervals' percentiles [ms], frames over 33 ms */
+/** the environments each depth measures, in order (the black hole first: no download, its kernels the heaviest to compile) */
+export const DEPTH_ENVS: Record<BenchDepth, string[]> = {
+  quick: ["gargantua", "orbit", "high", "j0"],
+  standard: ["gargantua", "orbit", "high", "relief", "j0", "sea", "night", "storm", "moon", "jupiter"],
+  complete: ["gargantua", "orbit", "high", "relief", "j0", "sea", "night", "storm", "moon", "jupiter"],
+};
+/** the game played in each environment [s] */
+export const PLAY_SECONDS: Record<BenchDepth, number> = { quick: 10, standard: 20, complete: 20 };
+/** the complete run's cost measures: frames per measure */
+export const COST_FRAMES = 60;
+
+/** the intervals' histogram edges [ms] (a 120, 90, 60, 48, 40, 30, 24, 20, 15, 10, 5 Hz screen's, a hair over — the sheet's) */
+export const HIST_EDGES_MS = [0, 8.6, 11.4, 17.2, 21.3, 25.5, 34, 42.5, 51, 68, 100, 200];
+
+export type Verdict = "held" | "near" | "under" | "unknown";
+
+/** the game played: the intervals between new images and the GPU's frames */
+export interface EnvPlay {
+  seconds: number;
+  images: number;
+  /** 1000 / the median interval */
   fps: number;
   p50: number;
   p95: number;
   p99: number;
+  /** intervals over 33.4 ms (a 30 images/s frame missed) */
   over33: number;
+  histogram: number[];
+  gpuP50: number;
+  gpuP95: number;
+  /** what held or hid the game during the measure: frames by reason (hidden, paused, stage-0…) */
+  reasons: Record<string, number>;
+  /** the tracer's realtime blocks at the end, the frame time the governors aim at [ms], the canvas [px] */
+  block: number;
+  budgetMs: number;
+  canvas: [number, number];
 }
 
-/** A realtime subsampling, as the setting has it: the automatic choice, or one ray per N×N pixels. */
-export type Subsampling = "auto" | 1 | 2 | 3 | 4 | 6 | 8;
-
-/** The subsampling sweep's settings, in order (the complete run's, the script's default). */
-export const SUBSAMPLINGS: Subsampling[] = ["auto", 1, 2, 3, 4, 6, 8];
-
-/** The frame intervals' buckets [ms]: up to 120, 60, 30, 20, 10 fps, and slower. */
-export const HISTOGRAM_EDGES = [8.4, 16.7, 33.4, 50, 100];
-
-/**
- * One subsampling measured on a scene (the sweep): the frame rate and its spread, the GPU's time per
- * frame and per pass, the rays; with the automatic one, the blocks it chose and the render scales the
- * dynamic resolution took. The manual ones at the Game quality's pixel ratio, the dynamic resolution off.
- */
-export interface SubsamplingPoint extends FrameStats {
-  subsampling: Subsampling;
-  dynamicResolution: boolean;
-  /** frames measured over the window */
-  frames: number;
-  windowMs: number;
-  /** the frame intervals by bucket: "≤8.4", "≤16.7", "≤33.4", "≤50", "≤100", ">100" [frames] */
-  histogram: Record<string, number>;
-  /** the GPU's time per frame, from its start to its completion [ms] (mean, p50, p95, max) */
-  gpuMs: { mean: number; p50: number; p95: number; max: number };
-  /** the timestamps' sum over a profiled frame's passes [ms] (null: no timestamps here) */
-  gpuPassesMs: number | null;
-  gpuPasses: { pass: string; ms: number }[];
-  mraysPerS: number;
-  /** rays traced per frame [M] and per displayed pixel */
-  mraysPerFrame: number;
-  raysPerPx: number;
-  /** the subsampling each frame was drawn with, the render scale [frames] */
-  blocks: Record<string, number>;
-  scales: Record<string, number>;
-  /** the canvas [px] at the end of the window, the pixel ratio asked */
-  width: number;
-  height: number;
-  pixelRatio: number;
-  /** the image in motion at this setting (the script's capture: a path in the report's folder) */
-  shot?: string | null;
+/** the loads behind an environment's wait, by the load trace's lanes */
+export interface EnvLoads {
+  /** the tracer's kernels compiled: how many, their summed and longest time [ms], failed */
+  kernels: { n: number; ms: number; longestMs: number; failed: number };
+  /** the other pipelines */
+  pipelines: { n: number; ms: number; longestMs: number };
+  /** the ground's tiles, the textures, the network's other requests, the workers' jobs */
+  tiles: { n: number; failed: number };
+  textures: { n: number };
+  network: { n: number; failed: number };
+  workers: { n: number };
+  /** the loading's stages (the pills the player saw) */
+  stages: string[];
 }
 
-export interface SceneReport {
-  scene: string;
-  status: "ok" | "timeout" | "error" | "skipped";
+/** one precision knob's cost: its lighter value against the game's own, A B B A (p50s, then p95s [ms]) */
+export interface KnobRow {
+  key: string;
+  light: number | boolean | string;
+  heavy: number | boolean | string;
+  a: [number, number];
+  b: [number, number];
+  a95: [number, number];
+  b95: [number, number];
+  /** what the light value saves the frame [ms], and the A/A gap — the noise */
+  saving: number;
+  noise: number;
+}
+
+export interface EnvResult {
+  id: string;
+  /** the environment it stands for, and the one the game read there */
+  env: EnvId;
+  seen: EnvId | null;
+  label: string;
+  status: "ok" | "partial" | "error" | "skipped";
+  /** what was not whole (kernels still compiling, data not settled, placed wrong…) */
+  missing: string[];
   error?: string;
-  /** the scene's specialised tracer: how long it took to compile here [ms] (0: none needed) */
-  compileMs: number;
-  /** the scene's assets (maps, tiles) waited for before measuring [ms] */
-  assetsMs: number;
-  /** A: the Game quality as a player has it (automatic subsampling, dynamic resolution) */
-  auto?: FrameStats & { raysPerPx: number; mraysPerS: number; blocks: Record<string, number>; scales: Record<string, number> };
-  /** B: a fixed setting (subsampling 4, the image ~1.44 Mpx) — the figure comparable between machines */
-  fixed?: FrameStats & { mraysPerS: number; width: number; height: number };
-  /** the GPU passes [ms] (where timestamps exist), the main thread's sections [ms] */
-  gpuPasses: { pass: string; ms: number }[];
-  cpu: { label: string; ms: number; max: number }[];
-  worstLoopMs: number;
-  longTasks: number;
+  /** where the craft was when measured (a flight) */
+  place: { lat: number; lon: number; altSea: number; pitchDeg: number; bankDeg: number } | null;
+  /** the waits [ms]: placed → the image whole (`kernelsMs`: its kernels in, no stand-in, the sky and the scene's maps — the load trace
+   *  says which: `loads`); → data settled; the kernels asked again by the data */
+  waits: { kernelsMs: number; dataMs: number; againMs: number };
+  loads: EnvLoads;
+  play: EnvPlay | null;
+  /** the profile the game took there (the machine's class) */
+  profile: { settings: Record<string, number | boolean | string>; source: string } | null;
+  verdict: Verdict;
+  /** the complete run's: each knob's cost, the governors pinned */
+  costs: { pinnedBlock: number; base: { p50: number; p95: number }; rows: KnobRow[] } | null;
   vramMiB: number | null;
-  errors: string[];
-  /** the subsampling sweep (the complete run, the script) */
-  subsampling?: SubsamplingPoint[];
-  /** the image still, converged to full resolution (the script's capture) and how long it took [ms] */
-  still?: { shot: string | null; convergeMs: number; spp: number } | null;
-  /** a suite's item (bench/suites.ts): its id, what it shows */
-  id?: string;
-  title?: string;
-  /** the weather it was measured in (the weather suite, the flights in weather) */
-  weather?: string;
-  /**
-   * a flight: the craft at the window's start and end, the autopilot flying it, the assets still loading at
-   * its end; the ground's tiles streamed in during the window and still wanted at its end
-   */
-  flight?: {
-    start: FlightPoint | null;
-    end: FlightPoint | null;
-    auto: string;
-    pendingAssets: number;
-    tilesLoaded: number;
-    tilesPending: number;
-  };
 }
 
-/** The craft at a moment of a flight: where, how fast [m/s], what the game calls its state. */
-export interface FlightPoint {
-  body: string;
-  altKm: number;
-  speed: number;
-  status: string;
-}
-
-/** A suite's items and their summary. */
-export interface SuiteReport {
-  id: SuiteId;
-  items: SceneReport[];
-  summary: SuiteSummary;
-}
-/** The frame rate's geometric mean over the items, the worst p95 [ms], the items at 30 fps or more, the frames over 33 ms. */
-export interface SuiteSummary {
-  n: number;
-  fpsGeo: number | null;
-  worstP95: number | null;
-  playable: number;
-  hitches: number;
-}
-
-export interface QualityPoint {
-  scene: string;
-  quality: string;
+/** J0's reference flight played whole: a point a second */
+export interface JourneyPoint {
+  t: number;
   fps: number;
   p95: number;
-  raysPerPx: number;
+  gpu: number;
+  env: EnvId | null;
+  tilesPending: number;
+  compiling: number;
+}
+export interface JourneyResult {
+  id: "j0-flight";
+  seconds: number;
+  turned: boolean;
+  missing: string[];
+  play: EnvPlay | null;
+  points: JourneyPoint[];
+  loads: EnvLoads;
+  verdict: Verdict;
+}
+
+export interface MachineClassSeen {
+  id: string;
+  label: string;
+  floorFps: number;
+  aimFps: number;
+  /** a class of the lab's (recognised) or the one the kit would propose */
+  recognised: boolean;
+  estimated: boolean;
 }
 
 export interface BenchReport {
-  schema: typeof SCHEMA | "kerr-bench/1";
+  schema: typeof SCHEMA;
   runId: string;
-  app: { version: string; date: string; mode: BenchMode; url: string; suites?: SuiteId[] };
+  depth: BenchDepth;
+  /** ISO, UTC */
+  date: string;
+  /** the game's build (version.json's commit), null: a development build */
+  build: string | null;
+  /** the page's origin and path */
+  url: string;
   machineLabel: string;
-  system: {
-    gpu: { vendor: string; architecture: string; device: string; description: string; fallback: boolean };
-    features: string[];
-    limits: Record<string, number>;
-    browser: { ua: string; brands: string[]; platform: string; mobile: boolean };
-    screen: { css: [number, number]; dpr: number; gamut: string; hdr: boolean };
-    cpuThreads: number;
-    deviceMemoryGB: number | null;
-    tier: { guessed: number; label: string; measured: number | null };
-  };
-  load: { firstImageMs: number | null; stages: { id: string; label: string; ms: number }[] };
-  scenes: SceneReport[];
-  /** the suites beyond the reference scenes (kerr-bench/2; the core suite is `scenes`) */
-  suites?: SuiteReport[];
-  quality: QualityPoint[];
-  /** the run's own settings: the viewport, the timings, the subsamplings swept */
-  run?: { viewport: [number, number, number]; subsamplings: Subsampling[]; sweepWarmMs: number; sweepMs: number; shots: boolean };
-  thermal: { scene: string; firstMraysPerS: number; lastMraysPerS: number; driftPct: number } | null;
-  peakVramMiB: number | null;
-  errors: { gpu: number; caught: Record<string, number>; deviceLost: string | null };
-  score: { kerrScore: number | null; reference: string; recommendedQuality: string | null };
   durationS: number;
+  cancelled: boolean;
+  browser: { platform: string; engine: string };
+  gpu: { vendor: string; architecture: string; description: string; fallback: boolean };
+  features: string[];
+  limits: Record<string, number>;
+  fingerprint: MachineFingerprint | null;
+  tier: { level: number; label: string } | null;
+  class: MachineClassSeen | null;
+  screen: { css: [number, number]; dpr: number; gamut: string; hdr: boolean };
+  viewport: [number, number, number];
+  /** the page's start: the first image [ms], the loading's stages [ms] */
+  boot: { firstImageMs: number | null; stages: { id: string; ms: number }[] };
+  envs: EnvResult[];
+  journey: JourneyResult | null;
+  /** the cost measures' witnesses (rule 3): the render scale halved must cut the frame; the A/A gaps' largest */
+  witness: { full: number; half: number; seen: boolean; aaMaxMs: number } | null;
+  /** the profiles the optimiser draws from this machine's costs (the complete run) — « Apply » */
+  proposed: { classId: string; floorFps: number; aimFps: number; profiles: Profile[] } | null;
+  score: { kerrScore: number | null; partial: boolean; held: number; near: number; under: number; measured: number };
+  memory: { peakMiB: number | null };
+  errors: { gpu: number; caught: Record<string, number>; deviceLost: string | null };
+}
+
+// ------------------------------------------------------------------------------------------------ the figures (pure)
+
+const q = (a: readonly number[], p: number) => {
+  const b = [...a].sort((x, y) => x - y);
+  return b.length ? b[Math.min(b.length - 1, Math.floor(p * b.length))]! : 0;
+};
+const r1 = (x: number) => Math.round(x * 10) / 10;
+
+/** the intervals' counts by HIST_EDGES_MS (the last bucket beyond) */
+export function histogram(intervals: readonly number[]): number[] {
+  const counts = HIST_EDGES_MS.map(() => 0);
+  for (const v of intervals) {
+    let i = HIST_EDGES_MS.length - 1;
+    while (i > 0 && v < HIST_EDGES_MS[i]!) i--;
+    counts[i]!++;
+  }
+  return counts;
+}
+
+/** a measure's figures from its intervals and GPU frames */
+export function playOf(
+  intervals: readonly number[],
+  gpu: readonly number[],
+  seconds: number,
+  o: { reasons?: Record<string, number>; block?: number; budgetMs?: number; canvas?: [number, number] } = {},
+): EnvPlay {
+  const med = q(intervals, 0.5);
+  return {
+    seconds,
+    images: intervals.length,
+    fps: med > 0 ? r1(1000 / med) : 0,
+    p50: r1(med),
+    p95: r1(q(intervals, 0.95)),
+    p99: r1(q(intervals, 0.99)),
+    over33: intervals.filter((x) => x > 33.4).length,
+    histogram: histogram(intervals),
+    gpuP50: r1(q(gpu, 0.5)),
+    gpuP95: r1(q(gpu, 0.95)),
+    reasons: o.reasons ?? {},
+    block: o.block ?? 0,
+    budgetMs: r1(o.budgetMs ?? 0),
+    canvas: o.canvas ?? [0, 0],
+  };
 }
 
 /**
- * The reference machine's fixed-setting throughput per scene [Mrays/s] (Apple M1 Max, Chrome, a standard
- * run on 2026-10-03): the Kerr Score is 1000 times the geometric mean of a run's ratios to these.
+ * The floor judged (profile-floor's rule, PLAN-REGLAGES-MACHINES D5): held when the median is at the floor and the 95th centile of the
+ * intervals under 1.5 times the floor's; near when the median is within 80 % of it; under otherwise.
  */
-export const REFERENCE: { label: string; mraysPerS: Record<string, number> } = {
-  label: "Apple M1 Max, Chrome (2026-10) = 1000",
-  mraysPerS: {
-    "game:artemis": 5.3,
-    "Ranger: approaching Gargantua": 5.35,
-    "Interstellar: along the disk (the film's close pass)": 2.16,
-    "Saturn: backlit": 1.67,
-    "Kerr a=0.94, near edge-on": 4.92,
-    "Interstellar: wormhole to Gargantua": 3.81,
-    "Moon: an afternoon on the plains": 3.96,
-    "Miller: Gargantua over the sea": 1.57,
-  },
-};
-
-/** The Kerr Score: 1000 × the geometric mean of the fixed throughputs over the reference's (null: no scene in common). */
-export function kerrScore(scenes: SceneReport[], ref = REFERENCE.mraysPerS): number | null {
-  const r = scenes.filter((s) => s.status === "ok" && s.fixed && ref[s.scene]).map((s) => s.fixed!.mraysPerS / ref[s.scene]!);
-  if (!r.length) return null;
-  return Math.round(1000 * Math.exp(r.reduce((a, x) => a + Math.log(Math.max(x, 1e-9)), 0) / r.length));
+export function verdictOf(play: EnvPlay | null, floorFps: number): Verdict {
+  if (!play || play.images < 10 || floorFps <= 0) return "unknown";
+  if (play.fps >= floorFps && play.p95 <= 1.5 * (1000 / floorFps)) return "held";
+  if (play.fps >= 0.8 * floorFps) return "near";
+  return "under";
 }
 
-/** The hardware tier the score measures (0 software … 4 high-end), and the quality it recommends. */
-export function tierOfScore(score: number | null): { tier: number | null; quality: string | null } {
-  if (score === null) return { tier: null, quality: null };
-  const tier = score >= 1500 ? 4 : score >= 800 ? 3 : score >= 400 ? 2 : score >= 150 ? 1 : 0;
-  return { tier, quality: ["low", "medium", "game", "high", "ultra"][tier]! };
-}
+/** an environment's steady images a second: 1000 / the 95th centile of its intervals */
+export const steadyFps = (p: EnvPlay | null) => (p && p.p95 > 0 ? 1000 / p.p95 : null);
 
-/** A suite's summary over its measured items (their phase A: as a player has it). */
-export function suiteSummary(items: SceneReport[]): SuiteSummary {
-  const ok = items.filter((s) => s.status === "ok" && s.auto && s.auto.fps > 0);
-  const geo = ok.length ? Math.exp(ok.reduce((a, s) => a + Math.log(s.auto!.fps), 0) / ok.length) : null;
-  return {
-    n: items.length,
-    fpsGeo: geo === null ? null : +geo.toFixed(1),
-    worstP95: ok.length ? Math.max(...ok.map((s) => s.auto!.p95)) : null,
-    playable: ok.filter((s) => s.auto!.fps >= 30).length,
-    hitches: ok.reduce((a, s) => a + s.auto!.over33, 0),
-  };
-}
-
-/** Frame intervals by bucket (HISTOGRAM_EDGES). */
-export function histogram(intervals: number[]): Record<string, number> {
-  const out: Record<string, number> = Object.fromEntries(
-    [...HISTOGRAM_EDGES.map((e) => `≤${e}`), `>${HISTOGRAM_EDGES.at(-1)}`].map((k) => [k, 0]),
-  );
-  for (const x of intervals) {
-    const e = HISTOGRAM_EDGES.find((e) => x <= e);
-    out[e === undefined ? `>${HISTOGRAM_EDGES.at(-1)}` : `≤${e}`]!++;
-  }
+/** the reference machine's steady images a second, by environment (empty: no reference run yet) */
+export function referenceSteady(): Record<string, number> {
+  const m = LAB_MACHINES.find((x) => x.classId === SCORE_REFERENCE);
+  const out: Record<string, number> = {};
+  for (const [id, e] of Object.entries(m?.envs ?? {})) if (e.p95 > 0) out[id] = 1000 / e.p95;
   return out;
 }
 
-/** Mean, median, 95th percentile and maximum of samples. */
-export function spread(xs: number[]) {
-  const v = [...xs].sort((a, b) => a - b);
-  const r = (x: number) => +x.toFixed(2);
-  if (!v.length) return { mean: 0, p50: 0, p95: 0, max: 0 };
+/** the Kerr Score: the environments' steady images a second over the reference's, their geometric mean × 1000 (null: none to compare) */
+export function kerrScore(envs: readonly EnvResult[], ref: Record<string, number> = referenceSteady()): number | null {
+  const r: number[] = [];
+  for (const e of envs) {
+    const s = steadyFps(e.play);
+    const k = ref[e.id];
+    if (s && s > 0 && k && k > 0) r.push(s / k);
+  }
+  if (!r.length) return null;
+  return Math.round(1000 * Math.exp(r.reduce((a, x) => a + Math.log(x), 0) / r.length));
+}
+
+export function scoreOf(
+  envs: readonly EnvResult[],
+  depth: BenchDepth,
+  ref: Record<string, number> = referenceSteady(),
+): BenchReport["score"] {
+  const measured = envs.filter((e) => e.play);
   return {
-    mean: r(v.reduce((a, x) => a + x, 0) / v.length),
-    p50: r(v[Math.floor(0.5 * v.length)]!),
-    p95: r(v[Math.min(v.length - 1, Math.floor(0.95 * v.length))]!),
-    max: r(v.at(-1)!),
+    kerrScore: kerrScore(envs, ref),
+    partial: depth === "quick" || measured.length < DEPTH_ENVS.standard.length,
+    held: envs.filter((e) => e.verdict === "held").length,
+    near: envs.filter((e) => e.verdict === "near").length,
+    under: envs.filter((e) => e.verdict === "under").length,
+    measured: measured.length,
   };
 }
 
-/** Percentiles of frame intervals [ms]. */
-export function frameStats(intervals: number[], spanMs: number): FrameStats {
-  const iv = [...intervals].sort((a, b) => a - b);
-  const q = (f: number) => (iv.length ? +iv[Math.min(iv.length - 1, Math.floor(f * iv.length))]!.toFixed(2) : Number.NaN);
+/** the loads behind a wait: the load trace's spans over it, by lane */
+export function loadsOf(spans: readonly TraceSpan[], stages: string[] = []): EnvLoads {
+  const of = (lane: TraceSpan["lane"]) => spans.filter((s) => s.lane === lane);
+  const dur = (s: TraceSpan) => (s.end ?? s.start) - s.start;
+  const timed = (list: TraceSpan[]) => ({
+    n: list.length,
+    ms: Math.round(list.reduce((a, s) => a + dur(s), 0)),
+    longestMs: Math.round(list.reduce((a, s) => Math.max(a, dur(s)), 0)),
+  });
+  const k = of("kernels");
   return {
-    fps: +((iv.length * 1000) / Math.max(spanMs, 1)).toFixed(1),
-    p50: q(0.5),
-    p95: q(0.95),
-    p99: q(0.99),
-    over33: iv.filter((x) => x > 33.4).length,
+    kernels: { ...timed(k), failed: k.filter((s) => s.ok === false).length },
+    pipelines: timed(of("pipelines")),
+    tiles: { n: of("tiles").length, failed: of("tiles").filter((s) => s.ok === false).length },
+    textures: { n: of("textures").length },
+    network: { n: of("network").length, failed: of("network").filter((s) => s.ok === false).length },
+    workers: { n: of("workers").length },
+    stages: [...new Set(stages)].slice(0, 20),
   };
 }
 
-/** A report read back (a file dropped to compare): checked enough to be shown. */
-export function checkReport(x: unknown): BenchReport {
-  const r = x as BenchReport;
-  if (!r || typeof r !== "object" || !SCHEMAS.includes(r.schema)) throw new Error("not a Kerr Bench report (kerr-bench/1, /2)");
-  if (!Array.isArray(r.scenes) || !r.system?.gpu) throw new Error("an incomplete report");
-  return r;
+/** one knob's A B B A measures summed up (D2's) */
+export function knobRow(
+  key: string,
+  light: KnobRow["light"],
+  heavy: KnobRow["heavy"],
+  a1: { p50: number; p95: number },
+  b1: { p50: number; p95: number },
+  b2: { p50: number; p95: number },
+  a2: { p50: number; p95: number },
+): KnobRow {
+  return {
+    key,
+    light,
+    heavy,
+    a: [a1.p50, a2.p50],
+    b: [b1.p50, b2.p50],
+    a95: [a1.p95, a2.p95],
+    b95: [b1.p95, b2.p95],
+    saving: +((b1.p50 + b2.p50) / 2 - (a1.p50 + a2.p50) / 2).toFixed(2),
+    noise: +Math.abs(a1.p50 - a2.p50).toFixed(2),
+  };
 }
 
-/** The report's file name: kerr-bench-<gpu>-<date>.json */
-export function reportFileName(r: BenchReport) {
-  const gpu = (r.machineLabel || r.system.gpu.description || r.system.gpu.vendor || "gpu").replace(/[^\w.-]+/g, "-").slice(0, 40);
-  return `kerr-bench-${gpu}-${r.app.date.slice(0, 10)}.json`;
+/**
+ * A lab machine's entry from one of its runs (scripts/bench.ts --lab writes it into lab-data.ts): each environment measured whole —
+ * its images, its steady centile, its waits —, J0's flight. An environment not played (an error, skipped) is left out: a player's run
+ * is not compared with a hole. Throws on a cancelled run or one with no environment played.
+ */
+export function labMachineOf(r: BenchReport, classId: string, label = r.class?.label ?? classId): LabMachine {
+  if (r.cancelled) throw new Error("a cancelled run is no lab reference");
+  const envs: LabMachine["envs"] = {};
+  for (const e of r.envs)
+    if (e.play && e.status !== "error")
+      envs[e.id] = {
+        fps: e.play.fps,
+        p95: e.play.p95,
+        gpuP50: e.play.gpuP50,
+        kernelsMs: e.waits.kernelsMs,
+        dataMs: e.waits.dataMs,
+        verdict: e.verdict,
+      };
+  if (!Object.keys(envs).length) throw new Error("no environment played in this run");
+  const j = r.journey?.play;
+  return {
+    classId,
+    label,
+    depth: r.depth,
+    date: r.date,
+    build: r.build ?? "unknown",
+    envs,
+    journey: j ? { fps: j.fps, p95: j.p95 } : null,
+  };
+}
+
+/**
+ * A run's estimated wall time [s] on a machine that has the game's data cached (the first run downloads the Earth's tiles and compiles
+ * every kernel: often twice as long — the screen says so).
+ */
+export function estimateSeconds(depth: BenchDepth, envs = DEPTH_ENVS[depth].length): number {
+  // (placed, compiled, data in: ~25 s a view on the M1 Max warm; the dwell 4 s; the play)
+  let s = envs * (25 + 4 + PLAY_SECONDS[depth]);
+  // (the costs: ~6 knobs × 6 measures of 60 frames, each value's kernels — ~110 s an environment; J0's flight, its 70 s and its placing)
+  if (depth === "complete") s += envs * 110 + 100;
+  return Math.round(s);
+}
+
+export function reportFileName(r: Pick<BenchReport, "date" | "machineLabel" | "class" | "depth">) {
+  const who = (r.machineLabel || r.class?.id || "machine")
+    .normalize("NFKD")
+    .replace(/[^\w]+/g, "-")
+    .replace(/^-|-$/g, "")
+    .toLowerCase()
+    .slice(0, 40);
+  return `kerr-bench-${who || "machine"}-${r.depth}-${r.date.slice(0, 10)}.json`;
+}
+
+// ------------------------------------------------------------------------------------------------ reading a report back
+
+/** what reading a file gave: a report of this schema, an older one (its schema and score said), or nothing */
+export type ReadReport =
+  | { kind: "v3"; report: BenchReport; dropped: string[] }
+  | { kind: "legacy"; schema: string; date: string; machineLabel: string; gpu: string; kerrScore: number | null };
+
+type Leaf = "num" | "num?" | "bool" | "str" | `str:${number}` | "str?" | "rec:num" | "rec:val" | "any";
+interface Fields {
+  [k: string]: Spec;
+}
+type Spec = Leaf | readonly ["arr", Spec, number] | readonly ["tuple", Spec, number] | readonly ["obj?", Fields] | Fields;
+
+const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
+const KEY = /^[a-zA-Z0-9_. -]{1,40}$/;
+
+/**
+ * A value rebuilt from its spec: numbers finite, strings cut, records of known value types, arrays bounded; an object's fields not in
+ * its spec dropped and their paths listed. `any` is kept as JSON only for the optimiser's profiles (their settings are checked below).
+ */
+function clean(spec: Spec, v: unknown, path: string, dropped: string[]): unknown {
+  if (spec === "num") return typeof v === "number" && Number.isFinite(v) ? v : 0;
+  if (spec === "num?") return typeof v === "number" && Number.isFinite(v) ? v : null;
+  if (spec === "bool") return typeof v === "boolean" ? v : false;
+  if (spec === "str") return typeof v === "string" ? v.slice(0, 160) : "";
+  if (spec === "str?") return typeof v === "string" ? v.slice(0, 160) : null;
+  if (typeof spec === "string" && spec.startsWith("str:")) return typeof v === "string" ? v.slice(0, Number(spec.slice(4))) : "";
+  if (spec === "rec:num" || spec === "rec:val") {
+    const out: Record<string, number | boolean | string> = {};
+    for (const [k, x] of Object.entries(isObj(v) ? v : {})) {
+      if (!KEY.test(k)) {
+        dropped.push(`${path}.${k}`);
+        continue;
+      }
+      if (typeof x === "number" && Number.isFinite(x)) out[k] = x;
+      else if (spec === "rec:val" && (typeof x === "boolean" || typeof x === "string")) out[k] = typeof x === "string" ? x.slice(0, 24) : x;
+      else dropped.push(`${path}.${k}`);
+    }
+    return out;
+  }
+  if (spec === "any") return v === undefined ? null : JSON.parse(JSON.stringify(v ?? null));
+  if (Array.isArray(spec)) {
+    const [kind, inner, max] = spec as unknown as readonly [string, Spec, number];
+    if (kind === "arr") return (Array.isArray(v) ? v.slice(0, max) : []).map((x, i) => clean(inner, x, `${path}.${i}`, dropped));
+    if (kind === "tuple") {
+      const a = Array.isArray(v) ? v : [];
+      return Array.from({ length: max }, (_, i) => clean(inner, a[i], `${path}.${i}`, dropped));
+    }
+    if (kind === "obj?") return isObj(v) ? clean(inner as unknown as Record<string, Spec>, v, path, dropped) : null;
+  }
+  const fields = spec as Record<string, Spec>;
+  const o = isObj(v) ? v : {};
+  for (const k of Object.keys(o)) if (!(k in fields)) dropped.push(path ? `${path}.${k}` : k);
+  const out: Record<string, unknown> = {};
+  for (const [k, s] of Object.entries(fields)) out[k] = clean(s, o[k], path ? `${path}.${k}` : k, dropped);
+  return out;
+}
+
+const PLAY: Spec = {
+  seconds: "num",
+  images: "num",
+  fps: "num",
+  p50: "num",
+  p95: "num",
+  p99: "num",
+  over33: "num",
+  histogram: ["arr", "num", 32],
+  gpuP50: "num",
+  gpuP95: "num",
+  reasons: "rec:num",
+  block: "num",
+  budgetMs: "num",
+  canvas: ["tuple", "num", 2],
+};
+const LOADS: Spec = {
+  kernels: { n: "num", ms: "num", longestMs: "num", failed: "num" },
+  pipelines: { n: "num", ms: "num", longestMs: "num" },
+  tiles: { n: "num", failed: "num" },
+  textures: { n: "num" },
+  network: { n: "num", failed: "num" },
+  workers: { n: "num" },
+  stages: ["arr", "str:60", 20],
+};
+const ENV: Spec = {
+  id: "str:20",
+  env: "str:12",
+  seen: "str?",
+  label: "str:80",
+  status: "str:10",
+  missing: ["arr", "str:200", 12],
+  error: "str?",
+  place: ["obj?", { lat: "num", lon: "num", altSea: "num", pitchDeg: "num", bankDeg: "num" }],
+  waits: { kernelsMs: "num", dataMs: "num", againMs: "num" },
+  loads: LOADS,
+  play: ["obj?", PLAY as Record<string, Spec>],
+  profile: ["obj?", { settings: "rec:val", source: "str:160" }],
+  verdict: "str:8",
+  costs: [
+    "obj?",
+    {
+      pinnedBlock: "num",
+      base: { p50: "num", p95: "num" },
+      rows: [
+        "arr",
+        {
+          key: "str:30",
+          light: "any",
+          heavy: "any",
+          a: ["tuple", "num", 2],
+          b: ["tuple", "num", 2],
+          a95: ["tuple", "num", 2],
+          b95: ["tuple", "num", 2],
+          saving: "num",
+          noise: "num",
+        },
+        16,
+      ],
+    },
+  ],
+  vramMiB: "num?",
+};
+const REPORT: Record<string, Spec> = {
+  schema: "str:20",
+  runId: "str:40",
+  depth: "str:10",
+  date: "str:40",
+  build: "str?",
+  url: "str:120",
+  machineLabel: "str:80",
+  durationS: "num",
+  cancelled: "bool",
+  browser: { platform: "str:40", engine: "str:40" },
+  gpu: { vendor: "str:60", architecture: "str:60", description: "str", fallback: "bool" },
+  features: ["arr", "str:60", 64],
+  limits: "rec:num",
+  fingerprint: [
+    "obj?",
+    {
+      vendor: "str:60",
+      architecture: "str:60",
+      description: "str",
+      cores: "num",
+      memoryGB: "num",
+      screen: ["tuple", "num", 2],
+      dpr: "num",
+      refreshMs: "num",
+      windows: "bool",
+      tierLevel: "num",
+    },
+  ],
+  tier: ["obj?", { level: "num", label: "str:80" }],
+  class: ["obj?", { id: "str:60", label: "str:80", floorFps: "num", aimFps: "num", recognised: "bool", estimated: "bool" }],
+  screen: { css: ["tuple", "num", 2], dpr: "num", gamut: "str:10", hdr: "bool" },
+  viewport: ["tuple", "num", 3],
+  boot: { firstImageMs: "num?", stages: ["arr", { id: "str:40", ms: "num" }, 40] },
+  envs: ["arr", ENV, 16],
+  journey: [
+    "obj?",
+    {
+      id: "str:12",
+      seconds: "num",
+      turned: "bool",
+      missing: ["arr", "str:200", 12],
+      play: ["obj?", PLAY as Record<string, Spec>],
+      points: ["arr", { t: "num", fps: "num", p95: "num", gpu: "num", env: "str?", tilesPending: "num", compiling: "num" }, 200],
+      loads: LOADS,
+      verdict: "str:8",
+    },
+  ],
+  witness: ["obj?", { full: "num", half: "num", seen: "bool", aaMaxMs: "num" }],
+  proposed: [
+    "obj?",
+    {
+      classId: "str:60",
+      floorFps: "num",
+      aimFps: "num",
+      profiles: [
+        "arr",
+        {
+          machine: "str:60",
+          env: "str:12",
+          settings: "rec:val",
+          p95: "num",
+          p95Estimated: "num",
+          governorsMs: "num",
+          source: "str:160",
+        },
+        16,
+      ],
+    },
+  ],
+  score: { kerrScore: "num?", partial: "bool", held: "num", near: "num", under: "num", measured: "num" },
+  memory: { peakMiB: "num?" },
+  errors: { gpu: "num", caught: "rec:num", deviceLost: "str?" },
+};
+
+const VERDICTS: Verdict[] = ["held", "near", "under", "unknown"];
+
+/**
+ * A report read back (a file dropped on the screen, the machine kit): rebuilt from the schema, what it does not name dropped and listed.
+ * An older report is recognised (its schema, its date, its score) and never compared. Throws on anything else.
+ */
+export function readReport(raw: unknown): ReadReport {
+  if (!isObj(raw)) throw new Error("not a Kerr Bench report");
+  if (typeof raw.schema === "string" && LEGACY_SCHEMAS.includes(raw.schema)) {
+    const sys = isObj(raw.system) ? raw.system : {};
+    const gpu = isObj(sys.gpu) ? sys.gpu : {};
+    const score = isObj(raw.score) ? raw.score : {};
+    const app = isObj(raw.app) ? raw.app : {};
+    return {
+      kind: "legacy",
+      schema: raw.schema,
+      date: typeof app.date === "string" ? app.date.slice(0, 40) : "",
+      machineLabel: typeof raw.machineLabel === "string" ? raw.machineLabel.slice(0, 80) : "",
+      gpu: [gpu.vendor, gpu.architecture, gpu.description]
+        .filter((x) => typeof x === "string" && x)
+        .join(" ")
+        .slice(0, 160),
+      kerrScore: typeof score.kerrScore === "number" ? score.kerrScore : null,
+    };
+  }
+  if (raw.schema !== SCHEMA) throw new Error(`not a Kerr Bench report (schema ${JSON.stringify(raw.schema ?? null)})`);
+  const dropped: string[] = [];
+  const r = clean(REPORT, raw, "", dropped) as BenchReport;
+  if (!["quick", "standard", "complete"].includes(r.depth)) throw new Error(`a report of depth "${r.depth}": unknown`);
+  if (!Array.isArray(raw.envs)) throw new Error("a report with no environments");
+  for (const e of r.envs) {
+    if (!VERDICTS.includes(e.verdict)) e.verdict = "unknown";
+    if (!["ok", "partial", "error", "skipped"].includes(e.status)) e.status = "error";
+    // (a knob's values: a number, a boolean or a short string — the optimiser's — nothing else)
+    for (const k of e.costs?.rows ?? [])
+      for (const f of ["light", "heavy"] as const) {
+        const v = k[f];
+        if (!(typeof v === "number" || typeof v === "boolean" || typeof v === "string")) {
+          dropped.push(`envs.${e.id}.costs.${k.key}.${f}`);
+          k[f] = 0;
+        } else if (typeof v === "string") k[f] = v.slice(0, 24);
+      }
+  }
+  if (r.journey && !VERDICTS.includes(r.journey.verdict)) r.journey.verdict = "unknown";
+  return { kind: "v3", report: r, dropped };
+}
+
+// ------------------------------------------------------------------------------------------------ the cost sheet
+
+/**
+ * A complete run's costs as the cost bench's sheet (tests/e2e/probes/env-cost.e2e.test.ts — docs/progress/reglages-machines/couts-env/):
+ * the machine kit reads it, `scripts/profiles.ts --write` optimises the profiles from it once the class is known. Null: no costs.
+ * The machine named by its class (recognised, else the label given, else the proposal) — never a host's name.
+ */
+export function costSheetOf(r: BenchReport, label?: string) {
+  const envs = r.envs.filter((e) => e.costs?.rows.length);
+  if (!envs.length) return null;
+  const machine = r.class?.recognised ? r.class.id : label || r.class?.id || "volunteer";
+  return {
+    machine,
+    commit: r.build ?? "",
+    at: r.date,
+    frames: COST_FRAMES,
+    source: `Kerr Bench ${r.runId.slice(0, 8)}`,
+    seen: { fingerprint: r.fingerprint, class: r.class?.recognised ? r.class.id : null },
+    witness: r.witness ? { full: r.witness.full, half: r.witness.half } : null,
+    envs: envs.map((e) => ({
+      id: e.id,
+      code: e.env,
+      seen: e.seen,
+      label: e.label,
+      missing: e.missing,
+      pinnedBlock: e.costs!.pinnedBlock,
+      base: e.costs!.base,
+      costs: e.costs!.rows,
+    })),
+  };
 }

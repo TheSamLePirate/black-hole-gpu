@@ -3927,84 +3927,53 @@ outside); `hrtf` uses the panner's HRTF model. Returns the started source (`stop
 
 ### `__bh.bench` → object
 
-The Kerr Bench (`src/bench/runner.ts`, suites in `src/bench/suites.ts`, the report's shape in `src/bench/report.ts`):
-it measures the rendering of the reference scenes and the suites (worlds, vessels, weather, flights) and gives the
-Kerr Score. The screen of the bench is at `…/#bench`. Times in the report are ms; the estimate is in seconds.
+The Kerr Bench (`kerr-bench/3`, 17 Dec 2026 — `src/bench/runner.ts`, the places in `src/quality/env-places.ts`, the placing in
+`src/bench/place.ts`, the report's shape in `src/bench/report.ts`): the game measured **as it ships** in the ten environments of
+PLAN-REGLAGES-MACHINES (the black hole, the Earth from orbit, the high flight over the Alps, the relief, J0, the sea, the night, the
+storm, the Moon, Jupiter), each placed as the e2e's matrix places it (`tests/e2e/lib/environments.ts` reads the same table): a scene by
+its preset, a flight by the F-35B on its holds (from our universe: `game:artemis` taken again when the view is Gargantua's). Each one:
+its waits (kernels compiled, data settled — the load trace's spans behind them), then its play at Game quality, its automatic mode
+and governors on, judged against the machine's floor (held: images/s ≥ floor and p95 ≤ 1.5 × its frame; near: ≥ 0.8 × floor;
+under). The complete depth adds each environment's knob costs (A B B A, 60 frames), a positive witness (pixel ratio × 0.5 must cut
+the GPU frame by ≥ 20 %), J0's chained flight (70 s, a turn at 25 s) and the optimiser's profiles — the bench's « Apply ».
+Every sound of the game is off while it runs (`sound`, `voice`, `music`, `tarsRemarks` and the host's voices cut — Sam, 17 Dec 2026),
+the player's settings restored after. The screen is at `…/#bench` (its own settings: it never reads nor writes the player's).
+
+The **Kerr Score**: each environment's steady images a second (1000 / p95) over the lab's M1 Max's (`src/bench/lab-data.ts`, written
+by `bun scripts/bench.ts --lab`), their geometric mean × 1000 — the M1 Max is 1000. Null until the reference run is in.
 
 | member | type | meaning |
 |---|---|---|
-| `run(o)` | `(o: {mode, machineLabel?, scenes?, subsampling?, suites?, onProgress?, shot?}) => Promise<BenchReport>` | a whole run |
-| `scene(name, quick?)` | `(name: string, quick = false) => Promise<SceneReport>` | one scene |
-| `scenes` | `string[]` | the reference scenes (8) |
-| `items` | `string[]` | the suites' items as `"suite/id (depth)"` (36) |
-| `item(id, mode?)` | `(id: string, mode: BenchMode = "quick") => Promise<SceneReport>` | one suite item by its id, at a depth |
-| `estimate(mode, suites)` | `(mode: BenchMode, suites: SuiteId[]) => number` | the run's estimated wall time [s] (shown before the start) |
-| `vram()` | `() => {mib, peakMiB, gpuWrittenMiB} \| null` | the GPU memory measured (MiB), of it the textures the GPU writes; null when not measured |
-
-`BenchMode` is `"quick" | "standard" | "complete" | "full"` (deeper = more warm-up and more sweeps). `SuiteId` is
-`"core" | "worlds" | "vessels" | "weather" | "flights"`. `run` measures the core scenes only unless `suites` is given
-(the default is `["core"]`); `scripts/bench.ts` passes only `core` unless `--suites all` (or a list) is given. The quick scene timing is `{ warm 2500, auto 4000,
-fixedWarm 1500, fixed 3000 }`, the standard one `{ 4000, 8000, 2500, 5000 }`.
-
-```js
-// the quick measure of one scene (the smoke test)
-await app.js(`__bh.bench.scene("game:artemis", true)`); // { status: "ok", fixed: { mraysPerS, fps }, … }
-```
-*Used in:* `tests/e2e/smoke.e2e.test.ts` (`__bh.bench.scene("game:artemis", true)`: `status` "ok", `fixed.mraysPerS` > 0). The full run is `scripts/bench.ts`, which calls `__bh.bench.run({ mode, machineLabel, scenes, subsampling, suites, onProgress, shot })` in a headless Chrome against a running server and writes the folder `docs/perf/bench-<label>/` (its `report.json`) and `docs/perf/bench-<label>.json`; the default `--suites` is `core`.
-
-### `__bh.bench.run` → `(o) => Promise<BenchReport>`
-
-A whole run. `mode` is required; `scenes` defaults to the eight reference scenes (the first four in quick mode);
-`subsampling` sweeps the realtime frame rate (`auto`, 1, 2, 3, 4, 6, 8) on the first two scenes at the complete and full
-depths; `onProgress({ frac, phase, scene, … })` reports the run; `shot(name)` captures a screen. The result is the
-`BenchReport` (`kerr-bench/2`: the system, each scene's phases, the suites' summaries and the Kerr Score).
+| `run(o)` | `(o: {depth, machineLabel?, envs?, seconds?, costs?, flight?, onProgress?, onEnv?}) => Promise<BenchReport>` | a whole run (`kerr-bench/3`) |
+| `cancel()` / `running` | function / boolean | stop the run at its next step (its report then `cancelled`); one is running |
+| `env(id, seconds = 5)` | `(id: string, seconds?) => Promise<EnvResult>` | one environment placed, played and judged (the class's floor) |
+| `envs(depth = "standard")` | `(depth) => {id, env, label}[]` | the environments a depth measures |
+| `depths` | `Record<BenchDepth, string[]>` | quick: gargantua, orbit, high, j0 (10 s each); standard and complete: the ten (20 s) |
+| `estimate(depth, envs?)` | `(depth, n?) => number` | the run's wall time [s] with the data cached (a first run about twice) |
+| `last()` | `() => BenchReport \| null` | the last report made in this page |
+| `limit(o)` | `({envs?, seconds?, costs?, flight?} \| null) => o` | the screen's next run narrowed (the e2e); null: the depth's own |
+| `read(raw)` | `(raw: unknown) => ReadReport` | a file's JSON read back through the schema: `{kind: "v3", report, dropped}` (fields not named dropped and listed — no personal data passes), or `{kind: "legacy", schema, date, machineLabel, gpu, kerrScore}` for `kerr-bench/1` and `/2`; throws on another |
+| `classSeen()` | `() => MachineClassSeen \| null` | the class the machine is recognised as (`recognised`), else the one the machine kit would propose; null before the display's refresh is measured |
+| `localProfile.state()` / `.apply()` / `.clear()` | functions | the bench's « Apply » and « Remove »: the last complete run's profiles kept for this machine (`bh.localProfile`, `quality/local-profile.ts`; precision knobs only), taken by Game's automatic mode in place of the lab's class; `state()` says whether one is offered, applied, and why not |
+| `vram()` / `vramCensus(top)` / `gpuOps()` | functions | the GPU memory (below) |
 
 ```js
-await app.js(`__bh.bench.run({ mode: "quick", scenes: ["game:artemis"], suites: ["core"] })`); // long: wait with a 120 s timeout
+// one environment (the smoke test)
+await app.js(`__bh.bench.env("gargantua", 2)`); // { id, status: "ok", verdict: "held", play: { fps, p95, gpuP50, … }, waits, loads, … }
+// the screen's run narrowed, then started by clicks (tests/e2e/kerr-bench.e2e.test.ts)
+await app.js(`__bh.bench.limit({ envs: ["gargantua", "high"], seconds: 4, costs: false, flight: false })`);
 ```
-
-### `__bh.bench.scene` → `(name: string, quick?: boolean) => Promise<SceneReport>`
-
-One reference scene: it is set (`__bh.preset`), settled, warmed, then measured in phase A (the Game quality, its automatic
-subsampling) and phase B (subsampling 4, the image at about 1.44 Mpx: `fixed.mraysPerS`, `fixed.fps`). An unknown name
-gives `status: "skipped"`. `quick` shortens the warm-up and measures.
-
-*Used in:* `tests/e2e/smoke.e2e.test.ts`
-
-### `__bh.bench.scenes` → `string[]`
-
-The reference scenes' names, in the run's order (`game:artemis`, `Ranger: approaching Gargantua`, `Interstellar: along the disk …`, `Saturn: backlit`, `Kerr a=0.94, near edge-on`, `Interstellar: wormhole to Gargantua`, `Moon: an afternoon on the plains`, `Miller: Gargantua over the sea`). `scripts/bench.ts` reads it when no `--scenes` is given.
-
-*Used in:* `scripts/bench.ts`
-
-### `__bh.bench.items` → `string[]`
-
-The suites' items as `"suite/id (depth)"`, for example `worlds/amazon (standard)`, `weather/wx-storm (quick)`,
-`flights/final-edwards (quick)`. The ids are what `__bh.bench.item` takes.
-
-### `__bh.bench.item` → `(id: string, mode?: BenchMode) => Promise<SceneReport>`
-
-One suite item by its id at a depth (default `"quick"`): a view (warmed, measured as in the game, then at the fixed
-setting) or a flight (flown, measured as it flies). An unknown id throws, listing the ids.
-
-```js
-await app.js(`__bh.bench.item("final-edwards")`); // a flight: the final to Edwards, quick
-```
-*Used in:* no e2e test; ids as in `src/bench/suites.ts` (for example `final-edwards`, `entry-edwards`, `amazon`, `wx-storm`, `iss`)
-
-### `__bh.bench.estimate` → `(mode: BenchMode, suites: SuiteId[]) => number`
-
-The run's estimated wall time [s] for these suites at this depth: the core scenes (about 3 s of setup each), their sweeps
-at the deep depths, and the items. The screen shows it before a run starts.
-
-```js
-await app.js(`Math.round(__bh.bench.estimate("quick", ["core"]))`);
-```
+*Used in:* `tests/e2e/smoke.e2e.test.ts` (`env("gargantua", 2)`), `tests/e2e/kerr-bench.e2e.test.ts` (the screen, `limit`, `last`,
+`read`, `classSeen`, `localProfile`), `scripts/bench.ts` (a run by the screen's clicks: `bun scripts/bench.ts [--depth quick|standard|complete]
+[--envs a,b] [--label m1max] [--headless]` writes `docs/perf/kerr-bench/kerr-bench-<label>-<depth>-<date>.json` and its results
+screen; `--lab <report>` keeps a lab machine's run in `src/bench/lab-data.ts`; `--merge [folder]` sets every report side by side).
+TARS: `kerr_bench` (`status`, `open`, `apply`, `remove` — the same actions). The machine kit reads a complete report:
+`bun scripts/machine-kit.ts --sheet <report> [--write-sheet]` (its costs as the cost bench's sheet).
 
 ### `__bh.bench.vram` → `() => { mib: number; peakMiB: number; gpuWrittenMiB: number } \| null`
 
 The GPU memory the app has allocated (its buffers and textures, MiB), and its peak since the start. Null when the
-allocation hook is not installed (no GPU device, or not measured yet). `scripts/bench.ts` reads it once after the run.
+allocation hook is not installed (no GPU device, or not measured yet). The bench's report keeps its peak (`memory.peakMiB`).
 `gpuWrittenMiB` (9 Dec 2026): of `mib`, the textures the GPU writes itself (usage `RENDER_ATTACHMENT` or `STORAGE_BINDING`),
 never uploaded by the page — on the iPad the suspects of the GPU process's own memory. In `vramCensus`, such a texture's
 label ends in « · gpu », and an unlabelled one is named by its format, its size and its caller (`texture rgba16float 1366×1024 @f@chunk…`).
@@ -4012,7 +3981,7 @@ label ends in « · gpu », and an unlabelled one is named by its format, its si
 ```js
 await app.js(`__bh.bench.vram()?.peakMiB ?? null`);
 ```
-*Used in:* `scripts/bench.ts` (`__bh.bench.vram()?.peakMiB` printed after the run)
+*Used in:* `src/bench/runner.ts` (the report's `memory.peakMiB`), `scripts/ipad.ts`, `tests/e2e/plan-views.e2e.test.ts`
 
 The census (allocations, `vram()`, `vramCensus()`) is installed on every page since 17 Dec 2026 (`load/trace-boot.ts`, before the
 renderer: the Labo's loads debugger and TARS's `loads` trace read it); the WebGPU calls' log (`gpuOps()`) only on the bench page or with

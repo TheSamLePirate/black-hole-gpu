@@ -1229,7 +1229,7 @@ export const CURRENT_UI_GRAPH: UiGraph = {
       escape: "stack",
       modesAllowed: "all",
       userFacing: true,
-      automation: { bh: "__bh.bench", tars: null },
+      automation: { bh: "__bh.bench", tars: "kerr_bench" },
       note: "L2: aligned to var(--z-modal, 50).",
     },
     {

@@ -3,7 +3,10 @@
 // environment it is in. A recognised machine always has its budget (the frame time its governors aim at); an environment it was
 // measured in adds the optimiser's precision values. An unknown machine has none: the game keeps its guessed tier (tier.ts).
 
+// (17 Dec 2026 — the Kerr Bench's « Apply »: a profile measured on this very machine — quality/local-profile.ts —, when the player
+// applied one, wins over the lab's class: it is this machine's own costs; « Remove » gives the lab's back)
 import type { EnvId } from "./environment";
+import { type LocalProfile, localClass, matches } from "./local-profile";
 import { type MachineClass, type MachineFingerprint, type Profile, profileFor, recogniseMachine } from "./profiles";
 import { PROFILES } from "./profiles-data";
 
@@ -12,6 +15,8 @@ export interface MachineState {
   class: MachineClass | null;
   /** the environment's measured profile (null: none — the machine's budget alone) */
   profile: Profile | null;
+  /** the class and profiles are the ones the Kerr Bench measured on this machine (applied by the player) */
+  local: boolean;
 }
 
 interface AdapterLike {
@@ -21,8 +26,19 @@ interface AdapterLike {
 }
 
 export class MachineNow {
-  state: MachineState = { fingerprint: null, class: null, profile: null };
+  state: MachineState = { fingerprint: null, class: null, profile: null, local: false };
   private known = false;
+  /** the profile the player applied from the Kerr Bench (null: none) — set at the start from the storage, and by « Apply »/« Remove » */
+  private localStored: LocalProfile | null = null;
+
+  /** the bench's profile applied (or removed: null): the class taken again at the next frame */
+  setLocal(lp: LocalProfile | null) {
+    this.localStored = lp;
+    this.known = false;
+  }
+  get localProfile(): LocalProfile | null {
+    return this.localStored;
+  }
 
   /** this frame's: null while the display's refresh is not yet measured, or for an unknown machine */
   update(
@@ -57,17 +73,22 @@ export class MachineNow {
         tierLevel,
       };
       this.state.fingerprint = fp;
-      this.state.class = recogniseMachine(fp);
+      const local = this.localStored && matches(this.localStored, fp) ? this.localStored : null;
+      if (local !== (this.localClassOf?.lp ?? null)) this.localClassOf = local ? { lp: local, c: localClass(local) } : null;
+      this.state.class = this.localClassOf?.c ?? recogniseMachine(fp);
+      this.state.local = !!this.localClassOf;
       this.known = true;
     }
     const c = this.state.class;
     if (!c) return null;
-    this.state.profile = profileFor(c.id, env, PROFILES);
+    this.state.profile = this.localClassOf ? profileFor(c.id, env, this.localClassOf.lp.profiles, [c]) : profileFor(c.id, env, PROFILES);
     // (one object a class: the caller tells a change of profile by identity — main.ts makes its targets again on one)
     if (this.budgetOnly?.c !== c) this.budgetOnly = { c, p: { settings: { realtimeBudget: Math.round(1000 / c.aimFps) } } };
     return this.state.profile ?? this.budgetOnly.p;
   }
   private budgetOnly: { c: MachineClass; p: { settings: Profile["settings"] } } | null = null;
+  /** the stored profile's class, one object while it is the same (the caller tells a change by identity) */
+  private localClassOf: { lp: LocalProfile; c: MachineClass } | null = null;
 }
 
 export const machineNow = new MachineNow();
