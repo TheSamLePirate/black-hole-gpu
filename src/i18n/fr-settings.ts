@@ -1717,8 +1717,8 @@ export default {
     "Croix ou stick gauche ▲ ▼ · A choisir · B retour · Start quitte la pause",
   "Settings · search them (flying: ⇧M when the flight does not use that key — else Esc › Settings or ⌘K)":
     "Réglages · les rechercher (en vol : ⇧M si le vol n'utilise pas cette touche — sinon Échap › Réglages ou ⌘K)",
-  "Game tools (developers: a local build or ?dev) — status, placement, targets, time, performance":
-    "Outils de jeu (développeurs : build local ou ?dev) — état, placement, cibles, temps, performances",
+  "Game tools (developers: a local build or ?dev) — status, placement, targets, time, performance · the loads debugger (the Labo's ⋯): compiles, predictions, preloads, tiles, workers, memory on a live timeline":
+    "Outils de jeu (développeurs : build local ou ?dev) — état, placement, cibles, temps, performances · le débogueur des chargements (le ⋯ du Labo) : compilations, prédictions, préchargements, tuiles, workers, mémoire sur une frise en direct",
   "Details & physical readouts": "Détails et mesures physiques",
   "Hide the interface (⇧H everywhere, flying too) · fullscreen · save PNG (flying, H F P fly: the toolbar's buttons)":
     "Masquer l'interface (⇧H partout, en vol aussi) · plein écran · enregistrer en PNG (en vol, H F P pilotent : boutons de la barre d'outils)",
