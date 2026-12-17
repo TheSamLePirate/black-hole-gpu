@@ -362,11 +362,11 @@
    "tests": 9,
    "failures": 0,
    "skipped": 0,
-   "time": 80.2,
-   "at": "2026-12-12T00:07:28.020Z",
-   "rev": "ce9a46596+changes",
+   "time": 81.77,
+   "at": "2026-12-17T02:49:55.796Z",
+   "rev": "4476b4b43",
    "failed": [],
-   "digest": "6d6507d08ebad7f6",
+   "digest": "b319216e7db2883e",
    "inputs": 38
   },
   "settings-parity.test.ts": {
