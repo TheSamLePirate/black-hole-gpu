@@ -1566,6 +1566,13 @@ le matériau `shadeLite` tournant, la cadence vaut 1 (le levier `earthRateOne` r
 e2e `j2-cover`) ; **une cadence fixe (« demi », « quart »…) s'applique au matériau aussi depuis J5-6 (15 nov.)**, « auto » gardant 1 sur la Terre). Une frame **convergée et inchangée** revient sans
 soumettre (`renderer.ts:10842`).
 
+**Les images laissées hors du minutage de `adaptBlock`** (`eventFrames`) : celles qui suivent de nouvelles ressources (3) et celles où
+une remise à zéro de la sonde du vaisseau est **tracée** (2, posé dans `dispatchEnv` — corrigé le 17 déc. 2026). Avant, le drapeau
+de remise à zéro les posait à chaque image où la sonde attendait : caméra libre sans appareil (toujours) ou noyau `env` en
+compilation — le bloc restait au plus fin. Mesuré : M1 Max, Gargantua en caméra libre, bloc 2 à 30–35 ms → bloc 3 à ≈ 17 ms ;
+kerr-mini, lancement à froid, ≈ 30 images à ≈ 300 ms de GPU (bloc 2, échelle 1, 1920×1080) → bloc 3–4, trous > 250 ms 51 → 7
+(sonde `probes/launch-saccade`, garde `auto-block`).
+
 ---
 
 ## 4. Ressources : qui écrit, qui lit

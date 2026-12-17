@@ -4323,7 +4323,10 @@ export class Renderer {
     } else {
       const drift = this.probeDrift(s, cam, bodies, origin, m, time, bg);
       if (!(drift < 0.1)) this.envReset = true;
-      if (this.envReset) this.eventFrames = Math.max(this.eventFrames, 2);
+      // (the frames left out of the automatic block's timing are those a reset of the probe is traced in — dispatchEnv —, not every
+      // frame the reset waits: with no probe drawn — its kernel compiling, a free camera without a craft — the flag stayed up, the
+      // block's governor read no frame, the image held at its finest block: 300 ms frames for ten seconds of kerr-mini's cold launch,
+      // tests/e2e/probes/launch-saccade, 17 Dec 2026)
       // (the sky's brightness changed a lot — the auto exposure —: every texel written over, a quarter a
       // frame, the old light kept meanwhile — not all 32 768 long rays in one frame)
       const spread = !this.envReset && this.envSpread > 0;
@@ -6696,6 +6699,8 @@ export class Renderer {
       if (this.seaFft && this.seaHere && this.seaHere.weight > 0) this.seaFft.takeSky(enc, this.ship.envSpecTexture);
     }
     enc.copyBufferToBuffer(this.ship.shBuf, 0, this.bodyBuf, this.bodyData.byteLength, SH_BYTES);
+    // (a reset traced — every texel of the probe this frame —: its frames left out of the automatic block's timing)
+    if (this.envReset) this.eventFrames = Math.max(this.eventFrames, 2);
     this.envReset = false;
     this.envAt = this.frameMs();
     if (this.envSpread > 0) this.envSpread--;

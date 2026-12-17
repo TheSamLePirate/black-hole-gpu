@@ -1,0 +1,2033 @@
+{
+ "machine": "kerr-mini",
+ "at": "2026-12-17T00:08:12.326Z",
+ "cold": true,
+ "launchS": 29.7,
+ "frames": 1367,
+ "gaps": 51,
+ "gapMs": [
+  250,
+  433,
+  500,
+  516,
+  533,
+  1017,
+  284,
+  266,
+  400,
+  300,
+  350,
+  300,
+  266,
+  267,
+  267,
+  267,
+  283,
+  267,
+  283,
+  267,
+  300,
+  316,
+  299,
+  250,
+  283,
+  266,
+  284,
+  267,
+  283,
+  268,
+  282,
+  266,
+  283,
+  267,
+  283,
+  267,
+  284,
+  267,
+  283,
+  268,
+  268,
+  283,
+  284,
+  266,
+  300,
+  268,
+  282,
+  266,
+  301,
+  267,
+  317
+ ],
+ "withModule": 6,
+ "withLanded": 1,
+ "withNeither": 44,
+ "modules": 28,
+ "moduleSyncMsMax": 2.300000011920929,
+ "pipes": 99,
+ "placed": [
+  {
+   "at": 371,
+   "ms": 267,
+   "inLaunch": false,
+   "gpuMs": -1,
+   "scale": null,
+   "image": null,
+   "spp": [
+    -1,
+    -1
+   ],
+   "modules": [],
+   "compiling": [],
+   "landed": []
+  },
+  {
+   "at": 855,
+   "ms": 650,
+   "inLaunch": false,
+   "gpuMs": -1,
+   "scale": null,
+   "image": null,
+   "spp": [
+    -1,
+    -1
+   ],
+   "modules": [
+    "seafft 12 KB",
+    "trace 1142 KB",
+    "display 52 KB",
+    "post 74 KB",
+    "gtao 3 KB",
+    "noise bake 3 KB",
+    "weather formations 3 KB",
+    "giant cloud formations 7 KB",
+    "earth water: tiles 1 KB",
+    "? 0 KB",
+    "stage 0 16 KB",
+    "character and grass 70 KB",
+    "ship 159 KB",
+    "endurance 6 KB",
+    "station 9 KB",
+    "mask 4 KB",
+    "warp grid 3 KB",
+    "sky chart 12 KB",
+    "lines in space 12 KB"
+   ],
+   "compiling": [],
+   "landed": [
+    "seafft rowsSpec",
+    "seafft colsAssemble",
+    "seafft mip",
+    "seafft foamWorld",
+    "render-sync",
+    "render-sync",
+    "render-sync",
+    "render-sync",
+    "render-sync",
+    "render-sync",
+    "render-sync",
+    "render-sync",
+    "render-sync",
+    "compute-sync",
+    "compute-sync",
+    "compute-sync",
+    "compute-sync",
+    "compute-sync",
+    "compute-sync",
+    "compute-sync",
+    "compute-sync",
+    "compute-sync",
+    "compute-sync",
+    "compute-sync",
+    "compute-sync",
+    "render-sync",
+    "render-sync",
+    "render-sync",
+    "render-sync",
+    "render-sync",
+    "render-sync",
+    "render-sync",
+    "render-sync",
+    "render-sync",
+    "render-sync",
+    "render-sync",
+    "render-sync",
+    "render-sync",
+    "render-sync",
+    "render-sync",
+    "render-sync",
+    "render-sync",
+    "render-sync",
+    "render-sync",
+    "render-sync",
+    "render-sync",
+    "station",
+    "station: shadow map",
+    "station composite",
+    "render-sync",
+    "render-sync"
+   ]
+  },
+  {
+   "at": 1655,
+   "ms": 800,
+   "inLaunch": false,
+   "gpuMs": -1,
+   "scale": null,
+   "image": null,
+   "spp": [
+    -1,
+    -1
+   ],
+   "modules": [
+    "seafft 12 KB",
+    "trace 1142 KB",
+    "display 52 KB",
+    "post 74 KB",
+    "gtao 3 KB",
+    "noise bake 3 KB",
+    "weather formations 3 KB",
+    "giant cloud formations 7 KB",
+    "earth water: tiles 1 KB",
+    "? 0 KB",
+    "stage 0 16 KB",
+    "character and grass 70 KB",
+    "ship 159 KB",
+    "endurance 6 KB",
+    "station 9 KB",
+    "mask 4 KB",
+    "warp grid 3 KB",
+    "sky chart 12 KB",
+    "lines in space 12 KB",
+    "sky 1 KB"
+   ],
+   "compiling": [
+    "compute",
+    "render",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "stage 0",
+    "render",
+    "compute",
+    "compute",
+    "SDR canvas",
+    "HDR canvas and 16-bit export",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute"
+   ],
+   "landed": []
+  },
+  {
+   "at": 2955,
+   "ms": 11333,
+   "inLaunch": false,
+   "gpuMs": -1,
+   "scale": null,
+   "image": null,
+   "spp": [
+    -1,
+    -1
+   ],
+   "modules": [],
+   "compiling": [
+    "compute",
+    "render",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "stage 0",
+    "render",
+    "compute",
+    "compute",
+    "SDR canvas",
+    "HDR canvas and 16-bit export",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute"
+   ],
+   "landed": [
+    "compute",
+    "render",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "stage 0",
+    "render",
+    "compute",
+    "compute",
+    "SDR canvas",
+    "HDR canvas and 16-bit export",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute"
+   ]
+  },
+  {
+   "at": 14288,
+   "ms": 750,
+   "inLaunch": false,
+   "gpuMs": 0,
+   "scale": 1,
+   "image": "1920×1080",
+   "spp": [
+    0,
+    2
+   ],
+   "modules": [],
+   "compiling": [
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute"
+   ],
+   "landed": [
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute"
+   ]
+  },
+  {
+   "at": 15038,
+   "ms": 467,
+   "inLaunch": false,
+   "gpuMs": 0,
+   "scale": 1,
+   "image": "1920×1080",
+   "spp": [
+    0,
+    2
+   ],
+   "modules": [],
+   "compiling": [],
+   "landed": []
+  },
+  {
+   "at": 15788,
+   "ms": 300,
+   "inLaunch": false,
+   "gpuMs": 0,
+   "scale": 1,
+   "image": "1920×1080",
+   "spp": [
+    0,
+    2
+   ],
+   "modules": [
+    "trace main (specialised) 300 KB"
+   ],
+   "compiling": [],
+   "landed": []
+  },
+  {
+   "at": 28587,
+   "ms": 250,
+   "inLaunch": true,
+   "gpuMs": 240.2,
+   "scale": 1,
+   "image": "1920×1080",
+   "spp": [
+    5,
+    2
+   ],
+   "modules": [],
+   "compiling": [],
+   "landed": []
+  },
+  {
+   "at": 28855,
+   "ms": 433,
+   "inLaunch": true,
+   "gpuMs": 240.2,
+   "scale": 1,
+   "image": "1920×1080",
+   "spp": [
+    5,
+    2
+   ],
+   "modules": [],
+   "compiling": [],
+   "landed": []
+  },
+  {
+   "at": 29571,
+   "ms": 500,
+   "inLaunch": true,
+   "gpuMs": 0,
+   "scale": 1,
+   "image": "1920×1080",
+   "spp": [
+    6,
+    2
+   ],
+   "modules": [],
+   "compiling": [],
+   "landed": []
+  },
+  {
+   "at": 30655,
+   "ms": 516,
+   "inLaunch": true,
+   "gpuMs": 0.1,
+   "scale": 1,
+   "image": "1920×1080",
+   "spp": [
+    0,
+    2
+   ],
+   "modules": [
+    "trace main (specialised) 319 KB"
+   ],
+   "compiling": [],
+   "landed": []
+  },
+  {
+   "at": 31188,
+   "ms": 533,
+   "inLaunch": true,
+   "gpuMs": 0.1,
+   "scale": 1,
+   "image": "1920×1080",
+   "spp": [
+    0,
+    2
+   ],
+   "modules": [
+    "trace main (specialised) 319 KB"
+   ],
+   "compiling": [
+    "compute"
+   ],
+   "landed": []
+  },
+  {
+   "at": 31788,
+   "ms": 1017,
+   "inLaunch": true,
+   "gpuMs": 0.1,
+   "scale": 1,
+   "image": "1920×1080",
+   "spp": [
+    0,
+    2
+   ],
+   "modules": [],
+   "compiling": [
+    "compute"
+   ],
+   "landed": []
+  },
+  {
+   "at": 33154,
+   "ms": 284,
+   "inLaunch": true,
+   "gpuMs": 255.8,
+   "scale": 1,
+   "image": "1920×1080",
+   "spp": [
+    0,
+    2
+   ],
+   "modules": [],
+   "compiling": [
+    "compute"
+   ],
+   "landed": []
+  },
+  {
+   "at": 33438,
+   "ms": 266,
+   "inLaunch": true,
+   "gpuMs": 0,
+   "scale": 1,
+   "image": "1920×1080",
+   "spp": [
+    0,
+    2
+   ],
+   "modules": [
+    "mips 1 KB"
+   ],
+   "compiling": [
+    "compute"
+   ],
+   "landed": []
+  },
+  {
+   "at": 43738,
+   "ms": 400,
+   "inLaunch": true,
+   "gpuMs": 0,
+   "scale": 1,
+   "image": "1920×1080",
+   "spp": [
+    0,
+    2
+   ],
+   "modules": [],
+   "compiling": [],
+   "landed": []
+  },
+  {
+   "at": 44288,
+   "ms": 300,
+   "inLaunch": true,
+   "gpuMs": 350.9,
+   "scale": 1,
+   "image": "1920×1080",
+   "spp": [
+    0,
+    2
+   ],
+   "modules": [
+    "trace env (specialised) 299 KB",
+    "map 25 KB"
+   ],
+   "compiling": [
+    "compute",
+    "map: bodies",
+    "map: the bodies' depth",
+    "map: stars",
+    "map: lines",
+    "map: planisphere",
+    "map: marks"
+   ],
+   "landed": []
+  },
+  {
+   "at": 44588,
+   "ms": 350,
+   "inLaunch": true,
+   "gpuMs": 350.9,
+   "scale": 1,
+   "image": "1920×1080",
+   "spp": [
+    0,
+    2
+   ],
+   "modules": [],
+   "compiling": [
+    "compute",
+    "map: bodies",
+    "map: the bodies' depth",
+    "map: stars",
+    "map: lines",
+    "map: planisphere",
+    "map: marks"
+   ],
+   "landed": []
+  },
+  {
+   "at": 45121,
+   "ms": 300,
+   "inLaunch": true,
+   "gpuMs": 516.5,
+   "scale": 1,
+   "image": "1920×1080",
+   "spp": [
+    0,
+    2
+   ],
+   "modules": [],
+   "compiling": [
+    "compute",
+    "map: bodies",
+    "map: planisphere"
+   ],
+   "landed": []
+  },
+  {
+   "at": 45455,
+   "ms": 266,
+   "inLaunch": true,
+   "gpuMs": 326.3,
+   "scale": 1,
+   "image": "1920×1080",
+   "spp": [
+    0,
+    2
+   ],
+   "modules": [],
+   "compiling": [
+    "compute"
+   ],
+   "landed": []
+  },
+  {
+   "at": 45755,
+   "ms": 267,
+   "inLaunch": true,
+   "gpuMs": 299.1,
+   "scale": 1,
+   "image": "1920×1080",
+   "spp": [
+    0,
+    2
+   ],
+   "modules": [],
+   "compiling": [
+    "compute"
+   ],
+   "landed": []
+  },
+  {
+   "at": 46055,
+   "ms": 267,
+   "inLaunch": true,
+   "gpuMs": 303.3,
+   "scale": 1,
+   "image": "1920×1080",
+   "spp": [
+    0,
+    2
+   ],
+   "modules": [],
+   "compiling": [
+    "compute"
+   ],
+   "landed": []
+  },
+  {
+   "at": 46355,
+   "ms": 267,
+   "inLaunch": true,
+   "gpuMs": 294.8,
+   "scale": 1,
+   "image": "1920×1080",
+   "spp": [
+    0,
+    2
+   ],
+   "modules": [],
+   "compiling": [
+    "compute"
+   ],
+   "landed": []
+  },
+  {
+   "at": 46655,
+   "ms": 283,
+   "inLaunch": true,
+   "gpuMs": 308.9,
+   "scale": 1,
+   "image": "1920×1080",
+   "spp": [
+    0,
+    2
+   ],
+   "modules": [],
+   "compiling": [
+    "compute"
+   ],
+   "landed": []
+  },
+  {
+   "at": 46988,
+   "ms": 267,
+   "inLaunch": true,
+   "gpuMs": 311.2,
+   "scale": 1,
+   "image": "1920×1080",
+   "spp": [
+    0,
+    2
+   ],
+   "modules": [],
+   "compiling": [
+    "compute"
+   ],
+   "landed": []
+  },
+  {
+   "at": 47271,
+   "ms": 283,
+   "inLaunch": true,
+   "gpuMs": 315.7,
+   "scale": 1,
+   "image": "1920×1080",
+   "spp": [
+    0,
+    2
+   ],
+   "modules": [],
+   "compiling": [
+    "compute"
+   ],
+   "landed": []
+  },
+  {
+   "at": 47605,
+   "ms": 267,
+   "inLaunch": true,
+   "gpuMs": 300.5,
+   "scale": 1,
+   "image": "1920×1080",
+   "spp": [
+    0,
+    2
+   ],
+   "modules": [],
+   "compiling": [
+    "compute"
+   ],
+   "landed": []
+  },
+  {
+   "at": 47888,
+   "ms": 300,
+   "inLaunch": true,
+   "gpuMs": 303.2,
+   "scale": 1,
+   "image": "1920×1080",
+   "spp": [
+    0,
+    2
+   ],
+   "modules": [],
+   "compiling": [
+    "compute"
+   ],
+   "landed": []
+  },
+  {
+   "at": 48488,
+   "ms": 316,
+   "inLaunch": true,
+   "gpuMs": 323.5,
+   "scale": 1,
+   "image": "1920×1080",
+   "spp": [
+    0,
+    2
+   ],
+   "modules": [],
+   "compiling": [
+    "compute"
+   ],
+   "landed": []
+  },
+  {
+   "at": 49121,
+   "ms": 299,
+   "inLaunch": true,
+   "gpuMs": 309.1,
+   "scale": 1,
+   "image": "1920×1080",
+   "spp": [
+    0,
+    2
+   ],
+   "modules": [],
+   "compiling": [
+    "compute"
+   ],
+   "landed": []
+  },
+  {
+   "at": 49488,
+   "ms": 250,
+   "inLaunch": true,
+   "gpuMs": 311.7,
+   "scale": 1,
+   "image": "1920×1080",
+   "spp": [
+    0,
+    2
+   ],
+   "modules": [],
+   "compiling": [
+    "compute"
+   ],
+   "landed": []
+  },
+  {
+   "at": 49755,
+   "ms": 283,
+   "inLaunch": true,
+   "gpuMs": 310.1,
+   "scale": 1,
+   "image": "1920×1080",
+   "spp": [
+    0,
+    2
+   ],
+   "modules": [],
+   "compiling": [
+    "compute"
+   ],
+   "landed": []
+  },
+  {
+   "at": 50088,
+   "ms": 266,
+   "inLaunch": true,
+   "gpuMs": 298.4,
+   "scale": 1,
+   "image": "1920×1080",
+   "spp": [
+    0,
+    2
+   ],
+   "modules": [],
+   "compiling": [
+    "compute"
+   ],
+   "landed": []
+  },
+  {
+   "at": 50371,
+   "ms": 284,
+   "inLaunch": true,
+   "gpuMs": 315.2,
+   "scale": 1,
+   "image": "1920×1080",
+   "spp": [
+    0,
+    2
+   ],
+   "modules": [],
+   "compiling": [
+    "compute"
+   ],
+   "landed": []
+  },
+  {
+   "at": 50705,
+   "ms": 267,
+   "inLaunch": true,
+   "gpuMs": 306.7,
+   "scale": 1,
+   "image": "1920×1080",
+   "spp": [
+    0,
+    2
+   ],
+   "modules": [],
+   "compiling": [
+    "compute"
+   ],
+   "landed": []
+  },
+  {
+   "at": 50988,
+   "ms": 283,
+   "inLaunch": true,
+   "gpuMs": 309.9,
+   "scale": 1,
+   "image": "1920×1080",
+   "spp": [
+    0,
+    2
+   ],
+   "modules": [],
+   "compiling": [
+    "compute"
+   ],
+   "landed": []
+  },
+  {
+   "at": 51320,
+   "ms": 268,
+   "inLaunch": true,
+   "gpuMs": 302.5,
+   "scale": 1,
+   "image": "1920×1080",
+   "spp": [
+    0,
+    2
+   ],
+   "modules": [],
+   "compiling": [
+    "compute"
+   ],
+   "landed": []
+  },
+  {
+   "at": 51605,
+   "ms": 282,
+   "inLaunch": true,
+   "gpuMs": 312.1,
+   "scale": 1,
+   "image": "1920×1080",
+   "spp": [
+    0,
+    2
+   ],
+   "modules": [],
+   "compiling": [
+    "compute"
+   ],
+   "landed": []
+  },
+  {
+   "at": 51938,
+   "ms": 266,
+   "inLaunch": true,
+   "gpuMs": 305.7,
+   "scale": 1,
+   "image": "1920×1080",
+   "spp": [
+    0,
+    2
+   ],
+   "modules": [],
+   "compiling": [
+    "compute"
+   ],
+   "landed": []
+  },
+  {
+   "at": 52220,
+   "ms": 283,
+   "inLaunch": true,
+   "gpuMs": 314.9,
+   "scale": 1,
+   "image": "1920×1080",
+   "spp": [
+    0,
+    2
+   ],
+   "modules": [],
+   "compiling": [
+    "compute"
+   ],
+   "landed": []
+  },
+  {
+   "at": 52554,
+   "ms": 267,
+   "inLaunch": true,
+   "gpuMs": 300.7,
+   "scale": 1,
+   "image": "1920×1080",
+   "spp": [
+    0,
+    2
+   ],
+   "modules": [],
+   "compiling": [
+    "compute"
+   ],
+   "landed": []
+  },
+  {
+   "at": 52838,
+   "ms": 283,
+   "inLaunch": true,
+   "gpuMs": 315.8,
+   "scale": 1,
+   "image": "1920×1080",
+   "spp": [
+    0,
+    2
+   ],
+   "modules": [],
+   "compiling": [
+    "compute"
+   ],
+   "landed": []
+  },
+  {
+   "at": 53171,
+   "ms": 267,
+   "inLaunch": true,
+   "gpuMs": 304,
+   "scale": 1,
+   "image": "1920×1080",
+   "spp": [
+    0,
+    2
+   ],
+   "modules": [],
+   "compiling": [
+    "compute"
+   ],
+   "landed": []
+  },
+  {
+   "at": 53454,
+   "ms": 284,
+   "inLaunch": true,
+   "gpuMs": 314.8,
+   "scale": 1,
+   "image": "1920×1080",
+   "spp": [
+    0,
+    2
+   ],
+   "modules": [],
+   "compiling": [
+    "compute"
+   ],
+   "landed": []
+  },
+  {
+   "at": 53788,
+   "ms": 267,
+   "inLaunch": true,
+   "gpuMs": 301.8,
+   "scale": 1,
+   "image": "1920×1080",
+   "spp": [
+    0,
+    2
+   ],
+   "modules": [],
+   "compiling": [
+    "compute"
+   ],
+   "landed": []
+  },
+  {
+   "at": 54071,
+   "ms": 283,
+   "inLaunch": true,
+   "gpuMs": 314.6,
+   "scale": 1,
+   "image": "1920×1080",
+   "spp": [
+    0,
+    2
+   ],
+   "modules": [],
+   "compiling": [
+    "compute"
+   ],
+   "landed": []
+  },
+  {
+   "at": 54404,
+   "ms": 268,
+   "inLaunch": true,
+   "gpuMs": 308.3,
+   "scale": 1,
+   "image": "1920×1080",
+   "spp": [
+    0,
+    2
+   ],
+   "modules": [],
+   "compiling": [
+    "compute"
+   ],
+   "landed": []
+  },
+  {
+   "at": 54704,
+   "ms": 268,
+   "inLaunch": true,
+   "gpuMs": 305.2,
+   "scale": 1,
+   "image": "1920×1080",
+   "spp": [
+    0,
+    2
+   ],
+   "modules": [],
+   "compiling": [
+    "compute"
+   ],
+   "landed": []
+  },
+  {
+   "at": 55005,
+   "ms": 283,
+   "inLaunch": true,
+   "gpuMs": 305,
+   "scale": 1,
+   "image": "1920×1080",
+   "spp": [
+    0,
+    2
+   ],
+   "modules": [],
+   "compiling": [
+    "compute"
+   ],
+   "landed": []
+  },
+  {
+   "at": 55320,
+   "ms": 284,
+   "inLaunch": true,
+   "gpuMs": 302.4,
+   "scale": 1,
+   "image": "1920×1080",
+   "spp": [
+    0,
+    2
+   ],
+   "modules": [],
+   "compiling": [
+    "compute"
+   ],
+   "landed": []
+  },
+  {
+   "at": 55638,
+   "ms": 266,
+   "inLaunch": true,
+   "gpuMs": 302.4,
+   "scale": 1,
+   "image": "1920×1080",
+   "spp": [
+    0,
+    2
+   ],
+   "modules": [],
+   "compiling": [
+    "compute"
+   ],
+   "landed": []
+  },
+  {
+   "at": 55921,
+   "ms": 300,
+   "inLaunch": true,
+   "gpuMs": 314.9,
+   "scale": 1,
+   "image": "1920×1080",
+   "spp": [
+    0,
+    2
+   ],
+   "modules": [],
+   "compiling": [
+    "compute"
+   ],
+   "landed": []
+  },
+  {
+   "at": 56270,
+   "ms": 268,
+   "inLaunch": true,
+   "gpuMs": 310.2,
+   "scale": 1,
+   "image": "1920×1080",
+   "spp": [
+    0,
+    2
+   ],
+   "modules": [],
+   "compiling": [
+    "compute"
+   ],
+   "landed": []
+  },
+  {
+   "at": 56555,
+   "ms": 282,
+   "inLaunch": true,
+   "gpuMs": 310.2,
+   "scale": 1,
+   "image": "1920×1080",
+   "spp": [
+    0,
+    2
+   ],
+   "modules": [],
+   "compiling": [
+    "compute"
+   ],
+   "landed": []
+  },
+  {
+   "at": 56871,
+   "ms": 266,
+   "inLaunch": true,
+   "gpuMs": 305.8,
+   "scale": 1,
+   "image": "1920×1080",
+   "spp": [
+    0,
+    2
+   ],
+   "modules": [
+    "trace aerial (specialised) 48 KB"
+   ],
+   "compiling": [],
+   "landed": []
+  },
+  {
+   "at": 57170,
+   "ms": 301,
+   "inLaunch": true,
+   "gpuMs": 313,
+   "scale": 1,
+   "image": "1920×1080",
+   "spp": [
+    0,
+    2
+   ],
+   "modules": [
+    "trace aerial (specialised) 48 KB"
+   ],
+   "compiling": [
+    "compute"
+   ],
+   "landed": []
+  },
+  {
+   "at": 57521,
+   "ms": 267,
+   "inLaunch": true,
+   "gpuMs": 313,
+   "scale": 1,
+   "image": "1920×1080",
+   "spp": [
+    0,
+    2
+   ],
+   "modules": [],
+   "compiling": [
+    "compute"
+   ],
+   "landed": []
+  },
+  {
+   "at": 57788,
+   "ms": 317,
+   "inLaunch": true,
+   "gpuMs": 328,
+   "scale": 1,
+   "image": "1920×1080",
+   "spp": [
+    0,
+    2
+   ],
+   "modules": [],
+   "compiling": [
+    "compute"
+   ],
+   "landed": [
+    "compute"
+   ]
+  }
+ ],
+ "pipeList": [
+  {
+   "kind": "compute-sync",
+   "label": "seafft rowsSpec",
+   "at": 1437,
+   "end": 1437
+  },
+  {
+   "kind": "compute-sync",
+   "label": "seafft colsAssemble",
+   "at": 1437,
+   "end": 1437
+  },
+  {
+   "kind": "compute-sync",
+   "label": "seafft mip",
+   "at": 1437,
+   "end": 1437
+  },
+  {
+   "kind": "compute-sync",
+   "label": "seafft foamWorld",
+   "at": 1437,
+   "end": 1437
+  },
+  {
+   "kind": "compute",
+   "label": "",
+   "at": 1441,
+   "end": 14252
+  },
+  {
+   "kind": "render",
+   "label": "",
+   "at": 1442,
+   "end": 14252
+  },
+  {
+   "kind": "compute",
+   "label": "",
+   "at": 1442,
+   "end": 14252
+  },
+  {
+   "kind": "compute",
+   "label": "",
+   "at": 1442,
+   "end": 14252
+  },
+  {
+   "kind": "compute",
+   "label": "",
+   "at": 1444,
+   "end": 14252
+  },
+  {
+   "kind": "compute",
+   "label": "",
+   "at": 1444,
+   "end": 14252
+  },
+  {
+   "kind": "compute",
+   "label": "stage 0",
+   "at": 1444,
+   "end": 14252
+  },
+  {
+   "kind": "render-sync",
+   "label": "",
+   "at": 1449,
+   "end": 1449
+  },
+  {
+   "kind": "render-sync",
+   "label": "",
+   "at": 1449,
+   "end": 1449
+  },
+  {
+   "kind": "render-sync",
+   "label": "",
+   "at": 1449,
+   "end": 1449
+  },
+  {
+   "kind": "render-sync",
+   "label": "",
+   "at": 1449,
+   "end": 1449
+  },
+  {
+   "kind": "render-sync",
+   "label": "",
+   "at": 1449,
+   "end": 1449
+  },
+  {
+   "kind": "render-sync",
+   "label": "",
+   "at": 1449,
+   "end": 1449
+  },
+  {
+   "kind": "render-sync",
+   "label": "",
+   "at": 1449,
+   "end": 1449
+  },
+  {
+   "kind": "render-sync",
+   "label": "",
+   "at": 1449,
+   "end": 1449
+  },
+  {
+   "kind": "render-sync",
+   "label": "",
+   "at": 1449,
+   "end": 1449
+  },
+  {
+   "kind": "compute-sync",
+   "label": "",
+   "at": 1449,
+   "end": 1449
+  },
+  {
+   "kind": "compute-sync",
+   "label": "",
+   "at": 1449,
+   "end": 1449
+  },
+  {
+   "kind": "compute-sync",
+   "label": "",
+   "at": 1449,
+   "end": 1449
+  },
+  {
+   "kind": "compute-sync",
+   "label": "",
+   "at": 1449,
+   "end": 1449
+  },
+  {
+   "kind": "compute-sync",
+   "label": "",
+   "at": 1449,
+   "end": 1449
+  },
+  {
+   "kind": "compute-sync",
+   "label": "",
+   "at": 1449,
+   "end": 1449
+  },
+  {
+   "kind": "compute-sync",
+   "label": "",
+   "at": 1449,
+   "end": 1449
+  },
+  {
+   "kind": "compute-sync",
+   "label": "",
+   "at": 1449,
+   "end": 1450
+  },
+  {
+   "kind": "compute-sync",
+   "label": "",
+   "at": 1450,
+   "end": 1450
+  },
+  {
+   "kind": "compute-sync",
+   "label": "",
+   "at": 1450,
+   "end": 1450
+  },
+  {
+   "kind": "compute-sync",
+   "label": "",
+   "at": 1450,
+   "end": 1450
+  },
+  {
+   "kind": "compute-sync",
+   "label": "",
+   "at": 1450,
+   "end": 1450
+  },
+  {
+   "kind": "render-sync",
+   "label": "",
+   "at": 1450,
+   "end": 1450
+  },
+  {
+   "kind": "render-sync",
+   "label": "",
+   "at": 1450,
+   "end": 1450
+  },
+  {
+   "kind": "render-sync",
+   "label": "",
+   "at": 1450,
+   "end": 1450
+  },
+  {
+   "kind": "render-sync",
+   "label": "",
+   "at": 1450,
+   "end": 1450
+  },
+  {
+   "kind": "render-sync",
+   "label": "",
+   "at": 1450,
+   "end": 1450
+  },
+  {
+   "kind": "render-sync",
+   "label": "",
+   "at": 1450,
+   "end": 1450
+  },
+  {
+   "kind": "render-sync",
+   "label": "",
+   "at": 1451,
+   "end": 1451
+  },
+  {
+   "kind": "render-sync",
+   "label": "",
+   "at": 1451,
+   "end": 1451
+  },
+  {
+   "kind": "render-sync",
+   "label": "",
+   "at": 1451,
+   "end": 1451
+  },
+  {
+   "kind": "render-sync",
+   "label": "",
+   "at": 1451,
+   "end": 1451
+  },
+  {
+   "kind": "render-sync",
+   "label": "",
+   "at": 1451,
+   "end": 1451
+  },
+  {
+   "kind": "render-sync",
+   "label": "",
+   "at": 1451,
+   "end": 1451
+  },
+  {
+   "kind": "render-sync",
+   "label": "",
+   "at": 1451,
+   "end": 1451
+  },
+  {
+   "kind": "render-sync",
+   "label": "",
+   "at": 1451,
+   "end": 1451
+  },
+  {
+   "kind": "render-sync",
+   "label": "",
+   "at": 1451,
+   "end": 1451
+  },
+  {
+   "kind": "render-sync",
+   "label": "",
+   "at": 1451,
+   "end": 1451
+  },
+  {
+   "kind": "render-sync",
+   "label": "",
+   "at": 1451,
+   "end": 1451
+  },
+  {
+   "kind": "render-sync",
+   "label": "",
+   "at": 1451,
+   "end": 1451
+  },
+  {
+   "kind": "render-sync",
+   "label": "",
+   "at": 1451,
+   "end": 1451
+  },
+  {
+   "kind": "render",
+   "label": "",
+   "at": 1451,
+   "end": 14252
+  },
+  {
+   "kind": "compute",
+   "label": "",
+   "at": 1451,
+   "end": 14252
+  },
+  {
+   "kind": "compute",
+   "label": "",
+   "at": 1451,
+   "end": 14252
+  },
+  {
+   "kind": "render-sync",
+   "label": "",
+   "at": 1451,
+   "end": 1451
+  },
+  {
+   "kind": "render-sync",
+   "label": "",
+   "at": 1451,
+   "end": 1451
+  },
+  {
+   "kind": "render-sync",
+   "label": "station",
+   "at": 1451,
+   "end": 1451
+  },
+  {
+   "kind": "render-sync",
+   "label": "station: shadow map",
+   "at": 1451,
+   "end": 1451
+  },
+  {
+   "kind": "render-sync",
+   "label": "station composite",
+   "at": 1451,
+   "end": 1451
+  },
+  {
+   "kind": "render",
+   "label": "SDR canvas",
+   "at": 1452,
+   "end": 14252
+  },
+  {
+   "kind": "render",
+   "label": "HDR canvas and 16-bit export",
+   "at": 1452,
+   "end": 14252
+  },
+  {
+   "kind": "compute",
+   "label": "",
+   "at": 1452,
+   "end": 14252
+  },
+  {
+   "kind": "compute",
+   "label": "",
+   "at": 1452,
+   "end": 14252
+  },
+  {
+   "kind": "compute",
+   "label": "",
+   "at": 1452,
+   "end": 14252
+  },
+  {
+   "kind": "compute",
+   "label": "",
+   "at": 1452,
+   "end": 14252
+  },
+  {
+   "kind": "compute",
+   "label": "",
+   "at": 1452,
+   "end": 14252
+  },
+  {
+   "kind": "compute",
+   "label": "",
+   "at": 1452,
+   "end": 14252
+  },
+  {
+   "kind": "compute",
+   "label": "",
+   "at": 1452,
+   "end": 14252
+  },
+  {
+   "kind": "compute",
+   "label": "",
+   "at": 1452,
+   "end": 14252
+  },
+  {
+   "kind": "compute",
+   "label": "",
+   "at": 1452,
+   "end": 14252
+  },
+  {
+   "kind": "compute",
+   "label": "",
+   "at": 1452,
+   "end": 14252
+  },
+  {
+   "kind": "compute",
+   "label": "",
+   "at": 1452,
+   "end": 14659
+  },
+  {
+   "kind": "compute",
+   "label": "",
+   "at": 1452,
+   "end": 14659
+  },
+  {
+   "kind": "compute",
+   "label": "",
+   "at": 1452,
+   "end": 14659
+  },
+  {
+   "kind": "compute",
+   "label": "",
+   "at": 1452,
+   "end": 14659
+  },
+  {
+   "kind": "compute",
+   "label": "",
+   "at": 1452,
+   "end": 14252
+  },
+  {
+   "kind": "compute",
+   "label": "",
+   "at": 1452,
+   "end": 14659
+  },
+  {
+   "kind": "compute",
+   "label": "",
+   "at": 1452,
+   "end": 14659
+  },
+  {
+   "kind": "compute",
+   "label": "",
+   "at": 1452,
+   "end": 14659
+  },
+  {
+   "kind": "compute",
+   "label": "",
+   "at": 1452,
+   "end": 14659
+  },
+  {
+   "kind": "compute",
+   "label": "",
+   "at": 1452,
+   "end": 14659
+  },
+  {
+   "kind": "compute",
+   "label": "",
+   "at": 1453,
+   "end": 14659
+  },
+  {
+   "kind": "render-sync",
+   "label": "",
+   "at": 1453,
+   "end": 1453
+  },
+  {
+   "kind": "render-sync",
+   "label": "",
+   "at": 1453,
+   "end": 1453
+  },
+  {
+   "kind": "compute-sync",
+   "label": "",
+   "at": 1516,
+   "end": 1516
+  },
+  {
+   "kind": "compute-sync",
+   "label": "",
+   "at": 1516,
+   "end": 1516
+  },
+  {
+   "kind": "compute",
+   "label": "",
+   "at": 15798,
+   "end": 19567
+  },
+  {
+   "kind": "compute",
+   "label": "",
+   "at": 19654,
+   "end": 22693
+  },
+  {
+   "kind": "compute",
+   "label": "",
+   "at": 22775,
+   "end": 26360
+  },
+  {
+   "kind": "compute",
+   "label": "",
+   "at": 31166,
+   "end": 43664
+  },
+  {
+   "kind": "render",
+   "label": "mips rgba8unorm-srgb",
+   "at": 33444,
+   "end": 33880
+  },
+  {
+   "kind": "compute",
+   "label": "",
+   "at": 44148,
+   "end": 56843
+  },
+  {
+   "kind": "render",
+   "label": "map: bodies",
+   "at": 44260,
+   "end": 45435
+  },
+  {
+   "kind": "render",
+   "label": "map: the bodies' depth",
+   "at": 44260,
+   "end": 44943
+  },
+  {
+   "kind": "render",
+   "label": "map: stars",
+   "at": 44260,
+   "end": 44943
+  },
+  {
+   "kind": "render",
+   "label": "map: lines",
+   "at": 44260,
+   "end": 44943
+  },
+  {
+   "kind": "render",
+   "label": "map: planisphere",
+   "at": 44260,
+   "end": 45435
+  },
+  {
+   "kind": "render",
+   "label": "map: marks",
+   "at": 44260,
+   "end": 44943
+  },
+  {
+   "kind": "compute",
+   "label": "",
+   "at": 56970,
+   "end": 57799
+  }
+ ],
+ "moduleList": [
+  {
+   "at": 1437,
+   "ms": 0.1,
+   "kb": 12,
+   "label": "seafft"
+  },
+  {
+   "at": 1437,
+   "ms": 2.3,
+   "kb": 1142,
+   "label": "trace"
+  },
+  {
+   "at": 1439,
+   "ms": 0.2,
+   "kb": 52,
+   "label": "display"
+  },
+  {
+   "at": 1439,
+   "ms": 0.1,
+   "kb": 74,
+   "label": "post"
+  },
+  {
+   "at": 1441,
+   "ms": 0.1,
+   "kb": 3,
+   "label": "gtao"
+  },
+  {
+   "at": 1442,
+   "ms": 0,
+   "kb": 3,
+   "label": "noise bake"
+  },
+  {
+   "at": 1442,
+   "ms": 0,
+   "kb": 3,
+   "label": "weather formations"
+  },
+  {
+   "at": 1442,
+   "ms": 0.2,
+   "kb": 7,
+   "label": "giant cloud formations"
+  },
+  {
+   "at": 1444,
+   "ms": 0,
+   "kb": 1,
+   "label": "earth water: tiles"
+  },
+  {
+   "at": 1444,
+   "ms": 0,
+   "kb": 0,
+   "label": ""
+  },
+  {
+   "at": 1444,
+   "ms": 0,
+   "kb": 16,
+   "label": "stage 0"
+  },
+  {
+   "at": 1445,
+   "ms": 0.1,
+   "kb": 70,
+   "label": "character and grass"
+  },
+  {
+   "at": 1450,
+   "ms": 0.2,
+   "kb": 159,
+   "label": "ship"
+  },
+  {
+   "at": 1451,
+   "ms": 0,
+   "kb": 6,
+   "label": "endurance"
+  },
+  {
+   "at": 1451,
+   "ms": 0,
+   "kb": 9,
+   "label": "station"
+  },
+  {
+   "at": 1452,
+   "ms": 0,
+   "kb": 4,
+   "label": "mask"
+  },
+  {
+   "at": 1453,
+   "ms": 0,
+   "kb": 3,
+   "label": "warp grid"
+  },
+  {
+   "at": 1453,
+   "ms": 0.1,
+   "kb": 12,
+   "label": "sky chart"
+  },
+  {
+   "at": 1453,
+   "ms": 0,
+   "kb": 12,
+   "label": "lines in space"
+  },
+  {
+   "at": 1516,
+   "ms": 0,
+   "kb": 1,
+   "label": "sky"
+  },
+  {
+   "at": 15797,
+   "ms": 0.6,
+   "kb": 300,
+   "label": "trace main (specialised)"
+  },
+  {
+   "at": 19653,
+   "ms": 0.5,
+   "kb": 279,
+   "label": "trace env (specialised)"
+  },
+  {
+   "at": 22775,
+   "ms": 0.5,
+   "kb": 306,
+   "label": "trace main (specialised)"
+  },
+  {
+   "at": 31166,
+   "ms": 0.5,
+   "kb": 319,
+   "label": "trace main (specialised)"
+  },
+  {
+   "at": 33444,
+   "ms": 0,
+   "kb": 1,
+   "label": "mips"
+  },
+  {
+   "at": 44147,
+   "ms": 0.9,
+   "kb": 299,
+   "label": "trace env (specialised)"
+  },
+  {
+   "at": 44260,
+   "ms": 0,
+   "kb": 25,
+   "label": "map"
+  },
+  {
+   "at": 56970,
+   "ms": 0.1,
+   "kb": 48,
+   "label": "trace aerial (specialised)"
+  }
+ ]
+}

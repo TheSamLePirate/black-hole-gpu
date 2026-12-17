@@ -1,0 +1,1670 @@
+{
+ "machine": "m1max",
+ "commit": "32a1516d7",
+ "at": "2026-12-16T23:59:17.275Z",
+ "passes": [
+  {
+   "pass": "cold",
+   "steps": [
+    {
+     "id": "open",
+     "transitions": [
+      "T1",
+      "T2"
+     ],
+     "label": "the page opened → the title usable, its first image",
+     "declared": "B",
+     "observed": "V",
+     "verdict": "better than declared",
+     "seconds": 28.6,
+     "ended": true,
+     "keys": [
+      134218244,
+      134218244
+     ],
+     "missing": "",
+     "ms": {
+      "I": 0,
+      "V": 12111,
+      "A": 0,
+      "B": 0
+     },
+     "episodes": [
+      {
+       "cls": "V",
+       "ms": 1025,
+       "why": "hitch",
+       "works": [
+        "the tracer",
+        "sky",
+        "pipelines"
+       ]
+      },
+      {
+       "cls": "V",
+       "ms": 1792,
+       "why": "hitch",
+       "works": [
+        "the tracer",
+        "compute pipeline"
+       ]
+      },
+      {
+       "cls": "V",
+       "ms": 525,
+       "why": "stage-0",
+       "works": [
+        "the tracer",
+        "compute pipeline"
+       ]
+      },
+      {
+       "cls": "V",
+       "ms": 1783,
+       "why": "stage-0",
+       "works": [
+        "the tracer",
+        "compute pipeline"
+       ]
+      },
+      {
+       "cls": "V",
+       "ms": 2400,
+       "why": "stand-in",
+       "works": [
+        "the light probe",
+        "compute pipeline",
+        "the refining tracer"
+       ]
+      },
+      {
+       "cls": "V",
+       "ms": 3451,
+       "why": "stand-in",
+       "works": [
+        "the refining tracer",
+        "compute pipeline"
+       ]
+      }
+     ],
+     "frames": [
+      "remote-results/load-walk-m1max/cold/open-000.jpg"
+     ],
+     "wait": {
+      "seconds": 1,
+      "stage0": 0,
+      "held": 0,
+      "blind": 0,
+      "forced": 0
+     },
+     "pace": {
+      "frames": 9,
+      "medianMs": 16.7,
+      "p95Ms": 374.8,
+      "maxMs": 374.8,
+      "over250": 1
+     }
+    },
+    {
+     "id": "launch",
+     "transitions": [
+      "T4"
+     ],
+     "label": "the title → by ship, the Ranger, Gargantua's side (the entry's veil)",
+     "declared": "B",
+     "observed": "B",
+     "verdict": "as declared",
+     "seconds": 27.2,
+     "ended": true,
+     "keys": [
+      134218244,
+      134218464
+     ],
+     "missing": "",
+     "ms": {
+      "I": 0,
+      "V": 24131,
+      "A": 0,
+      "B": 3142
+     },
+     "episodes": [
+      {
+       "cls": "V",
+       "ms": 524,
+       "why": "hitch",
+       "works": []
+      },
+      {
+       "cls": "B",
+       "ms": 3142,
+       "why": "veil/gpu",
+       "works": [
+        "maps",
+        "ranger",
+        "the tracer",
+        "compute pipeline",
+        "mips rgba8unorm-srgb"
+       ]
+      },
+      {
+       "cls": "V",
+       "ms": 10042,
+       "why": "stage-0",
+       "works": [
+        "the tracer",
+        "compute pipeline"
+       ]
+      },
+      {
+       "cls": "V",
+       "ms": 542,
+       "why": "hitch",
+       "works": [
+        "the light probe",
+        "compute pipeline"
+       ]
+      },
+      {
+       "cls": "V",
+       "ms": 675,
+       "why": "hitch",
+       "works": [
+        "the light probe",
+        "compute pipeline"
+       ]
+      }
+     ],
+     "frames": [
+      "remote-results/load-walk-m1max/cold/launch-000.jpg",
+      "remote-results/load-walk-m1max/cold/launch-001.jpg",
+      "remote-results/load-walk-m1max/cold/launch-002.jpg",
+      "remote-results/load-walk-m1max/cold/launch-003.jpg",
+      "remote-results/load-walk-m1max/cold/launch-004.jpg",
+      "remote-results/load-walk-m1max/cold/launch-005.jpg",
+      "remote-results/load-walk-m1max/cold/launch-006.jpg",
+      "remote-results/load-walk-m1max/cold/launch-007.jpg",
+      "remote-results/load-walk-m1max/cold/launch-008.jpg",
+      "remote-results/load-walk-m1max/cold/launch-009.jpg",
+      "remote-results/load-walk-m1max/cold/launch-010.jpg",
+      "remote-results/load-walk-m1max/cold/launch-011.jpg",
+      "remote-results/load-walk-m1max/cold/launch-012.jpg",
+      "remote-results/load-walk-m1max/cold/launch-013.jpg",
+      "remote-results/load-walk-m1max/cold/launch-014.jpg",
+      "remote-results/load-walk-m1max/cold/launch-015.jpg",
+      "remote-results/load-walk-m1max/cold/launch-016.jpg",
+      "remote-results/load-walk-m1max/cold/launch-017.jpg",
+      "remote-results/load-walk-m1max/cold/launch-018.jpg",
+      "remote-results/load-walk-m1max/cold/launch-019.jpg",
+      "remote-results/load-walk-m1max/cold/launch-020.jpg",
+      "remote-results/load-walk-m1max/cold/launch-021.jpg",
+      "remote-results/load-walk-m1max/cold/launch-022.jpg",
+      "remote-results/load-walk-m1max/cold/launch-023.jpg",
+      "remote-results/load-walk-m1max/cold/launch-024.jpg",
+      "remote-results/load-walk-m1max/cold/launch-025.jpg",
+      "remote-results/load-walk-m1max/cold/launch-026.jpg"
+     ],
+     "wait": {
+      "seconds": 27,
+      "stage0": 12,
+      "held": 12,
+      "blind": 0,
+      "forced": 12
+     },
+     "pace": {
+      "frames": 1523,
+      "medianMs": 8.4,
+      "p95Ms": 107.1,
+      "maxMs": 1075.4,
+      "over250": 10
+     }
+    },
+    {
+     "id": "earth",
+     "transitions": [
+      "T5"
+     ],
+     "label": "a scene chosen in game: the Earth, the Himalaya from orbit",
+     "declared": "V",
+     "observed": "V",
+     "verdict": "as declared",
+     "seconds": 24.1,
+     "ended": true,
+     "keys": [
+      134218464,
+      33555168
+     ],
+     "missing": "",
+     "ms": {
+      "I": 0,
+      "V": 13784,
+      "A": 0,
+      "B": 0
+     },
+     "episodes": [
+      {
+       "cls": "V",
+       "ms": 13042,
+       "why": "stage-0",
+       "works": [
+        "the tracer",
+        "compute pipeline",
+        "earth",
+        "render pipeline",
+        "tiles"
+       ]
+      }
+     ],
+     "frames": [
+      "remote-results/load-walk-m1max/cold/earth-000.jpg",
+      "remote-results/load-walk-m1max/cold/earth-001.jpg",
+      "remote-results/load-walk-m1max/cold/earth-002.jpg",
+      "remote-results/load-walk-m1max/cold/earth-003.jpg",
+      "remote-results/load-walk-m1max/cold/earth-004.jpg",
+      "remote-results/load-walk-m1max/cold/earth-005.jpg",
+      "remote-results/load-walk-m1max/cold/earth-006.jpg",
+      "remote-results/load-walk-m1max/cold/earth-007.jpg",
+      "remote-results/load-walk-m1max/cold/earth-008.jpg",
+      "remote-results/load-walk-m1max/cold/earth-009.jpg",
+      "remote-results/load-walk-m1max/cold/earth-010.jpg",
+      "remote-results/load-walk-m1max/cold/earth-011.jpg",
+      "remote-results/load-walk-m1max/cold/earth-012.jpg",
+      "remote-results/load-walk-m1max/cold/earth-013.jpg",
+      "remote-results/load-walk-m1max/cold/earth-014.jpg",
+      "remote-results/load-walk-m1max/cold/earth-015.jpg",
+      "remote-results/load-walk-m1max/cold/earth-016.jpg",
+      "remote-results/load-walk-m1max/cold/earth-017.jpg",
+      "remote-results/load-walk-m1max/cold/earth-018.jpg",
+      "remote-results/load-walk-m1max/cold/earth-019.jpg",
+      "remote-results/load-walk-m1max/cold/earth-020.jpg",
+      "remote-results/load-walk-m1max/cold/earth-021.jpg",
+      "remote-results/load-walk-m1max/cold/earth-022.jpg",
+      "remote-results/load-walk-m1max/cold/earth-023.jpg",
+      "remote-results/load-walk-m1max/cold/earth-024.jpg"
+     ],
+     "wait": {
+      "seconds": 25,
+      "stage0": 13,
+      "held": 13,
+      "blind": 0,
+      "forced": 14
+     },
+     "pace": {
+      "frames": 2589,
+      "medianMs": 8.3,
+      "p95Ms": 16.5,
+      "maxMs": 341.8,
+      "over250": 1
+     }
+    },
+    {
+     "id": "voyage",
+     "transitions": [
+      "T11"
+     ],
+     "label": "the Ranger's own voyage, from the Earth's orbit to the Moon",
+     "declared": "V",
+     "observed": "V",
+     "verdict": "as declared",
+     "seconds": 35.1,
+     "ended": true,
+     "keys": [
+      33555168,
+      268436192
+     ],
+     "missing": "",
+     "ms": {
+      "I": 0,
+      "V": 16209,
+      "A": 0,
+      "B": 0
+     },
+     "episodes": [
+      {
+       "cls": "V",
+       "ms": 15492,
+       "why": "stage-0",
+       "works": [
+        "the tracer",
+        "compute pipeline"
+       ]
+      }
+     ],
+     "frames": [
+      "remote-results/load-walk-m1max/cold/voyage-000.jpg",
+      "remote-results/load-walk-m1max/cold/voyage-001.jpg",
+      "remote-results/load-walk-m1max/cold/voyage-002.jpg",
+      "remote-results/load-walk-m1max/cold/voyage-003.jpg",
+      "remote-results/load-walk-m1max/cold/voyage-004.jpg",
+      "remote-results/load-walk-m1max/cold/voyage-005.jpg",
+      "remote-results/load-walk-m1max/cold/voyage-006.jpg",
+      "remote-results/load-walk-m1max/cold/voyage-007.jpg",
+      "remote-results/load-walk-m1max/cold/voyage-008.jpg",
+      "remote-results/load-walk-m1max/cold/voyage-009.jpg",
+      "remote-results/load-walk-m1max/cold/voyage-010.jpg",
+      "remote-results/load-walk-m1max/cold/voyage-011.jpg",
+      "remote-results/load-walk-m1max/cold/voyage-012.jpg",
+      "remote-results/load-walk-m1max/cold/voyage-013.jpg",
+      "remote-results/load-walk-m1max/cold/voyage-014.jpg",
+      "remote-results/load-walk-m1max/cold/voyage-015.jpg",
+      "remote-results/load-walk-m1max/cold/voyage-016.jpg",
+      "remote-results/load-walk-m1max/cold/voyage-017.jpg",
+      "remote-results/load-walk-m1max/cold/voyage-018.jpg",
+      "remote-results/load-walk-m1max/cold/voyage-019.jpg",
+      "remote-results/load-walk-m1max/cold/voyage-020.jpg",
+      "remote-results/load-walk-m1max/cold/voyage-021.jpg",
+      "remote-results/load-walk-m1max/cold/voyage-022.jpg",
+      "remote-results/load-walk-m1max/cold/voyage-023.jpg",
+      "remote-results/load-walk-m1max/cold/voyage-024.jpg",
+      "remote-results/load-walk-m1max/cold/voyage-025.jpg",
+      "remote-results/load-walk-m1max/cold/voyage-026.jpg",
+      "remote-results/load-walk-m1max/cold/voyage-027.jpg",
+      "remote-results/load-walk-m1max/cold/voyage-028.jpg",
+      "remote-results/load-walk-m1max/cold/voyage-029.jpg",
+      "remote-results/load-walk-m1max/cold/voyage-030.jpg",
+      "remote-results/load-walk-m1max/cold/voyage-031.jpg",
+      "remote-results/load-walk-m1max/cold/voyage-032.jpg",
+      "remote-results/load-walk-m1max/cold/voyage-033.jpg",
+      "remote-results/load-walk-m1max/cold/voyage-034.jpg",
+      "remote-results/load-walk-m1max/cold/voyage-035.jpg"
+     ],
+     "wait": {
+      "seconds": 36,
+      "stage0": 15,
+      "held": 15,
+      "blind": 0,
+      "forced": 16
+     },
+     "pace": {
+      "frames": 3700,
+      "medianMs": 8.3,
+      "p95Ms": 16.7,
+      "maxMs": 367,
+      "over250": 1
+     }
+    },
+    {
+     "id": "hover",
+     "transitions": [
+      "T6"
+     ],
+     "label": "a placement by the tools: the Ranger hovering 1.5 km over Edwards (the game by the Moon saved first)",
+     "declared": "V",
+     "observed": "V",
+     "verdict": "as declared",
+     "seconds": 71.1,
+     "ended": true,
+     "keys": [
+      268436192,
+      1644176096
+     ],
+     "missing": "",
+     "ms": {
+      "I": 0,
+      "V": 62191,
+      "A": 0,
+      "B": 0
+     },
+     "episodes": [
+      {
+       "cls": "V",
+       "ms": 7942,
+       "why": "stage-0",
+       "works": [
+        "the ground's material",
+        "render pipeline",
+        "stage 0 wire prep",
+        "compute pipeline",
+        "tiles",
+        "imagery mips",
+        "skyFill",
+        "the clouds"
+       ]
+      },
+      {
+       "cls": "V",
+       "ms": 3351,
+       "why": "waiting-sky",
+       "works": [
+        "the clouds",
+        "compute pipeline",
+        "near tree geometry",
+        "near tree shadow",
+        "near tree cut proxy",
+        "render pipeline",
+        "tree impostor bake",
+        "tiles",
+        "tree impostor down",
+        "tree canopy bake",
+        "the tracer"
+       ]
+      },
+      {
+       "cls": "V",
+       "ms": 16459,
+       "why": "waiting-sky",
+       "works": [
+        "the tracer",
+        "compute pipeline",
+        "tiles"
+       ]
+      },
+      {
+       "cls": "V",
+       "ms": 33549,
+       "why": "stand-in",
+       "works": [
+        "shadeWaterFinish",
+        "compute pipeline",
+        "the water",
+        "the ground's rays",
+        "sea surface",
+        "sea surface resolve",
+        "the stars",
+        "the light probe"
+       ]
+      }
+     ],
+     "frames": [
+      "remote-results/load-walk-m1max/cold/hover-000.jpg",
+      "remote-results/load-walk-m1max/cold/hover-001.jpg",
+      "remote-results/load-walk-m1max/cold/hover-002.jpg",
+      "remote-results/load-walk-m1max/cold/hover-003.jpg",
+      "remote-results/load-walk-m1max/cold/hover-004.jpg",
+      "remote-results/load-walk-m1max/cold/hover-005.jpg",
+      "remote-results/load-walk-m1max/cold/hover-006.jpg",
+      "remote-results/load-walk-m1max/cold/hover-007.jpg",
+      "remote-results/load-walk-m1max/cold/hover-008.jpg",
+      "remote-results/load-walk-m1max/cold/hover-009.jpg",
+      "remote-results/load-walk-m1max/cold/hover-010.jpg",
+      "remote-results/load-walk-m1max/cold/hover-011.jpg",
+      "remote-results/load-walk-m1max/cold/hover-012.jpg",
+      "remote-results/load-walk-m1max/cold/hover-013.jpg",
+      "remote-results/load-walk-m1max/cold/hover-014.jpg",
+      "remote-results/load-walk-m1max/cold/hover-015.jpg",
+      "remote-results/load-walk-m1max/cold/hover-016.jpg",
+      "remote-results/load-walk-m1max/cold/hover-017.jpg",
+      "remote-results/load-walk-m1max/cold/hover-018.jpg",
+      "remote-results/load-walk-m1max/cold/hover-019.jpg",
+      "remote-results/load-walk-m1max/cold/hover-020.jpg",
+      "remote-results/load-walk-m1max/cold/hover-021.jpg",
+      "remote-results/load-walk-m1max/cold/hover-022.jpg",
+      "remote-results/load-walk-m1max/cold/hover-023.jpg",
+      "remote-results/load-walk-m1max/cold/hover-024.jpg",
+      "remote-results/load-walk-m1max/cold/hover-025.jpg",
+      "remote-results/load-walk-m1max/cold/hover-026.jpg",
+      "remote-results/load-walk-m1max/cold/hover-027.jpg",
+      "remote-results/load-walk-m1max/cold/hover-028.jpg",
+      "remote-results/load-walk-m1max/cold/hover-029.jpg",
+      "remote-results/load-walk-m1max/cold/hover-030.jpg",
+      "remote-results/load-walk-m1max/cold/hover-031.jpg",
+      "remote-results/load-walk-m1max/cold/hover-032.jpg",
+      "remote-results/load-walk-m1max/cold/hover-033.jpg",
+      "remote-results/load-walk-m1max/cold/hover-034.jpg",
+      "remote-results/load-walk-m1max/cold/hover-035.jpg",
+      "remote-results/load-walk-m1max/cold/hover-036.jpg",
+      "remote-results/load-walk-m1max/cold/hover-037.jpg",
+      "remote-results/load-walk-m1max/cold/hover-038.jpg",
+      "remote-results/load-walk-m1max/cold/hover-039.jpg",
+      "remote-results/load-walk-m1max/cold/hover-040.jpg",
+      "remote-results/load-walk-m1max/cold/hover-041.jpg",
+      "remote-results/load-walk-m1max/cold/hover-042.jpg",
+      "remote-results/load-walk-m1max/cold/hover-043.jpg",
+      "remote-results/load-walk-m1max/cold/hover-044.jpg",
+      "remote-results/load-walk-m1max/cold/hover-045.jpg",
+      "remote-results/load-walk-m1max/cold/hover-046.jpg",
+      "remote-results/load-walk-m1max/cold/hover-047.jpg",
+      "remote-results/load-walk-m1max/cold/hover-048.jpg",
+      "remote-results/load-walk-m1max/cold/hover-049.jpg",
+      "remote-results/load-walk-m1max/cold/hover-050.jpg",
+      "remote-results/load-walk-m1max/cold/hover-051.jpg",
+      "remote-results/load-walk-m1max/cold/hover-052.jpg",
+      "remote-results/load-walk-m1max/cold/hover-053.jpg",
+      "remote-results/load-walk-m1max/cold/hover-054.jpg",
+      "remote-results/load-walk-m1max/cold/hover-055.jpg",
+      "remote-results/load-walk-m1max/cold/hover-056.jpg",
+      "remote-results/load-walk-m1max/cold/hover-057.jpg",
+      "remote-results/load-walk-m1max/cold/hover-058.jpg",
+      "remote-results/load-walk-m1max/cold/hover-059.jpg"
+     ],
+     "wait": {
+      "seconds": 72,
+      "stage0": 8,
+      "held": 8,
+      "blind": 0,
+      "forced": 8
+     },
+     "pace": {
+      "frames": 5461,
+      "medianMs": 8.4,
+      "p95Ms": 33.2,
+      "maxMs": 383.1,
+      "over250": 2
+     }
+    },
+    {
+     "id": "save",
+     "transitions": [
+      "T9"
+     ],
+     "label": "a save loaded: back by the Moon",
+     "declared": "V",
+     "observed": "V",
+     "verdict": "as declared",
+     "seconds": 2.1,
+     "ended": true,
+     "keys": [
+      1644176096,
+      268436192
+     ],
+     "missing": "",
+     "ms": {
+      "I": 0,
+      "V": 550,
+      "A": 0,
+      "B": 0
+     },
+     "episodes": [
+      {
+       "cls": "V",
+       "ms": 550,
+       "why": "hitch",
+       "works": []
+      }
+     ],
+     "frames": [
+      "remote-results/load-walk-m1max/cold/save-000.jpg",
+      "remote-results/load-walk-m1max/cold/save-001.jpg",
+      "remote-results/load-walk-m1max/cold/save-002.jpg"
+     ],
+     "wait": {
+      "seconds": 3,
+      "stage0": 0,
+      "held": 0,
+      "blind": 0,
+      "forced": 0
+     },
+     "pace": {
+      "frames": 167,
+      "medianMs": 8.3,
+      "p95Ms": 17.8,
+      "maxMs": 208.4,
+      "over250": 0
+     }
+    },
+    {
+     "id": "f35",
+     "transitions": [
+      "T17",
+      "T6"
+     ],
+     "label": "the F-35 taken, then placed cruising 3 000 m over Edwards, held",
+     "declared": "V",
+     "observed": "V",
+     "verdict": "as declared",
+     "seconds": 2.1,
+     "ended": true,
+     "keys": [
+      268436192,
+      1644176096
+     ],
+     "missing": "",
+     "ms": {
+      "I": 0,
+      "V": 574,
+      "A": 0,
+      "B": 0
+     },
+     "episodes": [
+      {
+       "cls": "V",
+       "ms": 574,
+       "why": "hitch",
+       "works": [
+        "tiles"
+       ]
+      }
+     ],
+     "frames": [
+      "remote-results/load-walk-m1max/cold/f35-000.jpg",
+      "remote-results/load-walk-m1max/cold/f35-001.jpg",
+      "remote-results/load-walk-m1max/cold/f35-002.jpg"
+     ],
+     "wait": {
+      "seconds": 3,
+      "stage0": 0,
+      "held": 0,
+      "blind": 0,
+      "forced": 0
+     },
+     "pace": {
+      "frames": 179,
+      "medianMs": 8.4,
+      "p95Ms": 24.6,
+      "maxMs": 376.1,
+      "over250": 1
+     }
+    },
+    {
+     "id": "a320",
+     "transitions": [
+      "T17",
+      "T6"
+     ],
+     "label": "the A320 taken, then placed cruising 3 000 m north-east of Paris-Le Bourget, held",
+     "declared": "V",
+     "observed": "V",
+     "verdict": "as declared",
+     "seconds": 4.8,
+     "ended": true,
+     "keys": [
+      1644176096,
+      1644180192
+     ],
+     "missing": "",
+     "ms": {
+      "I": 0,
+      "V": 3526,
+      "A": 0,
+      "B": 0
+     },
+     "episodes": [
+      {
+       "cls": "V",
+       "ms": 2726,
+       "why": "stand-in",
+       "works": [
+        "render pipeline",
+        "tiles"
+       ]
+      }
+     ],
+     "frames": [
+      "remote-results/load-walk-m1max/cold/a320-000.jpg",
+      "remote-results/load-walk-m1max/cold/a320-001.jpg",
+      "remote-results/load-walk-m1max/cold/a320-002.jpg",
+      "remote-results/load-walk-m1max/cold/a320-003.jpg",
+      "remote-results/load-walk-m1max/cold/a320-004.jpg"
+     ],
+     "wait": {
+      "seconds": 5,
+      "stage0": 0,
+      "held": 0,
+      "blind": 0,
+      "forced": 0
+     },
+     "pace": {
+      "frames": 439,
+      "medianMs": 8.4,
+      "p95Ms": 17.8,
+      "maxMs": 324.9,
+      "over250": 2
+     }
+    },
+    {
+     "id": "gargantua",
+     "transitions": [
+      "T5"
+     ],
+     "label": "a scene chosen in game: Gargantua again, along the disk",
+     "declared": "V",
+     "observed": "V",
+     "verdict": "as declared",
+     "seconds": 19.2,
+     "ended": true,
+     "keys": [
+      1644180192,
+      134218304
+     ],
+     "missing": "",
+     "ms": {
+      "I": 0,
+      "V": 12134,
+      "A": 0,
+      "B": 0
+     },
+     "episodes": [
+      {
+       "cls": "V",
+       "ms": 4001,
+       "why": "stage-0",
+       "works": [
+        "the tracer",
+        "compute pipeline"
+       ]
+      },
+      {
+       "cls": "V",
+       "ms": 7233,
+       "why": "stand-in",
+       "works": [
+        "the light probe",
+        "compute pipeline",
+        "the refining tracer"
+       ]
+      }
+     ],
+     "frames": [
+      "remote-results/load-walk-m1max/cold/gargantua-000.jpg",
+      "remote-results/load-walk-m1max/cold/gargantua-001.jpg",
+      "remote-results/load-walk-m1max/cold/gargantua-002.jpg",
+      "remote-results/load-walk-m1max/cold/gargantua-003.jpg",
+      "remote-results/load-walk-m1max/cold/gargantua-004.jpg",
+      "remote-results/load-walk-m1max/cold/gargantua-005.jpg",
+      "remote-results/load-walk-m1max/cold/gargantua-006.jpg",
+      "remote-results/load-walk-m1max/cold/gargantua-007.jpg",
+      "remote-results/load-walk-m1max/cold/gargantua-008.jpg",
+      "remote-results/load-walk-m1max/cold/gargantua-009.jpg",
+      "remote-results/load-walk-m1max/cold/gargantua-010.jpg",
+      "remote-results/load-walk-m1max/cold/gargantua-011.jpg",
+      "remote-results/load-walk-m1max/cold/gargantua-012.jpg",
+      "remote-results/load-walk-m1max/cold/gargantua-013.jpg",
+      "remote-results/load-walk-m1max/cold/gargantua-014.jpg",
+      "remote-results/load-walk-m1max/cold/gargantua-015.jpg",
+      "remote-results/load-walk-m1max/cold/gargantua-016.jpg",
+      "remote-results/load-walk-m1max/cold/gargantua-017.jpg",
+      "remote-results/load-walk-m1max/cold/gargantua-018.jpg",
+      "remote-results/load-walk-m1max/cold/gargantua-019.jpg"
+     ],
+     "wait": {
+      "seconds": 20,
+      "stage0": 4,
+      "held": 4,
+      "blind": 0,
+      "forced": 4
+     },
+     "pace": {
+      "frames": 1324,
+      "medianMs": 8.4,
+      "p95Ms": 41.6,
+      "maxMs": 316.6,
+      "over250": 1
+     }
+    },
+    {
+     "id": "gpu-loss",
+     "transitions": [
+      "T28"
+     ],
+     "label": "the GPU device lost, recovered",
+     "declared": "B",
+     "observed": "B",
+     "verdict": "as declared",
+     "seconds": 2.2,
+     "ended": true,
+     "keys": [
+      134218304,
+      134218304
+     ],
+     "missing": "",
+     "ms": {
+      "I": 0,
+      "V": 583,
+      "A": 0,
+      "B": 1326
+     },
+     "episodes": [
+      {
+       "cls": "B",
+       "ms": 1326,
+       "why": "veil/gpu",
+       "works": [
+        "gpu",
+        "shaders",
+        "pipelines",
+        "sky",
+        "stars",
+        "ranger",
+        "the tracer"
+       ]
+      }
+     ],
+     "frames": [
+      "remote-results/load-walk-m1max/cold/gpu-loss-000.jpg",
+      "remote-results/load-walk-m1max/cold/gpu-loss-001.jpg",
+      "remote-results/load-walk-m1max/cold/gpu-loss-002.jpg"
+     ],
+     "wait": {
+      "seconds": 3,
+      "stage0": 1,
+      "held": 1,
+      "blind": 0,
+      "forced": 0
+     },
+     "pace": {
+      "frames": 91,
+      "medianMs": 8.6,
+      "p95Ms": 58.4,
+      "maxMs": 940.8,
+      "over250": 1
+     }
+    }
+   ],
+   "keys": {
+    "mismatches": 0,
+    "census": [
+     {
+      "key": 134218244,
+      "parts": [
+       "jet",
+       "hole metrics",
+       "near: none"
+      ],
+      "frames": 673
+     },
+     {
+      "key": 134218464,
+      "parts": [
+       "wormhole",
+       "thick disk",
+       "bodies",
+       "hole metrics",
+       "near: none"
+      ],
+      "frames": 720
+     },
+     {
+      "key": 33555168,
+      "parts": [
+       "wormhole",
+       "thick disk",
+       "bodies",
+       "hole metrics",
+       "near: Earth"
+      ],
+      "frames": 1987
+     },
+     {
+      "key": 268436192,
+      "parts": [
+       "wormhole",
+       "thick disk",
+       "bodies",
+       "hole metrics",
+       "near: airless world mapped (the Moon, Mercury…)"
+      ],
+      "frames": 1306
+     },
+     {
+      "key": 1644167904,
+      "parts": [
+       "wormhole",
+       "thick disk",
+       "bodies",
+       "hole metrics",
+       "near: Earth",
+       "raster profile",
+       "raster hints"
+      ],
+      "frames": 2341
+     },
+     {
+      "key": 1644176096,
+      "parts": [
+       "wormhole",
+       "thick disk",
+       "bodies",
+       "hole metrics",
+       "scenery",
+       "near: Earth",
+       "raster profile",
+       "raster hints"
+      ],
+      "frames": 108
+     },
+     {
+      "key": 1644172000,
+      "parts": [
+       "wormhole",
+       "thick disk",
+       "bodies",
+       "hole metrics",
+       "surface",
+       "near: Earth",
+       "raster profile",
+       "raster hints"
+      ],
+      "frames": 111
+     },
+     {
+      "key": 1644180192,
+      "parts": [
+       "wormhole",
+       "thick disk",
+       "bodies",
+       "hole metrics",
+       "surface",
+       "scenery",
+       "near: Earth",
+       "raster profile",
+       "raster hints"
+      ],
+      "frames": 58
+     },
+     {
+      "key": 134218304,
+      "parts": [
+       "thick disk",
+       "hole metrics",
+       "near: none"
+      ],
+      "frames": 622
+     }
+    ]
+   },
+   "anticipation": {
+    "asked": 0,
+    "inTime": 0,
+    "late": 0,
+    "wasted": 0,
+    "wanted": 0,
+    "bySource": {},
+    "headStartMs": null,
+    "entries": []
+   },
+   "calibration": {
+    "plan": null,
+    "startedAt": null,
+    "stopped": null,
+    "fingerprint": "b09e29dc",
+    "stored": {
+     "calibrated": "",
+     "keys": 6
+    },
+    "total": 0,
+    "ready": 0,
+    "left": 0,
+    "dropped": 0,
+    "estimateS": 0
+   }
+  },
+  {
+   "pass": "warm",
+   "steps": [
+    {
+     "id": "open",
+     "transitions": [
+      "T1",
+      "T2"
+     ],
+     "label": "the page opened → the title usable, its first image",
+     "declared": "B",
+     "observed": "V",
+     "verdict": "better than declared",
+     "seconds": 6.3,
+     "ended": true,
+     "keys": [
+      134218304,
+      134218304
+     ],
+     "missing": "",
+     "ms": {
+      "I": 0,
+      "V": 2083,
+      "A": 0,
+      "B": 0
+     },
+     "episodes": [
+      {
+       "cls": "V",
+       "ms": 501,
+       "why": "hitch",
+       "works": [
+        "the tracer",
+        "sky",
+        "pipelines",
+        "ranger"
+       ]
+      }
+     ],
+     "frames": [
+      "remote-results/load-walk-m1max/warm/open-000.jpg"
+     ],
+     "wait": {
+      "seconds": 1,
+      "stage0": 0,
+      "held": 0,
+      "blind": 0,
+      "forced": 0
+     },
+     "pace": {
+      "frames": 11,
+      "medianMs": 8.4,
+      "p95Ms": 50,
+      "maxMs": 50,
+      "over250": 0
+     }
+    },
+    {
+     "id": "launch",
+     "transitions": [
+      "T4"
+     ],
+     "label": "the title → by ship, the Ranger, Gargantua's side (the entry's veil)",
+     "declared": "B",
+     "observed": "B",
+     "verdict": "as declared",
+     "seconds": 3.1,
+     "ended": true,
+     "keys": [
+      134218304,
+      134218464
+     ],
+     "missing": "",
+     "ms": {
+      "I": 0,
+      "V": 291,
+      "A": 0,
+      "B": 1275
+     },
+     "episodes": [
+      {
+       "cls": "B",
+       "ms": 1275,
+       "why": "veil/gpu",
+       "works": [
+        "maps",
+        "the tracer",
+        "compute pipeline",
+        "the light probe"
+       ]
+      }
+     ],
+     "frames": [
+      "remote-results/load-walk-m1max/warm/launch-000.jpg",
+      "remote-results/load-walk-m1max/warm/launch-001.jpg",
+      "remote-results/load-walk-m1max/warm/launch-002.jpg",
+      "remote-results/load-walk-m1max/warm/launch-003.jpg"
+     ],
+     "wait": {
+      "seconds": 4,
+      "stage0": 0,
+      "held": 0,
+      "blind": 0,
+      "forced": 0
+     },
+     "pace": {
+      "frames": 202,
+      "medianMs": 8.8,
+      "p95Ms": 74.6,
+      "maxMs": 283.4,
+      "over250": 2
+     }
+    },
+    {
+     "id": "earth",
+     "transitions": [
+      "T5"
+     ],
+     "label": "a scene chosen in game: the Earth, the Himalaya from orbit",
+     "declared": "V",
+     "observed": "V",
+     "verdict": "as declared",
+     "seconds": 2.1,
+     "ended": true,
+     "keys": [
+      134218464,
+      33555168
+     ],
+     "missing": "",
+     "ms": {
+      "I": 0,
+      "V": 540,
+      "A": 0,
+      "B": 0
+     },
+     "episodes": [
+      {
+       "cls": "V",
+       "ms": 540,
+       "why": "stage-0",
+       "works": [
+        "compute pipeline",
+        "earth",
+        "iss",
+        "the tracer"
+       ]
+      }
+     ],
+     "frames": [
+      "remote-results/load-walk-m1max/warm/earth-000.jpg",
+      "remote-results/load-walk-m1max/warm/earth-001.jpg",
+      "remote-results/load-walk-m1max/warm/earth-002.jpg"
+     ],
+     "wait": {
+      "seconds": 3,
+      "stage0": 0,
+      "held": 0,
+      "blind": 0,
+      "forced": 0
+     },
+     "pace": {
+      "frames": 185,
+      "medianMs": 8.4,
+      "p95Ms": 18.3,
+      "maxMs": 98.7,
+      "over250": 0
+     }
+    },
+    {
+     "id": "voyage",
+     "transitions": [
+      "T11"
+     ],
+     "label": "the Ranger's own voyage, from the Earth's orbit to the Moon",
+     "declared": "V",
+     "observed": "V",
+     "verdict": "as declared",
+     "seconds": 20.1,
+     "ended": true,
+     "keys": [
+      33555168,
+      268436192
+     ],
+     "missing": "",
+     "ms": {
+      "I": 0,
+      "V": 2064,
+      "A": 0,
+      "B": 0
+     },
+     "episodes": [
+      {
+       "cls": "V",
+       "ms": 800,
+       "why": "hitch",
+       "works": [
+        "earth"
+       ]
+      }
+     ],
+     "frames": [
+      "remote-results/load-walk-m1max/warm/voyage-000.jpg",
+      "remote-results/load-walk-m1max/warm/voyage-001.jpg",
+      "remote-results/load-walk-m1max/warm/voyage-002.jpg",
+      "remote-results/load-walk-m1max/warm/voyage-003.jpg",
+      "remote-results/load-walk-m1max/warm/voyage-004.jpg",
+      "remote-results/load-walk-m1max/warm/voyage-005.jpg",
+      "remote-results/load-walk-m1max/warm/voyage-006.jpg",
+      "remote-results/load-walk-m1max/warm/voyage-007.jpg",
+      "remote-results/load-walk-m1max/warm/voyage-008.jpg",
+      "remote-results/load-walk-m1max/warm/voyage-009.jpg",
+      "remote-results/load-walk-m1max/warm/voyage-010.jpg",
+      "remote-results/load-walk-m1max/warm/voyage-011.jpg",
+      "remote-results/load-walk-m1max/warm/voyage-012.jpg",
+      "remote-results/load-walk-m1max/warm/voyage-013.jpg",
+      "remote-results/load-walk-m1max/warm/voyage-014.jpg",
+      "remote-results/load-walk-m1max/warm/voyage-015.jpg",
+      "remote-results/load-walk-m1max/warm/voyage-016.jpg",
+      "remote-results/load-walk-m1max/warm/voyage-017.jpg",
+      "remote-results/load-walk-m1max/warm/voyage-018.jpg",
+      "remote-results/load-walk-m1max/warm/voyage-019.jpg",
+      "remote-results/load-walk-m1max/warm/voyage-020.jpg"
+     ],
+     "wait": {
+      "seconds": 21,
+      "stage0": 0,
+      "held": 0,
+      "blind": 0,
+      "forced": 0
+     },
+     "pace": {
+      "frames": 2057,
+      "medianMs": 8.3,
+      "p95Ms": 16.8,
+      "maxMs": 800,
+      "over250": 1
+     }
+    },
+    {
+     "id": "hover",
+     "transitions": [
+      "T6"
+     ],
+     "label": "a placement by the tools: the Ranger hovering 1.5 km over Edwards (the game by the Moon saved first)",
+     "declared": "V",
+     "observed": "V",
+     "verdict": "as declared",
+     "seconds": 5.1,
+     "ended": true,
+     "keys": [
+      268436192,
+      1644176096
+     ],
+     "missing": "",
+     "ms": {
+      "I": 0,
+      "V": 3199,
+      "A": 0,
+      "B": 0
+     },
+     "episodes": [
+      {
+       "cls": "V",
+       "ms": 892,
+       "why": "stage-0",
+       "works": [
+        "render pipeline",
+        "stage 0 wire prep",
+        "stage 0 wire",
+        "tiles",
+        "the ground's material",
+        "imagery mips",
+        "compute pipeline",
+        "skyFill",
+        "the clouds"
+       ]
+      },
+      {
+       "cls": "V",
+       "ms": 1599,
+       "why": "stand-in",
+       "works": [
+        "shadeWaterFinish",
+        "tiles",
+        "compute pipeline",
+        "the water",
+        "the ground's rays",
+        "sea surface",
+        "sea surface resolve",
+        "the stars",
+        "the light probe"
+       ]
+      }
+     ],
+     "frames": [
+      "remote-results/load-walk-m1max/warm/hover-000.jpg",
+      "remote-results/load-walk-m1max/warm/hover-001.jpg",
+      "remote-results/load-walk-m1max/warm/hover-002.jpg",
+      "remote-results/load-walk-m1max/warm/hover-003.jpg",
+      "remote-results/load-walk-m1max/warm/hover-004.jpg",
+      "remote-results/load-walk-m1max/warm/hover-005.jpg"
+     ],
+     "wait": {
+      "seconds": 6,
+      "stage0": 0,
+      "held": 0,
+      "blind": 0,
+      "forced": 1
+     },
+     "pace": {
+      "frames": 376,
+      "medianMs": 8.4,
+      "p95Ms": 33.3,
+      "maxMs": 116.7,
+      "over250": 0
+     }
+    },
+    {
+     "id": "save",
+     "transitions": [
+      "T9"
+     ],
+     "label": "a save loaded: back by the Moon",
+     "declared": "V",
+     "observed": "I",
+     "verdict": "better than declared",
+     "seconds": 2.1,
+     "ended": true,
+     "keys": [
+      1644176096,
+      268436192
+     ],
+     "missing": "",
+     "ms": {
+      "I": 0,
+      "V": 0,
+      "A": 0,
+      "B": 0
+     },
+     "episodes": [],
+     "frames": [
+      "remote-results/load-walk-m1max/warm/save-000.jpg",
+      "remote-results/load-walk-m1max/warm/save-001.jpg",
+      "remote-results/load-walk-m1max/warm/save-002.jpg"
+     ],
+     "wait": {
+      "seconds": 3,
+      "stage0": 0,
+      "held": 0,
+      "blind": 0,
+      "forced": 0
+     },
+     "pace": {
+      "frames": 217,
+      "medianMs": 8.3,
+      "p95Ms": 16.7,
+      "maxMs": 74.7,
+      "over250": 0
+     }
+    },
+    {
+     "id": "f35",
+     "transitions": [
+      "T17",
+      "T6"
+     ],
+     "label": "the F-35 taken, then placed cruising 3 000 m over Edwards, held",
+     "declared": "V",
+     "observed": "V",
+     "verdict": "as declared",
+     "seconds": 2.1,
+     "ended": true,
+     "keys": [
+      268436192,
+      1644176096
+     ],
+     "missing": "",
+     "ms": {
+      "I": 0,
+      "V": 208,
+      "A": 0,
+      "B": 0
+     },
+     "episodes": [],
+     "frames": [
+      "remote-results/load-walk-m1max/warm/f35-000.jpg",
+      "remote-results/load-walk-m1max/warm/f35-001.jpg",
+      "remote-results/load-walk-m1max/warm/f35-002.jpg"
+     ],
+     "wait": {
+      "seconds": 3,
+      "stage0": 0,
+      "held": 0,
+      "blind": 0,
+      "forced": 0
+     },
+     "pace": {
+      "frames": 210,
+      "medianMs": 8.4,
+      "p95Ms": 18,
+      "maxMs": 208.3,
+      "over250": 0
+     }
+    },
+    {
+     "id": "a320",
+     "transitions": [
+      "T17",
+      "T6"
+     ],
+     "label": "the A320 taken, then placed cruising 3 000 m north-east of Paris-Le Bourget, held",
+     "declared": "V",
+     "observed": "V",
+     "verdict": "as declared",
+     "seconds": 3.2,
+     "ended": true,
+     "keys": [
+      1644176096,
+      1644180192
+     ],
+     "missing": "",
+     "ms": {
+      "I": 0,
+      "V": 2852,
+      "A": 0,
+      "B": 0
+     },
+     "episodes": [
+      {
+       "cls": "V",
+       "ms": 2084,
+       "why": "stand-in",
+       "works": [
+        "tiles"
+       ]
+      }
+     ],
+     "frames": [
+      "remote-results/load-walk-m1max/warm/a320-000.jpg",
+      "remote-results/load-walk-m1max/warm/a320-001.jpg",
+      "remote-results/load-walk-m1max/warm/a320-002.jpg",
+      "remote-results/load-walk-m1max/warm/a320-003.jpg"
+     ],
+     "wait": {
+      "seconds": 4,
+      "stage0": 0,
+      "held": 0,
+      "blind": 0,
+      "forced": 0
+     },
+     "pace": {
+      "frames": 257,
+      "medianMs": 8.4,
+      "p95Ms": 25.6,
+      "maxMs": 341.6,
+      "over250": 1
+     }
+    },
+    {
+     "id": "gargantua",
+     "transitions": [
+      "T5"
+     ],
+     "label": "a scene chosen in game: Gargantua again, along the disk",
+     "declared": "V",
+     "observed": "V",
+     "verdict": "as declared",
+     "seconds": 2.2,
+     "ended": true,
+     "keys": [
+      1644180192,
+      134218304
+     ],
+     "missing": "",
+     "ms": {
+      "I": 0,
+      "V": 233,
+      "A": 0,
+      "B": 0
+     },
+     "episodes": [],
+     "frames": [
+      "remote-results/load-walk-m1max/warm/gargantua-000.jpg",
+      "remote-results/load-walk-m1max/warm/gargantua-001.jpg",
+      "remote-results/load-walk-m1max/warm/gargantua-002.jpg"
+     ],
+     "wait": {
+      "seconds": 3,
+      "stage0": 0,
+      "held": 0,
+      "blind": 0,
+      "forced": 0
+     },
+     "pace": {
+      "frames": 92,
+      "medianMs": 8.7,
+      "p95Ms": 66.9,
+      "maxMs": 199.4,
+      "over250": 0
+     }
+    },
+    {
+     "id": "gpu-loss",
+     "transitions": [
+      "T28"
+     ],
+     "label": "the GPU device lost, recovered",
+     "declared": "B",
+     "observed": "B",
+     "verdict": "as declared",
+     "seconds": 2.2,
+     "ended": true,
+     "keys": [
+      134218304,
+      134218304
+     ],
+     "missing": "",
+     "ms": {
+      "I": 0,
+      "V": 741,
+      "A": 0,
+      "B": 1343
+     },
+     "episodes": [
+      {
+       "cls": "B",
+       "ms": 1343,
+       "why": "veil/gpu",
+       "works": [
+        "gpu",
+        "shaders",
+        "pipelines",
+        "sky",
+        "stars",
+        "ranger",
+        "the tracer"
+       ]
+      }
+     ],
+     "frames": [
+      "remote-results/load-walk-m1max/warm/gpu-loss-000.jpg",
+      "remote-results/load-walk-m1max/warm/gpu-loss-001.jpg",
+      "remote-results/load-walk-m1max/warm/gpu-loss-002.jpg"
+     ],
+     "wait": {
+      "seconds": 3,
+      "stage0": 1,
+      "held": 1,
+      "blind": 0,
+      "forced": 0
+     },
+     "pace": {
+      "frames": 99,
+      "medianMs": 8.4,
+      "p95Ms": 59,
+      "maxMs": 1000,
+      "over250": 1
+     }
+    }
+   ],
+   "keys": {
+    "mismatches": 0,
+    "census": [
+     {
+      "key": 134218304,
+      "parts": [
+       "thick disk",
+       "hole metrics",
+       "near: none"
+      ],
+      "frames": 144
+     },
+     {
+      "key": 134218464,
+      "parts": [
+       "wormhole",
+       "thick disk",
+       "bodies",
+       "hole metrics",
+       "near: none"
+      ],
+      "frames": 50
+     },
+     {
+      "key": 33555168,
+      "parts": [
+       "wormhole",
+       "thick disk",
+       "bodies",
+       "hole metrics",
+       "near: Earth"
+      ],
+      "frames": 669
+     },
+     {
+      "key": 268436192,
+      "parts": [
+       "wormhole",
+       "thick disk",
+       "bodies",
+       "hole metrics",
+       "near: airless world mapped (the Moon, Mercury…)"
+      ],
+      "frames": 535
+     },
+     {
+      "key": 1644167904,
+      "parts": [
+       "wormhole",
+       "thick disk",
+       "bodies",
+       "hole metrics",
+       "near: Earth",
+       "raster profile",
+       "raster hints"
+      ],
+      "frames": 171
+     },
+     {
+      "key": 1644176096,
+      "parts": [
+       "wormhole",
+       "thick disk",
+       "bodies",
+       "hole metrics",
+       "scenery",
+       "near: Earth",
+       "raster profile",
+       "raster hints"
+      ],
+      "frames": 118
+     },
+     {
+      "key": 1644172000,
+      "parts": [
+       "wormhole",
+       "thick disk",
+       "bodies",
+       "hole metrics",
+       "surface",
+       "near: Earth",
+       "raster profile",
+       "raster hints"
+      ],
+      "frames": 72
+     },
+     {
+      "key": 1644180192,
+      "parts": [
+       "wormhole",
+       "thick disk",
+       "bodies",
+       "hole metrics",
+       "surface",
+       "scenery",
+       "near: Earth",
+       "raster profile",
+       "raster hints"
+      ],
+      "frames": 7
+     }
+    ]
+   },
+   "anticipation": {
+    "asked": 0,
+    "inTime": 0,
+    "late": 0,
+    "wasted": 0,
+    "wanted": 0,
+    "bySource": {},
+    "headStartMs": null,
+    "entries": []
+   },
+   "calibration": {
+    "plan": null,
+    "startedAt": null,
+    "stopped": null,
+    "fingerprint": "b09e29dc",
+    "stored": {
+     "calibrated": "",
+     "keys": 7
+    },
+    "total": 0,
+    "ready": 0,
+    "left": 0,
+    "dropped": 0,
+    "estimateS": 0
+   }
+  }
+ ]
+}

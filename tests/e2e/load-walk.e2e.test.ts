@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
-import { hostname, tmpdir } from "node:os";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { CLASS_RANK, type LoadClass } from "../../src/load/graph/schema";
 import { CURRENT_LOAD_GRAPH } from "../../src/load/graph/current";
@@ -25,12 +25,13 @@ import { HELD_JS } from "./lib/held";
 // failing, which step did not end (its cap, what was still compiling) or a JS error.
 // Done when: both passes walked, the report written (docs/progress/verification/load-walk-last.json), 0 JS error.
 // Duration: ~6–10 min on this Mac (two boots, the kernels compiled cold once).
-// Env: MACHINE (label, default the host's name), WALK_OUT (the strips, default remote-results/load-walk), STRIP=0 (no pictures),
+// Env: MACHINE (the class id — kerr-mini, m1max —, default « unknown »: never the host's name), WALK_OUT (the strips, default remote-results/load-walk), STRIP=0 (no pictures),
 // WALK_COLD=1 (the cold pass empties Chrome's GPU-process Metal cache first — kernel-compile.e2e's KC_COLD: macOS keeps that cache
 // across Chrome profiles, so a fresh profile alone is a warm compile — first walks, 15 Dec 2026: the launch 43.4 s on the first run
 // after a shader change, 3.2 s on a fresh profile next. Only on the lab's mini, nothing else of Chrome running there).
 
-const MACHINE = process.env.MACHINE ?? hostname().replace(/\.local$/, "");
+// (never the host's name — it carries its owner's: the class id, given — kerr-mini, m1max —, else « unknown »)
+const MACHINE = process.env.MACHINE ?? "unknown";
 const OUT = process.env.WALK_OUT ?? "remote-results/load-walk";
 const STRIP = process.env.STRIP !== "0";
 const PROFILE = `${tmpdir()}/kerr-load-walk-profile`;

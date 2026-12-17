@@ -1,0 +1,1199 @@
+{
+ "machine": "kerr-mini",
+ "at": "2026-12-17T00:11:16.775Z",
+ "cold": true,
+ "launchS": 30.8,
+ "frames": 1842,
+ "gaps": 7,
+ "gapMs": [
+  267,
+  500,
+  1100,
+  517,
+  633,
+  267,
+  500
+ ],
+ "withModule": 3,
+ "withLanded": 1,
+ "withNeither": 4,
+ "modules": 28,
+ "moduleSyncMsMax": 2.199999988079071,
+ "pipes": 99,
+ "placed": [
+  {
+   "at": 375,
+   "ms": 283,
+   "inLaunch": false,
+   "gpuMs": -1,
+   "scale": null,
+   "image": null,
+   "spp": [
+    -1,
+    -1
+   ],
+   "modules": [],
+   "compiling": [],
+   "landed": []
+  },
+  {
+   "at": 875,
+   "ms": 633,
+   "inLaunch": false,
+   "gpuMs": -1,
+   "scale": null,
+   "image": null,
+   "spp": [
+    -1,
+    -1
+   ],
+   "modules": [],
+   "compiling": [],
+   "landed": []
+  },
+  {
+   "at": 1642,
+   "ms": 817,
+   "inLaunch": false,
+   "gpuMs": -1,
+   "scale": null,
+   "image": null,
+   "spp": [
+    -1,
+    -1
+   ],
+   "modules": [],
+   "compiling": [],
+   "landed": []
+  },
+  {
+   "at": 3159,
+   "ms": 1000,
+   "inLaunch": false,
+   "gpuMs": -1,
+   "scale": null,
+   "image": null,
+   "spp": [
+    -1,
+    -1
+   ],
+   "modules": [
+    "seafft 12 KB",
+    "trace 1142 KB",
+    "display 52 KB",
+    "post 74 KB",
+    "gtao 3 KB",
+    "noise bake 3 KB",
+    "weather formations 3 KB",
+    "giant cloud formations 7 KB",
+    "earth water: tiles 1 KB",
+    "? 0 KB",
+    "stage 0 16 KB",
+    "character and grass 70 KB",
+    "ship 159 KB",
+    "endurance 6 KB",
+    "station 9 KB",
+    "mask 4 KB",
+    "warp grid 3 KB",
+    "sky chart 12 KB",
+    "lines in space 12 KB",
+    "sky 1 KB"
+   ],
+   "compiling": [
+    "compute",
+    "render",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "stage 0",
+    "render",
+    "compute",
+    "compute",
+    "SDR canvas",
+    "HDR canvas and 16-bit export",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute"
+   ],
+   "landed": []
+  },
+  {
+   "at": 4159,
+   "ms": 10900,
+   "inLaunch": false,
+   "gpuMs": 0,
+   "scale": 1,
+   "image": "1920×1080",
+   "spp": [
+    0,
+    2
+   ],
+   "modules": [],
+   "compiling": [
+    "compute",
+    "render",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "stage 0",
+    "render",
+    "compute",
+    "compute",
+    "SDR canvas",
+    "HDR canvas and 16-bit export",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute"
+   ],
+   "landed": [
+    "compute",
+    "render",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "stage 0",
+    "render",
+    "compute",
+    "compute",
+    "SDR canvas",
+    "HDR canvas and 16-bit export",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute"
+   ]
+  },
+  {
+   "at": 15059,
+   "ms": 467,
+   "inLaunch": false,
+   "gpuMs": 0,
+   "scale": 1,
+   "image": "1920×1080",
+   "spp": [
+    0,
+    2
+   ],
+   "modules": [],
+   "compiling": [
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute"
+   ],
+   "landed": [
+    "compute",
+    "compute",
+    "compute",
+    "compute",
+    "compute"
+   ]
+  },
+  {
+   "at": 15559,
+   "ms": 267,
+   "inLaunch": false,
+   "gpuMs": 104.7,
+   "scale": 1,
+   "image": "1920×1080",
+   "spp": [
+    0,
+    2
+   ],
+   "modules": [
+    "trace main (specialised) 300 KB"
+   ],
+   "compiling": [
+    "compute"
+   ],
+   "landed": [
+    "compute"
+   ]
+  },
+  {
+   "at": 15825,
+   "ms": 299,
+   "inLaunch": false,
+   "gpuMs": 0.1,
+   "scale": 1,
+   "image": "1920×1080",
+   "spp": [
+    0,
+    2
+   ],
+   "modules": [
+    "trace main (specialised) 300 KB"
+   ],
+   "compiling": [
+    "compute"
+   ],
+   "landed": []
+  },
+  {
+   "at": 16158,
+   "ms": 350,
+   "inLaunch": false,
+   "gpuMs": 0.1,
+   "scale": 1,
+   "image": "1920×1080",
+   "spp": [
+    0,
+    2
+   ],
+   "modules": [],
+   "compiling": [
+    "compute"
+   ],
+   "landed": []
+  },
+  {
+   "at": 28659,
+   "ms": 267,
+   "inLaunch": true,
+   "gpuMs": 239.1,
+   "scale": 1,
+   "image": "1920×1080",
+   "spp": [
+    5,
+    3
+   ],
+   "modules": [],
+   "compiling": [],
+   "landed": []
+  },
+  {
+   "at": 29875,
+   "ms": 500,
+   "inLaunch": true,
+   "gpuMs": 667.9,
+   "scale": 1,
+   "image": "1920×1080",
+   "spp": [
+    6,
+    3
+   ],
+   "modules": [],
+   "compiling": [],
+   "landed": []
+  },
+  {
+   "at": 30925,
+   "ms": 1100,
+   "inLaunch": true,
+   "gpuMs": 0,
+   "scale": 1,
+   "image": "1920×1080",
+   "spp": [
+    0,
+    3
+   ],
+   "modules": [],
+   "compiling": [],
+   "landed": []
+  },
+  {
+   "at": 32259,
+   "ms": 517,
+   "inLaunch": true,
+   "gpuMs": 0,
+   "scale": 1,
+   "image": "1920×1080",
+   "spp": [
+    0,
+    3
+   ],
+   "modules": [
+    "trace main (specialised) 319 KB"
+   ],
+   "compiling": [
+    "compute"
+   ],
+   "landed": []
+  },
+  {
+   "at": 32775,
+   "ms": 633,
+   "inLaunch": true,
+   "gpuMs": 0,
+   "scale": 1,
+   "image": "1920×1080",
+   "spp": [
+    0,
+    3
+   ],
+   "modules": [],
+   "compiling": [
+    "compute"
+   ],
+   "landed": []
+  },
+  {
+   "at": 33725,
+   "ms": 267,
+   "inLaunch": true,
+   "gpuMs": 9,
+   "scale": 1,
+   "image": "1920×1080",
+   "spp": [
+    0,
+    4
+   ],
+   "modules": [
+    "mips 1 KB"
+   ],
+   "compiling": [
+    "compute",
+    "mips rgba8unorm-srgb"
+   ],
+   "landed": []
+  },
+  {
+   "at": 45074,
+   "ms": 500,
+   "inLaunch": true,
+   "gpuMs": 217.1,
+   "scale": 1,
+   "image": "1920×1080",
+   "spp": [
+    0,
+    4
+   ],
+   "modules": [
+    "map 25 KB"
+   ],
+   "compiling": [
+    "compute",
+    "map: bodies",
+    "map: the bodies' depth",
+    "map: stars",
+    "map: lines",
+    "map: planisphere",
+    "map: marks"
+   ],
+   "landed": [
+    "map: the bodies' depth",
+    "map: stars",
+    "map: lines",
+    "map: marks"
+   ]
+  }
+ ],
+ "pipeList": [
+  {
+   "kind": "compute-sync",
+   "label": "seafft rowsSpec",
+   "at": 2958,
+   "end": 2958
+  },
+  {
+   "kind": "compute-sync",
+   "label": "seafft colsAssemble",
+   "at": 2958,
+   "end": 2958
+  },
+  {
+   "kind": "compute-sync",
+   "label": "seafft mip",
+   "at": 2958,
+   "end": 2958
+  },
+  {
+   "kind": "compute-sync",
+   "label": "seafft foamWorld",
+   "at": 2958,
+   "end": 2958
+  },
+  {
+   "kind": "compute",
+   "label": "",
+   "at": 2961,
+   "end": 14815
+  },
+  {
+   "kind": "render",
+   "label": "",
+   "at": 2961,
+   "end": 14816
+  },
+  {
+   "kind": "compute",
+   "label": "",
+   "at": 2962,
+   "end": 14816
+  },
+  {
+   "kind": "compute",
+   "label": "",
+   "at": 2962,
+   "end": 14816
+  },
+  {
+   "kind": "compute",
+   "label": "",
+   "at": 2962,
+   "end": 14816
+  },
+  {
+   "kind": "compute",
+   "label": "",
+   "at": 2962,
+   "end": 14816
+  },
+  {
+   "kind": "compute",
+   "label": "stage 0",
+   "at": 2963,
+   "end": 14816
+  },
+  {
+   "kind": "render-sync",
+   "label": "",
+   "at": 2964,
+   "end": 2964
+  },
+  {
+   "kind": "render-sync",
+   "label": "",
+   "at": 2964,
+   "end": 2964
+  },
+  {
+   "kind": "render-sync",
+   "label": "",
+   "at": 2964,
+   "end": 2964
+  },
+  {
+   "kind": "render-sync",
+   "label": "",
+   "at": 2964,
+   "end": 2964
+  },
+  {
+   "kind": "render-sync",
+   "label": "",
+   "at": 2964,
+   "end": 2964
+  },
+  {
+   "kind": "render-sync",
+   "label": "",
+   "at": 2964,
+   "end": 2964
+  },
+  {
+   "kind": "render-sync",
+   "label": "",
+   "at": 2964,
+   "end": 2964
+  },
+  {
+   "kind": "render-sync",
+   "label": "",
+   "at": 2964,
+   "end": 2964
+  },
+  {
+   "kind": "render-sync",
+   "label": "",
+   "at": 2964,
+   "end": 2964
+  },
+  {
+   "kind": "compute-sync",
+   "label": "",
+   "at": 2965,
+   "end": 2965
+  },
+  {
+   "kind": "compute-sync",
+   "label": "",
+   "at": 2965,
+   "end": 2965
+  },
+  {
+   "kind": "compute-sync",
+   "label": "",
+   "at": 2965,
+   "end": 2965
+  },
+  {
+   "kind": "compute-sync",
+   "label": "",
+   "at": 2965,
+   "end": 2965
+  },
+  {
+   "kind": "compute-sync",
+   "label": "",
+   "at": 2965,
+   "end": 2965
+  },
+  {
+   "kind": "compute-sync",
+   "label": "",
+   "at": 2965,
+   "end": 2965
+  },
+  {
+   "kind": "compute-sync",
+   "label": "",
+   "at": 2965,
+   "end": 2965
+  },
+  {
+   "kind": "compute-sync",
+   "label": "",
+   "at": 2965,
+   "end": 2965
+  },
+  {
+   "kind": "compute-sync",
+   "label": "",
+   "at": 2965,
+   "end": 2965
+  },
+  {
+   "kind": "compute-sync",
+   "label": "",
+   "at": 2965,
+   "end": 2965
+  },
+  {
+   "kind": "compute-sync",
+   "label": "",
+   "at": 2965,
+   "end": 2965
+  },
+  {
+   "kind": "compute-sync",
+   "label": "",
+   "at": 2965,
+   "end": 2965
+  },
+  {
+   "kind": "render-sync",
+   "label": "",
+   "at": 2965,
+   "end": 2965
+  },
+  {
+   "kind": "render-sync",
+   "label": "",
+   "at": 2965,
+   "end": 2965
+  },
+  {
+   "kind": "render-sync",
+   "label": "",
+   "at": 2966,
+   "end": 2966
+  },
+  {
+   "kind": "render-sync",
+   "label": "",
+   "at": 2966,
+   "end": 2966
+  },
+  {
+   "kind": "render-sync",
+   "label": "",
+   "at": 2966,
+   "end": 2966
+  },
+  {
+   "kind": "render-sync",
+   "label": "",
+   "at": 2966,
+   "end": 2966
+  },
+  {
+   "kind": "render-sync",
+   "label": "",
+   "at": 2966,
+   "end": 2966
+  },
+  {
+   "kind": "render-sync",
+   "label": "",
+   "at": 2966,
+   "end": 2966
+  },
+  {
+   "kind": "render-sync",
+   "label": "",
+   "at": 2966,
+   "end": 2966
+  },
+  {
+   "kind": "render-sync",
+   "label": "",
+   "at": 2966,
+   "end": 2966
+  },
+  {
+   "kind": "render-sync",
+   "label": "",
+   "at": 2966,
+   "end": 2966
+  },
+  {
+   "kind": "render-sync",
+   "label": "",
+   "at": 2966,
+   "end": 2966
+  },
+  {
+   "kind": "render-sync",
+   "label": "",
+   "at": 2966,
+   "end": 2966
+  },
+  {
+   "kind": "render-sync",
+   "label": "",
+   "at": 2966,
+   "end": 2966
+  },
+  {
+   "kind": "render-sync",
+   "label": "",
+   "at": 2966,
+   "end": 2966
+  },
+  {
+   "kind": "render-sync",
+   "label": "",
+   "at": 2966,
+   "end": 2966
+  },
+  {
+   "kind": "render-sync",
+   "label": "",
+   "at": 2966,
+   "end": 2966
+  },
+  {
+   "kind": "render-sync",
+   "label": "",
+   "at": 2966,
+   "end": 2966
+  },
+  {
+   "kind": "render-sync",
+   "label": "",
+   "at": 2966,
+   "end": 2966
+  },
+  {
+   "kind": "render",
+   "label": "",
+   "at": 2966,
+   "end": 14816
+  },
+  {
+   "kind": "compute",
+   "label": "",
+   "at": 2966,
+   "end": 14816
+  },
+  {
+   "kind": "compute",
+   "label": "",
+   "at": 2966,
+   "end": 14816
+  },
+  {
+   "kind": "render-sync",
+   "label": "",
+   "at": 2966,
+   "end": 2966
+  },
+  {
+   "kind": "render-sync",
+   "label": "",
+   "at": 2966,
+   "end": 2966
+  },
+  {
+   "kind": "render-sync",
+   "label": "station",
+   "at": 2966,
+   "end": 2966
+  },
+  {
+   "kind": "render-sync",
+   "label": "station: shadow map",
+   "at": 2966,
+   "end": 2966
+  },
+  {
+   "kind": "render-sync",
+   "label": "station composite",
+   "at": 2966,
+   "end": 2966
+  },
+  {
+   "kind": "render",
+   "label": "SDR canvas",
+   "at": 2968,
+   "end": 14816
+  },
+  {
+   "kind": "render",
+   "label": "HDR canvas and 16-bit export",
+   "at": 2968,
+   "end": 14816
+  },
+  {
+   "kind": "compute",
+   "label": "",
+   "at": 2968,
+   "end": 14816
+  },
+  {
+   "kind": "compute",
+   "label": "",
+   "at": 2968,
+   "end": 14816
+  },
+  {
+   "kind": "compute",
+   "label": "",
+   "at": 2968,
+   "end": 14816
+  },
+  {
+   "kind": "compute",
+   "label": "",
+   "at": 2968,
+   "end": 14816
+  },
+  {
+   "kind": "compute",
+   "label": "",
+   "at": 2968,
+   "end": 14816
+  },
+  {
+   "kind": "compute",
+   "label": "",
+   "at": 2968,
+   "end": 14816
+  },
+  {
+   "kind": "compute",
+   "label": "",
+   "at": 2968,
+   "end": 14816
+  },
+  {
+   "kind": "compute",
+   "label": "",
+   "at": 2968,
+   "end": 14816
+  },
+  {
+   "kind": "compute",
+   "label": "",
+   "at": 2968,
+   "end": 14816
+  },
+  {
+   "kind": "compute",
+   "label": "",
+   "at": 2968,
+   "end": 14816
+  },
+  {
+   "kind": "compute",
+   "label": "",
+   "at": 2968,
+   "end": 15060
+  },
+  {
+   "kind": "compute",
+   "label": "",
+   "at": 2968,
+   "end": 15060
+  },
+  {
+   "kind": "compute",
+   "label": "",
+   "at": 2968,
+   "end": 14988
+  },
+  {
+   "kind": "compute",
+   "label": "",
+   "at": 2968,
+   "end": 14988
+  },
+  {
+   "kind": "compute",
+   "label": "",
+   "at": 2968,
+   "end": 14988
+  },
+  {
+   "kind": "compute",
+   "label": "",
+   "at": 2968,
+   "end": 14988
+  },
+  {
+   "kind": "compute",
+   "label": "",
+   "at": 2968,
+   "end": 15060
+  },
+  {
+   "kind": "compute",
+   "label": "",
+   "at": 2968,
+   "end": 15060
+  },
+  {
+   "kind": "compute",
+   "label": "",
+   "at": 2968,
+   "end": 15575
+  },
+  {
+   "kind": "compute",
+   "label": "",
+   "at": 2968,
+   "end": 14988
+  },
+  {
+   "kind": "compute",
+   "label": "",
+   "at": 2968,
+   "end": 15060
+  },
+  {
+   "kind": "render-sync",
+   "label": "",
+   "at": 2969,
+   "end": 2969
+  },
+  {
+   "kind": "render-sync",
+   "label": "",
+   "at": 2969,
+   "end": 2969
+  },
+  {
+   "kind": "compute-sync",
+   "label": "",
+   "at": 3035,
+   "end": 3035
+  },
+  {
+   "kind": "compute-sync",
+   "label": "",
+   "at": 3035,
+   "end": 3035
+  },
+  {
+   "kind": "compute",
+   "label": "",
+   "at": 15804,
+   "end": 19586
+  },
+  {
+   "kind": "compute",
+   "label": "",
+   "at": 19675,
+   "end": 22735
+  },
+  {
+   "kind": "compute",
+   "label": "",
+   "at": 22815,
+   "end": 26383
+  },
+  {
+   "kind": "compute",
+   "label": "",
+   "at": 32078,
+   "end": 44686
+  },
+  {
+   "kind": "render",
+   "label": "mips rgba8unorm-srgb",
+   "at": 33468,
+   "end": 34011
+  },
+  {
+   "kind": "compute",
+   "label": "",
+   "at": 44768,
+   "end": 58700
+  },
+  {
+   "kind": "render",
+   "label": "map: bodies",
+   "at": 45038,
+   "end": 45694
+  },
+  {
+   "kind": "render",
+   "label": "map: the bodies' depth",
+   "at": 45038,
+   "end": 45249
+  },
+  {
+   "kind": "render",
+   "label": "map: stars",
+   "at": 45038,
+   "end": 45249
+  },
+  {
+   "kind": "render",
+   "label": "map: lines",
+   "at": 45038,
+   "end": 45249
+  },
+  {
+   "kind": "render",
+   "label": "map: planisphere",
+   "at": 45038,
+   "end": 45575
+  },
+  {
+   "kind": "render",
+   "label": "map: marks",
+   "at": 45038,
+   "end": 45249
+  },
+  {
+   "kind": "compute",
+   "label": "",
+   "at": 58779,
+   "end": 59361
+  }
+ ],
+ "moduleList": [
+  {
+   "at": 2958,
+   "ms": 0,
+   "kb": 12,
+   "label": "seafft"
+  },
+  {
+   "at": 2958,
+   "ms": 2.2,
+   "kb": 1142,
+   "label": "trace"
+  },
+  {
+   "at": 2960,
+   "ms": 0.1,
+   "kb": 52,
+   "label": "display"
+  },
+  {
+   "at": 2960,
+   "ms": 0.1,
+   "kb": 74,
+   "label": "post"
+  },
+  {
+   "at": 2961,
+   "ms": 0,
+   "kb": 3,
+   "label": "gtao"
+  },
+  {
+   "at": 2961,
+   "ms": 0,
+   "kb": 3,
+   "label": "noise bake"
+  },
+  {
+   "at": 2962,
+   "ms": 0,
+   "kb": 3,
+   "label": "weather formations"
+  },
+  {
+   "at": 2962,
+   "ms": 0,
+   "kb": 7,
+   "label": "giant cloud formations"
+  },
+  {
+   "at": 2962,
+   "ms": 0,
+   "kb": 1,
+   "label": "earth water: tiles"
+  },
+  {
+   "at": 2962,
+   "ms": 0.1,
+   "kb": 0,
+   "label": ""
+  },
+  {
+   "at": 2963,
+   "ms": 0,
+   "kb": 16,
+   "label": "stage 0"
+  },
+  {
+   "at": 2963,
+   "ms": 0,
+   "kb": 70,
+   "label": "character and grass"
+  },
+  {
+   "at": 2965,
+   "ms": 0.3,
+   "kb": 159,
+   "label": "ship"
+  },
+  {
+   "at": 2966,
+   "ms": 0,
+   "kb": 6,
+   "label": "endurance"
+  },
+  {
+   "at": 2966,
+   "ms": 0,
+   "kb": 9,
+   "label": "station"
+  },
+  {
+   "at": 2968,
+   "ms": 0,
+   "kb": 4,
+   "label": "mask"
+  },
+  {
+   "at": 2968,
+   "ms": 0,
+   "kb": 3,
+   "label": "warp grid"
+  },
+  {
+   "at": 2969,
+   "ms": 0,
+   "kb": 12,
+   "label": "sky chart"
+  },
+  {
+   "at": 2969,
+   "ms": 0,
+   "kb": 12,
+   "label": "lines in space"
+  },
+  {
+   "at": 3035,
+   "ms": 0,
+   "kb": 1,
+   "label": "sky"
+  },
+  {
+   "at": 15803,
+   "ms": 0.5,
+   "kb": 300,
+   "label": "trace main (specialised)"
+  },
+  {
+   "at": 19674,
+   "ms": 0.5,
+   "kb": 279,
+   "label": "trace env (specialised)"
+  },
+  {
+   "at": 22815,
+   "ms": 0.5,
+   "kb": 306,
+   "label": "trace main (specialised)"
+  },
+  {
+   "at": 32077,
+   "ms": 0.9,
+   "kb": 319,
+   "label": "trace main (specialised)"
+  },
+  {
+   "at": 33468,
+   "ms": 0,
+   "kb": 1,
+   "label": "mips"
+  },
+  {
+   "at": 44767,
+   "ms": 0.6,
+   "kb": 299,
+   "label": "trace env (specialised)"
+  },
+  {
+   "at": 45038,
+   "ms": 0.1,
+   "kb": 25,
+   "label": "map"
+  },
+  {
+   "at": 58779,
+   "ms": 0.1,
+   "kb": 48,
+   "label": "trace aerial (specialised)"
+  }
+ ]
+}
