@@ -371,23 +371,16 @@ export class CockpitScreens {
       }
       g.restore();
     });
-    this.measureGlow();
     return true;
   }
 
   /** The displays' mean colours, as last drawn (cockpit/lights.ts): the screens' light in the cabin. */
   glow: Float32Array | null = null;
-  private small: OffscreenCanvasRenderingContext2D | null = null;
-  private measureGlow() {
-    // (the picture shrunk 16 times — the browser's downscale averaging it —, then each display's mean)
-    this.small ??= new OffscreenCanvas(128, 64).getContext("2d", { willReadFrequently: true });
-    const s = this.small;
-    if (!s) return;
-    s.imageSmoothingQuality = "high";
-    s.clearRect(0, 0, 128, 64);
-    s.drawImage(this.canvas, 0, 0, 128, 64);
-    this.glow = displayColours(s.getImageData(0, 0, 128, 64).data, 128, 64);
-  }
+  /** The picture shrunk 16 times (128 × 64, sRGB bytes — the screens' texture's mip 4, read back by ship.ts readScreensGlow without
+   *  waiting): each display's mean. (Was this canvas drawn small and read here, getImageData waiting for the GPU process.) */
+  measureGlow = (px: Uint8ClampedArray) => {
+    this.glow = displayColours(px, 128, 64);
+  };
 
   // ---------------------------------------------------------------------------------- the tabs
   /** The tabs over a display's foot: the page chosen filled, the one under the pointer outlined; AUTO when

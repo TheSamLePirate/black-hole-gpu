@@ -140,6 +140,60 @@ export function ktxLevelsOf(
   });
 }
 
+/** Where each level lies in one staging buffer (writeLevelsStaged): its rows padded to 256 bytes (copyBufferToTexture's rule),
+ *  its offset (a multiple of 256), its source row and rows, the copy's size; and the buffer's size. */
+export function stagedLayout(width: number, height: number, n: number, target: KtxTarget) {
+  const block = target !== "rgba";
+  const out: { offset: number; bytesPerRow: number; srcBytesPerRow: number; rows: number; size: [number, number] }[] = [];
+  let total = 0;
+  for (let l = 0; l < n; l++) {
+    const w = Math.max(1, width >> l),
+      h = Math.max(1, height >> l);
+    const srcBytesPerRow = block ? Math.ceil(w / 4) * 16 : w * 4;
+    const rows = block ? Math.ceil(h / 4) : h;
+    const bytesPerRow = Math.ceil(srcBytesPerRow / 256) * 256;
+    out.push({ offset: total, bytesPerRow, srcBytesPerRow, rows, size: block ? [Math.ceil(w / 4) * 4, Math.ceil(h / 4) * 4] : [w, h] });
+    total += bytesPerRow * rows;
+  }
+  return { levels: out, size: Math.max(4, total) };
+}
+
+/** writeLevels through a staging buffer mapped at its creation, then copied on the GPU: the bytes go by the buffer's own shared
+ *  memory, not by the queue's transfer buffer — whose writeTexture waits, once that buffer is full, for the GPU process: 1.2 s of
+ *  kerr-mini's cold launch on the planets' maps while it translated the scene's kernel (PLAN-REGLAGES-MACHINES « Fin de B »). */
+export function writeLevelsStaged(
+  device: GPUDevice,
+  tex: GPUTexture,
+  levels: Uint8Array[],
+  width: number,
+  height: number,
+  target: KtxTarget,
+  layer = 0,
+) {
+  const n = Math.min(levels.length, tex.mipLevelCount);
+  const lay = stagedLayout(width, height, n, target);
+  const buf = device.createBuffer({ label: "ktx2: staged levels", size: lay.size, usage: GPUBufferUsage.COPY_SRC, mappedAtCreation: true });
+  const dst = new Uint8Array(buf.getMappedRange());
+  lay.levels.forEach((L, l) => {
+    const src = levels[l]!;
+    if (L.bytesPerRow === L.srcBytesPerRow) dst.set(src.subarray(0, L.srcBytesPerRow * L.rows), L.offset);
+    else
+      for (let r = 0; r < L.rows; r++)
+        dst.set(src.subarray(r * L.srcBytesPerRow, (r + 1) * L.srcBytesPerRow), L.offset + r * L.bytesPerRow);
+  });
+  buf.unmap();
+  const enc = device.createCommandEncoder({ label: "ktx2: staged levels" });
+  lay.levels.forEach((L, l) =>
+    enc.copyBufferToTexture(
+      { buffer: buf, offset: L.offset, bytesPerRow: L.bytesPerRow, rowsPerImage: L.rows },
+      { texture: tex, mipLevel: l, origin: [0, 0, layer] },
+      [L.size[0], L.size[1], 1],
+    ),
+  );
+  device.queue.submit([enc.finish()]);
+  buf.destroy();
+}
+
 /** Writes transcoded levels into a texture's layer (block-compressed rows: 16 bytes per 4 × 4 block). */
 export function writeLevels(
   device: GPUDevice,

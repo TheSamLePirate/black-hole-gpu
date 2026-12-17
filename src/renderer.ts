@@ -5598,7 +5598,8 @@ export class Renderer {
           resizeQuality: "high",
         });
         const cv = new OffscreenCanvas(1024, 512);
-        const ctx = cv.getContext("2d")!;
+        // (only read back: a software canvas, no wait on the GPU process — planet-maps.ts ringTexture)
+        const ctx = cv.getContext("2d", { willReadFrequently: true })!;
         ctx.drawImage(bmp, 0, 0);
         const px = ctx.getImageData(0, 0, 1024, 512).data;
         const lin = (c: number) => (c / 255 <= 0.04045 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4);
@@ -13006,8 +13007,17 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
   private pace = { s: 0, kb: 0 };
   /** when each key's realtime tracer started compiling [performance.now ms] */
   private mainStartedAt = new Map<number, number>();
-  /** the specialised size of each key's realtime tracer [KB] */
-  private mainKB = new Map<number, number>();
+  /** the mean specialised size of the realtime tracers made so far [KB] (null: none yet) */
+  private meanMainKB(): number | null {
+    let n = 0,
+      sum = 0;
+    for (const [id, kb] of this.codeKB)
+      if (id.endsWith(":main:0")) {
+        n++;
+        sum += kb;
+      }
+    return n ? sum / n : null;
+  }
   /**
    * The seconds left before the scene's own tracer is in (the "Compiling the ray tracer for this scene" stage), from the
    * pace of the large compiles this session — seconds per KB of specialised source, which is what DXC and Metal chew on —
@@ -13022,19 +13032,11 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
   private keyCompileEta(key: number, covered = false): number | null {
     if (this.pace.kb <= 0 || !this.sourceSpecialise) return null;
     if (this.variants.get(key)?.rt || (covered && this.coveringVariant(key, "rt"))) return 0;
-    let kb = this.mainKB.get(key);
-    if (kb === undefined) {
-      this.specialiser ??= new WgslSpecialiser(this.traceSource);
-      const c = tracerConstants(key, "main", {
-        rasterHint: this.rasterHint,
-        tune: this.tunes.get(tuneOfKey(key)),
-        companion: this.leanMain,
-        coarseProbe: this.coarseProbe,
-        otherUniverse: !this.otherUniverseOut,
-      });
-      kb = this.specialiser.specialise(c, "main").length / 1024;
-      this.mainKB.set(key, kb);
-    }
+    // (its specialised size: known once its compile has started — the specialiser's worker made the source —, until then the mean
+    // of the sizes seen. Was the source specialised here, on the main thread, for the estimate alone: 137 ms of kerr-mini's cold
+    // launch, the parser and the pruning — PLAN-REGLAGES-MACHINES « Fin de B »)
+    const kb = this.codeKB.get(`${key}:main:0`) ?? this.meanMainKB();
+    if (kb === null) return null;
     const started = this.mainStartedAt.get(key);
     const ran = started !== undefined ? (performance.now() - started) / 1000 : 0;
     return Math.max(3, (kb * this.pace.s) / this.pace.kb - ran);

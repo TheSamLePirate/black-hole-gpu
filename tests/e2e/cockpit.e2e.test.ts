@@ -187,6 +187,11 @@ describe.skipIf(!E2E)("the cockpit's controls by the mouse", () => {
     expect(await app.js<boolean>("__bh.settings.nightLighting")).toBe(true);
     // (the screens' colours measured for their light in the cabin)
     expect(await app.js<number>("__bh.renderer.cockpitGlow?.length ?? 0")).toBe(24);
+    // (read back from the screens' texture's mip 4 without waiting — ship.ts readScreensGlow, 17 Dec 2026 —: the displays lit, their
+    // colours not black, every value finite)
+    const glow = await app.js<number[]>("Array.from(__bh.renderer.cockpitGlow)");
+    expect(glow.every(Number.isFinite)).toBe(true);
+    expect(Math.max(...glow)).toBeGreaterThan(0.002);
     await click(n);
     // (outside, from the hull's quarter — behind, above, on the left: the red at the left wingtip and the
     // white aft seen, the green beyond the hull hidden by it)

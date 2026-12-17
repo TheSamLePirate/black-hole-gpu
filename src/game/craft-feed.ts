@@ -148,7 +148,7 @@ export class CraftFeed {
           met: isSpacecraft(fleet.active) && Number.isFinite(camera.metT0) ? sim.time * M_SECONDS - camera.metT0 : null,
         })
       ) {
-        renderer.ship.updateScreens(cockpitScreens.canvas);
+        renderer.ship.updateScreens(cockpitScreens.canvas, cockpitScreens.measureGlow);
         renderer.cockpitGlow = cockpitScreens.glow;
       }
       // the cockpit's dashboard: the local up and the motion on the ship's axes, the speed, the height

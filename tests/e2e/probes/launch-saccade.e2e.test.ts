@@ -3,6 +3,7 @@ import { mkdirSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { App, E2E, stopServer } from "../lib/app";
+import { type CdpProfile, longRuns } from "../lib/cpu-profile";
 
 // probe-perf — PLAN-REGLAGES-MACHINES « Fin de B » (Sam's go, 17 Dec 2026): what makes the cold launch's saccade? load-walk's `pace`
 // (16 Dec, kerr-mini, the Metal cache emptied): the launch's frames 48 times over 250 ms apart, the longest 1.37 s, while its kernels
@@ -20,10 +21,16 @@ afterAll(stopServer);
 /** the page's frames and GPU objects, from before its first script (an init script) */
 const RECORD = `(() => {
   const L = (window.__ls = { frames: [], modules: [], pipes: [] });
-  L.gpu = []; L.spp = []; L.scale = []; let s0 = 0;
+  L.gpu = []; L.spp = []; L.scale = []; L.heavy = []; L.profiled = []; L.pf = -1; L.long = [];
+  // (the main thread's long tasks — over 50 ms —: a gap with one is the page's own work, not the GPU's)
+  try { new PerformanceObserver((l) => { for (const e of l.getEntries()) L.long.push([e.startTime, e.duration]); }).observe({ type: "longtask", buffered: true }); } catch {} let s0 = 0;
   const f = (t) => { const r = window.__bh?.renderer; L.frames.push(t); L.gpu.push(r?.lastGpuMs ?? -1);
     // (the refinement under way: its sample index — growing while a still view converges at full scale — and the realtime block)
-    L.spp.push(r ? [r.sampleIndex ?? -1, r.lastBlock ?? -1] : [-1, -1]);
+    // (and the phase — realtime, converging, converged — with the converging band's rows: a still view refines by bands)
+    L.spp.push(r ? [r.sampleIndex ?? -1, r.lastBlock ?? -1, r.lastPhase ?? "", r.bandRows ?? -1] : [-1, -1, "", -1]);
+    // (a heavy GPU frame — over 150 ms summed over its passes, the profiler's — its passes named, the dearest first)
+    const pf = r?.prof; if (pf && pf.frames !== L.pf) { L.pf = pf.frames; L.profiled.push([t, pf.frameMs]); if (pf.frameMs > 150) L.heavy.push({ t, ms: +pf.frameMs.toFixed(1),
+      phase: r.lastPhase ?? "", band: r.bandRows ?? -1, passes: pf.table(2).slice(0, 6).map((p) => p.label + " " + p.last.toFixed(1)) }); }
     if (t - s0 > 250 && window.__bh?.game?.perf) { s0 = t; try { const g = window.__bh.game.perf({ gpu: false }); L.scale.push([t, g?.renderScale ?? -1, g?.image ?? ""]); } catch {} }
     requestAnimationFrame(f); }; requestAnimationFrame(f);
   const D = GPUDevice.prototype;
@@ -41,6 +48,13 @@ const RECORD = `(() => {
       L.pipes.push({ kind: name.includes("Compute") ? "compute-sync" : "render-sync", label: d.label ?? "", at: t0, end: performance.now() }); return p; };
   }
 })();`;
+
+/** a distribution: count, median, 95th, max, the share over 100 ms */
+function dist(xs: number[]) {
+  const s = [...xs].sort((a, b) => a - b);
+  const q = (p: number) => +(s[Math.min(s.length - 1, Math.floor(p * s.length))] ?? 0).toFixed(1);
+  return { n: s.length, p50: q(0.5), p95: q(0.95), max: q(1), over100: s.filter((x) => x > 100).length };
+}
 
 function emptyMetalCache() {
   const base = Bun.spawnSync(["getconf", "DARWIN_USER_CACHE_DIR"]).stdout.toString().trim();
@@ -63,10 +77,16 @@ interface Rec {
   frames: number[];
   /** each frame's lastGpuMs (the renderer's last GPU frame time, -1 before it) */
   gpu: number[];
-  /** each frame's [sample index, realtime block] */
-  spp: [number, number][];
+  /** each frame's [sample index, realtime block, phase, converging band's rows] */
+  spp: [number, number, string, number][];
   /** [t, render scale, image size] every 250 ms */
   scale: [number, number, string][];
+  /** the heavy GPU frames (> 150 ms over their passes) and their dearest passes */
+  heavy: { t: number; ms: number; phase: string; band: number; passes: string[] }[];
+  /** every profiled frame: [t, its passes' GPU time summed] */
+  profiled: [number, number][];
+  /** the main thread's long tasks: [start, duration] */
+  long: [number, number][];
   modules: { at: number; ms: number; kb: number; label: string }[];
   pipes: { kind: string; label: string; at: number; end: number | null }[];
 }
@@ -81,6 +101,12 @@ test.skipIf(!E2E)(
     try {
       // (the launch as load-walk's: by ship, the Ranger, Gargantua's side)
       await app.waitFor(`!!document.querySelector("[data-testid=title-mode-ship]")`, 60_000);
+      // (LS_PROFILE=1: the main thread's CPU profile over the launch — the long tasks' functions named)
+      if (process.env.LS_PROFILE === "1") {
+        await app.cdp.send("Profiler.enable");
+        await app.cdp.send("Profiler.setSamplingInterval", { interval: 500 });
+        await app.cdp.send("Profiler.start");
+      }
       const tLaunch = await app.js<number>("performance.now()");
       await app.click("[data-testid=title-mode-ship]");
       await app.waitFor(`!!document.querySelector(".tt-root [data-mode=ship]")`, 10_000);
@@ -92,6 +118,12 @@ test.skipIf(!E2E)(
       await app.click("[data-testid=title-ship-dest-gargantua]");
       await app.waitFor(`__bh.settings.vessel === "ranger" && ${IN_GAME}`, 300_000);
       const tEnd = await app.js<number>("performance.now()");
+      if (process.env.LS_PROFILE === "1") {
+        const { profile } = await app.cdp.send<{ profile: CdpProfile }>("Profiler.stop", {}, 60);
+        const lr = longRuns(profile, 150, 40);
+        console.log(`    CPU: ${lr.runs} runs ≥ 150 ms, ${lr.totalMs} ms in all, longest ${lr.longest.join(", ")} ms`);
+        for (const f of lr.fns) console.log(`      ${f.inclMs} ms incl, ${f.selfMs} self — ${f.f}`);
+      }
       const r = await app.js<Rec>("window.__ls");
       const gaps = r.frames
         .slice(1)
@@ -105,6 +137,16 @@ test.skipIf(!E2E)(
         scale: r.scale.filter((x) => x[0] <= g.to).at(-1)?.[1] ?? null,
         image: r.scale.filter((x) => x[0] <= g.to).at(-1)?.[2] ?? null,
         spp: r.spp[r.frames.indexOf(g.to)] ?? null,
+        // (the main thread's long tasks within the gap: their total, the longest)
+        longMs: +r.long
+          .filter(([a, d]) => a < g.to && a + d > g.from)
+          .reduce((s, [, d]) => s + d, 0)
+          .toFixed(0),
+        // (the three frames before the gap: their GPU time, phase and band — a band sized on a cheap region overshooting a dear one)
+        before: [3, 2, 1].map((k) => {
+          const i = r.frames.indexOf(g.from) - k + 1;
+          return i >= 0 ? { gpu: +(r.gpu[i] ?? -1).toFixed(1), spp: r.spp[i] } : null;
+        }),
         // (modules made in the 300 ms before the gap or during it — a module's translation is the GPU process's)
         modules: r.modules.filter((m) => m.at >= g.from - 300 && m.at <= g.to).map((m) => `${m.label || "?"} ${m.kb} KB`),
         // (pipelines whose compile spans the gap's start, and those that came in during it)
@@ -120,6 +162,12 @@ test.skipIf(!E2E)(
         frames: r.frames.length,
         gaps: inLaunch.length,
         gapMs: inLaunch.map((p) => p.ms),
+        // (the gaps' total, and the main thread's long tasks within the launch: what the page held, what it waited for)
+        gapTotalMs: inLaunch.reduce((s, p) => s + p.ms, 0),
+        longTotalMs: +r.long
+          .filter(([a]) => a >= tLaunch && a <= tEnd)
+          .reduce((s, [, d]) => s + d, 0)
+          .toFixed(0),
         withModule: inLaunch.filter((p) => p.modules.length).length,
         withLanded: inLaunch.filter((p) => p.landed.length).length,
         withNeither: inLaunch.filter((p) => !p.modules.length && !p.landed.length).length,
@@ -127,6 +175,16 @@ test.skipIf(!E2E)(
         moduleSyncMsMax: Math.max(0, ...r.modules.map((m) => m.ms)),
         pipes: r.pipes.length,
         placed,
+        heavy: r.heavy.filter((h) => h.t >= tLaunch && h.t <= tEnd),
+        // (the launch's frame intervals and profiled GPU frames, as distributions: a steady 6 images/s has no gap over 250 ms)
+        intervals: dist(
+          r.frames
+            .slice(1)
+            .map((t, i) => [t, t - r.frames[i]!] as [number, number])
+            .filter(([t]) => t >= tLaunch && t <= tEnd)
+            .map(([, d]) => d),
+        ),
+        profiledGpu: dist(r.profiled.filter(([t]) => t >= tLaunch && t <= tEnd).map(([, ms]) => ms)),
         pipeList: r.pipes.map((p) => ({ ...p, at: +p.at.toFixed(0), end: p.end === null ? null : +p.end.toFixed(0) })),
         moduleList: r.modules.map((m) => ({ ...m, at: +m.at.toFixed(0), ms: +m.ms.toFixed(1) })),
       };
@@ -134,9 +192,14 @@ test.skipIf(!E2E)(
       console.log(
         `  ${MACHINE}${summary.cold ? " (cold)" : ""}: launch ${summary.launchS} s, ${summary.gaps} gaps > 250 ms (${summary.gapMs.join(", ")} ms); ${summary.withModule} with a module made, ${summary.withLanded} with a pipeline landing, ${summary.withNeither} with neither; ${summary.modules} modules (longest synchronous ${summary.moduleSyncMsMax.toFixed(0)} ms), ${summary.pipes} pipelines`,
       );
+      console.log(
+        `    intervals ${JSON.stringify(summary.intervals)}; gaps ${summary.gapTotalMs} ms in all; long tasks ${summary.longTotalMs} ms; profiled GPU ${JSON.stringify(summary.profiledGpu)}`,
+      );
+      for (const h of summary.heavy.slice(0, 40))
+        console.log(`    heavy ${h.ms} ms at ${h.t.toFixed(0)} (${h.phase}, band ${h.band}): ${h.passes.join("; ")}`);
       for (const p of inLaunch.slice(0, 30))
         console.log(
-          `    gap ${p.ms} ms at ${p.at} (GPU ${p.gpuMs} ms, scale ${p.scale}, ${p.image}, spp/block ${p.spp?.join("/")}): modules [${p.modules.join("; ")}] landed [${p.landed.join("; ")}] compiling ${p.compiling.length}`,
+          `    gap ${p.ms} ms at ${p.at} (long tasks ${p.longMs} ms, GPU ${p.gpuMs} ms, scale ${p.scale}, ${p.image}, spp/block/phase/band ${p.spp?.join("/")}; before ${JSON.stringify(p.before)}): modules [${p.modules.join("; ")}] landed [${p.landed.join("; ")}] compiling ${p.compiling.length}`,
         );
       expect(app.cdp.errors.filter((e) => !/WebGPU device lost/i.test(e))).toEqual([]);
     } finally {

@@ -54,7 +54,7 @@ import k_uranus from "../../assets/planets/ktx2/uranus.ktx2";
 import k_neptune from "../../assets/planets/ktx2/neptune.ktx2";
 import k_pluto from "../../assets/planets/ktx2/pluto.ktx2";
 import ktxMeans from "../../assets/planets/ktx2/means.json";
-import { KTX_PRIORITY, ktxFormat, ktxLevels, ktxTarget, writeLevels } from "./ktx2";
+import { KTX_PRIORITY, ktxFormat, ktxLevels, ktxTarget, writeLevelsStaged } from "./ktx2";
 import { gpuDiagnostics } from "../gpu-diagnostics";
 
 // the maps GPU-compressed at their arrays' sizes (scripts/build-ktx2.ts), their means measured there
@@ -156,7 +156,7 @@ async function compressedArray(device: GPUDevice, names: MapName[], w: number, h
       .map(async (name, layer) => {
         const k = await ktxLevels(KTX[name], target, KTX_PRIORITY.planets);
         if (failed) return;
-        writeLevels(device, tex, k.levels, k.width, k.height, target, layer);
+        writeLevelsStaged(device, tex, k.levels, k.width, k.height, target, layer);
         mean.set(name, (ktxMeans as Record<string, number>)[name] ?? 0.25);
       })
       .map((p) =>
@@ -197,7 +197,8 @@ async function mapArray(device: GPUDevice, names: MapName[], w: number, h: numbe
         if (lw === 64) {
           // (its mean linear luminance, area-weighted: cos latitude)
           const cv = new OffscreenCanvas(lw, lh);
-          const ctx = cv.getContext("2d")!;
+          // (read back on the CPU only: a software canvas — see ringTexture)
+          const ctx = cv.getContext("2d", { willReadFrequently: true })!;
           ctx.drawImage(src, 0, 0);
           const px = ctx.getImageData(0, 0, lw, lh).data;
           let sum = 0,
@@ -222,7 +223,9 @@ async function mapArray(device: GPUDevice, names: MapName[], w: number, h: numbe
 async function ringTexture(device: GPUDevice): Promise<GPUTexture> {
   const img = await bitmap(ringUrl);
   const cv = new OffscreenCanvas(img.width, img.height);
-  const ctx = cv.getContext("2d")!;
+  // (a canvas only read back: willReadFrequently keeps it in software — a GPU-backed one waits for the GPU process at getImageData,
+  // 664 ms of the main thread at kerr-mini's cold launch while the scene's kernel translated, PLAN-REGLAGES-MACHINES « Fin de B »)
+  const ctx = cv.getContext("2d", { willReadFrequently: true })!;
   ctx.drawImage(img, 0, 0);
   const px = ctx.getImageData(0, 0, img.width, img.height).data;
   // (colour weighted by opacity, so the transparent texels' colour does not bleed in)

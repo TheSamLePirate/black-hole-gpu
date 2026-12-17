@@ -3418,7 +3418,8 @@ export class ShipRenderer {
       size: [2048, 1024],
       format: "rgba8unorm-srgb",
       mipLevelCount: 11,
-      usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT,
+      // (COPY_SRC: its mip 4 read back for the cabin's light — readScreensGlow)
+      usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
     }));
   }
   /** The A320's displays' atlas (src/a320/du: 4096², each display a cell — deck.ts screens), mip-mapped: made with
@@ -3530,11 +3531,39 @@ export class ShipRenderer {
   }
 
   /** The screens' new picture: a 2048 × 1024 canvas, then its mips. */
-  updateScreens(src: HTMLCanvasElement | OffscreenCanvas) {
+  updateScreens(src: HTMLCanvasElement | OffscreenCanvas, glow?: (px: Uint8ClampedArray) => void) {
     this.displayAt.screens = performance.now();
     const tex = this.screenTexture();
     this.device.queue.copyExternalImageToTexture({ source: src }, { texture: tex, mipLevel: 0 }, [2048, 1024]);
     this.mips().run(tex);
+    if (glow) this.readScreensGlow(tex, glow);
+  }
+  /** the screens' mip 4 (128 × 64) read back without waiting — one at a time —: their mean colours for the cabin's light
+   *  (cockpit/lights.ts). Was a canvas read on the main thread, whose getImageData waited for the GPU process: 434 ms of kerr-mini's
+   *  cold launch while the scene's kernel translated (PLAN-REGLAGES-MACHINES « Fin de B ») */
+  private glowBuf: GPUBuffer | null = null;
+  private glowBusy = false;
+  private readScreensGlow(tex: GPUTexture, glow: (px: Uint8ClampedArray) => void) {
+    if (this.glowBusy) return;
+    this.glowBusy = true;
+    const buf = (this.glowBuf ??= this.device.createBuffer({
+      label: "ship: screens' glow",
+      size: 128 * 4 * 64,
+      usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
+    }));
+    const enc = this.device.createCommandEncoder({ label: "ship: screens' glow" });
+    enc.copyTextureToBuffer({ texture: tex, mipLevel: 4 }, { buffer: buf, bytesPerRow: 128 * 4 }, [128, 64]);
+    this.device.queue.submit([enc.finish()]);
+    buf.mapAsync(GPUMapMode.READ).then(
+      () => {
+        glow(new Uint8ClampedArray(buf.getMappedRange().slice(0)));
+        buf.unmap();
+        this.glowBusy = false;
+      },
+      () => {
+        this.glowBusy = false;
+      },
+    );
   }
   /** Whether the cabin is drawn (its screens are worth drawing). */
   get cabinShown() {

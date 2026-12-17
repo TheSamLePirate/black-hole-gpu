@@ -392,7 +392,8 @@ export async function loadHdMap(device: GPUDevice, name: MapName, tier: Pick<Tie
   await mips(color, true);
   const small = await createImageBitmap(cImg, { resizeWidth: 64, resizeHeight: 32, resizeQuality: "high" });
   const cv = new OffscreenCanvas(64, 32);
-  const ctx = cv.getContext("2d")!;
+  // (only read back: a software canvas, no wait on the GPU process — planet-maps.ts ringTexture)
+  const ctx = cv.getContext("2d", { willReadFrequently: true })!;
   ctx.drawImage(small, 0, 0);
   const px = ctx.getImageData(0, 0, 64, 32).data;
   let sum = 0,

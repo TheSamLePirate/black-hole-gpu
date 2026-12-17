@@ -1,0 +1,16 @@
+{
+  "what": "launch-saccade probe, cold (Metal cache emptied), kerr-mini full screen 1920×1080; A = main cf02e8ed7, B = A + the four main-thread fixes (willReadFrequently canvases, screens' glow read back from mip 4, planets' maps staged, compile ETA without specialising); alternated B,A ×3",
+  "date": "2026-12-17",
+  "machine": "kerr-mini",
+  "runs": [
+    { "side": "B", "run": "20261217-015434-ls-ab-B1", "launchS": 32.4, "frames": 1389, "p95Ms": 33.9, "over100": 13, "gaps": 9, "gapTotalMs": 4352, "longTotalMs": 116 },
+    { "side": "A", "run": "20261217-015548-ls-ab-A1", "launchS": 30.7, "frames": 1219, "p95Ms": 50, "over100": 14, "gaps": 10, "gapTotalMs": 4521, "longTotalMs": 4447 },
+    { "side": "B", "run": "20261217-015725-ls-ab-B2", "launchS": 31.2, "frames": 1335, "p95Ms": 33.9, "over100": 12, "gaps": 9, "gapTotalMs": 4486, "longTotalMs": 119 },
+    { "side": "A", "run": "20261217-015901-ls-ab-A2", "launchS": 31.6, "frames": 1239, "p95Ms": 50, "over100": 14, "gaps": 8, "gapTotalMs": 4635, "longTotalMs": 4872 },
+    { "side": "B", "run": "20261217-020038-ls-ab-B3", "launchS": 31.1, "frames": 1301, "p95Ms": 34.3, "over100": 13, "gaps": 9, "gapTotalMs": 4667, "longTotalMs": 125 },
+    { "side": "A", "run": "20261217-020215-ls-ab-A3", "launchS": 31.6, "frames": 1233, "p95Ms": 50, "over100": 13, "gaps": 8, "gapTotalMs": 4399, "longTotalMs": 5068 }
+  ],
+  "cpuProfileBefore": "run 20261217-014340-ls-prof-dev (A + nothing, development bundle): runs ≥ 150 ms — ringTexture getImageData 664 ms, planet-maps writeLevels writeTexture 866 ms, measureGlow getImageData 211 ms, writeBuffer 181 ms",
+  "cpuProfileAfter": "run 20261217-015204-ls-staged (B): 0 runs ≥ 150 ms",
+  "bandsTried": "converging bands sized on each row's measured cost (runs 20261217-013041, -013314): the title's gaps unchanged (432–533 ms) — retired"
+}

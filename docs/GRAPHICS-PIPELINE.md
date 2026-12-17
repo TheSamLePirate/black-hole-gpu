@@ -2117,7 +2117,20 @@ pas — le cache du pilote répond en ~45 ms ; il faut une branche vivante sur u
 - **Rendu → simulation** : rien de décisif. Le sol de contact de l'appareil ne vient pas des cibles GPU ; les sondes
   (mer, planètes, histogramme) n'alimentent que l'image et l'exposition.
 - **Rendu → interface** : `sceneDepth` et `moments` servent aux cartes en surimpression ; les écrans du cockpit (PCD, DU)
-  sont des toiles 2D montées en textures par `MipGen`.
+  sont des toiles 2D montées en textures par `MipGen`. La couleur moyenne de chaque écran, qui éclaire la cabine
+  (`cockpit/lights.ts`), se lit dans le mip 4 de leur texture (128 × 64) par `copyTextureToBuffer` puis `mapAsync`, une
+  lecture à la fois (`ship.ts` `readScreensGlow`, 17 déc. 2026). Avant, une toile réduite était lue par `getImageData`, qui
+  attendait le processus GPU : 434 ms du fil principal au lancement à froid de kerr-mini. Moyenne en linéaire (les mips)
+  au lieu de la réduction sRGB du navigateur.
+- **Lectures et envois qui attendaient le processus GPU** (17 déc. 2026, sonde `launch-saccade` avec `LS_PROFILE=1`) :
+  - les toiles 2D lues seulement par le CPU sont ouvertes avec `willReadFrequently` : l'anneau de Saturne, la luminance
+    des cartes des planètes et de la Terre, `hd-maps` (664 ms pour l'anneau seul) ;
+  - les cartes compressées des planètes passent par un tampon mappé à sa création, puis par `copyBufferToTexture`
+    (`ktx2.ts` `writeLevelsStaged`), et plus par `writeTexture` (jusqu'à 1,2 s d'attente) ;
+  - l'estimation du temps de compilation ne spécialise plus le WGSL sur le fil principal (137 ms).
+  - A/B 3 × 3 à froid sur kerr-mini (runs `20261217-0154…0202`) : tâches longues du fil principal 4,4–5,1 s → 0,12 s,
+    p95 des intervalles 50 → 34 ms, +8 % d'images. Les trous de plus de 250 ms, 4,4–4,7 s en tout, restent : le
+    processus GPU traduit alors le noyau de la scène.
 
 ---
 
