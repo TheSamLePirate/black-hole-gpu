@@ -13557,6 +13557,9 @@ async function main() {
     // the game, as the title screen launches things in it (ui/title/activities.ts)
     const titleGame: TitleGame = {
       resume: () => {},
+      // (B3: By ship's launches compiled ahead while its list is open — the census's paths, in the list's order)
+      ahead: (vias) => void renderer.menuAhead(renderer.viaKeysAhead(vias).slice(0, CALIBRATION_MAX)),
+      aheadStop: () => void renderer.menuAheadStop(),
       walk: (body, lat, lon) => void placeShip(() => tools.walk(body, lat, lon)),
       stroll: (c) =>
         void placeShip(() => {

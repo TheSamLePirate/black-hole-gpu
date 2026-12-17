@@ -83,6 +83,11 @@ export interface TitleGame {
   /** (DS14) the drone — that preset — set down there (geodetic [°], facing hdg [° true]), disarmed; then that race begun (the drone
    *  behind its start gate) or that lesson (its gates and pad round it) */
   drone(c: { preset: DronePresetId; lat: number; lon: number; hdg: number; race?: string; lesson?: string }): void;
+  /** PLAN-REGLAGES-MACHINES B3 (17 Dec 2026) — By ship's list open: the kernels of its launches compiled ahead, in this order (the
+   *  census's paths — src/load/reachable-keys.ts `via`: a destination's `title:<…>`, a mission's `scene:<name>`), the one under the
+   *  pointer first; the list left: the ones not started dropped */
+  ahead?(vias: readonly string[]): void;
+  aheadStop?(): void;
 }
 
 export type VesselChoice = "ranger" | "lander" | "endurance";

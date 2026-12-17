@@ -49,8 +49,8 @@ import { composeKernelKey, KeyCensus, type KeyInputs, NO_KEY_INPUTS } from "./sy
 import { STAGE0_FADE_MS, Stage0, type Stage0Style, stage0Look } from "./system/stage0";
 import { AnticipationQueue } from "./load/anticipation";
 import { CALIBRATION_MAX, calibrationCounts, fingerprint, keyCostEta, TITLE_MAIN } from "./load/calibration";
-import { firstLaunchKeys, sceneKeys } from "./load/reachable";
-import { REACHABLE_KEYS } from "./load/reachable-keys";
+import { firstLaunchKeys, keysOfVias, sceneKeys } from "./load/reachable";
+import { REACHABLE_KEYS, START_KEYS } from "./load/reachable-keys";
 import { WgslSpecialiser } from "./system/wgsl-specialise";
 import { RASTER_HINT_BINDING, RASTER_HINT_TEXTURE_LIMIT, SUN_SHADOW_BINDING, SUN_SHADOW_TEXTURE_LIMIT } from "./system/terrain-raster-hint";
 import {
@@ -8012,6 +8012,10 @@ export class Renderer {
    *  kernel, those compiled left out */
   sceneKeysAhead(names: readonly string[]): number[] {
     return sceneKeys(REACHABLE_KEYS, names, { rasterHint: this.rasterHint }, (k) => !!this.variants.get(k)?.rt);
+  }
+  /** B3 — the keys of the census's paths `vias` (the title's ship destinations), in their order, those compiled left out */
+  viaKeysAhead(vias: readonly string[]): number[] {
+    return keysOfVias(REACHABLE_KEYS, START_KEYS, vias, { rasterHint: this.rasterHint }, (k) => !!this.variants.get(k)?.rt);
   }
   /** B3 — the keys the weather panel's choices lead to from here: the near weather's bit (K12, 1024) turned the other way — the one
    *  bit a change of weather moves; none under the Earth-raster profile, which fixes it for the whole low flight (AH5) */

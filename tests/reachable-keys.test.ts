@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { CALIBRATION_MAX } from "../src/load/calibration";
-import { firstLaunchKeys, type ReachableKey, sceneKeys } from "../src/load/reachable";
-import { REACHABLE_BY_SETTINGS, REACHABLE_KEYS } from "../src/load/reachable-keys";
+import { firstLaunchKeys, keysOfVias, type ReachableKey, sceneKeys } from "../src/load/reachable";
+import { REACHABLE_BY_SETTINGS, REACHABLE_KEYS, START_KEYS } from "../src/load/reachable-keys";
 import { describeKernelKey } from "../src/system/kernel-key";
 import { FEATURE_RASTER_PRIMARY, nearKindOfKey } from "../src/system/tracer-kernels";
 
@@ -31,24 +31,27 @@ describe("the generated list (src/load/reachable-keys.ts)", () => {
     expect(new Set(REACHABLE_BY_SETTINGS).size).toBe(REACHABLE_BY_SETTINGS.length);
   });
 
-  test("the first launch's title first, the Earth flight next: the black hole alone, then the Earth near under the raster", () => {
+  test("the first launch's title first, then By ship to Gargantua's side (Sam, 17 Dec 2026), then the Earth flight under the raster", () => {
     const byHint = [...REACHABLE_KEYS].filter((k) => k.hint >= 0).sort((a, b) => a.hint - b.hint);
     expect(describeKernelKey(byHint[0]!.key)).toContain("near: none");
-    expect(byHint[1]!.via).toBe("title:flight");
-    expect(nearKindOfKey(byHint[1]!.key)).toBe(1);
-    expect(byHint[1]!.key & FEATURE_RASTER_PRIMARY).toBeTruthy();
+    expect(byHint[1]!.via).toBe("title:gargantua");
+    expect(describeKernelKey(byHint[1]!.key)).toContain("near: none");
+    expect(byHint[2]!.via).toBe("title:flight");
+    expect(nearKindOfKey(byHint[2]!.key)).toBe(1);
+    expect(byHint[2]!.key & FEATURE_RASTER_PRIMARY).toBeTruthy();
   });
 });
 
 describe("the first launch's keys (firstLaunchKeys)", () => {
-  test("with the hint: the title, the Earth flight, the Earth traced, the Moon — at most 8, one per kernel, each this device's", () => {
+  test("with the hint: the title, Gargantua's side, the Earth flight, the Earth traced, the Moon — at most 8, one per kernel, each this device's", () => {
     const keys = firstLaunchKeys(REACHABLE_KEYS, { rasterHint: true }, CALIBRATION_MAX);
     expect(keys.length).toBe(CALIBRATION_MAX);
     const rows = keys.map((k) => REACHABLE_KEYS.find((x) => x.key === k)!);
     expect(new Set(rows.map((r) => r.kernel)).size).toBe(keys.length);
     for (const r of rows) expect(r.hint).toBeGreaterThanOrEqual(0);
     expect(rows.map((r) => r.hint)).toEqual([...rows.map((r) => r.hint)].sort((a, b) => a - b));
-    expect(nearKindOfKey(keys[1]!)).toBe(1);
+    expect(keys[1]).toBe(START_KEYS["title:gargantua"]![0]);
+    expect(nearKindOfKey(keys[2]!)).toBe(1);
     expect(keys.some((k) => nearKindOfKey(k) === 8)).toBe(true);
   });
 
@@ -99,5 +102,38 @@ describe("B3 (Sam's D36) — the keys a menu of scenes offers", () => {
     const keys = sceneKeys(REACHABLE_KEYS, names, { rasterHint: true });
     expect(keys.length).toBeGreaterThan(0);
     for (const bit of [1, 2, 4, 8, 16]) expect(direct.some((k) => k.key & bit)).toBe(true);
+  });
+});
+
+// B3 (17 Dec 2026): By ship's list compiles its launches ahead (title/title.ts, renderer.viaKeysAhead) — each start's own key from
+// START_KEYS, not the list's `via` (a key keeps the path that reached it first: the title's orbit of the Earth was a scene's).
+describe("the starts' keys and the ship list's launches (keysOfVias)", () => {
+  const list: ReachableKey[] = [
+    { key: 10, hint: 0, noHint: 0, kernel: 0, via: "scene:A" },
+    { key: 11, hint: 1, noHint: -1, kernel: 1, via: "title:x" },
+    { key: 12, hint: 2, noHint: 1, kernel: 0, via: "scene:A › go" },
+  ];
+  const starts = { "title:x": [11, 10], "title:y": [10, 10], "title:z": [12, 12] } as const;
+  test("positive: in the order given — the focused first —, this device's key, one per kernel, those compiled left out", () => {
+    expect(keysOfVias(list, starts, ["title:x", "title:y"], { rasterHint: true })).toEqual([11, 10]);
+    expect(keysOfVias(list, starts, ["title:y", "title:x"], { rasterHint: true })).toEqual([10, 11]);
+    // (no hint: x's key is 10, as y's — once)
+    expect(keysOfVias(list, starts, ["title:x", "title:y"], { rasterHint: false })).toEqual([10]);
+    // (z's key of y's kernel: only the first asked)
+    expect(keysOfVias(list, starts, ["title:y", "title:z"], { rasterHint: true })).toEqual([10]);
+    expect(keysOfVias(list, starts, ["title:y", "title:z"], { rasterHint: true }, (k) => k === 10)).toEqual([12]);
+  });
+  test("negative: a path no start has — none", () => {
+    expect(keysOfVias(list, starts, ["title:nowhere", "scene:A › go"], { rasterHint: true })).toEqual([]);
+  });
+  test("the real tables: every ship destination with a `via` has its start's key on both devices, in the list; Gargantua's side among the first launch's", async () => {
+    const { DESTINATIONS } = await import("../src/ui/title/ship");
+    const vias = DESTINATIONS.map((d) => d.via).filter((v): v is string => !!v);
+    expect(vias).toContain("title:gargantua");
+    for (const v of vias) for (const k of START_KEYS[v] ?? []) expect(REACHABLE_KEYS.some((x) => x.key === k)).toBe(true);
+    for (const v of vias) expect(START_KEYS[v]).toBeDefined();
+    // (the only one the census does not model: the wormhole on our side)
+    expect(DESTINATIONS.filter((d) => !d.via).map((d) => d.id)).toEqual(["dest:wormhole"]);
+    expect(firstLaunchKeys(REACHABLE_KEYS, { rasterHint: true }, CALIBRATION_MAX)).toContain(START_KEYS["title:gargantua"]![0]);
   });
 });

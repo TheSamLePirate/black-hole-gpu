@@ -235,6 +235,8 @@ export class TitleScreen {
   private root: HTMLElement | null = null;
   private router: MenuRouter | null = null;
   private game: TitleGame | null = null;
+  /** the ship list's kernels last asked ahead (their paths, joined): a focus on the same order asks nothing again */
+  private shipAheadSent = "";
   /** a launch chosen before the game was there */
   private queued: { a: Activity; vessel: VesselChoice } | null = null;
   /** a game launched or continued from here (Continue then resumes the game left) */
@@ -1169,6 +1171,11 @@ export class TitleScreen {
     return {
       id: "mode:ship",
       build: () => this.buildShip(),
+      // (the list left: its kernels not started dropped — B3)
+      leave: () => {
+        this.shipAheadSent = "";
+        this.game?.aheadStop?.();
+      },
       action: (a) => {
         if (a !== "tabPrev" && a !== "tabNext") return false;
         const i = CRAFT.findIndex((c) => c.id === this.vessel);
@@ -1262,14 +1269,29 @@ export class TitleScreen {
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, "-")
         .replace(/-$/, "");
+    // (B3, 17 Dec 2026: the launches' kernels compiled ahead while the list is open — the one focused first, then the destinations, then
+    // the missions; a cold launch to Gargantua's side waited 12.6 s on kerr-mini for a kernel the title had never asked)
+    const { destinations, missions } = shipItems(this.vessel);
+    const viaOf = (x: ShipItem) => (x.locked ? null : (x.via ?? (x.scene ? `scene:${x.scene}` : null)));
+    const vias = [...destinations, ...missions].map(viaOf).filter((v): v is string => !!v);
+    const ahead = (first: ShipItem | null) => {
+      const f = first ? viaOf(first) : null;
+      const order = f ? [f, ...vias.filter((v) => v !== f)] : vias;
+      const sent = order.join("|");
+      if (sent === this.shipAheadSent) return;
+      this.shipAheadSent = sent;
+      this.game?.ahead?.(order);
+    };
     const item = (x: ShipItem, first: boolean) => {
-      const focus = () =>
+      const focus = () => {
         show(tr(x.title), tr(x.brief ?? x.text), {
           art: x.art,
           turning: !!x.go,
           mark: x.locked ? tr(x.locked) : x.mark ? tr(x.mark) : "",
           locked: !!x.locked,
         });
+        ahead(x);
+      };
       const b = entry(
         `title-ship-${slug(x.id)}`,
         x.id,
@@ -1288,7 +1310,6 @@ export class TitleScreen {
         b.setAttribute("aria-disabled", "true");
       }
     };
-    const { destinations, missions } = shipItems(this.vessel);
     list.append(el("h4", "tt-group", tr(S.where)));
     destinations.forEach((x, i) => item(x, i === 0));
     list.append(el("h4", "tt-group", tr(this.vessel === "ranger" ? S.missions : S.scenes)));
@@ -1311,6 +1332,7 @@ export class TitleScreen {
     );
     const d0 = destinations[0]!;
     show(tr(d0.title), tr(d0.text), { art: d0.art, turning: true });
+    ahead(null);
     return page;
   }
 

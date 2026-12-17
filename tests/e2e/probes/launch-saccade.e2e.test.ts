@@ -101,6 +101,13 @@ test.skipIf(!E2E)(
     try {
       // (the launch as load-walk's: by ship, the Ranger, Gargantua's side)
       await app.waitFor(`!!document.querySelector("[data-testid=title-mode-ship]")`, 60_000);
+      // (LS_REAL=1: the title as a player's page has it — a test's page, ?e2e=, skips it —: 8 s after the title, the Earth flight's
+      // kernels and the calibration asked ahead (main.ts titleHold); LS_TITLE_S: the seconds the player stays on the title before choosing)
+      if (process.env.LS_REAL === "1") {
+        for (let i = 0; i < 8; i++) await Bun.sleep(1000);
+        await app.js("(__bh.renderer.prewarmEarthFlight(__bh.settings), __bh.loads.calibrate(), true)");
+      }
+      for (let i = 0; i < Number(process.env.LS_TITLE_S ?? 0); i++) await Bun.sleep(1000);
       // (LS_PROFILE=1: the main thread's CPU profile over the launch — the long tasks' functions named)
       if (process.env.LS_PROFILE === "1") {
         await app.cdp.send("Profiler.enable");
@@ -115,9 +122,17 @@ test.skipIf(!E2E)(
       await app.waitFor(`document.querySelector(".tt-root [data-mode=ship]")?.dataset.vessel === "ranger"`, 5000);
       await app.js(`(document.querySelector("[data-testid=title-ship-dest-gargantua]").scrollIntoView({ block: "center" }), true)`);
       await Bun.sleep(500);
+      const tChoose = await app.js<number>("performance.now()");
       await app.click("[data-testid=title-ship-dest-gargantua]");
       await app.waitFor(`__bh.settings.vessel === "ranger" && ${IN_GAME}`, 300_000);
       const tEnd = await app.js<number>("performance.now()");
+      // (the launch's own key: its realtime kernel's compile — its start and end against the destination chosen [s]: ended before 0,
+      // compiled ahead; started after, the launch waited for it)
+      const keyAtLaunch = await app.js<{ key: number; startS: number | null; endS: number | null }>(
+        `(() => { const r = __bh.renderer, k = r.kernelKey, c = r.compileReport().compiles.find((x) => x.key === k && x.pipeline === "main");
+          return { key: k, startS: c ? +((c.startedAt - ${tChoose}) / 1000).toFixed(1) : null,
+            endS: c ? +((c.startedAt + 1000 * c.seconds - ${tChoose}) / 1000).toFixed(1) : null }; })()`,
+      );
       if (process.env.LS_PROFILE === "1") {
         const { profile } = await app.cdp.send<{ profile: CdpProfile }>("Profiler.stop", {}, 60);
         const lr = longRuns(profile, 150, 40);
@@ -164,6 +179,9 @@ test.skipIf(!E2E)(
         gapMs: inLaunch.map((p) => p.ms),
         // (the gaps' total, and the main thread's long tasks within the launch: what the page held, what it waited for)
         gapTotalMs: inLaunch.reduce((s, p) => s + p.ms, 0),
+        real: process.env.LS_REAL === "1",
+        titleS: Number(process.env.LS_TITLE_S ?? 0),
+        keyAtLaunch,
         longTotalMs: +r.long
           .filter(([a]) => a >= tLaunch && a <= tEnd)
           .reduce((s, [, d]) => s + d, 0)
@@ -192,6 +210,7 @@ test.skipIf(!E2E)(
       console.log(
         `  ${MACHINE}${summary.cold ? " (cold)" : ""}: launch ${summary.launchS} s, ${summary.gaps} gaps > 250 ms (${summary.gapMs.join(", ")} ms); ${summary.withModule} with a module made, ${summary.withLanded} with a pipeline landing, ${summary.withNeither} with neither; ${summary.modules} modules (longest synchronous ${summary.moduleSyncMsMax.toFixed(0)} ms), ${summary.pipes} pipelines`,
       );
+      console.log(`    the launch's key ${JSON.stringify(summary.keyAtLaunch)} (real title: ${summary.real}, ${summary.titleS} s on it)`);
       console.log(
         `    intervals ${JSON.stringify(summary.intervals)}; gaps ${summary.gapTotalMs} ms in all; long tasks ${summary.longTotalMs} ms; profiled GPU ${JSON.stringify(summary.profiledGpu)}`,
       );

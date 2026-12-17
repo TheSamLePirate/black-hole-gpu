@@ -76,6 +76,9 @@ export interface ShipItem {
     | { kind: "wormhole"; side: "ours" | "gargantua" };
   /** a ground reached: only for a craft that lands */
   ground?: boolean;
+  /** a free destination's path in the reachable keys' census (src/load/reachable-keys.ts `via`, tests/verify/key-world.ts): its
+   *  kernel compiled ahead while the ship's list is open (PLAN-REGLAGES-MACHINES B3, D36) — none: not modelled by the census */
+  via?: string;
   /** a mission's briefing: the preview's text (the list shows its line) */
   brief?: Text;
   /** a mission's: how hard, how long */
@@ -135,6 +138,7 @@ export const DESTINATIONS: ShipItem[] = [
     text: { fr: "400 km au-dessus de la Terre", en: "400 km above the Earth" },
     art: "Earth: low orbit over the Amazon",
     go: { kind: "orbit", body: "earth", altKm: 400 },
+    via: "title:orbit-earth",
   },
   {
     id: "dest:moon-orbit",
@@ -142,6 +146,7 @@ export const DESTINATIONS: ShipItem[] = [
     text: { fr: "100 km au-dessus de la Lune", en: "100 km above the Moon" },
     art: "Moon: the terminator from orbit",
     go: { kind: "orbit", body: "moon", altKm: 100 },
+    via: "title:orbit-moon",
   },
   {
     id: "dest:moon-ground",
@@ -149,6 +154,7 @@ export const DESTINATIONS: ShipItem[] = [
     text: { fr: "La mer de la Tranquillité, là où Apollo 11 s'est posé", en: "The Sea of Tranquility, where Apollo 11 set down" },
     art: "Moon: an afternoon on the plains",
     go: { kind: "land", body: "moon", lat: 0.674, lon: 23.473 },
+    via: "title:land-moon",
     ground: true,
   },
   {
@@ -157,6 +163,7 @@ export const DESTINATIONS: ShipItem[] = [
     text: { fr: "300 km au-dessus de Mars", en: "300 km above Mars" },
     art: "Mars: from orbit",
     go: { kind: "orbit", body: "mars", altKm: 300 },
+    via: "title:orbit-mars",
   },
   {
     id: "dest:mars-ground",
@@ -164,6 +171,7 @@ export const DESTINATIONS: ShipItem[] = [
     text: { fr: "Le cratère Gale, le mont Sharp au loin", en: "Gale crater, Mount Sharp afar" },
     art: "Mars: the blue sunset",
     go: { kind: "land", body: "mars", lat: -4.589, lon: 137.441 },
+    via: "title:land-mars",
     ground: true,
   },
   {
@@ -172,6 +180,7 @@ export const DESTINATIONS: ShipItem[] = [
     text: { fr: "Les anneaux à portée, le trou de ver pas loin", en: "The rings at hand, the wormhole not far" },
     art: "Saturn: backlit",
     go: { kind: "near", body: "saturn", altKm: 150000 },
+    via: "title:near-saturn",
   },
   {
     id: "dest:wormhole",
@@ -186,6 +195,7 @@ export const DESTINATIONS: ShipItem[] = [
     text: { fr: "Sorti du trou de ver, Gargantua devant soi", en: "Out of the wormhole, Gargantua ahead" },
     art: "Gargantua system: departure near Saturn",
     go: { kind: "wormhole", side: "gargantua" },
+    via: "title:gargantua",
   },
 ];
 

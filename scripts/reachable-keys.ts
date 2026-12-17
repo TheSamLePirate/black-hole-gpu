@@ -8,7 +8,7 @@
 import { CALIBRATION_MAX } from "../src/load/calibration";
 import { firstLaunchKeys } from "../src/load/reachable";
 import { describeKernelKey } from "../src/system/kernel-key";
-import { reachableList, renderReachable } from "../tests/verify/key-world";
+import { reachableList, renderReachable, startKeys } from "../tests/verify/key-world";
 
 const ROOT = new URL("..", import.meta.url).pathname;
 const DATA = `${ROOT}src/load/reachable-keys.ts`;
@@ -16,7 +16,7 @@ const args = new Set(process.argv.slice(2));
 
 const t0 = performance.now();
 const r = reachableList();
-const text = renderReachable(r.list, r.bySettings);
+const text = renderReachable(r.list, r.bySettings, startKeys());
 const kernels = new Set(r.list.map((k) => k.kernel)).size;
 console.log(
   `  ${r.list.length} keys the journeys reach (${kernels} kernels), ${r.bySettings.length} more by the black hole's settings — ${r.states} states explored, ${r.closed ? "closed" : "NOT closed (depth reached)"}, ${Math.round(performance.now() - t0)} ms`,

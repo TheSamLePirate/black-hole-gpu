@@ -48,3 +48,27 @@ export function sceneKeys(
   }
   return out;
 }
+
+/** B3 (17 Dec 2026) — the keys of the census's direct paths `vias` (the title's ship destinations, `title:<…>`; the scenes,
+ *  `scene:<name>`), in the order given — the one under the player's pointer first —, one per kernel, those of `skip` left out, those
+ *  this device never reaches dropped */
+export function keysOfVias(
+  list: readonly ReachableKey[],
+  starts: Readonly<Record<string, readonly [number, number]>>,
+  vias: readonly string[],
+  device: { rasterHint: boolean },
+  skip: (key: number) => boolean = () => false,
+): number[] {
+  const kernels = new Set<number>();
+  const out: number[] = [];
+  for (const via of vias) {
+    // (the start's own key on this device — START_KEYS: the list's `via` is the path that reached a key first, another start's maybe)
+    const key = starts[via]?.[device.rasterHint ? 0 : 1];
+    if (key === undefined || out.includes(key) || skip(key)) continue;
+    const kernel = list.find((x) => x.key === key)?.kernel ?? -1 - out.length;
+    if (kernels.has(kernel)) continue;
+    kernels.add(kernel);
+    out.push(key);
+  }
+  return out;
+}

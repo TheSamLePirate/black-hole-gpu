@@ -405,6 +405,11 @@ export function startActions(): ExploreAction<KeyWorld>[] {
     if (!gameWorld(w.c)) w.c = sceneClass(EARTH_WORLD_SCENE);
   };
   const title: ExploreAction<KeyWorld>[] = [
+    // (By ship to Gargantua's side — out of the wormhole, Gargantua ahead, off every body: the title's own view and A3's reference
+    // launch, load-walk's —, declared the likeliest by Sam's choice of 17 Dec 2026 (the first launch's calibration compiles it first;
+    // the flight has its own anticipation at the title, renderer.prewarmEarthFlight). Missing from the census until then, its kernel
+    // was never compiled ahead: 12.6 s of kerr-mini's cold launch under the general kernel, PLAN-REGLAGES-MACHINES « Fin de B »)
+    act("title:gargantua", (w) => (toWorld(w), moveTo(w, null, "orbit"))),
     // (the title's flights — By plane, the jet: placeShip, a runway lined up)
     act("title:flight", (w) => (toWorld(w), moveTo(w, "earth", "low"))),
     // (a walk on the Earth — the title's stroll)
@@ -413,11 +418,13 @@ export function startActions(): ExploreAction<KeyWorld>[] {
       moveTo(w, "earth", "low");
       w.walking = true;
     }),
-    // (By ship: the free destinations — an orbit, a landing)
+    // (By ship: the free destinations — an orbit, a landing, near Saturn — title/ship.ts DESTINATIONS, each its `via`)
     act("title:orbit-earth", (w) => (toWorld(w), moveTo(w, "earth", "orbit"))),
     act("title:land-moon", (w) => (toWorld(w), moveTo(w, "moon", "surface"))),
     act("title:orbit-moon", (w) => (toWorld(w), moveTo(w, "moon", "orbit"))),
     act("title:land-mars", (w) => (toWorld(w), moveTo(w, "mars", "surface"))),
+    act("title:orbit-mars", (w) => (toWorld(w), moveTo(w, "mars", "orbit"))),
+    act("title:near-saturn", (w) => (toWorld(w), moveTo(w, "saturn", "orbit"))),
   ];
   const reps = sceneGroups()
     .map((g, i) => ({ name: g.rep, i, r: sceneRank(g.rep) }))
@@ -670,8 +677,27 @@ export function reachableList(invariants: Invariants = () => []): {
   };
 }
 
+/** each start's own key (the title's launches, the scenes — `startActions`), on a device with the raster's hint and on one without:
+ *  the launch's first view (the scene's weather and aurora, by day). A key keeps in the list the path that first reached it — the title's
+ *  orbit of the Earth was a scene's —: a menu that compiles its launches ahead finds them here (src/load/reachable.ts keysOfVias) */
+export function startKeys(): Record<string, [number, number]> {
+  const out: Record<string, [number, number]> = {};
+  for (const a of startActions())
+    out[a.id] = [true, false].map((hint) => {
+      const w = newWorld(hint);
+      a.run(w);
+      settle(w);
+      return composeKernelKey(keyInputsOf(w, viewsOf(w)[0]!.view));
+    }) as [number, number];
+  return out;
+}
+
 /** the generated module's text (before Biome's formatting) */
-export function renderReachable(list: readonly ReachableKey[], bySettings: readonly number[]): string {
+export function renderReachable(
+  list: readonly ReachableKey[],
+  bySettings: readonly number[],
+  starts: Record<string, [number, number]> = {},
+): string {
   const rows = list.map(
     (k) => `  { key: ${k.key}, hint: ${k.hint}, noHint: ${k.noHint}, kernel: ${k.kernel}, via: ${JSON.stringify(k.via)} },`,
   );
@@ -690,5 +716,12 @@ ${rows.join("\n")}
 ];
 
 export const REACHABLE_BY_SETTINGS: readonly number[] = [${bySettings.join(", ")}];
+
+/** each start's own key — the title's launches (\`title:<…>\`), the scenes (\`scene:<name>\`) —: [with the raster's hint, without] */
+export const START_KEYS: Readonly<Record<string, readonly [number, number]>> = {
+${Object.entries(starts)
+  .map(([id, [a, b]]) => `  ${JSON.stringify(id)}: [${a}, ${b}],`)
+  .join("\n")}
+};
 `;
 }
