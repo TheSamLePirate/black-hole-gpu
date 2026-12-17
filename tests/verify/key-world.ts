@@ -408,7 +408,7 @@ export function startActions(): ExploreAction<KeyWorld>[] {
     // (By ship to Gargantua's side — out of the wormhole, Gargantua ahead, off every body: the title's own view and A3's reference
     // launch, load-walk's —, declared the likeliest by Sam's choice of 17 Dec 2026 (the first launch's calibration compiles it first;
     // the flight has its own anticipation at the title, renderer.prewarmEarthFlight). Missing from the census until then, its kernel
-    // was never compiled ahead: 12.6 s of kerr-mini's cold launch under the general kernel, PLAN-REGLAGES-MACHINES « Fin de B »)
+    // was never compiled ahead: 12.6 s of kerr-mini's cold launch under stage 0 (the wireframe; the general kernel starts only once the queue is idle), PLAN-REGLAGES-MACHINES « Fin de B »)
     act("title:gargantua", (w) => (toWorld(w), moveTo(w, null, "orbit"))),
     // (the title's flights — By plane, the jet: placeShip, a runway lined up)
     act("title:flight", (w) => (toWorld(w), moveTo(w, "earth", "low"))),

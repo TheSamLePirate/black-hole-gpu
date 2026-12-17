@@ -184,7 +184,7 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 - **Contribution** : §19 (le parcours joueur à froid), B3/B4 du plan des réglages. Le départ en vaisseau vers Gargantua est
   prêt avant que le joueur le choisisse.
 - **Constat** : ce départ (le parcours de référence A3) manquait au recensement des clés. La calibration ne le compilait donc
-  jamais, et au choix le joueur passait 17 s sous le noyau général (kerr-mini, à froid).
+  jamais, et au choix le joueur passait 17 s sous l'étage 0, le monde filaire (et non sous le noyau général, comme écrit d'abord : le profil des passes n'a pas de passe « trace » avant le noyau de la scène) (kerr-mini, à froid).
 - **Changements** :
   - `tests/verify/key-world.ts` reçoit `title:gargantua` (en tête, par D40), `title:orbit-mars` et `title:near-saturn` ;
   - `scripts/reachable-keys.ts` génère `START_KEYS`, la clé propre de chaque départ par appareil ;

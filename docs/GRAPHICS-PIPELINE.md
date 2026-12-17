@@ -1937,7 +1937,7 @@ avant d'être prête (en retard : un substitut ou l'étage 0 entre-temps), aband
 ouverte, celui sous le pointeur d'abord, comme les menus de D36. Les clés viennent de `START_KEYS` (la clé propre de chaque départ du
 titre et de chaque scène, générée avec la liste) par `renderer.viaKeysAhead`. Au premier lancement, la calibration compile le départ
 « du côté de Gargantua » juste après le titre. Sur kerr-mini à froid, 25 s au titre : ce noyau est prêt 15 s avant le choix (avant :
-17 s de noyau général après le choix). Lue par `__bh.loads.anticipation()`. **La calibration** (B4, `load/calibration.ts`) y verse, une fois par session avec le
+17 s sous l'étage 0 après le choix). Lue par `__bh.loads.anticipation()`. **La calibration** (B4, `load/calibration.ts`) y verse, une fois par session avec le
 titre, les clés que ce navigateur a atteintes avant (gardées dans `localStorage`, les 8 plus vues) quand l'empreinte du source du traceur
 a changé ; elle continue pendant le jeu, la clé d'un lancement passant devant (place urgente de la file des compilations). **Au premier
 lancement** (aucune clé gardée, ou toutes perdues à la migration v1 → v2 ; 16 déc. 2026), elle prend les clés atteignables les plus
