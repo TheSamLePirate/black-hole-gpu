@@ -56,7 +56,15 @@ const HOLD = Number(process.env.E2E_HOLD || 0);
 const CDP_TIMEOUT_S = Number(process.env.E2E_CDP_TIMEOUT || 300);
 const GPU =
   process.platform === "linux"
-    ? ["--no-sandbox", "--enable-unsafe-webgpu", "--enable-features=Vulkan", "--use-vulkan=swiftshader", "--use-webgpu-adapter=swiftshader"]
+    ? [
+        "--no-sandbox",
+        "--enable-unsafe-webgpu",
+        "--enable-features=Vulkan",
+        "--use-vulkan=swiftshader",
+        "--use-webgpu-adapter=swiftshader",
+        // (the newer Chromes give SwiftShader's adapter only when asked so — the CI's runner image of 14 Dec 2026; headless-gpu.ts too)
+        "--enable-unsafe-swiftshader",
+      ]
     : ["--enable-unsafe-webgpu", "--enable-gpu", "--ignore-gpu-blocklist"];
 
 // (every Chrome this process started and not yet closed: killed when it ends however it ends — a test that never closed

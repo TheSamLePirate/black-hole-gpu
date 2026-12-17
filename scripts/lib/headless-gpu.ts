@@ -47,6 +47,9 @@ export async function withGpuPage<T>(
             "--enable-features=Vulkan",
             "--use-vulkan=swiftshader",
             "--use-webgpu-adapter=swiftshader",
+            // (the newer Chromes give SwiftShader's adapter only when asked so: the CI's runner image of 14 Dec 2026 —
+            // ubuntu-26.04 20261214.36.1 — had « no WebGPU adapter » without it; site-smoke.ts passes it too)
+            "--enable-unsafe-swiftshader",
             "--disable-vulkan-surface",
           ]
         : []),

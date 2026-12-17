@@ -141,11 +141,12 @@ shaders["the Studio's sub-images (studio/accumulate.ts, RV6)"] = STUDIO_ACCUMULA
 
 try {
   const v = await withGpuPage((evaluate) =>
-    evaluate<{ adapter: string | null; out?: Record<string, string[]> }>(`(async () => {
+    evaluate<{ adapter: string | null; why?: string; out?: Record<string, string[]> }>(`(async () => {
       const shaders = ${JSON.stringify(shaders)};
-      if (!navigator.gpu) return { adapter: null };
+      const ua = navigator.userAgent.match(/Chrome\\/[0-9.]+/)?.[0] ?? navigator.userAgent;
+      if (!navigator.gpu) return { adapter: null, why: "no navigator.gpu (" + ua + ")" };
       const adapter = await navigator.gpu.requestAdapter();
-      if (!adapter) return { adapter: null };
+      if (!adapter) return { adapter: null, why: "requestAdapter() gave null (" + ua + ")" };
       const device = await adapter.requestDevice();
       const out = {};
       for (const [name, code] of Object.entries(shaders)) {
@@ -156,7 +157,7 @@ try {
     })()`),
   );
   if (!v?.adapter) {
-    console.warn(`check-wgsl: no WebGPU adapter in this browser (${CHROME}) — nothing checked`);
+    console.warn(`check-wgsl: no WebGPU adapter in this browser (${CHROME}${v?.why ? `: ${v.why}` : ""}) — nothing checked`);
     process.exit(process.env.CI ? 1 : 0);
   }
   let bad = 0;
