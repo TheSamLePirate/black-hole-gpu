@@ -115,7 +115,7 @@ test("the camera near its window's edge: the window recentred (step A) — never
   expect(cameraOutX({ x0: n - 3, x1: n + 5 }, 1.5, n)).toBe(false);
 });
 
-test("a tile put is drawn only once published: its heights, its rectangle, its generation; the mips of all in one submission", () => {
+test("a tile put is drawn only once published: its heights, its rectangle, its generation; the mips of all in one submission", async () => {
   const { dev, n } = counting();
   const t = track(new EarthTiles(dev, true));
   const cam = camAt(45.9, 6.87, 2);
@@ -137,11 +137,21 @@ test("a tile put is drawn only once published: its heights, its rectangle, its g
   expect(t.pages.size).toBe(0);
   expect(t.pages.version).toBe(v0 + 1);
   expect(t.finest).toBe(10);
-  // (one submission for every mip of every page written; a pass a texture, a mip and a layer — not a tile's)
+  // (B5, 16 Dec 2026: the imagery mips' pipeline compiled asynchronously, asked at this first publication — not in yet: the pages
+  // written, their mips kept queued, nothing submitted)
+  expect(n.submits - s0).toBe(0);
+  const first = t.pubLog.at(-1)!;
+  expect(first.tiles).toBe(wanted.length);
+  expect(first.submits).toBe(0);
+  // (an image later, the pipeline in: one submission for every mip of every page written; a pass a texture, a mip and a layer — not a
+  // tile's)
+  await Bun.sleep(0);
+  t.publish(Number.POSITIVE_INFINITY);
+  t.pubFrame();
   expect(n.submits - s0).toBe(1);
   const row = t.pubLog.at(-1)!;
   expect(row.submits).toBe(1);
-  expect(row.tiles).toBe(wanted.length);
+  expect(row.mipPasses).toBeGreaterThan(0);
   expect(row.mipPasses).toBeLessThan(wanted.length * 4);
   // (the CPU's ground now the tiles')
   const q: Vec3 = [Math.cos(45.9 * deg) * Math.cos(6.87 * deg), Math.cos(45.9 * deg) * Math.sin(6.87 * deg), Math.sin(45.9 * deg)];

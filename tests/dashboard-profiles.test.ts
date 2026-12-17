@@ -33,6 +33,13 @@ test("each class with its profiles; the latest play and the nights read from the
 
 test("the repository's own: both Macs played, the nights fetched", () => {
   const s = profilesSnapshot();
-  for (const m of s.machines) expect(m.played?.envs.length ?? 0).toBeGreaterThan(0);
+  // (the classes measured — the lab's Macs —, not the estimated ones: EW1's Windows class, 17 Dec 2026, has no machine to play)
+  const estimated = new Set(MACHINE_CLASSES.filter((c) => c.estimated).map((c) => c.id));
+  expect(estimated.has("windows-small")).toBe(true);
+  for (const m of s.machines) {
+    if (estimated.has(m.id)) expect(m.played).toBeNull();
+    else expect(m.played?.envs.length ?? 0).toBeGreaterThan(0);
+  }
+  expect(s.machines.filter((m) => !estimated.has(m.id)).map((m) => m.id)).toEqual(["m1max", "kerr-mini"]);
   expect(s.nights.length).toBeGreaterThan(0);
 });

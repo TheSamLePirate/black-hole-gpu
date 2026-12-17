@@ -20,6 +20,8 @@ afterAll(async () => {
 });
 
 beforeAll(async () => {
+  // (a page only under E2E=1: the CI's unit run — bun test, no GPU — booted it, « the page failed », 16–17 Dec 2026)
+  if (!E2E) return;
   mkdirSync(OUT, { recursive: true });
   app = await App.boot({ width: 1280, height: 800 });
   await app.waitFor(`!!document.querySelector("[data-testid=title-mode-ship]")`, 30_000);

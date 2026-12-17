@@ -34,3 +34,33 @@ test("no wait swallowed in silence: waitFor(…).catch(() => {}) replaced by app
   const theirs = files.filter((f) => OTHERS.test(f)).reduce((n, f) => n + swallowed(f), 0);
   expect(theirs).toBeLessThanOrEqual(1);
 });
+
+// (17 Dec 2026: a probe's top-level beforeAll booted the page under the CI's plain `bun test` — no E2E=1, no GPU —, « the page's start:
+// the page failed », the main revision's build red. A file's own beforeAll — at its top level, not inside a describe.skipIf(!E2E) —
+// that boots a page asks for E2E first)
+const DEEP = (d: string): string[] =>
+  readdirSync(d, { withFileTypes: true }).flatMap((e) =>
+    e.isDirectory() ? DEEP(`${d}/${e.name}`) : e.name.endsWith(".e2e.test.ts") ? [`${d}/${e.name}`] : [],
+  );
+/** the top-level beforeAll blocks that reach App.boot( without an E2E check before it */
+export function unguardedBoots(src: string): number {
+  let n = 0;
+  for (const m of src.matchAll(/^beforeAll\(/gm)) {
+    const body = src.slice(m.index!, m.index! + 4000);
+    const boot = body.indexOf("App.boot(");
+    const end = body.search(/\n\}\)?[,;]?/);
+    if (boot < 0 || (end >= 0 && end < boot)) continue;
+    if (!/\bE2E\b/.test(body.slice(0, boot))) n++;
+  }
+  return n;
+}
+test("a top-level beforeAll boots a page only under E2E=1 (the CI's unit run has no GPU)", () => {
+  const bad = DEEP(DIR).filter((f) => unguardedBoots(readFileSync(f, "utf8")) > 0);
+  expect(bad.map((f) => f.slice(DIR.length + 1))).toEqual([]);
+  // (witnesses: the probe's old block seen, the guarded one and a describe's indented one not)
+  expect(unguardedBoots("beforeAll(async () => {\n  app = await App.boot({});\n});\n")).toBe(1);
+  expect(unguardedBoots("beforeAll(async () => {\n  if (!E2E) return;\n  app = await App.boot({});\n});\n")).toBe(0);
+  expect(unguardedBoots("describe.skipIf(!E2E)('x', () => {\n  beforeAll(async () => {\n    app = await App.boot({});\n  });\n});\n")).toBe(
+    0,
+  );
+});

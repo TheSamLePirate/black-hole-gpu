@@ -13,6 +13,9 @@ export function withGpuStubs(dev: GPUDevice): GPUDevice {
   const stubs = {
     createShaderModule: () => ({}),
     createRenderPipeline: () => ({ getBindGroupLayout: () => ({}) }),
+    // (the pipelines made asynchronously since B5 — PLAN-REGLAGES-MACHINES, 16 Dec 2026: earth-tiles.ts askOrthoMip —: resolved at once)
+    createRenderPipelineAsync: () => Promise.resolve({ getBindGroupLayout: () => ({}) }),
+    createComputePipelineAsync: () => Promise.resolve({ getBindGroupLayout: () => ({}) }),
     createBuffer: () => ({ destroy() {} }),
     createBindGroup: () => ({}),
     createCommandEncoder: () => ({ beginRenderPass: () => pass, finish: () => ({}) }),

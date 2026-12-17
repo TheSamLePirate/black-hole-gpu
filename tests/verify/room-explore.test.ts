@@ -96,8 +96,11 @@ const heard = async (w: W) => {
   // (each order that can be answered, answered — a burst: the inbox's share —; then a moment for a second answer to show)
   const want = w.sent.filter(live);
   const n = want.length > INBOX_BURST ? INBOX_BURST : want.length;
+  // (an order sent again — its id answered already —: a second answer is what ROOM-1 looks for, and it has no first one to wait on;
+  // 60 ms missed it on the CI's loaded runner, the witness « nothing seen » twice on 17 Dec 2026: a longer moment for it alone)
+  const repeat = want.some(got);
   await until(() => want.filter(got).length >= n, want.length ? 1500 : 0);
-  await until(() => false, want.length ? 60 : 150);
+  await until(() => false, repeat ? 400 : want.length ? 60 : 150);
 };
 
 const ACTIONS: ExploreAction<W>[] = [
