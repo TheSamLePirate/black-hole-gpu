@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 17 déc. 01:55 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 17 déc. 02:00 UTC)
 
 **Décision de Sam (15 déc.) : plus de mode tracé à la surface de la Terre.** Le sol et le décor proches se rendent en raster
 seulement ; le chemin tracé n'y est plus validé ni mesuré. Son retrait (réglage `earthPipeline`, noyaux, compilations) reste à
@@ -34,7 +34,7 @@ dater ([GRAPHICS-PIPELINE](docs/GRAPHICS-PIPELINE.md) §5.1).
 **Jouable partout (15 déc.)** — [PLAN-REGLAGES-MACHINES](docs/PLAN-REGLAGES-MACHINES.md) §0 quinquies : plancher de 30 images/s sur
 le M1 Max et de 24 sur le mini ; compilations prévues, sans image figée ; cockpit vivant et monde filaire pendant les attentes,
 simulation figée. Chantiers A (mesure) → B + C → D. A0–A5 faits (registre des attentes, matrice mesurée sur les deux Macs, premier parcours à froid, orbite tracée inventoriée, boutons
-classés) ; B1 (clé en fonction pure) et B2 (étage 0 : plus d'image figée quand une clé manque, e2e `stage0`) faits ; B3 (file d'anticipation unique ; les menus — galerie, météo, Charger — compilent d'avance leurs choix, D36) et B4 (calibration après un changement des shaders) faits en première étape, ainsi que C1 (un seul état d'attente, `__bh.loads.wait()`, lu par TARS) et cinq lots de B5 (pipelines tardifs une fois par device, asynchrones, la verrière du vaisseau demandée d'avance ; cliquet LOAD-4 35 → 0 en cinq lots : plus aucun pipeline synchrone hors d'un constructeur) ; Fin de B rejouée à vrai froid sur kerr-mini et le M1 Max, vaisseau, F-35 et A320 : 0 ms d'image figée, voile 3,1–3,5 s, sous le seuil de D39 (≤ 5 s) : RM9 fini ; la saccade du lancement à froid corrigée (le gouverneur du bloc gelé tant que la sonde attendait : kerr-mini 48 → 8 à-coups, p95 267 → 50 ms) — **B fini** ; au lancement à froid, le fil principal n'attend plus le processus GPU (17 déc. : tâches longues 4,4–5,1 s → 0,12 s, p95 50 → 34 ms sur kerr-mini ; les trous de plus de 250 ms, eux, restent : la traduction du noyau) ; D40 : le départ « vaisseau, du côté de Gargantua » compilé dès le titre (prêt 15 s avant le choix, contre 17 s d'attente après ; trous 5,1 → 3,3–3,9 s), puis EW2 (le noyau général allégé). B3 : les compilations d'avance attendent un moment calme (D38 ; M1 Max : 0 à-coup mains sur les commandes, 58–91 ms par démarrage sinon). B5 bits tous jugés, tous restent : l'aurore (+5,8 %), la météo proche (+9,6 %), polarisation, jet, point chaud et flot chaud (D37 décidée puis annulée : seuls ils ne coûtent rien, ensemble +21 % à la passe « trace » de kerr-mini). **Gros e2e de fin de B à vrai froid sur le mini : 0 s d'image
+classés) ; B1 (clé en fonction pure) et B2 (étage 0 : plus d'image figée quand une clé manque, e2e `stage0`) faits ; B3 (file d'anticipation unique ; les menus — galerie, météo, Charger — compilent d'avance leurs choix, D36) et B4 (calibration après un changement des shaders) faits en première étape, ainsi que C1 (un seul état d'attente, `__bh.loads.wait()`, lu par TARS) et cinq lots de B5 (pipelines tardifs une fois par device, asynchrones, la verrière du vaisseau demandée d'avance ; cliquet LOAD-4 35 → 0 en cinq lots : plus aucun pipeline synchrone hors d'un constructeur) ; Fin de B rejouée à vrai froid sur kerr-mini et le M1 Max, vaisseau, F-35 et A320 : 0 ms d'image figée, voile 3,1–3,5 s, sous le seuil de D39 (≤ 5 s) : RM9 fini ; la saccade du lancement à froid corrigée (le gouverneur du bloc gelé tant que la sonde attendait : kerr-mini 48 → 8 à-coups, p95 267 → 50 ms) — **B fini** ; au lancement à froid, le fil principal n'attend plus le processus GPU (17 déc. : tâches longues 4,4–5,1 s → 0,12 s, p95 50 → 34 ms sur kerr-mini ; les trous de plus de 250 ms, eux, restent : la traduction du noyau) ; D40 : le départ « vaisseau, du côté de Gargantua » compilé dès le titre (prêt 15 s avant le choix, contre 17 s d'attente après ; trous 5,1 → 3,3–3,9 s) ; EW2 clos (D41 : le noyau général, compilé seulement à la demande, n'est pas allégé) — **il ne reste au plan que EW3, un vrai PC Windows**. B3 : les compilations d'avance attendent un moment calme (D38 ; M1 Max : 0 à-coup mains sur les commandes, 58–91 ms par démarrage sinon). B5 bits tous jugés, tous restent : l'aurore (+5,8 %), la météo proche (+9,6 %), polarisation, jet, point chaud et flot chaud (D37 décidée puis annulée : seuls ils ne coûtent rien, ensemble +21 % à la passe « trace » de kerr-mini). **Gros e2e de fin de B à vrai froid sur le mini : 0 s d'image
 figée (avant 20,3 s), voile du lancement 3,1 s (avant 27,9 s)** ; reste la saccade (≈ 0,7 s entre images pendant les compilations).
 chantier C fini (C1–C6, gros e2e à vrai froid sur kerr-mini : 0 s d'image figée, 0 s aveugle) ; B6 attend Q24, Q19 appliquée selon
 sa proposition, Q20 (style du filaire) à Sam. D1 (le classificateur d'environnement), D2 (le banc de coût par environnement sur les
@@ -178,6 +178,17 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-17 02:00 UTC — PLAN-REGLAGES-MACHINES D41 : EW2 clos, le noyau général reste tel quel
+
+- **Décision de Sam (D41)** : ne pas alléger le noyau général. Ma question de D40 le présentait à tort comme le noyau qui
+  dessine pendant les compilations. Il n'est en fait compilé qu'à la demande (`generalOnDemand`, P8), et l'étage 0 dessine
+  pendant les attentes. L'alléger ne gagnerait donc rien dans le parcours du joueur.
+- **Estimation statique** : une variante « loin de la Terre » ferait 119 k → environ 25 k lignes dépliées
+  (`wgsl-inline-size general main --stub …`). Ce n'est pas une mesure de compilation.
+- **État** : EW2 est clos. Au plan des réglages par machine, il ne reste que EW3 : un vrai PC Windows (le PC RTX 4050
+  attendu) ou une fiche machine renvoyée par un joueur volontaire (EW4).
+- **Aucun code changé** dans ce lot (plan et journal seulement).
 
 ### 2026-12-17 01:55 UTC — PLAN-REGLAGES-MACHINES D40 : le départ le plus probable compilé dès le titre
 
