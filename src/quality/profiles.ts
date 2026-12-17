@@ -32,6 +32,9 @@ export interface MachineFingerprint {
   dpr: number;
   /** the display's refresh interval measured by the loop [ms] (0: not yet) */
   refreshMs: number;
+  /** EW1: a Windows PC (the user agent's platform), and the hardware tier the game holds — guessed, then measured (tier.ts) */
+  windows?: boolean;
+  tierLevel?: number;
 }
 
 export interface MachineClass {
@@ -42,8 +45,20 @@ export interface MachineClass {
   aimFps: number;
   /** the GPU's frame time hot (the state a long play leaves it in) over cool (the bench's) — the floor is judged sustained (J0 §2) */
   heat?: number;
-  /** how it is told from the others: every field given must match */
-  match: { vendor?: RegExp; architecture?: RegExp; cores?: number; dpr?: number; refreshHz?: [number, number] };
+  /** how it is told from the others: every field given must match (`tierMax`: the tier held at most — measured down from a guess) */
+  match: {
+    vendor?: RegExp;
+    architecture?: RegExp;
+    cores?: number;
+    dpr?: number;
+    refreshHz?: [number, number];
+    windows?: boolean;
+    tierMax?: number;
+  };
+  /** EW1: a class with no sheet of its own takes another's measured profiles — its precision values, its own budget —, estimated */
+  borrows?: string;
+  /** its figures estimated (no machine of the class measured): said wherever it is shown */
+  estimated?: boolean;
 }
 
 /** the classes measured (the lab's two Macs): Apple GPUs say no model — told apart by their cores and their screen's pixel ratio (the
@@ -68,6 +83,19 @@ export const MACHINE_CLASSES: MachineClass[] = [
     aimFps: 30,
     match: { vendor: /apple/i, cores: 8, dpr: 1 },
   },
+  {
+    // (PLAN-REGLAGES-MACHINES EW1 — Sam's D30, Q28, 16 Dec 2026: a small graphics card, GTX 1650 / RX 6400 class, floor 30. A dedicated
+    // NVIDIA or AMD card on Windows is guessed at tier 3 (tier.ts) — a small one measured down to 2 or under by the tier's governor —:
+    // told by that measured tier. No such machine in the lab: its profiles kerr-mini's, the lightest measured — the precision values,
+    // its own budget —, estimated until EW3 plays one. Aim: the game's 60 (Sam fixed the floor only).)
+    id: "windows-small",
+    label: "Windows, small graphics card (estimated)",
+    floorFps: 30,
+    aimFps: 60,
+    match: { vendor: /nvidia|amd|ati/i, windows: true, tierMax: 2 },
+    borrows: "kerr-mini",
+    estimated: true,
+  },
 ];
 
 /** the class a fingerprint belongs to, null when none matches (an unknown machine) */
@@ -80,6 +108,8 @@ export function recogniseMachine(fp: MachineFingerprint, classes = MACHINE_CLASS
     if (m.cores !== undefined && m.cores !== fp.cores) continue;
     if (m.dpr !== undefined && m.dpr !== fp.dpr) continue;
     if (m.refreshHz && !(hz >= m.refreshHz[0] && hz <= m.refreshHz[1])) continue;
+    if (m.windows !== undefined && m.windows !== !!fp.windows) continue;
+    if (m.tierMax !== undefined && !(fp.tierLevel !== undefined && fp.tierLevel <= m.tierMax)) continue;
     return c;
   }
   return null;
@@ -206,10 +236,35 @@ export function optimise(c: EnvCosts, machine: MachineClass, source: string): Pr
 }
 
 /** the profile of a machine in an environment, null when none was measured */
-export function profileFor(machine: string | null, env: EnvId | null, profiles: readonly Profile[]): Profile | null {
+export function profileFor(
+  machine: string | null,
+  env: EnvId | null,
+  profiles: readonly Profile[],
+  classes: readonly MachineClass[] = MACHINE_CLASSES,
+): Profile | null {
   if (!machine || !env) return null;
-  return profiles.find((p) => p.machine === machine && p.env === env) ?? null;
+  const own = profiles.find((p) => p.machine === machine && p.env === env);
+  if (own) return own;
+  // (EW1: a class that borrows — no sheet of its own —: the lender's profile, its budget the class's aim, said estimated)
+  const c = classes.find((x) => x.id === machine);
+  const lent = c?.borrows ? profiles.find((p) => p.machine === c.borrows && p.env === env) : undefined;
+  if (!c || !lent) return null;
+  const key = `${machine}|${env}`;
+  let p = BORROWED.get(key);
+  if (!p || p.source !== `${lent.source} (borrowed from ${c.borrows}, estimated)`)
+    BORROWED.set(
+      key,
+      (p = {
+        ...lent,
+        machine,
+        settings: { ...lent.settings, realtimeBudget: Math.round(1000 / c.aimFps) },
+        source: `${lent.source} (borrowed from ${c.borrows}, estimated)`,
+      }),
+    );
+  return p;
 }
+/** the borrowed profiles made, one object each (the caller tells a change of profile by identity — machine.ts) */
+const BORROWED = new Map<string, Profile>();
 
 /**
  * RM13 — the machine kit's proposal for a machine no class recognises: a class told by its adapter's vendor, its cores and its screen's

@@ -25,10 +25,21 @@ export class MachineNow {
   private known = false;
 
   /** this frame's: null while the display's refresh is not yet measured, or for an unknown machine */
-  update(adapter: AdapterLike | null | undefined, refreshMs: number, env: EnvId | null): { settings: Profile["settings"] } | null {
+  update(
+    adapter: AdapterLike | null | undefined,
+    refreshMs: number,
+    env: EnvId | null,
+    tierLevel?: number,
+  ): { settings: Profile["settings"] } | null {
     if (!adapter) return null;
-    // (taken again while the refresh measured changes — it settles down from the boot's slow frames: quality-policy displayRefresh)
-    if (refreshMs > 0 && (!this.known || Math.abs(refreshMs - (this.state.fingerprint?.refreshMs ?? 0)) > 0.05)) {
+    // (taken again while the refresh measured changes — it settles down from the boot's slow frames: quality-policy displayRefresh —,
+    // or the tier — measured up or down by its governor: EW1's class is told by it)
+    if (
+      refreshMs > 0 &&
+      (!this.known ||
+        Math.abs(refreshMs - (this.state.fingerprint?.refreshMs ?? 0)) > 0.05 ||
+        tierLevel !== this.state.fingerprint?.tierLevel)
+    ) {
       const nav = globalThis.navigator as (Navigator & { deviceMemory?: number }) | undefined;
       const scr = globalThis.screen;
       const fp: MachineFingerprint = {
@@ -40,6 +51,10 @@ export class MachineNow {
         screen: [scr?.width ?? 0, scr?.height ?? 0],
         dpr: globalThis.devicePixelRatio ?? 1,
         refreshMs: +refreshMs.toFixed(2),
+        windows: /^win/i.test(
+          (nav as (Navigator & { userAgentData?: { platform?: string } }) | undefined)?.userAgentData?.platform ?? nav?.platform ?? "",
+        ),
+        tierLevel,
       };
       this.state.fingerprint = fp;
       this.state.class = recogniseMachine(fp);

@@ -1156,7 +1156,9 @@ resident round the eye), `gearDown`. Read only: no profile is applied from it ye
 The machine as the game sees it (PLAN-REGLAGES-MACHINES D4 = RM7, 15 Dec 2026 — `src/quality/machine.ts`, `profiles.ts`):
 `fingerprint` (`vendor`, `architecture`, `description` of the adapter, `cores` — `navigator.hardwareConcurrency` —, `memoryGB`,
 `screen`, `dpr`, `refreshMs` the display's measured refresh; null before it is measured), `class` the class recognised
-(`MACHINE_CLASSES`: `m1max`, `kerr-mini` — their floor and aim in images/s; null: an unknown machine, the guessed tier alone), `profile`
+(`MACHINE_CLASSES`: `m1max`, `kerr-mini` — their floor and aim in images/s —, `windows-small` — EW1, a Windows PC with an NVIDIA/AMD
+card at tier ≤ 2, `estimated: true`, `borrows: "kerr-mini"`: its profile is kerr-mini's with its own budget, source said "estimated";
+null: an unknown machine, the guessed tier alone; the fingerprint also carries `windows` and `tierLevel`), `profile`
 the profile taken in the environment now (`profiles-data.ts`, written by `bun scripts/profiles.ts --write` from D2's sheets; null:
 none measured there — the class's budget alone), `budgetMs` the frame time the governors aim at now (`renderer.frameBudget`: in Game's
 automatic mode the profile's budget unless `realtimeBudget` was changed by hand). The profile also replaces the tier's guessed caps of

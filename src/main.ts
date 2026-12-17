@@ -12851,7 +12851,7 @@ async function main() {
         });
         // (D4 — the machine recognised, its profile in this environment: what the governors aim at and the tracer's precision, in
         // Game's automatic mode — quality/machine.ts)
-        const profile = machineNow.update(renderer.adapter, renderer.refreshMs, envTracker.state.id);
+        const profile = machineNow.update(renderer.adapter, renderer.refreshMs, envTracker.state.id, renderer.tier.level);
         // (another profile — another environment —: the targets made again at its pixel ratio and the raster's scale)
         if (profile !== renderer.profile) {
           renderer.profile = profile;

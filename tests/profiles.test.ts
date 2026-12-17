@@ -243,3 +243,36 @@ describe("the ladder (a knob at two lighter values) and the heat", () => {
     expect(p.settings.pixelRatio).toBeDefined();
   });
 });
+
+// EW1 (Sam's D30, 16 Dec 2026): a Windows PC with a small graphics card — a dedicated NVIDIA/AMD card measured down to tier 2 or under —
+// is the class « windows-small », floor 30, aim 60; no such machine measured: kerr-mini's profiles, its own budget, estimated.
+describe("EW1 — the estimated class of a Windows PC with a small graphics card", () => {
+  const win = (o: Partial<MachineFingerprint>) =>
+    fp({ vendor: "nvidia", architecture: "turing", cores: 12, dpr: 1, screen: [1920, 1080], windows: true, tierLevel: 2, ...o });
+  test("recognised by Windows, an NVIDIA or AMD card, the tier measured at 2 or under", () => {
+    expect(recogniseMachine(win({}))?.id).toBe("windows-small");
+    expect(recogniseMachine(win({ vendor: "amd", architecture: "rdna-2", tierLevel: 1 }))?.id).toBe("windows-small");
+    // (negative: the guessed tier of a dedicated card — 3 —, a Mac, an Intel iGPU, a tier not known yet)
+    expect(recogniseMachine(win({ tierLevel: 3 }))).toBeNull();
+    expect(recogniseMachine(win({ windows: false }))).toBeNull();
+    expect(recogniseMachine(win({ vendor: "intel" }))).toBeNull();
+    expect(recogniseMachine(win({ tierLevel: undefined }))).toBeNull();
+    // (the lab's Macs still theirs, whatever their tier)
+    expect(recogniseMachine(fp({ tierLevel: 1 }))?.id).toBe("m1max");
+  });
+  test("its profiles kerr-mini's precision values, its own budget (60 images/s), said estimated, one object each", () => {
+    const c = MACHINE_CLASSES.find((x) => x.id === "windows-small")!;
+    expect(c.floorFps).toBe(30);
+    expect(c.estimated).toBe(true);
+    for (const mini of PROFILES.filter((p) => p.machine === "kerr-mini")) {
+      const p = profileFor("windows-small", mini.env, PROFILES)!;
+      expect(p.machine).toBe("windows-small");
+      expect({ ...p.settings, realtimeBudget: 0 }).toEqual({ ...mini.settings, realtimeBudget: 0 });
+      expect(p.settings.realtimeBudget).toBe(17);
+      expect(p.source).toContain("estimated");
+      expect(profileFor("windows-small", mini.env, PROFILES)).toBe(p);
+    }
+    // (negative: a class that borrows nothing has no profile where it was not measured)
+    expect(profileFor("m1max", "E-PISTE" as never, [])).toBeNull();
+  });
+});
