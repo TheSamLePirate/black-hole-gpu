@@ -194,6 +194,16 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2026-12-18 12:55 UTC — PLAN-SCANNER-AAA écrit : la grille de l'étage 0 devient un scanner du jeu
+
+- Contribution à la destination : §19 (une fonction de jeu qui rend lisibles le monde et son chargement), §7 (une passe par-dessus
+  l'image finie, une carte des chargements à une seule autorité).
+- Réalisé : [PLAN-SCANNER-AAA](docs/PLAN-SCANNER-AAA.md) — les décisions de Sam (SQ1–SQ7 : l'onde et le scan tenu, cinq modes,
+  le jeu pour tous, ⇧@, une roue, la qualité d'abord, mode speed), ce qui est réutilisé, les lots SC0–SC9 ; sa ligne dans la carte.
+- Preuves : documenté seulement ; rien d'implémenté.
+- Limites : l'interprétation des gestes de ⇧@ (court, double, maintenu) est à confirmer par Sam.
+- Suite : SC0 (l'état, les entrées, la vérification formelle).
+
 ### 2026-12-18 12:40 UTC — L'étage 0 apparaît et s'efface par-dessus l'image du jeu ; l'écran noir qui le suivait corrigé
 
 - Contribution à la destination : §19 (l'expérience complète : une attente ne coupe plus l'image ni ne la noircit), §7 (la mesure de
