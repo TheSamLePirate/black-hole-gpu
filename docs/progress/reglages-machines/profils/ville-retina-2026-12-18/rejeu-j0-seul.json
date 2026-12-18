@@ -1,0 +1,245 @@
+{
+ "schema": "kerr-bench/3",
+ "runId": "78631d63-93f5-456c-a5a9-7e45964d5744",
+ "depth": "standard",
+ "date": "2026-12-18T11:19:23.913Z",
+ "build": "8d5db99d0",
+ "url": "http://localhost:3232/",
+ "machineLabel": "m1max",
+ "durationS": 27,
+ "cancelled": false,
+ "browser": {
+  "platform": "macOS",
+  "engine": "Google Chrome 159"
+ },
+ "gpu": {
+  "vendor": "apple",
+  "architecture": "metal-3",
+  "description": "",
+  "fallback": false
+ },
+ "features": [
+  "bgra8unorm-storage",
+  "chromium-experimental-sampling-resource-table",
+  "chromium-experimental-subgroup-matrix",
+  "clip-distances",
+  "core-features-and-limits",
+  "depth-clip-control",
+  "depth32float-stencil8",
+  "dual-source-blending",
+  "float32-blendable",
+  "float32-filterable",
+  "indirect-first-instance",
+  "primitive-index",
+  "rg11b10ufloat-renderable",
+  "shader-f16",
+  "subgroup-size-control",
+  "subgroups",
+  "texture-component-swizzle",
+  "texture-compression-astc",
+  "texture-compression-astc-sliced-3d",
+  "texture-compression-bc",
+  "texture-compression-bc-sliced-3d",
+  "texture-compression-etc2",
+  "texture-compression-unaligned",
+  "texture-formats-tier1",
+  "texture-formats-tier2",
+  "timestamp-query"
+ ],
+ "limits": {
+  "maxStorageBuffersPerShaderStage": 10,
+  "maxSampledTexturesPerShaderStage": 48,
+  "maxBufferSize": 4294967292,
+  "maxStorageBufferBindingSize": 4294967292,
+  "maxTextureDimension2D": 16384,
+  "maxComputeInvocationsPerWorkgroup": 1024,
+  "maxComputeWorkgroupStorageSize": 32768,
+  "maxBindGroups": 4
+ },
+ "screen": {
+  "css": [
+   1800,
+   1169
+  ],
+  "dpr": 2,
+  "gamut": "p3",
+  "hdr": true
+ },
+ "fingerprint": {
+  "vendor": "apple",
+  "architecture": "metal-3",
+  "description": "",
+  "cores": 10,
+  "memoryGB": 32,
+  "screen": [
+   1800,
+   1169
+  ],
+  "dpr": 2,
+  "refreshMs": 8.35,
+  "windows": false,
+  "tierLevel": 2
+ },
+ "tier": {
+  "level": 2,
+  "label": "apple · metal-3 · 32 GB"
+ },
+ "class": {
+  "id": "m1max",
+  "label": "M1 Max",
+  "floorFps": 30,
+  "aimFps": 60,
+  "recognised": true,
+  "estimated": false
+ },
+ "viewport": [
+  1800,
+  1130,
+  2
+ ],
+ "boot": {
+  "firstImageMs": 2098,
+  "stages": [
+   {
+    "id": "ephemeris",
+    "ms": 135
+   },
+   {
+    "id": "sky",
+    "ms": 2013
+   },
+   {
+    "id": "stars",
+    "ms": 1603
+   },
+   {
+    "id": "gpu",
+    "ms": 16
+   },
+   {
+    "id": "shaders",
+    "ms": 1112
+   },
+   {
+    "id": "pipelines",
+    "ms": 1538
+   }
+  ]
+ },
+ "envs": [
+  {
+   "id": "j0",
+   "env": "E-VILLE",
+   "seen": "E-MER",
+   "label": "J0 Toulon-Hyères, the coast",
+   "status": "ok",
+   "missing": [],
+   "place": {
+    "lat": 43.06,
+    "lon": 6.316,
+    "altSea": 442,
+    "pitchDeg": 5,
+    "bankDeg": 0
+   },
+   "waits": {
+    "kernelsMs": 569,
+    "dataMs": 1664,
+    "againMs": 0
+   },
+   "loads": {
+    "kernels": {
+     "n": 18,
+     "ms": 2035,
+     "longestMs": 332,
+     "failed": 0
+    },
+    "pipelines": {
+     "n": 57,
+     "ms": 5261,
+     "longestMs": 237
+    },
+    "tiles": {
+     "n": 1298,
+     "failed": 42
+    },
+    "textures": {
+     "n": 50
+    },
+    "network": {
+     "n": 19,
+     "failed": 1
+    },
+    "workers": {
+     "n": 1083
+    },
+    "stages": [
+     "Planets & moons — the solar system's maps",
+     "The Earth — day, night, clouds and relief",
+     "The Ranger — hull & mounts",
+     "The space station"
+    ]
+   },
+   "play": {
+    "seconds": 20,
+    "images": 1134,
+    "fps": 59.9,
+    "p50": 16.7,
+    "p95": 26.9,
+    "p99": 38.3,
+    "over33": 17,
+    "histogram": [
+     28,
+     10,
+     726,
+     236,
+     54,
+     65,
+     15,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "gpuP50": 17,
+    "gpuP95": 23.1,
+    "reasons": {},
+    "block": 16,
+    "budgetMs": 15,
+    "canvas": [
+     1872,
+     1175
+    ]
+   },
+   "profile": {
+    "settings": {
+     "realtimeBudget": 17,
+     "earthRasterScale": 0.6
+    },
+    "source": "m1max-2026-12-15.json + m1max-2026-12-15-ladder.json (89023bb8f, 2026-12-15)"
+   },
+   "verdict": "held",
+   "costs": null,
+   "vramMiB": 2108
+  }
+ ],
+ "journey": null,
+ "witness": null,
+ "proposed": null,
+ "score": {
+  "kerrScore": 3952,
+  "partial": true,
+  "held": 1,
+  "near": 0,
+  "under": 0,
+  "measured": 1
+ },
+ "memory": {
+  "peakMiB": 2395.2307513554892
+ },
+ "errors": {
+  "gpu": 0,
+  "caught": {},
+  "deviceLost": null
+ }
+}

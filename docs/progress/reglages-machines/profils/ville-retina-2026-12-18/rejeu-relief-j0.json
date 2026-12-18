@@ -1,0 +1,339 @@
+{
+ "schema": "kerr-bench/3",
+ "runId": "b35db3d9-9fa1-4079-bd57-02240c930513",
+ "depth": "standard",
+ "date": "2026-12-18T11:20:01.525Z",
+ "build": "8d5db99d0",
+ "url": "http://localhost:3566/",
+ "machineLabel": "m1max",
+ "durationS": 111,
+ "cancelled": false,
+ "browser": {
+  "platform": "macOS",
+  "engine": "Google Chrome 159"
+ },
+ "gpu": {
+  "vendor": "apple",
+  "architecture": "metal-3",
+  "description": "",
+  "fallback": false
+ },
+ "features": [
+  "bgra8unorm-storage",
+  "chromium-experimental-sampling-resource-table",
+  "chromium-experimental-subgroup-matrix",
+  "clip-distances",
+  "core-features-and-limits",
+  "depth-clip-control",
+  "depth32float-stencil8",
+  "dual-source-blending",
+  "float32-blendable",
+  "float32-filterable",
+  "indirect-first-instance",
+  "primitive-index",
+  "rg11b10ufloat-renderable",
+  "shader-f16",
+  "subgroup-size-control",
+  "subgroups",
+  "texture-component-swizzle",
+  "texture-compression-astc",
+  "texture-compression-astc-sliced-3d",
+  "texture-compression-bc",
+  "texture-compression-bc-sliced-3d",
+  "texture-compression-etc2",
+  "texture-compression-unaligned",
+  "texture-formats-tier1",
+  "texture-formats-tier2",
+  "timestamp-query"
+ ],
+ "limits": {
+  "maxStorageBuffersPerShaderStage": 10,
+  "maxSampledTexturesPerShaderStage": 48,
+  "maxBufferSize": 4294967292,
+  "maxStorageBufferBindingSize": 4294967292,
+  "maxTextureDimension2D": 16384,
+  "maxComputeInvocationsPerWorkgroup": 1024,
+  "maxComputeWorkgroupStorageSize": 32768,
+  "maxBindGroups": 4
+ },
+ "screen": {
+  "css": [
+   1800,
+   1169
+  ],
+  "dpr": 2,
+  "gamut": "p3",
+  "hdr": true
+ },
+ "fingerprint": {
+  "vendor": "apple",
+  "architecture": "metal-3",
+  "description": "",
+  "cores": 10,
+  "memoryGB": 32,
+  "screen": [
+   1800,
+   1169
+  ],
+  "dpr": 2,
+  "refreshMs": 8.35,
+  "windows": false,
+  "tierLevel": 2
+ },
+ "tier": {
+  "level": 2,
+  "label": "apple · metal-3 · 32 GB"
+ },
+ "class": {
+  "id": "m1max",
+  "label": "M1 Max",
+  "floorFps": 30,
+  "aimFps": 60,
+  "recognised": true,
+  "estimated": false
+ },
+ "viewport": [
+  1800,
+  1130,
+  2
+ ],
+ "boot": {
+  "firstImageMs": 1953,
+  "stages": [
+   {
+    "id": "ephemeris",
+    "ms": 114
+   },
+   {
+    "id": "sky",
+    "ms": 1856
+   },
+   {
+    "id": "stars",
+    "ms": 1475
+   },
+   {
+    "id": "gpu",
+    "ms": 9
+   },
+   {
+    "id": "shaders",
+    "ms": 1019
+   },
+   {
+    "id": "pipelines",
+    "ms": 1415
+   }
+  ]
+ },
+ "envs": [
+  {
+   "id": "relief",
+   "env": "E-RELIEF",
+   "seen": "E-RELIEF",
+   "label": "Low flight over the Alps",
+   "status": "ok",
+   "missing": [],
+   "place": {
+    "lat": 45.848,
+    "lon": 6.749,
+    "altSea": 2434,
+    "pitchDeg": 9.3,
+    "bankDeg": 0
+   },
+   "waits": {
+    "kernelsMs": 566,
+    "dataMs": 1704,
+    "againMs": 0
+   },
+   "loads": {
+    "kernels": {
+     "n": 18,
+     "ms": 1929,
+     "longestMs": 264,
+     "failed": 0
+    },
+    "pipelines": {
+     "n": 57,
+     "ms": 5229,
+     "longestMs": 253
+    },
+    "tiles": {
+     "n": 813,
+     "failed": 2
+    },
+    "textures": {
+     "n": 45
+    },
+    "network": {
+     "n": 18,
+     "failed": 1
+    },
+    "workers": {
+     "n": 674
+    },
+    "stages": [
+     "Planets & moons — the solar system's maps",
+     "The Earth — day, night, clouds and relief",
+     "The Ranger — hull & mounts",
+     "The space station"
+    ]
+   },
+   "play": {
+    "seconds": 20,
+    "images": 1193,
+    "fps": 59.9,
+    "p50": 16.7,
+    "p95": 23.6,
+    "p99": 34.5,
+    "over33": 22,
+    "histogram": [
+     50,
+     164,
+     572,
+     207,
+     149,
+     37,
+     12,
+     2,
+     0,
+     0,
+     0,
+     0
+    ],
+    "gpuP50": 11.2,
+    "gpuP95": 19.8,
+    "reasons": {},
+    "block": 6,
+    "budgetMs": 15,
+    "canvas": [
+     1080,
+     678
+    ]
+   },
+   "profile": {
+    "settings": {
+     "realtimeBudget": 17,
+     "earthRasterScale": 0.6,
+     "pixelRatio": 0.6
+    },
+    "source": "m1max-2026-12-15.json + m1max-2026-12-15-ladder.json (89023bb8f, 2026-12-15)"
+   },
+   "verdict": "held",
+   "costs": null,
+   "vramMiB": 1781
+  },
+  {
+   "id": "j0",
+   "env": "E-VILLE",
+   "seen": "E-VILLE",
+   "label": "J0 Toulon-Hyères, the coast",
+   "status": "partial",
+   "missing": [
+    "the Earth's data not settled at 60 s"
+   ],
+   "place": {
+    "lat": 43.06,
+    "lon": 6.216,
+    "altSea": 500,
+    "pitchDeg": 5.5,
+    "bankDeg": -0.1
+   },
+   "waits": {
+    "kernelsMs": 0,
+    "dataMs": 60001,
+    "againMs": 0
+   },
+   "loads": {
+    "kernels": {
+     "n": 0,
+     "ms": 0,
+     "longestMs": 0,
+     "failed": 0
+    },
+    "pipelines": {
+     "n": 0,
+     "ms": 0,
+     "longestMs": 0
+    },
+    "tiles": {
+     "n": 958,
+     "failed": 96
+    },
+    "textures": {
+     "n": 0
+    },
+    "network": {
+     "n": 0,
+     "failed": 0
+    },
+    "workers": {
+     "n": 816
+    },
+    "stages": []
+   },
+   "play": {
+    "seconds": 20,
+    "images": 1074,
+    "fps": 59.2,
+    "p50": 16.9,
+    "p95": 27.9,
+    "p99": 39,
+    "over33": 21,
+    "histogram": [
+     45,
+     5,
+     568,
+     201,
+     121,
+     114,
+     12,
+     4,
+     4,
+     0,
+     0,
+     0
+    ],
+    "gpuP50": 18.1,
+    "gpuP95": 26.1,
+    "reasons": {},
+    "block": 16,
+    "budgetMs": 15,
+    "canvas": [
+     1800,
+     1130
+    ]
+   },
+   "profile": {
+    "settings": {
+     "realtimeBudget": 17,
+     "earthRasterScale": 0.6,
+     "pixelRatio": 1
+    },
+    "source": "m1max-2026-12-15.json + m1max-2026-12-15-ladder.json (89023bb8f, 2026-12-15) — borrowed from E-MER — tightened by D's big e2e (scripts/profiles.ts TIGHTEN)"
+   },
+   "verdict": "held",
+   "costs": null,
+   "vramMiB": 2084
+  }
+ ],
+ "journey": null,
+ "witness": null,
+ "proposed": null,
+ "score": {
+  "kerrScore": 1948,
+  "partial": true,
+  "held": 2,
+  "near": 0,
+  "under": 0,
+  "measured": 2
+ },
+ "memory": {
+  "peakMiB": 2393.573100090027
+ },
+ "errors": {
+  "gpu": 0,
+  "caught": {},
+  "deviceLost": null
+ }
+}
