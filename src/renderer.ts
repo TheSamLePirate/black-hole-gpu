@@ -2,7 +2,7 @@ import { type EotsAsk, type EotsTarget, eotsAxes, type HotSpot, MESH_MAX, Therma
 import { TrafficLightRenderer, type TrafficLamp } from "./traffic/light-renderer";
 import { buildLoadMap, LOAD_LEVEL_FLOATS, LOAD_MAP_ROWS, LOAD_MAP_W } from "./scanner/load-map";
 import { curvatureRadius, SCAN_FLAGS, SCAN_SPACE_POINTS, type ScanEye, type ScanFrame, ScanPass, type ScanRaster } from "./scanner/pass";
-import { holeRings, orbitFigures, type ScanOrbitState } from "./scanner/space";
+import { holeFrame, holeRings, orbitFigures, type ScanOrbitState } from "./scanner/space";
 import type { ScanFronts } from "./scanner/labels";
 import type { ScanView } from "./scanner/state";
 import { GisDrapePass } from "./gis/drape-pass";
@@ -7104,6 +7104,7 @@ export class Renderer {
     const nb = near ? this.lastBodies[near.index] : undefined;
     let flags = 0;
     let eye: ScanEye | null = null;
+    this.scanOnEarth = nb?.id === "earth";
     if (near && nb) {
       flags |= SCAN_FLAGS.body;
       const f = flatteningOf(nb.id);
@@ -7138,7 +7139,8 @@ export class Renderer {
     const kernel = this.stage0Now ? 2 : this.skyWaiting ? 3 : this.standInsNow.size > 0 ? 1 : 0;
     // (SC3: the load map, the frames the load mode shows over the Earth — each tile level's window and its tiles' states)
     let load: ScanFrame["load"] = null;
-    if (modes.has("load") && nb?.id === "earth") {
+    // (also in the structure mode: the aimed point's tiles' levels — the ground's detail there, SC2 — read back with the samples)
+    if ((modes.has("load") || modes.has("structure")) && nb?.id === "earth") {
       const m = buildLoadMap(this.earthTiles.loadLevels(), performance.now(), this.scanLoadSeen, this.scanLoadBufs);
       sp.writeLoad(m.texels, m.table);
       flags |= SCAN_FLAGS.load;
@@ -7148,10 +7150,13 @@ export class Renderer {
     // (SC6: the space mode's figures — the hole's rings from the camera's r, aberrated by its motion; the orbit flown about the body
     // near, its prograde, the body's sphere of influence — scanner/space.ts; the hole's side far from a planet: the prograde the
     // motion's against the ZAMO)
-    let space: Pick<ScanFrame, "rings" | "orbitPoints" | "prograde" | "soi"> = {};
+    let space: Pick<ScanFrame, "rings" | "orbitPoints" | "prograde" | "soi" | "hole"> = {};
     if (modes.has("space")) {
       const c = this.lastCam;
-      if (c.region === "hole") space.rings = { dir: aberrate([-1, 0, 0], c.beta), sines: holeRings(c.r, s.spin) };
+      if (c.region === "hole") {
+        space.rings = { dir: aberrate([-1, 0, 0], c.beta), sines: holeRings(c.r, s.spin) };
+        space.hole = holeFrame(c.r, c.theta, s.spin);
+      }
       const o = this.scanOrbit;
       const f = o && near && nb?.id === o.body ? orbitFigures(o, near, this.scanSpacePts) : null;
       if (f) {
@@ -7164,7 +7169,14 @@ export class Renderer {
       flags |= SCAN_FLAGS.space;
     }
     this.scanSpace = modes.has("space")
-      ? { orbitPoints: space.orbitPoints ?? 0, rings: !!space.rings, prograde: !!space.prograde, soi: space.soi ?? 0 }
+      ? {
+          orbitPoints: space.orbitPoints ?? 0,
+          rings: !!space.rings,
+          prograde: !!space.prograde,
+          soi: space.soi ?? 0,
+          ergosphere: !!space.hole,
+          field: !space.hole && !!near && (flags & SCAN_FLAGS.body) !== 0,
+        }
       : null;
     this.scanDrawn = sp.encode(
       enc,
@@ -7210,7 +7222,23 @@ export class Renderer {
   /** SC1: the scanner's pass (scanner/pass.ts, shaders/scanner.wgsl) */
   scanPass: ScanPass | null = null;
   /** SC6: what the space mode drew at its last frame — the orbit's points, the hole's rings, the prograde, the SOI's sine; null none */
-  scanSpace: { orbitPoints: number; rings: boolean; prograde: boolean; soi: number } | null = null;
+  scanSpace: {
+    orbitPoints: number;
+    rings: boolean;
+    prograde: boolean;
+    soi: number;
+    /** about the hole: the ergosphere's and the horizon's outlines, the bent sky's grid */
+    ergosphere: boolean;
+    /** about a body: its field's lines and equipotentials */
+    field: boolean;
+  } | null = null;
+  /** SC2, SC4, SC5: the view's samples the scanner's pass read back (scanner/samples.ts — the aimed point, the summits, the buildings),
+   *  and when their frame was drawn; null: the scan off, or none read yet */
+  get scanSamples() {
+    return this.scan?.active ? (this.scanPass?.sampled ?? null) : null;
+  }
+  /** SC4: the scan's near body the Earth at its last frame (the strip's ground under the view: its uniform's eye) */
+  scanOnEarth = false;
   /** SC5: the scan's fronts at the last frame it drew (scanner/labels.ts — the overlay's ident labels); null none */
   scanFronts: ScanFronts | null = null;
   /** SC6: the craft's state about its body (main.ts, scanner/orbit-state.ts) — the space mode's orbit; null none */

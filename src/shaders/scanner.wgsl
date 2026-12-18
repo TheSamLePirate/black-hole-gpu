@@ -25,6 +25,8 @@ struct Scan {
   rings: vec4f,  // space: up to four rings' angular radii as sines round ring.xyz (0 none): photon sphere, ISCO, 10 M, 20 M
   marks: vec4f,  // space: the prograde's direction (camera frame); w the sphere of influence's angular radius as a sine (0 none)
   time: vec4f,   // x a clock [s] (mod 4096), y the frame, z the pulse's k, w the ground's height under the eye [m] (eye.x's datum)
+  hole: vec4f,   // SC6 about the hole: x its spin a, y the camera's r [M], z the shadow's mean critical impact [M], w 1 (0: not about it)
+  axis: vec4f,   // xyz the spin axis (camera frame)
 }
 @group(2) @binding(0) var<uniform> SC: Scan;
 // (the scene's depth — post.wgsl writes it, moments.y in the tracer's unit: the raster's ground, the traced worlds, the clouds; 1e9 the
@@ -39,6 +41,12 @@ struct Scan {
 @group(2) @binding(4) var<storage, read> loadLevels: array<vec4f>;
 // (the flown craft where it went into the scene this frame — ship.ts sceneMaskOf, r 1: the live target's size; 1 × 1 none)
 @group(2) @binding(5) var craftMask: texture_2d<f32>;
+// (SC2, SC4, SC5: the view's samples read back — scanner/samples.ts: a grid SCAN_GX × SCAN_GY at its cells' centres, then the screen's
+// centre; two vec4 each: its height over the sea, its distance, its class, its identity's bits; its latitude, longitude, its relief's
+// and its imagery's finest level there (z + state / 10))
+@group(2) @binding(6) var<storage, read_write> scanSamples: array<vec4f>;
+const SCAN_GX = 48u;
+const SCAN_GY = 27u;
 
 const SF_RASTER = 1u;   // the raster's distances and identities bound (the Earth near the ground)
 const SF_WIRE = 2u;     // the mesh's lines bound this frame (structure, the raster drawn)
@@ -358,6 +366,12 @@ fn loadAt(ll: vec2f, kind: f32) -> LoadHit {
   }
   return h;
 }
+// (the finest level of a kind at a place, and its tile's state: z + state / 10; -1 none)
+fn loadZ(ll: vec2f, kind: f32) -> f32 {
+  let h = loadAt(ll, kind);
+  if (!h.found) { return -1.0; }
+  return h.z + f32(loadState(h.texel.r)) * 0.1;
+}
 fn loadInk(x: Px) -> Ink {
   var o = inkNone();
   let t = SC.time.x;
@@ -436,6 +450,13 @@ fn topoInk(x: Px) -> Ink {
     let mid = smoothstep(14.0, 18.0, slope) * (1.0 - steep);
     let hatch = step(0.55, fract((f32(x.gid.x) - f32(x.gid.y)) / 7.0));
     o.add += (vec3f(1.0, 0.2, 0.12) * steep + vec3f(1.0, 0.65, 0.1) * mid * 0.6) * hatch * 0.5 * haze;
+  }
+  // (the ground one could set down on, within 3 km: under 2.5° and bare — the raster's ground, no tree, no water, no object — marked by
+  // small green crosses; the image's own ground under them)
+  if (x.s.raster && !built && !water && x.s.code < 56.5 && x.s.d < 3000.0 && slope < 2.5) {
+    let q = vec2f(x.gid % vec2i(14)) - 7.0;
+    let cross2 = max(step(abs(q.x), 0.6) * step(abs(q.y), 3.0), step(abs(q.y), 0.6) * step(abs(q.x), 3.0));
+    o.add += vec3f(0.35, 1.0, 0.45) * cross2 * 0.55 * (1.0 - smoothstep(2000.0, 3000.0, x.s.d));
   }
   // (TAWS: the terrain within 40 km against the craft's height, the avionics' dot densities — red over it, amber within 150 m under;
   // within 300 m under, a sparse green only near (15 km): the ground the craft clears well is left to the relief)
@@ -520,6 +541,76 @@ fn spaceInk(x: Px) -> Ink {
     }
   }
   if (!sflag(SF_SPACE)) { return o; }
+  // (about a body — not the hole —: its field's lines, great circles through its centre past its limb with chevrons falling in, and
+  // its equipotentials at 1.5, 2 and 3 radii, dashed)
+  if (sflag(SF_BODY) && SC.hole.w < 0.5) {
+    let C = S.centre.xyz;
+    let dc = length(C);
+    if (dc > 1.05) {
+      let Cn = C / dc;
+      let c = dot(rd, Cn);
+      let sd = 1.0 / dc;
+      let s = sqrt(max(1.0 - c * c, 0.0));
+      if (c > 0.0 && s > sd) {
+        let pole = S.ax2.xyz - Cn * dot(S.ax2.xyz, Cn);
+        let ap = select(normalize(pole), S.up.xyz, dot(pole, pole) < 1e-8);
+        let bp = cross(Cn, ap);
+        let side = rd - Cn * c;
+        let phi = atan2(dot(side, bp), dot(side, ap));
+        let stepA = 6.2831853 / 12.0;
+        let dphi = abs(phi - stepA * round(phi / stepA));
+        let out = asin(clamp(s, 0.0, 1.0)) / asin(sd);
+        let fade = 1.0 - smoothstep(1.6, 3.0, out);
+        let chev = 0.35 + 0.65 * step(0.6, fract(out * 6.0 + SC.time.x * 0.6));
+        o.add += vec3f(0.55, 0.8, 1.0) * lineInk(dphi * s, w * 0.8) * fade * chev * 0.45;
+        var ks = array<f32, 3>(1.5, 2.0, 3.0);
+        for (var i = 0; i < 3; i++) {
+          let sk = ks[i] / dc;
+          if (sk < 0.98) {
+            let dash = step(0.45, fract(phi * 36.0 / 6.2831853));
+            o.add += vec3f(0.55, 0.8, 1.0) * ringCover(rd, Cn, sk, w * 0.7) * dash * 0.3;
+          }
+        }
+      }
+    }
+  }
+  // (about the hole: the ergosphere's outline — r = 1 + √(1 − a² cos² θ), dashed magenta — and the horizon's, unlensed (their image
+  // lies within the shadow: a schematic); the sky's grid bent by the lens, past the shadow — the weak field to second order,
+  // α = 4/b + 15π/(4b²), b the impact from the camera's r —, the light's paths read on the stars)
+  if (SC.hole.w > 0.5) {
+    let D = normalize(SC.ring.xyz);
+    let c = dot(rd, D);
+    let s = sqrt(max(1.0 - c * c, 0.0));
+    let ax = SC.axis.xyz - D * dot(SC.axis.xyz, D);
+    let ap = select(normalize(ax), S.up.xyz, dot(ax, ax) < 1e-8);
+    let bp = cross(D, ap);
+    let side = rd - D * c;
+    let phi = atan2(dot(side, bp), dot(side, ap));
+    let a = SC.hole.x;
+    let rc = max(SC.hole.y, 1.01);
+    if (c > 0.0) {
+      let cp = cos(phi);
+      let rE = 1.0 + sqrt(max(1.0 - a * a * cp * cp, 0.0));
+      let rH = 1.0 + sqrt(max(1.0 - a * a, 0.0));
+      let dash = step(0.5, fract(phi * 24.0 / 6.2831853));
+      o.add += vec3f(1.0, 0.35, 0.9) * ringCover(rd, D, min(rE / rc, 0.999), w) * dash * 0.85;
+      o.add += vec3f(0.65, 0.45, 1.0) * ringCover(rd, D, min(rH / rc, 0.999), w * 0.7) * 0.55;
+    }
+    let K = rc / sqrt(max(1.0 - 2.0 / rc, 1e-4));
+    let b = K * s;
+    let th = acos(clamp(c, -1.0, 1.0));
+    if (b > SC.hole.z * 1.03 && th < 1.6) {
+      let al = 4.0 / b + 11.781 / (b * b);
+      let psi = th - al;
+      let dpsi = abs(1.0 + (4.0 / (b * b) + 23.562 / (b * b * b)) * K * c);
+      let stepP = radians(10.0);
+      let gp = abs(psi - stepP * round(psi / stepP)) / max(dpsi, 1e-3);
+      let stepF = 6.2831853 / 12.0;
+      let gf = abs(phi - stepF * round(phi / stepF)) * s;
+      let near = smoothstep(SC.hole.z * 1.03, SC.hole.z * 1.4, b) * (1.0 - smoothstep(1.2, 1.6, th));
+      o.add += vec3f(0.45, 0.7, 1.0) * max(lineInk(gp, w * 0.7), lineInk(gf, w * 0.7) * 0.7) * near * 0.35;
+    }
+  }
   var rings = array<f32, 4>(SC.rings.x, SC.rings.y, SC.rings.z, SC.rings.w);
   var rc = array<vec3f, 4>(vec3f(1.0, 0.6, 0.2), vec3f(0.4, 1.0, 0.6), vec3f(0.6, 0.7, 1.0), vec3f(0.6, 0.7, 1.0));
   for (var i = 0; i < 4; i++) {
@@ -575,6 +666,38 @@ fn modeInk(m: u32, x: Px) -> Ink {
   }
 }
 
+// (the sample a thread writes: its index in the grid, the screen's centre last; -1 none)
+fn sampleIndex(g: vec2u, W: u32, H: u32) -> i32 {
+  if (g.x == W / 2u && g.y == H / 2u) { return i32(SCAN_GX * SCAN_GY); }
+  let ix = g.x * SCAN_GX / W;
+  let iy = g.y * SCAN_GY / H;
+  if (g.x != ((2u * ix + 1u) * W) / (2u * SCAN_GX) || g.y != ((2u * iy + 1u) * H) / (2u * SCAN_GY)) { return -1; }
+  return i32(iy * SCAN_GX + ix);
+}
+// (a sample: the sky d < 0 and class -1, the flown craft class -2, a tree 100, else the raster's code (0 the traced worlds' surfaces);
+// off a body, latitude and longitude 1e9)
+fn writeSample(i: u32, p: vec2i, craft: bool) {
+  let rd = rayAt(vec2f(p) + 0.5);
+  let s = surfAt(p, rd);
+  var a = vec4f(0.0, -1.0, -1.0, 0.0);
+  var b = vec4f(1e9, 1e9, -1.0, -1.0);
+  if (craft || (s.raster && isCraft(s.id))) {
+    a = vec4f(0.0, -1.0, -2.0, 0.0);
+  } else if (s.d > 0.0) {
+    a = vec4f(heightAt(rd, s.d), s.d, select(s.code, 100.0, s.tree), bitcast<f32>(s.id));
+    if (sflag(SF_BODY)) {
+      let ll = latLonAt(rd, s.d);
+      b = vec4f(ll.x, ll.y, -1.0, -1.0);
+      if (sflag(SF_LOAD)) {
+        b.z = loadZ(ll, 0.0);
+        b.w = loadZ(ll, 1.0);
+      }
+    }
+  }
+  scanSamples[2u * i] = a;
+  scanSamples[2u * i + 1u] = b;
+}
+
 fn loadUnder(p: vec2i) -> vec4f {
   let ud = vec2i(textureDimensions(under));
   let u = textureLoad(under, clamp(p, vec2i(0), ud - 1), 0);
@@ -592,7 +715,10 @@ fn scan(@builtin(global_invocation_id) gid: vec3u) {
   let I = SC.held.w;
   // (the flown craft: never covered — where it went into the scene this frame, or its identity in the raster's)
   let md = vec2f(textureDimensions(craftMask));
-  if (md.x > 1.0 && textureLoad(craftMask, vec2i(min((vec2f(p) + 0.5) * md / S.res.xy, md - 1.0)), 0).r > 0.5) {
+  let craftPx = md.x > 1.0 && textureLoad(craftMask, vec2i(min((vec2f(p) + 0.5) * md / S.res.xy, md - 1.0)), 0).r > 0.5;
+  let si = sampleIndex(gid.xy, W, H);
+  if (si >= 0) { writeSample(u32(si), p, craftPx); }
+  if (craftPx) {
     textureStore(overOut, gid.xy, X);
     return;
   }

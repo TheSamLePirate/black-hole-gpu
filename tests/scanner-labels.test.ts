@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { SCAN_LABELS_MAX, scanLabelClass, scanLabels } from "../src/scanner/labels";
+import { SCAN_LABELS_MAX, scanLabelClass, scanLabels, scanModeAlpha } from "../src/scanner/labels";
 import type { ScanView } from "../src/scanner/state";
 
 // PLAN-SCANNER-AAA SC5 — the ident labels (scanner/labels.ts): which marks the scan has reached, their look as the fronts pass, their
@@ -53,4 +53,27 @@ test("the nearest SCAN_LABELS_MAX, nearest first", () => {
   expect(l.length).toBe(SCAN_LABELS_MAX);
   expect(l[0]!.dist).toBe(1000);
   expect(l.every((x, i) => i === 0 || x.dist >= l[i - 1]!.dist)).toBe(true);
+});
+
+test("each mark its mode (a summit the relief's, ident by default), its class given; the radar's own first, tagged", () => {
+  const f = { waveR: 0, waveWidth: 10, heldR: 1e9 };
+  const m = [
+    { id: "scan:summit:0", dist: 8000, label: "▲ 1 234 m", seen: 1, cls: "summit" as const, mode: "topo" as const },
+    { id: "a1", dist: 900, label: "AFR123", seen: 1 },
+    { id: "a9", dist: 30_000, label: "BAW9", seen: 1, tag: "lock" as const },
+    { id: "scan:building:7", dist: 400, label: "↕ 36 m", seen: 1, cls: "building" as const },
+  ];
+  const ident = scanLabels(m, view({ mode: "ident", held: 1, heldPhase: "on" }), f);
+  expect(ident.map((x) => x.id)).toEqual(["a9", "scan:building:7", "a1"]);
+  expect(ident[0]!.tag).toBe("lock");
+  expect(ident[1]!.cls).toBe("building");
+  const topo = scanLabels(m, view({ mode: "topo", held: 1, heldPhase: "on" }), f);
+  expect(topo.map((x) => [x.id, x.cls])).toEqual([["scan:summit:0", "summit"]]);
+});
+
+test("a mode's presence: its pulse's, faded at its end, or its held scan's level; another mode's none", () => {
+  expect(scanModeAlpha(view({ wave: { k: 0.3, mode: "structure" } }), "structure")).toBe(1);
+  expect(scanModeAlpha(view({ wave: { k: 0.99, mode: "structure" } }), "structure")).toBeLessThan(0.05);
+  expect(scanModeAlpha(view({ mode: "structure", held: 0.4, heldPhase: "in" }), "structure")).toBeCloseTo(0.4, 9);
+  expect(scanModeAlpha(view({ mode: "topo", held: 1, heldPhase: "on" }), "structure")).toBe(0);
 });

@@ -36,7 +36,18 @@ interface ScanState {
   drawn: boolean;
   ready: boolean;
   load: Record<string, number> | null;
-  space: { orbitPoints: number; rings: boolean; prograde: boolean; soi: number } | null;
+  space: { orbitPoints: number; rings: boolean; prograde: boolean; soi: number; ergosphere: boolean; field: boolean } | null;
+  aim: {
+    lat: number;
+    lon: number;
+    d: number;
+    h: number;
+    relief: { z: number; state: number } | null;
+    imagery: { z: number; state: number } | null;
+  } | null;
+  summits: number;
+  buildings: number;
+  facts: string[];
 }
 const STATE = "__bh.scanner.state()";
 const STRIP = `(() => { const e = document.getElementById("scan-strip"); return e && e.style.display !== "none" ? { mode: e.dataset.mode, how: e.dataset.how, text: e.textContent } : null; })()`;
@@ -63,7 +74,12 @@ async function modes(scene: string, list: readonly string[], extra?: (m: string,
   const out: Record<string, unknown> = { ev0 };
   for (const m of list) {
     await app.js(`(__bh.scanner.stop(), __bh.scanner.pulse(${JSON.stringify(m)}), __bh.scanner.pose(0.4), 1)`);
-    await app.waitOptional(`${STATE}.drawn`, 3000);
+    // (the pass and the strip of a frame after the wave: at 10 images/s — Gargantua's on kerr-mini — the last frame's are the held
+    // scan's before it, its fading out)
+    await app.waitOptional(
+      `${STATE}.drawn && ${STATE}.wave?.mode === ${JSON.stringify(m)} && (${STRIP})?.how === "pulse" && (${STRIP})?.mode === ${JSON.stringify(m)}`,
+      3000,
+    );
     const w = await app.js<ScanState>(STATE);
     const ws = await app.js<{ mode: string; how: string } | null>(STRIP);
     await app.shot(`${OUT}/${scene}-${m}-wave.png`);
@@ -81,10 +97,11 @@ async function modes(scene: string, list: readonly string[], extra?: (m: string,
     // (the meter never reads the scan: the exposure where it was, within what the scene's own drift gives in a few seconds)
     check(Math.abs(ev - ev0) < 0.35, `${scene} ${m}: the exposure kept (EV ${ev0.toFixed(2)} → ${ev.toFixed(2)})`);
     extra?.(m, h);
-    out[m] = { ev, load: h.load, space: h.space };
+    out[m] = { ev, load: h.load, space: h.space, aim: h.aim, summits: h.summits, buildings: h.buildings, facts: h.facts };
     await app.js("(__bh.scanner.stop(), 1)");
     await Bun.sleep(800);
   }
+  await app.waitOptional(`!${STATE}.active && !${STATE}.drawn`, 3000);
   const off = await app.js<ScanState>(STATE);
   check(!off.active && !off.drawn, `${scene}: off after stop (active ${off.active}, drawn ${off.drawn})`);
   await app.js("(__bh.freeze(false), 1)");
@@ -211,7 +228,27 @@ test.skipIf(!E2E)(
       if ((await app.waitOptional(KERNELS_IN, 60_000)) === null) console.log("  j0: kernels not all in at 60 s");
       await Bun.sleep(2500);
       await app.shot(`${OUT}/j0-0.png`);
-      (report.scenes as Record<string, unknown>).j0 = { arrival: { pending, fine0, fine }, ...(await modes("j0", MODES)) };
+      (report.scenes as Record<string, unknown>).j0 = {
+        arrival: { pending, fine0, fine },
+        ...(await modes("j0", MODES, (m, s) => {
+          // (SC2: the aimed point read back — on the coast west of Toulon —, its tiles' levels)
+          if (m === "structure")
+            check(
+              !!s.aim && Math.abs(s.aim.lat - 43.07) < 0.5 && Math.abs(s.aim.lon - 6.1) < 0.6 && !!s.aim.relief,
+              `j0 structure: the aimed point, its place and its tiles' levels (${JSON.stringify(s.aim)})`,
+            );
+          // (SC3: the buildings' cells, the forest, the sources — the IGN's over France —, the rate and the time)
+          if (m === "load")
+            check(
+              s.facts.length >= 4 && s.facts.some((f) => f.includes("IGN")),
+              `j0 load: the strip's facts — cells, forest, sources, rate, time (${JSON.stringify(s.facts)})`,
+            );
+          // (SC4: the ground under the view and the craft's height said)
+          if (m === "topo") check(s.facts.length >= 2, `j0 topo: the ground and the craft said (${JSON.stringify(s.facts)})`);
+          // (SC5: J0 looks west over the sea, the coast's towns a few pixels at 15–25 km: said, not required — the town's own view, below)
+          if (m === "ident") console.log(`  j0 ident: buildings found in view ${s.buildings}`);
+        })),
+      };
       // (the cost: the frame's GPU time with the scan off, held in relief, held in structure — its mesh's lines drawn —; its passes)
       await app.js("(__bh.freeze(true), 1)");
       const off = await gpuTimes(app);
@@ -230,11 +267,55 @@ test.skipIf(!E2E)(
       }
       await app.js("(__bh.renderer.prof.enabled = false, __bh.freeze(false), 1)");
       (report as Record<string, unknown>).cost = cost;
+      // (SC5, SC2: over the bay of Hyères, the town 6 km ahead — its buildings found by the ident scan, their height; the aimed point)
+      await app.js(`(() => { __bh.freeze(true); __bh.game.flyAt(43.1, 6.2, 350, 290, 120); __bh.settings.shipMount = "cockpit";
+        for (let i = 0; i < 10; i++) __bh.step(1 / 30); __bh.freeze(false); __bh.refresh(); __bh.camera.viewReset();
+        __bh.settings.shipLookPitch = -4; return 1; })()`);
+      // (frozen once placed — the world still loads —: unpowered, the jet would slow and pitch up while the town comes in)
+      await Bun.sleep(1200);
+      await app.js("(__bh.freeze(true), 1)");
+      const sceneryIn =
+        "(() => { const s = __bh.renderer.earthScenery.stats(); return s.status === 'ready' && !s.pending && __bh.renderer.earthTiles.pending === 0; })()";
+      if ((await app.waitOptional(sceneryIn, 45_000)) === null) console.log("  hyeres: the scenery not all in at 45 s");
+      if ((await app.waitOptional(KERNELS_IN, 30_000)) === null) console.log("  hyeres: kernels not all in at 30 s");
+      await app.js(`(__bh.freeze(true), __bh.scanner.hold(true, "ident"), 1)`);
+      await app.waitOptional(`${STATE}.heldPhase === "on" && ${STATE}.buildings > 0`, 6000);
+      await Bun.sleep(600);
+      const town = await app.js<ScanState>(STATE);
+      await app.shot(`${OUT}/hyeres-ident-held.png`);
+      check(town.buildings > 0, `hyeres ident: the town's buildings found (${town.buildings})`);
+      await app.js(`(__bh.scanner.stop(), __bh.scanner.hold(true, "structure"), 1)`);
+      await app.waitOptional(`${STATE}.heldPhase === "on" && !!${STATE}.aim`, 6000);
+      await Bun.sleep(600);
+      const aimed = await app.js<ScanState>(STATE);
+      await app.shot(`${OUT}/hyeres-structure-held.png`);
+      check(
+        !!aimed.aim && Math.abs(aimed.aim.lat - 43.1) < 0.2 && !!aimed.aim.relief,
+        `hyeres structure: the aimed point and its tiles' levels (${JSON.stringify(aimed.aim)})`,
+      );
+      (report.scenes as Record<string, unknown>).hyeres = { buildings: town.buildings, aim: aimed.aim };
+      await app.js("(__bh.scanner.stop(), __bh.settings.shipLookPitch = 0, __bh.freeze(false), 1)");
+      await Bun.sleep(900);
       await app.stepDone(`${failures.length} failure(s) so far`, failures.length === 0);
     }
 
     await app.step("orbit");
     await scene("orbit", `__bh.preset("Earth: the Himalaya from orbit")`);
+    // (SC4: the summits in view — the Himalaya's, looking north over them from 400 km —, the preset's own aim)
+    {
+      await app.js(`(__bh.freeze(true), __bh.scanner.hold(true, "topo"), 1)`);
+      // (the summits need the range's relief tiles drawn: on kerr-mini they come several seconds after the scene's — 18 Dec, run
+      // 20261218-165944: 0 at 6 s, 4 labelled in the shot just after; the wait bounded, said)
+      const t0 = Date.now();
+      await app.waitOptional(`${STATE}.heldPhase === "on" && ${STATE}.summits > 0`, 20_000);
+      console.log(`  orbit topo: summits waited ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+      const s = await app.js<ScanState>(STATE);
+      await app.shot(`${OUT}/orbit-topo-summits.png`);
+      check(s.summits > 0, `orbit topo: the Himalaya's summits found (${s.summits})`);
+      (report.scenes as Record<string, unknown>).orbitSummits = s.summits;
+      await app.js("(__bh.scanner.stop(), __bh.freeze(false), 1)");
+      await Bun.sleep(900);
+    }
     // (the look turned to the way the craft goes, after the preset's own aim: from inside it the orbit is the great circle through the
     // prograde and the nadir — looking north at the mountains it stays out of the frame)
     await app.js(
@@ -250,16 +331,33 @@ test.skipIf(!E2E)(
           (s.space?.orbitPoints ?? 0) > 50 && !!s.space?.prograde,
           `orbit space: the orbit about the Earth drawn and the prograde (${JSON.stringify(s.space)})`,
         );
+      if (m === "space")
+        check(!!s.space?.field && !s.space.ergosphere, `orbit space: the Earth's field lines (${JSON.stringify(s.space)})`);
+      if (m === "space")
+        check(
+          ["speed", "periapsis", "apoapsis"].every((k) => s.facts.some((f) => f.startsWith(k))),
+          `orbit space: the orbit's speed, periapsis and apoapsis said (${JSON.stringify(s.facts)})`,
+        );
     });
     await app.stepDone(`${failures.length} failure(s) so far`, failures.length === 0);
 
     await app.step("Gargantua");
     await scene(
       "gargantua",
-      `__bh.preset("Interstellar: along the disk (the film's close pass)"); __bh.settings.shipLookYaw = 0; __bh.settings.shipLookPitch = 0; __bh.refresh()`,
+      `__bh.preset("Interstellar: the Endurance before Gargantua"); __bh.settings.shipLookYaw = 0; __bh.settings.shipLookPitch = 0; __bh.refresh()`,
     );
     (report.scenes as Record<string, unknown>).gargantua = await modes("gargantua", ["space", "structure"], (m, s) => {
       if (m === "space") check(!!s.space?.rings, `gargantua space: the hole's rings (${JSON.stringify(s.space)})`);
+      if (m === "space")
+        check(
+          !!s.space?.ergosphere && !s.space.field,
+          `gargantua space: the ergosphere, the horizon and the bent grid (${JSON.stringify(s.space)})`,
+        );
+      if (m === "space")
+        check(
+          s.facts.some((f) => f.startsWith("speed")) && s.facts.some((f) => f.startsWith("dτ/dt")),
+          `gargantua space: the speed and the proper time's rate said (${JSON.stringify(s.facts)})`,
+        );
     });
     await app.stepDone(`${failures.length} failure(s) so far`, failures.length === 0);
 

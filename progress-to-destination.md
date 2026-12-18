@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 18 déc. 15:20 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 18 déc. 16:15 UTC)
 
 **Kerr Bench refait (17 déc., kerr-bench/3)** — `…/#bench` ou Mesurer › Kerr Bench : le jeu tel qu'il est livré, mesuré dans les
 dix environnements du plan des réglages, chacun jugé au plancher de la machine, avec ses attentes ; en profondeur complète, les coûts,
@@ -44,7 +44,10 @@ identification, espace). SC0 fait : l'état, la touche, les réglages, `__bh.sca
 tuiles, le relief ombré et TAWS, les classes et les étiquettes du trafic, l'orbite et les anneaux du trou), le bandeau, les sons.
 SC9 fait : le gros e2e `scanner` passe 96/96 sur le M1 Max et sur kerr-mini ; la passe coûte 0,3–0,4 ms (M1 Max) et
 0,7–0,9 ms (kerr-mini) à J0, le mode structure y ajoute les fils de l'étage 0 (4,7 ms sur kerr-mini : seul poste à décider par Sam).
-`check:explore` complet passé. Ce qui reste de l'intention des lots : PLAN-SCANNER-AAA §5.
+`check:explore` complet passé. Lot « intention » (16:15 UTC) : tout le §3 est livré — le point visé et ses tuiles, les faits du
+chargement (cellules, forêt, sources, débit, temps), les terrains où se poser et les sommets, les bâtiments et le radar, les lignes du
+champ, l'ergosphère, la grille courbée, les chiffres de l'orbite —, ainsi que le manuel [SCANNER](docs/SCANNER.md) ; e2e 106/106 sur
+les deux machines, la passe à 0,4–0,5 ms (M1 Max) et 0,9–1,1 ms (kerr-mini). Les approximations sont au §5 du plan.
 
 **Débogueur des chargements (17 déc.)** — Labo › ⋯ ou ⇧F10 : une frise en direct de tout ce que le jeu prépare. On y voit les noyaux
 et les pipelines compilés, les clés prédites (à temps, en retard, abandonnées), les étapes, le réseau, les textures, les tuiles et
@@ -202,6 +205,53 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-18 16:15 UTC — PLAN-SCANNER-AAA, lot « intention » : tout ce que le §3 promettait au scanner, livré et prouvé (§19, §7, §8)
+
+- **Contribution** : le scanner du jeu tient toute l'intention de son plan ([PLAN-SCANNER-AAA](docs/PLAN-SCANNER-AAA.md) §5,
+  réécrit). Il lit ce que la passe voit, sans attente du CPU : le point visé, les sommets, les bâtiments, les faits du bandeau.
+  Le joueur a son manuel. C'est l'expérience complète du §19 : un instrument du jeu, lisible, accessible à TARS, prouvé par e2e.
+- **Changements** :
+  - `src/scanner/samples.ts` (nouveau, pur) et la passe (`scanner.wgsl` binding 6, `scanner/pass.ts`) : une grille de 48 × 27 points
+    de la vue et son centre (1 297 × 2 vec4). Pour chaque point : hauteur sur la mer, distance, code de surface, identité, latitude
+    et longitude, niveaux des tuiles. La grille est copiée dans un de deux tampons `MAP_READ` et relue quelques images plus tard,
+    sans `onSubmittedWorkDone` ni attente.
+  - SC2 : le réticule du point visé ⌖ avec sa latitude, sa longitude, sa distance, sa hauteur et le niveau de ses tuiles de relief
+    et d'ortho (`ui/overlay.ts`).
+  - SC3 : les faits du bandeau (`ui/scanstrip.ts`) : les cellules de bâtiments, la forêt, les sources nommées, le débit en tuiles/s
+    (`ScanLoadRate`) et le temps annoncé.
+  - SC4, dans la passe et l'overlay : les terrains où se poser (croix vertes), les sommets ▲ avec leur hauteur, le sol et
+    l'appareil.
+  - SC5 : les bâtiments ↕ avec leur hauteur au-dessus du sol voisin ; les pistes accrochée et désignée du radar du F-35, marquées
+    VERROUILLÉ et DÉSIGNÉ (`overlay.scanRadar`) ; les étiquettes qui se chevauchent écartées.
+  - SC6 (`scanner/space.ts` `holeFrame`, uniforme du scanner porté à 13 vec4) :
+    - autour d'un corps, les lignes du champ et les équipotentielles ;
+    - autour du trou, l'ergosphère et l'horizon, en schéma ;
+    - la grille du ciel courbée par la déviation au second ordre ;
+    - les chiffres de l'orbite dans le bandeau : la vitesse (en c au-delà de 1 % de c), la périapside, l'apoapside, dτ/dt.
+    Le coefficient du second ordre, d'abord écrit 15π/16, a été corrigé en 15π/4 au cours du lot.
+  - SC1 : la déformation au front existait déjà dans 396d2f63f ; le premier tableau du §5 la disait à tort manquante.
+  - `__bh.scanner.state()` gagne `aim`, `summits`, `buildings` et `facts` ; l'outil TARS `scanner` les décrit.
+  - FR et EN (`i18n/fr-scanner.ts`).
+  - **Le manuel du joueur** : [SCANNER.md](docs/SCANNER.md) et [SCANNER.fr.md](docs/SCANNER.fr.md), avec leur ligne dans la carte
+    de la documentation et leur lien depuis les lignes de ⇧@ de F35 et VAISSEAUX.
+  - BH-API, GRAPHICS-PIPELINE E21, E2E-CATALOGUE.
+  - Tests : `tests/scanner-samples.test.ts` (nouveau), `scanner-labels` et `scanner-strip` étendus. L'e2e `scanner` vérifie en plus :
+    - à J0, le point visé et les faits ;
+    - au-dessus de Hyères, les bâtiments et le point visé ;
+    - en orbite, les sommets de l'Himalaya, les lignes du champ et l'orbite ;
+    - devant Gargantua (préréglage de l'Endurance), l'ergosphère et dτ/dt.
+- **Preuve** : e2e `scanner` **106/106 sur le M1 Max** (headless, 145 s) **et sur kerr-mini** (`20261218-170701-scanner`). Coûts mesurés à J0 : la passe 0,42–0,49 ms (M1 Max) et 0,92–1,08 ms (kerr-mini), soit +0,1 et +0,2 ms sur SC9 ; la structure ajoute ses fils (3,7 + 0,8 ms sur le mini, 2,2 à 5,1 ms d'un run à l'autre). Trois lectures de l'e2e ont échoué sur le mini avant d'être rendues robustes : le bandeau et `drawn` lus une image trop tôt à 10 images/s (102/104), et les sommets lus avant l'arrivée des échantillons (105/106). Elles attendent désormais leur condition, avec une borne.
+  - `check:impact` : 6 explorateurs prouvés.
+  - `check:proofs`, `proof-map --check`, `pipeline-inventory --check`, `check-wgsl` (108/108) et tsc passent.
+- **Limites** :
+  - les sommets et les bâtiments sont nommés par leur hauteur : il n'existe ni toponymes ni noms de bâtiments dans les données ;
+  - la hauteur d'un sommet est celle de son échantillon : depuis l'orbite, l'Himalaya lit 3 000–5 000 m ;
+  - la hauteur du point visé est reconstruite depuis la distance : la mer y lit −34 m à 25 km sur le M1 Max ;
+  - l'ergosphère est un schéma sans lentille ;
+  - le lien radar n'est prouvé que par des tests unitaires.
+
+  Prochaine étape, à décider par Sam : les fils de la structure sur le mini (voir les coûts).
 
 ### 2026-12-18 15:20 UTC — PLAN-SCANNER-AAA SC9 : le gros e2e du scanner, ses coûts sur les deux machines (§19, §8, vérification)
 

@@ -102,7 +102,7 @@ Ranger's four (40 kg of oxygen: 11.9 days).
 | ² (`) · ⇧² | HUD density · HUD kind (automatic, Atmosphere, Space, Approach) |
 | V · ⇧R | Next view · camera reset |
 | F6 | TARS (tap: write · hold: speak) |
-| ⇧@ (⇧< > on a PC) | **The scanner**: tap a wave in its mode · two taps the held scan (a tap more: off) · held: the modes’ wheel (structure, loading, relief, identification, space) · ⌫ turns it off; it reads the world, never flies (Settings › Scanner) |
+| ⇧@ (⇧< > on a PC) | **The scanner**: tap a wave in its mode · two taps the held scan (a tap more: off) · held: the modes’ wheel (structure, loading, relief, identification, space) · ⌫ turns it off; it reads the world, never flies (Settings › Scanner; [the scanner](SCANNER.md)) |
 
 The digits go by position (the top row's keys on AZERTY). Every key can be rebound (pause › Controls); the help
 sheet (?) lists them as *Flying a spacecraft (K)*.

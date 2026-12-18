@@ -240,7 +240,8 @@ import { COOP_MISSIONS, roleMission } from "./game/coopmissions";
 import { SIDE_HOLDS } from "./input/spacepad";
 import { RadialWheel, type WheelItem } from "./ui/wheel";
 import { scanOrbitState } from "./scanner/orbit-state";
-import { ScanStrip } from "./ui/scanstrip";
+import { aimOf, levelOf, scanBuildings, scanSummits, summitReach } from "./scanner/samples";
+import { ScanLoadRate, ScanStrip, type ScanStripExtra } from "./ui/scanstrip";
 import {
   isScanMode,
   SCAN_MODES,
@@ -4635,6 +4636,8 @@ async function main() {
       // (SC3, SC6: the load mode's tiles counted, the space mode's figures — at their last frame)
       load: renderer?.scanLoad ?? null,
       space: renderer?.scanSpace ?? null,
+      // (SC2, SC4, SC5: what its samples read back — the aimed point, the summits and buildings found; SC3, SC4: the strip's facts)
+      ...scanReadout(),
     }),
     /** a lever of measure: the pulse held at k (its run's share) — repeatable captures; null: its clock */
     pose(k: number | null) {
@@ -5919,6 +5922,20 @@ async function main() {
     space: { fr: "Espace", en: "Space" },
   };
   const scanStrip = new ScanStrip(document.body, (m) => tr(scanModeLabels[m]));
+  const scanLoadRate = new ScanLoadRate();
+  // (a declaration: __bh.scanner.state() may be read before this line runs)
+  function scanReadout() {
+    const sm = renderer?.scanSamples ?? null;
+    const a = sm ? aimOf(sm) : null;
+    return {
+      aim: a ? { lat: a.lat, lon: a.lon, d: a.d, h: a.h, relief: levelOf(a.reliefZ), imagery: levelOf(a.orthoZ) } : null,
+      summits: sm ? scanSummits(sm.grid, 6, summitReach(renderer.scanPass?.floats)).length : 0,
+      buildings: sm ? scanBuildings(sm.grid).length : 0,
+      facts: [...document.querySelectorAll("#scan-strip [data-facts] span")].map((e) => e.textContent ?? ""),
+    };
+  }
+  let scanStripAt = 0;
+  let scanStripExtra: ScanStripExtra = {};
   const scanWheelItems = (): WheelItem[] => [
     ...SCAN_MODES.map(
       (m): WheelItem => ({
@@ -12749,6 +12766,8 @@ async function main() {
     frameGuard.run("overlays", () => {
       const vc = camera.viewController();
       const u = unitsFor(settings);
+      // (SC5: the radar's locked and designated tracks, tagged by the scanner's labels)
+      viewOverlay.scanRadar = { lock: camera.radar.lock ?? null, selected: camera.pictureSelected ?? null };
       viewOverlay.trafficMarks =
         !replay.active && !titleScreen.isOpen
           ? [
@@ -13054,7 +13073,49 @@ async function main() {
         renderer.scan.active && ((renderer.scan.held > 0 && renderer.scan.mode === "space") || renderer.scan.wave?.mode === "space");
       renderer.scanOrbit = spaceOn ? scanOrbitState(camera, info, sim.time) : null;
       // (SC7: its strip — its mode, the pulse or held, its legend)
-      scanStrip.update(renderer.scan, renderer.scanLoad, settings.scannerLabels);
+      // (SC3, SC4, SC6: what it says besides its colours — read four times a second while it shows)
+      if (renderer.scan.active && now - scanStripAt > 250) {
+        scanStripAt = now;
+        const L = renderer.scanLoad;
+        const u = unitsFor(settings);
+        const cells = renderer.nearCells();
+        const sc = renderer.earthScenery.stats();
+        const left = L ? (L.waiting ?? 0) + (L.inFlight ?? 0) + (L.coarse ?? 0) : 0;
+        const r = L ? scanLoadRate.update(L.fine ?? 0, left, now) : null;
+        const fl = renderer.scanPass?.floats;
+        const sources = [
+          [orthoCredit, "IGN"],
+          [swissCredit, "swisstopo"],
+          [luxCredit, "ACT"],
+          [usaCredit, "USGS"],
+          [mapterhornCredit, "Mapterhorn"],
+        ]
+          .filter(([e]) => !(e as HTMLElement).hidden)
+          .map(([, n]) => n as string);
+        scanStripExtra = {
+          cells: cells ? { resident: cells.cells, wanted: cells.wanted } : null,
+          forest: sc.status === "ready" || sc.trees > 0 ? { status: String(sc.status), trees: sc.trees } : null,
+          sources: sources.length ? sources : ["Terrarium (SRTM)"],
+          rate: r?.rate ?? null,
+          etaS: r ? r.etaS : undefined,
+          ground: fl && renderer.scanOnEarth ? u.fAlt(fl[43]!) : null,
+          craft: renderer.scanCraft !== null ? u.fAlt(renderer.scanCraft) : null,
+          hole: renderer.scanSpace?.ergosphere ?? false,
+          field: renderer.scanSpace?.field ?? false,
+          // (SC6: the orbit's figures, the HUD's — game/status.ts —, while the space mode shows)
+          orbit:
+            spaceOn && status && Number.isFinite(status.speed)
+              ? {
+                  // (past 1 % of c, in c as the HUD's speed tape there: 0.1590 c, not 47 673 726 m/s)
+                  speed: status.speed > 0.01 * C_MPS ? `${(status.speed / C_MPS).toFixed(4)} c` : u.fSpd(status.speed),
+                  pe: status.orbit && Number.isFinite(status.orbit.peKm) ? u.fDist(status.orbit.peKm * 1e3, 0) : null,
+                  ap: status.orbit && Number.isFinite(status.orbit.apKm) ? u.fDist(status.orbit.apKm * 1e3, 0) : null,
+                  dtau: status.side === "gargantua" ? ((info as { dtau?: number } | null)?.dtau ?? null) : null,
+                }
+              : null,
+        };
+      }
+      scanStrip.update(renderer.scan, renderer.scanLoad, settings.scannerLabels, scanStripExtra);
     }
     const st = capped
       ? null

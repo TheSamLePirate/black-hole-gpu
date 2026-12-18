@@ -6,7 +6,7 @@
 //
 // Pure (scanLabels — tested under Bun).
 
-import type { ScanView } from "./state";
+import type { ScanMode, ScanView } from "./state";
 
 /** the labels the scan shows at most */
 export const SCAN_LABELS_MAX = 12;
@@ -18,9 +18,15 @@ export interface ScanMarkIn {
   dist: number;
   label: string;
   seen: number;
+  /** its class when its id does not say it (SC4 a summit, SC5 a building — the samples read back: scanner/samples.ts) */
+  cls?: ScanLabelClass;
+  /** the mode that shows it (default ident; a summit, the topo mode) */
+  mode?: ScanMode;
+  /** SC5: the F-35's radar's word on it — locked, designated (radar/picture.ts lock, selected) */
+  tag?: "lock" | "designated";
 }
 
-export type ScanLabelClass = "aircraft" | "ship" | "object";
+export type ScanLabelClass = "aircraft" | "ship" | "object" | "building" | "summit";
 
 export interface ScanLabel {
   id: string;
@@ -31,6 +37,7 @@ export interface ScanLabel {
   flash: number;
   name: string;
   dist: number;
+  tag?: "lock" | "designated";
 }
 
 /** the fronts this frame (scanner/pass.ts scanInputs: the pulse's radius and age, the held scan's radius and level) */
@@ -48,11 +55,12 @@ export const scanLabelClass = (id: string): ScanLabelClass =>
  * it) or the held scan's (eased in by its front, held, dissolved with its level) —, seen, the nearest SCAN_LABELS_MAX.
  */
 export function scanLabels(marks: readonly ScanMarkIn[], view: ScanView, f: ScanFronts, max = SCAN_LABELS_MAX): ScanLabel[] {
-  const wave = view.wave?.mode === "ident" ? view.wave : null;
-  const held = view.held > 0 && view.mode === "ident" ? view.held : 0;
-  if (!wave && !held) return [];
   const out: ScanLabel[] = [];
   for (const m of marks) {
+    const mode = m.mode ?? "ident";
+    const wave = view.wave?.mode === mode ? view.wave : null;
+    const held = view.held > 0 && view.mode === mode ? view.held : 0;
+    if (!wave && !held) continue;
     if (!(m.dist >= 0) || m.seen <= 0.02) continue;
     let a = 0;
     let flash = 0;
@@ -64,8 +72,29 @@ export function scanLabels(marks: readonly ScanMarkIn[], view: ScanView, f: Scan
     }
     if (held && m.dist <= f.heldR) a = Math.max(a, view.heldPhase === "out" ? held : 1);
     if (a <= 0.01) continue;
-    out.push({ id: m.id, cls: scanLabelClass(m.id), alpha: a * m.seen, flash: flash * a, name: m.label, dist: m.dist });
+    out.push({
+      id: m.id,
+      cls: m.cls ?? scanLabelClass(m.id),
+      alpha: a * m.seen,
+      flash: flash * a,
+      name: m.label,
+      dist: m.dist,
+      ...(m.tag ? { tag: m.tag } : {}),
+    });
   }
-  out.sort((p, q) => p.dist - q.dist);
+  // (the radar's own first — locked, designated —, then the nearest)
+  out.sort((p, q) => (p.tag ? 0 : 1) - (q.tag ? 0 : 1) || p.dist - q.dist);
   return out.slice(0, max);
+}
+
+/** how much a mode shows this frame (0 … 1): its pulse's (fading at its end, as the shader's) or its held scan's level — the aimed
+ *  point's reticle in the structure mode (SC2) */
+export function scanModeAlpha(view: ScanView, mode: ScanMode): number {
+  let a = 0;
+  if (view.wave?.mode === mode) {
+    const t = Math.min(1, Math.max(0, (view.wave.k - 0.82) / 0.18));
+    a = 1 - t * t * (3 - 2 * t);
+  }
+  if (view.held > 0 && view.mode === mode) a = Math.max(a, view.held);
+  return a;
 }

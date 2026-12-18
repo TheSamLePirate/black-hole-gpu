@@ -20,7 +20,8 @@ import { t } from "../i18n";
 import { safeFrame } from "./hud/safe";
 import type { NetTag } from "./netsession";
 import type { TrafficMark } from "../controller/traffic";
-import { type ScanLabel, scanLabels } from "../scanner/labels";
+import { type ScanLabel, type ScanMarkIn, scanLabels, scanModeAlpha } from "../scanner/labels";
+import { aimOf, latLonText, levelOf, scanBuildings, scanSummits, summitReach } from "../scanner/samples";
 import { unitsFor } from "./unitsys";
 
 /** The interface hidden: H, or the airport view's (ui/airportui.ts — its own panel only, no labels over the picture). */
@@ -28,6 +29,8 @@ const uiHidden = () => document.body.classList.contains("hide-ui") || document.b
 
 export class ViewOverlay {
   private key = "";
+  /** SC5: the F-35's radar's locked and designated tracks (main.ts: camera.radar.lock, camera.pictureSelected) — tagged in the scan */
+  scanRadar: { lock: string | null; selected: string | null } = { lock: null, selected: null };
   /** the others' name tags (ui/netsession.ts — docs/PLAN-RESEAU.md R1) */
   netTags: NetTag[] = [];
   /** the real traffic's labels and lights (controller/traffic.ts — docs/PLAN-AVIATION-AAA.md T2) */
@@ -77,6 +80,7 @@ export class ViewOverlay {
     const tags = this.netTagsDrawn();
     const traffic = this.trafficDrawn();
     const scan = tele ? [] : this.scanLabelsDrawn();
+    const aim = tele ? null : this.scanAimDrawn();
     const mag = this.renderer.offlineActive || uiHidden() ? [] : this.renderer.magnetoLabels;
     const key =
       guide ||
@@ -90,8 +94,10 @@ export class ViewOverlay {
       tags.length ||
       traffic.length ||
       mag.length ||
-      scan.length
+      scan.length ||
+      aim
         ? [
+            aim ? `${aim.lines.join("|")}${aim.alpha.toFixed(2)}${aim.x},${aim.y}` : "",
             scan
               .map((l) => `${l.x.toFixed(0)},${l.y.toFixed(0)},${l.s.toFixed(0)},${l.alpha.toFixed(2)},${l.flash.toFixed(2)},${l.id}`)
               .join(";"),
@@ -167,6 +173,7 @@ export class ViewOverlay {
     if (ship) this.drawShipMarker(ctx, ship);
     if (traffic.length && !tele) this.drawTraffic(ctx, traffic);
     if (scan.length) this.drawScanLabels(ctx, scan);
+    if (aim) this.drawScanAim(ctx, aim);
     if (mag.length && !tele) this.drawMagneto(ctx, mag);
     if (tags.length && !tele) this.drawNetTags(ctx, tags);
     if (!guide) return;
@@ -456,8 +463,7 @@ export class ViewOverlay {
   private scanLabelsDrawn(): (ScanLabel & { x: number; y: number; s: number })[] {
     const v = this.renderer.scan;
     const f = this.renderer.scanFronts;
-    if (!v?.active || !f || !this.settings.scannerLabels || !this.trafficMarks.length || this.renderer.offlineActive || uiHidden())
-      return [];
+    if (!v?.active || !f || !this.settings.scannerLabels || this.renderer.offlineActive || uiHidden()) return [];
     const W = this.overlay.width,
       H = this.overlay.height,
       k = devicePixelRatio;
@@ -465,13 +471,40 @@ export class ViewOverlay {
     const s = this.settings;
     const eye = s.ship && this.renderer.shipPose ? shipToCamera(this.renderer.shipPose, s.shipLookYaw, s.shipLookPitch).t : [0, 0, 0];
     const at = new Map(this.trafficMarks.map((m) => [m.id, m]));
-    const labels = scanLabels(
-      this.trafficMarks.map((m) => ({ id: m.id, dist: m.dist, label: m.label, seen: this.labelAlpha.get(m.id) ?? 1 })),
-      v,
-      f,
-    );
+    const R = this.scanRadar;
+    const marks: ScanMarkIn[] = this.trafficMarks.map((m) => ({
+      id: m.id,
+      dist: m.dist,
+      label: m.label,
+      seen: this.labelAlpha.get(m.id) ?? 1,
+      ...(m.id === R.lock ? { tag: "lock" as const } : m.id === R.selected ? { tag: "designated" as const } : {}),
+    }));
+    // (SC4, SC5: the summits and the buildings the pass read back — where their samples stand on the screen)
+    const u = unitsFor(this.settings);
+    const sm = this.renderer.scanSamples;
+    const onScreen = new Map<string, { x: number; y: number }>();
+    if (sm && Number.isFinite(sm.aim?.lat ?? sm.grid.find((g) => g)?.lat ?? Number.NaN)) {
+      for (const [i, p] of scanSummits(sm.grid, 6, summitReach(this.renderer.scanPass?.floats)).entries()) {
+        const id = `scan:summit:${i}`;
+        onScreen.set(id, p);
+        marks.push({ id, dist: p.d, label: `▲ ${u.fAlt(p.h)}`, seen: 1, cls: "summit", mode: "topo" });
+      }
+    }
+    if (sm)
+      for (const b of scanBuildings(sm.grid)) {
+        const id = `scan:building:${b.id}`;
+        onScreen.set(id, b);
+        marks.push({ id, dist: b.d, label: b.height !== null ? `↕ ${u.fAlt(b.height)}` : "", seen: 1, cls: "building" });
+      }
+    if (!marks.length) return [];
+    const labels = scanLabels(marks, v, f);
     const out: (ScanLabel & { x: number; y: number; s: number })[] = [];
     for (const l of labels) {
+      const q = onScreen.get(l.id);
+      if (q) {
+        out.push({ ...l, x: q.x * W, y: q.y * H, s: 7 * k });
+        continue;
+      }
       const m = at.get(l.id)!;
       const x = m.at[0] + eye[0]!,
         y = m.at[1] + eye[1]!,
@@ -482,7 +515,82 @@ export class ViewOverlay {
       if (px < -40 || px > W + 40 || py < -40 || py > H + 40) continue;
       out.push({ ...l, x: px, y: py, s: Math.min(90 * k, Math.max(9 * k, ((m.r ?? 25) / z / tanH) * (H / 2))) });
     }
-    return out;
+    // (their texts never over one another: in the labels' order — the radar's, then the nearest —, one whose text would cover a kept
+    // one's left out)
+    const kept: typeof out = [];
+    for (const l of out) {
+      const tx = l.x + l.s + 6 * k,
+        ty = l.y - l.s - 6 * k;
+      if (kept.some((q) => Math.abs(q.x + q.s + 6 * k - tx) < 130 * k && Math.abs(q.y - q.s - 6 * k - ty) < 28 * k)) continue;
+      kept.push(l);
+    }
+    return kept;
+  }
+
+  /** SC2: the aimed point in the structure mode — the samples' screen centre: its latitude and longitude, its distance, its height,
+   *  the ground's detail there (the relief's and the imagery's tile levels, and whether that tile is drawn or stood in for) */
+  private scanAimDrawn(): { lines: string[]; alpha: number; x: number; y: number } | null {
+    const v = this.renderer.scan;
+    if (!v?.active || !this.settings.scannerLabels || this.renderer.offlineActive || uiHidden()) return null;
+    const alpha = scanModeAlpha(v, "structure");
+    const sm = this.renderer.scanSamples;
+    const a = sm ? aimOf(sm) : null;
+    if (alpha <= 0.01 || !a || !Number.isFinite(a.lat)) return null;
+    const u = unitsFor(this.settings);
+    const lv = (x: number, name: string) => {
+      const l = levelOf(x);
+      return l ? `${name} z${l.z}${l.state === 5 ? "" : l.state === 4 ? "↓" : "…"}` : "";
+    };
+    const lod = [lv(a.reliefZ, t("relief")), lv(a.orthoZ, t("imagery"))].filter(Boolean).join(" · ");
+    return {
+      lines: [
+        latLonText(a.lat, a.lon),
+        `${u.dist(a.d).toFixed(a.d < 10_000 ? 2 : 1)} ${u.distName} · ${u.fAlt(a.h)}`,
+        ...(lod ? [lod] : []),
+      ],
+      alpha,
+      x: a.x,
+      y: a.y,
+    };
+  }
+
+  private drawScanAim(ctx: CanvasRenderingContext2D, aim: { lines: string[]; alpha: number; x: number; y: number }) {
+    const k = devicePixelRatio;
+    const x = aim.x * this.overlay.width,
+      y = aim.y * this.overlay.height;
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, aim.alpha);
+    ctx.strokeStyle = "rgba(150, 230, 255, 0.95)";
+    ctx.lineWidth = 1.3 * k;
+    const r = 9 * k;
+    ctx.beginPath();
+    for (const [dx, dy] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ] as const) {
+      ctx.moveTo(x + dx * r * 0.45, y + dy * r * 0.45);
+      ctx.lineTo(x + dx * r * 1.6, y + dy * r * 1.6);
+    }
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, 2 * Math.PI);
+    ctx.stroke();
+    ctx.font = `600 ${10 * k}px ${MONO}`;
+    ctx.textAlign = "left";
+    ctx.textBaseline = "alphabetic";
+    const tx = x + r * 2.2;
+    let ty = y + r * 2.2;
+    for (const line of aim.lines) {
+      const w = ctx.measureText(line).width + 6 * k;
+      ctx.fillStyle = "rgba(4, 10, 16, 0.6)";
+      ctx.fillRect(tx - 3 * k, ty - 10 * k, w, 13 * k);
+      ctx.fillStyle = "rgba(205, 242, 255, 0.96)";
+      ctx.fillText(line, tx, ty);
+      ty += 14 * k;
+    }
+    ctx.restore();
   }
 
   /** SC5: each label — four corner brackets round the object, a hairline up to its class over its name and distance; the front's
@@ -490,8 +598,21 @@ export class ViewOverlay {
   private drawScanLabels(ctx: CanvasRenderingContext2D, labels: ReturnType<ViewOverlay["scanLabelsDrawn"]>) {
     const k = devicePixelRatio;
     const u = unitsFor(this.settings);
-    const CLS: Record<ScanLabel["cls"], string> = { aircraft: t("AIRCRAFT"), ship: t("SHIP"), object: t("OBJECT") };
-    const TONE: Record<ScanLabel["cls"], string> = { aircraft: "124, 214, 255", ship: "120, 170, 255", object: "255, 196, 92" };
+    const CLS: Record<ScanLabel["cls"], string> = {
+      aircraft: t("AIRCRAFT"),
+      ship: t("SHIP"),
+      object: t("OBJECT"),
+      building: t("BUILDING"),
+      summit: t("SUMMIT"),
+    };
+    const TONE: Record<ScanLabel["cls"], string> = {
+      aircraft: "124, 214, 255",
+      ship: "120, 170, 255",
+      object: "255, 196, 92",
+      building: "255, 110, 220",
+      summit: "255, 226, 150",
+    };
+    const TAG = { lock: t("LOCKED"), designated: t("DESIGNATED") };
     ctx.save();
     ctx.lineWidth = 1.4 * k;
     ctx.textAlign = "left";
@@ -527,7 +648,12 @@ export class ViewOverlay {
       const dist = `${u.dist(l.dist).toFixed(l.dist < 10_000 ? 1 : 0)} ${u.distName}`;
       ctx.font = `700 ${9 * k}px ${MONO}`;
       ctx.fillStyle = `rgba(${c}, 0.95)`;
-      ctx.fillText(`${CLS[l.cls]} · ${dist}`, tx + 2 * k, ty - 3 * k);
+      ctx.fillText(`${l.tag ? `${TAG[l.tag]} · ` : ""}${CLS[l.cls]} · ${dist}`, tx + 2 * k, ty - 3 * k);
+      if (l.tag) {
+        // (the radar's own: a second, red bracket round it)
+        ctx.strokeStyle = l.tag === "lock" ? "rgba(255, 80, 70, 0.95)" : "rgba(255, 200, 80, 0.95)";
+        ctx.strokeRect(l.x - s - 3 * k, l.y - s - 3 * k, 2 * s + 6 * k, 2 * s + 6 * k);
+      }
       ctx.font = `600 ${11 * k}px ${MONO}`;
       ctx.fillStyle = "rgba(236, 246, 255, 0.96)";
       ctx.fillText(l.name, tx + 2 * k, ty + 12 * k);

@@ -1313,9 +1313,17 @@ Display & HUD › Scanner and TARS's `scanner` tool. It reads the world; it chan
   `SCAN_WAVE_MS` (3.6 s).
 - `hold(on = true, mode?)`: the held scan on or off, eased in 0.9 s, out 0.7 s.
 - `mode(m)`: the mode for the next waves (throws on a name not of `modes`). `stop()`: the wave and the held scan off (Backspace too).
-- `state()` → `{ mode, held, heldPhase: "in" | "on" | "out" | null, wave: { mode, ageMs } | null, active, pulses, drawn, ready }` —
+- `state()` → `{ mode, held, heldPhase: "in" | "on" | "out" | null, wave: { mode, ageMs } | null, active, pulses, drawn, ready,
+  load, space, aim?, summits?, buildings?, facts? }` —
   `drawn`: the renderer's pass (`renderer.drawScan`, GRAPHICS-PIPELINE E21) dispatched at the last frame; `ready`: its pipeline
-  compiled (after stage 0's, off the start's path).
+  compiled (after stage 0's, off the start's path); `space`: what the space mode drew (`{ orbitPoints, rings, prograde, soi,
+  ergosphere, field }`: `rings` and `ergosphere` near the hole, `field` about a body). While the scan shows, from the pass's samples (a 48 × 27 grid of
+  the view and its centre, read back a few times a second — `scanner/samples.ts`): `aim` → `{ lat, lon, d, h, relief, imagery }`
+  (the aimed point: the centre, else the first ground down the centre column; `relief` / `imagery` → `{ z, state }`, the level of
+  its tiles and their state — the load map's codes), `summits` → how many summits it labels (6 at most, local high points of the
+  grid, h over the sea), `buildings` → how many buildings it labels (6 at most, nearest first, height over the ground around them),
+  `facts` → the strip's second line (`string[]`: the load mode's cells, forest, sources, tiles/s, time left; the relief's ground and
+  craft heights; the space mode's speed, periapsis, apoapsis and, near the hole, dτ/dt — game/status.ts, as the HUD).
 - `pose(k | null)` — a lever of measure (SC1): the pulse held at `k` (0 … 1 of its run: the horizon reached at 0.75, the sky after)
   for repeatable captures; `null` gives it its clock back.
 - `renderer.scan` (the frame's `ScanView`, set by main.ts), `renderer.scanCraft` (the flown craft's height over the sea, TAWS's
@@ -1325,7 +1333,10 @@ Display & HUD › Scanner and TARS's `scanner` tool. It reads the world; it chan
   waveWidth, heldR }` [m], the fronts the overlay's ident labels follow), `renderer.scanOrbit` (SC6: the craft's state about its
   body, main.ts from `scanner/orbit-state.ts` — the space mode's orbit), `renderer.scanDebug` (a lever of measure: each pixel
   coloured by where its distance came from — red the raster's, green the scene's depth, yellow the ground's shell in place of the
-  air's depth, blue the sky).
+  air's depth, blue the sky), `renderer.scanSamples` (the last samples read back — `{ grid, aim, at }` — while the scan is active,
+  else null), `renderer.scanOnEarth` (the pass drew over the Earth at its last frame), `renderer.scanSpace` (what the space mode
+  drew, `state().space`); `overlay.scanRadar` (`{ lock, selected }`, set by main.ts from the F-35 radar: the ident labels' LOCKED and
+  DESIGNATED tags).
 - The strip: `#scan-strip` (`ui/scanstrip.ts`), its `data-mode` and `data-how` (`pulse` | `held`) while the scan shows.
 
 *Used in:* `tests/e2e/scanner.e2e.test.ts` (SC9).

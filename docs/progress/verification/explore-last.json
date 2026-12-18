@@ -134,11 +134,11 @@
    "tests": 2,
    "failures": 0,
    "skipped": 0,
-   "time": 0.01,
-   "at": "2026-12-18T15:19:03.805Z",
-   "rev": "5835ae478+changes",
+   "time": 0,
+   "at": "2026-12-18T16:07:46.258Z",
+   "rev": "c20ffd185+changes",
    "failed": [],
-   "digest": "8e9dee837ed063d5",
+   "digest": "08a4a8e0330f46ff",
    "inputs": 216
   },
   "a320-ground-explore.test.ts": {
@@ -230,11 +230,11 @@
    "tests": 20,
    "failures": 0,
    "skipped": 0,
-   "time": 44.9,
-   "at": "2026-12-18T15:19:03.805Z",
-   "rev": "5835ae478+changes",
+   "time": 32.09,
+   "at": "2026-12-18T15:56:18.930Z",
+   "rev": "c20ffd185+changes",
    "failed": [],
-   "digest": "6eae6bbb2b6e999a",
+   "digest": "78247f3a8017832a",
    "inputs": 101
   },
   "camera-release-explore.test.ts": {
@@ -291,10 +291,10 @@
    "failures": 0,
    "skipped": 0,
    "time": 0.02,
-   "at": "2026-12-18T15:19:03.805Z",
-   "rev": "5835ae478+changes",
+   "at": "2026-12-18T16:07:46.258Z",
+   "rev": "c20ffd185+changes",
    "failed": [],
-   "digest": "df8a0431e4011590",
+   "digest": "318b923f2d043f12",
    "inputs": 5
   },
   "protections-explore.test.ts": {
@@ -350,11 +350,11 @@
    "tests": 4,
    "failures": 0,
    "skipped": 0,
-   "time": 0.32,
-   "at": "2026-12-18T15:19:03.805Z",
-   "rev": "5835ae478+changes",
+   "time": 0.23,
+   "at": "2026-12-18T16:07:46.258Z",
+   "rev": "c20ffd185+changes",
    "failed": [],
-   "digest": "137c2983b887d361",
+   "digest": "63a40a57d822be92",
    "inputs": 6
   },
   "room-explore.test.ts": {
@@ -434,11 +434,11 @@
    "tests": 9,
    "failures": 0,
    "skipped": 0,
-   "time": 0.26,
-   "at": "2026-12-18T15:19:03.805Z",
-   "rev": "5835ae478+changes",
+   "time": 0.22,
+   "at": "2026-12-18T15:56:18.930Z",
+   "rev": "c20ffd185+changes",
    "failed": [],
-   "digest": "6dd6296ae0402377",
+   "digest": "a3f1d3a20ebf0b97",
    "inputs": 14
   },
   "scanner-explore.test.ts": {
@@ -447,11 +447,11 @@
    "failures": 0,
    "skipped": 0,
    "time": 0.03,
-   "at": "2026-12-18T15:19:03.805Z",
-   "rev": "5835ae478+changes",
+   "at": "2026-12-18T15:56:18.930Z",
+   "rev": "c20ffd185+changes",
    "failed": [],
-   "digest": "c098558065a6ea15",
-   "inputs": 8
+   "digest": "1e948a59d5ba934c",
+   "inputs": 9
   }
  }
 }

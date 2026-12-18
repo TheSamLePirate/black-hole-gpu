@@ -131,3 +131,12 @@ export function holeRings(r: number, a: number): [number, number, number, number
   const ri = isco(Math.abs(a));
   return [shadow, ri > 3 ? sphereSine(ri, r) : 0, sphereSine(10, r), sphereSine(20, r)];
 }
+
+/**
+ * SC6 — what the space mode's outlines and bent grid need about the hole: its spin, the camera's r [M], the shadow's mean critical
+ * impact [M] (the bent sky's grid starts past it), the spin axis in the camera's frame — the ZAMO's (r̂, θ̂, φ̂): ẑ = cos θ r̂ − sin θ θ̂.
+ */
+export function holeFrame(r: number, theta: number, a: number): { spin: number; r: number; bCrit: number; axis: V3 } {
+  const c = criticalImpact(Math.abs(a));
+  return { spin: Math.abs(a), r, bCrit: 0.5 * (c.pro + c.retro), axis: [Math.cos(theta), -Math.sin(theta), 0] };
+}

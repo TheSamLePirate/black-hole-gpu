@@ -7,12 +7,13 @@ import stage0WGSL from "../shaders/stage0.wgsl" with { type: "text" };
 import scannerWGSL from "../shaders/scanner.wgsl" with { type: "text" };
 import { STAGE0_FLOATS, type Stage0, type Stage0View, stage0Inputs } from "../system/stage0";
 import { LOAD_LEVEL_FLOATS, LOAD_MAP_ROWS, LOAD_MAP_W } from "./load-map";
+import { readSamples, SCAN_SAMPLE_FLOATS, SCAN_SAMPLES, type ScanSamples } from "./samples";
 import { SCAN_MODES, type ScanMode, type ScanView } from "./state";
 
 type Vec3 = [number, number, number];
 
-/** the scanner's uniform (shaders/scanner.wgsl Scan): 11 vec4 */
-export const SCAN_VEC4S = 11;
+/** the scanner's uniform (shaders/scanner.wgsl Scan): 13 vec4 */
+export const SCAN_VEC4S = 13;
 export const SCAN_FLOATS = SCAN_VEC4S * 4;
 /** the orbit's points the space mode may join (shaders/scanner.wgsl spacePts) */
 export const SCAN_SPACE_POINTS = 96;
@@ -112,6 +113,9 @@ export interface ScanFrame {
   orbitPoints?: number;
   prograde?: Vec3 | null;
   soi?: number;
+  /** SC6 about the hole: its spin a (0 … 1), the camera's r [M], the shadow's mean critical impact [M], the spin axis (camera frame) —
+   *  the ergosphere's and the horizon's outlines, the sky's grid bent by the lens; null: not about the hole */
+  hole?: { spin: number; r: number; bCrit: number; axis: Vec3 } | null;
   time: number;
   frame: number;
 }
@@ -144,6 +148,9 @@ export function scanInputs(f: ScanFrame, out: Float32Array<ArrayBuffer> = new Fl
   set(9, ...(f.prograde ?? [0, 0, 0]), f.soi ?? 0);
   // (the ground under the eye: the ground's shell — the air's depth told from the ground's, shaders/scanner.wgsl shellHit)
   set(10, f.time % 4096, f.frame % 16777216, v.wave ? v.wave.k : 0, e ? e.height - Math.max(e.agl, 0) : 0);
+  const ho = f.hole;
+  set(11, ho?.spin ?? 0, ho?.r ?? 0, ho?.bCrit ?? 0, ho ? 1 : 0);
+  set(12, ...(ho?.axis ?? [0, 0, 1]), 0);
   return out;
 }
 
@@ -176,6 +183,11 @@ export class ScanPass {
   /** SC3: the load map (a row a level, a texel a tile) and its levels' table */
   private loadTex: GPUTexture;
   private levels: GPUBuffer;
+  /** SC2, SC4, SC5: the view's samples (scanner/samples.ts) — written by the pass, copied out every few frames, read when mapped */
+  private samples: GPUBuffer;
+  private staging: { buf: GPUBuffer; state: "free" | "copied" | "mapping"; at: number }[];
+  /** the last samples read back, and when their frame was drawn [ms, performance.now()]; null none yet */
+  sampled: (ScanSamples & { at: number }) | null = null;
   private binds0 = new WeakMap<GPUTexture, GPUBindGroup>();
   private bind2: { depth: GPUBuffer; mask: GPUTexture; bind: GPUBindGroup } | null = null;
 
@@ -200,6 +212,7 @@ export class ScanPass {
         { binding: 3, visibility: C, buffer: { type: "read-only-storage" } },
         { binding: 4, visibility: C, buffer: { type: "read-only-storage" } },
         { binding: 5, visibility: C, texture: { sampleType: "float" } },
+        { binding: 6, visibility: C, buffer: { type: "storage" } },
       ],
     });
     const U = GPUBufferUsage;
@@ -208,6 +221,13 @@ export class ScanPass {
     this.uniform = device.createBuffer({ label: "scanner uniform", size: SCAN_FLOATS * 4, usage: U.UNIFORM | U.COPY_DST });
     this.spacePts = device.createBuffer({ label: "scanner orbit", size: SCAN_SPACE_POINTS * 16, usage: U.STORAGE | U.COPY_DST });
     this.noDepth = device.createBuffer({ label: "scanner no depth", size: 16, usage: U.STORAGE });
+    const sb = SCAN_SAMPLES * SCAN_SAMPLE_FLOATS * 4;
+    this.samples = device.createBuffer({ label: "scanner samples", size: sb, usage: U.STORAGE | U.COPY_SRC });
+    this.staging = [0, 1].map((i) => ({
+      buf: device.createBuffer({ label: `scanner samples read ${i}`, size: sb, usage: U.MAP_READ | U.COPY_DST }),
+      state: "free" as "free" | "copied" | "mapping",
+      at: 0,
+    }));
     this.noMask = device.createTexture({ label: "scanner no craft", size: [1, 1], format: "rgba8unorm", usage: T.TEXTURE_BINDING });
     this.loadTex = device.createTexture({
       label: "scanner load map",
@@ -258,6 +278,7 @@ export class ScanPass {
   release(): void {
     this.under?.destroy();
     this.under = null;
+    this.sampled = null;
   }
 
   /**
@@ -325,6 +346,7 @@ export class ScanPass {
             { binding: 3, resource: { buffer: this.spacePts } },
             { binding: 4, resource: { buffer: this.levels } },
             { binding: 5, resource: mask.createView() },
+            { binding: 6, resource: { buffer: this.samples } },
           ],
         }),
       };
@@ -336,7 +358,35 @@ export class ScanPass {
     cp.setBindGroup(2, this.bind2.bind);
     cp.dispatchWorkgroups(Math.ceil(W / 8), Math.ceil(H / 8));
     cp.end();
+    // (the samples: those copied at an earlier frame — submitted since — mapped; this frame's copied into a free staging buffer)
+    this.pollSamples();
+    const st = this.staging.find((s) => s.state === "free");
+    if (st) {
+      enc.copyBufferToBuffer(this.samples, 0, st.buf, 0, st.buf.size);
+      st.state = "copied";
+      st.at = performance.now();
+    }
     return true;
+  }
+
+  /** the staging buffers copied at an earlier frame mapped, read (scanner/samples.ts readSamples), let go */
+  private pollSamples(): void {
+    for (const st of this.staging) {
+      if (st.state !== "copied" || performance.now() - st.at < 1) continue;
+      st.state = "mapping";
+      const at = st.at;
+      st.buf
+        .mapAsync(GPUMapMode.READ)
+        .then(() => {
+          const raw = st.buf.getMappedRange().slice(0);
+          st.buf.unmap();
+          if (!this.sampled || at > this.sampled.at) this.sampled = { ...readSamples(new Float32Array(raw), new Uint32Array(raw)), at };
+        })
+        .catch(() => {})
+        .finally(() => {
+          st.state = "free";
+        });
+    }
   }
 
   destroy(): void {
@@ -346,6 +396,8 @@ export class ScanPass {
     this.spacePts.destroy();
     this.noDepth.destroy();
     this.noMask.destroy();
+    this.samples.destroy();
+    for (const s of this.staging) s.buf.destroy();
     this.loadTex.destroy();
     this.levels.destroy();
   }

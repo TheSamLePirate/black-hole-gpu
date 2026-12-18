@@ -55,7 +55,27 @@ export interface ScanStateSnapshot {
   drawn?: boolean;
   ready?: boolean;
   load?: Record<string, number> | null;
-  space?: { orbitPoints: number; rings: boolean; prograde: boolean; soi: number } | null;
+  space?: {
+    orbitPoints: number;
+    rings: boolean;
+    prograde: boolean;
+    soi: number;
+    ergosphere: boolean;
+    field: boolean;
+  } | null;
+  /** the page's (SC2, SC4, SC5): the aimed point read back — its place, distance, height, its tiles' levels —, the summits and the
+   *  buildings its samples found, the strip's facts */
+  aim?: {
+    lat: number;
+    lon: number;
+    d: number;
+    h: number;
+    relief: { z: number; state: number } | null;
+    imagery: { z: number; state: number } | null;
+  } | null;
+  summits?: number;
+  buildings?: number;
+  facts?: string[];
 }
 
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));

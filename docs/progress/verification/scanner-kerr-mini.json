@@ -1,15 +1,10 @@
 {
-  "date": "2026-12-18T15:05:06.633Z",
+  "date": "2026-12-18T16:07:09.816Z",
   "scenes": {
     "f35-low": {
-      "ev0": 14.723407111754975,
+      "ev0": 14.766685305456642,
       "structure": {
-        "ev": 14.723407111754975,
-        "load": null,
-        "space": null
-      },
-      "load": {
-        "ev": 14.723407111754975,
+        "ev": 14.766685305456642,
         "load": {
           "none": 0,
           "waiting": 0,
@@ -18,27 +13,115 @@
           "fine": 576,
           "failed": 0
         },
-        "space": null
+        "space": null,
+        "aim": {
+          "lat": 34.919822692871094,
+          "lon": -117.73418426513672,
+          "d": 10739.5068359375,
+          "h": 759.404052734375,
+          "relief": {
+            "z": 14,
+            "state": 5
+          },
+          "imagery": null
+        },
+        "summits": 3,
+        "buildings": 0,
+        "facts": []
+      },
+      "load": {
+        "ev": 14.766685305456642,
+        "load": {
+          "none": 0,
+          "waiting": 0,
+          "inFlight": 0,
+          "coarse": 0,
+          "fine": 576,
+          "failed": 0
+        },
+        "space": null,
+        "aim": {
+          "lat": 34.919822692871094,
+          "lon": -117.73418426513672,
+          "d": 10739.5068359375,
+          "h": 759.404052734375,
+          "relief": {
+            "z": 14,
+            "state": 5
+          },
+          "imagery": null
+        },
+        "summits": 3,
+        "buildings": 0,
+        "facts": [
+          "buildings 5/12",
+          "forest 3765 · ready",
+          "sources USGS",
+          "1.0 tiles/s",
+          "all in"
+        ]
       },
       "topo": {
-        "ev": 14.723407111754975,
+        "ev": 14.766685305456642,
         "load": null,
-        "space": null
+        "space": null,
+        "aim": {
+          "lat": 34.919822692871094,
+          "lon": -117.73418426513672,
+          "d": 10739.5068359375,
+          "h": 759.404052734375,
+          "relief": null,
+          "imagery": null
+        },
+        "summits": 3,
+        "buildings": 0,
+        "facts": [
+          "ground 693 m",
+          "craft 1289 m"
+        ]
       },
       "ident": {
-        "ev": 14.723407111754975,
+        "ev": 14.766685305456642,
         "load": null,
-        "space": null
+        "space": null,
+        "aim": {
+          "lat": 34.919822692871094,
+          "lon": -117.73418426513672,
+          "d": 10739.5068359375,
+          "h": 759.404052734375,
+          "relief": null,
+          "imagery": null
+        },
+        "summits": 3,
+        "buildings": 0,
+        "facts": []
       },
       "space": {
-        "ev": 14.723407111754975,
+        "ev": 14.766685305456642,
         "load": null,
         "space": {
           "orbitPoints": 96,
           "rings": false,
           "prograde": true,
-          "soi": 0
-        }
+          "soi": 0,
+          "ergosphere": false,
+          "field": true
+        },
+        "aim": {
+          "lat": 34.919822692871094,
+          "lon": -117.73418426513672,
+          "d": 10739.5068359375,
+          "h": 759.404052734375,
+          "relief": null,
+          "imagery": null
+        },
+        "summits": 3,
+        "buildings": 0,
+        "facts": [
+          "speed 613 m/s",
+          "periapsis -6401 km",
+          "apoapsis 1 km"
+        ]
       }
     },
     "j0": {
@@ -47,14 +130,9 @@
         "fine0": 0,
         "fine": 576
       },
-      "ev0": 14.48768828595856,
+      "ev0": 14.488527232692949,
       "structure": {
-        "ev": 14.48768828595856,
-        "load": null,
-        "space": null
-      },
-      "load": {
-        "ev": 14.48768828595856,
+        "ev": 14.488527232692949,
         "load": {
           "none": 0,
           "waiting": 0,
@@ -63,111 +141,254 @@
           "fine": 576,
           "failed": 0
         },
-        "space": null
+        "space": null,
+        "aim": {
+          "lat": 43.06492614746094,
+          "lon": 5.98309850692749,
+          "d": 25893.25,
+          "h": 9.201583862304688,
+          "relief": {
+            "z": 13,
+            "state": 5
+          },
+          "imagery": null
+        },
+        "summits": 6,
+        "buildings": 1,
+        "facts": []
+      },
+      "load": {
+        "ev": 14.488527232692949,
+        "load": {
+          "none": 0,
+          "waiting": 0,
+          "inFlight": 0,
+          "coarse": 0,
+          "fine": 576,
+          "failed": 0
+        },
+        "space": null,
+        "aim": {
+          "lat": 43.06492614746094,
+          "lon": 5.98309850692749,
+          "d": 25893.25,
+          "h": 9.201583862304688,
+          "relief": {
+            "z": 13,
+            "state": 5
+          },
+          "imagery": null
+        },
+        "summits": 6,
+        "buildings": 1,
+        "facts": [
+          "buildings 0/16",
+          "forest 0 · ready",
+          "sources IGN",
+          "1.3 tiles/s",
+          "all in"
+        ]
       },
       "topo": {
-        "ev": 14.48768828595856,
+        "ev": 14.488527232692949,
         "load": null,
-        "space": null
+        "space": null,
+        "aim": {
+          "lat": 43.06492614746094,
+          "lon": 5.98309850692749,
+          "d": 25893.25,
+          "h": 9.201583862304688,
+          "relief": null,
+          "imagery": null
+        },
+        "summits": 6,
+        "buildings": 1,
+        "facts": [
+          "ground 0 m",
+          "craft 486 m"
+        ]
       },
       "ident": {
-        "ev": 14.48768828595856,
+        "ev": 14.488527232692949,
         "load": null,
-        "space": null
+        "space": null,
+        "aim": {
+          "lat": 43.06492614746094,
+          "lon": 5.98309850692749,
+          "d": 25893.25,
+          "h": 9.201583862304688,
+          "relief": null,
+          "imagery": null
+        },
+        "summits": 6,
+        "buildings": 1,
+        "facts": []
       },
       "space": {
-        "ev": 14.48768828595856,
+        "ev": 14.488527232692949,
         "load": null,
         "space": {
           "orbitPoints": 96,
           "rings": false,
           "prograde": true,
-          "soi": 0
-        }
+          "soi": 0,
+          "ergosphere": false,
+          "field": true
+        },
+        "aim": {
+          "lat": 43.06492614746094,
+          "lon": 5.98309850692749,
+          "d": 25893.25,
+          "h": 9.201583862304688,
+          "relief": null,
+          "imagery": null
+        },
+        "summits": 6,
+        "buildings": 1,
+        "facts": [
+          "speed 214 m/s",
+          "periapsis -6390 km",
+          "apoapsis 1 km"
+        ]
       }
     },
+    "hyeres": {
+      "buildings": 6,
+      "aim": {
+        "lat": 43.17949676513672,
+        "lon": 5.9008684158325195,
+        "d": 25696.400390625,
+        "h": 614.1532592773438,
+        "relief": {
+          "z": 13,
+          "state": 5
+        },
+        "imagery": null
+      }
+    },
+    "orbitSummits": 6,
     "orbit": {
-      "ev0": 14.733187334318146,
+      "ev0": 14.298902573083488,
       "space": {
-        "ev": 14.733187355261148,
+        "ev": 14.298902573083488,
         "load": null,
         "space": {
           "orbitPoints": 96,
           "rings": false,
           "prograde": true,
-          "soi": 0
-        }
+          "soi": 0,
+          "ergosphere": false,
+          "field": true
+        },
+        "aim": null,
+        "summits": 0,
+        "buildings": 0,
+        "facts": [
+          "speed 7671 m/s",
+          "periapsis 396 km",
+          "apoapsis 400 km"
+        ]
       },
       "topo": {
-        "ev": 14.733187355261148,
+        "ev": 14.298902573083488,
         "load": null,
-        "space": null
+        "space": null,
+        "aim": null,
+        "summits": 0,
+        "buildings": 0,
+        "facts": [
+          "ground 196 m"
+        ]
       },
       "structure": {
-        "ev": 14.733187355261148,
-        "load": null,
-        "space": null
+        "ev": 14.298902573083488,
+        "load": {
+          "none": 0,
+          "waiting": 0,
+          "inFlight": 0,
+          "coarse": 0,
+          "fine": 336,
+          "failed": 0
+        },
+        "space": null,
+        "aim": null,
+        "summits": 0,
+        "buildings": 0,
+        "facts": []
       }
     },
     "gargantua": {
-      "ev0": 14.733187355261148,
+      "ev0": 14.298902573083488,
       "space": {
-        "ev": 14.733187355261148,
+        "ev": 14.298902573083488,
         "load": null,
         "space": {
           "orbitPoints": 0,
           "rings": true,
           "prograde": true,
-          "soi": 0
-        }
+          "soi": 0,
+          "ergosphere": true,
+          "field": false
+        },
+        "aim": null,
+        "summits": 0,
+        "buildings": 0,
+        "facts": [
+          "speed 0.1590 c",
+          "dτ/dt 0.9628"
+        ]
       },
       "structure": {
-        "ev": 14.733187355261148,
+        "ev": 14.298902573083488,
         "load": null,
-        "space": null
+        "space": null,
+        "aim": null,
+        "summits": 0,
+        "buildings": 0,
+        "facts": []
       }
     }
   },
   "cost": {
     "off": {
-      "p50": 18.7,
-      "p95": 22.2,
-      "n": 88,
-      "fps": 60.2
+      "p50": 17.3,
+      "p95": 20.7,
+      "n": 89,
+      "fps": 60
     },
     "topo": {
       "gpu": {
-        "p50": 19.1,
-        "p95": 21.9,
+        "p50": 18.6,
+        "p95": 21,
         "n": 90,
-        "fps": 60.3
+        "fps": 60.4
       },
       "passes": {
-        "scanner": 0.723
+        "scanner": 0.921
       }
     },
     "structure": {
       "gpu": {
-        "p50": 21.3,
-        "p95": 24.3,
-        "n": 88,
-        "fps": 60.2
+        "p50": 21.4,
+        "p95": 25.4,
+        "n": 84,
+        "fps": 60.5
       },
       "passes": {
-        "stage 0 wire": 3.694,
-        "stage 0 wire prep": 1.045,
-        "scanner": 0.794
+        "stage 0 wire": 3.723,
+        "scanner": 0.988,
+        "stage 0 wire prep": 0.765
       }
     },
     "load": {
       "gpu": {
-        "p50": 19,
-        "p95": 21.6,
-        "n": 82,
-        "fps": 60
+        "p50": 18.8,
+        "p95": 22.5,
+        "n": 86,
+        "fps": 60.1
       },
       "passes": {
-        "scanner": 0.865
+        "scanner": 1.079
       }
     }
   },

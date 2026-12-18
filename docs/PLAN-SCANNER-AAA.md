@@ -1,7 +1,10 @@
 # PLAN-SCANNER-AAA — le scanner du jeu, né de la grille de l'étage 0
 
-**Écrit le 18 décembre 2026 (12:55 UTC), à la demande de Sam. État (18 déc., 15:15 UTC) : SC0 à SC9 faits (2138b28ee,
-396d2f63f, puis le lot SC9) : le gros e2e `scanner` passe 96/96 sur le M1 Max et sur kerr-mini — ce qui reste de l'intention et les coûts : « Où en est chaque lot » (§5).**
+**Écrit le 18 décembre 2026 (12:55 UTC), à la demande de Sam. État (18 déc., 16:15 UTC) : SC0 à SC9 faits (2138b28ee,
+396d2f63f, c20ffd185), puis le lot « intention » qui livre tout ce que le §3 promettait (le point visé, les faits du chargement, les
+terrains où se poser et les sommets, les bâtiments et le radar, les lignes du champ, l'ergosphère, la grille courbée, les chiffres de
+l'orbite, le manuel [SCANNER](SCANNER.md)) : le gros e2e `scanner` passe 106/106 sur le M1 Max et sur kerr-mini — le détail, les
+approximations et les coûts : « Où en est chaque lot » (§5).**
 **Mode (décision de Sam, 18 déc.) : speed — les lots d'affilée, les contrôles rapides par lot, un gros e2e à la fin (SC9).**
 **Budget (décision de Sam) : la qualité d'abord ; le coût se mesure au gros e2e, puis on optimise ce qui dépasse.**
 
@@ -148,25 +151,39 @@ kerr-mini ; `check:explore` complet.
 - Pas de nouvelle donnée réseau : il montre celles qui sont là.
 - Le mode tracé à la surface reste exclu (décision du 15 déc.) : le scanner s'appuie sur le raster près du sol.
 
-## 5. Où en est chaque lot (18 déc. 2026, 15:15 UTC)
+## 5. Où en est chaque lot (18 déc. 2026, 16:05 UTC)
 
-Le code fait foi ; ce tableau dit ce qui est livré, ce qui reste de l'intention du §3 et ce qui a été prouvé.
+Le code fait foi ; ce tableau dit ce qui est livré, ce qui reste de l'intention du §3 et ce qui a été prouvé. Le lot « intention »
+(18 déc., après SC9) a livré ce qui restait au premier tableau : la colonne de droite dit les approximations assumées.
 
-| Lot | Livré | Reste (de l'intention du §3) |
+| Lot | Livré | Approximations assumées, ce qui est prouvé |
 |---|---|---|
 | SC0 | `scanner/state.ts` (l'état, le geste de ⇧@), ⇧@ par code dans chaque mode, @ seule aux leurres, la liaison manette (`input/bindings.ts`), les quatre réglages en Paramètres, `__bh.scanner`, l'outil TARS `scanner`, FR/EN ; l'explorateur `scanner-explore` (SCN-1…6), son domaine de mutation `scanner`, les graphes (2138b28ee) | — |
-| SC1 | la passe `scanner` par-dessus l'image finie (E21), l'onde partie de l'œil puis le ciel, le tenu révélé par son front et dissous dans un grain, l'appareil jamais recouvert, 0 passe éteint (396d2f63f) | la « légère déformation de l'image » au front : pas faite |
-| SC2 | la grille et le maillage de l'étage 0 (C13b′ seulement pendant le scan), les côtes, les contours des objets | les étiquettes (latitude et longitude du point visé, niveau de détail du sol) : pas faites |
-| SC3 | la carte des tuiles de la Terre (relief et orthophotos : dessinée, suppléée, en attente, en route, en échec), le pixel dans sa tuile par Web Mercator, l'arrivée qui brille 1,5 s, le bandeau qui compte les tuiles | les bâtiments (cellules z15), la forêt, le nom des sources, le débit et le temps annoncé : pas faits |
-| SC4 | les teintes hypsométriques sous un ombrage de cartographe, les courbes (maîtresses plus claires), les pentes hachurées, le TAWS ; la hauteur sur la mer (h − N), le soulèvement de la réfraction retiré | les zones où se poser, les sommets nommés : pas faits |
-| SC5 | les classes du raster en couleurs, 12 étiquettes au plus (trafic, navires, objets SIG) au passage des fronts, la distance en unités du joueur | les bâtiments nommés et leur hauteur, le lien au radar et à la désignation du F-35 : pas faits |
-| SC6 | l'orbite (96 directions de la conique du HUD), le prograde, la sphère d'influence, le limbe ; autour du trou : l'ombre, l'ISCO, 10 M et 20 M, aberrés ; un liseré sombre sous chaque tracé (lisible sur le disque) | les lignes du champ de gravité, l'ergosphère, la grille courbée par les géodésiques, les étiquettes orbitales dans la passe (le HUD les a déjà) : pas faites |
+| SC1 | la passe `scanner` par-dessus l'image finie (E21), l'onde partie de l'œil puis le ciel, le tenu révélé par son front et dissous dans un grain, l'appareil jamais recouvert, 0 passe éteint (396d2f63f) ; **la légère déformation au front** (l'image tirée vers le centre de l'écran sur le front, `shift = front × 2,5 × intensité` — déjà dans 396d2f63f, le premier tableau la disait à tort manquante) | vue aux captures de l'onde (`pose`) ; pas d'assertion chiffrée de la déformation |
+| SC2 | la grille et le maillage de l'étage 0 (C13b′ seulement pendant le scan), les côtes, les contours des objets ; **le point visé ⌖** : un réticule au centre de la vue (ou sur le premier sol sous lui), sa latitude et sa longitude, sa distance et sa hauteur, **le niveau de ses tuiles** (« relief z13 · ortho z17 », ↓ suppléée, … en route) — lus dans les échantillons de la passe (`scanner/samples.ts`, une grille 48 × 27 et le centre relus sans attente par deux tampons `MAP_READ`) | la hauteur du point visé est celle que la passe reconstruit de sa distance : à 25 km, la mer y lit −34 m (J0) ; e2e : à J0 le point visé à 0,5° près, à Hyères à 0,2° près, son niveau de relief connu |
+| SC3 | la carte des tuiles de la Terre (relief et orthophotos : dessinée, suppléée, en attente, en route, en échec), le pixel dans sa tuile par Web Mercator, l'arrivée qui brille 1,5 s, le bandeau qui compte les tuiles ; **les faits du bandeau** : les cellules de bâtiments (chargées/voulues), la forêt (ses arbres, son état), **le nom des sources** dessinées (IGN, swisstopo, ACT, USGS, Mapterhorn, sinon Terrarium), **le débit** en tuiles/s (moyenne glissante sur 3 s, `ScanLoadRate`) **et le temps annoncé** (« tout est là ») | les bâtiments et la forêt dans le bandeau, pas colorés case par case dans l'image ; les sources lues dans les crédits affichés ; e2e : à J0 ≥ 4 faits, l'IGN nommé |
+| SC4 | les teintes hypsométriques sous un ombrage de cartographe, les courbes (maîtresses plus claires), les pentes hachurées, le TAWS ; la hauteur sur la mer (h − N), le soulèvement de la réfraction retiré ; **les terrains où se poser** (croix vertes : sol du raster, ni bâti ni eau ni objet, < 3 km, pente < 2,5°) ; **les sommets en vue ▲** (maxima locaux de la grille des échantillons, proéminence ≥ max(20 m, d/500), 6 au plus, leur hauteur) ; le sol sous la vue et la hauteur de l'appareil dans le bandeau | les sommets sont nommés par leur hauteur, pas par un toponyme (aucune base de noms de sommets dans le jeu) ; leur hauteur est celle du point échantillonné : depuis l'orbite (≈ 25 km par case), l'Himalaya lit 3 700–5 000 m, pas ses 8 000 m ; les terrains où se poser ne sont pas des aires certifiées ; e2e : 6 sommets sur l'Himalaya |
+| SC5 | les classes du raster en couleurs, 12 étiquettes au plus (trafic, navires, objets SIG) au passage des fronts, la distance en unités du joueur ; **les bâtiments ↕ et leur hauteur** au-dessus du sol qui les entoure (groupés par identité dans les échantillons, 6 au plus, les plus proches) ; **le lien au radar** : la piste accrochée marquée VERROUILLÉ (rouge) et la piste désignée DÉSIGNÉ (ambre), en tête ; les étiquettes qui se chevauchent écartées | les bâtiments sont nommés par leur classe et leur hauteur (les bâtiments n'ont pas de nom dans les données) ; le lien radar est prouvé par les tests unitaires (`tests/scanner-labels.test.ts`), pas par un e2e qui accroche une piste ; e2e : 6 bâtiments à Hyères |
+| SC6 | l'orbite (96 directions de la conique du HUD), le prograde, la sphère d'influence, le limbe ; autour du trou : l'ombre, l'ISCO, 10 M et 20 M, aberrés ; un liseré sombre sous chaque tracé (lisible sur le disque) ; **les lignes du champ** autour d'un corps (12 grands cercles et leurs chevrons qui tombent, les équipotentielles à 1,5, 2 et 3 rayons) ; **l'ergosphère** (r = 1 + √(1 − a² cos² θ), magenta en tirets) et l'horizon ; **la grille du ciel courbée** par la déviation de la lumière ; **les étiquettes orbitales** dans le bandeau (vitesse, périapside, apoapside — celles du HUD, `game/status.ts` —, dτ/dt près du trou) | l'ergosphère et l'horizon sont un schéma, sans la lentille ; la grille suit la déviation en champ faible au second ordre (4/b + 15π/(4b²)) : fidèle loin, indicative près de l'ombre ; e2e : les lignes du champ en orbite, l'ergosphère devant Gargantua (préréglage de l'Endurance), les étiquettes orbitales dans les deux |
 | SC7 | le bandeau `#scan-strip`, la roue des modes (⇧@ tenu), les sons (`scan-pulse` à la hauteur du mode, `scan-on`, `scan-off`), l'intensité réglable | — |
-| SC8 | BH-API, GRAPHICS-PIPELINE E21, E2E-CATALOGUE, VOL-AVIONS §3.1, VOL-VAISSEAUX §3.2, les pages « apprendre », les manuels du joueur (F35, VAISSEAUX, EN et FR : la ligne de ⇧@), le journal | — |
-| SC9 | `tests/e2e/scanner.e2e.test.ts` (contrat) : **96/96 sur le M1 Max** (headless, 1280×800, ≈ 2 min) **et sur kerr-mini** (plein écran 1920×1080, 201 s) ; rapport `docs/progress/verification/scanner.json` | — |
+| SC8 | BH-API, GRAPHICS-PIPELINE E21, E2E-CATALOGUE, VOL-AVIONS §3.1, VOL-VAISSEAUX §3.2, les pages « apprendre », les manuels du joueur (F35, VAISSEAUX, EN et FR : la ligne de ⇧@), **le manuel du scanner [SCANNER](SCANNER.md) / [SCANNER.fr](SCANNER.fr.md)** (les gestes, les cinq modes, le bandeau, les réglages, TARS, les limites), le journal | — |
+| SC9 | `tests/e2e/scanner.e2e.test.ts` (contrat) : **96/96 sur le M1 Max** (headless, 1280×800, ≈ 2 min) **et sur kerr-mini** (plein écran 1920×1080, 201 s) ; au lot « intention », **106/106 sur les deux** (M1 Max 145 s ; kerr-mini `20261218-170701-scanner`) ; rapports `docs/progress/verification/scanner.json`, `scanner-kerr-mini.json` | deux lectures rendues robustes au lot « intention » : à 10 images/s (Gargantua sur kerr-mini) le bandeau et `drawn` sont attendus, plus lus une image trop tôt ; les sommets attendus jusqu'à 20 s (0,9 s mesurés) |
 
-**Les coûts mesurés à J0** (Toulon-Hyères, le monde figé, temps GPU médian de l'image ; `gpuTimes`, `passesJs(30)` ; 18 déc. 2026, commit
-5835ae478 plus le lot SC9) :
+**Les coûts du lot « intention » à J0** (le même e2e, le même protocole ; 18 déc. 2026, c20ffd185 plus ce lot ; runs : M1 Max headless,
+`remote-results/scanner/` ; kerr-mini `20261218-170701-scanner`, 106/106 sur les deux machines) :
+
+| Machine | Éteint | Relief tenu | Structure tenue | Chargement tenu | La passe `scanner` seule | Fils de la structure (C13b′ + prép.) |
+|---|---|---|---|---|---|---|
+| M1 Max (headless 1280×800) | 12,0 ms | 12,2 ms | 12,2 ms | 11,9 ms | 0,42 / 0,46 / 0,49 ms | 0,71 + 0,34 ms |
+| kerr-mini (plein écran 1920×1080) | 17,3 ms | 18,6 ms | 21,4 ms | 18,8 ms | 0,92 / 0,99 / 1,08 ms | 3,72 + 0,77 ms |
+
+La passe gagne ≈ 0,1 ms (M1 Max) et ≈ 0,2 ms (kerr-mini) sur SC9 : les échantillons écrits et relus, les branches nouvelles de l'espace et
+du relief. Sur le M1 Max, la médiane de l'image avec le scan ne se distingue pas de celle sans le scan (à ±0,3 ms, ce jour-là à 12 ms
+éteint contre 10,4 ms au SC9 : l'état de la machine). Les fils de la structure sur le mini varient d'un run à l'autre : 3,7, 5,1 et
+2,2 ms sur trois runs du même jour. Le tableau SC9 ci-dessous est **périmé** pour la passe.
+
+**Les coûts mesurés à J0 au SC9 — périmés pour la passe** (Toulon-Hyères, le monde figé, temps GPU médian de l'image ; `gpuTimes`,
+`passesJs(30)` ; 18 déc. 2026, commit 5835ae478 plus le lot SC9) :
 
 | Machine | Éteint | Relief tenu | Structure tenue | Chargement tenu | La passe `scanner` seule |
 |---|---|---|---|---|---|
