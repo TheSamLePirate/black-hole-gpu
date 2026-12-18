@@ -1303,6 +1303,20 @@ __bh.loads.report().episodes.filter((e) => e.cls === "A")
 
 *Used in:* `tests/e2e/load-register.e2e.test.ts`, `tests/e2e/stage0.e2e.test.ts`.
 
+### `__bh.scanner` → object
+
+The scanner (PLAN-SCANNER-AAA, 18 Dec 2026; `src/scanner/state.ts`, main.ts `scannerApi`): the same verbs as ⇧@, its wheel, Settings ›
+Display & HUD › Scanner and TARS's `scanner` tool. It reads the world; it changes nothing of the flight.
+
+- `modes` → `["structure", "load", "topo", "ident", "space"]`.
+- `pulse(mode?)`: a wave leaves the craft in `mode` (else the current one; the mode is kept — the setting `scannerMode`), its life
+  `SCAN_WAVE_MS` (3.6 s).
+- `hold(on = true, mode?)`: the held scan on or off, eased in 0.9 s, out 0.7 s.
+- `mode(m)`: the mode for the next waves (throws on a name not of `modes`). `stop()`: the wave and the held scan off (Backspace too).
+- `state()` → `{ mode, held, heldPhase: "in" | "on" | "out" | null, wave: { mode, ageMs } | null, active, pulses }`.
+
+*Used in:* `tests/e2e/scanner.e2e.test.ts` (SC9).
+
 ### `__bh.renderer` → `Renderer` (class, several hundred members: `bun scripts/bh-api.ts` gives the live size)
 
 The renderer (`src/renderer.ts`). The members the tests read. Many are TypeScript-`private` in the source but readable from the page (`featureKey`, `variants`, `lastPhase`, `lastDoneAt`, `earthMaps`, `hdLoading`, `hdMap`, `device`, `variantQueue`, `live`, `liveEyeHM`, `terrainRaster`, `terrainSurfaceCache`, `completedDurations`): a test may read them, a refactor may rename them.

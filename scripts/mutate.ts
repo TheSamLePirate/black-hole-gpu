@@ -1450,7 +1450,23 @@ const KERNEL_KEYS_DOMAIN: Domain = {
   ],
 };
 
+const SCANNER_DOMAIN: Domain = {
+  id: "scanner",
+  text: "the scanner (PLAN-SCANNER-AAA): scanner/state.ts Scanner (pulse, hold, cycle, stop, heldLevel, view), ScanGesture (tick, up, cancel), applyGesture",
+  threshold: 0.9,
+  verify: [["bun", "test", "tests/scanner-state.test.ts", "tests/verify/scanner-explore.test.ts"]],
+  mutants: (read) => [
+    ...["Scanner.pulse", "Scanner.hold", "Scanner.cycle", "Scanner.stop", "Scanner.heldLevel", "Scanner.view"].flatMap((f) =>
+      stepMutants(read, "src/scanner/state.ts", f),
+    ),
+    ...["ScanGesture.tick", "ScanGesture.up", "ScanGesture.cancel", "applyGesture"].flatMap((f) =>
+      stepMutants(read, "src/scanner/state.ts", f),
+    ),
+  ],
+};
+
 export const DOMAINS: Domain[] = [
+  SCANNER_DOMAIN,
   GUIDANCE_DOMAIN,
   ESCAPE_DOMAIN,
   MISSIONS_DOMAIN,

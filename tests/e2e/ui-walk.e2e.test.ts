@@ -50,7 +50,7 @@ type Reach =
 type Fire =
   | { click: string }
   | { key: string; shift?: boolean }
-  | { hold: string }
+  | { hold: string; shift?: boolean }
   | { js: string }
   | { text: string }
   | { pause: string }
@@ -119,6 +119,7 @@ const R: Record<string, Recipe> = {
   "t-game-photo": { reach: "game", fire: [{ key: "F4" }] },
   "t-game-telescope": { reach: "game", fire: [{ key: "KeyY" }] },
   "t-game-wheel": { reach: "game", fire: [{ hold: "Tab" }], phase: 2 },
+  "t-game-scanner-wheel": { reach: "game", fire: [{ hold: "IntlBackslash", shift: true }], phase: 2 },
   "t-game-fc": { reach: "game", fire: [{ key: "KeyO" }] },
   "t-game-map": { reach: "game", fire: [{ key: "KeyM" }] },
   "t-wheel-hub": { reach: "wheel:f35", fire: [{ wheel: "Prepare a flight" }], phase: 2 },
@@ -252,11 +253,18 @@ describe.skipIf(!E2E)("ui-walk: the interface graph's transitions by their real 
     }
     if ("hold" in f) {
       let seen = false;
-      await app.hold(f.hold, 500, async () => {
-        await frames(4);
-        seen = await isUp(to);
-      });
-      return seen ? `held ${f.hold}` : `held ${f.hold} (not seen while held)`;
+      await app.hold(
+        f.hold,
+        500,
+        async () => {
+          await frames(4);
+          seen = await isUp(to);
+        },
+        { shift: f.shift },
+      );
+      // (a wheel lives while its key is down: seen then is its arrival — its release does its sector and closes it. Until 18 Dec
+      // 2026 that sight was dropped and only the check after the release counted: the Tab wheel a hole for a wheel that opened)
+      return seen ? `held ${f.hold} (up while held)` : `held ${f.hold} (not seen while held)`;
     }
     if ("js" in f) {
       await app.js(f.js);
@@ -394,6 +402,7 @@ describe.skipIf(!E2E)("ui-walk: the interface graph's transitions by their real 
           break;
         }
         w.fired = w.fired ? `${w.fired}; ${done}` : done;
+        if (done.endsWith("(up while held)")) w.shown = true;
         await frames(3);
       }
       if (w.why) continue;

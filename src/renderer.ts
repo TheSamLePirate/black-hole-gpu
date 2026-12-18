@@ -1,5 +1,6 @@
 import { type EotsAsk, type EotsTarget, eotsAxes, type HotSpot, MESH_MAX, ThermalView } from "./system/thermal-view";
 import { TrafficLightRenderer, type TrafficLamp } from "./traffic/light-renderer";
+import type { ScanView } from "./scanner/state";
 import { GisDrapePass } from "./gis/drape-pass";
 import { GisLinesPass } from "./gis/lines-pass";
 import { DeepSkyPass, type DeepSkyRenderParams } from "./telescope/deep-sky-pass";
@@ -7073,6 +7074,9 @@ export class Renderer {
   private stage0Backdrop = 0;
   /** C4, a lever of measure: the transitions' clock (1; 0.2 five times slower — captures of their frames) */
   stage0Pace = 1;
+  /** PLAN-SCANNER-AAA — the scanner's view this frame (main.ts from scanner/state.ts): its pulse, its held scan, its mode; null or
+   *  inactive: no pass */
+  scan: ScanView | null = null;
   /** PLAN-REGLAGES-MACHINES D1: the environment's signals the renderer holds — the body the view is near and the eye's height over
    *  its sphere [km], the sea drawn this frame, the far buildings resident round the eye (quality/environment.ts) */
   envSignals(): { near: string | null; altKm: number; sea: boolean; buildings: number } {

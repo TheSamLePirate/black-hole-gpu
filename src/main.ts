@@ -239,6 +239,7 @@ import { netAsk } from "./ui/netask";
 import { COOP_MISSIONS, roleMission } from "./game/coopmissions";
 import { SIDE_HOLDS } from "./input/spacepad";
 import { RadialWheel, type WheelItem } from "./ui/wheel";
+import { isScanMode, SCAN_MODES, ScanGesture, type ScanGestureEvent, Scanner, type ScanMode, stepGesture } from "./scanner/state";
 import { approachWheel } from "./ui/approach-wheel";
 import { Tablet } from "./ui/tablet";
 import { PhotoMode } from "./ui/photo";
@@ -4580,8 +4581,40 @@ async function main() {
 
   // Unified strict release (Sam's decision A2 — Lots S1/S2/S3): Backspace / Pause / 3D AP OFF / TARS release
   // stops EVERY active automation, cinematic, voyage, recovery, and airport broadcast mode.
+  // PLAN-SCANNER-AAA SC0 — the scanner (scanner/state.ts): its state, the key's gestures; its mode the setting's (one authority:
+  // `settings.scannerMode`, written by the wheel, the Settings, `__bh.scanner` and TARS alike — scannerApi)
+  const scanner = new Scanner();
+  const scanGesture = new ScanGesture();
+  const setScanMode = (m: ScanMode) => {
+    scanner.setMode(m);
+    if (settings.scannerMode === m) return;
+    settings.scannerMode = m;
+    onSettingsChange(["scannerMode"]);
+    refreshGui();
+    scheduleUrlSave();
+  };
+  /** the scanner's verbs — the key, the wheel, `__bh.scanner`, TARS: the same actions */
+  const scannerApi = {
+    pulse(mode?: ScanMode) {
+      if (mode) setScanMode(mode);
+      scanner.pulse(performance.now(), settings.scannerMode);
+    },
+    hold(on: boolean, mode?: ScanMode) {
+      if (mode) setScanMode(mode);
+      scanner.hold(performance.now(), on, settings.scannerMode);
+    },
+    mode(m: ScanMode) {
+      setScanMode(m);
+    },
+    stop() {
+      scanner.stop(performance.now());
+    },
+    state: () => scanner.snapshot(performance.now()),
+  };
   const releaseControls = () => {
     mission.stop(t("Mission stopped — you have the controls"));
+    // (the scanner's held scan off too — Backspace cuts every automatism: PLAN-SCANNER-AAA §2)
+    scannerApi.stop();
     // (the flight's part — the hold, the autopilot, the recoveries, an aircraft's own modes: controller/release.ts, every
     // craft, proved by the explorer — tests/verify/vessel-explore.test.ts, V6)
     const let_ = camera.releaseFlight();
@@ -4926,6 +4959,12 @@ async function main() {
       if (!e.repeat && flying()) wheel.open(orderItems(), { fr: "Patrouille", en: "Flight" });
     },
     tools: () => DEV_TOOLS && toolsWin.toggle(),
+    // (PLAN-SCANNER-AAA SC0 — ⇧@: its gestures decoded on the key's up and the frame's clock — scanGestureDo)
+    scanner: (e) => {
+      if (e.repeat) return;
+      scanKeyCode = e.code;
+      scanGesture.down(e.timeStamp);
+    },
     loadsDebug: (e) => {
       if (!e.repeat) loadsDebug().toggle();
     },
@@ -5840,6 +5879,60 @@ async function main() {
   // the radial wheel (ui/wheel.ts): Tab held opens it, released does the sector pointed at; a tap is
   // still the next target
   const wheel = new RadialWheel();
+  // (PLAN-SCANNER-AAA SC0 — the scanner's wheel: ⇧@ held; a mode's sector sends its wave, « Held » switches the held scan)
+  const scanModeLabels: Record<ScanMode, { fr: string; en: string }> = {
+    structure: { fr: "Structure", en: "Structure" },
+    load: { fr: "Chargement", en: "Loading" },
+    topo: { fr: "Relief", en: "Relief" },
+    ident: { fr: "Identification", en: "Identification" },
+    space: { fr: "Espace", en: "Space" },
+  };
+  const scanWheelItems = (): WheelItem[] => [
+    ...SCAN_MODES.map(
+      (m): WheelItem => ({
+        label: scanModeLabels[m],
+        on: settings.scannerMode === m,
+        run: () => {
+          scannerApi.pulse(m);
+          panel.toast(tf("Scanner: {0}", tr(scanModeLabels[m])));
+        },
+      }),
+    ),
+    {
+      label: { fr: "Scan tenu", en: "Held scan" },
+      on: scanner.held,
+      hint: { fr: "Scan tenu allumé ou éteint", en: "Held scan on or off" },
+      run: () => {
+        scannerApi.hold(!scanner.held);
+        panel.toast(scanner.held ? tf("Scanner held: {0}", tr(scanModeLabels[settings.scannerMode])) : t("Scanner off"));
+      },
+    },
+  ];
+  /** what the key's gestures ask, done (the frame's tick, the key's up) */
+  const scanGestureDo = (evs: ScanGestureEvent[]) => {
+    if (!evs.length) return;
+    const fx = stepGesture(scanner, evs, performance.now());
+    if (fx.wheelOpen) wheel.open(scanWheelItems(), { fr: "Scanner", en: "Scanner" });
+    if (fx.wheelRelease) {
+      if (wheel.isOpen && wheel.selected >= 0) wheel.activate();
+      else if (wheel.isOpen) wheel.close();
+    }
+    for (const did of fx.did) {
+      if (did === "holdOn") panel.toast(tf("Scanner held: {0}", tr(scanModeLabels[settings.scannerMode])));
+      else if (did === "holdOff") panel.toast(t("Scanner off"));
+    }
+  };
+  /** the scanner's key as it went down (its up is that code's, whatever Shift does by then) */
+  let scanKeyCode = "";
+  addEventListener("keyup", (e: KeyboardEvent) => {
+    if (!scanKeyCode || e.code !== scanKeyCode) return;
+    scanKeyCode = "";
+    scanGestureDo(scanGesture.up(e.timeStamp));
+  });
+  addEventListener("blur", () => {
+    scanKeyCode = "";
+    scanGestureDo(scanGesture.cancel());
+  });
   /** The F-35's wheel: its own systems — no rocket's holds, no flight computer's autopilots, no planets. */
   // (the wheel's « Approach » sector — PLAN-APPROCHES AP8 (§5.4), the F-35's and the A320's: ui/approach-wheel.ts. It replaced
   // the « ILS approach » item and its runways' sub-wheel of 5 Nov 2026)
@@ -10444,6 +10537,7 @@ async function main() {
       },
     },
     loads: loadsAction,
+    scanner: scannerApi,
     loadsDebug: {
       cards: () => debugCards(loadsDebugSources()),
       trace: () => traceDigest(loadTrace, gpuMemoryNow()),
@@ -11475,6 +11569,7 @@ async function main() {
     tools,
     bench,
     localProfile: () => localProfile,
+    scanner: scannerApi,
     mission,
     cockpitScreens,
     pcd: { pcd: jetPcd, stats: pcdStats },
@@ -12912,6 +13007,13 @@ async function main() {
     jetPcd.eotsVideo = renderer.eotsLive;
     // (a recording filmed: its frame's flight written again over what the room's session, the overlay and craft-feed set live)
     if (recs.play) recs.reapply();
+    // (PLAN-SCANNER-AAA — the scanner: its key held long enough opens the wheel; its mode the setting's; its view this frame)
+    {
+      const now = performance.now();
+      scanGestureDo(scanGesture.tick(now));
+      if (isScanMode(settings.scannerMode)) scanner.setMode(settings.scannerMode);
+      renderer.scan = scanner.view(now);
+    }
     const st = capped
       ? null
       : cpuProf.time("render (encode, submit)", () =>

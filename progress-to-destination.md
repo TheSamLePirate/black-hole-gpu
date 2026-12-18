@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 18 déc. 12:40 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 18 déc. 13:39 UTC)
 
 **Kerr Bench refait (17 déc., kerr-bench/3)** — `…/#bench` ou Mesurer › Kerr Bench : le jeu tel qu'il est livré, mesuré dans les
 dix environnements du plan des réglages, chacun jugé au plancher de la machine, avec ses attentes ; en profondeur complète, les coûts,
@@ -36,6 +36,11 @@ renvoient (EW3). Score : M1 Max 1000 (référence, Retina natif, cadence bornée
 s'ouvre sur l'image du jeu, puis s'efface par un anneau qui la révèle. L'écran noir qui le suivait venait d'un étage 0 trop clair :
 l'exposition auto chutait de 8 diaphragmes. Corrigé : elle reste stable à 0,03 EV près (e2e `stage0`). Coût des transitions non
 mesuré.
+
+**Le scanner (18 déc., [PLAN-SCANNER-AAA](docs/PLAN-SCANNER-AAA.md), mode speed)** — la grille de l'étage 0 devient un instrument
+du jeu : ⇧@ lance une onde, deux appuis tiennent le scan, un appui long ouvre la roue des cinq modes (structure, chargement, relief,
+identification, espace). SC0 fait : l'état, la touche, les réglages, `__bh.scanner` et l'outil TARS, prouvés par un explorateur
+(mutation 100 %). La passe de rendu (SC1) est en cours.
 
 **Débogueur des chargements (17 déc.)** — Labo › ⋯ ou ⇧F10 : une frise en direct de tout ce que le jeu prépare. On y voit les noyaux
 et les pipelines compilés, les clés prédites (à temps, en retard, abandonnées), les étapes, le réseau, les textures, les tuiles et
@@ -193,6 +198,30 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-18 13:39 UTC — PLAN-SCANNER-AAA SC0 : l'état du scanner, sa touche ⇧@, ses réglages, `__bh` et TARS (§19, vérification)
+
+- **Contribution** : le socle du scanner ([PLAN-SCANNER-AAA](docs/PLAN-SCANNER-AAA.md) SC0, mode speed). Ce lot ne contient
+  aucune passe de rendu ; la passe arrive en SC1.
+- **Réalisé** :
+  - `src/scanner/state.ts` : l'onde et son âge, le balayage tenu et son fondu, les cinq modes, les gestes de la touche (tap,
+    double, tenu → roue) ;
+  - la touche ⇧@ (`IntlBackslash` + Maj, dans tous les modes) ; @ seul reste un leurre du F-35 ;
+  - la roue des modes ;
+  - quatre réglages joueur (Paramètres › Affichage › Scanner : mode, intensité, étiquettes, son) ;
+  - `__bh.scanner` et l'outil TARS `scanner` (82 outils) ;
+  - la transition `t-game-scanner-wheel` dans le graphe de l'interface.
+- **Preuves** :
+  - l'explorateur `scanner-explore` (SCN-1…6, profondeur 4 : 169 états, 0 cause), avec ses témoins ;
+  - `tests/scanner-state.test.ts` ;
+  - le banc de mutation `scanner` : 48/48 tués (100 %) ; il était à 79 % avant deux tests de bords, et une garde morte a été
+    retirée ;
+  - `check:impact` (11 explorateurs) passé ;
+  - e2e `ui-walk` : 51/63.
+- **Correctif du parcours** : `ui-walk` jetait ce qu'il voyait pendant une touche tenue. La roue de Tab n'était donc pas un trou
+  du jeu ; elle est retirée de `UI_WALK_HOLES`.
+- **Non fait** : aucune image du scanner. Les réglages sont lus par le jeu, mais l'intensité et le son ne s'appliquent qu'à
+  partir de SC1 et SC7.
 
 ### 2026-12-18 12:55 UTC — PLAN-SCANNER-AAA écrit : la grille de l'étage 0 devient un scanner du jeu
 

@@ -26,11 +26,11 @@
    "tests": 2,
    "failures": 0,
    "skipped": 0,
-   "time": 0.01,
-   "at": "2026-12-17T22:43:20.370Z",
-   "rev": "51d695fb3+changes",
+   "time": 0,
+   "at": "2026-12-18T13:39:19.664Z",
+   "rev": "2bbef81ce+changes",
    "failed": [],
-   "digest": "8e369d26722dd77f",
+   "digest": "a7666ccb286514d4",
    "inputs": 9
   },
   "machine.test.ts": {
@@ -135,10 +135,10 @@
    "failures": 0,
    "skipped": 0,
    "time": 0,
-   "at": "2026-12-18T01:30:08.497Z",
-   "rev": "8441574e9+changes",
+   "at": "2026-12-18T13:19:13.471Z",
+   "rev": "2bbef81ce+changes",
    "failed": [],
-   "digest": "aa9209df63290798",
+   "digest": "3d2bb87aba133a51",
    "inputs": 215
   },
   "a320-ground-explore.test.ts": {
@@ -230,11 +230,11 @@
    "tests": 20,
    "failures": 0,
    "skipped": 0,
-   "time": 36.88,
-   "at": "2026-12-17T22:43:20.370Z",
-   "rev": "51d695fb3+changes",
+   "time": 36.6,
+   "at": "2026-12-18T13:19:13.471Z",
+   "rev": "2bbef81ce+changes",
    "failed": [],
-   "digest": "0e4a05689adb9520",
+   "digest": "a748a9afe08dda3d",
    "inputs": 101
   },
   "camera-release-explore.test.ts": {
@@ -278,11 +278,11 @@
    "tests": 1,
    "failures": 0,
    "skipped": 0,
-   "time": 555.95,
-   "at": "2026-12-17T22:43:20.370Z",
-   "rev": "51d695fb3+changes",
+   "time": 791.6,
+   "at": "2026-12-18T13:39:19.664Z",
+   "rev": "2bbef81ce+changes",
    "failed": [],
-   "digest": "7717c3ff3d222db8",
+   "digest": "91299e2d05da524b",
    "inputs": 310
   },
   "modes-explore.test.ts": {
@@ -290,11 +290,11 @@
    "tests": 3,
    "failures": 0,
    "skipped": 0,
-   "time": 0.03,
-   "at": "2026-12-18T01:30:08.497Z",
-   "rev": "8441574e9+changes",
+   "time": 0.06,
+   "at": "2026-12-18T13:19:13.471Z",
+   "rev": "2bbef81ce+changes",
    "failed": [],
-   "digest": "739450f392d39c9b",
+   "digest": "d488763566b75dea",
    "inputs": 5
   },
   "protections-explore.test.ts": {
@@ -350,11 +350,11 @@
    "tests": 4,
    "failures": 0,
    "skipped": 0,
-   "time": 0.23,
-   "at": "2026-12-18T01:30:08.497Z",
-   "rev": "8441574e9+changes",
+   "time": 0.49,
+   "at": "2026-12-18T13:19:13.471Z",
+   "rev": "2bbef81ce+changes",
    "failed": [],
-   "digest": "8e5d65180ddbad20",
+   "digest": "33d74bb430caabbf",
    "inputs": 6
   },
   "room-explore.test.ts": {
@@ -374,11 +374,11 @@
    "tests": 4,
    "failures": 0,
    "skipped": 0,
-   "time": 0.16,
-   "at": "2026-12-18T01:30:08.497Z",
-   "rev": "8441574e9+changes",
+   "time": 0.31,
+   "at": "2026-12-18T13:19:13.471Z",
+   "rev": "2bbef81ce+changes",
    "failed": [],
-   "digest": "5802f8b8ecdf8951",
+   "digest": "db67b0f641cdd66c",
    "inputs": 13
   },
   "input-explore.test.ts": {
@@ -386,11 +386,11 @@
    "tests": 8,
    "failures": 0,
    "skipped": 0,
-   "time": 8.74,
-   "at": "2026-12-17T04:57:13.183Z",
-   "rev": "4afe4a205+changes",
+   "time": 9.32,
+   "at": "2026-12-18T13:19:13.471Z",
+   "rev": "2bbef81ce+changes",
    "failed": [],
-   "digest": "f72686eed9773b42",
+   "digest": "f7a073fc80286d92",
    "inputs": 18
   },
   "flight-orders-explore.test.ts": {
@@ -398,11 +398,11 @@
    "tests": 15,
    "failures": 0,
    "skipped": 0,
-   "time": 194.06,
-   "at": "2026-12-17T22:43:20.370Z",
-   "rev": "51d695fb3+changes",
+   "time": 171.78,
+   "at": "2026-12-18T13:19:13.471Z",
+   "rev": "2bbef81ce+changes",
    "failed": [],
-   "digest": "ffd0b2eb050307a1",
+   "digest": "ed90daa402e05594",
    "inputs": 309
   },
   "track-play-explore.test.ts": {
@@ -434,12 +434,24 @@
    "tests": 9,
    "failures": 0,
    "skipped": 0,
-   "time": 0.14,
-   "at": "2026-12-18T12:42:34.802Z",
-   "rev": "438a22af2+changes",
+   "time": 0.19,
+   "at": "2026-12-18T13:19:13.471Z",
+   "rev": "2bbef81ce+changes",
    "failed": [],
-   "digest": "cf6dcbaf093a5dde",
+   "digest": "73ee958c659b1e3a",
    "inputs": 14
+  },
+  "scanner-explore.test.ts": {
+   "file": "scanner-explore.test.ts",
+   "tests": 3,
+   "failures": 0,
+   "skipped": 0,
+   "time": 0.02,
+   "at": "2026-12-18T13:19:13.471Z",
+   "rev": "2bbef81ce+changes",
+   "failed": [],
+   "digest": "f9b3f0eb514d5fcc",
+   "inputs": 3
   }
  }
 }

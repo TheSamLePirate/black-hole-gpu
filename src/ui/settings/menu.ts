@@ -176,6 +176,12 @@ export const PLAYER_MENU: PlayerGroup[] = [
     title: { fr: "HUD", en: "HUD" },
     keys: ["hudKind", "hudViews", "hudJet", "showNavball", "visualAssist", "keyHints", "cockpitAids", "speedLines", "gVignette"],
   },
+  // (PLAN-SCANNER-AAA SC0 — ⇧@)
+  {
+    tab: "display",
+    title: { fr: "Scanner", en: "Scanner" },
+    keys: ["scannerMode", "scannerIntensity", "scannerLabels", "scannerSound"],
+  },
   {
     tab: "display",
     title: { fr: "Aides du HUD", en: "HUD aids" },

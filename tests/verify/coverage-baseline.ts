@@ -30,9 +30,11 @@ export const GUIDANCE_HOLES: readonly string[] = [];
 //   - not offered in its state: the GIS and the sky's events (the top bar offers them over the Earth, the scene is in space), the
 //     sky's « live it » (stand on the Earth first), the time panel (its readout under the canvas in this state);
 //   - not reached as the graph says: the title's « mode:plane » to the challenges (its Challenges tab shows no challenge panel),
-//     the title's airport (its button opens the airport's launch screen first), the Tab held (the wheel not seen at 500 ms), and two
-//     of the F-35 wheel's entries two levels down (Fleet › Fleet management…, Lessons & challenges › Views of exception: the
-//     walk looks one level down);
+//     the title's airport (its button opens the airport's launch screen first), and two of the F-35 wheel's entries two levels
+//     down (Fleet › Fleet management…, Lessons & challenges › Views of exception: the walk looks one level down);
+//   - (18 Dec 2026, PLAN-SCANNER-AAA SC0) the Tab held walked: the wheel was up while its key was down, the walk only looked after
+//     the release (which closes it) — a hole of the walk's, not of the game's; ⇧@ held (the scanner's wheel) walked the same way.
+//     18 Dec, M1 Max, headless: 51 of 63 walked;
 //   - (10 Dec 2026, PLAN-DRONE-AAA D3) the GIS's « Voir depuis la photo »: from the GIS panel (itself a hole here) with a photo
 //     imported — walked by its real click in e2e drone-photos.
 // A ratchet: a hole may be walked one day (then taken out of here), no walked transition may become one.
@@ -46,7 +48,6 @@ export const UI_WALK_HOLES: ReadonlySet<string> = new Set([
   "t-game-time",
   "t-title-challenges",
   "t-title-airport",
-  "t-game-wheel",
   "t-wheel-fleet",
   "t-wheel-views",
   "t-gis-photo-view",

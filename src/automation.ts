@@ -1,6 +1,7 @@
 import { calibrator } from "./load/calibration";
 import { waitTracker } from "./load/wait-state";
 import { waitRail } from "./load/wait-rail";
+import { isScanMode, SCAN_MODES } from "./scanner/state";
 import { waitView } from "./load/wait-view";
 import { envTracker } from "./quality/environment";
 import { machineNow } from "./quality/machine";
@@ -151,6 +152,14 @@ export interface BhContext {
   bench: KerrBench;
   /** the bench's « Apply » / « Remove » (bench/local-action.ts) */
   localProfile: () => LocalProfileAction | null;
+  /** PLAN-SCANNER-AAA — the scanner's verbs (main.ts scannerApi): the same as ⇧@, its wheel and TARS */
+  scanner: {
+    pulse(mode?: import("./scanner/state").ScanMode): void;
+    hold(on: boolean, mode?: import("./scanner/state").ScanMode): void;
+    mode(m: import("./scanner/state").ScanMode): void;
+    stop(): void;
+    state(): import("./scanner/state").ScanStateSnapshot;
+  };
   mission: Mission;
   cockpitScreens: CockpitScreens;
   /** the F-35's panoramic display (src/f35/pcd.ts): the display, its cost (CPU ms a frame: the data, the drawing,
@@ -944,6 +953,19 @@ export function installBh(c: BhContext) {
       /** PLAN-REGLAGES-MACHINES A1 — the loads' register (load/register.ts): each frame's class I/V/A/B, the episodes V/A/B with the
        *  works under way, the longest frozen span; `holdImage(ms)`: the scene not drawn for that long, as a missing kernel (the
        *  register's positive witness) */
+      /** PLAN-SCANNER-AAA — the scanner (⇧@): `pulse(mode?)` a wave, `hold(on, mode?)` the held scan, `mode(m)` its mode (the
+       *  setting `scannerMode`), `stop()` all off, `state()` { mode, held, heldPhase, wave, active, pulses }; `modes` the five */
+      scanner: {
+        modes: [...SCAN_MODES],
+        pulse: (mode?: string) => c.scanner.pulse(isScanMode(mode) ? mode : undefined),
+        hold: (on = true, mode?: string) => c.scanner.hold(!!on, isScanMode(mode) ? mode : undefined),
+        mode: (m: string) => {
+          if (!isScanMode(m)) throw new Error(`scanner.mode: one of ${SCAN_MODES.join(", ")}`);
+          c.scanner.mode(m);
+        },
+        stop: () => c.scanner.stop(),
+        state: () => c.scanner.state(),
+      },
       loads: {
         report: () => loadRegister.report(),
         reset: () => loadRegister.reset(),

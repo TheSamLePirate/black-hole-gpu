@@ -492,9 +492,17 @@
    "to": "radial-wheel",
    "trigger": "Tab hold / F13",
    "reached": true,
-   "fired": "held Tab",
-   "shown": false,
-   "why": "« radial-wheel » (rw-root) not up after held Tab"
+   "fired": "held Tab (up while held)",
+   "shown": true
+  },
+  {
+   "id": "t-game-scanner-wheel",
+   "from": "game",
+   "to": "radial-wheel",
+   "trigger": "⇧@ hold",
+   "reached": true,
+   "fired": "held IntlBackslash (up while held)",
+   "shown": true
   },
   {
    "id": "t-wheel-hub",

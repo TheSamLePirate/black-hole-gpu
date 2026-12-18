@@ -169,6 +169,14 @@ export interface GameHost {
   /** PLAN-REGLAGES-MACHINES B4/C1 — the loads' one action (load/loads-summary.ts): the Labo's « Loads » reading, the calibration's
    *  notice and its stop — the compile meter's Stop and __bh.loads.calibrationStop call the same */
   loads?: Pick<import("../load/loads-summary").LoadsAction, "summary" | "notice" | "stopCalibration">;
+  /** PLAN-SCANNER-AAA — the scanner (main.ts scannerApi): the same verbs as ⇧@, its wheel and __bh.scanner */
+  scanner?: {
+    pulse(mode?: import("../scanner/state").ScanMode): void;
+    hold(on: boolean, mode?: import("../scanner/state").ScanMode): void;
+    mode(m: import("../scanner/state").ScanMode): void;
+    stop(): void;
+    state(): import("../scanner/state").ScanStateSnapshot;
+  };
   /** the Labo's loads debugger (ui/loads-debug.ts): its cards, the trace, frozen or live, emptied — the same as its buttons and
    *  __bh.loads.debug */
   loadsDebug?: {
@@ -4586,6 +4594,30 @@ export function gameTools(h: GameHost): Tool[] {
           longestHitchMs: s.longestHitchMs,
           calibration: s.calibration,
         };
+      }),
+    },
+    {
+      // (PLAN-SCANNER-AAA SC0, 18 Dec 2026: the same verbs as ⇧@, its wheel, the Settings' « Scanner » and __bh.scanner)
+      name: "scanner",
+      description:
+        "The craft's scanner (⇧@ for the player). pulse: a wave leaves the craft and reveals the view in a mode, then fades (~4 s); hold_on / hold_off: the scan held over the view until switched off; mode: the mode kept for the next waves (the setting « Scanner mode »); stop: everything off; status: { mode, held, heldPhase, wave, active, pulses }. Modes: structure (the world's grid and the ground's mesh), load (what the craft has rebuilt of the world and what it still waits for — tiles, cells, shaders), topo (contours over the sea, slopes, the ground against the craft's height, flat ground to land), ident (buildings, bridges, pylons, turbines, aircraft classified and labelled), space (orbits, spheres of influence, the black hole's photon sphere, ISCO, ergosphere). It reads the world, it changes nothing of the flight.",
+      params: {
+        action: { type: "string", enum: ["pulse", "hold_on", "hold_off", "mode", "stop", "status"] },
+        mode: { type: "string", enum: ["structure", "load", "topo", "ident", "space"] },
+      },
+      required: ["action"],
+      run: act((a) => {
+        const S = h.scanner;
+        if (!S) throw new Error("no scanner in this page");
+        const m = a.mode as import("../scanner/state").ScanMode | undefined;
+        if (a.action === "pulse") S.pulse(m);
+        else if (a.action === "hold_on") S.hold(true, m);
+        else if (a.action === "hold_off") S.hold(false);
+        else if (a.action === "mode") {
+          if (!m) throw new Error("mode: give one of structure, load, topo, ident, space");
+          S.mode(m);
+        } else if (a.action === "stop") S.stop();
+        return S.state();
       }),
     },
     {

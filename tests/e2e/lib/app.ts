@@ -620,9 +620,10 @@ export class App {
     await Bun.sleep(60);
   }
 
-  /** A key held down for a while (`during` runs while it is down: a push-to-talk's words), then released. */
-  async hold(code: string, ms: number, during?: () => Promise<void>) {
-    const ev = { code, key: code, windowsVirtualKeyCode: vk(code), modifiers: 0 };
+  /** A key held down for a while (`during` runs while it is down: a push-to-talk's words), then released — with Shift held if asked
+   *  (⇧@, the scanner's wheel). */
+  async hold(code: string, ms: number, during?: () => Promise<void>, o: { shift?: boolean } = {}) {
+    const ev = { code, key: code, windowsVirtualKeyCode: vk(code), modifiers: o.shift ? 8 : 0 };
     await this.cdp.send("Input.dispatchKeyEvent", { type: "rawKeyDown", ...ev });
     await Bun.sleep(ms);
     await during?.();

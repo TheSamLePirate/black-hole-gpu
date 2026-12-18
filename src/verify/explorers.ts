@@ -270,6 +270,13 @@ export const EXPLORERS: readonly ExplorerEntry[] = [
       "src/renderer.ts",
     ],
   },
+  {
+    // (PLAN-SCANNER-AAA SC0, 18 Dec 2026)
+    file: "scanner-explore.test.ts",
+    title: "Le scanner (⇧@) : chaque suite de gestes — appui, double, roue, touche perdue —, ses verbes, ⌫ et l'horloge (SCN-1…6)",
+    lot: "SC0",
+    guards: ["src/scanner/"],
+  },
 ];
 
 /** A guard's test on a path: a prefix, or a regular expression's source when it starts with « ^ ». */

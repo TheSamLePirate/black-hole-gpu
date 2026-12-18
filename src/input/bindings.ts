@@ -463,6 +463,7 @@ const ACTION_LABELS: Partial<Record<KeyAction, Text>> = {
   atlas: { fr: "Atlas mondial", en: "World Atlas" },
   skyEvents: { fr: "Événements du ciel & analemme", en: "Sky events & analemma" },
   obcConsole: { fr: "Console Linux OBC", en: "Linux OBC Console" },
+  scanner: { fr: "Scanner (onde · tenu · roue des modes)", en: "Scanner (wave · held · modes' wheel)" },
 };
 
 const HOLD_LABELS: Record<string, Text> = {

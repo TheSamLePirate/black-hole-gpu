@@ -1078,7 +1078,7 @@ export const CURRENT_UI_GRAPH: UiGraph = {
     },
     {
       id: "radial-wheel",
-      label: "Radial Wheel (Tab hold / F13)",
+      label: "Radial Wheel (Tab hold / F13 / ⇧@ hold — the scanner's modes)",
       file: "src/ui/wheel.ts",
       domAnchor: "rw-root",
       kind: "wheel",
@@ -2983,6 +2983,16 @@ export const CURRENT_UI_GRAPH: UiGraph = {
       from: "game",
       to: "radial-wheel",
       trigger: "Tab hold / F13",
+      triggerKind: "shortcut",
+      reversible: true,
+      returnTo: "game",
+    },
+    // (PLAN-SCANNER-AAA SC0: ⇧@ held — the scanner's modes and its held scan)
+    {
+      id: "t-game-scanner-wheel",
+      from: "game",
+      to: "radial-wheel",
+      trigger: "⇧@ hold",
       triggerKind: "shortcut",
       reversible: true,
       returnTo: "game",

@@ -642,6 +642,10 @@ export interface Settings extends DroneTuning {
   markerAudio: boolean; // the marker beacons' tones over them (outer 400 Hz, middle 1 300 Hz, inner 3 000 Hz — AP9)
   hudHover: boolean; // the vertical landing: drift scope, vertical speed, the stop burn, the touchdown spot
   keyHints: boolean; // the keys that matter now, in a strip that fades (ui/keyhints.ts)
+  scannerMode: "structure" | "load" | "topo" | "ident" | "space"; // the scanner's mode (PLAN-SCANNER-AAA — scanner/state.ts SCAN_MODES; ⇧@ held: the wheel)
+  scannerIntensity: number; // the scanner's strength over the view (0.2 … 1)
+  scannerLabels: boolean; // the scanner's labels on what it finds (a dozen at most) and its strip
+  scannerSound: boolean; // the scanner's sound: its wave, the held scan's hum
   showLicenses: boolean; // show or hide data source / license attributions in the bottom-right corner
   verifyWatch: boolean; // __bh.verify's monitor: the game's invariants and guidance machine read every frame (docs/PLAN-VERIFICATION-REELLE.md V3)
   showNavball: boolean; // show or hide the 3D attitude ball (navball) in the flight HUD
@@ -1104,6 +1108,10 @@ export function defaultSettings(): Settings {
     markerAudio: true,
     hudHover: true,
     keyHints: true,
+    scannerMode: "structure",
+    scannerIntensity: 0.8,
+    scannerLabels: true,
+    scannerSound: true,
     showLicenses: true,
     verifyWatch: true,
     showNavball: true,
@@ -2661,6 +2669,10 @@ export const SETTING_KIND: Record<keyof Settings, SettingKind> = {
   markerAudio: "pref",
   hudHover: "pref",
   keyHints: "pref",
+  scannerMode: "pref",
+  scannerIntensity: "pref",
+  scannerLabels: "pref",
+  scannerSound: "pref",
   showLicenses: "pref",
   verifyWatch: "pref",
   showNavball: "pref",

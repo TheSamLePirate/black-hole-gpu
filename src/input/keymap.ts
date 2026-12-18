@@ -16,6 +16,7 @@ export type KeyAction =
   // system
   | "tools"
   | "loadsDebug"
+  | "scanner"
   | "obcConsole"
   | "gameMode"
   | "atlas"
@@ -305,7 +306,13 @@ export const KEYMAP: KeySection[] = [
       {
         keys: "Space · Enter · Tab · = · −",
         text: "In a fight (the F-35's): the gun (held — the pause on Esc then) · the weapon chosen released · the radar's lock on the next target · the next weapon (AIM-9X, AIM-120, JDAM) · a flare and chaff",
-        bind: [fly("Equal", "combat", { arg: "weapon" }), fly(["Minus", "IntlBackslash"], "combat", { arg: "cm" })],
+        // (@ on a Mac's AZERTY — its ISO keyboard's top-left key, code IntlBackslash — a flare too, without Shift: ⇧@ is the
+        // scanner's, PLAN-SCANNER-AAA SQ4)
+        bind: [
+          fly("Equal", "combat", { arg: "weapon" }),
+          fly("Minus", "combat", { arg: "cm" }),
+          fly("IntlBackslash", "combat", { arg: "cm", shift: false }),
+        ],
       },
       {
         keys: "⇧L",
@@ -583,6 +590,13 @@ export const KEYMAP: KeySection[] = [
         keys: "F11 · ⌃\\ · ⌃²",
         text: "Linux OBC (On-Board Computer) HUD console — Alpine aarch64 shell, /dev/fb0 graphics, avionics scripts",
         bind: [codes("system", "F11", "obcConsole")],
+      },
+      {
+        // (PLAN-SCANNER-AAA SC0: by its physical key — @ on a Mac's AZERTY, < > on a PC's ISO keyboard —, in every mode)
+        keys: "⇧@",
+        liveKeys: true,
+        text: "The scanner, in every mode: tap — a wave leaves the craft and reveals the view; tap twice — the scan held over the view (tap again: off); hold — the modes' wheel (structure, loading, relief, identification, space)",
+        bind: [codes("system", "IntlBackslash", "scanner", on)],
       },
       { keys: "I", text: "Details & physical readouts", bind: [scene("i", "details")] },
       {

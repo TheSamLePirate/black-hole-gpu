@@ -40,6 +40,7 @@ import frA320Ground from "./i18n/fr-a320-ground";
 import frDrone from "./i18n/fr-drone";
 import frObc from "./i18n/fr-obc";
 import frGis from "./i18n/fr-gis";
+import frScanner from "./i18n/fr-scanner";
 
 export type Lang = "fr" | "en";
 export type Text = Record<Lang, string>;
@@ -181,3 +182,4 @@ addFrench(frFc);
 addFrench(frBodies);
 addFrench(frObc);
 addFrench(frGis);
+addFrench(frScanner);
