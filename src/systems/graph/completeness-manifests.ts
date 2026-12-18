@@ -398,6 +398,8 @@ export const UI_ROOT_OWNERS: Record<string, PillarOwner> = {
   // (DS13: the drone's tactical map, inside its OSD)
   "drone-map.ts": "ui-graph",
   "gametools.ts": "ui-graph",
+  // (PLAN-SCANNER-AAA SC7: the scanner's strip — its node scan-strip)
+  "scanstrip.ts": "ui-graph",
   "gis-panel.ts": "maps-wheels-graph",
   "photo-view.ts": "maps-wheels-graph",
   "gpu-tip.ts": "ui-graph",
