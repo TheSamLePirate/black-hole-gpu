@@ -105,6 +105,7 @@ personnes, celui du Ranger quatre (40 kg d'oxygène : 11,9 jours).
 | ² · ⇧² | Densité du HUD · type de HUD (automatique, Atmosphère, Espace, Approche) |
 | V · ⇧R | Vue suivante · recentrer la caméra |
 | F6 | TARS (appui bref : écrire · maintenu : parler) |
+| ⇧@ (⇧< > sur un PC) | **Le scanner** : appui bref une onde dans son mode · deux appuis le scan tenu (un appui de plus : éteint) · maintenu : la roue des modes (structure, chargement, relief, identification, espace) · ⌫ l’éteint ; il lit le monde, il ne pilote jamais (Paramètres › Scanner) |
 
 Les chiffres se lisent par position (la rangée du haut sur AZERTY). Toutes les touches se réassignent (pause ›
 Commandes) ; la feuille d'aide (?) les range sous « Piloter un vaisseau (K) ».

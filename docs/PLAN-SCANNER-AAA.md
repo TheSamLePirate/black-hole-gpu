@@ -1,6 +1,7 @@
 # PLAN-SCANNER-AAA — le scanner du jeu, né de la grille de l'étage 0
 
-**Écrit le 18 décembre 2026 (12:55 UTC), à la demande de Sam. État : plan écrit, lot SC0 à ouvrir.**
+**Écrit le 18 décembre 2026 (12:55 UTC), à la demande de Sam. État (18 déc., 15:15 UTC) : SC0 à SC9 faits (2138b28ee,
+396d2f63f, puis le lot SC9) : le gros e2e `scanner` passe 96/96 sur le M1 Max et sur kerr-mini — ce qui reste de l'intention et les coûts : « Où en est chaque lot » (§5).**
 **Mode (décision de Sam, 18 déc.) : speed — les lots d'affilée, les contrôles rapides par lot, un gros e2e à la fin (SC9).**
 **Budget (décision de Sam) : la qualité d'abord ; le coût se mesure au gros e2e, puis on optimise ce qui dépasse.**
 
@@ -146,3 +147,33 @@ kerr-mini ; `check:explore` complet.
 - Aucun changement de la simulation : le scanner lit, il n'écrit pas.
 - Pas de nouvelle donnée réseau : il montre celles qui sont là.
 - Le mode tracé à la surface reste exclu (décision du 15 déc.) : le scanner s'appuie sur le raster près du sol.
+
+## 5. Où en est chaque lot (18 déc. 2026, 15:15 UTC)
+
+Le code fait foi ; ce tableau dit ce qui est livré, ce qui reste de l'intention du §3 et ce qui a été prouvé.
+
+| Lot | Livré | Reste (de l'intention du §3) |
+|---|---|---|
+| SC0 | `scanner/state.ts` (l'état, le geste de ⇧@), ⇧@ par code dans chaque mode, @ seule aux leurres, la liaison manette (`input/bindings.ts`), les quatre réglages en Paramètres, `__bh.scanner`, l'outil TARS `scanner`, FR/EN ; l'explorateur `scanner-explore` (SCN-1…6), son domaine de mutation `scanner`, les graphes (2138b28ee) | — |
+| SC1 | la passe `scanner` par-dessus l'image finie (E21), l'onde partie de l'œil puis le ciel, le tenu révélé par son front et dissous dans un grain, l'appareil jamais recouvert, 0 passe éteint (396d2f63f) | la « légère déformation de l'image » au front : pas faite |
+| SC2 | la grille et le maillage de l'étage 0 (C13b′ seulement pendant le scan), les côtes, les contours des objets | les étiquettes (latitude et longitude du point visé, niveau de détail du sol) : pas faites |
+| SC3 | la carte des tuiles de la Terre (relief et orthophotos : dessinée, suppléée, en attente, en route, en échec), le pixel dans sa tuile par Web Mercator, l'arrivée qui brille 1,5 s, le bandeau qui compte les tuiles | les bâtiments (cellules z15), la forêt, le nom des sources, le débit et le temps annoncé : pas faits |
+| SC4 | les teintes hypsométriques sous un ombrage de cartographe, les courbes (maîtresses plus claires), les pentes hachurées, le TAWS ; la hauteur sur la mer (h − N), le soulèvement de la réfraction retiré | les zones où se poser, les sommets nommés : pas faits |
+| SC5 | les classes du raster en couleurs, 12 étiquettes au plus (trafic, navires, objets SIG) au passage des fronts, la distance en unités du joueur | les bâtiments nommés et leur hauteur, le lien au radar et à la désignation du F-35 : pas faits |
+| SC6 | l'orbite (96 directions de la conique du HUD), le prograde, la sphère d'influence, le limbe ; autour du trou : l'ombre, l'ISCO, 10 M et 20 M, aberrés ; un liseré sombre sous chaque tracé (lisible sur le disque) | les lignes du champ de gravité, l'ergosphère, la grille courbée par les géodésiques, les étiquettes orbitales dans la passe (le HUD les a déjà) : pas faites |
+| SC7 | le bandeau `#scan-strip`, la roue des modes (⇧@ tenu), les sons (`scan-pulse` à la hauteur du mode, `scan-on`, `scan-off`), l'intensité réglable | — |
+| SC8 | BH-API, GRAPHICS-PIPELINE E21, E2E-CATALOGUE, VOL-AVIONS §3.1, VOL-VAISSEAUX §3.2, les pages « apprendre », les manuels du joueur (F35, VAISSEAUX, EN et FR : la ligne de ⇧@), le journal | — |
+| SC9 | `tests/e2e/scanner.e2e.test.ts` (contrat) : **96/96 sur le M1 Max** (headless, 1280×800, ≈ 2 min) **et sur kerr-mini** (plein écran 1920×1080, 201 s) ; rapport `docs/progress/verification/scanner.json` | — |
+
+**Les coûts mesurés à J0** (Toulon-Hyères, le monde figé, temps GPU médian de l'image ; `gpuTimes`, `passesJs(30)` ; 18 déc. 2026, commit
+5835ae478 plus le lot SC9) :
+
+| Machine | Éteint | Relief tenu | Structure tenue | Chargement tenu | La passe `scanner` seule |
+|---|---|---|---|---|---|
+| M1 Max (headless 1280×800) | 10,4 ms | 11,0 ms | 12,0 ms | 11,1 ms | 0,32 / 0,36 / 0,39 ms |
+| kerr-mini (plein écran 1920×1080) | 18,7 ms | 19,1 ms | 21,3 ms | 19,0 ms | 0,72 / 0,79 / 0,87 ms |
+
+Le mode structure paie en plus les fils de l'étage 0 (C13b′) : 0,7–1,3 + 0,34 ms sur le M1 Max, **3,7 + 1,0 ms sur kerr-mini**. C'est
+le seul poste qui dépasse le millimètre ; il ne coûte que pendant l'onde (3,6 s) ou si le joueur tient ce mode. Gain maximal d'un lot
+d'optimisation (règle 1) : ≈ 4,7 ms sur kerr-mini en structure tenue, 0 ailleurs. À décider par Sam : l'optimiser (les fils à demi
+résolution, ou sans la préparation quand la vue ne bouge pas) ou l'accepter pour un mode d'inspection.

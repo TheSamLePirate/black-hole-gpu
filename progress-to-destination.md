@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 18 déc. 14:49 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 18 déc. 15:20 UTC)
 
 **Kerr Bench refait (17 déc., kerr-bench/3)** — `…/#bench` ou Mesurer › Kerr Bench : le jeu tel qu'il est livré, mesuré dans les
 dix environnements du plan des réglages, chacun jugé au plancher de la machine, avec ses attentes ; en profondeur complète, les coûts,
@@ -42,7 +42,9 @@ du jeu : ⇧@ lance une onde, deux appuis tiennent le scan, un appui long ouvre 
 identification, espace). SC0 fait : l'état, la touche, les réglages, `__bh.scanner` et l'outil TARS, prouvés par un explorateur
 (mutation 100 %). SC1–SC8 faits : la passe par-dessus l'image finie (E21), les cinq modes (la carte du chargement depuis les
 tuiles, le relief ombré et TAWS, les classes et les étiquettes du trafic, l'orbite et les anneaux du trou), le bandeau, les sons.
-Vus par une sonde ; coût non mesuré. Reste SC9 : le gros e2e et les coûts sur les deux machines.
+SC9 fait : le gros e2e `scanner` passe 96/96 sur le M1 Max et sur kerr-mini ; la passe coûte 0,3–0,4 ms (M1 Max) et
+0,7–0,9 ms (kerr-mini) à J0, le mode structure y ajoute les fils de l'étage 0 (4,7 ms sur kerr-mini : seul poste à décider par Sam).
+`check:explore` complet passé. Ce qui reste de l'intention des lots : PLAN-SCANNER-AAA §5.
 
 **Débogueur des chargements (17 déc.)** — Labo › ⋯ ou ⇧F10 : une frise en direct de tout ce que le jeu prépare. On y voit les noyaux
 et les pipelines compilés, les clés prédites (à temps, en retard, abandonnées), les étapes, le réseau, les textures, les tuiles et
@@ -200,6 +202,48 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-18 15:20 UTC — PLAN-SCANNER-AAA SC9 : le gros e2e du scanner, ses coûts sur les deux machines (§19, §8, vérification)
+
+- **Contribution** : la fin du jalon du scanner en mode speed ([PLAN-SCANNER-AAA](docs/PLAN-SCANNER-AAA.md) SC9). Le contrat e2e
+  prouve le scanner par ses trois entrées dans quatre mondes, et ses coûts sont mesurés sur les deux machines (§8, la règle 1
+  appliquée au seul poste qui dépasse).
+- **Changements** :
+  - `tests/e2e/scanner.e2e.test.ts` (nouveau, `contract`) :
+    - ⇧@ par sa touche physique (appui, double appui, roue tenue, Backspace ; @ seule laissée aux leurres), `__bh.scanner` et
+      l'outil TARS ;
+    - les cinq modes en onde et en tenu : F-35 bas sur Edwards, J0, l'orbite à 400 km (vue tournée vers le prograde), Gargantua ;
+    - l'exposition à 0,35 EV près ; le chargement à l'arrivée à J0 (496 tuiles en attente vues, puis 576 dessinées) ;
+    - l'orbite (96 points et le prograde, sur ceux du HUD), les anneaux du trou ;
+    - les coûts à J0.
+  - `src/shaders/scanner.wgsl` (mode espace) : chaque tracé a un cœur, un halo sur sept largeurs et un liseré sombre dessous.
+    Avant, les lignes de 1,6 px ne se lisaient pas sur le disque de Gargantua.
+  - Les manuels F35 et VAISSEAUX (EN et FR) reçoivent la ligne de ⇧@ ; PLAN-SCANNER-AAA reçoit son §5 (« Où en est chaque lot ») ;
+    GRAPHICS-PIPELINE E21 reçoit ses coûts ; la ligne de E2E-CATALOGUE est mise à jour.
+  - Rapports : `docs/progress/verification/scanner.json` et `scanner-kerr-mini.json` ; captures dans `docs/progress/scanner/`.
+- **Preuve** :
+  - **Mesuré** à J0 figé (`gpuTimes`, `passesJs(30)`), commit 5835ae478 + ce lot :
+    - la passe seule (relief, structure, chargement) : 0,32 / 0,36 / 0,39 ms sur le M1 Max headless 1280×800, au calme ; 0,72 /
+      0,79 / 0,87 ms sur kerr-mini en plein écran 1920×1080 ;
+    - la structure ajoute les fils de l'étage 0 : 0,7–1,3 + 0,34 ms sur le M1 Max, 3,7 + 1,0 ms sur kerr-mini ;
+    - la médiane GPU de l'image, éteint puis tenu par mode : 10,4 → 11,0 / 12,0 / 11,1 ms sur le M1 Max ; 18,7 → 19,1 / 21,3 /
+      19,0 ms sur kerr-mini.
+  - **Observé** : e2e 96/96 sur le M1 Max (deux passages, dont un après le liseré) et sur kerr-mini (run
+    `20261218-160455-scanner`, 201 s, avant le liseré, qui ne touche pas les modes mesurés).
+  - **Vérifié statiquement** :
+    - `check:explore` complet : 37 fichiers, 200 tests, 0 échec, en 14 min ;
+    - `check-wgsl` : 108/108 ;
+    - `pipeline-inventory --check`.
+- **Limites** :
+  - Le liseré du mode espace n'est pas mesuré sur kerr-mini.
+  - Plusieurs intentions des lots ne sont pas faites (§5 du plan) :
+    - SC2 : les étiquettes de latitude et de longitude ;
+    - SC3 : les bâtiments, la forêt et le débit ;
+    - SC4 : les zones où se poser ;
+    - SC5 : le lien au radar ;
+    - SC6 : l'ergosphère et les lignes de champ.
+  - Le mode structure coûte 4,7 ms de fils sur kerr-mini. C'est le gain maximal d'un lot d'optimisation (fils à demi résolution) ;
+    le faire ou non est à la décision de Sam.
 
 ### 2026-12-18 14:49 UTC — PLAN-SCANNER-AAA SC1–SC8 : la passe du scanner, ses cinq modes, ses étiquettes, son bandeau, ses sons (§19, §7)
 

@@ -1,0 +1,175 @@
+{
+  "date": "2026-12-18T15:05:06.633Z",
+  "scenes": {
+    "f35-low": {
+      "ev0": 14.723407111754975,
+      "structure": {
+        "ev": 14.723407111754975,
+        "load": null,
+        "space": null
+      },
+      "load": {
+        "ev": 14.723407111754975,
+        "load": {
+          "none": 0,
+          "waiting": 0,
+          "inFlight": 0,
+          "coarse": 0,
+          "fine": 576,
+          "failed": 0
+        },
+        "space": null
+      },
+      "topo": {
+        "ev": 14.723407111754975,
+        "load": null,
+        "space": null
+      },
+      "ident": {
+        "ev": 14.723407111754975,
+        "load": null,
+        "space": null
+      },
+      "space": {
+        "ev": 14.723407111754975,
+        "load": null,
+        "space": {
+          "orbitPoints": 96,
+          "rings": false,
+          "prograde": true,
+          "soi": 0
+        }
+      }
+    },
+    "j0": {
+      "arrival": {
+        "pending": 576,
+        "fine0": 0,
+        "fine": 576
+      },
+      "ev0": 14.48768828595856,
+      "structure": {
+        "ev": 14.48768828595856,
+        "load": null,
+        "space": null
+      },
+      "load": {
+        "ev": 14.48768828595856,
+        "load": {
+          "none": 0,
+          "waiting": 0,
+          "inFlight": 0,
+          "coarse": 0,
+          "fine": 576,
+          "failed": 0
+        },
+        "space": null
+      },
+      "topo": {
+        "ev": 14.48768828595856,
+        "load": null,
+        "space": null
+      },
+      "ident": {
+        "ev": 14.48768828595856,
+        "load": null,
+        "space": null
+      },
+      "space": {
+        "ev": 14.48768828595856,
+        "load": null,
+        "space": {
+          "orbitPoints": 96,
+          "rings": false,
+          "prograde": true,
+          "soi": 0
+        }
+      }
+    },
+    "orbit": {
+      "ev0": 14.733187334318146,
+      "space": {
+        "ev": 14.733187355261148,
+        "load": null,
+        "space": {
+          "orbitPoints": 96,
+          "rings": false,
+          "prograde": true,
+          "soi": 0
+        }
+      },
+      "topo": {
+        "ev": 14.733187355261148,
+        "load": null,
+        "space": null
+      },
+      "structure": {
+        "ev": 14.733187355261148,
+        "load": null,
+        "space": null
+      }
+    },
+    "gargantua": {
+      "ev0": 14.733187355261148,
+      "space": {
+        "ev": 14.733187355261148,
+        "load": null,
+        "space": {
+          "orbitPoints": 0,
+          "rings": true,
+          "prograde": true,
+          "soi": 0
+        }
+      },
+      "structure": {
+        "ev": 14.733187355261148,
+        "load": null,
+        "space": null
+      }
+    }
+  },
+  "cost": {
+    "off": {
+      "p50": 18.7,
+      "p95": 22.2,
+      "n": 88,
+      "fps": 60.2
+    },
+    "topo": {
+      "gpu": {
+        "p50": 19.1,
+        "p95": 21.9,
+        "n": 90,
+        "fps": 60.3
+      },
+      "passes": {
+        "scanner": 0.723
+      }
+    },
+    "structure": {
+      "gpu": {
+        "p50": 21.3,
+        "p95": 24.3,
+        "n": 88,
+        "fps": 60.2
+      },
+      "passes": {
+        "stage 0 wire": 3.694,
+        "stage 0 wire prep": 1.045,
+        "scanner": 0.794
+      }
+    },
+    "load": {
+      "gpu": {
+        "p50": 19,
+        "p95": 21.6,
+        "n": 82,
+        "fps": 60
+      },
+      "passes": {
+        "scanner": 0.865
+      }
+    }
+  },
+  "failures": []
+}

@@ -480,6 +480,10 @@ fn identInk(x: Px) -> Ink {
 }
 
 // SC6 — space: the orbit (its points' directions joined), the sphere of influence, the prograde, the hole's rings
+// (a line `w` radians wide at the angular distance `e`: its core, and a soft halo seven widths out so a thin figure reads)
+fn lineInk(e: f32, w: f32) -> f32 {
+  return (1.0 - smoothstep(w * 0.5, w * 1.5, e)) + 0.28 * (1.0 - smoothstep(w * 1.5, w * 7.0, e));
+}
 fn arcCover(rd: vec3f, a: vec3f, b: vec3f, w: f32) -> f32 {
   // (the angular distance from rd to the great arc a → b, as a line `w` radians wide)
   let n = cross(a, b);
@@ -491,20 +495,20 @@ fn arcCover(rd: vec3f, a: vec3f, b: vec3f, w: f32) -> f32 {
   let pr = rd - nn * dot(rd, nn);
   if (dot(cross(a, pr), nn) < 0.0 || dot(cross(pr, b), nn) < 0.0) {
     let e = min(length(rd - a), length(rd - b));
-    return 1.0 - smoothstep(w * 0.5, w * 1.5, e);
+    return lineInk(e, w);
   }
-  return 1.0 - smoothstep(w * 0.5, w * 1.5, off);
+  return lineInk(off, w);
 }
 fn ringCover(rd: vec3f, dir: vec3f, sine: f32, w: f32) -> f32 {
   if (sine <= 0.0) { return 0.0; }
   let c = dot(rd, dir);
   if (c <= 0.0) { return 0.0; }
   let s = sqrt(max(1.0 - c * c, 0.0));
-  return 1.0 - smoothstep(w * 0.5, w * 1.5, abs(asin(clamp(s, 0.0, 1.0)) - asin(clamp(sine, 0.0, 1.0))));
+  return lineInk(abs(asin(clamp(s, 0.0, 1.0)) - asin(clamp(sine, 0.0, 1.0))), w);
 }
 fn spaceInk(x: Px) -> Ink {
   var o = inkNone();
-  let w = S.ax0.w * 1.6;
+  let w = S.ax0.w * 2.2;
   let rd = x.rd;
   // (the near body's limb: a thin cyan arc where its disc ends — from S's centre and radius)
   if (sflag(SF_BODY)) {
@@ -553,6 +557,10 @@ fn spaceInk(x: Px) -> Ink {
     orb = max(orb, arcCover(rd, a.xyz, b.xyz, w));
   }
   o.add += vec3f(0.35, 0.85, 1.0) * orb;
+  // (a dark edge under each figure, its halo darkened: the lines read on Gargantua's bright disc as on the night)
+  let lum = dot(o.add, vec3f(0.3, 0.5, 0.2));
+  o.col = vec3f(0.0);
+  o.cover = 0.6 * smoothstep(0.02, 0.3, lum);
   return o;
 }
 
