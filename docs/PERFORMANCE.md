@@ -267,7 +267,10 @@ per tile; the temporal reprojection kept in low flight (its history is dropped a
   every frame's passes timed by timestamps, the trace pass's median. ±1 % on the heavy scenes (the Kerr
   Bench: ±20 % there, its clock and probes moving). Every change to the trace kernel goes through it: on
   Apple GPUs the kernel is register-bound — code added to its loop costs 3–15 % even where it never runs.
-- `bun scripts/bench.ts [--depth quick|standard|complete] [--envs a,b] [--label name] [--headless] [--out docs/perf/kerr-bench]`
+- `bun scripts/bench.ts [--depth quick|standard|complete] [--envs a,b] [--label name] [--headless] [--watch] [--out docs/perf/kerr-bench]`
+  (`--watch`, 18 Dec 2026: every 2 s the window, the canvas, the pixel ratio, the last GPU frame, the environment seen, the GPU
+  memory, the JS heap and this Mac's thermal pressure and GPU clock, in `<name>.watch.jsonl` — it told that J0's 18–20 images/s in the
+  whole run were the GPU clamped at 389 MHz under Trapping, not the game)
   — the Kerr Bench (**kerr-bench/3** since 17 Dec 2026; its scenes, sweeps and suites of `kerr-bench/2` retired with
   `src/bench/suites.ts`): the page `…/#bench` in a Chrome (a window unless `--headless`), its screen clicked as a player clicks it,
   the report saved as `kerr-bench-<label>-<depth>-<date>.json` with its results screen. The game **as it ships** in the ten

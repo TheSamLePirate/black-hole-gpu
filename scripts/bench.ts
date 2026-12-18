@@ -6,6 +6,10 @@
 //       a run: the report as kerr-bench-<label>-<depth>-<date>.json and its results screen (.png) in --out. A window (kiosk) unless
 //       --headless: the game as a player has it, its frames the display's. The Earth's data from the disk (tests/e2e/lib/earth-cache.ts),
 //       the e2e's — the waits are then the cache's, not the network's (the report's own data).
+//       --watch: every 2 s along the run, the page's window (inner, outer, ratio), the canvas, the pixel ratio set, the last GPU frame,
+//       the environment seen, the GPU memory of the census, the JS heap, and this Mac's thermal pressure and GPU clock (the thermal
+//       service's last sample) — kept as <name>.watch.jsonl beside the report, a line said at each environment's start (18 Dec 2026:
+//       J0 slow only in the whole sequence — the GPU clamped at 389 MHz, 30 %, under Trapping from 226 to 448 s of the run)
 //   bun scripts/bench.ts --lab <report.json> [--as m1max] [--label "M1 Max"]
 //       a lab machine's run kept as its figures in src/bench/lab-data.ts (its class's entry replaced): what a player's run is compared
 //       with on the screen. The class m1max is the Kerr Score's reference — its run is 1000 (Sam, 17 Dec 2026).
@@ -130,8 +134,24 @@ try {
   );
   await app.click("[data-testid=kb-go]");
   await app.waitFor("__bh.bench.running", 15_000);
+  // (--watch: the window, the canvas and the memory sampled along the run)
+  const watch: Record<string, unknown>[] = [];
+  const WATCH = `({ inner: [innerWidth, innerHeight], outer: [outerWidth, outerHeight], dpr: devicePixelRatio,
+      canvas: (() => { const c = document.querySelector("canvas"); return c ? [c.width, c.height] : null; })(),
+      pixelRatio: __bh.settings.pixelRatio, quality: __bh.settings.quality, gpuMs: +(__bh.renderer.lastGpuMs || 0).toFixed(1),
+      env: __bh.env().id, vramMiB: Math.round(__bh.bench.vram()?.mib ?? 0), heapMiB: Math.round((performance.memory?.usedJSHeapSize ?? 0) / 2 ** 20) })`;
   // (the rail followed: each environment's state said once when it changes — pending, active, then its verdict)
   for (;;) {
+    if (has("watch")) {
+      const w = await app.js<Record<string, unknown>>(WATCH).catch(() => null);
+      const active = [...said].find(([, s]) => s === "active")?.[0] ?? null;
+      if (w) {
+        const th = thermalNow(15);
+        const row = { t: Math.round((Date.now() - t0) / 1000), active, ...w, pressure: th?.pressure ?? null, gpuMHz: th?.gpuMHz ?? null };
+        if (active && watch.at(-1)?.active !== active) console.log(`  watch ${active}: ${JSON.stringify(w)}`);
+        watch.push(row);
+      }
+    }
     const st = await app.js<{ done: boolean; rows: [string, string][]; band: string }>(
       `({ done: !!document.querySelector("[data-testid=kb-results]") || !__bh.bench.running,
           rows: [...document.querySelectorAll("[data-testid^=kb-env-]")].filter((r) => r.dataset.state).map((r) => [r.dataset.testid.slice(7), r.dataset.state]),
@@ -152,6 +172,8 @@ try {
   mkdirSync(out, { recursive: true });
   const name = reportFileName(r);
   writeFileSync(`${out}/${name}`, `${JSON.stringify(r, null, 1)}\n`);
+  if (watch.length)
+    writeFileSync(`${out}/${name.replace(/\.json$/, ".watch.jsonl")}`, `${watch.map((w) => JSON.stringify(w)).join("\n")}\n`);
   // (the host's name dropped: the file is committed — the machine is its class)
   const anon = <T>(x: T): T => {
     if (x && typeof x === "object") delete (x as { host?: string }).host;

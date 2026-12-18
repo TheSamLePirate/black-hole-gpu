@@ -25,12 +25,12 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 18 déc. 11:30 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 18 déc. 11:50 UTC)
 
 **Kerr Bench refait (17 déc., kerr-bench/3)** — `…/#bench` ou Mesurer › Kerr Bench : le jeu tel qu'il est livré, mesuré dans les
 dix environnements du plan des réglages, chacun jugé au plancher de la machine, avec ses attentes ; en profondeur complète, les coûts,
 le vol J0 et « Appliquer » (des profils gardés pour cette machine). Le rapport, sans donnée personnelle, est ce que les volontaires
-renvoient (EW3). Score : M1 Max 1000 (référence, Retina natif, cadence bornée à 60), kerr-mini 879 (première référence). Le 18 déc. : profil ville du M1 Max au ratio 1 (sonde : 4/4 au plancher) et plafond « Auto » = 60 images/s sur la classe M1 Max ; **référence refaite : M1 Max 1000, kerr-mini 848**. **J0 reste sous le plancher dans le passage complet du bench** (19,5 images/s). Il tient dans tous les rejeux courts (59–60). Les tuiles en échec sont des 404 de l'IGN en mer, pas la cause ; la suite complète reste à reproduire.
+renvoient (EW3). Score : M1 Max 1000 (référence, Retina natif, cadence bornée à 60), kerr-mini 879 (première référence). Le 18 déc. : profil ville du M1 Max au ratio 1 (sonde : 4/4 au plancher) et plafond « Auto » = 60 images/s sur la classe M1 Max ; **référence refaite : M1 Max 1000, kerr-mini 848**. **J0 reste sous le plancher dans le passage complet du bench** (19,5 images/s). Il tient dans tous les rejeux courts (59–60). **Cause : le bridage thermique du GPU** (389 MHz, 30 %, après 3–4 min à près de 100 %), qui frappe à l'arrivée sur J0 dans la suite complète ; ni les tuiles (des 404 de l'IGN en mer), ni la fenêtre. Question à Sam : viser moins que 100 % de GPU sur le M1 Max en jeu soutenu.
 
 **Débogueur des chargements (17 déc.)** — Labo › ⋯ ou ⇧F10 : une frise en direct de tout ce que le jeu prépare. On y voit les noyaux
 et les pipelines compilés, les clés prédites (à temps, en retard, abandonnées), les étapes, le réseau, les textures, les tuiles et
@@ -188,6 +188,17 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-18 11:50 UTC — J0 lent dans le Kerr Bench complet : le GPU bridé par la chaleur, pas le jeu
+
+- Contribution à la destination : §8 (un palier se juge borné et soutenu, J0-CONTRAT §2), PLAN-REGLAGES-MACHINES KB3 ; un outil de mesure (`bench.ts --watch`).
+- Réalisé : `scripts/bench.ts --watch` relève toutes les 2 s la fenêtre, le canevas, le ratio, le dernier temps GPU, l'environnement, la mémoire GPU et JS, et la pression thermique et la fréquence GPU du Mac, dans `<rapport>.watch.jsonl` (doc : PERFORMANCE.md). Rejeu gargantua, orbit, high puis J0 en profondeur complète (`docs/progress/reglages-machines/profils/ville-retina-2026-12-18/sequence-g-o-h-j0.*`). Carnet : `machines.md`, `temps-image.md`.
+- Preuves : **mesuré**, un passage.
+  - J0 18,4 images/s, la lenteur reproduite. La fenêtre reste 1800×1130 ×2 du début à la fin.
+  - Le temps GPU triple de 214 à 453 s, à résolution égale. Sur la même fenêtre, le service thermique voit le GPU à 100,8 °C puis **bridé à 389 MHz (30 %) de 226 à 448 s**.
+  - Témoin de la sonde : la bascule d'entrée et celle de sortie coïncident toutes deux avec la fréquence. Le relevé `--watch` lui-même n'a pas eu de témoin A/A séparé (il n'entre dans aucun chiffre de plan).
+- Limites : un seul passage ; la fréquence est lue toutes les 5 s ; la température ambiante n'est pas connue.
+- Suite : question à Sam — en jeu soutenu au plafond de 60, le budget de 15 ms garde le GPU près de 100 % et mène au bridage en 3–4 min. Faut-il viser moins sur le M1 Max ? Puis rejouer le bench complet dans un régime soutenu.
 
 ### 2026-12-18 11:30 UTC — J0 au Retina : les tuiles en échec identifiées, J0 rejoué
 
