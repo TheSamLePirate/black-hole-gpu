@@ -46,7 +46,16 @@ import {
   tuneOfKey,
 } from "./system/tracer-kernels";
 import { composeKernelKey, KeyCensus, type KeyInputs, NO_KEY_INPUTS } from "./system/kernel-key";
-import { STAGE0_FADE_MS, Stage0, type Stage0Style, stage0Look } from "./system/stage0";
+import {
+  STAGE0_IN_MS,
+  STAGE0_IN_TAIL,
+  Stage0,
+  type Stage0Phase,
+  type Stage0Style,
+  stage0Look,
+  stage0Out,
+  stage0RingRadius,
+} from "./system/stage0";
 import { AnticipationQueue } from "./load/anticipation";
 import { CALIBRATION_MAX, calibrationCounts, fingerprint, keyCostEta, TITLE_MAIN } from "./load/calibration";
 import { firstLaunchKeys, keysOfVias, sceneKeys } from "./load/reachable";
@@ -7012,20 +7021,58 @@ export class Renderer {
    * shown as written under the EV of its first frame (an exposure followed frame by frame would chase its own image).
    */
   /**
-   * C4 — the world filling in: the scene's own image back after stage 0, stage 0 faded out over it (STAGE0_FADE_MS) rather than
-   * cut — the wireframe and the shutters (opening) melting into the image. Called after a realtime trace that drew.
+   * C4 — the world filling in (18 Dec 2026, system/stage0.ts STAGE0_PHASES): the scene's own image back after stage 0, the stage's
+   * backdrop and shutters (opening) melting off it, its lines kept over it while the exposure finds the scene, then dissolved by a
+   * ring from the centre (stage0Out). Called after a realtime trace that drew — never stage 0's frame, else it would start itself again.
    */
-  private fadeStage0(enc: GPUCommandEncoder, t: Target, s: Settings, traced: boolean) {
-    if (!traced || this.stage0Now) return;
-    const now = performance.now();
-    if (this.stage0Prev) this.stage0FadeAt = now;
-    if (this.stage0FadeAt < 0) return;
-    // (below 1 from the first frame: a fade is the scene's frame, never stage 0's — else it would start itself again)
-    const k = Math.min(0.98, 1 - (now - this.stage0FadeAt) / STAGE0_FADE_MS);
-    if (k <= 0) return void (this.stage0FadeAt = -1);
-    this.drawStage0(enc, t, s, k);
+  private fadeStage0(traced: boolean) {
+    if (!traced || this.stage0Now || !this.stage0Prev) return;
+    this.stage0OutAt = performance.now();
+    this.stage0SweepAt = -1;
+    this.stage0InAt = -1;
+    this.stage0?.releaseUnder();
   }
-  private stage0FadeAt = -1;
+  /** C4: the going off's state this frame (encodePost's start, before the light meter): its backdrop, its ring — null none or over */
+  private stage0OutNow(t: Target, s: Settings): { fade: number; ring: number } | null {
+    if (this.stage0OutAt < 0 || this.stage0Now || t !== this.live) return null;
+    const out = stage0Out(
+      (performance.now() - this.stage0OutAt) * this.stage0Pace,
+      !s.autoExposure || this.meterSettled,
+      this.stage0SweepAt,
+      t.width / Math.max(1, t.height),
+    );
+    this.stage0SweepAt = out.sweepAt;
+    if (!out.done) return out;
+    this.stage0OutAt = -1;
+    this.stage0?.releaseUnder();
+    return null;
+  }
+  /** C4: its lines laid over the finished image — the one shown: the temporal upsampling's when it ran, else the live hdr —, after both
+   *  histories and the light meter (encodePost's end) */
+  private drawStage0Over(enc: GPUCommandEncoder, t: Target, s: Settings, out: { fade: number; ring: number }) {
+    const st = this.stage0;
+    if (!this.stage0On || !st?.over || !this.lastCam) return;
+    const u = t.taau?.on ? t.taau : null;
+    // (its lines at the exposure drawn now: the scene's, the meter finding it)
+    this.stage0EV = this.ev(s);
+    const wire = this.encodeStage0Wire(enc);
+    st.encodeOver(
+      enc,
+      u ? u.out : t.hdr,
+      // (into the finished image: pre-exposed — its colours shown as written under the exposure drawn now)
+      this.stage0View(s, u ? u.w : t.width, u ? u.h : t.height, 2, out.fade, out.ring, preExposure(this.stage0EV) / 2 ** this.stage0EV, 1),
+      this.prof.pass("stage 0 over"),
+      wire,
+    );
+  }
+  /** C4: appearing since [ms] (-1: not); disappearing since (-1: not), its ring's sweep since, after that [ms] (-1: the hold) */
+  private stage0InAt = -1;
+  private stage0OutAt = -1;
+  private stage0SweepAt = -1;
+  /** C4: the stage's backdrop left over the scene this frame (0 … 1) — the light meter does not read it while it shows */
+  private stage0Backdrop = 0;
+  /** C4, a lever of measure: the transitions' clock (1; 0.2 five times slower — captures of their frames) */
+  stage0Pace = 1;
   /** PLAN-REGLAGES-MACHINES D1: the environment's signals the renderer holds — the body the view is near and the eye's height over
    *  its sphere [km], the sea drawn this frame, the far buildings resident round the eye (quality/environment.ts) */
   envSignals(): { near: string | null; altKm: number; sea: boolean; buildings: number } {
@@ -7042,52 +7089,97 @@ export class Renderer {
   get sceneMissing(): boolean {
     return this.rtMissing;
   }
-  /** C4: stage 0 fading out over the scene's image come back (since when [ms]; -1 none) */
+  /** C4: stage 0 going off the scene's image come back — its lines held over it, then swept off */
   get stage0Fading(): boolean {
-    return this.stage0FadeAt >= 0;
+    return this.stage0OutAt >= 0;
   }
-  private drawStage0(enc: GPUCommandEncoder, t: Target, s?: Settings, fade = 1): boolean {
+  /** C4: where stage 0 stands — appearing, drawn, its lines held over the scene, swept off, or none */
+  get stage0Phase(): "appearing" | "stage" | "holding" | "sweeping" | null {
+    if (this.stage0OutAt >= 0) return this.stage0SweepAt < 0 ? "holding" : "sweeping";
+    if (this.stage0Now) return this.stage0InAt >= 0 ? "appearing" : "stage";
+    return null;
+  }
+  /** the light meter left alone this frame: stage 0's own image drawn, or its backdrop still over the scene (C4 — its exposure the
+   *  scene's: the meter reading the stage's dark image took the exposure down 6 stops, ~8 s of a black scene after it, 18 Dec 2026) */
+  private get stage0Covers(): boolean {
+    return this.stage0Now || this.stage0Backdrop > 0.1;
+  }
+  private drawStage0(enc: GPUCommandEncoder, t: Target, s?: Settings): boolean {
     const st = this.stage0;
-    const cam = this.lastCam;
-    if (!this.stage0On || !st?.ready || !cam || !s || t !== this.live) return false;
+    if (!this.stage0On || !st?.ready || !this.lastCam || !s || t !== this.live) return false;
     if (!this.stage0Prev) this.stage0EV = this.ev(s);
-    const near = this.lastNear;
-    const nb = near ? this.lastBodies[near.index] : undefined;
-    // (D27, style 1: the Earth's raster drawn this frame — its patch and rings — drawn again as their edges, before the stage reads them)
+    // (C4: appearing over the last image shown — copied at its first frame —, then alone)
+    let phase: Stage0Phase = 0;
+    let ring = 0;
+    const now = performance.now();
+    if (!this.stage0Prev) {
+      this.stage0OutAt = -1;
+      this.stage0InAt = now;
+      st.captureUnder(enc, t.hdr, t.width, t.height);
+    }
+    if (this.stage0InAt >= 0) {
+      const k = ((now - this.stage0InAt) * this.stage0Pace) / STAGE0_IN_MS;
+      if (k >= 1) {
+        this.stage0InAt = -1;
+        st.releaseUnder();
+      } else {
+        phase = 1;
+        ring = stage0RingRadius(k, t.width / Math.max(1, t.height), STAGE0_IN_TAIL);
+      }
+    }
+    const wire = this.encodeStage0Wire(enc);
+    // (into accum: radiance — the resolve pre-exposes it, post.wgsl R.f.x — its colours shown as written under the stage's EV; the
+    // image under it, the hdr's — pre-exposed — brought back to radiance)
+    const view = this.stage0View(s, t.width, t.height, phase, 1, ring, 2 ** -this.stage0EV, 1 / preExposure(this.stage0EV));
+    const drawn = st.encode(enc, t, view, this.prof.pass("stage 0"), wire);
+    this.stage0Now = drawn;
+    return drawn;
+  }
+  /** (D27, style 1: the Earth's raster drawn this frame — its patch and rings — drawn again as their edges, before the stage reads them) */
+  private encodeStage0Wire(enc: GPUCommandEncoder) {
     const wire =
       this.stage0Style === 1
         ? (this.terrainRaster?.encodeWire(enc, (label, descriptor) => this.prof.pass(label, descriptor)) ?? null)
         : null;
     this.stage0WireNow = !!wire;
-    const drawn = st.encode(
-      enc,
-      t,
-      {
-        width: t.width,
-        height: t.height,
-        frame: this.frameStamp,
-        right: cam.right as [number, number, number],
-        up: cam.up as [number, number, number],
-        fwd: cam.fwd as [number, number, number],
-        tanH: Math.tan((s.fov * Math.PI) / 360),
-        near,
-        body: nb ? stage0Look(nb.id, bodyHasAir(nb.kind, nb.surface)) : undefined,
-        holeR: cam.region === "hole" ? cam.r : null,
-        gain: preExposure(this.stage0EV) / 2 ** this.stage0EV,
-        time: this.lastTime,
-        shutters: s.ship ? this.shutters : 0,
-        fade,
-        style: this.stage0Style,
-        earth: nb?.id === "earth",
-        wall: performance.now() / 1000,
-        mPerM: 1476.625 * s.massSolar,
-      },
-      this.prof.pass("stage 0"),
-      wire,
-    );
-    // (a fade over the scene's own image: the scene drew this frame, not stage 0)
-    if (fade >= 1) this.stage0Now = drawn;
-    return drawn;
+    return wire;
+  }
+  /** what stage 0 draws from: the camera of the last writeParams, its near body (lastNear), the hole; an image of width × height */
+  private stage0View(
+    s: Settings,
+    width: number,
+    height: number,
+    phase: Stage0Phase,
+    fade: number,
+    ring: number,
+    gain: number,
+    underScale: number,
+  ) {
+    const cam = this.lastCam!;
+    const near = this.lastNear;
+    const nb = near ? this.lastBodies[near.index] : undefined;
+    return {
+      width,
+      height,
+      frame: this.frameStamp,
+      right: cam.right as [number, number, number],
+      up: cam.up as [number, number, number],
+      fwd: cam.fwd as [number, number, number],
+      tanH: Math.tan((s.fov * Math.PI) / 360),
+      near,
+      body: nb ? stage0Look(nb.id, bodyHasAir(nb.kind, nb.surface)) : undefined,
+      holeR: cam.region === "hole" ? cam.r : null,
+      gain,
+      underScale,
+      time: this.lastTime,
+      shutters: s.ship ? this.shutters : 0,
+      phase,
+      fade,
+      ring,
+      style: this.stage0Style,
+      earth: nb?.id === "earth",
+      mPerM: 1476.625 * s.massSolar,
+    };
   }
 
   private rasterStandIn(key: number, kind: string): GPUComputePipeline | null {
@@ -8362,6 +8454,17 @@ export class Renderer {
     const missing = !quality && performance.now() < this.missKernelsUntil;
     this.stage0Prev = this.stage0Now;
     this.stage0Now = false;
+    // (C4: after a frame of stage 0, its pixels are no samples of the scene — stamped as the tracer stamps, they stood in for the
+    // scene's own until each was traced again: block² frames, the sky at one pixel in 256 in flight ~4 s of a dark image under the
+    // scene come back, the meter reading it 8 stops down — 18 Dec 2026, e2e probe; stage 0 off, none). Rejected as a cut rejects them;
+    // its history too (its lines are laid over the scene by fadeStage0, not left to the temporal pass)
+    if (this.stage0Prev && t === this.live) {
+      this.frameTimes.length = 0;
+      this.epoch = this.validFrom = this.frameStamp;
+      this.paramsU[17 * 4 + 1] = this.validFrom;
+      this.device.queue.writeBuffer(this.paramBuf, 17 * 16, this.paramsU.subarray(17 * 4, 18 * 4));
+      if (t.temporal) t.temporal.valid = false;
+    }
     const pipeline = missing ? null : this.traceVariant(quality ? "q" : "rt");
     // (the scene's tracer still compiling: the raster's ground and the waiting sky — trace.wgsl skyFill — draw the image)
     const waiting = !pipeline && !quality && !missing && this.skyFillOn && this.rasterLite ? this.traceVariant("skyFill") : null;
@@ -10081,6 +10184,9 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
   }
 
   private encodePost(enc: GPUCommandEncoder, t: Target, s?: Settings) {
+    // (C4: stage 0 going off the scene come back — its state now, the meter left alone while its backdrop shows; drawn at the end)
+    const stage0Out = s ? this.stage0OutNow(t, s) : null;
+    this.stage0Backdrop = stage0Out?.fade ?? 0;
     // (the temporal upsampling's image shown only where its pass ran this frame — encodeTaau —; its history only if it ran the
     // last one too: a held camera's frames refine the native image alone, the history then a view ago)
     if (t.taau) {
@@ -10231,8 +10337,10 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     // be found afresh or a spot is metered: a pass over the whole image for a value that moves slowly, ~0.8 ms on an M1 —
     // TERRE-UNREAL U6)
     const meterDue = !this.autoEVSet || !!this.meterSpot || this.meterTick + 1 >= METER_EVERY;
-    if (s?.autoExposure && t === this.live && !this.meterPending) this.meterTick = meterDue ? 0 : this.meterTick + 1;
-    if (s?.autoExposure && t === this.live && !this.meterPending && meterDue) {
+    // (C4: not stage 0's own image — its exposure the scene's)
+    const meterOn = s?.autoExposure && t === this.live && !this.meterPending && !this.stage0Covers;
+    if (meterOn) this.meterTick = meterDue ? 0 : this.meterTick + 1;
+    if (meterOn && meterDue) {
       this.device.queue.writeBuffer(this.histBuf, 0, new Uint32Array(128));
       const sp = this.meterSpot;
       // (another target, the spot taken or let go: its exposure found at once — not eased from the last one's,
@@ -10278,6 +10386,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
           .catch(() => (this.meterPending = false)),
       );
     }
+    if (s && stage0Out) this.drawStage0Over(enc, t, s, stage0Out);
   }
 
   /** the cockpit's dashboard (main.ts, from the flight's figures): the local up and the motion on the
@@ -15264,8 +15373,8 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
         this.dispatchTrace(enc, t, Math.ceil(t.width / block), Math.ceil(t.height / block), false, s);
       this.tracingRealtime = false;
       this.rtMissing = !traced || this.stage0Now;
-      // (C4: stage 0 faded out over the scene's image come back)
-      this.fadeStage0(enc, t, s, traced);
+      // (C4: the scene's image come back after stage 0 — its going off, drawn by encodePost)
+      this.fadeStage0(traced);
       this.dispatchEnv(enc, t, s);
       this.lastBlock = block;
       this.lastOffset = offset;

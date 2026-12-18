@@ -965,6 +965,7 @@ export function installBh(c: BhContext) {
           on: renderer.stage0On,
           // (C4: fading out over the scene's own image come back)
           fading: renderer.stage0Fading,
+          phase: renderer.stage0Phase,
           // (D27 → D32: its look — 1 the mesh, the default; 0 the graticule alone —; the mesh's lines drawn by the last stage 0; their
           // pipeline; the Earth's outlines loaded)
           style: renderer.stage0Style,

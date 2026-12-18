@@ -25,13 +25,25 @@ export interface Stage0View {
   body?: Stage0Look;
   /** the camera in the hole's universe: its Boyer–Lindquist r [M] (the shadow's size), null elsewhere */
   holeR: number | null;
-  /** the gain that shows the stage's colours as written: pre-exposure ÷ 2^EV, the EV of the stage's start */
+  /** the gain that shows the stage's colours as written in the image it draws into, under the EV of the stage's start: 2^−EV into
+   *  the target's accum (radiance — the resolve pre-exposes it, post.wgsl R.f.x), pre-exposure ÷ 2^EV into a finished image (C4,
+   *  phase 2). Until 18 Dec 2026 accum was given the second: the stage ~pre-exposure times too bright (×1 700 at EV 14.7), the
+   *  light meter taking the exposure down 8 stops for it — the black scene after it */
   gain: number;
+  /** C4: the image under it (Stage0.captureUnder — a finished image, pre-exposed) brought to the target's scale: 1 ÷ pre-exposure into
+   *  accum, 1 into a finished image */
+  underScale?: number;
   time: number;
   /** C3 (D8): a spacecraft's shutters closed over the windows, 0 open … 1 shut (drawn where the world would be) */
   shutters?: number;
-  /** C4: 1 the stage's image alone (the default); below, mixed over the scene's own image by that much — its fade-out */
+  /** C4: the transition (STAGE0_PHASES): 0 the stage alone (the default), 1 appearing over the image before it (Stage0.captureUnder),
+   *  2 its lines over the scene's own image come back — the disappearing */
+  phase?: Stage0Phase;
+  /** C4, phase 2: the stage's backdrop (its faces, its globe's shading) left over the scene, 1 … 0 (STAGE0_FADE_MS) */
   fade?: number;
+  /** C4, phases 1 and 2: the ring's radius [screen heights from the centre] — 1: what the stage shows inside it; 2: the lines gone
+   *  inside it (0: none yet — the hold) */
+  ring?: number;
   /** D27 → D32 (Q20): the look — 1 the mesh in lines (the default), 0 the graticule alone (a lever of measure) */
   style?: Stage0Style;
   /** D32: the near body is the Earth — its coastlines and borders drawn (once their map is loaded) */
@@ -40,8 +52,6 @@ export interface Stage0View {
   outlines?: boolean;
   /** D27: the mesh's lines bound this frame (style 1 and the Earth's raster drawn: TerrainRaster.encodeWire) */
   wire?: boolean;
-  /** D27: the wall clock [s] (the mock-ups' sweep and flicker; no reader since D32) */
-  wall?: number;
   /** D27: metres per depth unit (the tracer's M — the raster's distances written into moments.y) */
   mPerM?: number;
 }
@@ -51,10 +61,52 @@ export interface Stage0View {
 export const STAGE0_STYLES = ["grid", "mesh"] as const;
 export type Stage0Style = 0 | 1;
 
-/** C4: how long stage 0 takes to fade out over the scene's image come back [ms] */
-export const STAGE0_FADE_MS = 600;
+/**
+ * C4 (18 Dec 2026, Sam: « quand la grille s'affiche, ça doit être un effet intéressant du jeu, avec effets à l'affichage et au
+ * masquage » — « surimposée sur la vraie image du jeu ») — its transitions:
+ * - 1, appearing (STAGE0_IN_MS): a ring runs out from the screen's centre over the last image shown; its lines drawn on at the ring,
+ *   flaring, the image behind them giving way to the stage's backdrop a little behind it;
+ * - 2, disappearing: the scene's image back, the stage's backdrop melting off it (STAGE0_FADE_MS), its lines kept over the scene while
+ *   the exposure finds the scene (from STAGE0_HOLD_MIN_MS to STAGE0_HOLD_MAX_MS), then a ring from the centre dissolving them, flaring
+ *   as it passes (STAGE0_SWEEP_MS). The light meter does not read the stage's own frames (renderer: its exposure the scene's).
+ */
+export const STAGE0_PHASES = ["stage", "appearing", "disappearing"] as const;
+export type Stage0Phase = 0 | 1 | 2;
+export const STAGE0_IN_MS = 900;
+/** C4: how long the stage's backdrop takes to melt off the scene's image come back [ms] (its lines stay) */
+export const STAGE0_FADE_MS = 450;
+export const STAGE0_HOLD_MIN_MS = 600;
+export const STAGE0_HOLD_MAX_MS = 2500;
+export const STAGE0_SWEEP_MS = 1500;
+/** C4: how far behind the appearing ring the stage's backdrop has replaced the image [screen heights] */
+export const STAGE0_IN_TAIL = 0.45;
+/** C4: how far behind the disappearing ring the lines are gone [screen heights] */
+export const STAGE0_OUT_TAIL = 0.12;
 
-export const STAGE0_FLOATS = 13 * 4;
+/** C4: the ring's radius [screen heights] at k (0 … 1 of its run), eased out — fast from the centre, slowing to the corners; it ends
+ *  `tail` past the farthest corner (half the screen's diagonal), its trail over too */
+export function stage0RingRadius(k: number, aspect: number, tail: number): number {
+  const e = 1 - (1 - Math.min(1, Math.max(0, k))) ** 3;
+  return e * (0.5 * Math.hypot(aspect, 1) + tail);
+}
+
+/** C4: the disappearing's state `t` ms after the scene came back, the exposure settled or not, the sweep started at `sweepAt` ms
+ *  (-1 not yet): the backdrop left, the ring's radius (0 the hold), the sweep's start, over */
+export function stage0Out(
+  t: number,
+  settled: boolean,
+  sweepAt: number,
+  aspect: number,
+): { fade: number; ring: number; sweepAt: number; done: boolean } {
+  const fade = Math.max(0, 1 - t / STAGE0_FADE_MS);
+  let at = sweepAt;
+  if (at < 0 && ((t >= STAGE0_HOLD_MIN_MS && settled) || t >= STAGE0_HOLD_MAX_MS)) at = t;
+  if (at < 0) return { fade, ring: 0, sweepAt: -1, done: false };
+  const k = (t - at) / STAGE0_SWEEP_MS;
+  return { fade, ring: Math.max(1e-4, stage0RingRadius(k, aspect, STAGE0_OUT_TAIL)), sweepAt: at, done: k >= 1 };
+}
+
+export const STAGE0_FLOATS = 14 * 4;
 
 /** the shadow's angular radius seen from r [M] (Schwarzschild's: b = 3√3 M; sin α = b √(1 − 2M/r) / r), as a sine */
 export function shadowSine(r: number): number {
@@ -81,9 +133,10 @@ export function stage0Inputs(v: Stage0View, out: Float32Array<ArrayBuffer> = new
   // aberration left out: a stand-in)
   set(9, -1, 0, 0, b.ab);
   set(10, ...b.tint, n?.radius ?? 1);
-  set(11, Math.min(1, Math.max(0, v.shutters ?? 0)), Math.min(1, Math.max(0, v.fade ?? 1)), v.earth && v.outlines ? 1 : 0, 0);
+  set(11, Math.min(1, Math.max(0, v.shutters ?? 0)), Math.min(1, Math.max(0, v.fade ?? 1)), v.earth && v.outlines ? 1 : 0, v.ring ?? 0);
   const style = v.style ?? 1;
-  set(12, (v.wall ?? 0) % 4096, style, style === 1 && v.wire ? 1 : 0, v.mPerM ?? 1476.625);
+  set(12, v.phase ?? 0, style, style === 1 && v.wire ? 1 : 0, v.mPerM ?? 1476.625);
+  set(13, v.underScale ?? 1, 0, 0, 0);
   return out;
 }
 
@@ -114,6 +167,10 @@ export function stage0Look(id: string | undefined, air: boolean): Stage0Look {
 /** the stage's pipeline and uniform; a bind group a target (its buffers) */
 export class Stage0 {
   pipeline: GPUComputePipeline | null = null;
+  /** C4, phase 2: its lines over the scene's finished image (shaders/stage0.wgsl stage0Over) — its layout: the uniform, the image */
+  over: GPUComputePipeline | null = null;
+  private layoutOver: GPUBindGroupLayout;
+  private overBinds = new WeakMap<GPUTexture, GPUBindGroup>();
   /** its compile [ms] (performance.now() around createComputePipelineAsync) */
   compileMs = 0;
   failed = false;
@@ -130,6 +187,10 @@ export class Stage0 {
   private outlineCells: GPUBuffer;
   private outlinePieces: GPUBuffer;
   private outlinesLoaded = false;
+  /** C4, appearing: the last image shown before the stage (the target's hdr, mip 0 — pre-exposed linear, as accum), copied at its first
+   *  frame (captureUnder) and let go once it has appeared (releaseUnder); a 1 × 1 stand-in otherwise */
+  private under: GPUTexture | null = null;
+  private noUnder: GPUTexture | null = null;
   constructor(private device: GPUDevice) {
     this.uniform = device.createBuffer({
       label: "stage 0 uniform",
@@ -146,6 +207,13 @@ export class Stage0 {
         { binding: 3, visibility: C, buffer: { type: "storage" } },
       ],
     });
+    this.layoutOver = device.createBindGroupLayout({
+      label: "stage 0 over",
+      entries: [
+        { binding: 0, visibility: C, buffer: { type: "uniform" } },
+        { binding: 4, visibility: C, storageTexture: { access: "write-only", format: "rgba16float" } },
+      ],
+    });
     this.layout1 = device.createBindGroupLayout({
       label: "stage 0 wire",
       entries: [
@@ -154,6 +222,7 @@ export class Stage0 {
         { binding: 2, visibility: C, texture: { sampleType: "uint" } },
         { binding: 3, visibility: C, buffer: { type: "read-only-storage" } },
         { binding: 4, visibility: C, buffer: { type: "read-only-storage" } },
+        { binding: 5, visibility: C, texture: { sampleType: "unfilterable-float" } },
       ],
     });
     // (the stand-ins: never read — the stage reads the outlines only once loaded, shut.z)
@@ -172,14 +241,46 @@ export class Stage0 {
     this.outlineCells = geo.cells;
     this.outlinePieces = geo.pieces;
     this.outlinesLoaded = true;
-    this.wireBinds = new WeakMap();
-    this.noWire = null;
+    this.forgetBinds();
   }
   get outlinesReady(): boolean {
     return this.outlinesLoaded;
   }
 
+  /** C4: the image under the appearing stage — `src` (an rgba16float image at least width × height, its mip 0) copied now */
+  captureUnder(enc: GPUCommandEncoder, src: GPUTexture, width: number, height: number): void {
+    if (!this.under || this.under.width !== width || this.under.height !== height) {
+      this.releaseUnder();
+      this.under = this.device.createTexture({
+        label: "stage 0 under",
+        size: [width, height],
+        format: "rgba16float",
+        usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
+      });
+      this.forgetBinds();
+    }
+    enc.copyTextureToTexture({ texture: src, mipLevel: 0 }, { texture: this.under }, [width, height]);
+  }
+  /** C4: the image under it let go — the stage appeared (its memory: 8 bytes a pixel) */
+  releaseUnder(): void {
+    if (!this.under) return;
+    this.under.destroy();
+    this.under = null;
+    this.forgetBinds();
+  }
+  private forgetBinds() {
+    this.wireBinds = new WeakMap();
+    this.noWire = null;
+  }
+
   private wireBind(w: { wire: GPUTexture; distance: GPUTexture; identity: GPUTexture } | null): GPUBindGroup {
+    this.noUnder ??= this.device.createTexture({
+      label: "stage 0 no under",
+      size: [1, 1],
+      format: "rgba16float",
+      usage: GPUTextureUsage.TEXTURE_BINDING,
+    });
+    const under = this.under ?? this.noUnder;
     const make = (wire: GPUTexture, distance: GPUTexture, identity: GPUTexture) =>
       this.device.createBindGroup({
         label: "stage 0 wire",
@@ -190,6 +291,7 @@ export class Stage0 {
           { binding: 2, resource: identity.createView() },
           { binding: 3, resource: { buffer: this.outlineCells } },
           { binding: 4, resource: { buffer: this.outlinePieces } },
+          { binding: 5, resource: under.createView() },
         ],
       });
     if (!w) {
@@ -212,11 +314,18 @@ export class Stage0 {
     const t0 = performance.now();
     try {
       const module = this.device.createShaderModule({ label: "stage 0", code: stage0WGSL });
-      this.pipeline = await this.device.createComputePipelineAsync({
-        label: "stage 0",
-        layout: this.device.createPipelineLayout({ bindGroupLayouts: [this.layout0, this.layout1] }),
-        compute: { module, entryPoint: "stage0" },
-      });
+      [this.pipeline, this.over] = await Promise.all([
+        this.device.createComputePipelineAsync({
+          label: "stage 0",
+          layout: this.device.createPipelineLayout({ bindGroupLayouts: [this.layout0, this.layout1] }),
+          compute: { module, entryPoint: "stage0" },
+        }),
+        this.device.createComputePipelineAsync({
+          label: "stage 0 over",
+          layout: this.device.createPipelineLayout({ bindGroupLayouts: [this.layoutOver, this.layout1] }),
+          compute: { module, entryPoint: "stage0Over" },
+        }),
+      ]);
     } catch (e) {
       this.failed = true;
       console.warn("stage 0: compile failed", e);
@@ -262,9 +371,51 @@ export class Stage0 {
     return true;
   }
 
+  /**
+   * C4, phase 2: the stage's lines laid over `image` (rgba16float, mip 0 — the live target's hdr, or the temporal upsampling's image:
+   * the one shown), after both histories: the image copied to `under`, the stage reading it and writing it back. `view.phase` 2.
+   */
+  encodeOver(
+    enc: GPUCommandEncoder,
+    image: GPUTexture,
+    view: Stage0View,
+    pass: GPUComputePassDescriptor,
+    wire: { wire: GPUTexture; distance: GPUTexture; identity: GPUTexture } | null = null,
+  ): boolean {
+    const p = this.over;
+    if (!p) return false;
+    this.captureUnder(enc, image, view.width, view.height);
+    this.device.queue.writeBuffer(
+      this.uniform,
+      0,
+      stage0Inputs({ ...view, phase: 2, wire: !!wire, outlines: this.outlinesLoaded }, this.floats),
+    );
+    let bind = this.overBinds.get(image);
+    if (!bind) {
+      bind = this.device.createBindGroup({
+        label: "stage 0 over",
+        layout: this.layoutOver,
+        entries: [
+          { binding: 0, resource: { buffer: this.uniform } },
+          { binding: 4, resource: image.createView({ baseMipLevel: 0, mipLevelCount: 1 }) },
+        ],
+      });
+      this.overBinds.set(image, bind);
+    }
+    const cp = enc.beginComputePass(pass);
+    cp.setPipeline(p);
+    cp.setBindGroup(0, bind);
+    cp.setBindGroup(1, this.wireBind(wire));
+    cp.dispatchWorkgroups(Math.ceil(view.width / 8), Math.ceil(view.height / 8));
+    cp.end();
+    return true;
+  }
+
   destroy() {
     this.uniform.destroy();
     this.outlineCells.destroy();
     this.outlinePieces.destroy();
+    this.releaseUnder();
+    this.noUnder?.destroy();
   }
 }

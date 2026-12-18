@@ -1440,7 +1440,7 @@ R reconstruction/sortie, S ombres/sondes amorties, Z hors budget (diagnostic, ch
 | C11 | `clouds (half)` | `renderer.ts:6404` | trace `clouds`, formes et profils météo du 13 déc. (§5.1), demi-résolution (groupes par 16×16 pixels de sortie, 32×16 en diagonale, 32×32 au quart) ; sous la pluie, les averses (`wxRainShafts`) **un pas par 100 m de rayon, 2 au moins, 10 au-delà d'un kilomètre (24 nov. 2026 ; avant : 10 pour tout rayon, le mur d'une rue à 30 m compris) — rue de Rivoli sous la pluie 9,8 → 4,2 ms, kerr-mini (`prc-v3`)** | **Terre raster seulement** | indice + C7/C8 → `cloudCurA/B` | A |
 | C12 | `clouds' history` | `renderer.ts:9907` | `post.wgsl` `cloudTemporal` | après C11 | → `cloudA/B` → traceur 38/39, occlusion depth | A |
 | C13 | `sky (waiting)` | `renderer.ts:6429` | trace `skyFill`, pleine résolution | le `main` de la scène pas encore compilé (ciel d'attente) | remplace C14–C17 | A |
-| C13b | `stage 0` | `renderer.ts` `drawStage0` | `stage0.wgsl` `stage0` (module à part, compilé au démarrage du device), pleine résolution ; **ses aspects (D27 → D32, 16 déc. 2026 : Sam a choisi le maillage vrai)** : `renderer.stage0Style` (`__bh.loads.setStage0Style`) **1 le maillage vrai en lignes, par défaut** (lit C13b′ là où le raster de la Terre a dessiné, le graticule ailleurs), 0 le graticule seul (levier de mesure) — le balayage et l'hologramme retirés ; **sur la Terre, ses côtes et ses frontières terrestres** (D32 : Natural Earth 1:50 M simplifié à 0,01°, coupé en cellules de 1°, `assets/stage0/earth-outline-segments.bin`, 504 Kio, chargé au démarrage du device — `system/stage0-geo.ts`) : la distance du pixel aux morceaux de sa cellule (et des huit voisines quand un pixel couvre plus de 0,08°), lignes d'un pixel et demi ; mise en page explicite, groupe 1 (lignes, distances, identités du raster, cellules et morceaux des contours ; des 1 × 1 et des tampons vides sinon) ; GPU 0,04–0,30 ms (D27, trois scènes, tout aspect — périmé pour l'orbite) ; **D32 : 0,53–0,58 ms en orbite au-dessus de l'Himalaya (les frontières mesurées), 0,07–0,19 ms près du sol et dans Gargantua** (M1 Max headless, 16 déc. 2026, e2e `stage0-styles`, profileur, sans A/A) | **aucun noyau du traceur ne peut dessiner la scène** (ni le sien, ni le général, ni un couvrant, ni le ciel d'attente), temps réel seulement — depuis le 15 déc. 2026 (B2) ; avant, l'image restait figée | uniforme 13 vec4 (+ `anim` : horloge murale, aspect, lignes liées, mètres par unité de profondeur) ; style 1 : C13b′ → **`accum`**, **`moments`**, **`stamps`** comme C14 ; remplace C13–C17 | A |
+| C13b | `stage 0` | `renderer.ts` `drawStage0` | `stage0.wgsl` `stage0` (module à part, compilé au démarrage du device), pleine résolution ; **ses aspects (D27 → D32, 16 déc. 2026 : Sam a choisi le maillage vrai)** : `renderer.stage0Style` (`__bh.loads.setStage0Style`) **1 le maillage vrai en lignes, par défaut** (lit C13b′ là où le raster de la Terre a dessiné, le graticule ailleurs), 0 le graticule seul (levier de mesure) — le balayage et l'hologramme retirés ; **sur la Terre, ses côtes et ses frontières terrestres** (D32 : Natural Earth 1:50 M simplifié à 0,01°, coupé en cellules de 1°, `assets/stage0/earth-outline-segments.bin`, 504 Kio, chargé au démarrage du device — `system/stage0-geo.ts`) : la distance du pixel aux morceaux de sa cellule (et des huit voisines quand un pixel couvre plus de 0,08°), lignes d'un pixel et demi ; mise en page explicite, groupe 1 (lignes, distances, identités du raster, cellules et morceaux des contours ; des 1 × 1 et des tampons vides sinon) ; GPU 0,04–0,30 ms (D27, trois scènes, tout aspect — périmé pour l'orbite) ; **D32 : 0,53–0,58 ms en orbite au-dessus de l'Himalaya (les frontières mesurées), 0,07–0,19 ms près du sol et dans Gargantua** (M1 Max headless, 16 déc. 2026, e2e `stage0-styles`, profileur, sans A/A) | **aucun noyau du traceur ne peut dessiner la scène** (ni le sien, ni le général, ni un couvrant, ni le ciel d'attente), temps réel seulement — depuis le 15 déc. 2026 (B2) ; avant, l'image restait figée | uniforme 14 vec4 (+ `anim` : phase, aspect, lignes liées, mètres par unité de profondeur ; `scale` : l’échelle de l’image gardée) ; **C4, 18 déc. 2026 : à l’apparition (phase 1, 0,9 s), lit aussi `stage 0 under`, l’image finie copiée à sa première image, et l’anneau qui s’ouvre (voir E20)** ; style 1 : C13b′ → **`accum`**, **`moments`**, **`stamps`** comme C14 ; remplace C13–C17 | A |
 | C13b″ | `stage 0 wire prep` | `terrain-raster.ts` `encodeWire` (appelé par `drawStage0`) | **calcul** `wirePrep` du module « terrain raster pilot » (pipeline « stage 0 wire prep », compilé en arrière-plan avec C13b′ dès que le raster de la Terre existe, l'aspect 1 étant le défaut — `prepareWire`) : chaque sommet du patch et des anneaux dessinés par C6b cette image placé **une fois** comme `terrainVs` (hauteurs, géoïde, levée de l'air), tiré vers l'œil (0,2 % + deux pixels de profondeur à l'incidence rasante), sa position de découpe gardée — une invocation par sommet, un lancement par maillage | aspect 1, étage 0 en cours, visibilité de la Terre dessinée cette image | sommets des maillages, uniformes, `TABLE_TERRAIN`, hauteurs → `stage 0 wire points` (vec4 par sommet, les maillages bout à bout, base et nombre par maillage dans un petit uniforme) → C13b′ ; **0,85 ms** (F-35 à 600 m sur Edwards), **0,67 ms** (F-35 à 3 000 m au large de Toulon) (M1 Max headless, 16 déc. 2026, e2e `stage0-styles`, profileur, sans A/A) ; kerr-mini **1,48 / 1,13 ms** (même e2e, run `20261216-184236-stage0-mini`) | A |
 | C13b′ | `stage 0 wire` | `terrain-raster.ts` `encodeWire` (appelé par `drawStage0`) | **rendu** `wireVs`/`wireFs` du module « terrain raster pilot » (pipeline « stage 0 wire ») : le patch et les anneaux dessinés par C6b **cette image**, leurs triangles redessinés en arêtes (liste de lignes tirée de leurs tampons d'indices et de sommets, liés en stockage : `STORAGE` ajouté à ces tampons), **D32 : chaque arête une fois** (le sens où ses indices croissent), ses deux bouts lus dans C13b″ ; une arête hors de l'image, éclaircie ou sous le seuil sort vide avant toute rastérisation ; profondeur de C6b en lecture seule ; **éclaircies par la densité à l'écran, lue sur le triangle projeté** : là où deux rangées (colonnes) voisines de la grille sont à moins de 8 px, une sur n seulement (n puissance de 2), les diagonales et les coupes de piste là où leur triangle fait 6 px ; fusion `max`. Perdues : les arêtes de la dernière rangée et de la première colonne d'une grille (sous le recouvrement de l'anneau suivant, qui les dessine) et celles du bord du trou d'un anneau (sous le sol du niveau plus fin) | aspect 1, étage 0 en cours, visibilité de la Terre dessinée cette image (`reason` « pilot ») | index, sommets (coordonnées de grille), points de C13b″, profondeur C6b → `stage 0 wire` `rgba8unorm` W×H (r la ligne, g le maillage /16) → C13b ; **1,52 ms** (Edwards), **1,08 ms** (Toulon), soit avec C13b″ **2,4 et 1,7 ms** ; kerr-mini 2,35 / 2,59 ms, avec C13b″ 3,8 / 3,7 ms (M1 Max headless, 16 déc. 2026, e2e `stage0-styles`, profileur, sans A/A) ; *périmé* : 4,3–6,0 ms (D27, chaque arête dessinée deux fois, `terrainVertex` à chaque extrémité ; 4,69 ms au même e2e le 16 déc. avant C13b″ — la sonde du nombre de sommets tirés : 0,40 ms à zéro sommet, le coût suivait les 5,1 millions d'invocations) | A |
 | C14 | `trace` / `trace (converging)` | `renderer.ts:6450` | trace `main` (`rt` ou `q`) ; temps réel : un rayon par bloc (16×16 sous 1,5 km en raster) | toujours, noyau compilé | groupe 0 + LUT → **`accum`**, **`moments`**, **`stamps`**, `stars`, `polAcc` | V/M |
@@ -1491,6 +1491,7 @@ R reconstruction/sortie, S ombres/sondes amorties, Z hors budget (diagnostic, ch
 | E17 | `depth of field` | `dof`, demi-résolution | `dofOn` | → `dof.tex` | R |
 | E18 | `lens flare meter` | `flareMeter` | `lensFlare > 0` | → `flare.out` | R |
 | E19 | `light meter` | `meter` | exposition auto, 1 frame sur 4 | → histogramme → lecture CPU (`readMeter` : l'exposition de la lumière reçue par la caméra ; depuis le 15 déc. 2026, au-dessus de l'air et au soleil, relevée jusqu'à celle de l'ombre quand rien d'éclairé ne remplit 2 % de l'image ; la caméra au-dessus de l'air et dans l'ombre de la Terre, les 0,05 % les plus brillants de l'image tenus sous le blanc, au-delà du plancher de nuit — l'anneau de l'atmosphère devant le Soleil ; jamais la caméra au soleil — : `system/space-eye.ts`, levier de mesure `renderer.spaceEyeOff` ; depuis le 15 déc. 2026, loin de l'air de la Terre dans notre univers, ouverte jusqu'à l'exposition de la nuit quand rien d'éclairé ne remplit 0,05 % de l'image, et le ciel — étoiles, Voie lactée — à une échelle absolue, celle de l'œil adapté à une nuit noire, au lieu d'être tenu à l'écran ; ouverture en ~2,5 s, fermeture en ~1 s : `system/sky-photometry.ts`, leviers `renderer.skyPhotometryOff`, `skyPaceOff`) | R |
+| E20 | `stage 0 over` | `stage0.wgsl` `stage0Over` (module de C13b, pipeline compilé avec lui au démarrage du device ; `renderer.ts` `drawStage0Over`, à la fin d'`encodePost`, après E19 — la lumière ne le lit jamais) | **C4, 18 déc. 2026** : la scène revenue, l'étage 0 **par-dessus l'image finie** (`taau.out` si la TAAU tourne, sinon `hdr` mip 0) : son fond s'efface en 0,45 s, ses lignes tenues 0,6 s au moins (2,5 s au plus, jusqu'à ce que l'exposition auto se pose), puis **un anneau balaie l'écran en 1,5 s** depuis le centre — derrière lui, le jeu ; sur son front, les lignes s'éclairent en cyan et se dissolvent (grain par 2×2 px) ; l'appareil (identité `craftSurfaceId`) jamais recouvert | la sortie de l'étage 0 en cours (`renderer.stage0Phase` « holding » puis « sweeping ») | l'image finie copiée d'abord (`copyTextureToTexture` → `stage 0 under` rgba16f W×H, créée à la première image d'étage 0 et rendue à la fin de la transition), uniforme, C13b′, identités → **l'image finie** (stockage `rgba16float`) ; non mesuré | A |
 
 **E11 avant le temporel (24 nov. 2026).** Sur l'image vivante, E11 est encodé juste après `encodeSceneDepth` et **avant E5
 `temporal`** (et avant l'appareil dans la scène, J1-5, qui lit donc l'occulteur de cette image) : dessiné après, comme avant, il
@@ -1879,9 +1880,22 @@ celle de sa première image (une exposition suivie image à image courrait aprè
 et les distances et identités du raster, des 1 × 1 hors de l'aspect 1 — mise en page explicite). **Les volets** (C3, 15 déc. 2026, D8) : dans un vaisseau, la vue cockpit
 prise pendant l'attente (`load/wait-view.ts`), l'étage 0 dessine des lames sombres là où serait le monde (`shut.x`, 0 ouvert … 1
 fermé, adouci en 0,6 s par le renderer) ; le verre du cockpit, dessiné dans la scène, les montre comme il montrerait le monde.
-**Le fondu** (C4, 15 déc. 2026) : l'image de la scène revenue, l'étage 0 est encore dispatché 600 ms après le tracé temps réel, mêlé
-par-dessus à un poids décroissant (`shut.y` < 1 : il lit `accum`, n'écrit ni `moments` ni `stamps`) — le filaire et les volets fondent
-dans l'image au lieu de disparaître d'un coup. Coût : un passage plein écran de plus pendant 0,6 s, non mesuré.
+**Le fondu** (C4, 15 déc. 2026) : *remplacé le 18 déc. 2026* — il mêlait l'étage 0 dans `accum` 600 ms de plus ; les pixels que
+l'ombrage entrelacé ne refait pas convergeaient vers son fond sombre, et la mesure de la lumière lisait ce mélange.
+**Apparition et effacement par-dessus l'image du jeu** (C4, 18 déc. 2026, demande de Sam : « surimposée sur la vraie image du jeu
+avec effet de disparition, idem pour l'apparition ») : **à l'apparition**, l'image finie de la scène est copiée (`stage 0 under`) et
+un anneau s'ouvre en 0,9 s depuis le centre (`anim.x` = 1) : devant lui l'image du jeu, sur son front une lueur cyan, derrière lui
+les lignes de l'étage 0 qui s'impriment, son fond gagnant sur l'image gardée dans une traîne (`IN_TAIL` 0,45 hauteur d'écran).
+**À l'effacement**, E20 : l'étage 0 redessiné par-dessus l'image finie revenue, son fond fondu en 0,45 s, ses lignes tenues le temps
+que l'exposition se pose, puis balayées par un anneau (1,5 s). **Le défaut corrigé avec lui** : le gain de l'étage 0 dans `accum` était
+`preExposure(EV)/2^EV` — or `accum` tient la radiance, que le resolve pré-expose ensuite — : l'étage 0 était ≈ pré-exposition fois
+trop clair (×1 700 à 14,7 EV ; luminance affichée 88 au lieu de 0,09, sonde orbitale), la mesure de la lumière abaissait l'exposition de
+8 diaphragmes (14,73 → 6,87 EV) et il fallait plus de 6 s pour la remonter : **l'écran noir** que Sam voyait après la grille. Gain
+désormais `2^−EV` dans `accum`, `pre/2^EV` dans l'image finie ; la mesure de la lumière suspendue tant que l'étage 0 couvre l'image
+(`stage0Covers`) ; au retour, les échantillons de l'étage 0 rejetés de l'accumulation (`validFrom` repris, historique temporel
+invalidé). Mesuré (M1 Max headed, 18 déc. 2026, e2e `stage0` et sondes) : l'exposition reste à 0,03 EV près dans les trois scènes.
+Planche : `docs/progress/reglages-machines/b2-etage0/c4-transitions-2026-12-18.jpg`. `renderer.stage0Pace` (1 ; 0,2 cinq fois plus
+lent) est un levier de mesure pour en capturer les images. Coût de E20 et de la copie : non mesuré.
 **Ses aspects** (D27, 16 déc. 2026 — Q20 : trois maquettes du filaire montrées à Sam ; **D32, le même jour : Sam choisit le maillage
 vrai, optimisé, et les contours de la Terre** — voir la fin de ce paragraphe ; ce qui suit décrit les maquettes telles que montrées) :
 `renderer.stage0Style` / `__bh.loads.setStage0Style(n)`, un levier sans réglage du joueur. **1, le maillage vrai en lignes** : près du
@@ -2556,9 +2570,9 @@ Paris jusqu'à `earthSettled` » chronométré par étape.
 
 <!-- pipeline-inventory:begin (bun scripts/pipeline-inventory.ts --write) -->
 
-_Généré le 2026-12-17T04:46:29Z sur `4afe4a205` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
+_Généré le 2026-12-18T12:42:03Z sur `438a22af2` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
 
-**153 sites de création de pipeline** (103 rendu, 50 calcul, dont 110 asynchrones) et 59 `createShaderModule` dans 43 fichiers ; **58 programmes WGSL** (23 fichiers .wgsl, 35 chaînes dans le TypeScript) ; **75 libellés de passes** du profileur GPU (+ 14 sites à libellé dynamique).
+**154 sites de création de pipeline** (103 rendu, 51 calcul, dont 111 asynchrones) et 59 `createShaderModule` dans 43 fichiers ; **58 programmes WGSL** (23 fichiers .wgsl, 35 chaînes dans le TypeScript) ; **76 libellés de passes** du profileur GPU (+ 14 sites à libellé dynamique).
 
 #### A.1 Sites de création de pipeline, par fichier
 
@@ -2588,6 +2602,7 @@ _Généré le 2026-12-17T04:46:29Z sur `4afe4a205` (arbre de travail). Ne pas é
 | `src/studio/accumulate.ts` | 0 | 2 | 1 | 0 |
 | `src/system/earth-shore.ts` | 0 | 2 | 2 | 2 |
 | `src/system/horizon-maps.ts` | 0 | 2 | 1 | 2 |
+| `src/system/stage0.ts` | 0 | 2 | 1 | 2 |
 | `src/system/terrain-cache.ts` | 0 | 2 | 2 | 2 |
 | `src/crew/draw/earth.ts` | 1 | 0 | 1 | 0 |
 | `src/frame-probes.ts` | 0 | 1 | 1 | 0 |
@@ -2602,7 +2617,6 @@ _Généré le 2026-12-17T04:46:29Z sur `4afe4a205` (arbre de travail). Ne pas é
 | `src/system/giant-tile.ts` | 0 | 1 | 1 | 1 |
 | `src/system/gtao.ts` | 0 | 1 | 1 | 1 |
 | `src/system/hd-maps.ts` | 1 | 0 | 1 | 1 |
-| `src/system/stage0.ts` | 0 | 1 | 1 | 1 |
 | `src/system/warp-grid.ts` | 0 | 1 | 1 | 1 |
 | `src/telescope/deep-sky-pass.ts` | 1 | 0 | 1 | 1 |
 | `src/traffic/light-renderer.ts` | 1 | 0 | 1 | 1 |
@@ -2650,18 +2664,18 @@ _Généré le 2026-12-17T04:46:29Z sur `4afe4a205` (arbre de travail). Ne pas é
 | `src/noise3d.ts:354` | render async | — | `vs`, `fs` |
 | `src/noise3d.ts:360` | compute async | — | — |
 | `src/noise3d.ts:364` | compute async | — | — |
-| `src/renderer.ts:1889` | compute async | — | `main` |
-| `src/renderer.ts:1896` | compute async | — | `lut` |
-| `src/renderer.ts:1926` | compute async | `trace env general` | `env` |
-| `src/renderer.ts:2086` | render async | — | `vs`, `fs` |
-| `src/renderer.ts:2094` | compute async | — | — |
-| `src/renderer.ts:2132` | compute async | — | — |
-| `src/renderer.ts:7748` | compute async | — | `ep` |
-| `src/renderer.ts:8760` | compute async | — | — |
-| `src/renderer.ts:12736` | compute async | `cloudShadow` | `cloudShadow` |
-| `src/renderer.ts:12819` | compute async | `cloudLightVolume` | `cloudLightVolume` |
-| `src/renderer.ts:12902` | compute async | `skyAmbient` | `skyAmbient` |
-| `src/renderer.ts:15847` | compute async | `precision probe` | `probe` |
+| `src/renderer.ts:1898` | compute async | — | `main` |
+| `src/renderer.ts:1905` | compute async | — | `lut` |
+| `src/renderer.ts:1935` | compute async | `trace env general` | `env` |
+| `src/renderer.ts:2095` | render async | — | `vs`, `fs` |
+| `src/renderer.ts:2103` | compute async | — | — |
+| `src/renderer.ts:2141` | compute async | — | — |
+| `src/renderer.ts:7840` | compute async | — | `ep` |
+| `src/renderer.ts:8863` | compute async | — | — |
+| `src/renderer.ts:12847` | compute async | `cloudShadow` | `cloudShadow` |
+| `src/renderer.ts:12930` | compute async | `cloudLightVolume` | `cloudLightVolume` |
+| `src/renderer.ts:13013` | compute async | `skyAmbient` | `skyAmbient` |
+| `src/renderer.ts:15958` | compute async | `precision probe` | `probe` |
 | `src/sea/fft-gpu.ts:131` | compute | — | — |
 | `src/ship.ts:1039` | compute | — | `vs`, `fsJetGlass` |
 | `src/ship.ts:1081` | render async | — | — |
@@ -2740,7 +2754,8 @@ _Généré le 2026-12-17T04:46:29Z sur `4afe4a205` (arbre de travail). Ne pas é
 | `src/system/scenery-raster.ts:2187` | compute async | — | `farLampCull` |
 | `src/system/scenery-raster.ts:2191` | render async | — | `farCarVs`, `farFs` |
 | `src/system/scenery-raster.ts:2198` | compute async | — | `farCarCull` |
-| `src/system/stage0.ts:215` | compute async | `stage 0` | `stage0` |
+| `src/system/stage0.ts:318` | compute async | `stage 0` | `stage0` |
+| `src/system/stage0.ts:323` | compute async | `stage 0 over` | `stage0Over` |
 | `src/system/terrain-cache.ts:300` | compute async | — | `main` |
 | `src/system/terrain-cache.ts:301` | compute async | — | — |
 | `src/system/terrain-raster.ts:832` | render async | — | `terrainSunVs` |
@@ -2782,11 +2797,11 @@ _Généré le 2026-12-17T04:46:29Z sur `4afe4a205` (arbre de travail). Ne pas é
 | `src/shaders/edmunds-forest.wgsl` | 462 | vsSun (v), fsSun (f), vsMeshSun (v), vsGroundSh (v), fsGroundSh (f), vs (v), fs (f), vsFar (v), fsFar (f) |
 | `src/system/terrain-raster.ts:186` | 431 | terrainVs (v), terrainSunVs (v), terrainFs (f), thermalVs (v), thermalFs (f), ringFs (f), wirePrep (c), wireVs (v), wireFs (f), screenVs (v), inspectFs (f) |
 | `src/shaders/forest.wgsl` | 422 |  |
+| `src/shaders/stage0.wgsl` | 409 | stage0 (c), stage0Over (c) |
 | `src/shaders/edmunds-clouds.wgsl` | 391 | marchCs (c), compVs (v), compFs (f) |
 | `src/shaders/deep-sky.wgsl` | 342 | vsDeepSky (v), fsDeepSky (f) |
 | `src/shaders/gis-drape.wgsl` | 300 | vs (v), fs (f) |
 | `src/shaders/overlay.wgsl` | 279 | vsLine (v), fsLine (f), vsLineD (v), fsLineD (f), vsFull (v), fsComposite (f), fsMagVol (f), fsMagComp (f) |
-| `src/shaders/stage0.wgsl` | 279 | stage0 (c) |
 | `src/shaders/jwst.wgsl` | 267 | vs (v), shadowVs (v), fs (f), compVs (v), compFs (f) |
 | `src/shaders/seafft.wgsl` | 232 | rowsSpec (c), colsAssemble (c), mip (c), foamWorld (c) |
 | `src/shaders/gis-lines.wgsl` | 228 | segVs (v), segFs (f), veilVs (v), veilFs (f), photoVs (v), photoFs (f) |
@@ -2825,9 +2840,9 @@ _Généré le 2026-12-17T04:46:29Z sur `4afe4a205` (arbre de travail). Ne pas é
 | `src/system/earth-tiles.ts:425` | 18 | vs (v), fs (f) |
 | `src/system/thermal-view.ts:138` | 18 | fullVs (v), insetFs (f) |
 | `src/vegetation/tree-impostors.ts:136` | 17 | down (c) |
-| `src/renderer.ts:8770` | 16 | main (c) |
+| `src/renderer.ts:8873` | 16 | main (c) |
 | `src/system/earth-tiles.ts:1541` | 14 | main (c) |
-| `src/renderer.ts:8798` | 10 | main (c) |
+| `src/renderer.ts:8901` | 10 | main (c) |
 | `src/system/terrain-cache.ts:165` | 9 | main (c) |
 | `src/system/earth-tiles.ts:1531` | 8 | main (c) |
 
@@ -2839,58 +2854,59 @@ _Généré le 2026-12-17T04:46:29Z sur `4afe4a205` (arbre de travail). Ne pas é
 | `character shadow on traced terrain` | `src/character-renderer.ts:966` | 1 |
 | `grass: shade, footprints, blades` | `src/character-renderer.ts:982` | 1 |
 | `low cover: clumps` | `src/character-renderer.ts:1008` | 1 |
-| `post` | `src/renderer.ts:1510` | 1 |
-| `deep sky` | `src/renderer.ts:3237` | 1 |
-| `gather` | `src/renderer.ts:3747` | 1 |
-| `resolve` | `src/renderer.ts:3764` | 1 |
-| `bloom down …` | `src/renderer.ts:3787` | 1 |
-| `bloom up …` | `src/renderer.ts:3811` | 1 |
-| `ship probe: trace` | `src/renderer.ts:6697` | 1 |
-| `planet probe` | `src/renderer.ts:6758` | 1 |
-| `stage 0` | `src/renderer.ts:7085` | 1 |
-| `cockpit mask` | `src/renderer.ts:8286` | 1 |
-| `sea fft` | `src/renderer.ts:8335` | 1 |
-| `far-field LUT` | `src/renderer.ts:8351` | 1 |
-| `terrain surface cache` | `src/renderer.ts:8386` | 1 |
-| `earth horizons` | `src/renderer.ts:8402` | 1 |
-| `earth shore` | `src/renderer.ts:8414` | 1 |
-| `aerial perspective` | `src/renderer.ts:8461` | 1 |
-| `clouds (half)` | `src/renderer.ts:8511` | 1 |
-| `sky (waiting)` | `src/renderer.ts:8535` | 1 |
-| `trace (discs)` | `src/renderer.ts:8592` | 1 |
-| `stars (raster)` | `src/renderer.ts:8600` | 1 |
-| `earth water: tiles` | `src/renderer.ts:8743` | 1 |
-| `body lite (raster)` | `src/renderer.ts:8829` | 1 |
-| `earth lite (raster)` | `src/renderer.ts:8852` | 1 |
-| `earth lite: light` | `src/renderer.ts:8861` | 1 |
-| `earth lite: finishing` | `src/renderer.ts:8871` | 1 |
-| `earth water (raster)` | `src/renderer.ts:8885` | 1 |
-| `earth water open (raster)` | `src/renderer.ts:8906` | 1 |
-| `earth water: finishing` | `src/renderer.ts:8917` | 1 |
-| `beam` | `src/renderer.ts:8975` | 1 |
-| `temporal` | `src/renderer.ts:9568` | 2 |
-| `taau` | `src/renderer.ts:9745` | 1 |
-| `stars` | `src/renderer.ts:9786` | 1 |
-| `motion blur` | `src/renderer.ts:9906` | 1 |
-| `occlusion depth` | `src/renderer.ts:9939` | 1 |
-| `denoise` | `src/renderer.ts:9971` | 1 |
-| `polarization` | `src/renderer.ts:10092` | 1 |
-| `traffic lamps` | `src/renderer.ts:10186` | 1 |
-| `depth of field` | `src/renderer.ts:10213` | 1 |
-| `lens flare meter` | `src/renderer.ts:10223` | 1 |
-| `light meter` | `src/renderer.ts:10247` | 1 |
-| `display` | `src/renderer.ts:12237` | 2 |
-| `clouds' shadow map` | `src/renderer.ts:12769` | 1 |
-| `clouds' light volume` | `src/renderer.ts:12851` | 1 |
-| `sky ambient` | `src/renderer.ts:12934` | 1 |
-| `clouds' history` | `src/renderer.ts:13751` | 1 |
-| `body raster heights` | `src/renderer.ts:14478` | 1 |
-| `scenery raster cull` | `src/renderer.ts:14789` | 1 |
-| `ground occlusion` | `src/renderer.ts:14833` | 1 |
-| `trees' shadow map` | `src/renderer.ts:14838` | 1 |
-| `horizon bake` | `src/renderer.ts:15137` | 1 |
-| `gis drape` | `src/renderer.ts:15341` | 1 |
-| `gis lines` | `src/renderer.ts:15360` | 1 |
+| `post` | `src/renderer.ts:1519` | 1 |
+| `deep sky` | `src/renderer.ts:3246` | 1 |
+| `gather` | `src/renderer.ts:3756` | 1 |
+| `resolve` | `src/renderer.ts:3773` | 1 |
+| `bloom down …` | `src/renderer.ts:3796` | 1 |
+| `bloom up …` | `src/renderer.ts:3820` | 1 |
+| `ship probe: trace` | `src/renderer.ts:6706` | 1 |
+| `planet probe` | `src/renderer.ts:6767` | 1 |
+| `stage 0 over` | `src/renderer.ts:7064` | 1 |
+| `stage 0` | `src/renderer.ts:7134` | 1 |
+| `cockpit mask` | `src/renderer.ts:8378` | 1 |
+| `sea fft` | `src/renderer.ts:8427` | 1 |
+| `far-field LUT` | `src/renderer.ts:8443` | 1 |
+| `terrain surface cache` | `src/renderer.ts:8489` | 1 |
+| `earth horizons` | `src/renderer.ts:8505` | 1 |
+| `earth shore` | `src/renderer.ts:8517` | 1 |
+| `aerial perspective` | `src/renderer.ts:8564` | 1 |
+| `clouds (half)` | `src/renderer.ts:8614` | 1 |
+| `sky (waiting)` | `src/renderer.ts:8638` | 1 |
+| `trace (discs)` | `src/renderer.ts:8695` | 1 |
+| `stars (raster)` | `src/renderer.ts:8703` | 1 |
+| `earth water: tiles` | `src/renderer.ts:8846` | 1 |
+| `body lite (raster)` | `src/renderer.ts:8932` | 1 |
+| `earth lite (raster)` | `src/renderer.ts:8955` | 1 |
+| `earth lite: light` | `src/renderer.ts:8964` | 1 |
+| `earth lite: finishing` | `src/renderer.ts:8974` | 1 |
+| `earth water (raster)` | `src/renderer.ts:8988` | 1 |
+| `earth water open (raster)` | `src/renderer.ts:9009` | 1 |
+| `earth water: finishing` | `src/renderer.ts:9020` | 1 |
+| `beam` | `src/renderer.ts:9078` | 1 |
+| `temporal` | `src/renderer.ts:9671` | 2 |
+| `taau` | `src/renderer.ts:9848` | 1 |
+| `stars` | `src/renderer.ts:9889` | 1 |
+| `motion blur` | `src/renderer.ts:10009` | 1 |
+| `occlusion depth` | `src/renderer.ts:10042` | 1 |
+| `denoise` | `src/renderer.ts:10074` | 1 |
+| `polarization` | `src/renderer.ts:10198` | 1 |
+| `traffic lamps` | `src/renderer.ts:10292` | 1 |
+| `depth of field` | `src/renderer.ts:10319` | 1 |
+| `lens flare meter` | `src/renderer.ts:10329` | 1 |
+| `light meter` | `src/renderer.ts:10355` | 1 |
+| `display` | `src/renderer.ts:12346` | 2 |
+| `clouds' shadow map` | `src/renderer.ts:12880` | 1 |
+| `clouds' light volume` | `src/renderer.ts:12962` | 1 |
+| `sky ambient` | `src/renderer.ts:13045` | 1 |
+| `clouds' history` | `src/renderer.ts:13862` | 1 |
+| `body raster heights` | `src/renderer.ts:14589` | 1 |
+| `scenery raster cull` | `src/renderer.ts:14900` | 1 |
+| `ground occlusion` | `src/renderer.ts:14944` | 1 |
+| `trees' shadow map` | `src/renderer.ts:14949` | 1 |
+| `horizon bake` | `src/renderer.ts:15248` | 1 |
+| `gis drape` | `src/renderer.ts:15452` | 1 |
+| `gis lines` | `src/renderer.ts:15471` | 1 |
 | `ship probe: mips` | `src/ship.ts:2606` | 1 |
 | `ship probe: GGX` | `src/ship.ts:2618` | 1 |
 | `ship probe: SH` | `src/ship.ts:2625` | 1 |
@@ -2914,18 +2930,18 @@ _Généré le 2026-12-17T04:46:29Z sur `4afe4a205` (arbre de travail). Ne pas é
 Libellés dynamiques (calculés à l'exécution) :
 
 - `src/gpuprof.ts:66` — `label`
-- `src/renderer.ts:7059` — `label`
-- `src/renderer.ts:8584` — `label`
-- `src/renderer.ts:8697` — `label`
-- `src/renderer.ts:8698` — `label`
-- `src/renderer.ts:10107` — `label`
-- `src/renderer.ts:13663` — `label`
-- `src/renderer.ts:14484` — `label`
-- `src/renderer.ts:14529` — `label`
-- `src/renderer.ts:14818` — `label`
-- `src/renderer.ts:14864` — `label`
-- `src/renderer.ts:15997` — `label`
-- `src/renderer.ts:16007` — `label`
+- `src/renderer.ts:7142` — `label`
+- `src/renderer.ts:8687` — `label`
+- `src/renderer.ts:8800` — `label`
+- `src/renderer.ts:8801` — `label`
+- `src/renderer.ts:10213` — `label`
+- `src/renderer.ts:13774` — `label`
+- `src/renderer.ts:14595` — `label`
+- `src/renderer.ts:14640` — `label`
+- `src/renderer.ts:14929` — `label`
+- `src/renderer.ts:14975` — `label`
+- `src/renderer.ts:16108` — `label`
+- `src/renderer.ts:16118` — `label`
 - `src/ship.ts:993` — `label`
 
 #### A.3b Passes jamais chronométrées (ni libellé du profileur, ni horodatage transmis)
@@ -2959,9 +2975,9 @@ Leur coût n'apparaît que dans l'intervalle de complétion de la frame (ou d'un
 | render pass | `src/noise3d.ts:384` |
 | weather formations | `src/noise3d.ts:395` |
 | giant cloud formations | `src/noise3d.ts:400` |
-| render pass | `src/renderer.ts:6301` |
-| compute pass | `src/renderer.ts:9833` |
-| compute pass | `src/renderer.ts:15867` |
+| render pass | `src/renderer.ts:6310` |
+| compute pass | `src/renderer.ts:9936` |
+| compute pass | `src/renderer.ts:15978` |
 | compute pass | `src/sea/fft-gpu.ts:275` |
 | compute pass | `src/sea/fft-gpu.ts:279` |
 | render pass | `src/ship.ts:4169` |

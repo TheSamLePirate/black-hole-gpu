@@ -25,12 +25,17 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 18 déc. 11:50 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 18 déc. 12:40 UTC)
 
 **Kerr Bench refait (17 déc., kerr-bench/3)** — `…/#bench` ou Mesurer › Kerr Bench : le jeu tel qu'il est livré, mesuré dans les
 dix environnements du plan des réglages, chacun jugé au plancher de la machine, avec ses attentes ; en profondeur complète, les coûts,
 le vol J0 et « Appliquer » (des profils gardés pour cette machine). Le rapport, sans donnée personnelle, est ce que les volontaires
 renvoient (EW3). Score : M1 Max 1000 (référence, Retina natif, cadence bornée à 60), kerr-mini 879 (première référence). Le 18 déc. : profil ville du M1 Max au ratio 1 (sonde : 4/4 au plancher) et plafond « Auto » = 60 images/s sur la classe M1 Max ; **référence refaite : M1 Max 1000, kerr-mini 848**. **J0 reste sous le plancher dans le passage complet du bench** (19,5 images/s). Il tient dans tous les rejeux courts (59–60). **Cause : le bridage thermique du GPU** (389 MHz, 30 %, après 3–4 min à près de 100 %), qui frappe à l'arrivée sur J0 dans la suite complète ; ni les tuiles (des 404 de l'IGN en mer), ni la fenêtre. Question à Sam : viser moins que 100 % de GPU sur le M1 Max en jeu soutenu.
+
+**L'étage 0 par-dessus l'image du jeu (18 déc.)** — quand le monde ne peut pas être dessiné, le filaire apparaît par un anneau qui
+s'ouvre sur l'image du jeu, puis s'efface par un anneau qui la révèle. L'écran noir qui le suivait venait d'un étage 0 trop clair :
+l'exposition auto chutait de 8 diaphragmes. Corrigé : elle reste stable à 0,03 EV près (e2e `stage0`). Coût des transitions non
+mesuré.
 
 **Débogueur des chargements (17 déc.)** — Labo › ⋯ ou ⇧F10 : une frise en direct de tout ce que le jeu prépare. On y voit les noyaux
 et les pipelines compilés, les clés prédites (à temps, en retard, abandonnées), les étapes, le réseau, les textures, les tuiles et
@@ -188,6 +193,42 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-18 12:40 UTC — L'étage 0 apparaît et s'efface par-dessus l'image du jeu ; l'écran noir qui le suivait corrigé
+
+- Contribution à la destination : §19 (l'expérience complète : une attente ne coupe plus l'image ni ne la noircit), §7 (la mesure de
+  la lumière ne lit qu'une image du monde) ; PLAN-REGLAGES-MACHINES C4 quater. Demande de Sam : « quand il disparaît, l'image est
+  noire pendant encore quelques secondes » ; « surimposée sur la vraie image du jeu avec effet de disparition, idem pour
+  l'apparition ».
+- Réalisé :
+  - **La cause de l'écran noir.** Le gain de l'étage 0 dans `accum` valait `preExposure(EV)/2^EV`. Or `accum` tient la radiance, que
+    le resolve pré-expose ensuite. L'étage 0 était donc ≈ 1 700 fois trop clair à 14,7 EV. La mesure de la lumière abaissait
+    l'exposition de 8 diaphragmes et mettait plus de 6 s à la remonter. Gain corrigé (`2^−EV` ; `pre/2^EV` dans une image finie).
+  - La mesure de la lumière est suspendue tant que l'étage 0 couvre l'image. Au retour, ses échantillons sont rejetés de
+    l'accumulation (`validFrom` repris, historique temporel invalidé).
+  - **L'apparition** : l'image finie est copiée (`stage 0 under`), puis un anneau s'ouvre en 0,9 s. Devant lui, l'image du jeu ;
+    sur son front, une lueur cyan ; derrière, les lignes de l'étage 0.
+  - **L'effacement** : une passe nouvelle `stage 0 over` (`stage0Over`, après la mesure de la lumière) redessine l'étage 0 par-dessus
+    l'image finie revenue. Le fond fond en 0,45 s. Les lignes tiennent jusqu'à ce que l'exposition se pose (0,6–2,5 s), puis un
+    anneau les balaie en 1,5 s, en éclat cyan et en grain.
+  - L'appareil (`craftSurfaceId`) n'est jamais recouvert ni détouré.
+  - `__bh.loads.stage0().phase`, `renderer.stage0Phase` ; `renderer.stage0Pace`, un levier de mesure qui ralentit les transitions
+    pour les capturer.
+  - Fichiers : `src/system/stage0.ts`, `src/shaders/stage0.wgsl`, `src/renderer.ts`, `src/automation.ts`,
+    `tests/stage0.test.ts`, `tests/e2e/stage0.e2e.test.ts`.
+  - Docs : GRAPHICS-PIPELINE (E20, C13b, le paragraphe du fondu), BH-API, E2E-CATALOGUE, PLAN-REGLAGES-MACHINES (C4 quater),
+    le carnet (`attentes-parcours.md`).
+- Preuves (M1 Max, headed) :
+  - Sonde orbitale, ancien code (worktree à 438a22af2) : luminance affichée 88 à la 1ʳᵉ image d'étage 0 (scène 0,089),
+    exposition 14,73 → 6,87 EV.
+  - Sonde F-35 à 600 m, ancien code : cible de l'exposition 6,3 EV pendant 3,4 s.
+  - Nouveau code : étage 0 à 0,06, l'exposition à 0,03 EV près pendant l'apparition, l'étage, l'attente et le balayage.
+  - e2e `stage0` (contrat) 6/6 en 63 s. Il vérifie maintenant les phases vues et finies, et une dérive d'exposition < 1 EV.
+  - Tests unitaires `stage0` 15/15 ; `check-wgsl` 107/107.
+  - Planche : `docs/progress/reglages-machines/b2-etage0/c4-transitions-2026-12-18.jpg`.
+- Limites : coût GPU de `stage 0 over` et de la copie non mesurés ; kerr-mini non essayé ; l'effet est jugé sur captures
+  ralenties, pas encore vu par Sam en jeu.
+- Suite : l'avis de Sam sur l'effet en jeu ; mesurer le coût des deux transitions (M1 Max, kerr-mini).
 
 ### 2026-12-18 11:50 UTC — J0 lent dans le Kerr Bench complet : le GPU bridé par la chaleur, pas le jeu
 
