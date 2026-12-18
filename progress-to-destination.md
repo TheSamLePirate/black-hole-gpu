@@ -25,12 +25,12 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 18 déc. 02:15 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 18 déc. 02:55 UTC)
 
 **Kerr Bench refait (17 déc., kerr-bench/3)** — `…/#bench` ou Mesurer › Kerr Bench : le jeu tel qu'il est livré, mesuré dans les
 dix environnements du plan des réglages, chacun jugé au plancher de la machine, avec ses attentes ; en profondeur complète, les coûts,
 le vol J0 et « Appliquer » (des profils gardés pour cette machine). Le rapport, sans donnée personnelle, est ce que les volontaires
-renvoient (EW3). Score : M1 Max 1000 (référence, Retina natif, cadence bornée à 60), kerr-mini 879. Trouvé : J0 sous le plancher du M1 Max au Retina natif (17 images/s, vue « ville ») — **corrigé le 18 déc.** : profil ville du M1 Max au ratio 1 (4/4 au plancher, 42 images/s au plus chaud) et plafond « Auto » = 60 images/s sur la classe M1 Max.
+renvoient (EW3). Score : M1 Max 1000 (référence, Retina natif, cadence bornée à 60), kerr-mini 879 (première référence). Le 18 déc. : profil ville du M1 Max au ratio 1 (sonde : 4/4 au plancher) et plafond « Auto » = 60 images/s sur la classe M1 Max ; **référence refaite : M1 Max 1000, kerr-mini 848**. **J0 reste sous le plancher dans le bench** (19,5 images/s) : les données de la Terre ne s'y posent pas (128 tuiles en échec sur le M1 Max, 0 sur le mini) ; la piste est à ouvrir.
 
 **Débogueur des chargements (17 déc.)** — Labo › ⋯ ou ⇧F10 : une frise en direct de tout ce que le jeu prépare. On y voit les noyaux
 et les pipelines compilés, les clés prédites (à temps, en retard, abandonnées), les étapes, le réseau, les textures, les tuiles et
@@ -188,6 +188,14 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-18 02:55 UTC — Kerr Bench : la référence du M1 Max refaite (profil ville au ratio 1, plafond 60)
+
+- Contribution à la destination : §8 et PLAN-REGLAGES-MACHINES KB3. La référence du score correspond maintenant au jeu livré (profil ville, plafond « Auto »).
+- Réalisé : passage complet du M1 Max (`docs/perf/kerr-bench/kerr-bench-m1max-complete-2026-12-18-ratio1.*`, build 4cf485419), écrit comme référence dans `src/bench/lab-data.ts` (`bun scripts/bench.ts --lab`). L'ancienne référence (`kerr-bench-m1max-complete-2026-12-18.*`) est gardée et marquée périmée.
+- Preuves : **mesuré**. 1036 sur l'ancienne référence, désormais **M1 Max = 1000, kerr-mini = 848** (879 avant). 9/10 au plancher. **J0 reste sous le plancher dans le bench** : 19,5 images/s, p95 106 ms, GPU 53,8 ms. Données de la Terre non posées à 60 s, **128 tuiles en échec** (0 sur kerr-mini). L'entrée de 02:15 reste vraie pour la sonde (J0 en première scène, 4/4 au plancher) ; la phrase « corrigé » de l'état courant est retirée. Tests `bench-report` et `bench-runner` verts.
+- Limites : un seul passage ; le Mac en pression Heavy à la fin ; la vue J0 est mesurée pendant le chargement.
+- Suite : ouvrir la piste des tuiles en échec à J0 au Retina (lesquelles, pourquoi pas sur le mini), puis rejouer J0.
 
 ### 2026-12-18 02:15 UTC — Le profil ville du M1 Max au Retina natif, et son plafond de cadence à 60
 
