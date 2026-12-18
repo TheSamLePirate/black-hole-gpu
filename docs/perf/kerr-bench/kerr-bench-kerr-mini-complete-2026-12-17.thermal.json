@@ -1,0 +1,59 @@
+{
+ "before": {
+  "at": "2026-12-17T23:43:25.155Z",
+  "ageS": 3.1,
+  "pressure": "Nominal",
+  "pressureSource": "powermetrics",
+  "state": "nominal",
+  "gpuMHz": 711,
+  "gpuMaxMHz": 1278,
+  "gpuOfMaxPct": 56,
+  "gpuBusyPct": 9.8,
+  "gpuTempC": null,
+  "cpuTempC": 46.7,
+  "gpuW": 0.1,
+  "sysW": 14.1,
+  "feed": true
+ },
+ "after": {
+  "at": "2026-12-18T00:09:05.179Z",
+  "ageS": 0.9,
+  "pressure": "Nominal",
+  "pressureSource": "powermetrics",
+  "state": "nominal",
+  "gpuMHz": 1278,
+  "gpuMaxMHz": 1278,
+  "gpuOfMaxPct": 100,
+  "gpuBusyPct": 99.7,
+  "gpuTempC": null,
+  "cpuTempC": 81.7,
+  "gpuW": 5.6,
+  "sysW": 25.7,
+  "feed": true
+ },
+ "window": {
+  "from": "2026-12-17T23:44:00.507Z",
+  "to": "2026-12-18T00:09:05.179Z",
+  "n": 295,
+  "pressure": {
+   "Nominal": 295
+  },
+  "worstPressure": "Nominal",
+  "gpuMHz": {
+   "min": 1172,
+   "median": 1278,
+   "max": 1278
+  },
+  "gpuOfMaxPct": {
+   "min": 92,
+   "median": 100
+  },
+  "gpuTempMaxC": null,
+  "cpuTempMaxC": 87.3,
+  "gpuW": {
+   "median": 5.6,
+   "max": 7.1
+  },
+  "feed": true
+ }
+}

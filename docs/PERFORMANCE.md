@@ -273,9 +273,9 @@ per tile; the temporal reprojection kept in low flight (its history is dropped a
   the report saved as `kerr-bench-<label>-<depth>-<date>.json` with its results screen. The game **as it ships** in the ten
   environments of PLAN-REGLAGES-MACHINES (`src/quality/env-places.ts`, the e2e's matrix): each placed (a scene, or the F-35B on its
   holds), its waits (the image whole, the data settled — the load trace's spans behind them), then played at Game quality with its
-  automatic mode and governors, judged against the machine class's floor (held, near, under); the complete depth adds each knob's
+  automatic mode and governors, the rate bounded at 60 (judged bounded and sustained, J0-CONTRAT §2), judged against the machine class's floor (held, near, under); the complete depth adds each knob's
   cost (A B B A), a positive witness, J0's 70 s flight and the optimiser's profiles (the screen's « Apply »). The **Kerr Score** is
-  the environments' steady images a second (1000 / p95) over the lab's M1 Max's, their geometric mean × 1000.
+  the environments' steady images a second (1000 / p95, counted up to 60: beyond, the display decides) over the lab's M1 Max's, their geometric mean × 1000.
   `--lab <report> [--as class]` keeps a lab machine's run in `src/bench/lab-data.ts` (the M1 Max's is the score's reference);
   `--merge [folder]` sets every report side by side (older schemas listed apart, never compared). A volunteer's report:
   `bun scripts/machine-kit.ts --sheet <report> [--write-sheet]`. Measure alone: another page rendering shares the GPU. For a

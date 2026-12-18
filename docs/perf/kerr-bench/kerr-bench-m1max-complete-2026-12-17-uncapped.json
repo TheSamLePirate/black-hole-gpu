@@ -1,0 +1,3366 @@
+{
+ "schema": "kerr-bench/3",
+ "runId": "1fb0c4c8-3a03-49d0-8199-caf5dc1a18d5",
+ "depth": "complete",
+ "date": "2026-12-17T22:49:06.066Z",
+ "build": "3aac39ad7",
+ "url": "http://localhost:3369/",
+ "machineLabel": "m1max",
+ "durationS": 1384,
+ "cancelled": false,
+ "browser": {
+  "platform": "macOS",
+  "engine": "Google Chrome 159"
+ },
+ "gpu": {
+  "vendor": "apple",
+  "architecture": "metal-3",
+  "description": "",
+  "fallback": false
+ },
+ "features": [
+  "bgra8unorm-storage",
+  "chromium-experimental-sampling-resource-table",
+  "chromium-experimental-subgroup-matrix",
+  "clip-distances",
+  "core-features-and-limits",
+  "depth-clip-control",
+  "depth32float-stencil8",
+  "dual-source-blending",
+  "float32-blendable",
+  "float32-filterable",
+  "indirect-first-instance",
+  "primitive-index",
+  "rg11b10ufloat-renderable",
+  "shader-f16",
+  "subgroup-size-control",
+  "subgroups",
+  "texture-component-swizzle",
+  "texture-compression-astc",
+  "texture-compression-astc-sliced-3d",
+  "texture-compression-bc",
+  "texture-compression-bc-sliced-3d",
+  "texture-compression-etc2",
+  "texture-compression-unaligned",
+  "texture-formats-tier1",
+  "texture-formats-tier2",
+  "timestamp-query"
+ ],
+ "limits": {
+  "maxStorageBuffersPerShaderStage": 10,
+  "maxSampledTexturesPerShaderStage": 48,
+  "maxBufferSize": 4294967292,
+  "maxStorageBufferBindingSize": 4294967292,
+  "maxTextureDimension2D": 16384,
+  "maxComputeInvocationsPerWorkgroup": 1024,
+  "maxComputeWorkgroupStorageSize": 32768,
+  "maxBindGroups": 4
+ },
+ "screen": {
+  "css": [
+   1800,
+   1169
+  ],
+  "dpr": 1,
+  "gamut": "p3",
+  "hdr": true
+ },
+ "fingerprint": {
+  "vendor": "apple",
+  "architecture": "metal-3",
+  "description": "",
+  "cores": 10,
+  "memoryGB": 32,
+  "screen": [
+   1800,
+   1169
+  ],
+  "dpr": 1,
+  "refreshMs": 8.26,
+  "windows": false,
+  "tierLevel": 2
+ },
+ "tier": {
+  "level": 2,
+  "label": "apple · metal-3 · 32 GB"
+ },
+ "class": {
+  "id": "m1max",
+  "label": "M1 Max",
+  "floorFps": 30,
+  "aimFps": 60,
+  "recognised": true,
+  "estimated": false
+ },
+ "viewport": [
+  1440,
+  900,
+  1
+ ],
+ "boot": {
+  "firstImageMs": 2192,
+  "stages": [
+   {
+    "id": "ephemeris",
+    "ms": 179
+   },
+   {
+    "id": "sky",
+    "ms": 1980
+   },
+   {
+    "id": "stars",
+    "ms": 1695
+   },
+   {
+    "id": "gpu",
+    "ms": 197
+   },
+   {
+    "id": "shaders",
+    "ms": 1260
+   },
+   {
+    "id": "pipelines",
+    "ms": 1705
+   }
+  ]
+ },
+ "envs": [
+  {
+   "id": "gargantua",
+   "env": "E-ESP",
+   "seen": "E-ESP",
+   "label": "Gargantua, the disk's close pass",
+   "status": "ok",
+   "missing": [],
+   "place": null,
+   "waits": {
+    "kernelsMs": 0,
+    "dataMs": 0,
+    "againMs": 0
+   },
+   "loads": {
+    "kernels": {
+     "n": 3,
+     "ms": 542,
+     "longestMs": 184,
+     "failed": 0
+    },
+    "pipelines": {
+     "n": 0,
+     "ms": 0,
+     "longestMs": 0
+    },
+    "tiles": {
+     "n": 0,
+     "failed": 0
+    },
+    "textures": {
+     "n": 0
+    },
+    "network": {
+     "n": 0,
+     "failed": 0
+    },
+    "workers": {
+     "n": 9
+    },
+    "stages": []
+   },
+   "play": {
+    "seconds": 20,
+    "images": 2189,
+    "fps": 120.5,
+    "p50": 8.3,
+    "p95": 16.5,
+    "p99": 17.4,
+    "over33": 1,
+    "histogram": [
+     1524,
+     401,
+     228,
+     35,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     1
+    ],
+    "gpuP50": 6.6,
+    "gpuP95": 9.1,
+    "reasons": {},
+    "block": 3,
+    "budgetMs": 16.9,
+    "canvas": [
+     1080,
+     675
+    ]
+   },
+   "profile": {
+    "settings": {
+     "realtimeBudget": 17,
+     "pixelRatio": 0.75,
+     "farFieldLut": true
+    },
+    "source": "m1max-2026-12-15.json + m1max-2026-12-15-ladder.json (89023bb8f, 2026-12-15)"
+   },
+   "verdict": "held",
+   "costs": {
+    "pinnedBlock": 3,
+    "base": {
+     "p50": 10.3,
+     "p95": 11.4
+    },
+    "rows": [
+     {
+      "key": "pixelRatio",
+      "light": 0.75,
+      "heavy": 1,
+      "a": [
+       7,
+       8.3
+      ],
+      "b": [
+       10.3,
+       11.6
+      ],
+      "a95": [
+       12.4,
+       10.7
+      ],
+      "b95": [
+       12.6,
+       14.4
+      ],
+      "saving": 3.3,
+      "noise": 1.3
+     },
+     {
+      "key": "denoise",
+      "light": false,
+      "heavy": true,
+      "a": [
+       11.3,
+       11.1
+      ],
+      "b": [
+       10.8,
+       10.9
+      ],
+      "a95": [
+       12.7,
+       12.5
+      ],
+      "b95": [
+       13,
+       13.2
+      ],
+      "saving": -0.35,
+      "noise": 0.2
+     },
+     {
+      "key": "motionDetail",
+      "light": "off",
+      "heavy": "low",
+      "a": [
+       14.1,
+       10.7
+      ],
+      "b": [
+       12.1,
+       10.8
+      ],
+      "a95": [
+       18.2,
+       12
+      ],
+      "b95": [
+       16.1,
+       12.8
+      ],
+      "saving": -0.95,
+      "noise": 3.4
+     },
+     {
+      "key": "realtimeSubsampling",
+      "light": 4,
+      "heavy": 3,
+      "a": [
+       9.5,
+       10
+      ],
+      "b": [
+       16.1,
+       16.3
+      ],
+      "a95": [
+       11.1,
+       11
+      ],
+      "b95": [
+       16.9,
+       18.2
+      ],
+      "saving": 6.45,
+      "noise": 0.5
+     },
+     {
+      "key": "realtimeEps",
+      "light": 0.2,
+      "heavy": 0.12,
+      "a": [
+       11.3,
+       14.7
+      ],
+      "b": [
+       12,
+       13.3
+      ],
+      "a95": [
+       12.6,
+       16.1
+      ],
+      "b95": [
+       13.2,
+       14.2
+      ],
+      "saving": -0.35,
+      "noise": 3.4
+     },
+     {
+      "key": "realtimeSteps",
+      "light": 200,
+      "heavy": 300,
+      "a": [
+       12.1,
+       12.8
+      ],
+      "b": [
+       11.5,
+       11.8
+      ],
+      "a95": [
+       13.2,
+       13.8
+      ],
+      "b95": [
+       13.7,
+       13.3
+      ],
+      "saving": -0.8,
+      "noise": 0.7
+     },
+     {
+      "key": "farFieldLut",
+      "light": true,
+      "heavy": false,
+      "a": [
+       14.7,
+       12.1
+      ],
+      "b": [
+       13.5,
+       12.7
+      ],
+      "a95": [
+       16.3,
+       13.3
+      ],
+      "b95": [
+       14.4,
+       13.6
+      ],
+      "saving": -0.3,
+      "noise": 2.6
+     }
+    ]
+   },
+   "vramMiB": 749
+  },
+  {
+   "id": "orbit",
+   "env": "E-ORB",
+   "seen": "E-ORB",
+   "label": "Low orbit, the Himalaya",
+   "status": "ok",
+   "missing": [],
+   "place": null,
+   "waits": {
+    "kernelsMs": 0,
+    "dataMs": 0,
+    "againMs": 0
+   },
+   "loads": {
+    "kernels": {
+     "n": 3,
+     "ms": 1188,
+     "longestMs": 639,
+     "failed": 0
+    },
+    "pipelines": {
+     "n": 9,
+     "ms": 2278,
+     "longestMs": 725
+    },
+    "tiles": {
+     "n": 235,
+     "failed": 0
+    },
+    "textures": {
+     "n": 39
+    },
+    "network": {
+     "n": 12,
+     "failed": 1
+    },
+    "workers": {
+     "n": 201
+    },
+    "stages": [
+     "Planets & moons — the solar system's maps",
+     "The Earth — day, night, clouds and relief",
+     "The Ranger — hull & mounts",
+     "The space station"
+    ]
+   },
+   "play": {
+    "seconds": 20,
+    "images": 1922,
+    "fps": 116.3,
+    "p50": 8.6,
+    "p95": 17.2,
+    "p99": 17.9,
+    "over33": 0,
+    "histogram": [
+     1020,
+     427,
+     381,
+     93,
+     1,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "gpuP50": 8.3,
+    "gpuP95": 9.7,
+    "reasons": {},
+    "block": 3,
+    "budgetMs": 16.9,
+    "canvas": [
+     1080,
+     675
+    ]
+   },
+   "profile": {
+    "settings": {
+     "realtimeBudget": 17,
+     "pixelRatio": 0.75
+    },
+    "source": "m1max-2026-12-15.json + m1max-2026-12-15-ladder.json (89023bb8f, 2026-12-15)"
+   },
+   "verdict": "held",
+   "costs": {
+    "pinnedBlock": 3,
+    "base": {
+     "p50": 11.5,
+     "p95": 14.6
+    },
+    "rows": [
+     {
+      "key": "pixelRatio",
+      "light": 0.75,
+      "heavy": 1,
+      "a": [
+       8.3,
+       8.3
+      ],
+      "b": [
+       13,
+       12.6
+      ],
+      "a95": [
+       9.2,
+       10
+      ],
+      "b95": [
+       14.3,
+       14.7
+      ],
+      "saving": 4.5,
+      "noise": 0
+     },
+     {
+      "key": "denoise",
+      "light": false,
+      "heavy": true,
+      "a": [
+       13.3,
+       13.6
+      ],
+      "b": [
+       13.8,
+       14.2
+      ],
+      "a95": [
+       15.3,
+       15.7
+      ],
+      "b95": [
+       15.2,
+       16.5
+      ],
+      "saving": 0.55,
+      "noise": 0.3
+     },
+     {
+      "key": "motionDetail",
+      "light": "off",
+      "heavy": "low",
+      "a": [
+       13.2,
+       14.4
+      ],
+      "b": [
+       14,
+       14.4
+      ],
+      "a95": [
+       15.1,
+       16.4
+      ],
+      "b95": [
+       15.5,
+       16.3
+      ],
+      "saving": 0.4,
+      "noise": 1.2
+     },
+     {
+      "key": "realtimeSubsampling",
+      "light": 4,
+      "heavy": 3,
+      "a": [
+       11.3,
+       11.4
+      ],
+      "b": [
+       13.9,
+       13.6
+      ],
+      "a95": [
+       14.4,
+       14.6
+      ],
+      "b95": [
+       15.3,
+       15.2
+      ],
+      "saving": 2.4,
+      "noise": 0.1
+     },
+     {
+      "key": "realtimeEps",
+      "light": 0.2,
+      "heavy": 0.12,
+      "a": [
+       13.7,
+       14.1
+      ],
+      "b": [
+       14.1,
+       14.4
+      ],
+      "a95": [
+       15.5,
+       15.5
+      ],
+      "b95": [
+       15.7,
+       16.6
+      ],
+      "saving": 0.35,
+      "noise": 0.4
+     },
+     {
+      "key": "realtimeSteps",
+      "light": 200,
+      "heavy": 300,
+      "a": [
+       14.3,
+       14.2
+      ],
+      "b": [
+       15.1,
+       14.1
+      ],
+      "a95": [
+       16.8,
+       16.7
+      ],
+      "b95": [
+       17.2,
+       16.9
+      ],
+      "saving": 0.35,
+      "noise": 0.1
+     }
+    ]
+   },
+   "vramMiB": 1247
+  },
+  {
+   "id": "high",
+   "env": "E-HAUT",
+   "seen": "E-HAUT",
+   "label": "High flight, 9 km over the Alps",
+   "status": "ok",
+   "missing": [],
+   "place": {
+    "lat": 45.782,
+    "lon": 6.714,
+    "altSea": 11099,
+    "pitchDeg": 4.7,
+    "bankDeg": -0.1
+   },
+   "waits": {
+    "kernelsMs": 6572,
+    "dataMs": 29435,
+    "againMs": 0
+   },
+   "loads": {
+    "kernels": {
+     "n": 0,
+     "ms": 0,
+     "longestMs": 0,
+     "failed": 0
+    },
+    "pipelines": {
+     "n": 0,
+     "ms": 0,
+     "longestMs": 0
+    },
+    "tiles": {
+     "n": 745,
+     "failed": 0
+    },
+    "textures": {
+     "n": 0
+    },
+    "network": {
+     "n": 0,
+     "failed": 0
+    },
+    "workers": {
+     "n": 1061
+    },
+    "stages": []
+   },
+   "play": {
+    "seconds": 20,
+    "images": 987,
+    "fps": 51,
+    "p50": 19.6,
+    "p95": 36.6,
+    "p99": 46.1,
+    "over33": 68,
+    "histogram": [
+     0,
+     80,
+     291,
+     251,
+     180,
+     120,
+     53,
+     8,
+     4,
+     0,
+     0,
+     0
+    ],
+    "gpuP50": 20.5,
+    "gpuP95": 31.1,
+    "reasons": {},
+    "block": 8,
+    "budgetMs": 16.9,
+    "canvas": [
+     1440,
+     900
+    ]
+   },
+   "profile": {
+    "settings": {
+     "realtimeBudget": 17,
+     "earthRasterShading": "quarter",
+     "earthRasterScale": 0.6
+    },
+    "source": "m1max-2026-12-15.json + m1max-2026-12-15-ladder.json (89023bb8f, 2026-12-15)"
+   },
+   "verdict": "held",
+   "costs": {
+    "pinnedBlock": 8,
+    "base": {
+     "p50": 19.6,
+     "p95": 29.9
+    },
+    "rows": [
+     {
+      "key": "pixelRatio",
+      "light": 0.75,
+      "heavy": 1,
+      "a": [
+       17.5,
+       16.5
+      ],
+      "b": [
+       20,
+       19.8
+      ],
+      "a95": [
+       26.4,
+       43.7
+      ],
+      "b95": [
+       36.9,
+       42.8
+      ],
+      "saving": 2.9,
+      "noise": 1
+     },
+     {
+      "key": "denoise",
+      "light": false,
+      "heavy": true,
+      "a": [
+       22.2,
+       19.1
+      ],
+      "b": [
+       21.2,
+       22.5
+      ],
+      "a95": [
+       36.1,
+       32.9
+      ],
+      "b95": [
+       38.2,
+       39.7
+      ],
+      "saving": 1.2,
+      "noise": 3.1
+     },
+     {
+      "key": "motionDetail",
+      "light": "off",
+      "heavy": "low",
+      "a": [
+       48.3,
+       41.5
+      ],
+      "b": [
+       44,
+       41.7
+      ],
+      "a95": [
+       75.7,
+       87.5
+      ],
+      "b95": [
+       88.3,
+       84.8
+      ],
+      "saving": -2.05,
+      "noise": 6.8
+     },
+     {
+      "key": "earthRasterShading",
+      "light": "quarter",
+      "heavy": "half",
+      "a": [
+       41,
+       37.3
+      ],
+      "b": [
+       39.7,
+       44.4
+      ],
+      "a95": [
+       83.5,
+       75.3
+      ],
+      "b95": [
+       82.7,
+       82.3
+      ],
+      "saving": 2.9,
+      "noise": 3.7
+     },
+     {
+      "key": "earthRasterScale",
+      "light": 0.6,
+      "heavy": 0.75,
+      "a": [
+       36.1,
+       36.5
+      ],
+      "b": [
+       44.6,
+       47.1
+      ],
+      "a95": [
+       85.8,
+       84.1
+      ],
+      "b95": [
+       85,
+       89.4
+      ],
+      "saving": 9.55,
+      "noise": 0.4
+     },
+     {
+      "key": "pixelRatio",
+      "light": 0.6,
+      "heavy": 1,
+      "a": [
+       26.3,
+       29.9
+      ],
+      "b": [
+       41.5,
+       47.4
+      ],
+      "a95": [
+       66.3,
+       73.3
+      ],
+      "b95": [
+       81.8,
+       85.3
+      ],
+      "saving": 16.35,
+      "noise": 3.6
+     }
+    ]
+   },
+   "vramMiB": 1897
+  },
+  {
+   "id": "relief",
+   "env": "E-RELIEF",
+   "seen": "E-RELIEF",
+   "label": "Low flight over the Alps",
+   "status": "ok",
+   "missing": [],
+   "place": {
+    "lat": 45.822,
+    "lon": 6.736,
+    "altSea": 4220,
+    "pitchDeg": 12.8,
+    "bankDeg": -0.1
+   },
+   "waits": {
+    "kernelsMs": 0,
+    "dataMs": 29414,
+    "againMs": 0
+   },
+   "loads": {
+    "kernels": {
+     "n": 0,
+     "ms": 0,
+     "longestMs": 0,
+     "failed": 0
+    },
+    "pipelines": {
+     "n": 0,
+     "ms": 0,
+     "longestMs": 0
+    },
+    "tiles": {
+     "n": 523,
+     "failed": 8
+    },
+    "textures": {
+     "n": 0
+    },
+    "network": {
+     "n": 0,
+     "failed": 0
+    },
+    "workers": {
+     "n": 1301
+    },
+    "stages": []
+   },
+   "play": {
+    "seconds": 20,
+    "images": 753,
+    "fps": 40.8,
+    "p50": 24.5,
+    "p95": 50.1,
+    "p99": 88.8,
+    "over33": 134,
+    "histogram": [
+     8,
+     5,
+     189,
+     67,
+     223,
+     139,
+     22,
+     67,
+     17,
+     15,
+     1,
+     0
+    ],
+    "gpuP50": 25.3,
+    "gpuP95": 35.7,
+    "reasons": {},
+    "block": 8,
+    "budgetMs": 16.9,
+    "canvas": [
+     864,
+     540
+    ]
+   },
+   "profile": {
+    "settings": {
+     "realtimeBudget": 17,
+     "earthRasterScale": 0.6,
+     "pixelRatio": 0.6
+    },
+    "source": "m1max-2026-12-15.json + m1max-2026-12-15-ladder.json (89023bb8f, 2026-12-15)"
+   },
+   "verdict": "near",
+   "costs": {
+    "pinnedBlock": 8,
+    "base": {
+     "p50": 39.2,
+     "p95": 86.2
+    },
+    "rows": [
+     {
+      "key": "pixelRatio",
+      "light": 0.75,
+      "heavy": 1,
+      "a": [
+       32.4,
+       32.4
+      ],
+      "b": [
+       39.1,
+       38.9
+      ],
+      "a95": [
+       74.1,
+       73
+      ],
+      "b95": [
+       43.9,
+       46.8
+      ],
+      "saving": 6.6,
+      "noise": 0
+     },
+     {
+      "key": "denoise",
+      "light": false,
+      "heavy": true,
+      "a": [
+       39.1,
+       35.5
+      ],
+      "b": [
+       37.8,
+       37.9
+      ],
+      "a95": [
+       44,
+       43.7
+      ],
+      "b95": [
+       45.6,
+       46.3
+      ],
+      "saving": 0.55,
+      "noise": 3.6
+     },
+     {
+      "key": "motionDetail",
+      "light": "off",
+      "heavy": "low",
+      "a": [
+       38.4,
+       41.4
+      ],
+      "b": [
+       37.2,
+       38.2
+      ],
+      "a95": [
+       49.7,
+       86.5
+      ],
+      "b95": [
+       78.4,
+       47.6
+      ],
+      "saving": -2.2,
+      "noise": 3
+     },
+     {
+      "key": "earthRasterShading",
+      "light": "quarter",
+      "heavy": "half",
+      "a": [
+       35.2,
+       36.6
+      ],
+      "b": [
+       38.5,
+       35.4
+      ],
+      "a95": [
+       41.3,
+       76
+      ],
+      "b95": [
+       46.8,
+       82.4
+      ],
+      "saving": 1.05,
+      "noise": 1.4
+     },
+     {
+      "key": "earthRasterScale",
+      "light": 0.6,
+      "heavy": 0.75,
+      "a": [
+       32.6,
+       9.3
+      ],
+      "b": [
+       11.2,
+       10.9
+      ],
+      "a95": [
+       42,
+       13.3
+      ],
+      "b95": [
+       20.6,
+       15.2
+      ],
+      "saving": -9.9,
+      "noise": 23.3
+     },
+     {
+      "key": "pixelRatio",
+      "light": 0.6,
+      "heavy": 1,
+      "a": [
+       17.1,
+       17.8
+      ],
+      "b": [
+       18.3,
+       25.3
+      ],
+      "a95": [
+       26.7,
+       24.5
+      ],
+      "b95": [
+       30.3,
+       34.6
+      ],
+      "saving": 4.35,
+      "noise": 0.7
+     }
+    ]
+   },
+   "vramMiB": 1790
+  },
+  {
+   "id": "j0",
+   "env": "E-VILLE",
+   "seen": "E-VILLE",
+   "label": "J0 Toulon-Hyères, the coast",
+   "status": "partial",
+   "missing": [
+    "the Earth's data not settled at 60 s"
+   ],
+   "place": {
+    "lat": 43.06,
+    "lon": 6.216,
+    "altSea": 499,
+    "pitchDeg": 5.5,
+    "bankDeg": -0.1
+   },
+   "waits": {
+    "kernelsMs": 0,
+    "dataMs": 60012,
+    "againMs": 0
+   },
+   "loads": {
+    "kernels": {
+     "n": 0,
+     "ms": 0,
+     "longestMs": 0,
+     "failed": 0
+    },
+    "pipelines": {
+     "n": 0,
+     "ms": 0,
+     "longestMs": 0
+    },
+    "tiles": {
+     "n": 1251,
+     "failed": 54
+    },
+    "textures": {
+     "n": 0
+    },
+    "network": {
+     "n": 1,
+     "failed": 0
+    },
+    "workers": {
+     "n": 1082
+    },
+    "stages": []
+   },
+   "play": {
+    "seconds": 20,
+    "images": 643,
+    "fps": 34.2,
+    "p50": 29.2,
+    "p95": 50.1,
+    "p99": 64.2,
+    "over33": 162,
+    "histogram": [
+     0,
+     0,
+     24,
+     32,
+     93,
+     343,
+     80,
+     43,
+     24,
+     4,
+     0,
+     0
+    ],
+    "gpuP50": 29.6,
+    "gpuP95": 46.9,
+    "reasons": {},
+    "block": 16,
+    "budgetMs": 16.9,
+    "canvas": [
+     1440,
+     900
+    ]
+   },
+   "profile": {
+    "settings": {
+     "realtimeBudget": 17,
+     "earthRasterScale": 0.6
+    },
+    "source": "m1max-2026-12-15.json + m1max-2026-12-15-ladder.json (89023bb8f, 2026-12-15) — borrowed from E-MER"
+   },
+   "verdict": "near",
+   "costs": {
+    "pinnedBlock": 16,
+    "base": {
+     "p50": 33.8,
+     "p95": 42.8
+    },
+    "rows": [
+     {
+      "key": "pixelRatio",
+      "light": 0.75,
+      "heavy": 1,
+      "a": [
+       24.6,
+       25.2
+      ],
+      "b": [
+       34.7,
+       34.7
+      ],
+      "a95": [
+       35.5,
+       35.6
+      ],
+      "b95": [
+       58.3,
+       47.5
+      ],
+      "saving": 9.8,
+      "noise": 0.6
+     },
+     {
+      "key": "denoise",
+      "light": false,
+      "heavy": true,
+      "a": [
+       31.5,
+       31.2
+      ],
+      "b": [
+       29.1,
+       33.9
+      ],
+      "a95": [
+       45.2,
+       43.8
+      ],
+      "b95": [
+       46.4,
+       46.2
+      ],
+      "saving": 0.15,
+      "noise": 0.3
+     },
+     {
+      "key": "motionDetail",
+      "light": "off",
+      "heavy": "low",
+      "a": [
+       33.3,
+       32.4
+      ],
+      "b": [
+       28.9,
+       33
+      ],
+      "a95": [
+       44.6,
+       53.2
+      ],
+      "b95": [
+       49.1,
+       45.2
+      ],
+      "saving": -1.9,
+      "noise": 0.9
+     },
+     {
+      "key": "earthRasterShading",
+      "light": "quarter",
+      "heavy": "half",
+      "a": [
+       29.7,
+       30.8
+      ],
+      "b": [
+       29.2,
+       33.4
+      ],
+      "a95": [
+       37.5,
+       40.4
+      ],
+      "b95": [
+       47.1,
+       48.5
+      ],
+      "saving": 1.05,
+      "noise": 1.1
+     },
+     {
+      "key": "earthRasterScale",
+      "light": 0.6,
+      "heavy": 0.75,
+      "a": [
+       26.3,
+       27.6
+      ],
+      "b": [
+       29.7,
+       32.3
+      ],
+      "a95": [
+       36.6,
+       45.3
+      ],
+      "b95": [
+       46.1,
+       52.3
+      ],
+      "saving": 4.05,
+      "noise": 1.3
+     },
+     {
+      "key": "pixelRatio",
+      "light": 0.6,
+      "heavy": 1,
+      "a": [
+       23.1,
+       21
+      ],
+      "b": [
+       29.7,
+       32.7
+      ],
+      "a95": [
+       35,
+       39.2
+      ],
+      "b95": [
+       38.7,
+       57.8
+      ],
+      "saving": 9.15,
+      "noise": 2.1
+     }
+    ]
+   },
+   "vramMiB": 2033
+  },
+  {
+   "id": "sea",
+   "env": "E-MER",
+   "seen": "E-MER",
+   "label": "The sea at Tarifa",
+   "status": "partial",
+   "missing": [
+    "the Earth's data not settled at 60 s"
+   ],
+   "place": {
+    "lat": 35.999,
+    "lon": -5.624,
+    "altSea": 1331,
+    "pitchDeg": 2,
+    "bankDeg": 0
+   },
+   "waits": {
+    "kernelsMs": 6961,
+    "dataMs": 60011,
+    "againMs": 0
+   },
+   "loads": {
+    "kernels": {
+     "n": 0,
+     "ms": 0,
+     "longestMs": 0,
+     "failed": 0
+    },
+    "pipelines": {
+     "n": 0,
+     "ms": 0,
+     "longestMs": 0
+    },
+    "tiles": {
+     "n": 1010,
+     "failed": 35
+    },
+    "textures": {
+     "n": 0
+    },
+    "network": {
+     "n": 0,
+     "failed": 0
+    },
+    "workers": {
+     "n": 1332
+    },
+    "stages": []
+   },
+   "play": {
+    "seconds": 20,
+    "images": 738,
+    "fps": 39.8,
+    "p50": 25.1,
+    "p95": 47,
+    "p99": 57.2,
+    "over33": 123,
+    "histogram": [
+     0,
+     7,
+     57,
+     101,
+     231,
+     224,
+     65,
+     35,
+     17,
+     1,
+     0,
+     0
+    ],
+    "gpuP50": 25.8,
+    "gpuP95": 41.3,
+    "reasons": {},
+    "block": 16,
+    "budgetMs": 16.9,
+    "canvas": [
+     1440,
+     900
+    ]
+   },
+   "profile": {
+    "settings": {
+     "realtimeBudget": 17,
+     "earthRasterScale": 0.6
+    },
+    "source": "m1max-2026-12-15.json + m1max-2026-12-15-ladder.json (89023bb8f, 2026-12-15)"
+   },
+   "verdict": "held",
+   "costs": {
+    "pinnedBlock": 16,
+    "base": {
+     "p50": 32.5,
+     "p95": 53.4
+    },
+    "rows": [
+     {
+      "key": "pixelRatio",
+      "light": 0.75,
+      "heavy": 1,
+      "a": [
+       26,
+       23.3
+      ],
+      "b": [
+       31,
+       33.6
+      ],
+      "a95": [
+       44,
+       33
+      ],
+      "b95": [
+       47.8,
+       51.1
+      ],
+      "saving": 7.65,
+      "noise": 2.7
+     },
+     {
+      "key": "denoise",
+      "light": false,
+      "heavy": true,
+      "a": [
+       28.8,
+       31.1
+      ],
+      "b": [
+       31.7,
+       29.5
+      ],
+      "a95": [
+       40.3,
+       47.5
+      ],
+      "b95": [
+       46,
+       49.1
+      ],
+      "saving": 0.65,
+      "noise": 2.3
+     },
+     {
+      "key": "motionDetail",
+      "light": "off",
+      "heavy": "low",
+      "a": [
+       33.6,
+       30.8
+      ],
+      "b": [
+       29.6,
+       30.6
+      ],
+      "a95": [
+       44,
+       42.3
+      ],
+      "b95": [
+       43.5,
+       48.4
+      ],
+      "saving": -2.1,
+      "noise": 2.8
+     },
+     {
+      "key": "earthRasterShading",
+      "light": "quarter",
+      "heavy": "half",
+      "a": [
+       33.1,
+       32.6
+      ],
+      "b": [
+       33.3,
+       31.8
+      ],
+      "a95": [
+       48.8,
+       44.9
+      ],
+      "b95": [
+       44.9,
+       49.8
+      ],
+      "saving": -0.3,
+      "noise": 0.5
+     },
+     {
+      "key": "earthRasterScale",
+      "light": 0.6,
+      "heavy": 0.75,
+      "a": [
+       26.2,
+       27.4
+      ],
+      "b": [
+       25.7,
+       34.9
+      ],
+      "a95": [
+       38.2,
+       44.4
+      ],
+      "b95": [
+       41.8,
+       47.5
+      ],
+      "saving": 3.5,
+      "noise": 1.2
+     },
+     {
+      "key": "pixelRatio",
+      "light": 0.6,
+      "heavy": 1,
+      "a": [
+       24.3,
+       17.6
+      ],
+      "b": [
+       34.6,
+       38.5
+      ],
+      "a95": [
+       38.5,
+       24.1
+      ],
+      "b95": [
+       52.6,
+       63.2
+      ],
+      "saving": 15.6,
+      "noise": 6.7
+     }
+    ]
+   },
+   "vramMiB": 2045
+  },
+  {
+   "id": "night",
+   "env": "E-NUIT",
+   "seen": "E-RELIEF",
+   "label": "Paris by night, 600 m",
+   "status": "partial",
+   "missing": [
+    "the Earth's data not settled at 60 s"
+   ],
+   "place": {
+    "lat": 48.858,
+    "lon": 2.392,
+    "altSea": 654,
+    "pitchDeg": 7.7,
+    "bankDeg": -0.1
+   },
+   "waits": {
+    "kernelsMs": 0,
+    "dataMs": 60007,
+    "againMs": 0
+   },
+   "loads": {
+    "kernels": {
+     "n": 0,
+     "ms": 0,
+     "longestMs": 0,
+     "failed": 0
+    },
+    "pipelines": {
+     "n": 0,
+     "ms": 0,
+     "longestMs": 0
+    },
+    "tiles": {
+     "n": 720,
+     "failed": 1
+    },
+    "textures": {
+     "n": 0
+    },
+    "network": {
+     "n": 0,
+     "failed": 0
+    },
+    "workers": {
+     "n": 925
+    },
+    "stages": []
+   },
+   "play": {
+    "seconds": 20,
+    "images": 857,
+    "fps": 45,
+    "p50": 22.2,
+    "p95": 41.4,
+    "p99": 49.5,
+    "over33": 108,
+    "histogram": [
+     0,
+     8,
+     258,
+     124,
+     174,
+     194,
+     67,
+     24,
+     8,
+     0,
+     0,
+     0
+    ],
+    "gpuP50": 23.3,
+    "gpuP95": 35.3,
+    "reasons": {},
+    "block": 16,
+    "budgetMs": 16.9,
+    "canvas": [
+     864,
+     540
+    ]
+   },
+   "profile": {
+    "settings": {
+     "realtimeBudget": 17,
+     "earthRasterScale": 0.6,
+     "pixelRatio": 0.6
+    },
+    "source": "m1max-2026-12-15.json + m1max-2026-12-15-ladder.json (89023bb8f, 2026-12-15)"
+   },
+   "verdict": "held",
+   "costs": {
+    "pinnedBlock": 16,
+    "base": {
+     "p50": 22.4,
+     "p95": 31.6
+    },
+    "rows": [
+     {
+      "key": "pixelRatio",
+      "light": 0.75,
+      "heavy": 1,
+      "a": [
+       19.9,
+       21.5
+      ],
+      "b": [
+       26.6,
+       27.8
+      ],
+      "a95": [
+       29.7,
+       27.7
+      ],
+      "b95": [
+       38.6,
+       34.6
+      ],
+      "saving": 6.5,
+      "noise": 1.6
+     },
+     {
+      "key": "denoise",
+      "light": false,
+      "heavy": true,
+      "a": [
+       25.8,
+       29.9
+      ],
+      "b": [
+       26.7,
+       27.5
+      ],
+      "a95": [
+       37.3,
+       38.7
+      ],
+      "b95": [
+       37.2,
+       38.1
+      ],
+      "saving": -0.75,
+      "noise": 4.1
+     },
+     {
+      "key": "motionDetail",
+      "light": "off",
+      "heavy": "low",
+      "a": [
+       29.7,
+       29.7
+      ],
+      "b": [
+       27.4,
+       26.4
+      ],
+      "a95": [
+       36.6,
+       44.5
+      ],
+      "b95": [
+       40.5,
+       36
+      ],
+      "saving": -2.8,
+      "noise": 0
+     },
+     {
+      "key": "earthRasterShading",
+      "light": "quarter",
+      "heavy": "half",
+      "a": [
+       23.5,
+       23.3
+      ],
+      "b": [
+       25.1,
+       27.9
+      ],
+      "a95": [
+       48.6,
+       36.3
+      ],
+      "b95": [
+       36,
+       39.6
+      ],
+      "saving": 3.1,
+      "noise": 0.2
+     },
+     {
+      "key": "earthRasterScale",
+      "light": 0.6,
+      "heavy": 0.75,
+      "a": [
+       25,
+       23.2
+      ],
+      "b": [
+       25.4,
+       27
+      ],
+      "a95": [
+       34,
+       38.1
+      ],
+      "b95": [
+       37,
+       45.1
+      ],
+      "saving": 2.1,
+      "noise": 1.8
+     },
+     {
+      "key": "pixelRatio",
+      "light": 0.6,
+      "heavy": 1,
+      "a": [
+       22.3,
+       22.9
+      ],
+      "b": [
+       25.6,
+       27.5
+      ],
+      "a95": [
+       29.3,
+       32.5
+      ],
+      "b95": [
+       35.4,
+       39
+      ],
+      "saving": 3.95,
+      "noise": 0.6
+     }
+    ]
+   },
+   "vramMiB": 2023
+  },
+  {
+   "id": "storm",
+   "env": "E-METEO",
+   "seen": "E-METEO",
+   "label": "A storm over Tarifa",
+   "status": "ok",
+   "missing": [],
+   "place": {
+    "lat": 36.036,
+    "lon": -5.596,
+    "altSea": 1931,
+    "pitchDeg": 1.4,
+    "bankDeg": 3.9
+   },
+   "waits": {
+    "kernelsMs": 0,
+    "dataMs": 45116,
+    "againMs": 0
+   },
+   "loads": {
+    "kernels": {
+     "n": 0,
+     "ms": 0,
+     "longestMs": 0,
+     "failed": 0
+    },
+    "pipelines": {
+     "n": 0,
+     "ms": 0,
+     "longestMs": 0
+    },
+    "tiles": {
+     "n": 1011,
+     "failed": 8
+    },
+    "textures": {
+     "n": 0
+    },
+    "network": {
+     "n": 0,
+     "failed": 0
+    },
+    "workers": {
+     "n": 1016
+    },
+    "stages": []
+   },
+   "play": {
+    "seconds": 20,
+    "images": 960,
+    "fps": 49.8,
+    "p50": 20.1,
+    "p95": 33.5,
+    "p99": 41.6,
+    "over33": 49,
+    "histogram": [
+     4,
+     38,
+     232,
+     286,
+     255,
+     100,
+     37,
+     6,
+     2,
+     0,
+     0,
+     0
+    ],
+    "gpuP50": 19.1,
+    "gpuP95": 32.8,
+    "reasons": {},
+    "block": 8,
+    "budgetMs": 16.9,
+    "canvas": [
+     864,
+     540
+    ]
+   },
+   "profile": {
+    "settings": {
+     "realtimeBudget": 17,
+     "earthRasterScale": 0.6,
+     "pixelRatio": 0.6,
+     "earthRasterShading": "quarter"
+    },
+    "source": "m1max-2026-12-15.json + m1max-2026-12-15-ladder.json (89023bb8f, 2026-12-15)"
+   },
+   "verdict": "held",
+   "costs": {
+    "pinnedBlock": 8,
+    "base": {
+     "p50": 29.5,
+     "p95": 50.8
+    },
+    "rows": [
+     {
+      "key": "pixelRatio",
+      "light": 0.75,
+      "heavy": 1,
+      "a": [
+       25,
+       26.9
+      ],
+      "b": [
+       34.3,
+       32.2
+      ],
+      "a95": [
+       43.3,
+       49.7
+      ],
+      "b95": [
+       43.1,
+       42.4
+      ],
+      "saving": 7.3,
+      "noise": 1.9
+     },
+     {
+      "key": "denoise",
+      "light": false,
+      "heavy": true,
+      "a": [
+       32.1,
+       37.8
+      ],
+      "b": [
+       34.6,
+       31.6
+      ],
+      "a95": [
+       36.2,
+       50.7
+      ],
+      "b95": [
+       56.8,
+       36.7
+      ],
+      "saving": -1.85,
+      "noise": 5.7
+     },
+     {
+      "key": "motionDetail",
+      "light": "off",
+      "heavy": "low",
+      "a": [
+       31.3,
+       33
+      ],
+      "b": [
+       34.4,
+       35.5
+      ],
+      "a95": [
+       38.1,
+       45.3
+      ],
+      "b95": [
+       41.8,
+       54.9
+      ],
+      "saving": 2.8,
+      "noise": 1.7
+     },
+     {
+      "key": "earthRasterShading",
+      "light": "quarter",
+      "heavy": "half",
+      "a": [
+       29.6,
+       32.5
+      ],
+      "b": [
+       30.9,
+       31.8
+      ],
+      "a95": [
+       36.7,
+       43.9
+      ],
+      "b95": [
+       36.2,
+       37.2
+      ],
+      "saving": 0.3,
+      "noise": 2.9
+     },
+     {
+      "key": "earthRasterScale",
+      "light": 0.6,
+      "heavy": 0.75,
+      "a": [
+       26.3,
+       27.1
+      ],
+      "b": [
+       31.8,
+       34.4
+      ],
+      "a95": [
+       32,
+       46.5
+      ],
+      "b95": [
+       36.3,
+       48.8
+      ],
+      "saving": 6.4,
+      "noise": 0.8
+     },
+     {
+      "key": "pixelRatio",
+      "light": 0.6,
+      "heavy": 1,
+      "a": [
+       18.7,
+       25.7
+      ],
+      "b": [
+       29.2,
+       35.5
+      ],
+      "a95": [
+       23.8,
+       39.9
+      ],
+      "b95": [
+       42.8,
+       50.6
+      ],
+      "saving": 10.15,
+      "noise": 7
+     },
+     {
+      "key": "cloudDetail",
+      "light": "performance",
+      "heavy": "balanced",
+      "a": [
+       31.9,
+       36.7
+      ],
+      "b": [
+       32.1,
+       30.4
+      ],
+      "a95": [
+       36.2,
+       52.1
+      ],
+      "b95": [
+       42.7,
+       34.9
+      ],
+      "saving": -3.05,
+      "noise": 4.8
+     }
+    ]
+   },
+   "vramMiB": 1946
+  },
+  {
+   "id": "moon",
+   "env": "E-ASTRE",
+   "seen": "E-ASTRE",
+   "label": "The Moon's plains",
+   "status": "partial",
+   "missing": [
+    "kernels asked after the data, still compiling at 60 s: the light probe, trace env 1879048928, 1 queued, stand-in env (none)"
+   ],
+   "place": null,
+   "waits": {
+    "kernelsMs": 0,
+    "dataMs": 0,
+    "againMs": 60002
+   },
+   "loads": {
+    "kernels": {
+     "n": 11,
+     "ms": 48536,
+     "longestMs": 39829,
+     "failed": 0
+    },
+    "pipelines": {
+     "n": 11,
+     "ms": 9484,
+     "longestMs": 2477
+    },
+    "tiles": {
+     "n": 162,
+     "failed": 64
+    },
+    "textures": {
+     "n": 1
+    },
+    "network": {
+     "n": 2,
+     "failed": 0
+    },
+    "workers": {
+     "n": 243
+    },
+    "stages": []
+   },
+   "play": {
+    "seconds": 20,
+    "images": 1096,
+    "fps": 58.1,
+    "p50": 17.2,
+    "p95": 24.8,
+    "p99": 27.1,
+    "over33": 3,
+    "histogram": [
+     6,
+     34,
+     483,
+     381,
+     154,
+     35,
+     2,
+     0,
+     0,
+     0,
+     1,
+     0
+    ],
+    "gpuP50": 17.4,
+    "gpuP95": 25.2,
+    "reasons": {},
+    "block": 8,
+    "budgetMs": 16.9,
+    "canvas": [
+     1080,
+     675
+    ]
+   },
+   "profile": {
+    "settings": {
+     "realtimeBudget": 17,
+     "pixelRatio": 0.75
+    },
+    "source": "m1max-2026-12-15.json + m1max-2026-12-15-ladder.json (89023bb8f, 2026-12-15)"
+   },
+   "verdict": "held",
+   "costs": {
+    "pinnedBlock": 8,
+    "base": {
+     "p50": 22.6,
+     "p95": 27.1
+    },
+    "rows": [
+     {
+      "key": "pixelRatio",
+      "light": 0.75,
+      "heavy": 1,
+      "a": [
+       16,
+       18.3
+      ],
+      "b": [
+       22,
+       23.7
+      ],
+      "a95": [
+       19.6,
+       25.5
+      ],
+      "b95": [
+       28.3,
+       27.6
+      ],
+      "saving": 5.7,
+      "noise": 2.3
+     },
+     {
+      "key": "denoise",
+      "light": false,
+      "heavy": true,
+      "a": [
+       24.8,
+       24.4
+      ],
+      "b": [
+       27.5,
+       25.8
+      ],
+      "a95": [
+       27.6,
+       27
+      ],
+      "b95": [
+       32.8,
+       30
+      ],
+      "saving": 2.05,
+      "noise": 0.4
+     },
+     {
+      "key": "motionDetail",
+      "light": "off",
+      "heavy": "low",
+      "a": [
+       25.7,
+       28.3
+      ],
+      "b": [
+       25.4,
+       26.7
+      ],
+      "a95": [
+       28.1,
+       36.9
+      ],
+      "b95": [
+       28.8,
+       31
+      ],
+      "saving": -0.95,
+      "noise": 2.6
+     },
+     {
+      "key": "realtimeSubsampling",
+      "light": 8,
+      "heavy": 8,
+      "a": [
+       24.6,
+       27.3
+      ],
+      "b": [
+       26.7,
+       27.7
+      ],
+      "a95": [
+       28.9,
+       31.4
+      ],
+      "b95": [
+       28.7,
+       31.6
+      ],
+      "saving": 1.25,
+      "noise": 2.7
+     },
+     {
+      "key": "realtimeEps",
+      "light": 0.2,
+      "heavy": 0.12,
+      "a": [
+       23.8,
+       27.5
+      ],
+      "b": [
+       25,
+       26.9
+      ],
+      "a95": [
+       25.5,
+       30.8
+      ],
+      "b95": [
+       27,
+       28.9
+      ],
+      "saving": 0.3,
+      "noise": 3.7
+     },
+     {
+      "key": "realtimeSteps",
+      "light": 200,
+      "heavy": 300,
+      "a": [
+       26.6,
+       25
+      ],
+      "b": [
+       25.1,
+       24.6
+      ],
+      "a95": [
+       31.6,
+       27.7
+      ],
+      "b95": [
+       29.2,
+       28.8
+      ],
+      "saving": -0.95,
+      "noise": 1.6
+     }
+    ]
+   },
+   "vramMiB": 1743
+  },
+  {
+   "id": "jupiter",
+   "env": "E-ASTRE",
+   "seen": "E-ESP",
+   "label": "Jupiter from orbit",
+   "status": "ok",
+   "missing": [],
+   "place": null,
+   "waits": {
+    "kernelsMs": 0,
+    "dataMs": 0,
+    "againMs": 54585
+   },
+   "loads": {
+    "kernels": {
+     "n": 3,
+     "ms": 55737,
+     "longestMs": 41969,
+     "failed": 0
+    },
+    "pipelines": {
+     "n": 7,
+     "ms": 1035,
+     "longestMs": 366
+    },
+    "tiles": {
+     "n": 0,
+     "failed": 0
+    },
+    "textures": {
+     "n": 0
+    },
+    "network": {
+     "n": 1,
+     "failed": 0
+    },
+    "workers": {
+     "n": 96
+    },
+    "stages": []
+   },
+   "play": {
+    "seconds": 20,
+    "images": 1335,
+    "fps": 62.9,
+    "p50": 15.9,
+    "p95": 20.1,
+    "p99": 26.2,
+    "over33": 2,
+    "histogram": [
+     117,
+     202,
+     751,
+     218,
+     29,
+     17,
+     1,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "gpuP50": 15.4,
+    "gpuP95": 19.5,
+    "reasons": {},
+    "block": 8,
+    "budgetMs": 16.9,
+    "canvas": [
+     1080,
+     675
+    ]
+   },
+   "profile": {
+    "settings": {
+     "realtimeBudget": 17,
+     "pixelRatio": 0.75,
+     "farFieldLut": true
+    },
+    "source": "m1max-2026-12-15.json + m1max-2026-12-15-ladder.json (89023bb8f, 2026-12-15)"
+   },
+   "verdict": "held",
+   "costs": {
+    "pinnedBlock": 8,
+    "base": {
+     "p50": 22.8,
+     "p95": 30.2
+    },
+    "rows": [
+     {
+      "key": "pixelRatio",
+      "light": 0.75,
+      "heavy": 1,
+      "a": [
+       17.6,
+       18.9
+      ],
+      "b": [
+       26.2,
+       26.6
+      ],
+      "a95": [
+       24.5,
+       22.7
+      ],
+      "b95": [
+       30.9,
+       33
+      ],
+      "saving": 8.15,
+      "noise": 1.3
+     },
+     {
+      "key": "denoise",
+      "light": false,
+      "heavy": true,
+      "a": [
+       28.1,
+       26.8
+      ],
+      "b": [
+       27.5,
+       25.3
+      ],
+      "a95": [
+       34.4,
+       29.9
+      ],
+      "b95": [
+       32.6,
+       30.1
+      ],
+      "saving": -1.05,
+      "noise": 1.3
+     },
+     {
+      "key": "motionDetail",
+      "light": "off",
+      "heavy": "low",
+      "a": [
+       27.1,
+       24.7
+      ],
+      "b": [
+       27.6,
+       25.7
+      ],
+      "a95": [
+       34.8,
+       28.5
+      ],
+      "b95": [
+       32.4,
+       30
+      ],
+      "saving": 0.75,
+      "noise": 2.4
+     },
+     {
+      "key": "realtimeSubsampling",
+      "light": 8,
+      "heavy": 8,
+      "a": [
+       29.3,
+       28
+      ],
+      "b": [
+       26.5,
+       26.8
+      ],
+      "a95": [
+       32.8,
+       32
+      ],
+      "b95": [
+       30.5,
+       32.5
+      ],
+      "saving": -2,
+      "noise": 1.3
+     },
+     {
+      "key": "realtimeEps",
+      "light": 0.2,
+      "heavy": 0.12,
+      "a": [
+       28.9,
+       25.9
+      ],
+      "b": [
+       28.7,
+       25.8
+      ],
+      "a95": [
+       36,
+       29.2
+      ],
+      "b95": [
+       30.7,
+       29.3
+      ],
+      "saving": -0.15,
+      "noise": 3
+     },
+     {
+      "key": "realtimeSteps",
+      "light": 200,
+      "heavy": 300,
+      "a": [
+       25.8,
+       25.3
+      ],
+      "b": [
+       25.2,
+       25.4
+      ],
+      "a95": [
+       31.6,
+       31.7
+      ],
+      "b95": [
+       31.3,
+       29
+      ],
+      "saving": -0.25,
+      "noise": 0.5
+     }
+    ]
+   },
+   "vramMiB": 1571
+  }
+ ],
+ "journey": {
+  "id": "j0-flight",
+  "seconds": 70,
+  "turned": true,
+  "missing": [
+   "the Earth's data not settled at 60 s"
+  ],
+  "play": {
+   "seconds": 70,
+   "images": 2303,
+   "fps": 35.5,
+   "p50": 28.2,
+   "p95": 51.5,
+   "p99": 65.5,
+   "over33": 585,
+   "histogram": [
+    0,
+    0,
+    112,
+    123,
+    447,
+    1083,
+    309,
+    109,
+    106,
+    14,
+    0,
+    0
+   ],
+   "gpuP50": 29.5,
+   "gpuP95": 43.7,
+   "reasons": {},
+   "block": 16,
+   "budgetMs": 16.9,
+   "canvas": [
+    1440,
+    900
+   ]
+  },
+  "points": [
+   {
+    "t": 1,
+    "fps": 40.2,
+    "p95": 38.5,
+    "gpu": 25.6,
+    "env": "E-VILLE",
+    "tilesPending": 136,
+    "compiling": 0
+   },
+   {
+    "t": 2,
+    "fps": 39.1,
+    "p95": 37.4,
+    "gpu": 22.1,
+    "env": "E-VILLE",
+    "tilesPending": 126,
+    "compiling": 0
+   },
+   {
+    "t": 3.1,
+    "fps": 40.5,
+    "p95": 53.9,
+    "gpu": 36.3,
+    "env": "E-VILLE",
+    "tilesPending": 132,
+    "compiling": 0
+   },
+   {
+    "t": 4.1,
+    "fps": 36.6,
+    "p95": 39.2,
+    "gpu": 28.9,
+    "env": "E-VILLE",
+    "tilesPending": 133,
+    "compiling": 0
+   },
+   {
+    "t": 5.1,
+    "fps": 33.2,
+    "p95": 57.6,
+    "gpu": 28.4,
+    "env": "E-VILLE",
+    "tilesPending": 129,
+    "compiling": 0
+   },
+   {
+    "t": 6.1,
+    "fps": 37.5,
+    "p95": 55.2,
+    "gpu": 26.9,
+    "env": "E-VILLE",
+    "tilesPending": 136,
+    "compiling": 0
+   },
+   {
+    "t": 7.1,
+    "fps": 37.7,
+    "p95": 45,
+    "gpu": 25.6,
+    "env": "E-VILLE",
+    "tilesPending": 136,
+    "compiling": 0
+   },
+   {
+    "t": 8.1,
+    "fps": 36.1,
+    "p95": 63.2,
+    "gpu": 27.8,
+    "env": "E-VILLE",
+    "tilesPending": 128,
+    "compiling": 0
+   },
+   {
+    "t": 9.1,
+    "fps": 39.7,
+    "p95": 37.4,
+    "gpu": 25.6,
+    "env": "E-VILLE",
+    "tilesPending": 136,
+    "compiling": 0
+   },
+   {
+    "t": 10.1,
+    "fps": 38.8,
+    "p95": 39.2,
+    "gpu": 30.6,
+    "env": "E-VILLE",
+    "tilesPending": 130,
+    "compiling": 0
+   },
+   {
+    "t": 11.1,
+    "fps": 37.9,
+    "p95": 47.2,
+    "gpu": 34.5,
+    "env": "E-VILLE",
+    "tilesPending": 124,
+    "compiling": 0
+   },
+   {
+    "t": 12.1,
+    "fps": 38,
+    "p95": 38.2,
+    "gpu": 28.7,
+    "env": "E-VILLE",
+    "tilesPending": 130,
+    "compiling": 0
+   },
+   {
+    "t": 13.1,
+    "fps": 39.2,
+    "p95": 48,
+    "gpu": 29.6,
+    "env": "E-VILLE",
+    "tilesPending": 128,
+    "compiling": 0
+   },
+   {
+    "t": 14.1,
+    "fps": 33.9,
+    "p95": 53,
+    "gpu": 15.5,
+    "env": "E-VILLE",
+    "tilesPending": 129,
+    "compiling": 0
+   },
+   {
+    "t": 15.2,
+    "fps": 36.8,
+    "p95": 64.5,
+    "gpu": 14.8,
+    "env": "E-VILLE",
+    "tilesPending": 129,
+    "compiling": 0
+   },
+   {
+    "t": 16.2,
+    "fps": 36.2,
+    "p95": 59.6,
+    "gpu": 25.1,
+    "env": "E-VILLE",
+    "tilesPending": 130,
+    "compiling": 0
+   },
+   {
+    "t": 17.2,
+    "fps": 36.4,
+    "p95": 50.4,
+    "gpu": 33.7,
+    "env": "E-VILLE",
+    "tilesPending": 144,
+    "compiling": 0
+   },
+   {
+    "t": 18.2,
+    "fps": 33.2,
+    "p95": 51.8,
+    "gpu": 31.9,
+    "env": "E-VILLE",
+    "tilesPending": 136,
+    "compiling": 0
+   },
+   {
+    "t": 19.2,
+    "fps": 36.6,
+    "p95": 61,
+    "gpu": 25.3,
+    "env": "E-VILLE",
+    "tilesPending": 132,
+    "compiling": 0
+   },
+   {
+    "t": 20.2,
+    "fps": 35.5,
+    "p95": 52.3,
+    "gpu": 31.1,
+    "env": "E-VILLE",
+    "tilesPending": 130,
+    "compiling": 0
+   },
+   {
+    "t": 21.2,
+    "fps": 38.3,
+    "p95": 39.9,
+    "gpu": 21.7,
+    "env": "E-VILLE",
+    "tilesPending": 120,
+    "compiling": 0
+   },
+   {
+    "t": 22.2,
+    "fps": 38.3,
+    "p95": 42.7,
+    "gpu": 24.6,
+    "env": "E-VILLE",
+    "tilesPending": 120,
+    "compiling": 0
+   },
+   {
+    "t": 23.2,
+    "fps": 39.8,
+    "p95": 44.7,
+    "gpu": 45.8,
+    "env": "E-VILLE",
+    "tilesPending": 136,
+    "compiling": 0
+   },
+   {
+    "t": 24.2,
+    "fps": 34.2,
+    "p95": 44.3,
+    "gpu": 40.8,
+    "env": "E-VILLE",
+    "tilesPending": 133,
+    "compiling": 0
+   },
+   {
+    "t": 25.2,
+    "fps": 34,
+    "p95": 53.4,
+    "gpu": 15.9,
+    "env": "E-VILLE",
+    "tilesPending": 136,
+    "compiling": 0
+   },
+   {
+    "t": 26.2,
+    "fps": 31.9,
+    "p95": 65.5,
+    "gpu": 39.5,
+    "env": "E-VILLE",
+    "tilesPending": 151,
+    "compiling": 0
+   },
+   {
+    "t": 27.2,
+    "fps": 35.5,
+    "p95": 42.4,
+    "gpu": 33.4,
+    "env": "E-VILLE",
+    "tilesPending": 136,
+    "compiling": 0
+   },
+   {
+    "t": 28.3,
+    "fps": 34.2,
+    "p95": 63.9,
+    "gpu": 0.1,
+    "env": "E-VILLE",
+    "tilesPending": 151,
+    "compiling": 0
+   },
+   {
+    "t": 29.3,
+    "fps": 35.3,
+    "p95": 58.7,
+    "gpu": 24.6,
+    "env": "E-VILLE",
+    "tilesPending": 150,
+    "compiling": 0
+   },
+   {
+    "t": 30.3,
+    "fps": 34.7,
+    "p95": 62.8,
+    "gpu": 19.8,
+    "env": "E-VILLE",
+    "tilesPending": 165,
+    "compiling": 0
+   },
+   {
+    "t": 31.3,
+    "fps": 33,
+    "p95": 45.5,
+    "gpu": 24.6,
+    "env": "E-VILLE",
+    "tilesPending": 167,
+    "compiling": 0
+   },
+   {
+    "t": 32.3,
+    "fps": 26.2,
+    "p95": 61.3,
+    "gpu": 50.4,
+    "env": "E-VILLE",
+    "tilesPending": 160,
+    "compiling": 0
+   },
+   {
+    "t": 33.3,
+    "fps": 38.9,
+    "p95": 62.7,
+    "gpu": 15.4,
+    "env": "E-VILLE",
+    "tilesPending": 190,
+    "compiling": 0
+   },
+   {
+    "t": 34.3,
+    "fps": 34.7,
+    "p95": 60.3,
+    "gpu": 15.3,
+    "env": "E-VILLE",
+    "tilesPending": 194,
+    "compiling": 0
+   },
+   {
+    "t": 35.3,
+    "fps": 34.6,
+    "p95": 67.4,
+    "gpu": 28.6,
+    "env": "E-VILLE",
+    "tilesPending": 190,
+    "compiling": 0
+   },
+   {
+    "t": 36.4,
+    "fps": 34,
+    "p95": 60.2,
+    "gpu": 33.7,
+    "env": "E-VILLE",
+    "tilesPending": 187,
+    "compiling": 0
+   },
+   {
+    "t": 37.4,
+    "fps": 34.4,
+    "p95": 53,
+    "gpu": 38.2,
+    "env": "E-VILLE",
+    "tilesPending": 217,
+    "compiling": 0
+   },
+   {
+    "t": 38.4,
+    "fps": 33.1,
+    "p95": 52.7,
+    "gpu": 0,
+    "env": "E-VILLE",
+    "tilesPending": 203,
+    "compiling": 0
+   },
+   {
+    "t": 39.4,
+    "fps": 36.1,
+    "p95": 43.2,
+    "gpu": 29.6,
+    "env": "E-VILLE",
+    "tilesPending": 192,
+    "compiling": 0
+   },
+   {
+    "t": 40.4,
+    "fps": 35,
+    "p95": 45,
+    "gpu": 24.8,
+    "env": "E-VILLE",
+    "tilesPending": 219,
+    "compiling": 0
+   },
+   {
+    "t": 41.4,
+    "fps": 35.5,
+    "p95": 67.6,
+    "gpu": 26.5,
+    "env": "E-VILLE",
+    "tilesPending": 216,
+    "compiling": 0
+   },
+   {
+    "t": 42.4,
+    "fps": 34.5,
+    "p95": 37.4,
+    "gpu": 28.2,
+    "env": "E-VILLE",
+    "tilesPending": 237,
+    "compiling": 0
+   },
+   {
+    "t": 43.4,
+    "fps": 34.8,
+    "p95": 59.1,
+    "gpu": 26.6,
+    "env": "E-VILLE",
+    "tilesPending": 232,
+    "compiling": 0
+   },
+   {
+    "t": 44.4,
+    "fps": 36.9,
+    "p95": 54.6,
+    "gpu": 22.9,
+    "env": "E-VILLE",
+    "tilesPending": 229,
+    "compiling": 0
+   },
+   {
+    "t": 45.4,
+    "fps": 34,
+    "p95": 39.6,
+    "gpu": 29.5,
+    "env": "E-VILLE",
+    "tilesPending": 220,
+    "compiling": 0
+   },
+   {
+    "t": 46.4,
+    "fps": 33.7,
+    "p95": 60.8,
+    "gpu": 26.8,
+    "env": "E-VILLE",
+    "tilesPending": 228,
+    "compiling": 0
+   },
+   {
+    "t": 47.4,
+    "fps": 29.9,
+    "p95": 66.4,
+    "gpu": 74,
+    "env": "E-VILLE",
+    "tilesPending": 245,
+    "compiling": 0
+   },
+   {
+    "t": 48.4,
+    "fps": 36,
+    "p95": 55.5,
+    "gpu": 19.4,
+    "env": "E-VILLE",
+    "tilesPending": 241,
+    "compiling": 0
+   },
+   {
+    "t": 49.4,
+    "fps": 35.3,
+    "p95": 56,
+    "gpu": 25.3,
+    "env": "E-VILLE",
+    "tilesPending": 265,
+    "compiling": 0
+   },
+   {
+    "t": 50.5,
+    "fps": 32.2,
+    "p95": 51,
+    "gpu": 49.9,
+    "env": "E-VILLE",
+    "tilesPending": 243,
+    "compiling": 0
+   },
+   {
+    "t": 51.5,
+    "fps": 33.1,
+    "p95": 49.7,
+    "gpu": 0.1,
+    "env": "E-VILLE",
+    "tilesPending": 254,
+    "compiling": 0
+   },
+   {
+    "t": 52.5,
+    "fps": 35.2,
+    "p95": 57.4,
+    "gpu": 25.3,
+    "env": "E-VILLE",
+    "tilesPending": 259,
+    "compiling": 0
+   },
+   {
+    "t": 53.5,
+    "fps": 36.6,
+    "p95": 50,
+    "gpu": 38.7,
+    "env": "E-VILLE",
+    "tilesPending": 254,
+    "compiling": 0
+   },
+   {
+    "t": 54.5,
+    "fps": 34.5,
+    "p95": 40.7,
+    "gpu": 35.7,
+    "env": "E-VILLE",
+    "tilesPending": 253,
+    "compiling": 0
+   },
+   {
+    "t": 55.5,
+    "fps": 30.1,
+    "p95": 60.2,
+    "gpu": 31.1,
+    "env": "E-VILLE",
+    "tilesPending": 273,
+    "compiling": 0
+   },
+   {
+    "t": 56.5,
+    "fps": 30.9,
+    "p95": 44.1,
+    "gpu": 35,
+    "env": "E-VILLE",
+    "tilesPending": 267,
+    "compiling": 0
+   },
+   {
+    "t": 57.5,
+    "fps": 32.6,
+    "p95": 38.6,
+    "gpu": 39.3,
+    "env": "E-VILLE",
+    "tilesPending": 288,
+    "compiling": 0
+   },
+   {
+    "t": 58.5,
+    "fps": 31,
+    "p95": 49.3,
+    "gpu": 46.4,
+    "env": "E-VILLE",
+    "tilesPending": 266,
+    "compiling": 0
+   },
+   {
+    "t": 59.5,
+    "fps": 35,
+    "p95": 52.7,
+    "gpu": 10.3,
+    "env": "E-VILLE",
+    "tilesPending": 283,
+    "compiling": 0
+   },
+   {
+    "t": 60.5,
+    "fps": 36.5,
+    "p95": 50.9,
+    "gpu": 43.3,
+    "env": "E-VILLE",
+    "tilesPending": 284,
+    "compiling": 0
+   },
+   {
+    "t": 61.5,
+    "fps": 31.8,
+    "p95": 51.2,
+    "gpu": 38.4,
+    "env": "E-VILLE",
+    "tilesPending": 278,
+    "compiling": 0
+   },
+   {
+    "t": 62.5,
+    "fps": 34.1,
+    "p95": 40.4,
+    "gpu": 24.7,
+    "env": "E-VILLE",
+    "tilesPending": 264,
+    "compiling": 0
+   },
+   {
+    "t": 63.6,
+    "fps": 38.6,
+    "p95": 53.8,
+    "gpu": 35.6,
+    "env": "E-VILLE",
+    "tilesPending": 277,
+    "compiling": 0
+   },
+   {
+    "t": 64.6,
+    "fps": 30.8,
+    "p95": 43.2,
+    "gpu": 44.6,
+    "env": "E-VILLE",
+    "tilesPending": 297,
+    "compiling": 0
+   },
+   {
+    "t": 65.6,
+    "fps": 34.7,
+    "p95": 38.9,
+    "gpu": 23.9,
+    "env": "E-VILLE",
+    "tilesPending": 295,
+    "compiling": 0
+   },
+   {
+    "t": 66.6,
+    "fps": 34.8,
+    "p95": 62.5,
+    "gpu": 34.2,
+    "env": "E-VILLE",
+    "tilesPending": 294,
+    "compiling": 0
+   },
+   {
+    "t": 67.6,
+    "fps": 33.4,
+    "p95": 42.8,
+    "gpu": 27.2,
+    "env": "E-VILLE",
+    "tilesPending": 294,
+    "compiling": 0
+   },
+   {
+    "t": 68.6,
+    "fps": 34,
+    "p95": 43.9,
+    "gpu": 36.6,
+    "env": "E-VILLE",
+    "tilesPending": 297,
+    "compiling": 0
+   },
+   {
+    "t": 69.6,
+    "fps": 36.2,
+    "p95": 39.2,
+    "gpu": 34.6,
+    "env": "E-VILLE",
+    "tilesPending": 291,
+    "compiling": 0
+   }
+  ],
+  "loads": {
+   "kernels": {
+    "n": 0,
+    "ms": 0,
+    "longestMs": 0,
+    "failed": 0
+   },
+   "pipelines": {
+    "n": 0,
+    "ms": 0,
+    "longestMs": 0
+   },
+   "tiles": {
+    "n": 1165,
+    "failed": 54
+   },
+   "textures": {
+    "n": 0
+   },
+   "network": {
+    "n": 0,
+    "failed": 0
+   },
+   "workers": {
+    "n": 797
+   },
+   "stages": []
+  },
+  "verdict": "near"
+ },
+ "witness": {
+  "full": 10.3,
+  "half": 6.1,
+  "seen": true,
+  "aaMaxMs": 23.3
+ },
+ "proposed": {
+  "classId": "m1max",
+  "floorFps": 30,
+  "aimFps": 60,
+  "profiles": [
+   {
+    "machine": "m1max",
+    "env": "E-ESP",
+    "settings": {
+     "realtimeBudget": 17
+    },
+    "p95": 11.4,
+    "p95Estimated": 4.26,
+    "governorsMs": 7.14,
+    "source": "Kerr Bench 1fb0c4c8 2026-12-17 3aac39ad7"
+   },
+   {
+    "machine": "m1max",
+    "env": "E-ORB",
+    "settings": {
+     "realtimeBudget": 17
+    },
+    "p95": 14.6,
+    "p95Estimated": 11.55,
+    "governorsMs": 3.05,
+    "source": "Kerr Bench 1fb0c4c8 2026-12-17 3aac39ad7"
+   },
+   {
+    "machine": "m1max",
+    "env": "E-HAUT",
+    "settings": {
+     "realtimeBudget": 17,
+     "earthRasterScale": 0.6
+    },
+    "p95": 29.9,
+    "p95Estimated": 15.33,
+    "governorsMs": 0,
+    "source": "Kerr Bench 1fb0c4c8 2026-12-17 3aac39ad7"
+   },
+   {
+    "machine": "m1max",
+    "env": "E-RELIEF",
+    "settings": {
+     "realtimeBudget": 17,
+     "pixelRatio": 0.75
+    },
+    "p95": 86.2,
+    "p95Estimated": 71.69,
+    "governorsMs": 0,
+    "source": "Kerr Bench 1fb0c4c8 2026-12-17 3aac39ad7"
+   },
+   {
+    "machine": "m1max",
+    "env": "E-VILLE",
+    "settings": {
+     "realtimeBudget": 17,
+     "pixelRatio": 0.75,
+     "earthRasterScale": 0.6
+    },
+    "p95": 42.8,
+    "p95Estimated": 25.26,
+    "governorsMs": 0,
+    "source": "Kerr Bench 1fb0c4c8 2026-12-17 3aac39ad7"
+   },
+   {
+    "machine": "m1max",
+    "env": "E-MER",
+    "settings": {
+     "realtimeBudget": 17,
+     "pixelRatio": 0.6,
+     "earthRasterScale": 0.6
+    },
+    "p95": 53.4,
+    "p95Estimated": 22.02,
+    "governorsMs": 0,
+    "source": "Kerr Bench 1fb0c4c8 2026-12-17 3aac39ad7"
+   },
+   {
+    "machine": "m1max",
+    "env": "E-NUIT",
+    "settings": {
+     "realtimeBudget": 17,
+     "earthRasterShading": "quarter",
+     "pixelRatio": 0.75
+    },
+    "p95": 31.6,
+    "p95Estimated": 18.06,
+    "governorsMs": 0,
+    "source": "Kerr Bench 1fb0c4c8 2026-12-17 3aac39ad7"
+   },
+   {
+    "machine": "m1max",
+    "env": "E-METEO",
+    "settings": {
+     "realtimeBudget": 17,
+     "earthRasterScale": 0.6,
+     "pixelRatio": 0.6,
+     "motionDetail": "off"
+    },
+    "p95": 50.8,
+    "p95Estimated": 17.48,
+    "governorsMs": 0,
+    "source": "Kerr Bench 1fb0c4c8 2026-12-17 3aac39ad7"
+   },
+   {
+    "machine": "m1max",
+    "env": "E-ASTRE",
+    "settings": {
+     "realtimeBudget": 17,
+     "pixelRatio": 0.75,
+     "denoise": false
+    },
+    "p95": 27.1,
+    "p95Estimated": 17.81,
+    "governorsMs": 0,
+    "source": "Kerr Bench 1fb0c4c8 2026-12-17 3aac39ad7"
+   }
+  ]
+ },
+ "score": {
+  "kerrScore": null,
+  "partial": false,
+  "held": 8,
+  "near": 2,
+  "under": 0,
+  "measured": 10
+ },
+ "memory": {
+  "peakMiB": 2454.3195584615073
+ },
+ "errors": {
+  "gpu": 0,
+  "caught": {},
+  "deviceLost": null
+ }
+}

@@ -25,12 +25,12 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 17 déc. 22:40 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 18 déc. 00:45 UTC)
 
 **Kerr Bench refait (17 déc., kerr-bench/3)** — `…/#bench` ou Mesurer › Kerr Bench : le jeu tel qu'il est livré, mesuré dans les
 dix environnements du plan des réglages, chacun jugé au plancher de la machine, avec ses attentes ; en profondeur complète, les coûts,
 le vol J0 et « Appliquer » (des profils gardés pour cette machine). Le rapport, sans donnée personnelle, est ce que les volontaires
-renvoient (EW3). Le score vaut 1000 pour le M1 Max : il reste nul tant que le passage de référence n'est pas fait (ce Mac, puis kerr-mini).
+renvoient (EW3). Score : M1 Max 1000 (référence, Retina natif, cadence bornée à 60), kerr-mini 879. Trouvé : J0 sous le plancher du M1 Max au Retina natif (17 images/s, vue « ville »).
 
 **Débogueur des chargements (17 déc.)** — Labo › ⋯ ou ⇧F10 : une frise en direct de tout ce que le jeu prépare. On y voit les noyaux
 et les pipelines compilés, les clés prédites (à temps, en retard, abandonnées), les étapes, le réseau, les textures, les tuiles et
@@ -188,6 +188,28 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-18 00:45 UTC — Kerr Bench : les passages de référence du labo (M1 Max = 1000, kerr-mini = 879), la cadence bornée, l'écran du joueur
+
+- Contribution à la destination : §8 et §24 (un palier jugé borné et soutenu, sur l'écran du joueur), PLAN-REGLAGES-MACHINES (KB3, la
+  référence du score ; une donnée qui manquait aux profils). Demande de Sam : « le premier bench sera fait sur ce Mac (ce sera la 1000),
+  ensuite sur le Mac mini ».
+- Réalisé : le banc borne la cadence à 60 (`BOUNDED_FPS`, `src/bench/runner.ts`) et le score compte les images régulières jusqu'à 60
+  (`SCORE_CAP_FPS`, `report.ts` : au-delà, c'est l'écran qui décide, 120 Hz ici, 60 sur le mini) ; `scripts/bench.ts` ouvre le jeu en
+  plein écran **à l'échelle de l'écran** (`App.boot({ native })`, `tests/e2e/lib/cdp.ts` : sans taille ni échelle imposées ; le kiosque du
+  labo met sinon la page en 1:1), garde le relevé thermique sans nom d'hôte, `--build` pour un passage distant ; `src/bench/lab-data.ts`
+  écrit par `--lab` : M1 Max (référence) et kerr-mini. Rapports et écrans dans `docs/perf/kerr-bench/`.
+- Preuves : **mesuré**, un passage complet chacun (21–25 min), Terre depuis le disque des e2e. **M1 Max** plein écran 1800×1169 ×2,
+  pression Heavy 172/224 relevés (Trapping 11) : 9/10 au plancher 30 ; **J0 sous le plancher, 17,1 images/s, p95 138,7 ms, GPU 61,9 ms
+  à 1872×1175** (vue E-VILLE, profil emprunté à la mer, sans baisse de `pixelRatio`) ; vol J0 enchaîné 32,2 images/s. **kerr-mini**
+  1920×1080 ×1, Nominal : 9/10 au plancher 24, orage proche (p95 65 ms) — **score 879**. Deux essais du M1 Max gardés, en fenêtre
+  1440×900 ×1 : borné (1067), au rythme de l'écran (1132, 210/242 relevés Heavy) — la chauffe vient de la charge, pas des 120 Hz
+  (Heavy bornée aussi). Tests unitaires (le plafond du score : témoins 120 Hz contre 60 Hz), tsc, Biome, `check:proofs`, gardes des e2e.
+  Non vérifié : l'e2e `kerr-bench` n'a pas été relancé après le plafond à 60 (le banc complet l'a joué trois fois).
+- Limites : un passage par machine ; le M1 Max en Heavy (l'état où un palier se juge, mais ± une mesure fraîche) ; la Terre du disque
+  (les attentes d'un joueur sont plus longues) ; en vol, les données ne se posent pas en 60 s (J0, mer, nuit : « incomplet »).
+- Suite : les coûts de la ville au Retina natif et un profil E-VILLE propre au M1 Max (le banc complet les mesure) ; le défaut du jeu à
+  voir avec Sam — `fpsCap` 0 par défaut (120 images/s sur ce Mac) ; les rapports des volontaires (EW3).
 
 ### 2026-12-17 22:40 UTC — Le Kerr Bench refait (kerr-bench/3) : le jeu tel qu'il est livré, mesuré dans les dix environnements, pour les machines des volontaires
 

@@ -268,6 +268,8 @@ export class App {
       telemetry?: boolean;
       /** the intro played whole, as on a first visit (otherwise its short version: it was seen) */
       fullIntro?: boolean;
+      /** full screen at the display's own size and scale (lib/cdp.ts launch `native`; kiosk only) — the Kerr Bench's */
+      native?: boolean;
       /** Independent crew page; no renderer readiness or simulator telemetry. */
       entry?: "crew";
       /** the Earth's data from the disk (lib/earth-cache.ts) — this boot's mode, over E2E_EARTH_DATA and the file's header */

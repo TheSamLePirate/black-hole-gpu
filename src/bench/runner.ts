@@ -109,10 +109,15 @@ export interface RunOptions {
 /** every sound of the game off while the bench runs (Sam, 17 Dec 2026) */
 export const SILENT: Partial<Settings> = { sound: false, voice: false, music: false, tarsRemarks: false } as Partial<Settings>;
 /**
- * The game as shipped, its automatic mode — the Game quality's values (the game's scene sets them, game:artemis), its governors free,
- * no cap on the rate: what the floor bench plays (profile-floor). Its settings are the player's kind (« pref »): a scene keeps them.
+ * The game as shipped, its automatic mode — the Game quality's values (the game's scene sets them, game:artemis), its governors free —,
+ * its rate **bounded at 60** (BOUNDED_FPS): a palier is judged bounded and sustained (Sam, 13 Nov 2026, J0-CONTRAT §2), not a GPU at
+ * 100 % running at the display's rate (120 Hz on this Mac). Both reference runs of 17 Dec 2026 (complete, ~21 min) ended under Heavy
+ * thermal pressure all the same — 210 of 242 samples at the display's rate, 185 of 213 bounded: the state a long game leaves the M1 Max
+ * in, which is the one a palier is judged in. 60 is also the score's count (report.ts SCORE_CAP_FPS). Its settings are the player's
+ * kind (« pref »): a scene keeps them.
  */
-const SHIPPED: Partial<Settings> = { ...QUALITY.game, quality: "game", fpsCap: 0, autosave: false } as Partial<Settings>;
+export const BOUNDED_FPS = 60;
+const SHIPPED: Partial<Settings> = { ...QUALITY.game, quality: "game", fpsCap: BOUNDED_FPS, autosave: false } as Partial<Settings>;
 /** the environment taken (its dwell) and the governors settled from the load, before the play [ms] */
 const DWELL_MS = 4000;
 

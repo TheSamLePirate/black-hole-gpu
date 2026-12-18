@@ -255,12 +255,21 @@ export function referenceSteady(): Record<string, number> {
   return out;
 }
 
-/** the Kerr Score: the environments' steady images a second over the reference's, their geometric mean × 1000 (null: none to compare) */
+/**
+ * The steady images a second the score counts, at most: the destination's aim (60 images/s). Beyond it the display decides, not the
+ * machine — this Mac's screen refreshes at 120 Hz, kerr-mini's at 60 (a window's frames follow the display's): a machine that holds 60
+ * is not worse for its screen. The report keeps the figures as measured.
+ */
+export const SCORE_CAP_FPS = 60;
+
+/** the Kerr Score: the environments' steady images a second (at most SCORE_CAP_FPS) over the reference's, their geometric mean × 1000
+ *  (null: none to compare) */
 export function kerrScore(envs: readonly EnvResult[], ref: Record<string, number> = referenceSteady()): number | null {
   const r: number[] = [];
   for (const e of envs) {
-    const s = steadyFps(e.play);
-    const k = ref[e.id];
+    const raw = steadyFps(e.play);
+    const s = raw && Math.min(raw, SCORE_CAP_FPS);
+    const k = ref[e.id] && Math.min(ref[e.id]!, SCORE_CAP_FPS);
     if (s && s > 0 && k && k > 0) r.push(s / k);
   }
   if (!r.length) return null;

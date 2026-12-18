@@ -67,14 +67,19 @@ describe("the figures", () => {
   });
 
   test("the Kerr Score: 1000 on the reference's own figures, twice as steady 2000, none to compare null", () => {
-    const ref = { a: 50, b: 25 };
-    expect(kerrScore([env("a", 20), env("b", 40)], ref)).toBe(1000);
-    expect(kerrScore([env("a", 10), env("b", 20)], ref)).toBe(2000);
+    const ref = { a: 25, b: 20 };
+    expect(kerrScore([env("a", 40), env("b", 50)], ref)).toBe(1000);
+    expect(kerrScore([env("a", 20), env("b", 25)], ref)).toBe(2000);
     // (an environment the reference did not measure is left out)
-    expect(kerrScore([env("a", 20), env("z", 5)], ref)).toBe(1000);
+    expect(kerrScore([env("a", 40), env("z", 5)], ref)).toBe(1000);
     expect(kerrScore([env("z", 5)], ref)).toBeNull();
-    expect(kerrScore([env("a", 20)], {})).toBeNull();
-    const s = scoreOf([env("a", 20), env("b", 40)], "quick", ref);
+    expect(kerrScore([env("a", 40)], {})).toBeNull();
+    // (counted up to 60 images/s, the reference's as a player's: a 120 Hz screen's 8 ms is a 60 Hz screen's 16.7 — the display, not
+    // the machine; under 60 nothing changes)
+    expect(kerrScore([env("a", 8)], { a: 60 })).toBe(1000);
+    expect(kerrScore([env("a", 1000 / 60)], { a: 125 })).toBe(1000);
+    expect(kerrScore([env("a", 8)], { a: 30 })).toBe(2000);
+    const s = scoreOf([env("a", 40), env("b", 50)], "quick", ref);
     expect(s).toMatchObject({ kerrScore: 1000, partial: true, held: 2, measured: 2 });
     expect(
       scoreOf(

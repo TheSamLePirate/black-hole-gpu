@@ -91,7 +91,18 @@ for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"] as const)
     process.exit(128 + (sig === "SIGINT" ? 2 : sig === "SIGTERM" ? 15 : 1));
   });
 
-export async function launch(o: { width?: number; height?: number; dpr?: number; args?: string[]; profile?: string } = {}): Promise<Cdp> {
+export async function launch(
+  o: {
+    width?: number;
+    height?: number;
+    dpr?: number;
+    args?: string[];
+    profile?: string;
+    /** full screen as the player's own: no size nor scale set on the page — the display's size at its own scale (a Retina screen's
+     *  ×2). The Kerr Bench's (scripts/bench.ts, 18 Dec 2026): the lab's kiosk otherwise sets the page 1:1 */
+    native?: boolean;
+  } = {},
+): Promise<Cdp> {
   // (E2E_DEVICE=ipad: the page a tab of the real iPad's Safari, driven over Web Inspector's DevTools bridge — lib/ipad-cdp.ts)
   if (process.env.E2E_DEVICE === "ipad") return (await import("./ipad-cdp")).launchIpad();
   const W = o.width ?? 1440,
@@ -219,12 +230,13 @@ export async function launch(o: { width?: number; height?: number; dpr?: number;
     const [w, h] = r.result.value;
     if (w > 0 && h > 0) [vw, vh] = [w, h];
   }
-  await send("Emulation.setDeviceMetricsOverride", {
-    width: vw,
-    height: vh,
-    deviceScaleFactor: SHOW === "kiosk" ? 1 : (o.dpr ?? 1),
-    mobile: false,
-  });
+  if (!(o.native && SHOW === "kiosk"))
+    await send("Emulation.setDeviceMetricsOverride", {
+      width: vw,
+      height: vh,
+      deviceScaleFactor: SHOW === "kiosk" ? 1 : (o.dpr ?? 1),
+      mobile: false,
+    });
   return {
     // (a screenshot on a Chrome one sees: the e2e's banner — lib/banner.ts — hidden for it, put back after)
     send: async <T>(method: string, params?: object, timeoutS?: number) => {

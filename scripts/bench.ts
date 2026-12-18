@@ -17,7 +17,7 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { LabMachine } from "../src/bench/lab-data";
 import { type BenchReport, BENCH_DEPTHS, type BenchDepth, labMachineOf, readReport, reportFileName } from "../src/bench/report";
-import { App, stopServer } from "../tests/e2e/lib/app";
+import { thermalLine, thermalNow, thermalWarning, thermalWindow } from "./lib/thermal";
 
 const argv = process.argv.slice(2);
 const arg = (k: string, d = "") => {
@@ -38,6 +38,8 @@ if (has("lab")) {
   const classId = arg("as", r.class?.recognised ? r.class.id : "");
   if (!classId) throw new Error("the run's machine is not a lab class: say which with --as <class>");
   const m = labMachineOf(r, classId, arg("label", r.class?.label ?? classId));
+  // (a run from scripts/remote.ts's copy has no .git: its page says no build — the job's commit given here, its meta.json's)
+  if (m.build === "unknown" && arg("build")) m.build = arg("build");
   const src = readFileSync(LAB_FILE, "utf8");
   const at = src.indexOf("export const LAB_MACHINES");
   if (at < 0) throw new Error(`${LAB_FILE}: no LAB_MACHINES`);
@@ -101,10 +103,16 @@ if (!BENCH_DEPTHS.includes(depth)) throw new Error(`--depth ${BENCH_DEPTHS.join(
 const envs = arg("envs") ? arg("envs").split(",") : null;
 const label = arg("label");
 const out = arg("out", "docs/perf/kerr-bench");
-if (!has("headless") && !process.env.E2E_HEADED) process.env.E2E_HEADED = "1";
-if (has("headless")) process.env.E2E_HEADED = "0";
+// (full screen — kiosk — at the display's own size and scale, as the player has it, unless --headless; set before the e2e's library is
+// loaded: it reads E2E_HEADED once, at its import — the first reference run, 17 Dec 2026, got the lab's window at 1440 × 900, 1:1)
+process.env.E2E_HEADED = has("headless") ? "0" : "1";
+const { App, stopServer } = await import("../tests/e2e/lib/app");
 
-const app = await App.boot({ hash: "bench", tiles: true, telemetry: false });
+// (the machine's heat at the start and over the run, kept beside the report — docs/THERMAL.md: a Mac under Heavy pressure measured ±40 %)
+const heat0 = thermalNow();
+console.log(`machine: ${thermalLine(heat0)}`);
+if (thermalWarning(heat0)) console.log(`  ⚠ ${thermalWarning(heat0)}`);
+const app = await App.boot({ hash: "bench", tiles: true, telemetry: false, native: true });
 const t0 = Date.now();
 const said = new Map<string, string>();
 try {
@@ -144,6 +152,14 @@ try {
   mkdirSync(out, { recursive: true });
   const name = reportFileName(r);
   writeFileSync(`${out}/${name}`, `${JSON.stringify(r, null, 1)}\n`);
+  // (the host's name dropped: the file is committed — the machine is its class)
+  const anon = <T>(x: T): T => {
+    if (x && typeof x === "object") delete (x as { host?: string }).host;
+    return x;
+  };
+  const heat = { before: anon(heat0), after: anon(thermalNow()), window: anon(thermalWindow(t0)) };
+  writeFileSync(`${out}/${name.replace(/\.json$/, ".thermal.json")}`, `${JSON.stringify(heat, null, 1)}\n`);
+  console.log(`machine at the end: ${thermalLine(heat.after)}`);
   await app.shot(`${out}/${name.replace(/\.json$/, ".png")}`);
   console.log(
     `\nKerr Score ${r.score.kerrScore ?? "— (no reference yet)"} · ${r.gpu.description || r.gpu.architecture} · ${r.durationS} s${r.cancelled ? " · CANCELLED" : ""}`,

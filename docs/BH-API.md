@@ -3932,14 +3932,14 @@ The Kerr Bench (`kerr-bench/3`, 17 Dec 2026 — `src/bench/runner.ts`, the place
 PLAN-REGLAGES-MACHINES (the black hole, the Earth from orbit, the high flight over the Alps, the relief, J0, the sea, the night, the
 storm, the Moon, Jupiter), each placed as the e2e's matrix places it (`tests/e2e/lib/environments.ts` reads the same table): a scene by
 its preset, a flight by the F-35B on its holds (from our universe: `game:artemis` taken again when the view is Gargantua's). Each one:
-its waits (kernels compiled, data settled — the load trace's spans behind them), then its play at Game quality, its automatic mode
+its waits (the image whole — kernels, stand-ins, the sky and its maps —, data settled; the load trace's spans behind them), then its play at Game quality, the rate bounded at 60 (a palier is judged bounded and sustained — Sam, J0-CONTRAT §2), its automatic mode
 and governors on, judged against the machine's floor (held: images/s ≥ floor and p95 ≤ 1.5 × its frame; near: ≥ 0.8 × floor;
 under). The complete depth adds each environment's knob costs (A B B A, 60 frames), a positive witness (pixel ratio × 0.5 must cut
 the GPU frame by ≥ 20 %), J0's chained flight (70 s, a turn at 25 s) and the optimiser's profiles — the bench's « Apply ».
 Every sound of the game is off while it runs (`sound`, `voice`, `music`, `tarsRemarks` and the host's voices cut — Sam, 17 Dec 2026),
 the player's settings restored after. The screen is at `…/#bench` (its own settings: it never reads nor writes the player's).
 
-The **Kerr Score**: each environment's steady images a second (1000 / p95) over the lab's M1 Max's (`src/bench/lab-data.ts`, written
+The **Kerr Score**: each environment's steady images a second (1000 / p95, counted up to 60 — beyond it the display decides: this Mac's screen is 120 Hz, kerr-mini's 60) over the lab's M1 Max's (`src/bench/lab-data.ts`, written
 by `bun scripts/bench.ts --lab`), their geometric mean × 1000 — the M1 Max is 1000. Null until the reference run is in.
 
 | member | type | meaning |
