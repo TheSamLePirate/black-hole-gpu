@@ -44,6 +44,9 @@ import { STUDIO_ACCUMULATE_WGSL } from "../src/studio/accumulate";
 const shaders: Record<string, string> = {};
 for await (const f of new Glob("src/shaders/*.wgsl").scan(".")) shaders[f.split("/").pop()!] = await Bun.file(f).text();
 for (const host of ["trace.wgsl", "character.wgsl"]) shaders[`${host} + forest.wgsl`] = withForest(shaders[host]!, shaders["forest.wgsl"]!);
+// (PLAN-SCANNER-AAA SC1: the scanner is stage 0's module with its entry appended — scanner/pass.ts —, not a module alone)
+shaders["stage0.wgsl + scanner.wgsl (module « scanner »)"] = `${shaders["stage0.wgsl"]}\n${shaders["scanner.wgsl"]}`;
+delete shaders["scanner.wgsl"];
 // (the tracer as smaller devices build it: no world scenery — 8 storage buffers —, no surface textures)
 const traced = withTerrainCache(shaders["trace.wgsl + forest.wgsl"]!);
 shaders["trace.wgsl + forest + terrain cache"] = traced;

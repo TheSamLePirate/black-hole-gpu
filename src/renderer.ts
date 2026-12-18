@@ -1,5 +1,9 @@
 import { type EotsAsk, type EotsTarget, eotsAxes, type HotSpot, MESH_MAX, ThermalView } from "./system/thermal-view";
 import { TrafficLightRenderer, type TrafficLamp } from "./traffic/light-renderer";
+import { buildLoadMap, LOAD_LEVEL_FLOATS, LOAD_MAP_ROWS, LOAD_MAP_W } from "./scanner/load-map";
+import { curvatureRadius, SCAN_FLAGS, SCAN_SPACE_POINTS, type ScanEye, type ScanFrame, ScanPass, type ScanRaster } from "./scanner/pass";
+import { holeRings, orbitFigures, type ScanOrbitState } from "./scanner/space";
+import type { ScanFronts } from "./scanner/labels";
 import type { ScanView } from "./scanner/state";
 import { GisDrapePass } from "./gis/drape-pass";
 import { GisLinesPass } from "./gis/lines-pass";
@@ -410,7 +414,7 @@ import { sameWeatherSamples } from "./system/weather-grid-layout";
 import { WeatherGridFeed, WXGRID_STEP, WXGRID_VEC4S } from "./system/weather-grid";
 import { homeOf, homeToRep } from "./system/our-side";
 import type { Vec3 } from "./physics";
-import { bodyPlace, localPatch, patchGeodetic } from "./system/local-patch";
+import { aberrate, bodyPlace, localPatch, patchGeodetic } from "./system/local-patch";
 import { GARGANTUA_SYSTEM } from "./system/bodies";
 import { blendProbe, PROBE_H, PROBE_W, probeCamera, reduceProbe, type PlanetProbe } from "./system/planet-probe";
 import { bodyVelocity, starOmega, type Body } from "./targeting";
@@ -1925,7 +1929,9 @@ export class Renderer {
     this.firstImage = new Promise<void>((resolve) => (this.resolveFirstImage = resolve));
     // (B2: stage 0 first — ≈ 1 s on the M1 Max among the start's work —, before any scene asks the tracer's kernels)
     this.stage0 = new Stage0(device);
-    void this.stage0.compile();
+    // (PLAN-SCANNER-AAA SC1: the scanner — stage 0's module with its own entry — compiled once stage 0 is in, off the start's path)
+    this.scanPass = new ScanPass(device, this.stage0);
+    void this.stage0.compile().then(() => this.scanPass?.compile());
     // (D32: the Earth's coastlines and borders, fetched and unpacked off the frame)
     void this.stage0.loadOutlines();
     this.generalCompile = new AsyncResource(
@@ -7066,6 +7072,128 @@ export class Renderer {
       wire,
     );
   }
+  /**
+   * PLAN-SCANNER-AAA SC1: the scanner over the finished image (`taau.out` when the temporal upsampling runs, else the live target's
+   * hdr), after the light meter and stage 0 over — the meter never reads it, no history carries it. Its camera is stage 0's view of
+   * the frame, its gain the exposure drawn now's (pre-exposure ÷ 2^EV); the eye's height over the sea and over the ground, the local
+   * up and the radius of curvature from the near body's WGS84 figure (patchGeodetic, geoidN, heightOverGround). The mesh's lines are
+   * drawn only for the structure mode (TerrainRaster.encodeWire: 2.4 ms on the M1 Max). Its copy of the image let go once the scan
+   * is off.
+   */
+  private drawScan(enc: GPUCommandEncoder, t: Target, s: Settings) {
+    const sp = this.scanPass;
+    const v = this.scan;
+    this.scanDrawn = false;
+    if (!sp) return;
+    if (!v?.active) {
+      sp.release();
+      this.scanLoadSeen.clear();
+      this.scanLoad = null;
+      this.scanFronts = null;
+      this.scanSpace = null;
+      return;
+    }
+    if (!sp.ready || !this.lastCam || t !== this.live) return;
+    const u = t.taau?.on ? t.taau : null;
+    const W = u ? u.w : t.width;
+    const H = u ? u.h : t.height;
+    const ev = this.ev(s);
+    const cam = this.stage0View(s, W, H, 2, 0, 0, preExposure(ev) / 2 ** ev, 1);
+    const mPerM = 1476.625 * s.massSolar;
+    const near = this.lastNear;
+    const nb = near ? this.lastBodies[near.index] : undefined;
+    let flags = 0;
+    let eye: ScanEye | null = null;
+    if (near && nb) {
+      flags |= SCAN_FLAGS.body;
+      const f = flatteningOf(nb.id);
+      const g = patchGeodetic(near, f);
+      const a = near.radius * mPerM;
+      const earth = nb.id === "earth";
+      if (earth) flags |= SCAN_FLAGS.earth;
+      if (earth && this.stage0?.outlinesReady) flags |= SCAN_FLAGS.outlines;
+      // (positions over the ellipsoid; the heights the scanner shows over the sea — h − N —, as the altimeters)
+      const N = earth ? geoidN(g.lat, g.lon) : 0;
+      const hEll = g.h * a;
+      const agl = solarBody(nb.id) ? heightOverGround(nb.id, bodyEye(near).map((x) => x * near.radius) as Vec3) : hEll;
+      eye = { height: hEll - N, agl, up: g.up, radius: curvatureRadius(a, f, g.lat) };
+    }
+    const modes = new Set<string>();
+    if (v.wave) modes.add(v.wave.mode);
+    if (v.held > 0) modes.add(v.mode);
+    let raster: ScanRaster | null = null;
+    const distance = this.rasterPrimaryOn ? (this.terrainRaster?.distanceTexture() ?? null) : null;
+    const identity = distance ? (this.terrainRaster?.surfaceTextures()?.identity ?? null) : null;
+    if (distance && identity) {
+      flags |= SCAN_FLAGS.raster;
+      const wire = modes.has("structure")
+        ? (this.terrainRaster?.encodeWire(enc, (label, descriptor) => this.prof.pass(label, descriptor))?.wire ?? null)
+        : null;
+      if (wire) flags |= SCAN_FLAGS.wire;
+      raster = { wire, distance, identity };
+    }
+    const craft = eye && nb?.id === "earth" && this.scanCraft !== null ? this.scanCraft : null;
+    if (craft !== null) flags |= SCAN_FLAGS.taws;
+    if (this.scanDebug) flags |= SCAN_FLAGS.debug;
+    const kernel = this.stage0Now ? 2 : this.skyWaiting ? 3 : this.standInsNow.size > 0 ? 1 : 0;
+    // (SC3: the load map, the frames the load mode shows over the Earth — each tile level's window and its tiles' states)
+    let load: ScanFrame["load"] = null;
+    if (modes.has("load") && nb?.id === "earth") {
+      const m = buildLoadMap(this.earthTiles.loadLevels(), performance.now(), this.scanLoadSeen, this.scanLoadBufs);
+      sp.writeLoad(m.texels, m.table);
+      flags |= SCAN_FLAGS.load;
+      load = { levels: m.count, waiting: m.counts.waiting ?? 0, inFlight: m.counts.inFlight ?? 0, failed: m.counts.failed ?? 0 };
+      this.scanLoad = m.counts;
+    } else this.scanLoad = null;
+    // (SC6: the space mode's figures — the hole's rings from the camera's r, aberrated by its motion; the orbit flown about the body
+    // near, its prograde, the body's sphere of influence — scanner/space.ts; the hole's side far from a planet: the prograde the
+    // motion's against the ZAMO)
+    let space: Pick<ScanFrame, "rings" | "orbitPoints" | "prograde" | "soi"> = {};
+    if (modes.has("space")) {
+      const c = this.lastCam;
+      if (c.region === "hole") space.rings = { dir: aberrate([-1, 0, 0], c.beta), sines: holeRings(c.r, s.spin) };
+      const o = this.scanOrbit;
+      const f = o && near && nb?.id === o.body ? orbitFigures(o, near, this.scanSpacePts) : null;
+      if (f) {
+        sp.writeSpace(f.points);
+        space = { ...space, orbitPoints: f.count, prograde: f.prograde, soi: f.soiSine };
+      } else if (c.region === "hole" && c.speed > 1e-9) {
+        const b = Math.hypot(...c.beta);
+        space.prograde = [c.beta[0] / b, c.beta[1] / b, c.beta[2] / b];
+      }
+      flags |= SCAN_FLAGS.space;
+    }
+    this.scanSpace = modes.has("space")
+      ? { orbitPoints: space.orbitPoints ?? 0, rings: !!space.rings, prograde: !!space.prograde, soi: space.soi ?? 0 }
+      : null;
+    this.scanDrawn = sp.encode(
+      enc,
+      u ? u.out : t.hdr,
+      cam,
+      {
+        view: v,
+        eye,
+        craft,
+        intensity: s.scannerIntensity,
+        depthW: t.width,
+        depthH: t.height,
+        mPerM,
+        flags,
+        kernel,
+        load,
+        ...space,
+        time: performance.now() / 1000,
+        frame: this.frameStamp,
+      },
+      t.sceneDepth,
+      raster,
+      // (the flown craft where it went into the scene: never covered)
+      s.ship ? this.ship.sceneMaskOf(t.hdr) : null,
+      this.prof.pass("scanner"),
+    );
+    const fl = sp.floats;
+    if (this.scanDrawn) this.scanFronts = { waveR: fl[0]!, waveWidth: fl[1]!, heldR: fl[15]! };
+  }
   /** C4: appearing since [ms] (-1: not); disappearing since (-1: not), its ring's sweep since, after that [ms] (-1: the hold) */
   private stage0InAt = -1;
   private stage0OutAt = -1;
@@ -7077,6 +7205,28 @@ export class Renderer {
   /** PLAN-SCANNER-AAA — the scanner's view this frame (main.ts from scanner/state.ts): its pulse, its held scan, its mode; null or
    *  inactive: no pass */
   scan: ScanView | null = null;
+  /** PLAN-SCANNER-AAA SC4: the flown craft's height over the sea [m] (main.ts, jetFigures) — TAWS's reference; null: not flying */
+  scanCraft: number | null = null;
+  /** SC1: the scanner's pass (scanner/pass.ts, shaders/scanner.wgsl) */
+  scanPass: ScanPass | null = null;
+  /** SC6: what the space mode drew at its last frame — the orbit's points, the hole's rings, the prograde, the SOI's sine; null none */
+  scanSpace: { orbitPoints: number; rings: boolean; prograde: boolean; soi: number } | null = null;
+  /** SC5: the scan's fronts at the last frame it drew (scanner/labels.ts — the overlay's ident labels); null none */
+  scanFronts: ScanFronts | null = null;
+  /** SC6: the craft's state about its body (main.ts, scanner/orbit-state.ts) — the space mode's orbit; null none */
+  scanOrbit: ScanOrbitState | null = null;
+  private scanSpacePts = new Float32Array(SCAN_SPACE_POINTS * 4);
+  /** SC1, a lever of measure: each pixel coloured by where its distance came from (shaders/scanner.wgsl SF_DEBUG) */
+  scanDebug = false;
+  /** SC1: the scan drawn this frame (its pass dispatched) — read by the e2e and `__bh.scanner.state()` */
+  scanDrawn = false;
+  /** SC3: the load map's tiles counted at the last frame it showed (scanner/load-map.ts) — the strip's legend, the e2e's; null none */
+  scanLoad: Record<string, number> | null = null;
+  private scanLoadSeen = new Map<string, number>();
+  private scanLoadBufs = {
+    texels: new Uint8Array(LOAD_MAP_W * LOAD_MAP_ROWS * 4),
+    table: new Float32Array(LOAD_MAP_ROWS * LOAD_LEVEL_FLOATS),
+  };
   /** PLAN-REGLAGES-MACHINES D1: the environment's signals the renderer holds — the body the view is near and the eye's height over
    *  its sphere [km], the sea drawn this frame, the far buildings resident round the eye (quality/environment.ts) */
   envSignals(): { near: string | null; altKm: number; sea: boolean; buildings: number } {
@@ -10391,6 +10541,8 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       );
     }
     if (s && stage0Out) this.drawStage0Over(enc, t, s, stage0Out);
+    // (PLAN-SCANNER-AAA SC1: the scanner last, over everything the scene drew — stage 0's lines included)
+    if (s) this.drawScan(enc, t, s);
   }
 
   /** the cockpit's dashboard (main.ts, from the flight's figures): the local up and the motion on the
@@ -15426,7 +15578,10 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       // (the rain moving over a still image: drawn every frame — held with the time, not)
       const rainMoves = !!this.rain && this.rainClock !== this.rainDrawn;
       this.rainDrawn = this.rainClock;
-      if (this.lastPhase === "converged" && !displayChanged && !this.chartDirty && !rainMoves) return this.stats(phase, t);
+      // (PLAN-SCANNER-AAA SC1: the scanner moving over a still image — drawn each frame it shows, and once more after it to take it
+      // off: its pass writes the finished image, rebuilt from the accumulation by encodePost)
+      const scanMoves = !!this.scan?.active || this.scanDrawn;
+      if (this.lastPhase === "converged" && !displayChanged && !this.chartDirty && !rainMoves && !scanMoves) return this.stats(phase, t);
     }
 
     this.writeResolve(t, s);

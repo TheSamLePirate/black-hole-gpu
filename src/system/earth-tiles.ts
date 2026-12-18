@@ -69,6 +69,7 @@ import { STREET_CELL_Z } from "./street-level";
 import { StreetLevelBook } from "./street-level-book";
 import { type DecodeReply, type DecodeRequest, decodeTile, ORTHO_FIT, pixels as decodePixels } from "./tile-decode";
 import { loadTrace } from "../load/trace";
+import { LOAD_STATE, type LoadLevel } from "../scanner/load-map";
 export { EOX_FIT, eoxColour, ORTHO_FIT, orthoColour } from "./tile-decode";
 
 export const TILE = 256;
@@ -3298,6 +3299,62 @@ export class EarthTiles {
     for (const O of this.ortho) {
       if (!O.want) continue;
       for (let y = O.want.y0; y < O.want.y1; y++) for (let x = O.want.x0; x < O.want.x1; x++) out.push([O.z, ((x % O.n) + O.n) % O.n, y]);
+    }
+    return out;
+  }
+
+  /**
+   * PLAN-SCANNER-AAA SC3 — each level's window and its tiles' states, for the scanner's load map (scanner/load-map.ts): the relief's
+   * levels, then the orthophotos'. A tile: on the GPU (published) fine; in memory, its page not yet written, coarse (a coarser level
+   * stands in); fetching in flight; failed (or retried later); else waiting.
+   */
+  loadLevels(): LoadLevel[] {
+    const out: LoadLevel[] = [];
+    for (const L of this.levels) {
+      const w = L.want;
+      if (!w) continue;
+      const W = w.x1 - w.x0,
+        H = w.y1 - w.y0;
+      const states = new Uint8Array(Math.max(0, W * H));
+      for (let y = w.y0; y < w.y1; y++)
+        for (let x = w.x0; x < w.x1; x++) {
+          const key = this.keyOf(L, x, y);
+          const s = this.slotOf(L, x, y);
+          states[(y - w.y0) * W + (x - w.x0)] =
+            L.pubKey[s] === key
+              ? LOAD_STATE.fine
+              : this.failures.has(key)
+                ? LOAD_STATE.failed
+                : this.inflight.has(key)
+                  ? LOAD_STATE.inFlight
+                  : L.key[s] === key || this.cache.has(key)
+                    ? LOAD_STATE.coarse
+                    : LOAD_STATE.waiting;
+        }
+      out.push({ kind: 0, z: L.z, x0: w.x0, y0: w.y0, w: W, h: H, n: L.n, states });
+    }
+    for (const O of this.ortho) {
+      const w = O.want;
+      if (!w) continue;
+      const W = w.x1 - w.x0,
+        H = w.y1 - w.y0;
+      const states = new Uint8Array(Math.max(0, W * H));
+      for (let y = w.y0; y < w.y1; y++)
+        for (let x = w.x0; x < w.x1; x++) {
+          const key = this.orthoKey(O, x, y);
+          const s = orthoSlot(O.span, x, y);
+          states[(y - w.y0) * W + (x - w.x0)] =
+            O.pubKey[s] === key
+              ? LOAD_STATE.fine
+              : this.orthoRetry.has(key)
+                ? LOAD_STATE.failed
+                : this.orthoInflight.has(key)
+                  ? LOAD_STATE.inFlight
+                  : O.key[s] === key
+                    ? LOAD_STATE.coarse
+                    : LOAD_STATE.waiting;
+        }
+      out.push({ kind: 1, z: O.z, x0: w.x0, y0: w.y0, w: W, h: H, n: O.n, states });
     }
     return out;
   }

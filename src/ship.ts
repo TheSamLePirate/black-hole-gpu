@@ -3621,6 +3621,12 @@ export class ShipRenderer {
     return res;
   }
 
+  /** PLAN-SCANNER-AAA SC1: where the flown craft went into the scene this frame (r 1 — the composition's mask, the image's size), or
+   *  null — the scanner never covers it */
+  sceneMaskOf(hdr: GPUTexture): GPUTexture | null {
+    return this.targets.get(hdr)?.scene ?? null;
+  }
+
   /** Where the ship was drawn last in this target's image: [x, y, w, h] (for the display). */
   rectFor(hdr: GPUTexture): [number, number, number, number] {
     return this.targets.get(hdr)?.rect ?? [0, 0, 0, 0];

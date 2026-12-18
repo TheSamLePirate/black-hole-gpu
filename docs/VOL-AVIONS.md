@@ -1029,6 +1029,7 @@ la Terre. Un crash en solo met la partie en pause (§5.3).
 | Décollage · atterrissage automatiques (sur une piste : le décollage automatique ; près d'un porte-avions : opérations de pont du B, catapulte et brins du C ; ailleurs, F7 : l'approche ILS sur la piste la plus proche) | U · F7 |
 | Tout relâcher — la mission, le maintien, et sur un avion ses modes : approche (ILS, pont), course au décollage, formation, interception, orbite, suivi de terrain, ravitaillement, NAV, AP et A/THR (l'A320 par son FCU) ; ce qui est coupé est dit | Retour arrière |
 | Éjection du F-35 (la poignée : deux fois en 2 s — depuis le 1ᵉʳ déc. 2026, W5, leçon 15) | ⇧ Retour arrière ×2 |
+| Scanner (depuis le 18 déc. 2026, PLAN-SCANNER-AAA) : appui court, une onde révèle la vue dans son mode ; deux appuis, le scan tenu (un appui l'éteint) ; maintenu, la roue des cinq modes — structure, chargement, relief (courbes, pentes, et le sol face à la hauteur de l'avion : rouge au-dessus, ambre à moins de 150 m dessous), identification (le trafic étiqueté), espace. Il ne touche à rien du vol ; Retour arrière l'éteint. **@** seul reste les leurres du F-35 | ⇧@ (la touche à gauche du 1 sur un Mac ; `IntlBackslash`) |
 
 Les touches de vol sont tout ou rien (±1). Manette de jeu du F-35 (`input/jetpad.ts`) : stick gauche tangage et roulis,
 RT/LT manette, LB/RB palonnier, L3 postcombustion, croix train, volets, leurres, aérofrein. Celle de l'A320 (la même, en

@@ -51,6 +51,11 @@ export interface ScanStateSnapshot {
   wave: { mode: ScanMode; ageMs: number } | null;
   active: boolean;
   pulses: number;
+  /** the page's: the renderer's pass dispatched at the last frame (renderer.scanDrawn — SC1), its pipeline compiled */
+  drawn?: boolean;
+  ready?: boolean;
+  load?: Record<string, number> | null;
+  space?: { orbitPoints: number; rings: boolean; prograde: boolean; soi: number } | null;
 }
 
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));

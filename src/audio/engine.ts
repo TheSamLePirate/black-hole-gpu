@@ -52,7 +52,10 @@ export type Cue =
   | "boom"
   | "dock"
   | "undock"
-  | "transonic";
+  | "transonic"
+  | "scan-pulse"
+  | "scan-on"
+  | "scan-off";
 
 export interface Mix {
   master: number;
@@ -1932,6 +1935,22 @@ export class SoundEngine {
       case "target":
         T(1568, 0, 0.35, { level: 0.14 });
         T(2093, 0.06, 0.4, { level: 0.07 });
+        break;
+      // (PLAN-SCANNER-AAA SC7 — the scanner: a pulse, a sonar's ping falling away and its two echoes, its pitch naming the mode —
+      // arg 0…4 —; the held scan, a rising and a falling pair)
+      case "scan-pulse": {
+        const f = 1320 * 2 ** ((arg % 5) / 12);
+        T(f, 0, 0.5, { level: 0.2, to: f * 0.62, partial: 0.1, attack: 0.003 });
+        T(f * 0.62, 0.42, 0.35, { level: 0.06, to: f * 0.5 });
+        T(f * 0.5, 0.78, 0.3, { level: 0.03, to: f * 0.42 });
+        break;
+      }
+      case "scan-on":
+        T(880, 0, 0.12, { level: 0.16, to: 1320, partial: 0.12 });
+        T(1760, 0.12, 0.22, { level: 0.1, type: "triangle" });
+        break;
+      case "scan-off":
+        T(1320, 0, 0.14, { level: 0.14, to: 660 });
         break;
       case "soi":
         this.bell(784, 0);

@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 18 déc. 13:39 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 18 déc. 14:49 UTC)
 
 **Kerr Bench refait (17 déc., kerr-bench/3)** — `…/#bench` ou Mesurer › Kerr Bench : le jeu tel qu'il est livré, mesuré dans les
 dix environnements du plan des réglages, chacun jugé au plancher de la machine, avec ses attentes ; en profondeur complète, les coûts,
@@ -40,7 +40,9 @@ mesuré.
 **Le scanner (18 déc., [PLAN-SCANNER-AAA](docs/PLAN-SCANNER-AAA.md), mode speed)** — la grille de l'étage 0 devient un instrument
 du jeu : ⇧@ lance une onde, deux appuis tiennent le scan, un appui long ouvre la roue des cinq modes (structure, chargement, relief,
 identification, espace). SC0 fait : l'état, la touche, les réglages, `__bh.scanner` et l'outil TARS, prouvés par un explorateur
-(mutation 100 %). La passe de rendu (SC1) est en cours.
+(mutation 100 %). SC1–SC8 faits : la passe par-dessus l'image finie (E21), les cinq modes (la carte du chargement depuis les
+tuiles, le relief ombré et TAWS, les classes et les étiquettes du trafic, l'orbite et les anneaux du trou), le bandeau, les sons.
+Vus par une sonde ; coût non mesuré. Reste SC9 : le gros e2e et les coûts sur les deux machines.
 
 **Débogueur des chargements (17 déc.)** — Labo › ⋯ ou ⇧F10 : une frise en direct de tout ce que le jeu prépare. On y voit les noyaux
 et les pipelines compilés, les clés prédites (à temps, en retard, abandonnées), les étapes, le réseau, les textures, les tuiles et
@@ -198,6 +200,31 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-18 14:49 UTC — PLAN-SCANNER-AAA SC1–SC8 : la passe du scanner, ses cinq modes, ses étiquettes, son bandeau, ses sons (§19, §7)
+
+- **Contribution** : le scanner du jeu dessiné ([PLAN-SCANNER-AAA](docs/PLAN-SCANNER-AAA.md) SC1–SC8, mode speed) — une passe de
+  calcul par-dessus l'image finie (GRAPHICS-PIPELINE E21), compilée hors du chemin du démarrage, qui lit ce que le jeu sait déjà
+  (visibilité du raster, profondeur de la scène, fenêtres des tuiles, état de vol) sans rien recalculer du monde.
+- **Changements** : `src/shaders/scanner.wgsl` (module « scanner » : étage 0 + scanner), `src/scanner/pass.ts` (`ScanPass`,
+  entrées pures), `load-map.ts` (SC3 : la carte du chargement depuis `EarthTiles.loadLevels`, Web Mercator exact), `space.ts` et
+  `orbit-state.ts` (SC6 : l'orbite du HUD ramenée dans le repère de la caméra, les anneaux du trou), `labels.ts` et
+  `ui/overlay.ts` (SC5 : étiquettes du trafic, des navires, des objets SIG au passage des fronts), `ui/scanstrip.ts` (SC7 : le
+  bandeau, son nœud `scan-strip` au graphe), `audio/engine.ts` (ping sonar, scan tenu), `renderer.ts` `drawScan` (masque de
+  l'appareil `ship.sceneMaskOf`, l'image convergée ne saute plus son rendu tant que le scan se montre). Corrections de la sonde :
+  le ciel sous l'air n'est plus une surface (la profondeur du traceur y est celle de la transmittance ½ — test de la coque du sol),
+  l'appareil jamais recouvert, la profondeur lissée (plus d'escaliers dans les courbes), pentes seulement à moins de 20 km, le
+  relèvement de réfraction des rasters (k ≈ 0,13) retiré des hauteurs, ombrage de cartographe sous les teintes du relief, TAWS
+  allégé. Docs : GRAPHICS-PIPELINE E21 et annexe, BH-API, VOL-AVIONS et VOL-VAISSEAUX (§3, la touche ⇧@) et leurs pages.
+- **Preuve** : vérifié statiquement (tsc, Biome, `check-wgsl` 108/108, `pipeline-inventory --check`) ; tests unitaires
+  `tests/scanner-{pass,space,labels,strip}.test.ts` (26 tests avec l'état) ; `check:impact` 7 explorateurs, 0 échec ; graphes
+  27/27. **Observé** par une sonde e2e temporaire (M1 Max, sans fenêtre) : F-35 bas à Edwards (structure, chargement — 496 tuiles
+  dessinées, légende —, relief, identification), orbite (espace), un diagnostic de l'origine des distances (`renderer.scanDebug`)
+  qui a confirmé ciel et sol justes. **Non mesuré** : coût de la passe, sur les deux machines (SC9).
+- **Limites** : les étiquettes n'ont été vues sans trafic à portée (aucune) ; la vue d'orbite de la sonde, roulée, ne montrait pas
+  l'orbite clairement — sa géométrie est prouvée par les tests unitaires, son dessin reste à voir ; les anneaux du trou suivent la loi
+  de Schwarzschild (≈ pour un trou en rotation). **Prochaine étape** : SC9, le gros e2e (quatre scènes, chaque mode, onde et tenu, par
+  la touche, `__bh` et TARS, EV stable, coûts sur le M1 Max et kerr-mini), puis le retrait des sondes `zz-*`.
 
 ### 2026-12-18 13:39 UTC — PLAN-SCANNER-AAA SC0 : l'état du scanner, sa touche ⇧@, ses réglages, `__bh` et TARS (§19, vérification)
 

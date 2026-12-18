@@ -239,7 +239,18 @@ import { netAsk } from "./ui/netask";
 import { COOP_MISSIONS, roleMission } from "./game/coopmissions";
 import { SIDE_HOLDS } from "./input/spacepad";
 import { RadialWheel, type WheelItem } from "./ui/wheel";
-import { isScanMode, SCAN_MODES, ScanGesture, type ScanGestureEvent, Scanner, type ScanMode, stepGesture } from "./scanner/state";
+import { scanOrbitState } from "./scanner/orbit-state";
+import { ScanStrip } from "./ui/scanstrip";
+import {
+  isScanMode,
+  SCAN_MODES,
+  SCAN_WAVE_MS,
+  ScanGesture,
+  type ScanGestureEvent,
+  Scanner,
+  type ScanMode,
+  stepGesture,
+} from "./scanner/state";
 import { approachWheel } from "./ui/approach-wheel";
 import { Tablet } from "./ui/tablet";
 import { PhotoMode } from "./ui/photo";
@@ -4594,14 +4605,21 @@ async function main() {
     scheduleUrlSave();
   };
   /** the scanner's verbs — the key, the wheel, `__bh.scanner`, TARS: the same actions */
+  // (SC7: the scanner's sounds — the key's, __bh's and TARS's alike; the setting's)
+  const scanCue = (cue: "scan-pulse" | "scan-on" | "scan-off") => {
+    if (settings.scannerSound) sound.play(cue, SCAN_MODES.indexOf(scanner.mode));
+  };
   const scannerApi = {
     pulse(mode?: ScanMode) {
       if (mode) setScanMode(mode);
       scanner.pulse(performance.now(), settings.scannerMode);
+      scanCue("scan-pulse");
     },
     hold(on: boolean, mode?: ScanMode) {
       if (mode) setScanMode(mode);
+      const was = scanner.snapshot(performance.now()).held;
       scanner.hold(performance.now(), on, settings.scannerMode);
+      if (on !== was) scanCue(on ? "scan-on" : "scan-off");
     },
     mode(m: ScanMode) {
       setScanMode(m);
@@ -4609,8 +4627,21 @@ async function main() {
     stop() {
       scanner.stop(performance.now());
     },
-    state: () => scanner.snapshot(performance.now()),
+    // (drawn: the renderer's pass dispatched at the last frame; ready: its pipeline compiled — SC1)
+    state: () => ({
+      ...scanner.snapshot(performance.now()),
+      drawn: renderer?.scanDrawn ?? false,
+      ready: renderer?.scanPass?.ready ?? false,
+      // (SC3, SC6: the load mode's tiles counted, the space mode's figures — at their last frame)
+      load: renderer?.scanLoad ?? null,
+      space: renderer?.scanSpace ?? null,
+    }),
+    /** a lever of measure: the pulse held at k (its run's share) — repeatable captures; null: its clock */
+    pose(k: number | null) {
+      scanPose = k;
+    },
   };
+  let scanPose: number | null = null;
   const releaseControls = () => {
     mission.stop(t("Mission stopped — you have the controls"));
     // (the scanner's held scan off too — Backspace cuts every automatism: PLAN-SCANNER-AAA §2)
@@ -5887,6 +5918,7 @@ async function main() {
     ident: { fr: "Identification", en: "Identification" },
     space: { fr: "Espace", en: "Space" },
   };
+  const scanStrip = new ScanStrip(document.body, (m) => tr(scanModeLabels[m]));
   const scanWheelItems = (): WheelItem[] => [
     ...SCAN_MODES.map(
       (m): WheelItem => ({
@@ -5920,6 +5952,8 @@ async function main() {
     for (const did of fx.did) {
       if (did === "holdOn") panel.toast(tf("Scanner held: {0}", tr(scanModeLabels[settings.scannerMode])));
       else if (did === "holdOff") panel.toast(t("Scanner off"));
+      // (SC7: its sounds — the setting's)
+      scanCue(did === "pulse" ? "scan-pulse" : did === "holdOn" ? "scan-on" : "scan-off");
     }
   };
   /** the scanner's key as it went down (its up is that code's, whatever Shift does by then) */
@@ -13012,7 +13046,15 @@ async function main() {
       const now = performance.now();
       scanGestureDo(scanGesture.tick(now));
       if (isScanMode(settings.scannerMode)) scanner.setMode(settings.scannerMode);
-      renderer.scan = scanner.view(now);
+      renderer.scan = scanner.view(scanPose !== null && scanner.wave ? scanner.wave.at + scanPose * SCAN_WAVE_MS : now);
+      // (SC4, TAWS: the flown craft's height over the sea, while the scan shows and the craft flies)
+      renderer.scanCraft = renderer.scan.active ? (camera.jetFigures()?.h ?? null) : null;
+      // (SC6: the orbit flown about the body — the space mode's —, as the HUD reckons it)
+      const spaceOn =
+        renderer.scan.active && ((renderer.scan.held > 0 && renderer.scan.mode === "space") || renderer.scan.wave?.mode === "space");
+      renderer.scanOrbit = spaceOn ? scanOrbitState(camera, info, sim.time) : null;
+      // (SC7: its strip — its mode, the pulse or held, its legend)
+      scanStrip.update(renderer.scan, renderer.scanLoad, settings.scannerLabels);
     }
     const st = capped
       ? null

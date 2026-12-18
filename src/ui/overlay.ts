@@ -20,6 +20,8 @@ import { t } from "../i18n";
 import { safeFrame } from "./hud/safe";
 import type { NetTag } from "./netsession";
 import type { TrafficMark } from "../controller/traffic";
+import { type ScanLabel, scanLabels } from "../scanner/labels";
+import { unitsFor } from "./unitsys";
 
 /** The interface hidden: H, or the airport view's (ui/airportui.ts — its own panel only, no labels over the picture). */
 const uiHidden = () => document.body.classList.contains("hide-ui") || document.body.classList.contains("airport-mode");
@@ -74,10 +76,25 @@ export class ViewOverlay {
     const tele = this.telescopeView(cam);
     const tags = this.netTagsDrawn();
     const traffic = this.trafficDrawn();
+    const scan = tele ? [] : this.scanLabelsDrawn();
     const mag = this.renderer.offlineActive || uiHidden() ? [] : this.renderer.magnetoLabels;
     const key =
-      guide || this.camera.flyMode || marker || lock || hover || ship || tele || sky || tags.length || traffic.length || mag.length
+      guide ||
+      this.camera.flyMode ||
+      marker ||
+      lock ||
+      hover ||
+      ship ||
+      tele ||
+      sky ||
+      tags.length ||
+      traffic.length ||
+      mag.length ||
+      scan.length
         ? [
+            scan
+              .map((l) => `${l.x.toFixed(0)},${l.y.toFixed(0)},${l.s.toFixed(0)},${l.alpha.toFixed(2)},${l.flash.toFixed(2)},${l.id}`)
+              .join(";"),
             mag.map((m) => `${m.x.toFixed(3)},${m.y.toFixed(3)},${m.text}${m.note ?? ""}`).join(";"),
             traffic
               .map(
@@ -149,6 +166,7 @@ export class ViewOverlay {
     if (hover && hover.body !== marker?.body && !(lock && hover.body === this.settings.target)) this.drawHover(ctx, hover);
     if (ship) this.drawShipMarker(ctx, ship);
     if (traffic.length && !tele) this.drawTraffic(ctx, traffic);
+    if (scan.length) this.drawScanLabels(ctx, scan);
     if (mag.length && !tele) this.drawMagneto(ctx, mag);
     if (tags.length && !tele) this.drawNetTags(ctx, tags);
     if (!guide) return;
@@ -430,6 +448,90 @@ export class ViewOverlay {
     }
     // (the airport view's tags drawn: its e2e's probe — tests/e2e/airport-ui)
     this.overlay.dataset.tags = String(tags);
+    ctx.restore();
+  }
+
+  /** PLAN-SCANNER-AAA SC5: the scanner's ident labels on the screen (scanner/labels.ts) — each mark the scan reached, where it stands
+   *  from the eye, its brackets' half-size [px] from its radius */
+  private scanLabelsDrawn(): (ScanLabel & { x: number; y: number; s: number })[] {
+    const v = this.renderer.scan;
+    const f = this.renderer.scanFronts;
+    if (!v?.active || !f || !this.settings.scannerLabels || !this.trafficMarks.length || this.renderer.offlineActive || uiHidden())
+      return [];
+    const W = this.overlay.width,
+      H = this.overlay.height,
+      k = devicePixelRatio;
+    const tanH = Math.tan((this.settings.fov * Math.PI) / 360);
+    const s = this.settings;
+    const eye = s.ship && this.renderer.shipPose ? shipToCamera(this.renderer.shipPose, s.shipLookYaw, s.shipLookPitch).t : [0, 0, 0];
+    const at = new Map(this.trafficMarks.map((m) => [m.id, m]));
+    const labels = scanLabels(
+      this.trafficMarks.map((m) => ({ id: m.id, dist: m.dist, label: m.label, seen: this.labelAlpha.get(m.id) ?? 1 })),
+      v,
+      f,
+    );
+    const out: (ScanLabel & { x: number; y: number; s: number })[] = [];
+    for (const l of labels) {
+      const m = at.get(l.id)!;
+      const x = m.at[0] + eye[0]!,
+        y = m.at[1] + eye[1]!,
+        z = m.at[2] + eye[2]!;
+      if (z < 1) continue;
+      const px = ((x / z / (tanH * (W / H)) + 1) / 2) * W,
+        py = ((1 - y / z / tanH) / 2) * H;
+      if (px < -40 || px > W + 40 || py < -40 || py > H + 40) continue;
+      out.push({ ...l, x: px, y: py, s: Math.min(90 * k, Math.max(9 * k, ((m.r ?? 25) / z / tanH) * (H / 2))) });
+    }
+    return out;
+  }
+
+  /** SC5: each label — four corner brackets round the object, a hairline up to its class over its name and distance; the front's
+   *  flash as it reached it */
+  private drawScanLabels(ctx: CanvasRenderingContext2D, labels: ReturnType<ViewOverlay["scanLabelsDrawn"]>) {
+    const k = devicePixelRatio;
+    const u = unitsFor(this.settings);
+    const CLS: Record<ScanLabel["cls"], string> = { aircraft: t("AIRCRAFT"), ship: t("SHIP"), object: t("OBJECT") };
+    const TONE: Record<ScanLabel["cls"], string> = { aircraft: "124, 214, 255", ship: "120, 170, 255", object: "255, 196, 92" };
+    ctx.save();
+    ctx.lineWidth = 1.4 * k;
+    ctx.textAlign = "left";
+    ctx.textBaseline = "alphabetic";
+    for (const l of labels) {
+      const c = TONE[l.cls];
+      ctx.globalAlpha = Math.min(1, l.alpha);
+      ctx.strokeStyle = `rgba(${c}, ${0.85 + 0.15 * l.flash})`;
+      const s = l.s * (1 + 0.35 * l.flash);
+      const e = Math.max(4 * k, s * 0.4);
+      ctx.beginPath();
+      for (const [sx, sy] of [
+        [-1, -1],
+        [1, -1],
+        [1, 1],
+        [-1, 1],
+      ] as const) {
+        ctx.moveTo(l.x + sx * s, l.y + sy * (s - e));
+        ctx.lineTo(l.x + sx * s, l.y + sy * s);
+        ctx.lineTo(l.x + sx * (s - e), l.y + sy * s);
+      }
+      // (the hairline up and right to the text)
+      const tx = l.x + s + 6 * k;
+      const ty = l.y - s - 6 * k;
+      ctx.moveTo(l.x + s, l.y - s);
+      ctx.lineTo(tx, ty);
+      ctx.lineTo(tx + 14 * k, ty);
+      ctx.stroke();
+      if (l.flash > 0.02) {
+        ctx.fillStyle = `rgba(${c}, ${0.25 * l.flash})`;
+        ctx.fillRect(l.x - s, l.y - s, 2 * s, 2 * s);
+      }
+      const dist = `${u.dist(l.dist).toFixed(l.dist < 10_000 ? 1 : 0)} ${u.distName}`;
+      ctx.font = `700 ${9 * k}px ${MONO}`;
+      ctx.fillStyle = `rgba(${c}, 0.95)`;
+      ctx.fillText(`${CLS[l.cls]} · ${dist}`, tx + 2 * k, ty - 3 * k);
+      ctx.font = `600 ${11 * k}px ${MONO}`;
+      ctx.fillStyle = "rgba(236, 246, 255, 0.96)";
+      ctx.fillText(l.name, tx + 2 * k, ty + 12 * k);
+    }
     ctx.restore();
   }
 

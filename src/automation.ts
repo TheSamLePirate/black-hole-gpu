@@ -159,6 +159,8 @@ export interface BhContext {
     mode(m: import("./scanner/state").ScanMode): void;
     stop(): void;
     state(): import("./scanner/state").ScanStateSnapshot;
+    /** a lever of measure: the pulse held at k (0 … 1 of its run) — repeatable captures; null its clock again */
+    pose(k: number | null): void;
   };
   mission: Mission;
   cockpitScreens: CockpitScreens;
@@ -965,6 +967,8 @@ export function installBh(c: BhContext) {
         },
         stop: () => c.scanner.stop(),
         state: () => c.scanner.state(),
+        /** a lever of measure (SC1): the pulse held at k (0 … 1 of its run) for repeatable captures — null: its own clock */
+        pose: (k: number | null) => c.scanner.pose(k === null || k === undefined ? null : Math.min(1, Math.max(0, Number(k)))),
       },
       loads: {
         report: () => loadRegister.report(),

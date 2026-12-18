@@ -706,6 +706,7 @@ précision. F1–F4 : vaisseau, à pied, caméra libre, photo.
 | Volets · aérofrein | P · ⇧P |
 | Autopilote assisté (le pilote suit la consigne) | **⇧F4** |
 | **Tout relâcher** (mission, maintien, autopilote) | **Retour arrière** (Échap ouvre le menu pause) |
+| Scanner (depuis le 18 déc. 2026, PLAN-SCANNER-AAA) : appui court, une onde ; deux appuis, le scan tenu ; maintenu, la roue des modes. En mode **espace** : l'orbite volée autour du corps (la même conique que le HUD, sa partie cachée par le corps atténuée), le prograde, la sphère d'influence d'un corps qu'on approche, et près de Gargantua les anneaux de l'ombre, de l'ISCO, de 10 M et 20 M. Il ne touche à rien du vol ; Retour arrière l'éteint | ⇧@ (la touche à gauche du 1 sur un Mac) |
 | Pause · échelle d'accélération · temps réel | Espace · , . · / |
 
 La manette au clavier est un **débit** (0,6/s, 0,15/s en précision), appliqué seulement si aucun autopilote ne vole (ou

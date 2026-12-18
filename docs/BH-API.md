@@ -1313,7 +1313,20 @@ Display & HUD › Scanner and TARS's `scanner` tool. It reads the world; it chan
   `SCAN_WAVE_MS` (3.6 s).
 - `hold(on = true, mode?)`: the held scan on or off, eased in 0.9 s, out 0.7 s.
 - `mode(m)`: the mode for the next waves (throws on a name not of `modes`). `stop()`: the wave and the held scan off (Backspace too).
-- `state()` → `{ mode, held, heldPhase: "in" | "on" | "out" | null, wave: { mode, ageMs } | null, active, pulses }`.
+- `state()` → `{ mode, held, heldPhase: "in" | "on" | "out" | null, wave: { mode, ageMs } | null, active, pulses, drawn, ready }` —
+  `drawn`: the renderer's pass (`renderer.drawScan`, GRAPHICS-PIPELINE E21) dispatched at the last frame; `ready`: its pipeline
+  compiled (after stage 0's, off the start's path).
+- `pose(k | null)` — a lever of measure (SC1): the pulse held at `k` (0 … 1 of its run: the horizon reached at 0.75, the sky after)
+  for repeatable captures; `null` gives it its clock back.
+- `renderer.scan` (the frame's `ScanView`, set by main.ts), `renderer.scanCraft` (the flown craft's height over the sea, TAWS's
+  reference — null not flying), `renderer.scanPass` (`ScanPass`: `ready`, `compileMs`, `failed`, `floats` — the uniform written
+  at the last frame), `renderer.scanDrawn`; `renderer.scanLoad` (SC3: the load mode's tiles counted at its last frame —
+  `{ none, waiting, inFlight, coarse, fine, failed }` —, null when it does not show), `renderer.scanFronts` (SC5: `{ waveR,
+  waveWidth, heldR }` [m], the fronts the overlay's ident labels follow), `renderer.scanOrbit` (SC6: the craft's state about its
+  body, main.ts from `scanner/orbit-state.ts` — the space mode's orbit), `renderer.scanDebug` (a lever of measure: each pixel
+  coloured by where its distance came from — red the raster's, green the scene's depth, yellow the ground's shell in place of the
+  air's depth, blue the sky).
+- The strip: `#scan-strip` (`ui/scanstrip.ts`), its `data-mode` and `data-how` (`pulse` | `held`) while the scan shows.
 
 *Used in:* `tests/e2e/scanner.e2e.test.ts` (SC9).
 

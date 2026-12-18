@@ -273,6 +273,44 @@ export class Stage0 {
     this.noWire = null;
   }
 
+  /** PLAN-SCANNER-AAA: group 1's layout — the scanner's module is this one with its own entry appended (scanner/pass.ts) */
+  get wireLayout(): GPUBindGroupLayout {
+    return this.layout1;
+  }
+  private scanBound: { key: unknown[]; bind: GPUBindGroup } | null = null;
+  private noLines: GPUTexture | null = null;
+  /**
+   * The scanner's group 1: the raster's lines (a 1 × 1 stand-in when none were drawn this frame), distances and identities (stand-ins
+   * off the raster), the outlines, and its own copy of the image as `under` — one bind group kept while they are the same.
+   */
+  scanBind(r: { wire: GPUTexture | null; distance: GPUTexture; identity: GPUTexture } | null, under: GPUTexture): GPUBindGroup {
+    const tex = (format: GPUTextureFormat) =>
+      this.device.createTexture({ label: "scanner stand-in", size: [1, 1], format, usage: GPUTextureUsage.TEXTURE_BINDING });
+    this.noLines ??= tex("rgba8unorm");
+    const none = r ? null : (this.noScan ??= { distance: tex("rgba32float"), identity: tex("r32uint") });
+    const wire = r?.wire ?? this.noLines;
+    const distance = r?.distance ?? none!.distance;
+    const identity = r?.identity ?? none!.identity;
+    const key = [wire, distance, identity, under, this.outlineCells, this.outlinePieces];
+    const b = this.scanBound;
+    if (b && b.key.every((k, i) => k === key[i])) return b.bind;
+    const bind = this.device.createBindGroup({
+      label: "scanner wire",
+      layout: this.layout1,
+      entries: [
+        { binding: 0, resource: wire.createView() },
+        { binding: 1, resource: distance.createView() },
+        { binding: 2, resource: identity.createView() },
+        { binding: 3, resource: { buffer: this.outlineCells } },
+        { binding: 4, resource: { buffer: this.outlinePieces } },
+        { binding: 5, resource: under.createView() },
+      ],
+    });
+    this.scanBound = { key, bind };
+    return bind;
+  }
+  private noScan: { distance: GPUTexture; identity: GPUTexture } | null = null;
+
   private wireBind(w: { wire: GPUTexture; distance: GPUTexture; identity: GPUTexture } | null): GPUBindGroup {
     this.noUnder ??= this.device.createTexture({
       label: "stage 0 no under",
