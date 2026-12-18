@@ -9,7 +9,7 @@
 
 import type { Settings } from "../settings";
 import type { EnvId } from "./environment";
-import type { MachineClass, MachineFingerprint, Profile } from "./profiles";
+import { MACHINE_CLASSES, type MachineClass, type MachineFingerprint, type Profile } from "./profiles";
 import { KNOBS } from "./knobs";
 
 export const LOCAL_FORMAT = "kerr-local-profile";
@@ -47,6 +47,8 @@ export function localClass(lp: LocalProfile): MachineClass {
     label: lp.class.label,
     floorFps: lp.class.floorFps,
     aimFps: lp.class.aimFps,
+    // (the lab's class's cap, when the bench recognised one — the cap is the class's, not a measure)
+    fpsCap: MACHINE_CLASSES.find((c) => c.id === lp.class.id)?.fpsCap,
     match: { cores: lp.machine.cores, dpr: lp.machine.dpr },
   };
 }

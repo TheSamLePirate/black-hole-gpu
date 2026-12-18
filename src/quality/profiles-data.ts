@@ -250,11 +250,13 @@ export const PROFILES: readonly Profile[] = [
     settings: {
       realtimeBudget: 17,
       earthRasterScale: 0.6,
+      pixelRatio: 1,
     },
     p95: 29.1,
     p95Estimated: 17.87,
     governorsMs: 0,
-    source: "m1max-2026-12-15.json + m1max-2026-12-15-ladder.json (89023bb8f, 2026-12-15) — borrowed from E-MER",
+    source:
+      "m1max-2026-12-15.json + m1max-2026-12-15-ladder.json (89023bb8f, 2026-12-15) — borrowed from E-MER — tightened by D's big e2e (scripts/profiles.ts TIGHTEN)",
   },
   {
     machine: "m1max",

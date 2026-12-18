@@ -1,0 +1,91 @@
+{
+ "run": "2026-12-18T0207",
+ "variants": [
+  {
+   "label": "profil",
+   "inject": ""
+  },
+  {
+   "label": "profil2",
+   "inject": ""
+  }
+ ],
+ "rows": [
+  {
+   "label": "profil",
+   "n": 1,
+   "envs": [
+    {
+     "id": "j0",
+     "holds": true,
+     "fps": 59.9,
+     "ivP50": 16.7,
+     "ivP95": 28.1,
+     "gpuP50": 16.2,
+     "gpuP95": 23.3,
+     "images": 1192,
+     "block": 16,
+     "budget": 15,
+     "px": "1600x913"
+    }
+   ]
+  },
+  {
+   "label": "profil2",
+   "n": 2,
+   "envs": [
+    {
+     "id": "j0",
+     "holds": true,
+     "fps": 53.8,
+     "ivP50": 18.6,
+     "ivP95": 33.3,
+     "gpuP50": 18.8,
+     "gpuP95": 32.1,
+     "images": 963,
+     "block": 16,
+     "budget": 15,
+     "px": "1600x913"
+    }
+   ]
+  },
+  {
+   "label": "profil2",
+   "n": 3,
+   "envs": [
+    {
+     "id": "j0",
+     "holds": true,
+     "fps": 43.7,
+     "ivP50": 22.9,
+     "ivP95": 39.2,
+     "gpuP50": 23.1,
+     "gpuP95": 35.6,
+     "images": 837,
+     "block": 16,
+     "budget": 15,
+     "px": "1600x913"
+    }
+   ]
+  },
+  {
+   "label": "profil",
+   "n": 4,
+   "envs": [
+    {
+     "id": "j0",
+     "holds": true,
+     "fps": 42.4,
+     "ivP50": 23.6,
+     "ivP95": 39.1,
+     "gpuP50": 23.4,
+     "gpuP95": 36.9,
+     "images": 815,
+     "block": 16,
+     "budget": 15,
+     "px": "1600x913"
+    }
+   ]
+  }
+ ]
+}

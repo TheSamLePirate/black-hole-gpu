@@ -43,6 +43,9 @@ export interface MachineClass {
   /** the floor and the aim, images/s (Sam's D5: 30 on the M1 Max, 24 on kerr-mini; the aims 60 and 25) */
   floorFps: number;
   aimFps: number;
+  /** the frame rate cap the game takes on this machine when the player's is « Auto » (settings.fpsCap 0 — quality-policy
+   *  effectiveFpsCap); none: the display's rate */
+  fpsCap?: 30 | 60 | 120;
   /** the GPU's frame time hot (the state a long play leaves it in) over cool (the bench's) — the floor is judged sustained (J0 §2) */
   heat?: number;
   /** how it is told from the others: every field given must match (`tierMax`: the tier held at most — measured down from a guess) */
@@ -70,6 +73,9 @@ export const MACHINE_CLASSES: MachineClass[] = [
     label: "M1 Max",
     floorFps: 30,
     aimFps: 60,
+    // (Sam, 18 Dec 2026: « Plafond 60fps sur M1 » — the game bounded at 60 by default: its 120 Hz screen otherwise asks the GPU for
+    // twice the images of its aim, the machine heats up (the Kerr Bench's reference runs ended under Heavy pressure, docs/perf/kerr-bench/))
+    fpsCap: 60,
     // (15 Dec 2026, D's big e2e: GPU p50 at J0 16.5 → 25.4 ms, at the sea 16.9 → 25.2 ms, the machine at 90 °C after an hour of runs)
     heat: 1.5,
     match: { vendor: /apple/i, cores: 10 },

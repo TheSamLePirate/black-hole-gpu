@@ -38,6 +38,13 @@ export function governedBudget(
   return p !== undefined && automaticQuality(s) && s.realtimeBudget === QUALITY.game.realtimeBudget ? p : s.realtimeBudget;
 }
 
+/** The frame rate cap in force [images/s, 0: none — the display's rate]: the player's, or with « Auto » (0) the recognised machine
+ *  class's (quality/profiles.ts MachineClass.fpsCap — Sam, 18 Dec 2026: 60 on the M1 Max). Read by the main loop's cap and by the
+ *  renderer's frameBudget. */
+export function effectiveFpsCap(s: Pick<Settings, "fpsCap">, classCap: number | undefined): number {
+  return s.fpsCap > 0 ? s.fpsCap : (classCap ?? 0);
+}
+
 /**
  * Effective live values. Game's automatic mode caps them by the tier — only the values the Game
  * quality set: one raised or lowered by hand (the panel's "Custom") is the player's, kept as set

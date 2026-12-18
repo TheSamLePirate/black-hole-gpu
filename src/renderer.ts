@@ -158,6 +158,7 @@ import {
   earthDetailFor,
   effectiveQuality,
   earthMapQuality,
+  effectiveFpsCap,
   governedBudget,
   lightOn,
   type ProfileValues,
@@ -1445,7 +1446,8 @@ export class Renderer {
     let b = Math.max(8, governedBudget(s, this.profile));
     const r = this.refreshMs;
     if (r > 4) b = Math.max(1, Math.round(b / r)) * r * 0.9;
-    if (s.fpsCap > 0) b = Math.max(b, (1000 / s.fpsCap) * 0.9);
+    const cap = effectiveFpsCap(s, this.classFpsCap);
+    if (cap > 0) b = Math.max(b, (1000 / cap) * 0.9);
     return b;
   }
   /** the last frame's GPU time [ms] */
@@ -12518,6 +12520,8 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
    *  Game's automatic mode for the values the player left as the Game quality set them; null: none (an unknown machine, an
    *  environment not measured) */
   profile: ProfileValues | null = null;
+  /** the recognised machine class's frame rate cap, taken when the player's is « Auto » (main.ts, quality-policy effectiveFpsCap) */
+  classFpsCap = 0;
   /**
    * Whether the image is the scene's own (the tests wait for it before they look): the first frame out, the scene's
    * specialised kernel there (or given up — the general one drawing), none still compiling ahead (the surface's,

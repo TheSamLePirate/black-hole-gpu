@@ -34,6 +34,13 @@ const TIGHTEN: Record<string, Partial<Record<EnvId, Partial<Settings>>>> = {
     // « performance » over it held 47 images/s, p95 51 ms — run -235402)
     "E-METEO": { pixelRatio: 0.6, cloudDetail: "performance" },
   },
+  m1max: {
+    // (the city at its native Retina screen — 18 Dec 2026, « Fais le profil ville Retina »: the Game's ratio 1.25 there (dpr 2) held
+    // J0 fresh, 59.9 images/s, and fell hot, 38.9, p95 51.6 ms — run remote-results/inject-ab/2026-12-18T0130 —, the Kerr Bench's
+    // native reference 17.1 under Heavy/Trapping uncapped; ratio 1 held it fresh and hot, 60.2 / 43.7 images/s, p95 27.5 / 37.4 ms
+    // — run -2026-12-18T0151 —; the shading at a quarter bought nothing measurable over it. On a 1:1 screen ratio 1 changes nothing)
+    "E-VILLE": { pixelRatio: 1 },
+  },
 };
 
 /**

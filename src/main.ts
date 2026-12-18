@@ -322,6 +322,7 @@ import {
   displayRefresh,
   dynamicResolutionOn,
   earthDetailFor,
+  effectiveFpsCap,
   LOW_RATE_FLOOR,
   LOW_RATE_REFUSED_KEY,
   lighterSettings,
@@ -12690,16 +12691,18 @@ async function main() {
     // loop runs at each one: an image every n of them, n the cap's interval in refreshes; in milliseconds less a quarter refresh
     // the images fell 2 then 3 refreshes apart at 60 on a 120 Hz screen, 3 to 5 at 30 — a judder at every other image (Q6 I7,
     // tests/e2e/cadence.e2e.test.ts); before the refresh is measured, the interval less a fraction of one)
+    // (the cap in force: the player's, or with « Auto » the machine class's — 60 on the M1 Max, Sam 18 Dec 2026)
     const rfMs = renderer.refreshMs;
-    const capN = rfMs > 4 && settings.fpsCap > 0 ? Math.max(1, Math.round(1000 / settings.fpsCap / rfMs)) : 0;
+    const fpsCap = effectiveFpsCap(settings, renderer.classFpsCap);
+    const capN = rfMs > 4 && fpsCap > 0 ? Math.max(1, Math.round(1000 / fpsCap / rfMs)) : 0;
     // (a film captured frame by frame — __bh.film, PLAN-VIDEOS-PROMO PV0 —: a frame drawn only when the film asks one, so the one captured
     // is the step's own — its motion, its blur —, never a later one converging over the frozen scene)
     const filmWaits = filmHold.on && filmHold.n <= 0;
     const capped =
       filmWaits ||
-      (settings.fpsCap > 0 &&
+      (fpsCap > 0 &&
         !renderer.offlineActive &&
-        (capN > 0 ? (now - renderedAt) / rfMs < capN - 0.5 : now - renderedAt < 1000 / settings.fpsCap - 0.25 * (rfMs || 4)));
+        (capN > 0 ? (now - renderedAt) / rfMs < capN - 0.5 : now - renderedAt < 1000 / fpsCap - 0.25 * (rfMs || 4)));
     if (filmHold.on && !capped) filmHold.n--;
     frameGuard.run("sky", () => {
       if (!capped) cpuProf.time("sky chart", () => updateChart());
@@ -13025,6 +13028,7 @@ async function main() {
         // (D4 — the machine recognised, its profile in this environment: what the governors aim at and the tracer's precision, in
         // Game's automatic mode — quality/machine.ts)
         const profile = machineNow.update(renderer.adapter, renderer.refreshMs, envTracker.state.id, renderer.tier.level);
+        renderer.classFpsCap = machineNow.state.class?.fpsCap ?? 0;
         // (another profile — another environment —: the targets made again at its pixel ratio and the raster's scale)
         if (profile !== renderer.profile) {
           renderer.profile = profile;

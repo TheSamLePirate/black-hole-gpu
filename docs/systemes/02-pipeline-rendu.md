@@ -243,8 +243,10 @@ d’après le temps GPU mesuré de chaque image (callback de `submit`) :
 
 - Cible : `frameBudget(s)` = `max(8, realtimeBudget)` arrondi à un nombre entier de rafraîchissements de
   l’écran (`refreshMs`, médiane des intervalles de la boucle mesurée par `main.ts`), × 0,9 ; jamais moins
-  que l’intervalle de `fpsCap` × 0,9. Sur un écran 60 Hz, 16 ms devient 15 ms : une seule période, pas
-  de saccade 30/60.
+  que l’intervalle du plafond en vigueur × 0,9. Sur un écran 60 Hz, 16 ms devient 15 ms : une seule période, pas
+  de saccade 30/60. Le plafond en vigueur (`effectiveFpsCap`, quality-policy.ts) est `fpsCap` du joueur ; « Auto » (0)
+  prend celui de la classe de machine reconnue (`MachineClass.fpsCap` : 60 sur le M1 Max, décision de Sam du
+  18 déc. 2026), sinon la cadence de l’écran.
 - Chaque taille garde son temps mesuré (EMA 0,85/0,15) pendant `BLOCK_MEMORY = 20 s`. Les trois images
   qui suivent une création de ressources ou un reset de sonde sont ignorées (`eventFrames`) ; un pic est
   borné à 2 × la médiane des 15 dernières images.

@@ -1,0 +1,175 @@
+{
+ "run": "2026-12-18T0130",
+ "variants": [
+  {
+   "label": "base",
+   "inject": ""
+  },
+  {
+   "label": "r075",
+   "inject": "pixelRatio=0.75"
+  },
+  {
+   "label": "r075q",
+   "inject": "pixelRatio=0.75,earthRasterShading=quarter"
+  },
+  {
+   "label": "r06q",
+   "inject": "pixelRatio=0.6,earthRasterShading=quarter"
+  }
+ ],
+ "rows": [
+  {
+   "label": "base",
+   "n": 1,
+   "envs": [
+    {
+     "id": "j0",
+     "holds": true,
+     "fps": 59.9,
+     "ivP50": 16.7,
+     "ivP95": 27.2,
+     "gpuP50": 16.6,
+     "gpuP95": 23.7,
+     "images": 1170,
+     "block": 16,
+     "budget": 15,
+     "px": "1964x1120"
+    }
+   ]
+  },
+  {
+   "label": "r075",
+   "n": 2,
+   "envs": [
+    {
+     "id": "j0",
+     "holds": true,
+     "fps": 59.9,
+     "ivP50": 16.7,
+     "ivP95": 23,
+     "gpuP50": 11.1,
+     "gpuP95": 20.8,
+     "images": 1195,
+     "block": 16,
+     "budget": 15,
+     "px": "1200x685"
+    }
+   ]
+  },
+  {
+   "label": "r075q",
+   "n": 3,
+   "envs": [
+    {
+     "id": "j0",
+     "holds": true,
+     "fps": 60.2,
+     "ivP50": 16.6,
+     "ivP95": 22.3,
+     "gpuP50": 10.9,
+     "gpuP95": 19.7,
+     "images": 1196,
+     "block": 16,
+     "budget": 15,
+     "px": "1200x685"
+    }
+   ]
+  },
+  {
+   "label": "r06q",
+   "n": 4,
+   "envs": [
+    {
+     "id": "j0",
+     "holds": false,
+     "fps": 32.8,
+     "ivP50": 30.5,
+     "ivP95": 69.3,
+     "gpuP50": 33.7,
+     "gpuP95": 65.6,
+     "images": 567,
+     "block": 16,
+     "budget": 15,
+     "px": "960x548"
+    }
+   ]
+  },
+  {
+   "label": "r06q",
+   "n": 5,
+   "envs": [
+    {
+     "id": "j0",
+     "holds": true,
+     "fps": 60.2,
+     "ivP50": 16.6,
+     "ivP95": 22.6,
+     "gpuP50": 10.3,
+     "gpuP95": 21.8,
+     "images": 1194,
+     "block": 16,
+     "budget": 15,
+     "px": "960x548"
+    }
+   ]
+  },
+  {
+   "label": "r075q",
+   "n": 6,
+   "envs": [
+    {
+     "id": "j0",
+     "holds": true,
+     "fps": 59.5,
+     "ivP50": 16.8,
+     "ivP95": 32.5,
+     "gpuP50": 17,
+     "gpuP95": 27.8,
+     "images": 1139,
+     "block": 16,
+     "budget": 15,
+     "px": "1200x685"
+    }
+   ]
+  },
+  {
+   "label": "r075",
+   "n": 7,
+   "envs": [
+    {
+     "id": "j0",
+     "holds": true,
+     "fps": 57.1,
+     "ivP50": 17.5,
+     "ivP95": 34.7,
+     "gpuP50": 18.8,
+     "gpuP95": 32.1,
+     "images": 1040,
+     "block": 16,
+     "budget": 15,
+     "px": "1200x685"
+    }
+   ]
+  },
+  {
+   "label": "base",
+   "n": 8,
+   "envs": [
+    {
+     "id": "j0",
+     "holds": false,
+     "fps": 38.9,
+     "ivP50": 25.7,
+     "ivP95": 51.6,
+     "gpuP50": 27.4,
+     "gpuP95": 42.1,
+     "images": 693,
+     "block": 16,
+     "budget": 15,
+     "px": "1964x1120"
+    }
+   ]
+  }
+ ]
+}

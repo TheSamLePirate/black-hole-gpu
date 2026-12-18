@@ -11,7 +11,7 @@ import { ENVS, placeEnv } from "../lib/environments";
 // machine says less).
 // What it learns: passing, the floor held in every environment with the profile; failing, which environment and by how much — back to
 // D3's optimiser for it (RM5). Env: ENVS, SECONDS_EACH (20), FLOOR_MACHINE (label), FLOOR_OUT (docs/progress/reglages-machines/profils),
-// DATA_MAX_S (60). Duration: ~1.5 min an environment.
+// DATA_MAX_S (60), FLOOR_NATIVE (1: the display's own size and scale, with E2E_HEADED=1). Duration: ~1.5 min an environment.
 
 const SECONDS = Number(process.env.SECONDS_EACH ?? 20);
 const DATA_MAX_S = Number(process.env.DATA_MAX_S ?? 60);
@@ -92,7 +92,9 @@ describe.skipIf(!E2E)("the profiles played: the floor in each environment, this 
   beforeAll(async () => {
     mkdirSync(OUT, { recursive: true });
     thermals.push(thermal());
-    app = await App.boot({ width: 1600, height: 1000, hash: "scene=game:artemis", tiles: true });
+    // (FLOOR_NATIVE=1 with E2E_HEADED=1: full screen at the display's own size and scale — the player's Retina ×2, where Game's pixel
+    // ratio is 1.25, not the 1 of the lab's 1:1 page; the city's Retina profile, 18 Dec 2026)
+    app = await App.boot({ width: 1600, height: 1000, hash: "scene=game:artemis", tiles: true, native: process.env.FLOOR_NATIVE === "1" });
     await app.waitFor("__bh.renderer.firstFrameDoneAt > 0 && !!__bh.machine().fingerprint", 120_000);
     // (the player's game: the Game quality, automatic)
     await app.js(

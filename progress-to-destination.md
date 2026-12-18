@@ -25,12 +25,12 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 18 déc. 00:45 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 18 déc. 02:15 UTC)
 
 **Kerr Bench refait (17 déc., kerr-bench/3)** — `…/#bench` ou Mesurer › Kerr Bench : le jeu tel qu'il est livré, mesuré dans les
 dix environnements du plan des réglages, chacun jugé au plancher de la machine, avec ses attentes ; en profondeur complète, les coûts,
 le vol J0 et « Appliquer » (des profils gardés pour cette machine). Le rapport, sans donnée personnelle, est ce que les volontaires
-renvoient (EW3). Score : M1 Max 1000 (référence, Retina natif, cadence bornée à 60), kerr-mini 879. Trouvé : J0 sous le plancher du M1 Max au Retina natif (17 images/s, vue « ville »).
+renvoient (EW3). Score : M1 Max 1000 (référence, Retina natif, cadence bornée à 60), kerr-mini 879. Trouvé : J0 sous le plancher du M1 Max au Retina natif (17 images/s, vue « ville ») — **corrigé le 18 déc.** : profil ville du M1 Max au ratio 1 (4/4 au plancher, 42 images/s au plus chaud) et plafond « Auto » = 60 images/s sur la classe M1 Max.
 
 **Débogueur des chargements (17 déc.)** — Labo › ⋯ ou ⇧F10 : une frise en direct de tout ce que le jeu prépare. On y voit les noyaux
 et les pipelines compilés, les clés prédites (à temps, en retard, abandonnées), les étapes, le réseau, les textures, les tuiles et
@@ -188,6 +188,17 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-18 02:15 UTC — Le profil ville du M1 Max au Retina natif, et son plafond de cadence à 60
+
+- Contribution à la destination : §8 (performance : un palier borné et soutenu, contrat J0 §2) et PLAN-REGLAGES-MACHINES (KB3, D4) — J0, la scène de référence, sous le plancher du M1 Max à l'écran du joueur, ramenée au-dessus ; la machine bornée par défaut.
+- Réalisé :
+  - **Plafond « Auto »** (Sam : « Plafond 60fps sur M1 ») : `fpsCap` 0 prend le plafond de la classe reconnue — `MachineClass.fpsCap` (`src/quality/profiles.ts`, 60 sur `m1max`), `effectiveFpsCap` (`src/quality-policy.ts`), lu par la boucle (`src/main.ts`) et `renderer.frameBudget` (`renderer.classFpsCap`) ; le profil local du Kerr Bench reprend celui de sa classe de labo (`local-profile.ts`). Le libellé « Écran » devient « Auto », l'aide le dit (FR à jour). Test `tests/quality-policy.test.ts`.
+  - **Profil E-VILLE du M1 Max** : `TIGHTEN` `m1max` E-VILLE `{ pixelRatio: 1 }` (`scripts/profiles.ts` → `src/quality/profiles-data.ts`). Sonde `profile-floor` : `FLOOR_NATIVE=1` (la fenêtre à l'échelle de l'écran, Retina ×2).
+  - Docs : PLAN-REGLAGES-MACHINES (KB3), `docs/systemes/02-pipeline-rendu.md` (le plafond en vigueur), E2E-CATALOGUE (`FLOOR_NATIVE`), carnet `couts-reglages.md`.
+- Preuves : **mesuré** sur le M1 Max, plein écran Retina, 3 campagnes A/B en miroir (`remote-results/inject-ab/2026-12-18T0130`, `-T0151`, `-T0207`) : le ratio du Jeu 1,25 tenait frais (59,9 images/s) et tombait chaud (38,9, p95 51,6 ms) ; ratio 1 tient frais et chaud (60,2 / 43,7) ; le profil rejoué tel que le jeu le prend : 4/4 au plancher (59,9 → 42,4, p95 ≤ 39,2 ms, pression Heavy). Statique : tests unitaires (quality-policy, profiles, local-profile, i18n, bench, graphes), `tsc`, `check:impact` (5 explorateurs prouvés), `pipeline-inventory --check`, `profiles.ts --check`. **Non vérifié** : le Kerr Bench complet rejoué (score M1 Max inchangé tant qu'il n'est pas refait) ; le plafond sur un écran à 60 Hz (sans effet attendu, non mesuré) ; la qualité d'image à ratio 1 contre 1,25 jugée seulement sur captures.
+- Limites / transitions restantes : les données de la Terre ne se posaient pas en 90 s à J0 dans ces passages (la mesure est celle de l'arrivée) ; la dérive thermique le long d'une campagne pèse plus que l'ombrage au quart, qui n'a pas pu être départagé.
+- Suite : rejouer le Kerr Bench complet du M1 Max (sa référence 1000 date d'avant ce profil) ; les rapports des volontaires (EW3).
 
 ### 2026-12-18 00:45 UTC — Kerr Bench : les passages de référence du labo (M1 Max = 1000, kerr-mini = 879), la cadence bornée, l'écran du joueur
 

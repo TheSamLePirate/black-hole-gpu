@@ -980,8 +980,8 @@ export default {
   "The interface's panels blur the view behind them. The browser redoes that blur every frame the image changes, beside the tracer's work: off, the panels are tinted glass and the frame rate is higher.":
     "Les panneaux de l'interface floutent la vue derrière eux. Le navigateur refait ce flou à chaque image qui change, en plus du travail du traceur : désactivé, les panneaux sont du verre teinté et la fréquence d'images est plus élevée.",
   "Frame rate cap": "Limite de fréquence d'images",
-  "Images rendered per second at most. Display: as fast as the screen refreshes. A cap under it leaves the GPU room — steadier frames, a cooler laptop — and the automatic subsampling spends that room on a sharper image.":
-    "Nombre maximal d'images rendues par seconde. Écran : aussi vite que l'écran se rafraîchit. Une limite en dessous laisse de la marge au GPU — images plus régulières, portable plus frais — et le sous-échantillonnage automatique consacre cette marge à une image plus nette.",
+  "Images rendered per second at most. Auto: the machine's cap where the game knows it (60 on an M1 Max), else as fast as the screen refreshes. A cap under it leaves the GPU room — steadier frames, a cooler laptop — and the automatic subsampling spends that room on a sharper image.":
+    "Nombre maximal d'images rendues par seconde. Auto : la limite de la machine quand le jeu la connaît (60 sur un M1 Max), sinon aussi vite que l'écran se rafraîchit. Une limite en dessous laisse de la marge au GPU — images plus régulières, portable plus frais — et le sous-échantillonnage automatique consacre cette marge à une image plus nette.",
   Display: "Écran",
   "Frame budget": "Budget de trame",
   "GPU time per realtime frame that the automatic subsampling aims for: 30 ms ≈ 30 fps, 60 ms ≈ 15 fps with finer blocks (sharper while moving or while time runs). It is fitted to a whole number of the display's refreshes, a tenth under (16 ms on a 60 Hz screen: 15 ms — one refresh, no 30/60 judder).":

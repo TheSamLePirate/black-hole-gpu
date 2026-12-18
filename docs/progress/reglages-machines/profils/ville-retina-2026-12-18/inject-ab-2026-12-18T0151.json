@@ -1,0 +1,133 @@
+{
+ "run": "2026-12-18T0151",
+ "variants": [
+  {
+   "label": "r1",
+   "inject": "pixelRatio=1"
+  },
+  {
+   "label": "r1q",
+   "inject": "pixelRatio=1,earthRasterShading=quarter"
+  },
+  {
+   "label": "r075",
+   "inject": "pixelRatio=0.75"
+  }
+ ],
+ "rows": [
+  {
+   "label": "r1",
+   "n": 1,
+   "envs": [
+    {
+     "id": "j0",
+     "holds": true,
+     "fps": 60.2,
+     "ivP50": 16.6,
+     "ivP95": 27.5,
+     "gpuP50": 15.6,
+     "gpuP95": 22.2,
+     "images": 1194,
+     "block": 16,
+     "budget": 15,
+     "px": "1600x913"
+    }
+   ]
+  },
+  {
+   "label": "r1q",
+   "n": 2,
+   "envs": [
+    {
+     "id": "j0",
+     "holds": true,
+     "fps": 56.5,
+     "ivP50": 17.7,
+     "ivP95": 31.7,
+     "gpuP50": 17.9,
+     "gpuP95": 28.3,
+     "images": 1032,
+     "block": 16,
+     "budget": 15,
+     "px": "1600x913"
+    }
+   ]
+  },
+  {
+   "label": "r075",
+   "n": 3,
+   "envs": [
+    {
+     "id": "j0",
+     "holds": true,
+     "fps": 53.2,
+     "ivP50": 18.8,
+     "ivP95": 36.4,
+     "gpuP50": 19.7,
+     "gpuP95": 35.9,
+     "images": 974,
+     "block": 16,
+     "budget": 15,
+     "px": "1200x685"
+    }
+   ]
+  },
+  {
+   "label": "r075",
+   "n": 4,
+   "envs": [
+    {
+     "id": "j0",
+     "holds": true,
+     "fps": 50.5,
+     "ivP50": 19.8,
+     "ivP95": 39.2,
+     "gpuP50": 21.8,
+     "gpuP95": 34.2,
+     "images": 927,
+     "block": 16,
+     "budget": 15,
+     "px": "1200x685"
+    }
+   ]
+  },
+  {
+   "label": "r1q",
+   "n": 5,
+   "envs": [
+    {
+     "id": "j0",
+     "holds": true,
+     "fps": 46.1,
+     "ivP50": 21.7,
+     "ivP95": 36,
+     "gpuP50": 22.4,
+     "gpuP95": 34.9,
+     "images": 885,
+     "block": 16,
+     "budget": 15,
+     "px": "1600x913"
+    }
+   ]
+  },
+  {
+   "label": "r1",
+   "n": 6,
+   "envs": [
+    {
+     "id": "j0",
+     "holds": true,
+     "fps": 43.7,
+     "ivP50": 22.9,
+     "ivP95": 37.4,
+     "gpuP50": 23.4,
+     "gpuP95": 35.5,
+     "images": 836,
+     "block": 16,
+     "budget": 15,
+     "px": "1600x913"
+    }
+   ]
+  }
+ ]
+}

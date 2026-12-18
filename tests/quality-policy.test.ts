@@ -4,11 +4,27 @@ import {
   demotionEligible,
   dynamicResolutionOn,
   earthMapQuality,
+  effectiveFpsCap,
   effectiveQuality,
   promotionEligible,
 } from "../src/quality-policy";
 import { defaultSettings, QUALITY } from "../src/settings";
 import { cappedRatio, tierAt } from "../src/tier";
+import { MACHINE_CLASSES } from "../src/quality/profiles";
+
+// (Sam, 18 Dec 2026: « Plafond 60fps sur M1 » — the M1 Max's class bounds the game at 60 when the player's cap is « Auto »)
+test("the frame rate cap: the player's, else with Auto the machine class's", () => {
+  const m1 = MACHINE_CLASSES.find((c) => c.id === "m1max");
+  expect(m1?.fpsCap).toBe(60);
+  expect(effectiveFpsCap({ fpsCap: 0 }, m1?.fpsCap)).toBe(60);
+  // the player's choice wins, higher or lower
+  expect(effectiveFpsCap({ fpsCap: 120 }, 60)).toBe(120);
+  expect(effectiveFpsCap({ fpsCap: 30 }, 60)).toBe(30);
+  // a machine with no cap of its class, or not recognised: the display's rate
+  expect(effectiveFpsCap({ fpsCap: 0 }, MACHINE_CLASSES.find((c) => c.id === "kerr-mini")?.fpsCap)).toBe(0);
+  expect(effectiveFpsCap({ fpsCap: 0 }, undefined)).toBe(0);
+  expect(defaultSettings().fpsCap).toBe(0);
+});
 
 // (the Game quality as its preset sets it: automatic)
 const game = () => ({
