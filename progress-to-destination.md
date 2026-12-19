@@ -27,7 +27,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 
 ## État courant (tenu à jour à chaque lot — dernière mise à jour : 19 déc. 17:14 UTC)
 
-**Phares du monde (PH0–PH6, branche `feat/phares-aaa`, non fusionnée)** — 19 015 phares (OSM + Wikidata, ODbL, doublons retirés), rythmes, secteurs et portées testés ; halos, tours procédurales et pinceaux dans la brume (diffusion simple, passe `lighthouse beams`) vus à Ouessant de nuit, au brouillard et de jour (e2e `phares-nuit`), feux éteints le jour ; les dix phares patrimoniaux modélisés d'après leurs sources et vus de jour ; `__bh.lighthouses` et TARS. Rien mesuré ; PH7 (fiche, carte, école) à suivre.
+**Phares du monde (PH0–PH7, branche `feat/phares-aaa`, non fusionnée)** — 19 015 phares (OSM + Wikidata, ODbL, doublons retirés), rythmes, secteurs et portées testés ; halos, tours procédurales et pinceaux dans la brume (diffusion simple, passe `lighthouse beams`) vus à Ouessant de nuit, au brouillard et de jour (e2e `phares-nuit`), feux éteints le jour ; les dix phares patrimoniaux modélisés d'après leurs sources et vus de jour ; `__bh.lighthouses` et TARS ; PH7 : le scanner nomme les phares, leur fiche dans le panneau SIG, l'Atlas en carte marine (secteurs) — l'exercice d'école retiré par Sam. Rien mesuré ; PH8 (gros e2e, coûts) à suivre.
 
 **Passages sous bâtiment** — Pomier ouvert par correction locale des deux contours IGN, tuile 3p2. Contacts piétons libres aux 101 positions de l'axe sur relief chargé. Détection générale des passages non renseignés encore ouverte.
 
@@ -215,6 +215,23 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-19 20:40 UTC — Phares PH7 : scanner, fiche, Atlas (§19, §7)
+
+- **Contribution** : les phares deviennent lisibles comme un navigateur les lit (§19, l'expérience complète) — nommés par le
+  scanner, une fiche par phare, la carte marine sur l'Atlas —, par les mêmes verbes pour le joueur, `__bh` et TARS.
+- **Changements** (branche `feat/phares-aaa`, mode speed) :
+  - `0c833f575` : le scanner (⇧@, identification) étiquette les phares à 40 km au plus et au-dessus de l'horizon (« PHARE »).
+  - `a0734a88c` : la fiche du phare (`src/ui/lighthouse-card.ts`) dans le panneau SIG, par un clic sur la tour, par
+    `__bh.lighthouses.card` et par l'action TARS `card`.
+  - `357eec2dd` : l'Atlas (`src/ui/atlas-lighthouses.ts`) — de loin, les points du monde ; de près, les secteurs en arcs de
+    carte marine, la larme magenta, le nom et le caractère ; un clic ouvre la fiche ou pose la caméra.
+- **Décision de Sam** (19 déc.) : pas d'exercice d'école ; il est retiré du plan.
+- **Preuves** : vérifié statiquement. Unitaires `scanner-labels`, `lighthouses-heritage`, `lighthouses-card` (4) et
+  `lighthouses-atlas` (4), avec leurs témoins. `tsc`, Biome, i18n et `proof-map --check` passent. Un e2e `phares-nuit`
+  `PH_PARTS=ph7` est lancé par un agent ; son résultat n'était pas connu à l'écriture de cette entrée.
+- **Non fait** : aucune mesure (le scanner et l'Atlas dessinent sur des canevas 2D, hors frame GPU).
+- **Prochaine étape** : PH8, le gros e2e de fin et les coûts sur les deux machines.
 
 ### 2026-12-19 18:24 UTC — Phares PH0–PH3 : la base, le feu exact, la couche, les halos (§19, §7)
 

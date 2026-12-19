@@ -41,7 +41,7 @@
 | PH4 | Tours par profils (l'optique retirée : vitrage opaque) | vu de jour, non mesuré (19 déc.) |
 | PH5 | Pinceaux, feux éteints le jour | vu de nuit, au brouillard et de jour ; non mesuré (19 déc.) |
 | PH6 | Phares patrimoniaux | les dix modélisés d'après leurs sources, vus de jour ; non mesuré (19 déc.) |
-| PH7 | Fiche, scanner, carte, école | scanner, fiche et Atlas faits (19 déc.) ; école à faire |
+| PH7 | Fiche, scanner, carte (l'exercice d'école retiré par Sam, 19 déc.) | faits (19 déc.), non mesurés |
 | PH8 | Gros e2e de fin, coûts sur les deux machines | à faire |
 
 ## 4. Journal du plan
@@ -247,3 +247,8 @@
   secteurs, des noms, et le clic sur le Créac'h le choisit ; de loin, les points ; témoins : la couche éteinte ne dessine ni ne
   choisit rien, un clic en pleine mer ne choisit rien. Non vu en jeu, non mesuré (le dessin est sur le canevas de l'Atlas, hors
   de la frame du jeu).
+
+### 2026-12-19 — PH7 clos : pas d'exercice d'école (décision de Sam)
+
+- Sam, 19 déc. : « pas d'exercice école ». L'exercice « reconnaître un feu » prévu par l'analyse est retiré du plan, pas remis à
+  plus tard. PH7 = le scanner, la fiche et l'Atlas, faits ci-dessus.
