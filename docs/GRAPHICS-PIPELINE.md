@@ -397,7 +397,7 @@ Famille de budget : la même que `traffic lamps`. Mesure : profileur, libellé `
 - **Phares patrimoniaux (PH6, 19 déc.)** : les dix de Sam (Cordouan, Ar-Men, la Jument, le Créac'h, Eckmühl, la tour d'Hercule,
   Bell Rock, Fastnet, Eddystone, Hook Head), reconnus par leur élément Wikidata, ont leur propre maillage décrit pièce par pièce
   d'après leurs sources (`src/world/lighthouses/heritage.ts`, `heritage-mesh.ts`) : même passe, mêmes matériaux 90 et 159, même
-  clé `lh:<id>`. De 1 500 à 4 900 triangles chacun (moins de 15 000, la règle des grues). Dessinés jusqu'à 20 km de l'œil
+  clé `lh:<id>`. De 1 400 à 4 800 triangles chacun (moins de 15 000, la règle des grues). Dessinés jusqu'à 20 km de l'œil
   (`HERITAGE_REACH`), toujours parmi les 3 tours au plus ; leur pied posé à la hauteur que disent les sources (rocher, plate-forme)
   ou sur le relief lu.
 - **Bâtiments masqués** (PH6) : sous chaque tour patrimoniale dessinée (pas sous les génériques : un masque changé redemande la

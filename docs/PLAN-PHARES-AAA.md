@@ -203,8 +203,8 @@
     scène proche, un vol côtier la redemanderait à chaque phare.
   - Le récif d'Hercule à l'envers (son sommet sous l'eau) : retiré, et un récif au sommet immergé fait d'une seule pente.
   - La tour générique en trop à Fastnet (ci-dessus).
-- **Preuves** : 8 unitaires (`tests/lighthouses-heritage.test.ts`) — les dix trouvés une fois dans la base ; budget (1 500 à
-  4 900 triangles, sous 15 000) ; hauteur ; lanterne et focale des sources (à 7 m près, la marée et les estimations) ; Bell Rock au
+- **Preuves** : 8 unitaires (`tests/lighthouses-heritage.test.ts`) — les dix trouvés une fois dans la base ; budget (1 400 à
+  4 800 triangles, sous 15 000) ; hauteur ; lanterne et focale des sources (à 7 m près, la marée et les estimations) ; Bell Rock au
   diamètre de Stevenson à 1 % (témoin : un rayon déplacé vu) ; les bandes ; le corps carré d'Hercule et sa rampe ; le masque
   (témoin : un anneau trop petit le manque) ; un phare hors liste garde la tour générique.
 - **Limites** : la crête du Fastnet reste un bloc anguleux ; les annexes ne sont pas modélisées (sauf les abris d'Ar-Men ; en France
