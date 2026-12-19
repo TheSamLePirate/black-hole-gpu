@@ -50,3 +50,16 @@ test("PLAN-J1 J1-5: the craft's words at the top of the object space, the instan
   expect(craftInstanceOf(packSurfaceId(1234, 1))).toBeNull();
   expect(craftInstanceOf(0)).toBeNull();
 });
+
+test("(PLAN-CLOTURES-PISCINES-AAA CP3) among the painted structures, a wall, fence or hedge and a pool by their leaf", () => {
+  const S = RASTER_CODE_SCALE;
+  // (a rendered wall: 11 + 0.5 / 16; a hedge: 11 + 6.5 / 16; a pool's water 12.25, its coping 12.75)
+  expect(decodeSurface([0, 11 + 0.5 / 16, 40, RASTER_CODE.turbine * S], 3)).toMatchObject({ kind: "barrier", object: 0 });
+  expect(decodeSurface([0, 11 + 6.5 / 16, 40, RASTER_CODE.turbine * S], 3).kind).toBe("barrier");
+  expect(decodeSurface([0, 12.25, 40, RASTER_CODE.turbine * S], 3).kind).toBe("pool");
+  expect(decodeSurface([0, 12.75, 40, RASTER_CODE.turbine * S], 3).kind).toBe("pool");
+  // (a turbine — no leaf —, a car — 4 + its paint —, a notable bridge's painted part — 10 + its paint — stay what they were)
+  expect(decodeSurface([0, 0, 40, RASTER_CODE.turbine * S], 3).kind).toBe("turbine");
+  expect(decodeSurface([0, 4.25, 40, RASTER_CODE.turbine * S], 3).kind).toBe("turbine");
+  expect(decodeSurface([0, 10.5, 40, RASTER_CODE.turbine * S], 3).kind).toBe("turbine");
+});

@@ -23,7 +23,9 @@ test("a cable opened across its line and the view (its line from its triangle's 
 });
 
 test("its distance a cylinder's front where it covers its pixels whole; its coverage alone under that", () => {
-  expect(shade).toContain("if (v.bridge > 4.5 && v.pyl.x > 0.999) {");
+  // (PLAN-CLOTURES-PISCINES-AAA CP2: the cables alone — 5 —, a see-through fence — 6 — its own pattern)
+  expect(shade).toContain("if (v.bridge > 4.5 && v.bridge < 5.5 && v.pyl.x > 0.999) {");
+  expect(shade).toContain("if (v.bridge > 3.5 && v.bridge < 5.5) {");
   expect(shade).toContain("dist = d - 0.5 * v.pyl.w * sqrt(max(1.0 - a * a, 0.0));");
   expect(shade).toContain("return vec4f(dist, v.leaf, dist, code");
   // (the coverage's discard, the conductors' — no shimmer at a distance — kept for it)

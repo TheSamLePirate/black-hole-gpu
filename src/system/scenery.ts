@@ -310,7 +310,9 @@ export class EarthScenery {
       this.forestPrepared !== this.forestPreparedApplied ||
       this.parkedCars !== this.parkedCarsApplied ||
       this.furniture !== this.furnitureApplied ||
-      this.cellRoads !== this.cellRoadsApplied;
+      this.cellRoads !== this.cellRoadsApplied ||
+      this.barriers !== this.barriersApplied;
+    this.barriersApplied = this.barriers;
     this.meshCellsApplied = this.meshCells;
     this.forestPreparedApplied = this.forestPrepared;
     this.parkedCarsApplied = this.parkedCars;
@@ -354,7 +356,7 @@ export class EarthScenery {
       held ?? (this.data?.lat != null && this.data?.lon != null ? { lat: this.data.lat, lon: this.data.lon } : null),
       sceneryBox(0, 0, mode, reach).radius,
     );
-    const settingsKey = `:${mode}:${satellite}:${reach}:${this.ign}:${this.overture}:${this.lamps}:${this.corridor}:m${this.meshCells ? 1 : 0}:f${this.forestPrepared ? 1 : 0}:p${this.parkedCars ? 1 : 0}:u${this.furniture ? 1 : 0}:r${this.cellRoads ? 1 : 0}:sb${this.surveyedBridges ? 1 : 0}:rw${this.trafficRunwayRevision}:lv${this.levelsGen}:sr${this.streetRevision}:gm${buildingMasks().revision}`;
+    const settingsKey = `:${mode}:${satellite}:${reach}:${this.ign}:${this.overture}:${this.lamps}:${this.corridor}:m${this.meshCells ? 1 : 0}:f${this.forestPrepared ? 1 : 0}:p${this.parkedCars ? 1 : 0}:u${this.furniture ? 1 : 0}:r${this.cellRoads ? 1 : 0}:bw${this.barriers ? 1 : 0}:sb${this.surveyedBridges ? 1 : 0}:rw${this.trafficRunwayRevision}:lv${this.levelsGen}:sr${this.streetRevision}:gm${buildingMasks().revision}`;
     if (held && !F && this.requested.endsWith(settingsKey)) {
       const off = Math.hypot((held.lat - wanted.lat / D) * 111320, wrapLon(held.lon - wanted.lon / D) * 111320 * Math.cos(held.lat * D));
       if (off < CENTRE_HOLD_M * reach * (this.fastFlight() ? QUICK_SHARE : 1)) c = held;
@@ -558,6 +560,7 @@ export class EarthScenery {
         ...(this.parkedCars ? { parkedCars: true } : {}),
         ...(this.furniture ? { furniture: true } : {}),
         ...(this.cellRoads ? { cellRoads: true } : {}),
+        ...(this.barriers ? {} : { barriers: false }),
         eye: [geo.lat / D, geo.lon / D],
         ...(quick ? { quick: QUICK_SHARE } : {}),
         swGate: swControls(),
@@ -689,6 +692,10 @@ export class EarthScenery {
   private forestPreparedApplied = false;
   /** PLAN-J8 VB4: the parked cars on the street cells' places (renderer.parkedCarsOn); changed, the scene made again */
   parkedCars = false;
+  /** PLAN-CLOTURES-PISCINES-AAA CP3: the walls, fences, hedges and pools (renderer.barriersOn, a lever — the A/B's); changed, the scene
+   *  made again */
+  barriers = true;
+  private barriersApplied = true;
   /** (3 Dec 2026) the famous bridges a survey publishes drawn from its mesh (notable-mesh.ts — renderer.surveyedBridgesOn); off,
    *  their parametric parts; changed, the scene made again */
   surveyedBridges = true;
@@ -1009,6 +1016,12 @@ export class EarthScenery {
       overtureTiles: d?.overtureTiles ?? 0,
       /** (Q8 D1) the wind turbines drawn */
       turbines: d?.turbines ?? 0,
+      /** (PLAN-CLOTURES-PISCINES-AAA CP1) the walls, fences and hedges drawn (their lines), the swimming pools, their triangles, and
+       *  the reach round the scene's centre they are drawn within [m] */
+      barriers: d?.barriers ?? 0,
+      pools: d?.pools ?? 0,
+      detailTriangles: d?.detailTriangles ?? 0,
+      barrierReachM: d?.barrierReachM ?? 0,
       /** (Q8 D1) the high-voltage pylons drawn */
       pylons: d?.pylons ?? 0,
       /** (Q8 D1) the spans of conductors drawn */

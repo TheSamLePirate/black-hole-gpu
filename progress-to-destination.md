@@ -25,7 +25,11 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 19 déc. 17:14 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 19 déc. 18:25 UTC)
+
+**Murs, clôtures, haies, piscines (PLAN-CLOTURES-PISCINES-AAA, branche `feat/clotures-piscines-aaa`)** — CP0–CP4 faits : lus
+dans Overture « base » déjà chargé, posés sur le sol WGS84 de la scène, dessinés par la passe des maillages et `shadeLite`. L'e2e
+`barriers-pools` est vert sur le M1 Max. Coût GPU par passe et kerr-mini non mesurés ; contact (CP5) et couche lointaine (CP6) à venir.
 
 **Passages sous bâtiment** — Pomier ouvert par correction locale des deux contours IGN, tuile 3p2. Contacts piétons libres aux 101 positions de l'axe sur relief chargé. Détection générale des passages non renseignés encore ouverte.
 
@@ -213,6 +217,42 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-19 18:25 UTC — Murs, clôtures, haies et piscines près du sol (§7, §19, §20)
+
+- Contribution à la destination : le contenu au ras du sol (§19 : drone, hélicoptère, approche, piéton) sans passe, pipeline ni
+  liaison nouvelle. La passe des maillages du décor (C6b) et `shadeLite` portent un nouveau domaine de contenu (§20 : réutiliser
+  la passe existante).
+- Réalisé (branche `feat/clotures-piscines-aaa`, worktree `../black-hole-gpu-clotures`) :
+  - plan [PLAN-CLOTURES-PISCINES-AAA](docs/PLAN-CLOTURES-PISCINES-AAA.md) ;
+  - `src/system/barriers.ts` : décodage d'Overture `infrastructure`/`water`, géométrie des murs, clôtures, haies,
+    soutènements, remparts et piscines ;
+  - worker du décor : même lecture des tuiles z 13, portée 900 m × `reach`, sol WGS84 de la scène, budget d'octets ;
+  - `packScenery` : liste `details` ;
+  - `meshVs`/`meshShade`/`meshShadowVs` : motifs des clôtures ajourées, tramés, hors ombre ;
+  - `trace.wgsl barrierLook` : 14 matériaux, eau de piscine ;
+  - `surface-id` : `barrier`/`pool` ;
+  - levier de mesure `renderer.barriersOn` ;
+  - e2e `barriers-pools`.
+  - Docs : GRAPHICS-PIPELINE, BH-API, E2E-CATALOGUE, carte.
+- Preuves :
+  - 10 tests `barriers.test.ts` et 28 tests liés passent ; `check-wgsl` 108/108 ; `tsc` propre ;
+  - `check:proofs`, `check:impact` (keys-explore 9/9) et `pipeline-inventory --check` passent ;
+  - e2e `barriers-pools` vert (M1 Max headless, 12 vérifications, 0 erreur GPU) ;
+  - comptes mesurés : Hyères 1 292 lignes et 1 185 piscines ; Passy 1 548 lignes ;
+  - pixels changés hors du bruit A/A : 2,37 / 0,65 / 1,86 % ;
+  - intervalle d'image avec/sans dans le bruit (GRAPHICS-PIPELINE, section du plan) ;
+  - observé en captures : piscines au droit de l'orthophoto, murs le long des rues.
+- Limites / non vérifié :
+  - **coût GPU par passe non mesuré**, kerr-mini non mesuré ;
+  - le scanner colore encore les clôtures comme une éolienne ;
+  - pas de contact (un drone traverse un mur) ;
+  - grillage lointain en bande pointillée ;
+  - OSM inégal (bocage presque vide).
+  - Échec unitaire préexistant de `scenery-raster-mesh` (« near facade… ») sur acd245501, sans lien avec ce lot.
+  - Bruit A/A de 4,4 % à 12 m (arbre, lampadaires) entre deux reconstructions du décor, à examiner hors de ce plan.
+- Suite : mesure `gpuTimes` sur kerr-mini, couleur du scanner, CP5 (contact, portails), CP6 (cellules rue, cadastre, LiDAR) sur
+  décision de Sam.
 
 ### 2026-12-19 17:14 UTC — Pomier, continuité de la chaussée sous le bâti (§7, §19)
 

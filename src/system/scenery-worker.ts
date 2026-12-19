@@ -35,6 +35,18 @@ import {
 } from "./pylons";
 import { fetchRange, OVERTURE_BUCKET, OVERTURE_LIST, OVERTURE_Z, overtureReleases, overtureUrl, PmTiles } from "./pmtiles";
 import { overtureBaseUrl, TURBINE_MAX, TURBINE_REACH_M, TURBINE_Z, type Turbine, type TurbineMesh, turbineMesh } from "./turbines";
+import {
+  BARRIER_REACH_HIGH_M,
+  BARRIER_REACH_M,
+  BARRIER_SEGMENTS_MAX,
+  barrierMesh,
+  clipToTile,
+  DetailCache,
+  type DetailMesh,
+  type DetailTile,
+  POOLS_MAX,
+  poolMesh,
+} from "./barriers";
 import { SwissGround } from "./national";
 import { MapterhornGround } from "./usa-ground";
 import {
@@ -214,6 +226,8 @@ const FETCH_CACHE_ONE = 24 * 1024 * 1024;
 /** the BD TOPO's tiles loading at once in a scene (the Service Worker's budget orders them with the IGN's other requests) */
 const BDTOPO_RUNNERS = 6;
 const infrastructure = new InfrastructureCache();
+/** (PLAN-CLOTURES-PISCINES-AAA CP1) the base tiles' walls, fences, hedges and pools near the scenes, decoded */
+const detailTiles = new DetailCache();
 const fetchCache = new Map<string, { status: number; headers: [string, string][]; body: ArrayBuffer }>();
 let fetchCacheBytes = 0;
 /** the cache's bound now: FETCH_CACHE_BYTES, or the request's own (lightSceneryStream on a small machine — SceneryRequest.fetchCacheMiB) */
@@ -498,6 +512,8 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
     networkBytes += Number(r.headers.get("content-length")) || 0;
     return r;
   };
+  // (PLAN-CLOTURES-PISCINES-AAA CP1: the walls, fences, hedges and pools drawn within this of the centre)
+  const barrierReach = (q.mode === "high" ? BARRIER_REACH_HIGH_M : BARRIER_REACH_M) * Math.max(q.reach, 0.5);
   // (Q8 D1: the base theme's infrastructure tiles round the centre — turbines, power lines — asked now, beside the other sources,
   // read at the end: the scene not held for them — 21.6 s at Allaines from 60 m when they were asked last, 5 Nov 2026)
   const infraTiles = (async () => {
@@ -520,20 +536,29 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
       const n13 = 2 ** TURBINE_Z;
       // (the tiles six at a time, the nearest first)
       const tiles = tilesWithin(TURBINE_Z, q.lat, q.lon, TURBINE_REACH_M);
-      const prepared: { t: (typeof tiles)[number]; features: ReturnType<typeof infrastructureTile> }[] = [];
+      const prepared: { t: (typeof tiles)[number]; features: ReturnType<typeof infrastructureTile>; detail: DetailTile | null }[] = [];
       let cursor = 0;
       const read = async () => {
         while (cursor < tiles.length && !gone.signal.aborted) {
           const index = cursor++,
             t = tiles[index]!;
           const x = ((t.x % n13) + n13) % n13;
-          const features = await infrastructure
-            .read(`${pm!.url}/${TURBINE_Z}/${x}/${t.y}`, () => pm!.tile(TURBINE_Z, x, t.y))
-            .catch((err) => {
-              if (!gone.signal.aborted && surveyErrors.length < 4) surveyErrors.push(`infrastructure: ${String(err).slice(0, 200)}`);
-              return [];
-            });
-          prepared[index] = { t, features };
+          // (CP1: the tile's bytes read once for both: its infrastructure, and near the centre its barriers and pools)
+          let raw: Promise<Uint8Array | null> | undefined;
+          const load = () => (raw ??= pm!.tile(TURBINE_Z, x, t.y));
+          const key = `${pm!.url}/${TURBINE_Z}/${x}/${t.y}`;
+          const features = await infrastructure.read(key, load).catch((err) => {
+            if (!gone.signal.aborted && surveyErrors.length < 4) surveyErrors.push(`infrastructure: ${String(err).slice(0, 200)}`);
+            return [];
+          });
+          const detail =
+            t.d <= barrierReach && q.barriers !== false
+              ? await detailTiles.read(key, load).catch((err) => {
+                  if (!gone.signal.aborted && surveyErrors.length < 4) surveyErrors.push(`barriers: ${String(err).slice(0, 200)}`);
+                  return null;
+                })
+              : null;
+          prepared[index] = { t, features, detail };
         }
       };
       await Promise.all(Array.from({ length: Math.min(6, tiles.length) }, read));
@@ -2686,6 +2711,110 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
   } catch (e) {
     if (surveyErrors.length < 4) surveyErrors.push(`turbines: ${String(e).slice(0, 200)}`);
   }
+  // (PLAN-CLOTURES-PISCINES-AAA CP1: the walls, fences, hedges and pools within barrierReach — each tile's own part of a line (its
+  // buffer's copy left to its neighbour), a pool by the tile holding its middle —, on the scene's ground, the nearest first, within
+  // the segments' cap and the scene's bytes; none on any failure, the scene whole)
+  const details: DetailMesh[] = [];
+  let barrierCount = 0,
+    poolCount = 0,
+    detailTriangles = 0;
+  try {
+    const infra = await infraTiles;
+    if (infra) {
+      const n13 = 2 ** TURBINE_Z;
+      const cosL = Math.max(0.05, Math.cos(q.lat * D));
+      // (the frame's flat inverse — to a few decimetres within the reach —: a point's place for its ground's height)
+      const geoAt = (x: number, y: number) => ({ lat: q.lat + y / 111_132, lon: q.lon + x / (111_320 * cosL) });
+      let lastH = 0;
+      const ground = (x: number, y: number) => {
+        const g = geoAt(x, y);
+        const h = heightNow(g.lat, g.lon) ?? lastH;
+        lastH = h;
+        return localPoint(frame, g.lat, g.lon, h)[2];
+      };
+      type Cand = {
+        d: number;
+        lat: number;
+        lon: number;
+        line?: [number, number][];
+        spec?: DetailTile["barriers"][number]["spec"];
+        rings?: [number, number][][];
+      };
+      const cands: Cand[] = [];
+      for (const { t, detail } of infra) {
+        if (!detail) continue;
+        const e = detail.extent;
+        const geo = (p: { x: number; y: number }) => ({
+          lon: ((t.x + p.x / e) / n13) * 360 - 180,
+          lat: (Math.atan(Math.sinh(Math.PI * (1 - (2 * (t.y + p.y / e)) / n13))) * 180) / Math.PI,
+        });
+        const local = (p: { x: number; y: number }): [number, number] => {
+          const g = geo(p),
+            lp = localPoint(frame, g.lat, g.lon, 0);
+          return [lp[0], lp[1]];
+        };
+        for (const b of detail.barriers)
+          for (const part of clipToTile(b.points, e)) {
+            const line = part.map(local);
+            let d = Infinity;
+            for (const [x, y] of line) d = Math.min(d, Math.hypot(x, y));
+            if (d > barrierReach) continue;
+            const g0 = geo(part[0]!);
+            if (objectMasks.length && maskedAt(g0.lat, g0.lon, objectMasks)) continue;
+            cands.push({ d, lat: g0.lat, lon: g0.lon, line, spec: b.spec });
+          }
+        for (const p of detail.pools) {
+          const outer = p.rings[0];
+          if (!outer?.length) continue;
+          let cx = 0,
+            cy = 0;
+          for (const v of outer) {
+            cx += v.x / outer.length;
+            cy += v.y / outer.length;
+          }
+          if (cx < 0 || cy < 0 || cx >= e || cy >= e) continue;
+          const c = geo({ x: cx, y: cy }),
+            lp = localPoint(frame, c.lat, c.lon, 0);
+          const d = Math.hypot(lp[0], lp[1]);
+          if (d > barrierReach) continue;
+          if (objectMasks.length && maskedAt(c.lat, c.lon, objectMasks)) continue;
+          cands.push({ d, lat: c.lat, lon: c.lon, rings: p.rings.map((r) => r.map(local)) });
+        }
+      }
+      cands.sort((a, b) => a.d - b.d);
+      let segments = 0;
+      for (const c of cands) {
+        if (segments >= BARRIER_SEGMENTS_MAX) break;
+        if (c.rings && poolCount >= POOLS_MAX) continue;
+        lastH = await height(c.lat, c.lon);
+        const pieces: DetailMesh[] = [];
+        if (c.line && c.spec) {
+          const m = barrierMesh(c.line, c.spec, ground);
+          if (m) pieces.push(m);
+        } else if (c.rings) {
+          const m = poolMesh(c.rings, ground);
+          if (m) pieces.push(m.water, m.coping);
+        }
+        if (!pieces.length) continue;
+        let bytes = 0,
+          tris = 0;
+        for (const m of pieces) {
+          bytes += m.positions.length * 4 + m.triangles.length * 4 + (m.triangles.length / 3) * 4;
+          tris += m.triangles.length / 3;
+        }
+        if (storedBytes + bytes > budget - 2 * 1024 * 1024) break;
+        storedBytes += bytes;
+        details.push(...pieces);
+        detailTriangles += tris;
+        segments += Math.ceil(tris / 6);
+        if (c.rings) poolCount++;
+        else barrierCount++;
+      }
+    }
+  } catch (e) {
+    if (surveyErrors.length < 4) surveyErrors.push(`barriers: ${String(e).slice(0, 200)}`);
+  }
+  phase("barriers");
   // (Q8 D1: the cars — PLAN-J8 VB6 since 17 Nov 2026: each road's line, on the ground, one stream each way (traffic.ts carsAlong, the
   // approaches session's: one speed, phases from the abscissa — a car leaving a piece is the one entering the next), the nearest pieces
   // first; none on any failure)
@@ -3123,6 +3252,7 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
     ],
     lampGrid,
     structCables,
+    details,
   );
   return {
     id: q.id,
@@ -3152,6 +3282,10 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
     overtureBuildings,
     overtureTiles: overtureTileCount,
     turbines: turbines.length,
+    barriers: barrierCount,
+    pools: poolCount,
+    detailTriangles,
+    barrierReachM: Math.round(barrierReach),
     pylons: pylons.length,
     cables: cables.length,
     cars: cars.length,

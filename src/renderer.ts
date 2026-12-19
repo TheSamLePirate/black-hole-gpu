@@ -4810,6 +4810,8 @@ export class Renderer {
       this.earthScenery.forestPrepared = this.forestCellsOn;
       // (PLAN-J8 VB4: the parked cars on the street cells' places)
       this.earthScenery.parkedCars = this.parkedCarsOn;
+      // (PLAN-CLOTURES-PISCINES-AAA CP3: the walls, fences, hedges and pools — a lever, the A/B's)
+      this.earthScenery.barriers = this.barriersOn;
       // (PLAN-J8 VB7: the junctions' furniture)
       this.earthScenery.furniture = this.furnitureOn;
       // (PLAN-J8 J8-RP RP2: the roads from the street cells in France)
@@ -13580,6 +13582,9 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
   cellRoadsOn = new URLSearchParams(globalThis.location?.hash.slice(1) ?? "").get("cellRoads") !== "0";
   furnitureOn = new URLSearchParams(globalThis.location?.hash.slice(1) ?? "").get("furniture") !== "0";
   parkedCarsOn = new URLSearchParams(globalThis.location?.hash.slice(1) ?? "").get("parkedCars") !== "0";
+  /** PLAN-CLOTURES-PISCINES-AAA CP3 (a lever — the A/B's): the walls, fences, hedges and pools of Overture's base theme within 900 m
+   *  (1 300 m in the high mode) × the detail's reach of the near scene's centre. On by default; the page's hash `barriers=0`: off */
+  barriersOn = new URLSearchParams(globalThis.location?.hash.slice(1) ?? "").get("barriers") !== "0";
   /** (3 Dec 2026, a lever — the A/B's) the famous bridges a survey publishes drawn from its mesh — the Luxembourg viaducts from the
    *  ACT's LOD3 (notable-mesh.ts) — in place of their parametric parts. On by default; the page's hash `surveyedBridges=0`: off */
   surveyedBridgesOn = new URLSearchParams(globalThis.location?.hash.slice(1) ?? "").get("surveyedBridges") !== "0";

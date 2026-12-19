@@ -7,7 +7,20 @@
 
 import { RASTER_CODE, RASTER_CODE_SCALE } from "./terrain-raster-hint";
 
-export type SurfaceKind = "none" | "ground" | "tree" | "building" | "box" | "bridge" | "bridgeMesh" | "turbine" | "pylon" | "cloud";
+export type SurfaceKind =
+  | "none"
+  | "ground"
+  | "tree"
+  | "building"
+  | "box"
+  | "bridge"
+  | "bridgeMesh"
+  | "turbine"
+  | "pylon"
+  | "cloud"
+  // (PLAN-CLOTURES-PISCINES-AAA CP3: among the painted structures — the turbines' code —, a wall, fence or hedge, a pool)
+  | "barrier"
+  | "pool";
 
 export interface SurfaceAt {
   kind: SurfaceKind;
@@ -90,6 +103,8 @@ export function decodeSurface(texel: ArrayLike<number>, generation: number): Sur
   let level = -1;
   if (CODES[code]) {
     kind = CODES[code]!;
+    // (CP3: the painted structures' leaf — scenery-raster.ts meshVs —: 11 + material / 16 a wall, fence or hedge, 12.25 / 12.75 a pool)
+    if (code === RASTER_CODE.turbine && g > 10.97 && g < 13) kind = g < 12 ? "barrier" : "pool";
     // (a building's own triangles: g its leaf; the boxes and marks carry none; a far building's g negative — its materials, no leaf)
     if (code >= RASTER_CODE.mesh) object = Math.max(0, Math.round(g));
   } else if (code > 0 || ground > 0 || nearest > 0) {
