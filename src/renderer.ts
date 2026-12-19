@@ -6558,7 +6558,10 @@ export class Renderer {
           })()
         : H.world === "edmunds"
           ? windSea(H.U, H.to)
-          : (this.seaOverride ?? this.marine.peek(H.lat, H.lon, utcOf(time)) ?? windSea(H.U, H.to));
+          : // (the marine model's sea with the real weather alone: a preset, a draw or the player's own weather is flown with the sea its
+            // wind raises — a calm the player chose, a calm sea; the day's storm swell under « fair » whitened Ouessant's shallows with no
+            // wind, 19 Dec 2026, a choice of the PLAN-PHARES-AAA session's, Sam's « à toi de trancher »)
+            (this.seaOverride ?? (s.weather === "real" ? this.marine.peek(H.lat, H.lon, utcOf(time)) : null) ?? windSea(H.U, H.to));
     // (a swell imposed — a heavy sea's qualification: controller/quals.ts —, from the wind's way)
     const state = this.seaSwell ? { ...base, swell: { hs: this.seaSwell, tp: 11, to: H.to } } : base;
     this.seaState = state;

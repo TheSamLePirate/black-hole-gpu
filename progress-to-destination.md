@@ -216,6 +216,17 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2026-12-19 22:30 UTC — La mer : déferlement borné au rivage, écume en traînées, mer accordée à la météo (§19)
+
+- **Contribution** : une mer cohérente avec la météo choisie et une écume crédible sur les côtes rocheuses (§19, stabilité de l'image).
+- **Changements** (branche `feat/phares-aaa`) : `trace.wgsl` `seaShade` (`SEA_SHORE_X`, le déferlement à 100 m + 20 Hs d'un rivage,
+  l'écume intérieure en traînées et dentelle), `renderer.ts` `seaFftParams` (prévisions marines en météo réelle seulement).
+  GRAPHICS-PIPELINE, BH-API, PLAN-PHARES-AAA.
+- **Preuves** : *vérifié* — `check-wgsl` 110/110, `tsc`, tests de la mer 14/14 ; *observé* — sonde avec fenêtre à Ouessant et Cordouan
+  avant/après, témoin sans déferlement, la prévision lue en météo réelle (`docs/progress/phares/mer/`).
+- **Non fait** : coût non mesuré ; les brisants du large de Cordouan perdus (hauts-fonds OSM à ajouter) ; pas d'e2e mer
+  (`coast-swell`, `sea-fft`) relancé ; J0 non revérifié.
+
 ### 2026-12-19 21:21 UTC — Phares PH8 (coûts mesurés) et PH9 (les feux sur la mer, selon la météo) (§8, §19)
 
 - **Contribution** : le coût réel des phares sur les deux machines (§8, règle 1 : le plafond d'un lot d'optimisation des pinceaux) ;

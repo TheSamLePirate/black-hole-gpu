@@ -990,6 +990,8 @@ var<private> SEA_GY: vec2f = vec2f(0.0);
 // (the sea's depth under the pixel [m] and how sure — earthGround: seaDepthAt, the near tiles' bathymetry; 0: deep assumed)
 var<private> SEA_DEPTH: f32 = 1e4;
 var<private> SEA_DEPTH_W: f32 = 0.0;
+// (the distance to the shore [m] where the bed is shallow — under 40 m —, for the surf's reach; 1e5 elsewhere, or none known)
+var<private> SEA_SHORE_X: f32 = 1e5;
 // (the water's Kd490 there [1/m] — seaKd490 —; 0: none known, the clear water)
 var<private> SEA_KD: f32 = 0.0;
 // (the shore's nearness to the sea's point — 1 land within ~8 m, 0.5 within ~20 m, 0 none: shadeWater's probe; the wash's foam)
@@ -10665,6 +10667,16 @@ fn seaShade(q: vec3f, view: vec3f, light: vec3f, Eg: vec3f, sky: vec3f, under: v
       let Hs = select(0.021 * U * U, 4.0 * P.seafft[0].z, P.seafft[0].x > 0.5);
       let Tp = select(0.73 * U + 2.0, P.seafft[0].w, P.seafft[0].w > 0.5);
       let dB = 1.3 * Hs + 0.25;
+      // (the surf held near a shore — within 100 m + 20 Hs, gone at twice that —: the bathymetry, ~100 m a texel, smooths a rocky
+      // plateau into kilometres of shallows, and a heavy swell (Ouessant, 19 Dec 2026: Hs 7.4 m) whitened them whole, soft-edged
+      // like clouds; a beach's surf, within Dean's ~60 m of its shore for Hs 1 m, is untouched. The islets in the relief are
+      // shores too: their breakers kept — TUNE_GSKIP 1024 takes the whole surf off)
+      let reachX = 100.0 + 20.0 * Hs;
+      let nearX = smoothstep(2.0 * reachX, reachX, SEA_SHORE_X);
+      // (the foam's lace — its trails broken into streaks and holes, drifting —: the inner surf no lasting sheet)
+      let laceU = dot(SEA_D, P.sea[0].xyz) + P.sea[2].x;
+      let laceC = dot(SEA_D, P.sea[1].xyz) + P.sea[2].y;
+      let lace = smoothstep(0.3, 0.7, noise01(vec3i(i32(P.sea[2].z) * 32, i32(P.sea[2].w) * 32, 23), vec3f(laceU * 0.45, laceC, P.time.x * P.near5.w * 0.12) / 2.5));
       if (swl.held > 0.5 && (swBits & 16u) == 0u) {
         // (L2 — the field's surf: where the shoaled height reaches ~0.4–0.6 of the depth (Hs's; a single wave's 0.78) the
         // crests break, the front's white trailing seaward of each, broken along it; deeper in, the height held at that limit,
@@ -10672,7 +10684,7 @@ fn seaShade(q: vec3f, view: vec3f, light: vec3f, Eg: vec3f, sky: vec3f, under: v
         let h = max(SEA_DEPTH, 0.05);
         let Hl = bodies[SWELL_OFF].z * swl.gain;
         let ratio = Hl / h;
-        let qb = smoothstep(0.35, 0.6, ratio) * swl.w;
+        let qb = smoothstep(0.35, 0.6, ratio) * swl.w * nearX;
         if (qb > 0.0 && Hl > 0.05) {
           let tclock = P.time.x * P.near5.w;
           let u = dot(SEA_D, P.sea[0].xyz) + P.sea[2].x;
@@ -10680,14 +10692,16 @@ fn seaShade(q: vec3f, view: vec3f, light: vec3f, Eg: vec3f, sky: vec3f, under: v
           let anchor = vec3i(i32(P.sea[2].z) * 32, i32(P.sea[2].w) * 32, 19);
           let brk = noise01(anchor, vec3f(u, c, tclock * 0.08) / 7.0);
           let front = exp(-swS * 5.0) * clamp(0.35 + 0.9 * brk, 0.0, 1.0);
-          let inner = smoothstep(0.6, 0.95, ratio) * clamp(0.45 + 0.8 * brk, 0.0, 1.0) * (0.55 + 0.45 * exp(-swS * 2.5));
           // (resolved where a wavelength — the field's, else the shallow water's T √(g h) — spans a few footprints, its mean beyond)
           let L = select(bodies[SWELL_OFF].y * sqrt(9.81 * h), TAU / swl.k, swl.k > 0.0);
           let res = smoothstep(0.5, 0.15, footM / max(L, 1.0));
+          // (the bores' foam: thick behind each front, thinning to the next, laced — its mean ~0.35 where the waves are not resolved)
+          let trail = (0.12 + 0.88 * exp(-swS * 2.2)) * mix(0.3, 1.0, lace) * clamp(0.45 + 0.8 * brk, 0.0, 1.0);
+          let inner = smoothstep(0.6, 0.95, ratio) * mix(0.35, trail, res);
           let surf = max(mix(0.3, front, res), inner) * qb * min(Hl / 0.3, 1.0);
           W = max(W, surf * P.sea[1].w * smoothstep(0.6, 1.0, SEA_DEPTH_W) * (1.0 - calm));
         }
-      } else if (SEA_DEPTH < dB && Hs > 0.05) {
+      } else if (SEA_DEPTH < dB && Hs > 0.05 && nearX > 0.0) {
         let tclock = P.time.x * P.near5.w;
         let u = dot(SEA_D, P.sea[0].xyz) + P.sea[2].x;
         let c = dot(SEA_D, P.sea[1].xyz) + P.sea[2].y;
@@ -10695,10 +10709,12 @@ fn seaShade(q: vec3f, view: vec3f, light: vec3f, Eg: vec3f, sky: vec3f, under: v
         let brk = noise01(anchor, vec3f(u, c, tclock * 0.08) / 7.0);
         let ph = tclock / Tp + 2.0 * sqrt(SEA_DEPTH) / (0.03 * 3.13 * Tp) + 0.35 * gnoiseI(anchor + vec3i(0, 0, 3), vec3f(u, c, 0.0) / 60.0);
         let band = exp(-fract(ph) * 4.0) * clamp(0.35 + 0.9 * brk, 0.0, 1.0);
-        let inner = smoothstep(0.45 * dB, 0.1 * dB, SEA_DEPTH) * clamp(0.5 + 0.8 * brk, 0.0, 1.0);
-        // (resolved where the bands are a few footprints apart — Tp √(g d) metres —, their mean white beyond)
+        // (resolved where the bands are a few footprints apart — Tp √(g d) metres —, their mean beyond)
         let res = smoothstep(0.5, 0.15, footM / max(Tp * sqrt(9.81 * max(SEA_DEPTH, 0.3)), 1.0));
-        let surf = max(mix(0.3, band, res), inner) * smoothstep(dB, 0.6 * dB, SEA_DEPTH) * min(Hs / 0.4, 1.0);
+        // (the inner surf: each band's foam trailing to the next, laced — its mean ~0.35 unresolved, no lasting white sheet)
+        let trail = (0.12 + 0.88 * exp(-fract(ph) * 2.2)) * mix(0.3, 1.0, lace) * clamp(0.5 + 0.8 * brk, 0.0, 1.0);
+        let inner = smoothstep(0.45 * dB, 0.1 * dB, SEA_DEPTH) * mix(0.35, trail, res);
+        let surf = max(mix(0.3, band, res), inner) * smoothstep(dB, 0.6 * dB, SEA_DEPTH) * min(Hs / 0.4, 1.0) * nearX;
         // (only where the depth is known with confidence: along the bathymetry's edge, its few valid texels averaged to a metre
         // or so, the surf drew a white line that followed the data's rim, not a shore)
         W = max(W, surf * P.sea[1].w * smoothstep(0.6, 1.0, SEA_DEPTH_W) * (1.0 - calm));
@@ -12573,6 +12589,7 @@ fn earthGround(q: vec3f, rd: vec3f, Ls: vec3f, E: vec3f, fx: vec3f, fy: vec3f, h
     let dw = select(seaDepthAt(gq, footSea), vec2f(1e4, 0.0), calm > 0.0 || !SEA_ON);
     SEA_DEPTH = dw.x;
     SEA_DEPTH_W = dw.y;
+    SEA_SHORE_X = select(1e5, seaShoreDist(gq), dw.y > 0.0 && dw.x < 40.0);
     col = mix(col, seaShade(q, V, Ls, Eg, sky, col, footSea, calm, mirror), ocean);
   }
   // the cities at night (sodium's orange, whiter at their hearts), fading into the twilight
@@ -19161,6 +19178,7 @@ fn shadeWater(@builtin(workgroup_id) wid: vec3u, @builtin(local_invocation_id) l
   let dw = select(seaDepthAt(gq, footSea), vec2f(1e4, 0.0), calm > 0.0);
   SEA_DEPTH = dw.x;
   SEA_DEPTH_W = dw.y;
+  SEA_SHORE_X = select(1e5, seaShoreDist(gq), dw.y > 0.0 && dw.x < 40.0);
   // (the sea's shore: the distance to the nearest land baked on the relief cache's levels — system/earth-shore.ts, one read —;
   // the wash within ~12 m of it, wider as the pixel grows; the sea near alone. liteSkip 536870912: off — the relief's own walk
   // round each pixel cost 1.7–3.2 ms on kerr-mini)

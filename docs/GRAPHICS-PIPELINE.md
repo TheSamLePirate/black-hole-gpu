@@ -446,6 +446,14 @@ profondeur.
   Données `docs/progress/phares/cost/phc-*.json`. Plafond d'un lot d'optimisation des pinceaux : ces 2–5 ms (règle 1). Mesure :
   profileur, libellé `lighthouse beams` ; `__bh.lighthouses.state().beamsDrawn`.
 
+**La mer et son déferlement (19 déc., accord de Sam ; `trace.wgsl` `seaShade`, `renderer.ts` `seaFftParams`)** :
+- la mer des prévisions marines (Open-Meteo) seulement en météo réelle ; un préréglage, un tirage ou la météo du joueur ont la mer
+  que lève leur vent (`windSea`) — un vent 0, une mer calme ;
+- le déferlement tenu près d'un rivage : plein à 100 m + 20 Hs, nul au double (`SEA_SHORE_X`, la distance au rivage lue là où le fond
+  a moins de 40 m) — la bathymétrie à ~100 m blanchissait des plateaux entiers (Ouessant, Cordouan) ;
+- l'écume intérieure en traînées derrière chaque front, en dentelle, sa moyenne ~0,35 au loin (plus une nappe blanche).
+- **Coût non mesuré** (une lecture de `seaShoreDist` par pixel de mer peu profonde). Vu : `docs/progress/phares/mer/`.
+
 **Reflets sur la mer (19 déc., demande de Sam)** : la passe **`lighthouse glints`** (`src/world/lighthouses/glint-renderer.ts`,
 `src/shaders/lighthouse-glints.wgsl`) est un triangle plein écran encodé après `lighthouse lamps` et avant `lighthouse beams`.
 - **Cible** : la même que les lampes (`taau.out` ou le mip 0 de `hdr`), en addition RGB, après les historiques temporels (un éclat

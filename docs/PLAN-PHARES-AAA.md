@@ -306,3 +306,18 @@
   haut et plus large qu'au calme, passe sous le noir de l'image. Le modèle le veut (unitaires), l'image ne le montre pas encore.
 - **Limites** : la mer sans les vagues du shader de l'eau (le chemin est lisse, statistique) ; la pluie n'agit que par la
   visibilité ; pas de reflet des pinceaux. **Coût non mesuré.**
+
+### 2026-12-19 — La mer : les taches « comme des nuages » (accord de Sam, hors du périmètre des phares)
+
+- **Cause** (analyse d'un agent, leviers un à un, témoins) : l'écume du déferlement. La houle de tempête du jour (Hs 7,4 m, prévision
+  marine) sous un « beau temps » vent 0, sur une bathymétrie à ~100 m : des km² de « hauts-fonds » blanchis en nappe.
+- **Corrigé** (`trace.wgsl` `seaShade`, `renderer.ts`) : (1) le déferlement tenu à 100 m + 20 Hs d'un rivage (nul au double) ;
+  (2) l'écume intérieure en traînées derrière chaque front et en dentelle, moyenne ~0,35 au loin ; (3) **décision de la session
+  (Sam : « à toi de trancher »)** : la mer des prévisions seulement en météo réelle, toute autre météo a la mer de son vent.
+- **Vu** (sonde avec fenêtre, M1 Max, `docs/progress/phares/mer/`) : Ouessant en beau temps calme (Hs 0,01 m), la même tempête
+  imposée en bandes près des roches, le témoin sans déferlement ; météo réelle : la prévision lue (7,43 m Ouessant, 4,62 m
+  Cordouan). `check-wgsl` 110/110, `tsc`, tests de la mer 14/14.
+- **Limite constatée** : sur le plateau de Cordouan, les vrais brisants du large sont perdus (le risque annoncé) ; les compenser
+  demande les hauts-fonds connus (OSM `seamark`, roches découvrantes), non faits. Coût non mesuré. La scène J0 (10 juillet, hors de
+  la fenêtre des prévisions) n'en dépend pas, non vérifié en e2e.
+
