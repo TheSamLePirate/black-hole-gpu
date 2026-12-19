@@ -110,10 +110,12 @@ function fenceMat(tags: Record<string, unknown>): { mat: BarrierMat; open: boole
     m = str(tags.material);
   if (["chain_link", "mesh", "wire_mesh", "welded_mesh", "net", "chain"].includes(t)) return { mat: BarrierMat.ChainLink, open: true };
   if (["wire", "barbed_wire", "electric", "barbed"].includes(t)) return { mat: BarrierMat.Wire, open: true };
-  if (["railing", "bars", "metal_bars", "metal", "palisade", "guard_rail", "pipe", "rails"].includes(t)) return { mat: BarrierMat.Railing, open: true };
+  if (["railing", "bars", "metal_bars", "metal", "palisade", "guard_rail", "pipe", "rails"].includes(t))
+    return { mat: BarrierMat.Railing, open: true };
   if (["wood", "pales", "picket", "split_rail", "board", "boards", "hurdle", "wattle", "slats", "lattice"].includes(t))
     return { mat: BarrierMat.Wood, open: true };
-  if (["concrete", "panel", "brick", "stone", "plastic", "composite", "close_boarded"].includes(t)) return { mat: BarrierMat.Panel, open: false };
+  if (["concrete", "panel", "brick", "stone", "plastic", "composite", "close_boarded"].includes(t))
+    return { mat: BarrierMat.Panel, open: false };
   if (t === "hedge") return { mat: BarrierMat.Hedge, open: false };
   if (m === "wood") return { mat: BarrierMat.Wood, open: true };
   if (m === "metal" || m === "steel" || m === "iron") return { mat: BarrierMat.Railing, open: true };
@@ -137,7 +139,14 @@ export function barrierOf(cls: string, tags: Record<string, unknown>): BarrierSp
     const t = mat === BarrierMat.DryStone ? 0.55 : str(tags.wall) === "noise_barrier" ? 0.25 : 0.25;
     return { kind: "wall", mat, height: held(h, d, 0.3, 8), thickness: t, open: false };
   }
-  if (cls === "retaining_wall") return { kind: "retaining", mat: wallMat(tags) === BarrierMat.Render ? BarrierMat.Stone : wallMat(tags), height: h ? held(h, 1.5, 0.3, 12) : 0, thickness: 0.4, open: false };
+  if (cls === "retaining_wall")
+    return {
+      kind: "retaining",
+      mat: wallMat(tags) === BarrierMat.Render ? BarrierMat.Stone : wallMat(tags),
+      height: h ? held(h, 1.5, 0.3, 12) : 0,
+      thickness: 0.4,
+      open: false,
+    };
   if (cls === "city_wall") return { kind: "cityWall", mat: BarrierMat.CityStone, height: held(h, 7, 2, 25), thickness: 2.0, open: false };
   if (cls === "hedge") return { kind: "hedge", mat: BarrierMat.Hedge, height: held(h, 1.6, 0.5, 5), thickness: 0.9, open: false };
   if (cls === "fence") {
@@ -433,7 +442,10 @@ const signedArea = (r: readonly [number, number][]) => {
  * on a deck, as built) — and its coping, a light stone band round it a few centimetres over the water, its side down to the lowest
  * ground under it. null: too small, too large or degenerate.
  */
-export function poolMesh(rings: readonly (readonly [number, number][])[], ground: GroundAt): { water: DetailMesh; coping: DetailMesh } | null {
+export function poolMesh(
+  rings: readonly (readonly [number, number][])[],
+  ground: GroundAt,
+): { water: DetailMesh; coping: DetailMesh } | null {
   const outer = rings[0]?.slice();
   if (!outer || outer.length < 3) return null;
   if (outer[0]![0] === outer.at(-1)![0] && outer[0]![1] === outer.at(-1)![1]) outer.pop();

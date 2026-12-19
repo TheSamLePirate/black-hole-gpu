@@ -108,15 +108,56 @@ test("a barrier's spec from its class and tags: kinds, materials, heights, see-t
 test("a base tile's barriers and pools decoded; indoor pools and other features left out", () => {
   const t = tile({
     infrastructure: [
-      { type: 2, props: { subtype: "barrier", class: "fence", source_tags: '{"barrier":"fence","fence_type":"chain_link","height":"2"}' }, rings: [[[10, 10], [500, 10], [500, 600]]] },
-      { type: 2, props: { subtype: "barrier", class: "wall", source_tags: '{"barrier":"wall","material":"stone"}' }, rings: [[[0, 100], [300, 100]]] },
-      { type: 2, props: { subtype: "barrier", class: "kerb" }, rings: [[[0, 0], [100, 0]]] },
-      { type: 2, props: { subtype: "power", class: "power_line" }, rings: [[[0, 0], [100, 0]]] },
+      {
+        type: 2,
+        props: { subtype: "barrier", class: "fence", source_tags: '{"barrier":"fence","fence_type":"chain_link","height":"2"}' },
+        rings: [
+          [
+            [10, 10],
+            [500, 10],
+            [500, 600],
+          ],
+        ],
+      },
+      {
+        type: 2,
+        props: { subtype: "barrier", class: "wall", source_tags: '{"barrier":"wall","material":"stone"}' },
+        rings: [
+          [
+            [0, 100],
+            [300, 100],
+          ],
+        ],
+      },
+      {
+        type: 2,
+        props: { subtype: "barrier", class: "kerb" },
+        rings: [
+          [
+            [0, 0],
+            [100, 0],
+          ],
+        ],
+      },
+      {
+        type: 2,
+        props: { subtype: "power", class: "power_line" },
+        rings: [
+          [
+            [0, 0],
+            [100, 0],
+          ],
+        ],
+      },
       { type: 3, props: { subtype: "barrier", class: "hedge" }, rings: [sq(1000, 1000, 1200, 1100)] },
     ],
     water: [
       { type: 3, props: { subtype: "human_made", class: "swimming_pool" }, rings: [sq(2000, 2000, 2100, 2050)] },
-      { type: 3, props: { subtype: "human_made", class: "swimming_pool", source_tags: '{"indoor":"yes"}' }, rings: [sq(3000, 3000, 3100, 3050)] },
+      {
+        type: 3,
+        props: { subtype: "human_made", class: "swimming_pool", source_tags: '{"indoor":"yes"}' },
+        rings: [sq(3000, 3000, 3100, 3050)],
+      },
       { type: 3, props: { subtype: "lake", class: "lake" }, rings: [sq(0, 0, 400, 400)] },
     ],
   });
@@ -281,7 +322,23 @@ test("CP1: packed after the scene's other meshes — each piece's vertices from 
   // (a structure's cable of three vertices before them — an odd count: the details padded to an even vertex)
   const odd = { positions: [0, 0, 0, 1, 0, 0, 2, 0, 0], triangles: [0, 1, 2], tag: structCableTag(0.5, false, 1) };
   const pieces = [wall, fence, pool.water, pool.coping];
-  const packed = packScenery([], new Uint32Array(SCENERY_GRID ** 2), [], undefined, SCENERY_GRID, SCENERY_BYTES, undefined, [], [], [], [], [], undefined, [odd], pieces);
+  const packed = packScenery(
+    [],
+    new Uint32Array(SCENERY_GRID ** 2),
+    [],
+    undefined,
+    SCENERY_GRID,
+    SCENERY_BYTES,
+    undefined,
+    [],
+    [],
+    [],
+    [],
+    [],
+    undefined,
+    [odd],
+    pieces,
+  );
   const f = new Float32Array(packed),
     u = new Uint32Array(packed);
   const meshOffset = f[12]!,
