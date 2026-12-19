@@ -1,5 +1,6 @@
 import { type EotsAsk, type EotsTarget, eotsAxes, type HotSpot, MESH_MAX, ThermalView } from "./system/thermal-view";
 import { TrafficLightRenderer, type TrafficLamp } from "./traffic/light-renderer";
+import { LighthouseBeamRenderer } from "./world/lighthouses/beam-renderer";
 import { buildLoadMap, LOAD_LEVEL_FLOATS, LOAD_MAP_ROWS, LOAD_MAP_W } from "./scanner/load-map";
 import { curvatureRadius, SCAN_FLAGS, SCAN_SPACE_POINTS, type ScanEye, type ScanFrame, ScanPass, type ScanRaster } from "./scanner/pass";
 import { holeFrame, holeRings, orbitFigures, type ScanOrbitState } from "./scanner/space";
@@ -10511,6 +10512,26 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
         [t.width, t.height],
       );
     }
+    // (PLAN-PHARES-AAA PH5) the beams in the air: their scattered light [cd/m²] in the scene's units (luxUnit a nit's — the scene's
+    // radiance per cd/m² —, without the points' gain: a beam is no point), the pre-exposure's, after the temporal histories
+    if (s && t === this.live && this.lighthouseBeams.length && this.luxUnit > 0) {
+      this.lighthouseBeamRenderer ??= new LighthouseBeamRenderer(this.device);
+      const target = t.taau?.on ? t.taau.out : t.hdr;
+      const eye = s.ship && this.shipPose ? shipToCamera(this.shipPose, s.shipLookYaw, s.shipLookPitch).t : [0, 0, 0];
+      this.lighthouseBeamRenderer.encode(
+        enc,
+        target,
+        t.sceneDepth,
+        this.lighthouseBeams,
+        s.fov,
+        1476.625 * (s.massSolar || 1),
+        this.luxUnit * preExposure(this.ev(s)),
+        this.lighthouseHaze,
+        eye.map((x) => -x),
+        this.prof.pass("lighthouse beams").timestampWrites,
+        [t.width, t.height],
+      );
+    }
     if (s && this.dofOn(s, t)) {
       const dof = t.dof!;
       // (the largest circle: the aperture × 3 % of the image's height)
@@ -12633,6 +12654,11 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
   /** a lux in the scene's irradiance units (set each frame from the Sun's radiance) */
   luxUnit = 0;
   private lighthouseLampRenderer: TrafficLightRenderer | null = null;
+  /** (PLAN-PHARES-AAA PH5) the beams in the air (sim.ts ← controller/lighthouses.ts ← world/lighthouses/beams.ts) and the haze's
+   *  extinction they scatter in [1/m] */
+  lighthouseBeams: import("./world/lighthouses/beams").Beam[] = [];
+  lighthouseHaze = 3.912 / 20_000;
+  private lighthouseBeamRenderer: LighthouseBeamRenderer | null = null;
   /** Physical traffic lamps on the view axes, rendered against the current scene's complete depth. */
   trafficLamps: TrafficLamp[] = [];
   /**

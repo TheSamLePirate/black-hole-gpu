@@ -1348,10 +1348,11 @@ and the lighthouse's card. Data: `scripts/build-lighthouses.ts` → `assets/ligh
 tiles, served at `lighthouses/v1/`). Settings › Game › Lighthouses (`lighthouses`, `lighthouseBeams`). It reads the world; `look`
 moves the free camera only.
 
-- `state()` → `{ on, beams, about, lamps, lit, towers, optics, visibility, eyeMsl, tiles, index }` — `about`: the lighthouses within 80 km of the
+- `state()` → `{ on, beams, about, lamps, lit, towers, optics, beamsDrawn, visibility, eyeMsl, tiles, index }` — `about`: the lighthouses within 80 km of the
   eye this frame (their tiles in); `lamps`: the lamps handed to the renderer (`renderer.lighthouseLamps`, GRAPHICS-PIPELINE
   « Feux des phares »); `lit`: those showing now (the others in an eclipse of their character); `towers`, `optics`: the towers
-  drawn (the nearest 3 within 6 km, PH4) and their turning optics (2 within 1.5 km); `visibility` [m] the day's (Allard's
+  drawn (the nearest 3 within 6 km, PH4) and their turning optics (2 within 1.5 km); `beamsDrawn`: the beams in the air handed to
+  the pass « lighthouse beams » (PH5: ≤ 12, the turning optics of the 4 brightest lighthouses within 40 km; `beams` is the setting); `visibility` [m] the day's (Allard's
   law); `eyeMsl` [m over the sea]; `tiles`: tiles fetched since the start; `index` → `{ count, osm, wikidata, attribution }` (null
   before the index arrives).
 - `near(n = 8)` → the nearest lighthouses about the eye (≤ 50), nearest first: `{ id, name, lat, lon, d, lights: [{ character, colours,

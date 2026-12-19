@@ -39,7 +39,7 @@
 | PH2 | Couche du monde : tuiles, réglages, `__bh.lighthouses`, TARS, graphe, explorateur | fait sauf l'explorateur (19 déc.) |
 | PH3 | Halos de nuit | codé, non vu, non mesuré (19 déc.) |
 | PH4 | Tours par profils, optique tournante | codé, non vu, non mesuré (19 déc.) |
-| PH5 | Pinceaux | à faire |
+| PH5 | Pinceaux | codé, vérifié contre une intégration brute ; vue en cours (19 déc.) |
 | PH6 | Phares patrimoniaux | à faire |
 | PH7 | Fiche, scanner, carte, école | à faire |
 | PH8 | Gros e2e de fin, coûts sur les deux machines | à faire |
@@ -122,3 +122,28 @@
 
 - **Ouvert** : la convention des secteurs OSM (« depuis la mer ») est supposée, à vérifier sur des phares réels. Aucun e2e
   n'a été lancé.
+
+### 2026-12-19 — PH5, les pinceaux (mode speed)
+
+- **Modèle** : la lumière d'une optique tournante, diffusée une fois par la brume vers l'œil, avec σ = 3,912/V, une fonction de
+  phase de Henyey-Greenstein (g = 0,6) et la transmission de la lanterne au point puis du point à l'œil.
+  - **Forme** : chaque pinceau est un faisceau horizontal gaussien. Sa largeur est la part de l'éclat dans le tour, sa hauteur
+    ±2,5°, et il est orienté par `beamAzimuths`, le même calcul que l'optique et que `lightAt`. Il n'existe que là où le
+    secteur montre le feu.
+  - **Intégrale** : 8 échantillons équiangulaires par pinceau et par pixel, pris dans le plan horizontal de la lanterne sur
+    ±3 largeurs de l'axe, donc sans bruit.
+  - **Sélection** : les optiques tournantes des 4 phares vus les plus brillants à moins de 40 km, 12 pinceaux au plus.
+  - **Unités** : cd/m² convertis par `luxUnit` puis par la pré-exposition.
+- **Code** :
+  - `src/world/lighthouses/beams.ts` contient `lighthouseBeams` et la référence CPU `beamRadiance` ;
+  - `src/shaders/lighthouse-beams.wgsl` en est le miroir exact ;
+  - `beam-renderer.ts` porte la passe `lighthouse beams`, placée après `lighthouse lamps` ;
+  - le réglage `lighthouseBeams` (allumé par défaut) et `state().beamsDrawn`.
+- **Preuves** :
+  - 6 unitaires. L'intégrale suit une intégration brute de 200 000 pas à 2 % près, dans quatre géométries.
+  - Rien n'apparaît derrière le pinceau, au-dessus de lui ni au-delà de la profondeur.
+  - Plus la brume est épaisse, plus le pinceau est vif de près et terne de loin.
+  - Le témoin positif est vu (jacobien faussé).
+  - `check-wgsl` 109/109, `pipeline-inventory` à jour.
+- **Limites** : ombre du relief sur le pinceau, courbure de la Terre au-delà de 40 km. **Coût non mesuré.**
+

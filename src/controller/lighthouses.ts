@@ -8,7 +8,8 @@
 import type { CameraController } from "../controls";
 import type { Settings } from "../settings";
 import { geoidDeg } from "../system/geoid-grid";
-import { type Lamp, lighthouseLamps } from "../world/lighthouses/lamps";
+import { type Lamp, type LampView, lighthouseLamps } from "../world/lighthouses/lamps";
+import { type Beam, lighthouseBeams } from "../world/lighthouses/beams";
 import { type Lighthouse, lighthousesAbout } from "../world/lighthouses/tiles";
 import { beamAzimuths, opticMesh, type TowerProfile, towerMesh, towerProfile } from "../world/lighthouses/tower";
 import { bodyFixedOf, groundRelief, reliefKnown } from "../system/our-surface";
@@ -23,7 +24,23 @@ export const LIGHTHOUSE_REACH = 80_000;
 export const DEFAULT_VISIBILITY = 20_000;
 
 /** What the frame did (the debugger, `__bh.lighthouses.state()`): the lighthouses about, the lamps drawn and lit now. */
-export const lighthouseStats = { about: 0, lamps: 0, lit: 0, t: 0, visibility: DEFAULT_VISIBILITY, eyeMsl: 0, towers: 0, optics: 0 };
+export const lighthouseStats = {
+  about: 0,
+  lamps: 0,
+  lit: 0,
+  t: 0,
+  visibility: DEFAULT_VISIBILITY,
+  eyeMsl: 0,
+  towers: 0,
+  optics: 0,
+  beams: 0,
+};
+
+/** (PH5) the beams in the air this frame (lighthouseFrame's, with `lighthouseBeams` on): renderer.lighthouseBeams */
+let beamsNow: Beam[] = [];
+export function lighthouseBeamsNow(): Beam[] {
+  return beamsNow;
+}
 
 /** (PH4) the towers drawn within this of the eye [m], the nearest TOWER_MAX; their optics within OPTIC_REACH, the nearest OPTIC_MAX */
 export const TOWER_REACH = 6000;
@@ -63,19 +80,17 @@ export function lighthouseFrame(view: CameraController, s: Settings, running: bo
   lastAbout = about;
   lastT = t;
   const visibility = view.weatherNow?.visibility ?? DEFAULT_VISIBILITY;
-  const lamps = lighthouseLamps(
-    about,
-    {
-      lat: g.lat,
-      lon: g.lon,
-      eyeMsl: g.alt,
-      p0: E.p0 as Vec3 as [number, number, number],
-      toCam: (v) => E.toCam(E.toHome(v as Vec3)) as [number, number, number],
-      geoid: (la, lo) => geoidDeg(la, lo),
-      tower: (id) => towersDrawn.get(id),
-    },
-    { visibility, t, reach: LIGHTHOUSE_REACH },
-  );
+  const V: LampView = {
+    lat: g.lat,
+    lon: g.lon,
+    eyeMsl: g.alt,
+    p0: E.p0 as Vec3 as [number, number, number],
+    toCam: (v) => E.toCam(E.toHome(v as Vec3)) as [number, number, number],
+    geoid: (la, lo) => geoidDeg(la, lo),
+    tower: (id) => towersDrawn.get(id),
+  };
+  const lamps = lighthouseLamps(about, V, { visibility, t, reach: LIGHTHOUSE_REACH });
+  beamsNow = s.lighthouseBeams ? lighthouseBeams(about, V, { t, visibility }) : [];
   Object.assign(lighthouseStats, {
     about: about.length,
     lamps: lamps.length,
@@ -83,13 +98,15 @@ export function lighthouseFrame(view: CameraController, s: Settings, running: bo
     t,
     visibility,
     eyeMsl: g.alt,
+    beams: beamsNow.length,
   });
   return lamps;
 }
 
 function none(): Lamp[] {
-  Object.assign(lighthouseStats, { about: 0, lamps: 0, lit: 0 });
+  Object.assign(lighthouseStats, { about: 0, lamps: 0, lit: 0, beams: 0 });
   lastAbout = [];
+  beamsNow = [];
   return [];
 }
 

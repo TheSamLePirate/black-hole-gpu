@@ -123,6 +123,7 @@ export function makeLighthouseApi(deps: LighthouseDeps) {
         lit: lighthouseStats.lit,
         towers: lighthouseStats.towers,
         optics: lighthouseStats.optics,
+        beamsDrawn: lighthouseStats.beams,
         visibility: lighthouseStats.visibility,
         eyeMsl: Math.round(lighthouseStats.eyeMsl * 10) / 10,
         tiles: lighthouseTilesLoaded,

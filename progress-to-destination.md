@@ -27,7 +27,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 
 ## État courant (tenu à jour à chaque lot — dernière mise à jour : 19 déc. 17:14 UTC)
 
-**Phares du monde (PH0–PH4, branche `feat/phares-aaa`, non fusionnée)** — 19 015 phares (OSM + Wikidata, ODbL, doublons retirés), rythmes, secteurs et portées testés ; halos vus de nuit à Ouessant (e2e `phares-nuit`), tours procédurales et optique tournante codées, non vues ; `__bh.lighthouses` et TARS. Rien mesuré ; pinceaux et patrimoine à suivre.
+**Phares du monde (PH0–PH4, branche `feat/phares-aaa`, non fusionnée)** — 19 015 phares (OSM + Wikidata, ODbL, doublons retirés), rythmes, secteurs et portées testés ; halos vus de nuit à Ouessant (e2e `phares-nuit`), tours procédurales et optique tournante codées ; pinceaux dans la brume (diffusion simple, passe `lighthouse beams`) codés et vérifiés contre une intégration brute ; `__bh.lighthouses` et TARS. Rien mesuré ; patrimoine à suivre.
 
 **Passages sous bâtiment** — Pomier ouvert par correction locale des deux contours IGN, tuile 3p2. Contacts piétons libres aux 101 positions de l'axe sur relief chargé. Détection générale des passages non renseignés encore ouverte.
 
@@ -255,6 +255,22 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
     avant le correctif).
   - **Tours non vues, coût non mesuré.**
 - Suite : voir les tours et l'optique (e2e), puis PH5 (les pinceaux).
+
+### 2026-12-19 18:40 UTC — Phares PH5 : les pinceaux dans la brume (§19, §7)
+
+- Contribution à la destination : un effet de lumière volumique physique, partagé avec la météo du jour (visibilité) et la
+  photométrie de la scène (`luxUnit`, pré-exposition), plutôt qu'un sprite d'artiste. Il est ajouté hors des historiques
+  temporels, donc sans traînée.
+- Réalisé (branche `feat/phares-aaa`) :
+  - `src/world/lighthouses/beams.ts`, `beam-renderer.ts` et `src/shaders/lighthouse-beams.wgsl` ;
+  - le câblage dans `controller/lighthouses.ts`, `sim.ts` et `renderer.ts` ;
+  - la documentation : GRAPHICS-PIPELINE (passe et annexe), BH-API et le journal de [PLAN-PHARES-AAA](docs/PLAN-PHARES-AAA.md).
+- Preuves : vérifié statiquement.
+  - tsc, `check-wgsl` 109/109, `pipeline-inventory`, `proof-map` ;
+  - 98 tests unitaires de garde et des phares ; la référence CPU suit une intégration brute à 2 % près ; témoin positif vu.
+  - Vue de nuit confiée à un agent, résultat à suivre. **Coût non mesuré.**
+- Limites : ombre du relief sur le pinceau, courbure de la Terre.
+- Suite : vue de nuit et de jour, puis PH6 (les phares patrimoniaux).
 
 ### 2026-12-19 17:40 UTC — Analyse : les phares du monde (§19, §7, §18)
 
