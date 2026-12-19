@@ -257,6 +257,14 @@ const server = Bun.serve({
       if (!(await file.exists())) return new Response("not found", { status: 404 });
       return new Response(file, { headers: { "content-type": "application/json", "cache-control": "max-age=86400" } });
     },
+    // the lighthouses of the world (scripts/build-lighthouses.ts — PLAN-PHARES-AAA PH0): their tiles, index, report
+    "/lighthouses/*": async (req) => {
+      const path = new URL(req.url).pathname.replace(/^.*\/lighthouses\//, "");
+      if (!/^v1\/(t-?\d+_-?\d+|index|report|names)\.json$/.test(path)) return new Response("not found", { status: 404 });
+      const file = Bun.file(`assets/lighthouses/${path}`);
+      if (!(await file.exists())) return new Response("not found", { status: 404 });
+      return new Response(file, { headers: { "content-type": "application/json", "cache-control": "max-age=86400" } });
+    },
     // the navigation database (scripts/build-navdb.ts — PLAN-A320-VOL-AAA N1): its tiles, index, idents
     "/nav/*": async (req) => {
       const path = new URL(req.url).pathname.replace(/^.*\/nav\//, "");

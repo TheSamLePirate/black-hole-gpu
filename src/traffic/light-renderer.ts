@@ -4,6 +4,8 @@ export interface TrafficLamp {
   at: readonly number[];
   colour: readonly number[];
   size: number;
+  /** (PLAN-PHARES-AAA PH3) the depth's margin [m] over the shader's own: a lighthouse's lamp inside its glazed lantern (its radius) */
+  margin?: number;
 }
 export class TrafficLightRenderer {
   private pipeline: GPURenderPipeline | null = null;
@@ -11,7 +13,11 @@ export class TrafficLightRenderer {
   private uniform: GPUBuffer | null = null;
   private lamps: GPUBuffer | null = null;
   static readonly MAX = 256;
-  constructor(private device: GPUDevice) {}
+  /** `label`: the pass's name in the profiler (the traffic's, the lighthouses' — PLAN-PHARES-AAA PH3) */
+  constructor(
+    private device: GPUDevice,
+    private label = "traffic lamps",
+  ) {}
   encode(
     enc: GPUCommandEncoder,
     hdr: GPUTexture,
@@ -32,7 +38,7 @@ export class TrafficLightRenderer {
       const module = d.createShaderModule({ code: shader });
       void d
         .createRenderPipelineAsync({
-          label: "traffic lamps",
+          label: this.label,
           layout: "auto",
           vertex: { module, entryPoint: "vs" },
           fragment: {
@@ -67,7 +73,7 @@ export class TrafficLightRenderer {
       data = new Float32Array(n * 8);
     for (let i = 0; i < n; i++) {
       const l = lamps[i]!;
-      data.set([l.at[0]!, l.at[1]!, l.at[2]!, l.size, l.colour[0]!, l.colour[1]!, l.colour[2]!, 0], i * 8);
+      data.set([l.at[0]!, l.at[1]!, l.at[2]!, l.size, l.colour[0]!, l.colour[1]!, l.colour[2]!, l.margin ?? 0], i * 8);
     }
     const tan = Math.tan((fov * Math.PI) / 360);
     d.queue.writeBuffer(
@@ -85,7 +91,7 @@ export class TrafficLightRenderer {
       ],
     });
     const pass = enc.beginRenderPass({
-      label: "traffic lamps",
+      label: this.label,
       colorAttachments: [{ view: hdr.createView({ baseMipLevel: 0, mipLevelCount: 1 }), loadOp: "load", storeOp: "store" }],
       timestampWrites: stamp,
     });

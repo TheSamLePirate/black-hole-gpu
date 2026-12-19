@@ -18,6 +18,7 @@ import { VESSELS } from "./vessels";
 import { RCS_LEAST } from "./jets";
 import { ourWake } from "./controller/seatraffic";
 import { approachLights } from "./controller/approach-lights";
+import { lighthouseFrame } from "./controller/lighthouses";
 import { earthView } from "./controller/netcraft";
 
 /** The flight figures the renderer takes from (controller/telemetry.ts): the re-entry glow. */
@@ -118,6 +119,8 @@ export class Simulation {
       const E = earthView(vc);
       r.earthAxesCam = E ? [E.toCam(E.toHome([1, 0, 0])), E.toCam(E.toHome([0, 1, 0])), E.toCam(E.toHome([0, 0, 1]))] : null;
     }
+    // (PLAN-PHARES-AAA PH3: the lighthouses' lamps about the view, for the renderer's pass after the temporal histories)
+    r.lighthouseLamps = lighthouseFrame(vc, s, s.animate && timeRate(s) > 0);
     // (the approach lights' structures about the view — controller/approach-lights.ts — with them)
     const als = () => approachLights(vc, r.ship, r.groundStamp, performance.now());
     const earthOthers = () => [

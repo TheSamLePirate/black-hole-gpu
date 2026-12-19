@@ -104,6 +104,8 @@ export const PLAYER_MENU: PlayerGroup[] = [
     title: { fr: "Trafic réel", en: "Live traffic" },
     keys: ["traffic", "trafficDelay", "atcRadio", "seaLife", "tcas", "gisFlight"],
   },
+  // (PLAN-PHARES-AAA)
+  { tab: "game", title: { fr: "Phares", en: "Lighthouses" }, keys: ["lighthouses", "lighthouseBeams"] },
   { tab: "game", title: { fr: "Sauvegardes", en: "Saved games" }, keys: ["autosave", "autosaveEvery"] },
   // ---- graphics
   {

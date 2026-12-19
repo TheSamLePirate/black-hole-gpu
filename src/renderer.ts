@@ -404,6 +404,7 @@ import {
   METER_ALBEDO,
   packHalf2,
   pointFadeMag,
+  pointGain,
   SKY_EYE_INCIDENT,
   STARS_HIDDEN_BELOW,
   skyAnchorEV,
@@ -438,6 +439,7 @@ import { MAGNETOSPHERES } from "./system/magnetic-fields";
 import { fieldLines, SHELLS, VOLUMES } from "./system/magneto-lines";
 import { solarWindFor } from "./system/solar-wind";
 import { AU_M, C_MPS } from "./units";
+import { LIGHTHOUSE_LENS_M } from "./world/lighthouses/lamps";
 import { windFrom } from "./wind";
 import { WEATHER_DIAL_KEYS, weatherAt, weatherGpu, weatherHere, windFromAt, type WeatherState } from "./weather";
 import { type PipelineCensus, pipelineCensus, pipelinesFailed, pipelinesPending, trackPipelines } from "./gpu-pipelines";
@@ -3978,6 +3980,8 @@ export class Renderer {
     if (!o.probe) this.skyPhysicalNow = skyPhysical;
     const lumSun0 = 10 ** (blackbodyLogY(5772) - dc.logY);
     if (!o.probe) this.skyAnchorEV = skyAnchorEV(lumSun0, (6.957e8 / AU_M) ** 2);
+    // (PLAN-PHARES-AAA PH3: a lux in the scene's irradiance — the full sunlight's 100 000 lux the Sun's π L☉ (R☉/AU)²)
+    if (!o.probe) this.luxUnit = (Math.PI * lumSun0 * (6.957e8 / AU_M) ** 2) / 1e5;
     const bg = s.bgIntensity * (skyPhysical ? skyAnchorScale(lumSun0, (6.957e8 / AU_M) ** 2) : this.skyScale(s));
     set(PARAMS_V4.time, tGpu, s.flowPeriod, bg, pixelAngle * 0.35 * s.starSize);
     set(PARAMS_V4.vol, s.hotFlow ? 1 : 0, s.hotFlowHR, s.hotFlowAlpha, s.hotFlowIntensity);
@@ -10475,6 +10479,38 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
         [t.width, t.height],
       );
     }
+    // (PLAN-PHARES-AAA PH3) the lighthouses' lamps: points of the sky's photometry — their illuminance at the eye [lux] in the scene's
+    // units, the point gain of the stars and planets (sky-photometry.ts pointGain), spread over the halo the pass draws —, so the
+    // exposure shows them at night and loses them by day, as it does Venus; after the temporal histories (a flash leaves no trail)
+    if (s && t === this.live && this.lighthouseLamps.length && this.luxUnit > 0) {
+      this.lighthouseLampRenderer ??= new TrafficLightRenderer(this.device, "lighthouse lamps");
+      const target = t.taau?.on ? t.taau.out : t.hdr;
+      const tan = Math.tan((s.fov * Math.PI) / 360);
+      const omega = ((2 * tan) / target.height) ** 2;
+      const gain = pointGain() * this.luxUnit;
+      const eye = s.ship && this.shipPose ? shipToCamera(this.shipPose, s.shipLookYaw, s.shipLookPitch).t : [0, 0, 0];
+      const lamps: TrafficLamp[] = [];
+      for (const l of this.lighthouseLamps) {
+        if (!(l.lux > 0)) continue;
+        const at = l.at.map((x, i) => x + eye[i]!);
+        const z = Math.max(at[2]!, 0.01);
+        // (the halo's radius [px] as traffic-lights.wgsl draws it — a 0.6 m lens —, its integral 0.2507 R² pixels)
+        const R = Math.min(Math.max(((LIGHTHOUSE_LENS_M * 0.35) / z / tan) * target.height * 0.5, 2), 8) * 2.5;
+        const peak = (gain * l.lux) / (0.2507 * R * R * omega);
+        lamps.push({ at, colour: l.rgb.map((c) => c * peak), size: LIGHTHOUSE_LENS_M, margin: l.margin });
+      }
+      this.lighthouseLampRenderer.encode(
+        enc,
+        target,
+        t.sceneDepth,
+        lamps,
+        s.fov,
+        1476.625 * (s.massSolar || 1),
+        preExposure(this.ev(s)),
+        this.prof.pass("lighthouse lamps").timestampWrites,
+        [t.width, t.height],
+      );
+    }
     if (s && this.dofOn(s, t)) {
       const dof = t.dof!;
       // (the largest circle: the aperture × 3 % of the image's height)
@@ -12591,6 +12627,12 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
   /** The overlay's marks to test against the scene (ui/overlay.ts — the traffic's, the ships', the carriers' labels and lights): each its
    *  id, its anchor in the camera's axes from the eye [m] (x right, y up, z ahead) and its object's radius [m]; the image's vertical
    *  field [°] and the scene's metres a unit (the occlusion depth's — renderer.mPerM). Asked each frame by the overlay. */
+  /** (PLAN-PHARES-AAA PH3) the lighthouses' lamps this frame (world/lighthouses/lamps.ts, set by sim.ts): on the view's axes [m], their
+   *  illuminance at the eye [lux], their colour (luminance 1), the depth's margin [m] (their lantern's radius when its tower is drawn) */
+  lighthouseLamps: { at: readonly number[]; lux: number; rgb: readonly number[]; margin?: number }[] = [];
+  /** a lux in the scene's irradiance units (set each frame from the Sun's radiance) */
+  luxUnit = 0;
+  private lighthouseLampRenderer: TrafficLightRenderer | null = null;
   /** Physical traffic lamps on the view axes, rendered against the current scene's complete depth. */
   trafficLamps: TrafficLamp[] = [];
   /**

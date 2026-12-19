@@ -27,6 +27,8 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 
 ## État courant (tenu à jour à chaque lot — dernière mise à jour : 19 déc. 17:14 UTC)
 
+**Phares du monde (PH0–PH3, branche `feat/phares-aaa`, non fusionnée)** — 19 977 phares (OSM + Wikidata, ODbL), rythmes, secteurs et portées lus et testés, halos physiques de nuit codés ; `__bh.lighthouses` et TARS. Rien vu à l'écran ni mesuré ; tours, pinceaux et patrimoine à suivre.
+
 **Passages sous bâtiment** — Pomier ouvert par correction locale des deux contours IGN, tuile 3p2. Contacts piétons libres aux 101 positions de l'axe sur relief chargé. Détection générale des passages non renseignés encore ouverte.
 
 **Façades à 1,65 m** — menuiseries, vitrages en retrait, rideaux, devantures et ferronnerie. Paris et Étampes comparés sur captures. Les intérieurs et reflets restent simulés.
@@ -213,6 +215,27 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-19 18:24 UTC — Phares PH0–PH3 : la base, le feu exact, la couche, les halos (§19, §7)
+
+- Contribution à la destination : un contenu du monde entier préparé hors de l'image (tuiles de 5°, comme les pistes), et un feu
+  physique partagé avec la photométrie du ciel (`pointGain`) plutôt qu'un réglage d'artiste. Le jeu, TARS et `__bh` passent par
+  les mêmes actions métier.
+- Réalisé (branche `feat/phares-aaa`, worktree `black-hole-gpu-phares`, mode speed) :
+  - la base : `scripts/build-lighthouses.ts` et `assets/lighthouses/` ;
+  - le feu : `src/world/lighthouses/` (character, range, lamps, tiles, api, format) et `src/controller/lighthouses.ts` ;
+  - le rendu : la passe `lighthouse lamps` dans `renderer.ts`, la marge dans `traffic-lights.wgsl` ;
+  - les réglages, l'outil TARS `lighthouses` et `__bh.lighthouses` ;
+  - la documentation : GRAPHICS-PIPELINE, BH-API, TARS, ASSETS, le journal de [PLAN-PHARES-AAA](docs/PLAN-PHARES-AAA.md) §4.
+- Preuves : vérifié statiquement.
+  - tsc, `check-wgsl` 108/108, `pipeline-inventory --check`, `proof-map --check` ;
+  - 212 tests unitaires de garde, dont 39 sur les phares ;
+  - quatre témoins positifs injectés puis retirés.
+  - **Aucun e2e. Halos ni vus ni mesurés : aucun coût ne leur est attribué.**
+- Correction de l'entrée précédente : Wikidata compte 10 099 phares distincts, et non 11 601 (ce nombre comptait des lignes).
+- Limites : la convention des secteurs OSM est supposée ; il n'y a pas encore d'explorateur propre aux phares, ni de tours, de
+  pinceaux ou de patrimoine.
+- Suite : PH4, les tours par profils et l'optique tournante.
 
 ### 2026-12-19 17:40 UTC — Analyse : les phares du monde (§19, §7, §18)
 

@@ -240,6 +240,7 @@ import { COOP_MISSIONS, roleMission } from "./game/coopmissions";
 import { SIDE_HOLDS } from "./input/spacepad";
 import { RadialWheel, type WheelItem } from "./ui/wheel";
 import { scanOrbitState } from "./scanner/orbit-state";
+import { makeLighthouseApi } from "./world/lighthouses/api";
 import { aimOf, levelOf, scanBuildings, scanSummits, summitReach } from "./scanner/samples";
 import { ScanLoadRate, ScanStrip, type ScanStripExtra } from "./ui/scanstrip";
 import {
@@ -8596,6 +8597,15 @@ async function main() {
     const touched = setBuildingMasks(rings, overlap);
     if (touched) renderer.remaskBuildings(touched);
   };
+  // (PLAN-PHARES-AAA PH2: the lighthouses' verbs — __bh.lighthouses, TARS's `lighthouses`, the card —, one object)
+  const lighthouseApi = makeLighthouseApi({
+    settings,
+    here: () => {
+      const g = camera.viewController().geoNow();
+      return g ? { lat: g.lat, lon: g.lon } : null;
+    },
+    lookOver: (v) => gis.lookOver(v, "earth"),
+  });
   sim.viewObjects = (vc) => {
     if (gisHidden() || !gis.layers.size) {
       gisModels.none();
@@ -10589,6 +10599,7 @@ async function main() {
     },
     loads: loadsAction,
     scanner: scannerApi,
+    lighthouses: lighthouseApi,
     loadsDebug: {
       cards: () => debugCards(loadsDebugSources()),
       trace: () => traceDigest(loadTrace, gpuMemoryNow()),
@@ -11621,6 +11632,7 @@ async function main() {
     bench,
     localProfile: () => localProfile,
     scanner: scannerApi,
+    lighthouses: lighthouseApi,
     mission,
     cockpitScreens,
     pcd: { pcd: jetPcd, stats: pcdStats },

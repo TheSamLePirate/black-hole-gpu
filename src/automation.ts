@@ -152,6 +152,8 @@ export interface BhContext {
   bench: KerrBench;
   /** the bench's « Apply » / « Remove » (bench/local-action.ts) */
   localProfile: () => LocalProfileAction | null;
+  /** PLAN-PHARES-AAA — the lighthouses (world/lighthouses/api.ts): the same as TARS's `lighthouses` and the card */
+  lighthouses: import("./world/lighthouses/api").LighthouseApi;
   /** PLAN-SCANNER-AAA — the scanner's verbs (main.ts scannerApi): the same as ⇧@, its wheel and TARS */
   scanner: {
     pulse(mode?: import("./scanner/state").ScanMode): void;
@@ -970,6 +972,9 @@ export function installBh(c: BhContext) {
         /** a lever of measure (SC1): the pulse held at k (0 … 1 of its run) for repeatable captures — null: its own clock */
         pose: (k: number | null) => c.scanner.pose(k === null || k === undefined ? null : Math.min(1, Math.max(0, Number(k)))),
       },
+      /** PLAN-PHARES-AAA — the lighthouses: `state()`, `near(n)`, `info(id)`, `find(query, n)`, `look(id, { dist, bearing, up })`
+       *  (docs/BH-API.md) */
+      lighthouses: c.lighthouses,
       loads: {
         report: () => loadRegister.report(),
         reset: () => loadRegister.reset(),

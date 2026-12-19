@@ -12,7 +12,7 @@
 officielles (NGA, UKHO, SHOM) sont soit des PDF, soit propriétaires. Deux sources libres couvrent ensemble l'essentiel des
 phares (les tours), avec leur feu pour une bonne part :
 
-- **Wikidata (CC0, sans condition)** : 11 601 phares. Pour près des deux tiers, le **rythme du feu**, la **hauteur focale**
+- **Wikidata (CC0, sans condition)** : 11 601 lignes, soit **10 099 phares distincts** (correction du 19 déc., PH0 : la requête comptait une ligne par valeur multiple). Pour près des deux tiers, le **rythme du feu**, la **hauteur focale**
   et la **portée** sont renseignés.
 - **OpenStreetMap / OpenSeaMap (ODbL, comme les grues)** : 15 498 objets `man_made=lighthouse`. Ce sont les positions les
   plus précises, avec les **secteurs colorés** (2 160 phares) et le rythme du feu (4 477 phares).

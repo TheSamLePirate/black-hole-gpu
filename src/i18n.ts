@@ -41,6 +41,7 @@ import frDrone from "./i18n/fr-drone";
 import frObc from "./i18n/fr-obc";
 import frGis from "./i18n/fr-gis";
 import frScanner from "./i18n/fr-scanner";
+import frLighthouses from "./i18n/fr-lighthouses";
 
 export type Lang = "fr" | "en";
 export type Text = Record<Lang, string>;
@@ -183,3 +184,4 @@ addFrench(frBodies);
 addFrench(frObc);
 addFrench(frGis);
 addFrench(frScanner);
+addFrench(frLighthouses);

@@ -1341,6 +1341,30 @@ Display & HUD › Scanner and TARS's `scanner` tool. It reads the world; it chan
 
 *Used in:* `tests/e2e/scanner.e2e.test.ts` (SC9).
 
+### `__bh.lighthouses` → object
+
+The world's lighthouses (PLAN-PHARES-AAA, 19 Dec 2026; `src/world/lighthouses/api.ts`): the same object as TARS's `lighthouses` tool
+and the lighthouse's card. Data: `scripts/build-lighthouses.ts` → `assets/lighthouses/v1/` (OpenStreetMap ODbL + Wikidata CC0, 5°
+tiles, served at `lighthouses/v1/`). Settings › Game › Lighthouses (`lighthouses`, `lighthouseBeams`). It reads the world; `look`
+moves the free camera only.
+
+- `state()` → `{ on, beams, about, lamps, lit, visibility, eyeMsl, tiles, index }` — `about`: the lighthouses within 80 km of the
+  eye this frame (their tiles in); `lamps`: the lamps handed to the renderer (`renderer.lighthouseLamps`, GRAPHICS-PIPELINE
+  « Feux des phares »); `lit`: those showing now (the others in an eclipse of their character); `visibility` [m] the day's (Allard's
+  law); `eyeMsl` [m over the sea]; `tiles`: tiles fetched since the start; `index` → `{ count, osm, wikidata, attribution }` (null
+  before the index arrives).
+- `near(n = 8)` → the nearest lighthouses about the eye (≤ 50), nearest first: `{ id, name, lat, lon, d, lights: [{ character, colours,
+  range, sector, obscured }], focal, focalKnown, height, lit, sources: { position, light, height, focal }, wikidata?, osm?, year?,
+  colours?, shape? }` — `character` canonical (« Fl(2) W 10s »), `range` the nominal range [nmi] (null: unknown, 10 assumed),
+  `sector` [°, bearings from seaward], each field's source « OpenStreetMap », « Wikidata » or « none ».
+- `info(id)` → Promise of the same, plus `fromEye: { d, facing, geographicKm, luminousKm }` when the eye is within 400 km (the light
+  facing the eye, its ranges tonight); null for an unknown id (its tile fetched first).
+- `find(query, n = 10)` → Promise of `[{ id, name, lat, lon, d? }]`: by name anywhere (`names.json`, accents and case ignored),
+  nearest first.
+- `look(id, { dist?, bearing?, up? })` → Promise of `string | null`: the free camera put to look at it (GIS `lookOver`): from the sea's
+  side of its main sector when it has sectors (else bearing 20°), `dist` default max(400, 12 × its height) m, `up` max(30, 0.8 × its
+  height) m; the reason why not, or null.
+
 ### `__bh.renderer` → `Renderer` (class, several hundred members: `bun scripts/bh-api.ts` gives the live size)
 
 The renderer (`src/renderer.ts`). The members the tests read. Many are TypeScript-`private` in the source but readable from the page (`featureKey`, `variants`, `lastPhase`, `lastDoneAt`, `earthMaps`, `hdLoading`, `hdMap`, `device`, `variantQueue`, `live`, `liveEyeHM`, `terrainRaster`, `terrainSurfaceCache`, `completedDurations`): a test may read them, a refactor may rename them.

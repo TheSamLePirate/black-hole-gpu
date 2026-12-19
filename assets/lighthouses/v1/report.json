@@ -1,0 +1,73 @@
+{
+  "osm": {
+    "at": "2026-12-19T17:40:09Z",
+    "lighthouses": 15497,
+    "withLight": 6748,
+    "sectored": 2175,
+    "lightNodes": 923,
+    "lightFromNode": 785
+  },
+  "wikidata": {
+    "at": "2026-12-19T17:52:00Z",
+    "items": 10099,
+    "match": {
+      "tag": 3792,
+      "osmId": 66,
+      "near": 1270,
+      "alone": 4480,
+      "demolished": 239,
+      "noPlace": 252
+    }
+  },
+  "fused": {
+    "lighthouses": 19977,
+    "lit": 11923,
+    "disused": 347,
+    "noLightKnown": 7707,
+    "lightFromWikidata": 4461,
+    "withFocal": 11128,
+    "withHeight": 5023,
+    "withRange": 10480,
+    "withColours": 485,
+    "sectored": 2495
+  },
+  "unread": {
+    "osm": 4,
+    "wikidata": 55,
+    "samples": [
+      "OSM Fl_of1923",
+      "OSM LF",
+      "OSM FLFl",
+      "OSM OcFl",
+      "WD Q3378404 0.5-s Flevery 9.5s",
+      "WD Q5000205 2 F W (secteur)",
+      "WD Q14715346 Feu à secteurs W",
+      "WD Q3073110 decorative light",
+      "WD Q31317078 <b>Fl W 5s 25m 22M</b><br><small><i>[Fl 0.2s - ec 4.8 sec]</small></i>",
+      "WD Q5599792 R sector",
+      "WD Q5848453 W light in groups of 4 Fl every 10s",
+      "WD Q115237063 inactive",
+      "WD Q115237068 inactive",
+      "WD Q15275767 high light: F W (not in use)<br>low light: F R (not in use)",
+      "WD Q81993353 QFI W",
+      "WD Q15934942 Utilisé comme amer",
+      "WD Q60526071 QF W",
+      "WD Q60614774 QFI(2) W 5s",
+      "WD Q59078859 FF(1) W 5s",
+      "WD Q60367312 QF W",
+      "WD Q21561366 zuletzt LFl W.6s",
+      "WD Q61268756 V Q W",
+      "WD Q117349486 白",
+      "WD Q26545458 occasionally F G",
+      "WD Q11060860 単閃赤白互光",
+      "WD Q113647961 15s",
+      "WD Q16570917 decorative light since 2000",
+      "WD Q4563876 Okkulterende hvert 6. sek",
+      "WD Q11604958 群閃白光",
+      "WD Q11643474 単閃白光"
+    ]
+  },
+  "assumedPeriod": 744,
+  "tiles": 611,
+  "bytes": 2646625
+}
