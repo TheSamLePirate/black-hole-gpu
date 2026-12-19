@@ -468,6 +468,63 @@ export function doublesNotable(
   return null;
 }
 
+/** a road's end met at a famous bridge's end (notableEndJoin): the bridge, which of its ends, the place on its end's line where the road
+ *  meets it [°], how far the road's end was moved to get there [m] (+ toward the bridge) */
+export interface NotableEndJoin {
+  nb: NotableBridge;
+  end: 0 | 1;
+  at: { lat: number; lon: number };
+  movedM: number;
+}
+
+/**
+ * (19 Dec 2026 — Sam: « les routes sont mal connectées au pont », the Golden Gate's ends) Whether a road's end [°] — `p`, its neighbour
+ * inside the road `next` — meets one of the famous bridges built (`built`) at that bridge's end: within `reachM` of its end along its axis
+ * (outside it, or `insideM` in), within its deck's half width and `sideM` of the axis, the road going away from the bridge. Then the place
+ * on the road's line, carried on straight from its end, where it crosses the bridge's end (its axis's normal there): the road's end moved
+ * there, the two decks butt. The catalogue's deck ends at its ends (the anchorages); OpenMapTiles' approach viaducts and the roads on
+ * from them start near there — cut there by clipNotables, or as written —, up to 15 m short of it (clipNotables' samples): a hole, and the
+ * approach at its own ground's height under the deck's 64 m (Fort Point, 19 Dec 2026: 4 m).
+ */
+export function notableEndJoin(
+  p: { lat: number; lon: number },
+  next: { lat: number; lon: number },
+  built: readonly NotableBridge[],
+  reachM = 30,
+  insideM = 6,
+  sideM = 4,
+): NotableEndJoin | null {
+  const D = Math.PI / 180;
+  const k = 111_320 * Math.cos(p.lat * D);
+  for (const nb of built) {
+    const at = alongNotable(nb, p.lat, p.lon);
+    if (!at || at.d > nb.deckWidth / 2 + sideM) continue;
+    const end: 0 | 1 | null = at.s <= insideM && at.s >= -reachM ? 0 : at.s >= at.L - insideM && at.s <= at.L + reachM ? 1 : null;
+    if (end === null) continue;
+    // (the road away from the bridge: its inner neighbour farther out along the axis than its end)
+    const an = alongNotable(nb, next.lat, next.lon);
+    if (!an || (end === 0 ? an.s >= at.s : an.s <= at.s)) continue;
+    // (the road's line from `next` through `p`, carried on to the end's abscissa: dt along it moves s by dt · (u · axis))
+    const ux = (p.lon - next.lon) * k,
+      uy = (p.lat - next.lat) * 111_320;
+    const ul = Math.hypot(ux, uy);
+    if (ul < 0.05) continue;
+    const c = (ux * at.dir[0] + uy * at.dir[1]) / ul;
+    // (a road meeting the end slantwise — more than ~60° off the axis — is not its continuation)
+    if (Math.abs(c) < 0.5) continue;
+    const target = end === 0 ? 0 : at.L;
+    const dt = (target - at.s) / c;
+    if (dt < -insideM - 1 || dt > reachM / Math.abs(c) + 1) continue;
+    return {
+      nb,
+      end,
+      at: { lat: p.lat + ((uy / ul) * dt) / 111_320, lon: p.lon + ((ux / ul) * dt) / k },
+      movedM: dt,
+    };
+  }
+  return null;
+}
+
 /** a data bridge's piece left by clipNotables: its points [°], their surveyed heights (if the line had them), whether its ends are the
  *  line's own (else cut at a famous bridge's corridor) */
 export interface NotableClipPiece<P extends { lat: number; lon: number }> {

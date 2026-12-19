@@ -541,3 +541,152 @@ export function levelTwinDecks(list: readonly GeoBridge[]): GeoBridge[] {
     }
   return list.map((b, i) => (out[i] ? { ...b, heights: out[i]! } : b));
 }
+
+/** a deck to build in the scene's frame: its axis [m], its half width, its layer, its BridgeKind (1 road, 2 rail, 3 foot) */
+export interface TwinDeck {
+  readonly pts: readonly (readonly number[])[];
+  readonly half: number;
+  readonly layer: number;
+  readonly kind: number;
+}
+
+/** BridgeKind.Foot (street-cells.ts), not imported: this module stays free of the cells' format */
+const KIND_FOOT = 3;
+const COS20 = Math.cos((20 * Math.PI) / 180);
+
+/**
+ * (19 Dec 2026 — the Golden Gate's approaches) Twin decks: a bridge's two carriageways — OpenMapTiles' oneway lines, each drawn at its
+ * class's width (a motorway's 18 m), 9 m apart: overlapping —, and its sidewalks' footways within them. Of the decks a scene will build:
+ * `inside` — whether a frame point lies inside another deck than `self`, of its layer, running parallel to a direction there (within 20°:
+ * a crossing is no twin), `inset` m inside that deck's edge: a parapet there stands in the other's roadway (the walker was blocked 4.5 m
+ * off the axis); `sidewalk` — whether a footway runs inside a road's or a railway's deck for 60 % of its length or more: that deck's
+ * sidewalk, drawn a second time on its own profile through the road's.
+ */
+export function twinDecks(decks: readonly TwinDeck[]) {
+  const boxes = decks.map((d) => {
+    let x0 = Infinity,
+      y0 = Infinity,
+      x1 = -Infinity,
+      y1 = -Infinity;
+    for (const p of d.pts) {
+      x0 = Math.min(x0, p[0]! - d.half);
+      y0 = Math.min(y0, p[1]! - d.half);
+      x1 = Math.max(x1, p[0]! + d.half);
+      y1 = Math.max(y1, p[1]! + d.half);
+    }
+    return [x0, y0, x1, y1] as const;
+  });
+  const inside = (self: number, x: number, y: number, dx: number, dy: number, inset: number, roadOnly = false) => {
+    const me = decks[self]!;
+    const dl = Math.hypot(dx, dy) || 1;
+    for (let i = 0; i < decks.length; i++) {
+      const o = decks[i]!,
+        box = boxes[i]!;
+      if (i === self || o.layer !== me.layer || (roadOnly && o.kind === KIND_FOOT)) continue;
+      if (x < box[0] || x > box[2] || y < box[1] || y > box[3]) continue;
+      for (let k = 1; k < o.pts.length; k++) {
+        const a = o.pts[k - 1]!,
+          b = o.pts[k]!;
+        const ex = b[0]! - a[0]!,
+          ey = b[1]! - a[1]!;
+        const L2 = ex * ex + ey * ey;
+        if (L2 < 1e-6) continue;
+        const t = Math.max(0, Math.min(1, ((x - a[0]!) * ex + (y - a[1]!) * ey) / L2));
+        if (Math.hypot(x - a[0]! - ex * t, y - a[1]! - ey * t) >= o.half - inset) continue;
+        if (Math.abs(ex * dx + ey * dy) / (Math.sqrt(L2) * dl) >= COS20) return true;
+      }
+    }
+    return false;
+  };
+  const sidewalk = (i: number) => {
+    const me = decks[i]!;
+    if (me.kind !== KIND_FOOT) return false;
+    let n = 0,
+      hit = 0;
+    for (let k = 1; k < me.pts.length; k++) {
+      const a = me.pts[k - 1]!,
+        b = me.pts[k]!;
+      const ex = b[0]! - a[0]!,
+        ey = b[1]! - a[1]!;
+      const m = Math.max(1, Math.ceil(Math.hypot(ex, ey) / 5));
+      for (let j = 0; j < m; j++) {
+        const t = (j + 0.5) / m;
+        n++;
+        if (inside(i, a[0]! + ex * t, a[1]! + ey * t, ex, ey, 0.3, true)) hit++;
+      }
+    }
+    return n > 0 && hit >= 0.6 * n;
+  };
+  /** the decks' axes' cumulative lengths at their points [m] */
+  const spans = decks.map((d) => {
+    let s = 0;
+    return d.pts.map((p, k) => (k ? (s += Math.hypot(p[0]! - d.pts[k - 1]![0]!, p[1]! - d.pts[k - 1]![1]!)) : 0));
+  });
+  /**
+   * Deck i's twin at a point of its axis (x, y), running (dx, dy) there — another deck of its layer, parallel within 20°, their decks
+   * overlapping across by 1 m or more: a road's or a railway's of its kind; a footway's, a road's or a railway's (its sidewalk, drawn on
+   * its own line: OpenMapTiles' cycleways along the Golden Gate's approach, 0.3 m over its roadway where they overlapped — a road never
+   * follows a footway) — and the point's abscissa along that twin's axis [m] (its points' cumulative lengths); null where none, the
+   * nearest axis where several. The Golden Gate's south approach: its two carriageways 9 m apart, 18 m wide each, each on its own
+   * profile — 0.3–0.7 m apart in height where they overlap, a step across the roadway.
+   */
+  const twinAt = (i: number, x: number, y: number, dx: number, dy: number): { j: number; s: number } | null => {
+    const me = decks[i]!;
+    const dl = Math.hypot(dx, dy) || 1;
+    let best: { j: number; s: number } | null = null,
+      bestD = Infinity;
+    for (let j = 0; j < decks.length; j++) {
+      const o = decks[j]!,
+        box = boxes[j]!;
+      if (j === i || o.layer !== me.layer || o.kind === KIND_FOOT || (me.kind !== KIND_FOOT && o.kind !== me.kind)) continue;
+      const reach = me.half + o.half - 1;
+      if (x < box[0] - me.half || x > box[2] + me.half || y < box[1] - me.half || y > box[3] + me.half) continue;
+      for (let m = 1; m < o.pts.length; m++) {
+        const a = o.pts[m - 1]!,
+          b = o.pts[m]!;
+        const ex = b[0]! - a[0]!,
+          ey = b[1]! - a[1]!;
+        const L2 = ex * ex + ey * ey;
+        if (L2 < 1e-6) continue;
+        const t = ((x - a[0]!) * ex + (y - a[1]!) * ey) / L2;
+        if (t < 0 || t > 1) continue;
+        const dd = Math.hypot(x - a[0]! - ex * t, y - a[1]! - ey * t);
+        if (dd >= reach || dd >= bestD) continue;
+        if (Math.abs(ex * dx + ey * dy) / (Math.sqrt(L2) * dl) < COS20) continue;
+        bestD = dd;
+        best = { j, s: spans[j]![m - 1]! + Math.sqrt(L2) * t };
+      }
+    }
+    return best;
+  };
+  return { inside, sidewalk, twinAt };
+}
+
+/**
+ * (19 Dec 2026) A deck's heights at its points made its twin's where they overlap: `own` its own profile's top at each point, `twin` its
+ * twin's drawn top there (undefined: none), `span` the points' abscissas [m]. Where a twin is, its top; elsewhere its own, the
+ * difference at the nearest such point faded over `fadeM` (no step where they part). Null: no twin anywhere.
+ */
+export function followTwin(
+  own: readonly number[],
+  span: readonly number[],
+  twin: readonly (number | undefined)[],
+  fadeM = 60,
+): number[] | null {
+  const at: number[] = [];
+  for (let k = 0; k < own.length; k++) if (twin[k] !== undefined && Number.isFinite(twin[k])) at.push(k);
+  if (!at.length) return null;
+  return own.map((z, k) => {
+    if (twin[k] !== undefined && Number.isFinite(twin[k])) return twin[k]!;
+    let best = Infinity,
+      off = 0;
+    for (const c of at) {
+      const d = Math.abs(span[c]! - span[k]!);
+      if (d < best) {
+        best = d;
+        off = twin[c]! - own[c]!;
+      }
+    }
+    return z + off * Math.max(0, 1 - best / fadeM);
+  });
+}

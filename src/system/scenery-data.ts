@@ -783,6 +783,14 @@ export interface SceneryReply {
   surveyedTriangles?: number;
   /** (3 Dec 2026) the data's bridges (decks, areas) left out along a famous bridge built (bridge-catalogue.ts doublesNotable) */
   notableDoubles?: number;
+  /** (19 Dec 2026) the data decks' ends joined to a famous bridge's end (scenery-worker.ts joinNotableEnds), the roads on the ground
+   *  carried on at its height from one (its links) */
+  notableJoins?: number;
+  notableLinks?: number;
+  /** (19 Dec 2026) OpenMapTiles' footways on a bridge left out inside a road's twin decks — their sidewalk (scenery-worker.ts twinIndex) */
+  twinSidewalks?: number;
+  /** (19 Dec 2026) the decks whose profile follows their twin carriageway's where they overlap (bridge-ports.ts followTwin) */
+  twinFollowed?: number;
   /** (PLAN-J8 J8-RP RP4) the bridges built from the street cells */
   cellBridges?: number;
   /** (25 Nov 2026) the decks considered, those left out past the decks' share of the bytes (bridge-lod.ts BRIDGE_SHARE), their
