@@ -13,8 +13,8 @@
 import type { Character } from "./character";
 import type { Lighthouse } from "./tiles";
 
-type V3 = [number, number, number];
-type RGB = [number, number, number];
+export type V3 = [number, number, number];
+export type RGB = [number, number, number];
 
 /** the tower's kind: a masonry or concrete tower (a solid of revolution or a prism), a lattice of steel, a column or mast */
 export type TowerKind = "tower" | "lattice" | "column";
@@ -44,6 +44,10 @@ export interface TowerProfile {
   roof: RGB;
   /** the tower's whole height over the foot [m] */
   height: number;
+  /** a heritage tower's Wikidata item (heritage.ts: its own mesh) */
+  heritage?: string;
+  /** the radius its foot covers [m] (the plinth's, a heritage tower's base or crown): the game's buildings under it left out */
+  footprint: number;
 }
 
 /** colours by their names (OSM seamark colours, the lists of lights' words), sRGB */
@@ -65,7 +69,7 @@ export const TOWER_COLOURS: Record<string, RGB> = {
 };
 const STONE = TOWER_COLOURS.stone!;
 const WHITE = TOWER_COLOURS.white!;
-const DARK: RGB = [0.1, 0.1, 0.11];
+export const DARK: RGB = [0.1, 0.1, 0.11];
 /** the lantern's glazing seen from outside (sRGB, a flat dark tint: the craft's glass 158 is drawn clear — e2e phares-nuit, 19 Dec 2026: the lantern looked open, its roof floating) */
 export const GLAZING: RGB = [0.16, 0.2, 0.22];
 
@@ -110,14 +114,44 @@ export function towerProfile(l: Lighthouse, groundMsl: number | null): TowerProf
   const bands = pattern === "horizontal" ? Math.max(colours.length, Math.min(Math.round(shaftTop / 7), 7) | 0) || colours.length : 1;
   const roof = colours.some((c) => c === TOWER_COLOURS.red) ? TOWER_COLOURS.red! : DARK;
   const height = lanternAt + lh / 2 + lr * 0.7 + 1.2;
-  return { kind, lanternAt, focal: g + lanternAt, r0, r1, sides, shaftTop, lr, lh, colours, pattern, bands, roof, height };
+  return {
+    kind,
+    lanternAt,
+    focal: g + lanternAt,
+    r0,
+    r1,
+    sides,
+    shaftTop,
+    lr,
+    lh,
+    colours,
+    pattern,
+    bands,
+    roof,
+    height,
+    footprint: r0 + 0.5,
+  };
+}
+
+/** The outline a tower's foot masks the game's buildings with (system/building-masks.ts: a building whose centre falls inside is
+ *  not drawn — OSM / Overture map many lighthouses as a building, extruded over the tower: Bell Rock stood hidden in a block, e2e
+ *  phares-nuit PH6, 19 Dec 2026): a 16-gon `r` [m] about the foot, [lon, lat] [°] (flat east/north offsets: a few metres). */
+export function towerMaskRing(lat: number, lon: number, r: number): [number, number][] {
+  const mLat = 111_320,
+    mLon = 111_320 * Math.cos((lat * Math.PI) / 180);
+  const out: [number, number][] = [];
+  for (let i = 0; i < 16; i++) {
+    const t = (i / 16) * 2 * Math.PI;
+    out.push([lon + (r * Math.cos(t)) / mLon, lat + (r * Math.sin(t)) / mLat]);
+  }
+  return out;
 }
 
 /** a vertex's colour for materials 90, 159 (r and g packed in u, b in v — sRGB) */
 export const pack = (c: RGB): [number, number] => [Math.round(c[0] * 255) + 256 * Math.round(c[1] * 255), c[2]];
 
 /** A mesh being made. */
-class Mesh {
+export class Mesh {
   v: number[] = [];
   ix: number[] = [];
   /** a triangle (wound with its normal: flipped when cross(b − a, c − a) runs against it) */
@@ -343,22 +377,22 @@ export function towerMesh(P: TowerProfile): { verts: Float32Array; idx: Uint32Ar
 }
 
 /** a colour darkened */
-function shade(c: RGB, k: number): RGB {
+export function shade(c: RGB, k: number): RGB {
   return [c[0] * k, c[1] * k, c[2] * k];
 }
 
-/** the gallery's rail: its posts and its top rail [m] */
-function gallery(M: Mesh, r: number, y: number, posts: number) {
+/** the gallery's rail: its posts and its top rail [m], painted `col` */
+export function gallery(M: Mesh, r: number, y: number, posts: number, col: RGB = DARK) {
   for (let i = 0; i < posts; i++) {
     const t = (i / posts) * 2 * Math.PI;
-    M.beam([r * Math.cos(t), y, r * Math.sin(t)], [r * Math.cos(t), y + 1, r * Math.sin(t)], 0.05, 159, DARK);
+    M.beam([r * Math.cos(t), y, r * Math.sin(t)], [r * Math.cos(t), y + 1, r * Math.sin(t)], 0.05, 159, col);
     const t1 = ((i + 1) / posts) * 2 * Math.PI;
-    M.beam([r * Math.cos(t), y + 1, r * Math.sin(t)], [r * Math.cos(t1), y + 1, r * Math.sin(t1)], 0.06, 159, DARK);
+    M.beam([r * Math.cos(t), y + 1, r * Math.sin(t)], [r * Math.cos(t1), y + 1, r * Math.sin(t1)], 0.06, 159, col);
   }
 }
 
-/** the watch room, the lantern's mullions and low wall, its roof, ball and rod — from the gallery's floor y */
-function lantern(M: Mesh, P: TowerProfile, y: number) {
+/** the watch room, the lantern's mullions and low wall, its roof, ball and rod — from the gallery's floor y; its frame painted `frame` */
+export function lantern(M: Mesh, P: Pick<TowerProfile, "lr" | "lh" | "lanternAt" | "colours" | "roof">, y: number, frame: RGB = DARK) {
   const lr = P.lr,
     rw = lr + 0.15;
   const glassFrom = P.lanternAt - P.lh / 2;
@@ -389,7 +423,7 @@ function lantern(M: Mesh, P: TowerProfile, y: number) {
   );
   for (let i = 0; i < n; i++) {
     const t = (i / n) * 2 * Math.PI;
-    M.beam([lr * Math.cos(t), glassFrom, lr * Math.sin(t)], [lr * Math.cos(t), yTop, lr * Math.sin(t)], 0.07, 159, DARK);
+    M.beam([lr * Math.cos(t), glassFrom, lr * Math.sin(t)], [lr * Math.cos(t), yTop, lr * Math.sin(t)], 0.07, 159, frame);
   }
   M.lathe(
     [

@@ -11,7 +11,8 @@ import { geoidDeg } from "../system/geoid-grid";
 import { type Lamp, type LampView, lighthouseLamps } from "../world/lighthouses/lamps";
 import { type Beam, lighthouseBeams } from "../world/lighthouses/beams";
 import { type Lighthouse, lighthousesAbout } from "../world/lighthouses/tiles";
-import { type TowerProfile, towerMesh, towerProfile } from "../world/lighthouses/tower";
+import { type TowerProfile, towerMaskRing, towerMesh, towerProfile } from "../world/lighthouses/tower";
+import { heritageMesh, heritageOf, heritageProfile } from "../world/lighthouses/heritage";
 import { bodyFixedOf, groundRelief, reliefKnown } from "../system/our-surface";
 import { geodeticToCart, WGS84_A, WGS84_F } from "../system/ellipsoid";
 import type { ShipMeshId } from "../ship";
@@ -37,6 +38,10 @@ export const lighthouseStats = {
   visibility: DEFAULT_VISIBILITY,
   eyeMsl: 0,
   towers: 0,
+  /** (PH6) of them heritage towers */
+  heritage: 0,
+  /** (PH6) the outlines masking the game's buildings under the towers */
+  masks: 0,
   beams: 0,
   /** the Sun's height at the eye [°] (the lights lit under LIGHT_UP_SUN_ALT) */
   sunAlt: -90,
@@ -51,6 +56,8 @@ export function lighthouseBeamsNow(): Beam[] {
 /** (PH4) the towers drawn within this of the eye [m], the nearest TOWER_MAX */
 export const TOWER_REACH = 6000;
 export const TOWER_MAX = 3;
+/** (PH6) a heritage tower drawn within this of the eye [m] (Cordouan's 68 m stand out at sea from afar) */
+export const HERITAGE_REACH = 20_000;
 /** a tower's mesh not drawn for this long: dropped [ms] */
 const TOWER_KEEP_MS = 60_000;
 
@@ -64,6 +71,17 @@ interface TowerMade {
 const towersMade = new Map<string, TowerMade>();
 /** the towers drawn last frame: their lamp's focal height and margin (the lamps placed at their lanterns) */
 const towersDrawn = new Map<string, { focal: number; margin: number }>();
+/** the outlines the heritage towers drawn mask the game's buildings with (main.ts adds them to the GIS objects': system/building-masks.ts).
+ *  Not the generic towers': a mask changed asks the near scene again (system/scenery.ts, its key's `gm`) — a flight along a coast
+ *  would ask it at each lighthouse; the ten heritage sites are fixed. */
+let maskRings: [number, number][][] = [];
+export function lighthouseMaskRings(): readonly [number, number][][] {
+  return maskRings;
+}
+/** (PH6) a generic tower this near a heritage one drawn is not drawn [m] — its site is the model's (Fastnet's 1854 tower, a
+ *  Wikidata record of its own, stood as a white tower beside its stump) */
+export const HERITAGE_SITE = 250;
+
 /** the lighthouses about the eye last frame */
 let lastAbout: { l: Lighthouse; d: number }[] = [];
 let drawnTowers = 0;
@@ -142,6 +160,12 @@ export interface TowerMeshes {
 
 const towerKey = (id: string) => `lh:${id}`;
 
+/** two lighthouses apart [m] (flat: a few hundred metres) */
+function metresApart(a: Lighthouse, b: Lighthouse): number {
+  const k = Math.cos((a.lat * Math.PI) / 180);
+  return Math.hypot(b.lat - a.lat, (b.lon - a.lon) * k) * 111_320;
+}
+
 /** The ground's height over the sea at a lighthouse's foot [m] (null: the relief not known). */
 function groundMslAt(l: Lighthouse): number | null {
   if (!reliefKnown("earth")) return null;
@@ -149,7 +173,7 @@ function groundMslAt(l: Lighthouse): number | null {
   return Number.isFinite(h) ? h - geoidDeg(l.lat, l.lon) : null;
 }
 
-/** The towers' instances about the view this frame — the nearest TOWER_MAX within TOWER_REACH of the eye, from
+/** The towers' instances about the view this frame — the nearest TOWER_MAX within TOWER_REACH of the eye (a heritage tower within HERITAGE_REACH), from
  *  the lighthouses lighthouseFrame found —, their meshes made once (again when the relief under them has changed by over half a
  *  metre, at most every 10 s) and dropped a minute after last drawn. `now` [ms]. */
 export function lighthouseTowers(view: CameraController, s: Settings, meshes: TowerMeshes, now: number) {
@@ -158,38 +182,50 @@ export function lighthouseTowers(view: CameraController, s: Settings, meshes: To
   const E = s.lighthouses ? earthView(view) : null;
   if (E) {
     const cam = (b: readonly number[]) => E.toCam(E.toHome(b as Vec3));
-    const near = lastAbout
-      .filter((a) => a.d < TOWER_REACH)
+    const cands = lastAbout.filter((a) => a.d < TOWER_REACH || (a.d < HERITAGE_REACH && heritageOf(a.l)));
+    const sites = cands.filter((a) => heritageOf(a.l)).map((a) => a.l);
+    const near = cands
+      .filter((a) => heritageOf(a.l) || !sites.some((h) => metresApart(h, a.l) < HERITAGE_SITE))
       .sort((a, b) => a.d - b.d)
       .slice(0, TOWER_MAX);
+    maskRings = [];
     drawnTowers = near.length;
+    let heritage = 0;
     for (const { l } of near) {
       const ground = groundMslAt(l);
       const key = towerKey(l.id);
       let m = towersMade.get(l.id);
       const stale = m && Math.abs((m.ground ?? -1e9) - (ground ?? -1e9)) > 0.5 && now - m.at > 10_000;
       if (!m || !meshes.hasDynamic(key) || stale) {
-        const profile = towerProfile(l, ground);
-        const mesh = towerMesh(profile);
+        const H = heritageOf(l);
+        const profile = H ? heritageProfile(H, ground) : towerProfile(l, ground);
+        const mesh = H ? heritageMesh(H) : towerMesh(profile);
         meshes.setDynamicMesh(key, mesh.verts, mesh.idx);
         m = { profile, ground, at: now, seen: now };
         towersMade.set(l.id, m);
       }
       m.seen = now;
       const P = m.profile;
-      // (its frame: the foot on the ground — over the sea when not known —, x west, y up, z north)
+      if (P.heritage) heritage++;
+      // (its frame: the foot on the ground — over the sea when not known; a heritage tower's own when it says it —, x west, y up,
+      // z north)
       const la = (l.lat * Math.PI) / 180,
         lo = (l.lon * Math.PI) / 180;
-      const foot = geodeticToCart(WGS84_A, WGS84_F, la, lo, Math.max(ground ?? 0, 0) + geoidDeg(l.lat, l.lon));
+      const foot = geodeticToCart(WGS84_A, WGS84_F, la, lo, P.focal - P.lanternAt + geoidDeg(l.lat, l.lon));
       const up: Vec3 = [Math.cos(la) * Math.cos(lo), Math.cos(la) * Math.sin(lo), Math.sin(la)];
       const north: Vec3 = [-Math.sin(la) * Math.cos(lo), -Math.sin(la) * Math.sin(lo), Math.cos(la)];
       const west: Vec3 = [Math.sin(lo), -Math.cos(lo), 0];
       const rel = cam([foot[0] - E.p0[0]!, foot[1] - E.p0[1]!, foot[2] - E.p0[2]!]);
       out.push({ id: key as ShipMeshId, rel, axes: [cam(west), cam(up), cam(north)], hidden: false, far: true });
       if (l.lit) towersDrawn.set(l.id, { focal: P.focal, margin: P.lr + 0.6 });
+      if (P.heritage) maskRings.push(towerMaskRing(l.lat, l.lon, P.footprint + 1));
     }
+    lighthouseStats.heritage = heritage;
   }
   lighthouseStats.towers = E ? drawnTowers : 0;
+  if (!E) maskRings = [];
+  lighthouseStats.masks = maskRings.length;
+  if (!E) lighthouseStats.heritage = 0;
   // (the meshes not drawn for a minute: dropped)
   for (const [id, m] of towersMade)
     if (now - m.seen > TOWER_KEEP_MS) {

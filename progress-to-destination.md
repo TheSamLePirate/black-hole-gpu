@@ -27,7 +27,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 
 ## État courant (tenu à jour à chaque lot — dernière mise à jour : 19 déc. 17:14 UTC)
 
-**Phares du monde (PH0–PH5, branche `feat/phares-aaa`, non fusionnée)** — 19 015 phares (OSM + Wikidata, ODbL, doublons retirés), rythmes, secteurs et portées testés ; halos, tours procédurales et pinceaux dans la brume (diffusion simple, passe `lighthouse beams`) vus à Ouessant de nuit, au brouillard et de jour (e2e `phares-nuit`), feux éteints le jour ; `__bh.lighthouses` et TARS. Rien mesuré ; patrimoine (PH6) à suivre.
+**Phares du monde (PH0–PH6, branche `feat/phares-aaa`, non fusionnée)** — 19 015 phares (OSM + Wikidata, ODbL, doublons retirés), rythmes, secteurs et portées testés ; halos, tours procédurales et pinceaux dans la brume (diffusion simple, passe `lighthouse beams`) vus à Ouessant de nuit, au brouillard et de jour (e2e `phares-nuit`), feux éteints le jour ; les dix phares patrimoniaux modélisés d'après leurs sources et vus de jour ; `__bh.lighthouses` et TARS. Rien mesuré ; PH7 (fiche, carte, école) à suivre.
 
 **Passages sous bâtiment** — Pomier ouvert par correction locale des deux contours IGN, tuile 3p2. Contacts piétons libres aux 101 positions de l'axe sur relief chargé. Détection générale des passages non renseignés encore ouverte.
 
@@ -255,6 +255,24 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
     avant le correctif).
   - **Tours non vues, coût non mesuré.**
 - Suite : voir les tours et l'optique (e2e), puis PH5 (les pinceaux).
+
+### 2026-12-19 20:15 UTC — Phares PH6 : les dix phares patrimoniaux (§19, §7)
+
+- Contribution à la destination : des monuments reconnaissables, modélisés d'après leurs cotes sourcées et non d'après quelques
+  mots, dans le même contrat de maillage que les tours (passe de l'appareil, matériaux plats) ; le monde masque ses bâtiments
+  génériques sous eux, comme sous les objets SIG.
+- Réalisé (branche `feat/phares-aaa`) : `src/world/lighthouses/heritage.ts`, `heritage-mesh.ts`, le contrôleur (portée 20 km,
+  site, masques), `main.ts` (masques joints), l'API, TARS, l'e2e `phares-nuit` (`ph6`), BH-API, GRAPHICS-PIPELINE, TARS, le
+  catalogue e2e et le journal de [PLAN-PHARES-AAA](docs/PLAN-PHARES-AAA.md).
+- Preuves :
+  - **observé** : e2e `phares-nuit` `PH_PARTS=ph6` (M1 Max, sans fenêtre), les dix dessinés et posés, captures
+    `docs/progress/phares/ph6-*.png` ; trois défauts trouvés et corrigés (Bell Rock dans un bloc extrudé, récif d'Hercule à
+    l'envers, tour en trop à Fastnet) ;
+  - **vérifié statiquement** : tsc, Biome, `proof-map --check`, `pipeline-inventory --check`, 8 unitaires du patrimoine et les
+    tests de garde. Un test sans rapport échoue sur la branche (`scenery-raster-mesh` : une ligne de `trace.wgsl` absente, fichier
+    non touché).
+- Limites : crête du Fastnet en bloc, annexes absentes, tours génériques sans masque. **Coût non mesuré** (PH8).
+- Suite : PH7 (fiche, scanner, carte, école, cornes de brume).
 
 ### 2026-12-19 19:14 UTC — Phares PH5 vu : pinceaux corrigés, feux éteints le jour (§19, §7)
 

@@ -6,7 +6,8 @@
 // may reach past its walls by a metre). A drone scan's footprint (PLAN-DRONE-AAA D4, Sam's decision of 10 Dec 2026) masks by
 // overlap too: a building with OVERLAP_SHARE of its footprint inside goes, its centre outside or not — the scan's footprint is what
 // stands, measured (a building beside a scanned house, its centre a metre past the outline, stood in the scan). The masks change:
-// the cells they touch, before and after, are put again (their records and meshes are the cache's: nothing read again).
+// the cells they touch, before and after, are put again (their records and meshes are the cache's: nothing read again). The
+// lighthouses' towers drawn add theirs (PLAN-PHARES-AAA PH6: controller/lighthouses.ts lighthouseMaskRings, joined in main.ts).
 
 import { cellOf, CELL_Z, fromCell } from "./building-cells";
 

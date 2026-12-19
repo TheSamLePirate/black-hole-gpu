@@ -4,6 +4,7 @@
 
 import { lighthouseStats } from "../../controller/lighthouses";
 import type { Settings } from "../../settings";
+import { HERITAGE_TOWERS, heritageOf } from "./heritage";
 import { lightFacing } from "./lamps";
 import { geographicRange, luminousRange } from "./range";
 import { type Lighthouse, lighthouseById, lighthouseIndex, lighthousesAbout, lighthouseTilesLoaded, loadTile, tileOf } from "./tiles";
@@ -28,6 +29,8 @@ export interface LighthouseSummary {
   year?: number;
   colours?: string;
   shape?: string;
+  /** (PH6) a heritage lighthouse modelled from its sources: its tower's year and the sources (its height then theirs) */
+  heritage?: { year: number; sources: string[] };
 }
 
 const SRC: Record<string, string> = { o: "OpenStreetMap", w: "Wikidata", "-": "none" };
@@ -35,6 +38,7 @@ const OSM_KIND: Record<string, string> = { n: "node", w: "way", r: "relation" };
 
 export function summary(l: Lighthouse, d?: number): LighthouseSummary {
   const s = l.rec.s;
+  const H = heritageOf(l);
   return {
     id: l.id,
     name: l.name,
@@ -50,7 +54,7 @@ export function summary(l: Lighthouse, d?: number): LighthouseSummary {
     })),
     focal: Math.round(l.focal * 10) / 10,
     focalKnown: l.focalKnown,
-    height: Math.round(l.height * 10) / 10,
+    height: Math.round((H?.height ?? l.height) * 10) / 10,
     lit: l.lit,
     sources: { position: SRC[s[0]!]!, light: SRC[s[1]!]!, height: SRC[s[2]!]!, focal: SRC[s[3]!]! },
     ...(l.rec.w ? { wikidata: l.rec.w } : {}),
@@ -58,6 +62,7 @@ export function summary(l: Lighthouse, d?: number): LighthouseSummary {
     ...(l.rec.y ? { year: l.rec.y } : {}),
     ...(l.rec.co ? { colours: l.rec.co } : {}),
     ...(l.rec.sh ? { shape: l.rec.sh } : {}),
+    ...(H ? { heritage: { year: H.year, sources: H.sources } } : {}),
   };
 }
 
@@ -122,6 +127,8 @@ export function makeLighthouseApi(deps: LighthouseDeps) {
         lamps: lighthouseStats.lamps,
         lit: lighthouseStats.lit,
         towers: lighthouseStats.towers,
+        heritage: lighthouseStats.heritage,
+        masks: lighthouseStats.masks,
         beamsDrawn: lighthouseStats.beams,
         sunAlt: Math.round(lighthouseStats.sunAlt * 10) / 10,
         visibility: lighthouseStats.visibility,
@@ -130,6 +137,8 @@ export function makeLighthouseApi(deps: LighthouseDeps) {
         index: I ? { count: I.count, osm: I.osm, wikidata: I.wikidata, attribution: I.attribution } : null,
       };
     },
+    /** (PH6) the heritage lighthouses modelled from their sources: their Wikidata item, name, year, height and sources */
+    heritage: () => HERITAGE_TOWERS.map((H) => ({ qid: H.qid, name: H.name, year: H.year, height: H.height, sources: H.sources })),
     /** the nearest lighthouses about the eye (80 km), nearest first */
     near: (n = 8) => {
       const h = deps.here();
@@ -183,16 +192,17 @@ export function makeLighthouseApi(deps: LighthouseDeps) {
       const l = await lighthouseAnywhere(id);
       if (!l) return `no lighthouse ${id}`;
       const lit = l.lights.find((x) => x.sector && !x.obscured);
+      const height = heritageOf(l)?.height ?? l.height;
       // (the sector's middle, read from seaward: the eye there sees the light at bearing middle + 180 from it)
       const seaward = lit?.sector ? (lit.sector[0] + ((((lit.sector[1] - lit.sector[0]) % 360) + 360) % 360) / 2) % 360 : 200;
       const bearing = o.bearing ?? (seaward + 180) % 360;
       return deps.lookOver({
         lat: l.lat,
         lon: l.lon,
-        dist: o.dist ?? Math.max(400, l.height * 12),
+        dist: o.dist ?? Math.max(400, height * 12),
         bearing,
-        up: o.up ?? Math.max(30, l.height * 0.8),
-        aim: Math.max(l.height * 0.7, 5),
+        up: o.up ?? Math.max(30, height * 0.8),
+        aim: Math.max(height * 0.7, 5),
       });
     },
   };

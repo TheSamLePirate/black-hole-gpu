@@ -9,17 +9,21 @@ import { App, E2E, stopServer } from "./lib/app";
 // PH5 « lighthouse beams »: at night, 3 km out on the sea side, 30 m up, 6 frames 0.4 s apart (the beams turning), an A/B with the
 // setting `lighthouseBeams` off (ph5-beams-off.png) then on again, and one shot in a custom weather of 4 km visibility (ph5-fog.png).
 // PH4 procedural towers: by day (12:00Z), the default `look` and one from 150 m, 40 m up (ph4-tower-day*.png).
+// PH6 heritage towers: by day, each of the ten (`__bh.lighthouses.heritage()`, found by name, its card's `heritage` checked) from
+// its default `look` (ph6-<qid>.png); `PH6_SITES` a comma list of Wikidata items to shoot only those.
 // At each shot `__bh.lighthouses.state()` (lamps, lit, towers, beamsDrawn, sunAlt, visibility) logged. `PH_PARTS` picks the parts
-// (comma list of ph3, ph5, ph4; default all). Shots in docs/progress/phares/.
-// Duration: ~3–4 min (this Mac, headless; the Ouessant relief up to 150 s on a first load).
+// (comma list of ph3, ph5, ph4, ph6; default all). Shots in docs/progress/phares/.
+// Duration: ~3–4 min without ph6 (this Mac, headless; the Ouessant relief up to 150 s on a first load); ph6 ~30–90 s a site.
 // Done when: the shots taken, lamps > 0 and lit ≤ lamps, beamsDrawn > 0 at night with the beams on and 0 with them off, by day
-// (Sun over +0.5°) lamps === 0 and beamsDrawn === 0 with towers > 0, no console error.
+// (Sun over +0.5°) lamps === 0 and beamsDrawn === 0 with towers > 0, each heritage site's card a heritage one and state().heritage
+// ≥ 1 there, no console error.
 afterAll(stopServer);
 
 const OUT = "docs/progress/phares";
 const NIGHT = process.env.PH_DATE ?? "2026-12-19T22:30:00Z";
 const DAY = process.env.PH_DAY ?? "2026-12-19T12:00:00Z";
-const PARTS = new Set((process.env.PH_PARTS ?? "ph3,ph5,ph4").split(","));
+const PARTS = new Set((process.env.PH_PARTS ?? "ph3,ph5,ph4,ph6").split(","));
+const PH6_SITES = process.env.PH6_SITES ? new Set(process.env.PH6_SITES.split(",")) : null;
 
 test.skipIf(!E2E)(
   "lighthouses: lamps and beams at night, tower by day",
@@ -27,7 +31,7 @@ test.skipIf(!E2E)(
     mkdirSync(OUT, { recursive: true });
     const app = await App.boot({ width: 1600, height: 900, hash: "scene=game:artemis", tiles: true });
     try {
-      app.steps(["1 · le phare", "2 · feux (PH3)", "3 · faisceaux (PH5)", "4 · tour de jour (PH4)", "5 · erreurs"]);
+      app.steps(["1 · le phare", "2 · feux (PH3)", "3 · faisceaux (PH5)", "4 · tour de jour (PH4)", "5 · patrimoine (PH6)", "6 · erreurs"]);
       await app.waitFor("!!__bh.lighthouses && !!__bh.game", 60_000);
 
       await app.step("1 · le phare");
@@ -149,7 +153,59 @@ test.skipIf(!E2E)(
         );
       } else await app.stepDone("skipped");
 
-      await app.step("5 · erreurs");
+      await app.step("5 · patrimoine (PH6)");
+      if (PARTS.has("ph6")) {
+        await setDate(DAY);
+        const list = await app.js<{ qid: string; name: string; height: number }[]>(`__bh.lighthouses.heritage()`);
+        console.log(`  heritage: ${list.length}`);
+        checks.push(["ph6 ten listed", list.length === 10]);
+        const seen: string[] = [];
+        for (const H of list) {
+          if (PH6_SITES && !PH6_SITES.has(H.qid)) continue;
+          const r = await app.js<{ id: string; name: string }[]>(`__bh.lighthouses.find(${JSON.stringify(H.name)}, 3)`);
+          const card = r?.length
+            ? await app.js<{ heritage?: unknown; height: number } | null>(`__bh.lighthouses.info(${JSON.stringify(r[0]!.id)})`)
+            : null;
+          console.log(`  [${H.qid}] ${H.name} → ${JSON.stringify(r?.[0])} heritage ${!!card?.heritage} h ${card?.height}`);
+          checks.push([`ph6 ${H.qid} found, its card heritage`, !!card?.heritage]);
+          if (!r?.length) continue;
+          const why = await app.js<string | null>(`__bh.lighthouses.look(${JSON.stringify(r[0]!.id)})`);
+          expect(why).toBeNull();
+          await Bun.sleep(2000);
+          // (a first site's cold load — relief, then the scenery's forest — can pass 90 s; a slow layer around the tower is said,
+          // not fatal: the shot is of the tower)
+          const settle = async (label: string, maxMs: number) => {
+            try {
+              await app.dataSettled(label, { maxMs });
+            } catch (e) {
+              console.log(`  ! ${label} not settled: ${(e as Error).message}`);
+            }
+          };
+          await settle(`${H.name} by day`, 180_000);
+          await Bun.sleep(2000);
+          await settle(`${H.name}'s ground`, 60_000);
+          await app.exposureSettled(5000);
+          await app.shot(`${OUT}/ph6-${H.qid}.png`);
+          const st = await log(`ph6 ${H.qid}`, false);
+          const hs = st as St & { heritage: number; masks: number };
+          const ok = hs.heritage >= 1;
+          checks.push([`ph6 ${H.qid} drawn`, ok], [`ph6 ${H.qid} buildings masked under the heritage towers`, hs.masks === hs.heritage]);
+          if (ok) seen.push(H.qid);
+          // (a closer shot, the default one often small and against the light: the tower's foot and its bands judged there)
+          const near = await app.js<string | null>(
+            `__bh.lighthouses.look(${JSON.stringify(r[0]!.id)}, { dist: ${3 * H.height}, up: ${H.height * 0.5} })`,
+          );
+          expect(near).toBeNull();
+          await Bun.sleep(1500);
+          await settle(`${H.name} near`, 30_000);
+          await app.exposureSettled(5000);
+          await app.shot(`${OUT}/ph6-${H.qid}-near.png`);
+          console.log(`  [${H.qid}] maskedBuildings ${JSON.stringify(await app.js(`__bh.renderer.maskedBuildings()`))}`);
+        }
+        await app.stepDone(`heritage drawn: ${seen.length} (${seen.join(", ")})`);
+      } else await app.stepDone("skipped");
+
+      await app.step("6 · erreurs");
       console.log("  errors:", JSON.stringify(app.cdp.errors));
       console.log("  checks:", JSON.stringify(checks));
       expect(checks.filter(([, ok]) => !ok).map(([n]) => n)).toEqual([]);
@@ -158,5 +214,5 @@ test.skipIf(!E2E)(
       app.close();
     }
   },
-  600_000,
+  2_400_000,
 );

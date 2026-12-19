@@ -40,7 +40,7 @@
 | PH3 | Halos de nuit | vu (e2e `phares-nuit`), non mesuré (19 déc.) |
 | PH4 | Tours par profils (l'optique retirée : vitrage opaque) | vu de jour, non mesuré (19 déc.) |
 | PH5 | Pinceaux, feux éteints le jour | vu de nuit, au brouillard et de jour ; non mesuré (19 déc.) |
-| PH6 | Phares patrimoniaux | à faire |
+| PH6 | Phares patrimoniaux | les dix modélisés d'après leurs sources, vus de jour ; non mesuré (19 déc.) |
 | PH7 | Fiche, scanner, carte, école | à faire |
 | PH8 | Gros e2e de fin, coûts sur les deux machines | à faire |
 
@@ -173,4 +173,41 @@
   échec qui dit ce qui manque).
 - **Limites** : au brouillard de 4 km, le pinceau reste fin, sans halo de diffusion multiple autour (diffusion simple
   seulement) ; la scène de nuit sans lune y est noire. Coût des pinceaux et des tours **non mesuré** (PH8).
+
+### 2026-12-19 — PH6, les dix phares patrimoniaux (mode speed)
+
+- **Sources** : une recherche documentaire (19 déc.) a réuni pour chacun ses cotes et leur source — Stevenson (*Account of the Bell
+  Rock Light-House*, 1824) pour Bell Rock, les cotes du projet de Douglass (*Lifeboat Journal* 1882, EB 1911) pour Eddystone,
+  Mérimée / DRAC pour Ar-Men, la Jument, le Créac'h et Eckmühl, le Concello da Coruña et une étude MDPI (2023) pour la tour
+  d'Hercule, Irish Lights et le NIAH pour Fastnet et Hook Head, le livret officiel et l'AFGC pour Cordouan. Une cote non publiée est
+  mesurée sur la photographie principale de l'article, rapportée à une cote connue (±15 %), et dite « est. » dans le code.
+- **Code** :
+  - `src/world/lighthouses/heritage-mesh.ts` : une tour décrite pièce par pièce — tronçons de fût (ronds, octogonaux, carrés ; droits
+    ou concaves), récif, corbeaux, galeries et garde-corps colorés, rangées de fenêtres, colonnes, dômes, rampe d'une tour carrée,
+    maisons, héliport ; une pièce peut être décalée de l'axe (tourelles, moignons, crête). Mêmes sommets, matériaux et repère que
+    les tours génériques (tower.ts).
+  - `src/world/lighthouses/heritage.ts` : les dix, reconnus par leur élément Wikidata (`w` de la base) ; le pied posé à la hauteur
+    que disent les sources (un rocher, la plate-forme d'Hercule à 57 m) ou sur le relief lu ; la lampe à la lanterne.
+  - Contrôleur : une tour patrimoniale dessinée jusqu'à 20 km ; une tour générique à moins de 250 m d'elle ne l'est pas (la fiche
+    Wikidata de l'ancien Fastnet faisait une tour blanche à côté du moignon modélisé) ; sous elle, les bâtiments du jeu masqués
+    (`towerMaskRing`, joints aux masques SIG dans `main.ts`).
+  - `__bh.lighthouses.heritage()`, `state().heritage`, `state().masks`, la fiche (`heritage: { year, sources }`, sa hauteur celle
+    du modèle — la base donnait 1 m à la tour d'Hercule), l'action TARS `heritage`.
+- **Vu** (e2e `phares-nuit` `PH_PARTS=ph6`, M1 Max sans fenêtre, quatre passages) : les dix dessinés, posés, lanterne en place ;
+  le Créac'h à bandes, Ar-Men noir puis blanc, la Jument octogonale à lanterne rouge, Eckmühl à corniche à échauguettes, Hook Head
+  à deux bandes, Eddystone et le moignon de Smeaton, Fastnet et le moignon de 1854, Bell Rock concave à pied brun, la tour
+  d'Hercule et sa bande en spirale.
+- **Défauts trouvés et corrigés** :
+  - Bell Rock caché dans un bloc : le bâtiment OSM du phare, extrudé. Les tours patrimoniales masquent les bâtiments sous leur
+    pied ; Bell Rock se voit de près (`maskedBuildings()` near 1, far 1). Pas les tours génériques : un masque changé redemande la
+    scène proche, un vol côtier la redemanderait à chaque phare.
+  - Le récif d'Hercule à l'envers (son sommet sous l'eau) : retiré, et un récif au sommet immergé fait d'une seule pente.
+  - La tour générique en trop à Fastnet (ci-dessus).
+- **Preuves** : 8 unitaires (`tests/lighthouses-heritage.test.ts`) — les dix trouvés une fois dans la base ; budget (1 500 à
+  4 900 triangles, sous 15 000) ; hauteur ; lanterne et focale des sources (à 7 m près, la marée et les estimations) ; Bell Rock au
+  diamètre de Stevenson à 1 % (témoin : un rayon déplacé vu) ; les bandes ; le corps carré d'Hercule et sa rampe ; le masque
+  (témoin : un anneau trop petit le manque) ; un phare hors liste garde la tour générique.
+- **Limites** : la crête du Fastnet reste un bloc anguleux ; les annexes ne sont pas modélisées (sauf les abris d'Ar-Men ; en France
+  les bâtiments IGN les dessinent) ; la lanterne d'Hercule à 109 m au-dessus de la mer contre 106 m (sommet estimé) ; les vues par
+  défaut à contre-jour l'après-midi d'hiver. **Coût non mesuré** (PH8).
 

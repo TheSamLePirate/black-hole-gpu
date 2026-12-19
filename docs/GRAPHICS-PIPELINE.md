@@ -386,7 +386,7 @@ Famille de budget : la même que `traffic lamps`. Mesure : profileur, libellé `
 (`ship.setDynamicMesh`, clés `lh:<id>`), placées comme les structures des feux d'approche dans
 `renderer.combatOthers` (`sim.ts` → `controller/lighthouses.ts lighthouseTowers`).
 - **Limites** : au plus 3 tours à moins de 6 km de l'œil, soit au plus 3 des `MAX_INST` = 40 instances partagées.
-- **Maillage** : matériaux 90 (couleurs plates), 158 (vitrage de la lanterne) et 159 (métal) ; de quelques centaines à quelques milliers de
+- **Maillage** : matériaux 90 (couleurs plates, le vitrage opaque compris) et 159 (métal) ; de quelques centaines à quelques milliers de
   triangles par tour.
 - **Fabrication et retrait** : chaque maillage est fait une fois, refait si le relief sous la tour a changé de plus de 0,5 m
   (au plus toutes les 10 s), et libéré une minute après son dernier dessin.
@@ -394,7 +394,19 @@ Famille de budget : la même que `traffic lamps`. Mesure : profileur, libellé `
   son toit semblait flotter (e2e `phares-nuit`). Elle est désormais vitrée, et la rotation de l'optique se voit dans les pinceaux.
 - **Lampe** : quand la tour est dessinée, la lampe est posée à la hauteur de sa lanterne, avec une marge de profondeur égale
   au rayon de la lanterne plus 0,6 m.
-- **Coût non mesuré.** Mesure : `__bh.lighthouses.state().towers`.
+- **Phares patrimoniaux (PH6, 19 déc.)** : les dix de Sam (Cordouan, Ar-Men, la Jument, le Créac'h, Eckmühl, la tour d'Hercule,
+  Bell Rock, Fastnet, Eddystone, Hook Head), reconnus par leur élément Wikidata, ont leur propre maillage décrit pièce par pièce
+  d'après leurs sources (`src/world/lighthouses/heritage.ts`, `heritage-mesh.ts`) : même passe, mêmes matériaux 90 et 159, même
+  clé `lh:<id>`. De 1 500 à 4 900 triangles chacun (moins de 15 000, la règle des grues). Dessinés jusqu'à 20 km de l'œil
+  (`HERITAGE_REACH`), toujours parmi les 3 tours au plus ; leur pied posé à la hauteur que disent les sources (rocher, plate-forme)
+  ou sur le relief lu.
+- **Bâtiments masqués** (PH6) : sous chaque tour patrimoniale dessinée (pas sous les génériques : un masque changé redemande la
+  scène proche, `gm` de sa clé — un vol côtier la redemanderait à chaque phare), un 16-gone du rayon de son pied + 1 m rejoint les masques des objets SIG
+  (`system/building-masks.ts`, `main.ts` `gisMask`) : un bâtiment des cellules J8 dont le centre y tombe n'est pas dessiné. OSM et
+  Overture cartographient beaucoup de phares comme un bâtiment : Bell Rock était caché dans un bloc extrudé (e2e `phares-nuit`) ; masqué,
+  la tour se voit (`renderer.maskedBuildings()` near 1, far 1). Le retrait suit le masque de quelques images (cellules refaites).
+  Une tour générique à moins de 250 m d'une tour patrimoniale dessinée ne l'est pas (le site est celui du modèle).
+- **Coût non mesuré.** Mesure : `__bh.lighthouses.state().towers`, `.heritage`, `.masks`.
 
 **Pinceaux (PH5, 19 déc.)** : la passe **`lighthouse beams`** (`src/world/lighthouses/beam-renderer.ts`,
 `src/shaders/lighthouse-beams.wgsl`) est un triangle plein écran encodé juste après `lighthouse lamps` et avant le flou de
@@ -2697,7 +2709,7 @@ Paris jusqu'à `earthSettled` » chronométré par étape.
 
 <!-- pipeline-inventory:begin (bun scripts/pipeline-inventory.ts --write) -->
 
-_Généré le 2026-12-19T19:14:54Z sur `ad1c1282d` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
+_Généré le 2026-12-19T20:16:18Z sur `864c25d89` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
 
 **156 sites de création de pipeline** (104 rendu, 52 calcul, dont 113 asynchrones) et 61 `createShaderModule` dans 45 fichiers ; **60 programmes WGSL** (25 fichiers .wgsl, 35 chaînes dans le TypeScript) ; **79 libellés de passes** du profileur GPU (+ 15 sites à libellé dynamique).
 
