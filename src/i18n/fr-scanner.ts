@@ -54,6 +54,8 @@ export default {
   bridge: "pont",
   pylon: "pylône",
   turbine: "éolienne",
+  "walls, fences, hedges": "murs, clôtures, haies",
+  pool: "piscine",
   tree: "arbre",
   "sphere of influence": "sphère d'influence",
   shadow: "ombre",

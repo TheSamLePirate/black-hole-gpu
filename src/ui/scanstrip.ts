@@ -117,6 +117,8 @@ export function scanStripModel(view: ScanView | null, load: Record<string, numbe
         { colour: rgb(1, 0.72, 0.2), text: t("bridge") },
         { colour: rgb(1, 0.92, 0.25), text: t("pylon") },
         { colour: rgb(0.7, 1, 1), text: t("turbine") },
+        { colour: rgb(0.62, 0.5, 1), text: t("walls, fences, hedges") },
+        { colour: rgb(0.1, 0.95, 0.85), text: t("pool") },
         { colour: rgb(0.3, 1, 0.4), text: t("tree") },
         { colour: rgb(0.25, 0.55, 1), text: t("water") },
         { colour: rgb(1, 0.31, 0.27), text: t("radar") },

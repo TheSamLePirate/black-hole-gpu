@@ -10,8 +10,8 @@
 // each, their leaves and triangles together under its rank. A roof without a ridge in the source measured by the IGN's canopy (B6 —
 // building-mesh-prep.ts lidarRoof, the scene's own: RecordFlag.Measured) when the cells' worker has it — the cell's Canopy flag and
 // key: made again once its canopy comes —, else guessed (MeshFlag.RoofGuessed).
-import { BDTOPO_Z, bdtopoHeight, buildingPassages, passageRevision } from "./bdtopo";
-import { mvtLayer } from "./mvt-layer";
+import { BDTOPO_Z, bdtopoHeight } from "./bdtopo";
+import { cutPassages, type GeoTunnel, type PassageItem, tunnelsIn } from "./building-passages";
 import { CellSource, cellOrigin, fromCell, RecordFlag, toCell } from "./building-cells";
 import { buildingBottom, buildingLeaves, lidarRoof, partMeshes } from "./building-mesh-prep";
 import { bdtopoOwned } from "./cell-prep";
@@ -46,6 +46,8 @@ export interface PreparedMeshCell {
     unplanned: number;
     guessed: number;
     measured: number;
+    /** the passages opened under its buildings (building-passages.ts) */
+    passages: number;
     ms: number;
   };
 }
@@ -65,6 +67,9 @@ export function prepareMeshCell(
   /** the IGN's canopy over the cell (ign-canopy.ts IgnLand.canopy: (lat, lon) → m, NaN where none): the roofs without a ridge
    *  measured, the cell flagged Canopy; none: guessed */
   canopy?: (lat: number, lon: number) => number,
+  /** the tunnels of its OpenMapTiles z 14 tile (building-passages.ts omtTunnels): the footprints they cross opened, the cell flagged
+   *  Passages; none: not read */
+  tunnels?: GeoTunnel[],
 ): PreparedMeshCell {
   const t0 = performance.now();
   const n = 2 ** BDTOPO_Z;
@@ -81,21 +86,40 @@ export function prepareMeshCell(
       return [m.east, m.north];
     });
   const { owned, others, generation } = bdtopoOwned(bytes);
-  const layer = passageRevision(x, y) && mvtLayer(bytes, "batiment");
-  const passages = layer ? buildingPassages(x, y, layer) : undefined;
   // (every footprint the tile holds in the cell's metres — the kept buildings' polygons first, in their order, then the buffer's
-  // neighbours —: the party walls among them all)
-  const kept = owned.map((b) => {
-    const part = passages?.get(b.id);
-    return (part ? [part.rings] : b.polys)
-      .map((rings) => rings.filter((r) => r.length >= 4).map((r) => metres(r, b.extent)))
-      .filter((rings) => rings.length > 0);
-  });
+  // neighbours —: the party walls among them all; the passages under them opened first — building-passages.ts)
   const around = others.flatMap((o) =>
     o.polys.map((rings) => rings.filter((r) => r.length >= 4).map((r) => metres(r, o.extent))).filter((rings) => rings.length > 0),
   );
-  const party = partyEdges([...kept.flat(), ...around]);
-  const stats = { buildings: owned.length, parts: 0, leaves: 0, triangles: 0, vertices: 0, unplanned: 0, guessed: 0, measured: 0, ms: 0 };
+  const cut = cutPassages(
+    owned.map((b, i): PassageItem<number>[] =>
+      b.polys
+        .map((rings) => rings.filter((r) => r.length >= 4).map((r) => metres(r, b.extent)))
+        .filter((rings) => rings.length > 0)
+        .map((rings) => ({ rings, low: 0, top: bdtopoHeight(b.properties), data: i })),
+    ),
+    tunnels
+      ? tunnelsIn(tunnels, (lat, lon) => {
+          const m = toCell(origin, lat, lon);
+          return [m.east, m.north];
+        })
+      : [],
+    around,
+  );
+  const kept = cut.buildings;
+  const party = partyEdges([...kept.flat().map((k) => k.rings), ...around]);
+  const stats = {
+    buildings: owned.length,
+    parts: 0,
+    leaves: 0,
+    triangles: 0,
+    vertices: 0,
+    unplanned: 0,
+    guessed: 0,
+    measured: 0,
+    passages: cut.passages,
+    ms: 0,
+  };
   /** the canopy at a point of the cell's metres */
   const canopyAt = canopy
     ? (e: number, nn: number) => {
@@ -134,9 +158,7 @@ export function prepareMeshCell(
     if (groundKnown) flags |= RecordFlag.GroundKnown;
     if (b.cut) flags |= RecordFlag.Partial;
     const out: MeshBuilding = { leaves: [], parts: [], flags, foot: groundKnown ? (solMsl as number) + geoid(c.lat, c.lon) : Number.NaN };
-    const polys = kept[i]!;
-    const low = passages?.get(b.id)?.low ?? 0;
-    for (const rings of polys) {
+    for (const { rings, low } of kept[i]!) {
       const flagsOf = party[p++]!;
       // (its seed as the scene's: its outer ring's mean point, to 1e-5°)
       const outer = rings[0]!;
@@ -202,7 +224,7 @@ export function prepareMeshCell(
       z: BDTOPO_Z,
       x,
       y,
-      flags: canopy ? MeshCellFlag.Canopy : 0,
+      flags: (canopy ? MeshCellFlag.Canopy : 0) | (tunnels ? MeshCellFlag.Passages : 0),
       generation,
       originLat: origin.lat,
       originLon: origin.lon,
@@ -223,7 +245,14 @@ const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : n
  * (RoofGuessed) —, its shape's hint, its colours. No ground in the data: the foot NaN (the draw sets it on its relief); the walls from
  * SKIRT_M below the foot, a raised piece from its declared clearance, including the soffit.
  */
-export function prepareOvertureMeshCells(bytes: ArrayBuffer | Uint8Array, x14: number, y14: number, release: string): PreparedMeshCell[] {
+export function prepareOvertureMeshCells(
+  bytes: ArrayBuffer | Uint8Array,
+  x14: number,
+  y14: number,
+  release: string,
+  /** the tunnels of the same z 14 tile of OpenMapTiles (building-passages.ts): the footprints they cross opened */
+  tunnels?: GeoTunnel[],
+): PreparedMeshCell[] {
   const t0 = performance.now();
   const n14 = 2 ** OVERTURE_Z;
   const generation = releaseDay(release);
@@ -244,14 +273,35 @@ export function prepareOvertureMeshCells(bytes: ArrayBuffer | Uint8Array, x14: n
       polys.map((rings) => rings.filter((r) => r.length >= 4).map((r) => metres(r, e))).filter((rings) => rings.length > 0);
     // (each kept building's pieces — its parts where the tile has them, else its outline's polygons —, then every other outline the
     // tile holds: the party walls among them all)
-    const kept = cell.owned.map((b) => {
-      const parts = b.properties.has_parts === true ? decoded.parts.get(b.id) : undefined;
-      return parts?.length
-        ? parts.flatMap((q) => ringsOf(q.polys, q.extent).map((rings) => ({ rings, pr: q.properties })))
-        : ringsOf(b.polys, b.extent).map((rings) => ({ rings, pr: b.properties }));
-    });
+    const heights = (pr: Record<string, unknown>) => {
+      const floors = num(pr.num_floors);
+      const top = Math.min(500, Math.max(2, num(pr.height) ?? (floors !== null ? floors * 3.2 + 1 : 6)));
+      const low = Math.min(top - 1, Math.max(0, num(pr.min_height) ?? (num(pr.min_floor) ?? 0) * 3.2));
+      const rh = num(pr.roof_height);
+      return { low, wall: rh !== null && rh > 0 && rh < top - low - 1 ? top - rh : top };
+    };
     const mine = new Set(cell.owned.map((b) => b.id));
     const around = decoded.outlines.filter((o) => !mine.has(o.id)).flatMap((o) => ringsOf(o.polys, o.extent));
+    const cut = cutPassages(
+      cell.owned.map((b): PassageItem<Record<string, unknown>>[] => {
+        const parts = b.properties.has_parts === true ? decoded.parts.get(b.id) : undefined;
+        const items = parts?.length
+          ? parts.flatMap((q) => ringsOf(q.polys, q.extent).map((rings) => ({ rings, pr: q.properties })))
+          : ringsOf(b.polys, b.extent).map((rings) => ({ rings, pr: b.properties }));
+        return items.map(({ rings, pr }) => {
+          const h = heights(pr);
+          return { rings, low: h.low, top: h.wall, data: pr };
+        });
+      }),
+      tunnels
+        ? tunnelsIn(tunnels, (lat, lon) => {
+            const m = toCell(origin, lat, lon);
+            return [m.east, m.north];
+          })
+        : [],
+      around,
+    );
+    const kept = cut.buildings;
     const party = partyEdges([...kept.flat().map((k) => k.rings), ...around]);
     const stats = {
       buildings: cell.owned.length,
@@ -262,17 +312,17 @@ export function prepareOvertureMeshCells(bytes: ArrayBuffer | Uint8Array, x14: n
       unplanned: 0,
       guessed: 0,
       measured: 0,
+      passages: cut.passages,
       ms: 0,
     };
     const buildings: MeshBuilding[] = [];
     let p = 0;
     for (const [i, b] of cell.owned.entries()) {
       const out: MeshBuilding = { leaves: [], parts: [], flags: b.cut ? RecordFlag.Partial : 0, foot: Number.NaN };
-      for (const { rings, pr } of kept[i]!) {
+      for (const { rings, data: pr, low } of kept[i]!) {
         const flagsOf = party[p++]!;
         const floors = num(pr.num_floors);
         const top = Math.min(500, Math.max(2, num(pr.height) ?? (floors !== null ? floors * 3.2 + 1 : 6)));
-        const low = Math.min(top - 1, Math.max(0, num(pr.min_height) ?? (num(pr.min_floor) ?? 0) * 3.2));
         // (a measured roof: the walls under it, the roof its own — as the BD TOPO's —; else OSM's way, all to the top)
         const rh = num(pr.roof_height);
         const measured = rh !== null && rh > 0 && rh < top - low - 1;
@@ -333,7 +383,7 @@ export function prepareOvertureMeshCells(bytes: ArrayBuffer | Uint8Array, x14: n
         z: OVERTURE_Z + 1,
         x: cell.x,
         y: cell.y,
-        flags: 0,
+        flags: tunnels ? MeshCellFlag.Passages : 0,
         generation,
         originLat: origin.lat,
         originLon: origin.lon,

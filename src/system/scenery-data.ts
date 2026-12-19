@@ -422,6 +422,10 @@ export function packScenery(
   /** (PLAN-PONT-ROUTES-AAA B3) the notable bridges' cables (bridge-notable.ts: pairs of vertices), tagged structCableTag, after the
    *  lamps from an even vertex */
   structCables: { positions: number[]; triangles: number[]; tag: number }[] = [],
+  /** (PLAN-CLOTURES-PISCINES-AAA CP1) the walls, fences, hedges and pools (barriers.ts): each piece its tag (BARRIER_TAG | material,
+   *  POOL_TAG | part), after the notable bridges' cables from an even vertex (each piece an even count: a see-through fence's
+   *  (foot, top) pairs — meshVs reads its height there) */
+  details: { positions: number[]; triangles: number[]; tag: number }[] = [],
 ) {
   // (PLAN-J8 VB3: each car its shape)
   const carShapes = cars.map((c, i) => carShape(c.kind ?? carKind(i), c.lamps ?? true));
@@ -499,6 +503,12 @@ export function packScenery(
   const structPad = structCables.length ? vertexCount % 2 : 0;
   vertexCount += structPad;
   for (const m of structCables) {
+    vertexCount += m.positions.length / 3;
+    triangleCount += m.triangles.length / 3;
+  }
+  const detailPad = details.length ? vertexCount % 2 : 0;
+  vertexCount += detailPad;
+  for (const m of details) {
     vertexCount += m.positions.length / 3;
     triangleCount += m.triangles.length / 3;
   }
@@ -620,6 +630,13 @@ export function packScenery(
       v += m.positions.length / 3;
       u.fill(m.tag, tag, (tag += m.triangles.length / 3));
     }
+    v += detailPad;
+    for (const m of details) {
+      f.set(m.positions, meshOffset * 4 + v * 3);
+      for (const k of m.triangles) u[t++] = v + k;
+      v += m.positions.length / 3;
+      u.fill(m.tag, tag, (tag += m.triangles.length / 3));
+    }
     f.set([turbines.length, pylons.length, cars.length, lamps.length], (triangleOffset + triangleCount) * 4);
   }
   return buffer;
@@ -672,6 +689,10 @@ export interface SceneryRequest {
   forestPrepared?: boolean;
   /** PLAN-J8 VB4: the parked cars — the street cells' places (kerr-street-v3, read from their cache) within PARKED_REACH_M */
   parkedCars?: boolean;
+  /** PLAN-CLOTURES-PISCINES-AAA CP3: false — the walls, fences, hedges and pools left out (a lever, the A/B's); else drawn */
+  barriers?: boolean;
+  /** CP6: false — the cadastre's plausible barriers left out (a lever, the A/B's: OSM's alone); else drawn over France */
+  barriersPlausible?: boolean;
   /** PLAN-J8 VB7: the junctions' furniture — stop and yield lines, crossings, signals, guardrails (kerr-street-v3) — within 900 m */
   furniture?: boolean;
   /** PLAN-J8 J8-RP RP2: the roads within 2.5 km from the street cells (kerr-street-v4) in place of OpenMapTiles' where a cell is cached */
@@ -732,6 +753,17 @@ export interface SceneryReply {
   overtureTiles?: number;
   /** (Q8 D1) the wind turbines drawn */
   turbines?: number;
+  /** (PLAN-CLOTURES-PISCINES-AAA CP1) the walls, fences and hedges drawn (lines), the pools, their triangles, the reach [m] */
+  barriers?: number;
+  pools?: number;
+  detailTriangles?: number;
+  barrierReachM?: number;
+  /** (CP5) the gates cut in their lines; the barriers' solids (barriers.ts BARRIER_SOLID_STRIDE a piece: scenery-contact.ts) */
+  gates?: number;
+  barrierSolids?: Float32Array;
+  /** (CP6) of the barriers, those drawn from the cadastre's plots where OSM has none (plausible-barriers.ts); its tiles read */
+  plausibleBarriers?: number;
+  cadastreTiles?: number;
   /** (Q8 D1) the high-voltage pylons drawn */
   pylons?: number;
   /** (Q8 D1) the spans of conductors drawn */
@@ -759,6 +791,14 @@ export interface SceneryReply {
   surveyedTriangles?: number;
   /** (3 Dec 2026) the data's bridges (decks, areas) left out along a famous bridge built (bridge-catalogue.ts doublesNotable) */
   notableDoubles?: number;
+  /** (19 Dec 2026) the data decks' ends joined to a famous bridge's end (scenery-worker.ts joinNotableEnds), the roads on the ground
+   *  carried on at its height from one (its links) */
+  notableJoins?: number;
+  notableLinks?: number;
+  /** (19 Dec 2026) OpenMapTiles' footways on a bridge left out inside a road's twin decks — their sidewalk (scenery-worker.ts twinIndex) */
+  twinSidewalks?: number;
+  /** (19 Dec 2026) the decks whose profile follows their twin carriageway's where they overlap (bridge-ports.ts followTwin) */
+  twinFollowed?: number;
   /** (PLAN-J8 J8-RP RP4) the bridges built from the street cells */
   cellBridges?: number;
   /** (25 Nov 2026) the decks considered, those left out past the decks' share of the bytes (bridge-lod.ts BRIDGE_SHARE), their
@@ -790,6 +830,8 @@ export interface SceneryReply {
   meshedBuildings?: number;
   /** of the roofs, measured by the IGN's canopy model (B6: the BD TOPO without their ridge) */
   lidarRoofs?: number;
+  /** the passages opened under the drawn buildings from OpenMapTiles' tunnels (building-passages.ts) */
+  passages?: number;
   /** the chimney stacks (B9) */
   stacks?: number;
   meshBytes?: number;

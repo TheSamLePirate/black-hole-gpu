@@ -9,17 +9,8 @@ import { earthDetail, toHalf } from "../terrain";
 import { gradeAt, levelOver } from "../game/runway-grade";
 import { geodeticToCart as cartOf, WGS84_A as RA, WGS84_F as RF } from "./ellipsoid";
 import { forestFrame, forestVec4s, growForest } from "./forest";
-import {
-  hydroForTile,
-  type HydroWidth,
-  BDTOPO_Z,
-  bdtopoHeight,
-  bdtopoStands,
-  bdtopoUrl,
-  clipRing,
-  inBdtopoBox,
-  buildingPassages,
-} from "./bdtopo";
+import { hydroForTile, type HydroWidth, BDTOPO_Z, bdtopoHeight, bdtopoStands, bdtopoUrl, clipRing, inBdtopoBox } from "./bdtopo";
+import { cutPassages, type GeoTunnel, omtTunnels, type PassageItem, tunnelsIn } from "./building-passages";
 import { CANOPY_NEAR, IgnLand, isSurveyLand, tilesWithin } from "./ign-canopy";
 import { LuxLand } from "./lux-canopy";
 import {
@@ -33,8 +24,32 @@ import {
   CABLE_REACH_M,
   CABLE_SPANS_MAX,
 } from "./pylons";
-import { fetchRange, OVERTURE_BUCKET, OVERTURE_LIST, OVERTURE_Z, overtureReleases, overtureUrl, PmTiles } from "./pmtiles";
+import { fetchRange, gunzip, OVERTURE_BUCKET, OVERTURE_LIST, OVERTURE_Z, overtureReleases, overtureUrl, PmTiles } from "./pmtiles";
+import {
+  CADASTRE_Z,
+  CadastreCache,
+  type CadastreTile,
+  cadastreUrl,
+  PLAUSIBLE_REACH_M,
+  plausibleBarriers,
+  styleAt,
+} from "./plausible-barriers";
 import { overtureBaseUrl, TURBINE_MAX, TURBINE_REACH_M, TURBINE_Z, type Turbine, type TurbineMesh, turbineMesh } from "./turbines";
+import {
+  BARRIER_REACH_HIGH_M,
+  BARRIER_REACH_M,
+  BARRIER_SEGMENTS_MAX,
+  barrierMesh,
+  cutAtGates,
+  gateMesh,
+  POOL_LIT_SHARE,
+  clipToTile,
+  DetailCache,
+  type DetailMesh,
+  type DetailTile,
+  POOLS_MAX,
+  poolMesh,
+} from "./barriers";
 import { SwissGround } from "./national";
 import { MapterhornGround } from "./usa-ground";
 import {
@@ -102,12 +117,14 @@ import {
   type GeoBridge,
   joinBridgeHalves,
   joinDeckPieces,
+  followTwin,
   levelTwinDecks,
+  twinDecks,
 } from "./bridge-ports";
 import { BridgeContinuousProfile, SupportSurfaceRegistry } from "./bridge-surface-service";
 import { buildContinuousPierMesh, buildContinuousRailMesh, buildContinuousSliceMesh, computeSlicePlane, mitres } from "./bridge-mesh";
 import { BRIDGE_SHARE, selectBridgeLOD } from "./bridge-lod";
-import { clipNotables, doublesNotable, NOTABLE_BRIDGES } from "./bridge-catalogue";
+import { clipNotables, doublesNotable, NOTABLE_BRIDGES, notableEndJoin } from "./bridge-catalogue";
 import { LUX_SURVEYED, SURVEYED_IDS } from "./bridge-survey-lux";
 import { type NotableBridge, notableDeckAxis, notableParts } from "./bridge-notable";
 import { type NotableMesh, parseNotableMeshes, placeNotableMesh } from "./notable-mesh";
@@ -214,6 +231,10 @@ const FETCH_CACHE_ONE = 24 * 1024 * 1024;
 /** the BD TOPO's tiles loading at once in a scene (the Service Worker's budget orders them with the IGN's other requests) */
 const BDTOPO_RUNNERS = 6;
 const infrastructure = new InfrastructureCache();
+/** (PLAN-CLOTURES-PISCINES-AAA CP1) the base tiles' walls, fences, hedges and pools near the scenes, decoded */
+const detailTiles = new DetailCache();
+/** (CP6) the cadastre's tiles near the scenes, decoded */
+const cadastreTiles = new CadastreCache();
 const fetchCache = new Map<string, { status: number; headers: [string, string][]; body: ArrayBuffer }>();
 let fetchCacheBytes = 0;
 /** the cache's bound now: FETCH_CACHE_BYTES, or the request's own (lightSceneryStream on a small machine — SceneryRequest.fetchCacheMiB) */
@@ -498,6 +519,8 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
     networkBytes += Number(r.headers.get("content-length")) || 0;
     return r;
   };
+  // (PLAN-CLOTURES-PISCINES-AAA CP1: the walls, fences, hedges and pools drawn within this of the centre)
+  const barrierReach = (q.mode === "high" ? BARRIER_REACH_HIGH_M : BARRIER_REACH_M) * Math.max(q.reach, 0.5);
   // (Q8 D1: the base theme's infrastructure tiles round the centre — turbines, power lines — asked now, beside the other sources,
   // read at the end: the scene not held for them — 21.6 s at Allaines from 60 m when they were asked last, 5 Nov 2026)
   const infraTiles = (async () => {
@@ -520,20 +543,29 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
       const n13 = 2 ** TURBINE_Z;
       // (the tiles six at a time, the nearest first)
       const tiles = tilesWithin(TURBINE_Z, q.lat, q.lon, TURBINE_REACH_M);
-      const prepared: { t: (typeof tiles)[number]; features: ReturnType<typeof infrastructureTile> }[] = [];
+      const prepared: { t: (typeof tiles)[number]; features: ReturnType<typeof infrastructureTile>; detail: DetailTile | null }[] = [];
       let cursor = 0;
       const read = async () => {
         while (cursor < tiles.length && !gone.signal.aborted) {
           const index = cursor++,
             t = tiles[index]!;
           const x = ((t.x % n13) + n13) % n13;
-          const features = await infrastructure
-            .read(`${pm!.url}/${TURBINE_Z}/${x}/${t.y}`, () => pm!.tile(TURBINE_Z, x, t.y))
-            .catch((err) => {
-              if (!gone.signal.aborted && surveyErrors.length < 4) surveyErrors.push(`infrastructure: ${String(err).slice(0, 200)}`);
-              return [];
-            });
-          prepared[index] = { t, features };
+          // (CP1: the tile's bytes read once for both: its infrastructure, and near the centre its barriers and pools)
+          let raw: Promise<Uint8Array | null> | undefined;
+          const load = () => (raw ??= pm!.tile(TURBINE_Z, x, t.y));
+          const key = `${pm!.url}/${TURBINE_Z}/${x}/${t.y}`;
+          const features = await infrastructure.read(key, load).catch((err) => {
+            if (!gone.signal.aborted && surveyErrors.length < 4) surveyErrors.push(`infrastructure: ${String(err).slice(0, 200)}`);
+            return [];
+          });
+          const detail =
+            t.d <= barrierReach && q.barriers !== false
+              ? await detailTiles.read(key, load).catch((err) => {
+                  if (!gone.signal.aborted && surveyErrors.length < 4) surveyErrors.push(`barriers: ${String(err).slice(0, 200)}`);
+                  return null;
+                })
+              : null;
+          prepared[index] = { t, features, detail };
         }
       };
       await Promise.all(Array.from({ length: Math.min(6, tiles.length) }, read));
@@ -542,6 +574,37 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
       if (surveyErrors.length < 4) surveyErrors.push(`infrastructure: ${String(e).slice(0, 200)}`);
       return null;
     }
+  })();
+  // (CP6: over France, the cadastre's plots within the plausible barriers' reach — asked now, read with the barriers; none on a failure)
+  const plausibleReach = Math.min(PLAUSIBLE_REACH_M, barrierReach);
+  const cadTiles = (async () => {
+    if (survey !== "ign" || q.barriers === false || q.barriersPlausible === false) return null;
+    const list = tilesWithin(CADASTRE_Z, q.lat, q.lon, plausibleReach);
+    const out: { t: (typeof list)[number]; tile: CadastreTile }[] = [];
+    let cursor = 0;
+    const read = async () => {
+      while (cursor < list.length && !gone.signal.aborted) {
+        const t = list[cursor++]!;
+        const url = cadastreUrl(t.x, t.y);
+        try {
+          const tile = await cadastreTiles.read(url, async () => {
+            const r = await fetch(url, { signal: live(AbortSignal.timeout(FETCH_MS)) });
+            count(r);
+            if (r.status === 204 || r.status === 404) return null;
+            if (!r.ok) throw new Error(`HTTP ${r.status}: ${url}`);
+            let b: Uint8Array = new Uint8Array(await r.arrayBuffer());
+            networkBytes += b.byteLength;
+            if (b[0] === 0x1f && b[1] === 0x8b) b = await gunzip(b);
+            return b;
+          });
+          out.push({ t, tile });
+        } catch (err) {
+          if (!gone.signal.aborted && surveyErrors.length < 4) surveyErrors.push(`cadastre: ${String(err).slice(0, 200)}`);
+        }
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(6, list.length) }, read));
+    return out;
   })();
   await raster(false);
   if (q.satellite) await raster(true);
@@ -762,23 +825,65 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
   /** (3 Dec 2026 — PROBLEMES « Golden Gate : flotteurs noirs, second tablier ») the joined data decks with their stretches along a famous
    *  bridge built cut out (bridge-catalogue.ts clipNotables): the rest kept — an approach viaduct up to it —, a cut end neither open nor
    *  a branch's */
-  const clipJoined = <T extends { bridge: GeoBridge; branchA: boolean; branchB: boolean }>(list: readonly T[]): T[] =>
-    list.flatMap((j) => {
-      const pieces = clipNotables(j.bridge.points, j.bridge.heights, builtNotables, (lat, lon) => ({ lat, lon }));
-      if (!pieces) return [j];
-      notableDoubles++;
-      return pieces.map((p) => ({
-        ...j,
-        bridge: {
-          ...j.bridge,
-          points: p.points,
-          ...(p.heights ? { heights: p.heights } : {}),
-          flags: j.bridge.flags & ~(p.ownStart ? 0 : BridgeFlag.OpenA) & ~(p.ownEnd ? 0 : BridgeFlag.OpenB),
-        },
-        branchA: j.branchA && p.ownStart,
-        branchB: j.branchB && p.ownEnd,
-      }));
-    });
+  const clipJoined = <T extends { bridge: GeoBridge; branchA: boolean; branchB: boolean }>(
+    list: readonly T[],
+  ): (T & { notableZ: [number | undefined, number | undefined] })[] =>
+    list
+      .flatMap((j) => {
+        const pieces = clipNotables(j.bridge.points, j.bridge.heights, builtNotables, (lat, lon) => ({ lat, lon }));
+        if (!pieces) return [j];
+        notableDoubles++;
+        return pieces.map((p) => ({
+          ...j,
+          bridge: {
+            ...j.bridge,
+            points: p.points,
+            ...(p.heights ? { heights: p.heights } : {}),
+            flags: j.bridge.flags & ~(p.ownStart ? 0 : BridgeFlag.OpenA) & ~(p.ownEnd ? 0 : BridgeFlag.OpenB),
+          },
+          branchA: j.branchA && p.ownStart,
+          branchB: j.branchB && p.ownEnd,
+        }));
+      })
+      .map((j) => joinNotableEnds(j));
+  /** (19 Dec 2026) a famous bridge's drivable deck built in this scene, by the bridge (its end's top: its profile's) */
+  const notableProfiles = new Map<NotableBridge, BridgeContinuousProfile>();
+  let notableJoins = 0,
+    notableLinks = 0;
+  /**
+   * (19 Dec 2026 — Sam: « les routes sont mal connectées au pont », the Golden Gate) A data deck whose end meets a famous bridge's end
+   * (bridge-catalogue.ts notableEndJoin — an approach viaduct cut by clipNotables, or one ending there as written): that end moved onto the
+   * bridge's end, its height the famous deck's drawn top there (its profile's: one owner), open (no cap: the two decks butt). Before, a
+   * cut end was an abutment on its own ground — Fort Point's approach rose from 4 m to the toll plaza under the deck's 64 m, 8 m short of it.
+   */
+  const joinNotableEnds = <T extends { bridge: GeoBridge; branchA: boolean; branchB: boolean }>(
+    j: T,
+  ): T & { notableZ: [number | undefined, number | undefined] } => {
+    const notableZ: [number | undefined, number | undefined] = [undefined, undefined];
+    const pts = j.bridge.points;
+    if (pts.length < 2 || notableProfiles.size === 0) return { ...j, notableZ };
+    const built = [...notableProfiles.keys()];
+    const out = [...pts];
+    const heights = j.bridge.heights ? [...j.bridge.heights] : undefined;
+    let flags = j.bridge.flags,
+      branchA = j.branchA,
+      branchB = j.branchB;
+    for (const end of [0, 1] as const) {
+      const i = end ? out.length - 1 : 0,
+        n = end ? out.length - 2 : 1;
+      const hit = notableEndJoin(out[i]!, out[n]!, built);
+      if (!hit) continue;
+      const prof = notableProfiles.get(hit.nb)!;
+      out[i] = hit.at;
+      notableZ[end] = prof.deckAt(hit.end ? prof.totalLength : 0);
+      flags |= end ? BridgeFlag.OpenB : BridgeFlag.OpenA;
+      if (end) branchB = false;
+      else branchA = false;
+      notableJoins++;
+    }
+    if (notableZ[0] === undefined && notableZ[1] === undefined) return { ...j, notableZ };
+    return { ...j, branchA, branchB, notableZ, bridge: { ...j.bridge, points: out, flags, ...(heights ? { heights } : {}) } };
+  };
   /** (B3) the notable bridges' cables (packScenery's structCables) */
   const structCables: { positions: number[]; triangles: number[]; tag: number }[] = [];
   // Road boxes do not move until after selection. Rank each once, including
@@ -798,6 +903,12 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
     flags: number;
   }[] = [];
   const bridgeAreas: { rings: { lat: number; lon: number }[][]; footprint: Primitive; layer: number; d: number }[] = [];
+  /** (19 Dec 2026) the roads on the ground starting at a famous bridge's end (their end there first) — the deck carried on along them
+   *  where no data deck does (notableLinks) */
+  const linkLines: { line: { lat: number; lon: number }[]; width: number; layer: number; kind: number }[] = [];
+  /** whether a place [°] lies within 40 m of a famous bridge's end (the catalogue's, built or not: the roads are read before) */
+  const nearNotableEnd = (g: { lat: number; lon: number }) =>
+    NOTABLES.some((nb) => nb.ends.some((e) => Math.hypot((g.lat - e.lat) * 111_132, (g.lon - e.lon) * 111_320 * Math.cos(e.lat * D)) < 40));
   const osmLayers: NonNullable<SceneryReply["osmLayers"]> = {};
   const surfaceDistance = (p: Primitive) => Math.hypot(Math.max(p.min[0], 0, -p.max[0]), Math.max(p.min[1], 0, -p.max[1]));
   // All source layers/fields remain inspectable in telemetry. Only physical geometry is rendered.
@@ -996,6 +1107,26 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
               }
               if (!water) continue; // Ground markings must not appear underneath a raised deck.
             }
+            // (19 Dec 2026) a road on the ground with an end of its own at a famous bridge's end: a candidate to carry the deck on
+            // (notableLinks below — the Golden Gate's 100 m from its north anchorage to its north viaduct, layer 1 but no bridge)
+            if (!water && line.length < 512)
+              for (const part of clipLineToTile(line, e)) {
+                const g = part.points.map(geo);
+                if (g.length < 2) continue;
+                const atA = !part.openA && nearNotableEnd(g[0]!),
+                  atB = !part.openB && nearNotableEnd(g[g.length - 1]!);
+                if (atA || atB)
+                  linkLines.push({
+                    line: atA ? g : [...g].reverse(),
+                    width,
+                    layer: Math.max(1, Math.min(5, Number(props.layer) || 1)),
+                    kind: rail
+                      ? BridgeKind.Rail
+                      : cls === "path" || cls === "pedestrian" || cls === "steps"
+                        ? BridgeKind.Foot
+                        : BridgeKind.Road,
+                  });
+              }
             // (B2: the abscissa along the line — its dashes run on from one segment to the next)
             let along = 0;
             for (let j = 0; j < locals.length - 1; j++) {
@@ -1174,7 +1305,6 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
       tileCount++;
       const layer = mvtLayer(raw, "batiment");
       if (!layer) return;
-      const passages = buildingPassages(x, y, layer);
       for (let i = 0; i < layer.length; i++) {
         const feature = layer.feature(i);
         if (feature.type !== 3 || !bdtopoStands(feature.properties)) continue;
@@ -1196,9 +1326,7 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
           nature: typeof pr.nature === "string" ? pr.nature : undefined,
           light: pr.construction_legere === true,
         };
-        const part = passages?.get(String(pr.cleabs));
-        const low = part?.low ?? 0;
-        for (const rings of part ? [part.rings] : classifyRings(feature.loadGeometry())) {
+        for (const rings of classifyRings(feature.loadGeometry())) {
           // (its part in this tile: the copy in the next one makes the rest)
           const clipped = rings.map((r) => clipRing(r, e));
           if (clipped[0]!.length < 4) continue;
@@ -1216,7 +1344,7 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
           const lat = outer.reduce((s, v) => s + v.lat, 0) / outer.length,
             lon = outer.reduce((s, v) => s + v.lon, 0) / outer.length;
           if (index(lat, lon) < 0 || excluded(lat, lon)) continue;
-          out.push({ geo, lat, lon, h, low, d: capDistance(lat, lon), a });
+          out.push({ geo, lat, lon, h, low: 0, d: capDistance(lat, lon), a });
         }
       }
     };
@@ -1371,6 +1499,9 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
   };
   const overture = !bdtopo && q.overture ? overtureTiles() : null;
   const osmChoices: Choice[] = [];
+  /** OpenMapTiles' tunnels in the scene's tiles: the passages under its buildings (building-passages.ts) */
+  const sceneTunnels: GeoTunnel[] = [];
+  let scenePassages = 0;
   phase("before osm");
   // (the tiles asked six at a time, ahead — one after the other, Paris's took 34 s —; read in their order still: the same scene)
   const osmRaw = new Map<string, Promise<Uint8Array | ArrayBuffer>>();
@@ -1400,6 +1531,7 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
             )
           : undefined;
       readNetworks(layers, x, y, hydro);
+      sceneTunnels.push(...omtTunnels(raw, x, y));
       const layer = layers.building;
       if (!layer) continue;
       // (with the BD TOPO's, OSM's set aside: kept where it failed)
@@ -1507,6 +1639,57 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
       } else choices.push(v);
     trim();
     overtureBuildings = choices.filter((v) => o.covered.has(z14(v.lat, v.lon))).length;
+  }
+  // (the passages under the drawn buildings — building-passages.ts, as the mesh cells open them: a choice a tunnel crosses cut into what
+  // stands from the ground and one raised piece over the road, its own ground sampled under the passage)
+  if (sceneTunnels.length && choices.length) {
+    const kx = 111320 * Math.cos(q.lat * D),
+      ky = 111320;
+    const to = (lat: number, lon: number): Pt => [wrapLon(lon - q.lon) * kx, (lat - q.lat) * ky];
+    const from = (v: Pt) => ({ lat: q.lat + v[1] / ky, lon: q.lon + v[0] / kx });
+    const tunnels = tunnelsIn(sceneTunnels, to);
+    const boxes = tunnels.map((t) => {
+      const xs = t.points.map((v) => v[0]),
+        ys = t.points.map((v) => v[1]);
+      return [Math.min(...xs) - 150, Math.min(...ys) - 150, Math.max(...xs) + 150, Math.max(...ys) + 150] as const;
+    });
+    const near: number[] = [];
+    for (const [i, v] of choices.entries()) {
+      const [cx, cy] = to(v.lat, v.lon);
+      if (boxes.some((b) => cx >= b[0] && cx <= b[2] && cy >= b[1] && cy <= b[3])) near.push(i);
+    }
+    if (near.length) {
+      const input = near.map((i): PassageItem<number>[] => {
+        const v = choices[i]!;
+        return [{ rings: v.geo.map((r) => r.map((g) => to(g.lat, g.lon))), low: v.low, top: v.h, data: i }];
+      });
+      const cutDone = cutPassages(input, tunnels);
+      scenePassages = cutDone.passages;
+      if (cutDone.passages) {
+        const replaced = new Map<number, Choice[]>();
+        for (const [k, items] of cutDone.buildings.entries()) {
+          const i = near[k]!;
+          // (untouched: the very item it was given)
+          if (items.length === 1 && items[0] === input[k]![0]) continue;
+          replaced.set(
+            i,
+            items.map((it) => {
+              const v = choices[it.data]!;
+              const geo = it.rings.map((r) => [...r, r[0]!].map(from));
+              const outer = geo[0]!;
+              const lat = outer.reduce((t, g) => t + g.lat, 0) / outer.length,
+                lon = outer.reduce((t, g) => t + g.lon, 0) / outer.length;
+              return { ...v, geo, lat, lon, low: it.low, d: capDistance(lat, lon) };
+            }),
+          );
+        }
+        if (replaced.size) {
+          const all = choices.flatMap((v, i) => replaced.get(i) ?? [v]);
+          choices.length = 0;
+          for (const v of all) choices.push(v);
+        }
+      }
+    }
   }
   // Estimated bridge elevation is explicit: tile data provides layer, not surveyed deck/pier geometry.
   bridgeLines.sort((a, b) => a.d - b.d);
@@ -1776,6 +1959,11 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
     endZ?: [number | undefined, number | undefined];
     /** (25 Nov 2026) the decks' share already used, 0 … 1 (bridge-lod.ts selectBridgeLOD) */
     pressure?: number;
+    /** (19 Dec 2026) whether a parapet's place (a slice's side, its direction) lies in a twin deck's roadway: left out there (twinIndex) */
+    railInside?: (x: number, y: number, dx: number, dy: number) => boolean;
+    /** (19 Dec 2026) its twin carriageway's drawn top at a point of its axis running (dx, dy) — undefined: none there, or not built
+     *  yet (twinIndex `twinTop`): its profile made that top where they overlap (bridge-ports.ts followTwin) */
+    twinTop?: (x: number, y: number, dx: number, dy: number) => number | undefined;
   }
   // (PLAN-J8 J8-RP RP4/RP5, PLAN-PONT-ROUTES-AAA, review A1/A2/A7/A8/A9: one deck for every bridge — its profile decided once
   // (bridge-surface-service.ts), drawn in slices between its stations (their corners mitred: no crack at a bend), each slice's top a
@@ -1796,7 +1984,7 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
     const viaduct = family === "viaduct" || totalLen > VIADUCT_M;
     const thick = viaduct ? style.viaductThick : style.thick;
     const lod = selectBridgeLOD(o.d, o.pressure ?? 0);
-    const profile = new BridgeContinuousProfile({
+    const params = {
       points: points as [number, number, number][],
       width,
       thickness: thick,
@@ -1811,7 +1999,35 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
       railW: lod.drawParapets ? style.railW : 0,
       railH: style.railH,
       sliceM: lod.sliceLengthM,
-    });
+    };
+    let profile = new BridgeContinuousProfile(params);
+    // (19 Dec 2026: a twin carriageway already built — its top where they overlap, its own profile faded into it elsewhere: one
+    // roadway across the two, no step between them)
+    if (o.twinTop && !o.measured && profile.totalLength >= 1) {
+      const sp = profile.spans;
+      const own = sp.map((s) => profile.deckAt(s));
+      const tops = points.map((p, k) => {
+        const q = points[Math.min(k + 1, points.length - 1)]!,
+          r = points[Math.max(k - 1, 0)]!;
+        return o.twinTop!(p[0], p[1], q[0] - r[0], q[1] - r[1]);
+      });
+      const measured = followTwin(own, sp, tops);
+      if (measured) {
+        // (an end its twin covers ends at the twin's top there, unless a neighbour gave it its height: its own abutment's ground, faded
+        // in, was a 0.8–1.1 m step across the roadway at the Golden Gate's north viaduct's two ends)
+        const last = tops.length - 1;
+        const twin = new BridgeContinuousProfile({
+          ...params,
+          measured,
+          endZA: params.endZA ?? tops[0],
+          endZB: params.endZB ?? tops[last],
+        });
+        if (twin.measuredUsed) {
+          profile = twin;
+          twinFollowed++;
+        }
+      }
+    }
     const total = profile.totalLength;
     if (total < 1) return null;
     const serial = deckSerial++;
@@ -1855,6 +2071,15 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
       made = addSolid(withPlane(polygonPrimitive([ring], minZ, maxZ, kind, colour), plane, thick), [ring], deckMesh) || made;
       if (!lod.drawParapets) continue;
       for (const side of [-1, 1] as const) {
+        // (the parapet's middle — railW / 2 inside the edge, on the mitred across-vectors as buildContinuousRailMesh puts it)
+        if (o.railInside) {
+          const kc = (side * (width / 2 - style.railW / 2)) / (width / 2);
+          const oa = across[k]!,
+            ob = across[k + 1]!;
+          const mx = (pa[0] + oa[0] * kc + pb[0] + ob[0] * kc) / 2,
+            my = (pa[1] + oa[1] * kc + pb[1] + ob[1] * kc) / 2;
+          if (o.railInside(mx, my, pb[0] - pa[0], pb[1] - pa[1])) continue;
+        }
         const railMesh = buildContinuousRailMesh({
           pa,
           pb,
@@ -1989,6 +2214,40 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
     else if (solidsRefused > refused) bridgesDropped++;
     return made;
   };
+  /** (19 Dec 2026 — the Golden Gate's approaches) twin decks (bridge-ports twinDecks) of a list to build, in the scene's frame */
+  const twinIndex = (items: readonly { bridge: GeoBridge }[], widthOf: (b: GeoBridge) => number) => {
+    const t = twinDecks(
+      items.map((j) => ({
+        pts: j.bridge.points.map((p) => localPoint(frame, p.lat, p.lon, 0)),
+        half: widthOf(j.bridge) / 2,
+        layer: j.bridge.layer,
+        kind: j.bridge.kind,
+      })),
+    );
+    /** the decks built, by their index: their profiles (a twin built later follows them) */
+    const made = new Map<number, BridgeContinuousProfile>();
+    return {
+      sidewalk: t.sidewalk,
+      railInside: (i: number) => (x: number, y: number, dx: number, dy: number) => t.inside(i, x, y, dx, dy, 0.5),
+      /** deck i's twin's drawn top at a point of its axis — a twin built, within its built length (a link may stop short of its line) */
+      twinTop: (i: number) => (x: number, y: number, dx: number, dy: number) => {
+        const h = t.twinAt(i, x, y, dx, dy);
+        const p = h && made.get(h.j);
+        return p && h.s <= p.totalLength + 0.5 ? p.deckAt(h.s) : undefined;
+      },
+      made: (i: number, p: BridgeContinuousProfile | null) => {
+        if (p) made.set(i, p);
+        return p;
+      },
+    };
+  };
+  let twinSidewalks = 0,
+    twinFollowed = 0;
+  /** (19 Dec 2026) an end's height: a famous bridge's top where it meets it (joinNotableEnds), else the branch's */
+  const withNotable = (
+    n: [number | undefined, number | undefined],
+    b: [number | undefined, number | undefined],
+  ): [number | undefined, number | undefined] => [n[0] ?? b[0], n[1] ?? b[1]];
   /** (25 Nov 2026, bridge-ports.ts joinDeckPieces) a branch's ends on the deck it meets — its drawn top there, the registry's (that
    *  deck built first); a surveyed deck's only within 3 m of its own survey (two structures, not one, beyond) */
   const branchEnds = (
@@ -2076,6 +2335,7 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
       });
       if (!deckProfile) continue;
       bridges++;
+      notableProfiles.set(nb, deckProfile);
       if (surveyed) {
         placeSurveyed(surveyed);
         continue;
@@ -2155,11 +2415,18 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
     // (25 Nov 2026: the halves joined, then the pieces that meet — end to end: one axis; a branch: built after, its end on the other
     // deck's top —, the nearest first)
     phase("bridge cells");
+    // (19 Dec 2026: the footways after the roads and railways — a sidewalk drawn on its own line follows its road's top, twinIndex)
     const list = clipJoined(joinDeckPieces(levelTwinDecks(joinBridgeHalves([...cellBridges.values()].map(geoOf)))))
       .map((j) => ({ ...j, d: nearestD(j.bridge.points) }))
-      .sort((a, b) => Number(a.branchA || a.branchB) - Number(b.branchA || b.branchB) || a.d - b.d);
+      .sort(
+        (a, b) =>
+          Number(a.bridge.kind === BridgeKind.Foot) - Number(b.bridge.kind === BridgeKind.Foot) ||
+          Number(a.branchA || a.branchB) - Number(b.branchA || b.branchB) ||
+          a.d - b.d,
+      );
     phase("bridge joins");
-    for (const { bridge: b, branchA, branchB, d } of list) {
+    const twins = twinIndex(list, (b) => Math.max(b.kind === BridgeKind.Foot ? 2 : 4, b.width));
+    for (const [index, { bridge: b, branchA, branchB, d, notableZ }] of list.entries()) {
       try {
         // (a notable bridge's deck already there: this one its data's double)
         if (underDeckOf(b.points, [notableDecks])) continue;
@@ -2179,23 +2446,28 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
         const layer = Math.max(1, b.layer);
         const flags = b.flags | (branchA ? BridgeFlag.OpenA : 0) | (branchB ? BridgeFlag.OpenB : 0);
         if (
-          shareDeck({
-            points: pts,
-            width,
-            kind: 2,
-            colour,
-            clearance: b.clearance > 0 ? b.clearance : 5.5,
-            style,
-            flags,
-            layer,
-            geoPoints: b.points,
-            approach: await approachGrades(b.points, pts, flags),
-            maxGrade: gradeOf(b.kind, width),
-            also: cellDecks,
-            d,
-            measured,
-            endZ: branchEnds(pts, layer, branchA, branchB, measured),
-          })
+          twins.made(
+            index,
+            shareDeck({
+              points: pts,
+              width,
+              kind: 2,
+              colour,
+              clearance: b.clearance > 0 ? b.clearance : 5.5,
+              style,
+              flags,
+              layer,
+              geoPoints: b.points,
+              approach: await approachGrades(b.points, pts, flags),
+              maxGrade: gradeOf(b.kind, width),
+              also: cellDecks,
+              d,
+              measured,
+              endZ: withNotable(notableZ, branchEnds(pts, layer, branchA, branchB, measured)),
+              railInside: twins.railInside(index),
+              twinTop: twins.twinTop(index),
+            }),
+          )
         )
           cellBridgeCount++;
       } catch (err) {
@@ -2224,12 +2496,23 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
     });
     const joined = clipJoined(joinDeckPieces(joinBridgeHalves(geo)).map((j) => ({ ...j, water: water.has(j.bridge) })))
       .map((j) => ({ ...j, d: nearestD(j.bridge.points) }))
-      .sort((a, b) => Number(a.branchA || a.branchB) - Number(b.branchA || b.branchB) || a.d - b.d);
-    for (const { bridge: b, branchA, branchB, d, water: aqueduct } of joined) {
+      .sort(
+        (a, b) =>
+          Number(a.bridge.kind === BridgeKind.Foot) - Number(b.bridge.kind === BridgeKind.Foot) ||
+          Number(a.branchA || a.branchB) - Number(b.branchA || b.branchB) ||
+          a.d - b.d,
+      );
+    const twins = twinIndex(joined, (b) => b.width);
+    for (const [index, { bridge: b, branchA, branchB, d, water: aqueduct, notableZ }] of joined.entries()) {
       try {
         const mid = b.points[Math.floor(b.points.length / 2)]!;
         const at = localPoint(frame, mid.lat, mid.lon, 0);
         if (underDeckOf(b.points, [notableDecks, cellDecks])) continue;
+        // (a footway inside a road's twin decks: their sidewalk, already drawn — not a second slab on its own profile through them)
+        if (twins.sidewalk(index)) {
+          twinSidewalks++;
+          continue;
+        }
         if (selectedAreas.some((p) => surfaceContains(at, p))) continue;
         const points = await groundLine(b.points);
         const style =
@@ -2242,27 +2525,170 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
               ? [0.3, 0.29, 0.27]
               : [0.095, 0.098, 0.1];
         const flags = b.flags | (branchA ? BridgeFlag.OpenA : 0) | (branchB ? BridgeFlag.OpenB : 0);
-        shareDeck({
-          points,
-          width: b.width,
-          kind: aqueduct ? 4 : 2,
-          colour,
-          clearance: 5.5 + 4 * Math.max(0, b.layer - 1),
-          style,
-          flags,
-          layer: b.layer,
-          geoPoints: b.points,
-          approach: await approachGrades(b.points, points, flags),
-          maxGrade: gradeOf(b.kind, b.width),
-          d,
-          endZ: branchEnds(points, b.layer, branchA, branchB),
-        });
+        twins.made(
+          index,
+          shareDeck({
+            points,
+            width: b.width,
+            kind: aqueduct ? 4 : 2,
+            colour,
+            clearance: 5.5 + 4 * Math.max(0, b.layer - 1),
+            style,
+            flags,
+            layer: b.layer,
+            geoPoints: b.points,
+            approach: await approachGrades(b.points, points, flags),
+            maxGrade: gradeOf(b.kind, b.width),
+            d,
+            endZ: withNotable(notableZ, branchEnds(points, b.layer, branchA, branchB)),
+            railInside: twins.railInside(index),
+            twinTop: twins.twinTop(index),
+          }),
+        );
       } catch (e) {
         if (!errors.length) errors.push(String(e).slice(0, 220));
       }
     }
   }
   phase("bridge lines");
+  // (19 Dec 2026 — Sam: « les routes sont mal connectées au pont ») A famous bridge's end where no data deck carries on (joinNotableEnds
+  // joined those that do) but a road on the ground does, its top above or under that ground: the deck carried on along the road — from
+  // the bridge's end at its top, to the first data deck the road meets (its top there: one surface), or else to where its grade (the
+  // class's) reaches the ground — 400 m at most. The Golden Gate's north end: 100 m of road (OpenMapTiles' layer 1, no bridge) between
+  // its anchorage at 64 m and the north viaduct at 67 m lay on the ground at 56 m — an 8 m step off the deck's end.
+  if (notableProfiles.size && linkLines.length) {
+    const built = [...notableProfiles.keys()];
+    const links = linkLines
+      .map((l) => ({ l, hit: notableEndJoin(l.line[0]!, l.line[1]!, built) }))
+      .filter((x): x is { l: (typeof linkLines)[number]; hit: NonNullable<typeof x.hit> } => x.hit !== null);
+    // (a road's two carriageways — twins, overlapping —: each other's parapets left out, neither the other's end)
+    const twins = twinIndex(
+      links.map(({ l, hit }) => ({
+        bridge: {
+          id: 0,
+          kind: l.kind,
+          flags: 0,
+          width: l.width,
+          layer: l.layer,
+          crossed: 0,
+          clearance: 0,
+          points: [hit.at, ...l.line.slice(1)],
+        },
+      })),
+      (b) => b.width,
+    );
+    const linkAssets = new Set<string>();
+    for (const [index, { l, hit }] of links.entries()) {
+      try {
+        const prof = notableProfiles.get(hit.nb)!;
+        const zTop = prof.deckAt(hit.end ? prof.totalLength : 0);
+        // (the road's line from the bridge's end, densified every 5 m — its frame points, their abscissas)
+        const geo = [hit.at, ...l.line.slice(1)];
+        const dense: { g: { lat: number; lon: number }; s: number; p: Vec3 }[] = [];
+        let s = 0;
+        for (let i = 0; i < geo.length && s <= 400; i++) {
+          const a = geo[i]!;
+          if (i > 0) {
+            const b = geo[i - 1]!;
+            const pa = localPoint(frame, a.lat, a.lon, 0),
+              pb = localPoint(frame, b.lat, b.lon, 0);
+            const L = Math.hypot(pa[0] - pb[0], pa[1] - pb[1]);
+            const n = Math.max(1, Math.ceil(L / 5));
+            for (let k = 1; k <= n; k++) {
+              const t = k / n;
+              const g = { lat: b.lat + (a.lat - b.lat) * t, lon: b.lon + (a.lon - b.lon) * t };
+              dense.push({ g, s: s + L * t, p: localPoint(frame, g.lat, g.lon, 0) as Vec3 });
+            }
+            s += L;
+          } else dense.push({ g: a, s: 0, p: localPoint(frame, a.lat, a.lon, 0) as Vec3 });
+        }
+        if (dense.length < 2) continue;
+        // (a data deck already on it past the end: the approach joinNotableEnds joined — nothing to carry on)
+        // (its twin's link — the other carriageway, built just before — is no such deck)
+        const p1 = dense.find((d) => d.s >= 6) ?? dense[1]!;
+        const there = bridgeRegistry.queryBridgeAt(p1.p[0], p1.p[1], { margin: 0.5 });
+        if (there && !linkAssets.has(there.supportRef?.assetId ?? "") && !notableDecks.queryBridgeAt(p1.p[0], p1.p[1], { margin: 0.5 }))
+          continue;
+        const groundZ = async (g: { lat: number; lon: number }) => localPoint(frame, g.lat, g.lon, await height(g.lat, g.lon))[2];
+        if (Math.abs((await groundZ(dense[0]!.g)) - zTop) < 0.5) continue;
+        const grade = gradeOf(l.kind, l.width);
+        // (where it stops: the first other deck it meets — up to 3 m past its line's end, where the next deck starts: the Golden Gate's
+        // north viaduct at 67 m, 100 m on, its road between them on a ground 8 m lower at the bridge's end, the link set down on that
+        // ground half way and the rest a step —, else the ground within its grade's reach)
+        const otherAt = (x: number, y: number) => {
+          const other = bridgeRegistry.queryBridgeAt(x, y, { margin: 0.5, deckTop: true });
+          return other && !linkAssets.has(other.supportRef?.assetId ?? "") && !notableDecks.queryBridgeAt(x, y, { margin: 0.5 })
+            ? other
+            : null;
+        };
+        let stop = dense.length - 1,
+          zEnd: number | undefined;
+        for (let i = 1; i < dense.length; i++) {
+          const d = dense[i]!;
+          if (d.s > 400) {
+            stop = i - 1;
+            break;
+          }
+          const other = d.s >= 3 ? otherAt(d.p[0], d.p[1]) : null;
+          if (other) {
+            stop = i;
+            zEnd = other.elevation;
+            break;
+          }
+        }
+        if (zEnd === undefined && stop === dense.length - 1) {
+          const a = dense[stop - 1]!.p,
+            b = dense[stop]!.p;
+          const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+          const other = otherAt(b[0] + ((b[0] - a[0]) / L) * 3, b[1] + ((b[1] - a[1]) / L) * 3);
+          if (other) zEnd = other.elevation;
+        }
+        if (zEnd === undefined)
+          for (let i = 1; i <= stop; i++) {
+            const d = dense[i]!;
+            if (d.s >= 15 && Math.abs((await groundZ(d.g)) - zTop) <= 0.8 * grade * d.s) {
+              stop = i;
+              break;
+            }
+          }
+        const line = dense.slice(0, stop + 1).map((d) => d.g);
+        const pts = await groundLine(line);
+        const flags = BridgeFlag.OpenA | (zEnd !== undefined ? BridgeFlag.OpenB : 0);
+        const style =
+          l.kind === BridgeKind.Rail ? BRIDGE_STYLES.rail : l.kind === BridgeKind.Foot ? BRIDGE_STYLES.foot : BRIDGE_STYLES.road;
+        const serial = deckSerial;
+        if (
+          twins.made(
+            index,
+            shareDeck({
+              points: pts,
+              width: l.width,
+              kind: 2,
+              colour: l.kind === BridgeKind.Rail ? [0.2, 0.19, 0.17] : l.kind === BridgeKind.Foot ? [0.3, 0.29, 0.27] : [0.095, 0.098, 0.1],
+              // (a road carried at the deck's height on its fill: its top no lower than 0.3 m over the ground, never a hump for a span's
+              // clearance — the data gave it none)
+              clearance: 0.3 - style.thick,
+              style,
+              flags,
+              layer: l.layer,
+              geoPoints: line,
+              approach: await approachGrades(line, pts, flags),
+              maxGrade: grade,
+              d: nearestD(line),
+              endZ: [zTop, zEnd],
+              railInside: twins.railInside(index),
+              twinTop: twins.twinTop(index),
+            }),
+          )
+        ) {
+          notableLinks++;
+          linkAssets.add(`bridge_${serial}`);
+        }
+      } catch (e) {
+        if (!errors.length) errors.push(String(e).slice(0, 220));
+      }
+    }
+  }
   bridgeAreas.sort((a, b) => a.d - b.d);
   // (PLAN-PONT-ROUTES-AAA PR3: OMT's bridge areas — a flat slab — only where no deck stands: their centre and outline tested against the
   // registry each (review A9: they were all dropped once any cell bridge existed, none checked otherwise but their centre)
@@ -2686,6 +3112,188 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
   } catch (e) {
     if (surveyErrors.length < 4) surveyErrors.push(`turbines: ${String(e).slice(0, 200)}`);
   }
+  // (PLAN-CLOTURES-PISCINES-AAA CP1: the walls, fences, hedges and pools within barrierReach — each tile's own part of a line (its
+  // buffer's copy left to its neighbour), a pool by the tile holding its middle —, on the scene's ground, the nearest first, within
+  // the segments' cap and the scene's bytes; none on any failure, the scene whole)
+  const details: DetailMesh[] = [];
+  // (CP5: their solids for the walker and the drone — barriers.ts BARRIER_SOLID_STRIDE a piece —, the gates cut in their lines)
+  const barrierSolids: number[] = [];
+  let barrierCount = 0,
+    poolCount = 0,
+    gateCount = 0,
+    plausibleCount = 0,
+    cadastreCount = 0,
+    detailTriangles = 0;
+  try {
+    const infra = await infraTiles;
+    if (infra) {
+      const n13 = 2 ** TURBINE_Z;
+      const cosL = Math.max(0.05, Math.cos(q.lat * D));
+      // (the frame's flat inverse — to a few decimetres within the reach —: a point's place for its ground's height)
+      const geoAt = (x: number, y: number) => ({ lat: q.lat + y / 111_132, lon: q.lon + x / (111_320 * cosL) });
+      let lastH = 0;
+      const ground = (x: number, y: number) => {
+        const g = geoAt(x, y);
+        const h = heightNow(g.lat, g.lon) ?? lastH;
+        lastH = h;
+        return localPoint(frame, g.lat, g.lon, h)[2];
+      };
+      type Cand = {
+        d: number;
+        lat: number;
+        lon: number;
+        line?: [number, number][];
+        spec?: DetailTile["barriers"][number]["spec"];
+        rings?: [number, number][][];
+        gates?: { x: number; y: number; width: number; leaf: boolean }[];
+        plausible?: boolean;
+      };
+      const cands: Cand[] = [];
+      for (const { t, detail } of infra) {
+        if (!detail) continue;
+        const e = detail.extent;
+        const geo = (p: { x: number; y: number }) => ({
+          lon: ((t.x + p.x / e) / n13) * 360 - 180,
+          lat: (Math.atan(Math.sinh(Math.PI * (1 - (2 * (t.y + p.y / e)) / n13))) * 180) / Math.PI,
+        });
+        const local = (p: { x: number; y: number }): [number, number] => {
+          const g = geo(p),
+            lp = localPoint(frame, g.lat, g.lon, 0);
+          return [lp[0], lp[1]];
+        };
+        // (CP5: the tile's gates in the frame — its buffer's too: a line's piece near the tile's edge finds its gate there)
+        const gates = detail.gates.map((g) => {
+          const [x, y] = local(g);
+          return { x, y, width: g.width, leaf: g.leaf };
+        });
+        for (const b of detail.barriers)
+          for (const part of clipToTile(b.points, e)) {
+            const line = part.map(local);
+            let d = Infinity;
+            for (const [x, y] of line) d = Math.min(d, Math.hypot(x, y));
+            if (d > barrierReach) continue;
+            const g0 = geo(part[0]!);
+            if (objectMasks.length && maskedAt(g0.lat, g0.lon, objectMasks)) continue;
+            let x0 = Infinity,
+              y0 = Infinity,
+              x1 = -Infinity,
+              y1 = -Infinity;
+            for (const [x, y] of line) {
+              x0 = Math.min(x0, x);
+              y0 = Math.min(y0, y);
+              x1 = Math.max(x1, x);
+              y1 = Math.max(y1, y);
+            }
+            const near = gates.filter((g) => g.x > x0 - 1 && g.x < x1 + 1 && g.y > y0 - 1 && g.y < y1 + 1);
+            cands.push({ d, lat: g0.lat, lon: g0.lon, line, spec: b.spec, gates: near });
+          }
+        for (const p of detail.pools) {
+          const outer = p.rings[0];
+          if (!outer?.length) continue;
+          let cx = 0,
+            cy = 0;
+          for (const v of outer) {
+            cx += v.x / outer.length;
+            cy += v.y / outer.length;
+          }
+          if (cx < 0 || cy < 0 || cx >= e || cy >= e) continue;
+          const c = geo({ x: cx, y: cy }),
+            lp = localPoint(frame, c.lat, c.lon, 0);
+          const d = Math.hypot(lp[0], lp[1]);
+          if (d > barrierReach) continue;
+          if (objectMasks.length && maskedAt(c.lat, c.lon, objectMasks)) continue;
+          cands.push({ d, lat: c.lat, lon: c.lon, rings: p.rings.map((r) => r.map(local)) });
+        }
+      }
+      // (CP6: the cadastre's built plots' boundaries where OSM maps none — its lines' axes the ones to keep clear of)
+      const cad = await cadTiles;
+      if (cad?.length) {
+        const osm: [[number, number], [number, number]][] = [];
+        for (const c of cands) if (c.line) for (let i = 0; i + 1 < c.line.length; i++) osm.push([c.line[i]!, c.line[i + 1]!]);
+        const region = styleAt(q.lat, q.lon);
+        const nz = 2 ** CADASTRE_Z;
+        for (const { t, tile } of cad) {
+          cadastreCount++;
+          const e = tile.extent;
+          const local = (p: { x: number; y: number }): [number, number] => {
+            const lon = ((t.x + p.x / e) / nz) * 360 - 180,
+              lat = (Math.atan(Math.sinh(Math.PI * (1 - (2 * (t.y + p.y / e)) / nz))) * 180) / Math.PI;
+            const lp = localPoint(frame, lat, lon, 0);
+            return [lp[0], lp[1]];
+          };
+          // (a boundary this tile's own: its middle in the tile's square)
+          const own = (a: [number, number], b: [number, number]) => {
+            const g = geoAt((a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
+            const tx = ((g.lon + 180) / 360) * nz,
+              r = g.lat * D,
+              ty = ((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * nz;
+            return Math.floor(tx) === t.x && Math.floor(ty) === t.y;
+          };
+          const lines = plausibleBarriers(
+            {
+              plots: tile.plots.map((pl) => ({ id: pl.id, area: pl.area, ring: pl.ring.map(local) })),
+              buildings: tile.buildings.map((b) => b.map(local)),
+            },
+            osm,
+            region,
+            own,
+          );
+          for (const l of lines) {
+            let d = Infinity;
+            for (const [x, y] of l.line) d = Math.min(d, Math.hypot(x, y));
+            if (d > plausibleReach) continue;
+            const g0 = geoAt(l.line[0]![0], l.line[0]![1]);
+            if (objectMasks.length && maskedAt(g0.lat, g0.lon, objectMasks)) continue;
+            cands.push({ d, lat: g0.lat, lon: g0.lon, line: l.line, spec: l.spec, plausible: true });
+          }
+        }
+      }
+      cands.sort((a, b) => a.d - b.d);
+      let segments = 0;
+      for (const c of cands) {
+        if (segments >= BARRIER_SEGMENTS_MAX) break;
+        if (c.rings && poolCount >= POOLS_MAX) continue;
+        lastH = await height(c.lat, c.lon);
+        const pieces: DetailMesh[] = [];
+        let gatesHere = 0;
+        if (c.line && c.spec) {
+          // (CP5: its gates cut out — retaining walls hold the ground: none —, each opening its pillars and its leaf)
+          const cut = c.gates?.length && c.spec.kind !== "retaining" ? cutAtGates(c.line, c.gates) : { pieces: [c.line], openings: [] };
+          for (const part of cut.pieces) {
+            const m = barrierMesh(part, c.spec, ground);
+            if (m) pieces.push(m);
+          }
+          for (const o of cut.openings) pieces.push(...gateMesh(o, c.spec, ground));
+          gatesHere = cut.openings.length;
+        } else if (c.rings) {
+          // (CP5: a third of them lit at night, by their centre's seed — the same pool lit every night)
+          const seed = Math.abs(Math.sin(c.lat * 91_733.1 + c.lon * 37_717.7) * 43_758.5453) % 1;
+          const m = poolMesh(c.rings, ground, seed < POOL_LIT_SHARE);
+          if (m) pieces.push(m.water, m.coping);
+        }
+        if (!pieces.length) continue;
+        let bytes = 0,
+          tris = 0;
+        for (const m of pieces) {
+          bytes += m.positions.length * 4 + m.triangles.length * 4 + (m.triangles.length / 3) * 4;
+          tris += m.triangles.length / 3;
+        }
+        if (storedBytes + bytes > budget - 2 * 1024 * 1024) break;
+        storedBytes += bytes;
+        details.push(...pieces);
+        for (const m of pieces) if (m.solids) for (const v of m.solids) barrierSolids.push(v);
+        gateCount += gatesHere;
+        detailTriangles += tris;
+        segments += Math.ceil(tris / 6);
+        if (c.rings) poolCount++;
+        else barrierCount++;
+        if (c.plausible) plausibleCount++;
+      }
+    }
+  } catch (e) {
+    if (surveyErrors.length < 4) surveyErrors.push(`barriers: ${String(e).slice(0, 200)}`);
+  }
+  phase("barriers");
   // (Q8 D1: the cars — PLAN-J8 VB6 since 17 Nov 2026: each road's line, on the ground, one stream each way (traffic.ts carsAlong, the
   // approaches session's: one speed, phases from the abscissa — a car leaving a piece is the one entering the next), the nearest pieces
   // first; none on any failure)
@@ -3123,6 +3731,7 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
     ],
     lampGrid,
     structCables,
+    details,
   );
   return {
     id: q.id,
@@ -3152,6 +3761,14 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
     overtureBuildings,
     overtureTiles: overtureTileCount,
     turbines: turbines.length,
+    barriers: barrierCount,
+    pools: poolCount,
+    gates: gateCount,
+    plausibleBarriers: plausibleCount,
+    cadastreTiles: cadastreCount,
+    barrierSolids: new Float32Array(barrierSolids),
+    detailTriangles,
+    barrierReachM: Math.round(barrierReach),
     pylons: pylons.length,
     cables: cables.length,
     cars: cars.length,
@@ -3180,6 +3797,7 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
     roofShapes: shapes,
     meshedBuildings: meshed,
     lidarRoofs,
+    passages: scenePassages,
     stacks,
     meshBytes,
     bytes: {
@@ -3201,6 +3819,11 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
     surveyedPieces,
     surveyedTriangles,
     notableDoubles,
+    // (19 Dec 2026: the data decks' ends joined to a famous bridge's end; the roads carried on at its height from one)
+    notableJoins,
+    notableLinks,
+    twinSidewalks,
+    twinFollowed,
     // (25 Nov 2026: the decks considered, left out past their share, their bytes and share; those on a surveyed profile — format 6)
     bridgeCandidates,
     bridgesDropped,

@@ -12065,6 +12065,11 @@ async function main() {
   overtureCredit.dataset.testid = "overture-credit";
   overtureCredit.append(" · ", creditLink("© Overture Maps Foundation", "https://docs.overturemaps.org/attribution/"));
   sceneryCredit.append(overtureCredit);
+  // (CP6: the cadastre's plots — the plausible walls and fences — credited while they are drawn)
+  const cadastreCredit = Object.assign(document.createElement("span"), { hidden: true });
+  cadastreCredit.dataset.testid = "cadastre-credit";
+  cadastreCredit.append(" · ", creditLink("© DGFiP — cadastre (Etalab)", "https://cadastre.data.gouv.fr/"));
+  sceneryCredit.append(cadastreCredit);
   const hudRails = getHudRails();
   hudRails["rail-br"].append(sceneryCredit);
   // (the IGN's orthophotos drawn — I1 —: their source credited while they are)
@@ -13408,8 +13413,14 @@ async function main() {
     const hideSceneryCredit = !showLic || !renderer.earthScenery.active;
     if (sceneryCredit.hidden !== hideSceneryCredit) sceneryCredit.hidden = hideSceneryCredit;
     // (its buildings outside France, the wind turbines everywhere — Q8 D1)
-    const hideOverture = !showLic || (renderer.earthScenery.overtureBuildings === 0 && renderer.earthScenery.turbines === 0);
+    const hideOverture =
+      !showLic ||
+      (renderer.earthScenery.overtureBuildings === 0 &&
+        renderer.earthScenery.turbines === 0 &&
+        renderer.earthScenery.overtureDetails === 0);
     if (overtureCredit.hidden !== hideOverture) overtureCredit.hidden = hideOverture;
+    const hideCadastre = !showLic || renderer.earthScenery.plausibleBarriers === 0;
+    if (cadastreCredit.hidden !== hideCadastre) cadastreCredit.hidden = hideCadastre;
     // (a national source's tiles drawn — orthophotos, its relief's finer levels —: the one under the camera credited)
     const nationalDrawn = showLic && (renderer.earthTiles.orthoFinest > 0 || renderer.earthTiles.finest > ZG1);
     const hideOrthoCredit = !nationalDrawn || renderer.earthTiles.nationalAt !== "ign";

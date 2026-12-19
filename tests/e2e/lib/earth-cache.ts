@@ -216,6 +216,8 @@ function patterns(tiles: boolean) {
     // (Luxembourg's — the ACT's LiDAR terrain, acts3, and its orthophotos, wmts1 —: kept as the PWA's tiles, but not paused until
     // 4 Dec 2026 — every run fetched them from the network: studio-rv8's films over Luxembourg-ville 65 to 155 s, RV8)
     "*geoportail.lu*",
+    // (PLAN-CLOTURES-PISCINES-AAA CP6: the cadastre's plots — Etalab's vector tiles —, the plausible walls and fences over France)
+    "*openmaptiles.data.gouv.fr*",
     ...(tiles ? ["*s3.amazonaws.com/elevation-tiles*", "*gibs.earthdata.nasa.gov*"] : []),
   ];
   return hosts.map((urlPattern) => ({ urlPattern, requestStage: "Request" as const }));

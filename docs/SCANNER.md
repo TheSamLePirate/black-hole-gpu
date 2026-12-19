@@ -50,7 +50,8 @@ legend, then the facts.
   the craft's height.
 
 ### Identification: what is there
-- The raster's classes in colour: buildings, bridges, pylons, turbines, trees, water.
+- The raster's classes in colour: buildings, bridges, pylons, turbines, walls/fences/hedges (periwinkle) and pools (aqua) — told
+  from the turbines by the visibility's leaf, as `surface-id.ts` does (PLAN-CLOTURES-PISCINES-AAA, 19 Dec 2026) —, trees, water.
 - Up to a dozen labels, with distance in your units, set as the fronts pass:
   - traffic, ships and map objects;
   - **buildings ↕** with their height over the ground around them.

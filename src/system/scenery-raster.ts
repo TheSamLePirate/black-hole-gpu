@@ -699,6 +699,12 @@ fn carAhead(vi: u32) -> vec2f {
   return normalize(D + vec2f(1e-6, 0.0));
 }
 @vertex fn meshShadowVs(@builtin(vertex_index) vi: u32) -> @builtin(position) vec4f {
+  // (PLAN-CLOTURES-PISCINES-AAA CP2: a see-through fence — BARRIER_TAG | BARRIER_OPEN — and a pool — POOL_TAG — cast none: a wire
+  // mesh's shadow is a faint pattern, not a wall's; a pool lies on the ground)
+  if (vi / 3u >= u32(scenery[3].w)) {
+    let tg = meshTag(vi / 3u);
+    if ((tg & 0xffff8000u) == 0xfff18000u || (tg & 0xffff0000u) == 0xfff00000u) { return vec4f(2.0, 2.0, 0.5, 1.0); }
+  }
   return sunClip(meshVertex(vi));
 }
 // The same triangles in the camera's view (docs/progress/raster-aaa/TERRE-UNREAL.md U2): the buildings' exact solid, depth
@@ -814,6 +820,38 @@ fn meshLeaf(tri: u32) -> f32 {
       v = view(wp + normalize(ac) * (side * half));
     } else if ((tg & 0x8000u) != 0u) { v = v + vec3f(side * half, 0.0, 0.0); } else { v = view(wp + vec3f(0.0, 0.0, side * half)); }
   }
+  // (PLAN-CLOTURES-PISCINES-AAA CP2: a wall, a fence, a hedge — BARRIER_TAG | BARRIER_OPEN | its material —: coded as the painted
+  // parts, its leaf 11 + (material + 0.5) / 16 — shadeLite's materials —; a see-through fence — 6 —: its point along its way [m] and
+  // up from its foot [m], its height, its material and the frame's seed in pyl — meshShade draws its posts, rails, bars, boards or
+  // wire there —; its height from its (foot, top) pair (barriers.ts: from an even vertex), its way from its triangle's longest
+  // level edge, one sign for both triangles of a step)
+  if (fam == 0xfff10000u) {
+    o.bridge = 2.0;
+    o.leaf = 11.0 + (f32(tg & 15u) + 0.5) / 16.0;
+    if ((tg & 0x8000u) != 0u) {
+      o.bridge = 6.0;
+      let t = u32(scenery[3].z) * 4u + vi;
+      let id = bitcast<u32>(scenery[t / 4u][t % 4u]);
+      let f0 = u32(scenery[3].x) * 4u + (id ^ 1u) * 3u + 2u;
+      let H = abs(wp.z - scenery[f0 / 4u][f0 % 4u]);
+      let c0 = (vi / 3u) * 3u;
+      let q0 = meshVertex(c0).xy;
+      let e01 = meshVertex(c0 + 1u).xy - q0;
+      let e02 = meshVertex(c0 + 2u).xy - q0;
+      var dir = normalize(select(e01, e02, dot(e02, e02) > dot(e01, e01)) + vec2f(1e-6, 0.0));
+      dir = select(dir, -dir, dir.x < 0.0);
+      o.pyl = vec4f(dot(wp.xy, dir), select(0.0, H, (id & 1u) == 1u), H, f32(tg & 15u) + 0.5 * fract(sc.misc.x * 0.618034));
+    }
+  }
+  // (CP2: a pool — POOL_TAG | 0 its water, 1 its coping, 2 its water lit at night (CP5) —: its leaf 12.25, 12.75 or 12.375,
+  // shadeLite's; drawn a little towards the camera — its place on the image unchanged, a decal's way —: the relief's own triangles
+  // about it never through its water)
+  if (fam == 0xfff00000u) {
+    o.bridge = 2.0;
+    o.leaf = select(select(12.25, 12.375, (tg & 3u) == 2u), 12.75, (tg & 3u) == 1u);
+    let L = length(v);
+    v = v * max(L - min(0.003 * L + 0.04, 1.5), 0.05) / max(L, 1e-3);
+  }
   // (Q8 L10: a street lamp's head — its leaf 7, shadeLite's —: its four vertices at its centre opened towards the camera to a
   // pixel and a half at least, as a car's lamps; its pole — 4, as a conductor —: each pair opened across the view to a pixel at
   // least, the even one to the left, its coverage's share kept by meshFs)
@@ -867,12 +905,44 @@ fn meshLeaf(tri: u32) -> f32 {
   o.id = select(0u, surfaceId(o.vis.g), floor(o.vis.a / ${RASTER_CODE_SCALE}.0) >= ${RASTER_CODE.mesh}.0);
   return o;
 }
+// (CP2: a fence's repeated element across s [m]: its period p, its width w, the pixel's footprint along s fs — the share of the pixel
+// it covers: whole where it spans the pixel, its width's share of the pixel where not, its mean where the pixel spans a period)
+fn fenceStripe(s: f32, p: f32, w: f32, fs: f32) -> f32 {
+  let d = abs(fract(s / p + 0.5) - 0.5) * p;
+  let span = max(w, min(fs, p));
+  return select(0.0, w / span, d < 0.5 * span);
+}
 fn meshShade(v: MV) -> vec4f {
   let d = length(v.p);
+  // (the fence's footprints along its way and up it — out of any branch: the derivatives in uniform control flow)
+  let fs = max(length(vec2f(dpdx(v.pyl.x), dpdy(v.pyl.x))), 1e-4);
+  let fz = max(length(vec2f(dpdx(v.pyl.y), dpdy(v.pyl.y))), 1e-4);
+  // (PLAN-CLOTURES-PISCINES-AAA CP2: a see-through fence — 6 —: its posts every 2.5 m, its top rail; between them its bars, boards,
+  // strands or wire mesh — each kept where it spans the pixel, else its share of the pixel as a fresh draw each frame (the conductors'
+  // way: the history's mean the fence's true see-through))
+  if (v.bridge > 5.5) {
+    let s = v.pyl.x;
+    let z = v.pyl.y;
+    let H = v.pyl.z;
+    let m = floor(v.pyl.w);
+    let wire = m > 11.5;
+    var c = fenceStripe(s, select(2.5, 3.0, wire), select(0.07, 0.1, wire), fs);
+    if (!wire && m < 8.5) { c = max(c, select(0.0, 1.0, H - z < max(0.045, 0.5 * fz))); }
+    // (the wire mesh: 3 mm wires on a 50 mm diamond — an eighth of it covered)
+    if (m < 7.5) { c = max(c, 0.12); }
+    if (m > 7.5 && m < 8.5) {
+      c = max(c, fenceStripe(s, 0.12, 0.022, fs));
+      c = max(c, select(0.0, 1.0, abs(z - 0.75) < max(0.025, 0.5 * fz)));
+    }
+    if (m > 8.5 && m < 9.5) { c = max(c, fenceStripe(s, 0.12, 0.095, fs)); }
+    if (wire) { c = max(c, fenceStripe(z, 0.3, 0.006, fz)); }
+    let h = fract(sin(dot(floor(v.clip.xy) + vec2f(fract(v.pyl.w) * 977.0, 0.0), vec2f(12.9898, 78.233))) * 43758.547);
+    if (h >= c) { discard; }
+  }
   // (Q8 D1: a pylon's lattice — its legs at its faces' edges, a girt every 4 m, an X in each bay, members ~0.3 m — its gaps open
   // while a member spans a pixel or more; past that its silhouette whole, no shimmer)
   let fw = max(length(dpdx(v.pyl.xyz)), length(dpdy(v.pyl.xyz)));
-  if (v.bridge > 3.5) {
+  if (v.bridge > 3.5 && v.bridge < 5.5) {
     let h = fract(sin(dot(floor(v.clip.xy) + vec2f(v.pyl.y * 7.31, 0.0), vec2f(12.9898, 78.233))) * 43758.547);
     if (h > v.pyl.x) { discard; }
   }
@@ -898,7 +968,7 @@ fn meshShade(v: MV) -> vec4f {
   // two pixels or more — its coverage whole —, its distance that of a cylinder's front across it (pyl.z the side −1 … 1, pyl.w its
   // diameter): rasterNormal rebuilds a round normal from it, lit and shaded as a round cable; under that, its coverage alone as before)
   var dist = d;
-  if (v.bridge > 4.5 && v.pyl.x > 0.999) {
+  if (v.bridge > 4.5 && v.bridge < 5.5 && v.pyl.x > 0.999) {
     let a = clamp(v.pyl.z, -1.0, 1.0);
     dist = d - 0.5 * v.pyl.w * sqrt(max(1.0 - a * a, 0.0));
   }

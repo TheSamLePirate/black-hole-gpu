@@ -150,8 +150,9 @@ lit roulis 0, gaz 0, désarmé (`read`).
 **À comprendre.**
 
 - Le drone heurte ce que le jeu dessine près du sol : les troncs et les houppiers des arbres, les bâtiments (leurs murs, leurs
-  toits), les tabliers des ponts — les mêmes formes que celles où marche l'astronaute. Il passe sous un pont ; il se pose sur un
-  toit comme sur le sol.
+  toits), les tabliers des ponts, et depuis le 19 déc. 2026 les murs, clôtures, haies et piliers de portail (PLAN-CLOTURES-PISCINES-AAA
+  CP5) — les mêmes formes que celles où marche l'astronaute. Il passe sous un pont et par un portail ouvert ; il se pose sur un
+  toit, ou sur un muret, comme sur le sol.
 - Un choc d'une hélice au-delà d'une vitesse **l'abîme** (sa poussée réduite, le drone vibre et tire) ; au double, il la
   **casse** (plus de poussée de ce côté). Les seuils (estimés) : 4 m/s contre un mur, un tronc ou le sol, 2 m/s dans le feuillage.
   L'OSD l'écrit (« HÉLICE ABÎMÉE », « HÉLICE CASSÉE » qui clignote) et le pilote est prévenu une fois.
@@ -782,7 +783,8 @@ vaisseaux) :
 
 - **Les chocs (DS4, §4.5 du plan).** Une fois par image, `drone/world-colliders.ts` rassemble ce que le drone peut toucher avant
   l'image suivante (sa taille, sa vitesse × l'image, un mètre) : les arbres et les feuilles des bâtiments et ponts de la scène
-  (`SceneryContact.solidsNear`), les bâtiments des cellules maillées (`NearMeshes.solidsNear`, par `setNearBuildingsSolids`), en
+  (`SceneryContact.solidsNear`), les murs, clôtures et haies (CP5 : `SceneryContact.walls`, `barrier-solids.ts` — chaque tronçon
+  dessiné une boîte, entre son pied et son sommet le plus bas), les bâtiments des cellules maillées (`NearMeshes.solidsNear`, par `setNearBuildingsSolids`), en
   formes de `drone/colliders.ts` dans le repère du vol (prisme : un bâtiment ou un tablier, entre son bas et son toit sous le drone ;
   cylindre : un tronc ; ellipsoïde ou cône : un houppier). À chaque pas (8 kHz), cinq sphères — le corps, chaque hélice autour de son
   moyeu — sont testées contre ce jeu seulement : poussées dehors par un ressort et un amortisseur de la matière (béton, bois,
@@ -937,7 +939,8 @@ touches aient laissé ; rendue sans avoir armé, elle laisse les gaz du pilote t
 - **La radiocommande (DS3)** : vérifiée avec une radio EdgeTX simulée (l'e2e `drone-radio`), **jamais avec une vraie radio** (Sam
   n'en a pas : la manette Xbox est l'entrée de son essai, volée par l'e2e `drone-pad` ; l'essai de Sam reste à faire). Safari n'est pas vérifié (une régression de 2024 ignorait certains joysticks). Pas de bip de
   la radio ni du drone (beeper) simulé. Une seule radio lue à la fois (la première branchée).
-- **Les collisions (DS4)** : arbres, bâtiments (de la scène et des cellules maillées), tabliers de ponts ; **pas** les objets SIG, les
+- **Les collisions (DS4)** : arbres, bâtiments (de la scène et des cellules maillées), tabliers de ponts, murs, clôtures et haies (CP5,
+  dans la portée du décor : 900 m à 2,6 km du centre de la scène) ; **pas** les objets SIG, les
   autres appareils, l'eau (le drone se pose sur la surface d'une rivière comme sur le sol : pas de noyade), les intérieurs. Les
   matières, raideurs, seuils de dégât, le sommet du châssis et l'effondrement de la batterie sont **estimés** (à établir sur des vols
   filmés et des courbes de décharge). Le toit d'un bâtiment est lu sous le drone une fois par image.

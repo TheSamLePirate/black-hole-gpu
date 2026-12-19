@@ -25,11 +25,24 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 19 déc. 17:14 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 19 déc. 21:05 UTC)
 
-**Phares du monde (PH0–PH9, branche `feat/phares-aaa`, non fusionnée)** — 19 015 phares (OSM + Wikidata, ODbL, doublons retirés), rythmes, secteurs et portées testés ; halos, tours procédurales et pinceaux dans la brume (diffusion simple, passe `lighthouse beams`) vus à Ouessant de nuit, au brouillard et de jour (e2e `phares-nuit`), feux éteints le jour ; les dix phares patrimoniaux modélisés d'après leurs sources et vus de jour ; `__bh.lighthouses` et TARS ; PH7 : le scanner nomme les phares, leur fiche dans le panneau SIG, l'Atlas en carte marine (secteurs) — l'exercice d'école retiré par Sam ; PH9 : les feux se reflètent sur la mer selon le vent et la brume (passe `lighthouse glints`, vue, coût non mesuré). PH8 : `phares-nuit` 51/51 ; **les pinceaux coûtent 2–3 ms sur kerr-mini, ≈ 4,5 ms sur le M1 Max** (mesuré), les lampes rien de mesurable.
+**Phares du monde (PH0–PH9, fusionnés dans main le 19 déc.)** — 19 015 phares (OSM + Wikidata, ODbL, doublons retirés), rythmes, secteurs et portées testés ; halos, tours procédurales et pinceaux dans la brume (diffusion simple, passe `lighthouse beams`) vus à Ouessant de nuit, au brouillard et de jour (e2e `phares-nuit`), feux éteints le jour ; les dix phares patrimoniaux modélisés d'après leurs sources et vus de jour ; `__bh.lighthouses` et TARS ; PH7 : le scanner nomme les phares, leur fiche dans le panneau SIG, l'Atlas en carte marine (secteurs) — l'exercice d'école retiré par Sam ; PH9 : les feux se reflètent sur la mer selon le vent et la brume (passe `lighthouse glints`, vue, coût non mesuré). PH8 : `phares-nuit` 51/51 ; **les pinceaux coûtent 2–3 ms sur kerr-mini, ≈ 4,5 ms sur le M1 Max** (mesuré), les lampes rien de mesurable.
 
 **Passages sous bâtiment** — Pomier ouvert par correction locale des deux contours IGN, tuile 3p2. Contacts piétons libres aux 101 positions de l'axe sur relief chargé. Détection générale des passages non renseignés encore ouverte.
+**Raccords des ponts célèbres (19 déc., fusionnés dans main et poussés à la demande de Sam)** — au Golden Gate, les
+routes rejoignent le tablier à sa hauteur aux deux bouts (plus de trou de 8 m au sud ni de 110 m au nord), l'ancrage ne barre plus la
+chaussée, les deux chaussées d'une autoroute n'ont plus qu'un profil. e2e `bridges-joints` 2/2 (avant 0/2), `bridges-notable` 7/7 ;
+A/B kerr-mini : aucune différence de coût GPU établie, octets des tabliers −16 à −18 %. Autres ponts du catalogue non revus un à un.
+
+**Murs, clôtures, haies, piscines (PLAN-CLOTURES-PISCINES-AAA, fusionné dans main le 19 déc.)** — CP0–CP4 faits : lus
+dans Overture « base » déjà chargé, posés sur le sol WGS84 de la scène, dessinés par la passe des maillages et `shadeLite`. L'e2e
+`barriers-pools` est vert sur le M1 Max. CP5–CP6 (branche `feat/clotures-cp5-cp6`, non fusionnée) : portails, solides pour le piéton
+et le drone, piscines éclairées la nuit, complément du cadastre Etalab à 500 m. e2e `barriers-cp5-cp6` et `barriers-pools` verts sur
+kerr-mini. Coût mesuré sur le mini : +0,6 ms (OSM) et +0,2–0,3 ms (cadastre) de visibilité raster. Le scanner (identification) les colore
+à part. Restent : haies du LiDAR, couche lointaine (CP7, reportés).
+
+**Passages sous bâtiment** — trouvés depuis les tunnels d'OpenStreetMap (OpenMapTiles), plus aucune correction propre à une cellule. Maillages proches (BD TOPO, Overture) et scène classique ; recette r=5. Pomier et deux ruelles du village ouverts sans y être nommés ; 101/101 positions libres dans Chrome. Depuis le 19 déc. 18:15, un plafond aussi au-dessus d'un passage entre deux emprises IGN (Marais : 2 cas, tous deux `building_passage`) ; métro et RER écartés. Plafond en solives et pied des murs en moellons ; coût GPU non mesuré.
 
 **Façades à 1,65 m** — menuiseries, vitrages en retrait, rideaux, devantures et ferronnerie. Paris et Étampes comparés sur captures. Les intérieurs et reflets restent simulés.
 
@@ -354,6 +367,185 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
   - Vue de nuit confiée à un agent, résultat à suivre. **Coût non mesuré.**
 - Limites : ombre du relief sur le pinceau, courbure de la Terre.
 - Suite : vue de nuit et de jour, puis PH6 (les phares patrimoniaux).
+### 2026-12-19 21:05 UTC — Raccords des ponts célèbres fusionnés dans main (§20)
+
+- Réalisé : la branche `feat/ponts-raccords` (entrée de 20:50 ci-dessous) fusionnée dans main à la demande de Sam, puis poussée.
+  Conflits de documentation seulement (BH-API, ce journal), résolus en gardant les deux côtés ; BH-API nomme aussi `twinFollowed`.
+- Preuves : les contrôles du pre-push sur la fusion ; pas de nouvel e2e après la fusion (le code des ponts n'a pas bougé sur main
+  depuis la base `744c2fc52`, seuls le scanner et le contact des clôtures CP5–CP6 l'ont rejoint).
+
+### 2026-12-19 20:50 UTC — Les routes raccordées aux bouts des ponts célèbres ; chaussées jumelles d'un seul profil (§7, §19, §20)
+
+- Contribution à la destination : continuité du monde au sol (§19 : rouler, marcher, se poser sur un pont sans marche ni mur) ; un
+  seul profil par surface roulante (§7 : une responsabilité commune avant plusieurs lecteurs — le contact, le rendu et le trafic lisent
+  le même tablier). Demande de Sam : « les routes sont mal connectées au pont » (le Golden Gate), qualité AAA et performance.
+- Réalisé (branche `feat/ponts-raccords`, worktree `../black-hole-gpu-ponts`, commit `895a8f1be` puis ce lot de docs) :
+  `notableEndJoin` (`bridge-catalogue.ts`) et `joinNotableEnds` (`scenery-worker.ts`) posent le bout d'un tablier de données
+  coupé le long d'un pont célèbre sur le bout de ce pont, à sa hauteur ; les **raccords** portent la route au sol qui prolonge un
+  bout sans tablier jusqu'au tablier suivant (le viaduc nord), sinon jusqu'au sol dans sa pente ; les **ancrages** des ponts
+  suspendus (`bridge-notable.ts`) passent sous la chaussée, deux logements sur les côtés ; `twinDecks` / `followTwin`
+  (`bridge-ports.ts`) : la seconde chaussée d'une paire suit la première là où elles se recouvrent, leurs parapets intérieurs
+  et le trottoir doublé sont retirés, la piste qui chevauche une route prend sa hauteur. Compteurs `notableJoins`, `notableLinks`,
+  `twinSidewalks`, `twinFollowed` dans `earthScenery.stats()` (BH-API). Nouvel e2e contract `bridges-joints` (E2E-CATALOGUE).
+  Planche : [raccords-2026-12-19](docs/progress/pont-routes-aaa/raccords-2026-12-19/raccords-golden-gate.html).
+- Preuves : tests unitaires `bridge-catalogue-doubles` 8, `bridge-notable` 11, `bridge-twin-decks` 7 (témoins positifs et
+  négatifs) ; `tsc`, Biome, `pipeline-inventory --check`, `check:proofs`, `check:impact` (aucun explorateur touché) ; **observé**
+  (M1 Max headless) : `bridges-joints` 0/2 → 2/2 — aucune marche > 25 cm, aucun trou, aucun obstacle sur la chaussée dans les 300 m
+  de chaque bout, sur l'axe et à ±5 m ; `bridges-notable` 7/7 (Grenelle, Alexandre III, Millau, Golden Gate, Cheviré : pas de
+  régression). **Mesuré** (kerr-mini, A B B A, `20261219-213845-ponts-ab`) : GPU p50 des vues d'ensemble sud 65,05 → 65,15 ms, nord
+  69,2 → 69,8 ms, A/A 0,4–0,5 ms : aucune différence établie ; octets des tabliers −18 % / −16 % (déterministes). Les temps GPU de
+  ce Mac (23–35 ms d'un essai à l'autre, pression thermique « Moderate ») ne sont pas retenus.
+- Limites : les autres ponts du catalogue (Brooklyn, Tancarville, Akashi…) n'ont pas été revus bout par bout ; la route peinte au
+  sol reste sous les raccords ; le trafic ne roule pas encore sur les raccords ; les glissières d'OSM du terre-plein près du péage
+  sont de vrais obstacles (comptés à part par l'e2e). Une modification du worker a d'abord été faite par un script Python
+  (remplacements vérifiés), contre la règle des modifications scriptées ; les suivantes par Edit et `scripts/patch.ts`.
+- Suite : étendre `bridges-joints` aux autres ponts du catalogue ; les voitures sur les raccords.
+
+### 2026-12-19 19:38 UTC — Clôtures : la couleur du scanner (§19)
+
+- **Contribution** : en mode identification, le scanner sépare maintenant les murs, clôtures et haies (pervenche) et les
+  piscines (turquoise) des éoliennes. Il applique la même règle que l'identité côté CPU (`surface-id.ts`).
+- **Changements** : `scanner.wgsl` (`Surf.leaf`, lu dans le canal `g` de la visibilité déjà liée ; `identClass`), légende du
+  bandeau (`scanstrip.ts`, FR `fr-scanner.ts`), une étape « scanner » dans l'e2e `barriers-cp5-cp6`. Docs : SCANNER,
+  GRAPHICS-PIPELINE (la note « un canal de plus » était fausse et a été corrigée), plan.
+- **Preuve** :
+  - statique : `check-wgsl` 108/108, `tsc`, tests scanner, i18n et gardes e2e ;
+  - mesuré, kerr-mini, run `20261219-202845` : 1 662 pixels pervenche avec les barrières, 0 sans ; 1 487 pixels turquoise de piscine ;
+  - la même run garde tout le reste vert : nuit 1 679 pixels contre 7 en A/A, contact 5/5.
+- **Limites** : les barrières, fines, restent discrètes à 70 m face au magenta des bâtiments. Coût de la passe du scanner
+  non remesuré (une lecture de texture déjà faite, deux comparaisons).
+
+### 2026-12-19 19:24 UTC — Clôtures CP5–CP6 : portails, contact, nuit, complément du cadastre (§7, §8, §19)
+
+- **Contribution** : le sol proche gagne des portails, des murs solides, des piscines éclairées la nuit et des limites de jardin
+  plausibles là où OSM n'en trace pas. Le coût est mesuré sur kerr-mini (§8). Jalon : PLAN-CLOTURES-PISCINES-AAA CP5–CP6.
+- **Changements** (branche `feat/clotures-cp5-cp6`, worktree `black-hole-gpu-clotures`) :
+  - `barriers.ts` : points-portails, `cutAtGates`, `gateMesh`, boîtes des tronçons, piscines éclairées ; pas des haies 2 m ;
+  - `barrier-solids.ts` (nouveau) et `scenery-contact.ts` : capsule, drone, filaire ;
+  - `plausible-barriers.ts` (nouveau) : cadastre Etalab z 16, style régional, 500 m ;
+  - worker, `scenery.ts`, levier `barriersPlausibleOn`, crédit DGFiP ;
+  - `shadeLite` : émission des piscines éclairées (+1 ligne inlinée) ;
+  - e2e `barriers-cp5-cp6` (nouveau), `barriers-pools` (cockpit réellement appliqué) ;
+  - docs : plan, GRAPHICS-PIPELINE, BH-API, VOL-DRONES, E2E-CATALOGUE, carnet des réglages.
+- **Preuve** :
+  - statique : `tsc`, Biome, `check-wgsl` 108/108, tests `barriers` (19), gardes e2e, `check:proofs`, `check:impact` ;
+  - mesuré : les deux e2e verts sur kerr-mini (runs `20261219-200258`, `-201516`), contact 5/5 bloqués avec, 1/5 sans ;
+    nuit 1 182 pixels turquoise contre 181 en A/A ;
+  - coût de la visibilité raster : OSM +0,6 ms ; cadastre +0,56 ms à 700 m, +0,18–0,29 ms à 500 m (d'où 500 m) ;
+  - GPU p50 tout / rien 29,1–29,7 / 27,3–28,3 ms, avec un bruit d'1 ms d'un run à l'autre.
+- **Limites** :
+  - le scanner ne colore pas les barrières à part (il manque un canal pour la feuille) ; *(diagnostic faux, levé par l'entrée
+    suivante : la feuille était déjà dans la visibilité)* ;
+  - les haies du LiDAR, les cellules « rue » et la couche lointaine sont reportées (CP7) ;
+  - Passy à 70 m reste au-dessus du budget du mini, avec comme sans les barrières ;
+  - pas de mesure sur le M1 Max pour CP5–CP6 ;
+  - la branche n'est pas fusionnée.
+
+### 2026-12-19 18:25 UTC — Murs, clôtures, haies et piscines près du sol (§7, §19, §20)
+
+- Contribution à la destination : le contenu au ras du sol (§19 : drone, hélicoptère, approche, piéton) sans passe, pipeline ni
+  liaison nouvelle. La passe des maillages du décor (C6b) et `shadeLite` portent un nouveau domaine de contenu (§20 : réutiliser
+  la passe existante).
+- Réalisé (branche `feat/clotures-piscines-aaa`, worktree `../black-hole-gpu-clotures`) :
+  - plan [PLAN-CLOTURES-PISCINES-AAA](docs/PLAN-CLOTURES-PISCINES-AAA.md) ;
+  - `src/system/barriers.ts` : décodage d'Overture `infrastructure`/`water`, géométrie des murs, clôtures, haies,
+    soutènements, remparts et piscines ;
+  - worker du décor : même lecture des tuiles z 13, portée 900 m × `reach`, sol WGS84 de la scène, budget d'octets ;
+  - `packScenery` : liste `details` ;
+  - `meshVs`/`meshShade`/`meshShadowVs` : motifs des clôtures ajourées, tramés, hors ombre ;
+  - `trace.wgsl barrierLook` : 14 matériaux, eau de piscine ;
+  - `surface-id` : `barrier`/`pool` ;
+  - levier de mesure `renderer.barriersOn` ;
+  - e2e `barriers-pools`.
+  - Docs : GRAPHICS-PIPELINE, BH-API, E2E-CATALOGUE, carte.
+- Preuves :
+  - 10 tests `barriers.test.ts` et 28 tests liés passent ; `check-wgsl` 108/108 ; `tsc` propre ;
+  - `check:proofs`, `check:impact` (keys-explore 9/9) et `pipeline-inventory --check` passent ;
+  - e2e `barriers-pools` vert (M1 Max headless, 12 vérifications, 0 erreur GPU) ;
+  - comptes mesurés : Hyères 1 292 lignes et 1 185 piscines ; Passy 1 548 lignes ;
+  - pixels changés hors du bruit A/A : 2,37 / 0,65 / 1,86 % ;
+  - intervalle d'image avec/sans dans le bruit (GRAPHICS-PIPELINE, section du plan) ;
+  - observé en captures : piscines au droit de l'orthophoto, murs le long des rues.
+- Limites / non vérifié :
+  - **coût GPU par passe non mesuré**, kerr-mini non mesuré ;
+  - le scanner colore encore les clôtures comme une éolienne ;
+  - pas de contact (un drone traverse un mur) ;
+  - grillage lointain en bande pointillée ;
+  - OSM inégal (bocage presque vide).
+  - Échec unitaire préexistant de `scenery-raster-mesh` (« near facade… ») sur acd245501, sans lien avec ce lot.
+  - Bruit A/A de 4,4 % à 12 m (arbre, lampadaires) entre deux reconstructions du décor, à examiner hors de ce plan.
+- Suite : mesure `gpuTimes` sur kerr-mini, couleur du scanner, CP5 (contact, portails), CP6 (cellules rue, cadastre, LiDAR) sur
+  décision de Sam.
+### 2026-12-19 18:15 UTC — Plafond au-dessus d'un passage entre deux emprises IGN (§19)
+
+- Contribution : un monde au sol fidèle (§19), sur la même responsabilité que la découpe (`building-passages.ts`).
+  Demande de Sam : « pose un plafond sur les passages ouverts par l'IGN ». Pomier n'en a pas (voir 18:10), mais le Marais
+  en a. Exemple : la voie de service [OSM 1217890173](https://www.openstreetmap.org/way/1217890173), en
+  `tunnel=building_passage`, passe entre deux emprises de la BD TOPO sans qu'aucune ne la couvre.
+- Changements :
+  - `gapPassage` : un tunnel au niveau du sol (`layer` ≥ 0), d'au plus 40 m, que rien ne recouvre et qui est encadré
+    de murs des deux côtés sur au moins 60 % de sa longueur, reçoit une pièce surélevée qui comble le creux. Le pied de
+    la pièce est à la hauteur libre de sa classe. Elle appartient au bâtiment encadrant le plus proche ;
+  - `streetLevelTunnel` écarte `layer` < −1, le métro, les quais, et le rail sous le sol ;
+  - `GeoTunnel.layer` ;
+  - `MESH_RECIPE` passe à 5 : toutes les cellules sont refaites une fois ;
+  - fixtures `tests/fixtures/bdtopo/15-16599-11272.pbf` et `tests/fixtures/omt/14-8299-5636-tunnels.json`.
+- Preuve :
+  - **vérifié statiquement** :
+    - témoins positifs et négatifs synthétiques : `layer` −1, un côté ouvert, plus de 40 m, emprise sur la ligne,
+      murs bas ;
+    - test sur la cellule figée du Marais : libre à 1,80 m, bloqué à 4,7 m ; sans les tunnels, ciel ouvert ;
+  - **observé** dans Chrome (M1 Max, sonde `zz-marais19`, run `gap1`) : 101/101 positions de l'axe libres à 1,80 m
+    et couvertes à 12 m ; captures dans `remote-results/marais19/gap1/` ;
+  - recherche sur le Marais (tuile 14/8299/5636 et ses 4 cellules) : 2 plafonds de creux. Les deux sont des
+    `building_passage` d'après Overpass : la voie ci-dessus et le Passage du Chantier ;
+  - les trottoirs `level=-1` et les trémies des Rives de Seine (`layer` −1), vérifiés sur Overpass, sont refusés.
+- Limites :
+  - la règle n'a été parcourue que sur ces quatre cellules. Un faux positif reste possible ailleurs, par exemple une
+    ruelle encadrée qu'OSM marque `tunnel=yes` au `layer` 0 ;
+  - un vrai passage marqué `layer` −1 au-dessus d'un creux reste ouvert au ciel ;
+  - le plafond a la façade du bâtiment propriétaire, pas un style propre ;
+  - le coût CPU de la découpe n'est pas mesuré, et le coût GPU ne change pas de nature.
+- Suite : parcourir d'autres centres anciens (Lyon, Strasbourg) à la recherche de faux positifs, avant de dire la règle
+  sûre.
+
+### 2026-12-19 18:10 UTC — Correction : aucun passage « ouvert par l'IGN » à Saint-Jean-de-Valériscle (§19)
+
+- L'entrée de 17:50 disait que cinq passages de la tuile de Pomier étaient « ouverts dans la BD TOPO mais sans
+  plafond ». **C'est faux.** Ils sont à l'est de la cellule testée (15/16760/11885). La cellule voisine 15/16761/11885
+  (IGN, téléchargée le 19 déc.) les a sous ses bâtiments et la détection les ouvre tous les cinq, avec leur plafond.
+  Les 8 tunnels de la tuile z 14 sont donc ouverts sous un bâtiment. Aucun cas de passage laissé vide par l'IGN n'est
+  connu à ce jour ; le plafond « au-dessus d'un vide » demandé par Sam n'a pas été écrit faute de cas réel.
+- Preuve : **vérifié statiquement** — `tests/mesh-cells.test.ts` lit aussi la tuile voisine (fixture
+  `tests/fixtures/bdtopo/15-16761-11885.pbf`) : 5 passages. GRAPHICS-PIPELINE corrigé, avec la mention de l'erreur.
+- Suite : chercher un vrai cas (un tunnel `building_passage` d'OSM sous aucune emprise BD TOPO) avant d'écrire un plafond
+  pour lui.
+
+### 2026-12-19 17:50 UTC — Passages sous les bâtiments trouvés depuis OpenStreetMap ; plafond et murs du passage (§7, §18, §19)
+
+- Contribution : un monde au sol fidèle (§19). Une seule responsabilité, `building-passages.ts`, partagée par les cellules
+  et la scène (§7). Une bibliothèque adoptée parce qu'elle supprime une fragilité nommée (§18) : `polygon-clipping`
+  0.15.7 (MIT) pour couper les emprises non convexes et à cour, que la découpe par demi-plan de `roof-mesh.ts` ne
+  sait pas faire sans arêtes dégénérées.
+- Réalisé : la correction de Pomier (`bdtopo.ts` `buildingPassages`, `passageRevision`, clé `3p2`) retirée. Un tunnel
+  court d'OpenMapTiles, surtout sous des emprises, ouvre les bâtiments qu'il traverse : une pièce surélevée continue
+  donnée au bâtiment le plus au-dessus de la route. Elle est posée à la hauteur libre de sa classe (estimée), bornée
+  par les murs. `cell-worker.ts` lit la tuile z 14 de plus et ne garde pas une cellule faite sans elle.
+  `MeshCellFlag.Passages`, `MESH_RECIPE` 4, `stats.passages`. Ombrage : solives et enduit sous les sous-faces, moellons
+  et humidité au pied des murs aveugles. Le rebond du sol sous une face tournée vers le bas est pondéré par son occlusion.
+  Docs : GRAPHICS-PIPELINE (section du 19 déc.), BH-API (cellules de maillage).
+- Preuves : **implémenté, testé, observé**. `tests/building-passages.test.ts` (5 tests, témoins négatifs : tunnel long,
+  sous aucune emprise, qui finit dans le bâtiment, bâtiment trop bas), `tests/mesh-cells.test.ts` sur tuiles figées
+  IGN + OpenFreeMap : 3 passages, tous `tunnel=building_passage` d'après Overpass ; témoin négatif sans tunnels.
+  82 tests ciblés, tsc, Biome, check:proofs, carte des preuves, 108/108 shaders. Dans Chrome (M1 Max), sonde
+  `zz-contact19` : 101/101 positions libres, gabarit de 12 m bloqué ; captures `remote-results/rue19/{auto,matiere5}/`.
+- Limites : la hauteur libre est celle de la classe, pas un relevé. (Erroné, voir 18:10 : les cinq autres passages de la tuile
+  de Pomier sont dans la cellule voisine, ouverts eux aussi.) Pas de passage là où OSM n'a pas de tunnel (`covered=yes` n'est pas dans
+  OpenMapTiles). Le pied de la pièce surélevée est celui de son bâtiment dans les cellules. **Coût GPU non mesuré** : le
+  compteur de l'e2e est tombé de ~43 à ~34 images/s, mais il est resté à 34 avec la maçonnerie coupée, sous pression
+  thermique « Heavy ». Coût CPU des cellules et attente de la tuile en plus non mesurés.
+- Suite : un A/B de l'ombrage sur vue figée (kerr-mini), puis le plafond des passages ouverts dans la BD TOPO, puis un
+  éclairage de nuit sous les passages.
 
 ### 2026-12-19 17:40 UTC — Analyse : les phares du monde (§19, §7, §18)
 

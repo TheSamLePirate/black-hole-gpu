@@ -1,0 +1,165 @@
+{
+ "iso": "2026-07-10T08:30:00Z",
+ "gpuErrors": 0,
+ "views": {
+  "hyeres-70": {
+   "view": {
+    "key": "hyeres-70",
+    "lat": 43.1177,
+    "lon": 6.1217,
+    "alt": 70,
+    "hdg": 30,
+    "pitch": -32,
+    "pools": true
+   },
+   "on": {
+    "tiles": 0,
+    "ortho": 0,
+    "status": "ready",
+    "pending": false,
+    "barriers": 1292,
+    "pools": 1185,
+    "detailTriangles": 129399,
+    "barrierReachM": 2600,
+    "surveyError": null,
+    "budgetLimited": true,
+    "frameMs": 17.6
+   },
+   "off": {
+    "tiles": 0,
+    "ortho": 0,
+    "status": "ready",
+    "pending": false,
+    "barriers": 0,
+    "pools": 0,
+    "detailTriangles": 0,
+    "barrierReachM": 2600,
+    "surveyError": null,
+    "budgetLimited": true,
+    "frameMs": 17.4
+   },
+   "again": {
+    "tiles": 0,
+    "ortho": 0,
+    "status": "ready",
+    "pending": false,
+    "barriers": 0,
+    "pools": 0,
+    "detailTriangles": 0,
+    "barrierReachM": 2600,
+    "surveyError": null,
+    "budgetLimited": true,
+    "frameMs": 17.9
+   },
+   "psnr": 32.54,
+   "psnrAA": 44.67,
+   "signalPct": 2.37
+  },
+  "hyeres-12": {
+   "view": {
+    "key": "hyeres-12",
+    "lat": 43.1172,
+    "lon": 6.1205,
+    "alt": 12,
+    "hdg": 60,
+    "pitch": -9,
+    "pools": true
+   },
+   "on": {
+    "tiles": 0,
+    "ortho": 0,
+    "status": "ready",
+    "pending": false,
+    "barriers": 1286,
+    "pools": 1336,
+    "detailTriangles": 132180,
+    "barrierReachM": 2600,
+    "surveyError": null,
+    "budgetLimited": true,
+    "frameMs": 19.5
+   },
+   "off": {
+    "tiles": 0,
+    "ortho": 0,
+    "status": "ready",
+    "pending": false,
+    "barriers": 0,
+    "pools": 0,
+    "detailTriangles": 0,
+    "barrierReachM": 2600,
+    "surveyError": null,
+    "budgetLimited": true,
+    "frameMs": 18.9
+   },
+   "again": {
+    "tiles": 0,
+    "ortho": 0,
+    "status": "ready",
+    "pending": false,
+    "barriers": 0,
+    "pools": 0,
+    "detailTriangles": 0,
+    "barrierReachM": 2600,
+    "surveyError": null,
+    "budgetLimited": true,
+    "frameMs": 19
+   },
+   "psnr": 32.78,
+   "psnrAA": 31.63,
+   "signalPct": 0.65
+  },
+  "passy-70": {
+   "view": {
+    "key": "passy-70",
+    "lat": 48.8606,
+    "lon": 2.2885,
+    "alt": 70,
+    "hdg": 140,
+    "pitch": -26,
+    "pools": false
+   },
+   "on": {
+    "tiles": 0,
+    "ortho": 0,
+    "status": "ready",
+    "pending": false,
+    "barriers": 1548,
+    "pools": 5,
+    "detailTriangles": 181392,
+    "barrierReachM": 2600,
+    "surveyError": null,
+    "budgetLimited": true,
+    "frameMs": 25.1
+   },
+   "off": {
+    "tiles": 0,
+    "ortho": 0,
+    "status": "ready",
+    "pending": false,
+    "barriers": 0,
+    "pools": 0,
+    "detailTriangles": 0,
+    "barrierReachM": 2600,
+    "surveyError": null,
+    "budgetLimited": true,
+    "frameMs": 24.9
+   },
+   "again": {
+    "tiles": 0,
+    "ortho": 0,
+    "status": "ready",
+    "pending": false,
+    "barriers": 0,
+    "pools": 0,
+    "detailTriangles": 0,
+    "barrierReachM": 2600,
+    "surveyError": null,
+    "budgetLimited": true,
+    "frameMs": 24.3
+   },
+   "psnr": 36.06,
+   "psnrAA": 44.64,
+   "signalPct": 1.86
+  }
+ }
+}

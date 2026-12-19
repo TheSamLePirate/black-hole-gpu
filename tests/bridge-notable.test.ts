@@ -90,6 +90,38 @@ describe("B3 — the structure on the deck", () => {
     expect(worst).toBeLessThanOrEqual(0);
   });
 
+  test("its anchorages leave the road through its ends clear: the block under the deck, a cable housing each side, outside it (19 Dec 2026)", () => {
+    // (the axis's straight line through the ends: a solid's footprint corner's offset across it and abscissa along it)
+    const a = axis[0]!,
+      b = axis[axis.length - 1]!;
+    const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const ux = (b[0] - a[0]) / L,
+      uy = (b[1] - a[1]) / L;
+    const concrete = parts.solids.filter((p) => p.paint === BridgePaint.Concrete);
+    let housings = 0,
+      blocks = 0;
+    for (const so of concrete) {
+      const corners = so.ring
+        .slice(0, 4)
+        .map((v) => ({ s: (v[0] - a[0]) * ux + (v[1] - a[1]) * uy, u: (v[0] - a[0]) * uy - (v[1] - a[1]) * ux }));
+      const inner = Math.min(...corners.map((c) => Math.abs(c.u)));
+      const across = Math.max(...corners.map((c) => c.u)) - Math.min(...corners.map((c) => c.u));
+      const sMid = corners.reduce((t, c) => t + c.s, 0) / 4;
+      const roadway = deck.deckAt(Math.max(0, Math.min(deck.totalLength, sMid)));
+      // (one spans the road — its block —: under the deck, room for the approach's slab; the others stand beside it, over it)
+      if (across > gg.deckWidth) {
+        blocks++;
+        expect(so.top).toBeLessThanOrEqual(roadway - 2);
+      } else {
+        housings++;
+        expect(inner).toBeGreaterThan(gg.deckWidth / 2 - 1);
+        expect(so.top).toBeGreaterThan(roadway + 5);
+      }
+    }
+    expect(blocks).toBe(2);
+    expect(housings).toBe(4);
+  });
+
   test("its towers rise from the sea to 227 m over it; their feet never under the sea's level", () => {
     const towers = parts.solids.filter((p) => p.paint === BridgePaint.InternationalOrange && p.top - N > 226);
     expect(towers.length).toBe(4);

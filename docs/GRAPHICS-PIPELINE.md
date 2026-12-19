@@ -1111,7 +1111,76 @@ Paris M1 Max, 14 décembre UTC, fcaf972dc + essai intermédiaire `remote-results
   des rayons du sol à +90 s sur la première vue, terminée à +105 s. Ce relevé de progression inclut le chargement du
   décor et du relief, sans mesure isolée du compilateur ni comparaison de performance.
 
-### Pomier, passage sous deux volumes cadastraux (19 décembre 2026 UTC)
+### Passages sous les bâtiments, trouvés depuis les tunnels OSM (19 décembre 2026 UTC)
+
+- Remplace la correction locale de Pomier ci-dessous (`buildingPassages`, `passageRevision`, clé `3p2` : retirés).
+  `building-passages.ts` lit les lignes `transportation` à `brunnel` « tunnel » d'OpenMapTiles (OpenFreeMap z 14 ;
+  tunnel=yes et tunnel=building_passage confondus par le schéma). Une ligne est un passage si elle mesure au plus 120 m,
+  si au moins la moitié de sa longueur est sous des emprises, et si ses deux bouts sont dehors (2,5 m de tolérance).
+  Le couloir est la ligne élargie de la largeur de sa classe, prolongée de 3 m. Chaque emprise que le couloir non
+  prolongé touche sur 1 m² est coupée par le couloir prolongé (`polygon-clipping` 0.15.7, MIT). Hors du couloir,
+  la partie reste au sol. Les parties dans le couloir sont fusionnées en **une** pièce surélevée, donnée au bâtiment le
+  plus au-dessus de la route : un pied, un plafond continu. La hauteur libre de la classe (route 4,5 m, chemin 3 m,
+  voie ferrée 5,5 m) est **estimée**. Elle est bornée à la hauteur des murs moins 2,5 m, et le passage est refusé
+  sous 2,2 m. `covered=yes` et `maxheight` ne sont pas dans OpenMapTiles.
+- Cellules de maillage (C6b, `mesh-prep.ts`, BD TOPO et Overture) : `cell-worker.ts` lit en plus la tuile
+  OpenFreeMap z 14 au-dessus de la cellule (Service Worker, copie de zone). Le drapeau `MeshCellFlag.Passages` (4) et
+  la recette `MESH_RECIPE` 4 (5 depuis le creux, ci-dessous) font refaire toutes les cellules une fois. Si la tuile ne vient pas, la cellule est faite
+  sans passages et n'est pas gardée. Scène proche (C6e, `scenery-worker.ts`, sans cellules) : même découpe sur les
+  bâtiments dessinés, à partir des tuiles OpenMapTiles qu'elle lit déjà ; `stats().passages`. Coût CPU et attente de la
+  tuile de plus non mesurés.
+- Ombrage (`trace.wgsl`, `buildingLook` et l'éclairage raster) : une sous-face (`normal.z < −0,99`) porte des solives
+  de chêne tous les 0,6 m en travers du grand côté de sa pièce, sur un enduit à la chaux taché. Le pied d'un mur aveugle,
+  jusqu'à ~5 m, montre des moellons sous un enduit tombé par plaques, avec une bande d'humidité et des éclaboussures.
+  Le rebond du sol sur une face d'un bâtiment tournée vers le bas est pondéré par son occlusion (`bldAO`) : le plafond
+  prenait le vert-or ensoleillé moyen de la région. 108/108 shaders compilent. Coût GPU **non mesuré** : le compteur de
+  l'e2e est passé de ~43 à ~34 images/s au fil des captures, mais il est resté à 34 avec la maçonnerie coupée, sous
+  pression thermique « Heavy » (GPU à 36 %). Ce n'est donc pas une mesure, et il n'y a pas d'A/B.
+- **Passage entre deux emprises** (`gapPassage`, recette `MESH_RECIPE` 5, 19 déc. 18:15 UTC). Parfois la BD TOPO
+  dessine les deux bâtiments que relie un passage, mais pas l'étage qui passe au-dessus. Exemple dans le Marais :
+  [OSM 1217890173](https://www.openstreetmap.org/way/1217890173), `service`, `tunnel=building_passage`, sous aucune
+  emprise IGN. Le tunnel reçoit alors un plafond si les conditions suivantes sont réunies :
+  - il est au niveau du sol (`layer` ≥ 0) ;
+  - il mesure 40 m au plus ;
+  - aucune emprise ne le recouvre ;
+  - sur au moins 60 % de sa longueur, un mur se trouve de chaque côté, à moins de la demi-largeur de sa classe
+    plus 2,5 m (contrôle tous les 0,5 m).
+
+  La pièce surélevée couvre le plus long tronçon encadré, en retrait de 0,2 m sur les façades voisines. Elle a la largeur
+  du mur le plus éloigné et ne déborde sur aucune emprise. Elle appartient au bâtiment encadrant le plus proche, à sa
+  hauteur libre. Les murs voisins ne sont pas coupés. Ce sont les tunnels refusés par `isPassage` qui restent ouverts au
+  ciel.
+- **Tunnels écartés.** `streetLevelTunnel` écarte les tunnels sous la rue : `layer` < −1, les métros, les quais, et
+  le rail ou le transport en commun sous le sol. Dans le Marais, ce filtre retire 35 lignes de métro et de RER que la
+  tuile découpe en morceaux courts. Une ligne à `layer` −1 reste un passage possible sous une emprise (c'est le cas de
+  Pomier), mais jamais au-dessus d'un creux : les trottoirs `level=-1` et les trémies des Rives de Seine, vérifiés
+  sur Overpass le 19 déc., ne reçoivent pas de plafond.
+- **Résultats dans le Marais** (OpenFreeMap 14/8299/5636 et ses quatre cellules IGN du 19 déc.) :
+  - 162 tunnels au niveau de la rue ;
+  - 109 passages sous emprise ;
+  - 2 passages entre deux emprises, tous deux `tunnel=building_passage` d'après Overpass : la voie de service
+    ci-dessus et le Passage du Chantier (way 232175272) ;
+  - aucun faux positif trouvé sur ces quatre cellules. Le reste de la France n'a pas été parcouru.
+- Preuves : `tests/building-passages.test.ts` (couloir, plafond fusionné sur deux bâtiments, cour, négatifs : tunnel
+  long, sous aucune emprise, fin dans le bâtiment, bâtiment trop bas) ; `tests/mesh-cells.test.ts` sur les tuiles figées
+  IGN 15/16760/11885 et 15/16761/11885 et OpenFreeMap 14/8380/5942 : les 8 tunnels de la tuile z 14 sont tous
+  `tunnel=building_passage` d'après Overpass le 19 déc., et tous ouverts sans aucune cellule nommée dans le code : 3
+  dans la cellule de Pomier (Pomier et deux ruelles du vieux village), 5 dans sa voisine à l'est. (Correction du
+  19 déc. 18:10 UTC : la première version disait ces cinq-là « sous aucune emprise IGN, sans plafond ». Ils étaient
+  seulement hors de la cellule testée.) Le témoin négatif sans tunnels bloque l'axe. Dans Chrome (M1 Max, sonde locale `zz-contact19`), 101/101 positions libres à 1,80 m sur le
+  relief chargé, gabarit de 12 m bloqué ; captures `remote-results/rue19/{auto,matiere5}/`.
+  Les preuves du creux :
+  - `building-passages.test.ts` vérifie le plafond posé et les flancs intacts. Il refuse le plafond dans cinq cas :
+    `layer` −1, un seul côté bâti, longueur de plus de 40 m, une emprise sur la ligne, des murs trop bas ;
+  - `mesh-cells.test.ts` utilise la cellule figée IGN 15/16599/11272 et les tunnels de la tuile z 14 en JSON. Sur
+    5 points de l'axe, le passage est libre à hauteur de marcheur et bloqué à 4,7 m. Sans les tunnels, il est libre à
+    4,7 m ;
+  - dans Chrome (M1 Max, sonde `zz-marais19`, run `gap1`), 101/101 positions de l'axe sont libres à 1,80 m et
+    couvertes à 12 m. Captures dans `remote-results/marais19/gap1/` (`rue`, `cour`, `plafond`).
+
+  Le coût CPU de la découpe n'a pas été mesuré.
+
+### Pomier, passage sous deux volumes cadastraux (19 décembre 2026 UTC) — remplacé par la section précédente
 
 - C6b / C6e et contacts. `bdtopo.ts:buildingPassages` applique une correction locale sur la tuile 15/16760/11885.
   Les deux empreintes et leurs identifiants sont vérifiés ensemble. Si la géométrie source change, les empreintes
@@ -1401,6 +1470,113 @@ veut encore et n'a pas ratées, `CellPool.coming` — à KLAX, 15 cellules jamai
   +5 lignes inlinées.
 - Les tours au-delà de la scène ordinaire sont dessinées parce que la scène les contient (jusqu'à 45 km) ; aucune couche
   lointaine dédiée. Ombres : seulement dans l'étendue de la carte d'ombre autour de la caméra.
+
+### PLAN-CLOTURES-PISCINES-AAA — murs, clôtures, haies et piscines (19 décembre 2026)
+
+[PLAN-CLOTURES-PISCINES-AAA](PLAN-CLOTURES-PISCINES-AAA.md). **Aucune passe, aucun pipeline, aucune liaison nouvelle** : de
+nouveaux triangles dans la passe des maillages du décor (C6b), une branche de matériau dans `shadeLite`.
+
+- **Données (worker du décor)** : la couche `infrastructure` d'Overture « base » (sous-type `barrier` : `wall`, `fence`, `hedge`,
+  `retaining_wall`, `city_wall`, et leurs balises OSM `height`, `material`, `fence_type`, `wall`) et sa couche `water`
+  (`swimming_pool`, hors `indoor`/`covered`), décodées (`barriers.ts detailTile`) dans **la même lecture** des tuiles z 13 que
+  les éoliennes et les pylônes (`infraTiles`, un seul `pm.tile` par tuile), seulement pour les tuiles à moins de
+  `barrierReach` du centre — 900 m × `reach` (1 300 m en mode haut ; 2 600 m au plus à `reach` 2) ; cache décodé `DetailCache`
+  (400 000 points). Chaque ligne coupée au carré de sa tuile (`clipToTile` : la copie de la marge laissée à la voisine), chaque
+  piscine à la tuile de son milieu ; les plus proches d'abord, `BARRIER_SEGMENTS_MAX` (60 000), `POOLS_MAX` (6 000), le budget
+  d'octets de la scène. Levier de mesure `renderer.barriersOn` (hash `barriers=0`) ; comptes `earthScenery.stats()` `barriers`,
+  `pools`, `detailTriangles`, `barrierReachM`.
+- **Géométrie** (`barriers.ts`, repère de la scène, sol de la scène — `heightNow`, IGN/swisstopo/3DEP/Terrarium + géoïde) : murs,
+  haies, soutènements, remparts en prismes (deux faces, dessus, bouts ; pas de 3 m, 2 m pour une haie au sommet irrégulier
+  ±14 % et plus étroit), une jupe de 0,6 m sous le pied ; un mur de soutènement va du sol le plus bas au plus haut + 0,3 m, lus à
+  1,5 m de part et d'autre ; une clôture ajourée en un seul plan, ses sommets en paires (pied, sommet) depuis un sommet pair ;
+  une piscine : bassin triangulé (`earcut`) au sol le plus haut de son contour + 3 cm, margelle de 0,35 m 5 cm au-dessus et son
+  côté jusqu'au sol le plus bas − 0,3 m.
+- **Enregistrement** : nouvelle liste `details` de `packScenery`, **après les câbles des ponts**, depuis un sommet pair (chaque
+  pièce un nombre pair de sommets) ; triangles marqués `BARRIER_TAG | BARRIER_OPEN (0x8000) | matériau` (0xfff1····) et
+  `POOL_TAG | 0 eau, 1 margelle` (0xfff0····).
+- **`meshVs`** : 0xfff1 → code `turbine`, feuille `11 + (matériau + 0,5)/16` ; ajourée → `v.bridge` 6, `pyl` = (abscisse le long
+  de la clôture, hauteur au-dessus du pied, hauteur — lue sur le sommet apparié —, matériau + graine de l'image). 0xfff0 →
+  feuille 12,25 / 12,75, sommet rapproché de la caméra de `min(0,003 d + 0,04, 1,5)` m (position à l'image inchangée).
+  **`meshShade`** : clôture (6) — poteaux tous les 2,5 m (3 m pour les fils), lisse haute, barreaux (0,12/0,022 m), planches
+  (0,12/0,095 m), fils (0,3 m), grillage (couverture 0,12) : gardés là où ils couvrent le pixel, sinon leur part en tirage par
+  image (comme les conducteurs). **`meshShadowVs`** : clôtures ajourées et piscines hors carte d'ombre. Les conducteurs (4) et
+  câbles (5) inchangés (`v.bridge < 5.5`).
+- **`shadeLite` (`liteMaterial` → `barrierLook`)** : feuille 11…13 → enduit, pierre, pierre sèche, brique, béton, parpaing, haie,
+  grillage vert, barreaux, bois, panneau, tôle, fils, pierre de rempart ; appareils en assises (pierre 0,35 m, pierre sèche
+  0,22, brique 0,075, parpaing 0,2, rempart 0,5), taches d'enduit, feuillage, planches, estompés au-delà de 0,03–0,25 m le
+  pixel ; eau de piscine turquoise, caustiques (deux bruits à l'horloge `P.scenery[7].w`), F0 0,02 (le ciel et l'éclat du
+  Soleil par `bldS`) ; margelle en dalles. `shadeLite` earth-raster : **8 603 lignes inlinées (8 546 avant, +57)**,
+  2 520 uniques (`scripts/wgsl-inline-size.ts --json`, ce Mac, 19 déc. 2026).
+- **Identité** : `surface-id.ts decodeSurface` → `barrier` / `pool` (code `turbine`, feuille 10,97…13). Le scanner (mode
+  identification) leur donne leurs couleurs (19 déc. 2026, CP5) : murs, clôtures, haies en pervenche, piscines en
+  turquoise. Il lit la feuille dans le canal `g` de la visibilité (`wireDist`, la même texture que `decodeSurface`), avec la
+  même règle (`scanner.wgsl identClass`, `Surf.leaf`). Aucune liaison nouvelle. La note précédente (« un canal de plus
+  serait à ajouter ») était fausse : la feuille y était déjà.
+- **CP5 (19 déc. 2026) — portails, solides, piscines éclairées.** Aucune passe ni liaison nouvelle.
+  - Les portails : les points `gate`, `swing_gate`, `hampshire_gate`, `wicket_gate`, `sliding_gate`, `kissing_gate`
+    (un vantail), `entrance`, `sally_port` (une ouverture) de la couche `infrastructure`, décodés dans la même lecture.
+    Chaque ligne y est coupée (`barriers.ts cutAtGates` : l'ouverture de sa largeur, centrée sur le pied du portail à
+    0,8 m au plus). Chaque ouverture reçoit ses piliers et son vantail (`gateMesh`) :
+    - les piliers : maçonnés pour un mur, des poteaux pour une clôture ;
+    - le vantail : un plan ajouré, des barreaux ou du bois, ouvert à 70° ; deux vantaux au-delà de 2 m.
+  - Ces triangles sont des maillages de barrières comme les autres : `BARRIER_TAG`, mêmes passes.
+  - Les solides : chaque tronçon dessiné porte sa boîte (`DetailMesh.solids`, `BARRIER_SOLID_STRIDE`). Ils voyagent dans la
+    réponse (`SceneryReply.barrierSolids`, hors du tampon GPU) et sont indexés en grille de 8 m (`barrier-solids.ts`) pour :
+    - la capsule du marcheur (`SceneryContact.at`) ;
+    - les formes du drone (`solidsNear`) ;
+    - le filaire de diagnostic (`collisionLines`).
+  - Les piscines éclairées la nuit : un tiers par la graine de leur centre (`POOL_WATER_LIT`, feuille 12,375 dans `meshVs`).
+    `shadeLite` leur donne une émission turquoise (`bldE`, 0,07, sous celle d'une fenêtre allumée) par le chemin des fenêtres
+    (`WINDOW_GLOW`, éteinte de jour).
+  - `shadeLite` earth-raster : 9 124 lignes inlinées, contre 9 123 sur `main` à 744c2fc52 (+1), 2 557 uniques
+    (`scripts/wgsl-inline-size.ts --json`, ce Mac, 19 déc. 2026). Les 8 603 de CP2 sont périmées : `main` a grandi depuis.
+- **CP6 (19 déc. 2026) — le complément plausible du cadastre.**
+  - Source nouvelle : les tuiles vectorielles du PCI d'Etalab (`openmaptiles.data.gouv.fr/data/cadastre/16/x/y.pbf`, couches
+    `parcelles` et `batiments`, Licence Ouverte 2.0, CORS ouvert). Seulement en France (relevé `ign`), lues par le worker du
+    décor à côté des tuiles d'Overture, dans un rayon de 500 m (`PLAUSIBLE_REACH_M`, au plus la portée des barrières ; 700 m au premier passage, ramenés à 500 m après la mesure sur kerr-mini ci-dessous). Cache
+    décodé `CadastreCache` (600 000 points) ; e2e : hôte mis en cache disque (`tests/e2e/lib/earth-cache.ts`).
+  - Les limites d'une parcelle bâtie (120–6 000 m², contenant le milieu d'un bâtiment) deviennent des barrières, une seule fois
+    pour une limite partagée. Elles sont écartées :
+    - le long d'un mur de bâtiment ;
+    - là où OSM a déjà une barrière (1,5 m, parallèle) ;
+    - hors du carré propre de la tuile.
+  - Leur sorte suit les usages de la région (`styleAt` : murs enduits au sud, haies à l'ouest) et la graine de la parcelle.
+  - Mêmes maillages, mêmes passes. Comptées à part (`plausibleBarriers`), créditées à l'écran ; levier
+    `renderer.barriersPlausibleOn` (hash `barriers=osm`).
+  - À Hyères, une tuile z 16 en donne 8,9 km (330 lignes) en 13 ms de calcul (Bun, ce Mac, 19 déc. 2026).
+  - Pas de couche lointaine ni de cellules « rue » pour les barrières : au-delà de la portée de la scène, un mur de 1,8 m fait
+    moins de deux pixels.
+- **Mesures** (e2e `barriers-pools`, M1 Max headless 1280×800, branche `feat/clotures-piscines-aaa` sur acd245501 + lot,
+  19 déc. 2026, `remote-results/barriers-pools/barriers-pools.json`) — sans → avec → sans (A/A) au même centre :
+
+  | Vue | Murs/clôtures/haies | Piscines | Triangles | Intervalle d'image sans / avec / sans | Pixels changés hors bruit A/A |
+  |---|---|---|---|---|---|
+  | Hyères 70 m | 1 292 | 1 185 | 129 399 | 17,4 / 17,6 / 17,9 ms | 2,37 % |
+  | Hyères 12 m | 1 286 | 1 336 | 132 180 | 18,9 / 19,5 / 19,0 ms | 0,65 % |
+  | Passy 70 m | 1 548 | 5 | 181 392 | 24,9 / 25,1 / 24,3 ms | 1,86 % |
+
+  Portée effective 2 600 m (`reach` 2) ; la scène reste limitée par son budget d'octets avec comme sans (`budgetLimited`). L'
+  **intervalle d'image** est celui des images complétées en 2,5 s, sous le plafond 60 : l'écart avec/sans (≤ 0,6 ms) est dans le
+  bruit d'une prise à l'autre (A/A jusqu'à 0,6 ms). **Le coût GPU par passe (C6b, `shadeLite`) n'est pas mesuré** (ni
+  `gpuTimes` ni kerr-mini) : à faire avant de dire le lot neutre sur le mini. *(Périmé : mesuré depuis, ci-dessous.)*
+- **Mesures kerr-mini** (e2e `barriers-cp5-cp6`, plein écran 1920×1080, image interne 864×486, raster, cockpit, Hyères à 70 m, monde
+  figé ; 744c2fc52 + lot CP5–CP6 non commité alors ; 19 déc. 2026 ; `remote-results/<run>/…/barriers-cp5/report.json`). Médiane GPU
+  de l'image (`gpuTimes`, 90 images) et passe « terrain raster visibility » (`passesJs(30)`), tout / OSM seul / rien :
+
+  | Run | Portée plausible, pas des haies | Triangles tout / OSM | GPU p50 tout / OSM / rien | Visibilité raster tout / OSM / rien |
+  |---|---|---|---|---|
+  | 20261219-194902 *(périmé : réglage abandonné)* | 700 m, 1,2 m | 248 187 / 135 463 | 30,2 / 28,0 / 28,1 ms | 5,31 / 4,75 / 4,17 ms |
+  | 20261219-200258 | 500 m, 2 m | 174 215 / 127 159 | 29,1 / 28,9 / 28,3 ms | 5,15 / 4,98 / 4,33 ms |
+  | 20261219-201516 | 500 m, 2 m | 174 215 / 127 159 | 29,7 / 28,8 / 27,3 ms | 5,28 / 4,99 / 4,40 ms |
+
+  Lecture : la visibilité raster (la passe C6b des maillages du décor) porte le coût. Barrières d'OSM et piscines : +0,6 à
+  +0,65 ms. Complément du cadastre à 500 m : +0,18 à +0,29 ms ; à 700 m il coûtait +0,56 ms (d'où 500 m). Les autres passes
+  bougent dans le bruit. La médiane GPU de l'image varie de 1 ms d'un run à l'autre (rien : 28,3 puis 27,3 ms) : l'écart
+  tout/rien (+0,8 à +2,4 ms) n'est pas plus précis que ça. Le p95 reste sous 35 ms ; la cible du mini est 33 ms au p50.
+  `barriers-pools` sur kerr-mini (run 20261219-200258), intervalle d'image sans / avec / sans : Hyères 70 m 27,7 / 28,5 / 27,1 ms,
+  Hyères 12 m 23,8 / 24,6 / 23,7 ms, Passy 70 m 34,7 / 35,7 / 34,7 ms (Passy est au-dessus du budget du mini avec comme sans).
+  Le contact : 5 murs distants d'au moins 15 m, la capsule bloquée 5/5 avec, 1/5 sans (un autre solide de la scène). La nuit
+  (vue extérieure plongeante, 23 h 30) : 1 182 pixels devenus turquoise, 181 en A/A.
 
 ### J9 — contenu source et inspection (20 novembre 2026)
 
@@ -2749,7 +2925,7 @@ Paris jusqu'à `earthSettled` » chronométré par étape.
 
 <!-- pipeline-inventory:begin (bun scripts/pipeline-inventory.ts --write) -->
 
-_Généré le 2026-12-19T21:21:00Z sur `8c78d3773` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
+_Généré le 2026-12-19T22:00:38Z sur `70040607f` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
 
 **157 sites de création de pipeline** (105 rendu, 52 calcul, dont 114 asynchrones) et 62 `createShaderModule` dans 46 fichiers ; **61 programmes WGSL** (26 fichiers .wgsl, 35 chaînes dans le TypeScript) ; **80 libellés de passes** du profileur GPU (+ 15 sites à libellé dynamique).
 
@@ -2852,12 +3028,12 @@ _Généré le 2026-12-19T21:21:00Z sur `8c78d3773` (arbre de travail). Ne pas é
 | `src/renderer.ts:2106` | render async | — | `vs`, `fs` |
 | `src/renderer.ts:2114` | compute async | — | — |
 | `src/renderer.ts:2152` | compute async | — | — |
-| `src/renderer.ts:8028` | compute async | — | `ep` |
-| `src/renderer.ts:9051` | compute async | — | — |
-| `src/renderer.ts:13130` | compute async | `cloudShadow` | `cloudShadow` |
-| `src/renderer.ts:13213` | compute async | `cloudLightVolume` | `cloudLightVolume` |
-| `src/renderer.ts:13296` | compute async | `skyAmbient` | `skyAmbient` |
-| `src/renderer.ts:16244` | compute async | `precision probe` | `probe` |
+| `src/renderer.ts:8034` | compute async | — | `ep` |
+| `src/renderer.ts:9057` | compute async | — | — |
+| `src/renderer.ts:13136` | compute async | `cloudShadow` | `cloudShadow` |
+| `src/renderer.ts:13219` | compute async | `cloudLightVolume` | `cloudLightVolume` |
+| `src/renderer.ts:13302` | compute async | `skyAmbient` | `skyAmbient` |
+| `src/renderer.ts:16256` | compute async | `precision probe` | `probe` |
 | `src/scanner/pass.ts:261` | compute async | `scanner` | `scan` |
 | `src/sea/fft-gpu.ts:131` | compute | — | — |
 | `src/ship.ts:1039` | compute | — | `vs`, `fsJetGlass` |
@@ -2911,32 +3087,32 @@ _Généré le 2026-12-19T21:21:00Z sur `8c78d3773` (arbre de travail). Ne pas é
 | `src/system/hd-maps.ts:305` | render async | — | `vs`, `entry` |
 | `src/system/horizon-maps.ts:634` | compute async | `horizon bake` | `bake` |
 | `src/system/horizon-maps.ts:635` | compute async | `horizon mips` | `mip` |
-| `src/system/scenery-raster.ts:1531` | compute async | — | `cull` |
-| `src/system/scenery-raster.ts:1534` | compute async | — | `clampDraws` |
-| `src/system/scenery-raster.ts:1537` | compute async | — | `cullBoxes` |
-| `src/system/scenery-raster.ts:1540` | compute async | — | `clampBoxes` |
-| `src/system/scenery-raster.ts:1544` | render async | — | `proxyVs`, `proxyFs` |
-| `src/system/scenery-raster.ts:1569` | render async | — | `boxVs`, `boxFs` |
-| `src/system/scenery-raster.ts:1582` | render async | — | `boxMarkVs`, `bridgeMarkFs` |
-| `src/system/scenery-raster.ts:1595` | render async | — | `boxSolidVs`, `meshFs` |
-| `src/system/scenery-raster.ts:1609` | render async | — | `meshVs`, `meshFs` |
-| `src/system/scenery-raster.ts:1625` | render async | — | `shadowVs`, `shadowFs` |
-| `src/system/scenery-raster.ts:1640` | render async | — | `boxShadowVs` |
-| `src/system/scenery-raster.ts:1648` | render async | `envelope bench cull` | `meshShadowVs` |
-| `src/system/scenery-raster.ts:1708` | compute async | — | `benchCull` |
-| `src/system/scenery-raster.ts:1712` | render async | — | `benchVs`, `meshFs` |
-| `src/system/scenery-raster.ts:1723` | render async | — | `benchShadowVs` |
-| `src/system/scenery-raster.ts:1729` | render async | `envelope bench` | `benchQuadVs`, `meshFs` |
-| `src/system/scenery-raster.ts:1840` | compute async | — | `farCull` |
-| `src/system/scenery-raster.ts:1844` | render async | — | `farVs`, `farFs` |
-| `src/system/scenery-raster.ts:1851` | render async | — | `farQuadVs`, `farFs` |
-| `src/system/scenery-raster.ts:1858` | render async | — | `farShadowVs` |
-| `src/system/scenery-raster.ts:2037` | render async | — | `nearCellShadowVs` |
-| `src/system/scenery-raster.ts:2043` | render async | `far lamps draw` | `nearCellVs`, `meshFs` |
-| `src/system/scenery-raster.ts:2180` | render async | — | `farLampVs`, `farFs` |
-| `src/system/scenery-raster.ts:2187` | compute async | — | `farLampCull` |
-| `src/system/scenery-raster.ts:2191` | render async | — | `farCarVs`, `farFs` |
-| `src/system/scenery-raster.ts:2198` | compute async | — | `farCarCull` |
+| `src/system/scenery-raster.ts:1601` | compute async | — | `cull` |
+| `src/system/scenery-raster.ts:1604` | compute async | — | `clampDraws` |
+| `src/system/scenery-raster.ts:1607` | compute async | — | `cullBoxes` |
+| `src/system/scenery-raster.ts:1610` | compute async | — | `clampBoxes` |
+| `src/system/scenery-raster.ts:1614` | render async | — | `proxyVs`, `proxyFs` |
+| `src/system/scenery-raster.ts:1639` | render async | — | `boxVs`, `boxFs` |
+| `src/system/scenery-raster.ts:1652` | render async | — | `boxMarkVs`, `bridgeMarkFs` |
+| `src/system/scenery-raster.ts:1665` | render async | — | `boxSolidVs`, `meshFs` |
+| `src/system/scenery-raster.ts:1679` | render async | — | `meshVs`, `meshFs` |
+| `src/system/scenery-raster.ts:1695` | render async | — | `shadowVs`, `shadowFs` |
+| `src/system/scenery-raster.ts:1710` | render async | — | `boxShadowVs` |
+| `src/system/scenery-raster.ts:1718` | render async | `envelope bench cull` | `meshShadowVs` |
+| `src/system/scenery-raster.ts:1778` | compute async | — | `benchCull` |
+| `src/system/scenery-raster.ts:1782` | render async | — | `benchVs`, `meshFs` |
+| `src/system/scenery-raster.ts:1793` | render async | — | `benchShadowVs` |
+| `src/system/scenery-raster.ts:1799` | render async | `envelope bench` | `benchQuadVs`, `meshFs` |
+| `src/system/scenery-raster.ts:1910` | compute async | — | `farCull` |
+| `src/system/scenery-raster.ts:1914` | render async | — | `farVs`, `farFs` |
+| `src/system/scenery-raster.ts:1921` | render async | — | `farQuadVs`, `farFs` |
+| `src/system/scenery-raster.ts:1928` | render async | — | `farShadowVs` |
+| `src/system/scenery-raster.ts:2107` | render async | — | `nearCellShadowVs` |
+| `src/system/scenery-raster.ts:2113` | render async | `far lamps draw` | `nearCellVs`, `meshFs` |
+| `src/system/scenery-raster.ts:2250` | render async | — | `farLampVs`, `farFs` |
+| `src/system/scenery-raster.ts:2257` | compute async | — | `farLampCull` |
+| `src/system/scenery-raster.ts:2261` | render async | — | `farCarVs`, `farFs` |
+| `src/system/scenery-raster.ts:2268` | compute async | — | `farCarCull` |
 | `src/system/stage0.ts:356` | compute async | `stage 0` | `stage0` |
 | `src/system/stage0.ts:361` | compute async | `stage 0 over` | `stage0Over` |
 | `src/system/terrain-cache.ts:300` | compute async | — | `main` |
@@ -2972,12 +3148,12 @@ _Généré le 2026-12-19T21:21:00Z sur `8c78d3773` (arbre de travail). Ne pas é
 
 | source | lignes | points d'entrée |
 |---|---:|---|
-| `src/shaders/trace.wgsl` | 20073 | 18 entrées : cloudLightVolume, aerial, lut, main, shade, shadeMark, shadeLiteFinish, shadeWaterFinish, shadeLiteLight, shadeLite, skyFill, shadeWater, clouds, skyAmbient, cloudShadow, env, probe, shadeStars |
+| `src/shaders/trace.wgsl` | 20206 | 18 entrées : cloudLightVolume, aerial, lut, main, shade, shadeMark, shadeLiteFinish, shadeWaterFinish, shadeLiteLight, shadeLite, skyFill, shadeWater, clouds, skyAmbient, cloudShadow, env, probe, shadeStars |
 | `src/shaders/ship.wgsl` | 3111 | 40 entrées : envCopy, envDown, envGGX, envSH, ctlVs, depthVs, depthCutVs, depthCutFs, shadowCutVs, shadowCutFs, vs, mirrorVs, shadowVs, fs, hullDepthVs, hullDepthFs, ownMaskFs, plumeVs, plumeFs, glowVs, glowFs, distVs, distFs, sheathVs, sheathFs, trailVs, trailFs, lampVs, lampFs, compVs, compFs, fsCabin, fsCabinGlass, fsJetGlass, motionVs, motionCutVs, motionCutFs, motionFs, composeColor, composeSurface |
 | `src/shaders/post.wgsl` | 1416 | 18 entrées : gatherH, atrous, beamH, beamV, polgrid, resolve, down, downShip, dof, flareMeter, up, meter, stars, motionBlur, temporal, occlusion, cloudTemporal, taau |
-| `src/system/scenery-raster.ts:208` | 1213 | 31 entrées : cull, cullBoxes, clampBoxes, shadowVs, shadowFs, proxyVs, proxyFs, boxVs, boxFs, bridgeMarkFs, boxMarkVs, boxShadowVs, meshShadowVs, meshVs, meshFs, boxSolidVs, benchCull, benchQuadVs, benchVs, benchShadowVs, farCull, farVs, farQuadVs, farFs, farLampCull, farLampVs, farCarCull, farCarVs, nearCellVs, nearCellShadowVs, farShadowVs |
+| `src/system/scenery-raster.ts:208` | 1283 | 31 entrées : cull, cullBoxes, clampBoxes, shadowVs, shadowFs, proxyVs, proxyFs, boxVs, boxFs, bridgeMarkFs, boxMarkVs, boxShadowVs, meshShadowVs, meshVs, meshFs, boxSolidVs, benchCull, benchQuadVs, benchVs, benchShadowVs, farCull, farVs, farQuadVs, farFs, farLampCull, farLampVs, farCarCull, farCarVs, nearCellVs, nearCellShadowVs, farShadowVs |
 | `src/shaders/display.wgsl` | 949 | vs (v), fs (f) |
-| `src/shaders/scanner.wgsl` | 849 | scan (c) |
+| `src/shaders/scanner.wgsl` | 854 | scan (c) |
 | `src/shaders/character.wgsl` | 708 | 22 entrées : avatarVs, shadowVs, fs, screenVs, groundShadow, skinVs, skinShadowVs, skinFs, grassLight, grassTrample, grassBlades, grassClamp, grassVs, grassFs, stonesGrow, stonesClamp, stoneVs, stoneFs, coverGrow, coverClamp, coverVs, coverFs |
 | `src/shaders/map.wgsl` | 630 | bodyVs (v), bodyFs (f), skyVs (v), skyFs (f), bodyDepthFs (f), lineVs (v), lineFs (f), planiVs (v), planiFs (f), markVs (v), markFs (f) |
 | `src/shaders/edmunds-forest.wgsl` | 462 | vsSun (v), fsSun (f), vsMeshSun (v), vsGroundSh (v), fsGroundSh (f), vs (v), fs (f), vsFar (v), fsFar (f) |
@@ -3028,9 +3204,9 @@ _Généré le 2026-12-19T21:21:00Z sur `8c78d3773` (arbre de travail). Ne pas é
 | `src/system/earth-tiles.ts:426` | 18 | vs (v), fs (f) |
 | `src/system/thermal-view.ts:138` | 18 | fullVs (v), insetFs (f) |
 | `src/vegetation/tree-impostors.ts:136` | 17 | down (c) |
-| `src/renderer.ts:9061` | 16 | main (c) |
+| `src/renderer.ts:9067` | 16 | main (c) |
 | `src/system/earth-tiles.ts:1542` | 14 | main (c) |
-| `src/renderer.ts:9089` | 10 | main (c) |
+| `src/renderer.ts:9095` | 10 | main (c) |
 | `src/system/terrain-cache.ts:165` | 9 | main (c) |
 | `src/system/earth-tiles.ts:1532` | 8 | main (c) |
 
@@ -3048,57 +3224,57 @@ _Généré le 2026-12-19T21:21:00Z sur `8c78d3773` (arbre de travail). Ne pas é
 | `resolve` | `src/renderer.ts:3784` | 1 |
 | `bloom down …` | `src/renderer.ts:3807` | 1 |
 | `bloom up …` | `src/renderer.ts:3831` | 1 |
-| `ship probe: trace` | `src/renderer.ts:6719` | 1 |
-| `planet probe` | `src/renderer.ts:6780` | 1 |
-| `stage 0 over` | `src/renderer.ts:7077` | 1 |
-| `scanner` | `src/renderer.ts:7210` | 1 |
-| `stage 0` | `src/renderer.ts:7322` | 1 |
-| `cockpit mask` | `src/renderer.ts:8566` | 1 |
-| `sea fft` | `src/renderer.ts:8615` | 1 |
-| `far-field LUT` | `src/renderer.ts:8631` | 1 |
-| `terrain surface cache` | `src/renderer.ts:8677` | 1 |
-| `earth horizons` | `src/renderer.ts:8693` | 1 |
-| `earth shore` | `src/renderer.ts:8705` | 1 |
-| `aerial perspective` | `src/renderer.ts:8752` | 1 |
-| `clouds (half)` | `src/renderer.ts:8802` | 1 |
-| `sky (waiting)` | `src/renderer.ts:8826` | 1 |
-| `trace (discs)` | `src/renderer.ts:8883` | 1 |
-| `stars (raster)` | `src/renderer.ts:8891` | 1 |
-| `earth water: tiles` | `src/renderer.ts:9034` | 1 |
-| `body lite (raster)` | `src/renderer.ts:9120` | 1 |
-| `earth lite (raster)` | `src/renderer.ts:9143` | 1 |
-| `earth lite: light` | `src/renderer.ts:9152` | 1 |
-| `earth lite: finishing` | `src/renderer.ts:9162` | 1 |
-| `earth water (raster)` | `src/renderer.ts:9176` | 1 |
-| `earth water open (raster)` | `src/renderer.ts:9197` | 1 |
-| `earth water: finishing` | `src/renderer.ts:9208` | 1 |
-| `beam` | `src/renderer.ts:9266` | 1 |
-| `temporal` | `src/renderer.ts:9859` | 2 |
-| `taau` | `src/renderer.ts:10036` | 1 |
-| `stars` | `src/renderer.ts:10077` | 1 |
-| `motion blur` | `src/renderer.ts:10197` | 1 |
-| `occlusion depth` | `src/renderer.ts:10230` | 1 |
-| `denoise` | `src/renderer.ts:10262` | 1 |
-| `polarization` | `src/renderer.ts:10386` | 1 |
-| `traffic lamps` | `src/renderer.ts:10480` | 1 |
-| `lighthouse lamps` | `src/renderer.ts:10512` | 1 |
-| `lighthouse glints` | `src/renderer.ts:10534` | 1 |
-| `lighthouse beams` | `src/renderer.ts:10554` | 1 |
-| `depth of field` | `src/renderer.ts:10581` | 1 |
-| `lens flare meter` | `src/renderer.ts:10591` | 1 |
-| `light meter` | `src/renderer.ts:10617` | 1 |
-| `display` | `src/renderer.ts:12610` | 2 |
-| `clouds' shadow map` | `src/renderer.ts:13163` | 1 |
-| `clouds' light volume` | `src/renderer.ts:13245` | 1 |
-| `sky ambient` | `src/renderer.ts:13328` | 1 |
-| `clouds' history` | `src/renderer.ts:14145` | 1 |
-| `body raster heights` | `src/renderer.ts:14872` | 1 |
-| `scenery raster cull` | `src/renderer.ts:15183` | 1 |
-| `ground occlusion` | `src/renderer.ts:15227` | 1 |
-| `trees' shadow map` | `src/renderer.ts:15232` | 1 |
-| `horizon bake` | `src/renderer.ts:15531` | 1 |
-| `gis drape` | `src/renderer.ts:15738` | 1 |
-| `gis lines` | `src/renderer.ts:15757` | 1 |
+| `ship probe: trace` | `src/renderer.ts:6725` | 1 |
+| `planet probe` | `src/renderer.ts:6786` | 1 |
+| `stage 0 over` | `src/renderer.ts:7083` | 1 |
+| `scanner` | `src/renderer.ts:7216` | 1 |
+| `stage 0` | `src/renderer.ts:7328` | 1 |
+| `cockpit mask` | `src/renderer.ts:8572` | 1 |
+| `sea fft` | `src/renderer.ts:8621` | 1 |
+| `far-field LUT` | `src/renderer.ts:8637` | 1 |
+| `terrain surface cache` | `src/renderer.ts:8683` | 1 |
+| `earth horizons` | `src/renderer.ts:8699` | 1 |
+| `earth shore` | `src/renderer.ts:8711` | 1 |
+| `aerial perspective` | `src/renderer.ts:8758` | 1 |
+| `clouds (half)` | `src/renderer.ts:8808` | 1 |
+| `sky (waiting)` | `src/renderer.ts:8832` | 1 |
+| `trace (discs)` | `src/renderer.ts:8889` | 1 |
+| `stars (raster)` | `src/renderer.ts:8897` | 1 |
+| `earth water: tiles` | `src/renderer.ts:9040` | 1 |
+| `body lite (raster)` | `src/renderer.ts:9126` | 1 |
+| `earth lite (raster)` | `src/renderer.ts:9149` | 1 |
+| `earth lite: light` | `src/renderer.ts:9158` | 1 |
+| `earth lite: finishing` | `src/renderer.ts:9168` | 1 |
+| `earth water (raster)` | `src/renderer.ts:9182` | 1 |
+| `earth water open (raster)` | `src/renderer.ts:9203` | 1 |
+| `earth water: finishing` | `src/renderer.ts:9214` | 1 |
+| `beam` | `src/renderer.ts:9272` | 1 |
+| `temporal` | `src/renderer.ts:9865` | 2 |
+| `taau` | `src/renderer.ts:10042` | 1 |
+| `stars` | `src/renderer.ts:10083` | 1 |
+| `motion blur` | `src/renderer.ts:10203` | 1 |
+| `occlusion depth` | `src/renderer.ts:10236` | 1 |
+| `denoise` | `src/renderer.ts:10268` | 1 |
+| `polarization` | `src/renderer.ts:10392` | 1 |
+| `traffic lamps` | `src/renderer.ts:10486` | 1 |
+| `lighthouse lamps` | `src/renderer.ts:10518` | 1 |
+| `lighthouse glints` | `src/renderer.ts:10540` | 1 |
+| `lighthouse beams` | `src/renderer.ts:10560` | 1 |
+| `depth of field` | `src/renderer.ts:10587` | 1 |
+| `lens flare meter` | `src/renderer.ts:10597` | 1 |
+| `light meter` | `src/renderer.ts:10623` | 1 |
+| `display` | `src/renderer.ts:12616` | 2 |
+| `clouds' shadow map` | `src/renderer.ts:13169` | 1 |
+| `clouds' light volume` | `src/renderer.ts:13251` | 1 |
+| `sky ambient` | `src/renderer.ts:13334` | 1 |
+| `clouds' history` | `src/renderer.ts:14157` | 1 |
+| `body raster heights` | `src/renderer.ts:14884` | 1 |
+| `scenery raster cull` | `src/renderer.ts:15195` | 1 |
+| `ground occlusion` | `src/renderer.ts:15239` | 1 |
+| `trees' shadow map` | `src/renderer.ts:15244` | 1 |
+| `horizon bake` | `src/renderer.ts:15543` | 1 |
+| `gis drape` | `src/renderer.ts:15750` | 1 |
+| `gis lines` | `src/renderer.ts:15769` | 1 |
 | `ship probe: mips` | `src/ship.ts:2606` | 1 |
 | `ship probe: GGX` | `src/ship.ts:2618` | 1 |
 | `ship probe: SH` | `src/ship.ts:2625` | 1 |
@@ -3122,19 +3298,19 @@ _Généré le 2026-12-19T21:21:00Z sur `8c78d3773` (arbre de travail). Ne pas é
 Libellés dynamiques (calculés à l'exécution) :
 
 - `src/gpuprof.ts:66` — `label`
-- `src/renderer.ts:7137` — `label`
-- `src/renderer.ts:7330` — `label`
-- `src/renderer.ts:8875` — `label`
-- `src/renderer.ts:8988` — `label`
-- `src/renderer.ts:8989` — `label`
-- `src/renderer.ts:10401` — `label`
-- `src/renderer.ts:14057` — `label`
-- `src/renderer.ts:14878` — `label`
-- `src/renderer.ts:14923` — `label`
-- `src/renderer.ts:15212` — `label`
-- `src/renderer.ts:15258` — `label`
-- `src/renderer.ts:16394` — `label`
-- `src/renderer.ts:16404` — `label`
+- `src/renderer.ts:7143` — `label`
+- `src/renderer.ts:7336` — `label`
+- `src/renderer.ts:8881` — `label`
+- `src/renderer.ts:8994` — `label`
+- `src/renderer.ts:8995` — `label`
+- `src/renderer.ts:10407` — `label`
+- `src/renderer.ts:14069` — `label`
+- `src/renderer.ts:14890` — `label`
+- `src/renderer.ts:14935` — `label`
+- `src/renderer.ts:15224` — `label`
+- `src/renderer.ts:15270` — `label`
+- `src/renderer.ts:16406` — `label`
+- `src/renderer.ts:16416` — `label`
 - `src/ship.ts:993` — `label`
 
 #### A.3b Passes jamais chronométrées (ni libellé du profileur, ni horodatage transmis)
@@ -3168,9 +3344,9 @@ Leur coût n'apparaît que dans l'intervalle de complétion de la frame (ou d'un
 | render pass | `src/noise3d.ts:384` |
 | weather formations | `src/noise3d.ts:395` |
 | giant cloud formations | `src/noise3d.ts:400` |
-| render pass | `src/renderer.ts:6323` |
-| compute pass | `src/renderer.ts:10124` |
-| compute pass | `src/renderer.ts:16264` |
+| render pass | `src/renderer.ts:6326` |
+| compute pass | `src/renderer.ts:10130` |
+| compute pass | `src/renderer.ts:16276` |
 | compute pass | `src/sea/fft-gpu.ts:275` |
 | compute pass | `src/sea/fft-gpu.ts:279` |
 | render pass | `src/ship.ts:4175` |
@@ -3201,22 +3377,22 @@ Leur coût n'apparaît que dans l'intervalle de complétion de la frame (ou d'un
 
 | profil | noyaux (lignes inlinées, en milliers) | total |
 |---|---|---:|
-| `earth-raster` | shade 27.5 · shadeMark 0.3 · shadeLite 8.0 · shadeLiteFinish 1.2 · shadeLiteLight 2.0 · shadeWater 5.8 · shadeWaterOpen 5.0 · shadeWaterFinish 1.4 · shadeStars 2.5 · discs 23.4 · clouds 3.8 · skyFill 0.8 · main 34.9 · env 46.3 · aerial 0.7 | 164k |
-| `earth-raster-wx` | shade 32.6 · shadeMark 0.3 · shadeLite 8.0 · shadeLiteFinish 1.2 · shadeLiteLight 2.0 · shadeWater 5.8 · shadeWaterOpen 5.0 · shadeWaterFinish 1.4 · shadeStars 2.5 · discs 23.4 · clouds 3.8 · skyFill 0.8 · main 37.9 · env 46.3 · aerial 0.7 | 172k |
-| `earth-trace` | main 59.7 · env 48.5 · aerial 0.7 | 109k |
-| `earth-photo` | main 61.5 | 61k |
+| `earth-raster` | shade 28.0 · shadeMark 0.3 · shadeLite 8.5 · shadeLiteFinish 1.2 · shadeLiteLight 2.0 · shadeWater 5.8 · shadeWaterOpen 5.0 · shadeWaterFinish 1.4 · shadeStars 2.5 · discs 23.4 · clouds 3.8 · skyFill 0.8 · main 34.9 · env 46.3 · aerial 0.7 | 165k |
+| `earth-raster-wx` | shade 33.1 · shadeMark 0.3 · shadeLite 8.5 · shadeLiteFinish 1.2 · shadeLiteLight 2.0 · shadeWater 5.8 · shadeWaterOpen 5.0 · shadeWaterFinish 1.4 · shadeStars 2.5 · discs 23.4 · clouds 3.8 · skyFill 0.8 · main 37.9 · env 46.3 · aerial 0.7 | 173k |
+| `earth-trace` | main 60.2 · env 48.5 · aerial 0.7 | 109k |
+| `earth-photo` | main 62.0 | 62k |
 | `game-space` | main 34.0 · env 40.3 · aerial 0.7 | 75k |
-| `moon` | main 41.6 · env 40.3 · aerial 0.7 · shadeLite 14.6 | 97k |
-| `moon-ground` | main 33.9 · env 46.8 · aerial 0.7 · shadeLite 16.2 | 98k |
-| `gargantua-worlds` | main 57.2 · env 40.3 · aerial 0.7 · shadeLite 27.8 | 126k |
-| `moons` | main 42.3 · env 40.3 · aerial 0.7 · shadeLite 14.7 | 98k |
-| `mars` | main 47.6 · env 40.3 · aerial 0.7 · shadeLite 17.8 | 106k |
-| `titan` | main 49.2 · env 40.3 · aerial 0.7 · shadeLite 21.5 | 112k |
-| `venus` | main 49.1 · env 40.3 · aerial 0.7 · shadeLite 22.1 | 112k |
-| `earth-only` | main 51.3 · env 45.1 · aerial 0.7 | 97k |
+| `moon` | main 41.6 · env 40.3 · aerial 0.7 · shadeLite 15.1 | 98k |
+| `moon-ground` | main 33.9 · env 46.8 · aerial 0.7 · shadeLite 16.7 | 98k |
+| `gargantua-worlds` | main 57.2 · env 40.3 · aerial 0.7 · shadeLite 28.3 | 127k |
+| `moons` | main 42.3 · env 40.3 · aerial 0.7 · shadeLite 15.3 | 99k |
+| `mars` | main 47.6 · env 40.3 · aerial 0.7 · shadeLite 18.3 | 107k |
+| `titan` | main 49.2 · env 40.3 · aerial 0.7 · shadeLite 22.0 | 112k |
+| `venus` | main 49.1 · env 40.3 · aerial 0.7 · shadeLite 22.6 | 113k |
+| `earth-only` | main 51.9 · env 45.1 · aerial 0.7 | 98k |
 | `kerr-jet` | main 32.9 · env 28.7 · lut 29.0 | 91k |
-| `eclipse` | main 47.3 · env 39.0 · aerial 0.7 | 87k |
-| `general` | main 119.6 · env 56.9 · lut 115.0 | 292k |
+| `eclipse` | main 47.8 · env 39.0 · aerial 0.7 | 87k |
+| `general` | main 120.1 · env 56.9 · lut 115.5 | 293k |
 
 <!-- pipeline-inventory:end -->
 
