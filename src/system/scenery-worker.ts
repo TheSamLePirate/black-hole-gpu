@@ -9,17 +9,8 @@ import { earthDetail, toHalf } from "../terrain";
 import { gradeAt, levelOver } from "../game/runway-grade";
 import { geodeticToCart as cartOf, WGS84_A as RA, WGS84_F as RF } from "./ellipsoid";
 import { forestFrame, forestVec4s, growForest } from "./forest";
-import {
-  hydroForTile,
-  type HydroWidth,
-  BDTOPO_Z,
-  bdtopoHeight,
-  bdtopoStands,
-  bdtopoUrl,
-  clipRing,
-  inBdtopoBox,
-  buildingPassages,
-} from "./bdtopo";
+import { hydroForTile, type HydroWidth, BDTOPO_Z, bdtopoHeight, bdtopoStands, bdtopoUrl, clipRing, inBdtopoBox } from "./bdtopo";
+import { cutPassages, type GeoTunnel, omtTunnels, type PassageItem, tunnelsIn } from "./building-passages";
 import { CANOPY_NEAR, IgnLand, isSurveyLand, tilesWithin } from "./ign-canopy";
 import { LuxLand } from "./lux-canopy";
 import {
@@ -1174,7 +1165,6 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
       tileCount++;
       const layer = mvtLayer(raw, "batiment");
       if (!layer) return;
-      const passages = buildingPassages(x, y, layer);
       for (let i = 0; i < layer.length; i++) {
         const feature = layer.feature(i);
         if (feature.type !== 3 || !bdtopoStands(feature.properties)) continue;
@@ -1196,9 +1186,7 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
           nature: typeof pr.nature === "string" ? pr.nature : undefined,
           light: pr.construction_legere === true,
         };
-        const part = passages?.get(String(pr.cleabs));
-        const low = part?.low ?? 0;
-        for (const rings of part ? [part.rings] : classifyRings(feature.loadGeometry())) {
+        for (const rings of classifyRings(feature.loadGeometry())) {
           // (its part in this tile: the copy in the next one makes the rest)
           const clipped = rings.map((r) => clipRing(r, e));
           if (clipped[0]!.length < 4) continue;
@@ -1216,7 +1204,7 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
           const lat = outer.reduce((s, v) => s + v.lat, 0) / outer.length,
             lon = outer.reduce((s, v) => s + v.lon, 0) / outer.length;
           if (index(lat, lon) < 0 || excluded(lat, lon)) continue;
-          out.push({ geo, lat, lon, h, low, d: capDistance(lat, lon), a });
+          out.push({ geo, lat, lon, h, low: 0, d: capDistance(lat, lon), a });
         }
       }
     };
@@ -1371,6 +1359,9 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
   };
   const overture = !bdtopo && q.overture ? overtureTiles() : null;
   const osmChoices: Choice[] = [];
+  /** OpenMapTiles' tunnels in the scene's tiles: the passages under its buildings (building-passages.ts) */
+  const sceneTunnels: GeoTunnel[] = [];
+  let scenePassages = 0;
   phase("before osm");
   // (the tiles asked six at a time, ahead — one after the other, Paris's took 34 s —; read in their order still: the same scene)
   const osmRaw = new Map<string, Promise<Uint8Array | ArrayBuffer>>();
@@ -1400,6 +1391,7 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
             )
           : undefined;
       readNetworks(layers, x, y, hydro);
+      sceneTunnels.push(...omtTunnels(raw, x, y));
       const layer = layers.building;
       if (!layer) continue;
       // (with the BD TOPO's, OSM's set aside: kept where it failed)
@@ -1507,6 +1499,57 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
       } else choices.push(v);
     trim();
     overtureBuildings = choices.filter((v) => o.covered.has(z14(v.lat, v.lon))).length;
+  }
+  // (the passages under the drawn buildings — building-passages.ts, as the mesh cells open them: a choice a tunnel crosses cut into what
+  // stands from the ground and one raised piece over the road, its own ground sampled under the passage)
+  if (sceneTunnels.length && choices.length) {
+    const kx = 111320 * Math.cos(q.lat * D),
+      ky = 111320;
+    const to = (lat: number, lon: number): Pt => [wrapLon(lon - q.lon) * kx, (lat - q.lat) * ky];
+    const from = (v: Pt) => ({ lat: q.lat + v[1] / ky, lon: q.lon + v[0] / kx });
+    const tunnels = tunnelsIn(sceneTunnels, to);
+    const boxes = tunnels.map((t) => {
+      const xs = t.points.map((v) => v[0]),
+        ys = t.points.map((v) => v[1]);
+      return [Math.min(...xs) - 150, Math.min(...ys) - 150, Math.max(...xs) + 150, Math.max(...ys) + 150] as const;
+    });
+    const near: number[] = [];
+    for (const [i, v] of choices.entries()) {
+      const [cx, cy] = to(v.lat, v.lon);
+      if (boxes.some((b) => cx >= b[0] && cx <= b[2] && cy >= b[1] && cy <= b[3])) near.push(i);
+    }
+    if (near.length) {
+      const input = near.map((i): PassageItem<number>[] => {
+        const v = choices[i]!;
+        return [{ rings: v.geo.map((r) => r.map((g) => to(g.lat, g.lon))), low: v.low, top: v.h, data: i }];
+      });
+      const cutDone = cutPassages(input, tunnels);
+      scenePassages = cutDone.passages;
+      if (cutDone.passages) {
+        const replaced = new Map<number, Choice[]>();
+        for (const [k, items] of cutDone.buildings.entries()) {
+          const i = near[k]!;
+          // (untouched: the very item it was given)
+          if (items.length === 1 && items[0] === input[k]![0]) continue;
+          replaced.set(
+            i,
+            items.map((it) => {
+              const v = choices[it.data]!;
+              const geo = it.rings.map((r) => [...r, r[0]!].map(from));
+              const outer = geo[0]!;
+              const lat = outer.reduce((t, g) => t + g.lat, 0) / outer.length,
+                lon = outer.reduce((t, g) => t + g.lon, 0) / outer.length;
+              return { ...v, geo, lat, lon, low: it.low, d: capDistance(lat, lon) };
+            }),
+          );
+        }
+        if (replaced.size) {
+          const all = choices.flatMap((v, i) => replaced.get(i) ?? [v]);
+          choices.length = 0;
+          for (const v of all) choices.push(v);
+        }
+      }
+    }
   }
   // Estimated bridge elevation is explicit: tile data provides layer, not surveyed deck/pier geometry.
   bridgeLines.sort((a, b) => a.d - b.d);
@@ -3180,6 +3223,7 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
     roofShapes: shapes,
     meshedBuildings: meshed,
     lidarRoofs,
+    passages: scenePassages,
     stacks,
     meshBytes,
     bytes: {

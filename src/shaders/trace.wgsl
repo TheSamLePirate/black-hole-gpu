@@ -11181,11 +11181,28 @@ fn buildingLook(hit:SceneryHit,p:vec3f,ray:vec3f,alb:ptr<function,vec3f>,n:ptr<f
   let fine=1.0-smoothstep(0.035,0.105,foot);
   // (a wall's hit has its coordinate along it — a mansard's steep brisis is roof)
   let wall=hit.aux.y>0.0;
-  // Sheltered soffit, with panel joints in metres. No roof photograph or window light.
+  // A soffit — a covered passage's ceiling (building-passages.ts), an arcade's, a raised piece's underside —: timber joists across
+  // the piece's longer side every 0.6 m on a lime-washed deck, its stains and soot blooms; no roof photograph, no window light.
+  // (the axis its outline's longer first edge: a passage's raised piece is the corridor's rectangle, its long side along the road)
   if(hit.normal.z < -0.99){
-    let panel=abs(fract(p.xy/vec2f(1.2,2.4)+0.5)-0.5)*vec2f(1.2,2.4);
-    *alb=mix(*alb,vec3f(0.39,0.36,0.31),0.45)*(1.0-0.21*fine*(1.0-smoothstep(0.004,0.02,min(panel.x,panel.y))));
-    WS_AO=0.36;
+    let e0=scenery[g+3u];let e1=scenery[g+4u];
+    let a0=e0.zw-e0.xy;let a1=e1.zw-e1.xy;
+    let axis=normalize(select(a1,a0,dot(a0,a0)>=dot(a1,a1))+vec2f(1e-6,0.0));
+    let t=dot(p.xy-e0.xy,axis);
+    let s=dot(p.xy-e0.xy,vec2f(-axis.y,axis.x));
+    let pitch=0.6;
+    let k=fract(t/pitch)*pitch;
+    let joist=boxCover(k,0.0,0.12,foot)*fine;
+    let side=(boxCover(k,0.12,0.15,foot)+boxCover(k,pitch-0.03,pitch,foot))*fine;
+    let wash=0.5+0.5*gnoise(vec3f(p.xy*0.7,f32(id&255u)));
+    let stain=smoothstep(0.25,0.75,0.5+0.5*gnoise(vec3f(t*0.35,s*1.3,f32((id>>8u)&255u))));
+    let deck=mix(vec3f(0.6,0.59,0.56),vec3f(0.47,0.45,0.41),0.5*stain)*(0.9+0.14*wash*fine);
+    let oak=vec3f(0.3,0.225,0.16)*(0.85+0.3*hash31(vec3f(floor(t/pitch),3.0,f32(id&1023u))));
+    let grainW=0.92+0.16*fine*gnoise(vec3f(s*0.6,t*14.0,7.0));
+    *alb=mix(deck,oak*grainW,joist)*(1.0-0.22*side);
+    // (the joists' faces turned to the light a little: their relief without geometry)
+    *n=normalize(*n+vec3f(axis*(0.35*(boxCover(k,0.0,0.03,foot)-boxCover(k,0.11,0.14,foot))*fine),0.0));
+    WS_AO=0.36*(1.0-0.2*side);
     return;
   }
   // (PLAN-J3 J3-5, a measuring lever for Sam's views — renderer.tune —: the tiles' and the bricks' albedo scaled, 1 as drawn; the inventory
@@ -11262,6 +11279,34 @@ fn buildingLook(hit:SceneryHit,p:vec3f,ray:vec3f,alb:ptr<function,vec3f>,n:ptr<f
       *alb=mix(*alb,vec3f(0.29,0.25,0.205),render)*(1.0-0.46*soot);
       *alb=mix(*alb,vec3f(0.26,0.245,0.225),cap);
       return;
+    }
+    // A blind wall's foot — a covered passage's sides (building-passages.ts: blind where the raised piece meets them), a gable's
+    // exposed party wall —: rubble masonry under a worn lime render, the render fallen in patches, a damp band and the splash at the
+    // ground, the sheltered side darker. Up to ~5 m, faded above; timber and glass walls keep their own.
+    if(blindWall && wallMat!=6u && wallMat!=7u && height<5.0 && fine>0.0){
+      let up=1.0-smoothstep(3.8,5.0,height);
+      // (rubble, not brick: the courses 0.2–0.34 m, the stones 0.22–0.7 m, each course leaning a little — hashes rather than a
+      // noise warp: cheaper, and its waves had bent whole courses; the cost of this block not measured)
+      let ri0=floor(height/0.27);
+      let lean=0.05*(hash31(vec3f(ri0,13.0,f32(id&1023u)))-0.5);
+      let wa=along;
+      let wh=height+lean*fract(along*0.7);
+      let row=wh/0.27;let ri=floor(row);
+      let rh=0.2+0.14*hash31(vec3f(ri,9.0,f32(id&1023u)));
+      let sl=0.22+0.48*hash31(vec3f(ri,3.0,f32(id&1023u)));
+      let sx=(wa+sl*hash31(vec3f(ri,7.0,f32(id&1023u))))/sl;
+      let fr=fract(row)*0.27;
+      let joint=min(min(fr,max(rh-fr,0.0)+select(0.0,1.0,fr>rh)),min(fract(sx),1.0-fract(sx))*sl);
+      let mortar=(1.0-smoothstep(0.006,0.028+0.5*foot,joint))*fine;
+      let tone=hash31(vec3f(floor(sx),ri,f32(id&1023u)));
+      let stone=mix(vec3f(0.56,0.49,0.39),vec3f(0.46,0.43,0.37),tone)*(0.84+0.3*hash31(vec3f(floor(sx*3.0),floor(row*3.0),5.0)));
+      let fallen=smoothstep(0.0,0.05+foot,gnoise(vec3f(along*0.55,height*0.8,f32(id&255u)))-0.32+0.36*(1.0-smoothstep(0.0,1.4,height)));
+      let masonry=mix(stone,vec3f(0.25,0.23,0.2),mortar);
+      let render=mix(*alb,masonry,fallen*up);
+      let damp=1.0-smoothstep(0.45,0.95,height-0.25*gnoise(vec3f(along*0.9,0.0,f32(id&255u))));
+      let splash=1.0-smoothstep(0.0,0.3,height);
+      *alb=render*(1.0-near*(0.22*damp+0.2*splash));
+      WS_AO*=1.0-0.18*fallen*mortar*up;
     }
     // A projecting cornice: filtered upper lip, recessed underside and sheltered wall.
     // Perturb the lighting normal only, leaving silhouettes and contact on the survey.
@@ -18240,7 +18285,10 @@ fn liteLight(gq: vec3f, q: vec3f, tM: f32, fx: vec3f, fy: vec3f, hG: f32, look: 
   }
   let up = dot(n, gq);
   // (L6: the ground round sends back its own albedo's share — the day map's ~2 km mean)
-  let bounce = (Esun * max(mu0, 0.0) + sky) * groundAlbedoMean(gq) * 0.5 * (1.0 - up);
+  // (19 Dec 2026, the passages under buildings: a building's face turned down — a soffit, a passage's ceiling — sees the ground under
+  // it, not the open land's sunlit mean: its bounce by its own occlusion, bldAO — the ceiling had taken the whole region's sunlit
+  // green-gold)
+  let bounce = (Esun * max(mu0, 0.0) + sky) * groundAlbedoMean(gq) * 0.5 * (1.0 - up) * select(1.0, bldAO, leaf > 0u && up < -0.5);
   // (the moonlight — the tracer's ground's earthMoonlight: a moonlit landscape silvery —, through the decks)
   // (Q2: the photograph's light kept by its Sun's — earthGround's photoRelightK —; a wall's stone, a runway's paving: ours whole)
   let rk = max(photoRelightK(gq, Li, m.imgO), max(rwyPaved, select(0.0, 1.0, mesh && (dot(n, gq) < 0.35 || leaf > 0u))));

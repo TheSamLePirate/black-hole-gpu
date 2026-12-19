@@ -25,9 +25,9 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 19 déc. 17:14 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 19 déc. 17:50 UTC)
 
-**Passages sous bâtiment** — Pomier ouvert par correction locale des deux contours IGN, tuile 3p2. Contacts piétons libres aux 101 positions de l'axe sur relief chargé. Détection générale des passages non renseignés encore ouverte.
+**Passages sous bâtiment** — trouvés depuis les tunnels d'OpenStreetMap (OpenMapTiles), plus aucune correction propre à une cellule. Maillages proches (BD TOPO, Overture) et scène classique ; recette r=4. Pomier et deux ruelles du village ouverts sans y être nommés ; 101/101 positions libres dans Chrome. Plafond en solives et pied des murs en moellons ; coût GPU non mesuré.
 
 **Façades à 1,65 m** — menuiseries, vitrages en retrait, rideaux, devantures et ferronnerie. Paris et Étampes comparés sur captures. Les intérieurs et reflets restent simulés.
 
@@ -213,6 +213,32 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-19 17:50 UTC — Passages sous les bâtiments trouvés depuis OpenStreetMap ; plafond et murs du passage (§7, §18, §19)
+
+- Contribution : un monde au sol fidèle (§19). Une seule responsabilité, `building-passages.ts`, partagée par les cellules
+  et la scène (§7). Une bibliothèque adoptée parce qu'elle supprime une fragilité nommée (§18) : `polygon-clipping`
+  0.15.7 (MIT) pour couper les emprises non convexes et à cour, que la découpe par demi-plan de `roof-mesh.ts` ne
+  sait pas faire sans arêtes dégénérées.
+- Réalisé : la correction de Pomier (`bdtopo.ts` `buildingPassages`, `passageRevision`, clé `3p2`) retirée. Un tunnel
+  court d'OpenMapTiles, surtout sous des emprises, ouvre les bâtiments qu'il traverse : une pièce surélevée continue
+  donnée au bâtiment le plus au-dessus de la route. Elle est posée à la hauteur libre de sa classe (estimée), bornée
+  par les murs. `cell-worker.ts` lit la tuile z 14 de plus et ne garde pas une cellule faite sans elle.
+  `MeshCellFlag.Passages`, `MESH_RECIPE` 4, `stats.passages`. Ombrage : solives et enduit sous les sous-faces, moellons
+  et humidité au pied des murs aveugles. Le rebond du sol sous une face tournée vers le bas est pondéré par son occlusion.
+  Docs : GRAPHICS-PIPELINE (section du 19 déc.), BH-API (cellules de maillage).
+- Preuves : **implémenté, testé, observé**. `tests/building-passages.test.ts` (5 tests, témoins négatifs : tunnel long,
+  sous aucune emprise, qui finit dans le bâtiment, bâtiment trop bas), `tests/mesh-cells.test.ts` sur tuiles figées
+  IGN + OpenFreeMap : 3 passages, tous `tunnel=building_passage` d'après Overpass ; témoin négatif sans tunnels.
+  82 tests ciblés, tsc, Biome, check:proofs, carte des preuves, 108/108 shaders. Dans Chrome (M1 Max), sonde
+  `zz-contact19` : 101/101 positions libres, gabarit de 12 m bloqué ; captures `remote-results/rue19/{auto,matiere5}/`.
+- Limites : la hauteur libre est celle de la classe, pas un relevé. Les cinq autres passages de la tuile de Pomier sont
+  ouverts dans la BD TOPO mais sans plafond. Pas de passage là où OSM n'a pas de tunnel (`covered=yes` n'est pas dans
+  OpenMapTiles). Le pied de la pièce surélevée est celui de son bâtiment dans les cellules. **Coût GPU non mesuré** : le
+  compteur de l'e2e est tombé de ~43 à ~34 images/s, mais il est resté à 34 avec la maçonnerie coupée, sous pression
+  thermique « Heavy ». Coût CPU des cellules et attente de la tuile en plus non mesurés.
+- Suite : un A/B de l'ombrage sur vue figée (kerr-mini), puis le plafond des passages ouverts dans la BD TOPO, puis un
+  éclairage de nuit sous les passages.
 
 ### 2026-12-19 17:40 UTC — Analyse : les phares du monde (§19, §7, §18)
 

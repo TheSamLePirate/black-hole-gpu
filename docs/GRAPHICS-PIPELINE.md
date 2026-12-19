@@ -994,7 +994,40 @@ Paris M1 Max, 14 décembre UTC, fcaf972dc + essai intermédiaire `remote-results
   des rayons du sol à +90 s sur la première vue, terminée à +105 s. Ce relevé de progression inclut le chargement du
   décor et du relief, sans mesure isolée du compilateur ni comparaison de performance.
 
-### Pomier, passage sous deux volumes cadastraux (19 décembre 2026 UTC)
+### Passages sous les bâtiments, trouvés depuis les tunnels OSM (19 décembre 2026 UTC)
+
+- Remplace la correction locale de Pomier ci-dessous (`buildingPassages`, `passageRevision`, clé `3p2` : retirés).
+  `building-passages.ts` lit les lignes `transportation` à `brunnel` « tunnel » d'OpenMapTiles (OpenFreeMap z 14 ;
+  tunnel=yes et tunnel=building_passage confondus par le schéma). Une ligne est un passage si elle mesure au plus 120 m,
+  si au moins la moitié de sa longueur est sous des emprises, et si ses deux bouts sont dehors (2,5 m de tolérance).
+  Le couloir est la ligne élargie de la largeur de sa classe, prolongée de 3 m. Chaque emprise que le couloir non
+  prolongé touche sur 1 m² est coupée par le couloir prolongé (`polygon-clipping` 0.15.7, MIT). Hors du couloir,
+  la partie reste au sol. Les parties dans le couloir sont fusionnées en **une** pièce surélevée, donnée au bâtiment le
+  plus au-dessus de la route : un pied, un plafond continu. La hauteur libre de la classe (route 4,5 m, chemin 3 m,
+  voie ferrée 5,5 m) est **estimée**. Elle est bornée à la hauteur des murs moins 2,5 m, et le passage est refusé
+  sous 2,2 m. `covered=yes` et `maxheight` ne sont pas dans OpenMapTiles.
+- Cellules de maillage (C6b, `mesh-prep.ts`, BD TOPO et Overture) : `cell-worker.ts` lit en plus la tuile
+  OpenFreeMap z 14 au-dessus de la cellule (Service Worker, copie de zone). Le drapeau `MeshCellFlag.Passages` (4) et
+  la recette `MESH_RECIPE` 4 font refaire toutes les cellules une fois. Si la tuile ne vient pas, la cellule est faite
+  sans passages et n'est pas gardée. Scène proche (C6e, `scenery-worker.ts`, sans cellules) : même découpe sur les
+  bâtiments dessinés, à partir des tuiles OpenMapTiles qu'elle lit déjà ; `stats().passages`. Coût CPU et attente de la
+  tuile de plus non mesurés.
+- Ombrage (`trace.wgsl`, `buildingLook` et l'éclairage raster) : une sous-face (`normal.z < −0,99`) porte des solives
+  de chêne tous les 0,6 m en travers du grand côté de sa pièce, sur un enduit à la chaux taché. Le pied d'un mur aveugle,
+  jusqu'à ~5 m, montre des moellons sous un enduit tombé par plaques, avec une bande d'humidité et des éclaboussures.
+  Le rebond du sol sur une face d'un bâtiment tournée vers le bas est pondéré par son occlusion (`bldAO`) : le plafond
+  prenait le vert-or ensoleillé moyen de la région. 108/108 shaders compilent. Coût GPU **non mesuré** : le compteur de
+  l'e2e est passé de ~43 à ~34 images/s au fil des captures, mais il est resté à 34 avec la maçonnerie coupée, sous
+  pression thermique « Heavy » (GPU à 36 %). Ce n'est donc pas une mesure, et il n'y a pas d'A/B.
+- Preuves : `tests/building-passages.test.ts` (couloir, plafond fusionné sur deux bâtiments, cour, négatifs : tunnel
+  long, sous aucune emprise, fin dans le bâtiment, bâtiment trop bas) ; `tests/mesh-cells.test.ts` sur les tuiles figées
+  IGN 15/16760/11885 et OpenFreeMap 14/8380/5942 : 3 passages ouverts sans aucune cellule nommée dans le code (Pomier
+  et deux ruelles du vieux village, toutes `tunnel=building_passage` d'après Overpass le 19 déc.) ; les cinq autres
+  passages de la tuile ne sont sous aucune emprise IGN, donc déjà ouverts mais sans plafond ; le témoin négatif sans
+  tunnels bloque l'axe. Dans Chrome (M1 Max, sonde locale `zz-contact19`), 101/101 positions libres à 1,80 m sur le
+  relief chargé, gabarit de 12 m bloqué ; captures `remote-results/rue19/{auto,matiere5}/`.
+
+### Pomier, passage sous deux volumes cadastraux (19 décembre 2026 UTC) — remplacé par la section précédente
 
 - C6b / C6e et contacts. `bdtopo.ts:buildingPassages` applique une correction locale sur la tuile 15/16760/11885.
   Les deux empreintes et leurs identifiants sont vérifiés ensemble. Si la géométrie source change, les empreintes
@@ -2632,7 +2665,7 @@ Paris jusqu'à `earthSettled` » chronométré par étape.
 
 <!-- pipeline-inventory:begin (bun scripts/pipeline-inventory.ts --write) -->
 
-_Généré le 2026-12-19T17:12:49Z sur `edebc0209` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
+_Généré le 2026-12-19T17:45:12Z sur `e6f30cff3` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
 
 **155 sites de création de pipeline** (103 rendu, 52 calcul, dont 112 asynchrones) et 60 `createShaderModule` dans 44 fichiers ; **59 programmes WGSL** (24 fichiers .wgsl, 35 chaînes dans le TypeScript) ; **77 libellés de passes** du profileur GPU (+ 15 sites à libellé dynamique).
 
@@ -2851,7 +2884,7 @@ _Généré le 2026-12-19T17:12:49Z sur `edebc0209` (arbre de travail). Ne pas é
 
 | source | lignes | points d'entrée |
 |---|---:|---|
-| `src/shaders/trace.wgsl` | 20073 | 18 entrées : cloudLightVolume, aerial, lut, main, shade, shadeMark, shadeLiteFinish, shadeWaterFinish, shadeLiteLight, shadeLite, skyFill, shadeWater, clouds, skyAmbient, cloudShadow, env, probe, shadeStars |
+| `src/shaders/trace.wgsl` | 20121 | 18 entrées : cloudLightVolume, aerial, lut, main, shade, shadeMark, shadeLiteFinish, shadeWaterFinish, shadeLiteLight, shadeLite, skyFill, shadeWater, clouds, skyAmbient, cloudShadow, env, probe, shadeStars |
 | `src/shaders/ship.wgsl` | 3111 | 40 entrées : envCopy, envDown, envGGX, envSH, ctlVs, depthVs, depthCutVs, depthCutFs, shadowCutVs, shadowCutFs, vs, mirrorVs, shadowVs, fs, hullDepthVs, hullDepthFs, ownMaskFs, plumeVs, plumeFs, glowVs, glowFs, distVs, distFs, sheathVs, sheathFs, trailVs, trailFs, lampVs, lampFs, compVs, compFs, fsCabin, fsCabinGlass, fsJetGlass, motionVs, motionCutVs, motionCutFs, motionFs, composeColor, composeSurface |
 | `src/shaders/post.wgsl` | 1416 | 18 entrées : gatherH, atrous, beamH, beamV, polgrid, resolve, down, downShip, dof, flareMeter, up, meter, stars, motionBlur, temporal, occlusion, cloudTemporal, taau |
 | `src/system/scenery-raster.ts:208` | 1213 | 31 entrées : cull, cullBoxes, clampBoxes, shadowVs, shadowFs, proxyVs, proxyFs, boxVs, boxFs, bridgeMarkFs, boxMarkVs, boxShadowVs, meshShadowVs, meshVs, meshFs, boxSolidVs, benchCull, benchQuadVs, benchVs, benchShadowVs, farCull, farVs, farQuadVs, farFs, farLampCull, farLampVs, farCarCull, farCarVs, nearCellVs, nearCellShadowVs, farShadowVs |
@@ -3075,22 +3108,22 @@ Leur coût n'apparaît que dans l'intervalle de complétion de la frame (ou d'un
 
 | profil | noyaux (lignes inlinées, en milliers) | total |
 |---|---|---:|
-| `earth-raster` | shade 27.5 · shadeMark 0.3 · shadeLite 8.0 · shadeLiteFinish 1.2 · shadeLiteLight 2.0 · shadeWater 5.8 · shadeWaterOpen 5.0 · shadeWaterFinish 1.4 · shadeStars 2.5 · discs 23.4 · clouds 3.8 · skyFill 0.8 · main 34.9 · env 46.3 · aerial 0.7 | 164k |
-| `earth-raster-wx` | shade 32.6 · shadeMark 0.3 · shadeLite 8.0 · shadeLiteFinish 1.2 · shadeLiteLight 2.0 · shadeWater 5.8 · shadeWaterOpen 5.0 · shadeWaterFinish 1.4 · shadeStars 2.5 · discs 23.4 · clouds 3.8 · skyFill 0.8 · main 37.9 · env 46.3 · aerial 0.7 | 172k |
-| `earth-trace` | main 59.7 · env 48.5 · aerial 0.7 | 109k |
-| `earth-photo` | main 61.5 | 61k |
+| `earth-raster` | shade 28.0 · shadeMark 0.3 · shadeLite 8.5 · shadeLiteFinish 1.2 · shadeLiteLight 2.0 · shadeWater 5.8 · shadeWaterOpen 5.0 · shadeWaterFinish 1.4 · shadeStars 2.5 · discs 23.4 · clouds 3.8 · skyFill 0.8 · main 34.9 · env 46.3 · aerial 0.7 | 165k |
+| `earth-raster-wx` | shade 33.1 · shadeMark 0.3 · shadeLite 8.5 · shadeLiteFinish 1.2 · shadeLiteLight 2.0 · shadeWater 5.8 · shadeWaterOpen 5.0 · shadeWaterFinish 1.4 · shadeStars 2.5 · discs 23.4 · clouds 3.8 · skyFill 0.8 · main 37.9 · env 46.3 · aerial 0.7 | 173k |
+| `earth-trace` | main 60.2 · env 48.5 · aerial 0.7 | 109k |
+| `earth-photo` | main 62.0 | 62k |
 | `game-space` | main 34.0 · env 40.3 · aerial 0.7 | 75k |
-| `moon` | main 41.6 · env 40.3 · aerial 0.7 · shadeLite 14.6 | 97k |
-| `moon-ground` | main 33.9 · env 46.8 · aerial 0.7 · shadeLite 16.2 | 98k |
-| `gargantua-worlds` | main 57.2 · env 40.3 · aerial 0.7 · shadeLite 27.8 | 126k |
-| `moons` | main 42.3 · env 40.3 · aerial 0.7 · shadeLite 14.7 | 98k |
-| `mars` | main 47.6 · env 40.3 · aerial 0.7 · shadeLite 17.8 | 106k |
-| `titan` | main 49.2 · env 40.3 · aerial 0.7 · shadeLite 21.5 | 112k |
-| `venus` | main 49.1 · env 40.3 · aerial 0.7 · shadeLite 22.1 | 112k |
-| `earth-only` | main 51.3 · env 45.1 · aerial 0.7 | 97k |
+| `moon` | main 41.6 · env 40.3 · aerial 0.7 · shadeLite 15.1 | 98k |
+| `moon-ground` | main 33.9 · env 46.8 · aerial 0.7 · shadeLite 16.7 | 98k |
+| `gargantua-worlds` | main 57.2 · env 40.3 · aerial 0.7 · shadeLite 28.3 | 127k |
+| `moons` | main 42.3 · env 40.3 · aerial 0.7 · shadeLite 15.3 | 99k |
+| `mars` | main 47.6 · env 40.3 · aerial 0.7 · shadeLite 18.3 | 107k |
+| `titan` | main 49.2 · env 40.3 · aerial 0.7 · shadeLite 22.0 | 112k |
+| `venus` | main 49.1 · env 40.3 · aerial 0.7 · shadeLite 22.6 | 113k |
+| `earth-only` | main 51.9 · env 45.1 · aerial 0.7 | 98k |
 | `kerr-jet` | main 32.9 · env 28.7 · lut 29.0 | 91k |
-| `eclipse` | main 47.3 · env 39.0 · aerial 0.7 | 87k |
-| `general` | main 119.6 · env 56.9 · lut 115.0 | 292k |
+| `eclipse` | main 47.8 · env 39.0 · aerial 0.7 | 87k |
+| `general` | main 120.1 · env 56.9 · lut 115.5 | 293k |
 
 <!-- pipeline-inventory:end -->
 

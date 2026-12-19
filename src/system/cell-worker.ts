@@ -21,6 +21,7 @@ import { ignHeightUrl } from "./earth-tiles";
 import { blockSides, blocksWithin, CANOPY_Z, IGN_MNH, IgnLand, inIgnBox } from "./ign-canopy";
 import { encodeMeshCell, MESH_CACHE, meshCacheUrl, MeshCellFlag, readMeshHeader } from "./mesh-cells";
 import { prepareMeshCell, prepareOvertureMeshCells } from "./mesh-prep";
+import { type GeoTunnel, omtTunnels } from "./building-passages";
 import { STREET_CACHE, streetCacheUrl, streetRoadsUrl } from "./street-cells";
 import { bdtopoHasBridges, prepareStreetCells } from "./street-prep";
 import { bdtopoOwned } from "./cell-prep";
@@ -182,6 +183,21 @@ async function buildingBytes(x: number, y: number, signal: AbortSignal, tiles?: 
   return P.buf;
 }
 
+/** the tunnels of OpenMapTiles' z 14 tile over a mesh cell (building-passages.ts: the passages under its buildings) through the Service
+ *  Worker (the zone's copy); its buffer holds the lines a few tens of metres past its edges. Null: the tile did not come — the cell
+ *  made without its passages and not kept (made again the next time) */
+async function tunnelsOf(x14: number, y14: number, signal: AbortSignal): Promise<GeoTunnel[] | null> {
+  try {
+    const r = await fetch(osmUrl(x14, y14), { signal });
+    if (r.status === 404 || r.status === 204) return [];
+    if (!r.ok) return null;
+    return omtTunnels(await r.arrayBuffer(), x14, y14);
+  } catch {
+    if (signal.aborted) throw new Error("cancelled");
+    return null;
+  }
+}
+
 /** A mesh cell (PLAN-J8 J8-8, mesh-cells.ts): its building cell first (its generation, its source — the ranks are its), then its
  *  source's tile through the Service Worker (the zone's copy) prepared into it (mesh-prep.ts) and kept in MESH_CACHE — the BD TOPO's
  *  z 15 tile, or Overture's z 14 tile (J8-7's cells: its four made at once). Another source's (OSM's alone): an empty mesh cell flagged
@@ -199,7 +215,8 @@ async function meshCell(x: number, y: number, signal: AbortSignal) {
       y14 = Math.floor(y / 2);
     const { raw, release } = await overtureTile(x14, y14);
     if (signal.aborted) throw new Error("cancelled");
-    const meshes = prepareOvertureMeshCells(raw, x14, y14, release);
+    const tunnels = await tunnelsOf(x14, y14, signal);
+    const meshes = prepareOvertureMeshCells(raw, x14, y14, release, tunnels ?? undefined);
     if (meshes[0]!.generation !== h.generation)
       for (const c of prepareOvertureCells(raw, x14, y14, release)) {
         const ch = readHeader(c.buf)!;
@@ -208,7 +225,7 @@ async function meshCell(x: number, y: number, signal: AbortSignal) {
     let mine: (typeof meshes)[number] | null = null;
     for (const m of meshes) {
       const mh = readMeshHeader(m.buf)!;
-      await keep(MESH_CACHE, meshCacheUrl(self.location.origin, mh.x, mh.y, m.generation, false), m.buf);
+      if (tunnels) await keep(MESH_CACHE, meshCacheUrl(self.location.origin, mh.x, mh.y, m.generation, false), m.buf);
       if (mh.x === x && mh.y === y) mine = m;
     }
     return { buf: mine!.buf, ms: mine!.stats.ms, buildings: mine!.stats.buildings };
@@ -246,13 +263,21 @@ async function meshCell(x: number, y: number, signal: AbortSignal) {
   }
   const bytes = await bdBytes(x, y, signal, tiles);
   const land = await zoneCanopy(x, y, signal);
-  const M = prepareMeshCell(bytes, x, y, (lat, lon) => geoidDeg(lat, lon), land ? (lat, lon) => land.canopy(lat, lon) : undefined);
+  const tunnels = await tunnelsOf(x >> 1, y >> 1, signal);
+  const M = prepareMeshCell(
+    bytes,
+    x,
+    y,
+    (lat, lon) => geoidDeg(lat, lon),
+    land ? (lat, lon) => land.canopy(lat, lon) : undefined,
+    tunnels ?? undefined,
+  );
   if (M.generation !== h.generation) {
     const P = prepareBdtopoCell(bytes, x, y, (lat, lon) => geoidDeg(lat, lon));
     await keepCell(x, y, P.buf);
     h = readHeader(P.buf)!;
   }
-  await keep(MESH_CACHE, key(M.generation, !!land), M.buf);
+  if (tunnels) await keep(MESH_CACHE, key(M.generation, !!land), M.buf);
   return { buf: M.buf, ms: M.stats.ms, buildings: M.stats.buildings };
 }
 

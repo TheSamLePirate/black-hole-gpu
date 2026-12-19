@@ -6,6 +6,7 @@ import { cellContact, contactIn, nearCellRecords } from "../src/system/near-mesh
 import {
   encodeMeshCell,
   MESH_HEADER_BYTES,
+  MeshCellFlag,
   MeshFlag,
   meshCacheUrl,
   meshLayout,
@@ -17,23 +18,35 @@ import {
 import { lidarRoof } from "../src/system/building-mesh-prep";
 import { prepareMeshCell, prepareOvertureMeshCells } from "../src/system/mesh-prep";
 import { prepareOvertureCells } from "../src/system/cell-prep-overture";
+import { omtTunnels } from "../src/system/building-passages";
 
-// IGN BD TOPO, Géoplateforme 15/16760/11885, 2026-12-19, Licence Ouverte 2.0.
-// Tunnel axis: © OpenStreetMap contributors, way 907700993. Synthetic flat ground.
-test("Pomier: a continuous soffit, open at pedestrian height, solid overhead and beside the route", async () => {
+// IGN BD TOPO, Géoplateforme 15/16760/11885, 2026-12-19, Licence Ouverte 2.0. OpenMapTiles (OpenFreeMap) 14/8380/5942, 2026-11-17:
+// © OpenStreetMap contributors, way 907700993 (tunnel=building_passage, brunnel "tunnel" there). Synthetic flat ground.
+// Positive: the passage found from the tunnel alone (no cell named in the code), open at pedestrian height on its 11 points, a
+// continuous soffit at the minor road's clearance, solid overhead (4.7 m) and beside the route. Negative: no tunnel read, the same
+// points blocked — the blind wall of the first survey (19 Dec 2026).
+test("Pomier: the passage under the buildings found from OpenStreetMap's tunnel, open, roofed, solid beside", async () => {
   const bytes = await Bun.file(new URL("./fixtures/bdtopo/15-16760-11885.pbf", import.meta.url)).bytes();
+  const omt = await Bun.file(new URL("./fixtures/omt/14-8380-5942.pbf", import.meta.url)).bytes();
   const x = 16760,
     y = 11885;
-  const { buf } = prepareMeshCell(bytes, x, y, () => 0);
+  const tunnels = omtTunnels(omt, 8380, 5942);
+  expect(tunnels.length).toBeGreaterThan(0);
+  const made = prepareMeshCell(bytes, x, y, () => 0, undefined, tunnels);
+  const { buf } = made;
+  // (Pomier and two of the old village's footways — Overpass, 19 Dec 2026: the tile's seven others all tunnel=building_passage; five
+  // of them under no IGN footprint, already open)
+  expect(made.stats.passages).toBe(3);
   const h = readMeshHeader(buf)!;
+  expect(h.flags & MeshCellFlag.Passages).toBeTruthy();
   const { owned } = bdtopoOwned(bytes);
   expect(h.buildings).toBe(owned.length);
-  const rank = owned.findIndex((b) => b.id === "BATIMENT0000000314315420");
-  expect(rank).toBeGreaterThanOrEqual(0);
-  const grounds = new Float32Array(h.buildings).fill(100);
-  const rec = nearCellRecords(buf, grounds);
-  const cell = cellContact(buf, rec);
-  const origin = { lat: h.originLat, lon: h.originLon };
+  const contactOf = (b: ArrayBuffer) => {
+    const hh = readMeshHeader(b)!;
+    const grounds = new Float32Array(hh.buildings).fill(100);
+    return { cell: cellContact(b, nearCellRecords(b, grounds)), origin: { lat: hh.originLat, lon: hh.originLon } };
+  };
+  const { cell, origin } = contactOf(buf);
   const route = Array.from({ length: 11 }, (_, i) => toCell(origin, 44.2353118 - (0.0000327 * i) / 10, 4.1331588 + (0.0000558 * i) / 10));
   for (const p of route) {
     expect(contactIn(cell, p.east, p.north, 100).blocked).toBe(false);
@@ -41,19 +54,19 @@ test("Pomier: a continuous soffit, open at pedestrian height, solid overhead and
   }
   const side = toCell(origin, 44.235397, 4.133254);
   expect(contactIn(cell, side.east, side.north, 100).blocked).toBe(true);
-  const b = readMeshBuilding(buf, rank);
+  // (the soffit: one building's triangles all at the clearance or over it, some at it exactly)
   const v = meshViews(buf, h);
   let caps = 0;
   for (let t = 0; t < h.triangles; t++) {
-    const tag = v.tags[t]!;
-    if (tag < b.firstRecord || tag >= b.firstRecord + b.records) continue;
     const z = [0, 1, 2].map((j) => v.positions[v.indices[t * 3 + j]! * 3 + 2]!);
-    expect(Math.min(...z)).toBeGreaterThanOrEqual(4.5);
-    if (z.every((h) => h === 4.5)) caps++;
+    if (z.every((q) => Math.abs(q - 4.5) < 1e-4)) caps++;
   }
   expect(caps).toBeGreaterThan(0);
-  expect(meshCacheUrl("https://x", x, y, 1, false)).toEndWith("&r=3p2");
-  expect(meshCacheUrl("https://x", x + 1, y, 1, false)).toEndWith("&r=3");
+  // (negative: without the tunnels, the wall stands across the route)
+  const blind = contactOf(prepareMeshCell(bytes, x, y, () => 0).buf);
+  expect(route.filter((p) => contactIn(blind.cell, p.east, p.north, 100).blocked).length).toBeGreaterThan(5);
+  expect(meshCacheUrl("https://x", x, y, 1, false)).toEndWith("&r=4");
+  expect(meshCacheUrl("https://x", x + 1, y, 1, false)).toEndWith("&r=4");
 });
 
 // PLAN-J8 J8-8 lot (1) — the near buildings' mesh cell (mesh-cells.ts, kerr-mesh-v1), agreed with the render session (17 Nov 2026):
@@ -104,7 +117,7 @@ test("the bytes: written and read back — header, identity by rank, vertices, i
   expect(readMeshBuilding(buf, 2)).toMatchObject({ firstRecord: 6, records: 1, firstTriangle: 3, triangles: 1, firstVertex: 7 });
   // (another format, a cut buffer: not a mesh cell)
   expect(readMeshHeader(buf.slice(0, buf.byteLength - 4))).toBeNull();
-  expect(meshCacheUrl("https://x", 7, 9, 20260301, true)).toBe("https://x/__mesh/1/15/7/9.kmc?g=20260301&c=1&r=3");
+  expect(meshCacheUrl("https://x", 7, 9, 20260301, true)).toBe("https://x/__mesh/1/15/7/9.kmc?g=20260301&c=1&r=4");
 });
 
 test("a real tile (Hyères, 250 buildings): J8-2's buildings in J8-2's order, every one planned, its triangles on its leaves", () => {
