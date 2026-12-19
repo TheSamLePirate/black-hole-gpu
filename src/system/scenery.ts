@@ -1003,6 +1003,13 @@ export class EarthScenery {
       surveyedTriangles: d?.surveyedTriangles ?? 0,
       /** (3 Dec 2026) the data's bridges (decks, areas) left out along a famous bridge built (bridge-catalogue.ts doublesNotable) */
       notableDoubles: d?.notableDoubles ?? 0,
+      /** (19 Dec 2026) the data decks' ends joined to a famous bridge's end, the roads carried on at its height from one */
+      notableJoins: d?.notableJoins ?? 0,
+      notableLinks: d?.notableLinks ?? 0,
+      /** (19 Dec 2026) OpenMapTiles' footways on a bridge left out inside a road's twin decks (their sidewalk) */
+      twinSidewalks: d?.twinSidewalks ?? 0,
+      /** (19 Dec 2026) the decks on their twin carriageway's profile where they overlap */
+      twinFollowed: d?.twinFollowed ?? 0,
       /** (review A3) the street cells the drawn scene wanted and lacked, still awaited; the scene's street revision (bumped as they come) */
       streetMissing: this.streetMissing.size,
       streetRevision: this.streetRevision,

@@ -25,7 +25,12 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 19 déc. 19:38 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 19 déc. 21:05 UTC)
+
+**Raccords des ponts célèbres (19 déc., fusionnés dans main et poussés à la demande de Sam)** — au Golden Gate, les
+routes rejoignent le tablier à sa hauteur aux deux bouts (plus de trou de 8 m au sud ni de 110 m au nord), l'ancrage ne barre plus la
+chaussée, les deux chaussées d'une autoroute n'ont plus qu'un profil. e2e `bridges-joints` 2/2 (avant 0/2), `bridges-notable` 7/7 ;
+A/B kerr-mini : aucune différence de coût GPU établie, octets des tabliers −16 à −18 %. Autres ponts du catalogue non revus un à un.
 
 **Murs, clôtures, haies, piscines (PLAN-CLOTURES-PISCINES-AAA, fusionné dans main le 19 déc.)** — CP0–CP4 faits : lus
 dans Overture « base » déjà chargé, posés sur le sol WGS84 de la scène, dessinés par la passe des maillages et `shadeLite`. L'e2e
@@ -220,6 +225,40 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-19 21:05 UTC — Raccords des ponts célèbres fusionnés dans main (§20)
+
+- Réalisé : la branche `feat/ponts-raccords` (entrée de 20:50 ci-dessous) fusionnée dans main à la demande de Sam, puis poussée.
+  Conflits de documentation seulement (BH-API, ce journal), résolus en gardant les deux côtés ; BH-API nomme aussi `twinFollowed`.
+- Preuves : les contrôles du pre-push sur la fusion ; pas de nouvel e2e après la fusion (le code des ponts n'a pas bougé sur main
+  depuis la base `744c2fc52`, seuls le scanner et le contact des clôtures CP5–CP6 l'ont rejoint).
+
+### 2026-12-19 20:50 UTC — Les routes raccordées aux bouts des ponts célèbres ; chaussées jumelles d'un seul profil (§7, §19, §20)
+
+- Contribution à la destination : continuité du monde au sol (§19 : rouler, marcher, se poser sur un pont sans marche ni mur) ; un
+  seul profil par surface roulante (§7 : une responsabilité commune avant plusieurs lecteurs — le contact, le rendu et le trafic lisent
+  le même tablier). Demande de Sam : « les routes sont mal connectées au pont » (le Golden Gate), qualité AAA et performance.
+- Réalisé (branche `feat/ponts-raccords`, worktree `../black-hole-gpu-ponts`, commit `895a8f1be` puis ce lot de docs) :
+  `notableEndJoin` (`bridge-catalogue.ts`) et `joinNotableEnds` (`scenery-worker.ts`) posent le bout d'un tablier de données
+  coupé le long d'un pont célèbre sur le bout de ce pont, à sa hauteur ; les **raccords** portent la route au sol qui prolonge un
+  bout sans tablier jusqu'au tablier suivant (le viaduc nord), sinon jusqu'au sol dans sa pente ; les **ancrages** des ponts
+  suspendus (`bridge-notable.ts`) passent sous la chaussée, deux logements sur les côtés ; `twinDecks` / `followTwin`
+  (`bridge-ports.ts`) : la seconde chaussée d'une paire suit la première là où elles se recouvrent, leurs parapets intérieurs
+  et le trottoir doublé sont retirés, la piste qui chevauche une route prend sa hauteur. Compteurs `notableJoins`, `notableLinks`,
+  `twinSidewalks`, `twinFollowed` dans `earthScenery.stats()` (BH-API). Nouvel e2e contract `bridges-joints` (E2E-CATALOGUE).
+  Planche : [raccords-2026-12-19](docs/progress/pont-routes-aaa/raccords-2026-12-19/raccords-golden-gate.html).
+- Preuves : tests unitaires `bridge-catalogue-doubles` 8, `bridge-notable` 11, `bridge-twin-decks` 7 (témoins positifs et
+  négatifs) ; `tsc`, Biome, `pipeline-inventory --check`, `check:proofs`, `check:impact` (aucun explorateur touché) ; **observé**
+  (M1 Max headless) : `bridges-joints` 0/2 → 2/2 — aucune marche > 25 cm, aucun trou, aucun obstacle sur la chaussée dans les 300 m
+  de chaque bout, sur l'axe et à ±5 m ; `bridges-notable` 7/7 (Grenelle, Alexandre III, Millau, Golden Gate, Cheviré : pas de
+  régression). **Mesuré** (kerr-mini, A B B A, `20261219-213845-ponts-ab`) : GPU p50 des vues d'ensemble sud 65,05 → 65,15 ms, nord
+  69,2 → 69,8 ms, A/A 0,4–0,5 ms : aucune différence établie ; octets des tabliers −18 % / −16 % (déterministes). Les temps GPU de
+  ce Mac (23–35 ms d'un essai à l'autre, pression thermique « Moderate ») ne sont pas retenus.
+- Limites : les autres ponts du catalogue (Brooklyn, Tancarville, Akashi…) n'ont pas été revus bout par bout ; la route peinte au
+  sol reste sous les raccords ; le trafic ne roule pas encore sur les raccords ; les glissières d'OSM du terre-plein près du péage
+  sont de vrais obstacles (comptés à part par l'e2e). Une modification du worker a d'abord été faite par un script Python
+  (remplacements vérifiés), contre la règle des modifications scriptées ; les suivantes par Edit et `scripts/patch.ts`.
+- Suite : étendre `bridges-joints` aux autres ponts du catalogue ; les voitures sur les raccords.
 
 ### 2026-12-19 19:38 UTC — Clôtures : la couleur du scanner (§19)
 

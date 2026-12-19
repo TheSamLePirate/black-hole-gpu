@@ -397,20 +397,49 @@ export function notableParts(nb: NotableBridge, f: NotableFrame, deckZ?: (x: num
   });
 
   if (nb.family === "suspension" && ts.length >= 2) {
-    // (the anchorages: a block at each end where the cables come down into the ground)
+    // (the anchorages, at each end where the cables come down: 19 Dec 2026 — Sam: « les routes sont mal connectées au pont » — the
+    // roadway passes over them, as on the real bridges: a block under the road, from the ground to under the approach's deck (the scene
+    // joins it at the bridge's end — scenery-worker.ts joinNotableEnds — its slab ≤ 1.8 m), and a cable housing each side of the road,
+    // outside its edge, the cable entering it at the end. The block of 26 × (width + 8) m stood 4 m over the roadway, across it: the
+    // approach ran into a grey wall)
+    const ANCHOR_UNDER_M = 2.5,
+      HOUSING_ACROSS_M = 3.5,
+      HOUSING_ALONG_M = 16,
+      HOUSING_OVER_M = 7;
     for (const [k, e] of [
       [0, 0],
       [1, L],
     ] as const) {
       const g = nb.ends[k];
       const foot = Math.max(f.ground(g.lat, g.lon) - N(g), 0) - 3;
-      const top = roadway(e) + 4;
-      const x = e + (k === 0 ? -12 : 12);
+      const out1 = k === 0 ? -1 : 1;
       const d = along(e);
-      const a = at(x, 0, foot),
-        b = at(x, 0, top);
-      const m = prism(a, b, 26, nb.deckWidth + 8, 26, nb.deckWidth + 8, [d[0], d[1], 0]);
-      out.solids.push({ ...m, ring: footRing(at(x), d, 26, nb.deckWidth + 8), bottom: a[2], top: b[2], paint: BridgePaint.Concrete });
+      const under = roadway(e) - ANCHOR_UNDER_M;
+      if (under > foot + 1) {
+        const x = e + out1 * 12;
+        const a = at(x, 0, foot),
+          b = at(x, 0, under);
+        // (prism's first section across the axis, its second along it — `up` the axis: 26 m along, the deck's width and 8 m across, as its
+        // footprint; it was drawn turned a quarter, its contact box not)
+        const m = prism(a, b, nb.deckWidth + 8, 26, nb.deckWidth + 8, 26, [d[0], d[1], 0]);
+        out.solids.push({ ...m, ring: footRing(at(x), d, 26, nb.deckWidth + 8), bottom: a[2], top: b[2], paint: BridgePaint.Concrete });
+      }
+      // (its housings: their inner face 0.6 m inside the deck's edge — the cable's line, 0.5 m in —, from the end 2 m back over the deck
+      // to HOUSING_ALONG_M out)
+      const xh = e + out1 * (HOUSING_ALONG_M / 2 - 2);
+      const offH = nb.deckWidth / 2 - 0.6 + HOUSING_ACROSS_M / 2;
+      for (const side of [-1, 1]) {
+        const a = at(xh, side * offH, foot),
+          b = at(xh, side * offH, roadway(e) + HOUSING_OVER_M);
+        const m = prism(a, b, HOUSING_ACROSS_M, HOUSING_ALONG_M, HOUSING_ACROSS_M, HOUSING_ALONG_M, [d[0], d[1], 0]);
+        out.solids.push({
+          ...m,
+          ring: footRing(at(xh, side * offH), d, HOUSING_ALONG_M, HOUSING_ACROSS_M),
+          bottom: a[2],
+          top: b[2],
+          paint: BridgePaint.Concrete,
+        });
+      }
     }
     // (the main cables, one each side: anchorage → tower tops, sagging in each span — a parabola under its chord, the main span's
     // sag the catalogue's (else the tops' height to 3 m over the crest), a side span's in proportion to its length squared)
