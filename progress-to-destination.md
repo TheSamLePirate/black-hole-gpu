@@ -214,6 +214,17 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2026-12-19 17:40 UTC — Analyse : les phares du monde (§19, §7, §18)
+
+- Contribution à la destination : contenu du monde (§19, l'expérience de nuit sur les côtes) ; architecture d'une couche
+  mondiale de feux, propriétaire unique distinct du SIG (§7).
+- Réalisé : [ANALYSE-PHARES-2026-12-19.md](docs/ANALYSE-PHARES-2026-12-19.md) (sources, réutilisation de la chaîne des grues
+  et de la passe `traffic lamps`, modèle du feu, lots PH0–PH8 proposés, questions à Sam) ; ligne dans la carte `docs/README.md`.
+- Preuves : **documenté**. Comptes relevés le 19 déc. : Overpass (`maps.vk.com`) pour OSM, SPARQL pour Wikidata. API de la NGA en
+  503. Aucun code, aucune mesure de coût : toutes les tailles et tous les coûts de l'analyse sont estimés.
+- Limites : recouvrement OSM ↔ Wikidata et nombre de `light_major` non obtenus ; licence NGA/NAVCEN non confirmée.
+- Suite : réponses de Sam (§7 de l'analyse), puis PH0 (extraction, fusion, statistiques).
+
 ### 2026-12-19 17:14 UTC — Pomier, continuité de la chaussée sous le bâti (§7, §19)
 
 - `buildingPassages` dans `bdtopo.ts`, appliqué aux maillages proches et à la scène classique. Deux contours
