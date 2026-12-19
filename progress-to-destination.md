@@ -27,7 +27,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 
 ## État courant (tenu à jour à chaque lot — dernière mise à jour : 19 déc. 17:50 UTC)
 
-**Passages sous bâtiment** — trouvés depuis les tunnels d'OpenStreetMap (OpenMapTiles), plus aucune correction propre à une cellule. Maillages proches (BD TOPO, Overture) et scène classique ; recette r=4. Pomier et deux ruelles du village ouverts sans y être nommés ; 101/101 positions libres dans Chrome. Plafond en solives et pied des murs en moellons ; coût GPU non mesuré.
+**Passages sous bâtiment** — trouvés depuis les tunnels d'OpenStreetMap (OpenMapTiles), plus aucune correction propre à une cellule. Maillages proches (BD TOPO, Overture) et scène classique ; recette r=5. Pomier et deux ruelles du village ouverts sans y être nommés ; 101/101 positions libres dans Chrome. Depuis le 19 déc. 18:15, un plafond aussi au-dessus d'un passage entre deux emprises IGN (Marais : 2 cas, tous deux `building_passage`) ; métro et RER écartés. Plafond en solives et pied des murs en moellons ; coût GPU non mesuré.
 
 **Façades à 1,65 m** — menuiseries, vitrages en retrait, rideaux, devantures et ferronnerie. Paris et Étampes comparés sur captures. Les intérieurs et reflets restent simulés.
 
@@ -214,6 +214,51 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2026-12-19 18:15 UTC — Plafond au-dessus d'un passage entre deux emprises IGN (§19)
+
+- Contribution : un monde au sol fidèle (§19), sur la même responsabilité que la découpe (`building-passages.ts`).
+  Demande de Sam : « pose un plafond sur les passages ouverts par l'IGN ». Pomier n'en a pas (voir 18:10), mais le Marais
+  en a. Exemple : la voie de service [OSM 1217890173](https://www.openstreetmap.org/way/1217890173), en
+  `tunnel=building_passage`, passe entre deux emprises de la BD TOPO sans qu'aucune ne la couvre.
+- Changements :
+  - `gapPassage` : un tunnel au niveau du sol (`layer` ≥ 0), d'au plus 40 m, que rien ne recouvre et qui est encadré
+    de murs des deux côtés sur au moins 60 % de sa longueur, reçoit une pièce surélevée qui comble le creux. Le pied de
+    la pièce est à la hauteur libre de sa classe. Elle appartient au bâtiment encadrant le plus proche ;
+  - `streetLevelTunnel` écarte `layer` < −1, le métro, les quais, et le rail sous le sol ;
+  - `GeoTunnel.layer` ;
+  - `MESH_RECIPE` passe à 5 : toutes les cellules sont refaites une fois ;
+  - fixtures `tests/fixtures/bdtopo/15-16599-11272.pbf` et `tests/fixtures/omt/14-8299-5636-tunnels.json`.
+- Preuve :
+  - **vérifié statiquement** :
+    - témoins positifs et négatifs synthétiques : `layer` −1, un côté ouvert, plus de 40 m, emprise sur la ligne,
+      murs bas ;
+    - test sur la cellule figée du Marais : libre à 1,80 m, bloqué à 4,7 m ; sans les tunnels, ciel ouvert ;
+  - **observé** dans Chrome (M1 Max, sonde `zz-marais19`, run `gap1`) : 101/101 positions de l'axe libres à 1,80 m
+    et couvertes à 12 m ; captures dans `remote-results/marais19/gap1/` ;
+  - recherche sur le Marais (tuile 14/8299/5636 et ses 4 cellules) : 2 plafonds de creux. Les deux sont des
+    `building_passage` d'après Overpass : la voie ci-dessus et le Passage du Chantier ;
+  - les trottoirs `level=-1` et les trémies des Rives de Seine (`layer` −1), vérifiés sur Overpass, sont refusés.
+- Limites :
+  - la règle n'a été parcourue que sur ces quatre cellules. Un faux positif reste possible ailleurs, par exemple une
+    ruelle encadrée qu'OSM marque `tunnel=yes` au `layer` 0 ;
+  - un vrai passage marqué `layer` −1 au-dessus d'un creux reste ouvert au ciel ;
+  - le plafond a la façade du bâtiment propriétaire, pas un style propre ;
+  - le coût CPU de la découpe n'est pas mesuré, et le coût GPU ne change pas de nature.
+- Suite : parcourir d'autres centres anciens (Lyon, Strasbourg) à la recherche de faux positifs, avant de dire la règle
+  sûre.
+
+### 2026-12-19 18:10 UTC — Correction : aucun passage « ouvert par l'IGN » à Saint-Jean-de-Valériscle (§19)
+
+- L'entrée de 17:50 disait que cinq passages de la tuile de Pomier étaient « ouverts dans la BD TOPO mais sans
+  plafond ». **C'est faux.** Ils sont à l'est de la cellule testée (15/16760/11885). La cellule voisine 15/16761/11885
+  (IGN, téléchargée le 19 déc.) les a sous ses bâtiments et la détection les ouvre tous les cinq, avec leur plafond.
+  Les 8 tunnels de la tuile z 14 sont donc ouverts sous un bâtiment. Aucun cas de passage laissé vide par l'IGN n'est
+  connu à ce jour ; le plafond « au-dessus d'un vide » demandé par Sam n'a pas été écrit faute de cas réel.
+- Preuve : **vérifié statiquement** — `tests/mesh-cells.test.ts` lit aussi la tuile voisine (fixture
+  `tests/fixtures/bdtopo/15-16761-11885.pbf`) : 5 passages. GRAPHICS-PIPELINE corrigé, avec la mention de l'erreur.
+- Suite : chercher un vrai cas (un tunnel `building_passage` d'OSM sous aucune emprise BD TOPO) avant d'écrire un plafond
+  pour lui.
+
 ### 2026-12-19 17:50 UTC — Passages sous les bâtiments trouvés depuis OpenStreetMap ; plafond et murs du passage (§7, §18, §19)
 
 - Contribution : un monde au sol fidèle (§19). Une seule responsabilité, `building-passages.ts`, partagée par les cellules
@@ -232,8 +277,8 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
   IGN + OpenFreeMap : 3 passages, tous `tunnel=building_passage` d'après Overpass ; témoin négatif sans tunnels.
   82 tests ciblés, tsc, Biome, check:proofs, carte des preuves, 108/108 shaders. Dans Chrome (M1 Max), sonde
   `zz-contact19` : 101/101 positions libres, gabarit de 12 m bloqué ; captures `remote-results/rue19/{auto,matiere5}/`.
-- Limites : la hauteur libre est celle de la classe, pas un relevé. Les cinq autres passages de la tuile de Pomier sont
-  ouverts dans la BD TOPO mais sans plafond. Pas de passage là où OSM n'a pas de tunnel (`covered=yes` n'est pas dans
+- Limites : la hauteur libre est celle de la classe, pas un relevé. (Erroné, voir 18:10 : les cinq autres passages de la tuile
+  de Pomier sont dans la cellule voisine, ouverts eux aussi.) Pas de passage là où OSM n'a pas de tunnel (`covered=yes` n'est pas dans
   OpenMapTiles). Le pied de la pièce surélevée est celui de son bâtiment dans les cellules. **Coût GPU non mesuré** : le
   compteur de l'e2e est tombé de ~43 à ~34 images/s, mais il est resté à 34 avec la maçonnerie coupée, sous pression
   thermique « Heavy ». Coût CPU des cellules et attente de la tuile en plus non mesurés.

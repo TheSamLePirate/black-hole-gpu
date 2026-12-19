@@ -36,6 +36,14 @@ export const PASSAGE_ABOVE_M = 2.5;
 export const PASSAGE_MIN_CLEARANCE = 2.2;
 /** pieces smaller than this dropped [m²] (slivers along the cut) */
 const SLIVER_M2 = 0.5;
+/** the longest tunnel read as a passage over a gap between two footprints [m] */
+export const GAP_MAX_M = 40;
+/** a footprint's wall within the corridor's half-width plus this [m], on both sides of the line, flanks it */
+export const GAP_FLANK_M = 2.5;
+/** the least share of the line flanked on both sides for a gap passage */
+export const GAP_FLANKED = 0.6;
+/** the gap's ceiling stops this far inside the flanked run's ends [m] (its front set back from the neighbours' facades) */
+export const GAP_RECESS_M = 0.2;
 
 /** each OpenMapTiles transportation class's passage: its width and its clearance [m] (estimates: a lane and a lorry; a path and a
  *  walker with room; a train) — null: not a way through a building */
@@ -70,15 +78,28 @@ export interface GeoTunnel {
   points: { lat: number; lon: number }[];
   width: number;
   clearance: number;
+  /** OSM's layer (0 when none) */
+  layer?: number;
 }
 /** the same in a consumer's metres */
 export interface Tunnel {
   points: Pt[];
   width: number;
   clearance: number;
+  layer?: number;
 }
 
-/** an OpenMapTiles z `z` tile's tunnels (`transportation`, brunnel "tunnel", a class with a passage) */
+/** whether a tunnel can be a passage at street level by its OSM layer and kind: a building passage sits at layer 0 or −1 (Pomier's
+ *  −1); deeper is underground — the metro and the RER under Paris's blocks, cut by the tile into short pieces, layers −2 … −7 in the
+ *  Marais (19 Dec 2026) —; a subway or a platform never; a railway or a transit line only at the ground's layer */
+export function streetLevelTunnel(cls: string, subclass: string, layer: unknown): boolean {
+  const l = Number(layer ?? 0);
+  if (!Number.isFinite(l) || l < -1) return false;
+  if (subclass === "subway" || subclass === "platform") return false;
+  return !((cls === "rail" || cls === "transit") && l < 0);
+}
+
+/** an OpenMapTiles z `z` tile's tunnels (`transportation`, brunnel "tunnel", a class with a passage, at street level) */
 export function omtTunnels(bytes: ArrayBuffer | Uint8Array, x: number, y: number, z = 14): GeoTunnel[] {
   const out: GeoTunnel[] = [];
   if (!bytes.byteLength) return out;
@@ -88,13 +109,17 @@ export function omtTunnels(bytes: ArrayBuffer | Uint8Array, x: number, y: number
   for (let i = 0; i < layer.length; i++) {
     const f = layer.feature(i);
     if (f.type !== 2 || f.properties.brunnel !== "tunnel") continue;
-    const c = passageClass(String(f.properties.class ?? ""), String(f.properties.subclass ?? ""));
+    const cls = String(f.properties.class ?? ""),
+      sub = String(f.properties.subclass ?? "");
+    if (!streetLevelTunnel(cls, sub, f.properties.layer)) continue;
+    const c = passageClass(cls, sub);
     if (!c) continue;
     const e = f.extent;
     for (const line of f.loadGeometry())
       if (line.length >= 2)
         out.push({
           ...c,
+          layer: Number(f.properties.layer ?? 0),
           points: line.map((v) => ({
             lon: ((x + v.x / e) / n) * 360 - 180,
             lat: (Math.atan(Math.sinh(Math.PI * (1 - (2 * (y + v.y / e)) / n))) * 180) / Math.PI,
@@ -106,7 +131,7 @@ export function omtTunnels(bytes: ArrayBuffer | Uint8Array, x: number, y: number
 
 /** tunnels into a consumer's metres */
 export const tunnelsIn = (tunnels: GeoTunnel[], to: (lat: number, lon: number) => Pt): Tunnel[] =>
-  tunnels.map((t) => ({ width: t.width, clearance: t.clearance, points: t.points.map((p) => to(p.lat, p.lon)) }));
+  tunnels.map((t) => ({ width: t.width, clearance: t.clearance, layer: t.layer, points: t.points.map((p) => to(p.lat, p.lon)) }));
 
 /** one polygon of a building (its outer ring then its holes, open rings), its low and its walls' top over its foot [m], its own data */
 export interface PassageItem<T> {
@@ -234,6 +259,88 @@ export function isPassage(t: Tunnel, footprints: Pt[][][]): boolean {
   return true;
 }
 
+/** the distance from p along d to the nearest footprint wall, within `reach` [m] (Infinity: none) */
+function rayToWall(footprints: Pt[][][], p: Pt, d: Pt, reach: number) {
+  let best = Infinity;
+  for (const rings of footprints)
+    for (const r of rings)
+      for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+        const a = r[j]!,
+          b = r[i]!;
+        const ex = b[0] - a[0],
+          ey = b[1] - a[1];
+        const den = d[0] * ey - d[1] * ex;
+        if (Math.abs(den) < 1e-12) continue;
+        const t = ((a[0] - p[0]) * ey - (a[1] - p[1]) * ex) / den,
+          u = ((a[0] - p[0]) * d[1] - (a[1] - p[1]) * d[0]) / den;
+        if (t >= 0 && t < reach && u >= 0 && u <= 1) best = Math.min(best, t);
+      }
+  return best;
+}
+
+/**
+ * A tunnel over a gap between two footprints (the survey drew the two buildings a passage joins, not the floors over it — the Marais,
+ * OSM way 1217890173 tunnel=building_passage, under no BD TOPO footprint): at the ground's layer (a layer −1 tunnel under no footprint
+ * is a footway or an underpass below the street — the Rives de Seine's), at most GAP_MAX_M long, no footprint over the line, at least
+ * GAP_FLANKED of it flanked on both sides by walls within its half-width plus GAP_FLANK_M. Returns the longest flanked run of the line
+ * (its ends set back GAP_RECESS_M) and the gap's half-width (the farther wall), or null.
+ */
+export function gapPassage(t: Tunnel, footprints: Pt[][][]): { run: Pt[]; half: number } | null {
+  if ((t.layer ?? 0) < 0) return null;
+  const pts = t.points;
+  let length = 0;
+  for (let k = 0; k + 1 < pts.length; k++) length += Math.hypot(pts[k + 1]![0] - pts[k]![0], pts[k + 1]![1] - pts[k]![1]);
+  if (length < 1 || length > GAP_MAX_M) return null;
+  for (let k = 0; k + 1 < pts.length; k++) for (const rings of footprints) if (insideLength(rings, pts[k]!, pts[k + 1]!) > 0.5) return null;
+  const reach = t.width / 2 + GAP_FLANK_M;
+  // (samples every half metre: flanked when both sides meet a wall)
+  const samples: { p: Pt; ok: boolean; far: number }[] = [];
+  for (let k = 0; k + 1 < pts.length; k++) {
+    const a = pts[k]!,
+      b = pts[k + 1]!;
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (l < 1e-6) continue;
+    const u: Pt = [(b[0] - a[0]) / l, (b[1] - a[1]) / l];
+    for (let d = k === 0 ? 0 : 0.5; d <= l + 1e-9; d += 0.5) {
+      const p: Pt = [a[0] + u[0] * d, a[1] + u[1] * d];
+      const left = rayToWall(footprints, p, [-u[1], u[0]], reach),
+        right = rayToWall(footprints, p, [u[1], -u[0]], reach);
+      samples.push({ p, ok: left < Infinity && right < Infinity, far: Math.max(left, right) });
+    }
+  }
+  if (samples.filter((m) => m.ok).length < GAP_FLANKED * samples.length) return null;
+  let i0 = 0,
+    i1 = -1;
+  for (let i = 0; i < samples.length; ) {
+    if (!samples[i]!.ok) {
+      i++;
+      continue;
+    }
+    let j = i;
+    while (j + 1 < samples.length && samples[j + 1]!.ok) j++;
+    if (j - i > i1 - i0) [i0, i1] = [i, j];
+    i = j + 1;
+  }
+  if (i1 - i0 < 4) return null;
+  // (the samples on a straight stretch dropped: the corridor's octagons only at the line's bends)
+  const run = samples
+    .slice(i0, i1 + 1)
+    .map((m) => m.p)
+    .filter((p, k, all) => {
+      if (k === 0 || k === all.length - 1) return true;
+      const a = all[k - 1]!,
+        b = all[k + 1]!;
+      return Math.abs((p[0] - a[0]) * (b[1] - p[1]) - (p[1] - a[1]) * (b[0] - p[0])) > 1e-3;
+    });
+  const setBack = (from: Pt, to: Pt): Pt => {
+    const l = Math.hypot(to[0] - from[0], to[1] - from[1]);
+    return l > 1e-6 ? [from[0] + ((to[0] - from[0]) / l) * GAP_RECESS_M, from[1] + ((to[1] - from[1]) / l) * GAP_RECESS_M] : from;
+  };
+  run[0] = setBack(run[0]!, run[1]!);
+  run[run.length - 1] = setBack(run[run.length - 1]!, run[run.length - 2]!);
+  return { run, half: Math.max(...samples.slice(i0, i1 + 1).map((m) => m.far)) };
+}
+
 /**
  * The buildings opened along the passages among them: `buildings[i]` its polygons (rank i kept: the cells' ranks must agree); returned
  * the same, each polygon cut where a passage runs, the raised pieces of a passage merged into its owner's list. `around`: the other
@@ -277,7 +384,36 @@ export function cutPassages<T>(
     );
     if (!candidates.length) continue;
     const feet = [...candidates.map(([i, j]) => out[i]![j]!.rings), ...around.filter(near)];
-    if (!isPassage(t, feet)) continue;
+    if (!isPassage(t, feet)) {
+      // (a gap between two footprints: a ceiling over it, the flanks' walls kept, given to the nearest flanking building of this list)
+      const gap = gapPassage(t, feet);
+      if (!gap) continue;
+      const mid = gap.run[Math.floor(gap.run.length / 2)]!;
+      let owner: [number, number] | null = null,
+        nearest = Infinity;
+      for (const [i, j] of candidates) {
+        const d = toBoundary(out[i]![j]!.rings, mid[0], mid[1]);
+        if (d < nearest) [owner, nearest] = [[i, j], d];
+      }
+      if (!owner || nearest > gap.half + 0.5) continue;
+      const ownerItem = out[owner[0]]![owner[1]]!;
+      const clearance = Math.min(t.clearance, ownerItem.top - PASSAGE_ABOVE_M);
+      if (clearance < PASSAGE_MIN_CLEARANCE || clearance <= ownerItem.low) continue;
+      let ceiling: Pt[][][];
+      try {
+        const band = corridor(gap.run, 2 * gap.half + 0.4, 0);
+        ceiling = opened(polygonClipping.difference(band, ...feet.map(closed)));
+      } catch {
+        continue;
+      }
+      if (!ceiling.length) continue;
+      const next = out.map((items) => items.slice());
+      for (const rings of ceiling) next[owner[0]]!.push({ ...ownerItem, rings, low: clearance, passage: true });
+      out = next;
+      touched.add(owner[0]);
+      passages++;
+      continue;
+    }
     const core = corridor(t.points, t.width, 0),
       wide = corridor(t.points, t.width, PASSAGE_EXTEND_M);
     // (the footprints the corridor itself reaches: their parts in the extended corridor raised, the rest kept)

@@ -1,6 +1,8 @@
 import { expect, test } from "bun:test";
 import {
   cutPassages,
+  GAP_MAX_M,
+  gapPassage,
   isPassage,
   PASSAGE_ABOVE_M,
   passageClass,
@@ -161,4 +163,45 @@ test("the classes: roads, tracks, paths and rails pass; ferries and aerial ways 
   for (const c of ["minor", "service", "primary", "track", "path", "rail"]) expect(passageClass(c)).not.toBeNull();
   for (const c of ["ferry", "aerialway", "pier", ""]) expect(passageClass(c)).toBeNull();
   expect(passageClass("path", "pedestrian")!.width).toBeGreaterThan(passageClass("path", "footway")!.width);
+});
+
+// A passage between two footprints (gapPassage): the survey drew the buildings either side of a building passage, not the floors over it.
+test("a gap between two footprints: roofed over the road, the flanks kept whole; underground, open-sided or long ones not", () => {
+  const west = [rect(0, 0, 10, 12)],
+    east = [rect(14, 0, 24, 12)];
+  const through = (layer: number, y0 = -2, y1 = 14): Tunnel => ({
+    ...road([
+      [12, y0],
+      [12, y1],
+    ]),
+    layer,
+  });
+  const r = cutPassages([[item(west)], [item(east)]], [through(0)]);
+  expect(r.passages).toBe(1);
+  const all = r.buildings.flat();
+  expect(inAny(all, 12, 6, true)).toBe(true);
+  expect(inAny(all, 12, 6, false)).toBe(false);
+  expect(all.find((i) => i.low > 0)!.low).toBe(4.5);
+  // (the flanks untouched; the ceiling only the gap, set back from the facades)
+  expect(r.buildings[0]!.filter((i) => i.low === 0).reduce((s, i) => s + area(i.rings), 0)).toBeCloseTo(120, 3);
+  expect(r.buildings[1]!.filter((i) => i.low === 0).reduce((s, i) => s + area(i.rings), 0)).toBeCloseTo(120, 3);
+  expect(inAny(all, 12, 0.1, true)).toBe(false);
+  const ceiling = all.filter((i) => i.low > 0).reduce((s, i) => s + area(i.rings), 0);
+  expect(ceiling).toBeGreaterThan(4 * 11);
+  expect(ceiling).toBeLessThan(4 * 12 + 1e-6);
+  // negatives: below the street (a footway or an underpass at layer −1), one side open, too long, a building over the line
+  expect(cutPassages([[item(west)], [item(east)]], [through(-1)]).passages).toBe(0);
+  expect(cutPassages([[item(west)]], [through(0)]).passages).toBe(0);
+  const longW = [rect(0, 0, 10, 60)],
+    longE = [rect(14, 0, 24, 60)];
+  expect(gapPassage(through(0, -2, GAP_MAX_M + 5), [longW, longE])).toBeNull();
+  expect(gapPassage(through(0), [west, east])).not.toBeNull();
+  expect(gapPassage(through(0), [west, east, [rect(11, 4, 13, 8)]])).toBeNull();
+  // (too low a flank to keep a storey over the road: none)
+  expect(
+    cutPassages([[item(west, 6)], [item(east, 6)]], [through(0)])
+      .buildings.flat()
+      .find((i) => i.low > 0)?.low,
+  ).toBe(3.5);
+  expect(cutPassages([[item(west, 4)], [item(east, 4)]], [through(0)]).passages).toBe(0);
 });

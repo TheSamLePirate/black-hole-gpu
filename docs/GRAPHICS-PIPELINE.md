@@ -1008,7 +1008,7 @@ Paris M1 Max, 14 décembre UTC, fcaf972dc + essai intermédiaire `remote-results
   sous 2,2 m. `covered=yes` et `maxheight` ne sont pas dans OpenMapTiles.
 - Cellules de maillage (C6b, `mesh-prep.ts`, BD TOPO et Overture) : `cell-worker.ts` lit en plus la tuile
   OpenFreeMap z 14 au-dessus de la cellule (Service Worker, copie de zone). Le drapeau `MeshCellFlag.Passages` (4) et
-  la recette `MESH_RECIPE` 4 font refaire toutes les cellules une fois. Si la tuile ne vient pas, la cellule est faite
+  la recette `MESH_RECIPE` 4 (5 depuis le creux, ci-dessous) font refaire toutes les cellules une fois. Si la tuile ne vient pas, la cellule est faite
   sans passages et n'est pas gardée. Scène proche (C6e, `scenery-worker.ts`, sans cellules) : même découpe sur les
   bâtiments dessinés, à partir des tuiles OpenMapTiles qu'elle lit déjà ; `stats().passages`. Coût CPU et attente de la
   tuile de plus non mesurés.
@@ -1019,13 +1019,49 @@ Paris M1 Max, 14 décembre UTC, fcaf972dc + essai intermédiaire `remote-results
   prenait le vert-or ensoleillé moyen de la région. 108/108 shaders compilent. Coût GPU **non mesuré** : le compteur de
   l'e2e est passé de ~43 à ~34 images/s au fil des captures, mais il est resté à 34 avec la maçonnerie coupée, sous
   pression thermique « Heavy » (GPU à 36 %). Ce n'est donc pas une mesure, et il n'y a pas d'A/B.
+- **Passage entre deux emprises** (`gapPassage`, recette `MESH_RECIPE` 5, 19 déc. 18:15 UTC). Parfois la BD TOPO
+  dessine les deux bâtiments que relie un passage, mais pas l'étage qui passe au-dessus. Exemple dans le Marais :
+  [OSM 1217890173](https://www.openstreetmap.org/way/1217890173), `service`, `tunnel=building_passage`, sous aucune
+  emprise IGN. Le tunnel reçoit alors un plafond si les conditions suivantes sont réunies :
+  - il est au niveau du sol (`layer` ≥ 0) ;
+  - il mesure 40 m au plus ;
+  - aucune emprise ne le recouvre ;
+  - sur au moins 60 % de sa longueur, un mur se trouve de chaque côté, à moins de la demi-largeur de sa classe
+    plus 2,5 m (contrôle tous les 0,5 m).
+
+  La pièce surélevée couvre le plus long tronçon encadré, en retrait de 0,2 m sur les façades voisines. Elle a la largeur
+  du mur le plus éloigné et ne déborde sur aucune emprise. Elle appartient au bâtiment encadrant le plus proche, à sa
+  hauteur libre. Les murs voisins ne sont pas coupés. Ce sont les tunnels refusés par `isPassage` qui restent ouverts au
+  ciel.
+- **Tunnels écartés.** `streetLevelTunnel` écarte les tunnels sous la rue : `layer` < −1, les métros, les quais, et
+  le rail ou le transport en commun sous le sol. Dans le Marais, ce filtre retire 35 lignes de métro et de RER que la
+  tuile découpe en morceaux courts. Une ligne à `layer` −1 reste un passage possible sous une emprise (c'est le cas de
+  Pomier), mais jamais au-dessus d'un creux : les trottoirs `level=-1` et les trémies des Rives de Seine, vérifiés
+  sur Overpass le 19 déc., ne reçoivent pas de plafond.
+- **Résultats dans le Marais** (OpenFreeMap 14/8299/5636 et ses quatre cellules IGN du 19 déc.) :
+  - 162 tunnels au niveau de la rue ;
+  - 109 passages sous emprise ;
+  - 2 passages entre deux emprises, tous deux `tunnel=building_passage` d'après Overpass : la voie de service
+    ci-dessus et le Passage du Chantier (way 232175272) ;
+  - aucun faux positif trouvé sur ces quatre cellules. Le reste de la France n'a pas été parcouru.
 - Preuves : `tests/building-passages.test.ts` (couloir, plafond fusionné sur deux bâtiments, cour, négatifs : tunnel
   long, sous aucune emprise, fin dans le bâtiment, bâtiment trop bas) ; `tests/mesh-cells.test.ts` sur les tuiles figées
-  IGN 15/16760/11885 et OpenFreeMap 14/8380/5942 : 3 passages ouverts sans aucune cellule nommée dans le code (Pomier
-  et deux ruelles du vieux village, toutes `tunnel=building_passage` d'après Overpass le 19 déc.) ; les cinq autres
-  passages de la tuile ne sont sous aucune emprise IGN, donc déjà ouverts mais sans plafond ; le témoin négatif sans
-  tunnels bloque l'axe. Dans Chrome (M1 Max, sonde locale `zz-contact19`), 101/101 positions libres à 1,80 m sur le
+  IGN 15/16760/11885 et 15/16761/11885 et OpenFreeMap 14/8380/5942 : les 8 tunnels de la tuile z 14 sont tous
+  `tunnel=building_passage` d'après Overpass le 19 déc., et tous ouverts sans aucune cellule nommée dans le code : 3
+  dans la cellule de Pomier (Pomier et deux ruelles du vieux village), 5 dans sa voisine à l'est. (Correction du
+  19 déc. 18:10 UTC : la première version disait ces cinq-là « sous aucune emprise IGN, sans plafond ». Ils étaient
+  seulement hors de la cellule testée.) Le témoin négatif sans tunnels bloque l'axe. Dans Chrome (M1 Max, sonde locale `zz-contact19`), 101/101 positions libres à 1,80 m sur le
   relief chargé, gabarit de 12 m bloqué ; captures `remote-results/rue19/{auto,matiere5}/`.
+  Les preuves du creux :
+  - `building-passages.test.ts` vérifie le plafond posé et les flancs intacts. Il refuse le plafond dans cinq cas :
+    `layer` −1, un seul côté bâti, longueur de plus de 40 m, une emprise sur la ligne, des murs trop bas ;
+  - `mesh-cells.test.ts` utilise la cellule figée IGN 15/16599/11272 et les tunnels de la tuile z 14 en JSON. Sur
+    5 points de l'axe, le passage est libre à hauteur de marcheur et bloqué à 4,7 m. Sans les tunnels, il est libre à
+    4,7 m ;
+  - dans Chrome (M1 Max, sonde `zz-marais19`, run `gap1`), 101/101 positions de l'axe sont libres à 1,80 m et
+    couvertes à 12 m. Captures dans `remote-results/marais19/gap1/` (`rue`, `cour`, `plafond`).
+
+  Le coût CPU de la découpe n'a pas été mesuré.
 
 ### Pomier, passage sous deux volumes cadastraux (19 décembre 2026 UTC) — remplacé par la section précédente
 
@@ -2665,7 +2701,7 @@ Paris jusqu'à `earthSettled` » chronométré par étape.
 
 <!-- pipeline-inventory:begin (bun scripts/pipeline-inventory.ts --write) -->
 
-_Généré le 2026-12-19T17:45:12Z sur `e6f30cff3` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
+_Généré le 2026-12-19T18:11:07Z sur `d92b70e60` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
 
 **155 sites de création de pipeline** (103 rendu, 52 calcul, dont 112 asynchrones) et 60 `createShaderModule` dans 44 fichiers ; **59 programmes WGSL** (24 fichiers .wgsl, 35 chaînes dans le TypeScript) ; **77 libellés de passes** du profileur GPU (+ 15 sites à libellé dynamique).
 

@@ -49,8 +49,9 @@ export const MESH_CELL_SECONDS_EST = 0.71;
 export const MESH_CACHE = `kerr-mesh-v${MESH_FORMAT}`;
 /** a mesh cell's key in it (a URL: Cache Storage's keys are requests; never fetched) — its J8-2 cell's generation and whether the
  *  canopy served its roofs in it: either changed, another key, the cell made again */
-// (4, 19 Dec 2026: the passages under the buildings opened from OpenMapTiles' tunnels — building-passages.ts —, every cell made again)
-export const MESH_RECIPE = 4;
+// (4, 19 Dec 2026: the passages under the buildings opened from OpenMapTiles' tunnels — building-passages.ts —, every cell made again;
+// 5, the same day: a ceiling also over a passage between two footprints, gapPassage)
+export const MESH_RECIPE = 5;
 /** a cell's recipe in its key (one for every cell since recipe 4: the passages are found, not written per cell) */
 export const meshRecipe = (_x: number, _y: number) => String(MESH_RECIPE);
 export const meshCacheUrl = (origin: string, x: number, y: number, generation: number, canopy: boolean) =>
