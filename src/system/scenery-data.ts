@@ -691,6 +691,8 @@ export interface SceneryRequest {
   parkedCars?: boolean;
   /** PLAN-CLOTURES-PISCINES-AAA CP3: false — the walls, fences, hedges and pools left out (a lever, the A/B's); else drawn */
   barriers?: boolean;
+  /** CP6: false — the cadastre's plausible barriers left out (a lever, the A/B's: OSM's alone); else drawn over France */
+  barriersPlausible?: boolean;
   /** PLAN-J8 VB7: the junctions' furniture — stop and yield lines, crossings, signals, guardrails (kerr-street-v3) — within 900 m */
   furniture?: boolean;
   /** PLAN-J8 J8-RP RP2: the roads within 2.5 km from the street cells (kerr-street-v4) in place of OpenMapTiles' where a cell is cached */
@@ -756,6 +758,12 @@ export interface SceneryReply {
   pools?: number;
   detailTriangles?: number;
   barrierReachM?: number;
+  /** (CP5) the gates cut in their lines; the barriers' solids (barriers.ts BARRIER_SOLID_STRIDE a piece: scenery-contact.ts) */
+  gates?: number;
+  barrierSolids?: Float32Array;
+  /** (CP6) of the barriers, those drawn from the cadastre's plots where OSM has none (plausible-barriers.ts); its tiles read */
+  plausibleBarriers?: number;
+  cadastreTiles?: number;
   /** (Q8 D1) the high-voltage pylons drawn */
   pylons?: number;
   /** (Q8 D1) the spans of conductors drawn */

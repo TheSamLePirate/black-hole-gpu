@@ -843,11 +843,12 @@ fn meshLeaf(tri: u32) -> f32 {
       o.pyl = vec4f(dot(wp.xy, dir), select(0.0, H, (id & 1u) == 1u), H, f32(tg & 15u) + 0.5 * fract(sc.misc.x * 0.618034));
     }
   }
-  // (CP2: a pool — POOL_TAG | 0 its water, 1 its coping —: its leaf 12.25 or 12.75, shadeLite's; drawn a little towards the camera —
-  // its place on the image unchanged, a decal's way —: the relief's own triangles about it never through its water)
+  // (CP2: a pool — POOL_TAG | 0 its water, 1 its coping, 2 its water lit at night (CP5) —: its leaf 12.25, 12.75 or 12.375,
+  // shadeLite's; drawn a little towards the camera — its place on the image unchanged, a decal's way —: the relief's own triangles
+  // about it never through its water)
   if (fam == 0xfff00000u) {
     o.bridge = 2.0;
-    o.leaf = select(12.25, 12.75, (tg & 1u) == 1u);
+    o.leaf = select(select(12.25, 12.375, (tg & 3u) == 2u), 12.75, (tg & 3u) == 1u);
     let L = length(v);
     v = v * max(L - min(0.003 * L + 0.04, 1.5), 0.05) / max(L, 1e-3);
   }

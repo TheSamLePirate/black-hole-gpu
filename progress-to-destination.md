@@ -25,11 +25,14 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 19 déc. 18:25 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 19 déc. 19:24 UTC)
 
 **Murs, clôtures, haies, piscines (PLAN-CLOTURES-PISCINES-AAA, fusionné dans main le 19 déc.)** — CP0–CP4 faits : lus
 dans Overture « base » déjà chargé, posés sur le sol WGS84 de la scène, dessinés par la passe des maillages et `shadeLite`. L'e2e
-`barriers-pools` est vert sur le M1 Max. Coût GPU par passe et kerr-mini non mesurés ; contact (CP5) et couche lointaine (CP6) à venir.
+`barriers-pools` est vert sur le M1 Max. CP5–CP6 (branche `feat/clotures-cp5-cp6`, non fusionnée) : portails, solides pour le piéton
+et le drone, piscines éclairées la nuit, complément du cadastre Etalab à 500 m. e2e `barriers-cp5-cp6` et `barriers-pools` verts sur
+kerr-mini. Coût mesuré sur le mini : +0,6 ms (OSM) et +0,2–0,3 ms (cadastre) de visibilité raster. Restent : couleur du scanner,
+haies du LiDAR, couche lointaine (CP7, reportés).
 
 **Passages sous bâtiment** — trouvés depuis les tunnels d'OpenStreetMap (OpenMapTiles), plus aucune correction propre à une cellule. Maillages proches (BD TOPO, Overture) et scène classique ; recette r=5. Pomier et deux ruelles du village ouverts sans y être nommés ; 101/101 positions libres dans Chrome. Depuis le 19 déc. 18:15, un plafond aussi au-dessus d'un passage entre deux emprises IGN (Marais : 2 cas, tous deux `building_passage`) ; métro et RER écartés. Plafond en solives et pied des murs en moellons ; coût GPU non mesuré.
 
@@ -217,6 +220,31 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-19 19:24 UTC — Clôtures CP5–CP6 : portails, contact, nuit, complément du cadastre (§7, §8, §19)
+
+- **Contribution** : le sol proche gagne des portails, des murs solides, des piscines éclairées la nuit et des limites de jardin
+  plausibles là où OSM n'en trace pas. Le coût est mesuré sur kerr-mini (§8). Jalon : PLAN-CLOTURES-PISCINES-AAA CP5–CP6.
+- **Changements** (branche `feat/clotures-cp5-cp6`, worktree `black-hole-gpu-clotures`) :
+  - `barriers.ts` : points-portails, `cutAtGates`, `gateMesh`, boîtes des tronçons, piscines éclairées ; pas des haies 2 m ;
+  - `barrier-solids.ts` (nouveau) et `scenery-contact.ts` : capsule, drone, filaire ;
+  - `plausible-barriers.ts` (nouveau) : cadastre Etalab z 16, style régional, 500 m ;
+  - worker, `scenery.ts`, levier `barriersPlausibleOn`, crédit DGFiP ;
+  - `shadeLite` : émission des piscines éclairées (+1 ligne inlinée) ;
+  - e2e `barriers-cp5-cp6` (nouveau), `barriers-pools` (cockpit réellement appliqué) ;
+  - docs : plan, GRAPHICS-PIPELINE, BH-API, VOL-DRONES, E2E-CATALOGUE, carnet des réglages.
+- **Preuve** :
+  - statique : `tsc`, Biome, `check-wgsl` 108/108, tests `barriers` (19), gardes e2e, `check:proofs`, `check:impact` ;
+  - mesuré : les deux e2e verts sur kerr-mini (runs `20261219-200258`, `-201516`), contact 5/5 bloqués avec, 1/5 sans ;
+    nuit 1 182 pixels turquoise contre 181 en A/A ;
+  - coût de la visibilité raster : OSM +0,6 ms ; cadastre +0,56 ms à 700 m, +0,18–0,29 ms à 500 m (d'où 500 m) ;
+  - GPU p50 tout / rien 29,1–29,7 / 27,3–28,3 ms, avec un bruit d'1 ms d'un run à l'autre.
+- **Limites** :
+  - le scanner ne colore pas les barrières à part (il manque un canal pour la feuille) ;
+  - les haies du LiDAR, les cellules « rue » et la couche lointaine sont reportées (CP7) ;
+  - Passy à 70 m reste au-dessus du budget du mini, avec comme sans les barrières ;
+  - pas de mesure sur le M1 Max pour CP5–CP6 ;
+  - la branche n'est pas fusionnée.
 
 ### 2026-12-19 18:25 UTC — Murs, clôtures, haies et piscines près du sol (§7, §19, §20)
 

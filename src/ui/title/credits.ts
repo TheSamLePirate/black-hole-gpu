@@ -291,11 +291,19 @@ export const CREDITS: CreditSection[] = [
       },
       {
         what: {
-          fr: "Les bâtiments hors de France, leurs toits ; les éoliennes",
-          en: "The buildings outside France, their roofs; the wind turbines",
+          fr: "Les bâtiments hors de France, leurs toits ; les éoliennes ; les murs, clôtures, haies, portails et piscines",
+          en: "The buildings outside France, their roofs; the wind turbines; the walls, fences, hedges, gates and swimming pools",
         },
         who: "© Overture Maps Foundation (ODbL, with OpenStreetMap's; Microsoft and Google footprints)",
         url: "https://docs.overturemaps.org/attribution/",
+      },
+      {
+        what: {
+          fr: "Les parcelles bâties en France : les clôtures plausibles là où OpenStreetMap n'en cartographie pas",
+          en: "France's built plots: the plausible fences where OpenStreetMap maps none",
+        },
+        who: "© DGFiP — plan cadastral (Etalab, Licence Ouverte 2.0)",
+        url: "https://cadastre.data.gouv.fr/",
       },
       {
         what: { fr: "Les terrains et les pistes du monde", en: "The world's airfields and runways" },

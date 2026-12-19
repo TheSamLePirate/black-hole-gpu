@@ -311,8 +311,10 @@ export class EarthScenery {
       this.parkedCars !== this.parkedCarsApplied ||
       this.furniture !== this.furnitureApplied ||
       this.cellRoads !== this.cellRoadsApplied ||
-      this.barriers !== this.barriersApplied;
+      this.barriers !== this.barriersApplied ||
+      this.barriersPlausible !== this.barriersPlausibleApplied;
     this.barriersApplied = this.barriers;
+    this.barriersPlausibleApplied = this.barriersPlausible;
     this.meshCellsApplied = this.meshCells;
     this.forestPreparedApplied = this.forestPrepared;
     this.parkedCarsApplied = this.parkedCars;
@@ -356,7 +358,7 @@ export class EarthScenery {
       held ?? (this.data?.lat != null && this.data?.lon != null ? { lat: this.data.lat, lon: this.data.lon } : null),
       sceneryBox(0, 0, mode, reach).radius,
     );
-    const settingsKey = `:${mode}:${satellite}:${reach}:${this.ign}:${this.overture}:${this.lamps}:${this.corridor}:m${this.meshCells ? 1 : 0}:f${this.forestPrepared ? 1 : 0}:p${this.parkedCars ? 1 : 0}:u${this.furniture ? 1 : 0}:r${this.cellRoads ? 1 : 0}:bw${this.barriers ? 1 : 0}:sb${this.surveyedBridges ? 1 : 0}:rw${this.trafficRunwayRevision}:lv${this.levelsGen}:sr${this.streetRevision}:gm${buildingMasks().revision}`;
+    const settingsKey = `:${mode}:${satellite}:${reach}:${this.ign}:${this.overture}:${this.lamps}:${this.corridor}:m${this.meshCells ? 1 : 0}:f${this.forestPrepared ? 1 : 0}:p${this.parkedCars ? 1 : 0}:u${this.furniture ? 1 : 0}:r${this.cellRoads ? 1 : 0}:bw${this.barriers ? 1 : 0}${this.barriersPlausible ? "" : "o"}:sb${this.surveyedBridges ? 1 : 0}:rw${this.trafficRunwayRevision}:lv${this.levelsGen}:sr${this.streetRevision}:gm${buildingMasks().revision}`;
     if (held && !F && this.requested.endsWith(settingsKey)) {
       const off = Math.hypot((held.lat - wanted.lat / D) * 111320, wrapLon(held.lon - wanted.lon / D) * 111320 * Math.cos(held.lat * D));
       if (off < CENTRE_HOLD_M * reach * (this.fastFlight() ? QUICK_SHARE : 1)) c = held;
@@ -561,6 +563,7 @@ export class EarthScenery {
         ...(this.furniture ? { furniture: true } : {}),
         ...(this.cellRoads ? { cellRoads: true } : {}),
         ...(this.barriers ? {} : { barriers: false }),
+        ...(this.barriersPlausible ? {} : { barriersPlausible: false }),
         eye: [geo.lat / D, geo.lon / D],
         ...(quick ? { quick: QUICK_SHARE } : {}),
         swGate: swControls(),
@@ -696,6 +699,9 @@ export class EarthScenery {
    *  made again */
   barriers = true;
   private barriersApplied = true;
+  /** CP6: the cadastre's plausible barriers over France (renderer.barriersPlausibleOn, a lever); changed, the scene asked again */
+  barriersPlausible = true;
+  private barriersPlausibleApplied = true;
   /** (3 Dec 2026) the famous bridges a survey publishes drawn from its mesh (notable-mesh.ts — renderer.surveyedBridgesOn); off,
    *  their parametric parts; changed, the scene made again */
   surveyedBridges = true;
@@ -867,6 +873,13 @@ export class EarthScenery {
   get turbines() {
     return (this.data?.turbines ?? 0) + (this.data?.pylons ?? 0);
   }
+  /** (PLAN-CLOTURES-PISCINES-AAA) Overture's walls, fences, hedges and pools drawn — its credit's — and the cadastre's plausible ones */
+  get overtureDetails() {
+    return (this.data?.barriers ?? 0) - (this.data?.plausibleBarriers ?? 0) + (this.data?.pools ?? 0);
+  }
+  get plausibleBarriers() {
+    return this.data?.plausibleBarriers ?? 0;
+  }
   get active() {
     return !!this.data && this.mode !== "off";
   }
@@ -1022,6 +1035,12 @@ export class EarthScenery {
       pools: d?.pools ?? 0,
       detailTriangles: d?.detailTriangles ?? 0,
       barrierReachM: d?.barrierReachM ?? 0,
+      /** (CP5) the gates cut in their lines; the barriers' solid pieces (the walker's and the drone's) */
+      gates: d?.gates ?? 0,
+      barrierSolids: (d?.barrierSolids?.length ?? 0) / 7,
+      /** (CP6) of the barriers, those made plausible from the cadastre's plots; its tiles read */
+      plausibleBarriers: d?.plausibleBarriers ?? 0,
+      cadastreTiles: d?.cadastreTiles ?? 0,
       /** (Q8 D1) the high-voltage pylons drawn */
       pylons: d?.pylons ?? 0,
       /** (Q8 D1) the spans of conductors drawn */

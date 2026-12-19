@@ -3,6 +3,7 @@ import type { Vec3 } from "../physics";
 import { dot, sub } from "../math/vec3";
 import { cartToGeodetic, WGS84_A, WGS84_F } from "./ellipsoid";
 import { crownOf, ForestKind, type ForestFrame, forestTreesNear, readForest, shapeOf, trunkOf } from "./forest";
+import { BarrierSolids } from "./barrier-solids";
 import { D, DECK_PLANE, SCENERY_GRID, sceneryFrame, wrapLon, type SceneryReply } from "./scenery-data";
 
 export class SceneryContact {
@@ -11,6 +12,8 @@ export class SceneryContact {
   private frame: ReturnType<typeof sceneryFrame>;
   /** the procedural forest's grid (forest.ts), null when the scenery has none */
   readonly forest: { frame: ForestFrame; cells: Uint32Array } | null;
+  /** (PLAN-CLOTURES-PISCINES-AAA CP5) the walls', fences' and hedges' solids, null when the scene has none */
+  readonly walls: BarrierSolids | null;
   constructor(
     readonly reply: SceneryReply,
     buffer: ArrayBuffer,
@@ -19,6 +22,7 @@ export class SceneryContact {
     this.u = new Uint32Array(buffer);
     this.frame = sceneryFrame(reply.lat, reply.lon);
     this.forest = readForest(this.f, this.u);
+    this.walls = reply.barrierSolids?.length ? new BarrierSolids(reply.barrierSolids) : null;
   }
   /** the trees whose trunk or crown may reach within `radius` of a frame point */
   private trees(p: Vec3, radius: number) {
@@ -141,7 +145,8 @@ export class SceneryContact {
       if (lines.length < maxSegments * 6) lines.push(...a, ...b);
     };
     let trees = 0,
-      buildings = 0;
+      buildings = 0,
+      walls = 0;
     // (the nearest first, if a dense forest reaches the diagnostic budget: the trunks the astronaut meets)
     for (const t of this.trees(p, range)) {
       if (lines.length >= maxSegments * 6) break;
@@ -185,7 +190,20 @@ export class SceneryContact {
         line(a, [a[0], a[1], high]);
       }
     }
-    return { vertices: new Float32Array(lines), trees, buildings, truncated: lines.length >= maxSegments * 6 };
+    // (CP5: the walls', fences' and hedges' boxes)
+    for (const w of this.walls?.near(p[0], p[1], range) ?? []) {
+      if (lines.length >= maxSegments * 6) break;
+      walls++;
+      const c = w.corners;
+      for (let i = 0; i < 4; i++) {
+        const a = c[i]!,
+          b = c[(i + 1) % 4]!;
+        line([a[0], a[1], w.bottom], [b[0], b[1], w.bottom]);
+        line([a[0], a[1], w.top], [b[0], b[1], w.top]);
+        line([a[0], a[1], w.bottom], [a[0], a[1], w.top]);
+      }
+    }
+    return { vertices: new Float32Array(lines), trees, buildings, walls, truncated: lines.length >= maxSegments * 6 };
   }
   /** This scenery's east-north-up frame (ECEF origin and axes): its local metres' (PLAN-DRONE-SIM-AAA DS4). */
   get enu() {
@@ -208,6 +226,13 @@ export class SceneryContact {
       const bottom = f[b + 11] === DECK_PLANE ? top - f[b + 12 + f[b + 2]! * 4 + 3]! : f[b]!;
       leaves.push({ seg: f.subarray(b + 12, b + 12 + f[b + 2]! * 4), bottom, top });
     });
+    // (CP5: each wall's, fence's or hedge's piece a box: its four edges)
+    for (const w of this.walls?.near(p[0], p[1], reach) ?? []) {
+      const c = w.corners,
+        seg = new Float32Array(16);
+      for (let i = 0; i < 4; i++) seg.set([c[i]![0], c[i]![1], c[(i + 1) % 4]![0], c[(i + 1) % 4]![1]], i * 4);
+      leaves.push({ seg, bottom: w.bottom, top: w.top });
+    }
     return { trees: this.trees(p, reach), leaves };
   }
   /** Capsule occupancy and highest reachable support: preserves polygon holes and bridge undersides. */
@@ -250,6 +275,12 @@ export class SceneryContact {
         else if (bottom < p[2] + height - 0.02 && top > p[2] + 0.02) blocked = true;
       }
     });
+    // (CP5: a wall, a fence, a hedge — a low wall within a step stood on, a higher one in the way)
+    if (!blocked && this.walls) {
+      const w = this.walls.at(p, radius, height, step);
+      blocked = w.blocked;
+      support = Math.max(support, w.support);
+    }
     return { blocked, support };
   }
 }

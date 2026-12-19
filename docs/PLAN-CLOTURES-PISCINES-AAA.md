@@ -48,8 +48,9 @@ cartographié ; le complément plausible (cadastre, LiDAR) est un lot ultérieur
 | **CP2** | le rendu : `meshVs` (coordonnées du motif, décalage des piscines), `meshShade` (motifs, trame), `meshShadowVs` (clôtures ajourées hors ombre), `shadeLite` (matériaux, haie, eau de piscine) | `check-wgsl`, captures |
 | **CP3** | l'identité (`surface-id.ts`, scanner), `__bh` (comptes du décor), docs (GRAPHICS-PIPELINE, BH-API) | tests `surface-id` |
 | **CP4** | e2e `barriers-pools` : Hyères résidentiel à 70 m et 12 m, Passy à 70 m, jour ; comptes > 0, captures sans → avec → sans (A/A), pixels changés hors du bruit A/A ; intervalle d'image indicatif (le coût GPU par passe reste à mesurer) | e2e + mesure |
-| CP5 (suite) | contact : drone et piéton bloqués par un mur (scenery-contact) ; portails (ouvertures aux nœuds `gate`) ; nuit (rien d'émissif) | à planifier |
-| CP6 (suite) | au-delà de la scène : cellules « rue » (`kerr-street`) et couche lointaine ; complément plausible : limites du cadastre (PCI Etalab) en zone pavillonnaire, haies du LiDAR (MNH, déjà lu) dans le bocage, règle de densité OSM | à planifier, décision de Sam |
+| **CP5** | contact : les solides des barrières (`barrier-solids.ts`, une grille de 8 m) dans `scenery-contact` — capsule du piéton, prismes du drone, fil de diagnostic ; portails : les points `gate`/`entrance`… d'Overture coupent leur ligne (`cutAtGates`), piliers et vantail(s) ouverts à 70° (`gateMesh`) ; nuit : 35 % des piscines éclairées (étiquette `POOL_WATER_LIT`, `bldE` turquoise dans `shadeLite`) | tests `barriers`, e2e `barriers-cp5-cp6` (contact avec/sans, nuit avec/sans/A-A) |
+| **CP6** | complément plausible : les limites des parcelles bâties du cadastre (PCI Etalab, z 16) là où OSM ne trace rien à moins de 1,5 m, à moins de 500 m de la scène ; style régional (`plausible-barriers.ts`) ; levier `barriersPlausibleOn` ; crédit DGFiP | tests `barriers`, e2e `barriers-cp5-cp6` (tout / OSM seul / rien, coût) |
+| CP7 (reporté) | haies du LiDAR (MNH) dans le bocage ; cellules « rue » et couche lointaine | voir §5 |
 
 ## 4. Hors de ce plan (pour plus tard)
 
@@ -64,8 +65,10 @@ sport, aires de jeux, cimetières, serres : même source, même chemin ; à prop
 | CP1 | fait (19 déc.) — worker, `packScenery` (liste `details`), comptes `stats()`, levier `barriersOn` |
 | CP2 | fait (19 déc.) — `meshVs`/`meshShade`/`meshShadowVs`, `barrierLook` dans `shadeLite` ; `check-wgsl` 108/108 |
 | CP3 | fait (19 déc.) — `SurfaceKind` `barrier`/`pool` ; le scanner les colore encore en « éolienne » (couleur à lui donner) |
-| CP4 | fait (19 déc.) — e2e `barriers-pools` vert (M1 Max headless) ; comptes et pixels changés hors bruit dans [GRAPHICS-PIPELINE](GRAPHICS-PIPELINE.md) ; **coût GPU par passe et kerr-mini non mesurés** |
-| CP5, CP6 | à planifier (décision de Sam) |
+| CP4 | fait (19 déc.) — e2e `barriers-pools` vert (M1 Max headless) ; comptes et pixels changés hors bruit dans [GRAPHICS-PIPELINE](GRAPHICS-PIPELINE.md) ; coût mesuré depuis sur kerr-mini (voir CP6) |
+| CP5 | fait (19 déc., branche `feat/clotures-cp5-cp6`) — portails, solides (piéton et drone), piscines éclairées la nuit. **Le scanner ne colore pas encore les barrières à part** : son identification GPU (`scanner.wgsl`) ne lit que le code raster et l'identifiant, sans la feuille du maillage ; il faudrait un canal de plus (reporté, noté dans GRAPHICS-PIPELINE) |
+| CP6 | fait (19 déc.) — cadastre Etalab, portée 500 m (700 m mesurés trop chers sur kerr-mini : +0,56 ms de visibilité raster), pas des haies 2 m. e2e `barriers-cp5-cp6` et `barriers-pools` verts sur kerr-mini ; visibilité raster +0,6 ms (OSM), +0,18–0,29 ms (cadastre) ; détail : [GRAPHICS-PIPELINE](GRAPHICS-PIPELINE.md) et le carnet des réglages |
+| CP7 | reporté : **haies du LiDAR** (le MNH ne distingue pas une haie d'un alignement d'arbres déjà planté par la végétation ; à reprendre avec une règle de forme, décision de Sam) ; **cellules « rue » et couche lointaine** non faites : au-delà de 500 m un mur de jardin fait moins de 3 pixels — coût sans image |
 
 Constats de CP4 à reprendre : le grillage vu de loin reste une bande verte pointillée (couverture 0,12) ; à 12 m, l'arbre proche
 et les lampadaires changent d'une reconstruction de la scène à l'autre sans clôtures (bruit A/A de 4,4 % des pixels, hors de ce

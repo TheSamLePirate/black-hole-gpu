@@ -23,6 +23,10 @@ export const BARRIER_NO_SHADOW = 0x4000;
 export const POOL_TAG = 0xfff00000;
 export const POOL_WATER = 0;
 export const POOL_COPING = 1;
+/** a pool's water lit at night by its underwater lamps (CP5: a share of them, drawn by its centre's seed) */
+export const POOL_WATER_LIT = 2;
+/** the share of the pools lit at night (a summer's evening in a residential south: about a third) */
+export const POOL_LIT_SHARE = 0.35;
 
 /** the barriers' materials (shadeLite's palette: its leaf 11 + (material + 0.5) / 16) */
 export enum BarrierMat {
@@ -72,10 +76,32 @@ export interface PoolShape {
   /** its outer ring, then its holes, in the tile's units */
   rings: Point[][];
 }
+/** CP5: a gate on a barrier's line (OSM's barrier=gate and its kin, a point of the line): its opening's width [m], a leaf or an
+ *  opening only (an entrance, a town's gate) */
+export interface GatePoint {
+  x: number;
+  y: number;
+  width: number;
+  leaf: boolean;
+}
 export interface DetailTile {
   extent: number;
   barriers: BarrierLine[];
   pools: PoolShape[];
+  gates: GatePoint[];
+}
+
+/** the gates' classes (Overture's barrier points): with a leaf, or an opening */
+const GATE_LEAF = new Set(["gate", "swing_gate", "hampshire_gate", "wicket_gate", "sliding_gate", "kissing_gate"]);
+const GATE_OPENING = new Set(["entrance", "sally_port"]);
+/** a gate's opening [m]: its width tag held to 0.8…8, else a pedestrian's (1 m) or a car's (3 m) by its point's seed — OSM rarely
+ *  says which —, a town's gate 3.5 m */
+export function gateWidth(cls: string, tags: Record<string, unknown>, seed: number): number {
+  const w = tagMetres(tags.width) ?? tagMetres(tags.maxwidth);
+  if (w) return Math.min(8, Math.max(0.8, w));
+  if (cls === "sally_port") return 3.5;
+  if (cls === "wicket_gate" || cls === "kissing_gate") return 1;
+  return seed < 0.45 ? 1 : 3;
 }
 
 /** a length tag's metres ("2", "1.8 m", "180 cm", "6'") or null */
@@ -91,6 +117,10 @@ export function tagMetres(v: unknown): number | null {
   return Number.isFinite(out) && out > 0 ? out : null;
 }
 
+const hash1 = (x: number, y: number) => {
+  const s = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453;
+  return s - Math.floor(s);
+};
 const str = (v: unknown) => (typeof v === "string" ? v.toLowerCase() : "");
 function wallMat(tags: Record<string, unknown>): BarrierMat {
   const w = str(tags.wall),
@@ -174,11 +204,27 @@ const tagsOf = (v: unknown): Record<string, unknown> => {
  * over 3000 m² too (a mapping slip, a lido drawn whole).
  */
 export function detailTile(raw: Uint8Array | ArrayBuffer): DetailTile {
-  const out: DetailTile = { extent: 4096, barriers: [], pools: [] };
+  const out: DetailTile = { extent: 4096, barriers: [], pools: [], gates: [] };
   const infra = mvtLayer(raw, "infrastructure");
   for (let i = 0; infra && i < infra.length; i++) {
     const f = infra.feature(i);
-    if (f.properties.subtype !== "barrier" || (f.type !== 2 && f.type !== 3)) continue;
+    if (f.properties.subtype !== "barrier") continue;
+    if (f.type === 1) {
+      // (CP5: a gate — a point on the fence's or the wall's line)
+      const cls = String(f.properties.class ?? "");
+      if (!GATE_LEAF.has(cls) && !GATE_OPENING.has(cls)) continue;
+      const tags = tagsOf(f.properties.source_tags);
+      for (const ring of f.loadGeometry())
+        for (const q of ring)
+          out.gates.push({
+            x: q.x,
+            y: q.y,
+            width: gateWidth(cls, tags, hash1(q.x, q.y)),
+            leaf: GATE_LEAF.has(cls) && str(tags.access) !== "no_leaf",
+          });
+      continue;
+    }
+    if (f.type !== 2 && f.type !== 3) continue;
     const spec = barrierOf(String(f.properties.class ?? ""), tagsOf(f.properties.source_tags));
     if (!spec) continue;
     out.extent = f.extent;
@@ -213,10 +259,11 @@ export class DetailCache {
       return hit.tile;
     }
     const raw = await load();
-    const tile = raw ? detailTile(raw) : { extent: 4096, barriers: [], pools: [] };
+    const tile = raw ? detailTile(raw) : { extent: 4096, barriers: [], pools: [], gates: [] };
     let cost = 64;
     for (const b of tile.barriers) cost += b.points.length + 4;
     for (const p of tile.pools) for (const r of p.rings) cost += r.length + 2;
+    cost += tile.gates.length * 2;
     if (cost <= this.limit && !this.entries.has(key)) {
       this.entries.set(key, { tile, cost });
       this.used += cost;
@@ -286,14 +333,14 @@ export interface DetailMesh {
   positions: number[];
   triangles: number[];
   tag: number;
+  /** CP5: its solid for the walker and the drone (scenery-contact.ts), BARRIER_SOLID_STRIDE numbers a piece — none: not solid */
+  solids?: number[];
 }
+/** a barrier's solid piece: x0 y0 x1 y1 (its axis, frame metres), its bottom and top [m, frame z], its half thickness [m] */
+export const BARRIER_SOLID_STRIDE = 7;
 /** the ground's height [m, the frame's z] under a point of the frame */
 export type GroundAt = (x: number, y: number) => number;
 
-const hash1 = (x: number, y: number) => {
-  const s = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453;
-  return s - Math.floor(s);
-};
 /** a line cut into steps of `step` metres at most (its points kept), as (x, y) in metres */
 export function subdivide(pts: readonly [number, number][], step: number): [number, number][] {
   const out: [number, number][] = [];
@@ -351,7 +398,7 @@ export const BARRIER_SKIRT_M = 0.6;
 export function barrierMesh(line: readonly [number, number][], spec: BarrierSpec, ground: GroundAt): DetailMesh | null {
   if (line.length < 2) return null;
   const closed = line.length > 3 && line[0]![0] === line.at(-1)![0] && line[0]![1] === line.at(-1)![1];
-  const pts = subdivide(line, spec.kind === "hedge" ? 1.2 : 3);
+  const pts = subdivide(line, spec.kind === "hedge" ? 2 : 3);
   if (closed) pts.pop();
   if (pts.length < 2) return null;
   const n = pts.length,
@@ -367,6 +414,7 @@ export function barrierMesh(line: readonly [number, number][], spec: BarrierSpec
         g = ground(x, y);
       positions.push(x, y, g - BARRIER_SKIRT_M, x, y, g + spec.height);
     }
+    const solids: number[] = [];
     for (let i = 0; i < segs; i++) {
       const j = (i + 1) % n;
       const b0 = 2 * i,
@@ -374,8 +422,17 @@ export function barrierMesh(line: readonly [number, number][], spec: BarrierSpec
         b1 = 2 * j,
         t1 = 2 * j + 1;
       triangles.push(b0, b1, t1, b0, t1, t0);
+      solids.push(
+        pts[i]![0],
+        pts[i]![1],
+        pts[j]![0],
+        pts[j]![1],
+        Math.min(positions[3 * b0 + 2]!, positions[3 * b1 + 2]!),
+        Math.min(positions[3 * t0 + 2]!, positions[3 * t1 + 2]!),
+        0.03,
+      );
     }
-    return { positions, triangles, tag };
+    return { positions, triangles, tag, solids };
   }
   const half = Math.max(spec.thickness, 0.04) / 2;
   const topHalf = spec.kind === "hedge" ? half * 0.72 : half;
@@ -410,8 +467,19 @@ export function barrierMesh(line: readonly [number, number][], spec: BarrierSpec
     }
     positions.push(lx, ly, foot, tlx, tly, top, rx, ry, foot, trx, try_, top);
   }
+  const solids: number[] = [];
   for (let i = 0; i < segs; i++) {
     const j = (i + 1) % n;
+    // (its solid: the piece's axis, its lower foot, its lower top — never a block the eye does not see)
+    solids.push(
+      pts[i]![0],
+      pts[i]![1],
+      pts[j]![0],
+      pts[j]![1],
+      Math.min(positions[12 * i + 2]!, positions[12 * j + 2]!),
+      Math.min(positions[12 * i + 5]!, positions[12 * j + 5]!),
+      half,
+    );
     const [lb0, lt0, rb0, rt0] = [4 * i, 4 * i + 1, 4 * i + 2, 4 * i + 3];
     const [lb1, lt1, rb1, rt1] = [4 * j, 4 * j + 1, 4 * j + 2, 4 * j + 3];
     triangles.push(lb0, lb1, lt1, lb0, lt1, lt0); // its left face
@@ -423,7 +491,7 @@ export function barrierMesh(line: readonly [number, number][], spec: BarrierSpec
     const e = 4 * (n - 1);
     triangles.push(0, 2, 3, 0, 3, 1, e, e + 1, e + 3, e, e + 3, e + 2);
   }
-  return { positions, triangles, tag };
+  return { positions, triangles, tag, solids };
 }
 
 /** a pool's coping's width [m] and its height over the water */
@@ -445,6 +513,7 @@ const signedArea = (r: readonly [number, number][]) => {
 export function poolMesh(
   rings: readonly (readonly [number, number][])[],
   ground: GroundAt,
+  lit = false,
 ): { water: DetailMesh; coping: DetailMesh } | null {
   const outer = rings[0]?.slice();
   if (!outer || outer.length < 3) return null;
@@ -464,7 +533,11 @@ export function poolMesh(
     zc = zw + 0.05;
   const cut = earcut(rings.map((r) => r.map((p) => [p[0], p[1]] as [number, number])));
   if (!cut.triangles.length) return null;
-  const water: DetailMesh = { positions: [], triangles: cut.triangles.slice(), tag: (POOL_TAG | POOL_WATER) >>> 0 };
+  const water: DetailMesh = {
+    positions: [],
+    triangles: cut.triangles.slice(),
+    tag: (POOL_TAG | (lit ? POOL_WATER_LIT : POOL_WATER)) >>> 0,
+  };
   for (const [x, y] of cut.points) water.positions.push(x, y, zw);
   if ((cut.points.length & 1) === 1) water.positions.push(cut.points[0]![0], cut.points[0]![1], zw);
   // (the coping: the outer ring and its offset outwards — anticlockwise, outwards is to the right of the way —; then its side)
@@ -489,4 +562,153 @@ export function poolMesh(
     coping.triangles.push(a + 1, b + 1, b + 2, a + 1, b + 2, a + 2); // its side
   }
   return { water, coping };
+}
+
+/** a gate's opening on its line: its two ends [m] and whether a leaf hangs in it */
+export interface GateOpening {
+  a: [number, number];
+  b: [number, number];
+  leaf: boolean;
+}
+/**
+ * CP5: a barrier's line [m] cut at its gates — each gate within `tol` metres of the line its opening of its width, centred on its foot
+ * on the line (openings that meet merged) —: the line's pieces left (none under 0.3 m) and the openings.
+ */
+export function cutAtGates(
+  line: readonly [number, number][],
+  gates: readonly { x: number; y: number; width: number; leaf: boolean }[],
+  tol = 0.8,
+): { pieces: [number, number][][]; openings: GateOpening[] } {
+  const cum = [0];
+  for (let i = 1; i < line.length; i++) cum.push(cum[i - 1]! + Math.hypot(line[i]![0] - line[i - 1]![0], line[i]![1] - line[i - 1]![1]));
+  const total = cum.at(-1)!;
+  const cuts: { s0: number; s1: number; leaf: boolean }[] = [];
+  for (const g of gates) {
+    let best = tol,
+      at = -1;
+    for (let i = 0; i + 1 < line.length; i++) {
+      const [ax, ay] = line[i]!,
+        [bx, by] = line[i + 1]!;
+      const dx = bx - ax,
+        dy = by - ay,
+        L2 = dx * dx + dy * dy || 1;
+      const t = Math.max(0, Math.min(1, ((g.x - ax) * dx + (g.y - ay) * dy) / L2));
+      const d = Math.hypot(ax + t * dx - g.x, ay + t * dy - g.y);
+      if (d < best) {
+        best = d;
+        at = cum[i]! + t * (cum[i + 1]! - cum[i]!);
+      }
+    }
+    if (at < 0) continue;
+    cuts.push({ s0: Math.max(0, at - g.width / 2), s1: Math.min(total, at + g.width / 2), leaf: g.leaf });
+  }
+  if (!cuts.length) return { pieces: [line.map((p) => [p[0], p[1]] as [number, number])], openings: [] };
+  cuts.sort((a, b) => a.s0 - b.s0);
+  const merged: typeof cuts = [];
+  for (const c of cuts) {
+    const last = merged.at(-1);
+    if (last && c.s0 <= last.s1) {
+      last.s1 = Math.max(last.s1, c.s1);
+      last.leaf &&= c.leaf;
+    } else merged.push({ ...c });
+  }
+  const pointAt = (s: number): [number, number] => {
+    let i = 0;
+    while (i + 2 < cum.length && cum[i + 1]! < s) i++;
+    const L = cum[i + 1]! - cum[i]! || 1,
+      t = (s - cum[i]!) / L;
+    return [line[i]![0] + (line[i + 1]![0] - line[i]![0]) * t, line[i]![1] + (line[i + 1]![1] - line[i]![1]) * t];
+  };
+  const piece = (s0: number, s1: number) => {
+    const out: [number, number][] = [pointAt(s0)];
+    for (let i = 1; i + 1 < line.length; i++) if (cum[i]! > s0 && cum[i]! < s1) out.push([line[i]![0], line[i]![1]]);
+    out.push(pointAt(s1));
+    return out;
+  };
+  const pieces: [number, number][][] = [],
+    openings: GateOpening[] = [];
+  let s = 0;
+  for (const c of merged) {
+    if (c.s0 - s >= 0.3) pieces.push(piece(s, c.s0));
+    if (c.s1 - c.s0 >= 0.5) openings.push({ a: pointAt(c.s0), b: pointAt(c.s1), leaf: c.leaf });
+    s = c.s1;
+  }
+  if (total - s >= 0.3) pieces.push(piece(s, total));
+  return { pieces, openings };
+}
+
+/** how far a gate's leaves stand open [rad] (swung into the plot, as a gate left open for the car) */
+export const GATE_OPEN_RAD = (70 * Math.PI) / 180;
+/**
+ * CP5: a gate's pieces in its opening: its two pillars (a wall's: masonry a little over it; a fence's or a hedge's: posts) and its leaf
+ * — one under 2 m, two over — of painted bars (a wooden one in a hedge or a wooden fence), standing open by GATE_OPEN_RAD into one side
+ * (its seed's). An opening without a leaf (an entrance, a town's gate) only its pillars. All solid.
+ */
+export function gateMesh(o: GateOpening, spec: BarrierSpec, ground: GroundAt): DetailMesh[] {
+  const dx = o.b[0] - o.a[0],
+    dy = o.b[1] - o.a[1],
+    w = Math.hypot(dx, dy);
+  if (w < 0.3) return [];
+  const ux = dx / w,
+    uy = dy / w;
+  const masonry = spec.kind === "wall" || spec.kind === "cityWall" || spec.kind === "retaining";
+  const side = masonry ? Math.max(spec.thickness + 0.15, 0.4) : 0.12;
+  const H = spec.kind === "retaining" ? 1.2 : spec.height;
+  const wood = spec.mat === BarrierMat.Wood || spec.kind === "hedge";
+  const pillarSpec: BarrierSpec = {
+    kind: "wall",
+    mat: masonry ? spec.mat : wood ? BarrierMat.Wood : BarrierMat.MetalSheet,
+    height: H + (masonry ? 0.15 : 0.1),
+    thickness: side,
+    open: false,
+  };
+  const out: DetailMesh[] = [];
+  for (const [px, py, k] of [
+    [o.a[0], o.a[1], -1],
+    [o.b[0], o.b[1], 1],
+  ] as const) {
+    // (each pillar outside the opening, its inner face on the opening's end)
+    const cx = px + k * ux * (side / 2),
+      cy = py + k * uy * (side / 2);
+    const m = barrierMesh(
+      [
+        [cx - (ux * side) / 2, cy - (uy * side) / 2],
+        [cx + (ux * side) / 2, cy + (uy * side) / 2],
+      ],
+      pillarSpec,
+      ground,
+    );
+    if (m) out.push(m);
+  }
+  if (!o.leaf) return out;
+  const leaves = w > 2 ? 2 : 1;
+  const len = w / leaves - 0.04;
+  const sgn = hash1(Math.round(o.a[0] * 10), Math.round(o.a[1] * 10)) < 0.5 ? 1 : -1;
+  const leafSpec: BarrierSpec = {
+    kind: "fence",
+    mat: wood ? BarrierMat.Wood : BarrierMat.Railing,
+    // (its foot 5 cm over the ground — the ground below lifted by that and the skirt —: its top at its height over the ground)
+    height: Math.min(2, Math.max(1.1, masonry ? H : Math.min(H, 1.6))) - 0.05 - BARRIER_SKIRT_M,
+    thickness: 0,
+    open: true,
+  };
+  const c = Math.cos(GATE_OPEN_RAD),
+    sn = Math.sin(GATE_OPEN_RAD) * sgn;
+  for (let l = 0; l < leaves; l++) {
+    // (hinged at its pillar: a's leaf along +u turned, b's along −u turned the same side)
+    const [hx, hy, dirx, diry] = l === 0 ? [o.a[0], o.a[1], ux, uy] : [o.b[0], o.b[1], -ux, -uy];
+    const s2 = l === 0 ? sn : -sn;
+    const rx = dirx * c - diry * s2,
+      ry = dirx * s2 + diry * c;
+    const m = barrierMesh(
+      [
+        [hx, hy],
+        [hx + rx * len, hy + ry * len],
+      ],
+      leafSpec,
+      (x, y) => ground(x, y) + 0.05 + BARRIER_SKIRT_M,
+    );
+    if (m) out.push(m);
+  }
+  return out;
 }

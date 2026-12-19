@@ -4,17 +4,17 @@ import { App, E2E, stopServer } from "./lib/app";
 import { readPng } from "./lib/png";
 import { EARTH_SETTINGS } from "./lib/plan-views";
 
-// PLAN-CLOTURES-PISCINES-AAA CP4 — the walls, fences, hedges and pools of Overture's base theme (system/barriers.ts: their triangles
-// in the near scene's meshes, scenery-raster.ts meshVs/meshShade, trace.wgsl barrierLook): over Hyères' detached houses (BP_SITE,
-// 68 barriers and 27 pools within 300 m in the 2026-10-21 release) from 70 m and 12 m over the ground, and over Paris' Passy terraces
-// (retaining walls, walls, hedges) from 40 m — each view with them (counted: barriers, pools, triangles), then without
-// (renderer.barriersOn false — the A/B's lever: the scene rebuilt), then with them again (the A/A: the noise floor — the PSNR with/
-// without must fall below it), the frame's interval each way (the GPU's completions — a look, not the pass's cost). Each shot once
-// the tiles, the scene and the far buildings' layer are all in.
+// PLAN-CLOTURES-PISCINES-AAA CP4 — class: contract. The walls, fences, hedges and pools of Overture's base theme (system/barriers.ts:
+// their triangles in the near scene's meshes, scenery-raster.ts meshVs/meshShade, trace.wgsl barrierLook): over Hyères' detached houses
+// from 70 m and 12 m over the ground, and over Paris' Passy from 70 m — each view without them (renderer.barriersOn false — the A/B's
+// lever: the scene rebuilt), with them (counted: barriers, pools, triangles), then without again (the A/A: the noise floor); the pixels
+// they change where the two without agree must be over 0.25 % (a global PSNR drowns at 12 m in a near tree's and the lamps' own
+// change from one scene to the next), the frame's interval each way (the GPU's completions — a look, not the pass's cost:
+// barriers-cp5-cp6 measures it). Each shot once the tiles, the scene and the far buildings' layer are all in.
+// What it learns: passing, the barriers and pools are drawn where the data put them; failing, a count or the image's change.
 // BP_OUT: the shots (remote-results/barriers-pools). BP_ISO: the time (a July morning).
-// Duration: ~5 min on this Mac.
-// Done when: each view's scene holds barriers (and Hyères' pools), its shot differs from the one without them more than from its
-// own repeat, no GPU error.
+// Duration: ~8 min on the M1 Max headless (~5 views' scenes rebuilt three times).
+// Done when: each view's scene holds barriers (and Hyères' pools), they change its image beyond the A/A's noise, no GPU error.
 const OUT = process.env.BP_OUT ?? "remote-results/barriers-pools";
 const ISO = process.env.BP_ISO ?? "2026-07-10T08:30:00Z";
 const VIEWS = [
@@ -93,13 +93,17 @@ test.skipIf(!E2E)(
       for (const v of VIEWS) {
         await app.scenario(`${v.key} (${v.lat}, ${v.lon}, ${v.alt} m)`);
         await app.step(`${v.key} : sans`);
-        await app.js(`(() => { __bh.renderer.barriersOn = false; __bh.freeze(false); return 1; })()`);
+        await app.js(`(() => { __bh.renderer.barriersOn = false; return 1; })()`);
+        // (rule 13: frozen before it is placed — its cockpit set by ten steps of the frozen clock —, frozen while the world loads)
         await app.js(
-          `(() => { __bh.game.setDate("${ISO}"); __bh.game.flyAt(${v.lat}, ${v.lon}, ${v.alt}, ${v.hdg}, 0); __bh.settings.shipMount = "cockpit"; document.body.classList.add("hide-ui"); return 1; })()`,
+          `(() => { __bh.freeze(true); __bh.game.setDate("${ISO}"); __bh.game.flyAt(${v.lat}, ${v.lon}, ${v.alt}, ${v.hdg}, 0); __bh.settings.shipMount = "cockpit"; for (let i = 0; i < 10; i++) __bh.step(1 / 30); __bh.refresh(); __bh.camera.viewReset(); __bh.camera.setLook(0, ${v.pitch}); document.body.classList.add("hide-ui"); return 1; })()`,
         );
+        // (the cockpit applied: a mount set while frozen is not — the world let run 0.8 s, then frozen again)
         await app.js(
-          `new Promise((q) => setTimeout(() => { __bh.camera.setLook(0, ${v.pitch}); __bh.game.setDate("${ISO}"); __bh.freeze(true); q(1); }, 800))`,
+          `(() => { __bh.freeze(false); __bh.settings.shipMount = "cockpit"; __bh.refresh(); __bh.camera.viewReset(); __bh.camera.setLook(0, ${v.pitch}); return 1; })()`,
         );
+        await Bun.sleep(800);
+        await app.js(`(() => { __bh.freeze(true); __bh.camera.setLook(0, ${v.pitch}); return 1; })()`);
         await app.waitOptional(`(() => { __bh.touch(); return __bh.renderer.earthScenery.stats().pending; })()`, 15_000);
         await ready(NONE);
         await frames(90);

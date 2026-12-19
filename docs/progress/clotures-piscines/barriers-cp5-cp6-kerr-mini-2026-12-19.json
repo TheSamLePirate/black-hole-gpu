@@ -1,0 +1,298 @@
+{
+ "view": {
+  "lat": 43.1177,
+  "lon": 6.1217,
+  "alt": 70,
+  "hdg": 30,
+  "pitch": -32
+ },
+ "day": {
+  "all": {
+   "barriers": 2401,
+   "pools": 1185,
+   "gates": 263,
+   "plausibleBarriers": 1109,
+   "cadastreTiles": 9,
+   "barrierSolids": 38289,
+   "detailTriangles": 174215,
+   "budgetLimited": true,
+   "surveyError": null,
+   "pipeline": "raster",
+   "mount": "cockpit",
+   "cost": {
+    "gpu": {
+     "p50": 29.7,
+     "p95": 32.8,
+     "n": 90,
+     "fps": 60.5
+    },
+    "passes": {
+     "display": 20.743,
+     "ship: shading (MSAA)": 16.342,
+     "terrain raster visibility": 5.284,
+     "earth lite (raster)": 3.291,
+     "taau": 2.495,
+     "earth lite: light": 1.641,
+     "scenery raster cull": 2.272,
+     "ship: own mask": 1.483,
+     "aerial perspective": 0.534,
+     "resolve": 0.512,
+     "earth lite: finishing": 0.549,
+     "temporal": 0.572,
+     "cockpit mask": 0.773,
+     "clouds (half)": 0.262,
+     "occlusion depth": 0.255,
+     "clouds' history": 0.22,
+     "ship: into the scene": 0.243,
+     "bloom down 1": 0.21,
+     "clouds' shadow map": 0.065,
+     "earth raster: left pixels": 0.188,
+     "earth water (raster)": 0.14,
+     "earth water: tiles": 0.085,
+     "gather": 0.114,
+     "bloom down 2": 0.047,
+     "bloom down 3": 0.041,
+     "trace": 0.046,
+     "bloom up 1": 0.027,
+     "earth water: finishing": 0.028,
+     "clouds' light volume": 0.033,
+     "bloom down 4": 0.014,
+     "bloom up 2": 0.007,
+     "bloom up 3": 0.004,
+     "sky ambient": 0.185,
+     "ship probe: trace": 0.886
+    },
+    "sum": 60.766,
+    "w": 864,
+    "h": 486
+   }
+  },
+  "osm": {
+   "barriers": 1292,
+   "pools": 1185,
+   "gates": 263,
+   "plausibleBarriers": 0,
+   "cadastreTiles": 0,
+   "barrierSolids": 29465,
+   "detailTriangles": 127159,
+   "budgetLimited": true,
+   "surveyError": null,
+   "pipeline": "raster",
+   "mount": "cockpit",
+   "cost": {
+    "gpu": {
+     "p50": 28.8,
+     "p95": 34.7,
+     "n": 90,
+     "fps": 60.1
+    },
+    "passes": {
+     "display": 20.78,
+     "ship: shading (MSAA)": 16.409,
+     "ship: own mask": 14.737,
+     "terrain raster visibility": 4.993,
+     "earth lite (raster)": 3.34,
+     "taau": 2.498,
+     "scenery raster cull": 2.308,
+     "earth lite: light": 1.658,
+     "clouds' shadow map": 0.059,
+     "resolve": 0.507,
+     "cockpit mask": 1.163,
+     "earth lite: finishing": 0.542,
+     "temporal": 0.556,
+     "aerial perspective": 0.558,
+     "occlusion depth": 0.249,
+     "ship: into the scene": 0.254,
+     "bloom down 1": 0.213,
+     "clouds' history": 0.219,
+     "clouds (half)": 0.239,
+     "earth raster: left pixels": 0.2,
+     "earth water (raster)": 0.14,
+     "earth water: tiles": 0.086,
+     "bloom down 2": 0.047,
+     "bloom down 3": 0.041,
+     "clouds' light volume": 0.031,
+     "trace": 0.04,
+     "earth water: finishing": 0.028,
+     "bloom up 1": 0.027,
+     "gather": 0.083,
+     "bloom down 4": 0.014,
+     "bloom up 2": 0.007,
+     "bloom up 3": 0.004,
+     "ship probe: trace": 0.834,
+     "sky ambient": 0.188
+    },
+    "sum": 68.951,
+    "w": 864,
+    "h": 486
+   }
+  },
+  "none": {
+   "barriers": 0,
+   "pools": 0,
+   "gates": 0,
+   "plausibleBarriers": 0,
+   "cadastreTiles": 0,
+   "barrierSolids": 0,
+   "detailTriangles": 0,
+   "budgetLimited": true,
+   "surveyError": null,
+   "pipeline": "raster",
+   "mount": "cockpit",
+   "cost": {
+    "gpu": {
+     "p50": 27.3,
+     "p95": 30.3,
+     "n": 90,
+     "fps": 59.9
+    },
+    "passes": {
+     "display": 20.334,
+     "ship: shading (MSAA)": 16.233,
+     "ship: own mask": 15.109,
+     "terrain raster visibility": 4.4,
+     "earth lite (raster)": 3.195,
+     "taau": 2.469,
+     "scenery raster cull": 2.216,
+     "earth lite: light": 1.58,
+     "cockpit mask": 0.985,
+     "aerial perspective": 0.589,
+     "temporal": 0.576,
+     "resolve": 0.502,
+     "earth lite: finishing": 0.557,
+     "ship: into the scene": 0.237,
+     "gather": 0.188,
+     "occlusion depth": 0.246,
+     "bloom down 1": 0.208,
+     "clouds (half)": 0.218,
+     "clouds' history": 0.214,
+     "earth raster: left pixels": 0.188,
+     "earth water (raster)": 0.142,
+     "clouds' shadow map": 0.072,
+     "earth water: tiles": 0.081,
+     "bloom down 2": 0.047,
+     "clouds' light volume": 0.03,
+     "bloom down 3": 0.041,
+     "trace": 0.042,
+     "earth water: finishing": 0.031,
+     "bloom up 1": 0.026,
+     "bloom down 4": 0.014,
+     "bloom up 2": 0.007,
+     "bloom up 3": 0.004,
+     "ship probe: trace": 0.846,
+     "sky ambient": 0.195
+    },
+    "sum": 70.307,
+    "w": 864,
+    "h": 486
+   }
+  },
+  "delta": {
+   "display": 0.409,
+   "ship: shading (MSAA)": 0.109,
+   "terrain raster visibility": 0.884,
+   "earth lite (raster)": 0.096,
+   "taau": 0.026,
+   "earth lite: light": 0.061,
+   "scenery raster cull": 0.056,
+   "ship: own mask": -13.626,
+   "aerial perspective": -0.055,
+   "resolve": 0.01,
+   "earth lite: finishing": -0.008,
+   "temporal": -0.004,
+   "cockpit mask": -0.212,
+   "clouds (half)": 0.044,
+   "occlusion depth": 0.009,
+   "clouds' history": 0.006,
+   "ship: into the scene": 0.006,
+   "bloom down 1": 0.002,
+   "clouds' shadow map": -0.007,
+   "earth raster: left pixels": 0,
+   "earth water (raster)": -0.002,
+   "earth water: tiles": 0.004,
+   "gather": -0.074,
+   "bloom down 2": 0,
+   "bloom down 3": 0,
+   "trace": 0.004,
+   "bloom up 1": 0.001,
+   "earth water: finishing": -0.003,
+   "clouds' light volume": 0.003,
+   "bloom down 4": 0,
+   "bloom up 2": 0,
+   "bloom up 3": 0,
+   "sky ambient": -0.01,
+   "ship probe: trace": 0.04
+  }
+ },
+ "contact": {
+  "with": {
+   "n": 5,
+   "blocked": 5,
+   "pts": [
+    [
+     -463.3267364501953,
+     118.23437881469727,
+     82.8357177734375
+    ],
+    [
+     -464.50848388671875,
+     134.927490234375,
+     83.58590087890624
+    ],
+    [
+     -455.8157501220703,
+     -32.277146339416504,
+     78.88810882568359
+    ],
+    [
+     -462.58154296875,
+     -16.697993278503418,
+     79.72570190429687
+    ],
+    [
+     -463.39227294921875,
+     -1.6970255076885223,
+     79.96279296875
+    ]
+   ]
+  },
+  "without": {
+   "n": 5,
+   "blocked": 1,
+   "pts": [
+    [
+     -463.3267364501953,
+     118.23437881469727,
+     82.8357177734375
+    ],
+    [
+     -464.50848388671875,
+     134.927490234375,
+     83.58590087890624
+    ],
+    [
+     -455.8157501220703,
+     -32.277146339416504,
+     78.88810882568359
+    ],
+    [
+     -462.58154296875,
+     -16.697993278503418,
+     79.72570190429687
+    ],
+    [
+     -463.39227294921875,
+     -1.6970255076885223,
+     79.96279296875
+    ]
+   ]
+  }
+ },
+ "night": {
+  "with": 1182,
+  "aa": 181,
+  "mount": "around"
+ },
+ "gpuErrors": 0,
+ "fails": []
+}

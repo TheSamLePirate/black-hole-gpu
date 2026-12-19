@@ -1,7 +1,15 @@
 import { expect, test } from "bun:test";
 import { PbfWriter } from "pbf";
+import { BarrierSolids } from "../src/system/barrier-solids";
+import { cadastreTile, pickStyle, plausibleBarriers, seedOf, styleAt } from "../src/system/plausible-barriers";
 import {
   BARRIER_OPEN,
+  BARRIER_SOLID_STRIDE,
+  cutAtGates,
+  GATE_OPEN_RAD,
+  gateMesh,
+  gateWidth,
+  POOL_WATER_LIT,
   BARRIER_SKIRT_M,
   BARRIER_TAG,
   BarrierMat,
@@ -19,7 +27,7 @@ import {
 // PLAN-CLOTURES-PISCINES-AAA CP0: the walls, fences, hedges and pools of Overture's base theme — their specs from OSM's tags, their
 // triangles on the ground.
 
-type Feat = { type: 2 | 3; props: Record<string, string>; rings: [number, number][][] };
+type Feat = { type: 1 | 2 | 3; props: Record<string, string>; rings: [number, number][][] };
 const zz = (n: number) => (n << 1) ^ (n >> 31);
 /** a vector tile (extent 4096): each layer its features, string properties */
 function tile(layers: Record<string, Feat[]>): Uint8Array {
@@ -46,7 +54,7 @@ function tile(layers: Record<string, Feat[]>): Uint8Array {
               for (const r of s.rings) {
                 g.push((1 << 3) | 1, zz(r[0]![0] - cx), zz(r[0]![1] - cy));
                 [cx, cy] = r[0]!;
-                g.push(((r.length - 1) << 3) | 2);
+                if (r.length > 1) g.push(((r.length - 1) << 3) | 2);
                 for (let i = 1; i < r.length; i++) {
                   g.push(zz(r[i]![0] - cx), zz(r[i]![1] - cy));
                   [cx, cy] = r[i]!;
@@ -362,4 +370,220 @@ test("CP1: packed after the scene's other meshes — each piece's vertices from 
   // (its triangles index into its own vertices)
   const tri0 = triangleOffset * 4 + 3 * (1 + wall.triangles.length / 3);
   expect(u[tri0]).toBe(firstFence + fence.triangles[0]!);
+});
+
+// CP5 — gates, solids, lit pools; CP6 — the cadastre's plausible boundaries.
+
+test("CP5: a tile's gates — the gate classes kept as points, their opening's width from the tag or the seed", () => {
+  const t = tile({
+    infrastructure: [
+      { type: 1, props: { subtype: "barrier", class: "gate", source_tags: '{"barrier":"gate","width":"4"}' }, rings: [[[100, 100]]] },
+      { type: 1, props: { subtype: "barrier", class: "entrance" }, rings: [[[200, 100]]] },
+      { type: 1, props: { subtype: "barrier", class: "bollard" }, rings: [[[300, 100]]] },
+      { type: 1, props: { subtype: "barrier", class: "lift_gate" }, rings: [[[400, 100]]] },
+    ],
+  });
+  const d = detailTile(t);
+  expect(d.gates.length).toBe(2);
+  expect(d.gates[0]).toMatchObject({ x: 100, y: 100, width: 4, leaf: true });
+  expect(d.gates[1]!.leaf).toBe(false);
+  expect(gateWidth("gate", {}, 0.2)).toBe(1);
+  expect(gateWidth("gate", {}, 0.8)).toBe(3);
+  expect(gateWidth("sally_port", {}, 0.2)).toBe(3.5);
+  expect(gateWidth("gate", { width: "20" }, 0.2)).toBe(8);
+});
+
+test("CP5: a line cut at its gate — the opening centred on the gate's foot, the pieces left; a gate off the line ignored", () => {
+  const line: [number, number][] = [
+    [0, 0],
+    [10, 0],
+    [10, 10],
+  ];
+  const c = cutAtGates(line, [{ x: 5, y: 0.3, width: 3, leaf: true }]);
+  expect(c.openings.length).toBe(1);
+  expect(c.openings[0]!.a[0]).toBeCloseTo(3.5, 5);
+  expect(c.openings[0]!.b[0]).toBeCloseTo(6.5, 5);
+  expect(c.pieces.length).toBe(2);
+  expect(c.pieces[0]).toEqual([
+    [0, 0],
+    [3.5, 0],
+  ]);
+  expect(c.pieces[1]![0]![0]).toBeCloseTo(6.5, 5);
+  expect(c.pieces[1]!.at(-1)).toEqual([10, 10]);
+  // (two gates that meet: one opening; a gate 2 m off: none)
+  const m = cutAtGates(line, [
+    { x: 4, y: 0, width: 2, leaf: true },
+    { x: 5.5, y: 0, width: 2, leaf: false },
+  ]);
+  expect(m.openings.length).toBe(1);
+  expect(m.openings[0]!.leaf).toBe(false);
+  expect(cutAtGates(line, [{ x: 5, y: 2, width: 3, leaf: true }]).openings.length).toBe(0);
+});
+
+test("CP5: a gate's pieces — two pillars and a leaf (two over 2 m) swung open, all solid; an opening without a leaf its pillars", () => {
+  const spec = barrierOf("wall", {})!;
+  const g = gateMesh({ a: [0, 0], b: [3, 0], leaf: true }, spec, () => 10);
+  // (two pillars, two leaves)
+  expect(g.length).toBe(4);
+  for (const m of g) expect(m.solids?.length).toBeGreaterThan(0);
+  const leaf = g[2]!;
+  expect(leaf.tag & BARRIER_OPEN).toBe(BARRIER_OPEN);
+  // (the leaf hinged at a, turned by GATE_OPEN_RAD off the line: its tip at 1.46 m)
+  const tip = [leaf.positions[6]!, leaf.positions[7]!];
+  expect(Math.abs(Math.atan2(tip[1]!, tip[0]!))).toBeCloseTo(GATE_OPEN_RAD, 3);
+  expect(Math.hypot(tip[0]!, tip[1]!)).toBeCloseTo(1.46, 3);
+  // (its foot 5 cm over the ground, its top at the wall's height)
+  expect(leaf.positions[2]).toBeCloseTo(10.05, 5);
+  expect(leaf.positions[5]).toBeCloseTo(10 + 1.8, 5);
+  expect(gateMesh({ a: [0, 0], b: [1, 0], leaf: true }, spec, () => 0).length).toBe(3);
+  expect(gateMesh({ a: [0, 0], b: [3, 0], leaf: false }, spec, () => 0).length).toBe(2);
+});
+
+test("CP5: a barrier's solids — a piece a step, its lower foot and top, its half thickness; a see-through fence thin", () => {
+  const wall = barrierMesh(
+    [
+      [0, 0],
+      [6, 0],
+    ],
+    barrierOf("wall", {})!,
+    (x) => x * 0.1,
+  )!;
+  const s = wall.solids!;
+  expect(s.length).toBe(2 * BARRIER_SOLID_STRIDE);
+  expect(s.slice(0, 4)).toEqual([0, 0, 3, 0]);
+  // (its bottom the lower foot — the skirt under it —, its top the lower top)
+  expect(s[4]).toBeCloseTo(0 - BARRIER_SKIRT_M, 5);
+  expect(s[5]).toBeCloseTo(1.8, 5);
+  expect(s[6]).toBeCloseTo(0.125, 5);
+  const fence = barrierMesh(
+    [
+      [0, 0],
+      [3, 0],
+    ],
+    barrierOf("fence", {})!,
+    () => 0,
+  )!;
+  expect(fence.solids![6]).toBeCloseTo(0.03, 5);
+});
+
+test("CP5: the solids' grid — a capsule against a wall blocked, beside it free, over a low one supported", () => {
+  const v = new Float32Array([0, 0, 10, 0, -0.6, 1.8, 0.125, 0, 20, 10, 20, -0.6, 0.2, 0.2]);
+  const g = new BarrierSolids(v);
+  expect(g.count).toBe(2);
+  expect(g.at([5, 0.3, 0], 0.3, 1.8, 0.25).blocked).toBe(true);
+  expect(g.at([5, 1, 0], 0.3, 1.8, 0.25).blocked).toBe(false);
+  // (the low wall: its top 0.2 m, within a step — stood on)
+  const low = g.at([5, 20, 0], 0.3, 1.8, 0.25);
+  expect(low.blocked).toBe(false);
+  expect(low.support).toBeCloseTo(0.2, 5);
+  // (the walker on the wall's top: over it, not blocked)
+  expect(g.at([5, 0, 1.8], 0.3, 1.8, 0.25).blocked).toBe(false);
+  expect(g.near(5, 0.5, 0.5).length).toBe(1);
+  expect(g.near(5, 10, 0.5).length).toBe(0);
+  expect(g.piece(0).corners.length).toBe(4);
+});
+
+test("CP5: a pool lit at night carries its own tag", () => {
+  const ring: [number, number][] = [
+    [0, 0],
+    [8, 0],
+    [8, 4],
+    [0, 4],
+  ];
+  expect(poolMesh([ring], () => 0, true)!.water.tag).toBe((POOL_TAG | POOL_WATER_LIT) >>> 0);
+  expect(poolMesh([ring], () => 0)!.water.tag).toBe((POOL_TAG | POOL_WATER) >>> 0);
+});
+
+test("CP6: the cadastre tile — its plots (id, area) and buildings", () => {
+  const t = tile({
+    parcelles: [
+      {
+        type: 3,
+        props: { id: "83069000AL0132", contenance: "640" },
+        rings: [
+          [
+            [0, 0],
+            [100, 0],
+            [100, 100],
+            [0, 100],
+            [0, 0],
+          ],
+        ],
+      },
+    ],
+    batiments: [
+      {
+        type: 3,
+        props: { type: "01" },
+        rings: [
+          [
+            [10, 10],
+            [30, 10],
+            [30, 30],
+            [10, 30],
+            [10, 10],
+          ],
+        ],
+      },
+    ],
+  });
+  const c = cadastreTile(t);
+  expect(c.plots.length).toBe(1);
+  expect(c.plots[0]).toMatchObject({ id: "83069000AL0132", area: 640 });
+  expect(c.buildings.length).toBe(1);
+});
+
+test("CP6: the plausible boundaries — a built plot's, a shared one once, none along a house nor where OSM maps one", () => {
+  // (two plots side by side 20 × 30 m, a house in each — the left one's on its west boundary —, and a third without a building)
+  const sq = (x0: number, y0: number, x1: number, y1: number): [number, number][] => [
+    [x0, y0],
+    [x1, y0],
+    [x1, y1],
+    [x0, y1],
+    [x0, y0],
+  ];
+  const plots = [
+    { id: "A", area: 600, ring: sq(0, 0, 20, 30) },
+    { id: "B", area: 600, ring: sq(20, 0, 40, 30) },
+    { id: "C", area: 600, ring: sq(40, 0, 60, 30) },
+  ];
+  const buildings = [sq(0, 10, 10, 20), sq(25, 10, 35, 20)];
+  const out = plausibleBarriers({ plots, buildings }, [], "north");
+  const edges = out.flatMap((o) => o.line.slice(1).map((b, i) => [o.line[i]!, b, o.plot] as const));
+  // (C unbuilt: none of its own; the shared A|B boundary once, A's)
+  expect(out.every((o) => o.plot !== "C")).toBe(true);
+  const shared = edges.filter(([a, b]) => a[0] === 20 && b[0] === 20);
+  expect(shared.length).toBe(1);
+  expect(shared[0]![2]).toBe("A");
+  // (A's west boundary runs along its house from y 10 to 20: that edge — the whole west side, one edge — left out)
+  expect(edges.some(([a, b]) => a[0] === 0 && b[0] === 0)).toBe(false);
+  // (B's east boundary — shared with C, which is not built — is B's)
+  expect(edges.some(([a, b, p]) => a[0] === 40 && b[0] === 40 && p === "B")).toBe(true);
+  // (OSM maps a fence along B's south side: not drawn again)
+  const withOsm = plausibleBarriers(
+    { plots, buildings },
+    [
+      [
+        [20, 0.5],
+        [40, 0.5],
+      ],
+    ],
+    "north",
+  );
+  const south = withOsm
+    .flatMap((o) => o.line.slice(1).map((b, i) => [o.line[i]!, b] as const))
+    .filter(([a, b]) => a[1] === 0 && b[1] === 0 && a[0] >= 20);
+  expect(south.length).toBe(0);
+  // (a boundary outside the tile's own square: not this tile's)
+  expect(plausibleBarriers({ plots, buildings }, [], "north", () => false).length).toBe(0);
+});
+
+test("CP6: the region's habits — the south's walls, the west's hedges; a plot's style its seed's", () => {
+  expect(styleAt(43.12, 6.12)).toBe("south");
+  expect(styleAt(49.12, -1.09)).toBe("west");
+  expect(styleAt(48.86, 2.29)).toBe("north");
+  expect(pickStyle("south", 0.1).kind).toBe("wall");
+  expect(pickStyle("west", 0.1).kind).toBe("hedge");
+  expect(seedOf("83069000AL0132")).toBe(seedOf("83069000AL0132"));
+  expect(seedOf("a")).not.toBe(seedOf("b"));
 });

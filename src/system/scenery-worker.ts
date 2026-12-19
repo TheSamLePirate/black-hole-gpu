@@ -24,13 +24,25 @@ import {
   CABLE_REACH_M,
   CABLE_SPANS_MAX,
 } from "./pylons";
-import { fetchRange, OVERTURE_BUCKET, OVERTURE_LIST, OVERTURE_Z, overtureReleases, overtureUrl, PmTiles } from "./pmtiles";
+import { fetchRange, gunzip, OVERTURE_BUCKET, OVERTURE_LIST, OVERTURE_Z, overtureReleases, overtureUrl, PmTiles } from "./pmtiles";
+import {
+  CADASTRE_Z,
+  CadastreCache,
+  type CadastreTile,
+  cadastreUrl,
+  PLAUSIBLE_REACH_M,
+  plausibleBarriers,
+  styleAt,
+} from "./plausible-barriers";
 import { overtureBaseUrl, TURBINE_MAX, TURBINE_REACH_M, TURBINE_Z, type Turbine, type TurbineMesh, turbineMesh } from "./turbines";
 import {
   BARRIER_REACH_HIGH_M,
   BARRIER_REACH_M,
   BARRIER_SEGMENTS_MAX,
   barrierMesh,
+  cutAtGates,
+  gateMesh,
+  POOL_LIT_SHARE,
   clipToTile,
   DetailCache,
   type DetailMesh,
@@ -219,6 +231,8 @@ const BDTOPO_RUNNERS = 6;
 const infrastructure = new InfrastructureCache();
 /** (PLAN-CLOTURES-PISCINES-AAA CP1) the base tiles' walls, fences, hedges and pools near the scenes, decoded */
 const detailTiles = new DetailCache();
+/** (CP6) the cadastre's tiles near the scenes, decoded */
+const cadastreTiles = new CadastreCache();
 const fetchCache = new Map<string, { status: number; headers: [string, string][]; body: ArrayBuffer }>();
 let fetchCacheBytes = 0;
 /** the cache's bound now: FETCH_CACHE_BYTES, or the request's own (lightSceneryStream on a small machine — SceneryRequest.fetchCacheMiB) */
@@ -558,6 +572,37 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
       if (surveyErrors.length < 4) surveyErrors.push(`infrastructure: ${String(e).slice(0, 200)}`);
       return null;
     }
+  })();
+  // (CP6: over France, the cadastre's plots within the plausible barriers' reach — asked now, read with the barriers; none on a failure)
+  const plausibleReach = Math.min(PLAUSIBLE_REACH_M, barrierReach);
+  const cadTiles = (async () => {
+    if (survey !== "ign" || q.barriers === false || q.barriersPlausible === false) return null;
+    const list = tilesWithin(CADASTRE_Z, q.lat, q.lon, plausibleReach);
+    const out: { t: (typeof list)[number]; tile: CadastreTile }[] = [];
+    let cursor = 0;
+    const read = async () => {
+      while (cursor < list.length && !gone.signal.aborted) {
+        const t = list[cursor++]!;
+        const url = cadastreUrl(t.x, t.y);
+        try {
+          const tile = await cadastreTiles.read(url, async () => {
+            const r = await fetch(url, { signal: live(AbortSignal.timeout(FETCH_MS)) });
+            count(r);
+            if (r.status === 204 || r.status === 404) return null;
+            if (!r.ok) throw new Error(`HTTP ${r.status}: ${url}`);
+            let b: Uint8Array = new Uint8Array(await r.arrayBuffer());
+            networkBytes += b.byteLength;
+            if (b[0] === 0x1f && b[1] === 0x8b) b = await gunzip(b);
+            return b;
+          });
+          out.push({ t, tile });
+        } catch (err) {
+          if (!gone.signal.aborted && surveyErrors.length < 4) surveyErrors.push(`cadastre: ${String(err).slice(0, 200)}`);
+        }
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(6, list.length) }, read));
+    return out;
   })();
   await raster(false);
   if (q.satellite) await raster(true);
@@ -2758,8 +2803,13 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
   // buffer's copy left to its neighbour), a pool by the tile holding its middle —, on the scene's ground, the nearest first, within
   // the segments' cap and the scene's bytes; none on any failure, the scene whole)
   const details: DetailMesh[] = [];
+  // (CP5: their solids for the walker and the drone — barriers.ts BARRIER_SOLID_STRIDE a piece —, the gates cut in their lines)
+  const barrierSolids: number[] = [];
   let barrierCount = 0,
     poolCount = 0,
+    gateCount = 0,
+    plausibleCount = 0,
+    cadastreCount = 0,
     detailTriangles = 0;
   try {
     const infra = await infraTiles;
@@ -2782,6 +2832,8 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
         line?: [number, number][];
         spec?: DetailTile["barriers"][number]["spec"];
         rings?: [number, number][][];
+        gates?: { x: number; y: number; width: number; leaf: boolean }[];
+        plausible?: boolean;
       };
       const cands: Cand[] = [];
       for (const { t, detail } of infra) {
@@ -2796,6 +2848,11 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
             lp = localPoint(frame, g.lat, g.lon, 0);
           return [lp[0], lp[1]];
         };
+        // (CP5: the tile's gates in the frame — its buffer's too: a line's piece near the tile's edge finds its gate there)
+        const gates = detail.gates.map((g) => {
+          const [x, y] = local(g);
+          return { x, y, width: g.width, leaf: g.leaf };
+        });
         for (const b of detail.barriers)
           for (const part of clipToTile(b.points, e)) {
             const line = part.map(local);
@@ -2804,7 +2861,18 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
             if (d > barrierReach) continue;
             const g0 = geo(part[0]!);
             if (objectMasks.length && maskedAt(g0.lat, g0.lon, objectMasks)) continue;
-            cands.push({ d, lat: g0.lat, lon: g0.lon, line, spec: b.spec });
+            let x0 = Infinity,
+              y0 = Infinity,
+              x1 = -Infinity,
+              y1 = -Infinity;
+            for (const [x, y] of line) {
+              x0 = Math.min(x0, x);
+              y0 = Math.min(y0, y);
+              x1 = Math.max(x1, x);
+              y1 = Math.max(y1, y);
+            }
+            const near = gates.filter((g) => g.x > x0 - 1 && g.x < x1 + 1 && g.y > y0 - 1 && g.y < y1 + 1);
+            cands.push({ d, lat: g0.lat, lon: g0.lon, line, spec: b.spec, gates: near });
           }
         for (const p of detail.pools) {
           const outer = p.rings[0];
@@ -2824,6 +2892,49 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
           cands.push({ d, lat: c.lat, lon: c.lon, rings: p.rings.map((r) => r.map(local)) });
         }
       }
+      // (CP6: the cadastre's built plots' boundaries where OSM maps none — its lines' axes the ones to keep clear of)
+      const cad = await cadTiles;
+      if (cad?.length) {
+        const osm: [[number, number], [number, number]][] = [];
+        for (const c of cands) if (c.line) for (let i = 0; i + 1 < c.line.length; i++) osm.push([c.line[i]!, c.line[i + 1]!]);
+        const region = styleAt(q.lat, q.lon);
+        const nz = 2 ** CADASTRE_Z;
+        for (const { t, tile } of cad) {
+          cadastreCount++;
+          const e = tile.extent;
+          const local = (p: { x: number; y: number }): [number, number] => {
+            const lon = ((t.x + p.x / e) / nz) * 360 - 180,
+              lat = (Math.atan(Math.sinh(Math.PI * (1 - (2 * (t.y + p.y / e)) / nz))) * 180) / Math.PI;
+            const lp = localPoint(frame, lat, lon, 0);
+            return [lp[0], lp[1]];
+          };
+          // (a boundary this tile's own: its middle in the tile's square)
+          const own = (a: [number, number], b: [number, number]) => {
+            const g = geoAt((a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
+            const tx = ((g.lon + 180) / 360) * nz,
+              r = g.lat * D,
+              ty = ((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * nz;
+            return Math.floor(tx) === t.x && Math.floor(ty) === t.y;
+          };
+          const lines = plausibleBarriers(
+            {
+              plots: tile.plots.map((pl) => ({ id: pl.id, area: pl.area, ring: pl.ring.map(local) })),
+              buildings: tile.buildings.map((b) => b.map(local)),
+            },
+            osm,
+            region,
+            own,
+          );
+          for (const l of lines) {
+            let d = Infinity;
+            for (const [x, y] of l.line) d = Math.min(d, Math.hypot(x, y));
+            if (d > plausibleReach) continue;
+            const g0 = geoAt(l.line[0]![0], l.line[0]![1]);
+            if (objectMasks.length && maskedAt(g0.lat, g0.lon, objectMasks)) continue;
+            cands.push({ d, lat: g0.lat, lon: g0.lon, line: l.line, spec: l.spec, plausible: true });
+          }
+        }
+      }
       cands.sort((a, b) => a.d - b.d);
       let segments = 0;
       for (const c of cands) {
@@ -2831,11 +2942,20 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
         if (c.rings && poolCount >= POOLS_MAX) continue;
         lastH = await height(c.lat, c.lon);
         const pieces: DetailMesh[] = [];
+        let gatesHere = 0;
         if (c.line && c.spec) {
-          const m = barrierMesh(c.line, c.spec, ground);
-          if (m) pieces.push(m);
+          // (CP5: its gates cut out — retaining walls hold the ground: none —, each opening its pillars and its leaf)
+          const cut = c.gates?.length && c.spec.kind !== "retaining" ? cutAtGates(c.line, c.gates) : { pieces: [c.line], openings: [] };
+          for (const part of cut.pieces) {
+            const m = barrierMesh(part, c.spec, ground);
+            if (m) pieces.push(m);
+          }
+          for (const o of cut.openings) pieces.push(...gateMesh(o, c.spec, ground));
+          gatesHere = cut.openings.length;
         } else if (c.rings) {
-          const m = poolMesh(c.rings, ground);
+          // (CP5: a third of them lit at night, by their centre's seed — the same pool lit every night)
+          const seed = Math.abs(Math.sin(c.lat * 91_733.1 + c.lon * 37_717.7) * 43_758.5453) % 1;
+          const m = poolMesh(c.rings, ground, seed < POOL_LIT_SHARE);
           if (m) pieces.push(m.water, m.coping);
         }
         if (!pieces.length) continue;
@@ -2848,10 +2968,13 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
         if (storedBytes + bytes > budget - 2 * 1024 * 1024) break;
         storedBytes += bytes;
         details.push(...pieces);
+        for (const m of pieces) if (m.solids) for (const v of m.solids) barrierSolids.push(v);
+        gateCount += gatesHere;
         detailTriangles += tris;
         segments += Math.ceil(tris / 6);
         if (c.rings) poolCount++;
         else barrierCount++;
+        if (c.plausible) plausibleCount++;
       }
     }
   } catch (e) {
@@ -3327,6 +3450,10 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
     turbines: turbines.length,
     barriers: barrierCount,
     pools: poolCount,
+    gates: gateCount,
+    plausibleBarriers: plausibleCount,
+    cadastreTiles: cadastreCount,
+    barrierSolids: new Float32Array(barrierSolids),
     detailTriangles,
     barrierReachM: Math.round(barrierReach),
     pylons: pylons.length,

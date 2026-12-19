@@ -18155,6 +18155,8 @@ fn liteMaterial(gq: vec3f, q: vec3f, ph: vec3f, rd: vec3f, look: vec3f, tM: f32,
       let bl = barrierLook(cg, P.scenery[3].xyz + (dirW * tM) * toB, n * toB, fpM, P.scenery[7].w);
       A = bl.rgb * P.earth2.z;
       bldS = bl.w;
+      // (CP5: a pool lit at night — its leaf 12.375 —: its underwater lamps' turquoise glow, as a lit window's, a little under it)
+      if (cg > 12.3 && cg < 12.45) { bldE = vec3f(0.2, 0.8, 1.0) * 0.07; }
     } else if (cg > 9.97 && cg < 11.0) {
       let pi = min(u32(fract(cg) * 16.0 + 0.5) & 15u, 10u);
       var paint = array<vec3f, 11>(vec3f(0.527, 0.037, 0.025), vec3f(0.42, 0.41, 0.39), vec3f(0.66, 0.67, 0.68), vec3f(0.12, 0.13, 0.14),
