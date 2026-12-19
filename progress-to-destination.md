@@ -30,6 +30,8 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 **Phares du monde (PH0–PH9, fusionnés dans main le 19 déc.)** — 19 015 phares (OSM + Wikidata, ODbL, doublons retirés), rythmes, secteurs et portées testés ; halos, tours procédurales et pinceaux dans la brume (diffusion simple, passe `lighthouse beams`) vus à Ouessant de nuit, au brouillard et de jour (e2e `phares-nuit`), feux éteints le jour ; les dix phares patrimoniaux modélisés d'après leurs sources et vus de jour ; `__bh.lighthouses` et TARS ; PH7 : le scanner nomme les phares, leur fiche dans le panneau SIG, l'Atlas en carte marine (secteurs) — l'exercice d'école retiré par Sam ; PH9 : les feux se reflètent sur la mer selon le vent et la brume (passe `lighthouse glints`, vue, coût non mesuré). PH8 : `phares-nuit` 51/51 ; **les pinceaux coûtent 2–3 ms sur kerr-mini, ≈ 4,5 ms sur le M1 Max** (mesuré), les lampes rien de mesurable.
 
 **Passages sous bâtiment** — Pomier ouvert par correction locale des deux contours IGN, tuile 3p2. Contacts piétons libres aux 101 positions de l'axe sur relief chargé. Détection générale des passages non renseignés encore ouverte.
+**Earth Detail (19–20 déc.)** — deuxième réalisation : douze mouvements de 5 s, 58 s montées avec chapitres (Paris, grues, Pomier, Golden Gate, phares de nuit), tournées sur les deux Mac, phares sur la branche `feat/phares-aaa` pas encore fusionnée. Planche : [docs/progress/promo-earth-detail/](docs/progress/promo-earth-detail/planche-v2.jpg). Recette dans [VIDEOS-PROMO](docs/VIDEOS-PROMO.md#4-lancer).
+
 **Raccords des ponts célèbres (19 déc., fusionnés dans main et poussés à la demande de Sam)** — au Golden Gate, les
 routes rejoignent le tablier à sa hauteur aux deux bouts (plus de trou de 8 m au sud ni de 110 m au nord), l'ancrage ne barre plus la
 chaussée, les deux chaussées d'une autoroute n'ont plus qu'un profil. e2e `bridges-joints` 2/2 (avant 0/2), `bridges-notable` 7/7 ;
@@ -367,6 +369,30 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
   - Vue de nuit confiée à un agent, résultat à suivre. **Coût non mesuré.**
 - Limites : ombre du relief sur le pinceau, courbure de la Terre.
 - Suite : vue de nuit et de jour, puis PH6 (les phares patrimoniaux).
+### 2026-12-20 00:05 UTC — Earth Detail, deuxième réalisation montée (§19)
+
+- Douze plans de 5 s à visée mobile (toits → tour, montée du treillis, Hirtshals, Glasgow, Pomier en quatre plans jusqu’au
+  passage et au bassin, pylône sud du Golden Gate, Cordouan de jour, La Jument au crépuscule, Créac’h de nuit) ; 1 392 images,
+  58 s, 1080p24, 12 chapitres, sans HUD ni appareil. Étalonnage léger au montage (gamma, contraste, saturation, netteté).
+  Planches commitées dans `docs/progress/promo-earth-detail/` ; film et prises dans `remote-results/promo-earth-detail-v2/` (non commités).
+- Mesuré hors ligne (cuts.json) : M1 Max médiane 648 ms/image, p95 910 ; kerr-mini médiane 618, p95 692 ; 0 dérive de réglages,
+  0 attente abandonnée. Ce sont des temps de tournage, pas une cadence de jeu.
+- Écartés au montage : 24 images de départ de Paris (caméra dans une façade), 6 images de départ par plan du Gard (façades pas encore
+  détaillées). Le défaut de décor (mur déduit du cadastre à travers une piscine) reste ouvert ; contourné sur le seul plan du bassin.
+- Non fait : rendu HDR, bande-son, reprise des phares après fusion de `feat/phares-aaa` dans main, aucune modification du moteur.
+
+### 2026-12-19 22:44 UTC — Earth Detail, du treillis aux feux de mer (§19)
+
+- `scripts/media/promo-earth-detail.e2e.test.ts` et `docs/VIDEOS-PROMO.md` ajoutent onze plans de caméra libre
+  et leur sélection par `PROMO_DETAIL`. Les maquettes SIG sont attendues en vol, les clés du Gard sont calées
+  sur le relief WGS84 chargé, la grue et les optiques sont synchronisées sur le temps du film.
+- Observé en WebGPU par groupes de plans, M1 Max et kerr-mini sur 57c500c08, phares sur 23cde1a63 avant fusion.
+  Sources et temps hors ligne dans `docs/progress/reglages-machines/films-rendus.md`. Le premier essai sans maquette
+  et celui interrompu à Glasgow (longitude négative) ont été repris. Le mur déduit du cadastre qui coupe l’eau
+  reste à traiter dans le décor. La prise du bassin conserve les seules clôtures cartographiées.
+- TypeScript ciblé et Biome vérifiés. Aucun changement de moteur, aucune mesure de cadence de jeu, aucun essai HDR,
+  aucune suite générale ni reprise intégrale des onze plans en une seule exécution. Rejouer après la fusion des phares.
+
 ### 2026-12-19 21:05 UTC — Raccords des ponts célèbres fusionnés dans main (§20)
 
 - Réalisé : la branche `feat/ponts-raccords` (entrée de 20:50 ci-dessous) fusionnée dans main à la demande de Sam, puis poussée.

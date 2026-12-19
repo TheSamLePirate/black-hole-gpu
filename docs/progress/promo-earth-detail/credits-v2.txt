@@ -1,0 +1,24 @@
+EARTH DETAIL · DES TOITS À LA MER · 19 décembre 2026
+Caméra libre • Black Hole GPU • 1920 × 1080 • 24 i/s
+
+00:00   Paris · La Seine
+00:04   Paris · La tour Eiffel
+00:09   Hirtshals · Le chantier naval
+00:14   Glasgow · Finnieston
+00:19   Saint-Jean-de-Valériscle · Pomier
+00:23   Pomier · Les jardins
+00:28   Pomier · Le passage
+00:33   Saint-Jean-de-Valériscle · Le bassin
+00:38   San Francisco · Golden Gate
+00:43   Gironde · Cordouan
+00:48   Ouessant · La Jument
+00:53   Ouessant · Le Créac’h
+
+Tour Eiffel — « Eiffel Tower model 3D with best quality » de shatlykxfree, convertie et placée dans le jeu, éclairage et prise de vue WebGPU.
+https://sketchfab.com/3d-models/eiffel-tower-model-3d-with-best-quality-c3391c293e70471e9a112f7855adcf2f
+https://creativecommons.org/licenses/by/4.0/
+
+© OpenStreetMap contributors (ODbL 1.0) • https://www.openstreetmap.org/copyright
+Wikidata (CC0) • IGN, BD TOPO et orthophotographies • DGFiP, cadastre (Licence Ouverte 2.0)
+Overture Maps Foundation • https://docs.overturemaps.org/attribution/
+Les clôtures et haies complétées d’après les parcelles sont des reconstitutions plausibles.

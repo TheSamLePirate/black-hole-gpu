@@ -63,6 +63,32 @@ Un film temps réel n'applique que les réglages donnés : les autres restent ce
 
 ## 4. Lancer
 
+**Earth Detail (19 décembre 2026)** — `scripts/media/promo-earth-detail.e2e.test.ts` (outil média). Depuis le
+survol de `promo-earth` du 3 décembre, le SIG fournit les maquettes de la tour Eiffel et des grues. Les données
+IGN et les tunnels OSM ouvrent le passage de Pomier. Les détails proches ajoutent des piscines et des clôtures,
+dont certaines déduites des parcelles. Le Golden Gate est raccordé à ses approches. Les tours patrimoniales,
+feux et faisceaux nécessitent une version avec `__bh.lighthouses` (branche `feat/phares-aaa`, 23cde1a63).
+
+```sh
+PROMO_RES=1080 PROMO_SCALE=1 PROMO_SHADING=every PROMO_FPS=24 PROMO_FLARE=1 bun run e2e promo-earth-detail
+```
+
+La deuxième réalisation remplace les onze plans de quatre secondes par douze mouvements de cinq secondes.
+La visée se déplace pendant le trajet. Les toits découvrent la Seine et la tour, la caméra s’écarte de la flèche
+de Hirtshals vers le port, longe le pylône sud du Golden Gate côté Pacifique et remonte au-dessus du Créac’h.
+Pour les répartir entre machines, ajouter avant la commande `PROMO_DETAIL=paris,acier,pomier,cloture,passage,bassin`
+ou `PROMO_DETAIL=golden,hirtshals,glasgow,cordouan,jument,creach`. Chaque sélection a son dossier sous
+`remote-results/promo-earth-detail-v2-*`. `PROMO_S` règle la durée totale de la sélection. Choisir une cadence fixe.
+La caméra attend la scène, le modèle SIG ou le phare au départ. Dans le Gard, le relief chargé détermine
+les hauteurs des clés. Sur le seul plan du bassin, les clôtures déduites du cadastre sont désactivées car un
+mur traverse un coin de la piscine. Les clôtures cartographiées restent actives. Les optiques des deux plans
+de nuit lisent l’heure de chaque image dans la page de tournage, puis le script rétablit l’horloge.
+Vérifier les cadrages sur les images. Les compteurs de scène ne garantissent ni la visibilité ni la qualité
+des raccords. À Paris, les 24 premières images du deuxième tournage ont été écartées au montage (façade)
+et la première clé a été remontée et avancée pour la suite.
+Pour diffuser, joindre les crédits de la tour (shatlykxfree, Sketchfab, CC BY 4.0, voir `scripts/build-gis-samples.ts`),
+des données cartographiques et des phares. La commande produit les prises brutes sans étalonnage de montage.
+
 **Paysages terrestres (7 décembre 2026)** : `promo-landscape` (`scripts/media/promo-landscape.e2e.test.ts`),
 basé sur les réglages de `promo-earth`, propose douze plans lents de caméra libre, sans appareil visible et sans plan spatial :
 Étretat, les Calanques d’En-Vau, le lac d’Annecy, le Mont Blanc, Paris, Nice, Yosemite, le Grand Canyon, Monument Valley,
