@@ -239,5 +239,14 @@ on it:
   straight to its briefing), **Keep** (my missions, 50 at most, in this browser), **Export JSON**, **Paste
   JSON**.
 
+**The Atlas's lighthouses** (PLAN-PHARES-AAA PH7, `src/ui/atlas-lighthouses.ts`; the Atlas's **Lighthouses** button, on by
+default): from afar the world's ~20 000 lighthouses as dots (the names' index, `names.json`); in a view under 12° of longitude
+wide a nautical chart's picture from their tiles — each sector an arc on the light's side in its colour (the lists of lights give
+bearings from seaward: the arc stands at those + 180°; white drawn pale yellow), its limits dashed from the light, an obscured
+sector grey and dashed, an all-round light's magenta flare, a lit tower a dot of its colour, an unlit one grey; under 2.5°, each
+named with its character and range (« Fl(2) W 10s 32M »). A click within 8 px picks one: the Atlas's card with **Its card** (the
+lighthouse's card in the GIS panel, `__bh.lighthouses.card`) and **Look at it from the sea** (`__bh.lighthouses.look`). The map's
+`data-lighthouses` gives the last draw's counts (dots/lights/sectors/named). Tests: `tests/lighthouses-atlas.test.ts`.
+
 Elsewhere: on foot, a heading-up minimap of the local ground (`src/ui/foothud.ts`, `src/ui/local-ground-map.ts`);
 the crew console's OpenStreetMap at night ([CREW.md](CREW.md)).

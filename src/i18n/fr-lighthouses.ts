@@ -60,4 +60,9 @@ export default {
   "Look at it from the sea": "Le regarder depuis la mer",
   "Sectors (bearings from seaward)": "Secteurs (relèvements depuis le large)",
   "Tower modelled from": "Tour modélisée d'après",
+  // ---- the Atlas (ui/atlas-lighthouses.ts — PH7)
+  unlit: "éteint",
+  "Its card": "Sa fiche",
+  "The world's lighthouses: their sectors as a nautical chart draws them, close":
+    "Les phares du monde : de près, leurs secteurs comme les dessine une carte marine",
 };

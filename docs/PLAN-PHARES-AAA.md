@@ -41,7 +41,7 @@
 | PH4 | Tours par profils (l'optique retirée : vitrage opaque) | vu de jour, non mesuré (19 déc.) |
 | PH5 | Pinceaux, feux éteints le jour | vu de nuit, au brouillard et de jour ; non mesuré (19 déc.) |
 | PH6 | Phares patrimoniaux | les dix modélisés d'après leurs sources, vus de jour ; non mesuré (19 déc.) |
-| PH7 | Fiche, scanner, carte, école | scanner et fiche faits (19 déc.) ; carte, école à faire |
+| PH7 | Fiche, scanner, carte, école | scanner, fiche et Atlas faits (19 déc.) ; école à faire |
 | PH8 | Gros e2e de fin, coûts sur les deux machines | à faire |
 
 ## 4. Journal du plan
@@ -234,3 +234,16 @@
 - **Preuves** : 4 unitaires (`tests/lighthouses-card.test.ts`) — le caractère en mots ; le Créac'h (32 M = 59 km, 1863, liens) ; un
   feu à secteurs les liste, le masqué nommé ; témoins : un feu sans secteur n'en liste pas, un phare sans feu le dit, une portée
   inconnue n'est pas inventée. i18n : chaque texte a son français. Non vu en jeu (l'e2e de PH7), non mesuré.
+
+### 2026-12-19 — PH7 (c), les phares sur l'Atlas (mode speed)
+
+- **Code** : `src/ui/atlas-lighthouses.ts` — de loin, les ~20 000 en points (l'index des noms) ; sous 12° de large, la carte marine
+  depuis les tuiles : chaque secteur en arc de sa couleur du côté du feu (relèvements depuis le large + 180°), ses limites en tirets,
+  le secteur masqué gris, le feu tous azimuts en larme magenta, la tour allumée en point de sa couleur, l'éteinte grise ; sous 2,5°,
+  le nom et « Fl(2) W 10s 32M ». Un clic à 8 px choisit un phare : la carte de l'Atlas, avec **Sa fiche** (le panneau SIG) et **Le
+  regarder depuis la mer**. Le bouton **Phares** de l'Atlas les montre ou les cache. `docs/MAP.md`.
+- **Preuves** : 4 unitaires (`tests/lighthouses-atlas.test.ts`, les vraies tuiles lues par `file://`) — l'arc du bon côté et dans le
+  sens horaire, un tour entier quand a = b ; les tuiles d'une boîte, à travers l'antiméridien ; au large d'Ouessant, des feux, des
+  secteurs, des noms, et le clic sur le Créac'h le choisit ; de loin, les points ; témoins : la couche éteinte ne dessine ni ne
+  choisit rien, un clic en pleine mer ne choisit rien. Non vu en jeu, non mesuré (le dessin est sur le canevas de l'Atlas, hors
+  de la frame du jeu).

@@ -243,6 +243,7 @@ import { RadialWheel, type WheelItem } from "./ui/wheel";
 import { scanOrbitState } from "./scanner/orbit-state";
 import { makeLighthouseApi } from "./world/lighthouses/api";
 import { lighthouseCardView } from "./ui/lighthouse-card";
+import { AtlasLighthouseLayer } from "./ui/atlas-lighthouses";
 import { aimOf, levelOf, scanBuildings, scanSummits, summitReach } from "./scanner/samples";
 import { ScanLoadRate, ScanStrip, type ScanStripExtra } from "./ui/scanstrip";
 import {
@@ -8604,6 +8605,7 @@ async function main() {
     if (touched) renderer.remaskBuildings(touched);
   };
   // (PLAN-PHARES-AAA PH2: the lighthouses' verbs — __bh.lighthouses, TARS's `lighthouses`, the card —, one object)
+  const atlasLighthouses = new AtlasLighthouseLayer();
   const lighthouseApi = makeLighthouseApi({
     settings,
     here: () => {
@@ -9092,6 +9094,12 @@ async function main() {
   };
   const atlas = new AtlasPage({
     gis: atlasGis(gis),
+    // (PLAN-PHARES-AAA PH7: the lighthouses on the Atlas, their card and « look at it » — the same verbs as __bh.lighthouses)
+    lighthouses: {
+      layer: atlasLighthouses,
+      card: (id) => lighthouseApi.card(id),
+      look: (id) => lighthouseApi.look(id),
+    },
     zones: () => offlineTab.zonesKnown,
     refreshZones: () => offlineTab.readZones(),
     lang: () => lang,

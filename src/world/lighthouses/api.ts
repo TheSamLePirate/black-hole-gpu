@@ -84,6 +84,11 @@ async function getNames() {
     });
   return namesP;
 }
+/** (PH7) the names' index as it is now (null: not fetched yet — asked; `then` told when it arrives): the Atlas's dots */
+export function lighthouseNamesNow(then?: () => void): readonly [string, string, number, number][] | null {
+  if (!names) void getNames().then((n) => n.length && then?.());
+  return names;
+}
 const fold = (s: string) =>
   s
     .normalize("NFD")

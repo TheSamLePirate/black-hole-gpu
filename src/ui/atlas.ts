@@ -16,6 +16,7 @@ import { matchKey } from "../input/keymap";
 import { button, el, h, modal } from "./kit";
 import { MapView, type MapBody, type MapLayer, type ToScreen } from "./mapview";
 import { drawZones } from "./settings/offline";
+import type { AtlasLighthouseLayer } from "./atlas-lighthouses";
 
 export type AtlasAction = "orbit" | "land" | "walk" | "camera" | "tripod";
 export const ATLAS_ACTIONS: AtlasAction[] = ["orbit", "land", "walk", "camera", "tripod"];
@@ -31,6 +32,8 @@ export interface AtlasPlace {
   elevM?: number;
   /** a landscape's viewpoint: its scene (the photograph's view, its date and lens) */
   scene?: string;
+  /** (PLAN-PHARES-AAA PH7) a lighthouse: its id (its card, « look at it ») */
+  lighthouse?: string;
 }
 
 /** A mark of another source: the landing sites, the landscapes' viewpoints (main.ts gives them). */
@@ -60,6 +63,8 @@ export interface AtlasHost {
   refreshZones?(): Promise<unknown>;
   /** the GIS viewer's layers on the Earth (gis/atlas-layers.ts — PLAN-GIS-VIEWER-AAA G1) */
   gis?: AtlasGis;
+  /** (PLAN-PHARES-AAA PH7) the world's lighthouses on the Earth, their card and the camera to look at one: why not, or null */
+  lighthouses?: { layer: AtlasLighthouseLayer; card(id: string): Promise<string | null>; look(id: string): Promise<string | null> };
 }
 
 /** What the Atlas draws and picks of the GIS viewer's project (Earth, Moon and Mars — LM1). */
@@ -85,7 +90,7 @@ const BODIES: { id: MapBody; name: () => string }[] = [
 const RADIUS_M: Record<MapBody, number> = { earth: 6_371_000, moon: 1_737_400, mars: 3_389_500, edmunds: 6_371_000 };
 
 /** Each kind's colour on the map. */
-const KIND_COL: Record<PoiKind | "site" | "view" | "address" | "point", string> = {
+const KIND_COL: Record<PoiKind | "site" | "view" | "address" | "point" | "lighthouse", string> = {
   launch: "#ff8a5c",
   landmark: "#ffd36b",
   summit: "#e9f2ff",
@@ -102,6 +107,7 @@ const KIND_COL: Record<PoiKind | "site" | "view" | "address" | "point", string> 
   view: "#ff8ce6",
   address: "#ff5a46",
   point: "#ffffff",
+  lighthouse: "#ffe27a",
 };
 
 const ACTION_TEXT: Record<AtlasAction, { label: () => string; tip: () => string }> = {
@@ -142,6 +148,9 @@ export class AtlasPage {
         if (this.close) this.map.request();
       });
     }
+    this.d.lighthouses?.layer.onChange(() => {
+      if (this.close) this.map.request();
+    });
     this.map.night = (ctx, to, W, H) => this.nightPath(ctx, to, W, H);
     this.map.onPick = (lat, lon) => this.pick(lat, lon);
     this.map.canvas.addEventListener("pointermove", (e) => {
@@ -218,6 +227,21 @@ export class AtlasPage {
         this.map.request();
       });
       b.classList.toggle("on", this.layers[k]);
+    }
+    // (PH7: the lighthouses — dots from afar, a nautical chart's sectors close)
+    const LH = this.d.lighthouses?.layer;
+    if (LH) {
+      const b = tool(
+        t("Lighthouses"),
+        t("The world's lighthouses: their sectors as a nautical chart draws them, close"),
+        () => {
+          LH.on = !LH.on;
+          b.classList.toggle("on", LH.on);
+          this.map.request();
+        },
+        "atlas-lighthouses",
+      );
+      b.classList.toggle("on", LH.on);
     }
     const mapBox = h("div", { class: "at-map" }, this.map.canvas, tools, this.cursor, this.attrib, this.status);
     const root = h("div", { class: "at" }, side, mapBox);
@@ -439,6 +463,15 @@ export class AtlasPage {
   /** A click on the map: the mark under it, else the place itself. */
   private pick(lat: number, lon: number) {
     const [px, py] = this.map.toScreen(lat, lon);
+    // (PH7: a lighthouse under the click — 8 px of tolerance —, its card here)
+    if (this.d.lighthouses && this.body === "earth") {
+      const mPerPx = (2 * Math.PI * RADIUS_M.earth * Math.cos((lat * Math.PI) / 180)) / this.map.scale();
+      const hit = this.d.lighthouses.layer.pick(lat, lon, 8 * mPerPx);
+      if (hit) {
+        this.select(hit);
+        return;
+      }
+    }
     // (a GIS feature under the click: selected in the viewer, its card here — 8 px of tolerance)
     if (this.d.gis) {
       const mPerPx = (2 * Math.PI * RADIUS_M[this.body] * Math.cos((lat * Math.PI) / 180)) / this.map.scale();
@@ -510,6 +543,32 @@ export class AtlasPage {
     if (sun) lines.push(el("p", "at-card-sun", isNight(p.lat, p.lon, sun.lat, sun.lon) ? t("Night there now") : t("Day there now")));
     const acts = el("div", "at-actions");
     const mission = this.d.mission();
+    // (PH7: a lighthouse — its own card in the GIS panel, the camera put to look at it from the sea)
+    const LHs = this.d.lighthouses;
+    if (p.lighthouse && LHs) {
+      const id = p.lighthouse;
+      acts.append(
+        button({
+          label: t("Its card"),
+          kind: "primary",
+          testid: "atlas-lighthouse-card",
+          onClick: async () => {
+            const why = await LHs.card(id);
+            if (why) this.status.textContent = why;
+            else this.hide();
+          },
+        }),
+        button({
+          label: t("Look at it from the sea"),
+          testid: "atlas-lighthouse-look",
+          onClick: async () => {
+            const why = await LHs.look(id);
+            if (why) this.status.textContent = why;
+            else this.hide();
+          },
+        }),
+      );
+    }
     if (p.scene && this.d.view)
       acts.append(
         button({
@@ -567,6 +626,12 @@ export class AtlasPage {
     if (zones.length) drawZones(ctx, to, zones, zoom > 6);
     // the GIS viewer's features (over the ground and its layers, under the destinations)
     this.d.gis?.draw(ctx, to, W, H, this.map.scale(), this.body);
+    // (PH7) the lighthouses, over the GIS features
+    const LH = this.body === "earth" ? this.d.lighthouses?.layer : null;
+    if (LH) {
+      LH.draw(ctx, to, W, H, this.map.scale(), (x, y) => this.map.placeAt(x, y));
+      this.map.canvas.dataset.lighthouses = `${LH.stats.dots}/${LH.stats.lights}/${LH.stats.sectors}/${LH.stats.named}`;
+    }
     // the terminator: the twilight's line (the night itself darkened by the map — its outline: nightPath)
     const sun = this.layers.night ? this.d.subsolar(this.body) : null;
     if (sun) {
