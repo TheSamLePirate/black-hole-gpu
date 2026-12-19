@@ -20,6 +20,27 @@ avec ses montants ; **(3)** les câbles du Golden Gate ouverts en travers de leu
 Preuves : tests unitaires (`bridge-heights`, `bridge-cable-raster`, `bridge-structures`), A/B e2e sur kerr-mini (`bridges`,
 `bridges-notable`, A = `18a6e4dd`), captures dans [ponts-2026-11-25](progress/ponts-2026-11-25/). Restent ouverts : voir
 PROBLEMES-A-REGLER (marche de 0,5 m à la fourche de la bretelle de Grenelle, bande claire sous Cheviré, latence du WFS à froid) ; les blocs gris de Battery Spencer réglés (`05a44c32`, proxys d'arbres devant le ciel).
+**Raccords des ponts célèbres (19 décembre 2026, branche `feat/ponts-raccords`, worktree `../black-hole-gpu-ponts`, à fusionner
+sur décision de Sam)** — Sam : « les routes sont mal connectées au pont » (le Golden Gate). Constat de l'e2e `bridges-joints`
+sur main `744c2fc52` : au sud un trou de 8 m entre le tablier du catalogue (64 m) et le viaduc d'approche, qui repartait de son propre
+sol (4 m) ; au nord un trou de 110 m (la route d'OpenMapTiles entre l'ancrage et le viaduc nord est au sol, 8 m sous le tablier) ;
+le massif d'ancrage, bloc gris de 4 m en travers de la chaussée, arrêtait le marcheur à chaque bout. Correctifs :
+**(1)** `notableEndJoin` (bridge-catalogue.ts) et `joinNotableEnds` (scenery-worker.ts) : le bout d'un tablier de données coupé le
+long d'un pont célèbre est posé sur le bout de ce pont, à la hauteur de son dessus (bout ouvert, pente nulle) ; **(2)** les
+raccords : la route au sol qui prolonge un bout sans tablier est portée à sa hauteur jusqu'au premier tablier rencontré (3 m au-delà
+de sa ligne compris), sinon jusqu'au sol dans la pente de sa classe ; **(3)** les ancrages des ponts suspendus (`bridge-notable.ts`) :
+le massif sous la chaussée (2,5 m sous elle), deux logements de part et d'autre, hors de la chaussée ; **(4)** les chaussées
+jumelles (`bridge-ports.ts twinDecks`, `followTwin`) : deux lignes à sens unique dessinées chacune à 18 m, à 9 m d'écart, se
+recouvraient sur deux profils distincts (0,3–1,1 m d'écart) — la seconde suit désormais la première là où elles se recouvrent (et
+prend sa hauteur au bout qu'elle couvre), leurs parapets intérieurs sont retirés, le trottoir dessiné dans une chaussée est retiré, la
+piste qui chevauche une route prend sa hauteur (les passerelles construites après les routes). Preuves : tests unitaires
+(`bridge-catalogue-doubles` 8, `bridge-notable` 11, `bridge-twin-decks` 7, témoins positifs et négatifs) ; e2e contract
+`bridges-joints` 2/2 sur le M1 Max (avant 0/2) : aucune marche > 25 cm, aucun trou, aucun obstacle sur la chaussée dans les 300 m
+de chaque bout (seules les glissières d'OSM du terre-plein près du péage, comptées à part). Octets des tabliers de la scène
+(`bridgeBytes`, déterministe) : 787 504 → 642 160 au sud, 850 968 → 717 696 au nord. Coût GPU (A/B A B B A sur kerr-mini, vues d'ensemble des deux bouts) : sud 65,05 → 65,15 ms, nord 69,2 → 69,8 ms, A/A 0,4–0,5 ms —
+aucune différence établie. Planche : [raccords-2026-12-19](progress/pont-routes-aaa/raccords-2026-12-19/raccords-golden-gate.html).
+Restent : les autres ponts du catalogue non revus un à un (bridges-notable relancé), la route peinte au sol sous les raccords, les
+voitures du trafic sur les raccords.
 Historique : *analyse approfondie et plan proposés le 21 novembre ; aucune phase d'implémentation commencée à cette date.*
 **Mode : normal**, par défaut selon [CLAUDE.md](../CLAUDE.md). Le mode speed historique de J8 ne s'étend pas à ce chantier.
 Base examinée : **`3a86f5e1`**, avec le journal d'analyse du 21 novembre. Le code fait foi si le dépôt évolue.
