@@ -82,3 +82,40 @@ describe("B1 — the pavement on the real shader", () => {
     expect(lite).toContain("select(1.0, 0.4, roadPaved > 0.0 && roadMat >= 3u)");
   });
 });
+
+// (20 Dec 2026 — Sam: « Le pont de SF, de nuit a des fenêtres lumineuses comme les buildings… c'est pas normal ».) liteMaterial lights the
+// windows of any upright mesh face without a leaf, then paints the tagged parts — a notable bridge's towers and girders, walls, fences,
+// turbines, cars — and the pylons over it: their glass was dropped there, their windows' light was not. Each of those two blocks must
+// drop the light the walls' windows set, after it was set.
+function taggedPartsUnlit(src: string): boolean {
+  const lite = flat(wgslFunction(src, "liteMaterial"));
+  const lit = lite.indexOf("bldE = vec3f(1.0, 0.8, 0.52) * (litW * nearW");
+  const block = (head: string) => {
+    const at = lite.indexOf(head);
+    return at < 0 ? "" : lite.slice(at, lite.indexOf("}", at));
+  };
+  const turbine = lite.indexOf("if (atTurbine(at)) {");
+  const pylon = lite.indexOf("if (atPylon(at)) {");
+  return (
+    lit > 0 &&
+    turbine > lit &&
+    pylon > lit &&
+    block("if (atTurbine(at)) {").includes("bldE = vec3f(0.0);") &&
+    block("if (atPylon(at)) {").includes("bldE = vec3f(0.0);")
+  );
+}
+
+describe("a tagged part — a bridge's tower, a wall, a turbine — or a pylon has no lit window at night", () => {
+  test("the real shader drops the windows' light on them", () => {
+    expect(taggedPartsUnlit(trace)).toBe(true);
+  });
+  test("the check sees the defect: the turbine block's or the pylon's reset removed", () => {
+    const strip = (head: string) => {
+      const at = trace.indexOf(head);
+      const end = trace.indexOf("}", at);
+      return trace.slice(0, at) + trace.slice(at, end).replace(/bldE = vec3f\(0\.0\);/, "") + trace.slice(end);
+    };
+    expect(taggedPartsUnlit(strip("if (atTurbine(at)) {"))).toBe(false);
+    expect(taggedPartsUnlit(strip("if (atPylon(at)) {"))).toBe(false);
+  });
+});
