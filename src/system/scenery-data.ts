@@ -814,6 +814,8 @@ export interface SceneryReply {
   meshedBuildings?: number;
   /** of the roofs, measured by the IGN's canopy model (B6: the BD TOPO without their ridge) */
   lidarRoofs?: number;
+  /** the passages opened under the drawn buildings from OpenMapTiles' tunnels (building-passages.ts) */
+  passages?: number;
   /** the chimney stacks (B9) */
   stacks?: number;
   meshBytes?: number;
