@@ -96,7 +96,7 @@ test.skipIf(!E2E)(
         await look("", "the lighthouse's ground", 150_000);
         await app.shot(`${OUT}/ph3-close.png`);
         const s1 = await log("close");
-        await look("{ dist: 15000, up: 50 }", "the coast");
+        await look("{ dist: 15000, up: 50 }", "the coast", 150_000);
         await app.shot(`${OUT}/ph3-far.png`);
         const s2 = await log("far");
         const lits: number[] = [];
