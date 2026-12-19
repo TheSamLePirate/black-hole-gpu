@@ -373,6 +373,8 @@ export const UI_ROOT_OWNERS: Record<string, PillarOwner> = {
   "airportui.ts": "camera-graph",
   "approach-wheel.ts": "maps-wheels-graph",
   "atlas.ts": "ui-graph",
+  // (PLAN-PHARES-AAA PH7: the Atlas's lighthouse layer, drawn on its canvas — tests/lighthouses-atlas.test.ts)
+  "atlas-lighthouses.ts": "ui-graph",
   "bench.ts": "ui-graph",
   "camerapanel.ts": "camera-graph",
   "challengepanel.ts": "activities-graph",
@@ -401,6 +403,8 @@ export const UI_ROOT_OWNERS: Record<string, PillarOwner> = {
   // (PLAN-SCANNER-AAA SC7: the scanner's strip — its node scan-strip)
   "scanstrip.ts": "ui-graph",
   "gis-panel.ts": "maps-wheels-graph",
+  // (PLAN-PHARES-AAA PH7: the lighthouse's card shown in the GIS panel — tests/lighthouses-card.test.ts)
+  "lighthouse-card.ts": "maps-wheels-graph",
   "photo-view.ts": "maps-wheels-graph",
   "gpu-tip.ts": "ui-graph",
   "groundtrack.ts": "maps-wheels-graph",

@@ -42,7 +42,8 @@
 | PH5 | Pinceaux, feux éteints le jour | vu de nuit, au brouillard et de jour ; non mesuré (19 déc.) |
 | PH6 | Phares patrimoniaux | les dix modélisés d'après leurs sources, vus de jour ; non mesuré (19 déc.) |
 | PH7 | Fiche, scanner, carte (l'exercice d'école retiré par Sam, 19 déc.) | faits (19 déc.), non mesurés |
-| PH8 | Gros e2e de fin, coûts sur les deux machines | à faire |
+| PH8 | Gros e2e de fin, coûts sur les deux machines | fait (19 déc. : `phares-nuit` 51/51 avec fenêtre ; coûts mesurés, journal) |
+| PH9 | Les feux se reflètent sur la mer, selon la météo (demande de Sam, 19 déc.) | fait (vu en e2e, coût non mesuré) |
 
 ## 4. Journal du plan
 
@@ -264,3 +265,41 @@
 - **Limites** : une étiquette de bâtiment du scanner peut chevaucher celle d'un phare (les étiquettes du scanner ne s'écartent
   pas : défaut du scanner, hors PH7) ; les étiquettes ne se lisent pas par `__bh` (le test lit leurs conditions, la capture
   montre le dessin) ; la page de test en anglais. L'Atlas n'est pas vu en jeu. Non mesuré.
+
+### 2026-12-19 — PH8 : le gros e2e et les coûts (mode speed)
+
+- **Gros e2e** : `phares-nuit`, toutes les parties, avec fenêtre sur ce Mac (décision de Sam : les e2e d'ici en headed) :
+  **51/51 en 800 s**. L'attente « la côte » de la vue lointaine portée à 150 s (en headless, le relief chargeait encore à 60 s).
+- **Coûts** (sonde nouvelle `tests/e2e/probes/phares-cost.e2e.test.ts` : leviers on/off/off/on, puis pinceaux off/on de nuit ;
+  témoins : aucune passe des phares éteints, la passe des pinceaux seulement pinceaux allumés de nuit ; médiane `lastGpuMs`
+  sur 90 images, les sommes du profileur ne servant pas sur Apple) :
+
+  | Vue | kerr-mini on / off (ms) | pinceaux seuls | M1 Max on / off (ms) | pinceaux seuls |
+  |---|---|---|---|---|
+  | Créac'h, nuit, 3 km | 24,2–24,8 / 22,1–22,7 | +1,9 | 24,3–25,7 / 20,4–22,2 | +4,7 |
+  | Créac'h, nuit, 15 km | 21,3 / 18,3–18,4 | +2,7 | 22,8–23,4 / 18,2–19,5 | +4,4 |
+  | Créac'h, jour (tour) | 19,6–20,3 / 19,5–20,0 | — | trop bruité | — |
+  | Cordouan, jour (tour) | 19,3–20,3 / 18,3–18,4 | +1,4 ? (non confirmé) | trop bruité | — |
+
+  kerr-mini : run `20261219-220151-phares-cost`, plein écran, 864×486 ; M1 Max : avec fenêtre, 1350×876, thermique nominale
+  avant. Données `docs/progress/phares/cost/phc-mini.json`, `phc-m1max.json`, captures de nuit en `.jpg`.
+- **Lecture** : les lampes ne coûtent rien de mesurable (les 2,1 ms que le profileur leur prête sont une attribution) ; **les
+  pinceaux coûtent 2–3 ms sur kerr-mini et ≈ 4,5 ms sur le M1 Max** (≈ 27 % des 16,7 ms) : le seul poste lourd du plan. Un lot
+  d'optimisation (demi-résolution, moins d'échantillons, pinceaux bornés à l'écran) ne peut pas rendre plus que ces chiffres ;
+  il est proposé à Sam, pas ouvert. Les tours de jour : sous le bruit sur le M1 Max, ≤ 1,4 ms non confirmé sur kerr-mini.
+
+### 2026-12-19 — PH9 : les feux se reflètent sur la mer, selon la météo (mode speed, demande de Sam)
+
+- **Fait** : la passe `lighthouse glints` (`src/world/lighthouses/glints.ts`, `glint-renderer.ts`,
+  `src/shaders/lighthouse-glints.wgsl`), GRAPHICS-PIPELINE « Reflets sur la mer ». Chaque lampe visible (8 au plus, les plus
+  brillantes ; rien pendant une éclipse) trace son chemin de scintillement : pentes de Cox et Munk selon le vent de la météo à
+  10 m, Fresnel de l'eau, ombrage de Smith, brume. La mer est une sphère au rayon de Gauss, la terre et les navires l'arrêtent.
+- **Météo** : le vent (`wxSpeed` en météo personnalisée, ou la météo réelle) élargit et atténue le chemin ; la visibilité
+  l'éteint avec la lampe. `state().glints`, `.wind`.
+- **Preuves** : 6 unitaires (`tests/lighthouses-glints.test.ts`, la référence CPU dont le shader est le miroir : chemin vers l'œil,
+  pic entre le point miroir et l'horizon — physique : 1/μv au rasant, borné par Smith —, rien à 8° de côté, plus large au vent,
+  éteint par la brume) ; `check-wgsl` 110/110 ; e2e `phares-nuit` partie `glints` (avec fenêtre) : calme 8 reflets, vent lu
+  2 puis 15 m/s ; `glints-calm-*.png` montrent le chemin rouge et blanc, `glints-off.png` (levier
+  `renderer.lighthouseGlintsOn`) aucun.
+- **Limites** : la mer sans les vagues du shader de l'eau (le chemin est lisse, statistique) ; la pluie n'agit que par la
+  visibilité ; pas de reflet des pinceaux. **Coût non mesuré.**

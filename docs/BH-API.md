@@ -1348,11 +1348,11 @@ and the lighthouse's card. Data: `scripts/build-lighthouses.ts` → `assets/ligh
 tiles, served at `lighthouses/v1/`). Settings › Game › Lighthouses (`lighthouses`, `lighthouseBeams`). It reads the world; `look`
 moves the free camera only.
 
-- `state()` → `{ on, beams, about, lamps, lit, towers, heritage, masks, card, beamsDrawn, sunAlt, visibility, eyeMsl, tiles, index }` — `about`: the lighthouses within 80 km of the
+- `state()` → `{ on, beams, about, lamps, lit, towers, heritage, masks, card, beamsDrawn, glints, wind, sunAlt, visibility, eyeMsl, tiles, index }` — `about`: the lighthouses within 80 km of the
   eye this frame (their tiles in); `lamps`: the lamps handed to the renderer (`renderer.lighthouseLamps`, GRAPHICS-PIPELINE
   « Feux des phares »); `lit`: those showing now (the others in an eclipse of their character); `towers`: the towers
   drawn (the nearest 3 within 6 km, a heritage one within 20 km, PH4); `heritage`: of them the heritage towers (PH6); `masks`: the outlines under the heritage towers drawn that leave the game's buildings out (OSM / Overture map many lighthouses as a building; not under the generic towers — a mask changed asks the near scene again); `beamsDrawn`: the beams in the air handed to
-  the pass « lighthouse beams » (PH5: ≤ 12, the turning optics of the 4 brightest lighthouses within 40 km; `beams` is the setting); `sunAlt` [°] the Sun's height at the eye — over +0.5° the lights are out (no lamps,
+  the pass « lighthouse beams » (PH5: ≤ 12, the turning optics of the 4 brightest lighthouses within 40 km; `beams` is the setting); `glints`: the lamps whose path on the sea the pass « lighthouse glints » draws (≤ 8, the brightest showing; 0 by day, with the eye under 0.5 m over the sea) — `__bh.renderer.lighthouseGlintsOn = false` turns that pass off (a measurement lever, not a setting); `wind` [m/s] the weather's wind at 10 m that sets the sea's slopes (Cox–Munk); `sunAlt` [°] the Sun's height at the eye — over +0.5° the lights are out (no lamps,
   no beams; the towers stand); `visibility` the weather's, the setting's in the free camera; `visibility` [m] the day's (Allard's
   law); `eyeMsl` [m over the sea]; `tiles`: tiles fetched since the start; `index` → `{ count, osm, wikidata, attribution }` (null
   before the index arrives); `card`: the id of the lighthouse whose card the GIS panel shows (PH7), else null.

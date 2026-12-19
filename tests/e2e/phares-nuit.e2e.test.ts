@@ -29,7 +29,7 @@ afterAll(stopServer);
 const OUT = "docs/progress/phares";
 const NIGHT = process.env.PH_DATE ?? "2026-12-19T22:30:00Z";
 const DAY = process.env.PH_DAY ?? "2026-12-19T12:00:00Z";
-const PARTS = new Set((process.env.PH_PARTS ?? "ph3,ph5,ph4,ph6,ph7").split(","));
+const PARTS = new Set((process.env.PH_PARTS ?? "ph3,ph5,glints,ph4,ph6,ph7").split(","));
 const PH6_SITES = process.env.PH6_SITES ? new Set(process.env.PH6_SITES.split(",")) : null;
 
 test.skipIf(!E2E)(
@@ -42,6 +42,7 @@ test.skipIf(!E2E)(
         "1 · le phare",
         "2 · feux (PH3)",
         "3 · faisceaux (PH5)",
+        "3b · reflets sur la mer",
         "4 · tour de jour (PH4)",
         "5 · patrimoine (PH6)",
         "6 · scanner et fiche (PH7)",
@@ -141,6 +142,49 @@ test.skipIf(!E2E)(
         await log("fog 4 km", false);
         await app.js(`(() => { __bh.game.set("weather", "fair"); __bh.touch(); return true; })()`);
         await app.stepDone(drawn.join(" ") + ` · off ${off.beamsDrawn} · on ${on.beamsDrawn}`);
+      } else await app.stepDone("skipped");
+
+      await app.step("3b · reflets sur la mer");
+      if (PARTS.has("glints")) {
+        // (Sam, 19 Dec 2026: the lights on the sea) from the sea 4 km out, 12 m up: the glitter paths under the lamps; the pass's lever
+        // off then on (its A/B); a calm (2 m/s) then a strong wind (15 m/s) — the custom weather's —: the path narrow, then broad
+        await app.js(
+          `(() => { __bh.game.set("weather", "custom"); __bh.game.set("wxSpeed", 2); __bh.game.set("wxVisibility", 30000); __bh.game.set("wxFogTop", 0); __bh.game.set("wxRain", 0); __bh.touch(); return true; })()`,
+        );
+        await look("{ dist: 4000, up: 12 }", "the lighthouse from the sea, 12 m up", 150_000);
+        await Bun.sleep(2500);
+        const calm = await app.js<St & { glints: number; wind: number }>("__bh.lighthouses.state()");
+        console.log(`  [glints calm] ${JSON.stringify({ glints: calm.glints, wind: calm.wind, lamps: calm.lamps, lit: calm.lit })}`);
+        for (let i = 0; i < 3; i++) {
+          await app.snap(`${OUT}/glints-calm-${i}.png`);
+          await Bun.sleep(700);
+        }
+        await app.js(`(() => { __bh.renderer.lighthouseGlintsOn = false; __bh.touch(); return true; })()`);
+        await Bun.sleep(800);
+        await app.snap(`${OUT}/glints-off.png`);
+        await app.js(`(() => { __bh.renderer.lighthouseGlintsOn = true; __bh.touch(); return true; })()`);
+        await app.js(`(() => { __bh.game.set("wxSpeed", 15); __bh.touch(); return true; })()`);
+        await Bun.sleep(2500);
+        const windy = await app.js<St & { glints: number; wind: number }>("__bh.lighthouses.state()");
+        console.log(`  [glints windy] ${JSON.stringify({ glints: windy.glints, wind: windy.wind })}`);
+        for (let i = 0; i < 3; i++) {
+          await app.snap(`${OUT}/glints-windy-${i}.png`);
+          await Bun.sleep(700);
+        }
+        // (in mist: 4 km of visibility — the paths dimmed with the lamps; three shots each, a rotating light's flash caught in one of them)
+        await app.js(`(() => { __bh.game.set("wxSpeed", 6); __bh.game.set("wxVisibility", 4000); __bh.touch(); return true; })()`);
+        await Bun.sleep(2500);
+        for (let i = 0; i < 3; i++) {
+          await app.snap(`${OUT}/glints-mist-${i}.png`);
+          await Bun.sleep(700);
+        }
+        await app.js(`(() => { __bh.game.set("weather", "fair"); __bh.touch(); return true; })()`);
+        checks.push(
+          ["glints > 0 at night", calm.glints > 0],
+          ["glints: the calm's wind read (≈ 2 m/s)", Math.abs(calm.wind - 2) < 0.6],
+          ["glints: the strong wind read (≈ 15 m/s)", Math.abs(windy.wind - 15) < 1],
+        );
+        await app.stepDone(`${calm.glints} glints · wind ${calm.wind} → ${windy.wind}`);
       } else await app.stepDone("skipped");
 
       await app.step("4 · tour de jour (PH4)");

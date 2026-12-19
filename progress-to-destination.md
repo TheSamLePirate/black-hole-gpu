@@ -27,7 +27,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 
 ## État courant (tenu à jour à chaque lot — dernière mise à jour : 19 déc. 17:14 UTC)
 
-**Phares du monde (PH0–PH7, branche `feat/phares-aaa`, non fusionnée)** — 19 015 phares (OSM + Wikidata, ODbL, doublons retirés), rythmes, secteurs et portées testés ; halos, tours procédurales et pinceaux dans la brume (diffusion simple, passe `lighthouse beams`) vus à Ouessant de nuit, au brouillard et de jour (e2e `phares-nuit`), feux éteints le jour ; les dix phares patrimoniaux modélisés d'après leurs sources et vus de jour ; `__bh.lighthouses` et TARS ; PH7 : le scanner nomme les phares, leur fiche dans le panneau SIG, l'Atlas en carte marine (secteurs) — l'exercice d'école retiré par Sam. Rien mesuré ; PH8 (gros e2e, coûts) à suivre.
+**Phares du monde (PH0–PH9, branche `feat/phares-aaa`, non fusionnée)** — 19 015 phares (OSM + Wikidata, ODbL, doublons retirés), rythmes, secteurs et portées testés ; halos, tours procédurales et pinceaux dans la brume (diffusion simple, passe `lighthouse beams`) vus à Ouessant de nuit, au brouillard et de jour (e2e `phares-nuit`), feux éteints le jour ; les dix phares patrimoniaux modélisés d'après leurs sources et vus de jour ; `__bh.lighthouses` et TARS ; PH7 : le scanner nomme les phares, leur fiche dans le panneau SIG, l'Atlas en carte marine (secteurs) — l'exercice d'école retiré par Sam ; PH9 : les feux se reflètent sur la mer selon le vent et la brume (passe `lighthouse glints`, vue, coût non mesuré). PH8 : `phares-nuit` 51/51 ; **les pinceaux coûtent 2–3 ms sur kerr-mini, ≈ 4,5 ms sur le M1 Max** (mesuré), les lampes rien de mesurable.
 
 **Passages sous bâtiment** — Pomier ouvert par correction locale des deux contours IGN, tuile 3p2. Contacts piétons libres aux 101 positions de l'axe sur relief chargé. Détection générale des passages non renseignés encore ouverte.
 
@@ -215,6 +215,23 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-19 21:21 UTC — Phares PH8 (coûts mesurés) et PH9 (les feux sur la mer, selon la météo) (§8, §19)
+
+- **Contribution** : le coût réel des phares sur les deux machines (§8, règle 1 : le plafond d'un lot d'optimisation des pinceaux) ;
+  la lumière des phares sur la mer, liée à la météo (§19, demande de Sam).
+- **Changements** (branche `feat/phares-aaa`, mode speed) : `8c78d3773` la sonde `probes/phares-cost` et le gros e2e ; puis la
+  passe `lighthouse glints` (`src/world/lighthouses/glints.ts`, `glint-renderer.ts`, `src/shaders/lighthouse-glints.wgsl`,
+  `controller/lighthouses.ts` lit le vent de la météo), `state().glints`/`.wind`, levier de mesure `renderer.lighthouseGlintsOn`.
+  GRAPHICS-PIPELINE, BH-API, E2E-CATALOGUE, PLAN-PHARES-AAA, carnet `couts-reglages.md`.
+- **Preuves** : *mesuré* — médiane `lastGpuMs` (90 images) réglage des pinceaux éteint/allumé, Créac'h de nuit à 3 et 15 km :
+  kerr-mini +1,9 / +2,7 ms (run `20261219-220151-phares-cost`, 864×486), M1 Max +4,7 / +4,4 ms (avec fenêtre, 1350×876) ; les
+  lampes rien de mesurable ; les tours de jour sous le bruit. *Vérifié* — 6 unitaires des reflets (référence CPU),
+  `check-wgsl` 110/110, `tsc`, e2e `phares-nuit` partie `glints` (avec fenêtre : 8 reflets au calme, vent lu 2 puis 15 m/s,
+  chemin vu, absent levier coupé). `pipeline-inventory --check`, `proof-map --check` passent.
+- **Non fait** : coût des reflets non mesuré ; la mer des reflets ignore les vagues du shader de l'eau ; la pluie n'agit que par
+  la visibilité. Branche non fusionnée (main a avancé), en attente du feu vert de Sam. Optimisation des pinceaux proposée, pas
+  ouverte. Les taches « comme des nuages » sur la mer : en analyse.
 
 ### 2026-12-19 20:40 UTC — Phares PH7 : scanner, fiche, Atlas (§19, §7)
 

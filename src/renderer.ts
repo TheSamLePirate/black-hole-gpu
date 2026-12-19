@@ -1,6 +1,7 @@
 import { type EotsAsk, type EotsTarget, eotsAxes, type HotSpot, MESH_MAX, ThermalView } from "./system/thermal-view";
 import { TrafficLightRenderer, type TrafficLamp } from "./traffic/light-renderer";
 import { LighthouseBeamRenderer } from "./world/lighthouses/beam-renderer";
+import { LighthouseGlintRenderer } from "./world/lighthouses/glint-renderer";
 import { buildLoadMap, LOAD_LEVEL_FLOATS, LOAD_MAP_ROWS, LOAD_MAP_W } from "./scanner/load-map";
 import { curvatureRadius, SCAN_FLAGS, SCAN_SPACE_POINTS, type ScanEye, type ScanFrame, ScanPass, type ScanRaster } from "./scanner/pass";
 import { holeFrame, holeRings, orbitFigures, type ScanOrbitState } from "./scanner/space";
@@ -10512,6 +10513,28 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
         [t.width, t.height],
       );
     }
+    // (Sam, 19 Dec 2026) the lamps on the sea: each one's glitter path [cd/m²] in the scene's units (as the beams', no point gain),
+    // after the temporal histories (its flashes leave no trail)
+    const G = this.lighthouseGlints;
+    if (s && t === this.live && G && this.lighthouseGlintsOn && this.luxUnit > 0) {
+      this.lighthouseGlintRenderer ??= new LighthouseGlintRenderer(this.device);
+      const target = t.taau?.on ? t.taau.out : t.hdr;
+      const eye = s.ship && this.shipPose ? shipToCamera(this.shipPose, s.shipLookYaw, s.shipLookPitch).t : [0, 0, 0];
+      this.lighthouseGlintRenderer.encode(
+        enc,
+        target,
+        t.sceneDepth,
+        G.glints,
+        G.sea,
+        s.fov,
+        1476.625 * (s.massSolar || 1),
+        this.luxUnit * preExposure(this.ev(s)),
+        this.lighthouseHaze,
+        eye.map((x) => -x),
+        this.prof.pass("lighthouse glints").timestampWrites,
+        [t.width, t.height],
+      );
+    }
     // (PLAN-PHARES-AAA PH5) the beams in the air: their scattered light [cd/m²] in the scene's units (luxUnit a nit's — the scene's
     // radiance per cd/m² —, without the points' gain: a beam is no point), the pre-exposure's, after the temporal histories
     if (s && t === this.live && this.lighthouseBeams.length && this.luxUnit > 0) {
@@ -12659,6 +12682,14 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
   lighthouseBeams: import("./world/lighthouses/beams").Beam[] = [];
   lighthouseHaze = 3.912 / 20_000;
   private lighthouseBeamRenderer: LighthouseBeamRenderer | null = null;
+  /** (Sam, 19 Dec 2026) the lamps' glitter on the sea (sim.ts ← controller/lighthouses.ts ← world/lighthouses/glints.ts) and the sea
+   *  under the eye; null: none */
+  lighthouseGlints: { glints: import("./world/lighthouses/glints").Glint[]; sea: import("./world/lighthouses/glints").GlintSea } | null =
+    null;
+  /** a measure's lever (tests/e2e/probes/phares-cost): false leaves the glints' pass out — not a setting, the glints follow the
+   *  lighthouses' own */
+  lighthouseGlintsOn = true;
+  private lighthouseGlintRenderer: LighthouseGlintRenderer | null = null;
   /** Physical traffic lamps on the view axes, rendered against the current scene's complete depth. */
   trafficLamps: TrafficLamp[] = [];
   /**

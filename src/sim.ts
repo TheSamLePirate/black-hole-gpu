@@ -18,7 +18,7 @@ import { VESSELS } from "./vessels";
 import { RCS_LEAST } from "./jets";
 import { ourWake } from "./controller/seatraffic";
 import { approachLights } from "./controller/approach-lights";
-import { lighthouseBeamsNow, lighthouseFrame, lighthouseStats, lighthouseTowers } from "./controller/lighthouses";
+import { lighthouseBeamsNow, lighthouseFrame, lighthouseGlintsNow, lighthouseStats, lighthouseTowers } from "./controller/lighthouses";
 import { hazeSigma } from "./world/lighthouses/beams";
 import { earthView } from "./controller/netcraft";
 
@@ -124,6 +124,7 @@ export class Simulation {
     r.lighthouseLamps = lighthouseFrame(vc, s, s.animate && timeRate(s) > 0, this.time);
     // (PH5: and their beams in the air)
     r.lighthouseBeams = lighthouseBeamsNow();
+    r.lighthouseGlints = lighthouseGlintsNow();
     r.lighthouseHaze = hazeSigma(lighthouseStats.visibility);
     // (the approach lights' structures about the view — controller/approach-lights.ts — with them)
     const als = () => approachLights(vc, r.ship, r.groundStamp, performance.now());

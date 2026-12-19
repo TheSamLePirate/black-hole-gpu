@@ -164,6 +164,8 @@ export function makeLighthouseApi(deps: LighthouseDeps) {
         masks: lighthouseStats.masks,
         card: deps.cardShown?.() ?? null,
         beamsDrawn: lighthouseStats.beams,
+        glints: lighthouseStats.glints,
+        wind: Math.round(lighthouseStats.wind * 10) / 10,
         sunAlt: Math.round(lighthouseStats.sunAlt * 10) / 10,
         visibility: lighthouseStats.visibility,
         eyeMsl: Math.round(lighthouseStats.eyeMsl * 10) / 10,

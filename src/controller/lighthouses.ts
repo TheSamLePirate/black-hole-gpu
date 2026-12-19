@@ -9,7 +9,8 @@ import type { CameraController } from "../controls";
 import type { Settings } from "../settings";
 import { geoidDeg } from "../system/geoid-grid";
 import { type Lamp, type LampView, lighthouseLamps } from "../world/lighthouses/lamps";
-import { type Beam, lighthouseBeams } from "../world/lighthouses/beams";
+import { type Beam, hazeSigma, lighthouseBeams } from "../world/lighthouses/beams";
+import { type Glint, type GlintSea, glintSea, lighthouseGlints } from "../world/lighthouses/glints";
 import { type Lighthouse, lighthousesAbout } from "../world/lighthouses/tiles";
 import { type TowerProfile, towerMaskRing, towerMesh, towerProfile } from "../world/lighthouses/tower";
 import { heritageMesh, heritageOf, heritageProfile } from "../world/lighthouses/heritage";
@@ -45,6 +46,9 @@ export const lighthouseStats = {
   /** (PH6) the outlines masking the game's buildings under the towers */
   masks: 0,
   beams: 0,
+  /** the lamps reflected on the sea this frame, and the wind at 10 m that roughens it [m/s] */
+  glints: 0,
+  wind: 5,
   /** the Sun's height at the eye [°] (the lights lit under LIGHT_UP_SUN_ALT) */
   sunAlt: -90,
 };
@@ -53,6 +57,12 @@ export const lighthouseStats = {
 let beamsNow: Beam[] = [];
 export function lighthouseBeamsNow(): Beam[] {
   return beamsNow;
+}
+/** (Sam, 19 Dec 2026) the lamps' glitter on the sea this frame and the sea under the eye (null: none — by day, the eye under the sea,
+ *  no lamp showing): renderer.lighthouseGlints */
+let glintsNow: { glints: Glint[]; sea: GlintSea } | null = null;
+export function lighthouseGlintsNow(): { glints: Glint[]; sea: GlintSea } | null {
+  return glintsNow;
 }
 
 /** (PH4) the towers drawn within this of the eye [m], the nearest TOWER_MAX */
@@ -93,7 +103,9 @@ let held: number | null = null;
 /** The lamps this frame — none off the Earth, with the setting off, or the title screen's. `running`: the game's time runs. */
 /** the Sun's height at the eye and the weather there, read once a second (the free camera has no weather of its own: the setting's,
  *  as a craft would fly in it) */
-const sky = { at: -1e9, sunAlt: -90, visibility: DEFAULT_VISIBILITY };
+/** the sky's state about the eye, read at most once a second: the Sun's height, the visibility [m], the wind at 10 m [m/s] (the sea's
+ *  roughness under the glints) — the weather's: the place's, the craft's, the real one */
+const sky = { at: -1e9, sunAlt: -90, visibility: DEFAULT_VISIBILITY, wind: 5 };
 
 export function lighthouseFrame(view: CameraController, s: Settings, running: boolean, simTime?: number): Lamp[] {
   const t = running || held === null ? Date.now() / 1000 : held;
@@ -107,10 +119,9 @@ export function lighthouseFrame(view: CameraController, s: Settings, running: bo
     sky.at = wall;
     const D = Math.PI / 180;
     sky.sunAlt = altitudeAt("sun", g.lat * D, g.lon * D, Math.max(g.alt, 0), utcOf(simTime));
-    sky.visibility =
-      view.weatherNow?.visibility ??
-      weatherHere(s, { body: "earth", lat: g.lat, lon: g.lon }, daysOf(simTime), view.weatherReal, wall / 1000).visibility ??
-      DEFAULT_VISIBILITY;
+    const W = view.weatherNow ?? weatherHere(s, { body: "earth", lat: g.lat, lon: g.lon }, daysOf(simTime), view.weatherReal, wall / 1000);
+    sky.visibility = W.visibility ?? DEFAULT_VISIBILITY;
+    sky.wind = W.wind?.u10 ?? sky.wind;
   }
   lighthouseStats.sunAlt = sky.sunAlt;
   // (by day the lights are out: no lamps, no beams — the towers stand)
@@ -118,6 +129,8 @@ export function lighthouseFrame(view: CameraController, s: Settings, running: bo
     lastAbout = lighthousesAbout(g.lat, g.lon, LIGHTHOUSE_REACH);
     Object.assign(lighthouseStats, { about: lastAbout.length, lamps: 0, lit: 0, beams: 0, visibility: sky.visibility, eyeMsl: g.alt });
     beamsNow = [];
+    glintsNow = null;
+    lighthouseStats.glints = 0;
     return [];
   }
   const about = lighthousesAbout(g.lat, g.lon, LIGHTHOUSE_REACH);
@@ -134,6 +147,12 @@ export function lighthouseFrame(view: CameraController, s: Settings, running: bo
   };
   const lamps = lighthouseLamps(about, V, { visibility, t, reach: LIGHTHOUSE_REACH });
   beamsNow = s.lighthouseBeams ? lighthouseBeams(about, V, { t, visibility }) : [];
+  // (the lamps on the sea: the brightest showing, the sea's roughness the weather's wind)
+  const sea = glintSea(g.lat, g.lon, g.alt, sky.wind, V.toCam);
+  const glints = sea ? lighthouseGlints(lamps, hazeSigma(visibility)) : [];
+  glintsNow = sea && glints.length ? { glints, sea } : null;
+  lighthouseStats.glints = glints.length;
+  lighthouseStats.wind = sky.wind;
   Object.assign(lighthouseStats, {
     about: about.length,
     lamps: lamps.length,
@@ -147,9 +166,10 @@ export function lighthouseFrame(view: CameraController, s: Settings, running: bo
 }
 
 function none(): Lamp[] {
-  Object.assign(lighthouseStats, { about: 0, lamps: 0, lit: 0, beams: 0 });
+  Object.assign(lighthouseStats, { about: 0, lamps: 0, lit: 0, beams: 0, glints: 0 });
   lastAbout = [];
   beamsNow = [];
+  glintsNow = null;
   return [];
 }
 
