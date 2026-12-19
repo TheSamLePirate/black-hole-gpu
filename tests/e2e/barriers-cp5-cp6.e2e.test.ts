@@ -14,7 +14,8 @@ import { EARTH_SETTINGS } from "./lib/plan-views";
 // What it learns: passing, the gates, the plausible barriers and the solids are there and act, the night's pools glow, and what each
 // layer costs on this machine; failing, the check that broke (each collected and said at the end).
 // BC_OUT: the shots and report (remote-results/barriers-cp5). Steps: 1 boot · 2 day: all, OSM alone, none (counts, cost, shots) ·
-// 3 contact (with, without) · 4 night (with, without, without again).
+// 3 contact (with, without) · 4 the scanner's identification held (with, without: the barriers' and the pools' colours) ·
+// 5 night (with, without, without again).
 // Duration: ~8 min on kerr-mini (scenes rebuilt five times; Earth data from the disk).
 // Done when: the four steps said, every check true, no GPU error.
 
@@ -37,7 +38,7 @@ test.skipIf(!E2E)(
     };
     const report: Record<string, unknown> = { view: V };
     let gpuErrors = -1;
-    app.steps(["day: all, OSM alone, none", "contact: with, without", "night: with, without"]);
+    app.steps(["day: all, OSM alone, none", "contact: with, without", "scanner ident: with, without", "night: with, without"]);
     try {
       await app.js(
         `(() => { __bh.settings.vessel = "f35"; Object.assign(__bh.settings, ${EARTH_SETTINGS}, { lookProfile: "neutral", f35Invulnerable: true, motionBlur: 0, dof: false, earthPipeline: "raster", weather: "fair", showFps: true }); __bh.game.set("earthClouds", 0); return 1; })()`,
@@ -177,7 +178,41 @@ test.skipIf(!E2E)(
       check(without.n === withW.n && without.blocked <= 1, `the same ${without.n} places without the barriers: blocked ${without.blocked}`);
       report.contact = { with: withW, without };
       await app.stepDone(`avec : ${withW.blocked}/${withW.n} bloqués ; sans : ${without.blocked}/${without.n}`);
-      // ── 3. night: the pools lit
+      // ── 3. the scanner's identification held: the barriers in their colour (periwinkle), the pools in theirs (aqua) — counted
+      //  with against without the barriers, pixel by pixel (scanner.wgsl identClass, from the visibility's leaf)
+      await app.step("scanner ident: with, without");
+      await app.js(`(__bh.freeze(true), __bh.scanner.hold(true, "ident"), 1)`);
+      const sOn = await put({ all: true, plausible: true }, `${SOME} && sc.plausibleBarriers > 0`, `${OUT}/scan-with.png`);
+      const sOff = await put({ all: false, plausible: true }, NONE, `${OUT}/scan-without.png`);
+      await app.js(`(__bh.scanner.stop(), 1)`);
+      // (a barrier's tint: blue over red over green; a pool's: green and blue alike, both well over red)
+      const isBarrier = (r: number, g: number, b: number) => b > g + 40 && r > g + 10 && b > r + 20;
+      const isPool = (r: number, g: number, b: number) => g > r + 60 && b > r + 50 && Math.abs(g - b) < 40;
+      const tint = (p: { data: Uint8Array; channels: number; width: number; height: number }, q: { data: Uint8Array }) => {
+        let bar = 0,
+          pool = 0,
+          barQ = 0;
+        const d = p.data,
+          e = q.data,
+          c = p.channels;
+        for (let i = c * p.width * Math.round(p.height / 10); i + 2 < d.length && i + 2 < e.length; i += c) {
+          const on = [d[i]!, d[i + 1]!, d[i + 2]!] as const,
+            off = [e[i]!, e[i + 1]!, e[i + 2]!] as const;
+          if (isBarrier(...on) && !isBarrier(...off)) bar++;
+          if (isBarrier(...off)) barQ++;
+          if (isPool(...on) && !isPool(...off)) pool++;
+        }
+        return { bar, pool, barWithout: barQ };
+      };
+      const sc = tint(sOn.px, sOff.px);
+      check(
+        sc.bar > Math.max(300, 3 * sc.barWithout),
+        `scanner: ${sc.bar} pixels in the barriers' colour with them, ${sc.barWithout} without`,
+      );
+      check(sc.pool > 100, `scanner: ${sc.pool} pixels turned the pools' colour`);
+      report.scanner = sc;
+      await app.stepDone(`${sc.bar} pixels « murs, clôtures, haies », ${sc.pool} « piscine » ; ${sc.barWithout} sans`);
+      // ── 4. night: the pools lit
       await app.step("night: with, without");
       // (an outside view looking down over the craft — the cockpit's panel hides the gardens — set while the world runs, then frozen)
       await app.js(

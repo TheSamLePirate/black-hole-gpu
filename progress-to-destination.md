@@ -25,14 +25,14 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 19 déc. 19:24 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 19 déc. 19:38 UTC)
 
 **Murs, clôtures, haies, piscines (PLAN-CLOTURES-PISCINES-AAA, fusionné dans main le 19 déc.)** — CP0–CP4 faits : lus
 dans Overture « base » déjà chargé, posés sur le sol WGS84 de la scène, dessinés par la passe des maillages et `shadeLite`. L'e2e
 `barriers-pools` est vert sur le M1 Max. CP5–CP6 (branche `feat/clotures-cp5-cp6`, non fusionnée) : portails, solides pour le piéton
 et le drone, piscines éclairées la nuit, complément du cadastre Etalab à 500 m. e2e `barriers-cp5-cp6` et `barriers-pools` verts sur
-kerr-mini. Coût mesuré sur le mini : +0,6 ms (OSM) et +0,2–0,3 ms (cadastre) de visibilité raster. Restent : couleur du scanner,
-haies du LiDAR, couche lointaine (CP7, reportés).
+kerr-mini. Coût mesuré sur le mini : +0,6 ms (OSM) et +0,2–0,3 ms (cadastre) de visibilité raster. Le scanner (identification) les colore
+à part. Restent : haies du LiDAR, couche lointaine (CP7, reportés).
 
 **Passages sous bâtiment** — trouvés depuis les tunnels d'OpenStreetMap (OpenMapTiles), plus aucune correction propre à une cellule. Maillages proches (BD TOPO, Overture) et scène classique ; recette r=5. Pomier et deux ruelles du village ouverts sans y être nommés ; 101/101 positions libres dans Chrome. Depuis le 19 déc. 18:15, un plafond aussi au-dessus d'un passage entre deux emprises IGN (Marais : 2 cas, tous deux `building_passage`) ; métro et RER écartés. Plafond en solives et pied des murs en moellons ; coût GPU non mesuré.
 
@@ -221,6 +221,20 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2026-12-19 19:38 UTC — Clôtures : la couleur du scanner (§19)
+
+- **Contribution** : en mode identification, le scanner sépare maintenant les murs, clôtures et haies (pervenche) et les
+  piscines (turquoise) des éoliennes. Il applique la même règle que l'identité côté CPU (`surface-id.ts`).
+- **Changements** : `scanner.wgsl` (`Surf.leaf`, lu dans le canal `g` de la visibilité déjà liée ; `identClass`), légende du
+  bandeau (`scanstrip.ts`, FR `fr-scanner.ts`), une étape « scanner » dans l'e2e `barriers-cp5-cp6`. Docs : SCANNER,
+  GRAPHICS-PIPELINE (la note « un canal de plus » était fausse et a été corrigée), plan.
+- **Preuve** :
+  - statique : `check-wgsl` 108/108, `tsc`, tests scanner, i18n et gardes e2e ;
+  - mesuré, kerr-mini, run `20261219-202845` : 1 662 pixels pervenche avec les barrières, 0 sans ; 1 487 pixels turquoise de piscine ;
+  - la même run garde tout le reste vert : nuit 1 679 pixels contre 7 en A/A, contact 5/5.
+- **Limites** : les barrières, fines, restent discrètes à 70 m face au magenta des bâtiments. Coût de la passe du scanner
+  non remesuré (une lecture de texture déjà faite, deux comparaisons).
+
 ### 2026-12-19 19:24 UTC — Clôtures CP5–CP6 : portails, contact, nuit, complément du cadastre (§7, §8, §19)
 
 - **Contribution** : le sol proche gagne des portails, des murs solides, des piscines éclairées la nuit et des limites de jardin
@@ -240,7 +254,8 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
   - coût de la visibilité raster : OSM +0,6 ms ; cadastre +0,56 ms à 700 m, +0,18–0,29 ms à 500 m (d'où 500 m) ;
   - GPU p50 tout / rien 29,1–29,7 / 27,3–28,3 ms, avec un bruit d'1 ms d'un run à l'autre.
 - **Limites** :
-  - le scanner ne colore pas les barrières à part (il manque un canal pour la feuille) ;
+  - le scanner ne colore pas les barrières à part (il manque un canal pour la feuille) ; *(diagnostic faux, levé par l'entrée
+    suivante : la feuille était déjà dans la visibilité)* ;
   - les haies du LiDAR, les cellules « rue » et la couche lointaine sont reportées (CP7) ;
   - Passy à 70 m reste au-dessus du budget du mini, avec comme sans les barrières ;
   - pas de mesure sur le M1 Max pour CP5–CP6 ;

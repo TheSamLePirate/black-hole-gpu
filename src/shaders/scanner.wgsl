@@ -144,11 +144,12 @@ struct Surf {
   n: vec3f,
   id: u32,
   code: f32,
+  leaf: f32,   // the visibility's g: a mesh's leaf (a building's, a barrier's 11 + material / 16, a pool's 12.25…12.75), a tree's cell
   tree: bool,
   raster: bool,
 }
 fn surfAt(p: vec2i, rd: vec3f) -> Surf {
-  var s = Surf(distAt(p), vec3f(0.0), 0u, 0.0, false, false);
+  var s = Surf(distAt(p), vec3f(0.0), 0u, 0.0, 0.0, false, false);
   if (s.d <= 0.0) { return s; }
   if (sflag(SF_RASTER)) {
     let tc = rasterTc(p);
@@ -157,6 +158,7 @@ fn surfAt(p: vec2i, rd: vec3f) -> Surf {
       s.raster = true;
       s.code = floor(v.a / 262144.0);
       s.id = textureLoad(wireId, tc, 0).r;
+      s.leaf = v.g;
       s.tree = s.code < 0.5 && v.g > 0.5;
       let ne = rasterNormalOf(v.a);
       if (dot(ne, ne) > 0.5) { s.n = normalize(ne.x * S.ax0.xyz + ne.y * S.ax1.xyz + ne.z * S.ax2.xyz); }
@@ -480,6 +482,9 @@ fn identClass(x: Px) -> vec3f {
   if (k > 61.5 && k < 62.5) { return vec3f(1.0, 0.35, 0.85); }   // building
   if (k > 59.5 && k < 60.5) { return vec3f(0.85, 0.35, 1.0); }   // a building's box (far)
   if ((k > 60.5 && k < 61.5) || k > 62.5) { return vec3f(1.0, 0.72, 0.2); } // bridge
+  // (PLAN-CLOTURES-PISCINES-AAA: the painted structures' leaf — surface-id.ts decodeSurface's rule —: a wall, fence or hedge, a pool)
+  if (k > 56.5 && k < 57.5 && x.s.leaf > 10.97 && x.s.leaf < 12.0) { return vec3f(0.62, 0.5, 1.0); }  // a wall, fence, hedge
+  if (k > 56.5 && k < 57.5 && x.s.leaf >= 12.0 && x.s.leaf < 13.0) { return vec3f(0.1, 0.95, 0.85); } // a pool
   if (k > 56.5 && k < 57.5) { return vec3f(0.7, 1.0, 1.0); }     // turbine
   if (k > 57.5 && k < 58.5) { return vec3f(1.0, 0.92, 0.25); }   // pylon
   if (k > 58.5 && k < 59.5) { return vec3f(0.75, 0.85, 1.0); }   // cloud

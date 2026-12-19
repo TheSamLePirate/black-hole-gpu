@@ -1391,9 +1391,10 @@ nouveaux triangles dans la passe des maillages du décor (C6b), une branche de m
   Soleil par `bldS`) ; margelle en dalles. `shadeLite` earth-raster : **8 603 lignes inlinées (8 546 avant, +57)**,
   2 520 uniques (`scripts/wgsl-inline-size.ts --json`, ce Mac, 19 déc. 2026).
 - **Identité** : `surface-id.ts decodeSurface` → `barrier` / `pool` (code `turbine`, feuille 10,97…13). Le scanner (mode
-  identification) les colore encore comme les autres structures peintes (couleur « éolienne ») : la visibilité qu'il lit
-  (`wireDist`, `wireId`) ne porte que le code, pas la feuille — un canal de plus serait à ajouter ; ses étiquettes (CPU,
-  `decodeSurface`) les nomment.
+  identification) leur donne leurs couleurs (19 déc. 2026, CP5) : murs, clôtures, haies en pervenche, piscines en
+  turquoise. Il lit la feuille dans le canal `g` de la visibilité (`wireDist`, la même texture que `decodeSurface`), avec la
+  même règle (`scanner.wgsl identClass`, `Surf.leaf`). Aucune liaison nouvelle. La note précédente (« un canal de plus
+  serait à ajouter ») était fausse : la feuille y était déjà.
 - **CP5 (19 déc. 2026) — portails, solides, piscines éclairées.** Aucune passe ni liaison nouvelle.
   - Les portails : les points `gate`, `swing_gate`, `hampshire_gate`, `wicket_gate`, `sliding_gate`, `kissing_gate`
     (un vantail), `entrance`, `sally_port` (une ouverture) de la couche `infrastructure`, décodés dans la même lecture.
@@ -2807,7 +2808,7 @@ Paris jusqu'à `earthSettled` » chronométré par étape.
 
 <!-- pipeline-inventory:begin (bun scripts/pipeline-inventory.ts --write) -->
 
-_Généré le 2026-12-19T19:24:37Z sur `744c2fc52` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
+_Généré le 2026-12-19T19:38:12Z sur `961b78cd1` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
 
 **155 sites de création de pipeline** (103 rendu, 52 calcul, dont 112 asynchrones) et 60 `createShaderModule` dans 44 fichiers ; **59 programmes WGSL** (24 fichiers .wgsl, 35 chaînes dans le TypeScript) ; **77 libellés de passes** du profileur GPU (+ 15 sites à libellé dynamique).
 
@@ -3031,7 +3032,7 @@ _Généré le 2026-12-19T19:24:37Z sur `744c2fc52` (arbre de travail). Ne pas é
 | `src/shaders/post.wgsl` | 1416 | 18 entrées : gatherH, atrous, beamH, beamV, polgrid, resolve, down, downShip, dof, flareMeter, up, meter, stars, motionBlur, temporal, occlusion, cloudTemporal, taau |
 | `src/system/scenery-raster.ts:208` | 1283 | 31 entrées : cull, cullBoxes, clampBoxes, shadowVs, shadowFs, proxyVs, proxyFs, boxVs, boxFs, bridgeMarkFs, boxMarkVs, boxShadowVs, meshShadowVs, meshVs, meshFs, boxSolidVs, benchCull, benchQuadVs, benchVs, benchShadowVs, farCull, farVs, farQuadVs, farFs, farLampCull, farLampVs, farCarCull, farCarVs, nearCellVs, nearCellShadowVs, farShadowVs |
 | `src/shaders/display.wgsl` | 949 | vs (v), fs (f) |
-| `src/shaders/scanner.wgsl` | 849 | scan (c) |
+| `src/shaders/scanner.wgsl` | 854 | scan (c) |
 | `src/shaders/character.wgsl` | 708 | 22 entrées : avatarVs, shadowVs, fs, screenVs, groundShadow, skinVs, skinShadowVs, skinFs, grassLight, grassTrample, grassBlades, grassClamp, grassVs, grassFs, stonesGrow, stonesClamp, stoneVs, stoneFs, coverGrow, coverClamp, coverVs, coverFs |
 | `src/shaders/map.wgsl` | 630 | bodyVs (v), bodyFs (f), skyVs (v), skyFs (f), bodyDepthFs (f), lineVs (v), lineFs (f), planiVs (v), planiFs (f), markVs (v), markFs (f) |
 | `src/shaders/edmunds-forest.wgsl` | 462 | vsSun (v), fsSun (f), vsMeshSun (v), vsGroundSh (v), fsGroundSh (f), vs (v), fs (f), vsFar (v), fsFar (f) |

@@ -64,9 +64,9 @@ sport, aires de jeux, cimetières, serres : même source, même chemin ; à prop
 | CP0 | fait (19 déc.) — `barriers.ts`, 10 tests (`tests/barriers.test.ts`) |
 | CP1 | fait (19 déc.) — worker, `packScenery` (liste `details`), comptes `stats()`, levier `barriersOn` |
 | CP2 | fait (19 déc.) — `meshVs`/`meshShade`/`meshShadowVs`, `barrierLook` dans `shadeLite` ; `check-wgsl` 108/108 |
-| CP3 | fait (19 déc.) — `SurfaceKind` `barrier`/`pool` ; le scanner les colore encore en « éolienne » (couleur à lui donner) |
+| CP3 | fait (19 déc.) — `SurfaceKind` `barrier`/`pool` ; couleur du scanner donnée avec CP5 |
 | CP4 | fait (19 déc.) — e2e `barriers-pools` vert (M1 Max headless) ; comptes et pixels changés hors bruit dans [GRAPHICS-PIPELINE](GRAPHICS-PIPELINE.md) ; coût mesuré depuis sur kerr-mini (voir CP6) |
-| CP5 | fait (19 déc., branche `feat/clotures-cp5-cp6`) — portails, solides (piéton et drone), piscines éclairées la nuit. **Le scanner ne colore pas encore les barrières à part** : son identification GPU (`scanner.wgsl`) ne lit que le code raster et l'identifiant, sans la feuille du maillage ; il faudrait un canal de plus (reporté, noté dans GRAPHICS-PIPELINE) |
+| CP5 | fait (19 déc., branche `feat/clotures-cp5-cp6`) — portails, solides (piéton et drone), piscines éclairées la nuit. Le scanner (identification) colore les barrières en pervenche et les piscines en turquoise. Il lit la feuille du maillage dans le canal `g` de la visibilité, déjà lié. Légende du bandeau et traduction ajoutées ; vérifié par l'étape « scanner » de l'e2e `barriers-cp5-cp6` |
 | CP6 | fait (19 déc.) — cadastre Etalab, portée 500 m (700 m mesurés trop chers sur kerr-mini : +0,56 ms de visibilité raster), pas des haies 2 m. e2e `barriers-cp5-cp6` et `barriers-pools` verts sur kerr-mini ; visibilité raster +0,6 ms (OSM), +0,18–0,29 ms (cadastre) ; détail : [GRAPHICS-PIPELINE](GRAPHICS-PIPELINE.md) et le carnet des réglages |
 | CP7 | reporté : **haies du LiDAR** (le MNH ne distingue pas une haie d'un alignement d'arbres déjà planté par la végétation ; à reprendre avec une règle de forme, décision de Sam) ; **cellules « rue » et couche lointaine** non faites : au-delà de 500 m un mur de jardin fait moins de 3 pixels — coût sans image |
 
