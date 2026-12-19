@@ -301,5 +301,8 @@
   éteint par la brume) ; `check-wgsl` 110/110 ; e2e `phares-nuit` partie `glints` (avec fenêtre) : calme 8 reflets, vent lu
   2 puis 15 m/s ; `glints-calm-*.png` montrent le chemin rouge et blanc, `glints-off.png` (levier
   `renderer.lighthouseGlintsOn`) aucun.
+- **Au vent fort, non vu** : relancé avec trois vues par météo (vent 15 m/s, 7 reflets, vent lu) : aucun chemin visible sur
+  `glints-windy-*.png` — les éclats blancs (toutes les 10 s) tombent hors des 1,4 s des vues, et le chemin rouge, six fois moins
+  haut et plus large qu'au calme, passe sous le noir de l'image. Le modèle le veut (unitaires), l'image ne le montre pas encore.
 - **Limites** : la mer sans les vagues du shader de l'eau (le chemin est lisse, statistique) ; la pluie n'agit que par la
   visibilité ; pas de reflet des pinceaux. **Coût non mesuré.**
