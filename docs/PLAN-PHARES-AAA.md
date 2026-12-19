@@ -252,3 +252,15 @@
 
 - Sam, 19 déc. : « pas d'exercice école ». L'exercice « reconnaître un feu » prévu par l'analyse est retiré du plan, pas remis à
   plus tard. PH7 = le scanner, la fiche et l'Atlas, faits ci-dessus.
+
+### 2026-12-19 — PH7 vu (e2e `phares-nuit` `PH_PARTS=ph7`, M1 Max sans fenêtre)
+
+- **Vu, 11 vérifications sur 11** : de nuit, à 4 km du Créac'h, le scanner étiquette le Créac'h (« Fl(2) W 10s 32M ») et Nividic
+  (`ph7-scanner.png`) ; `card(id)` ouvre la fiche (« Fl(2) », « 32 M (59 km) », le bouton ⌖), `card(null)` la ferme
+  (`ph7-card.png`) ; de jour, un vrai clic sur la tour ouvre la fiche dès le premier essai (`ph7-click.png`, instance
+  `lh:w282723238#0`).
+- **Corrigé** : « État : allumé » à midi devient « en service » (le phare a un feu en service, il n'est pas allumé le jour) ;
+  « Vu cette nuit jusqu'à » devient « Son feu vu, par cette visibilité, jusqu'à ».
+- **Limites** : une étiquette de bâtiment du scanner peut chevaucher celle d'un phare (les étiquettes du scanner ne s'écartent
+  pas : défaut du scanner, hors PH7) ; les étiquettes ne se lisent pas par `__bh` (le test lit leurs conditions, la capture
+  montre le dessin) ; la page de test en anglais. L'Atlas n'est pas vu en jeu. Non mesuré.

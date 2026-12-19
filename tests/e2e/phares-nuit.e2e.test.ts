@@ -11,18 +11,25 @@ import { App, E2E, stopServer } from "./lib/app";
 // PH4 procedural towers: by day (12:00Z), the default `look` and one from 150 m, 40 m up (ph4-tower-day*.png).
 // PH6 heritage towers: by day, each of the ten (`__bh.lighthouses.heritage()`, found by name, its card's `heritage` checked) from
 // its default `look` (ph6-<qid>.png); `PH6_SITES` a comma list of Wikidata items to shoot only those.
+// PH7 the scanner and the card: at night 4 km out, the scanner held in identification (ph7-scanner.png: the label « PHARE · name ·
+// character range »; the overlay's labels not readable from `__bh`, the conditions they are drawn under asserted); the card by
+// `__bh.lighthouses.card(id)` (ph7-card.png: `[data-testid=gis-lighthouse]` with « Fl(2) » and « 32 M »), closed by `card(null)`; by
+// day, the GIS panel open, a real CDP click on the tower's pixels (found by `renderer.surfaceAt`, instance `lh:<id>#n`) opening it
+// (ph7-click.png).
 // At each shot `__bh.lighthouses.state()` (lamps, lit, towers, beamsDrawn, sunAlt, visibility) logged. `PH_PARTS` picks the parts
-// (comma list of ph3, ph5, ph4, ph6; default all). Shots in docs/progress/phares/.
-// Duration: ~3–4 min without ph6 (this Mac, headless; the Ouessant relief up to 150 s on a first load); ph6 ~30–90 s a site.
+// (comma list of ph3, ph5, ph4, ph6, ph7; default all). Shots in docs/progress/phares/.
+// Duration: ~3–4 min without ph6 (this Mac, headless; the Ouessant relief up to 150 s on a first load); ph6 ~30–90 s a site; ph7
+// alone ~80 s (19 Dec, tiles on the disk).
 // Done when: the shots taken, lamps > 0 and lit ≤ lamps, beamsDrawn > 0 at night with the beams on and 0 with them off, by day
 // (Sun over +0.5°) lamps === 0 and beamsDrawn === 0 with towers > 0, each heritage site's card a heritage one and state().heritage
-// ≥ 1 there, no console error.
+// ≥ 1 there; (PH7) the scan held in ident with the lighthouse within its reach, the card's id and text (« Fl(2) », « 32 M », ⌖), closed
+// by card(null), opened by a click on the tower; no console error.
 afterAll(stopServer);
 
 const OUT = "docs/progress/phares";
 const NIGHT = process.env.PH_DATE ?? "2026-12-19T22:30:00Z";
 const DAY = process.env.PH_DAY ?? "2026-12-19T12:00:00Z";
-const PARTS = new Set((process.env.PH_PARTS ?? "ph3,ph5,ph4,ph6").split(","));
+const PARTS = new Set((process.env.PH_PARTS ?? "ph3,ph5,ph4,ph6,ph7").split(","));
 const PH6_SITES = process.env.PH6_SITES ? new Set(process.env.PH6_SITES.split(",")) : null;
 
 test.skipIf(!E2E)(
@@ -31,7 +38,15 @@ test.skipIf(!E2E)(
     mkdirSync(OUT, { recursive: true });
     const app = await App.boot({ width: 1600, height: 900, hash: "scene=game:artemis", tiles: true });
     try {
-      app.steps(["1 · le phare", "2 · feux (PH3)", "3 · faisceaux (PH5)", "4 · tour de jour (PH4)", "5 · patrimoine (PH6)", "6 · erreurs"]);
+      app.steps([
+        "1 · le phare",
+        "2 · feux (PH3)",
+        "3 · faisceaux (PH5)",
+        "4 · tour de jour (PH4)",
+        "5 · patrimoine (PH6)",
+        "6 · scanner et fiche (PH7)",
+        "7 · erreurs",
+      ]);
       await app.waitFor("!!__bh.lighthouses && !!__bh.game", 60_000);
 
       await app.step("1 · le phare");
@@ -205,7 +220,135 @@ test.skipIf(!E2E)(
         await app.stepDone(`heritage drawn: ${seen.length} (${seen.join(", ")})`);
       } else await app.stepDone("skipped");
 
-      await app.step("6 · erreurs");
+      await app.step("6 · scanner et fiche (PH7)");
+      if (PARTS.has("ph7")) {
+        const settle = async (label: string, maxMs: number) => {
+          try {
+            await app.dataSettled(label, { maxMs });
+          } catch (e) {
+            console.log(`  ! ${label} not settled: ${(e as Error).message}`);
+          }
+        };
+        // (a) the scanner's ident labels at dusk, 4 km out: the lighthouse within the held scan's reach, its mark `lh:<id>`
+        await setDate(NIGHT);
+        const why = await app.js<string | null>(`__bh.lighthouses.look(${id}, { dist: 4000, up: 40 })`);
+        expect(why).toBeNull();
+        await Bun.sleep(2000);
+        await settle("the lighthouse from 4 km", 150_000);
+        await app.js(`(__bh.scanner.pose(null), __bh.scanner.stop(), __bh.scanner.hold(true, "ident"), 1)`);
+        // (the held scan eased in over 0.9 s, its front then out to its reach)
+        await Bun.sleep(4000);
+        const sc = await app.js<{
+          held: boolean;
+          mode: string;
+          drawn: boolean;
+          fronts: { waveR: number; waveWidth: number; heldR: number } | null;
+          near: { id: string; name: string; d: number; ch: string }[];
+          labelsOn: boolean;
+        }>(`(() => { const s = __bh.scanner.state(); return { held: s.held, mode: s.mode, drawn: s.drawn,
+          fronts: __bh.renderer.scanFronts ?? null, labelsOn: __bh.settings.scannerLabels,
+          near: __bh.lighthouses.near(3).map((x) => ({ id: x.id, name: x.name, d: Math.round(x.d), ch: x.lights?.map((l) => l.character + " " + l.range + "M").join(" | ") })) }; })()`);
+        console.log(`  [ph7 scanner] ${JSON.stringify(sc)}`);
+        await app.shot(`${OUT}/ph7-scanner.png`);
+        const mine = sc.near.find((n) => JSON.stringify(n.id) === id);
+        // (the overlay's labels are not readable from __bh — ViewOverlay is not exposed —: the label is judged on the shot; here the
+        // conditions it is drawn under, scanner/labels.ts scanLabels: ident held, the mark within the held front's reach and 40 km)
+        checks.push(
+          ["ph7 scanner held in ident", sc.held && sc.mode === "ident" && sc.drawn],
+          ["ph7 scanner labels on", sc.labelsOn],
+          [
+            "ph7 the lighthouse within the held front's reach and 40 km",
+            !!mine && !!sc.fronts && mine.d <= sc.fronts.heldR && mine.d <= 40_000,
+          ],
+        );
+        await app.js(`(__bh.scanner.stop(), 1)`);
+        await Bun.sleep(1000);
+
+        // (b) the card by the API: open, its rows, closed
+        const opened = await app.js<string | null>(`__bh.lighthouses.card(${id})`);
+        console.log(`  card(${id}) →`, opened);
+        await Bun.sleep(800);
+        const card = await app.js<{ shown: string | null; text: string; rows: number; look: boolean }>(`(() => {
+          const el = document.querySelector("[data-testid=gis-lighthouse]");
+          return { shown: __bh.lighthouses.state().card, text: el?.textContent ?? "", rows: el?.querySelectorAll("tr, dt, .row").length ?? 0,
+            look: !!document.querySelector("[data-testid=gis-lighthouse-look]") };
+        })()`);
+        console.log(`  [ph7 card] shown ${card.shown} rows ${card.rows} look ${card.look}\n  text: ${card.text}`);
+        await app.shot(`${OUT}/ph7-card.png`);
+        checks.push(
+          ["ph7 card() null", opened === null],
+          ["ph7 state().card the id", JSON.stringify(card.shown) === id],
+          ["ph7 card has Fl(2)", card.text.includes("Fl(2)")],
+          ["ph7 card has 32 M", card.text.includes("32 M")],
+          ["ph7 card has its ⌖ button", card.look],
+        );
+        await app.js(`__bh.lighthouses.card(null)`);
+        await Bun.sleep(500);
+        const closed = await app.js<{ shown: string | null; dom: boolean }>(
+          // (the panel's card element is kept, hidden and emptied, its data-testid left as it was — ui/gis-panel.ts renderCardBody —:
+          // closed means no visible card with the lighthouse's text)
+          `(() => { const el = document.querySelector("[data-testid=gis-lighthouse]");
+            return { shown: __bh.lighthouses.state().card, dom: !!el && !el.hidden && !!el.textContent?.includes("Fl(2)") }; })()`,
+        );
+        console.log(`  [ph7 card closed] ${JSON.stringify(closed)}`);
+        checks.push(["ph7 card(null) closes", closed.shown === null && !closed.dom]);
+
+        // (b) a real click on the tower by day, the GIS panel open, no craft out: its card opened
+        await setDate(DAY);
+        const why2 = await app.js<string | null>(`__bh.lighthouses.look(${id})`);
+        expect(why2).toBeNull();
+        await Bun.sleep(2000);
+        await settle("the lighthouse by day", 150_000);
+        await Bun.sleep(2000);
+        await settle("the lighthouse's ground by day", 60_000);
+        await app.exposureSettled(5000);
+        const gisWhy = await app.js<string | null>(`__bh.gis.open(true)`);
+        console.log("  gis.open →", gisWhy);
+        await Bun.sleep(1500);
+        // (the tower's pixels found where the visibility pass drew its instance `lh:<id>#n` — a grid about the centre, look() aims at it)
+        const want = `lh:${hit!.id}`;
+        const px = await app.js<{ fx: number; fy: number; key: string; hits: number } | null>(`(async () => {
+          const hits = [];
+          for (let fy = 0.2; fy <= 0.8001; fy += 0.025)
+            for (let fx = 0.35; fx <= 0.65001; fx += 0.0125) {
+              const s = await __bh.renderer.surfaceAt(fx, fy);
+              const key = s?.craft != null ? __bh.renderer.ship.instanceKey(s.craft) : null;
+              if (key && key.startsWith(${JSON.stringify(want)} )) hits.push({ fx, fy, key });
+            }
+          if (!hits.length) return null;
+          const cx = hits.reduce((a, h) => a + h.fx, 0) / hits.length, cy = hits.reduce((a, h) => a + h.fy, 0) / hits.length;
+          hits.sort((a, b) => Math.hypot(a.fx - cx, a.fy - cy) - Math.hypot(b.fx - cx, b.fy - cy));
+          return { ...hits[0], hits: hits.length };
+        })()`);
+        console.log(`  [ph7 tower pixels] ${JSON.stringify(px)}`);
+        checks.push(["ph7 the tower's instance found on screen", !!px]);
+        let clicked: string | null = null;
+        for (let k = 0; k < 2 && px && clicked === null; k++) {
+          const at = await app.js<{ x: number; y: number; top: string }>(`(() => {
+            const r = document.querySelector("canvas").getBoundingClientRect();
+            const x = r.left + ${px.fx} * r.width, y = r.top + ${px.fy} * r.height;
+            const e = document.elementFromPoint(x, y);
+            return { x, y, top: e ? e.tagName + (e.id ? "#" + e.id : "") : "none" };
+          })()`);
+          console.log(`  [ph7 click ${k + 1}] at ${at.x.toFixed(0)},${at.y.toFixed(0)} over ${at.top}`);
+          await app.mouse("move", at.x, at.y);
+          await app.mouse("down", at.x, at.y);
+          await Bun.sleep(60);
+          await app.mouse("up", at.x, at.y);
+          for (let w = 0; w < 20 && clicked === null; w++) {
+            await Bun.sleep(250);
+            clicked = await app.js<string | null>(`__bh.lighthouses.state().card`);
+          }
+        }
+        const after = await app.js<string>(`document.querySelector("[data-testid=gis-lighthouse]")?.textContent ?? ""`);
+        console.log(`  [ph7 click] card ${clicked}\n  text: ${after}`);
+        await app.shot(`${OUT}/ph7-click.png`);
+        checks.push(["ph7 a click on the tower opens its card", JSON.stringify(clicked) === id && after.includes("Fl(2)")]);
+        await app.js(`(__bh.lighthouses.card(null), __bh.gis.open(false), 1)`);
+        await app.stepDone(`scanner d ${mine?.d} ≤ heldR ${sc.fronts?.heldR?.toFixed(0)} · card ${card.shown} · click ${clicked}`);
+      } else await app.stepDone("skipped");
+
+      await app.step("7 · erreurs");
       console.log("  errors:", JSON.stringify(app.cdp.errors));
       console.log("  checks:", JSON.stringify(checks));
       expect(checks.filter(([, ok]) => !ok).map(([n]) => n)).toEqual([]);

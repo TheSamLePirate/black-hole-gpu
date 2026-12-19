@@ -85,7 +85,7 @@ export function lighthouseCardView(s: LighthouseCardInfo): LighthouseCardView {
   else if (s.lights.length) rows.push([t("Nominal range"), t("unknown (assumed from the light)")]);
   rows.push([t("Focal height"), `${s.focal} m ${t("above the sea")}${s.focalKnown ? "" : ` (${t("estimated")})`}`]);
   rows.push([t("Tower height"), `${s.height} m`]);
-  rows.push([t("State"), s.lit ? t("lit") : t("not lit (disused or unknown)")]);
+  rows.push([t("State"), s.lit ? t("in service") : t("out of service (or no light known)")]);
   if (s.heritage) rows.push([t("Tower"), tf("{0}, modelled from its sources", s.heritage.year)]);
   else if (s.year) rows.push([t("Year"), String(s.year)]);
   if (s.shape) rows.push([t("Shape"), s.shape]);
@@ -95,7 +95,7 @@ export function lighthouseCardView(s: LighthouseCardInfo): LighthouseCardView {
     rows.push([t("From here"), `${(E.d / 1000).toFixed(E.d < 10_000 ? 1 : 0)} km`]);
     if (E.facing) rows.push([t("Light facing here"), E.facing]);
     rows.push([t("Over the horizon up to"), `${E.geographicKm} km`]);
-    if (E.luminousKm != null) rows.push([t("Seen tonight up to"), `${E.luminousKm} km`]);
+    if (E.luminousKm != null) rows.push([t("Its light seen, in this visibility, up to"), `${E.luminousKm} km`]);
   }
   const sectors: string[] = [];
   for (const L of s.lights) {
