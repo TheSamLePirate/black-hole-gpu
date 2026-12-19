@@ -9,7 +9,17 @@ import { earthDetail, toHalf } from "../terrain";
 import { gradeAt, levelOver } from "../game/runway-grade";
 import { geodeticToCart as cartOf, WGS84_A as RA, WGS84_F as RF } from "./ellipsoid";
 import { forestFrame, forestVec4s, growForest } from "./forest";
-import { hydroForTile, type HydroWidth, BDTOPO_Z, bdtopoHeight, bdtopoStands, bdtopoUrl, clipRing, inBdtopoBox } from "./bdtopo";
+import {
+  hydroForTile,
+  type HydroWidth,
+  BDTOPO_Z,
+  bdtopoHeight,
+  bdtopoStands,
+  bdtopoUrl,
+  clipRing,
+  inBdtopoBox,
+  buildingPassages,
+} from "./bdtopo";
 import { CANOPY_NEAR, IgnLand, isSurveyLand, tilesWithin } from "./ign-canopy";
 import { LuxLand } from "./lux-canopy";
 import {
@@ -151,7 +161,7 @@ export const FURNITURE_MAX = 4000;
 /** (PLAN-J8 J8-RP RP2) the street cells whose roads the scene draws in place of OpenMapTiles' — within this of its centre [m] */
 export { CELL_ROAD_REACH_M };
 import { buildingMesh } from "./roof-mesh";
-import { buildingLeaves, lidarRoof as measuredRoof, partMeshes, STACK_BYTES } from "./building-mesh-prep";
+import { buildingBottom, buildingLeaves, lidarRoof as measuredRoof, partMeshes, STACK_BYTES } from "./building-mesh-prep";
 import { builtUp, LAMP_CLASSES, LAMP_MAX, LAMP_REACH_M, lampLight, lampMesh, lampShape, lampsAlong, type StreetLamp } from "./streetlamps";
 import {
   partyEdges,
@@ -1164,6 +1174,7 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
       tileCount++;
       const layer = mvtLayer(raw, "batiment");
       if (!layer) return;
+      const passages = buildingPassages(x, y, layer);
       for (let i = 0; i < layer.length; i++) {
         const feature = layer.feature(i);
         if (feature.type !== 3 || !bdtopoStands(feature.properties)) continue;
@@ -1185,7 +1196,9 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
           nature: typeof pr.nature === "string" ? pr.nature : undefined,
           light: pr.construction_legere === true,
         };
-        for (const rings of classifyRings(feature.loadGeometry())) {
+        const part = passages?.get(String(pr.cleabs));
+        const low = part?.low ?? 0;
+        for (const rings of part ? [part.rings] : classifyRings(feature.loadGeometry())) {
           // (its part in this tile: the copy in the next one makes the rest)
           const clipped = rings.map((r) => clipRing(r, e));
           if (clipped[0]!.length < 4) continue;
@@ -1203,7 +1216,7 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
           const lat = outer.reduce((s, v) => s + v.lat, 0) / outer.length,
             lon = outer.reduce((s, v) => s + v.lon, 0) / outer.length;
           if (index(lat, lon) < 0 || excluded(lat, lon)) continue;
-          out.push({ geo, lat, lon, h, low: 0, d: capDistance(lat, lon), a });
+          out.push({ geo, lat, lon, h, low, d: capDistance(lat, lon), a });
         }
       }
     };
@@ -2504,7 +2517,7 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
     if (near >= BUILDING_MESH_M && near >= BUILDING_PARTS_M) break;
     try {
       const floor = b.base + v.low,
-        bottom = b.base + v.low - 1;
+        bottom = buildingBottom(b.base, v.low, 1);
       const plans = near < BUILDING_PARTS_M ? plansOf(b.input, 24, v.geo) : b.plans;
       const bytes = leafBytes(plans);
       const mesh = near < BUILDING_MESH_M && meshBytes < meshBudget ? partMeshes(v.a, plans, bottom, floor) : [];
@@ -2536,7 +2549,7 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
       region,
       seed: b.seed,
       floor: b.base + v.low,
-      bottom: b.base + v.low - 1,
+      bottom: buildingBottom(b.base, v.low, 1),
       mesh: b.mesh,
       stacks: () => v.d < STACKS_M && storedBytes + 400 < room4,
       onStack: () => void (storedBytes += STACK_BYTES),

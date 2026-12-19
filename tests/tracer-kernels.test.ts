@@ -110,6 +110,17 @@ fn other2() { let y = always(); }
     expect(out).toContain("HAS_A || k > 2u");
     expect(out).not.toContain("a comment");
   });
+  test("entry-only pruning visits exactly the full analyser's live calls across key changes", async () => {
+    const { WgslSpecialiser } = await import("../src/system/wgsl-specialise");
+    const shader = new WgslSpecialiser(src);
+    for (const HAS_A of [0, 1, 0]) {
+      const all = shader.bodies({ HAS_A });
+      const live = shader.bodies({ HAS_A }, "main");
+      expect(live.has("onlyA")).toBe(Boolean(HAS_A));
+      expect(new Set(live.keys())).toEqual(shader.reach(all, "main"));
+      for (const [name, body] of live) expect(body).toBe(all.get(name)!);
+    }
+  });
   test("live branches untouched", async () => {
     const { WgslSpecialiser } = await import("../src/system/wgsl-specialise");
     const out = new WgslSpecialiser(src).specialise({ HAS_A: 1 }, "main");

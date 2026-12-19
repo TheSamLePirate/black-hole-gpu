@@ -20,6 +20,47 @@ type Properties = Record<string, unknown>;
 
 /** the buildings' tiles' level */
 export const BDTOPO_Z = 15;
+
+/** Authored clearances for surveyed footprints with no min_height. Pomier, OSM way
+ * 907700993 (© OpenStreetMap contributors), 19 Dec 2026: the road follows a cadastral
+ * boundary. The narrow link and a strip of the west wing span it. Clearance estimated
+ * from the reference, not a surveyed vehicle limit. Match the actual z15 geometry
+ * before editing it: a changed survey must not get a cut at an unrelated corner. */
+export const passageRevision = (x: number, y: number) => (x === 16760 && y === 11885 ? "p2" : "");
+
+export function buildingPassages(x: number, y: number, layer: import("@mapbox/vector-tile").VectorTileLayer) {
+  if (!passageRevision(x, y)) return;
+  const link = "BATIMENT0000000314315420",
+    wing = "BATIMENT0000000314315423";
+  const source = new Map<string, Point[]>();
+  for (let i = 0; i < layer.length; i++) {
+    const f = layer.feature(i),
+      id = f.properties.cleabs;
+    if (id !== link && id !== wing) continue;
+    const rings = f.loadGeometry();
+    if (f.type !== 3 || f.extent !== 4096 || rings.length !== 1 || !bdtopoStands(f.properties) || bdtopoHeight(f.properties) < 9) return;
+    source.set(id, rings[0]!);
+  }
+  const passage = source.get(link),
+    west = source.get(wing);
+  if (!passage || !west) return;
+  const matches = (ring: Point[], coords: string) => ring.map((p) => `${p.x},${p.y}`).join(" ") === coords;
+  if (
+    !matches(passage, "861,1032 883,1037 876,1073 856,1048 861,1032") ||
+    !matches(west, "712,979 782,1030 802,999 829,1014 876,1073 846,1102 815,1075 806,1086 700,1027 705,1018 695,1012 712,979")
+  )
+    return;
+  // Give the whole span one ground sample and one soffit. The new shared edge
+  // follows the west jamb. Keep the two original cadastral ranks and outer walls.
+  const front = { x: 861, y: 1087.5 },
+    back = { x: 844, y: 1059 };
+  const upper = [...passage.slice(0, 3), front, back, ...passage.slice(3)];
+  const side = [...west.slice(0, 4), passage[3]!, back, front, ...west.slice(5)];
+  return new Map([
+    [link, { rings: [upper], low: 4.5 }],
+    [wing, { rings: [side], low: 0 }],
+  ]);
+}
 /** the IGN's box (earth-tiles.ts ORTHO_BOX — copied: that module is the renderer's, too heavy for a worker or the zones; tests/
  *  cell-overture.test.ts holds the two equal). A rectangle: Belgium, Luxembourg, Catalonia and Cornwall are in it, the BD TOPO empty
  *  there (PLAN-J8 J8-7: the cells fall back on Overture's) */

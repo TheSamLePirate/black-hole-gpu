@@ -11110,7 +11110,7 @@ fn sceneryQuery(o:vec3f,d:vec3f,limit:f32,shadow:bool)->SceneryHit {
         // (its floor, from below alone)
         if(d.z>1e-7 && o.z<p.x){
           let t=(p.x-o.z)/d.z;
-          if(t>0.001 && t<best && sceneryPolygon((o+d*t).xy,base,count)){best=t;h=vec4f(t,0.0,0.0,-1.0);}
+          if(t>0.001 && t<best && sceneryPolygon((o+d*t).xy,base,count)){best=t;h=vec4f(t,0.0,0.0,-1.0);alb=scenery[base+2u].xyz;}
         }
       }else if(abs(d.z)>1e-7){
         for(var cap=0u;cap<2u;cap++){
@@ -11149,13 +11149,28 @@ fn sceneryQuery(o:vec3f,d:vec3f,limit:f32,shadow:bool)->SceneryHit {
 // shop floor's.
 // the share of a pixel's footprint f [m] centred at x that [a, b] covers (a box filter, one axis)
 fn boxCover(x:f32,a:f32,b:f32,f:f32)->f32 { return clamp((min(x+0.5*f,b)-max(x-0.5*f,a))/f,0.0,1.0); }
-fn buildingLook(hit:SceneryHit,p:vec3f,alb:ptr<function,vec3f>,n:ptr<function,vec3f>) {
+// Joinery in metres on the recessed plane. The two leaves meet at x=0.
+fn entrancePanel(x:f32,y:f32,width:f32,h:f32,id:u32,px:f32)->vec3f {
+  let oak=select(vec3f(0.038,0.082,0.074),vec3f(0.125,0.052,0.025),(id&2u)!=0u);
+  let border=min(x,width-x);
+  let field=min(border-0.085,min(min(y-0.19,h-y-0.11),abs(y-0.72)-0.055));
+  let bevel=smoothstep(-0.027,-0.009,field)-smoothstep(-0.009,0.012,field);
+  let groove=1.0-smoothstep(0.002,0.014+px,abs(field-0.018));
+  var wood=oak*(1.0+0.38*bevel-0.58*groove-0.24*smoothstep(0.018,0.034,field));
+  let brass=vec3f(0.48,0.28,0.085);
+  let knob=length(vec2f(x-0.072,y-1.04));
+  wood=mix(wood,brass*(1.1-0.52*smoothstep(0.0,0.041,knob)),1.0-smoothstep(0.032,0.042+px,knob));
+  if(y<0.11){wood=brass*0.52;}
+  return wood*(0.35+0.65*smoothstep(0.0,0.012+px,x));
+}
+fn buildingLook(hit:SceneryHit,p:vec3f,ray:vec3f,alb:ptr<function,vec3f>,n:ptr<function,vec3f>) {
   let g=hit.geo;let head=scenery[g];let w=u32(scenery[g+2u].w);
   let roofMat=w&15u;let wallMat=(w>>4u)&15u;let storeys=max(1u,(w>>8u)&63u);
-  // The first plane carries the additional skirt below a ground-level cell's walls.
+  // First plane w adjusts the standard metre of skirt. Raised volumes have no skirt.
   let roofRecord=g+3u+u32(head.z);
-  var base=head.x+1.0;
-  if(((w>>14u)&15u)>0u){base+=scenery[roofRecord+1u].w;}
+  var skirt=1.0;
+  if(((w>>14u)&15u)>0u){skirt+=scenery[roofRecord+1u].w;}
+  let base=head.x+skirt;
   let eave=scenery[roofRecord].w;
   let foot=max(hit.t*pixFoot(),1e-4);
   let near=1.0-smoothstep(0.12,0.26,foot);
@@ -11166,10 +11181,30 @@ fn buildingLook(hit:SceneryHit,p:vec3f,alb:ptr<function,vec3f>,n:ptr<function,ve
   let fine=1.0-smoothstep(0.035,0.105,foot);
   // (a wall's hit has its coordinate along it — a mansard's steep brisis is roof)
   let wall=hit.aux.y>0.0;
+  // Sheltered soffit, with panel joints in metres. No roof photograph or window light.
+  if(hit.normal.z < -0.99){
+    let panel=abs(fract(p.xy/vec2f(1.2,2.4)+0.5)-0.5)*vec2f(1.2,2.4);
+    *alb=mix(*alb,vec3f(0.39,0.36,0.31),0.45)*(1.0-0.21*fine*(1.0-smoothstep(0.004,0.02,min(panel.x,panel.y))));
+    WS_AO=0.36;
+    return;
+  }
   // (PLAN-J3 J3-5, a measuring lever for Sam's views — renderer.tune —: the tiles' and the bricks' albedo scaled, 1 as drawn; the inventory
   // found the north's tiles at Y ≈ 0.10 and brick ≈ 0.145 against 0.25–0.35 and 0.2–0.3 measured. Removed once judged)
   if(!wall&&roofMat==1u){*alb*=TUNE_BLD_TILE;}
   if(wall&&wallMat==4u){*alb*=TUNE_BLD_BRICK;}
+  // Chimney stacks have a weathered crown and flues, never a tiled roof.
+  if(((w>>18u)&7u)==5u && !wall){
+    let edge=scenery[g+3u];
+    let axis=normalize(edge.zw-edge.xy);
+    let across=vec2f(-axis.y,axis.x);
+    let span=length(scenery[g+4u].zw-scenery[g+4u].xy);
+    let pitch=span/max(1.0,round(span/0.55));
+    let uv=vec2f(dot(p.xy-edge.xy,axis)-0.5*length(edge.zw-edge.xy),(fract(dot(p.xy-edge.xy,across)/pitch)-0.5)*pitch);
+    let r=length(uv);
+    *alb=mix(vec3f(0.19,0.175,0.15),vec3f(0.32,0.145,0.075),fine*(1.0-smoothstep(0.13,0.17,r)));
+    *alb*=1.0-0.94*fine*(1.0-smoothstep(0.085,0.12,r));
+    return;
+  }
   if(wall){
     // (the sky a wall sees: half of it, less at its foot)
     WS_AO=0.55*(0.7+0.3*smoothstep(0.0,4.0,p.z-base));
@@ -11205,7 +11240,8 @@ fn buildingLook(hit:SceneryHit,p:vec3f,alb:ptr<function,vec3f>,n:ptr<function,ve
     if(wallMat==1u){
       let course=height/0.45;
       let joint=min(fract(course)*0.45,fract(along+0.5*floor(course)));
-      *alb*=0.96-0.15*fine*(1.0-smoothstep(0.0,0.024,joint));
+      let block=hash31(vec3f(along+0.5*floor(course),course,f32(id&1023u)));
+      *alb*=0.96+(block-0.5)*0.14*near-0.15*fine*(1.0-smoothstep(0.0,0.024,joint));
     }else if(wallMat==4u){
       let row=height/0.085;
       let col=along/0.245+floor(row)*0.5;
@@ -11213,64 +11249,140 @@ fn buildingLook(hit:SceneryHit,p:vec3f,alb:ptr<function,vec3f>,n:ptr<function,ve
       let brick=hash31(vec3f(col,row,f32(id&1023u)));
       *alb*=0.94+(brick-0.5)*0.32*near;
       *alb=mix(*alb,vec3f(0.38,0.33,0.27),0.5*fine*(1.0-smoothstep(0.0,0.014,mortar)));
+    }else if(wallMat==6u){
+      let board=along/0.165;
+      let seam=abs(fract(board+0.5)-0.5)*0.165;
+      *alb*=0.93+fine*(0.24*(hash31(vec3f(board,0.0,f32(id&1023u)))-0.5)-0.34*(1.0-smoothstep(0.002,0.012,seam)));
     }else{*alb*=0.93+0.055*v;}
+    if(((w>>18u)&7u)==5u){
+      let down=eave-p.z;
+      let cap=boxCover(down,0.0,0.14,foot);
+      let soot=1.0-smoothstep(0.1,0.55,down);
+      let render=select(0.27,0.78,len>1.0 || length(scenery[g+4u].zw-scenery[g+4u].xy)>1.0);
+      *alb=mix(*alb,vec3f(0.29,0.25,0.205),render)*(1.0-0.46*soot);
+      *alb=mix(*alb,vec3f(0.26,0.245,0.225),cap);
+      return;
+    }
+    // A projecting cornice: filtered upper lip, recessed underside and sheltered wall.
+    // Perturb the lighting normal only, leaving silhouettes and contact on the survey.
+    if(!blindWall && wallMat!=6u && storeys>=2u && ((w>>18u)&7u)!=5u){
+      let below=eave-p.z;
+      let lip=boxCover(below,0.025,0.14,foot)*near;
+      let shade=boxCover(below,0.14,0.34,foot)*near;
+      *n=normalize(*n+vec3f(0.0,0.0,0.48*lip-0.21*shade));
+      *alb*=1.0+0.10*lip-0.22*shade;
+      WS_AO*=1.0-0.32*shade;
+    }
+    if(fine>0.0){
+      // Fine aggregate and uneven render. Coordinates stay attached to the wall.
+      let grain=hash31(vec3f(along*59.0,height*59.0,f32(id&1023u)))-0.5;
+      let wash=gnoise(vec3f(along*1.7,height*0.54,f32(id&255u)));
+      *alb*=1.0+fine*(0.19*wash+0.14*grain*(1.0-smoothstep(0.009,0.024,foot)));
+    }
+    if(skirt>0.0 && height<0.62){
+      let plinth=1.0-smoothstep(0.42,0.47,height);
+      *alb*=1.0-near*(0.26*plinth+0.28*(1.0-smoothstep(0.0,0.29,height)));
+    }
     // (above the eave a gable, a party wall's rise: blank)
     // (a chimney stack — shape 5 —: no window)
     // (windows — not on a blind wall, a chimney stack —: beyond the detail their mean — their dark glass a fifth of the wall,
     // the lit ones' glow —, near each its own)
     if(height>=0.0 && p.z<eave-0.3 && len>2.4 && ((w>>18u)&7u)!=5u && !blindWall){
-      let shop=floorI<0.5 && storeys>=4u;
+      let shop=skirt>0.0 && floorI<0.5 && storeys>=4u;
       let share=select(select(0.28,0.08,work),0.55,shop);
+      let hsh=hash3u(vec3u(id,u32(floorI),u32(bay+512.0)));
+      // Stable room temperatures across the near/filtered transition, neutral at subpixel scale.
+      let warmth=u2f(pcg(hsh^0x51ab23u));
+      let lamp=mix(vec3f(1.0,0.68,0.36),vec3f(0.91,0.93,1.0),select(warmth*0.68,0.55+0.45*warmth,work));
+      // The same roller blind occludes the near pane and its filtered night image.
+      let drop=select(0.0,max(0.0,u2f(pcg(hsh^0x738bdu))-0.54)*hs,!shop && floorI>0.0);
+      let clearTop=select(0.86,0.82,shop)*hs-drop;
       if(near<1.0 && p.z>base+0.5){
         *alb*=1.0-0.22*(1.0-near);
         // (each bay's window lit or dark — the same draw as near, its pane box-filtered over the pixel's footprint: the same mean
         // — while a bay spans a pixel and more; past that the mean)
-        let hw=hash3u(vec3u(id,u32(floorI),u32(bay+512.0)));
         let wuF=select(0.26,0.12,shop);
-        let cov=boxCover(u*bw,wuF*bw,(1.0-wuF)*bw,foot)*boxCover(v*hs,select(0.28,0.08,shop)*hs,select(0.86,0.82,shop)*hs,foot);
-        let cellE=select(0.0,(0.05+0.09*u2f(pcg(hw)))*cov,u2f(hw)<share);
-        WS_E+=vec3f(1.0,0.8,0.52)*mix(0.0257*share,cellE,smoothstep(1.0,2.0,min(bw,hs)/foot))*(1.0-near);
+        let cov=boxCover(u*bw,wuF*bw,(1.0-wuF)*bw,foot)*boxCover(v*hs,select(0.28,0.08,shop)*hs,clearTop,foot);
+        let cellE=select(0.0,(0.05+0.09*u2f(pcg(hsh)))*cov,u2f(hsh)<share);
+        WS_E+=mix(vec3f(1.0,0.8,0.52)*0.0257*share,lamp*cellE,smoothstep(1.0,2.0,min(bw,hs)/foot))*(1.0-near);
       }
       if(near<=0.0){return;}
       // Metres in a bay. Keep the extra trim inside the near footprint.
-      let hsh=hash3u(vec3u(id,u32(floorI),u32(bay+512.0)));
       let x=abs(u-0.5)*bw;
       let y=v*hs;
-      let door=height>=0.0 && floorI==0.0 && bays>=2.0 && bay==floor((bays-1.0)*0.5) && len>=5.0;
+      let door=skirt>0.0 && floorI==0.0 && bays>=2.0 && bay==floor((bays-1.0)*0.5) && len>=5.0;
       let halfW=select(select(0.24,0.38,shop)*bw,min(0.61,0.31*bw),door);
       let sill=select(select(0.28,0.08,shop)*hs,0.0,door);
       let lintel=select(0.86,0.82,shop)*hs;
       let side=halfW-x;
       let edge=min(side,min(y-sill,lintel-y));
-      let trim=select(vec3f(0.53,0.49,0.405),vec3f(0.31,0.30,0.27),wallMat==1u);
+      let trim=select(vec3f(0.53,0.49,0.405),vec3f(0.47,0.425,0.34),wallMat==1u);
+      let enamel=select(vec3f(0.04,0.075,0.068),vec3f(0.088,0.042,0.035),(id&8u)!=0u);
+      let sash=select(vec3f(0.53,0.51,0.44),enamel,shop || door || (id&16u)!=0u);
+      // Painted shopfronts have a continuous fascia, a projecting head and a stone base.
+      if(shop && !door && y>0.08 && y<hs-0.09){
+        let moulding=boxCover(y,lintel+0.07,lintel+0.14,foot)+boxCover(y,hs-0.21,hs-0.155,foot);
+        let pilaster=smoothstep(halfW+0.06,halfW+0.14,x);
+        *alb=mix(*alb,enamel*(0.78+0.34*pilaster+0.61*moulding),near);
+      }
       if(edge>0.075){
-        // A transom, a central mullion and a shaded reveal. The pane retains its
-        // own night light and only the glass reflects the sky.
-        let bar=min(x,abs(y-lintel+0.43));
-        let glazing=1.0-fine*(1.0-smoothstep(0.016,0.047,bar));
-        let sky=0.52+0.54*v+0.28*u2f(pcg(hsh));
-        var pane=vec3f(0.085,0.13,0.17)*sky;
-        let panel=door && y<lintel-0.48;
-        if(panel){pane=select(vec3f(0.075,0.125,0.112),vec3f(0.17,0.08,0.045),(id&2u)!=0u);}
-        let reveal=0.55+0.45*smoothstep(0.07,0.18,min(side,lintel-y));
-        *alb=mix(*alb,mix(trim,pane,glazing)*reveal,near);
+        let tangent=vec3f(-hit.normal.y,hit.normal.x,0.0);
+        let facing=max(0.22,-dot(ray,hit.normal));
+        let slope=vec2f(dot(ray,tangent),ray.z)/facing;
+        let offset=vec2f((u-0.5)*bw,y)+slope*select(0.145,0.22,door)*fine;
+        let px=max(0.003,foot/facing);
+        let gx=abs(offset.x);let gy=offset.y;
+        let frame=min(halfW-gx,min(gy-sill,lintel-gy))-0.075;
+        let panel=door && gy<lintel-0.43;
+        let bar=min(min(gx,abs(gy-lintel+0.43)),frame-0.035);
+        let glazing=select(1.0-fine*(1.0-smoothstep(0.021,0.029+px,bar)),1.0,panel);
+        // A second plane behind the glazing carries folded curtains and the dark room.
+        let inside=offset+0.26*slope;
+        let fold=sin(inside.x*46.0+0.7*sin(inside.y*2.2));
+        let gap=halfW*(0.29+0.54*u2f(pcg(hsh^0xd91u)));
+        let curtain=select(smoothstep(gap-0.04,gap+0.04,abs(inside.x)),0.0,shop || door);
+        let fabric=vec3f(0.25,0.215,0.174)*(0.8+0.2*fold*fine);
+        let blind=smoothstep(clearTop-0.5*px,clearTop+0.5*px,gy)*select(0.0,1.0,drop>0.0);
+        let sky=smoothstep(0.04,0.65,ray.z+0.09*(gy/hs-0.5));
+        let reflection=mix(vec3f(0.032,0.044,0.054),vec3f(0.12,0.19,0.26),sky);
+        var pane=reflection*(0.71+0.39*warmth)+mix(vec3f(0.012,0.011,0.009),fabric,curtain*0.61);
+        if(shop && !door){
+          let shelf=boxCover(inside.y,0.74,0.80,px)+boxCover(inside.y,1.31,1.36,px);
+          let lower=1.0-smoothstep(0.51,0.54,gy);
+          pane=mix(pane+vec3f(0.11,0.075,0.047)*shelf,enamel*(0.78+0.4*boxCover(gy,0.46,0.52,px)),lower);
+        }
+        pane=mix(pane,vec3f(0.26,0.245,0.205),blind);
+        if(panel){pane=entrancePanel(gx,gy,halfW-0.075,lintel-0.43,id,px);}
+        let reveal=smoothstep(-px,px,frame);
+        let recess=mix(trim*0.44,mix(sash,pane,glazing),reveal);
+        *alb=mix(*alb,recess*(0.62+0.38*smoothstep(0.075,0.24,min(side,lintel-y))),near);
+        WS_AO*=1.0-0.22*near;
         if(!panel){
-          WS_S=0.055*near*glazing;
-          if(u2f(hsh)<share){WS_E+=vec3f(1.0,0.8,0.52)*(0.05+0.09*u2f(pcg(hsh)))*near*glazing;}
+          WS_S=0.055*near*glazing*reveal*(1.0-0.7*blind);
+          if(u2f(hsh)<share){WS_E+=lamp*(0.05+0.09*u2f(pcg(hsh)))*near*glazing*reveal*(1.0-blind)*(1.0-0.51*curtain);}
         }
       }else if(edge > -0.10){
-        *alb=mix(*alb,trim*select(1.0,0.4,edge>0.035),near);
+        let lip=1.0-smoothstep(0.006,0.02+foot,abs(edge+0.064));
+        *alb=mix(*alb,select(trim,enamel,shop && !door)*(1.0-0.30*lip*fine-0.49*smoothstep(0.028,0.06,edge)),near);
+        if(y<sill){*n=normalize(*n+vec3f(0.0,0.0,0.57*fine));}
       }else if(side > -0.18 && y<sill && y>sill-0.22){
         *alb*=1.0-0.38*fine;
       }else if(storeys<=3u && !door && !work && (id&1u)!=0u && side<0.0 && side > -0.53 && y>sill && y<lintel){
         let shutter=select(vec3f(0.08,0.17,0.145),vec3f(0.13,0.185,0.24),(id&4u)!=0u);
         *alb=mix(*alb,shutter*(0.78+0.22*fract(y*9.0)),fine);
       }
+      let drip=(1.0-smoothstep(0.02,0.16,abs(side+0.085)))*smoothstep(0.09,0.62,y);
+      if(y<sill-0.1){*alb*=1.0-0.14*near*drip;}
       *alb*=1.0-0.17*near*(1.0-smoothstep(0.0,0.055,v));
       // Iron railing silhouette and stone ledge on the two continuous balconies.
       if(storeys>=5u && (floorI==2.0 || floorI==5.0) && v>0.19 && v<0.46){
-        let rail=v<0.25 || v>0.439 || fract(along*6.0)<0.19;
-        if(rail){*alb=mix(*alb,select(vec3f(0.033),trim,v<0.23),fine);WS_E*=1.0-fine;}
+        let ironX=abs(fract(along*5.0)-0.5)*0.20;
+        let ring=abs(length(vec2f(ironX,(v-0.384)*hs))-0.078);
+        let iron=min(min(0.1-ironX,ring),abs(v-0.332)*hs);
+        let rail=select(1.0-smoothstep(0.008,0.014+foot,iron),1.0,v<0.25 || v>0.439)*fine;
+        *alb=mix(*alb,select(vec3f(0.026,0.029,0.031),trim,v<0.23),rail);
+        WS_E*=1.0-rail;
+        WS_S*=1.0-rail;
       }
     }
   }else{roofLook(hit,p,alb,n,roofMat,(w>>18u)&7u,eave,near,id);}
@@ -11435,11 +11547,11 @@ fn rasterBuilding(leaf:u32,dirW:vec3f,tM:f32,photo:vec3f)->RasterBuilding {
   WS_S = 0.0;
   WS_AO = 1.0;
   WS_E = vec3f(0.0);
-  buildingLook(hit, pL, &alb, &nL);
+  buildingLook(hit, pL, dL, &alb, &nL);
   RB_ABOVE = max(pL.z - (scenery[g].x + 1.0), 0.0);
   // Oblique walls and dormers have no reliable correspondence in a nadir photo.
   // Fade its luminance in over distance instead of projecting street pixels onto them.
-  if (hit.aux.y < 0.0 && TUNE_BLD_PHOTO > 0.5) {
+  if (hit.aux.y < 0.0 && hit.normal.z > 0.0 && TUNE_BLD_PHOTO > 0.5 && ((u32(scenery[g+2u].w)>>18u)&7u)!=5u) {
     let photoWeight = smoothstep(0.055, 0.22, tM * pixFoot());
     alb *= mix(1.0, clamp(luminance(photo) / max(luminance(alb), 0.02), 0.6, 1.5), photoWeight);
   }
@@ -11569,6 +11681,9 @@ fn buildingFaceAt(g:u32,p:vec3f,d:vec3f,t:f32)->SceneryHit {
   let head=scenery[g];let count=u32(head.z);
   let np=(u32(scenery[g+2u].w)>>14u)&15u;
   let R=g+4u+count;
+  if(np>0u && scenery[R].w<0.0 && d.z>0.0 && abs(p.z-head.x)<0.025){
+    return SceneryHit(t,vec3f(0.0,0.0,-1.0),scenery[g+2u].xyz,1.0,0.0,g,vec2f(-1.0));
+  }
   var roof=head.y;var nr=vec3f(0.0,0.0,1.0);
   for(var k=0u;k<np;k++){let pl=scenery[R+k];let z=pl.x*p.x+pl.y*p.y+pl.z;if(z<roof){roof=z;nr=vec3f(-pl.x,-pl.y,1.0);}}
   var best=1e30;var e0=0u;var along=0.0;var len=1.0;
@@ -11643,7 +11758,7 @@ fn worldScenery(dW:vec3f,tMax:f32,rnd:f32)->f32 {
   var alb=hit.albedo*rough;
   var n=hit.normal;
   WS_S=0.0;WS_AO=1.0;WS_E=vec3f(0.0);
-  if(hit.kind>.5 && hit.kind<1.5){buildingLook(hit,p,&alb,&n);}
+  if(hit.kind>.5 && hit.kind<1.5){buildingLook(hit,p,d,&alb,&n);}
   WS=vec4f(normalize(sceneryGlobal(n)),1.0);WS_A=alb;
   return hit.t;
 }

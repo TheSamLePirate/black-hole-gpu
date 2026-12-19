@@ -25,7 +25,15 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 18 déc. 16:15 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 19 déc. 17:14 UTC)
+
+**Passages sous bâtiment** — Pomier ouvert par correction locale des deux contours IGN, tuile 3p2. Contacts piétons libres aux 101 positions de l'axe sur relief chargé. Détection générale des passages non renseignés encore ouverte.
+
+**Façades à 1,65 m** — menuiseries, vitrages en retrait, rideaux, devantures et ferronnerie. Paris et Étampes comparés sur captures. Les intérieurs et reflets restent simulés.
+
+**Bâtiments proches** — recette r=3, hauteurs libres et plafonds des passages renseignés, détails de façade et éclairage par baie. Paris jour/nuit vérifié, Tarifa vérifié sur données.
+
+**Chargement Terre** — spécialisation WGSL à partir des appels utiles et assemblage des rives par groupes. Gains CPU observés sous Bun, attente joueur à mesurer (§5.5 du pipeline).
 
 **Kerr Bench refait (17 déc., kerr-bench/3)** — `…/#bench` ou Mesurer › Kerr Bench : le jeu tel qu'il est livré, mesuré dans les
 dix environnements du plan des réglages, chacun jugé au plancher de la machine, avec ses attentes ; en profondeur complète, les coûts,
@@ -205,6 +213,56 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-19 17:14 UTC — Pomier, continuité de la chaussée sous le bâti (§7, §19)
+
+- `buildingPassages` dans `bdtopo.ts`, appliqué aux maillages proches et à la scène classique. Deux contours
+  appariés, une seule travée surélevée avec plafond continu. Correction locale, 4,5 m estimés sur le pied.
+  Recette 3p2 de cette tuile dans le cache et Studio. Sources et périmètre dans GRAPHICS-PIPELINE.
+- M1 Max, edebc0209 + lot local. Tuile figée IGN dans `tests/fixtures/bdtopo`, test `mesh-cells` sur l'axe
+  OSM 907700993, les murs et le plafond. 65 tests ciblés, TypeScript, Biome ciblé, inventaire, check:proofs
+  et check:impact (0 explorateur). Chrome WebGPU, sondes locales `remote-results/rue19/{passage2,contact}.log`.
+  Deux cadrages confirment 101 positions sur 101 libres pour 1,80 m et bloquées pour 12 m par contactAt,
+  rayon 30 cm, sur le relief résident. Captures face, seuil et dessous. Défaut du 19 décembre 17:03 corrigé sur cet axe.
+- Pas de marche continue aux commandes, pas de mesure de performance ni de nouveau contrôle WGSL (shader inchangé).
+  Les vitrines et la pente à l'ouest restent à revoir. Une mise à jour des contours demande de revalider la correction.
+
+### 2026-12-19 17:03 UTC — Diagnostic de rue, volumes et relief (§7, §19)
+
+- M1 Max, edebc0209 + lot local. Cinq captures du Gard avec cellules actives (quatre à 1,65 m, ensemble à 36 m),
+  `remote-results/rue19/pomier.log`. La route bute sur une façade. À l'ouest le terrain recouvre le pied du bâtiment.
+  Les devantures déduites du nombre d'étages ne prouvent aucun commerce. À Paris, les vues rapprochées
+  `detail/entree.png` et `detail/balcon.png` montrent la menuiserie, pas de souche clairement identifiable sur `detail/zinc.png`.
+- Dette reproduite le 19 décembre, `remote-results/rue19/contact.ts`, cellule IGN réelle, sol commun à zéro sans canopée.
+  Échantillonnage de l'axe du tunnel OSM 907700993, onze points bloqués sur onze par `contactIn`,
+  les deux témoins au-delà de l'extrémité sud-est libres. Sources non recalées. Pas de traversée en jeu vérifiée.
+  La préparation de cellule ne lit pas cet axe. Hauteur libre inconnue, pas de découpe inventée. Suite : relier le
+  tracé à la bonne partie, vérifier ses dimensions et imposer le passage aux contacts et aux deux chemins de rendu.
+
+### 2026-12-19 16:56 UTC — Façades à hauteur de rue et souches de cheminée (§7, §19)
+
+- `trace.wgsl`, matériau partagé du raster et du tracé. Décalage des vitres et rideaux selon l'angle, menuiseries,
+  portes, vitrines, grain des murs, ferronnerie et finition des souches (couronne, suie, conduits en surface).
+  Pas de nouvelle ressource ni de changement des volumes. Détails et limites dans GRAPHICS-PIPELINE.
+- M1 Max, edebc0209 + lot local. `remote-results/rue19/{avant,apres}`, sonde locale zz-rue19, mêmes poses SIG à 1,65 m
+  à Paris et Étampes. Comparaison visuelle, pas de mesure de cadence. Vue Étretat contre une porte écartée.
+  108 modules WGSL, 51 tests ciblés, check:proofs, check:impact (0 explorateur), inventaire avec tailles.
+- Les vitrines restent très semblables, sans contenu de boutique ni reflet réel des bâtiments voisins. Les souches
+  restent estimées par `stacksOf`. Suite possible : différencier les usages des rez-de-chaussée sur données et mesurer
+  le coût des détails sur le trajet urbain. Pas de nouvelle vérification globale de Biome.
+
+### 2026-12-19 16:42 UTC — Bâtiments proches, passages et façades (§7, §19, §20)
+
+- `roofs.ts` conserve les petits décrochements lorsque la réduction à 1 mm suffit. `building-mesh-prep.ts`, les deux workers et `roof-mesh.ts` respectent la cote basse des parties surélevées et ferment la sous-face avec ses cours. Recette r=3, recalcul des maillages. `trace.wgsl` partage pierre, bois, corniches, stores et températures lumineuses entre les deux chemins.
+- M1 Max, edebc0209 + lot local. 72 tests dans dix fichiers, passage synthétique 2,40 m, Tarifa 3,20 m, 108 modules WGSL validés, TypeScript, Biome ciblé, check:proofs, check:impact (0 explorateur), inventaire avec tailles. E2E buildings Paris jour/nuit réussi, 3 920 bâtiments BD TOPO, `remote-results/bati-19-final/run.log`. Aucun A/B de coût. Biome global reste bloqué par deux scripts vidéo non suivis.
+- Limites : finitions procédurales, décrochements soumis au budget de sommets, pas de déduction des porches absents des sources. Paris avec nearCells=0 ne prouve pas le passage à pied. Suite : cadrage sous le volume de Tarifa avec cellules actives et mesure GPU.
+
+### 2026-12-19 16:31 UTC — Préparation des shaders et assemblage terrestre (§7, §8, §20)
+
+- `wgsl-specialise.ts` parcourt les appels après élagage, compte les déclarations en une passe et remplace l'alternance de tous les noms par une recherche en table. `scenery-data.ts` écarte les groupes de rive hors bande sans changer le format partagé.
+- M1 Max, edebc0209 + lot local, Bun, protocole [pipeline §5.5](docs/GRAPHICS-PIPELINE.md) : 855,0 → 47,6 ms pour quatre sources, 20,1 → 4,9 ms pour un lac synthétique. Comparaison directe hors dépôt avec HEAD : 24 sources et 9 buffers identiques.
+- 60 tests ciblés dont les témoins d'appels actifs/inactifs et les rives comparées au parcours exhaustif. 108/108 modules WebGPU Apple, TypeScript, Biome ciblé, inventaire, check:proofs et check:impact (aucun explorateur touché). Check global bloqué par le format des deux scripts promo-clouds non suivis.
+- Aucun e2e, temps Metal, gain de cadence ou parcours complet mesuré. Suite : comparer le compteur specialiseCpu et les phases du décor à chargement identique dans Chrome.
 
 ### 2026-12-18 16:15 UTC — PLAN-SCANNER-AAA, lot « intention » : tout ce que le §3 promettait au scanner, livré et prouvé (§19, §7, §8)
 
@@ -2075,6 +2133,24 @@ film. La photo publiée est tournée d'un quart de tour : la scène garde l'hori
   - la vue « après » est 1,8 IL plus claire que celle à 1 012 km (bord de l'ombre, cause probable non vérifiée) ;
   - le gain des aurores (`eyeGain`) et le Purkinje suivent toujours la lumière reçue par la caméra, pas le relèvement.
 - **Suite** : un vol de montée filmé pour juger la transition, et l'avis de Sam sur l'éclat de la vue « après ».
+
+### 2026-12-15 00:55 UTC — Audit de la semaine du 8 au 14 décembre : qualité du code et cohérence (documentation, §8, §19)
+
+- **Contribution** : un constat daté, [AUDIT-SEMAINE-2026-12-15.md](docs/AUDIT-SEMAINE-2026-12-15.md), sur les 172 commits
+  de la semaine. Aucun fichier de `src/` ni de `tests/` modifié ; rien n'est corrigé par cette session.
+- **Établi (reproduit ou mesuré, `main` à `1b713b229`, M1 Max)** :
+  - le huit cubain (13,8/20, seuil 18) et l'ILS de l'A320 à −50° (G/S jamais capturé) échouent avec le vent par défaut ;
+    ils passent avec le `wind.ts` d'avant le lot météo (`62746b8e7`). `1b713b229` les a rendus verts par `c.s.wind = 0` ;
+  - forêt d'Edmunds (`placeEdmundsTrees`, sonde sous Bun) : 15 arbres sur 708 retrouvés après 150 m vers le nord (témoin
+    sans déplacement 398/398, vers l'est 108/108) ; `placeEdmundsFarTrees` 311–344 ms par appel dans la frame ; plafond de
+    22 000 imposteurs atteint, l'anneau d'horizon tronqué ;
+  - `main` rouge du 13 déc. 20:55 au 14 déc. 16:37 UTC (4 runs) ; banc de mutation de nuit rouge depuis le 10 déc.
+    (vessels 38,3 %, combat 47,8 %, rooms 70,8 %, aar-law).
+- **Lu, non mesuré** : les cadences d'Edmunds, des géantes et du vol orageux sont celles du journal ; le télescope, le menu
+  du haut et les shaders n'ont été jugés que sur leurs diffs résumés, leurs tests et leur journal.
+- **Non fait** : aucun e2e, aucun `check:explore` complet, aucune mesure GPU ; les nuits de kerr-mini non consultées. La
+  page « État courant » n'a pas été remise à jour par cette session (elle date du 7 déc. : constat §4.1 de l'audit).
+- **Suite** : l'ordre de traitement du §6 de l'audit, à décider par Sam (dont la question Betaflight/GPL, §4.8).
 
 ### 2026-12-13 20:15 UTC — Raffinement qualité AAA, optimisation `giantInside` et mesures perf/E2E sur M1 Max et kerr-mini (`feat/nuages-geantes-aaa`, §7, §8, §19)
 

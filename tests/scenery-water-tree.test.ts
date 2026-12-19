@@ -1,6 +1,24 @@
 import { expect, test } from "bun:test";
-import { packScenery } from "../src/system/scenery-data";
+import { packScenery, waterBands } from "../src/system/scenery-data";
 import { polygonPrimitive, surfaceSegment } from "../src/system/scenery-geometry";
+
+test("shore runs preserve the exact ordered edge list, including the last partial run and the cut margin", () => {
+  const ring: [number, number, number][] = [];
+  for (let i = 0; i <= 192; i++) ring.push([i, i === 32 ? 10.05 : 0, 0]);
+  ring.push([192, 90, 0], [0, 90, 0], [0, 0, 0]);
+  const lake = polygonPrimitive([ring], 0, 0, 4, [0, 0, 1])!;
+  const bands = waterBands(lake);
+  expect(bands.length).toBe(9);
+  for (const band of bands) {
+    const expected: number[] = [];
+    for (let i = 12; i < lake.data.length; i += 4) {
+      const a = lake.data[i + 1]!;
+      const b = lake.data[i + 3]!;
+      if (Math.max(a, b) >= band.min[1] - 0.05 && Math.min(a, b) <= band.max[1] + 0.05) expected.push(...lake.data.slice(i, i + 4));
+    }
+    expect(band.data.slice(12)).toEqual(expected);
+  }
+});
 
 // The water's own tree (packScenery: scenery[2].y its nodes, .z their count): its leaves the surfaces' own records — the
 // lake's polygon and the river's line found there, the road left out

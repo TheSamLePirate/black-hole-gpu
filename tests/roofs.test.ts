@@ -1,6 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import { earcut } from "../src/system/earcut";
-import { buildingLeaves } from "../src/system/building-mesh-prep";
+import { buildingBottom, buildingLeaves, partMeshes } from "../src/system/building-mesh-prep";
+import { CellSource } from "../src/system/building-cells";
+import { encodeMeshCell } from "../src/system/mesh-cells";
+import { cellContact, contactIn, nearCellRecords } from "../src/system/near-meshes";
 import { buildingMesh } from "../src/system/roof-mesh";
 import { isWorkUsage, markedCoord } from "../src/system/scenery-data";
 import {
@@ -171,6 +174,29 @@ describe("meshes", () => {
     }
     return s;
   };
+  test("a passage preserves its surveyed clearance through meshing, packing, grounding and contact", () => {
+    const rings = [rect(0, 0, 10, 10), rect(3, 3, 7, 7)];
+    const plans = planBuilding(house({ rings, hint: { shape: "flat" } }));
+    const a = { wallMat: WallMaterial.Stone };
+    for (const low of [0, 2.4]) {
+      const bottom = buildingBottom(0, low, 3);
+      const mesh = partMeshes(a, plans, bottom, low);
+      expect(mesh.reduce((area, m) => area + projected(m, true), 0)).toBeCloseTo(84 * (low ? 2 : 1), 4);
+      const leaves = buildingLeaves({ plans, a, region: "france-north", seed: 0.3, floor: low, bottom, mesh, stacks: () => false });
+      const buf = encodeMeshCell({ source: CellSource.BdTopo, z: 15, x: 1, y: 2, flags: 0, generation: 1, originLat: 43, originLon: 5 }, [
+        { leaves: leaves.prims.map((p) => p.data), parts: mesh.map((m, leaf) => ({ leaf, ...m })), flags: 0, foot: 100 },
+      ]);
+      const rec = nearCellRecords(buf, [100]);
+      expect(rec[0]).toBeCloseTo(low ? 102.4 : 97, 4);
+      expect(rec[(4 + rec[2]!) * 4 + 3]).toBe(low ? -1 : 2);
+      const cell = cellContact(buf, rec);
+      expect(contactIn(cell, 1, 1, 100).blocked).toBe(!low);
+      expect(contactIn(cell, 1, 1, 101).blocked).toBe(true);
+      expect(contactIn(cell, 5, 5, 101).blocked).toBe(false);
+    }
+    expect(buildingBottom(100, 2.4, 1)).toBe(102.4);
+    expect(buildingBottom(100, 0, 1)).toBe(99);
+  });
   test("a square with a square hole: eight triangles, the ring's area", () => {
     const t = earcut([rect(0, 0, 10, 10), rect(3, 3, 7, 7)]);
     let s = 0;
@@ -234,6 +260,20 @@ describe("complex footprints", () => {
       house({ rings: [rect(0, 0, 30, 30), rect(10, 10, 20, 20)], height: 17.5, storeys: 7, roofMat: RoofMaterial.Zinc }),
     );
     expect(parts.every((p) => p.shape === "mansard")).toBe(true);
+  });
+  test("a dense straight wall keeps its recessed entrance and narrow light well", () => {
+    const wall: Pt[] = Array.from({ length: 301 }, (_, i) => [i / 10, 0]);
+    wall.push([30, 10], [17, 10], [17, 9.8], [14, 9.8], [14, 10], [0, 10]);
+    const result = simplifyFootprint(
+      [wall, rect(2, 2, 3, 5)],
+      256,
+      wall.map((_, i) => i < 300),
+    );
+    expect(result.rings.length).toBe(2);
+    expect(result.rings[0]).toContainEqual([17, 9.8]);
+    expect(Math.abs(ringArea(result.rings[0]!))).toBeCloseTo(299.4, 5);
+    expect(result.party![0]).toBe(true);
+    expect(result.party!.filter(Boolean).length).toBe(1);
   });
   test("a footprint of a thousand corners simplified within 256", () => {
     const circle: Pt[] = Array.from({ length: 1000 }, (_, i) => [

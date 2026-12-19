@@ -10,9 +10,10 @@
 // each, their leaves and triangles together under its rank. A roof without a ridge in the source measured by the IGN's canopy (B6 —
 // building-mesh-prep.ts lidarRoof, the scene's own: RecordFlag.Measured) when the cells' worker has it — the cell's Canopy flag and
 // key: made again once its canopy comes —, else guessed (MeshFlag.RoofGuessed).
-import { BDTOPO_Z, bdtopoHeight } from "./bdtopo";
+import { BDTOPO_Z, bdtopoHeight, buildingPassages, passageRevision } from "./bdtopo";
+import { mvtLayer } from "./mvt-layer";
 import { CellSource, cellOrigin, fromCell, RecordFlag, toCell } from "./building-cells";
-import { buildingLeaves, lidarRoof, partMeshes } from "./building-mesh-prep";
+import { buildingBottom, buildingLeaves, lidarRoof, partMeshes } from "./building-mesh-prep";
 import { bdtopoOwned } from "./cell-prep";
 import { overtureOwned, releaseDay } from "./cell-prep-overture";
 import { encodeMeshCell, type MeshBuilding, MeshCellFlag, MeshFlag, SKIRT_M } from "./mesh-cells";
@@ -80,11 +81,16 @@ export function prepareMeshCell(
       return [m.east, m.north];
     });
   const { owned, others, generation } = bdtopoOwned(bytes);
+  const layer = passageRevision(x, y) && mvtLayer(bytes, "batiment");
+  const passages = layer ? buildingPassages(x, y, layer) : undefined;
   // (every footprint the tile holds in the cell's metres — the kept buildings' polygons first, in their order, then the buffer's
   // neighbours —: the party walls among them all)
-  const kept = owned.map((b) =>
-    b.polys.map((rings) => rings.filter((r) => r.length >= 4).map((r) => metres(r, b.extent))).filter((rings) => rings.length > 0),
-  );
+  const kept = owned.map((b) => {
+    const part = passages?.get(b.id);
+    return (part ? [part.rings] : b.polys)
+      .map((rings) => rings.filter((r) => r.length >= 4).map((r) => metres(r, b.extent)))
+      .filter((rings) => rings.length > 0);
+  });
   const around = others.flatMap((o) =>
     o.polys.map((rings) => rings.filter((r) => r.length >= 4).map((r) => metres(r, o.extent))).filter((rings) => rings.length > 0),
   );
@@ -129,6 +135,7 @@ export function prepareMeshCell(
     if (b.cut) flags |= RecordFlag.Partial;
     const out: MeshBuilding = { leaves: [], parts: [], flags, foot: groundKnown ? (solMsl as number) + geoid(c.lat, c.lon) : Number.NaN };
     const polys = kept[i]!;
+    const low = passages?.get(b.id)?.low ?? 0;
     for (const rings of polys) {
       const flagsOf = party[p++]!;
       // (its seed as the scene's: its outer ring's mean point, to 1e-5°)
@@ -148,7 +155,7 @@ export function prepareMeshCell(
       const input: RoofInput = {
         rings,
         party: flagsOf[0],
-        height: eaveH,
+        height: eaveH - low,
         top: false,
         roof: roofH,
         storeys: typeof pr.nombre_d_etages === "number" && pr.nombre_d_etages > 0 ? pr.nombre_d_etages : null,
@@ -167,8 +174,9 @@ export function prepareMeshCell(
         continue;
       }
       if (!plans.length) continue;
-      const meshes = partMeshes(a, plans, -SKIRT_M, 0).map((m) => (m.triangles.length ? m : undefined));
-      const leaves = buildingLeaves({ plans, a, region, seed: s, floor: 0, bottom: -SKIRT_M, mesh: meshes, stacks: () => true });
+      const bottom = buildingBottom(0, low, SKIRT_M);
+      const meshes = partMeshes(a, plans, bottom, low).map((m) => (m.triangles.length ? m : undefined));
+      const leaves = buildingLeaves({ plans, a, region, seed: s, floor: low, bottom, mesh: meshes, stacks: () => true });
       const base = out.leaves.length;
       for (const l of leaves.prims) out.leaves.push(l.data);
       for (const [k, m] of meshes.entries())
@@ -213,7 +221,7 @@ const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : n
  * tower, a nave, a spire) in its outline's stead where the tile has them, each piece's heights — `height`, else storeys × 3.2 + 1, else
  * 6 m; `min_height` its low; a measured `roof_height` the roof's own, else the walls to the top and the roof planned in them
  * (RoofGuessed) —, its shape's hint, its colours. No ground in the data: the foot NaN (the draw sets it on its relief); the walls from
- * SKIRT_M below the foot, a piece standing higher (`min_height`) from 1 m below its low as the scene's.
+ * SKIRT_M below the foot, a raised piece from its declared clearance, including the soffit.
  */
 export function prepareOvertureMeshCells(bytes: ArrayBuffer | Uint8Array, x14: number, y14: number, release: string): PreparedMeshCell[] {
   const t0 = performance.now();
@@ -298,7 +306,7 @@ export function prepareOvertureMeshCells(bytes: ArrayBuffer | Uint8Array, x14: n
           continue;
         }
         if (!plans.length) continue;
-        const bottom = low > 0 ? low - 1 : -SKIRT_M;
+        const bottom = buildingBottom(0, low, SKIRT_M);
         const meshes = partMeshes(a, plans, bottom, low).map((m) => (m.triangles.length ? m : undefined));
         const leaves = buildingLeaves({ plans, a, region, seed: s, floor: low, bottom, mesh: meshes, stacks: () => true });
         const base = out.leaves.length;

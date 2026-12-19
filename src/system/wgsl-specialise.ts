@@ -175,9 +175,17 @@ export function falseHelpers(fns: Map<string, WgslFn>, consts: Record<string, nu
  * A body with the blocks of its constant-false `if`s emptied (their `else` kept). `taken`: the names a local may not be
  * (the module's and the function's parameters: a local of that name is not known to be the one meant everywhere).
  */
-export function prune(body: string, consts: Record<string, number>, falseFns: Set<string>, taken: Set<string> = new Set()): string {
-  const declared = (name: string) => [...body.matchAll(new RegExp(`\\b(?:let|var|const)\\s+${name}\\b`, "g"))].length;
-  const local = (name: string) => !taken.has(name) && declared(name) === 1;
+export function prune(
+  body: string,
+  consts: Record<string, number>,
+  falseFns: Set<string>,
+  taken: Set<string> = new Set(),
+  params: string[] = [],
+): string {
+  // Count shadowing declarations once, including those in branches about to disappear.
+  const declared = new Map<string, number>();
+  for (const [, name] of body.matchAll(/\b(?:let|var|const)\s+(\w+)/g)) declared.set(name!, (declared.get(name!) ?? 0) + 1);
+  const local = (name: string) => !taken.has(name) && !params.includes(name) && declared.get(name) === 1;
   const f: Facts = { consts, names: new Set(falseFns), values: {} };
   // (locals that are such a conjunction: `let whOn = HAS_WH && …;`)
   for (const m of body.matchAll(/\blet\s+(\w+)\s*=\s*([^;]+);/g)) if (local(m[1]!) && falseCond(m[2]!, f)) f.names.add(m[1]!);
@@ -246,35 +254,48 @@ export class WgslSpecialiser {
   readonly fns: Map<string, WgslFn>;
   readonly defaults: Record<string, number>;
   private readonly names: Set<string>;
-  private readonly callRe: RegExp;
 
   constructor(src: string) {
     this.text = stripComments(src);
     this.fns = parseFunctions(this.text);
     this.defaults = overrideDefaults(this.text);
     this.names = moduleNames(this.text, this.fns);
-    const fnNames = [...this.fns.keys()].sort((a, b) => b.length - a.length);
-    this.callRe = new RegExp(`\\b(${fnNames.join("|")})\\s*\\(`, "g");
   }
 
   /** each function's body pruned for the constants */
-  bodies(consts: Record<string, number>): Map<string, string> {
+  bodies(consts: Record<string, number>, entry?: string): Map<string, string> {
     const all = { ...this.defaults, ...consts };
     const falseFns = falseHelpers(this.fns, all);
     const out = new Map<string, string>();
-    for (const fn of this.fns.values()) out.set(fn.name, prune(fn.body, all, falseFns, new Set([...this.names, ...fn.params])));
+    // Follow calls only after pruning their caller. Keep the whole-module path for the inline analyser.
+    const visit = (name: string) => {
+      const fn = this.fns.get(name);
+      if (!fn) return;
+      const body = prune(fn.body, all, falseFns, this.names, fn.params);
+      out.set(name, body);
+      return body;
+    };
+    if (entry) this.walk(entry, visit);
+    else for (const name of this.fns.keys()) visit(name);
     return out;
   }
 
   /** the functions a set of bodies reaches from an entry point */
   reach(bodies: Map<string, string>, entry: string): Set<string> {
+    return this.walk(entry, (name) => bodies.get(name));
+  }
+
+  private walk(entry: string, visit: (name: string) => string | undefined): Set<string> {
     const seen = new Set<string>();
     const stack = [entry];
     while (stack.length) {
       const n = stack.pop()!;
-      if (seen.has(n) || !bodies.has(n)) continue;
+      if (seen.has(n)) continue;
+      const body = visit(n);
+      if (body === undefined) continue;
       seen.add(n);
-      for (const c of bodies.get(n)!.matchAll(this.callRe)) if (!seen.has(c[1]!)) stack.push(c[1]!);
+      // One identifier lookup per call, independent of the number of functions in the tracer.
+      for (const [, callee] of body.matchAll(/\b(\w+)\s*\(/g)) if (this.fns.has(callee!) && !seen.has(callee!)) stack.push(callee!);
     }
     return seen;
   }
@@ -284,12 +305,11 @@ export class WgslSpecialiser {
    * still reaches (the other entry points and the code only dead branches called gone). Comments stripped.
    */
   specialise(consts: Record<string, number>, entry?: string): string {
-    const bodies = this.bodies(consts);
-    const keep = entry ? this.reach(bodies, entry) : null;
+    const bodies = this.bodies(consts, entry);
     let out = "";
     let at = 0;
     for (const fn of [...this.fns.values()].sort((a, b) => a.start - b.start)) {
-      if (keep && !keep.has(fn.name)) {
+      if (!bodies.has(fn.name)) {
         out += this.text.slice(at, fn.declStart);
         at = fn.end + 1;
         continue;

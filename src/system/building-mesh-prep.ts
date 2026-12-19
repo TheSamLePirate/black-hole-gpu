@@ -39,9 +39,12 @@ export interface LeafAttr {
 export const parapetOf = (a: LeafAttr, plans: readonly RoofPart[]) =>
   plans.length === 1 && plans[0]!.shape === "flat" && !a.light && a.usage !== "Annexe" && plans[0]!.wall > 4;
 
+/** Only grounded walls need a skirt. A surveyed clearance is also the collision boundary. */
+export const buildingBottom = (ground: number, low: number, skirt: number) => ground + (low > 0 ? low : -skirt);
+
 /** a part's meshes (roof-mesh.ts): its walls from `bottom` up, its roof's planes over `floor`, the parapet a terrace's */
 export const partMeshes = (a: LeafAttr, plans: readonly RoofPart[], bottom: number, floor: number) =>
-  plans.map((p) => buildingMesh(p.rings, bottom, floor, p.planes, parapetOf(a, plans) ? PARAPET_M : 0));
+  plans.map((p) => buildingMesh(p.rings, bottom, floor, p.planes, parapetOf(a, plans) ? PARAPET_M : 0, bottom === floor));
 
 /** a chimney's leaf's bytes (packScenery's: 112 + its four edges 64 + its planes' 32) */
 export const STACK_BYTES = 112 + 64 + 32;
@@ -109,7 +112,8 @@ export function buildingLeaves(o: {
         ...edges,
         ...roof,
         floor + plan.wall,
-        ...plan.planes.flatMap(([pa, pb, pc]) => [pa, pb, pc + floor, 0]),
+        // First plane w adjusts the usual 1 m skirt in buildingLook. A raised part has none.
+        ...plan.planes.flatMap(([pa, pb, pc], i) => [pa, pb, pc + floor, i === 0 && bottom === floor ? -1 : 0]),
       ],
       mesh,
     });

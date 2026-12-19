@@ -784,12 +784,15 @@ export function simplifyRing(ring: Pt[], tol: number): number[] {
   }
   return r.map((_, i) => i).filter((i) => keep[i]);
 }
-/** the rings within `max` corners in all: simplified ever coarser (from 0.3 m), the courtyards lost when they collapse;
+/** the rings within `max` corners in all: first at mesh precision, then coarser (from 0.3 m) if necessary;
  *  the outer ring's party flags carried over (an edge kept from a run: party when most of the run's length was) */
 export function simplifyFootprint(rings: Pt[][], max = 256, party?: boolean[]): { rings: Pt[][]; party?: boolean[] } {
   const open = rings.map(openRing);
   if (open.reduce((t, r) => t + r.length, 0) <= max) return { rings: open, party };
-  let kept = open.map((r) => r.map((_, i) => i));
+  // Dense surveys often repeat points on straight walls. Try the mesh's millimetre
+  // precision before dropping shallow entrance recesses and small light wells.
+  let kept = open.map((r) => simplifyRing(r, 0.001));
+  const precise = kept.reduce((t, r) => t + r.length, 0) <= max;
   for (let tol = 0.3; kept.reduce((t, r) => t + r.length, 0) > max && tol < 40; tol *= 1.6) kept = open.map((r) => simplifyRing(r, tol));
   const out = kept.map((k, j) => k.map((i) => open[j]![i]!));
   const outer = open[0]!,
@@ -807,7 +810,7 @@ export function simplifyFootprint(rings: Pt[][], max = 256, party?: boolean[]): 
         return shared > 0.5 * all;
       })
     : undefined;
-  return { rings: out.filter((r, i) => i === 0 || (r.length >= 3 && Math.abs(ringArea(r)) > 4)), party: flags };
+  return { rings: out.filter((r, i) => i === 0 || (r.length >= 3 && Math.abs(ringArea(r)) > (precise ? 0.001 : 4))), party: flags };
 }
 
 /**

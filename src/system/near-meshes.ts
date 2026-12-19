@@ -203,8 +203,7 @@ export function nearCellRecords(buf: ArrayBuffer, grounds: ArrayLike<number>): F
     for (let l = 0; l < b.records && o < h.records; l++) {
       const count = Math.round(rec[4 * o + 2]!);
       const np = (Math.floor(rec[4 * (o + 2) + 3]!) >> 14) & 15;
-      // buildingLook assumes a one-metre skirt on elevated parts and legacy meshes.
-      // Carry the extra depth in the first plane's unused w, only on ground-level parts.
+      // Ground skirts use the extra depth. Preserve the raised part's -1 (no skirt).
       if (np && rec[4 * o] === -SKIRT_M) rec[4 * (o + 4 + count) + 3] = SKIRT_M - 1;
       rec[4 * o]! += g;
       rec[4 * o + 1]! += g;

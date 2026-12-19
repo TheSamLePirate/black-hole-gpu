@@ -273,6 +273,22 @@ export function waterBands(p: Primitive): Primitive[] {
     y1 = d[7]!;
   const n = Math.max(1, Math.ceil(count / BAND_EDGES));
   const h = Math.max((y1 - y0) / n, 1);
+  // Neighbouring edges along a shore usually cross the same few bands. Skip whole runs
+  // outside the cut, retaining the original order (outer ring first) and float64 margins.
+  const run = 32;
+  const ranges = new Float64Array(n >= 8 ? 2 * Math.ceil(count / run) : 0);
+  for (let r = 0; r < ranges.length; r += 2) {
+    let low = Infinity,
+      high = -Infinity;
+    const first = (r / 2) * run;
+    for (let i = first; i < Math.min(first + run, count); i++) {
+      const e = 12 + 4 * i;
+      low = Math.min(low, d[e + 1]!, d[e + 3]!);
+      high = Math.max(high, d[e + 1]!, d[e + 3]!);
+    }
+    ranges[r] = low;
+    ranges[r + 1] = high;
+  }
   const out: Primitive[] = [];
   for (let b = 0; b < n; b++) {
     const lo = y0 + b * h,
@@ -282,6 +298,13 @@ export function waterBands(p: Primitive): Primitive[] {
       x0 = Infinity,
       x1 = -Infinity;
     for (let i = 0; i < count; i++) {
+      if (ranges.length && i % run === 0) {
+        const r = (i / run) * 2;
+        if (ranges[r + 1]! < lo - BAND_SLACK || ranges[r]! > hi + BAND_SLACK) {
+          i += run - 1;
+          continue;
+        }
+      }
       const e = 12 + 4 * i;
       const ya = d[e + 1]!,
         yb = d[e + 3]!;

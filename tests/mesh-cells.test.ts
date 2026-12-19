@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { RecordFlag, readHeader, readRecord } from "../src/system/building-cells";
-import { prepareBdtopoCell } from "../src/system/cell-prep";
+import { RecordFlag, readHeader, readRecord, toCell } from "../src/system/building-cells";
+import { bdtopoOwned, prepareBdtopoCell } from "../src/system/cell-prep";
+import { cellContact, contactIn, nearCellRecords } from "../src/system/near-meshes";
 import {
   encodeMeshCell,
   MESH_HEADER_BYTES,
@@ -16,6 +17,44 @@ import {
 import { lidarRoof } from "../src/system/building-mesh-prep";
 import { prepareMeshCell, prepareOvertureMeshCells } from "../src/system/mesh-prep";
 import { prepareOvertureCells } from "../src/system/cell-prep-overture";
+
+// IGN BD TOPO, Géoplateforme 15/16760/11885, 2026-12-19, Licence Ouverte 2.0.
+// Tunnel axis: © OpenStreetMap contributors, way 907700993. Synthetic flat ground.
+test("Pomier: a continuous soffit, open at pedestrian height, solid overhead and beside the route", async () => {
+  const bytes = await Bun.file(new URL("./fixtures/bdtopo/15-16760-11885.pbf", import.meta.url)).bytes();
+  const x = 16760,
+    y = 11885;
+  const { buf } = prepareMeshCell(bytes, x, y, () => 0);
+  const h = readMeshHeader(buf)!;
+  const { owned } = bdtopoOwned(bytes);
+  expect(h.buildings).toBe(owned.length);
+  const rank = owned.findIndex((b) => b.id === "BATIMENT0000000314315420");
+  expect(rank).toBeGreaterThanOrEqual(0);
+  const grounds = new Float32Array(h.buildings).fill(100);
+  const rec = nearCellRecords(buf, grounds);
+  const cell = cellContact(buf, rec);
+  const origin = { lat: h.originLat, lon: h.originLon };
+  const route = Array.from({ length: 11 }, (_, i) => toCell(origin, 44.2353118 - (0.0000327 * i) / 10, 4.1331588 + (0.0000558 * i) / 10));
+  for (const p of route) {
+    expect(contactIn(cell, p.east, p.north, 100).blocked).toBe(false);
+    expect(contactIn(cell, p.east, p.north, 100, 0.3, 4.7).blocked).toBe(true);
+  }
+  const side = toCell(origin, 44.235397, 4.133254);
+  expect(contactIn(cell, side.east, side.north, 100).blocked).toBe(true);
+  const b = readMeshBuilding(buf, rank);
+  const v = meshViews(buf, h);
+  let caps = 0;
+  for (let t = 0; t < h.triangles; t++) {
+    const tag = v.tags[t]!;
+    if (tag < b.firstRecord || tag >= b.firstRecord + b.records) continue;
+    const z = [0, 1, 2].map((j) => v.positions[v.indices[t * 3 + j]! * 3 + 2]!);
+    expect(Math.min(...z)).toBeGreaterThanOrEqual(4.5);
+    if (z.every((h) => h === 4.5)) caps++;
+  }
+  expect(caps).toBeGreaterThan(0);
+  expect(meshCacheUrl("https://x", x, y, 1, false)).toEndWith("&r=3p2");
+  expect(meshCacheUrl("https://x", x + 1, y, 1, false)).toEndWith("&r=3");
+});
 
 // PLAN-J8 J8-8 lot (1) — the near buildings' mesh cell (mesh-cells.ts, kerr-mesh-v1), agreed with the render session (17 Nov 2026):
 // the J8-2 cell's buildings in its order (rank i here, rank i there), each its packScenery leaves and its parts' triangles, every
@@ -65,7 +104,7 @@ test("the bytes: written and read back — header, identity by rank, vertices, i
   expect(readMeshBuilding(buf, 2)).toMatchObject({ firstRecord: 6, records: 1, firstTriangle: 3, triangles: 1, firstVertex: 7 });
   // (another format, a cut buffer: not a mesh cell)
   expect(readMeshHeader(buf.slice(0, buf.byteLength - 4))).toBeNull();
-  expect(meshCacheUrl("https://x", 7, 9, 20260301, true)).toBe("https://x/__mesh/1/15/7/9.kmc?g=20260301&c=1&r=2");
+  expect(meshCacheUrl("https://x", 7, 9, 20260301, true)).toBe("https://x/__mesh/1/15/7/9.kmc?g=20260301&c=1&r=3");
 });
 
 test("a real tile (Hyères, 250 buildings): J8-2's buildings in J8-2's order, every one planned, its triangles on its leaves", () => {
@@ -159,6 +198,9 @@ test("Overture's mesh cells (outside France, J8-7's): the four cells of Tarifa's
   const cells = prepareOvertureCells(bytes, 7936, 6432, "2026-10-21.0");
   const meshes = prepareOvertureMeshCells(bytes, 7936, 6432, "2026-10-21.0");
   expect(meshes.length).toBe(4);
+  // Tarifa has one elevated quadrilateral. Its two ceiling triangles and the
+  // contact record agree on 3.2 m above ground, independently of packing order.
+  let ceiling = 0;
   let buildings = 0,
     triangles = 0;
   for (let k = 0; k < 4; k++) {
@@ -166,6 +208,17 @@ test("Overture's mesh cells (outside France, J8-7's): the four cells of Tarifa's
     const c = readHeader(cells[k]!.buf)!;
     expect([h.x, h.y, h.buildings, h.generation, h.source]).toEqual([c.x, c.y, c.count, c.generation, 2]);
     expect(meshes[k]!.stats.unplanned).toBe(0);
+    const v = meshViews(meshes[k]!.buf, h);
+    for (let t = 0; t < h.triangles; t++) {
+      const offset = v.tags[t]! * 4;
+      const firstPlane = offset + 16 + 4 * v.records[offset + 2]!;
+      if (v.records[firstPlane + 3] !== -1) continue;
+      const clearance = v.records[offset]!;
+      expect(clearance).toBeCloseTo(3.2, 5);
+      const z = (j: number) => v.positions[v.indices[t * 3 + j]! * 3 + 2]!;
+      expect(Math.min(z(0), z(1), z(2))).toBeGreaterThanOrEqual(clearance);
+      if (z(0) === clearance && z(1) === clearance && z(2) === clearance) ceiling++;
+    }
     for (let r = 0; r < h.buildings; r++) {
       const b = readMeshBuilding(meshes[k]!.buf, r);
       expect(Number.isNaN(b.foot)).toBe(true);
@@ -176,5 +229,6 @@ test("Overture's mesh cells (outside France, J8-7's): the four cells of Tarifa's
     triangles += h.triangles;
   }
   expect(buildings).toBeGreaterThan(100);
+  expect(ceiling).toBe(2);
   console.log(`  Tarifa's tile: ${buildings} buildings, ${triangles} triangles in four mesh cells`);
 });

@@ -41,7 +41,7 @@ const area = (r: Pt[]) => {
  * foot and `base` the height its planes are over (both local z), `planes` its roof's. Vertices shared where they meet
  * (to the millimetre): a wall's top corner is its roof face's.
  */
-export function buildingMesh(rings: Pt[][], bottom: number, base: number, planes: Plane[], parapet = 0): BuildingMesh {
+export function buildingMesh(rings: Pt[][], bottom: number, base: number, planes: Plane[], parapet = 0, soffit = false): BuildingMesh {
   const positions: number[] = [],
     triangles: number[] = [];
   const ids = new Map<string | number, number>();
@@ -96,6 +96,13 @@ export function buildingMesh(rings: Pt[][], bottom: number, base: number, planes
     .map((r) => (r.length > 1 && r[0]![0] === r.at(-1)![0] && r[0]![1] === r.at(-1)![1] ? r.slice(0, -1) : r.slice()))
     .filter((r) => r.length >= 3);
   if (!open.length || !planes.length) return { positions, triangles };
+  // A passage has a visible ceiling. Triangulate the footprint once, including its
+  // courtyards, independently of the pitches above it. Share the lower wall vertices.
+  if (soffit) {
+    const t = earcut(open);
+    const at = t.points.map(([x, y]) => vertex(x, y, bottom));
+    for (let k = 0; k < t.triangles.length; k += 3) triangle(at[t.triangles[k]!]!, at[t.triangles[k + 2]!]!, at[t.triangles[k + 1]!]!);
+  }
   const roof = (x: number, y: number) => {
     let m = Infinity;
     for (const p of planes) m = Math.min(m, z(p, x, y));
