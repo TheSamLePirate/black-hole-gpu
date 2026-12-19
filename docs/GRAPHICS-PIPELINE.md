@@ -382,6 +382,21 @@ l'exposition montre le feu comme Vénus ; le jour, elle l'efface. `colour.w` por
 la scène ; le CPU élimine au-delà de 1,15 × la portée géographique (réfraction moyenne k = 0,13). **Coût non mesuré.**
 Famille de budget : la même que `traffic lamps`. Mesure : profileur, libellé `lighthouse lamps` ; `__bh.lighthouses.state()`.
 
+**Tours (PH4, 19 déc.)** : aucune passe nouvelle. Les tours sont des maillages dynamiques de la passe de l'appareil
+(`ship.setDynamicMesh`, clés `lh:<id>`, et `lho:<id>` pour l'optique), placées comme les structures des feux d'approche dans
+`renderer.combatOthers` (`sim.ts` → `controller/lighthouses.ts lighthouseTowers`).
+- **Limites** : au plus 3 tours à moins de 6 km de l'œil, au plus 2 optiques à moins de 1,5 km, soit au plus 5 des
+  `MAX_INST` = 40 instances partagées.
+- **Maillage** : matériaux 90 (couleurs plates), 158 (lentilles) et 159 (métal) ; de quelques centaines à quelques milliers de
+  triangles par tour.
+- **Fabrication et retrait** : chaque maillage est fait une fois, refait si le relief sous la tour a changé de plus de 0,5 m
+  (au plus toutes les 10 s), et libéré une minute après son dernier dessin.
+- **Optique** : elle tourne d'une image à l'autre par les axes de son instance (`tower.ts beamAzimuths`, calé sur
+  `lightAt`).
+- **Lampe** : quand la tour est dessinée, la lampe est posée à la hauteur de sa lanterne, avec une marge de profondeur égale
+  au rayon de la lanterne plus 0,6 m.
+- **Coût non mesuré.** Mesure : `__bh.lighthouses.state().towers` et `.optics`.
+
 ---
 
 ### Liseré des couronnes devant le sol et l'eau : l'emprunt des finitions réglé (26 novembre 2026, matin, branche de l'agent, décision de Sam) — mesuré

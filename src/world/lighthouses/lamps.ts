@@ -31,6 +31,9 @@ export interface LampView {
   toCam: (v: V3) => V3;
   /** the geoid's height over the ellipsoid [m] at a place (0 unknown) */
   geoid: (lat: number, lon: number) => number;
+  /** (PH4) a lighthouse whose tower is drawn: its lantern's focal height over the sea [m] (the tower's, on the relief read) and the
+   *  depth's margin [m] (its lantern's radius) — none: the record's focal height, no margin */
+  tower?: (id: string) => { focal: number; margin: number } | undefined;
 }
 
 export interface LampOpts {
@@ -89,8 +92,8 @@ export function lightFacing(L: readonly Light[], bearing: number): Light | null 
 }
 
 /** The light's place, body-fixed [m]: its focal height over the sea, the geoid's height added. */
-export function lightPlace(l: Lighthouse, geoid: (lat: number, lon: number) => number): V3 {
-  return geodeticToCart(WGS84_A, WGS84_F, l.lat * D, l.lon * D, l.focal + geoid(l.lat, l.lon)) as V3;
+export function lightPlace(l: Lighthouse, geoid: (lat: number, lon: number) => number, focal = l.focal): V3 {
+  return geodeticToCart(WGS84_A, WGS84_F, l.lat * D, l.lon * D, focal + geoid(l.lat, l.lon)) as V3;
 }
 
 /** The true bearing [°] from a place (lat, lon) to a body-fixed point. */
@@ -112,8 +115,10 @@ export function lighthouseLamps(about: readonly { l: Lighthouse; d: number }[], 
   for (const { l, d: flat } of about) {
     if (!l.lit || flat > o.reach) continue;
     // (beyond the sea's horizon with a 15 % margin: culled; the image's depth decides nearer)
-    if (flat > geographicRange(l.focal, Math.max(V.eyeMsl, 0)) * 1.15 + 500) continue;
-    const P = lightPlace(l, V.geoid);
+    const T = V.tower?.(l.id);
+    const focal = T?.focal ?? l.focal;
+    if (flat > geographicRange(focal, Math.max(V.eyeMsl, 0)) * 1.15 + 500) continue;
+    const P = lightPlace(l, V.geoid, focal);
     const distance = Math.hypot(P[0] - eye[0], P[1] - eye[1], P[2] - eye[2]);
     const bearing = bearingTo(l.lat, l.lon, P, eye);
     const light = lightFacing(l.lights, bearing);
@@ -130,6 +135,7 @@ export function lighthouseLamps(about: readonly { l: Lighthouse; d: number }[], 
       distance,
       bearing,
       level: now.level,
+      ...(T ? { margin: T.margin } : {}),
     });
   }
   out.sort((a, b) => b.lux - a.lux);

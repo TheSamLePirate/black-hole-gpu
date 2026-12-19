@@ -339,6 +339,47 @@ for (const e of osm.elements) {
   byOsm.set(id, rec);
   if (rec.w) byWd.set(rec.w, rec);
 }
+// one lighthouse mapped twice in OSM — its tower's building (a way: its shape, colours, height) and its light's node (its notation)
+// —: the two within DUP_M made one (the e2e phares-nuit, 19 Dec 2026: Le Créac'h as n13138447296 and w282723238, its halo drawn
+// twice). The one with the light kept, the other's fields filling what it lacks, its id leading to it (a Wikidata item's OSM id).
+// Two with lights of their own are one when they are the same Wikidata item or show the same character (the one with the more
+// sectors kept); else left apart (a leading line's front and rear lights, two lights on one tower).
+const DUP_M = 60;
+let merged = 0;
+{
+  const fields = ["n", "w", "h", "f", "sh", "co", "pa", "y"] as const;
+  const gone = new Set<LighthouseRec>();
+  const g = new Map<string, LighthouseRec[]>();
+  const k = (la: number, lo: number) => `${Math.floor(la / 0.01)}:${Math.floor(lo / 0.01)}`;
+  for (const r of recs) g.set(k(r.la, r.lo), [...(g.get(k(r.la, r.lo)) ?? []), r]);
+  for (const r of recs) {
+    if (gone.has(r)) continue;
+    const ci = Math.floor(r.la / 0.01),
+      cj = Math.floor(r.lo / 0.01);
+    for (let di = -1; di <= 1; di++)
+      for (let dj = -1; dj <= 1; dj++)
+        for (const o of g.get(`${ci + di}:${cj + dj}`) ?? []) {
+          if (o === r || gone.has(o) || gone.has(r) || dist(r, o) > DUP_M) continue;
+          if (r.w && o.w && r.w !== o.w) continue;
+          if (r.L && o.L && !(r.w && r.w === o.w) && r.L[0]!.c !== o.L[0]!.c) continue;
+          const score = (x: LighthouseRec) => (x.L ? 100 + x.L.filter((l) => l.a).length * 10 + x.L.length : 0);
+          const [keep, drop] = score(o) > score(r) ? [o, r] : [r, o];
+          const st = [...keep.s],
+            sd = [...drop.s];
+          for (const f of fields)
+            if (keep[f] === undefined && drop[f] !== undefined) (keep as unknown as Record<string, unknown>)[f] = drop[f];
+          if (keep.h === drop.h && st[2] === "-") st[2] = sd[2]!;
+          if (keep.f === drop.f && st[3] === "-") st[3] = sd[3]!;
+          keep.s = st.join("");
+          if (drop.d && !keep.L) keep.d = 1;
+          gone.add(drop);
+          byOsm.set(drop.i, keep);
+          if (keep.w) byWd.set(keep.w, keep);
+          merged++;
+        }
+  }
+  for (let i = recs.length - 1; i >= 0; i--) if (gone.has(recs[i]!)) recs.splice(i, 1);
+}
 // the light mapped on its own node beside its tower (OSM: a `seamark:type=light_major` node in the lighthouse's building): its lights
 // given to the unlit lighthouse within LIGHT_NODE_M (frozen in sources/lights.json.gz; `--lights <raw.json>` or `--refresh`)
 const LIGHT_NODE_M = 80;
@@ -377,7 +418,7 @@ for (const r of recs) {
   const k = cell(r.la, r.lo);
   grid.set(k, [...(grid.get(k) ?? []), r]);
 }
-const match = { tag: 0, osmId: 0, near: 0, alone: 0, demolished: 0, noPlace: 0 };
+const match = { tag: 0, osmId: 0, near: 0, alone: 0, demolished: 0, noPlace: 0, duplicate: 0 };
 const fill = (r: LighthouseRec, row: WdRow) => {
   const s = [...r.s];
   r.w ??= row[0];
@@ -450,10 +491,32 @@ for (const row of wd.rows) {
     match.demolished++;
     continue;
   }
+  {
+    // (within DUP_M of a lighthouse already there: the same one — a duplicate item —, not a second)
+    const ci = Math.floor(row[1] / 0.05),
+      cj = Math.floor(row[2] / 0.05);
+    let dup = false;
+    for (let di = -1; di <= 1 && !dup; di++)
+      for (let dj = -1; dj <= 1 && !dup; dj++)
+        for (const c of grid.get(`${ci + di}:${cj + dj}`) ?? [])
+          if (dist(c, { la: row[1], lo: row[2] }) < DUP_M) {
+            dup = true;
+            break;
+          }
+    if (dup) {
+      match.duplicate++;
+      continue;
+    }
+  }
   const rec: LighthouseRec = { i: row[0], la: round(row[1], 6), lo: round(row[2], 6), s: "w---" };
   fill(rec, row);
   rec.w = row[0];
   recs.push(rec);
+  // (in the grid: a second item of the same place — a tower rebuilt, its items one each — then a duplicate of it)
+  {
+    const k = cell(rec.la, rec.lo);
+    grid.set(k, [...(grid.get(k) ?? []), rec]);
+  }
   match.alone++;
 }
 
@@ -493,6 +556,7 @@ const report = {
     sectored: stats.sectored,
     lightNodes: lights.elements.length,
     lightFromNode: nodeLights,
+    duplicatesMerged: merged,
   },
   wikidata: { at: wd.at, items: wd.rows.length, match },
   fused: {

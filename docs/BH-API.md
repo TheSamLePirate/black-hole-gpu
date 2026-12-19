@@ -1348,9 +1348,10 @@ and the lighthouse's card. Data: `scripts/build-lighthouses.ts` → `assets/ligh
 tiles, served at `lighthouses/v1/`). Settings › Game › Lighthouses (`lighthouses`, `lighthouseBeams`). It reads the world; `look`
 moves the free camera only.
 
-- `state()` → `{ on, beams, about, lamps, lit, visibility, eyeMsl, tiles, index }` — `about`: the lighthouses within 80 km of the
+- `state()` → `{ on, beams, about, lamps, lit, towers, optics, visibility, eyeMsl, tiles, index }` — `about`: the lighthouses within 80 km of the
   eye this frame (their tiles in); `lamps`: the lamps handed to the renderer (`renderer.lighthouseLamps`, GRAPHICS-PIPELINE
-  « Feux des phares »); `lit`: those showing now (the others in an eclipse of their character); `visibility` [m] the day's (Allard's
+  « Feux des phares »); `lit`: those showing now (the others in an eclipse of their character); `towers`, `optics`: the towers
+  drawn (the nearest 3 within 6 km, PH4) and their turning optics (2 within 1.5 km); `visibility` [m] the day's (Allard's
   law); `eyeMsl` [m over the sea]; `tiles`: tiles fetched since the start; `index` → `{ count, osm, wikidata, attribution }` (null
   before the index arrives).
 - `near(n = 8)` → the nearest lighthouses about the eye (≤ 50), nearest first: `{ id, name, lat, lon, d, lights: [{ character, colours,
@@ -1363,7 +1364,8 @@ moves the free camera only.
   nearest first.
 - `look(id, { dist?, bearing?, up? })` → Promise of `string | null`: the free camera put to look at it (GIS `lookOver`): from the sea's
   side of its main sector when it has sectors (else bearing 20°), `dist` default max(400, 12 × its height) m, `up` max(30, 0.8 × its
-  height) m; the reason why not, or null.
+  height) m; the reason why not, or null — with a craft out, the GIS viewer's refusal (« stow it first (K) »: `ship: false`
+  before).
 
 ### `__bh.renderer` → `Renderer` (class, several hundred members: `bun scripts/bh-api.ts` gives the live size)
 

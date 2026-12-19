@@ -18,7 +18,7 @@ import { VESSELS } from "./vessels";
 import { RCS_LEAST } from "./jets";
 import { ourWake } from "./controller/seatraffic";
 import { approachLights } from "./controller/approach-lights";
-import { lighthouseFrame } from "./controller/lighthouses";
+import { lighthouseFrame, lighthouseTowers } from "./controller/lighthouses";
 import { earthView } from "./controller/netcraft";
 
 /** The flight figures the renderer takes from (controller/telemetry.ts): the re-entry glow. */
@@ -123,11 +123,14 @@ export class Simulation {
     r.lighthouseLamps = lighthouseFrame(vc, s, s.animate && timeRate(s) > 0);
     // (the approach lights' structures about the view — controller/approach-lights.ts — with them)
     const als = () => approachLights(vc, r.ship, r.groundStamp, performance.now());
+    // (PH4: the lighthouses' towers nearest the view and their turning optics)
+    const towers = () => lighthouseTowers(vc, s, r.ship, performance.now());
     const earthOthers = () => [
       ...c.carrierShips(vc),
       ...c.trafficShips(vc),
       ...c.seaShips(vc),
       ...als(),
+      ...towers(),
       ...(this.viewObjects?.(vc) ?? []),
       // (DS10: a drone race's gates and ghost)
       ...c.droneRaceObjects(vc, r.ship),
@@ -204,6 +207,7 @@ export class Simulation {
           ...c.trafficShips(),
           ...c.seaShips(),
           ...als(),
+      ...towers(),
           // (DS14, 11 Dec 2026: the GIS's 3D objects — the Eiffel Tower's example — with a craft flown too, when « GIS data » is on
           // in flight (V1): viewObjects gives none otherwise; before, its layers drew in flight but its objects only in the free camera)
           ...(this.viewObjects?.(c) ?? []),

@@ -5,35 +5,37 @@
     "withLight": 6748,
     "sectored": 2175,
     "lightNodes": 923,
-    "lightFromNode": 785
+    "lightFromNode": 758,
+    "duplicatesMerged": 576
   },
   "wikidata": {
     "at": "2026-12-19T17:52:00Z",
     "items": 10099,
     "match": {
       "tag": 3792,
-      "osmId": 66,
-      "near": 1270,
-      "alone": 4480,
-      "demolished": 239,
-      "noPlace": 252
+      "osmId": 65,
+      "near": 1251,
+      "alone": 4094,
+      "demolished": 241,
+      "noPlace": 252,
+      "duplicate": 404
     }
   },
   "fused": {
-    "lighthouses": 19977,
-    "lit": 11923,
-    "disused": 347,
-    "noLightKnown": 7707,
-    "lightFromWikidata": 4461,
-    "withFocal": 11128,
-    "withHeight": 5023,
-    "withRange": 10480,
-    "withColours": 485,
-    "sectored": 2495
+    "lighthouses": 19015,
+    "lit": 11589,
+    "disused": 328,
+    "noLightKnown": 7098,
+    "lightFromWikidata": 4166,
+    "withFocal": 10817,
+    "withHeight": 4859,
+    "withRange": 10222,
+    "withColours": 482,
+    "sectored": 2482
   },
   "unread": {
     "osm": 4,
-    "wikidata": 55,
+    "wikidata": 51,
     "samples": [
       "OSM Fl_of1923",
       "OSM LF",
@@ -47,7 +49,6 @@
       "WD Q5599792 R sector",
       "WD Q5848453 W light in groups of 4 Fl every 10s",
       "WD Q115237063 inactive",
-      "WD Q115237068 inactive",
       "WD Q15275767 high light: F W (not in use)<br>low light: F R (not in use)",
       "WD Q81993353 QFI W",
       "WD Q15934942 Utilisé comme amer",
@@ -64,10 +65,11 @@
       "WD Q16570917 decorative light since 2000",
       "WD Q4563876 Okkulterende hvert 6. sek",
       "WD Q11604958 群閃白光",
-      "WD Q11643474 単閃白光"
+      "WD Q11643474 単閃白光",
+      "WD Q5253240 current decorative light"
     ]
   },
-  "assumedPeriod": 744,
+  "assumedPeriod": 743,
   "tiles": 611,
-  "bytes": 2646625
+  "bytes": 2545385
 }

@@ -27,7 +27,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 
 ## État courant (tenu à jour à chaque lot — dernière mise à jour : 19 déc. 17:14 UTC)
 
-**Phares du monde (PH0–PH3, branche `feat/phares-aaa`, non fusionnée)** — 19 977 phares (OSM + Wikidata, ODbL), rythmes, secteurs et portées lus et testés, halos physiques de nuit codés ; `__bh.lighthouses` et TARS. Rien vu à l'écran ni mesuré ; tours, pinceaux et patrimoine à suivre.
+**Phares du monde (PH0–PH4, branche `feat/phares-aaa`, non fusionnée)** — 19 015 phares (OSM + Wikidata, ODbL, doublons retirés), rythmes, secteurs et portées testés ; halos vus de nuit à Ouessant (e2e `phares-nuit`), tours procédurales et optique tournante codées, non vues ; `__bh.lighthouses` et TARS. Rien mesuré ; pinceaux et patrimoine à suivre.
 
 **Passages sous bâtiment** — Pomier ouvert par correction locale des deux contours IGN, tuile 3p2. Contacts piétons libres aux 101 positions de l'axe sur relief chargé. Détection générale des passages non renseignés encore ouverte.
 
@@ -236,6 +236,25 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 - Limites : la convention des secteurs OSM est supposée ; il n'y a pas encore d'explorateur propre aux phares, ni de tours, de
   pinceaux ou de patrimoine.
 - Suite : PH4, les tours par profils et l'optique tournante.
+
+### 2026-12-19 18:33 UTC — Phares PH3 vu, PH4 : les tours et leur optique (§19, §7)
+
+- Contribution à la destination : le phare devient un objet du monde, et pas seulement un point lumineux. Sa tour est
+  fabriquée à partir des sources et son optique est calée sur le même rythme que le feu (un seul modèle pour le halo et
+  l'optique).
+- Réalisé (branche `feat/phares-aaa`) :
+  - `src/world/lighthouses/tower.ts` et `lighthouseTowers` (`controller/lighthouses.ts`, `sim.ts`) ;
+  - lampe à la lanterne et marge de profondeur (`lamps.ts`) ;
+  - doublons retirés de la base : 576 fusions OSM et 404 éléments Wikidata écartés, soit 19 015 phares ;
+  - e2e `phares-nuit` (vérification visuelle de PH3) ;
+  - documentation : GRAPHICS-PIPELINE, BH-API et le journal de [PLAN-PHARES-AAA](docs/PLAN-PHARES-AAA.md).
+- Preuves :
+  - **PH3 observé** : halo net à 658 m, un éclat vu à 15 km, aucune erreur ; agent, ce Mac headless, captures dans
+    `docs/progress/phares/`.
+  - **PH4 vérifié statiquement** : tsc, `proof-map`, 47 tests unitaires des phares (témoins : rotation inversée, 22 doublons vus
+    avant le correctif).
+  - **Tours non vues, coût non mesuré.**
+- Suite : voir les tours et l'optique (e2e), puis PH5 (les pinceaux).
 
 ### 2026-12-19 17:40 UTC — Analyse : les phares du monde (§19, §7, §18)
 

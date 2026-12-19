@@ -38,7 +38,7 @@
 | PH1 | Rythmes, secteurs, portées (unitaires, témoins) | fait (19 déc.) |
 | PH2 | Couche du monde : tuiles, réglages, `__bh.lighthouses`, TARS, graphe, explorateur | fait sauf l'explorateur (19 déc.) |
 | PH3 | Halos de nuit | codé, non vu, non mesuré (19 déc.) |
-| PH4 | Tours par profils, optique tournante | à faire |
+| PH4 | Tours par profils, optique tournante | codé, non vu, non mesuré (19 déc.) |
 | PH5 | Pinceaux | à faire |
 | PH6 | Phares patrimoniaux | à faire |
 | PH7 | Fiche, scanner, carte, école | à faire |
@@ -86,5 +86,39 @@
 - **Vérifié** : tsc, Biome des fichiers touchés, `check-wgsl` (108/108), `pipeline-inventory --check` et `proof-map --check`.
   Les tests unitaires de garde passent (212). `check-proofs` ne tombe que sur les trois mutations déjà en échec sur main
   (combat, rooms, vessels).
+- **Correction (19 déc., soir)** : l'e2e `phares-nuit` a trouvé Le Créac'h deux fois, en nœud et en bâtiment. La base les fusionne
+  désormais (voir PH4).
+
+### 2026-12-19 — PH3 vu, PH4 (mode speed)
+
+- **PH3 vu de nuit** (e2e `phares-nuit`, agent, ce Mac headless, ciel clair, 22 h 30 UTC, commit e1c37270f) :
+  - **De près** (658 m) : le halo du Créac'h est net, avec un cœur de 6 à 8 px et une lueur d'environ 40 px, sans disque brûlé.
+  - **À 15 km** : un seul point de 2 à 3 px en 8 images prises à 1,2 s d'intervalle. C'est cohérent avec des éclats brefs
+    (Fl(2) 10 s) et un halo de 5 px qui garde son énergie. La finesse temporelle sera vérifiée au gros e2e.
+  - **Erreurs** : aucune erreur de console.
+  - **Captures** : `docs/progress/phares/ph3-*.png`.
+- **Doublons retirés de la base** :
+  - **OSM** : un phare tracé deux fois (nœud du feu et bâtiment de la tour, à moins de 60 m, même élément Wikidata ou même
+    rythme) est fusionné : 576 cas.
+  - **Wikidata** : un élément resté seul à moins de 60 m d'un phare déjà présent est écarté (tour reconstruite, un élément par
+    tour) : 404 cas.
+  - **Base** : 19 015 phares, dont 11 589 allumés.
+  - **Garde** : un test vérifie toutes les tuiles livrées. Avant le correctif, il voyait 22 doublons.
+- **PH4, les tours** :
+  - **Profil** (`src/world/lighthouses/tower.ts`) : la lanterne est posée à la hauteur focale au-dessus du sol lu. Si cette
+    hauteur tombe sous le relief, la tour garde sa propre hauteur et sa lampe y est déplacée. Le reste vient des sources quand
+    elles le donnent :
+    - la forme (ronde, octogonale, carrée, pyramidale, treillis, colonne) ;
+    - les couleurs et le motif (bandes horizontales, rayures verticales), lus dans les champs OSM ou dans les mots de la
+      description ;
+    - sans rien de connu : une tour blanche de 14 m, ou de pierre si elle est dite maçonnée.
+  - **Maillage** : soubassement, fût, encorbellement, galerie et garde-corps, chambre de veille, montants de la lanterne (sans
+    vitrage, pour que l'optique se voie), toit, boule et paratonnerre.
+  - **Optique** : un tambour d'une lentille par éclat, tourné par `beamAzimuths` (le panneau fait face au relèvement à l'instant
+    où `lightAt` montre l'éclat). Un feu fixe ou à occultations a une ceinture de 8 panneaux.
+  - **Contrôleur** : `lighthouseTowers` dessine les 3 tours les plus proches à moins de 6 km et 2 optiques à moins de 1,5 km.
+  - **Tests** : 8 unitaires. Le témoin positif du sens de rotation est vu.
+- **Non fait** : tours non vues à l'écran, coût non mesuré.
+
 - **Ouvert** : la convention des secteurs OSM (« depuis la mer ») est supposée, à vérifier sur des phares réels. Aucun e2e
   n'a été lancé.
