@@ -21,6 +21,8 @@ import { earthView } from "./netcraft";
 import { altitudeAt } from "../eclipse/earth-moon";
 import { daysOf, utcOf } from "../system/solar";
 import { weatherHere } from "../weather";
+import { geographicRange } from "../world/lighthouses/range";
+import type { TrafficMark } from "./traffic";
 
 /** the lighthouses looked at within this of the eye [m] (a 32 nmi light: 59 km; its geographic range from 2 m: ~40 km) */
 export const LIGHTHOUSE_REACH = 80_000;
@@ -149,6 +151,45 @@ function none(): Lamp[] {
   lastAbout = [];
   beamsNow = [];
   return [];
+}
+
+/** (PH7) the scanner's lighthouse marks reach [m] and count */
+export const MARK_REACH = 40_000;
+export const MARK_MAX = 16;
+
+/** A lighthouse's name and its light as the lists of lights write it (« Créac'h · Fl(2) W 10s 32M »): the scanner's label, the card's
+ *  head. */
+export function lighthouseLabel(l: Lighthouse): string {
+  const f = l.lights.find((x) => !x.obscured) ?? l.lights[0];
+  if (!f) return l.name;
+  const r = f.rangeAssumed ? "" : f.rec.r !== undefined ? ` ${Math.round(f.rec.r)}M` : "";
+  return `${l.name} · ${f.ch.text}${r}`;
+}
+
+/**
+ * (PH7) The lighthouses about the eye as the overlay's marks — the scanner's ident labels (scanner/labels.ts class « lighthouse »,
+ * ids `lh:<id>`): the nearest MARK_MAX within MARK_REACH whose lantern stands over the eye's horizon (its geographic range: a light
+ * under it is not labelled through the sea), at their lantern, in the camera's axes. By day as by night. Empty off the Earth or
+ * with the setting off.
+ */
+export function lighthouseMarks(view: CameraController, s: Settings): TrafficMark[] {
+  if (!s.lighthouses) return [];
+  const E = earthView(view);
+  const g = view.geoNow();
+  if (!E || !g) return [];
+  const out: TrafficMark[] = [];
+  const eyeMsl = Math.max(g.alt, 0);
+  for (const { l, d } of lastAbout) {
+    if (d > MARK_REACH) break;
+    if (d > geographicRange(l.focal, eyeMsl)) continue;
+    const la = (l.lat * Math.PI) / 180,
+      lo = (l.lon * Math.PI) / 180;
+    const p = geodeticToCart(WGS84_A, WGS84_F, la, lo, l.focal + geoidDeg(l.lat, l.lon));
+    const at = E.toCam(E.toHome([p[0] - E.p0[0]!, p[1] - E.p0[1]!, p[2] - E.p0[2]!] as Vec3));
+    out.push({ id: `lh:${l.id}`, at, dist: d, label: lighthouseLabel(l), lights: [], r: Math.max(l.height / 2, 5) });
+    if (out.length >= MARK_MAX) break;
+  }
+  return out;
 }
 
 /** what the towers ask of the craft's pass: its dynamic meshes (ship.ts setDynamicMesh, dropDynamic) */

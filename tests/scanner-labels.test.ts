@@ -16,6 +16,7 @@ const marks = [
 test("the classes by the id's prefix: a ship, a map's object, else an aircraft", () => {
   expect(scanLabelClass("sea:1")).toBe("ship");
   expect(scanLabelClass("gis:x")).toBe("object");
+  expect(scanLabelClass("lh:w282723238")).toBe("lighthouse");
   expect(scanLabelClass("4ca7b1")).toBe("aircraft");
 });
 

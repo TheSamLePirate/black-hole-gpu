@@ -41,7 +41,7 @@
 | PH4 | Tours par profils (l'optique retirée : vitrage opaque) | vu de jour, non mesuré (19 déc.) |
 | PH5 | Pinceaux, feux éteints le jour | vu de nuit, au brouillard et de jour ; non mesuré (19 déc.) |
 | PH6 | Phares patrimoniaux | les dix modélisés d'après leurs sources, vus de jour ; non mesuré (19 déc.) |
-| PH7 | Fiche, scanner, carte, école | à faire |
+| PH7 | Fiche, scanner, carte, école | scanner fait (19 déc.) ; fiche, carte, école à faire |
 | PH8 | Gros e2e de fin, coûts sur les deux machines | à faire |
 
 ## 4. Journal du plan
@@ -211,3 +211,12 @@
   les bâtiments IGN les dessinent) ; la lanterne d'Hercule à 109 m au-dessus de la mer contre 106 m (sommet estimé) ; les vues par
   défaut à contre-jour l'après-midi d'hiver. **Coût non mesuré** (PH8).
 
+
+### 2026-12-19 — PH7 (a), le scanner nomme les phares (mode speed)
+
+- **Code** : `lighthouseMarks(view, settings)` (`src/controller/lighthouses.ts`) — les phares chargés à 40 km au plus et sous leur
+  portée géographique (`geographicRange(focale, œil)` : un feu sous l'horizon n'est pas marqué), 16 au plus, la marque à la
+  lanterne. `lighthouseLabel` : « nom · caractère portée » (`Phare du Créac'h · Fl(2) W 10s 32M`), la portée tue quand la base
+  la suppose. Le scanner (⇧@) les étiquette en classe `lighthouse` (« PHARE », ton jaune pâle), préfixe `lh:` (`scanLabelClass`).
+- **Preuves** : unitaires (`scanner-labels` : `lh:` → `lighthouse` ; `lighthouses-heritage` : l'étiquette du Créac'h). Non vu en
+  jeu (l'e2e de PH7 le regardera), non mesuré.

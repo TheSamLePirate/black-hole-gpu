@@ -56,6 +56,8 @@ légende, puis les faits.
 - Une douzaine d'étiquettes au plus, avec la distance dans vos unités, posées au passage des fronts :
   - le trafic, les navires et les objets de la carte ;
   - **les bâtiments ↕** avec leur hauteur au-dessus du sol qui les entoure.
+  - **les phares** (PHARE) à moins de 40 km dont la lanterne est au-dessus de votre horizon, avec leur feu tel que l'écrivent les
+    livres des feux (« Phare du Créac'h · Fl(2) W 10s 32M »), de jour comme de nuit.
 - Les pistes du radar du F-35 : la piste **accrochée** est marquée en rouge, la piste **désignée** en ambre, et elles passent en
   premier.
 

@@ -174,3 +174,15 @@ describe("PH6 the towers mask the game's buildings under their foot", () => {
     expect(heritageFootprint(HERITAGE_TOWERS.find((x) => x.qid === "Q3067133")!)).toBeCloseTo(8.3, 6);
   });
 });
+
+describe("PH7 the scanner's lighthouse label", () => {
+  test("its name and light as the lists of lights write it; no range when it is assumed; the name alone without a light", async () => {
+    const { lighthouseLabel } = await import("../src/controller/lighthouses");
+    const creach = readLighthouse(base.find((r) => r.w === "Q1272235")!);
+    expect(lighthouseLabel(creach)).toBe("Phare du Créac'h · Fl(2) W 10s 32M");
+    const noRange = base.find((r) => r.L?.length && r.L.every((x) => x.r === undefined && !x.x))!;
+    expect(lighthouseLabel(readLighthouse(noRange))).not.toMatch(/\d+M$/);
+    const dark = base.find((r) => !r.L?.length && r.n)!;
+    expect(lighthouseLabel(readLighthouse(dark))).toBe(readLighthouse(dark).name);
+  });
+});

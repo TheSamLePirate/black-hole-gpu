@@ -78,7 +78,7 @@ import { BuildingKeep } from "./gis/building-keep";
 import { BUILDING_SELECTED, BuildingPaint, BuildingSelection } from "./gis/buildings";
 import { bdtopoUrl } from "./system/bdtopo";
 import { setBuildingMasks } from "./system/building-masks";
-import { lighthouseMaskRings } from "./controller/lighthouses";
+import { lighthouseMarks, lighthouseMaskRings } from "./controller/lighthouses";
 import { drapeGeo } from "./gis/drape-math";
 import type { GisDrapePass } from "./gis/drape-pass";
 import { cssRgb, type LineMade, makeLine, packLines } from "./gis/lines";
@@ -12792,6 +12792,8 @@ async function main() {
               ...camera.carrierOverlay(u.fSpd, vc),
             ]
           : [];
+      // (PLAN-PHARES-AAA PH7: the lighthouses about the view — the scanner's ident labels)
+      viewOverlay.lighthouseMarks = !replay.active && !titleScreen.isOpen ? lighthouseMarks(vc, settings) : [];
       // (the GIS viewer's points — gis/marks.ts —: in the free camera without a craft, near Earth, Moon or Mars)
       gisMarkCount = 0;
       if (!gisHidden() && !replay.active && !titleScreen.isOpen && gis.features.size) {

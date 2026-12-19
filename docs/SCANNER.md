@@ -54,6 +54,8 @@ legend, then the facts.
 - Up to a dozen labels, with distance in your units, set as the fronts pass:
   - traffic, ships and map objects;
   - **buildings ↕** with their height over the ground around them.
+  - **lighthouses** (PHARE) within 40 km whose lantern stands over your horizon, with their light as the lists of lights write it
+    (« Phare du Créac'h · Fl(2) W 10s 32M »), by day as by night.
 - The F-35 radar's tracks: the **locked** track is tagged in red, the **designated** one in amber, and these come first.
 
 ### Space: the physics

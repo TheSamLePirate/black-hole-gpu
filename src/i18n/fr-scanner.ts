@@ -77,6 +77,7 @@ export default {
   imagery: "ortho",
   BUILDING: "BÂTIMENT",
   SUMMIT: "SOMMET",
+  LIGHTHOUSE: "PHARE",
   LOCKED: "VERROUILLÉ",
   DESIGNATED: "DÉSIGNÉ",
   speed: "vitesse",

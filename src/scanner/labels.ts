@@ -11,7 +11,8 @@ import type { ScanMode, ScanView } from "./state";
 /** the labels the scan shows at most */
 export const SCAN_LABELS_MAX = 12;
 
-/** a named thing of the view: its id (its kind by its prefix: `sea:` a ship, `gis:` a map's object, else an aircraft), its distance
+/** a named thing of the view: its id (its kind by its prefix: `sea:` a ship, `gis:` a map's object, `lh:` a lighthouse — PLAN-PHARES-AAA
+ *  PH7 —, else an aircraft), its distance
  *  from the eye [m], its name, its look now (0 … 1: hidden behind the scene, 1 seen) */
 export interface ScanMarkIn {
   id: string;
@@ -26,7 +27,7 @@ export interface ScanMarkIn {
   tag?: "lock" | "designated";
 }
 
-export type ScanLabelClass = "aircraft" | "ship" | "object" | "building" | "summit";
+export type ScanLabelClass = "aircraft" | "ship" | "object" | "building" | "summit" | "lighthouse";
 
 export interface ScanLabel {
   id: string;
@@ -48,7 +49,7 @@ export interface ScanFronts {
 }
 
 export const scanLabelClass = (id: string): ScanLabelClass =>
-  id.startsWith("sea:") ? "ship" : id.startsWith("gis:") ? "object" : "aircraft";
+  id.startsWith("sea:") ? "ship" : id.startsWith("gis:") ? "object" : id.startsWith("lh:") ? "lighthouse" : "aircraft";
 
 /**
  * The labels this frame: the marks within the reach of the ident mode's fronts — the pulse's (while it runs: its trail fading with

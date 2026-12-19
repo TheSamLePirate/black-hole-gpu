@@ -35,6 +35,8 @@ export class ViewOverlay {
   netTags: NetTag[] = [];
   /** the real traffic's labels and lights (controller/traffic.ts — docs/PLAN-AVIATION-AAA.md T2) */
   trafficMarks: TrafficMark[] = [];
+  /** PLAN-PHARES-AAA PH7: the lighthouses about the view (controller/lighthouses.ts lighthouseMarks) — the scanner's ident labels only */
+  lighthouseMarks: TrafficMark[] = [];
   /** optional AAA telescope eyepiece overlay provider (reticle, measures, vignette, cleanView, night vision, split curtain, celestial compass) */
   telescopeExtras:
     | ((cam: ReturnType<typeof cameraFrame>) => {
@@ -470,7 +472,7 @@ export class ViewOverlay {
     const tanH = Math.tan((this.settings.fov * Math.PI) / 360);
     const s = this.settings;
     const eye = s.ship && this.renderer.shipPose ? shipToCamera(this.renderer.shipPose, s.shipLookYaw, s.shipLookPitch).t : [0, 0, 0];
-    const at = new Map(this.trafficMarks.map((m) => [m.id, m]));
+    const at = new Map([...this.trafficMarks, ...this.lighthouseMarks].map((m) => [m.id, m]));
     const R = this.scanRadar;
     const marks: ScanMarkIn[] = this.trafficMarks.map((m) => ({
       id: m.id,
@@ -479,6 +481,8 @@ export class ViewOverlay {
       seen: this.labelAlpha.get(m.id) ?? 1,
       ...(m.id === R.lock ? { tag: "lock" as const } : m.id === R.selected ? { tag: "designated" as const } : {}),
     }));
+    // (PLAN-PHARES-AAA PH7: the lighthouses about the view, their name and light — over the eye's horizon, by their geographic range)
+    for (const m of this.lighthouseMarks) marks.push({ id: m.id, dist: m.dist, label: m.label, seen: 1, cls: "lighthouse" });
     // (SC4, SC5: the summits and the buildings the pass read back — where their samples stand on the screen)
     const u = unitsFor(this.settings);
     const sm = this.renderer.scanSamples;
@@ -604,6 +608,7 @@ export class ViewOverlay {
       object: t("OBJECT"),
       building: t("BUILDING"),
       summit: t("SUMMIT"),
+      lighthouse: t("LIGHTHOUSE"),
     };
     const TONE: Record<ScanLabel["cls"], string> = {
       aircraft: "124, 214, 255",
@@ -611,6 +616,7 @@ export class ViewOverlay {
       object: "255, 196, 92",
       building: "255, 110, 220",
       summit: "255, 226, 150",
+      lighthouse: "255, 244, 196",
     };
     const TAG = { lock: t("LOCKED"), designated: t("DESIGNATED") };
     ctx.save();
