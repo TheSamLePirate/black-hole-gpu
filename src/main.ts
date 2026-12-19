@@ -242,6 +242,7 @@ import { SIDE_HOLDS } from "./input/spacepad";
 import { RadialWheel, type WheelItem } from "./ui/wheel";
 import { scanOrbitState } from "./scanner/orbit-state";
 import { makeLighthouseApi } from "./world/lighthouses/api";
+import { lighthouseCardView } from "./ui/lighthouse-card";
 import { aimOf, levelOf, scanBuildings, scanSummits, summitReach } from "./scanner/samples";
 import { ScanLoadRate, ScanStrip, type ScanStripExtra } from "./ui/scanstrip";
 import {
@@ -8610,6 +8611,15 @@ async function main() {
       return g ? { lat: g.lat, lon: g.lon } : null;
     },
     lookOver: (v) => gis.lookOver(v, "earth"),
+    // (PH7: the card in the GIS panel, opened; the GIS selection and the building let go — the card over them)
+    showCard: (i) => {
+      if (!i) return gisPanel.showLighthouse(null);
+      gis.select(null);
+      void buildingSel.select(null);
+      gisPanel.showLighthouse(lighthouseCardView(i));
+      if (!gisPanel.isOpen) gisPanel.show();
+    },
+    cardShown: () => gisPanel.lighthouseShown,
   });
   sim.viewObjects = (vc) => {
     if (gisHidden() || !gis.layers.size) {
@@ -8685,6 +8695,7 @@ async function main() {
   const buildingKeep = new BuildingKeep(gis, buildingSel, buildingJoins);
   void gisLoaded.then(() => buildingKeep.restore());
   const gisPanel = new GisPanel(gis, {
+    lighthouseLook: (id) => lighthouseApi.look(id),
     units: () => settings.units,
     openMap: (box) => atlas.open({ body: gis.body, box: box ?? undefined }),
     toast: (m) => panel.toast(m),
@@ -9025,6 +9036,13 @@ async function main() {
     }
     // (a 3D object under the pointer — the craft's pass's identity there: its instance, the object's feature — selected)
     const s = await renderer.surfaceAt(fx, fy);
+    // (PLAN-PHARES-AAA PH7: a lighthouse's tower — its dynamic mesh `lh:<id>` — its card opened)
+    const lh = s?.craft != null ? /^lh:([^#]+)/.exec(renderer.ship.instanceKey(s.craft) ?? "") : null;
+    if (lh) {
+      void lighthouseApi.card(lh[1]!);
+      return;
+    }
+    if (gisPanel.lighthouseShown) gisPanel.showLighthouse(null);
     const obj = s?.craft != null ? GisModels.featureOfInstance(renderer.ship.instanceKey(s.craft)) : null;
     if (obj && gis.features.has(obj)) {
       void buildingSel.select(null);

@@ -113,9 +113,37 @@ export interface LighthouseDeps {
   /** the free camera `dist` m from a place on a bearing from it, `up` m over its ground, looking at it `aim` m over its ground (GIS
    *  service lookOver): why not, or null */
   lookOver(v: { lat: number; lon: number; dist: number; bearing: number; up: number; aim?: number }): string | null;
+  /** (PH7) the lighthouse's card shown in the GIS panel (opened), null: closed; and the one shown */
+  showCard?(info: LighthouseInfo | null): void;
+  cardShown?(): string | null;
 }
 
+/** one lighthouse's card: its summary, and from the eye (info) */
+export type LighthouseInfo = LighthouseSummary & {
+  fromEye?: { d: number; facing: string | null; geographicKm: number; luminousKm: number | null };
+};
+
 export function makeLighthouseApi(deps: LighthouseDeps) {
+  const info = async (id: string): Promise<LighthouseInfo | null> => {
+    const l = await lighthouseAnywhere(id);
+    if (!l) return null;
+    const h = deps.here();
+    const out: LighthouseInfo = summary(l);
+    if (h) {
+      const near = lighthousesAbout(h.lat, h.lon, 400_000).find((x) => x.l.id === id);
+      if (near) {
+        const bearing = (Math.atan2(h.lon - l.lon, h.lat - l.lat) * 180) / Math.PI;
+        const f = lightFacing(l.lights, (bearing + 360) % 360);
+        out.fromEye = {
+          d: Math.round(near.d),
+          facing: f?.ch.text ?? null,
+          geographicKm: Math.round(geographicRange(l.focal, Math.max(lighthouseStats.eyeMsl, 0)) / 100) / 10,
+          luminousKm: f ? Math.round(luminousRange(f.intensity, lighthouseStats.visibility) / 100) / 10 : null,
+        };
+      }
+    }
+    return out;
+  };
   return {
     /** the layer's state: the settings, the frame's counts (about the eye, lamps, lit now), the day's visibility, the tiles */
     state: () => {
@@ -129,6 +157,7 @@ export function makeLighthouseApi(deps: LighthouseDeps) {
         towers: lighthouseStats.towers,
         heritage: lighthouseStats.heritage,
         masks: lighthouseStats.masks,
+        card: deps.cardShown?.() ?? null,
         beamsDrawn: lighthouseStats.beams,
         sunAlt: Math.round(lighthouseStats.sunAlt * 10) / 10,
         visibility: lighthouseStats.visibility,
@@ -148,26 +177,18 @@ export function makeLighthouseApi(deps: LighthouseDeps) {
         .map(({ l, d }) => summary(l, d));
     },
     /** one lighthouse's card: its summary, and from the eye — its distance, which light faces it, its ranges tonight */
-    info: async (id: string) => {
-      const l = await lighthouseAnywhere(id);
-      if (!l) return null;
-      const h = deps.here();
-      const out: LighthouseSummary & { fromEye?: { d: number; facing: string | null; geographicKm: number; luminousKm: number | null } } =
-        summary(l);
-      if (h) {
-        const near = lighthousesAbout(h.lat, h.lon, 400_000).find((x) => x.l.id === id);
-        if (near) {
-          const bearing = (Math.atan2(h.lon - l.lon, h.lat - l.lat) * 180) / Math.PI;
-          const f = lightFacing(l.lights, (bearing + 360) % 360);
-          out.fromEye = {
-            d: Math.round(near.d),
-            facing: f?.ch.text ?? null,
-            geographicKm: Math.round(geographicRange(l.focal, Math.max(lighthouseStats.eyeMsl, 0)) / 100) / 10,
-            luminousKm: f ? Math.round(luminousRange(f.intensity, lighthouseStats.visibility) / 100) / 10 : null,
-          };
-        }
+    info,
+    /** (PH7) its card opened in the GIS panel (null: closed): why not, or null */
+    card: async (id: string | null) => {
+      if (!deps.showCard) return "no card in this page";
+      if (id == null) {
+        deps.showCard(null);
+        return null;
       }
-      return out;
+      const i = await info(id);
+      if (!i) return `no lighthouse ${id}`;
+      deps.showCard(i);
+      return null;
     },
     /** the lighthouses whose name holds the words (accents and case ignored), the nearest first when the eye is on the Earth */
     find: async (query: string, n = 10) => {

@@ -706,3 +706,13 @@
   gap: 3px;
   margin-right: auto;
 }
+/* (PLAN-PHARES-AAA PH7) a lighthouse's card: its sectors and its tower's sources, small lists */
+.gis-lh-list {
+  margin: 2px 0 6px;
+  padding-left: 18px;
+  font-size: 12px;
+}
+.gis-lh-list li {
+  margin: 1px 0;
+  font-family: 'JetBrains Mono', monospace;
+}

@@ -1348,14 +1348,14 @@ and the lighthouse's card. Data: `scripts/build-lighthouses.ts` → `assets/ligh
 tiles, served at `lighthouses/v1/`). Settings › Game › Lighthouses (`lighthouses`, `lighthouseBeams`). It reads the world; `look`
 moves the free camera only.
 
-- `state()` → `{ on, beams, about, lamps, lit, towers, heritage, masks, beamsDrawn, sunAlt, visibility, eyeMsl, tiles, index }` — `about`: the lighthouses within 80 km of the
+- `state()` → `{ on, beams, about, lamps, lit, towers, heritage, masks, card, beamsDrawn, sunAlt, visibility, eyeMsl, tiles, index }` — `about`: the lighthouses within 80 km of the
   eye this frame (their tiles in); `lamps`: the lamps handed to the renderer (`renderer.lighthouseLamps`, GRAPHICS-PIPELINE
   « Feux des phares »); `lit`: those showing now (the others in an eclipse of their character); `towers`: the towers
   drawn (the nearest 3 within 6 km, a heritage one within 20 km, PH4); `heritage`: of them the heritage towers (PH6); `masks`: the outlines under the heritage towers drawn that leave the game's buildings out (OSM / Overture map many lighthouses as a building; not under the generic towers — a mask changed asks the near scene again); `beamsDrawn`: the beams in the air handed to
   the pass « lighthouse beams » (PH5: ≤ 12, the turning optics of the 4 brightest lighthouses within 40 km; `beams` is the setting); `sunAlt` [°] the Sun's height at the eye — over +0.5° the lights are out (no lamps,
   no beams; the towers stand); `visibility` the weather's, the setting's in the free camera; `visibility` [m] the day's (Allard's
   law); `eyeMsl` [m over the sea]; `tiles`: tiles fetched since the start; `index` → `{ count, osm, wikidata, attribution }` (null
-  before the index arrives).
+  before the index arrives); `card`: the id of the lighthouse whose card the GIS panel shows (PH7), else null.
 - `near(n = 8)` → the nearest lighthouses about the eye (≤ 50), nearest first: `{ id, name, lat, lon, d, lights: [{ character, colours,
   range, sector, obscured }], focal, focalKnown, height, lit, sources: { position, light, height, focal }, wikidata?, osm?, year?,
   colours?, shape?, heritage? }` — `heritage` `{ year, sources }` for the ten heritage lighthouses (PH6; their `height` then the
@@ -1371,6 +1371,11 @@ moves the free camera only.
   side of its main sector when it has sectors (else bearing 20°), `dist` default max(400, 12 × its height) m, `up` max(30, 0.8 × its
   height) m; the reason why not, or null — with a craft out, the GIS viewer's refusal (« stow it first (K) »: `ship: false`
   before).
+- `card(id | null)` → Promise of `string | null` (PH7, `src/ui/lighthouse-card.ts`): its card opened in the GIS panel (the panel
+  opened, the GIS selection and the chosen building let go) — its lights in notation and in words, nominal range [nmi and km], focal
+  height, tower, from the eye (distance, the light facing it, its ranges tonight), its sectors from seaward, a heritage tower's
+  sources, its OSM and Wikidata links and the licence; `null` closes it. The same card opens when its tower is clicked in the view
+  with the GIS panel open (the craft pass's instance `lh:<id>`). The reason why not, or null.
 
 ### `__bh.renderer` → `Renderer` (class, several hundred members: `bun scripts/bh-api.ts` gives the live size)
 

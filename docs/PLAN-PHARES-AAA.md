@@ -41,7 +41,7 @@
 | PH4 | Tours par profils (l'optique retirée : vitrage opaque) | vu de jour, non mesuré (19 déc.) |
 | PH5 | Pinceaux, feux éteints le jour | vu de nuit, au brouillard et de jour ; non mesuré (19 déc.) |
 | PH6 | Phares patrimoniaux | les dix modélisés d'après leurs sources, vus de jour ; non mesuré (19 déc.) |
-| PH7 | Fiche, scanner, carte, école | scanner fait (19 déc.) ; fiche, carte, école à faire |
+| PH7 | Fiche, scanner, carte, école | scanner et fiche faits (19 déc.) ; carte, école à faire |
 | PH8 | Gros e2e de fin, coûts sur les deux machines | à faire |
 
 ## 4. Journal du plan
@@ -220,3 +220,17 @@
   la suppose. Le scanner (⇧@) les étiquette en classe `lighthouse` (« PHARE », ton jaune pâle), préfixe `lh:` (`scanLabelClass`).
 - **Preuves** : unitaires (`scanner-labels` : `lh:` → `lighthouse` ; `lighthouses-heritage` : l'étiquette du Créac'h). Non vu en
   jeu (l'e2e de PH7 le regardera), non mesuré.
+
+### 2026-12-19 — PH7 (b), la fiche du phare (mode speed)
+
+- **Code** : `src/ui/lighthouse-card.ts` (pur) fait les lignes de la fiche depuis `info(id)` : le caractère en notation et en mots
+  (« Fl(2) W 10s — à éclats, groupes de 2, blanc, toutes les 10 s »), la portée nominale en milles et en km (« inconnue » quand la base
+  la suppose), la hauteur focale (« estimée » si elle l'est), la tour (sa hauteur, son année, « modélisée d'après ses sources » pour
+  les dix), de l'œil (distance, feu tourné vers ici, portées géographique et lumineuse ce soir), les secteurs depuis le large (le masqué
+  nommé), les sources de chaque donnée, les liens OSM et Wikidata, la licence. Le panneau SIG la montre par-dessus le reste
+  (`showLighthouse`, `data-testid="gis-lighthouse"`), un bouton ⌖ « le regarder depuis la mer » (`look`). Elle s'ouvre : par un clic
+  sur la tour dans la vue, panneau SIG ouvert (l'instance `lh:<id>` de la passe des appareils) ; par `__bh.lighthouses.card(id)` et
+  l'action TARS `card` (le panneau ouvert). `state().card` dit laquelle est montrée.
+- **Preuves** : 4 unitaires (`tests/lighthouses-card.test.ts`) — le caractère en mots ; le Créac'h (32 M = 59 km, 1863, liens) ; un
+  feu à secteurs les liste, le masqué nommé ; témoins : un feu sans secteur n'en liste pas, un phare sans feu le dit, une portée
+  inconnue n'est pas inventée. i18n : chaque texte a son français. Non vu en jeu (l'e2e de PH7), non mesuré.

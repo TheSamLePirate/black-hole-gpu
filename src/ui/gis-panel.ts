@@ -15,6 +15,7 @@ import { lang, t, tf } from "../i18n";
 import { type UnitSys, type Units, unitsOf } from "./unitsys";
 import { type BuildingJoins, type JoinBy, type JoinState, type LayerJoin, rampAt } from "../gis/building-join";
 import type { BuildingCard, BuildingSelection } from "../gis/buildings";
+import type { LighthouseCardView } from "./lighthouse-card";
 import { GIS_BODIES, type GisBody } from "../gis/body";
 import { addFromCatalogue, CATALOGUE_THEMES, type CatalogueEntry, catalogueSource, GIS_CATALOGUE } from "../gis/catalogue";
 import { parsePlanetaryCoords, searchPlanetaryPlaces } from "../gis/planetary-places";
@@ -71,6 +72,8 @@ export interface GisPanelHost {
     frameOf(featureId: string): number | null;
     frame(featureId: string, m: number): string | null;
   };
+  /** (PLAN-PHARES-AAA PH7) the free camera put to look at a lighthouse from the sea: why not, or null */
+  lighthouseLook?: (id: string) => Promise<string | null>;
 }
 
 /** a playback's time, m:ss */
@@ -206,6 +209,8 @@ export class GisPanel {
   private unEscape: (() => void) | null = null;
   /** a place clicked in the view and what the services said of it (GetFeatureInfo — G2), shown when no feature is selected */
   private info: { lat: number; lon: number; rows: { layer: string; text: string }[]; asking: boolean } | null = null;
+  /** (PLAN-PHARES-AAA PH7) a lighthouse's card (its tower clicked in the view, or opened by __bh / TARS), over the rest */
+  private lighthouse: LighthouseCardView | null = null;
 
   constructor(
     private g: GisService,
@@ -2222,6 +2227,66 @@ export class GisPanel {
     if (this.isOpen) this.renderCard();
   }
 
+  /** (PH7) a lighthouse's card shown (null: closed) */
+  showLighthouse(card: LighthouseCardView | null) {
+    this.lighthouse = card;
+    if (this.isOpen) this.renderCard();
+  }
+  get lighthouseShown(): string | null {
+    return this.lighthouse?.id ?? null;
+  }
+
+  private renderLighthouse() {
+    const L = this.lighthouse!;
+    this.card.hidden = false;
+    this.card.dataset.testid = "gis-lighthouse";
+    this.card.dataset.id = L.id;
+    this.card.append(
+      h(
+        "header",
+        { class: "gis-card-head" },
+        el("h3", "", L.title),
+        this.host.lighthouseLook
+          ? button({
+              label: "⌖",
+              title: t("Look at it from the sea"),
+              testid: "gis-lighthouse-look",
+              onClick: async () => {
+                const why = await this.host.lighthouseLook?.(L.id);
+                if (why) this.say(why, true);
+              },
+            })
+          : "",
+        button({ icon: "close", title: t("Close"), onClick: () => this.showLighthouse(null) }),
+      ),
+    );
+    const tb = el("table", "gis-props");
+    for (const [k, v] of L.rows) tb.append(h("tr", {}, el("th", "", k), el("td", "", v)));
+    this.card.append(tb);
+    if (L.sectors.length) {
+      this.card.append(el("p", "gis-src-line", t("Sectors (bearings from seaward)")));
+      const ul = el("ul", "gis-lh-list");
+      ul.dataset.testid = "gis-lighthouse-sectors";
+      for (const x of L.sectors) ul.append(el("li", "", x));
+      this.card.append(ul);
+    }
+    if (L.heritage.length) {
+      this.card.append(el("p", "gis-src-line", t("Tower modelled from")));
+      const ul = el("ul", "gis-lh-list");
+      for (const x of L.heritage) ul.append(el("li", "", x));
+      this.card.append(ul);
+    }
+    const links = el("p", "gis-src-line");
+    for (const k of L.links) {
+      const a = el("a", "", k.label) as HTMLAnchorElement;
+      a.href = k.url;
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      links.append(a, " ");
+    }
+    this.card.append(el("p", "gis-src-line", L.sources), links, el("p", "gis-src-line", L.attribution));
+  }
+
   private renderInfo() {
     const I = this.info!;
     this.card.hidden = false;
@@ -2337,6 +2402,7 @@ export class GisPanel {
       this.card.append(box);
     }
     const B = this.host.buildings;
+    if (!f && this.lighthouse) return this.renderLighthouse();
     if (!f && B?.pick) return this.renderBuilding(B.card);
     if (!f && this.info) return this.renderInfo();
     if (!f) return;
