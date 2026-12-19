@@ -69,7 +69,7 @@ export class LighthouseBeamRenderer {
     const data = new Float32Array(n * 16);
     for (let i = 0; i < n; i++) {
       const b = beams[i]!;
-      data.set([...b.o, b.intensity, ...b.axis, b.sh, ...b.up, b.sv, ...b.rgb, 0], i * 16);
+      data.set([...b.o, b.intensity, ...b.axis, b.sh, ...b.up, b.sv, ...b.rgb, b.h], i * 16);
     }
     const tan = Math.tan((fov * Math.PI) / 360);
     d.queue.writeBuffer(

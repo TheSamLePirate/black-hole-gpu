@@ -37,9 +37,9 @@
 | PH0 | Extraction OSM + Wikidata, fusion, tuiles, statistiques, licence | fait (19 déc.) |
 | PH1 | Rythmes, secteurs, portées (unitaires, témoins) | fait (19 déc.) |
 | PH2 | Couche du monde : tuiles, réglages, `__bh.lighthouses`, TARS, graphe, explorateur | fait sauf l'explorateur (19 déc.) |
-| PH3 | Halos de nuit | codé, non vu, non mesuré (19 déc.) |
-| PH4 | Tours par profils, optique tournante | codé, non vu, non mesuré (19 déc.) |
-| PH5 | Pinceaux | codé, vérifié contre une intégration brute ; vue en cours (19 déc.) |
+| PH3 | Halos de nuit | vu (e2e `phares-nuit`), non mesuré (19 déc.) |
+| PH4 | Tours par profils (l'optique retirée : vitrage opaque) | vu de jour, non mesuré (19 déc.) |
+| PH5 | Pinceaux, feux éteints le jour | vu de nuit, au brouillard et de jour ; non mesuré (19 déc.) |
 | PH6 | Phares patrimoniaux | à faire |
 | PH7 | Fiche, scanner, carte, école | à faire |
 | PH8 | Gros e2e de fin, coûts sur les deux machines | à faire |
@@ -146,4 +146,31 @@
   - Le témoin positif est vu (jacobien faussé).
   - `check-wgsl` 109/109, `pipeline-inventory` à jour.
 - **Limites** : ombre du relief sur le pinceau, courbure de la Terre au-delà de 40 km. **Coût non mesuré.**
+
+### 2026-12-19 — PH5 vu : trois défauts corrigés, les feux éteints le jour (mode speed)
+
+- **Vu** par trois lancements de l'e2e `phares-nuit` (`PH_PARTS=ph5,ph4`, M1 Max, sans fenêtre), captures dans
+  `docs/progress/phares/ph5-*.png` et `ph4-*.png`.
+- **Coin noir coupant le pinceau tourné vers l'œil** : la paramétrisation équiangulaire horizontale était mal conditionnée en
+  f32. L'intégrale se fait désormais en trois temps : la fenêtre angulaire ±3σh vue de la lanterne donne un tronçon du rayon
+  (une borne à ±90° est le bout du rayon) ; la fenêtre en hauteur ±3σv, une inégalité du second degré (`heightStretches`),
+  en garde 0, 1 ou 2 morceaux ; 8 échantillons équiangulaires en 3D autour de la lanterne s'y répartissent, le profil lu à
+  l'azimut et à l'élévation vrais. Disparu à l'image ; la référence suit l'intégration brute à 2 % dans six géométries
+  (10 % quand le rayon passe par la source).
+- **Blocs et coupure le long de l'horizon** : la profondeur de la scène, grossière au loin sur une mer courbe, arrêtait le
+  rayon. Un plan de mer analytique est posé sous chaque lanterne (hauteur focale) ; la profondeur n'arrête le rayon que si ce
+  qu'elle touche dépasse ce plan de 3 m + 0,3 % de la distance et de la moitié de la hauteur de l'œil au-dessus du plan ;
+  lecture bilinéaire, la plus proche aux contours. La règle « 0,9 × la mer » essayée avant a échoué. Les blocs ont disparu ;
+  une fine ligne pointillée reste sous le bord du pinceau, visible seulement image éclaircie ×5.
+- **Lanterne ouverte, toit flottant** : le verre des appareils (matériau 158) est dessiné clair. Le vitrage est une peinture
+  opaque (matériau 90, `GLAZING`) et l'optique, qu'on ne verrait plus, n'est plus dessinée.
+- **Feux allumés de jour** : feux et pinceaux s'éteignent quand le soleil est à plus de 0,5° sur l'horizon de l'œil
+  (`altitudeAt`, revu chaque seconde). `state()` donne `sunAlt` (18° à midi, −57° à 22 h 30 à Ouessant ; 0 feu, 0 pinceau le
+  jour, 3 tours).
+- **Visibilité en caméra libre** : `weatherNow` y est nul ; la visibilité est lue par `weatherHere` (brouillard de 4 km :
+  5 feux, 7 pinceaux, contre 21 et 12 par temps clair).
+- **e2e** : l'attente de la tour de jour attend désormais les tuiles de relief demandées après `look` (60 s au plus,
+  échec qui dit ce qui manque).
+- **Limites** : au brouillard de 4 km, le pinceau reste fin, sans halo de diffusion multiple autour (diffusion simple
+  seulement) ; la scène de nuit sans lune y est noire. Coût des pinceaux et des tours **non mesuré** (PH8).
 

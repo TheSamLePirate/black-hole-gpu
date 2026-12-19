@@ -27,7 +27,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 
 ## État courant (tenu à jour à chaque lot — dernière mise à jour : 19 déc. 17:14 UTC)
 
-**Phares du monde (PH0–PH4, branche `feat/phares-aaa`, non fusionnée)** — 19 015 phares (OSM + Wikidata, ODbL, doublons retirés), rythmes, secteurs et portées testés ; halos vus de nuit à Ouessant (e2e `phares-nuit`), tours procédurales et optique tournante codées ; pinceaux dans la brume (diffusion simple, passe `lighthouse beams`) codés et vérifiés contre une intégration brute ; `__bh.lighthouses` et TARS. Rien mesuré ; patrimoine à suivre.
+**Phares du monde (PH0–PH5, branche `feat/phares-aaa`, non fusionnée)** — 19 015 phares (OSM + Wikidata, ODbL, doublons retirés), rythmes, secteurs et portées testés ; halos, tours procédurales et pinceaux dans la brume (diffusion simple, passe `lighthouse beams`) vus à Ouessant de nuit, au brouillard et de jour (e2e `phares-nuit`), feux éteints le jour ; `__bh.lighthouses` et TARS. Rien mesuré ; patrimoine (PH6) à suivre.
 
 **Passages sous bâtiment** — Pomier ouvert par correction locale des deux contours IGN, tuile 3p2. Contacts piétons libres aux 101 positions de l'axe sur relief chargé. Détection générale des passages non renseignés encore ouverte.
 
@@ -255,6 +255,26 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
     avant le correctif).
   - **Tours non vues, coût non mesuré.**
 - Suite : voir les tours et l'optique (e2e), puis PH5 (les pinceaux).
+
+### 2026-12-19 19:14 UTC — Phares PH5 vu : pinceaux corrigés, feux éteints le jour (§19, §7)
+
+- Contribution à la destination : l'effet volumique des phares tient à l'image (sans coin noir ni blocs à l'horizon), suit le
+  soleil et la météo du lieu comme le reste de la scène.
+- Réalisé (branche `feat/phares-aaa`) :
+  - intégrale des pinceaux en trois temps (fenêtre angulaire, tronçons en hauteur, échantillons équiangulaires 3D), plan de
+    mer analytique sous chaque lanterne, profondeur prise seulement quand elle dépasse ce plan ;
+  - vitrage opaque de la lanterne, optique retirée ; feux et pinceaux éteints quand le soleil dépasse 0,5° ; visibilité lue
+    par `weatherHere` en caméra libre ; `state()` : `sunAlt`, `beamsDrawn` ;
+  - e2e `phares-nuit` (attente des tuiles de jour), GRAPHICS-PIPELINE, BH-API, [PLAN-PHARES-AAA](docs/PLAN-PHARES-AAA.md).
+- Preuves :
+  - **observé** : trois lancements de `phares-nuit` sur le M1 Max (captures `docs/progress/phares/ph5-*.png`, `ph4-*.png`) ;
+    coin noir et blocs disparus, rotation, coupure par le réglage, brouillard (5 feux, 7 pinceaux), jour (0 feu, 0 pinceau,
+    3 tours, soleil à 18°) ;
+  - **vérifié statiquement** : tsc, `check-wgsl` 109/109, `pipeline-inventory --check`, `proof-map --check`, 134 tests de garde
+    et des phares ; la référence suit une intégration brute à 2 % dans six géométries.
+- Limites : une fine ligne pointillée reste sous le pinceau (vue image éclaircie ×5) ; pas de halo de diffusion multiple au
+  brouillard. **Coût non mesuré** (PH8).
+- Suite : PH6, les phares patrimoniaux.
 
 ### 2026-12-19 18:40 UTC — Phares PH5 : les pinceaux dans la brume (§19, §7)
 

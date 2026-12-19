@@ -2,8 +2,8 @@
 // (world/lighthouses/tiles.ts), their lamps computed (world/lighthouses/lamps.ts) and handed to the renderer
 // (renderer.lighthouseLamps). Their clock: the UTC wall clock (Sam, 19 Dec 2026: the same phase for every player — two players
 // of a room see the same flash), held while the game's time is stopped. And (PH4) the towers nearest the eye, made from what the
-// sources say of them (world/lighthouses/tower.ts), drawn by the craft's pass as the approach lights' structures; their optics turned
-// with their lights' characters; their lamps then at their lanterns.
+// sources say of them (world/lighthouses/tower.ts), drawn by the craft's pass as the approach lights' structures; their lamps then at
+// their lanterns. By day (the Sun over LIGHT_UP_SUN_ALT at the eye) the lights are out: no lamps, no beams.
 
 import type { CameraController } from "../controls";
 import type { Settings } from "../settings";
@@ -11,15 +11,20 @@ import { geoidDeg } from "../system/geoid-grid";
 import { type Lamp, type LampView, lighthouseLamps } from "../world/lighthouses/lamps";
 import { type Beam, lighthouseBeams } from "../world/lighthouses/beams";
 import { type Lighthouse, lighthousesAbout } from "../world/lighthouses/tiles";
-import { beamAzimuths, opticMesh, type TowerProfile, towerMesh, towerProfile } from "../world/lighthouses/tower";
+import { type TowerProfile, towerMesh, towerProfile } from "../world/lighthouses/tower";
 import { bodyFixedOf, groundRelief, reliefKnown } from "../system/our-surface";
 import { geodeticToCart, WGS84_A, WGS84_F } from "../system/ellipsoid";
 import type { ShipMeshId } from "../ship";
 import type { Vec3 } from "../math/vec3";
 import { earthView } from "./netcraft";
+import { altitudeAt } from "../eclipse/earth-moon";
+import { daysOf, utcOf } from "../system/solar";
+import { weatherHere } from "../weather";
 
 /** the lighthouses looked at within this of the eye [m] (a 32 nmi light: 59 km; its geographic range from 2 m: ~40 km) */
 export const LIGHTHOUSE_REACH = 80_000;
+/** the lights lit while the Sun is under this at the eye [°] (a lighthouse lights at sunset — its photocell's dusk —, out at sunrise) */
+export const LIGHT_UP_SUN_ALT = 0.5;
 /** the visibility taken when no weather is known [m] (a clear day's) */
 export const DEFAULT_VISIBILITY = 20_000;
 
@@ -32,8 +37,9 @@ export const lighthouseStats = {
   visibility: DEFAULT_VISIBILITY,
   eyeMsl: 0,
   towers: 0,
-  optics: 0,
   beams: 0,
+  /** the Sun's height at the eye [°] (the lights lit under LIGHT_UP_SUN_ALT) */
+  sunAlt: -90,
 };
 
 /** (PH5) the beams in the air this frame (lighthouseFrame's, with `lighthouseBeams` on): renderer.lighthouseBeams */
@@ -42,11 +48,9 @@ export function lighthouseBeamsNow(): Beam[] {
   return beamsNow;
 }
 
-/** (PH4) the towers drawn within this of the eye [m], the nearest TOWER_MAX; their optics within OPTIC_REACH, the nearest OPTIC_MAX */
+/** (PH4) the towers drawn within this of the eye [m], the nearest TOWER_MAX */
 export const TOWER_REACH = 6000;
 export const TOWER_MAX = 3;
-export const OPTIC_REACH = 1500;
-export const OPTIC_MAX = 2;
 /** a tower's mesh not drawn for this long: dropped [ms] */
 const TOWER_KEEP_MS = 60_000;
 
@@ -56,30 +60,49 @@ interface TowerMade {
   ground: number | null;
   at: number;
   seen: number;
-  optic: boolean;
 }
 const towersMade = new Map<string, TowerMade>();
 /** the towers drawn last frame: their lamp's focal height and margin (the lamps placed at their lanterns) */
 const towersDrawn = new Map<string, { focal: number; margin: number }>();
-/** the lighthouses about the eye last frame, and the clock */
+/** the lighthouses about the eye last frame */
 let lastAbout: { l: Lighthouse; d: number }[] = [];
-let lastT = 0;
 let drawnTowers = 0;
 
 let held: number | null = null;
 
 /** The lamps this frame — none off the Earth, with the setting off, or the title screen's. `running`: the game's time runs. */
-export function lighthouseFrame(view: CameraController, s: Settings, running: boolean): Lamp[] {
+/** the Sun's height at the eye and the weather there, read once a second (the free camera has no weather of its own: the setting's,
+ *  as a craft would fly in it) */
+const sky = { at: -1e9, sunAlt: -90, visibility: DEFAULT_VISIBILITY };
+
+export function lighthouseFrame(view: CameraController, s: Settings, running: boolean, simTime?: number): Lamp[] {
   const t = running || held === null ? Date.now() / 1000 : held;
   held = running ? null : t;
   if (!s.lighthouses) return none();
   const E = earthView(view);
   const g = view.geoNow();
   if (!E || !g) return none();
+  const wall = Date.now();
+  if (simTime !== undefined && (wall - sky.at > 1000 || wall < sky.at)) {
+    sky.at = wall;
+    const D = Math.PI / 180;
+    sky.sunAlt = altitudeAt("sun", g.lat * D, g.lon * D, Math.max(g.alt, 0), utcOf(simTime));
+    sky.visibility =
+      view.weatherNow?.visibility ??
+      weatherHere(s, { body: "earth", lat: g.lat, lon: g.lon }, daysOf(simTime), view.weatherReal, wall / 1000).visibility ??
+      DEFAULT_VISIBILITY;
+  }
+  lighthouseStats.sunAlt = sky.sunAlt;
+  // (by day the lights are out: no lamps, no beams — the towers stand)
+  if (simTime !== undefined && sky.sunAlt > LIGHT_UP_SUN_ALT) {
+    lastAbout = lighthousesAbout(g.lat, g.lon, LIGHTHOUSE_REACH);
+    Object.assign(lighthouseStats, { about: lastAbout.length, lamps: 0, lit: 0, beams: 0, visibility: sky.visibility, eyeMsl: g.alt });
+    beamsNow = [];
+    return [];
+  }
   const about = lighthousesAbout(g.lat, g.lon, LIGHTHOUSE_REACH);
   lastAbout = about;
-  lastT = t;
-  const visibility = view.weatherNow?.visibility ?? DEFAULT_VISIBILITY;
+  const visibility = simTime !== undefined ? sky.visibility : (view.weatherNow?.visibility ?? DEFAULT_VISIBILITY);
   const V: LampView = {
     lat: g.lat,
     lon: g.lon,
@@ -118,7 +141,6 @@ export interface TowerMeshes {
 }
 
 const towerKey = (id: string) => `lh:${id}`;
-const opticKey = (id: string) => `lho:${id}`;
 
 /** The ground's height over the sea at a lighthouse's foot [m] (null: the relief not known). */
 function groundMslAt(l: Lighthouse): number | null {
@@ -127,7 +149,7 @@ function groundMslAt(l: Lighthouse): number | null {
   return Number.isFinite(h) ? h - geoidDeg(l.lat, l.lon) : null;
 }
 
-/** The towers' (and their optics') instances about the view this frame — the nearest TOWER_MAX within TOWER_REACH of the eye, from
+/** The towers' instances about the view this frame — the nearest TOWER_MAX within TOWER_REACH of the eye, from
  *  the lighthouses lighthouseFrame found —, their meshes made once (again when the relief under them has changed by over half a
  *  metre, at most every 10 s) and dropped a minute after last drawn. `now` [ms]. */
 export function lighthouseTowers(view: CameraController, s: Settings, meshes: TowerMeshes, now: number) {
@@ -140,9 +162,8 @@ export function lighthouseTowers(view: CameraController, s: Settings, meshes: To
       .filter((a) => a.d < TOWER_REACH)
       .sort((a, b) => a.d - b.d)
       .slice(0, TOWER_MAX);
-    let optics = 0;
     drawnTowers = near.length;
-    for (const { l, d } of near) {
+    for (const { l } of near) {
       const ground = groundMslAt(l);
       const key = towerKey(l.id);
       let m = towersMade.get(l.id);
@@ -151,8 +172,7 @@ export function lighthouseTowers(view: CameraController, s: Settings, meshes: To
         const profile = towerProfile(l, ground);
         const mesh = towerMesh(profile);
         meshes.setDynamicMesh(key, mesh.verts, mesh.idx);
-        if (m?.optic) meshes.dropDynamic(opticKey(l.id));
-        m = { profile, ground, at: now, seen: now, optic: false };
+        m = { profile, ground, at: now, seen: now };
         towersMade.set(l.id, m);
       }
       m.seen = now;
@@ -162,43 +182,18 @@ export function lighthouseTowers(view: CameraController, s: Settings, meshes: To
         lo = (l.lon * Math.PI) / 180;
       const foot = geodeticToCart(WGS84_A, WGS84_F, la, lo, Math.max(ground ?? 0, 0) + geoidDeg(l.lat, l.lon));
       const up: Vec3 = [Math.cos(la) * Math.cos(lo), Math.cos(la) * Math.sin(lo), Math.sin(la)];
-      const east: Vec3 = [-Math.sin(lo), Math.cos(lo), 0];
       const north: Vec3 = [-Math.sin(la) * Math.cos(lo), -Math.sin(la) * Math.sin(lo), Math.cos(la)];
-      const west: Vec3 = [-east[0], -east[1], -east[2]];
+      const west: Vec3 = [Math.sin(lo), -Math.cos(lo), 0];
       const rel = cam([foot[0] - E.p0[0]!, foot[1] - E.p0[1]!, foot[2] - E.p0[2]!]);
       out.push({ id: key as ShipMeshId, rel, axes: [cam(west), cam(up), cam(north)], hidden: false, far: true });
       if (l.lit) towersDrawn.set(l.id, { focal: P.focal, margin: P.lr + 0.6 });
-      // (its optic: the drum turned with the light — the main light's beams now —, a fixed lens standing)
-      if (d < OPTIC_REACH && optics < OPTIC_MAX && l.rec.L?.length) {
-        const main = l.lights.find((x) => !x.obscured) ?? l.lights[0];
-        const beams = main && l.lit ? beamAzimuths(main.ch, lastT + l.phase) : [];
-        const okey = opticKey(l.id);
-        if (!m.optic || !meshes.hasDynamic(okey)) {
-          const om = opticMesh(
-            P,
-            beams.map((b) => b.azimuth - beams[0]!.azimuth),
-          );
-          meshes.setDynamicMesh(okey, om.verts, om.idx);
-          m.optic = true;
-        }
-        const psi = ((beams[0]?.azimuth ?? 0) * Math.PI) / 180;
-        const c = Math.cos(psi),
-          sn = Math.sin(psi);
-        const z: Vec3 = [north[0] * c + east[0] * sn, north[1] * c + east[1] * sn, north[2] * c + east[2] * sn];
-        const x: Vec3 = [north[0] * sn + west[0] * c, north[1] * sn + west[1] * c, north[2] * sn + west[2] * c];
-        const o = foot.map((v, i) => v + up[i]! * P.lanternAt - E.p0[i]!);
-        out.push({ id: okey as ShipMeshId, rel: cam(o), axes: [cam(x), cam(up), cam(z)], hidden: false, far: true });
-        optics++;
-      }
     }
-    lighthouseStats.optics = optics;
   }
   lighthouseStats.towers = E ? drawnTowers : 0;
   // (the meshes not drawn for a minute: dropped)
   for (const [id, m] of towersMade)
     if (now - m.seen > TOWER_KEEP_MS) {
       meshes.dropDynamic(towerKey(id));
-      if (m.optic) meshes.dropDynamic(opticKey(id));
       towersMade.delete(id);
     }
   return out;

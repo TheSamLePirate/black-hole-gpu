@@ -1,11 +1,12 @@
 // The lighthouses' towers (docs/PLAN-PHARES-AAA.md PH4): a tower made from what the sources say of it — its height, its focal
 // height over the sea, its shape (OSM lighthouse:shape, the lists of lights' description: « White round tower, red bands »), its
 // colours and their pattern — and, where they say nothing, a plain white masonry tower: its lantern at the light's focal height
-// over the ground under it, a gallery, a watch room, the lantern's mullions and roof. Its optic inside a separate mesh: the drum
-// of lens panels, one a flash of the light's period, turned with the light's character (beamAzimuths: the same instant a ship at
-// a bearing sees the flash, a panel faces it — world/lighthouses/character.ts lightAt).
+// over the ground under it, a gallery, a watch room, the lantern's glazing between its mullions, its roof. The optic is not drawn:
+// the glazing is opaque — the craft's glass (158) is drawn clear: the lantern looked open, its roof floating (e2e phares-nuit,
+// 19 Dec 2026) —; its turning is the beams' (beamAzimuths: the same instant a ship at a bearing sees the flash, a panel faces it —
+// world/lighthouses/character.ts lightAt — beams.ts).
 // Meshes for the craft's pass (ship.ts setDynamicMesh): vertices of 10 floats (position, normal, material, occlusion, uv), the
-// materials 90 (flat colour, sRGB packed in uv: r + 256·g in u, b in v), 158 (glass), 159 (metal). Local frame: x west, y up,
+// materials 90 (flat colour, sRGB packed in uv: r + 256·g in u, b in v) and 159 (metal). Local frame: x west, y up,
 // z north (right-handed, as the approach lights' — controller/lighthouses.ts places it on the geodetic axes), origin at the foot
 // on the ground. Pure.
 
@@ -65,9 +66,8 @@ export const TOWER_COLOURS: Record<string, RGB> = {
 const STONE = TOWER_COLOURS.stone!;
 const WHITE = TOWER_COLOURS.white!;
 const DARK: RGB = [0.1, 0.1, 0.11];
-const BRASS: RGB = [0.74, 0.56, 0.26];
-const LENS: RGB = [0.78, 0.88, 0.84];
-const LAMP: RGB = [1, 0.93, 0.75];
+/** the lantern's glazing seen from outside (sRGB, a flat dark tint: the craft's glass 158 is drawn clear — e2e phares-nuit, 19 Dec 2026: the lantern looked open, its roof floating) */
+export const GLAZING: RGB = [0.16, 0.2, 0.22];
 
 /** the colour words of a text, in their order (« White square tower, black bands » → white, black) */
 export function colourWords(text: string): string[] {
@@ -113,8 +113,8 @@ export function towerProfile(l: Lighthouse, groundMsl: number | null): TowerProf
   return { kind, lanternAt, focal: g + lanternAt, r0, r1, sides, shaftTop, lr, lh, colours, pattern, bands, roof, height };
 }
 
-/** a vertex's colour for materials 90, 158, 159 (r and g packed in u, b in v — sRGB) */
-const pack = (c: RGB): [number, number] => [Math.round(c[0] * 255) + 256 * Math.round(c[1] * 255), c[2]];
+/** a vertex's colour for materials 90, 159 (r and g packed in u, b in v — sRGB) */
+export const pack = (c: RGB): [number, number] => [Math.round(c[0] * 255) + 256 * Math.round(c[1] * 255), c[2]];
 
 /** A mesh being made. */
 class Mesh {
@@ -274,7 +274,7 @@ const norm = (a: V3): V3 => {
   return [a[0] / l, a[1] / l, a[2] / l];
 };
 
-/** The tower's mesh (its optic apart: opticMesh). */
+/** The tower's mesh. */
 export function towerMesh(P: TowerProfile): { verts: Float32Array; idx: Uint32Array; tris: number } {
   const M = new Mesh();
   const top = P.shaftTop;
@@ -374,9 +374,19 @@ function lantern(M: Mesh, P: TowerProfile, y: number) {
       90,
       P.colours[0]!,
     );
-  // (the lantern's mullions: its glazing not drawn — the optic seen through, as from the sea)
+  // (the lantern's glazing, then its mullions over it)
   const n = 10;
   const yTop = glassFrom + P.lh;
+  M.lathe(
+    [
+      [lr - 0.02, glassFrom],
+      [lr - 0.02, yTop],
+    ],
+    n,
+    90,
+    GLAZING,
+    0,
+  );
   for (let i = 0; i < n; i++) {
     const t = (i / n) * 2 * Math.PI;
     M.beam([lr * Math.cos(t), glassFrom, lr * Math.sin(t)], [lr * Math.cos(t), yTop, lr * Math.sin(t)], 0.07, 159, DARK);
@@ -476,40 +486,4 @@ export function beamAzimuths(c: Character, t: number): { azimuth: number; colour
     x += s.dur;
   }
   return out;
-}
-
-/** The optic's mesh: a drum of lens panels about the lantern's centre (its origin there, y up, z its first panel's direction —
- *  turned by the frame to beamAzimuths' first), on a brass pedestal; `azimuths` the panels' bearings relative to the first [°]
- *  (none: a fixed lens, a belt of eight). */
-export function opticMesh(P: TowerProfile, azimuths: readonly number[]): { verts: Float32Array; idx: Uint32Array; tris: number } {
-  const M = new Mesh();
-  const r = P.lr * 0.5,
-    h = P.lh * 0.36;
-  const panels = azimuths.length ? azimuths : [0, 45, 90, 135, 180, 225, 270, 315];
-  const w = Math.min((2 * Math.PI * r) / Math.max(panels.length, 3), r * 1.3) * 0.48;
-  for (const a of panels) {
-    // (bearing a clockwise from z: x is west — the panel's centre at −sin(a) on x, cos(a) on z)
-    const t = (a * Math.PI) / 180;
-    const c: V3 = [-Math.sin(t) * r, 0, Math.cos(t) * r];
-    M.box(c, [w, h, 0.06], t, 158, LENS);
-    // (its brass frame)
-    M.box([c[0], h + 0.04, c[2]], [w, 0.04, 0.08], t, 159, BRASS);
-    M.box([c[0], -h - 0.04, c[2]], [w, 0.04, 0.08], t, 159, BRASS);
-  }
-  // (the lamp, the pedestal)
-  M.box([0, 0, 0], [0.12, 0.18, 0.12], 0, 90, LAMP);
-  M.lathe(
-    [
-      [0, -P.lh / 2],
-      [r * 0.5, -P.lh / 2],
-      [r * 0.3, -h - 0.1],
-      [r * 0.9, -h - 0.1],
-      [r * 0.9, -h],
-      [0, -h],
-    ],
-    12,
-    159,
-    BRASS,
-  );
-  return M.done();
 }

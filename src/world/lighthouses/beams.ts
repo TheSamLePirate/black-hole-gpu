@@ -42,6 +42,8 @@ export interface Beam {
   rgb: V3;
   sh: number;
   sv: number;
+  /** the lantern's height over the sea [m] (the sea under the beam: a plane there, BEAM_REACH being short) */
+  h: number;
 }
 
 /** the extinction of the haze [1/m] from the meteorological visibility [m] (Koschmieder: 2 % contrast) */
@@ -90,6 +92,7 @@ export function lighthouseBeams(about: readonly { l: Lighthouse; d: number }[], 
         // (the flash's width the beam's full width at its 1/e² — the light seen « on » while it passes)
         sh: Math.max(((b.width / 2) * D) / 1.2, BEAM_SIGMA_H_MIN),
         sv: BEAM_SIGMA_V,
+        h: T?.focal ?? l.focal,
       });
     }
   }
@@ -103,8 +106,13 @@ export function phaseHG(cos: number, g = HAZE_G): number {
   return (1 - g * g) / (4 * Math.PI * (1 + g * g - 2 * g * cos) ** 1.5);
 }
 
-/** The beams' radiance [cd/m²] along a ray of the eye (from the camera's origin, unit direction `d`, up to `tmax` [m]), per colour —
- *  what lighthouse-beams.wgsl computes a pixel. `sigma` the haze's extinction [1/m]; `eye` the eye's offset from the view's origin. */
+/** The beams' radiance [cd/m²] along a ray of the eye (from the camera's origin, unit direction `d`, up to `tmax` [m] — the scene's
+ *  depth), per colour — what lighthouse-beams.wgsl computes a pixel. `sigma` the haze's extinction [1/m]; `eye` the eye's offset from
+ *  the view's origin. The sea under each beam met analytically (a plane at its level under the lantern): the depth stops the ray
+ *  only where what it meets stands over the sea (3 m, and 0.3 % of its distance) — land, a ship —; the sea's own depth, coarse far
+ *  out and on the curved sea, cut the beam in blocks along the horizon (e2e phares-nuit, 19 Dec 2026). Two steps (the e2e's black wedge over the lamp, a beam along the ray): the beam's window seen from the lantern
+ *  in the horizontal plane (±3 widths) as a stretch of the ray, then over it equiangular samples about the lantern in space (its
+ *  1/r² where it peaks); the beam's profile read from the true angles. */
 export function beamRadiance(beams: readonly Beam[], d: V3, tmax: number, sigma: number, eye: V3 = [0, 0, 0]): V3 {
   const out: V3 = [0, 0, 0];
   for (const b of beams) {
@@ -117,31 +125,99 @@ export function beamRadiance(beams: readonly Beam[], d: V3, tmax: number, sigma:
     if (s < 1e-4) continue;
     const e: V3 = [dh[0] / s, dh[1] / s, dh[2] / s];
     const ou = dot(O, U);
+    // (the sea's reach on this ray, under the beam)
+    const heye = b.h - ou;
+    const tSea = du < -1e-6 && heye > 0 ? heye / -du : Infinity;
+    // (what the depth meets: over the sea's plane by 3 m and 0.3 % of its distance, and half the eye's height (a coarse texel of the sea, its depth a nearer row's, meets the plane at most at the eye's height) — land, a ship —, it stops the ray; else it is the
+    // sea — curving away under the plane far out —, met on the plane)
+    const over = heye + du * tmax > Math.max(3 + 0.003 * tmax, 0.5 * heye);
+    const tb = tmax < SKY_REACH && over ? tmax : Math.min(tSea, SKY_REACH);
     const Ph: V3 = [-O[0] + U[0] * ou, -O[1] + U[1] * ou, -O[2] + U[2] * ou];
     const tau0 = -dot(Ph, e);
     const N: V3 = [Ph[0] + tau0 * e[0], Ph[1] + tau0 * e[1], Ph[2] + tau0 * e[2]];
-    const Dh = Math.max(Math.hypot(...N), 1);
-    const n: V3 = [N[0] / Dh, N[1] / Dh, N[2] / Dh];
+    const nl = Math.hypot(...N);
+    const Dh = Math.max(nl, 1e-3);
+    // (its side: the perpendicular's, else — the line through the lantern — the right of the ray)
+    const n: V3 =
+      nl > 1e-3 ? [N[0] / nl, N[1] / nl, N[2] / nl] : [U[1] * e[2] - U[2] * e[1], U[2] * e[0] - U[0] * e[2], U[0] * e[1] - U[1] * e[0]];
     const thA = Math.atan2(dot(b.axis, e), dot(b.axis, n));
-    const lo = Math.max(Math.atan(-tau0 / Dh), thA - 3 * b.sh),
-      hi = Math.min(Math.atan((tmax * s - tau0) / Dh), thA + 3 * b.sh);
-    if (!(hi > lo)) continue;
-    let acc = 0;
-    for (let k = 0; k < BEAM_SAMPLES; k++) {
-      const th = lo + ((k + 0.5) / BEAM_SAMPLES) * (hi - lo);
-      const t = (tau0 + Dh * Math.tan(th)) / s;
-      const v: V3 = [t * d[0] - O[0], t * d[1] - O[1], t * d[2] - O[2]];
-      const r = Math.max(Math.hypot(...v), 1);
-      const el = Math.asin(Math.min(Math.max(dot(v, U) / r, -1), 1));
-      const prof = Math.exp(-(((th - thA) / b.sh) ** 2) - (el / b.sv) ** 2);
-      const ph = phaseHG(-dot(v, d) / r);
-      const ct = Math.cos(th);
-      acc += ((prof * ph * Math.exp(-sigma * (r + t))) / (r * r)) * (Dh / (s * ct * ct));
+    // (1) the window: ±3 widths about the axis seen from the lantern, as a stretch [tA, tB] of the ray (its ends clamped — a line
+    // through the lantern sends them to ±∞)
+    const E = Math.PI / 2 - 1e-6;
+    const w0 = Math.max(thA - 3 * b.sh, -E),
+      w1 = Math.min(thA + 3 * b.sh, E);
+    if (!(w1 > w0)) continue;
+    // (a window reaching ±90°: the ray's end that way)
+    const tA = w0 <= -E ? 0 : Math.max((tau0 + Dh * Math.tan(w0)) / s, 0),
+      tB = w1 >= E ? tb : Math.min((tau0 + Dh * Math.tan(w1)) / s, tb);
+    if (!(tB > tA)) continue;
+    // (2) the beam's height: ±3 heights seen from the lantern — |vu| ≤ k·|vh|, a quadratic in t: one stretch, two (the ray over or
+    // under the lantern, steep there) or none
+    const k = Math.tan(3 * b.sv);
+    const Oh: V3 = [O[0] - U[0] * ou, O[1] - U[1] * ou, O[2] - U[2] * ou];
+    const qa = du * du - k * k * s * s,
+      qb = -2 * (du * ou - k * k * dot(dh, Oh)),
+      qc = ou * ou - k * k * dot(Oh, Oh);
+    const pieces = heightStretches(qa, qb, qc, tA, tB);
+    // (3) over each, equiangular samples about the lantern in space: the 1/r² sampled where it peaks (the beam along the ray)
+    const delta = dot(O, d);
+    const D3 = Math.max(Math.hypot(O[0] - delta * d[0], O[1] - delta * d[1], O[2] - delta * d[2]), 1);
+    let L = 0;
+    for (const [p0, p1] of pieces) {
+      const a0 = Math.atan((p0 - delta) / D3),
+        a1 = Math.atan((p1 - delta) / D3);
+      const K = BEAM_SAMPLES / pieces.length;
+      let acc = 0;
+      for (let j = 0; j < K; j++) {
+        const al = a0 + ((j + 0.5) / K) * (a1 - a0);
+        const t = delta + D3 * Math.tan(al);
+        const v: V3 = [t * d[0] - O[0], t * d[1] - O[1], t * d[2] - O[2]];
+        const r = Math.max(Math.hypot(...v), 1);
+        const vu = dot(v, U);
+        const el = Math.asin(Math.min(Math.max(vu / r, -1), 1));
+        // (the azimuth off the axis: the true one)
+        const vh = Math.max(Math.hypot(v[0] - U[0] * vu, v[1] - U[1] * vu, v[2] - U[2] * vu), 1e-6);
+        const az = Math.acos(Math.min(Math.max(dot(v, b.axis) / vh, -1), 1));
+        const prof = Math.exp(-((az / b.sh) ** 2) - (el / b.sv) ** 2);
+        acc += prof * phaseHG(-dot(v, d) / r) * Math.exp(-sigma * (r + t));
+      }
+      // (∫ f/r² dt = ∫ f dα / D3)
+      L += (sigma * b.intensity * acc * (a1 - a0)) / K / D3;
     }
-    const L = (sigma * b.intensity * acc * (hi - lo)) / BEAM_SAMPLES;
     out[0] += b.rgb[0] * L;
     out[1] += b.rgb[1] * L;
     out[2] += b.rgb[2] * L;
+  }
+  return out;
+}
+
+/** Where a·t² + b·t + c ≤ 0 within [t0, t1]: no stretch, one, or two (the BEAM_SAMPLES shared between them). */
+export function heightStretches(a: number, b: number, c: number, t0: number, t1: number): [number, number][] {
+  const out: [number, number][] = [];
+  const add = (x: number, y: number) => {
+    const p = Math.max(x, t0),
+      q = Math.min(y, t1);
+    if (q > p) out.push([p, q]);
+  };
+  if (Math.abs(a) < 1e-12) {
+    if (Math.abs(b) < 1e-12) {
+      if (c <= 0) add(t0, t1);
+    } else if (b > 0) add(-Infinity, -c / b);
+    else add(-c / b, Infinity);
+    return out;
+  }
+  const disc = b * b - 4 * a * c;
+  if (disc <= 0) {
+    if (a < 0) add(t0, t1);
+    return out;
+  }
+  const sq = Math.sqrt(disc);
+  const r1 = Math.min((-b - sq) / (2 * a), (-b + sq) / (2 * a)),
+    r2 = Math.max((-b - sq) / (2 * a), (-b + sq) / (2 * a));
+  if (a > 0) add(r1, r2);
+  else {
+    add(-Infinity, r1);
+    add(r2, Infinity);
   }
   return out;
 }

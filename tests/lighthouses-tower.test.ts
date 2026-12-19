@@ -1,6 +1,6 @@
 // The lighthouses' towers (docs/PLAN-PHARES-AAA.md PH4, src/world/lighthouses/tower.ts): the profile read from the sources (the
 // lantern at the focal height over the ground, its shape and colours), the mesh (finite, its triangles wound with their normals,
-// its height the profile's), the optic turned with the light (a panel faces a bearing the instant lightAt shows the flash there); and
+// its height the profile's, its lantern glazed — the e2e of 19 Dec saw its roof float over an open lantern —), the beams turned with the light (a panel faces a bearing the instant lightAt shows the flash there); and
 // the shipped tiles hold one lighthouse a place (the e2e phares-nuit of 19 Dec 2026: Le Créac'h twice, a node and its building).
 
 import { describe, expect, test } from "bun:test";
@@ -8,7 +8,7 @@ import { readdirSync } from "node:fs";
 import { characterOf, lightAt } from "../src/world/lighthouses/character";
 import type { LighthouseRec } from "../src/world/lighthouses/format";
 import { readLighthouse } from "../src/world/lighthouses/tiles";
-import { beamAzimuths, colourWords, opticMesh, towerMesh, towerProfile } from "../src/world/lighthouses/tower";
+import { beamAzimuths, colourWords, GLAZING, pack, towerMesh, towerProfile } from "../src/world/lighthouses/tower";
 
 const creach: LighthouseRec = {
   i: "w282723238",
@@ -91,7 +91,7 @@ describe("the profile", () => {
 });
 
 describe("the meshes", () => {
-  test("a tower, a lattice, a column and an optic: well made, the tower's height the profile's", () => {
+  test("a tower, a lattice, a column: well made, the tower's height the profile's", () => {
     for (const sh of [undefined, "lattice", "column", "octagonal", "pyramid"]) {
       const P = towerProfile(readLighthouse({ ...creach, sh, pa: sh === "octagonal" ? "vertical" : creach.pa }), 10);
       const m = towerMesh(P);
@@ -103,16 +103,29 @@ describe("the meshes", () => {
       expect(hi).toBeGreaterThan(P.lanternAt);
       expect(hi).toBeLessThan(P.height + 2);
     }
+  });
+  test("the lantern glazed from its sill to its roof (its dark panes all round): no roof floating over an open lantern", () => {
     const P = towerProfile(readLighthouse(creach), 10);
-    const o = opticMesh(P, [0, 36]);
-    wellMade(o);
-    const [lo, hi] = yRange(o);
-    expect(hi).toBeLessThan(P.lh / 2 + 0.01);
-    expect(lo).toBeGreaterThanOrEqual(-P.lh / 2 - 0.01);
+    const m = towerMesh(P);
+    let lo = Infinity,
+      hi = -Infinity;
+    const around = new Set<number>();
+    for (let i = 0; i < m.verts.length; i += 10) {
+      const [gu, gv] = pack(GLAZING);
+      if (m.verts[i + 6] !== 90 || m.verts[i + 8] !== gu || Math.abs(m.verts[i + 9]! - gv) > 1e-6) continue;
+      lo = Math.min(lo, m.verts[i + 1]!);
+      hi = Math.max(hi, m.verts[i + 1]!);
+      const sector = Math.round((Math.atan2(m.verts[i + 2]!, m.verts[i]!) * 180) / Math.PI / 36);
+      around.add(((sector % 10) + 10) % 10);
+    }
+    expect(lo).toBeLessThanOrEqual(P.lanternAt - P.lh / 2 + 0.01);
+    expect(hi).toBeGreaterThanOrEqual(P.lanternAt + P.lh / 2 - 0.01);
+    // (all round: its ten panes, one each 36°)
+    expect(around.size).toBe(10);
   });
 });
 
-describe("the optic turned with the light", () => {
+describe("the beams turned with the light", () => {
   test("at each beam's bearing, lightAt shows the flash now; half a turn away, not", () => {
     for (const text of ["Fl(2) W 10s", "Fl W 5s", "Fl(3) R 15s", "LFl W 10s"]) {
       const c = characterOf(text)!;

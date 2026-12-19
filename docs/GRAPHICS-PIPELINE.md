@@ -383,37 +383,51 @@ la scène ; le CPU élimine au-delà de 1,15 × la portée géographique (réfra
 Famille de budget : la même que `traffic lamps`. Mesure : profileur, libellé `lighthouse lamps` ; `__bh.lighthouses.state()`.
 
 **Tours (PH4, 19 déc.)** : aucune passe nouvelle. Les tours sont des maillages dynamiques de la passe de l'appareil
-(`ship.setDynamicMesh`, clés `lh:<id>`, et `lho:<id>` pour l'optique), placées comme les structures des feux d'approche dans
+(`ship.setDynamicMesh`, clés `lh:<id>`), placées comme les structures des feux d'approche dans
 `renderer.combatOthers` (`sim.ts` → `controller/lighthouses.ts lighthouseTowers`).
-- **Limites** : au plus 3 tours à moins de 6 km de l'œil, au plus 2 optiques à moins de 1,5 km, soit au plus 5 des
-  `MAX_INST` = 40 instances partagées.
-- **Maillage** : matériaux 90 (couleurs plates), 158 (lentilles) et 159 (métal) ; de quelques centaines à quelques milliers de
+- **Limites** : au plus 3 tours à moins de 6 km de l'œil, soit au plus 3 des `MAX_INST` = 40 instances partagées.
+- **Maillage** : matériaux 90 (couleurs plates), 158 (vitrage de la lanterne) et 159 (métal) ; de quelques centaines à quelques milliers de
   triangles par tour.
 - **Fabrication et retrait** : chaque maillage est fait une fois, refait si le relief sous la tour a changé de plus de 0,5 m
   (au plus toutes les 10 s), et libéré une minute après son dernier dessin.
-- **Optique** : elle tourne d'une image à l'autre par les axes de son instance (`tower.ts beamAzimuths`, calé sur
-  `lightAt`).
+- **Optique** : retirée le 19 déc. au soir. La passe de l'appareil n'a pas de verre transparent ; la lanterne restait ouverte et
+  son toit semblait flotter (e2e `phares-nuit`). Elle est désormais vitrée, et la rotation de l'optique se voit dans les pinceaux.
 - **Lampe** : quand la tour est dessinée, la lampe est posée à la hauteur de sa lanterne, avec une marge de profondeur égale
   au rayon de la lanterne plus 0,6 m.
-- **Coût non mesuré.** Mesure : `__bh.lighthouses.state().towers` et `.optics`.
+- **Coût non mesuré.** Mesure : `__bh.lighthouses.state().towers`.
 
 **Pinceaux (PH5, 19 déc.)** : la passe **`lighthouse beams`** (`src/world/lighthouses/beam-renderer.ts`,
 `src/shaders/lighthouse-beams.wgsl`) est un triangle plein écran encodé juste après `lighthouse lamps` et avant le flou de
 profondeur.
 - **Cible** : la même (`taau.out` ou le mip 0 de `hdr`), en addition RGB, après les historiques temporels (un pinceau qui tourne ne
   laisse pas de traînée).
-- **Condition** : `settings.lighthouses` et `settings.lighthouseBeams` (allumés par défaut), au moins un pinceau,
+- **Condition** : `settings.lighthouses` et `settings.lighthouseBeams` (allumés par défaut), le Soleil sous +0,5° à l'œil (de jour
+  les phares sont éteints, comme les lampes), au moins un pinceau,
   `renderer.luxUnit > 0` ; pipeline compilé à la première image qui en a, sans attente.
 - **Lectures** : `renderer.lighthouseBeams` (au plus 12 pinceaux de 64 octets : les optiques tournantes des 4 phares vus les plus
   brillants à moins de 40 km, `world/lighthouses/beams.ts`), `renderer.lighthouseHaze` (σ = 3,912/V), `Target.sceneDepth` (le rayon
   s'arrête à ce que la scène tient, 60 km sinon). Uniforme de 64 octets.
-- **Calcul** : diffusion simple par la brume. Pour chaque pinceau et chaque pixel, 8 échantillons équiangulaires, dans le plan
-  horizontal de la lanterne, sur ±3 largeurs de son axe. La référence CPU `beamRadiance` est testée contre une intégration
-  brute (`tests/lighthouses-beams.test.ts`, à 2 % près).
+- **La mer** : sous chaque pinceau, elle est calculée analytiquement (un plan au niveau de la mer sous la lanterne, d'après sa
+  hauteur focale). La profondeur de la scène n'arrête le rayon que si ce qu'elle rencontre dépasse la mer de 3 m et 0,3 % de sa distance, et de la moitié de la hauteur de la lanterne (un texel grossier de la mer prend la profondeur d'une rangée plus proche) (terre,
+  navire) ; sinon c'est la mer, qui s'incurve sous le plan au loin, prise sur le plan. Interpolée
+  entre quatre texels (la plus proche gardée de part et d'autre d'un contour), ou comparée à 0,9 fois le point du plan, elle
+  découpait encore le pinceau en blocs et en
+  ligne pointillée au-dessus de la mer lointaine, où ses texels sont grossiers (e2e `phares-nuit`, 19 déc.).
+- **Calcul** : diffusion simple par la brume, en trois temps par pinceau et par pixel.
+  1. La fenêtre du pinceau vue de la lanterne (±3 largeurs, dans son plan horizontal) devient un tronçon du rayon.
+  2. Sa hauteur (±3 hauteurs) le restreint, par une inéquation du second degré en t : un, deux ou aucun tronçon.
+  3. Sur chacun, 8 échantillons en tout, équiangulaires autour de la lanterne dans l'espace (le 1/r² là où il culmine). Le
+     profil est lu sur les angles vrais.
+  - **Pourquoi** : en une seule étape (équiangulaire dans le plan horizontal), un coin noir fendait le pinceau tourné vers
+    l'œil (e2e `phares-nuit`, 19 déc.).
+  - **Référence** : `beamRadiance` (CPU), dont le shader est le miroir exact, est testée contre une intégration brute de
+    200 000 pas (`tests/lighthouses-beams.test.ts`) : 2 % près dans six géométries (de travers, de biais, le long du pinceau, au
+    ras de la lanterne, coupé par la mer), 10 % pour un rayon qui passe exactement par la source (la singularité, que dessine
+    le halo).
 - **Unités** : luminance en cd/m² convertie par `luxUnit` (l'unité de la scène par nit, sans le gain des points), puis par la
   pré-exposition. Le jour l'efface, la nuit le montre.
 - **Limites** : l'ombre du relief sur le pinceau n'est pas calculée, la Terre est prise plate sur 40 km.
-- **Coût non mesuré** (au plus 96 échantillons par pixel en pleine résolution). Mesure : profileur, libellé
+- **Coût non mesuré** (au plus 96 échantillons par pixel en pleine résolution, 12 pinceaux × 8). Mesure : profileur, libellé
   `lighthouse beams` ; `__bh.lighthouses.state().beamsDrawn`.
 
 ---
@@ -2683,7 +2697,7 @@ Paris jusqu'à `earthSettled` » chronométré par étape.
 
 <!-- pipeline-inventory:begin (bun scripts/pipeline-inventory.ts --write) -->
 
-_Généré le 2026-12-19T18:39:30Z sur `2b2522017` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
+_Généré le 2026-12-19T19:14:54Z sur `ad1c1282d` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
 
 **156 sites de création de pipeline** (104 rendu, 52 calcul, dont 113 asynchrones) et 61 `createShaderModule` dans 45 fichiers ; **60 programmes WGSL** (25 fichiers .wgsl, 35 chaînes dans le TypeScript) ; **79 libellés de passes** du profileur GPU (+ 15 sites à libellé dynamique).
 
@@ -2931,6 +2945,7 @@ _Généré le 2026-12-19T18:39:30Z sur `2b2522017` (arbre de travail). Ne pas é
 | `src/system/bc-encode.ts:13` | 163 | bc7 (c), bc5 (c) |
 | `src/shaders/endurance.wgsl` | 145 | vs (v), fs (f), compVs (v), compFs (f) |
 | `src/system/terrain-raster.ts:51` | 131 | seaVs (v), seaFs (f), seaResolve (c) |
+| `src/shaders/lighthouse-beams.wgsl` | 128 | vs (v), fs (f) |
 | `src/noise3d.ts:130` | 123 | sculptGiant (c) |
 | `src/crew/sys3d/gpu.ts:9` | 101 | vl (v), fl (f), vd (v), fd (f) |
 | `src/system/body-raster.ts:103` | 90 | bodyHeights (c), bodyVs (v), bodySunVs (v), bodyCloudVs (v), bodyCloudFs (f), bodyFs (f) |
@@ -2941,7 +2956,6 @@ _Généré le 2026-12-19T18:39:30Z sur `2b2522017` (arbre de travail). Ne pas é
 | `src/shaders/mask.wgsl` | 73 | cell (c), main (c) |
 | `src/noise3d.ts:256` | 71 | vs (v), fs (f) |
 | `src/system/gtao.ts:34` | 67 | gtao (c) |
-| `src/shaders/lighthouse-beams.wgsl` | 65 | vs (v), fs (f) |
 | `src/system/earth-shore.ts:100` | 64 | seeds (c), flood (c), finish (c) |
 | `src/system/earth-maps.ts:205` | 59 | vs (v), face (f), lights (f), elev (f), downSrgb (f), downLin (f), downLights (f) |
 | `src/studio/accumulate.ts:8` | 58 | add (c), resolve (c) |

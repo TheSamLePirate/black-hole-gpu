@@ -121,7 +121,7 @@ export class Simulation {
       r.earthAxesCam = E ? [E.toCam(E.toHome([1, 0, 0])), E.toCam(E.toHome([0, 1, 0])), E.toCam(E.toHome([0, 0, 1]))] : null;
     }
     // (PLAN-PHARES-AAA PH3: the lighthouses' lamps about the view, for the renderer's pass after the temporal histories)
-    r.lighthouseLamps = lighthouseFrame(vc, s, s.animate && timeRate(s) > 0);
+    r.lighthouseLamps = lighthouseFrame(vc, s, s.animate && timeRate(s) > 0, this.time);
     // (PH5: and their beams in the air)
     r.lighthouseBeams = lighthouseBeamsNow();
     r.lighthouseHaze = hazeSigma(lighthouseStats.visibility);

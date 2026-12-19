@@ -52,6 +52,7 @@ const beam = (o: V3, axis: V3, sh = 0.08): Beam => ({
   rgb: [1, 1, 1],
   sh,
   sv: BEAM_SIGMA_V,
+  h: 1e4,
 });
 
 describe("the integral", () => {
@@ -73,6 +74,33 @@ describe("the integral", () => {
       expect(ref).toBeGreaterThan(0);
       expect(Math.abs(got - ref) / ref).toBeLessThan(0.02);
     }
+  });
+  test("the beam pointing at the eye, the ray's line through the lantern (the black wedge of 19 Dec): the brute integration's", () => {
+    // (the camera in the beam 3 km off, 40 m under the lantern; rays over the lamp, a hair to its side, and straight at it)
+    const b = beam([0, 40, 3000], [0, 0, -1], 0.08);
+    // (the last straight through the source — its singularity, the halo's to draw —: 10 %)
+    for (const [d, tol] of [
+      [norm([0, 0.02, 1]), 0.02],
+      [norm([1e-5, 0.03, 1]), 0.02],
+      [norm([0.002, 0.05, 1]), 0.02],
+      [norm([0, 0.0133, 1]), 0.1],
+    ] as [V3, number][]) {
+      const ref = brute(b, d, 20_000, sigma);
+      const got = beamRadiance([b], d, 20_000, sigma)[0];
+      expect(ref).toBeGreaterThan(0);
+      expect(Math.abs(got - ref) / ref).toBeLessThan(tol);
+    }
+  });
+  test("the sea under the beam met analytically: the coarse depth beyond it ignored, a nearer one kept", () => {
+    // (the lantern 70 m over the sea, the eye 30 m: the sea's plane 30 m under the eye)
+    const b = { ...beam([0, 40, 3000], [1, 0, 0]), h: 70 };
+    const d = norm([0.25, -0.004, 1]);
+    const exact = brute(b, d, 30 / -d[1], sigma);
+    // (the depth read far beyond the sea — the sky's, a coarse texel —: the sea's reach taken)
+    expect(Math.abs(beamRadiance([b], d, 60_000, sigma)[0] - exact) / exact).toBeLessThan(0.02);
+    expect(Math.abs(beamRadiance([b], d, 30 / -d[1] + 900, sigma)[0] - exact) / exact).toBeLessThan(0.02);
+    // (a ship nearer than the sea: its depth stops the ray)
+    expect(beamRadiance([b], d, 1500, sigma)[0]).toBe(0);
   });
   test("none behind the beam, none above it, none with the ray stopped before it", () => {
     const b = beam([0, 30, 2000], [1, 0, 0]);
