@@ -164,6 +164,7 @@ import {
   giantFlashes,
   giantMapLuminanceLoaded,
   giantTop,
+  jovianSunShare,
   setGiantMapLuminance,
 } from "./system/giant-clouds";
 import { anchorTileCoord } from "./system/earth-tiles";
@@ -12296,7 +12297,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
         L = near.light;
       const along = -(c[0] * L[0] + c[1] * L[1] + c[2] * L[2]);
       const perp = Math.hypot(-c[0] - along * L[0], -c[1] - along * L[1], -c[2] - along * L[2]);
-      const lit = along >= 0 ? 1 : Math.min(Math.max((perp - 0.99) / 0.02, 0), 1);
+      const lit = gid === "jupiter" ? jovianSunShare(c, L, near.axes[2]) : along >= 0 ? 1 : Math.min(Math.max((perp - 0.99) / 0.02, 0), 1);
       const I = lit + NIGHT_ILLUMINANCE;
       this.eyeIncident = I;
       this.eyeSkyLight = I;

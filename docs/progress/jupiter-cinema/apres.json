@@ -1,0 +1,61 @@
+{
+  "host": "MacBook-Pro-de-olivier",
+  "date": "2026-12-20T17:04:07.523Z",
+  "vistas": {
+    "01-grs-collar": {
+      "gpuMs": 29.926958999999997,
+      "traceMs": 11.608607712601264,
+      "fps": 59.15394939463106,
+      "frames": 119,
+      "gpuErrors": 0,
+      "size": [
+        1280,
+        720
+      ]
+    },
+    "02-eq-zone-supercells": {
+      "gpuMs": 31.161819,
+      "traceMs": 13.445879010259913,
+      "fps": 56.920311565165846,
+      "frames": 114,
+      "gpuErrors": 0,
+      "size": [
+        1280,
+        720
+      ]
+    },
+    "03-seb-jet-shear": {
+      "gpuMs": 48.09226400000001,
+      "traceMs": 22.890177979802,
+      "fps": 37.79590212940236,
+      "frames": 76,
+      "gpuErrors": 0,
+      "size": [
+        1280,
+        720
+      ]
+    },
+    "04-deep-canyon": {
+      "gpuMs": 39.83018299999999,
+      "traceMs": 17.171591023205426,
+      "fps": 48.8973156359986,
+      "frames": 98,
+      "gpuErrors": 0,
+      "size": [
+        1280,
+        720
+      ]
+    },
+    "05-north-polar-eyewall": {
+      "gpuMs": 34.401019,
+      "traceMs": 15.382810084172988,
+      "fps": 53.91373802430273,
+      "frames": 108,
+      "gpuErrors": 0,
+      "size": [
+        1280,
+        720
+      ]
+    }
+  }
+}

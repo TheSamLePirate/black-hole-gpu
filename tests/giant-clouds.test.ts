@@ -341,3 +341,83 @@ test("Cloud Lab giant formation atlas: 6 Jovian families, zero cross-family line
   expect(gi).toContain("deepBounce");
   expect(gi).toContain("powder");
 });
+
+test("Jovian convection has a common shadow field and stays below the volume handoff", () => {
+  const sg = fnBody("giantSigmaAt");
+  const shared = (code: string) =>
+    code.includes("if (isEye || (jovian && inD0)) {\n    let mapLoc") &&
+    code.includes("if (isEye || (jovian && inD0)) {\n    let swN") &&
+    code.includes("let front = jovianFront(foot);");
+  expect(shared(sg)).toBe(true);
+  expect(shared(sg.replaceAll("isEye || (jovian && inD0)", "isEye"))).toBe(false);
+  expect(wgsl).toContain("let front = jovianFront(qw * rkv);");
+  const ceiling = Number(sg.match(/hCentre \+ hHalf - ([\de]+)/)?.[1]);
+  const top = GIANT_LAYERS.jupiter[0];
+  const envelope = Number(wgsl.match(/const JOVE_CROWN = ([\de]+)/)?.[1]);
+  expect(ceiling).toBeLessThan(envelope);
+  expect(sg).toContain("hCentre -= 0.5 * overshoot;");
+  expect(sg).toContain("hHalf -= 0.5 * overshoot;");
+  const visible = (limit: number) => {
+    for (const centre of [0, 12000, 30000]) {
+      for (const lift of [0, 4750, 9500]) {
+        const half = top.w * 1.75;
+        const clipped = Math.max(0, centre + half + 2 * lift - limit) / 2;
+        const h = centre + lift - clipped;
+        const w = half + lift - clipped;
+        if (h + w > ceiling || h + w >= envelope || h - w !== centre - half || w <= 0) return false;
+      }
+    }
+    return true;
+  };
+  expect(visible(ceiling)).toBe(true);
+  expect(visible(Infinity)).toBe(false);
+});
+
+test("Jupiter's rolling cells loop continuously and the ray exits in the same frame as the wind", () => {
+  const inside = fnBody("giantInside");
+  const turns = Number(inside.match(/let phase = GI_TN \* \(([\d.]+) \* TAU\)/)?.[1]);
+  const closes = (cycles: number) => cycles > 0 && Math.abs(Math.cos(cycles * 2 * Math.PI) - 1) < 1e-6;
+  expect(closes(turns)).toBe(true);
+  expect(closes(turns + 0.5)).toBe(false);
+  expect(inside).toContain("GI_LIGHT = LsT;");
+  expect(inside).toContain("dot(p, rdT) > 0.0");
+  expect(inside).toContain("smoothstep(dTop - 8e3, dTop + 8e3, hl)");
+  expect(fnBody("giantSigmaAt")).toContain("cloudNoise(fold + 0.24 * GI_LIGHT)");
+});
+
+test("polar twilight on Jupiter is outside the oblate shadow even when a sphere would eclipse it", async () => {
+  const { GIANT_FIGURE, jovianSunShare } = await import("../src/system/giant-clouds");
+  const b = GIANT_FIGURE.jupiter.ba;
+  const h = 58 / 71492;
+  const z = b + h;
+  expect(z).toBeLessThan(0.99);
+  for (const sign of [-1, 1]) {
+    const twilight = jovianSunShare([0.03, 0, sign * z], [1, 0, 0], [0, 0, 1]);
+    expect(twilight).toBeCloseTo((z / b - 0.99) / 0.02, 6);
+    expect(jovianSunShare([0.03, sign * z, 0], [1, 0, 0], [0, 1, 0])).toBeCloseTo(twilight, 6);
+  }
+  expect(jovianSunShare([1.1, 0, 0], [1, 0, 0], [0, 0, 1])).toBe(0);
+  expect(jovianSunShare([-1.1, 0, 0], [1, 0, 0], [0, 0, 1])).toBe(1);
+  expect(jovianSunShare([0.03, 1, 0], [1, 0, 0], [0, 0, 1])).toBeCloseTo(0.5, 6);
+});
+
+test("the Jovian jet front fades before handoff, moves on the scene clock and casts the same silhouette", () => {
+  const sg = fnBody("giantSigmaAt");
+  const wave = fnBody("jovianBreaker");
+  const inside = fnBody("giantInside");
+  const bound = Number(wgsl.match(/const JOVE_CROWN = ([\de]+)/)?.[1]);
+  const fade = Number(wave.match(/smoothstep\(146.0, ([\d.]+), z\)/)?.[1]) * 1000;
+  const fits = (limit: number) => fade <= limit && fade > 146000;
+  expect(fits(bound)).toBe(true);
+  expect(fits(55000)).toBe(false);
+  expect(fnBody("giantCloudEnvelope")).toContain("JOVE_CROWN, m == 4u");
+  expect(inside).toContain("giantCloudEnvelope(m) + 5e3");
+  expect(sg).toContain("if (m == 4u && h > 14e3)");
+  expect(sg).toContain("breaker = jovianBreaker(q, rkm, h)");
+  expect(wave).not.toContain("det");
+  expect(wave).toContain("dot(GI_SURGE,");
+  const loops = Number(inside.match(/let wave = GI_TN \* \(([\d.]+) \* TAU\)/)?.[1]);
+  const phaseAt = (seconds: number) => (seconds / 9000) * loops * 2 * Math.PI;
+  expect(Math.sin(phaseAt(15))).toBeCloseTo(1, 5);
+  expect(Math.cos(phaseAt(9000))).toBeCloseTo(1, 5);
+});

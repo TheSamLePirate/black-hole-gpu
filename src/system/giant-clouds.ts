@@ -439,3 +439,23 @@ export class GiantThunder {
     return out;
   }
 }
+
+/** Sun visibility for Jupiter's exposure meter. Centre (equatorial radii), unit
+ * light direction and unit north axis all in the camera frame. Scale both the
+ * eye and the light ray along north before testing the 1-bar limb. */
+export function jovianSunShare(centre: V3, light: V3, north: V3): number {
+  const scale = 1 / GIANT_FIGURE.jupiter.ba - 1;
+  const dz = (v: V3) => scale * (v[0] * north[0] + v[1] * north[1] + v[2] * north[2]);
+  const c = dz(centre);
+  const l = dz(light);
+  const x = centre[0] + c * north[0],
+    y = centre[1] + c * north[1],
+    z = centre[2] + c * north[2];
+  const u = light[0] + l * north[0],
+    v = light[1] + l * north[1],
+    w = light[2] + l * north[2];
+  const t = (x * u + y * v + z * w) / (u * u + v * v + w * w);
+  if (t <= 0) return 1;
+  const miss = Math.hypot(x - t * u, y - t * v, z - t * w);
+  return Math.min(Math.max((miss - 0.99) / 0.02, 0), 1);
+}

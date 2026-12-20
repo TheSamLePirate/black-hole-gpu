@@ -27,6 +27,10 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 
 ## État courant (tenu à jour à chaque lot — dernière mise à jour : 20 déc. 05:19 UTC)
 
+**Jupiter (20 déc., art/jovian-clouds)** — [Rouleaux équatoriaux](docs/progress/jupiter-cinema/film.mp4)
+et posemètre polaire vérifiés sur M1 Max. Cadence soutenue à établir.
+
+
 **Monuments du monde (20 déc., fusionnés dans main le 20 déc.)** — un exemple SIG chargé par défaut, refait
 le 20 déc. à 04 h UTC : **22 monuments, tous texturés** (modèles CC BY crédités, leur texture cuite par Blender en une image
 KTX2 chacun), KMZ de 34,6 Mo ; les 23 modèles procéduraux et les imports en couleurs de sommets retirés (Sam). Vérifié par
@@ -241,6 +245,22 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-20 17:04 UTC — Jupiter, fronts animés et lumière polaire (§7, §19)
+
+- Dans `trace.wgsl`, strates, tourbillons et filaments suivent les vents et l’horloge de scène. Le champ du front
+  supérieur est partagé par la vue et les ombres, avec le bruit et l’atlas existants. Limite artistique 164 km.
+  Les couches à pression donnée et la physique du vol sont conservées. `renderer.ts` et `giant-clouds.ts` corrigent
+  le posemètre au limbe aplati. Aucun nouveau contrôle ni ressource GPU.
+- M1 Max, base 2871d8133, [captures et film](docs/progress/jupiter-cinema/). `jovian-rollers` 192 images en 720p24,
+  16 s simulées en 8 s, horloge ×2, sans erreur GPU ni dérive du profil. Le premier essai temporaire lisait le
+  compteur après remise à zéro, contrôle déplacé avant l’arrêt et recoupé avec cuts.json et ffprobe.
+  `jupiter-cloud-lab` vérifie six formes, cinq paysages et le mouvement à caméra fixe. Écart absolu moyen des
+  blocs verts sur 255, 0,99 à temps identique et 11,98 à +12 s. Cette différence inclut les variations de lumière.
+- 24 tests ciblés, 110 shaders Apple, inventaire et tailles, TypeScript, check:proofs, check:impact (keys-explore).
+  Biome sans erreur, deux avertissements préexistants. Pas de suite complète, ni de campagne thermique ou mobile.
+  Le grain après une coupe et les pas lointains restent visibles. Revoir la stabilité et le coût de la ceinture sud
+  en vol soutenu avant de conclure sur la cible de 60 images/s.
 
 ### 2026-12-20 10:00 UTC — « L’Observatoire » : film du télescope et du ciel profond, interface gardée (§19)
 
