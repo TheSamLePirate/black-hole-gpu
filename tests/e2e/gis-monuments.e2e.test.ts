@@ -143,11 +143,30 @@ test.skipIf(!E2E)(
           const err = await look(from, { lat: m.lat, lon: m.lon, agl: v.aim });
           check(err === null, `${m.id} view ${k + 1}: look() (${err ?? "ok"})`);
           // (the first view of a place waits for its ground; the next ones, close by, for less)
-          const inn = await groundIn(`${m.id} view ${k + 1}: ground and buildings`, k === 0 ? 45_000 : 15_000);
+          let inn = await groundIn(`${m.id} view ${k + 1}: ground and buildings`, k === 0 ? 60_000 : 40_000);
+          // (a monument on a summit — the Christ on the Corcovado —: the ground before it falls away, a view `agl` over it was under
+          // the statue's foot, in the forest; the camera put again at least over the foot, the ground read once in)
+          const [gA, gF] = await app.js<[number, number]>(
+            `[__bh.sys.groundAt(${m.lat}, ${m.lon}), __bh.sys.groundAt(${from.lat}, ${from.lon})]`,
+          );
+          const over = gA + 0.3 * m.h + 10 - (gF + v.agl);
+          if (over > 0) {
+            console.log(
+              `  ${m.id} view ${k + 1}: its foot ${(gA - gF).toFixed(0)} m over the camera's ground — raised ${over.toFixed(0)} m`,
+            );
+            await look({ ...from, agl: v.agl + over }, { lat: m.lat, lon: m.lon, agl: v.aim });
+            inn = await groundIn(`${m.id} view ${k + 1}: ground and buildings, raised`, 30_000);
+          }
           let tris = await gisTris();
           for (let w = 0; w < 30 && tris === 0; w++) {
             await Bun.sleep(500);
             tris = await gisTris();
+          }
+          // (the monument drawn sets its mask: the game's buildings under it put again — the scenery restarts; the run of 20 Dec
+          // shot Mykérinos inside OSM's 66 m box, « Scenery · starting »: waited for again)
+          if (tris > 0) {
+            await Bun.sleep(1000);
+            await groundIn(`${m.id} view ${k + 1}: buildings put again under its mask`, 30_000);
           }
           await freezeShot(`${OUT}/${m.id}-${k + 1}.png`);
           views.push({ id: m.id, view: k + 1, tris, groundIn: inn, s: (Date.now() - tm) / 1000 });

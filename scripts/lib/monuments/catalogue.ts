@@ -27,7 +27,7 @@ export const MONUMENTS: MonumentSpec[] = [
     textured: {
       file: "tex/pyramids-1",
       triangles: 30000,
-      crop: [0.12, 0.88, 0.12, 0.88, 0, 1],
+      crop: [0.235, 0.765, 0.12, 0.88, 0, 1],
       height: 138.5,
     },
   },
@@ -111,9 +111,9 @@ export const MONUMENTS: MonumentSpec[] = [
     },
     heading: 110,
     height: 38,
-    mask: "off",
     sources: "Santuário Cristo Redentor: the statue 30 m, its pedestal 8 m, its arms 28 m across; it looks east-south-east over the bay.",
-    limits: "A textured model in the soapstone's grey; the summit's terrace and chapel are the game's ground; its bearing is approached.",
+    limits:
+      "A textured model in the soapstone's grey; the buildings under it masked, the summit's terrace and chapel the game's; its bearing is approached.",
     textured: {
       file: "tex/christ-2",
       triangles: 30000,
@@ -289,7 +289,7 @@ export const MONUMENTS: MonumentSpec[] = [
     textured: {
       file: "tex/old-stonehenge",
       triangles: 30000,
-      crop: [0.4, 0.6, 0.4, 0.6, 0, 1],
+      crop: [0.43, 0.57, 0.43, 0.57, 0, 1],
       height: 7.3,
     },
   },
