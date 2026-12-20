@@ -269,6 +269,7 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
   - coût GPU, temps de scène et réseau non mesurés ; aucune comparaison refaite sur main ; `check-wgsl` non lancé (aucun WGSL
     changé) ;
   - relief bloqué de la page (tuiles « en mémoire, non placées ») relevé, non corrigé.
+
 ### 2026-12-20 04:15 UTC — Monuments du monde : cinq monuments corrigés (§19)
 
 - **Contribution** : contenu SIG de l'expérience (§19). L'e2e de vues prouve maintenant les monuments sur un sol chargé et
