@@ -43,7 +43,17 @@
 | PH6 | Phares patrimoniaux | les dix modélisés d'après leurs sources, vus de jour ; non mesuré (19 déc.) |
 | PH7 | Fiche, scanner, carte (l'exercice d'école retiré par Sam, 19 déc.) | faits (19 déc.), non mesurés |
 | PH8 | Gros e2e de fin, coûts sur les deux machines | fait (19 déc. : `phares-nuit` 51/51 avec fenêtre ; coûts mesurés, journal) |
-| PH9 | Les feux se reflètent sur la mer, selon la météo (demande de Sam, 19 déc.) | fait (vu en e2e, coût non mesuré) |
+| PH9 | Les feux se reflètent sur la mer, selon la météo (demande de Sam, 19 déc.) | fait ; sur les vraies vagues FFT le 20 déc. (vu en e2e, coût sous le bruit sur kerr-mini) |
+
+### À faire (todo)
+
+| # | Contenu | Origine | État |
+|---|---|---|---|
+| T1 | **Le pinceau qui balaie l'eau l'éclaire** : quand le faisceau pointe ailleurs que vers l'œil, la mer qu'il traverse près de la tour reste noire. Éclairer la surface sous le pinceau (le cône de la lampe sur la mer, l'intensité selon l'angle à l'axe du faisceau tournant, la brume), en lisant les mêmes vagues que les reflets. Lot à part : plafond de coût à écrire avant (règle 1), A/B sur kerr-mini | Sam, 20 déc. 2026 | à faire |
+| T2 | Retirer le dessin entier des pinceaux (`renderer.lighthouseBeamsHalf = false`, l'ancien chemin ; l'image au même instant ne montre aucune différence) | règle 2, 20 déc. | à faire |
+| T3 | Les coûts des reflets et de la demi-résolution sur le M1 Max | 20 déc. | non mesuré |
+| T4 | Les brisants du plateau de Cordouan perdus avec le correctif de la mer (hauts-fonds OSM `seamark`) | 19 déc. | à faire |
+| T5 | Un explorateur propre aux phares (PH2) | 19 déc. | à faire |
 
 ## 4. Journal du plan
 
