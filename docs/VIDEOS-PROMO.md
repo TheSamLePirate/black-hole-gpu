@@ -227,9 +227,18 @@ celle de son lieu (K2 au zénith vers 0°, 180° ; rasante au terminateur, vers 
 PROMO_EDMUNDS_STILLS=1 PROMO_RES=720 PROMO_SCALE=0.5 PROMO_FPS=24 bun run e2e promo-edmunds
 # répétition, puis film (ce Mac) ; PROMO_EDMUNDS=erg,arche… une sélection, son propre dossier
 PROMO_RES=720 PROMO_SCALE=0.5 PROMO_FPS=24 PROMO_HDR=1 bun run e2e promo-edmunds
-PROMO_HDR=1 PROMO_WAIT=1 PROMO_RES=1080 PROMO_SCALE=1 PROMO_SHADING=every PROMO_FPS=24 PROMO_FLARE=1 bun run e2e promo-edmunds
-bun scripts/media/this-is-earth-montage.ts --film edmunds --out remote-results/this-is-edmunds remote-results/promo-edmunds
+# le film en deux parties (≈ 35 et 45 min ; une tâche de fond est coupée à 30 min par défaut : lui donner sa durée)
+F="PROMO_HDR=1 PROMO_WAIT=1 PROMO_RES=1080 PROMO_SCALE=1 PROMO_SHADING=every PROMO_FPS=24 PROMO_FLARE=1"
+env $F E2E_SHOTS=remote-results/promo-edmunds-a PROMO_EDMUNDS=monde,descente,erg,arche,wolf,camp,oasis bun run e2e promo-edmunds
+env $F E2E_SHOTS=remote-results/promo-edmunds-b PROMO_EDMUNDS=arche-oasis,mantas,striders,cote,caldera,cordillere,pole,crepuscule,orage,fin bun run e2e promo-edmunds
+bun scripts/media/this-is-earth-montage.ts --film edmunds --out remote-results/this-is-edmunds remote-results/promo-edmunds-a remote-results/promo-edmunds-b
 ```
+
+- **Tourné le 20 déc. 2026 sur le M1 Max** (0528430d6, 1080p24 HDR10 ×1) : partie A 1 094 images, médiane 1 648 ms/image, p95
+  2 020, max 2 944 ; partie B 1 483 images, médiane 1 719, p95 2 184, max 3 059 ; 0 attente de données, 0 dérive, 17 noyaux à chaud.
+  Monté : 2 641 images, 110 s (`remote-results/this-is-edmunds/this-is-edmunds-hdr10.mp4`, 62 Mo, et `-sdr.mp4`). Le premier
+  plan perd sa première image (`head: 0.125`) : un anneau bleu autour du globe, l’image d’après la coupe depuis le camp. Planche :
+  [docs/progress/edmunds/](progress/edmunds/this-is-edmunds-planche.jpg).
 
 - **La caméra libre autour d’un monde de Gargantua** : `__bh.film.eye(…, "edmunds")` (`game/place.ts theirEyePose` : la pose
   au repos sur le monde qui tourne, sa vitesse de coordonnée donnée au rig), `__bh.sys.figure("edmunds")` (sa sphère, 6 371 km) et

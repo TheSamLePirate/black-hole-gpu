@@ -85,7 +85,8 @@ const BOATS_CUT: Cut = [
 // « This is Edmunds » (Sam, 20 Dec 2026: « sur le modèle de This is Earth details, fais une super vidéo sur la planète Edmund avec tous
 // les détails, les biomes, les POI, les arbres, les oiseaux… ») — promo-edmunds.e2e.test.ts's five chapters, a dip to black between them.
 const EDMUNDS_CUT: Cut = [
-  { name: "monde", title: "EDMUNDS", line: "Système de Gargantua — un monde tourné pour toujours vers son étoile" },
+  // (its first frame: a blue ring round the globe — the scene's first image after the cut from Brand's camp —, cut: 20 Dec 2026)
+  { name: "monde", title: "EDMUNDS", line: "Système de Gargantua — un monde tourné pour toujours vers son étoile", head: 0.125 },
   { name: "descente", title: "LE CONTINENT ROUGE", line: "De 1 200 km d’altitude jusqu’à l’erg" },
   { name: "erg", title: "L’ERG DORÉ", line: "Des dunes ridées par le vent, à perte de vue" },
   { name: "arche", title: "LES ARCHES DE GRÈS", line: "Sculptées par le sable, sous un soleil qui ne se couche pas" },

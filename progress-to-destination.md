@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 20 déc. 20:40 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 20 déc. 22:20 UTC)
 
 **Monuments du monde (20 déc., fusionnés dans main le 20 déc.)** — un exemple SIG chargé par défaut, refait
 le 20 déc. à 04 h UTC : **22 monuments, tous texturés** (modèles CC BY crédités, leur texture cuite par Blender en une image
@@ -40,7 +40,8 @@ la construction et `tests/gis-monuments.test.ts` ; e2e de vues passé (22 × 3, 
 **This is Edmunds (20 déc.)** — documentaire d’Edmunds en 17 plans, caméra libre (`film.eye` sur les mondes de Gargantua) ; les
 raies du ciel volent ; décors et forêt d’Edmunds fixés au monde, relief CPU redevenu une fonction pure (deux défauts trouvés par la
 répétition, témoins dans `tests/edmunds-biomes.test.ts`). Placement de la forêt plus long sur le fil principal (82–391 ms par
-reconstruction, mesuré hors page) : worker à faire. Film final : en cours sur le M1 Max.
+reconstruction, mesuré hors page) : worker à faire. Film tourné sur le M1 Max en HDR10 (≈ 1,7 s/image, 0 attente), monté en 110 s.
+Planche : [docs/progress/edmunds/](docs/progress/edmunds/this-is-edmunds-planche.jpg). Recette dans [VIDEOS-PROMO](docs/VIDEOS-PROMO.md#4-lancer).
 **This is Earth (20 déc.)** — documentaire de 2 min, vingt lieux du lointain au détail, l’heure et la météo qui changent dans le plan, légendes, transitions, « Do you KERR ? » ; tourné sur les deux Mac en HDR10 (≈ 1,7 s/image). Planche : [docs/progress/this-is-earth/](docs/progress/this-is-earth/planche.jpg). Recette dans [VIDEOS-PROMO](docs/VIDEOS-PROMO.md#4-lancer).
 **Earth Detail (19–20 déc.)** — deuxième réalisation : douze mouvements de 5 s, 58 s montées avec chapitres (Paris, grues, Pomier, Golden Gate, phares de nuit), tournées sur les deux Mac, phares sur la branche `feat/phares-aaa` pas encore fusionnée. Planche : [docs/progress/promo-earth-detail/](docs/progress/promo-earth-detail/planche-v2.jpg). Recette dans [VIDEOS-PROMO](docs/VIDEOS-PROMO.md#4-lancer).
 
@@ -274,6 +275,14 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 - Limites : ces placements tournent sur le fil principal à chaque reconstruction (140 m / 750 m) — un à-coup qui existait,
   plus long ; à préparer hors image (worker), non fait ; à-coup dans la page non mesuré. Le film final 1080p HDR10 est à suivre
   dans l’entrée de ce film (deux parties sur ce Mac).
+- Complément 22:20 UTC — le film : mesuré sur le M1 Max (0528430d6 + montage, 1080p24 HDR10 ×1, every, `PROMO_WAIT=1`) — partie A
+  (`remote-results/promo-edmunds-a/cuts.json`, monde → oasis) 1 094 images, médiane 1 648 ms/image, p95 2 020, max 2 944 ; partie B
+  (arche du lagon → sortie) 1 483 images, médiane 1 719, p95 2 184, max 3 059 ; 0 attente de données, 0 dérive, 17 noyaux sans
+  compilation à froid, crêtes 811 / 797 cd/m². Monté (`this-is-earth-montage.ts --film edmunds`) : 2 641 images, 110,05 s, SDR et
+  HDR10 (smpte2084, 10 bits) relus par ffprobe ; titres, 16 légendes et carton de fin vus sur des images extraites. Premier plan
+  raccourci d’une image (`head: 0.125`, anneau bleu de la première image après la coupe). Planche
+  `docs/progress/edmunds/this-is-edmunds-planche.jpg`. Sorties non commitées : `remote-results/this-is-edmunds/`. Non fait :
+  le worker de placement de la forêt ; l’à-coup en jeu n’est pas mesuré.
 
 ### 2026-12-20 17:15 UTC — « Boats, Phares et Airliners » : un seul plan, du navire au phare à l’avion de ligne (§19)
 
