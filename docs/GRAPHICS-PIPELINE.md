@@ -2644,10 +2644,15 @@ passes de **calcul** s'attribuent par horodatage ; une passe de rendu se mesure 
 
 ### 8.4 Coûts de référence publiés (passes de calcul)
 
-Jupiter, 20 décembre 2026 18:07 UTC, M1 Max, `12141beb9` + lot volumétrique Nubis/amphithéâtre `art/jovian-clouds`, Chrome 1280×720, e2e `jupiter-cloud-lab`.
+Jupiter, 20 décembre 2026 18:33 UTC, M1 Max, `582ce68ea` + lot chaotique/connecté/30 i/s `art/jovian-clouds`, Chrome 1280×720, e2e `jupiter-cloud-lab`.
+Sommes des passes `trace*` du profil sur cinq vues (Tache rouge, équateur, jet sud, canyon, pôle), 11,45 / 18,89 /
+22,13 / 13,34 / 11,35 ms (GPU total : 25,07 / 42,38 / 34,60 / 28,53 / 26,02 ms ; 59,4 / 44,3 / 49,0 / 59,9 / 59,5 i/s).
+[Mesures](progress/jupiter-cinema/apres.json) et [référence](progress/jupiter-cinema/avant.json).
+Fenêtres de deux secondes, sans contrôle thermique. Pas de conclusion sur la cadence soutenue.
+
+*(Périmée — remplacée par la mesure ci-dessus)* Jupiter, 20 décembre 2026 18:07 UTC, M1 Max, `12141beb9` + lot volumétrique Nubis/amphithéâtre `art/jovian-clouds` (`582ce68ea`), Chrome 1280×720, e2e `jupiter-cloud-lab`.
 Sommes des passes `trace*` du profil sur cinq vues (Tache rouge, équateur, jet sud, canyon, pôle), 18,00 / 23,33 /
 22,15 / 13,07 / 10,48 ms (GPU total : 36,64 / 38,01 / 30,82 / 28,96 / 23,66 ms ; 47,3 / 43,5 / 41,5 / 60,0 / 60,3 i/s).
-[Mesures](progress/jupiter-cinema/apres.json) et [référence](progress/jupiter-cinema/avant.json).
 Fenêtres de deux secondes, sans contrôle thermique. Pas de conclusion sur la cadence soutenue.
 
 *(Périmée — remplacée par la mesure ci-dessus)* Jupiter, 20 décembre 2026 17:45 UTC, M1 Max, `81d048134` + lot fluide `art/jovian-clouds` (`12141beb9`), Chrome 1280×720, e2e `jupiter-cloud-lab`.
@@ -2960,7 +2965,7 @@ Paris jusqu'à `earthSettled` » chronométré par étape.
 
 <!-- pipeline-inventory:begin (bun scripts/pipeline-inventory.ts --write) -->
 
-_Généré le 2026-12-20T18:06:59Z sur `12141beb9` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
+_Généré le 2026-12-20T18:32:26Z sur `582ce68ea` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
 
 **157 sites de création de pipeline** (105 rendu, 52 calcul, dont 114 asynchrones) et 62 `createShaderModule` dans 46 fichiers ; **61 programmes WGSL** (26 fichiers .wgsl, 35 chaînes dans le TypeScript) ; **80 libellés de passes** du profileur GPU (+ 15 sites à libellé dynamique).
 
@@ -3183,7 +3188,7 @@ _Généré le 2026-12-20T18:06:59Z sur `12141beb9` (arbre de travail). Ne pas é
 
 | source | lignes | points d'entrée |
 |---|---:|---|
-| `src/shaders/trace.wgsl` | 20613 | 18 entrées : cloudLightVolume, aerial, lut, main, shade, shadeMark, shadeLiteFinish, shadeWaterFinish, shadeLiteLight, shadeLite, skyFill, shadeWater, clouds, skyAmbient, cloudShadow, env, probe, shadeStars |
+| `src/shaders/trace.wgsl` | 20630 | 18 entrées : cloudLightVolume, aerial, lut, main, shade, shadeMark, shadeLiteFinish, shadeWaterFinish, shadeLiteLight, shadeLite, skyFill, shadeWater, clouds, skyAmbient, cloudShadow, env, probe, shadeStars |
 | `src/shaders/ship.wgsl` | 3111 | 40 entrées : envCopy, envDown, envGGX, envSH, ctlVs, depthVs, depthCutVs, depthCutFs, shadowCutVs, shadowCutFs, vs, mirrorVs, shadowVs, fs, hullDepthVs, hullDepthFs, ownMaskFs, plumeVs, plumeFs, glowVs, glowFs, distVs, distFs, sheathVs, sheathFs, trailVs, trailFs, lampVs, lampFs, compVs, compFs, fsCabin, fsCabinGlass, fsJetGlass, motionVs, motionCutVs, motionCutFs, motionFs, composeColor, composeSurface |
 | `src/shaders/post.wgsl` | 1416 | 18 entrées : gatherH, atrous, beamH, beamV, polgrid, resolve, down, downShip, dof, flareMeter, up, meter, stars, motionBlur, temporal, occlusion, cloudTemporal, taau |
 | `src/system/scenery-raster.ts:208` | 1283 | 31 entrées : cull, cullBoxes, clampBoxes, shadowVs, shadowFs, proxyVs, proxyFs, boxVs, boxFs, bridgeMarkFs, boxMarkVs, boxShadowVs, meshShadowVs, meshVs, meshFs, boxSolidVs, benchCull, benchQuadVs, benchVs, benchShadowVs, farCull, farVs, farQuadVs, farFs, farLampCull, farLampVs, farCarCull, farCarVs, nearCellVs, nearCellShadowVs, farShadowVs |

@@ -27,11 +27,11 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 
 ## État courant (tenu à jour à chaque lot — dernière mise à jour : 20 déc. 05:19 UTC)
 
-**Jupiter (20 déc., art/jovian-clouds)** — [Rouleaux volumétriques fluides](docs/progress/jupiter-cinema/film.mp4)
-(amphithéâtre de Rossby en repère corps `q0`, Navier-Stokes `giant-tile` biphasé, Lamb-Oseen, nuages Nubis
-Perlin-Worley/Worley avec micro-occlusion `GI_SHAD` → `tl`) et posemètre polaire vérifiés sur M1 Max : film 720p24
-plein pas **266 ms/image médiane** (p95 281 ms, −26 % / −46 % vs `81d048134`), `motion` 14,81 / `repeat` 0,39.
-Cadence soutenue et `kerr-mini` à établir.
+**Jupiter (20 déc., art/jovian-clouds)** — [Fronts orageux volumétriques chaotiques](docs/progress/jupiter-cinema/film.mp4)
+reliés à la couche d'ammoniac inférieure (`footFlare`, `shelfRoof`, soulèvement `L0`), bouillonnement 3D isotrope +
+Navier-Stokes `giant-tile` biphasé + Lamb-Oseen borné (zéro zébrure), `N=144` et 4 pas solaires jitterés vérifiés sur
+M1 Max : film 720p24 plein pas **318 ms/image médiane** (p95 428 ms), 5 vues à **44–60 i/s**, `motion` 17,14 /
+`repeat` 0,35. Cadence soutenue et `kerr-mini` à établir.
 
 
 **Monuments du monde (20 déc., fusionnés dans main le 20 déc.)** — un exemple SIG chargé par défaut, refait
@@ -248,6 +248,39 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-20 18:33 UTC — Jupiter, front volumétrique chaotique relié à la couche inférieure et marche cinéma 30 i/s (§7, §8, §19)
+
+- Contribution à la destination : réalisme volumétrique AAA, bris complet de la géométrie en tube uniforme, raccord
+  organique à la mer de nuages inférieure et finesse d'intégration sous budget 30 i/s (§7, §8, §19).
+- Réalisé :
+  - `src/shaders/trace.wgsl` :
+    - **Raccord à la couche inférieure** : suppression du pincement sous le rouleau (`upperRoll` protège la base sous
+      60 km), évasement en contreforts convectifs (`footFlare` jusqu'à 195 km sous 74 km), bancs secondaires
+      chaotiques (`shelfRoof`) et soulèvement progressif de la couche d'ammoniac `L0` (`frontFeed`) dans la vallée.
+    - **Chaos multi-cellules & zéro zébrure** : décalages avant/arrière (`sChaos`, ±95 km), canyons profonds
+      (`canyon`), super-tours (`tower`), coordonnées 3D isotropes (fin des stries diagonales régulières), torsion
+      statique de Lamb-Oseen bornée à `≤ 1,45 rad` (zéro pelures d'oignon radiales) couplée à la rotation biphasée
+      bornée (`±1,1 rad`) et aux teintes chromophores variées.
+    - **Qualité cinéma (marge 30 i/s)** : `N = 144` pas sur Jupiter, pas de croûte ≤ 620 m tant que `T > 0,22`,
+      marche solaire à 4 pas (0,95 → 40 km) jitterés par nombre d'or (`RNDV.x`), jitter bleu par pas sur la marche
+      caméra (`stepRnd`) et retour de bord jitteré (suppression totale des anneaux de découpage).
+  - `tests/giant-clouds.test.ts` : ajout des gardes sur `footFlare` et `sChaos`.
+  - `docs/GRAPHICS-PIPELINE.md` (annexe + tailles régénérées, §8.4 mis à jour, mesure 18:07 marquée périmée),
+    carnets `docs/progress/reglages-machines/`, film et captures `docs/progress/jupiter-cinema/`.
+- Preuves (M1 Max, base `582ce68ea`, branche `art/jovian-clouds`) :
+  - `jovian-rollers` (720p24 SDR, `PROMO_SCALE=1`, `PROMO_SUBSAMPLING=1`, 192 images, 8 s) : **318 ms/image médiane**,
+    p95 **428 ms** (0 noyau à froid, 0 dérive, 0 erreur GPU ; reste plus rapide que `81d048134` à 358/516 ms malgré
+    `N=144` et les 4 pas solaires).
+  - `jupiter-cloud-lab` (Chrome 1280×720, fenêtres de 2 s, état thermique non contrôlé) : **59,4 / 44,3 / 49,0 / 59,9 /
+    59,5 i/s** (GPU 25,07 / 42,38 / 34,60 / 28,53 / 26,02 ms ; `trace*` 11,45 / 18,89 / 22,13 / 13,34 / 11,35 ms) ;
+    `repeat` 0,349 et `motion` 17,14 (+12 s, SNR 49,2×).
+  - Statique & contrat : 110/110 shaders Apple (`check-wgsl`), 23/23 tests unitaires, `tsc --noEmit`, Biome,
+    `pipeline-inventory --check`, `check:proofs`, `check:impact`.
+- Limites / transitions restantes : non mesuré en vol prolongé sous contrôle thermique ni sur `kerr-mini` ; pas de
+  campagne complète `check:explore`.
+- Suite : valider visuellement le film avec Sam, qualifier la cadence soutenue sur M1 Max chaud et `kerr-mini`, puis
+  fusionner dans `main`.
 
 ### 2026-12-20 18:07 UTC — Jupiter, nuage roulant volumétrique Nubis, amphithéâtre de Rossby et diffusion multiple (§7, §8, §19)
 

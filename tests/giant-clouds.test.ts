@@ -422,8 +422,10 @@ test("the Jovian fluid roller uses dual-phase Navier-Stokes & Lamb-Oseen advecti
   expect(wave).toContain("GI_LON_OFF");
   expect(wave).toContain("GI_SHAD =");
   expect(wave).toContain("eyeHollow");
+  expect(wave).toContain("footFlare");
+  expect(wave).toContain("sChaos");
   expect(wave).toContain("if (det <= 0.0)");
-  expect(wave).toContain("if (gap < -42.0");
+  expect(wave).toContain("if (gap < -46.0");
   expect(inside).toContain("skipNext");
   expect(inside).toContain("refined = true");
   expect(inside).toContain("tl += gShad * gBrk");
