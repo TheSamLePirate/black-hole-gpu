@@ -27,6 +27,14 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 
 ## État courant (tenu à jour à chaque lot — dernière mise à jour : 20 déc. 05:19 UTC)
 
+**This is Jupiter (20 déc., art/jovian-clouds)** — documentaire cinématographique de 85 s en 4 chapitres et 12 plans
+(**1080p24 1:1**, 2 016 images tournées sur `kerr-mini` via `promo-jupiter-docu`, montées par `this-is-earth-montage.ts
+--film this-is-jupiter` : titre `THIS IS JUPITER`, 12 légendes, fondus enchaînés et au noir, « Do you KERR ? », générique) :
+Io, Europe, Orbite, Grande Tache rouge, Supercellules 30 km, Cisaillement SEB, Canyon profond NH₄SH, Vallée d'ammoniac →
+mur de 155 km, Déferlante, Crête vers l'abîme, Cyclone polaire nord, Aurores polaires (JRM33/CON2020 + empreinte d'Io).
+Planche : [docs/progress/this-is-jupiter/planche.jpg](docs/progress/this-is-jupiter/planche.jpg). Recette dans
+[VIDEOS-PROMO](docs/VIDEOS-PROMO.md#4-lancer).
+
 **Jupiter (20 déc., art/jovian-clouds)** — [Fronts orageux volumétriques chaotiques](docs/progress/jupiter-cinema/film.mp4)
 reliés à la couche d'ammoniac inférieure (`footFlare`, `shelfRoof`, soulèvement `L0`), bouillonnement 3D isotrope +
 Navier-Stokes `giant-tile` biphasé + Lamb-Oseen borné (zéro zébrure), `N=144` et 4 pas solaires jitterés vérifiés sur
@@ -249,6 +257,34 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-20 21:06 UTC — « This is Jupiter », documentaire cinématographique AAA 1080p24 en 4 chapitres / 12 plans (§19)
+
+- Contribution à la destination : film documentaire de vitrine AAA en Full HD 1:1 (sans sous-échantillonnage) mettant en
+  perspective Jupiter depuis ses lunes galiléennes jusqu'aux couches profondes d'hydrosulfure d'ammonium, à la déferlante
+  volumétrique de 155 km et aux aurores magnétosphériques (§19).
+- Réalisé :
+  - `scripts/media/promo-jupiter-docu.e2e.test.ts` : script `tool-media` de 12 plans (84 s brutes, 2 016 images à 24 i/s,
+    placement automatique sur le limbe éclairé d'Io et d'Europe, sélection par lots `PROMO_JUP_DOC`, mode aperçu rapide
+    `PROMO_JUP_PREVIEW=1`).
+  - `scripts/media/this-is-earth-montage.ts` : ajout du profil `--film this-is-jupiter` (titre `THIS IS JUPITER`, 12
+    légendes documentaires françaises, transitions croisées et fondus au noir entre les 4 chapitres, carton `Do you KERR ?`,
+    générique scientifique/WebGPU, repli `film.mp4` lorsque `TIE_ONLY=sdr`).
+  - Master monté `remote-results/this-is-jupiter/this-is-jupiter-sdr.mp4` (1920×1080, 24 i/s, 2 040 images / 85,00 s,
+    H.264 High CRF 15, `faststart`, hors dépôt).
+  - Preuves archivées : `docs/progress/this-is-jupiter/planche.jpg` (planche 5×5 issue du film monté), `chapitres.txt` ;
+    `docs/VIDEOS-PROMO.md`, `docs/E2E-CATALOGUE.md` et `docs/progress/reglages-machines/films-rendus.md` mis à jour.
+- Preuves (tournage complet sur `kerr-mini`, base `2fb4d3c49`, branche `art/jovian-clouds`) :
+  - 2 passes d'aperçu (`jup-docu-preview2`, `jup-docu-preview3`), puis 4 lots 1080p24 1:1 (`PROMO_SCALE=1`,
+    `PROMO_SUBSAMPLING=1`, `PROMO_SHADING=every`) : Lot A HDR10 (684 PNG `io/europa/orbite/tache`, 1,24–2,32 s/im. ;
+    saturation mémoire de l'onglet Chrome `rgba16float` à l'image 785), Lot P2 SDR (624 im. `supercellules/cisaillement/abime/echelle`,
+    médiane 2 631 ms/im., 0 dérive, 0 froid), Lot P3 SDR (516 PNG `deferlante` 1,10 s/im., `crete` 1,10 s/im., `pole` 2,63 s/im.),
+    Lot `aurores` SDR (192 im., médiane 547 ms/im., 0 dérive, 0 froid, 0 erreur GPU).
+  - Contrôle visuel intégral de la planche 5×5 du master monté (`planche.jpg` : 25 instants, titre, 12 légendes,
+    transitions, `Do you KERR ?`, générique).
+  - `tsc`, Biome, `pipeline-inventory --check`, `e2e-catalogue --check`, `check:proofs`, `check:impact`. Non produit :
+    master HDR10 complet (faisable en 4 lots courts ≤ 550 images sur `kerr-mini`).
+- Suite : fusion de `art/jovian-clouds` vers `main` ou master HDR10 en lots courts si souhaité par Sam.
 
 ### 2026-12-20 18:57 UTC — Jupiter, film promo cinématographique AAA 6 actes / 36 s (§19)
 

@@ -127,6 +127,36 @@ Pièges vus aux répétitions :
 - Les éclairs et la forte pluie blanchissent l’image, et la nuit noire ne montre rien : La Jument est filmée au
   crépuscule, sans éclairs.
 
+**This is Jupiter (20 décembre 2026)** — `scripts/media/promo-jupiter-docu.e2e.test.ts` (outil média), monté par
+`scripts/media/this-is-earth-montage.ts --film this-is-jupiter`. Documentaire cinématographique de ~86 s en 4 chapitres
+et 12 plans en **1080p24 1:1** (`PROMO_SUBSAMPLING=1`, `PROMO_SCALE=1`), sans interface :
+
+- **I · La géante et ses lunes** : Io (limbe sulfureux éclairé, Jupiter à 11,5° au-dessus de l’horizon), Europe (banquise
+  fracturée face à Jupiter), approche orbitale (`46 000 → 5 200 km`) vers la Grande Tache rouge ;
+- **II · Les grandes tempêtes** : collier spiralé de la Grande Tache rouge, supercellules équatoriales de 30 km,
+  courants-jets contraires de la ceinture équatoriale sud, traversée profonde sous le plafond d’ammoniac (`6,2 → 3,5 km`,
+  couches NH₄SH) ;
+- **III · La déferlante de 155 km** : montée d’échelle depuis la vallée dorée face au mur orageux, survol latéral incliné
+  au ras de la vague turbulente et de ses contreforts, survol des panaches sommitaux basculant vers le gouffre ;
+- **IV · Aux confins des pôles** : cyclone polaire nord au crépuscule sous le limbe cyan, puis aurores polaires H-α / H₂
+  et empreinte d’Io dans l’ombre de Jupiter devant la Voie lactée.
+
+```sh
+# aperçu rapide (36 images-clés, ~45–160 s) puis tournage 1080p24 1:1 en lots sur kerr-mini
+PROMO_JUP_PREVIEW=1 bun run e2e scripts/media/promo-jupiter-docu.e2e.test.ts
+PROMO_HDR=0 PROMO_RES=1080 PROMO_SCALE=1 PROMO_SUBSAMPLING=1 PROMO_SHADING=every PROMO_FPS=24 \
+  PROMO_JUP_DOC=io,europa,orbite,tache bun run e2e scripts/media/promo-jupiter-docu.e2e.test.ts
+# montage : titre « THIS IS JUPITER », 12 légendes, fondus enchaînés et au noir, « Do you KERR ? », générique
+TIE_ONLY=sdr bun scripts/media/this-is-earth-montage.ts --film this-is-jupiter --out remote-results/this-is-jupiter <dossiers des lots>
+```
+
+Pièges vus aux tournages sur `kerr-mini` :
+
+- En 1080p HDR10 (`rgba16float`), Chrome sur `kerr-mini` sature l’onglet vers l’image 785 : découper en lots de 3–4 plans
+  (≤ 650 images) ou tourner en 1080p SDR 1:1.
+- En mode `recordPromo`, la boucle ne dessine qu’à la demande : pour activer la clé shader des aurores (`featureKey & 16384`),
+  demander d’abord une image (`__bh.film.frame({ take: false })`) avant d’attendre le changement de clé et la compilation.
+
 **L’Observatoire (20 décembre 2026)** — `scripts/media/promo-observatoire.e2e.test.ts` (outil média), monté par
 `scripts/media/this-is-earth-montage.ts --film observatoire`. Film de 2 min pour les astrophotographes, **l’interface
 du télescope gardée** (barre de cible, tiroirs, bande des relevés, dock, échelle) : à Paranal, la nuit du 10 janvier 2026,

@@ -73,6 +73,23 @@ const OBS_CUT: Cut = [
   { name: "magellan", title: "LE GRAND NUAGE DE MAGELLAN", line: "Jusqu’à la Tarentule, à 160 000 années-lumière" },
   { name: "ciel", title: "TOUT LE CIEL", line: "Et la Voie lactée au-dessus de Paranal" },
 ];
+/** « This is Jupiter » (Sam, 20 Dec 2026: « Fais en une super vidéo documentaire cinématographique, comme "this is earth" mais
+ *  "this is Jupiter" AAA ») — `promo-jupiter-docu`'s 12 shots across 4 chapters: Galilean moons & orbit, giant storms & deep ammonia
+ *  layers, the colossal 155 km chaotic breaking roller, and the north polar cyclone & magnetospheric auroras. */
+const JUPITER_CUT: Cut = [
+  { name: "io", title: "IO · LUNE VOLCANIQUE", line: "421 700 km — Jupiter domine le ciel sulfureux" },
+  { name: "europa", title: "EUROPE · LUNE DE GLACE", line: "Sous la banquise fracturée, un océan global" },
+  { name: "orbite", title: "JUPITER", line: "142 984 km de diamètre — onze fois la Terre", next: "fadeblack" },
+  { name: "tache", title: "GRANDE TACHE ROUGE", line: "Anticyclone de 16 000 km — vents à 430 km/h" },
+  { name: "supercellules", title: "ZONE ÉQUATORIALE", line: "Supercellules de glace d’ammoniac — 30 km de hauteur" },
+  { name: "cisaillement", title: "CEINTURE ÉQUATORIALE SUD", line: "Courants-jets contraires à 540 km/h" },
+  { name: "abime", title: "SOUS LES NUAGES D’AMMONIAC", line: "Couches profondes d’hydrosulfure d’ammonium", next: "fadeblack" },
+  { name: "echelle", title: "LA VALLÉE D’AMMONIAC", line: "Un front orageux de 155 km se dresse devant l’espace" },
+  { name: "deferlante", title: "LA DÉFERLANTE", line: "Convection turbulente et contreforts sur la mer inférieure" },
+  { name: "crete", title: "LA CRÊTE DES SOMMETS", line: "155 km d’altitude — panaches au-dessus du gouffre", next: "fadeblack" },
+  { name: "pole", title: "CYCLONE POLAIRE NORD", line: "85° N — tourbillons bleu-gris au crépuscule" },
+  { name: "aurores", title: "AURORES POLAIRES", line: "La magnétosphère la plus puissante du système solaire" },
+];
 type Film = { cut: Cut; title: string; out: string; credits: string[]; capY: number };
 const FILMS: Record<string, Film> = {
   "this-is-earth": {
@@ -87,6 +104,20 @@ const FILMS: Record<string, Film> = {
       "Bâtiments, routes, clôtures : © OpenStreetMap contributors (ODbL) · IGN BD TOPO · Overture Maps",
       "Ponts de Luxembourg : © ACT Luxembourg (CC0) · Phares : OpenStreetMap, Wikidata",
       "Tour Eiffel : shatlykxfree, Sketchfab (CC BY 4.0)",
+    ],
+  },
+  "this-is-jupiter": {
+    cut: JUPITER_CUT,
+    title: "THIS IS JUPITER",
+    out: "this-is-jupiter",
+    capY: 0,
+    credits: [
+      "Toutes les images sont rendues par le moteur du jeu, en WebGPU, image par image",
+      "",
+      "Atmosphère et nuages volumétriques : simulation Navier-Stokes GPU, tourbillons de Lamb-Oseen et diffusion multiple",
+      "Profils thermiques et couches NH₃ / NH₄SH / H₂O : sondes Galileo et Juno (NASA/JPL-Caltech)",
+      "Magnétosphère et ovales auroraux H-α / H₂ : modèles JRM33 et CON2020 · empreinte d’Io",
+      "Éphémérides et lunes galiléennes : JUP365 (NASA/JPL) · IAU 2015",
     ],
   },
   observatoire: {
@@ -118,10 +149,13 @@ const CAP_S = 3.6; // its length [s]
 // (the shots: which source film holds each, its frames — shots.json's first…last, 1-based)
 type Src = { dir: string; shots: { name: string; frames: number[] }[]; peak: number };
 const srcs: Src[] = [];
+const which = process.env.TIE_ONLY;
 for (const dir of SOURCES) {
   const shots = (await Bun.file(join(dir, "shots.json")).json()).shots as Src["shots"];
   const cuts = await Bun.file(join(dir, "cuts.json")).json();
-  for (const f of ["film-hdr.mp4", "film-sdr-apercu.mp4"]) if (!existsSync(join(dir, f))) throw Error(`${dir}: ${f} missing`);
+  if (which !== "sdr" && !existsSync(join(dir, "film-hdr.mp4"))) throw Error(`${dir}: film-hdr.mp4 missing`);
+  if (which !== "hdr" && !existsSync(join(dir, "film-sdr-apercu.mp4")) && !existsSync(join(dir, "film.mp4")))
+    throw Error(`${dir}: film-sdr-apercu.mp4 or film.mp4 missing`);
   srcs.push({ dir, shots, peak: cuts.render?.hdr?.peakNits ?? 1000 });
 }
 const where = CUT.map((c) => {
@@ -269,10 +303,12 @@ const TITLE_AT = HEAD + 0.6;
 const TITLE_S = 4.2;
 
 async function master(kind: "hdr" | "sdr") {
-  const file = kind === "hdr" ? "film-hdr.mp4" : "film-sdr-apercu.mp4";
   const pix = kind === "hdr" ? "yuv420p10le" : "yuv420p";
   const inputs: string[] = [];
-  for (const s of srcs) inputs.push("-i", join(s.dir, file));
+  for (const s of srcs) {
+    const file = kind === "hdr" ? "film-hdr.mp4" : existsSync(join(s.dir, "film-sdr-apercu.mp4")) ? "film-sdr-apercu.mp4" : "film.mp4";
+    inputs.push("-i", join(s.dir, file));
+  }
   const cards: { png: string; at: number; s: number }[] = [
     { png: `${kind}-title.png`, at: TITLE_AT, s: TITLE_S },
     ...CUT.map((_, i) => ({
@@ -361,7 +397,6 @@ async function master(kind: "hdr" | "sdr") {
   console.log(kind, JSON.stringify(p.streams[0]), `${TOTAL.toFixed(2)} s expected`);
   return out;
 }
-const which = process.env.TIE_ONLY;
 if (!which || which === "sdr") await master("sdr");
 if (!which || which === "hdr") await master("hdr");
 await Bun.write(
