@@ -25,7 +25,12 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 19 déc. 21:05 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 20 déc. 01:15 UTC)
+
+**Monuments du monde (20 déc., branche `feat/monuments-monde`, non fusionnée)** — un exemple SIG chargé par défaut :
+41 monuments, chacun un GLB placé sur son empreinte OSM (23 modélisés d'après leurs cotes, 18 faits de modèles CC BY
+crédités), KMZ de 14,9 Mo. Vérifié par la construction et par `tests/gis-monuments.test.ts` ; aucun e2e (mode speed),
+rendu et coût en jeu non vus. [MONUMENTS.md](docs/MONUMENTS.md).
 
 **Phares du monde (PH0–PH9, fusionnés dans main le 19 déc.)** — 19 015 phares (OSM + Wikidata, ODbL, doublons retirés), rythmes, secteurs et portées testés ; halos, tours procédurales et pinceaux dans la brume (diffusion simple, passe `lighthouse beams`) vus à Ouessant de nuit, au brouillard et de jour (e2e `phares-nuit`), feux éteints le jour ; les dix phares patrimoniaux modélisés d'après leurs sources et vus de jour ; `__bh.lighthouses` et TARS ; PH7 : le scanner nomme les phares, leur fiche dans le panneau SIG, l'Atlas en carte marine (secteurs) — l'exercice d'école retiré par Sam ; PH9 : les feux se reflètent sur la mer selon le vent et la brume (passe `lighthouse glints`, vue, coût non mesuré). PH8 : `phares-nuit` 51/51 ; **les pinceaux coûtent 2–3 ms sur kerr-mini, ≈ 4,5 ms sur le M1 Max** (mesuré), les lampes rien de mesurable.
 
@@ -230,6 +235,43 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-20 01:15 UTC — Monuments du monde : un exemple SIG de 41 monuments (§19, mode speed sans e2e)
+
+- Contribution à la destination : contenu du monde (§19). Un exemple SIG chargé par défaut, fait comme la tour Eiffel :
+  un KMZ dont le KML place un GLB par monument à sa vraie place, sur son empreinte OpenStreetMap, avec les bâtiments du
+  jeu masqués dessous. La chaîne d'assets est hors de la boucle d'image, et la simplification passe par meshoptimizer
+  (§18).
+- Réalisé (worktree `black-hole-gpu-monuments`, branche `feat/monuments-monde`) :
+  - `scripts/build-gis-monuments.ts` construit `assets/gis-samples/world-monuments.kmz` (41 monuments, 14,93 Mo, LFS) et
+    fige les empreintes dans `world-monuments.json` (ODbL) ;
+  - modeleur de solides `scripts/lib/monuments/mesh.ts`, pièces `parts*.ts` ;
+  - 23 monuments modélisés d'après leurs cotes : Gizeh, Sphinx, Washington, Parthénon, Panthéon, Ahu Tongariki, pyramide
+    du Louvre, quinze tours et monuments modernes ;
+  - 18 faits de modèles Sketchfab CC BY 4.0 (`import.ts` : images cuites en couleurs, simplification meshoptimizer,
+    découpes, recoloration), crédités dans chaque placemark et dans `docs/ASSETS.md` ;
+  - la construction refuse toute autre licence ;
+  - jeu : `src/gis/samples.ts` (`world-monuments`, `defaultOn`, vue sur Gizeh) et le titre français
+    (`src/i18n/fr-gis.ts`) ;
+  - docs : `docs/MONUMENTS.md` (nouveau), plus ASSETS, README et BH-API ;
+  - planche des monuments : `docs/progress/monuments/planche-2026-12-20.jpg`.
+- Preuves :
+  - vérifié statiquement : chaque GLB relu par le lecteur du jeu sans note, dans son budget (≤ 60 000 triangles),
+    enroulement conforme, hauteur à ±max(2 m, 4 %) de la hauteur documentée, posé à moins de 150 m de sa place ;
+  - `tests/gis-monuments.test.ts` : 4 tests (lecture, placement sur l'instantané, crédits, masquage des bâtiments par
+    `GisModels`) ;
+  - `gis-samples`, `i18n`, `tsc`, Biome, `pipeline-inventory --check` et `check:proofs` passent ;
+  - **non vérifié** : aucun e2e, comme Sam l'a demandé. Le rendu en jeu, le coût GPU, la mémoire et le temps de chargement
+    du KMZ au premier lancement n'ont été ni vus ni mesurés. Les planches viennent du rastériseur logiciel de
+    `preview.ts`.
+- Limites et transitions :
+  - proportions des modèles ouverts : celles de leurs auteurs. Taj Mahal, Sagrada Família et Cologne sont plus larges que
+    leur empreinte OSM, socle compris ;
+  - le Colisée est montré entier ;
+  - les monuments sont statiques et ne sont pas éclairés la nuit ;
+  - les sources des modèles ouverts restent hors du dépôt (`assets/monument-sources/`), comme celle de la tour Eiffel.
+- Suite : un e2e de fin de lot qui regarde quelques monuments en jeu (Gizeh, Manhattan, Paris), et le coût du KMZ au
+  premier lancement, quand Sam le demandera.
 
 ### 2026-12-19 22:30 UTC — La mer : déferlement borné au rivage, écume en traînées, mer accordée à la météo (§19)
 

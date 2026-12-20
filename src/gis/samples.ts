@@ -5,6 +5,7 @@ import apolloLmUrl from "../../assets/gis-samples/apollo11-lm.kmz";
 import marsRoverUrl from "../../assets/gis-samples/perseverance-ingenuity.kmz";
 import eiffelUrl from "../../assets/gis-samples/tour-eiffel.kmz";
 import cranesUrl from "../../assets/gis-samples/osm-tower-cranes.kmz";
+import monumentsUrl from "../../assets/gis-samples/world-monuments.kmz";
 import type { GisBody } from "./body";
 
 export interface GisSample {
@@ -44,6 +45,20 @@ export const GIS_SAMPLES: readonly GisSample[] = [
     // Hirtshals shipyard: OSM node 4762276268 gives the location, a height of 41 m and a working radius of 60 m.
     view: { from: { lat: 57.71593, lon: 10.58819, agl: 34 }, aim: { lat: 57.7167204, lon: 10.588, agl: 23 } },
     credit: "© OpenStreetMap contributors (ODbL 1.0) · https://www.openstreetmap.org/copyright",
+  },
+  {
+    // (scripts/build-gis-monuments.ts, docs/MONUMENTS.md: each modelled from its dimensions or made from a CC BY model, set on
+    // its OSM footprint)
+    id: "world-monuments",
+    body: "earth",
+    defaultOn: true,
+    title: "Monuments of the World (3D models)",
+    file: "world-monuments.kmz",
+    url: monumentsUrl,
+    // (Giza: from the plateau 1.1 km south-west of the Great Pyramid, at 120 m — the three pyramids in a row, Khufu at the centre)
+    view: { from: { lat: 29.9705, lon: 31.1245, agl: 120 }, aim: { lat: 29.97917, lon: 31.13417, agl: 60 } },
+    credit:
+      "Models from documented dimensions, and CC BY 4.0 models from Sketchfab credited in each monument (docs/MONUMENTS.md) · footprints © OpenStreetMap contributors (ODbL 1.0)",
   },
   {
     id: "apollo11-lm",
