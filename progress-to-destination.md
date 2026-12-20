@@ -25,11 +25,12 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 19 déc. 21:05 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 20 déc. 01:50 UTC)
 
 **Phares du monde (PH0–PH9, fusionnés dans main le 19 déc.)** — 19 015 phares (OSM + Wikidata, ODbL, doublons retirés), rythmes, secteurs et portées testés ; halos, tours procédurales et pinceaux dans la brume (diffusion simple, passe `lighthouse beams`) vus à Ouessant de nuit, au brouillard et de jour (e2e `phares-nuit`), feux éteints le jour ; les dix phares patrimoniaux modélisés d'après leurs sources et vus de jour ; `__bh.lighthouses` et TARS ; PH7 : le scanner nomme les phares, leur fiche dans le panneau SIG, l'Atlas en carte marine (secteurs) — l'exercice d'école retiré par Sam ; PH9 : les feux se reflètent sur la mer selon le vent et la brume (passe `lighthouse glints`, vue, coût non mesuré). PH8 : `phares-nuit` 51/51 ; **les pinceaux coûtent 2–3 ms sur kerr-mini, ≈ 4,5 ms sur le M1 Max** (mesuré), les lampes rien de mesurable.
 
 **Passages sous bâtiment** — Pomier ouvert par correction locale des deux contours IGN, tuile 3p2. Contacts piétons libres aux 101 positions de l'axe sur relief chargé. Détection générale des passages non renseignés encore ouverte.
+**This is Earth (20 déc.)** — documentaire de 2 min, vingt lieux du lointain au détail, l’heure et la météo qui changent dans le plan, légendes, transitions, « Do you KERR ? » ; tourné sur les deux Mac en HDR10 (≈ 1,7 s/image). Planche : [docs/progress/this-is-earth/](docs/progress/this-is-earth/planche.jpg). Recette dans [VIDEOS-PROMO](docs/VIDEOS-PROMO.md#4-lancer).
 **Earth Detail (19–20 déc.)** — deuxième réalisation : douze mouvements de 5 s, 58 s montées avec chapitres (Paris, grues, Pomier, Golden Gate, phares de nuit), tournées sur les deux Mac, phares sur la branche `feat/phares-aaa` pas encore fusionnée. Planche : [docs/progress/promo-earth-detail/](docs/progress/promo-earth-detail/planche-v2.jpg). Recette dans [VIDEOS-PROMO](docs/VIDEOS-PROMO.md#4-lancer).
 
 **Raccords des ponts célèbres (19 déc., fusionnés dans main et poussés à la demande de Sam)** — au Golden Gate, les
@@ -230,6 +231,31 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-20 01:50 UTC — « This is Earth » : documentaire de 2 min, vingt lieux, l’heure et la météo qui changent dans le plan (§19)
+
+- Contribution : l’expérience complète montrée telle que le jeu la rend (§19) — l’échelle de la Terre et ses détails dans
+  la même image, la lumière qui tourne, la météo qui passe. Aucune modification du moteur dans ce lot, hors le correctif
+  des fenêtres ci-dessous.
+- Outil `scripts/media/promo-earth-immense.e2e.test.ts` : vingt plans en caméra libre, travellings et arcs autour d’un
+  point (`arc()`), l’heure en accéléré pendant le plan (×60 à ×420) et les cadrans `wx*` du temps `custom` interpolés à
+  chaque image (brume qui se lève, grain qui passe, orage qui arrive). Montage `scripts/media/this-is-earth-montage.ts` :
+  titre, légende par plan (lieu, ce qu’on regarde), fondus enchaînés et au noir entre les chapitres, carton
+  « Do you KERR ? », générique des sources. Masters HDR10 et SDR, 1080p24.
+- Mesuré (cuts.json) :
+  - M1 Max, onze plans, 1 656 images : médiane 1 688 ms/image, p95 1 984, 213 attentes de données (0 abandonnée), 0 dérive.
+  - kerr-mini, neuf plans, 1 368 images : médiane 1 747, p95 1 844, 107 attentes (0 abandonnée), 0 dérive.
+  - Ce sont des temps de tournage, pas une cadence de jeu. Le surcoût contre Earth Detail (~650 ms) n’est pas décomposé.
+- Défauts trouvés et réglés :
+  - grille du stage 0 à la première image des plans de phare (horloge des optiques réglée sur une date absolue, maintenant
+    relative au plan) ;
+  - vitesse du temps du plan précédent héritée (remise à ×1 avant `setDate`) ;
+  - légendes doublées par l’échappement du shell de Bun sur une capitale accentuée (ImageMagick appelé en tableau
+    d’arguments) ;
+  - fenêtres allumées sur les ponts célèbres, éoliennes et pylônes de nuit (`9a5bfe952`, garde `tests/bridge-material.test.ts`).
+- Coupés au montage : fins des Cévennes (façade floue), des jardins de Pomier (mur), de La Jument (mer blanchie).
+  Défauts de cadrage ou de rendu restés ouverts, non corrigés dans le moteur.
+- Non fait : bande-son, version anglaise des légendes.
 
 ### 2026-12-19 22:30 UTC — La mer : déferlement borné au rivage, écume en traînées, mer accordée à la météo (§19)
 
