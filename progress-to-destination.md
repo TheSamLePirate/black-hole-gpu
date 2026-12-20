@@ -30,7 +30,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 **Monuments du monde (20 déc., branche `feat/monuments-monde`, non fusionnée)** — un exemple SIG chargé par défaut, refait
 le 20 déc. à 04 h UTC : **22 monuments, tous texturés** (modèles CC BY crédités, leur texture cuite par Blender en une image
 KTX2 chacun), KMZ de 34,6 Mo ; les 23 modèles procéduraux et les imports en couleurs de sommets retirés (Sam). Vérifié par
-la construction et `tests/gis-monuments.test.ts` ; l'e2e de vues (22 × 3, kerr-mini) en cours. [MONUMENTS.md](docs/MONUMENTS.md).
+la construction et `tests/gis-monuments.test.ts` ; e2e de vues passé (22 × 3, kerr-mini, run 20261220-035843, 20 min ; planche docs/progress/monuments/en-jeu-2026-12-20.jpg) : à corriger Mykérinos (un bloc de bâtiment non masqué), Christ et Borobudur (vues sombres), Stonehenge (trop petit). [MONUMENTS.md](docs/MONUMENTS.md).
 
 **Phares du monde (PH0–PH9, fusionnés dans main le 19 déc.)** — 19 015 phares (OSM + Wikidata, ODbL, doublons retirés), rythmes, secteurs et portées testés ; halos, tours procédurales et pinceaux dans la brume (diffusion simple, passe `lighthouse beams`) vus à Ouessant de nuit, au brouillard et de jour (e2e `phares-nuit`), feux éteints le jour ; les dix phares patrimoniaux modélisés d'après leurs sources et vus de jour ; `__bh.lighthouses` et TARS ; PH7 : le scanner nomme les phares, leur fiche dans le panneau SIG, l'Atlas en carte marine (secteurs) — l'exercice d'école retiré par Sam ; PH9 : les feux se reflètent sur la mer selon le vent et la brume (passe `lighthouse glints`, vue, coût non mesuré). PH8 : `phares-nuit` 51/51 ; **les pinceaux coûtent 2–3 ms sur kerr-mini, ≈ 4,5 ms sur le M1 Max** (mesuré), les lampes rien de mesurable.
 
@@ -250,7 +250,7 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 - Preuve : vérifié statiquement — construction (22 ✓ : lecteur du jeu sans note, budget, hauteur, enroulement ≥ 97 %),
   `bun test tests/gis-monuments.test.ts tests/gis-samples.test.ts tests/i18n.test.ts` (15 pass), `tsc`, Biome,
   `pipeline-inventory --check`, `check:proofs`. Rendu en jeu, coût GPU et mémoire **non mesurés** ; l'e2e de vues
-  (`tests/e2e/gis-monuments.e2e.test.ts`, kerr-mini) est lancé, son résultat suivra.
+  (`tests/e2e/gis-monuments.e2e.test.ts`, kerr-mini) a passé (run 20261220-035843-gis-monuments-tex, 1 pass, aucune erreur de page, 20 min) : la plupart des monuments sont bien dessinés et posés ; défauts vus : un bloc brun non masqué sur Mykérinos (vues 2–3), Christ vue 1 noire et Borobudur vue 1 sombre ou flottante (relief pas encore chargé), Stonehenge réduit à une petite plaque.
 - Limites : 22 couches KTX2 sur 128 sans éviction ; atlas des photogrammétries en nombreux petits îlots ; Cologne garde la
   lumière de sa capture ; El Castillo générique ; Angkor et Borobudur sans empreinte. Ensuite : regarder les vues en jeu,
   corriger caps et cadrages, puis demander à Sam la fusion.
