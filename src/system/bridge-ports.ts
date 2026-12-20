@@ -690,3 +690,110 @@ export function followTwin(
     return z + off * Math.max(0, 1 - best / fadeM);
   });
 }
+
+/**
+ * (20 Dec 2026 — the Pont Rouge's west end: its road on the ground a 39 m piece of OpenMapTiles', the deck carried on along it from the
+ * bridge's end stopped at its last point 2.5 m over the ground — a step off the deck) A road's line carried on through the pieces that
+ * continue it: from its last point, the piece of `pool` with an end within `joinM` (its next piece, or the same road in the next tile),
+ * turning less than `maxTurnDeg` — the straightest when several —, its points appended (reversed if it runs the other way), then from
+ * its far end the same, until `reachM` of line (the whole line's length) or nothing continues. Each piece used once; the line given
+ * first (`line` itself is never in `pool`, or it is skipped by identity).
+ */
+export function chainOnward<P extends Wgs84Point>(
+  line: readonly P[],
+  pool: readonly (readonly P[])[],
+  reachM = 400,
+  joinM = 2.5,
+  maxTurnDeg = 45,
+): P[] {
+  const out = [...line];
+  if (out.length < 2) return out;
+  const D = Math.PI / 180;
+  const k = 111_320 * Math.cos(out[0]!.lat * D);
+  const xy = (p: Wgs84Point): [number, number] => [p.lon * k, p.lat * 111_132];
+  const len = (a: Wgs84Point, b: Wgs84Point) => {
+    const [ax, ay] = xy(a),
+      [bx, by] = xy(b);
+    return Math.hypot(bx - ax, by - ay);
+  };
+  let total = 0;
+  for (let i = 1; i < out.length; i++) total += len(out[i - 1]!, out[i]!);
+  const used = new Set<readonly P[]>([line]);
+  const cosMax = Math.cos(maxTurnDeg * D);
+  while (total < reachM) {
+    const end = out[out.length - 1]!,
+      before = out[out.length - 2]!;
+    const [ex, ey] = xy(end),
+      [bx, by] = xy(before);
+    const hl = Math.hypot(ex - bx, ey - by) || 1;
+    const hx = (ex - bx) / hl,
+      hy = (ey - by) / hl;
+    let best: { piece: readonly P[]; rev: boolean; cos: number } | null = null;
+    for (const piece of pool) {
+      if (piece.length < 2 || used.has(piece)) continue;
+      for (const rev of [false, true]) {
+        const s = rev ? piece[piece.length - 1]! : piece[0]!,
+          n = rev ? piece[piece.length - 2]! : piece[1]!;
+        if (len(s, end) > joinM) continue;
+        const [sx, sy] = xy(s),
+          [nx, ny] = xy(n);
+        const nl = Math.hypot(nx - sx, ny - sy) || 1;
+        const cos = ((nx - sx) * hx + (ny - sy) * hy) / nl;
+        if (cos >= cosMax && (!best || cos > best.cos)) best = { piece, rev, cos };
+      }
+    }
+    if (!best) break;
+    used.add(best.piece);
+    const pts = best.rev ? [...best.piece].reverse() : [...best.piece];
+    // (its first point the same place as the line's last: left out)
+    for (let i = 1; i < pts.length; i++) {
+      total += len(out[out.length - 1]!, pts[i]!);
+      out.push(pts[i]!);
+    }
+  }
+  return out;
+}
+
+/** (20 Dec 2026) how far a data deck's closed end is carried on along its axis to its bank [m], by what steps, and the face's
+ *  steepest grade it climbs that way (abutReach) */
+export const ABUT_M = 8,
+  ABUT_STEP = 0.5,
+  ABUT_FACE = 0.3;
+
+/**
+ * (20 Dec 2026 — Sam: « fais le pont de Pomier et de St-Jean-de-Valériscle parfaits ») A deck's closed end carried on to its bank: the
+ * ground `ground(m)` m out along its axis [the frame's or the ellipsoid's heights, one datum], walked by `step` up to `maxM` — first to
+ * where it reaches `level` (the deck's surveyed top there; undefined: its own ground), then up the steep face it climbs (each step more
+ * than `face` of its length). The LiDAR's terrain runs up an abutment's face from the riverbed to the bank's top and the data's decks stop
+ * short of it (the BD TOPO's footbridge at Saint-Jean-de-Valériscle 0.8 m over the riverbed at both ends; Pomier's track's end on the
+ * face, 0.5 m under the road on the bank, the face a ramp at 64 %). The level not met within `maxM`: the end left where it is — a deck
+ * ending in the air by its data, not short of its bank. Returns how far [m] and the ground there.
+ */
+export async function abutReach(
+  ground: (m: number) => number | Promise<number>,
+  level: number | undefined,
+  maxM = ABUT_M,
+  step = ABUT_STEP,
+  face = ABUT_FACE,
+): Promise<{ m: number; h: number }> {
+  let h = await ground(0),
+    m = 0;
+  if (level !== undefined && h < level - 0.1) {
+    const h0 = h;
+    while (h < level - 0.1 && m + step <= maxM) {
+      m += step;
+      h = await ground(m);
+    }
+    if (h < level - 0.1) {
+      m = 0;
+      h = h0;
+    }
+  }
+  while (m + step <= maxM) {
+    const next = await ground(m + step);
+    if (next - h <= face * step) break;
+    m += step;
+    h = next;
+  }
+  return { m, h };
+}

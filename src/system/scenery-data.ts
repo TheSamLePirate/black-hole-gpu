@@ -795,6 +795,15 @@ export interface SceneryReply {
    *  carried on at its height from one (its links) */
   notableJoins?: number;
   notableLinks?: number;
+  /** (20 Dec 2026) the surveyed pieces' contact boxes lowered under a deck built after them — the data's past a famous bridge's end, its
+   *  links (scenery-worker.ts surveyedContacts) */
+  surveyedLowered?: number;
+  /** (20 Dec 2026) the decks' ends and approaches set on the ground drawn — the IGN's z 17 tiles (IgnLand.fineGround) —, and the
+   *  tiles asked for them */
+  fineEnds?: number;
+  fineTiles?: number;
+  /** (20 Dec 2026) the data decks' closed ends carried on along their axis to their bank (scenery-worker.ts abutEnd) */
+  abutMoved?: number;
   /** (19 Dec 2026) OpenMapTiles' footways on a bridge left out inside a road's twin decks — their sidewalk (scenery-worker.ts twinIndex) */
   twinSidewalks?: number;
   /** (19 Dec 2026) the decks whose profile follows their twin carriageway's where they overlap (bridge-ports.ts followTwin) */

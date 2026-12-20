@@ -1006,6 +1006,14 @@ export class EarthScenery {
       /** (19 Dec 2026) the data decks' ends joined to a famous bridge's end, the roads carried on at its height from one */
       notableJoins: d?.notableJoins ?? 0,
       notableLinks: d?.notableLinks ?? 0,
+      /** (20 Dec 2026) the surveyed pieces' contact boxes lowered under a deck built after them */
+      surveyedLowered: d?.surveyedLowered ?? 0,
+
+      /** (20 Dec 2026) the decks' ends set on the ground drawn (the IGN's z 17), and the tiles asked for them */
+      fineEnds: d?.fineEnds ?? 0,
+      fineTiles: d?.fineTiles ?? 0,
+      /** (20 Dec 2026) the data decks' closed ends carried on to their bank */
+      abutMoved: d?.abutMoved ?? 0,
       /** (19 Dec 2026) OpenMapTiles' footways on a bridge left out inside a road's twin decks (their sidewalk) */
       twinSidewalks: d?.twinSidewalks ?? 0,
       /** (19 Dec 2026) the decks on their twin carriageway's profile where they overlap */

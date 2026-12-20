@@ -66,7 +66,7 @@ import { L_MAX, L_MIN, ROAD_MVT_Z1, ROAD_Z0 } from "./night-roads";
 import { type BuildingMask, buildingMasks, overgroundCut, tileBox } from "./building-masks";
 import type { DelightStats } from "./ortho-delight";
 import { STREET_CELL_Z } from "./street-level";
-import { StreetLevelBook } from "./street-level-book";
+import { StreetLevelBook, SURVEYS_KEPT } from "./street-level-book";
 import { type DecodeReply, type DecodeRequest, decodeTile, ORTHO_FIT, pixels as decodePixels } from "./tile-decode";
 import { loadTrace } from "../load/trace";
 import { LOAD_STATE, type LoadLevel } from "../scanner/load-map";
@@ -1282,6 +1282,12 @@ export class EarthTiles {
       c.n++;
       if (ms > c.max) c.max = ms;
       return r.moved ?? 0;
+    },
+    SURVEYS_KEPT,
+    // (the surveys farthest from the loads' centre dropped first — over their level's count: one measure for every level)
+    (z, x, y) => {
+      const L = this.levels[z - Z0];
+      return L ? this.cost(L, x, y, cx0(this.priorityLon) * L.n, mercY(this.prioritySinLat, L.n)) / L.n : Infinity;
     },
   );
   /** (a diagnosis) the tiles levelled lately — key → pixels moved at its arrival, or "again" (levelled again at a cell's): the last 512 */

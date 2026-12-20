@@ -52,14 +52,29 @@ export const sceneDiag = (app: App) =>
       lat: s.lat, lon: s.lon };
   })()`);
 
+/** the relief's tiles awaited (earthTiles.pendingWhy's « load » lines), as one string */
+const reliefAwaited = (app: App) =>
+  app.js<string>(`JSON.stringify(__bh.renderer.earthTiles.pendingWhy(64).filter((s) => s.startsWith("load ")))`).catch(() => null);
+/** the tiles the last wait gave up on: the same still awaited at the next view, its wait cut to 10 s — they did not move in 45–90 s
+ *  (20 Dec 2026: z 12 tiles « in memory, not placed » behind a level drawn whole, at the Pont de Normandie's and the Pont Rouge's
+ *  north ends — six views' waits of 45–90 s each passed the place's 7 min and closed Chrome for the places after it) */
+let stalled: string | null = null;
+
 async function dataIn(app: App, key: string, ms: number) {
+  if (stalled && stalled !== "[]" && (await reliefAwaited(app)) === stalled) ms = Math.min(ms, 10_000);
   try {
     await app.dataSettled(key, { maxMs: ms });
+    stalled = null;
     return true;
   } catch (e) {
     // (said, and the view shot all the same: a part of the place still loading is reported beside its picture)
     console.log(`  ${key}: the place's data not all in — ${e instanceof Error ? e.message : String(e)}`);
     console.log(`  ${key}: the scene — ${JSON.stringify(await sceneDiag(app))}`);
+    // (the relief's tiles still awaited, and why — in flight, queued, in memory not placed, refined: earthTiles.pendingWhy)
+    console.log(
+      `  ${key}: the relief — ${JSON.stringify(await app.js("__bh.renderer.earthTiles.pendingWhy(16)").catch((e) => String(e)))}`,
+    );
+    stalled = await reliefAwaited(app);
     return false;
   }
 }

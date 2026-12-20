@@ -421,17 +421,120 @@ export function meshGroundTiles(g: number, lat: number, lon: number, reach: numb
 export const swissGroundTiles = (lat: number, lon: number, reach: number) => meshGroundTiles(SWISS_GROUND_G, lat, lon, reach);
 export const luxGroundTiles = (lat: number, lon: number, reach: number) => meshGroundTiles(LUX_GROUND_G, lat, lon, reach);
 const GROUND_CELLS = 256;
+
+/** (20 Dec 2026) the relief's finest level (earth-tiles: z 17 over France and Luxembourg, its tiles 256²) — FineGround's */
+export const FINE_Z = 17;
+export const FINE_N = 256;
+/** the z 17 tiles a scene may ask for its decks' ends (≈ 220 × 160 m each at 44° N; 256 KiB a tile — 12 MiB at most; 32 until the
+ *  Luxembourg's city spent them all, 20 Dec 2026) */
+export const FINE_TILES = 48;
+
+/** (20 Dec 2026 — Sam: « fais le pont de Pomier et de St-Jean-de-Valériscle parfaits ») the ground as the relief's finest level
+ *  draws it — the crafts and the cars stand on it (the contact's level) —: its z 17 tiles, loaded by the survey (`load`: the same
+ *  requests as the page's), prepared as the relief prepares its own (`finish`: the inland water levelled), read as heightAt reads
+ *  them (bilinear between the texels' centres). The scenery's ground blocks over a z 14 tile are 5–7 m a sample: on a river's banks
+ *  they parted from it by a metre — the decks' ends laid on them 0.8–1.3 m under the banks at Pomier, half a metre under the ground
+ *  at the Pont Adolphe's and the Pétrusse's ends (e2e bridges-joints) */
+export class FineGround {
+  private tiles = new Map<string, Promise<Float32Array | null>>();
+  /** the relief's own preparation of a tile after its survey (the scenery worker's); none: the survey's heights */
+  finish?: (z: number, x: number, y: number, h: Float32Array) => Promise<Float32Array>;
+  constructor(private load: (x: number, y: number) => Promise<Float32Array | null>) {}
+  /** the tiles asked (the budget's count) */
+  get asked(): number {
+    return this.tiles.size;
+  }
+  /** the ground at a place [m above the sea]; NaN: none — its tiles beyond `budget` (the scene's nearest places first), refused, or
+   *  no data there */
+  async at(lat: number, lon: number, budget = FINE_TILES): Promise<number> {
+    const t = 2 ** FINE_Z * FINE_N;
+    const gx = ((lon + 180) / 360) * t - 0.5,
+      gy = ((1 - Math.asinh(Math.tan(lat * D)) / Math.PI) / 2) * t - 0.5;
+    const x0 = Math.floor(gx),
+      y0 = Math.floor(gy),
+      fx = gx - x0,
+      fy = gy - y0;
+    const v: number[] = [];
+    for (const [i, j] of [
+      [0, 0],
+      [1, 0],
+      [0, 1],
+      [1, 1],
+    ] as const) {
+      const X = x0 + i,
+        Y = y0 + j,
+        tx = Math.floor(X / FINE_N),
+        ty = Math.floor(Y / FINE_N);
+      const g = await this.tile(tx, ty, budget);
+      if (!g) return Number.NaN;
+      v.push(g[(Y - ty * FINE_N) * FINE_N + X - tx * FINE_N]!);
+    }
+    return (v[0]! * (1 - fx) + v[1]! * fx) * (1 - fy) + (v[2]! * (1 - fx) + v[3]! * fx) * fy;
+  }
+  private tile(x: number, y: number, budget: number): Promise<Float32Array | null> {
+    const key = `${x}/${y}`;
+    let p = this.tiles.get(key);
+    if (p) return p;
+    if (this.tiles.size >= budget) return Promise.resolve(null);
+    p = (async () => {
+      let g = await this.load(x, y).catch(() => null);
+      if (g && this.finish) {
+        const h = g;
+        g = await this.finish(FINE_Z, x, y, h).catch(() => h);
+      }
+      return g;
+    })();
+    this.tiles.set(key, p);
+    return p;
+  }
+}
+
 /** Shared quantized-mesh scenery ground (swisstopo & ACT Luxembourg — PLAN-LUXEMBOURG-AAA LU-2) */
 export class MeshGround {
   private grids = new Map<string, { box: [number, number, number, number]; v: Float32Array } | null>();
   requests = 0;
   errors: string[] = [];
+  /** the ground of the relief's finest level (the page's MeshTerrain.heights at z 17: its meshes of `fineG` drawn into the tile) */
+  readonly fine = new FineGround((x, y) => this.fineTile(x, y));
   constructor(
     private fetchBytes: (url: string) => Promise<ArrayBuffer>,
     readonly groundG: number,
     private tileUrl: (g: number, x: number, y: number) => string | null,
     private ready?: () => Promise<boolean>,
+    /** the meshes' level the page draws its z 17 tiles from (luxTerrainLevel, swissTerrainLevel) */
+    private fineG = FINE_Z,
   ) {}
+  /** the ground at a place as the relief's finest level draws it [m above the sea]; NaN: none (FineGround.at) */
+  fineGround(lat: number, lon: number, budget = FINE_TILES): Promise<number> {
+    return this.fine.at(lat, lon, budget);
+  }
+  /** a z 17 tile drawn from its meshes, as MeshTerrain.heights draws it (no Mapterhorn behind: the scene's own ground then) */
+  private async fineTile(x: number, y: number): Promise<Float32Array | null> {
+    if (this.ready && !(await this.ready())) return null;
+    const n = 2 ** FINE_Z;
+    const lat = (t: number) => Math.atan(Math.sinh(Math.PI * (1 - (2 * t) / n))) / D;
+    const west = (x / n) * 360 - 180,
+      east = ((x + 1) / n) * 360 - 180;
+    const g = this.fineG;
+    const ms: QuantizedMesh[] = [];
+    for (const [gx, gy] of geodeticTilesOver(g, west, lat(y + 1), east, lat(y))) {
+      const url = this.tileUrl(g, gx, gy);
+      if (!url) continue;
+      for (let attempt = 0; attempt < 2; attempt++)
+        try {
+          this.requests++;
+          ms.push(decodeQuantizedMesh(await this.fetchBytes(url), geodeticTileBox(g, gx, gy)));
+          break;
+        } catch (e) {
+          if (attempt === 1 && this.errors.length < 4) this.errors.push(String(e).slice(0, 220));
+        }
+    }
+    if (!ms.length) return null;
+    return drawMeshesSliced(ms, TILE, (lon, la) => [
+      ((lon - west) / (east - west)) * TILE,
+      (((1 - Math.asinh(Math.tan(la * D)) / Math.PI) / 2) * n - y) * TILE,
+    ]);
+  }
   /** the meshes within `reach` metres of a place [°] */
   async prepare(lat: number, lon: number, reach: number) {
     if (this.ready && !(await this.ready())) return;
@@ -479,7 +582,7 @@ export class MeshGround {
 }
 export class SwissGround extends MeshGround {
   constructor(fetchBytes: (url: string) => Promise<ArrayBuffer>) {
-    super(fetchBytes, SWISS_GROUND_G, swissTerrainUrl);
+    super(fetchBytes, SWISS_GROUND_G, swissTerrainUrl, undefined, swissTerrainLevel(FINE_Z));
   }
 }
 export class LuxGround extends MeshGround {
@@ -489,6 +592,7 @@ export class LuxGround extends MeshGround {
       LUX_GROUND_G,
       (g, x, y) => (inTileRanges(luxLayerAvailable, g, x, y) ? luxTerrainUrl(g, x, y) : null),
       loadLuxLayerJson,
+      luxTerrainLevel(FINE_Z),
     );
   }
 }
