@@ -1,7 +1,9 @@
 // The lighthouses' beams in the air (PLAN-PHARES-AAA PH5): a pixel's ray from the eye, the light of each beam scattered once by the
 // haze towards it — src/world/lighthouses/beams.ts beamRadiance, its reference on the CPU (the same integral, the same samples):
 // in the horizontal plane at the lantern, by the angle seen from it, over ±3 widths of the beam's axis. Added to the image after the
-// temporal histories (a beam turning leaves no trail), stopped by what the scene's depth holds nearer.
+// temporal histories (a beam turning leaves no trail), stopped by what the scene's depth holds nearer. Drawn at half the image's
+// resolution (a quarter of its pixels) then brought up by lighthouse-beams-up.wgsl — the beams are soft but for the outlines the
+// depth keeps; P.proj.zw the size of the image drawn, the half one then.
 struct Params { proj:vec4f, scale:vec4f, depthSize:vec4f, eye:vec4f }
 struct Beam { o:vec4f, axis:vec4f, up:vec4f, rgb:vec4f }
 @group(0) @binding(0) var<uniform> P:Params;
@@ -123,5 +125,7 @@ fn heightStretches(a:f32,b:f32,c:f32,t0:f32,t1:f32)->Stretches {
     }
     sum+=b.rgb.rgb*L;
   }
-  return vec4f(sum*P.scale.y,0.0);
+  // (alpha: the ray's reach [m] — the half-resolution image's own depth, read by lighthouse-beams-up.wgsl to keep the outlines;
+  // the full-resolution draw blends it away)
+  return vec4f(sum*P.scale.y,tmax);
 }

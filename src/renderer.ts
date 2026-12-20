@@ -10559,6 +10559,8 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
         eye.map((x) => -x),
         this.prof.pass("lighthouse beams").timestampWrites,
         [t.width, t.height],
+        this.lighthouseBeamsHalf,
+        this.lighthouseBeamsHalf ? this.prof.pass("lighthouse beams: up").timestampWrites : undefined,
       );
     }
     if (s && this.dofOn(s, t)) {
@@ -12688,6 +12690,9 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
   lighthouseBeams: import("./world/lighthouses/beams").Beam[] = [];
   lighthouseHaze = 3.912 / 20_000;
   private lighthouseBeamRenderer: LighthouseBeamRenderer | null = null;
+  /** a measure's lever (20 Dec 2026): the beams drawn at half resolution then brought up (true), else whole — the A/B of
+   *  tests/e2e/probes/phares-cost; not a setting */
+  lighthouseBeamsHalf = true;
   /** (Sam, 19 Dec 2026) the lamps' glitter on the sea (sim.ts ← controller/lighthouses.ts ← world/lighthouses/glints.ts) and the sea
    *  under the eye; null: none */
   lighthouseGlints: { glints: import("./world/lighthouses/glints").Glint[]; sea: import("./world/lighthouses/glints").GlintSea } | null =

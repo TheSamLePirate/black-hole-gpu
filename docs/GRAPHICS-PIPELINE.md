@@ -439,7 +439,18 @@ profondeur.
 - **Unités** : luminance en cd/m² convertie par `luxUnit` (l'unité de la scène par nit, sans le gain des points), puis par la
   pré-exposition. Le jour l'efface, la nuit le montre.
 - **Limites** : l'ombre du relief sur le pinceau n'est pas calculée, la Terre est prise plate sur 40 km.
-- **Coût mesuré (PH8, 19 déc., commit 8c78d3773, sonde `probes/phares-cost`, médiane `lastGpuMs` sur 90 images, réglage
+- **Demi-résolution (20 déc.)** : le pinceau est calculé dans sa propre image `lighthouse beams (half)` (rgba16float, la moitié de la
+  cible en largeur et en hauteur : un quart des pixels), la portée du rayon en alpha, puis la passe **`lighthouse beams: up`**
+  (`src/shaders/lighthouse-beams-up.wgsl`) l'ajoute à la cible : les quatre échantillons autour du pixel, pondérés bilinéairement et par
+  l'écart de leur portée à la sienne (5 %), celui de portée la plus proche à travers un contour. Le contour d'une tour, d'une falaise
+  reste net. Levier de mesure `renderer.lighthouseBeamsHalf` (vrai par défaut ; faux : le dessin entier, l'ancien chemin, à retirer
+  au lot de retrait suivant si l'A/B le confirme). Sonde `probes/phares-cost` `PHC_HALF_ONLY=1` (half, full, full, half).
+  **Mesuré** (20 déc., kerr-mini plein écran, image interne 864×486, run `20261220-004825-phc-half`, médiane `lastGpuMs` sur 90 images,
+  ordre B A A B) : Créac'h de nuit à 3 km, demi 23,9 / 23,9 ms contre entier 26,9 / 25,7 ms, **−2,4 ms** ; à 15 km, demi 27,2 / 30,4
+  contre entier 29,2 / 31,3 (la machine chauffant le long du run), **−1,5 ms** en moyenne. Le profileur prête 3,3–3,9 ms au calcul et
+  3,7–4,2 ms à `up` (5,8–6,2 ms au dessin entier) : ses attributions ne valent pas sur Apple, la médiane de l'image fait foi. Témoins :
+  `up` présent en demi, absent en entier. M1 Max non mesuré (ce Mac occupé). Données `docs/progress/phares/cost-half/phc-mini.json`.
+- **Coût mesuré (PH8, 19 déc., commit 8c78d3773, avant la demi-résolution — périmé pour le coût actuel, sonde `probes/phares-cost`, médiane `lastGpuMs` sur 90 images, réglage
   `lighthouseBeams` éteint puis allumé)** : Créac'h de nuit à 3 km et à 15 km, **kerr-mini** (plein écran, image interne 864×486,
   run `20261219-220151-phares-cost`) **+1,9 et +2,7 ms** ; **M1 Max** (avec fenêtre, 1350×876) **+4,7 et +4,4 ms**. Le profileur
   attribue 4–6 ms au libellé, et 2,1 ms à `lighthouse lamps` dont l'A/B ne montre rien (artefact d'attribution d'Apple).
@@ -2925,9 +2936,9 @@ Paris jusqu'à `earthSettled` » chronométré par étape.
 
 <!-- pipeline-inventory:begin (bun scripts/pipeline-inventory.ts --write) -->
 
-_Généré le 2026-12-19T22:00:38Z sur `70040607f` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
+_Généré le 2026-12-19T23:49:00Z sur `1a7501901` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
 
-**157 sites de création de pipeline** (105 rendu, 52 calcul, dont 114 asynchrones) et 62 `createShaderModule` dans 46 fichiers ; **61 programmes WGSL** (26 fichiers .wgsl, 35 chaînes dans le TypeScript) ; **80 libellés de passes** du profileur GPU (+ 15 sites à libellé dynamique).
+**157 sites de création de pipeline** (105 rendu, 52 calcul, dont 114 asynchrones) et 63 `createShaderModule` dans 46 fichiers ; **62 programmes WGSL** (27 fichiers .wgsl, 35 chaînes dans le TypeScript) ; **81 libellés de passes** du profileur GPU (+ 15 sites à libellé dynamique).
 
 #### A.1 Sites de création de pipeline, par fichier
 
@@ -2977,7 +2988,7 @@ _Généré le 2026-12-19T22:00:38Z sur `70040607f` (arbre de travail). Ne pas é
 | `src/telescope/deep-sky-pass.ts` | 1 | 0 | 1 | 1 |
 | `src/traffic/light-renderer.ts` | 1 | 0 | 1 | 1 |
 | `src/ui/map3d/gpu.ts` | 1 | 0 | 1 | 1 |
-| `src/world/lighthouses/beam-renderer.ts` | 1 | 0 | 1 | 1 |
+| `src/world/lighthouses/beam-renderer.ts` | 1 | 0 | 2 | 1 |
 | `src/world/lighthouses/glint-renderer.ts` | 1 | 0 | 1 | 1 |
 
 <details><summary>Détail des sites (fichier:ligne, type, libellé, points d'entrée)</summary>
@@ -3030,10 +3041,10 @@ _Généré le 2026-12-19T22:00:38Z sur `70040607f` (arbre de travail). Ne pas é
 | `src/renderer.ts:2152` | compute async | — | — |
 | `src/renderer.ts:8034` | compute async | — | `ep` |
 | `src/renderer.ts:9057` | compute async | — | — |
-| `src/renderer.ts:13136` | compute async | `cloudShadow` | `cloudShadow` |
-| `src/renderer.ts:13219` | compute async | `cloudLightVolume` | `cloudLightVolume` |
-| `src/renderer.ts:13302` | compute async | `skyAmbient` | `skyAmbient` |
-| `src/renderer.ts:16256` | compute async | `precision probe` | `probe` |
+| `src/renderer.ts:13141` | compute async | `cloudShadow` | `cloudShadow` |
+| `src/renderer.ts:13224` | compute async | `cloudLightVolume` | `cloudLightVolume` |
+| `src/renderer.ts:13307` | compute async | `skyAmbient` | `skyAmbient` |
+| `src/renderer.ts:16261` | compute async | `precision probe` | `probe` |
 | `src/scanner/pass.ts:261` | compute async | `scanner` | `scan` |
 | `src/sea/fft-gpu.ts:131` | compute | — | — |
 | `src/ship.ts:1039` | compute | — | `vs`, `fsJetGlass` |
@@ -3139,7 +3150,7 @@ _Généré le 2026-12-19T22:00:38Z sur `70040607f` (arbre de travail). Ne pas é
 | `src/vegetation/tree-near.ts:334` | render async | `near tree geometry` | `nearTreeVs`, `nearTreeFs` |
 | `src/vegetation/tree-near.ts:342` | render async | `near tree shadow` | `nearTreeShadowVs`, `nearTreeShadowFs` |
 | `src/vegetation/tree-near.ts:350` | render async | `near tree cut proxy` | `nearProxyVs`, `nearProxyFs` |
-| `src/world/lighthouses/beam-renderer.ts:36` | render async | `lighthouse beams` | `vs`, `fs` |
+| `src/world/lighthouses/beam-renderer.ts:38` | render async | `lighthouse beams` | `vs`, `fs` |
 | `src/world/lighthouses/glint-renderer.ts:37` | render async | `lighthouse glints` | `vs`, `fs` |
 
 </details>
@@ -3174,8 +3185,8 @@ _Généré le 2026-12-19T22:00:38Z sur `70040607f` (arbre de travail). Ne pas é
 | `src/system/earth-swell.ts:111` | 164 | swellInit (c), swellFinish (c) |
 | `src/system/bc-encode.ts:13` | 163 | bc7 (c), bc5 (c) |
 | `src/shaders/endurance.wgsl` | 145 | vs (v), fs (f), compVs (v), compFs (f) |
+| `src/shaders/lighthouse-beams.wgsl` | 132 | vs (v), fs (f) |
 | `src/system/terrain-raster.ts:51` | 131 | seaVs (v), seaFs (f), seaResolve (c) |
-| `src/shaders/lighthouse-beams.wgsl` | 128 | vs (v), fs (f) |
 | `src/noise3d.ts:130` | 123 | sculptGiant (c) |
 | `src/crew/sys3d/gpu.ts:9` | 101 | vl (v), fl (f), vd (v), fd (f) |
 | `src/system/body-raster.ts:103` | 90 | bodyHeights (c), bodyVs (v), bodySunVs (v), bodyCloudVs (v), bodyCloudFs (f), bodyFs (f) |
@@ -3191,6 +3202,7 @@ _Généré le 2026-12-19T22:00:38Z sur `70040607f` (arbre de travail). Ne pas é
 | `src/system/earth-maps.ts:205` | 59 | vs (v), face (f), lights (f), elev (f), downSrgb (f), downLin (f), downLights (f) |
 | `src/studio/accumulate.ts:8` | 58 | add (c), resolve (c) |
 | `src/system/thermal-view.ts:157` | 55 | fullVs (v), compositeFs (f) |
+| `src/shaders/lighthouse-beams-up.wgsl` | 52 | vs (v), fs (f) |
 | `src/system/hd-maps.ts:122` | 52 | vs (v), copy (f), fromSeas (f), fromDem (f), fromHeight (f), downSrgb (f), downLin (f), downDem (f) |
 | `src/shaders/sky.wgsl` | 40 | decode (c), down (c) |
 | `src/crew/draw/earth.ts:45` | 38 | vs (v), fs (f) |
@@ -3260,21 +3272,22 @@ _Généré le 2026-12-19T22:00:38Z sur `70040607f` (arbre de travail). Ne pas é
 | `lighthouse lamps` | `src/renderer.ts:10518` | 1 |
 | `lighthouse glints` | `src/renderer.ts:10540` | 1 |
 | `lighthouse beams` | `src/renderer.ts:10560` | 1 |
-| `depth of field` | `src/renderer.ts:10587` | 1 |
-| `lens flare meter` | `src/renderer.ts:10597` | 1 |
-| `light meter` | `src/renderer.ts:10623` | 1 |
-| `display` | `src/renderer.ts:12616` | 2 |
-| `clouds' shadow map` | `src/renderer.ts:13169` | 1 |
-| `clouds' light volume` | `src/renderer.ts:13251` | 1 |
-| `sky ambient` | `src/renderer.ts:13334` | 1 |
-| `clouds' history` | `src/renderer.ts:14157` | 1 |
-| `body raster heights` | `src/renderer.ts:14884` | 1 |
-| `scenery raster cull` | `src/renderer.ts:15195` | 1 |
-| `ground occlusion` | `src/renderer.ts:15239` | 1 |
-| `trees' shadow map` | `src/renderer.ts:15244` | 1 |
-| `horizon bake` | `src/renderer.ts:15543` | 1 |
-| `gis drape` | `src/renderer.ts:15750` | 1 |
-| `gis lines` | `src/renderer.ts:15769` | 1 |
+| `lighthouse beams: up` | `src/renderer.ts:10563` | 1 |
+| `depth of field` | `src/renderer.ts:10589` | 1 |
+| `lens flare meter` | `src/renderer.ts:10599` | 1 |
+| `light meter` | `src/renderer.ts:10625` | 1 |
+| `display` | `src/renderer.ts:12618` | 2 |
+| `clouds' shadow map` | `src/renderer.ts:13174` | 1 |
+| `clouds' light volume` | `src/renderer.ts:13256` | 1 |
+| `sky ambient` | `src/renderer.ts:13339` | 1 |
+| `clouds' history` | `src/renderer.ts:14162` | 1 |
+| `body raster heights` | `src/renderer.ts:14889` | 1 |
+| `scenery raster cull` | `src/renderer.ts:15200` | 1 |
+| `ground occlusion` | `src/renderer.ts:15244` | 1 |
+| `trees' shadow map` | `src/renderer.ts:15249` | 1 |
+| `horizon bake` | `src/renderer.ts:15548` | 1 |
+| `gis drape` | `src/renderer.ts:15755` | 1 |
+| `gis lines` | `src/renderer.ts:15774` | 1 |
 | `ship probe: mips` | `src/ship.ts:2606` | 1 |
 | `ship probe: GGX` | `src/ship.ts:2618` | 1 |
 | `ship probe: SH` | `src/ship.ts:2625` | 1 |
@@ -3304,13 +3317,13 @@ Libellés dynamiques (calculés à l'exécution) :
 - `src/renderer.ts:8994` — `label`
 - `src/renderer.ts:8995` — `label`
 - `src/renderer.ts:10407` — `label`
-- `src/renderer.ts:14069` — `label`
-- `src/renderer.ts:14890` — `label`
-- `src/renderer.ts:14935` — `label`
-- `src/renderer.ts:15224` — `label`
-- `src/renderer.ts:15270` — `label`
-- `src/renderer.ts:16406` — `label`
-- `src/renderer.ts:16416` — `label`
+- `src/renderer.ts:14074` — `label`
+- `src/renderer.ts:14895` — `label`
+- `src/renderer.ts:14940` — `label`
+- `src/renderer.ts:15229` — `label`
+- `src/renderer.ts:15275` — `label`
+- `src/renderer.ts:16411` — `label`
+- `src/renderer.ts:16421` — `label`
 - `src/ship.ts:993` — `label`
 
 #### A.3b Passes jamais chronométrées (ni libellé du profileur, ni horodatage transmis)
@@ -3346,7 +3359,7 @@ Leur coût n'apparaît que dans l'intervalle de complétion de la frame (ou d'un
 | giant cloud formations | `src/noise3d.ts:400` |
 | render pass | `src/renderer.ts:6326` |
 | compute pass | `src/renderer.ts:10130` |
-| compute pass | `src/renderer.ts:16276` |
+| compute pass | `src/renderer.ts:16281` |
 | compute pass | `src/sea/fft-gpu.ts:275` |
 | compute pass | `src/sea/fft-gpu.ts:279` |
 | render pass | `src/ship.ts:4175` |

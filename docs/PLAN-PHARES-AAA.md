@@ -321,3 +321,15 @@
   demande les hauts-fonds connus (OSM `seamark`, roches découvrantes), non faits. Coût non mesuré. La scène J0 (10 juillet, hors de
   la fenêtre des prévisions) n'en dépend pas, non vérifié en e2e.
 
+### 2026-12-20 — Les pinceaux en demi-résolution (demande de Sam, mode speed)
+
+- **Plafond (règle 1)** : les pinceaux coûtaient +1,9 à +2,7 ms sur kerr-mini, +4,4 à +4,7 ms sur le M1 Max (PH8) ; ce lot ne peut pas
+  rendre plus.
+- **Fait** : calcul dans une image au quart des pixels (sa portée en alpha), puis `lighthouse beams: up` (`lighthouse-beams-up.wgsl`)
+  l'ajoute en pleine résolution, pondéré par l'écart des profondeurs (contours nets). Levier `renderer.lighthouseBeamsHalf` ; sonde
+  `phares-cost` `PHC_HALF_ONLY=1` et ses témoins.
+- **Mesuré** (kerr-mini, run `20261220-004825-phc-half`, B A A B) : **−2,4 ms** à 3 km (23,9 contre 26,3 ms), **−1,5 ms** à 15 km :
+  l'essentiel du coût des pinceaux rendu sur le mini. M1 Max non mesuré (Mac occupé par l'autre session).
+- **Image** : comparaison au même instant (temps du jeu en pause) en file sur kerr-mini derrière le film de l'autre session — **pas
+  encore vue**. **Retrait de l'ancien chemin** (le dessin entier) au lot suivant si l'image le confirme (règle 2).
+

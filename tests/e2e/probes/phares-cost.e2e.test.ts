@@ -13,13 +13,16 @@ import { gpuTimes, passesJs } from "../lib/bridge-views";
 // (renderer.lastGpuMs p50/p95). The towers have no pass of their own: their cost is read in the summed passes' difference.
 // Positive witness: at night the « lighthouse beams » pass is there with the beams on and gone with them off; negative: off vs off.
 // Run on both Macs (one IGN-heavy job at a time across the lab: Ouessant and Cordouan are IGN). Results: <OUT>/phc-<side>.json and a
-// shot per view and side (<OUT>/<side>-<view>-<lever>.png). PHC_VIEWS=key,key: some views only.
+// shot per view and side (<OUT>/<side>-<view>-<lever>.png). PHC_VIEWS=key,key: some views only. At night, the beams at half resolution
+// vs whole (renderer.lighthouseBeamsHalf, 20 Dec 2026): half, full, full, half — PHC_HALF_ONLY=1 that alone.
 // Duration: ~6–8 min (this Mac, headless, tiles on the disk).
 // Done when: each view measured on every side with ≥ 20 profiled frames, the beams' pass seen only with them on at night, no GPU error.
 
 const OUT = process.env.PHC_OUT ?? process.env.AB_OUT ?? "docs/progress/phares/cost";
 const SIDE = `${process.env.AB_SIDE ?? "X"}${process.env.AB_RUN ?? ""}`;
 const SCALE = Number(process.env.PHC_SCALE ?? 0.75);
+/** PHC_HALF_ONLY=1: at night only the beams' half-resolution A/B (half, full, full, half) — the night views alone then */
+const HALF_ONLY = process.env.PHC_HALF_ONLY === "1";
 const NIGHT = "2026-12-19T22:30:00Z";
 const DAY = "2026-12-19T12:00:00Z";
 
@@ -37,7 +40,7 @@ const ALL: View[] = [
   { key: "day-cordouan", label: "Cordouan by day, its tower close", query: "Cordouan", when: DAY, look: {} },
 ];
 const only = process.env.PHC_VIEWS?.split(",");
-const VIEWS = only ? ALL.filter((v) => only.includes(v.key)) : ALL;
+const VIEWS = (only ? ALL.filter((v) => only.includes(v.key)) : ALL).filter((v) => !HALF_ONLY || v.when === NIGHT);
 
 type Prof = { frames: number; sum: number; passes: Record<string, number>; w: number; h: number };
 type Side = { lever: string; prof: Prof; gpu: { p50: number; p95: number; n: number; fps: number }; state: Record<string, unknown> };
@@ -85,13 +88,20 @@ describe.skipIf(!E2E)("lighthouses: the GPU's cost pass by pass", () => {
         await app.js(`(() => { __bh.forceScale(${SCALE}); __bh.touch(); return 1; })()`);
         await settle();
         const night = v.when === NIGHT;
-        const levers: [string, () => Promise<unknown>][] = [
-          ["on", () => set("lighthouses", true)],
-          ["off", () => set("lighthouses", false)],
-          ["off2", async () => {}],
-          ["on2", () => set("lighthouses", true)],
-        ];
-        if (night) levers.push(["beams-off", () => set("lighthouseBeams", false)], ["beams-on", () => set("lighthouseBeams", true)]);
+        const half = (on: boolean) => app.js(`(() => { __bh.renderer.lighthouseBeamsHalf = ${on}; __bh.touch(); return 1; })()`);
+        const levers: [string, () => Promise<unknown>][] = HALF_ONLY
+          ? []
+          : [
+              ["on", () => set("lighthouses", true)],
+              ["off", () => set("lighthouses", false)],
+              ["off2", async () => {}],
+              ["on2", () => set("lighthouses", true)],
+            ];
+        if (night && !HALF_ONLY)
+          levers.push(["beams-off", () => set("lighthouseBeams", false)], ["beams-on", () => set("lighthouseBeams", true)]);
+        // (20 Dec 2026: the beams at half resolution vs whole — B A A B, the two « half » and the two « full » the A/A)
+        if (night)
+          levers.push(["half", () => half(true)], ["full", () => half(false)], ["full2", async () => {}], ["half2", () => half(true)]);
         const sides: Side[] = [];
         for (const [lever, apply] of levers) {
           await apply();
@@ -112,11 +122,19 @@ describe.skipIf(!E2E)("lighthouses: the GPU's cost pass by pass", () => {
         results.push({ view: v.key, sides });
         // (the witnesses: the beams' pass at night only with the beams on; none with the lighthouses off)
         const by = (l: string) => sides.find((s) => s.lever === l)!;
-        expect(by("off").prof.passes["lighthouse lamps"] ?? 0).toBe(0);
-        expect(by("off").prof.passes["lighthouse beams"] ?? 0).toBe(0);
-        if (night) {
+        if (!HALF_ONLY) {
+          expect(by("off").prof.passes["lighthouse lamps"] ?? 0).toBe(0);
+          expect(by("off").prof.passes["lighthouse beams"] ?? 0).toBe(0);
+        }
+        if (night && !HALF_ONLY) {
           expect(by("on").prof.passes["lighthouse beams"]).toBeGreaterThan(0);
           expect(by("beams-off").prof.passes["lighthouse beams"] ?? 0).toBe(0);
+        }
+        // (the half's witnesses: « lighthouse beams: up » drawn at half resolution only)
+        if (night) {
+          expect(by("half").prof.passes["lighthouse beams: up"]).toBeGreaterThan(0);
+          expect(by("full").prof.passes["lighthouse beams: up"] ?? 0).toBe(0);
+          await half(true);
         }
       },
       10 * 60_000,

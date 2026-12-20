@@ -231,6 +231,15 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2026-12-20 01:45 UTC — Les pinceaux des phares en demi-résolution (§8)
+
+- **Contribution** : le seul poste lourd des phares ramené (§8, 30 images/s du mini). Branche `feat/phares-aaa`.
+- **Changements** : `beam-renderer.ts` (deux passes : demi-résolution, `lighthouse beams: up`), `lighthouse-beams-up.wgsl`, levier
+  `renderer.lighthouseBeamsHalf`, sonde `phares-cost` (`PHC_HALF_ONLY`). GRAPHICS-PIPELINE, BH-API, PLAN-PHARES-AAA.
+- **Preuves** : *mesuré* kerr-mini −2,4 ms (3 km) et −1,5 ms (15 km), médiane `lastGpuMs`, B A A B, témoins de la passe `up` ;
+  *vérifié* tsc, `check-wgsl` 111/111, tests des pinceaux. **Non fait** : M1 Max ; la comparaison d'image au même instant (en file) ;
+  le retrait de l'ancien chemin.
+
 ### 2026-12-19 22:30 UTC — La mer : déferlement borné au rivage, écume en traînées, mer accordée à la météo (§19)
 
 - **Contribution** : une mer cohérente avec la météo choisie et une écume crédible sur les côtes rocheuses (§19, stabilité de l'image).
