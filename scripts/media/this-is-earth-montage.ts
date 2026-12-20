@@ -82,6 +82,27 @@ const BOATS_CUT: Cut = [
   { name: "phare-47", title: "", line: "", next: "cut" },
   { name: "avion-47", title: "A320 · AU DÉPART DE BORDEAUX", line: "En montée vers 2 300 m, cap sur le couchant", capIn: 13 },
 ];
+// « This is Edmunds » (Sam, 20 Dec 2026: « sur le modèle de This is Earth details, fais une super vidéo sur la planète Edmund avec tous
+// les détails, les biomes, les POI, les arbres, les oiseaux… ») — promo-edmunds.e2e.test.ts's five chapters, a dip to black between them.
+const EDMUNDS_CUT: Cut = [
+  { name: "monde", title: "EDMUNDS", line: "Système de Gargantua — un monde tourné pour toujours vers son étoile" },
+  { name: "descente", title: "LE CONTINENT ROUGE", line: "De 1 200 km d’altitude jusqu’à l’erg" },
+  { name: "erg", title: "L’ERG DORÉ", line: "Des dunes ridées par le vent, à perte de vue" },
+  { name: "arche", title: "LES ARCHES DE GRÈS", line: "Sculptées par le sable, sous un soleil qui ne se couche pas" },
+  { name: "wolf", title: "LE SITE DE WOLF EDMUNDS", line: "Son module et sa balise, tels qu’il les a laissés" },
+  { name: "camp", title: "LE CAMP DE BRAND", line: "La première base humaine, sur sa terrasse de 380 m", next: "fadeblack" },
+  { name: "oasis", title: "L’OASIS DU CANYON", line: "Une forêt de K2 autour de son lagon" },
+  { name: "arche-oasis", title: "L’ARCHE DU LAGON", line: "84 m de portée au-dessus des arbres" },
+  { name: "mantas", title: "LES RAIES DU CIEL", line: "Elles tournent sur les ascendances, au-dessus du lagon" },
+  { name: "striders", title: "LES ARPENTEURS", line: "Une harde qui paît à l’ombre des arbres" },
+  { name: "cote", title: "LA CÔTE TURQUOISE", line: "Une station Lazarus face à la mer", next: "fadeblack" },
+  { name: "caldera", title: "LA CALDEIRA D’OBSIDIENNE", line: "Sources chaudes, vapeurs et orgues de basalte" },
+  { name: "cordillere", title: "LA CORDILLÈRE", line: "Des neiges à 5 000 m, sous le disque de K2" },
+  { name: "pole", title: "LE PÔLE SUD", line: "K2 à 6° au-dessus de l’horizon, pour toujours", next: "fadeblack" },
+  { name: "crepuscule", title: "LE TERMINATEUR", line: "Là où le jour finit : un crépuscule sans fin" },
+  { name: "orage", title: "L’ORAGE", line: "Un front de nuages sur l’oasis" },
+  { name: "fin", title: "", line: "" },
+];
 type Film = {
   cut: Cut;
   title: string;
@@ -135,6 +156,20 @@ const FILMS: Record<string, Film> = {
       "Navires et avion inventés pour le film, décrits comme l’AIS et l’ADS-B les décriraient",
       "Relief et images : IGN · ETOPO 2022 (NOAA) · Copernicus Sentinel-2 (ESA WorldCover, EOX) · Mapzen Terrarium",
       "Phares : © OpenStreetMap contributors (ODbL), Wikidata · Cordouan modélisé d’après ses sources",
+    ],
+  },
+  edmunds: {
+    cut: EDMUNDS_CUT,
+    title: "THIS IS EDMUNDS",
+    out: "this-is-edmunds",
+    capY: 0,
+    end: ["THIS IS EDMUNDS", "un monde de l’autre côté du trou de ver"],
+    credits: [
+      "Toutes les images sont rendues par le moteur du jeu, en WebGPU, image par image — caméra libre",
+      "",
+      "Edmunds : un monde du jeu — relief, biomes, forêts, faune, nuages et météo générés par le moteur",
+      "Éclairé par K2, une étoile en rotation synchrone — la lumière de chaque lieu est fixe",
+      "Système de Gargantua : la métrique de Kerr, tracée par le moteur",
     ],
   },
 };

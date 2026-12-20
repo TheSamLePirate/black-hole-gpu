@@ -1821,7 +1821,7 @@ R reconstruction/sortie, S ombres/sondes amorties, Z hors budget (diagnostic, ch
 | E10c | Camp de Brand sur Edmunds (3 passes : `edmunds camp: shadow map`, `edmunds camp`, `edmunds camp composite`, non chronométrées) | `jwst.wgsl` (`src/camp.ts`, `src/shaders/jwst.wgsl` avec matériaux émissifs `4`/`5`, boîte commune `src/meshbox.ts`) | Près d'Edmunds (`-4° S, 123° E`, terrasse aplanie à 380 m), **prêt** (rien sur le GPU avant l'approche : 3 pipelines **asynchrones** et maillage procédural CPU créés à < 50 km — `CAMP_PREPARE_KM`), < 25 km (`CAMP_DRAW_KM`), rayon apparent ≥ 1,5 px ; `edmunds camp: shadow map` à ≥ 24 px ; buffers GPU libérés après 60 s au-delà de 80 km (`CAMP_RELEASE_KM`). **Non mesuré** | `sceneDepth` → `hdr` ; **et → `taau image`** quand le TAAU tourne (`edmunds camp composite (shown)`) | M |
 | E10d | Nuages volumétriques 3D d'Edmunds (3 passes : `edmunds clouds march`, `edmunds clouds composite`, `edmunds clouds composite (shown)`, non chronométrées) | `edmunds-clouds.wgsl` (`src/edmunds-clouds.ts`, `src/shaders/edmunds-clouds.wgsl`) | Près d'Edmunds (< 32 km, préparé paresseusement < 45 km), piloté par tout le système météo de la Terre (`weatherHere` + `weatherGpu` → 3 couches volumétriques, rideaux de pluie, brouillard de vallée). **Non mesuré** | `sceneDepth` → texture demi-résolution `rgba16float` → `hdr` et `taau image` | M |
 | E10e | Forêt 3D K2 d'Edmunds (2 passes : `edmunds 3d forest`, `edmunds 3d forest (shown)`, non chronométrées) | `edmunds-forest.wgsl` (`src/edmunds-forest.ts`, `src/shaders/edmunds-forest.wgsl`) | Près d'Edmunds (< 8 km, préparé paresseusement < 15 km), réutilise les 12 modèles d'arbres 3D `assets/trees/trees.bin` placés de façon déterministe par biome (oasis, galeries de canyon, palmiers côtiers, conifères alpins). **Non mesuré** | `sceneDepth` → `hdr` et `taau image` | M |
-| E10f | Merveilles géologiques & POI d'Edmunds (3 passes : `edmunds props`, `edmunds props composite`, `edmunds props composite (shown)`, non chronométrées) | `jwst.wgsl` (`src/edmunds-props.ts`, boîte commune `src/meshbox.ts`) | Près d'Edmunds (< 12 km, préparé paresseusement < 20 km) : arches naturelles traversables, cheminées de fées, geysers/panaches géothermaux, cascades, site d'atterrissage de Wolf Edmunds, stations scientifiques solaires et planeurs thermiques. **Non mesuré** | `sceneDepth` → `hdr` et `taau image` | M |
+| E10f | Merveilles géologiques & POI d'Edmunds (3 passes : `edmunds props`, `edmunds props composite`, `edmunds props composite (shown)`, non chronométrées) | `jwst.wgsl` (`src/edmunds-props.ts`, boîte commune `src/meshbox.ts`) | Près d'Edmunds (< 12 km, préparé paresseusement < 20 km) : arches naturelles traversables, cheminées de fées, geysers/panaches géothermaux, cascades, site d'atterrissage de Wolf Edmunds, stations scientifiques solaires et planeurs thermiques. **Depuis le 20 déc. 2026, les raies du ciel (Sky-Mantas) volent** : matériau `6` (`GLIDER_KIND`), chaque sommet porte dans `part` son écart au centre de l'oiseau (octets biaisés, pas de 4 cm) et l'angle de l'oiseau sur son cercle, dans `n.w` le rayon du cercle (÷ 128 m) ; `jwst.wgsl glide()` les fait tourner autour du centre du vol (9,5 m/s, inclinées dans le virage), monter et descendre, et battre des ailes par moments, sur l'horloge du film (`u.comp.z` = `timeS` mod 3 600 s). Leur ombre n'est pas portée : `vsMeshSun` (`edmunds-forest.wgsl`, l'ombre des maillages au soleil) lit désormais la couleur (`@location(2)`, `unorm8x4` à l'octet 16) et rejette le matériau 6. Coût **non mesuré** (quelques dizaines d'opérations par sommet d'oiseau, 15 sommets par oiseau) |  `sceneDepth` → `hdr` et `taau image` | M |
 | E11 | `character solar shadow`, `character shadow on traced terrain`, `grass: shade, footprints, blades`, `low cover: clumps`, `character HDR` / `character and grass HDR` | `character.wgsl` (`character-renderer.ts:918–1030`) | marcheur, herbe ou couvert bas ; **avant E5 sur l'image vivante** (voir sous le tableau) | `sceneDepth`, SH, ombre → `hdr` + occulteur + **mouvement** | M |
 
 | E12 | `ship: shadow map`, `ship: shading (MSAA)`, `ship: own mask`, `ship: hull distance`, `ship: thrusters and plasma` (+ clear des panaches non chronométré) ; **9 déc. 2026, petites machines (auto au tier ≤ 1)** : `lightCraftShadow` — les deux cartes d'ombre (`ship: shadow maps`, depth32float) en 2048×1024 au lieu de 4096×2048, 8 Mio au lieu de 32, refaites et reliées (tracer, marcheur) au changement ; `lightCockpitScreens` (9 déc. 2026, décision de Sam, auto au tier ≤ 1) — l'atlas des écrans de l'A320 (`ship: the A320's displays`, rgba8unorm-srgb, désormais nommé) en 2048² au lieu de 4096², 8 niveaux, 21 Mio au lieu de 85 : chaque écran toujours dessiné sur sa toile 1024² puis réduit à sa case de 512² (`DuSet` `small`, `drawImage` lissé) avant la copie, les cases aux mêmes fractions de l'atlas (UV du poste inchangés), l'atlas et le `DuSet` refaits au changement (`ship.setLightScreens`, `craft-feed.ts`) — à KLAX en vue cockpit, l'atlas 4096² arrivait avec l'AP (WebGPU 1 310 Mio) et le processus GPU était tué ; gain non mesuré au moment du lot ; `lightCraftMaps` étendu à l'A320 — ses deux tableaux bc7 sans leur niveau 4096 (`a320Skip`, chaque écriture via `putA320`), 32 Mio au lieu de 128 — non mesurés depuis | `ship.wgsl` (`ship.ts:2635–3104`) | vaisseau ou engins visibles (à moins de 20 km : `craftsShown` — **depuis le 24 nov. 2026 aussi le trafic réel, les navires et les porte-avions vus sans appareil** : caméra libre, tournée, vue d'un spectateur ; `combatOthers` placés alors depuis la vue elle-même par `sim.ts`, `renderer.othersFromView`, sans œil d'appareil à ajouter — code, non mesuré ; **depuis le 1ᵉʳ déc. 2026 la flotte aérienne aussi** — ailiers, membres, ceux de la salle — dans la vue d'un spectateur en vol, `wingShips(vc)` : avant, la caméra libre n'en dessinait aucun ; coût non mesuré), **hors image vivante** (rendus hors ligne) ou `shipInScene` éteint — sinon E12a avant le temporel (la station se dessine alors après lui, contre `sceneDepth` qui le contient ; ses verres ne reflètent plus la station ; le marcheur, E11, avant lui depuis le 24 nov. 2026 : son occulteur cache la coque) | `hdr` (reflets), `sceneDepth`, env/SH → `resolved`, `plume` → display, bloom, masque cockpit suivant | M/S |
@@ -2925,7 +2925,7 @@ Paris jusqu'à `earthSettled` » chronométré par étape.
 
 <!-- pipeline-inventory:begin (bun scripts/pipeline-inventory.ts --write) -->
 
-_Généré le 2026-12-20T05:20:28Z sur `1a7501901` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
+_Généré le 2026-12-20T20:38:03Z sur `24e9789f5` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
 
 **157 sites de création de pipeline** (105 rendu, 52 calcul, dont 114 asynchrones) et 62 `createShaderModule` dans 46 fichiers ; **61 programmes WGSL** (26 fichiers .wgsl, 35 chaînes dans le TypeScript) ; **80 libellés de passes** du profileur GPU (+ 15 sites à libellé dynamique).
 
@@ -3003,13 +3003,13 @@ _Généré le 2026-12-20T05:20:28Z sur `1a7501901` (arbre de travail). Ne pas é
 | `src/crew/sys3d/gpu.ts:161` | render | — | `vd`, `fd` |
 | `src/edmunds-clouds.ts:63` | compute async | `edmunds clouds march` | `marchCs` |
 | `src/edmunds-clouds.ts:68` | render async | `edmunds clouds composite` | `compVs`, `compFs` |
-| `src/edmunds-forest.ts:557` | render async | `edmunds 3d forest` | `vs`, `fs` |
-| `src/edmunds-forest.ts:565` | render async | `edmunds far forest impostors` | `vsFar`, `fsFar` |
-| `src/edmunds-forest.ts:593` | render async | `edmunds forest sun shadow` | `vsSun`, `fsSun` |
-| `src/edmunds-forest.ts:607` | render async | `edmunds mesh sun shadow` | `vsMeshSun` |
-| `src/edmunds-forest.ts:624` | render async | `edmunds ground shadows` | `vsGroundSh`, `fsGroundSh` |
-| `src/edmunds-props.ts:964` | render async | — | — |
-| `src/edmunds-props.ts:964` | render async | `edmunds props vbuf` | — |
+| `src/edmunds-forest.ts:534` | render async | `edmunds 3d forest` | `vs`, `fs` |
+| `src/edmunds-forest.ts:542` | render async | `edmunds far forest impostors` | `vsFar`, `fsFar` |
+| `src/edmunds-forest.ts:570` | render async | `edmunds forest sun shadow` | `vsSun`, `fsSun` |
+| `src/edmunds-forest.ts:584` | render async | `edmunds mesh sun shadow` | `vsMeshSun` |
+| `src/edmunds-forest.ts:610` | render async | `edmunds ground shadows` | `vsGroundSh`, `fsGroundSh` |
+| `src/edmunds-props.ts:1040` | render async | — | — |
+| `src/edmunds-props.ts:1040` | render async | `edmunds props vbuf` | — |
 | `src/endurance.ts:162` | render | — | `vs`, `fs` |
 | `src/endurance.ts:185` | render | — | `compVs`, `compFs` |
 | `src/frame-probes.ts:86` | compute | `sharpness probe` | `main` |
@@ -3148,7 +3148,7 @@ _Généré le 2026-12-20T05:20:28Z sur `1a7501901` (arbre de travail). Ne pas é
 
 | source | lignes | points d'entrée |
 |---|---:|---|
-| `src/shaders/trace.wgsl` | 20206 | 18 entrées : cloudLightVolume, aerial, lut, main, shade, shadeMark, shadeLiteFinish, shadeWaterFinish, shadeLiteLight, shadeLite, skyFill, shadeWater, clouds, skyAmbient, cloudShadow, env, probe, shadeStars |
+| `src/shaders/trace.wgsl` | 20211 | 18 entrées : cloudLightVolume, aerial, lut, main, shade, shadeMark, shadeLiteFinish, shadeWaterFinish, shadeLiteLight, shadeLite, skyFill, shadeWater, clouds, skyAmbient, cloudShadow, env, probe, shadeStars |
 | `src/shaders/ship.wgsl` | 3111 | 40 entrées : envCopy, envDown, envGGX, envSH, ctlVs, depthVs, depthCutVs, depthCutFs, shadowCutVs, shadowCutFs, vs, mirrorVs, shadowVs, fs, hullDepthVs, hullDepthFs, ownMaskFs, plumeVs, plumeFs, glowVs, glowFs, distVs, distFs, sheathVs, sheathFs, trailVs, trailFs, lampVs, lampFs, compVs, compFs, fsCabin, fsCabinGlass, fsJetGlass, motionVs, motionCutVs, motionCutFs, motionFs, composeColor, composeSurface |
 | `src/shaders/post.wgsl` | 1416 | 18 entrées : gatherH, atrous, beamH, beamV, polgrid, resolve, down, downShip, dof, flareMeter, up, meter, stars, motionBlur, temporal, occlusion, cloudTemporal, taau |
 | `src/system/scenery-raster.ts:208` | 1283 | 31 entrées : cull, cullBoxes, clampBoxes, shadowVs, shadowFs, proxyVs, proxyFs, boxVs, boxFs, bridgeMarkFs, boxMarkVs, boxShadowVs, meshShadowVs, meshVs, meshFs, boxSolidVs, benchCull, benchQuadVs, benchVs, benchShadowVs, farCull, farVs, farQuadVs, farFs, farLampCull, farLampVs, farCarCull, farCarVs, nearCellVs, nearCellShadowVs, farShadowVs |
@@ -3156,15 +3156,15 @@ _Généré le 2026-12-20T05:20:28Z sur `1a7501901` (arbre de travail). Ne pas é
 | `src/shaders/scanner.wgsl` | 854 | scan (c) |
 | `src/shaders/character.wgsl` | 708 | 22 entrées : avatarVs, shadowVs, fs, screenVs, groundShadow, skinVs, skinShadowVs, skinFs, grassLight, grassTrample, grassBlades, grassClamp, grassVs, grassFs, stonesGrow, stonesClamp, stoneVs, stoneFs, coverGrow, coverClamp, coverVs, coverFs |
 | `src/shaders/map.wgsl` | 630 | bodyVs (v), bodyFs (f), skyVs (v), skyFs (f), bodyDepthFs (f), lineVs (v), lineFs (f), planiVs (v), planiFs (f), markVs (v), markFs (f) |
-| `src/shaders/edmunds-forest.wgsl` | 462 | vsSun (v), fsSun (f), vsMeshSun (v), vsGroundSh (v), fsGroundSh (f), vs (v), fs (f), vsFar (v), fsFar (f) |
+| `src/shaders/edmunds-forest.wgsl` | 464 | vsSun (v), fsSun (f), vsMeshSun (v), vsGroundSh (v), fsGroundSh (f), vs (v), fs (f), vsFar (v), fsFar (f) |
 | `src/system/terrain-raster.ts:186` | 431 | terrainVs (v), terrainSunVs (v), terrainFs (f), thermalVs (v), thermalFs (f), ringFs (f), wirePrep (c), wireVs (v), wireFs (f), screenVs (v), inspectFs (f) |
 | `src/shaders/forest.wgsl` | 422 |  |
 | `src/shaders/stage0.wgsl` | 409 | stage0 (c), stage0Over (c) |
 | `src/shaders/edmunds-clouds.wgsl` | 391 | marchCs (c), compVs (v), compFs (f) |
 | `src/shaders/deep-sky.wgsl` | 342 | vsDeepSky (v), fsDeepSky (f) |
+| `src/shaders/jwst.wgsl` | 304 | vs (v), shadowVs (v), fs (f), compVs (v), compFs (f) |
 | `src/shaders/gis-drape.wgsl` | 300 | vs (v), fs (f) |
 | `src/shaders/overlay.wgsl` | 279 | vsLine (v), fsLine (f), vsLineD (v), fsLineD (f), vsFull (v), fsComposite (f), fsMagVol (f), fsMagComp (f) |
-| `src/shaders/jwst.wgsl` | 267 | vs (v), shadowVs (v), fs (f), compVs (v), compFs (f) |
 | `src/shaders/seafft.wgsl` | 232 | rowsSpec (c), colsAssemble (c), mip (c), foamWorld (c) |
 | `src/shaders/gis-lines.wgsl` | 228 | segVs (v), segFs (f), veilVs (v), veilFs (f), photoVs (v), photoFs (f) |
 | `src/shaders/station.wgsl` | 223 | vs (v), shadowVs (v), fs (f), compVs (v), compFs (f) |
@@ -3329,11 +3329,11 @@ Leur coût n'apparaît que dans l'intervalle de complétion de la frame (ou d'un
 | render pass | `src/crew/sys3d/gpu.ts:255` |
 | edmunds clouds march | `src/edmunds-clouds.ts:170` |
 | render pass | `src/edmunds-clouds.ts:190` |
-| render pass | `src/edmunds-forest.ts:665` |
-| edmunds forest shadow map | `src/edmunds-forest.ts:1005` |
-| render pass | `src/edmunds-forest.ts:1045` |
-| render pass | `src/edmunds-forest.ts:1106` |
-| edmunds props | `src/edmunds-props.ts:1114` |
+| render pass | `src/edmunds-forest.ts:651` |
+| edmunds forest shadow map | `src/edmunds-forest.ts:991` |
+| render pass | `src/edmunds-forest.ts:1031` |
+| render pass | `src/edmunds-forest.ts:1092` |
+| edmunds props | `src/edmunds-props.ts:1191` |
 | endurance | `src/endurance.ts:342` |
 | endurance composite | `src/endurance.ts:369` |
 | sharpness probe | `src/frame-probes.ts:132` |

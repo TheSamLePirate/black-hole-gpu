@@ -138,7 +138,7 @@ import { basis, cameraFrame, repPose, setHolePose, setHomePose, switchAnchor } f
 import { bodyView, earthGround, earthStart, ourState, referenceBody, saturnDeparture, tiltAway } from "./system/our-side";
 import { fromBodyFixed, toBodyFixed } from "./system/our-surface";
 import { lin as lin3, sub as sub3 } from "./math/vec3";
-import { theirFlightPose, theirGroundPose, theirOrbitPose, theirSitePose, universeOf } from "./game/place";
+import { theirEyePose, theirFlightPose, theirGroundPose, theirOrbitPose, theirSitePose, universeOf } from "./game/place";
 import { CameraController, isTyping } from "./controls";
 import { effectiveBindings, freeCameraKeys } from "./input/bindings";
 import { matchKey, type KeyAction } from "./input/keymap";
@@ -11595,6 +11595,28 @@ async function main() {
     releaseFollow();
     const vc = camera.viewController();
     const time = vc.viewTime();
+    // (one of Gargantua's worlds — Edmunds' film, 20 Dec 2026 —: placed on the hole's map, at rest on the turning world, `hM` over its
+    // sphere; our side's bodyView knows only ours)
+    if (universeOf(body) === "gargantua" && body !== "gargantua") {
+      const e = theirEyePose(body, lat, lon, hM, heading, pitch, roll, time, settings.spin, settings.massSolar);
+      vc.s.target = body as Target;
+      vc.rig.turn = null;
+      vc.vYaw = vc.vPitch = vc.vAz = vc.vInc = 0;
+      vc.leveling = false;
+      vc.setCinematic(null);
+      vc.s.lookAt = false;
+      vc.s.telescope = false;
+      vc.setRotation("free");
+      vc.rig.cut = true;
+      vc.rigPlace(false, e.X, e.fwd, e.up, e.V);
+      vc.rig.key = "";
+      if (fov) {
+        vc.s.fov = fov;
+        vc.setFov(fov);
+      }
+      touch();
+      return true;
+    }
     const v = bodyView(time, { body, at: [lat, lon], altKm: hM / 1e3, heading });
     const a = (pitch * Math.PI) / 180;
     const fwd = v.fwd.map((f, i) => f * Math.cos(a) + v.up[i]! * Math.sin(a)) as Vec3;

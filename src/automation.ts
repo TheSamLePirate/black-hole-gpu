@@ -36,6 +36,7 @@ import { obc } from "./obc/runtime";
 import { hudHits, scopeRange } from "./ui/hud/symbology";
 import type { BootReport } from "./boot-timeline";
 import { bodyFixedOf, GEAR, gearHeight, groundBare, groundRelief, toBodyFixed } from "./system/our-surface";
+import { theirFigure, theirRelief, universeOf } from "./game/place";
 import { geoidDeg } from "./system/geoid-grid";
 import type { Stage0Style } from "./system/stage0";
 import { EARTH_RUNWAYS } from "./game/sites";
@@ -1078,7 +1079,8 @@ export function installBh(c: BhContext) {
          *  heights are taken over (WGS84 for the Earth); null for an unknown id */
         figure: (id: string) => {
           const b = solarBody(id);
-          return b ? { a: b.radius * M_METRES, f: flatteningOf(id) } : null;
+          // (one of Gargantua's worlds: its sphere — Edmunds' film, 20 Dec 2026)
+          return b ? { a: b.radius * M_METRES, f: flatteningOf(id) } : theirFigure(id, settings.massSolar);
         },
         /** the subsolar point of one of our bodies now (the view's time): [latitude, east longitude] on its own axes [°] */
         subsolar: (id: string) => {
@@ -1415,7 +1417,10 @@ export function installBh(c: BhContext) {
       setDate: setDateNow,
       /** the ground's height above a body's mean radius at latitude, east longitude [°] — the relief the
        *  craft stands on (the Earth's: its tiles, once in) [m] */
-      relief: (body: string, lat: number, lon: number) => groundRelief(body, bodyFixedOf(body, lat, lon, 0)),
+      relief: (body: string, lat: number, lon: number) =>
+        universeOf(body) === "gargantua"
+          ? theirRelief(body, lat, lon, camera.viewController().viewTime(), settings.spin, settings.massSolar)
+          : groundRelief(body, bodyFixedOf(body, lat, lon, 0)),
       step: (dt: number) => stepBy(dt),
       /**
        * A film captured frame by frame (docs/PLAN-VIDEOS-PROMO.md PV0 — tests/e2e/lib/director.ts's promo mode): the flight frozen, the loop

@@ -193,7 +193,9 @@ fn fsSun(in: SunVOut) {
 // ---- Pass 1B: Static 3D Meshes (Brand's Camp, Arches, Basalt, Wolf's Lander, Stations, Rovers) -> Same Shadow Map ----
 // Uses u.row0..row2 as affine transform from mesh-local [East, Up, South] into forest-local [East, Up, South]!
 @vertex
-fn vsMeshSun(@location(0) mPos: vec3f) -> @builtin(position) vec4f {
+fn vsMeshSun(@location(0) mPos: vec3f, @location(2) mCol: vec4f) -> @builtin(position) vec4f {
+  // (a soaring Sky-Manta — kind 6, wheeled by jwst.wgsl glide —: no shadow of the bird where it was built, outside the map)
+  if (u32(mCol.a * 255.0 + 0.5) == 6u) { return vec4f(0.0, 0.0, -1.0, 1.0); }
   let lp = toCam(mPos, 1.0);
   let dp = lp - u.shC.xyz;
   let H = max(u.shR.w, 1.0);

@@ -507,6 +507,65 @@ export function theirGroundPose(body: string, el: number, az: number, t: number,
 }
 
 /**
+ * (a film's eye on one of Gargantua's worlds — `__bh.film.eye`, PLAN-VIDEOS-PROMO PV1 — Edmunds' film, 20 Dec 2026) The free camera at
+ * latitude, east longitude [°] on the world's own axes (x away from its host, z north: lon 180° under a tidally locked world's star),
+ * `hM` over its figure — the sphere of its radius, `theirFigure` [m] —, facing `headingDeg` [° from North, eastwards], pitched up by
+ * `pitchDeg`, banked right by `rollDeg`: its place and coordinate velocity on Gargantua's map (at rest on the turning world), its look
+ * and top as map vectors — what the rig places (`rigPlace(false, …)`).
+ */
+export function theirEyePose(
+  body: string,
+  lat: number,
+  lon: number,
+  hM: number,
+  headingDeg: number,
+  pitchDeg: number,
+  rollDeg: number,
+  t: number,
+  spin: number,
+  massSolar: number,
+): { X: Vec3; V: Vec3; fwd: Vec3; up: Vec3 } {
+  const F = planetFrame(body, t, spin, massSolar);
+  const D = Math.PI / 180;
+  const q: Vec3 = [Math.cos(lat * D) * Math.cos(lon * D), Math.cos(lat * D) * Math.sin(lon * D), Math.sin(lat * D)];
+  const r = F.R + hM / F.mPerM;
+  const glob = toGlobal(F, { xi: [q[0] * r, q[1] * r, q[2] * r], w: [0, 0, 0], landed: false });
+  const b = zamoBeta(glob.X, glob.V, spin);
+  const f = sphericalFrame(glob.X);
+  const cart = (v: Vec3): Vec3 => [0, 1, 2].map((i) => v[0] * f.er[i]! + v[1] * f.et[i]! + v[2] * f.ep[i]!) as Vec3;
+  const axes = properBodyAxes(F, { r: f.r, theta: f.th, phi: f.ph, zamo: zamo(f.r, f.th, spin), beta: b } as CameraFrame);
+  const direction = (v: Vec3): Vec3 => unit(cart([0, 1, 2].map((i) => axes.reduce((sum, a, j) => sum + a[i]! * v[j]!, 0)) as Vec3));
+  const east = Math.hypot(q[0], q[1]) > 1e-6 ? unit([-q[1], q[0], 0]) : ([1, 0, 0] as Vec3);
+  const north = unit(cross(q, east));
+  const A = headingDeg * D,
+    P = pitchDeg * D,
+    Rl = rollDeg * D;
+  const h = [0, 1, 2].map((i) => north[i]! * Math.cos(A) + east[i]! * Math.sin(A)) as Vec3;
+  const fl = [0, 1, 2].map((i) => h[i]! * Math.cos(P) + q[i]! * Math.sin(P)) as Vec3;
+  const u0 = [0, 1, 2].map((i) => q[i]! * Math.cos(P) - h[i]! * Math.sin(P)) as Vec3;
+  // (rolled about the look as our side's eye is: the right fwd × up, the top turned towards it)
+  const right = cross(fl, u0);
+  const ul = [0, 1, 2].map((i) => u0[i]! * Math.cos(Rl) + right[i]! * Math.sin(Rl)) as Vec3;
+  return { X: glob.X, V: glob.V, fwd: direction(fl), up: direction(ul) };
+}
+
+/** One of Gargantua's worlds' figure (`__bh.sys.figure`): the sphere of its radius [m], unflattened; null for Gargantua or no world. */
+export function theirFigure(body: string, massSolar: number): { a: number; f: number } | null {
+  if (body === "gargantua" || universeOf(body) !== "gargantua") return null;
+  const def = GARGANTUA_SYSTEM.bodies.find((b) => b.id === body);
+  return def?.radius ? { a: def.radius * 1476.625 * massSolar, f: 0 } : null;
+}
+
+/** The ground's height over one of Gargantua's worlds' figure [m] at latitude, east longitude [°] (`__bh.relief`): terrain.ts's
+ *  relief, as the flight stands on it (`groundR`). */
+export function theirRelief(body: string, lat: number, lon: number, t: number, spin: number, massSolar: number): number {
+  const F = planetFrame(body, t, spin, massSolar);
+  const D = Math.PI / 180;
+  const q: Vec3 = [Math.cos(lat * D) * Math.cos(lon * D), Math.cos(lat * D) * Math.sin(lon * D), Math.sin(lat * D)];
+  return (groundR(F, q) - F.R) * F.mPerM;
+}
+
+/**
  * Place a camera or craft at a specific geodetic (lat, lon) [°] and altitude above the relief [m]
  * on one of Gargantua's worlds, facing `headingDeg` [° from North, eastwards].
  */

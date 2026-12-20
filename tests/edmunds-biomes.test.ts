@@ -1,11 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { BRANDS_CAMP_H, BRANDS_CAMP_LAT, BRANDS_CAMP_LON, BRANDS_CAMP_Q, buildBrandsCampMesh } from "../src/camp";
 import { placeEdmundsTrees } from "../src/edmunds-forest";
-import { buildEdmundsPropsMesh, EDMUNDS_POIS, WOLF_SITE_Q } from "../src/edmunds-props";
+import { buildEdmundsPropsMesh, EDMUNDS_POIS, GLIDE_OFF_M, GLIDE_RAD_M, GLIDE_SPEED, GLIDER_KIND, WOLF_SITE_Q } from "../src/edmunds-props";
 import { sitesOf } from "../src/game/sites";
 import { planetFrame, toGlobal, toLocal } from "../src/landing";
 import { MESH_STRIDE } from "../src/meshbox";
 import { presets } from "../src/settings";
+import jwstWGSL from "../src/shaders/jwst.wgsl" with { type: "text" };
 import traceWGSL from "../src/shaders/trace.wgsl" with { type: "text" };
 import { bodyRasterShader, reliefMax } from "../src/system/body-raster";
 import { edmundsMacro, edmundsSample, edmundsVegetationAt, relief, SURF } from "../src/terrain";
@@ -200,6 +201,180 @@ describe("Edmunds AAA biomes, relief & CPU/GPU parity", () => {
     expect(calderaMesh.counts.geysers).toBeGreaterThanOrEqual(2);
     expect(calderaMesh.counts.stations).toBeGreaterThanOrEqual(1);
     for (let i = 0; i < calderaMesh.indexCount; i++) expect(calderaMesh.indices[i]!).toBeLessThan(calderaMesh.vertexCount);
+  });
+
+  test("Sky-Mantas: each bird decodes one flock centre (jwst.wgsl glide), so it wheels rigidly — a wrong angle byte is seen", () => {
+    // (the shader's decoding, its twin: the centre from a vertex = p − offset − radius·(cos a, 0, sin a); the wheel about its vertical)
+    const oasisPoi = EDMUNDS_POIS.find((p) => p.id === "arch-oasis")!;
+    const mesh = buildEdmundsPropsMesh([oasisPoi.q[0] * MR, oasisPoi.q[1] * MR, oasisPoi.q[2] * MR], MR);
+    const dv = new DataView(mesh.vertices);
+    type Vx = { p: V3; c: V3; a: number; rad: number };
+    const decode = (spoil = 0): Vx[] => {
+      const out: Vx[] = [];
+      for (let i = 0; i < mesh.vertexCount; i++) {
+        const o = i * MESH_STRIDE;
+        if (dv.getUint8(o + 19) !== GLIDER_KIND) continue;
+        const p: V3 = [dv.getFloat32(o, true), dv.getFloat32(o + 4, true), dv.getFloat32(o + 8, true)];
+        const off = [0, 1, 2].map((k) => (dv.getUint8(o + 20 + k) - 128) * GLIDE_OFF_M);
+        // (a spoilt byte: the angle one step off on every other vertex — a defect the check must see)
+        const aB = (dv.getUint8(o + 23) + (spoil && i % 2 ? spoil : 0)) % 256;
+        const a = (aB * 2 * Math.PI) / 255;
+        const rad = Math.max((dv.getInt8(o + 15) / 127) * GLIDE_RAD_M, 1);
+        out.push({ p, c: [p[0] - off[0]! - rad * Math.cos(a), 0, p[2] - off[2]! - rad * Math.sin(a)], a, rad });
+      }
+      return out;
+    };
+    const vs = decode();
+    expect(vs.length).toBe(mesh.counts.gliders * 15);
+    // (a bird: 15 vertices in a row — five two-sided… flat triangles —, one centre within 5 cm, the offsets' rounding)
+    const spread = (list: Vx[]) => {
+      let worst = 0;
+      for (let b = 0; b < list.length; b += 15) {
+        const bird = list.slice(b, b + 15);
+        for (const v of bird) worst = Math.max(worst, Math.hypot(v.c[0] - bird[0]!.c[0], v.c[2] - bird[0]!.c[2]));
+      }
+      return worst;
+    };
+    expect(spread(vs)).toBeLessThan(0.05);
+    // (wheeled by an angle, a bird keeps its shape: its vertices' distances to each other unchanged — the wheel is rigid)
+    const turn = (v: Vx, th: number): V3 => {
+      const d = [v.p[0] - v.c[0], v.p[2] - v.c[2]];
+      return [v.c[0] + d[0]! * Math.cos(th) - d[1]! * Math.sin(th), v.p[1], v.c[2] + d[0]! * Math.sin(th) + d[1]! * Math.cos(th)];
+    };
+    let shear = 0;
+    for (let b = 0; b < vs.length; b += 15) {
+      const bird = vs.slice(b, b + 15);
+      const th = (GLIDE_SPEED / bird[0]!.rad) * 1800;
+      for (const v of bird)
+        for (const w of bird) {
+          const d0 = Math.hypot(v.p[0] - w.p[0], v.p[1] - w.p[1], v.p[2] - w.p[2]);
+          const [x, y] = [turn(v, th), turn(w, th)];
+          shear = Math.max(shear, Math.abs(Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]) - d0));
+        }
+    }
+    expect(shear).toBeLessThan(0.1);
+    // (its nose along its way round: the bird's long axis — nose to tail, its first triangle's first and third — perpendicular to
+    // its radius)
+    for (let b = 0; b < vs.length; b += 15) {
+      const nose = vs[b]!.p;
+      const tail = vs[b + 2]!.p;
+      const c = vs[b]!.c;
+      const ax = [nose[0] - tail[0], nose[2] - tail[2]];
+      const r = [(nose[0] + tail[0]) / 2 - c[0], (nose[2] + tail[2]) / 2 - c[2]];
+      const cos = (ax[0]! * r[0]! + ax[1]! * r[1]!) / (Math.hypot(ax[0]!, ax[1]!) * Math.hypot(r[0]!, r[1]!));
+      expect(Math.abs(cos)).toBeLessThan(0.05);
+    }
+    // (the box drawn reaches the far side of every circle)
+    for (const v of vs) expect(Math.hypot(2 * v.c[0] - v.p[0], v.p[1], 2 * v.c[2] - v.p[2])).toBeLessThan(mesh.reach);
+    // positive witness: one angle step off on every other vertex scatters the birds' centres (≥ 0.4 m at 26 m)
+    expect(spread(decode(1))).toBeGreaterThan(0.4);
+    // (the shader decodes with the builder's units)
+    expect(jwstWGSL).toContain(`(vec3f(part.xyz) - 128.0) * ${GLIDE_OFF_M}`);
+    expect(jwstWGSL).toContain(`n.w * ${GLIDE_RAD_M.toFixed(1)}`);
+    expect(jwstWGSL).toContain(`(${GLIDE_SPEED} / rad)`);
+    expect(jwstWGSL).toContain(`kind == ${GLIDER_KIND}u`);
+  });
+
+  test("edmundsSample is a pure function of its direction: a height read does not depend on the one before it", () => {
+    // (20 Dec 2026: edmundsMacro served its last answer for any direction within 2·10⁻⁴ — 1.3 km —, the CPU's ground 0.27 m off here
+    // after a read 300 m away; the same props rose 0.58 m when their patch was rebuilt)
+    const D = Math.PI / 180;
+    const dir = (lat: number, lon: number): [number, number, number] => [
+      Math.cos(lat * D) * Math.cos(lon * D),
+      Math.cos(lat * D) * Math.sin(lon * D),
+      Math.sin(lat * D),
+    ];
+    const q = dir(-17.9898, 126.0006);
+    const far = dir(40, -60);
+    for (const [dl, dn] of [
+      [0.002, 0],
+      [0, 0.003],
+      [-0.004, 0.001],
+    ]) {
+      const q2 = dir(-17.9898 + dl!, 126.0006 + dn!);
+      edmundsSample(far, 6.371e6, 4);
+      const fresh = edmundsSample(q2, 6.371e6, 4).h;
+      const freshLand = edmundsMacro(q2).landRaw;
+      // (read again just after a read 100–450 m away)
+      edmundsSample(far, 6.371e6, 4);
+      edmundsSample(q, 6.371e6, 4);
+      expect(edmundsSample(q2, 6.371e6, 4).h).toBe(fresh);
+      edmundsSample(far, 6.371e6, 4);
+      edmundsSample(q, 6.371e6, 4);
+      expect(edmundsMacro(q2).landRaw).toBe(freshLand);
+    }
+  });
+
+  test("world-locked grids: props and trees stay put when their patch is rebuilt 300 m further north — a 5 m slide is seen", () => {
+    // (20 Dec 2026, « This is Edmunds »: each row was cut at the camera's latitude — the grid slid ~175 m east-west for 250 m north,
+    // the erg's arch was elsewhere in the film than in its stills; edmunds-props.ts forWorldCells)
+    const MR = 6.371e6;
+    const D = Math.PI / 180;
+    const cam = (lat: number, lon: number): [number, number, number] => [
+      MR * Math.cos(lat * D) * Math.cos(lon * D),
+      MR * Math.cos(lat * D) * Math.sin(lon * D),
+      MR * Math.sin(lat * D),
+    ];
+    type P = [number, number, number];
+    const dist = (a: P, b: P) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+    /** on the sphere under a point (the cameras are on it) */
+    const foot = (p: P): P => p.map((x) => (x * MR) / Math.hypot(...p)) as P;
+    /** each of `a` within `r` of both cameras (over the sphere) has its twin in `b` within `tol` [m]: the share matched, how many looked at */
+    const matched = (a: P[], b: P[], ca: P, cb: P, r: number, tol: number, shift: P = [0, 0, 0]) => {
+      const near = a.filter((p) => dist(foot(p), ca) < r && dist(foot(p), cb) < r);
+      // (b hashed by metre cells: a twin within tol < 1 m is in a cell next to the point's)
+      const cells = new Map<string, P[]>();
+      for (const p of b) {
+        const q: P = [p[0] + shift[0], p[1] + shift[1], p[2] + shift[2]];
+        const key = q.map(Math.floor).join();
+        cells.set(key, [...(cells.get(key) ?? []), q]);
+      }
+      const twin = (p: P) => {
+        const [x, y, z] = p.map(Math.floor) as P;
+        for (let i = -1; i <= 1; i++)
+          for (let j = -1; j <= 1; j++)
+            for (let k = -1; k <= 1; k++) if ((cells.get([x + i, y + j, z + k].join()) ?? []).some((q) => dist(p, q) < tol)) return true;
+        return false;
+      };
+      const hit = near.filter(twin).length;
+      return { share: near.length ? hit / near.length : 0, n: near.length };
+    };
+    const north = 300 / (MR * D);
+    // the erg's arches, hoodoos, flocks… (the props' mesh's vertices — every 7th of the first patch's, all of the second's: their order
+    // is the patch's —, on the body's axes)
+    const verts = (lat: number, lon: number, step: number): P[] => {
+      const m = buildEdmundsPropsMesh(cam(lat, lon), MR);
+      const dv = new DataView(m.vertices);
+      const out: P[] = [];
+      for (let i = 0; i < m.vertexCount; i += step) {
+        const o = i * MESH_STRIDE;
+        const [x, y, z] = [dv.getFloat32(o, true), dv.getFloat32(o + 4, true), dv.getFloat32(o + 8, true)];
+        out.push([0, 1, 2].map((k) => m.origin[k]! + m.east[k]! * x + m.up[k]! * y + m.south[k]! * z) as P);
+      }
+      return out;
+    };
+    const [va, vb] = [verts(-18, 126, 7), verts(-18 + north, 126, 1)];
+    const vm = matched(va, vb, cam(-18, 126), cam(-18 + north, 126), 1200, 0.2);
+    expect(vm.n).toBeGreaterThan(500);
+    expect(vm.share).toBeGreaterThan(0.98);
+    // the canyon oasis's trees (each instance's foot, on the body's axes)
+    const feet = (lat: number, lon: number): P[] => {
+      const t = placeEdmundsTrees(cam(lat, lon), MR);
+      const out: P[] = [];
+      for (const arr of t.byModel)
+        for (let i = 0; i < arr.length; i += 8) {
+          const [x, y, z] = [arr[i]!, arr[i + 1]!, arr[i + 2]!];
+          out.push([0, 1, 2].map((k) => t.origin[k]! + t.east[k]! * x + t.up[k]! * y + t.south[k]! * z) as P);
+        }
+      return out;
+    };
+    const [ta, tb] = [feet(-54, 174), feet(-54 + north, 174)];
+    const tm = matched(ta, tb, cam(-54, 174), cam(-54 + north, 174), 300, 0.2);
+    expect(tm.n).toBeGreaterThan(200);
+    expect(tm.share).toBeGreaterThan(0.98);
+    // positive witness: the same trees 5 m east are not matched (the old grid slid by ~175 m)
+    const e5: P = [-Math.sin(174 * D) * 5, Math.cos(174 * D) * 5, 0];
+    expect(matched(ta, tb, cam(-54, 174), cam(-54 + north, 174), 300, 0.2, e5).share).toBeLessThan(0.1);
   });
 
   test("On-foot precision witness: 2026 M roundtrip loses centimetres on Edmunds, camBody bypass is exact", () => {

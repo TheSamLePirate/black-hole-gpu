@@ -63,16 +63,53 @@ fn project(q: vec3f) -> vec4f {
   return vec4f(nb * q.z, z * q.z, q.z);
 }
 
+struct Glide {
+  p: vec3f,
+  n: vec3f,
+};
+
+// Kind 6: a soaring Sky-Manta of Edmunds (edmunds-props.ts addGliderFlock): its vertex's offset from the bird's centre in `part.xyz`
+// (biased bytes, 0.04 m a step), its angle on its flock's circle in `part.w` (255 a turn), the circle's radius in the normal's w
+// (128 m a unit) — the flock's centre found from them, the bird wheeled round it at 9.5 m/s (the mesh's up: y), its height rising and
+// falling a little, its wings flexing, a few beats now and then. `t`: the clock wrapped to an hour (u.comp.z [s]).
+fn glide(p: vec3f, n: vec4f, part: vec4u, t: f32) -> Glide {
+  let off = (vec3f(part.xyz) - 128.0) * 0.04;
+  let a = f32(part.w) * (6.2831853 / 255.0);
+  let rad = max(n.w * 128.0, 1.0);
+  let out = vec3f(cos(a), 0.0, sin(a));
+  let c = p - off - out * rad;
+  let th = (9.5 / rad) * t;
+  let cs = cos(th);
+  let sn = sin(th);
+  let d = p - c;
+  let lat = abs(dot(off, out));
+  let beats = smoothstep(0.55, 0.95, sin(0.21 * t + a * 5.0 + rad * 0.37));
+  let dy = 1.2 * sin(0.31 * t + a * 3.0 + rad * 0.1)
+    + pow(lat, 1.5) * (0.11 * beats * sin(7.0 * t + a * 3.0) + 0.035 * sin(1.3 * t + a * 2.0));
+  var g: Glide;
+  g.p = c + vec3f(d.x * cs - d.z * sn, d.y + dy, d.x * sn + d.z * cs);
+  g.n = vec3f(n.x * cs - n.z * sn, n.y, n.x * sn + n.z * cs);
+  return g;
+}
+
 @vertex
 fn vs(v: VIn) -> VOut {
   var o: VOut;
-  let q = toCam(v.p, 1.0);
+  var p = v.p;
+  var nm = v.n.xyz;
+  let kind = u32(v.c.a * 255.0 + 0.5);
+  if (kind == 6u) {
+    let g = glide(v.p, v.n, v.part, u.comp.z);
+    p = g.p;
+    nm = g.n;
+  }
+  let q = toCam(p, 1.0);
   o.p = q;
-  o.n = normalize(toCam(v.n.xyz, 0.0));
+  o.n = normalize(toCam(nm, 0.0));
   o.col = pow(v.c.rgb, vec3f(2.2));
-  o.kind = u32(v.c.a * 255.0 + 0.5);
-  o.q = v.p;
-  o.nq = v.n.xyz;
+  o.kind = kind;
+  o.q = p;
+  o.nq = nm;
   o.pos = project(q);
   return o;
 }

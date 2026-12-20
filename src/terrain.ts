@@ -103,10 +103,11 @@ export interface EdmundsSample {
 let edmMacroQ: V3 = [0, 0, 0];
 let edmMacroC: EdmundsMacro | null = null;
 
+/** (its last answer kept for the same direction only: a pure function of `q`. Before 20 Dec 2026 the last one was served for any
+ *  direction within 2·10⁻⁴ of it — 1.3 km on the ground —: a height read depended on the one before, up to ~0.6 m — a prop or a tree
+ *  rose or sank as its patch was rebuilt, the CPU's ground under a craft with it; tests/edmunds-biomes.test.ts) */
 export function edmundsMacro(q: V3): EdmundsMacro {
-  if (edmMacroC && Math.abs(q[0] - edmMacroQ[0]) + Math.abs(q[1] - edmMacroQ[1]) + Math.abs(q[2] - edmMacroQ[2]) < 2e-4) {
-    return edmMacroC;
-  }
+  if (edmMacroC && q[0] === edmMacroQ[0] && q[1] === edmMacroQ[1] && q[2] === edmMacroQ[2]) return edmMacroC;
   // Domain-warped 4-octave continents -> crisp fractal coastlines, peninsulas & archipelagos (lean: 13 octaves total)
   const wx = tfbm(sc(q, 2.2, 5.7), 1);
   const wy = tfbm(sc(q, 2.2, 19.3), 1);

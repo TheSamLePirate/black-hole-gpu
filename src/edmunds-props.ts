@@ -45,7 +45,72 @@ export const EDMUNDS_PROPS_PREPARE_KM = 20;
 export const EDMUNDS_PROPS_DRAW_KM = 12;
 const PATCH_HALF_M = 1600;
 const GRID_CELL_M = 520;
+const TAU = Math.PI * 2;
+/** A soaring Sky-Manta (`addGliderFlock`, surface kind 6 — jwst.wgsl `glide`): the step of its vertices' offsets from its centre [m]
+ *  (one biased byte each: ±5.1 m, its wings within) and the unit of its circle's radius in the normal's 4th byte [m] (snorm8: ≤ 128 m). */
+export const GLIDE_OFF_M = 0.04;
+export const GLIDE_RAD_M = 128;
+/** its airspeed round the thermal [m/s] (a soaring bird's, 9–12 m/s: the wheel's angular rate v / radius) */
+export const GLIDE_SPEED = 9.5;
+/** the shader's clock for the wheel wrapped to this [s] (comp.z: an f32's angle stays fine) */
+export const GLIDE_CLOCK_WRAP_S = 3600;
+/** The surface kind of a Sky-Manta's triangles (jwst.wgsl: wheeled about its flock's centre). */
+export const GLIDER_KIND = 6;
 const REBUILD_MOVE_M = 450;
+
+/** A patch's frame on Edmunds' sphere: its camera's vertical, east and south, its origin on the sphere under it [m]. */
+export interface PatchFrame {
+  up: Vec3;
+  east: Vec3;
+  south: Vec3;
+  origin: Vec3;
+}
+/** A place in a world-locked cell: its direction on the sphere and its tangent offsets from the patch's origin east, south [m]. */
+export type CellPlace = (jx: number, jz: number) => { q: Vec3; lx: number; lz: number };
+/**
+ * The cells of a world-locked grid about a patch's camera — Edmunds' props and trees: rows of `cell` metres of latitude, each row cut
+ * into cells of `cell` metres of longitude **at its own latitude**, `half` cells either way of the camera, rows from south to north.
+ * `each(ci, cj, place)` (false: stop) — `place(jx, jz)`: the cell's centre moved `jx` east and `jz` south [m]. The same cells, the same
+ * places, wherever the patch is built. Before (20 Dec 2026), every row was cut at the camera's own latitude: the grid slid east-west
+ * ~175 m for 250 m the camera went north (at 18° S) — the arches, flocks and trees jumped at each rebuild, and a film's second shot
+ * found its arch elsewhere than its stills had (« This is Edmunds »).
+ */
+export function forWorldCells(
+  f: PatchFrame,
+  mR: number,
+  cell: number,
+  half: number,
+  each: (ci: number, cj: number, place: CellPlace) => unknown,
+): void {
+  const baseJ = worldRowOf(f, mR, cell);
+  for (let dj = -half; dj <= half; dj++) {
+    const cj = baseJ + dj;
+    const row = worldRow(f, mR, cell, cj);
+    for (let di = -half; di <= half; di++) {
+      const ci = row.baseI + di;
+      if (each(ci, cj, (jx, jz) => worldCell(f, mR, cell, ci, cj, row.k, jx, jz)) === false) return;
+    }
+  }
+}
+/** the row of a world-locked grid (forWorldCells) under a patch's camera */
+export function worldRowOf(f: PatchFrame, mR: number, cell: number): number {
+  return Math.round((Math.asin(Math.max(-1, Math.min(1, f.up[2]))) * mR) / cell);
+}
+/** a row of a world-locked grid: its longitude's scale (its own latitude's cosine, at least 0.15) and its cell under the camera */
+export function worldRow(f: PatchFrame, mR: number, cell: number, cj: number): { k: number; baseI: number } {
+  const k = Math.max(Math.cos((cj * cell) / mR), 0.15);
+  return { k, baseI: Math.round((Math.atan2(f.up[1], f.up[0]) * mR * k) / cell) };
+}
+/** a cell's centre (ci, cj) moved `jx` east and `jz` south [m]: its direction, its tangent offsets from the patch's origin [m] */
+export function worldCell(f: PatchFrame, mR: number, cell: number, ci: number, cj: number, k: number, jx: number, jz: number) {
+  const lat = (cj * cell - jz) / mR;
+  const lon = (ci * cell + jx) / (mR * k);
+  const q: Vec3 = [Math.cos(lat) * Math.cos(lon), Math.cos(lat) * Math.sin(lon), Math.sin(lat)];
+  const dx = q[0] * mR - f.origin[0];
+  const dy = q[1] * mR - f.origin[1];
+  const dz = q[2] * mR - f.origin[2];
+  return { q, lx: dx * f.east[0] + dy * f.east[1] + dz * f.east[2], lz: dx * f.south[0] + dy * f.south[1] + dz * f.south[2] };
+}
 
 export interface EdmundsPropsView {
   camBodyM: Vec3;
@@ -115,6 +180,12 @@ class PropBuilder {
   private nrm: number[] = [];
   private col: number[] = [];
   private idx: number[] = [];
+  /** per vertex: the normal's 4th byte (a glider's circle radius, GLIDE_RAD_M a unit) and the `part` bytes (a glider's offset from
+   *  its own centre, biased — GLIDE_OFF_M a step —, and its angle on the circle) — 0 for every other prop */
+  private nw: number[] = [];
+  private prt: number[] = [];
+  /** the glider being built (`addGliderFlock`): its centre, its angle on its flock's circle [rad] and that circle's radius [m] */
+  private glide: { c: Vec3; a: number; rad: number } | null = null;
   reach = 1;
 
   private v(x: number, y: number, z: number, nx: number, ny: number, nz: number, c: RGB, kind: number): number {
@@ -123,6 +194,15 @@ class PropBuilder {
     this.pos.push(x, y, z);
     this.nrm.push(nx / nl, ny / nl, nz / nl);
     this.col.push(c[0], c[1], c[2], kind);
+    const g = this.glide;
+    if (g) {
+      const b = (d: number) => Math.max(0, Math.min(255, Math.round(d / GLIDE_OFF_M) + 128));
+      this.nw.push(g.rad / GLIDE_RAD_M);
+      this.prt.push(b(x - g.c[0]), b(y - g.c[1]), b(z - g.c[2]), Math.round((((g.a % TAU) + TAU) % TAU) * (255 / TAU)));
+    } else {
+      this.nw.push(0);
+      this.prt.push(0, 0, 0, 0);
+    }
     const r = Math.hypot(x, y, z);
     if (r > this.reach) this.reach = r;
     return i;
@@ -541,24 +621,31 @@ class PropBuilder {
     const bodyCol: RGB = [0.28, 0.21, 0.17];
     const wingCol: RGB = [0.68, 0.48, 0.26];
     const tipCol: RGB = [0.88, 0.72, 0.42];
+    let far = 0;
     for (let i = 0; i < count; i++) {
-      const a = (i / count) * Math.PI * 2 + seed * 6.28;
-      const rad = 26 + (i % 4) * 22;
+      // (its angle and radius as the vertices carry them — a byte, a snorm byte —, so the shader finds the flock's centre exactly)
+      const a = Math.round(((((i / count) * TAU + seed * 6.28) % TAU) * 255) / TAU) * (TAU / 255);
+      const rad = (Math.round(((26 + (i % 4) * 22) / GLIDE_RAD_M) * 127) / 127) * GLIDE_RAD_M;
       const bx = cx + Math.cos(a) * rad;
       const bz = cz + Math.sin(a) * rad;
       const by = cy + 34 + (i % 5) * 14;
-      const hdg = a + Math.PI * 0.5;
+      // (flying round the circle — its nose along the way the angle grows, (−sin a, cos a) —, banked into the turn: the outer wing
+      // raised; the first builds faced the centre and leant out, frozen in the sky)
       const bank = 0.26 + (i % 3) * 0.08;
       const span = 2.8 + (i % 3) * 0.85;
-      const ch = Math.cos(hdg),
-        sh = Math.sin(hdg);
+      const fx = -Math.sin(a),
+        fz = Math.cos(a);
+      const ox = Math.cos(a),
+        oz = Math.sin(a);
       const cb = Math.cos(bank),
         sb = Math.sin(bank);
+      /** a point of the bird: `x` towards the outer wing, `y` up, `z` forward */
       const pt = (x: number, y: number, z: number): Vec3 => {
-        const y1 = y * cb - x * sb;
-        const x1 = y * sb + x * cb;
-        return [bx + x1 * ch - z * sh, by + y1, bz + x1 * sh + z * ch];
+        const y1 = y * cb + x * sb;
+        const x1 = x * cb - y * sb;
+        return [bx + x1 * ox + z * fx, by + y1, bz + x1 * oz + z * fz];
       };
+      this.glide = { c: [bx, by, bz], a, rad };
       // Sleek swept-delta sky-manta wings (upper + lower faces so lit from both above and below)
       const nose = pt(0, 0.05, 1.35);
       const tail = pt(0, 0.0, -1.25);
@@ -566,12 +653,16 @@ class PropBuilder {
       const rootR = pt(0.32, 0.08, 0.15);
       const tipL = pt(-span, 0.32, -0.65);
       const tipR = pt(span, 0.32, -0.65);
-      this.triFlat(nose, tipL, tail, wingCol);
-      this.triFlat(nose, tail, tipL, tipCol);
-      this.triFlat(nose, tail, tipR, wingCol);
-      this.triFlat(nose, tipR, tail, tipCol);
-      this.triFlat(nose, rootL, rootR, bodyCol);
+      this.triFlat(nose, tipL, tail, wingCol, GLIDER_KIND);
+      this.triFlat(nose, tail, tipL, tipCol, GLIDER_KIND);
+      this.triFlat(nose, tail, tipR, wingCol, GLIDER_KIND);
+      this.triFlat(nose, tipR, tail, tipCol, GLIDER_KIND);
+      this.triFlat(nose, rootL, rootR, bodyCol, GLIDER_KIND);
+      this.glide = null;
+      far = Math.max(far, rad + span + 2);
     }
+    // (wheeled round its centre, a bird reaches the far side of the circle: the box drawn reaches it too)
+    this.reach = Math.max(this.reach, Math.hypot(cx, cy + 34 + 4 * 14 + 3, cz) + far);
   }
 
   /** Small grazing herd of slender long-legged K2 Oasis Striders drinking near fertile banks & shores. */
@@ -617,12 +708,12 @@ class PropBuilder {
       dv.setInt8(o + 12, snorm(this.nrm[i * 3]!));
       dv.setInt8(o + 13, snorm(this.nrm[i * 3 + 1]!));
       dv.setInt8(o + 14, snorm(this.nrm[i * 3 + 2]!));
-      dv.setInt8(o + 15, 0);
+      dv.setInt8(o + 15, snorm(this.nw[i]!));
       dv.setUint8(o + 16, unorm(this.col[i * 4]!));
       dv.setUint8(o + 17, unorm(this.col[i * 4 + 1]!));
       dv.setUint8(o + 18, unorm(this.col[i * 4 + 2]!));
       dv.setUint8(o + 19, Math.min(255, Math.max(0, Math.round(this.col[i * 4 + 3]!))));
-      dv.setUint32(o + 20, 0, true);
+      for (let k = 0; k < 4; k++) dv.setUint8(o + 20 + k, this.prt[i * 4 + k]!);
     }
     const indices = new Uint32Array(this.idx);
     return {
@@ -789,98 +880,83 @@ export function buildEdmundsPropsMesh(camBodyM: Vec3, mR: number): PropsMeshData
     counts.rovers++;
   }
 
-  // 2) World-locked procedural grid for arches, hoodoos, volcanic geothermal pools, basalt, crystals & wildlife
-  const latRad = Math.asin(Math.max(-1, Math.min(1, up[2])));
-  const latM = latRad * mR;
-  const lonM = Math.atan2(up[1], up[0]) * mR * Math.max(Math.cos(latRad), 0.15);
-  const baseI = Math.round(lonM / GRID_CELL_M);
-  const baseJ = Math.round(latM / GRID_CELL_M);
+  // 2) World-locked procedural grid for arches, hoodoos, volcanic geothermal pools, basalt, crystals & wildlife (forWorldCells)
   const half = Math.ceil(PATCH_HALF_M / GRID_CELL_M);
 
   const mCam = edmundsMacro(up);
   if (mCam.polar < 0.75) {
-    for (let dj = -half; dj <= half; dj++) {
-      for (let di = -half; di <= half; di++) {
-        const ci = baseI + di;
-        const cj = baseJ + dj;
-        const r0 = hash2(ci, cj, 11);
-        const r1 = hash2(ci, cj, 12);
-        const r2 = hash2(ci, cj, 13);
-        const jx = (hash2(ci, cj, 14) - 0.5) * GRID_CELL_M * 0.7;
-        const jz = (hash2(ci, cj, 15) - 0.5) * GRID_CELL_M * 0.7;
-        const lx = (ci - lonM / GRID_CELL_M) * GRID_CELL_M + jx;
-        const lz = -(cj - latM / GRID_CELL_M) * GRID_CELL_M + jz;
-        if (lx * lx + lz * lz > PATCH_HALF_M * PATCH_HALF_M) continue;
+    forWorldCells({ up, east, south, origin }, mR, GRID_CELL_M, half, (ci, cj, place) => {
+      const r0 = hash2(ci, cj, 11);
+      const r1 = hash2(ci, cj, 12);
+      const r2 = hash2(ci, cj, 13);
+      const jx = (hash2(ci, cj, 14) - 0.5) * GRID_CELL_M * 0.7;
+      const jz = (hash2(ci, cj, 15) - 0.5) * GRID_CELL_M * 0.7;
+      const { q, lx, lz } = place(jx, jz);
+      if (lx * lx + lz * lz > PATCH_HALF_M * PATCH_HALF_M) return;
 
-        const px = origin[0] + east[0] * lx + south[0] * lz;
-        const py = origin[1] + east[1] * lx + south[1] * lz;
-        const pz = origin[2] + east[2] * lx + south[2] * lz;
-        const pl = Math.hypot(px, py, pz) || 1;
-        const q: Vec3 = [px / pl, py / pl, pz / pl];
+      // Keep Brand's Camp landing terrace & Wolf's site completely clear of random props
+      if (Math.hypot(q[0] - BRANDS_CAMP_Q[0], q[1] - BRANDS_CAMP_Q[1], q[2] - BRANDS_CAMP_Q[2]) < 3.5e-5) return;
+      if (Math.hypot(q[0] - WOLF_SITE_Q[0], q[1] - WOLF_SITE_Q[1], q[2] - WOLF_SITE_Q[2]) < 2.4e-5) return;
 
-        // Keep Brand's Camp landing terrace & Wolf's site completely clear of random props
-        if (Math.hypot(q[0] - BRANDS_CAMP_Q[0], q[1] - BRANDS_CAMP_Q[1], q[2] - BRANDS_CAMP_Q[2]) < 3.5e-5) continue;
-        if (Math.hypot(q[0] - WOLF_SITE_Q[0], q[1] - WOLF_SITE_Q[1], q[2] - WOLF_SITE_Q[2]) < 2.4e-5) continue;
+      const s = edmundsSample(q, mR, 4);
+      const m = s.macro;
+      const ly = s.h - (lx * lx + lz * lz) / (2 * mR);
+      const rBody = mR + s.h;
 
-        const s = edmundsSample(q, mR, 4);
-        const m = s.macro;
-        const ly = s.h - (lx * lx + lz * lz) / (2 * mR);
-        const rBody = mR + s.h;
-
-        if (s.depth > 0) {
-          // Soaring K2 Sky-Manta flocks above turquoise lagoons & canyon rivers
-          if (r0 < 0.18 && m.polar < 0.2) {
-            b.addGliderFlock(lx, ly + 8, lz, 7, r1);
-            counts.gliders += 7;
-          }
-          continue;
+      if (s.depth > 0) {
+        // Soaring K2 Sky-Manta flocks above turquoise lagoons & canyon rivers
+        if (r0 < 0.18 && m.polar < 0.2) {
+          b.addGliderFlock(lx, ly + 8, lz, 7, r1);
+          counts.gliders += 7;
         }
+        return;
+      }
 
-        // Volcanic geothermal travertine hot-spring basins + hexagonal obsidian basalt pillars
-        if (m.volc > 0.3 && r0 < 0.42) {
-          if (r1 < 0.58) {
-            b.addGeothermalPool(lx, ly, lz, 10 + r2 * 8, r2);
-            geysers.push({ bodyM: [q[0] * rBody, q[1] * rBody, q[2] * rBody], height: 55 + r2 * 45 });
-            counts.geysers++;
-          } else {
-            b.addBasaltColumns(lx, ly, lz, 12, 12 + r2 * 10, r2);
-            counts.basalt++;
-          }
-          continue;
+      // Volcanic geothermal travertine hot-spring basins + hexagonal obsidian basalt pillars
+      if (m.volc > 0.3 && r0 < 0.42) {
+        if (r1 < 0.58) {
+          b.addGeothermalPool(lx, ly, lz, 10 + r2 * 8, r2);
+          geysers.push({ bodyM: [q[0] * rBody, q[1] * rBody, q[2] * rBody], height: 55 + r2 * 45 });
+          counts.geysers++;
+        } else {
+          b.addBasaltColumns(lx, ly, lz, 12, 12 + r2 * 10, r2);
+          counts.basalt++;
         }
+        return;
+      }
 
-        // Monumental sculpted natural red-sandstone arches & spires strictly in dry red mesa/canyon desert
-        if ((m.mesaZone > 0.44 || s.canyon > 0.35) && m.oasis < 0.16 && m.polar < 0.2 && m.volc < 0.25) {
-          if (r0 < 0.18 && s.h > 65) {
-            b.addNaturalArch(lx, ly, lz, 50 + r1 * 28, 28 + r2 * 16, r1 * Math.PI, r2);
-            counts.arches++;
-          } else if (r0 < 0.36 && s.h > 75 && m.mesaZone > 0.48) {
-            b.addHoodoo(lx, ly, lz, 20 + r1 * 20, r2);
-            counts.hoodoos++;
-          } else if (r0 > 0.86 && s.h > 35) {
-            b.addCrystalCluster(lx, ly, lz, 4.5 + r1 * 3.5, false, r2);
-            counts.crystals++;
-          }
-        }
-
-        // Canyon waterfall cascades where cliff drops toward water
-        if (s.canyon > 0.44 && s.h > 35 && s.h < 185 && r0 > 0.74) {
-          b.addCascade(lx, ly, lz, Math.min(s.h * 0.85, 95), r1 * Math.PI * 2);
-          counts.cascades++;
-        }
-
-        // Living K2 wildlife in fertile oases & canyons: grazing striders & wheeling sky-mantas
-        if ((m.oasis > 0.28 || s.canyon > 0.32) && m.polar < 0.2) {
-          if (r0 > 0.84) {
-            b.addGliderFlock(lx, ly + 22, lz, 8, r2);
-            counts.gliders += 8;
-          } else if (r0 > 0.62 && r0 < 0.74 && s.h < 120) {
-            b.addOasisStriders(lx, ly, lz, 3 + Math.floor(r1 * 3), r2);
-            counts.striders += 3 + Math.floor(r1 * 3);
-          }
+      // Monumental sculpted natural red-sandstone arches & spires strictly in dry red mesa/canyon desert
+      if ((m.mesaZone > 0.44 || s.canyon > 0.35) && m.oasis < 0.16 && m.polar < 0.2 && m.volc < 0.25) {
+        if (r0 < 0.18 && s.h > 65) {
+          b.addNaturalArch(lx, ly, lz, 50 + r1 * 28, 28 + r2 * 16, r1 * Math.PI, r2);
+          counts.arches++;
+        } else if (r0 < 0.36 && s.h > 75 && m.mesaZone > 0.48) {
+          b.addHoodoo(lx, ly, lz, 20 + r1 * 20, r2);
+          counts.hoodoos++;
+        } else if (r0 > 0.86 && s.h > 35) {
+          b.addCrystalCluster(lx, ly, lz, 4.5 + r1 * 3.5, false, r2);
+          counts.crystals++;
         }
       }
-    }
+
+      // Canyon waterfall cascades where cliff drops toward water
+      if (s.canyon > 0.44 && s.h > 35 && s.h < 185 && r0 > 0.74) {
+        b.addCascade(lx, ly, lz, Math.min(s.h * 0.85, 95), r1 * Math.PI * 2);
+        counts.cascades++;
+      }
+
+      // Living K2 wildlife in fertile oases & canyons: grazing striders & wheeling sky-mantas
+      if ((m.oasis > 0.28 || s.canyon > 0.32) && m.polar < 0.2) {
+        if (r0 > 0.84) {
+          b.addGliderFlock(lx, ly + 22, lz, 8, r2);
+          counts.gliders += 8;
+        } else if (r0 > 0.62 && r0 < 0.74 && s.h < 120) {
+          b.addOasisStriders(lx, ly, lz, 3 + Math.floor(r1 * 3), r2);
+          counts.striders += 3 + Math.floor(r1 * 3);
+        }
+      }
+      return;
+    });
   }
 
   return b.finish(origin, east, up, south, counts, geysers);
@@ -1092,7 +1168,8 @@ export class EdmundsPropsRenderer {
     u.set([...rel, R], 20);
     for (let r = 0; r < 3; r++) u.set([axes[0][r]!, axes[1][r]!, axes[2][r]!, rel[r]!], 24 + 4 * r);
     u.set([...sunM, 0], 36);
-    u.set([shown ? shown.width / W : 1, v.timeS, 0, 0], 40);
+    // (z: the Sky-Mantas' clock, wrapped — jwst.wgsl glide)
+    u.set([shown ? shown.width / W : 1, v.timeS, v.timeS % GLIDE_CLOCK_WRAP_S, 0], 40);
     const d = this.device;
     d.queue.writeBuffer(g.uniform, 0, u);
 

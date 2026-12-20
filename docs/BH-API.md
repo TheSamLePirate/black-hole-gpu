@@ -87,6 +87,8 @@ __bh.film.eye(45.9, 6.84, 2550, 50, -8, 55); // the free camera set as a cut: la
 __bh.film.eye(45.9, 6.84, 2550, 50, -8, 55, 12); // … and a roll [°]: positive, the camera banked right (the horizon rises on the picture's right)
 __bh.film.eye(-20, 140, 9e6, 300, -40, 45, 0, "jupiter"); // … about another body (PV5): its latitude, longitude, height over its figure
                                             //   (__bh.sys.figure), heading and pitch on its own local horizon
+__bh.film.eye(-54, 174, 300, 270, -5, 40, 0, "edmunds"); // … about one of Gargantua's worlds (20 Dec 2026, « This is Edmunds »): its
+                                            //   sphere, the eye at rest on the turning world (game/place.ts theirEyePose)
 __bh.film.stationOver(14, 2);               // the station's port camera (shipMount "station") over the ISS's docking (PV5): 14 m over
                                             //   the port on the zenith side, 2 m out along its axis, straight down at the Earth; null: back
 __bh.film.stack("on");                      // (PV5) a multiple exposure: each frame laid on the ones before, the brightest of each pixel kept
@@ -1929,7 +1931,7 @@ __bh.phase().control === "hold"
 
 ### `__bh.relief(body: string, lat: number, lon: number)` → number
 
-The ground's height [m] **over the body's figure** (the WGS84 ellipsoid on the Earth) at a geodetic latitude and an east longitude [°] — `groundRelief` (`system/our-surface.ts`). Only the Earth has a relief function: its global height map once the Earth's maps are in, refined by the terrain tiles loaded — since J2-2 the contact level's tiles under the flown craft whatever the camera (`earthTiles.groundAt`) —, runways graded, the sea at the geoid (`max(H, 0) + N`). **Every other body gives 0** (the Moon's and Mars's craters are drawn, not read here), and the Earth gives 0 until its maps' heights are in. Same value as `__bh.sys.groundAt` on the Earth. Used to wait for the ground before a landing.
+The ground's height [m] **over the body's figure** (the WGS84 ellipsoid on the Earth) at a geodetic latitude and an east longitude [°] — `groundRelief` (`system/our-surface.ts`). On our side only the Earth has a relief function: its global height map once the Earth's maps are in, refined by the terrain tiles loaded — since J2-2 the contact level's tiles under the flown craft whatever the camera (`earthTiles.groundAt`) —, runways graded, the sea at the geoid (`max(H, 0) + N`). **One of Gargantua's worlds** (Edmunds, Miller, Mann — since 20 Dec 2026): its own relief over its sphere, the one its craft land on (`game/place.ts theirRelief`, `groundR`). **Every other body gives 0** (the Moon's and Mars's craters are drawn, not read here), and the Earth gives 0 until its maps' heights are in. Same value as `__bh.sys.groundAt` on the Earth. Used to wait for the ground before a landing.
 
 ```js
 await app.waitFor(`__bh.relief("earth", 34.905, -117.884) > 100`, 60_000); // Edwards
@@ -3136,8 +3138,9 @@ const G = L ? null : __bh.sys.geodetic();   // tests/flight/scenarios/vertical.t
 
 (PLAN-VIDEOS-PROMO PV5, 3 Dec 2026) One of our bodies' figure: its equatorial radius `a` [m] and its flattening `f` — the ellipsoid
 over which its latitudes, longitudes and heights are taken (`bodyFixedOf`; WGS84 for the Earth, the giants' 1 bar ellipsoids, the
-other worlds spheres). Null for an unknown id. *Used in:* `tests/e2e/lib/director.ts` (a `path` shot about another body: the look's
-heading and pitch over that figure).
+other worlds spheres; one of Gargantua's worlds — since 20 Dec 2026 —, its sphere: `game/place.ts theirFigure`). Null for an unknown id
+and for Gargantua itself. *Used in:* `tests/e2e/lib/director.ts` (a `path` shot about another body: the look's heading and pitch over
+that figure), `scripts/media/promo-edmunds.e2e.test.ts`.
 
 ```js
 __bh.sys.figure("jupiter");   // { a: 71492000, f: 0.0648… }

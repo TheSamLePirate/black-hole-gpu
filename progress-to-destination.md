@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 20 déc. 17:15 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 20 déc. 20:40 UTC)
 
 **Monuments du monde (20 déc., fusionnés dans main le 20 déc.)** — un exemple SIG chargé par défaut, refait
 le 20 déc. à 04 h UTC : **22 monuments, tous texturés** (modèles CC BY crédités, leur texture cuite par Blender en une image
@@ -37,6 +37,10 @@ la construction et `tests/gis-monuments.test.ts` ; e2e de vues passé (22 × 3, 
 **Passages sous bâtiment** — Pomier ouvert par correction locale des deux contours IGN, tuile 3p2. Contacts piétons libres aux 101 positions de l'axe sur relief chargé. Détection générale des passages non renseignés encore ouverte.
 **Boats, Phares et Airliners (20 déc.)** — un seul plan de 96 s, caméra libre, heure dorée devant la Gironde : un porte-conteneurs de 300 m tourné en travelling, Cordouan, puis un A320 rejoint en montée et laissé filer au couchant ; carton « THIS IS EARTH — and it is full of life ». Trafic inventé sur des droites, horloge du test ; tourné en deux moitiés sur les deux Mac en HDR10 (≈ 1,4–1,7 s/image). Planche : [docs/progress/boats/](docs/progress/boats/planche.jpg). Recette dans [VIDEOS-PROMO](docs/VIDEOS-PROMO.md#4-lancer).
 **L’Observatoire (20 déc.)** — film de 2 min pour les astrophotographes, l’interface du télescope gardée : à Paranal, Orion de DSS2 aux rayons X, Hubble au Trapèze, Tête de Cheval, Jupiter ; puis un FITS et un Astro-TIFF importés, étirés, séparés en bandes ; Crabe, Carène (DECaPS), Magellan. Tourné sur les deux Mac en HDR10 (≈ 1,4–1,5 s/image). Planche : [docs/progress/observatoire/](docs/progress/observatoire/planche.jpg). Recette dans [VIDEOS-PROMO](docs/VIDEOS-PROMO.md#4-lancer).
+**This is Edmunds (20 déc.)** — documentaire d’Edmunds en 17 plans, caméra libre (`film.eye` sur les mondes de Gargantua) ; les
+raies du ciel volent ; décors et forêt d’Edmunds fixés au monde, relief CPU redevenu une fonction pure (deux défauts trouvés par la
+répétition, témoins dans `tests/edmunds-biomes.test.ts`). Placement de la forêt plus long sur le fil principal (82–391 ms par
+reconstruction, mesuré hors page) : worker à faire. Film final : en cours sur le M1 Max.
 **This is Earth (20 déc.)** — documentaire de 2 min, vingt lieux du lointain au détail, l’heure et la météo qui changent dans le plan, légendes, transitions, « Do you KERR ? » ; tourné sur les deux Mac en HDR10 (≈ 1,7 s/image). Planche : [docs/progress/this-is-earth/](docs/progress/this-is-earth/planche.jpg). Recette dans [VIDEOS-PROMO](docs/VIDEOS-PROMO.md#4-lancer).
 **Earth Detail (19–20 déc.)** — deuxième réalisation : douze mouvements de 5 s, 58 s montées avec chapitres (Paris, grues, Pomier, Golden Gate, phares de nuit), tournées sur les deux Mac, phares sur la branche `feat/phares-aaa` pas encore fusionnée. Planche : [docs/progress/promo-earth-detail/](docs/progress/promo-earth-detail/planche-v2.jpg). Recette dans [VIDEOS-PROMO](docs/VIDEOS-PROMO.md#4-lancer).
 
@@ -242,6 +246,34 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-20 20:40 UTC — « This is Edmunds » : caméra libre sur les mondes de Gargantua, raies du ciel qui volent, décors d’Edmunds fixés au monde (§19, §7)
+
+- Contribution à la destination : §19 (l’expérience complète montrée : biomes, POI, forêts, faune d’Edmunds) et §7 (une
+  responsabilité commune : le relief CPU d’Edmunds redevient une fonction pure, la même que celle du GPU ; les décors et la forêt
+  appartiennent au monde, plus à la caméra).
+- Réalisé :
+  - `game/place.ts` `theirEyePose`, `theirFigure`, `theirRelief` ; `main.ts` (`film.eye` sur un monde de Gargantua) et
+    `automation.ts` (`sys.figure`, `relief`) — avant, `figure` était nul, `relief` levait une exception, `film.eye` ne connaissait que
+    notre côté.
+  - Les raies du ciel (Sky-Mantas) volent : matériau 6, écart au centre et angle par sommet, `jwst.wgsl glide()` (cercle à 9,5 m/s,
+    inclinaison, battements), sans ombre portée (`vsMeshSun` lit la couleur).
+  - **Deux défauts trouvés par la répétition, corrigés** : la grille des décors et les trois grilles de la forêt coupaient chaque
+    rangée à la latitude de la caméra (glissement de ~175 m pour 250 m vers le nord : décors et arbres sautaient à chaque
+    reconstruction) → `edmunds-props.ts forWorldCells/worldRow/worldCell` ; `terrain.ts edmundsMacro` resservait son dernier
+    résultat à 1,3 km près (hauteurs jusqu’à ~0,6 m selon la lecture précédente, sol de contact compris) → cache exact.
+  - `scripts/media/promo-edmunds.e2e.test.ts` (17 plans, images fixes `PROMO_EDMUNDS_STILLS`, sélections `PROMO_EDMUNDS`) ;
+    `this-is-earth-montage.ts --film edmunds` (légendes françaises, carton de fin, générique).
+  - Docs : BH-API, GRAPHICS-PIPELINE E10f (+ annexe), VIDEOS-PROMO §4, E2E-CATALOGUE, carnet `attentes-parcours.md`.
+- Preuves : vérifié — `tests/edmunds-biomes.test.ts` 12/12 (nouveaux : les raies décodées comme le shader ; un carreau refait
+  300 m plus au nord place les mêmes sommets et arbres, un glissement de 5 m est vu ; une hauteur relue est la même ; les deux
+  derniers échouent sur l’ancien code, témoins positifs vérifiés), 297 tests des fichiers d’Edmunds et du relief,
+  `check:impact` prouvé (8 explorateurs, 39 tests), `check:proofs`, `check-wgsl` 110/110, tsc, Biome, `pipeline-inventory`.
+  Observé — images fixes et répétition 720p ×0,5 HDR10 sur ce Mac (99 s sur 107 tournées avant la limite de 30 min de la tâche,
+  0,67–0,77 s/image). Mesuré (CPU, `bun`) : placement de la forêt 53–65 → 82–107 ms (proches), 203–227 → 343–391 ms (lointains).
+- Limites : ces placements tournent sur le fil principal à chaque reconstruction (140 m / 750 m) — un à-coup qui existait,
+  plus long ; à préparer hors image (worker), non fait ; à-coup dans la page non mesuré. Le film final 1080p HDR10 est à suivre
+  dans l’entrée de ce film (deux parties sur ce Mac).
 
 ### 2026-12-20 17:15 UTC — « Boats, Phares et Airliners » : un seul plan, du navire au phare à l’avion de ligne (§19)
 

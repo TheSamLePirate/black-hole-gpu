@@ -3,7 +3,7 @@
 // across Edmunds' oases, canyon rivers, coastal coves, semi-arid savannas, and alpine foothills.
 // Lazily loaded & allocated ONLY when approaching Edmunds (< 12 km); zero GPU cost elsewhere.
 import { BRANDS_CAMP_Q } from "./camp";
-import { WOLF_SITE_Q } from "./edmunds-props";
+import { type PatchFrame, WOLF_SITE_Q, worldCell, worldRow, worldRowOf } from "./edmunds-props";
 import { MESH_STRIDE } from "./meshbox";
 import type { Vec3 } from "./physics";
 import { edmundsMacro, edmundsSample } from "./terrain";
@@ -109,11 +109,10 @@ export function placeEdmundsTrees(camBodyM: Vec3, mR: number): TreePlacement {
   const south = unitV(crossV(east, up));
   const origin: Vec3 = [up[0] * mR, up[1] * mR, up[2] * mR];
 
-  // World-locked anchor indices so tree positions NEVER pop/swim as the camera moves
-  const latM = Math.asin(Math.max(-1, Math.min(1, up[2]))) * mR;
-  const lonM = Math.atan2(up[1], up[0]) * mR * Math.max(Math.cos(Math.asin(Math.max(-1, Math.min(1, up[2])))), 0.15);
-  const baseI = Math.round(lonM / CELL_M);
-  const baseJ = Math.round(latM / CELL_M);
+  // World-locked cells so tree positions NEVER pop/swim as the camera moves (edmunds-props.ts forWorldCells: each row cut at its own
+  // latitude — before 20 Dec 2026, at the camera's: the trees slid east-west as it went north or south)
+  const F: PatchFrame = { up, east, south, origin };
+  const baseJ = worldRowOf(F, mR, CELL_M);
   const halfCells = Math.floor(PATCH_HALF_M / CELL_M);
 
   const buckets: number[][] = Array.from({ length: MODELS }, () => []);
@@ -151,25 +150,19 @@ export function placeEdmundsTrees(camBodyM: Vec3, mR: number): TreePlacement {
   };
 
   for (let dj = -halfCells; dj <= halfCells && total < EDMUNDS_FOREST_CAP; dj++) {
+    const cj = baseJ + dj;
+    const row = worldRow(F, mR, CELL_M, cj);
     for (let di = -halfCells; di <= halfCells && total < EDMUNDS_FOREST_CAP; di++) {
-      const ci = baseI + di;
-      const cj = baseJ + dj;
+      const ci = row.baseI + di;
       const r0 = hash2(ci, cj, 1);
 
       const jx = (hash2(ci, cj, 2) - 0.5) * CELL_M * 0.88;
       const jz = (hash2(ci, cj, 3) - 0.5) * CELL_M * 0.88;
-      const lx = (ci - lonM / CELL_M) * CELL_M + jx;
-      const lz = -(cj - latM / CELL_M) * CELL_M + jz;
+      const { q, lx, lz } = worldCell(F, mR, CELL_M, ci, cj, row.k, jx, jz);
       const d2 = lx * lx + lz * lz;
       if (d2 > PATCH_HALF_M * PATCH_HALF_M) continue;
       // Full wall-to-wall density within 320 m; gracefully thin distant perimeter (> 320 m) to keep CPU & cap focused nearby
       if (d2 > 320 * 320 && hash2(ci, cj, 9) > 0.52) continue;
-
-      const px = origin[0] + east[0] * lx + south[0] * lz;
-      const py = origin[1] + east[1] * lx + south[1] * lz;
-      const pz = origin[2] + east[2] * lx + south[2] * lz;
-      const pl = Math.hypot(px, py, pz) || 1;
-      const q: Vec3 = [px / pl, py / pl, pz / pl];
 
       // Clear Brand's Camp landing terrace (145 m) and Wolf Edmunds' crash site clearing (58 m)
       if (Math.hypot(q[0] - BRANDS_CAMP_Q[0], q[1] - BRANDS_CAMP_Q[1], q[2] - BRANDS_CAMP_Q[2]) < 2.3e-5) continue;
@@ -285,11 +278,8 @@ export function placeEdmundsFarTrees(camBodyM: Vec3, mR: number): FarTreePlaceme
   const south = unitV(crossV(east, up));
   const origin: Vec3 = [up[0] * mR, up[1] * mR, up[2] * mR];
 
-  const latRad = Math.asin(Math.max(-1, Math.min(1, up[2])));
-  const latM = latRad * mR;
-  const lonM = Math.atan2(up[1], up[0]) * mR * Math.max(Math.cos(latRad), 0.15);
-  const baseI = Math.round(lonM / FAR_CELL_M);
-  const baseJ = Math.round(latM / FAR_CELL_M);
+  const F: PatchFrame = { up, east, south, origin };
+  const baseJ = worldRowOf(F, mR, FAR_CELL_M);
   const halfCells = Math.floor(FAR_PATCH_HALF_M / FAR_CELL_M);
 
   const mCam = edmundsMacro(up);
@@ -303,24 +293,18 @@ export function placeEdmundsFarTrees(camBodyM: Vec3, mR: number): FarTreePlaceme
   const maxD2 = FAR_PATCH_HALF_M * FAR_PATCH_HALF_M;
 
   for (let dj = -halfCells; dj <= halfCells && total < EDMUNDS_FAR_FOREST_CAP; dj++) {
+    const cj = baseJ + dj;
+    const row = worldRow(F, mR, FAR_CELL_M, cj);
     for (let di = -halfCells; di <= halfCells && total < EDMUNDS_FAR_FOREST_CAP; di++) {
-      const ci = baseI + di;
-      const cj = baseJ + dj;
+      const ci = row.baseI + di;
       const jx = (hash2(ci, cj, 42) - 0.5) * FAR_CELL_M * 0.85;
       const jz = (hash2(ci, cj, 43) - 0.5) * FAR_CELL_M * 0.85;
-      const lx = (ci - lonM / FAR_CELL_M) * FAR_CELL_M + jx;
-      const lz = -(cj - latM / FAR_CELL_M) * FAR_CELL_M + jz;
+      const { q, lx, lz } = worldCell(F, mR, FAR_CELL_M, ci, cj, row.k, jx, jz);
       const d2 = lx * lx + lz * lz;
       if (d2 < minD2 || d2 > maxD2) continue;
 
       const r0 = hash2(ci, cj, 41);
       if (r0 > 0.82) continue;
-
-      const px = origin[0] + east[0] * lx + south[0] * lz;
-      const py = origin[1] + east[1] * lx + south[1] * lz;
-      const pz = origin[2] + east[2] * lx + south[2] * lz;
-      const pl = Math.hypot(px, py, pz) || 1;
-      const q: Vec3 = [px / pl, py / pl, pz / pl];
 
       if (Math.hypot(q[0] - BRANDS_CAMP_Q[0], q[1] - BRANDS_CAMP_Q[1], q[2] - BRANDS_CAMP_Q[2]) < 2.3e-5) continue;
       if (Math.hypot(q[0] - WOLF_SITE_Q[0], q[1] - WOLF_SITE_Q[1], q[2] - WOLF_SITE_Q[2]) < 9.2e-6) continue;
@@ -374,30 +358,23 @@ export function placeEdmundsFarTrees(camBodyM: Vec3, mR: number): FarTreePlaceme
   }
 
   // Ring 3 (Horizon billboards: 3.2 km -> 18 km): multi-tree grove clumps covering entire distant valleys & mountainsides!
-  const hBaseI = Math.round(lonM / HORIZ_CELL_M);
-  const hBaseJ = Math.round(latM / HORIZ_CELL_M);
+  const hBaseJ = worldRowOf(F, mR, HORIZ_CELL_M);
   const hHalf = Math.floor(HORIZ_PATCH_HALF_M / HORIZ_CELL_M);
   const hMinD2 = 3200 * 3200;
   const hMaxD2 = HORIZ_PATCH_HALF_M * HORIZ_PATCH_HALF_M;
   for (let dj = -hHalf; dj <= hHalf && total < EDMUNDS_FAR_FOREST_CAP; dj++) {
+    const cj = hBaseJ + dj;
+    const row = worldRow(F, mR, HORIZ_CELL_M, cj);
     for (let di = -hHalf; di <= hHalf && total < EDMUNDS_FAR_FOREST_CAP; di++) {
-      const ci = hBaseI + di;
-      const cj = hBaseJ + dj;
+      const ci = row.baseI + di;
       const jx = (hash2(ci, cj, 62) - 0.5) * HORIZ_CELL_M * 0.85;
       const jz = (hash2(ci, cj, 63) - 0.5) * HORIZ_CELL_M * 0.85;
-      const lx = (ci - lonM / HORIZ_CELL_M) * HORIZ_CELL_M + jx;
-      const lz = -(cj - latM / HORIZ_CELL_M) * HORIZ_CELL_M + jz;
+      const { q, lx, lz } = worldCell(F, mR, HORIZ_CELL_M, ci, cj, row.k, jx, jz);
       const d2 = lx * lx + lz * lz;
       if (d2 < hMinD2 || d2 > hMaxD2) continue;
 
       const r0 = hash2(ci, cj, 61);
       if (r0 > 0.72) continue;
-
-      const px = origin[0] + east[0] * lx + south[0] * lz;
-      const py = origin[1] + east[1] * lx + south[1] * lz;
-      const pz = origin[2] + east[2] * lx + south[2] * lz;
-      const pl = Math.hypot(px, py, pz) || 1;
-      const q: Vec3 = [px / pl, py / pl, pz / pl];
 
       const s = edmundsSample(q, mR, 1);
       if (s.depth > 0 || s.h < 2.2) continue;
@@ -610,7 +587,16 @@ export class EdmundsForestRenderer {
               vertex: {
                 module,
                 entryPoint: "vsMeshSun",
-                buffers: [{ arrayStride: MESH_STRIDE, attributes: [{ shaderLocation: 0, offset: 0, format: "float32x3" }] }],
+                buffers: [
+                  {
+                    arrayStride: MESH_STRIDE,
+                    attributes: [
+                      { shaderLocation: 0, offset: 0, format: "float32x3" },
+                      // (the surface kind in its alpha: the Sky-Mantas cast none — edmunds-forest.wgsl vsMeshSun)
+                      { shaderLocation: 2, offset: 16, format: "unorm8x4" },
+                    ],
+                  },
+                ],
               },
               primitive: { topology: "triangle-list", cullMode: "none" },
               depthStencil: {

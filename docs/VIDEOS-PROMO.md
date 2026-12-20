@@ -213,6 +213,53 @@ bun scripts/media/this-is-earth-montage.ts --film boats --out remote-results/boa
 - Sans appareil piloté, le son du film est muet (pas de moteurs entendus) : le montage est sans son, comme *This is Earth*.
 - `PROMO_FPS=12` n’est pas proposé : une répétition est en 720p24 ×0,5.
 
+**This is Edmunds (20 décembre 2026)** — `scripts/media/promo-edmunds.e2e.test.ts` (outil média), monté par
+`scripts/media/this-is-earth-montage.ts --film edmunds`. Demande de Sam : « Sur le modèle de This is Earth details, fais une super
+vidéo sur la planète Edmund avec tous les détails, les biomes, les POI, les arbres, les oiseaux… AAA, fais-le sur ce Mac ». Dix-sept
+plans en cinq chapitres, caméra libre seule (aucun appareil) : le globe et la descente ; l’erg doré, la traversée d’une arche de
+grès, le site de Wolf Edmunds, le camp de Brand ; l’oasis du canyon, son arche, les raies du ciel (Sky-Mantas) qui tournent, les
+arpenteurs (Striders), la côte turquoise ; la caldeira, la cordillère enneigée, le pôle sud ; le terminateur, un orage sur l’oasis,
+et la sortie vers l’espace au-dessus de la ligne du crépuscule. Edmunds est en rotation synchrone : la lumière de chaque plan est
+celle de son lieu (K2 au zénith vers 0°, 180° ; rasante au terminateur, vers 104° E et au pôle).
+
+```sh
+# composer : trois images fixes par plan (u 0, ½, 1), scène complète, ~15 s le plan
+PROMO_EDMUNDS_STILLS=1 PROMO_RES=720 PROMO_SCALE=0.5 PROMO_FPS=24 bun run e2e promo-edmunds
+# répétition, puis film (ce Mac) ; PROMO_EDMUNDS=erg,arche… une sélection, son propre dossier
+PROMO_RES=720 PROMO_SCALE=0.5 PROMO_FPS=24 PROMO_HDR=1 bun run e2e promo-edmunds
+PROMO_HDR=1 PROMO_WAIT=1 PROMO_RES=1080 PROMO_SCALE=1 PROMO_SHADING=every PROMO_FPS=24 PROMO_FLARE=1 bun run e2e promo-edmunds
+bun scripts/media/this-is-earth-montage.ts --film edmunds --out remote-results/this-is-edmunds remote-results/promo-edmunds
+```
+
+- **La caméra libre autour d’un monde de Gargantua** : `__bh.film.eye(…, "edmunds")` (`game/place.ts theirEyePose` : la pose
+  au repos sur le monde qui tourne, sa vitesse de coordonnée donnée au rig), `__bh.sys.figure("edmunds")` (sa sphère, 6 371 km) et
+  `__bh.relief("edmunds", lat, lon)` (son relief, celui où ses appareils se posent). Avant le 20 déc., le premier relevé échouait :
+  `figure` nul, `relief` levait une exception, `film.eye` ne connaissait que notre côté.
+- **Les clés en mètres est/nord d’un lieu et en hauteur sur le sol** : le sol lu par `terrain.ts relief` (le même que le vol), la
+  hauteur de l’œil la plus basse sur le trajet vérifiée avant de filmer (`clear` du plan). Le relief des arches et des arbres n’est
+  pas dans ce sol : leurs dégagements se vérifient aux images fixes.
+- **Démarrer au camp de Brand, pas sur « les plaines »** : le Ranger de cette scène, laissé en l’air sous la caméra, brûlait
+  (« CRAFT LOST », un voile sombre sur l’image). La scène attendue à chaque plan : couches d’Edmunds prêtes (`camp`, `edmundsClouds`,
+  `edmundsForest`, `edmundsProps` sans `preparing`), noyaux compilés, cinq images de suite.
+- **Les raies du ciel volent depuis ce lot** (avant : figées, tournées vers le centre du vol) : voir GRAPHICS-PIPELINE E10f.
+  Vues d’en dessous, elles sont des silhouettes sombres ; le plan les prend de côté, au-dessus de la canopée, le lagon derrière.
+- **La répétition a montré deux défauts d’Edmunds, corrigés dans ce lot** : (1) la grille des décors (arches, cheminées, geysers,
+  raies, arpenteurs) et les trois grilles de la forêt coupaient chaque rangée à la latitude de la caméra : la grille glissait
+  d’est en ouest de ~175 m pour 250 m de caméra vers le nord. L’arche des images fixes n’était pas celle du film, et en jeu les
+  décors et les arbres sautaient à chaque reconstruction du carreau. Désormais chaque rangée a sa propre latitude
+  (`edmunds-props.ts forWorldCells`). (2) `terrain.ts edmundsMacro` resservait son dernier résultat pour toute direction à moins
+  de 2·10⁻⁴ (1,3 km) : une hauteur lue dépendait de la précédente, jusqu’à ~0,6 m, y compris le sol de contact d’un appareil.
+  Le cache n’est plus servi que pour la même direction. Coût mesuré sur ce Mac (`bun`, 6 carreaux à l’oasis) : placement des
+  arbres proches 53–65 → 82–107 ms, lointains 203–227 → 343–391 ms, décors inchangés (1–2 ms). Ces placements tournent sur le fil
+  principal à chaque reconstruction (140 m et 750 m de déplacement) : un à-coup qui existait déjà, plus long désormais. À passer en
+  préparation hors image (worker), lot à ouvrir. Témoins : `tests/edmunds-biomes.test.ts` (un carreau refait 300 m plus au nord
+  place les mêmes sommets et les mêmes arbres, un glissement de 5 m est vu ; une hauteur relue après une autre est la même — les
+  deux tests échouent sur l’ancien code).
+- **Ce que les images fixes ont corrigé** : à 26 m l’œil traversait la canopée de l’oasis (le survol de l’arche passe à 55–80 m) ;
+  les arpenteurs (4 m) ne se voient qu’à moins de ~25 m, dans leur clairière ; les raies, petites, se voient à ~200 m sur le lagon
+  et les collines, pas sur la canopée ; au pôle, regarder vers K2 (au nord, 6°) ne montre qu’une pente à contre-jour : le plan
+  regarde au sud, K2 dans le dos.
+
 **Paysages terrestres (7 décembre 2026)** : `promo-landscape` (`scripts/media/promo-landscape.e2e.test.ts`),
 basé sur les réglages de `promo-earth`, propose douze plans lents de caméra libre, sans appareil visible et sans plan spatial :
 Étretat, les Calanques d’En-Vau, le lac d’Annecy, le Mont Blanc, Paris, Nice, Yosemite, le Grand Canyon, Monument Valley,
