@@ -27,10 +27,11 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 
 ## État courant (tenu à jour à chaque lot — dernière mise à jour : 20 déc. 05:19 UTC)
 
-**Jupiter (20 déc., art/jovian-clouds)** — [Rouleaux fluides équatoriaux](docs/progress/jupiter-cinema/film.mp4)
-(Navier-Stokes `giant-tile` biphasé + tourbillon de Lamb-Oseen + advection montante continue + saut SDF) et posemètre
-polaire vérifiés sur M1 Max : film 720p24 plein pas 358 → 239 ms/image médiane (p95 516 → 249 ms), 5 vues à 46–60 i/s
-en fenêtres courtes, `repeat` 0,99 → 0,22. Cadence soutenue et `kerr-mini` à établir.
+**Jupiter (20 déc., art/jovian-clouds)** — [Rouleaux volumétriques fluides](docs/progress/jupiter-cinema/film.mp4)
+(amphithéâtre de Rossby en repère corps `q0`, Navier-Stokes `giant-tile` biphasé, Lamb-Oseen, nuages Nubis
+Perlin-Worley/Worley avec micro-occlusion `GI_SHAD` → `tl`) et posemètre polaire vérifiés sur M1 Max : film 720p24
+plein pas **266 ms/image médiane** (p95 281 ms, −26 % / −46 % vs `81d048134`), `motion` 14,81 / `repeat` 0,39.
+Cadence soutenue et `kerr-mini` à établir.
 
 
 **Monuments du monde (20 déc., fusionnés dans main le 20 déc.)** — un exemple SIG chargé par défaut, refait
@@ -247,6 +248,33 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-20 18:07 UTC — Jupiter, nuage roulant volumétrique Nubis, amphithéâtre de Rossby et diffusion multiple (§7, §8, §19)
+
+- Contribution à la destination : rendu volumétrique véritable (fin de l'effet de surface peinte) et échelle
+  planétaire bord-à-bord sur le rouleau de Jupiter (§7, §8, §19).
+- Réalisé :
+  - `src/shaders/trace.wgsl` : ancrage de l'amphithéâtre de Rossby en repère corps (`q0` + `GI_LON_OFF = om * ag`),
+    supprimant le décalage de phase du vent zonal et prolongeant la muraille de nuages jusqu'à l'extrême bord gauche
+    du plan « Rouleau » ; sculpture volumétrique Perlin-Worley (`g`) + érosion Worley (`b`, `a`) déformée par
+    rotationnel 3D (`bCurl`/`cCurl`), tuile Navier-Stokes GPU biphasée (`GI_NS`), tourbillon de Lamb-Oseen
+    (`GI_VORT_W`) et advection montante continue (`GI_ADV`) ; micro-occlusion directionnelle vers le Soleil injectée
+    directement dans la profondeur optique de Beer-Lambert (`GI_SHAD` → `tl`) pour piloter la diffusion multiple
+    Wrenninge, l'effet Beer-Powder et le remplissage ambré multi-diffusé au lieu de peindre l'albédo.
+  - `tests/giant-clouds.test.ts` : ajout des gardes sur `GI_LON_OFF` et `GI_SHAD` → `tl`.
+  - `docs/GRAPHICS-PIPELINE.md` (annexe + tailles régénérées, §8.4 mis à jour, mesure 17:45 marquée périmée),
+    carnets `docs/progress/reglages-machines/`, film et captures `docs/progress/jupiter-cinema/`.
+- Preuves (M1 Max, base `12141beb9`, branche `art/jovian-clouds`) :
+  - `jovian-rollers` (720p24 SDR, `PROMO_SCALE=1`, `PROMO_SUBSAMPLING=1`, 192 images, 8 s) : **266 ms/image médiane**,
+    p95 **281 ms** (0 noyau à froid, 0 dérive, 0 erreur GPU ; −26 % médiane et −46 % p95 vs `81d048134`).
+  - `jupiter-cloud-lab` (Chrome 1280×720, fenêtres de 2 s, état thermique non contrôlé) : 47,3 / 43,5 / 41,5 / 60,0 /
+    60,3 i/s (GPU 36,64 / 38,01 / 30,82 / 28,96 / 23,66 ms ; `trace*` 18,00 / 23,33 / 22,15 / 13,07 / 10,48 ms) ;
+    `repeat` 0,392 et `motion` 14,81 (+12 s, SNR 37,8×).
+  - Statique & contrat : 110/110 shaders Apple (`check-wgsl`), 23/23 tests unitaires, `tsc --noEmit`, Biome,
+    `pipeline-inventory --check`, `check:proofs`, `check:impact`.
+- Limites / transitions restantes : non mesuré en vol prolongé sous contrôle thermique ni sur `kerr-mini` ; pas de
+  campagne complète `check:explore`.
+- Suite : qualifier la cadence soutenue à chaud sur M1 Max et `kerr-mini`, puis décider d'une fusion dans `main`.
 
 ### 2026-12-20 17:45 UTC — Jupiter, rouleau fluide Navier-Stokes / Lamb-Oseen et perf du marcher (§7, §8, §19)
 

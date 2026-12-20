@@ -283,12 +283,12 @@
   "rmsDb": -200,
   "frames": 192,
   "calls": 768,
-  "renderS": 0.9059860000000057
+  "renderS": 0.9128768340000022
  },
  "renderMs": {
-  "median": 239,
-  "p95": 249,
-  "max": 279
+  "median": 266,
+  "p95": 281,
+  "max": 318
  },
  "still": null
 }

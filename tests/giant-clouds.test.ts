@@ -413,17 +413,20 @@ test("the Jovian fluid roller uses dual-phase Navier-Stokes & Lamb-Oseen advecti
   expect(fnBody("giantCloudEnvelope")).toContain("JOVE_CROWN, m == 4u");
   expect(inside).toContain("giantCloudEnvelope(m) + 5e3");
   expect(sg).toContain("if (m == 4u && h > 14e3)");
-  expect(sg).toContain("breaker = jovianBreaker(q, rkm, h, det)");
-  // Real GPU Navier-Stokes tile + divergence-free Lamb-Oseen vortex + continuous streamline advection
+  expect(sg).toContain("breaker = jovianBreaker(q, q0, rkm, h, det)");
+  // Real GPU Navier-Stokes tile + divergence-free Lamb-Oseen vortex + continuous streamline advection + volumetric micro-shadow
   expect(wave).toContain("GI_NS.x");
   expect(wave).toContain("GI_NS.y");
   expect(wave).toContain("GI_ADV.x");
   expect(wave).toContain("GI_VORT_W");
+  expect(wave).toContain("GI_LON_OFF");
+  expect(wave).toContain("GI_SHAD =");
   expect(wave).toContain("eyeHollow");
   expect(wave).toContain("if (det <= 0.0)");
   expect(wave).toContain("if (gap < -42.0");
   expect(inside).toContain("skipNext");
   expect(inside).toContain("refined = true");
+  expect(inside).toContain("tl += gShad * gBrk");
   // Positive & negative witness: dual-phase triangle blend weight hides phase A's seam at 0/1 and phase B's seam at 0.5
   const seamSafe = (weightFn: (p: number) => number) =>
     Math.abs(weightFn(0) - 1) < 1e-6 && Math.abs(weightFn(0.5)) < 1e-6 && Math.abs(weightFn(1) - 1) < 1e-6;
