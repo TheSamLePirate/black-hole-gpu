@@ -159,6 +159,20 @@ test.skipIf(!E2E)(
           await app.snap(`${OUT}/glints-calm-${i}.png`);
           await Bun.sleep(700);
         }
+        // (Sam, 20 Dec 2026: the waves' facets — the same instant, the scene's time paused, the waves read then the statistical path
+        // alone; four instants, a flash caught in one of them)
+        for (let i = 0; i < 4; i++) {
+          await app.js(`(() => { __bh.game.pause(false); return true; })()`);
+          await Bun.sleep(900 + 700 * i);
+          await app.js(`(() => { __bh.game.pause(true); __bh.renderer.lighthouseGlintWaves = true; __bh.touch(); return true; })()`);
+          await Bun.sleep(1200);
+          await app.snap(`${OUT}/glints-waves-${i}.png`);
+          await app.js(`(() => { __bh.renderer.lighthouseGlintWaves = false; __bh.touch(); return true; })()`);
+          await Bun.sleep(1200);
+          await app.snap(`${OUT}/glints-stat-${i}.png`);
+          await app.js(`(() => { __bh.renderer.lighthouseGlintWaves = true; __bh.touch(); return true; })()`);
+        }
+        await app.js(`(() => { __bh.game.pause(false); return true; })()`);
         await app.js(`(() => { __bh.renderer.lighthouseGlintsOn = false; __bh.touch(); return true; })()`);
         await Bun.sleep(800);
         await app.snap(`${OUT}/glints-off.png`);

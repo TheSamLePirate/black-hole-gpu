@@ -332,4 +332,18 @@
   l'essentiel du coût des pinceaux rendu sur le mini. M1 Max non mesuré (Mac occupé par l'autre session).
 - **Image** : comparaison au même instant (temps du jeu en pause) en file sur kerr-mini derrière le film de l'autre session — **pas
   encore vue**. **Retrait de l'ancien chemin** (le dessin entier) au lot suivant si l'image le confirme (règle 2).
+- **Image vue** (20 déc., kerr-mini, run `20261220-010802-half-ab`, même instant en pause, `docs/progress/phares/half-ab/`) : demi et
+  entier sans différence visible à 600 m et à 3 km. Le retrait du dessin entier (règle 2) reste à faire, au lot de retrait suivant.
 
+### 2026-12-20 — Les reflets sur les vraies vagues, réalistes (demande de Sam, mode speed)
+
+- **Demande** : « juste une tache blanche sur l'eau, pas une vraie réflexion », puis « visibles uniquement en face, très nets sur les
+  bords ».
+- **Fait** (`lighthouse-glints.wgsl`, `glint-renderer.ts`, `renderer.ts` `glintWaves()`) : là où le chemin statistique luit, la
+  facette des vagues FFT de la mer au pixel (pentes des cascades au LOD de l'empreinte, variance non résolue et LEAN, comme le reflet du
+  Soleil de `seaShade`) : le chemin se brise en éclats, l'eau sombre entre eux. Puis : seuil de lecture 1e-5 du blanc (1e-3 coupait
+  le chemin en ellipse nette) ; pentes à queue lourde (Cox et Munk : 0,9 × 0,8σ² + 0,1 × 2,8σ², même variance), des éclats épars à
+  l'écart ; un quart de la moyenne sous les éclats (le halo, la passe suivant le bloom). Levier `renderer.lighthouseGlintWaves`.
+- **Preuves** : unitaires 7/7 (`peaked` : masse et variance de la gaussienne, queue × 10 à 3σ) ; `check-wgsl` 111/111 ; e2e
+  `phares-nuit` partie `glints` (avec fenêtre) : `glints-waves-2.png` contre `glints-stat-2.png`, plus de bord net.
+- **Coût mesuré** (kerr-mini, `PHC_GLINTS=1`) : **sous le bruit (≤ 0,5 ms)**, vagues comme passe entière. M1 Max non mesuré.

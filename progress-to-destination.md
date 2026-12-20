@@ -25,9 +25,9 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 19 déc. 21:05 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 20 déc. 03:20 UTC)
 
-**Phares du monde (PH0–PH9, fusionnés dans main le 19 déc.)** — 19 015 phares (OSM + Wikidata, ODbL, doublons retirés), rythmes, secteurs et portées testés ; halos, tours procédurales et pinceaux dans la brume (diffusion simple, passe `lighthouse beams`) vus à Ouessant de nuit, au brouillard et de jour (e2e `phares-nuit`), feux éteints le jour ; les dix phares patrimoniaux modélisés d'après leurs sources et vus de jour ; `__bh.lighthouses` et TARS ; PH7 : le scanner nomme les phares, leur fiche dans le panneau SIG, l'Atlas en carte marine (secteurs) — l'exercice d'école retiré par Sam ; PH9 : les feux se reflètent sur la mer selon le vent et la brume (passe `lighthouse glints`, vue, coût non mesuré). PH8 : `phares-nuit` 51/51 ; **les pinceaux coûtent 2–3 ms sur kerr-mini, ≈ 4,5 ms sur le M1 Max** (mesuré), les lampes rien de mesurable.
+**Phares du monde (PH0–PH9, fusionnés dans main le 19 déc.)** — 19 015 phares (OSM + Wikidata, ODbL, doublons retirés), rythmes, secteurs et portées testés ; halos, tours procédurales et pinceaux dans la brume (diffusion simple, passe `lighthouse beams`) vus à Ouessant de nuit, au brouillard et de jour (e2e `phares-nuit`), feux éteints le jour ; les dix phares patrimoniaux modélisés d'après leurs sources et vus de jour ; `__bh.lighthouses` et TARS ; PH7 : le scanner nomme les phares, leur fiche dans le panneau SIG, l'Atlas en carte marine (secteurs) — l'exercice d'école retiré par Sam ; PH9 : les feux se reflètent sur la mer selon le vent et la brume (passe `lighthouse glints`), depuis le 20 déc. sur les vraies vagues FFT (branche, coût sous le bruit sur kerr-mini) ; pinceaux en demi-résolution (−1,5 à −2,4 ms sur kerr-mini, image identique, branche). PH8 : `phares-nuit` 51/51 ; **les pinceaux coûtent 2–3 ms sur kerr-mini, ≈ 4,5 ms sur le M1 Max** (mesuré), les lampes rien de mesurable.
 
 **Passages sous bâtiment** — Pomier ouvert par correction locale des deux contours IGN, tuile 3p2. Contacts piétons libres aux 101 positions de l'axe sur relief chargé. Détection générale des passages non renseignés encore ouverte.
 **Earth Detail (19–20 déc.)** — deuxième réalisation : douze mouvements de 5 s, 58 s montées avec chapitres (Paris, grues, Pomier, Golden Gate, phares de nuit), tournées sur les deux Mac, phares sur la branche `feat/phares-aaa` pas encore fusionnée. Planche : [docs/progress/promo-earth-detail/](docs/progress/promo-earth-detail/planche-v2.jpg). Recette dans [VIDEOS-PROMO](docs/VIDEOS-PROMO.md#4-lancer).
@@ -230,6 +230,18 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-20 03:20 UTC — Les reflets des phares sur les vraies vagues de la mer (§19, §8)
+
+- **Contribution** : une lumière partagée avec l'eau (le reflet des phares lit les mêmes vagues FFT que le Soleil), sans coût
+  mesurable sur kerr-mini (§19 expérience de nuit, §8). Branche `feat/phares-aaa`.
+- **Changements** : `lighthouse-glints.wgsl` (facette des vagues, pentes à queue lourde, seuil adouci, halo), `glint-renderer.ts`,
+  `renderer.ts` (`glintWaves()`, levier `lighthouseGlintWaves`), `glints.ts` (`peaked`), sonde `phares-cost` `PHC_GLINTS`,
+  e2e `phares-nuit`. GRAPHICS-PIPELINE, BH-API, E2E-CATALOGUE, PLAN-PHARES-AAA.
+- **Preuves** : *mesuré* kerr-mini, run `20261220-023652-phc-glints` : vagues contre statistique et passe éteinte/allumée sous le bruit
+  (≤ 0,5 ms), témoins ; *observé* e2e `phares-nuit` `glints` (captures vagues/statistique) ; *vérifié* unitaires 7/7, `check-wgsl`
+  111/111, tsc, Biome. **Non fait** : M1 Max. Image des pinceaux en demi-résolution vue au même instant (aucune différence) : le
+  retrait du dessin entier est ouvert.
 
 ### 2026-12-20 01:45 UTC — Les pinceaux des phares en demi-résolution (§8)
 

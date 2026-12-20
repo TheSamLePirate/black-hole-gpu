@@ -10,6 +10,7 @@ import {
   glintRadiance,
   lighthouseGlints,
   MAX_GLINTS,
+  peaked,
   seaHit,
   seaRadius,
   slopeVariance,
@@ -133,4 +134,21 @@ describe("the lighthouses' glitter on the sea", () => {
     expect(g[0]!.cd).toBeCloseTo(1e-2 * 3000 ** 2 * Math.exp(sigma * 3000), 3);
     expect(lighthouseGlints([lamp(0, 2000)], sigma)).toEqual([]);
   });
+});
+
+test("the sea's slopes are peaked: same mass and variance as the Gaussian, a heavier tail (20 Dec 2026)", () => {
+  // (∫ over the slope plane in polar coordinates, q = s²/σ² with σ² = 1: mass ∫ p·2πs ds, variance ∫ s²·p·2πs ds)
+  let mass = 0;
+  let varS = 0;
+  for (let s = 0.0005; s < 12; s += 0.001) {
+    const p = peaked(s * s) / Math.PI;
+    mass += p * 2 * Math.PI * s * 0.001;
+    varS += s * s * p * 2 * Math.PI * s * 0.001;
+  }
+  expect(mass).toBeCloseTo(1, 3);
+  expect(varS).toBeCloseTo(1, 2);
+  // (positive witness: 3σ out, the tail is ten times the Gaussian's; negative: at the peak it is the same order)
+  expect(peaked(9) / Math.exp(-9)).toBeGreaterThan(10);
+  expect(peaked(0)).toBeGreaterThan(0.9);
+  expect(peaked(0)).toBeLessThan(1.3);
 });

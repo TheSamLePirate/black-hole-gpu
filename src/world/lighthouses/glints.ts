@@ -85,6 +85,12 @@ export function seaHit(sea: GlintSea, d: V3, eye: V3 = [0, 0, 0]): number {
 
 /** The glitter's radiance [cd/m²] along a ray of the eye (unit `d` on the camera's axes) whose scene depth is `tmax` [m] — what
  *  lighthouse-glints.wgsl computes a pixel. */
+/** the sea's peaked slopes (lighthouse-glints.wgsl peaked): two Gaussians of the same variance, 0.9 narrowed to 0.8 and 0.1 widened
+ *  to 2.8 — Cox and Munk's heavier tail, the steep facets that catch a lamp seen aside (20 Dec 2026). q: tan²θ/σ² */
+export function peaked(q: number): number {
+  return 0.9 * (Math.exp(-q / 0.8) / 0.8) + 0.1 * (Math.exp(-q / 2.8) / 2.8);
+}
+
 export function glintRadiance(glints: readonly Glint[], sea: GlintSea, d: V3, tmax: number, sigma: number, eye: V3 = [0, 0, 0]): V3 {
   const out: V3 = [0, 0, 0];
   const t = seaHit(sea, d, eye);
@@ -125,7 +131,7 @@ export function glintRadiance(glints: readonly Glint[], sea: GlintSea, d: V3, tm
     if (!(cb > 0)) continue;
     const cb2 = cb * cb;
     const tan2 = (1 - cb2) / cb2;
-    const p = Math.exp(-tan2 / m2) / (Math.PI * m2);
+    const p = peaked(tan2 / m2) / (Math.PI * m2);
     const vh = Math.max(dot(v, h), 0);
     const rho = 0.02 + 0.98 * (1 - vh) ** 5;
     const G = 1 / (1 + smithLambda(mv, m2) + smithLambda(ml, m2));

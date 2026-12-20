@@ -1,7 +1,7 @@
 import { type EotsAsk, type EotsTarget, eotsAxes, type HotSpot, MESH_MAX, ThermalView } from "./system/thermal-view";
 import { TrafficLightRenderer, type TrafficLamp } from "./traffic/light-renderer";
 import { LighthouseBeamRenderer } from "./world/lighthouses/beam-renderer";
-import { LighthouseGlintRenderer } from "./world/lighthouses/glint-renderer";
+import { type GlintWaves, LighthouseGlintRenderer } from "./world/lighthouses/glint-renderer";
 import { buildLoadMap, LOAD_LEVEL_FLOATS, LOAD_MAP_ROWS, LOAD_MAP_W } from "./scanner/load-map";
 import { curvatureRadius, SCAN_FLAGS, SCAN_SPACE_POINTS, type ScanEye, type ScanFrame, ScanPass, type ScanRaster } from "./scanner/pass";
 import { holeFrame, holeRings, orbitFigures, type ScanOrbitState } from "./scanner/space";
@@ -1245,6 +1245,8 @@ export class Renderer {
   private seaFoamLast: { cells: [number, number, number, number]; u0: number; c0: number } | null = null;
   /** the sea FFT's last parameters (seaFftParams: the cascades' offsets, the count computed) */
   private seaFftLast: Float32Array | null = null;
+  /** the frame's sea params (trace.wgsl P.sea: its axes, wind, weight, anchor) — the lighthouses' glints read the waves with them */
+  private seaLast: Float32Array | null = null;
   /** the sea's anchor this frame [m, float64]: its whole kilometres along the waves' axes, and the camera's height [m] */
   private seaU0 = 0;
   private seaC0 = 0;
@@ -4652,7 +4654,9 @@ export class Renderer {
       set(PARAMS_V4.nearCam1, 0, 0, 0, 0);
     }
     f.set(runways, PARAMS.runways);
-    f.set(this.seaParams(near, bodies, earthK, altKm, time, tSec, s, !!o.probe), PARAMS.sea);
+    const seaP = this.seaParams(near, bodies, earthK, altKm, time, tSec, s, !!o.probe);
+    if (!o.probe) this.seaLast = seaP;
+    f.set(seaP, PARAMS.sea);
     const previousDrift = this.wxDrift;
     const edmundsNear = near && bodies[near.index]?.id === "edmunds" ? near : null;
     if (edmundsNear) {
@@ -10532,6 +10536,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
         t.sceneDepth,
         G.glints,
         G.sea,
+        this.glintWaves(),
         s.fov,
         1476.625 * (s.massSolar || 1),
         this.luxUnit * preExposure(this.ev(s)),
@@ -12701,6 +12706,35 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
    *  lighthouses' own */
   lighthouseGlintsOn = true;
   private lighthouseGlintRenderer: LighthouseGlintRenderer | null = null;
+  /** (Sam, 20 Dec 2026) the sea's FFT waves as the glints read them: the texture, its sampler, the frame's params — the waves' axes
+   *  turned from the near body's into the camera's (the glints' pass works in the camera's axes); null: no waves drawn this frame */
+  private glintWaves(): GlintWaves | null {
+    const S = this.seaLast,
+      F = this.seaFftLast,
+      near = this.lastNear,
+      cam = this.lastCam;
+    if (!this.lighthouseGlintWaves || !this.seaFft || !S || !F || !near || !cam || !(F[0]! > 0.5) || !(S[7]! > 0)) return null;
+    const ax = near.axes;
+    const toCam = (v: readonly number[]) => {
+      const w = [0, 1, 2].map((i) => v[0]! * ax[0]![i]! + v[1]! * ax[1]![i]! + v[2]! * ax[2]![i]!);
+      const dot = (a: readonly number[]) => a[0]! * w[0]! + a[1]! * w[1]! + a[2]! * w[2]!;
+      return [dot(cam.right), dot(cam.up), dot(cam.fwd)];
+    };
+    const U = S[3]!;
+    return {
+      view: this.seaFft.texture.createView({ dimension: "2d-array" }),
+      sampler: this.seaSampler,
+      u: [...toCam([S[0]!, S[1]!, S[2]!]), S[7]!],
+      c: [...toCam([S[4]!, S[5]!, S[6]!]), F[24]!],
+      off: [S[8]!, S[9]!, 0.00316 * U, 0.003 + 0.00192 * U],
+      per: [F[4]!, F[5]!, F[6]!, F[7]!],
+      a4: [F[16]!, F[17]!, F[18]!, F[19]!],
+      a5: [F[20]!, F[21]!, F[22]!, F[23]!],
+      tail: [F[8]!, F[9]!],
+    };
+  }
+  /** a measure's lever (20 Dec 2026): false — the glints' statistical path alone, the waves not read (the A/B of the waves' facets) */
+  lighthouseGlintWaves = true;
   /** Physical traffic lamps on the view axes, rendered against the current scene's complete depth. */
   trafficLamps: TrafficLamp[] = [];
   /**
