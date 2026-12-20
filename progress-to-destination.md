@@ -241,6 +241,22 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2026-12-20 06:40 UTC — CI de main et site Pages : de nouveau déployables (§19, parcours complet)
+
+- **Contribution** : le site et le serveur se déploient de nouveau, alors que main ne se déployait plus depuis le 19 déc.
+- **Changements** :
+  - `57d864cd8` : CREDITS.md régénéré, garde de la façade proche suivie, trois budgets de noyaux inlinés relevés selon leur
+    règle ;
+  - puis, sur décision de Sam : les films qu'aucune page ne montre retirés du site (les trois des géantes, 11 Mo) ;
+  - le KMZ des monuments (34,6 Mo) retiré du site Pages et lu sur samlepirate.org sur un 404 (`src/gis/samples.ts`
+    `sampleBytes`, `deploy/nginx.conf` en CORS, l'image du serveur le reprenant de `site-main`) ; ASSETS.md.
+- **Preuves** :
+  - *vérifié* : l'étape « Verify and build » de la CI rejouée en local (7 905 tests, 0 échec ; `check-wgsl` 110/110) ; le job
+    `main` vert sur GitHub (run 50587716024), son job `site` rouge à 913 Mo ;
+  - *estimé* : ≈ 867 Mo après le retrait ;
+  - `tests/gis-samples-offpages.test.ts`, avec ses témoins positif et négatif.
+- **Limites** : le chargement des monuments depuis Pages n'a pas été vu dans un navigateur ; hors ligne sur Pages, non vérifié.
+
 ### 2026-12-20 05:19 UTC — Raccords des ponts célèbres et des ponts de l'Auzonnet ; relevés du nivellement gardés près de la vue (§7, §19)
 
 - **Contribution** : une chaussée continue du tablier à la route (§19, parcours au sol et en voiture). Le monde garde une seule

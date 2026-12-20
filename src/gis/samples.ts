@@ -21,7 +21,14 @@ export interface GisSample {
   /** where it is looked at from once added: a place and a point aimed at, each with its height over the ground [m] */
   view: { from: { lat: number; lon: number; agl: number }; aim: { lat: number; lon: number; agl: number } };
   credit: string;
+  /** (20 Dec 2026) left out of the GitHub Pages site — too heavy for its 1 GB —: fetched from the game's server when the
+   *  page's own origin has no copy (sampleBytes) */
+  offPages?: true;
 }
+
+/** the game's server: the same build's files, the Pages site's samples left out of it among them (deploy/nginx.conf serves its
+ *  KMZ to other origins) */
+export const SAMPLES_SERVER = "https://samlepirate.org/";
 
 export const GIS_SAMPLES: readonly GisSample[] = [
   {
@@ -55,6 +62,8 @@ export const GIS_SAMPLES: readonly GisSample[] = [
     title: "Monuments of the World (3D models)",
     file: "world-monuments.kmz",
     url: monumentsUrl,
+    // (34.6 MB: the Pages site past its 900 MB guard with it — Sam, 20 Dec 2026 —, its copy on the game's server)
+    offPages: true,
     // (Giza: from the plateau 1.1 km south-west of the Great Pyramid, at 120 m — the three pyramids in a row, Khufu at the centre)
     view: { from: { lat: 29.9705, lon: 31.1245, agl: 120 }, aim: { lat: 29.97917, lon: 31.13417, agl: 60 } },
     credit:
@@ -82,9 +91,11 @@ export const GIS_SAMPLES: readonly GisSample[] = [
   },
 ];
 
-/** A sample's bytes (the game's own file). */
+/** A sample's bytes (the game's own file) — one left out of the Pages site, from the game's server when the page's origin has
+ *  none (404): the same build's file, by its hashed name. */
 export async function sampleBytes(s: GisSample): Promise<ArrayBuffer> {
-  const r = await fetch(s.url);
+  let r = await fetch(s.url);
+  if (r.status === 404 && s.offPages) r = await fetch(new URL(s.url.split("/").pop()!, SAMPLES_SERVER).href);
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
   return r.arrayBuffer();
 }

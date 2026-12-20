@@ -69,6 +69,13 @@ refuses another `basisu` version).
 - **The Pages site** (`.github/workflows/pages.yml`, "Assemble the site"): past 800 MB a warning; past
   900 MB with the preview, the preview is left out and the site deploys with main alone; main alone
   past 900 MB fails before anything is deployed.
+  **Left out of the Pages site (20 Dec 2026, Sam: main alone came to 913 MB)**: the films no page of the site shows
+  (`scripts/build-pages.ts`, the giants' wind films among them — they stay in `docs/video`), and the GIS samples marked
+  `offPages` (`src/gis/samples.ts`: the monuments' KMZ, 34.6 MB), removed by "Assemble the site". The page fetches such a
+  sample from the game's server (samlepirate.org) when its own origin answers 404 — the same build's file by its hashed name,
+  served there to other origins (`deploy/nginx.conf`); the server's image takes it back from main's build (the server job).
+  The Service Worker does not keep that copy (`src/pwa/rules.ts`: another origin's file passes); offline on the Pages site
+  the sample rests on the GIS project's own copy (not checked). Witness: `tests/gis-samples-offpages.test.ts`.
 
 Each app's URLs are relative to its own directory — its bundle, workers, Service Worker precache and
 scope — and Pages serves no links, so the root's and the preview's builds were two copies: past 1 GB

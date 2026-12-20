@@ -421,6 +421,9 @@ jobs:
           set -euo pipefail
           mkdir -p _site
           tar -xf site-main.tar -C _site
+          # (20 Dec 2026, Sam — the site past 900 MB: the GIS monuments' KMZ, 34.6 MB, left to the game's server, the page fetching
+          # it there on a 404 — src/gis/samples.ts sampleBytes; the server's image takes it back from site-main — server job)
+          rm -f _site/world-monuments-*.kmz
           preview=no
           ineptie=no
           for kind in test ineptie; do
@@ -560,6 +563,11 @@ jobs:
         with:
           name: github-pages
           path: pages-artifact
+      # (the files the Pages site leaves out — site job, "Assemble the site" —, from main's own build)
+      - uses: actions/download-artifact@v4
+        with:
+          name: site-main
+          path: site-main
       - name: Build and push the image
         id: image
         env:
@@ -570,6 +578,8 @@ jobs:
           mkdir -p _site
           tar -xf pages-artifact/artifact.tar -C _site
           rm -rf pages-artifact
+          tar -xf site-main/site-main.tar -C _site --wildcards './world-monuments-*.kmz'
+          rm -rf site-main
           if [ -n "$PREVIEW_PATH" ]; then rm -rf "_site/$PREVIEW_PATH"; fi
           if [ -n "$INEPTIE_PATH" ]; then rm -rf "_site/$INEPTIE_PATH"; fi
           image="ghcr.io/${GITHUB_REPOSITORY,,}"

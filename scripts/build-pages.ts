@@ -2,7 +2,7 @@
 // (its videos come from docs/video). Output: _site/
 // KERR_SUBPATH: the directory the site serves this build under (the CI's preview: test) — its storage
 // keys kept apart from the root app's on the same origin (src/util/storage.ts); empty: the root.
-import { readdirSync } from "node:fs";
+import { readdirSync, rmSync } from "node:fs";
 import { $ } from "bun";
 import { pinnedDistroPath } from "./obc-distro";
 
@@ -106,5 +106,16 @@ const core = (await Array.fromAsync(new Bun.Glob("*").scan({ cwd: "_site", onlyF
   .map((f) => (f === "index.html" ? "./" : f))
   .sort();
 await Bun.write("_site/precache.json", JSON.stringify(core));
+// (the films no page of the site shows left out — 20 Dec 2026, Sam: the site past its 900 MB guard; the giants' wind films of
+// docs/progress/geantes-volume.md among them —, they stay in docs/video)
+{
+  const pages = await Array.fromAsync(new Bun.Glob("**/*.{html,js}").scan({ cwd: "_site", onlyFiles: true }));
+  const text = (await Promise.all(pages.map((f) => Bun.file(`_site/${f}`).text()))).join("\n");
+  for (const f of readdirSync("_site/docs/video"))
+    if (!text.includes(`video/${f}`)) {
+      rmSync(`_site/docs/video/${f}`);
+      console.log(`build-pages: docs/video/${f} shown by no page, left out`);
+    }
+}
 await $`touch _site/.nojekyll`;
 console.log("site ready in _site/");
