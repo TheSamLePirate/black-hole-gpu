@@ -18158,6 +18158,10 @@ fn liteMaterial(gq: vec3f, q: vec3f, ph: vec3f, rd: vec3f, look: vec3f, tM: f32,
   if (atTurbine(at)) {
     A = vec3f(0.7, 0.71, 0.72) * P.earth2.z;
     glass = 0.0;
+    // (a tagged part — a turbine, a car, a notable bridge's tower or girder, a wall, a fence, a pool — has no window: the lit windows
+    // computed above for any upright mesh face dropped with its glass — the Golden Gate's towers lit floor by floor at night like a
+    // block of flats, Sam, 20 Dec 2026; a pool's own glow set below)
+    bldE = vec3f(0.0);
     // (Q8 D1: a car — system/traffic.ts —: its paint one of eight by its index — white, silver, grey, black, red, blue, dark
     // green, beige —, its lamps' glass dark by day)
     let cg = atTag(at);
@@ -18216,6 +18220,7 @@ fn liteMaterial(gq: vec3f, q: vec3f, ph: vec3f, rd: vec3f, look: vec3f, tM: f32,
   if (atPylon(at)) {
     A = vec3f(0.33, 0.34, 0.35) * P.earth2.z;
     glass = 0.0;
+    bldE = vec3f(0.0);
   }
   // (Q7 L9: the season's snow on what stands — the roofs facing up, the tops of the trees' crowns — as on the ground about
   // them: the same line, the same season (seasonSnow, taken flat — the roof's own tilt the cover's); a crown holds less)

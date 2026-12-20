@@ -89,6 +89,44 @@ et la première clé a été remontée et avancée pour la suite.
 Pour diffuser, joindre les crédits de la tour (shatlykxfree, Sketchfab, CC BY 4.0, voir `scripts/build-gis-samples.ts`),
 des données cartographiques et des phares. La commande produit les prises brutes sans étalonnage de montage.
 
+**This is Earth (20 décembre 2026)** — `scripts/media/promo-earth-immense.e2e.test.ts` (outil média) et
+`scripts/media/this-is-earth-montage.ts`. Le documentaire tient en vingt plans de 6 s (9 s pour les Alpes et
+Créac’h), filmés en caméra libre : chaque plan va du lointain au détail, ou en sens inverse. Pendant un plan, l’heure
+défile (`warp` du plan, par exemple ×300, l’aube qui se lève sur le Mont-Blanc) et la météo change en douceur. Les
+cadrans `wx*` du temps `custom` sont interpolés entre deux états, à chaque image, par exemple une brume qui se lève ou
+un grain qui arrive. Les plans :
+
+- Mont-Blanc dans la mer de nuages, Fuji, Marseille, la Seine ;
+- le pont Alexandre-III, la tour Eiffel (SIG) au soleil couchant, le pont Adolphe, Manhattan de nuit ;
+- Pomier et ses jardins, le décollage au-dessus de la vallée ;
+- le Grand Canyon, Étretat, le Mont-Saint-Michel, les grues de Hirtshals, le Golden Gate ;
+- les Lofoten au soleil de minuit, Cordouan, La Jument, Créac’h.
+
+```sh
+# une sélection par machine (les deux Macs), 1080p24, HDR10
+PROMO_HDR=1 PROMO_WAIT=1 PROMO_RES=1080 PROMO_SCALE=1 PROMO_SHADING=every PROMO_FPS=24 PROMO_FLARE=1 \
+  PROMO_IMMENSE=alpes,marseille,seine,alexandre,acier,adolphe,cevennes,jardins,envol,etretat,michel bun run e2e promo-earth-immense
+# le montage : titres, légendes en français, fondus enchaînés et au noir, carton « Do you KERR ? », générique
+bun scripts/media/this-is-earth-montage.ts --out remote-results/this-is-earth <dossier M1 Max> <dossier mini>
+```
+
+Chaque dossier de prise doit contenir `shots.json`, `cuts.json`, `film-hdr.mp4` et `film-sdr-apercu.mp4`. Le
+montage écrit un master HDR10 (`this-is-earth-hdr10.mp4`, x265 crf 15) et un master SDR
+(`this-is-earth-sdr.mp4`, x264 crf 15). `TIE_ONLY=sdr|hdr` limite la sortie à l’un des deux.
+Le ffmpeg de ce Mac n’a pas `drawtext` : les légendes sont des PNG faits avec ImageMagick puis incrustés.
+En HDR, leur blanc est ramené au niveau PQ du blanc SDR (gris 150) pour ne pas éblouir. ImageMagick s’appelle avec
+un tableau d’arguments (`Bun.spawn`), pas par le shell de Bun : son échappement doublait une partie d’un texte contenant
+une capitale accentuée (« CCÉVENNES »). Le champ `tail` d’un plan coupe sa fin au montage (Cévennes, jardins, La Jument).
+
+Pièges vus aux répétitions :
+
+- Une horloge des optiques réglée sur une date absolue faisait voir la grille du stage 0 à la première image d’un
+  plan. L’horloge est maintenant relative au début du plan.
+- La vitesse du temps du plan précédent doit être remise à ×1 avant `setDate`.
+- Haute, la caméra trouve la scène à l’état `altitude` : il n’y a pas de décor proche à attendre.
+- Les éclairs et la forte pluie blanchissent l’image, et la nuit noire ne montre rien : La Jument est filmée au
+  crépuscule, sans éclairs.
+
 **Paysages terrestres (7 décembre 2026)** : `promo-landscape` (`scripts/media/promo-landscape.e2e.test.ts`),
 basé sur les réglages de `promo-earth`, propose douze plans lents de caméra libre, sans appareil visible et sans plan spatial :
 Étretat, les Calanques d’En-Vau, le lac d’Annecy, le Mont Blanc, Paris, Nice, Yosemite, le Grand Canyon, Monument Valley,
