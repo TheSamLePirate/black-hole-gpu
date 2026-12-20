@@ -1,0 +1,878 @@
+{
+ "fps": 24,
+ "size": [
+  1280,
+  720
+ ],
+ "frames": 864,
+ "render": {
+  "asked": {
+   "pixelRatio": 1,
+   "earthPipeline": "raster",
+   "earthRasterShading": "every",
+   "realtimeSubsampling": 1,
+   "dynamicResolution": false,
+   "lensFlare": 0,
+   "hdr": "off",
+   "pathInView": false,
+   "hudPath": false,
+   "scale": 1,
+   "fps": 24,
+   "width": 1280,
+   "height": 720,
+   "shutter": 0
+  },
+  "fps": 24,
+  "measured": null,
+  "profile": false,
+  "rates": [],
+  "seconds": 36,
+  "drift": [],
+  "seen": [
+   {
+    "t": 0,
+    "s": {
+     "pixelRatio": 1,
+     "earthPipeline": "raster",
+     "earthRasterShading": "every",
+     "realtimeSubsampling": 1,
+     "dynamicResolution": false,
+     "lensFlare": 0,
+     "hdr": "off",
+     "pathInView": false,
+     "hudPath": false
+    },
+    "canvas": [
+     1280,
+     720
+    ],
+    "scale": 1,
+    "hdr": true
+   },
+   {
+    "t": 0.04,
+    "s": {
+     "pixelRatio": 1,
+     "earthPipeline": "raster",
+     "earthRasterShading": "every",
+     "realtimeSubsampling": 1,
+     "dynamicResolution": false,
+     "lensFlare": 0,
+     "hdr": "off",
+     "pathInView": false,
+     "hudPath": false
+    },
+    "canvas": [
+     1280,
+     720
+    ],
+    "scale": 1,
+    "hdr": false
+   },
+   {
+    "t": 1,
+    "s": {
+     "pixelRatio": 1,
+     "earthPipeline": "raster",
+     "earthRasterShading": "every",
+     "realtimeSubsampling": 1,
+     "dynamicResolution": false,
+     "lensFlare": 0,
+     "hdr": "off",
+     "pathInView": false,
+     "hudPath": false
+    },
+    "canvas": [
+     1280,
+     720
+    ],
+    "scale": 1,
+    "hdr": false
+   },
+   {
+    "t": 2,
+    "s": {
+     "pixelRatio": 1,
+     "earthPipeline": "raster",
+     "earthRasterShading": "every",
+     "realtimeSubsampling": 1,
+     "dynamicResolution": false,
+     "lensFlare": 0,
+     "hdr": "off",
+     "pathInView": false,
+     "hudPath": false
+    },
+    "canvas": [
+     1280,
+     720
+    ],
+    "scale": 1,
+    "hdr": false
+   },
+   {
+    "t": 3,
+    "s": {
+     "pixelRatio": 1,
+     "earthPipeline": "raster",
+     "earthRasterShading": "every",
+     "realtimeSubsampling": 1,
+     "dynamicResolution": false,
+     "lensFlare": 0,
+     "hdr": "off",
+     "pathInView": false,
+     "hudPath": false
+    },
+    "canvas": [
+     1280,
+     720
+    ],
+    "scale": 1,
+    "hdr": false
+   },
+   {
+    "t": 4,
+    "s": {
+     "pixelRatio": 1,
+     "earthPipeline": "raster",
+     "earthRasterShading": "every",
+     "realtimeSubsampling": 1,
+     "dynamicResolution": false,
+     "lensFlare": 0,
+     "hdr": "off",
+     "pathInView": false,
+     "hudPath": false
+    },
+    "canvas": [
+     1280,
+     720
+    ],
+    "scale": 1,
+    "hdr": false
+   },
+   {
+    "t": 5,
+    "s": {
+     "pixelRatio": 1,
+     "earthPipeline": "raster",
+     "earthRasterShading": "every",
+     "realtimeSubsampling": 1,
+     "dynamicResolution": false,
+     "lensFlare": 0,
+     "hdr": "off",
+     "pathInView": false,
+     "hudPath": false
+    },
+    "canvas": [
+     1280,
+     720
+    ],
+    "scale": 1,
+    "hdr": false
+   },
+   {
+    "t": 6,
+    "s": {
+     "pixelRatio": 1,
+     "earthPipeline": "raster",
+     "earthRasterShading": "every",
+     "realtimeSubsampling": 1,
+     "dynamicResolution": false,
+     "lensFlare": 0,
+     "hdr": "off",
+     "pathInView": false,
+     "hudPath": false
+    },
+    "canvas": [
+     1280,
+     720
+    ],
+    "scale": 1,
+    "hdr": false
+   },
+   {
+    "t": 7,
+    "s": {
+     "pixelRatio": 1,
+     "earthPipeline": "raster",
+     "earthRasterShading": "every",
+     "realtimeSubsampling": 1,
+     "dynamicResolution": false,
+     "lensFlare": 0,
+     "hdr": "off",
+     "pathInView": false,
+     "hudPath": false
+    },
+    "canvas": [
+     1280,
+     720
+    ],
+    "scale": 1,
+    "hdr": false
+   },
+   {
+    "t": 8,
+    "s": {
+     "pixelRatio": 1,
+     "earthPipeline": "raster",
+     "earthRasterShading": "every",
+     "realtimeSubsampling": 1,
+     "dynamicResolution": false,
+     "lensFlare": 0,
+     "hdr": "off",
+     "pathInView": false,
+     "hudPath": false
+    },
+    "canvas": [
+     1280,
+     720
+    ],
+    "scale": 1,
+    "hdr": false
+   },
+   {
+    "t": 9,
+    "s": {
+     "pixelRatio": 1,
+     "earthPipeline": "raster",
+     "earthRasterShading": "every",
+     "realtimeSubsampling": 1,
+     "dynamicResolution": false,
+     "lensFlare": 0,
+     "hdr": "off",
+     "pathInView": false,
+     "hudPath": false
+    },
+    "canvas": [
+     1280,
+     720
+    ],
+    "scale": 1,
+    "hdr": false
+   },
+   {
+    "t": 10,
+    "s": {
+     "pixelRatio": 1,
+     "earthPipeline": "raster",
+     "earthRasterShading": "every",
+     "realtimeSubsampling": 1,
+     "dynamicResolution": false,
+     "lensFlare": 0,
+     "hdr": "off",
+     "pathInView": false,
+     "hudPath": false
+    },
+    "canvas": [
+     1280,
+     720
+    ],
+    "scale": 1,
+    "hdr": false
+   },
+   {
+    "t": 11,
+    "s": {
+     "pixelRatio": 1,
+     "earthPipeline": "raster",
+     "earthRasterShading": "every",
+     "realtimeSubsampling": 1,
+     "dynamicResolution": false,
+     "lensFlare": 0,
+     "hdr": "off",
+     "pathInView": false,
+     "hudPath": false
+    },
+    "canvas": [
+     1280,
+     720
+    ],
+    "scale": 1,
+    "hdr": false
+   },
+   {
+    "t": 12,
+    "s": {
+     "pixelRatio": 1,
+     "earthPipeline": "raster",
+     "earthRasterShading": "every",
+     "realtimeSubsampling": 1,
+     "dynamicResolution": false,
+     "lensFlare": 0,
+     "hdr": "off",
+     "pathInView": false,
+     "hudPath": false
+    },
+    "canvas": [
+     1280,
+     720
+    ],
+    "scale": 1,
+    "hdr": false
+   },
+   {
+    "t": 13,
+    "s": {
+     "pixelRatio": 1,
+     "earthPipeline": "raster",
+     "earthRasterShading": "every",
+     "realtimeSubsampling": 1,
+     "dynamicResolution": false,
+     "lensFlare": 0,
+     "hdr": "off",
+     "pathInView": false,
+     "hudPath": false
+    },
+    "canvas": [
+     1280,
+     720
+    ],
+    "scale": 1,
+    "hdr": false
+   },
+   {
+    "t": 14,
+    "s": {
+     "pixelRatio": 1,
+     "earthPipeline": "raster",
+     "earthRasterShading": "every",
+     "realtimeSubsampling": 1,
+     "dynamicResolution": false,
+     "lensFlare": 0,
+     "hdr": "off",
+     "pathInView": false,
+     "hudPath": false
+    },
+    "canvas": [
+     1280,
+     720
+    ],
+    "scale": 1,
+    "hdr": false
+   },
+   {
+    "t": 15,
+    "s": {
+     "pixelRatio": 1,
+     "earthPipeline": "raster",
+     "earthRasterShading": "every",
+     "realtimeSubsampling": 1,
+     "dynamicResolution": false,
+     "lensFlare": 0,
+     "hdr": "off",
+     "pathInView": false,
+     "hudPath": false
+    },
+    "canvas": [
+     1280,
+     720
+    ],
+    "scale": 1,
+    "hdr": false
+   },
+   {
+    "t": 16,
+    "s": {
+     "pixelRatio": 1,
+     "earthPipeline": "raster",
+     "earthRasterShading": "every",
+     "realtimeSubsampling": 1,
+     "dynamicResolution": false,
+     "lensFlare": 0,
+     "hdr": "off",
+     "pathInView": false,
+     "hudPath": false
+    },
+    "canvas": [
+     1280,
+     720
+    ],
+    "scale": 1,
+    "hdr": false
+   },
+   {
+    "t": 17,
+    "s": {
+     "pixelRatio": 1,
+     "earthPipeline": "raster",
+     "earthRasterShading": "every",
+     "realtimeSubsampling": 1,
+     "dynamicResolution": false,
+     "lensFlare": 0,
+     "hdr": "off",
+     "pathInView": false,
+     "hudPath": false
+    },
+    "canvas": [
+     1280,
+     720
+    ],
+    "scale": 1,
+    "hdr": false
+   },
+   {
+    "t": 18,
+    "s": {
+     "pixelRatio": 1,
+     "earthPipeline": "raster",
+     "earthRasterShading": "every",
+     "realtimeSubsampling": 1,
+     "dynamicResolution": false,
+     "lensFlare": 0,
+     "hdr": "off",
+     "pathInView": false,
+     "hudPath": false
+    },
+    "canvas": [
+     1280,
+     720
+    ],
+    "scale": 1,
+    "hdr": false
+   },
+   {
+    "t": 19,
+    "s": {
+     "pixelRatio": 1,
+     "earthPipeline": "raster",
+     "earthRasterShading": "every",
+     "realtimeSubsampling": 1,
+     "dynamicResolution": false,
+     "lensFlare": 0,
+     "hdr": "off",
+     "pathInView": false,
+     "hudPath": false
+    },
+    "canvas": [
+     1280,
+     720
+    ],
+    "scale": 1,
+    "hdr": false
+   },
+   {
+    "t": 20,
+    "s": {
+     "pixelRatio": 1,
+     "earthPipeline": "raster",
+     "earthRasterShading": "every",
+     "realtimeSubsampling": 1,
+     "dynamicResolution": false,
+     "lensFlare": 0,
+     "hdr": "off",
+     "pathInView": false,
+     "hudPath": false
+    },
+    "canvas": [
+     1280,
+     720
+    ],
+    "scale": 1,
+    "hdr": false
+   },
+   {
+    "t": 21,
+    "s": {
+     "pixelRatio": 1,
+     "earthPipeline": "raster",
+     "earthRasterShading": "every",
+     "realtimeSubsampling": 1,
+     "dynamicResolution": false,
+     "lensFlare": 0,
+     "hdr": "off",
+     "pathInView": false,
+     "hudPath": false
+    },
+    "canvas": [
+     1280,
+     720
+    ],
+    "scale": 1,
+    "hdr": false
+   },
+   {
+    "t": 22,
+    "s": {
+     "pixelRatio": 1,
+     "earthPipeline": "raster",
+     "earthRasterShading": "every",
+     "realtimeSubsampling": 1,
+     "dynamicResolution": false,
+     "lensFlare": 0,
+     "hdr": "off",
+     "pathInView": false,
+     "hudPath": false
+    },
+    "canvas": [
+     1280,
+     720
+    ],
+    "scale": 1,
+    "hdr": false
+   },
+   {
+    "t": 23,
+    "s": {
+     "pixelRatio": 1,
+     "earthPipeline": "raster",
+     "earthRasterShading": "every",
+     "realtimeSubsampling": 1,
+     "dynamicResolution": false,
+     "lensFlare": 0,
+     "hdr": "off",
+     "pathInView": false,
+     "hudPath": false
+    },
+    "canvas": [
+     1280,
+     720
+    ],
+    "scale": 1,
+    "hdr": false
+   },
+   {
+    "t": 24,
+    "s": {
+     "pixelRatio": 1,
+     "earthPipeline": "raster",
+     "earthRasterShading": "every",
+     "realtimeSubsampling": 1,
+     "dynamicResolution": false,
+     "lensFlare": 0,
+     "hdr": "off",
+     "pathInView": false,
+     "hudPath": false
+    },
+    "canvas": [
+     1280,
+     720
+    ],
+    "scale": 1,
+    "hdr": false
+   },
+   {
+    "t": 25,
+    "s": {
+     "pixelRatio": 1,
+     "earthPipeline": "raster",
+     "earthRasterShading": "every",
+     "realtimeSubsampling": 1,
+     "dynamicResolution": false,
+     "lensFlare": 0,
+     "hdr": "off",
+     "pathInView": false,
+     "hudPath": false
+    },
+    "canvas": [
+     1280,
+     720
+    ],
+    "scale": 1,
+    "hdr": false
+   },
+   {
+    "t": 26,
+    "s": {
+     "pixelRatio": 1,
+     "earthPipeline": "raster",
+     "earthRasterShading": "every",
+     "realtimeSubsampling": 1,
+     "dynamicResolution": false,
+     "lensFlare": 0,
+     "hdr": "off",
+     "pathInView": false,
+     "hudPath": false
+    },
+    "canvas": [
+     1280,
+     720
+    ],
+    "scale": 1,
+    "hdr": false
+   },
+   {
+    "t": 27,
+    "s": {
+     "pixelRatio": 1,
+     "earthPipeline": "raster",
+     "earthRasterShading": "every",
+     "realtimeSubsampling": 1,
+     "dynamicResolution": false,
+     "lensFlare": 0,
+     "hdr": "off",
+     "pathInView": false,
+     "hudPath": false
+    },
+    "canvas": [
+     1280,
+     720
+    ],
+    "scale": 1,
+    "hdr": false
+   },
+   {
+    "t": 28,
+    "s": {
+     "pixelRatio": 1,
+     "earthPipeline": "raster",
+     "earthRasterShading": "every",
+     "realtimeSubsampling": 1,
+     "dynamicResolution": false,
+     "lensFlare": 0,
+     "hdr": "off",
+     "pathInView": false,
+     "hudPath": false
+    },
+    "canvas": [
+     1280,
+     720
+    ],
+    "scale": 1,
+    "hdr": false
+   },
+   {
+    "t": 29,
+    "s": {
+     "pixelRatio": 1,
+     "earthPipeline": "raster",
+     "earthRasterShading": "every",
+     "realtimeSubsampling": 1,
+     "dynamicResolution": false,
+     "lensFlare": 0,
+     "hdr": "off",
+     "pathInView": false,
+     "hudPath": false
+    },
+    "canvas": [
+     1280,
+     720
+    ],
+    "scale": 1,
+    "hdr": false
+   },
+   {
+    "t": 30,
+    "s": {
+     "pixelRatio": 1,
+     "earthPipeline": "raster",
+     "earthRasterShading": "every",
+     "realtimeSubsampling": 1,
+     "dynamicResolution": false,
+     "lensFlare": 0,
+     "hdr": "off",
+     "pathInView": false,
+     "hudPath": false
+    },
+    "canvas": [
+     1280,
+     720
+    ],
+    "scale": 1,
+    "hdr": false
+   },
+   {
+    "t": 31,
+    "s": {
+     "pixelRatio": 1,
+     "earthPipeline": "raster",
+     "earthRasterShading": "every",
+     "realtimeSubsampling": 1,
+     "dynamicResolution": false,
+     "lensFlare": 0,
+     "hdr": "off",
+     "pathInView": false,
+     "hudPath": false
+    },
+    "canvas": [
+     1280,
+     720
+    ],
+    "scale": 1,
+    "hdr": false
+   },
+   {
+    "t": 32,
+    "s": {
+     "pixelRatio": 1,
+     "earthPipeline": "raster",
+     "earthRasterShading": "every",
+     "realtimeSubsampling": 1,
+     "dynamicResolution": false,
+     "lensFlare": 0,
+     "hdr": "off",
+     "pathInView": false,
+     "hudPath": false
+    },
+    "canvas": [
+     1280,
+     720
+    ],
+    "scale": 1,
+    "hdr": false
+   },
+   {
+    "t": 33,
+    "s": {
+     "pixelRatio": 1,
+     "earthPipeline": "raster",
+     "earthRasterShading": "every",
+     "realtimeSubsampling": 1,
+     "dynamicResolution": false,
+     "lensFlare": 0,
+     "hdr": "off",
+     "pathInView": false,
+     "hudPath": false
+    },
+    "canvas": [
+     1280,
+     720
+    ],
+    "scale": 1,
+    "hdr": false
+   },
+   {
+    "t": 34,
+    "s": {
+     "pixelRatio": 1,
+     "earthPipeline": "raster",
+     "earthRasterShading": "every",
+     "realtimeSubsampling": 1,
+     "dynamicResolution": false,
+     "lensFlare": 0,
+     "hdr": "off",
+     "pathInView": false,
+     "hudPath": false
+    },
+    "canvas": [
+     1280,
+     720
+    ],
+    "scale": 1,
+    "hdr": false
+   },
+   {
+    "t": 35,
+    "s": {
+     "pixelRatio": 1,
+     "earthPipeline": "raster",
+     "earthRasterShading": "every",
+     "realtimeSubsampling": 1,
+     "dynamicResolution": false,
+     "lensFlare": 0,
+     "hdr": "off",
+     "pathInView": false,
+     "hudPath": false
+    },
+    "canvas": [
+     1280,
+     720
+    ],
+    "scale": 1,
+    "hdr": false
+   },
+   {
+    "t": 36,
+    "s": {
+     "pixelRatio": 1,
+     "earthPipeline": "raster",
+     "earthRasterShading": "every",
+     "realtimeSubsampling": 1,
+     "dynamicResolution": false,
+     "lensFlare": 0,
+     "hdr": "off",
+     "pathInView": false,
+     "hudPath": false
+    },
+    "canvas": [
+     1280,
+     720
+    ],
+    "scale": 1,
+    "hdr": false
+   }
+  ],
+  "hdr": null
+ },
+ "cuts": [
+  {
+   "t": 0,
+   "label": "Orbite — L'échelle planétaire de Jupiter",
+   "why": "asked",
+   "pipeline": "raster"
+  },
+  {
+   "t": 5,
+   "label": "Supercellules — La mer de nuages (30 km)",
+   "why": "asked",
+   "pipeline": "raster"
+  },
+  {
+   "t": 10,
+   "label": "L'Échelle — Montée depuis la mer de nuages vers le mur (155 km)",
+   "why": "asked",
+   "pipeline": "raster"
+  },
+  {
+   "t": 17,
+   "label": "La Déferlante — Survol incliné au ras de la vague",
+   "why": "asked",
+   "pipeline": "raster"
+  },
+  {
+   "t": 24,
+   "label": "La Crête — Survol des sommets vers l'abîme",
+   "why": "asked",
+   "pipeline": "raster"
+  },
+  {
+   "t": 31,
+   "label": "L'Œil Polaire — Crépuscule sur le cyclone nord",
+   "why": "asked",
+   "pipeline": "raster"
+  }
+ ],
+ "dataWaits": [],
+ "compileWaits": [],
+ "compiles": {
+  "count": 4,
+  "cold": 0,
+  "pending": 0,
+  "compiles": [
+   {
+    "pipeline": "main",
+    "seconds": 0.6,
+    "ok": true
+   },
+   {
+    "pipeline": "env",
+    "seconds": 0.2,
+    "ok": true
+   },
+   {
+    "pipeline": "aerial",
+    "seconds": 0,
+    "ok": true
+   },
+   {
+    "pipeline": "main (quality)",
+    "seconds": 0.3,
+    "ok": true
+   }
+  ]
+ },
+ "blackRetries": [],
+ "craftFirst": [],
+ "audio": {
+  "seconds": 36.00002083333333,
+  "peakDb": null,
+  "rmsDb": -200,
+  "frames": 864,
+  "calls": 3456,
+  "renderS": 3.7483415830000126
+ },
+ "renderMs": {
+  "median": 289,
+  "p95": 561,
+  "max": 716
+ },
+ "still": null
+}

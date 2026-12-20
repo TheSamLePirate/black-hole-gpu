@@ -1,0 +1,42 @@
+{
+  "fps": 24,
+  "totalFrames": 864,
+  "acts": [
+    {
+      "id": "01-orbite",
+      "label": "Orbite — L'échelle planétaire de Jupiter",
+      "startFrame": 0,
+      "frames": 120
+    },
+    {
+      "id": "02-supercellules",
+      "label": "Supercellules — La mer de nuages (30 km)",
+      "startFrame": 120,
+      "frames": 120
+    },
+    {
+      "id": "03-echelle",
+      "label": "L'Échelle — Montée depuis la mer de nuages vers le mur (155 km)",
+      "startFrame": 240,
+      "frames": 168
+    },
+    {
+      "id": "04-deferlante",
+      "label": "La Déferlante — Survol incliné au ras de la vague",
+      "startFrame": 408,
+      "frames": 168
+    },
+    {
+      "id": "05-crete",
+      "label": "La Crête — Survol des sommets vers l'abîme",
+      "startFrame": 576,
+      "frames": 168
+    },
+    {
+      "id": "06-pole",
+      "label": "L'Œil Polaire — Crépuscule sur le cyclone nord",
+      "startFrame": 744,
+      "frames": 120
+    }
+  ]
+}

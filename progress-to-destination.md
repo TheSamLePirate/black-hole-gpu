@@ -30,8 +30,9 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 **Jupiter (20 déc., art/jovian-clouds)** — [Fronts orageux volumétriques chaotiques](docs/progress/jupiter-cinema/film.mp4)
 reliés à la couche d'ammoniac inférieure (`footFlare`, `shelfRoof`, soulèvement `L0`), bouillonnement 3D isotrope +
 Navier-Stokes `giant-tile` biphasé + Lamb-Oseen borné (zéro zébrure), `N=144` et 4 pas solaires jitterés vérifiés sur
-M1 Max : film 720p24 plein pas **318 ms/image médiane** (p95 428 ms), 5 vues à **44–60 i/s**, `motion` 17,14 /
-`repeat` 0,35. Cadence soutenue et `kerr-mini` à établir.
+M1 Max : **film promo AAA 6 actes / 36 s** (`promo-jupiter-cinema`, 864 images 720p24 plein pas, **289 ms/image médiane**,
+p95 561 ms, 0 dérive, 0 erreur GPU — [planche](docs/progress/jupiter-cinema/planche-cinema.jpg)), 5 vues à **44–60 i/s**,
+`motion` 17,14 / `repeat` 0,35. Cadence soutenue et `kerr-mini` à établir.
 
 
 **Monuments du monde (20 déc., fusionnés dans main le 20 déc.)** — un exemple SIG chargé par défaut, refait
@@ -248,6 +249,29 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-20 18:57 UTC — Jupiter, film promo cinématographique AAA 6 actes / 36 s (§19)
+
+- Contribution à la destination : démonstration cinématographique plein pas de l'échelle et du flot des nuages
+  volumétriques de Jupiter, de l'orbite aux supercellules de 30 km, au mur déferlant de 155 km et au cyclone polaire
+  nord (§19).
+- Réalisé :
+  - `scripts/media/promo-jupiter-cinema.e2e.test.ts` : script `tool-media` de 6 actes (36 s, 864 images à 24 i/s,
+    `warp(2)`, trajectoires Catmull-Rom `kind: "path"`, roulis et téléobjectif, mode rapide `PROMO_JUP_PREVIEW=1` sur
+    18 images-clés).
+  - Finition master `remote-results/promo-jupiter-cinema-aaa/jupiter-cinema-aaa.mp4` (H.264 High CRF 16, fondu
+    d'ouverture 0,6 s / fermeture 1,0 s, `faststart`, hors dépôt).
+  - Preuves légères archivées : `docs/progress/jupiter-cinema/planche-cinema.jpg` (planche 3×6), `cuts-cinema.json`,
+    `acts-cinema.json` ; `docs/E2E-CATALOGUE.md` et `docs/progress/reglages-machines/films-rendus.md` mis à jour.
+- Preuves (M1 Max, commit `4a527d983`, branche `art/jovian-clouds`) :
+  - `PROMO_SUBSAMPLING=1 PROMO_SCALE=1 bun run e2e scripts/media/promo-jupiter-cinema.e2e.test.ts` : **PASS** (864
+    images 1280×720 24 i/s SDR, médiane **289 ms/image**, p95 **561 ms**, max 716 ms, 0 noyau à froid, 0 dérive,
+    0 erreur GPU, 351,9 s au total).
+  - Contrôle visuel complet sur la planche 3×6 (18 instants début/milieu/fin de chaque acte : 0 coupe dans un nuage,
+    0 image blanche ou noire).
+  - `tsc`, Biome, `pipeline-inventory --check`, `check:proofs`, `check:impact`. Non vérifié : rendu 1080p HDR10 ni
+    passage sur `kerr-mini`.
+- Suite : rendu 1080p HDR10 si souhaité par Sam, ou validation sur `kerr-mini` et fusion vers `main`.
 
 ### 2026-12-20 18:33 UTC — Jupiter, front volumétrique chaotique relié à la couche inférieure et marche cinéma 30 i/s (§7, §8, §19)
 
