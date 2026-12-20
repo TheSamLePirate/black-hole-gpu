@@ -96,6 +96,38 @@ pointer, the object goes to GitHub's LFS store.
   fetched by hand from the page the script names.
 - **19 December 2026** — The world's lighthouses (`assets/lighthouses/v1/`, PLAN-PHARES-AAA) are built by `bun scripts/build-lighthouses.ts` from frozen sources in `assets/lighthouses/sources/`: OpenStreetMap `man_made=lighthouse` and light nodes (© OpenStreetMap contributors, [ODbL 1.0](https://www.openstreetmap.org/copyright)) fused with Wikidata (CC0). The fused base is shipped under ODbL.
 - **7 December 2026** — [OSM tower cranes](../assets/gis-samples/osm-tower-cranes.kmz) uses nine procedural animated GLBs (seven forms plus paint variants) and a KML generated from the [bundled OSM snapshot](../assets/gis-samples/osm-tower-cranes.json). Run `bun scripts/build-gis-cranes.ts` to rebuild it. The snapshot and KML data are credited to © OpenStreetMap contributors under [ODbL 1.0](https://www.openstreetmap.org/copyright).
+- **20 December 2026** — [Monuments of the World](../assets/gis-samples/world-monuments.kmz) ([MONUMENTS.md](MONUMENTS.md)), built by
+  `bun scripts/build-gis-monuments.ts` in LFS: one KML placing one GLB per monument on its OSM footprint (the frozen
+  [snapshot](../assets/gis-samples/world-monuments.json), © OpenStreetMap contributors, [ODbL 1.0](https://www.openstreetmap.org/copyright)).
+  Each is made from a textured Sketchfab model under [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/), modified: cut to the
+  monument, simplified, its pictures baked into one picture (Blender) encoded as KTX2 (basisu), scaled to its documented size and
+  placed. Each credit is in its placemark's description and `model_*` fields. Their sources
+  (`assets/monument-sources/tex/<file>.glb` and `.json`) stay out of the repository, fetched by hand from these pages:
+
+  | Monument | Model | Author |
+  |---|---|---|
+  | Great Pyramid of Giza (Khufu) | [The Great Pyramid of Giza](https://sketchfab.com/3d-models/the-great-pyramid-of-giza-4a251113722f4d969b6cf2ca5f35c502) | ianicolo |
+  | Pyramid of Menkaure | [Pyramid of Menkaure, Giza pyramid complex, Egypt](https://sketchfab.com/3d-models/pyramid-of-menkaure-giza-pyramid-complex-egypt-b03835b1723c4395a50d0a8c54861c6b) | PolarNick239 |
+  | Great Sphinx of Giza | [The Great Sphinx of Giza - Egypt](https://sketchfab.com/3d-models/the-great-sphinx-of-giza-egypt-f169dbe7974648babe327179091e0ee3) | Chenzoss |
+  | Elizabeth Tower (Big Ben) | [Clock Tower (Big Ben)](https://sketchfab.com/3d-models/clock-tower-big-ben-9a1c691fac774bcca4e2ba565c4c9d9b) | noears6 |
+  | Christ the Redeemer | [Christ the Redeemer](https://sketchfab.com/3d-models/christ-the-redeemer-d76206f318d14425ad12c18bf0d02ccc) | McKinneyPublicLibrary |
+  | Brandenburg Gate | [Brandenburg Gate (9 Mb)](https://sketchfab.com/3d-models/brandenburg-gate-9-mb-012f2cb87cfa47029808063da072ad5c) | Res1n |
+  | Taj Mahal | [TAJ MAHAL](https://sketchfab.com/3d-models/taj-mahal-4492a2b361ac467bb1450aa30845bc79) | aryadalvi21 |
+  | Hagia Sophia | [Hagia Sophia (Ayasofya-i Kebir Camii) 3D Model](https://sketchfab.com/3d-models/hagia-sophia-ayasofya-i-kebir-camii-3d-model-04b270ff57b34b10a787eadb7081366e) | mikaillbayramm18 |
+  | Sagrada Família | [Sagrada Familia](https://sketchfab.com/3d-models/sagrada-familia-a53f0cde8a774dcd8e85831218e14e3a) | vmmaniac |
+  | Cologne Cathedral | [Cologne Cathedral](https://sketchfab.com/3d-models/cologne-cathedral-200bac005a2e42458e64060d9719cd06) | shahriyarshahrabi |
+  | Saint Basil's Cathedral | [St. Basil's Cathedral, Moscow (night lit)](https://sketchfab.com/3d-models/st-basils-cathedral-moscow-night-lit-0d82df8af1de4de5b15ab5a63ed64276) | Dimitera |
+  | Arc de Triomphe | [Arc de Triomphe, Paris (with texture)](https://sketchfab.com/3d-models/arc-de-triomphe-paris-with-texture-f5096afb1a3345e2bf1a82231d9f89c4) | HoangHiepVu |
+  | Stonehenge | [Stonehenge England - VR](https://sketchfab.com/3d-models/stonehenge-england-vr-7e7febabef2045a68755cc39c8c7c91f) | hermes3 |
+  | Sydney Opera House | [Sydney Opera House](https://sketchfab.com/3d-models/sydney-opera-house-317b2d540f0a4f7e8d87dd3b0372712d) | Nickardiamond |
+  | Colosseum | [Colosseum](https://sketchfab.com/3d-models/colosseum-e749705838044be78ced42205f9f9dda) | Carlos.Maciel |
+  | El Castillo (Temple of Kukulcán) | [Pyramid 2.0](https://sketchfab.com/3d-models/pyramid-20-99f974856bf0444994bbe080fe9151a6) | Mirfen |
+  | Notre-Dame de Paris | [Notre Dame de Paris](https://sketchfab.com/3d-models/notre-dame-de-paris-cbe2bbde869c4139912ce2cc35567d2c) | copybrian |
+  | Burj Al Arab | [Burj Al Arab](https://sketchfab.com/3d-models/burj-al-arab-31fe8830913b47b5b975105c7516d897) | DespairArc7708 |
+  | Tokyo Tower | [Tokyo Tower](https://sketchfab.com/3d-models/tokyo-tower-4f667743965e4260b451ad38efcc3712) | Void.com |
+  | Borobudur | [Candi Borobudur](https://sketchfab.com/3d-models/candi-borobudur-d42b4ad2e4fd443e838df1d8df1830d0) | pixforge.id |
+  | Florence Cathedral (Santa Maria del Fiore) | [Santa Maria Del Fiore](https://sketchfab.com/3d-models/santa-maria-del-fiore-28cab827851a4cdd9cc20af998429bd9) | ishan.bs2015 |
+  | Angkor Wat | [Angkor Wat](https://sketchfab.com/3d-models/angkor-wat-be70b89f9c264fc19d63dca2ae78b224) | 333DDD-oficial |
 - **Setting up a clone**: `git lfs install` once per machine (Homebrew: `brew install git-lfs`), then
   `git lfs pull` in a clone made before. Without it the files are their pointers (a few lines of text):
   the app shows no regional surface, no astronaut. kerr-mini has no git-lfs yet — its clone pulled by

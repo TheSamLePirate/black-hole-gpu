@@ -115,3 +115,6 @@ data/
 /pi-session-*.html
 tests/e2e/zz-*
 scripts/zz-*
+
+# The monuments' open-licence sources (docs/MONUMENTS.md): fetched by hand, too big for the repository
+assets/monument-sources/

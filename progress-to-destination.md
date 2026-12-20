@@ -25,7 +25,12 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 20 déc. 01:50 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 20 déc. 04:00 UTC)
+
+**Monuments du monde (20 déc., fusionnés dans main le 20 déc.)** — un exemple SIG chargé par défaut, refait
+le 20 déc. à 04 h UTC : **22 monuments, tous texturés** (modèles CC BY crédités, leur texture cuite par Blender en une image
+KTX2 chacun), KMZ de 34,6 Mo ; les 23 modèles procéduraux et les imports en couleurs de sommets retirés (Sam). Vérifié par
+la construction et `tests/gis-monuments.test.ts` ; e2e de vues passé (22 × 3, kerr-mini, run 20261220-035843, 20 min ; planche docs/progress/monuments/en-jeu-2026-12-20.jpg) : à corriger Mykérinos (un bloc de bâtiment non masqué), Christ et Borobudur (vues sombres), Stonehenge (trop petit). [MONUMENTS.md](docs/MONUMENTS.md).
 
 **Phares du monde (PH0–PH9, fusionnés dans main le 19 déc.)** — 19 015 phares (OSM + Wikidata, ODbL, doublons retirés), rythmes, secteurs et portées testés ; halos, tours procédurales et pinceaux dans la brume (diffusion simple, passe `lighthouse beams`) vus à Ouessant de nuit, au brouillard et de jour (e2e `phares-nuit`), feux éteints le jour ; les dix phares patrimoniaux modélisés d'après leurs sources et vus de jour ; `__bh.lighthouses` et TARS ; PH7 : le scanner nomme les phares, leur fiche dans le panneau SIG, l'Atlas en carte marine (secteurs) — l'exercice d'école retiré par Sam ; PH9 : les feux se reflètent sur la mer selon le vent et la brume (passe `lighthouse glints`, vue, coût non mesuré). PH8 : `phares-nuit` 51/51 ; **les pinceaux coûtent 2–3 ms sur kerr-mini, ≈ 4,5 ms sur le M1 Max** (mesuré), les lampes rien de mesurable.
 
@@ -232,6 +237,25 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2026-12-20 04:00 UTC — Monuments du monde : seulement des modèles texturés (22), cuits en KTX2 (§19, §7 assets)
+
+- Contribution : contenu du monde (§19) et chaîne d'assets préparés avant la frame (§7) — des modèles ouverts mis au format du
+  jeu (une image KTX2 compressée par modèle, attributs quantifiés) par un outil hors de la boucle de rendu.
+- Changements (commit 5e378b612, branche `feat/monuments-monde`) : `scripts/lib/monuments/bake.py` (Blender sans interface :
+  découpe, décimation, dépliage, cuisson de la couleur de base par émission), `textured.ts` (basisu UASTC + mips, GLB
+  `KHR_texture_basisu` + `KHR_mesh_quantization`, cache des cuissons), `look.py` (planches Blender), catalogue de
+  22 monuments ; retirés : le modeleur procédural (`mesh.ts`, `parts*.ts`, `models/`), `import.ts`, `preview.ts`.
+  Décision de Sam : « n'ajoute que des modèles de bonne qualité avec textures ». 43 sources texturées essayées, 22 retenues
+  sur leurs rendus (planche `docs/progress/monuments/planche-textures-2026-12-20.jpg`) ; écartées : captures de quartiers,
+  modèles couchés, Liberté sans piédestal.
+- Preuve : vérifié statiquement — construction (22 ✓ : lecteur du jeu sans note, budget, hauteur, enroulement ≥ 97 %),
+  `bun test tests/gis-monuments.test.ts tests/gis-samples.test.ts tests/i18n.test.ts` (15 pass), `tsc`, Biome,
+  `pipeline-inventory --check`, `check:proofs`. Rendu en jeu, coût GPU et mémoire **non mesurés** ; l'e2e de vues
+  (`tests/e2e/gis-monuments.e2e.test.ts`, kerr-mini) a passé (run 20261220-035843-gis-monuments-tex, 1 pass, aucune erreur de page, 20 min) : la plupart des monuments sont bien dessinés et posés ; défauts vus : un bloc brun non masqué sur Mykérinos (vues 2–3), Christ vue 1 noire et Borobudur vue 1 sombre ou flottante (relief pas encore chargé), Stonehenge réduit à une petite plaque.
+- Limites : 22 couches KTX2 sur 128 sans éviction ; atlas des photogrammétries en nombreux petits îlots ; Cologne garde la
+  lumière de sa capture ; El Castillo générique ; Angkor et Borobudur sans empreinte. Ensuite : regarder les vues en jeu,
+  corriger caps et cadrages, puis demander à Sam la fusion.
+
 ### 2026-12-20 01:50 UTC — « This is Earth » : documentaire de 2 min, vingt lieux, l’heure et la météo qui changent dans le plan (§19)
 
 - Contribution : l’expérience complète montrée telle que le jeu la rend (§19) — l’échelle de la Terre et ses détails dans
@@ -256,6 +280,43 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 - Coupés au montage : fins des Cévennes (façade floue), des jardins de Pomier (mur), de La Jument (mer blanchie).
   Défauts de cadrage ou de rendu restés ouverts, non corrigés dans le moteur.
 - Non fait : bande-son, version anglaise des légendes.
+
+### 2026-12-20 01:15 UTC — Monuments du monde : un exemple SIG de 41 monuments (§19, mode speed sans e2e)
+
+- Contribution à la destination : contenu du monde (§19). Un exemple SIG chargé par défaut, fait comme la tour Eiffel :
+  un KMZ dont le KML place un GLB par monument à sa vraie place, sur son empreinte OpenStreetMap, avec les bâtiments du
+  jeu masqués dessous. La chaîne d'assets est hors de la boucle d'image, et la simplification passe par meshoptimizer
+  (§18).
+- Réalisé (worktree `black-hole-gpu-monuments`, branche `feat/monuments-monde`) :
+  - `scripts/build-gis-monuments.ts` construit `assets/gis-samples/world-monuments.kmz` (41 monuments, 14,93 Mo, LFS) et
+    fige les empreintes dans `world-monuments.json` (ODbL) ;
+  - modeleur de solides `scripts/lib/monuments/mesh.ts`, pièces `parts*.ts` ;
+  - 23 monuments modélisés d'après leurs cotes : Gizeh, Sphinx, Washington, Parthénon, Panthéon, Ahu Tongariki, pyramide
+    du Louvre, quinze tours et monuments modernes ;
+  - 18 faits de modèles Sketchfab CC BY 4.0 (`import.ts` : images cuites en couleurs, simplification meshoptimizer,
+    découpes, recoloration), crédités dans chaque placemark et dans `docs/ASSETS.md` ;
+  - la construction refuse toute autre licence ;
+  - jeu : `src/gis/samples.ts` (`world-monuments`, `defaultOn`, vue sur Gizeh) et le titre français
+    (`src/i18n/fr-gis.ts`) ;
+  - docs : `docs/MONUMENTS.md` (nouveau), plus ASSETS, README et BH-API ;
+  - planche des monuments : `docs/progress/monuments/planche-2026-12-20.jpg`.
+- Preuves :
+  - vérifié statiquement : chaque GLB relu par le lecteur du jeu sans note, dans son budget (≤ 60 000 triangles),
+    enroulement conforme, hauteur à ±max(2 m, 4 %) de la hauteur documentée, posé à moins de 150 m de sa place ;
+  - `tests/gis-monuments.test.ts` : 4 tests (lecture, placement sur l'instantané, crédits, masquage des bâtiments par
+    `GisModels`) ;
+  - `gis-samples`, `i18n`, `tsc`, Biome, `pipeline-inventory --check` et `check:proofs` passent ;
+  - **non vérifié** : aucun e2e, comme Sam l'a demandé. Le rendu en jeu, le coût GPU, la mémoire et le temps de chargement
+    du KMZ au premier lancement n'ont été ni vus ni mesurés. Les planches viennent du rastériseur logiciel de
+    `preview.ts`.
+- Limites et transitions :
+  - proportions des modèles ouverts : celles de leurs auteurs. Taj Mahal, Sagrada Família et Cologne sont plus larges que
+    leur empreinte OSM, socle compris ;
+  - le Colisée est montré entier ;
+  - les monuments sont statiques et ne sont pas éclairés la nuit ;
+  - les sources des modèles ouverts restent hors du dépôt (`assets/monument-sources/`), comme celle de la tour Eiffel.
+- Suite : un e2e de fin de lot qui regarde quelques monuments en jeu (Gizeh, Manhattan, Paris), et le coût du KMZ au
+  premier lancement, quand Sam le demandera.
 
 ### 2026-12-19 22:30 UTC — La mer : déferlement borné au rivage, écume en traînées, mer accordée à la météo (§19)
 
