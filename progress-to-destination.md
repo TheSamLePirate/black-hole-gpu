@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 20 déc. 05:19 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 20 déc. 17:15 UTC)
 
 **Monuments du monde (20 déc., fusionnés dans main le 20 déc.)** — un exemple SIG chargé par défaut, refait
 le 20 déc. à 04 h UTC : **22 monuments, tous texturés** (modèles CC BY crédités, leur texture cuite par Blender en une image
@@ -35,6 +35,7 @@ la construction et `tests/gis-monuments.test.ts` ; e2e de vues passé (22 × 3, 
 **Phares du monde (PH0–PH9, fusionnés dans main le 19 déc.)** — 19 015 phares (OSM + Wikidata, ODbL, doublons retirés), rythmes, secteurs et portées testés ; halos, tours procédurales et pinceaux dans la brume (diffusion simple, passe `lighthouse beams`) vus à Ouessant de nuit, au brouillard et de jour (e2e `phares-nuit`), feux éteints le jour ; les dix phares patrimoniaux modélisés d'après leurs sources et vus de jour ; `__bh.lighthouses` et TARS ; PH7 : le scanner nomme les phares, leur fiche dans le panneau SIG, l'Atlas en carte marine (secteurs) — l'exercice d'école retiré par Sam ; PH9 : les feux se reflètent sur la mer selon le vent et la brume (passe `lighthouse glints`, vue, coût non mesuré). PH8 : `phares-nuit` 51/51 ; **les pinceaux coûtent 2–3 ms sur kerr-mini, ≈ 4,5 ms sur le M1 Max** (mesuré), les lampes rien de mesurable.
 
 **Passages sous bâtiment** — Pomier ouvert par correction locale des deux contours IGN, tuile 3p2. Contacts piétons libres aux 101 positions de l'axe sur relief chargé. Détection générale des passages non renseignés encore ouverte.
+**Boats, Phares et Airliners (20 déc.)** — un seul plan de 96 s, caméra libre, heure dorée devant la Gironde : un porte-conteneurs de 300 m tourné en travelling, Cordouan, puis un A320 rejoint en montée et laissé filer au couchant ; carton « THIS IS EARTH — and it is full of life ». Trafic inventé sur des droites, horloge du test ; tourné en deux moitiés sur les deux Mac en HDR10 (≈ 1,4–1,7 s/image). Planche : [docs/progress/boats/](docs/progress/boats/planche.jpg). Recette dans [VIDEOS-PROMO](docs/VIDEOS-PROMO.md#4-lancer).
 **L’Observatoire (20 déc.)** — film de 2 min pour les astrophotographes, l’interface du télescope gardée : à Paranal, Orion de DSS2 aux rayons X, Hubble au Trapèze, Tête de Cheval, Jupiter ; puis un FITS et un Astro-TIFF importés, étirés, séparés en bandes ; Crabe, Carène (DECaPS), Magellan. Tourné sur les deux Mac en HDR10 (≈ 1,4–1,5 s/image). Planche : [docs/progress/observatoire/](docs/progress/observatoire/planche.jpg). Recette dans [VIDEOS-PROMO](docs/VIDEOS-PROMO.md#4-lancer).
 **This is Earth (20 déc.)** — documentaire de 2 min, vingt lieux du lointain au détail, l’heure et la météo qui changent dans le plan, légendes, transitions, « Do you KERR ? » ; tourné sur les deux Mac en HDR10 (≈ 1,7 s/image). Planche : [docs/progress/this-is-earth/](docs/progress/this-is-earth/planche.jpg). Recette dans [VIDEOS-PROMO](docs/VIDEOS-PROMO.md#4-lancer).
 **Earth Detail (19–20 déc.)** — deuxième réalisation : douze mouvements de 5 s, 58 s montées avec chapitres (Paris, grues, Pomier, Golden Gate, phares de nuit), tournées sur les deux Mac, phares sur la branche `feat/phares-aaa` pas encore fusionnée. Planche : [docs/progress/promo-earth-detail/](docs/progress/promo-earth-detail/planche-v2.jpg). Recette dans [VIDEOS-PROMO](docs/VIDEOS-PROMO.md#4-lancer).
@@ -241,6 +242,26 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-20 17:15 UTC — « Boats, Phares et Airliners » : un seul plan, du navire au phare à l’avion de ligne (§19)
+
+- Contribution à la destination : §19 (l’expérience complète montrée) — le trafic maritime et aérien, les phares patrimoniaux,
+  la mer et l’heure dorée filmés dans un seul mouvement de caméra libre ; un outil réutilisable pour filmer du trafic inventé
+  mais cohérent (ses positions comme l’AIS et l’ADS-B, son horloge celle du film).
+- Réalisé : `scripts/media/promo-boats.e2e.test.ts` (nouveau ; trois montures fondues, trafic injecté dans `camera.traffic`,
+  `camera.trafficClock` du test posé après `recordPromo`, préchauffage de la tour et de l’A320 gréé, images fixes
+  `PROMO_BOATS_STILLS`, fenêtre `PROMO_BOATS_FROM/TO` pour partager le plan entre deux machines, `shots.json`) ;
+  `scripts/media/this-is-earth-montage.ts` (`--film boats`, transition `cut` pour joindre les moitiés, légende vide = aucune,
+  carton de fin `end`, taille du titre `titleSize`) ; VIDEOS-PROMO, E2E-CATALOGUE, carnet `films-rendus.md` ; planche
+  `docs/progress/boats/planche.jpg`. Sorties non commitées : `remote-results/boats/boats-phares-airliners-hdr10.mp4` (23 Mo)
+  et `-sdr.mp4`, 113,1 s.
+- Preuves : mesuré — finals 1080p24 HDR10 ×1 `PROMO_WAIT=1` : kerr-mini 0–48 s (`20261220-171210-boats-final-a`, médiane
+  1 682 ms/image, p95 1 723) ; M1 Max 47–96 s (médiane 1 422, p95 1 608) ; 0 donnée abandonnée, 0 dérive, crête 812 cd/m² ;
+  écart navire/avion dessinés ↔ droites ≤ 6 m (attendu ≤ 15). Observé : répétition 720p ×0,5 sur les deux Mac, images fixes ;
+  jointure des moitiés invisible à 48,9/49,1 s. Vérifié statiquement : tsc, Biome, `tests/e2e-catalogue.test.ts`.
+- Limites : navires et avion inventés (dit au générique) ; le son du film est muet sans appareil piloté (montage sans son) ;
+  les anneaux de houle autour de Cordouan sont très réguliers ; ~8 s de ciel seul pendant la recherche de l’avion au long foyer.
+- Suite : si Sam le veut, une version Discord < 10 Mo ; un son d’ambiance (mer, moteurs de l’A320 entendus de la caméra libre).
 
 ### 2026-12-20 10:00 UTC — « L’Observatoire » : film du télescope et du ciel profond, interface gardée (§19)
 

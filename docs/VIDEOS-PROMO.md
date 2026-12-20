@@ -180,6 +180,39 @@ Pièges vus aux répétitions (720p ×0,5, deux Mac) et aux finals :
   Essayer un relevé sur sa cible, image fixe, avant de l’écrire dans un plan.
 - Jupiter lu par le télescope pendant son ralliement (AD 189°, sous l’horizon) : attendre que la visée ne bouge plus.
 
+**Boats, Phares et Airliners (20 décembre 2026)** — `scripts/media/promo-boats.e2e.test.ts` (outil média), monté par
+`scripts/media/this-is-earth-montage.ts --film boats`. Demande de Sam : « Golden hour, temps clair. Vue caméra libre, un seul plan
+où on suit un bateau (un gros), travelling + rotation, puis on s’approche d’un phare, puis on va suivre un avion de ligne. "This is
+Earth" and it is full of life ». Un plan de 96 s devant l’embouchure de la Gironde, le 20 juin vers 19 h 22 UTC (soleil à ~4°) :
+un porte-conteneurs de 300 m entre par la passe de l’Ouest (vedette de pilotage, voiliers, chalutier autour), la caméra tourne
+autour de lui en se rapprochant, saute au-dessus de l’eau jusqu’à Cordouan (tour patrimoniale), en fait le tour, puis monte de
+2 km rejoindre un A320 easyJet parti de Bordeaux, tourne autour de lui et le laisse filer vers le couchant.
+
+```sh
+# une moitié par machine, jointes au montage (la seconde commence 1 s avant pour remplir l’historique de l’image)
+bun scripts/remote.ts run --detach --name boats-a -- E2E=1 PROMO_BOATS_FROM=0 PROMO_BOATS_TO=48 PROMO_HDR=1 PROMO_WAIT=1 \
+  PROMO_RES=1080 PROMO_SCALE=1 PROMO_SHADING=every PROMO_FPS=24 bun test --preload ./tests/e2e/lib/preload.ts \
+  scripts/media/promo-boats.e2e.test.ts --timeout 99999999
+PROMO_BOATS_FROM=47 PROMO_BOATS_TO=96 PROMO_HDR=1 PROMO_WAIT=1 PROMO_RES=1080 PROMO_SCALE=1 PROMO_FPS=24 \
+  E2E_SHOTS=remote-results/promo-boats-b bun run e2e promo-boats
+bun scripts/media/this-is-earth-montage.ts --film boats --out remote-results/boats <dossier A> <dossier B>
+# composer vite : PROMO_BOATS_STILLS="2,18,34,50,64,78,90" (une image fixe par instant, scène complète, ~3 min)
+```
+
+- **Le trafic inventé, sur des droites** : `camera.traffic` remplacé (navires comme l’AIS, avions comme l’ADS-B, une position
+  toutes les 5 s), et `camera.trafficClock` remplacé **après** `recordPromo` (le film pose sa propre horloge du trafic au
+  démarrage) par celle du test, mise à τ à chaque image. La caméra est calculée sur les mêmes droites : le navire et l’avion
+  dessinés sont où elle regarde (écart lu par `__bh.film.subject` : 0,1 m).
+- **Trois montures fondues l’une dans l’autre** (autour du navire, autour de la tour, autour de l’avion), l’œil et la visée
+  mélangés par des rampes lissées ; vitesse de l’œil nulle aux bouts de chaque fondu. L’avion est trouvé au long foyer
+  (le champ qui le garde à une part fixe de la hauteur, 12 % loin, 50 % près).
+- **Le premier A320 gréé demandé manquait** : une image fixe près de l’avion montrait le ciel seul. Le film prépare avant de
+  tourner la tour de Cordouan et l’A320 gréé (instants 44 et 81 s), puis attend la scène complète.
+- **Une image fixe avant la scène complète montrait Cordouan sans sa tour** : attendre le décor, les tuiles, les maillages
+  proches, les noyaux et la tour patrimoniale (`lighthouses.state().heritage`), cinq images de suite.
+- Sans appareil piloté, le son du film est muet (pas de moteurs entendus) : le montage est sans son, comme *This is Earth*.
+- `PROMO_FPS=12` n’est pas proposé : une répétition est en 720p24 ×0,5.
+
 **Paysages terrestres (7 décembre 2026)** : `promo-landscape` (`scripts/media/promo-landscape.e2e.test.ts`),
 basé sur les réglages de `promo-earth`, propose douze plans lents de caméra libre, sans appareil visible et sans plan spatial :
 Étretat, les Calanques d’En-Vau, le lac d’Annecy, le Mont Blanc, Paris, Nice, Yosemite, le Grand Canyon, Monument Valley,

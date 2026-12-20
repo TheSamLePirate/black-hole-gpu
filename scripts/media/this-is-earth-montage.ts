@@ -21,13 +21,14 @@ const flagged = new Set([outAt, outAt + 1, ...(filmAt < 0 ? [] : [filmAt, filmAt
 const SOURCES = args.filter((_, i) => !flagged.has(i)).map((d) => resolve(d));
 mkdirSync(join(OUT, "cards"), { recursive: true });
 
-/** the cut: each shot, its caption (title, line), the transition into the next one ("fade" a cross-fade, "fadeblack" a dip),
+/** the cut: each shot, its caption (title, line — an empty title: none), the transition into the next one ("fade" a cross-fade,
+ *  "fadeblack" a dip, "cut" none: the parts of one shot filmed on two machines, joined end to end),
  *  the seconds cut from its start (`head`: Hubble's DSS2 magnified flat before its mosaic) and its end (`tail`: the Cévennes' blurred façade, the garden's wall, La Jument's whitened sea — 20 Dec 2026) */
 type Cut = {
   name: string;
   title: string;
   line: string;
-  next?: "fade" | "fadeblack";
+  next?: "fade" | "fadeblack" | "cut";
   tail?: number;
   head?: number;
   capIn?: number;
@@ -73,7 +74,25 @@ const OBS_CUT: Cut = [
   { name: "magellan", title: "LE GRAND NUAGE DE MAGELLAN", line: "Jusqu’à la Tarentule, à 160 000 années-lumière" },
   { name: "ciel", title: "TOUT LE CIEL", line: "Et la Voie lactée au-dessus de Paranal" },
 ];
-type Film = { cut: Cut; title: string; out: string; credits: string[]; capY: number };
+// « Boats, Phares et Airliners » (Sam, 20 Dec 2026 — promo-boats.e2e.test.ts): one shot in two parts (0–48 s and 48–96 s, one a machine),
+// joined end to end; its captions where the ship, the tower and the airliner come.
+const BOATS_CUT: Cut = [
+  { name: "navire-0", title: "GOLFE DE GASCOGNE", line: "Un porte-conteneurs de 300 m entre dans la Gironde", next: "cut" },
+  { name: "phare-0", title: "PHARE DE CORDOUAN", line: "1611 — le roi des phares, à l’heure dorée", next: "cut", capIn: 4.5 },
+  { name: "phare-47", title: "", line: "", next: "cut" },
+  { name: "avion-47", title: "A320 · AU DÉPART DE BORDEAUX", line: "En montée vers 2 300 m, cap sur le couchant", capIn: 13 },
+];
+type Film = {
+  cut: Cut;
+  title: string;
+  out: string;
+  credits: string[];
+  capY: number;
+  /** a card after the last shot, before « Do you KERR ? » (big line, small line) */
+  end?: [string, string];
+  /** the title card's size (a long title smaller: « BOATS, PHARES ET AIRLINERS » ran off the image at 132) */
+  titleSize?: number;
+};
 const FILMS: Record<string, Film> = {
   "this-is-earth": {
     cut: EARTH_CUT,
@@ -101,6 +120,21 @@ const FILMS: Record<string, Film> = {
       "AllWISE (NASA/JPL-Caltech) · XMM-Newton (ESA) · Hubble (NASA/ESA, HLA) · DECaPS (NOIRLab)",
       "DESI Legacy Imaging Surveys DR10 (NOIRLab)",
       "Fichiers FITS et Astro-TIFF de NGC 1365 : découpe DESI DR10, servie par le CDS",
+    ],
+  },
+  boats: {
+    cut: BOATS_CUT,
+    title: "BOATS, PHARES ET AIRLINERS",
+    out: "boats-phares-airliners",
+    capY: 0,
+    end: ["THIS IS EARTH", "and it is full of life"],
+    titleSize: 84,
+    credits: [
+      "Toutes les images sont rendues par le moteur du jeu, en WebGPU, image par image — un seul plan, caméra libre",
+      "",
+      "Navires et avion inventés pour le film, décrits comme l’AIS et l’ADS-B les décriraient",
+      "Relief et images : IGN · ETOPO 2022 (NOAA) · Copernicus Sentinel-2 (ESA WorldCover, EOX) · Mapzen Terrarium",
+      "Phares : © OpenStreetMap contributors (ODbL), Wikidata · Cordouan modélisé d’après ses sources",
     ],
   },
 };
@@ -249,18 +283,23 @@ for (const [kind, grey] of [
   ["sdr", 255],
   ["hdr", 150],
 ] as const) {
-  for (const [i, c] of CUT.entries()) await caption(join(OUT, "cards", `${kind}-cap-${i}.png`), c.title, c.line, grey);
-  await card(join(OUT, "cards", `${kind}-title.png`), FILM.title, "", grey, 132);
+  for (const [i, c] of CUT.entries()) if (c.title) await caption(join(OUT, "cards", `${kind}-cap-${i}.png`), c.title, c.line, grey);
+  await card(join(OUT, "cards", `${kind}-title.png`), FILM.title, "", grey, FILM.titleSize ?? 132);
   await card(join(OUT, "cards", `${kind}-kerr.png`), "Do you KERR ?", "KERR · par SamLePirate", grey, 120);
+  if (FILM.end) await card(join(OUT, "cards", `${kind}-end.png`), FILM.end[0], FILM.end[1], grey, 132);
   await credits(join(OUT, "cards", `${kind}-credits.png`), grey);
 }
 
 // (the timeline: each shot's start on the cut, the transitions overlapping)
 const len = where.map((w) => (w.b - w.a + 1) / FPS + (w.hold ?? 0));
 const starts: number[] = [HEAD];
-for (let i = 1; i < where.length; i++) starts.push(starts[i - 1] + len[i - 1] - (where[i - 1].next === "fadeblack" ? DIP : XF));
+const overlap = (n: Cut[number]["next"]) => (n === "fadeblack" ? DIP : n === "cut" ? 0 : XF);
+for (let i = 1; i < where.length; i++) starts.push(starts[i - 1] + len[i - 1] - overlap(where[i - 1].next));
 const showEnd = starts.at(-1)! + len.at(-1)!;
-const KERR_AT = showEnd + TAIL;
+// (the film's own end card on black after its last shot — laid over the airliner it hid it, its small line unreadable on the bright sky)
+const END_S = 5.2;
+const END_AT = showEnd + TAIL;
+const KERR_AT = FILM.end ? END_AT + END_S + 0.6 : showEnd + TAIL;
 const KERR_S = 4.2;
 const CRED_AT = KERR_AT + KERR_S + 0.3;
 const CRED_S = 4.5;
@@ -275,11 +314,18 @@ async function master(kind: "hdr" | "sdr") {
   for (const s of srcs) inputs.push("-i", join(s.dir, file));
   const cards: { png: string; at: number; s: number }[] = [
     { png: `${kind}-title.png`, at: TITLE_AT, s: TITLE_S },
-    ...CUT.map((_, i) => ({
-      png: `${kind}-cap-${i}.png`,
-      at: i === 0 ? TITLE_AT + TITLE_S + 0.3 : starts[i] + (CUT[i]!.capIn ?? CAP_IN),
-      s: i === 0 ? 3.2 : CAP_S,
-    })),
+    ...CUT.flatMap((c, i) =>
+      c.title
+        ? [
+            {
+              png: `${kind}-cap-${i}.png`,
+              at: i === 0 ? TITLE_AT + TITLE_S + 0.3 : starts[i] + (c.capIn ?? CAP_IN),
+              s: i === 0 ? 3.2 : CAP_S,
+            },
+          ]
+        : [],
+    ),
+    ...(FILM.end ? [{ png: `${kind}-end.png`, at: END_AT, s: END_S }] : []),
     { png: `${kind}-kerr.png`, at: KERR_AT, s: KERR_S },
     { png: `${kind}-credits.png`, at: CRED_AT, s: CRED_S },
   ];
@@ -299,7 +345,9 @@ async function master(kind: "hdr" | "sdr") {
   for (let i = 1; i < where.length; i++) {
     const t = where[i - 1].next ?? "fade";
     const off = starts[i];
-    g.push(`[x${i - 1}][s${i}]xfade=transition=${t}:duration=${t === "fadeblack" ? DIP : XF}:offset=${off.toFixed(4)}[x${i}]`);
+    // (a cut: the next part straight after — one shot filmed in two parts)
+    if (t === "cut") g.push(`[x${i - 1}][s${i}]concat=n=2:v=1:a=0[x${i}]`);
+    else g.push(`[x${i - 1}][s${i}]xfade=transition=${t}:duration=${t === "fadeblack" ? DIP : XF}:offset=${off.toFixed(4)}[x${i}]`);
   }
   // (the tail: the last shot to black, black under the closing cards)
   const last = where.length - 1;
@@ -366,5 +414,5 @@ if (!which || which === "sdr") await master("sdr");
 if (!which || which === "hdr") await master("hdr");
 await Bun.write(
   join(OUT, "chapitres.txt"),
-  `${CUT.map((c, i) => `${new Date(starts[i] * 1000).toISOString().slice(14, 19)}  ${c.title} — ${c.line}`).join("\n")}\n${new Date(KERR_AT * 1000).toISOString().slice(14, 19)}  Do you KERR ?\n`,
+  `${CUT.map((c, i) => (c.title ? `${new Date(starts[i] * 1000).toISOString().slice(14, 19)}  ${c.title} — ${c.line}\n` : "")).join("")}${FILM.end ? `${new Date(END_AT * 1000).toISOString().slice(14, 19)}  ${FILM.end.join(" — ")}\n` : ""}${new Date(KERR_AT * 1000).toISOString().slice(14, 19)}  Do you KERR ?\n`,
 );
