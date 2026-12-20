@@ -250,27 +250,27 @@
  "compileWaits": [],
  "compiles": {
   "count": 4,
-  "cold": 2,
+  "cold": 0,
   "pending": 0,
   "compiles": [
    {
     "pipeline": "main",
-    "seconds": 20.4,
+    "seconds": 0.5,
     "ok": true
    },
    {
     "pipeline": "env",
-    "seconds": 0.7,
+    "seconds": 0.2,
     "ok": true
    },
    {
     "pipeline": "aerial",
-    "seconds": 0.1,
+    "seconds": 0,
     "ok": true
    },
    {
     "pipeline": "main (quality)",
-    "seconds": 21.4,
+    "seconds": 0.3,
     "ok": true
    }
   ]
@@ -283,12 +283,12 @@
   "rmsDb": -200,
   "frames": 192,
   "calls": 768,
-  "renderS": 2.2060422920000065
+  "renderS": 0.9059860000000057
  },
  "renderMs": {
-  "median": 358,
-  "p95": 516,
-  "max": 1016
+  "median": 239,
+  "p95": 249,
+  "max": 279
  },
  "still": null
 }

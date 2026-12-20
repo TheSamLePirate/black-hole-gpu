@@ -27,8 +27,10 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 
 ## État courant (tenu à jour à chaque lot — dernière mise à jour : 20 déc. 05:19 UTC)
 
-**Jupiter (20 déc., art/jovian-clouds)** — [Rouleaux équatoriaux](docs/progress/jupiter-cinema/film.mp4)
-et posemètre polaire vérifiés sur M1 Max. Cadence soutenue à établir.
+**Jupiter (20 déc., art/jovian-clouds)** — [Rouleaux fluides équatoriaux](docs/progress/jupiter-cinema/film.mp4)
+(Navier-Stokes `giant-tile` biphasé + tourbillon de Lamb-Oseen + advection montante continue + saut SDF) et posemètre
+polaire vérifiés sur M1 Max : film 720p24 plein pas 358 → 239 ms/image médiane (p95 516 → 249 ms), 5 vues à 46–60 i/s
+en fenêtres courtes, `repeat` 0,99 → 0,22. Cadence soutenue et `kerr-mini` à établir.
 
 
 **Monuments du monde (20 déc., fusionnés dans main le 20 déc.)** — un exemple SIG chargé par défaut, refait
@@ -245,6 +247,36 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-20 17:45 UTC — Jupiter, rouleau fluide Navier-Stokes / Lamb-Oseen et perf du marcher (§7, §8, §19)
+
+- Contribution à la destination : qualité volumétrique AAA, cohérence visuelle et budget GPU sur Jupiter (§7, §8, §19).
+- Réalisé :
+  - `src/shaders/trace.wgsl` : refonte fluide de `jovianBreaker` — couplage de la tuile Navier-Stokes pseudo-spectrale
+    GPU (`GTILE_Z0`, fondu biphasé continu `abs(2p - 1)` sans couture de cycle), cœur tourbillonnaire à divergence nulle
+    de **Lamb-Oseen** (cavité spirale + rotation biphasée sans étirement infini), advection linéaire continue le long
+    des lignes de courant montantes (fin de l'oscillation circulaire), cascade turbulente à 4 octaves avec dérivée
+    directionnelle solaire sur les rubans (~2 km), palette multi-tons expresso → cuivre → champagne, rebonds ambrés
+    dans les ombres et harmonisation dorée de la vallée équatoriale ; espacement des fronts à 3 600 km (~3°).
+  - Optimisation qualité/perf dans `giantInside` et `giantSigmaAt` : saut d'espace vide guidé par SDF (`GI_SKIP`),
+    court-circuit d'ombre en air clair au-dessus de 68 km, raffinement de bord en 1 pas à l'entrée du nuage avec jitter
+    bleu complet `[0, 1]`, chemin d'ombre `det <= 0` partageant `billow` + `curl` tout en coupant `silk`/`fibres` et
+    les lectures coûteuses (`bud`, `giantWind`, `giantVortexLocal` hors zone GRS/Oval BA) sur les rayons solaires.
+  - `tests/giant-clouds.test.ts` : témoins positif et négatif sur le poids de fondu biphasé (`abs(2p-1)` vs `1-abs`),
+    la finitude du profil de Lamb-Oseen, le partage des ombres et le saut SDF.
+  - `docs/GRAPHICS-PIPELINE.md` (annexe régénérée avec tailles des noyaux, §8.4 mis à jour, mesure 17:04 marquée périmée),
+    carnets `docs/progress/reglages-machines/`, captures et film dans `docs/progress/jupiter-cinema/`.
+- Preuves (M1 Max, base `81d048134`, branche `art/jovian-clouds`) :
+  - `jovian-rollers` (720p24 SDR, `PROMO_SCALE=1`, `PROMO_SUBSAMPLING=1`, 192 images, 8 s) : **239 ms/image médiane**
+    (p95 **249 ms**, 0 erreur GPU, 0 dérive, 0 noyau à froid) contre 358 ms / 516 ms avant (**−33 % médiane, −52 % p95**).
+  - `jupiter-cloud-lab` (Chrome 1280×720, fenêtres de 2 s, état thermique non contrôlé) : 59,5 / 46,0 / 51,8 / 59,4 /
+    59,8 i/s (GPU 26,23 / 39,25 / 32,78 / 28,22 / 27,88 ms ; `trace*` 11,41 / 18,49 / 20,63 / 13,27 / 11,45 ms) ;
+    stabilité à pose figée `repeat` 0,219 (vs 0,985 avant, ÷4,5) et mouvement continu `motion` 9,76 (+12 s, SNR 44,5×).
+  - Statique & contrat : 110/110 shaders Apple (`check-wgsl`), 23/23 tests unitaires (`giant-clouds`, `giant-tile`,
+    `jupiter-hd`), `tsc --noEmit`, Biome, `pipeline-inventory --check`, `check:proofs`, `check:impact`.
+- Limites / transitions restantes : non mesuré en vol prolongé sous contrôle thermique ni sur `kerr-mini` ; pas de
+  campagne complète `check:explore`.
+- Suite : qualifier la cadence soutenue sur M1 Max chaud et `kerr-mini`, puis décider d'une fusion dans `main`.
 
 ### 2026-12-20 17:04 UTC — Jupiter, fronts animés et lumière polaire (§7, §19)
 

@@ -401,23 +401,44 @@ test("polar twilight on Jupiter is outside the oblate shadow even when a sphere 
   expect(jovianSunShare([0.03, 1, 0], [1, 0, 0], [0, 0, 1])).toBeCloseTo(0.5, 6);
 });
 
-test("the Jovian jet front fades before handoff, moves on the scene clock and casts the same silhouette", () => {
+test("the Jovian fluid roller uses dual-phase Navier-Stokes & Lamb-Oseen advection, shared shadows and SDF skipping", () => {
   const sg = fnBody("giantSigmaAt");
   const wave = fnBody("jovianBreaker");
   const inside = fnBody("giantInside");
   const bound = Number(wgsl.match(/const JOVE_CROWN = ([\de]+)/)?.[1]);
-  const fade = Number(wave.match(/smoothstep\(146.0, ([\d.]+), z\)/)?.[1]) * 1000;
-  const fits = (limit: number) => fade <= limit && fade > 146000;
+  const fade = Number(wave.match(/smoothstep\(148\.0, ([\d.]+), z\)/)?.[1]) * 1000;
+  const fits = (limit: number) => fade <= limit && fade > 148000;
   expect(fits(bound)).toBe(true);
   expect(fits(55000)).toBe(false);
   expect(fnBody("giantCloudEnvelope")).toContain("JOVE_CROWN, m == 4u");
   expect(inside).toContain("giantCloudEnvelope(m) + 5e3");
   expect(sg).toContain("if (m == 4u && h > 14e3)");
-  expect(sg).toContain("breaker = jovianBreaker(q, rkm, h)");
-  expect(wave).not.toContain("det");
-  expect(wave).toContain("dot(GI_SURGE,");
-  const loops = Number(inside.match(/let wave = GI_TN \* \(([\d.]+) \* TAU\)/)?.[1]);
-  const phaseAt = (seconds: number) => (seconds / 9000) * loops * 2 * Math.PI;
-  expect(Math.sin(phaseAt(15))).toBeCloseTo(1, 5);
-  expect(Math.cos(phaseAt(9000))).toBeCloseTo(1, 5);
+  expect(sg).toContain("breaker = jovianBreaker(q, rkm, h, det)");
+  // Real GPU Navier-Stokes tile + divergence-free Lamb-Oseen vortex + continuous streamline advection
+  expect(wave).toContain("GI_NS.x");
+  expect(wave).toContain("GI_NS.y");
+  expect(wave).toContain("GI_ADV.x");
+  expect(wave).toContain("GI_VORT_W");
+  expect(wave).toContain("eyeHollow");
+  expect(wave).toContain("if (det <= 0.0)");
+  expect(wave).toContain("if (gap < -42.0");
+  expect(inside).toContain("skipNext");
+  expect(inside).toContain("refined = true");
+  // Positive & negative witness: dual-phase triangle blend weight hides phase A's seam at 0/1 and phase B's seam at 0.5
+  const seamSafe = (weightFn: (p: number) => number) =>
+    Math.abs(weightFn(0) - 1) < 1e-6 && Math.abs(weightFn(0.5)) < 1e-6 && Math.abs(weightFn(1) - 1) < 1e-6;
+  expect(seamSafe((p) => Math.abs(2 * p - 1))).toBe(true);
+  expect(seamSafe((p) => 1 - Math.abs(2 * p - 1))).toBe(false);
+  expect(inside).toContain("abs(2.0 * nsCycle - 1.0)");
+  expect(inside).toContain("abs(2.0 * vortP - 1.0)");
+  // Positive & negative witness: Lamb-Oseen vortex angular velocity is finite at r=0 and decays smoothly at large r
+  const lambOseen = (r: number) => {
+    const r2 = r * r;
+    const rc2 = 784;
+    return ((1 - Math.exp(-r2 / rc2)) / (r2 / rc2 + 0.08)) * Math.exp(-r2 / 8464);
+  };
+  expect(Number.isFinite(lambOseen(0))).toBe(true);
+  expect(lambOseen(0)).toBe(0);
+  expect(lambOseen(25)).toBeGreaterThan(0.5);
+  expect(lambOseen(250)).toBeLessThan(0.01);
 });

@@ -2644,10 +2644,15 @@ passes de **calcul** s'attribuent par horodatage ; une passe de rendu se mesure 
 
 ### 8.4 Coûts de référence publiés (passes de calcul)
 
-Jupiter, 20 décembre 2026, M1 Max, 2871d8133 + art/jovian-clouds, Chrome 1280×720, e2e `jupiter-cloud-lab`.
-Sommes des passes `trace*` du profil sur cinq vues (Tache rouge, équateur, jet sud, canyon, pôle), 11,61 / 13,45 /
-22,89 / 17,17 / 15,38 ms. [Mesures](progress/jupiter-cinema/apres.json) et [référence](progress/jupiter-cinema/avant.json).
+Jupiter, 20 décembre 2026 17:45 UTC, M1 Max, `81d048134` + lot fluide `art/jovian-clouds`, Chrome 1280×720, e2e `jupiter-cloud-lab`.
+Sommes des passes `trace*` du profil sur cinq vues (Tache rouge, équateur, jet sud, canyon, pôle), 11,41 / 18,49 /
+20,63 / 13,27 / 11,45 ms (GPU total : 26,23 / 39,25 / 32,78 / 28,22 / 27,88 ms ; 59,5 / 46,0 / 51,8 / 59,4 / 59,8 i/s).
+[Mesures](progress/jupiter-cinema/apres.json) et [référence](progress/jupiter-cinema/avant.json).
 Fenêtres de deux secondes, sans contrôle thermique. Pas de conclusion sur la cadence soutenue.
+
+*(Périmée — remplacée par la mesure ci-dessus)* Jupiter, 20 décembre 2026 17:04 UTC, M1 Max, 2871d8133 + art/jovian-clouds (`81d048134`), Chrome 1280×720, e2e `jupiter-cloud-lab`.
+Sommes des passes `trace*` du profil sur cinq vues (Tache rouge, équateur, jet sud, canyon, pôle), 11,61 / 13,45 /
+22,89 / 17,17 / 15,38 ms. Fenêtres de deux secondes, sans contrôle thermique. Pas de conclusion sur la cadence soutenue.
 
 
 **13 décembre 2026 23:49 UTC, M1 Max, b6e371123 + correctifs locaux eau.** E2E ponctuel `ruisseaux-14`, sources locales `remote-results/ruisseaux/`, raster 1600×1000 en sortie, vues fixes chargées, 90 lectures rAF de lastGpuMs (répétitions possibles, aucune décomposition par passe). Médiane/p95 en ms, Louette 26,7/29,4, Chalouette 29,1/32,0 et Prédecelle 27,1/31,1. Aucune conclusion de cadence soutenue.
@@ -2950,7 +2955,7 @@ Paris jusqu'à `earthSettled` » chronométré par étape.
 
 <!-- pipeline-inventory:begin (bun scripts/pipeline-inventory.ts --write) -->
 
-_Généré le 2026-12-20T17:00:52Z sur `2871d8133` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
+_Généré le 2026-12-20T17:46:20Z sur `81d048134` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
 
 **157 sites de création de pipeline** (105 rendu, 52 calcul, dont 114 asynchrones) et 62 `createShaderModule` dans 46 fichiers ; **61 programmes WGSL** (26 fichiers .wgsl, 35 chaînes dans le TypeScript) ; **80 libellés de passes** du profileur GPU (+ 15 sites à libellé dynamique).
 
@@ -3173,7 +3178,7 @@ _Généré le 2026-12-20T17:00:52Z sur `2871d8133` (arbre de travail). Ne pas é
 
 | source | lignes | points d'entrée |
 |---|---:|---|
-| `src/shaders/trace.wgsl` | 20390 | 18 entrées : cloudLightVolume, aerial, lut, main, shade, shadeMark, shadeLiteFinish, shadeWaterFinish, shadeLiteLight, shadeLite, skyFill, shadeWater, clouds, skyAmbient, cloudShadow, env, probe, shadeStars |
+| `src/shaders/trace.wgsl` | 20587 | 18 entrées : cloudLightVolume, aerial, lut, main, shade, shadeMark, shadeLiteFinish, shadeWaterFinish, shadeLiteLight, shadeLite, skyFill, shadeWater, clouds, skyAmbient, cloudShadow, env, probe, shadeStars |
 | `src/shaders/ship.wgsl` | 3111 | 40 entrées : envCopy, envDown, envGGX, envSH, ctlVs, depthVs, depthCutVs, depthCutFs, shadowCutVs, shadowCutFs, vs, mirrorVs, shadowVs, fs, hullDepthVs, hullDepthFs, ownMaskFs, plumeVs, plumeFs, glowVs, glowFs, distVs, distFs, sheathVs, sheathFs, trailVs, trailFs, lampVs, lampFs, compVs, compFs, fsCabin, fsCabinGlass, fsJetGlass, motionVs, motionCutVs, motionCutFs, motionFs, composeColor, composeSurface |
 | `src/shaders/post.wgsl` | 1416 | 18 entrées : gatherH, atrous, beamH, beamV, polgrid, resolve, down, downShip, dof, flareMeter, up, meter, stars, motionBlur, temporal, occlusion, cloudTemporal, taau |
 | `src/system/scenery-raster.ts:208` | 1283 | 31 entrées : cull, cullBoxes, clampBoxes, shadowVs, shadowFs, proxyVs, proxyFs, boxVs, boxFs, bridgeMarkFs, boxMarkVs, boxShadowVs, meshShadowVs, meshVs, meshFs, boxSolidVs, benchCull, benchQuadVs, benchVs, benchShadowVs, farCull, farVs, farQuadVs, farFs, farLampCull, farLampVs, farCarCull, farCarVs, nearCellVs, nearCellShadowVs, farShadowVs |
@@ -3411,7 +3416,7 @@ Leur coût n'apparaît que dans l'intervalle de complétion de la frame (ou d'un
 | `moon-ground` | main 33.9 · env 46.9 · aerial 0.7 · shadeLite 17.3 | 99k |
 | `gargantua-worlds` | main 57.3 · env 40.4 · aerial 0.7 · shadeLite 28.4 | 127k |
 | `moons` | main 42.4 · env 40.4 · aerial 0.7 · shadeLite 15.3 | 99k |
-| `mars` | main 48.0 · env 40.4 · aerial 0.7 · shadeLite 18.3 | 107k |
+| `mars` | main 48.4 · env 40.4 · aerial 0.7 · shadeLite 18.3 | 108k |
 | `titan` | main 49.3 · env 40.4 · aerial 0.7 · shadeLite 22.0 | 112k |
 | `venus` | main 49.2 · env 40.4 · aerial 0.7 · shadeLite 22.6 | 113k |
 | `earth-only` | main 51.9 · env 45.2 · aerial 0.7 | 98k |
