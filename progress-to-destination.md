@@ -35,6 +35,7 @@ la construction et `tests/gis-monuments.test.ts` ; e2e de vues passé (22 × 3, 
 **Phares du monde (PH0–PH9, fusionnés dans main le 19 déc.)** — 19 015 phares (OSM + Wikidata, ODbL, doublons retirés), rythmes, secteurs et portées testés ; halos, tours procédurales et pinceaux dans la brume (diffusion simple, passe `lighthouse beams`) vus à Ouessant de nuit, au brouillard et de jour (e2e `phares-nuit`), feux éteints le jour ; les dix phares patrimoniaux modélisés d'après leurs sources et vus de jour ; `__bh.lighthouses` et TARS ; PH7 : le scanner nomme les phares, leur fiche dans le panneau SIG, l'Atlas en carte marine (secteurs) — l'exercice d'école retiré par Sam ; PH9 : les feux se reflètent sur la mer selon le vent et la brume (passe `lighthouse glints`, vue, coût non mesuré). PH8 : `phares-nuit` 51/51 ; **les pinceaux coûtent 2–3 ms sur kerr-mini, ≈ 4,5 ms sur le M1 Max** (mesuré), les lampes rien de mesurable.
 
 **Passages sous bâtiment** — Pomier ouvert par correction locale des deux contours IGN, tuile 3p2. Contacts piétons libres aux 101 positions de l'axe sur relief chargé. Détection générale des passages non renseignés encore ouverte.
+**L’Observatoire (20 déc.)** — film de 2 min pour les astrophotographes, l’interface du télescope gardée : à Paranal, Orion de DSS2 aux rayons X, Hubble au Trapèze, Tête de Cheval, Jupiter ; puis un FITS et un Astro-TIFF importés, étirés, séparés en bandes ; Crabe, Carène (DECaPS), Magellan. Tourné sur les deux Mac en HDR10 (≈ 1,4–1,5 s/image). Planche : [docs/progress/observatoire/](docs/progress/observatoire/planche.jpg). Recette dans [VIDEOS-PROMO](docs/VIDEOS-PROMO.md#4-lancer).
 **This is Earth (20 déc.)** — documentaire de 2 min, vingt lieux du lointain au détail, l’heure et la météo qui changent dans le plan, légendes, transitions, « Do you KERR ? » ; tourné sur les deux Mac en HDR10 (≈ 1,7 s/image). Planche : [docs/progress/this-is-earth/](docs/progress/this-is-earth/planche.jpg). Recette dans [VIDEOS-PROMO](docs/VIDEOS-PROMO.md#4-lancer).
 **Earth Detail (19–20 déc.)** — deuxième réalisation : douze mouvements de 5 s, 58 s montées avec chapitres (Paris, grues, Pomier, Golden Gate, phares de nuit), tournées sur les deux Mac, phares sur la branche `feat/phares-aaa` pas encore fusionnée. Planche : [docs/progress/promo-earth-detail/](docs/progress/promo-earth-detail/planche-v2.jpg). Recette dans [VIDEOS-PROMO](docs/VIDEOS-PROMO.md#4-lancer).
 
@@ -236,6 +237,28 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-20 10:00 UTC — « L’Observatoire » : film du télescope et du ciel profond, interface gardée (§19)
+
+- Contribution : une fonction produit montrée entière, telle qu’un joueur la voit (§19) — le télescope, ses relevés du CDS
+  et l’import de ses propres fichiers astro. Aucune modification du moteur dans ce lot.
+- Outil `scripts/media/promo-observatoire.e2e.test.ts` : deux actes filmés image par image avec l’interface (UI capturée
+  seule et posée sur l’image HDR) ; le trépied à 330 m du vaisseau (`viewAt`), les cibles vérifiées au-dessus de 15°,
+  Jupiter lu une fois sa visée immobile, son EV lu sur le disque ; les fichiers de NGC 1365 (FITS DESI DR10 et Astro-TIFF
+  16 bits, faits par `fetch_dso.py`) donnés au champ fichier du tiroir. `PROMO_OBS_ONLY` refilme un plan seul.
+  Montage : `this-is-earth-montage.ts` généralisé (`--film`, `FILMS` ; `head`, `capIn`, `capY`).
+- Mesuré (cuts.json, 1080p24 HDR10, raster 1) : kerr-mini, acte A, 1 224 images, médiane 1 504 ms, p95 1 786 ; M1 Max,
+  acte B, 1 632 images, médiane 1 402, p95 1 757 ; 0 relevé abandonné, 0 dérive. Temps de tournage, pas une cadence.
+- Défauts trouvés (dans le film, pas dans le jeu) et réglés : toasts et bandeau des touches figés image par image (cachés
+  pour le film) ; découpes en retard à cause de l’anti-rebond de 220 ms ; fondus qui effaçaient le relevé installé sur la
+  base ; HST gardé sur son palier grossier par un champ mouvant ; posemètre trop lent pour Jupiter (EV épinglée — le disque
+  n’arrive pourtant qu’à la dernière seconde du plan : sa dernière image tenue 3,8 s au montage, à reprendre). Les
+  relevés vides ou cassés selon la cible (DESI, Pan-STARRS sur Orion) notés au carnet (qualite-image).
+- Observé seulement, non corrigé : dans le jeu, Pan-STARRS et DESI DR10 donnent des aplats bleus sur M42 ; le posemètre
+  ne suit pas une plongée rapide sur une planète ; `setExposureEv` borné à ±4 alors que le posemètre de nuit est vers
+  EV 19 (un réglage à la main ne peut pas le rejoindre). À regarder dans le télescope, hors de ce lot.
+- Docs : VIDEOS-PROMO (§4, L’Observatoire), E2E-CATALOGUE, carnet (films-rendus, qualite-image), planche
+  `docs/progress/observatoire/planche.jpg`. Masters dans `remote-results/observatoire/` (non commités).
 
 ### 2026-12-20 04:15 UTC — Monuments du monde : cinq monuments corrigés (§19)
 

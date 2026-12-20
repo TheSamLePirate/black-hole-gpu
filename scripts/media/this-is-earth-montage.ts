@@ -5,7 +5,7 @@
 // its SDR preview (H.264, BT.709). ffmpeg without drawtext here: the captions and cards drawn by ImageMagick, laid over as images —
 // white in SDR, at SDR white's PQ level (≈ 203 cd/m², grey 150) in the HDR master.
 //
-//   bun scripts/media/this-is-earth-montage.ts --out <dir> <shot dir>…    (each dir: shots.json, film-hdr.mp4, film-sdr-apercu.mp4)
+//   bun scripts/media/this-is-earth-montage.ts [--film this-is-earth|observatoire] --out <dir> <shot dir>…    (each dir: shots.json, film-hdr.mp4, film-sdr-apercu.mp4)
 import { existsSync, mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { $ } from "bun";
@@ -15,12 +15,25 @@ const args = process.argv.slice(2);
 const outAt = args.indexOf("--out");
 if (outAt < 0) throw Error("--out <dir> required");
 const OUT = resolve(args[outAt + 1]);
-const SOURCES = args.filter((_, i) => i !== outAt && i !== outAt + 1).map((d) => resolve(d));
+const filmAt = args.indexOf("--film");
+const FILM_ID = filmAt < 0 ? "this-is-earth" : args[filmAt + 1];
+const flagged = new Set([outAt, outAt + 1, ...(filmAt < 0 ? [] : [filmAt, filmAt + 1])]);
+const SOURCES = args.filter((_, i) => !flagged.has(i)).map((d) => resolve(d));
 mkdirSync(join(OUT, "cards"), { recursive: true });
 
 /** the cut: each shot, its caption (title, line), the transition into the next one ("fade" a cross-fade, "fadeblack" a dip),
- *  the seconds cut from its end (`tail`: the Cévennes' blurred façade, the garden's wall, La Jument's whitened sea — 20 Dec 2026) */
-const CUT: { name: string; title: string; line: string; next?: "fade" | "fadeblack"; tail?: number }[] = [
+ *  the seconds cut from its start (`head`: Hubble's DSS2 magnified flat before its mosaic) and its end (`tail`: the Cévennes' blurred façade, the garden's wall, La Jument's whitened sea — 20 Dec 2026) */
+type Cut = {
+  name: string;
+  title: string;
+  line: string;
+  next?: "fade" | "fadeblack";
+  tail?: number;
+  head?: number;
+  capIn?: number;
+  hold?: number;
+}[];
+const EARTH_CUT: Cut = [
   { name: "alpes", title: "MASSIF DU MONT-BLANC", line: "France · Italie — l’aube sur la mer de nuages" },
   { name: "fuji", title: "FUJI-SAN", line: "Japon — 3 776 m, au lever du soleil" },
   { name: "marseille", title: "MARSEILLE", line: "France — Notre-Dame de la Garde, sous le mistral" },
@@ -42,12 +55,64 @@ const CUT: { name: string; title: string; line: string; next?: "fade" | "fadebla
   { name: "jument", title: "LA JUMENT", line: "Ouessant — dans la tempête", tail: 1.2 },
   { name: "creach", title: "LE CRÉAC’H", line: "Ouessant — puis toute la Bretagne, la nuit" },
 ];
+/** « L'Observatoire » (Sam, 20 Dec 2026: « une vidéo promo observatoire ciel profond (tu laisses l'interface) … qui montre ce qu'on peut
+ *  faire avec le télescope, le ciel profond et l'import Astro-TIFF et FITS, pour donner envie aux astrophotographes ») — `promo-observatoire`'s
+ *  two acts: the survey sky, then the player's own files. Its interface kept: the captions above the survey strip, clear of the dock. */
+const OBS_CUT: Cut = [
+  { name: "orion", title: "PARANAL", line: "Chili — 2 635 m, l’un des ciels les plus noirs du monde" },
+  { name: "m42", title: "M42 · NÉBULEUSE D’ORION", line: "Le relevé DSS2, chargé à la volée" },
+  { name: "spectre", title: "TOUT LE SPECTRE", line: "Visible · 2MASS infrarouge proche · AllWISE · XMM rayons X" },
+  { name: "hubble", title: "LE TRAPÈZE", line: "Jusqu’aux images de Hubble, au cœur d’Orion", head: 3.4 },
+  { name: "cheval", title: "LA TÊTE DE CHEVAL", line: "Barnard 33, dans la ceinture d’Orion" },
+  { name: "jupiter", title: "JUPITER", line: "Les planètes à leur vraie place, cette nuit-là", next: "fadeblack", capIn: 7.4, hold: 3.8 },
+  { name: "fits", title: "VOTRE FITS", line: "NGC 1365 — glissé dans le jeu, étiré en asinh" },
+  { name: "bandes", title: "BANDE PAR BANDE", line: "g · r · i · z séparées, teintées, additionnées" },
+  { name: "tiff", title: "VOTRE ASTRO-TIFF", line: "16 bits, posé et calé sur le ciel par ses WCS" },
+  { name: "crabe", title: "M1 · NÉBULEUSE DU CRABE", line: "Du visible à l’infrarouge d’AllWISE" },
+  { name: "carene", title: "LA CARÈNE", line: "DSS2, puis les filaments de DECaPS", capIn: 5.8 },
+  { name: "magellan", title: "LE GRAND NUAGE DE MAGELLAN", line: "Jusqu’à la Tarentule, à 160 000 années-lumière" },
+  { name: "ciel", title: "TOUT LE CIEL", line: "Et la Voie lactée au-dessus de Paranal" },
+];
+type Film = { cut: Cut; title: string; out: string; credits: string[]; capY: number };
+const FILMS: Record<string, Film> = {
+  "this-is-earth": {
+    cut: EARTH_CUT,
+    title: "THIS IS EARTH",
+    out: "this-is-earth",
+    capY: 0,
+    credits: [
+      "Toutes les images sont rendues par le moteur du jeu, en WebGPU, image par image",
+      "",
+      "Relief et images : IGN · ETOPO 2022 (NOAA) · Copernicus Sentinel-2 (ESA WorldCover, EOX) · Mapzen Terrarium",
+      "Bâtiments, routes, clôtures : © OpenStreetMap contributors (ODbL) · IGN BD TOPO · Overture Maps",
+      "Ponts de Luxembourg : © ACT Luxembourg (CC0) · Phares : OpenStreetMap, Wikidata",
+      "Tour Eiffel : shatlykxfree, Sketchfab (CC BY 4.0)",
+    ],
+  },
+  observatoire: {
+    cut: OBS_CUT,
+    title: "L’OBSERVATOIRE",
+    out: "observatoire",
+    capY: 110,
+    credits: [
+      "Toutes les images sont rendues par le moteur du jeu, en WebGPU, image par image — l’interface telle que le joueur la voit",
+      "",
+      "Relevés du ciel : CDS Strasbourg, HiPS et hips2fits (Aladin) · DSS2 (STScI/Caltech) · 2MASS (UMass/IPAC)",
+      "AllWISE (NASA/JPL-Caltech) · XMM-Newton (ESA) · Hubble (NASA/ESA, HLA) · DECaPS (NOIRLab)",
+      "DESI Legacy Imaging Surveys DR10 (NOIRLab)",
+      "Fichiers FITS et Astro-TIFF de NGC 1365 : découpe DESI DR10, servie par le CDS",
+    ],
+  },
+};
+const FILM = FILMS[FILM_ID];
+if (!FILM) throw Error(`--film ${FILM_ID}: one of ${Object.keys(FILMS).join(", ")}`);
+const CUT = FILM.cut;
 const FPS = 24;
 const XF = 0.8; // a cross-fade [s]
 const DIP = 1.3; // a dip to black [s]
 const HEAD = 1.0; // black before the first shot [s]
 const TAIL = 0.8; // black after the last shot, before the cards [s]
-const CAP_IN = 0.9; // a caption's appearance after its shot's start [s]
+const CAP_IN = 0.9; // a caption's appearance after its shot's start [s] (a shot's own `capIn`: once what it names is on screen)
 const CAP_S = 3.6; // its length [s]
 
 // (the shots: which source film holds each, its frames — shots.json's first…last, 1-based)
@@ -63,7 +128,7 @@ const where = CUT.map((c) => {
   const s = srcs.findIndex((s) => s.shots.some((x) => x.name === c.name));
   if (s < 0) throw Error(`shot ${c.name} in no source`);
   const sh = srcs[s].shots.find((x) => x.name === c.name)!;
-  return { src: s, a: sh.frames[0] - 1, b: sh.frames[2] - 1 - Math.round((c.tail ?? 0) * FPS), ...c };
+  return { src: s, a: sh.frames[0] - 1 + Math.round((c.head ?? 0) * FPS), b: sh.frames[2] - 1 - Math.round((c.tail ?? 0) * FPS), ...c };
 });
 
 // (the cards: a caption a shot; the title; the closing two. ImageMagick called with an argument array, not Bun's shell: its
@@ -89,7 +154,7 @@ async function caption(file: string, title: string, line: string, grey: number) 
     "-kerning",
     "6",
     "-annotate",
-    "+118+150",
+    `+118+${150 + FILM.capY}`,
     title,
     "-font",
     "Avenir-Next-Regular",
@@ -98,7 +163,7 @@ async function caption(file: string, title: string, line: string, grey: number) 
     "-kerning",
     "1.5",
     "-annotate",
-    "+121+104",
+    `+121+${104 + FILM.capY}`,
     line,
     `${file}.txt.png`,
   );
@@ -159,14 +224,7 @@ async function card(file: string, big: string, small: string, grey: number, size
 }
 async function credits(file: string, grey: number) {
   const fill = `rgb(${Math.round(grey * 0.8)},${Math.round(grey * 0.8)},${Math.round(grey * 0.8)})`;
-  const text = [
-    "Toutes les images sont rendues par le moteur du jeu, en WebGPU, image par image",
-    "",
-    "Relief et images : IGN · ETOPO 2022 (NOAA) · Copernicus Sentinel-2 (ESA WorldCover, EOX) · Mapzen Terrarium",
-    "Bâtiments, routes, clôtures : © OpenStreetMap contributors (ODbL) · IGN BD TOPO · Overture Maps",
-    "Ponts de Luxembourg : © ACT Luxembourg (CC0) · Phares : OpenStreetMap, Wikidata",
-    "Tour Eiffel : shatlykxfree, Sketchfab (CC BY 4.0)",
-  ].join("\n");
+  const text = FILM.credits.join("\n");
   await magick(
     "-size",
     "1920x1080",
@@ -192,13 +250,13 @@ for (const [kind, grey] of [
   ["hdr", 150],
 ] as const) {
   for (const [i, c] of CUT.entries()) await caption(join(OUT, "cards", `${kind}-cap-${i}.png`), c.title, c.line, grey);
-  await card(join(OUT, "cards", `${kind}-title.png`), "THIS IS EARTH", "", grey, 132);
+  await card(join(OUT, "cards", `${kind}-title.png`), FILM.title, "", grey, 132);
   await card(join(OUT, "cards", `${kind}-kerr.png`), "Do you KERR ?", "KERR · par SamLePirate", grey, 120);
   await credits(join(OUT, "cards", `${kind}-credits.png`), grey);
 }
 
 // (the timeline: each shot's start on the cut, the transitions overlapping)
-const len = where.map((w) => (w.b - w.a + 1) / FPS);
+const len = where.map((w) => (w.b - w.a + 1) / FPS + (w.hold ?? 0));
 const starts: number[] = [HEAD];
 for (let i = 1; i < where.length; i++) starts.push(starts[i - 1] + len[i - 1] - (where[i - 1].next === "fadeblack" ? DIP : XF));
 const showEnd = starts.at(-1)! + len.at(-1)!;
@@ -219,7 +277,7 @@ async function master(kind: "hdr" | "sdr") {
     { png: `${kind}-title.png`, at: TITLE_AT, s: TITLE_S },
     ...CUT.map((_, i) => ({
       png: `${kind}-cap-${i}.png`,
-      at: i === 0 ? TITLE_AT + TITLE_S + 0.3 : starts[i] + CAP_IN,
+      at: i === 0 ? TITLE_AT + TITLE_S + 0.3 : starts[i] + (CUT[i]!.capIn ?? CAP_IN),
       s: i === 0 ? 3.2 : CAP_S,
     })),
     { png: `${kind}-kerr.png`, at: KERR_AT, s: KERR_S },
@@ -231,7 +289,10 @@ async function master(kind: "hdr" | "sdr") {
   for (const [si] of srcs.entries()) {
     const mine = where.map((w, i) => ({ w, i })).filter((x) => x.w.src === si);
     g.push(`[${si}:v]format=${pix},split=${mine.length}${mine.map((x) => `[r${x.i}]`).join("")}`);
-    for (const { w, i } of mine) g.push(`[r${i}]trim=start_frame=${w.a}:end_frame=${w.b + 1},setpts=PTS-STARTPTS,settb=AVTB[s${i}]`);
+    for (const { w, i } of mine)
+      g.push(
+        `[r${i}]trim=start_frame=${w.a}:end_frame=${w.b + 1},setpts=PTS-STARTPTS,settb=AVTB${w.hold ? `,tpad=stop_mode=clone:stop_duration=${w.hold}` : ""}[s${i}]`,
+      );
   }
   // (the head: black, then the first shot fading in from it)
   g.push(`[s0]tpad=start_duration=${HEAD}:color=black,fade=t=in:st=${HEAD}:d=1.6[x0]`);
@@ -255,7 +316,7 @@ async function master(kind: "hdr" | "sdr") {
   g.push(`[v${cards.length}]format=${pix},trim=duration=${TOTAL.toFixed(4)}[out]`);
   const graph = join(OUT, `${kind}.filter`);
   await Bun.write(graph, g.join(";\n"));
-  const out = join(OUT, kind === "hdr" ? "this-is-earth-hdr10.mp4" : "this-is-earth-sdr.mp4");
+  const out = join(OUT, kind === "hdr" ? `${FILM.out}-hdr10.mp4` : `${FILM.out}-sdr.mp4`);
   const enc =
     kind === "hdr"
       ? [

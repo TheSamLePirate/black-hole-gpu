@@ -127,6 +127,59 @@ Pièges vus aux répétitions :
 - Les éclairs et la forte pluie blanchissent l’image, et la nuit noire ne montre rien : La Jument est filmée au
   crépuscule, sans éclairs.
 
+**L’Observatoire (20 décembre 2026)** — `scripts/media/promo-observatoire.e2e.test.ts` (outil média), monté par
+`scripts/media/this-is-earth-montage.ts --film observatoire`. Film de 2 min pour les astrophotographes, **l’interface
+du télescope gardée** (barre de cible, tiroirs, bande des relevés, dock, échelle) : à Paranal, la nuit du 10 janvier 2026,
+le trépied posé à 330 m du vaisseau (`__bh.viewAt(…, { tripod: true })` ; à pied à côté, sa coque passait dans le champ
+du zénith), le télescope ouvert (Y), monture équatoriale. Deux actes, un par machine (`PROMO_OBS=a|b`) :
+
+- **A, le ciel** (kerr-mini) : Orion au champ large avec la carte du ciel, la plongée sur M42 (DSS2), M42 dans tout le
+  spectre (2MASS, AllWISE, XMM, fondus par la deuxième couche), le Trapèze dans la mosaïque de Hubble, la Tête de Cheval
+  (DSS2), Jupiter à sa place de cette nuit-là ;
+- **B, l’atelier** (ce Mac, qui a les fichiers) : NGC 1365 depuis de **vrais fichiers donnés au tiroir** comme un dépôt
+  — son FITS DESI DR10 (float32, g r i z, 1 536², WCS TAN) brut puis étiré (asinh, points noir et blanc), séparé en
+  quatre bandes teintées puis recomposé, son Astro-TIFF 16 bits calé par son WCS ; le Crabe (DSS2 puis AllWISE), la
+  Carène (DSS2 puis DECaPS), le Grand Nuage de Magellan jusqu’à la Tarentule, tout le ciel.
+
+Les fichiers (`OBS_SAMPLES`, par défaut `remote-results/obs-samples`) sont faits par `fetch_dso.py` du savoir-faire
+`deep-sky-astro-imaging` (`--ra 53.4016 --dec -36.1404 --fov 14 --format both --size 1536` ; avec `uv run --with numpy
+--with astropy --with tifffile --with pillow`), servis à la page par le test. Chaque image attend les découpes des
+relevés qu’elle montre (état ≠ `loading`, 260 ms après le délai anti-rebond de 220 ms du chargeur, 20 s au plus).
+`PROMO_OBS_ONLY=hubble` refilme un plan seul dans son propre dossier, depuis l’état que laisse le plan d’avant (`pre`) ;
+le montage prend un plan dans le premier dossier qui le contient.
+
+```sh
+# acte A sur kerr-mini, acte B ici (les fichiers), 1080p24 HDR10
+bun scripts/remote.ts run --detach --name obs-final-a -- E2E=1 PROMO_OBS=a PROMO_HDR=1 PROMO_WAIT=1 PROMO_RES=1080 \
+  PROMO_SCALE=1 PROMO_SHADING=every PROMO_FPS=24 bun test --preload ./tests/e2e/lib/preload.ts scripts/media/promo-observatoire.e2e.test.ts --timeout 99999999
+PROMO_OBS=b PROMO_HDR=1 PROMO_WAIT=1 PROMO_RES=1080 PROMO_SCALE=1 PROMO_SHADING=every PROMO_FPS=24 bun run e2e promo-observatoire
+bun scripts/media/this-is-earth-montage.ts --film observatoire --out remote-results/observatoire [<dossier d’un plan refilmé>] <dossier A> <dossier B>
+```
+
+Le montage est celui de This is Earth, choisi par `--film` (`FILMS` : coupe, titre, générique, hauteur des légendes —
+`capY` 110 px plus haut ici, au-dessus de la bande des relevés). Un plan peut perdre son début (`head` : Hubble, DSS2
+agrandi à plat avant sa mosaïque) et retarder sa légende (`capIn` : la Carène, Jupiter, nommés quand on les voit) ; `hold` tient sa dernière image (Jupiter, son disque arrivé à la dernière seconde de sa plongée, tenu 3,8 s de plus, fondu au noir compris).
+
+Pièges vus aux répétitions (720p ×0,5, deux Mac) et aux finals :
+
+- **Ce qu’une horloge murale règle se fige image par image** : les toasts (chaque visée rafraîchit le sien, ils
+  s’empilaient) et le bandeau des touches de vol (`.kh`) — cachés par une feuille de style du film ; la souris écartée
+  des barres (une info-bulle restait).
+- **Le chargeur des relevés attend 220 ms avant de demander une découpe et reste « ready » pendant ce temps** : sans les
+  260 ms d’attente, une image montrait la découpe de la visée précédente.
+- **Un fondu qui « s’installe » met le relevé sur la couche de base** : la faire disparaître ensuite fait disparaître ce
+  relevé (Hubble effacé, ciel gris ; Tête de Cheval noire parce que la base était restée sur HST, qui ne couvre que le
+  Trapèze). Pour quitter un relevé montré par la deuxième couche : la base mise sous lui au suivant, puis la couche fondue.
+- **Un champ changé à chaque image garde HST sur son palier grossier** (voile gris) : le plan tient le Trapèze immobile
+  après sa plongée.
+- **Le posemètre n’a pas le temps de venir au disque de Jupiter** pendant la plongée (disque brûlé ; une EV posée à la
+  main dans `setExposureEv`, bornée à ±4, donnait du noir : le posemètre de nuit est vers EV 19). Le film lit l’EV du
+  posemètre sur le disque avant le tournage (`__bh.renderer.autoExposureEV`, 18,8) et l’atteint, épinglée, à la fin du plan.
+- **Les relevés ne se valent pas partout** : sur M42 et la Tête de Cheval, DESI DR10 et Pan-STARRS sont vides ou cassés,
+  DSS2 seul est beau ; Pan-STARRS brûle le Crabe ; XMM et NVSS saturent le Crabe ; DECaPS est superbe sur la Carène.
+  Essayer un relevé sur sa cible, image fixe, avant de l’écrire dans un plan.
+- Jupiter lu par le télescope pendant son ralliement (AD 189°, sous l’horizon) : attendre que la visée ne bouge plus.
+
 **Paysages terrestres (7 décembre 2026)** : `promo-landscape` (`scripts/media/promo-landscape.e2e.test.ts`),
 basé sur les réglages de `promo-earth`, propose douze plans lents de caméra libre, sans appareil visible et sans plan spatial :
 Étretat, les Calanques d’En-Vau, le lac d’Annecy, le Mont Blanc, Paris, Nice, Yosemite, le Grand Canyon, Monument Valley,
