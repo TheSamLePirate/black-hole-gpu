@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 20 déc. 04:15 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 20 déc. 05:19 UTC)
 
 **Monuments du monde (20 déc., fusionnés dans main le 20 déc.)** — un exemple SIG chargé par défaut, refait
 le 20 déc. à 04 h UTC : **22 monuments, tous texturés** (modèles CC BY crédités, leur texture cuite par Blender en une image
@@ -42,7 +42,11 @@ la construction et `tests/gis-monuments.test.ts` ; e2e de vues passé (22 × 3, 
 **Raccords des ponts célèbres (19 déc., fusionnés dans main et poussés à la demande de Sam)** — au Golden Gate, les
 routes rejoignent le tablier à sa hauteur aux deux bouts (plus de trou de 8 m au sud ni de 110 m au nord), l'ancrage ne barre plus la
 chaussée, les deux chaussées d'une autoroute n'ont plus qu'un profil. e2e `bridges-joints` 2/2 (avant 0/2), `bridges-notable` 7/7 ;
-A/B kerr-mini : aucune différence de coût GPU établie, octets des tabliers −16 à −18 %. Autres ponts du catalogue non revus un à un.
+A/B kerr-mini : aucune différence de coût GPU établie, octets des tabliers −16 à −18 %. **20 déc. (branche `feat/ponts-raccords-tous`,
+non fusionnée)** : les autres ponts célèbres et les cinq ponts de l'Auzonnet (Pomier, Saint-Jean-de-Valériscle). Les bouts des
+tabliers sont posés sur le sol dessiné z 17, et le relief de la page abandonne d'abord les relevés de rues loin de la vue. Sur le
+M1 Max, 16 lieux sur 23 sans défaut, dont les 5 de l'Auzonnet (≤ 0,24 m). Restent Tancarville nord, Millau nord, Brooklyn côté
+Brooklyn, le Pont Rouge (tram), Adolphe sud et la Passerelle côté Pétrusse. Coût non mesuré.
 
 **Murs, clôtures, haies, piscines (PLAN-CLOTURES-PISCINES-AAA, fusionné dans main le 19 déc.)** — CP0–CP4 faits : lus
 dans Overture « base » déjà chargé, posés sur le sol WGS84 de la scène, dessinés par la passe des maillages et `shadeLite`. L'e2e
@@ -259,6 +263,51 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
   EV 19 (un réglage à la main ne peut pas le rejoindre). À regarder dans le télescope, hors de ce lot.
 - Docs : VIDEOS-PROMO (§4, L’Observatoire), E2E-CATALOGUE, carnet (films-rendus, qualite-image), planche
   `docs/progress/observatoire/planche.jpg`. Masters dans `remote-results/observatoire/` (non commités).
+
+### 2026-12-20 06:40 UTC — CI de main et site Pages : de nouveau déployables (§19, parcours complet)
+
+- **Contribution** : le site et le serveur se déploient de nouveau, alors que main ne se déployait plus depuis le 19 déc.
+- **Changements** :
+  - `57d864cd8` : CREDITS.md régénéré, garde de la façade proche suivie, trois budgets de noyaux inlinés relevés selon leur
+    règle ;
+  - puis, sur décision de Sam : les films qu'aucune page ne montre retirés du site (les trois des géantes, 11 Mo) ;
+  - le KMZ des monuments (34,6 Mo) retiré du site Pages et lu sur samlepirate.org sur un 404 (`src/gis/samples.ts`
+    `sampleBytes`, `deploy/nginx.conf` en CORS, l'image du serveur le reprenant de `site-main`) ; ASSETS.md.
+- **Preuves** :
+  - *vérifié* : l'étape « Verify and build » de la CI rejouée en local (7 905 tests, 0 échec ; `check-wgsl` 110/110) ; le job
+    `main` vert sur GitHub (run 50587716024), son job `site` rouge à 913 Mo ;
+  - *estimé* : ≈ 867 Mo après le retrait ;
+  - `tests/gis-samples-offpages.test.ts`, avec ses témoins positif et négatif.
+- **Limites** : le chargement des monuments depuis Pages n'a pas été vu dans un navigateur ; hors ligne sur Pages, non vérifié.
+
+### 2026-12-20 05:19 UTC — Raccords des ponts célèbres et des ponts de l'Auzonnet ; relevés du nivellement gardés près de la vue (§7, §19)
+
+- **Contribution** : une chaussée continue du tablier à la route (§19, parcours au sol et en voiture). Le monde garde une seule
+  responsabilité du sol : les tabliers sont posés sur le sol que la page dessine et où l'appareil touche (§7).
+- **Changements** (branche `feat/ponts-raccords-tous`, worktree `../black-hole-gpu-ponts-tous`, sur `1a7501901`) :
+  - `national.ts` : `FineGround`, et `MeshGround.fineGround` pour le Luxembourg et la Suisse ;
+  - `ign-canopy.ts` : `IgnLand.fineGround` ;
+  - `scenery-worker.ts` : `endHeight` sur les tuiles z 17 nivelées et aplanies comme la page, `abutEnd`, raccords élargis, sautés
+    ou chaînés, parapets retirés sur un pont célèbre ;
+  - `bridge-ports.ts` : `abutReach`, `chainOnward` ;
+  - `bridge-catalogue.ts` : bouts de Brooklyn, Normandie et Tancarville ;
+  - `street-level-book.ts` (option `far`) et `earth-tiles.ts` : le relevé le plus loin de la vue abandonné d'abord ;
+  - e2e `bridges-joints` à 23 lieux, avec `scripts/bridge-joint-lines.ts` ;
+  - docs : PLAN-PONT-ROUTES-AAA, GRAPHICS-PIPELINE, BH-API, E2E-CATALOGUE, carnet `attentes-parcours`.
+- **Preuves** :
+  - *mesuré* : e2e `bridges-joints` sur le M1 Max (fenêtre visible), 16 lieux sur 23 sans défaut. Les 5 ponts de l'Auzonnet sont
+    sans défaut au bout de 23 lieux (≤ 0,24 m). Le Pont Rouge sud passe de −0,67…−1,03 m à ≤ 0,20 m une fois les relevés gardés.
+    Normandie nord n'est plus à 1,2 m.
+  - *vérifié* : tests unitaires (fine-ground, abut, link-chain, street-level-book avec témoins positif et négatif), `tsc`, Biome,
+    `check:proofs`, `pipeline-inventory --check`.
+  - Planche : `docs/progress/pont-routes-aaa/raccords-2026-12-20/`.
+- **Limites et suite** :
+  - six bouts restent en défaut (PLAN-PONT-ROUTES-AAA, 20 déc. : tranchée de Tancarville, tram du Pont Rouge, parapets
+    d'Adolphe…) ;
+  - au-delà de 48 relevés en attente près de la vue, une tuile reste non nivelée (relever le plafond : 256 Kio chacun, à décider) ;
+  - coût GPU, temps de scène et réseau non mesurés ; aucune comparaison refaite sur main ; `check-wgsl` non lancé (aucun WGSL
+    changé) ;
+  - relief bloqué de la page (tuiles « en mémoire, non placées ») relevé, non corrigé.
 
 ### 2026-12-20 04:15 UTC — Monuments du monde : cinq monuments corrigés (§19)
 

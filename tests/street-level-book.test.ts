@@ -188,9 +188,46 @@ test("the surveys bounded: the oldest dropped", async () => {
   expect(book.stats.dropped).toBe(2);
 });
 
+// (20 Dec 2026, e2e bridges-joints: in Luxembourg's city 48 tiles at a time awaited their cells, and the oldest dropped were those under
+// the camera — never levelled when their cells came, the scene's decks set on the levelled ground 0.7–1 m under the ground drawn)
+test("the surveys bounded with the view's distance: the farthest dropped, the near tile's kept and levelled when its cells come", async () => {
+  // (the near tile: the one with the two roads, first in; then four tiles 8 tiles east of it and on, whose cells never come)
+  const run = async (withFar: boolean) => {
+    const s = emptyStore();
+    s.delete(`${cellA[0]}/${cellA[1]}`);
+    s.delete(`${cellB[0]}/${cellB[1]}`);
+    const book = new StreetLevelBook<LevelRoad[]>(
+      async (cx, cy) => s.get(`${cx}/${cy}`) ?? null,
+      async (h, z, x, y, cells) => levelTile(h, SIDE, z, x, y, cells.flat()),
+      3,
+      withFar ? (_z, x, y) => Math.hypot(x - X, y - Y) : undefined,
+    );
+    const h = survey();
+    await book.level("near", Z, X, Y, h);
+    for (let k = 1; k <= 4; k++) await book.level(`far${k}`, Z, X + 8 * k, Y, survey());
+    s.set(`${cellA[0]}/${cellA[1]}`, [ew]);
+    s.set(`${cellB[0]}/${cellB[1]}`, [ns]);
+    const out = await book.arrived([cellA, cellB]);
+    return { book, near: out.find((t) => t.key === "near") };
+  };
+  // (the ground as if the cells had come first)
+  const first = survey();
+  levelTile(first, SIDE, Z, X, Y, [ew, ns]);
+  const a = await run(true);
+  expect(a.book.stats.dropped).toBe(2);
+  expect(a.near).toBeDefined();
+  expect(a.near!.h).toEqual(first);
+  // (the negative witness: the oldest dropped — the near tile itself, left as it came)
+  const b = await run(false);
+  expect(b.book.stats.dropped).toBe(2);
+  expect(b.near).toBeUndefined();
+});
+
 test("the game's tiles levelled through the book, its levelling in the decode worker", () => {
   const src = readFileSync(`${import.meta.dir}/../src/system/earth-tiles.ts`, "utf8");
   expect(src).toContain('op: "level"');
+  // (its surveys dropped by their distance from the loads' centre, not their age)
+  expect(src).toMatch(/SURVEYS_KEPT,\s*\/\/ \(the surveys farthest from the loads' centre dropped first/);
   const dec = readFileSync(`${import.meta.dir}/../src/system/tile-decode.ts`, "utf8");
   expect(dec).toContain('if (q.op === "level")');
 });

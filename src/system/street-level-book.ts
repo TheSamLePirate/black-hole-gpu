@@ -7,7 +7,8 @@
 // worker's in the game — tile-decode.ts "level" —, levelTile itself in the tests).
 import { STREET_CELL_Z } from "./street-level";
 
-/** the surveys kept at most (256² heights each, 256 KiB): the farthest behind dropped first — such a tile stays as it was levelled */
+/** the surveys kept at most (256² heights each, 256 KiB): the farthest from the view dropped first (`far`; without it the oldest) —
+ *  such a tile stays as it was levelled */
 export const SURVEYS_KEPT = 48;
 
 /** the z 15 cells about a relief tile (z ≥ 15): its own and its eight neighbours' — a road's reach crosses a cell's edge */
@@ -54,6 +55,11 @@ export class StreetLevelBook<T> {
     /** the levelling of heights in place with the cells given — the pixels moved */
     private run: (h: Float32Array, z: number, x: number, y: number, cells: T[]) => Promise<number>,
     private max = SURVEYS_KEPT,
+    /** a tile's distance from the view now (any unit, the same for every level) — the farthest survey dropped first; none: the oldest.
+     *  (20 Dec 2026: in Luxembourg's city 48 tiles at a time awaited their cells — the window's edge's, whose cells never come —, and
+     *  the oldest dropped were the bridge's under the camera, never levelled when their cells came: the scene's decks set on the
+     *  levelled ground stood 0.7–1 m under the ground drawn — e2e bridges-joints, the Pont Rouge, the Pont Adolphe, Pomier) */
+    private far?: (z: number, x: number, y: number) => number,
   ) {}
 
   /** the surveys kept now */
@@ -70,7 +76,16 @@ export class StreetLevelBook<T> {
     this.surveys.delete(key);
     this.surveys.set(key, { z, x, y, h });
     while (this.surveys.size > this.max) {
-      this.surveys.delete(this.surveys.keys().next().value!);
+      let drop = this.surveys.keys().next().value!;
+      if (this.far) {
+        let worst = -Infinity;
+        for (const [k, s] of this.surveys) {
+          const d = this.far(s.z, s.x, s.y);
+          // (the oldest of the farthest: insertion order, a strict greater)
+          if (d > worst) [worst, drop] = [d, k];
+        }
+      }
+      this.surveys.delete(drop);
       this.stats.dropped++;
     }
   }

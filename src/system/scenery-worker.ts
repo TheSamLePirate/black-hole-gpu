@@ -11,7 +11,10 @@ import { geodeticToCart as cartOf, WGS84_A as RA, WGS84_F as RF } from "./ellips
 import { forestFrame, forestVec4s, growForest } from "./forest";
 import { hydroForTile, type HydroWidth, BDTOPO_Z, bdtopoHeight, bdtopoStands, bdtopoUrl, clipRing, inBdtopoBox } from "./bdtopo";
 import { cutPassages, type GeoTunnel, omtTunnels, type PassageItem, tunnelsIn } from "./building-passages";
+import { roadsUrl } from "./earth-tiles";
 import { CANOPY_NEAR, IgnLand, isSurveyLand, tilesWithin } from "./ign-canopy";
+import { ROAD_MVT_Z1 } from "./night-roads";
+import { decodeTile } from "./tile-decode";
 import { LuxLand } from "./lux-canopy";
 import {
   PYLON_MAX,
@@ -50,7 +53,10 @@ import {
   POOLS_MAX,
   poolMesh,
 } from "./barriers";
-import { SwissGround } from "./national";
+import { FINE_TILES, MeshGround, SwissGround } from "./national";
+import { STREET_CELL_Z } from "./street-level";
+import { cellsAbout } from "./street-level-book";
+import { CELL_CACHE, cellCacheUrl } from "./cell-pool";
 import { MapterhornGround } from "./usa-ground";
 import {
   BDTOPO_SEA_N,
@@ -111,7 +117,9 @@ import {
   streetCacheUrl,
 } from "./street-cells";
 import {
+  abutReach,
   bridgeCanonicalKey,
+  chainOnward,
   clipLineToTile,
   fillHeights,
   type GeoBridge,
@@ -217,6 +225,12 @@ import {
   type SceneryRequest,
   type SceneryReply,
 } from "./scenery-data";
+
+/** (20 Dec 2026) the decks whose closed ends stand on the ground drawn (endHeight): within this of the scene's centre or the eye [m] */
+const FINE_REACH_M = 1500;
+/** the ends within this of the centre or the eye draw on the whole of the fine tiles' budget, the farther ones on half of it — read in
+ *  the decks' order, those far first had spent it all in Luxembourg's 32 before the Pétrusse's ends, 700 m from the eye [m] */
+const FINE_NEAR_M = 600;
 
 // ---- (T8m) the worker kept from one scene to the next (system/scenery.ts), and its network's answers with it: a scene rebuilt
 // as the craft flies on covers most of the last one's box and of its 15 km of infrastructure — its land cover's cells, its
@@ -512,6 +526,74 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
             ? new MapterhornGround(fetchSurvey)
             : null;
   const landReady = land?.prepare(q.lat, q.lon, surveyReach(radius));
+  // (20 Dec 2026) the decks' ends' fine tiles prepared as the relief prepares its own (earth-tiles flattenInland → tile-decode.ts
+  // "flatten", the same pure work): the ground under the inland water levelled to it — the footbridge's end in the village at Saint-Jean-
+  // de-Valériscle stood on the survey's bank 0.8 m over the river drawn, levelled there —, and first the streets laid on it with the
+  // cells about the tile in the page's caches (earth-tiles' streetBook → tile-decode.ts "level", the same cells, the same work): the
+  // Pont de Normandie's north end stood on the LiDAR's abutment, the road drawn 0.8–1.6 m under it a metre on (e2e bridges-joints,
+  // 20 Dec 2026). The page's lever (renderer.streetLevelOn, a Labo measure) is not read here: on by default, its levelling assumed
+  const fineMvt = new Map<string, Promise<ArrayBuffer | null>>();
+  const fineCells = new Map<string, Promise<{ street: ArrayBuffer; buildings: ArrayBuffer | null } | null>>();
+  /** a street cell and its buildings as the page's levelling reads them (renderer.ts streetCellRead): null, not in the caches */
+  const fineCell = (cx: number, cy: number) => {
+    const key = `${cx}/${cy}`;
+    let p = fineCells.get(key);
+    if (!p) {
+      p = (async () => {
+        if (typeof caches === "undefined") return null;
+        const res = await (await caches.open(STREET_CACHE)).match(streetCacheUrl(self.location.origin, cx, cy));
+        if (!res) return null;
+        const street = await res.arrayBuffer();
+        if (!streetCellComplete(street)) return null;
+        const b = await (await caches.open(CELL_CACHE)).match(cellCacheUrl(self.location.origin, cx, cy));
+        return { street, buildings: b ? await b.arrayBuffer() : null };
+      })().catch(() => null);
+      fineCells.set(key, p);
+    }
+    return p;
+  };
+  // (a survey with a fine ground: the IGN's over France, the meshes' over Luxembourg and Switzerland — national.ts FineGround)
+  const fineLand = land instanceof IgnLand || land instanceof MeshGround ? land : null;
+  if (fineLand)
+    fineLand.fine.finish = async (z, x, y, h) => {
+      if (z >= STREET_CELL_Z) {
+        const cells = (await Promise.all(cellsAbout(z, x, y).map(([cx, cy]) => fineCell(cx, cy)))).filter((c) => !!c);
+        if (cells.length) {
+          const r = await decodeTile({
+            id: 0,
+            op: "level",
+            heights: h.slice(),
+            streets: cells.map((c) => c.street),
+            buildings: cells.flatMap((c) => (c.buildings ? [c.buildings] : [])),
+            z,
+            x,
+            y,
+          });
+          if (r.heights?.length === h.length) h = r.heights;
+        }
+      }
+      const rk = Math.max(z - ROAD_MVT_Z1, 0);
+      const url = roadsUrl(z - rk, x >> rk, y >> rk);
+      let got = fineMvt.get(url);
+      if (!got) {
+        got = fetch(url, { signal: live(AbortSignal.timeout(FETCH_MS)) }).then(async (r) => {
+          count(r);
+          if (!r.ok) return null;
+          const b = await r.arrayBuffer();
+          networkBytes += b.byteLength;
+          return b;
+        });
+        fineMvt.set(url, got);
+      }
+      const b = await got;
+      if (!b) return h;
+      // (a copy: the bytes kept serve the other tiles under it)
+      const mvt = b.slice(0);
+      const sub = { k: rk, x: x - ((x >> rk) << rk), y: y - ((y >> rk) << rk) };
+      // (the BD TOPO's water the IGN's tiles' alone, as the page's: earth-tiles flattenInland)
+      const hydroX = land instanceof IgnLand ? x : undefined;
+      return (await decodeTile({ id: 0, op: "flatten", heights: h, mvt, z, y, sub, level: true, hydroX })).heights ?? h;
+    };
   const surveyErrors: string[] = [];
   const fetchRanged = async (url: string, init: RequestInit) => {
     const r = await fetch(url, { ...init, signal: live(AbortSignal.timeout(FETCH_MS)) });
@@ -676,6 +758,50 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
     const { x, y } = demTile(lat, lon, demZoom);
     const px = resolved.get(`${x}/${y}`);
     return px ? terrariumAt(px, lat, lon) : undefined;
+  };
+  // (20 Dec 2026 — Sam: « fais le pont de Pomier et de St-Jean-de-Valériscle parfaits ») a deck's end on the ground drawn — the
+  // relief's finest level, the crafts' and the cars' (national.ts FineGround: its z 17 tiles, read as the page reads them) —,
+  // not on the survey's 5–7 m blocks: they parted from it by a metre on a river's banks, the decks' ends 0.8–1.3 m under the banks
+  // at Pomier, half a metre under the ground at the Pont Adolphe's ends (e2e bridges-joints). Over France (the IGN's tiles),
+  // Luxembourg and Switzerland (their meshes'), the decks nearest the scene's centre or the eye first (FINE_TILES, FINE_NEAR_M);
+  // elsewhere the scene's own
+  let fineEnds = 0,
+    abutMoved = 0;
+
+  const endHeight = async (lat: number, lon: number) => {
+    if (fineLand) {
+      await landReady;
+      const h = await fineLand.fine.at(lat, lon, bridgeNearD(lat, lon) <= FINE_NEAR_M ? FINE_TILES : FINE_TILES / 2);
+      if (Number.isFinite(h)) {
+        fineEnds++;
+        return Math.max(0, levelled(h, lat, lon)) + sea(lat, lon);
+      }
+    }
+    return height(lat, lon);
+  };
+  /** a deck's closed end `a` — its axis coming from `from` —, on the bank: carried on along its axis, ABUT_M at most, to where the
+   *  ground drawn reaches `level` (its survey's top there; none: its own ground), then to the top of the steep face it climbs
+   *  (its grade over ABUT_FACE), its height that ground's. The LiDAR's terrain runs up an abutment's face from the riverbed to the
+   *  bank's top (3 m in 5 at Pomier's track) and the data's decks stop short of it — the BD TOPO's footbridge at Saint-Jean-de-
+   *  Valériscle over the riverbed, 0.8 m over it at both ends; a deck ending on the face stood 0.5 m under the road going on from it
+   *  on the bank, the face a ramp at 64 % — e2e bridges-joints */
+  const abutEnd = async (
+    a: { lat: number; lon: number },
+    from: { lat: number; lon: number },
+    level?: number,
+  ): Promise<{ lat: number; lon: number; h: number; m: number }> => {
+    const k = 111_320 * Math.max(0.05, Math.cos(a.lat * D));
+    const dx = (a.lon - from.lon) * k,
+      dy = (a.lat - from.lat) * 111_132,
+      L = Math.hypot(dx, dy);
+    if (L < 0.5) return { ...a, h: await endHeight(a.lat, a.lon), m: 0 };
+    const at = (m: number) => ({ lat: a.lat + ((dy / L) * m) / 111_132, lon: a.lon + ((dx / L) * m) / k });
+    const { m, h } = await abutReach((s) => {
+      const p = at(s);
+      return endHeight(p.lat, p.lon);
+    }, level);
+    if (m > 0) abutMoved++;
+    return { ...at(m), h, m };
   };
   const height = async (lat: number, lon: number) => {
     const now = heightNow(lat, lon);
@@ -848,8 +974,11 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
       .map((j) => joinNotableEnds(j));
   /** (19 Dec 2026) a famous bridge's drivable deck built in this scene, by the bridge (its end's top: its profile's) */
   const notableProfiles = new Map<NotableBridge, BridgeContinuousProfile>();
+  /** (20 Dec 2026) the surveyed pieces' contacts placed, with their plan: lowered under the decks built after them (below) */
+  const surveyedContacts: { p: Primitive; ring: Vec3[] }[] = [];
   let notableJoins = 0,
-    notableLinks = 0;
+    notableLinks = 0,
+    surveyedLowered = 0;
   /**
    * (19 Dec 2026 — Sam: « les routes sont mal connectées au pont », the Golden Gate) A data deck whose end meets a famous bridge's end
    * (bridge-catalogue.ts notableEndJoin — an approach viaduct cut by clipNotables, or one ending there as written): that end moved onto the
@@ -907,8 +1036,13 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
    *  where no data deck does (notableLinks) */
   const linkLines: { line: { lat: number; lon: number }[]; width: number; layer: number; kind: number }[] = [];
   /** whether a place [°] lies within 40 m of a famous bridge's end (the catalogue's, built or not: the roads are read before) */
-  const nearNotableEnd = (g: { lat: number; lon: number }) =>
-    NOTABLES.some((nb) => nb.ends.some((e) => Math.hypot((g.lat - e.lat) * 111_132, (g.lon - e.lon) * 111_320 * Math.cos(e.lat * D)) < 40));
+  const nearNotableEnd = (g: { lat: number; lon: number }, within = 40) =>
+    NOTABLES.some((nb) =>
+      nb.ends.some((e) => Math.hypot((g.lat - e.lat) * 111_132, (g.lon - e.lon) * 111_320 * Math.cos(e.lat * D)) < within),
+    );
+  // (20 Dec 2026) the roads on the ground about the famous bridges' ends (450 m): the pieces a link's line is carried on through
+  // (chainOnward) when its own piece stops before its grade reaches the ground — the Pont Rouge's west end
+  const linkPool: { line: { lat: number; lon: number }[]; kind: number }[] = [];
   const osmLayers: NonNullable<SceneryReply["osmLayers"]> = {};
   const surfaceDistance = (p: Primitive) => Math.hypot(Math.max(p.min[0], 0, -p.max[0]), Math.max(p.min[1], 0, -p.max[1]));
   // All source layers/fields remain inspectable in telemetry. Only physical geometry is rendered.
@@ -1115,17 +1249,19 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
                 if (g.length < 2) continue;
                 const atA = !part.openA && nearNotableEnd(g[0]!),
                   atB = !part.openB && nearNotableEnd(g[g.length - 1]!);
+                const kind = rail
+                  ? BridgeKind.Rail
+                  : cls === "path" || cls === "pedestrian" || cls === "steps"
+                    ? BridgeKind.Foot
+                    : BridgeKind.Road;
                 if (atA || atB)
                   linkLines.push({
                     line: atA ? g : [...g].reverse(),
                     width,
                     layer: Math.max(1, Math.min(5, Number(props.layer) || 1)),
-                    kind: rail
-                      ? BridgeKind.Rail
-                      : cls === "path" || cls === "pedestrian" || cls === "steps"
-                        ? BridgeKind.Foot
-                        : BridgeKind.Road,
+                    kind,
                   });
+                else if (nearNotableEnd(g[0]!, 450) || nearNotableEnd(g[g.length - 1]!, 450)) linkPool.push({ line: g, kind });
               }
             // (B2: the abscissa along the line — its dashes run on from one segment to the next)
             let along = 0;
@@ -1842,11 +1978,17 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
   // (a bridge's axis on the ground every 20 m at most — its deck's clearance judged on what lies under its whole span, not its few
   // points)
   // (`values`: one a point — the surveyed heights, format 6 — carried to the points added, linear: `vals`; each point's place: `at`)
+  // (`ends`: a deck's flags — its closed ends on the ground drawn, endHeight —; none: every point on the scene's own)
   const groundLine = async (
     geo: readonly { lat: number; lon: number }[],
     values?: readonly number[],
+    ends?: { flags: number; d: number },
   ): Promise<Vec3[] & { vals: number[]; at: { lat: number; lon: number }[] }> => {
     const out = Object.assign([] as Vec3[], { vals: [] as number[], at: [] as { lat: number; lon: number }[] });
+    const fineAt = (i: number) =>
+      !!ends &&
+      ends.d <= FINE_REACH_M &&
+      ((i === 0 && !(ends.flags & BridgeFlag.OpenA)) || (i === geo.length - 1 && !(ends.flags & BridgeFlag.OpenB)));
     for (let i = 0; i < geo.length; i++) {
       const a = geo[i]!;
       if (i > 0) {
@@ -1863,8 +2005,17 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
           if (values) out.vals.push(values[i - 1]! + (values[i]! - values[i - 1]!) * f);
         }
       }
-      out.push(localPoint(frame, a.lat, a.lon, await height(a.lat, a.lon)));
-      out.at.push(a);
+      if (fineAt(i)) {
+        // (its surveyed top there — the BD TOPO's over the sea, the geoid's N added —: the bank's height it reaches)
+        const level = values ? values[i]! + sea(a.lat, a.lon) : undefined;
+        const e = await abutEnd(a, geo[i === 0 ? 1 : i - 1]!, level);
+        const p = { lat: e.lat, lon: e.lon };
+        out.push(localPoint(frame, p.lat, p.lon, e.h));
+        out.at.push(p);
+      } else {
+        out.push(localPoint(frame, a.lat, a.lon, await height(a.lat, a.lon)));
+        out.at.push(a);
+      }
       if (values) out.vals.push(values[i]!);
     }
     return out;
@@ -1875,6 +2026,7 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
     geo: readonly { lat: number; lon: number }[],
     pts: readonly Vec3[],
     flags: number,
+    d = Infinity,
   ): Promise<[number | undefined, number | undefined]> => {
     const out: [number | undefined, number | undefined] = [undefined, undefined];
     if (pts.length < 2) return out;
@@ -1890,7 +2042,7 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
         oy = ((p[1] - n[1]) / L) * 15;
       const lat = g.lat + oy / 111_132,
         lon = g.lon + ox / (111_320 * cosL);
-      const z = localPoint(frame, lat, lon, await height(lat, lon))[2];
+      const z = localPoint(frame, lat, lon, await (d <= FINE_REACH_M ? endHeight : height)(lat, lon))[2];
       // (along A → B: at A the ground rises from the outside to A; at B from B to the outside)
       out[end] = end ? (z - p[2]) / 15 : (p[2] - z) / 15;
     }
@@ -2070,15 +2222,33 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
         maxZ = Math.max(top0, top1);
       made = addSolid(withPlane(polygonPrimitive([ring], minZ, maxZ, kind, colour), plane, thick), [ring], deckMesh) || made;
       if (!lod.drawParapets) continue;
+      // (20 Dec 2026) a data deck's parapet left out where it stands on a famous deck at its height — a piece the clipping left at a
+      // famous end, or a link's first metres: a 1 m wall 3 m off a carriageway 60 m inside the Brooklyn Bridge's Brooklyn end. A deck
+      // passing under a famous one keeps its own
+      const offNotable = o.also !== notableDecks;
       for (const side of [-1, 1] as const) {
         // (the parapet's middle — railW / 2 inside the edge, on the mitred across-vectors as buildContinuousRailMesh puts it)
-        if (o.railInside) {
+        if (o.railInside || offNotable) {
           const kc = (side * (width / 2 - style.railW / 2)) / (width / 2);
           const oa = across[k]!,
             ob = across[k + 1]!;
           const mx = (pa[0] + oa[0] * kc + pb[0] + ob[0] * kc) / 2,
             my = (pa[1] + oa[1] * kc + pb[1] + ob[1] * kc) / 2;
-          if (o.railInside(mx, my, pb[0] - pa[0], pb[1] - pa[1])) continue;
+          if (o.railInside?.(mx, my, pb[0] - pa[0], pb[1] - pa[1])) continue;
+          // (its middle or either end: a slice begun on the famous deck's end — the Pont Adolphe's tram and footway, the Pétrusse's
+          // road, their railings 2–6 m into the carriageway past the end, 20 Dec 2026)
+          if (offNotable) {
+            const onAt = (x: number, y: number, top: number) => {
+              const on = notableDecks.queryBridgeAt(x, y, { margin: 0, deckTop: true });
+              return !!on && Math.abs(on.elevation - top) < 1.5;
+            };
+            if (
+              onAt(mx, my, (top0 + top1) / 2) ||
+              onAt(pa[0] + oa[0] * kc, pa[1] + oa[1] * kc, top0) ||
+              onAt(pb[0] + ob[0] * kc, pb[1] + ob[1] * kc, top1)
+            )
+              continue;
+          }
         }
         const railMesh = buildContinuousRailMesh({
           pa,
@@ -2291,7 +2461,9 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
         SURVEYED_NOTABLES.has(nb.id) && q.notableMeshes ? (await surveyedMeshes(q.notableMeshes, surveyErrors))?.get(nb.id) : undefined;
       if (!surveyed && (nb.surveyedOnly || nb.deck === false)) continue;
       const grounds = new Map<string, number>();
-      for (const g of [...nb.ends, ...nb.towers]) grounds.set(`${g.lat},${g.lon}`, await height(g.lat, g.lon));
+      // (its ends on the ground drawn — the roads go on from there —, its towers on the scene's)
+      for (const g of nb.ends) grounds.set(`${g.lat},${g.lon}`, await (d <= FINE_REACH_M ? endHeight : height)(g.lat, g.lon));
+      for (const g of nb.towers) grounds.set(`${g.lat},${g.lon}`, await height(g.lat, g.lon));
       const nf = {
         local: (lat: number, lon: number, h: number) => localPoint(frame, lat, lon, h) as Vec3,
         geoid: sea,
@@ -2303,6 +2475,7 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
           const p = polygonPrimitive([so.ring], so.bottom, so.top, 3, [0.5, 0.5, 0.5]);
           if (p) p.meshTag = (BRIDGE_PAINT | so.paint) >>> 0;
           if (addSolid(p, [so.ring], so)) {
+            if (p) surveyedContacts.push({ p, ring: so.ring });
             surveyedPieces++;
             surveyedTriangles += so.triangles.length / 3;
           }
@@ -2433,7 +2606,8 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
 
         // (format 6: its surveyed deck — the BD TOPO's Z over the sea, the geoid's N added: over the ellipsoid, in the frame)
         const surveyed = b.flags & BridgeFlag.Measured ? fillHeights(b.points, b.heights) : null;
-        const pts = await groundLine(b.points, surveyed ?? undefined);
+        const flagsIn = b.flags | (branchA ? BridgeFlag.OpenA : 0) | (branchB ? BridgeFlag.OpenB : 0);
+        const pts = await groundLine(b.points, surveyed ?? undefined, { flags: flagsIn, d });
         const measured = surveyed
           ? pts.vals.map((h, i) => localPoint(frame, pts.at[i]!.lat, pts.at[i]!.lon, h + sea(pts.at[i]!.lat, pts.at[i]!.lon))[2])
           : undefined;
@@ -2458,7 +2632,7 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
               flags,
               layer,
               geoPoints: b.points,
-              approach: await approachGrades(b.points, pts, flags),
+              approach: await approachGrades(b.points, pts, flags, d),
               maxGrade: gradeOf(b.kind, width),
               also: cellDecks,
               d,
@@ -2514,7 +2688,10 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
           continue;
         }
         if (selectedAreas.some((p) => surfaceContains(at, p))) continue;
-        const points = await groundLine(b.points);
+        const points = await groundLine(b.points, undefined, {
+          flags: b.flags | (branchA ? BridgeFlag.OpenA : 0) | (branchB ? BridgeFlag.OpenB : 0),
+          d,
+        });
         const style =
           b.kind === BridgeKind.Rail ? BRIDGE_STYLES.rail : b.kind === BridgeKind.Foot ? BRIDGE_STYLES.foot : BRIDGE_STYLES.road;
         const colour = aqueduct
@@ -2537,7 +2714,7 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
             flags,
             layer: b.layer,
             geoPoints: b.points,
-            approach: await approachGrades(b.points, points, flags),
+            approach: await approachGrades(b.points, points, flags, d),
             maxGrade: gradeOf(b.kind, b.width),
             d,
             endZ: withNotable(notableZ, branchEnds(points, b.layer, branchA, branchB)),
@@ -2582,8 +2759,13 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
       try {
         const prof = notableProfiles.get(hit.nb)!;
         const zTop = prof.deckAt(hit.end ? prof.totalLength : 0);
-        // (the road's line from the bridge's end, densified every 5 m — its frame points, their abscissas)
-        const geo = [hit.at, ...l.line.slice(1)];
+        // (the road's line from the bridge's end — carried on through the pieces that continue it, 400 m in all: its own may stop
+        // before its grade reaches the ground —, densified every 5 m: its frame points, their abscissas)
+        const geo = chainOnward(
+          [hit.at, ...l.line.slice(1)],
+          linkPool.filter((p) => p.kind === l.kind).map((p) => p.line),
+          400,
+        );
         const dense: { g: { lat: number; lon: number }; s: number; p: Vec3 }[] = [];
         let s = 0;
         for (let i = 0; i < geo.length && s <= 400; i++) {
@@ -2609,9 +2791,17 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
         const there = bridgeRegistry.queryBridgeAt(p1.p[0], p1.p[1], { margin: 0.5 });
         if (there && !linkAssets.has(there.supportRef?.assetId ?? "") && !notableDecks.queryBridgeAt(p1.p[0], p1.p[1], { margin: 0.5 }))
           continue;
-        const groundZ = async (g: { lat: number; lon: number }) => localPoint(frame, g.lat, g.lon, await height(g.lat, g.lon))[2];
-        if (Math.abs((await groundZ(dense[0]!.g)) - zTop) < 0.5) continue;
+        // (the road's ground: the one drawn, where the link sets down on it)
+        const groundZ = async (g: { lat: number; lon: number }) => localPoint(frame, g.lat, g.lon, await endHeight(g.lat, g.lon))[2];
+        // (none where the road on the ground goes on at the deck's top — at its end and 5 m on: the LiDAR's terrain holds an abutment's
+        // top at the very end, the road a metre lower a metre past it — the Pont de Normandie's north end, 20 Dec 2026; a road going on
+        // down at its grade is no step: the south end's, 6 % from the abutment, a link held at the deck's grade 2 m over it 300 m long)
         const grade = gradeOf(l.kind, l.width);
+        const d1 = dense[Math.min(1, dense.length - 1)]!;
+        // (and a carriageway's own ground, at the end, within a step of the deck's top — its end set on the ground between them: the
+        // Pont de Normandie's north end, its two carriageways 0.77 m apart there, ±0.38 m off it each; within a kerb's: the Pont
+        // Adolphe's south end measured 0.23 m over the road, a 0.27 m step drawn, 20 Dec 2026)
+        if (Math.abs((await groundZ(dense[0]!.g)) - zTop) < 0.15 && Math.abs((await groundZ(d1.g)) - zTop) < 0.25 + grade * d1.s) continue;
         // (where it stops: the first other deck it meets — up to 3 m past its line's end, where the next deck starts: the Golden Gate's
         // north viaduct at 67 m, 100 m on, its road between them on a ground 8 m lower at the bridge's end, the link set down on that
         // ground half way and the rest a step —, else the ground within its grade's reach)
@@ -2652,8 +2842,11 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
             }
           }
         const line = dense.slice(0, stop + 1).map((d) => d.g);
-        const pts = await groundLine(line);
         const flags = BridgeFlag.OpenA | (zEnd !== undefined ? BridgeFlag.OpenB : 0);
+        // (its end set down on the ground drawn, as a deck's closed end — endHeight —: the Viaduc de Millau's north link stopped 0.32 m
+        // under the road beyond, set on the survey's blocks, 20 Dec 2026)
+        const dLine = nearestD(line);
+        const pts = await groundLine(line, undefined, { flags, d: dLine });
         const style =
           l.kind === BridgeKind.Rail ? BRIDGE_STYLES.rail : l.kind === BridgeKind.Foot ? BRIDGE_STYLES.foot : BRIDGE_STYLES.road;
         const serial = deckSerial;
@@ -2662,7 +2855,9 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
             index,
             shareDeck({
               points: pts,
-              width: l.width,
+              // (its parapets outside the road's width drawn on the ground: a carriageway of 7 m carried on had them in its edges'
+              // lanes — the Viaduc de Millau's south links, a car 3 m off the line at them, 20 Dec 2026)
+              width: l.width + 2 * style.railW,
               kind: 2,
               colour: l.kind === BridgeKind.Rail ? [0.2, 0.19, 0.17] : l.kind === BridgeKind.Foot ? [0.3, 0.29, 0.27] : [0.095, 0.098, 0.1],
               // (a road carried at the deck's height on its fill: its top no lower than 0.3 m over the ground, never a hump for a span's
@@ -2672,9 +2867,9 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
               flags,
               layer: l.layer,
               geoPoints: line,
-              approach: await approachGrades(line, pts, flags),
+              approach: await approachGrades(line, pts, flags, dLine),
               maxGrade: grade,
-              d: nearestD(line),
+              d: dLine,
               endZ: [zTop, zEnd],
               railInside: twins.railInside(index),
               twinTop: twins.twinTop(index),
@@ -2687,6 +2882,37 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
       } catch (e) {
         if (!errors.length) errors.push(String(e).slice(0, 220));
       }
+    }
+  }
+  // (20 Dec 2026 — the Luxembourg bridges' ends, e2e bridges-joints) A surveyed piece's contact is one box about its triangles: a kerb, a
+  // screen or a balustrade running on past the famous deck's end makes it tens of metres long across the road beyond, its top 0.3 m over
+  // the deck the data built there — a wall the walker and the cars stopped at, on the Pont Rouge, the Pont Adolphe and the Passerelle.
+  // The asset's build lowered those under the catalogue's deck (scripts/build-lux-bridges.ts); those over a deck built since — the data's
+  // past the ends, the links — likewise: their top 0.6 m under that deck's (the least under its corners, its edges' middles, its centre).
+  // The pieces' triangles are drawn as they are.
+  for (const { p, ring } of surveyedContacts) {
+    const n = ring.length - 1;
+    if (n < 3) continue;
+    let cx = 0,
+      cy = 0;
+    for (let i = 0; i < n; i++) {
+      cx += ring[i]![0] / n;
+      cy += ring[i]![1] / n;
+    }
+    const probes: [number, number][] = [[cx, cy]];
+    for (let i = 0; i < n; i++) {
+      const a = ring[i]!,
+        b = ring[i + 1]!;
+      probes.push([a[0], a[1]], [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]);
+    }
+    let under = Number.POSITIVE_INFINITY;
+    for (const [x, y] of probes) {
+      const r = bridgeRegistry.queryBridgeAt(x, y, { margin: 0.5, deckTop: true });
+      if (r && r.elevation > p.data[0]! && p.data[1]! > r.elevation - 0.6) under = Math.min(under, r.elevation - 0.6);
+    }
+    if (under < Number.POSITIVE_INFINITY) {
+      p.data[1] = Math.max(p.data[0]!, under);
+      surveyedLowered++;
     }
   }
   bridgeAreas.sort((a, b) => a.d - b.d);
@@ -3822,6 +4048,10 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
     // (19 Dec 2026: the data decks' ends joined to a famous bridge's end; the roads carried on at its height from one)
     notableJoins,
     notableLinks,
+    surveyedLowered,
+    fineEnds,
+    fineTiles: fineLand?.fine.asked ?? 0,
+    abutMoved,
     twinSidewalks,
     twinFollowed,
     // (25 Nov 2026: the decks considered, left out past their share, their bytes and share; those on a surveyed profile — format 6)

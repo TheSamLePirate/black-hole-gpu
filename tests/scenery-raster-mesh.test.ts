@@ -86,7 +86,8 @@ test("a far facade keeps the source's colour when a cell changes slot or crosses
 test("the near facade consumes the skirt, excludes party walls and keeps the orthophoto off close dormers", async () => {
   const shader = await Bun.file(new URL("../src/shaders/trace.wgsl", import.meta.url)).text();
   const guards = [
-    "base+=scenery[roofRecord+1u].w",
+    // (the skirt consumed: its first plane's w added to the standard metre — base = head.x + skirt since acd245501)
+    "skirt+=scenery[roofRecord+1u].w",
     "height>=0.0 && p.z<eave-0.3",
     "!=5u && !blindWall",
     "mix(1.0, clamp(luminance(photo) / max(luminance(alb), 0.02), 0.6, 1.5), photoWeight)",

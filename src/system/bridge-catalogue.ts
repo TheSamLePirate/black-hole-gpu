@@ -59,15 +59,18 @@ export const NOTABLE_BRIDGES: NotableBridge[] = [
     id: "pont-de-normandie",
     name: "Pont de Normandie",
     family: "cable-stayed",
-    // (its pylons where OSM way 440837974's deck outline has its vertex pairs, 856 m apart — the main span; its ends Wikipedia's centre
-    // 49.43226 N, 0.27403 E ± 1 070 m — 2 141 m in all, the infobox's)
+    // (its pylons where OSM way 440837974's deck outline has its vertex pairs, 856 m apart — the main span; its ends where OpenStreetMap's
+    // deck — the A29's two carriageways, 2 149 m: the infobox's 2 141 m — starts and stops, on that axis. 20 Dec 2026: they were
+    // Wikipedia's centre ± 1 070 m, 88 and 98 m south of those: the deck set down on the marsh 97 m short of its north end, the BD
+    // TOPO's last 80 m of the viaduct over the Canal de Tancarville standing on from there as a hump 11 m high at 27 % — e2e
+    // bridges-joints)
     towers: [
       { lat: 49.42841, lon: 0.27457 },
       { lat: 49.43611, lon: 0.27349 },
     ],
     ends: [
-      { lat: 49.42267, lon: 0.27537 },
-      { lat: 49.44185, lon: 0.27269 },
+      { lat: 49.423462, lon: 0.275259 },
+      { lat: 49.442724, lon: 0.272568 },
     ],
     // (its ends on the banks' ground; its crest the deck's 59 m over the Seine — Structurae; Wikipedia's clearance 52 m — within the
     // drivable deck's grade the scene allows: lower where it cannot climb so far)
@@ -101,14 +104,15 @@ export const NOTABLE_BRIDGES: NotableBridge[] = [
     name: "Pont de Tancarville",
     family: "suspension",
     // (OSM way 568546496's outline vertex pairs 622 m apart, scaled to the 608 m main span about their middle; anchorages 176 m out —
-    // Structurae's side spans)
+    // Structurae's side spans. 20 Dec 2026: all four moved 2.3–3.7 m across onto OpenStreetMap's roadway, its bridge's ends' line —
+    // the road beyond each end ran into the anchorage's housing, 7 m high, along its edge — e2e bridges-joints)
     towers: [
-      { lat: 49.47032, lon: 0.46709 },
-      { lat: 49.47487, lon: 0.46241 },
+      { lat: 49.470333, lon: 0.467121 },
+      { lat: 49.474887, lon: 0.462448 },
     ],
     ends: [
-      { lat: 49.46901, lon: 0.46844 },
-      { lat: 49.47618, lon: 0.46106 },
+      { lat: 49.469022, lon: 0.468467 },
+      { lat: 49.476198, lon: 0.461102 },
     ],
     // (clearance 50.85 m — Structurae; 50 m — Wikipedia)
     deckEnds: [45, 47],
@@ -186,14 +190,16 @@ export const NOTABLE_BRIDGES: NotableBridge[] = [
     name: "Brooklyn Bridge",
     family: "suspension",
     // (the towers Wikipedia's centre 40.7057 N, −73.9964 ± 243 m along OSM way 46177152's bearing ~316°; the anchorages 283 m out — 930
-    // ft side spans, a search summary's, not checked)
+    // ft side spans, a search summary's, not checked. 20 Dec 2026: all four moved 7.5 m across, onto the middle of OpenMapTiles' two
+    // carriageways — 16 m apart, either side of the promenade —: the centre's axis ran 7.5 m south-west of it, the north-east roadway
+    // off its deck, into the Manhattan anchorage's housing — e2e bridges-joints)
     towers: [
-      { lat: 40.70723, lon: -73.9984 },
-      { lat: 40.70407, lon: -73.99444 },
+      { lat: 40.707277, lon: -73.998336 },
+      { lat: 40.704117, lon: -73.994376 },
     ],
     ends: [
-      { lat: 40.70907, lon: -74.00071 },
-      { lat: 40.70223, lon: -73.99213 },
+      { lat: 40.709117, lon: -74.000646 },
+      { lat: 40.702277, lon: -73.992066 },
     ],
     // (clearance 38.7 m above the mean high water; towers 82.9 m — the infobox — or 84.8 m — the text)
     deckEnds: [30, 30],

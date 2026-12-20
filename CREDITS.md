@@ -49,7 +49,8 @@ them in More… › Credits.
 
 - [The buildings, the roads, the forests](https://www.openstreetmap.org/copyright) — © OpenStreetMap contributors (ODbL) · OpenMapTiles · OpenFreeMap
 - [The ground's detail scans (grass, soil, gravel, rock, asphalt)](https://ambientcg.com) — ambientCG (CC0) — Grass004, Ground054, Gravel022, Rock035, Asphalt012
-- [The buildings outside France, their roofs; the wind turbines](https://docs.overturemaps.org/attribution/) — © Overture Maps Foundation (ODbL, with OpenStreetMap's; Microsoft and Google footprints)
+- [The buildings outside France, their roofs; the wind turbines; the walls, fences, hedges, gates and swimming pools](https://docs.overturemaps.org/attribution/) — © Overture Maps Foundation (ODbL, with OpenStreetMap's; Microsoft and Google footprints)
+- [France's built plots: the plausible fences where OpenStreetMap maps none](https://cadastre.data.gouv.fr/) — © DGFiP — plan cadastral (Etalab, Licence Ouverte 2.0)
 - [The world's airfields and runways](https://ourairports.com/data/) — OurAirports (public domain) — built into tiles by scripts/build-runways.ts
 - [The world's ILS (localizers, glides, DME, marker beacons)](https://sourceforge.net/p/flightgear/fgdata/ci/next/tree/Navaids/) — FlightGear's nav.dat, cycle 2013.10, © Robin A. Peel · GNU GPL v2 or later — tied to the runways by scripts/build-approaches.ts. Not for real navigation
 - [The United States' published approaches (transitions, finals, missed approaches)](https://www.faa.gov/air_traffic/flight_info/aeronav/digital_products/cifp/) — FAA CIFP, cycle 2611 (public domain) — read by scripts/cifp.ts. Not for real navigation; the FAA's error notes relayed in docs/ASSETS.md

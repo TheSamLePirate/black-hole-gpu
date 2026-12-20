@@ -2925,7 +2925,7 @@ Paris jusqu'à `earthSettled` » chronométré par étape.
 
 <!-- pipeline-inventory:begin (bun scripts/pipeline-inventory.ts --write) -->
 
-_Généré le 2026-12-19T22:00:38Z sur `70040607f` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
+_Généré le 2026-12-20T05:20:28Z sur `1a7501901` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
 
 **157 sites de création de pipeline** (105 rendu, 52 calcul, dont 114 asynchrones) et 62 `createShaderModule` dans 46 fichiers ; **61 programmes WGSL** (26 fichiers .wgsl, 35 chaînes dans le TypeScript) ; **80 libellés de passes** du profileur GPU (+ 15 sites à libellé dynamique).
 
@@ -3080,8 +3080,8 @@ _Généré le 2026-12-19T22:00:38Z sur `70040607f` (arbre de travail). Ne pas é
 | `src/system/earth-shore.ts:245` | compute async | — | — |
 | `src/system/earth-shore.ts:272` | compute async | `earth shore bake` | — |
 | `src/system/earth-tiles.ts:1190` | render async | `imagery mips` | `vs`, `fs` |
-| `src/system/earth-tiles.ts:1559` | compute async | — | `main` |
-| `src/system/earth-tiles.ts:1560` | compute async | `bc7 study: a layer` | `main` |
+| `src/system/earth-tiles.ts:1565` | compute async | — | `main` |
+| `src/system/earth-tiles.ts:1566` | compute async | `bc7 study: a layer` | `main` |
 | `src/system/giant-tile.ts:244` | compute async | `giant tile` | `e` |
 | `src/system/gtao.ts:118` | compute async | — | `gtao` |
 | `src/system/hd-maps.ts:305` | render async | — | `vs`, `entry` |
@@ -3205,10 +3205,10 @@ _Généré le 2026-12-19T22:00:38Z sur `70040607f` (arbre de travail). Ne pas é
 | `src/system/thermal-view.ts:138` | 18 | fullVs (v), insetFs (f) |
 | `src/vegetation/tree-impostors.ts:136` | 17 | down (c) |
 | `src/renderer.ts:9067` | 16 | main (c) |
-| `src/system/earth-tiles.ts:1542` | 14 | main (c) |
+| `src/system/earth-tiles.ts:1548` | 14 | main (c) |
 | `src/renderer.ts:9095` | 10 | main (c) |
 | `src/system/terrain-cache.ts:165` | 9 | main (c) |
-| `src/system/earth-tiles.ts:1532` | 8 | main (c) |
+| `src/system/earth-tiles.ts:1538` | 8 | main (c) |
 
 #### A.3 Libellés du profileur GPU (`gpuprof.ts`)
 
@@ -3358,9 +3358,9 @@ Leur coût n'apparaît que dans l'intervalle de complétion de la frame (ou d'un
 | compute pass | `src/system/bc-encode.ts:224` |
 | render pass | `src/system/day-clouds.ts:208` |
 | render pass | `src/system/earth-maps.ts:330` |
-| compute pass | `src/system/earth-tiles.ts:1585` |
-| compute pass | `src/system/earth-tiles.ts:1616` |
-| imagery mips | `src/system/earth-tiles.ts:3896` |
+| compute pass | `src/system/earth-tiles.ts:1591` |
+| compute pass | `src/system/earth-tiles.ts:1622` |
+| imagery mips | `src/system/earth-tiles.ts:3902` |
 | render pass | `src/system/hd-maps.ts:326` |
 | horizon mips | `src/system/horizon-maps.ts:783` |
 | terrain cache fade | `src/system/terrain-cache.ts:482` |
@@ -3568,6 +3568,25 @@ PLAN-VIDEOS-PROMO, entrées de PROBLEMES-A-REGLER relevées dans les films PV4. 
   du pont (il restait à ~6 m). Les deux pylônes sont entiers, le tablier à ~49 m au milieu (sonde `promo-bridges`, kerr-mini, 3 déc.).
   Coût : une requête RGE ALTI de plus par bloc à saut (non mesuré) ; tout tablier dont les rampes atteignent la moitié de sa longueur
   monte jusqu'au plafond de sa pente.
+- **Bouts des tabliers sur le sol dessiné** (20 déc. 2026, `system/national.ts` `FineGround`, `system/ign-canopy.ts`
+  `IgnLand.fineGround`, `system/scenery-worker.ts` `endHeight`/`abutEnd`) : le worker du décor pose les bouts fermés des tabliers
+  (cellules de rues, OpenMapTiles, ponts du catalogue, raccords) proches du centre (≤ 1,5 km) sur le sol du niveau le plus fin du
+  relief, celui que la page dessine et où l'appareil touche, non plus sur ses blocs de 5–7 m. Chargement nouveau : ≤ 48 tuiles z 17 par
+  scène (`FINE_TILES`, 256² flottants ; les bouts à plus de 600 m du centre et de l'œil sur la moitié, `FINE_NEAR_M`), demandées par
+  le worker — en France le LiDAR HD puis le RGE ALTI dans ses trous, par la porte
+  de l'enquête (`SURVEY_RATE`, 12/s, pas de porte de plus) ; au Luxembourg et en Suisse les maillages ACT/swisstopo du niveau de la
+  page (`luxTerrainLevel(17)`, `swissTerrainLevel(17)`) —, puis préparées comme la page prépare les siennes : rues nivelées avec les
+  cellules du cache (`tile-decode.ts` « level », mêmes cellules que `streetBook`), eau intérieure aplanie (« flatten », la tuile z 13
+  d'OpenMapTiles, une fois par URL). Aucune passe GPU, aucune ressource GPU, rien dans la boucle d'image. Compteurs `stats().fineEnds`,
+  `fineTiles`, `abutMoved`. Coût CPU, réseau et temps de scène non mesurés (vu : 8–21 tuiles par scène sur les bouts célèbres en
+  France, les 32 d'alors épuisées dans la ville de Luxembourg).
+  **Le relevé abandonné le plus loin de la vue** (20 déc. 2026, `street-level-book.ts` option `far`, `earth-tiles.ts` : la distance de
+  la tuile au centre des chargements, `cost`, sur le compte de son niveau) : des 48 relevés gardés (`SURVEYS_KEPT`, inchangé), le plus
+  éloigné part le premier, et non plus le plus ancien. Dans la ville de Luxembourg, 48 tuiles à la fois attendaient leurs cellules
+  (celles du bord de la fenêtre, dont les cellules ne viennent jamais) et les relevés abandonnés étaient ceux du pont sous la caméra,
+  jamais nivelés à l'arrivée de leurs cellules : le sol dessiné y restait celui du relevé, 0,7–1 m au-dessus du sol nivelé où le
+  worker pose les tabliers. Après : le Pont Rouge sud à −0,03…−0,17 m (avant −0,67…−1,03), Pomier au 20ᵉ lieu d'une série comme en
+  visite seule (e2e `bridges-joints`, M1 Max). Mémoire inchangée ; coût du choix (48 distances par abandon) non mesuré.
 - **Silhouette lointaine effacée sous les ponts** (`water-mask.ts` `bridgeMask`, `water-flatten.ts` `clearOverBridges`, opération
   `flatten` de `tile-decode.ts`, niveaux z 12–13) : la surface IGN tient les tabliers ; la silhouette (I6) en faisait une paroi du fond
   de la vallée au tablier, que le traceur (un rayon par bloc, là où le raster n'a que du ciel) dessinait en taches sombres sous Millau.

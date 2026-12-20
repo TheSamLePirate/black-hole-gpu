@@ -41,6 +41,34 @@ de chaque bout (seules les glissières d'OSM du terre-plein près du péage, com
 aucune différence établie. Planche : [raccords-2026-12-19](progress/pont-routes-aaa/raccords-2026-12-19/raccords-golden-gate.html).
 Restent : les autres ponts du catalogue non revus un à un (bridges-notable relancé), la route peinte au sol sous les raccords, les
 voitures du trafic sur les raccords.
+**Raccords des autres ponts célèbres et des ponts de l'Auzonnet (20 décembre 2026, branche `feat/ponts-raccords-tous`, worktree
+`../black-hole-gpu-ponts-tous`, sur `1a7501901`, à fusionner sur décision de Sam)** — Sam : « fais pareil pour les autres ponts
+célèbres », puis « fais le pont de Pomier et de St Jean de Valériscle parfait aussi (c'est chez moi) ». L'e2e `bridges-joints`
+couvre 23 lieux : les deux bouts des neuf ponts du catalogue et les cinq ponts de l'Auzonnet. Lignes tirées d'OpenMapTiles par
+`scripts/bridge-joint-lines.ts`. Nouveau constat `edges` : la marche là où un tablier touche le sol dessiné (`contactAt`). Correctifs :
+**(1)** les bouts fermés des tabliers posés sur le sol que la page dessine (`FineGround`, national.ts) : tuiles z 17 du LiDAR HD/RGE
+ALTI ou des maillages ACT/swisstopo, nivelées sous les rues et aplanies sous l'eau comme celles de la page. Avant, ils étaient posés
+sur les blocs de 5–7 m du relief : le bout nord de Normandie était 1,2 m au-dessus de la route. **(2)** le bout poussé sur la berge, au
+haut de la face de la culée (`abutReach`, bridge-ports.ts). **(3)** les raccords : posés sur ce même sol, élargis de leurs parapets,
+sautés là où la route au sol est déjà à la hauteur du tablier dans la pente de sa classe (Normandie sud à 6 %), chaînés à la route
+qui suit (`chainOnward`). **(4)** les parapets d'un tablier des données retirés là où ils tiennent sur un pont célèbre à sa hauteur :
+au milieu ou à un bout du tronçon. **(5)** le relief de la page : des 48 relevés gardés pour le nivellement des rues, le plus éloigné
+de la vue part le premier, non plus le plus ancien (street-level-book.ts `far`). Dans la ville de Luxembourg, 48 tuiles à la fois
+attendaient leurs cellules, et les relevés abandonnés étaient ceux du pont : jamais nivelées, ces tuiles laissaient les tabliers
+0,7–1 m sous le sol dessiné. **Résultat (M1 Max, fenêtre visible) :** 16 lieux sur 23 sans défaut. Les cinq ponts de l'Auzonnet sont
+sans défaut même au bout de la série de 23, raccords ≤ 0,24 m (0,24 à la passerelle nord, les autres ≤ 0,13). Sont aussi sans défaut
+les deux bouts du Golden Gate, de Normandie et d'Akashi, Tancarville sud, Millau sud, Brooklyn côté Manhattan, Adolphe nord et la
+Passerelle côté ville. Restent **(a)** Tancarville nord : le sol dessiné 1–7 m au-dessus d'un tablier des données en tranchée,
+70–230 m après le bout (le nivellement saute les ponts ; creuser le sol sous un tablier est un changement du relief à proposer).
+**(b)** Millau nord : une marche de 0,32 m au bout d'un petit tablier, 230 m après le bout. **(c)** Brooklyn côté Brooklyn : un
+parapet à 3 m de la seconde chaussée d'OpenStreetMap. **(d)** le Pont Rouge : le tablier du tram 0,36–0,87 m au-dessus des voies
+de 3,5 m qui le longent, et au nord une chaussée d'une voie où la sonde à 3 m tombe dans le vide. **(e)** Adolphe sud : une main
+courante et un parapet du tram au bout (le pont relevé de l'ACT n'est pas dans le registre des ponts célèbres). **(f)** la Passerelle
+côté Pétrusse : une marche de 0,28 m. Limite connue : au-delà de 48 tuiles qui attendent leurs cellules près de la vue, une tuile
+reste non nivelée. Garder plus de relevés coûterait 256 Kio chacun : décision de Sam. Preuves : tests unitaires (`ign-fine-ground`,
+`mesh-fine-ground`, `bridge-abut`, `bridge-link-chain`, `street-level-book` avec ses témoins positif et négatif) et e2e
+`joints-all2`/`joints-all3`. Coût GPU, temps de scène et réseau non mesurés (au plus 48 tuiles z 17 de plus par scène). Planche :
+[raccords-2026-12-20](progress/pont-routes-aaa/raccords-2026-12-20/raccords-tous.html).
 Historique : *analyse approfondie et plan proposés le 21 novembre ; aucune phase d'implémentation commencée à cette date.*
 **Mode : normal**, par défaut selon [CLAUDE.md](../CLAUDE.md). Le mode speed historique de J8 ne s'étend pas à ce chantier.
 Base examinée : **`3a86f5e1`**, avec le journal d'analyse du 21 novembre. Le code fait foi si le dépôt évolue.

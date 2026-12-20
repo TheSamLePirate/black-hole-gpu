@@ -12,7 +12,9 @@
 // the nearest first. 1.25 MB a near block, 0.31 MB a far one: ~20 MB for a high scene's 4.75 km, measured at Saint-Lô.
 
 import { IGN_LIDAR, IGN_RGEALTI, ignHeightUrl, lidarYields, ORTHO_BOX, RateGate } from "./earth-tiles";
-import { SWISSTOPO } from "./national";
+import { FINE_N, FINE_TILES, FINE_Z, FineGround, SWISSTOPO } from "./national";
+
+export { FINE_TILES, FINE_Z };
 import { inLuxembourg } from "./national-borders";
 
 /** the canopy height model's layer (LiDAR HD, 0.5 m where flown) */
@@ -56,6 +58,18 @@ const ATTEMPTS = 4;
 export const SURVEY_RATE = 12;
 const R = 6378137;
 const D = Math.PI / 180;
+
+/** a WMS-R height grid cleaned in place: its no-data — and the junk the WMS-R resamples into it along a coast — NaN; null when
+ *  nothing is left (earth-tiles ignGrid's rule) */
+export function cleanHeights(v: Float32Array): Float32Array | null {
+  let any = false;
+  for (let i = 0; i < v.length; i++) {
+    const h = v[i]!;
+    if (!Number.isFinite(h) || h < -100 || h > 9000) v[i] = Number.NaN;
+    else any = true;
+  }
+  return any ? v : null;
+}
 
 /** whether a place is the IGN's (its box — metropolitan France and Corsica —, Switzerland swisstopo's, Luxembourg ACT's: national.ts) */
 export const inIgnBox = (lat: number, lon: number) =>
@@ -206,16 +220,7 @@ export class IgnLand implements SurveyLand {
     // with a spike — a bridge's pylon or deck left in the LiDAR's terrain — checked against RGE ALTI, which is taken wherever the
     // two part by more than LIDAR_TRUST_M (earth-tiles' lidarYields): the Pont de Normandie's south pylon stood on its own 107 m,
     // its legs gone, its mast hung in the air — Sam, 3 Dec 2026: « le pylône gauche flotte dans les airs »)
-    const clean = (v: Float32Array | null) => {
-      if (!v) return null;
-      let any = false;
-      for (let i = 0; i < v.length; i++) {
-        const h = v[i]!;
-        if (!Number.isFinite(h) || h < -100 || h > 9000) v[i] = Number.NaN;
-        else any = true;
-      }
-      return any ? v : null;
-    };
+    const clean = (v: Float32Array | null) => (v ? cleanHeights(v) : null);
     let g = clean(lidar);
     let holes = 0;
     if (g) for (const h of g) if (Number.isNaN(h)) holes++;
@@ -242,6 +247,52 @@ export class IgnLand implements SurveyLand {
       fy = Math.max(0, Math.min(1, v - j));
     const at = (a: number, c: number) => g.v[(j + c) * n + i + a]!;
     return (at(0, 0) * (1 - fx) + at(1, 0) * fx) * (1 - fy) + (at(0, 1) * (1 - fx) + at(1, 1) * fx) * fy;
+  }
+
+  /** the IGN's ground of the relief's finest level (national.ts FineGround: its z 17 tiles, the same requests as the page's — the
+   *  scenery's blocks over a z 14 tile are 7 m a sample, a metre off it on a river's banks) */
+  readonly fine = new FineGround((x, y) => this.fineTile(x, y));
+  /** the relief's own preparation of a z 17 tile after its survey (FineGround.finish: the scenery worker's inland water levelled) */
+  get fineFinish(): FineGround["finish"] {
+    return this.fine.finish;
+  }
+  set fineFinish(f: FineGround["finish"]) {
+    this.fine.finish = f;
+  }
+  /** the z 17 tiles asked for fineGround (its budget's count) */
+  get fineAsked(): number {
+    return this.fine.asked;
+  }
+
+  /** the IGN's ground at a place as the relief's finest level draws it [m above the sea]; NaN: none (FineGround.at) */
+  fineGround(lat: number, lon: number, budget = FINE_TILES): Promise<number> {
+    return this.fine.at(lat, lon, budget);
+  }
+
+  /** a z 17 tile's ground (ignGround's rule: the LiDAR's terrain, RGE ALTI in its holes and where a spike parts them) */
+  private async fineTile(x: number, y: number): Promise<Float32Array | null> {
+    const get = async (layer: string) => {
+      const url = ignHeightUrl(layer, FINE_Z, x, y, FINE_N);
+      let b = this.cached?.(url);
+      for (let attempt = 0; !b && attempt < 2; attempt++)
+        try {
+          await this.gate.take();
+          this.requests++;
+          b = await this.fetchBytes(url);
+        } catch (e) {
+          // (the LiDAR's gaps — "LayerNotDefined" —: RGE ALTI's, at once)
+          if (String(e).includes("LayerNotDefined")) return null;
+          if (attempt === 1 && this.errors.length < 4) this.errors.push(String(e).slice(0, 320));
+        }
+      return b && b.byteLength === FINE_N * FINE_N * 4 ? cleanHeights(new Float32Array(b)) : null;
+    };
+    let g = await get(IGN_LIDAR);
+    if (!g || g.some(Number.isNaN) || lidarSpiky(g, FINE_N)) {
+      const r = await get(IGN_RGEALTI);
+      if (!g) g = r;
+      else if (r) for (let i = 0; i < g.length; i++) if (lidarYields(g[i]!, r[i]!)) g[i] = r[i]!;
+    }
+    return g;
   }
 
   /** whether the canopy's block over a place came in (PLAN-J8 J8-8: a mesh cell's roofs measured — its Canopy flag) */

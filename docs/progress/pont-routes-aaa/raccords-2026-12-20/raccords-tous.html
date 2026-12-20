@@ -1,0 +1,110 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+body{margin:0;font-family:var(--font-sans)}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px}
+.tile{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:10px 12px}
+.tile b{display:block;font-size:22px}.tile span{font-size:12px;color:var(--muted-foreground)}
+h3{font-size:14px;margin:14px 0 6px}
+svg text.lab{font-size:12px;fill:var(--foreground)} svg text.val{font-size:11px;fill:var(--muted-foreground)}
+g.bar:hover rect:first-child{fill:var(--accent)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+figure{margin:0}img{width:100%;border-radius:var(--radius);display:block}
+figcaption{font-size:11px;color:var(--muted-foreground);margin-top:3px}
+.legend{font-size:12px;display:flex;gap:14px;margin:4px 0}.sw{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.note{font-size:12px;color:var(--muted-foreground)}
+</style></head><body>
+<div class="tiles">
+<div class="tile"><b>16 / 23</b><span>lieux sans défaut</span></div>
+<div class="tile"><b>5 / 5</b><span>Pomier et Valériscle</span></div>
+<div class="tile"><b>0,24 m</b><span>plus grand raccord chez Sam</span></div>
+<div class="tile"><b>11 / 18</b><span>bouts des ponts célèbres</span></div>
+</div>
+<h3>Plus grand écart tablier ↔ route à chaque raccord (survol : le détail)</h3>
+<div class="legend"><span><i class="sw" style="background:var(--chart-1)"></i>sans défaut</span><span><i class="sw" style="background:var(--destructive)"></i>✕ échec (marche, bord, trou ou obstacle)</span><span>barres plafonnées à 1 m</span></div>
+<svg width="100%" viewBox="0 0 640 546" style="height:546px"><line x1="257.5" x2="257.5" y1="4" y2="520" stroke="var(--foreground)" stroke-dasharray="3 3" opacity=".6"/>
+<text x="257.5" y="536" text-anchor="middle" class="val">seuil 0,25 m</text>
+<line x1="170" x2="170" y1="4" y2="520" stroke="var(--border)"/><g class="bar"><title>Golden Gate sud — raccord max 0,00 m · marches 0 · bords 0 · trous 0 · obstacles 0</title><rect x="0" y="8" width="640" height="22" fill="transparent"/>
+  <text x="162" y="23" text-anchor="end" class="lab">Golden Gate sud</text>
+  <rect x="170" y="13" width="4" height="14" rx="4" fill="var(--chart-1)"/>
+  <text x="176" y="23" class="val">0,00 m </text></g><g class="bar"><title>Golden Gate nord — raccord max 0,00 m · marches 0 · bords 0 · trous 0 · obstacles 0</title><rect x="0" y="30" width="640" height="22" fill="transparent"/>
+  <text x="162" y="45" text-anchor="end" class="lab">Golden Gate nord</text>
+  <rect x="170" y="35" width="4" height="14" rx="4" fill="var(--chart-1)"/>
+  <text x="176" y="45" class="val">0,00 m </text></g><g class="bar"><title>Normandie sud — raccord max 0,04 m · marches 0 · bords 0 · trous 0 · obstacles 0</title><rect x="0" y="52" width="640" height="22" fill="transparent"/>
+  <text x="162" y="67" text-anchor="end" class="lab">Normandie sud</text>
+  <rect x="170" y="57" width="14" height="14" rx="4" fill="var(--chart-1)"/>
+  <text x="190" y="67" class="val">0,04 m </text></g><g class="bar"><title>Normandie nord — raccord max 0,06 m · marches 0 · bords 0 · trous 0 · obstacles 0</title><rect x="0" y="74" width="640" height="22" fill="transparent"/>
+  <text x="162" y="89" text-anchor="end" class="lab">Normandie nord</text>
+  <rect x="170" y="79" width="21" height="14" rx="4" fill="var(--chart-1)"/>
+  <text x="197" y="89" class="val">0,06 m </text></g><g class="bar"><title>Tancarville sud — raccord max 0,00 m · marches 0 · bords 0 · trous 0 · obstacles 0</title><rect x="0" y="96" width="640" height="22" fill="transparent"/>
+  <text x="162" y="111" text-anchor="end" class="lab">Tancarville sud</text>
+  <rect x="170" y="101" width="4" height="14" rx="4" fill="var(--chart-1)"/>
+  <text x="176" y="111" class="val">0,00 m </text></g><g class="bar"><title>Tancarville nord — raccord max 2,35 m · marches 22 · bords 1 · trous 0 · obstacles 24 — sol dessiné 1–7 m au-dessus d’un tablier des données, 70–230 m après le bout (tranchée)</title><rect x="0" y="118" width="640" height="22" fill="transparent"/>
+  <text x="162" y="133" text-anchor="end" class="lab">Tancarville nord</text>
+  <rect x="170" y="123" width="350" height="14" rx="4" fill="var(--destructive)"/>
+  <text x="526" y="133" class="val">› 2,35 m ✕ échec</text></g><g class="bar"><title>Millau sud — raccord max 0,04 m · marches 0 · bords 0 · trous 0 · obstacles 0</title><rect x="0" y="140" width="640" height="22" fill="transparent"/>
+  <text x="162" y="155" text-anchor="end" class="lab">Millau sud</text>
+  <rect x="170" y="145" width="14" height="14" rx="4" fill="var(--chart-1)"/>
+  <text x="190" y="155" class="val">0,04 m </text></g><g class="bar"><title>Millau nord — raccord max 0,33 m · marches 0 · bords 4 · trous 0 · obstacles 0 — marche de 0,32 m au bout d’un petit tablier, 230 m après le bout</title><rect x="0" y="162" width="640" height="22" fill="transparent"/>
+  <text x="162" y="177" text-anchor="end" class="lab">Millau nord</text>
+  <rect x="170" y="167" width="115.5" height="14" rx="4" fill="var(--destructive)"/>
+  <text x="291.5" y="177" class="val">0,33 m ✕ échec</text></g><g class="bar"><title>Brooklyn (Manhattan) — raccord max 0,00 m · marches 0 · bords 0 · trous 0 · obstacles 0</title><rect x="0" y="184" width="640" height="22" fill="transparent"/>
+  <text x="162" y="199" text-anchor="end" class="lab">Brooklyn (Manhattan)</text>
+  <rect x="170" y="189" width="4" height="14" rx="4" fill="var(--chart-1)"/>
+  <text x="176" y="199" class="val">0,00 m </text></g><g class="bar"><title>Brooklyn (Brooklyn) — raccord max 0,00 m · marches 0 · bords 0 · trous 0 · obstacles 24 — parapet à 3 m de la 2ᵉ chaussée d’OSM, sur le tablier</title><rect x="0" y="206" width="640" height="22" fill="transparent"/>
+  <text x="162" y="221" text-anchor="end" class="lab">Brooklyn (Brooklyn)</text>
+  <rect x="170" y="211" width="4" height="14" rx="4" fill="var(--destructive)"/>
+  <text x="176" y="221" class="val">0,00 m ✕ échec</text></g><g class="bar"><title>Akashi 1 — raccord max 0,00 m · marches 0 · bords 0 · trous 0 · obstacles 0</title><rect x="0" y="228" width="640" height="22" fill="transparent"/>
+  <text x="162" y="243" text-anchor="end" class="lab">Akashi 1</text>
+  <rect x="170" y="233" width="4" height="14" rx="4" fill="var(--chart-1)"/>
+  <text x="176" y="243" class="val">0,00 m </text></g><g class="bar"><title>Akashi 2 — raccord max 0,00 m · marches 0 · bords 0 · trous 0 · obstacles 0</title><rect x="0" y="250" width="640" height="22" fill="transparent"/>
+  <text x="162" y="265" text-anchor="end" class="lab">Akashi 2</text>
+  <rect x="170" y="255" width="4" height="14" rx="4" fill="var(--chart-1)"/>
+  <text x="176" y="265" class="val">0,00 m </text></g><g class="bar"><title>Pont Rouge sud — raccord max 0,20 m · marches 0 · bords 0 · trous 0 · obstacles 4 — tablier du tram 0,36 m au-dessus de la voie, à 3 m</title><rect x="0" y="272" width="640" height="22" fill="transparent"/>
+  <text x="162" y="287" text-anchor="end" class="lab">Pont Rouge sud</text>
+  <rect x="170" y="277" width="70" height="14" rx="4" fill="var(--destructive)"/>
+  <text x="246" y="287" class="val">0,20 m ✕ échec</text></g><g class="bar"><title>Pont Rouge nord — raccord max 2,90 m · marches 1 · bords 1 · trous 1 · obstacles 0 — chaussée d’une voie : sonde à 3 m dans le vide</title><rect x="0" y="294" width="640" height="22" fill="transparent"/>
+  <text x="162" y="309" text-anchor="end" class="lab">Pont Rouge nord</text>
+  <rect x="170" y="299" width="350" height="14" rx="4" fill="var(--destructive)"/>
+  <text x="526" y="309" class="val">› 2,90 m ✕ échec</text></g><g class="bar"><title>Adolphe sud — raccord max 0,02 m · marches 0 · bords 0 · trous 0 · obstacles 6 — main courante et parapet du tram au bout, dans la chaussée</title><rect x="0" y="316" width="640" height="22" fill="transparent"/>
+  <text x="162" y="331" text-anchor="end" class="lab">Adolphe sud</text>
+  <rect x="170" y="321" width="7" height="14" rx="4" fill="var(--destructive)"/>
+  <text x="183" y="331" class="val">0,02 m ✕ échec</text></g><g class="bar"><title>Adolphe nord — raccord max 0,07 m · marches 0 · bords 0 · trous 0 · obstacles 0</title><rect x="0" y="338" width="640" height="22" fill="transparent"/>
+  <text x="162" y="353" text-anchor="end" class="lab">Adolphe nord</text>
+  <rect x="170" y="343" width="24.5" height="14" rx="4" fill="var(--chart-1)"/>
+  <text x="200.5" y="353" class="val">0,07 m </text></g><g class="bar"><title>Passerelle 1 — raccord max 0,03 m · marches 0 · bords 0 · trous 0 · obstacles 0</title><rect x="0" y="360" width="640" height="22" fill="transparent"/>
+  <text x="162" y="375" text-anchor="end" class="lab">Passerelle 1</text>
+  <rect x="170" y="365" width="10.5" height="14" rx="4" fill="var(--chart-1)"/>
+  <text x="186.5" y="375" class="val">0,03 m </text></g><g class="bar"><title>Passerelle 2 — raccord max 0,28 m · marches 0 · bords 1 · trous 0 · obstacles 2 — marche de 0,28 m au bout ; parapet</title><rect x="0" y="382" width="640" height="22" fill="transparent"/>
+  <text x="162" y="397" text-anchor="end" class="lab">Passerelle 2</text>
+  <rect x="170" y="387" width="98" height="14" rx="4" fill="var(--destructive)"/>
+  <text x="274" y="397" class="val">0,28 m ✕ échec</text></g><g class="bar"><title>Pomier, chemin — raccord max 0,05 m · marches 0 · bords 0 · trous 0 · obstacles 0</title><rect x="0" y="404" width="640" height="22" fill="transparent"/>
+  <text x="162" y="419" text-anchor="end" class="lab">Pomier, chemin</text>
+  <rect x="170" y="409" width="17.5" height="14" rx="4" fill="var(--chart-1)"/>
+  <text x="193.5" y="419" class="val">0,05 m </text></g><g class="bar"><title>Pomier, desserte — raccord max 0,13 m · marches 0 · bords 0 · trous 0 · obstacles 0</title><rect x="0" y="426" width="640" height="22" fill="transparent"/>
+  <text x="162" y="441" text-anchor="end" class="lab">Pomier, desserte</text>
+  <rect x="170" y="431" width="45.5" height="14" rx="4" fill="var(--chart-1)"/>
+  <text x="221.5" y="441" class="val">0,13 m </text></g><g class="bar"><title>Valériscle, passerelle — raccord max 0,09 m · marches 0 · bords 0 · trous 0 · obstacles 0</title><rect x="0" y="448" width="640" height="22" fill="transparent"/>
+  <text x="162" y="463" text-anchor="end" class="lab">Valériscle, passerelle</text>
+  <rect x="170" y="453" width="31.5" height="14" rx="4" fill="var(--chart-1)"/>
+  <text x="207.5" y="463" class="val">0,09 m </text></g><g class="bar"><title>Valériscle, passerelle nord — raccord max 0,24 m · marches 0 · bords 0 · trous 0 · obstacles 0</title><rect x="0" y="470" width="640" height="22" fill="transparent"/>
+  <text x="162" y="485" text-anchor="end" class="lab">Valériscle, passerelle nord</text>
+  <rect x="170" y="475" width="84" height="14" rx="4" fill="var(--chart-1)"/>
+  <text x="260" y="485" class="val">0,24 m </text></g><g class="bar"><title>Valériscle, route — raccord max 0,12 m · marches 0 · bords 0 · trous 0 · obstacles 0</title><rect x="0" y="492" width="640" height="22" fill="transparent"/>
+  <text x="162" y="507" text-anchor="end" class="lab">Valériscle, route</text>
+  <rect x="170" y="497" width="42" height="14" rx="4" fill="var(--chart-1)"/>
+  <text x="218" y="507" class="val">0,12 m </text></g></svg>
+<p class="note">Mesuré : e2e <code>bridges-joints</code>, M1 Max (fenêtre visible), 20 déc. 2026, worktree <code>feat/ponts-raccords-tous</code> sur 1a7501901 + lot non commité. Ponts célèbres : série <code>joints-all3</code> (18 lieux, version finale du test) ; Pomier et Valériscle : série <code>joints-all2</code> (au bout de 23 lieux). Aucune mesure de main n’a été refaite pour comparer.</p>
+<h3>Chez Sam : l’Auzonnet</h3>
+<div class="grid">
+<figure><img src="pomier-chemin-drive-in.jpg"/><figcaption>Pomier, pont du chemin — raccords −0,05 / −0,04 m</figcaption></figure>
+<figure><img src="pomier-desserte-drive-in.jpg"/><figcaption>Pomier, pont de la desserte — +0,13 / −0,05 m</figcaption></figure>
+<figure><img src="valeriscle-route-drive-in.jpg"/><figcaption>Saint-Jean-de-Valériscle, pont de la route — ≤ 0,12 m</figcaption></figure>
+<figure><img src="valeriscle-passerelle-nord-drive-out.jpg"/><figcaption>Saint-Jean-de-Valériscle, passerelle nord — ≤ 0,24 m (sous le seuil de 0,25)</figcaption></figure>
+</div>
+<h3>Ponts célèbres</h3>
+<div class="grid">
+<figure><img src="viaduc-de-millau-0-drive-in.jpg"/><figcaption>Millau sud — sans défaut (≤ 0,04 m)</figcaption></figure>
+<figure><img src="pont-de-normandie-1-drive-out.jpg"/><figcaption>Normandie nord — sans défaut (≤ 0,06 m ; 1,2 m avant le lot)</figcaption></figure>
+<figure><img src="pont-grande-duchesse-charlotte-0-drive-in.jpg"/><figcaption>Pont Rouge sud — le tram à 0,36 m au-dessus de la voie (échec)</figcaption></figure>
+<figure><img src="pont-de-tancarville-1-drive-out.jpg"/><figcaption>Tancarville nord — le sol au-dessus du tablier en tranchée (échec)</figcaption></figure>
+</div>
+</body></html>
