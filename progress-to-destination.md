@@ -25,12 +25,12 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 20 déc. 04:00 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 20 déc. 04:15 UTC)
 
 **Monuments du monde (20 déc., fusionnés dans main le 20 déc.)** — un exemple SIG chargé par défaut, refait
 le 20 déc. à 04 h UTC : **22 monuments, tous texturés** (modèles CC BY crédités, leur texture cuite par Blender en une image
 KTX2 chacun), KMZ de 34,6 Mo ; les 23 modèles procéduraux et les imports en couleurs de sommets retirés (Sam). Vérifié par
-la construction et `tests/gis-monuments.test.ts` ; e2e de vues passé (22 × 3, kerr-mini, run 20261220-035843, 20 min ; planche docs/progress/monuments/en-jeu-2026-12-20.jpg) : à corriger Mykérinos (un bloc de bâtiment non masqué), Christ et Borobudur (vues sombres), Stonehenge (trop petit). [MONUMENTS.md](docs/MONUMENTS.md).
+la construction et `tests/gis-monuments.test.ts` ; e2e de vues passé (22 × 3, kerr-mini, run 20261220-035843, 20 min ; planche docs/progress/monuments/en-jeu-2026-12-20.jpg) : — les cinq défauts corrigés et revus le 20 déc. à 04 h 15 UTC (run 20261220-050554, planche docs/progress/monuments/en-jeu-corrections-2026-12-20.jpg). Restent : un bâtiment du jeu à côté du Christ, une jupe claire sous Khéops. [MONUMENTS.md](docs/MONUMENTS.md).
 
 **Phares du monde (PH0–PH9, fusionnés dans main le 19 déc.)** — 19 015 phares (OSM + Wikidata, ODbL, doublons retirés), rythmes, secteurs et portées testés ; halos, tours procédurales et pinceaux dans la brume (diffusion simple, passe `lighthouse beams`) vus à Ouessant de nuit, au brouillard et de jour (e2e `phares-nuit`), feux éteints le jour ; les dix phares patrimoniaux modélisés d'après leurs sources et vus de jour ; `__bh.lighthouses` et TARS ; PH7 : le scanner nomme les phares, leur fiche dans le panneau SIG, l'Atlas en carte marine (secteurs) — l'exercice d'école retiré par Sam ; PH9 : les feux se reflètent sur la mer selon le vent et la brume (passe `lighthouse glints`, vue, coût non mesuré). PH8 : `phares-nuit` 51/51 ; **les pinceaux coûtent 2–3 ms sur kerr-mini, ≈ 4,5 ms sur le M1 Max** (mesuré), les lampes rien de mesurable.
 
@@ -236,6 +236,30 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-20 04:15 UTC — Monuments du monde : cinq monuments corrigés (§19)
+
+- **Contribution** : contenu SIG de l'expérience (§19). L'e2e de vues prouve maintenant les monuments sur un sol chargé et
+  sous leur masque.
+- **Changements** (commit 9bf5ef392) :
+  - `scripts/lib/monuments/catalogue.ts` : Khéops recadré en y (le modèle sort entier, 254,8 × 240,9 m) ; Stonehenge recadré
+    sur ses pierres (le plateau retiré) ; le Christ reprend le masque par défaut.
+  - `tests/e2e/gis-monuments.e2e.test.ts` : après le premier dessin d'un monument, l'e2e attend que la scène remette les
+    bâtiments sous son masque. Cause du bloc OSM de 66 m sur Mykérinos : la capture partait pendant « Scenery · starting ».
+    La caméra est relevée au-dessus du pied quand le sol tombe devant (`sys.groundAt` ; le Christ, de 156 m). Attentes du
+    sol portées à 60 s / 40 s.
+  - `docs/E2E-CATALOGUE.md` : la ligne de `gis-monuments` (le test du catalogue échouait sans elle).
+  - KMZ reconstruit : 22/22, 34,4 Mo.
+- **Preuve** :
+  - vérifié statiquement : construction, `tests/gis-monuments.test.ts`, `tests/e2e-*.test.ts`, `tsc`, Biome ;
+  - observé : e2e sur kerr-mini (run 20261220-050554-gis-monuments-fix5, 5 × 3 vues, 1 pass, 535 s). Planche :
+    `docs/progress/monuments/en-jeu-corrections-2026-12-20.jpg`. Mykérinos est visible (le bloc a disparu), le Christ
+    visible dans ses trois vues, Borobudur éclairé et posé, Stonehenge à sa taille.
+- **Limites** :
+  - un bâtiment du jeu reste à côté du Christ (hors de l'enveloppe de la statue) ;
+  - une jupe claire reste sous Khéops (le socle du scan) ;
+  - le relief de Stonehenge et de Mykérinos n'était pas tout chargé à la vue 2 (attente plafonnée à 30 s) ;
+  - coût GPU non mesuré.
 
 ### 2026-12-20 04:00 UTC — Monuments du monde : seulement des modèles texturés (22), cuits en KTX2 (§19, §7 assets)
 
