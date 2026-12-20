@@ -1,6 +1,7 @@
 // The world's monuments, a GIS example (scripts/build-gis-monuments.ts, docs/MONUMENTS.md): its KMZ read by the game's own
 // readers — the KML's Models, their GLBs —, each monument at its documented height, on its frozen OSM footprint
-// (assets/gis-samples/world-monuments.json), within its triangle budget, and each made from an open model credited.
+// (assets/gis-samples/world-monuments.json), within its triangle budget, textured (one KTX2 picture), and each made from an open
+// model credited.
 import { expect, test } from "bun:test";
 import { readGltf } from "../src/gis/gltf";
 import { parseKml } from "../src/gis/kml";
@@ -21,7 +22,11 @@ interface Footprint {
   rings: [number, number][][];
 }
 
-async function read() {
+// (the KMZ read once for every test: ~35 MB of models and pictures)
+let reading: ReturnType<typeof readOnce> | undefined;
+const read = () => (reading ??= readOnce());
+
+async function readOnce() {
   const entries = await unzip(new Uint8Array(await Bun.file(KMZ).arrayBuffer()));
   const meshes = new Map<string, GisMesh>();
   for (const [path, bytes] of entries) if (path.endsWith(".glb")) meshes.set(path, await readGltf(bytes));
@@ -35,10 +40,10 @@ function metres(a: [number, number], b: [number, number]): number {
   return Math.hypot((a[0] - b[0]) * 111_320 * Math.cos(lat), (a[1] - b[1]) * 110_574);
 }
 
-test("every monument is a placemark whose model the game reads, at its documented height and within its budget", async () => {
+test("every monument is a placemark whose textured model the game reads, at its documented height and within its budget", async () => {
   const { meshes, kml, entries } = await read();
   const features = kml.features.filter((f) => f.model);
-  expect(features.length).toBeGreaterThanOrEqual(35);
+  expect(features.length).toBeGreaterThanOrEqual(20);
   expect(new Set(features.map((f) => f.model!.href)).size).toBe(features.length);
   expect(new Set([...entries.keys()].filter((k) => k !== "doc.kml"))).toEqual(new Set(meshes.keys()));
   for (const f of features) {
@@ -47,6 +52,20 @@ test("every monument is a placemark whose model the game reads, at its documente
     expect(mesh.notes, f.name).toEqual([]);
     expect(mesh.nrm.every(Number.isFinite), f.name).toBe(true);
     expect(mesh.idx.length / 3, f.name).toBeLessThanOrEqual(60_000);
+    // (its picture: one KTX2 — the game's compressed array, one layer a monument —, every vertex addressing it)
+    expect(
+      mesh.images.map((i) => i.mime),
+      f.name,
+    ).toEqual(["image/ktx2"]);
+    expect(
+      mesh.materials.some((m) => m.image === 0),
+      f.name,
+    ).toBe(true);
+    expect(mesh.uv.length, f.name).toBe((mesh.pos.length / 3) * 2);
+    expect(
+      mesh.uv.every((u) => u >= 0 && u <= 1),
+      f.name,
+    ).toBe(true);
     // its foot at its anchor: on the ground, or sunk a little (a plaza's foundation, for a sloping ground)
     expect(mesh.min[2], f.name).toBeLessThanOrEqual(0.001);
     expect(mesh.min[2], f.name).toBeGreaterThanOrEqual(-2);
@@ -79,13 +98,13 @@ test("each monument with a footprint stands on its frozen OSM outline", async ()
     expect(metres(at, mid), f.name).toBeLessThan(80);
     placed++;
   }
-  expect(placed).toBeGreaterThanOrEqual(30);
+  expect(placed).toBeGreaterThanOrEqual(15);
 });
 
-test("the models made from open models credit their authors and licences (CC BY 4.0)", async () => {
+test("every model is made from an open model whose author and licence (CC BY 4.0) it credits", async () => {
   const { kml, doc } = await read();
   const credited = kml.features.filter((f) => f.props.model_url);
-  expect(credited.length).toBeGreaterThanOrEqual(15);
+  expect(credited.length).toBe(kml.features.filter((f) => f.model).length);
   for (const f of credited) {
     expect(f.props.model_license, f.name).toBe("CC Attribution");
     expect(f.props.model_url, f.name).toMatch(/^https:\/\/sketchfab\.com\/3d-models\//);
@@ -94,11 +113,9 @@ test("the models made from open models credit their authors and licences (CC BY 
     expect(f.description, f.name).toContain(f.props.model_author!);
     expect(doc).toContain(f.props.model_author!);
   }
-  for (const f of kml.features.filter((x) => x.model && !x.props.model_url))
-    expect(f.props.model_source, f.name).toContain("documented dimensions");
 });
 
-test("a monument masks the buildings under it, the Statue of Liberty only those under its foot", async () => {
+test("a monument masks the buildings under it, Angkor Wat (its enclosure the game's ground) none", async () => {
   const g = new GisService(memoryStore(), {
     why: () => null,
     goto: () => null,
@@ -106,11 +123,11 @@ test("a monument masks the buildings under it, the Statue of Liberty only those 
     ground: () => 0,
   });
   await g.addFile("world-monuments.kmz", new Uint8Array(await Bun.file(KMZ).arrayBuffer()));
-  for (const [osm, mask] of [
-    ["https://www.openstreetmap.org/way/34633854", undefined],
-    ["https://www.openstreetmap.org/way/32965412", "foot"],
+  for (const [query, mask] of [
+    ["https://www.openstreetmap.org/way/226413508", undefined],
+    ["Angkor Wat", "off"],
   ] as const) {
-    const f = g.search(osm)[0]!;
+    const f = g.search(query)[0]!;
     expect(f.props.building_mask).toBe(mask);
     if (f.geom?.type !== "Point") throw new Error("no anchor");
     const [lon, lat] = f.geom.c;
@@ -126,7 +143,6 @@ test("a monument masks the buildings under it, the Statue of Liberty only those 
     for (let k = 0; k < 200 && !made.size; k++) await Bun.sleep(5);
     expect(models.instances(view, { max: 1 })).toHaveLength(1);
     const masks = masksOf(models.masks);
-    expect(masks.length).toBeGreaterThan(0);
-    expect(maskedAt(lat!, lon!, masks)).toBe(true);
+    expect(maskedAt(lat!, lon!, masks), query).toBe(mask !== "off");
   }
 });

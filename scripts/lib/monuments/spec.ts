@@ -1,5 +1,5 @@
 // A monument of the world's (docs/MONUMENTS.md): what the build needs to make it, set it and say where it comes from.
-import type { Mesh } from "./mesh";
+import type { TexturedOptions } from "./textured";
 
 export interface MonumentSpec {
   id: string;
@@ -27,10 +27,8 @@ export interface MonumentSpec {
   limits: string;
   /** the buildings under it: masked (default), `off`, or only those under its foot (`foot`) */
   mask?: "off" | "foot";
-  /** an open-licence model it is made from (assets/monument-sources/<source>.glb and its .json: title, author, licence) — absent:
-   * modelled from its dimensions alone */
-  source?: string;
   /** the most triangles it may have (default 60 000) */
   budget?: number;
-  build(M: Mesh): void | Promise<void>;
+  /** the textured open-licence model it is made from: its picture baked and kept (textured.ts; its credit in the source's .json) */
+  textured: TexturedOptions;
 }
