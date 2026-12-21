@@ -384,6 +384,8 @@ import {
   edmundsSample,
   edmundsVegetationAt,
   mapHeightSampler,
+  relief,
+  SURF,
   setTitanSeas,
   tileFallbackSampler,
   titanSeaAt,
@@ -5938,7 +5940,7 @@ export class Renderer {
     const up: Vec3 = [cb[0] / r, cb[1] / r, cb[2] / r];
     const lat = (Math.asin(Math.max(-1, Math.min(1, up[2]))) * 180) / Math.PI;
     const lon = (Math.atan2(up[1], up[0]) * 180) / Math.PI;
-    const effSettings = s.weather === "real" ? { ...s, weather: "fair" as const } : s;
+    const effSettings = s.weather === "real" ? { ...s, weather: "cloudy" as const } : s;
     const w = weatherHere(effSettings, { body: "earth", lat, lon }, daysOf(time), this.weatherReal, frameNow() / 1000);
     const ground = edmundsSample(up, mR, 8).h;
     const g = weatherGpu(w, ground, altKm, ground);
@@ -10427,13 +10429,13 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       if (s && i === r0 && t === this.live) this.craftMotionOn = false;
       // the occlusion depth the raster passes below test against (Z-P1: fresh, not the stale pixels' own)
       if (s && i === r0) this.encodeSceneDepth(enc, t);
-      // Edmunds AAA world passes (volumetric clouds/geysers, geological wonders/wildlife, 3D forests, Brand's Camp)
-      // drawn BEFORE the astronaut/grass & ship & temporal upsampling so foreground character/grass/ship ALWAYS
-      // occlude distant trees, props & clouds cleanly and TAAU upscales the entire scene in one single pass!
-      if (s && i === r0) this.encodeEdmundsWorld(enc, t, s);
       // (the live image's motion target, asked by the first mesh drawn into the scene — made, or cleared, once)
       let motion: GPUTexture | null = null;
       const motionNow = () => (motion ??= this.sceneMotion(enc, t));
+      // Edmunds AAA world passes (volumetric clouds/geysers, geological wonders/wildlife, 3D forests, Brand's Camp)
+      // drawn BEFORE the astronaut/grass & ship & temporal upsampling so foreground character/grass/ship ALWAYS
+      // occlude distant trees, props & clouds cleanly and TAAU upscales the entire scene in one single pass!
+      if (s && i === r0) this.encodeEdmundsWorld(enc, t, s, t === this.live ? motionNow : null);
       // (the astronaut and the living ground — grass, stones, low cover — and the astronaut's shadow on the ground, into the
       // live image before the history (24 Nov 2026): drawn after it, as they were, the temporal upsampling's image — the one
       // shown whenever the live image is rendered under the canvas — never had them: a ghost of the frame before's, leaked
@@ -11598,7 +11600,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
   }
 
   /** Draws Edmunds' Lots 4-8 procedural 3D world: K2 forests, geological wonders/POIs, Brand's Camp 3D, and volumetric 3D weather clouds. */
-  private encodeEdmundsWorld(enc: GPUCommandEncoder, t: Target, s: Settings) {
+  private encodeEdmundsWorld(enc: GPUCommandEncoder, t: Target, s: Settings, motionNow: (() => GPUTexture) | null = null) {
     this.camp.rect = [0, 0, 0, 0];
     const now = this.frameMs();
     const near = this.lastNear,
@@ -11693,8 +11695,11 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     this.camp.distance(distKm, now);
     if (distKm < CAMP_PREPARE_KM && !this.camp.ready && !this.camp.preparing) void this.camp.prepare();
 
+    const upB: Vec3 = [cb[0] / r, cb[1] / r, cb[2] / r];
+    const aglM = Math.max(0, r - mR - edmundsSample(upB, mR, 8).h);
+    const propsNear = aglM < 3000 && altKm < EDMUNDS_PROPS_DRAW_KM && this.edmundsProps.ready;
     const casters = [];
-    if (altKm < EDMUNDS_PROPS_DRAW_KM && this.edmundsProps.ready) {
+    if (propsNear && aglM <= 950) {
       const pm = this.edmundsProps.shadowMesh(cb, mR);
       if (pm) casters.push(pm);
     }
@@ -11713,8 +11718,9 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
             D: this.sunTable[11]!,
           }
         : undefined;
+    const farForestKm = Math.max(4, Math.min(EDMUNDS_FOREST_DRAW_KM, s.edmundsFarTreeDist));
     const fView: EdmundsForestView | null =
-      altKm < EDMUNDS_FOREST_DRAW_KM && this.edmundsForest.ready
+      altKm < farForestKm && this.edmundsForest.ready
         ? {
             camBodyM: cb,
             mR,
@@ -11731,6 +11737,11 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
             mPerM,
             terrainShadow,
             casters,
+            aglM,
+            treeDist: s.edmundsTreeDist,
+            treeLod: s.edmundsTreeLod,
+            farTreeDistKm: s.edmundsFarTreeDist,
+            treeDensity: s.edmundsTreeDensity,
           }
         : null;
 
@@ -11739,7 +11750,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     if (fView && !(this.edmundsSkip & 2)) this.edmundsForest.encodeShadows(enc, t.hdr, t.sceneDepth, fView, shown);
 
     // 4) Lots 7 & 8: Sculpted stone arches, spires, geothermal pools, basalt columns, crystals, Wolf's site, stations, rovers & wildlife
-    if (altKm < EDMUNDS_PROPS_DRAW_KM && this.edmundsProps.ready && !(this.edmundsSkip & 4)) {
+    if (propsNear && !(this.edmundsSkip & 4)) {
       const pView: EdmundsPropsView = {
         camBodyM: cb,
         mR,
@@ -11757,7 +11768,12 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     }
 
     // 5) Lot 6: AAA volumetric 3D K2 forests (0 -> 580 m) + horizon-to-horizon billboards (430 m -> 18 km)
-    if (fView) this.edmundsForest.encodeTrees(enc, t.hdr, t.sceneDepth, fView, shown);
+    //    + dynamic GPU birds & atmospheric particles (writing temporal-history rejection into `motion` only when drawn)
+    if (fView) {
+      const mot = motionNow && aglM <= 950 ? motionNow() : null;
+      if (mot) this.craftMotionOn = true;
+      this.edmundsForest.encodeTrees(enc, t.hdr, t.sceneDepth, fView, shown, mot);
+    }
 
     // 6) Lot 4: Brand's Camp 3D outpost at (-4° S, 123° E)
     if (distKm < CAMP_DRAW_KM && this.camp.ready && !(this.edmundsSkip & 32)) {
@@ -14886,7 +14902,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
         fovDegrees: s.fov,
         mPerM: 1476.625 * s.massSolar,
         jitter,
-        ground: this.bodyGroundUnder(near, nb.id),
+        ground: this.bodyGroundUnder(near, nb.id, 1476.625 * s.massSolar),
       },
       { params: this.paramBuf, sampler: this.sampler, relief: this.hdMap.relief, tiles: this.tilesTexture, stamp: this.moonTiles.stamp },
       this.prof.pass("body raster heights"),
@@ -14959,12 +14975,18 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
 
   /** the measured ground's height over the near world's sphere under the camera [m] — its global map's (the Moon's, Mars's:
    *  moon-tiles.ts WORLDS) —, 0 for the procedural worlds (body-raster.ts BodyRasterView.ground) */
-  private bodyGroundUnder(near: NonNullable<Renderer["lastNear"]>, id: string): number {
-    const f = WORLDS[id] && this.moonTiles.world === id ? this.moonTiles.fallback : null;
-    if (!f) return 0;
+  private bodyGroundUnder(near: NonNullable<Renderer["lastNear"]>, id: string, mPerM: number): number {
     const e = bodyEye(near);
     const r = Math.hypot(...e);
-    return f(e.map((x) => x / r) as Vec3);
+    if (!(r > 0)) return 0;
+    const q: Vec3 = [e[0] / r, e[1] / r, e[2] / r];
+    const f = WORLDS[id] && this.moonTiles.world === id ? this.moonTiles.fallback : null;
+    if (f) return f(q);
+    // Procedural Gargantua worlds (Edmunds up to 5.5 km Alpine Cordillera, Mann): pass true terrain height so
+    // bodyRaster selects its finest 0.5 m clipmap cell instead of 64 m triangles at mountain elevation!
+    if (id === "edmunds") return edmundsSample(q, near.radius * mPerM, 0.05).h;
+    if (id === "mann") return relief(SURF.ice, q, near.radius * mPerM, 0.05, 0);
+    return 0;
   }
 
   /** the frame's sub-pixel jitter in NDC — the rays' own (trace.wgsl rasterJitter: the same Halton index) */

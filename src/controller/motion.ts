@@ -19,7 +19,7 @@ import { horizon, type Vec3 } from "../physics";
 import { BODY_NAMES, type Body } from "../targeting";
 import { fromZamo, toZamo } from "../geodesic";
 import { spinFromZamo, spinToZamo } from "../gyro";
-import { GEAR, localToZamo, planetFrame, stepLocal, toGlobal, zamoBeta, zamoToLocal } from "../landing";
+import { GEAR, groundNormal, groundR, localToZamo, planetFrame, stepLocal, toGlobal, zamoBeta, zamoToLocal } from "../landing";
 import { fleet } from "../fleet";
 import { VESSELS } from "../vessels";
 import { flyDneg, holeToRep, mouth, radius, repToHole, sphericalFrame, toMouth, type Dneg } from "../wormhole";
@@ -177,8 +177,9 @@ function fallStep(this: CameraController, simDt: number, keys: Vec3, fast: boole
       const { F, L } = lf;
       const dtau = simDt / F.ut;
       const was = L.landed;
-      // (the flown craft: its own aerodynamics, its axes on the planet's local ones)
-      const axL = this.shipAxesLocal(cam).map((v) => zamoToLocal(unitV(v))) as [Vec3, Vec3, Vec3];
+      // (the flown craft: its own aerodynamics, its axes on the planet's local ones — true AGL over Edmunds/Miller/Mann terrain)
+      const axL = this.shipAxesLocal(cam).map((v) => zamoToLocal(unitV(v), F)) as [Vec3, Vec3, Vec3];
+      this.airFlight.cfg.agl = (Math.hypot(...L.xi) - groundR(F, L.xi)) * F.mPerM;
       const aero = acc && F.atm ? this.airFlight.forceFn(F.atm, F.id, fleet.massProps().mass, axL, this.spinPhysical()) : undefined;
       const nUp = unitV(L.xi);
       const wheels = acc
@@ -189,7 +190,7 @@ function fallStep(this: CameraController, simDt: number, keys: Vec3, fast: boole
             lands: VESSELS[fleet.active].lands,
           }
         : undefined;
-      const r = stepLocal(F, L, dtau, zamoToLocal(lin(dirZ, accel, dirZ, 0)), aero, wheels);
+      const r = stepLocal(F, L, dtau, zamoToLocal(lin(dirZ, accel, dirZ, 0), F), aero, wheels);
       const bodyName = BODY_NAMES[F.id as Body];
       if (r.touchdown)
         this.onPilotMessage?.(
@@ -223,8 +224,9 @@ function fallStep(this: CameraController, simDt: number, keys: Vec3, fast: boole
         this.onPilotMessage?.(tf("Struck a frozen cloud at {0}", unitsOf(this.s.units).fSpd(r.impact ?? 0)));
         this.crashed(`${VESSELS[fleet.active].name}: struck one of Mann's frozen clouds at ${(r.impact ?? 0).toFixed(0)} m/s`);
       } else if (r.impact !== null && !was) {
-        // (the Ranger rests on its belly: levelled on the ground, nose on the horizon)
-        this.levelShip(localToZamo([L.xi[0], L.xi[1], L.xi[2]]));
+        // (the Ranger rests on all 3 wheels: aligned to the terrain normal on slopes, nose on the slope plane — keep poseKey synced!)
+        this.levelShip(localToZamo(groundNormal(F, L.xi), F));
+        this.local!.key = this.poseKeyNow();
         const name = BODY_NAMES[F.id as Body];
         const v = r.impact;
         this.onPilotMessage?.(

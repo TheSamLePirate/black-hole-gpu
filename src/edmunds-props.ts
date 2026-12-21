@@ -56,7 +56,7 @@ export const GLIDE_SPEED = 9.5;
 export const GLIDE_CLOCK_WRAP_S = 3600;
 /** The surface kind of a Sky-Manta's triangles (jwst.wgsl: wheeled about its flock's centre). */
 export const GLIDER_KIND = 6;
-const REBUILD_MOVE_M = 450;
+const REBUILD_MOVE_M = 700;
 
 /** A patch's frame on Edmunds' sphere: its camera's vertical, east and south, its origin on the sphere under it [m]. */
 export interface PatchFrame {
@@ -1005,13 +1005,12 @@ export class EdmundsPropsRenderer {
     mR?: number,
   ): { vbuf: GPUBuffer; ibuf: GPUBuffer; count: number; origin: Vec3; east: Vec3; up: Vec3; south: Vec3 } | null {
     if (!this.ready) return null;
-    if (
-      camBodyM &&
-      mR &&
-      (!this.patchCam ||
-        Math.hypot(camBodyM[0] - this.patchCam[0], camBodyM[1] - this.patchCam[1], camBodyM[2] - this.patchCam[2]) > REBUILD_MOVE_M)
-    ) {
-      this.rebuild(camBodyM, mR);
+    if (camBodyM && mR) {
+      const uNow = unitV(camBodyM);
+      const uPrev = this.patchCam ? unitV(this.patchCam) : null;
+      if (!uPrev || Math.hypot(uNow[0] - uPrev[0], uNow[1] - uPrev[1], uNow[2] - uPrev[2]) * mR > REBUILD_MOVE_M) {
+        this.rebuild(camBodyM, mR);
+      }
     }
     const m = this.mesh;
     if (!m || m.indexCount === 0) return null;
@@ -1130,10 +1129,9 @@ export class EdmundsPropsRenderer {
   encode(enc: GPUCommandEncoder, hdr: GPUTexture, sceneDepth: GPUBuffer, v: EdmundsPropsView, shown?: GPUTexture) {
     const g = this.gpu;
     if (!this.ready || !g) return;
-    if (
-      !this.patchCam ||
-      Math.hypot(v.camBodyM[0] - this.patchCam[0], v.camBodyM[1] - this.patchCam[1], v.camBodyM[2] - this.patchCam[2]) > REBUILD_MOVE_M
-    ) {
+    const uNow = unitV(v.camBodyM);
+    const uPrev = this.patchCam ? unitV(this.patchCam) : null;
+    if (!uPrev || Math.hypot(uNow[0] - uPrev[0], uNow[1] - uPrev[1], uNow[2] - uPrev[2]) * v.mR > REBUILD_MOVE_M) {
       this.rebuild(v.camBodyM, v.mR);
     }
     const m = this.mesh;

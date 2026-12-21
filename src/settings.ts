@@ -401,6 +401,10 @@ export interface Settings extends DroneTuning {
   earthGrassDensity: number; // the share of the grass blades drawn (0.25 … 1; 1 the authored density)
   earthGrassReach: number; // the vegetation drawn out to this distance from the astronaut [m] (8 … 30)
   earthGrassWind: number; // the grass's sway (0 still … 2; 1 as authored)
+  edmundsTreeDist: number; // Edmunds 3D forest reach [m] (250 … 1400; smooth dithered crossfade into far impostors)
+  edmundsTreeLod: number; // Edmunds high-detail Hero LOD 0 distance [m] (60 … 400; beyond it, Mid LOD 1)
+  edmundsFarTreeDist: number; // Edmunds far forest impostors horizon reach [km] (4 … 28)
+  edmundsTreeDensity: number; // Edmunds forest & understory density multiplier (0.4 … 1.6; 1 as authored)
   walkSpeed: number; // on foot: the walking speed [m/s] (the walk clip keeps its pace at 1.4)
   runSpeed: number; // on foot: the running speed [m/s] (held Shift)
   jumpSpeed: number; // on foot: the jump's launch speed [m/s] (its height follows the local gravity)
@@ -879,6 +883,10 @@ export function defaultSettings(): Settings {
     earthGrassDensity: 1,
     earthGrassReach: 28,
     earthGrassWind: 1,
+    edmundsTreeDist: 720,
+    edmundsTreeLod: 180,
+    edmundsFarTreeDist: 18,
+    edmundsTreeDensity: 1,
     walkSpeed: 1.4,
     runSpeed: 4,
     jumpSpeed: 3.6,
@@ -2443,6 +2451,10 @@ export const SETTING_KIND: Record<keyof Settings, SettingKind> = {
   earthGrassDensity: "pref",
   earthGrassReach: "pref",
   earthGrassWind: "pref",
+  edmundsTreeDist: "pref",
+  edmundsTreeLod: "pref",
+  edmundsFarTreeDist: "pref",
+  edmundsTreeDensity: "pref",
   walkSpeed: "pref",
   runSpeed: "pref",
   jumpSpeed: "pref",

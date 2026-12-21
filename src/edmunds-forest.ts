@@ -1,36 +1,49 @@
-// Lot 6: Procedural 3D K2 trees & forests on Edmunds (src/shaders/edmunds-forest.wgsl).
-// Reuses the engine's 12 real 3D tree models (assets/trees/trees.bin via loadTreeAssets) placed deterministically
-// across Edmunds' oases, canyon rivers, coastal coves, semi-arid savannas, and alpine foothills.
-// Lazily loaded & allocated ONLY when approaching Edmunds (< 12 km); zero GPU cost elsewhere.
+// Lot 6 + AAA Botanical PBR K2 Flora (src/shaders/edmunds-forest.wgsl):
+// 24 curated ProcThreeTree species × 2 LODs (Hero LOD 0 < 135 m, Mid LOD 1 135–580 m) + 32-layer PBR Texture2DArray
+// (8 distinct barks + 24 species-specific leaves with Castaño alpha-coverage mipmaps), placed deterministically
+// across Edmunds' 5 vegetated biomes (oases, canyon rivers, coastal coves, alpine valleys, semi-arid savannas).
+// Lazily loaded & allocated ONLY when approaching Edmunds (< 20 km); zero GPU cost elsewhere.
 import { BRANDS_CAMP_Q } from "./camp";
 import { type PatchFrame, WOLF_SITE_Q, worldCell, worldRow, worldRowOf } from "./edmunds-props";
 import { MESH_STRIDE } from "./meshbox";
 import type { Vec3 } from "./physics";
 import { edmundsMacro, edmundsSample } from "./terrain";
-import { loadTreeAssets, type LoadedTreeAssets } from "./vegetation/tree-asset-load";
-import { TREE_VERTEX_BYTES } from "./vegetation/tree-assets";
-import { TREE_ASPECTS, TREE_MODEL_KINDS } from "./vegetation/tree-model";
+import {
+  buildMipChain,
+  EDMUNDS_FLORA_BARK_LAYERS,
+  EDMUNDS_FLORA_COUNT,
+  EDMUNDS_FLORA_SPECIES,
+  EDMUNDS_FLORA_TREE_COUNT,
+  EDMUNDS_FLORA_VERTEX_BYTES,
+  loadEdmundsFlora,
+  type LoadedEdmundsFlora,
+  type PackedFloraModel,
+} from "./vegetation/edmunds-flora";
 
-export const EDMUNDS_FOREST_PREPARE_KM = 20;
-export const EDMUNDS_FOREST_DRAW_KM = 12;
-/** Max instanced 3D trees per rebuilt near patch around the camera (dense multi-story AAA forests). */
-export const EDMUNDS_FOREST_CAP = 6500;
-/** Max instanced far + horizon canopy billboards stretching from 430 m all the way to 18 km! */
-export const EDMUNDS_FAR_FOREST_CAP = 22000;
-const PATCH_HALF_M = 580;
-const CELL_M = 11;
-const REBUILD_MOVE_M = 140;
+export const EDMUNDS_FOREST_PREPARE_KM = 32;
+export const EDMUNDS_FOREST_DRAW_KM = 28;
+/** Max instanced 3D flora + boulders per rebuilt near patch around the camera (dense multi-story AAA forests + understory). */
+export const EDMUNDS_FOREST_CAP = 12000;
+/** Max instanced far + horizon canopy impostors stretching from 0 m (dither-masked inside 3D forest) all the way to 28 km! */
+export const EDMUNDS_FAR_FOREST_CAP = 12000;
+const DEFAULT_NEAR_DIST = 720;
+const DEFAULT_LOD_DIST = 180;
+const DEFAULT_FAR_DIST_KM = 18;
+const UNDER_HALF_M = 160;
+const UNDER_CELL_M = 6.5;
+const CELL_M = 11.5;
+const REBUILD_MOVE_M = 210;
 const FAR_PATCH_HALF_M = 3600;
-const FAR_CELL_M = 32;
-const HORIZ_PATCH_HALF_M = 18000;
-const HORIZ_CELL_M = 160;
-const FAR_REBUILD_MOVE_M = 750;
-const MODELS = 12;
+const FAR_CELL_M = 74;
+const HORIZ_CELL_M = 340;
+const FAR_REBUILD_MOVE_M = 3200;
+const MODELS = EDMUNDS_FLORA_COUNT; // 24 curated botanical species
+const BUCKETS = MODELS * 2; // 48 buckets: speciesId * 2 + lod (0 = hero < 135 m, 1 = mid 135..580 m)
 const OBJ_SHADOW_SIZE = 2048;
 const OBJ_SHADOW_HALF_M = 360;
 const OBJ_SHADOW_DEPTH_M = 650;
 const MAX_CASTERS = 4;
-const U_BYTES = 208; // 13 * vec4f
+const U_BYTES = 224; // 14 * vec4f (fits inside 256 B uniform alignment)
 const TSH_BYTES = 112; // 7 * vec4f
 
 export interface EdmundsShadowCaster {
@@ -73,10 +86,20 @@ export interface EdmundsForestView {
   terrainShadow?: EdmundsTerrainShadow;
   /** Static 3D meshes (Brand's Camp, stone arches, basalt, Wolf's Lander, stations, rovers) rendered into the unified shadow map. */
   casters?: readonly EdmundsShadowCaster[];
+  /** True camera altitude above local Edmunds terrain [m] (gates near trees, shadows, birds & particles at high altitude). */
+  aglM?: number;
+  /** User-configurable 3D forest reach [m] (250..1400, default 720). */
+  treeDist?: number;
+  /** User-configurable Hero LOD 0 distance [m] (60..400, default 180). */
+  treeLod?: number;
+  /** User-configurable far impostor forest horizon reach [km] (4..28, default 18). */
+  farTreeDistKm?: number;
+  /** User-configurable forest density multiplier (0.4..1.6, default 1.0). */
+  treeDensity?: number;
 }
 
 export interface TreePlacement {
-  /** Per-model instance arrays (model 0..11), each instance = 8 floats (inst0, inst1). */
+  /** Per-(species, lod) instance arrays (48 buckets = 24 species × 2 LODs), each instance = 8 floats (inst0, inst1). */
   byModel: Float32Array<ArrayBuffer>[];
   counts: number[];
   total: number;
@@ -99,11 +122,24 @@ const unitV = (v: Vec3): Vec3 => {
 const dotV = (a: Vec3, b: Vec3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const crossV = (a: Vec3, b: Vec3): Vec3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 
+export interface EdmundsForestConfig {
+  nearDist?: number;
+  lodDist?: number;
+  farDistM?: number;
+  density?: number;
+}
+
 /**
  * Pure deterministic procedural placement of K2-adapted 3D trees around `camBodyM` on Edmunds.
  * Unit-testable without WebGPU.
  */
-export function placeEdmundsTrees(camBodyM: Vec3, mR: number): TreePlacement {
+export function placeEdmundsTrees(camBodyM: Vec3, mR: number, cfg?: EdmundsForestConfig): TreePlacement {
+  const nearDist = Math.max(250, Math.min(1400, cfg?.nearDist ?? DEFAULT_NEAR_DIST));
+  const lodDist = Math.max(60, Math.min(nearDist * 0.85, cfg?.lodDist ?? DEFAULT_LOD_DIST));
+  const density = Math.max(0.4, Math.min(1.6, cfg?.density ?? 1));
+  const cellM = CELL_M / Math.sqrt(density);
+  const underCellM = UNDER_CELL_M / Math.sqrt(density);
+
   const up = unitV(camBodyM);
   const east = Math.hypot(up[0], up[1]) > 1e-4 ? unitV([-up[1], up[0], 0]) : ([1, 0, 0] as Vec3);
   const south = unitV(crossV(east, up));
@@ -112,10 +148,10 @@ export function placeEdmundsTrees(camBodyM: Vec3, mR: number): TreePlacement {
   // World-locked cells so tree positions NEVER pop/swim as the camera moves (edmunds-props.ts forWorldCells: each row cut at its own
   // latitude — before 20 Dec 2026, at the camera's: the trees slid east-west as it went north or south)
   const F: PatchFrame = { up, east, south, origin };
-  const baseJ = worldRowOf(F, mR, CELL_M);
-  const halfCells = Math.floor(PATCH_HALF_M / CELL_M);
+  const baseJ = worldRowOf(F, mR, cellM);
+  const halfCells = Math.floor(nearDist / cellM);
 
-  const buckets: number[][] = Array.from({ length: MODELS }, () => []);
+  const buckets: number[][] = Array.from({ length: BUCKETS }, () => []);
   let total = 0;
 
   // Quick macro rejection: skip deep open ocean, polar ice caps, high volcanic zones & dry sand ergs
@@ -151,18 +187,19 @@ export function placeEdmundsTrees(camBodyM: Vec3, mR: number): TreePlacement {
 
   for (let dj = -halfCells; dj <= halfCells && total < EDMUNDS_FOREST_CAP; dj++) {
     const cj = baseJ + dj;
-    const row = worldRow(F, mR, CELL_M, cj);
+    const row = worldRow(F, mR, cellM, cj);
     for (let di = -halfCells; di <= halfCells && total < EDMUNDS_FOREST_CAP; di++) {
       const ci = row.baseI + di;
       const r0 = hash2(ci, cj, 1);
 
-      const jx = (hash2(ci, cj, 2) - 0.5) * CELL_M * 0.88;
-      const jz = (hash2(ci, cj, 3) - 0.5) * CELL_M * 0.88;
-      const { q, lx, lz } = worldCell(F, mR, CELL_M, ci, cj, row.k, jx, jz);
+      const jx = (hash2(ci, cj, 2) - 0.5) * cellM * 0.88;
+      const jz = (hash2(ci, cj, 3) - 0.5) * cellM * 0.88;
+      const { q, lx, lz } = worldCell(F, mR, cellM, ci, cj, row.k, jx, jz);
       const d2 = lx * lx + lz * lz;
-      if (d2 > PATCH_HALF_M * PATCH_HALF_M) continue;
-      // Full wall-to-wall density within 320 m; gracefully thin distant perimeter (> 320 m) to keep CPU & cap focused nearby
-      if (d2 > 320 * 320 && hash2(ci, cj, 9) > 0.52) continue;
+      if (d2 > nearDist * nearDist) continue;
+      // Smoothly thin only the far outer skirt (> 62% of nearDist) so density flows naturally into the far impostors
+      const thinR = nearDist * 0.62;
+      if (d2 > thinR * thinR && hash2(ci, cj, 9) > 0.64) continue;
 
       // Clear Brand's Camp landing terrace (145 m) and Wolf Edmunds' crash site clearing (58 m)
       if (Math.hypot(q[0] - BRANDS_CAMP_Q[0], q[1] - BRANDS_CAMP_Q[1], q[2] - BRANDS_CAMP_Q[2]) < 2.3e-5) continue;
@@ -181,68 +218,142 @@ export function placeEdmundsTrees(camBodyM: Vec3, mR: number): TreePlacement {
       const groveVal = grove(ci, cj);
       const woodlandZone = fertility <= 0.16 && m.humid > 0.32 && s.h < 1350 && groveVal > 0.38;
 
-      // Biome forest composition & natural full-canopy proportions
+      // Biome botanical composition (24 distinct ProcThreeTree species across 5 K2 biomes!)
       let prob = 0;
-      let modelIdx = 0;
+      let speciesId = 0;
       let pal = 0;
-      let height = 14;
-      let crownRatio = 0.42; // real physical crownRadius / height
       const r1 = hash2(ci, cj, 4);
       const r2 = hash2(ci, cj, 5);
       const r3 = hash2(ci, cj, 6);
 
       if (alpineZone) {
-        // Dense mountain conifer taiga climbing alpine valleys up to the snowline
+        // Biome 3 — Alpine Taiga: Sitka Spruce (15), Silver Fir (16), gnarled Andean Polylepis (17), Alpine Rose (18)
         prob = (0.48 + 0.44 * groveVal) * Math.max(0, Math.min(1, (3650 - s.h) / 550));
-        modelIdx = r1 < 0.65 ? 2 : r1 < 0.88 ? 3 : 8; // Broad/slender conifers + alpine bushes
+        speciesId = r1 < 0.4 ? 15 : r1 < 0.72 ? 16 : r1 < 0.88 ? 17 : 18;
         pal = 3;
-        height = modelIdx === 8 ? 2.6 + r2 * 2.4 : 12 + r2 * 15;
-        crownRatio = modelIdx === 8 ? 0.85 : 0.28 + 0.08 * r3;
       } else if (fertility > 0.16) {
-        // True dense lush K2 forest canopy (75-95% fill in groves, overlapping crowns + understory!)
+        // Dense lush K2 multi-story forest canopy (75-95% fill in groves, overlapping crowns + understory!)
         prob = Math.min(0.94, 0.36 + 0.54 * Math.min(fertility * 1.4, 1) * (0.55 + 0.55 * groveVal));
-        if (latAbs < 0.45 && s.h < 75 && r1 < 0.58) {
-          // Dense equatorial turquoise-lagoon palm & coastal umbrella-pine groves + undergrowth
-          modelIdx = r1 < 0.32 ? 6 : r1 < 0.48 ? 4 : r1 < 0.54 ? 7 : 8;
+        if (latAbs < 0.45 && s.h < 75 && r1 < 0.78) {
+          // Biome 2 — Equatorial Coast: Coconut Palm (10), Traveller's Tree (11), Stone Pine (12), Red Mangrove (13), Silver Tree Fern (14)
+          speciesId = r1 < 0.24 ? 10 : r1 < 0.38 ? 11 : r1 < 0.54 ? 12 : r1 < 0.68 ? 13 : 14;
           pal = 2;
-          height = modelIdx === 8 ? 2.4 + r2 * 2.8 : 10 + r2 * 11;
-          crownRatio = modelIdx === 8 ? 0.9 : 0.4 + 0.1 * r3;
         } else if (s.canyon > 0.22) {
-          // Rich canyon gallery woodland: wide amber broadleafs, umbrella pines, columnar cypresses & shrubs
-          modelIdx = r1 < 0.44 ? 0 : r1 < 0.72 ? 4 : r1 < 0.86 ? 10 : 8;
+          // Biome 1 — Canyon Gallery: Ghost Gum (5), Cedar of Lebanon (6), Aleppo Pine (7), Italian Cypress (8), Gum Rockrose (9)
+          speciesId = r1 < 0.26 ? 5 : r1 < 0.5 ? 6 : r1 < 0.72 ? 7 : r1 < 0.86 ? 8 : 9;
           pal = 1;
-          height = modelIdx === 8 ? 2.8 + r2 * 2.8 : 12 + r2 * 14;
-          crownRatio = modelIdx === 8 ? 0.88 : modelIdx === 10 ? 0.22 : 0.42 + 0.12 * r3;
         } else {
-          // Deep K2 olive-emerald oasis forests: multi-story broad oak-like canopies + tall emergents + bushes
-          modelIdx = r1 < 0.54 ? 0 : r1 < 0.74 ? 4 : r1 < 0.84 ? 1 : 8;
+          // Biome 0 — K2 Oasis Forest: Australian Boab (0), Dragon's Blood Tree (1), Indian Banyan (2), Wollemi Pine (3), Tree Fern (4)
+          speciesId = r1 < 0.18 ? 0 : r1 < 0.32 ? 1 : r1 < 0.6 ? 2 : r1 < 0.8 ? 3 : 4;
           pal = 0;
-          height = modelIdx === 8 ? 2.6 + r2 * 3.0 : 12 + r2 * 15;
-          crownRatio = modelIdx === 8 ? 0.9 : 0.42 + 0.14 * r3;
         }
       } else if (woodlandZone) {
-        // Clustered highland acacia & umbrella-pine savanna woods
-        prob = 0.22 + 0.42 * (groveVal - 0.38) * 1.6;
-        modelIdx = r1 < 0.58 ? 4 : r1 < 0.82 ? 0 : 8;
+        // Biome 4 — Highland Savanna & Arid: Flat-top Acacia (19), Joshua Tree (20), Quiver Tree (21), Desert Oak (22), Mulga (23)
+        prob = 0.24 + 0.44 * (groveVal - 0.38) * 1.6;
+        speciesId = r1 < 0.32 ? 19 : r1 < 0.48 ? 20 : r1 < 0.62 ? 21 : r1 < 0.82 ? 22 : 23;
         pal = 4;
-        height = modelIdx === 8 ? 2.4 + r2 * 2.4 : 9 + r2 * 10;
-        crownRatio = modelIdx === 8 ? 0.92 : 0.44 + 0.12 * r3;
       } else {
         continue;
       }
 
       if (r0 > prob) continue;
 
-      // Exact local Y including spherical curvature sag -(lx²+lz²)/(2*mR) and 0.85 m slope root embed
-      const ly = s.h - d2 / (2 * mR) - 0.85;
-      const kind = TREE_MODEL_KINDS[Math.floor(modelIdx / 2)]!;
-      const asp = TREE_ASPECTS[kind]![modelIdx % 2]!;
-      // Canonical tree model has horizontal radius = `asp`; pass `sx = physicalCrownRadius / asp` capped at 1.85*H
-      const sx = Math.min((height * crownRatio * (0.85 + 0.3 * r3)) / Math.max(asp, 0.05), height * 1.85);
+      const sp = EDMUNDS_FLORA_SPECIES[speciesId]!;
+      const height = sp.minH + r2 * (sp.maxH - sp.minH);
+      // Authentic botanical aspect ratio (KTF1 models are normalized by height = 1) with natural ±12% horizontal variation
+      const sx = height * (0.88 + 0.24 * r3);
+      // Exact local Y including spherical curvature sag -(lx²+lz²)/(2*mR) and root embed (scaled to plant height)
+      const sinkM = sp.role === "shrub" || sp.role === "understory" ? 0.25 : 0.75;
+      const ly = s.h - d2 / (2 * mR) - sinkM;
       const yaw = hash2(ci, cj, 7) * Math.PI * 2;
       const seed = hash2(ci, cj, 8);
+      const lod = d2 <= lodDist * lodDist ? 0 : 1;
 
-      buckets[modelIdx]!.push(lx, ly, lz, height, sx, yaw, pal, seed);
+      buckets[speciesId * 2 + lod]!.push(lx, ly, lz, height, sx, yaw, pal, seed);
+      total++;
+    }
+  }
+
+  // Pass 2: Dense near-field understory (ferns & forest-floor shrubs) + ProcThreeTree PBR geological boulders (0..160 m)
+  // (its cells as wide as `underCellM` — before 21 Dec 2026 they were cut at UNDER_CELL_M whatever the density, against the
+  // half-width taken from `underCellM`)
+  const uBaseJ = worldRowOf(F, mR, underCellM);
+  const uHalf = Math.floor(UNDER_HALF_M / underCellM);
+  const underCap = Math.min(EDMUNDS_FOREST_CAP, total + Math.round(1150 * density));
+  for (let dj = -uHalf; dj <= uHalf && total < underCap; dj++) {
+    const cj = uBaseJ + dj;
+    const row = worldRow(F, mR, underCellM, cj);
+    for (let di = -uHalf; di <= uHalf && total < underCap; di++) {
+      const ci = row.baseI + di;
+      const r0 = hash2(ci, cj, 81);
+      if (r0 > 0.34) continue;
+
+      const jx = (hash2(ci, cj, 82) - 0.5) * underCellM * 0.85;
+      const jz = (hash2(ci, cj, 83) - 0.5) * underCellM * 0.85;
+      const { q, lx, lz } = worldCell(F, mR, underCellM, ci, cj, row.k, jx, jz);
+      const d2 = lx * lx + lz * lz;
+      if (d2 > UNDER_HALF_M * UNDER_HALF_M || d2 < 9.0) continue; // keep 3 m immediate player spawn clear
+
+      if (Math.hypot(q[0] - BRANDS_CAMP_Q[0], q[1] - BRANDS_CAMP_Q[1], q[2] - BRANDS_CAMP_Q[2]) < 2.3e-5) continue;
+      if (Math.hypot(q[0] - WOLF_SITE_Q[0], q[1] - WOLF_SITE_Q[1], q[2] - WOLF_SITE_Q[2]) < 9.2e-6) continue;
+
+      const s = edmundsSample(q, mR, 4);
+      if (s.depth > 0 || s.h < 2.2) continue;
+      const m = s.macro;
+      if (m.polar > 0.42) continue;
+
+      const latAbs = Math.abs(q[2]);
+      const canyonFert = s.canyon * Math.max(0, Math.min(1, (290 - s.h) / 240));
+      const coastLush = s.h < 130 && latAbs < 0.58 && m.humid > 0.28 ? (1 - s.h / 130) * 0.72 : 0;
+      const fertility = Math.max(m.oasis, canyonFert * 0.95, coastLush);
+      const alpineZone = m.tect > 0.12 && s.h > 1150 && s.h < 3650;
+      const r1 = hash2(ci, cj, 84);
+      const r2 = hash2(ci, cj, 85);
+      const r3 = hash2(ci, cj, 86);
+
+      let speciesId = -1;
+      let pal = 4;
+      if (m.volc > 0.32) {
+        // Volcanic caldera: scattered Volcanic Scoria & Columnar Basalt boulders
+        if (r0 > 0.16) continue;
+        speciesId = r1 < 0.65 ? 28 : 25;
+        pal = 3;
+      } else if (alpineZone) {
+        if (r0 > 0.24) continue;
+        speciesId = r1 < 0.48 ? 18 : r1 < 0.88 ? 24 : 31; // Alpine Rose + Granite Boulder + Fallen Alpine Trunk
+        pal = 3;
+      } else if (fertility > 0.16) {
+        if (latAbs < 0.45 && s.h < 75) {
+          speciesId = r1 < 0.56 ? 14 : r1 < 0.9 ? 27 : 30; // Coastal Silver Tree Fern + Limestone + Fallen Log
+          pal = 2;
+        } else if (s.canyon > 0.22) {
+          speciesId = r1 < 0.48 ? 9 : r1 < 0.88 ? 26 : 30; // Canyon Gum Rockrose + Red Sandstone + Fallen Log
+          pal = 1;
+        } else {
+          speciesId = r1 < 0.58 ? 4 : r1 < 0.86 ? 25 : 30; // Oasis Tree Fern + Basalt Boulder + Fallen Oasis Log
+          pal = 0;
+        }
+      } else if (m.erg <= 0.45) {
+        // Arid mesas, savannas & rocky hills: Mulga scrub + Red Sandstone / Desert Ironstone boulders
+        if (r0 > 0.14) continue;
+        speciesId = r1 < 0.35 ? 23 : r1 < 0.7 ? 26 : 29;
+        pal = 4;
+      } else {
+        continue;
+      }
+
+      const sp = EDMUNDS_FLORA_SPECIES[speciesId]!;
+      const isRock = sp.role === "rock";
+      const isLog = sp.role === "log";
+      const height = sp.minH + r2 * (sp.maxH - sp.minH);
+      const sx = height * (isRock ? 0.9 + 0.45 * r3 : isLog ? 1.0 + 0.25 * r3 : 0.85 + 0.3 * r3);
+      const sinkM = isRock ? height * 0.22 : isLog ? 0.18 : 0.25;
+      const ly = s.h - d2 / (2 * mR) - sinkM;
+      const yaw = hash2(ci, cj, 87) * Math.PI * 2;
+      const seed = hash2(ci, cj, 88);
+      const lod = d2 <= 75 * 75 ? 0 : 1;
+
+      buckets[speciesId * 2 + lod]!.push(lx, ly, lz, height, sx, yaw, pal, seed);
       total++;
     }
   }
@@ -272,15 +383,22 @@ export interface FarTreePlacement {
  * Uses the exact same biome/grove rules as `placeEdmundsTrees` so near 3D trees blend seamlessly into
  * continuous valleys and mountain forests stretching out to 3.6 km. Unit-testable without WebGPU.
  */
-export function placeEdmundsFarTrees(camBodyM: Vec3, mR: number): FarTreePlacement {
+export function placeEdmundsFarTrees(camBodyM: Vec3, mR: number, cfg?: EdmundsForestConfig): FarTreePlacement {
+  const farDistM = Math.max(4000, Math.min(28000, cfg?.farDistM ?? DEFAULT_FAR_DIST_KM * 1000));
+  const density = Math.max(0.4, Math.min(1.6, cfg?.density ?? 1));
+  const farCellM = FAR_CELL_M / Math.sqrt(Math.max(0.5, density));
+  const horizCellM = HORIZ_CELL_M / Math.sqrt(Math.max(0.5, density));
+  const farPatchHalf = Math.min(FAR_PATCH_HALF_M, farDistM);
+
   const up = unitV(camBodyM);
   const east = Math.hypot(up[0], up[1]) > 1e-4 ? unitV([-up[1], up[0], 0]) : ([1, 0, 0] as Vec3);
   const south = unitV(crossV(east, up));
   const origin: Vec3 = [up[0] * mR, up[1] * mR, up[2] * mR];
 
+  // (world-locked cells, each row at its own latitude: edmunds-props.ts forWorldCells)
   const F: PatchFrame = { up, east, south, origin };
-  const baseJ = worldRowOf(F, mR, FAR_CELL_M);
-  const halfCells = Math.floor(FAR_PATCH_HALF_M / FAR_CELL_M);
+  const baseJ = worldRowOf(F, mR, farCellM);
+  const halfCells = Math.floor(farPatchHalf / farCellM);
 
   const mCam = edmundsMacro(up);
   if (mCam.polar > 0.65) {
@@ -289,30 +407,32 @@ export function placeEdmundsFarTrees(camBodyM: Vec3, mR: number): FarTreePlaceme
 
   const out: number[] = [];
   let total = 0;
-  const minD2 = 430 * 430;
-  const maxD2 = FAR_PATCH_HALF_M * FAR_PATCH_HALF_M;
+  // Cover right down to 0 m (shader dither-masks inside 3D forest when low, and fills smoothly under camera when high!)
+  const maxD2 = farPatchHalf * farPatchHalf;
 
   for (let dj = -halfCells; dj <= halfCells && total < EDMUNDS_FAR_FOREST_CAP; dj++) {
     const cj = baseJ + dj;
-    const row = worldRow(F, mR, FAR_CELL_M, cj);
+    const row = worldRow(F, mR, farCellM, cj);
     for (let di = -halfCells; di <= halfCells && total < EDMUNDS_FAR_FOREST_CAP; di++) {
       const ci = row.baseI + di;
-      const jx = (hash2(ci, cj, 42) - 0.5) * FAR_CELL_M * 0.85;
-      const jz = (hash2(ci, cj, 43) - 0.5) * FAR_CELL_M * 0.85;
-      const { q, lx, lz } = worldCell(F, mR, FAR_CELL_M, ci, cj, row.k, jx, jz);
-      const d2 = lx * lx + lz * lz;
-      if (d2 < minD2 || d2 > maxD2) continue;
-
       const r0 = hash2(ci, cj, 41);
-      if (r0 > 0.82) continue;
+      if (r0 > 0.86) continue;
+      const jx = (hash2(ci, cj, 42) - 0.5) * farCellM * 0.85;
+      const jz = (hash2(ci, cj, 43) - 0.5) * farCellM * 0.85;
+      const { q, lx, lz } = worldCell(F, mR, farCellM, ci, cj, row.k, jx, jz);
+      const d2 = lx * lx + lz * lz;
+      if (d2 > maxD2) continue;
 
       if (Math.hypot(q[0] - BRANDS_CAMP_Q[0], q[1] - BRANDS_CAMP_Q[1], q[2] - BRANDS_CAMP_Q[2]) < 2.3e-5) continue;
       if (Math.hypot(q[0] - WOLF_SITE_Q[0], q[1] - WOLF_SITE_Q[1], q[2] - WOLF_SITE_Q[2]) < 9.2e-6) continue;
 
-      const s = edmundsSample(q, mR, 2);
+      // Fast macro pre-cull: skip ocean, polar, volcanic & dry ergs BEFORE running 7-octave edmundsSample!
+      const m0 = edmundsMacro(q);
+      if (m0.landRaw < -0.02 || m0.polar > 0.38 || m0.volc > 0.36 || m0.erg > 0.45) continue;
+
+      const s = edmundsSample(q, mR, 80);
       if (s.depth > 0 || s.h < 2.2) continue;
       const m = s.macro;
-      if (m.polar > 0.38 || m.volc > 0.36 || m.erg > 0.45) continue;
 
       const latAbs = Math.abs(q[2]);
       const canyonFert = s.canyon * Math.max(0, Math.min(1, (290 - s.h) / 240));
@@ -323,27 +443,38 @@ export function placeEdmundsFarTrees(camBodyM: Vec3, mR: number): FarTreePlaceme
 
       let prob = 0;
       let pal = 0;
+      let speciesId = 0;
       let height = 18;
       let crownR = 13;
       const r1 = hash2(ci, cj, 44);
       const r2 = hash2(ci, cj, 45);
+      const r3 = hash2(ci, cj, 48);
       if (alpineZone) {
         prob = 0.72 * Math.max(0, Math.min(1, (3650 - s.h) / 550));
         pal = 3;
-        height = 16 + r1 * 14;
-        crownR = 10 + r2 * 6;
+        speciesId = r3 < 0.45 ? 15 : r3 < 0.8 ? 16 : 17;
+        height = 18 + r1 * 15;
+        crownR = 14 + r2 * 8;
       } else if (fertility > 0.16) {
-        prob = Math.min(0.82, 0.38 + 0.48 * Math.min(fertility * 1.4, 1));
-        if (latAbs < 0.45 && s.h < 75) pal = 2;
-        else if (s.canyon > 0.22) pal = 1;
-        else pal = 0;
-        height = 15 + r1 * 14;
-        crownR = 12 + r2 * 8;
+        prob = Math.min(0.86, 0.42 + 0.48 * Math.min(fertility * 1.4, 1));
+        if (latAbs < 0.45 && s.h < 75) {
+          pal = 2;
+          speciesId = r3 < 0.3 ? 10 : r3 < 0.48 ? 11 : r3 < 0.74 ? 12 : 13;
+        } else if (s.canyon > 0.22) {
+          pal = 1;
+          speciesId = r3 < 0.3 ? 5 : r3 < 0.58 ? 6 : r3 < 0.84 ? 7 : 8;
+        } else {
+          pal = 0;
+          speciesId = r3 < 0.22 ? 0 : r3 < 0.38 ? 1 : r3 < 0.72 ? 2 : 3;
+        }
+        height = 19 + r1 * 15;
+        crownR = 20 + r2 * 10;
       } else if (woodlandZone) {
-        prob = 0.26;
+        prob = 0.3;
         pal = 4;
-        height = 12 + r1 * 10;
-        crownR = 10 + r2 * 6;
+        speciesId = r3 < 0.4 ? 19 : r3 < 0.56 ? 20 : r3 < 0.72 ? 21 : 22;
+        height = 14 + r1 * 10;
+        crownR = 14 + r2 * 8;
       } else {
         continue;
       }
@@ -352,82 +483,98 @@ export function placeEdmundsFarTrees(camBodyM: Vec3, mR: number): FarTreePlaceme
       const ly = s.h - d2 / (2 * mR) - 1.2;
       const yaw = hash2(ci, cj, 46) * Math.PI * 2;
       const seed = hash2(ci, cj, 47);
-      out.push(lx, ly, lz, height, crownR, yaw, pal, seed);
+      out.push(lx, ly, lz, height, crownR, yaw, pal + speciesId * 8, seed);
       total++;
     }
   }
 
-  // Ring 3 (Horizon billboards: 3.2 km -> 18 km): multi-tree grove clumps covering entire distant valleys & mountainsides!
-  const hBaseJ = worldRowOf(F, mR, HORIZ_CELL_M);
-  const hHalf = Math.floor(HORIZ_PATCH_HALF_M / HORIZ_CELL_M);
-  const hMinD2 = 3200 * 3200;
-  const hMaxD2 = HORIZ_PATCH_HALF_M * HORIZ_PATCH_HALF_M;
-  for (let dj = -hHalf; dj <= hHalf && total < EDMUNDS_FAR_FOREST_CAP; dj++) {
-    const cj = hBaseJ + dj;
-    const row = worldRow(F, mR, HORIZ_CELL_M, cj);
-    for (let di = -hHalf; di <= hHalf && total < EDMUNDS_FAR_FOREST_CAP; di++) {
-      const ci = row.baseI + di;
-      const jx = (hash2(ci, cj, 62) - 0.5) * HORIZ_CELL_M * 0.85;
-      const jz = (hash2(ci, cj, 63) - 0.5) * HORIZ_CELL_M * 0.85;
-      const { q, lx, lz } = worldCell(F, mR, HORIZ_CELL_M, ci, cj, row.k, jx, jz);
-      const d2 = lx * lx + lz * lz;
-      if (d2 < hMinD2 || d2 > hMaxD2) continue;
+  // Ring 3 (Horizon billboards: 3.4 km -> farDistM): multi-tree grove clumps covering entire distant valleys & mountainsides!
+  if (farDistM > 3600) {
+    const hBaseJ = worldRowOf(F, mR, horizCellM);
+    const hHalf = Math.floor(farDistM / horizCellM);
+    const hMinD2 = 3400 * 3400;
+    const hMaxD2 = farDistM * farDistM;
+    for (let dj = -hHalf; dj <= hHalf && total < EDMUNDS_FAR_FOREST_CAP; dj++) {
+      const cj = hBaseJ + dj;
+      const row = worldRow(F, mR, horizCellM, cj);
+      for (let di = -hHalf; di <= hHalf && total < EDMUNDS_FAR_FOREST_CAP; di++) {
+        const ci = row.baseI + di;
+        const r0 = hash2(ci, cj, 61);
+        if (r0 > 0.76) continue;
+        const jx = (hash2(ci, cj, 62) - 0.5) * horizCellM * 0.85;
+        const jz = (hash2(ci, cj, 63) - 0.5) * horizCellM * 0.85;
+        const { q, lx, lz } = worldCell(F, mR, horizCellM, ci, cj, row.k, jx, jz);
+        const d2 = lx * lx + lz * lz;
+        if (d2 < hMinD2 || d2 > hMaxD2) continue;
 
-      const r0 = hash2(ci, cj, 61);
-      if (r0 > 0.72) continue;
+        const m0 = edmundsMacro(q);
+        if (m0.landRaw < -0.02 || m0.polar > 0.38 || m0.volc > 0.36 || m0.erg > 0.45) continue;
 
-      const s = edmundsSample(q, mR, 1);
-      if (s.depth > 0 || s.h < 2.2) continue;
-      const m = s.macro;
-      if (m.polar > 0.38 || m.volc > 0.36 || m.erg > 0.45) continue;
+        const s = edmundsSample(q, mR, 350);
+        if (s.depth > 0 || s.h < 2.2) continue;
+        const m = s.macro;
 
-      const latAbs = Math.abs(q[2]);
-      const canyonFert = s.canyon * Math.max(0, Math.min(1, (290 - s.h) / 240));
-      const coastLush = s.h < 130 && latAbs < 0.58 && m.humid > 0.28 ? (1 - s.h / 130) * 0.72 : 0;
-      const fertility = Math.max(m.oasis, canyonFert * 0.95, coastLush);
-      const alpineZone = m.tect > 0.12 && s.h > 1150 && s.h < 3650;
-      const woodlandZone = fertility <= 0.16 && m.humid > 0.32 && s.h < 1350;
+        const latAbs = Math.abs(q[2]);
+        const canyonFert = s.canyon * Math.max(0, Math.min(1, (290 - s.h) / 240));
+        const coastLush = s.h < 130 && latAbs < 0.58 && m.humid > 0.28 ? (1 - s.h / 130) * 0.72 : 0;
+        const fertility = Math.max(m.oasis, canyonFert * 0.95, coastLush);
+        const alpineZone = m.tect > 0.12 && s.h > 1150 && s.h < 3650;
+        const woodlandZone = fertility <= 0.16 && m.humid > 0.32 && s.h < 1350;
 
-      let prob = 0;
-      let pal = 0;
-      const r1 = hash2(ci, cj, 64);
-      const r2 = hash2(ci, cj, 65);
-      if (alpineZone) {
-        prob = 0.68 * Math.max(0, Math.min(1, (3650 - s.h) / 550));
-        pal = 3;
-      } else if (fertility > 0.16) {
-        prob = Math.min(0.72, 0.36 + 0.44 * Math.min(fertility * 1.4, 1));
-        pal = latAbs < 0.45 && s.h < 75 ? 2 : s.canyon > 0.22 ? 1 : 0;
-      } else if (woodlandZone) {
-        prob = 0.24;
-        pal = 4;
-      } else {
-        continue;
+        let prob = 0;
+        let pal = 0;
+        let speciesId = 0;
+        const r1 = hash2(ci, cj, 64);
+        const r2 = hash2(ci, cj, 65);
+        const r3 = hash2(ci, cj, 68);
+        if (alpineZone) {
+          prob = 0.68 * Math.max(0, Math.min(1, (3650 - s.h) / 550));
+          pal = 3;
+          speciesId = r3 < 0.5 ? 15 : 16;
+        } else if (fertility > 0.16) {
+          prob = Math.min(0.72, 0.36 + 0.44 * Math.min(fertility * 1.4, 1));
+          if (latAbs < 0.45 && s.h < 75) {
+            pal = 2;
+            speciesId = r3 < 0.4 ? 10 : r3 < 0.75 ? 12 : 13;
+          } else if (s.canyon > 0.22) {
+            pal = 1;
+            speciesId = r3 < 0.35 ? 5 : r3 < 0.7 ? 6 : 7;
+          } else {
+            pal = 0;
+            speciesId = r3 < 0.25 ? 0 : r3 < 0.7 ? 2 : 3;
+          }
+        } else if (woodlandZone) {
+          prob = 0.24;
+          pal = 4;
+          speciesId = r3 < 0.55 ? 19 : 22;
+        } else {
+          continue;
+        }
+        if (r0 > prob) continue;
+
+        // Multi-tree forest grove clump billboard (65-115 m wide, 22-36 m tall) covering the entire horizon!
+        const ly = s.h - d2 / (2 * mR) - 2.5;
+        const height = 22 + r1 * 15;
+        const crownR = 46 + r2 * 38;
+        const yaw = hash2(ci, cj, 66) * Math.PI * 2;
+        const seed = hash2(ci, cj, 67);
+        out.push(lx, ly, lz, height, crownR, yaw, pal + speciesId * 8, seed);
+        total++;
       }
-      if (r0 > prob) continue;
-
-      // Multi-tree forest grove clump billboard (65-115 m wide, 22-36 m tall) covering the entire horizon!
-      const ly = s.h - d2 / (2 * mR) - 2.5;
-      const height = 22 + r1 * 15;
-      const crownR = 46 + r2 * 38;
-      const yaw = hash2(ci, cj, 66) * Math.PI * 2;
-      const seed = hash2(ci, cj, 67);
-      out.push(lx, ly, lz, height, crownR, yaw, pal, seed);
-      total++;
     }
   }
   return { instances: new Float32Array(out), count: total, origin, east, up, south };
 }
 
-/** 3-card crossed canopy mesh (12 vertices, 18 indices) for far-distance forest impostors. */
+/** 3-card crossed ProcThreeTree impostor mesh (12 vertices, 18 indices) mapped to our 2x2 multi-angle atlas. */
 function makeFarCardMesh(): { verts: Float32Array<ArrayBuffer>; idx: Uint16Array<ArrayBuffer> } {
   const verts = new Float32Array([
-    // Card 1: vertical X-Y plane
-    -1, 0, 0, 0, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1, 1, -1, 1, 0, 0, 1,
-    // Card 2: vertical Z-Y plane (90° crossed)
-    0, 0, -1, 0, 0, 0, 0, 1, 1, 0, 0, 1, 1, 1, 1, 0, 1, -1, 0, 1,
-    // Card 3: horizontal crown top cap (for aerial/high-angle forest views!)
-    -1, 0.68, -1, 0, 0.2, 1, 0.68, -1, 1, 0.2, 1, 0.68, 1, 1, 1, -1, 0.68, 1, 0, 1,
+    // Card 1: vertical X-Y plane -> Tile (0,0) Front 0° [u: 0.004..0.496, v: 0.496 (base) .. 0.004 (top)]
+    -1, 0, 0, 0.004, 0.496, 1, 0, 0, 0.496, 0.496, 1, 1, 0, 0.496, 0.004, -1, 1, 0, 0.004, 0.004,
+    // Card 2: vertical Z-Y plane (90° crossed) -> Tile (1,0) Side 90° [u: 0.504..0.996, v: 0.496 .. 0.004]
+    0, 0, -1, 0.504, 0.496, 0, 0, 1, 0.996, 0.496, 0, 1, 1, 0.996, 0.004, 0, 1, -1, 0.504, 0.004,
+    // Card 3: horizontal crown top cap -> Tile (1,1) Top-Down 90° [u: 0.504..0.996, v: 0.504..0.996]
+    -1, 0.66, -1, 0.504, 0.504, 1, 0.66, -1, 0.996, 0.504, 1, 0.66, 1, 0.996, 0.996, -1, 0.66, 1, 0.504, 0.996,
   ]);
   const idx = new Uint16Array([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7, 8, 9, 10, 8, 10, 11]);
   return { verts, idx };
@@ -440,19 +587,31 @@ interface Gpu {
   terUniform: GPUBuffer;
   pipe: GPURenderPipeline;
   farPipe: GPURenderPipeline;
+  partPipe: GPURenderPipeline;
+  partMotionPipe: GPURenderPipeline;
+  birdPipe: GPURenderPipeline;
+  birdMotionPipe: GPURenderPipeline;
   sunPipe: GPURenderPipeline;
   meshSunPipe: GPURenderPipeline;
   groundShPipe: GPURenderPipeline;
   objShadowTex: GPUTexture;
   terShadowDummy: GPUTexture;
   shadowSamp: GPUSampler;
+  floraAlbTex: GPUTexture;
+  floraNormTex: GPUTexture;
+  impAlbTex: GPUTexture;
+  impNormTex: GPUTexture;
+  floraSamp: GPUSampler;
   sunGroups: GPUBindGroup[];
+  sunG1: GPUBindGroup;
   meshSunGroups: GPUBindGroup[];
   vbuf: GPUBuffer;
   ibuf: GPUBuffer;
   farVbuf: GPUBuffer;
   farIbuf: GPUBuffer;
-  assets: LoadedTreeAssets;
+  flora: LoadedEdmundsFlora;
+  /** Fast O(1) lookup: modelTable[speciesId * 2 + lod] */
+  modelTable: PackedFloraModel[];
 }
 
 export class EdmundsForestRenderer {
@@ -468,6 +627,10 @@ export class EdmundsForestRenderer {
     groups: GPUBindGroup[];
     farGroups: GPUBindGroup[];
     groundShGroups: GPUBindGroup[];
+    partGroups: GPUBindGroup[];
+    partMotionGroup: GPUBindGroup;
+    birdGroups: GPUBindGroup[];
+    birdMotionGroup: GPUBindGroup;
     sceneDepth: GPUBuffer;
   } | null = null;
   private shBind: {
@@ -476,14 +639,16 @@ export class EdmundsForestRenderer {
     groundG1: GPUBindGroup;
     farG1: GPUBindGroup;
   } | null = null;
-  private instBufs: (GPUBuffer | null)[] = Array.from({ length: MODELS }, () => null);
-  private instCaps: number[] = Array.from({ length: MODELS }, () => 0);
+  private instBufs: (GPUBuffer | null)[] = Array.from({ length: BUCKETS }, () => null);
+  private instCaps: number[] = Array.from({ length: BUCKETS }, () => 0);
   private farInstBuf: GPUBuffer | null = null;
   private farInstCap = 0;
   private patch: TreePlacement | null = null;
   private patchCam: Vec3 | null = null;
+  private patchSig = "";
   private farPatch: FarTreePlacement | null = null;
   private farPatchCam: Vec3 | null = null;
+  private farPatchSig = "";
   private objShadowReady = false;
   /** Cached 2048² object shadow frustum: rebaked only when camera moves > 45 m, sun turns > 0.23°, or casters/patch change (0 ms steady-state!). */
   private bakedShadow: {
@@ -508,12 +673,12 @@ export class EdmundsForestRenderer {
     return (this.preparing ??= (async () => {
       try {
         const d = this.device;
-        const assets = await loadTreeAssets();
+        const flora = await loadEdmundsFlora();
         if (!this.gpu) {
           const module = d.createShaderModule({ code: this.wgsl, label: "edmunds 3d forest" });
           const treeBuffers: GPUVertexBufferLayout[] = [
             {
-              arrayStride: TREE_VERTEX_BYTES,
+              arrayStride: EDMUNDS_FLORA_VERTEX_BYTES,
               attributes: [
                 { shaderLocation: 0, offset: 0, format: "unorm16x4" },
                 { shaderLocation: 1, offset: 8, format: "snorm16x2" },
@@ -533,104 +698,240 @@ export class EdmundsForestRenderer {
             color: { srcFactor: "one", dstFactor: "one-minus-src-alpha", operation: "add" },
             alpha: { srcFactor: "zero", dstFactor: "one", operation: "add" },
           };
-          const [pipe, farPipe, sunPipe, meshSunPipe, groundShPipe] = await Promise.all([
-            d.createRenderPipelineAsync({
-              label: "edmunds 3d forest",
-              layout: "auto",
-              vertex: { module, entryPoint: "vs", buffers: treeBuffers },
-              fragment: { module, entryPoint: "fs", targets: [{ format: "rgba16float", blend: premulBlend }] },
-              primitive: { topology: "triangle-list", cullMode: "none" },
-              depthStencil: { format: "depth24plus", depthWriteEnabled: true, depthCompare: "less" },
-            }),
-            d.createRenderPipelineAsync({
-              label: "edmunds far forest impostors",
-              layout: "auto",
-              vertex: {
-                module,
-                entryPoint: "vsFar",
-                buffers: [
-                  {
-                    arrayStride: 20,
-                    attributes: [
-                      { shaderLocation: 0, offset: 0, format: "float32x3" },
-                      { shaderLocation: 1, offset: 12, format: "float32x2" },
-                    ],
-                  },
-                  {
-                    arrayStride: 32,
-                    stepMode: "instance",
-                    attributes: [
-                      { shaderLocation: 2, offset: 0, format: "float32x4" },
-                      { shaderLocation: 3, offset: 16, format: "float32x4" },
-                    ],
-                  },
-                ],
-              },
-              fragment: { module, entryPoint: "fsFar", targets: [{ format: "rgba16float", blend: premulBlend }] },
-              primitive: { topology: "triangle-list", cullMode: "none" },
-              depthStencil: { format: "depth24plus", depthWriteEnabled: true, depthCompare: "less" },
-            }),
-            d.createRenderPipelineAsync({
-              label: "edmunds forest sun shadow",
-              layout: "auto",
-              vertex: { module, entryPoint: "vsSun", buffers: treeBuffers },
-              fragment: { module, entryPoint: "fsSun", targets: [] },
-              primitive: { topology: "triangle-list", cullMode: "none" },
-              depthStencil: {
-                format: "depth32float",
-                depthWriteEnabled: true,
-                depthCompare: "less",
-                depthBias: 2,
-                depthBiasSlopeScale: 2.0,
-              },
-            }),
-            d.createRenderPipelineAsync({
-              label: "edmunds mesh sun shadow",
-              layout: "auto",
-              vertex: {
-                module,
-                entryPoint: "vsMeshSun",
-                buffers: [
-                  {
-                    arrayStride: MESH_STRIDE,
-                    attributes: [
-                      { shaderLocation: 0, offset: 0, format: "float32x3" },
-                      // (the surface kind in its alpha: the Sky-Mantas cast none — edmunds-forest.wgsl vsMeshSun)
-                      { shaderLocation: 2, offset: 16, format: "unorm8x4" },
-                    ],
-                  },
-                ],
-              },
-              primitive: { topology: "triangle-list", cullMode: "none" },
-              depthStencil: {
-                format: "depth32float",
-                depthWriteEnabled: true,
-                depthCompare: "less",
-                depthBias: 2,
-                depthBiasSlopeScale: 2.0,
-              },
-            }),
-            d.createRenderPipelineAsync({
-              label: "edmunds ground shadows",
-              layout: "auto",
-              vertex: { module, entryPoint: "vsGroundSh" },
-              fragment: { module, entryPoint: "fsGroundSh", targets: [{ format: "rgba16float", blend: premulBlend }] },
-              primitive: { topology: "triangle-list", cullMode: "none" },
-            }),
-          ]);
+          const [pipe, farPipe, partPipe, partMotionPipe, birdPipe, birdMotionPipe, sunPipe, meshSunPipe, groundShPipe] = await Promise.all(
+            [
+              d.createRenderPipelineAsync({
+                label: "edmunds 3d forest",
+                layout: "auto",
+                vertex: { module, entryPoint: "vs", buffers: treeBuffers },
+                fragment: { module, entryPoint: "fs", targets: [{ format: "rgba16float", blend: premulBlend }] },
+                primitive: { topology: "triangle-list", cullMode: "none" },
+                depthStencil: { format: "depth24plus", depthWriteEnabled: true, depthCompare: "less" },
+              }),
+              d.createRenderPipelineAsync({
+                label: "edmunds far forest impostors",
+                layout: "auto",
+                vertex: {
+                  module,
+                  entryPoint: "vsFar",
+                  buffers: [
+                    {
+                      arrayStride: 20,
+                      attributes: [
+                        { shaderLocation: 0, offset: 0, format: "float32x3" },
+                        { shaderLocation: 1, offset: 12, format: "float32x2" },
+                      ],
+                    },
+                    {
+                      arrayStride: 32,
+                      stepMode: "instance",
+                      attributes: [
+                        { shaderLocation: 2, offset: 0, format: "float32x4" },
+                        { shaderLocation: 3, offset: 16, format: "float32x4" },
+                      ],
+                    },
+                  ],
+                },
+                fragment: { module, entryPoint: "fsFar", targets: [{ format: "rgba16float", blend: premulBlend }] },
+                primitive: { topology: "triangle-list", cullMode: "none" },
+                depthStencil: { format: "depth24plus", depthWriteEnabled: true, depthCompare: "less" },
+              }),
+              d.createRenderPipelineAsync({
+                label: "edmunds atmospheric particles",
+                layout: "auto",
+                vertex: { module, entryPoint: "vsPart" },
+                fragment: { module, entryPoint: "fsPart", targets: [{ format: "rgba16float", blend: premulBlend }] },
+                primitive: { topology: "triangle-list", cullMode: "none" },
+                depthStencil: { format: "depth24plus", depthWriteEnabled: false, depthCompare: "less" },
+              }),
+              d.createRenderPipelineAsync({
+                label: "edmunds atmospheric particles (motion)",
+                layout: "auto",
+                vertex: { module, entryPoint: "vsPart" },
+                fragment: {
+                  module,
+                  entryPoint: "fsPartMotion",
+                  targets: [{ format: "rgba16float", blend: premulBlend }, { format: "rgba16float" }],
+                },
+                primitive: { topology: "triangle-list", cullMode: "none" },
+                depthStencil: { format: "depth24plus", depthWriteEnabled: false, depthCompare: "less" },
+              }),
+              d.createRenderPipelineAsync({
+                label: "edmunds avian flocks",
+                layout: "auto",
+                vertex: { module, entryPoint: "vsBird" },
+                fragment: { module, entryPoint: "fsBird", targets: [{ format: "rgba16float", blend: premulBlend }] },
+                primitive: { topology: "triangle-list", cullMode: "none" },
+                depthStencil: { format: "depth24plus", depthWriteEnabled: true, depthCompare: "less" },
+              }),
+              d.createRenderPipelineAsync({
+                label: "edmunds avian flocks (motion)",
+                layout: "auto",
+                vertex: { module, entryPoint: "vsBird" },
+                fragment: {
+                  module,
+                  entryPoint: "fsBirdMotion",
+                  targets: [{ format: "rgba16float", blend: premulBlend }, { format: "rgba16float" }],
+                },
+                primitive: { topology: "triangle-list", cullMode: "none" },
+                depthStencil: { format: "depth24plus", depthWriteEnabled: true, depthCompare: "less" },
+              }),
+              d.createRenderPipelineAsync({
+                label: "edmunds forest sun shadow",
+                layout: "auto",
+                vertex: { module, entryPoint: "vsSun", buffers: treeBuffers },
+                fragment: { module, entryPoint: "fsSun", targets: [] },
+                primitive: { topology: "triangle-list", cullMode: "none" },
+                depthStencil: {
+                  format: "depth32float",
+                  depthWriteEnabled: true,
+                  depthCompare: "less",
+                  depthBias: 2,
+                  depthBiasSlopeScale: 2.0,
+                },
+              }),
+              d.createRenderPipelineAsync({
+                label: "edmunds mesh sun shadow",
+                layout: "auto",
+                vertex: {
+                  module,
+                  entryPoint: "vsMeshSun",
+                  // (its colour too: its alpha the surface kind — a Sky-Manta's, wheeled by jwst.wgsl glide, casts none)
+                  buffers: [
+                    {
+                      arrayStride: MESH_STRIDE,
+                      attributes: [
+                        { shaderLocation: 0, offset: 0, format: "float32x3" },
+                        { shaderLocation: 2, offset: 16, format: "unorm8x4" },
+                      ],
+                    },
+                  ],
+                },
+                primitive: { topology: "triangle-list", cullMode: "none" },
+                depthStencil: {
+                  format: "depth32float",
+                  depthWriteEnabled: true,
+                  depthCompare: "less",
+                  depthBias: 2,
+                  depthBiasSlopeScale: 2.0,
+                },
+              }),
+              d.createRenderPipelineAsync({
+                label: "edmunds ground shadows",
+                layout: "auto",
+                vertex: { module, entryPoint: "vsGroundSh" },
+                fragment: { module, entryPoint: "fsGroundSh", targets: [{ format: "rgba16float", blend: premulBlend }] },
+                primitive: { topology: "triangle-list", cullMode: "none" },
+              }),
+            ],
+          );
           const errors = (await module.getCompilationInfo()).messages.filter((m) => m.type === "error");
           if (errors.length)
             throw new Error(`edmunds-forest.wgsl: ${errors.map((m) => `${m.lineNum}:${m.linePos} ${m.message}`).join("; ")}`);
-          const vbuf = d.createBuffer({ size: assets.vertices.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
-          d.queue.writeBuffer(vbuf, 0, assets.vertices);
-          const ibuf = d.createBuffer({ size: assets.indices.byteLength, usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST });
-          d.queue.writeBuffer(ibuf, 0, assets.indices);
+          const vbuf = d.createBuffer({ size: flora.geo.vertices.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
+          d.queue.writeBuffer(vbuf, 0, flora.geo.vertices);
+          const ibuf = d.createBuffer({ size: flora.geo.indices.byteLength, usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST });
+          d.queue.writeBuffer(ibuf, 0, flora.geo.indices);
+
+          // Upload 32-layer PBR Texture2DArray (layers 0..7 = barks, 8..31 = species leaves with Castaño coverage mips)
+          const { layers, albedoSize, normSize, impLayers, impSize, impNormSize, albedo, normRough, impAlbedo, impNormAO } = flora.tex;
+          const albMips = Math.floor(Math.log2(albedoSize)) + 1;
+          const normMips = Math.floor(Math.log2(normSize)) + 1;
+          const impMips = Math.floor(Math.log2(impSize)) + 1;
+          const impNormMips = Math.floor(Math.log2(impNormSize)) + 1;
+          const floraAlbTex = d.createTexture({
+            label: "edmunds flora albedo+alpha array",
+            size: [albedoSize, albedoSize, layers],
+            mipLevelCount: albMips,
+            format: "rgba8unorm",
+            usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
+          });
+          const floraNormTex = d.createTexture({
+            label: "edmunds flora normal+roughness+ao array",
+            size: [normSize, normSize, layers],
+            mipLevelCount: normMips,
+            format: "rgba8unorm",
+            usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
+          });
+          const impAlbTex = d.createTexture({
+            label: "edmunds flora impostor sprite albedo array",
+            size: [impSize, impSize, impLayers],
+            mipLevelCount: impMips,
+            format: "rgba8unorm",
+            usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
+          });
+          const impNormTex = d.createTexture({
+            label: "edmunds flora impostor sprite normal+ao array",
+            size: [impNormSize, impNormSize, impLayers],
+            mipLevelCount: impNormMips,
+            format: "rgba8unorm",
+            usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
+          });
+          const aLayerBytes = albedoSize * albedoSize * 4;
+          const nLayerBytes = normSize * normSize * 4;
+          for (let l = 0; l < layers; l++) {
+            const isLeafLayer = l >= EDMUNDS_FLORA_BARK_LAYERS && l < EDMUNDS_FLORA_BARK_LAYERS + EDMUNDS_FLORA_TREE_COUNT;
+            const cut = isLeafLayer ? (EDMUNDS_FLORA_SPECIES[l - EDMUNDS_FLORA_BARK_LAYERS]?.alphaCutoff ?? 0.35) : 0;
+            const aChain = buildMipChain(albedo.subarray(l * aLayerBytes, (l + 1) * aLayerBytes), albedoSize, cut);
+            for (let mip = 0; mip < aChain.length; mip++) {
+              const mw = albedoSize >> mip;
+              d.queue.writeTexture(
+                { texture: floraAlbTex, mipLevel: mip, origin: [0, 0, l] },
+                aChain[mip]!,
+                { bytesPerRow: mw * 4, rowsPerImage: mw },
+                [mw, mw, 1],
+              );
+            }
+            const nChain = buildMipChain(normRough.subarray(l * nLayerBytes, (l + 1) * nLayerBytes), normSize, 0);
+            for (let mip = 0; mip < nChain.length; mip++) {
+              const mw = normSize >> mip;
+              d.queue.writeTexture(
+                { texture: floraNormTex, mipLevel: mip, origin: [0, 0, l] },
+                nChain[mip]!,
+                { bytesPerRow: mw * 4, rowsPerImage: mw },
+                [mw, mw, 1],
+              );
+            }
+          }
+          const iaLayerBytes = impSize * impSize * 4;
+          const inLayerBytes = impNormSize * impNormSize * 4;
+          for (let l = 0; l < impLayers; l++) {
+            const iaChain = buildMipChain(impAlbedo.subarray(l * iaLayerBytes, (l + 1) * iaLayerBytes), impSize, 0.34);
+            for (let mip = 0; mip < iaChain.length; mip++) {
+              const mw = impSize >> mip;
+              d.queue.writeTexture(
+                { texture: impAlbTex, mipLevel: mip, origin: [0, 0, l] },
+                iaChain[mip]!,
+                { bytesPerRow: mw * 4, rowsPerImage: mw },
+                [mw, mw, 1],
+              );
+            }
+            const inChain = buildMipChain(impNormAO.subarray(l * inLayerBytes, (l + 1) * inLayerBytes), impNormSize, 0);
+            for (let mip = 0; mip < inChain.length; mip++) {
+              const mw = impNormSize >> mip;
+              d.queue.writeTexture(
+                { texture: impNormTex, mipLevel: mip, origin: [0, 0, l] },
+                inChain[mip]!,
+                { bytesPerRow: mw * 4, rowsPerImage: mw },
+                [mw, mw, 1],
+              );
+            }
+          }
+          const floraSamp = d.createSampler({
+            addressModeU: "repeat",
+            addressModeV: "repeat",
+            magFilter: "linear",
+            minFilter: "linear",
+            mipmapFilter: "linear",
+            maxAnisotropy: 4,
+          });
+
           const fc = makeFarCardMesh();
           const farVbuf = d.createBuffer({ size: fc.verts.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
           d.queue.writeBuffer(farVbuf, 0, fc.verts);
           const farIbuf = d.createBuffer({ size: fc.idx.byteLength, usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST });
           d.queue.writeBuffer(farIbuf, 0, fc.idx);
-          // 2 × 12 model uniform slots (slot 0 = hdr, slot 1 = shown TAAU; aligned to 256 B)
+          // 2 × 24 species uniform slots (slot 0 = hdr, slot 1 = shown TAAU; aligned to 256 B)
           const uniform = d.createBuffer({ size: 2 * MODELS * 256, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
           const farUniform = d.createBuffer({ size: 2 * 256, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
           const meshUniform = d.createBuffer({ size: MAX_CASTERS * 256, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
@@ -665,6 +966,13 @@ export class EdmundsForestRenderer {
               entries: [{ binding: 0, resource: { buffer: uniform, offset: m * 256, size: U_BYTES } }],
             }),
           );
+          const sunG1 = d.createBindGroup({
+            layout: sunPipe.getBindGroupLayout(1),
+            entries: [
+              { binding: 4, resource: floraAlbTex.createView({ dimension: "2d-array" }) },
+              { binding: 6, resource: floraSamp },
+            ],
+          });
           const meshSunLayout = meshSunPipe.getBindGroupLayout(0);
           const meshSunGroups = Array.from({ length: MAX_CASTERS }, (_, c) =>
             d.createBindGroup({
@@ -672,6 +980,11 @@ export class EdmundsForestRenderer {
               entries: [{ binding: 0, resource: { buffer: meshUniform, offset: c * 256, size: U_BYTES } }],
             }),
           );
+          const modelTable: PackedFloraModel[] = new Array(BUCKETS);
+          for (const rec of flora.geo.models) {
+            if (rec.speciesId < MODELS && rec.lod < 2) modelTable[rec.speciesId * 2 + rec.lod] = rec;
+          }
+          for (let i = 0; i < BUCKETS; i++) modelTable[i] ??= flora.geo.models[0]!;
           this.gpu = {
             uniform,
             farUniform,
@@ -679,19 +992,30 @@ export class EdmundsForestRenderer {
             terUniform,
             pipe,
             farPipe,
+            partPipe,
+            partMotionPipe,
+            birdPipe,
+            birdMotionPipe,
             sunPipe,
             meshSunPipe,
             groundShPipe,
             objShadowTex,
             terShadowDummy,
             shadowSamp,
+            floraAlbTex,
+            floraNormTex,
+            impAlbTex,
+            impNormTex,
+            floraSamp,
             sunGroups,
+            sunG1,
             meshSunGroups,
             vbuf,
             ibuf,
             farVbuf,
             farIbuf,
-            assets,
+            flora,
+            modelTable,
           };
         }
         this.ready = true;
@@ -722,50 +1046,64 @@ export class EdmundsForestRenderer {
     });
   }
 
-  private ensurePatch(camBodyM: Vec3, mR: number) {
-    if (
-      this.patch &&
-      this.patchCam &&
-      Math.hypot(camBodyM[0] - this.patchCam[0], camBodyM[1] - this.patchCam[1], camBodyM[2] - this.patchCam[2]) < REBUILD_MOVE_M
-    ) {
-      return;
+  private cfgOf(v: EdmundsForestView): Required<EdmundsForestConfig> {
+    const nearDist = Math.max(250, Math.min(1400, v.treeDist ?? DEFAULT_NEAR_DIST));
+    const lodDist = Math.max(60, Math.min(nearDist * 0.85, v.treeLod ?? DEFAULT_LOD_DIST));
+    const farDistM = Math.max(4000, Math.min(28000, (v.farTreeDistKm ?? DEFAULT_FAR_DIST_KM) * 1000));
+    const density = Math.max(0.4, Math.min(1.6, v.treeDensity ?? 1));
+    return { nearDist, lodDist, farDistM, density };
+  }
+
+  private ensurePatch(camBodyM: Vec3, mR: number, cfg: Required<EdmundsForestConfig>) {
+    // Compare horizontal ground-projected distance + settings signature so climbing vertically never rebuilds ground trees,
+    // while dragging any forest slider rebuilds immediately!
+    const sig = `${cfg.nearDist}|${cfg.lodDist}|${cfg.density}`;
+    const uNow = unitV(camBodyM);
+    if (this.patch && this.patchCam && this.patchSig === sig) {
+      const uPrev = unitV(this.patchCam);
+      if (Math.hypot(uNow[0] - uPrev[0], uNow[1] - uPrev[1], uNow[2] - uPrev[2]) * mR < REBUILD_MOVE_M) {
+        return;
+      }
     }
     const t0 = performance.now();
-    const p = placeEdmundsTrees(camBodyM, mR);
+    const p = placeEdmundsTrees(camBodyM, mR, cfg);
     this.stats.placeMs = performance.now() - t0;
     this.stats.rebuilds++;
     this.patch = p;
     this.patchCam = [...camBodyM];
+    this.patchSig = sig;
     this.stats.trees = p.total;
     const d = this.device;
-    for (let m = 0; m < MODELS; m++) {
-      const data = p.byModel[m]!;
+    for (let b = 0; b < BUCKETS; b++) {
+      const data = p.byModel[b]!;
       if (data.byteLength === 0) continue;
-      if (data.byteLength > this.instCaps[m]!) {
-        this.instBufs[m]?.destroy();
-        const cap = Math.max(data.byteLength, 4096);
-        this.instBufs[m] = d.createBuffer({ size: cap, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
-        this.instCaps[m] = cap;
+      if (data.byteLength > this.instCaps[b]!) {
+        this.instBufs[b]?.destroy();
+        const cap = Math.max(data.byteLength, 2048);
+        this.instBufs[b] = d.createBuffer({ size: cap, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
+        this.instCaps[b] = cap;
       }
-      d.queue.writeBuffer(this.instBufs[m]!, 0, data);
+      d.queue.writeBuffer(this.instBufs[b]!, 0, data);
     }
   }
 
-  private ensureFarPatch(camBodyM: Vec3, mR: number) {
-    if (
-      this.farPatch &&
-      this.farPatchCam &&
-      Math.hypot(camBodyM[0] - this.farPatchCam[0], camBodyM[1] - this.farPatchCam[1], camBodyM[2] - this.farPatchCam[2]) <
-        FAR_REBUILD_MOVE_M
-    ) {
-      return;
+  private ensureFarPatch(camBodyM: Vec3, mR: number, cfg: Required<EdmundsForestConfig>) {
+    // Compare horizontal ground-projected distance + settings signature so climbing 0 -> 20 km triggers 0 wasted rebuilds!
+    const sig = `${cfg.farDistM}|${cfg.density}`;
+    const uNow = unitV(camBodyM);
+    if (this.farPatch && this.farPatchCam && this.farPatchSig === sig) {
+      const uPrev = unitV(this.farPatchCam);
+      if (Math.hypot(uNow[0] - uPrev[0], uNow[1] - uPrev[1], uNow[2] - uPrev[2]) * mR < FAR_REBUILD_MOVE_M) {
+        return;
+      }
     }
     const t0 = performance.now();
-    const fp = placeEdmundsFarTrees(camBodyM, mR);
+    const fp = placeEdmundsFarTrees(camBodyM, mR, cfg);
     this.stats.farPlaceMs = performance.now() - t0;
     this.stats.farRebuilds++;
     this.farPatch = fp;
     this.farPatchCam = [...camBodyM];
+    this.farPatchSig = sig;
     this.stats.farTrees = fp.count;
     if (fp.instances.byteLength === 0) return;
     const d = this.device;
@@ -812,11 +1150,45 @@ export class EdmundsForestRenderer {
             ],
           }),
         ),
+        partGroups: [0, 1].map((sIdx) =>
+          this.device.createBindGroup({
+            layout: g.partPipe.getBindGroupLayout(0),
+            entries: [
+              { binding: 0, resource: { buffer: g.uniform, offset: sIdx * MODELS * 256, size: U_BYTES } },
+              { binding: 1, resource: { buffer: sceneDepth } },
+            ],
+          }),
+        ),
+        partMotionGroup: this.device.createBindGroup({
+          layout: g.partMotionPipe.getBindGroupLayout(0),
+          entries: [
+            { binding: 0, resource: { buffer: g.uniform, offset: 0, size: U_BYTES } },
+            { binding: 1, resource: { buffer: sceneDepth } },
+          ],
+        }),
+        birdGroups: [0, 1].map((sIdx) =>
+          this.device.createBindGroup({
+            layout: g.birdPipe.getBindGroupLayout(0),
+            entries: [
+              { binding: 0, resource: { buffer: g.uniform, offset: sIdx * MODELS * 256, size: U_BYTES } },
+              { binding: 1, resource: { buffer: sceneDepth } },
+            ],
+          }),
+        ),
+        birdMotionGroup: this.device.createBindGroup({
+          layout: g.birdMotionPipe.getBindGroupLayout(0),
+          entries: [
+            { binding: 0, resource: { buffer: g.uniform, offset: 0, size: U_BYTES } },
+            { binding: 1, resource: { buffer: sceneDepth } },
+          ],
+        }),
       };
     }
     if (!this.shBind || this.shBind.terTex !== terTex) {
       const objView = g.objShadowTex.createView();
       const terView = terTex.createView();
+      const albView = g.floraAlbTex.createView({ dimension: "2d-array" });
+      const normView = g.floraNormTex.createView({ dimension: "2d-array" });
       this.shBind = {
         terTex,
         treeG1: this.device.createBindGroup({
@@ -826,6 +1198,9 @@ export class EdmundsForestRenderer {
             { binding: 1, resource: g.shadowSamp },
             { binding: 2, resource: terView },
             { binding: 3, resource: { buffer: g.terUniform, offset: 0, size: TSH_BYTES } },
+            { binding: 4, resource: albView },
+            { binding: 5, resource: normView },
+            { binding: 6, resource: g.floraSamp },
           ],
         }),
         groundG1: this.device.createBindGroup({
@@ -843,6 +1218,9 @@ export class EdmundsForestRenderer {
             { binding: 1, resource: g.shadowSamp },
             { binding: 2, resource: terView },
             { binding: 3, resource: { buffer: g.terUniform, offset: 256, size: TSH_BYTES } },
+            { binding: 6, resource: g.floraSamp },
+            { binding: 7, resource: g.impAlbTex.createView({ dimension: "2d-array" }) },
+            { binding: 8, resource: g.impNormTex.createView({ dimension: "2d-array" }) },
           ],
         }),
       };
@@ -898,36 +1276,32 @@ export class EdmundsForestRenderer {
     const axE = unitV(v.toCam(p.east));
     const axU = unitV(v.toCam(p.up));
     const axS = unitV(v.toCam(p.south));
+    const mCam = edmundsMacro(unitV(v.camBodyM));
+    // Atmospheric particle & avian biome mode: 0=forest pollen/spores, 1=volcanic embers, 2=desert dust, 3=coastal
+    const atmoMode = mCam.volc > 0.32 ? 1 : mCam.oasis > 0.14 || mCam.humid > 0.32 ? 0 : 2;
     const buf = new ArrayBuffer(MODELS * 256);
-    for (let m = 0; m < MODELS; m++) {
-      const u = new Float32Array(buf, m * 256, 52);
-      const kind = TREE_MODEL_KINDS[Math.floor(m / 2)]!;
-      u.set([v.tanH * v.aspect, v.tanH, 0.25, PATCH_HALF_M * 1.15], 0);
+    for (let s = 0; s < MODELS; s++) {
+      const sp = EDMUNDS_FLORA_SPECIES[s]!;
+      const u = new Float32Array(buf, s * 256, 56);
+      const nearDist = Math.max(250, Math.min(1400, v.treeDist ?? DEFAULT_NEAR_DIST));
+      u.set([v.tanH * v.aspect, v.tanH, 0.25, nearDist * 1.05], 0);
       u.set([hdr.width, hdr.height, v.mPerM, v.pre], 4);
       u.set([...v.sun, v.timeS], 8);
       u.set([...v.sunE, v.wind], 12);
-      u.set([...g.assets.lo, scaleK], 16);
-      u.set([...g.assets.ext, kind], 20);
+      u.set([...g.flora.geo.lo, scaleK], 16);
+      u.set([...g.flora.geo.ext, atmoMode], 20);
       for (let r = 0; r < 3; r++) u.set([axE[r]!, axU[r]!, axS[r]!, rel[r]!], 24 + 4 * r);
       u.set([...sh.shR, OBJ_SHADOW_HALF_M], 36);
       u.set([...sh.shU, OBJ_SHADOW_DEPTH_M], 40);
       u.set([...sh.shL, v.dayGate], 44);
       u.set([...sh.shC, objShadowOn ? 1 : 0], 48);
+      u.set([sp.barkLayer, sp.leafLayer, sp.alphaCutoff, sp.k2TintMix], 52);
     }
     this.device.queue.writeBuffer(g.uniform, slot * MODELS * 256, buf);
   }
 
-  private modelRecord(g: Gpu, m: number) {
-    return (
-      g.assets.models.find(
-        (x) => x.kind === TREE_MODEL_KINDS[Math.floor(m / 2)] && x.lod === 1 && (m % 2 === 0 ? x.aspect >= 0.15 : x.aspect < 0.15),
-      ) ??
-      g.assets.models.find(
-        (x) => x.kind === TREE_MODEL_KINDS[Math.floor(m / 2)] && x.lod === 0 && (m % 2 === 0 ? x.aspect >= 0.15 : x.aspect < 0.15),
-      ) ??
-      g.assets.models[m * 2] ??
-      g.assets.models[0]!
-    );
+  private modelRecord(g: Gpu, speciesId: number, lod: 0 | 1): PackedFloraModel {
+    return g.modelTable[speciesId * 2 + lod]!;
   }
 
   /**
@@ -939,8 +1313,13 @@ export class EdmundsForestRenderer {
     const g = this.gpu;
     this.objShadowReady = false;
     if (!this.ready || !g) return;
-    this.ensurePatch(v.camBodyM, v.mR);
-    this.ensureFarPatch(v.camBodyM, v.mR);
+    const agl = v.aglM ?? 0;
+    const cfg = this.cfgOf(v);
+    // Once AGL > nearDist * 1.12, every 3D tree has already 100% dither-faded out (0.74..0.96 * nearDist -> zero pop!):
+    // skip CPU near-patch rebuilds and 2048² shadow-map bakes so fast free-camera / ship flight stays silky smooth!
+    this.ensureFarPatch(v.camBodyM, v.mR, cfg);
+    if (agl > cfg.nearDist * 1.12) return;
+    this.ensurePatch(v.camBodyM, v.mR, cfg);
     const p = this.patch;
     if (!p) return;
 
@@ -1009,15 +1388,19 @@ export class EdmundsForestRenderer {
       });
       if (p.total > 0) {
         sp.setPipeline(g.sunPipe);
+        sp.setBindGroup(1, g.sunG1);
         sp.setVertexBuffer(0, g.vbuf);
         sp.setIndexBuffer(g.ibuf, "uint16");
-        for (let m = 0; m < MODELS; m++) {
-          const count = p.counts[m]!;
-          if (count === 0 || !this.instBufs[m]) continue;
-          const rec = this.modelRecord(g, m);
-          sp.setBindGroup(0, g.sunGroups[m]!);
-          sp.setVertexBuffer(1, this.instBufs[m]!);
-          sp.drawIndexed(rec.indexCount, count, rec.firstIndex, rec.baseVertex, 0);
+        for (let s = 0; s < MODELS; s++) {
+          const rec = this.modelRecord(g, s, 1); // Fast LOD 1 geometry for cached 2048² sun shadow map
+          sp.setBindGroup(0, g.sunGroups[s]!);
+          for (let lod = 0; lod < 2; lod++) {
+            const b = s * 2 + lod;
+            const count = p.counts[b]!;
+            if (count === 0 || !this.instBufs[b]) continue;
+            sp.setVertexBuffer(1, this.instBufs[b]!);
+            sp.drawIndexed(rec.indexCount, count, rec.firstIndex, rec.baseVertex, 0);
+          }
         }
       }
       if (casters.length > 0) {
@@ -1051,13 +1434,26 @@ export class EdmundsForestRenderer {
     if (shown) drawGround(shown, 1, "edmunds ground shadows (shown)");
   }
 
-  /** Passes 3 & 4: AAA volumetric 3D K2 trees (0 -> 580 m) + horizon-to-horizon forest billboards (430 m -> 18 km). */
-  encodeTrees(enc: GPUCommandEncoder, hdr: GPUTexture, sceneDepth: GPUBuffer, v: EdmundsForestView, shown?: GPUTexture) {
+  /** Passes 3 & 4: AAA volumetric 3D K2 trees (0 -> 580 m) + horizon-to-horizon forest billboards (430 m -> 18 km),
+   *  followed by Pass 5 & 6 (dynamic birds + particles, writing temporal-history rejection into `motion` when live). */
+  encodeTrees(
+    enc: GPUCommandEncoder,
+    hdr: GPUTexture,
+    sceneDepth: GPUBuffer,
+    v: EdmundsForestView,
+    shown?: GPUTexture,
+    motion?: GPUTexture | null,
+  ) {
     const g = this.gpu;
     if (!this.ready || !g) return;
-    if (!this.patch) this.ensurePatch(v.camBodyM, v.mR);
-    if (!this.farPatch) this.ensureFarPatch(v.camBodyM, v.mR);
-    const p = this.patch;
+    const agl = v.aglM ?? 0;
+    const cfg = this.cfgOf(v);
+    const drawNear = agl <= cfg.nearDist * 1.12;
+    const drawBirds = agl <= 950;
+    const drawParts = agl <= 120;
+    if (drawNear && !this.patch) this.ensurePatch(v.camBodyM, v.mR, cfg);
+    if (!this.farPatch) this.ensureFarPatch(v.camBodyM, v.mR, cfg);
+    const p = drawNear ? this.patch : null;
     const fp = this.farPatch;
     if ((!p || p.total === 0) && (!fp || fp.count === 0)) return;
 
@@ -1086,18 +1482,22 @@ export class EdmundsForestRenderer {
         const fAxU = unitV(v.toCam(fp.up));
         const fAxS = unitV(v.toCam(fp.south));
         const fu = new Float32Array(52);
-        fu.set([v.tanH * v.aspect, v.tanH, 0.25, HORIZ_PATCH_HALF_M * 1.25], 0);
+        fu.set([v.tanH * v.aspect, v.tanH, 0.25, cfg.farDistM * 1.12], 0);
         fu.set([hdr.width, hdr.height, v.mPerM, v.pre], 4);
         fu.set([...v.sun, v.timeS], 8);
         fu.set([...v.sunE, v.wind], 12);
         fu.set([0, 0, 0, scaleK], 16);
         fu.set([1, 1, 1, 0], 20);
         for (let r = 0; r < 3; r++) fu.set([fAxE[r]!, fAxU[r]!, fAxS[r]!, fRel[r]!], 24 + 4 * r);
+        // u.shR.w = nearCut: smooth dither fade-in overlapping near 3D trees when low; 0 when high (zero empty hole under camera!)
+        fu.set([0, 0, 0, drawNear ? cfg.nearDist : 0], 36);
         fu.set([0, 0, 0, v.dayGate], 44);
         fu.set([0, 0, 0, this.objShadowReady ? 1 : 0], 48);
         this.device.queue.writeBuffer(g.farUniform, slot * 256, fu);
       }
 
+      const hasDyn = drawBirds || drawParts;
+      const useMotion = hasDyn && slot === 0 && !!motion && motion.width === W && motion.height === H;
       const rp = enc.beginRenderPass({
         label,
         colorAttachments: [{ view: target.createView({ baseMipLevel: 0, mipLevelCount: 1 }), loadOp: "load", storeOp: "store" }],
@@ -1105,7 +1505,7 @@ export class EdmundsForestRenderer {
           view: this.depthTex[slot]!.createView(),
           depthClearValue: 1,
           depthLoadOp: "clear",
-          depthStoreOp: "discard",
+          depthStoreOp: useMotion ? "store" : "discard",
         },
       });
       if (p && p.total > 0 && !(this.skip & 1)) {
@@ -1113,13 +1513,16 @@ export class EdmundsForestRenderer {
         rp.setBindGroup(1, this.shBind!.treeG1);
         rp.setVertexBuffer(0, g.vbuf);
         rp.setIndexBuffer(g.ibuf, "uint16");
-        for (let m = 0; m < MODELS; m++) {
-          const count = p.counts[m]!;
-          if (count === 0 || !this.instBufs[m]) continue;
-          const rec = this.modelRecord(g, m);
-          rp.setBindGroup(0, this.bind!.groups[slot * MODELS + m]!);
-          rp.setVertexBuffer(1, this.instBufs[m]!);
-          rp.drawIndexed(rec.indexCount, count, rec.firstIndex, rec.baseVertex, 0);
+        for (let s = 0; s < MODELS; s++) {
+          rp.setBindGroup(0, this.bind!.groups[slot * MODELS + s]!);
+          for (let lod = 0 as 0 | 1; lod < 2; lod = (lod + 1) as 0 | 1) {
+            const b = s * 2 + lod;
+            const count = p.counts[b]!;
+            if (count === 0 || !this.instBufs[b]) continue;
+            const rec = this.modelRecord(g, s, lod);
+            rp.setVertexBuffer(1, this.instBufs[b]!);
+            rp.drawIndexed(rec.indexCount, count, rec.firstIndex, rec.baseVertex, 0);
+          }
         }
       }
       if (fp && fp.count > 0 && this.farInstBuf && !(this.skip & 2)) {
@@ -1131,7 +1534,48 @@ export class EdmundsForestRenderer {
         rp.setIndexBuffer(g.farIbuf, "uint16");
         rp.drawIndexed(18, fp.count, 0, 0, 0);
       }
+      if (hasDyn && !useMotion) {
+        if (drawBirds) {
+          // Pass 6: 1 032 black silhouette GPU birds (900 in 3 murmuration nuées, 24 thermal raptors, 60 coastal skimmers, 48 V-migrators)
+          rp.setPipeline(g.birdPipe);
+          rp.setBindGroup(0, this.bind!.birdGroups[slot]!);
+          rp.draw(6, 1032, 0, 0);
+        }
+        if (drawParts) {
+          // Pass 5: 900 GPU volumetric atmospheric particles (golden pollen, bioluminescent spores, volcanic embers, desert dust)
+          rp.setPipeline(g.partPipe);
+          rp.setBindGroup(0, this.bind!.partGroups[slot]!);
+          rp.draw(6, 900, 0, 0);
+        }
+      }
       rp.end();
+      if (useMotion && motion) {
+        // Separate lightweight pass for moving birds & particles: writes temporal-history rejection (z=2, w=1) into `motion`
+        // while keeping the preserved tree depth buffer so flocks/particles still occlude cleanly behind trunks & hills!
+        const dp = enc.beginRenderPass({
+          label: `${label} (dynamic birds & particles)`,
+          colorAttachments: [
+            { view: target.createView({ baseMipLevel: 0, mipLevelCount: 1 }), loadOp: "load", storeOp: "store" },
+            { view: motion.createView(), loadOp: "load", storeOp: "store" },
+          ],
+          depthStencilAttachment: {
+            view: this.depthTex[slot]!.createView(),
+            depthLoadOp: "load",
+            depthStoreOp: "discard",
+          },
+        });
+        if (drawBirds) {
+          dp.setPipeline(g.birdMotionPipe);
+          dp.setBindGroup(0, this.bind!.birdMotionGroup);
+          dp.draw(6, 1032, 0, 0);
+        }
+        if (drawParts) {
+          dp.setPipeline(g.partMotionPipe);
+          dp.setBindGroup(0, this.bind!.partMotionGroup);
+          dp.draw(6, 900, 0, 0);
+        }
+        dp.end();
+      }
     };
 
     drawTarget(hdr, 0, 1, "edmunds 3d forest");

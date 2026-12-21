@@ -131,6 +131,19 @@ export default {
   "Grass sway": "Balancement de l'herbe",
   "How much the vegetation leans and shivers in the weather's wind: 0 keeps it still, 1 is the wind as it blows, 2 doubles it. The astronaut's push and footprints stay.":
     "L’inclinaison et le frémissement de la végétation dans le vent de la météo : 0 la garde immobile, 1 suit le vent tel qu’il souffle, 2 le double. La poussée et les traces de l’astronaute restent.",
+  "3D tree distance": "Distance des arbres 3D",
+  "How far around the camera full 3D ProcThreeTree trees are drawn on Edmunds before smoothly crossfading into multi-view botanical impostors.":
+    "Jusqu’où, autour de la caméra, les arbres ProcThreeTree sont dessinés en 3D complète sur Edmunds avant de se fondre doucement en imposteurs botaniques multivues.",
+  "High-detail tree LOD": "Arbres en haut détail",
+  "Distance up to which Edmunds trees use their highest-detail Hero 3D mesh (LOD 0) before switching to Mid 3D geometry (LOD 1).":
+    "Distance jusqu’à laquelle les arbres d’Edmunds gardent leur maillage 3D le plus détaillé (LOD 0, « Hero ») avant de passer à la géométrie intermédiaire (LOD 1).",
+  "Far forest distance": "Distance de la forêt lointaine",
+  "Horizon distance in kilometres up to which relightable botanical forest impostors cover Edmunds' valleys and mountainsides.":
+    "Distance jusqu’à l’horizon, en kilomètres, sur laquelle les imposteurs botaniques de la forêt, éclairés comme le sol, couvrent les vallées et les versants d’Edmunds.",
+  km: "km",
+  "Forest density": "Densité de la forêt",
+  "Multiplier on Edmunds' 3D forest, understory and far canopy density: higher values pack more trees, lower values boost frame rate.":
+    "Multiplicateur de la densité de la forêt 3D d’Edmunds, de son sous-bois et de sa canopée lointaine : plus haut, davantage d’arbres ; plus bas, une meilleure cadence d’images.",
   "Grass on foot": "Herbe à pied",
   "The living ground on foot on Earth: every blade made on the GPU each frame where WorldCover says something grows — meadows with flowers and seed heads, crops in rows with their ears, reeds in wetlands, tufts on scrub and bare ground, a forest floor, moss — coloured by the satellite's image, bare on roads, buildings, water and runways. The weather's wind travels over it, the astronaut pushes it aside and leaves footprints that rise again; lit like the suit, with the trees', the vessel's and the astronaut's shadows. Needs the terrain and the world scenery; nothing runs in flight.":
     "Le sol vivant à pied sur Terre : chaque brin créé sur le GPU à chaque image là où WorldCover dit que quelque chose pousse — prairies fleuries avec leurs épillets, cultures en rangs avec leurs épis, roseaux des zones humides, touffes sur la garrigue et les sols nus, sous-bois, mousse —, teinté par l’image satellite, nu sur les routes, les bâtiments, l’eau et les pistes. Le vent de la météo le parcourt, l’astronaute l’écarte et y laisse des traces de pas qui se relèvent ; éclairé comme la combinaison, avec les ombres des arbres, du vaisseau et de l’astronaute. Demande le relief et le décor mondial ; rien ne tourne en vol.",

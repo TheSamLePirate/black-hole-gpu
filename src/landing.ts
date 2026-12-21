@@ -68,6 +68,8 @@ export interface PlanetFrame {
   aUnit: number;
   /** the scene's clock [s] (Miller's giant waves: its ground moves) */
   tSec: number;
+  /** orthonormal 3×3 matrix mapping local frame axes (x out from primary, y along orbit, z north) to ZAMO (r̂, θ̂, φ̂) at C */
+  l2z: [Vec3, Vec3, Vec3];
 }
 
 export interface LocalState {
@@ -124,6 +126,17 @@ export function planetFrame(id: string, t: number, a: number, massSolar: number)
   // to proper coordinates and time: s_p = T s, T = diag(S, uᵗ S); ds_p/dτ = uᵗ T A T⁻¹ s_p
   const Td = [S[0], S[1], S[2], ut * S[0], ut * S[1], ut * S[2]];
   const Ap = A.map((row, i) => row.map((v, j) => (ut * Td[i]! * v) / Td[j]!));
+  // Local axes (ex away from primary, ey along orbit around primary, ez north) → ZAMO (er, et, ep) at planet centre C.
+  // For Miller/Mann (parent = gargantua) ex = er, ey = ep, ez = -et; for Edmunds (parent = k2) ex points away from K2!
+  const ex: Vec3 = rOrb > 0 ? [rel[0] / rOrb, rel[1] / rOrb, 0] : [1, 0, 0];
+  const ey: Vec3 = [-ex[1], ex[0], 0];
+  const ez: Vec3 = [0, 0, 1];
+  const fc = sphericalFrame(C);
+  const l2z: [Vec3, Vec3, Vec3] = [
+    [dot(fc.er, ex), dot(fc.er, ey), dot(fc.er, ez)],
+    [dot(fc.et, ex), dot(fc.et, ey), dot(fc.et, ez)],
+    [dot(fc.ep, ex), dot(fc.ep, ey), dot(fc.ep, ez)],
+  ];
   return {
     id,
     R: b.radius,
@@ -142,6 +155,7 @@ export function planetFrame(id: string, t: number, a: number, massSolar: number)
     mPerM: 1476.625 * massSolar,
     aUnit: accelUnit({ massSolar }),
     tSec: t * 4.925490947e-6 * massSolar,
+    l2z,
   };
 }
 
@@ -207,14 +221,57 @@ export function betaToCoord(X: Vec3, b: Vec3, a: number): Vec3 {
   return [0, 1, 2].map((i) => c[0] * f.er[i]! + c[1] * f.et[i]! + c[2] * f.ep[i]!) as Vec3;
 }
 
-/** Local axes (x out, y along, z north) of a vector given along the ZAMO axes (r̂, θ̂, φ̂), and back. */
-export const zamoToLocal = (v: Vec3): Vec3 => [v[0], v[2], -v[1]];
-export const localToZamo = (v: Vec3): Vec3 => [v[0], -v[2], v[1]];
+/** Local axes (x out from primary, y along orbit, z north) of a vector given along the ZAMO axes (r̂, θ̂, φ̂), and back. */
+export const zamoToLocal = (v: Vec3, F?: Pick<PlanetFrame, "l2z">): Vec3 => {
+  if (!F) return [v[0], v[2], -v[1]];
+  const m = F.l2z;
+  return [
+    m[0][0] * v[0] + m[1][0] * v[1] + m[2][0] * v[2],
+    m[0][1] * v[0] + m[1][1] * v[1] + m[2][1] * v[2],
+    m[0][2] * v[0] + m[1][2] * v[1] + m[2][2] * v[2],
+  ];
+};
+export const localToZamo = (v: Vec3, F?: Pick<PlanetFrame, "l2z">): Vec3 => {
+  if (!F) return [v[0], -v[2], v[1]];
+  const m = F.l2z;
+  return [dot(m[0], v), dot(m[1], v), dot(m[2], v)];
+};
 
 /** Radius of the ground under a local position (the relief of terrain.ts) [M]. */
 export function groundR(F: PlanetFrame, xi: Vec3): number {
   const d = len(xi);
   return F.R + relief(F.surf, [xi[0] / d, xi[1] / d, xi[2] / d], F.R * F.mPerM, 0.05, F.tSec) / F.mPerM;
+}
+
+/**
+ * Outward terrain surface normal at `xi` in the planet's local frame (4-tap central difference at ±4 m
+ * matching the Ranger's wheel track/base so all 3 wheels sit flush on slopes).
+ */
+export function groundNormal(F: PlanetFrame, xi: Vec3): Vec3 {
+  const d = len(xi);
+  const u: Vec3 = [xi[0] / d, xi[1] / d, xi[2] / d];
+  if (F.surf === SURF.ocean) return u;
+  const mR = F.R * F.mPerM;
+  const ref: Vec3 = Math.abs(u[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0];
+  const e1r: Vec3 = [ref[1] * u[2] - ref[2] * u[1], ref[2] * u[0] - ref[0] * u[2], ref[0] * u[1] - ref[1] * u[0]];
+  const l1 = len(e1r) || 1;
+  const e1: Vec3 = [e1r[0] / l1, e1r[1] / l1, e1r[2] / l1];
+  const e2: Vec3 = [u[1] * e1[2] - u[2] * e1[1], u[2] * e1[0] - u[0] * e1[2], u[0] * e1[1] - u[1] * e1[0]];
+  const step = 4.0;
+  const eps = step / mR;
+  const hAt = (s1: number, s2: number) => {
+    const p: Vec3 = [u[0] + e1[0] * s1 + e2[0] * s2, u[1] + e1[1] * s1 + e2[1] * s2, u[2] + e1[2] * s1 + e2[2] * s2];
+    const lp = len(p) || 1;
+    return relief(F.surf, [p[0] / lp, p[1] / lp, p[2] / lp], mR, 0.05, F.tSec);
+  };
+  const g1 = (hAt(eps, 0) - hAt(-eps, 0)) / (2 * step);
+  const g2 = (hAt(0, eps) - hAt(0, -eps)) / (2 * step);
+  // Clamp extreme cliff normals (> 40°) so the craft never tips upside down on a vertical crag
+  const gLen = Math.hypot(g1, g2);
+  const k = gLen > 0.84 ? 0.84 / gLen : 1;
+  const n: Vec3 = [u[0] - k * (g1 * e1[0] + g2 * e2[0]), u[1] - k * (g1 * e1[1] + g2 * e2[1]), u[2] - k * (g1 * e1[2] + g2 * e2[2])];
+  const ln = len(n) || 1;
+  return [n[0] / ln, n[1] / ln, n[2] / ln];
 }
 
 /** Air density at a height [kg/m³]. */

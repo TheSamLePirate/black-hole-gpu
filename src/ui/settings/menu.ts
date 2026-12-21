@@ -172,6 +172,11 @@ export const PLAYER_MENU: PlayerGroup[] = [
     title: { fr: "Rendu de la Terre", en: "Earth rendering" },
     keys: ["earthPipeline", "earthRasterShading", "earthRasterScale"],
   },
+  {
+    tab: "graphics",
+    title: { fr: "Forêts d’Edmunds", en: "Edmunds forests" },
+    keys: ["edmundsTreeDist", "edmundsTreeLod", "edmundsFarTreeDist", "edmundsTreeDensity"],
+  },
   // ---- display & HUD
   {
     tab: "display",

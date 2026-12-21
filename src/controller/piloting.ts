@@ -21,7 +21,7 @@ import { landingEnd, siteDir, sitesOf, type Site } from "../game/sites";
 import { cartToGeodetic, flatteningOf } from "../system/ellipsoid";
 import { aeroForces, airAt, airTop, entryInterface, highAlphaAuthority } from "../aero";
 import { giantWindAt } from "../system/giant-winds";
-import { GEAR, groundR, localAccel, localToZamo, planetFrame, toGlobal, toLocal, zamoBeta, zamoToLocal } from "../landing";
+import { GEAR, groundNormal, groundR, localAccel, localToZamo, planetFrame, toGlobal, toLocal, zamoBeta, zamoToLocal } from "../landing";
 import { circularSpeed, type FlightMode, type PilotInput } from "../pilot";
 import { JET } from "../game/jet";
 import {
@@ -1469,7 +1469,7 @@ function flyShip(this: CameraController, dt: number, pad: ReturnType<GamepadInpu
       if (nav) this.groundAttitude(nav.radial);
       if (nav && this.rollSite) this.rolloutSteer(nav.radial, dt, inp.yaw);
     }
-  } else if (this.local?.L.rolling) this.groundAttitude(localToZamo(unitV(this.local.L.xi)));
+  } else if (this.local?.L.rolling) this.groundAttitude(localToZamo(groundNormal(this.local.F, this.local.L.xi), this.local.F));
   // (an assembly turns about its centre of mass: the flown craft's centre swings round it)
   if (before) this.turnAboutCom(before, mp.com);
   const simDt = s.animate ? timeRate(s) * dt : 0;
@@ -1502,6 +1502,10 @@ function flyShip(this: CameraController, dt: number, pad: ReturnType<GamepadInpu
   // autopilot came down on the belly)
   // (only when it is asked: the navigation each frame slowed the far flights)
   const hGround = () => {
+    if (this.local) {
+      const { F, L } = this.local;
+      return (Math.hypot(...L.xi) - groundR(F, L.xi)) * F.mPerM - GEAR;
+    }
     if (this.airFlight.cfg.agl !== undefined) return this.airFlight.cfg.agl - GEAR;
     const navG = this.ourNav(cameraFrame(s));
     return navG && solidBody(navG.ref) ? gearHeight(navG.ref, navG.X, navG.t) : LA?.h;
@@ -1667,7 +1671,7 @@ function horizonAxes(this: CameraController, cam: ReturnType<typeof cameraFrame>
   const up: Vec3 = [xi[0] / d, xi[1] / d, xi[2] / d];
   let north: Vec3 = lin([0, 0, 1], 1, up, -up[2]);
   if (Math.hypot(...north) < 1e-9) north = [1, 0, 0];
-  return { up: unitV(localToZamo(up)), north: unitV(localToZamo(unitV(north))) };
+  return { up: unitV(localToZamo(up, lf.F)), north: unitV(localToZamo(unitV(north), lf.F)) };
 }
 
 function sfFrame(this: CameraController, cam: ReturnType<typeof cameraFrame>) {
@@ -1738,10 +1742,10 @@ function sfFrame(this: CameraController, cam: ReturnType<typeof cameraFrame>) {
     g: Math.hypot(...grav),
     out: (vWant: Vec3, ff: Vec3) => {
       const gW = toGlobal(F, { xi: L.xi, w: lin(vWant, 1 / c, vWant, 0), landed: false });
-      return { beta: zamoBeta(X, gW.V, this.s.spin), ff: localToZamo(lin(ff, 1 / F.aUnit, ff, 0)) };
+      return { beta: zamoBeta(X, gW.V, this.s.spin), ff: localToZamo(lin(ff, 1 / F.aUnit, ff, 0), F) };
     },
-    toLocal: (v: Vec3) => unitV(localToZamo(v)),
-    fromLocal: (v: Vec3) => unitV(zamoToLocal(v)),
+    toLocal: (v: Vec3) => unitV(localToZamo(v, F)),
+    fromLocal: (v: Vec3) => unitV(zamoToLocal(v, F)),
   };
 }
 
@@ -1853,8 +1857,8 @@ function entryFrame(this: CameraController, cam: ReturnType<typeof cameraFrame>)
     body: F.id as string,
     now: this.nowTime() * Msec,
     place: (site: Site) => lin(siteDir(site), F.R * F.mPerM, L.xi, 0),
-    toLocal: (v: Vec3) => unitV(localToZamo(v)),
-    fromLocal: (v: Vec3) => unitV(zamoToLocal(v)),
+    toLocal: (v: Vec3) => unitV(localToZamo(v, F)),
+    fromLocal: (v: Vec3) => unitV(zamoToLocal(v, F)),
   };
 }
 

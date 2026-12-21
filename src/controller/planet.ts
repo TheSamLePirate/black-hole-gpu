@@ -92,7 +92,7 @@ function surfaceInfo(this: CameraController) {
   const sp = Math.hypot(...L.w);
   const q = rho * (sp * c) ** 3;
   const cam = cameraFrame(this.s);
-  const flowZ = sp > 0 ? localToZamo([-L.w[0] / sp, -L.w[1] / sp, -L.w[2] / sp]) : ([0, 0, 0] as Vec3);
+  const flowZ = sp > 0 ? localToZamo([-L.w[0] / sp, -L.w[1] / sp, -L.w[2] / sp], F) : ([0, 0, 0] as Vec3);
   const flow: Vec3 = [dot3(flowZ, cam.right), dot3(flowZ, cam.up), dot3(flowZ, cam.fwd)];
   return {
     plasma: { q, flow, level: Math.min(Math.max((Math.log10(Math.max(q, 1)) - 5.5) / 2.5, 0), 1) },
@@ -152,7 +152,7 @@ function surfaceWant(this: CameraController, cam: ReturnType<typeof cameraFrame>
     // engine waited for it — on the ground the craft never turns: the Ranger and the Lander sat on Mann's ice, the throttle 0)
     const hm = h * F.mPerM;
     if (L.landed || (this.liftOff && hm < 200)) {
-      const upZ = unitV(localToZamo(up));
+      const upZ = unitV(localToZamo(up, F));
       if (!this.liftOff) {
         const n0 = this.shipAxesLocal(cam)[2];
         const lv = lin(n0, 1, upZ, -dot3(n0, upZ));
@@ -166,7 +166,7 @@ function surfaceWant(this: CameraController, cam: ReturnType<typeof cameraFrame>
       const free = localAccel(F, L.xi, w, [0, 0, 0]);
       return {
         beta: zamoBeta(X, gW.V, this.s.spin),
-        ff: localToZamo([-free[0], -free[1], -free[2]]),
+        ff: localToZamo([-free[0], -free[1], -free[2]], F),
         att: { nose, up: upZ, vectored: true },
       };
     }
@@ -202,7 +202,7 @@ function surfaceWant(this: CameraController, cam: ReturnType<typeof cameraFrame>
   const beta = zamoBeta(X, gW.V, this.s.spin);
   // feed-forward: what holds the ship on that velocity against gravity and the frame
   const free = localAccel(F, L.xi, want, [0, 0, 0]);
-  return { beta, ff: localToZamo([-free[0], -free[1], -free[2]]) };
+  return { beta, ff: localToZamo([-free[0], -free[1], -free[2]], F) };
 }
 
 /**
@@ -247,7 +247,7 @@ function localCircWant(this: CameraController, cam: ReturnType<typeof cameraFram
   const gW = toGlobal(F, { xi: L.xi, w: want, landed: false });
   const beta = zamoBeta(X, gW.V, this.s.spin);
   const free = localAccel(F, L.xi, want, [0, 0, 0]);
-  return { beta, ff: localToZamo([-free[0], -free[1], -free[2]]) };
+  return { beta, ff: localToZamo([-free[0], -free[1], -free[2]], F) };
 }
 
 declare module "../controls" {

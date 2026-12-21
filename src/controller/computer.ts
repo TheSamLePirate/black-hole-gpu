@@ -1313,8 +1313,10 @@ function rolloutSteer(this: CameraController, upL: Vec3, dt: number, yawIn: numb
 }
 
 function groundAttitude(this: CameraController, up: Vec3) {
-  const cam = cameraFrame(this.s);
-  const toC = (v: Vec3): Vec3 => [dot3(v, cam.right), dot3(v, cam.up), dot3(v, cam.fwd)];
+  const toC = (v: Vec3): Vec3 => {
+    const cam = cameraFrame(this.s);
+    return [dot3(v, cam.right), dot3(v, cam.up), dot3(v, cam.fwd)];
+  };
   const S = this.shipMatrix();
   const col = (i: number): Vec3 => [S[0][i]!, S[1][i]!, S[2][i]!];
   const X = col(0),
@@ -1323,15 +1325,18 @@ function groundAttitude(this: CameraController, up: Vec3) {
   const pitch = Math.asin(clamp(dot3(Z, u), -1, 1));
   const D = Math.PI / 180;
   const want = clamp(pitch, -3 * D, 15 * D);
-  // (about the ship's x — its left: a positive turn lowers the nose)
+  // Check the actual rotation direction of `cross(X, Z)` against `u` so clamping ALWAYS pulls pitch toward `want`
+  // (never runaway-flips the ship backwards when pitching up past 15° during takeoff roll!)
   if (Math.abs(want - pitch) > 1e-6) {
-    this.rotateC(lin(X, pitch - want, X, 0));
+    const sgn = dot3(cross(X, Z), u) >= 0 ? 1 : -1;
+    this.rotateC(lin(X, sgn * (want - pitch), X, 0));
     this.pilot.omega[0] = 0;
   }
   const S2 = this.shipMatrix();
   const Y2: Vec3 = [S2[0][1]!, S2[1][1]!, S2[2][1]!],
     Z2: Vec3 = [S2[0][2]!, S2[1][2]!, S2[2][2]!];
-  const u2 = unitV(lin(u, 1, Z2, -dot3(u, Z2)));
+  const uNow = unitV(toC(up));
+  const u2 = unitV(lin(uNow, 1, Z2, -dot3(uNow, Z2)));
   const ra = Math.atan2(dot3(cross(Y2, u2), Z2), dot3(Y2, u2));
   if (Math.abs(ra) > 1e-6) this.rotateC(lin(Z2, ra, Z2, 0));
   this.pilot.omega[2] = 0;

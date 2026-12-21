@@ -368,13 +368,16 @@ describe("Edmunds AAA biomes, relief & CPU/GPU parity", () => {
         }
       return out;
     };
-    const [ta, tb] = [feet(-54, 174), feet(-54 + north, 174)];
-    const tm = matched(ta, tb, cam(-54, 174), cam(-54 + north, 174), 300, 0.2);
+    // (100 m further north, within 140 m of both cameras: the understory — ferns, boulders, logs — is placed within 160 m of the
+    // camera only (UNDER_HALF_M, edmunds-flora 21 Dec 2026); the trees' own pass reaches 720 m)
+    const north100 = 100 / (MR * D);
+    const [ta, tb] = [feet(-54, 174), feet(-54 + north100, 174)];
+    const tm = matched(ta, tb, cam(-54, 174), cam(-54 + north100, 174), 140, 0.2);
     expect(tm.n).toBeGreaterThan(200);
     expect(tm.share).toBeGreaterThan(0.98);
     // positive witness: the same trees 5 m east are not matched (the old grid slid by ~175 m)
     const e5: P = [-Math.sin(174 * D) * 5, Math.cos(174 * D) * 5, 0];
-    expect(matched(ta, tb, cam(-54, 174), cam(-54 + north, 174), 300, 0.2, e5).share).toBeLessThan(0.1);
+    expect(matched(ta, tb, cam(-54, 174), cam(-54 + north100, 174), 140, 0.2, e5).share).toBeLessThan(0.1);
   });
 
   test("On-foot precision witness: 2026 M roundtrip loses centimetres on Edmunds, camBody bypass is exact", () => {

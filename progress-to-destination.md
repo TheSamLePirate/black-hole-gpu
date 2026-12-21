@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 20 déc. 22:20 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 21 déc. 01:00 UTC)
 
 **Monuments du monde (20 déc., fusionnés dans main le 20 déc.)** — un exemple SIG chargé par défaut, refait
 le 20 déc. à 04 h UTC : **22 monuments, tous texturés** (modèles CC BY crédités, leur texture cuite par Blender en une image
@@ -42,6 +42,11 @@ raies du ciel volent ; décors et forêt d’Edmunds fixés au monde, relief CPU
 répétition, témoins dans `tests/edmunds-biomes.test.ts`). Placement de la forêt plus long sur le fil principal (82–391 ms par
 reconstruction, mesuré hors page) : worker à faire. Film tourné sur le M1 Max en HDR10 (≈ 1,7 s/image, 0 attente), monté en 110 s.
 Planche : [docs/progress/edmunds/](docs/progress/edmunds/this-is-edmunds-planche.jpg). Recette dans [VIDEOS-PROMO](docs/VIDEOS-PROMO.md#4-lancer).
+**Edmunds AAA (21 déc., E0)** — coût mesuré sur le M1 Max (e2e `edmunds-cost`) : GPU médian 16–34 ms selon la vue, *body lite*
+9–20 ms, reconstructions de la forêt 66–353 ms sur le fil principal en vol. Le sol ne tremble plus sous la caméra libre (place
+exacte sur le corps : 5e-9 m contre 0,21 m). Branche `feat/edmunds-flora-aaa` (flore ProcThreeTree du 14 déc.) fusionnée dans
+main, ses grilles refaites fixées au monde ; coût après fusion non mesuré. À faire : profondeur commune des couches
+(striders/arbres/herbe), placement en worker, sondes des planètes, éclairage partagé.
 **This is Earth (20 déc.)** — documentaire de 2 min, vingt lieux du lointain au détail, l’heure et la météo qui changent dans le plan, légendes, transitions, « Do you KERR ? » ; tourné sur les deux Mac en HDR10 (≈ 1,7 s/image). Planche : [docs/progress/this-is-earth/](docs/progress/this-is-earth/planche.jpg). Recette dans [VIDEOS-PROMO](docs/VIDEOS-PROMO.md#4-lancer).
 **Earth Detail (19–20 déc.)** — deuxième réalisation : douze mouvements de 5 s, 58 s montées avec chapitres (Paris, grues, Pomier, Golden Gate, phares de nuit), tournées sur les deux Mac, phares sur la branche `feat/phares-aaa` pas encore fusionnée. Planche : [docs/progress/promo-earth-detail/](docs/progress/promo-earth-detail/planche-v2.jpg). Recette dans [VIDEOS-PROMO](docs/VIDEOS-PROMO.md#4-lancer).
 
@@ -247,6 +252,46 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-21 01:00 UTC — Edmunds AAA, E0 : coût mesuré, sol qui ne tremble plus, branche `feat/edmunds-flora-aaa` fusionnée (§8, §7, §19)
+
+- Contribution à la destination : §8 (le coût d’Edmunds mesuré vue par vue avant tout lot de performance, règle de méthode 1),
+  §7 (une seule autorité pour la place de la caméra sur un monde de Gargantua : la place exacte sur le corps, plus une
+  reconstruction depuis les coordonnées globales), §19 (la flore AAA de la branche du 14 déc. enfin dans le jeu).
+- Réalisé :
+  - `a644de888` : `CameraController.cameraBodyPos()` (rig.ts) donne la place exacte de l’œil sur Miller, Mann ou Edmunds (caméra
+    libre, appareil posé, piéton) ; `renderer.camBody` la reçoit de sim.ts et `localPatch` la préfère ; `film.eye` (main.ts,
+    place.ts `theirEyePose().xi`) cale le rig sur le corps au lieu de le vider. Levier de mesure `renderer.edmundsSkip` (bits 1
+    nuages, 2 ombres d’objets, 4 décors, 8 arbres proches, 16 arbres lointains, 32 camp) ; `edmundsForest.stats` (reconstructions,
+    leur temps CPU). e2e `edmunds-cost` (probe-perf : 12 vues, ablations, vol au-dessus de l’oasis).
+  - Fusion de `feat/edmunds-flora-aaa` (10 commits du 14 déc. : 24 espèces ProcThreeTree à deux LOD, imposteurs multivues,
+    sous-bois, rochers PBR, oiseaux, Ranger sur Edmunds, réglages de la forêt). Raccords : les quatre grilles de la forêt (proche,
+    sous-bois, lointaine, horizon) refaites sur les cellules fixées au monde du 20 déc. (`worldRowOf/worldRow/worldCell`) —
+    la branche les coupait encore à la latitude de la caméra ; le sous-bois coupait ses cellules à `UNDER_CELL_M` quelle que
+    soit la densité, corrigé ; le doublon de `cameraBodyPos` retiré ; la passe d’ombre des maillages garde le rejet des raies
+    (sorte 6). Français des quatre réglages de la forêt ; lignes du catalogue pour `edmunds-perf-clouds` et `edmunds-ranger`.
+    Les 9 fichiers non commités du worktree de la branche (nuages) ne sont pas pris (Sam).
+- Preuves :
+  - **Mesuré (E0, M1 Max, 1600×1000, échelle 0,75, résolution dynamique coupée, ce4f3874d + sonde ;
+    `remote-results/edmunds-cost/e0/edmunds-cost.json`)** : GPU médian 16,4 ms (globe) à 34,2 ms (orage), oasis 34,1, camp 29,2,
+    sous-bois 29,1 ; *body lite* 9–20 ms, sondes des planètes 4,3–6,7 ms les images où elles tournent, hauteurs du raster
+    3,5–5,3 ms. Vol de 25 s au-dessus de l’oasis : reconstruction proche 66–85 ms CPU toutes les ~2,3 s (images de 72–101 ms),
+    lointaine 315–353 ms (images de 328–364 ms), 12 images > 50 ms. Ablations à l’oasis (A/A ≈ 1,9 ms) : arbres proches −7,6 ms,
+    toutes les couches −6,7 ms, la carte d’ombre du relief coupée **+13,3 ms** (elle fait gagner) ; nuages, décors, arbres
+    lointains, camp, rochers, ciel dans le bruit.
+  - **Mesuré (tremblement)** : œil immobile sur 40 images, place sur les axes du corps : écart 4,9e-9 m ; témoin (la place
+    exacte retirée, `cameraBodyPos = () => null`) 0,21 m. Cause : le correctif fae1b2279 n’existait que sur la branche, et
+    `film.eye` recalait le rig depuis les coordonnées globales (à 2 026 M du trou, ~20 cm de bruit).
+  - Vérifié statiquement après fusion : `tsc` 0, Biome 0 erreur sur les fichiers du lot, `check-wgsl` 110/110, unitaires
+    (`edmunds-biomes` 12/12 — le test des grilles fixées au monde mesure les arbres à 100 m de déplacement dans 140 m, rayon du
+    sous-bois 160 m —, `edmunds-flora`, `edmunds-ranger`, i18n, catalogue, graphes des réglages et de l’UI), `check:proofs`,
+    `proof-map --check`, `pipeline-inventory --check` puis `--write`. `check:impact` (16 explorateurs) : voir l’entrée suivante.
+- Limites / transitions restantes : le défaut de profondeur entre striders, arbres et herbe (chaque couche ne teste que la
+  profondeur du sol) n’est pas corrigé ; placement de la forêt toujours sur le fil principal ; sondes des planètes sur
+  Edmunds ; éclairage ad hoc des décors et de la forêt. Le coût après fusion n’est **pas encore mesuré**. Les ablations des vues
+  camp, caldera, sous-bois, arche ne se sont pas stabilisées en 120 s (à comprendre).
+- Suite : mesurer après fusion (mêmes vues, même vol), puis PLAN-EDMUNDS-AAA : profondeur commune des couches, placement en
+  worker, sondes des planètes, éclairage partagé.
 
 ### 2026-12-20 20:40 UTC — « This is Edmunds » : caméra libre sur les mondes de Gargantua, raies du ciel qui volent, décors d’Edmunds fixés au monde (§19, §7)
 
@@ -21287,3 +21332,105 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
   - [docs/README.md](docs/README.md) : entrée ajoutée dans la carte de la documentation.
 - **Preuve** : documenté et vérifié par lecture statique du code et des carnets de mesures existants ; aucune exécution de test, aucun build, aucune mesure nouvelle.
 - **Suite** : arbitrage par Sam des 4 questions ouvertes en §4 du méta-plan avant lancement éventuel de L0/L1.
+
+### 2026-12-14 14:45 UTC — Edmunds AAA K2 Flora : 24 espèces botaniques ProcThreeTree, dual-LOD & PBR Texture2DArray (`feat/edmunds-flora-aaa`)
+
+- **Contribution à la destination** : expérience AAA WebGPU (§19 expérience complète, §20 migration progressive) sur Edmunds à pied et à basse altitude, **0 octet de Three.js au runtime**, chargement paresseux uniquement à l'approche d'Edmunds (< 20 km).
+- **Réalisé** (branche `feat/edmunds-flora-aaa`, worktree `/Users/olivierveinand/Documents/DEV/black-hole-gpu-edmunds-flora`) :
+  - **Pipeline de build hors-ligne Bun** : [scripts/build-edmunds-flora.ts](scripts/build-edmunds-flora.ts) — génère 24 espèces botaniques issues de `SamG-Coder/ProcThreeTree` (MIT) réparties sur les 5 biomes végétalisés d'Edmunds (Oasis K2 : *Australian Boab*, *Dragon's Blood Tree*, *Indian Banyan*, *Wollemi Pine*, *Tasmanian Tree Fern* ; Canyon : *Ghost Gum*, *Cedar of Lebanon*, *Aleppo Pine*, *Italian Cypress*, *Gum Rockrose* ; Côte équatoriale : *Coconut Palm*, *Traveller's Tree*, *Italian Stone Pine*, *Red Mangrove*, *Silver Tree Fern* ; Alpin : *Sitka Spruce*, *European Silver Fir*, *Andean Polylepis*, *Alpine Rose* ; Savane aride : *Flat-top Acacia*, *Joshua Tree*, *Quiver Tree*, *Desert Oak*, *Mulga*).
+  - **Format GPU compact & PBR** : [src/vegetation/edmunds-flora.ts](src/vegetation/edmunds-flora.ts), [src/vegetation/edmunds-flora-url.ts](src/vegetation/edmunds-flora-url.ts), `assets/vegetation/edmunds-flora-v1-5785a4d4b8a1d7fe.bin` (4,03 Mo gz, 48 modèles = 24 espèces × 2 LODs, 16 B/sommet `unorm16x4` avec poids de vent dans `w` + `snorm16x2` + `unorm8x4` avec AO voxélisée, indices `uint16` réordonnés `meshoptimizer`) et `assets/vegetation/edmunds-flora-tex-v1-a0ea18ffc32d6fb8.bin` (4,64 Mo gz, 32 couches PBR : 8 écorces + 24 feuilles 256² avec mips Castaño préservant la couverture alpha + normal/roughness/AO 128²).
+  - **Rendu WebGPU dual-LOD & ombres botaniques** : [src/edmunds-forest.ts](src/edmunds-forest.ts), [src/shaders/edmunds-forest.wgsl](src/shaders/edmunds-forest.wgsl) — Hero LOD 0 (< 135 m) + Mid LOD 1 (135–580 m), découpage alpha botanique réel dans `fs` et `fsSun` (shadow map 2048² cachée), perturbation normale PBR, spéculaire cuticule piloté par la rugosité, balancement + frémissement foliaire par sommet, raccord colorimétrique des billboards lointains (`fsFar`).
+  - **Pipeline & tests** : [docs/GRAPHICS-PIPELINE.md](docs/GRAPHICS-PIPELINE.md) (`E10e` + annexe régénérée), [tests/edmunds-flora.test.ts](tests/edmunds-flora.test.ts).
+- **Preuves mesurées** :
+  - Statique & unitaires : `tsc --noEmit` 0 erreur, `check-wgsl` **101/101**, `check-proofs` PASS, `pipeline-inventory --check` PASS, `proof-map --check` PASS (0 fichier non prouvé), `edmunds-flora.test.ts` + `edmunds-biomes.test.ts` **13/13 PASS**.
+  - E2E WebGPU M1 Max (`bun run e2e edmunds`, `1600×1000`, `dynamicResolution: false`, `20261214-144201-MacBook-Pro-de-olivier`) : **13/13 PASS, 0 erreur GPU** ; `brands-camp` **44 fps (22,7 ms)**, `coast-free` **39 fps (25,8 ms)**, `foot-oasis` **38 fps (26,3 ms)**, `canyon-free` (4 532 arbres 3D + 22 000 billboards) **35 fps (28,2 ms)** — **aucune régression de cadence** vs les 12 anciens arbres synthétiques (35–45 fps).
+- **Limites & suite** : mesures réalisées sur M1 Max uniquement (`kerr-mini` non mesuré sur ce lot) ; si validé visuellement par Sam, même architecture transposable à la Terre (`trees-v1.bin` + impostors hémi-octaédriques).
+
+
+### 2026-12-14 14:52 UTC — Edmunds Flora AAA : profondeur logarithmique unifiée & 24×4-vues sprites impostors ProcThreeTree (`feat/edmunds-flora-aaa`)
+
+- **Contribution à la destination** : élimination du bug de profondeur des billboards lointains par-dessus les troncs 3D proches (causé par `u.view.w` différent entre `vs` 667 m et `vsFar` 22 500 m dans le même tampon `depth24plus`) et remplacement intégral des billboards procéduraux lointains par des **sprites impostors botaniques réels des 24 espèces ProcThreeTree**.
+- **Réalisé** (branche `feat/edmunds-flora-aaa`) :
+  - [scripts/build-edmunds-flora.ts](scripts/build-edmunds-flora.ts) & [src/vegetation/edmunds-flora.ts](src/vegetation/edmunds-flora.ts) : extension `KTT1` v2 (`edmunds-flora-tex-v1-a35c48f15a459f46.bin`, 6,72 Mo gz) ajoutant 24 couches d'impostors multi-angles 2×2 (Front 0°, Side 90°, Élevé 35°, Top-Down 90°, suréchantillonnés 2× + dilatation de bordure sans halo noir) en albédo+alpha 256² (mips Castaño) et normales/AO relightables 128².
+  - [src/shaders/edmunds-forest.wgsl](src/shaders/edmunds-forest.wgsl) & [src/edmunds-forest.ts](src/edmunds-forest.ts) : `clipDepth(q.z)` logarithmique unifiée (`0,25 m → 25 000 m`) partagée entre `vs` et `vsFar` ; 3 cartes mappées sur Front/Side/Top-Down par espèce réelle (`pal + speciesId * 8`) avec ré-éclairage soleil K2, ombres de relief (`terShadowTex`) et brume atmosphérique.
+- **Preuves mesurées** :
+  - `tsc --noEmit` 0 erreur, `check-wgsl` **101/101**, `edmunds-flora.test.ts` + `edmunds-biomes.test.ts` **13/13 PASS**, `pipeline-inventory --check` PASS.
+  - E2E WebGPU M1 Max (`bun run e2e edmunds`, `20261214-144937-MacBook-Pro-de-olivier`) : **13/13 PASS, 0 erreur GPU** ; `brands-camp` **41 fps (24,2 ms)**, `foot-coast` **44 fps (22,7 ms)**, `foot-oasis` **35 fps (28,2 ms)** (zéro artefact de profondeur), `canyon-free` **31 fps (31,8 ms)** (transition 430 m totalement fondue entre 3D proche et sprites botaniques lointains).
+
+
+### 2026-12-14 15:00 UTC — Edmunds Flora AAA : sous-bois dense, 6 rochers PBR ProcThreeTree, micro-grain d'écorce, AO racinaire & vue 35° impostors (`feat/edmunds-flora-aaa`)
+
+- **Contribution à la destination** : densité AAA à pied et finition visuelle complète sur Edmunds (sous-bois, géologie PBR, ancrage au sol, fondu LOD sans ghosting).
+- **Réalisé** (branche `feat/edmunds-flora-aaa`) :
+  - [scripts/build-edmunds-flora.ts](scripts/build-edmunds-flora.ts) & [src/vegetation/edmunds-flora.ts](src/vegetation/edmunds-flora.ts) : ajout de **6 rochers géologiques PBR ProcThreeTree** (`Granite Boulder`, `Columnar Basalt`, `Red Sandstone`, `Limestone Outcrop`, `Volcanic Scoria`, `Desert Ironstone` — 30 modèles × 2 LODs, `edmunds-flora-v1-0a3bb6067a67e8b0.bin` 4,11 Mo gz ; 38 couches PBR + 24×4-vues impostors, `edmunds-flora-tex-v1-df8736f7deaea310.bin` 7,80 Mo gz), échelle côtière *Traveller's Tree* affinée (6–10 m).
+  - [src/edmunds-forest.ts](src/edmunds-forest.ts) : passe 2 de **sous-bois & rochers par biome** (grille 6,5 m, 0–145 m, dégagement 3 m autour du joueur) : fougères arborescentes, buissons fleuris, grès stratifié en canyon, calcaire côtier, scories volcaniques & basalte dans la caldeira, granite alpin, grès ferrugineux en savane.
+  - [src/shaders/edmunds-forest.wgsl](src/shaders/edmunds-forest.wgsl) : 3 matériaux (`écorce`, `roche rigide vent=0`, `feuille`), micro-grain d'écorce procédural proche (0–38 m), assombrissement AO au collet racinaire (`smoothstep(0, 0.15, rawZ)`), mousse/poussière par biome, fondu dithered `ign` TAAU à 420–560 m, sélection automatique de la tuile **Élevée 35°** (`Tile (0, 1)`) sur les vues en plongée (> 20°).
+- **Preuves mesurées** :
+  - `tsc --noEmit` 0 erreur, `check-wgsl` **101/101**, `edmunds-flora.test.ts` + `edmunds-biomes.test.ts` **13/13 PASS (43 050 assertions)**, `pipeline-inventory --check` PASS.
+  - E2E WebGPU M1 Max (`bun run e2e edmunds`, `20261214-145733-MacBook-Pro-de-olivier`) : **13/13 PASS, 0 erreur GPU** ; `foot-oasis` **42 fps (23,8 ms)**, `foot-coast` **40 fps (25,0 ms)**, `canyon-free` (5 049 instances 3D + 22 000 impostors) **30 fps (33,9 ms)**, `caldera-geysers` (240 rochers volcaniques) **27 fps (36,8 ms)**.
+
+
+### 2026-12-14 15:11 UTC — Edmunds AAA Hyper-Réalisme : troncs couchés, micro-relief, Mie K2, particules atmosphériques & 342 oiseaux (nuées, aigles, mouettes, vols en V) (`feat/edmunds-flora-aaa`)
+
+- **Contribution à la destination** : vie et atmosphère AAA sur Edmunds (faune aviaire 100 % GPU, particules atmosphériques par biome, micro-relief écorce/roche, diffusion Mie K2).
+- **Réalisé** (branche `feat/edmunds-flora-aaa`) :
+  - [scripts/build-edmunds-flora.ts](scripts/build-edmunds-flora.ts) & [src/vegetation/edmunds-flora.ts](src/vegetation/edmunds-flora.ts) : ajout de **2 troncs couchés déracinés** (`ProcThreeTree` `habit: "uprooted"`, réutilisant les couches d'écorce existantes → +0 o sur `KTT1` ; 32 modèles × 2 LODs, `edmunds-flora-v1-cd9e5ecf1b431214.bin` 4,30 Mo gz).
+  - [src/shaders/edmunds-forest.wgsl](src/shaders/edmunds-forest.wgsl) & [src/edmunds-forest.ts](src/edmunds-forest.ts) :
+    - **Micro-relief & lumière hyper-réaliste** : fissures d'écorce déformées en normale proche (0–38 m), grain minéral tri-planaire sur rochers, basalte-obsidienne sombre avec croûte soufrée dans la caldeira, feuilles double-face + halo Fresnel rétro-éclairé, diffusion Mie dorée K2 + brume de vallée sur 3D proche et impostors.
+    - **900 particules atmosphériques GPU** (`vsPart`/`fsPart`, 0 coût CPU) : pollen doré en forêt, spores bioluminescentes cyan-émeraude au crépuscule/nuit, braises volcaniques fines dans la caldeira, poussière dorée en savane.
+    - **342 oiseaux GPU en 4 espèces et 4 types de vol** (`vsBird`/`fsBird`, maillage 12 triangles articulé à battement d'ailes + roulis en virage, 0 coût CPU) : **240 étourneaux en 2 nuées ondulantes de 120** (*murmurations*), **18 aigles/condors** en thermiques circulaires, **48 mouettes côtières** en vols en 8 au ras des lagons, **36 grues migratrices** en **3 formations en V de 12**.
+- **Preuves mesurées** :
+  - `tsc --noEmit` 0 erreur, `check-wgsl` **101/101**, `edmunds-flora.test.ts` + `edmunds-biomes.test.ts` **13/13 PASS (43 086 assertions)**, `pipeline-inventory --check` PASS, `check-proofs` PASS.
+  - E2E WebGPU M1 Max (`bun run e2e edmunds`, `20261214-150803-MacBook-Pro-de-olivier`) : **13/13 PASS, 0 erreur GPU** ; `brands-camp` **39 fps (25,4 ms)**, `foot-oasis` **38 fps (26,6 ms)**, `canyon-free` **31 fps (31,8 ms)**, `coast-free` **28 fps (36,3 ms)**, `caldera-geysers` **27 fps (36,8 ms)**.
+
+
+### 2026-12-14 15:52 UTC — Edmunds : stabilité sol 2 026 M, vol/atterrissage Ranger corrigé (repère K2 → ZAMO) & rejet temporel TAAU sur oiseaux/particules (`feat/edmunds-flora-aaa`)
+
+- **Contribution à la destination** : stabilité visuelle à 0 vibration sur Edmunds, pilotage/collision/atterrissage Ranger exacts en atmosphère K2, et netteté des objets dynamiques (oiseaux & particules) sans sacrifier la reprojection temporelle/TAAU du reste de la scène.
+- **Réalisé** (branche `feat/edmunds-flora-aaa`) :
+  - **Stabilité sol 2 026 M** (`src/controller/rig.ts`, `src/sim.ts`, `src/renderer.ts`) : ajout de `CameraController.cameraBodyPos()` couvrant la caméra libre/trépied (`rig.fixed`) et le vaisseau posé/basse altitude (`this.local`), court-circuitant l'aller-retour float64 à 2 026 M dans `localPatch()`.
+  - **Correction du vol « sur le côté » du Ranger sur Edmunds** (`src/landing.ts`, `src/controller/planet.ts`, `src/controller/motion.ts`, `src/controller/piloting.ts`, `src/game/place.ts`) : `planetFrame()` calcule la matrice orthonormée exacte `F.l2z` reliant le repère local d'une planète orbitant K2 (Edmunds) au repère ZAMO de Gargantua, utilisée par `localToZamo(v, F)` et `zamoToLocal(v, F)` (poussée, aéro, `levelShip`, `groundAttitude`, autopilotes `takeoff`/`land`, horizon HUD). Ajout du véritable AGL terrain Edmunds pour l'effet de sol (`airFlight.cfg.agl`) et le train automatique (`hGround()`), et resynchronisation de `local.key` après `levelShip()`.
+  - **Netteté des oiseaux & particules sous reprojection temporelle / TAAU** (`src/shaders/edmunds-forest.wgsl`, `src/edmunds-forest.ts`, `src/renderer.ts`) : passe dédiée (`birdMotionPipe`, `partMotionPipe`, `fsBirdMotion`/`fsPartMotion`) écrivant `vec4f(0, 0, 2, 1)` dans le buffer `motion` (rejet d'historique + désocclusion sur la frame suivante) tout en conservant le depth-buffer des arbres et le TAAU complet sur le terrain, la forêt et les nuages.
+  - **Tests dédiés** : [tests/edmunds-ranger.test.ts](tests/edmunds-ranger.test.ts) (5 tests unitaires, parité `groundR`/`edmundsSample`, décollage/vol/atterrissage, crash > `crashSpeed`, bypass `camBody`, témoin positif/négatif `localToZamo`) et [tests/e2e/edmunds-ranger.e2e.test.ts](tests/e2e/edmunds-ranger.e2e.test.ts) (3 tests E2E Chrome WebGPU).
+- **Preuves mesurées** :
+  - Unitaires (`edmunds-ranger`, `edmunds-flora`, `edmunds-biomes`) : **18/18 PASS (45 912 assertions)**.
+  - E2E WebGPU M1 Max (`bun run e2e edmunds-ranger`, `20261214-154944-MacBook-Pro-de-olivier`) : **3/3 PASS, 0 erreur GPU** ; Camp de Brand posé sur le H-pad (`pitch 0,0016°`, `roll 0,0002°`, `alt 0,000 m`, écart `lastNear.centre` **3,8 µm** sur 30 frames animées, **42 fps**), Canyon Oasis posé en pente (`alt -0,0019 m`, stable), décollage vertical VTOL (`drift 0,0 m/s`, `roll 0,000001°`, oiseaux noirs nets dans le ciel) + atterrissage auto à **1,5 m/s** sur le H-pad (**38 fps**).
+- **Suite** : vérification `check-wgsl`, `typecheck`, `check-proofs`, `proof-map`, `pipeline-inventory` et test en direct par Sam sur le serveur local.
+
+
+### 2026-12-14 16:15 UTC — Edmunds Ranger : cabrage roulage, maille fine 0,5 m sur Alpine Cordillera & alignement 3 roues sur la pente (`feat/edmunds-flora-aaa`)
+
+- **Contribution à la destination** : contact sol visuel et physique cohérent sur 100 % des reliefs d'Edmunds (jusqu'à 5 478 m) et roulage au décollage sans inversion au cabrage.
+- **Réalisé** (branche `feat/edmunds-flora-aaa`) :
+  - [src/controller/computer.ts](src/controller/computer.ts) : correction du signe de `groundAttitude()` (via `dot(cross(X, Z), u)` + recalcul de `u` avant le roulis) : le cabrage au roulage reste borné à +15° sans jamais basculer le vaisseau en sens inverse.
+  - [src/renderer.ts](src/renderer.ts) : `bodyGroundUnder()` évalue `edmundsSample(q, R, 0.05).h` pour Edmunds (et `relief(SURF.ice, ...)` pour Mann) afin que `body-raster` sélectionne sa maille la plus fine **0,5 m** même à 5 478 m d'altitude (au lieu de 64 m).
+  - [src/landing.ts](src/landing.ts), [src/game/place.ts](src/game/place.ts), [src/controller/motion.ts](src/controller/motion.ts), [src/controller/piloting.ts](src/controller/piloting.ts) : ajout de `groundNormal(F, xi)` (normale terrain ±4 m) pour aligner les 3 roues (principales + roue avant) sur la pente à la pose, au toucher de roues et au roulage.
+- **Preuves mesurées** :
+  - E2E WebGPU M1 Max (`bun run e2e edmunds-ranger`, `20261214-161307-MacBook-Pro-de-olivier`) : **4/4 PASS, 0 erreur GPU** ; Alpine Cordillera (`-66, 160`, 5 478 m, pente 18,8°) : `brAbove = 7,2 m` (maille 0,5 m), 3 roues collées au sol enneigé ; roulage cabré plein manche : `maxPitch = 15,000001°`, `hdgDiff = 0,000003°`, `vHor = 6,64 m/s`.
+
+
+### 2026-12-14 16:49 UTC — Edmunds : fluidité montée 0 → 20 km & croisière rapide en caméra libre + nuages par défaut en météo « Réelle » (`feat/edmunds-flora-aaa`)
+
+- **Contribution à la destination** : suppression des gels CPU (252 ms) lors des déplacements rapides / montées en caméra libre sur Edmunds et visibilité immédiate des nuages volumétriques 3D en mode `real`.
+- **Réalisé** (branche `feat/edmunds-flora-aaa`) :
+  - [src/edmunds-forest.ts](src/edmunds-forest.ts), [src/edmunds-props.ts](src/edmunds-props.ts) & [src/renderer.ts](src/renderer.ts) :
+    - Coupure propre par altitude vraie (`aglM`) : au-delà de **120 m AGL**, coupure des 900 particules atmosphériques (« lucioles GPU », invisibles > 45 m) ; au-delà de **950 m AGL**, coupure du patch 3D proche (5 000 arbres), de la shadow map 2048², des oiseaux et du buffer `motion` ; au-delà de **3 000 m AGL**, coupure des props géologiques proches.
+    - Distance de reconstruction mesurée en **projection horizontale au sol** (`unitV(camBodyM)`) au lieu de la distance 3D : une montée verticale de 0 à 20 km ne reconstruit plus les arbres ni les props.
+    - Optimisation de `placeEdmundsFarTrees()` (`FAR_CELL_M 32 → 72`, `HORIZ_CELL_M 160 → 360`, `foot = 80 / 350 m`, `FAR_REBUILD_MOVE_M 750 → 3 200 m`) : coût CPU ramené de ~230 ms à **70 ms** (9 454 impostors jusqu'à 18 km).
+    - En météo `"real"`, Edmunds bascule sur `"cloudy"` (cumulus 3D épars à 1 200 m) au lieu de `"fair"` (0 % de nuages).
+  - [tests/e2e/edmunds-perf-clouds.e2e.test.ts](tests/e2e/edmunds-perf-clouds.e2e.test.ts) : test E2E nuages (`cloudy`/`storm`) + montée continue surface → 20 km + croisière rapide 2 km.
+- **Preuves mesurées** (M1 Max WebGPU, `20261214-164824-MacBook-Pro-de-olivier`) :
+  - Montée 288 m → 20 999 m : **12,2 ms moy (~82 fps)**, max **91,8 ms** (`0–1 km` 13,0 ms, `1–5 km` 9,9 ms, `5–12 km` 14,6 ms, `12–20 km` 11,7 ms), `cloudDrawsDelta = 44`, 0 erreur GPU.
+  - Croisière rapide à 2 km (4 851 m parcourus) : **12,1 ms moy (~82 fps)**, max **85,8 ms** (contre **252,5 ms** avant), `shDelta = 0`, 0 erreur GPU.
+
+
+### 2026-12-14 17:00 UTC — Edmunds : réglages distance/LOD/densité des forêts & transitions 3D ↔ impostors fondues sans pop (`feat/edmunds-flora-aaa`)
+
+- **Contribution à la destination** : contrôle joueur & TARS sur la distance/LOD/densité des forêts d'Edmunds et élimination des transitions brutales (pas d'arbres → peu d'arbres → beaucoup d'arbres).
+- **Réalisé** (branche `feat/edmunds-flora-aaa`) :
+  - [src/settings.ts](src/settings.ts), [src/ui/schema.ts](src/ui/schema.ts), [src/ui/settings/menu.ts](src/ui/settings/menu.ts) : ajout de 4 réglages en direct dans **Paramètres → Graphismes → Forêts d'Edmunds** (et Labo / TARS / `__bh.settings`) : `edmundsTreeDist` (250–1 400 m, défaut 720 m), `edmundsTreeLod` (60–400 m, défaut 180 m), `edmundsFarTreeDist` (4–28 km, défaut 18 km), `edmundsTreeDensity` (0,4–1,6×, défaut 1,0×).
+  - [src/edmunds-forest.ts](src/edmunds-forest.ts), [src/shaders/edmunds-forest.wgsl](src/shaders/edmunds-forest.wgsl) & [src/renderer.ts](src/renderer.ts) :
+    - Fondu dithered croisé synchronisé (`0,74 → 0,96 × edmundsTreeDist` pour la sortie 3D, `0,68 → 0,96 × edmundsTreeDist` pour l'entrée impostors `u.shR.w`) ; au-delà de `1,12 × edmundsTreeDist` AGL, `nearCut = 0` pour couvrir jusqu'à `0 m` sous la caméra sans trou vide ni pop.
+    - Pré-filtrage rapide `edmundsMacro` avant `edmundsSample` sur les impostors lointains + couronnes élargies (`20–30 m`) et plafond 3D porté à `12 000` instances.
+- **Preuves mesurées** (M1 Max WebGPU, `edmunds-perf-clouds.e2e.test.ts`, `20261214-165904-MacBook-Pro-de-olivier`) :
+  - `check-wgsl` **101/101**, E2E **2/2 PASS (17 assertions, 0 erreur GPU)** : montée surface → 21,1 km à **13,4 ms moy (~75 fps)** / max **92,3 ms**, croisière 2 km (4 849 m) à **12,0 ms moy (~83 fps)** / max **82,7 ms**, sliders en direct `1 427 → 12 000` arbres 3D + `12 000` impostors.
