@@ -25,7 +25,10 @@ const LIMIT = promoTimeout(7_200_000);
 // the weather moves (its clouds drift with the film's clock). Captions, transitions, « Do you KERR ? »: this-is-earth-montage.ts
 // --film edmunds. PROMO_EDMUNDS=a,b… a selection (its own folder); PROMO_EDMUNDS_STILLS=1 three stills a shot (u 0, ½, 1), no film —
 // to compose (~15 s a shot).
-// Duration: ~1 h 20 at 1080p24 HDR10 on the M1 Max (2 500 frames, ~1.5 s each — not measured before the first final).
+// The documentary (21 Dec 2026, Sam: « de l'orbite aux biomes, les différentes météo, golden hour, midi… AAA »): 32 shots in eight
+// chapters, `FILM` below — the world; noon under K2; life; the deserts; fire and ice; the sky changes; the golden hour; the endless
+// dusk and the night —, montage --film edmunds-doc (docs/VIDEOS-PROMO.md: its two parts, this Mac and kerr-mini).
+// Duration (the 17 shots of 20 Dec): ~1 h 20 at 1080p24 HDR10 on the M1 Max (2 500 frames, ~1.5 s each — not measured before the first final).
 
 const MR = 6371e3;
 const D2R = Math.PI / 180;
@@ -252,6 +255,234 @@ const SHOTS: Shot[] = [
   },
   // and away: from the terminator up into the night, the world's day side and its dusk line below
   { name: "fin", lat: 0, lon: 0, abs: true, w: 1.3, keys: [] },
+
+  // ── the documentary's own shots (Sam, 21 Dec 2026: « de l'orbite aux biomes, les différentes météo, golden hour, midi ») — each
+  // place found by the flora's own rules (edmunds-forest.ts placeEdmundsTrees, 3 300–8 600 trees of its biome within 720 m) and
+  // put by K2's height there (asin(cos lat · cos(lon − 180°))): noon under K2, the oases' afternoon, the golden hour, the dusk line.
+  // II — noon under K2: a palm headland 230 km from the sub-stellar point (K2 84° up), the sea to its west and south
+  {
+    name: "plage-midi",
+    lat: -5.1,
+    lon: 177.0,
+    fast: true,
+    clear: 5,
+    keys: [
+      [-520, -300, 9, 120, 160, 14, 50],
+      [-300, -150, 12, 220, 260, 10, 50],
+    ],
+  },
+  // the savanna of noon (K2 72° up): flat-topped acacias, Joshua and quiver trees on a plain at 115 m
+  {
+    name: "savane-midi",
+    lat: -18.4,
+    lon: 178.0,
+    fast: true,
+    clear: 4,
+    keys: [
+      [-260, -200, 7, 260, 180, 5, 45],
+      [-40, -30, 9, 480, 340, 5, 45],
+    ],
+  },
+  // III — the oases' afternoon (K2 36° up, to the north): the canyon gallery's ghost gums and cedars, down towards its water (SW)
+  {
+    name: "galerie",
+    lat: -54,
+    lon: 173,
+    clear: 25,
+    keys: [
+      [320, 320, 45, -320, -420, 0, 55],
+      [60, 40, 38, -520, -640, -30, 55],
+    ],
+  },
+  // a murmuration (edmunds-forest.wgsl: 3 flocks of 300 starlings wheeling 12–34 m over the eye, within ~90 m): the eye low in the
+  // striders' clearing, looking up over the canopy
+  {
+    name: "nuee",
+    lat: -54,
+    lon: 174,
+    clear: 10,
+    keys: [
+      [-60, -10, 22, -20, 90, 60, 62],
+      [-70, 10, 24, -10, 110, 62, 62],
+    ],
+  },
+  // the alpine taiga 2 150 m up, south-west of the oasis (spruces, silver firs, polylepis), down its slope to the south, K2 behind
+  {
+    name: "taiga",
+    lat: -57.2,
+    lon: 171.6,
+    clear: 25,
+    keys: [
+      [-200, 300, 40, 800, -1500, -120, 55],
+      [0, 0, 35, 1000, -1800, -160, 55],
+    ],
+  },
+  // VI — the sky changes: clouds over the taiga (their shadows on the forest), fog in the canyon gallery, rain over the noon savanna
+  {
+    name: "nuages",
+    lat: -57.2,
+    lon: 171.6,
+    clear: 150,
+    weather: "cloudy",
+    keys: [
+      [1500, -2500, 420, -2500, 2500, 0, 55],
+      [900, -1500, 380, -3500, 3000, 0, 55],
+    ],
+  },
+  {
+    name: "brouillard",
+    lat: -54,
+    lon: 173,
+    clear: 20,
+    weather: "fog",
+    keys: [
+      [260, 260, 30, -320, -420, 0, 55],
+      [80, 60, 26, -520, -640, -10, 55],
+    ],
+  },
+  // (out of the film, 21 Dec 2026: under the "rain" preset no rain shows from the ground or from 250 m — only the deck — over the
+  // noon savanna; kept to try again once Edmunds' rain is seen)
+  {
+    name: "pluie",
+    lat: -18.4,
+    lon: 178.0,
+    clear: 20,
+    weather: "rain",
+    keys: [
+      [-2000, -1500, 250, 3000, 2500, 0, 55],
+      [-1500, -1100, 230, 3500, 2900, 0, 55],
+    ],
+  },
+  // VII — the golden hour (K2 10–21° up): the savanna backlit (K2 to the ENE), the oasis forest and the alpine canyon to the west,
+  // the gallery canyon at 10°, the palm coast over its sea
+  {
+    name: "savane-doree",
+    lat: -50.4,
+    lon: 110.4,
+    fast: true,
+    clear: 4,
+    keys: [
+      [-420, -220, 14, 700, 230, 9, 45],
+      [-170, -110, 14, 950, 330, 9, 45],
+    ],
+  },
+  {
+    name: "oasis-doree",
+    lat: -47,
+    lon: 243.2,
+    clear: 25,
+    keys: [
+      [600, -300, 50, -1200, 420, 0, 55],
+      [260, -150, 44, -1500, 520, 0, 55],
+    ],
+  },
+  {
+    name: "taiga-doree",
+    lat: 35.4,
+    lon: 248.4,
+    clear: 25,
+    keys: [
+      [500, -220, 45, -1500, 320, 0, 55],
+      [200, -100, 38, -1800, 420, 0, 55],
+    ],
+  },
+  {
+    name: "canyon-dore",
+    lat: -20.6,
+    lon: 258.8,
+    clear: 25,
+    keys: [
+      [420, 120, 35, -1500, 0, 10, 55],
+      [120, 20, 32, -1800, 0, 10, 55],
+    ],
+  },
+  {
+    name: "cote-doree",
+    lat: 14,
+    lon: 248.4,
+    clear: 12,
+    keys: [
+      [300, 160, 26, -1200, -300, 0, 50],
+      [-80, 20, 30, -1500, -300, 0, 50],
+    ],
+  },
+  // VIII — the endless dusk: the gallery canyon with K2 4° up (to the west), the mangroves with K2 6° up (to the east), and the night
+  // side beyond the terminator (K2 4° under the horizon: its glow, the stars)
+  {
+    name: "canyon-crep",
+    lat: -44.2,
+    lon: 264,
+    clear: 25,
+    keys: [
+      [320, 40, 40, -1500, 0, 0, 55],
+      [40, 0, 40, -1800, 0, 0, 55],
+    ],
+  },
+  {
+    name: "cote-crep",
+    lat: 14.6,
+    lon: 96.4,
+    fast: true,
+    clear: 6,
+    keys: [
+      [-420, -100, 10, 1500, 100, 6, 45],
+      [-120, 0, 12, 1800, 100, 6, 45],
+    ],
+  },
+  {
+    name: "nuit",
+    lat: -30,
+    lon: 85,
+    clear: 30,
+    w: 1.2,
+    keys: [
+      [-300, 0, 200, 2500, 0, 300, 60],
+      [-100, 0, 200, 2500, 200, 450, 60],
+    ],
+  },
+];
+/** the film's order (its chapters: the montage's dips to black) — every shot of SHOTS in it */
+const FILM: string[] = [
+  // I the world
+  "monde",
+  "descente",
+  // II noon under K2
+  "plage-midi",
+  "cote",
+  "savane-midi",
+  // III life
+  "oasis",
+  "arche-oasis",
+  "nuee",
+  "mantas",
+  "striders",
+  "galerie",
+  "taiga",
+  // IV the deserts
+  "erg",
+  "arche",
+  "wolf",
+  "camp",
+  // V fire and ice
+  "caldera",
+  "cordillere",
+  "pole",
+  // VI the sky changes
+  "nuages",
+  "brouillard",
+  "orage",
+  // VII the golden hour
+  "savane-doree",
+  "oasis-doree",
+  "taiga-doree",
+  "canyon-dore",
+  "cote-doree",
+  // VIII the endless dusk, the night
+  "crepuscule",
+  "canyon-crep",
+  "cote-crep",
+  "nuit",
+  "fin",
 ];
 // (the globe, the descent, the way out: absolute keys — the globe looked at from 24 000 then 13 000 km, its day side; the descent from
 // 1 200 km over the red continent down to 25 km over the erg; the way out from the terminator's basin up to 6 000 km)
@@ -261,9 +492,10 @@ const ABS: Record<string, PathKey[]> = {
     { u: 1, at: { lat: -18, lon: 128, h: 1.3e7 }, look: { lat: -10, lon: 140, h: -MR + 1 }, fov: 44 },
   ],
   descente: [
-    { u: 0, at: { lat: -6, lon: 132, h: 1.2e6 }, look: { lat: -14, lon: 127, h: 0 }, fov: 50 },
-    { u: 0.55, at: { lat: -11, lon: 129.5, h: 2e5 }, look: { lat: -16.5, lon: 126.5, h: 0 }, fov: 52 },
-    { u: 1, at: { lat: -15, lon: 127, h: 2.5e4 }, look: { lat: -17.6, lon: 126.1, h: 400 }, fov: 55 },
+    // (down onto the palm headland of noon, under K2: 21 Dec 2026 — before, onto the erg)
+    { u: 0, at: { lat: 2, lon: 184, h: 1.2e6 }, look: { lat: -4, lon: 178.2, h: 0 }, fov: 50 },
+    { u: 0.55, at: { lat: -2, lon: 180, h: 2e5 }, look: { lat: -4.8, lon: 177.4, h: 0 }, fov: 52 },
+    { u: 1, at: { lat: -4.6, lon: 177.6, h: 2.5e4 }, look: { lat: -5.1, lon: 177.0, h: 100 }, fov: 55 },
   ],
   fin: [
     { u: 0, at: { lat: -42.98, lon: 103.996, h: 1500 }, look: { lat: -42.5, lon: 105, h: 0 }, fov: 55 },
@@ -305,7 +537,7 @@ function clearance(keys: PathKey[]) {
   return low;
 }
 
-const names = process.env.PROMO_EDMUNDS?.split(",") ?? SHOTS.map((s) => s.name);
+const names = process.env.PROMO_EDMUNDS?.split(",") ?? FILM;
 const PARTS = names.map((n) => {
   const s = SHOTS.find((s) => s.name === n);
   if (!s) throw Error(`no shot « ${n} »: ${SHOTS.map((s) => s.name).join(", ")}`);

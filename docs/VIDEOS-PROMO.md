@@ -240,6 +240,52 @@ bun scripts/media/this-is-earth-montage.ts --film edmunds --out remote-results/t
   plan perd sa première image (`head: 0.125`) : un anneau bleu autour du globe, l’image d’après la coupe depuis le camp. Planche :
   [docs/progress/edmunds/](progress/edmunds/this-is-edmunds-planche.jpg).
 
+**This is Edmunds — le documentaire (21 décembre 2026)** — même outil, film `--film edmunds-doc`. Demande de Sam : « refais un
+documentaire "This is Edmunds" AAA promo cinematic movie qui montre tous les détails, la richesse, de l’orbite aux biomes, les
+différentes météo, golden hour, midi ». La flore fusionnée (24 espèces, 5 biomes) et la profondeur des couches (E1) en plus,
+**32 plans en huit chapitres** (l’ordre : `FILM` du test) :
+1. le monde : le globe, la descente sur la pointe de midi ;
+2. midi sous K2 : cocotiers face à la mer (K2 à 84°), la station côtière, la savane de midi ;
+3. la vie : l’oasis et son arche, une nuée d’étourneaux, les raies du ciel, les arpenteurs, la galerie du canyon, la taïga alpine ;
+4. les déserts : l’erg, l’arche, le site de Wolf, le camp de Brand ;
+5. feu et glace : la caldeira, la cordillère, le pôle ;
+6. le ciel change : nuages (`cloudy`) sur la taïga, brouillard (`fog`) dans la galerie, l’orage sur l’oasis ;
+7. l’heure dorée : savane à contre-jour (K2 à 13°), forêt des baobabs, canyons d’altitude, canyon d’or (10°), côte du couchant ;
+8. le crépuscule sans fin : le terminateur, le dernier canyon (4°), l’aube éternelle des mangroves (6°), la face de la nuit.
+
+Chaque nouveau lieu a été trouvé par les règles mêmes de la flore (`placeEdmundsTrees` : 3 300 à 8 600 arbres de son biome dans
+720 m) et choisi selon la hauteur de K2 à cet endroit (asin(cos φ · cos(λ − 180°))) : midi, heure dorée et crépuscule sont des
+lieux. Le plan « pluie » (preset `rain` sur la savane) reste défini mais hors du film : aucune pluie ne se voit, ni du sol ni de
+250 m, seulement le plafond.
+
+```sh
+# composer : images fixes d'une sélection
+PROMO_EDMUNDS_STILLS=1 PROMO_EDMUNDS=plage-midi,savane-midi PROMO_RES=720 PROMO_SCALE=0.5 PROMO_FPS=24 bun run e2e promo-edmunds
+# le film en trois morceaux : A1 sur ce Mac (chapitres I–IV jusqu'à l'arche), A2 et B sur kerr-mini (A2 : de Wolf à l'orage ; B : VII–VIII)
+F="PROMO_HDR=1 PROMO_WAIT=1 PROMO_RES=1080 PROMO_SCALE=1 PROMO_SHADING=every PROMO_FPS=24 PROMO_FLARE=1"
+env $F E2E_SHOTS=remote-results/promo-edmunds-doc-a1 PROMO_EDMUNDS=monde,descente,plage-midi,cote,savane-midi,oasis,arche-oasis,nuee,mantas,striders,galerie,taiga,erg,arche bun run e2e promo-edmunds
+bun scripts/remote.ts run --name edm-doc-a2 -- E2E=1 $F E2E_SHOTS=remote-results/promo-edmunds-doc-a2 PROMO_EDMUNDS=wolf,camp,caldera,cordillere,pole,nuages,brouillard,orage bun test --preload ./tests/e2e/lib/preload.ts scripts/media/promo-edmunds.e2e.test.ts --timeout 14400000
+bun scripts/remote.ts run --name edm-doc-b -- E2E=1 $F E2E_SHOTS=remote-results/promo-edmunds-doc-b PROMO_EDMUNDS=savane-doree,oasis-doree,taiga-doree,canyon-dore,cote-doree,crepuscule,canyon-crep,cote-crep,nuit,fin bun test --preload ./tests/e2e/lib/preload.ts scripts/media/promo-edmunds.e2e.test.ts --timeout 14400000
+bun scripts/media/this-is-earth-montage.ts --film edmunds-doc --out remote-results/this-is-edmunds-documentaire remote-results/promo-edmunds-doc-a1 remote-results/<id A2>/artifacts/remote-results/promo-edmunds-doc-a2 remote-results/<id B>/artifacts/remote-results/promo-edmunds-doc-b
+```
+
+- **Deux défauts vus aux images fixes, corrigés avant le tournage** (ab8481570) : le brouillard, la pluie et les nuages étaient
+  marchés avant les arbres (tous restaient nets par-dessus la brume) — ils viennent maintenant après les couches, leurs distances
+  dans `sceneDepth` ; les oiseaux proches (nuées autour de l’œil) se lisaient comme de grands polygones noirs — cachés sous 15
+  envergures, entiers au-delà de 30.
+- **Tourné le 21 déc. 2026** (ab8481570 + les plans, 1080p24 HDR10 ×1, every) en trois morceaux : A1 (du globe à l’arche, 14 plans)
+  sur le M1 Max, 2 102 images, médiane 1 610 ms/image, p95 1 755, max 1 884 ; A2 (de Wolf à l’orage, 8 plans) sur kerr-mini,
+  1 152 images, médiane 1 934, p95 2 086, max 2 171 ; B (heure dorée, crépuscule, nuit, sortie) sur kerr-mini, 1 512 images, médiane
+  1 870, p95 1 987, max 2 111 ; 0 attente de données, 0 dérive. Monté : 4 506 images, **3 min 08 s**
+  (`remote-results/this-is-edmunds-documentaire/this-is-edmunds-documentaire-hdr10.mp4`, 271 Mo, et `-sdr.mp4`). Planche :
+  [docs/progress/edmunds/](progress/edmunds/this-is-edmunds-documentaire-planche.jpg).
+- **Le camp qui ne se prépare pas** : la première partie A, d’un seul tenant sur le M1 Max, s’est arrêtée au plan « wolf » — la
+  première préparation du camp de Brand (`camp.preparing`, 3 `createRenderPipelineAsync`) jamais finie en 180 s pendant le
+  tournage ; aux images fixes de la même suite, rien. Cause non établie : le morceau qui commence au site de Wolf (la scène démarrée
+  au camp) a été tourné à part.
+- **Les gardes au sol** : trois plans sous leur `clear` au premier lancement du mini (savane-doree 1,6 m, oasis-doree 18,5 m,
+  cote-doree 11,2 m) — relevés ; les journaux des images fixes donnent la garde de chaque plan (`⛰`) : la lire avant le film.
+
 - **La caméra libre autour d’un monde de Gargantua** : `__bh.film.eye(…, "edmunds")` (`game/place.ts theirEyePose` : la pose
   au repos sur le monde qui tourne, sa vitesse de coordonnée donnée au rig), `__bh.sys.figure("edmunds")` (sa sphère, 6 371 km) et
   `__bh.relief("edmunds", lat, lon)` (son relief, celui où ses appareils se posent). Avant le 20 déc., le premier relevé échouait :

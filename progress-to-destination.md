@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 21 déc. 01:40 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 21 déc. 04:20 UTC)
 
 **Monuments du monde (20 déc., fusionnés dans main le 20 déc.)** — un exemple SIG chargé par défaut, refait
 le 20 déc. à 04 h UTC : **22 monuments, tous texturés** (modèles CC BY crédités, leur texture cuite par Blender en une image
@@ -42,6 +42,12 @@ raies du ciel volent ; décors et forêt d’Edmunds fixés au monde, relief CPU
 répétition, témoins dans `tests/edmunds-biomes.test.ts`). Placement de la forêt plus long sur le fil principal (82–391 ms par
 reconstruction, mesuré hors page) : worker à faire. Film tourné sur le M1 Max en HDR10 (≈ 1,7 s/image, 0 attente), monté en 110 s.
 Planche : [docs/progress/edmunds/](docs/progress/edmunds/this-is-edmunds-planche.jpg). Recette dans [VIDEOS-PROMO](docs/VIDEOS-PROMO.md#4-lancer).
+**This is Edmunds — le documentaire (21 déc.)** — 32 plans, 8 chapitres, 3 min 08 s : de l'orbite aux cinq biomes de la flore
+fusionnée, la faune, nuages, brouillard et orage, puis midi, heure dorée, crépuscule et nuit — des lieux choisis par la hauteur de K2.
+Deux défauts vus aux images fixes et corrigés (ab8481570) : le brouillard passe devant les arbres (nuages marchés après les couches),
+plus d'oiseaux en polygones noirs près de l'œil. Tourné en HDR10 sur les deux Mac (1,6–1,9 s/image). Planche :
+[docs/progress/edmunds/](docs/progress/edmunds/this-is-edmunds-documentaire-planche.jpg). Ouverts : la pluie d'Edmunds ne se voit pas,
+la préparation du camp bloquée une fois en tournage, les spores de nuit trop grosses.
 **Edmunds AAA (21 déc., E0)** — coût mesuré sur le M1 Max (e2e `edmunds-cost`) : GPU médian 16–34 ms selon la vue, *body lite*
 9–20 ms, reconstructions de la forêt 66–353 ms sur le fil principal en vol. Le sol ne tremble plus sous la caméra libre (place
 exacte sur le corps : 5e-9 m contre 0,21 m). Branche `feat/edmunds-flora-aaa` (flore ProcThreeTree du 14 déc.) fusionnée dans
@@ -255,6 +261,31 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-21 04:20 UTC — « This is Edmunds », le documentaire ; brouillard devant les arbres, oiseaux proches estompés (§19, §7)
+
+- Contribution à la destination : §19 (l'expérience complète montrée, de l'orbite aux biomes, la météo et la lumière fixe d'un monde
+  en rotation synchrone) et §7 (une responsabilité commune : depuis E1, `sceneDepth` porte les couches d'Edmunds ; les nuages, le
+  brouillard et la pluie la lisent maintenant après elles, au lieu d'être dessinés avant et recouverts).
+- Changements réels :
+  - `ab8481570` : `renderer.ts encodeEdmundsWorld`, les nuages d'Edmunds marchés après les décors, les arbres, le camp et leurs
+    fusions de profondeur quand celles-ci tournent (`cloudsLast`), en premier sinon ; `edmunds-forest.wgsl vsBird`, un oiseau caché
+    sous 15 envergures, entier au-delà de 30, tout l'oiseau d'après son centre (avant : ses seuls sommets à moins de 1,5 m, chacun
+    seul) ; `tests/layer-depth.test.ts` (ordre, porte, coupe des oiseaux, témoins) ; GRAPHICS-PIPELINE E10d et E10e.
+  - `scripts/media/promo-edmunds.e2e.test.ts` : 16 nouveaux plans (pointe de midi, savane de midi, galerie du canyon, nuée, taïga,
+    nuages, brouillard, heure dorée ×5, dernier canyon, aube des mangroves, nuit ; « pluie » défini, hors du film), l'ordre `FILM`,
+    la descente vers la pointe de midi ; `this-is-earth-montage.ts --film edmunds-doc` (légendes françaises, 8 chapitres) ; recette
+    dans VIDEOS-PROMO ; planche `docs/progress/edmunds/this-is-edmunds-documentaire-planche.jpg` ; carnet `films-rendus.md`.
+  - Les lieux : trouvés par les règles de la flore elle-même (`placeEdmundsTrees` lancé hors page sur une grille du globe, 3 300 à
+    8 600 arbres du biome dans 720 m) et choisis par la hauteur de K2 (asin(cos φ · cos(λ − 180°))).
+- État de preuve : implémenté ; vérifié statiquement (tsc, Biome, check-wgsl 111/111, `layer-depth.test.ts` 6/6, keys-explore
+  reprouvé, pre-push) ; **observé** (images fixes avant/après sur le M1 Max : brouillard devant les arbres, oiseaux proches disparus ;
+  les 32 plans du film) ; **mesuré** (rendu image par image : M1 Max médiane 1 610 ms, kerr-mini 1 870–1 934 ms, 0 attente, 0 dérive).
+  Le coût en jeu des deux corrections n'est **pas mesuré** (ni A/B ni sonde).
+- Limites et suite : la pluie d'Edmunds ne se voit pas (preset `rain`, du sol et de 250 m : seulement le plafond) ; la première
+  préparation du camp de Brand ne s'est pas finie en 180 s pendant un tournage (cause non établie ; le morceau tourné à part) ; les
+  spores lumineuses de nuit sont énormes sous 120 m ; les nuées suivent l'œil (ancrées à la caméra). Restent aussi les lots Edmunds
+  déjà nommés (placement de la forêt en worker, sondes, *body lite*, éclairage partagé, PLAN-EDMUNDS-AAA à écrire).
 
 ### 2026-12-21 01:40 UTC — Edmunds AAA, E1 : une profondeur pour les couches raster ; fusion de la flore mesurée sur kerr-mini (§7, §8, §19)
 

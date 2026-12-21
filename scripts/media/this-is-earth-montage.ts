@@ -104,6 +104,48 @@ const EDMUNDS_CUT: Cut = [
   { name: "orage", title: "L’ORAGE", line: "Un front de nuages sur l’oasis" },
   { name: "fin", title: "", line: "" },
 ];
+// (the documentary, 21 Dec 2026 — Sam: « de l'orbite aux biomes, les différentes météo, golden hour, midi… »: eight chapters, the
+// light of each place K2's height there; promo-edmunds.e2e.test.ts FILM)
+const EDMUNDS_DOC_CUT: Cut = [
+  { name: "monde", title: "EDMUNDS", line: "Système de Gargantua — un monde tourné pour toujours vers son étoile", head: 0.125 },
+  { name: "descente", title: "LA FACE DU JOUR", line: "De 1 200 km d’altitude, vers le point sous l’étoile" },
+  { name: "plage-midi", title: "MIDI ÉTERNEL", line: "K2 à 84° — cocotiers et palmiers du voyageur face à la mer" },
+  { name: "cote", title: "LA CÔTE TURQUOISE", line: "Une station Lazarus face à la mer" },
+  {
+    name: "savane-midi",
+    title: "LA SAVANE DE MIDI",
+    line: "Acacias, arbres de Josué et kokerbooms sous un soleil vertical",
+    next: "fadeblack",
+  },
+  { name: "oasis", title: "L’OASIS DU CANYON", line: "Une forêt de K2 autour de son lagon" },
+  { name: "arche-oasis", title: "L’ARCHE DU LAGON", line: "84 m de portée au-dessus des arbres" },
+  { name: "nuee", title: "LES NUÉES", line: "Des vols d’étourneaux au-dessus de la canopée" },
+  { name: "mantas", title: "LES RAIES DU CIEL", line: "Elles tournent sur les ascendances, au-dessus du lagon" },
+  { name: "striders", title: "LES ARPENTEURS", line: "Une harde qui paît à l’ombre des arbres" },
+  { name: "galerie", title: "LA GALERIE DU CANYON", line: "Eucalyptus fantômes, cèdres et cyprès le long de l’eau" },
+  { name: "taiga", title: "LA TAÏGA ALPINE", line: "Épicéas et sapins argentés à 2 150 m", next: "fadeblack" },
+  { name: "erg", title: "L’ERG DORÉ", line: "Des dunes ridées par le vent, à perte de vue" },
+  { name: "arche", title: "LES ARCHES DE GRÈS", line: "Sculptées par le sable, sous un soleil qui ne se couche pas" },
+  { name: "wolf", title: "LE SITE DE WOLF EDMUNDS", line: "Son module et sa balise, tels qu’il les a laissés" },
+  { name: "camp", title: "LE CAMP DE BRAND", line: "La première base humaine, sur sa terrasse de 380 m", next: "fadeblack" },
+  { name: "caldera", title: "LA CALDEIRA D’OBSIDIENNE", line: "Sources chaudes, vapeurs et orgues de basalte" },
+  { name: "cordillere", title: "LA CORDILLÈRE", line: "Des neiges à 5 000 m, sous le disque de K2" },
+  { name: "pole", title: "LE PÔLE SUD", line: "K2 à 6° au-dessus de l’horizon, pour toujours", next: "fadeblack" },
+  { name: "nuages", title: "LE CIEL CHANGE", line: "Des nuages passent sur la taïga" },
+  { name: "brouillard", title: "LE BROUILLARD", line: "La brume remplit la galerie du canyon" },
+
+  { name: "orage", title: "L’ORAGE", line: "Un front de nuages sur l’oasis", next: "fadeblack" },
+  { name: "savane-doree", title: "L’HEURE DORÉE", line: "Là où K2 reste à 13° — la savane à contre-jour" },
+  { name: "oasis-doree", title: "LA FORÊT DES BAOBABS", line: "Baobabs, dragonniers et banians dans la lumière rasante" },
+  { name: "taiga-doree", title: "LES CANYONS D’ALTITUDE", line: "1 450 m, K2 à 17° au-dessus des crêtes" },
+  { name: "canyon-dore", title: "LE CANYON D’OR", line: "K2 à 10° sur les falaises" },
+  { name: "cote-doree", title: "LA CÔTE DU COUCHANT", line: "Les palmiers face à la mer, K2 à 21°", next: "fadeblack" },
+  { name: "crepuscule", title: "LE TERMINATEUR", line: "Là où le jour finit : un crépuscule sans fin" },
+  { name: "canyon-crep", title: "LE DERNIER CANYON", line: "K2 à 4° : des ombres de plusieurs kilomètres" },
+  { name: "cote-crep", title: "L’AUBE ÉTERNELLE", line: "Les mangroves, K2 à 6° à l’est, pour toujours" },
+  { name: "nuit", title: "LA FACE DE LA NUIT", line: "Au-delà du terminateur, K2 ne se lève jamais" },
+  { name: "fin", title: "", line: "" },
+];
 type Film = {
   cut: Cut;
   title: string;
@@ -170,6 +212,21 @@ const FILMS: Record<string, Film> = {
       "",
       "Edmunds : un monde du jeu — relief, biomes, forêts, faune, nuages et météo générés par le moteur",
       "Éclairé par K2, une étoile en rotation synchrone — la lumière de chaque lieu est fixe",
+      "Système de Gargantua : la métrique de Kerr, tracée par le moteur",
+    ],
+  },
+  "edmunds-doc": {
+    cut: EDMUNDS_DOC_CUT,
+    title: "THIS IS EDMUNDS",
+    out: "this-is-edmunds-documentaire",
+    capY: 0,
+    end: ["THIS IS EDMUNDS", "un monde de l’autre côté du trou de ver"],
+    credits: [
+      "Toutes les images sont rendues par le moteur du jeu, en WebGPU, image par image — caméra libre",
+      "",
+      "Edmunds : un monde du jeu — relief, biomes, forêts, faune, nuages et météo générés par le moteur",
+      "Vingt-quatre espèces d’arbres dans cinq biomes · nuées, raies du ciel et arpenteurs",
+      "Éclairé par K2, une étoile en rotation synchrone — la lumière de chaque lieu est fixe : midi, heure dorée, crépuscule sont des lieux",
       "Système de Gargantua : la métrique de Kerr, tracée par le moteur",
     ],
   },
