@@ -26,6 +26,10 @@ export const EDMUNDS_FOREST_DRAW_KM = 28;
 export const EDMUNDS_FOREST_CAP = 12000;
 /** Max instanced far + horizon canopy impostors stretching from 0 m (dither-masked inside 3D forest) all the way to 28 km! */
 export const EDMUNDS_FAR_FOREST_CAP = 12000;
+/** The trees' and billboards' log depth over the view's z (edmunds-forest.wgsl DEPTH_NEAR / DEPTH_FAR, clipDepth) [m]: read back
+ *  into distances by layer-depth.wgsl mergeLog (tests/layer-depth.test.ts keeps the two equal). */
+export const FOREST_DEPTH_NEAR = 0.25;
+export const FOREST_DEPTH_FAR = 25000;
 const DEFAULT_NEAR_DIST = 720;
 const DEFAULT_LOD_DIST = 180;
 const DEFAULT_FAR_DIST_KM = 18;
@@ -1443,7 +1447,7 @@ export class EdmundsForestRenderer {
     v: EdmundsForestView,
     shown?: GPUTexture,
     motion?: GPUTexture | null,
-  ) {
+  ): GPUTexture | undefined {
     const g = this.gpu;
     if (!this.ready || !g) return;
     const agl = v.aglM ?? 0;
@@ -1470,7 +1474,8 @@ export class EdmundsForestRenderer {
           label: slot === 0 ? "edmunds forest depth" : "edmunds forest depth (shown)",
           size: [W, H],
           format: "depth24plus",
-          usage: GPUTextureUsage.RENDER_ATTACHMENT,
+          // (slot 0, the render's: read after it by the layer depth's merge — E1, layer-depth.wgsl mergeLog)
+          usage: slot === 0 ? GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING : GPUTextureUsage.RENDER_ATTACHMENT,
         });
         this.depthSize[slot] = [W, H];
         if (old) void this.device.queue.onSubmittedWorkDone().then(() => old.destroy());
@@ -1505,7 +1510,7 @@ export class EdmundsForestRenderer {
           view: this.depthTex[slot]!.createView(),
           depthClearValue: 1,
           depthLoadOp: "clear",
-          depthStoreOp: useMotion ? "store" : "discard",
+          depthStoreOp: useMotion || slot === 0 ? "store" : "discard",
         },
       });
       if (p && p.total > 0 && !(this.skip & 1)) {
@@ -1561,7 +1566,7 @@ export class EdmundsForestRenderer {
           depthStencilAttachment: {
             view: this.depthTex[slot]!.createView(),
             depthLoadOp: "load",
-            depthStoreOp: "discard",
+            depthStoreOp: slot === 0 ? "store" : "discard",
           },
         });
         if (drawBirds) {
@@ -1581,6 +1586,8 @@ export class EdmundsForestRenderer {
     drawTarget(hdr, 0, 1, "edmunds 3d forest");
     if (shown) drawTarget(shown, 1, shown.width / hdr.width, "edmunds 3d forest (shown)");
     this.stats.draws++;
+    // (the render's depth, the trees and billboards drawn this frame: E1, written into `sceneDepth` by the renderer)
+    return this.depthTex[0] ?? undefined;
   }
 
   encode(enc: GPUCommandEncoder, hdr: GPUTexture, sceneDepth: GPUBuffer, v: EdmundsForestView, shown?: GPUTexture) {

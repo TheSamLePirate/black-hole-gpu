@@ -1126,7 +1126,15 @@ export class EdmundsPropsRenderer {
     }
   }
 
-  encode(enc: GPUCommandEncoder, hdr: GPUTexture, sceneDepth: GPUBuffer, v: EdmundsPropsView, shown?: GPUTexture) {
+  /** Draws the decors into `hdr` (and `shown`); returns the box's resolved distance and its corner in `hdr` when drawn (E1: the
+   *  renderer writes it into `sceneDepth`, layer-depth.ts). */
+  encode(
+    enc: GPUCommandEncoder,
+    hdr: GPUTexture,
+    sceneDepth: GPUBuffer,
+    v: EdmundsPropsView,
+    shown?: GPUTexture,
+  ): { tex: GPUTexture; x: number; y: number } | undefined {
     const g = this.gpu;
     if (!this.ready || !g) return;
     const uNow = unitV(v.camBodyM);
@@ -1201,5 +1209,6 @@ export class EdmundsPropsRenderer {
         k: shown.width / W,
       });
     this.stats.draws++;
+    return { tex: box.resDepth, x: bx, y: by };
   }
 }

@@ -228,6 +228,7 @@ import stationWGSL from "./shaders/station.wgsl" with { type: "text" };
 import jwstWGSL from "./shaders/jwst.wgsl" with { type: "text" };
 import edmundsCloudsWGSL from "./shaders/edmunds-clouds.wgsl" with { type: "text" };
 import edmundsForestWGSL from "./shaders/edmunds-forest.wgsl" with { type: "text" };
+import layerDepthWGSL from "./shaders/layer-depth.wgsl" with { type: "text" };
 import {
   ENV_H,
   ENV_W,
@@ -250,7 +251,15 @@ import { StationRenderer, type StationView } from "./station";
 import { JWST_DRAW_KM, JWST_PREPARE_KM, JwstRenderer, type JwstView } from "./jwst";
 import { BRANDS_CAMP_H, BRANDS_CAMP_Q, CAMP_DRAW_KM, CAMP_PREPARE_KM, CampRenderer, type CampView } from "./camp";
 import { EdmundsCloudsRenderer, type EdmundsCloudsView } from "./edmunds-clouds";
-import { EDMUNDS_FOREST_DRAW_KM, EDMUNDS_FOREST_PREPARE_KM, EdmundsForestRenderer, type EdmundsForestView } from "./edmunds-forest";
+import {
+  EDMUNDS_FOREST_DRAW_KM,
+  EDMUNDS_FOREST_PREPARE_KM,
+  EdmundsForestRenderer,
+  type EdmundsForestView,
+  FOREST_DEPTH_FAR,
+  FOREST_DEPTH_NEAR,
+} from "./edmunds-forest";
+import { LayerDepth } from "./layer-depth";
 import { EDMUNDS_PROPS_DRAW_KM, EDMUNDS_PROPS_PREPARE_KM, EdmundsPropsRenderer, type EdmundsPropsView } from "./edmunds-props";
 import { issAxes, issTrack, refreshIssElements, stationAngles } from "./system/iss";
 import { jwstAxes, jwstTrack } from "./system/jwst";
@@ -1037,6 +1046,8 @@ export class Renderer {
   readonly edmundsClouds: EdmundsCloudsRenderer;
   /** Lot 6: Procedural 3D K2 trees & forests on Edmunds (12 real 3D tree models from assets/trees/trees.bin). */
   readonly edmundsForest: EdmundsForestRenderer;
+  /** one depth for the raster layers drawn after the occlusion depth (Edmunds' decors, forest, camp — PLAN-EDMUNDS-AAA E1) */
+  readonly layerDepth: LayerDepth;
   /** Lots 7 & 8: Procedural stone arches, hoodoos, geysers, cascades, Wolf Edmunds' crash site, science stations & gliders. */
   readonly edmundsProps: EdmundsPropsRenderer;
   private edmundsWx: { wx: Float32Array; rain: number; wind: number; drift: Vec3; altKm: number } | null = null;
@@ -1507,6 +1518,7 @@ export class Renderer {
       jwst: string;
       edmundsClouds: string;
       edmundsForest: string;
+      layerDepth: string;
       overlay: string;
       seafft: string;
     },
@@ -2045,6 +2057,7 @@ export class Renderer {
     this.edmundsClouds = new EdmundsCloudsRenderer(device, src.edmundsClouds);
     this.edmundsForest = new EdmundsForestRenderer(device, src.edmundsForest);
     this.edmundsProps = new EdmundsPropsRenderer(device, src.jwst);
+    this.layerDepth = new LayerDepth(device, src.layerDepth);
     this.station.onLoaded = () => this.invalidate();
     this.ship.onLoaded = () => this.invalidate();
     this.endurance.onLoaded = () => this.invalidate();
@@ -2844,6 +2857,7 @@ export class Renderer {
       jwst: await wgsl(jwstWGSL),
       edmundsClouds: await wgsl(edmundsCloudsWGSL),
       edmundsForest: await wgsl(edmundsForestWGSL),
+      layerDepth: await wgsl(layerDepthWGSL),
       overlay: await wgsl(overlayWGSL),
     };
     loading.set("shaders", 0.3);
@@ -9394,7 +9408,8 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
   debugSkipShip = false;
   /** Edmunds' raster layers left out, for measuring their cost by A/B on the frame (PLAN-EDMUNDS-AAA E0, 21 Dec 2026): 1 the
    *  volumetric clouds, 2 the object shadow map and its ground shadows, 4 the props, 8 the near 3D trees, 16 the far
-   *  billboards, 32 Brand's camp */
+   *  billboards, 32 Brand's camp, 64 their depths not written into `sceneDepth` (each layer, the grass, the astronaut tested
+   *  against the ground alone, as before 21 Dec 2026 — E1's negative witness) */
   edmundsSkip = 0;
   /** the detail (the relief's finest windows, the scenery's box) led where the view looks (a switch for comparisons) */
   gazeStreaming = true;
@@ -11647,6 +11662,10 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     const aspect = t.width / t.height;
     const shown = t.taau?.on ? t.taau.out : undefined;
     const timeS = now * 0.001;
+    // (E1: each opaque layer's distance written into `sceneDepth` once drawn — the layers after it, the grass, the astronaut, the
+    // craft in the scene test against it —; the clouds, translucent, are not)
+    this.layerDepth.skip = !!(this.edmundsSkip & 64);
+    if (altKm < EDMUNDS_PROPS_PREPARE_KM && !this.layerDepth.ready) void this.layerDepth.prepare();
 
     // 1) Lot 5: AAA volumetric 3D clouds, rain shafts, valley fog & volumetric volcanic geyser steam plumes
     // Drawn BEFORE near trees/props/camp so high-altitude clouds strictly stay behind foreground 3D geometry.
@@ -11764,7 +11783,8 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
         pre,
         mPerM,
       };
-      this.edmundsProps.encode(enc, t.hdr, t.sceneDepth, pView, shown);
+      const pd = this.edmundsProps.encode(enc, t.hdr, t.sceneDepth, pView, shown);
+      if (pd) this.layerDepth.mergeBox(enc, 0, t.sceneDepth, t.hdr.width, t.hdr.height, pd.tex, pd.x, pd.y, mPerM);
     }
 
     // 5) Lot 6: AAA volumetric 3D K2 forests (0 -> 580 m) + horizon-to-horizon billboards (430 m -> 18 km)
@@ -11772,7 +11792,8 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     if (fView) {
       const mot = motionNow && aglM <= 950 ? motionNow() : null;
       if (mot) this.craftMotionOn = true;
-      this.edmundsForest.encodeTrees(enc, t.hdr, t.sceneDepth, fView, shown, mot);
+      const fd = this.edmundsForest.encodeTrees(enc, t.hdr, t.sceneDepth, fView, shown, mot);
+      if (fd) this.layerDepth.mergeLog(enc, 1, t.sceneDepth, fd, mPerM, tanH * aspect, tanH, FOREST_DEPTH_NEAR, FOREST_DEPTH_FAR);
     }
 
     // 6) Lot 4: Brand's Camp 3D outpost at (-4° S, 123° E)
@@ -11798,6 +11819,8 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
         mPerM,
       };
       this.camp.encode(enc, t.hdr, t.sceneDepth, campView, shown);
+      const cd = this.camp.depthTexture();
+      if (cd) this.layerDepth.mergeBox(enc, 2, t.sceneDepth, t.hdr.width, t.hdr.height, cd, this.camp.rect[0], this.camp.rect[1], mPerM);
     }
   }
 
@@ -14222,6 +14245,29 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
    * each row's ground distance [m] (0: no triangle, the tracer's), its level step (0 the patch, 1 its first far ring …; −1
    * none) —, and the target's size.
    */
+  /** A diagnostic (PLAN-EDMUNDS-AAA E1): the live image's `sceneDepth` — the occlusion depth the raster layers, the astronaut and
+   *  the grass test against, with the layers' own depths merged into it (layer-depth.ts) — at the centres of an nx × ny grid, row
+   *  by row from the top left, in metres (0: nothing there). One copy of 4 bytes a point after the last frame; [] without it. */
+  async sceneDepthGrid(nx: number, ny: number): Promise<number[]> {
+    const t = this.live;
+    if (!t?.sceneDepth || !t.width || !t.height || nx < 1 || ny < 1) return [];
+    const n = nx * ny;
+    const buf = this.device.createBuffer({ size: n * 4, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
+    const enc = this.device.createCommandEncoder();
+    for (let j = 0; j < ny; j++)
+      for (let i = 0; i < nx; i++) {
+        const x = Math.min(Math.floor(((i + 0.5) / nx) * t.width), t.width - 1);
+        const y = Math.min(Math.floor(((j + 0.5) / ny) * t.height), t.height - 1);
+        enc.copyBufferToBuffer(t.sceneDepth, (y * t.width + x) * 4, buf, (j * nx + i) * 4, 4);
+      }
+    this.device.queue.submit([enc.finish()]);
+    await buf.mapAsync(GPUMapMode.READ);
+    const raw = new Float32Array(buf.getMappedRange().slice(0));
+    buf.unmap();
+    buf.destroy();
+    return [...raw].map((v) => (v > 0 && Number.isFinite(v) && v < 1e30 ? v * this.lastMPerM : 0));
+  }
+
   /** The surface's identity at a point of the image (PLAN-J1 J1-2, system/surface-id.ts): what the visibility pass drew there —
    *  ground (its level), tree, building, box, bridge, turbine, pylon, cloud, none —, its distances and the contract's word (object 20
    *  bits | the scenery's publication 12 bits). Read back from the visibility target as drawn (`xFrac`, `yFrac` ∈ [0, 1], from the

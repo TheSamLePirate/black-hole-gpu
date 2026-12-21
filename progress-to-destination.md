@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 21 déc. 01:00 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 21 déc. 01:40 UTC)
 
 **Monuments du monde (20 déc., fusionnés dans main le 20 déc.)** — un exemple SIG chargé par défaut, refait
 le 20 déc. à 04 h UTC : **22 monuments, tous texturés** (modèles CC BY crédités, leur texture cuite par Blender en une image
@@ -45,8 +45,11 @@ Planche : [docs/progress/edmunds/](docs/progress/edmunds/this-is-edmunds-planche
 **Edmunds AAA (21 déc., E0)** — coût mesuré sur le M1 Max (e2e `edmunds-cost`) : GPU médian 16–34 ms selon la vue, *body lite*
 9–20 ms, reconstructions de la forêt 66–353 ms sur le fil principal en vol. Le sol ne tremble plus sous la caméra libre (place
 exacte sur le corps : 5e-9 m contre 0,21 m). Branche `feat/edmunds-flora-aaa` (flore ProcThreeTree du 14 déc.) fusionnée dans
-main, ses grilles refaites fixées au monde ; coût après fusion non mesuré. À faire : profondeur commune des couches
-(striders/arbres/herbe), placement en worker, sondes des planètes, éclairage partagé.
+main et poussée, ses grilles refaites fixées au monde ; A/B sur kerr-mini : oasis −7,5 ms, caldeira +5,6, erg +2,2, camp et
+sous-bois dans le bruit ; en vol, la pire image 271 → 154 ms. **E1 (21 déc.)** : une profondeur commune — décors, arbres et camp
+écrivent leur distance dans `sceneDepth` ; l'herbe ne couvre plus les troncs ni les pattes des striders, les arbres derrière un
+strider ne le couvrent plus (e2e `edmunds-depth` 3/3, coût dans le bruit sur le mini). À faire : placement en worker, sondes des
+planètes, *body lite* (49–56 ms sur le mini), éclairage partagé.
 **This is Earth (20 déc.)** — documentaire de 2 min, vingt lieux du lointain au détail, l’heure et la météo qui changent dans le plan, légendes, transitions, « Do you KERR ? » ; tourné sur les deux Mac en HDR10 (≈ 1,7 s/image). Planche : [docs/progress/this-is-earth/](docs/progress/this-is-earth/planche.jpg). Recette dans [VIDEOS-PROMO](docs/VIDEOS-PROMO.md#4-lancer).
 **Earth Detail (19–20 déc.)** — deuxième réalisation : douze mouvements de 5 s, 58 s montées avec chapitres (Paris, grues, Pomier, Golden Gate, phares de nuit), tournées sur les deux Mac, phares sur la branche `feat/phares-aaa` pas encore fusionnée. Planche : [docs/progress/promo-earth-detail/](docs/progress/promo-earth-detail/planche-v2.jpg). Recette dans [VIDEOS-PROMO](docs/VIDEOS-PROMO.md#4-lancer).
 
@@ -252,6 +255,40 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-21 01:40 UTC — Edmunds AAA, E1 : une profondeur pour les couches raster ; fusion de la flore mesurée sur kerr-mini (§7, §8, §19)
+
+- Contribution à la destination : §7 (une responsabilité commune : `sceneDepth` devient la profondeur de toutes les couches opaques
+  dessinées après lui, plus seulement celle du sol — une surface finale exploitable par les effets suivants), §19 (le défaut vu par
+  Sam au sous-bois : l'herbe sur les troncs et les pattes, les arbres derrière un strider dessinés sur lui), §8 (la fusion de la flore
+  mesurée A/B sur le mini).
+- Réalisé :
+  - `src/layer-depth.ts` + `src/shaders/layer-depth.wgsl` (nouveaux) : `mergeBox` (la distance résolue d'une boîte de maillages,
+    r/g où la couverture > 0,5) et `mergeLog` (la profondeur log de la forêt relue le long du rayon du pixel), la plus proche
+    gardée, une invocation par pixel, un uniforme par fusion de l'image. `renderer.ts encodeEdmundsWorld` : décors → fusion →
+    arbres → fusion → camp → fusion, avant le marcheur et l'herbe ; levier `edmundsSkip` 64 (la témoin négative) ;
+    `renderer.sceneDepthGrid(nx, ny)` (diagnostic). `edmunds-forest.ts` : la profondeur du rendu gardée (`store`, `TEXTURE_BINDING`),
+    `encodeTrees` la rend quand les arbres sont dessinés ; `FOREST_DEPTH_NEAR/FAR`. `edmunds-props.ts encode` rend sa boîte.
+  - Constat écarté : les arbres ne sont pas dessinés deux fois sur l'image vivante (`taau.on` est remis à faux avant la couche ;
+    `shown` n'existe qu'hors image vivante).
+- Preuves :
+  - **Vérifié (M1 Max, headed)** : e2e `edmunds-depth` 3/3 — `sceneDepth` sur 32 × 20 points lu avec, sans, sans, avec : sous-bois
+    381 points plus proches que le sol avec la fusion contre 1 entre deux captures sans (le bruit), camp 63 contre 0, arche 10
+    contre 1 ; aucun point plus loin ; fusions comptées avec, aucune sans. Captures avant/après : l'herbe ne couvre plus le petit
+    arbre ni les pattes du strider, le rocher derrière le strider ne le couvre plus. `tests/layer-depth.test.ts` 4/4 (appareil
+    factice : rien avant les pipelines ni avec le levier, un uniforme par fusion, grilles, paramètres log ; constantes WGSL = TS ;
+    ordre des appels). `check-wgsl` 111/111, `tsc`, Biome, `pipeline-inventory`, `proof-map`, `check:proofs`, `check:impact`
+    (keys-explore).
+  - **Mesuré (kerr-mini, plein écran 1920×1200, échelle 0,75)** : coût d'E1 dans le bruit (oasis 83,8 avec / 83,1 sans, sous-bois
+    74,7 / 75,3 ; A/A 1,2 ms ; run `20261221-022952-edm-e1-cost`). Fusion de la flore, A/B A B B A (A a644de888, B 93afc3064, run
+    `20261221-021413-edm-ab-fusion`) : oasis 91,4 → 83,9 ms, caldeira 63,8 → 69,4, erg 42,7 → 44,9, camp et sous-bois dans le
+    bruit ; vol : images > 50 ms 182 → 161, la pire 271 → 154 ms, reconstructions proches 84 ms / 2,35 s → 131 ms / 3,5 s.
+  - Non mesuré : E1 sur le M1 Max (machine sous pression thermique « Heavy » après les preuves) ; le coût après fusion sur le M1 Max.
+- Limites / transitions restantes : les nuages (translucides) ne sont pas dans la profondeur et restent dessinés avant les couches ;
+  la profondeur d'occlusion reste bruitée d'une image à l'autre aux silhouettes (par construction) ; les pipelines de la fusion
+  sont faits paresseusement, hors de la file des compilations.
+- Suite : placement de la forêt en worker (les reconstructions bloquent encore l'image, 131 ms sur le mini) ; sondes des planètes
+  sur Edmunds ; *body lite* (49–56 ms sur 74–84 au mini) ; éclairage partagé des couches.
 
 ### 2026-12-21 01:00 UTC — Edmunds AAA, E0 : coût mesuré, sol qui ne tremble plus, branche `feat/edmunds-flora-aaa` fusionnée (§8, §7, §19)
 

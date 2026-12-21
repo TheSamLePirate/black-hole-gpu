@@ -173,6 +173,8 @@ describe.skipIf(!E2E)("Edmunds: cost and look (PLAN-EDMUNDS-AAA E0)", () => {
     ["farTrees", "r.edmundsSkip = 16;"],
     ["camp", "r.edmundsSkip = 32;"],
     ["allLayers", "r.edmundsSkip = 63;"],
+    // (E1: the layers' depths not merged into sceneDepth — the merge's own cost)
+    ["layerDepth", "r.edmundsSkip = 64;"],
     ["rocks", "r.liteSkip = 512;"],
     ["reliefShadowMap", "r.liteSkip = 8192;"],
     ["skyBounce", "r.liteSkip = 32768;"],
