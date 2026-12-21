@@ -1040,6 +1040,9 @@ export class Renderer {
   private edmundsWx: { wx: Float32Array; rain: number; wind: number; drift: Vec3; altKm: number } | null = null;
   readonly characterRenderer: CharacterRenderer;
   character: PlanetCharacter | null = null;
+  /** the camera's place on one of Gargantua's worlds as the controller holds it, body-fixed [m] (controller/rig.ts cameraBodyPos):
+   *  the ground patch from it, not from the map's coordinates 2 026 M from the hole — their last bits shook the ground */
+  camBody: { body: string; qM: Vec3 } | null = null;
   private stationLoading: Promise<void> | null = null;
   /** the disk's reference luminance (log10 Y) of the last frame's parameters: the stars' scale */
   private walkStamp = -1;
@@ -4077,7 +4080,7 @@ export class Renderer {
                 ? solarState(bodies[k]!.id, time).vel
                 : bodyVelocity(s, bodies[k]!.id as unknown as Body, time),
             dRdL,
-            { time, spin: s.spin, massSolar: s.massSolar, camBody: this.character?.cameraBodyPos() ?? undefined },
+            { time, spin: s.spin, massSolar: s.massSolar, camBody: this.camBody ?? this.character?.cameraBodyPos() ?? undefined },
           )
         : null;
     if (near) bodies[near.index]!.where = 3;
@@ -9387,6 +9390,10 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
   taStill: { still: boolean; mMetres: number; turn: number } | null = null;
   /** the craft's raster passes left out — the flown one, the others — (a switch for measuring their cost) */
   debugSkipShip = false;
+  /** Edmunds' raster layers left out, for measuring their cost by A/B on the frame (PLAN-EDMUNDS-AAA E0, 21 Dec 2026): 1 the
+   *  volumetric clouds, 2 the object shadow map and its ground shadows, 4 the props, 8 the near 3D trees, 16 the far
+   *  billboards, 32 Brand's camp */
+  edmundsSkip = 0;
   /** the detail (the relief's finest windows, the scenery's box) led where the view looks (a switch for comparisons) */
   gazeStreaming = true;
   /** the rays the flown craft's own opaque parts hide from the cockpit not traced (mask.wgsl; a switch for comparisons) */
@@ -11642,7 +11649,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     // 1) Lot 5: AAA volumetric 3D clouds, rain shafts, valley fog & volumetric volcanic geyser steam plumes
     // Drawn BEFORE near trees/props/camp so high-altitude clouds strictly stay behind foreground 3D geometry.
     if (altKm < 180 && !this.edmundsClouds.ready && !this.edmundsClouds.preparing) void this.edmundsClouds.prepare();
-    if (altKm < 32 && this.edmundsClouds.ready && this.edmundsWx) {
+    if (altKm < 32 && this.edmundsClouds.ready && this.edmundsWx && !(this.edmundsSkip & 1)) {
       const camR = unitV([dot3(cam.right, A[0]!), dot3(cam.right, A[1]!), dot3(cam.right, A[2]!)]);
       const camU = unitV([dot3(cam.up, A[0]!), dot3(cam.up, A[1]!), dot3(cam.up, A[2]!)]);
       const camF = unitV([dot3(cam.fwd, A[0]!), dot3(cam.fwd, A[1]!), dot3(cam.fwd, A[2]!)]);
@@ -11728,10 +11735,11 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
         : null;
 
     // 3) Unified 2048x2048 Edmunds object shadow map + fullscreen PCF ground shadows (drawn BEFORE props, trees & camp)
-    if (fView) this.edmundsForest.encodeShadows(enc, t.hdr, t.sceneDepth, fView, shown);
+    this.edmundsForest.skip = (this.edmundsSkip >> 3) & 3;
+    if (fView && !(this.edmundsSkip & 2)) this.edmundsForest.encodeShadows(enc, t.hdr, t.sceneDepth, fView, shown);
 
     // 4) Lots 7 & 8: Sculpted stone arches, spires, geothermal pools, basalt columns, crystals, Wolf's site, stations, rovers & wildlife
-    if (altKm < EDMUNDS_PROPS_DRAW_KM && this.edmundsProps.ready) {
+    if (altKm < EDMUNDS_PROPS_DRAW_KM && this.edmundsProps.ready && !(this.edmundsSkip & 4)) {
       const pView: EdmundsPropsView = {
         camBodyM: cb,
         mR,
@@ -11752,7 +11760,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     if (fView) this.edmundsForest.encodeTrees(enc, t.hdr, t.sceneDepth, fView, shown);
 
     // 6) Lot 4: Brand's Camp 3D outpost at (-4° S, 123° E)
-    if (distKm < CAMP_DRAW_KM && this.camp.ready) {
+    if (distKm < CAMP_DRAW_KM && this.camp.ready && !(this.edmundsSkip & 32)) {
       const upB = BRANDS_CAMP_Q;
       const eastB = unitV([-upB[1], upB[0], 0]);
       const southB = unitV([

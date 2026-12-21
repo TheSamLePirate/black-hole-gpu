@@ -11609,7 +11609,14 @@ async function main() {
       vc.setRotation("free");
       vc.rig.cut = true;
       vc.rigPlace(false, e.X, e.fwd, e.up, e.V);
-      vc.rig.key = "";
+      // (its place on the world held exactly, body-fixed, as the rig's free camera near a ground holds it — its key the rig's
+      // own, so its next step keeps it: re-keyed, the rig took it again from the map's coordinates, 2 026 M from the hole, and
+      // their last bits, centimetres, made the ground shake under the film's low eye — Sam, 21 Dec 2026)
+      vc.rig.ref = body as Body;
+      vc.rig.fixed = e.xi;
+      vc.rig.look = null;
+      vc.rig.off = [0, 0, 0];
+      vc.rig.key = `free|${body}|${body}|false`;
       if (fov) {
         vc.s.fov = fov;
         vc.setFov(fov);

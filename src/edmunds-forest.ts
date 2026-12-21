@@ -493,7 +493,10 @@ export class EdmundsForestRenderer {
     casterSig: string;
     sh: { shR: Vec3; shU: Vec3; shL: Vec3; shC: Vec3 };
   } | null = null;
-  stats = { prepared: 0, draws: 0, shadowDraws: 0, trees: 0, farTrees: 0 };
+  /** (`rebuilds`/`farRebuilds`: the patches placed; `placeMs`/`farPlaceMs`: the last placement's CPU time on the frame's thread) */
+  stats = { prepared: 0, draws: 0, shadowDraws: 0, trees: 0, farTrees: 0, rebuilds: 0, farRebuilds: 0, placeMs: 0, farPlaceMs: 0 };
+  /** the draws left out, for measuring their cost (`renderer.edmundsSkip` sets it): 1 the near 3D trees, 2 the far billboards */
+  skip = 0;
 
   constructor(
     private device: GPUDevice,
@@ -727,7 +730,10 @@ export class EdmundsForestRenderer {
     ) {
       return;
     }
+    const t0 = performance.now();
     const p = placeEdmundsTrees(camBodyM, mR);
+    this.stats.placeMs = performance.now() - t0;
+    this.stats.rebuilds++;
     this.patch = p;
     this.patchCam = [...camBodyM];
     this.stats.trees = p.total;
@@ -754,7 +760,10 @@ export class EdmundsForestRenderer {
     ) {
       return;
     }
+    const t0 = performance.now();
     const fp = placeEdmundsFarTrees(camBodyM, mR);
+    this.stats.farPlaceMs = performance.now() - t0;
+    this.stats.farRebuilds++;
     this.farPatch = fp;
     this.farPatchCam = [...camBodyM];
     this.stats.farTrees = fp.count;
@@ -1099,7 +1108,7 @@ export class EdmundsForestRenderer {
           depthStoreOp: "discard",
         },
       });
-      if (p && p.total > 0) {
+      if (p && p.total > 0 && !(this.skip & 1)) {
         rp.setPipeline(g.pipe);
         rp.setBindGroup(1, this.shBind!.treeG1);
         rp.setVertexBuffer(0, g.vbuf);
@@ -1113,7 +1122,7 @@ export class EdmundsForestRenderer {
           rp.drawIndexed(rec.indexCount, count, rec.firstIndex, rec.baseVertex, 0);
         }
       }
-      if (fp && fp.count > 0 && this.farInstBuf) {
+      if (fp && fp.count > 0 && this.farInstBuf && !(this.skip & 2)) {
         rp.setPipeline(g.farPipe);
         rp.setBindGroup(0, this.bind!.farGroups[slot]!);
         rp.setBindGroup(1, this.shBind!.farG1);

@@ -66,6 +66,7 @@ declare module "../controls" {
     surfaceDistance: typeof surfaceDistance;
     nearestBody: typeof nearestBody;
     followFF: typeof followFF;
+    cameraBodyPos: typeof cameraBodyPos;
   }
 }
 
@@ -690,5 +691,28 @@ export function installRig(C: { prototype: CameraController }) {
     surfaceDistance,
     nearestBody,
     followFF,
+    cameraBodyPos,
   });
+}
+
+/**
+ * The camera's place on one of Gargantua's solid worlds (Miller, Mann, Edmunds), body-fixed [m], as the controller holds it — the
+ * walker's, the craft's local state landed or low (`local`), the free camera's or the tripod's ground place (`rig.fixed`) —; null
+ * elsewhere. The renderer's ground patch takes it as is: rebuilt from the map's coordinates, 2 026 M from the hole, its last
+ * bits are centimetres (1476.625 × 10⁸ m a unit) — the ground shook under a low eye (14 Dec 2026, `feat/edmunds-flora-aaa`
+ * fae1b2279, never merged; seen again by Sam in « This is Edmunds », 21 Dec 2026).
+ */
+function cameraBodyPos(this: CameraController): { body: string; qM: Vec3 } | null {
+  if (this.character.active) return this.character.cameraBodyPos();
+  const vc = this.viewController();
+  if (vc.piloting && vc.local) {
+    const { F, L } = vc.local;
+    return { body: F.id, qM: [L.xi[0] * F.mPerM, L.xi[1] * F.mPerM, L.xi[2] * F.mPerM] };
+  }
+  if (!vc.piloting && vc.rig.on && vc.rig.fixed && vc.rig.ref && ["miller", "mann", "edmunds"].includes(vc.rig.ref)) {
+    const mPerM = 1476.625 * vc.s.massSolar;
+    const q = vc.rig.fixed;
+    return { body: vc.rig.ref, qM: [q[0] * mPerM, q[1] * mPerM, q[2] * mPerM] };
+  }
+  return null;
 }

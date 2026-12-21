@@ -524,7 +524,7 @@ export function theirEyePose(
   t: number,
   spin: number,
   massSolar: number,
-): { X: Vec3; V: Vec3; fwd: Vec3; up: Vec3 } {
+): { X: Vec3; V: Vec3; fwd: Vec3; up: Vec3; xi: Vec3 } {
   const F = planetFrame(body, t, spin, massSolar);
   const D = Math.PI / 180;
   const q: Vec3 = [Math.cos(lat * D) * Math.cos(lon * D), Math.cos(lat * D) * Math.sin(lon * D), Math.sin(lat * D)];
@@ -546,7 +546,7 @@ export function theirEyePose(
   // (rolled about the look as our side's eye is: the right fwd × up, the top turned towards it)
   const right = cross(fl, u0);
   const ul = [0, 1, 2].map((i) => u0[i]! * Math.cos(Rl) + right[i]! * Math.sin(Rl)) as Vec3;
-  return { X: glob.X, V: glob.V, fwd: direction(fl), up: direction(ul) };
+  return { X: glob.X, V: glob.V, fwd: direction(fl), up: direction(ul), xi: [q[0] * r, q[1] * r, q[2] * r] };
 }
 
 /** One of Gargantua's worlds' figure (`__bh.sys.figure`): the sphere of its radius [m], unflattened; null for Gargantua or no world. */
