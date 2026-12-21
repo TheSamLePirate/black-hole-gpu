@@ -691,7 +691,15 @@ fn fsPartMotion(in: PartOut) -> DynOut {
 struct BirdOut {
   @builtin(position) pos: vec4f,
   @location(0) camP: vec3f,
+  /** the bird's near fade (0 hidden … 1 whole), by its centre's distance in wingspans */
+  @location(1) near: f32,
 };
+/** A bird nearer than this many of its wingspans is hidden, farther than the second whole (21 Dec 2026): a flat 2-triangle silhouette
+ *  over ~4° of the image reads as a black polygon, not a bird — the flocks wheel within ~150 m of the eye, a raptor at 3 m filled
+ *  the image (« This is Edmunds » stills). Before, only its vertices nearer than 1.5 m were dropped, each on its own: the others
+ *  drew a torn triangle. */
+const BIRD_NEAR_HIDE_SPANS = 15.0;
+const BIRD_NEAR_WHOLE_SPANS = 30.0;
 
 // Analytical 3D trajectory in local [East, Up, South] metres for bird `ii` at time `t`
 fn birdTrajectory(ii: u32, t: f32, camL: vec3f) -> vec4f {
@@ -820,13 +828,18 @@ fn vsBird(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> B
     nose, lTip, tail,
     nose, tail, rTip,
   );
-  let bp = verts[vi] * scale;
-  let localP = p0.xyz + bRight * bp.x + bUp * bp.y + fwd * bp.z;
-  let q = toCam(localP, 1.0);
-  if (q.z < 1.5 || q.z > 900.0) {
+  // (the whole bird kept or dropped by its centre: its wingspan 2 × scale)
+  let span = 2.0 * scale;
+  let qc = toCam(p0.xyz, 1.0);
+  let dc = length(qc);
+  if (qc.z < 1.5 || dc < BIRD_NEAR_HIDE_SPANS * span || dc > 900.0) {
     o.pos = vec4f(2.0, 2.0, 2.0, 1.0);
     return o;
   }
+  o.near = smoothstep(BIRD_NEAR_HIDE_SPANS * span, BIRD_NEAR_WHOLE_SPANS * span, dc);
+  let bp = verts[vi] * scale;
+  let localP = p0.xyz + bRight * bp.x + bUp * bp.y + fwd * bp.z;
+  let q = toCam(localP, 1.0);
   let ndc = vec2f(q.x / (q.z * u.view.x), q.y / (q.z * u.view.y));
   o.pos = vec4f(ndc * q.z, clipDepth(q.z) * q.z, q.z);
   o.camP = q;
@@ -846,7 +859,7 @@ fn evalBird(in: BirdOut) -> vec4f {
   // Crisp pure black/charcoal silhouette gently softened by K2 aerial haze with distance
   let sunC = u.sunE.rgb;
   let col = applyK2Aerial(vec3f(0.014, 0.015, 0.018) * sunC, dist, in.camP, 40.0, sunC);
-  let fade = smoothstep(880.0, 620.0, dist);
+  let fade = smoothstep(880.0, 620.0, dist) * in.near;
   return vec4f(col * u.img.w * fade, fade);
 }
 

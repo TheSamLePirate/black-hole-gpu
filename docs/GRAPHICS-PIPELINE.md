@@ -1819,8 +1819,8 @@ R reconstruction/sortie, S ombres/sondes amorties, Z hors budget (diagnostic, ch
 | E10 | station (3 passes, non chronométrées ; **+ `station composite (shown)` quand le suréchantillonnage temporel tourne**, 4 déc. 2026) | `station.wgsl` (`station.ts`, la boîte, ses pipelines et la composition partagés avec E10b : `src/meshbox.ts`, 24 nov. 2026) | ISS affichée, < 3 000 km de la Terre | `sceneDepth` → `hdr` ; **et → `taau image`** (la boîte, rendue à la résolution du rendu, composée une seconde fois dans l'image affichée, lue bilinéairement à `k` = largeur affichée / rendu — `compositeMeshBox(…, { out, k })`, instance 1 de `compVs`/`compFs`). Avant : dessinée après E7/E8, la station n'entrait que dans `hdr` ; l'image du TAAU, faite avant elle, était seule affichée dès que le rendu était sous le canevas — **l'ISS absente du jeu** dans tous ces cas (vu le 4 déc. 2026 sur kerr-mini, films d'amarrage ; A/B `tmpprobe-dock-aim` : TAAU 0,75 → absente, TAAU éteint 0,75 ou natif 1 → présente). Coût de la composition en plus non mesuré | M |
 | E10b | JWST (3 passes : `jwst: shadow map`, `jwst`, `jwst composite`, non chronométrées) | `jwst.wgsl` (`src/jwst.ts`, `src/shaders/jwst.wgsl`, boîte commune `src/meshbox.ts`) | JWST affiché (`s.jwst`), **prêt** (rien sur le GPU avant l'approche : module, 3 pipelines **asynchrones** et maillage créés à < 100 000 km — `JWST_PREPARE_KM` —, depuis le 24 nov. 2026 ; avant : 3 pipelines synchrones et une ombre depth32 2048² de 16 Mio au constructeur du renderer), < 2 000 km, **rayon apparent ≥ 1 px** (`JWST_MIN_PX` : au-delà de ~7 km à 1 440 px et 60° il est sous le pixel — avant, les trois passes tournaient jusqu'à 2 000 km) ; `jwst: shadow map` **seulement à ≥ 24 px de rayon** (`JWST_SHADOW_PX` ; texture créée là) et **redessinée seulement quand la direction du Soleil dans le repère du télescope bouge de plus de 2·10⁻⁴ rad** (la carte est faite dans le repère du modèle, `lightM` ; elle change avec son roulis lent, pas avec la caméra) ; maillage, ombre et boîte libérés après 120 s au-delà de 300 000 km (pipelines gardés). Lit le traqueur de JWST sans le déplacer (`jwstTrack.peek` ; seul `sim.ts` → `jwstFollow` l'avance). **Non mesuré** (aucune A/B GPU de ces portes) | `sceneDepth` → `hdr` ; **et → `taau image`** quand le TAAU tourne (même correctif qu'E10, 4 déc. 2026 ; `jwst composite (shown)`) | M |
 | E10c | Camp de Brand sur Edmunds (3 passes : `edmunds camp: shadow map`, `edmunds camp`, `edmunds camp composite`, non chronométrées) | `jwst.wgsl` (`src/camp.ts`, `src/shaders/jwst.wgsl` avec matériaux émissifs `4`/`5`, boîte commune `src/meshbox.ts`) | Près d'Edmunds (`-4° S, 123° E`, terrasse aplanie à 380 m), **prêt** (rien sur le GPU avant l'approche : 3 pipelines **asynchrones** et maillage procédural CPU créés à < 50 km — `CAMP_PREPARE_KM`), < 25 km (`CAMP_DRAW_KM`), rayon apparent ≥ 1,5 px ; `edmunds camp: shadow map` à ≥ 24 px ; buffers GPU libérés après 60 s au-delà de 80 km (`CAMP_RELEASE_KM`). **Non mesuré** | `sceneDepth` → `hdr` ; **et → `taau image`** quand le TAAU tourne (`edmunds camp composite (shown)`) | M |
-| E10d | Nuages volumétriques 3D d'Edmunds (3 passes : `edmunds clouds march`, `edmunds clouds composite`, `edmunds clouds composite (shown)`, non chronométrées) | `edmunds-clouds.wgsl` (`src/edmunds-clouds.ts`, `src/shaders/edmunds-clouds.wgsl`) | Près d'Edmunds (< 32 km, préparé paresseusement < 45 km), piloté par tout le système météo de la Terre (`weatherHere` + `weatherGpu` → 3 couches volumétriques, rideaux de pluie, brouillard de vallée). **Non mesuré** | `sceneDepth` → texture demi-résolution `rgba16float` → `hdr` et `taau image` | M |
-| E10e | Forêt 3D K2, rochers PBR, particules atmosphériques & oiseaux d'Edmunds (passes `edmunds forest shadow map`, `edmunds ground shadows`, `edmunds 3d forest`, `edmunds 3d forest (shown)` + impostors 430 m–18 km + 900 particules + 1 032 oiseaux/nuées, non chronométrées ; **fusionnée dans main le 21 déc. 2026** depuis `feat/edmunds-flora-aaa`, ses grilles fixées au monde — chaque rangée à sa latitude, `edmunds-props.ts forWorldCells` —, sous-bois compris) | `edmunds-forest.wgsl` (`src/edmunds-forest.ts`, `src/vegetation/edmunds-flora.ts`, `src/shaders/edmunds-forest.wgsl`) | Près d'Edmunds (< 12 km, préparé paresseusement < 20 km) : **24 espèces botaniques + 6 rochers PBR + 2 troncs couchés ProcThreeTree** × 2 LODs (`KTF1` 16 B/sommet) + `texture_2d_array` PBR 38 couches (`KTT1` v2) + **24 sprites impostors 2×2** (vue 35° auto en plongée), profondeur logarithmique unifiée (`0,25 m → 25 km`), micro-grain d'écorce/roche, AO racinaire, Fresnel foliaire, diffusion Mie K2, **900 particules atmosphériques GPU** (`vsPart`/`fsPart`) et **1 032 oiseaux silhouettes noires 2 triangles** (`vsBird`/`fsBird` : **900 en 3 nuées de 300**, 24 rapaces thermiques, 60 rase-vagues côtiers, 48 migrateurs en 4 V de 12). Coût par A/B : `renderer.edmundsSkip` 8 (proches), 16 (lointains) — mesures dans PLAN-EDMUNDS-AAA | `sceneDepth` + `objShadowTex` + `terShadowTex` + `floraAlbTex`/`floraNormTex` + `impAlbTex`/`impNormTex` → `hdr` et `taau image` | M |
+| E10d | Nuages volumétriques 3D d'Edmunds (3 passes : `edmunds clouds march`, `edmunds clouds composite`, `edmunds clouds composite (shown)`, non chronométrées) | `edmunds-clouds.wgsl` (`src/edmunds-clouds.ts`, `src/shaders/edmunds-clouds.wgsl`) | Près d'Edmunds (< 32 km, préparé paresseusement < 45 km), piloté par tout le système météo de la Terre (`weatherHere` + `weatherGpu` → 3 couches volumétriques, rideaux de pluie, brouillard de vallée). **Place (21 déc. 2026) : la dernière des couches d'Edmunds**, après les décors (E10f), les arbres (E10e), le camp (E10c) et leurs fusions de profondeur (E10g), quand ces fusions tournent (`layerDepth.ready` et pas `edmundsSkip` 64) : la marche s'arrête à la surface de chaque couche, le brouillard, la pluie et un plafond bas passent devant les arbres plus proches qu'eux, les nuages du ciel restent derrière. Avant, dessinés en premier, les couches pas encore dans `sceneDepth` : tout arbre, si loin qu'il soit dans le brouillard, restait net par-dessus (vu sur les images fixes de « This is Edmunds », preset `fog` dans la galerie du canyon ; corrigé, revu sur la même vue). Sans les fusions, toujours en premier. Preuve de l'ordre : `tests/layer-depth.test.ts`. **Non mesuré** (le coût de la marche ne dépend pas de sa place ; elle s'arrête plus tôt devant un arbre) | `sceneDepth` (avec les couches) → texture demi-résolution `rgba16float` → `hdr` et `taau image` | M |
+| E10e | Forêt 3D K2, rochers PBR, particules atmosphériques & oiseaux d'Edmunds (passes `edmunds forest shadow map`, `edmunds ground shadows`, `edmunds 3d forest`, `edmunds 3d forest (shown)` + impostors 430 m–18 km + 900 particules + 1 032 oiseaux/nuées, non chronométrées ; **fusionnée dans main le 21 déc. 2026** depuis `feat/edmunds-flora-aaa`, ses grilles fixées au monde — chaque rangée à sa latitude, `edmunds-props.ts forWorldCells` —, sous-bois compris) | `edmunds-forest.wgsl` (`src/edmunds-forest.ts`, `src/vegetation/edmunds-flora.ts`, `src/shaders/edmunds-forest.wgsl`) | Près d'Edmunds (< 12 km, préparé paresseusement < 20 km) : **24 espèces botaniques + 6 rochers PBR + 2 troncs couchés ProcThreeTree** × 2 LODs (`KTF1` 16 B/sommet) + `texture_2d_array` PBR 38 couches (`KTT1` v2) + **24 sprites impostors 2×2** (vue 35° auto en plongée), profondeur logarithmique unifiée (`0,25 m → 25 km`), micro-grain d'écorce/roche, AO racinaire, Fresnel foliaire, diffusion Mie K2, **900 particules atmosphériques GPU** (`vsPart`/`fsPart`) et **1 032 oiseaux silhouettes noires 2 triangles** (`vsBird`/`fsBird` : **900 en 3 nuées de 300**, 24 rapaces thermiques, 60 rase-vagues côtiers, 48 migrateurs en 4 V de 12 ; **un oiseau plus proche que 15 de ses envergures est caché, entier au-delà de 30**, tout l'oiseau d'après son centre — 21 déc. 2026 : les nuées tournent à moins de ~150 m de l'œil, une silhouette plate sur plus de ~4° de l'image se lisait comme un polygone noir ; avant, seuls ses sommets à moins de 1,5 m tombaient, chacun seul, et déchiraient le triangle ; `tests/layer-depth.test.ts`). Coût par A/B : `renderer.edmundsSkip` 8 (proches), 16 (lointains) — mesures dans PLAN-EDMUNDS-AAA | `sceneDepth` + `objShadowTex` + `terShadowTex` + `floraAlbTex`/`floraNormTex` + `impAlbTex`/`impNormTex` → `hdr` et `taau image` | M |
 | E10f | Merveilles géologiques & POI d'Edmunds (3 passes : `edmunds props`, `edmunds props composite`, `edmunds props composite (shown)`, non chronométrées) | `jwst.wgsl` (`src/edmunds-props.ts`, boîte commune `src/meshbox.ts`) | Près d'Edmunds (< 12 km, préparé paresseusement < 20 km) : arches naturelles traversables, cheminées de fées, geysers/panaches géothermaux, cascades, site d'atterrissage de Wolf Edmunds, stations scientifiques solaires et planeurs thermiques. **Depuis le 20 déc. 2026, les raies du ciel (Sky-Mantas) volent** : matériau `6` (`GLIDER_KIND`), chaque sommet porte dans `part` son écart au centre de l'oiseau (octets biaisés, pas de 4 cm) et l'angle de l'oiseau sur son cercle, dans `n.w` le rayon du cercle (÷ 128 m) ; `jwst.wgsl glide()` les fait tourner autour du centre du vol (9,5 m/s, inclinées dans le virage), monter et descendre, et battre des ailes par moments, sur l'horloge du film (`u.comp.z` = `timeS` mod 3 600 s). Leur ombre n'est pas portée : `vsMeshSun` (`edmunds-forest.wgsl`, l'ombre des maillages au soleil) lit désormais la couleur (`@location(2)`, `unorm8x4` à l'octet 16) et rejette le matériau 6. Coût **non mesuré** (quelques dizaines d'opérations par sommet d'oiseau, 15 sommets par oiseau) |  `sceneDepth` → `hdr` et `taau image` | M |
 | E10g | `layer depth: box` (après E10f et après le camp E10c), `layer depth: log` (après E10e), non chronométrées | `layer-depth.wgsl` `mergeBox` / `mergeLog` (`src/layer-depth.ts` `LayerDepth`, appelé par `renderer.ts encodeEdmundsWorld` ; pipelines faits paresseusement < 20 km d'Edmunds, hors de la file des compilations) | **PLAN-EDMUNDS-AAA E1, 21 déc. 2026 : une profondeur pour les couches d'Edmunds.** Chaque couche opaque, une fois dessinée, écrit sa distance dans `sceneDepth` (la plus proche gardée, une invocation par pixel) : la boîte des décors (`resDepth` r/g, couverture > 0,5) et celle du camp au coin de leur boîte, la profondeur log des arbres et des imposteurs (`clipDepth`, 0,25 m–25 km, `FOREST_DEPTH_NEAR/FAR`, gardée en `store` sur la cible du rendu seulement) relue en distance le long du rayon du pixel. Les couches suivantes, le marcheur, l'herbe (E11), l'appareil dans la scène et les lecteurs de l'image finie (`surfaceAt`, le scanner) la voient : avant, chacune ne testait que le sol — un arbre derrière un strider le couvrait, l'herbe couvrait les troncs et les pattes plantées dedans. Les nuages (E10d), translucides, n'y écrivent pas. Levier `edmundsSkip` 64 (la témoin négative). Preuves : `tests/layer-depth.test.ts`, `tests/e2e/edmunds-depth.e2e.test.ts` (sous-bois : 381 points sur 640 plus proches que le sol avec la fusion, 1 sans — le bruit de la mesure —, aucun plus loin ; M1 Max, 21 déc. 2026). **Coût mesuré (kerr-mini, plein écran 1920×1200, échelle 0,75, 21 déc. 2026, 93afc3064 + lot E1, ablation `edmundsSkip` 64 dans `edmunds-cost`, run `20261221-022952-edm-e1-cost`) : dans le bruit** — oasis 83,8 ms avec, 83,1 sans (A/A 1,2 ms) ; sous-bois 74,7 avec, 75,3 sans (A/A 1,2 ms) | `sceneDepth`, `resDepth` des boîtes, profondeur de la forêt → `sceneDepth` | M |
 | E11 | `character solar shadow`, `character shadow on traced terrain`, `grass: shade, footprints, blades`, `low cover: clumps`, `character HDR` / `character and grass HDR` | `character.wgsl` (`character-renderer.ts:918–1030`) | marcheur, herbe ou couvert bas ; **avant E5 sur l'image vivante** (voir sous le tableau) | `sceneDepth`, SH, ombre → `hdr` + occulteur + **mouvement** | M |
@@ -2926,9 +2926,9 @@ Paris jusqu'à `earthSettled` » chronométré par étape.
 
 <!-- pipeline-inventory:begin (bun scripts/pipeline-inventory.ts --write) -->
 
-_Généré le 2026-12-21T00:58:04Z sur `a644de888` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
+_Généré le 2026-12-21T01:56:18Z sur `1d62564ef` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
 
-**161 sites de création de pipeline** (109 rendu, 52 calcul, dont 118 asynchrones) et 62 `createShaderModule` dans 46 fichiers ; **61 programmes WGSL** (26 fichiers .wgsl, 35 chaînes dans le TypeScript) ; **80 libellés de passes** du profileur GPU (+ 15 sites à libellé dynamique).
+**163 sites de création de pipeline** (109 rendu, 54 calcul, dont 120 asynchrones) et 63 `createShaderModule` dans 47 fichiers ; **62 programmes WGSL** (27 fichiers .wgsl, 35 chaînes dans le TypeScript) ; **80 libellés de passes** du profileur GPU (+ 15 sites à libellé dynamique).
 
 #### A.1 Sites de création de pipeline, par fichier
 
@@ -2954,6 +2954,7 @@ _Généré le 2026-12-21T00:58:04Z sur `a644de888` (arbre de travail). Ne pas é
 | `src/edmunds-clouds.ts` | 1 | 1 | 1 | 2 |
 | `src/edmunds-props.ts` | 2 | 0 | 1 | 2 |
 | `src/endurance.ts` | 2 | 0 | 1 | 0 |
+| `src/layer-depth.ts` | 0 | 2 | 1 | 2 |
 | `src/sky.ts` | 0 | 2 | 1 | 0 |
 | `src/studio/accumulate.ts` | 0 | 2 | 1 | 0 |
 | `src/system/earth-shore.ts` | 0 | 2 | 2 | 2 |
@@ -3004,15 +3005,15 @@ _Généré le 2026-12-21T00:58:04Z sur `a644de888` (arbre de travail). Ne pas é
 | `src/crew/sys3d/gpu.ts:161` | render | — | `vd`, `fd` |
 | `src/edmunds-clouds.ts:63` | compute async | `edmunds clouds march` | `marchCs` |
 | `src/edmunds-clouds.ts:68` | render async | `edmunds clouds composite` | `compVs`, `compFs` |
-| `src/edmunds-forest.ts:703` | render async | `edmunds 3d forest` | `vs`, `fs` |
-| `src/edmunds-forest.ts:711` | render async | `edmunds far forest impostors` | `vsFar`, `fsFar` |
-| `src/edmunds-forest.ts:739` | render async | `edmunds atmospheric particles` | `vsPart`, `fsPart` |
-| `src/edmunds-forest.ts:747` | render async | `edmunds atmospheric particles (motion)` | `vsPart`, `fsPartMotion` |
-| `src/edmunds-forest.ts:759` | render async | `edmunds avian flocks` | `vsBird`, `fsBird` |
-| `src/edmunds-forest.ts:767` | render async | `edmunds avian flocks (motion)` | `vsBird`, `fsBirdMotion` |
-| `src/edmunds-forest.ts:779` | render async | `edmunds forest sun shadow` | `vsSun`, `fsSun` |
-| `src/edmunds-forest.ts:793` | render async | `edmunds mesh sun shadow` | `vsMeshSun` |
-| `src/edmunds-forest.ts:819` | render async | `edmunds ground shadows` | `vsGroundSh`, `fsGroundSh` |
+| `src/edmunds-forest.ts:707` | render async | `edmunds 3d forest` | `vs`, `fs` |
+| `src/edmunds-forest.ts:715` | render async | `edmunds far forest impostors` | `vsFar`, `fsFar` |
+| `src/edmunds-forest.ts:743` | render async | `edmunds atmospheric particles` | `vsPart`, `fsPart` |
+| `src/edmunds-forest.ts:751` | render async | `edmunds atmospheric particles (motion)` | `vsPart`, `fsPartMotion` |
+| `src/edmunds-forest.ts:763` | render async | `edmunds avian flocks` | `vsBird`, `fsBird` |
+| `src/edmunds-forest.ts:771` | render async | `edmunds avian flocks (motion)` | `vsBird`, `fsBirdMotion` |
+| `src/edmunds-forest.ts:783` | render async | `edmunds forest sun shadow` | `vsSun`, `fsSun` |
+| `src/edmunds-forest.ts:797` | render async | `edmunds mesh sun shadow` | `vsMeshSun` |
+| `src/edmunds-forest.ts:823` | render async | `edmunds ground shadows` | `vsGroundSh`, `fsGroundSh` |
 | `src/edmunds-props.ts:1039` | render async | — | — |
 | `src/edmunds-props.ts:1039` | render async | `edmunds props vbuf` | — |
 | `src/endurance.ts:162` | render | — | `vs`, `fs` |
@@ -3023,22 +3024,24 @@ _Généré le 2026-12-21T00:58:04Z sur `a644de888` (arbre de travail). Ne pas é
 | `src/jwst.ts:105` | render async | — | — |
 | `src/jwst.ts:106` | render async | — | — |
 | `src/jwst.ts:107` | render async | — | — |
+| `src/layer-depth.ts:35` | compute async | `layer depth: box` | `mergeBox` |
+| `src/layer-depth.ts:36` | compute async | `layer depth: log` | `mergeLog` |
 | `src/mipgen.ts:39` | render async | `mips` | — |
 | `src/noise3d.ts:354` | render async | — | `vs`, `fs` |
 | `src/noise3d.ts:360` | compute async | — | — |
 | `src/noise3d.ts:364` | compute async | — | — |
-| `src/renderer.ts:1912` | compute async | — | `main` |
-| `src/renderer.ts:1919` | compute async | — | `lut` |
-| `src/renderer.ts:1951` | compute async | `trace env general` | `env` |
-| `src/renderer.ts:2111` | render async | — | `vs`, `fs` |
-| `src/renderer.ts:2119` | compute async | — | — |
-| `src/renderer.ts:2157` | compute async | — | — |
-| `src/renderer.ts:8039` | compute async | — | `ep` |
-| `src/renderer.ts:9062` | compute async | — | — |
-| `src/renderer.ts:13160` | compute async | `cloudShadow` | `cloudShadow` |
-| `src/renderer.ts:13243` | compute async | `cloudLightVolume` | `cloudLightVolume` |
-| `src/renderer.ts:13326` | compute async | `skyAmbient` | `skyAmbient` |
-| `src/renderer.ts:16286` | compute async | `precision probe` | `probe` |
+| `src/renderer.ts:1924` | compute async | — | `main` |
+| `src/renderer.ts:1931` | compute async | — | `lut` |
+| `src/renderer.ts:1963` | compute async | `trace env general` | `env` |
+| `src/renderer.ts:2124` | render async | — | `vs`, `fs` |
+| `src/renderer.ts:2132` | compute async | — | — |
+| `src/renderer.ts:2170` | compute async | — | — |
+| `src/renderer.ts:8053` | compute async | — | `ep` |
+| `src/renderer.ts:9076` | compute async | — | — |
+| `src/renderer.ts:13192` | compute async | `cloudShadow` | `cloudShadow` |
+| `src/renderer.ts:13275` | compute async | `cloudLightVolume` | `cloudLightVolume` |
+| `src/renderer.ts:13358` | compute async | `skyAmbient` | `skyAmbient` |
+| `src/renderer.ts:16341` | compute async | `precision probe` | `probe` |
 | `src/scanner/pass.ts:261` | compute async | `scanner` | `scan` |
 | `src/sea/fft-gpu.ts:131` | compute | — | — |
 | `src/ship.ts:1039` | compute | — | `vs`, `fsJetGlass` |
@@ -3158,7 +3161,7 @@ _Généré le 2026-12-21T00:58:04Z sur `a644de888` (arbre de travail). Ne pas é
 | `src/shaders/post.wgsl` | 1416 | 18 entrées : gatherH, atrous, beamH, beamV, polgrid, resolve, down, downShip, dof, flareMeter, up, meter, stars, motionBlur, temporal, occlusion, cloudTemporal, taau |
 | `src/system/scenery-raster.ts:208` | 1283 | 31 entrées : cull, cullBoxes, clampBoxes, shadowVs, shadowFs, proxyVs, proxyFs, boxVs, boxFs, bridgeMarkFs, boxMarkVs, boxShadowVs, meshShadowVs, meshVs, meshFs, boxSolidVs, benchCull, benchQuadVs, benchVs, benchShadowVs, farCull, farVs, farQuadVs, farFs, farLampCull, farLampVs, farCarCull, farCarVs, nearCellVs, nearCellShadowVs, farShadowVs |
 | `src/shaders/display.wgsl` | 949 | vs (v), fs (f) |
-| `src/shaders/edmunds-forest.wgsl` | 863 | 15 entrées : vsSun, fsSun, vsMeshSun, vsGroundSh, fsGroundSh, vs, fs, vsFar, fsFar, vsPart, fsPart, fsPartMotion, vsBird, fsBird, fsBirdMotion |
+| `src/shaders/edmunds-forest.wgsl` | 876 | 15 entrées : vsSun, fsSun, vsMeshSun, vsGroundSh, fsGroundSh, vs, fs, vsFar, fsFar, vsPart, fsPart, fsPartMotion, vsBird, fsBird, fsBirdMotion |
 | `src/shaders/scanner.wgsl` | 854 | scan (c) |
 | `src/shaders/character.wgsl` | 708 | 22 entrées : avatarVs, shadowVs, fs, screenVs, groundShadow, skinVs, skinShadowVs, skinFs, grassLight, grassTrample, grassBlades, grassClamp, grassVs, grassFs, stonesGrow, stonesClamp, stoneVs, stoneFs, coverGrow, coverClamp, coverVs, coverFs |
 | `src/shaders/map.wgsl` | 630 | bodyVs (v), bodyFs (f), skyVs (v), skyFs (f), bodyDepthFs (f), lineVs (v), lineFs (f), planiVs (v), planiFs (f), markVs (v), markFs (f) |
@@ -3196,6 +3199,7 @@ _Généré le 2026-12-21T00:58:04Z sur `a644de888` (arbre de travail). Ne pas é
 | `src/system/earth-maps.ts:205` | 59 | vs (v), face (f), lights (f), elev (f), downSrgb (f), downLin (f), downLights (f) |
 | `src/studio/accumulate.ts:8` | 58 | add (c), resolve (c) |
 | `src/system/thermal-view.ts:157` | 55 | fullVs (v), compositeFs (f) |
+| `src/shaders/layer-depth.wgsl` | 54 | mergeBox (c), mergeLog (c) |
 | `src/system/hd-maps.ts:122` | 52 | vs (v), copy (f), fromSeas (f), fromDem (f), fromHeight (f), downSrgb (f), downLin (f), downDem (f) |
 | `src/shaders/sky.wgsl` | 40 | decode (c), down (c) |
 | `src/crew/draw/earth.ts:45` | 38 | vs (v), fs (f) |
@@ -3209,9 +3213,9 @@ _Généré le 2026-12-21T00:58:04Z sur `a644de888` (arbre de travail). Ne pas é
 | `src/system/earth-tiles.ts:426` | 18 | vs (v), fs (f) |
 | `src/system/thermal-view.ts:138` | 18 | fullVs (v), insetFs (f) |
 | `src/vegetation/tree-impostors.ts:136` | 17 | down (c) |
-| `src/renderer.ts:9072` | 16 | main (c) |
+| `src/renderer.ts:9086` | 16 | main (c) |
 | `src/system/earth-tiles.ts:1548` | 14 | main (c) |
-| `src/renderer.ts:9100` | 10 | main (c) |
+| `src/renderer.ts:9114` | 10 | main (c) |
 | `src/system/terrain-cache.ts:165` | 9 | main (c) |
 | `src/system/earth-tiles.ts:1538` | 8 | main (c) |
 
@@ -3223,63 +3227,63 @@ _Généré le 2026-12-21T00:58:04Z sur `a644de888` (arbre de travail). Ne pas é
 | `character shadow on traced terrain` | `src/character-renderer.ts:966` | 1 |
 | `grass: shade, footprints, blades` | `src/character-renderer.ts:982` | 1 |
 | `low cover: clumps` | `src/character-renderer.ts:1008` | 1 |
-| `post` | `src/renderer.ts:1533` | 1 |
-| `deep sky` | `src/renderer.ts:3262` | 1 |
-| `gather` | `src/renderer.ts:3772` | 1 |
-| `resolve` | `src/renderer.ts:3789` | 1 |
-| `bloom down …` | `src/renderer.ts:3812` | 1 |
-| `bloom up …` | `src/renderer.ts:3836` | 1 |
-| `ship probe: trace` | `src/renderer.ts:6730` | 1 |
-| `planet probe` | `src/renderer.ts:6791` | 1 |
-| `stage 0 over` | `src/renderer.ts:7088` | 1 |
-| `scanner` | `src/renderer.ts:7221` | 1 |
-| `stage 0` | `src/renderer.ts:7333` | 1 |
-| `cockpit mask` | `src/renderer.ts:8577` | 1 |
-| `sea fft` | `src/renderer.ts:8626` | 1 |
-| `far-field LUT` | `src/renderer.ts:8642` | 1 |
-| `terrain surface cache` | `src/renderer.ts:8688` | 1 |
-| `earth horizons` | `src/renderer.ts:8704` | 1 |
-| `earth shore` | `src/renderer.ts:8716` | 1 |
-| `aerial perspective` | `src/renderer.ts:8763` | 1 |
-| `clouds (half)` | `src/renderer.ts:8813` | 1 |
-| `sky (waiting)` | `src/renderer.ts:8837` | 1 |
-| `trace (discs)` | `src/renderer.ts:8894` | 1 |
-| `stars (raster)` | `src/renderer.ts:8902` | 1 |
-| `earth water: tiles` | `src/renderer.ts:9045` | 1 |
-| `body lite (raster)` | `src/renderer.ts:9131` | 1 |
-| `earth lite (raster)` | `src/renderer.ts:9154` | 1 |
-| `earth lite: light` | `src/renderer.ts:9163` | 1 |
-| `earth lite: finishing` | `src/renderer.ts:9173` | 1 |
-| `earth water (raster)` | `src/renderer.ts:9187` | 1 |
-| `earth water open (raster)` | `src/renderer.ts:9208` | 1 |
-| `earth water: finishing` | `src/renderer.ts:9219` | 1 |
-| `beam` | `src/renderer.ts:9277` | 1 |
-| `temporal` | `src/renderer.ts:9874` | 2 |
-| `taau` | `src/renderer.ts:10051` | 1 |
-| `stars` | `src/renderer.ts:10092` | 1 |
-| `motion blur` | `src/renderer.ts:10212` | 1 |
-| `occlusion depth` | `src/renderer.ts:10245` | 1 |
-| `denoise` | `src/renderer.ts:10277` | 1 |
-| `polarization` | `src/renderer.ts:10401` | 1 |
-| `traffic lamps` | `src/renderer.ts:10495` | 1 |
-| `lighthouse lamps` | `src/renderer.ts:10527` | 1 |
-| `lighthouse glints` | `src/renderer.ts:10549` | 1 |
-| `lighthouse beams` | `src/renderer.ts:10569` | 1 |
-| `depth of field` | `src/renderer.ts:10596` | 1 |
-| `lens flare meter` | `src/renderer.ts:10606` | 1 |
-| `light meter` | `src/renderer.ts:10632` | 1 |
-| `display` | `src/renderer.ts:12640` | 2 |
-| `clouds' shadow map` | `src/renderer.ts:13193` | 1 |
-| `clouds' light volume` | `src/renderer.ts:13275` | 1 |
-| `sky ambient` | `src/renderer.ts:13358` | 1 |
-| `clouds' history` | `src/renderer.ts:14181` | 1 |
-| `body raster heights` | `src/renderer.ts:14908` | 1 |
-| `scenery raster cull` | `src/renderer.ts:15225` | 1 |
-| `ground occlusion` | `src/renderer.ts:15269` | 1 |
-| `trees' shadow map` | `src/renderer.ts:15274` | 1 |
-| `horizon bake` | `src/renderer.ts:15573` | 1 |
-| `gis drape` | `src/renderer.ts:15780` | 1 |
-| `gis lines` | `src/renderer.ts:15799` | 1 |
+| `post` | `src/renderer.ts:1545` | 1 |
+| `deep sky` | `src/renderer.ts:3276` | 1 |
+| `gather` | `src/renderer.ts:3786` | 1 |
+| `resolve` | `src/renderer.ts:3803` | 1 |
+| `bloom down …` | `src/renderer.ts:3826` | 1 |
+| `bloom up …` | `src/renderer.ts:3850` | 1 |
+| `ship probe: trace` | `src/renderer.ts:6744` | 1 |
+| `planet probe` | `src/renderer.ts:6805` | 1 |
+| `stage 0 over` | `src/renderer.ts:7102` | 1 |
+| `scanner` | `src/renderer.ts:7235` | 1 |
+| `stage 0` | `src/renderer.ts:7347` | 1 |
+| `cockpit mask` | `src/renderer.ts:8591` | 1 |
+| `sea fft` | `src/renderer.ts:8640` | 1 |
+| `far-field LUT` | `src/renderer.ts:8656` | 1 |
+| `terrain surface cache` | `src/renderer.ts:8702` | 1 |
+| `earth horizons` | `src/renderer.ts:8718` | 1 |
+| `earth shore` | `src/renderer.ts:8730` | 1 |
+| `aerial perspective` | `src/renderer.ts:8777` | 1 |
+| `clouds (half)` | `src/renderer.ts:8827` | 1 |
+| `sky (waiting)` | `src/renderer.ts:8851` | 1 |
+| `trace (discs)` | `src/renderer.ts:8908` | 1 |
+| `stars (raster)` | `src/renderer.ts:8916` | 1 |
+| `earth water: tiles` | `src/renderer.ts:9059` | 1 |
+| `body lite (raster)` | `src/renderer.ts:9145` | 1 |
+| `earth lite (raster)` | `src/renderer.ts:9168` | 1 |
+| `earth lite: light` | `src/renderer.ts:9177` | 1 |
+| `earth lite: finishing` | `src/renderer.ts:9187` | 1 |
+| `earth water (raster)` | `src/renderer.ts:9201` | 1 |
+| `earth water open (raster)` | `src/renderer.ts:9222` | 1 |
+| `earth water: finishing` | `src/renderer.ts:9233` | 1 |
+| `beam` | `src/renderer.ts:9291` | 1 |
+| `temporal` | `src/renderer.ts:9889` | 2 |
+| `taau` | `src/renderer.ts:10066` | 1 |
+| `stars` | `src/renderer.ts:10107` | 1 |
+| `motion blur` | `src/renderer.ts:10227` | 1 |
+| `occlusion depth` | `src/renderer.ts:10260` | 1 |
+| `denoise` | `src/renderer.ts:10292` | 1 |
+| `polarization` | `src/renderer.ts:10416` | 1 |
+| `traffic lamps` | `src/renderer.ts:10510` | 1 |
+| `lighthouse lamps` | `src/renderer.ts:10542` | 1 |
+| `lighthouse glints` | `src/renderer.ts:10564` | 1 |
+| `lighthouse beams` | `src/renderer.ts:10584` | 1 |
+| `depth of field` | `src/renderer.ts:10611` | 1 |
+| `lens flare meter` | `src/renderer.ts:10621` | 1 |
+| `light meter` | `src/renderer.ts:10647` | 1 |
+| `display` | `src/renderer.ts:12672` | 2 |
+| `clouds' shadow map` | `src/renderer.ts:13225` | 1 |
+| `clouds' light volume` | `src/renderer.ts:13307` | 1 |
+| `sky ambient` | `src/renderer.ts:13390` | 1 |
+| `clouds' history` | `src/renderer.ts:14213` | 1 |
+| `body raster heights` | `src/renderer.ts:14963` | 1 |
+| `scenery raster cull` | `src/renderer.ts:15280` | 1 |
+| `ground occlusion` | `src/renderer.ts:15324` | 1 |
+| `trees' shadow map` | `src/renderer.ts:15329` | 1 |
+| `horizon bake` | `src/renderer.ts:15628` | 1 |
+| `gis drape` | `src/renderer.ts:15835` | 1 |
+| `gis lines` | `src/renderer.ts:15854` | 1 |
 | `ship probe: mips` | `src/ship.ts:2606` | 1 |
 | `ship probe: GGX` | `src/ship.ts:2618` | 1 |
 | `ship probe: SH` | `src/ship.ts:2625` | 1 |
@@ -3303,19 +3307,19 @@ _Généré le 2026-12-21T00:58:04Z sur `a644de888` (arbre de travail). Ne pas é
 Libellés dynamiques (calculés à l'exécution) :
 
 - `src/gpuprof.ts:66` — `label`
-- `src/renderer.ts:7148` — `label`
-- `src/renderer.ts:7341` — `label`
-- `src/renderer.ts:8886` — `label`
-- `src/renderer.ts:8999` — `label`
-- `src/renderer.ts:9000` — `label`
-- `src/renderer.ts:10416` — `label`
-- `src/renderer.ts:14093` — `label`
-- `src/renderer.ts:14914` — `label`
-- `src/renderer.ts:14959` — `label`
-- `src/renderer.ts:15254` — `label`
-- `src/renderer.ts:15300` — `label`
-- `src/renderer.ts:16436` — `label`
-- `src/renderer.ts:16446` — `label`
+- `src/renderer.ts:7162` — `label`
+- `src/renderer.ts:7355` — `label`
+- `src/renderer.ts:8900` — `label`
+- `src/renderer.ts:9013` — `label`
+- `src/renderer.ts:9014` — `label`
+- `src/renderer.ts:10431` — `label`
+- `src/renderer.ts:14125` — `label`
+- `src/renderer.ts:14969` — `label`
+- `src/renderer.ts:15014` — `label`
+- `src/renderer.ts:15309` — `label`
+- `src/renderer.ts:15355` — `label`
+- `src/renderer.ts:16491` — `label`
+- `src/renderer.ts:16501` — `label`
 - `src/ship.ts:993` — `label`
 
 #### A.3b Passes jamais chronométrées (ni libellé du profileur, ni horodatage transmis)
@@ -3334,25 +3338,27 @@ Leur coût n'apparaît que dans l'intervalle de complétion de la frame (ou d'un
 | render pass | `src/crew/sys3d/gpu.ts:255` |
 | edmunds clouds march | `src/edmunds-clouds.ts:170` |
 | render pass | `src/edmunds-clouds.ts:190` |
-| render pass | `src/edmunds-forest.ts:955` |
-| edmunds forest shadow map | `src/edmunds-forest.ts:1379` |
-| render pass | `src/edmunds-forest.ts:1423` |
-| render pass | `src/edmunds-forest.ts:1501` |
-| render pass | `src/edmunds-forest.ts:1555` |
-| edmunds props | `src/edmunds-props.ts:1189` |
+| render pass | `src/edmunds-forest.ts:959` |
+| edmunds forest shadow map | `src/edmunds-forest.ts:1383` |
+| render pass | `src/edmunds-forest.ts:1427` |
+| render pass | `src/edmunds-forest.ts:1506` |
+| render pass | `src/edmunds-forest.ts:1560` |
+| edmunds props | `src/edmunds-props.ts:1197` |
 | endurance | `src/endurance.ts:342` |
 | endurance composite | `src/endurance.ts:369` |
 | sharpness probe | `src/frame-probes.ts:132` |
 | jwst: shadow map | `src/jwst.ts:239` |
 | jwst | `src/jwst.ts:271` |
+| layer depth: box | `src/layer-depth.ts:94` |
+| layer depth: log | `src/layer-depth.ts:122` |
 | render pass | `src/meshbox.ts:192` |
 | render pass | `src/mipgen.ts:90` |
 | render pass | `src/noise3d.ts:384` |
 | weather formations | `src/noise3d.ts:395` |
 | giant cloud formations | `src/noise3d.ts:400` |
-| render pass | `src/renderer.ts:6331` |
-| compute pass | `src/renderer.ts:10139` |
-| compute pass | `src/renderer.ts:16306` |
+| render pass | `src/renderer.ts:6345` |
+| compute pass | `src/renderer.ts:10154` |
+| compute pass | `src/renderer.ts:16361` |
 | compute pass | `src/sea/fft-gpu.ts:275` |
 | compute pass | `src/sea/fft-gpu.ts:279` |
 | render pass | `src/ship.ts:4175` |

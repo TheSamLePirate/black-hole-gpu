@@ -11667,10 +11667,15 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     this.layerDepth.skip = !!(this.edmundsSkip & 64);
     if (altKm < EDMUNDS_PROPS_PREPARE_KM && !this.layerDepth.ready) void this.layerDepth.prepare();
 
-    // 1) Lot 5: AAA volumetric 3D clouds, rain shafts, valley fog & volumetric volcanic geyser steam plumes
-    // Drawn BEFORE near trees/props/camp so high-altitude clouds strictly stay behind foreground 3D geometry.
+    // 1) Lot 5: AAA volumetric 3D clouds, rain shafts, valley fog & volumetric volcanic geyser steam plumes — drawn LAST, over the
+    // props, the trees and the camp, once their distances are in `sceneDepth` (E1's merges: the march stops at each layer's
+    // surface, so the fog, the rain and a low deck lie in front of the trees nearer than them, the sky's clouds stay behind). Before
+    // 21 Dec 2026 drawn first, the layers not yet in `sceneDepth`: every tree, however far into the fog, stood crisp over it
+    // (« This is Edmunds » stills). Without the merges (layer depth not compiled yet, or ablated: edmundsSkip 64), still first.
     if (altKm < 180 && !this.edmundsClouds.ready && !this.edmundsClouds.preparing) void this.edmundsClouds.prepare();
-    if (altKm < 32 && this.edmundsClouds.ready && this.edmundsWx && !(this.edmundsSkip & 1)) {
+    const cloudsLast = this.layerDepth.ready && !this.layerDepth.skip;
+    const drawClouds = () => {
+      if (!(altKm < 32 && this.edmundsClouds.ready && this.edmundsWx && !(this.edmundsSkip & 1))) return;
       const camR = unitV([dot3(cam.right, A[0]!), dot3(cam.right, A[1]!), dot3(cam.right, A[2]!)]);
       const camU = unitV([dot3(cam.up, A[0]!), dot3(cam.up, A[1]!), dot3(cam.up, A[2]!)]);
       const camF = unitV([dot3(cam.fwd, A[0]!), dot3(cam.fwd, A[1]!), dot3(cam.fwd, A[2]!)]);
@@ -11699,7 +11704,8 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
         geysers: this.edmundsProps.nearestGeysers(cb),
       };
       this.edmundsClouds.encode(enc, t.hdr, t.sceneDepth, cView, shown);
-    }
+    };
+    if (!cloudsLast) drawClouds();
 
     // 2) Prepare Lots 4, 6, 7 & 8 renderers on approach and collect static 3D shadow casters
     if (altKm < EDMUNDS_PROPS_PREPARE_KM && !this.edmundsProps.ready && !this.edmundsProps.preparing) {
@@ -11822,6 +11828,9 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       const cd = this.camp.depthTexture();
       if (cd) this.layerDepth.mergeBox(enc, 2, t.sceneDepth, t.hdr.width, t.hdr.height, cd, this.camp.rect[0], this.camp.rect[1], mPerM);
     }
+
+    // 7) the clouds, the fog and the rain over every layer (step 1)
+    if (cloudsLast) drawClouds();
   }
 
   /**

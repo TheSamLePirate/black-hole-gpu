@@ -128,3 +128,46 @@ test("each layer's depth is written after it is drawn and before what comes afte
   // and the whole Edmunds world before the astronaut and the living ground, which test against it
   expect(renderer.indexOf("this.encodeEdmundsWorld(enc, t, s")).toBeLessThan(renderer.indexOf("this.encodeCharacter(enc, t, s"));
 });
+
+// The clouds, the fog and the rain over the layers (21 Dec 2026): the march stops at `sceneDepth`, so it must hold the layers' distances
+// when it runs — drawn first, every tree stood crisp over the fog. First only when the merges are off (not compiled, or ablated).
+const cloudOrder = (src: string) => {
+  const body = src.slice(src.indexOf("private encodeEdmundsWorld("));
+  const fn = body.slice(0, body.indexOf("\n  }\n"));
+  const early = fn.indexOf("if (!cloudsLast) drawClouds();");
+  const late = fn.indexOf("if (cloudsLast) drawClouds();");
+  const campMerge = fn.indexOf("this.layerDepth.mergeBox(enc, 2,");
+  const trees = fn.indexOf("this.edmundsForest.encodeTrees(");
+  const gate = /const cloudsLast = this\.layerDepth\.ready && !this\.layerDepth\.skip;/.test(fn);
+  const encodes = fn.split("this.edmundsClouds.encode(").length - 1;
+  return gate && encodes === 1 && early > 0 && early < trees && late > campMerge;
+};
+test("the clouds are marched after every layer's depth is merged, before them only without the merges", () => {
+  expect(cloudOrder(renderer)).toBe(true);
+  // (witnesses: the march back before the layers whatever the merges, or the gate lost, are told apart)
+  expect(cloudOrder(renderer.replace("if (cloudsLast) drawClouds();", ""))).toBe(false);
+  expect(
+    cloudOrder(renderer.replace("const cloudsLast = this.layerDepth.ready && !this.layerDepth.skip;", "const cloudsLast = false;")),
+  ).toBe(false);
+});
+
+// A bird near the eye (21 Dec 2026): hidden nearer than 15 of its wingspans, whole beyond 30, the whole bird by its centre — a flat
+// silhouette over ~4° of the image read as a black polygon (the flocks wheel within ~150 m of the eye).
+const birdNear = (src: string) => {
+  const vs = src.slice(src.indexOf("fn vsBird("), src.indexOf("fn evalBird("));
+  const ev = src.slice(src.indexOf("fn evalBird("), src.indexOf("fn fsBird("));
+  return {
+    hide: constOf(src, "BIRD_NEAR_HIDE_SPANS"),
+    whole: constOf(src, "BIRD_NEAR_WHOLE_SPANS"),
+    byCentre: /let qc = toCam\(p0\.xyz, 1\.0\);/.test(vs) && /dc < BIRD_NEAR_HIDE_SPANS \* span/.test(vs),
+    noVertexCull: !/if \(q\.z < 1\.5/.test(vs),
+    faded: /\* in\.near;/.test(ev),
+  };
+};
+test("a bird nearer than 15 wingspans is hidden, faded in to 30, by its centre", () => {
+  expect(birdNear(forest)).toEqual({ hide: 15, whole: 30, byCentre: true, noVertexCull: true, faded: true });
+  // (witnesses: the old per-vertex cut and a fade left out are told apart)
+  const old = forest.replace("o.near = smoothstep(", "if (q.z < 1.5 || q.z > 900.0) {}\n  o.near = smoothstep(");
+  expect(birdNear(old).noVertexCull).toBe(false);
+  expect(birdNear(forest.replace("* in.near;", ";")).faded).toBe(false);
+});
