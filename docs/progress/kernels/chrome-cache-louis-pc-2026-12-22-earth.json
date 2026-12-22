@@ -1,0 +1,1227 @@
+[
+ {
+  "case": "earth-raster",
+  "launch": "first",
+  "origin": 1797971457761.2,
+  "t0": 180097.7000000002,
+  "firstTraceS": 141.56209999999962,
+  "firstRasterS": 18.5265,
+  "variantReadyS": 141.49939999999944,
+  "settledS": 310.65589999999946,
+  "report": {
+   "compiles": [
+    {
+     "pipeline": "shadeLiteFinish",
+     "key": 1644167904,
+     "startedAt": 180249.7000000002,
+     "seconds": 1.7710999999996275,
+     "ok": true,
+     "beforeFirstImage": false,
+     "cached": true
+    },
+    {
+     "pipeline": "shadeLiteLight",
+     "key": 1644167904,
+     "startedAt": 182021.2999999998,
+     "seconds": 2.4594000000003726,
+     "ok": true,
+     "beforeFirstImage": false,
+     "cached": true
+    },
+    {
+     "pipeline": "shadeLite",
+     "key": 1644167904,
+     "startedAt": 184480.7999999998,
+     "seconds": 12.307799999999814,
+     "ok": true,
+     "beforeFirstImage": false,
+     "cached": false
+    },
+    {
+     "pipeline": "skyFill",
+     "key": 1644167904,
+     "startedAt": 196788.90000000037,
+     "seconds": 0.517,
+     "ok": true,
+     "beforeFirstImage": false,
+     "cached": true
+    },
+    {
+     "pipeline": "clouds",
+     "key": 1644167904,
+     "startedAt": 197306,
+     "seconds": 4.074900000000373,
+     "ok": true,
+     "beforeFirstImage": false,
+     "cached": true
+    },
+    {
+     "pipeline": "main",
+     "key": 33555168,
+     "startedAt": 9784.900000000373,
+     "seconds": 213.4702999999998,
+     "ok": true,
+     "beforeFirstImage": false,
+     "cached": false
+    },
+    {
+     "pipeline": "main",
+     "key": 1644167904,
+     "startedAt": 201381,
+     "seconds": 120.207,
+     "ok": true,
+     "beforeFirstImage": false,
+     "cached": false
+    },
+    {
+     "pipeline": "shadeWaterFinish",
+     "key": 1644167904,
+     "startedAt": 321588.0999999996,
+     "seconds": 0.997300000000745,
+     "ok": true,
+     "beforeFirstImage": false,
+     "cached": true
+    },
+    {
+     "pipeline": "shadeWater",
+     "key": 1644167904,
+     "startedAt": 322585.4000000004,
+     "seconds": 6.689299999999814,
+     "ok": true,
+     "beforeFirstImage": false,
+     "cached": false
+    },
+    {
+     "pipeline": "shadeMark",
+     "key": 1644167904,
+     "startedAt": 329274.7999999998,
+     "seconds": 0.2085,
+     "ok": true,
+     "beforeFirstImage": false,
+     "cached": true
+    },
+    {
+     "pipeline": "shadeStars",
+     "key": 1644167904,
+     "startedAt": 329483.4000000004,
+     "seconds": 1.8178999999994412,
+     "ok": true,
+     "beforeFirstImage": false,
+     "cached": true
+    },
+    {
+     "pipeline": "env",
+     "key": 1644167904,
+     "startedAt": 331301.4000000004,
+     "seconds": 42.67669999999926,
+     "ok": true,
+     "beforeFirstImage": false,
+     "cached": false
+    },
+    {
+     "pipeline": "shade",
+     "key": 1644167904,
+     "startedAt": 373978.4000000004,
+     "seconds": 83.57209999999962,
+     "ok": true,
+     "beforeFirstImage": false,
+     "cached": false
+    },
+    {
+     "pipeline": "discs",
+     "key": 1644167904,
+     "startedAt": 457550.5999999996,
+     "seconds": 29.603700000000185,
+     "ok": true,
+     "beforeFirstImage": false,
+     "cached": false
+    },
+    {
+     "pipeline": "shadeWaterOpen",
+     "key": 1644167904,
+     "startedAt": 487154.7000000002,
+     "seconds": 3.1908999999994414,
+     "ok": true,
+     "beforeFirstImage": false,
+     "cached": true
+    },
+    {
+     "pipeline": "shadeLiteFinish",
+     "key": 1644176096,
+     "startedAt": 490347,
+     "seconds": 0.0002999999998137355,
+     "ok": true,
+     "beforeFirstImage": false,
+     "cached": true
+    },
+    {
+     "pipeline": "aerial",
+     "key": 1644167904,
+     "startedAt": 490347.5,
+     "seconds": 0.3925,
+     "ok": true,
+     "beforeFirstImage": false,
+     "cached": true
+    },
+    {
+     "pipeline": "shadeLiteLight",
+     "key": 1644176096,
+     "startedAt": 490750,
+     "seconds": 0,
+     "ok": true,
+     "beforeFirstImage": false,
+     "cached": true
+    },
+    {
+     "pipeline": "shadeLite",
+     "key": 1644176096,
+     "startedAt": 490750.0999999996,
+     "seconds": 0,
+     "ok": true,
+     "beforeFirstImage": false,
+     "cached": true
+    },
+    {
+     "pipeline": "skyFill",
+     "key": 1644176096,
+     "startedAt": 490750.0999999996,
+     "seconds": 0,
+     "ok": true,
+     "beforeFirstImage": false,
+     "cached": true
+    },
+    {
+     "pipeline": "clouds",
+     "key": 1644176096,
+     "startedAt": 490750.0999999996,
+     "seconds": 0,
+     "ok": true,
+     "beforeFirstImage": false,
+     "cached": true
+    },
+    {
+     "pipeline": "main",
+     "key": 1644176096,
+     "startedAt": 490750.2000000002,
+     "seconds": 0,
+     "ok": true,
+     "beforeFirstImage": false,
+     "cached": true
+    },
+    {
+     "pipeline": "shadeWaterFinish",
+     "key": 1644176096,
+     "startedAt": 490750.2000000002,
+     "seconds": 0,
+     "ok": true,
+     "beforeFirstImage": false,
+     "cached": true
+    },
+    {
+     "pipeline": "shadeWater",
+     "key": 1644176096,
+     "startedAt": 490750.2000000002,
+     "seconds": 0.00009999999962747097,
+     "ok": true,
+     "beforeFirstImage": false,
+     "cached": true
+    },
+    {
+     "pipeline": "shadeMark",
+     "key": 1644176096,
+     "startedAt": 490750.2999999998,
+     "seconds": 0,
+     "ok": true,
+     "beforeFirstImage": false,
+     "cached": true
+    },
+    {
+     "pipeline": "shadeStars",
+     "key": 1644176096,
+     "startedAt": 490750.2999999998,
+     "seconds": 0,
+     "ok": true,
+     "beforeFirstImage": false,
+     "cached": true
+    },
+    {
+     "pipeline": "env",
+     "key": 1644176096,
+     "startedAt": 490750.2999999998,
+     "seconds": 0.00010000000055879355,
+     "ok": true,
+     "beforeFirstImage": false,
+     "cached": true
+    },
+    {
+     "pipeline": "shade",
+     "key": 1644176096,
+     "startedAt": 490750.4000000004,
+     "seconds": 0,
+     "ok": true,
+     "beforeFirstImage": false,
+     "cached": true
+    },
+    {
+     "pipeline": "discs",
+     "key": 1644176096,
+     "startedAt": 490750.4000000004,
+     "seconds": 0,
+     "ok": true,
+     "beforeFirstImage": false,
+     "cached": true
+    },
+    {
+     "pipeline": "shadeWaterOpen",
+     "key": 1644176096,
+     "startedAt": 490750.4000000004,
+     "seconds": 0,
+     "ok": true,
+     "beforeFirstImage": false,
+     "cached": true
+    },
+    {
+     "pipeline": "aerial",
+     "key": 1644176096,
+     "startedAt": 490750.5,
+     "seconds": 0,
+     "ok": true,
+     "beforeFirstImage": false,
+     "cached": true
+    }
+   ],
+   "count": 31,
+   "cold": 7,
+   "seconds": 523.9568999999987,
+   "pending": 0,
+   "firstFrameDoneAt": 9992.5
+  }
+ },
+ {
+  "case": "earth-raster",
+  "launch": "first",
+  "gpuProcessFlags": [
+   "--type=gpu-process",
+   "--gpu-recent-crash-count=0",
+   "--user-data-dir=\"C:\\Users\\Louis\\AppData\\Local\\Temp\\kerr-kc-earth-raster\"",
+   "--disable-breakpad",
+   "--no-pre-read-main-dll",
+   "--gpu-preferences=WAAAAAAAAABgAACDAAAAAAAAAAAAAAAgQAAAAAAAAAADAAAAAAAAADgAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAKAAAAAAAAAAoAAAAAAAAAAgAAAAAAAAAEAAAAAIAAAABAAAAAAAAAAgAAAAAAAAACAAAAAAAAAA=",
+   "--metrics-shmem-handle=1972,i,10103933692909847217,14870614019810998117,262144",
+   "--field-trial-handle=2172,i,2367623927550814166,12293548260331261530,262144",
+   "--variations-seed-version",
+   "--pseudonymization-salt-handle=2184,i,10708189427652280521,7237906051728828982,4",
+   "--trace-process-track-uuid=3190708988185955192",
+   "--mojo-platform-channel-handle=2168"
+  ]
+ },
+ {
+  "case": "earth-raster",
+  "launch": "first",
+  "cache": [
+   {
+    "dir": "Default\\DawnGraphiteCache",
+    "files": 5,
+    "bytes": 1343856,
+    "largest": [
+     {
+      "name": "index",
+      "bytes": 1048944,
+      "mtimeMs": 1797971457379.3965
+     },
+     {
+      "name": "data_1",
+      "bytes": 270336,
+      "mtimeMs": 1797971952728.9673
+     },
+     {
+      "name": "data_0",
+      "bytes": 8192,
+      "mtimeMs": 1797971457381.8933
+     },
+     {
+      "name": "data_2",
+      "bytes": 8192,
+      "mtimeMs": 1797971457383.9
+     },
+     {
+      "name": "data_3",
+      "bytes": 8192,
+      "mtimeMs": 1797971457384.4082
+     }
+    ]
+   },
+   {
+    "dir": "Default\\DawnWebGPUCache",
+    "files": 175,
+    "bytes": 31061925,
+    "largest": [
+     {
+      "name": "data_3",
+      "bytes": 4202496,
+      "mtimeMs": 1797971944967.6885
+     },
+     {
+      "name": "f_0000a1",
+      "bytes": 2256346,
+      "mtimeMs": 1797971915316.5696
+     },
+     {
+      "name": "f_00008f",
+      "bytes": 2223482,
+      "mtimeMs": 1797971779344.8767
+     },
+     {
+      "name": "f_00008c",
+      "bytes": 2151274,
+      "mtimeMs": 1797971681014.0183
+     },
+     {
+      "name": "f_00009e",
+      "bytes": 1376282,
+      "mtimeMs": 1797971831733.0737
+     },
+     {
+      "name": "data_2",
+      "bytes": 1056768,
+      "mtimeMs": 1797971948484.0808
+     },
+     {
+      "name": "index",
+      "bytes": 1048944,
+      "mtimeMs": 1797971457366.3958
+     },
+     {
+      "name": "f_00008b",
+      "bytes": 789713,
+      "mtimeMs": 1797971681011.0098
+     },
+     {
+      "name": "f_00008a",
+      "bytes": 789362,
+      "mtimeMs": 1797971680796.2542
+     },
+     {
+      "name": "f_0000a0",
+      "bytes": 783045,
+      "mtimeMs": 1797971915313.5686
+     },
+     {
+      "name": "f_00009f",
+      "bytes": 782694,
+      "mtimeMs": 1797971915174.1648
+     },
+     {
+      "name": "f_0000a4",
+      "bytes": 738730,
+      "mtimeMs": 1797971944920.474
+     },
+     {
+      "name": "f_00008e",
+      "bytes": 732581,
+      "mtimeMs": 1797971779342.875
+     },
+     {
+      "name": "f_00008d",
+      "bytes": 732230,
+      "mtimeMs": 1797971779220.4385
+     },
+     {
+      "name": "f_000070",
+      "bytes": 579242,
+      "mtimeMs": 1797971654546.2822
+     },
+     {
+      "name": "f_000095",
+      "bytes": 561658,
+      "mtimeMs": 1797971787038.9739
+     },
+     {
+      "name": "f_00009d",
+      "bytes": 491245,
+      "mtimeMs": 1797971831730.9875
+     },
+     {
+      "name": "f_00009c",
+      "bytes": 490894,
+      "mtimeMs": 1797971831646.641
+     },
+     {
+      "name": "f_00007a",
+      "bytes": 352682,
+      "mtimeMs": 1797971659137.8633
+     },
+     {
+      "name": "f_0000a7",
+      "bytes": 311610,
+      "mtimeMs": 1797971948107.7324
+     },
+     {
+      "name": "f_0000a3",
+      "bytes": 284369,
+      "mtimeMs": 1797971944918.468
+     },
+     {
+      "name": "f_0000a2",
+      "bytes": 284018,
+      "mtimeMs": 1797971944868.7808
+     },
+     {
+      "name": "data_1",
+      "bytes": 270336,
+      "mtimeMs": 1797971952728.4653
+     },
+     {
+      "name": "f_00006f",
+      "bytes": 245581,
+      "mtimeMs": 1797971654544.7788
+     },
+     {
+      "name": "f_00006e",
+      "bytes": 245206,
+      "mtimeMs": 1797971654494.1172
+     },
+     {
+      "name": "f_00006d",
+      "bytes": 203498,
+      "mtimeMs": 1797971642218.8972
+     },
+     {
+      "name": "f_000094",
+      "bytes": 189565,
+      "mtimeMs": 1797971787037.4739
+     },
+     {
+      "name": "f_000093",
+      "bytes": 189190,
+      "mtimeMs": 1797971787004.9097
+     },
+     {
+      "name": "f_000052",
+      "bytes": 174794,
+      "mtimeMs": 1797971469110.5327
+     },
+     {
+      "name": "f_00009b",
+      "bytes": 152330,
+      "mtimeMs": 1797971789063.0244
+     },
+     {
+      "name": "f_00002f",
+      "bytes": 133346,
+      "mtimeMs": 1797971464260.527
+     },
+     {
+      "name": "f_000079",
+      "bytes": 131281,
+      "mtimeMs": 1797971659135.372
+     },
+     {
+      "name": "f_000078",
+      "bytes": 130974,
+      "mtimeMs": 1797971659099.1094
+     },
+     {
+      "name": "f_000092",
+      "bytes": 130682,
+      "mtimeMs": 1797971780343.257
+     },
+     {
+      "name": "f_000028",
+      "bytes": 130370,
+      "mtimeMs": 1797971462885.4573
+     },
+     {
+      "name": "f_000077",
+      "bytes": 126058,
+      "mtimeMs": 1797971656269.4038
+     },
+     {
+      "name": "f_000062",
+      "bytes": 123306,
+      "mtimeMs": 1797971639744.2646
+     },
+     {
+      "name": "f_00002b",
+      "bytes": 117826,
+      "mtimeMs": 1797971463331.2766
+     },
+     {
+      "name": "f_0000a6",
+      "bytes": 106925,
+      "mtimeMs": 1797971948105.2183
+     },
+     {
+      "name": "f_0000a5",
+      "bytes": 106550,
+      "mtimeMs": 1797971948087.0134
+     }
+    ]
+   },
+   {
+    "dir": "GPUPersistentCache\\DawnGraphiteCache",
+    "files": 3,
+    "bytes": 5066304,
+    "largest": [
+     {
+      "name": "FWRW36ZWUUUSAKFT4XQPY3PWAI67DWFK\\cache.db-wal",
+      "bytes": 4136512,
+      "mtimeMs": 1797971668992.7437
+     },
+     {
+      "name": "FWRW36ZWUUUSAKFT4XQPY3PWAI67DWFK\\cache.db",
+      "bytes": 929792,
+      "mtimeMs": 1797971471071.078
+     },
+     {
+      "name": "FWRW36ZWUUUSAKFT4XQPY3PWAI67DWFK\\cache.journal",
+      "bytes": 0,
+      "mtimeMs": 1797971458111.9092
+     }
+    ]
+   },
+   {
+    "dir": "ShaderCache",
+    "files": 5,
+    "bytes": 1343856,
+    "largest": [
+     {
+      "name": "index",
+      "bytes": 1048944,
+      "mtimeMs": 1797971456738.0767
+     },
+     {
+      "name": "data_1",
+      "bytes": 270336,
+      "mtimeMs": 1797971952726.9736
+     },
+     {
+      "name": "data_0",
+      "bytes": 8192,
+      "mtimeMs": 1797971456741.575
+     },
+     {
+      "name": "data_2",
+      "bytes": 8192,
+      "mtimeMs": 1797971456743.0762
+     },
+     {
+      "name": "data_3",
+      "bytes": 8192,
+      "mtimeMs": 1797971456743.5725
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "case": "earth-raster",
+  "launch": "again",
+  "origin": 1797971957765.2,
+  "t0": 133787.10000000056,
+  "firstTraceS": 134.93109999999962,
+  "firstRasterS": 18.122,
+  "variantReadyS": 134.8652000000002,
+  "settledS": 299.75179999999983,
+  "report": {
+   "compiles": [
+    {
+     "pipeline": "shadeLiteFinish",
+     "key": 1644167904,
+     "startedAt": 133979.40000000037,
+     "seconds": 1.7064000000003725,
+     "ok": true,
+     "beforeFirstImage": false,
+     "cached": true
+    },
+    {
+     "pipeline": "shadeLiteLight",
+     "key": 1644167904,
+     "startedAt": 135686,
+     "seconds": 2.456100000000559,
+     "ok": true,
+     "beforeFirstImage": false,
+     "cached": true
+    },
+    {
+     "pipeline": "shadeLite",
+     "key": 1644167904,
+     "startedAt": 138142.2000000002,
+     "seconds": 12.095900000000373,
+     "ok": true,
+     "beforeFirstImage": false,
+     "cached": false
+    },
+    {
+     "pipeline": "skyFill",
+     "key": 1644167904,
+     "startedAt": 150238.30000000075,
+     "seconds": 0.44169999999925497,
+     "ok": true,
+     "beforeFirstImage": false,
+     "cached": true
+    },
+    {
+     "pipeline": "clouds",
+     "key": 1644167904,
+     "startedAt": 150680.2000000002,
+     "seconds": 4.611100000000559,
+     "ok": true,
+     "beforeFirstImage": false,
+     "cached": true
+    },
+    {
+     "pipeline": "main",
+     "key": 33555168,
+     "startedAt": 2395.2000000001863,
+     "seconds": 211.62870000000018,
+     "ok": true,
+     "beforeFirstImage": false,
+     "cached": false
+    },
+    {
+     "pipeline": "main",
+     "key": 1644167904,
+     "startedAt": 155291.5,
+     "seconds": 113.352,
+     "ok": true,
+     "beforeFirstImage": false,
+     "cached": false
+    },
+    {
+     "pipeline": "shadeWaterFinish",
+     "key": 1644167904,
+     "startedAt": 268643.9000000004,
+     "seconds": 0.9732000000001862,
+     "ok": true,
+     "beforeFirstImage": false,
+     "cached": true
+    },
+    {
+     "pipeline": "shadeWater",
+     "key": 1644167904,
+     "startedAt": 269617.10000000056,
+     "seconds": 6.597399999999441,
+     "ok": true,
+     "beforeFirstImage": false,
+     "cached": false
+    },
+    {
+     "pipeline": "shadeMark",
+     "key": 1644167904,
+     "startedAt": 276214.60000000056,
+     "seconds": 0.22970000000018626,
+     "ok": true,
+     "beforeFirstImage": false,
+     "cached": true
+    },
+    {
+     "pipeline": "shadeStars",
+     "key": 1644167904,
+     "startedAt": 276444.4000000004,
+     "seconds": 1.7969000000003725,
+     "ok": true,
+     "beforeFirstImage": false,
+     "cached": true
+    },
+    {
+     "pipeline": "env",
+     "key": 1644167904,
+     "startedAt": 278241.4000000004,
+     "seconds": 38.58959999999963,
+     "ok": true,
+     "beforeFirstImage": false,
+     "cached": false
+    },
+    {
+     "pipeline": "shade",
+     "key": 1644167904,
+     "startedAt": 316831.2000000002,
+     "seconds": 82.05670000000019,
+     "ok": true,
+     "beforeFirstImage": false,
+     "cached": false
+    },
+    {
+     "pipeline": "discs",
+     "key": 1644167904,
+     "startedAt": 398888,
+     "seconds": 30.87560000000056,
+     "ok": true,
+     "beforeFirstImage": false,
+     "cached": false
+    },
+    {
+     "pipeline": "shadeWaterOpen",
+     "key": 1644167904,
+     "startedAt": 429763.9000000004,
+     "seconds": 3.3495,
+     "ok": true,
+     "beforeFirstImage": false,
+     "cached": true
+    },
+    {
+     "pipeline": "shadeLiteFinish",
+     "key": 1644176096,
+     "startedAt": 433113.80000000075,
+     "seconds": 0.00009999999962747097,
+     "ok": true,
+     "beforeFirstImage": false,
+     "cached": true
+    },
+    {
+     "pipeline": "aerial",
+     "key": 1644167904,
+     "startedAt": 433114,
+     "seconds": 0.41120000000018625,
+     "ok": true,
+     "beforeFirstImage": false,
+     "cached": true
+    },
+    {
+     "pipeline": "shadeLiteLight",
+     "key": 1644176096,
+     "startedAt": 433534.2000000002,
+     "seconds": 0.00010000000055879355,
+     "ok": true,
+     "beforeFirstImage": false,
+     "cached": true
+    },
+    {
+     "pipeline": "shadeLite",
+     "key": 1644176096,
+     "startedAt": 433534.4000000004,
+     "seconds": 0,
+     "ok": true,
+     "beforeFirstImage": false,
+     "cached": true
+    },
+    {
+     "pipeline": "skyFill",
+     "key": 1644176096,
+     "startedAt": 433534.4000000004,
+     "seconds": 0,
+     "ok": true,
+     "beforeFirstImage": false,
+     "cached": true
+    },
+    {
+     "pipeline": "clouds",
+     "key": 1644176096,
+     "startedAt": 433534.4000000004,
+     "seconds": 0.00009999999962747097,
+     "ok": true,
+     "beforeFirstImage": false,
+     "cached": true
+    },
+    {
+     "pipeline": "main",
+     "key": 1644176096,
+     "startedAt": 433534.5,
+     "seconds": 0,
+     "ok": true,
+     "beforeFirstImage": false,
+     "cached": true
+    },
+    {
+     "pipeline": "shadeWaterFinish",
+     "key": 1644176096,
+     "startedAt": 433534.60000000056,
+     "seconds": 0,
+     "ok": true,
+     "beforeFirstImage": false,
+     "cached": true
+    },
+    {
+     "pipeline": "shadeWater",
+     "key": 1644176096,
+     "startedAt": 433534.60000000056,
+     "seconds": 0,
+     "ok": true,
+     "beforeFirstImage": false,
+     "cached": true
+    },
+    {
+     "pipeline": "shadeMark",
+     "key": 1644176096,
+     "startedAt": 433534.60000000056,
+     "seconds": 0,
+     "ok": true,
+     "beforeFirstImage": false,
+     "cached": true
+    },
+    {
+     "pipeline": "shadeStars",
+     "key": 1644176096,
+     "startedAt": 433534.60000000056,
+     "seconds": 0.00009999999962747097,
+     "ok": true,
+     "beforeFirstImage": false,
+     "cached": true
+    },
+    {
+     "pipeline": "env",
+     "key": 1644176096,
+     "startedAt": 433534.7000000002,
+     "seconds": 0,
+     "ok": true,
+     "beforeFirstImage": false,
+     "cached": true
+    },
+    {
+     "pipeline": "shade",
+     "key": 1644176096,
+     "startedAt": 433534.7000000002,
+     "seconds": 0,
+     "ok": true,
+     "beforeFirstImage": false,
+     "cached": true
+    },
+    {
+     "pipeline": "discs",
+     "key": 1644176096,
+     "startedAt": 433534.7000000002,
+     "seconds": 0,
+     "ok": true,
+     "beforeFirstImage": false,
+     "cached": true
+    },
+    {
+     "pipeline": "shadeWaterOpen",
+     "key": 1644176096,
+     "startedAt": 433534.80000000075,
+     "seconds": 0,
+     "ok": true,
+     "beforeFirstImage": false,
+     "cached": true
+    },
+    {
+     "pipeline": "aerial",
+     "key": 1644176096,
+     "startedAt": 433534.80000000075,
+     "seconds": 0,
+     "ok": true,
+     "beforeFirstImage": false,
+     "cached": true
+    }
+   ],
+   "count": 31,
+   "cold": 7,
+   "seconds": 511.1721000000015,
+   "pending": 0,
+   "firstFrameDoneAt": 2570.5
+  }
+ },
+ {
+  "case": "earth-raster",
+  "launch": "again",
+  "gpuProcessFlags": [
+   "--type=gpu-process",
+   "--gpu-recent-crash-count=0",
+   "--user-data-dir=\"C:\\Users\\Louis\\AppData\\Local\\Temp\\kerr-kc-earth-raster\"",
+   "--disable-breakpad",
+   "--no-pre-read-main-dll",
+   "--gpu-preferences=WAAAAAAAAABgAACDAAAAAAAAAAAAAAAgQAAAAAAAAAADAAAAAAAAADgAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAKAAAAAAAAAAoAAAAAAAAAAgAAAAAAAAAEAAAAAIAAAABAAAAAAAAAAgAAAAAAAAACAAAAAAAAAA=",
+   "--metrics-shmem-handle=1980,i,9052016441233996223,1173971654071729003,262144",
+   "--field-trial-handle=2088,i,835302616356956013,4647142376364499786,262144",
+   "--variations-seed-version=20261218-114224.623000-production",
+   "--pseudonymization-salt-handle=2092,i,10227831413987477744,11324528586222539591,4",
+   "--trace-process-track-uuid=3190708988185955192",
+   "--mojo-platform-channel-handle=2084"
+  ]
+ },
+ {
+  "case": "earth-raster",
+  "launch": "again",
+  "cache": [
+   {
+    "dir": "Default\\DawnGraphiteCache",
+    "files": 5,
+    "bytes": 1343856,
+    "largest": [
+     {
+      "name": "index",
+      "bytes": 1048944,
+      "mtimeMs": 1797971457379.3965
+     },
+     {
+      "name": "data_1",
+      "bytes": 270336,
+      "mtimeMs": 1797972395756.3079
+     },
+     {
+      "name": "data_0",
+      "bytes": 8192,
+      "mtimeMs": 1797971457381.8933
+     },
+     {
+      "name": "data_2",
+      "bytes": 8192,
+      "mtimeMs": 1797971457383.9
+     },
+     {
+      "name": "data_3",
+      "bytes": 8192,
+      "mtimeMs": 1797971457384.4082
+     }
+    ]
+   },
+   {
+    "dir": "Default\\DawnWebGPUCache",
+    "files": 175,
+    "bytes": 31061925,
+    "largest": [
+     {
+      "name": "data_3",
+      "bytes": 4202496,
+      "mtimeMs": 1797971944967.6885
+     },
+     {
+      "name": "f_0000a1",
+      "bytes": 2256346,
+      "mtimeMs": 1797971915316.5696
+     },
+     {
+      "name": "f_00008f",
+      "bytes": 2223482,
+      "mtimeMs": 1797971779344.8767
+     },
+     {
+      "name": "f_00008c",
+      "bytes": 2151274,
+      "mtimeMs": 1797971681014.0183
+     },
+     {
+      "name": "f_00009e",
+      "bytes": 1376282,
+      "mtimeMs": 1797971831733.0737
+     },
+     {
+      "name": "data_2",
+      "bytes": 1056768,
+      "mtimeMs": 1797971948484.0808
+     },
+     {
+      "name": "index",
+      "bytes": 1048944,
+      "mtimeMs": 1797971457366.3958
+     },
+     {
+      "name": "f_00008b",
+      "bytes": 789713,
+      "mtimeMs": 1797971681011.0098
+     },
+     {
+      "name": "f_00008a",
+      "bytes": 789362,
+      "mtimeMs": 1797971680796.2542
+     },
+     {
+      "name": "f_0000a0",
+      "bytes": 783045,
+      "mtimeMs": 1797971915313.5686
+     },
+     {
+      "name": "f_00009f",
+      "bytes": 782694,
+      "mtimeMs": 1797971915174.1648
+     },
+     {
+      "name": "f_0000a4",
+      "bytes": 738730,
+      "mtimeMs": 1797971944920.474
+     },
+     {
+      "name": "f_00008e",
+      "bytes": 732581,
+      "mtimeMs": 1797971779342.875
+     },
+     {
+      "name": "f_00008d",
+      "bytes": 732230,
+      "mtimeMs": 1797971779220.4385
+     },
+     {
+      "name": "f_000070",
+      "bytes": 579242,
+      "mtimeMs": 1797971654546.2822
+     },
+     {
+      "name": "f_000095",
+      "bytes": 561658,
+      "mtimeMs": 1797971787038.9739
+     },
+     {
+      "name": "f_00009d",
+      "bytes": 491245,
+      "mtimeMs": 1797971831730.9875
+     },
+     {
+      "name": "f_00009c",
+      "bytes": 490894,
+      "mtimeMs": 1797971831646.641
+     },
+     {
+      "name": "f_00007a",
+      "bytes": 352682,
+      "mtimeMs": 1797971659137.8633
+     },
+     {
+      "name": "f_0000a7",
+      "bytes": 311610,
+      "mtimeMs": 1797971948107.7324
+     },
+     {
+      "name": "f_0000a3",
+      "bytes": 284369,
+      "mtimeMs": 1797971944918.468
+     },
+     {
+      "name": "f_0000a2",
+      "bytes": 284018,
+      "mtimeMs": 1797971944868.7808
+     },
+     {
+      "name": "data_1",
+      "bytes": 270336,
+      "mtimeMs": 1797972395756.3079
+     },
+     {
+      "name": "f_00006f",
+      "bytes": 245581,
+      "mtimeMs": 1797971654544.7788
+     },
+     {
+      "name": "f_00006e",
+      "bytes": 245206,
+      "mtimeMs": 1797971654494.1172
+     },
+     {
+      "name": "f_00006d",
+      "bytes": 203498,
+      "mtimeMs": 1797971642218.8972
+     },
+     {
+      "name": "f_000094",
+      "bytes": 189565,
+      "mtimeMs": 1797971787037.4739
+     },
+     {
+      "name": "f_000093",
+      "bytes": 189190,
+      "mtimeMs": 1797971787004.9097
+     },
+     {
+      "name": "f_000052",
+      "bytes": 174794,
+      "mtimeMs": 1797971469110.5327
+     },
+     {
+      "name": "f_00009b",
+      "bytes": 152330,
+      "mtimeMs": 1797971789063.0244
+     },
+     {
+      "name": "f_00002f",
+      "bytes": 133346,
+      "mtimeMs": 1797971464260.527
+     },
+     {
+      "name": "f_000079",
+      "bytes": 131281,
+      "mtimeMs": 1797971659135.372
+     },
+     {
+      "name": "f_000078",
+      "bytes": 130974,
+      "mtimeMs": 1797971659099.1094
+     },
+     {
+      "name": "f_000092",
+      "bytes": 130682,
+      "mtimeMs": 1797971780343.257
+     },
+     {
+      "name": "f_000028",
+      "bytes": 130370,
+      "mtimeMs": 1797971462885.4573
+     },
+     {
+      "name": "f_000077",
+      "bytes": 126058,
+      "mtimeMs": 1797971656269.4038
+     },
+     {
+      "name": "f_000062",
+      "bytes": 123306,
+      "mtimeMs": 1797971639744.2646
+     },
+     {
+      "name": "f_00002b",
+      "bytes": 117826,
+      "mtimeMs": 1797971463331.2766
+     },
+     {
+      "name": "f_0000a6",
+      "bytes": 106925,
+      "mtimeMs": 1797971948105.2183
+     },
+     {
+      "name": "f_0000a5",
+      "bytes": 106550,
+      "mtimeMs": 1797971948087.0134
+     }
+    ]
+   },
+   {
+    "dir": "GPUPersistentCache\\DawnGraphiteCache",
+    "files": 2,
+    "bytes": 5066304,
+    "largest": [
+     {
+      "name": "FWRW36ZWUUUSAKFT4XQPY3PWAI67DWFK\\cache.db-wal",
+      "bytes": 4136512,
+      "mtimeMs": 1797971964044.841
+     },
+     {
+      "name": "FWRW36ZWUUUSAKFT4XQPY3PWAI67DWFK\\cache.db",
+      "bytes": 929792,
+      "mtimeMs": 1797971471071.078
+     }
+    ]
+   },
+   {
+    "dir": "ShaderCache",
+    "files": 5,
+    "bytes": 1343856,
+    "largest": [
+     {
+      "name": "index",
+      "bytes": 1048944,
+      "mtimeMs": 1797971456738.0767
+     },
+     {
+      "name": "data_1",
+      "bytes": 270336,
+      "mtimeMs": 1797972395755.308
+     },
+     {
+      "name": "data_0",
+      "bytes": 8192,
+      "mtimeMs": 1797971456741.575
+     },
+     {
+      "name": "data_2",
+      "bytes": 8192,
+      "mtimeMs": 1797971456743.0762
+     },
+     {
+      "name": "data_3",
+      "bytes": 8192,
+      "mtimeMs": 1797971456743.5725
+     }
+    ]
+   }
+  ]
+ }
+]

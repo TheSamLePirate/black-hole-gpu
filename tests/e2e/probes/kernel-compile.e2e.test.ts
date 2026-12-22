@@ -15,7 +15,8 @@ import { J0_FIXED, J0_SCENE } from "../lib/j0-scene";
 // cases before and after each phase of the plan: remote-results/kernel-compile.json.
 // KC_WARM=1: each case launched twice on one Chrome profile, the second measured as a returning player's launch.
 // KC_ARGS="--flag …": Chrome's own flags for the run (--disable-gpu-sandbox: the driver's own shader cache on Windows).
-// KC_CACHE_DUMP=1 (with KC_WARM): after each launch, the kept profile's shader caches listed (files, sizes, the largest), and
+// KC_CACHE_DUMP=1 (with KC_WARM): after each launch, the kept profile's shader caches listed (files, sizes and write times
+// of the largest — set against the page's `origin` and each compile's end, they tell which pipeline wrote which blob), and
 // on Windows the GPU process's command line read while it runs — which of Chrome's flags reach the process that compiles.
 // Duration: ~3–6 min a case on kerr-mini (cold compiles); twice that with KC_WARM
 // Done when: every case's compiles are in (or 10 min passed) and the report is written.
@@ -53,7 +54,12 @@ const cases = (process.env.CASES ?? "earth-raster,moon,kerr,wormhole").split(","
 
 /** The shader caches of a Chrome profile (Dawn's, Skia's, the GL one): every file under them and its size */
 function cacheDump(profile: string) {
-  const dirs: { dir: string; files: number; bytes: number; largest: { name: string; bytes: number }[] }[] = [];
+  const dirs: {
+    dir: string;
+    files: number;
+    bytes: number;
+    largest: { name: string; bytes: number; mtimeMs: number }[];
+  }[] = [];
   const walk = (d: string, depth: number) => {
     let ents: Dirent[];
     try {
@@ -65,11 +71,14 @@ function cacheDump(profile: string) {
       if (!e.isDirectory()) continue;
       const p = join(d, e.name);
       if (/^(Dawn\w*Cache|GrShaderCache|ShaderCache|GraphiteDawnCache)$/.test(e.name)) {
-        const files: { name: string; bytes: number }[] = [];
+        const files: { name: string; bytes: number; mtimeMs: number }[] = [];
         const all = (q: string) => {
           for (const f of readdirSync(q, { withFileTypes: true }))
             if (f.isDirectory()) all(join(q, f.name));
-            else files.push({ name: join(q, f.name).slice(p.length + 1), bytes: statSync(join(q, f.name)).size });
+            else {
+              const st = statSync(join(q, f.name));
+              files.push({ name: join(q, f.name).slice(p.length + 1), bytes: st.size, mtimeMs: st.mtimeMs });
+            }
         };
         all(p);
         files.sort((a, b) => b.bytes - a.bytes);
@@ -77,7 +86,7 @@ function cacheDump(profile: string) {
           dir: p.slice(profile.length + 1),
           files: files.length,
           bytes: files.reduce((s, f) => s + f.bytes, 0),
-          largest: files.slice(0, 12),
+          largest: files.slice(0, 40),
         });
       } else if (depth < 3) walk(p, depth + 1);
     }
@@ -156,7 +165,7 @@ describe.skipIf(!E2E)("cold launches: what each scene compiles, and how long it 
             if (first && ready && r.compilesPending === 0 && performance.now() - first > 3000) break;
           }
           const s = (t) => (t ? (t - t0) / 1000 : -1);
-          window.__kc = { t0, firstTraceS: s(first), firstRasterS: s(raster), variantReadyS: s(ready), settledS: (performance.now() - t0) / 1000, report: r.compileReport() };
+          window.__kc = { origin: performance.timeOrigin, t0, firstTraceS: s(first), firstRasterS: s(raster), variantReadyS: s(ready), settledS: (performance.now() - t0) / 1000, report: r.compileReport() };
         })(); return 1; })()`);
             let r: {
               firstRasterS: number;

@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 22 déc. 21:10 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 22 déc. 21:55 UTC)
 
 **Usine de données (22 déc., analyse + U0)** — [ANALYSE-USINE-DONNEES](docs/ANALYSE-USINE-DONNEES-2026-12-22.md). U0 a été
 mesuré sur M1 Max : le paquet Luxembourg retire de 3 à 10 fois le calcul des cellules et donne 2,5 fois plus de triangles
@@ -37,8 +37,10 @@ en **378 s** au premier lancement (544 avant) et **271 s** à la relance (395), 
 recompilés à chaque lancement. **Cause établie (21:10 UTC)** : le cache WebGPU de Chrome fait 6 Mo et refuse toute entrée
 au-delà de ≈ 768 Ko ; Dawn range 0,65 à 2,2 Mo par gros pipeline. Agrandir le disque par une option ne suffit pas (le
 processus GPU ne la reçoit pas) ; avec le GPU dans le processus du navigateur, la relance ne compile plus rien (mesuré).
+Pas de Vulkan pour WebGPU dans Chrome sous Windows (essayé). La Terre range **30 Mo** dans ce cache (≈ 5× le DXIL de chaque
+pipeline) : elle ne peut pas y tenir en la découpant ; sous Windows, sa relance reste une compilation.
 Classe `louis-pc` 30/60 ; pas de classe pour une puce intégrée (D43). Contrats 11/17 (échecs par les délais).
-Suite : décider des leviers de l'app (blobs < 700 Ko, scène < 6 Mo) ; les contrats avec des délais adaptés.
+Suite : décision de Sam sur la réponse (première image sans les gros noyaux, signalement à Chromium) ; les contrats.
 
 **Noyaux de la Terre allégés (22 déc., EW2 quatrième lot, branche d'agent en revue)** — au proxy D3D12 (kerr-mini), les quatre
 gros noyaux du vol bas passent de 136 à 98 s de DXC (`env` 31 → 14 s, `shade` 42 → 33, `main` 49 → 40, `discs` 14 → 11) ; l'`env`
@@ -279,6 +281,24 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-22 21:55 UTC — Les blobs de la Terre dans le cache de Chrome, et pas de Vulkan sous Windows (§8, §15, EW2)
+
+- Contribution à la destination : chiffre ce que la Terre demande au cache de Chrome sous Windows, donc ce que le
+  découpage des noyaux peut ou ne peut pas obtenir pour un joueur qui revient (§19, anticiper les compilations).
+- Réalisé : la sonde `kernel-compile` note l'heure d'écriture des blobs et l'origine de la page (`origin`), ce qui
+  rattache chaque blob au pipeline dont la compilation finit à la même seconde. Essai de WebGPU en Vulkan avec une sonde
+  temporaire, retirée ensuite. Documents : GRAPHICS-PIPELINE (§5.5 et le paragraphe des caches), le carnet `compilations.md`.
+- Preuves : mesuré sur louis-pc. Run `20261222-211607-vk` : WebGPU reste en D3D12 avec `--use-webgpu-adapter=vulkan` comme
+  avec `--use-vulkan=native` ; les sources de Chromium n'offrent pas Vulkan sous Windows. Run
+  `20261222-213003-kc-earth-blobs` (`docs/progress/kernels/chrome-cache-louis-pc-2026-12-22-earth.json`) : chaque pipeline
+  écrit deux blobs de la taille de son DXIL et un ≈ 2,6–3× plus gros. Exemples : `main` raster 715 + 715 + 2 171 Ko,
+  `shade` 764 + 765 + 2 203, `env` 479 + 480 + 1 344. La scène remplit 30,3 Mo et la relance recompile les 7 mêmes
+  pipelines (511 s, contre 524 au premier lancement). La nature du gros blob est déduite, pas lue dans les clés.
+- Limites : un passage ; les petites entrées (les fichiers `data_N` du cache) ne sont pas détaillées. Aucun code du jeu
+  n'a changé.
+- Suite : le découpage ne peut pas ramener la Terre dans 6 Mo. La réponse possible côté jeu est une première image qui
+  n'attend pas les gros noyaux ; côté Chromium, un signalement. Ces deux choix reviennent à Sam.
 
 ### 2026-12-22 21:10 UTC — Pourquoi Windows recompile les gros noyaux à chaque lancement : cause établie (§8, §15, EW2)
 
