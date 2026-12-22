@@ -81,6 +81,13 @@ export const PROFILES: KernelProfile[] = [
     entries: [...RASTER_ENTRIES, "main", "env", "aerial"],
   },
   {
+    id: "earth-orbit",
+    label:
+      "The Earth from orbit in the game (key 33555168: game:artemis's start, 400 km up — over the raster's ceiling; the second `main` of the earth-raster case of kernel-compile, louis-pc 22 Dec 2026)",
+    key: GAME | NEAR_EARTH,
+    entries: ["main", "env", "aerial"],
+  },
+  {
     id: "earth-trace",
     label: "Earth, traced (walking, the trace pipeline): runways, surface, scenery",
     key: GAME | RWY | SURFACE | SCENERY | NEAR_EARTH,

@@ -153,7 +153,29 @@ function falseTerm(t: string, f: Facts): boolean {
   if (m) return falseCond(m[1]!, f);
   return false;
 }
+/** a condition's top-level `||` terms (`&&` binds tighter: each a conjunction) */
+function disjuncts(cond: string): string[] {
+  const terms: string[] = [];
+  let depth = 0;
+  let start = 0;
+  for (let i = 0; i < cond.length; i++) {
+    const c = cond[i]!;
+    if (c === "(" || c === "[") depth++;
+    else if (c === ")" || c === "]") depth--;
+    else if (depth === 0 && cond.startsWith("||", i)) {
+      terms.push(cond.slice(start, i).trim());
+      start = i + 2;
+      i++;
+    }
+  }
+  terms.push(cond.slice(start).trim());
+  return terms;
+}
+// (a disjunction false when each of its terms is — `(HAS_RWY || HAS_SCENERY) && WS.w > 0.5` with both bits off: EW2's fourth
+// lot, 22 Dec 2026; before, a `||` anywhere left its condition alone)
 function falseCond(cond: string, f: Facts): boolean {
+  const ors = disjuncts(cond);
+  if (ors.length > 1) return ors.every((d) => falseCond(d, f));
   const terms = conjuncts(cond);
   return !!terms && terms.some((t) => falseTerm(t, f));
 }

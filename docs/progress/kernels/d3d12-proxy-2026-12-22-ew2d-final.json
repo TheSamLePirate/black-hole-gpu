@@ -1,0 +1,153 @@
+{
+ "date": "2026-12-22T15:47:59.783Z",
+ "tint": "/Users/olivierveinand/.cache/bh-d3d12/dawn/out/tint",
+ "dxc": "/Users/olivierveinand/.cache/bh-d3d12/dawn/out/dxc",
+ "shaderModel": "6_6",
+ "specialise": true,
+ "rows": [
+  {
+   "profile": "earth-raster",
+   "entry": "shade",
+   "key": 1644180192,
+   "tintS": 1.4962709170000001,
+   "tintMB": 144.890625,
+   "hlslKB": 518.62109375,
+   "dxcS": 32.510822208,
+   "dxcMB": 589.0625,
+   "dxilKB": 782.4609375,
+   "ok": true
+  },
+  {
+   "profile": "earth-raster",
+   "entry": "discs",
+   "key": 1644180192,
+   "tintS": 0.9199921250000043,
+   "tintMB": 118.125,
+   "hlslKB": 407.1171875,
+   "dxcS": 10.898938915999999,
+   "dxcMB": 343.09375,
+   "dxilKB": 285.90625,
+   "ok": true
+  },
+  {
+   "profile": "earth-raster",
+   "entry": "main",
+   "key": 1644180192,
+   "tintS": 1.8956797919999953,
+   "tintMB": 159.140625,
+   "hlslKB": 590.7685546875,
+   "dxcS": 40.152161166000006,
+   "dxcMB": 606.921875,
+   "dxilKB": 734.0390625,
+   "ok": true
+  },
+  {
+   "profile": "earth-raster",
+   "entry": "env",
+   "key": 1644180192,
+   "tintS": 1.5777237500000048,
+   "tintMB": 150.25,
+   "hlslKB": 543.8876953125,
+   "dxcS": 13.954002541000008,
+   "dxcMB": 579.015625,
+   "dxilKB": 493.08984375,
+   "ok": true
+  },
+  {
+   "profile": "earth-orbit",
+   "entry": "main",
+   "key": 33555168,
+   "tintS": 1.7022695839999942,
+   "tintMB": 151.90625,
+   "hlslKB": 549.0615234375,
+   "dxcS": 80.482470625,
+   "dxcMB": 682.578125,
+   "dxilKB": 787.7421875,
+   "ok": true
+  },
+  {
+   "profile": "earth-orbit",
+   "entry": "env",
+   "key": 33555168,
+   "tintS": 1.1925064169999968,
+   "tintMB": 136.25,
+   "hlslKB": 478.890625,
+   "dxcS": 10.71591058299999,
+   "dxcMB": 472.0625,
+   "dxilKB": 462.76171875,
+   "ok": true
+  },
+  {
+   "profile": "game-space",
+   "entry": "main",
+   "key": 134218464,
+   "tintS": 1.5444472079999978,
+   "tintMB": 149.453125,
+   "hlslKB": 544.716796875,
+   "dxcS": 44.997009708,
+   "dxcMB": 641.5,
+   "dxilKB": 667.765625,
+   "ok": true
+  },
+  {
+   "profile": "game-space",
+   "entry": "env",
+   "key": 134218464,
+   "tintS": 1.4858279999999795,
+   "tintMB": 148.578125,
+   "hlslKB": 530.9833984375,
+   "dxcS": 46.46757691700003,
+   "dxcMB": 706.734375,
+   "dxilKB": 853.4296875,
+   "ok": true
+  },
+  {
+   "profile": "moon",
+   "entry": "main",
+   "key": 268436192,
+   "tintS": 1.9313192500000005,
+   "tintMB": 162.296875,
+   "hlslKB": 604.146484375,
+   "dxcS": 64.78437229199999,
+   "dxcMB": 748.375,
+   "dxilKB": 812.50390625,
+   "ok": true
+  },
+  {
+   "profile": "moon",
+   "entry": "env",
+   "key": 268436192,
+   "tintS": 1.4623908749999828,
+   "tintMB": 148.140625,
+   "hlslKB": 530.9833984375,
+   "dxcS": 38.94762041699997,
+   "dxcMB": 698.234375,
+   "dxilKB": 853.4296875,
+   "ok": true
+  },
+  {
+   "profile": "kerr-jet",
+   "entry": "main",
+   "key": 134218244,
+   "tintS": 1.330386125000019,
+   "tintMB": 141.28125,
+   "hlslKB": 510.4873046875,
+   "dxcS": 7.105505958000023,
+   "dxcMB": 620.9375,
+   "dxilKB": 103.67578125,
+   "ok": true
+  },
+  {
+   "profile": "kerr-jet",
+   "entry": "env",
+   "key": 134218244,
+   "tintS": 1.2912572079999955,
+   "tintMB": 140.09375,
+   "hlslKB": 494.5498046875,
+   "dxcS": 5.020408582999953,
+   "dxcMB": 502.3125,
+   "dxilKB": 82.140625,
+   "ok": true
+  }
+ ]
+}

@@ -73,6 +73,19 @@ fn main() { let x = user() + big(); }
     expect(prune("if (HAS_X && y) { a(); }", { HAS_X: 0 }, new Set())).not.toContain("a()");
     expect(prune("if (HAS_X || y) { a(); }", { HAS_X: 0 }, new Set())).toContain("a()");
   });
+  // (EW2's fourth lot: a disjunction is false when each of its terms is — `(HAS_RWY || HAS_SCENERY) && WS.w > 0.5` with both off;
+  // before, a `||` anywhere left the condition alone, windsockShade compiled in kernels without either)
+  test("a disjunction whose every term is false is pruned; one live term keeps it", () => {
+    const none = { HAS_X: 0, HAS_Y: 0 };
+    expect(prune("if ((HAS_X || HAS_Y) && z) { a(); }", none, new Set())).not.toContain("a()");
+    expect(prune("if (HAS_X || HAS_Y) { a(); }", none, new Set())).not.toContain("a()");
+    expect(prune("if (HAS_X && q || K == 2u && r) { a(); }", { HAS_X: 0, K: 1 }, new Set())).not.toContain("a()");
+    expect(prune("if ((HAS_X || HAS_Y) && z) { a(); }", { HAS_X: 0, HAS_Y: 1 }, new Set())).toContain("a()");
+    expect(prune("if (HAS_X && q || r) { a(); }", { HAS_X: 0 }, new Set())).toContain("a()");
+    expect(prune("if (HAS_X || f(a || b)) { a(); }", { HAS_X: 0 }, new Set())).toContain("a()");
+    // (the else of a pruned disjunction kept)
+    expect(prune("if (HAS_X || HAS_Y) { a(); } else { b(); }", none, new Set())).toContain("b()");
+  });
 });
 
 describe("the source specialisation (P1b)", () => {

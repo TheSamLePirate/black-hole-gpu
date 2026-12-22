@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 22 déc. 07:45 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 22 déc. 17:00 UTC)
 
 **Usine de données (22 déc., analyse + U0)** — [ANALYSE-USINE-DONNEES](docs/ANALYSE-USINE-DONNEES-2026-12-22.md). U0 a été
 mesuré sur M1 Max : le paquet Luxembourg retire de 3 à 10 fois le calcul des cellules et donne 2,5 fois plus de triangles
@@ -36,6 +36,11 @@ proches ; il n'apporte aucun gain établi en temps sur cette machine. Suite : la
 recompilés à chaque lancement (pas de cache D3D12 ; cause non établie, un cache de 512 Mo n'y change rien). Le kit tourne
 sous Windows (palier 3). Contrats 11/17 : les échecs viennent des délais pendant les compilations, aucun défaut d'interface
 n'est établi. Suite : des noyaux de la Terre plus petits, les contrats avec des délais adaptés, la classe `louis-pc` (Sam).
+
+**Noyaux de la Terre allégés (22 déc., EW2 quatrième lot, branche d'agent en revue)** — au proxy D3D12 (kerr-mini), les quatre
+gros noyaux du vol bas passent de 136 à 98 s de DXC (`env` 31 → 14 s, `shade` 42 → 33, `main` 49 → 40, `discs` 14 → 11) ; l'`env`
+d'orbite 34 → 11 s, son `main` reste à 80 s. Image dans l'écart des rechargements, Metal dans le bruit. La 2ᵉ clé de `main` est
+celle du départ `game:artemis`. Suite : la vraie mesure sur louis-pc (froid et relance).
 
 **Monuments du monde (20 déc., fusionnés dans main le 20 déc.)** — un exemple SIG chargé par défaut, refait
 le 20 déc. à 04 h UTC : **22 monuments, tous texturés** (modèles CC BY crédités, leur texture cuite par Blender en une image
@@ -271,6 +276,31 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-22 17:00 UTC — EW2, quatrième lot : les noyaux de la Terre allégés (§8, §15, PLAN-REGLAGES-MACHINES EW2)
+
+- **Destination** : §8/§15 (compilations courtes sur un PC Windows : la Terre de louis-pc mettait 6 à 9 min à s'établir) ;
+  PLAN-REGLAGES-MACHINES EW2 (ligne « quatrième lot : la Terre »), suite de PLAN-LEAN-TRACER-KERNELS. Demande de Sam : « Découpe
+  les gros noyaux de la Terre » — image identique, coût GPU non dégradé, aucun levier retiré, pas de découpe en passes.
+- **Fait** (branche d'agent `worktree-agent-a9587a1d1fff790b9`, fusionnée dans main le 22 déc.) : `trace.wgsl`, `tracer-kernels.ts` (`envNearKind`,
+  `EARTH_MAPS_ON` pour `shade`), `wgsl-specialise.ts` (les `||`), `renderer.ts` (`coveringVariant`), `kernel-profiles.ts` (profil
+  `earth-orbit`), `trace-ab.ts` (colonne `shade`). La sonde de lumière de la Terre compilée pour la Terre seule ; les mondes à air
+  lointains sans marche des nuages quand la Terre est proche ; le décor derrière son bit ; un seul site d'appel pour la marche de la
+  forêt, la marche du sol, les hauteurs du miroir d'eau et `shadeBody` ; `shade` sans le sol d'un autre monde.
+- **Preuves** : statique — lignes inlinées Terre raster 165k → 133k, orbite 89k → 62k, aucun noyau d'aucun profil plus gros ;
+  `kernel-budget` (témoins positifs : chaque ancien site ou chemin remis est vu ; budgets pris au minimum de l'ancien et du
+  nouveau) ; `tracer-kernels` (disjonctions). **Mesuré (proxy D3D12, kerr-mini, une course HEAD/lot)** : raster `main` 48,6 →
+  40,2 s, `shade` 41,5 → 32,5, `env` 31,1 → 14,0, `discs` 14,2 → 10,9 (les quatre −28 %) ; orbite `env` 34,1 → 10,7, `main` 84,6
+  → 80,5. **Image** (M1 Max) : `kernel-golden` 6 vues et l'image vivante du raster 3 vues (sonde ponctuelle, A B B A), dans
+  l'écart des rechargements du même code (A/A mesurés). **Metal** (`trace-ab`, 2 passages alternés) : −5,5 à +2,4 %, le bruit.
+  Sources : BASELINE « EW2, fourth lot », `docs/progress/kernels/d3d12-proxy-2026-12-22-ew2d-*.json`, carnet `compilations.md`.
+- **La 2ᵉ clé de `main`** : 33555168 est la clé de `game:artemis` (400 km), où `kernel-compile` démarre avant de se poser bas ;
+  la 3ᵉ vue sur l'iGPU de louis-pc a attendu la même compilation, et `compileReport()` la compte froide.
+- **Non vérifié** : aucune minute Windows après le lot (la mesure sur louis-pc reste à faire, dont la relance : l'`env` passe sous
+  la plus grosse entrée vue dans le cache du profil) ; le coût GPU propre de `shade` (la colonne nouvelle de `trace-ab` n'a pas de
+  témoin positif) ; la compilation Metal à froid ; `check:explore` complet.
+- **Suite** : la mesure louis-pc ; les propositions de BASELINE (sites restants du `main` d'orbite, `kernel-compile` démarré bas,
+  `compileReport()` qui marque une compilation rejointe) ; un découpage de `shade` seulement si la mesure le demande.
 
 ### 2026-12-22 15:40 UTC — Drone FPV : le mode 3D à la Parrot Flypad (§19)
 

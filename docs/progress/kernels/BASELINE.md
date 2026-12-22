@@ -420,3 +420,137 @@ same code; with the sources' identity above, no change is expected and none is d
 (0.78 → 1.05–1.21 ms); timed pass by pass on the Moon (`ship probe: trace`, `SH`, `GGX`, `mips`, two loads of each build) it is
 0.39 / 0.24 / 0.14 / 0.03 ms on both builds but one load of the new one (mips 0.85, GGX 0.72, 231 frames of 450: the machine
 busy) — the noise, not the lot (the probe's kernel, `env`, has no near kind: the same source).
+
+## EW2, fourth lot — the Earth (22/12/2026, kerr-mini; louis-pc measured the need)
+
+**Why.** On louis-pc (RTX 4060 Laptop, Chrome D3D12, 22/12, run `20261222-043724-kc-warm`) the Earth's raster flight settled in
+544 s cold and 395 s on a relaunch: `main` 235 s, `main` under a second key 179 s, `shade` 157 s, `env` 112 s, `discs` 49 s, the
+big ones recompiled at each launch (Chrome's cache keeps the small pipelines only — `compilations.md`, 22/12). Not a split into
+passes: what is compiled for nothing in the Earth's kernels, out.
+
+**The cuts** (`trace.wgsl`, `tracer-kernels.ts`, `wgsl-specialise.ts`, `renderer.ts`; every one either code dead under the key's
+constants or two call sites made one, the same arguments and arithmetic):
+
+1. **The Earth's light probe knows the Earth is near** (`envNearKind`, `tracerConstants`): `env` was compiled with `NEAR_KIND` 0
+   — any near body — so it carried the airless worlds' relief (`keyRelief`), the solid near body's `planetShade`, Venus's slab,
+   the far Earth's ground and clouds. It now gets 1 for the keys whose `env` is the Earth's alone (`strippedBits` ≠ 0: HAS_KERR and
+   HAS_THICK already out of it). `coveringVariant` lends that `env` to no other near body's key (a planet's probe needs bit 512 and
+   never was covered by it; the guard makes it explicit).
+2. **The far worlds with air, the Earth near** (`earthLookFar`): `k` is never the Earth there (it is earthNear's), so its sky is
+   `earthLookSkyNotEarth` — the buffered clouds or none, no `earthClouds` march (it returns the empty clouds for a non-Earth `k`).
+   Two complementary `if`s, not an `else`: the specialiser drops a false branch, never the `else` of a true one.
+3. **The specialiser prunes a disjunction whose every term is false** (`falseCond`, `disjuncts`): before, any `||` kept its
+   block (`tests/tracer-kernels.test.ts`: all false pruned, one live term kept, the `else` kept, `f(a || b)` left alone).
+4. **The scenery's code behind its bit** (`worldScenery` → `worldSceneryOn`, `sceneryShadow` → `sceneryShadowOn`): the keys without
+   `HAS_SCENERY` (the Earth from orbit) carry no forest walk, windsock or scenery shadow.
+5. **One call site each**: `worldSceneryOn`'s forest walk (`forestQueryFrom`, the raster path's and the ray's), the ground's march
+   (`earthMarchFrom`: `earthMarchHinted` returns −4 with `HINT_FROM` for its grazing window, `earthNear` marches once), the water
+   mirror's three heights (a loop), `shadeBody` in `traceLook`'s body loop (a glow's parameters stored on its turn, the body hit
+   shaded on a last turn).
+6. **`shade` never draws another world's ground** (`EARTH_MAPS_ON`, an override set for `shade` only): its entry returns unless the
+   Earth with air and maps is the near body, so `otherGround` is out of it.
+
+**Inlined lines (`wgsl-inline-size.ts`, HEAD `93ab6d617` → this lot)** — no pipeline of any profile grew:
+
+| profile | `main` | `env` | `shade` | `discs` | total |
+|---|---:|---:|---:|---:|---:|
+| `earth-raster` | 34 990 → 27 991 (−20 %) | 46 441 → 30 289 (−35 %) | 28 089 → 23 866 (−15 %) | 23 420 → 17 936 (−23 %) | 165.5k → 132.7k |
+| `earth-raster-wx` | 37 980 → 30 383 | 46 441 → 30 289 | 33 189 → 27 606 | 23 420 → 17 936 | 173.6k → 138.8k |
+| `earth-orbit` (new) | 48 732 → 35 252 (−28 %) | 39 949 → 25 718 (−36 %) | | | 89.3k → 61.6k |
+| `earth-trace` | 60 252 → 52 981 | 48 635 → 30 260 | | | 109.5k → 83.9k |
+| `game-space` | 34 053 → 28 850 | 40 401 → 37 535 | | | 75.1k → 67.0k |
+| `moon` | 41 649 → 36 571 | 40 401 → 37 535 | | | 97.8k → 89.8k |
+| `kerr-jet` | 32 994 → 27 791 | 28 735 → 26 320 | | | 90.8k → 78.0k |
+
+(The new profile `earth-orbit` is key 33555168, `game:artemis`'s start 400 km up — over the raster's ceiling: see « the second
+key » below. The worlds' kernels shrink 6–15 % through the specialiser's `||` and the merged `shadeBody`.)
+
+**D3D12 proxy, DXC wall seconds / DXIL KB, kerr-mini, Dawn 8154, `--specialise`** — HEAD three times (`…-ew2d-before-a/-b/-c.json`,
+the third in the same run as the final), the first cut alone (1–2, `…-ew2d-lot1.json`), the lot (`…-ew2d-final.json`):
+
+| profile | pipeline | HEAD (3 runs) | cuts 1–2 | lot | |
+|---|---|---|---|---|---:|
+| earth-raster | `main` | 49.5 / 49.8 / 48.6 s · 804 KB | 43.5 s · 767 | **40.2 s · 734** | −18 % |
+| earth-raster | `shade` | 41.7 / 41.2 / 41.5 s · 914 KB | 41.9 s · 914 | **32.5 s · 782** | −22 % |
+| earth-raster | `env` | 31.2 / 31.2 / 31.1 s · 749 KB | 14.1 s · 493 | **14.0 s · 493** | −55 % |
+| earth-raster | `discs` | 14.2 / 14.2 / 14.2 s · 323 KB | 11.1 s · 286 | **10.9 s · 286** | −23 % |
+| earth-orbit | `main` | 85.2 / 85.3 / 84.6 s · 823 KB | 80.5 s · 788 | **80.5 s · 788** | −5 % |
+| earth-orbit | `env` | 28.2 / 28.9 / 34.1 s · 712 KB | 10.9 s · 463 | **10.7 s · 463** | −63 % |
+| game-space | `main` / `env` | 51.5 / 44.3 s · 720 / 900 KB | | **45.0 / 46.5 s** · 668 / 853 | −13 % / noise |
+| moon | `main` / `env` | 76.7 / 78.5 — 44.1 / 44.4 s · 858 / 900 KB | 79.2 / 43.9 | **64.8 / 38.9 s** · 813 / 853 | −16 % / −12 % |
+| kerr-jet | `main` / `env` | 8.8 / 5.4 s · 104 / 82 KB | | **7.1 / 5.0 s** · 104 / 82 | same DXIL |
+
+The Earth's raster flight, the four big pipelines: **136 → 98 s** of DXC at the proxy (−28 %). The proxy's ×2.9–3.9 to louis-pc
+(`compilations.md`, 22/12) would make it ≈ 5–6 min → ≈ 4 min of compiles — **an estimate, not measured on Windows**. `earth-orbit
+main` keeps 80 s for 28 % fewer lines: its DXIL lost 35 KB only; DXC's time is in its loops (the traced ground: `earthNear`'s
+march, `earthTerrainShadow`, `earthDetail` inlined 11 times), which none of these cuts touch. `--equiv` on `kerr-jet main` (whole
+module against specialised source): 15 643 / 15 642 DXIL lines, the same on HEAD (pre-existing, not this lot).
+
+**The image** (`kernel-golden`, M1 Max, headed, offline quality kernel at 192×120 — the traced path: the raster's `shade` is not in
+it; `scripts/ab-commit.ts 93ab6d617`, HEAD recorded then reloaded): values of 92 160 off by more than a level.
+
+| view | HEAD reloaded (A/A) | this lot |
+|---|---|---|
+| Kerr a=0.94 | 2 | 4 |
+| wormhole to Gargantua | 0 | 0 |
+| Earth, full Moon over the Andes | 4 033 · 1 · 19 | 4 223 · 1 · 0 |
+| Earth, low orbit over the Amazon (key 33555168) | 26 523 · 22 426 · 26 126 | 64 121 · 29 611 · 56 704 |
+| Mars, blue sunset | 51 507 | 6 955 |
+| Moon, afternoon on the plains | 19 146 · 34 568 · 36 357 | 32 744 · 36 839 · 36 794 |
+
+The Amazon's spread is the reload's: two loads of HEAD differ by 53 479 values (mean signed −0.3 levels), HEAD against the lot
+18 327–62 013 (mean signed −0.4 … +1.2) — no pattern, no bias beyond A/A. The Moon is bimodal on HEAD itself (+6.8 levels between
+its two HEAD loads; the lot's loads sit with the other HEAD one, 14 348–23 047 off, zero mean).
+
+**The raster's live image** (the kernels `kernel-golden` does not draw: `shade`, the raster's `main`, `discs`): a one-off probe
+(not kept), HEAD's build and this lot's served side by side (`ab-commit.ts`), each raster view loaded A B B A on a fresh page,
+settled (tiles, maps, kernel) then frozen, 90 frames, the displayed image exported (`exportPNG`, 1800×1169), M1 Max, headed.
+Pixels off by more than a level:
+
+| view (key) | A/A | B/B | A/B (four pairs) |
+|---|---:|---:|---|
+| Saint-Jean-de-Valériscle (1644180192, scenery) | 267 048 | 269 654 | 155 457 – 274 724 |
+| Mont Blanc from the Lac Blanc (1644176096) | 1 931 059 | 1 989 712 | 1 814 071 – 2 349 119 |
+| sunset over the Andes (1644176096) | 3 588 725 | 4 094 684 | 3 208 126 – 3 983 398 |
+
+The live image moves between two loads of the same build (the temporal history, the scenery's fade, the water); the lot's pairs
+sit inside that spread, their mean signed difference as small as A/A's. Weaker than `kernel-golden` (no fixed seeds): it shows no
+systematic change, not bit identity.
+
+**Metal** (`trace-ab`, M1 Max, HEAD's build against this lot's, 2 runs alternated, thermal pressure Moderate → Heavy over the run;
+`trace` + LUT, ms): Interstellar's close pass 24.82 → 24.45 (−1.5 %), Kerr 9.65 → 9.55 (−1.1 %), Moon 0.85 → 0.86, Saturn 3.41 → 3.49
+(+2.4 %), Saint-Jean 3.33 → 3.37, Mont Blanc 1.53 → 1.53, Amazon orbit 5.79 → 5.47 (−5.5 %), Andes sunset 4.36 → 4.29. A one-run
+A/A right after (HEAD against HEAD, the machine Heavy): −27 … +32 % — the second run only reads the noise. No loss shown; no gain
+claimed. The probes' column (`env`, a median over frames where it is not always dispatched) swings 0.0–1.4 ms on the same build; it
+is not read. `trace-ab` now also sums the raster's `earth shade (raster)` / `earth raster: left pixels` (0.05 ms on both builds in
+these views: `shade` only draws the marked pixels there) — a negative witness (A/A equal), no positive one yet: not a figure to
+use.
+
+**The second key** (lever 4 of the brief). louis-pc compiled `main` under 33555168, then 1644167904; the Intel iGPU run
+(`20261222-152814-igpu`) under a third, 1644176096 (+SCENERY 8192). (1) **33555168 is `game:artemis`'s own key** — GAME 736 |
+NEAR_EARTH, no raster bit: the preset stands 400 km up, over the raster's 100 km ceiling. `kernel-compile` boots the Earth's case
+with `scene=game:artemis` and then `flyAt(36.08, −5.6, 700 m)`: the boot's kernel compiles first (from ≈ 13 s), then the raster's.
+For a player starting Artemis II in orbit and coming down it is real; for "a flight from the title" it is the test's boot. (2)
+**The third is not a compile**: 1644167904 started at 178.8 s and lasted 164 s, 1644176096 started at 238.8 s and lasted 104 s —
+both end at 342.8 s: the second key's constants are the first's (the scenery bit does not change `main`'s constants under the
+raster profile), it awaited the same promise (`pipelineMemo`), and `compileReport()` counts it as a cold compile of 104 s
+(`cached: c.seconds < 5`). On NVIDIA the same wait showed 0.0 s. Not changed here: two proposals below.
+
+**What remains, with numbers (proposals, nothing done):**
+
+- **The relaunch on Windows.** louis-pc's profile cache held no entry over 696 KB (`compilations.md`, 22/12) while the big Earth
+  pipelines' DXIL was 749–914 KB at the proxy. After this lot `env` is 493 KB and `discs` 286 KB at the proxy; `main` 734 KB and
+  `shade` 782 KB stay over. Whether `env` is now kept across launches is to measure on louis-pc (the proxy's DXIL is not Chrome's
+  blob; the 696 KB is one profile's largest entry, not a known limit).
+- **The Earth from orbit (`earth-orbit main`, 80 s at the proxy).** Its time is the traced ground's loops. Same kind of cuts, not
+  done: `earthHeightStepG`'s two `earthDetail` calls (tiles / no tiles) made one — 4 copies × 977 lines; `earthTerrainShadow`'s three
+  `earthHeightStep` sites (the bias, the map's window, the march) — 2 × 2 176; `earthMarchFrom`'s two `earthHeight` — 1 193: ≈ −9.5k of
+  35k lines. Lines did not translate into DXC seconds for this kernel (−28 % lines → −5 %): to measure before claiming anything.
+- **Smaller, the raster flight**: `shade`'s two `sceneryShadowOn` (windsock and ground, 1 370 lines), `env`'s second `earthClouds`
+  (the key light's march without the cloud shadow map, 3 521 lines of 30k), `otherGround` twice in `main`/`env` (reachable when the
+  Earth's maps are off, 1 498).
+- **The second key**: (a) `kernel-compile`'s Earth case could boot at a low-flight preset (or a URL `flyAt`) so that it measures a
+  flight from the title, and keep `game:artemis` + descent as its own case; (b) `compileReport()` could mark a compile that joined an
+  in-flight one (`pipelineMemo`) and leave it out of `cold`, of `seconds` and of the calibration's means (B4), which today count it.
+- **A split of `shade` by material** (ground / buildings / water / trees as separate passes) — not studied here; only if the
+  relaunch measure on louis-pc shows the cuts above are not enough.
