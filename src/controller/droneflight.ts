@@ -26,7 +26,6 @@ import { droneVoice, type RotorVoice } from "../audio/drone-voice";
 import { staticKt } from "../drone/prop";
 import { type WorldSources, worldColliders } from "../drone/world-colliders";
 import type { DroneAction } from "../input/dronepad";
-import { FLYPAD_ID } from "../input/flypad";
 import { nearBuildingsSolids, sceneryContact } from "../system/scenery-contact";
 import { cameraFrame } from "../camera";
 import { fleet } from "../fleet";
@@ -475,7 +474,7 @@ function droneSystem(this: CameraController, what: DroneAction): string {
 /**
  * (21 Dec 2026) The FPV drone flown in Betaflight's 3D: a pad's throttle set to « centre » (settings.droneThrottle) — its stick's
  * spring holds the middle, the 3D drone's no thrust — and a pad there; never a photo drone (its ESCs do not reverse), a radio's
- * throttle (its own stick, not centred), the Flypad (its stick read as a radio's — input/flypad.ts).
+ * throttle (its own stick, not centred). The Flypad as any pad (22 Dec 2026, Sam: its throttle stick is sprung to its middle).
  */
 export function drone3dWanted(
   s: { droneThrottle: string },
@@ -483,7 +482,7 @@ export function drone3dWanted(
   radio: boolean,
   pad: { id?: string; axes?: readonly number[] } | null | undefined,
 ): boolean {
-  return !photo && !radio && s.droneThrottle === "centre" && !!pad?.axes && pad.id !== FLYPAD_ID;
+  return !photo && !radio && s.droneThrottle === "centre" && !!pad?.axes;
 }
 
 /** What the arm switch's place means: disarmed; or on, armed — or why Betaflight will not arm. */

@@ -253,13 +253,15 @@ describe("the pad's centred throttle", () => {
     expect(p.step(axes(0), [0, 0, 0, 0, 0, 0, 0, 0], 2, "trigger").throttle).toBe(0);
   });
 
-  test("3D flown with a pad set to « centre » only — no photo drone, no radio, not the Flypad, no pad", () => {
+  test("3D flown with a pad set to « centre » only — no photo drone, no radio, no pad; the Flypad as any pad", () => {
     const pad = { id: "Xbox", axes: [0, 0, 0, 0] };
     expect(drone3dWanted({ droneThrottle: "centre" }, false, false, pad)).toBe(true);
     expect(drone3dWanted({ droneThrottle: "trigger" }, false, false, pad)).toBe(false);
     expect(drone3dWanted({ droneThrottle: "centre" }, true, false, pad)).toBe(false);
     expect(drone3dWanted({ droneThrottle: "centre" }, false, true, pad)).toBe(false);
-    expect(drone3dWanted({ droneThrottle: "centre" }, false, false, { id: FLYPAD_ID, axes: [0, 0, 0, 0] })).toBe(false);
+    // (the Flypad too, its throttle stick sprung to its middle — 22 Dec 2026)
+    expect(drone3dWanted({ droneThrottle: "centre" }, false, false, { id: FLYPAD_ID, axes: [0, 0, 0, 0] })).toBe(true);
+    expect(drone3dWanted({ droneThrottle: "stick" }, false, false, { id: FLYPAD_ID, axes: [0, 0, 0, 0] })).toBe(false);
     expect(drone3dWanted({ droneThrottle: "centre" }, false, false, null)).toBe(false);
   });
 });

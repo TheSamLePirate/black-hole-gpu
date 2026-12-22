@@ -10,6 +10,8 @@ import {
   GIMBAL_MIN_DEG,
 } from "../../src/controller/droneflight";
 import { REVERSAL_RAD_S } from "../../src/drone/dynamics";
+import { padThrottleSource } from "../../src/input/dronepad";
+import { FLYPAD_ID } from "../../src/input/flypad";
 import { advanceFrameClock } from "../../src/frameclock";
 import { isLessonCourse, raceBoards } from "../../src/controller/dronerace";
 import { courseById } from "../../src/drone/courses";
@@ -1483,14 +1485,14 @@ describe("the explorer's witnesses (rule 3)", () => {
 
 const PAD3D_ID = "Test pad (standard)";
 /** the pad's raw frame (lens.ts reads it into the drone's layout): mode 2, the left stick's Y the throttle (down +) */
-const padFrame3d = (ly: number) => ({
+const padFrame3d = (ly: number, flypad = false) => ({
   move: [0, 0, 0, 0] as [number, number, number, number],
   look: [0, 0] as [number, number],
   zoom: 0,
   fast: false,
   actions: [],
   active: true,
-  id: PAD3D_ID,
+  id: flypad ? FLYPAD_ID : PAD3D_ID,
   held: [] as boolean[],
   axes: [0, ly, 0, 0],
   values: [] as number[],
@@ -1498,14 +1500,17 @@ const padFrame3d = (ly: number) => ({
 interface W3 extends W {
   /** the pad's left stick Y (null: no pad) */
   ly: number | null;
+  /** the pad is the Parrot Flypad (its throttle stick sprung to its middle, its L2 / R2 buttons — input/flypad.ts) */
+  flypad: boolean;
 }
 /** its frames flown with the pad (tests/helpers/flight.ts flies none): the drone's layout read from it as lens.ts does */
 function fly3d(w: W3, seconds: number) {
   const c = w.run.c;
   for (let i = 0; i < Math.round(seconds * 30); i++) {
     advanceFrameClock(1000 / 30);
-    const pad = w.ly === null ? null : padFrame3d(w.ly);
-    c.dronePadOut = pad ? c.dronePad.step(pad.axes, pad.values, 2, c.s.droneThrottle as "centre") : null;
+    const pad = w.ly === null ? null : padFrame3d(w.ly, w.flypad);
+    // (the throttle's source as lens.ts takes it: the Flypad's trigger is its stick)
+    c.dronePadOut = pad ? c.dronePad.step(pad.axes, pad.values, 2, padThrottleSource(pad.id, c.s.droneThrottle, FLYPAD_ID)) : null;
     c.flyShip(1 / 30, pad as never);
     if (Number.isFinite(c.shipTime)) c.time = c.shipTime;
   }
@@ -1517,6 +1522,7 @@ const ACTIONS_3D: readonly ExploreAction<W3>[] = [
   { id: "up", run: (w) => (w.ly = -0.8) },
   { id: "down", run: (w) => (w.ly = 0.8) },
   { id: "padGone", run: (w) => (w.ly = null) },
+  { id: "flypad", run: (w) => (w.flypad = !w.flypad) },
   { id: "trigger", run: (w) => (w.run.c.s.droneThrottle = w.run.c.s.droneThrottle === "centre" ? "trigger" : "centre") },
   { id: "relaunch", run: (w) => (w.said = w.run.c.droneRelaunch()) },
   { id: "props", run: (w) => (w.run.c.s.droneProps3d = !w.run.c.s.droneProps3d) },
@@ -1562,7 +1568,10 @@ function check3d(w: W3, told: string, before?: unknown): { id: string; why: stri
   const s = F.state;
   if (!fin(s.p) || !fin(s.v) || !fin(s.q) || !fin(s.w)) bad("its state not finite");
   if (b && settled && b.armed && A.armed && b.f3d !== F.fc.feature3d) bad("3D changed while armed");
-  const want = drone3dWanted(w.run.c.s, false, false, w.ly === null ? null : padFrame3d(w.ly));
+  const want = drone3dWanted(w.run.c.s, false, false, w.ly === null ? null : padFrame3d(w.ly, w.flypad));
+  // (22 Dec 2026, Sam: the Flypad flies 3D as any pad — its stick sprung to its middle)
+  if (settled && !A.armed && w.flypad && w.ly !== null && w.run.c.s.droneThrottle === "centre" && !F.fc.feature3d)
+    bad("the Flypad set to « centre », disarmed, not in 3D");
   if (settled && !A.armed && F.fc.feature3d !== want) bad(`disarmed, 3D ${F.fc.feature3d ? "on" : "off"}, wanted ${want}`);
   // (armed in 3D: the stick at its middle when it armed — Betaflight's THROTTLE, the middle its « low »)
   if (b && !b.armed && A.armed && F.fc.feature3d && Math.abs(b.thr) >= 0.1)
@@ -1577,7 +1586,7 @@ function check3d(w: W3, told: string, before?: unknown): { id: string; why: stri
   const relaunched = !settled && (told === "relaunch" || (told === "take" && (b?.state === "parked" || b?.state === "none")));
   if (relaunched && F.fc.feature3d && w.run.c.pilot.throttle !== 0.5) bad(`relaunched in 3D, the throttle at ${w.run.c.pilot.throttle}`);
   // (symmetric props: as the setting once disarmed, never swapped armed)
-  if (b && b.armed && A.armed && b.sym !== s.symmetricProps) bad("its props swapped while armed");
+  if (b?.armed && A.armed && b.sym !== s.symmetricProps) bad("its props swapped while armed");
   if (settled && !A.armed && s.symmetricProps !== w.run.c.s.droneProps3d)
     bad(`disarmed, props ${s.symmetricProps ? "symmetric" : "cambered"}, the setting ${w.run.c.s.droneProps3d}`);
   const osd = w.run.c.droneOsdState();
@@ -1589,6 +1598,7 @@ describe("the drone in 3D explored (DSIM-3D)", () => {
   const setup3d = (): W3 => {
     const w = setup() as W3;
     w.ly = 0;
+    w.flypad = false;
     w.run.c.s.droneThrottle = "centre";
     w.d.fly();
     fly3d(w, 5.2);
@@ -1604,6 +1614,7 @@ describe("the drone in 3D explored (DSIM-3D)", () => {
         return [
           stateOf(w),
           w.ly,
+          w.flypad ? "flypad" : "pad",
           w.run.c.s.droneThrottle,
           w.run.c.s.droneProps3d ? "sym" : "cam",
           F?.state.symmetricProps ? "S" : "C",
@@ -1626,6 +1637,8 @@ describe("the drone in 3D explored (DSIM-3D)", () => {
     expect(keys.some((k) => k.includes("|-|fwd|"))).toBe(true);
     // (the props' setting changed armed, waiting for the disarm: reached)
     expect(keys.some((k) => k.includes("|cam|S|"))).toBe(true);
+    // (the Flypad flown in 3D: reached)
+    expect(keys.some((k) => k.includes("|flypad|") && k.includes("|3d|"))).toBe(true);
     console.log(`  drone 3D: ${report.states} states, ${report.transitions} transitions, ${Math.round(report.ms)} ms`);
   }, 1_800_000);
 
@@ -1690,6 +1703,15 @@ describe("the drone in 3D explored (DSIM-3D)", () => {
     expect(check3d(w, "props:settled").map((x) => x.why)).toContain(
       `props:settled: disarmed, props ${G.state.symmetricProps ? "symmetric" : "cambered"}, the setting ${w.run.c.s.droneProps3d}`,
     );
+    G.state.symmetricProps = w.run.c.s.droneProps3d;
+    // (the Flypad taken in 3D as any pad; left out of it — the exclusion before 22 Dec 2026 —: seen)
+    w.flypad = true;
+    w.ly = 0;
+    fly3d(w, STEP_S);
+    expect(G.fc.feature3d).toBe(true);
+    expect(check3d(w, "flypad:settled")).toEqual([]);
+    expect(G.fc.setFeature3d(false)).toBe(true);
+    expect(check3d(w, "flypad:settled").map((x) => x.why)).toContain("flypad:settled: the Flypad set to « centre », disarmed, not in 3D");
   }, 120_000);
 
   test("the negative witness: a quiet pad (its stick let go, disarmed) breaks nothing", () => {

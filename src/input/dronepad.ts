@@ -22,6 +22,13 @@
 export type StickMode = 1 | 2 | 3 | 4;
 export type DroneThrottleSource = "trigger" | "stick" | "centre";
 
+/** (22 Dec 2026) The throttle a pad gives the drone, by its setting: the Parrot Flypad's L2 / R2 are buttons, no travel — its
+ *  throttle is then its stick, as a radio's; « centre » flies it in 3D as any pad (its stick sprung to its middle). */
+export function padThrottleSource(padId: string | undefined, setting: string, flypadId: string): DroneThrottleSource {
+  if (padId === flypadId && setting === "trigger") return "stick";
+  return setting === "trigger" || setting === "stick" ? setting : "centre";
+}
+
 export interface DronePadOut {
   /** roll right +, pitch forward (nose down) +, yaw right + (Betaflight's sticks) */
   roll: number;

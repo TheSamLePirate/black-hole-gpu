@@ -116,7 +116,9 @@ qu'environ les deux tiers à fond (36 N ; la moitié à vitesse égale, `prop.re
 elles se changent au sol : un changement fait en vol attend le désarmement. L'OSD l'affiche : `3D THR -45`. Les autres choix du réglage
 « Drone : gaz à la manette » : la **gâchette droite** (relâchée : 0, enfoncée : plein gaz), ou le manche des gaz comme une radio
 (en bas 0, en haut plein gaz ; le ressort le tient à moitié). Le mode 3D se prend drone désarmé (s'il change en vol, au prochain
-désarmement) ; une radio, le Flypad et les drones photo ne le prennent jamais. Une manette Xbox convient telle quelle ; c'est l'entrée de
+désarmement) ; une radio et les drones photo ne le prennent jamais. La Parrot Flypad le prend comme toute manette (depuis le
+22 déc. 2026 : son manche des gaz revient au centre ; ses L2/R2 sont des boutons, la « gâchette » y devient le manche comme une
+radio). Une manette Xbox convient telle quelle ; c'est l'entrée de
 référence de l'essai de Sam (DS-S20), volée par l'e2e `drone-pad`. Le manche droit pilote le drone ; il ne tourne jamais le regard
 (la vue reste derrière le drone). Tous ses boutons servent (DS13, disposition choisie par Sam le 11 déc.) :
 
@@ -545,7 +547,9 @@ l'ont, **sauf le tiny whoop** : sa carte n'a pas de baromètre. Les drones photo
 Armé au sol avec l'interrupteur déjà mis, il n'engage qu'une fois les gaz montés : l'OSD dit alors « ALT HOLD : MONTEZ LES GAZ
 POUR L'ENGAGER ». Gaz à zéro, Betaflight ne bouge rien : on ne peut pas poser le drone à zéro sous ALT HOLD. On le coupe d'abord.
 
-**À la Parrot Flypad** (ou tout manche de gaz qui revient au centre) : armer manche gauche en bas (A), **R1** pour ALT HOLD, puis
+**À la Parrot Flypad** (ou tout manche de gaz qui revient au centre). Par défaut elle vole en 3D comme toute manette (armer manche
+lâché, au centre ; e2e `flypad`, étape 3b, 22 déc.). La recette d'ALT HOLD ci-dessous est celle du manche comme une radio (réglage
+« Gâchette droite » ou « Son manche » ; en 3D, ALT HOLD garde les moteurs en avant, mais cette recette n'y a pas été revolée) : armer manche gauche en bas (A), **R1** pour ALT HOLD, puis
 lâcher le manche — au centre, ALT HOLD s'engage au sol et le drone y reste ; pousser pour monter (5 m/s au plus), lâcher pour tenir.
 Engagé en pleine montée, il dépasse sa hauteur de ce que sa vitesse l'emporte (≈ 13 m à 17 m/s), puis y revient à 5 m/s : c'est
 la loi de Betaflight. Le stationnaire de chaque châssis est réglé par le jeu (`hoverPwmOf`) : le manche centré est le stationnaire.
@@ -824,7 +828,8 @@ vaisseaux) :
   absolue) et refuse le launch control. Choix du jeu, déclaré : ALT HOLD en vol garde les moteurs en avant (son stationnaire est
   sous la zone morte ; Betaflight ne définit pas 3D + maintien d'altitude), et ne lit pas le milieu comme « gaz bas ». La fonction
   est prise désarmé (`FlightController.setFeature3d`, faux armé) quand `drone3dWanted` le veut (`droneThrottle` `"centre"`, une
-  manette, ni radio, ni Flypad, ni drone photo) ; prise ou quittée, les gaz vont au milieu ou à 0, et la relance les remet au
+  manette — la Flypad comprise depuis le 22 déc. —, ni radio, ni drone photo ; la source des gaz d'une manette :
+  `input/dronepad.ts padThrottleSource`, la « gâchette » de la Flypad lue comme son manche) ; prise ou quittée, les gaz vont au milieu ou à 0, et la relance les remet au
   milieu (pas en bas : ce serait l'inversion à fond). **L'inversion physique** (`dynamics.ts escSense`) : un ESC ne change de sens
   qu'avec ses rotors presque arrêtés (`REVERSAL_RAD_S`, 30 rad/s) ; avant, il les freine (aucune commande : le freinage actif de
   `motor.ts`, borné par `decelMax`), le drone gardant son ancien sens — la tortue en profite aussi. Prouvé par

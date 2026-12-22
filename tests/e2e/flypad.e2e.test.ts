@@ -10,7 +10,10 @@ import { App, E2E, stopServer } from "./lib/app";
 //     pushed at 16 states a second as the pad sends them: the drone taken at Le Bourget, armed by A, lifted by the left stick
 //     (the Flypad's throttle is its stick: L2 / R2 are buttons), 1 its mode (the X), R1 its ALT HOLD (the RB), Start the pause;
 //   - the server stopped: the pad dropped and said; the setting off: the link let go.
-// Steps: 1 boot · 2 Sam's Flypad Studio · 3 the fake one, the drone · 4 lost, let go. Shots in remote-results/flypad/.
+//   - (22 Dec 2026, Sam: « le mode drone 3D doit aussi fonctionner avec le Flypad ») set down and disarmed, the throttle « centre »:
+//     its controller in Betaflight's 3D; the stick down, A refused (THROTTLE); let go, A arms and the drone stays down (no thrust);
+//     pushed up it lifts; pulled down a moment, its motors reversed; set down and disarmed.
+// Steps: 1 boot · 2 Sam's Flypad Studio · 3 the fake one, the drone · 3b the Flypad in 3D · 4 lost, let go. Shots in remote-results/flypad/.
 // Duration: ~2 min on this Mac (Le Bourget from the e2e cache). Done when: the four steps' checks said and none failed.
 afterAll(stopServer);
 
@@ -85,7 +88,7 @@ test.skipIf(!E2E)(
       await Bun.sleep(250);
     };
     const app = await App.boot({ width: 1280, height: 800, hash: "scene=game:artemis", tiles: true });
-    app.steps(["1 · démarrage", "2 · Flypad Studio de Sam", "3 · le drone au Flypad", "4 · perdu, lâché"]);
+    app.steps(["1 · démarrage", "2 · Flypad Studio de Sam", "3 · le drone au Flypad", "3b · le Flypad en 3D", "4 · perdu, lâché"]);
     const fp = () => app.js<Fp>("(__bh.touch(), __bh.flypad.state())");
     const st = () =>
       app.js<{ armed: boolean; mode: string; agl: number | null; climbMs: number; altHold: { flying: boolean; switch: boolean } }>(
@@ -184,6 +187,57 @@ test.skipIf(!E2E)(
       await app.press("Escape");
       await app.waitOptional(`!document.body.classList.contains("paused")`, 3_000);
       await app.stepDone(`armé, ALT HOLD ${h0.toFixed(1)}→${h1.toFixed(1)} m, pause`, problems.length === 0);
+
+      // ---------------------------------------------------------------- 3b
+      await app.step("3b · le Flypad en 3D");
+      const fc3d = () => app.js<boolean>("!!__bh.camera.droneRun?.flight.fc.feature3d");
+      // (the stick down first — its throttle as a radio's: zero; centred it would be half, a climb once ALT HOLD is off —, set down
+      // by the relaunch — the motors stopped —, ALT HOLD off by R1, disarmed by A)
+      pad.left.y = -1;
+      await Bun.sleep(400);
+      await app.js("(__bh.drone.relaunch(), __bh.touch(), 1)");
+      await tap("R1");
+      await tap("A");
+      const off = await app.waitOptional("(__bh.touch(), !__bh.drone.state().armed)", 3_000);
+      check(off !== null, "relaunched, R1 then A: disarmed on the ground");
+      check(!(await fc3d()), "the throttle « trigger »: the Flypad's stick as a radio's, no 3D");
+      await app.js(`(() => { __bh.settings.droneThrottle = "centre"; __bh.touch(); return 1; })()`);
+      const on3d = await app.waitOptional("(__bh.touch(), !!__bh.camera.droneRun?.flight.fc.feature3d)", 3_000);
+      check(on3d !== null, "« centre », disarmed: the Flypad flies in Betaflight's 3D");
+      await app.waitOptional(`(__bh.touch(), !__bh.drone.state().armingDisabled.includes("BOOTGRACE"))`, 15_000);
+      pad.left.y = -1;
+      await Bun.sleep(400);
+      await tap("A");
+      await Bun.sleep(400);
+      const refused = await st();
+      check(!refused.armed, "the stick down in 3D (full reverse): A refused");
+      pad.left.y = 0;
+      await Bun.sleep(400);
+      await tap("A");
+      const armed3d = await app.waitOptional("(__bh.touch(), __bh.drone.state().armed)", 3_000);
+      await Bun.sleep(1200);
+      const g3 = (await st()).agl ?? 99;
+      check(armed3d !== null && g3 < 0.5, `the stick let go: A arms, the drone stays down — no thrust (${g3.toFixed(2)} m)`);
+      pad.left.y = 0.6;
+      const lifted = await app.waitOptional("(__bh.touch(), (__bh.drone.state().agl ?? 0) > 6)", 6_000);
+      check(lifted !== null, `pushed up: lifted to ${((await st()).agl ?? 0).toFixed(1)} m`);
+      // (pulled down a moment: braked, then reversed — watched every frame in the page)
+      await app.js(`(() => { window.__rev = false; const f = () => { if (__bh.camera.droneRun?.flight.state.reversed) window.__rev = true;
+        if (!window.__rev) requestAnimationFrame(f); }; requestAnimationFrame(f); return 1; })()`);
+      pad.left.y = -0.6;
+      const rev = await app.waitOptional("(__bh.touch(), window.__rev === true)", 3_000);
+      pad.left.y = 0.4;
+      check(rev !== null, "pulled down in the air: the motors reversed");
+      await app.waitOptional("(__bh.touch(), !__bh.camera.droneRun?.flight.state.reversed)", 3_000);
+      await Bun.sleep(800);
+      const back = await app.js<boolean>("!!__bh.camera.droneRun?.flight.state.reversed");
+      check(!back, "pushed up again: the motors forwards");
+      await app.shot(`${OUT}/drone-flypad-3d.png`);
+      pad.left.y = 0;
+      await app.js("(__bh.drone.relaunch(), __bh.touch(), 1)");
+      await tap("A");
+      await app.waitOptional("(__bh.touch(), !__bh.drone.state().armed)", 3_000);
+      await app.stepDone(`3D : refusé en bas, armé au centre (${g3.toFixed(2)} m), monté, inversé`, problems.length === 0);
 
       // ---------------------------------------------------------------- 4
       await app.step("4 · perdu, lâché");

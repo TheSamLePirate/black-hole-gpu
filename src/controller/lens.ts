@@ -11,7 +11,7 @@ import { mouth } from "../wormhole";
 import type { CameraController } from "../controls";
 import { TELE_MIN, clamp } from "./util";
 import { canDriverOverrideFov } from "../camera/optics";
-import { isDroneAction } from "../input/dronepad";
+import { isDroneAction, padThrottleSource } from "../input/dronepad";
 import { FLYPAD_ID } from "../input/flypad";
 import { freeCameraKeys } from "../input/bindings";
 import { fleet } from "../fleet";
@@ -255,8 +255,9 @@ function advanceMethod(this: CameraController, dt: number, time?: number): boole
         pad!.axes!,
         pad!.values ?? [],
         Number(s.droneStickMode) as StickMode,
-        // (the Flypad's L2 / R2 are buttons, no travel: its throttle is its stick — input/flypad.ts)
-        pad!.id === FLYPAD_ID ? "stick" : s.droneThrottle,
+        // (the Flypad's L2 / R2 are buttons, no travel: its throttle is its stick — input/flypad.ts —, centred (3D, as any pad
+        // since 22 Dec 2026, Sam) or as a radio's)
+        padThrottleSource(pad!.id, s.droneThrottle, FLYPAD_ID),
       )
     : null;
   if (!dronePadOn) this.dronePad.reset();
