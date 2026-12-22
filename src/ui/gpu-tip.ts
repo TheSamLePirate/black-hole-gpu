@@ -4,9 +4,10 @@
 // pick: Windows' graphics settings (the lasting one, kept through Chrome's updates), Chrome's (or Edge's)
 // `#force-high-performance-gpu` flag (copied: a page cannot open chrome:// links), or a .reg file writing Windows'
 // setting for Chrome and Edge (and its undo) — made in the page, nothing fetched.
-// Shown: a card on the title (until dismissed), the Settings › Graphics › Graphics card screen (always), a toast at the
-// first image of a start without the title, TARS's state (game/tools.ts); "fixed" (the next start on the dedicated GPU)
-// confirmed once by a toast (main.ts).
+// Shown: a line on the loading screen while the shaders compile (intro.ts gpuNote), a card on the title (until dismissed),
+// the Settings › Graphics › Graphics card screen (always), a toast once the game shows in a start without the title — as
+// soon as the adapter is known, never waiting for the first image (minutes away on such a chip) —, TARS's state
+// (game/tools.ts); "fixed" (the next start on the dedicated GPU) confirmed once by a toast (main.ts).
 import { t, type Text, tr } from "../i18n";
 import { type GpuVerdict, gpuChoice } from "../gpu-choice";
 import { button, el, h } from "./kit";
@@ -58,6 +59,10 @@ const T = {
   toast: {
     fr: "Ce PC dessine sur sa puce graphique intégrée : Paramètres › Graphismes › Carte graphique pour passer sur la carte dédiée.",
     en: "This PC draws on its integrated graphics: Settings › Graphics › Graphics card to move to the dedicated one.",
+  },
+  intro: {
+    fr: "la première compilation y prend plusieurs minutes. Pour la carte dédiée : Paramètres Windows › Système › Écran › Graphiques › Google Chrome › Hautes performances, puis relancez Chrome (détails : Paramètres › Graphismes › Carte graphique).",
+    en: "the first compile takes minutes on it. For the dedicated card: Windows Settings › System › Display › Graphics › Google Chrome › High performance, then restart Chrome (details: Settings › Graphics › Graphics card).",
   },
   rowHint: {
     fr: "Quelle carte dessine le jeu, et comment passer sur la carte dédiée d’un portable Windows.",
@@ -173,5 +178,7 @@ export function gpuTitleCard(v: GpuVerdict | null, open: () => void): HTMLElemen
 }
 
 export const gpuToastText = () => tr(T.toast);
+/** the loading screen's line (intro.ts gpuNote): while the shaders compile */
+export const gpuIntroText = () => ({ title: tr(T.title), body: tr(T.intro) });
 export const gpuFixedText = (label: string) => fill(tr(T.fixed), label);
 export const gpuRowHint = () => tr(T.rowHint);

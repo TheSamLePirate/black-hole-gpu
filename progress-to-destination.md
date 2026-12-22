@@ -272,6 +272,54 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2026-12-22 15:40 UTC — Drone FPV : le mode 3D à la Parrot Flypad (§19)
+
+- **Contribution** : demande de Sam (« le mode drone 3D doit aussi fonctionner avec le Flypad ») — la Flypad, dont le manche
+  des gaz revient au centre, vole en 3D comme toute manette quand le réglage est « Manche centré (3D) » (le défaut) ; son
+  réglage « Gâchette droite » reste lu comme son manche façon radio (ses L2/R2 sont des boutons). Expérience complète §19.
+- **Changements** : `src/input/dronepad.ts` (`padThrottleSource`, la règle commune au jeu et à l'explorateur),
+  `src/controller/lens.ts` (s'en sert), `src/controller/droneflight.ts` (`drone3dWanted` n'exclut plus la Flypad) ;
+  `tests/dronesim-3d.test.ts`, `tests/verify/drone-explore.test.ts` (DSIM-3D : action « flypad », invariant « la Flypad en
+  « centre », désarmée, toujours en 3D » et son témoin), `tests/e2e/flypad.e2e.test.ts` (étape 3b) ; docs VOL-DRONES, BH-API,
+  apprendre-drones (capture `docs/progress/drone-sim/3d-flypad.jpg`), E2E-CATALOGUE.
+- **Preuve** : observé, e2e `flypad` sur ce Mac (M1 Max, en fenêtre) 22/22 avec un faux Flypad Studio par WebSocket : 3D pris
+  désarmé, armement refusé manche en bas, armé au centre et resté posé (0,02 m), monté à 6,5 m, moteurs inversés tiré, revenus
+  en avant repoussé, aucune erreur de page. DSIM-3D : 184 états, 968 transitions, 0 contre-exemple ; `check:impact` avant le commit.
+- **Limites** : la recette d'ALT HOLD à la Flypad (VOL-DRONES) reste volée avec le manche réglé comme une radio ; en 3D, ALT HOLD
+  à la Flypad n'a pas été revolé par l'e2e.
+
+### 2026-12-22 16:55 UTC — louis-pc : la classe 30/60, la puce Intel mesurée, l'aide « carte dédiée » dite pendant le chargement (§19, §8, EW3)
+
+- Contribution à la destination : le parcours d'un joueur Windows sur portable. L'aide qui le mène à sa carte dédiée est
+  maintenant dite là où il attend (pendant les compilations), et la classe du PC du labo est décidée.
+- Réalisé :
+  - Classe `louis-pc` (plancher 30, visée 60, décision D42 de Sam) et ses profils (commit 93ab6d617, entrée de la classe
+    dans PLAN-REGLAGES-MACHINES).
+  - L'aide « carte dédiée » ne dépend plus de la première image :
+    - une ligne sur l'écran de chargement (`intro.ts` `gpuNote`, `index.html` `.in-gpu`, texte `gpu-tip.ts` `intro`) ;
+    - le toast montré dès que le verdict est connu, une fois le jeu visible (`main.ts`, `gpuChoice.onChange`).
+  - e2e `gpu-help` porté à 4 parties.
+  - Sonde `zz-gpu-help-real` : la vraie puce, sans simulation. Elle lit le toast dans le journal du jeu.
+- Preuves :
+  - `gpu-help` 4/4 sur ce Mac, en mode visible ; planches `docs/progress/gpu-help/gpu-6-loading-line.jpg` et `-7-game-toast.jpg`.
+  - Sur la vraie puce Intel de louis-pc (run `20261222-163856-igpu-toast2`) :
+    - verdict `integrated` ;
+    - carte du titre affichée ;
+    - toast écrit à 20,9 s (première image à 15,3 s dans ce passage).
+  - Témoin négatif sur ce Mac (`EXPECT=ok`) : rien n'est dit.
+  - Le réglage GPU de Chrome sur le PC est remis à `GpuPreference=2` après chaque passage (relu).
+  - `check:proofs`, `check:impact` (3 explorateurs), tests i18n, graphe de l'interface, garde-fous e2e : tous passent.
+- Mesures sur la puce Intel (runs `20261222-152814-igpu`, un passage) :
+  - Orbite p95 67,8 ms : sous le plancher de 30, même au profil allégé (50 ms estimés).
+  - Gargantua non établi.
+  - Terre à froid : noyau de la scène à 196 s, pas établie à 600 s ; `main` compilé sous trois clés (292, 164, 104 s).
+  - Kerr : 104 s de compilation.
+- Correction : j'avais conclu du premier passage Intel que la première image n'arrivait pas en 12 min, d'où l'absence du
+  toast. Cette conclusion est fausse : la sonde regardait l'écran plusieurs minutes après le démarrage, toast déjà parti.
+  Ce passage ne prouvait donc rien. Le correctif reste juste : l'aide est dite pendant l'attente, sans dépendre d'une image.
+- Limites : aucune classe pour une puce intégrée (non décidé) ; le relief du kit et `profile-floor` restent à faire sur
+  la RTX ; le découpage des noyaux de la Terre est en cours, par un agent dans son worktree.
+
 ### 2026-12-22 07:45 UTC — Campagne Windows/NVIDIA sur louis-pc : compilations, kit machine, contrats (§8, §15 J0, PLAN-REGLAGES-MACHINES E)
 
 - Contribution à la destination : les premières mesures du jeu sur un vrai PC Windows à carte NVIDIA (RTX 4060 Laptop,

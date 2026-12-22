@@ -47,6 +47,7 @@ export class Intro {
   private orbBtn: HTMLButtonElement;
   private enter: HTMLButtonElement;
   private note: HTMLElement;
+  private gpu: HTMLElement;
   private rows = new Map<string, { li: HTMLElement; info: HTMLElement }>();
   private shown = 0;
   private imageAt = 0;
@@ -88,7 +89,7 @@ export class Intro {
     const q = <T extends HTMLElement>(s: string) => root.querySelector<T>(s);
     if (!q(".in-bg")) {
       // (no intro — a hot reload after it was lifted: nothing to show)
-      this.stageEl = this.pctEl = this.steps = this.note = document.createElement("div");
+      this.stageEl = this.pctEl = this.steps = this.note = this.gpu = document.createElement("div");
       this.orbBtn = this.enter = document.createElement("button");
       this.lifted = this.ended = this.docked = true;
       this.resolvePlayed();
@@ -102,6 +103,7 @@ export class Intro {
     this.orbBtn = q<HTMLButtonElement>(".in-orb-btn")!;
     this.enter = q<HTMLButtonElement>(".in-enter")!;
     this.note = q(".in-note")!;
+    this.gpu = q(".in-gpu") ?? document.createElement("p");
     document.body.classList.add("intro-play");
     this.startPainter(q<HTMLCanvasElement>(".in-bg")!, q<HTMLCanvasElement>(".in-orb")!);
     const html = document.documentElement.classList;
@@ -233,6 +235,20 @@ export class Intro {
     if (this.lifted) return;
     this.note.textContent = label ? tf("Launching: {0} — as soon as the game is ready", label) : "";
     this.note.hidden = !label;
+  }
+
+  /** A Windows laptop on its integrated GPU (gpu-choice.ts): said under the orb while the shaders compile — the wait is
+   *  where it matters, minutes on such a chip — with the way out (null: nothing, or no more: the help put away). Its own
+   *  line: the launch's and the slow start's notes do not overwrite it. */
+  gpuNote(text: { title: string; body: string } | null) {
+    if (this.lifted && text) return;
+    this.gpu.replaceChildren();
+    if (text) {
+      const b = document.createElement("b");
+      b.textContent = text.title;
+      this.gpu.append(b, document.createTextNode(` — ${text.body}`));
+    }
+    this.gpu.hidden = !text;
   }
 
   /** "Enter now" (or before the first image: as soon as it is there). */

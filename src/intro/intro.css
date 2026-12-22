@@ -260,7 +260,19 @@ html:not([lang="fr"]) #loading [lang="fr"] {
   cursor: pointer;
 }
 .in-enter:hover, .in-enter:focus-visible { background: rgba(255, 179, 92, 0.16); }
-.in-enter[hidden], .in-note[hidden], .in-steps[hidden] { display: none; }
+/* (a Windows laptop on its integrated GPU: said while it compiles — gpu-choice.ts, main.ts) */
+.in-gpu {
+  max-width: min(60vw, 420px);
+  margin: 0;
+  padding: 6px 10px;
+  border-left: 2px solid var(--in-warm);
+  background: rgba(255, 179, 92, 0.08);
+  font: 400 12px/1.45 Inter, system-ui, sans-serif;
+  color: var(--in-dim);
+  text-align: right;
+}
+.in-gpu b { color: var(--in-warm); font-weight: 600; }
+.in-enter[hidden], .in-note[hidden], .in-gpu[hidden], .in-steps[hidden] { display: none; }
 .in-steps {
   margin: 0 0 6px;
   padding: 10px 12px;

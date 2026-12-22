@@ -1,0 +1,361 @@
+{
+ "machine": "louis-pc-intel",
+ "commit": "e94cf83ca+",
+ "at": "2026-12-22T15:00:40.203Z",
+ "frames": 60,
+ "seen": {
+  "fingerprint": {
+   "vendor": "intel",
+   "architecture": "gen-12lp",
+   "description": "",
+   "cores": 12,
+   "memoryGB": 16,
+   "screen": [
+    1366,
+    768
+   ],
+   "dpr": 1,
+   "refreshMs": 6.95,
+   "windows": true,
+   "tierLevel": 1
+  },
+  "class": null
+ },
+ "witness": {
+  "full": 50.3,
+  "half": 23.7
+ },
+ "envs": [
+  {
+   "id": "orbit",
+   "code": "E-ORB",
+   "seen": "E-ORB",
+   "label": "Low orbit, the Himalaya",
+   "missing": [],
+   "pinnedBlock": 8,
+   "base": {
+    "p50": 51.6,
+    "p95": 67.8,
+    "n": 30
+   },
+   "costs": [
+    {
+     "key": "pixelRatio",
+     "light": 0.75,
+     "heavy": 1,
+     "a": [
+      34.4,
+      36.2
+     ],
+     "b": [
+      48.9,
+      48.7
+     ],
+     "a95": [
+      44.7,
+      50
+     ],
+     "b95": [
+      62.2,
+      75.5
+     ],
+     "saving": 13.5,
+     "noise": 1.8
+    },
+    {
+     "key": "denoise",
+     "light": false,
+     "heavy": true,
+     "a": [
+      51.7,
+      48.1
+     ],
+     "b": [
+      54.8,
+      49.2
+     ],
+     "a95": [
+      70.8,
+      88.6
+     ],
+     "b95": [
+      89.5,
+      84.2
+     ],
+     "saving": 2.1,
+     "noise": 3.6
+    },
+    {
+     "key": "motionDetail",
+     "light": "off",
+     "heavy": "low",
+     "a": [
+      48,
+      47
+     ],
+     "b": [
+      46.5,
+      46.7
+     ],
+     "a95": [
+      66.7,
+      76.8
+     ],
+     "b95": [
+      60.5,
+      60.2
+     ],
+     "saving": -0.9,
+     "noise": 1
+    },
+    {
+     "key": "realtimeSubsampling",
+     "light": 8,
+     "heavy": 8,
+     "a": [
+      47.9,
+      46.3
+     ],
+     "b": [
+      50.2,
+      47.7
+     ],
+     "a95": [
+      78.7,
+      87.9
+     ],
+     "b95": [
+      83.2,
+      69
+     ],
+     "saving": 1.85,
+     "noise": 1.6
+    },
+    {
+     "key": "realtimeEps",
+     "light": 0.2,
+     "heavy": 0.12,
+     "a": [
+      48.1,
+      46.3
+     ],
+     "b": [
+      47.7,
+      45.4
+     ],
+     "a95": [
+      90,
+      76.1
+     ],
+     "b95": [
+      58.6,
+      76.7
+     ],
+     "saving": -0.65,
+     "noise": 1.8
+    },
+    {
+     "key": "realtimeSteps",
+     "light": 200,
+     "heavy": 300,
+     "a": [
+      48.2,
+      34.9
+     ],
+     "b": [
+      46.2,
+      33.2
+     ],
+     "a95": [
+      65.2,
+      47.5
+     ],
+     "b95": [
+      78.2,
+      41.8
+     ],
+     "saving": -1.85,
+     "noise": 13.3
+    }
+   ]
+  },
+  {
+   "id": "gargantua",
+   "code": "E-ESP",
+   "seen": "E-ESP",
+   "label": "Gargantua, the disk's close pass",
+   "missing": [
+    "kernels asked after the data, still compiling at 300 s: the far field, trace lut (quality) 134218304, 1 queued"
+   ],
+   "pinnedBlock": 8,
+   "base": {
+    "p50": 44.5,
+    "p95": 75.3,
+    "n": 29
+   },
+   "costs": [
+    {
+     "key": "pixelRatio",
+     "light": 0.75,
+     "heavy": 1,
+     "a": [
+      28.2,
+      28.7
+     ],
+     "b": [
+      40.8,
+      41.6
+     ],
+     "a95": [
+      33.9,
+      34.7
+     ],
+     "b95": [
+      76.6,
+      67.4
+     ],
+     "saving": 12.75,
+     "noise": 0.5
+    },
+    {
+     "key": "denoise",
+     "light": false,
+     "heavy": true,
+     "a": [
+      40.4,
+      40.9
+     ],
+     "b": [
+      41.3,
+      40.5
+     ],
+     "a95": [
+      58.5,
+      72
+     ],
+     "b95": [
+      77.3,
+      57.8
+     ],
+     "saving": 0.25,
+     "noise": 0.5
+    },
+    {
+     "key": "motionDetail",
+     "light": "off",
+     "heavy": "low",
+     "a": [
+      39.8,
+      39.4
+     ],
+     "b": [
+      39.7,
+      40
+     ],
+     "a95": [
+      80.6,
+      46.6
+     ],
+     "b95": [
+      78.7,
+      59.4
+     ],
+     "saving": 0.25,
+     "noise": 0.4
+    },
+    {
+     "key": "realtimeSubsampling",
+     "light": 8,
+     "heavy": 8,
+     "a": [
+      40.5,
+      40.3
+     ],
+     "b": [
+      40.9,
+      40.3
+     ],
+     "a95": [
+      44.6,
+      74.1
+     ],
+     "b95": [
+      71.2,
+      46.6
+     ],
+     "saving": 0.2,
+     "noise": 0.2
+    },
+    {
+     "key": "realtimeEps",
+     "light": 0.2,
+     "heavy": 0.12,
+     "a": [
+      38.6,
+      39.4
+     ],
+     "b": [
+      39.9,
+      39.9
+     ],
+     "a95": [
+      44.3,
+      44.1
+     ],
+     "b95": [
+      43.2,
+      44.3
+     ],
+     "saving": 0.9,
+     "noise": 0.8
+    },
+    {
+     "key": "realtimeSteps",
+     "light": 200,
+     "heavy": 300,
+     "a": [
+      40.4,
+      40.3
+     ],
+     "b": [
+      40.5,
+      39.7
+     ],
+     "a95": [
+      47,
+      45.8
+     ],
+     "b95": [
+      46.3,
+      50.3
+     ],
+     "saving": -0.25,
+     "noise": 0.1
+    },
+    {
+     "key": "farFieldLut",
+     "light": true,
+     "heavy": false,
+     "a": [
+      40,
+      39.9
+     ],
+     "b": [
+      40,
+      42
+     ],
+     "a95": [
+      68,
+      72.3
+     ],
+     "b95": [
+      60.5,
+      76.6
+     ],
+     "saving": 1.05,
+     "noise": 0.1
+    }
+   ]
+  }
+ ]
+}

@@ -347,7 +347,7 @@ import {
   profiled,
 } from "./quality-policy";
 import { cappedRatio } from "./tier";
-import { gpuFixedText, gpuToastText } from "./ui/gpu-tip";
+import { gpuFixedText, gpuIntroText, gpuToastText } from "./ui/gpu-tip";
 import { gpuChoice } from "./gpu-choice";
 import { cpuProf } from "./perf";
 import { verifyMonitor } from "./verify/runtime";
@@ -12562,19 +12562,30 @@ async function main() {
   let jitterStep: number | null = null;
   renderer.onSubmitDone = (sub, done) => jitterProbe.submitted(sub, done);
 
-  // (a Windows laptop drawing on its integrated GPU — Chrome ignores the page's "high-performance" there —: at the first
-  // image, a toast pointing to Settings › Graphics › Graphics card, each start until put away — unless the title showed
-  // its card; the next start on the dedicated GPU confirmed once. gpu-choice.ts, ui/gpu-tip.ts; TARS's state: game/tools.ts)
+  // (a Windows laptop drawing on its integrated GPU — Chrome ignores the page's "high-performance" there —: said as soon as
+  // the adapter is known, never tied to the first image — on such a chip the shaders compile for minutes, the player in front
+  // of the loading screen, then of a game whose sky stays black while the tracer compiles (louis-pc's Intel, 22 Dec 2026:
+  // first image 15 s, the tracer's kernel 196 s, the Earth not settled at 600 s). The loading screen's line while it is up
+  // — where the wait is —; a toast once the game shows (the intro
+  // gone), pointing to Settings › Graphics › Graphics card, each start until put away — unless the title shows its card;
+  // the next start on the dedicated GPU confirmed once. gpu-choice.ts, ui/gpu-tip.ts; TARS's state: game/tools.ts)
+  let gpuTold = false;
   const gpuTip = () => {
     const v = gpuChoice.verdict;
     if (v?.kind === "integrated") {
-      gpuDiagnostics.record("integrated-gpu", v.label);
       if (!v.dismissed && !titleScreen.isOpen) panel.toast(gpuToastText());
     } else if (v?.kind === "fixed") {
       panel.toast(gpuFixedText(v.label));
       gpuChoice.acknowledge();
     }
   };
+  gpuChoice.onChange((v) => {
+    splash.gpuNote(v?.kind === "integrated" && !v.dismissed ? gpuIntroText() : null);
+    if (!v || gpuTold || v.kind === "ok") return;
+    gpuTold = true;
+    if (v.kind === "integrated") gpuDiagnostics.record("integrated-gpu", v.label);
+    void splash.gone.then(gpuTip);
+  });
   const loop = (now: number) => {
     if (startupFailed) return;
     requestAnimationFrame(loop);
@@ -13333,7 +13344,6 @@ async function main() {
       gpuDiagnostics.ready();
       bootMark("first-image");
       splash.firstImage();
-      gpuTip();
       // (Jupiter's moons' ephemeris, when the start did not wait for it: now, the first image drawn and the sky
       // in — not sharing the link with it)
       if (!jovianFirst) void afterSkyPrefetch(2000).then(() => loadEphemerides(ephemerisUrls(["jup"])));

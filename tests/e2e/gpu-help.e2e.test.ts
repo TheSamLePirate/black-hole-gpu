@@ -12,10 +12,13 @@ import { App, E2E, stopServer } from "./lib/app";
 //   2. Settings › Graphics: the Graphics card row (⚠, the adapter's name), its screen — the same help, no « Don't show again »;
 //   3. the next start "on Windows", on a dedicated GPU (the Mac's, through a Windows user agent): the change confirmed by a
 //      toast at the first image, the memory cleared; a start after it: nothing said.
+//   4. a start in the game, the integrated GPU given as soon as the adapter is known: the loading screen's line (when it is
+//      still up) and the toast without waiting for the first image (proved on louis-pc's real Intel by
+//      tests/e2e/probes/zz-gpu-help-real.e2e.test.ts).
 // Negative witnesses: the real Mac adapter is never "integrated"; the card never comes back once put away; the confirmation
-// only once.
-// Done when: the three parts pass, the help's three ways there, the .reg's text the high-performance preference.
-// Duration: about 1 min here (the boot, two reloads; no scene's compile waited for).
+// only once; the loading screen's line absent on the real adapter and gone once put away.
+// Done when: the four parts pass, the help's three ways there, the .reg's text the high-performance preference.
+// Duration: about 1–2 min here (the boot, three reloads; no scene's compile waited for).
 
 /** where the shots go (E2E_SHOTS=dir; none: not taken) */
 const shots = process.env.E2E_SHOTS;
@@ -37,6 +40,7 @@ describe.skipIf(!E2E)("the GPU help: a Windows laptop on its integrated GPU", ()
       "« Don't show again »",
       "Settings › Graphics › Graphics card",
       "the next start on the dedicated GPU: confirmed once",
+      "the game on the integrated GPU: the loading screen's line, the toast",
     ]);
   }, 300_000);
   afterAll(() => {
@@ -149,4 +153,42 @@ describe.skipIf(!E2E)("the GPU help: a Windows laptop on its integrated GPU", ()
     await app.cdp.send("Emulation.setUserAgentOverride", { userAgent: "" });
     expect(app.cdp.errors).toEqual([]);
   }, 240_000);
+
+  test("a start in the game on the integrated GPU: told while it loads, not at the first image", async () => {
+    await app.scenario("the game on the integrated GPU: the loading screen's line, the toast");
+    await app.js(`(localStorage.removeItem("kerr.gpuChoice"), true)`);
+    const origin = await app.js<number>("performance.timeOrigin");
+    await app.cdp.send("Page.navigate", { url: `${app.url}?e2e=${Math.random()}#scene=game:artemis` });
+    // (as soon as the adapter is known — the real one, Apple's: "ok", nothing said —, the integrated GPU given)
+    await app.waitFor(`performance.timeOrigin !== ${origin} && typeof __bh !== "undefined" && !!__bh.gpuChoice.state()`, 60_000);
+    const line = () =>
+      app.js<{ shown: boolean; text: string } | null>(
+        `(() => { const e = document.querySelector("[data-testid=intro-gpu]"); return e ? { shown: !e.hidden, text: e.textContent } : null; })()`,
+      );
+    // (negative: the Mac's own adapter says nothing on the loading screen)
+    const before = await line();
+    if (before) expect(before.shown).toBe(false);
+    await app.js(`(__bh.gpuChoice.simulate({ vendor: "intel", architecture: "gen-12lp", description: "" }), true)`);
+    const after = await line();
+    // (the loading screen still up: its line says it, with the way — it is lifted at the first image, often already here)
+    if (after) {
+      expect(after.shown).toBe(true);
+      expect(after.text).toMatch(/intégrée|integrated/);
+      expect(after.text).toMatch(/Graphi/);
+      await snap("gpu-6-loading-line");
+    }
+    console.log(`  the loading screen ${after ? "up: its line shown" : "already lifted"}`);
+    // (the toast once the game shows — never tied to the first image any more)
+    await app.waitFor(
+      `[...document.querySelectorAll(".sp-toasts .sp-toast")].some((e) => /intégrée|integrated/.test(e.textContent))`,
+      60_000,
+    );
+    await snap("gpu-7-game-toast");
+    // (put away: the line goes)
+    await app.js("(__bh.gpuChoice.dismiss(), true)");
+    const gone = await line();
+    if (gone) expect(gone.shown).toBe(false);
+    await app.js("(__bh.gpuChoice.reset(), true)");
+    expect(app.cdp.errors).toEqual([]);
+  }, 120_000);
 });
