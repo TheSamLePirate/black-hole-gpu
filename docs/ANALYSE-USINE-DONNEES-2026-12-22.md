@@ -1,6 +1,6 @@
 # Une usine de données sur le serveur 1 : le monde préparé une fois, servi en un seul flux (22 déc. 2026)
 
-**Statut : analyse, rien d'implémenté.** Demandée par Sam le 22 déc. 2026, après son accord pour A (cache des tuiles), B
+**Statut : analyse ; U0 mesuré le 22 déc. 2026 (§11), rien d'autre d'implémenté.** Demandée par Sam le 22 déc. 2026, après son accord pour A (cache des tuiles), B
 (TURN de secours) et E (usine de données). Ses questions : fabriquer sur le serveur 1 des données **déjà assemblées**
 pour n'avoir **qu'un seul flux** à streamer, avoir **notre propre service de tuiles**, reconstruire **les géométries
 manquantes avec l'IA**, et y faire entrer **l'atelier drone** (`~/Documents/DEV/drone-black-hole`).
@@ -188,6 +188,23 @@ Le cache des rasters (A) se construit à côté, sur le même hôte. Le TURN de 
 
 ## 10. Questions pour Sam
 
+**Réponses de Sam, 22 déc. 2026 :**
+1. U0 d'abord : la mesure.
+2. Après le pilote : la France entière.
+3. Le drone : un paquet privé, réservé à Sam.
+4. L'IA « inventer » (famille 3) : pour plus tard, peut-être sur d'autres serveurs. Les familles 1 (mesure) et 2
+   (détection) restent dans le plan.
+5. Le GPU : à décider plus tard. Il ne sert qu'au drone (ODM) et à la détection (U6) ; U0 à U4 n'en ont pas besoin.
+
+6. (message de Sam pendant U0) **Améliorer et optimiser l'assemblage sur le serveur, en qualité et en performance,
+   si besoin.** Le serveur prépare une fois pour tous : il peut se permettre ce que le client ne peut pas pendant le
+   vol (meilleure planification des toits, simplification et LOD par meshoptimizer, nettoyage des polygones,
+   compression des index). La règle d'U1 « octet pour octet la cellule du client » devient alors : **même format, même
+   contrat, au moins la même qualité**, avec une planche avant/après et la mesure du coût client (pose, mémoire) pour
+   chaque amélioration.
+
+Les questions posées :
+
 1. **U0 d'abord**, ou directement la zone pilote U1 ?
 2. **L'ordre des zones** après le pilote : la France entière, ou d'abord tes zones de jeu (Toulon-Hyères, Paris, les
    Cévennes, Chamonix…) ?
@@ -196,7 +213,53 @@ Le cache des rasters (A) se construit à côté, sur le même hôte. Le TURN de 
 5. **Où calculer le GPU** : la L4 de Colab (déjà essayée), la L4 de GCP, louis-pc (à demander à son propriétaire), ou le
    M1 Max la nuit ?
 
-## 11. Vers la destination
+## 11. Résultat de U0 (22 déc. 2026, M1 Max)
+
+**Mesuré** par `tests/e2e/u0-lux-pack.e2e.test.ts` (probe-perf), sur ce Mac (M1 Max, Chrome dans une fenêtre 1600×1000),
+contre la production (https://samlepirate.org, paquet `lux-pack-8590b17e`), au commit 0dcb4b386 plus les changements du test.
+Le parcours : un F-35 posé à 345 m au-dessus de Luxembourg-Ville, cap 040, chaque passage dans un profil Chrome neuf.
+Quatre passages alternés par série : avec le paquet, sans, avec, sans. Données :
+[u0-reseau](progress/usine-donnees/u0-reseau-2026-12-22.json), [u0-disque](progress/usine-donnees/u0-disque-2026-12-22.json).
+
+- **Le levier.** « Sans le paquet », le manifeste reçoit un 404 sur la page **et** sur ses workers (CDP `Fetch`, posé avant la
+  première navigation). Le témoin le confirme : 7 refus, 0 cellule luxembourgeoise. Avec le paquet, environ 1 420 cellules
+  (16,7 Mo) arrivent du serveur. Un premier essai qui passait par un script de page ne retirait rien : le worker des cellules
+  charge le manifeste lui-même (1 411 cellules chargées « sans » le paquet). Cette série a été écartée.
+- **Le calcul côté client, mesuré (somme des workers de cellules).**
+  - Série réseau : avec le paquet 258 et 307 s, sans 779 et 883 s.
+  - Série disque (tuiles servies par le disque des e2e) : avec 64 et 234 s, sans 697 et 486 s.
+  - Le paquet retire donc de **3 à 10 fois** le calcul. Les rues (KSC5) et les maillages proches (35 à 121 s sans, 1 à 3 s
+    avec) restent fabriqués par le client sans le paquet. Une partie des cellules lointaines est aussi fabriquée avec le
+    paquet : les cellules hors du Luxembourg.
+- **La qualité, mesurée.** Avec le paquet, 757 000 triangles proches et 12 113 bâtiments proches ; sans, 300 000 triangles et
+  11 830 à 11 855 bâtiments. Les maillages LOD2 de l'ACT (BD-L-Bati3D) ne sont pas refaits par le client. Les toits diffèrent
+  aussi (**observé**, [avec](progress/usine-donnees/u0-avec-paquet-2026-12-22.jpg) /
+  [sans](progress/usine-donnees/u0-sans-paquet-2026-12-22.jpg)) : gris ardoise avec le paquet, tuile rouge sans.
+- **Le temps jusqu'au monde complet : pas de gain établi sur le M1 Max.** Il est compté après le placement, jusqu'aux
+  quatre pools au repos, toutes les cellules proches résidentes et le décor prêt.
+  - Série disque : avec 67 et 113 s, sans 92 et 60 s. L'écart entre deux passages identiques (46 s) dépasse l'écart entre
+    les variantes.
+  - Série réseau (plafond trop court, 180 s comptées depuis le début du placement) : avec 71 et 82 s ; sans, jamais complet.
+  - Les 10 cœurs du M1 Max absorbent le calcul en parallèle. Le gain de temps est à mesurer là où le CPU manque : iPad,
+    kerr-mini, louis-pc.
+- **Les octets : pas de gain.** Série réseau : avec 304 Mo, sans 336 Mo. Série disque : 373 contre 394 Mo. Le paquet ajoute
+  ses 52 Mo et retire environ 16 à 58 Mo d'Overture. **La mémoire** (tas JS de la page, sans les workers) : 0,78 à 0,95 Go
+  dans les deux cas.
+- **Le bruit, mesuré.** Le placement a pris presque toujours ses 90 s maximales : `geoportail.lu` (orthos et relief LiDAR
+  de l'ACT) était injoignable pendant toute la mesure. Il ne répondait ni depuis la maison, ni depuis Gravelines (s2), ni
+  depuis Roubaix (s1), alors que `data.public.lu` répondait, de 03 h 40 UTC au moins jusqu'à la fin.
+  - Série réseau : sans orthos luxembourgeoises, le client s'est replié sur l'image mondiale.
+  - Série disque : les orthos venaient du cache des e2e.
+  - C'est l'argument concret de la proposition A : une copie servie par le serveur 1 aurait tenu pendant la panne.
+
+**Ce qu'U0 dit pour la suite.** Le plafond de gain (règle 1) se lit d'abord en CPU et en qualité, pas en temps sur le M1
+Max : de 3 à 10 fois moins de calcul de workers, 2,5 fois plus de triangles proches. U1 (Toulon-Hyères et Paris préparés
+sur s1) doit donc mesurer le temps sur une machine modeste (iPad ou kerr-mini) et la chaleur en vol prolongé, pas
+seulement le monde complet sur le M1 Max. Il doit aussi préparer les rues et les maillages proches, que le paquet
+Luxembourg ne couvre pas entièrement (les rues étaient encore fabriquées pour 274 cellules avec le paquet). Non fait :
+le passage sur iPad prévu par U0 et le passage sur louis-pc, qui était injoignable à ce moment-là.
+
+## 12. Vers la destination
 
 C'est la ligne de la stratégie (§7, §8) : **préparer les données avant la frame**, borner le réseau, une responsabilité par
 module. Le monde prépare ses cellules une fois, pour tous, et le renderer pose des cellules prêtes au lieu de les

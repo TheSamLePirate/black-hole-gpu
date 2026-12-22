@@ -140,6 +140,10 @@ trajet, depuis le 2ᵉ lot), puis rues et maillages — plus les forêts (112 s 
 workers à elles, dans les caches que lisent les pools du jeu. Les tuiles de relief et les orthophotos ne sont pas préparées (80 s
 d'attente cumulées sur un film de Luxembourg, 4 déc.). Aucune passe ni ressource GPU ; le temps de chaque attente d'image compté par
 raison (`waitBy`). Mesures : e2e `studio-rv8` (référence `RV8_PREP=0`, puis préparé ; `RV8_PLACE=lux` avec le paquet national).
+**Les cellules préparées contre fabriquées (U0, 22 déc. 2026)** — étape de chargement d'une arrivée sur Luxembourg, sans passe
+ni ressource GPU nouvelle. Mesuré (M1 Max, e2e `u0-lux-pack`, production, 2 + 2 passages par série ; ANALYSE-USINE-DONNEES §11) :
+calcul des workers de cellules avec le paquet 64–307 s, sans 486–883 s ; 757 k triangles proches contre 300 k ; temps jusqu'au
+monde complet sans écart établi (A/A de 46 s). Données : `docs/progress/usine-donnees/`.
 **Les tuiles pendant un film (RV8, 4 déc.)** : la publication des pages (J2-1, `EarthTiles.publish`) et le départ des chargements
 (`FrameBudget`, 2 ms) n'ont plus de budget par image pendant une capture (`earthTiles.film`, posé par le renderer avant `publish`) :
 toutes les pages arrivées publiées dans l'image, chaque chargement parti dès qu'il est demandé (le plafond d'envols, `MAX_INFLIGHT` 8,

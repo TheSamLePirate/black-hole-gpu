@@ -25,7 +25,12 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 21 déc. 04:20 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 22 déc. 05:40 UTC)
+
+**Usine de données (22 déc., analyse + U0)** — [ANALYSE-USINE-DONNEES](docs/ANALYSE-USINE-DONNEES-2026-12-22.md). U0 a été
+mesuré sur M1 Max : le paquet Luxembourg retire de 3 à 10 fois le calcul des cellules et donne 2,5 fois plus de triangles
+proches ; il n'apporte aucun gain établi en temps sur cette machine. Suite : la mesure sur iPad ou kerr-mini, puis U1
+(Toulon-Hyères et Paris préparés sur s1).
 
 **Monuments du monde (20 déc., fusionnés dans main le 20 déc.)** — un exemple SIG chargé par défaut, refait
 le 20 déc. à 04 h UTC : **22 monuments, tous texturés** (modèles CC BY crédités, leur texture cuite par Blender en une image
@@ -261,6 +266,31 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-22 05:40 UTC — Usine de données, U0 : le Luxembourg avec et sans ses cellules préparées (§8, §7)
+
+- Contribution à la destination : le premier chiffre du « préparer avant la frame » appliqué aux cellules, avant de bâtir
+  l'usine (U1+). C'est le plafond de gain de la règle 1.
+- Réalisé :
+  - l'e2e `tests/e2e/u0-lux-pack.e2e.test.ts` (probe-perf, sa ligne au catalogue) ;
+  - `App.boot({ earthRefuse })` et `earthCache({ refuse })` (`tests/e2e/lib/`) : des URL refusées en 404 sur la page et ses
+    workers dès la première navigation, avec ou sans cache disque ;
+  - une leçon au §7 d'E2E-VOLS : un script de page ne voit pas le `fetch` d'un worker ;
+  - le résultat au §11 de l'analyse, les données dans `docs/progress/usine-donnees/`, une ligne au carnet
+    (attentes-parcours) et une note dans GRAPHICS-PIPELINE.
+- Preuves (mesuré, M1 Max, production, 2 × 4 passages alternés) :
+  - le levier a son témoin (7 refus, 0 cellule sans le paquet) ;
+  - avec le paquet, de 3 à 10 fois moins de calcul de workers de cellules (64–307 s contre 486–883 s), et 757 k triangles
+    proches contre 300 k ;
+  - **pas de gain établi** en temps jusqu'au monde complet, l'A/A (46 s) étant plus large que l'A/B ; ni en octets, ni en
+    mémoire.
+- Limites :
+  - `geoportail.lu` était injoignable toute la mesure (vu depuis trois réseaux) : placements de 90 s, pas d'orthos
+    luxembourgeoises dans la série réseau ;
+  - la première série réseau avait un plafond trop court ;
+  - non faits : iPad et louis-pc (injoignable).
+- Suite : mesurer le temps là où le CPU manque (iPad, kerr-mini), puis U1, qui doit préparer aussi les rues et les
+  maillages proches.
 
 ### 2026-12-22 03:25 UTC — Analyse : l'usine de données sur le serveur 1 (§7, §8 : préparer les données avant la frame)
 

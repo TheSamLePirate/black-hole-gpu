@@ -274,6 +274,8 @@ export class App {
       entry?: "crew";
       /** the Earth's data from the disk (lib/earth-cache.ts) — this boot's mode, over E2E_EARTH_DATA and the file's header */
       earthData?: import("./earth-cache").EarthDataMode;
+      /** URL parts the Earth cache answers 404 on every session (lib/earth-cache.ts `refuse`; with the disk on only) */
+      earthRefuse?: string[];
       /** a zone's download with the e2e's disk serving: "lifted" (the default — the WMS-R's spacing skipped: its data are not the IGN's)
        *  or "keep" (the player's spacing — a witness, E2E_WMS_SPACING=keep) */
       wmsSpacing?: "lifted" | "keep";
@@ -313,8 +315,8 @@ export class App {
     const force = process.env.E2E_EARTH_DATA_FORCE === "1";
     // (a Service Worker's boot too since 16 Nov 2026 — PLAN-J8 J8-6 (b), Sam: its own fetches, a zone's download, served from the disk:
     // lib/earth-cache.ts attaches its target; a test that measures the downloads keeps the network by its header)
-    if (o.earthData ? o.earthData !== "off" : !o.entry && (force || !wantsNetwork(src)))
-      app.earth = await earthCache(cdp, { tiles: !!o.tiles, mode: o.earthData, port: cdp.port });
+    if (o.earthRefuse?.length || (o.earthData ? o.earthData !== "off" : !o.entry && (force || !wantsNetwork(src))))
+      app.earth = await earthCache(cdp, { tiles: !!o.tiles, mode: o.earthData, port: cdp.port, refuse: o.earthRefuse });
     // (PLAN-J8 J8-9 — « the WMS-R's spacing lifted: the data come from the e2e's disk » —, the render session's terms of 17 Nov 2026: a
     // Service Worker's boot with the disk serving — on, offline; never refresh, never a player's —, the page global the zones read
     // (main.ts, pwa-zones.ts wmsSpacingLifted) set before any page: the Service Worker's WMS-R spacing skipped for a zone's batches, its

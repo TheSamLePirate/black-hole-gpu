@@ -199,10 +199,12 @@ export interface EarthCounts {
   peerBytes: number;
   /** the peers' own counts (asked, found, pushed, set aside), null without any configured */
   peers: PeerStats | null;
+  /** the requests answered 404 by `refuse` (a lever: a host « with nothing published there ») */
+  refused: number;
 }
 
 /** the hosts' patterns paused (Fetch.enable); without tiles (`App.boot({ tiles: false })`), the relief's and GIBS's left to the block */
-function patterns(tiles: boolean) {
+function patterns(tiles: boolean, refuse: string[] = []) {
   const hosts = [
     "*data.geopf.fr*",
     "*tiles.openfreemap.org*",
@@ -219,6 +221,8 @@ function patterns(tiles: boolean) {
     // (PLAN-CLOTURES-PISCINES-AAA CP6: the cadastre's plots — Etalab's vector tiles —, the plausible walls and fences over France)
     "*openmaptiles.data.gouv.fr*",
     ...(tiles ? ["*s3.amazonaws.com/elevation-tiles*", "*gibs.earthdata.nasa.gov*"] : []),
+    // (the URLs refused — earthCache's `refuse` —, paused with the tiles': one Fetch.enable per session, its patterns replace the last)
+    ...refuse.map((r) => `*${r}*`),
   ];
   return hosts.map((urlPattern) => ({ urlPattern, requestStage: "Request" as const }));
 }
@@ -227,7 +231,11 @@ function patterns(tiles: boolean) {
  * The cache on a page and its workers (App.boot, before the page's first navigation). `suspend(true)` lets the requests go to the network
  * (app.offline, app.throttle) and back.
  */
-export async function earthCache(cdp: Cdp, o: { tiles: boolean; mode?: EarthDataMode; dir?: string; port?: number }) {
+export async function earthCache(
+  cdp: Cdp,
+  /** `refuse`: URL parts answered 404 on every session (the page, its workers, the Service Worker) — U0's « no pack published » lever */
+  o: { tiles: boolean; mode?: EarthDataMode; dir?: string; port?: number; refuse?: string[] },
+) {
   const mode = o.mode ?? earthDataMode();
   const dir = o.dir ?? earthDataDir();
   // (the lab's other Macs — lib/earth-peers.ts —: asked before the Internet, given what it brings; not in `offline` — the disk alone, what
@@ -246,8 +254,10 @@ export async function earthCache(cdp: Cdp, o: { tiles: boolean; mode?: EarthData
     peerHits: 0,
     peerBytes: 0,
     peers: peers?.any ? peers.stats : null,
+    refused: 0,
   };
-  if (mode === "off")
+  // (off with URLs to refuse: those alone paused, every other request left to Chrome's network — U0's lever)
+  if (mode === "off" && !o.refuse?.length)
     return {
       mode,
       dir,
@@ -258,6 +268,10 @@ export async function earthCache(cdp: Cdp, o: { tiles: boolean; mode?: EarthData
       stop: async () => {},
     };
   mkdirSync(dir, { recursive: true });
+  const pats =
+    mode === "off"
+      ? (o.refuse ?? []).map((r) => ({ urlPattern: `*${r}*`, requestStage: "Request" as const }))
+      : patterns(o.tiles, o.refuse);
   const sessions = new Map<string, string>();
   const attached = new Map<string, string>(); // (the dedicated workers' sessions, their full URL — lib/worker-profile.ts seeds from it)
   // (which worker asked a URL: its own session's Network events — Chrome pauses a dedicated worker's requests on the page's Fetch
@@ -270,7 +284,7 @@ export async function earthCache(cdp: Cdp, o: { tiles: boolean; mode?: EarthData
   let suspended = false;
   const call = (sid: string | undefined, method: string, params: object) =>
     (sid ? cdp.sendTo(sid, method, params) : cdp.send(method, params)).catch(() => {});
-  const enable = (sid?: string) => call(sid, "Fetch.enable", { patterns: patterns(o.tiles) });
+  const enable = (sid?: string) => call(sid, "Fetch.enable", { patterns: pats });
   const offA = cdp.on("Target.attachedToTarget", (p) => {
     const t = p.targetInfo as { type: string; url: string };
     const sid = String(p.sessionId);
@@ -281,7 +295,7 @@ export async function earthCache(cdp: Cdp, o: { tiles: boolean; mode?: EarthData
         const name = sessions.get(sid)!;
         await cdp.sendTo(sid, "Network.enable").catch(() => {});
         if (!suspended)
-          workerFetch[name] = await cdp.sendTo(sid, "Fetch.enable", { patterns: patterns(o.tiles) }).then(
+          workerFetch[name] = await cdp.sendTo(sid, "Fetch.enable", { patterns: pats }).then(
             () => "enabled",
             (e: unknown) => `refused: ${String(e).slice(0, 120)}`,
           );
@@ -301,8 +315,15 @@ export async function earthCache(cdp: Cdp, o: { tiles: boolean; mode?: EarthData
     pausedOn[src] = (pausedOn[src] ?? 0) + 1;
     void (async () => {
       const url = p.request.url;
+      if (o.refuse?.some((r) => url.includes(r))) {
+        counts.refused++;
+        const body = Buffer.from("not found").toString("base64");
+        const h = [{ name: "access-control-allow-origin", value: "*" }];
+        return void reply("Fetch.fulfillRequest", { requestId: p.requestId, responseCode: 404, responseHeaders: h, body });
+      }
       const range = p.request.headers.Range ?? p.request.headers.range ?? null;
-      if (suspended || p.request.method !== "GET" || !keptUrl(url)) return void reply("Fetch.continueRequest", { requestId: p.requestId });
+      if (suspended || mode === "off" || p.request.method !== "GET" || !keptUrl(url))
+        return void reply("Fetch.continueRequest", { requestId: p.requestId });
       try {
         let got = mode === "refresh" ? null : readKept(dir, url, range);
         // (not here: one of the lab's other Macs — the cable, then the Wi-Fi —, before the Internet)
@@ -410,7 +431,7 @@ export async function earthCache(cdp: Cdp, o: { tiles: boolean; mode?: EarthData
         ws.onopen = ok;
         ws.onerror = ok;
       });
-      if (!suspended) workerFetch["service-worker"] = (await send("Fetch.enable", { patterns: patterns(o.tiles) })) ? "enabled" : "refused";
+      if (!suspended) workerFetch["service-worker"] = (await send("Fetch.enable", { patterns: pats })) ? "enabled" : "refused";
     }
   };
   const swTimer = o.port ? setInterval(() => void swAttach(), 1000) : null;
@@ -424,7 +445,7 @@ export async function earthCache(cdp: Cdp, o: { tiles: boolean; mode?: EarthData
     async suspend(on: boolean) {
       suspended = on;
       for (const sid of [undefined, ...sessions.keys()]) await (on ? call(sid, "Fetch.disable", {}) : enable(sid));
-      for (const w of swSockets.values()) await w.send(on ? "Fetch.disable" : "Fetch.enable", on ? {} : { patterns: patterns(o.tiles) });
+      for (const w of swSockets.values()) await w.send(on ? "Fetch.disable" : "Fetch.enable", on ? {} : { patterns: pats });
     },
     attribute,
     /** the dedicated workers attached so far (Chrome tells a later Target.setAutoAttach only of the new ones) */

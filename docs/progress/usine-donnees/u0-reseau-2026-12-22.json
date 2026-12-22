@@ -1,0 +1,415 @@
+{
+  "site": {
+    "label": "Luxembourg-Ville",
+    "lat": 49.604,
+    "lon": 6.122,
+    "alt": 350,
+    "hdg": 40
+  },
+  "prod": "https://samlepirate.org/",
+  "at": "2026-12-22T04:10:26.194Z",
+  "results": [
+    {
+      "run": "1-pack",
+      "variant": "pack",
+      "placeS": 57.2,
+      "readyS": 128.56370000000297,
+      "completeS": 128.56370000000297,
+      "orthoInS": null,
+      "orthoPendingEnd": 48,
+      "requests": 6002,
+      "mb": 312.95,
+      "luxCells": 1422,
+      "luxMb": 16.67,
+      "inWorkers": 4273,
+      "byHost": {
+        "samlepirate.org": {
+          "n": 1460,
+          "mb": 51.92
+        },
+        "s3.amazonaws.com": {
+          "n": 498,
+          "mb": 40.51
+        },
+        "tiles.openfreemap.org": {
+          "n": 1098,
+          "mb": 10.29
+        },
+        "gibs.earthdata.nasa.gov": {
+          "n": 103,
+          "mb": 4.06
+        },
+        "download.data.public.lu": {
+          "n": 1394,
+          "mb": 72.82
+        },
+        "tiles.mapterhorn.com": {
+          "n": 168,
+          "mb": 12.12
+        },
+        "mapproxy.terrascope.be": {
+          "n": 24,
+          "mb": 2.32
+        },
+        "overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com": {
+          "n": 739,
+          "mb": 19.46
+        },
+        "data.geopf.fr": {
+          "n": 508,
+          "mb": 99.28
+        },
+        "tile.openstreetmap.org": {
+          "n": 4,
+          "mb": 0.13
+        },
+        "tiles.maps.eox.at": {
+          "n": 6,
+          "mb": 0.04
+        }
+      },
+      "buildings": 28863,
+      "trees": 1090867,
+      "near": {
+        "cells": 19,
+        "buildings": 12113,
+        "triangles": 756936
+      },
+      "pools": {
+        "cells": {
+          "prepared": 1526,
+          "cached": 473,
+          "failed": 0,
+          "ms": 193010
+        },
+        "meshes": {
+          "prepared": 19,
+          "cached": 0,
+          "failed": 0,
+          "ms": 1436
+        },
+        "forests": {
+          "prepared": 0,
+          "cached": 0,
+          "failed": 0,
+          "ms": 0
+        },
+        "streets": {
+          "prepared": 274,
+          "cached": 502,
+          "failed": 0,
+          "ms": 63851
+        }
+      },
+      "mem": 793249571,
+      "memKind": "js heap (page)",
+      "earth": "off",
+      "manifestRefused": 0,
+      "fromDisk": null,
+      "exceptions": []
+    },
+    {
+      "run": "2-nopack",
+      "variant": "nopack",
+      "placeS": 87.1,
+      "readyS": 143.85690000000224,
+      "completeS": null,
+      "orthoInS": null,
+      "orthoPendingEnd": 39,
+      "notComplete": "{\"nat\":\"lux\",\"tiles\":0,\"ortho\":39,\"finest\":17,\"status\":\"ready\",\"quick\":false,\"b\":28863,\"cells\":{\"queued\":244,\"running\":3,\"done\":1578,\"beyond\":174,\"prepared\":1578,\"cached\":0,\"cancelled\":0,\"dropped\":0,\"failed\":0,\"ms\":449032},\"meshes\":{\"queued\":0,\"running\":0,\"done\":19,\"beyond\":0,\"prepared\":19,\"cached\":0,\"cancelled\":0,\"dropped\":0,\"failed\":0,\"ms\":35506.700000006706},\"forests\":{\"queued\":0,\"running\":0,\"done\":0,\"beyond\":0,\"prepared\":0,\"cached\":0,\"cancelled\":0,\"dropped\":0,\"failed\":0,\"ms\":0},\"streets\":{\"queued\":0,\"running\":0,\"done\":717,\"beyond\":0,\"prepared\":773,\"cached\":0,\"cancelled\":0,\"dropped\":0,\"failed\":0,\"ms\":294793.70000002906},\"near\":{\"wanted\":19,\"missing\":0}}",
+      "requests": 6804,
+      "mb": 387.01,
+      "luxCells": 0,
+      "luxMb": 0,
+      "inWorkers": 4966,
+      "byHost": {
+        "samlepirate.org": {
+          "n": 67,
+          "mb": 71.68
+        },
+        "tiles.openfreemap.org": {
+          "n": 1624,
+          "mb": 10.14
+        },
+        "s3.amazonaws.com": {
+          "n": 510,
+          "mb": 39.89
+        },
+        "gibs.earthdata.nasa.gov": {
+          "n": 105,
+          "mb": 4.13
+        },
+        "download.data.public.lu": {
+          "n": 1684,
+          "mb": 87.86
+        },
+        "mapproxy.terrascope.be": {
+          "n": 24,
+          "mb": 2.32
+        },
+        "overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com": {
+          "n": 2180,
+          "mb": 35.38
+        },
+        "data.geopf.fr": {
+          "n": 386,
+          "mb": 121.73
+        },
+        "tiles.mapterhorn.com": {
+          "n": 214,
+          "mb": 13.7
+        },
+        "tile.openstreetmap.org": {
+          "n": 4,
+          "mb": 0.13
+        },
+        "tiles.maps.eox.at": {
+          "n": 6,
+          "mb": 0.05
+        }
+      },
+      "buildings": 28863,
+      "trees": 936639,
+      "near": {
+        "cells": 19,
+        "buildings": 11855,
+        "triangles": 300488
+      },
+      "pools": {
+        "cells": {
+          "prepared": 1578,
+          "cached": 0,
+          "failed": 0,
+          "ms": 449032
+        },
+        "meshes": {
+          "prepared": 19,
+          "cached": 0,
+          "failed": 0,
+          "ms": 35507
+        },
+        "forests": {
+          "prepared": 0,
+          "cached": 0,
+          "failed": 0,
+          "ms": 0
+        },
+        "streets": {
+          "prepared": 773,
+          "cached": 0,
+          "failed": 0,
+          "ms": 294794
+        }
+      },
+      "mem": 814067957,
+      "memKind": "js heap (page)",
+      "earth": "off",
+      "manifestRefused": 7,
+      "fromDisk": {
+        "hits": 0,
+        "hitMb": 0,
+        "misses": 0
+      },
+      "exceptions": []
+    },
+    {
+      "run": "3-pack",
+      "variant": "pack",
+      "placeS": 90.6,
+      "readyS": 173.08459999999778,
+      "completeS": 173.08459999999778,
+      "orthoInS": null,
+      "orthoPendingEnd": 35,
+      "requests": 5938,
+      "mb": 295.76,
+      "luxCells": 1415,
+      "luxMb": 16.67,
+      "inWorkers": 4232,
+      "byHost": {
+        "samlepirate.org": {
+          "n": 1453,
+          "mb": 51.92
+        },
+        "s3.amazonaws.com": {
+          "n": 497,
+          "mb": 40.42
+        },
+        "download.data.public.lu": {
+          "n": 1362,
+          "mb": 66.06
+        },
+        "tiles.openfreemap.org": {
+          "n": 1085,
+          "mb": 10.26
+        },
+        "mapproxy.terrascope.be": {
+          "n": 24,
+          "mb": 2.32
+        },
+        "overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com": {
+          "n": 744,
+          "mb": 18.24
+        },
+        "gibs.earthdata.nasa.gov": {
+          "n": 102,
+          "mb": 4
+        },
+        "data.geopf.fr": {
+          "n": 493,
+          "mb": 90.27
+        },
+        "tiles.mapterhorn.com": {
+          "n": 165,
+          "mb": 12.07
+        },
+        "tiles.maps.eox.at": {
+          "n": 9,
+          "mb": 0.07
+        },
+        "tile.openstreetmap.org": {
+          "n": 4,
+          "mb": 0.13
+        }
+      },
+      "buildings": 28863,
+      "trees": 1090867,
+      "near": {
+        "cells": 19,
+        "buildings": 12113,
+        "triangles": 756936
+      },
+      "pools": {
+        "cells": {
+          "prepared": 1636,
+          "cached": 363,
+          "failed": 0,
+          "ms": 225218
+        },
+        "meshes": {
+          "prepared": 19,
+          "cached": 0,
+          "failed": 0,
+          "ms": 1953
+        },
+        "forests": {
+          "prepared": 0,
+          "cached": 0,
+          "failed": 0,
+          "ms": 0
+        },
+        "streets": {
+          "prepared": 274,
+          "cached": 502,
+          "failed": 0,
+          "ms": 80225
+        }
+      },
+      "mem": 830276095,
+      "memKind": "js heap (page)",
+      "earth": "off",
+      "manifestRefused": 0,
+      "fromDisk": null,
+      "exceptions": []
+    },
+    {
+      "run": "4-nopack",
+      "variant": "nopack",
+      "placeS": 90.4,
+      "readyS": 176.4935,
+      "completeS": null,
+      "orthoInS": null,
+      "orthoPendingEnd": 16,
+      "notComplete": "{\"nat\":\"lux\",\"tiles\":0,\"ortho\":16,\"finest\":17,\"status\":\"ready\",\"quick\":false,\"b\":28863,\"cells\":{\"queued\":253,\"running\":3,\"done\":1059,\"beyond\":684,\"prepared\":1059,\"cached\":0,\"cancelled\":0,\"dropped\":0,\"failed\":0,\"ms\":437019.90000004694},\"meshes\":{\"queued\":0,\"running\":0,\"done\":19,\"beyond\":0,\"prepared\":19,\"cached\":0,\"cancelled\":0,\"dropped\":0,\"failed\":0,\"ms\":121174.60000000894},\"forests\":{\"queued\":0,\"running\":0,\"done\":0,\"beyond\":0,\"prepared\":0,\"cached\":0,\"cancelled\":0,\"dropped\":0,\"failed\":0,\"ms\":0},\"streets\":{\"queued\":166,\"running\":2,\"done\":549,\"beyond\":0,\"prepared\":605,\"cached\":0,\"cancelled\":0,\"dropped\":0,\"failed\":0,\"ms\":325229.90000000224},\"near\":{\"wanted\":19,\"missing\":0}}",
+      "requests": 5564,
+      "mb": 285.23,
+      "luxCells": 0,
+      "luxMb": 0,
+      "inWorkers": 3830,
+      "byHost": {
+        "samlepirate.org": {
+          "n": 37,
+          "mb": 35.26
+        },
+        "s3.amazonaws.com": {
+          "n": 497,
+          "mb": 40.43
+        },
+        "tiles.openfreemap.org": {
+          "n": 1487,
+          "mb": 9.43
+        },
+        "download.data.public.lu": {
+          "n": 1436,
+          "mb": 70.22
+        },
+        "mapproxy.terrascope.be": {
+          "n": 24,
+          "mb": 2.32
+        },
+        "gibs.earthdata.nasa.gov": {
+          "n": 102,
+          "mb": 4
+        },
+        "overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com": {
+          "n": 1582,
+          "mb": 35.56
+        },
+        "data.geopf.fr": {
+          "n": 229,
+          "mb": 75.81
+        },
+        "tiles.mapterhorn.com": {
+          "n": 166,
+          "mb": 12.07
+        },
+        "tile.openstreetmap.org": {
+          "n": 4,
+          "mb": 0.13
+        }
+      },
+      "buildings": 28863,
+      "trees": 936639,
+      "near": {
+        "cells": 19,
+        "buildings": 11855,
+        "triangles": 300488
+      },
+      "pools": {
+        "cells": {
+          "prepared": 1059,
+          "cached": 0,
+          "failed": 0,
+          "ms": 437020
+        },
+        "meshes": {
+          "prepared": 19,
+          "cached": 0,
+          "failed": 0,
+          "ms": 121175
+        },
+        "forests": {
+          "prepared": 0,
+          "cached": 0,
+          "failed": 0,
+          "ms": 0
+        },
+        "streets": {
+          "prepared": 605,
+          "cached": 0,
+          "failed": 0,
+          "ms": 325230
+        }
+      },
+      "mem": 825750124,
+      "memKind": "js heap (page)",
+      "earth": "off",
+      "manifestRefused": 7,
+      "fromDisk": {
+        "hits": 0,
+        "hitMb": 0,
+        "misses": 0
+      },
+      "exceptions": []
+    }
+  ]
+}
