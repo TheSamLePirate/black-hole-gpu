@@ -1,5 +1,5 @@
 import { afterAll, describe, test } from "bun:test";
-import { readdirSync, rmSync } from "node:fs";
+import { type Dirent, readdirSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { App, E2E, stopServer } from "../lib/app";
@@ -15,6 +15,8 @@ import { J0_FIXED, J0_SCENE } from "../lib/j0-scene";
 // cases before and after each phase of the plan: remote-results/kernel-compile.json.
 // KC_WARM=1: each case launched twice on one Chrome profile, the second measured as a returning player's launch.
 // KC_ARGS="--flag …": Chrome's own flags for the run (--disable-gpu-sandbox: the driver's own shader cache on Windows).
+// KC_CACHE_DUMP=1 (with KC_WARM): after each launch, the kept profile's shader caches listed (files, sizes, the largest), and
+// on Windows the GPU process's command line read while it runs — which of Chrome's flags reach the process that compiles.
 // Duration: ~3–6 min a case on kerr-mini (cold compiles); twice that with KC_WARM
 // Done when: every case's compiles are in (or 10 min passed) and the report is written.
 
@@ -48,6 +50,54 @@ const CASES: Record<string, { boot: string; set: string; tiles?: boolean }> = {
   gargantua: { boot: `scene=${encodeURIComponent("Interstellar: wormhole to Gargantua")}`, set: "" },
 };
 const cases = (process.env.CASES ?? "earth-raster,moon,kerr,wormhole").split(",");
+
+/** The shader caches of a Chrome profile (Dawn's, Skia's, the GL one): every file under them and its size */
+function cacheDump(profile: string) {
+  const dirs: { dir: string; files: number; bytes: number; largest: { name: string; bytes: number }[] }[] = [];
+  const walk = (d: string, depth: number) => {
+    let ents: Dirent[];
+    try {
+      ents = readdirSync(d, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const e of ents) {
+      if (!e.isDirectory()) continue;
+      const p = join(d, e.name);
+      if (/^(Dawn\w*Cache|GrShaderCache|ShaderCache|GraphiteDawnCache)$/.test(e.name)) {
+        const files: { name: string; bytes: number }[] = [];
+        const all = (q: string) => {
+          for (const f of readdirSync(q, { withFileTypes: true }))
+            if (f.isDirectory()) all(join(q, f.name));
+            else files.push({ name: join(q, f.name).slice(p.length + 1), bytes: statSync(join(q, f.name)).size });
+        };
+        all(p);
+        files.sort((a, b) => b.bytes - a.bytes);
+        dirs.push({
+          dir: p.slice(profile.length + 1),
+          files: files.length,
+          bytes: files.reduce((s, f) => s + f.bytes, 0),
+          largest: files.slice(0, 12),
+        });
+      } else if (depth < 3) walk(p, depth + 1);
+    }
+  };
+  walk(profile, 0);
+  return dirs;
+}
+
+/** Windows: the running GPU process's command line (the flags Chrome gave the process that compiles) */
+function gpuProcessFlags(): string[] | null {
+  if (process.platform !== "win32") return null;
+  const ps = Bun.spawnSync([
+    "powershell",
+    "-NoProfile",
+    "-Command",
+    "Get-CimInstance Win32_Process -Filter \"name='chrome.exe'\" | Where-Object { $_.CommandLine -match 'type=gpu-process' } | ForEach-Object { $_.CommandLine }",
+  ]);
+  const line = ps.stdout.toString().trim();
+  return line ? line.split(/\s+/).filter((a) => a.startsWith("--")) : null;
+}
 
 /** macOS's Metal shader cache of Chrome's GPU process (per user, kept across Chrome profiles), emptied: a truly cold start */
 function emptyMetalCache() {
@@ -127,10 +177,24 @@ describe.skipIf(!E2E)("cold launches: what each scene compiles, and how long it 
                 `    ${x.pipeline.padEnd(26)} key ${String(x.key).padStart(10)}  ${x.seconds.toFixed(1).padStart(6)} s${x.ok ? "" : "  FAILED"}`,
               );
             rows.push({ case: id, launch, ...r });
+            const flags = process.env.KC_CACHE_DUMP === "1" ? gpuProcessFlags() : null;
+            if (flags) {
+              console.log(`    the GPU process's flags: ${flags.join(" ")}`);
+              rows.push({ case: id, launch, gpuProcessFlags: flags });
+            }
           } finally {
             // (a kept profile: Chrome let quit, its shader cache written — Windows' taskkill otherwise loses it)
             if (profile) await app.quit();
             else app.close();
+          }
+          if (profile && process.env.KC_CACHE_DUMP === "1") {
+            await Bun.sleep(2000);
+            const dump = cacheDump(profile);
+            for (const d of dump) {
+              console.log(`    cache ${d.dir}: ${d.files} files, ${(d.bytes / 1024).toFixed(0)} KB`);
+              for (const f of d.largest) console.log(`      ${f.name.padEnd(22)} ${(f.bytes / 1024).toFixed(0).padStart(7)} KB`);
+            }
+            rows.push({ case: id, launch, cache: dump });
           }
         }
       } finally {

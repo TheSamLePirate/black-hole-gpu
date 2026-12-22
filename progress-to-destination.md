@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 22 déc. 20:40 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 22 déc. 21:10 UTC)
 
 **Usine de données (22 déc., analyse + U0)** — [ANALYSE-USINE-DONNEES](docs/ANALYSE-USINE-DONNEES-2026-12-22.md). U0 a été
 mesuré sur M1 Max : le paquet Luxembourg retire de 3 à 10 fois le calcul des cellules et donne 2,5 fois plus de triangles
@@ -34,9 +34,11 @@ proches ; il n'apporte aucun gain établi en temps sur cette machine. Suite : la
 
 **PC Windows/NVIDIA louis-pc (22 déc.)** — après le découpage des noyaux de la Terre (EW2 quatrième lot), la Terre s'établit
 en **378 s** au premier lancement (544 avant) et **271 s** à la relance (395), mesuré sur le PC. Ses gros noyaux restent
-recompilés à chaque lancement, même la sonde de lumière devenue petite : la cause du cache manqué n'est pas la taille, elle
-reste inconnue. Classe `louis-pc` 30/60 ; pas de classe pour une puce intégrée (D43). Contrats 11/17 (échecs par les délais).
-Suite : comprendre le cache manqué ; les contrats avec des délais adaptés.
+recompilés à chaque lancement. **Cause établie (21:10 UTC)** : le cache WebGPU de Chrome fait 6 Mo et refuse toute entrée
+au-delà de ≈ 768 Ko ; Dawn range 0,65 à 2,2 Mo par gros pipeline. Agrandir le disque par une option ne suffit pas (le
+processus GPU ne la reçoit pas) ; avec le GPU dans le processus du navigateur, la relance ne compile plus rien (mesuré).
+Classe `louis-pc` 30/60 ; pas de classe pour une puce intégrée (D43). Contrats 11/17 (échecs par les délais).
+Suite : décider des leviers de l'app (blobs < 700 Ko, scène < 6 Mo) ; les contrats avec des délais adaptés.
 
 **Noyaux de la Terre allégés (22 déc., EW2 quatrième lot, branche d'agent en revue)** — au proxy D3D12 (kerr-mini), les quatre
 gros noyaux du vol bas passent de 136 à 98 s de DXC (`env` 31 → 14 s, `shade` 42 → 33, `main` 49 → 40, `discs` 14 → 11) ; l'`env`
@@ -277,6 +279,30 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-22 21:10 UTC — Pourquoi Windows recompile les gros noyaux à chaque lancement : cause établie (§8, §15, EW2)
+
+- Contribution à la destination : le parcours d'un joueur qui revient sur Windows (§19, préparer avant la frame,
+  anticiper les compilations). On sait maintenant ce que le cache de Chrome peut garder, donc quelle forme de noyaux le
+  découpage doit viser.
+- Réalisé : la sonde `kernel-compile` gagne `KC_CACHE_DUMP=1`, qui relève les caches de shaders du profil après chaque
+  lancement et, sous Windows, les options du processus GPU (`tests/e2e/probes/kernel-compile.e2e.test.ts`). Lecture des
+  sources de Chromium : `GetDefaultGpuDiskCacheSize()` vaut 6 Mo ; le disque blockfile refuse une entrée au-delà de
+  ≈ 1/8 de sa taille ; le processus GPU ne lit qu'un cache mémoire LRU de la même taille, rempli au démarrage depuis le
+  disque ; `--gpu-disk-cache-size-kb` ne figure pas parmi les options transmises au processus GPU. Documents :
+  GRAPHICS-PIPELINE (le paragraphe des caches et une ligne de §5.5), le carnet `compilations.md`, E2E-CATALOGUE.
+- Preuves : mesuré sur louis-pc, run `20261222-204427-kc-cache`, trou de ver, un passage par réglage
+  (`docs/progress/kernels/chrome-cache-louis-pc-2026-12-22-{base,flag,inproc}.json`). Sans option, `env` est recompilé à
+  la relance en 97 s et le disque ne garde aucun blob au-delà de 654 Ko. Avec 512 Mo de disque, `env` est écrit
+  (834 + 835 + 1 649 + 2 227 Ko) mais recompilé en 125 s, et l'option est absente de la ligne de commande du processus
+  GPU. Avec `--in-process-gpu` et 512 Mo, la relance ne compile plus rien (1 s). Le fait que les gros blobs soient
+  chassés du cache mémoire par les autres au chargement est déduit, non observé directement. L'attribution des blobs à
+  chaque pipeline (lequel est `main`, lequel est `env`) n'est pas lue dans leurs clés.
+- Limites : ces options ne sont pas celles d'un joueur. Les tailles de blob des noyaux de la Terre ne sont pas mesurées
+  (seulement leur DXIL). Aucun code du jeu n'a changé.
+- Suite : à décider par Sam. Côté app, viser des blobs sous ≈ 700 Ko et un ensemble par scène sous 6 Mo, petits pipelines
+  compris, et mesurer les blobs de la Terre avec `KC_CACHE_DUMP`. Côté Chromium, un signalement possible (option non
+  transmise au processus GPU ; 6 Mo pour WebGPU), à faire seulement si Sam le veut.
 
 ### 2026-12-22 20:40 UTC — EW2 quatrième lot mesuré sur Windows : la Terre s'établit 30 % plus vite (§8, §15, EW2/EW3)
 

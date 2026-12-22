@@ -1,0 +1,392 @@
+[
+ {
+  "case": "wormhole",
+  "launch": "first",
+  "t0": 286976.4000000004,
+  "firstTraceS": 0.033799999999813736,
+  "firstRasterS": -1,
+  "variantReadyS": 0.005400000000372529,
+  "settledS": 3.0374000000003725,
+  "report": {
+   "compiles": [
+    {
+     "pipeline": "main",
+     "key": 134218464,
+     "startedAt": 9833.800000000745,
+     "seconds": 110.75519999999925,
+     "ok": true,
+     "beforeFirstImage": false,
+     "cached": false
+    },
+    {
+     "pipeline": "env",
+     "key": 134218464,
+     "startedAt": 120589.30000000075,
+     "seconds": 164.00059999999962,
+     "ok": true,
+     "beforeFirstImage": false,
+     "cached": false
+    },
+    {
+     "pipeline": "aerial",
+     "key": 134218464,
+     "startedAt": 284590.30000000075,
+     "seconds": 0.266,
+     "ok": true,
+     "beforeFirstImage": false,
+     "cached": true
+    }
+   ],
+   "count": 3,
+   "cold": 2,
+   "seconds": 275.0217999999989,
+   "pending": 0,
+   "firstFrameDoneAt": 9965
+  }
+ },
+ {
+  "case": "wormhole",
+  "launch": "first",
+  "gpuProcessFlags": [
+   "--type=gpu-process",
+   "--gpu-recent-crash-count=0",
+   "--user-data-dir=\"C:\\Users\\Louis\\AppData\\Local\\Temp\\kerr-kc-wormhole\"",
+   "--disable-breakpad",
+   "--no-pre-read-main-dll",
+   "--gpu-preferences=WAAAAAAAAABgAACDAAAAAAAAAAAAAAAgQAAAAAAAAAADAAAAAAAAADgAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAKAAAAAAAAAAoAAAAAAAAAAgAAAAAAAAAEAAAAAIAAAABAAAAAAAAAAgAAAAAAAAACAAAAAAAAAA=",
+   "--metrics-shmem-handle=1988,i,13691437487854128494,15603408612172193598,262144",
+   "--field-trial-handle=2096,i,265180405473612362,7596736933351525579,262144",
+   "--variations-seed-version",
+   "--pseudonymization-salt-handle=2100,i,13005598376103833774,2950364869775249790,4",
+   "--trace-process-track-uuid=3190708988185955192",
+   "--mojo-platform-channel-handle=2080"
+  ]
+ },
+ {
+  "case": "wormhole",
+  "launch": "first",
+  "cache": [
+   {
+    "dir": "Default\\DawnGraphiteCache",
+    "files": 5,
+    "bytes": 1343856,
+    "largest": [
+     {
+      "name": "index",
+      "bytes": 1048944
+     },
+     {
+      "name": "data_1",
+      "bytes": 270336
+     },
+     {
+      "name": "data_0",
+      "bytes": 8192
+     },
+     {
+      "name": "data_2",
+      "bytes": 8192
+     },
+     {
+      "name": "data_3",
+      "bytes": 8192
+     }
+    ]
+   },
+   {
+    "dir": "Default\\DawnWebGPUCache",
+    "files": 96,
+    "bytes": 17101372,
+    "largest": [
+     {
+      "name": "data_3",
+      "bytes": 4202496
+     },
+     {
+      "name": "f_000058",
+      "bytes": 2280938
+     },
+     {
+      "name": "f_000055",
+      "bytes": 1688730
+     },
+     {
+      "name": "data_2",
+      "bytes": 1056768
+     },
+     {
+      "name": "index",
+      "bytes": 1048944
+     },
+     {
+      "name": "f_000057",
+      "bytes": 854565
+     },
+     {
+      "name": "f_000056",
+      "bytes": 854214
+     },
+     {
+      "name": "f_000054",
+      "bytes": 669229
+     },
+     {
+      "name": "f_000053",
+      "bytes": 668878
+     },
+     {
+      "name": "data_1",
+      "bytes": 270336
+     },
+     {
+      "name": "f_000052",
+      "bytes": 174794
+     },
+     {
+      "name": "f_00002f",
+      "bytes": 133346
+     }
+    ]
+   },
+   {
+    "dir": "GPUPersistentCache\\DawnGraphiteCache",
+    "files": 3,
+    "bytes": 5033464,
+    "largest": [
+     {
+      "name": "FWRW36ZWUUUSAKFT4XQPY3PWAI67DWFK\\cache.db-wal",
+      "bytes": 4124152
+     },
+     {
+      "name": "FWRW36ZWUUUSAKFT4XQPY3PWAI67DWFK\\cache.db",
+      "bytes": 909312
+     },
+     {
+      "name": "FWRW36ZWUUUSAKFT4XQPY3PWAI67DWFK\\cache.journal",
+      "bytes": 0
+     }
+    ]
+   },
+   {
+    "dir": "ShaderCache",
+    "files": 5,
+    "bytes": 1343856,
+    "largest": [
+     {
+      "name": "index",
+      "bytes": 1048944
+     },
+     {
+      "name": "data_1",
+      "bytes": 270336
+     },
+     {
+      "name": "data_0",
+      "bytes": 8192
+     },
+     {
+      "name": "data_2",
+      "bytes": 8192
+     },
+     {
+      "name": "data_3",
+      "bytes": 8192
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "case": "wormhole",
+  "launch": "again",
+  "t0": 129539.09999999963,
+  "firstTraceS": 0.025600000000558794,
+  "firstRasterS": -1,
+  "variantReadyS": 0.003300000000745058,
+  "settledS": 3.0292000000001864,
+  "report": {
+   "compiles": [
+    {
+     "pipeline": "main",
+     "key": 134218464,
+     "startedAt": 1652.0999999996275,
+     "seconds": 0.44090000000037255,
+     "ok": true,
+     "beforeFirstImage": false,
+     "cached": true
+    },
+    {
+     "pipeline": "env",
+     "key": 134218464,
+     "startedAt": 2093.2999999998137,
+     "seconds": 125.10629999999982,
+     "ok": true,
+     "beforeFirstImage": false,
+     "cached": false
+    },
+    {
+     "pipeline": "aerial",
+     "key": 134218464,
+     "startedAt": 127199.90000000037,
+     "seconds": 0.26279999999981374,
+     "ok": true,
+     "beforeFirstImage": false,
+     "cached": true
+    }
+   ],
+   "count": 3,
+   "cold": 1,
+   "seconds": 125.81,
+   "pending": 0,
+   "firstFrameDoneAt": 1727.2000000001863
+  }
+ },
+ {
+  "case": "wormhole",
+  "launch": "again",
+  "gpuProcessFlags": [
+   "--type=gpu-process",
+   "--gpu-recent-crash-count=0",
+   "--user-data-dir=\"C:\\Users\\Louis\\AppData\\Local\\Temp\\kerr-kc-wormhole\"",
+   "--disable-breakpad",
+   "--no-pre-read-main-dll",
+   "--gpu-preferences=WAAAAAAAAABgAACDAAAAAAAAAAAAAAAgQAAAAAAAAAADAAAAAAAAADgAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAKAAAAAAAAAAoAAAAAAAAAAgAAAAAAAAAEAAAAAIAAAABAAAAAAAAAAgAAAAAAAAACAAAAAAAAAA=",
+   "--metrics-shmem-handle=1964,i,14571553135173395390,3944158281811063210,262144",
+   "--field-trial-handle=2140,i,16898198650214253472,1360400689936931326,262144",
+   "--variations-seed-version=20261218-114224.623000-production",
+   "--pseudonymization-salt-handle=2180,i,11652993720958825402,5189756629808253597,4",
+   "--trace-process-track-uuid=3190708988185955192",
+   "--mojo-platform-channel-handle=2136"
+  ]
+ },
+ {
+  "case": "wormhole",
+  "launch": "again",
+  "cache": [
+   {
+    "dir": "Default\\DawnGraphiteCache",
+    "files": 5,
+    "bytes": 1343856,
+    "largest": [
+     {
+      "name": "index",
+      "bytes": 1048944
+     },
+     {
+      "name": "data_1",
+      "bytes": 270336
+     },
+     {
+      "name": "data_0",
+      "bytes": 8192
+     },
+     {
+      "name": "data_2",
+      "bytes": 8192
+     },
+     {
+      "name": "data_3",
+      "bytes": 8192
+     }
+    ]
+   },
+   {
+    "dir": "Default\\DawnWebGPUCache",
+    "files": 96,
+    "bytes": 17101372,
+    "largest": [
+     {
+      "name": "data_3",
+      "bytes": 4202496
+     },
+     {
+      "name": "f_000058",
+      "bytes": 2280938
+     },
+     {
+      "name": "f_000055",
+      "bytes": 1688730
+     },
+     {
+      "name": "data_2",
+      "bytes": 1056768
+     },
+     {
+      "name": "index",
+      "bytes": 1048944
+     },
+     {
+      "name": "f_000057",
+      "bytes": 854565
+     },
+     {
+      "name": "f_000056",
+      "bytes": 854214
+     },
+     {
+      "name": "f_000054",
+      "bytes": 669229
+     },
+     {
+      "name": "f_000053",
+      "bytes": 668878
+     },
+     {
+      "name": "data_1",
+      "bytes": 270336
+     },
+     {
+      "name": "f_000052",
+      "bytes": 174794
+     },
+     {
+      "name": "f_00002f",
+      "bytes": 133346
+     }
+    ]
+   },
+   {
+    "dir": "GPUPersistentCache\\DawnGraphiteCache",
+    "files": 2,
+    "bytes": 5033464,
+    "largest": [
+     {
+      "name": "FWRW36ZWUUUSAKFT4XQPY3PWAI67DWFK\\cache.db-wal",
+      "bytes": 4124152
+     },
+     {
+      "name": "FWRW36ZWUUUSAKFT4XQPY3PWAI67DWFK\\cache.db",
+      "bytes": 909312
+     }
+    ]
+   },
+   {
+    "dir": "ShaderCache",
+    "files": 5,
+    "bytes": 1343856,
+    "largest": [
+     {
+      "name": "index",
+      "bytes": 1048944
+     },
+     {
+      "name": "data_1",
+      "bytes": 270336
+     },
+     {
+      "name": "data_0",
+      "bytes": 8192
+     },
+     {
+      "name": "data_2",
+      "bytes": 8192
+     },
+     {
+      "name": "data_3",
+      "bytes": 8192
+     }
+    ]
+   }
+  ]
+ }
+]

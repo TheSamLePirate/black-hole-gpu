@@ -1,0 +1,356 @@
+[
+ {
+  "case": "wormhole",
+  "launch": "first",
+  "t0": 244596.69999999925,
+  "firstTraceS": 0.034600000000558795,
+  "firstRasterS": -1,
+  "variantReadyS": 0.006400000000372529,
+  "settledS": 3.0409000000003727,
+  "report": {
+   "compiles": [
+    {
+     "pipeline": "main",
+     "key": 134218464,
+     "startedAt": 12886.699999999255,
+     "seconds": 119.95120000000018,
+     "ok": true,
+     "beforeFirstImage": false,
+     "cached": false
+    },
+    {
+     "pipeline": "env",
+     "key": 134218464,
+     "startedAt": 132838.09999999963,
+     "seconds": 109.36259999999963,
+     "ok": true,
+     "beforeFirstImage": false,
+     "cached": false
+    },
+    {
+     "pipeline": "aerial",
+     "key": 134218464,
+     "startedAt": 242201,
+     "seconds": 0.40979999999981376,
+     "ok": true,
+     "beforeFirstImage": false,
+     "cached": true
+    }
+   ],
+   "count": 3,
+   "cold": 2,
+   "seconds": 229.72359999999964,
+   "pending": 0,
+   "firstFrameDoneAt": 12986.399999999441
+  }
+ },
+ {
+  "case": "wormhole",
+  "launch": "first",
+  "cache": [
+   {
+    "dir": "Default\\DawnGraphiteCache",
+    "files": 5,
+    "bytes": 1343856,
+    "largest": [
+     {
+      "name": "index",
+      "bytes": 1048944
+     },
+     {
+      "name": "data_1",
+      "bytes": 270336
+     },
+     {
+      "name": "data_0",
+      "bytes": 8192
+     },
+     {
+      "name": "data_2",
+      "bytes": 8192
+     },
+     {
+      "name": "data_3",
+      "bytes": 8192
+     }
+    ]
+   },
+   {
+    "dir": "Default\\DawnWebGPUCache",
+    "files": 96,
+    "bytes": 17101372,
+    "largest": [
+     {
+      "name": "data_3",
+      "bytes": 4202496
+     },
+     {
+      "name": "f_000058",
+      "bytes": 2280938
+     },
+     {
+      "name": "f_000055",
+      "bytes": 1688730
+     },
+     {
+      "name": "data_2",
+      "bytes": 1056768
+     },
+     {
+      "name": "index",
+      "bytes": 1048944
+     },
+     {
+      "name": "f_000057",
+      "bytes": 854565
+     },
+     {
+      "name": "f_000056",
+      "bytes": 854214
+     },
+     {
+      "name": "f_000054",
+      "bytes": 669229
+     },
+     {
+      "name": "f_000053",
+      "bytes": 668878
+     },
+     {
+      "name": "data_1",
+      "bytes": 270336
+     },
+     {
+      "name": "f_000052",
+      "bytes": 174794
+     },
+     {
+      "name": "f_00002f",
+      "bytes": 133346
+     }
+    ]
+   },
+   {
+    "dir": "GPUPersistentCache\\DawnGraphiteCache",
+    "files": 3,
+    "bytes": 913408,
+    "largest": [
+     {
+      "name": "FWRW36ZWUUUSAKFT4XQPY3PWAI67DWFK\\cache.db",
+      "bytes": 913408
+     },
+     {
+      "name": "FWRW36ZWUUUSAKFT4XQPY3PWAI67DWFK\\cache.db-wal",
+      "bytes": 0
+     },
+     {
+      "name": "FWRW36ZWUUUSAKFT4XQPY3PWAI67DWFK\\cache.journal",
+      "bytes": 0
+     }
+    ]
+   },
+   {
+    "dir": "ShaderCache",
+    "files": 5,
+    "bytes": 1343856,
+    "largest": [
+     {
+      "name": "index",
+      "bytes": 1048944
+     },
+     {
+      "name": "data_1",
+      "bytes": 270336
+     },
+     {
+      "name": "data_0",
+      "bytes": 8192
+     },
+     {
+      "name": "data_2",
+      "bytes": 8192
+     },
+     {
+      "name": "data_3",
+      "bytes": 8192
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "case": "wormhole",
+  "launch": "again",
+  "t0": 4676.200000000186,
+  "firstTraceS": 0.033799999999813736,
+  "firstRasterS": -1,
+  "variantReadyS": 0.006700000000186264,
+  "settledS": 3.034,
+  "report": {
+   "compiles": [
+    {
+     "pipeline": "main",
+     "key": 134218464,
+     "startedAt": 1480,
+     "seconds": 0.3346000000005588,
+     "ok": true,
+     "beforeFirstImage": false,
+     "cached": true
+    },
+    {
+     "pipeline": "env",
+     "key": 134218464,
+     "startedAt": 1814.9000000003725,
+     "seconds": 0.16029999999981373,
+     "ok": true,
+     "beforeFirstImage": false,
+     "cached": true
+    },
+    {
+     "pipeline": "aerial",
+     "key": 134218464,
+     "startedAt": 1975.4000000003725,
+     "seconds": 0.1775,
+     "ok": true,
+     "beforeFirstImage": false,
+     "cached": true
+    }
+   ],
+   "count": 3,
+   "cold": 0,
+   "seconds": 0.6724000000003725,
+   "pending": 0,
+   "firstFrameDoneAt": 1545.5
+  }
+ },
+ {
+  "case": "wormhole",
+  "launch": "again",
+  "cache": [
+   {
+    "dir": "Default\\DawnGraphiteCache",
+    "files": 5,
+    "bytes": 1343856,
+    "largest": [
+     {
+      "name": "index",
+      "bytes": 1048944
+     },
+     {
+      "name": "data_1",
+      "bytes": 270336
+     },
+     {
+      "name": "data_0",
+      "bytes": 8192
+     },
+     {
+      "name": "data_2",
+      "bytes": 8192
+     },
+     {
+      "name": "data_3",
+      "bytes": 8192
+     }
+    ]
+   },
+   {
+    "dir": "Default\\DawnWebGPUCache",
+    "files": 96,
+    "bytes": 17101372,
+    "largest": [
+     {
+      "name": "data_3",
+      "bytes": 4202496
+     },
+     {
+      "name": "f_000058",
+      "bytes": 2280938
+     },
+     {
+      "name": "f_000055",
+      "bytes": 1688730
+     },
+     {
+      "name": "data_2",
+      "bytes": 1056768
+     },
+     {
+      "name": "index",
+      "bytes": 1048944
+     },
+     {
+      "name": "f_000057",
+      "bytes": 854565
+     },
+     {
+      "name": "f_000056",
+      "bytes": 854214
+     },
+     {
+      "name": "f_000054",
+      "bytes": 669229
+     },
+     {
+      "name": "f_000053",
+      "bytes": 668878
+     },
+     {
+      "name": "data_1",
+      "bytes": 270336
+     },
+     {
+      "name": "f_000052",
+      "bytes": 174794
+     },
+     {
+      "name": "f_00002f",
+      "bytes": 133346
+     }
+    ]
+   },
+   {
+    "dir": "GPUPersistentCache\\DawnGraphiteCache",
+    "files": 2,
+    "bytes": 970752,
+    "largest": [
+     {
+      "name": "FWRW36ZWUUUSAKFT4XQPY3PWAI67DWFK\\cache.db",
+      "bytes": 970752
+     },
+     {
+      "name": "FWRW36ZWUUUSAKFT4XQPY3PWAI67DWFK\\cache.db-wal",
+      "bytes": 0
+     }
+    ]
+   },
+   {
+    "dir": "ShaderCache",
+    "files": 5,
+    "bytes": 1343856,
+    "largest": [
+     {
+      "name": "index",
+      "bytes": 1048944
+     },
+     {
+      "name": "data_1",
+      "bytes": 270336
+     },
+     {
+      "name": "data_0",
+      "bytes": 8192
+     },
+     {
+      "name": "data_2",
+      "bytes": 8192
+     },
+     {
+      "name": "data_3",
+      "bytes": 8192
+     }
+    ]
+   }
+  ]
+ }
+]
