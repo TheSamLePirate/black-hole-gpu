@@ -25,17 +25,18 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 22 déc. 17:00 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 22 déc. 20:40 UTC)
 
 **Usine de données (22 déc., analyse + U0)** — [ANALYSE-USINE-DONNEES](docs/ANALYSE-USINE-DONNEES-2026-12-22.md). U0 a été
 mesuré sur M1 Max : le paquet Luxembourg retire de 3 à 10 fois le calcul des cellules et donne 2,5 fois plus de triangles
 proches ; il n'apporte aucun gain établi en temps sur cette machine. Suite : la mesure sur iPad ou kerr-mini, puis U1
 (Toulon-Hyères et Paris préparés sur s1).
 
-**PC Windows/NVIDIA louis-pc (22 déc., campagne)** — la Terre met 6 à 9 min avant d'être établie, et ses gros noyaux sont
-recompilés à chaque lancement (pas de cache D3D12 ; cause non établie, un cache de 512 Mo n'y change rien). Le kit tourne
-sous Windows (palier 3). Contrats 11/17 : les échecs viennent des délais pendant les compilations, aucun défaut d'interface
-n'est établi. Suite : des noyaux de la Terre plus petits, les contrats avec des délais adaptés, la classe `louis-pc` (Sam).
+**PC Windows/NVIDIA louis-pc (22 déc.)** — après le découpage des noyaux de la Terre (EW2 quatrième lot), la Terre s'établit
+en **378 s** au premier lancement (544 avant) et **271 s** à la relance (395), mesuré sur le PC. Ses gros noyaux restent
+recompilés à chaque lancement, même la sonde de lumière devenue petite : la cause du cache manqué n'est pas la taille, elle
+reste inconnue. Classe `louis-pc` 30/60 ; pas de classe pour une puce intégrée (D43). Contrats 11/17 (échecs par les délais).
+Suite : comprendre le cache manqué ; les contrats avec des délais adaptés.
 
 **Noyaux de la Terre allégés (22 déc., EW2 quatrième lot, branche d'agent en revue)** — au proxy D3D12 (kerr-mini), les quatre
 gros noyaux du vol bas passent de 136 à 98 s de DXC (`env` 31 → 14 s, `shade` 42 → 33, `main` 49 → 40, `discs` 14 → 11) ; l'`env`
@@ -276,6 +277,36 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-22 20:40 UTC — EW2 quatrième lot mesuré sur Windows : la Terre s'établit 30 % plus vite (§8, §15, EW2/EW3)
+
+- Contribution à la destination : la première mesure Windows d'un lot de « noyaux petits ». Elle confirme le proxy D3D12
+  sur un vrai PC (§8, anticiper les compilations).
+- Réalisé : `kernel-compile` `KC_WARM=1` sur louis-pc après la fusion (`c13c88748`), même test que le matin. Lignes dans
+  GRAPHICS-PIPELINE (compilation) et dans `compilations.md`. Espace disque du PC rendu (5,3 → 28,8 Go libres : les copies
+  des runs terminés, résultats rapatriés avant).
+- Preuves (mesuré, un passage de chaque côté, run `20261222-200446-kc-ew2d` contre `20261222-043724-kc-warm`) :
+  - Terre établie : 544 → **378 s** au premier lancement, 395 → **271 s** à la relance.
+  - Par pipeline, au premier lancement :
+
+    | Pipeline | Avant | Après | Proxy |
+    |---|---|---|---|
+    | `main` raster | 179 s | 152 s (−15 %) | −17 % |
+    | `shade` | 157 s | 112 s (−29 %) | −22 % |
+    | `env` | 108 s | 49 s (−55 %) | −55 % |
+    | `discs` | 49 s | 36 s (−26 %) | −23 % |
+    | `main` d'orbite | 235 s | 218 s (−7 %) | −5 % |
+
+  - Témoin, le trou de ver (code inchangé) : ≈ −10 %. C'est la dérive de la machine entre les deux passages ; les gains
+    de la Terre la dépassent nettement.
+- Constat : à la relance, tout est encore recompilé, y compris `env` (493 Ko de DXIL). Le cache manqué ne vient donc pas de
+  la taille. Cause inconnue.
+- Correction : la ligne du matin de GRAPHICS-PIPELINE inversait les deux clés de `main`. 235 s appartient à 33555168 (orbite),
+  179 s à 1644167904 (raster). La nouvelle ligne le dit.
+- Limites : un seul passage de chaque côté. Le cache de Chrome reste inexpliqué. Le `main` d'orbite (218 s) n'est presque pas
+  touché par ce lot : ce sont les boucles du sol tracé.
+- Suite : comprendre pourquoi Dawn/Chrome ne garde pas ces pipelines (pistes : la clé de cache D3D12 de Dawn, l'écriture sur
+  disque du blob). Puis les propositions de l'agent (BASELINE « EW2, fourth lot »).
 
 ### 2026-12-22 17:00 UTC — EW2, quatrième lot : les noyaux de la Terre allégés (§8, §15, PLAN-REGLAGES-MACHINES EW2)
 
