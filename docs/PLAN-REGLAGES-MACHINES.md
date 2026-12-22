@@ -984,7 +984,7 @@ annexe C de GRAPHICS-PIPELINE) quand sa passe y sera mesurée seule.
 
 _Généré par `bun scripts/knobs.ts --write` depuis `src/quality/knobs.ts`, `src/ui/schema.ts` et le graphe des chargements. Ne pas éditer à la main._
 
-126 réglages : 38 précision, 29 contenu, 17 rendu (goût), 35 monde, 7 outil. D6 : seule la précision cède d'office pour tenir le plancher ; un réglage de contenu réglé d'office par la machine est signalé (**à trancher**).
+130 réglages : 39 précision, 32 contenu, 17 rendu (goût), 35 monde, 7 outil. D6 : seule la précision cède d'office pour tenir le plancher ; un réglage de contenu réglé d'office par la machine est signalé (**à trancher**).
 
 | réglage | classe | ce qu'on perd en le baissant | d'office | interface (section · effet) | chargement |
 |---|---|---|---|---|---|
@@ -1025,6 +1025,7 @@ _Généré par `bun scripts/knobs.ts --write` depuis `src/quality/knobs.ts`, `sr
 | `earthPipeline` | précision | la Terre proche dessinée par le raster ou le traceur (raster seul à la surface depuis le 15 déc. 2026) | — | sky · scene | — |
 | `earthRasterShading` | précision | la cadence d'ombrage du sol | auto : renderer.adaptRasterRate | sky · scene | — |
 | `earthRasterScale` | précision | l'échelle du raster en mouvement | — | sky · scene | — |
+| `edmundsTreeLod` | précision | la portée du détail le plus fin des arbres d'Edmunds (au-delà, le même arbre moins fin) | — | sky · scene | — |
 | `cloudDetail` | précision | le détail des nuages de la météo | — | render · scene | — |
 | `dof` | contenu | un effet d'objectif dessiné ou non | — | camera · display | — |
 | `lensFlare` | contenu | un effet d'objectif dessiné ou non | — | camera · display | — |
@@ -1048,6 +1049,9 @@ _Généré par `bun scripts/knobs.ts --write` depuis `src/quality/knobs.ts`, `sr
 | `earthGrassReach` | contenu | la portée de l'herbe | — | sky · scene | — |
 | `earthGrassWind` | contenu | le balancement de l'herbe | — | sky · scene | — |
 | `earthSceneryShadows` | contenu | les ombres du décor | — | sky · scene | — |
+| `edmundsTreeDist` | contenu | la portée des arbres 3D d'Edmunds (au-delà, leurs imposteurs) | — | sky · scene | — |
+| `edmundsFarTreeDist` | contenu | la portée de la forêt lointaine d'Edmunds | — | sky · scene | — |
+| `edmundsTreeDensity` | contenu | le nombre d'arbres d'Edmunds | — | sky · scene | — |
 | `refraction` | contenu | la réfraction de l'air sur le Soleil et l'horizon | — | sky · scene | — |
 | `horizonMaps` | contenu | les ombres longues du relief | — | sky · scene | — |
 | `sunShafts` | contenu | les rayons crépusculaires | — | render · scene | — |

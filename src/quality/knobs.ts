@@ -123,6 +123,11 @@ export const KNOBS: Partial<Record<keyof Settings, Knob>> = {
   earthGrassReach: C("la portée de l'herbe"),
   earthGrassWind: C("le balancement de l'herbe"),
   earthSceneryShadows: C("les ombres du décor"),
+  // (Edmunds' forest — PLAN-EDMUNDS-AAA: classified 22 Dec 2026, the CI's A5 red since they came)
+  edmundsTreeDist: C("la portée des arbres 3D d'Edmunds (au-delà, leurs imposteurs)"),
+  edmundsTreeLod: P("la portée du détail le plus fin des arbres d'Edmunds (au-delà, le même arbre moins fin)"),
+  edmundsFarTreeDist: C("la portée de la forêt lointaine d'Edmunds"),
+  edmundsTreeDensity: C("le nombre d'arbres d'Edmunds"),
   refraction: C("la réfraction de l'air sur le Soleil et l'horizon"),
   horizonMaps: C("les ombres longues du relief"),
   sunShafts: C("les rayons crépusculaires"),
