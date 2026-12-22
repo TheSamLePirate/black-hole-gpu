@@ -1478,7 +1478,8 @@ describe("the explorer's witnesses (rule 3)", () => {
 // disarmed, the feature never changed armed; armed in 3D only with the stick at its middle (Betaflight's THROTTLE in 3D); its
 // motors reversed only in 3D or the crash flip — and a reversal never while its rotors still spin the other way (dynamics.ts
 // escSense: braked first); relaunched or taken in 3D, its throttle at the middle (no thrust), never its bottom (full reverse); the
-// OSD's « 3D THR » said exactly when its controller flies 3D. Its state bounded (DSIM-1).
+// OSD's « 3D THR » said exactly when its controller flies 3D; its props symmetric (settings.droneProps3d, 22 Dec 2026) as the
+// setting says once disarmed, never swapped armed. Its state bounded (DSIM-1).
 
 const PAD3D_ID = "Test pad (standard)";
 /** the pad's raw frame (lens.ts reads it into the drone's layout): mode 2, the left stick's Y the throttle (down +) */
@@ -1518,6 +1519,7 @@ const ACTIONS_3D: readonly ExploreAction<W3>[] = [
   { id: "padGone", run: (w) => (w.ly = null) },
   { id: "trigger", run: (w) => (w.run.c.s.droneThrottle = w.run.c.s.droneThrottle === "centre" ? "trigger" : "centre") },
   { id: "relaunch", run: (w) => (w.said = w.run.c.droneRelaunch()) },
+  { id: "props", run: (w) => (w.run.c.s.droneProps3d = !w.run.c.s.droneProps3d) },
   { id: "release", run: (w) => (w.said = w.run.c.releaseFlight()) },
   // (parked and taken back: the jet chosen, then the drone)
   {
@@ -1535,10 +1537,17 @@ interface Snap3 {
   armed: boolean;
   f3d: boolean;
   thr: number;
+  sym: boolean;
 }
 const snap3 = (w: W3): Snap3 => {
   const F = R(w)?.flight;
-  return { state: stateOf(w), armed: !!F?.fc.arming.armed, f3d: !!F?.fc.feature3d, thr: R(w)?.radio.throttle ?? -1 };
+  return {
+    state: stateOf(w),
+    armed: !!F?.fc.arming.armed,
+    f3d: !!F?.fc.feature3d,
+    thr: R(w)?.radio.throttle ?? -1,
+    sym: !!F?.state.symmetricProps,
+  };
 };
 
 function check3d(w: W3, told: string, before?: unknown): { id: string; why: string }[] {
@@ -1567,6 +1576,10 @@ function check3d(w: W3, told: string, before?: unknown): { id: string; why: stri
   // (taken from parked or none — taken while flown is nothing to do: the throttle the pilot's)
   const relaunched = !settled && (told === "relaunch" || (told === "take" && (b?.state === "parked" || b?.state === "none")));
   if (relaunched && F.fc.feature3d && w.run.c.pilot.throttle !== 0.5) bad(`relaunched in 3D, the throttle at ${w.run.c.pilot.throttle}`);
+  // (symmetric props: as the setting once disarmed, never swapped armed)
+  if (b && b.armed && A.armed && b.sym !== s.symmetricProps) bad("its props swapped while armed");
+  if (settled && !A.armed && s.symmetricProps !== w.run.c.s.droneProps3d)
+    bad(`disarmed, props ${s.symmetricProps ? "symmetric" : "cambered"}, the setting ${w.run.c.s.droneProps3d}`);
   const osd = w.run.c.droneOsdState();
   if (osd && !!osd.throttle3d !== F.fc.feature3d) bad(`the OSD says ${osd.throttle3d ? "3D" : "no 3D"}`);
   return out;
@@ -1592,6 +1605,8 @@ describe("the drone in 3D explored (DSIM-3D)", () => {
           stateOf(w),
           w.ly,
           w.run.c.s.droneThrottle,
+          w.run.c.s.droneProps3d ? "sym" : "cam",
+          F?.state.symmetricProps ? "S" : "C",
           F?.fc.feature3d ? "3d" : "-",
           F?.state.reversed ? "rev" : "fwd",
           R(w)?.radio.switches.arm ? "sw" : "-",
@@ -1609,6 +1624,8 @@ describe("the drone in 3D explored (DSIM-3D)", () => {
     expect(keys.some((k) => k.includes("|3d|rev|"))).toBe(true);
     expect(keys.some((k) => k.startsWith("air|") && k.includes("|3d|"))).toBe(true);
     expect(keys.some((k) => k.includes("|-|fwd|"))).toBe(true);
+    // (the props' setting changed armed, waiting for the disarm: reached)
+    expect(keys.some((k) => k.includes("|cam|S|"))).toBe(true);
     console.log(`  drone 3D: ${report.states} states, ${report.transitions} transitions, ${Math.round(report.ms)} ms`);
   }, 1_800_000);
 
@@ -1630,6 +1647,11 @@ describe("the drone in 3D explored (DSIM-3D)", () => {
     F.fc.mixer.set3d(true);
     F.fc.rc.feature3d = true;
     F.fc.arming.feature3d = true;
+    // (props swapped armed: seen)
+    const b2 = snap3(w);
+    F.state.symmetricProps = !F.state.symmetricProps;
+    expect(check3d(w, "props:settled", b2).map((x) => x.why)).toContain("props:settled: its props swapped while armed");
+    F.state.symmetricProps = !F.state.symmetricProps;
     // (pulled down, its rotors spinning: a sense taken at once would push against it — seen through the thrust)
     w.ly = 0.8;
     fly3d(w, 0.5);
@@ -1658,6 +1680,16 @@ describe("the drone in 3D explored (DSIM-3D)", () => {
     // (its last step's thrust left after the relaunch — reversed, the ESCs forwards again: seen; flight.ts place clears it)
     R(w)!.flight.state.thrust[1] = -2;
     expect(check3d(w, "relaunch").map((x) => x.why)).toContain("relaunch: a rotor's thrust -2.000 N against its sense");
+    R(w)!.flight.state.thrust.fill(0);
+    // (props swapped armed, or left unlike the setting disarmed: seen)
+    const G = R(w)!.flight;
+    w.run.c.droneSystem("arm");
+    fly3d(w, STEP_S);
+    expect(G.fc.arming.armed).toBe(false);
+    G.state.symmetricProps = !w.run.c.s.droneProps3d;
+    expect(check3d(w, "props:settled").map((x) => x.why)).toContain(
+      `props:settled: disarmed, props ${G.state.symmetricProps ? "symmetric" : "cambered"}, the setting ${w.run.c.s.droneProps3d}`,
+    );
   }, 120_000);
 
   test("the negative witness: a quiet pad (its stick let go, disarmed) breaks nothing", () => {

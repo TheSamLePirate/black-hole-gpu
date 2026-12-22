@@ -262,6 +262,22 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2026-12-22 00:50 UTC — Drone FPV : hélices 3D symétriques (§19)
+
+- **Contribution** : la suite du mode 3D (demande de Sam) — des hélices symétriques, qui poussent autant à l'envers qu'à
+  l'endroit, réglage joueur « Drone : hélices 3D symétriques » (`settings.droneProps3d`, vrai par défaut), changé seulement
+  désarmé. Expérience complète §19 (fidélité du vol, réglage dans Paramètres et dans le graphe).
+- **Changements** : `src/drone/dynamics.ts` (`SimState.symmetricProps` lève `prop.reverse`), `src/controller/droneflight.ts`
+  (posé désarmé, jamais pour un drone photo), `src/settings.ts`, `src/ui/schema.ts`, `src/ui/settings/menu.ts`,
+  `src/i18n/fr-drone.ts` ; `tests/dronesim-3d.test.ts` (+1 test, témoin cambré), `tests/verify/drone-explore.test.ts` (DSIM-3D :
+  action « props », deux invariants et leurs témoins) ; docs VOL-DRONES, BH-API, apprendre-drones.
+- **Preuve** : unitaire mesuré (5″ à fond, 0,15 s après la prise de sens : 53,2 N à l'endroit, 53,3 N à l'envers en
+  symétriques, 36,3 N en cambrées) ; DSIM-3D 115 états, 620 transitions, 0 contre-exemple ; le graphe des réglages a vu le
+  réglage d'abord non classé (SET-2), corrigé ; `check:impact` — voir le commit. Pas d'e2e (changement de physique sans UI
+  nouvelle hors du panneau Paramètres déjà prouvé par le graphe).
+- **Limites** : à l'endroit, la pale symétrique est prise comme celle du cadre (son moindre rendement n'est pas modélisé,
+  « à établir »).
+
 ### 2026-12-22 00:30 UTC — Drone FPV : manette en 3D (manche des gaz lâché = zéro, en bas = moteurs inversés) (§19)
 
 - Contribution à la destination : expérience de vol (§19, réponse des commandes) — demande de Sam du 21 déc. : la manette des

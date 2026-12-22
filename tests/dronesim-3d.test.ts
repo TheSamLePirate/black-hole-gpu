@@ -204,6 +204,31 @@ describe("the drone flown in 3D", () => {
     for (const t of s.state.thrust) expect(t).toBeGreaterThanOrEqual(0);
   });
 
+  test("symmetric 3D props push as hard reversed as forwards; witness: cambered ones far less (half the thrust at a speed, their lighter load spins them faster)", () => {
+    // (full up then full down, from the same armed start: each thrust read 0.15 s after its rotors took the direction)
+    const full = (sym: boolean, down: boolean) => {
+      const { s, r } = armed(true);
+      s.state.symmetricProps = sym;
+      r.throttle = down ? -1 : 1;
+      let t0 = -1;
+      for (let i = 0; i < Math.round(0.6 / s.dt); i++) {
+        s.step(r);
+        if (t0 < 0 && s.state.reversed === down && Math.abs(thrust(s)) > 0) t0 = s.state.t;
+        if (t0 >= 0 && s.state.t - t0 >= 0.15) break;
+      }
+      return thrust(s);
+    };
+    const fwd = full(true, false);
+    const sym = full(true, true);
+    const cam = full(false, true);
+    expect(fwd).toBeGreaterThan(2 * af.mass * 9.81);
+    expect(Math.abs(sym) / fwd).toBeGreaterThan(0.85);
+    expect(Math.abs(sym) / fwd).toBeLessThan(1.15);
+    expect(Math.abs(cam) / fwd).toBeLessThan(0.75);
+    // (forwards the props are the same: symmetric changes nothing there)
+    expect(full(false, false)).toBeCloseTo(fwd, 6);
+  });
+
   test("3D is taken disarmed only", () => {
     const { s } = armed(false);
     expect(s.fc.setFeature3d(true)).toBe(false);

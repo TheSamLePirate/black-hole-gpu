@@ -929,6 +929,10 @@ function droneStep(this: CameraController, dt: number, pad: ReturnType<GamepadIn
       want3d ? t("3D mode: the throttle stick let go is no thrust, pulled down it reverses the motors") : t("3D mode off"),
     );
   }
+  // (22 Dec 2026, Sam: symmetric 3D props — reversed they push as hard as forwards; swapped only disarmed, as on the bench: a
+  // change made in flight waits for the disarm)
+  const sym = !photo && s.droneProps3d;
+  if (R.flight.state.symmetricProps !== sym && !FC.arming.armed) R.flight.state.symmetricProps = sym;
   if (D) {
     inp.roll = clamp(inp.roll + D.roll, -1, 1);
     // (pilotInput's pitch: + nose up; the pad's: + forward)

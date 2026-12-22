@@ -710,6 +710,9 @@ export interface Settings extends DroneTuning {
    *  default) (a radio's channels are its own: its mode is set on the radio) */
   droneStickMode: "1" | "2" | "3" | "4";
   droneThrottle: "trigger" | "stick" | "centre";
+  /** (22 Dec 2026, Sam) the FPV drone's props symmetric (3D props): reversed — 3D's lower range, the turtle — they push as hard
+   *  as forwards; off, a cambered prop's half (prop.reverse). Swapped on the ground, disarmed */
+  droneProps3d: boolean;
   /** (DS13) the drone's tactical map in a corner of its OSD (ui/drone-map.ts — the pad's L3), its range: the centre to the nearer
    *  edge [m], one of DRONE_MAP_RANGES (the pad's D-pad ← →) */
   droneMap: boolean;
@@ -1179,6 +1182,7 @@ export function defaultSettings(): Settings {
     haptics: 0.6,
     droneStickMode: "2",
     droneThrottle: "centre",
+    droneProps3d: true,
     droneMap: true,
     droneMapRange: 200,
     flypad: false,
@@ -2747,6 +2751,7 @@ export const SETTING_KIND: Record<keyof Settings, SettingKind> = {
   dynamicResolution: "pref",
   droneStickMode: "pref",
   droneThrottle: "pref",
+  droneProps3d: "pref",
   droneMap: "pref",
   droneMapRange: "pref",
   flypad: "pref",

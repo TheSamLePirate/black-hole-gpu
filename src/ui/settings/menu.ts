@@ -289,7 +289,7 @@ export const PLAYER_MENU: PlayerGroup[] = [
   {
     tab: "controls",
     title: { fr: "Drone", en: "Drone" },
-    keys: ["dronePreset", "droneStickMode", "droneThrottle", "droneMap", "droneMapRange"],
+    keys: ["dronePreset", "droneStickMode", "droneThrottle", "droneProps3d", "droneMap", "droneMapRange"],
   },
   {
     tab: "controls",

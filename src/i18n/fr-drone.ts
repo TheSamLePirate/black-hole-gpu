@@ -276,6 +276,9 @@ export default {
   "3D mode: the throttle stick let go is no thrust, pulled down it reverses the motors":
     "Mode 3D : manche des gaz lâché, aucune poussée ; tiré vers le bas, il inverse les moteurs",
   "3D mode off": "Mode 3D coupé",
+  "Drone: symmetric 3D props": "Drone : hélices 3D symétriques",
+  "The FPV drone's props symmetric, as a 3D drone's: spun backwards — the 3D mode's lower range, the turtle — they push as hard as forwards. Off: ordinary cambered props, which keep only about half their thrust backwards. Swapped on the ground: a change made in flight waits for the disarm.":
+    "Les hélices du drone FPV symétriques, comme celles d'un drone 3D : tournées à l'envers — le bas du mode 3D, la tortue —, elles poussent autant qu'à l'endroit. Coupé : des hélices ordinaires, cambrées, qui ne gardent qu'environ la moitié de leur poussée à l'envers. Elles se changent au sol : un changement fait en vol attend le désarmement.",
   "Arm switch on — not armed: let the throttle stick go to its middle (3D)":
     "Interrupteur d'armement levé — pas armé : lâchez le manche des gaz au centre (3D)",
   "On your radio: its arm switch": "Sur votre radio : son interrupteur d'armement",

@@ -109,8 +109,11 @@ poussée ; **tiré vers le bas, les moteurs tournent à l'envers** et poussent d
 drones de freestyle 3D. On arme manche lâché (au centre ; en bas, il refuse : `THROTTLE`). Pour tenir un vol stationnaire, le
 manche reste vers 22 % de sa course haute (le 5″ : `3D THR 22` à 10 m, e2e `drone-pad-3d` du 22 déc.) ; pour voler sur le dos, on retourne le drone et on tire le manche. L'inversion n'est pas
 instantanée : les hélices sont freinées jusqu'à l'arrêt (≈ 0,1 s sur un 5″), puis repartent dans l'autre sens ; repassé par le
-centre depuis le bas, le drone reste « à l'envers » au ralenti jusqu'à ce qu'on pousse vers le haut. Les hélices d'un drone
-normal ne poussent qu'à moitié à l'envers (`prop.reverse`). L'OSD l'affiche : `3D THR -45`. Les autres choix du réglage
+centre depuis le bas, le drone reste « à l'envers » au ralenti jusqu'à ce qu'on pousse vers le haut. Par défaut (depuis le 22 déc.
+2026), le drone porte des **hélices 3D symétriques** : elles poussent autant à l'envers qu'à l'endroit (le 5″ à fond : 53 N dans
+les deux sens). Le réglage « Drone : hélices 3D symétriques » coupé, ce sont des hélices ordinaires, cambrées, qui n'en gardent
+qu'environ les deux tiers à fond (36 N ; la moitié à vitesse égale, `prop.reverse`, mais moins chargées elles tournent plus vite) ;
+elles se changent au sol : un changement fait en vol attend le désarmement. L'OSD l'affiche : `3D THR -45`. Les autres choix du réglage
 « Drone : gaz à la manette » : la **gâchette droite** (relâchée : 0, enfoncée : plein gaz), ou le manche des gaz comme une radio
 (en bas 0, en haut plein gaz ; le ressort le tient à moitié). Le mode 3D se prend drone désarmé (s'il change en vol, au prochain
 désarmement) ; une radio, le Flypad et les drones photo ne le prennent jamais. Une manette Xbox convient telle quelle ; c'est l'entrée de
@@ -827,6 +830,11 @@ vaisseaux) :
   `motor.ts`, borné par `decelMax`), le drone gardant son ancien sens — la tortue en profite aussi. Prouvé par
   `tests/dronesim-3d.test.ts` (les bornes du mixeur, le passage par le milieu, les I, le roulis inversé, l'armement au milieu, un
   vol qui monte puis s'inverse après freinage, l'OSD — chaque propriété avec son témoin sans 3D) et par DSIM-3D (ci-dessous).
+  **Les hélices 3D symétriques** (22 déc. 2026, `settings.droneProps3d`, vrai par défaut) : `SimState.symmetricProps` lève
+  `prop.reverse` (à l'envers, toute leur poussée et leur couple), posé par `droneflight.ts` seulement désarmé, jamais pour un
+  drone photo. À l'endroit elles sont prises comme celles du cadre (le moindre rendement d'une pale symétrique n'est pas modélisé :
+  « à établir »). La tortue en profite aussi. Prouvé par `tests/dronesim-3d.test.ts` (à fond, 53,2 N à l'endroit, 53,3 N à
+  l'envers ; témoin : cambrées, 36,3 N) et par DSIM-3D.
 
 ## 5. L'OSD et les vues
 
@@ -912,9 +920,11 @@ touches aient laissé ; rendue sans avoir armé, elle laisse les gaz du pilote t
   châssis le sien, ses moteurs et ses hélices ceux de son vol, dans les bornes du fil, et relu du fil comme un drone. Il a vu la
   moyenne signée du propwash (négative la moitié du temps) avant qu'elle ne parte. **DSIM-3D:REVERSIBLE (21 déc. 2026)** : les
   entrées d'une manette en « centre » (manche lâché, poussé, tiré ; manette partie ; le réglage changé ; armer, ⇧X, ⌫, le temps),
-  profondeur 5 (63 états, 440 transitions) : le contrôleur en 3D exactement quand le jeu le veut une fois désarmé, jamais changé
+  le réglage des hélices, profondeur 4 (115 états, 620 transitions, 77 s
+  sur le M1 Max le 22 déc.) : le contrôleur en 3D exactement quand le jeu le veut une fois désarmé, jamais changé
   armé ; armé en 3D seulement manche au milieu ; moteurs inversés seulement en 3D ou en tortue, jamais une poussée contre le sens
-  de ses rotors ; relancé ou repris en 3D, les gaz au milieu ; l'OSD dit « 3D » exactement quand il vole en 3D. Il a trouvé un
+  de ses rotors ; relancé ou repris en 3D, les gaz au milieu ; l'OSD dit « 3D » exactement quand il vole en 3D ; les hélices symétriques comme le réglage une fois
+  désarmé, jamais changées armé. Il a trouvé un
   défaut : la relance laissait la dernière poussée (inversée) des rotors sous des ESC remis en avant — `flight.ts place` l'efface.
 - **Le domaine de mutation `race`** (DS10) prouve ces preuves des courses ; **le domaine `lesson`** (DS10b) celles des leçons ;
   **le domaine `dronenet`** (DS11) celles du réseau : le bloc du fil, sa lecture entre deux échantillons, ce que le drone envoie,

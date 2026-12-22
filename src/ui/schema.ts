@@ -5095,6 +5095,16 @@ export const SCHEMA: ControlDef[] = [
     help: "Where a game pad's throttle is for the FPV drone. Centred stick: the throttle's stick of the stick mode flies it as a 3D drone — let go, no thrust; pushed up, the thrust; pulled down, the motors spin backwards and push the other way (Betaflight's 3D mode, taken while disarmed). Right trigger: released no throttle. Its stick: as a radio's, its spring holds it at half throttle. A photo drone and ALT HOLD read the centred stick as a climb either way.",
     keywords: "drone fpv throttle trigger stick gamepad 3d centre center reverse inverted zero",
   },
+  {
+    key: "droneProps3d",
+    type: "toggle",
+    section: "game",
+    group: "Drone FPV",
+    label: "Drone: symmetric 3D props",
+    effect: "none",
+    help: "The FPV drone's props symmetric, as a 3D drone's: spun backwards — the 3D mode's lower range, the turtle — they push as hard as forwards. Off: ordinary cambered props, which keep only about half their thrust backwards. Swapped on the ground: a change made in flight waits for the disarm.",
+    keywords: "drone fpv props propellers symmetric 3d reverse inverted turtle thrust",
+  },
   // (the Parrot Flypad — input/flypad.ts: Sam's, 11 Dec 2026)
   {
     key: "flypad",

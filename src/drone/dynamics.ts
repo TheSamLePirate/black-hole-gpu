@@ -61,6 +61,10 @@ export interface SimState {
   /** the motors spin backwards (DShot's reversed direction, set by the flight controller with the motors stopped: the
    *  turtle mode) — each rotor's thrust, reaction torque and momentum change sign, its prop keeps `prop.reverse` of them */
   reversed: boolean;
+  /** (22 Dec 2026, Sam) symmetric 3D props on its motors: spun backwards they keep all their thrust and torque, not
+   *  `prop.reverse` of them — fitted on the ground, disarmed (the game: settings.droneProps3d); forwards they are taken as the
+   *  airframe's own (a symmetric blade's lesser forward efficiency not modelled — « à établir ») */
+  symmetricProps: boolean;
   /** per rotor: its prop's health (DS4) — 1 whole, less when chipped (its thrust and torque scaled), 0 broken off */
   propHealth: Float64Array;
   /** (DS5) each rotor's air: its lagged vortex-ring factor and its propwash noise, seeded (air.ts) */
@@ -83,6 +87,7 @@ export function newSimState(af: Airframe, soc = 1): SimState {
     accel: new Float64Array(3),
     battery: freshBattery(af.battery, soc),
     reversed: false,
+    symmetricProps: false,
     propHealth: new Float64Array(n).fill(1),
     air: newAirState(n),
     t: 0,
@@ -220,7 +225,7 @@ export function stepDynamics(af: Airframe, s: SimState, duty: ArrayLike<number>,
   const jr = af.motor.jRotor;
   // spun backwards, the prop blows along −z: the inflow, the thrust, the spin's sense all change sign (rev = 1 forwards)
   const sgn = s.reversed ? -1 : 1;
-  const rev = s.reversed ? af.prop.reverse : 1;
+  const rev = s.reversed && !s.symmetricProps ? af.prop.reverse : 1;
   for (let i = 0; i < af.rotors.length; i++) {
     const r = af.rotors[i]!;
     const dir = sgn * r.dir;
