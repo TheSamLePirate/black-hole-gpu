@@ -706,9 +706,10 @@ export interface Settings extends DroneTuning {
   haptics: number; // the controllers' vibrations, 0 (none) … 1
   dynamicResolution: boolean; // lower the render scale when the GPU cannot keep the frame budget
   /** the drone on a game pad (input/dronepad.ts — PLAN-DRONE-SIM-AAA DS3): its stick mode, as a radio's; its throttle on the
-   *  right trigger or on its stick (a radio's channels are its own: its mode is set on the radio) */
+   *  right trigger, on its stick, or its stick centred as a 3D drone's (released no thrust, down reversed — 21 Dec 2026, the
+   *  default) (a radio's channels are its own: its mode is set on the radio) */
   droneStickMode: "1" | "2" | "3" | "4";
-  droneThrottle: "trigger" | "stick";
+  droneThrottle: "trigger" | "stick" | "centre";
   /** (DS13) the drone's tactical map in a corner of its OSD (ui/drone-map.ts — the pad's L3), its range: the centre to the nearer
    *  edge [m], one of DRONE_MAP_RANGES (the pad's D-pad ← →) */
   droneMap: boolean;
@@ -1177,7 +1178,7 @@ export function defaultSettings(): Settings {
     tarsBudget: 0.05,
     haptics: 0.6,
     droneStickMode: "2",
-    droneThrottle: "trigger",
+    droneThrottle: "centre",
     droneMap: true,
     droneMapRange: 200,
     flypad: false,

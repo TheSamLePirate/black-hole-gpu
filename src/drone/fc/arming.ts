@@ -11,11 +11,12 @@
 // reset at low throttle, the crash flip (turtle: armed with its switch, the motors reversed, the disarm when released), launch
 // control (armed with its switch in Acro, triggered past its throttle), Angle/Horizon/Acro Trainer.
 // What is not: stick arming and stick commands, the failsafe's stages while armed (stage 1 hold, stage 2 drop — DS2 with the
-// game's radio), auto-disarm (motor_stop only, off by default), GPS rescue, alt/pos hold, 3D mode, prearm, runaway takeoff and
+// game's radio), auto-disarm (motor_stop only, off by default), GPS rescue, pos hold, BOX3D and switched 3D, prearm, runaway takeoff and
 // crash detection (off by default), the gyro's calibration at boot (inside the boot grace), the DShot beacon's arming delay.
 
 import { f } from "./f32";
 import { smallAngleCos } from "./imu";
+import { DEADBAND3D_THROTTLE_US } from "./mixer";
 import type { PidController } from "./pid";
 
 /** The arming-disabled flags the sim raises, with the firmware's bits (runtime_config.h): the lowest set bit is the reason the
@@ -120,6 +121,8 @@ export interface RxFrame {
 }
 
 const rcUsToNorm = (us: number) => f(f(f(us - 1500) * 2) / 1000);
+/** (3D) 3d_deadband_throttle as a span of the normalised channel (rcUsSpanToNorm: 50 µs → 0.1) */
+const DEADBAND3D_NORM = f(f(DEADBAND3D_THROTTLE_US * 2) / 1000);
 
 /** Betaflight's arming state and flight modes for one drone. */
 export class Arming {
@@ -137,6 +140,8 @@ export class Arming {
   acroTrainer = false;
   /** (DS13) ALT_HOLD_MODE: armed, its switch on, an altitude known, the throttle raised since arming (core.c) */
   altHoldMode = false;
+  /** FEATURE_3D (the flight controller's setFeature3d): the throttle's middle is its « low » */
+  feature3d = false;
   /** what processRx gives the PID: stabilisation on, iTerm held at zero */
   stabilisation = true;
   itermReset = true;
@@ -185,14 +190,21 @@ export class Arming {
     return this.throttleLow();
   }
 
-  /** rc_controls.c calculateThrottleStatus (no 3D): below min_check is low */
+  /** rc_controls.c calculateThrottleStatus: below min_check is low — in 3D (no BOX3D, switched_mode3d off), inside the middle's
+   *  deadband (3d_deadband_throttle: the motors' no thrust) */
   private throttleLow(): boolean {
+    if (this.feature3d) return Math.abs(this.throttle) < DEADBAND3D_NORM;
     return this.throttle < this.mincheckNorm;
   }
 
-  /** core.c calculateThrottlePercentAbs (no 3D): int8 of fraction × 100 */
+  /** core.c calculateThrottlePercentAbs: int8 of fraction × 100 — in 3D, |fraction| of either half past the deadband */
   private throttlePercent(): number {
     const t = this.throttle < -1 ? -1 : this.throttle > 1 ? 1 : this.throttle;
+    if (this.feature3d) {
+      const db = DEADBAND3D_NORM;
+      const fr = t > db ? f(f(t - db) / f(1 - db)) : t < -db ? f(f(t + db) / f(-db + 1)) : 0;
+      return Math.abs(Math.trunc(f(fr * 100)));
+    }
     let fr = f(f(t - this.mincheckNorm) / f(1 - this.mincheckNorm));
     fr = fr < 0 ? 0 : fr > 1 ? 1 : fr;
     return Math.trunc(f(fr * 100));
@@ -310,7 +322,7 @@ export class Arming {
 
   /** core.c canUseLaunchControl (switch arming, quad, no 3D; airmode or no motor_stop; Acro only) */
   private canUseLaunchControl(): boolean {
-    return this.sw.launchControl && !this.angleMode && !this.horizonMode;
+    return !this.feature3d && this.sw.launchControl && !this.angleMode && !this.horizonMode;
   }
 
   /** core.c tryArm */

@@ -9,6 +9,9 @@
 //   throttle, without it the authority fades to 50 % below half throttle
 //   the outputs in DShot units between idle (motor_idle, 5.5 %) and the output limit; disarmed: motor stop
 //   crash flip (« turtle »): the motors reversed, driven by the stick's direction, attenuated by the tilt change and the rate
+//   FEATURE_3D (`set3d`, 21 Dec 2026): the throttle's middle is no thrust (idle), above it the motors forwards, below it reversed
+//   (DShot 3D's two ranges, the mix negated, the I-terms held at zero 250 ms after a reversal) — the reversible ESCs of 3D
+//   freestyle, flown by a pad's spring-centred stick (input/dronepad.ts « centre »)
 //
 // The ESC's duty a motor command asks for is (motor − 48) / 1999 (DShot throttle 48…2047), `dutyOf`. Its numbers are
 // Betaflight's own: tests/dronesim-mixer.test.ts compares them with Betaflight's mixTable on scripted inputs.
@@ -89,6 +92,12 @@ export const DSHOT_MIN_THROTTLE = 48;
 export const DSHOT_MAX_THROTTLE = 2047;
 export const DSHOT_RANGE = DSHOT_MAX_THROTTLE - DSHOT_MIN_THROTTLE;
 export const DSHOT_CMD_MOTOR_STOP = 0;
+/** DShot 3D: 48…1047 the motor reversed (its speed rising with the value), 1048…2047 forwards (dshot.h) */
+export const DSHOT_3D_FORWARD_MIN_THROTTLE = 1048;
+/** (3D) 3d_deadband_throttle [µs] (rc_controls.c's default: 50) — the throttle's middle ± this is no thrust — and the middle
+ *  (mid_rc 1500 µs) as rcCommand[THROTTLE] [0, 1] */
+export const DEADBAND3D_THROTTLE_US = 50;
+export const RC_MID_THROTTLE = 0.5;
 const PID_MIXER_SCALING = f(1000);
 const CRASHFLIP_MOTOR_DEADBAND = f(0.02);
 const CRASHFLIP_STICK_DEADBAND = f(0.15);
@@ -107,6 +116,16 @@ export function lrintf(x: number): number {
 export function dutyOf(motor: number): number {
   const v = Math.round(motor);
   return v < DSHOT_MIN_THROTTLE ? 0 : Math.min(1, (v - DSHOT_MIN_THROTTLE) / DSHOT_RANGE);
+}
+
+/** (3D) The duty [0, 1] of a DShot 3D command — either half its own range (dshotConvertToExternal's 3D scales) — and its sense:
+ *  `dutyOf3d(v) < 0` is a reversed motor's duty, negated (0: stopped). */
+export function dutyOf3d(motor: number): number {
+  const v = Math.round(motor);
+  if (v < DSHOT_MIN_THROTTLE) return 0;
+  const half = DSHOT_3D_FORWARD_MIN_THROTTLE - 1 - DSHOT_MIN_THROTTLE;
+  if (v < DSHOT_3D_FORWARD_MIN_THROTTLE) return -Math.min(1, (v - DSHOT_MIN_THROTTLE) / half);
+  return Math.min(1, (v - DSHOT_3D_FORWARD_MIN_THROTTLE) / (DSHOT_MAX_THROTTLE - DSHOT_3D_FORWARD_MIN_THROTTLE));
 }
 
 /** One mixer loop's inputs. */
@@ -149,8 +168,18 @@ export class Mixer {
   private readonly c: MixerConfig;
   private readonly dT: number;
   private readonly pidFrequency: number;
-  private readonly motorOutputLow: number;
-  private readonly motorOutputHigh: number;
+  private motorOutputLow = 0;
+  private motorOutputHigh = 0;
+  /** (3D) the DShot endpoints of the deadband's two sides (dshotInitEndpoints with FEATURE_3D) */
+  private deadbandMotor3dHigh = 0;
+  private deadbandMotor3dLow = 0;
+  /** FEATURE_3D (`set3d`): the throttle's middle is no thrust, its lower half the motors reversed */
+  feature3d = false;
+  /** (3D) the motors' direction the last loop asked: −1 reversed (DShot 3D's 48…1047), +1 forwards (motorOutputMixSign) */
+  mixSign = 1;
+  private rcThrottlePrevious = 0;
+  private reversalTimeUs = 0;
+  private itermHoldActive = false;
   private readonly launchMixer: (readonly [number, number, number, number])[];
   private readonly throttleBoost: number;
   private readonly throttleLpf: Pt1;
@@ -180,12 +209,6 @@ export class Mixer {
     this.c = config;
     this.dT = f(looptimeUs * f(1e-6));
     this.pidFrequency = f(1 / this.dT);
-    // dshotInitEndpoints
-    const limit = config.motorOutputLimit < 100 ? f(config.motorOutputLimit / 100) : 1;
-    const limitOffset = f(DSHOT_RANGE * f(1 - limit));
-    const idle = f(f(config.motorIdle * f(0.01)) * f(0.01));
-    this.motorOutputLow = f(DSHOT_MIN_THROTTLE + f(idle * DSHOT_RANGE));
-    this.motorOutputHigh = f(DSHOT_MAX_THROTTLE - limitOffset);
     this.launchMixer = QUAD_X.map((m) => (m[2] < 0 ? ([0, m[1], 0, m[3]] as const) : m));
     this.throttleBoost = f(config.throttleBoost * f(0.1));
     this.throttleLpf = pt1(pt1Gain(config.throttleBoostCutoff, this.dT));
@@ -198,7 +221,102 @@ export class Mixer {
     this.dynIdleMax = f(config.dynIdleMaxIncrease * f(0.001));
     this.dynIdleStart = f(config.motorIdle * f(0.0001));
     this.minRpsDelayK = f(f(800 * this.dT) / f(20));
-    if (this.dynIdleMinRps) this.motorOutputLow = DSHOT_MIN_THROTTLE;
+    this.set3d(false);
+  }
+
+  /**
+   * FEATURE_3D on or off (Betaflight takes a feature at its reboot: the game's flight controller while disarmed —
+   * controller.ts setFeature3d): dshotInitEndpoints's two sets of endpoints, mixer_init.c's dynamic idle (not in 3D).
+   */
+  set3d(on: boolean): void {
+    const config = this.c;
+    this.feature3d = on;
+    const limit = config.motorOutputLimit < 100 ? f(config.motorOutputLimit / 100) : 1;
+    const limitOffset = f(DSHOT_RANGE * f(1 - limit));
+    const idle = f(f(config.motorIdle * f(0.01)) * f(0.01));
+    if (on) {
+      this.motorOutputLow = f(DSHOT_MIN_THROTTLE + f(idle * f(DSHOT_3D_FORWARD_MIN_THROTTLE - 1 - DSHOT_MIN_THROTTLE)));
+      this.motorOutputHigh = f(DSHOT_MAX_THROTTLE - f(limitOffset / 2));
+      this.deadbandMotor3dHigh = f(DSHOT_3D_FORWARD_MIN_THROTTLE + f(idle * f(DSHOT_MAX_THROTTLE - DSHOT_3D_FORWARD_MIN_THROTTLE)));
+      this.deadbandMotor3dLow = f(DSHOT_3D_FORWARD_MIN_THROTTLE - 1 - f(limitOffset / 2));
+    } else {
+      this.motorOutputLow = f(DSHOT_MIN_THROTTLE + f(idle * DSHOT_RANGE));
+      this.motorOutputHigh = f(DSHOT_MAX_THROTTLE - limitOffset);
+      if (this.dynIdleMinRps) this.motorOutputLow = DSHOT_MIN_THROTTLE;
+    }
+    this.mixSign = 1;
+    this.rcThrottlePrevious = RC_MID_THROTTLE;
+    this.itermHoldActive = false;
+  }
+
+  /**
+   * calculateThrottleAndCurrentMotorEndpoints's FEATURE_3D part (switched_mode3d off, no BOX3D): the throttle's middle ± its
+   * deadband (3d_deadband_throttle, 50 µs) holds the motors at idle in the direction they last had; above, forwards; below, the
+   * motors reversed (DShot 3D's lower range), the throttle measured down from the deadband. A reversal keeps the I-terms at zero
+   * for 250 ms. (Not Betaflight's, the game's: ALT HOLD flying — `autopilot` — keeps the motors forwards, its hover throttle under
+   * the deadband; Betaflight leaves 3D and the altitude hold together undefined.)
+   */
+  private endpoints3d(rc: number, armed: boolean, crashFlip: boolean, autopilot: boolean, timeUs: number, pid: PidController | null) {
+    if (!armed) this.rcThrottlePrevious = RC_MID_THROTTLE;
+    const db = f(DEADBAND3D_THROTTLE_US / 1000);
+    const low = f(RC_MID_THROTTLE - db);
+    const high = f(RC_MID_THROTTLE + db);
+    const rangeLow = low;
+    const rangeHigh = f(1 - high);
+    let range: number;
+    let sign: number;
+    let throttle: number;
+    if (autopilot && !crashFlip) {
+      sign = this.range3d(false);
+      this.rcThrottlePrevious = high;
+      throttle = 0;
+      range = rangeHigh;
+    } else if (rc <= low || crashFlip) {
+      sign = this.range3d(true);
+      this.rcThrottlePrevious = rc;
+      throttle = f(low - rc);
+      range = rangeLow;
+    } else if (rc >= high) {
+      sign = this.range3d(false);
+      this.rcThrottlePrevious = rc;
+      throttle = f(rc - high);
+      range = rangeHigh;
+    } else if (this.rcThrottlePrevious <= low) {
+      sign = this.range3d(true);
+      throttle = 0;
+      range = rangeLow;
+    } else {
+      sign = this.range3d(false);
+      throttle = 0;
+      range = rangeHigh;
+    }
+    if (sign !== this.mixSign) {
+      this.mixSign = sign;
+      this.reversalTimeUs = timeUs;
+      this.itermHoldActive = true;
+    }
+    if (this.itermHoldActive) {
+      if (timeUs - this.reversalTimeUs < 250000) pid?.resetIterm();
+      else this.itermHoldActive = false;
+    }
+    return clampf(f(throttle / range), 0, 1);
+  }
+
+  /** (3D) the motors' range: reversed (INVERTED — DShot's 3D, its lower range rising with the reverse speed) or forwards
+   *  (NORMAL); returns motorOutputMixSign */
+  private range3d(reversed: boolean): number {
+    if (reversed) {
+      this.motorRangeMin = this.motorOutputLow;
+      this.motorRangeMax = this.deadbandMotor3dLow;
+      this.motorOutputMin = this.motorOutputLow;
+      this.motorOutputRange = f(this.deadbandMotor3dLow - this.motorOutputLow);
+      return -1;
+    }
+    this.motorRangeMin = this.deadbandMotor3dHigh;
+    this.motorRangeMax = this.motorOutputHigh;
+    this.motorOutputMin = this.deadbandMotor3dHigh;
+    this.motorOutputRange = f(this.motorOutputHigh - this.deadbandMotor3dHigh);
+    return 1;
   }
 
   private applyThrustLinearization(out: number): number {
@@ -209,9 +327,19 @@ export class Mixer {
 
   /** One loop (mixTable): writes `motor` [DShot units]. `pid` receives anti-gravity, TPA and the D-term's dynamic low-pass. */
   step(inp: MixerInput, pid: PidController | null): Float64Array {
-    const c = this.c;
     const airmode = inp.airmode || inp.launchControl;
-    // calculateThrottleAndCurrentMotorEndpoints (not 3D)
+    // calculateThrottleAndCurrentMotorEndpoints
+    if (this.feature3d) {
+      this.throttle = this.rcThrottle = this.endpoints3d(
+        f(inp.rcThrottle),
+        inp.armed,
+        inp.crashFlip,
+        inp.autopilotThrottle != null,
+        inp.timeUs,
+        pid,
+      );
+      return this.mixTable(inp, pid, airmode);
+    }
     let throttle = f(inp.rcThrottle);
     let rangeMinIncrease = 0;
     if (this.dynIdleMinRps > 0) {
@@ -233,7 +361,13 @@ export class Mixer {
     throttle = clampf(f(throttle / 1), 0, 1);
     this.rcThrottle = throttle;
     this.throttle = throttle;
+    this.mixSign = 1;
+    return this.mixTable(inp, pid, airmode);
+  }
 
+  /** mixTable past its endpoints: the crash flip, the PID's mix, the throttle's adjustments, applyMixToMotors. */
+  private mixTable(inp: MixerInput, pid: PidController | null, airmode: boolean): Float64Array {
+    const c = this.c;
     if (this.crashFlip(inp)) return this.motor;
 
     const table = inp.launchControl && inp.launchControlPitchOnly ? this.launchMixer : QUAD_X;
@@ -286,7 +420,8 @@ export class Mixer {
     }
     // applyMixToMotors (motor stop off by default)
     for (let i = 0; i < 4; i++) {
-      let out = f(this.mix[i]! + f(this.throttle * table[i]![0]));
+      // (motorOutputMixSign: 3D's motors reversed take the mix negated — each one's thrust and torque the other way)
+      let out = f(f(this.mixSign * this.mix[i]!) + f(this.throttle * table[i]![0]));
       if (this.thrustLin !== 0) out = this.applyThrustLinearization(out);
       out = f(this.motorOutputMin + f(this.motorOutputRange * out));
       this.motor[i] = clampf(out, this.motorRangeMin, this.motorRangeMax);

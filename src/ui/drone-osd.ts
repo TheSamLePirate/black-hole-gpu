@@ -34,6 +34,8 @@ export interface DroneOsdState {
   usedMah: number;
   /** the throttle stick [0, 1] */
   throttle: number;
+  /** (21 Dec 2026) its controller in Betaflight's 3D: the throttle signed about the stick's middle (calculateThrottlePercent) */
+  throttle3d?: boolean;
   /** its height over where it took off [m], its speed across the ground [m/s] */
   heightM: number;
   groundMs: number;
@@ -134,6 +136,15 @@ export function osdDistance(m: number, u: Units): string {
 }
 
 /** The OSD's words for a state, in the units shown (ui/unitsys.ts: metric unless imperial). Pure (tests/drone-osd.test.ts). */
+/** (3D) Betaflight's OSD throttle in 3D (core.c calculateThrottlePercent): the stick [0, 1] past its middle's deadband (50 µs),
+ *  in % of either half — negative, the motors reversed; 0 inside the deadband. */
+export function throttlePercent3d(stick01: number): number {
+  const ch = 2 * Math.max(0, Math.min(1, stick01)) - 1;
+  const db = 0.1;
+  const fr = ch > db ? (ch - db) / (1 - db) : ch < -db ? (ch + db) / (1 - db) : 0;
+  return Math.trunc(fr * 100);
+}
+
 export function osdModel(st: DroneOsdState, u: Units): OsdModel {
   const cell = st.cells > 0 ? st.voltage / st.cells : 0;
   const mode = st.crashFlip ? "TURTLE" : st.altHold ? "ALTH" : st.angle ? "ANGL" : st.horizon ? "HOR" : st.airmode ? "AIR" : "ACRO";
@@ -171,7 +182,9 @@ export function osdModel(st: DroneOsdState, u: Units): OsdModel {
     mah: P ? `D ${Math.round(u.alt(P.homeM))}${u.altName}` : `${Math.round(st.usedMah)}MAH`,
     throttle: P
       ? `VS ${u.alt(P.climbMs) >= 0 ? "+" : ""}${u.alt(P.climbMs).toFixed(1)} · ${t("GIMBAL")} ${Math.round(P.gimbalDeg)}°`
-      : `THR ${Math.round(Math.max(0, Math.min(1, st.throttle)) * 100)}`,
+      : st.throttle3d
+        ? `3D THR ${throttlePercent3d(st.throttle)}`
+        : `THR ${Math.round(Math.max(0, Math.min(1, st.throttle)) * 100)}`,
     warning,
     alarm,
     time: `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`,

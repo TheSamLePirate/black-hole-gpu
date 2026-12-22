@@ -1,6 +1,16 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { type GameHost, gameTools } from "../../src/ai/game-tools";
-import { chaseScale, DRONE_KEEP_M, DRONE_WORLD, droneExtraSolids, GIMBAL_MAX_DEG, GIMBAL_MIN_DEG } from "../../src/controller/droneflight";
+import {
+  chaseScale,
+  DRONE_KEEP_M,
+  DRONE_WORLD,
+  drone3dWanted,
+  droneExtraSolids,
+  GIMBAL_MAX_DEG,
+  GIMBAL_MIN_DEG,
+} from "../../src/controller/droneflight";
+import { REVERSAL_RAD_S } from "../../src/drone/dynamics";
+import { advanceFrameClock } from "../../src/frameclock";
 import { isLessonCourse, raceBoards } from "../../src/controller/dronerace";
 import { courseById } from "../../src/drone/courses";
 import { t } from "../../src/i18n";
@@ -1458,4 +1468,204 @@ describe("the explorer's witnesses (rule 3)", () => {
       expect(check(w, "thrIdle", b)).toEqual([]);
     }
   });
+});
+
+// ------------------------------------------------------------------------------------------------------------------------ 3D
+// DSIM-3D:REVERSIBLE (21 Dec 2026, Sam: « manette des gaz relâchée à 50 % : du vrai zéro ; vers le bas, inverser ») — the FPV drone
+// flown by a pad whose throttle is « centre » (input/dronepad.ts, settings.droneThrottle; its flight controller in Betaflight's 3D:
+// fc/mixer.ts set3d), whatever the order of the pad's entries (its stick let go, pushed up, pulled down; the pad gone; the setting
+// changed; the arm switch, the relaunch, ⌫, the time): its controller in 3D exactly when the game wants it (drone3dWanted) once
+// disarmed, the feature never changed armed; armed in 3D only with the stick at its middle (Betaflight's THROTTLE in 3D); its
+// motors reversed only in 3D or the crash flip — and a reversal never while its rotors still spin the other way (dynamics.ts
+// escSense: braked first); relaunched or taken in 3D, its throttle at the middle (no thrust), never its bottom (full reverse); the
+// OSD's « 3D THR » said exactly when its controller flies 3D. Its state bounded (DSIM-1).
+
+const PAD3D_ID = "Test pad (standard)";
+/** the pad's raw frame (lens.ts reads it into the drone's layout): mode 2, the left stick's Y the throttle (down +) */
+const padFrame3d = (ly: number) => ({
+  move: [0, 0, 0, 0] as [number, number, number, number],
+  look: [0, 0] as [number, number],
+  zoom: 0,
+  fast: false,
+  actions: [],
+  active: true,
+  id: PAD3D_ID,
+  held: [] as boolean[],
+  axes: [0, ly, 0, 0],
+  values: [] as number[],
+});
+interface W3 extends W {
+  /** the pad's left stick Y (null: no pad) */
+  ly: number | null;
+}
+/** its frames flown with the pad (tests/helpers/flight.ts flies none): the drone's layout read from it as lens.ts does */
+function fly3d(w: W3, seconds: number) {
+  const c = w.run.c;
+  for (let i = 0; i < Math.round(seconds * 30); i++) {
+    advanceFrameClock(1000 / 30);
+    const pad = w.ly === null ? null : padFrame3d(w.ly);
+    c.dronePadOut = pad ? c.dronePad.step(pad.axes, pad.values, 2, c.s.droneThrottle as "centre") : null;
+    c.flyShip(1 / 30, pad as never);
+    if (Number.isFinite(c.shipTime)) c.time = c.shipTime;
+  }
+}
+// (taken and past its boot grace in the setup: the walk's depth spent on the pad — armed, up, pulled down is depth 3)
+const ACTIONS_3D: readonly ExploreAction<W3>[] = [
+  { id: "arm", run: (w) => (w.said = w.run.c.droneSystem("arm")) },
+  { id: "letGo", run: (w) => (w.ly = 0) },
+  { id: "up", run: (w) => (w.ly = -0.8) },
+  { id: "down", run: (w) => (w.ly = 0.8) },
+  { id: "padGone", run: (w) => (w.ly = null) },
+  { id: "trigger", run: (w) => (w.run.c.s.droneThrottle = w.run.c.s.droneThrottle === "centre" ? "trigger" : "centre") },
+  { id: "relaunch", run: (w) => (w.said = w.run.c.droneRelaunch()) },
+  { id: "release", run: (w) => (w.said = w.run.c.releaseFlight()) },
+  // (parked and taken back: the jet chosen, then the drone)
+  {
+    id: "jetBack",
+    run: (w) => {
+      w.run.c.s.vessel = "f35";
+      fly3d(w, 0.2);
+      w.said = w.d.fly();
+    },
+  },
+];
+
+interface Snap3 {
+  state: DroneCraftState;
+  armed: boolean;
+  f3d: boolean;
+  thr: number;
+}
+const snap3 = (w: W3): Snap3 => {
+  const F = R(w)?.flight;
+  return { state: stateOf(w), armed: !!F?.fc.arming.armed, f3d: !!F?.fc.feature3d, thr: R(w)?.radio.throttle ?? -1 };
+};
+
+function check3d(w: W3, told: string, before?: unknown): { id: string; why: string }[] {
+  const out: { id: string; why: string }[] = [];
+  const r = R(w);
+  if (!r || fleet.active !== "drone") return out;
+  const bad = (why: string) => out.push({ id: "DSIM-3D:REVERSIBLE", why: `${told}: ${why}` });
+  const F = r.flight;
+  const A = F.fc.arming;
+  const b = before as Snap3 | undefined;
+  const settled = told.endsWith(":settled");
+  const s = F.state;
+  if (!fin(s.p) || !fin(s.v) || !fin(s.q) || !fin(s.w)) bad("its state not finite");
+  if (b && settled && b.armed && A.armed && b.f3d !== F.fc.feature3d) bad("3D changed while armed");
+  const want = drone3dWanted(w.run.c.s, false, false, w.ly === null ? null : padFrame3d(w.ly));
+  if (settled && !A.armed && F.fc.feature3d !== want) bad(`disarmed, 3D ${F.fc.feature3d ? "on" : "off"}, wanted ${want}`);
+  // (armed in 3D: the stick at its middle when it armed — Betaflight's THROTTLE, the middle its « low »)
+  if (b && !b.armed && A.armed && F.fc.feature3d && Math.abs(b.thr) >= 0.1)
+    bad(`armed in 3D with the throttle at ${b.thr.toFixed(2)}, not its middle`);
+  if (s.reversed && !F.fc.feature3d && !A.crashFlip && Math.max(...s.rotor) < REVERSAL_RAD_S)
+    bad("its motors reversed, neither 3D nor the turtle, its rotors stopped");
+  // (a new sense taken only with the rotors stopped: braking, its thrust still its old sense's)
+  if (s.reversed !== F.fc.reversed && Math.max(...s.rotor) < REVERSAL_RAD_S && F.fc.arming.armed)
+    bad("its ESCs' sense not taken, the rotors stopped");
+  for (const t of s.thrust) if (s.reversed ? t > 1e-9 : t < -1e-9) bad(`a rotor's thrust ${t.toFixed(3)} N against its sense`);
+  // (taken from parked or none — taken while flown is nothing to do: the throttle the pilot's)
+  const relaunched = !settled && (told === "relaunch" || (told === "take" && (b?.state === "parked" || b?.state === "none")));
+  if (relaunched && F.fc.feature3d && w.run.c.pilot.throttle !== 0.5) bad(`relaunched in 3D, the throttle at ${w.run.c.pilot.throttle}`);
+  const osd = w.run.c.droneOsdState();
+  if (osd && !!osd.throttle3d !== F.fc.feature3d) bad(`the OSD says ${osd.throttle3d ? "3D" : "no 3D"}`);
+  return out;
+}
+
+describe("the drone in 3D explored (DSIM-3D)", () => {
+  const setup3d = (): W3 => {
+    const w = setup() as W3;
+    w.ly = 0;
+    w.run.c.s.droneThrottle = "centre";
+    w.d.fly();
+    fly3d(w, 5.2);
+    return w;
+  };
+  test("DSIM-3D over every order of the pad's entries: its stick, the pad gone, the setting, arming, relaunch, ⌫", () => {
+    const report = explore<W3>({
+      setup: setup3d,
+      actions: ACTIONS_3D,
+      depth: 4,
+      key: (w) => {
+        const F = R(w)?.flight;
+        return [
+          stateOf(w),
+          w.ly,
+          w.run.c.s.droneThrottle,
+          F?.fc.feature3d ? "3d" : "-",
+          F?.state.reversed ? "rev" : "fwd",
+          R(w)?.radio.switches.arm ? "sw" : "-",
+          F ? (F.fc.arming.reasons().includes("BOOT_GRACE_TIME") ? "grace" : "booted") : "-",
+        ].join("|");
+      },
+      before: snap3,
+      check: check3d,
+      settle: (w) => fly3d(w, STEP_S),
+    });
+    expect(report.thrown).toEqual([]);
+    expect(report.counterexamples).toEqual([]);
+    // (flown in 3D and reversed, and out of it: reached)
+    const keys = [...report.reached.keys()];
+    expect(keys.some((k) => k.includes("|3d|rev|"))).toBe(true);
+    expect(keys.some((k) => k.startsWith("air|") && k.includes("|3d|"))).toBe(true);
+    expect(keys.some((k) => k.includes("|-|fwd|"))).toBe(true);
+    console.log(`  drone 3D: ${report.states} states, ${report.transitions} transitions, ${Math.round(report.ms)} ms`);
+  }, 1_800_000);
+
+  test("its witnesses: 3D taken armed, reversed out of 3D, a reversal taken spinning, a relaunch at the bottom — each seen", () => {
+    const w = setup3d();
+    const F = R(w)!.flight;
+    expect(F.fc.feature3d).toBe(true);
+    const b0 = snap3(w);
+    expect(check3d(w, "wait:settled", b0)).toEqual([]);
+    // (3D dropped while armed: seen)
+    w.run.c.droneSystem("arm");
+    fly3d(w, STEP_S);
+    expect(F.fc.arming.armed).toBe(true);
+    const b1 = snap3(w);
+    F.fc.mixer.set3d(false);
+    F.fc.rc.feature3d = false;
+    F.fc.arming.feature3d = false;
+    expect(check3d(w, "letGo:settled", b1).map((x) => x.why)).toContain("letGo:settled: 3D changed while armed");
+    F.fc.mixer.set3d(true);
+    F.fc.rc.feature3d = true;
+    F.fc.arming.feature3d = true;
+    // (pulled down, its rotors spinning: a sense taken at once would push against it — seen through the thrust)
+    w.ly = 0.8;
+    fly3d(w, 0.5);
+    expect(F.state.reversed).toBe(true);
+    expect(check3d(w, "down:settled")).toEqual([]);
+    F.state.thrust[0] = 1;
+    expect(check3d(w, "down:settled").map((x) => x.why)).toContain("down:settled: a rotor's thrust 1.000 N against its sense");
+    F.state.thrust[0] = -1;
+    // (reversed out of 3D and the turtle, the rotors stopped: seen)
+    const fc3 = F.fc.mixer.feature3d;
+    F.fc.mixer.feature3d = false;
+    const rotor = Float64Array.from(F.state.rotor);
+    F.state.rotor.fill(0);
+    F.state.thrust.fill(0);
+    expect(check3d(w, "down:settled").map((x) => x.why)).toContain(
+      "down:settled: its motors reversed, neither 3D nor the turtle, its rotors stopped",
+    );
+    F.fc.mixer.feature3d = fc3;
+    F.state.rotor.set(rotor);
+    // (a relaunch in 3D that left the throttle at its bottom — full reverse at the next arming's stick: seen)
+    w.ly = null;
+    w.run.c.droneRelaunch();
+    expect(check3d(w, "relaunch")).toEqual([]);
+    w.run.c.pilot.throttle = 0;
+    expect(check3d(w, "relaunch").map((x) => x.why)).toContain("relaunch: relaunched in 3D, the throttle at 0");
+    // (its last step's thrust left after the relaunch — reversed, the ESCs forwards again: seen; flight.ts place clears it)
+    R(w)!.flight.state.thrust[1] = -2;
+    expect(check3d(w, "relaunch").map((x) => x.why)).toContain("relaunch: a rotor's thrust -2.000 N against its sense");
+  }, 120_000);
+
+  test("the negative witness: a quiet pad (its stick let go, disarmed) breaks nothing", () => {
+    const w = setup3d();
+    for (let i = 0; i < 4; i++) {
+      const b = snap3(w);
+      fly3d(w, STEP_S);
+      expect(check3d(w, "letGo:settled", b)).toEqual([]);
+    }
+  }, 120_000);
 });

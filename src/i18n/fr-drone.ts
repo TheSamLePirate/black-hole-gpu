@@ -268,8 +268,16 @@ export default {
   "Its stick": "Son manche",
   "As a radio's: down no throttle, up full — the pad's spring holds it at half":
     "Comme une radio : en bas pas de gaz, en haut plein gaz — le ressort de la manette le tient à moitié",
-  "Where a game pad's throttle is for the FPV drone: its right trigger, or the throttle's stick of the stick mode.":
-    "Où sont les gaz du drone FPV sur une manette : la gâchette droite, ou le manche des gaz du mode choisi.",
+  "Centred stick (3D)": "Manche centré (3D)",
+  "Released: no thrust; up: thrust; down: the motors reversed — a 3D drone's":
+    "Relâché : aucune poussée ; en haut : la poussée ; en bas : les moteurs inversés — comme un drone 3D",
+  "Where a game pad's throttle is for the FPV drone. Centred stick: the throttle's stick of the stick mode flies it as a 3D drone — let go, no thrust; pushed up, the thrust; pulled down, the motors spin backwards and push the other way (Betaflight's 3D mode, taken while disarmed). Right trigger: released no throttle. Its stick: as a radio's, its spring holds it at half throttle. A photo drone and ALT HOLD read the centred stick as a climb either way.":
+    "Où sont les gaz du drone FPV sur une manette. Manche centré : le manche des gaz du mode choisi le pilote comme un drone 3D — lâché, aucune poussée ; poussé, la poussée ; tiré vers le bas, les moteurs tournent à l'envers et poussent dans l'autre sens (le mode 3D de Betaflight, pris drone désarmé). Gâchette droite : relâchée, pas de gaz. Son manche : comme une radio, son ressort le tient à mi-gaz. Un drone photo et l'ALT HOLD lisent de toute façon le manche centré comme une montée.",
+  "3D mode: the throttle stick let go is no thrust, pulled down it reverses the motors":
+    "Mode 3D : manche des gaz lâché, aucune poussée ; tiré vers le bas, il inverse les moteurs",
+  "3D mode off": "Mode 3D coupé",
+  "Arm switch on — not armed: let the throttle stick go to its middle (3D)":
+    "Interrupteur d'armement levé — pas armé : lâchez le manche des gaz au centre (3D)",
   "On your radio: its arm switch": "Sur votre radio : son interrupteur d'armement",
   "On your radio: its flight mode switch": "Sur votre radio : son interrupteur de mode",
   "No radio plugged in": "Aucune radio branchée",

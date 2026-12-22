@@ -8,6 +8,7 @@
 import { describe, expect, test } from "bun:test";
 import { ARMING_DISABLED } from "../src/drone/fc/arming";
 import { DroneSim, defaultFcConfig, type FcConfig, idleRadio, type Radio } from "../src/drone/fc/controller";
+import { REVERSAL_RAD_S } from "../src/drone/dynamics";
 import { FPV5_FREESTYLE as af } from "../src/drone/presets";
 
 const DEG = 180 / Math.PI;
@@ -262,6 +263,11 @@ describe("flight", () => {
     s.run(0.01, r);
     expect(s.fc.arming.armed).toBe(false);
     expect(s.fc.arming.lastDisarm).toBe("crashflip");
+    // (the ESCs forwards again once the rotors have stopped — dynamics.ts escSense: a spinning rotor is braked first —, not before)
+    const spinning = Math.max(...s.state.rotor) >= REVERSAL_RAD_S;
+    expect(s.state.reversed).toBe(spinning);
+    s.run(0.3, r);
+    expect(Math.max(...s.state.rotor)).toBeLessThan(REVERSAL_RAD_S);
     expect(s.state.reversed).toBe(false);
     expect(s.fc.arming.reasons()).toContain("CRASHFLIP");
   });

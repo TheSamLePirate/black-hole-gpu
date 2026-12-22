@@ -262,6 +262,26 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2026-12-22 00:30 UTC — Drone FPV : manette en 3D (manche des gaz lâché = zéro, en bas = moteurs inversés) (§19)
+
+- Contribution à la destination : expérience de vol (§19, réponse des commandes) — demande de Sam du 21 déc. : la manette des
+  gaz d'un drone « relâchée à 50 % : du vrai zéro ; vers le bas, inverser ».
+- Réalisé : la `FEATURE_3D` de Betaflight portée depuis sa source (master e1187fde5) dans le contrôleur du drone —
+  [mixer.ts](src/drone/fc/mixer.ts) (`set3d`, `endpoints3d`, `dutyOf3d`, signe du mix, I à zéro 250 ms après inversion),
+  [rc.ts](src/drone/fc/rc.ts), [arming.ts](src/drone/fc/arming.ts) (le milieu = « gaz bas »), [controller.ts](src/drone/fc/controller.ts)
+  (`setFeature3d`, pris désarmé) ; l'inversion physique freine les rotors avant de changer de sens ([dynamics.ts](src/drone/dynamics.ts)
+  `escSense`, la tortue en profite) ; la manette : `droneThrottle` « centre » (défaut), [dronepad.ts](src/input/dronepad.ts),
+  [droneflight.ts](src/controller/droneflight.ts) (`drone3dWanted`, relance au milieu, ALT HOLD en 3D), l'OSD `3D THR ±n`.
+  Défaut trouvé par l'explorateur et corrigé : la relance laissait la dernière poussée des rotors ([flight.ts](src/drone/flight.ts) `place`).
+- Preuves : `tests/dronesim-3d.test.ts` 14/14 (chaque propriété avec son témoin sans 3D) ; DSIM-3D dans
+  `tests/verify/drone-explore.test.ts` (49 états, 333 transitions, 0 contre-exemple, témoins positifs et négatif) ; e2e
+  `drone-pad-3d` 18/18 sur le M1 Max (run `20261222-001538`, captures `docs/progress/drone-sim/3d-*.jpg`) : armé manche lâché et
+  resté au sol, tenu à 10 m à `3D THR 22`, freiné puis inversé, −14,3 m/s, revenu en avant ; dronesim 569 tests ; `check:impact` prouvé (16 explorateurs, 114 tests, 0 échec, 10 min sur 8 cœurs).
+- Limites : `prop.reverse` 0,5 reste estimé (hélices non 3D) ; 3D + ALT HOLD est un choix du jeu (moteurs gardés en avant),
+  Betaflight ne le définit pas ; les recettes des leçons restent écrites pour la gâchette (leurs e2e la fixent) ; le Flypad et
+  les radios ne passent pas en 3D.
+- Suite : si Sam le veut, des hélices 3D symétriques au choix (poussée inverse ≈ 1), une leçon « vol sur le dos ».
+
 ### 2026-12-21 04:20 UTC — « This is Edmunds », le documentaire ; brouillard devant les arbres, oiseaux proches estompés (§19, §7)
 
 - Contribution à la destination : §19 (l'expérience complète montrée, de l'orbite aux biomes, la météo et la lumière fixe d'un monde

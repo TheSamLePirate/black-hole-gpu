@@ -7,7 +7,9 @@
 //     mode 3  left: pitch · roll       right: throttle · yaw
 //     mode 4  left: throttle · roll    right: pitch · yaw
 //   the throttle: the right trigger (released 0, pressed full: the pad's springs centre its sticks) — or, as a radio's, the
-//   throttle's stick (down 0, up full: its spring holds it at half);
+//   throttle's stick (down 0, up full: its spring holds it at half) — or (21 Dec 2026, Sam: « relâchée à 50 %, du vrai zéro ; vers
+//   le bas, inverser ») the stick centred as a 3D drone's: let go no thrust, up the thrust, down the motors reversed — the
+//   flight controller in Betaflight's 3D (fc/mixer.ts set3d), its middle's drift taken out as the other sticks';
 //   A  arm · disarm (U)    X  the flight mode (F)    Y  relaunch (⇧X)    B  the turtle (G — DS4)
 //   (DS13, Sam 11 Dec 2026: every button the drone's)
 //   RB  ALT HOLD (T; a photo drone: its next mode)    LB  the next view (V)
@@ -18,14 +20,14 @@
 
 /** the stick mode (a radio's: which stick does what) */
 export type StickMode = 1 | 2 | 3 | 4;
-export type DroneThrottleSource = "trigger" | "stick";
+export type DroneThrottleSource = "trigger" | "stick" | "centre";
 
 export interface DronePadOut {
   /** roll right +, pitch forward (nose down) +, yaw right + (Betaflight's sticks) */
   roll: number;
   pitch: number;
   yaw: number;
-  /** the throttle 0…1, absolute */
+  /** the throttle 0…1, absolute (« centre »: 0.5 at rest — the 3D drone's no thrust —, 0 full reverse) */
   throttle: number;
   /** (DS7: a photo drone's) the throttle's stick centred [-1, 1], up + — its climb asked —, and the gimbal's tilt asked by the
    *  triggers [-1, 1] (LT up +, RT down −) */
@@ -87,7 +89,11 @@ export class DronePad {
     const at = ([stick, ax]: [0 | 1, 0 | 1]) => axes[stick * 2 + ax] ?? 0;
     // (a stick's Y is down +: forward, up, is −)
     const throttle =
-      source === "trigger" ? Math.min(Math.max(buttons[7] ?? 0, 0), 1) : Math.min(Math.max((1 - (at(L.throttle) ?? 0)) / 2, 0), 1);
+      source === "trigger"
+        ? Math.min(Math.max(buttons[7] ?? 0, 0), 1)
+        : source === "centre"
+          ? Math.min(Math.max((1 + drift(-at(L.throttle))) / 2, 0), 1)
+          : Math.min(Math.max((1 - (at(L.throttle) ?? 0)) / 2, 0), 1);
     const pressed: DronePadOut["pressed"] = [];
     for (const [i, a] of Object.entries(DRONE_PAD_BUTTONS)) {
       const on = (buttons[Number(i)] ?? 0) > 0.5;

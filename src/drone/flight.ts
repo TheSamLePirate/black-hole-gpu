@@ -38,7 +38,7 @@ import { cartToGeodetic, geodeticToCart, WGS84_A, WGS84_F } from "../system/elli
 import { type Airframe, hasBaro } from "./airframe";
 import { AltitudeEstimator } from "./altitude";
 import { boxHit, type Collider, deepestContact, floorUnder, MATERIALS, type Material, newContact } from "./colliders";
-import { defaultEnv, newSimState, type SimEnv, type SimState, stepDynamics } from "./dynamics";
+import { defaultEnv, escSense, newSimState, type SimEnv, type SimState, stepDynamics } from "./dynamics";
 import { type FcConfig, FlightController, gameFcConfig, hoverPwmOf, idleRadio, type Radio } from "./fc/controller";
 import { PHOTO_NAV_HZ, type PhotoPilot } from "./photo";
 import { GyroSensor } from "./sensors";
@@ -363,6 +363,10 @@ export class DroneFlight {
     s.v.fill(0);
     s.w.fill(0);
     s.rotor.fill(0);
+    // (its rotors' last thrust and current gone with their spin: a relaunch reversed in 3D left a reversed thrust under ESCs set
+    // forwards — DSIM-3D, 21 Dec 2026)
+    s.thrust.fill(0);
+    s.current.fill(0);
     s.reversed = false;
     // (new props: a relaunch is a fresh drone)
     s.propHealth.fill(1);
@@ -523,8 +527,8 @@ export class DroneFlight {
     }
     // (DS13: its barometer's height over the ellipsoid — the anchor's height and the local up: a new anchor changes neither)
     if (this.baro) this.fc.altitude = this.baro.step(this.dt, this.anchor.h + s.p[2]!, s.v[2]!);
-    const duty = this.fc.loop(s, r, this.sensor.sample(s, this.dt));
-    s.reversed = this.fc.arming.crashFlip;
+    // (the ESCs' direction — the crash flip's, 3D's —: the rotors braked to a stop before they turn the other way)
+    const duty = escSense(s, this.fc.reversed, this.fc.loop(s, r, this.sensor.sample(s, this.dt)));
     // (DS12: its ground not known since it was set down — it waits there, nothing moves)
     if (!this.seated) return;
     this.contact();

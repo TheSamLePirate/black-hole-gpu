@@ -112,6 +112,8 @@ export class RcProcessor {
   smoothedRxRateHz = 100;
   /** the throttle stick [0, 1] before the curve, and its raw channel */
   throttleStick = 0;
+  /** FEATURE_3D (the flight controller's setFeature3d): the throttle read over the channel's whole travel, not from min_check */
+  feature3d = false;
   readonly channels = new Float64Array(4);
 
   private readonly rx: RxConfig;
@@ -233,8 +235,9 @@ export class RcProcessor {
       const v = Math.abs(rc) < db ? 0 : rc >= 0 ? f(rc - db) : f(rc + db);
       this.rcCommand[a] = f(v / f(1 - db));
     }
-    const mincheck = rcUsToNorm(this.rx.mincheck);
-    const thr = f(f(clampf(ch[3]!, mincheck, 1) - mincheck) / f(1 - mincheck));
+    // (FEATURE_3D: the channel's whole travel, its middle the mixer's no thrust — mixer.ts endpoints3d)
+    const mincheck = this.feature3d ? -1 : rcUsToNorm(this.rx.mincheck);
+    const thr = this.feature3d ? f(f(clampf(ch[3]!, -1, 1) + 1) / 2) : f(f(clampf(ch[3]!, mincheck, 1) - mincheck) / f(1 - mincheck));
     this.throttleStick = thr;
     this.rcCommand[3] = lookupThrottle(this.table, thr);
     this.isRxDataNew = true;

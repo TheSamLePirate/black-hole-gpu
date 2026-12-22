@@ -26,6 +26,7 @@ import { droneVoice, type RotorVoice } from "../audio/drone-voice";
 import { staticKt } from "../drone/prop";
 import { type WorldSources, worldColliders } from "../drone/world-colliders";
 import type { DroneAction } from "../input/dronepad";
+import { FLYPAD_ID } from "../input/flypad";
 import { nearBuildingsSolids, sceneryContact } from "../system/scenery-contact";
 import { cameraFrame } from "../camera";
 import { fleet } from "../fleet";
@@ -352,8 +353,8 @@ function droneStart(this: CameraController, from?: VesselId): string | null {
     droneRemake(prev, s, { lat: g.lat, lon: g.lon, heading: Math.atan2(f[0], f[1]) });
   }
   // (the craft left's ground — a jet landed — not the drone's; its rolling is let go by switchVessel's settleMount, and a planet's
-  // own frame — `local` — is Gargantua's planets' only: never the Earth's)
-  this.pilot.throttle = 0;
+  // own frame — `local` — is Gargantua's planets' only: never the Earth's) — the throttle at its idle (3D: its middle)
+  this.pilot.throttle = this.droneRun?.flight.fc.feature3d ? 0.5 : 0;
   this.pilot.omega = [0, 0, 0];
   this.ourLanded = null;
   this.landed = false;
@@ -471,6 +472,20 @@ function droneSystem(this: CameraController, what: DroneAction): string {
   return this.droneRelaunch();
 }
 
+/**
+ * (21 Dec 2026) The FPV drone flown in Betaflight's 3D: a pad's throttle set to « centre » (settings.droneThrottle) — its stick's
+ * spring holds the middle, the 3D drone's no thrust — and a pad there; never a photo drone (its ESCs do not reverse), a radio's
+ * throttle (its own stick, not centred), the Flypad (its stick read as a radio's — input/flypad.ts).
+ */
+export function drone3dWanted(
+  s: { droneThrottle: string },
+  photo: boolean,
+  radio: boolean,
+  pad: { id?: string; axes?: readonly number[] } | null | undefined,
+): boolean {
+  return !photo && !radio && s.droneThrottle === "centre" && !!pad?.axes && pad.id !== FLYPAD_ID;
+}
+
 /** What the arm switch's place means: disarmed; or on, armed — or why Betaflight will not arm. */
 function droneArmSay(this: CameraController): string {
   const R = flownRun(this);
@@ -479,6 +494,9 @@ function droneArmSay(this: CameraController): string {
   // (Betaflight decides at its next loop: why it would not — the throttle up, tilted, its boot grace —, said now)
   // (its turtle's switch on: Betaflight lifts the upside-down refusal — read at its next loop, not said now)
   const why = R.flight.fc.arming.reasons().filter((r) => r !== "ARM_SWITCH" && !(r === "ANGLE" && R.radio.switches.crashflip));
+  // (3D: the throttle « low » is its middle — the stick let go)
+  if (R.flight.fc.feature3d && why.includes("THROTTLE"))
+    return t("Arm switch on — not armed: let the throttle stick go to its middle (3D)");
   return why.length ? tf("Arm switch on — not armed: {0}", why.map((r) => ARMING_DISABLED_NAMES[r]).join(", ")) : t("Drone armed");
 }
 
@@ -575,7 +593,8 @@ function droneRelaunch(this: CameraController): string {
   R.trail = [];
   const [f0, , u0] = F.localAxes();
   R.view.h = droneHeading(f0, u0, [0, 0, 0]) ?? R.view.h;
-  this.pilot.throttle = 0;
+  // (the throttle at its idle — in 3D its middle, no thrust: its bottom would be the motors reversed in full)
+  this.pilot.throttle = F.fc.feature3d ? 0.5 : 0;
   this.dronePose(this.nowTime());
   // (DS10: a race's start again — the judge waiting at its line)
   droneRaceReset(this);
@@ -780,6 +799,7 @@ function droneOsdState(this: CameraController): DroneOsdState | null {
     usedMah: B.usedMah,
     // (the radio's: what Betaflight flies — the demonstration's too —, not the keys' level alone)
     throttle: (R.radio.throttle + 1) / 2,
+    throttle3d: F.fc.feature3d,
     heightM: F.geodetic().h - R.homeH,
     groundMs: Math.hypot(v[0]!, v[1]!),
     armedS: R.armedS,
@@ -896,6 +916,19 @@ function droneStep(this: CameraController, dt: number, pad: ReturnType<GamepadIn
   // (a game pad — input/dronepad.ts —: its sticks added; its throttle absolute, taken while held or moved: a trigger let go gives
   // the throttle back to the keys at 0)
   const D = this.dronePadOut;
+  // (an FPV radio — input/radio.ts —: its sticks and its throttle are the drone's, as Betaflight sees them; the switches its AUX
+  // ranges hold are its own — the keys for them say so)
+  const RR = this.radioRead?.() ?? null;
+  // (21 Dec 2026, Sam: a pad's throttle « centre » flies the FPV drone as a 3D one — its stick let go no thrust, pulled down the
+  // motors reversed: Betaflight's 3D, taken while disarmed — a radio's throttle, a photo drone's pilot never)
+  const FC = R.flight.fc;
+  const want3d = drone3dWanted(s, photo, !!RR, pad);
+  if (FC.feature3d !== want3d && FC.setFeature3d(want3d)) {
+    this.pilot.throttle = want3d ? 0.5 : 0;
+    this.onPilotMessage?.(
+      want3d ? t("3D mode: the throttle stick let go is no thrust, pulled down it reverses the motors") : t("3D mode off"),
+    );
+  }
   if (D) {
     inp.roll = clamp(inp.roll + D.roll, -1, 1);
     // (pilotInput's pitch: + nose up; the pad's: + forward)
@@ -904,12 +937,12 @@ function droneStep(this: CameraController, dt: number, pad: ReturnType<GamepadIn
     if (photo) {
       climb += D.climb;
       gimbal += D.gimbal;
+    } else if (FC.feature3d) {
+      // (3D: the stick always the throttle — its middle the no thrust —, the keys' as a centred stick of their own added)
+      this.pilot.throttle = clamp(D.throttle + 0.5 * inp.throttle, 0, 1);
     } else if (D.throttle > 0 || D.throttle !== R.padThr) this.pilot.throttle = D.throttle;
     R.padThr = D.throttle;
   }
-  // (an FPV radio — input/radio.ts —: its sticks and its throttle are the drone's, as Betaflight sees them; the switches its AUX
-  // ranges hold are its own — the keys for them say so)
-  const RR = this.radioRead?.() ?? null;
   if (RR) {
     inp.roll = RR.roll;
     inp.pitch = -RR.pitch;
@@ -922,11 +955,10 @@ function droneStep(this: CameraController, dt: number, pad: ReturnType<GamepadIn
   R.radioOwns = RR ? Object.keys(RR.switches) : [];
   // (DS13: ALT HOLD flying — Sam's choice: the height by a centred stick, the pad's left one or the keys' throttle; the channel it
   // makes is the controller's input, read by Betaflight's own law. A radio's throttle stick is its own, as Betaflight's)
-  const FC = R.flight.fc;
   if (!photo && !RR && R.radio.switches.altHold && FC.arming.altHoldMode) {
     const r = altHoldStickThrottle(clamp(inp.throttle + (D?.climb ?? 0), -1, 1), FC.altHold.hover01(), FC.altHold.c.deadband, 0);
-    // (the channel's rcCommand back to the stick: rc.ts maps min_check…2000 µs onto 0…1)
-    const m = (FC.config.rx.mincheck - 1500) / 500;
+    // (the channel's rcCommand back to the stick: rc.ts maps min_check…2000 µs onto 0…1 — in 3D, the whole travel)
+    const m = FC.feature3d ? -1 : (FC.config.rx.mincheck - 1500) / 500;
     this.pilot.throttle = clamp((m + r * (1 - m) + 1) / 2, 0, 1);
   }
   radioFromInput(inp, photo ? (clamp(climb, -1, 1) + 1) / 2 : this.pilot.throttle, R.radio);

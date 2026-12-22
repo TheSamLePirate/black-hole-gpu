@@ -168,7 +168,7 @@ lire();</pre></details>
 <text x="355" y="126" style="fill:var(--mag)">roulis</text><text x="355" y="142" style="fill:var(--mag)">à gauche</text><text x="590" y="126" style="fill:var(--mag)">roulis</text><text x="590" y="142" style="fill:var(--mag)">à droite</text>
 <text x="170" y="256" font-weight="700">manche gauche</text><text x="470" y="256" font-weight="700">manche droit</text></g>
 </svg>
-<figcaption>Le mode 2 (schéma), celui de la manette par défaut. À la manette, les gaz sont par défaut la <b>gâchette droite</b> (relâchée : 0, enfoncée : plein gaz) ; le réglage « Drone : gaz à la manette » les met au manche des gaz (en bas 0, en haut plein gaz ; le ressort le tient à moitié).</figcaption></figure>
+<figcaption>Le mode 2 (schéma), celui de la manette par défaut. À la manette, les gaz sont par défaut (depuis le 21 déc. 2026) le <b>manche des gaz centré, comme un drone 3D</b> : lâché, aucune poussée ; poussé, la poussée ; tiré vers le bas, les moteurs tournent à l’envers. Le réglage « Drone : gaz à la manette » les met aussi à la <b>gâchette droite</b> (relâchée : 0, enfoncée : plein gaz) ou au manche comme une radio (en bas 0, en haut plein gaz ; le ressort le tient à moitié).</figcaption></figure>
 </div>
 </section>
 
@@ -265,7 +265,7 @@ __bh.drone.relaunch();</pre></details>
 <figure><img src="progress/drone-sim/ds3-acro-30ms-fpv.jpg" alt="La même passe en vue FPV" loading="lazy"><figcaption>La même passe en FPV : la ligne d’axe file sous la caméra, 6,0 m, 31 m/s.</figcaption></figure>
 </div>
 <h3>À la manette de jeu</h3>
-<p>Mode 2 par défaut : manche gauche gaz (vertical) et lacet, manche droit tangage et roulis. Les gaz sont la <b>gâchette droite</b> par défaut, ou le manche des gaz (réglage « Drone : gaz à la manette »). <b>A</b> arme ou désarme, <b>X</b> change de mode, <b>Y</b> relance, <b>B</b> la tortue. Une manette Xbox convient telle quelle ; c’est l’entrée de référence de l’essai de Sam, volée par l’e2e <code>drone-pad</code>. Le manche droit pilote le drone ; il ne tourne jamais le regard (la vue reste derrière le drone).</p>
+<p>Mode 2 par défaut : manche gauche gaz (vertical) et lacet, manche droit tangage et roulis. Les gaz sont par défaut le <b>manche centré (3D)</b> : on arme manche lâché, on le pousse pour monter, on le tire pour inverser les moteurs (les hélices freinent jusqu’à l’arrêt, ≈ 0,1 s, puis repartent à l’envers ; l’OSD affiche <code>3D THR</code>, négatif à l’envers). Ou la <b>gâchette droite</b>, ou le manche comme une radio (réglage « Drone : gaz à la manette ») ; les recettes des leçons ci-dessous sont écrites et volées par leurs e2e avec la gâchette. <b>A</b> arme ou désarme, <b>X</b> change de mode, <b>Y</b> relance, <b>B</b> la tortue. Une manette Xbox convient telle quelle ; c’est l’entrée de référence de l’essai de Sam, volée par l’e2e <code>drone-pad</code>. Le manche droit pilote le drone ; il ne tourne jamais le regard (la vue reste derrière le drone).</p>
 <figure><img src="progress/drone-sim/ds3-xbox-en-vol.jpg" alt="Le drone volé à la manette Xbox au-dessus d'une piste" loading="lazy"><figcaption>À la manette Xbox, gâchette droite pour les gaz : ANGL, THR 25, 3,9 m, la vue poursuite derrière le drone.</figcaption></figure>
 <details open><summary>Par <code>__bh</code></summary>
 <pre>__bh.drone.radio();   // null sans radio ; sinon son nom, calibrée ou non, chaque fonction sur sa voie en µs, ce qu'elle commande</pre></details>
@@ -616,7 +616,7 @@ __bh.settings.droneMapRange = 500; // 50, 100, 200, 500, 1000 ou 2000 m</pre></d
 <tr><td>Relancer (ou recommencer la course)</td><td><kbd>⇧</kbd><kbd>X</kbd></td><td>Y</td><td>—</td></tr>
 <tr><td>La tortue</td><td><kbd>G</kbd> (refusée sur le drone photo)</td><td>B</td><td>AUX3 (voie 7) en haut</td></tr>
 <tr><td>Couper la tortue · reprendre la main à la démonstration · lâcher les tenues du drone photo</td><td><kbd>⌫</kbd></td><td>un manche (démonstration)</td><td>un manche (démonstration)</td></tr>
-<tr><td>Les gaz (FPV)</td><td><kbd>⇧</kbd> gauche monte, <kbd>⌥</kbd> gauche descend : ils restent où on les laisse (0 à 100 % en 1,25 s)</td><td>gâchette droite (défaut) ou manche des gaz</td><td>voie 3</td></tr>
+<tr><td>Les gaz (FPV)</td><td><kbd>⇧</kbd> gauche monte, <kbd>⌥</kbd> gauche descend : ils restent où on les laisse (0 à 100 % en 1,25 s)</td><td>manche centré 3D (défaut : lâché 0, en bas l’envers), gâchette droite ou manche des gaz</td><td>voie 3</td></tr>
 <tr><td>Les gaz (drone photo, centrés)</td><td>les touches des gaz tenues : monter, descendre ; relâchées, la hauteur tenue</td><td>manche gauche, centré</td><td>manche des gaz autour de son milieu</td></tr>
 <tr><td>Roulis</td><td><kbd>E</kbd> à droite · <kbd>Q</kbd> <span class="k-az">(A)</span> à gauche</td><td>manche droit</td><td>voie 1</td></tr>
 <tr><td>Tenir sa place contre le vent (leçon 3)</td><td><kbd>W</kbd>/<kbd>S</kbd>, <kbd>Q</kbd>/<kbd>E</kbd> <span class="k-az">(Z/S, A/E)</span></td><td>manche droit (tangage, roulis)</td><td>voies 1 et 2</td></tr>

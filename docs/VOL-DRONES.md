@@ -103,9 +103,17 @@ cours avant de fermer l'écran.
 de tangage commande une vitesse de rotation, pas un angle : le drone garde l'assiette qu'on lui laisse. Nez à 75–80° vers le bas,
 gaz autour de 60 %, il file à 30 m/s au ras du sol (l'e2e `drone-radio` le vole à 6 m au-dessus de la piste du Bourget).
 
-**À la manette de jeu.** Mode 2 par défaut : manche gauche gaz (vertical) et lacet, manche droit tangage et roulis. Les gaz sont
-la **gâchette droite** par défaut (relâchée : 0, enfoncée : plein gaz), ou le manche des gaz (en bas 0, en haut plein gaz ; le
-ressort le tient à moitié) : réglage « Drone : gaz à la manette ». Une manette Xbox convient telle quelle ; c'est l'entrée de
+**À la manette de jeu.** Mode 2 par défaut : manche gauche gaz (vertical) et lacet, manche droit tangage et roulis. Les gaz sont,
+depuis le 21 déc. 2026 et par défaut, le **manche centré (3D)** : lâché au centre, **aucune poussée** ; poussé vers le haut, la
+poussée ; **tiré vers le bas, les moteurs tournent à l'envers** et poussent dans l'autre sens — le mode 3D de Betaflight, celui des
+drones de freestyle 3D. On arme manche lâché (au centre ; en bas, il refuse : `THROTTLE`). Pour tenir un vol stationnaire, le
+manche reste vers 22 % de sa course haute (le 5″ : `3D THR 22` à 10 m, e2e `drone-pad-3d` du 22 déc.) ; pour voler sur le dos, on retourne le drone et on tire le manche. L'inversion n'est pas
+instantanée : les hélices sont freinées jusqu'à l'arrêt (≈ 0,1 s sur un 5″), puis repartent dans l'autre sens ; repassé par le
+centre depuis le bas, le drone reste « à l'envers » au ralenti jusqu'à ce qu'on pousse vers le haut. Les hélices d'un drone
+normal ne poussent qu'à moitié à l'envers (`prop.reverse`). L'OSD l'affiche : `3D THR -45`. Les autres choix du réglage
+« Drone : gaz à la manette » : la **gâchette droite** (relâchée : 0, enfoncée : plein gaz), ou le manche des gaz comme une radio
+(en bas 0, en haut plein gaz ; le ressort le tient à moitié). Le mode 3D se prend drone désarmé (s'il change en vol, au prochain
+désarmement) ; une radio, le Flypad et les drones photo ne le prennent jamais. Une manette Xbox convient telle quelle ; c'est l'entrée de
 référence de l'essai de Sam (DS-S20), volée par l'e2e `drone-pad`. Le manche droit pilote le drone ; il ne tourne jamais le regard
 (la vue reste derrière le drone). Tous ses boutons servent (DS13, disposition choisie par Sam le 11 déc.) :
 
@@ -742,8 +750,9 @@ place, hauteur, cap — (`PhotoPilot.release`) et le dit (« position hold ») ;
   (`radioFromInput`). Roulis à droite +, tangage en avant (nez en bas) +, lacet à droite +. Les gaz vont de 0 à 1, ramenés
   sur [−1, 1].
 - **La manette de jeu** (DS3, `input/dronepad.ts`) : ses manches selon le mode 1–4 (`settings.droneStickMode`, « 2 » par défaut),
-  une dérive de 5 % ignorée ; ses gaz la gâchette droite ou le manche des gaz (`settings.droneThrottle`, `"trigger"` par défaut) —
-  relâchés, les gaz reviennent aux touches ; ses boutons (DS13, `DRONE_PAD_BUTTONS`) : A arme, X change de mode, Y relance, B la
+  une dérive de 5 % ignorée ; ses gaz (`settings.droneThrottle`) : `"centre"` par défaut depuis le 21 déc. 2026 (le manche des gaz
+  centré, sa dérive ôtée : le contrôleur en 3D, ci-dessous), `"trigger"` la gâchette droite — relâchée, les gaz reviennent aux
+  touches —, `"stick"` le manche comme une radio ; ses boutons (DS13, `DRONE_PAD_BUTTONS`) : A arme, X change de mode, Y relance, B la
   tortue, RB ALT HOLD (`droneSystem`) ; LB la vue suivante sans le spectateur, View ⌫, Menu la pause, L3 la carte, R3 une photo
   (`savePNG`), croix ↑ ↓ l'inclinaison FPV ±5° (`droneCamTilt`, 0–60°) ou la nacelle à 0° / −90° (`__bh.drone.gimbal`), croix ← →
   la portée de la carte (`camera.onDronePadAction`, `main.ts`) ; le tableau est en leçon 1. Le chemin générique
@@ -803,6 +812,21 @@ vaisseaux) :
   retourné) — prouvé, avec son témoin à 0, par `tests/dronesim-collide.test.ts`. `droneSystem("turtle")` (G, B de la manette,
   `__bh.drone.turtle`, TARS) bascule l'interrupteur `crashflip` ; une
   radio qui le porte le possède.
+- **Le mode 3D (21 déc. 2026, demande de Sam : « relâchée à 50 %, du vrai zéro ; vers le bas, inverser »).** La `FEATURE_3D` de
+  Betaflight (master e1187fde5), sans BOX3D ni `switched_mode3d` : `rc.ts` lit les gaz sur toute la course de la voie ;
+  `mixer.ts` (`set3d`, `endpoints3d` : `calculateThrottleAndCurrentMotorEndpoints`) met le milieu ± `3d_deadband_throttle`
+  (50 µs) au ralenti dans le sens qu'avaient les moteurs (INVERTED/NORMAL_TO_DEADBAND), au-dessus en avant, en dessous à l'envers
+  (les deux moitiés du DShot 3D, `dutyOf3d` ; le mix négatif, `motorOutputMixSign`), les I remis à zéro 250 ms après une
+  inversion ; `arming.ts` tient le milieu pour « gaz bas » (`calculateThrottleStatus`, `calculateThrottlePercent` en valeur
+  absolue) et refuse le launch control. Choix du jeu, déclaré : ALT HOLD en vol garde les moteurs en avant (son stationnaire est
+  sous la zone morte ; Betaflight ne définit pas 3D + maintien d'altitude), et ne lit pas le milieu comme « gaz bas ». La fonction
+  est prise désarmé (`FlightController.setFeature3d`, faux armé) quand `drone3dWanted` le veut (`droneThrottle` `"centre"`, une
+  manette, ni radio, ni Flypad, ni drone photo) ; prise ou quittée, les gaz vont au milieu ou à 0, et la relance les remet au
+  milieu (pas en bas : ce serait l'inversion à fond). **L'inversion physique** (`dynamics.ts escSense`) : un ESC ne change de sens
+  qu'avec ses rotors presque arrêtés (`REVERSAL_RAD_S`, 30 rad/s) ; avant, il les freine (aucune commande : le freinage actif de
+  `motor.ts`, borné par `decelMax`), le drone gardant son ancien sens — la tortue en profite aussi. Prouvé par
+  `tests/dronesim-3d.test.ts` (les bornes du mixeur, le passage par le milieu, les I, le roulis inversé, l'armement au milieu, un
+  vol qui monte puis s'inverse après freinage, l'OSD — chaque propriété avec son témoin sans 3D) et par DSIM-3D (ci-dessous).
 
 ## 5. L'OSD et les vues
 
@@ -886,7 +910,12 @@ touches aient laissé ; rendue sans avoir armé, elle laisse les gaz du pilote t
   **DSIM-7:NET (DS11)** : à chaque état, ce que la salle reçoit du drone (`droneNet`, `netOwnState`) : rien tant qu'il n'est pas
   piloté ; piloté, sa place celle du drone (à 5 cm près, pas celle du jet d'où il a été pris), armé comme son contrôleur, son
   châssis le sien, ses moteurs et ses hélices ceux de son vol, dans les bornes du fil, et relu du fil comme un drone. Il a vu la
-  moyenne signée du propwash (négative la moitié du temps) avant qu'elle ne parte.
+  moyenne signée du propwash (négative la moitié du temps) avant qu'elle ne parte. **DSIM-3D:REVERSIBLE (21 déc. 2026)** : les
+  entrées d'une manette en « centre » (manche lâché, poussé, tiré ; manette partie ; le réglage changé ; armer, ⇧X, ⌫, le temps),
+  profondeur 5 (63 états, 440 transitions) : le contrôleur en 3D exactement quand le jeu le veut une fois désarmé, jamais changé
+  armé ; armé en 3D seulement manche au milieu ; moteurs inversés seulement en 3D ou en tortue, jamais une poussée contre le sens
+  de ses rotors ; relancé ou repris en 3D, les gaz au milieu ; l'OSD dit « 3D » exactement quand il vole en 3D. Il a trouvé un
+  défaut : la relance laissait la dernière poussée (inversée) des rotors sous des ESC remis en avant — `flight.ts place` l'efface.
 - **Le domaine de mutation `race`** (DS10) prouve ces preuves des courses ; **le domaine `lesson`** (DS10b) celles des leçons ;
   **le domaine `dronenet`** (DS11) celles du réseau : le bloc du fil, sa lecture entre deux échantillons, ce que le drone envoie,
   le modèle et la voix du drone d'un autre, la course de salle (parcours, couloirs, résultats confirmés), la carte Crew.

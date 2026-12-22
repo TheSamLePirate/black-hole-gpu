@@ -15,12 +15,12 @@
 
 import type { Airframe } from "../airframe";
 import { AltHold, type AltHoldConfig, ALTHOLD_TASK_HZ, defaultAltHoldConfig } from "./althold";
-import { defaultEnv, hoverDuty, type SimEnv, type SimState, newSimState, stepDynamics } from "../dynamics";
+import { defaultEnv, escSense, hoverDuty, type SimEnv, type SimState, newSimState, stepDynamics } from "../dynamics";
 import { GyroSensor } from "../sensors";
 import { Arming, type ArmingConfig, defaultArmingConfig, noSwitches, type Switches } from "./arming";
 import { defaultGyroConfig, Gyro, type GyroConfig } from "./gyro";
 import { type Attitude, attitudeOf, newAttitude } from "./imu";
-import { defaultMixerConfig, dutyOf, Mixer, type MixerConfig } from "./mixer";
+import { defaultMixerConfig, dutyOf, dutyOf3d, Mixer, type MixerConfig } from "./mixer";
 import { defaultPidProfile, PidController, type PidProfile } from "./pid";
 import { defaultRatesProfile, type RatesProfile } from "./rates";
 import { defaultFeedforwardConfig, defaultRxConfig, type FeedforwardConfig, RcProcessor, type RxConfig } from "./rc";
@@ -112,6 +112,8 @@ export class FlightController {
   readonly attitude: Attitude = newAttitude();
   /** the ESCs' duty after the last loop [0, 1] */
   readonly duty = new Float64Array(4);
+  /** the ESCs' sense the last loop asked: reversed — the crash flip's (DShot's reversed direction), or 3D's lower range */
+  reversed = false;
   /** the controller's clock [µs] (an integer: the loop's period added each loop) */
   timeUs = 0;
   loops = 0;
@@ -151,6 +153,21 @@ export class FlightController {
       this.config.pid = c.pid;
       this.pid.setGains(c.pid);
     }
+  }
+
+  /** FEATURE_3D on the flight controller (Betaflight's `feature 3D`, taken at its reboot: here only disarmed — false when armed,
+   *  nothing changed). Its throttle's middle is then no thrust, its lower half the motors reversed (mixer.ts). */
+  setFeature3d(on: boolean): boolean {
+    if (this.mixer.feature3d === on) return true;
+    if (this.arming.armed) return false;
+    this.mixer.set3d(on);
+    this.rc.feature3d = on;
+    this.arming.feature3d = on;
+    return true;
+  }
+
+  get feature3d(): boolean {
+    return this.mixer.feature3d;
   }
 
   /** One PID loop over the drone's state (read only: its rates, attitude, rotors); the duty is left in `duty`. `gyroDps`: the
@@ -193,7 +210,8 @@ export class FlightController {
       const h = this.altitude;
       this.altHold.update(a.altHoldMode && h !== null, {
         rcThrottle: this.rc.rcCommand[3]!,
-        throttleLow: a.throttleIsLow,
+        // (3D: the middle's « low » is no hold's descent — the game's choice, mixer.ts endpoints3d)
+        throttleLow: a.throttleIsLow && !a.feature3d,
         altCm: h?.altCm ?? 0,
         velCmS: h?.velCmS ?? 0,
         accCmS2: h?.accCmS2 ?? 0,
@@ -238,7 +256,14 @@ export class FlightController {
       },
       this.pid,
     );
-    for (let m = 0; m < 4; m++) this.duty[m] = dutyOf(motor[m]!);
+    if (this.mixer.feature3d) {
+      // (DShot 3D: the four in the same range — the mixer's sense —, a stopped one in none)
+      this.reversed = this.mixer.mixSign < 0;
+      for (let m = 0; m < 4; m++) this.duty[m] = Math.abs(dutyOf3d(motor[m]!));
+    } else {
+      this.reversed = a.crashFlip;
+      for (let m = 0; m < 4; m++) this.duty[m] = dutyOf(motor[m]!);
+    }
     this.timeUs = t + this.config.looptimeUs;
     this.loops++;
     return this.duty;
@@ -268,9 +293,8 @@ export class DroneSim {
   step(radio: Radio): void {
     const g = this.sensor ? this.sensor.sample(this.state, this.dt) : undefined;
     const duty = this.fc.loop(this.state, radio, g);
-    // the ESCs' direction follows the crash flip (set while the motors are stopped: at arming, at disarming)
-    this.state.reversed = this.fc.arming.crashFlip;
-    stepDynamics(this.af, this.state, duty, this.env, this.dt);
+    // the ESCs' direction: the crash flip's or 3D's, the rotors braked to a stop before they turn the other way (dynamics.ts)
+    stepDynamics(this.af, this.state, escSense(this.state, this.fc.reversed, duty), this.env, this.dt);
   }
 
   /** `seconds` of flight with this radio (a whole number of loops). */

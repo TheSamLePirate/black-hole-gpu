@@ -90,6 +90,29 @@ export function newSimState(af: Airframe, soc = 1): SimState {
   };
 }
 
+/** Under this rotor speed [rad/s] (≈ 290 rpm) an ESC takes a new direction: a spinning rotor is braked to it first. */
+export const REVERSAL_RAD_S = 30;
+const escDuty = new Float64Array(8);
+
+/**
+ * The ESCs' direction asked (`reversed`: the crash flip's DShot command, 3D's lower range) taken by the rotors: at once when they
+ * are all but stopped, else the ESCs brake them (no drive — the active braking of their complementary PWM, motor.ts — bounded by
+ * their deceleration) and the drone keeps its old sense meanwhile: a 3D reversal costs the rotors' spin-down, ≈ 0.1 s on a 5″.
+ * Returns the duty the motors get (`duty` itself, or zeros while braking).
+ */
+export function escSense(s: SimState, reversed: boolean, duty: Float64Array): Float64Array {
+  if (reversed === s.reversed) return duty;
+  let spin = 0;
+  for (let i = 0; i < s.rotor.length; i++) spin = Math.max(spin, s.rotor[i]!);
+  if (spin < REVERSAL_RAD_S) {
+    s.reversed = reversed;
+    return duty;
+  }
+  const out = duty.length <= escDuty.length ? escDuty.subarray(0, duty.length) : new Float64Array(duty.length);
+  out.fill(0);
+  return out;
+}
+
 export function defaultEnv(): SimEnv {
   return { rho: 1.225, g: 9.80665, wind: new Float64Array(3) };
 }
