@@ -78,6 +78,10 @@ export type Attitude = { pitchDeg: number; bankDeg: number; altSea: number; lat:
 
 /** One environment set and awaited: the F-35 made active first (E2E-VOLS rule 3), placed, its holds engaged, the kernels then the
  *  data awaited (capped, said), the place asserted. `since`: the page's clock when it was set (its compiles counted from it). */
+/** the caps of the kernels' waits [s] (env KERNELS_MAX_S, KERNELS_AGAIN_S): 240 and 60 by default — the Macs' */
+const KERNELS_MAX_S = Number(process.env.KERNELS_MAX_S ?? 240);
+const KERNELS_AGAIN_S = Number(process.env.KERNELS_AGAIN_S ?? 60);
+
 export async function placeEnv(app: App, e: Env, dataMaxS = 60): Promise<{ missing: string[]; since: number; attitude: Attitude }> {
   const missing: string[] = [];
   // (E2E-VOLS §5.3: frozen, the change applied by 5 steps — its runway's line-up done before the placing —, placed, 10 steps in the
@@ -96,15 +100,16 @@ export async function placeEnv(app: App, e: Env, dataMaxS = 60): Promise<{ missi
     if (!h.ap || !h.athr) missing.push(`autopilot ${h.ap} / autothrottle ${h.athr} — ${h.note}`);
   }
   // (the kernels first, then the data; capped and said — complete: nothing compiling, no stand-in, no waiting sky)
-  const kernels = await app.waitOptional(KERNELS_IN, 240_000);
-  if (kernels === null) missing.push(`kernels still compiling at 240 s: ${await app.js<string>(COMPILING)}`);
+  // (KERNELS_MAX_S: a machine whose D3D12 compiles take minutes — louis-pc, ≈ 550 s for the Earth's kernels, 22 Dec 2026 — waits longer)
+  const kernels = await app.waitOptional(KERNELS_IN, KERNELS_MAX_S * 1000);
+  if (kernels === null) missing.push(`kernels still compiling at ${KERNELS_MAX_S} s: ${await app.js<string>(COMPILING)}`);
   if (e.earth) {
     if ((await app.waitOptional("__bh.renderer.earthSettled", dataMaxS * 1000)) === null)
       missing.push(`Earth data not settled at ${dataMaxS} s`);
   } else await Bun.sleep(2000);
   // (the data in may have asked kernels again: once more, shorter)
-  if ((await app.waitOptional(KERNELS_IN, 60_000)) === null && kernels !== null)
-    missing.push(`kernels asked after the data, still compiling at 60 s: ${await app.js<string>(COMPILING)}`);
+  if ((await app.waitOptional(KERNELS_IN, KERNELS_AGAIN_S * 1000)) === null && kernels !== null)
+    missing.push(`kernels asked after the data, still compiling at ${KERNELS_AGAIN_S} s: ${await app.js<string>(COMPILING)}`);
   const attitude = await app.js<Attitude>(ATTITUDE);
   // (the place asserted — E2E-VOLS §7: a test over Chamonix measured a hull on the stars): the F-35 flown, near its placing
   if (e.earth && e.at && attitude) {

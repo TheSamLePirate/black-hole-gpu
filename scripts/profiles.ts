@@ -6,13 +6,15 @@
 //   bun scripts/profiles.ts --write    regenerate src/quality/profiles-data.ts
 //   bun scripts/profiles.ts --check    profiles-data.ts as the sheets give it
 
+import { resolve } from "node:path";
 import { readdirSync } from "node:fs";
 import { classifyEnv, type EnvId, type EnvSignals } from "../src/quality/environment";
 import { ENV_PLACES } from "../src/quality/env-places";
 import type { Settings } from "../src/settings";
 import { type EnvCosts, MACHINE_CLASSES, optimise, type Profile } from "../src/quality/profiles";
 
-const ROOT = new URL("..", import.meta.url).pathname;
+// (a path, not a URL's pathname: on Windows that is "/C:/…" — the machine kit failed there, 22 Dec 2026)
+const ROOT = `${resolve(import.meta.dir, "..")}/`;
 const DIR = `${ROOT}docs/progress/reglages-machines/couts-env`;
 const DATA = `${ROOT}src/quality/profiles-data.ts`;
 const args = new Set(process.argv.slice(2));

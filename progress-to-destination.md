@@ -25,12 +25,17 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 22 déc. 05:40 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 22 déc. 07:45 UTC)
 
 **Usine de données (22 déc., analyse + U0)** — [ANALYSE-USINE-DONNEES](docs/ANALYSE-USINE-DONNEES-2026-12-22.md). U0 a été
 mesuré sur M1 Max : le paquet Luxembourg retire de 3 à 10 fois le calcul des cellules et donne 2,5 fois plus de triangles
 proches ; il n'apporte aucun gain établi en temps sur cette machine. Suite : la mesure sur iPad ou kerr-mini, puis U1
 (Toulon-Hyères et Paris préparés sur s1).
+
+**PC Windows/NVIDIA louis-pc (22 déc., campagne)** — la Terre met 6 à 9 min avant d'être établie, et ses gros noyaux sont
+recompilés à chaque lancement (pas de cache D3D12 ; cause non établie, un cache de 512 Mo n'y change rien). Le kit tourne
+sous Windows (palier 3). Contrats 11/17 : les échecs viennent des délais pendant les compilations, aucun défaut d'interface
+n'est établi. Suite : des noyaux de la Terre plus petits, les contrats avec des délais adaptés, la classe `louis-pc` (Sam).
 
 **Monuments du monde (20 déc., fusionnés dans main le 20 déc.)** — un exemple SIG chargé par défaut, refait
 le 20 déc. à 04 h UTC : **22 monuments, tous texturés** (modèles CC BY crédités, leur texture cuite par Blender en une image
@@ -266,6 +271,52 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-22 07:45 UTC — Campagne Windows/NVIDIA sur louis-pc : compilations, kit machine, contrats (§8, §15 J0, PLAN-REGLAGES-MACHINES E)
+
+- Contribution à la destination : les premières mesures du jeu sur un vrai PC Windows à carte NVIDIA (RTX 4060 Laptop,
+  Chrome D3D12). Elles comptent pour la preuve EW3 du chantier E et pour « anticiper les compilations » (§8). Sur cette
+  machine, l'attente de compilation est le premier défaut du parcours.
+- Réalisé :
+  - Le kit machine et les profils tournent sous Windows. `scripts/machine-kit.ts` et `scripts/profiles.ts` construisaient
+    leur racine avec un chemin `/C:/…`, d'où un `mkdir 'C:'` EPERM ; ils prennent maintenant un vrai chemin.
+  - Les attentes de compilation des environnements e2e sont réglables (`KERNELS_MAX_S`, `KERNELS_AGAIN_S` dans
+    `tests/e2e/lib/environments.ts`, défauts inchangés à 240 s et 60 s).
+  - Nouvelle sonde `tests/e2e/probes/zz-shader-determinism.e2e.test.ts` : elle compare le texte WGSL de chaque module
+    d'un lancement à l'autre.
+  - Fiche du kit : `docs/progress/reglages-machines/kit/louis-pc-2026-12-22.json` et ses trois images.
+  - Lignes du carnet ajoutées : `compilations.md` et `machines.md`.
+- Preuves (mesuré, un passage chacun, runs remote.ts sur louis-pc) :
+  - `kc-warm` (froid puis relance sur le même profil) :
+    - Terre raster : établie en 544 s, puis 395 s à la relance. `main`, `shade` et `env` sont recompilés à chaque
+      lancement.
+    - Kerr : 37 s puis 0 s.
+    - `main` du trou de ver : 139 s puis 0,4 s.
+    - Facteur par rapport au proxy D3D12 : ×2,9 à ×3,9.
+  - `kc-bigcache` : un cache GPU de 512 Mo ne change rien (hypothèse du cache trop petit réfutée).
+  - Sonde de déterminisme : le texte WGSL est identique entre lancements (48/48 modules sur ce Mac, 46/46 sur le PC).
+  - `kit2` : 4/4.
+    - Palier 3.
+    - Orbite p95 16,1 ms.
+    - Gargantua p95 16 ms, 12,4 ms estimés au profil proposé.
+  - Contrats : 11/17.
+    - `ui-graph-census` et `ui-walk` passent.
+    - Les autres échouent sur leurs délais, pendant que les compilations du traceur bloquent la page. Aucun défaut
+      d'interface propre à Windows n'est établi.
+  - `--sheet` sur le Kerr Bench du 21 déc. : 7 environnements sur 10 n'étaient pas établis, donc le bench de ce PC mesure
+    des images de remplacement.
+- Non vérifié :
+  - Pourquoi Dawn/Chrome ne garde pas les gros pipelines D3D12 entre deux lancements. La cause n'est pas établie ; pistes :
+    taille du blob, écriture sur disque, clé du pipeline.
+  - Le relief du kit : le F-35 a dérivé de 63 km pendant l'attente.
+  - La puce Intel de ce PC : la tester change un réglage de Louis.
+  - Les sondes de qualité mer et nuit : incomplètes.
+- Suite :
+  - Découper les gros noyaux de la Terre, pour le cache et pour le temps de compilation (en accord avec les « noyaux
+    petits »).
+  - Relancer les contrats avec des délais adaptés.
+  - Refaire le relief du kit avec l'horloge figée.
+  - La classe `louis-pc` : plancher et visée à décider par Sam.
 
 ### 2026-12-22 05:40 UTC — Usine de données, U0 : le Luxembourg avec et sans ses cellules préparées (§8, §7)
 

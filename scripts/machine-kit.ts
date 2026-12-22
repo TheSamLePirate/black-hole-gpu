@@ -17,6 +17,7 @@
 // profiles are optimised from them as from the e2e's, and `--write-sheet` writes it into couts-env/ (then `bun scripts/profiles.ts
 // --write` takes it, once its class is in MACHINE_CLASSES).
 
+import { resolve } from "node:path";
 import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { hostname } from "node:os";
 import { costSheetOf, readReport, SCHEMA as BENCH_SCHEMA } from "../src/bench/report";
@@ -25,7 +26,8 @@ import { ENV_PLACES } from "../src/quality/env-places";
 import { cleanSheet, judgeSheet, SHEET_FORMAT } from "../src/quality/machine-sheet";
 import { type EnvCosts, MACHINE_CLASSES, type MachineFingerprint, optimise, proposeClass, recogniseMachine } from "../src/quality/profiles";
 
-const ROOT = new URL("..", import.meta.url).pathname;
+// (a path, not a URL's pathname: on Windows that is "/C:/…" — the machine kit failed there, 22 Dec 2026)
+const ROOT = `${resolve(import.meta.dir, "..")}/`;
 const arg = (k: string) => {
   const i = process.argv.indexOf(k);
   return i > 0 ? process.argv[i + 1] : undefined;
