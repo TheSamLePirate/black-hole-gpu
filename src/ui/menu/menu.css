@@ -140,3 +140,46 @@
     transform: none;
   }
 }
+
+/* ---- the GPU help (ui/gpu-tip.ts): a Windows laptop on its integrated GPU — the title's card, the help's page */
+.gpu-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  max-width: 560px;
+  padding: 10px 12px 10px 16px;
+  border: 1px solid color-mix(in srgb, var(--m-amber) 45%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--m-amber) 9%, var(--m-surface));
+}
+.gpu-card-text { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.gpu-card-text b { color: var(--m-warm); font-weight: 600; }
+.gpu-card-text small { color: var(--m-dim); }
+.gpu-help {
+  max-width: 720px;
+  padding: 16px 20px;
+  border-radius: 12px;
+  background: var(--m-surface);
+  border: 1px solid var(--m-line);
+  color: var(--m-ink);
+  overflow: auto;
+  max-height: 70vh;
+}
+.gpu-help h3 { margin: 0 0 8px; font-size: 20px; color: var(--m-warm); }
+.gpu-help h4 { margin: 16px 0 4px; font-size: 15px; color: var(--m-amber); }
+.gpu-help p { margin: 4px 0; line-height: 1.45; color: var(--m-ink); }
+.gpu-help .gpu-lead, .gpu-help .gpu-after { color: var(--m-dim); }
+.gpu-help .gpu-now { font-family: "JetBrains Mono", monospace; font-size: 13px; color: var(--m-hint); }
+.gpu-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 6px; }
+.gpu-row.gpu-end { justify-content: flex-end; margin-top: 14px; }
+.gpu-flag {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 13px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.06);
+  user-select: all;
+}
+.tt-page.tt-gpu { display: flex; flex-direction: column; gap: 18px; }
+.pls-gpu { display: block; }
+.pls-gpu-warn { color: var(--m-amber); font-style: normal; margin-left: auto; margin-right: 6px; }

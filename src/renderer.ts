@@ -180,6 +180,7 @@ import {
   type ProfileValues,
 } from "./quality-policy";
 import { adapterId, guessTier, rememberedLevel, tierAt, type Tier } from "./tier";
+import { gpuChoice } from "./gpu-choice";
 import { GOPRO, GOPRO_F, GOPRO_SRC_TAN } from "./lens";
 import displayWGSL from "./shaders/display.wgsl" with { type: "text" };
 import {
@@ -2767,6 +2768,13 @@ export class Renderer {
       (k, ms) => gpuDiagnostics.record("adapter-retry", `no adapter at try ${k + 1}: again in ${ms} ms`),
     );
     if (!adapter) throw new Error(t("No WebGPU adapter found."));
+    // (which GPU, said at once — a Windows laptop on its integrated GPU is told how to move to the dedicated one before
+    // the shaders' long compile there, not after it: gpu-choice.ts)
+    gpuChoice.observe({
+      vendor: adapter.info?.vendor ?? "",
+      architecture: adapter.info?.architecture,
+      description: adapter.info?.description,
+    });
     gpuDiagnostics.setContext({
       adapter: {
         vendor: adapter.info?.vendor,

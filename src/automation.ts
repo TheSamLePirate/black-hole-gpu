@@ -123,6 +123,7 @@ import { censusRings } from "./system/zone-cells";
 // (PLAN-RENDU-VIDEO-AAA RV1: `flightReady` is the world's readiness, owned by studio/readiness.ts)
 import { worldReadiness } from "./studio/readiness";
 import { studioSummary } from "./studio/studio";
+import { type AdapterSeen, gpuChoice } from "./gpu-choice";
 
 /** the A320 deck's picker (a320DeckAt: the controls seen from the seat) */
 let deckPick: DeckPicker | null = null;
@@ -976,6 +977,21 @@ export function installBh(c: BhContext) {
       /** PLAN-PHARES-AAA — the lighthouses: `state()`, `near(n)`, `info(id)`, `find(query, n)`, `look(id, { dist, bearing, up })`
        *  (docs/BH-API.md) */
       lighthouses: c.lighthouses,
+      /** which GPU the game draws on, and the help for a Windows laptop on its integrated one (gpu-choice.ts, ui/gpu-tip.ts):
+       *  `state()` the verdict ({ kind: "integrated" | "fixed" | "ok", label, … }, null before the adapter), `dismiss()` the
+       *  title's card put away (the title's « Don't show again »), `reset()` all forgotten, `simulate(adapter, userAgent?)` a lever
+       *  of test — the verdict of an adapter as a Windows Chrome would give it (`{ vendor: "intel", architecture: "gen-12lp" }`),
+       *  kept as a real start keeps it: the next `simulate` of a dedicated GPU is then "fixed" */
+      gpuChoice: {
+        state: () => gpuChoice.verdict,
+        dismiss: () => gpuChoice.dismiss(),
+        reset: () => gpuChoice.reset(),
+        simulate: (a: AdapterSeen, userAgent?: string) =>
+          gpuChoice.observe(
+            a,
+            userAgent ?? "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36",
+          ),
+      },
       loads: {
         report: () => loadRegister.report(),
         reset: () => loadRegister.reset(),

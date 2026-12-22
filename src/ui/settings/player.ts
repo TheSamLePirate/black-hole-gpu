@@ -10,6 +10,8 @@
 import { lang, onLangChange, setLang, t, type Text, tr } from "../../i18n";
 import { QUALITY, type Quality, type Settings } from "../../settings";
 import { button, el, h } from "../kit";
+import { gpuChoice } from "../../gpu-choice";
+import { gpuHelp, gpuRowHint } from "../gpu-tip";
 import type { MenuAction } from "../menu/actions";
 import { glyph, onInputChange, watchInput } from "../menu/glyphs";
 import { type MenuScreen, MenuRouter } from "../menu/router";
@@ -417,6 +419,39 @@ export class PlayerSettings {
               }),
             ),
           );
+      }
+      if (this.tab === "graphics") {
+        // (the card the game draws on, and the way to a Windows laptop's dedicated one — gpu-tip.ts: always here, the
+        // title's card may have been put away)
+        const v = gpuChoice.verdict;
+        const title: Text = { fr: "Carte graphique", en: "Graphics card" };
+        const b = h(
+          "button",
+          { class: "m-item tt-act", type: "button", "data-testid": "settings-gpu", "data-focus-id": "gpu", "data-gpu": v?.kind ?? "" },
+          h(
+            "span",
+            { class: "tt-act-row" },
+            el("span", "", tr(title)),
+            v?.kind === "integrated" ? el("em", "pls-gpu-warn", "⚠") : null,
+            el("em", "pz-chev", "›"),
+          ),
+          el("small", "", v?.label ?? "…"),
+        );
+        b.addEventListener("click", () =>
+          this.router?.push({
+            id: "settings:gpu",
+            build: () =>
+              h(
+                "div",
+                { class: "tt-page pls-page", "data-testid": "settings-gpu-page" },
+                h("header", { class: "pls-head" }, h("h2", { class: "pz-title" }, tr(title))),
+                h("div", { class: "pls-body pls-gpu" }, gpuHelp(gpuChoice.verdict, { toast: (s) => this.d.toast(s) })),
+                this.prompts([["back", T.back]]),
+              ),
+          }),
+        );
+        b.addEventListener("focus", () => this.explainText(explain, tr(title), gpuRowHint()));
+        add(b);
       }
       for (const g of rowsOf(this.tab, this.d.settings)) {
         rows.push(el("h4", "tt-group", tr(g.title)));

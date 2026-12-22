@@ -346,8 +346,9 @@ import {
   lightOn,
   profiled,
 } from "./quality-policy";
-import { cappedRatio, windowsIntegratedGpu } from "./tier";
-import { gpuTipText } from "./ui/gpu-tip";
+import { cappedRatio } from "./tier";
+import { gpuFixedText, gpuToastText } from "./ui/gpu-tip";
+import { gpuChoice } from "./gpu-choice";
 import { cpuProf } from "./perf";
 import { verifyMonitor } from "./verify/runtime";
 import { GOPRO, goproRenderFov, goproRowShare } from "./lens";
@@ -672,6 +673,7 @@ async function main() {
     // (CM3: a launch low over the Earth waits for its ground too, 15 s at most — ui/entry.ts)
     entry: (show, launch) => gameEntry.play(show, launch, () => renderer.departureReady()),
     depart: titleDepart,
+    toast: (s) => panel.toast(s),
   });
   {
     const p = new URLSearchParams(location.hash.slice(1));
@@ -12560,23 +12562,18 @@ async function main() {
   let jitterStep: number | null = null;
   renderer.onSubmitDone = (sub, done) => jitterProbe.submitted(sub, done);
 
-  // (a Windows laptop drawing on its integrated GPU — Chrome ignores the page's "high-performance" there —: said once, with the
-  // way to the dedicated one; the same words in TARS's state and the diagnostic — docs/PLAN-LEAN-TRACER-KERNELS.md P2)
-  const GPU_TIP_KEY = "kerr.gpuTip";
+  // (a Windows laptop drawing on its integrated GPU — Chrome ignores the page's "high-performance" there —: at the first
+  // image, a toast pointing to Settings › Graphics › Graphics card, each start until put away — unless the title showed
+  // its card; the next start on the dedicated GPU confirmed once. gpu-choice.ts, ui/gpu-tip.ts; TARS's state: game/tools.ts)
   const gpuTip = () => {
-    const a = renderer.adapter;
-    if (!a) return;
-    const which = windowsIntegratedGpu({
-      userAgent: navigator.userAgent,
-      vendor: a.vendor,
-      description: a.description,
-      architecture: a.architecture,
-    });
-    if (!which) return;
-    gpuDiagnostics.record("integrated-gpu", `${a.vendor} ${a.description}`.trim());
-    if (store.get(GPU_TIP_KEY)) return;
-    store.set(GPU_TIP_KEY, "1");
-    panel.toast(gpuTipText());
+    const v = gpuChoice.verdict;
+    if (v?.kind === "integrated") {
+      gpuDiagnostics.record("integrated-gpu", v.label);
+      if (!v.dismissed && !titleScreen.isOpen) panel.toast(gpuToastText());
+    } else if (v?.kind === "fixed") {
+      panel.toast(gpuFixedText(v.label));
+      gpuChoice.acknowledge();
+    }
   };
   const loop = (now: number) => {
     if (startupFailed) return;

@@ -60,6 +60,8 @@ import { CREDITS, whoOf } from "./credits";
 import { CRAFT, launchShip, type ShipItem, sheetLines, shipItems } from "./ship";
 import { DRONES, type DroneItem, droneItems, droneSheetLines, launchDrone } from "./drone";
 import type { DronePresetId } from "../../drone/tuning";
+import { gpuChoice } from "../../gpu-choice";
+import { gpuHelp, gpuTitleCard } from "../gpu-tip";
 
 /** By plane's tabs (E4) */
 type PlaneTab = "free" | "combat" | "school" | "challenges";
@@ -226,6 +228,8 @@ export interface TitleDeps {
    *  flight's airfield (and its start), On foot's place on the Earth —: the Earth's maps and its relief asked meanwhile; null
    *  when none any more (another mode, another tab, the title closed without that launch) */
   depart?(at: TitleDeparture | null): void;
+  /** a short message (the GPU help's "address copied") */
+  toast?(text: string): void;
 }
 
 /** CM3: a departure known on the title — an airfield (its code, the start chosen) or a place on the Earth [°] */
@@ -248,6 +252,8 @@ export class TitleScreen {
   private lastMode: Mode | null = null;
   private unInput: (() => void) | null = null;
   private unLang: (() => void) | null = null;
+  /** the GPU's verdict followed (gpu-choice.ts): the title's card comes as soon as the adapter is known */
+  private unGpu: (() => void) | null = null;
 
   constructor(private d: TitleDeps) {}
 
@@ -286,6 +292,14 @@ export class TitleScreen {
     });
     // (the language changed: the screen shown drawn again in it)
     this.unLang = onLangChange(() => this.router?.refresh());
+    // (the GPU's verdict: the main page redrawn when it changes — its card; the help put away: back from its screen)
+    let first = true;
+    this.unGpu = gpuChoice.onChange((v) => {
+      if (first) return void (first = false);
+      const at = this.router?.current;
+      if (at === "title") this.router?.refresh();
+      else if (at === "gpu" && (v?.kind !== "integrated" || v.dismissed)) this.router?.back();
+    });
   }
 
   close() {
@@ -296,6 +310,8 @@ export class TitleScreen {
     this.onBack = null;
     this.unLang?.();
     this.unLang = null;
+    this.unGpu?.();
+    this.unGpu = null;
     this.unInput?.();
     this.unInput = null;
     const r = this.router;
@@ -514,8 +530,28 @@ export class TitleScreen {
         g.settings();
       }),
     );
-    page.append(brand, h("div", { class: "tt-menu" }, contBtn, cards, links), this.foot([["confirm", T.choose]], false));
+    // (a Windows laptop drawing on its integrated GPU: said here, before the long compile it would spare — gpu-tip.ts)
+    const gpu = gpuTitleCard(gpuChoice.verdict, () => this.router?.push(this.gpuScreen()));
+    page.append(brand, h("div", { class: "tt-menu" }, contBtn, cards, links, gpu), this.foot([["confirm", T.choose]], false));
     return page;
+  }
+
+  /** the way to the dedicated GPU (gpu-tip.ts): its three ways, "don't show again" */
+  private gpuScreen(): MenuScreen {
+    return {
+      id: "gpu",
+      build: () => {
+        const help = gpuHelp(gpuChoice.verdict, { toast: (s) => this.d.toast?.(s), dismissable: true });
+        help.querySelector<HTMLElement>("button")?.setAttribute("data-autofocus", "");
+        return h(
+          "div",
+          { class: "tt-page tt-gpu", "data-mode": "gpu" },
+          this.crumb(tr({ fr: "Carte graphique", en: "Graphics card" })),
+          help,
+          this.foot([]),
+        );
+      },
+    };
   }
 
   private link(label: string, testid: string, fn: () => void) {

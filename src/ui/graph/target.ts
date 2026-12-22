@@ -133,6 +133,18 @@ export const TARGET_UI_GRAPH: UiGraph = {
     { id: "title:airport", parent: "title", label: "Title › Aéroport", items: ["search", "13-curated-airports"] },
     { id: "title:studio", parent: "title", label: "Title › Photo & Studio", items: ["photo", "render", "multi-exposure", "replay"] },
     {
+      id: "title:gpu",
+      parent: "title",
+      label: "Title › Graphics card",
+      items: ["copy-flag", "download-reg", "download-undo-reg", "dismiss"],
+    },
+    {
+      id: "settings:gpu",
+      parent: "player-settings",
+      label: "Settings › Graphics › Graphics card",
+      items: ["copy-flag", "download-reg", "download-undo-reg"],
+    },
+    {
       id: "title:more",
       parent: "title",
       label: "Title › Plus…",

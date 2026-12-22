@@ -1344,6 +1344,24 @@ Display & HUD › Scanner and TARS's `scanner` tool. It reads the world; it chan
 
 *Used in:* `tests/e2e/scanner.e2e.test.ts` (SC9).
 
+### `__bh.gpuChoice` → object
+
+Which GPU the game draws on, and the help for a Windows laptop on its integrated one (22 Dec 2026; `src/gpu-choice.ts`,
+`src/ui/gpu-tip.ts`, docs/MENUS.md « Graphics card »). Chrome on Windows gives WebGPU the GPU of the whole browser and ignores the
+page's `powerPreference`: the game sees it and says how to change it. The verdict is set when the renderer gets its adapter, kept in
+`localStorage["kerr.gpuChoice"]` (`{ was?: "intel" | "amd", dismissed?: true }`).
+
+- `state()` → `null` (no adapter yet) | `{ kind: "integrated", which: "intel" | "amd", label, dismissed }` | `{ kind: "fixed", label }`
+  (an earlier start on the integrated GPU, this one not — confirmed by a toast at the first image, then `"ok"`) | `{ kind: "ok", label }`.
+  `label`: the adapter's description, else « Vendor (architecture) » — Chrome on Windows often gives no description (« NVIDIA
+  (lovelace) », « Intel (gen-12lp) »).
+- `dismiss()` → the title's card put away (its « Don't show again »); Settings › Graphics › Graphics card keeps the help.
+- `reset()` → everything kept forgotten.
+- `simulate(adapter: { vendor, architecture?, description? }, userAgent?)` → the verdict — a lever of test: the adapter judged as a
+  Windows Chrome would give it (a Windows user agent by default), kept as a real start keeps it.
+
+*Used in:* `tests/e2e/gpu-help.e2e.test.ts`.
+
 ### `__bh.lighthouses` → object
 
 The world's lighthouses (PLAN-PHARES-AAA, 19 Dec 2026; `src/world/lighthouses/api.ts`): the same object as TARS's `lighthouses` tool

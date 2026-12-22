@@ -262,6 +262,27 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2026-12-22 03:30 UTC — Portables Windows : passer le jeu sur la carte graphique dédiée (§19, §8)
+
+- Contribution à la destination : le parcours joueur (§19) d'un portable Windows à deux GPU, cas fréquent chez les joueurs :
+  Chrome y donne à WebGPU la puce intégrée et ignore `powerPreference` (documenté par Chrome, crbug 329211593). Sur le portable
+  de Louis (RTX 4060 Laptop), le jeu tournait sur l'Intel jusqu'au réglage Windows ; le noyau du traceur y compile ≈ 215 s
+  même sur la NVIDIA (carnet `compilations.md`).
+- Réalisé : `src/gpu-choice.ts` (le verdict intégré / confirmé / ok, posé dès que le moteur a son adaptateur, gardé d'un
+  lancement à l'autre) ; `src/ui/gpu-tip.ts` (l'aide : réglage Windows, option `#force-high-performance-gpu` copiée, fichier
+  `.reg` fait dans la page et son annulation) ; une carte sur l'écran titre avant la compilation, « Ne plus afficher » ;
+  Paramètres › Graphismes › Carte graphique (toujours là) ; un toast à la première image sans écran titre ; la confirmation
+  « Carte graphique dédiée activée ✓ » au lancement suivant ; `__bh.gpuChoice` ; graphe de l'UI (`title:gpu`, `settings:gpu`).
+- Preuves : `tests/gpu-choice.test.ts` (verdicts, témoins négatifs Mac et GPU dédié, contenu du `.reg`) ;
+  `tests/e2e/gpu-help.e2e.test.ts` 3/3 sur ce Mac (headed, captures `docs/progress/gpu-help/*.jpg`) ; `check:proofs`,
+  `check:impact` (6 explorateurs), tsc, Biome. Non vérifié : un vrai portable sur sa puce intégrée avec ce code (le PC de Louis
+  est sur la NVIDIA ; le chemin est couvert par les chaînes réelles relevées le 21 déc. et la simulation) ; le `.reg` importé pour
+  de vrai sous Windows (sa valeur est celle écrite à la main sur le PC de Louis, qui a marché).
+- Limites : une page ne peut pas savoir si le PC a vraiment une carte dédiée — un PC à Intel seul voit l'aide (elle le dit :
+  « si ce PC en a une ») ; le `.reg` vise les emplacements habituels de Chrome et d'Edge (pas une installation par utilisateur).
+- Suite : vérifier sur le PC de Louis une fois déployé, en repassant Chrome sur l'Intel le temps d'un lancement (avec l'accord
+  de Sam).
+
 ### 2026-12-22 00:50 UTC — Drone FPV : hélices 3D symétriques (§19)
 
 - **Contribution** : la suite du mode 3D (demande de Sam) — des hélices symétriques, qui poussent autant à l'envers qu'à

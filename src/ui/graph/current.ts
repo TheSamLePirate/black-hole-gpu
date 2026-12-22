@@ -100,6 +100,21 @@ export const CURRENT_UI_GRAPH: UiGraph = {
       label: "Title › More…",
       items: ["scenes", "load", "photo", "editor", "network", "howto", "discover", "controls", "bench", "credits", "language"],
     },
+    // The way to a Windows laptop's dedicated GPU (src/gpu-choice.ts, src/ui/gpu-tip.ts, 22 Dec 2026): the title's card
+    // (only on an integrated GPU, until put away) opens its screen; the Settings' Graphics tab always has it
+    {
+      id: "title:gpu",
+      parent: "title",
+      label: "Title › Graphics card (Windows integrated GPU)",
+      items: ["copy-flag", "download-reg", "download-undo-reg", "dismiss"],
+      automation: { dismiss: { bh: "__bh.gpuChoice.dismiss", tars: null } },
+    },
+    {
+      id: "settings:gpu",
+      parent: "player-settings",
+      label: "Settings › Graphics › Graphics card",
+      items: ["copy-flag", "download-reg", "download-undo-reg"],
+    },
     // Pause drawers
     { id: "pause:capture", parent: "pause", label: "Pause › Capture", items: ["capture", "render", "photo", "multi"] },
     { id: "pause:world", parent: "pause", label: "Pause › World", items: ["atlas", "place", "time", "weather", "offline"] },
