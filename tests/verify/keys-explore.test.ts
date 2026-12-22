@@ -207,19 +207,22 @@ describe("the reachable kernel keys (B1), explored from the first launch", () =>
       rasterHint: true,
       lost: false,
       nearTreeGeometryOn: false,
+      nearKinds: true,
       costViewMode: 0,
       variants: new Map(),
       anticipation: { ask: (_s: string, key: number) => asked.push(key) },
       traceVariant: () => null,
     }) as Renderer;
-    // (the flight's arrival — title:flight, the ground's data not in yet — on a device with the hint: the key without its near kind,
-    // which a kernel for « any » body covers — coveringVariant)
+    // (the flight's arrival — title:flight — on a device with the hint: the key with the Earth near (NEAR_KIND 1), the one the flight
+    // compiles. A kernel for « any » body covers it — coveringVariant — but carries every near body's path: on louis-pc its material
+    // took 60–110 s, the Earth's own 14, and the flight compiled its own key anyway — 22 Dec 2026, probes/earth-first-minutes)
     const w = newWorld(true);
     startActions()
       .find((a) => a.id === "title:flight")!
       .run(w);
     const arrival = composeKernelKey(keyInputsOf(w, { weather: "fair", aurora: 0, night: false, eclipse: false, runway: false }));
-    const want = (arrival & ~(NEAR_KIND_MASK << NEAR_KIND_SHIFT)) >>> 0;
+    const want = ((arrival & ~(NEAR_KIND_MASK << NEAR_KIND_SHIFT)) | (1 << NEAR_KIND_SHIFT)) >>> 0;
+    expect(want).toBe(arrival >>> 0);
     const first = defaultSettings();
     const returning = { ...first, ...presets["Earth: low orbit over the Amazon"] } as Settings;
     for (const s of [first, returning]) {

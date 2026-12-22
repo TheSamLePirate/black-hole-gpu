@@ -42,8 +42,10 @@ pipeline) : elle ne peut pas y tenir en la découpant ; sous Windows, sa relance
 Classe `louis-pc` 30/60 ; pas de classe pour une puce intégrée (D43). Contrats 11/17 (échecs par les délais).
 **Terre jouable sans attendre (22:45 UTC)** : sur le PC, le joueur vole dès 15–17 s. Avec la clé tracée tenue pendant les cartes et
 les compilations côte à côte, la scène est complète en **175 s au lieu de 328** (A/B sur le même code, mesuré).
-Suite : déposer le signalement à Chromium (brouillon validé, `docs/progress/kernels/chromium-report-2026-12-22.md`, l'extension
-Chrome à reconnecter) ; les contrats.
+**Le titre prépare enfin la bonne clé (22:50 UTC)** : il compilait la clé « n'importe quel corps », jamais celle du vol. Avec le bit
+de la Terre, le matériau, le ciel d'attente et les nuages sont prêts avant Voler : sur le PC, la piste dès la levée du voile (16 s)
+au lieu de la grille filaire jusqu'à 45 s (A/B, 1 passage par côté). Le signalement à Chromium n'est pas envoyé (Sam).
+Suite : les contrats ; la scène complète avec la bonne clé (non mesurée).
 
 **Noyaux de la Terre allégés (22 déc., EW2 quatrième lot, branche d'agent en revue)** — au proxy D3D12 (kerr-mini), les quatre
 gros noyaux du vol bas passent de 136 à 98 s de DXC (`env` 31 → 14 s, `shade` 42 → 33, `main` 49 → 40, `discs` 14 → 11) ; l'`env`
@@ -284,6 +286,26 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-22 22:50 UTC — Le titre compile la clé du vol sur la Terre, pas celle de « n'importe quel corps » (§19, EW2)
+
+- Contribution à la destination : le parcours du joueur (§19.13), son premier vol depuis le titre, sur un PC qui recompile à chaque
+  lancement. Il s'ouvre sur la piste et non plus sur la grille filaire.
+- Réalisé : `prewarmEarthFlight` (`src/renderer.ts`) ajoute le genre proche de la Terre (`NEAR_KIND` 1) à sa clé. Le test AH1 de
+  `tests/verify/keys-explore.test.ts` exige désormais la clé exacte du vol ; depuis le 16 déc., il demandait la clé sans genre, celle
+  de « n'importe quel corps ». La sonde `probes/earth-first-minutes` gagne `EFM_PREWARM=1` : la préparation du titre, comme chez un
+  joueur (jamais sur une page d'e2e sinon). Une file qui faisait passer le matériau d'une clé préparée devant les autres compilations
+  a été écrite, mesurée sans gain (les noyaux du titre sont finis avant la levée de l'intro), puis retirée.
+- Preuves : mesuré sur louis-pc (profil vierge, Edwards, 20 s au titre, 1 passage par côté).
+  - Ancienne clé (run `20261222-232901-efm-side`) : la clé « tout corps » 1610613472, son `shadeLite` à 110 s, inutilisé ; le vol
+    compile le sien après Voler. Voile à 22,2 s, ciel d'attente à 44,7 s.
+  - Bonne clé (`20261222-234021-efm-key`) : 1644167904 ; `shadeLite` 8 s, ciel d'attente et nuages finis 10 s avant Voler. Voile
+    et ciel d'attente à 16,1 s ; aucune image filaire après la levée.
+  - Données : `docs/progress/kernels/efm-title-key-louis-pc-2026-12-22-{any,earth}.json` et les captures `…-{lift,30s}.jpg`.
+  - Contrôles : keys-explore 9/9 (`check:impact`), `tsc`, Biome.
+- Limites : la scène complète et le `main` du vol au-delà des 100 s regardées, non mesurés. Rien de mesuré sur Mac, où le matériau
+  compile en quelques secondes. Une demande « tout corps » couvre encore le vol si le genre proche est coupé (`nearKinds` faux).
+- Suite : la scène complète avec la bonne clé sur le PC ; les contrats.
 
 ### 2026-12-22 22:45 UTC — Une Terre jouable sans attendre les gros noyaux sur Windows (§8, §19, EW2)
 

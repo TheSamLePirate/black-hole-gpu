@@ -490,6 +490,7 @@ const COMPILE_SLOW_MS = 15_000;
 const COMPILE_PARALLEL = 3;
 /** … given this many hardware threads at least */
 const COMPILE_PARALLEL_THREADS = 8;
+
 /** how far the relief's finest windows are led towards the ground the view looks at [m], by the detail's reach */
 const GAZE_TILES_M: Record<string, number> = { normal: 6000, far: 12000, veryFar: 20000 };
 /** the camera's turn [px a second] past which the realtime rays are one block denser, and under which they go back
@@ -8295,6 +8296,10 @@ export class Renderer {
       128 |
       FEATURE_TERRAIN_RASTER |
       FEATURE_RASTER_PRIMARY |
+      // (the Earth near — NEAR_KIND 1, scene-bodies.ts nearKindOf —: the flight's own key. Without it — « any » body, 16 Dec 2026 —
+      // the kernels compiled covered the flight but carried every near body's path: on louis-pc its material took 60–110 s, the
+      // flight's own 14, and the flight compiled its own key anyway; probes/earth-first-minutes EFM_PREWARM, 22 Dec 2026)
+      (this.nearKinds ? 1 << NEAR_KIND_SHIFT : 0) |
       ((this.costViewMode & 15) << 16);
     if (this.variants.get(key)?.rt) return;
     this.anticipation.ask("title", key, performance.now());

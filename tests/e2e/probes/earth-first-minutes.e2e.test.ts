@@ -14,6 +14,8 @@ import { App, E2E, stopServer } from "../lib/app";
 // sky drawn, the scene's own kernel ready, the frames drawn; a screenshot at the lift and at EFM_SHOTS seconds. At the end the
 // register's report and the compile report.
 // EFM_LEVERS=off: the renderer's levers of 22 Dec 2026 off (rasterMapsHoldOn, compileParallelOn) — their A/B on the same code.
+// EFM_PREWARM=1: the title's Earth flight compiled ahead as a player's title does it (main.ts: never on a test's page) — asked once
+// the title is up, then EFM_TITLE_S seconds on it (22 Dec 2026: it showed the title compiling « any » body's key, not the flight's).
 // Output: remote-results/earth-first-minutes/ (efm.json, efm-<s>s.png). Run it on the PC (remote.ts --host louis-pc).
 // Done when: EFM_S seconds watched after Fly (the veil must lift within 120 s, else said and stopped), no GPU error.
 // Duration: ~6.5 min (one cold launch).
@@ -47,6 +49,9 @@ test.skipIf(!E2E)(
     try {
       await app.waitFor(`!!document.querySelector("[data-testid=title-mode-plane]") && !!window.__bh?.renderer`, 120_000);
       await Bun.sleep(500);
+
+      if (process.env.EFM_PREWARM === "1") await app.js(`(__bh.renderer.prewarmEarthFlight(__bh.settings), true)`);
+      const titleT0 = await app.js<number>(`performance.now()`);
       await app.click("[data-testid=title-mode-plane]");
       await app.waitFor(`!!document.querySelector(".tt-root [data-mode=plane]")`, 5000);
       await Bun.sleep(400);
@@ -55,7 +60,8 @@ test.skipIf(!E2E)(
       await Bun.sleep(TITLE_S * 1000);
       const atFly = await app.js<Record<string, unknown>>(`(() => { const r = __bh.renderer, c = r.compileReport();
         return { compiles: c.count, cold: c.cold, pending: c.pending, field: document.querySelector("[data-testid=title-flight-field] b")?.textContent ?? "",
-          parallel: r.compileParallel?.() ?? null, threads: navigator.hardwareConcurrency ?? null }; })()`);
+          parallel: r.compileParallel?.() ?? null, threads: navigator.hardwareConcurrency ?? null,
+          prewarm: ${process.env.EFM_PREWARM === "1"}, titleT0: ${titleT0} }; })()`);
       // (EFM_LEVERS=off: the renderer's two levers of 22 Dec 2026 off — the traced key held for the maps, the compiles side by side —:
       // the run before them, on the same code)
       if (process.env.EFM_LEVERS === "off")
