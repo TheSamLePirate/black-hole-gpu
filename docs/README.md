@@ -26,6 +26,7 @@ audit est un constat daté. En cas de désaccord, vérifier dans le code et corr
 | Écrire ou lancer un e2e | [E2E.md](E2E.md) | [E2E-VOLS.md](E2E-VOLS.md) (vols, temps, attentes, échecs fréquents), [BH-API.md](BH-API.md), [E2E-CATALOGUE.md](E2E-CATALOGUE.md) |
 | Piloter la page depuis un test ou la console | [BH-API.md](BH-API.md) | [E2E-VOLS.md](E2E-VOLS.md) §2 (les recettes), [GAME-TOOLS.md](GAME-TOOLS.md) |
 | Lancer sur le Mac mini ou le PC | [REMOTE-TESTS.md](REMOTE-TESTS.md) | skill `remote-e2e`, [THERMAL.md](THERMAL.md) |
+| Jouer sur un GPU cloud (Google Cloud, Moonlight) | [CLOUD-GPU.md](CLOUD-GPU.md) | `scripts/cloud-gpu.ts` |
 | Régler la qualité selon la machine et le lieu, anticiper les compilations, mesurer les attentes | [PLAN-REGLAGES-MACHINES.md](PLAN-REGLAGES-MACHINES.md) | [GRAPHICS-PIPELINE.md](GRAPHICS-PIPELINE.md) §5, §7, §8, [WEBGPU-MATERIELS.md](WEBGPU-MATERIELS.md), [VIDEOS-PROMO.md](VIDEOS-PROMO.md) §8 |
 | Mesurer des performances | [PERFORMANCE.md](PERFORMANCE.md), [GRAPHICS-PIPELINE.md](GRAPHICS-PIPELINE.md) §10 | [THERMAL.md](THERMAL.md), [perf/](perf/audit-plan.md), [benchmark-analyse/](benchmark-analyse/README.md) |
 | Campagne d'autopilotes | [FLIGHTLAB.md](FLIGHTLAB.md) | [CAMPAGNE-AUTOPILOTES-2026-10-07.md](CAMPAGNE-AUTOPILOTES-2026-10-07.md) |
@@ -103,6 +104,7 @@ Anglais et français (`.fr.md`) quand les deux existent. Ils décrivent les touc
 | [E2E-CATALOGUE.md](E2E-CATALOGUE.md) | Chaque fichier e2e : ce qu'il prouve, sa durée |
 | [BH-API.md](BH-API.md) | (voir 2.3) |
 | [REMOTE-TESTS.md](REMOTE-TESTS.md) | kerr-mini et louis-pc : `scripts/remote.ts`, files d'attente, résultats |
+| [CLOUD-GPU.md](CLOUD-GPU.md) | Le jeu sur un NVIDIA L4 de Google Cloud, joué depuis le Mac par Moonlight/Sunshine (`scripts/cloud-gpu.ts`) : machine vWS, pilote GRID, Xorg sans écran, sécurité, ce qui a été vu (21 déc. 2026) |
 | [FLIGHTLAB.md](FLIGHTLAB.md) | Campagnes d'autopilotes notées (`scripts/flightlab.ts`) |
 | `scripts/patch.ts` (outil, pas un document) | Modifications scriptées tout ou rien, tolérantes au reformatage de Biome : à utiliser plutôt qu'un remplacement Python (CLAUDE.md « Modifications scriptées ») |
 | [PLAN-VIDEOS-PROMO.md](PLAN-VIDEOS-PROMO.md) | Plan daté (2 déc. 2026) : vidéos promotionnelles par le réalisateur des e2e, capture raster pas à pas en 24 i/s |
