@@ -17,7 +17,7 @@
 import { copyFileSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { HOSTS } from "./lib/lab-hosts";
+import { HOSTS, labHost } from "./lib/lab-hosts";
 import { brief, thermalLine, thermalNow, thermalSeries, thermalWarning, thermalWindow } from "./lib/thermal";
 
 const argv = process.argv.slice(2);
@@ -35,7 +35,14 @@ const LABEL = "org.samlepirate.kerr-thermal";
 const SSH = ["-o", "BatchMode=yes", "-o", "ConnectTimeout=8"];
 
 /** the hosts asked: this Mac (null) unless --host h, or every Mac of the lab with --all */
-const targets: (string | null)[] = flag("all") ? [null, ...HOSTS.map((h) => h.name)] : [opt("host", "") || null];
+const targets: (string | null)[] = flag("all")
+  ? [null, ...HOSTS.filter((h) => h.os === "mac").map((h) => h.name)]
+  : [opt("host", "") || null];
+for (const t of targets)
+  if (t && labHost(t).os !== "mac") {
+    console.error(`${t}: macOS only — the toolkit reads Apple Silicon's sensors`);
+    process.exit(2);
+  }
 
 async function run(host: string | null, script: string, inherit = false) {
   const args = host ? ["ssh", ...SSH, host, script] : ["sh", "-c", script];

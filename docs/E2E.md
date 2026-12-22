@@ -11,7 +11,7 @@ tests fail three times as often as rendering ones). The flight models: [VOL-AVIO
 The game is a WebGPU app. Its e2e tests drive it in a **real Chrome over the DevTools protocol** (no
 Playwright, no dependency): a production server of the tree, real key/mouse/touch events, and page code
 evaluated through `__bh`. They run on **two Macs**: this one (**in a visible window** since 4 Nov 2026 — Sam watches them)
-and **kerr-mini** (full screen). (kerr-pc, the Windows PC, left the lab on 16 Dec 2026 — D20 — and the tooling with it.)
+and **kerr-mini** (full screen); a third machine, louis-pc, on demand.
 
 ---
 
@@ -21,6 +21,7 @@ and **kerr-mini** (full screen). (kerr-pc, the Windows PC, left the lab on 16 De
 bun run e2e smoke                       # one e2e file, here, in a window (name, path or part of a name)
 bun run e2e --remote landing gear       # two files on kerr-mini, full screen there; log streamed back
 bun run e2e --remote --detach golden    # queued on the mini, back at once with a job id
+bun run e2e --host louis-pc smoke        # on the Windows PC (RTX 4060 Laptop), full screen there (docs/REMOTE-TESTS.md)
 bun scripts/remote.ts logs <id> -f      # follow it; exits with the job's code; results in remote-results/<id>/
 bun scripts/lab-monitor.ts              # what runs on both Macs: the lock, its queue, each e2e's test, jobs, campaigns, heat
 bun run dashboard                       # the e2e dashboard, http://localhost:4700 — all of the above in a page (§8);
@@ -45,9 +46,9 @@ sets `E2E=1`.
 | set by | `~/.kerr-lab/config.json` `{"chrome": "window"}` (`"headless"` is the code's default when there is no config) | `~/.kerr-lab/config.json` `{"chrome": "kiosk"}` |
 | use it for | quick checks, debugging a test, perf figures meant for this machine | suites, long flights, queues of jobs — while this Mac keeps working |
 
-A third machine, **kerr-pc** (Windows 11, RTX 5070 Ti), was part of the lab from 28 Oct to 16 Dec 2026; Sam retired
-it (D20) and its Windows paths left the tooling with it ([REMOTE-TESTS.md](REMOTE-TESTS.md)). The measures taken there
-stay in the dated documents.
+A third machine, **louis-pc** (Windows 11, RTX 4060 Laptop, on the house's Wi-Fi), takes the same commands with
+`--host louis-pc` — full screen there too, in the logged-in user's session; how it differs (Git Bash, a git
+worktree instead of rsync, scheduled tasks, taskkill): [REMOTE-TESTS.md](REMOTE-TESTS.md#le-pc-windows-louis-pc).
 
 **One test Chrome at a time per Mac.** Every Chrome the repository starts (e2e tests, flight lab, benches,
 galleries, the WGSL check) first takes that Mac's lock, `~/.kerr-lab/chrome.lock`

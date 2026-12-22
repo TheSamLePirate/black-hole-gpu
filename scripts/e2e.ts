@@ -1,4 +1,4 @@
-// The e2e runner (docs/E2E.md): the files named, or all of tests/e2e — here or on kerr-mini.
+// The e2e runner (docs/E2E.md): the files named, or all of tests/e2e — here, on kerr-mini, or on louis-pc.
 //
 //   bun run e2e                              every e2e, here — hours, not minutes: 446 files on 13 Nov 2026, the 149 of them
 //                                            timed (tests/e2e/durations.json) alone 195 min, 8 past 5 min (audit QA-11; before:
@@ -7,7 +7,7 @@
 //   bun run e2e smoke -t "radial wheel"      bun test's own flags after the names (-t: a test's name)
 //   bun run e2e --remote smoke               the same on kerr-mini (bun scripts/remote.ts run): full screen there
 //   bun run e2e --remote --detach landing    …queued there, back at once (bun scripts/remote.ts logs <id> -f)
-//   bun run e2e --host <alias> smoke         on another Mac of the lab by its ssh alias (scripts/lib/lab-hosts.ts)
+//   bun run e2e --host louis-pc smoke         on another machine of the lab (scripts/lib/lab-hosts.ts): the Windows PC
 //   bun run e2e --each [names…]              a bun test per file: a table of pass / fail / skip / seconds at the end,
 //                                            and remote-results/e2e-summary-<time>.json (with --remote: made there)
 //   bun run e2e --list                       the e2e files

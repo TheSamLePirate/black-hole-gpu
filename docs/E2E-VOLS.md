@@ -273,7 +273,7 @@ complet à Edwards prend ≈ 6 s de mur.
 - Une vue convergée et immobile ne soumet plus d'image : `__bh.touch()` avant d'attendre des images.
 - `__bh.skyLoading` se résout même si le ciel a échoué.
 - Plafonds (Sam, 2 nov.) : données 30–60 s, un noyau 90 s, première compilation à froid 180 s, Jupiter de près ≈ 200 s,
-  la Terre sur kerr-pc ≈ 2 min (kerr-pc, retiré du parc le 16 déc. 2026). Jamais 240 s puis 600 s de rien. Jamais `.catch(() => {})` sur une attente (94 cas
+  la Terre sur kerr-pc ≈ 2 min. Jamais 240 s puis 600 s de rien. Jamais `.catch(() => {})` sur une attente (94 cas
   dans les tests actuels) : l'erreur doit dire ce qui manque.
 - **Jamais de `Bun.sleep` comme synchronisation** (240 fichiers en ont, 74 de 5 s ou plus) : ce qui marche ici casse
   sur le mini.

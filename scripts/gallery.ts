@@ -25,7 +25,7 @@ import { existsSync, readdirSync, rmSync } from "node:fs";
 import { presets } from "../src/settings";
 import { sceneSlug } from "./scene-slug";
 import { chromeLock } from "./lib/chrome-lock";
-import { CHROME } from "./lib/procs";
+import { CHROME, killTree, WINDOWS } from "./lib/procs";
 
 const arg = (k: string, d: string) => {
   const i = process.argv.indexOf(`--${k}`);
@@ -52,8 +52,8 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const port = 9500 + Math.floor(Math.random() * 40);
 const procs: { pid: number; kill(): void }[] = [];
 const kill = () => {
-  for (const p of procs) p.kill();
-  Bun.spawnSync(["pkill", "-f", `remote-debugging-port=${port}`]);
+  for (const p of procs) WINDOWS ? killTree(p.pid) : p.kill();
+  if (!WINDOWS) Bun.spawnSync(["pkill", "-f", `remote-debugging-port=${port}`]);
 };
 process.on("SIGINT", () => (kill(), process.exit(1)));
 

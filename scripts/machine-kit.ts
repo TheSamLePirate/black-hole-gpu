@@ -1,5 +1,5 @@
 // PLAN-REGLAGES-MACHINES RM13 — the machine kit: what a new machine needs to get its profile, in one command run ON it
-// (here, or `bun scripts/remote.ts run -- bun scripts/machine-kit.ts --label kerr-mini`):
+// (here, or `bun scripts/remote.ts [--host louis-pc] run -- bun scripts/machine-kit.ts --label louis-pc`):
 //   1. the cost bench (tests/e2e/probes/env-cost.e2e.test.ts) on a few environments — no IGN by default: orbit, relief, Gargantua —,
 //      its sheet with the machine as the game saw it (fingerprint, class) in docs/progress/reglages-machines/kit/<label>-<date>.json;
 //   2. the class the game recognised it as, or a proposed one (quality/profiles.ts proposeClass) to write into MACHINE_CLASSES by hand

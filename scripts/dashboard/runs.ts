@@ -14,7 +14,7 @@ export const FLIGHTS = "flight-results";
 export interface RunRequest {
   /** e2e names, paths or parts of names (scripts/e2e.ts); empty: all */
   files: string[];
-  where: "here" | "mini";
+  where: "here" | "mini" | "pc";
   /** one bun test per file, a summary at the end */
   each?: boolean;
   /** the mini without its full-screen window */
@@ -100,7 +100,7 @@ export function startRun(req: RunRequest, emit: Emit): Run {
   mkdirSync(dir, { recursive: true });
   const args = ["bun", "scripts/e2e.ts"];
   if (req.where !== "here") {
-    args.push("--remote", "--name", `dash-${id.slice(9, 15)}`);
+    args.push(...(req.where === "pc" ? ["--host", "louis-pc"] : ["--remote"]), "--name", `dash-${id.slice(9, 15)}`);
     if (req.headless) args.push("--headless");
     if (req.hold) args.push("--hold", String(req.hold));
   }
@@ -126,7 +126,7 @@ export function startRun(req: RunRequest, emit: Emit): Run {
             .join(", ")}`
         : ""
     }`,
-    where: req.where === "mini" ? "kerr-mini" : "here",
+    where: req.where === "mini" ? "kerr-mini" : req.where === "pc" ? "louis-pc" : "here",
     cmd: [...prefix, ...args].join(" "),
     state: "running",
     started: Date.now(),

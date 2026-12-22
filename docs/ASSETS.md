@@ -160,7 +160,7 @@ options were samlepirate.org, a GitHub release, or Sam's other server running Po
 (analysis of 12 November): its downloads redirect to a GitHub storage host that sends no CORS header, so the game could not
 `fetch()` them from samlepirate.org — the CI would still have to copy them into `_site/`, freeing Git but neither the Pages
 site nor the Docker image; Sam's server can serve them to the game itself, same origin or with headers we set. **Not built
-yet**: which of Sam's servers and under which URL, how the CI and the lab machines (this Mac, kerr-mini; kerr-pc was retired from the lab on 16 Dec 2026) upload and
+yet**: which of Sam's servers and under which URL, how the CI and the lab machines (this Mac, kerr-mini, louis-pc) upload and
 fetch them (the `manifest.json` above, hashes checked), and which families leave Git first, are for the lot that does it.
 The rule kept: a file once published is never replaced nor deleted (an older commit, an A/B between commits, still names
 it). The trigger is the Git budget, not only Pages': on

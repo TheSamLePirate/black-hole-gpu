@@ -110,7 +110,7 @@ interface LiveRun {
 // ------------------------------------------------------------------------------------------- state
 
 const S = {
-  lab: { here: null as Mac | null, mini: null as Mac | null },
+  lab: { here: null as Mac | null, mini: null as Mac | null, pc: null as Mac | null },
   live: new Map<string, LiveRun>(),
   probe: { state: "off", width: 1280, height: 800 } as Probe,
   history: null as Run[] | null,
@@ -125,7 +125,7 @@ const S = {
   connected: false,
   // the run picker's choices (kept across views)
   pick: new Set<string>(),
-  where: "mini" as "here" | "mini",
+  where: "mini" as "here" | "mini" | "pc",
   each: true,
   headless: false,
   hold: 0,
@@ -682,7 +682,7 @@ function paintSide() {
           ? h("span", { class: "badge" }, m.chrome)
           : null,
     );
-  $("#side-macs")!.replaceChildren(mac("This Mac", S.lab.here), mac("kerr-mini", S.lab.mini));
+  $("#side-macs")!.replaceChildren(mac("This Mac", S.lab.here), mac("kerr-mini", S.lab.mini), mac("louis-pc", S.lab.pc));
   const c = $("#conn")!;
   c.innerHTML = "";
   c.append(h("span", { class: `dot ${S.connected ? "ok" : "bad"}` }), ` ${S.connected ? "live" : "offline"}`);
@@ -846,34 +846,42 @@ function overview() {
         h(
           "div",
           { class: "sub" },
-          `${S.meta.host} · ${S.meta.commit}${S.meta.dirty ? " + uncommitted changes" : ""} — one test Chrome per machine, headless here, full screen on kerr-mini`,
+          `${S.meta.host} · ${S.meta.commit}${S.meta.dirty ? " + uncommitted changes" : ""} — one test Chrome per machine, headless here, full screen on kerr-mini and louis-pc`,
         ),
       ),
       h("span", { class: "grow" }),
       h("button", { class: "btn", onclick: () => api("/api/lab/refresh", {}).then(() => toast("Lab refreshed", "ok")) }, "↻ Refresh lab"),
-      h(
-        "button",
-        {
-          class: "btn",
-          onclick: async (e: Event) => {
-            const b = e.currentTarget as HTMLButtonElement;
-            b.disabled = true;
-            b.textContent = "Checking the mini…";
-            try {
-              const d = await api<{ code: number; text: string }>("/api/lab/doctor", { where: "mini" });
-              showModal("kerr-mini — doctor", h("pre", { class: "log", style: { maxHeight: "70vh" } }, d.text));
-            } catch (err) {
-              toast(String(err), "bad");
-            }
-            b.disabled = false;
-            b.textContent = "⚕ Doctor (mini)";
+      ...(["mini", "pc"] as const).map((w) =>
+        h(
+          "button",
+          {
+            class: "btn",
+            onclick: async (e: Event) => {
+              const b = e.currentTarget as HTMLButtonElement;
+              b.disabled = true;
+              b.textContent = `Checking the ${w}…`;
+              try {
+                const d = await api<{ code: number; text: string }>("/api/lab/doctor", { where: w });
+                showModal(`kerr-${w} — doctor`, h("pre", { class: "log", style: { maxHeight: "70vh" } }, d.text));
+              } catch (err) {
+                toast(String(err), "bad");
+              }
+              b.disabled = false;
+              b.textContent = `⚕ Doctor (${w})`;
+            },
           },
-        },
-        "⚕ Doctor (mini)",
+          `⚕ Doctor (${w})`,
+        ),
       ),
       h("a", { class: "btn primary", href: "#run" }, "▶ Run tests"),
     ),
-    h("div", { class: "grid g2", style: { marginBottom: "16px" } }, macCard("This Mac", S.lab.here), macCard("kerr-mini", S.lab.mini)),
+    h(
+      "div",
+      { class: "grid g3", style: { marginBottom: "16px" } },
+      macCard("This Mac", S.lab.here),
+      macCard("kerr-mini", S.lab.mini),
+      macCard("louis-pc", S.lab.pc),
+    ),
     h(
       "div",
       { class: "grid g4", style: { marginBottom: "16px" } },
@@ -1258,7 +1266,7 @@ function runPage() {
           h(
             "div",
             { class: "seg" },
-            ...(["here", "mini"] as const).map((w) =>
+            ...(["here", "mini", "pc"] as const).map((w) =>
               h(
                 "button",
                 {
@@ -1268,7 +1276,7 @@ function runPage() {
                     paint(false);
                   },
                 },
-                w === "here" ? "This Mac · headless" : "kerr-mini · full screen",
+                w === "here" ? "This Mac · headless" : w === "mini" ? "kerr-mini · full screen" : "louis-pc · Windows, full screen",
               ),
             ),
           ),
@@ -1652,6 +1660,7 @@ function historyPage() {
         ["", "Every machine"],
         ["here", "This Mac"],
         ["mini", "kerr-mini"],
+        ["pc", "louis-pc"],
       ]),
       sel("status", [
         ["", "Any result"],
@@ -4709,7 +4718,7 @@ function flightCard(
 }
 
 /** One machine of the lab: its heat now and over the span, and everything it runs. */
-function bay(where: "here" | "mini", name: string, m: Mac | null) {
+function bay(where: "here" | "mini" | "pc", name: string, m: Mac | null) {
   const head = h(
     "div",
     { class: "bay-head" },
@@ -4725,7 +4734,7 @@ function bay(where: "here" | "mini", name: string, m: Mac | null) {
     m?.waiting.length ? h("span", { class: "badge warn" }, `${m.waiting.length} waiting`) : null,
     m && m.chromes.length > 1 ? h("span", { class: "badge bad" }, `${m.chromes.length} Chromes ⚠`) : null,
     h("span", { class: "grow" }),
-    m?.ok && m.thermal
+    where !== "pc" && m?.ok && m.thermal
       ? h(
           "span",
           { class: "seg-btns", title: "the heat charts' span" },
@@ -4749,29 +4758,31 @@ function bay(where: "here" | "mini", name: string, m: Mac | null) {
   if (!m) return h("div", { class: "card bay" }, head, h("div", { class: "muted" }, h("span", { class: "spinner" }), " reaching it…"));
   if (!m.ok) return h("div", { class: "card bay" }, head, h("div", { class: "alert bad" }, m.error ?? "unreachable"));
   const acts: Node[] = [];
-  for (const e of m.e2e ?? []) acts.push(e2eCard(where, e, m.at));
-  for (const c of m.campaigns) acts.push(flightCard(where, c as Parameters<typeof flightCard>[1]));
+  for (const e of m.e2e ?? []) if (where !== "pc") acts.push(e2eCard(where, e, m.at));
+  for (const c of m.campaigns) if (where !== "pc") acts.push(flightCard(where, c as Parameters<typeof flightCard>[1]));
   const liveCmds = new Set((m.e2e ?? []).map((e) => e.pid));
   const others = m.tests.filter((t) => !liveCmds.has(t.pid));
   return h(
     "div",
     { class: "card bay" },
     head,
-    m.thermal === undefined
-      ? h("div", { class: "alert info" }, "Its monitor predates the heat: bun scripts/remote.ts sync")
-      : m.thermal === null
-        ? h(
-            "div",
-            { class: "alert info" },
-            `No thermal service there — bun scripts/thermal.ts install${where === "mini" ? " --host kerr-mini" : ""} (docs/THERMAL.md)`,
-          )
-        : h(
-            "div",
-            { class: "col", style: { gap: "12px" } },
-            heatAlert(m.thermal),
-            heatFigures(m.thermal),
-            heatCharts(heatOf(where, m), `${where}:${MON.range.get(where) ?? 15}`),
-          ),
+    where === "pc"
+      ? null
+      : m.thermal === undefined
+        ? h("div", { class: "alert info" }, "Its monitor predates the heat: bun scripts/remote.ts sync")
+        : m.thermal === null
+          ? h(
+              "div",
+              { class: "alert info" },
+              `No thermal service there — bun scripts/thermal.ts install${where === "mini" ? " --host kerr-mini" : ""} (docs/THERMAL.md)`,
+            )
+          : h(
+              "div",
+              { class: "col", style: { gap: "12px" } },
+              heatAlert(m.thermal),
+              heatFigures(m.thermal),
+              heatCharts(heatOf(where, m), `${where}:${MON.range.get(where) ?? 15}`),
+            ),
     acts.length
       ? h("div", { class: "col", style: { gap: "12px" } }, acts)
       : h(
@@ -4849,7 +4860,14 @@ function monitorPage() {
         ? h("a", { class: "btn", href: "#monitor" }, "✕ Leave the wall")
         : h("a", { class: "btn", href: "#monitor/wall", title: "full screen, no sidebar" }, "⛶ Wall"),
     ),
-    h("div", { class: "col", style: { gap: "16px" } }, bay("here", "This Mac", L.here), bay("mini", "kerr-mini", L.mini), timelineCard()),
+    h(
+      "div",
+      { class: "col", style: { gap: "16px" } },
+      bay("here", "This Mac", L.here),
+      bay("mini", "kerr-mini", L.mini),
+      L.pc?.ok ? bay("pc", "louis-pc", L.pc) : null,
+      timelineCard(),
+    ),
   );
 }
 // (the pictures asked every 8 s while the Monitor shows them)
@@ -4894,7 +4912,7 @@ interface TLTest {
 interface TLData {
   from: number;
   to: number;
-  lanes: Record<"here" | "mini", { runs: TLRun[]; tests: TLTest[]; heat: ThermalSeries | null }>;
+  lanes: Record<"here" | "mini" | "pc", { runs: TLRun[]; tests: TLTest[]; heat: ThermalSeries | null }>;
 }
 const TL = { hours: 6, data: null as TLData | null, at: 0, busy: false, key: 0 };
 
@@ -4936,9 +4954,10 @@ function timelineCard() {
   for (let t = Math.ceil(t0 / step) * step; t < t1; t += step) ticks.push(t);
   const lane = (label: string, kids: Node[], cls = "") =>
     h("div", { class: `tl-lane ${cls}` }, h("div", { class: "tl-k" }, label), h("div", { class: "tl-track" }, kids));
-  const machine = (key: "here" | "mini", name: string) => {
+  const machine = (key: "here" | "mini" | "pc", name: string) => {
     const L = d?.lanes[key];
-    const live = (key === "here" ? S.lab.here : S.lab.mini)?.e2e ?? [];
+    const live = (key === "here" ? S.lab.here : key === "mini" ? S.lab.mini : S.lab.pc)?.e2e ?? [];
+    if (key === "pc" && !L?.runs.length && !L?.tests.length) return null;
     const runs = (L?.runs ?? []).map((r) =>
       h("a", {
         class: `tl-bar run ${r.state === "running" || r.state === "queued" ? "now" : r.ok === true ? "ok" : r.ok === false ? "bad" : ""}`,
@@ -5048,6 +5067,7 @@ function timelineCard() {
     ),
     machine("here", "This Mac"),
     machine("mini", "kerr-mini"),
+    machine("pc", "louis-pc"),
     !d ? h("div", { class: "faint", style: { fontSize: "12px" } }, h("span", { class: "spinner" }), " reading the lab's history…") : null,
   );
 }

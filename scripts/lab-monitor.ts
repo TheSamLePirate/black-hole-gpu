@@ -1,5 +1,5 @@
 // What runs on each machine of the lab, at a glance — this Mac and the others over ssh (scripts/lib/lab-hosts.ts:
-// kerr-mini, the Mac mini):
+// kerr-mini, the Mac mini; louis-pc, the Windows PC):
 //   - its Chrome (scripts/lib/chrome-lock.ts: one at a time): who holds it, since when, who waits;
 //   - the Chrome processes really alive (a leftover shows here);
 //   - the flight lab's campaigns (scripts/flightlab.ts registers each in ~/.kerr-lab/runs/): the scenario
@@ -10,7 +10,7 @@
 //   - its heat (docs/THERMAL.md): the latest snapshot and the last 15 minutes as a series.
 //
 //   bun scripts/lab-monitor.ts                 every machine, once
-//   bun scripts/lab-monitor.ts --host kerr-mini  this Mac and that one only
+//   bun scripts/lab-monitor.ts --host louis-pc  this Mac and that one only
 //   bun scripts/lab-monitor.ts --watch [s]     refreshed every s seconds (5)
 //   bun scripts/lab-monitor.ts --local         this Mac only
 //   bun scripts/lab-monitor.ts --json          the state as JSON (what the other machines answer over ssh)
@@ -19,8 +19,8 @@ import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { cpus, homedir, hostname } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { holder, LAB_DIR, orphanChromes, waiters } from "./lib/chrome-lock";
-import { HOSTS, type LabHost, labHost, takeHost } from "./lib/lab-hosts";
-import { alive, orphaned, processes } from "./lib/procs";
+import { HOSTS, type LabHost, labHost, remoteCommand, takeHost } from "./lib/lab-hosts";
+import { alive, orphaned, processes, WINDOWS } from "./lib/procs";
 import { type E2eLive, liveE2e } from "../tests/e2e/lib/live";
 import { type ThermalBrief, type ThermalSeries, thermalLine, thermalNow, thermalSeries, thermalWarning } from "./lib/thermal";
 
@@ -65,16 +65,18 @@ interface State {
   machine?: { chip: string; cores: number };
 }
 
-/** A process's working directory (whose worktree it runs in). */
+/** A process's working directory (whose worktree it runs in) — none on Windows: no lsof there. */
 const cwdOf = (pid: number) =>
-  Bun.spawnSync(["lsof", "-a", "-p", String(pid), "-d", "cwd", "-Fn"], { stdout: "pipe" })
-    .stdout.toString()
-    .split("\n")
-    .find((l) => l.startsWith("n"))
-    ?.slice(1) ?? "";
+  WINDOWS
+    ? ""
+    : (Bun.spawnSync(["lsof", "-a", "-p", String(pid), "-d", "cwd", "-Fn"], { stdout: "pipe" })
+        .stdout.toString()
+        .split("\n")
+        .find((l) => l.startsWith("n"))
+        ?.slice(1) ?? "");
 
 async function local(): Promise<State> {
-  // (every process once a round)
+  // (every process once a round: on Windows a PowerShell call, a second each)
   const all = processes();
   const ps = (pattern: string) => all.filter((p) => new RegExp(pattern).test(p.command));
   const chromes = ps("--remote-debugging-port=")
@@ -108,7 +110,8 @@ async function local(): Promise<State> {
       /* (not a job) */
     }
   }
-  const tests = ps("^(\\S*/)?bun (test|run e2e)").map((p) => ({
+  // (Windows: bun.exe's full path, maybe quoted)
+  const tests = ps('^"?(\\S*[/\\\\])?bun(\\.exe)?"? (test|run e2e)').map((p) => ({
     pid: p.pid,
     elapsed: p.elapsed,
     cmd: p.command.slice(0, 120),
@@ -119,7 +122,7 @@ async function local(): Promise<State> {
     ...orphanChromes(sweep).map((o) => ({ pid: o.pid, elapsed: o.elapsed, what: `Chrome ${o.profile}${sweep ? " — ended" : ""}` })),
     // (a test's production server outlives its process no longer — server.ts watches KERR_PARENT_PID —: an
     // older one still may)
-    ...ps("bun server\\.ts")
+    ...ps('bun(\\.exe)?"? server\\.ts')
       .filter(orphaned)
       .map((p) => ({ pid: p.pid, elapsed: p.elapsed, what: `bun server.ts in ${where(cwdOf(p.pid))}` })),
   ];
@@ -133,8 +136,8 @@ async function local(): Promise<State> {
     jobs,
     tests,
     orphans,
-    thermal: thermalNow(),
-    heat: thermalSeries(15, 90),
+    thermal: WINDOWS ? null : thermalNow(),
+    heat: WINDOWS ? null : thermalSeries(15, 90),
     e2e: liveE2e(alive),
     machine: { chip: cpus()[0]?.model?.trim() ?? "?", cores: cpus().length },
   };
@@ -148,7 +151,7 @@ async function remoteState(h: LabHost): Promise<State | string> {
       "ssh",
       ...["-o", "BatchMode=yes", "-o", "ConnectTimeout=8", "-o", "ServerAliveInterval=5", "-o", "ServerAliveCountMax=3"],
       h.name,
-      `cd ${h.dir}/base 2>/dev/null && ${h.bun} scripts/lab-monitor.ts --json`,
+      remoteCommand(h, `cd ${h.dir}/base 2>/dev/null && ${h.bun} scripts/lab-monitor.ts --json`),
     ],
     { stdout: "pipe", stderr: "pipe" },
   );
@@ -204,7 +207,7 @@ function show(s: State | string, title: string) {
   const L = s.lock;
   console.log(L ? `  Chrome: held by pid ${L.pid} · ${L.label} · ${where(L.cwd)} · ${age(L.since)}` : "  Chrome: free");
   for (const w of s.waiting) console.log(`    waiting: pid ${w.pid} · ${w.label} · ${where(w.cwd)} · ${age(w.since)}`);
-  if (s.thermal !== undefined) {
+  if (s.thermal !== undefined && !(s.thermal === null && /pc|win/i.test(title))) {
     console.log(`  Heat: ${thermalLine(s.thermal ?? null)}`);
     // (30 columns: every third bucket's)
     const P = (s.heat?.points ?? []).filter((_, i, a) => (a.length - 1 - i) % 3 === 0);
