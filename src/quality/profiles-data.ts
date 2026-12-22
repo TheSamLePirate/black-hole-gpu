@@ -5,6 +5,39 @@ import type { Profile } from "./profiles";
 
 export const PROFILES: readonly Profile[] = [
   {
+    machine: "louis-pc",
+    env: "E-ORB",
+    settings: {
+      realtimeBudget: 17,
+    },
+    p95: 16.1,
+    p95Estimated: 16.1,
+    governorsMs: 0,
+    source: "louis-pc-2026-12-22.json (b6b7c5005+, 2026-12-22)",
+  },
+  {
+    machine: "louis-pc",
+    env: "E-ESP",
+    settings: {
+      realtimeBudget: 17,
+    },
+    p95: 16,
+    p95Estimated: 12.38,
+    governorsMs: 3.62,
+    source: "louis-pc-2026-12-22.json (b6b7c5005+, 2026-12-22)",
+  },
+  {
+    machine: "louis-pc",
+    env: "E-ASTRE",
+    settings: {
+      realtimeBudget: 17,
+    },
+    p95: 16,
+    p95Estimated: 12.38,
+    governorsMs: 3.62,
+    source: "louis-pc-2026-12-22.json (b6b7c5005+, 2026-12-22) — borrowed from E-ESP",
+  },
+  {
     machine: "kerr-mini",
     env: "E-ORB",
     settings: {

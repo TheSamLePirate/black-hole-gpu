@@ -276,3 +276,40 @@ describe("EW1 — the estimated class of a Windows PC with a small graphics card
     expect(profileFor("m1max", "E-PISTE" as never, [])).toBeNull();
   });
 });
+
+// EW3 (Sam, 22 Dec 2026): the lab's Windows laptop, louis-pc — RTX 4060 Laptop, 12 threads, 1× screen — is its own class, floor 30, aim
+// 60, its profiles from its machine kit's sheet (orbit, Gargantua; the relief left out, unsettled).
+describe("EW3 — louis-pc's class", () => {
+  const louis = (o: Partial<MachineFingerprint>) =>
+    fp({
+      vendor: "nvidia",
+      architecture: "lovelace",
+      description: "",
+      cores: 12,
+      dpr: 1,
+      screen: [1366, 768],
+      windows: true,
+      tierLevel: 3,
+      ...o,
+    });
+  test("recognised by its card, its threads, its screen's ratio, Windows — at any tier", () => {
+    const c = recogniseMachine(louis({}));
+    expect(c).toMatchObject({ id: "louis-pc", floorFps: 30, aimFps: 60 });
+    expect(c?.estimated).toBeUndefined();
+    expect(recogniseMachine(louis({ tierLevel: 2 }))?.id).toBe("louis-pc");
+    // (negative: another NVIDIA generation is windows-small at a small tier, nothing at tier 3; its Intel, a Mac, another screen ratio)
+    expect(recogniseMachine(louis({ architecture: "turing", tierLevel: 2 }))?.id).toBe("windows-small");
+    expect(recogniseMachine(louis({ architecture: "turing" }))).toBeNull();
+    expect(recogniseMachine(louis({ vendor: "intel", architecture: "gen-12lp" }))).toBeNull();
+    expect(recogniseMachine(louis({ windows: false }))).toBeNull();
+    expect(recogniseMachine(louis({ dpr: 1.25 }))).toBeNull();
+  });
+  test("its profiles: the orbit and Gargantua measured, their budget its aim's", () => {
+    const orbit = profileFor("louis-pc", "E-ORB", PROFILES);
+    expect(orbit?.settings.realtimeBudget).toBe(17);
+    expect(orbit?.source).toContain("louis-pc-2026-12-22");
+    expect(profileFor("louis-pc", "E-ESP", PROFILES)?.machine).toBe("louis-pc");
+    // (negative: the relief, unsettled on its sheet, has no profile)
+    expect(profileFor("louis-pc", "E-RELIEF", PROFILES)).toBeNull();
+  });
+});

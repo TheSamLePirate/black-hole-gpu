@@ -36,10 +36,12 @@ test("the repository's own: both Macs played, the nights fetched", () => {
   // (the classes measured — the lab's Macs —, not the estimated ones: EW1's Windows class, 17 Dec 2026, has no machine to play)
   const estimated = new Set(MACHINE_CLASSES.filter((c) => c.estimated).map((c) => c.id));
   expect(estimated.has("windows-small")).toBe(true);
+  // (louis-pc, 22 Dec 2026: measured — its kit's sheet —, its profiles not played against the floor yet)
+  const notPlayed = new Set(["louis-pc"]);
   for (const m of s.machines) {
-    if (estimated.has(m.id)) expect(m.played).toBeNull();
+    if (estimated.has(m.id) || notPlayed.has(m.id)) expect(m.played).toBeNull();
     else expect(m.played?.envs.length ?? 0).toBeGreaterThan(0);
   }
-  expect(s.machines.filter((m) => !estimated.has(m.id)).map((m) => m.id)).toEqual(["m1max", "kerr-mini"]);
+  expect(s.machines.filter((m) => !estimated.has(m.id)).map((m) => m.id)).toEqual(["m1max", "kerr-mini", "louis-pc"]);
   expect(s.nights.length).toBeGreaterThan(0);
 });

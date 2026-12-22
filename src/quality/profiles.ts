@@ -90,6 +90,18 @@ export const MACHINE_CLASSES: MachineClass[] = [
     match: { vendor: /apple/i, cores: 8, dpr: 1 },
   },
   {
+    // (EW3 — the lab's Windows laptop, Louis's: RTX 4060 Laptop « nvidia / lovelace » (Chrome says no model), i5-12450H's 12 threads,
+    // a 1366×768 screen at 1× and 144 Hz. Sam, 22 Dec 2026: floor 30, aim 60. Its sheet: the machine kit's, the same day (orbit and
+    // Gargantua measured, the relief left out — docs/progress/reglages-machines/kit/louis-pc-2026-12-22.json). Before windows-small:
+    // the machine itself, at whatever tier its governor measures. No frame rate cap of its own (the « Auto » cap is its screen's 144):
+    // not decided.)
+    id: "louis-pc",
+    label: "louis-pc (RTX 4060 Laptop)",
+    floorFps: 30,
+    aimFps: 60,
+    match: { vendor: /nvidia/i, architecture: /lovelace/i, cores: 12, dpr: 1, windows: true },
+  },
+  {
     // (PLAN-REGLAGES-MACHINES EW1 — Sam's D30, Q28, 16 Dec 2026: a small graphics card, GTX 1650 / RX 6400 class, floor 30. A dedicated
     // NVIDIA or AMD card on Windows is guessed at tier 3 (tier.ts) — a small one measured down to 2 or under by the tier's governor —:
     // told by that measured tier. No such machine in the lab: its profiles kerr-mini's, the lightest measured — the precision values,
