@@ -435,10 +435,10 @@
    "failures": 0,
    "skipped": 0,
    "time": 0.14,
-   "at": "2026-12-22T03:21:11.685Z",
-   "rev": "ca488d931+changes",
+   "at": "2026-12-22T17:04:52.342Z",
+   "rev": "93ab6d617+changes",
    "failed": [],
-   "digest": "53f12c07b55f6469",
+   "digest": "361d411ae96f5a50",
    "inputs": 14
   },
   "scanner-explore.test.ts": {

@@ -186,6 +186,9 @@ override NEAR_DETAIL: bool = true;
 // material on — renderer.rasterLite): its ground's heights are the terrain cache's, which has it; its marches' steps and the
 // relief's shadows then the map's — half its size gone, the scenery's trees and buildings kept
 override GROUND_DETAIL: bool = true;
+// the kernel shades the Earth's near ground only with its maps on (shade: it returns before earthNear unless the near body is the
+// Earth and earthOn()): earthLook's ground then always the Earth's own, otherGround out of it (EW2's fourth lot, 22 Dec 2026)
+override EARTH_MAPS_ON: bool = false;
 // the body near the camera, for the camera's rays (main, discs): 0 any — both paths —, 1 the Earth, 2 another world with
 // air (Mars), 3 a world without air not drawn from a map (Gargantua's worlds, a star), 4 none, 5 Titan (an air world — 2's paths
 // — whose relief is procedural: titanRelief, out of the others' kernels and theirs out of its own — PLAN-PLANETES-AAA P8), 6
@@ -347,6 +350,8 @@ var<private> RASTER_PATH: u32 = 0u;
 // (TUNE_RASTER_PATHS 2: the raster's pixels by how their ground was found — red the hint's bracket refined, green the march
 // over the grazing window before it, blue the whole march, the hint not bracketing; their light kept as shading)
 var<private> HINT_PATH: u32 = 0u;
+// (earthMarchHinted's grazing window: where earthNear's march starts when it returns -4)
+var<private> HINT_FROM: f32 = 0.0;
 // (the raster hint's grazing limit: a ray lower than this sine over the ground below the hint is marched as before — 0: never,
 // a measure of what the grazing rays' marches cost, the thin ridges then missed)
 override TUNE_HINT_GRAZE: f32 = 0.15;
@@ -9472,7 +9477,10 @@ fn earthMarchHinted(ro: vec3f, rd: vec3f, fpK: f32, tM: f32, kM: f32) -> f32 {
     let W = (25.0 + 0.004 * tM) * RHINT_TOL / max(sinG, 0.01) * TUNE_GRAZE_WINDOW / kM;
     let ts = tH - W;
     if (ts <= 0.0 || marchClear(A, o, e, rd, ts, fpK) <= 0.0) { return -3.0; }
-    return earthMarchFrom(ro, rd, fpK, ts);
+    // (the march from ts — earthNear's call, -4: one call site of earthMarchFrom, every site a copy the compiler builds — EW2's
+    // fourth lot)
+    HINT_FROM = ts;
+    return -4.0;
   }
   // (a pixel's footprint there, the patch's own few metres: the vertical band the hint is trusted within)
   HINT_PATH = 1u;
@@ -9517,8 +9525,8 @@ fn earthMarchHinted(ro: vec3f, rd: vec3f, fpK: f32, tM: f32, kM: f32) -> f32 {
   return clamp(lo + (hi - lo) * flo / (flo - fhi), lo, hi);
 }
 
-fn earthMarch(ro: vec3f, rd: vec3f, fpK: f32) -> f32 { return earthMarchFrom(ro, rd, fpK, 0.0); }
-// the same from tStart along the ray (earthMarchHinted's grazing window: what lies before it known clear)
+// The ground's march along the ray from tStart (0: the whole ray; earthMarchHinted's grazing window: what lies before it known
+// clear) — earthMarch(ro, rd, fpK) was this from 0, a second call site, merged in earthNear (EW2's fourth lot)
 fn earthMarchFrom(ro: vec3f, rd: vec3f, fpK: f32, tStart: f32) -> f32 {
   WALK_AT=vec3f(0);
   // (R4a: the shell raised by the lift the farthest ground in it may take — 2 km, the horizon's from the stratosphere)
@@ -10968,8 +10976,14 @@ fn waterMirror(q: vec3f, rd: vec3f, Ls: vec3f, E: vec3f, sky: vec3f, footM: f32)
   let e = max(foot, 10.0) / EARTH_RM;
   let t1 = normalize(cross(qh, select(vec3f(0.0, 0.0, 1.0), vec3f(1.0, 0.0, 0.0), abs(qh.z) > 0.9)));
   let t2 = cross(qh, t1);
-  let h0 = earthHeight(qh, foot);
-  let n = normalize(qh - ((earthHeight(normalize(qh + t1 * e), foot) - h0) * t1 + (earthHeight(normalize(qh + t2 * e), foot) - h0) * t2) / (e * EARTH_RM));
+  // (three heights, one call: every call site is a copy the compiler builds — as earthNormalAt; EW2's fourth lot)
+  var hs = array<f32, 3>(0.0, 0.0, 0.0);
+  for (var i = 0; i < 3; i++) {
+    let qi = select(select(qh, normalize(qh + t1 * e), i == 1), normalize(qh + t2 * e), i == 2);
+    hs[i] = earthHeight(qi, foot);
+  }
+  let h0 = hs[0];
+  let n = normalize(qh - ((hs[1] - h0) * t1 + (hs[2] - h0) * t2) / (e * EARTH_RM));
   let nP = airPhysicalNormal(n);
   let mu = dot(gqh, Lp);
   let L = A / PI * (E * sunThrough(max(h0, 0.0), mu) * max(dot(nP, Lp), 0.0) + sky * 0.5 * (1.0 + dot(nP, gqh)));
@@ -11759,7 +11773,14 @@ fn buildingFaceAt(g:u32,p:vec3f,d:vec3f,t:f32)->SceneryHit {
   var nn=normalize(vec3f(v.y,-v.x,0.0));nn=select(nn,-nn,dot(nn,d)>0.0);
   return SceneryHit(t,nn,scenery[g+2u].xyz,select(1.0,1.25,(bitcast<u32>(line.x)&1u)==1u),0.0,g,vec2f(along,1.0)*len);
 }
+// (its constant first, in a block of its own: the kernels without the scenery's code — HAS_SCENERY false, the Earth from orbit's —
+// carry none of it; a guard `!HAS_SCENERY || …` returning early left the whole body in their source — EW2's fourth lot)
 fn worldScenery(dW:vec3f,tMax:f32,rnd:f32)->f32 {
+  if (HAS_SCENERY) { return worldSceneryOn(dW,tMax,rnd); }
+  SC_DISTANCE=1e9;WS_T=vec3f(0.0);
+  return tMax;
+}
+fn worldSceneryOn(dW:vec3f,tMax:f32,rnd:f32)->f32 {
   SC_DISTANCE=1e9;WS_T=vec3f(0.0);
   if(!HAS_SCENERY || P.scenery[0].w<.5 || P.scenery[2].w<.5){return tMax;}
   // (R4b: the scenery seen lifted by the air as its raster draws it — the ray's origin lowered by Λ at the ground's distance,
@@ -11776,6 +11797,9 @@ fn worldScenery(dW:vec3f,tMax:f32,rnd:f32)->f32 {
   // no tree before its ground; the instance's proxy wider than its tree there — a carved crown's gap —: the grid walked)
   var tree=ForestHit(hit.t,vec3f(0.0),0u,0u,vec3f(0.0),0.0,0.0,1.0);
   RASTER_PATH=3u;
+  // (the grid walked at one call site — from the instance's start, or the whole ray: forestQuery is forestQueryFrom from 0 —:
+  // every call site is a copy the compiler builds, EW2's fourth lot)
+  var walkO=o;var walkS=0.0;var walk=false;
   if(RASTER_SCENERY){
     RASTER_PATH=2u;
     if(RASTER_ID>0u){
@@ -11787,10 +11811,11 @@ fn worldScenery(dW:vec3f,tMax:f32,rnd:f32)->f32 {
         let oT=P.scenery[3].xyz-vec3f(0.0,0.0,sceneryLiftM(min(ts,P.scenery[1].w)));
         let c=forestCandidate(oT,d,k%max(hd.w,1),k/max(hd.w,1),TUNE_FOREST_DETAIL,hd);
         if(c.t>0.0 && c.t<hit.t){tree=c;RASTER_PATH=0u;}
-        else{tree=forestQueryFrom(oT,d,ts,hit.t,false,TUNE_FOREST_DETAIL);RASTER_PATH=1u;}
+        else{walkO=oT;walkS=ts;walk=true;RASTER_PATH=1u;}
       }
     }
-  }else{tree=forestQuery(o,d,hit.t,false,TUNE_FOREST_DETAIL);}
+  }else{walk=true;}
+  if(walk){tree=forestQueryFrom(walkO,d,walkS,hit.t,false,TUNE_FOREST_DETAIL);}
   if(tree.kind>0u){
     let p=P.scenery[3].xyz+d*tree.t-vec3f(0.0,0.0,sceneryLiftM(min(tree.t,P.scenery[1].w)));
     SC_POINT=p;SC_DISTANCE=tree.t;
@@ -11828,7 +11853,12 @@ fn worldScenery(dW:vec3f,tMax:f32,rnd:f32)->f32 {
 // Ambient skylight remains present in shadow. Any-hit traversal avoids finding the nearest blocker.
 // (a face turned away from the Sun: no ray — the BVH and up to 640 forest steps for a light its cosine
 // zeroes anyway — R-M2)
+// (HAS_SCENERY false: 1 — as the guard below says —, the body out of the kernel: worldScenery's note)
 fn sceneryShadow(light:vec3f,normal:vec3f)->f32 {
+  if (HAS_SCENERY) { return sceneryShadowOn(light,normal); }
+  return 1.0;
+}
+fn sceneryShadowOn(light:vec3f,normal:vec3f)->f32 {
   if(dot(light,normal)<=0.0){return 1.0;}
   let reach=select(1200.0,2000.0,P.scenery[5].x>.5);
   if(!HAS_SCENERY || P.scenery[0].w<.5 || P.scenery[2].w<.5 || P.scenery[5].w<.5 || SC_DISTANCE>reach || dot(light,P.scenery[2].xyz)<=.015){return 1.0;}
@@ -14065,12 +14095,26 @@ fn earthClouds(k: u32, ro: vec3f, rd: vec3f, tHit: f32, Ls: vec3f, E: vec3f, gx:
 // all it calls on D3D12 (docs/PLAN-LEAN-TRACER-KERNELS.md P5)
 struct EarthLookSky { air: EarthAir, alpha: f32, cl: vec3f, tc: f32, earth: bool, giant: u32 };
 fn earthLookSky(k: u32, ro: vec3f, rd: vec3f, tHit: f32, Ls: vec3f, E: vec3f, gx: vec3f, gy: vec3f, fp0: f32, fpK: f32, jit: f32, volume: bool) -> EarthLookSky {
-  let earth = isEarth(k) && earthOn();
   var cs: EarthClouds;
   // (the cloud pass's, unless its clouds begin beyond this ray's ground — a ray's pixel the raster does not bound, its
   // texel marched to the sky's end: the clouds behind a far ridge then marched here, before it)
-  let buffered = CLOUDS_BUFFERED.alpha >= 0.0 && !(tHit > 0.0 && CLOUDS_BUFFERED.alpha > 0.0 && CLOUDS_BUFFERED.tc > tHit);
-  if (buffered) { cs = CLOUDS_BUFFERED; } else { cs = earthClouds(k, ro, rd, tHit, Ls, E, gx, gy, fp0, fpK, jit, volume); }
+  if (cloudsBufferedFor(tHit)) { cs = CLOUDS_BUFFERED; } else { cs = earthClouds(k, ro, rd, tHit, Ls, E, gx, gy, fp0, fpK, jit, volume); }
+  return earthLookAir(k, ro, rd, tHit, Ls, E, jit, cs);
+}
+fn cloudsBufferedFor(tHit: f32) -> bool {
+  return CLOUDS_BUFFERED.alpha >= 0.0 && !(tHit > 0.0 && CLOUDS_BUFFERED.alpha > 0.0 && CLOUDS_BUFFERED.tc > tHit);
+}
+// earthLookSky for a world that is not the Earth (earthLookFar in the Earth's kernels — NEAR_KIND 1 —: the Earth is the near
+// body there, never met by ourSegment): earthClouds marches nothing but the Earth's clouds — every layer of it under isEarth —, its
+// answer for another world the empty one; its copy out of the kernel (EW2's fourth lot)
+fn earthLookSkyNotEarth(k: u32, ro: vec3f, rd: vec3f, tHit: f32, Ls: vec3f, E: vec3f, jit: f32) -> EarthLookSky {
+  var cs = EarthClouds(0.0, vec3f(0.0), -1.0, -1.0);
+  if (cloudsBufferedFor(tHit)) { cs = CLOUDS_BUFFERED; }
+  return earthLookAir(k, ro, rd, tHit, Ls, E, jit, cs);
+}
+// (the air to the ground and to the clouds cs, the aurora's giant)
+fn earthLookAir(k: u32, ro: vec3f, rd: vec3f, tHit: f32, Ls: vec3f, E: vec3f, jit: f32, cs: EarthClouds) -> EarthLookSky {
+  let earth = isEarth(k) && earthOn();
   let alpha = cs.alpha;
   let cl = cs.cl;
   let tc = cs.tc;
@@ -14153,7 +14197,8 @@ fn earthLook(k: u32, ro: vec3f, rd: vec3f, tHit: f32, Ls: vec3f, E: vec3f, gx: v
       // Mars's, Titan's, Venus's — never the Earth, its ground there a second copy of earthLookFar's, a fifth of the kernel,
       // that D3D12's compiler built for nothing — EW2, docs/PLAN-REGLAGES-MACHINES.md)
       G = earthGround(q, rd, Ls, E, earthFoot(q, rd, gx, fp), earthFoot(q, rd, gy, fp), max(airHeight(ph) - geoidN(geoQ(q)), 0.0));
-    } else {
+    } else if (!EARTH_MAPS_ON) {
+      // (never in shade — EARTH_MAPS_ON: the Earth near with its maps, s.earth true there)
       G = otherGround(k, airPhysicalNormal(q), airPhysicalDirection(rd), airPhysicalDirection(Ls), E, fp);
     }
   }
@@ -14163,7 +14208,11 @@ fn earthLook(k: u32, ro: vec3f, rd: vec3f, tHit: f32, Ls: vec3f, E: vec3f, gx: v
 // the body near the camera — that one is earthNear's, and ourSegment never meets it (bodyWhere 3): an Earth flight's
 // kernels then carry no further copy of the Earth's ground (NEAR_KIND, P9)
 fn earthLookFar(k: u32, ro: vec3f, rd: vec3f, tHit: f32, Ls: vec3f, E: vec3f, gx: vec3f, gy: vec3f, fp0: f32, fpK: f32, jit: f32, volume: bool) -> EarthLook {
-  let s = earthLookSky(k, ro, rd, tHit, Ls, E, gx, gy, fp0, fpK, jit, volume);
+  // (the Earth near — NEAR_KIND 1 —: k is never the Earth here, the clouds' march out — earthLookSkyNotEarth; two ifs, not an else:
+  // the specialiser removes a branch its constants make false, never the else of a true one — each kernel keeps one copy)
+  var s: EarthLookSky;
+  if (NEAR_KIND != 1u) { s = earthLookSky(k, ro, rd, tHit, Ls, E, gx, gy, fp0, fpK, jit, volume); }
+  if (NEAR_KIND == 1u) { s = earthLookSkyNotEarth(k, ro, rd, tHit, Ls, E, jit); }
   var G = vec3f(0.0);
   if (!DISC_ONLY && tHit > 0.0) {
     let ph = ro + rd * tHit;
@@ -14428,7 +14477,12 @@ fn earthNear(look: vec3f, rnd: f32, k: u32) -> EarthNear {
     if (HAS_TERRAIN_RASTER && RHINT > 0.0 && P.walk[0].w < 0.5) {
       t = earthMarchHinted(ro, rd, pixFoot(), RHINT, length(vec3f(rd.xy, rd.z / ab)) * EARTH_RM);
     }
-    if (t < -2.5) { HINT_PATH = 3u; t = earthMarch(ro, rd, pixFoot()); }
+    // (-4: the grazing window's march from HINT_FROM — earthMarchHinted —, else -3: the whole march; one call site of it)
+    if (t < -2.5) {
+      var tFrom = 0.0;
+      if (t < -3.5) { tFrom = HINT_FROM; } else { HINT_PATH = 3u; }
+      t = earthMarchFrom(ro, rd, pixFoot(), tFrom);
+    }
   }
   // (the windsocks beside the runways near: before the ground, they are what the ray meets)
   WS = vec4f(0.0);
@@ -15875,59 +15929,92 @@ fn traceLook(look: vec3f, rnd: f32, tNow: f32) -> TraceOut {
       // magnification then come from the traced rays themselves)
       var tHit = 2.0;
       var kHit = 0u;
-      for (var k = 0u; k < select(0u, ourStart(), TUNE_STEP_BODIES > 0u); k++) {
-        cost(10u);
-        if (bodyWhere(k) != 0u) { continue; }
-        let c0 = bodyCentre(k, tNow + s.x.w);
-        let R = bodyRadius(k);
-        // (nowhere near the step: its centre farther from the step's start than the step, the body's reach — its
-        // star's air 4 R, a point's glow the footprint — and what its orbit moves it over the step (|ω| r, its
-        // parent's too): its end not worked out)
-        {
-          let o0 = bodies[BV * k];
-          let o1 = bodies[BV * k + 1u];
-          var vm = abs(o1.x) * length(o0.xyz);
-          if (o1.y >= 0.0) { vm += abs(bodies[BV * u32(o1.y) + 1u].x) * length(bodies[BV * u32(o1.y)].xyz); }
-          if (TUNE_BODY_REJECT > 0u && length(p0 - c0) > len + max(4.0 * R, footprint(travel + len)) + vm * abs(n.x.w - s.x.w)) { continue; }
-        }
-        let c1 = bodyCentre(k, tEm);
-        let q0 = p0 - c0;
-        let q1 = p1 - c1;
-        let dq1 = q1 - q0;
-        let u = clamp(-dot(q0, dq1) / max(dot(dq1, dq1), 1e-30), 0.0, 1.0);
-        let c = mix(c0, c1, u);
-        let rEff = footprint(travel + u * len);
-        if (R < rEff) {
-          let qc = q0 + u * dq1;
-          let dq = length(qc);
-          if (!radio && dq < rEff && u > 0.0 && u < 1.0 && !(probeNoStar && bodyKind(k) == 0u)) {
-            let dW = backwardDir(n, L, a);
-            let X = glowPoint(c, qc, rEff, R, dW);
-            col += trans * compressPoint(shadeBody(k, X, c, bodyShift(k, n, L, E0), dW, tEm) * (R * R / (rEff * rEff)) * glowProfile(dq / rEff) * pointBoost(R / rEff));
+      // (shadeBody at one call site — every call site is a copy the compiler builds, 1.9k lines each: EW2's fourth lot —: a body
+      // smaller than the footprint spread as a glow on its turn, the body hit on a last turn after the others, as before)
+      let kN = select(0u, ourStart(), TUNE_STEP_BODIES > 0u);
+      var hitNow = false;
+      for (var k = 0u; k <= kN; k++) {
+        var sk = 0u;
+        var sX = vec3f(0.0);
+        var sC = vec3f(0.0);
+        var sDW = vec3f(0.0);
+        var sT = 0.0;
+        var shadeIt = false;
+        var glow = false;
+        var g1 = 0.0;
+        var g2 = 0.0;
+        var g3 = 0.0;
+        if (k == kN) {
+          if (tHit > 1.0) { break; }
+          hitNow = true;
+          sX = mix(p0, p1, tHit);
+          sC = mix(kC0, kC1, tHit);
+          // (lit and patterned at the moment the ray passes it)
+          sT = tNow + mix(s.x.w, n.x.w, tHit);
+          sk = kHit;
+          sDW = backwardDir(n, L, a);
+          shadeIt = !radio && !(probeNoStar && bodyKind(kHit) == 0u);
+        } else {
+          cost(10u);
+          if (bodyWhere(k) != 0u) { continue; }
+          let c0 = bodyCentre(k, tNow + s.x.w);
+          let R = bodyRadius(k);
+          // (nowhere near the step: its centre farther from the step's start than the step, the body's reach — its
+          // star's air 4 R, a point's glow the footprint — and what its orbit moves it over the step (|ω| r, its
+          // parent's too): its end not worked out)
+          {
+            let o0 = bodies[BV * k];
+            let o1 = bodies[BV * k + 1u];
+            var vm = abs(o1.x) * length(o0.xyz);
+            if (o1.y >= 0.0) { vm += abs(bodies[BV * u32(o1.y) + 1u].x) * length(bodies[BV * u32(o1.y)].xyz); }
+            if (TUNE_BODY_REJECT > 0u && length(p0 - c0) > len + max(4.0 * R, footprint(travel + len)) + vm * abs(n.x.w - s.x.w)) { continue; }
           }
-          continue;
+          let c1 = bodyCentre(k, tEm);
+          let q0 = p0 - c0;
+          let q1 = p1 - c1;
+          let dq1 = q1 - q0;
+          let u = clamp(-dot(q0, dq1) / max(dot(dq1, dq1), 1e-30), 0.0, 1.0);
+          let c = mix(c0, c1, u);
+          let rEff = footprint(travel + u * len);
+          if (R < rEff) {
+            let qc = q0 + u * dq1;
+            let dq = length(qc);
+            if (!radio && dq < rEff && u > 0.0 && u < 1.0 && !(probeNoStar && bodyKind(k) == 0u)) {
+              let dW = backwardDir(n, L, a);
+              sX = glowPoint(c, qc, rEff, R, dW);
+              sC = c;
+              sk = k;
+              sDW = dW;
+              sT = tEm;
+              g1 = R * R / (rEff * rEff);
+              g2 = glowProfile(dq / rEff);
+              g3 = pointBoost(R / rEff);
+              shadeIt = true;
+              glow = true;
+            }
+          } else {
+            let t = sphereHit(q0, q1, vec3f(0.0), R);
+            if (!radio && bodyKind(k) == 0u && !probeNoStar && length(q1) < 4.0 * R) {
+              // atmosphere in front of the photosphere (midpoint of the step, clipped at the surface)
+              let frac = select(1.0, t, t >= 0.0);
+              let pm = mix(p0, p1, 0.5 * frac) - mix(c0, c1, 0.5 * frac) + c;
+              // local path length = (−p·u_ZAMO) dλ for p_t = −1
+              col += trans * starGlow(k, pm, c, bodyShift(k, n, L, E0), tEm) * h * frac * zamoEnergy(n.x.x, n.x.y, a, L);
+            }
+            if (t >= 0.0 && t < tHit) {
+              tHit = t;
+              kHit = k;
+              kC0 = c0;
+              kC1 = c1;
+            }
+          }
         }
-        let t = sphereHit(q0, q1, vec3f(0.0), R);
-        if (!radio && bodyKind(k) == 0u && !probeNoStar && length(q1) < 4.0 * R) {
-          // atmosphere in front of the photosphere (midpoint of the step, clipped at the surface)
-          let frac = select(1.0, t, t >= 0.0);
-          let pm = mix(p0, p1, 0.5 * frac) - mix(c0, c1, 0.5 * frac) + c;
-          // local path length = (−p·u_ZAMO) dλ for p_t = −1
-          col += trans * starGlow(k, pm, c, bodyShift(k, n, L, E0), tEm) * h * frac * zamoEnergy(n.x.x, n.x.y, a, L);
-        }
-        if (t >= 0.0 && t < tHit) {
-          tHit = t;
-          kHit = k;
-          kC0 = c0;
-          kC1 = c1;
+        if (shadeIt) {
+          let F = shadeBody(sk, sX, sC, bodyShift(sk, n, L, E0), sDW, sT);
+          if (glow) { col += trans * compressPoint(F * g1 * g2 * g3); } else { col += trans * F; }
         }
       }
-      if (tHit <= 1.0) {
-        let X = mix(p0, p1, tHit);
-        let c = mix(kC0, kC1, tHit);
-        // (lit and patterned at the moment the ray passes it)
-        let tHitEm = tNow + mix(s.x.w, n.x.w, tHit);
-        if (!radio && !(probeNoStar && bodyKind(kHit) == 0u)) { col += trans * shadeBody(kHit, X, c, bodyShift(kHit, n, L, E0), backwardDir(n, L, a), tHitEm); }
+      if (hitNow) {
         trans = 0.0;
         fate = 3u;
         break;
@@ -19870,7 +19957,8 @@ fn keyRelief(kn: u32, L: vec3f) -> f32 {
     }
     return sh;
   }
-  if ((airless(surf) || hasDem(surf)) && (rc - 1.0) * mR < 2.0 * reliefTop(surf)) {
+  // (the airless worlds' relief: out of the Earth's probe kernel — NEAR_KIND 1, the near body the Earth —, EW2's fourth lot)
+  if (NEAR_KIND != 1u && (airless(surf) || hasDem(surf)) && (rc - 1.0) * mR < 2.0 * reliefTop(surf)) {
     RND = 0.5;
     return nearShadow(surf, c / rc, (rc - 1.0) * mR, L, 0.5, P.time.x * P.near5.w);
   }
@@ -19996,7 +20084,9 @@ fn env(@builtin(global_invocation_id) gid: vec3u) {
   let nearOn = HAS_BODIES && P.near0.w > 0.5 && hasAir(kn);
   // (an airless world near, lit by its star: its ground — the sunlit ground's light on the hull, the
   // sky hidden behind it; a sphere at the probe's resolution)
-  let solid = HAS_BODIES && P.near0.w > 0.5 && !nearOn && bodyKind(kn) != 0u && P.near3.w < 0.5;
+  // (not in the Earth's probe kernel — NEAR_KIND 1, tracer-kernels.ts envNearKind: the near body the Earth, with air —: its
+  // planetShade a copy for nothing, EW2's fourth lot)
+  let solid = NEAR_KIND != 1u && HAS_BODIES && P.near0.w > 0.5 && !nearOn && bodyKind(kn) != 0u && P.near3.w < 0.5;
   // (the Earth on its squashed axes: its ellipsoid — the ray's length there m times the camera's)
   let abn = select(1.0, squashOf(kn), nearOn);
   let rsn = squashed(toBody(look), abn);

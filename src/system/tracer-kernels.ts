@@ -138,6 +138,15 @@ export function strippedBits(key: number, o: { quality?: boolean; otherUniverse?
   return earthNear && !o.otherUniverse ? key & (64 | 512) : 0;
 }
 
+/** The near body's kind the light probe's kernel (env) is compiled for: the Earth's (1) where the key's kernels strip the other
+ *  universe's hole — the Earth near in the wormhole's world (strippedBits): that probe kernel is the Earth's alone already, no other
+ *  key's constants equal its own, so nothing shared is lost —; elsewhere 0, any (every world's probe one kernel, as before). The
+ *  Earth's: the airless worlds' ground and relief, the other worlds' near paths and the far Earth's ground out of it (EW2, fourth
+ *  lot — the Earth, 22 Dec 2026). */
+export function envNearKind(key: number, o: { quality?: boolean; otherUniverse?: boolean } = {}): number {
+  return strippedBits(key, o) !== 0 ? 1 : 0;
+}
+
 /** The override constants of a tracer pipeline for a features key. */
 export function tracerConstants(key: number, entry: TracerEntry, o: TracerConstantsOptions = {}): Record<string, number> {
   const quality = !!o.quality;
@@ -187,13 +196,19 @@ export function tracerConstants(key: number, entry: TracerEntry, o: TracerConsta
     NEAR_DETAIL:
       (profile && o.companion !== false && (entry === "main" || entry === "discs")) || (entry === "env" && o.coarseProbe !== false) ? 0 : 1,
     GROUND_DETAIL: profile && entry === "shade" && o.leftovers !== false ? 0 : 1,
+    // (shade returns before earthNear unless the Earth is near with its maps on: otherGround out of it — EW2's fourth lot; given to
+    // it alone, the other pipelines' constants as they were)
+    ...(entry === "shade" ? { EARTH_MAPS_ON: 1 } : {}),
     // (the camera's rays only: the probes — env — see the near body from elsewhere — P7)
     // (and the raster's material: the Earth's — NEAR_KIND 1 — or another world's — 2, 3, 5–8, trace.wgsl bodyLite —, the other
     // compiled out)
+    // (the light probe: the Earth's where its kernel is the Earth's alone — envNearKind, EW2's fourth lot)
     NEAR_KIND:
       entry === "main" || entry === "discs" || entry === "shadeLite" || entry === "shadeLiteFinish" || entry === "shadeLiteLight"
         ? nearKindOfKey(key)
-        : 0,
+        : entry === "env"
+          ? envNearKind(key, o)
+          : 0,
     COST_VIEW: (key >> 16) & 15,
     // (the Studio's full-rate water: given only then — the game's pipelines keep their constants as they were)
     ...(o.waterFull && WATER_KERNELS.has(entry) ? { WATER_HALF: 0, WATER_WG_Y: 8 } : {}),

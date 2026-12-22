@@ -46,6 +46,7 @@ import {
   NEAR_KIND_SHIFT,
   nearKindOfKey,
   strippedBits,
+  envNearKind,
   TUNE_MASK,
   TUNE_SHIFT,
   tracerConstants,
@@ -7907,6 +7908,8 @@ export class Renderer {
       if ((strippedBits(k, opts) & need) !== 0) continue;
       const nk = nearKindOfKey(k);
       if (nearMatters && nk !== nq && nk !== 0) continue;
+      // (the light probe compiled for the Earth near — envNearKind, EW2's fourth lot —: no other near body's)
+      if (kind === "env" && envNearKind(k, opts) !== 0 && envNearKind(k, opts) !== envNearKind(key, opts)) continue;
       return v[kind];
     }
     // (none by the keys' bits: by the constants the kernels were compiled with — a key's high bits are ids for the debug views
