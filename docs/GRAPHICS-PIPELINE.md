@@ -2302,7 +2302,8 @@ processus GPU : le cache mémoire reste à 6 Mo (lu dans les sources et dans la 
 de la mesure, les gros blobs en sont chassés par les autres au chargement. Avec le GPU dans le processus du navigateur
 (`--in-process-gpu`, option de diagnostic) et 512 Mo, la relance ne compile plus rien. Ce n'est donc pas un réglage
 qu'un joueur a. Ce que l'app peut faire : des blobs sous ≈ 700 Ko par pipeline et un ensemble par scène sous 6 Mo, petits
-pipelines compris.
+pipelines compris. Vulkan, qui éviterait DXC, n'est pas offert à WebGPU par Chrome sous Windows (essayé le 22 déc. : toujours
+D3D12 ; carnet `compilations.md`).
 
 **Ce qui recompile** : réglages de `featuresOf` (bande, polarisation, jet, spot, flot chaud, trou de ver, épaisseur du
 disque) ; passage raster ↔ tracé (altitude au-delà de la bande de 100 km — depuis le 16 déc. 2026, D16 : le raster quitté à 102 km,
