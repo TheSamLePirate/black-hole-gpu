@@ -262,6 +262,21 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2026-12-22 04:10 UTC — Analyse : l'usine de données sur le serveur 1 (§7, §8 : préparer les données avant la frame)
+
+- Contribution à la destination : une piste pour que le monde prépare ses cellules une fois, pour tous, plutôt que dans
+  chaque navigateur pendant le vol. C'est le paquet Luxembourg (PLAN-LUXEMBOURG-AAA) généralisé, servi par un seul hôte
+  derrière Cloudflare, avec le cache des rasters.
+- Réalisé : [ANALYSE-USINE-DONNEES-2026-12-22.md](docs/ANALYSE-USINE-DONNEES-2026-12-22.md) et sa ligne dans la carte
+  (`2c6ade883`). L'analyse fait l'inventaire des couches et de leurs coûts mesurés (cités du dépôt), dit ce que le serveur
+  peut et ne peut pas faire (aucun GPU), et range l'IA en trois familles avec une provenance obligatoire. Elle intègre le
+  drone (ODM mesuré : > 6 h 37 sur le M1 Max, 2 h 29 sur une L4) et les licences. Elle propose les lots U0–U6.
+  Elle signale qu'elle revient sur deux règles par défaut de PLAN-SERVICES-SERVEUR (« rasters jamais par le serveur »,
+  « pas de géométrie préparée ») et dit pourquoi.
+- Preuves : documenté seulement. Rien d'implémenté ni de mesuré. Les poids et les durées pour la France sont estimés.
+- Limites : le gain de la préparation n'est pas encore chiffré (lot U0 : le Luxembourg avec et sans paquet).
+- Suite : les réponses de Sam aux questions du §10, puis U0.
+
 ### 2026-12-22 03:30 UTC — Portables Windows : passer le jeu sur la carte graphique dédiée (§19, §8)
 
 - Contribution à la destination : le parcours joueur (§19) d'un portable Windows à deux GPU, cas fréquent chez les joueurs :
