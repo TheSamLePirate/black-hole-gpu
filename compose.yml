@@ -6,7 +6,7 @@
 version: "3.8"
 services:
   kerr:
-    image: ghcr.io/thesamlepirate/black-hole-gpu:6f5fe6f-2394.1
+    image: ghcr.io/thesamlepirate/black-hole-gpu:b210b26-2395.1
     ports:
       - "3000:80"
     volumes:
