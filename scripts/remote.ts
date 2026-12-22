@@ -68,7 +68,7 @@ const sh = (script: string) => ssh(HOST, remoteCommand(H, script));
 const rsyncE = () => ["-e", ["ssh", ...SSH, ...VIA].join(" ")];
 
 /** The machine reached: by its name, else at its last known address; its address then remembered. */
-async function reach(): Promise<boolean> {
+async function reach(quiet = false): Promise<boolean> {
   const tryIt = async (via: string[]) => {
     // (Windows: its ssh alias holds its address on the house's network — nothing to remember)
     // (both interfaces said: the house's address is the one remembered — never the direct cable's between the Macs, 10.77.0.x, nor a
@@ -95,7 +95,7 @@ async function reach(): Promise<boolean> {
     mkdirSync(RESULTS, { recursive: true });
     writeFileSync(IP_FILE, r.ip);
   }
-  if (!r.ok)
+  if (!r.ok && !quiet)
     console.error(`remote: ${HOST} unreachable — ${r.err.split("\n").pop()} (asleep, off the network? \`bun scripts/remote.ts doctor\`)`);
   return r.ok;
 }
@@ -104,6 +104,36 @@ const die = (msg: string): never => {
   console.error(`remote: ${msg}`);
   process.exit(2);
 };
+
+// (how long a lost link is waited for before giving up — the run itself goes on there whatever happens here. A laptop on Wi-Fi
+//  drops for a minute or more — louis-pc on a DFS channel, 22 Dec 2026: three cuts in one night, one of 3 min that outlived the
+//  10 short retries and lost the run's results here —, so a Windows host gets 20 min; a Mac on the cable, 2 min.
+//  KERR_LINK_PATIENCE_S sets it.)
+const PATIENCE_MS = Number(process.env.KERR_LINK_PATIENCE_S ?? (WIN ? 1200 : 120)) * 1000;
+
+/** `fn` again while it fails and the link has been gone less than PATIENCE_MS: true once it succeeds. */
+async function patiently(what: string, fn: () => Promise<boolean>): Promise<boolean> {
+  const t0 = Date.now();
+  let wait = 3000,
+    said = 0;
+  for (let k = 0; ; k++) {
+    if (await fn()) {
+      if (k) console.error(`remote: the link to ${HOST} is back — ${what} (after ${Math.round((Date.now() - t0) / 1000)} s)`);
+      return true;
+    }
+    const gone = Date.now() - t0;
+    if (gone > PATIENCE_MS) {
+      console.error(`remote: ${HOST} still unreachable after ${Math.round(gone / 1000)} s — ${what} given up (KERR_LINK_PATIENCE_S)`);
+      return false;
+    }
+    if (Date.now() - said > 30_000) {
+      said = Date.now();
+      console.error(`remote: ${HOST} unreachable — ${what}: trying again for ${Math.round((PATIENCE_MS - gone) / 1000)} s more`);
+    }
+    await Bun.sleep(wait);
+    wait = Math.min(15_000, wait * 1.5);
+  }
+}
 
 /** The runner over ssh: its output here, its exit code back. */
 async function runner(args: string[], o: { stdin?: Uint8Array; quiet?: boolean } = {}) {
@@ -167,12 +197,15 @@ async function pullClone() {
 
 /** Windows: this tree's runner (and what it imports) put in <dir>/bin, where RUNNER runs it from. */
 async function installRunner() {
-  const tar = Bun.spawn(["tar", "-czf", "-", "--no-xattrs", "--no-mac-metadata", "scripts/remote-runner.ts", "scripts/lib/procs.ts"], {
-    stdout: "pipe",
-    stderr: "inherit",
+  const ok = await patiently(`the runner sent to ${HOST}`, async () => {
+    const tar = Bun.spawn(["tar", "-czf", "-", "--no-xattrs", "--no-mac-metadata", "scripts/remote-runner.ts", "scripts/lib/procs.ts"], {
+      stdout: "pipe",
+      stderr: "inherit",
+    });
+    const x = Bun.spawn(sh(`mkdir -p '${DIR}/bin' && tar -xzf - -C '${DIR}/bin'`), { stdin: tar.stdout, stderr: "inherit" });
+    return (await tar.exited) === 0 && (await x.exited) === 0;
   });
-  const x = Bun.spawn(sh(`mkdir -p '${DIR}/bin' && tar -xzf - -C '${DIR}/bin'`), { stdin: tar.stdout, stderr: "inherit" });
-  if ((await tar.exited) !== 0 || (await x.exited) !== 0) die(`the runner not installed on ${HOST}`);
+  if (!ok) die(`the runner not installed on ${HOST}`);
 }
 
 /**
@@ -199,22 +232,44 @@ async function syncWindows(id?: string) {
   // (the deletions' file by its full path, renamed to the archive's top by -s; then the files; gzip: the PC is over
   // the internet; no macOS extended attributes: GNU tar there would warn of each)
   const overlayFile = join(meta, ".kerr-overlay.json");
-  const tar = Bun.spawn(
-    ["tar", "-czf", "-", "--no-xattrs", "--no-mac-metadata", "-s", ",^.*/\\.kerr-overlay\\.json$,.kerr-overlay.json,", "--null", "-T", "-"],
-    {
-      stdin: new TextEncoder().encode([overlayFile, ...files].join("\0")),
-      stdout: "pipe",
-      stderr: "inherit",
-    },
-  );
-  const up = Bun.spawn(sh(`${RUNNER} overlay '${CLONE}' '${base}'`), { stdin: tar.stdout, stdout: "inherit", stderr: "inherit" });
-  const [tc, uc] = await Promise.all([tar.exited, up.exited]);
+  // (sent again whole while the link is away: the overlay puts the base at the commit, then lays the files — idempotent)
+  let tc = 0,
+    uc = 0;
+  const sent = await patiently(`sync to ${HOST}`, async () => {
+    const tar = Bun.spawn(
+      [
+        "tar",
+        "-czf",
+        "-",
+        "--no-xattrs",
+        "--no-mac-metadata",
+        "-s",
+        ",^.*/\\.kerr-overlay\\.json$,.kerr-overlay.json,",
+        "--null",
+        "-T",
+        "-",
+      ],
+      {
+        stdin: new TextEncoder().encode([overlayFile, ...files].join("\0")),
+        stdout: "pipe",
+        stderr: "inherit",
+      },
+    );
+    const up = Bun.spawn(sh(`${RUNNER} overlay '${CLONE}' '${base}'`), { stdin: tar.stdout, stdout: "inherit", stderr: "inherit" });
+    [tc, uc] = await Promise.all([tar.exited, up.exited]);
+    // (only ssh's own failure — 255, the link — is worth another try; the overlay's own error is not)
+    if (uc === 255) return false;
+    return true;
+  });
   rmSync(meta, { recursive: true, force: true });
-  if (tc !== 0 || uc !== 0) die(`sync to ${HOST} failed (tar ${tc}, overlay ${uc})`);
+  if (!sent || tc !== 0 || uc !== 0) die(`sync to ${HOST} failed (tar ${tc}, overlay ${uc})`);
   console.error(
     `remote: ${HOST} at ${base.slice(0, 8)}${pushed ? "" : " (HEAD not pushed: its merge-base)"} + ${files.length} files, ${deleted.length} deleted (${((performance.now() - t0) / 1000).toFixed(1)} s)`,
   );
-  if (id && (await runner(["prepare", id])).code !== 0) die("prepare failed");
+  // (prepare copies the base into the job's folder: done again whole if the link drops — only ssh's 255 is retried)
+  let prep = 0;
+  if (id && !(await patiently(`prepare ${id}`, async () => (prep = (await runner(["prepare", id])).code) !== 255))) die("prepare failed");
+  if (id && prep !== 0) die("prepare failed");
 }
 
 /** The tree as git sees it, ignored files out — the remote base made equal to it; then a run's copy. */
@@ -255,15 +310,18 @@ async function sync(id?: string) {
 
 async function fetch(id: string) {
   mkdirSync(`${RESULTS}/${id}`, { recursive: true });
-  if (WIN) {
-    // (no rsync there: the job's folder as a tar)
-    const tar = Bun.spawn(sh(`tar -czf - -C '${DIR}/runs/${id}/.job' .`), { stdout: "pipe", stderr: "inherit" });
-    const x = Bun.spawn(["tar", "-xzf", "-", "-C", `${RESULTS}/${id}`], { stdin: tar.stdout, stderr: "inherit" });
-    if ((await tar.exited) !== 0 || (await x.exited) !== 0) die(`fetch ${id} failed`);
-  } else {
+  // (taken again while the link is away — a tar cut halfway is simply laid again over what it had brought)
+  const got = await patiently(`fetch ${id}`, async () => {
+    if (WIN) {
+      // (no rsync there: the job's folder as a tar)
+      const tar = Bun.spawn(sh(`tar -czf - -C '${DIR}/runs/${id}/.job' .`), { stdout: "pipe", stderr: "inherit" });
+      const x = Bun.spawn(["tar", "-xzf", "-", "-C", `${RESULTS}/${id}`], { stdin: tar.stdout, stderr: "inherit" });
+      return (await tar.exited) === 0 && (await x.exited) === 0;
+    }
     const r = Bun.spawnSync(["rsync", ...rsyncE(), "-a", `${HOST}:${DIR}/runs/${id}/.job/`, `${RESULTS}/${id}/`], { stderr: "inherit" });
-    if (r.exitCode !== 0) die(`fetch ${id} failed`);
-  }
+    return r.exitCode === 0;
+  });
+  if (!got) die(`fetch ${id} failed — the run is still there: \`bun scripts/remote.ts${WIN ? ` --host ${HOST}` : ""} fetch ${id}\` later`);
   const art = `${RESULTS}/${id}/artifacts`;
   const n = existsSync(art) ? (await Bun.$`find ${art} -type f`.text()).split("\n").filter(Boolean) : [];
   console.error(
@@ -279,12 +337,15 @@ async function fetch(id: string) {
 }
 
 async function follow(id: string) {
-  // (the link dropped — ssh's 255 — while the run goes on: followed again from the log's byte reached, 10 times at most — the iPad's
-  //  e2e, 10 Dec 2026, waiting minutes in silence for the device's memory, lost its follow twice, the run itself still going)
+  // (the link dropped — ssh's 255 — while the run goes on: followed again from the log's byte reached, as long as the link comes back
+  //  within PATIENCE_MS of its loss — the iPad's e2e, 10 Dec 2026, waiting minutes in silence for the device's memory, lost its
+  //  follow twice; louis-pc's Wi-Fi, 22 Dec, outlived the 10 short retries there were)
   let from = 0,
-    code = 255;
-  for (let k = 0; k <= 10; k++) {
-    if (k) console.error(`remote: the link to ${HOST} dropped — ${id} followed again from byte ${from} (${k}/10)`);
+    code = 255,
+    lostAt = 0;
+  for (let k = 0; ; k++) {
+    if (k) console.error(`remote: the link to ${HOST} dropped — ${id} followed again from byte ${from} (${k})`);
+    const before = from;
     const p = Bun.spawn(sh(`${RUNNER} 'follow' '${id}' '--from' '${from}'`), { stdin: "ignore", stdout: "pipe", stderr: "inherit" });
     const reader = (p.stdout as ReadableStream<Uint8Array>).getReader();
     for (;;) {
@@ -295,7 +356,13 @@ async function follow(id: string) {
     }
     code = await p.exited;
     if (code !== 255) break;
-    await Bun.sleep(3000);
+    // (the outage measured from the first try that brought nothing: a follow that read bytes had the link)
+    if (from > before || !lostAt) lostAt = Date.now();
+    if (Date.now() - lostAt > PATIENCE_MS) {
+      console.error(`remote: ${HOST} gone for ${Math.round((Date.now() - lostAt) / 1000)} s — ${id} no longer followed (it goes on there)`);
+      break;
+    }
+    await Bun.sleep(Math.min(15_000, 3000 + (Date.now() - lostAt) / 10));
   }
   await fetch(id);
   console.error(`remote: ${id} ended, exit ${code}`);
@@ -480,7 +547,7 @@ async function earthSync() {
 
 const sub = argv[0];
 if (sub === "doctor") await doctor();
-else if (!(await reach())) process.exit(2);
+else if (!(await (WIN ? patiently(`${HOST} reached`, () => reach(true)) : reach()))) process.exit(2);
 if (sub === "run") {
   const dd = argv.indexOf("--");
   if (dd < 0 || dd === argv.length - 1) die("run [--headless] [--cpu] [--hold s] [--name n] [--detach] -- <command…>");
@@ -509,7 +576,11 @@ if (sub === "run") {
   const id = `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}-${name}`;
   await withSyncLock(() => sync(id));
   const b64 = Buffer.from(JSON.stringify(job)).toString("base64");
-  if ((await runner(["start", id, b64], { quiet: true })).code !== 0) die("start failed");
+  // (start is never sent twice — a job started whose answer the link lost would run twice —: ssh's 255 means « not known », and the
+  //  follow, as patient as the link, then says whether it runs: the runner's « no such job » ends it)
+  const started = (await runner(["start", id, b64], { quiet: true })).code;
+  if (started === 255) console.error(`remote: the link to ${HOST} dropped as ${id} was started — followed to see whether it runs`);
+  else if (started !== 0) die("start failed");
   console.error(`remote: ${id} started on ${HOST}${job.headed ? ", full screen" : job.gpu ? ", headless" : ", CPU only"}`);
   if (flag("detach")) console.log(id);
   else process.exit(await follow(id));

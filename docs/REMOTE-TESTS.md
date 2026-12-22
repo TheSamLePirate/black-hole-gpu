@@ -86,6 +86,12 @@ Ce qui change sous Windows (les hôtes : [scripts/lib/lab-hosts.ts](../scripts/l
 - **Le plein écran.** Un processus lancé par sshd n'a pas d'écran et meurt avec la connexion : le worker part
   en **tâche planifiée** (`schtasks /IT`) dans la session ouverte de l'utilisateur. Il faut donc que `louis`
   soit connecté au PC (le doctor le vérifie) ; une fenêtre « kerr job … » s'ouvre derrière Chrome.
+- **Le Wi-Fi qui décroche.** Le PC n'a que le Wi-Fi de la maison, qui tombe souvent quelques dizaines de
+  secondes. `remote.ts` attend son retour au lieu d'abandonner : joindre l'hôte, synchroniser, `prepare`, suivre
+  la sortie et rapatrier réessaient jusqu'à `KERR_LINK_PATIENCE_S` (20 min sous Windows, 2 min pour les Macs),
+  en le disant toutes les 30 s ; `start` n'est jamais renvoyé (un lien coupé pendant le lancement se suit pour
+  voir si le run tourne). Le run continue là-bas pendant la coupure ; s'il faut abandonner le suivi,
+  `remote.ts --host louis-pc fetch <id>` le rapatrie plus tard.
 - **Les processus.** Ni ps, ni pkill, ni groupes : `Win32_Process` par PowerShell et `taskkill /T`
   ([scripts/lib/procs.ts](../scripts/lib/procs.ts)) — pour les e2e, les bancs, le verrou Chrome, le monitor.
 - **Les fins de ligne.** Git pour Windows convertit en CRLF par défaut (`core.autocrlf true`), et le
