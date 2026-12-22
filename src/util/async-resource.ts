@@ -72,6 +72,12 @@ export class CompileQueue {
    * the veil) or the player's hands off for a while (main.ts). An urgent one — the frame's own — never waits for it.
    */
   quiet: () => boolean = () => true;
+  /**
+   * How many urgent compiles may run side by side (1: one at a time, as always before). 22 Dec 2026 — on a Windows PC, where the
+   * browser keeps no large pipeline from one launch to the next, the Earth's kernels came one after another for 330 s, while two
+   * compiles side by side did not slow each other (louis-pc, 12 threads): the renderer gives more there (Renderer.compileParallel).
+   */
+  parallel: () => number = () => 1;
   /** the compiles not urgent held for a quiet moment since the start, each counted once (the gate's count) */
   heldForQuiet = 0;
   private quietRetry: ReturnType<typeof setTimeout> | null = null;
@@ -87,6 +93,11 @@ export class CompileQueue {
   get stallLimit() {
     if (!this.learn) return this.stallMs;
     return this.longest > 0 ? Math.max(this.stallMs, 3 * this.longest) : Number.POSITIVE_INFINITY;
+  }
+
+  /** the longest real compile completed so far (out of the browser's cache ones left out) [ms; 0: none yet] */
+  get longestMs() {
+    return this.longest;
   }
 
   /** an urgent compile waits or runs (the frame's own) */
@@ -108,6 +119,11 @@ export class CompileQueue {
         i = u >= 0 ? u : 0;
       } else if (this.running.length === 1 && !this.running.some(isUrgent)) {
         i = this.waiting.findIndex((j) => j.preempt && isUrgent(j));
+        if (i < 0) break;
+      } else if (this.running.filter(isUrgent).length < this.parallel() && this.running.length <= this.parallel()) {
+        // (a machine that compiles slowly — `parallel` over 1 —: the frame's own kernels side by side, a running one not urgent
+        // beside them at most)
+        i = this.waiting.findIndex(isUrgent);
         if (i < 0) break;
       } else break;
       // (D38: a compile ahead waits for a quiet moment — checked again in a quarter of a second)

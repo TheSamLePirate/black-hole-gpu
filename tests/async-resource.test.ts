@@ -369,3 +369,65 @@ test("D38: a compile that is not urgent waits for a quiet moment; an urgent one 
   expect(calls).toEqual(["own", "ahead"]);
   expect(queue.pending).toBe(0);
 });
+
+// 22 Dec 2026 (louis-pc, earth-first-minutes): on a machine that compiles slowly the frame's own kernels run side by side —
+// `parallel` (Renderer.compileParallel). Positive: with 3, three urgent compiles start together, a fourth waits for a free slot, and
+// a running one not urgent leaves them their three; negative: with 1 (the default), one at a time as before.
+test("parallel: the frame's own compiles side by side up to the queue's parallel, one at a time by default", async () => {
+  const run = async (parallel: number) => {
+    const queue = new CompileQueue();
+    queue.parallel = () => parallel;
+    const calls: string[] = [];
+    const ahead = deferred<string>();
+    // (a compile not urgent already running — a key compiled ahead, the title's)
+    const a = queue.run(
+      () => true,
+      () => (calls.push("ahead"), ahead.promise),
+    );
+    await Bun.sleep(0);
+    const gates = ["main", "env", "shade", "discs"].map((name) => ({ name, d: deferred<string>() }));
+    const jobs = gates.map((g) =>
+      queue.run(
+        () => true,
+        () => (calls.push(g.name), g.d.promise),
+        undefined,
+        true,
+        true,
+      ),
+    );
+    await Bun.sleep(0);
+    const startedTogether = [...calls];
+    gates[0]!.d.resolve("main");
+    await jobs[0];
+    await Bun.sleep(5);
+    const afterMain = [...calls];
+    for (const g of gates) g.d.resolve(g.name);
+    ahead.resolve("ahead");
+    expect(await Promise.all(jobs)).toEqual(["main", "env", "shade", "discs"]);
+    expect(await a).toBe("ahead");
+    await Bun.sleep(5);
+    expect(queue.pending).toBe(0);
+    return { startedTogether, afterMain };
+  };
+  const three = await run(3);
+  expect(three.startedTogether).toEqual(["ahead", "main", "env", "shade"]);
+  expect(three.afterMain).toEqual(["ahead", "main", "env", "shade", "discs"]);
+  const one = await run(1);
+  expect(one.startedTogether).toEqual(["ahead", "main"]);
+  expect(one.afterMain).toEqual(["ahead", "main", "env"]);
+});
+
+test("longestMs: the longest real compile seen, the browser cache's left out", async () => {
+  const queue = new CompileQueue(60_000, true, 20);
+  expect(queue.longestMs).toBe(0);
+  await queue.run(
+    () => true,
+    async () => "cached",
+  );
+  expect(queue.longestMs).toBe(0);
+  await queue.run(
+    () => true,
+    () => Bun.sleep(40).then(() => "real"),
+  );
+  expect(queue.longestMs).toBeGreaterThanOrEqual(30);
+});

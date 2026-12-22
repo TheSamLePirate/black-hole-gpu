@@ -1,0 +1,4222 @@
+{
+ "titleS": 8,
+ "atFly": {
+  "compiles": 3,
+  "cold": 3,
+  "pending": 0,
+  "field": "KEDW · Edwards Air Force Base",
+  "parallel": 3,
+  "threads": 12
+ },
+ "liftS": 15.4,
+ "wait": {
+  "earth": "ready",
+  "ms": 13501
+ },
+ "report": {
+  "counts": {
+   "I": 13644,
+   "V": 12335,
+   "A": 0,
+   "B": 657
+  },
+  "longestFrozenMs": 382,
+  "longestHitchMs": 493,
+  "works": [
+   {
+    "id": "mips rgba8unorm-srgb",
+    "start": 77110.3,
+    "end": 77602.9,
+    "worst": "B"
+   },
+   {
+    "id": "iss",
+    "start": 77110.3,
+    "end": 77602.9,
+    "worst": "B"
+   },
+   {
+    "id": "ranger",
+    "start": 77110.3,
+    "end": 77776.4,
+    "worst": "B"
+   },
+   {
+    "id": "render pipeline",
+    "start": 82979.4,
+    "end": 83118,
+    "worst": "B"
+   },
+   {
+    "id": "render pipeline",
+    "start": 85462.9,
+    "end": 86059.4,
+    "worst": "B"
+   },
+   {
+    "id": "earth",
+    "start": 77110.3,
+    "end": 86087.1,
+    "worst": "B"
+   },
+   {
+    "id": "stage 0 wire",
+    "start": 86121.8,
+    "end": 86447.9,
+    "worst": "B"
+   },
+   {
+    "id": "trace shadeLiteFinish 1644167904",
+    "start": 86198.1,
+    "end": 88189.2,
+    "worst": "B"
+   },
+   {
+    "id": "stage 0 wire prep",
+    "start": 86121.8,
+    "end": 88390.3,
+    "worst": "B"
+   },
+   {
+    "id": "render pipeline",
+    "start": 86121.8,
+    "end": 88737.2,
+    "worst": "B"
+   },
+   {
+    "id": "maps",
+    "start": 77110.3,
+    "end": 89333.8,
+    "worst": "B"
+   },
+   {
+    "id": "imagery mips",
+    "start": 89888.8,
+    "end": 89992.9,
+    "worst": "B"
+   },
+   {
+    "id": "trace shadeLiteLight 1644167904",
+    "start": 88251.7,
+    "end": 91678.6,
+    "worst": "B"
+   },
+   {
+    "id": "cloudShadow",
+    "start": 77110.3,
+    "end": 95438.6,
+    "worst": "B"
+   },
+   {
+    "id": "cloudLightVolume",
+    "start": 77110.3,
+    "end": 95466.4,
+    "worst": "B"
+   },
+   {
+    "id": "skyAmbient",
+    "start": 77110.3,
+    "end": 95861.8,
+    "worst": "B"
+   },
+   {
+    "id": "the ground's material",
+    "start": 86198.1,
+    "end": 104644.4,
+    "worst": "B"
+   },
+   {
+    "id": "trace shadeLite 1644167904",
+    "start": 91706.3,
+    "end": 104644.4,
+    "worst": "V"
+   },
+   {
+    "id": "skyFill",
+    "start": 104644.4,
+    "end": 105136.9,
+    "worst": "V"
+   },
+   {
+    "id": "trace skyFill 1644167904",
+    "start": 104658.3,
+    "end": 105136.9,
+    "worst": "V"
+   },
+   {
+    "id": "compute pipeline",
+    "start": 105143.8,
+    "end": 106128.9,
+    "worst": "V"
+   },
+   {
+    "id": "near tree geometry",
+    "start": 106135.9,
+    "end": 106795,
+    "worst": "V"
+   },
+   {
+    "id": "near tree shadow",
+    "start": 106135.9,
+    "end": 106795,
+    "worst": "V"
+   },
+   {
+    "id": "near tree cut proxy",
+    "start": 106135.9,
+    "end": 106795,
+    "worst": "V"
+   },
+   {
+    "id": "compute pipeline",
+    "start": 106135.9,
+    "end": 107100.2,
+    "worst": "V"
+   },
+   {
+    "id": "tree impostor bake",
+    "start": 106357.9,
+    "end": 107100.2,
+    "worst": "V"
+   },
+   {
+    "id": "tree impostor down",
+    "start": 107100.2,
+    "end": 107162.6,
+    "worst": "V"
+   },
+   {
+    "id": "render pipeline",
+    "start": 106135.9,
+    "end": 107440.1,
+    "worst": "V"
+   },
+   {
+    "id": "tree canopy bake",
+    "start": 107162.6,
+    "end": 107440.1,
+    "worst": "V"
+   },
+   {
+    "id": "the clouds",
+    "start": 105136.9,
+    "end": 109250.7,
+    "worst": "V"
+   },
+   {
+    "id": "trace clouds 1644167904",
+    "start": 105143.8,
+    "end": 109250.7,
+    "worst": "V"
+   },
+   {
+    "id": "tiles",
+    "start": 86121.8,
+    "end": 113329.9,
+    "worst": "B"
+   },
+   {
+    "id": "tiles",
+    "start": 113454.7,
+    "end": 113461.7,
+    "worst": "V"
+   },
+   {
+    "id": "tiles",
+    "start": 113711.4,
+    "end": 113725.2,
+    "worst": "V"
+   },
+   {
+    "id": "tiles",
+    "start": 113947.2,
+    "end": 113954.2,
+    "worst": "V"
+   },
+   {
+    "id": "tiles",
+    "start": 114016.6,
+    "end": 114023.5,
+    "worst": "V"
+   },
+   {
+    "id": "tiles",
+    "start": 114210.8,
+    "end": 114224.7,
+    "worst": "V"
+   },
+   {
+    "id": "traffic lamps",
+    "start": 155106.1,
+    "end": 155196.2,
+    "worst": "V"
+   },
+   {
+    "id": "the light probe",
+    "start": 109250.7,
+    "end": 161266.3,
+    "worst": "V"
+   },
+   {
+    "id": "trace env 1644167904",
+    "start": 109493.5,
+    "end": 161266.3,
+    "worst": "V"
+   },
+   {
+    "id": "the sky's discs",
+    "start": 161273.3,
+    "end": 199678,
+    "worst": "V"
+   },
+   {
+    "id": "trace discs 1644167904",
+    "start": 161294.1,
+    "end": 199678,
+    "worst": "V"
+   },
+   {
+    "id": "the ground's rays",
+    "start": 109250.7,
+    "end": 216195.6,
+    "worst": "V"
+   },
+   {
+    "id": "trace shade 1644167904",
+    "start": 109493.5,
+    "end": 216195.6,
+    "worst": "V"
+   },
+   {
+    "id": "the tracer",
+    "start": 109250.7,
+    "end": 237534.7,
+    "worst": "V"
+   },
+   {
+    "id": "trace main 1644167904",
+    "start": 109278.4,
+    "end": 237534.7,
+    "worst": "V"
+   },
+   {
+    "id": "shadeWaterFinish",
+    "start": 237534.7,
+    "end": 238561.4,
+    "worst": "V"
+   },
+   {
+    "id": "trace shadeWaterFinish 1644167904",
+    "start": 237548.5,
+    "end": 238561.4,
+    "worst": "V"
+   },
+   {
+    "id": "the water",
+    "start": 238561.4,
+    "end": 244791.2,
+    "worst": "V"
+   },
+   {
+    "id": "trace shadeWater 1644167904",
+    "start": 238568.3,
+    "end": 244791.2,
+    "worst": "V"
+   },
+   {
+    "id": "sea surface resolve",
+    "start": 244805,
+    "end": 244860.4,
+    "worst": "V"
+   },
+   {
+    "id": "sea surface",
+    "start": 244805,
+    "end": 244943.8,
+    "worst": "V"
+   },
+   {
+    "id": "the ground's rays",
+    "start": 244791.2,
+    "end": 245006.1,
+    "worst": "V"
+   },
+   {
+    "id": "trace shadeMark 1644167904",
+    "start": 244805,
+    "end": 245006.1,
+    "worst": "V"
+   },
+   {
+    "id": "the stars",
+    "start": 245006.1,
+    "end": 246816.8,
+    "worst": "V"
+   },
+   {
+    "id": "trace shadeStars 1644167904",
+    "start": 245013.1,
+    "end": 246816.8,
+    "worst": "V"
+   },
+   {
+    "id": "shadeWaterOpen",
+    "start": 246816.8,
+    "end": 250111.9,
+    "worst": "V"
+   },
+   {
+    "id": "trace shadeWaterOpen 1644167904",
+    "start": 246830.6,
+    "end": 250111.9,
+    "worst": "I"
+   },
+   {
+    "id": "the aerial perspective",
+    "start": 250111.9,
+    "end": 250493.5,
+    "worst": "I"
+   },
+   {
+    "id": "trace aerial 1644167904",
+    "start": 250125.8,
+    "end": 250493.5,
+    "worst": "I"
+   }
+  ],
+  "episodes": [
+   {
+    "cls": "B",
+    "start": 76687.3,
+    "end": 91186.2,
+    "works": [
+     "mips rgba8unorm-srgb",
+     "cloudShadow",
+     "cloudLightVolume",
+     "skyAmbient",
+     "maps",
+     "earth",
+     "ranger",
+     "iss",
+     "render pipeline",
+     "stage 0 wire prep",
+     "stage 0 wire",
+     "tiles",
+     "the ground's material",
+     "trace shadeLiteFinish 1644167904",
+     "trace shadeLiteLight 1644167904",
+     "imagery mips"
+    ],
+    "why": "veil/gpu"
+   },
+   {
+    "cls": "V",
+    "start": 91213.8,
+    "end": 91706.3,
+    "works": [
+     "the ground's material",
+     "cloudShadow",
+     "cloudLightVolume",
+     "skyAmbient",
+     "trace shadeLiteLight 1644167904",
+     "tiles",
+     "trace shadeLite 1644167904"
+    ],
+    "why": "stage-0"
+   },
+   {
+    "cls": "V",
+    "start": 91706.3,
+    "end": 91865.9,
+    "works": [
+     "the ground's material",
+     "cloudShadow",
+     "cloudLightVolume",
+     "skyAmbient",
+     "trace shadeLite 1644167904",
+     "tiles"
+    ],
+    "why": "hitch"
+   },
+   {
+    "cls": "V",
+    "start": 91900.6,
+    "end": 94751.9,
+    "works": [
+     "the ground's material",
+     "cloudShadow",
+     "cloudLightVolume",
+     "skyAmbient",
+     "trace shadeLite 1644167904",
+     "tiles"
+    ],
+    "why": "stage-0"
+   },
+   {
+    "cls": "V",
+    "start": 94751.9,
+    "end": 94855.9,
+    "works": [
+     "the ground's material",
+     "cloudShadow",
+     "cloudLightVolume",
+     "skyAmbient",
+     "trace shadeLite 1644167904",
+     "tiles"
+    ],
+    "why": "hitch"
+   },
+   {
+    "cls": "V",
+    "start": 94904.4,
+    "end": 106128.9,
+    "works": [
+     "the ground's material",
+     "cloudShadow",
+     "cloudLightVolume",
+     "skyAmbient",
+     "trace shadeLite 1644167904",
+     "tiles",
+     "skyFill",
+     "trace skyFill 1644167904",
+     "the clouds",
+     "trace clouds 1644167904",
+     "compute pipeline"
+    ],
+    "why": "stage-0"
+   },
+   {
+    "cls": "V",
+    "start": 106135.9,
+    "end": 106135.9,
+    "works": [
+     "the clouds",
+     "trace clouds 1644167904",
+     "near tree geometry",
+     "near tree shadow",
+     "near tree cut proxy",
+     "compute pipeline",
+     "render pipeline",
+     "tiles"
+    ],
+    "why": "waiting-sky"
+   },
+   {
+    "cls": "V",
+    "start": 106135.9,
+    "end": 106739.5,
+    "works": [
+     "the clouds",
+     "trace clouds 1644167904",
+     "near tree geometry",
+     "near tree shadow",
+     "near tree cut proxy",
+     "compute pipeline",
+     "render pipeline",
+     "tree impostor bake",
+     "tiles"
+    ],
+    "why": "hitch"
+   },
+   {
+    "cls": "V",
+    "start": 106795,
+    "end": 106795,
+    "works": [
+     "the clouds",
+     "trace clouds 1644167904",
+     "render pipeline",
+     "compute pipeline",
+     "tree impostor bake",
+     "tiles"
+    ],
+    "why": "waiting-sky"
+   },
+   {
+    "cls": "V",
+    "start": 106795,
+    "end": 107100.2,
+    "works": [
+     "the clouds",
+     "trace clouds 1644167904",
+     "render pipeline",
+     "compute pipeline",
+     "tree impostor bake",
+     "tiles",
+     "tree impostor down"
+    ],
+    "why": "hitch"
+   },
+   {
+    "cls": "V",
+    "start": 107148.8,
+    "end": 107162.6,
+    "works": [
+     "the clouds",
+     "trace clouds 1644167904",
+     "render pipeline",
+     "tree impostor down",
+     "tiles",
+     "tree canopy bake"
+    ],
+    "why": "waiting-sky"
+   },
+   {
+    "cls": "V",
+    "start": 107162.6,
+    "end": 107412.4,
+    "works": [
+     "the clouds",
+     "trace clouds 1644167904",
+     "render pipeline",
+     "tree canopy bake",
+     "tiles"
+    ],
+    "why": "hitch"
+   },
+   {
+    "cls": "V",
+    "start": 107440.1,
+    "end": 109278.4,
+    "works": [
+     "the clouds",
+     "trace clouds 1644167904",
+     "tiles",
+     "the tracer",
+     "the light probe",
+     "the ground's rays",
+     "trace main 1644167904"
+    ],
+    "why": "waiting-sky"
+   },
+   {
+    "cls": "V",
+    "start": 109278.4,
+    "end": 109916.6,
+    "works": [
+     "the tracer",
+     "the light probe",
+     "the ground's rays",
+     "trace main 1644167904",
+     "trace env 1644167904",
+     "trace shade 1644167904",
+     "tiles"
+    ],
+    "why": "hitch"
+   },
+   {
+    "cls": "V",
+    "start": 109937.5,
+    "end": 161308,
+    "works": [
+     "the tracer",
+     "the light probe",
+     "the ground's rays",
+     "trace main 1644167904",
+     "trace env 1644167904",
+     "trace shade 1644167904",
+     "tiles",
+     "traffic lamps",
+     "the sky's discs",
+     "trace discs 1644167904"
+    ],
+    "why": "waiting-sky"
+   },
+   {
+    "cls": "V",
+    "start": 161308,
+    "end": 161412,
+    "works": [
+     "the tracer",
+     "the ground's rays",
+     "the sky's discs",
+     "trace main 1644167904",
+     "trace shade 1644167904",
+     "trace discs 1644167904"
+    ],
+    "why": "hitch"
+   },
+   {
+    "cls": "V",
+    "start": 161433,
+    "end": 237520.8,
+    "works": [
+     "the tracer",
+     "the ground's rays",
+     "the sky's discs",
+     "trace main 1644167904",
+     "trace shade 1644167904",
+     "trace discs 1644167904"
+    ],
+    "why": "waiting-sky"
+   },
+   {
+    "cls": "V",
+    "start": 237534.7,
+    "end": 246816.8,
+    "works": [
+     "shadeWaterFinish",
+     "trace shadeWaterFinish 1644167904",
+     "the water",
+     "trace shadeWater 1644167904",
+     "the ground's rays",
+     "trace shadeMark 1644167904",
+     "sea surface",
+     "sea surface resolve",
+     "the stars",
+     "trace shadeStars 1644167904",
+     "shadeWaterOpen"
+    ],
+    "why": "stand-in"
+   }
+  ]
+ },
+ "compiles": {
+  "compiles": [
+   {
+    "pipeline": "main",
+    "key": 134218244,
+    "startedAt": 9364,
+    "seconds": 19.88940000000037,
+    "ok": true,
+    "beforeFirstImage": false,
+    "cached": false
+   },
+   {
+    "pipeline": "env",
+    "key": 134218244,
+    "startedAt": 29253.700000001118,
+    "seconds": 14.008400000000373,
+    "ok": true,
+    "beforeFirstImage": false,
+    "cached": false
+   },
+   {
+    "pipeline": "main (quality)",
+    "key": 134218244,
+    "startedAt": 43262.40000000037,
+    "seconds": 22.081200000001118,
+    "ok": true,
+    "beforeFirstImage": false,
+    "cached": false
+   },
+   {
+    "pipeline": "shadeLiteFinish",
+    "key": 1644167904,
+    "startedAt": 86199.40000000037,
+    "seconds": 1.994800000000745,
+    "ok": true,
+    "beforeFirstImage": false,
+    "cached": true
+   },
+   {
+    "pipeline": "shadeLiteLight",
+    "key": 1644167904,
+    "startedAt": 88194.5,
+    "seconds": 3.488800000000745,
+    "ok": true,
+    "beforeFirstImage": false,
+    "cached": true
+   },
+   {
+    "pipeline": "shadeLite",
+    "key": 1644167904,
+    "startedAt": 91683.5,
+    "seconds": 12.962200000001118,
+    "ok": true,
+    "beforeFirstImage": false,
+    "cached": false
+   },
+   {
+    "pipeline": "skyFill",
+    "key": 1644167904,
+    "startedAt": 104645.90000000037,
+    "seconds": 0.49290000000037254,
+    "ok": true,
+    "beforeFirstImage": false,
+    "cached": true
+   },
+   {
+    "pipeline": "clouds",
+    "key": 1644167904,
+    "startedAt": 105138.90000000037,
+    "seconds": 4.118400000000372,
+    "ok": true,
+    "beforeFirstImage": false,
+    "cached": true
+   },
+   {
+    "pipeline": "env",
+    "key": 1644167904,
+    "startedAt": 109257.60000000149,
+    "seconds": 52.0115,
+    "ok": true,
+    "beforeFirstImage": false,
+    "cached": false
+   },
+   {
+    "pipeline": "discs",
+    "key": 1644167904,
+    "startedAt": 161277.70000000112,
+    "seconds": 38.40329999999888,
+    "ok": true,
+    "beforeFirstImage": false,
+    "cached": false
+   },
+   {
+    "pipeline": "shade",
+    "key": 1644167904,
+    "startedAt": 109257.80000000075,
+    "seconds": 106.94080000000075,
+    "ok": true,
+    "beforeFirstImage": false,
+    "cached": false
+   },
+   {
+    "pipeline": "main",
+    "key": 1644167904,
+    "startedAt": 109257.5,
+    "seconds": 128.27970000000113,
+    "ok": true,
+    "beforeFirstImage": false,
+    "cached": false
+   },
+   {
+    "pipeline": "shadeWaterFinish",
+    "key": 1644167904,
+    "startedAt": 237537.5,
+    "seconds": 1.0256000000014902,
+    "ok": true,
+    "beforeFirstImage": false,
+    "cached": true
+   },
+   {
+    "pipeline": "shadeWater",
+    "key": 1644167904,
+    "startedAt": 238563.20000000112,
+    "seconds": 6.231599999999627,
+    "ok": true,
+    "beforeFirstImage": false,
+    "cached": false
+   },
+   {
+    "pipeline": "shadeMark",
+    "key": 1644167904,
+    "startedAt": 244794.90000000037,
+    "seconds": 0.2115,
+    "ok": true,
+    "beforeFirstImage": false,
+    "cached": true
+   },
+   {
+    "pipeline": "shadeStars",
+    "key": 1644167904,
+    "startedAt": 245006.40000000037,
+    "seconds": 1.8160999999996275,
+    "ok": true,
+    "beforeFirstImage": false,
+    "cached": true
+   },
+   {
+    "pipeline": "shadeWaterOpen",
+    "key": 1644167904,
+    "startedAt": 246822.70000000112,
+    "seconds": 3.2945999999996274,
+    "ok": true,
+    "beforeFirstImage": false,
+    "cached": true
+   },
+   {
+    "pipeline": "shadeLiteFinish",
+    "key": 1644176096,
+    "startedAt": 250117.40000000037,
+    "seconds": 0.00009999999962747097,
+    "ok": true,
+    "beforeFirstImage": false,
+    "cached": true
+   },
+   {
+    "pipeline": "aerial",
+    "key": 1644167904,
+    "startedAt": 250117.5,
+    "seconds": 0.3832000000011176,
+    "ok": true,
+    "beforeFirstImage": false,
+    "cached": true
+   },
+   {
+    "pipeline": "shadeLiteLight",
+    "key": 1644176096,
+    "startedAt": 250512.70000000112,
+    "seconds": 0,
+    "ok": true,
+    "beforeFirstImage": false,
+    "cached": true
+   },
+   {
+    "pipeline": "shadeLite",
+    "key": 1644176096,
+    "startedAt": 250512.90000000037,
+    "seconds": 0,
+    "ok": true,
+    "beforeFirstImage": false,
+    "cached": true
+   },
+   {
+    "pipeline": "skyFill",
+    "key": 1644176096,
+    "startedAt": 250512.90000000037,
+    "seconds": 0,
+    "ok": true,
+    "beforeFirstImage": false,
+    "cached": true
+   },
+   {
+    "pipeline": "clouds",
+    "key": 1644176096,
+    "startedAt": 250512.90000000037,
+    "seconds": 0,
+    "ok": true,
+    "beforeFirstImage": false,
+    "cached": true
+   },
+   {
+    "pipeline": "main",
+    "key": 1644176096,
+    "startedAt": 250513,
+    "seconds": 0,
+    "ok": true,
+    "beforeFirstImage": false,
+    "cached": true
+   },
+   {
+    "pipeline": "env",
+    "key": 1644176096,
+    "startedAt": 250513,
+    "seconds": 0,
+    "ok": true,
+    "beforeFirstImage": false,
+    "cached": true
+   },
+   {
+    "pipeline": "shade",
+    "key": 1644176096,
+    "startedAt": 250524.70000000112,
+    "seconds": 0,
+    "ok": true,
+    "beforeFirstImage": false,
+    "cached": true
+   },
+   {
+    "pipeline": "discs",
+    "key": 1644176096,
+    "startedAt": 250525,
+    "seconds": 0,
+    "ok": true,
+    "beforeFirstImage": false,
+    "cached": true
+   },
+   {
+    "pipeline": "shadeWaterFinish",
+    "key": 1644176096,
+    "startedAt": 250525.1000000015,
+    "seconds": 0,
+    "ok": true,
+    "beforeFirstImage": false,
+    "cached": true
+   },
+   {
+    "pipeline": "shadeWater",
+    "key": 1644176096,
+    "startedAt": 250525.1000000015,
+    "seconds": 0,
+    "ok": true,
+    "beforeFirstImage": false,
+    "cached": true
+   },
+   {
+    "pipeline": "shadeMark",
+    "key": 1644176096,
+    "startedAt": 250525.1000000015,
+    "seconds": 0.00009999999962747097,
+    "ok": true,
+    "beforeFirstImage": false,
+    "cached": true
+   },
+   {
+    "pipeline": "shadeStars",
+    "key": 1644176096,
+    "startedAt": 250525.20000000112,
+    "seconds": 0,
+    "ok": true,
+    "beforeFirstImage": false,
+    "cached": true
+   },
+   {
+    "pipeline": "shadeWaterOpen",
+    "key": 1644176096,
+    "startedAt": 250525.20000000112,
+    "seconds": 0,
+    "ok": true,
+    "beforeFirstImage": false,
+    "cached": true
+   },
+   {
+    "pipeline": "aerial",
+    "key": 1644176096,
+    "startedAt": 250525.20000000112,
+    "seconds": 0.00009999999962747097,
+    "ok": true,
+    "beforeFirstImage": false,
+    "cached": true
+   }
+  ],
+  "count": 33,
+  "cold": 9,
+  "seconds": 417.6343000000063,
+  "pending": 0,
+  "firstFrameDoneAt": 9440.700000001118
+ },
+ "flyT0": 76631.30000000075,
+ "gpuErrors": 0,
+ "samples": [
+  {
+   "s": 0,
+   "phase": "in",
+   "cls": {
+    "I": 0,
+    "V": 0,
+    "A": 0,
+    "B": 1
+   },
+   "works": [],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": true,
+   "frames": 5482,
+   "pending": 0
+  },
+  {
+   "s": 2,
+   "phase": "loading",
+   "cls": {
+    "I": 0,
+    "V": 0,
+    "A": 0,
+    "B": 1
+   },
+   "works": [
+    "cloudShadow",
+    "cloudLightVolume",
+    "skyAmbient",
+    "maps",
+    "earth"
+   ],
+   "awaitsMaps": true,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": false,
+   "frames": 5490,
+   "pending": 0
+  },
+  {
+   "s": 4.1,
+   "phase": "loading",
+   "cls": {
+    "I": 0,
+    "V": 0,
+    "A": 0,
+    "B": 1
+   },
+   "works": [
+    "cloudShadow",
+    "cloudLightVolume",
+    "skyAmbient",
+    "maps",
+    "earth"
+   ],
+   "awaitsMaps": true,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": false,
+   "frames": 5614,
+   "pending": 0
+  },
+  {
+   "s": 6.1,
+   "phase": "loading",
+   "cls": {
+    "I": 0,
+    "V": 0,
+    "A": 0,
+    "B": 1
+   },
+   "works": [
+    "cloudShadow",
+    "cloudLightVolume",
+    "skyAmbient",
+    "maps",
+    "earth"
+   ],
+   "awaitsMaps": true,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": false,
+   "frames": 5746,
+   "pending": 0
+  },
+  {
+   "s": 8.5,
+   "phase": "loading",
+   "cls": {
+    "I": 0,
+    "V": 0,
+    "A": 0,
+    "B": 1
+   },
+   "works": [
+    "cloudShadow",
+    "cloudLightVolume",
+    "skyAmbient",
+    "maps",
+    "earth"
+   ],
+   "awaitsMaps": true,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": false,
+   "frames": 5847,
+   "pending": 0
+  },
+  {
+   "s": 11.1,
+   "phase": "loading",
+   "cls": {
+    "I": 0,
+    "V": 0,
+    "A": 0,
+    "B": 1
+   },
+   "works": [
+    "cloudShadow",
+    "cloudLightVolume",
+    "skyAmbient",
+    "maps",
+    "render pipeline",
+    "stage 0 wire prep",
+    "tiles",
+    "the ground's material",
+    "trace shadeLiteFinish 1644167904"
+   ],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": false,
+   "frames": 5889,
+   "pending": 528
+  },
+  {
+   "s": 13.3,
+   "phase": "loading",
+   "cls": {
+    "I": 0,
+    "V": 0,
+    "A": 0,
+    "B": 1
+   },
+   "works": [
+    "cloudShadow",
+    "cloudLightVolume",
+    "skyAmbient",
+    "tiles",
+    "the ground's material",
+    "trace shadeLiteLight 1644167904",
+    "imagery mips"
+   ],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": false,
+   "frames": 5963,
+   "pending": 531
+  },
+  {
+   "s": 15.4,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 3,
+    "A": 0,
+    "B": 1
+   },
+   "works": [
+    "cloudShadow",
+    "cloudLightVolume",
+    "skyAmbient",
+    "tiles",
+    "the ground's material",
+    "trace shadeLite 1644167904"
+   ],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": false,
+   "frames": 6023,
+   "pending": 499
+  },
+  {
+   "s": 19.1,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 3,
+    "A": 0,
+    "B": 0
+   },
+   "works": [
+    "tiles",
+    "the ground's material",
+    "trace shadeLite 1644167904"
+   ],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": false,
+   "frames": 6142,
+   "pending": 357
+  },
+  {
+   "s": 21.2,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 1,
+    "A": 0,
+    "B": 0
+   },
+   "works": [
+    "tiles",
+    "the ground's material",
+    "trace shadeLite 1644167904"
+   ],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": false,
+   "frames": 6251,
+   "pending": 298
+  },
+  {
+   "s": 23.6,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 1,
+    "A": 0,
+    "B": 0
+   },
+   "works": [
+    "tiles",
+    "the ground's material",
+    "trace shadeLite 1644167904"
+   ],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": false,
+   "frames": 6412,
+   "pending": 240
+  },
+  {
+   "s": 25.9,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 1,
+    "A": 0,
+    "B": 0
+   },
+   "works": [
+    "tiles",
+    "the ground's material",
+    "trace shadeLite 1644167904"
+   ],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": false,
+   "frames": 6603,
+   "pending": 208
+  },
+  {
+   "s": 27.9,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 1,
+    "A": 0,
+    "B": 0
+   },
+   "works": [
+    "tiles",
+    "skyFill",
+    "trace skyFill 1644167904"
+   ],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": false,
+   "frames": 6744,
+   "pending": 114
+  },
+  {
+   "s": 30.3,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 5,
+    "A": 0,
+    "B": 0
+   },
+   "works": [
+    "tiles",
+    "the clouds",
+    "trace clouds 1644167904",
+    "compute pipeline",
+    "render pipeline",
+    "tree impostor bake"
+   ],
+   "awaitsMaps": false,
+   "skyWaiting": true,
+   "sceneFresh": true,
+   "variantReady": false,
+   "frames": 6839,
+   "pending": 66
+  },
+  {
+   "s": 32.9,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 5,
+    "A": 0,
+    "B": 0
+   },
+   "works": [
+    "tiles",
+    "the tracer",
+    "the light probe",
+    "the ground's rays",
+    "trace main 1644167904",
+    "trace env 1644167904",
+    "trace shade 1644167904"
+   ],
+   "awaitsMaps": false,
+   "skyWaiting": true,
+   "sceneFresh": true,
+   "variantReady": false,
+   "frames": 6910,
+   "pending": 56
+  },
+  {
+   "s": 34.9,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 2,
+    "A": 0,
+    "B": 0
+   },
+   "works": [
+    "tiles",
+    "the tracer",
+    "the light probe",
+    "the ground's rays",
+    "trace main 1644167904",
+    "trace env 1644167904",
+    "trace shade 1644167904"
+   ],
+   "awaitsMaps": false,
+   "skyWaiting": true,
+   "sceneFresh": true,
+   "variantReady": false,
+   "frames": 6979,
+   "pending": 18
+  },
+  {
+   "s": 36.9,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 1,
+    "A": 0,
+    "B": 0
+   },
+   "works": [
+    "the tracer",
+    "the light probe",
+    "the ground's rays",
+    "trace main 1644167904",
+    "trace env 1644167904",
+    "trace shade 1644167904"
+   ],
+   "awaitsMaps": false,
+   "skyWaiting": true,
+   "sceneFresh": true,
+   "variantReady": false,
+   "frames": 7057,
+   "pending": 1
+  },
+  {
+   "s": 38.9,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 1,
+    "A": 0,
+    "B": 0
+   },
+   "works": [
+    "the tracer",
+    "the light probe",
+    "the ground's rays",
+    "trace main 1644167904",
+    "trace env 1644167904",
+    "trace shade 1644167904"
+   ],
+   "awaitsMaps": false,
+   "skyWaiting": true,
+   "sceneFresh": true,
+   "variantReady": false,
+   "frames": 7161,
+   "pending": 0
+  },
+  {
+   "s": 41,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 1,
+    "A": 0,
+    "B": 0
+   },
+   "works": [
+    "the tracer",
+    "the light probe",
+    "the ground's rays",
+    "trace main 1644167904",
+    "trace env 1644167904",
+    "trace shade 1644167904"
+   ],
+   "awaitsMaps": false,
+   "skyWaiting": true,
+   "sceneFresh": true,
+   "variantReady": false,
+   "frames": 7269,
+   "pending": 0
+  },
+  {
+   "s": 43,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 1,
+    "A": 0,
+    "B": 0
+   },
+   "works": [
+    "the tracer",
+    "the light probe",
+    "the ground's rays",
+    "trace main 1644167904",
+    "trace env 1644167904",
+    "trace shade 1644167904"
+   ],
+   "awaitsMaps": false,
+   "skyWaiting": true,
+   "sceneFresh": true,
+   "variantReady": false,
+   "frames": 7370,
+   "pending": 0
+  },
+  {
+   "s": 45,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 1,
+    "A": 0,
+    "B": 0
+   },
+   "works": [
+    "the tracer",
+    "the light probe",
+    "the ground's rays",
+    "trace main 1644167904",
+    "trace env 1644167904",
+    "trace shade 1644167904"
+   ],
+   "awaitsMaps": false,
+   "skyWaiting": true,
+   "sceneFresh": true,
+   "variantReady": false,
+   "frames": 7474,
+   "pending": 0
+  },
+  {
+   "s": 47.1,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 1,
+    "A": 0,
+    "B": 0
+   },
+   "works": [
+    "the tracer",
+    "the light probe",
+    "the ground's rays",
+    "trace main 1644167904",
+    "trace env 1644167904",
+    "trace shade 1644167904"
+   ],
+   "awaitsMaps": false,
+   "skyWaiting": true,
+   "sceneFresh": true,
+   "variantReady": false,
+   "frames": 7578,
+   "pending": 0
+  },
+  {
+   "s": 49.1,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 1,
+    "A": 0,
+    "B": 0
+   },
+   "works": [
+    "the tracer",
+    "the light probe",
+    "the ground's rays",
+    "trace main 1644167904",
+    "trace env 1644167904",
+    "trace shade 1644167904"
+   ],
+   "awaitsMaps": false,
+   "skyWaiting": true,
+   "sceneFresh": true,
+   "variantReady": false,
+   "frames": 7688,
+   "pending": 0
+  },
+  {
+   "s": 51.1,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 1,
+    "A": 0,
+    "B": 0
+   },
+   "works": [
+    "the tracer",
+    "the light probe",
+    "the ground's rays",
+    "trace main 1644167904",
+    "trace env 1644167904",
+    "trace shade 1644167904"
+   ],
+   "awaitsMaps": false,
+   "skyWaiting": true,
+   "sceneFresh": true,
+   "variantReady": false,
+   "frames": 7795,
+   "pending": 0
+  },
+  {
+   "s": 53.1,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 1,
+    "A": 0,
+    "B": 0
+   },
+   "works": [
+    "the tracer",
+    "the light probe",
+    "the ground's rays",
+    "trace main 1644167904",
+    "trace env 1644167904",
+    "trace shade 1644167904"
+   ],
+   "awaitsMaps": false,
+   "skyWaiting": true,
+   "sceneFresh": true,
+   "variantReady": false,
+   "frames": 7915,
+   "pending": 0
+  },
+  {
+   "s": 55.1,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 1,
+    "A": 0,
+    "B": 0
+   },
+   "works": [
+    "the tracer",
+    "the light probe",
+    "the ground's rays",
+    "trace main 1644167904",
+    "trace env 1644167904",
+    "trace shade 1644167904"
+   ],
+   "awaitsMaps": false,
+   "skyWaiting": true,
+   "sceneFresh": true,
+   "variantReady": false,
+   "frames": 8042,
+   "pending": 0
+  },
+  {
+   "s": 57.1,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 1,
+    "A": 0,
+    "B": 0
+   },
+   "works": [
+    "the tracer",
+    "the light probe",
+    "the ground's rays",
+    "trace main 1644167904",
+    "trace env 1644167904",
+    "trace shade 1644167904"
+   ],
+   "awaitsMaps": false,
+   "skyWaiting": true,
+   "sceneFresh": true,
+   "variantReady": false,
+   "frames": 8158,
+   "pending": 0
+  },
+  {
+   "s": 59.1,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 1,
+    "A": 0,
+    "B": 0
+   },
+   "works": [
+    "the tracer",
+    "the light probe",
+    "the ground's rays",
+    "trace main 1644167904",
+    "trace env 1644167904",
+    "trace shade 1644167904"
+   ],
+   "awaitsMaps": false,
+   "skyWaiting": true,
+   "sceneFresh": true,
+   "variantReady": false,
+   "frames": 8293,
+   "pending": 0
+  },
+  {
+   "s": 61.2,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 1,
+    "A": 0,
+    "B": 0
+   },
+   "works": [
+    "the tracer",
+    "the light probe",
+    "the ground's rays",
+    "trace main 1644167904",
+    "trace env 1644167904",
+    "trace shade 1644167904"
+   ],
+   "awaitsMaps": false,
+   "skyWaiting": true,
+   "sceneFresh": true,
+   "variantReady": false,
+   "frames": 8420,
+   "pending": 0
+  },
+  {
+   "s": 63.6,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 1,
+    "A": 0,
+    "B": 0
+   },
+   "works": [
+    "the tracer",
+    "the light probe",
+    "the ground's rays",
+    "trace main 1644167904",
+    "trace env 1644167904",
+    "trace shade 1644167904"
+   ],
+   "awaitsMaps": false,
+   "skyWaiting": true,
+   "sceneFresh": true,
+   "variantReady": false,
+   "frames": 8567,
+   "pending": 0
+  },
+  {
+   "s": 65.6,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 1,
+    "A": 0,
+    "B": 0
+   },
+   "works": [
+    "the tracer",
+    "the light probe",
+    "the ground's rays",
+    "trace main 1644167904",
+    "trace env 1644167904",
+    "trace shade 1644167904"
+   ],
+   "awaitsMaps": false,
+   "skyWaiting": true,
+   "sceneFresh": true,
+   "variantReady": false,
+   "frames": 8689,
+   "pending": 0
+  },
+  {
+   "s": 67.7,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 1,
+    "A": 0,
+    "B": 0
+   },
+   "works": [
+    "the tracer",
+    "the light probe",
+    "the ground's rays",
+    "trace main 1644167904",
+    "trace env 1644167904",
+    "trace shade 1644167904"
+   ],
+   "awaitsMaps": false,
+   "skyWaiting": true,
+   "sceneFresh": true,
+   "variantReady": false,
+   "frames": 8805,
+   "pending": 0
+  },
+  {
+   "s": 69.7,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 1,
+    "A": 0,
+    "B": 0
+   },
+   "works": [
+    "the tracer",
+    "the light probe",
+    "the ground's rays",
+    "trace main 1644167904",
+    "trace env 1644167904",
+    "trace shade 1644167904"
+   ],
+   "awaitsMaps": false,
+   "skyWaiting": true,
+   "sceneFresh": true,
+   "variantReady": false,
+   "frames": 8920,
+   "pending": 0
+  },
+  {
+   "s": 71.7,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 1,
+    "A": 0,
+    "B": 0
+   },
+   "works": [
+    "the tracer",
+    "the light probe",
+    "the ground's rays",
+    "trace main 1644167904",
+    "trace env 1644167904",
+    "trace shade 1644167904"
+   ],
+   "awaitsMaps": false,
+   "skyWaiting": true,
+   "sceneFresh": true,
+   "variantReady": false,
+   "frames": 9029,
+   "pending": 0
+  },
+  {
+   "s": 73.7,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 1,
+    "A": 0,
+    "B": 0
+   },
+   "works": [
+    "the tracer",
+    "the light probe",
+    "the ground's rays",
+    "trace main 1644167904",
+    "trace env 1644167904",
+    "trace shade 1644167904"
+   ],
+   "awaitsMaps": false,
+   "skyWaiting": true,
+   "sceneFresh": true,
+   "variantReady": false,
+   "frames": 9139,
+   "pending": 0
+  },
+  {
+   "s": 75.7,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 1,
+    "A": 0,
+    "B": 0
+   },
+   "works": [
+    "the tracer",
+    "the light probe",
+    "the ground's rays",
+    "trace main 1644167904",
+    "trace env 1644167904",
+    "trace shade 1644167904"
+   ],
+   "awaitsMaps": false,
+   "skyWaiting": true,
+   "sceneFresh": true,
+   "variantReady": false,
+   "frames": 9251,
+   "pending": 0
+  },
+  {
+   "s": 77.7,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 1,
+    "A": 0,
+    "B": 0
+   },
+   "works": [
+    "the tracer",
+    "the light probe",
+    "the ground's rays",
+    "trace main 1644167904",
+    "trace env 1644167904",
+    "trace shade 1644167904"
+   ],
+   "awaitsMaps": false,
+   "skyWaiting": true,
+   "sceneFresh": true,
+   "variantReady": false,
+   "frames": 9367,
+   "pending": 0
+  },
+  {
+   "s": 79.8,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 1,
+    "A": 0,
+    "B": 0
+   },
+   "works": [
+    "the tracer",
+    "the light probe",
+    "the ground's rays",
+    "trace main 1644167904",
+    "trace env 1644167904",
+    "trace shade 1644167904"
+   ],
+   "awaitsMaps": false,
+   "skyWaiting": true,
+   "sceneFresh": true,
+   "variantReady": false,
+   "frames": 9483,
+   "pending": 0
+  },
+  {
+   "s": 81.8,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 1,
+    "A": 0,
+    "B": 0
+   },
+   "works": [
+    "the tracer",
+    "the light probe",
+    "the ground's rays",
+    "trace main 1644167904",
+    "trace env 1644167904",
+    "trace shade 1644167904"
+   ],
+   "awaitsMaps": false,
+   "skyWaiting": true,
+   "sceneFresh": true,
+   "variantReady": false,
+   "frames": 9601,
+   "pending": 0
+  },
+  {
+   "s": 83.8,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 1,
+    "A": 0,
+    "B": 0
+   },
+   "works": [
+    "the tracer",
+    "the light probe",
+    "the ground's rays",
+    "trace main 1644167904",
+    "trace env 1644167904",
+    "trace shade 1644167904"
+   ],
+   "awaitsMaps": false,
+   "skyWaiting": true,
+   "sceneFresh": true,
+   "variantReady": false,
+   "frames": 9718,
+   "pending": 0
+  },
+  {
+   "s": 85.8,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 3,
+    "A": 0,
+    "B": 0
+   },
+   "works": [
+    "the tracer",
+    "the ground's rays",
+    "trace main 1644167904",
+    "trace shade 1644167904",
+    "the sky's discs",
+    "trace discs 1644167904"
+   ],
+   "awaitsMaps": false,
+   "skyWaiting": true,
+   "sceneFresh": true,
+   "variantReady": false,
+   "frames": 9827,
+   "pending": 0
+  },
+  {
+   "s": 87.8,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 1,
+    "A": 0,
+    "B": 0
+   },
+   "works": [
+    "the tracer",
+    "the ground's rays",
+    "trace main 1644167904",
+    "trace shade 1644167904",
+    "the sky's discs",
+    "trace discs 1644167904"
+   ],
+   "awaitsMaps": false,
+   "skyWaiting": true,
+   "sceneFresh": true,
+   "variantReady": false,
+   "frames": 9933,
+   "pending": 0
+  },
+  {
+   "s": 89.9,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 1,
+    "A": 0,
+    "B": 0
+   },
+   "works": [
+    "the tracer",
+    "the ground's rays",
+    "trace main 1644167904",
+    "trace shade 1644167904",
+    "the sky's discs",
+    "trace discs 1644167904"
+   ],
+   "awaitsMaps": false,
+   "skyWaiting": true,
+   "sceneFresh": true,
+   "variantReady": false,
+   "frames": 10042,
+   "pending": 0
+  },
+  {
+   "s": 91.9,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 1,
+    "A": 0,
+    "B": 0
+   },
+   "works": [
+    "the tracer",
+    "the ground's rays",
+    "trace main 1644167904",
+    "trace shade 1644167904",
+    "the sky's discs",
+    "trace discs 1644167904"
+   ],
+   "awaitsMaps": false,
+   "skyWaiting": true,
+   "sceneFresh": true,
+   "variantReady": false,
+   "frames": 10152,
+   "pending": 0
+  },
+  {
+   "s": 93.9,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 1,
+    "A": 0,
+    "B": 0
+   },
+   "works": [
+    "the tracer",
+    "the ground's rays",
+    "trace main 1644167904",
+    "trace shade 1644167904",
+    "the sky's discs",
+    "trace discs 1644167904"
+   ],
+   "awaitsMaps": false,
+   "skyWaiting": true,
+   "sceneFresh": true,
+   "variantReady": false,
+   "frames": 10251,
+   "pending": 0
+  },
+  {
+   "s": 95.9,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 1,
+    "A": 0,
+    "B": 0
+   },
+   "works": [
+    "the tracer",
+    "the ground's rays",
+    "trace main 1644167904",
+    "trace shade 1644167904",
+    "the sky's discs",
+    "trace discs 1644167904"
+   ],
+   "awaitsMaps": false,
+   "skyWaiting": true,
+   "sceneFresh": true,
+   "variantReady": false,
+   "frames": 10359,
+   "pending": 0
+  },
+  {
+   "s": 97.9,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 1,
+    "A": 0,
+    "B": 0
+   },
+   "works": [
+    "the tracer",
+    "the ground's rays",
+    "trace main 1644167904",
+    "trace shade 1644167904",
+    "the sky's discs",
+    "trace discs 1644167904"
+   ],
+   "awaitsMaps": false,
+   "skyWaiting": true,
+   "sceneFresh": true,
+   "variantReady": false,
+   "frames": 10461,
+   "pending": 0
+  },
+  {
+   "s": 100,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 1,
+    "A": 0,
+    "B": 0
+   },
+   "works": [
+    "the tracer",
+    "the ground's rays",
+    "trace main 1644167904",
+    "trace shade 1644167904",
+    "the sky's discs",
+    "trace discs 1644167904"
+   ],
+   "awaitsMaps": false,
+   "skyWaiting": true,
+   "sceneFresh": true,
+   "variantReady": false,
+   "frames": 10548,
+   "pending": 0
+  },
+  {
+   "s": 102,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 1,
+    "A": 0,
+    "B": 0
+   },
+   "works": [
+    "the tracer",
+    "the ground's rays",
+    "trace main 1644167904",
+    "trace shade 1644167904",
+    "the sky's discs",
+    "trace discs 1644167904"
+   ],
+   "awaitsMaps": false,
+   "skyWaiting": true,
+   "sceneFresh": true,
+   "variantReady": false,
+   "frames": 10624,
+   "pending": 0
+  },
+  {
+   "s": 104,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 1,
+    "A": 0,
+    "B": 0
+   },
+   "works": [
+    "the tracer",
+    "the ground's rays",
+    "trace main 1644167904",
+    "trace shade 1644167904",
+    "the sky's discs",
+    "trace discs 1644167904"
+   ],
+   "awaitsMaps": false,
+   "skyWaiting": true,
+   "sceneFresh": true,
+   "variantReady": false,
+   "frames": 10692,
+   "pending": 0
+  },
+  {
+   "s": 106,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 1,
+    "A": 0,
+    "B": 0
+   },
+   "works": [
+    "the tracer",
+    "the ground's rays",
+    "trace main 1644167904",
+    "trace shade 1644167904",
+    "the sky's discs",
+    "trace discs 1644167904"
+   ],
+   "awaitsMaps": false,
+   "skyWaiting": true,
+   "sceneFresh": true,
+   "variantReady": false,
+   "frames": 10767,
+   "pending": 0
+  },
+  {
+   "s": 108.1,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 1,
+    "A": 0,
+    "B": 0
+   },
+   "works": [
+    "the tracer",
+    "the ground's rays",
+    "trace main 1644167904",
+    "trace shade 1644167904",
+    "the sky's discs",
+    "trace discs 1644167904"
+   ],
+   "awaitsMaps": false,
+   "skyWaiting": true,
+   "sceneFresh": true,
+   "variantReady": false,
+   "frames": 10842,
+   "pending": 0
+  },
+  {
+   "s": 110.1,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 1,
+    "A": 0,
+    "B": 0
+   },
+   "works": [
+    "the tracer",
+    "the ground's rays",
+    "trace main 1644167904",
+    "trace shade 1644167904",
+    "the sky's discs",
+    "trace discs 1644167904"
+   ],
+   "awaitsMaps": false,
+   "skyWaiting": true,
+   "sceneFresh": true,
+   "variantReady": false,
+   "frames": 10927,
+   "pending": 0
+  },
+  {
+   "s": 112.1,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 1,
+    "A": 0,
+    "B": 0
+   },
+   "works": [
+    "the tracer",
+    "the ground's rays",
+    "trace main 1644167904",
+    "trace shade 1644167904",
+    "the sky's discs",
+    "trace discs 1644167904"
+   ],
+   "awaitsMaps": false,
+   "skyWaiting": true,
+   "sceneFresh": true,
+   "variantReady": false,
+   "frames": 11007,
+   "pending": 0
+  },
+  {
+   "s": 114.1,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 1,
+    "A": 0,
+    "B": 0
+   },
+   "works": [
+    "the tracer",
+    "the ground's rays",
+    "trace main 1644167904",
+    "trace shade 1644167904",
+    "the sky's discs",
+    "trace discs 1644167904"
+   ],
+   "awaitsMaps": false,
+   "skyWaiting": true,
+   "sceneFresh": true,
+   "variantReady": false,
+   "frames": 11085,
+   "pending": 0
+  },
+  {
+   "s": 116.1,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 1,
+    "A": 0,
+    "B": 0
+   },
+   "works": [
+    "the tracer",
+    "the ground's rays",
+    "trace main 1644167904",
+    "trace shade 1644167904",
+    "the sky's discs",
+    "trace discs 1644167904"
+   ],
+   "awaitsMaps": false,
+   "skyWaiting": true,
+   "sceneFresh": true,
+   "variantReady": false,
+   "frames": 11167,
+   "pending": 0
+  },
+  {
+   "s": 118.1,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 1,
+    "A": 0,
+    "B": 0
+   },
+   "works": [
+    "the tracer",
+    "the ground's rays",
+    "trace main 1644167904",
+    "trace shade 1644167904",
+    "the sky's discs",
+    "trace discs 1644167904"
+   ],
+   "awaitsMaps": false,
+   "skyWaiting": true,
+   "sceneFresh": true,
+   "variantReady": false,
+   "frames": 11258,
+   "pending": 0
+  },
+  {
+   "s": 120.1,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 1,
+    "A": 0,
+    "B": 0
+   },
+   "works": [
+    "the tracer",
+    "the ground's rays",
+    "trace main 1644167904",
+    "trace shade 1644167904",
+    "the sky's discs",
+    "trace discs 1644167904"
+   ],
+   "awaitsMaps": false,
+   "skyWaiting": true,
+   "sceneFresh": true,
+   "variantReady": false,
+   "frames": 11342,
+   "pending": 0
+  },
+  {
+   "s": 122.7,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 1,
+    "A": 0,
+    "B": 0
+   },
+   "works": [
+    "the tracer",
+    "the ground's rays",
+    "trace main 1644167904",
+    "trace shade 1644167904",
+    "the sky's discs",
+    "trace discs 1644167904"
+   ],
+   "awaitsMaps": false,
+   "skyWaiting": true,
+   "sceneFresh": true,
+   "variantReady": false,
+   "frames": 11441,
+   "pending": 0
+  },
+  {
+   "s": 124.7,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 1,
+    "A": 0,
+    "B": 0
+   },
+   "works": [
+    "the tracer",
+    "the ground's rays",
+    "trace main 1644167904",
+    "trace shade 1644167904"
+   ],
+   "awaitsMaps": false,
+   "skyWaiting": true,
+   "sceneFresh": true,
+   "variantReady": false,
+   "frames": 11533,
+   "pending": 0
+  },
+  {
+   "s": 126.7,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 1,
+    "A": 0,
+    "B": 0
+   },
+   "works": [
+    "the tracer",
+    "the ground's rays",
+    "trace main 1644167904",
+    "trace shade 1644167904"
+   ],
+   "awaitsMaps": false,
+   "skyWaiting": true,
+   "sceneFresh": true,
+   "variantReady": false,
+   "frames": 11626,
+   "pending": 0
+  },
+  {
+   "s": 128.7,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 1,
+    "A": 0,
+    "B": 0
+   },
+   "works": [
+    "the tracer",
+    "the ground's rays",
+    "trace main 1644167904",
+    "trace shade 1644167904"
+   ],
+   "awaitsMaps": false,
+   "skyWaiting": true,
+   "sceneFresh": true,
+   "variantReady": false,
+   "frames": 11713,
+   "pending": 0
+  },
+  {
+   "s": 130.8,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 1,
+    "A": 0,
+    "B": 0
+   },
+   "works": [
+    "the tracer",
+    "the ground's rays",
+    "trace main 1644167904",
+    "trace shade 1644167904"
+   ],
+   "awaitsMaps": false,
+   "skyWaiting": true,
+   "sceneFresh": true,
+   "variantReady": false,
+   "frames": 11804,
+   "pending": 0
+  },
+  {
+   "s": 132.8,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 1,
+    "A": 0,
+    "B": 0
+   },
+   "works": [
+    "the tracer",
+    "the ground's rays",
+    "trace main 1644167904",
+    "trace shade 1644167904"
+   ],
+   "awaitsMaps": false,
+   "skyWaiting": true,
+   "sceneFresh": true,
+   "variantReady": false,
+   "frames": 11893,
+   "pending": 0
+  },
+  {
+   "s": 134.8,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 1,
+    "A": 0,
+    "B": 0
+   },
+   "works": [
+    "the tracer",
+    "the ground's rays",
+    "trace main 1644167904",
+    "trace shade 1644167904"
+   ],
+   "awaitsMaps": false,
+   "skyWaiting": true,
+   "sceneFresh": true,
+   "variantReady": false,
+   "frames": 11982,
+   "pending": 0
+  },
+  {
+   "s": 136.8,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 1,
+    "A": 0,
+    "B": 0
+   },
+   "works": [
+    "the tracer",
+    "the ground's rays",
+    "trace main 1644167904",
+    "trace shade 1644167904"
+   ],
+   "awaitsMaps": false,
+   "skyWaiting": true,
+   "sceneFresh": true,
+   "variantReady": false,
+   "frames": 12071,
+   "pending": 0
+  },
+  {
+   "s": 138.8,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 1,
+    "A": 0,
+    "B": 0
+   },
+   "works": [
+    "the tracer",
+    "the ground's rays",
+    "trace main 1644167904",
+    "trace shade 1644167904"
+   ],
+   "awaitsMaps": false,
+   "skyWaiting": true,
+   "sceneFresh": true,
+   "variantReady": false,
+   "frames": 12160,
+   "pending": 0
+  },
+  {
+   "s": 140.8,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 1,
+    "A": 0,
+    "B": 0
+   },
+   "works": [
+    "the tracer",
+    "trace main 1644167904"
+   ],
+   "awaitsMaps": false,
+   "skyWaiting": true,
+   "sceneFresh": true,
+   "variantReady": false,
+   "frames": 12255,
+   "pending": 0
+  },
+  {
+   "s": 142.9,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 1,
+    "A": 0,
+    "B": 0
+   },
+   "works": [
+    "the tracer",
+    "trace main 1644167904"
+   ],
+   "awaitsMaps": false,
+   "skyWaiting": true,
+   "sceneFresh": true,
+   "variantReady": false,
+   "frames": 12351,
+   "pending": 0
+  },
+  {
+   "s": 144.9,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 1,
+    "A": 0,
+    "B": 0
+   },
+   "works": [
+    "the tracer",
+    "trace main 1644167904"
+   ],
+   "awaitsMaps": false,
+   "skyWaiting": true,
+   "sceneFresh": true,
+   "variantReady": false,
+   "frames": 12458,
+   "pending": 0
+  },
+  {
+   "s": 146.9,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 1,
+    "A": 0,
+    "B": 0
+   },
+   "works": [
+    "the tracer",
+    "trace main 1644167904"
+   ],
+   "awaitsMaps": false,
+   "skyWaiting": true,
+   "sceneFresh": true,
+   "variantReady": false,
+   "frames": 12564,
+   "pending": 0
+  },
+  {
+   "s": 148.9,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 1,
+    "A": 0,
+    "B": 0
+   },
+   "works": [
+    "the tracer",
+    "trace main 1644167904"
+   ],
+   "awaitsMaps": false,
+   "skyWaiting": true,
+   "sceneFresh": true,
+   "variantReady": false,
+   "frames": 12665,
+   "pending": 0
+  },
+  {
+   "s": 150.9,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 1,
+    "A": 0,
+    "B": 0
+   },
+   "works": [
+    "the tracer",
+    "trace main 1644167904"
+   ],
+   "awaitsMaps": false,
+   "skyWaiting": true,
+   "sceneFresh": true,
+   "variantReady": false,
+   "frames": 12767,
+   "pending": 0
+  },
+  {
+   "s": 152.9,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 1,
+    "A": 0,
+    "B": 0
+   },
+   "works": [
+    "the tracer",
+    "trace main 1644167904"
+   ],
+   "awaitsMaps": false,
+   "skyWaiting": true,
+   "sceneFresh": true,
+   "variantReady": false,
+   "frames": 12862,
+   "pending": 0
+  },
+  {
+   "s": 155,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 1,
+    "A": 0,
+    "B": 0
+   },
+   "works": [
+    "the tracer",
+    "trace main 1644167904"
+   ],
+   "awaitsMaps": false,
+   "skyWaiting": true,
+   "sceneFresh": true,
+   "variantReady": false,
+   "frames": 12951,
+   "pending": 0
+  },
+  {
+   "s": 157,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 1,
+    "A": 0,
+    "B": 0
+   },
+   "works": [
+    "the tracer",
+    "trace main 1644167904"
+   ],
+   "awaitsMaps": false,
+   "skyWaiting": true,
+   "sceneFresh": true,
+   "variantReady": false,
+   "frames": 13052,
+   "pending": 0
+  },
+  {
+   "s": 159,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 1,
+    "A": 0,
+    "B": 0
+   },
+   "works": [
+    "the tracer",
+    "trace main 1644167904"
+   ],
+   "awaitsMaps": false,
+   "skyWaiting": true,
+   "sceneFresh": true,
+   "variantReady": false,
+   "frames": 13151,
+   "pending": 0
+  },
+  {
+   "s": 161,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 2,
+    "A": 0,
+    "B": 0
+   },
+   "works": [
+    "shadeWaterFinish",
+    "trace shadeWaterFinish 1644167904"
+   ],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": true,
+   "frames": 13247,
+   "pending": 0
+  },
+  {
+   "s": 163,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 1,
+    "A": 0,
+    "B": 0
+   },
+   "works": [
+    "the water",
+    "trace shadeWater 1644167904"
+   ],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": true,
+   "frames": 13346,
+   "pending": 0
+  },
+  {
+   "s": 165.1,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 1,
+    "A": 0,
+    "B": 0
+   },
+   "works": [
+    "the water",
+    "trace shadeWater 1644167904"
+   ],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": true,
+   "frames": 13445,
+   "pending": 0
+  },
+  {
+   "s": 167.1,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 1,
+    "A": 0,
+    "B": 0
+   },
+   "works": [
+    "the water",
+    "trace shadeWater 1644167904"
+   ],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": true,
+   "frames": 13540,
+   "pending": 0
+  },
+  {
+   "s": 169.1,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 1,
+    "A": 0,
+    "B": 0
+   },
+   "works": [
+    "the stars",
+    "trace shadeStars 1644167904"
+   ],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": true,
+   "frames": 13633,
+   "pending": 0
+  },
+  {
+   "s": 171.1,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 1,
+    "A": 0,
+    "B": 0
+   },
+   "works": [
+    "shadeWaterOpen",
+    "trace shadeWaterOpen 1644167904"
+   ],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": true,
+   "frames": 13727,
+   "pending": 0
+  },
+  {
+   "s": 173.1,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 0,
+    "A": 0,
+    "B": 0
+   },
+   "works": [
+    "shadeWaterOpen",
+    "trace shadeWaterOpen 1644167904"
+   ],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": true,
+   "frames": 13830,
+   "pending": 0
+  },
+  {
+   "s": 175.1,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 0,
+    "A": 0,
+    "B": 0
+   },
+   "works": [],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": true,
+   "frames": 13940,
+   "pending": 0
+  },
+  {
+   "s": 177.2,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 0,
+    "A": 0,
+    "B": 0
+   },
+   "works": [],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": true,
+   "frames": 14061,
+   "pending": 0
+  },
+  {
+   "s": 179.2,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 0,
+    "A": 0,
+    "B": 0
+   },
+   "works": [],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": true,
+   "frames": 14183,
+   "pending": 0
+  },
+  {
+   "s": 181.2,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 0,
+    "A": 0,
+    "B": 0
+   },
+   "works": [],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": true,
+   "frames": 14300,
+   "pending": 0
+  },
+  {
+   "s": 183.6,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 0,
+    "A": 0,
+    "B": 0
+   },
+   "works": [],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": true,
+   "frames": 14420,
+   "pending": 0
+  },
+  {
+   "s": 185.6,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 0,
+    "A": 0,
+    "B": 0
+   },
+   "works": [],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": true,
+   "frames": 14535,
+   "pending": 0
+  },
+  {
+   "s": 187.6,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 0,
+    "A": 0,
+    "B": 0
+   },
+   "works": [],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": true,
+   "frames": 14654,
+   "pending": 0
+  },
+  {
+   "s": 189.6,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 0,
+    "A": 0,
+    "B": 0
+   },
+   "works": [],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": true,
+   "frames": 14773,
+   "pending": 0
+  },
+  {
+   "s": 191.7,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 0,
+    "A": 0,
+    "B": 0
+   },
+   "works": [],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": true,
+   "frames": 14880,
+   "pending": 0
+  },
+  {
+   "s": 193.7,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 0,
+    "A": 0,
+    "B": 0
+   },
+   "works": [],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": true,
+   "frames": 14989,
+   "pending": 0
+  },
+  {
+   "s": 195.7,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 0,
+    "A": 0,
+    "B": 0
+   },
+   "works": [],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": true,
+   "frames": 15095,
+   "pending": 0
+  },
+  {
+   "s": 197.7,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 0,
+    "A": 0,
+    "B": 0
+   },
+   "works": [],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": true,
+   "frames": 15205,
+   "pending": 0
+  },
+  {
+   "s": 199.7,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 0,
+    "A": 0,
+    "B": 0
+   },
+   "works": [],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": true,
+   "frames": 15309,
+   "pending": 0
+  },
+  {
+   "s": 201.8,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 0,
+    "A": 0,
+    "B": 0
+   },
+   "works": [],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": true,
+   "frames": 15428,
+   "pending": 0
+  },
+  {
+   "s": 203.8,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 0,
+    "A": 0,
+    "B": 0
+   },
+   "works": [],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": true,
+   "frames": 15539,
+   "pending": 0
+  },
+  {
+   "s": 205.8,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 0,
+    "A": 0,
+    "B": 0
+   },
+   "works": [],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": true,
+   "frames": 15653,
+   "pending": 0
+  },
+  {
+   "s": 207.8,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 0,
+    "A": 0,
+    "B": 0
+   },
+   "works": [],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": true,
+   "frames": 15772,
+   "pending": 0
+  },
+  {
+   "s": 209.8,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 0,
+    "A": 0,
+    "B": 0
+   },
+   "works": [],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": true,
+   "frames": 15883,
+   "pending": 0
+  },
+  {
+   "s": 211.9,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 0,
+    "A": 0,
+    "B": 0
+   },
+   "works": [],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": true,
+   "frames": 15997,
+   "pending": 0
+  },
+  {
+   "s": 213.9,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 0,
+    "A": 0,
+    "B": 0
+   },
+   "works": [],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": true,
+   "frames": 16114,
+   "pending": 0
+  },
+  {
+   "s": 215.9,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 0,
+    "A": 0,
+    "B": 0
+   },
+   "works": [],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": true,
+   "frames": 16220,
+   "pending": 0
+  },
+  {
+   "s": 217.9,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 0,
+    "A": 0,
+    "B": 0
+   },
+   "works": [],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": true,
+   "frames": 16329,
+   "pending": 0
+  },
+  {
+   "s": 219.9,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 0,
+    "A": 0,
+    "B": 0
+   },
+   "works": [],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": true,
+   "frames": 16431,
+   "pending": 0
+  },
+  {
+   "s": 221.9,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 0,
+    "A": 0,
+    "B": 0
+   },
+   "works": [],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": true,
+   "frames": 16535,
+   "pending": 0
+  },
+  {
+   "s": 223.9,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 0,
+    "A": 0,
+    "B": 0
+   },
+   "works": [],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": true,
+   "frames": 16651,
+   "pending": 0
+  },
+  {
+   "s": 226,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 0,
+    "A": 0,
+    "B": 0
+   },
+   "works": [],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": true,
+   "frames": 16764,
+   "pending": 0
+  },
+  {
+   "s": 228,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 0,
+    "A": 0,
+    "B": 0
+   },
+   "works": [],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": true,
+   "frames": 16879,
+   "pending": 0
+  },
+  {
+   "s": 230,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 0,
+    "A": 0,
+    "B": 0
+   },
+   "works": [],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": true,
+   "frames": 16986,
+   "pending": 0
+  },
+  {
+   "s": 232,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 0,
+    "A": 0,
+    "B": 0
+   },
+   "works": [],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": true,
+   "frames": 17102,
+   "pending": 0
+  },
+  {
+   "s": 234,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 0,
+    "A": 0,
+    "B": 0
+   },
+   "works": [],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": true,
+   "frames": 17204,
+   "pending": 0
+  },
+  {
+   "s": 236,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 0,
+    "A": 0,
+    "B": 0
+   },
+   "works": [],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": true,
+   "frames": 17315,
+   "pending": 0
+  },
+  {
+   "s": 238,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 0,
+    "A": 0,
+    "B": 0
+   },
+   "works": [],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": true,
+   "frames": 17432,
+   "pending": 0
+  },
+  {
+   "s": 240.1,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 0,
+    "A": 0,
+    "B": 0
+   },
+   "works": [],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": true,
+   "frames": 17546,
+   "pending": 0
+  },
+  {
+   "s": 242.5,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 0,
+    "A": 0,
+    "B": 0
+   },
+   "works": [],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": true,
+   "frames": 17681,
+   "pending": 0
+  },
+  {
+   "s": 244.5,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 0,
+    "A": 0,
+    "B": 0
+   },
+   "works": [],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": true,
+   "frames": 17798,
+   "pending": 0
+  },
+  {
+   "s": 246.5,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 0,
+    "A": 0,
+    "B": 0
+   },
+   "works": [],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": true,
+   "frames": 17906,
+   "pending": 0
+  },
+  {
+   "s": 248.5,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 0,
+    "A": 0,
+    "B": 0
+   },
+   "works": [],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": true,
+   "frames": 18010,
+   "pending": 0
+  },
+  {
+   "s": 250.5,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 0,
+    "A": 0,
+    "B": 0
+   },
+   "works": [],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": true,
+   "frames": 18125,
+   "pending": 0
+  },
+  {
+   "s": 252.6,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 0,
+    "A": 0,
+    "B": 0
+   },
+   "works": [],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": true,
+   "frames": 18234,
+   "pending": 0
+  },
+  {
+   "s": 254.6,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 0,
+    "A": 0,
+    "B": 0
+   },
+   "works": [],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": true,
+   "frames": 18349,
+   "pending": 0
+  },
+  {
+   "s": 256.6,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 0,
+    "A": 0,
+    "B": 0
+   },
+   "works": [],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": true,
+   "frames": 18461,
+   "pending": 0
+  },
+  {
+   "s": 258.6,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 0,
+    "A": 0,
+    "B": 0
+   },
+   "works": [],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": true,
+   "frames": 18579,
+   "pending": 0
+  },
+  {
+   "s": 260.6,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 0,
+    "A": 0,
+    "B": 0
+   },
+   "works": [],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": true,
+   "frames": 18696,
+   "pending": 0
+  },
+  {
+   "s": 262.6,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 0,
+    "A": 0,
+    "B": 0
+   },
+   "works": [],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": true,
+   "frames": 18806,
+   "pending": 0
+  },
+  {
+   "s": 264.7,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 0,
+    "A": 0,
+    "B": 0
+   },
+   "works": [],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": true,
+   "frames": 18923,
+   "pending": 0
+  },
+  {
+   "s": 266.7,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 0,
+    "A": 0,
+    "B": 0
+   },
+   "works": [],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": true,
+   "frames": 19042,
+   "pending": 0
+  },
+  {
+   "s": 268.7,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 0,
+    "A": 0,
+    "B": 0
+   },
+   "works": [],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": true,
+   "frames": 19161,
+   "pending": 0
+  },
+  {
+   "s": 270.7,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 0,
+    "A": 0,
+    "B": 0
+   },
+   "works": [],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": true,
+   "frames": 19268,
+   "pending": 0
+  },
+  {
+   "s": 272.7,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 0,
+    "A": 0,
+    "B": 0
+   },
+   "works": [],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": true,
+   "frames": 19385,
+   "pending": 0
+  },
+  {
+   "s": 274.8,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 0,
+    "A": 0,
+    "B": 0
+   },
+   "works": [],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": true,
+   "frames": 19498,
+   "pending": 0
+  },
+  {
+   "s": 276.8,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 0,
+    "A": 0,
+    "B": 0
+   },
+   "works": [],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": true,
+   "frames": 19611,
+   "pending": 0
+  },
+  {
+   "s": 278.8,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 0,
+    "A": 0,
+    "B": 0
+   },
+   "works": [],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": true,
+   "frames": 19729,
+   "pending": 0
+  },
+  {
+   "s": 280.8,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 0,
+    "A": 0,
+    "B": 0
+   },
+   "works": [],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": true,
+   "frames": 19839,
+   "pending": 0
+  },
+  {
+   "s": 282.9,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 0,
+    "A": 0,
+    "B": 0
+   },
+   "works": [],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": true,
+   "frames": 19956,
+   "pending": 0
+  },
+  {
+   "s": 284.9,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 0,
+    "A": 0,
+    "B": 0
+   },
+   "works": [],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": true,
+   "frames": 20074,
+   "pending": 0
+  },
+  {
+   "s": 286.9,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 0,
+    "A": 0,
+    "B": 0
+   },
+   "works": [],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": true,
+   "frames": 20188,
+   "pending": 0
+  },
+  {
+   "s": 288.9,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 0,
+    "A": 0,
+    "B": 0
+   },
+   "works": [],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": true,
+   "frames": 20304,
+   "pending": 0
+  },
+  {
+   "s": 290.9,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 0,
+    "A": 0,
+    "B": 0
+   },
+   "works": [],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": true,
+   "frames": 20426,
+   "pending": 0
+  },
+  {
+   "s": 292.9,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 0,
+    "A": 0,
+    "B": 0
+   },
+   "works": [],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": true,
+   "frames": 20545,
+   "pending": 0
+  },
+  {
+   "s": 294.9,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 0,
+    "A": 0,
+    "B": 0
+   },
+   "works": [],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": true,
+   "frames": 20665,
+   "pending": 0
+  },
+  {
+   "s": 297,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 0,
+    "A": 0,
+    "B": 0
+   },
+   "works": [],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": true,
+   "frames": 20791,
+   "pending": 0
+  },
+  {
+   "s": 299,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 0,
+    "A": 0,
+    "B": 0
+   },
+   "works": [],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": true,
+   "frames": 20906,
+   "pending": 0
+  },
+  {
+   "s": 301,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 0,
+    "A": 0,
+    "B": 0
+   },
+   "works": [],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": true,
+   "frames": 21012,
+   "pending": 0
+  },
+  {
+   "s": 303.4,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 0,
+    "A": 0,
+    "B": 0
+   },
+   "works": [],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": true,
+   "frames": 21146,
+   "pending": 0
+  },
+  {
+   "s": 305.4,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 0,
+    "A": 0,
+    "B": 0
+   },
+   "works": [],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": true,
+   "frames": 21266,
+   "pending": 0
+  },
+  {
+   "s": 307.4,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 0,
+    "A": 0,
+    "B": 0
+   },
+   "works": [],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": true,
+   "frames": 21394,
+   "pending": 0
+  },
+  {
+   "s": 309.4,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 0,
+    "A": 0,
+    "B": 0
+   },
+   "works": [],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": true,
+   "frames": 21520,
+   "pending": 0
+  },
+  {
+   "s": 311.4,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 0,
+    "A": 0,
+    "B": 0
+   },
+   "works": [],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": true,
+   "frames": 21638,
+   "pending": 0
+  },
+  {
+   "s": 313.5,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 0,
+    "A": 0,
+    "B": 0
+   },
+   "works": [],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": true,
+   "frames": 21759,
+   "pending": 0
+  },
+  {
+   "s": 315.5,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 0,
+    "A": 0,
+    "B": 0
+   },
+   "works": [],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": true,
+   "frames": 21873,
+   "pending": 0
+  },
+  {
+   "s": 317.5,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 0,
+    "A": 0,
+    "B": 0
+   },
+   "works": [],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": true,
+   "frames": 21984,
+   "pending": 0
+  },
+  {
+   "s": 319.5,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 0,
+    "A": 0,
+    "B": 0
+   },
+   "works": [],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": true,
+   "frames": 22103,
+   "pending": 0
+  },
+  {
+   "s": 321.5,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 0,
+    "A": 0,
+    "B": 0
+   },
+   "works": [],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": true,
+   "frames": 22227,
+   "pending": 0
+  },
+  {
+   "s": 323.5,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 0,
+    "A": 0,
+    "B": 0
+   },
+   "works": [],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": true,
+   "frames": 22354,
+   "pending": 0
+  },
+  {
+   "s": 325.5,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 0,
+    "A": 0,
+    "B": 0
+   },
+   "works": [],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": true,
+   "frames": 22484,
+   "pending": 0
+  },
+  {
+   "s": 327.6,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 0,
+    "A": 0,
+    "B": 0
+   },
+   "works": [],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": true,
+   "frames": 22614,
+   "pending": 0
+  },
+  {
+   "s": 329.6,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 0,
+    "A": 0,
+    "B": 0
+   },
+   "works": [],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": true,
+   "frames": 22726,
+   "pending": 0
+  },
+  {
+   "s": 331.6,
+   "phase": "gone",
+   "cls": {
+    "I": 0,
+    "V": 0,
+    "A": 0,
+    "B": 0
+   },
+   "works": [],
+   "awaitsMaps": false,
+   "skyWaiting": false,
+   "sceneFresh": true,
+   "variantReady": true,
+   "frames": 22848,
+   "pending": 0
+  }
+ ]
+}

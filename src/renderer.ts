@@ -482,6 +482,14 @@ const BLOCKS = [1, 2, 3, 4, 6, 8];
 /** the trace's block while it draws the sky alone over the raster's ground, under RASTER_SKY_KM (frame) */
 const RASTER_SKY_BLOCK = 16;
 const RASTER_SKY_KM = 1.5;
+/** the longest the frame's traced near-Earth key waits uncompiled for the Earth's maps, the raster about to draw it [ms] */
+const RASTER_MAPS_HOLD_MS = 30_000;
+/** Renderer.compileParallel: a real compile longer than this marks a machine that compiles slowly [ms] */
+const COMPILE_SLOW_MS = 15_000;
+/** … the frame's own compiles side by side there … */
+const COMPILE_PARALLEL = 3;
+/** … given this many hardware threads at least */
+const COMPILE_PARALLEL_THREADS = 8;
 /** how far the relief's finest windows are led towards the ground the view looks at [m], by the detail's reach */
 const GAZE_TILES_M: Record<string, number> = { normal: 6000, far: 12000, veryFar: 20000 };
 /** the camera's turn [px a second] past which the realtime rays are one block denser, and under which they go back
@@ -1995,6 +2003,8 @@ export class Renderer {
     this.variantQueue.onIdle = () => this.maybeStartGeneral();
     // (D38: the compiles ahead start at a quiet moment — main.ts says when)
     this.variantQueue.quiet = () => this.compileQuiet();
+    // (a machine that compiles slowly: the frame's own kernels side by side — compileParallel)
+    this.variantQueue.parallel = () => this.compileParallel();
     // (a compile timed out but landing later, the device still there: taken after all)
     const optional = (label: string, make: () => Promise<GPUComputePipeline>, publish: (p: GPUComputePipeline) => void) => {
       const compile = async () => {
@@ -5107,10 +5117,9 @@ export class Renderer {
     // wormhole's metric, which the Earth scenes always carry: only the tracer's *use* of the cache does)
     // (the pipeline the near Earth is drawn by: the setting's — no fallback to the traced one, Sam's decision (b), 15 Nov 2026)
     const rasterWanted = this.earthPipelineNow(s) === "raster";
-    const terrainRasterEligible = !!(
+    const rasterGround = !!(
       (s.earthTerrainCache || s.earthTerrainRasterView !== "off" || s.earthTerrainRasterUse || rasterWanted) &&
       s.earthTerrain &&
-      this.earthMaps.tier &&
       t === this.live &&
       !o.probe &&
       !s.polarization &&
@@ -5123,7 +5132,19 @@ export class Renderer {
       // (D16: in a band — 102 km to leave the raster, 98 to enter it —, not a plain 100 km each frame)
       earthSurface.h * WGS84_A < rasterCeiling(this.terrainRasterWas)
     );
-    if (!o.probe && t === this.live) this.terrainRasterWas = terrainRasterEligible;
+    const terrainRasterEligible = rasterGround && !!this.earthMaps.tier;
+    if (!o.probe && t === this.live) {
+      this.terrainRasterWas = terrainRasterEligible;
+      // (the raster to draw this ground, only the Earth's maps not in yet — the first seconds of a flight launched from the
+      // title —: the traced near Earth's key is this frame's meanwhile, and its kernel, once started, cannot be cancelled —
+      // 229 s of a compile slot on a Windows PC, for an image the raster replaces seconds later (22 Dec 2026, louis-pc,
+      // earth-first-minutes). Not asked for while they come, RASTER_MAPS_HOLD_MS at most: stage 0 draws meanwhile)
+      const waiting = this.rasterMapsHoldOn && rasterGround && rasterWanted && this.rasterHint && !this.earthMaps.tier;
+      const now = performance.now();
+      if (!waiting) this.rasterMapsSince = 0;
+      else if (!this.rasterMapsSince) this.rasterMapsSince = now;
+      this.rasterAwaitsMaps = waiting && now - this.rasterMapsSince < RASTER_MAPS_HOLD_MS;
+    }
     // (another world's ground — Gargantua's, the Moon, the airless worlds the tracer marches: NEAR_KIND 3, 7, 8 — drawn by the body
     // raster, the same pipeline's choice: system/body-raster.ts, PLAN-PLANETES-AAA P1; under half a radius over it)
     const nbR = near ? bodies[near.index] : undefined;
@@ -6988,6 +7009,8 @@ export class Renderer {
       void this.generalCompile.start();
       return general;
     }
+    // (the raster about to draw this ground, its maps coming: the traced key not started — rasterMapsHoldOn)
+    if (create && key === this.featureKey && this.rasterAwaitsMaps) create = false;
     let v = this.variants.get(key);
     if (v) {
       this.variants.delete(key);
@@ -7695,27 +7718,29 @@ export class Renderer {
     const current = this.wanted(key, slot);
     // (the image's own kernels — the trace's, the raster's shading, its clouds, the probe — urgent: ahead of a quality kernel
     // a pause queued; the LUT and the aerial table after them, as queued)
-    const compile = (
-      entry:
-        | "main"
-        | "env"
-        | "lut"
-        | "aerial"
-        | "shade"
-        | "shadeMark"
-        | "shadeLite"
-        | "shadeLiteFinish"
-        | "shadeLiteLight"
-        | "shadeWater"
-        | "shadeWaterOpen"
-        | "shadeWaterFinish"
-        | "shadeStars"
-        | "discs"
-        | "clouds"
-        | "skyFill",
-      onStall?: () => void,
-    ) =>
-      this.variantQueue.run(
+    type Entry =
+      | "main"
+      | "env"
+      | "lut"
+      | "aerial"
+      | "shade"
+      | "shadeMark"
+      | "shadeLite"
+      | "shadeLiteFinish"
+      | "shadeLiteLight"
+      | "shadeWater"
+      | "shadeWaterOpen"
+      | "shadeWaterFinish"
+      | "shadeStars"
+      | "discs"
+      | "clouds"
+      | "skyFill";
+    // (each entry compiled once in this cascade: one started ahead — compileParallel — is the one its step then waits for)
+    const started = new Map<Entry, Promise<GPUComputePipeline | null>>();
+    const compile = (entry: Entry, onStall?: () => void) => {
+      const was = started.get(entry);
+      if (was) return was;
+      const p = this.variantQueue.run(
         current,
         () => this.timedVariant(key, entry),
         onStall,
@@ -7726,6 +7751,19 @@ export class Renderer {
         // second slot)
         true,
       );
+      started.set(entry, p);
+      return p;
+    };
+    // (a machine that compiles slowly — compileParallel —: the long kernels that come after main started beside it, each still
+    // taken at its step, in the same order: on louis-pc the Earth's came one after another, main 121 s, env 43, shade 87, discs 29)
+    const ahead = () => {
+      if (this.compileParallel() <= 1) return;
+      if (!slot.env) void compile("env");
+      if (R && this.rasterLite) {
+        if (!slot.shade && this.shadeWanted) void compile("shade");
+        if (!slot.discs && this.discsKernel) void compile("discs");
+      }
+    };
     const R = (key & FEATURE_TERRAIN_RASTER) !== 0;
     // (the raster's kernels the image needs — the material, its water, the marks, the stars, the clouds: seconds each)
     const rasterEarly = async () => {
@@ -7766,7 +7804,9 @@ export class Renderer {
         if (!slot.clouds && this.cloudPass) slot.clouds = await compile("clouds");
       }
       if (!slot.rt) {
-        slot.rt = await compile("main", () => (slot.rtGivenUp = true));
+        const main = compile("main", () => (slot.rtGivenUp = true));
+        ahead();
+        slot.rt = await main;
         // (B4: the calibration carried on by its compiles, not by frames — a title held still draws none, and the next key waited
         // for an image that never came; 16 Dec 2026, the first-launch probe)
         if (this.calibrationTodo.length || this.menuTodo.length) this.calibrationTick();
@@ -7819,6 +7859,19 @@ export class Renderer {
    * theirs compiled; their own kernels are now a fraction of it. False: as before.
    */
   generalOnDemand = true;
+  /**
+   * 22 Dec 2026: the frame's own kernels side by side on a machine that compiles slowly — a real compile over COMPILE_SLOW_MS seen
+   * (a Windows PC's, at every launch: Chrome keeps no large pipeline there, docs/GRAPHICS-PIPELINE.md §5.5) and the threads for it
+   * (COMPILE_PARALLEL_THREADS) —: COMPILE_PARALLEL of them, the long ones after main started beside it (realtimeCascade). Elsewhere
+   * one at a time, as before. False: one at a time everywhere (measure lever).
+   */
+  compileParallelOn = true;
+  /** how many of the frame's own compiles may run side by side now (the variant queue's `parallel`) */
+  compileParallel() {
+    if (!this.compileParallelOn) return 1;
+    const threads = typeof navigator !== "undefined" ? (navigator.hardwareConcurrency ?? 0) : 0;
+    return this.variantQueue.longestMs > COMPILE_SLOW_MS && threads >= COMPILE_PARALLEL_THREADS ? COMPILE_PARALLEL : 1;
+  }
   private maybeStartGeneral() {
     if (!this.generalWanted || this.generalCompile.state !== "idle" || this.lost) return;
     if (this.backgroundHold || this.variantQueue.urgentPending) return;
@@ -8136,6 +8189,16 @@ export class Renderer {
   skyFillOn = true;
   /** this frame drawn by the waiting sky (main still compiling) */
   skyWaiting = false;
+  /**
+   * The raster about to draw the near Earth, only the Earth's maps not in yet: the frame's key (the traced near Earth's, without the
+   * raster's bits) not compiled meanwhile — RASTER_MAPS_HOLD_MS at most (writeParams, traceVariant). 22 Dec 2026, louis-pc: a flight
+   * launched from the title spent 229 s of a compile slot on that key's main, never drawn. False: compiled as before (measure lever).
+   */
+  rasterMapsHoldOn = true;
+  /** this frame's key held so (rasterMapsHoldOn) */
+  rasterAwaitsMaps = false;
+  /** since when it is [ms, performance.now; 0: not] */
+  private rasterMapsSince = 0;
   /**
    * PLAN-REGLAGES-MACHINES A1 — the scene's image drawn anew by the last frame (traced, rastered, the waiting sky, or a converged still
    * kept on purpose); false: its kernel still compiling, the last image shown again (load/register.ts reads it each frame)

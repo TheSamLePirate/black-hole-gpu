@@ -23,10 +23,11 @@ const T = {
   tip: { fr: "Astuce", en: "Tip" },
   compiling: { fr: "Le tracé de rayons de cette scène se compile", en: "This scene's ray tracer is compiling" },
   ground: { fr: "Le sol du départ se charge", en: "The departure's ground is loading" },
-  // (said once a compile has run a while: what it is, that it happens once — docs/PLAN-LEAN-TRACER-KERNELS.md P2)
+  // (said once a compile has run a while: what it is — docs/PLAN-LEAN-TRACER-KERNELS.md P2. Not « once » any more: on Windows Chrome
+  // keeps no large pipeline from one launch to the next, docs/GRAPHICS-PIPELINE.md §5.5, 22 Dec 2026)
   firstTime: {
-    fr: "Première fois sur cet ordinateur : le tracé de rayons est compilé pour votre carte graphique, une seule fois — quelques minutes sur certains PC. Les lancements suivants seront rapides.",
-    en: "First time on this computer: the ray tracer is being compiled for your graphics card, once — a few minutes on some PCs. Later launches will be fast.",
+    fr: "Le tracé de rayons est compilé pour votre carte graphique — quelques minutes sur certains PC. L'image s'affine pendant que vous jouez.",
+    en: "The ray tracer is being compiled for your graphics card — a few minutes on some PCs. The picture sharpens while you play.",
   },
 } satisfies Record<string, Text>;
 

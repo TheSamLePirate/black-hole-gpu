@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 22 déc. 21:55 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 22 déc. 22:45 UTC)
 
 **Usine de données (22 déc., analyse + U0)** — [ANALYSE-USINE-DONNEES](docs/ANALYSE-USINE-DONNEES-2026-12-22.md). U0 a été
 mesuré sur M1 Max : le paquet Luxembourg retire de 3 à 10 fois le calcul des cellules et donne 2,5 fois plus de triangles
@@ -40,7 +40,10 @@ processus GPU ne la reçoit pas) ; avec le GPU dans le processus du navigateur, 
 Pas de Vulkan pour WebGPU dans Chrome sous Windows (essayé). La Terre range **30 Mo** dans ce cache (≈ 5× le DXIL de chaque
 pipeline) : elle ne peut pas y tenir en la découpant ; sous Windows, sa relance reste une compilation.
 Classe `louis-pc` 30/60 ; pas de classe pour une puce intégrée (D43). Contrats 11/17 (échecs par les délais).
-Suite : décision de Sam sur la réponse (première image sans les gros noyaux, signalement à Chromium) ; les contrats.
+**Terre jouable sans attendre (22:45 UTC)** : sur le PC, le joueur vole dès 15–17 s. Avec la clé tracée tenue pendant les cartes et
+les compilations côte à côte, la scène est complète en **175 s au lieu de 328** (A/B sur le même code, mesuré).
+Suite : déposer le signalement à Chromium (brouillon validé, `docs/progress/kernels/chromium-report-2026-12-22.md`, l'extension
+Chrome à reconnecter) ; les contrats.
 
 **Noyaux de la Terre allégés (22 déc., EW2 quatrième lot, branche d'agent en revue)** — au proxy D3D12 (kerr-mini), les quatre
 gros noyaux du vol bas passent de 136 à 98 s de DXC (`env` 31 → 14 s, `shade` 42 → 33, `main` 49 → 40, `discs` 14 → 11) ; l'`env`
@@ -281,6 +284,30 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-22 22:45 UTC — Une Terre jouable sans attendre les gros noyaux sur Windows (§8, §19, EW2)
+
+- Contribution à la destination : le parcours complet d'un joueur sur un PC Windows (§19.13), là où Chrome ne garde aucun gros
+  pipeline d'un lancement à l'autre ; préparer et anticiper les compilations (§7).
+- Réalisé :
+  - `src/renderer.ts` : tant que les cartes de la Terre ne sont pas arrivées alors que le raster va dessiner le sol, la clé tracée
+    de la Terre proche n'est plus compilée (`rasterMapsHoldOn`, `rasterAwaitsMaps`, 30 s au plus ; l'étage 0 dessine) ; sur une
+    machine qui compile lentement (une compilation de plus de 15 s vue, 8 fils ou plus), la cascade démarre `env`, `shade` et
+    `discs` à côté de `main` (`compileParallelOn`, `compileParallel()`), chacun pris à son étape dans le même ordre.
+  - `src/util/async-resource.ts` : `CompileQueue.parallel` (1 par défaut, comme avant) et `longestMs`.
+  - `src/ui/entry.ts` : le message de l'écran de chargement ne promet plus « les lancements suivants seront rapides ».
+  - La sonde `tests/e2e/probes/earth-first-minutes.e2e.test.ts` (le parcours du titre au vol, `EFM_LEVERS=off` pour l'A/B).
+  - Documents : GRAPHICS-PIPELINE (la file, §5.5), BH-API (les deux leviers), E2E-CATALOGUE, le carnet `compilations.md`.
+- Preuves : mesuré sur louis-pc, un passage par côté, même code : scène complète 327,5 s leviers coupés, 175,1 s leviers
+  actifs (331 s la veille sur le code d'avant). Le voile se lève à 15–17 s des deux côtés ; le vrai ciel arrive à 161 s au lieu
+  de 155, chaque compilation étant 7–30 % plus lente côte à côte. Données : `docs/progress/kernels/efm-louis-pc-2026-12-22-*.json`,
+  captures `…-on-{lift,30s,180s}.jpg`. Tests unitaires de la file : positif (3 côte à côte) et négatif (1 par défaut). `tsc`,
+  Biome, i18n, `check:impact` (surfaces-parity, keys-explore), `check:proofs`, `pipeline-inventory --check` passés.
+- Limites : rien de mesuré sur Mac ni sur iPad ; le côte à côte ne s'y allume que si une compilation dépasse 15 s (un premier
+  lancement froid peut le faire). L'étage 0 filaire reste visible de 15 à 30 s sur le PC. Le signalement à Chromium n'est pas
+  déposé (l'extension Chrome n'était pas connectée).
+- Suite : déposer le signalement ; vérifier sur Mac qu'un premier lancement froid ne gagne pas d'à-coups au côte à côte ;
+  raccourcir l'étage 0 (le matériau du raster, 13 s, compilé pendant le titre).
 
 ### 2026-12-22 21:55 UTC — Les blobs de la Terre dans le cache de Chrome, et pas de Vulkan sous Windows (§8, §15, EW2)
 
