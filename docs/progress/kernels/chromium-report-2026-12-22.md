@@ -38,3 +38,35 @@ the GPU process. A WebGPU-specific budget larger than 6 MB, and no 1/8 per-entry
 
 **Related.** gpuweb/gpuweb#11052 (persistent pipeline cache proposal), crbug 370343334 (Dawn/Vulkan pipeline caching). An
 independent public repro reports the same missing switch: github.com/dmyoung1994/webgpu-pipeline-cache-repro.
+
+---
+
+## 22 déc. au soir : trois tickets ouverts couvrent déjà le sujet
+
+Recherche `gpu-disk-cache-size-kb` sur issues.chromium.org (Blink>WebGPU, P2, état New) :
+
+- **576324631** — les entrées de plus de ≈ 768 KiB ne sont pas stockées (Canary 157, RTX 4060 Ti) ; demande un avertissement
+  DevTools et une limite par entrée plus haute.
+- **578879217** — un budget propre à WebGPU : le cache mémoire de 6 MiB ; `--enable-features=AggressiveShaderCacheLimits`
+  rend les rechargements rapides.
+- **576311156** — le cache par défaut ne tient que 14–20 Mo par profil.
+
+Ce qu'ils ne disent pas et que nous avons mesuré : l'option `--gpu-disk-cache-size-kb` n'arrive pas au processus GPU (sa ligne
+de commande), si bien que même avec elle, une scène de 30 Mo est recompilée ; `--in-process-gpu` le prouve (0 compilation).
+Plutôt qu'un doublon, un commentaire sur **576324631** (proposé à Sam) :
+
+> Additional data, Chrome 159.0.8154.108 stable, Windows 11, RTX 4060 Laptop, D3D12. A real app scene fills 30.3 MB of
+> `DawnWebGPUCache` (175 files; three blobs per compute pipeline, e.g. 715 + 715 + 2171 KB, 771 + 771 + 2101 KB).
+>
+> With `--gpu-disk-cache-size-kb=524288` every blob is written to disk, yet the next launch still recompiles (an 853 KB-DXIL
+> pipeline: 97 s without the switch, 125 s with it). The switch is not on the GPU process's command line (read from
+> `Win32_Process`), so the GPU process's in-memory cache, which is what Dawn reads, appears to stay at
+> `GetDefaultGpuDiskCacheSize()` = 6 MB and evicts what was loaded from disk. With `--in-process-gpu
+> --gpu-disk-cache-size-kb=524288` the relaunch compiles nothing (≈ 98–125 s → 1 s).
+>
+> So a larger disk budget alone may not be enough here: the size switch (or a WebGPU budget) probably also has to reach the
+> GPU process. Probe and JSON data: https://github.com/TheSamLePirate/black-hole-gpu
+> (`tests/e2e/probes/kernel-compile.e2e.test.ts`, `docs/progress/kernels/chrome-cache-louis-pc-2026-12-22-*.json`).
+> Related: 578879217, 576311156.
+
+Pas encore déposé : le Chrome de Sam n'est pas connecté à issues.chromium.org (je ne saisis pas de mot de passe).
