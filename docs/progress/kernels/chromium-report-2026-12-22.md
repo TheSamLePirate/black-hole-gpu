@@ -70,3 +70,6 @@ Plutôt qu'un doublon, un commentaire sur **576324631** (proposé à Sam) :
 > Related: 578879217, 576311156.
 
 Pas encore déposé : le Chrome de Sam n'est pas connecté à issues.chromium.org (je ne saisis pas de mot de passe).
+
+**Décision de Sam (22 déc., soir) : pas d'envoi.** Le commentaire a été rempli dans son Chrome puis annulé : trois tickets P2
+décrivent déjà le défaut, un de plus n'y changerait rien. Le texte reste ici si l'on veut un jour l'ajouter.
