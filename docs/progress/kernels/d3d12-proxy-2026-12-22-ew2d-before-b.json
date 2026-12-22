@@ -1,0 +1,105 @@
+{
+ "date": "2026-12-22T15:34:12.635Z",
+ "tint": "/Users/olivierveinand/.cache/bh-d3d12/dawn/out/tint",
+ "dxc": "/Users/olivierveinand/.cache/bh-d3d12/dawn/out/dxc",
+ "shaderModel": "6_6",
+ "specialise": true,
+ "rows": [
+  {
+   "profile": "earth-raster",
+   "entry": "shade",
+   "key": 1644180192,
+   "tintS": 1.808163625,
+   "tintMB": 154.78125,
+   "hlslKB": 567.576171875,
+   "dxcS": 41.150390459,
+   "dxcMB": 663.9375,
+   "dxilKB": 913.74609375,
+   "ok": true
+  },
+  {
+   "profile": "earth-raster",
+   "entry": "discs",
+   "key": 1644180192,
+   "tintS": 0.89987025,
+   "tintMB": 118.25,
+   "hlslKB": 405.478515625,
+   "dxcS": 14.199990041999998,
+   "dxcMB": 479.03125,
+   "dxilKB": 322.98828125,
+   "ok": true
+  },
+  {
+   "profile": "earth-raster",
+   "entry": "main",
+   "key": 1644180192,
+   "tintS": 1.8556109160000052,
+   "tintMB": 159.140625,
+   "hlslKB": 591.4638671875,
+   "dxcS": 49.750059792,
+   "dxcMB": 674.203125,
+   "dxilKB": 804.05078125,
+   "ok": true
+  },
+  {
+   "profile": "earth-raster",
+   "entry": "env",
+   "key": 1644180192,
+   "tintS": 1.8101704170000013,
+   "tintMB": 160.8125,
+   "hlslKB": 590.3955078125,
+   "dxcS": 31.18297320899999,
+   "dxcMB": 917.234375,
+   "dxilKB": 748.5625,
+   "ok": true
+  },
+  {
+   "profile": "earth-orbit",
+   "entry": "main",
+   "key": 33555168,
+   "tintS": 2.183054415999999,
+   "tintMB": 169.296875,
+   "hlslKB": 644.923828125,
+   "dxcS": 85.262967542,
+   "dxcMB": 951.03125,
+   "dxilKB": 822.6328125,
+   "ok": true
+  },
+  {
+   "profile": "earth-orbit",
+   "entry": "env",
+   "key": 33555168,
+   "tintS": 1.4726441249999915,
+   "tintMB": 147.890625,
+   "hlslKB": 527.087890625,
+   "dxcS": 28.942673499999977,
+   "dxcMB": 691.921875,
+   "dxilKB": 712.3671875,
+   "ok": true
+  },
+  {
+   "profile": "moon",
+   "entry": "main",
+   "key": 268436192,
+   "tintS": 2.226794292000006,
+   "tintMB": 173.390625,
+   "hlslKB": 649.7783203125,
+   "dxcS": 76.66605691599997,
+   "dxcMB": 789.453125,
+   "dxilKB": 858.48828125,
+   "ok": true
+  },
+  {
+   "profile": "moon",
+   "entry": "env",
+   "key": 268436192,
+   "tintS": 1.520664167000039,
+   "tintMB": 148.5625,
+   "hlslKB": 536.568359375,
+   "dxcS": 44.05921216699999,
+   "dxcMB": 767.8125,
+   "dxilKB": 899.66796875,
+   "ok": true
+  }
+ ]
+}

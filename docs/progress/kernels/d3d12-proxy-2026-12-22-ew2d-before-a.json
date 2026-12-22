@@ -1,0 +1,81 @@
+{
+ "date": "2026-12-22T15:17:36.352Z",
+ "tint": "/Users/olivierveinand/.cache/bh-d3d12/dawn/out/tint",
+ "dxc": "/Users/olivierveinand/.cache/bh-d3d12/dawn/out/dxc",
+ "shaderModel": "6_6",
+ "specialise": true,
+ "rows": [
+  {
+   "profile": "earth-raster",
+   "entry": "shade",
+   "key": 1644180192,
+   "tintS": 1.765291708,
+   "tintMB": 154.609375,
+   "hlslKB": 567.576171875,
+   "dxcS": 41.678586916,
+   "dxcMB": 658.328125,
+   "dxilKB": 913.74609375,
+   "ok": true
+  },
+  {
+   "profile": "earth-raster",
+   "entry": "discs",
+   "key": 1644180192,
+   "tintS": 0.8993000420000026,
+   "tintMB": 117.765625,
+   "hlslKB": 405.478515625,
+   "dxcS": 14.161118208,
+   "dxcMB": 481.5,
+   "dxilKB": 322.98828125,
+   "ok": true
+  },
+  {
+   "profile": "earth-raster",
+   "entry": "main",
+   "key": 1644180192,
+   "tintS": 1.8529968330000046,
+   "tintMB": 160.140625,
+   "hlslKB": 591.4638671875,
+   "dxcS": 49.545193,
+   "dxcMB": 677.875,
+   "dxilKB": 804.05078125,
+   "ok": true
+  },
+  {
+   "profile": "earth-raster",
+   "entry": "env",
+   "key": 1644180192,
+   "tintS": 1.8221249160000006,
+   "tintMB": 161.5,
+   "hlslKB": 590.3955078125,
+   "dxcS": 31.181590667,
+   "dxcMB": 916.875,
+   "dxilKB": 748.5625,
+   "ok": true
+  },
+  {
+   "profile": "earth-orbit",
+   "entry": "main",
+   "key": 33555168,
+   "tintS": 2.188608999999997,
+   "tintMB": 168.953125,
+   "hlslKB": 644.923828125,
+   "dxcS": 85.19162437499999,
+   "dxcMB": 917.5625,
+   "dxilKB": 822.6328125,
+   "ok": true
+  },
+  {
+   "profile": "earth-orbit",
+   "entry": "env",
+   "key": 33555168,
+   "tintS": 1.4734312090000021,
+   "tintMB": 146.953125,
+   "hlslKB": 527.087890625,
+   "dxcS": 28.22210287500001,
+   "dxcMB": 695.859375,
+   "dxilKB": 712.3671875,
+   "ok": true
+  }
+ ]
+}
