@@ -110,6 +110,7 @@ import {
 } from "./system/cloud-pass";
 import { Lightning } from "./system/lightning";
 import { type LiteTileLists, LiteTiles } from "./system/lite-tiles";
+import { WATER_TILE_HEAD, WATER_TILES_WGSL } from "./system/screen-tiles";
 import { TREE_SHADOW_BINDING, TREE_SHADOW_TEXTURE_LIMIT } from "./system/tree-shadow";
 import { GTAO_BINDING, GTAO_TEXTURE_LIMIT, Gtao } from "./system/gtao";
 import { DETAIL_BINDING, DETAIL_SAMPLER_BINDING, DETAIL_TEXTURE_LIMIT, DetailScans } from "./system/detail-scans";
@@ -3461,7 +3462,8 @@ export class Renderer {
     // the raster's open sea was last seen — the last word but one — and its sea drawn — its last word: trace.wgsl shadeWater, renderer
     // seaProbe)
     // (… and before those last four words, the list of the screen's 8 × 8 tiles holding water — trace.wgsl screenTileBase, renderer
-    // encodeWaterTiles —, the ground's by kernel before it, its two counts first: system/lite-tiles.ts)
+    // encodeWaterTiles —, the ground's by kernel before it; two words before the list for its counts, the water's in the second:
+    // system/lite-tiles.ts, system/screen-tiles.ts)
     const tiles = Math.ceil(width / 8) * Math.ceil(height / 8);
     const stamps = d.createBuffer({
       size: (px + 4 * SKY_DISCS_MAX + 12 + 2 + tiles + 4) * 4,
@@ -9122,16 +9124,17 @@ export class Renderer {
   /**
    * The screen's water tiles (Sam's decision 1, 13 Nov 2026: the screen classified by tiles, each kernel launched where it serves):
    * a small kernel of their own — a workgroup an 8 × 8 tile — reads the moments' marks shadeLite and its light's kernel left,
-   * and lists the tiles holding a pixel marked water (RASTER_WATER); the list's count is the indirect dispatch's x (y, z 1), the
-   * list copied to the stamps' tail where the water's kernels read their tile (trace.wgsl waterTilePixel). Returns the indirect
-   * arguments' buffer. Launched over the whole screen with nothing to do, the water's three kernels cost 2.1 ms on kerr-mini (J0,
+   * and lists the tiles holding a pixel marked water (RASTER_WATER); a second one, a thread, makes the list's launch in rows
+   * (system/screen-tiles.ts: over 65 535 tiles in one dimension — a film's sea at 3840 × 2160 — nothing was launched, the sea black);
+   * the count and the list copied to the stamps' tail where the water's kernels read their tile (trace.wgsl waterTilePixel). Returns the
+   * indirect arguments' buffer. Launched over the whole screen with nothing to do, the water's three kernels cost 2.1 ms on kerr-mini (J0,
    * 13 Nov 2026); the marks written by the ground's kernels instead cost them ~0.8 ms.
    */
   private encodeWaterTiles(enc: GPUCommandEncoder, t: Target): GPUBuffer | null {
     const n = Math.ceil(t.width / 8) * Math.ceil(t.height / 8);
     // (B5: its pipeline compiled asynchronously from the renderer's creation — never here; the water waits for it, a few ms at the
     // start, long before the water's own kernel)
-    if (!this.waterTilesPipe) {
+    if (!this.waterTilesPipe || !this.waterLaunchPipe || !this.waterTilesLayout) {
       this.askSmallPipes();
       return null;
     }
@@ -9141,15 +9144,12 @@ export class Renderer {
       w?.u.destroy();
       const out = this.device.createBuffer({
         label: "earth water: tiles' list",
-        size: (4 + n) * 4,
+        size: (WATER_TILE_HEAD + n) * 4,
         usage: GPUBufferUsage.STORAGE | GPUBufferUsage.INDIRECT | GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST,
-        mappedAtCreation: true,
       });
-      new Uint32Array(out.getMappedRange(0, 16)).set([0, 1, 1, 0]);
-      out.unmap();
       const u = this.device.createBuffer({ size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
       const bind = this.device.createBindGroup({
-        layout: this.waterTilesPipe.getBindGroupLayout(0),
+        layout: this.waterTilesLayout,
         entries: [
           { binding: 0, resource: { buffer: t.moments } },
           { binding: 1, resource: { buffer: out } },
@@ -9160,16 +9160,37 @@ export class Renderer {
     }
     const base = t.stamps.size / 4 - 4 - n;
     this.device.queue.writeBuffer(w.u, 0, new Uint32Array([t.width, t.height, Math.ceil(t.width / 8), 0]));
-    enc.clearBuffer(w.out, 0, 4);
+    enc.clearBuffer(w.out, 0, WATER_TILE_HEAD * 4);
     const p = enc.beginComputePass(this.prof.pass("earth water: tiles"));
     p.setPipeline(this.waterTilesPipe);
     p.setBindGroup(0, w.bind);
     p.dispatchWorkgroups(Math.ceil(t.width / 8), Math.ceil(t.height / 8));
+    p.setPipeline(this.waterLaunchPipe);
+    p.dispatchWorkgroups(1);
     p.end();
-    enc.copyBufferToBuffer(w.out, 16, t.stamps, base * 4, n * 4);
+    // (its count in the word before the list — the head's last —: where the ground's second count was, read by then)
+    enc.copyBufferToBuffer(w.out, (WATER_TILE_HEAD - 1) * 4, t.stamps, (base - 1) * 4, (n + 1) * 4);
     return w.out;
   }
   private waterTilesPipe: GPUComputePipeline | null = null;
+  private waterLaunchPipe: GPUComputePipeline | null = null;
+  private waterTilesLayout: GPUBindGroupLayout | null = null;
+  /** the last frame's 8 × 8 tiles holding water, the workgroups their kernels were launched over (their rows: up to a row more than
+   *  the tiles; 0 past a dispatch's limit, where WebGPU drops the launch) and all the image's, read back — a diagnostic: the e2e
+   *  studio-sea-4k; null before the first water */
+  async waterTileCounts(): Promise<{ water: number; launched: number; all: number } | null> {
+    const w = this.live?.waterTiles;
+    if (!w) return null;
+    const stage = this.device.createBuffer({ size: 16, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
+    const enc = this.device.createCommandEncoder();
+    enc.copyBufferToBuffer(w.out, 0, stage, 0, 16);
+    this.device.queue.submit([enc.finish()]);
+    await stage.mapAsync(GPUMapMode.READ);
+    const [x, y, z, water] = new Uint32Array(stage.getMappedRange().slice(0)) as unknown as [number, number, number, number];
+    stage.destroy();
+    const dropped = Math.max(x, y, z) > this.device.limits.maxComputeWorkgroupsPerDimension;
+    return { water, launched: dropped ? 0 : x * y * z, all: w.n };
+  }
   /** B5 (16 Dec 2026 — LOAD-4) — the frame's two small compute pipelines, the water's tiles and the history's resample (they were
    *  compiled synchronously at their first frame): asked asynchronously at the renderer's creation, asked again after a refusal; the
    *  frame skips their pass until they are in */
@@ -9181,35 +9202,25 @@ export class Renderer {
       this.device.createComputePipelineAsync(desc).then(set, () => {
         this.smallPipesAsked = false;
       });
-    if (!this.waterTilesPipe)
+    if (!this.waterTilesPipe || !this.waterLaunchPipe) {
+      const d = this.device;
+      const C = GPUShaderStage.COMPUTE;
+      this.waterTilesLayout ??= d.createBindGroupLayout({
+        label: "earth water: tiles",
+        entries: [
+          { binding: 0, visibility: C, buffer: { type: "read-only-storage" } },
+          { binding: 1, visibility: C, buffer: { type: "storage" } },
+          { binding: 2, visibility: C, buffer: { type: "uniform" } },
+        ],
+      });
+      const layout = d.createPipelineLayout({ bindGroupLayouts: [this.waterTilesLayout] });
+      const module = d.createShaderModule({ label: "earth water: tiles", code: WATER_TILES_WGSL });
+      void ask({ label: "earth water: tiles: sort", layout, compute: { module, entryPoint: "sort" } }, (p) => (this.waterTilesPipe = p));
       void ask(
-        {
-          layout: "auto",
-          compute: {
-            module: this.device.createShaderModule({
-              label: "earth water: tiles",
-              code: `struct TileOut { count: atomic<u32>, y: u32, z: u32, pad: u32, list: array<u32> }
-@group(0) @binding(0) var<storage, read> moments: array<vec2f>;
-@group(0) @binding(1) var<storage, read_write> out: TileOut;
-// (the image's width and height, its tiles across)
-@group(0) @binding(2) var<uniform> U: vec4u;
-var<workgroup> wet: atomic<u32>;
-// (a pixel marked water — trace.wgsl RASTER_WATER, less its kind and a quarter of its cover: (−8, −5])
-@compute @workgroup_size(8, 8)
-fn main(@builtin(global_invocation_id) g: vec3u, @builtin(workgroup_id) w: vec3u, @builtin(local_invocation_index) li: u32) {
-  if (g.x < U.x && g.y < U.y) {
-    let mk = moments[g.y * U.x + g.x].x;
-    if (mk <= -5.0 && mk > -8.0) { atomicOr(&wet, 1u); }
-  }
-  workgroupBarrier();
-  if (li == 0u && atomicLoad(&wet) != 0u) { out.list[atomicAdd(&out.count, 1u)] = w.y * U.z + w.x; }
-}`,
-            }),
-            entryPoint: "main",
-          },
-        },
-        (p) => (this.waterTilesPipe = p),
+        { label: "earth water: tiles: launch", layout, compute: { module, entryPoint: "launch" } },
+        (p) => (this.waterLaunchPipe = p),
       );
+    }
     if (!this.resamplePipe)
       void ask(
         {

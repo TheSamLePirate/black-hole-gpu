@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 23 déc. 09:30 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 23 déc. 11:35 UTC)
 
 **Shaders de la Terre plus légers (23 déc., branche `worktree-shaders-legers`, demande de Sam)** — quatre lots faits, mesurés sur M1 Max.
 **Compilation à froid de la Terre raster : 46,1 → 25,2 s, puis encore −1,8 s (30,7 → 28,9 dans une série où le Mac était plus chaud)
@@ -33,6 +33,10 @@ avec les nuages hors de `main` et les chutes d'eau allégées.** **Image entièr
 l'écran), −11 % à l'aéroport de Nice, −17 % de nuit, −10 % en mer**, à image égale au bruit près ; le halo de roche sur le ciel au bord des
 crêtes a disparu. Comment : le sol lointain par le raster, les astres dans `main`, le sol nu dans ses propres noyaux par tuiles. Non
 mesuré sous Windows ni sur kerr-mini.
+
+**La mer des films en 3840 × 2160 (23 déc., même branche)** — une mer plein cadre d'un film 4K du Studio, ou 1080p au ratio 2 (palier
+Équilibré), était noire : trop de tuiles d'eau pour un seul lancement. Corrigé par rangées de 1 024 (`system/screen-tiles.ts`), vu avant
+et après sur M1 Max ; 1080p inchangé au bruit près. Coût par image non mesuré.
 
 **Son (23 déc.)** — tout le son passe par une seule table de mixage ([AUDIO](docs/AUDIO.md)) : volume, muet et solo par canal, au
 panneau « Son et alarmes » (menu ⋯). Chaque alarme qui sonne est écrite avec sa raison et quoi faire. Musique coupée par défaut.
@@ -297,6 +301,28 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-23 11:35 UTC — Studio : la mer plein cadre en 3840 × 2160 n'est plus noire (§7, §19)
+
+- Contribution à la destination : un film du Studio montre la même mer que le jeu, à toute taille (§19) ; une seule règle pour lancer une
+  liste de tuiles de l'écran, partagée par le sol et l'eau (§7).
+- Défaut prouvé d'abord (M1 Max, code de `479926195`) : l'Atlantique vu de 300 m, films de 48 images. En 4K et en 1080p au ratio 2,
+  129 600 tuiles d'eau, au-delà des 65 535 groupes d'une dimension : WebGPU ignore le lancement indirect sans erreur, la mer est noire
+  (écart moyen 54/255 à la même vue en 1080p). Témoin : 4K à l'horizon, 52 547 tuiles, la mer est là. Sur 8 images seulement,
+  l'historique temporel cachait le défaut : la mer n'y était qu'assombrie.
+- Réalisé : `src/system/screen-tiles.ts` (nouveau) — le lancement en rangées de 1 024 (`tileRows`, en TypeScript et en WGSL) et le module
+  des tuiles d'eau, sorti de `renderer.ts` ; `lite-tiles.ts` prend le même calcul. `trace.wgsl` : `waterTilePixel` lit le compte devant
+  la liste, `shadeWater` (donc `shadeWaterOpen`) et `shadeWaterFinish` sortent aussitôt au-delà. `renderer.waterTileCounts()` relit les
+  comptes.
+- Vu et mesuré après (e2e `studio-sea-4k`, 8 films) : toutes les tuiles lancées ; écart à la même vue en 1080p 0,27/255 en 4K, 0,39 au
+  ratio 2, 0,27 avec l'eau à pleine cadence, 0,74 au port de Porquerolles (86 745 tuiles), bruit 0,05. 1080p, avant contre après :
+  0,18/255 par pixel, comme deux passages du même code (0,19). Planche :
+  [mer-4k-tuiles.jpg](docs/progress/rendu-video/mer-4k-tuiles.jpg) — en haut, avant : 1080p, 4K, 1080p au ratio 2 ; en bas, après : 1080p,
+  4K, Porquerolles en 4K.
+- Garde-fous : `tests/screen-tiles.test.ts` (sous et au-delà de 65 535, le WGSL évalué ; témoins : l'ancien lancement perd tout au-delà et
+  passe en dessous) ; l'e2e ci-dessus. `check-wgsl` 113/113, `check:impact` passe.
+- Non vérifié : le coût par image (un fil de plus et une lecture par fil) ; le budget de film le plus grand (16,8 Mpx, calculé dans le test
+  unitaire, non filmé) ; louis-pc et kerr-mini, injoignables.
 
 ### 2026-12-23 09:30 UTC — Terre : la marche des nuages hors de `main`, les chutes d'eau sans relief procédural (§7, §8 ; demande de Sam)
 

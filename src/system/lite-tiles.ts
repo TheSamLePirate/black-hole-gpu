@@ -12,10 +12,9 @@
  * 6 300 others at Nice airport —, half the whole one's code: 0.7 ms of the material's 9.1 there, nothing on the coast nor over the
  * Alps, for one more kernel to compile.)
  */
+import { TILE_ROWS_WGSL } from "./screen-tiles";
 import { RASTER_CODE, RASTER_CODE_SCALE } from "./terrain-raster-hint";
 
-/** the workgroups of a row of the indirect launches: a list longer than 65 535 (4K: 129 600 tiles) is over a dispatch's limit in one */
-export const LITE_TILE_ROW = 1024;
 /** the words before the list in the kernel's output: two launches (x, y, z, —), then the two counts, copied with the list */
 export const LITE_TILE_HEAD = 10;
 /** the metres added about a runway's marks when its tiles are sorted: the air's lift and the frame's jitter move a pixel's point a little */
@@ -48,6 +47,7 @@ struct View {
 @group(0) @binding(4) var<uniform> P: array<vec4f, ${params}>;
 var<workgroup> some: atomic<u32>;
 var<workgroup> more: atomic<u32>;
+${TILE_ROWS_WGSL}
 // Whether a runway's code may do something at this point (hit: from the camera, the body's axes [m]) — trace.wgsl runwayPave's two
 // fields, taken wider: its strip, shoulders and taxiway; past its ends its approach lights', which the ray may cross before the ground.
 fn onRunway(hit: vec3f, margin: f32) -> bool {
@@ -100,14 +100,14 @@ fn sort(@builtin(global_invocation_id) g: vec3u, @builtin(workgroup_id) w: vec3u
 }
 @compute @workgroup_size(1)
 fn launches() {
-  let a = atomicLoad(&out.bare);
-  let b = atomicLoad(&out.rest);
-  out.bareX = min(a, ${LITE_TILE_ROW}u);
-  out.bareY = (a + ${LITE_TILE_ROW - 1}u) / ${LITE_TILE_ROW}u;
-  out.bareZ = 1u;
-  out.restX = min(b, ${LITE_TILE_ROW}u);
-  out.restY = (b + ${LITE_TILE_ROW - 1}u) / ${LITE_TILE_ROW}u;
-  out.restZ = 1u;
+  let bare = tileRows(atomicLoad(&out.bare));
+  let rest = tileRows(atomicLoad(&out.rest));
+  out.bareX = bare.x;
+  out.bareY = bare.y;
+  out.bareZ = bare.z;
+  out.restX = rest.x;
+  out.restY = rest.y;
+  out.restZ = rest.z;
 }`;
 }
 

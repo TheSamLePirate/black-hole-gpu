@@ -17342,9 +17342,17 @@ fn screenTilesX() -> u32 { return (u32(P.res.x) + 7u) / 8u; }
 fn screenTiles() -> u32 { return screenTilesX() * ((u32(P.res.y) + 7u) / 8u); }
 // (the stamps' last four words kept — the sea's stamps —, the tiles' list before them)
 fn screenTileBase() -> u32 { return arrayLength(&stamps) - 4u - screenTiles(); }
-// (a thread of a kernel dispatched over the water's tiles: its pixel — the tile its workgroup was given, its place in it)
+// The lists' launches (system/screen-tiles.ts): rows of TILE_ROW workgroups — one dimension takes 65 535 at most, a 4K image has
+// 129 600 tiles —, a workgroup's place in the list its y × TILE_ROW + its x; NO_TILE for the last row's spare ones, past the count
+const TILE_ROW = 1024u;
+const NO_TILE = 0xffffffffu;
+// (a thread of a kernel dispatched over the water's tiles: its pixel — the tile its workgroup was given, its place in it —; the
+// list's count in the word before it)
 fn waterTilePixel(wid: vec3u, lid: vec3u) -> vec3u {
-  let t = stamps[screenTileBase() + wid.x];
+  let base = screenTileBase();
+  let i = wid.y * TILE_ROW + wid.x;
+  if (i >= stamps[base - 1u]) { return vec3u(NO_TILE, 0u, 0u); }
+  let t = stamps[base + i];
   return vec3u((t % screenTilesX()) * 8u + lid.x, (t / screenTilesX()) * 8u + lid.y, 0u);
 }
 // The ground's material by the screen's tiles (system/lite-tiles.ts, renderer encodeLite), shadeLite compiled twice: 1 the whole kernel,
@@ -17353,14 +17361,13 @@ fn waterTilePixel(wid: vec3u, lid: vec3u) -> vec3u {
 // 2026) —; 0 launched over the whole screen (another world's ground). The sky's tiles launch nothing.
 override LITE_TILES: u32 = 0u;
 // (a thread's place on the pattern's grid — a thread a pixel shaded —: its tile from the list, the bare ones from its start, the others
-// from its end, launched in rows of 1 024; a spare thread past the count: LITE_NO_TILE. The list and its two counts take the water's
+// from its end; a spare thread past the count: NO_TILE. The list and its two counts take the water's
 // place at the stamps' tail until the water's own is made)
-const LITE_NO_TILE = 0xffffffffu;
 fn liteTilePixel(wid: vec3u, lid: vec3u) -> vec3u {
   let base = screenTileBase();
   let bare = LITE_TILES == 2u;
-  let i = wid.y * 1024u + wid.x;
-  if (i >= stamps[base - select(1u, 2u, bare)]) { return vec3u(LITE_NO_TILE, 0u, 0u); }
+  let i = wid.y * TILE_ROW + wid.x;
+  if (i >= stamps[base - select(1u, 2u, bare)]) { return vec3u(NO_TILE, 0u, 0u); }
   let rate = rasterRate();
   let block = vec2u(select(select(1u, 2u, rate >= 2u), 4u, rate >= 8u), select(select(1u, 2u, rate >= 4u), 4u, rate >= 16u));
   let grid = (vec2u(P.res.xy) + block - 1u) / block;
@@ -18727,6 +18734,7 @@ fn shadeLiteFinish(@builtin(global_invocation_id) gp: vec3u) {
 fn shadeWaterFinish(@builtin(workgroup_id) wid: vec3u, @builtin(local_invocation_id) lid: vec3u) {
   // (dispatched over the water's tiles — waterTilePixel)
   var gid = waterTilePixel(wid, lid);
+  if (gid.x == NO_TILE) { return; }
   let W = u32(P.res.x);
   let H = u32(P.res.y);
   // (PLAN-J5 J5-5 — WATER_HALF —: as shadeWater, a pixel of the tile's checkerboard a thread, its result copied to the pixel beside it —
@@ -18913,7 +18921,7 @@ fn shadeLiteLight(@builtin(global_invocation_id) at0: vec3u, @builtin(workgroup_
   var gp = at0;
   if (LITE_TILES != 0u) {
     gp = liteTilePixel(wid, lid);
-    if (gp.x == LITE_NO_TILE) { return; }
+    if (gp.x == NO_TILE) { return; }
   }
   // (the rate's pattern — J5-6 —: its threads packed as shadeLite's)
   let rate = rasterRate();
@@ -18993,7 +19001,7 @@ fn shadeLite(@builtin(global_invocation_id) at0: vec3u, @builtin(workgroup_id) w
   var gp = at0;
   if (LITE_TILES != 0u) {
     gp = liteTilePixel(wid, lid);
-    if (gp.x == LITE_NO_TILE) { return; }
+    if (gp.x == NO_TILE) { return; }
   }
   var gid = gp;
   let W = u32(P.res.x);
@@ -19231,6 +19239,7 @@ var<private> WATER_PAIR_ON: bool = false;
 fn shadeWater(@builtin(workgroup_id) wid: vec3u, @builtin(local_invocation_id) lid: vec3u) {
   // (dispatched over the water's tiles — waterTilePixel —, the open sea's kernel too)
   var gid = waterTilePixel(wid, lid);
+  if (gid.x == NO_TILE) { return; }
   let W = u32(P.res.x);
   let H = u32(P.res.y);
   // (PLAN-J5 J5-5 — the water at half rate, WATER_HALF (renderer.waterHalfRate) —: a pixel in two shaded a frame, a checkerboard
