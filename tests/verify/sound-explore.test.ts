@@ -81,8 +81,7 @@ let fault: ((w: World) => void) | null = null;
 const RED = { id: "hull", level: "warning" as const, text: "HULL TEMPERATURE", why: "too hot", todo: "slow down" };
 
 const setup = async (): Promise<World> => {
-  page.ctxs = [];
-  page.utter = null;
+  page.reset();
   const s = { ...M.defaultSettings(), soundHeadphones: false, haptics: 0 } as Settings;
   // (the game's one engine and one desk, as new — a witness's fault, an own method over the class's, taken away)
   for (const o of [M.sound, M.alarms] as object[])

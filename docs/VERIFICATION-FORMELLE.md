@@ -157,6 +157,9 @@ peut disparaître, aucune ne peut apparaître ; une entrée morte ou une preuve 
 Pièges déjà rencontrés :
 
 - un état partagé entre fichiers (`fleet.config`, `fleet.free`) fausse l'explorateur suivant : `resetFlights` ;
+- un monde refait des milliers de fois ne doit rien laisser derrière lui (écouteurs, minuteries, `BroadcastChannel` jamais
+  fermé) : l'explorateur du son montait à 8 Go et a fait tuer toute la suite en CI (code 143, aucun test en échec, 23 déc.) ;
+  sa mémoire se lit par `/usr/bin/time -l bun test <fichier>` avant de pousser un explorateur nouveau ;
 - un contrôleur de test est construit sans écran : `headless = false` pour ce qui le demande ;
 - une loi partagée (`formationStep`, employée aussi par le ravitaillement) se change pour tous ses appelants : le
   `check:explore` complet l'a montré le 9 déc.
@@ -263,7 +266,7 @@ bun test tests/verify/keys-explore.test.ts
 bun scripts/reachable-keys.ts --check          # la liste générée à jour (--write la régénère)
 # (23 déc. 2026 : le son — tests/verify/sound-explore.test.ts, le vrai moteur, le directeur, la table de mixage, le registre des
 #  alarmes, les voix et l'ordinateur de bord sur un graphe Web Audio factice (fake-audio.ts) ; toutes les suites de trois actions
-#  parmi 28 (3 275 états, 9 716 transitions), SND-1…7 (src/verify/sound-invariants.ts) et neuf témoins ; ~60 s. Domaine sound.)
+#  parmi 28 (3 275 états, 9 716 transitions), SND-1…7 (src/verify/sound-invariants.ts) et neuf témoins ; ~35 s, 0,5 Go. Domaine sound.)
 bun test tests/verify/sound-explore.test.ts    # SOUND_DEPTH=2 : ~10 s ; SOUND_SAY=1 écrit les contre-exemples
 
 # Le banc de mutation (V4, décision D3) : prouve les preuves. Chaque mutant = le vrai code avec un défaut qu'une régression

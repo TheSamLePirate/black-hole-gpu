@@ -315,6 +315,17 @@ export class FakePage {
         u?.onend?.();
       },
     });
+    // (the on-board computer's: a real one, never closed, keeps its whole runtime alive — world after world)
+    set(
+      "BroadcastChannel",
+      class {
+        onmessage = null;
+        postMessage() {}
+        addEventListener() {}
+        removeEventListener() {}
+        close() {}
+      },
+    );
     set("performance", { now: () => page.now });
     // (the noises, the creaks: the same every time)
     let seed = 7;
@@ -329,6 +340,19 @@ export class FakePage {
       else delete (on as unknown as Record<string, unknown>)[k];
     }
     this.kept.clear();
+  }
+
+  private base: Map<string, (() => void)[]> | null = null;
+
+  /** A new world on the same page: the last one's contexts, timers and listeners let go — kept, each held its whole graph, and
+   *  thousands of worlds held gigabytes (23 Dec 2026: the CI's machine killed the suite). What the modules listen to as they
+   *  load stays: all that listened at the first call. */
+  reset() {
+    this.base ??= new Map(this.listeners);
+    this.listeners = new Map(this.base);
+    this.timers = [];
+    this.ctxs = [];
+    this.utter = null;
   }
 
   private on(ev: string, f: () => void) {

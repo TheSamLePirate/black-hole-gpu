@@ -291,6 +291,18 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2026-12-23 06:53 UTC — La CI rouge du son : son explorateur montait à 8 Go (§19)
+
+- Contribution à la destination : les preuves tournent là où elles gardent `main` (décision du 6 déc.).
+- Réalisé : le premier push du lot du son (0a0b2989c) a échoué en CI, sans test en échec : la suite tuée (code 143) après 32 min.
+  L'explorateur du son gardait chacun de ses milliers de mondes : écouteurs et minuteries de la page factice, et le
+  `BroadcastChannel` jamais fermé de chaque ordinateur de bord. `FakePage.reset()` les lâche, le canal est inerte
+  (`tests/verify/fake-audio.ts`). Aucun code du jeu changé.
+- Preuves : mesuré sur le M1 Max (`/usr/bin/time -l`) : pic 7,96 → 0,53 Go, 38–78 → 34 s, les mêmes 3 275 états et 9 716
+  transitions, les neuf témoins vus ; `check:explore` complet : 38 explorateurs passés sur ce code.
+- Limites : la cause est déduite de la mémoire mesurée et des tests en cours à l'arrêt ; le runner ne dit pas pourquoi il a tué.
+- Suite : lire la CI du nouveau push.
+
 ### 2026-12-23 05:42 UTC — Une seule sortie pour tout le son, les alarmes nommées, le système prouvé (§19)
 
 - Contribution à la destination : l'audio fait partie de l'expérience (§19) ; une responsabilité commune avant plusieurs lecteurs ;
