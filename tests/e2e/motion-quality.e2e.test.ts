@@ -31,6 +31,14 @@ const PLACES: Record<string, string> = {
   // (the sea's waves moving under the turn — the history's ghosts: the strait of Gibraltar, 300 m up, heading west)
   strait: `__bh.game.setDate("2026-07-10T10:00:00Z"); __bh.game.set("weather", "fair"); __bh.game.set("earthClouds", 0);
     __bh.game.flyAt(35.96, -5.45, 300, 250, 200);`,
+  // (Nice's airport and the Var's shore, the views of probes/earth-views-ab "airport-1km" and "coast-2km" from the cockpit)
+  airport: `__bh.game.setDate("2026-07-10T11:00:00Z"); __bh.game.set("weather", "fair"); __bh.game.set("earthClouds", 0);
+    __bh.game.flyAt(43.64, 7.17, 1000, 45, 200);`,
+  coast: `__bh.game.setDate("2026-07-10T11:00:00Z"); __bh.game.set("weather", "fair"); __bh.game.set("earthClouds", 0);
+    __bh.game.flyAt(43.0, 6.1, 2000, 40, 200);`,
+  // (the Milky Way over the Po plain — earth-views-ab's "night-11km")
+  night: `__bh.game.setDate("2026-06-21T23:30:00Z"); __bh.game.set("weather", "fair"); __bh.game.set("earthClouds", 0);
+    __bh.game.flyAt(45.4, 9.2, 11000, 200, 200);`,
   alps: `__bh.game.setDate("2026-07-10T11:00:00Z"); __bh.game.set("weather", "fair"); __bh.game.set("earthClouds", 0);
     __bh.game.flyAt(45.85, 6.75, 2500, 110, 200);`,
 };
@@ -74,6 +82,10 @@ const EXTRAS: Record<string, [string, string]> = {
   drop: ["globalThis.__mqDrop = 8;", "globalThis.__mqDrop = 0;"],
   // (nothing changed: the same mode flown again, the measure's own noise)
   again: ["", ""],
+  // (the Earth's sky at a ray a pixel, a fast GPU's before its floor — quality-policy.ts skyBlockFloor —, or one a 2 × 2 block, the floor
+  // with the stars out; the modes' own 4: the floor by day)
+  sky1: ['__bh.game.set("realtimeSubsampling", 1);', ""],
+  sky2: ['__bh.game.set("realtimeSubsampling", 2);', ""],
   // (J2-6: the scale after the mode's own — where the image's loss under 0.75 begins)
   s80: ["__bh.forceScale(0.8);", ""],
   s72: ["__bh.forceScale(0.72);", ""],

@@ -38,6 +38,23 @@ export function governedBudget(
   return p !== undefined && automaticQuality(s) && s.realtimeBudget === QUALITY.game.realtimeBudget ? p : s.realtimeBudget;
 }
 
+/** Under this altitude [km] the raster's last ring, ±155 km, passes the horizon. */
+const RASTER_SKY_KM = 1.5;
+/**
+ * The finest block of the trace while it draws the Earth's sky alone over the raster's ground — one ray a block × block pixels, the
+ * history filling the rest; 1: no floor, the governor's own choice (renderer.adaptBlock).
+ * - Under RASTER_SKY_KM: 16 (TERRE-UNREAL U6).
+ * - Higher, the far ground drawn by the raster to the horizon (renderer.farGround) and the clouds by their own pass: 4 — a fast GPU went
+ *   to one ray a pixel, 8–10 ms of an M1 Max's frame for a sky at infinity; at 4, under 1 ms and the image within the measure's noise
+ *   (23 Dec 2026). 16 blurs the limb seen from 60 km.
+ * - … the stars out: 2 — at 4 the Milky Way's structure lost a fifth of its sharpness, at 2 two or three per cent.
+ */
+export function skyBlockFloor(o: { altKm: number; farGround: boolean; cloudPass: boolean; stars: boolean }): 1 | 2 | 4 | 16 {
+  if (o.altKm < RASTER_SKY_KM) return 16;
+  if (!o.farGround || !o.cloudPass) return 1;
+  return o.stars ? 2 : 4;
+}
+
 /** The frame rate cap in force [images/s, 0: none — the display's rate]: the player's, or with « Auto » (0) the recognised machine
  *  class's (quality/profiles.ts MachineClass.fpsCap — Sam, 18 Dec 2026: 60 on the M1 Max). Read by the main loop's cap and by the
  *  renderer's frameBudget. */

@@ -47,7 +47,7 @@ const FRAME = `(async (frames) => {
 /** the governors pinned: what they would do with a knob's change is not the knob's cost */
 // (the realtime blocks pinned where the governor had them — kerr-mini's orbit at blocks of 2, not its own, measured 129 ms a frame:
 // not the game's state; its first run, 15 Dec)
-// (on the raster Earth the blocks stay « auto »: there the sky's rays go at 16 × 16 only under « auto » — RASTER_SKY_BLOCK —, a pinned
+// (on the raster Earth the blocks stay « auto »: there the sky's rays go at 16 × 16 only under « auto » — skyBlockFloor —, a pinned
 // value would measure another frame)
 const PIN = (raster: boolean) => `(() => { const s = __bh.settings, r = __bh.renderer;
   const b = [1, 2, 3, 4, 6, 8].filter((x) => x <= (r.lastBlock || 2)).pop() ?? 1;

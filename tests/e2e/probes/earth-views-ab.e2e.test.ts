@@ -7,7 +7,7 @@ import { App, E2E, stopServer } from "./../lib/app";
 // flight: a pose and a held clock, so two builds draw the same thing. Run on both sides of an A/B:
 //   AB_ROUNDS=2 AB_E2E=tests/e2e/probes/earth-views-ab.e2e.test.ts AB_E2E_OUT_ENV=EV_OUT AB_CMD=scripts/ab-e2e.ts \
 //     AB_OUT=remote-results/ev bun scripts/ab-commit.ts <rev> && bun scripts/earth-views-compare.ts remote-results/ev
-// EV_POSES=a,b: those alone. EV_OUT: the folder written (default remote-results/earth-views).
+// EV_POSES=a,b: those alone, in that order. EV_OUT: the folder written (default remote-results/earth-views).
 // Duration: ~4 min a side on an M1 Max (the kernels compiled once, the tiles on the disk).
 // Done when: every pose is drawn by the raster, captured and timed (its light probe's key and sky read back beside).
 
@@ -20,6 +20,8 @@ const POSES = [
   { name: "alps-60km", at: [45.9, 6.95], altKm: 60, off: [0, 75], date: NOON },
   { name: "alps-100km", at: [45.9, 6.95], altKm: 100, off: [180, 70], date: NOON },
   { name: "coast-2km", at: [43.0, 6.1], altKm: 2, off: [40, 84], date: NOON },
+  // (the desert's runway at dusk: the default field of the title's free flight, earth-first-minutes's own scene)
+  { name: "edwards-dusk", at: [34.9, -117.88], altKm: 0.05, off: [238, 80], date: "2026-12-24T00:50:00Z" },
   { name: "airport-1km", at: [43.64, 7.17], altKm: 1, off: [45, 60], date: NOON },
   // (inland water falling steeply — shadeWater's falls. The Rhine's at Schaffhausen, 23 m, are not steep enough to be drawn white)
   { name: "iguazu", at: [-25.7, -54.44], altKm: 1.2, off: [0, 35], date: "2026-06-21T15:30:00Z" },
@@ -36,6 +38,15 @@ const ROUNDS = Number(process.env.EV_ROUNDS ?? 3);
 const RATIO = Number(process.env.EV_RATIO ?? 1);
 const only = process.env.EV_POSES?.split(",");
 const OUT = process.env.EV_OUT ?? "remote-results/earth-views";
+// (EV_FLY=1: each pose flown from the F-35's cockpit, frozen — the same place and height, heading off[0] —, the image at the game's own
+// 75 % of the canvas: what the player pays, the craft's passes with it — __bh.renderer.debugSkipShip, ship.debugSkip to cut them)
+const FLY = process.env.EV_FLY === "1";
+// (EV_GAME=1, with EV_FLY: the player's own setting — the Game quality, its budget and its cap, the blocks and the scale governed —,
+// each lever then held 5 s for the governors to settle)
+const GAME = process.env.EV_GAME === "1";
+// (EV_COST=1,5,15: after the levers, each of these cost views — renderer.costView: the rays' work by kind — captured, a kernel each, and
+// its counts read where it has some — 14, 15)
+const COST = (process.env.EV_COST ?? "").split(",").filter(Boolean).map(Number);
 
 describe.skipIf(!E2E)("the Earth's fixed views, captured and timed", () => {
   let app: App;
@@ -47,17 +58,36 @@ describe.skipIf(!E2E)("the Earth's fixed views, captured and timed", () => {
   });
   test("each pose: the image and the passes", async () => {
     mkdirSync(OUT, { recursive: true });
-    app = await App.boot({ hash: `scene=${encodeURIComponent("Earth: the Blue Marble")}`, width: 1440, height: 900, tiles: true });
+    app = await App.boot({
+      hash: FLY ? "scene=game:artemis" : `scene=${encodeURIComponent("Earth: the Blue Marble")}`,
+      width: FLY ? 1600 : 1440,
+      height: FLY ? 1000 : 900,
+      tiles: true,
+    });
+    if (FLY) {
+      await app.js(
+        `(() => { Object.assign(__bh.settings, { vessel: "f35", traffic: false, showFps: false, autosave: false, f35AutoProtect: true, f35Invulnerable: true }); return 1; })()`,
+      );
+      // (a cold profile on Windows: the scene's kernels still compiling hold the change of craft for minutes)
+      await app.waitFor(`__bh.fleet.active === "f35"`, 300_000);
+    }
     await app.js(
       `(() => { window.__t = true; const tick = () => { if (!window.__t) return; __bh.touch(); requestAnimationFrame(tick); }; requestAnimationFrame(tick); return true; })()`,
     );
-    for (const pose of POSES.filter((p) => !only || only.includes(p.name))) {
+    for (const pose of only ? only.map((n) => POSES.find((p) => p.name === n)!) : POSES) {
       await app.js(`(() => { __bh.game.setDate(${JSON.stringify(pose.date)});
         __bh.presets["EV"] = {...__bh.presets["Earth: the Blue Marble"], animate:false, ship:false, time:__bh.sim.time, earthClouds:0.25,
           dynamicResolution:false, realtimeSubsampling:4, pixelRatio:${RATIO}, fpsCap:0, targetSpp:0, traffic:false, earthPipeline:"raster", earthSurface:"satellite",
           pose:{body:"earth", at:${JSON.stringify(pose.at)}, altKm:${pose.altKm}, look:"earth", off:${JSON.stringify(pose.off)}}};
-        __bh.preset("EV"); __bh.resize(); return true; })()`);
-      await app.waitFor("__bh.renderer.variantReady && __bh.renderer.compilesPending === 0", 180_000);
+        if (!${FLY}) { __bh.preset("EV"); __bh.resize(); return true; }
+        __bh.freeze(false); __bh.game.quality("realtime"); __bh.game.set("weather", "fair"); __bh.game.set("earthClouds", 0.25);
+        Object.assign(__bh.settings, { dynamicResolution: false, animate: true, targetSpp: 0, fpsCap: 0, earthPipeline: "raster",
+          earthSurface: "satellite", shipMount: "cockpit" });
+        __bh.game.flyAt(${pose.at[0]}, ${pose.at[1]}, ${pose.altKm * 1000}, ${pose.off[0]}, 200);
+        if (${GAME}) { __bh.game.quality("game"); Object.assign(__bh.settings, { fpsCap: 0, dynamicResolution: true, realtimeSubsampling: "auto" }); }
+        else __bh.forceScale(0.75);
+        __bh.freeze(true); __bh.refresh(); __bh.camera.viewReset(); return true; })()`);
+      await app.waitFor("__bh.renderer.variantReady && __bh.renderer.compilesPending === 0", 600_000);
       const settled = await app.js<boolean>(`(async () => { const r = __bh.renderer, t0 = performance.now(); let calm = 0;
         while (performance.now() - t0 < 60000) { const ok = r.earthTiles.pending === 0 && r.compilesPending === 0; calm = ok ? calm || performance.now() : 0;
           if (calm && performance.now() - calm > 4000) return true; await new Promise((q) => requestAnimationFrame(q)); } return false; })()`);
@@ -89,14 +119,19 @@ describe.skipIf(!E2E)("the Earth's fixed views, captured and timed", () => {
       for (let round = 0; LEVERS.length && round < ROUNDS; round++)
         for (const [name, js] of round % 2 ? [...LEVERS].reverse() : LEVERS) {
           await app.js(`(() => { ${js}; return true; })()`);
-          await app.waitFor("__bh.renderer.variantReady && __bh.renderer.compilesPending === 0", 180_000);
+          await app.waitFor("__bh.renderer.variantReady && __bh.renderer.compilesPending === 0", 600_000);
           const at = await app.js<number>("__bh.renderer.completedFrames");
           await app.waitFor(`__bh.renderer.completedFrames >= ${at + 40}`, 60_000);
+          if (GAME) await Bun.sleep(5000);
           (frames[name] ??= []).push(await frameGpu());
           (levers[name] ??= []).push((await time(60)).passes);
           if (round === 0) await app.shot(`${OUT}/${pose.name}-${name}.png`);
           // (the ground's tiles by kernel — system/lite-tiles.ts —: the lever seen to act)
-          if (round === 0) tiles[name] = await app.js("__bh.renderer.liteTileCounts ? __bh.renderer.liteTileCounts() : null");
+          // (and the sky's rays, one a block of so many pixels a side)
+          if (round === 0)
+            tiles[name] = await app.js(
+              "({ block: __bh.renderer.realtimeBlockNow, size: [__bh.renderer.live.width, __bh.renderer.live.height], lite: __bh.renderer.liteTileCounts ? __bh.renderer.liteTileCounts() : null })",
+            );
         }
       const mid = (a: number[]) => [...a].sort((x, y) => x - y)[a.length >> 1] ?? 0;
       for (const [name, runs] of Object.entries(levers)) {
@@ -119,6 +154,22 @@ describe.skipIf(!E2E)("the Earth's fixed views, captured and timed", () => {
         `(async () => { const r = __bh.renderer; return { key: await r.readShipKey(), sky: await r.readShipSky() }; })()`,
       );
       if (LEVERS.length) console.log(`    tiles ${JSON.stringify(tiles)}`);
+      // (what the sky's rays depend on: the discs over it, its refraction, the interleaving, the target's size)
+      console.log(
+        `    state ${await app.js(`(() => { const r = __bh.renderer, t = r.live; return JSON.stringify({ discs: r.discsDrawn, skyDiscs: r.skyDiscs,
+        still: r.discsStill, prefr: r.prefrNow, mirage: r.mirageNow, stars: r.starsRasterNow, clouds: r.cloudPassDrawn, sub: __bh.settings.realtimeSubsampling,
+        size: [t.width, t.height], phase: r.lastPhase }); })()`)}`,
+      );
+      for (const v of COST) {
+        await app.js(`(() => { __bh.renderer.costView = ${v}; __bh.touch(); return 1; })()`);
+        await Bun.sleep(500);
+        await app.waitFor("__bh.renderer.variantReady && __bh.renderer.compilesPending === 0", 600_000);
+        const at = await app.js<number>("__bh.renderer.completedFrames");
+        await app.waitFor(`__bh.renderer.completedFrames >= ${at + 90}`, 60_000);
+        await app.shot(`${OUT}/${pose.name}-cost${v}.png`);
+        console.log(`    cost ${v}: ${JSON.stringify(await app.js("__bh.renderer.costStats()"))}`);
+      }
+      if (COST.length) await app.js("(() => { __bh.renderer.costView = 0; return 1; })()");
       rows.push({ pose: pose.name, settled, gpu, total: +total.toFixed(3), ...m, light, levers, frames, tiles });
       expect(m.pipe).toBe("raster");
       expect(m.n).toBeGreaterThanOrEqual(30);

@@ -188,6 +188,7 @@ import {
   governedBudget,
   lightOn,
   type ProfileValues,
+  skyBlockFloor,
 } from "./quality-policy";
 import { adapterId, guessTier, rememberedLevel, tierAt, type Tier } from "./tier";
 import { gpuChoice } from "./gpu-choice";
@@ -488,9 +489,7 @@ const SRGB: GPUTextureFormat = "rgba8unorm-srgb";
 const srgbView = (t: GPUTexture, dimension: GPUTextureViewDimension) =>
   t.createView({ dimension, ...(t.format === "rgba8unorm" ? { format: SRGB } : {}) });
 const BLOCKS = [1, 2, 3, 4, 6, 8];
-/** the trace's block while it draws the sky alone over the raster's ground, under RASTER_SKY_KM (frame) */
-const RASTER_SKY_BLOCK = 16;
-const RASTER_SKY_KM = 1.5;
+
 /** the longest the frame's traced near-Earth key waits uncompiled for the Earth's maps, the raster about to draw it [ms] */
 const RASTER_MAPS_HOLD_MS = 30_000;
 /** Renderer.compileParallel: a real compile longer than this marks a machine that compiles slowly [ms] */
@@ -13245,8 +13244,10 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
   /** the body held still in the view (main.ts: the telescope locked on it, stabilised; null: none): its disc, wide, drawn a
    *  2 × 2 block's pixel a frame (discRects) */
   discsStill: string | null = null;
-  /** the sky's coarser block while the raster draws all the near ground (RASTER_SKY_BLOCK; a switch for comparisons) */
+  /** the sky's coarser block while the raster draws all the ground (quality-policy.ts skyBlockFloor; a switch for comparisons) */
   rasterSkyBlock = true;
+  /** … this frame's: the finest block the trace may take (1: any) */
+  private skyBlock = 1;
 
   /** the camera among Saturn's rings' blocks: their frame anchored (writeParams; trace.wgsl ringBlocks — P9 G5) */
   ringBlocksOn = false;
@@ -15848,20 +15849,29 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       this.updateValidFrom(time);
       this.sampleIndex = 0;
       this.bandY = 0;
-      let block = this.motionBlock(s.realtimeSubsampling === "auto" ? this.realtimeBlock : s.realtimeSubsampling, s);
-      // (the raster's material drawing all the near ground — under RASTER_SKY_KM its last ring, ±155 km, past the horizon —:
-      // the trace's rays are the sky's alone, at infinity, the history reprojecting it exactly as the camera turns — one a
-      // 16 × 16 block, not 8 × 8: 9–10 ms of the M1's frame a quarter of it — TERRE-UNREAL U6; the governor's own block
-      // left as it was, for when the trace draws ground again)
-      // (the Earth's: another world's sky — Gargantua's lensed disk — is not at infinity, its history does not fill a 16 × 16 block)
-      if (
-        this.rasterSkyBlock &&
-        this.rasterLiteNow &&
+      // (R8: under the reprojection, the catalogue stars splatted where they fall — added over the
+      // reprojected image, encodeTemporal; the pre-exposed radiance in 16.16 fixed point)
+      // (not under a day's exposure near the ground — EV 14.6 over a sunlit Earth, 16.3 from the dusk on —: none would show,
+      // the pass over the whole image for nothing, ~1 ms on an M1 — TERRE-UNREAL U6; elsewhere — the hole, its bright disk,
+      // its lensed stars — always)
+      // (the Earth's blue sky's rule: another world's — the Moon's black one — keeps its stars, as traced)
+      const starsHidden =
+        this.rasterEligibleNow &&
         !this.bodyRasterNow &&
-        this.liveAltKm < RASTER_SKY_KM &&
-        s.realtimeSubsampling === "auto"
-      )
-        block = Math.max(block, RASTER_SKY_BLOCK);
+        (this.skyPhysicalNow ? this.ev(s) < this.skyAnchorEV - STARS_HIDDEN_BELOW : this.ev(s) < STARS_MIN_EV);
+      this.starsSplat = s.temporalReprojection && this.splatStars && !starsHidden;
+      // (the raster drawing all the ground: the trace's rays are the sky's alone, at infinity, the history reprojecting it exactly as
+      // the camera turns — quality-policy.ts skyBlockFloor)
+      // (the Earth's: another world's sky — Gargantua's lensed disk — is not at infinity, its history does not fill such a block)
+      const pinned = s.realtimeSubsampling === "auto" ? 0 : s.realtimeSubsampling;
+      this.skyBlock =
+        !pinned && this.rasterSkyBlock && this.rasterLiteNow && !this.bodyRasterNow
+          ? skyBlockFloor({ altKm: this.liveAltKm, farGround: this.farGround, cloudPass: this.cloudPassDrawn, stars: !starsHidden })
+          : 1;
+      // (16 whatever the motion; a finer floor left to motionBlock's denser rays in a turn)
+      const governed = this.skyBlock > 8 ? this.realtimeBlock : Math.max(this.realtimeBlock, this.skyBlock);
+      const chosen = this.motionBlock(pinned || governed, s);
+      const block = this.skyBlock > 8 ? Math.max(chosen, this.skyBlock) : chosen;
       if (block !== this.lastBlock) this.interleaveIndex = 0;
       let order = this.orders.get(block);
       if (!order) this.orders.set(block, (order = interleaveOrder(block)));
@@ -15869,20 +15879,6 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       let flags = FLAG_INTERLEAVED;
       if (s.temporalBlend < 1) flags |= FLAG_TEMPORAL;
       if (s.temporalReprojection) flags |= FLAG_REPROJECT;
-      // (R8: under the reprojection, the catalogue stars splatted where they fall — added over the
-      // reprojected image, encodeTemporal; the pre-exposed radiance in 16.16 fixed point)
-      // (not under a day's exposure near the ground — EV 14.6 over a sunlit Earth, 16.3 from the dusk on —: none would show,
-      // the pass over the whole image for nothing, ~1 ms on an M1 — TERRE-UNREAL U6; elsewhere — the hole, its bright disk,
-      // its lensed stars — always)
-      // (the Earth's blue sky's rule: another world's — the Moon's black one — keeps its stars, as traced)
-      this.starsSplat =
-        s.temporalReprojection &&
-        this.splatStars &&
-        !(
-          this.rasterEligibleNow &&
-          !this.bodyRasterNow &&
-          (this.skyPhysicalNow ? this.ev(s) < this.skyAnchorEV - STARS_HIDDEN_BELOW : this.ev(s) < STARS_MIN_EV)
-        );
       if (this.starsSplat) enc.clearBuffer(t.stars);
       this.writeParams(t, s, time, {
         block,
@@ -16112,9 +16108,12 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     const m = fresh(b);
     const est = m ? 0.85 * m.ms + 0.15 * ms : ms;
     this.blockMs.set(b, { ms: est, at: now });
-    if (b !== this.realtimeBlock) return; // (a frame drawn before the last change)
+    // (the sky's floor — skyBlock — takes the place of a finer choice, the governor going on from it; its 16 is out of the governor's
+    // hands, the choice kept as it was for when the trace draws ground again)
+    const floor = this.skyBlock;
+    if (b !== Math.max(this.realtimeBlock, floor) || !BLOCKS.includes(b)) return; // (a frame drawn before the last change)
     const i = BLOCKS.indexOf(b);
-    const finer = i > 0 ? BLOCKS[i - 1]! : 0;
+    const finer = i > 0 && BLOCKS[i - 1]! >= floor ? BLOCKS[i - 1]! : 0;
     const coarser = i < BLOCKS.length - 1 ? BLOCKS[i + 1]! : 0;
     const kf = fresh(finer),
       kc = fresh(coarser);

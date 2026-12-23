@@ -37,7 +37,7 @@ fn gatherH(@builtin(global_invocation_id) gid: vec3u) {
   if (gid.x >= W || gid.y >= H) { return; }
   let block = max(R.u.x & 0xffu, 1u);
   if (block <= 1u) { return; }
-  // (the sky's block over the raster's ground — 16, renderer RASTER_SKY_BLOCK —: the sky alone rebuilt, smooth, from the
+  // (the sky's block over the raster's ground — 16, quality-policy.ts skyBlockFloor —: the sky alone rebuilt, smooth, from the
   // frame's rays bilinearly — resolve —, the history refining it; its 33 taps a pixel cost more than the trace saved)
   if (block >= 16u) { return; }
   // (a pixel the raster shaded: fresh, never rebuilt — its row's sum read only by the sky's pixels rebuilt above or below it,

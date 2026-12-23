@@ -31,8 +31,10 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 **Compilation à froid de la Terre raster : 46,1 → 25,2 s, puis encore −1,8 s (30,7 → 28,9 dans une série où le Mac était plus chaud)
 avec les nuages hors de `main` et les chutes d'eau allégées.** **Image entière : −24 % à 3 km sur les Alpes (22,1 → 16,8 ms, les 60 Hz de
 l'écran), −11 % à l'aéroport de Nice, −17 % de nuit, −10 % en mer**, à image égale au bruit près ; le halo de roche sur le ciel au bord des
-crêtes a disparu. Comment : le sol lointain par le raster, les astres dans `main`, le sol nu dans ses propres noyaux par tuiles. Non
-mesuré sous Windows ni sur kerr-mini.
+crêtes a disparu. Comment : le sol lointain par le raster, les astres dans `main`, le sol nu dans ses propres noyaux par tuiles.
+**Le ciel à un rayon par 4 × 4 pixels au-dessus de 1,5 km : −6 à −10 ms en qualité « Temps réel », rien en qualité « Jeu » (M1 Max).**
+**Windows (RTX 4060) : la Terre toute compilée 187–261 → 71–104 s après « Voler ».** En « Jeu », l'aéroport et la côte restent à 18–21 ms
+sur M1 Max chaud. Non mesuré sur kerr-mini.
 
 **La mer des films en 3840 × 2160 (23 déc., même branche)** — une mer plein cadre d'un film 4K du Studio, ou 1080p au ratio 2 (palier
 Équilibré), était noire : trop de tuiles d'eau pour un seul lancement. Corrigé par rangées de 1 024 (`system/screen-tiles.ts`), vu avant
@@ -301,6 +303,32 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-23 15:20 UTC — Terre : le ciel à un rayon par 4 × 4 pixels au-dessus de 1,5 km (§8 ; demande de Sam)
+
+- Contribution à la destination : §8, le coût de l'image en vol. Au-dessus de 1,5 km, le bloc du traceur était celui du régulateur :
+  un rayon **par pixel** sur un GPU rapide, pour un ciel à l'infini.
+- Réalisé : `quality-policy.ts` `skyBlockFloor` — 16 sous 1,5 km (inchangé) ; au-dessus, 4 de jour et 2 quand les étoiles sont
+  visibles, si le sol lointain est au raster et les nuages à leur passe ; sinon aucun plancher. `renderer.adaptBlock` connaît ce
+  plancher : il peut encore monter à 6 ou 8. Un cas de test dans `tests/quality-policy.test.ts`.
+- Mesuré (M1 Max chaud, cockpit, 1350 × 876, qualité « Temps réel », `earth-views-ab` `EV_FLY=1`, même page, 3 passages, médiane ;
+  avant / témoin → après) : côte à 2 km 28,5 / 27,5 → 21,5 ms ; Alpes à 3 km 25,7 / 24,6 → 16,6 ; mer à 11 km 25,2 / 25,5 → 19,5 ;
+  crépuscule à 11 km 27,7 / 25,6 → 17,7 ; nuit à 11 km 29,0 / 27,9 → 22,8 ; Alpes à 60 km 26,1 / 24,9 → 16,6.
+- **Qualité « Jeu » du même Mac : aucun gain** (16,7 → 16,6 ; 13,2 → 13,2 ; 13,6 → 13,6 ; 13,0 → 13,0 ms) : son budget plus serré
+  avait déjà mené le régulateur au bloc 8.
+- Image : à l'arrêt, ꟻLIP avant/après au niveau du témoin (0,008–0,017 contre 0,008–0,021), sauf à 60 km (0,0126 contre 0,0107, aucun
+  pixel à plus de 24 niveaux) ; en virage de 20° (`motion-quality`), 32,6 dB contre 32,3 et 32,6 le jour, 40,0 contre 39,8 et 40,0 la nuit.
+  Écartés : 16 partout (horizon marqué à 60 km, Voie lactée brouillée) ; 4 la nuit (−20 % de netteté sur la Voie lactée).
+- Prix de chaque passe sur la côte, cockpit, réglage fixe, image entière sans la passe (31,8 / 32,2 ms avec) : `trace` ≈ 10 ms, sol
+  ≈ 10, eau ≈ 6, `taau` ≈ 4, surface de la mer ≈ 3, nuages ≈ 2, sonde du vaisseau ≈ 0 ; l'avion entier 3 à 4 ms.
+- **Windows (louis-pc, RTX 4060 portable)**, `main` 4fff4af42 contre 9ba2e1bed :
+  - du clic « Voler » à la dernière compilation (Edwards, profil Chrome neuf, 2 lancements) : 261 / 187 s → 104 / 71 s ; temps cumulé
+    423 / 454 → 194 / 151 s (24 à 26 noyaux sur 33 relus d'un cache des deux côtés) ;
+  - somme des passes (1024 × 576 ; `main` 1 passage, branche 2) : Edwards 6,0 → 5,7–6,0 ms ; aéroport 8,9 → 6,4–6,5 ; Alpes 9,1 → 5,7–7,6 ;
+    côte 11,7 → 9,0–9,8. En jeu à Edwards, 90 → 80–85 images/s en fin de chargement : inexpliqué, non retrouvé à réglage fixe.
+- Limites : une seule mesure de `main` sous Windows, des tuiles encore en route dans plusieurs vues ; le plancher lui-même non mesuré sous
+  Windows ; rien sur kerr-mini. Preuves : `check:impact`, `check-wgsl` ; `check:explore` complet non relancé.
+- Suite : l'aéroport et la côte en qualité « Jeu » (1080 × 701, Mac chaud, pression Heavy) : 20,7 et 18,5 ms, pour 16,6 visées.
 
 ### 2026-12-23 12:20 UTC — Terre : le sol nu à demi-rythme, essayé et retiré (§8 ; demande de Sam)
 

@@ -7,6 +7,7 @@ import {
   effectiveFpsCap,
   effectiveQuality,
   promotionEligible,
+  skyBlockFloor,
 } from "../src/quality-policy";
 import { defaultSettings, QUALITY } from "../src/settings";
 import { cappedRatio, tierAt } from "../src/tier";
@@ -24,6 +25,20 @@ test("the frame rate cap: the player's, else with Auto the machine class's", () 
   expect(effectiveFpsCap({ fpsCap: 0 }, MACHINE_CLASSES.find((c) => c.id === "kerr-mini")?.fpsCap)).toBe(0);
   expect(effectiveFpsCap({ fpsCap: 0 }, undefined)).toBe(0);
   expect(defaultSettings().fpsCap).toBe(0);
+});
+
+test("the Earth's sky over the raster's ground: a ray a block, finer with the stars out, no floor where the trace draws more", () => {
+  const sky = { altKm: 2, farGround: true, cloudPass: true, stars: false };
+  expect(skyBlockFloor(sky)).toBe(4);
+  expect(skyBlockFloor({ ...sky, altKm: 60 })).toBe(4);
+  // the Milky Way kept sharp
+  expect(skyBlockFloor({ ...sky, stars: true })).toBe(2);
+  // the ground past the raster's rings or the clouds the trace's own: the governor's choice alone
+  expect(skyBlockFloor({ ...sky, farGround: false })).toBe(1);
+  expect(skyBlockFloor({ ...sky, cloudPass: false })).toBe(1);
+  // near the ground the raster's last ring passes the horizon by itself
+  expect(skyBlockFloor({ ...sky, altKm: 1.49, farGround: false })).toBe(16);
+  expect(skyBlockFloor({ ...sky, altKm: 1.5 })).toBe(4);
 });
 
 // (the Game quality as its preset sets it: automatic)
