@@ -302,6 +302,27 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2026-12-23 12:20 UTC — Terre : le sol nu à demi-rythme, essayé et retiré (§8 ; demande de Sam)
+
+- Contribution à la destination : §8, la recherche des 60 images/s à l'aéroport et sur la côte. Une piste fermée sur mesure ; aucun
+  gain livré.
+- Réalisé puis retiré : les tuiles de sol nu (sans arbre, bâtiment ni piste) ombrées un pixel sur deux par image, en damier tournant,
+  par groupes de 32 fils ; les autres tuiles à chaque pixel ; aucun noyau de plus. Le code n'a pas été committé. Reste
+  `tests/e2e/motion-quality.e2e.test.ts` : le mode `taau75a` (le rendu du jeu, `earthRasterShading` « auto ») et son témoin `+again`.
+- Mesuré (M1 Max, Mac chaud, ratio 1,4, vue extérieure, médiane de 5 passages, témoins avant / après) :
+  - Alpes à 3 km : 31,4 / 31,4 → 25,8 ms ; 33,7 / 33,1 → 28,0 ms ; dernière version 35,5 / 39,1 → 33,4 ms ;
+  - côte : 33,9 / 34,9 → 33,0 ms, puis 40,2 / 39,2 → 43,6 ms ; aéroport : 48,0 / 49,4 → 48,1 ms, puis 49,6 / 48,5 → 51,9 ms ;
+  - en vol, depuis le cockpit, à 75 % (`motion-quality`, Alpes, 60 images) : 19,5 / 20,8 → 20,2 ms. Le sol n'y coûte que 3,7 ms
+    environ : le lot ne pouvait guère y rendre plus de 2 ms.
+- Image : à l'arrêt, sur les Alpes, le gradient moyen perdait 15 % (ꟻLIP 0,0206, témoin 0,0113). Cause : `temporal` donne à un pixel
+  reconstruit le poids d'un pixel ombré. Le poids réduit à 0,1 dans les deux branches (en mouvement et `carried`), la perte tombe à
+  4 % (ꟻLIP 0,0140, témoin 0,0114), encore au-dessus du bruit. En vol, PSNR 35,18 dB contre 34,77 et 35,07 : égal au témoin.
+- Décision : retiré. L'image à l'arrêt n'est pas égale au bruit près, et rien n'est gagné là où Sam le demande.
+- Limites : un seul vol, en ligne droite ; ses références non convergées après 90 s ; le coût du code, levier éteint, non mesuré.
+  Rien sous Windows ni sur kerr-mini. Le réglage du joueur « demi » (`earthRasterShading`) porte sans doute le même défaut de poids :
+  lu dans le code, non mesuré, non corrigé.
+- Suite : mesurer l'aéroport et la côte depuis le cockpit, là où le joueur vole, avant d'ouvrir un autre lot.
+
 ### 2026-12-23 11:35 UTC — Studio : la mer plein cadre en 3840 × 2160 n'est plus noire (§7, §19)
 
 - Contribution à la destination : un film du Studio montre la même mer que le jeu, à toute taille (§19) ; une seule règle pour lancer une

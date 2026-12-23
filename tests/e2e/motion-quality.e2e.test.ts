@@ -50,6 +50,8 @@ const MODES: Record<string, string> = {
   // (the upsampling's samples' kernel σ [output px] — renderer.taauSigma, 0.5 by default: wider filters the sea's glints more)
   taau75qs6: `${RASTER} __bh.settings.earthRasterShading = "quarter"; __bh.renderer.taauOn = true; __bh.renderer.taauSigma = 0.6; __bh.forceScale(0.75);`,
   taau75qs7: `${RASTER} __bh.settings.earthRasterShading = "quarter"; __bh.renderer.taauOn = true; __bh.renderer.taauSigma = 0.7; __bh.forceScale(0.75);`,
+  // (the game's own: the Earth's material at every pixel — earthRasterShading "auto" —, upsampled from 75 %)
+  taau75a: `${RASTER} __bh.settings.earthRasterShading = "auto"; __bh.renderer.taauOn = true; __bh.renderer.taauSigma = 0.5; __bh.renderer.taauSigmaWater = 0.7; __bh.forceScale(0.75);`,
   // (every pixel at the canvas's scale, one in four shaded: what a reconstruction from 75 % aims at)
   native100q: `${RASTER} __bh.settings.earthRasterShading = "quarter"; __bh.renderer.taauOn = false; __bh.forceScale(1);`,
   spatial75e: `${RASTER} __bh.settings.earthRasterShading = "eighth"; __bh.renderer.taauOn = false; __bh.forceScale(0.75);`,
@@ -70,6 +72,8 @@ const EXTRAS: Record<string, [string, string]> = {
   // (J2-6: a change of scale in flight — 0.625 forced 8 frames before the first instant's shot: between the two scales' own PSNR if
   // smooth, under both if it pulses)
   drop: ["globalThis.__mqDrop = 8;", "globalThis.__mqDrop = 0;"],
+  // (nothing changed: the same mode flown again, the measure's own noise)
+  again: ["", ""],
   // (J2-6: the scale after the mode's own — where the image's loss under 0.75 begins)
   s80: ["__bh.forceScale(0.8);", ""],
   s72: ["__bh.forceScale(0.72);", ""],
