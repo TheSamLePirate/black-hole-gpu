@@ -34,7 +34,8 @@ l'écran), −11 % à l'aéroport de Nice, −17 % de nuit, −10 % en mer**, à
 crêtes a disparu. Comment : le sol lointain par le raster, les astres dans `main`, le sol nu dans ses propres noyaux par tuiles.
 **Le ciel à un rayon par 4 × 4 pixels au-dessus de 1,5 km : −6 à −10 ms en qualité « Temps réel », rien en qualité « Jeu » (M1 Max).**
 **Windows (RTX 4060) : la Terre toute compilée 187–261 → 71–104 s après « Voler ».** En « Jeu », l'aéroport et la côte restent à 18–21 ms
-sur M1 Max chaud. L'eau près des côtes : −6 à −10 % de sa passe (≈ 0,4 ms), image et compilation égales ; reste le sol, premier poste.
+sur M1 Max chaud. L'eau près des côtes : −5 à −9 % de sa passe ; le sol (neige sautée loin sous sa limite) : −4 à −7,5 % ; ≈ 0,3 ms chacun,
+image et compilation égales. Le coût du sol, premier poste, est réparti : aucun effet n'en porte la majorité.
 Non mesuré sur kerr-mini.
 
 **La mer des films en 3840 × 2160 (23 déc., même branche)** — une mer plein cadre d'un film 4K du Studio, ou 1080p au ratio 2 (palier
@@ -304,6 +305,29 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-23 18:50 UTC — Le sol du raster : la neige pas calculée loin sous sa limite (§8 ; demande de Sam)
+
+- Contribution à la destination : §8, le coût du matériau du sol. **Lot plafonné sous 1 ms, dit d'avance** ; gardé parce que l'image et la
+  compilation sont les mêmes.
+- **Ce que coûte le matériau** (`earth lite (raster)`, aéroport de Nice à 1 km, M1 Max, 1800 × 1168, chaque partie retirée tour à tour ;
+  7,0 ms, témoins 7,0 à 7,1) : normales et pentes du relief 1,4 ms, photos 0,9, routes 0,9, arbres 0,8, textures régionales 0,8,
+  façades 0,7, détail fin 0,7, falaises 0,5 ; **le tout ensemble 4,4** (la somme des parties en donne 6,7 : chaque coupe allège aussi
+  l'état commun du noyau). L'éclairage : 2,5 ms, dont 1,7 pour le Soleil et ses ombres. Aucun gros défaut : le coût est réparti.
+- Réalisé (`seasonSnow`) : rien n'est calculé à plus de 800 m sous la limite de la neige (son bruit : ± 200 × 1,6 m au plus, son fondu : 250 m).
+- Mesuré, à levier égal : M1 Max −6 % à la côte (6 passages), −4 % à l'aéroport (4) ; RTX 4060 −7,5 % à l'aéroport (6 passages, 1,40 → 1,30 ms).
+  Soit ≈ 0,3 et 0,1 ms par image : **l'image entière ne le montre pas**. Alpes en janvier : ≈ −2 %, la neige y est presque partout.
+- **Essayé et retiré** : la carte du jour et le grain des cultures sautés sous une photo complète. Même image, mais +1 à +3 % sur RTX 4060 et
+  rien de net sur M1 Max : une branche de plus coûte autant que la lecture évitée.
+- Image (ꟻLIP ancien / neige sautée, témoin entre parenthèses) : Alpes en janvier 0,0168 (0,0191) sur M1 Max et 0,0172 (0,0163) sur RTX 4060,
+  aéroport 0,0280 (0,0266), côte 0,0137 (0,0165) ; témoin positif, sans aucune neige : 0,249 et 0,175.
+- **Méthode** : poser un levier (`renderer.tune`) coupe aussi le bit du cache du relief de la clé (`renderer.ts`, `terrainCacheEligible`) : l'ancien
+  code sous levier contre le nouveau sans levier est biaisé. Témoin à ajouter : le nouveau code sous un levier que rien ne lit. Mesuré sur RTX
+  4060 : +0,8 % pour cette passe. Les chiffres de l'eau (entrée de 16:40) avaient ce défaut ; recalculés entre variantes à levier égal, ses
+  deux changements additionnés donnent ≈ −9 % à la côte et −5 % à l'aéroport (au lieu de −10 et −6).
+- Vérifié : `check-wgsl` 113/113, `tsc`, `kernel-budget`, `tracer-kernels`, `pipeline-inventory --check`, aucun explorateur touché. **Non fait** :
+  la qualité « Jeu », kerr-mini, le `check:explore` complet.
+- Prochaine étape : la normale du relief, refaite par le matériau puis par l'éclairage pour le même pixel.
 
 ### 2026-12-23 16:40 UTC — L'eau du raster : le travail sans effet retiré du noyau (§8 ; demande de Sam)
 

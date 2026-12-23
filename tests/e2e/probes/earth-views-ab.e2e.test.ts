@@ -14,6 +14,8 @@ import { App, E2E, stopServer } from "./../lib/app";
 const NOON = "2026-06-21T11:00:00Z";
 const POSES = [
   { name: "alps-3km", at: [45.9, 6.95], altKm: 3, off: [0, 82], date: NOON },
+  // (the same in January: the season's snow from its line up, the valleys' ground bare under it)
+  { name: "alps-winter", at: [45.9, 6.95], altKm: 3, off: [0, 75], date: "2026-01-15T11:00:00Z" },
   { name: "alps-11km", at: [45.9, 6.95], altKm: 11, off: [0, 84], date: NOON },
   { name: "alps-11km-dusk", at: [45.9, 6.95], altKm: 11, off: [120, 84], date: "2026-06-21T19:00:00Z" },
   { name: "alps-30km", at: [45.9, 6.95], altKm: 30, off: [0, 80], date: NOON },
@@ -54,6 +56,9 @@ const GAME = process.env.EV_GAME === "1";
 // (EV_SCALE=1, with EV_FLY without EV_GAME: the image's scale, 0.75 by default — more pixels, the frame over the screen's 16.7 ms, where
 // what a cut gives back is seen whole)
 const SCALE = Number(process.env.EV_SCALE ?? 0.75);
+// (EV_FPS=60: the images a second capped — 0, none, by default. On louis-pc: uncapped at 144 Hz its processor stood at 97 °C, 23 Dec
+// 2026; the passes' times are read as well, the whole frame's no longer)
+const FPS = Number(process.env.EV_FPS ?? 0);
 // (EV_COST=1,5,15: after the levers, each of these cost views — renderer.costView: the rays' work by kind — captured, a kernel each, and
 // its counts read where it has some — 14, 15)
 const COST = (process.env.EV_COST ?? "").split(",").filter(Boolean).map(Number);
@@ -87,14 +92,14 @@ describe.skipIf(!E2E)("the Earth's fixed views, captured and timed", () => {
     for (const pose of only ? only.map((n) => POSES.find((p) => p.name === n)!) : POSES) {
       await app.js(`(() => { __bh.game.setDate(${JSON.stringify(pose.date)});
         __bh.presets["EV"] = {...__bh.presets["Earth: the Blue Marble"], animate:false, ship:false, time:__bh.sim.time, earthClouds:0.25,
-          dynamicResolution:false, realtimeSubsampling:4, pixelRatio:${RATIO}, fpsCap:0, targetSpp:0, traffic:false, earthPipeline:"raster", earthSurface:"satellite",
+          dynamicResolution:false, realtimeSubsampling:4, pixelRatio:${RATIO}, fpsCap:${FPS}, targetSpp:0, traffic:false, earthPipeline:"raster", earthSurface:"satellite",
           pose:{body:"earth", at:${JSON.stringify(pose.at)}, altKm:${pose.altKm}, look:"earth", off:${JSON.stringify(pose.off)}}};
         if (!${FLY}) { __bh.preset("EV"); __bh.resize(); return true; }
         __bh.freeze(false); __bh.game.quality("realtime"); __bh.game.set("weather", "fair"); __bh.game.set("earthClouds", 0.25);
-        Object.assign(__bh.settings, { dynamicResolution: false, animate: true, targetSpp: 0, fpsCap: 0, earthPipeline: "raster",
+        Object.assign(__bh.settings, { dynamicResolution: false, animate: true, targetSpp: 0, fpsCap: ${FPS}, earthPipeline: "raster",
           earthSurface: "satellite", shipMount: "cockpit" });
         __bh.game.flyAt(${pose.at[0]}, ${pose.at[1]}, ${pose.altKm * 1000}, ${pose.off[0]}, 200);
-        if (${GAME}) { __bh.game.quality("game"); Object.assign(__bh.settings, { fpsCap: 0, dynamicResolution: true, realtimeSubsampling: "auto" }); }
+        if (${GAME}) { __bh.game.quality("game"); Object.assign(__bh.settings, { fpsCap: ${FPS}, dynamicResolution: true, realtimeSubsampling: "auto" }); }
         else __bh.forceScale(${SCALE});
         __bh.freeze(true); __bh.refresh(); __bh.camera.viewReset(); return true; })()`);
       await app.waitFor("__bh.renderer.variantReady && __bh.renderer.compilesPending === 0", 600_000);
@@ -184,5 +189,6 @@ describe.skipIf(!E2E)("the Earth's fixed views, captured and timed", () => {
       expect(m.pipe).toBe("raster");
       expect(m.n).toBeGreaterThanOrEqual(30);
     }
-  }, 1_500_000);
+    // (an hour: seven levers over three poses took more than 25 min)
+  }, 3_600_000);
 });

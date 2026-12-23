@@ -374,6 +374,9 @@ override TUNE_SWELL: u32 = 1u;
 // shadows, 4 the sky's light, 8 the inland water, 16 its falls, 32 the ground's normal under it, 64 the wakes, 256 the sea's shading,
 // 512 the FFT's waves)
 override TUNE_WATER: u32 = 0u;
+// (the raster ground's material, to measure it: 1 the mesh's normal left out, 2 the survey's slope. Tried and withdrawn, 23 Dec 2026: the
+// day's map and the covers' grain skipped under a whole photograph — the same image, 1 to 2 % slower on an RTX 4060, nothing on an M1 Max)
+override TUNE_GROUND: u32 = 0u;
 // (the scenery's parts left out, to measure them: 1 the camera ray's buildings, 2 the trees' look, 4 the OSM surfaces under the
 // ground)
 override TUNE_SC_SKIP: u32 = 0u;
@@ -9833,6 +9836,8 @@ fn seasonSnow(gq: vec3f, n: vec3f, hM: f32, Ls: vec3f, A: vec3f, landCover: u32)
   let lat = abs(asin(clamp(gq.z, -1.0, 1.0))) * 57.29578;
   let sd = clamp(Ls.z / max(length(Ls), 1e-6) / 0.3978, -1.0, 1.0);
   let winter = smoothstep(0.2, 0.9, clamp(0.5 - 0.5 * sd * select(-1.0, 1.0, gq.z >= 0.0), 0.0, 1.0));
+  // (far under the line, its ragged edge — ±200 m of noise, 1.6 at most — and its 250 m of fade counted whole: none, nothing more worked out)
+  if (hM < mix(snowLineAt(lat), snowWinterAt(lat), winter) - 800.0) { return 0.0; }
   let rag = 200.0 * gnoise(gq * 3000.0);
   let summer = snowLineAt(lat) + rag;
   let line = mix(summer, snowWinterAt(lat) + rag, winter);
@@ -17962,7 +17967,8 @@ fn liteMaterial(gq: vec3f, q: vec3f, ph: vec3f, rd: vec3f, look: vec3f, tM: f32,
   // relief is not: the photograph seen from above smeared down it in columns, each pixel its own line of the photograph — beside a
   // parked car in a Paris street, 25 Nov 2026. Read there through a round footprint of a metre at least: the photograph's mean
   // across the face, no columns)
-  let ngF = atNg(at, gq);
+  var ngF = gq;
+  if ((TUNE_GROUND & 1u) == 0u) { ngF = atNg(at, gq); }
   let stepFace = !isTree && upF > 0.62 && dot(ngF, gq) < 0.5;
   let fxI = select(fx, normalize(fx + vec3f(1e-12)) * max(length(fx), 1.0 / EARTH_RM), stepFace);
   let fyI = select(fy, normalize(fy + vec3f(1e-12)) * max(length(fy), 1.0 / EARTH_RM), stepFace);
@@ -18057,7 +18063,7 @@ fn liteMaterial(gq: vec3f, q: vec3f, ph: vec3f, rd: vec3f, look: vec3f, tM: f32,
   if (SC_APRON) { photoSurface = img.o * mix(0.25, 1.0, max(smoothstep(1800.0, 2500.0, tM), smoothstep(1.4, 2.0, fpM))); }
   A = mix(A, sv.color, select(sv.cover, 0.0, sv.kind == 3.0 || sv.kind == 4.0) * (1.0 - photoSurface));
   if (SC_PAINT.w > 0.0) { A = mix(A, SC_PAINT.rgb, SC_PAINT.w * photoSurface); }
-  if (!mesh && !isTree && fpM < 10.0 && (liteSkip() & 16u) == 0u) {
+  if (!mesh && !isTree && fpM < 10.0 && (liteSkip() & 16u) == 0u && (TUNE_GROUND & 2u) == 0u) {
     TILE_AT_ON = anchored;
     let sf = earthSlopeFine(gq, fpM);
     TILE_AT_ON = false;
