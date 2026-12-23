@@ -55,7 +55,7 @@ describe.skipIf(!E2E)("the far silhouettes' cost", () => {
       while (done < 40) { await frame(); if (r.lastDoneAt !== last) { last = r.lastDoneAt; done++;
         const tb = r.prof.table(), get = (l) => tb.find((p) => p.label === l)?.last ?? 0;
         if (!tb.length) continue;
-        n++; runs.trace.push(get("trace")); runs.shade.push(get("earth shade (raster)")); runs.vis.push(get("terrain raster visibility")); } }
+        n++; runs.trace.push(get("trace")); runs.shade.push(get("earth lite (raster)")); runs.vis.push(get("terrain raster visibility")); } }
       const med = (v) => (v.length ? [...v].sort((a, b) => a - b)[v.length >> 1] : 0);
       return { n, trace: med(runs.trace), shade: med(runs.shade), vis: med(runs.vis), pipe: r.earthPipelineNow(__bh.settings) };
     })()`);

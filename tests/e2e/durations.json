@@ -589,11 +589,7 @@
   "here": null,
   "runs": 1
  },
- "raster-paths.e2e.test.ts": {
-  "mini": 82,
-  "here": null,
-  "runs": 1
- },
+
  "rates.e2e.test.ts": {
   "mini": 30,
   "here": 35,

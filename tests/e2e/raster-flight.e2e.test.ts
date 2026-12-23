@@ -162,9 +162,8 @@ const MODE_SET: Record<string, string> = {
   tracefull: `__bh.settings.earthPipeline = "trace"; __bh.game.set("realtimeSubsampling", 4); __bh.renderer.tune = {}; __bh.forceScale(null);`,
   ringsoff: `__bh.settings.earthPipeline = "raster"; __bh.settings.earthRasterShading = "eighth"; __bh.renderer.sceneryRasterOn = true; __bh.game.set("realtimeSubsampling", 4); __bh.renderer.tune = {}; __bh.renderer.rasterRingsOn = false;`,
   rings: `__bh.settings.earthPipeline = "raster"; __bh.settings.earthRasterShading = "eighth"; __bh.renderer.sceneryRasterOn = true; __bh.game.set("realtimeSubsampling", 4); __bh.renderer.tune = {}; __bh.renderer.rasterRingsOn = true;`,
-  // (the far rings' pixels shaded at the patch's rate — against tunectl —; TAAU: the render at 75 % — the temporal upsampling —,
+  // (TAAU: the render at 75 % — the temporal upsampling —,
   // at 75 % upscaled by the display alone, and the native, alternated)
-  ringrate1: `__bh.settings.earthPipeline = "raster"; __bh.settings.earthRasterShading = "eighth"; __bh.renderer.sceneryRasterOn = true; __bh.game.set("realtimeSubsampling", 4); __bh.renderer.tune = { TUNE_GSKIP: 4194304, TUNE_RING_RATE: 1 }; __bh.renderer.rasterRingsOn = true;`,
   taau75: `__bh.settings.earthPipeline = "raster"; __bh.settings.earthRasterShading = "eighth"; __bh.renderer.sceneryRasterOn = true; __bh.game.set("realtimeSubsampling", 4); __bh.renderer.tune = {}; __bh.renderer.taauOn = true; __bh.forceScale(0.75);`,
   spatial75: `__bh.settings.earthPipeline = "raster"; __bh.settings.earthRasterShading = "eighth"; __bh.renderer.sceneryRasterOn = true; __bh.game.set("realtimeSubsampling", 4); __bh.renderer.tune = {}; __bh.renderer.taauOn = false; __bh.forceScale(0.75);`,
   native: `__bh.settings.earthPipeline = "raster"; __bh.settings.earthRasterShading = "eighth"; __bh.renderer.sceneryRasterOn = true; __bh.game.set("realtimeSubsampling", 4); __bh.renderer.tune = {}; __bh.renderer.taauOn = true; __bh.forceScale(null);`,
@@ -259,8 +258,8 @@ describe.skipIf(!E2E || process.env.RASTER_BENCH !== "1")(
           await app.js(`(() => { const r = __bh.renderer; r.prof.enabled = true; r.prof.every = 1; r.prof.reset(); return 1; })()`);
           if (MODE_SET[md]!.includes(`earthPipeline = "raster"`))
             await app.waitFor(
-              `__bh.renderer.terrainRasterStats.primary && __bh.renderer.prof.table().some((p) => p.label === "earth shade (raster)") &&
-              (() => { const r = __bh.renderer, v = r.variants.get(r.featureKey); return !!(v && v.shade); })() &&
+              `__bh.renderer.terrainRasterStats.primary && __bh.renderer.prof.table().some((p) => p.label === "earth lite (raster)") &&
+              (() => { const r = __bh.renderer, v = r.variants.get(r.featureKey); return !!(v && v.shadeLite); })() &&
               (!__bh.renderer.sceneryRasterOn || __bh.settings.earthScenery === "off" || !!__bh.renderer.terrainRasterStats.scenery?.active)`,
               300_000,
             );
@@ -293,7 +292,7 @@ describe.skipIf(!E2E || process.env.RASTER_BENCH !== "1")(
         for (const [i, md] of modes.entries()) {
           const run = runs[i]!;
           const m = measured[run]!;
-          const rays = ["trace", "earth shade (raster)", "terrain raster visibility"].reduce((a, k) => a + (m.passes[k] ?? 0), 0);
+          const rays = ["trace", "earth lite (raster)", "terrain raster visibility"].reduce((a, k) => a + (m.passes[k] ?? 0), 0);
           const row = {
             place: pl,
             mode: run,

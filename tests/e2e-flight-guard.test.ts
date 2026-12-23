@@ -86,7 +86,7 @@ const PENDING: Record<string, string> = {
   "raster-governor.e2e.test.ts": "session du rendu (rendu, scène, sol, mer, parcours)",
   "raster-motion.e2e.test.ts": "session du rendu (rendu, scène, sol, mer, parcours)",
   "raster-pulse.e2e.test.ts": "session du rendu (rendu, scène, sol, mer, parcours)",
-  "raster-shade-ablation.e2e.test.ts": "session du rendu (rendu, scène, sol, mer, parcours)",
+
   "refraction-wgs84.e2e.test.ts": "session du rendu (rendu, scène, sol, mer, parcours)",
   "relief-shadows.e2e.test.ts": "session du rendu (rendu, scène, sol, mer, parcours)",
   "relief-toggle-flight.e2e.test.ts": "session du rendu (rendu, scène, sol, mer, parcours)",

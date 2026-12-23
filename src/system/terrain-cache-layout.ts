@@ -7,7 +7,7 @@ import { WGS84_A } from "./ellipsoid";
 export const TERRAIN_CACHE_N = 257;
 export const TERRAIN_CACHE_ROUNDS = [2 ** 25, 2 ** 24, 2 ** 22, 2 ** 20, 2 ** 18, 2 ** 16, 2 ** 14, 2 ** 12] as const;
 /** the level the raster's patch was before I3 (153 m nodes, ~20 km): its tolerances and shading rate the reference — finer
- *  levels are drawn as it was, coarser ones as its far rings were (trace.wgsl RHINT_TOL, TUNE_RING_RATE) */
+ *  levels are drawn as it was, coarser ones as its far rings were (trace.wgsl RHINT_TOL) */
 export const TERRAIN_CACHE_PATCH_REF = 4;
 /** the coarsest level the raster draws (its far rings' last: 2.4 km nodes, ~300 km) */
 export const TERRAIN_CACHE_RING_LAST = 6;

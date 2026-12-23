@@ -69,7 +69,7 @@ describe.skipIf(!E2E)("the raster's finest relief", () => {
         r.prof.reset();
         let done = 0, last = r.lastDoneAt, vis = 0, shade = 0, n = 0; const t0 = performance.now(); let frames = 0;
         while (done < 40) { await frame(); frames++; if (r.lastDoneAt !== last) { last = r.lastDoneAt; done++;
-          const tb = r.prof.table(), v = tb.find((p) => p.label === "terrain raster visibility"), s = tb.find((p) => p.label === "earth shade (raster)");
+          const tb = r.prof.table(), v = tb.find((p) => p.label === "terrain raster visibility"), s = tb.find((p) => p.label === "earth lite (raster)");
           if (v && s) { vis += v.last; shade += s.last; n++; } } }
         return { n, vis: vis / Math.max(n, 1), shade: shade / Math.max(n, 1), rings: r.terrainRaster?.ringsDrawn ?? 0, level: r.terrainRasterStats.level,
           pipe: r.earthPipelineNow(__bh.settings), fps: frames / ((performance.now() - t0) / 1000) };

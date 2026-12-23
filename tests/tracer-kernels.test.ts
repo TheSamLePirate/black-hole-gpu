@@ -166,7 +166,7 @@ describe("the Earth-raster profile (P3)", () => {
   test("one set of constants for the whole flight: the bits that come and go fixed", async () => {
     const { FEATURE_RASTER_PRIMARY } = await import("../src/system/tracer-kernels");
     const base = 128 | 512 | 64 | 32 | FEATURE_TERRAIN_RASTER | FEATURE_RASTER_PRIMARY;
-    for (const entry of ["main", "env", "shadeLite", "shade", "clouds", "discs"] as const) {
+    for (const entry of ["main", "env", "shadeLite", "shadeWater", "clouds", "discs"] as const) {
       const a = tracerConstants(base, entry, { rasterHint: true });
       // (surface, scenery, weather, aurora, a shadow: whatever the key says, the same constants)
       for (const bits of [4096, 8192, 4096 | 8192, 1024, 16384, 2048, 1024 | 4096 | 8192 | 16384 | 2048])

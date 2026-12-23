@@ -165,7 +165,7 @@ pistes, météo, ombre portée, surface régionale, décor, aurores, Kerr), plus
 (`FEATURE_RASTER_PRIMARY`) et la nature du corps proche (`NEAR_KIND`, bits 26–28). `traceVariant(kind, key)` compile les
 pipelines de cette clé (`tracerConstants` dans `src/system/tracer-kernels.ts` : les constantes `override` de chaque
 point d’entrée), dans l’ordre de la cascade `realtimeCascade` : `main` d’abord, puis `env`, les noyaux du raster, `discs`
-et `shade` plus tard. Depuis le plan [PLAN-LEAN-TRACER-KERNELS.md](../PLAN-LEAN-TRACER-KERNELS.md) (2026-10-27) :
+plus tard. Depuis le plan [PLAN-LEAN-TRACER-KERNELS.md](../PLAN-LEAN-TRACER-KERNELS.md) (2026-10-27) :
 
 - **Source spécialisée** (`src/system/wgsl-specialise.ts`) : chaque pipeline est compilé depuis un module dont les branches
   mortes de ses constantes et les fonctions que son point d’entrée n’atteint plus sont retirées — Tint ne le fait pas,
@@ -174,12 +174,12 @@ et `shade` plus tard. Depuis le plan [PLAN-LEAN-TRACER-KERNELS.md](../PLAN-LEAN-
   - les noyaux de la caméra (`main`, `discs`) portent `NEAR_KIND` ; en vol Terre au raster, ils sont « maigres »
     (`NEAR_DETAIL` off : le raster dessine le sol proche) ;
   - la sonde de lumière (`env`) est toujours grossière (pas de détail sous-pixel du sol proche) ;
-  - `shade` (les restes du matériau raster) ne compile qu’une fois le décor là ;
+  - `shade` (les restes du matériau raster) est retiré le 23 décembre 2026 : plus un pixel ne lui restait ;
   - le profil Terre-raster fige les bits qui vont et viennent en vol : un seul jeu de noyaux pour tout le vol ;
   - un mémo (`mkVariant`) rend le même pipeline aux mêmes constantes.
   - dans le monde du trou de ver, la Terre près de la caméra (les vols du jeu), les noyaux temps réel sans le trou noir de
     l'autre univers (`HAS_KERR`, `HAS_THICK` : Gargantua ne se voit que par la bouche près de Saturne, jamais un pixel
-    depuis la Terre ; `otherUniverseOut`) ; `shade` sans le bruit procédural du relief (`GROUND_DETAIL`, `leanShade`) — P11 ;
+    depuis la Terre ; `otherUniverseOut`) — P11 ;
   - **le ciel d'attente** (`skyFill`, `renderer.skyFillOn`) : en vol Terre au raster, tant que le `main` compile (deux
     minutes sur un PC Windows, à chaque lancement), `shadeLite` dessine le sol et `skyFill` le reste — l'air clair, la
     Terre lointaine de la carte du jour —, compilés d'abord (quelques secondes) : la première image n'attend plus le

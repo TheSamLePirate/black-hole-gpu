@@ -45,7 +45,6 @@ export type TracerEntry =
   | "env"
   | "lut"
   | "aerial"
-  | "shade"
   | "shadeMark"
   | "shadeLite"
   | "shadeLiteFinish"
@@ -66,7 +65,6 @@ export function tracerEntryPoint(entry: TracerEntry): string {
 /** the realtime kernels that read the raster's distances and the terrain cache */
 const REALTIME_GROUND: ReadonlySet<TracerEntry> = new Set([
   "main",
-  "shade",
   "shadeMark",
   "shadeLite",
   "shadeLiteFinish",
@@ -79,17 +77,9 @@ const REALTIME_GROUND: ReadonlySet<TracerEntry> = new Set([
   "skyFill",
 ]);
 /** the raster's material kernels: the runways' code always in (their parameters say whether one is near) */
-const RASTER_RUNWAYS: ReadonlySet<TracerEntry> = new Set([
-  "shade",
-  "shadeMark",
-  "shadeLite",
-  "shadeLiteLight",
-  "shadeWater",
-  "shadeWaterOpen",
-]);
+const RASTER_RUNWAYS: ReadonlySet<TracerEntry> = new Set(["shadeMark", "shadeLite", "shadeLiteLight", "shadeWater", "shadeWaterOpen"]);
 /** the raster's material kernels (the Earth-raster profile: the surface's and the scenery's code always in) */
 const MATERIAL: ReadonlySet<TracerEntry> = new Set([
-  "shade",
   "shadeMark",
   "shadeLite",
   "shadeLiteFinish",
@@ -112,9 +102,7 @@ export interface TracerConstantsOptions {
   companion?: boolean;
   /** the light probe coarse (NEAR_DETAIL off in env; renderer.coarseProbe) */
   coarseProbe?: boolean;
-  /** shade the raster's leftovers' kernel (the material on — renderer.rasterLite): the relief's procedural detail out of
-   *  it in the Earth-raster profile (GROUND_DETAIL) */
-  leftovers?: boolean;
+
   /** the other universe's code — the wormhole, Gargantua's metric and disk — kept in the Earth-raster profile (renderer:
    *  !otherUniverseOut); out by default */
   otherUniverse?: boolean;
@@ -195,10 +183,7 @@ export function tracerConstants(key: number, entry: TracerEntry, o: TracerConsta
     // it, whatever the scene — P5)
     NEAR_DETAIL:
       (profile && o.companion !== false && (entry === "main" || entry === "discs")) || (entry === "env" && o.coarseProbe !== false) ? 0 : 1,
-    GROUND_DETAIL: profile && entry === "shade" && o.leftovers !== false ? 0 : 1,
-    // (shade returns before earthNear unless the Earth is near with its maps on: otherGround out of it — EW2's fourth lot; given to
-    // it alone, the other pipelines' constants as they were)
-    ...(entry === "shade" ? { EARTH_MAPS_ON: 1 } : {}),
+
     // (the camera's rays only: the probes — env — see the near body from elsewhere — P7)
     // (and the raster's material: the Earth's — NEAR_KIND 1 — or another world's — 2, 3, 5–8, trace.wgsl bodyLite —, the other
     // compiled out)

@@ -108,7 +108,7 @@ describe.skipIf(!E2E)("the buildings", () => {
       for (let i = 0; i < 30; i++) await frame();
       r.prof.reset(); let done = 0, last = r.lastDoneAt, sum = 0, n = 0;
       while (done < 40) { await frame(); if (r.lastDoneAt !== last) { last = r.lastDoneAt; done++;
-        const s = r.prof.table().find((p) => p.label === "earth shade (raster)"); if (s) { sum += s.last; n++; } } }
+        const s = r.prof.table().find((p) => p.label === "earth lite (raster)"); if (s) { sum += s.last; n++; } } }
       window.__t = false; __bh.settings.targetSpp = spp; __bh.settings.animate = true; __bh.freeze(true);
       return n >= 30 ? +(sum / n).toFixed(2) : JSON.stringify({ done, n, pipe: r.earthPipelineNow(__bh.settings), supported: r.prof.supported, labels: r.prof.table().map((p) => p.label) }); })()`);
 

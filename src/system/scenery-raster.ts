@@ -1512,7 +1512,7 @@ export class SceneryRaster {
   private boxMarkPipe: GPURenderPipeline | null = null;
   /** the buildings' triangles in the camera's view (U2: shadeLite's buildings) */
   private meshPipe: GPURenderPipeline | null = null;
-  /** draw them (renderer.rasterLite: the material draws them — false, their boxes alone, shade's rays as before) */
+  /** draw them (false: their boxes alone — a measure) */
   meshes3d = true;
   private shadowPipes: (GPURenderPipeline | null)[] = [null, null];
   private boxShadowPipe: GPURenderPipeline | null = null;

@@ -109,7 +109,7 @@ describe.skipIf(!E2E || process.env.RASTER_BENCH !== "1")("the raster's image in
           r.prof.enabled = true; r.prof.every = 1;
           const t0 = performance.now(); let calm = 0;
           while (performance.now() - t0 < 120000) {
-            const shading = ${raster} ? r.terrainRasterStats.primary && r.prof.table().some((p) => p.label === "earth shade (raster)") : true;
+            const shading = ${raster} ? r.terrainRasterStats.primary && r.prof.table().some((p) => p.label === "earth lite (raster)") : true;
             const ok = r.earthTiles.pending === 0 && shading; calm = ok ? calm || performance.now() : 0;
             if (calm && performance.now() - calm > 3000) break; __bh.touch(); await frame(); }
           // (flown: FRAMES frames done, a turn of TURN° asked as they start)

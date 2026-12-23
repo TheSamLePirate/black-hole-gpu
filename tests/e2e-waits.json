@@ -267,10 +267,7 @@
   "sleeps": 0,
   "waits": 1
  },
- "raster-paths.e2e.test.ts": {
-  "sleeps": 0,
-  "waits": 2
- },
+
  "raster-primary.e2e.test.ts": {
   "sleeps": 0,
   "waits": 1
@@ -279,10 +276,7 @@
   "sleeps": 1,
   "waits": 0
  },
- "raster-shade-ablation.e2e.test.ts": {
-  "sleeps": 0,
-  "waits": 1
- },
+
  "refraction-wgs84.e2e.test.ts": {
   "sleeps": 0,
   "waits": 2

@@ -20,7 +20,7 @@
 // `earthPipeline: "trace"`, out of the journeys: its removal is a lot of its own), the orbit traced (D16 — the raster left at 102 km,
 // taken back under 98 km). Out of it, said: the Lab's levers (the cost view, the tune — K20, K21), the refining kernel of a still
 // view (K22: the calibration compiles the realtime one), the probes' keys (env), the renderer's measuring levers (nearKinds,
-// stableProfiles, rasterLite, rasterHold… at their defaults), the scenery or the satellite ground switched off (their keys are those
+// stableProfiles, rasterHold… at their defaults), the scenery or the satellite ground switched off (their keys are those
 // before the data arrives, already reached), the Earth's relief switched off.
 
 import surfaceManifest from "../../assets/earth-surface/manifest.json";
@@ -525,7 +525,6 @@ const ENTRIES: TracerEntry[] = [
   "env",
   "lut",
   "aerial",
-  "shade",
   "shadeMark",
   "shadeLite",
   "shadeLiteFinish",

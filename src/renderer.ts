@@ -517,7 +517,6 @@ const VARIANT_ENTRY = {
   lut: "lut",
   lutq: "lut",
   air: "aerial",
-  shade: "shade",
   shadeMark: "shadeMark",
   shadeLite: "shadeLite",
   shadeLiteFinish: "shadeLiteFinish",
@@ -534,9 +533,7 @@ const VARIANT_ENTRY = {
 const RASTER_LITE_FLAG = 128;
 /** the parameters' raster bit for the water's own pass (trace.wgsl RASTER_WATER_FLAG) */
 const RASTER_WATER_FLAG = 256;
-/** the parameters' raster bit for "shade not compiled yet": the pixels the material does not take are traced (trace.wgsl
- *  RASTER_SHADE_LATE_FLAG) */
-const RASTER_SHADE_LATE_FLAG = 1024;
+
 /** the temporal pass's least weight of a fresh pixel with the raster's ground at every pixel (taParams[0]'s 1/16 otherwise) */
 const RASTER_LITE_ALPHA = 0.3;
 /** the automatic rate's start by the hardware's tier (tier.ts: 0 software … 4 high-end) — then by the measure */
@@ -4681,7 +4678,7 @@ export class Renderer {
       // (the choice, not the raster's state this frame: it is off while its kernels compile — the bit back then, the key
       // going back and forth, each side's kernels compiled in turn; the photo mode's still view traced, with them)
       // (on foot the raster stands aside — the tracer draws the walker's ground —: the bit kept)
-      const rasterGround = this.earthPipelineNow(s) === "raster" && this.rasterLite && this.rasterHold && !this.character?.active;
+      const rasterGround = this.earthPipelineNow(s) === "raster" && this.rasterHold && !this.character?.active;
       if (runways[0]! > 0 && !rasterGround) (this.featureKey |= 256), (ki.runways = true);
     } else {
       this.nearAnchor = null;
@@ -5179,7 +5176,7 @@ export class Renderer {
       (o.flags & FLAG_INTERLEAVED) !== 0;
     if (!o.probe) this.bodyRasterNow = bodyRasterEligible && hinting;
     // (the raster's primary visibility — docs/PLAN-RENDU-RASTER-AAA.md étape 1 —: the patch's pixels shaded one a pixel by
-    // the kernel shade after the trace, which leaves them; trace.wgsl rasterPrimary reads it)
+    // the material — shadeLite — after the trace, which leaves them; trace.wgsl rasterPrimary reads it)
     const rasterPrimary = hinting && rasterWanted;
     if (!o.probe) this.rasterPrimaryOn = rasterPrimary;
     // (… and its shading rate: 1 every pixel, 2 one in two, 4 one in 2 × 2 … — trace.wgsl rasterRate; "auto": the
@@ -5191,7 +5188,7 @@ export class Renderer {
     // nothing measured (the material's cost 4.4 at 16, 4.1 ms at 1); the governor kept for the bodies — bodyLite follows it, 3.7
     // against 13.9 ms on the Moon — and until the material is compiled; its lever earthRateOne retired, lot R1, 13 Nov 2026)
     // (the material run at the frame before — rasterLiteNow: the variant's key not yet this frame's here)
-    const earthOne = !this.bodyRasterNow && s.earthRasterShading === "auto" && this.rasterLite && this.rasterLiteNow;
+    const earthOne = !this.bodyRasterNow && s.earthRasterShading === "auto" && this.rasterLiteNow;
     this.rasterRate = this.bodyRasterNow ? Math.min(this.rasterRateFor(s), 4) : earthOne ? 1 : this.rasterRateFor(s);
     // (the cloud pass's bit — CLOUD_PASS_FLAG — set once it is drawn this frame: dispatchTrace, when the frame's key is whole)
     this.cloudPassDrawn = false;
@@ -6902,7 +6899,7 @@ export class Renderer {
       /** the aerial perspective's table's pass (trace.wgsl aerial) */
       air: GPUComputePipeline | null;
       /** the raster's primary visibility, its pixels shaded one a pixel (trace.wgsl shade; a key with the raster's bit) */
-      shade: GPUComputePipeline | null;
+
       /** the pixels its shading rate leaves this frame marked for resolve (trace.wgsl shadeMark) */
       shadeMark: GPUComputePipeline | null;
       /** the raster's ground at every pixel, every frame (trace.wgsl shadeLite — TERRE-UNREAL U1) */
@@ -6971,7 +6968,6 @@ export class Renderer {
       | "lut"
       | "lutq"
       | "air"
-      | "shade"
       | "shadeMark"
       | "shadeLite"
       | "shadeLiteFinish"
@@ -6993,7 +6989,6 @@ export class Renderer {
       lut: this.lutPipeline,
       lutq: this.lutQPipeline,
       air: null,
-      shade: null,
       shadeMark: null,
       shadeLite: null,
       shadeLiteFinish: null,
@@ -7027,7 +7022,7 @@ export class Renderer {
         lut: null,
         lutq: null,
         air: null,
-        shade: null,
+
         shadeMark: null,
         shadeLite: null,
         shadeLiteFinish: null,
@@ -7061,10 +7056,7 @@ export class Renderer {
         (lutOk && !v.lut) ||
         (airOk && !v.air) ||
         (shadeOk &&
-          ((this.shadeWanted && !v.shade) ||
-            !v.shadeMark ||
-            (this.rasterLite && (!v.shadeLite || !v.shadeWater || (this.seaWaterOpenOn && !v.shadeWaterOpen))) ||
-            (this.cloudPass && !v.clouds))))
+          (!v.shadeMark || !v.shadeLite || !v.shadeWater || (this.seaWaterOpenOn && !v.shadeWaterOpen) || (this.cloudPass && !v.clouds))))
     )
       this.realtimeCascade(key, v);
     if (kind === "q" || kind === "lutq") v.qWanted = true;
@@ -7430,7 +7422,6 @@ export class Renderer {
 
   private rasterStandIn(key: number, kind: string): GPUComputePipeline | null {
     if (
-      kind !== "shade" &&
       kind !== "shadeMark" &&
       kind !== "shadeLite" &&
       kind !== "shadeWater" &&
@@ -7443,7 +7434,7 @@ export class Renderer {
     let best: GPUComputePipeline | null = null;
     let bestN = -1;
     for (const [k, v] of this.variants) {
-      if (k >>> 16 !== key >>> 16 || (k & FEATURE_TERRAIN_RASTER) === 0 || !v.shade || !v.shadeMark || !v[kind]) continue;
+      if (k >>> 16 !== key >>> 16 || (k & FEATURE_TERRAIN_RASTER) === 0 || !v.shadeLite || !v.shadeMark || !v[kind]) continue;
       let n = 0;
       for (let b = k & key & 0xffff; b; b &= b - 1) n++;
       // (later in the map: used more lately — ties go to it)
@@ -7474,10 +7465,8 @@ export class Renderer {
     if ((key & FEATURE_TERRAIN_RASTER) === 0) return true;
     const v = this.variants.get(key);
     if (v?.failed) return true;
-    const has = (kind: "shade" | "shadeMark" | "shadeLite" | "shadeWater") => !!v?.[kind] || !!this.coveringVariant(key, kind);
-    // (the material's kernels — shade, the leftovers', may come after: its pixels traced meanwhile)
-    if (this.rasterLite) return has("shadeLite") && has("shadeWater");
-    return has("shade") && has("shadeMark");
+    const has = (kind: "shadeLite" | "shadeWater") => !!v?.[kind] || !!this.coveringVariant(key, kind);
+    return has("shadeLite") && has("shadeWater");
   }
   /** shadeLite with its finishing pass (withLiteSplit): the finishing pass compiled first, the pair kept together — a shadeLite
    *  without its own would leave its pixels unfinished */
@@ -7724,7 +7713,6 @@ export class Renderer {
       | "env"
       | "lut"
       | "aerial"
-      | "shade"
       | "shadeMark"
       | "shadeLite"
       | "shadeLiteFinish"
@@ -7760,31 +7748,21 @@ export class Renderer {
     const ahead = () => {
       if (this.compileParallel() <= 1) return;
       if (!slot.env) void compile("env");
-      if (R && this.rasterLite) {
-        if (!slot.shade && this.shadeWanted) void compile("shade");
-        if (!slot.discs && this.discsKernel) void compile("discs");
-      }
+      if (R && !slot.discs && this.discsKernel) void compile("discs");
     };
     const R = (key & FEATURE_TERRAIN_RASTER) !== 0;
     // (the raster's kernels the image needs — the material, its water, the marks, the stars, the clouds: seconds each)
     const rasterEarly = async () => {
       if (!R) return;
-      if (this.rasterLite) {
-        if (!slot.shadeLite) slot.shadeLite = await this.liteWithFinish(slot, compile);
-        if (!slot.shadeWater) slot.shadeWater = await this.waterWithFinish(slot, () => compile("shadeWater"), compile);
-        if (!slot.shadeMark) slot.shadeMark = await compile("shadeMark");
-        if (!slot.shadeStars) slot.shadeStars = await compile("shadeStars");
-      } else {
-        if (!slot.shade) slot.shade = await compile("shade");
-        if (!slot.shadeMark) slot.shadeMark = await compile("shadeMark");
-      }
+      if (!slot.shadeLite) slot.shadeLite = await this.liteWithFinish(slot, compile);
+      if (!slot.shadeWater) slot.shadeWater = await this.waterWithFinish(slot, () => compile("shadeWater"), compile);
+      if (!slot.shadeMark) slot.shadeMark = await compile("shadeMark");
+      if (!slot.shadeStars) slot.shadeStars = await compile("shadeStars");
       if (!slot.clouds && this.cloudPass) slot.clouds = await compile("clouds");
     };
-    // (… and those it can wait for: the leftovers' — shade, a third of the tracer, its pixels traced meanwhile
-    // (RASTER_SHADE_LATE) — and the discs' own kernel — main draws them meanwhile)
+    // (… and one it can wait for: the discs' own kernel — main draws them meanwhile)
     const rasterLate = async () => {
-      if (!R || !this.rasterLite) return;
-      if (!slot.shade && this.shadeWanted) slot.shade = await compile("shade");
+      if (!R) return;
       if (!slot.discs && this.discsKernel) slot.discs = await compile("discs");
       // (the open sea's water — PLAN-MER-WEBGPU S3 —: shadeWater shades every pixel meanwhile)
       if (!slot.shadeWaterOpen && this.seaWaterOpenOn)
@@ -7798,7 +7776,7 @@ export class Renderer {
       if (rasterFirst) await rasterEarly();
       // (nothing to draw it until main — two minutes on a Windows PC, its driver's compile and DXC's, at every launch: the
       // browser's cache does not keep it there —: the material and the waiting sky first, seconds, an image meanwhile)
-      else if (R && this.rasterLite && this.skyFillOn) {
+      else if (R && this.skyFillOn) {
         if (!slot.shadeLite) slot.shadeLite = await this.liteWithFinish(slot, compile);
         if (!slot.skyFill) slot.skyFill = await compile("skyFill");
         // (its clouds — the cloud pass, seconds —: the waiting sky's, the ground's, and the Sun behind them)
@@ -7931,7 +7909,6 @@ export class Renderer {
       | "lut"
       | "lutq"
       | "air"
-      | "shade"
       | "shadeMark"
       | "shadeLite"
       | "shadeLiteFinish"
@@ -7979,7 +7956,6 @@ export class Renderer {
         tune: this.tunes.get(tuneOfKey(k)),
         companion: this.leanMain,
         coarseProbe: this.coarseProbe,
-        leftovers: this.rasterLite && this.leanShade,
         otherUniverse: !this.otherUniverseOut,
       });
     const want = consts(key);
@@ -7989,7 +7965,7 @@ export class Renderer {
       if (nearMatters && nk !== nq && nk !== 0) continue;
       const have = consts(k);
       const covers = Object.entries(want).every(([name, x]) =>
-        name.startsWith("HAS_") || name === "NEAR_DETAIL" || name === "GROUND_DETAIL" ? (have[name] ?? 0) >= x : have[name] === x,
+        name.startsWith("HAS_") || name === "NEAR_DETAIL" ? (have[name] ?? 0) >= x : have[name] === x,
       );
       if (covers) return v[kind];
     }
@@ -8005,7 +7981,6 @@ export class Renderer {
       | "env"
       | "lut"
       | "aerial"
-      | "shade"
       | "shadeMark"
       | "shadeLite"
       | "shadeLiteFinish"
@@ -8073,7 +8048,6 @@ export class Renderer {
       | "env"
       | "lut"
       | "aerial"
-      | "shade"
       | "shadeMark"
       | "shadeLite"
       | "shadeLiteFinish"
@@ -8096,7 +8070,7 @@ export class Renderer {
       tune: this.tunes.get(tuneOfKey(key)),
       companion: this.leanMain,
       coarseProbe: this.coarseProbe,
-      leftovers: this.rasterLite && this.leanShade,
+
       otherUniverse: !this.otherUniverseOut,
       waterReflDefer: this.waterReflDefer,
     });
@@ -8135,7 +8109,6 @@ export class Renderer {
                   : entryPoint === "shadeWaterFinish"
                     ? this.waterFinishLayout
                     : entryPoint === "main" ||
-                        entryPoint === "shade" ||
                         entryPoint === "shadeMark" ||
                         entryPoint === "shadeLiteFinish" ||
                         entryPoint === "shadeStars" ||
@@ -8173,9 +8146,7 @@ export class Renderer {
    *  the Earth's low flight never a pixel; a fifth of main, a quarter of env (docs/PLAN-LEAN-TRACER-KERNELS.md, after P10);
    *  false: kept, as before */
   otherUniverseOut = true;
-  /** the raster's leftovers' kernel (shade, the material on) without the relief's procedural detail (GROUND_DETAIL — its
-   *  heights the terrain cache's, which has it): half its size; false: kept, as before */
-  leanShade = true;
+
   /** the sky's discs in their own kernel (main compiled with DISC_ONLY — TERRE-UNREAL U9); false: in main's layers z ≥ 1, one
    *  compile less (docs/PLAN-LEAN-TRACER-KERNELS.md P6) */
   discsKernel = true;
@@ -8249,15 +8220,6 @@ export class Renderer {
   keyMismatches = 0;
   /** the live keys seen, with their inputs, first and last seen, frames (bounded) — what a journey reaches (B3, B4) */
   readonly keyCensus = new KeyCensus();
-  /**
-   * The leftovers' kernel (shade) wanted: without the material (rasterLite off) it draws the whole ground; with it, only
-   * the pixels the material does not take — the scenery's: a tree against the sky, a box's margin. No scenery in, no
-   * leftovers: not compiled (a third of the tracer — 50 s of DXC — for no pixel); compiled when the scenery comes
-   * (docs/PLAN-LEAN-TRACER-KERNELS.md P6).
-   */
-  private get shadeWanted() {
-    return !this.rasterLite || this.earthScenery.active;
-  }
 
   /** PLAN-REGLAGES-MACHINES B3 — the keys compiled ahead (load/anticipation.ts): the title's flight, a voyage's goal, the data's next
    *  key, the calibration; their queued compiles wanted though the camera is elsewhere, and what became of each (in time, late,
@@ -8608,7 +8570,7 @@ export class Renderer {
    *  Safari's GPU process when the flight's compiled, and jetsam killed it; the photo mode clears rasterHold and refines) */
   lightStillTrace = false;
   /** how many keys' variants are kept (four in play; a measuring bench that goes back and forth between many tunings keeps
-   *  them all: each compiled once — tests/e2e/raster-shade-ablation.e2e.test.ts) */
+   *  them all: each compiled once) */
   variantCacheMax = 4;
 
   /**
@@ -8759,7 +8721,7 @@ export class Renderer {
     }
     const pipeline = missing ? null : this.traceVariant(quality ? "q" : "rt");
     // (the scene's tracer still compiling: the raster's ground and the waiting sky — trace.wgsl skyFill — draw the image)
-    const waiting = !pipeline && !quality && !missing && this.skyFillOn && this.rasterLite ? this.traceVariant("skyFill") : null;
+    const waiting = !pipeline && !quality && !missing && this.skyFillOn ? this.traceVariant("skyFill") : null;
     if (!quality && this.terrainCacheWanted && (pipeline ? pipeline !== this.tracePipeline : !!waiting)) {
       this.terrainSurfaceCache ??= TerrainCache.create(this.device, this.traceSource);
       this.terrainSurfaceCache.setSources({
@@ -8863,34 +8825,19 @@ export class Renderer {
     // (the raster's shading kernels compile after the image's — realtimeCascade —: until they are there for this key, its
     // pixels traced as before, not left by the trace to a pass that cannot run — the ground missing for seconds, minutes on
     // a slow D3D12 driver)
-    // (with the material — shadeLite — the old per-pixel kernel, shade, is a leftover's: the pixels the material does not take,
-    // a tree against the sky, a box's margin. Its compile — a third of the tracer — no longer holds the raster back: until it
-    // is in, those pixels are the trace's (RASTER_SHADE_LATE, trace.wgsl main) — docs/PLAN-LEAN-TRACER-KERNELS.md P1)
-    let shadeLate = false;
-    if (!quality && hint && this.rasterPrimaryOn) {
-      const lite = this.rasterLite && !!this.traceVariant("shadeLite");
-      // (another world's raster: shadeLite alone — bodyLite —, no leftovers)
-      const sh = this.bodyRasterNow || this.traceVariant("shade");
-      const ready = !!sh && (this.rasterRate === 1 || !!this.traceVariant("shadeMark"));
-      if (!ready && !lite) this.dropRasterPrimary(t);
-      shadeLate = !ready && lite;
-    }
+    // (the rays' per-pixel ground kernel — shade, the pixels the material does not take — retired on 23 Dec 2026: the material had
+    // every pixel of the scenery's meshes since J9, shade was compiled at each launch and never dispatched)
+    if (!quality && hint && this.rasterPrimaryOn && !this.traceVariant("shadeLite")) this.dropRasterPrimary(t);
     // (the ground at every pixel — shadeLite, TERRE-UNREAL U1 —: once its kernel is there, the parameters' bit written for this
-    // submission; shade and shadeMark leave it its pixels)
+    // submission; shadeMark leaves it its pixels)
     this.rasterLiteNow = false;
     this.rasterWaterNow = false;
-    this.rasterShadeLate = false;
-    if (!quality && hint && this.rasterPrimaryOn && this.rasterLite && this.traceVariant("shadeLite")) {
+    if (!quality && hint && this.rasterPrimaryOn && this.traceVariant("shadeLite")) {
       this.rasterLiteNow = true;
-      this.rasterShadeLate = shadeLate;
       // (its water's pass — shadeWater — once its kernel is there: shadeLite leaves it the water's pixels)
       // (not another world's: its water is bodyLite's — and the Earth's unseen sea would stop the FFT, seaFftParams)
       this.rasterWaterNow = !this.bodyRasterNow && !!this.traceVariant("shadeWater");
-      this.paramsF[MOUTH_LIST_AT + 5] =
-        this.paramsF[MOUTH_LIST_AT + 5]! +
-        RASTER_LITE_FLAG +
-        (this.rasterWaterNow ? RASTER_WATER_FLAG : 0) +
-        (shadeLate ? RASTER_SHADE_LATE_FLAG : 0);
+      this.paramsF[MOUTH_LIST_AT + 5] = this.paramsF[MOUTH_LIST_AT + 5]! + RASTER_LITE_FLAG + (this.rasterWaterNow ? RASTER_WATER_FLAG : 0);
       this.device.queue.writeBuffer(this.paramBuf, (MOUTH_LIST_AT + 4) * 4, this.paramsF.subarray(MOUTH_LIST_AT + 4, MOUTH_LIST_AT + 8));
     }
     // (the cloud pass: the clouds marched once a texel of half the image, before the rays that read them)
@@ -9002,45 +8949,18 @@ export class Renderer {
     }
     // The raster's primary visibility (docs/PLAN-RENDU-RASTER-AAA.md étape 1): the patch's pixels, left by the trace,
     // shaded one a pixel at the image's full size — after it, before the reconstruction that reads both.
-    // (a rate above 1: the frame's pattern alone, its threads packed — and the pixels it leaves marked for resolve)
-    // (the Earth's leftovers' kernel: none on another world's raster — bodyLite takes every pixel)
-    const shade =
-      !quality && hint && this.rasterPrimaryOn && !this.rasterShadeLate && !this.bodyRasterNow && this.shadeKernel !== "off"
-        ? this.traceVariant("shade")
-        : null;
     // (at every rate since 3 Dec 2026: at 1 its only work the marks of an earlier frame where the raster covers nothing now taken off — a
-    // crown's copies in a pan, resolve's two frames' keep — PROBLEMES « Toulon-Hyères : copies en chevrons »; cost not measured)
-    const mark = shade ? this.traceVariant("shadeMark") : null;
-    this.shadeDispatched = false;
-    if (shade && hint && (this.rasterRate === 1 || mark) && this.shadeKernel === "on") {
-      // (the frame's pattern's block — trace.wgsl rasterPixel: 2 × 1, 2 × 2, 4 × 2, 4 × 4 —: a thread a block)
-      const bw = this.rasterRate >= 8 ? 4 : this.rasterRate > 1 ? 2 : 1;
-      const bh = this.rasterRate >= 16 ? 4 : this.rasterRate > 2 ? 2 : 1;
-      const sx = Math.ceil(t.width / bw);
-      const sy = Math.ceil(t.height / bh);
-      // (the material taking every pixel — each one shaded, its buildings their triangles —: the rays' kernel would only
-      // return at each, a dispatch of the tracer's size over the whole image for nothing, ~0.6 ms on an M1 — TERRE-UNREAL U6.
-      // PLAN-PONT-ROUTES-AAA PR4: bridge decks are now 3D raster meshes with shared carriageway material, so bridgeCount veto is retired)
-      // (at a rate above 1 too since PLAN-J5 J5-6 — the material at the rate's pattern —: the pixels it leaves marked all the same)
-      const liteAll = this.rasterLiteNow && (this.sceneryRaster?.meshes3d ?? true) && this.shadeSkip;
-      if (!liteAll || mark) {
-        const sp = enc.beginComputePass(this.prof.pass(liteAll ? "earth raster: left pixels" : "earth shade (raster)"));
-        sp.setBindGroup(0, this.hintBindFor(t, hint));
-        sp.setBindGroup(1, t.lut ? t.lut.read : this.lutDummy!);
-        if (!liteAll) {
-          sp.setPipeline(shade);
-          sp.dispatchWorkgroups(Math.ceil(sx / 8), Math.ceil(sy / 8));
-          this.shadeDispatched = true;
-        }
-        if (mark) {
-          sp.setPipeline(mark);
-          sp.dispatchWorkgroups(Math.ceil(t.width / 8), Math.ceil(t.height / 8));
-        }
-        sp.end();
-      }
+    // crown's copies in a pan, resolve's two frames' keep — PROBLEMES « Toulon-Hyères : copies en chevrons »; above 1, the pixels the
+    // material leaves this frame marked for resolve. Another world's: encodeLite's)
+    const mark = !quality && hint && this.rasterLiteNow && !this.bodyRasterNow ? this.traceVariant("shadeMark") : null;
+    if (mark && hint) {
+      const sp = enc.beginComputePass(this.prof.pass("earth raster: left pixels"));
+      sp.setBindGroup(0, this.hintBindFor(t, hint));
+      sp.setBindGroup(1, t.lut ? t.lut.read : this.lutDummy!);
+      sp.setPipeline(mark);
+      sp.dispatchWorkgroups(Math.ceil(t.width / 8), Math.ceil(t.height / 8));
+      sp.end();
     }
-    // (the material — shadeLite, its water — whether shade, the leftovers' kernel, is there or not: it was inside shade's block,
-    // and while shade compiled (RASTER_SHADE_LATE) the ground went undrawn, the image black — kerr-mini, P3)
     if (!quality && hint && this.rasterLiteNow) this.encodeLite(enc, t, hint);
     return true;
   }
@@ -13178,8 +13098,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
   discsStill: string | null = null;
   /** the sky's coarser block while the raster draws all the near ground (RASTER_SKY_BLOCK; a switch for comparisons) */
   rasterSkyBlock = true;
-  /** the rays' raster kernel (shade) left out while the material takes every pixel (a switch for comparisons) */
-  shadeSkip = true;
+
   /** the camera among Saturn's rings' blocks: their frame anchored (writeParams; trace.wgsl ringBlocks — P9 G5) */
   ringBlocksOn = false;
   /** the live view's height over the Earth's figure [km] (writeParams) */
@@ -13531,11 +13450,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
    * forward is every pixel shaded each frame (docs/progress/raster-aaa/TERRE-UNREAL.md), where it brings nothing.
    */
   rasterDetail = false;
-  /** the raster's ground shaded at every pixel, every frame, by the material pass (trace.wgsl shadeLite — TERRE-UNREAL U1);
-   *  false: shade's, at the governor's rate, as before (a switch for comparisons) */
-  rasterLite = true;
-  /** this frame: the material draws the ground, the old per-pixel kernel (shade) not compiled yet — its leftover pixels traced */
-  private rasterShadeLate = false;
+
   /** the live view's eye over the Earth's ground [m] (0: not over it) */
   private liveEyeHM = 0;
   /** shadeLite this frame */
@@ -13660,7 +13575,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       env: t("the light probe"),
       lut: t("the far field"),
       aerial: t("the aerial perspective"),
-      shade: t("the ground's rays"),
+
       shadeMark: t("the ground's rays"),
       shadeLite: t("the ground's material"),
       shadeLiteFinish: t("the ground's material"),
@@ -14013,14 +13928,11 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
   /** a measure lever (9 Dec 2026, the iPad's GPU loss): false keeps the scenery's code in the tracer's kernels but skips its
    *  walks at run time (P.scenery's on words at 0) — the image then wrong */
   sceneryTraceOn = true;
-  /** a measure lever (9 Dec 2026, the iPad's GPU loss): the raster's leftovers' kernel (C17 `shade`, + `shadeMark`) — "on" as
-   *  ever, "compiled-only" asked for (compiled) but never dispatched, "off" never asked for — the image then wrong */
-  shadeKernel: "on" | "compiled-only" | "off" = "on";
+
   /** a measure lever (9 Dec 2026, the iPad's GPU loss): false never asks for the scenery's kernel bit (8192) — its data still
    *  loaded and sent, its code out of every kernel, the scenery not drawn by the tracer */
   sceneryKernelOn = true;
-  /** C17's `shade` dispatched at the last frame (not `liteAll`) — what the iPad's bisection reads */
-  shadeDispatched = false;
+
   /** the trees' proxies' detail (system/scenery-raster.ts SceneryRasterLod; a switch for comparisons) */
   get sceneryRasterLod(): SceneryRasterLod {
     return this.sceneryRaster?.getLod() ?? { ...SCENERY_RASTER_LOD };
@@ -15140,8 +15052,6 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
   }
 
   private encodeTerrainRasterVisibility(enc: GPUCommandEncoder, target: Target, s: Settings) {
-    // (the buildings' triangles drawn for the material's buildings — shadeLite, U2 —; without it, their boxes, the rays')
-    if (this.sceneryRaster) this.sceneryRaster.meshes3d = this.rasterLite;
     this.bodyRasterDrew = false;
     if (!this.terrainRasterRequested || !this.lastNear || !this.lastCam) {
       this.terrainRaster?.suspend();

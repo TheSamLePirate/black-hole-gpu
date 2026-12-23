@@ -55,12 +55,12 @@ test.skipIf(!E2E)(
       await app.waitOptional(`__bh.renderer.terrainRasterStats.primary`, 120_000);
       await app.js(`(() => { __bh.renderer.tune = {}; return 1; })()`);
       await frames(5);
-      await app.waitFor(`(() => { const r = __bh.renderer, v = r.variants.get(r.featureKey); return !!(v && v.shade); })()`, 120_000);
+      await app.waitFor(`(() => { const r = __bh.renderer, v = r.variants.get(r.featureKey); return !!(v && v.shadeWater); })()`, 120_000);
       await frames(60);
       await app.shot("remote-results/f35-sea-trail.png");
       await app.js(`(() => { __bh.renderer.tune = { TUNE_GSKIP: 32768 }; return 1; })()`);
       await frames(5);
-      await app.waitFor(`(() => { const r = __bh.renderer, v = r.variants.get(r.featureKey); return !!(v && v.shade); })()`, 120_000);
+      await app.waitFor(`(() => { const r = __bh.renderer, v = r.variants.get(r.featureKey); return !!(v && v.shadeWater); })()`, 120_000);
       await frames(60);
       await app.shot("remote-results/f35-sea-trail-debug.png");
       await app.js(`(() => { __bh.renderer.tune = {}; window.__t = false; return 1; })()`);

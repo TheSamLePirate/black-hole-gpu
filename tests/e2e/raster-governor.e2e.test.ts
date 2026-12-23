@@ -42,7 +42,7 @@ function darkest(file: string) {
 const STATE = `(() => { const r = __bh.renderer, g = __bh.camera.geoNow?.(), v = r.variants?.get?.(r.featureKey);
   return { primary: r.rasterPrimaryNow, pipe: r.earthPipelineNow(__bh.settings), inspecting: r.terrainRasterInspecting,
     raster: { ...r.terrainRasterStats, scenery: undefined }, block: r.realtimeBlockNow, gpuMs: r.lastGpuMs,
-    tracerSettled: r.tracerSettled, kernelsSettled: r.kernelsSettled, variant: v && { rt: !!v.rt, shade: !!v.shade, mark: !!v.shadeMark, busy: v.busy, failed: v.failed },
+    tracerSettled: r.tracerSettled, kernelsSettled: r.kernelsSettled, variant: v && { rt: !!v.rt, lite: !!v.shadeLite, mark: !!v.shadeMark, busy: v.busy, failed: v.failed },
     tiles: r.earthTiles.pending, vessel: __bh.fleet.active, geo: g && { alt: Math.round(g.alt), gs: Math.round(g.gs) }, gpuErrors: r.gpuErrors }; })()`;
 
 test.skipIf(!E2E)(
@@ -87,7 +87,7 @@ test.skipIf(!E2E)(
       await until("__bh.renderer.tracerSettled", 300_000, "the tracer compiled");
       await app.waitOptional("__bh.renderer.earthTiles.pending === 0", 90_000);
       await until(
-        `(() => { const r = __bh.renderer, v = r.variants.get(r.featureKey); return !!(v && v.shade && v.shadeMark); })()`,
+        `(() => { const r = __bh.renderer, v = r.variants.get(r.featureKey); return !!(v && v.shadeLite && v.shadeMark); })()`,
         300_000,
         "the raster's shading kernels compiled",
       );

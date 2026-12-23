@@ -96,7 +96,7 @@ describe("the Earth's ground: one copy in every game kernel", () => {
   // (the camera's kernels, which know the near body's kind; the general kernel — any near body, on demand — and the light probe
   // — env: the near body seen from elsewhere, its kind not in its constants — keep both, the Earth near and the Earth far)
   const ids = PROFILES.map((p) => p.id).filter((id) => id !== "general");
-  const ground = copiesIn(src, "earthGround", ids, ["main", "discs", "shade", "shadeLite"]);
+  const ground = copiesIn(src, "earthGround", ids, ["main", "discs", "shadeLite"]);
   test("the game's kernels have it (the guard sees something)", () => {
     expect(ground.filter((c) => c.copies > 0).length).toBeGreaterThan(10);
   });
@@ -188,13 +188,13 @@ describe("one call site: shadeBody in traceLook, earthMarchFrom in earthNear, th
   for (const id of ["earth-raster", "earth-orbit", "game-space", "moon", "kerr-jet"])
     test(`${id} main: shadeBody twice at most`, () => expect(copiesWith(src, "shadeBody", id, "main")).toBeLessThanOrEqual(2));
   for (const [id, entry] of [
-    ["earth-raster", "shade"],
+    ["earth-trace", "main"],
     ["earth-raster", "main"],
     ["earth-orbit", "main"],
   ] as const)
     test(`${id} ${entry}: earthMarchFrom once`, () => expect(copiesWith(src, "earthMarchFrom", id, entry)).toBe(1));
-  test("earth-raster shade: the forest's walk four times (worldScenery once, forestQuery's three)", () =>
-    expect(copiesWith(src, "forestQueryFrom", "earth-raster", "shade")).toBeLessThanOrEqual(4));
+  test("earth-trace main: the forest's walk five times at most (worldScenery once, the shadows' and the reflections')", () =>
+    expect(copiesWith(src, "forestQueryFrom", "earth-trace", "main")).toBeLessThanOrEqual(5));
   test("witness: traceLook's glow and hit at their own call sites, as before, are three copies", () => {
     const one = "          let F = shadeBody(sk, sX, sC, bodyShift(sk, n, L, E0), sDW, sT);";
     expect(src.includes(one)).toBe(true);
@@ -205,13 +205,14 @@ describe("one call site: shadeBody in traceLook, earthMarchFrom in earthNear, th
     const one = "      t = earthMarchFrom(ro, rd, pixFoot(), tFrom);";
     expect(src.includes(one)).toBe(true);
     const back = src.replace(one, `${one}\n      if (t < -9.0) { t = earthMarchFrom(ro, rd, pixFoot(), 0.0); }`);
-    expect(copiesWith(back, "earthMarchFrom", "earth-raster", "shade")).toBe(2);
+    expect(copiesWith(back, "earthMarchFrom", "earth-raster", "main")).toBe(2);
   }, 30_000);
-  test("witness: the walk from the instance and the whole walk at two sites, as before, is a fifth copy", () => {
-    const one = "  if(walk){tree=forestQueryFrom(walkO,d,walkS,hit.t,false,TUNE_FOREST_DETAIL);}";
+  test("witness: the walk at a second site in worldScenery is one more copy", () => {
+    const one = "  let tree=forestQuery(o,d,hit.t,false,TUNE_FOREST_DETAIL);";
     expect(src.includes(one)).toBe(true);
-    const back = src.replace(one, `${one}\n  if(!walk && RASTER_ID>9u){tree=forestQuery(o,d,hit.t,false,TUNE_FOREST_DETAIL);}`);
-    expect(copiesWith(back, "forestQueryFrom", "earth-raster", "shade")).toBe(5);
+    const back = src.replace(one, `${one}\n  if(tree.t>9e8){WS_T=forestQuery(o,d,hit.t*0.5,false,TUNE_FOREST_DETAIL).n;}`);
+    const now = copiesWith(src, "forestQueryFrom", "earth-trace", "main");
+    expect(copiesWith(back, "forestQueryFrom", "earth-trace", "main")).toBe(now + 1);
   }, 30_000);
 });
 
@@ -221,7 +222,6 @@ describe("what a kernel's constants make dead, out of its source", () => {
       expect(copiesWith(src, fn, "earth-orbit", "main"), fn).toBe(0);
   });
   test("the scenery's kernels keep it (the guard sees something)", () => {
-    expect(copiesWith(src, "worldSceneryOn", "earth-raster", "shade")).toBe(1);
     expect(copiesWith(src, "worldSceneryOn", "earth-trace", "main")).toBe(1);
   });
   test("witness: the scenery's early return alone, as before the fourth lot, leaves its body in the orbit's kernel", () => {
@@ -230,9 +230,8 @@ describe("what a kernel's constants make dead, out of its source", () => {
     const back = src.replace(one, "  return worldSceneryOn(dW,tMax,rnd);");
     expect(copiesWith(back, "worldSceneryOn", "earth-orbit", "main")).toBe(1);
   }, 30_000);
-  test("shade (the Earth near with its maps — EARTH_MAPS_ON): no other world's ground", () => {
-    expect(copiesWith(src, "otherGround", "earth-raster", "shade")).toBe(0);
-    // (witness: the constant off, as before, the other ground is back)
-    expect(copiesWith(src, "otherGround", "earth-raster", "shade", { EARTH_MAPS_ON: 0 })).toBe(1);
+  test("the rays' kernel over the raster (shade, retired on 23 Dec 2026: a third of the profile's code for no pixel) is not back", () => {
+    expect(src).not.toMatch(/^fn shade\(/m);
+    expect(PROFILES.flatMap((p) => p.entries as string[])).not.toContain("shade");
   });
 });

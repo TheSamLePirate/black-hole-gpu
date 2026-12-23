@@ -250,11 +250,11 @@ const WAITING = new Set([
   // no « // Duration: » line; no « // Done when: » line
   "raster-flight.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line; runs through cases without app.scenario(label)
   "raster-motion.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line; runs through cases without app.scenario(label)
-  "raster-paths.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
+
   "raster-primary.e2e.test.ts", // runs through cases without app.scenario(label)
   // runs through cases without app.scenario(label)
   "raster-roads.e2e.test.ts", // no « // Duration: » line
-  "raster-shade-ablation.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line
+
   "rates.e2e.test.ts", // no « // Duration: » line; no « // Done when: » line; runs through cases without app.scenario(label)
   // no « // Duration: » line
   "refraction-wgs84.e2e.test.ts", // no « // Duration: » line

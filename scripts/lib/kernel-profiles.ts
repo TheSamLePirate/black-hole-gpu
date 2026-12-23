@@ -49,7 +49,6 @@ const NEAR_NONE = 4 << NEAR_KIND_SHIFT;
 const NEAR_MOONS = 7 << NEAR_KIND_SHIFT;
 const NEAR_MAPPED_AIRLESS = 8 << NEAR_KIND_SHIFT;
 const RASTER_ENTRIES: TracerEntry[] = [
-  "shade",
   "shadeMark",
   "shadeLite",
   "shadeLiteFinish",

@@ -182,13 +182,7 @@ override HAS_TERRAIN_RASTER: bool = false; // the raster patch's distances (syst
 // companion kernels — the raster draws the near ground; the trace draws the sky, the far ground beyond the raster's rings
 // (sub-pixel there) and, while the raster's kernels compile, a coarser ground (docs/PLAN-LEAN-TRACER-KERNELS.md P4)
 override NEAR_DETAIL: bool = true;
-// the relief's procedural detail under the map's cell (earthDetail) alone: off in the raster's leftovers' kernel (shade, the
-// material on — renderer.rasterLite): its ground's heights are the terrain cache's, which has it; its marches' steps and the
-// relief's shadows then the map's — half its size gone, the scenery's trees and buildings kept
-override GROUND_DETAIL: bool = true;
-// the kernel shades the Earth's near ground only with its maps on (shade: it returns before earthNear unless the near body is the
-// Earth and earthOn()): earthLook's ground then always the Earth's own, otherGround out of it (EW2's fourth lot, 22 Dec 2026)
-override EARTH_MAPS_ON: bool = false;
+
 // the body near the camera, for the camera's rays (main, discs): 0 any — both paths —, 1 the Earth, 2 another world with
 // air (Mars), 3 a world without air not drawn from a map (Gargantua's worlds, a star), 4 none, 5 Titan (an air world — 2's paths
 // — whose relief is procedural: titanRelief, out of the others' kernels and theirs out of its own — PLAN-PLANETES-AAA P8), 6
@@ -340,16 +334,7 @@ override TUNE_TILE_PRE: u32 = 1u;
 // (the camera rays' crowns carved by their leaves within this many metres — forestQuery's detail; 0: the plain shapes, a
 // measure of what the carving's sphere tracing costs)
 override TUNE_FOREST_DETAIL: f32 = 220.0;
-// (the raster's shaded sample's footprint [px]: 0 the square it stands for — √ of its shading rate: 2 at one pixel in 2 × 2,
-// its detail filtered to the area it is spread over —; 1 a pixel's own, a measure)
-override TUNE_RASTER_FOOT: f32 = 0.0;
-// (1: the raster's pixels shade drew coloured by the way their scenery was found — red the tree the instance named, hit;
-// blue that tree missed, the grid walked; green no instance, no walk; white the walk as before (no raster scenery) — a measure)
-override TUNE_RASTER_PATHS: u32 = 0u;
-var<private> RASTER_PATH: u32 = 0u;
-// (TUNE_RASTER_PATHS 2: the raster's pixels by how their ground was found — red the hint's bracket refined, green the march
-// over the grazing window before it, blue the whole march, the hint not bracketing; their light kept as shading)
-var<private> HINT_PATH: u32 = 0u;
+
 // (earthMarchHinted's grazing window: where earthNear's march starts when it returns -4)
 var<private> HINT_FROM: f32 = 0.0;
 // (the raster hint's grazing limit: a ray lower than this sine over the ground below the hint is marched as before — 0: never,
@@ -364,9 +349,7 @@ override TUNE_HINT_ITER: u32 = 10u;
 // (the far rings' hints — the relief's cache a level coarser each, its cells four times wider: their error over the near
 // patch's this many times a level — the bands the hint is trusted within widened as much)
 override TUNE_RING_TOL: f32 = 2.5;
-// (the far rings' pixels shaded at the raster's rate over this — 2: one cycle of its pattern in two, as sparse as the sky's
-// rays at ×4 that found that ground before; 1: as the patch's)
-override TUNE_RING_RATE: u32 = 2u;
+
 // (1: Gargantua's bodies far from a step rejected before their place at its end — 0: each worked out, a measure)
 override TUNE_BODY_REJECT: u32 = 1u;
 // (measures — the Earth's ground shading, a part of it left out: 1 the relief's own normal near, 2 its shadows, 4 the
@@ -379,8 +362,8 @@ override TUNE_GSKIP: u32 = 0u;
 override TUNE_RING_SHINE_N: u32 = 4u;
 // (0: the coastal swell field's reading compiled out of the water's kernels — a measure of what its presence costs, PLAN-MER-WEBGPU L2)
 override TUNE_SWELL: u32 = 1u;
-// (the scenery's parts left out, to measure them — tests/e2e/raster-shade-ablation: 1 the camera ray's buildings, 2 the trees'
-// look, 4 the OSM surfaces under the ground; 8 the buildings' raster boxes ignored — every ray its BVH, as before)
+// (the scenery's parts left out, to measure them: 1 the camera ray's buildings, 2 the trees' look, 4 the OSM surfaces under the
+// ground)
 override TUNE_SC_SKIP: u32 = 0u;
 // (the ray's work by kind: 0 the ground's march steps (the Earth's, a world's), 1 the ground's heights read (earthH,
 // relief), 2 its shadows' steps, 3 the clouds' steps (the volume's, the weather's), 4 the air's (the auroras'), 5 the
@@ -9069,7 +9052,7 @@ fn earthHeightExactG(q: vec3f, foot: f32) -> f32 {
   if (HAS_RWY) { g = runwayGrade(q); }
   let h0 = mix(hr.x, g.z, runwayLevelOver(g.y, hr.x));
   if (g.w >= 1.0) { return max(h0, 0.0); }
-  if (NEAR_DETAIL && GROUND_DETAIL) { return max(h0 + (1.0 - g.w) * earthDetail(q, h0, foot, hr.y), 0.0); }
+  if (NEAR_DETAIL) { return max(h0 + (1.0 - g.w) * earthDetail(q, h0, foot, hr.y), 0.0); }
   return max(h0, 0.0);
 }
 // BEGIN_TERRAIN_CACHE (system/terrain-cache.ts supplies the existing table lookup)
@@ -9105,13 +9088,13 @@ fn earthHeightStepG(q: vec3f, foot: f32) -> f32 {
   if (P.tiles.w > 0.5) {
     let hr = earthH(q, foot, true);
     let h1 = mix(hr.x, g.z, runwayLevelOver(g.y, hr.x));
-    if (NEAR_DETAIL && GROUND_DETAIL) { return max(h1 + (1.0 - g.w) * earthDetail(q, h1, max(foot * 4.0, 1.0), hr.y), 0.0); }
+    if (NEAR_DETAIL) { return max(h1 + (1.0 - g.w) * earthDetail(q, h1, max(foot * 4.0, 1.0), hr.y), 0.0); }
     return max(h1, 0.0);
   }
   let texelM = EARTH_RM * TAU / f32(textureDimensions(earthElev).x);
   let hm = textureSampleLevel(earthElev, bgSamp, earthUV(q), max(log2(max(foot, 1.0) / texelM), 0.0)).r;
   let h0 = mix(hm, g.z, runwayLevelOver(g.y, hm));
-  if (NEAR_DETAIL && GROUND_DETAIL) { return max(h0 + (1.0 - g.w) * earthDetail(q, h0, max(foot * 4.0, 1.0), texelM), 0.0); }
+  if (NEAR_DETAIL) { return max(h0 + (1.0 - g.w) * earthDetail(q, h0, max(foot * 4.0, 1.0), texelM), 0.0); }
   return max(h0, 0.0);
 }
 // the relief's own normal at q, no finer than the footprint
@@ -9196,7 +9179,7 @@ fn earthHorizonLight(gq: vec3f, h: f32, L: vec3f, foot: f32) -> f32 {
 // steps growing by a sixth (by a third, a grazing Sun's ray stepped over the crests between them: lit lines
 // across the shade), softened by how close the ray passes over the ground (a penumbra); foot [m]
 fn earthTerrainShadow(p: vec3f, Ls: vec3f, foot: f32) -> f32 {
-  // (the raster's pixels — shade —: the march to the near reach, the relief's shadow map past it, the march resumed where
+  // (the raster's pixels: the march to the near reach, the relief's shadow map past it, the march resumed where
   // the Sun's ray leaves the map's patch — terrain-raster-hint.ts withSunShadow)
   var far = vec4f(-1.0, 0.0, 0.0, 3e38);
   if (SHADOW_REL_ON) { far = sunShadowFar(SHADOW_REL); }
@@ -9405,33 +9388,28 @@ fn rasterAO(px: vec2f) -> f32 { return 1.0; }
 fn treeShadowAt(p: vec3f, nl: f32) -> f32 { return -1.0; }
 fn buildingShadowAt(p: vec3f) -> f32 { return -1.0; }
 // END_TREE_SHADOW
-// (shade's ground point from the camera, the Earth's axes [m] — the relief's shadow map's lookup —, set by earthNear)
+// (the ground point from the camera, the body's axes [m] — the relief's shadow map's lookup)
 var<private> SHADOW_REL: vec3f = vec3f(0.0);
 var<private> SHADOW_REL_ON: bool = false;
 // (the ground's normal at SHADOW_REL, the body's axes — the bodies' (nearShadow): the shadow map's reach by its slope to the
 // Sun, terrain-raster-hint.ts sunShadowFar —; zero: none, the Earth's)
 var<private> SUN_N: vec3f = vec3f(0.0);
-// (shade's own rays: their ground point handed to the relief's shadow map)
+// (the water's kernels over the raster: their reflections read the raster's own image)
 var<private> RASTER_SHADE: bool = false;
 // the raster patch's distance [m] along this sample's ray, 0 where it does not cover it (main sets it)
 var<private> RHINT: f32 = 0.0;
-// the hint's error over the near patch's (1; its far rings', coarser by 4 a level: TUNE_RING_TOL a level — main and shade set it)
+// the hint's error over the near patch's (1; its far rings', coarser by 4 a level: TUNE_RING_TOL a level — main sets it)
 var<private> RHINT_TOL: f32 = 1.0;
 fn rasterHintTol(px: vec2f) -> f32 { return pow(TUNE_RING_TOL, terrainRasterLevelStep(px)); }
 // The raster's primary visibility (earthPipeline "raster", docs/PLAN-RENDU-RASTER-AAA.md étape 1): the pixels the patch
-// covers are shaded one a pixel by the kernel shade, not traced by main (renderer: mouthList[1].y)
+// covers are shaded one a pixel by the material — shadeLite, shadeWater —, not traced by main (renderer: mouthList[1].y)
 // (the walker on the Earth: the traced pipeline — its march meets the walking grid the feet stand on —; P.walk[0].w 2: the grid sent,
 // the raster kept — renderer.walkRasterOn, PLAN-J5 J5-3's measure)
 fn rasterPrimary() -> bool { return HAS_TERRAIN_RASTER && P.mouthList[1].y > 0.5 && (P.walk[0].w < 0.5 || P.walk[0].w > 1.5); }
-// moments.x of a pixel shade wrote (post.wgsl gatherH leaves it out of the stale pixels' reconstruction: the ground's
+// moments.x of a pixel the raster's shading wrote (post.wgsl gatherH leaves it out of the stale pixels' reconstruction: the ground's
 // dense samples bled into the sky's sparse ones at the horizon); above any Σ luminance² a realtime frame writes there
 const RASTER_MARK = 1e30;
-// The scenery's instance the raster drew at the pixel shade works on (terrainRasterId: a tree, its cell + 1; 0 none) and
-// whether the raster drew the scenery at all this frame (then a pixel with none has no tree before its ground — étape 1b)
-var<private> RASTER_ID: u32 = 0u;
-// (a building's raster box covers this pixel — terrainRasterBuilding —: its BVH tested there alone)
-var<private> RASTER_BLD: bool = true;
-var<private> RASTER_SCENERY: bool = false;
+
 
 // The ground's clearance (as the march's f) at t along the ray from ro: the full relief, as the crossing's refinement reads it.
 fn marchClear(A: vec3f, o: vec3f, e: f32, rd: vec3f, t: f32, fpK: f32) -> f32 {
@@ -9473,7 +9451,7 @@ fn earthMarchHinted(ro: vec3f, rd: vec3f, fpK: f32, tM: f32, kM: f32) -> f32 {
   // else, a ridge there after all: the whole march, as before)
   if (sinG < TUNE_HINT_GRAZE) {
     if (TUNE_GRAZE_WINDOW <= 0.0) { return -3.0; }
-    HINT_PATH = 2u;
+
     let W = (25.0 + 0.004 * tM) * RHINT_TOL / max(sinG, 0.01) * TUNE_GRAZE_WINDOW / kM;
     let ts = tH - W;
     if (ts <= 0.0 || marchClear(A, o, e, rd, ts, fpK) <= 0.0) { return -3.0; }
@@ -9483,7 +9461,7 @@ fn earthMarchHinted(ro: vec3f, rd: vec3f, fpK: f32, tM: f32, kM: f32) -> f32 {
     return -4.0;
   }
   // (a pixel's footprint there, the patch's own few metres: the vertical band the hint is trusted within)
-  HINT_PATH = 1u;
+
   let eps = (5.0 + 2.0 * tM * fpK) * RHINT_TOL;
   let dm = clamp(eps / sinG, 3.0, (0.02 * tM + 3.0) * RHINT_TOL);
   let dt = dm / kM;
@@ -11787,35 +11765,11 @@ fn worldSceneryOn(dW:vec3f,tMax:f32,rnd:f32)->f32 {
   // the same polynomial: sceneryLiftM)
   let d=sceneryLocal(dW);let o=P.scenery[3].xyz-vec3f(0.0,0.0,sceneryLiftM(min(tMax,P.scenery[1].w)));
   SC_SAMPLE=rnd;SC_POINT=o+d*tMax;SC_DISTANCE=tMax;
-  // (the raster's buildings — their boxes: a pixel none covers has no building before its ground —; else the BVH walked)
-  let bld=!RASTER_SCENERY || RASTER_BLD || (TUNE_SC_SKIP&8u)!=0u;
-  // (no building here: a miss at the full reach — the trees' bound —, no BVH walked)
+
   let lim=min(tMax,P.scenery[1].w);
   var hit=SceneryHit(lim,vec3f(0.0),vec3f(0.0),-1.0,0.0,0u,vec2f(0.0));
-  if((TUNE_SC_SKIP&1u)==0u && bld){hit=sceneryQuery(o,d,lim,false);}
-  // (the raster's scenery — étape 1b —: the tree its instance drew at this pixel tested alone; a pixel it drew none at has
-  // no tree before its ground; the instance's proxy wider than its tree there — a carved crown's gap —: the grid walked)
-  var tree=ForestHit(hit.t,vec3f(0.0),0u,0u,vec3f(0.0),0.0,0.0,1.0);
-  RASTER_PATH=3u;
-  // (the grid walked at one call site — from the instance's start, or the whole ray: forestQuery is forestQueryFrom from 0 —:
-  // every call site is a copy the compiler builds, EW2's fourth lot)
-  var walkO=o;var walkS=0.0;var walk=false;
-  if(RASTER_SCENERY){
-    RASTER_PATH=2u;
-    if(RASTER_ID>0u){
-      let F=u32(forestData(2u).x);
-      if(F>0u){
-        let hd=forestHead(F);let k=i32(RASTER_ID-1u);
-        // (the tree lifted by Λ at its own distance, as its raster drew it — not the ground's: sceneryTreeLite, 25 Nov 2026)
-        let ts=forestCandidateStart(P.scenery[3].xyz,d,k%max(hd.w,1),k/max(hd.w,1),hd);
-        let oT=P.scenery[3].xyz-vec3f(0.0,0.0,sceneryLiftM(min(ts,P.scenery[1].w)));
-        let c=forestCandidate(oT,d,k%max(hd.w,1),k/max(hd.w,1),TUNE_FOREST_DETAIL,hd);
-        if(c.t>0.0 && c.t<hit.t){tree=c;RASTER_PATH=0u;}
-        else{walkO=oT;walkS=ts;walk=true;RASTER_PATH=1u;}
-      }
-    }
-  }else{walk=true;}
-  if(walk){tree=forestQueryFrom(walkO,d,walkS,hit.t,false,TUNE_FOREST_DETAIL);}
+  if((TUNE_SC_SKIP&1u)==0u){hit=sceneryQuery(o,d,lim,false);}
+  let tree=forestQuery(o,d,hit.t,false,TUNE_FOREST_DETAIL);
   if(tree.kind>0u){
     let p=P.scenery[3].xyz+d*tree.t-vec3f(0.0,0.0,sceneryLiftM(min(tree.t,P.scenery[1].w)));
     SC_POINT=p;SC_DISTANCE=tree.t;
@@ -14197,8 +14151,7 @@ fn earthLook(k: u32, ro: vec3f, rd: vec3f, tHit: f32, Ls: vec3f, E: vec3f, gx: v
       // Mars's, Titan's, Venus's — never the Earth, its ground there a second copy of earthLookFar's, a fifth of the kernel,
       // that D3D12's compiler built for nothing — EW2, docs/PLAN-REGLAGES-MACHINES.md)
       G = earthGround(q, rd, Ls, E, earthFoot(q, rd, gx, fp), earthFoot(q, rd, gy, fp), max(airHeight(ph) - geoidN(geoQ(q)), 0.0));
-    } else if (!EARTH_MAPS_ON) {
-      // (never in shade — EARTH_MAPS_ON: the Earth near with its maps, s.earth true there)
+    } else {
       G = otherGround(k, airPhysicalNormal(q), airPhysicalDirection(rd), airPhysicalDirection(Ls), E, fp);
     }
   }
@@ -14480,7 +14433,7 @@ fn earthNear(look: vec3f, rnd: f32, k: u32) -> EarthNear {
     // (-4: the grazing window's march from HINT_FROM — earthMarchHinted —, else -3: the whole march; one call site of it)
     if (t < -2.5) {
       var tFrom = 0.0;
-      if (t < -3.5) { tFrom = HINT_FROM; } else { HINT_PATH = 3u; }
+      if (t < -3.5) { tFrom = HINT_FROM; }
       t = earthMarchFrom(ro, rd, pixFoot(), tFrom);
     }
   }
@@ -14635,12 +14588,9 @@ fn earthNear(look: vec3f, rnd: f32, k: u32) -> EarthNear {
   WX_Q = normalize(ro);
   EARTH_SHADOW_POINT=look*(max(t,0.0)/m*P.near4.w);
   EARTH_SHADOW_ON = true;
-  SHADOW_REL = toBody(look) * (max(t, 0.0) / m * P.near4.w);
-  SHADOW_REL_ON = RASTER_SHADE && t > 0.0;
   let e = earthLook(k, ro, rd, t, normalize(squashed(toBody(lt.dir), ab)), lt.e, squashed(toBody(P.camRight.xyz), ab), squashed(toBody(P.camUp.xyz), ab),
     0.0, pixFoot(), RNDV.y, P.earth4.w > 0.0);
   EARTH_SHADOW_ON = false;
-  SHADOW_REL_ON = false;
   HD_N_ON = false;
   ALB_TINT = vec3f(1.0);
   REL_SH = 1.0;
@@ -16637,12 +16587,10 @@ fn main(@builtin(global_invocation_id) gid: vec3u, @builtin(local_invocation_id)
   // (realtime, the cockpit's mask — mask.wgsl: moments.x < 0 — over this ray: the cabin hides it, not traced)
   // (−1: under the cockpit's mask, not traced; −2: the cabin there but traced — mask.wgsl)
   let masked = interleaved && inRange && moments[idx].x < -0.5 && moments[idx].x > -1.5;
-  // (the raster's primary visibility: a ray whose pixel the patch covers is shade's, not traced here)
+  // (the raster's primary visibility: a ray whose pixel the patch covers is the material's, not traced here)
   let rasterAt = vec2f(f32(px), f32(py)) + 0.5;
-  // (shade not compiled yet — RASTER_SHADE_LATE_FLAG —: only the material's pixels left, the others traced here)
   let rasterSkip = interleaved && inRange && (rasterPrimary() || DISC_ONLY) && (terrainRasterHint(rasterAt) > 0.0 || terrainRasterId(rasterAt) > 0u) &&
-    !mirageEscapes(rasterRay(rasterAt, u32(P.near1.w)).look) &&
-    (DISC_ONLY || !rasterShadeLate() || rasterLiteTakes(rasterAt, u32(P.near1.w)));
+    !mirageEscapes(rasterRay(rasterAt, u32(P.near1.w)).look);
 
   // Adaptive sampling, per 8×8 tile: the tile keeps sampling while any of its pixels has a relative
   // standard error of the mean (luminance) above the threshold (keeps ray differentials available).
@@ -16875,8 +16823,7 @@ fn rasterDetailOn() -> bool { return (u32(P.mouthList[1].y + 0.5) & RASTER_DETAI
 // footprint; 0: none (no imagery, a tree or a building, the ground unlit — the city's lights at night are not its albedo).
 // Written in moments.x beside the raster's marks (rasterMark, rasterStale).
 fn rasterAlbedo(px: vec2f, k: u32) -> f32 {
-  // (not on the far rings: shaded one cycle in TUNE_RING_RATE, their few samples rebuilt over 4 × 4 cells — the albedo's swap
-  // drew those cells' crosses bright along the horizon, for detail too small to see there)
+  // (not on the far rings: the albedo's swap drew bright crosses along the horizon, for detail too small to see there)
   if (!rasterDetailOn() || terrainRasterId(px) != 0u || P.near3.w > 0.5 || terrainRasterLevelStep(px) > 0.5) { return 0.0; }
   let tM = terrainRasterHint(px);
   if (tM <= 0.0) { return 0.0; }
@@ -16948,115 +16895,15 @@ fn rasterShaded(p: vec2u, rate: u32, f: u32) -> bool {
   if (rate >= 2u) { return (p.x & 1u) == ((p.y + f) & 1u); }
   return true;
 }
-// moments.x of a pixel the raster covers and shade left this frame: shadeMark's — post.wgsl resolve rebuilds it from the
+// moments.x of a pixel the raster covers and the shading left this frame: shadeMark's — post.wgsl resolve rebuilds it from the
 // fresh shaded pixels round it on the same surface (their depths alike), moments.y its nearest surface's depth [M]
 const RASTER_STALE = -3.0;
 
-// The raster's primary visibility (docs/PLAN-RENDU-RASTER-AAA.md étape 1): one thread a pixel — not one a block —, for
-// the pixels the terrain patch covers (its distance, terrainRasterHint), main having left them. The Earth near the
-// camera only (earthNear: its ground found from the patch's distance by two reads and a refinement, its air, clouds,
-// sea and scenery as main has them), none of the relativistic integrator: the kernel compiles what earthNear calls and
-// no more. Written as main writes a realtime ray (accum, moments, stamps), so the reconstruction, the temporal
-// reprojection and the light meter read it as they read the rays; moments.x RASTER_MARK keeps it out of gatherH.
-// A pixel whose ground the refinement does not find (the hint off the relief, or the sky through a gap) is left
-// unwritten: stale, it is rebuilt from the fresh samples round it as main's skipped rays are.
-// At a shading rate above 1 (earthRasterShading), a thread a pixel of the frame's pattern only — the threads packed, no
-// lane idle beside a shaded one —; the others are shadeMark's.
-@compute @workgroup_size(8, 8)
-fn shade(@builtin(global_invocation_id) gid: vec3u) {
-  let W = u32(P.res.x);
-  let H = u32(P.res.y);
-  let rate = rasterRate();
-  let px = rasterPixel(gid.xy, rate, P.frame.x);
-  if (!rasterPrimary() || !HAS_BODIES || P.near0.w < 0.5 || px.x >= W || px.y >= H) { return; }
-  let k = u32(P.near1.w);
-  if (!isEarth(k) || !hasAir(k) || !earthOn()) { return; }
-  let idx = px.y * W + px.x;
-  // (the terrain's pixels and the scenery's — a tree against the sky too)
-  let centre = vec2f(px) + 0.5;
-  RASTER_ID = terrainRasterId(centre);
-  RASTER_BLD = terrainRasterBuilding(centre);
-  if (terrainRasterHint(centre) <= 0.0 && RASTER_ID == 0u) { return; }
-  // (the ground shadeLite shades at every pixel: not here — but a bridge's box: its deck the rays', shadeLite the water about it)
-  if (rasterLiteTakes(centre, u32(P.near1.w)) && !terrainRasterBridge(centre)) { return; }
-  RASTER_SCENERY = P.mouthList[1].z > 0.5;
-  RASTER_SHADE = true;
-  // (the clouds before this pixel's surface: the cloud pass's, read back, not marched again)
-  CLOUDS_BUFFERED = cloudsBuffered(centre, terrainRasterDepth(centre));
-  // (under the cockpit's mask: the cabin there)
-  if (moments[idx].x < -0.5 && moments[idx].x > -1.5) { return; }
-  let flags = P.frame.z;
-  let frameStamp = P.frame.x;
-  // (a far ring's pixel — the ground there coarse, far, small —: shaded one cycle of the pattern in TUNE_RING_RATE, its 4 × 4
-  // cells taking turns — a checkerboard turned each cycle: as many shaded every frame —, left as shadeMark leaves the
-  // others the rest)
-  let cell = px / 4u;
-  if (TUNE_RING_RATE > 1u && rate > 1u && terrainRasterLevelStep(centre) > 0.5 && RASTER_ID == 0u &&
-      (cell.x + cell.y + frameStamp / rate) % TUNE_RING_RATE != 0u) {
-    moments[idx] = vec2f(RASTER_STALE, terrainRasterDepth(centre) / EARTH_RM * bodyRadius(k));
-    return;
-  }
-  let temporal = (flags & FLAG_TEMPORAL) != 0u;
-  // (the footprint of the square the sample stands for — a pixel at every pixel, 2 × 2 at one in four: its detail filtered to
-  // the area its colour is spread over, not a block's)
-  let foot = select(sqrt(f32(rate)), TUNE_RASTER_FOOT, TUNE_RASTER_FOOT > 0.0);
-  FOOT_NEAR = foot;
-  FOOT_FAR = foot;
-  FOOT = foot;
-  var jit = vec2f(0.0);
-  if (temporal) { jit = select(gaussJitter(hash4(vec3u(px, frameStamp)).xy), rasterJitter(frameStamp), rasterHalton()); }
-  RNDV = blueDraws(vec2u(px), frameStamp);
-  let rnd = RNDV.z;
-  let pos = vec2f(px) + 0.5 + jit;
-  let ndc = vec2f(2.0 * pos.x / P.res.x - 1.0, 1.0 - 2.0 * pos.y / P.res.y);
-  let look = normalize(P.camFwd.xyz + ndc.x * P.cam.w * P.camRight.w * P.camRight.xyz + ndc.y * P.cam.w * P.camUp.xyz);
-  if ((flags & FLAG_AERIAL) != 0u) { AP_UV = pos / P.res.xy; }
-  // (the patch's distance at the pixel's own texel: drawn along this very ray when the raster is jittered with it)
-  RHINT = terrainRasterHint(select(pos, centre, rasterHalton()));
-  RHINT_TOL = rasterHintTol(select(pos, centre, rasterHalton()));
-  RND = RNDV.z;
-  REFR_DELTA = 0.0;
-  REFR_DR = 0.0;
-  REFR_DB = 0.0;
-  REFR_STRETCH = 1.0;
-  LAST_OCEAN = 0.0;
-  let e = earthNear(look, rnd, k);
-  RHINT = 0.0;
-  RASTER_ID = 0u;
-  RASTER_BLD = true;
-  RASTER_SCENERY = false;
-  RASTER_SHADE = false;
-  AP_UV = vec2f(-1.0);
-  if (e.t <= 0.0) { return; }
-  var col = e.col;
-  if (COST_VIEW > 0u) { col = costHeat(); }
-  if (TUNE_RASTER_PATHS == 1u) {
-    col = array<vec3f, 4>(vec3f(1.0, 0.0, 0.0), vec3f(0.0, 0.0, 1.0), vec3f(0.0, 1.0, 0.0), vec3f(1.0))[min(RASTER_PATH, 3u)];
-  }
-  if (TUNE_RASTER_PATHS == 2u) {
-    let tint = array<vec3f, 4>(vec3f(0.6), vec3f(1.0, 0.15, 0.1), vec3f(0.15, 1.0, 0.2), vec3f(0.2, 0.35, 1.0))[min(HINT_PATH, 3u)];
-    col = tint * (0.3 + luminance(col));
-  }
-  HINT_PATH = 0u;
-  if (isNan(col.r + col.g + col.b)) { col = vec3f(0.0); }
-  // (its albedo where the surface shaded is the patch's — not a windsock, a building or a craft the march met before it —, read
-  // along its own jittered ray, as its colour: the two of one point — the temporal pass accumulates the albedos' jittered reads,
-  // the texture antialiased)
-  let dM = e.t * bodyRadius(k);
-  let hM = terrainRasterDepth(centre) / EARTH_RM * bodyRadius(k);
-  let alb = select(0.0, rasterAlbedo(pos, k), abs(dM - hM) < 0.03 * hM);
-  let old = accum[idx];
-  if (temporal && stamps[idx] >= P.frame.y && old.a > 0.0) { col = mix(old.rgb / old.a, col, P.ext.w); }
-  accum[idx] = vec4f(col, 1.0);
-  moments[idx] = vec2f(rasterMark(alb, LAST_OCEAN), dM);
-  stamps[idx] = frameStamp;
-}
 
-
-// The pixels the raster covers that shade leaves this frame (a shading rate above 1): their nearest surface's depth (the
+// The pixels the raster covers that the material leaves this frame (a shading rate above 1): their nearest surface's depth (the
 // visibility target's b, the ground's or a tree's proxy) and the mark that has resolve rebuild them, their colour and stamp
 // left as they were. One cheap thread a pixel — every pixel: a mark an earlier frame left where the raster no longer covers
-// (the camera turned to the sky) or where shade found no ground this frame (the sky through a gap, a silhouette) is taken
+// (the camera turned to the sky) or where the material found no ground this frame (the sky through a gap, a silhouette) is taken
 // off — resolve would rebuild that pixel as the ground it showed —, the pixel then the rays' (rebuilt from their samples).
 @compute @workgroup_size(8, 8)
 fn shadeMark(@builtin(global_invocation_id) gid: vec3u) {
@@ -17075,7 +16922,7 @@ fn shadeMark(@builtin(global_invocation_id) gid: vec3u) {
       moments[idx] = vec2f(0.0, m.y);
     } else if (on && d <= 0.0 && m.x > 1e29 && m.y < 5e8 && stamps[idx] != P.frame.x) {
       // (and a shaded mark of an earlier frame where the raster covers nothing now — the sky where a crown stood —: taken off too.
-      // resolve keeps a mark written within two frames as the raster's own colour — the ground under the horizon, which shade
+      // resolve keeps a mark written within two frames as the raster's own colour — the ground under the horizon, which the shading
       // may not find a frame (docs/progress/HORIZON-FLICKER.md) —, and kept the crown there: a copy a frame's travel behind each
       // tree in a pan, two or three of them — PROBLEMES « Toulon-Hyères : copies en chevrons », 3 Dec 2026. A disc's sky, depth
       // 1e9, main's own this frame, kept. Its stamp too: the pixel the sky's, rebuilt from the rays round it)
@@ -17092,7 +16939,7 @@ fn shadeMark(@builtin(global_invocation_id) gid: vec3u) {
     moments[idx] = vec2f(rasterStale(0.0), d / P.near4.w * bodyRadius(k));
     return;
   }
-  // (its albedo read through a jittered point of the pixel, as shade's rays are: the temporal pass accumulates them — read at
+  // (its albedo read through a jittered point of the pixel, as the shaded ones are: the temporal pass accumulates them — read at
   // the centre every frame, the texture aliased, flickering under the motion, the most where the ground grazes, at the horizon)
   var jit = vec2f(0.0);
   if ((P.frame.z & FLAG_TEMPORAL) != 0u) {
@@ -17107,13 +16954,12 @@ fn shadeMark(@builtin(global_invocation_id) gid: vec3u) {
 // grids 1.2 m … 2.4 km apart: no march from its distance), its normal the mesh's from the neighbouring pixels' distances,
 // its colour the imagery read anisotropically, its light the Sun's and the sky's, its shadows read from the maps (the
 // relief's, the trees' and buildings', the clouds'), its air from the aerial table, its clouds from the cloud pass. The
-// sea and the scenery stay shade's (at the governor's rate).
-// renderer.rasterLite, mouthList[1].y + 128.
+// sea is shadeWater's. (The rays' own kernel over the raster — shade, PLAN-RENDU-RASTER-AAA étape 1 — drew what the material left:
+// nothing since J9; retired on 23 Dec 2026.)
+// renderer.rasterLiteNow, mouthList[1].y + 128.
 const RASTER_LITE_FLAG = 128u;
 fn rasterLiteOn() -> bool { return (u32(P.mouthList[1].y + 0.5) & RASTER_LITE_FLAG) != 0u; }
-// the material's on, the leftovers' kernel (shade) not compiled yet: the pixels the material does not take are main's
-const RASTER_SHADE_LATE_FLAG = 1024u;
-fn rasterShadeLate() -> bool { return (u32(P.mouthList[1].y + 0.5) & RASTER_SHADE_LATE_FLAG) != 0u; }
+
 struct RasterRay { look: vec3f, rd: vec3f, kM: f32 };
 // the camera ray through an image point [px]: its look (the camera's frame), its unit direction in the squashed space, and
 // how many metres of the physical ray a unit of it is

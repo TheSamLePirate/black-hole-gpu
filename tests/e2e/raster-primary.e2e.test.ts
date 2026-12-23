@@ -140,7 +140,7 @@ test.skipIf(!E2E)(
           images[mode.name] = readPng(new Uint8Array(require("node:fs").readFileSync(f)));
         }
         const sumOf = (m: string) =>
-          ["trace", "earth shade (raster)", "terrain raster visibility"].reduce((a, k) => a + (passes[m]![k] ?? 0), 0);
+          ["trace", "earth lite (raster)", "terrain raster visibility"].reduce((a, k) => a + (passes[m]![k] ?? 0), 0);
         const row = {
           pose: pose.name,
           full: FULL,

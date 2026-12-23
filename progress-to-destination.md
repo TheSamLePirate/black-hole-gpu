@@ -25,7 +25,11 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 22 déc. 22:45 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 23 déc. 02:45 UTC)
+
+**Shaders de la Terre plus légers (23 déc., branche `worktree-shaders-legers`, demande de Sam)** — lot 1 fait : le noyau `shade`,
+compilé et jamais lancé, est retiré ; les noyaux de la Terre raster à froid passent de 48,2 à 38,6 s sur M1 Max, image égale au bruit
+près. Non mesuré sous Windows. Suite : le sol lointain hors de `main` (lot 2), puis la sonde `env` (lot 3).
 
 **Usine de données (22 déc., analyse + U0)** — [ANALYSE-USINE-DONNEES](docs/ANALYSE-USINE-DONNEES-2026-12-22.md). U0 a été
 mesuré sur M1 Max : le paquet Luxembourg retire de 3 à 10 fois le calcul des cellules et donne 2,5 fois plus de triangles
@@ -286,6 +290,24 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-23 02:45 UTC — Les shaders de la Terre allégés, lot 1 : le noyau `shade` retiré (§8, §18, EW2 ; demande de Sam)
+
+- Contribution à la destination : des compilations plus courtes en vol sur la Terre, à image égale (§8). Première étape du chantier
+  « shaders plus légers » (branche `worktree-shaders-legers`).
+- Réalisé : `shade`, le noyau des rayons qui dessinait les pixels laissés par le matériau, est retiré (`trace.wgsl`, `renderer.ts`,
+  `tracer-kernels.ts`), avec ses leviers (`rasterLite`, `leanShade`, `shadeKernel`, `shadeSkip`), son bit `RASTER_SHADE_LATE` et ses
+  constantes (`GROUND_DETAIL`, `EARTH_MAPS_ON`, `TUNE_RASTER_FOOT`, `TUNE_RASTER_PATHS`, `TUNE_RING_RATE`). Il était compilé dès qu'un
+  décor était là et jamais lancé depuis J9. Deux e2e qui ne mesuraient que lui sont retirés (`raster-paths`, `raster-shade-ablation`).
+  Deux outils nouveaux : `scripts/kernel-cold.ts` (compilation à froid, noyau par noyau) et `probes/earth-views-ab` avec
+  `scripts/earth-views-compare.ts` (image et passes entre deux versions).
+- Preuves : mesuré, M1 Max, à froid, 1 tour — les 15 noyaux de la Terre raster 48,2 → 38,6 s ; les noyaux communs ne bougent pas.
+  Image, A/B/B/A contre `4c0425a47` sur trois vues : ꟻLIP 0,0165 / 0,0086 / 0,0095 entre versions, 0,0163 / 0,0086 / 0,0110 de bruit.
+  `check-wgsl` 111/111, `check:impact`, `check:proofs`, `raster-governor` passent.
+- Limites : non mesuré sous Windows (louis-pc ne répond pas ; `shade` y coûtait 112 s le 22 déc.). Pas de gain par image, attendu : la
+  passe était déjà sautée. Vu au passage, présent avant ce lot : un halo couleur de roche sur le ciel au bord des crêtes (vue
+  `alps-3km`).
+- Suite : lot 2, le sol lointain hors du noyau `main`.
 
 ### 2026-12-22 22:50 UTC — Le titre compile la clé du vol sur la Terre, pas celle de « n'importe quel corps » (§19, EW2)
 

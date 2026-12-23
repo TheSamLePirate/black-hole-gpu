@@ -7,8 +7,8 @@ import { readPng } from "./lib/png";
 // near ground in the traced kernels (renderer.leanMain = false) and without, against the run-to-run noise of the realtime
 // view (the whole kernels twice). Poses: low over Kennedy, 3 km over the Alps (the far ground beyond the raster's rings
 // traced), 12 km (the horizon's mountains), 60 km.
-// RC_FLAG: the renderer's switches compared instead (comma-separated, each on for "lean", off for "whole") — otherUniverseOut,
-// leanShade (the cuts after P10).
+// RC_FLAG: the renderer's switches compared instead (comma-separated, each on for "lean", off for "whole") — otherUniverseOut
+// (the cuts after P10).
 // Duration: ~4–8 min on kerr-mini (the kernels compiled twice).
 // Done when: every pose's three captures are compared.
 

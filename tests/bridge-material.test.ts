@@ -37,17 +37,14 @@ describe("PR4 / review A6 — the deck's surface on the real shader", () => {
     expect(surface).toContain("if(kind!=3.0 && segBridge!=SC_ON_BRIDGE){i++;continue;}");
   });
 
-  test("the deck's and the roads' material is the raster material kernel's (shadeLite) — not the traced ground's (shade, main)", () => {
+  test("the deck's and the roads' material is the raster material kernel's (shadeLite) — not the traced ground's (main)", () => {
     const p = PROFILES.find((x) => x.id === "earth-raster")!;
     const src = tracerSource();
-    const reach = (entry: "shadeLite" | "shade" | "main") =>
-      new Set(new InlineModel(src, profileConstants(p, entry)).reach(tracerEntryPoint(entry)));
+    const reach = (entry: "shadeLite" | "main") => new Set(new InlineModel(src, profileConstants(p, entry)).reach(tracerEntryPoint(entry)));
     expect(reach("shadeLite").has("liteMaterial")).toBe(true);
     expect(reach("shadeLite").has("roadPavement")).toBe(true);
-    for (const e of ["shade", "main"] as const) {
-      expect(reach(e).has("liteMaterial")).toBe(false);
-      expect(reach(e).has("roadPavement")).toBe(false);
-    }
+    expect(reach("main").has("liteMaterial")).toBe(false);
+    expect(reach("main").has("roadPavement")).toBe(false);
   }, 60_000);
 });
 
