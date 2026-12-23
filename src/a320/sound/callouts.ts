@@ -63,6 +63,8 @@ const WARN: { id: keyof Flags; file: string; every: number }[] = [
   { id: "glideslope", file: "glideslope", every: 3 },
   { id: "bankAngle", file: "bank-angle", every: 3 },
 ];
+/** how long a warning is on after its last call [s]: a little past the longest repeat, one call to the next without a gap */
+export const GPWS_HOLD_S = 3.3;
 type Flags = Record<"pullUp" | "terrain" | "sinkRate" | "tooLowGear" | "tooLowFlaps" | "dontSink" | "glideslope" | "bankAngle", boolean>;
 
 export class A320Callouts {

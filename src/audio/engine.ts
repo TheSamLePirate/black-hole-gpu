@@ -1,11 +1,13 @@
 // The sound engine: everything synthesized with the Web Audio API — but an aircraft's own recordings (the A320's,
 // FlightGear's: audio/samples.ts — PLAN-A320 A12), fetched when first heard.
 //
-//   voices ─┬─ beeps (the flight computer) ──────────────┐
-//           ├─ engine (main engine: rumble, roar, sub) ──┤→ listener (cockpit / outside, air) ─┐
-//           ├─ rcs (thruster hiss, valve pops) ──────────┘                                    ├→ master → limiter → out
-//           ├─ ambience (life support, reaction wheels, wind) ────────────────────────────────┤
-//           └─ ui (clicks) ────────────────────────────────────────────────────────────────────┘
+//   sources ─┬─ engine, rcs [engines] (the flown craft) ─────────┐
+//            ├─ worldIn [world] (wind, ground, others) ──────────┴→ listener (cockpit / outside, air) ─┐
+//            ├─ world [world] (thunder, booms, explosions) ──────────────────────────────────────────┤
+//            ├─ alerts, beeps (the panel's place) ───────────────────────────────────────────────────┤→ master → limiter → out
+//            └─ ambience, ui, voice, music ──────────────────────────────────────────────────────────┘
+//   [the channel]: every source is on one channel of the one mixer (audio/mixer.ts), which alone sets the busses' gains — the
+//   volumes, the mute, the lowering under a voice. `ctx.destination` has one connection, here.
 //   a small procedural room (convolution) gives the beeps and the thrusters the cabin they ring in.
 //   the main engine is placed (PLAN-AUDIO S1, audio/space.ts): a panner at its nozzles — equal-power, or HRTF
 //   with headphones —, the air's absorption over the distance, its Doppler from a spectator's view.
@@ -17,7 +19,10 @@
 
 import { IDENT_HZ, MARKERS, type MarkerKind, morseTimes } from "../game/approach-audio";
 import type { CraftVoice } from "../a320/sound/types";
+import type { ToneId } from "./alarms";
+import { type Channel, CHANNELS, type DuckBy, gainsOf, type Mix, outsideVoice } from "./mixer";
 import { CraftVoices, type Ear, SampleBank } from "./samples";
+import { VoiceGroup } from "./voicegroup";
 import type { FilmTape } from "./film-sound";
 import type { RotorVoice } from "./drone-voice";
 
@@ -57,17 +62,70 @@ export type Cue =
   | "scan-on"
   | "scan-off";
 
-export interface Mix {
-  master: number;
-  beeps: number;
-  engines: number;
-  ambience: number;
-  ui: number;
-  /** the voices played here (TARS's — PLAN-TARS T5 —) and the radio's frame round the system's ones (T1) */
-  voice: number;
-  /** the score (PLAN-TARS T4) */
-  music: number;
-}
+export type { Mix } from "./mixer";
+
+/** the busses each channel's gain is set on */
+const BUSSES = {
+  alerts: ["alerts"],
+  voice: ["voice"],
+  engines: ["engine", "rcs"],
+  world: ["world", "worldIn"],
+  ambience: ["ambience"],
+  beeps: ["beeps"],
+  ui: ["ui"],
+  music: ["music"],
+} as const satisfies Record<Channel, readonly string[]>;
+type Bus = (typeof BUSSES)[Channel][number] | "master" | "room" | "listener";
+
+/** a muted sound sleeps after this [ms]: what was sounding is over, the audio thread stops */
+const MUTE_SLEEP_MS = 3000;
+/** a continuous voice nothing asked for since [s] lets go (settle) */
+const STALE_S = 0.3;
+
+/** An alarm's tone: its notes [Hz, at s, for s, …], repeated every `every` s while asked. Each alarm its own, to be told by ear; a
+ *  one-shot's (launch, fuel, fault) is over within audio/alarms.ts ONCE_MS. */
+type Note = [freq: number, at: number, dur: number, o: { level: number; type: OscillatorType; to?: number; partial?: number }];
+export const TONES: Record<ToneId, { every: number; notes: Note[] }> = {
+  // (the RWR's: two tones, fast)
+  missile: {
+    every: 0.26,
+    notes: [
+      [1250, 0, 0.09, { level: 0.22, type: "square" }],
+      [950, 0.11, 0.09, { level: 0.22, type: "square" }],
+    ],
+  },
+  "pull-up": {
+    every: 0.5,
+    notes: [
+      [950, 0, 0.16, { level: 0.2, type: "square" }],
+      [740, 0.2, 0.16, { level: 0.2, type: "square" }],
+    ],
+  },
+  // (a whoop, rising)
+  collision: { every: 0.8, notes: [[480, 0, 0.42, { level: 0.2, type: "sawtooth", to: 1150 }]] },
+  // (three strokes, a rest)
+  master: {
+    every: 1.1,
+    notes: [0, 0.15, 0.3].map((at): Note => [1047, at, 0.1, { level: 0.18, type: "square" }]),
+  },
+  terrain: { every: 1.6, notes: [[880, 0, 0.22, { level: 0.14, type: "triangle", partial: 0.1 }]] },
+  launch: { every: 6, notes: [0, 0.14, 0.28, 0.42].map((at): Note => [1600, at, 0.07, { level: 0.25, type: "square" }]) },
+  // (falling, soft)
+  fuel: {
+    every: 6,
+    notes: [
+      [660, 0, 0.16, { level: 0.2, type: "triangle", partial: 0.1 }],
+      [440, 0.2, 0.26, { level: 0.2, type: "triangle", partial: 0.1 }],
+    ],
+  },
+  fault: {
+    every: 6,
+    notes: [
+      [185, 0, 0.18, { level: 0.2, type: "square" }],
+      [175, 0.2, 0.22, { level: 0.2, type: "square" }],
+    ],
+  },
+};
 
 /** What the thrusters and the cabin are doing now (set every frame by the director). */
 export interface EngineState {
@@ -164,9 +222,36 @@ export class SoundEngine {
   private given: BaseAudioContext | null = null;
   /** the granular worklet loaded (or given up) */
   private granReady: Promise<void> = Promise.resolve();
-  private mix: Mix = { master: 0.7, beeps: 0.8, engines: 0.9, ambience: 0.5, ui: 0.4, voice: 0.9, music: 0.6 };
+  private mix: Mix = {
+    master: 0.7,
+    alerts: 0.8,
+    voice: 0.9,
+    engines: 0.9,
+    world: 1,
+    ambience: 0.5,
+    beeps: 0.8,
+    ui: 0.4,
+    music: 0,
+  };
   enabled = true;
-  private busses!: Record<"master" | "beeps" | "engine" | "rcs" | "ambience" | "ui" | "room" | "listener" | "voice" | "music", GainNode>;
+  private busses!: Record<Bus, GainNode>;
+  /** the parameters' targets last written: a target that has not moved is not written again (`put`) */
+  private wrote = new WeakMap<AudioParam, number>();
+  /** the automations written so far (the measurements) */
+  automations = 0;
+  /** the groups of continuous voices, by name: which are awake (the tests, the panel) */
+  private groups: Record<string, VoiceGroup> = {};
+  /** the panners that stay: their model changed with the headphones */
+  private panners = new Set<PannerNode>();
+  /** when each continuous voice was last asked for [the audio clock, s]: see settle() */
+  private fed: Record<"update" | "other" | "otherDrone" | "traffic" | "gun" | "static", number> = {
+    update: 0,
+    other: 0,
+    otherDrone: 0,
+    traffic: 0,
+    gun: 0,
+    static: 0,
+  };
   /** TARS's voice being said (T5a) */
   private robotSrc: AudioBufferSourceNode | null = null;
   /** TARS's voice cut (a more urgent line) */
@@ -183,28 +268,46 @@ export class SoundEngine {
   voiceGaps = 0;
   /** the voice being played as it comes (playStream), null: none */
   private stream: VoiceStream | null = null;
-  /** the radio's hiss under a line said by radio (PLAN-TARS T1), its band */
-  private radioHiss: { g: GainNode; src: AudioBufferSourceNode } | null = null;
+  /** the radio's hiss under a line said by radio (PLAN-TARS T1), its band; under the line now, and the blackout's static: the
+   *  louder of the two is heard */
+  private radioHiss: GainNode | null = null;
+  private hissLine = 0;
+  private hissStatic = 0;
   private listenerLP!: BiquadFilterNode;
-  private white!: AudioBuffer;
-  private brown!: AudioBuffer;
-  private slow!: AudioBuffer;
-  private eng: {
+  /** the noises, each made when first wanted */
+  private noises = new Map<string, AudioBuffer>();
+  private get white() {
+    return this.noiseOf("white", 2);
+  }
+  private get brown() {
+    return this.noiseOf("brown", 4);
+  }
+  private get slow() {
+    return this.noiseOf("slow", 4);
+  }
+  private noiseOf(kind: "white" | "brown" | "slow", seconds: number) {
+    let b = this.noises.get(kind);
+    if (!b) this.noises.set(kind, (b = this.noise(this.ctx!, seconds, kind)));
+    return b;
+  }
+  /** the rocket's structure shaking (its sub), and its filtered noises where the worklet is not to be had */
+  private eng: { g: VoiceGroup; sub: GainNode; subOsc: OscillatorNode } | null = null;
+  private engNoise: {
+    g: VoiceGroup;
     rumble: GainNode;
     rumbleLP: BiquadFilterNode;
     roar: GainNode;
     roarBP: BiquadFilterNode;
-    sub: GainNode;
-    subOsc: OscillatorNode;
     crackle: GainNode;
   } | null = null;
-  private rcsV: { gain: GainNode; bp: BiquadFilterNode; pan: StereoPannerNode } | null = null;
-  /** the engine's place: its panner, the air's low-pass after it; the pitches its Doppler shifts */
-  private engSpace: { panner: PannerNode; air: BiquadFilterNode; detune: AudioParam[] } | null = null;
+  private rcsV: { g: VoiceGroup; gain: GainNode; bp: BiquadFilterNode; pan: StereoPannerNode } | null = null;
+  /** the engine's place: its panner, the air's low-pass after it; its Doppler [cents] */
+  private engSpace: { panner: PannerNode; air: BiquadFilterNode; cents: number } | null = null;
   /** headphones: the panners in HRTF (else equal-power) */
   private hrtf = false;
   /** the attitude thrusters' clusters (S3): a hiss and a panner each, its level last frame (the valves) */
   private clusters: { gain: GainNode; panner: PannerNode; was: number }[] = [];
+  private clusterG: VoiceGroup | null = null;
   /** the cabin (S4): the hull's resonances on the listener's path, the ventilation's fan, the panel's place
    *  for the beeps; the creaks', the regulator's and the breaths' clocks */
   private cab: {
@@ -221,19 +324,21 @@ export class SoundEngine {
     breathing: boolean;
   } | null = null;
   /** the granular engine (its worklet loaded), its output's gain; null: the filtered noises */
-  private gran: { node: AudioWorkletNode; out: GainNode } | null = null;
-  private amb: {
+  private gran: { node: AudioWorkletNode; g: VoiceGroup } | null = null;
+  /** its worklet asked for and given up: the noises instead */
+  private granLost = false;
+  /** the cabin's life support and its reaction wheels; the air past the hull; the entry's shock; a stalling wing's buffet */
+  private life: {
+    g: VoiceGroup;
     hum: GainNode;
     air: GainNode;
     wheel: GainNode;
     wheelOsc: OscillatorNode;
     wheelOsc2: OscillatorNode;
-    wind: GainNode;
-    windBP: BiquadFilterNode;
-    roar: GainNode;
-    hiss: GainNode;
-    buffet: GainNode;
   } | null = null;
+  private wind: { g: VoiceGroup; gain: GainNode; bp: BiquadFilterNode } | null = null;
+  private shock: { g: VoiceGroup; roar: GainNode; hiss: GainNode } | null = null;
+  private buffet: { g: VoiceGroup; gain: GainNode } | null = null;
   private last: EngineState | null = null;
   /** passed out last frame (G-LOC: a gasp as he comes to) */
   private wasOut = false;
@@ -242,24 +347,26 @@ export class SoundEngine {
   /** the ground (S5): the rolling's rumble, the tyres' hiss, the brakes' squeal (all at the wheels), the wind
    *  over the ground; each wheel's load last frame (the touchdown's chirps), the runway's joints' distance */
   private gnd: {
+    g: VoiceGroup;
     pan: PannerNode;
     roll: GainNode;
     rollLP: BiquadFilterNode;
     hiss: GainNode;
     squeal: GainNode;
-    wind: GainNode;
-    loads: number[];
-    dist: number;
   } | null = null;
+  private groundWind: { g: VoiceGroup; gain: GainNode } | null = null;
+  private wheelLoads: number[] = [];
+  private jointDist = 0;
   /** the station's hum (S6): its fans, its pumps, its mains' harmonics — at the station */
-  private stn: { gain: GainNode; pan: PannerNode } | null = null;
+  private stn: { g: VoiceGroup; gain: GainNode; pan: PannerNode } | null = null;
   /** the audio clock at the ground's last update [s] */
   private groundT = 0;
   /** the creaks and the breaths played so far (tests) */
   private counts = { creaks: 0, breaths: 0, chirps: 0, joints: 0, docks: 0, booms: 0, transonic: 0 };
   /** when the thunders scheduled end [the context's s] (thunderAt: a few at once) */
   private thunderEnds: number[] = [];
-  private alarms = new Map<string, { stop: () => void }>();
+  /** the alarm's tone now, the audio clock its notes are written to [s], the gate they go through (alarmTone) */
+  private alarm: { tone: ToneId | null; next: number; gate: GainNode | null } = { tone: null, next: 0, gate: null };
   /** an aircraft's recorded voices (the A320's — audio/samples.ts): made with their first frame */
   private craft: CraftVoices | null = null;
   /** the recordings for the cues played once (playSample: the ECAM's chimes, the callouts), the ones repeating by id */
@@ -300,7 +407,15 @@ export class SoundEngine {
     return out;
   }
 
-  /** Each channel's level now (RMS, dBFS): left, right. */
+  /** Each channel of the mixer's level now, and the output's (RMS, dBFS): the panel's meters. */
+  channelLevels(): Mix {
+    const out = { master: this.level() } as Mix;
+    for (const c of CHANNELS)
+      out[c] = Math.max(...BUSSES[c].map((b) => (this.busMeters[b] ? rms(this.busMeters[b]!) : Number.NEGATIVE_INFINITY)));
+    return out;
+  }
+
+  /** Each output channel's level now (RMS, dBFS): left, right. */
   levels(): [number, number] {
     return this.sides ? [rms(this.sides[0]), rms(this.sides[1])] : [-Infinity, -Infinity];
   }
@@ -317,15 +432,15 @@ export class SoundEngine {
     document.addEventListener("visibilitychange", () => {
       if (!this.ctx) return;
       if (document.hidden) void this.ctx.suspend();
-      else if (this.enabled) void this.ctx.resume();
+      else if (this.wanted) void this.ctx.resume();
     });
   }
 
   dispose() {
-    for (const a of this.alarms.values()) a.stop();
+    this.alarmTone(null);
     this.craft?.stop();
     for (const s of this.samplesOn.values()) s();
-    this.alarms.clear();
+    if (this.sleepTimer) clearTimeout(this.sleepTimer);
     this.enabled = false;
     if (!this.offline) void this.ctx?.close();
     this.ctx = null;
@@ -346,56 +461,190 @@ export class SoundEngine {
     await this.granReady;
   }
 
+  /** The mix asked (the player's settings — mixer.ts mixOf —, a film's): the busses' gains follow. Called every frame: only what
+   *  changed is written. */
   setMix(m: Partial<Mix>, enabled = this.enabled) {
     Object.assign(this.mix, m);
-    this.enabled = enabled;
-    if (!this.ctx) return;
-    const t = this.ctx.currentTime;
-    const g = (n: GainNode, v: number) => n.gain.setTargetAtTime(v, t, 0.05);
-    g(this.busses.master, enabled ? this.mix.master : 0);
-    g(this.busses.beeps, this.mix.beeps);
-    // (another player speaking — docs/PLAN-RESEAU.md R2 —: the engines, the ambience and the score under him)
-    g(this.busses.engine, this.mix.engines * this.duckF);
-    g(this.busses.rcs, this.mix.engines * this.duckF);
-    g(this.busses.ambience, this.mix.ambience * this.duckF);
-    g(this.busses.ui, this.mix.ui);
-    g(this.busses.voice, this.mix.voice);
-    g(this.busses.music, this.mix.music * this.duckF);
-    if (enabled && !document.hidden) void this.ctx.resume();
+    if (enabled !== this.enabled) this.setEnabled(enabled);
+    this.applyGains();
   }
 
-  private duckF = 1;
-
-  /** The players' voices (docs/PLAN-RESEAU.md R2): the context and the voice bus to play them on — null before
-   *  the first gesture started the sound. */
-  voiceInput(): { ctx: AudioContext; bus: GainNode } | null {
-    this.start();
-    return this.ctx && this.busses ? { ctx: this.ctx, bus: this.busses.voice } : null;
+  /** the gains every bus takes now (the mixer's word: mute, ducks, solo) */
+  gains(): Mix {
+    return gainsOf(this.mix, { enabled: this.enabled, ducks: this.ducks, solo: this.solo });
   }
 
-  /** who lowers the rest now, and how far (a gain): see duck() */
-  private ducks = new Map<string, number>();
+  private applyGains() {
+    const g = this.gains();
+    // (nothing left of the voices — muted, a level at 0, another channel alone —: the browser's own speech, begun, stops too)
+    const v = outsideVoice(g);
+    const cut = v === 0 && this.outside > 0;
+    this.outside = v;
+    if (cut) this.onMuted?.();
+    if (!this.ctx || !this.busses) return;
+    this.put(this.busses.master.gain, g.master, 0.05);
+    for (const c of CHANNELS) for (const b of BUSSES[c]) this.put(this.busses[b].gain, g[c], 0.05);
+  }
+
+  /** The sound on or off. Off: silent at once (the master), what was being said or played stopped; the whole graph asleep a few
+   *  seconds later, unless someone still listens through it (hold). */
+  private setEnabled(on: boolean) {
+    this.enabled = on;
+    if (on) {
+      // (first switched on by a key or a click: that gesture may start it)
+      if (!this.started && this.gesture) this.start();
+      else if (this.ctx && !this.pageHidden) void this.ctx.resume();
+      return;
+    }
+    this.stopRobot();
+    for (const stop of [...this.samplesOn.values()]) stop();
+    this.alarmTone(null);
+    this.sleepSoon();
+  }
+
+  /** the voices have just been made silent: what speaks outside the graph (the browser's) stops too */
+  onMuted: (() => void) | null = null;
+  private outside = 0;
+
+  private sleepTimer: ReturnType<typeof setTimeout> | null = null;
+  private sleepSoon() {
+    if (this.offline || this.sleepTimer) return;
+    this.sleepTimer = setTimeout(() => {
+      this.sleepTimer = null;
+      if (!this.wanted) void this.ctx?.suspend();
+    }, MUTE_SLEEP_MS);
+  }
+
+  /** who needs the graph running though it is muted (the microphone's level read through it) */
+  private holders = new Set<string>();
+  hold(who: string, on: boolean) {
+    if (on === this.holders.has(who)) return;
+    if (on) {
+      this.holders.add(who);
+      if (this.ctx && !this.pageHidden) void this.ctx.resume();
+    } else {
+      this.holders.delete(who);
+      if (!this.enabled) this.sleepSoon();
+    }
+  }
+  /** the graph is to run: heard, or held */
+  private get wanted() {
+    return this.enabled || this.holders.size > 0;
+  }
+  private get pageHidden() {
+    return typeof document !== "undefined" && document.hidden;
+  }
+
+  /** the only channel heard (the panel's « solo »: which sound is that?), null: all */
+  private solo: Channel | null = null;
+  setSolo(c: Channel | null) {
+    this.solo = c;
+    this.applyGains();
+  }
+  get soloed() {
+    return this.solo;
+  }
+
+  /** The volume of a voice the browser says itself (Web Speech: no graph can carry it): the voice channel's, 0 when muted. */
+  outsideVoice() {
+    return outsideVoice(this.gains());
+  }
+
+  /** A way in for a sound made elsewhere (the players' voices, the onboard computer's): its channel's bus, and a silent sink for
+   *  what must reach the output to run without being heard (a microphone's meter); null before the first gesture. */
+  input(channel: Channel): { ctx: AudioContext; bus: GainNode; silent: GainNode } | null {
+    this.start(true);
+    if (!this.ctx || !this.busses) return null;
+    if (!this.silent) {
+      this.silent = new GainNode(this.ctx, { gain: 0 });
+      this.silent.connect(this.busses.master);
+    }
+    return { ctx: this.ctx, bus: this.busses[BUSSES[channel][0]], silent: this.silent };
+  }
+  private silent: GainNode | null = null;
+
+  /** The players' voices (docs/PLAN-RESEAU.md R2). */
+  voiceInput() {
+    return this.input("voice");
+  }
+
+  /** The gain each bus is going to (the invariants: src/verify/sound-invariants.ts); null before the first gesture. */
+  busGoals(): Record<string, number> | null {
+    if (!this.ctx || !this.busses) return null;
+    return Object.fromEntries(Object.entries(this.busses).map(([k, n]) => [k, this.wrote.get(n.gain) ?? n.gain.value]));
+  }
+  /** who speaks now: what lowers the rest */
+  get ducking(): DuckBy[] {
+    return [...this.ducks];
+  }
+
+  /** A parameter eased to a target — written only when the target moved (0.1 %): a still flight writes nothing. `idle`: nothing
+   *  plugged into its node — the audio thread does not run it, an easing would wait in its queue with all those before —: set. */
+  private put(p: AudioParam, v: number, tau: number, idle = false) {
+    if (!Number.isFinite(v)) return;
+    const was = this.wrote.get(p);
+    if (was !== undefined && Math.abs(v - was) <= 1e-3 * Math.max(Math.abs(was), 1e-3)) return;
+    this.wrote.set(p, v);
+    this.automations++;
+    // (within the parameter's range: a filter's frequency tops at the device's Nyquist — 12 kHz on a 24 kHz output, a Bluetooth
+    // headset's —, 20 kHz past it warned every frame)
+    const to = Math.min(Math.max(v, p.minValue), p.maxValue);
+    if (idle) {
+      p.cancelScheduledValues(0);
+      p.value = to;
+    } else p.setTargetAtTime(to, this.ctx!.currentTime, tau);
+  }
+
+  /** No group of voices plugged into this bus: only a one-shot could still go through it. */
+  private idle(bus: AudioNode): boolean {
+    for (const k in this.groups) {
+      const g = this.groups[k]!;
+      if (g.awake && g.to === bus) return false;
+    }
+    return true;
+  }
+
+  /** who lowers the rest now (mixer.ts DUCK) */
+  private ducks = new Set<DuckBy>();
 
   /** Someone speaking: the engines, the ambience and the score lowered under him; or back. By who: a room player's voice
    *  ("players") and a line said — TARS, the callouts, the radio — ("voice") −8 dB; the pilot speaking to TARS ("ear")
    *  −14 dB. The lowest holds while several speak. (Before 13 Nov 2026 only a player's voice lowered anything: TARS was
    *  covered by full power — audit 2026-11-10, TA-13.) */
-  duck(on: boolean, by: "players" | "voice" | "ear" = "players") {
-    if (on) this.ducks.set(by, by === "ear" ? 0.2 : 0.4);
+  duck(on: boolean, by: DuckBy = "players") {
+    if (on === this.ducks.has(by)) return;
+    if (on) this.ducks.add(by);
     else this.ducks.delete(by);
-    const f = Math.min(1, ...this.ducks.values());
-    if (f === this.duckF) return;
-    this.duckF = f;
-    this.setMix({});
+    this.applyGains();
   }
 
   /** Headphones (the panners in HRTF: sources ahead, behind, above) or speakers (equal-power). */
   setHeadphones(on: boolean) {
+    if (on === this.hrtf) return;
     this.hrtf = on;
-    if (this.engSpace) this.engSpace.panner.panningModel = on ? "HRTF" : "equalpower";
-    for (const c of this.clusters) c.panner.panningModel = on ? "HRTF" : "equalpower";
-    if (this.gnd) this.gnd.pan.panningModel = on ? "HRTF" : "equalpower";
-    if (this.stn) this.stn.pan.panningModel = on ? "HRTF" : "equalpower";
+    for (const p of this.panners) p.panningModel = on ? "HRTF" : "equalpower";
+  }
+
+  /** A panner that stays (followed by setHeadphones). */
+  private panner(o: PannerOptions) {
+    const p = new PannerNode(this.ctx!, {
+      panningModel: this.hrtf ? "HRTF" : "equalpower",
+      distanceModel: "inverse",
+      rolloffFactor: 1,
+      ...o,
+    });
+    this.panners.add(p);
+    return p;
+  }
+
+  /** A group of voices on a bus, asleep until heard. */
+  private group(name: string, to: AudioNode) {
+    return (this.groups[name] = new VoiceGroup(this.ctx!, to));
+  }
+
+  /** The groups awake now (computed by the audio thread). */
+  awake(): string[] {
+    return Object.keys(this.groups).filter((k) => this.groups[k]!.awake);
   }
 
   /** Where the engine's panner is now, its model (tests: S1). */
@@ -408,7 +657,7 @@ export class SoundEngine {
           z: p.positionZ.value,
           model: p.panningModel,
           cutoff: this.engSpace!.air.frequency.value,
-          cents: this.engSpace!.detune[0]?.value ?? 0,
+          cents: this.engSpace!.cents,
           engine: this.gran ? "granular" : "noise",
           // (the rain's voices — P5 —: their gains now)
           rain: this.rainV ? Object.fromEntries(Object.entries(this.rainV).map(([k, g]) => [k, g.gain.value])) : null,
@@ -420,8 +669,8 @@ export class SoundEngine {
                 ...this.counts,
                 roll: this.gnd?.roll.gain.value ?? 0,
                 squeal: this.gnd?.squeal.gain.value ?? 0,
-                wind: this.gnd?.wind.gain.value ?? 0,
-                plasma: this.amb ? { roar: this.amb.roar.gain.value, hiss: this.amb.hiss.gain.value } : null,
+                wind: this.groundWind?.gain.gain.value ?? 0,
+                plasma: { roar: this.shock?.roar.gain.value ?? 0, hiss: this.shock?.hiss.gain.value ?? 0 },
                 station: this.stn
                   ? { g: this.stn.gain.gain.value, x: this.stn.pan.positionX.value, z: this.stn.pan.positionZ.value }
                   : null,
@@ -441,7 +690,13 @@ export class SoundEngine {
       : null;
   }
 
-  private start() {
+  /** the page has had a click or a key: the sound may start */
+  private gesture = false;
+
+  /** Starts the sound (a gesture's: the listeners of the constructor). Muted, nothing is built — unless it is `needed` (input). */
+  private start(needed = false) {
+    this.gesture = true;
+    if (!this.started && !this.enabled && !needed) return;
     if (this.started) {
       // (suspended — a hidden tab —, or "interrupted": Safari's, a call or another app's audio took it — started again; before
       // 13 Nov 2026 an interrupted context stayed silent, audit TA-24)
@@ -470,7 +725,8 @@ export class SoundEngine {
     limit.ratio.value = 20;
     limit.attack.value = 0.002;
     limit.release.value = 0.1;
-    const master = gain(this.enabled ? this.mix.master : 0);
+    const mix = this.gains();
+    const master = gain(mix.master);
     master.connect(glue).connect(limit).connect(ctx.destination);
     // (a meter on the output: tests, and the level shown in the settings)
     this.meter = ctx.createAnalyser();
@@ -503,7 +759,8 @@ export class SoundEngine {
     eq2.connect(room);
 
     // the flight computer's beeps: from the panel's screens in the cabin (S4), ahead elsewhere
-    const beeps = gain(this.mix.beeps);
+    const beeps = gain(mix.beeps);
+    const alerts = gain(mix.alerts);
     const beepPan = new PannerNode(ctx, {
       panningModel: "equalpower",
       distanceModel: "inverse",
@@ -512,37 +769,53 @@ export class SoundEngine {
       positionZ: -1,
     });
     beeps.connect(beepPan).connect(master);
+    alerts.connect(beepPan);
     beepPan.connect(room);
-    const engine = gain(this.mix.engines);
+    const engine = gain(mix.engines);
+    // (always two channels into its panner: a mono input comes out 3 dB lower on each side, and whether the bus is mono depended on
+    // which voices were awake — the rocket's level fell as the others were put to sleep; measured, 23 Dec 2026)
+    engine.channelCount = 2;
+    engine.channelCountMode = "explicit";
     // (the engine placed: a panner at its nozzles, the air's absorption after it — S1)
-    const panner = new PannerNode(ctx, {
-      panningModel: this.hrtf ? "HRTF" : "equalpower",
-      distanceModel: "inverse",
-      refDistance: 10,
-      rolloffFactor: 1,
-      maxDistance: 1e5,
-      positionZ: 8,
-    });
+    const panner = this.panner({ refDistance: 10, maxDistance: 1e5, positionZ: 8 });
     const airLP = ctx.createBiquadFilter();
     airLP.type = "lowpass";
     airLP.frequency.value = 20000;
     airLP.Q.value = 0.5;
     engine.connect(panner).connect(airLP).connect(listener);
-    this.engSpace = { panner, air: airLP, detune: [] };
-    const rcs = gain(this.mix.engines);
+    this.engSpace = { panner, air: airLP, cents: 0 };
+    const rcs = gain(mix.engines);
     rcs.connect(listener);
-    const ambience = gain(this.mix.ambience);
+    // (the world: what reaches the ear through the hull or the air, and what is heard anywhere — thunder, a boom)
+    const world = gain(mix.world);
+    world.connect(master);
+    const worldIn = gain(mix.world);
+    worldIn.connect(listener);
+    const ambience = gain(mix.ambience);
     ambience.connect(master);
-    const ui = gain(this.mix.ui);
+    const ui = gain(mix.ui);
     ui.connect(master);
     // (the voices: TARS's, the radio's frame — not through the hull: heard as a headset hears them)
-    const voice = gain(this.mix.voice);
+    const voice = gain(mix.voice);
     voice.connect(master);
     // (the score: straight to the master — music is not in the cabin)
-    const music = gain(this.mix.music);
+    const music = gain(mix.music);
     music.connect(master);
-    this.busses = { master, beeps, engine, rcs, ambience, ui, room, listener, voice, music };
-    for (const [k, n] of Object.entries({ beeps, engine, rcs, ambience, listener: eq2, voice, music, master })) {
+    this.busses = { master, alerts, beeps, engine, rcs, world, worldIn, ambience, ui, room, listener, voice, music };
+    for (const [k, n] of Object.entries({
+      alerts,
+      beeps,
+      engine,
+      rcs,
+      world,
+      worldIn,
+      ambience,
+      ui,
+      listener: eq2,
+      voice,
+      music,
+      master,
+    })) {
       const a = ctx.createAnalyser();
       a.fftSize = 2048;
       n.connect(a);
@@ -550,6 +823,7 @@ export class SoundEngine {
     }
     // the ventilation's fan: its blades' tone and a hiss of air (S4) — inside only
     const fan = gain(0);
+    fan.connect(this.group("fan", ambience).out);
     const fanLP = new BiquadFilterNode(ctx, { type: "lowpass", frequency: 900 });
     for (const [f, a] of [
       [147, 1],
@@ -561,40 +835,38 @@ export class SoundEngine {
       o.connect(og).connect(fanLP);
       o.start();
     }
-    fanLP.connect(fan).connect(ambience);
+    fanLP.connect(fan);
     this.cab = { eq1, eq2, fan, beepPan, beepAt: [0, 0, -1], g: 1, nextHiss: 0, nextBreath: 0, breathing: false };
-
-    this.white = this.noise(ctx, 2, "white");
-    this.brown = this.noise(ctx, 4, "brown");
-    this.slow = this.noise(ctx, 4, "slow");
-    this.buildEngine();
+    // (every other voice is made when it is first heard — a jet's in a jet, the rain's in the rain —: the first click does not
+    // pay for them all)
     this.granReady = this.buildGranular();
-    this.buildRcs();
-    this.buildAmbience();
-    this.buildGround();
-    this.buildStation();
-    this.buildRain();
-    if (this.last) this.update(this.last);
+    // (muted, but needed by a microphone: the graph stays silent, then sleeps when let go)
+    if (!this.wanted) this.sleepSoon();
+    if (this.last) this.follow(this.last);
   }
 
   // ------------------------------------------------------------------------------ sources
   private noise(ctx: AudioContext, seconds: number, kind: "white" | "brown" | "slow") {
     const n = Math.floor(ctx.sampleRate * seconds);
+    const step = Math.floor(ctx.sampleRate * 0.04);
     const buf = ctx.createBuffer(2, n, ctx.sampleRate);
     for (let c = 0; c < 2; c++) {
       const d = buf.getChannelData(c);
       let b = 0,
         s = 0,
+        left = 0,
         target = 0;
       for (let i = 0; i < n; i++) {
-        const w = Math.random() * 2 - 1;
-        if (kind === "white") d[i] = w;
+        if (kind === "white") d[i] = Math.random() * 2 - 1;
         else if (kind === "brown") {
-          b = (b + 0.02 * w) / 1.02;
+          b = (b + 0.02 * (Math.random() * 2 - 1)) / 1.02;
           d[i] = b * 3.5;
         } else {
           // a random walk between random levels every ~40 ms: the flicker of a flame
-          if (i % Math.floor(ctx.sampleRate * 0.04) === 0) target = Math.random() * 2 - 1;
+          if (left-- <= 0) {
+            left = step - 1;
+            target = Math.random() * 2 - 1;
+          }
           s += (target - s) * 0.002;
           d[i] = s;
         }
@@ -609,6 +881,7 @@ export class SoundEngine {
     return buf;
   }
 
+  /** A looped noise, started somewhere in it. */
   private loop(buf: AudioBuffer, rate = 1) {
     const src = this.ctx!.createBufferSource();
     src.buffer = buf;
@@ -636,8 +909,28 @@ export class SoundEngine {
     return buf;
   }
 
+  /** The rocket's structure shaking: its sub. */
   private buildEngine() {
     const ctx = this.ctx!;
+    const g = this.group("rocket", this.busses.engine);
+    const sub = ctx.createGain();
+    sub.gain.value = 0;
+    const subOsc = ctx.createOscillator();
+    subOsc.type = "sine";
+    subOsc.frequency.value = 42;
+    const subMod = ctx.createGain();
+    subMod.gain.value = 3;
+    this.loop(this.slow, 0.6).connect(subMod).connect(subOsc.frequency);
+    subOsc.connect(sub).connect(g.out);
+    subOsc.start();
+    g.detune.push(subOsc.detune);
+    return { g, sub, subOsc };
+  }
+
+  /** The rocket's roar and rumble in filtered noises: where the granular worklet is not to be had. */
+  private buildEngineNoise() {
+    const ctx = this.ctx!;
+    const g = this.group("rocket-noise", this.busses.engine);
     // rumble: brown noise, low-passed — the body of the burn
     const rumble = ctx.createGain();
     rumble.gain.value = 0;
@@ -646,7 +939,7 @@ export class SoundEngine {
     rumbleLP.frequency.value = 120;
     rumbleLP.Q.value = 0.8;
     const rumbleSrc = this.loop(this.brown, 0.8);
-    rumbleSrc.connect(rumbleLP).connect(rumble).connect(this.busses.engine);
+    rumbleSrc.connect(rumbleLP).connect(rumble).connect(g.out);
     // roar: white noise, band-passed — the jet's hiss, brighter with the throttle
     const roar = ctx.createGain();
     roar.gain.value = 0;
@@ -663,23 +956,9 @@ export class SoundEngine {
     roarAmp.gain.value = 1;
     crackle.connect(roarAmp.gain);
     const roarSrc = this.loop(this.white);
-    roarSrc.connect(roarBP).connect(roarAmp).connect(roar).connect(this.busses.engine);
-    // sub: the structure shaking
-    const sub = ctx.createGain();
-    sub.gain.value = 0;
-    const subOsc = ctx.createOscillator();
-    subOsc.type = "sine";
-    subOsc.frequency.value = 42;
-    const subMod = ctx.createGain();
-    subMod.gain.value = 3;
-    this.loop(this.slow, 0.6).connect(subMod).connect(subOsc.frequency);
-    subOsc.connect(sub).connect(this.busses.engine);
-    subOsc.start();
-    this.eng = { rumble, rumbleLP, roar, roarBP, sub, subOsc, crackle };
-    this.buildJet();
-    this.buildDrone();
-    // (the Doppler's pitch: the voices' detune, in cents)
-    if (this.engSpace) this.engSpace.detune = [rumbleSrc.detune, roarSrc.detune, subOsc.detune];
+    roarSrc.connect(roarBP).connect(roarAmp).connect(roar).connect(g.out);
+    g.detune.push(rumbleSrc.detune, roarSrc.detune);
+    return { g, rumble, rumbleLP, roar, roarBP, crackle };
   }
 
   /**
@@ -689,6 +968,7 @@ export class SoundEngine {
    * crackle and its pressure; the lift fan's own roar and its blade tone.
    */
   private jetV: {
+    g: VoiceGroup;
     whine: GainNode;
     whineOsc: OscillatorNode[];
     whineBP: BiquadFilterNode;
@@ -703,7 +983,8 @@ export class SoundEngine {
   } | null = null;
   private buildJet() {
     const ctx = this.ctx!;
-    const bus = this.busses.engine;
+    const grp = this.group("jet", this.busses.engine);
+    const bus = grp.out;
     const whine = ctx.createGain();
     whine.gain.value = 0;
     const whineBP = ctx.createBiquadFilter();
@@ -765,9 +1046,8 @@ export class SoundEngine {
     fanOsc.connect(fanTone).connect(fan);
     fanOsc.start();
     fan.connect(bus);
-    this.jetV = { whine, whineOsc, whineBP, roar, roarLP, low, lowLP, ab, abAmp, fan, fanOsc };
-    if (this.engSpace)
-      this.engSpace.detune.push(...whineOsc.map((o) => o.detune), roarSrc.detune, lowSrc.detune, abSrc.detune, fanOsc.detune);
+    grp.detune.push(...whineOsc.map((o) => o.detune), roarSrc.detune, lowSrc.detune, abSrc.detune, fanOsc.detune);
+    return { g: grp, whine, whineOsc, whineBP, roar, roarLP, low, lowLP, ab, abAmp, fan, fanOsc };
   }
 
   /**
@@ -776,11 +1056,12 @@ export class SoundEngine {
    * whine (a square at the windings' switching, band-passed), its broadband (noise band-passed about 2.5 × the blade rate), and an
    * imbalance's beat (a gain swung once a turn by a sine). audio/drone-voice.ts sets them every frame.
    */
-  private droneV: { rotors: RotorNodes[] } | null = null;
+  private droneV: { g: VoiceGroup; rotors: RotorNodes[] } | null = null;
   private buildDrone() {
-    const rotors = this.rotorNodes(this.busses.engine);
-    this.droneV = { rotors };
-    if (this.engSpace) this.engSpace.detune.push(...rotors.flatMap((r) => [r.toneOsc.detune, r.whineOsc.detune]));
+    const g = this.group("drone", this.busses.engine);
+    const rotors = this.rotorNodes(g.out);
+    g.detune.push(...rotors.flatMap((r) => [r.toneOsc.detune, r.whineOsc.detune]));
+    return { g, rotors };
   }
 
   /** (DS9, DS11) A drone's four rotors' voices into a node. */
@@ -833,12 +1114,8 @@ export class SoundEngine {
   }
 
   /** (DS9, DS11) A drone's rotors set from their voices this frame (`on` 0 silences them). */
-  private voiceRotors(
-    rotors: RotorNodes[],
-    voices: readonly RotorVoice[] | null,
-    on: number,
-    set: (p: AudioParam, v: number, tau?: number) => void,
-  ) {
+  private voiceRotors(rotors: RotorNodes[], voices: readonly RotorVoice[] | null, on: number) {
+    const set = (p: AudioParam, v: number, tau: number) => this.put(p, v, tau);
     rotors.forEach((n, i) => {
       const v = voices?.[i];
       const o = v ? on : 0;
@@ -863,41 +1140,37 @@ export class SoundEngine {
   }
 
   /** (DS11) another pilot's drone: its rotors placed where it is (a panner into the listener's bus — not the flown craft's engine) */
-  private otherDrone: { rotors: RotorNodes[]; p: PannerNode } | null = null;
+  private otherDrone: { g: VoiceGroup; rotors: RotorNodes[]; p: PannerNode } | null = null;
   /** how loud another's drone is heard now (its rotors' tone, 0…: the e2e's, the tests') */
   otherDroneLevel = 0;
   /** (DS11) Another's drone heard this frame (null: none spinning near): its place in the camera's frame [m: x right, y up, z into
    *  the view], its rotors' voices (audio/drone-voice.ts from its sample — controller/netcraft.ts otherDroneVoice). */
   otherDroneFrame(o: { at: [number, number, number]; rotors: readonly RotorVoice[] } | null) {
     this.tape?.rec("otherDroneFrame", [o]);
-    if (!this.running || !this.enabled || !this.ctx) return;
-    if (!this.otherDrone && !o) return;
-    const ctx = this.ctx;
+    this.otherDroneSet(o);
+  }
+  private otherDroneSet(asked: { at: [number, number, number]; rotors: readonly RotorVoice[] } | null) {
+    const o = this.enabled ? asked : null;
+    this.otherDroneLevel = o ? o.rotors.reduce((s, r) => s + Math.min(r.tone, 3), 0) : 0;
+    if (!this.running || !this.ctx) return;
     if (!this.otherDrone) {
-      const p = new PannerNode(ctx, {
-        panningModel: this.hrtf ? "HRTF" : "equalpower",
-        distanceModel: "inverse",
-        refDistance: 3,
-        rolloffFactor: 1,
-      });
-      p.connect(this.busses.listener);
-      this.otherDrone = { rotors: this.rotorNodes(p), p };
+      if (!o) return;
+      const g = this.group("other-drone", this.busses.worldIn);
+      const p = this.panner({ refDistance: 3 });
+      p.connect(g.out);
+      this.otherDrone = { g, rotors: this.rotorNodes(p), p };
     }
     const V = this.otherDrone;
-    const t = ctx.currentTime;
-    const set = (q: AudioParam, v: number, tau = 0.06) => q.setTargetAtTime(Math.min(Math.max(v, q.minValue), q.maxValue), t, tau);
-    this.voiceRotors(V.rotors, o?.rotors ?? null, o ? 1 : 0, set);
-    this.otherDroneLevel = o ? o.rotors.reduce((s, r) => s + Math.min(r.tone, 3), 0) : 0;
-    if (o) {
-      set(V.p.positionX, o.at[0], 0.05);
-      set(V.p.positionY, o.at[1], 0.05);
-      set(V.p.positionZ, -o.at[2], 0.05);
-    }
+    const t = this.ctx.currentTime;
+    if (o) this.fed.otherDrone = t;
+    if (!V.g.hear(!!o, t)) return;
+    this.voiceRotors(V.rotors, o?.rotors ?? null, o ? 1 : 0);
+    if (o) this.place(V.p, [o.at[0], o.at[1], -o.at[2]], 0.05);
   }
 
   /** (DS9) A drone's strike on the world: a burst coloured by what it hit, as loud as it hit (speed [m/s] into it). */
   droneHit(mat: string, speed: number) {
-    if (!this.ctx || !this.running) return;
+    if (!this.ctx || !this.running || !this.enabled) return;
     const lv = Math.min(1, speed / 8) * 0.6;
     if (lv < 0.02) return;
     const bus = this.busses.engine;
@@ -917,25 +1190,27 @@ export class SoundEngine {
    *  bus; the filtered noises' roar and rumble silenced from then on (the structure's sub kept). */
   private async buildGranular() {
     const ctx = this.ctx!;
-    if (!ctx.audioWorklet) return;
     try {
+      if (!ctx.audioWorklet) throw new Error("no worklet");
       await ctx.audioWorklet.addModule(new URL("audio-worklet.js", location.href));
     } catch {
+      this.granLost = true;
       return;
     }
     if (this.ctx !== ctx) return;
     const node = new AudioWorkletNode(ctx, "kerr-rocket", { numberOfInputs: 0, outputChannelCount: [1] });
-    const out = ctx.createGain();
-    // (the synth's full thrust at ~−15 dBFS RMS: brought to the mix's — S8: full thrust from the seat ~−12 dB
-    // RMS at the output, its peaks under −3 dB; at 3.2 it held the limiter down, everything else crushed)
-    out.gain.value = 1.0;
-    node.connect(out).connect(this.busses.engine);
-    this.gran = { node, out };
-    if (this.last) this.update(this.last);
+    // (the synth's full thrust at ~−15 dBFS RMS, at the mix's own level — S8: full thrust from the seat ~−12 dB RMS at the
+    // output, its peaks under −3 dB; at 3.2 it held the limiter down, everything else crushed)
+    const g = this.group("rocket-grains", this.busses.engine);
+    node.connect(g.out);
+    this.gran = { node, g };
+    if (this.last) this.follow(this.last);
   }
 
+  /** The thrusters in one voice, panned to the side that fires. */
   private buildRcs() {
     const ctx = this.ctx!;
+    const grp = this.group("rcs", this.busses.rcs);
     const gain = ctx.createGain();
     gain.gain.value = 0;
     const hp = ctx.createBiquadFilter();
@@ -947,10 +1222,14 @@ export class SoundEngine {
     bp.gain.value = 6;
     bp.Q.value = 1.2;
     const pan = ctx.createStereoPanner();
-    this.loop(this.white, 0.9).connect(hp).connect(bp).connect(gain).connect(pan).connect(this.busses.rcs);
-    this.rcsV = { gain, bp, pan };
-    // the clusters (S3): the same hiss — another stretch of the noise —, a gain and a panner each, at their
-    // places on the hull
+    this.loop(this.white, 0.9).connect(hp).connect(bp).connect(gain).connect(pan).connect(grp.out);
+    return { g: grp, gain, bp, pan };
+  }
+
+  /** The clusters (S3): the same hiss — another stretch of the noise —, a gain and a panner each, at their places on the hull. */
+  private buildClusters() {
+    const ctx = this.ctx!;
+    const grp = this.group("clusters", this.busses.rcs);
     const hp2 = ctx.createBiquadFilter();
     hp2.type = "highpass";
     hp2.frequency.value = 700;
@@ -963,20 +1242,17 @@ export class SoundEngine {
     this.clusters = Array.from({ length: 8 }, () => {
       const g = ctx.createGain();
       g.gain.value = 0;
-      const panner = new PannerNode(ctx, {
-        panningModel: this.hrtf ? "HRTF" : "equalpower",
-        distanceModel: "inverse",
-        refDistance: 4,
-        rolloffFactor: 1,
-        maxDistance: 1e5,
-      });
-      pk2.connect(g).connect(panner).connect(this.busses.rcs);
+      const panner = this.panner({ refDistance: 4, maxDistance: 1e5 });
+      pk2.connect(g).connect(panner).connect(grp.out);
       return { gain: g, panner, was: 0 };
     });
+    return grp;
   }
 
-  private buildAmbience() {
+  /** The cabin: its life support, its reaction wheels. */
+  private buildLife() {
     const ctx = this.ctx!;
+    const grp = this.group("cabin", this.busses.ambience);
     // life support: a mains-like hum (a few harmonics) and the air in the ducts
     const hum = ctx.createGain();
     hum.gain.value = 0;
@@ -996,13 +1272,13 @@ export class SoundEngine {
       o.connect(g).connect(humLP);
       o.start();
     }
-    humLP.connect(hum).connect(this.busses.ambience);
+    humLP.connect(hum).connect(grp.out);
     const air = ctx.createGain();
     air.gain.value = 0;
     const airLP = ctx.createBiquadFilter();
     airLP.type = "lowpass";
     airLP.frequency.value = 700;
-    this.loop(this.white, 0.5).connect(airLP).connect(air).connect(this.busses.ambience);
+    this.loop(this.white, 0.5).connect(airLP).connect(air).connect(grp.out);
     // reaction wheels: a faint whine that follows their speed
     const wheel = ctx.createGain();
     wheel.gain.value = 0;
@@ -1016,18 +1292,30 @@ export class SoundEngine {
     w2.gain.value = 0.4;
     wheelOsc.connect(wheel);
     wheelOsc2.connect(w2).connect(wheel);
-    wheel.connect(this.busses.ambience);
+    wheel.connect(grp.out);
     wheelOsc.start();
     wheelOsc2.start();
-    // wind: the air rushing past the hull, in an atmosphere
+    return { g: grp, hum, air, wheel, wheelOsc, wheelOsc2 };
+  }
+
+  /** The wind: the air rushing past the hull, in an atmosphere. */
+  private buildWind() {
+    const ctx = this.ctx!;
+    const g = this.group("wind", this.busses.worldIn);
     const wind = ctx.createGain();
     wind.gain.value = 0;
     const windBP = ctx.createBiquadFilter();
     windBP.type = "bandpass";
     windBP.frequency.value = 400;
     windBP.Q.value = 0.9;
-    this.loop(this.white, 0.7).connect(windBP).connect(wind).connect(this.busses.listener);
-    // the re-entry's roar: the shock layer's low, buffeting rumble through the hull
+    this.loop(this.white, 0.7).connect(windBP).connect(wind).connect(g.out);
+    return { g, gain: wind, bp: windBP };
+  }
+
+  /** The re-entry's roar: the shock layer's low, buffeting rumble through the hull, the ionised flow's hiss. */
+  private buildShock() {
+    const ctx = this.ctx!;
+    const g = this.group("entry", this.busses.worldIn);
     const roar = ctx.createGain();
     roar.gain.value = 0;
     const roarLP = ctx.createBiquadFilter();
@@ -1040,15 +1328,21 @@ export class SoundEngine {
     const shake = ctx.createGain();
     shake.gain.value = 0.5;
     this.loop(this.slow, 3.2).connect(shake).connect(buffet.gain);
-    this.loop(this.brown, 1.3).connect(roarLP).connect(buffet).connect(roar).connect(this.busses.listener);
+    this.loop(this.brown, 1.3).connect(roarLP).connect(buffet).connect(roar).connect(g.out);
     // the ionised flow's hiss along the hull (S7): bright, its level with the plasma's
     const hiss = ctx.createGain();
     hiss.gain.value = 0;
     this.loop(this.white, 1.05)
       .connect(new BiquadFilterNode(ctx, { type: "bandpass", frequency: 2800, Q: 0.6 }))
       .connect(hiss)
-      .connect(this.busses.listener);
-    // the buffet at high incidence (V5): the flow breaking off the wing — a low, shaken rumble through the airframe
+      .connect(g.out);
+    return { g, roar, hiss };
+  }
+
+  /** The buffet at high incidence (V5): the flow breaking off the wing — a low, shaken rumble through the airframe. */
+  private buildBuffet() {
+    const ctx = this.ctx!;
+    const g = this.group("buffet", this.busses.worldIn);
     const buf = ctx.createGain();
     buf.gain.value = 0;
     const bufShake = ctx.createGain();
@@ -1060,8 +1354,8 @@ export class SoundEngine {
       .connect(new BiquadFilterNode(ctx, { type: "lowpass", frequency: 110, Q: 1.2 }))
       .connect(bufShake)
       .connect(buf)
-      .connect(this.busses.listener);
-    this.amb = { hum, air, wheel, wheelOsc, wheelOsc2, wind, windBP, roar, hiss, buffet: buf };
+      .connect(g.out);
+    return { g, gain: buf };
   }
 
   /** The rain (PLAN-PLUIE P5), synthesized: two patters — drops striking, sparse and dense —, each a few
@@ -1104,7 +1398,11 @@ export class SoundEngine {
     };
     const sparse = patter(70, 3.1);
     const dense = patter(420, 2.7);
-    const out = this.busses.ambience;
+    // (on the world's channel, whose level is 1 as the cabin's is 0.5: the rain's own level halved, heard as before)
+    const trim = new GainNode(ctx, { gain: 0.5 });
+    const grp = this.group("rain", this.busses.world);
+    trim.connect(grp.out);
+    const out = trim;
     const g = (v = 0) => new GainNode(ctx, { gain: v });
     // outside: the hiss (the rain on everything round) and the drops on the ground
     const hissOut = g();
@@ -1136,22 +1434,19 @@ export class SoundEngine {
       .connect(new BiquadFilterNode(ctx, { type: "bandpass", frequency: 900, Q: 0.6 }))
       .connect(hissIn)
       .connect(out);
-    this.rainV = { hissOut, patOut, patOutDense, drum, drumDense, hissIn };
+    this.rainG = grp;
+    return { hissOut, patOut, patOutDense, drum, drumDense, hissIn };
   }
+  private rainG: VoiceGroup | null = null;
   private rainV: Record<"hissOut" | "patOut" | "patOutDense" | "drum" | "drumDense" | "hissIn", GainNode> | null = null;
 
   /** The ground's voices (S5): at the wheels — the rolling's rumble, the tyres' hiss, the brakes' squeal —,
    *  and the wind over the ground (through the hull, as the flight's). */
   private buildGround() {
     const ctx = this.ctx!;
-    const pan = new PannerNode(ctx, {
-      panningModel: this.hrtf ? "HRTF" : "equalpower",
-      distanceModel: "inverse",
-      refDistance: 6,
-      rolloffFactor: 1,
-      positionY: -5,
-    });
-    pan.connect(this.busses.listener);
+    const g = this.group("ground", this.busses.worldIn);
+    const pan = this.panner({ refDistance: 6, positionY: -5 });
+    pan.connect(g.out);
     const roll = ctx.createGain();
     roll.gain.value = 0;
     const rollLP = new BiquadFilterNode(ctx, { type: "lowpass", frequency: 80, Q: 0.9 });
@@ -1172,26 +1467,29 @@ export class SoundEngine {
     so.connect(squeal).connect(pan);
     so.start();
     vib.start();
+    return { g, pan, roll, rollLP, hiss, squeal };
+  }
+
+  /** The wind over the ground, through the hull. */
+  private buildGroundWind() {
+    const ctx = this.ctx!;
+    const g = this.group("ground-wind", this.busses.worldIn);
     const wind = ctx.createGain();
     wind.gain.value = 0;
     this.loop(this.white, 0.6)
       .connect(new BiquadFilterNode(ctx, { type: "bandpass", frequency: 320, Q: 0.7 }))
       .connect(wind)
-      .connect(this.busses.listener);
-    this.gnd = { pan, roll, rollLP, hiss, squeal, wind, loads: [], dist: 0 };
+      .connect(g.out);
+    return { g, gain: wind };
   }
 
   /** A station's hum (S6): its mains' harmonics, its coolant pumps' whine wavering, its fans' air. */
   private buildStation() {
     const ctx = this.ctx!;
-    const pan = new PannerNode(ctx, {
-      panningModel: this.hrtf ? "HRTF" : "equalpower",
-      distanceModel: "inverse",
-      refDistance: 12,
-      rolloffFactor: 1,
-    });
+    const g = this.group("station", this.busses.worldIn);
+    const pan = this.panner({ refDistance: 12 });
     const gain = new GainNode(ctx, { gain: 0 });
-    gain.connect(pan).connect(this.busses.listener);
+    gain.connect(pan).connect(g.out);
     const lp = new BiquadFilterNode(ctx, { type: "lowpass", frequency: 1200 });
     lp.connect(gain);
     for (const [f, a] of [
@@ -1214,14 +1512,14 @@ export class SoundEngine {
       .connect(new BiquadFilterNode(ctx, { type: "lowpass", frequency: 600 }))
       .connect(new GainNode(ctx, { gain: 0.5 }))
       .connect(gain);
-    this.stn = { gain, pan };
+    return { g, gain, pan };
   }
 
   /** A sonic boom heard where the Mach cone sweeps the listener (S7): its N-wave — the bow's shock (the
    *  pressure's leap up), the fall, the tail's shock (its leap back): the "double bang", `gap` [s] apart (0.06
    *  s at least) —, `level` 0…1 (the distance's). */
   /** another pilot's engine (PLAN-VAISSEAUX N6): one voice, a rumble at the nearest craft firing near ours */
-  private other: { src: AudioBufferSourceNode; lp: BiquadFilterNode; g: GainNode; p: PannerNode } | null = null;
+  private other: { grp: VoiceGroup; lp: BiquadFilterNode; g: GainNode; p: PannerNode } | null = null;
   /** how loud another's engine is heard now (0…1 — the e2e's, the tests') */
   otherLevel = 0;
   /**
@@ -1230,41 +1528,46 @@ export class SoundEngine {
    */
   othersFrame(o: { at: [number, number, number]; throttle: number; air: number } | null) {
     this.tape?.rec("othersFrame", [o]);
-    if (!this.running || !this.enabled || !this.ctx) return;
-    const ctx = this.ctx;
-    if (!this.other && !o) return;
-    if (!this.other) {
-      const src = ctx.createBufferSource();
-      src.buffer = this.noise(ctx, 4, "brown");
-      src.loop = true;
-      const lp = new BiquadFilterNode(ctx, { type: "lowpass", frequency: 400, Q: 0.7 });
-      const g = new GainNode(ctx, { gain: 0 });
-      const p = new PannerNode(ctx, {
-        panningModel: this.hrtf ? "HRTF" : "equalpower",
-        distanceModel: "inverse",
-        refDistance: 40,
-        rolloffFactor: 1,
-      });
-      src.connect(lp).connect(g).connect(p).connect(this.busses.listener);
-      src.start();
-      this.other = { src, lp, g, p };
-    }
-    const V = this.other;
-    const t = ctx.currentTime;
+    this.othersSet(o);
+  }
+  private othersSet(asked: { at: [number, number, number]; throttle: number; air: number } | null) {
+    // (muted: nothing made, what there is let go — as for every voice below)
+    const o = this.enabled ? asked : null;
     const k = o ? clamp(o.throttle) : 0;
     const air = o ? clamp(o.air) : 0;
     this.otherLevel = k * (0.25 + 0.55 * air);
-    V.g.gain.setTargetAtTime(this.otherLevel, t, 0.15);
-    if (o) {
-      V.p.positionX.setTargetAtTime(o.at[0], t, 0.05);
-      V.p.positionY.setTargetAtTime(o.at[1], t, 0.05);
-      V.p.positionZ.setTargetAtTime(-o.at[2], t, 0.05);
-      V.lp.frequency.setTargetAtTime(250 + 900 * air + 200 * k, t, 0.2);
+    const ctx = this.ctx;
+    if (!this.running || !ctx) return;
+    if (!this.other) {
+      if (!o) return;
+      const grp = this.group("other-engine", this.busses.worldIn);
+      const lp = new BiquadFilterNode(ctx, { type: "lowpass", frequency: 400, Q: 0.7 });
+      const g = new GainNode(ctx, { gain: 0 });
+      const p = this.panner({ refDistance: 40 });
+      this.loop(this.brown).connect(lp).connect(g).connect(p).connect(grp.out);
+      this.other = { grp, lp, g, p };
     }
+    const V = this.other;
+    const t = ctx.currentTime;
+    if (o) this.fed.other = t;
+    if (!V.grp.hear(k > 0, t)) return;
+    this.put(V.g.gain, this.otherLevel, 0.15);
+    if (o) {
+      this.place(V.p, [o.at[0], o.at[1], -o.at[2]], 0.05);
+      this.put(V.lp.frequency, 250 + 900 * air + 200 * k, 0.2);
+    }
+  }
+
+  /** A panner's place eased to. */
+  private place(p: PannerNode, at: readonly number[], tau: number) {
+    this.put(p.positionX, at[0]!, tau);
+    this.put(p.positionY, at[1]!, tau);
+    this.put(p.positionZ, at[2]!, tau);
   }
 
   /** the traffic airliners' engines heard (PLAN-AEROPORT-AAA V16): two voices at most, each a roar and its fan's whine */
   private jets: {
+    grp: VoiceGroup;
     roar: AudioBufferSourceNode;
     rlp: BiquadFilterNode;
     whine: OscillatorNode;
@@ -1284,38 +1587,36 @@ export class SoundEngine {
    */
   trafficFrame(list: { at: [number, number, number]; n1: number; rev: number; vr: number }[]) {
     this.tape?.rec("trafficFrame", [list]);
-    if (!this.running || !this.enabled || !this.ctx) return;
+    this.trafficSet(list);
+  }
+  private trafficSet(asked: { at: [number, number, number]; n1: number; rev: number; vr: number }[]) {
+    const list = this.enabled ? asked : [];
+    if (!this.running || !this.ctx) return;
     const ctx = this.ctx;
     const t = ctx.currentTime;
-    if (!list.length && !this.jets.length) return;
+    if (list.length) this.fed.traffic = t;
     while (this.jets.length < Math.min(list.length, 2)) {
-      const roar = ctx.createBufferSource();
-      roar.buffer = this.noise(ctx, 4, "brown");
-      roar.loop = true;
+      const grp = this.group(`traffic-${this.jets.length}`, this.busses.worldIn);
+      const roar = this.loop(this.brown);
       const rlp = new BiquadFilterNode(ctx, { type: "lowpass", frequency: 500, Q: 0.6 });
       const whine = new OscillatorNode(ctx, { type: "sawtooth", frequency: 2500 });
       const wbp = new BiquadFilterNode(ctx, { type: "bandpass", frequency: 2500, Q: 6 });
       const wg = new GainNode(ctx, { gain: 0 });
       const g = new GainNode(ctx, { gain: 0 });
       const air = new BiquadFilterNode(ctx, { type: "lowpass", frequency: 12000, Q: 0.5 });
-      const p = new PannerNode(ctx, {
-        panningModel: this.hrtf ? "HRTF" : "equalpower",
-        distanceModel: "inverse",
-        refDistance: 60,
-        rolloffFactor: 1,
-      });
+      const p = this.panner({ refDistance: 60 });
       roar.connect(rlp).connect(g);
       whine.connect(wbp).connect(wg).connect(g);
-      g.connect(air).connect(p).connect(this.busses.listener);
-      roar.start();
+      g.connect(air).connect(p).connect(grp.out);
       whine.start();
-      this.jets.push({ roar, rlp, whine, wbp, wg, g, air, p });
+      this.jets.push({ grp, roar, rlp, whine, wbp, wg, g, air, p });
     }
     let loud = 0;
     this.jets.forEach((V, k) => {
       const o = list[k];
+      if (!V.grp.hear(!!o, t)) return;
       if (!o) {
-        V.g.gain.setTargetAtTime(0, t, 0.3);
+        this.put(V.g.gain, 0, 0.3);
         return;
       }
       const n = clamp(o.n1 / 100);
@@ -1324,17 +1625,15 @@ export class SoundEngine {
       loud = Math.max(loud, level * Math.min(1, 60 / Math.max(dist, 60)));
       // (the Doppler: c / (c + v) — coming closer higher, going away lower)
       const dop = 343 / Math.max(343 + clamp(o.vr, -200, 200), 100);
-      V.g.gain.setTargetAtTime(level, t, 0.2);
-      V.rlp.frequency.setTargetAtTime((250 + 900 * n + 600 * o.rev) * dop, t, 0.2);
-      V.roar.playbackRate.setTargetAtTime(dop, t, 0.1);
+      this.put(V.g.gain, level, 0.2);
+      this.put(V.rlp.frequency, (250 + 900 * n + 600 * o.rev) * dop, 0.2);
+      this.put(V.roar.playbackRate, dop, 0.1);
       const f = (600 + 26 * o.n1) * dop;
-      V.whine.frequency.setTargetAtTime(f, t, 0.1);
-      V.wbp.frequency.setTargetAtTime(f, t, 0.1);
-      V.wg.gain.setTargetAtTime(0.05 + 0.12 * n, t, 0.2);
-      V.air.frequency.setTargetAtTime(700 + 11000 * Math.exp(-dist / 1500), t, 0.3);
-      V.p.positionX.setTargetAtTime(o.at[0], t, 0.05);
-      V.p.positionY.setTargetAtTime(o.at[1], t, 0.05);
-      V.p.positionZ.setTargetAtTime(-o.at[2], t, 0.05);
+      this.put(V.whine.frequency, f, 0.1);
+      this.put(V.wbp.frequency, f, 0.1);
+      this.put(V.wg.gain, 0.05 + 0.12 * n, 0.2);
+      this.put(V.air.frequency, 700 + 11000 * Math.exp(-dist / 1500), 0.3);
+      this.place(V.p, [o.at[0], o.at[1], -o.at[2]], 0.05);
     });
     this.jetLevel = loud;
   }
@@ -1342,7 +1641,7 @@ export class SoundEngine {
   boomAt(level: number, gap: number) {
     this.tape?.rec("boomAt", [level, gap]);
     if (!this.running || !this.enabled) return;
-    this.nwave(this.busses.master, 0.95 * clamp(level), 0, Math.max(gap, 0.06));
+    this.nwave(this.busses.world, 0.95 * clamp(level), 0, Math.max(gap, 0.06));
     this.counts.booms++;
   }
 
@@ -1366,17 +1665,17 @@ export class SoundEngine {
     const level = clamp(1.2 * (1000 / d) ** 0.8);
     const near = clamp(1 - (d - 1500) / 3500);
     if (near > 0) {
-      this.burst(this.busses.master, 0.9 * level * near, 2400, 0.35, 0.7, at);
-      this.burst(this.busses.master, 0.6 * level * near, 900, 0.6, 0.6, at + 0.05);
+      this.burst(this.busses.world, 0.9 * level * near, 2400, 0.35, 0.7, at);
+      this.burst(this.busses.world, 0.6 * level * near, 900, 0.6, 0.6, at + 0.05);
     }
     const n = 4 + Math.floor(Math.random() * 4);
     let t = at + 0.1;
     for (let i = 0; i < n; i++) {
       const f = (60 + Math.random() * 90) * (0.6 + 0.4 * near);
-      this.burst(this.busses.master, level * (0.55 + 0.45 * Math.random()) * (1 - i / (n + 2)), f, 1.2 + Math.random() * 1.8, 0.5, t);
+      this.burst(this.busses.world, level * (0.55 + 0.45 * Math.random()) * (1 - i / (n + 2)), f, 1.2 + Math.random() * 1.8, 0.5, t);
       t += 0.25 + Math.random() * 0.9;
     }
-    this.burst(this.busses.master, 0.7 * level, 45, 4 + 3 * Math.random(), 0.4, at + 0.2);
+    this.burst(this.busses.world, 0.7 * level, 45, 4 + 3 * Math.random(), 0.4, at + 0.2);
   }
 
   /** A boom's N-wave, `dur` [s] long: the pressure leaping up, falling linearly below, leaping back; a low
@@ -1409,7 +1708,7 @@ export class SoundEngine {
       positionY: at[1],
       positionZ: at[2],
     });
-    p.connect(this.busses.listener);
+    p.connect(this.busses.worldIn);
     const src = ctx.createBufferSource();
     src.buffer = this.white;
     const bp = new BiquadFilterNode(ctx, { type: "bandpass", Q: 3 });
@@ -1430,14 +1729,22 @@ export class SoundEngine {
   /** Follows the ship's state (every frame). */
   update(s: EngineState) {
     this.tape?.rec("update", [s]);
+    this.follow(s);
+  }
+  private follow(s: EngineState) {
     const prev = this.last;
     this.last = { ...s };
     const ctx = this.ctx;
-    if (!ctx || !this.eng || !this.rcsV || !this.amb || !this.running) return;
+    if (!ctx || !this.busses || !this.running) return;
     const t = ctx.currentTime;
-    // (within the parameter's range: a filter's frequency tops at the device's Nyquist — 12 kHz on a 24 kHz output, a Bluetooth
-    // headset's —, 20 kHz past it warned every frame)
-    const set = (p: AudioParam, v: number, tau = 0.06) => p.setTargetAtTime(Math.min(Math.max(v, p.minValue), p.maxValue), t, tau);
+    this.fed.update = t;
+    // (muted, the graph still running — its last seconds, a microphone listened to through it —: no voice made nor written, those
+    // there are let go)
+    if (!this.enabled) {
+      for (const g of Object.values(this.groups)) g.hear(false, t);
+      return;
+    }
+    const set = (p: AudioParam, v: number, tau: number) => this.put(p, v, tau);
     const live = s.live ? 1 : 0;
     // in vacuum only the hull carries the sound: inside, muffled and heavy; outside, far quieter
     const air = clamp(s.air);
@@ -1450,18 +1757,24 @@ export class SoundEngine {
     const sp = this.engSpace;
     if (sp) {
       const at = s.space?.pos ?? [0, 0, 8];
-      set(sp.panner.positionX, at[0], 0.03);
-      set(sp.panner.positionY, at[1], 0.03);
-      set(sp.panner.positionZ, at[2], 0.03);
-      set(sp.air.frequency, s.space?.cutoff ?? 20000, 0.1);
-      const cents = 1200 * Math.log2(s.space?.dop ?? 1);
-      for (const d of sp.detune) set(d, cents, 0.1);
+      const idle = this.idle(this.busses.engine);
+      this.put(sp.panner.positionX, at[0], 0.03, idle);
+      this.put(sp.panner.positionY, at[1], 0.03, idle);
+      this.put(sp.panner.positionZ, at[2], 0.03, idle);
+      this.put(sp.air.frequency, s.space?.cutoff ?? 20000, 0.1, idle);
+      sp.cents = 1200 * Math.log2(s.space?.dop ?? 1);
     }
+    // (the Doppler's pitch, on the voices awake)
+    const shift = (g: VoiceGroup) => {
+      for (const d of g.detune) set(d, sp?.cents ?? 0, 0.1);
+    };
 
     // an aircraft's turbofan (PLAN-F35 F6): its voices; the rocket's silent then
-    const J = this.jetV;
     const jet = s.jet ?? null;
-    if (J) {
+    if (jet && live) this.jetV ??= this.buildJet();
+    const J = this.jetV;
+    if (J?.g.hear(!!jet && live > 0, t)) {
+      shift(J.g);
       const on = jet ? live : 0;
       const n = clamp(jet?.spool ?? 0),
         th2 = clamp(jet?.thrust ?? 0),
@@ -1483,27 +1796,39 @@ export class SoundEngine {
       set(J.fanOsc.frequency, 180 + 220 * n, 0.3);
     }
     // (DS9: the flown drone's rotors — audio/drone-voice.ts —; silent when none is flown)
+    if (s.drone && live) this.droneV ??= this.buildDrone();
     const DV = this.droneV;
-    if (DV) this.voiceRotors(DV.rotors, s.drone ?? null, live, set);
+    if (DV?.g.hear(!!s.drone && live > 0, t)) {
+      shift(DV.g);
+      this.voiceRotors(DV.rotors, s.drone ?? null, live);
+    }
     // main engine: granular (its worklet's controls), else the filtered noises
     const th = clamp(jet || s.drone ? 0 : s.throttle) * live;
-    const e = this.eng;
+    const vs = s.voice?.sub ?? 1;
     const g = this.gran;
-    if (g) {
+    if (g?.g.hear(th > 0, t)) {
       const P = g.node.parameters;
       set(P.get("throttle")!, th, 0.05);
       set(P.get("air")!, clamp(s.air, 0, 2), 0.2);
       set(P.get("pitch")!, Math.max(0.25, (s.space?.dop ?? 1) * (s.voice?.pitch ?? 1)), 0.1);
     }
-    const old = g ? 0 : 1;
-    set(e.rumble.gain, old * 0.9 * Math.sqrt(th), 0.08);
-    const vs = s.voice?.sub ?? 1;
-    set(e.rumbleLP.frequency, (90 + 260 * th) * vs, 0.1);
-    set(e.roar.gain, old * (0.32 * th + 0.25 * th * air), 0.08);
-    set(e.roarBP.frequency, 380 + 1200 * th + 1500 * air * th, 0.15);
-    set(e.crackle.gain, 0.6 * th, 0.1);
-    set(e.sub.gain, 0.25 * Math.sqrt(th), 0.08);
-    set(e.subOsc.frequency, (36 + 14 * th) * vs, 0.2);
+    if (this.granLost && th > 0) this.engNoise ??= this.buildEngineNoise();
+    const N = this.engNoise;
+    if (N?.g.hear(th > 0, t)) {
+      shift(N.g);
+      set(N.rumble.gain, 0.9 * Math.sqrt(th), 0.08);
+      set(N.rumbleLP.frequency, (90 + 260 * th) * vs, 0.1);
+      set(N.roar.gain, 0.32 * th + 0.25 * th * air, 0.08);
+      set(N.roarBP.frequency, 380 + 1200 * th + 1500 * air * th, 0.15);
+      set(N.crackle.gain, 0.6 * th, 0.1);
+    }
+    if (th > 0) this.eng ??= this.buildEngine();
+    const e = this.eng;
+    if (e?.g.hear(th > 0, t)) {
+      shift(e.g);
+      set(e.sub.gain, 0.25 * Math.sqrt(th), 0.08);
+      set(e.subOsc.frequency, (36 + 14 * th) * vs, 0.2);
+    }
     // ignition and shutdown: a thump / a sigh
     const was = prev ? clamp(prev.throttle) * (prev.live ? 1 : 0) : 0;
     if (was < 0.02 && th >= 0.02) this.ignition(th);
@@ -1511,23 +1836,31 @@ export class SoundEngine {
 
     // RCS: by cluster, each where it sits (S3) — else the single voice, panned to the side that fires
     const cl = s.rcsClusters;
-    this.clusters.forEach((c, k) => {
-      const q = cl?.[k];
-      const lv = q ? clamp(q.level) * live : 0;
-      if (q) {
-        set(c.panner.positionX, q.pos[0], 0.02);
-        set(c.panner.positionY, q.pos[1], 0.02);
-        set(c.panner.positionZ, q.pos[2], 0.02);
-      }
-      set(c.gain.gain, 0.5 * lv, 0.015);
-      if (c.was < 0.05 && lv >= 0.05) this.valve(0, true, c.panner);
-      else if (c.was >= 0.05 && lv < 0.05) this.valve(0, false, c.panner);
-      c.was = lv;
-    });
+    const firing = live > 0 && !!cl?.some((c) => c.level > 0);
+    if (firing) this.clusterG ??= this.buildClusters();
+    const heard = !!this.clusterG?.hear(firing, t);
+    if (heard)
+      this.clusters.forEach((c, k) => {
+        const q = cl?.[k];
+        const lv = q ? clamp(q.level) * live : 0;
+        if (q) {
+          set(c.panner.positionX, q.pos[0], 0.02);
+          set(c.panner.positionY, q.pos[1], 0.02);
+          set(c.panner.positionZ, q.pos[2], 0.02);
+        }
+        set(c.gain.gain, 0.5 * lv, 0.015);
+        if (c.was < 0.05 && lv >= 0.05) this.valve(0, true, c.panner);
+        else if (c.was >= 0.05 && lv < 0.05) this.valve(0, false, c.panner);
+        c.was = lv;
+      });
     const r = cl ? 0 : clamp(s.rcs) * live;
-    set(this.rcsV.gain.gain, 0.9 * r, 0.02);
-    set(this.rcsV.pan.pan, clamp(s.rcsPan, -1, 1) * 0.7, 0.05);
-    set(this.rcsV.bp.frequency, (1500 + 900 * r) * (s.voice?.rcs ?? 1), 0.05);
+    if (r > 0) this.rcsV ??= this.buildRcs();
+    const V = this.rcsV;
+    if (V?.g.hear(r > 0, t)) {
+      set(V.gain.gain, 0.9 * r, 0.02);
+      set(V.pan.pan, clamp(s.rcsPan, -1, 1) * 0.7, 0.05);
+      set(V.bp.frequency, (1500 + 900 * r) * (s.voice?.rcs ?? 1), 0.05);
+    }
     const rWas = prev ? clamp(prev.rcs) * (prev.live ? 1 : 0) : 0;
     if (!cl && rWas < 0.05 && r >= 0.05) this.valve(s.rcsPan, true);
     else if (!cl && rWas >= 0.05 && r < 0.05) this.valve(s.rcsPan, false);
@@ -1540,7 +1873,7 @@ export class SoundEngine {
       const cabin = hear === "cabin" && s.aboard;
       set(C.eq1.gain, hear === "cabin" ? 5 : hear === "hull" ? 3 : 0, 0.3);
       set(C.eq2.gain, hear === "cabin" ? 4 : 0, 0.3);
-      set(C.fan.gain, cabin ? 0.012 : 0, 0.5);
+      if (this.groups.fan!.hear(cabin, t)) set(C.fan.gain, cabin ? 0.012 : 0, 0.5);
       const pp = cabin && s.panel ? s.panel : [0, 0, -1];
       C.beepAt = [pp[0]!, pp[1]!, pp[2]!];
       set(C.beepPan.positionX, pp[0]!, 0.05);
@@ -1582,11 +1915,13 @@ export class SoundEngine {
 
     // the ground (S5): rolling, its tyres, the brakes, the joints of the runway's slabs; the touchdown's
     // chirps; the wind over the ground
-    const Gd = this.gnd;
     const G = s.ground;
-    if (Gd) {
-      const on = !!G && G.wheels.some((w) => w.load > 0) && live > 0;
-      const v = on ? G!.speed : 0;
+    const loaded = !!G?.wheels.some((w) => w.load > 0);
+    const on = loaded && live > 0;
+    const v = on ? G!.speed : 0;
+    if (on && v > 0.1) this.gnd ??= this.buildGround();
+    const Gd = this.gnd;
+    if (Gd?.g.hear(on && v > 0.1, t)) {
       const n = G?.wheels.length ?? 0;
       if (G && n) {
         const c = [0, 1, 2].map((k) => G.wheels.reduce((m, w) => m + w.pos[k]! / n, 0));
@@ -1598,60 +1933,73 @@ export class SoundEngine {
       set(Gd.rollLP.frequency, 50 + 2.5 * v, 0.1);
       set(Gd.hiss.gain, on ? 0.2 * Math.min(v / 100, 1) : 0, 0.08);
       set(Gd.squeal.gain, on && (G?.brake ?? 0) > 0 && v > 4 ? 0.018 * Math.min(v / 40, 1) : 0, 0.15);
-      set(Gd.wind.gain, s.aboard && G?.wheels.some((w) => w.load > 0) ? 0.3 * Math.min((s.groundWind ?? 0) / 15, 1) : 0, 0.5);
-      G?.wheels.forEach((w, k) => {
-        if ((Gd.loads[k] ?? 0) <= 0 && w.load > 0 && G.speed > 15 && live) this.chirp(w.pos, Math.min(G.speed / 100, 1));
-        Gd.loads[k] = w.load;
-      });
-      if (!G) Gd.loads = [];
       // (the slabs' joints every 15 m: a thump at the wheels, the rumble's beat)
       const dtG = prev ? Math.min(Math.max(t - this.groundT, 0), 0.25) : 0;
-      this.groundT = t;
       if (on && v > 3) {
-        Gd.dist += v * dtG;
-        if (Gd.dist > 15) {
-          Gd.dist %= 15;
+        this.jointDist += v * dtG;
+        if (this.jointDist > 15) {
+          this.jointDist %= 15;
           this.burst(Gd.pan, 0.25 * Math.min(v / 60, 1), 90, 0.09, 1.2);
           this.counts.joints++;
         }
       }
     }
+    this.groundT = t;
+    G?.wheels.forEach((w, k) => {
+      if ((this.wheelLoads[k] ?? 0) <= 0 && w.load > 0 && G.speed > 15 && live) this.chirp(w.pos, Math.min(G.speed / 100, 1));
+      this.wheelLoads[k] = w.load;
+    });
+    if (!G) this.wheelLoads = [];
+    const gw = s.aboard && loaded ? 0.3 * Math.min((s.groundWind ?? 0) / 15, 1) : 0;
+    if (gw > 0) this.groundWind ??= this.buildGroundWind();
+    if (this.groundWind?.g.hear(gw > 0, t)) set(this.groundWind.gain.gain, gw, 0.5);
 
     // a station near (S6): its hum at it — through the structure, docked; else a game's licence, dulled
+    const sn = s.station;
+    const hum = !sn || !s.aboard ? 0 : sn.docked ? 0.09 : sn.dist < 400 ? 0.035 : 0;
+    if (hum > 0) this.stn ??= this.buildStation();
     const St = this.stn;
-    if (St) {
-      const q = s.station;
-      if (q) {
-        set(St.pan.positionX, q.pos[0], 0.05);
-        set(St.pan.positionY, q.pos[1], 0.05);
-        set(St.pan.positionZ, q.pos[2], 0.05);
-      }
-      set(St.gain.gain, !q || !s.aboard ? 0 : q.docked ? 0.09 : q.dist < 400 ? 0.035 : 0, 0.6);
+    if (St?.g.hear(hum > 0, t)) {
+      if (sn) this.place(St.pan, sn.pos, 0.05);
+      set(St.gain.gain, hum, 0.6);
     }
 
     // cabin
-    const a = this.amb;
     const aboard = s.aboard ? 1 : 0;
-    set(a.hum.gain, aboard * (s.inside ? 0.05 : 0.012), 0.5);
-    set(a.air.gain, aboard * (s.inside ? 0.05 : 0.01), 0.5);
-    const wheelSpeed = clamp(Math.abs(s.spin) / 0.6);
-    const wheelWork = clamp(Math.abs(s.torque) / 0.4);
-    set(a.wheel.gain, aboard * live * (s.inside ? 1 : 0.2) * (0.006 + 0.03 * wheelWork) * (0.3 + wheelSpeed), 0.15);
-    set(a.wheelOsc.frequency, 220 + 900 * wheelSpeed + 200 * wheelWork, 0.2);
-    set(a.wheelOsc2.frequency, 2 * (220 + 900 * wheelSpeed + 200 * wheelWork) * 1.003, 0.2);
+    if (aboard) this.life ??= this.buildLife();
+    const a = this.life;
+    if (a?.g.hear(aboard > 0, t)) {
+      set(a.hum.gain, aboard * (s.inside ? 0.05 : 0.012), 0.5);
+      set(a.air.gain, aboard * (s.inside ? 0.05 : 0.01), 0.5);
+      const wheelSpeed = clamp(Math.abs(s.spin) / 0.6);
+      const wheelWork = clamp(Math.abs(s.torque) / 0.4);
+      set(a.wheel.gain, aboard * live * (s.inside ? 1 : 0.2) * (0.006 + 0.03 * wheelWork) * (0.3 + wheelSpeed), 0.15);
+      set(a.wheelOsc.frequency, 220 + 900 * wheelSpeed + 200 * wheelWork, 0.2);
+      set(a.wheelOsc2.frequency, 2 * (220 + 900 * wheelSpeed + 200 * wheelWork) * 1.003, 0.2);
+    }
     // wind ∝ dynamic pressure (½ρv²), its pitch with the speed
-    const q = clamp((air * s.airspeed * s.airspeed) / 2.5e5);
-    set(a.wind.gain, aboard * 0.6 * Math.sqrt(q), 0.25);
-    set(a.windBP.frequency, 200 + clamp(s.airspeed / 2000) * 1800, 0.3);
-    set(a.roar.gain, aboard * 2.2 * clamp(s.plasma ?? 0) ** 1.5, 0.3);
-    set(a.hiss.gain, aboard * 0.18 * clamp(s.plasma ?? 0) ** 2, 0.3);
-    set(a.buffet.gain, aboard * (s.inside ? 1.6 : 0.6) * clamp(s.buffet ?? 0) ** 1.5, 0.15);
+    const wg = aboard * 0.6 * Math.sqrt(clamp((air * s.airspeed * s.airspeed) / 2.5e5));
+    if (wg > 1e-3) this.wind ??= this.buildWind();
+    if (this.wind?.g.hear(wg > 1e-3, t)) {
+      set(this.wind.gain.gain, wg, 0.25);
+      set(this.wind.bp.frequency, 200 + clamp(s.airspeed / 2000) * 1800, 0.3);
+    }
+    const plasma = aboard * clamp(s.plasma ?? 0);
+    if (plasma > 0) this.shock ??= this.buildShock();
+    if (this.shock?.g.hear(plasma > 0, t)) {
+      set(this.shock.roar.gain, 2.2 * plasma ** 1.5, 0.3);
+      set(this.shock.hiss.gain, 0.18 * plasma ** 2, 0.3);
+    }
+    const buffet = aboard * clamp(s.buffet ?? 0);
+    if (buffet > 0) this.buffet ??= this.buildBuffet();
+    if (this.buffet?.g.hear(buffet > 0, t)) set(this.buffet.gain.gain, (s.inside ? 1.6 : 0.6) * buffet ** 1.5, 0.15);
 
     // the rain (P5): outside, its hiss and the drops on the ground; in the cabin, the canopy drummed — the
     // drops met faster in flight: denser and louder with the speed, a roar past ~100 m/s
+    const k = clamp(s.rain ?? 0, 0, 1.3);
+    if (k > 0) this.rainV ??= this.buildRain();
     const R = this.rainV;
-    if (R) {
-      const k = clamp(s.rain ?? 0, 0, 1.3);
+    if (R && this.rainG!.hear(k > 0, t)) {
       const kk = clamp(k);
       const cab = s.hearing === "cabin" || (s.hearing === undefined && s.inside);
       const fast = clamp(s.airspeed / 90, 0, 1.5);
@@ -1662,6 +2010,27 @@ export class SoundEngine {
       set(R.drum.gain, cab ? 0.22 * kk * (1 - dense) : 0, 0.3);
       set(R.drumDense.gain, cab ? 0.2 * kk * dense * (1 + 0.6 * fast) : 0, 0.3);
       set(R.hissIn.gain, cab ? 0.045 * k * (1 + fast) : 0, 0.4);
+    }
+  }
+
+  /**
+   * The end of the game's frame, every one: a continuous voice nobody asked for since a moment — its craft left, its page closed,
+   * the flight held, the stage that feeds it failed — lets go. No voice depends on being told to stop.
+   */
+  settle() {
+    const ctx = this.ctx;
+    if (!ctx || !this.running) return;
+    const t = ctx.currentTime;
+    const stale = (k: keyof typeof this.fed) => t - this.fed[k] > STALE_S;
+    if (this.other && stale("other")) this.othersSet(null);
+    if (this.otherDrone && stale("otherDrone")) this.otherDroneSet(null);
+    if (this.jets.length && stale("traffic")) this.trafficSet([]);
+    if (this.gun && stale("gun")) this.gunSet(false);
+    if (this.hissStatic > 0 && stale("static")) this.radioNoise(0);
+    this.groups["radio-hiss"]?.hear(Math.max(this.hissLine, this.hissStatic) > 0 && this.enabled, t);
+    if (this.last && stale("update")) {
+      this.follow({ ...this.last, live: false, aboard: false, rain: 0 });
+      this.craft?.stop();
     }
   }
 
@@ -1976,8 +2345,8 @@ export class SoundEngine {
         break;
       case "transonic":
         // (aboard, through Mach 1: no boom — one's own is never heard —, the airframe's shudder)
-        this.burst(this.busses.listener, 0.6, 70, 0.9, 0.7);
-        this.burst(this.busses.listener, 0.35, 160, 0.6, 1.2, 0.15);
+        this.burst(this.busses.worldIn, 0.6, 70, 0.9, 0.7);
+        this.burst(this.busses.worldIn, 0.35, 160, 0.6, 1.2, 0.15);
         this.counts.transonic++;
         break;
       case "touchdown":
@@ -2025,7 +2394,7 @@ export class SoundEngine {
       case "dock": {
         // (the capture: the rings meet — a thud through the structure —; the hooks' motor; the latches,
         // one after the other; the last one hard: hard-mated)
-        const L = this.busses.listener;
+        const L = this.busses.worldIn;
         this.burst(L, 0.9, 110, 0.5, 0.8);
         this.burst(L, 0.4, 1800, 0.08, 4, 0.02);
         T(220, 0.6, 1.6, { level: 0.05, type: "sawtooth", to: 260, out: L, attack: 0.2 });
@@ -2036,9 +2405,9 @@ export class SoundEngine {
       }
       case "undock":
         // (the hooks open, the springs push: a release's clank, a soft thrust's hiss)
-        this.burst(this.busses.listener, 0.6, 600, 0.15, 3);
-        this.burst(this.busses.listener, 0.7, 120, 0.4, 0.8, 0.12);
-        this.burst(this.busses.listener, 0.15, 3000, 0.8, 0.6, 0.2);
+        this.burst(this.busses.worldIn, 0.6, 600, 0.15, 3);
+        this.burst(this.busses.worldIn, 0.7, 120, 0.4, 0.8, 0.12);
+        this.burst(this.busses.worldIn, 0.15, 3000, 0.8, 0.6, 0.2);
         this.counts.docks++;
         break;
       case "crash":
@@ -2055,18 +2424,21 @@ export class SoundEngine {
 
   // ------------------------------------------------------------------------------ a fight (PLAN-F35 F10)
   private gun: { g: GainNode; nodes: AudioScheduledSourceNode[] } | null = null;
-  private warnNext = 0;
 
   /**
    * Each frame of a fight: the gun's roar while it fires (the GAU-22/A's 55 rounds a second — a buzz at that
-   * rate through the airframe, its crackle), the missile warning's tone while one chases (the RWR's: two
-   * tones, fast).
+   * rate through the airframe, its crackle). (The missile warning is an alarm: audio/alarms.ts.)
    */
-  combatFrame(firing: boolean, warning: boolean) {
-    this.tape?.rec("combatFrame", [firing, warning]);
-    if (!this.running || !this.enabled || !this.ctx) return;
+  combatFrame(firing: boolean) {
+    this.tape?.rec("combatFrame", [firing]);
+    this.gunSet(firing);
+  }
+  private gunSet(asked: boolean) {
+    const firing = asked && this.enabled;
+    if (!this.running || !this.ctx) return;
     const ctx = this.ctx;
     const t = ctx.currentTime;
+    if (firing) this.fed.gun = t;
     if (firing && !this.gun) {
       const g = new GainNode(ctx, { gain: 0 });
       g.gain.setTargetAtTime(0.55, t, 0.01);
@@ -2092,16 +2464,11 @@ export class SoundEngine {
       for (const n of G.nodes) n.stop(t + 0.2);
       this.gun = null;
     }
-    if (warning && t >= this.warnNext) {
-      this.tone(1250, 0, 0.09, { level: 0.22, type: "square" });
-      this.tone(950, 0.11, 0.09, { level: 0.22, type: "square" });
-      this.warnNext = t + 0.26;
-    }
   }
 
-  /** A fight's one-shot: the player's missile off (its motor's roar going away), an enemy launch's alarm, an
-   *  explosion — late by the sound's travel, quieter and duller with the distance —, a hit on the jet. */
-  combatCue(cue: "launch" | "enemyLaunch" | "explode" | "hit", o: { dist?: number; size?: number } = {}) {
+  /** A fight's one-shot: the player's missile off (its motor's roar going away), an explosion — late by the sound's travel,
+   *  quieter and duller with the distance —, a hit on the jet. */
+  combatCue(cue: "launch" | "explode" | "hit", o: { dist?: number; size?: number } = {}) {
     this.tape?.rec("combatCue", [cue, o]);
     if (!this.running || !this.enabled || !this.ctx) return;
     const E = this.busses.engine;
@@ -2110,17 +2477,15 @@ export class SoundEngine {
         this.burst(E, 0.9, 500, 2.2, 0.6);
         this.burst(E, 0.6, 140, 1.6, 0.7);
         break;
-      case "enemyLaunch":
-        for (let k = 0; k < 4; k++) this.tone(1600, k * 0.14, 0.07, { level: 0.25, type: "square" });
-        break;
+
       case "explode": {
         const d = o.dist ?? 1000;
         const s = o.size ?? 1;
         const lvl = Math.min(1, (s * 400) / Math.max(d, 80));
         if (lvl < 0.02) break;
         const at = Math.min(d / 340, 12);
-        this.burst(this.busses.master, lvl, 70, 2.8 + s, 0.6, at);
-        if (d < 4000) this.burst(this.busses.master, lvl * 0.7, 900, 0.5, 0.8, at);
+        this.burst(this.busses.world, lvl, 70, 2.8 + s, 0.6, at);
+        if (d < 4000) this.burst(this.busses.world, lvl * 0.7, 900, 0.5, 0.8, at);
         break;
       }
       case "hit":
@@ -2137,25 +2502,29 @@ export class SoundEngine {
    * squelch's tail. `static` 0…1: the hiss louder (a radio blackout's, T3).
    */
   radio(on: boolean, staticLevel = 0) {
+    // (the hiss follows whether heard or not: a line that ends muted must not leave it on)
+    this.hissLine = on ? 0.012 + 0.16 * clamp(staticLevel) : 0;
+    this.hiss(on ? 0.02 : 0.08);
     if (!this.running || !this.enabled) return;
-    const ctx = this.ctx!;
     const out = this.busses.voice;
-    const t = ctx.currentTime;
-    if (!this.radioHiss) {
-      const src = ctx.createBufferSource();
-      src.buffer = this.white;
-      src.loop = true;
-      const bp = new BiquadFilterNode(ctx, { type: "bandpass", frequency: 1800, Q: 0.7 });
-      const g = ctx.createGain();
-      g.gain.value = 0;
-      src.connect(bp).connect(g).connect(out);
-      src.start();
-      this.radioHiss = { g, src };
-    }
-    const hiss = 0.012 + 0.16 * Math.min(Math.max(staticLevel, 0), 1);
-    this.radioHiss.g.gain.setTargetAtTime(on ? hiss : 0, t, on ? 0.02 : 0.08);
     this.tone(on ? 2525 : 2475, 0, 0.25, { level: 0.07, type: "sine", out });
     this.burst(out, 0.09, 2600, on ? 0.06 : 0.14, 0.8, on ? 0.25 : 0);
+  }
+
+  private hiss(tau: number) {
+    const v = Math.max(this.hissLine, this.hissStatic);
+    const ctx = this.ctx;
+    if (!ctx || !this.busses || (!this.radioHiss && (v === 0 || !this.enabled))) return;
+    if (!this.radioHiss) {
+      const g = new GainNode(ctx, { gain: 0 });
+      this.loop(this.white)
+        .connect(new BiquadFilterNode(ctx, { type: "bandpass", frequency: 1800, Q: 0.7 }))
+        .connect(g)
+        .connect(this.group("radio-hiss", this.busses.voice).out);
+      this.radioHiss = g;
+    }
+    this.groups["radio-hiss"]!.hear(v > 0, ctx.currentTime);
+    this.put(this.radioHiss.gain, v, tau);
   }
 
   /** The score's way out (audio/music.ts): the context and the music bus, once the sound runs. */
@@ -2248,26 +2617,19 @@ export class SoundEngine {
     return S;
   }
 
-  /** The radio's hiss alone, held (the blackout's static — PLAN-TARS T3): 0 off … 1 loud. */
+  /** The radio's hiss alone, asked every frame it lasts (the blackout's static — PLAN-TARS T3): 0 off … 1 loud. */
   radioNoise(level: number) {
-    if (!this.running || !this.enabled) return;
-    if (!this.radioHiss) {
-      this.radio(true, 0);
-      this.radio(false);
-    }
-    this.radioHiss!.g.gain.setTargetAtTime(level > 0 ? 0.012 + 0.16 * Math.min(level, 1) : 0, this.ctx!.currentTime, 0.3);
+    if (level > 0) this.fed.static = this.ctx?.currentTime ?? 0;
+    this.hissStatic = level > 0 ? 0.012 + 0.16 * Math.min(level, 1) : 0;
+    this.hiss(0.3);
   }
 
-  /**
-   * A repeating alarm while `on` (e.g. a collision course, terrain): two tones, `rate` per second.
-   * kind "caution": slow and soft; "warning": fast and insistent.
-   */
   /**
    * An aircraft's recorded voices this frame (the A320's — src/a320/sound, audio/samples.ts; null: all faded out), the
    * ear (inside the cabin or not; the ship's places into its frame), the frame's time [s]. The engines' sounds go the
    * ship's way to the ear (the thrusters' bus: the engines' mix, into the listener's path — the cabin's low-pass inside,
-   * update()'s), the alarms and the callouts into the beeps', the switches' clicks into the interface's; paused: all
-   * silent.
+   * update()'s), the alarms into the alarms' channel, the callouts into the voices', the switches' clicks into the
+   * interface's; paused: all silent.
    */
   craftFrame(voices: CraftVoice[] | null, ear: Ear, dt: number) {
     // (taped with each voice's place as the ear has it now — the ear's function not copied)
@@ -2281,12 +2643,22 @@ export class SoundEngine {
         ctx,
         B.rcs,
         B.rcs,
-        B.room,
-        (id) => (id.startsWith("alarm/") || id.startsWith("gpws/") ? B.beeps : id.startsWith("click/") ? B.ui : B.rcs),
+        (id) =>
+          id.startsWith("alarm/")
+            ? B.alerts
+            : id.startsWith("gpws/")
+              ? B.voice
+              : id.startsWith("beep/")
+                ? B.beeps
+                : id.startsWith("click/")
+                  ? B.ui
+                  : B.rcs,
         () => (this.hrtf ? "HRTF" : "equalpower"),
       );
     }
-    this.craft.frame(voices, ear, dt, this.last?.live ?? true);
+    // (muted: its one-shots passed over — none played late when the sound is back —, no recording looped for nothing)
+    if (this.enabled) this.craft.frame(voices, ear, dt, this.last?.live ?? true);
+    else this.craft.frame(voices?.filter((v) => !v.loop) ?? null, ear, dt, false);
   }
 
   /**
@@ -2294,7 +2666,7 @@ export class SoundEngine {
    * new play of the same id stops the old one (a callout repeating). Its stop. Nothing without sound; played as soon as
    * the recording is decoded, unless stopped meanwhile.
    */
-  playSample(url: string, o: { bus?: "beeps" | "ui" | "voice"; gain?: number; id?: string; loop?: boolean } = {}): () => void {
+  playSample(url: string, o: { bus?: "alerts" | "beeps" | "ui" | "voice"; gain?: number; id?: string; loop?: boolean } = {}): () => void {
     const ctx = this.ctx;
     if (!ctx || !this.busses || !this.enabled) return () => {};
     if (o.id) this.samplesOn.get(o.id)?.();
@@ -2325,31 +2697,53 @@ export class SoundEngine {
     return stop;
   }
 
-  alarm(id: string, on: boolean, kind: "caution" | "warning" = "warning") {
-    const cur = this.alarms.get(id);
-    if (!on || !this.running || !this.enabled) {
-      cur?.stop();
-      this.alarms.delete(id);
-      return;
+  /**
+   * The alarm's tone this frame (audio/alarms.ts: the one the board lets sound; null: none). Its notes are written a tenth of a
+   * second ahead, no further: not asked again, it is over — there is no timer to forget. Changed or stopped: cut at once.
+   */
+  alarmTone(tone: ToneId | null) {
+    const A = this.alarm;
+    const ctx = this.ctx;
+    const on = this.running && this.enabled && !!ctx;
+    const want = on ? tone : null;
+    if (want !== A.tone) {
+      // (the old notes behind a gate of their own, shut: the new tone does not wait for them)
+      if (A.gate && ctx) {
+        const g = A.gate;
+        g.gain.setTargetAtTime(0, ctx.currentTime, 0.01);
+        setTimeout(() => g.disconnect(), 200);
+      }
+      A.gate = null;
+      // (back within its own period — a condition that flickers —: on its beat, not started over)
+      if (want && want !== this.lastTone) A.next = 0;
+      if (want) this.lastTone = want;
+      A.tone = want;
     }
-    if (cur) return;
-    const period = kind === "warning" ? 0.5 : 1.6;
-    let stop = false;
-    const tick = () => {
-      if (stop || !this.running) return;
-      if (kind === "warning") {
-        this.tone(950, 0, 0.16, { level: 0.2, type: "square" });
-        this.tone(740, 0.2, 0.16, { level: 0.2, type: "square" });
-      } else this.tone(880, 0, 0.22, { level: 0.14, type: "triangle", partial: 0.1 });
-      timer = window.setTimeout(tick, period * 1000);
-    };
-    let timer = window.setTimeout(tick, 0);
-    this.alarms.set(id, {
-      stop: () => {
-        stop = true;
-        clearTimeout(timer);
-      },
-    });
+    if (!want || !ctx) return;
+    if (!A.gate) {
+      A.gate = new GainNode(ctx, { gain: 1 });
+      A.gate.connect(this.busses.alerts);
+    }
+    const now = ctx.currentTime;
+    if (A.next < now) A.next = now;
+    while (A.next < now + 0.1) {
+      this.notes(want, A.next - now, A.gate);
+      A.next += TONES[want].every;
+    }
+  }
+  private lastTone: ToneId | null = null;
+  /** the alarm's tone sounding now (tests, the panel) */
+  get alarmNow() {
+    return this.alarm.tone;
+  }
+
+  private notes(tone: ToneId, at: number, out: AudioNode) {
+    for (const [f, t, dur, o] of TONES[tone].notes) this.tone(f, at + t, dur, { ...o, out });
+  }
+
+  /** An alarm's tone heard once, to learn it (the sound panel's « listen »). */
+  tryTone(tone: ToneId) {
+    if (this.running && this.enabled) this.notes(tone, 0, this.busses.alerts);
   }
 }
 

@@ -139,7 +139,8 @@ export class ObcRuntime {
   private bc: BroadcastChannel | null = null;
 
   // WebAudio playback state for guest /dev/dsp & ALSA
-  private audioCtx: AudioContext | null = null;
+  /** where the guest's sound goes: a channel of the game's mixer (main.ts — audio/engine.ts input()); null: muted, dropped */
+  audioOut: (() => { ctx: AudioContext; bus: AudioNode } | null) | null = null;
   private audioNextTime = 0;
 
   private phase: ObcPhase = "off";
@@ -662,23 +663,28 @@ export class ObcRuntime {
   }
 
   private playAudioChunk(pcmToFloat32: (data: Uint8Array, format: SoundChunk["format"]) => Float32Array, chunk: SoundChunk) {
-    if (!this.config.soundEnabled || typeof AudioContext === "undefined") return;
+    const out = this.config.soundEnabled ? (this.audioOut?.() ?? null) : null;
+    // (muted, or the page not allowed to play yet: dropped, not kept for later — the guest's clock goes on)
+    if (!out || out.ctx.state !== "running") {
+      this.audioNextTime = 0;
+      return;
+    }
+    const { ctx, bus } = out;
     try {
-      this.audioCtx ??= new AudioContext();
-      if (this.audioCtx.state === "suspended") void this.audioCtx.resume();
       const samples = pcmToFloat32(chunk.data, chunk.format);
       const ch = Math.max(1, chunk.format.channels);
       const frames = Math.floor(samples.length / ch);
       if (frames <= 0) return;
-      const buf = this.audioCtx.createBuffer(ch, frames, chunk.format.rate);
+      const buf = ctx.createBuffer(ch, frames, chunk.format.rate);
       for (let c = 0; c < ch; c++) {
         const dest = buf.getChannelData(c);
         for (let i = 0; i < frames; i++) dest[i] = samples[i * ch + c] ?? 0;
       }
-      const src = this.audioCtx.createBufferSource();
+      const src = ctx.createBufferSource();
       src.buffer = buf;
-      src.connect(this.audioCtx.destination);
-      const now = this.audioCtx.currentTime;
+      src.connect(bus);
+      src.onended = () => src.disconnect();
+      const now = ctx.currentTime;
       if (this.audioNextTime < now) this.audioNextTime = now + 0.02;
       src.start(this.audioNextTime);
       this.audioNextTime += buf.duration;

@@ -62,8 +62,9 @@ import { gpuOps, vram, vramCensus } from "./bench/vram";
 import type { Mission } from "./mission";
 import type { CockpitScreens } from "./ui/cockpitscreens";
 import type { SoundDirector } from "./audio/director";
+import { alarms } from "./audio/alarmdesk";
 import { robotVoice, SoundEngine, sound } from "./audio/engine";
-import { levelOf, renderTape, wavOf } from "./audio/film-sound";
+import { filmMixOf, levelOf, renderTape, wavOf } from "./audio/film-sound";
 import { hdr10Frame, pqEncode, SDR_WHITE_NITS } from "./hdr10";
 import { synthesize } from "./audio/formant";
 import { phonemes } from "./audio/g2p";
@@ -195,6 +196,7 @@ export interface BhContext {
   voice: Speech;
   /** mission control (PLAN-TARS T3): its blackout */
   capcom: Capcom;
+  mixer: import("./audio/console").SoundConsole;
   /** the score (PLAN-TARS T4): the moment playing, the notes and ticks started */
   music: Music;
   /** TARS the agent (PLAN-TARS-AGENT): his turns, his memory, his tools */
@@ -771,6 +773,11 @@ export function installBh(c: BhContext) {
       /** the sound: __bh.sound.play("sas-on"), __bh.sound.ctx */
       sound,
       audio,
+      /** the sound's console (audio/console.ts), the Sound panel's own actions: .state(), .level("engines", 0.5), .mute("master", true),
+       *  .solo("world") (null: all), .music(true), .silence() (the alarms on), .listen("pull-up"), .catalogue() */
+      mixer: c.mixer,
+      /** the alarms' desk (audio/alarmdesk.ts): .frame (the one heard, those shown), .alerts, .raise(id), .event(id) (the tests') */
+      alarms,
       /** the voices (PLAN-TARS): __bh.voice.say({ text, speaker, priority }), .said, .queue */
       voice,
       capcom,
@@ -1656,12 +1663,11 @@ export function installBh(c: BhContext) {
           const tape = sound.tape;
           const film = filmNow();
           if (!film || !tape) throw new Error("__bh.film.audio: no film with its sound taped");
-          const mix = sound.mixNow();
           const buf = await renderTape(tape, {
             fps: film.fps,
             frames: tape.taken,
             sampleRate: o.sampleRate ?? 48000,
-            mix: { master: mix.master, engines: mix.engines, ambience: mix.ambience },
+            mix: filmMixOf(sound.mixNow()),
             make: (ctx) => new SoundEngine({ offline: ctx }),
           });
           const chans = [0, 1].map((k) => buf.getChannelData(Math.min(k, buf.numberOfChannels - 1)));

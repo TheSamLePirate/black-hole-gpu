@@ -277,6 +277,7 @@ describe.skipIf(!E2E)("ui-graph-census: exhaustive live DOM, menus, modes & side
       { surfaceId: "eclipses", openJs: `document.querySelector("#btn-eclipses").click()`, visibleSel: '[data-testid="eclipses"]' },
       { surfaceId: "sky-panel", openJs: `document.querySelector("#btn-sky").click()`, visibleSel: "#sky-pop:not([hidden])" },
       { surfaceId: "music-panel", openJs: `document.querySelector("#btn-music").click()`, visibleSel: "#music-pop:not([hidden])" },
+      { surfaceId: "sound-panel", openJs: `document.querySelector("#btn-mixer").click()`, visibleSel: "#sound-pop:not([hidden])" },
       { surfaceId: "render-dialog", openJs: `document.querySelector("#btn-render").click()`, visibleSel: "#render:not([hidden])" },
       { surfaceId: "help-shortcuts", openJs: `document.querySelector("#btn-help").click()`, visibleSel: ".k-modal" },
       { surfaceId: "player-settings", openJs: `document.querySelector("#btn-settings").click()`, visibleSel: '[data-testid="settings"]' },

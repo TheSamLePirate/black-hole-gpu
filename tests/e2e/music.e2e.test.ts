@@ -13,6 +13,9 @@ describe.skipIf(!E2E)("the score at the great moments", () => {
   beforeAll(async () => {
     app = await App.boot({ width: 1280, height: 800, hash: "scene=Miller: Gargantua over the sea" });
     await app.waitFor("__bh.camera.piloting", 60_000);
+    // (off by default since 23 Dec 2026: switched on, as the player does)
+    expect(await app.js<boolean>("__bh.settings.music")).toBe(false);
+    await app.js("(__bh.settings.music = true, true)");
     // (the sound starts with a key: the browser's rule)
     await app.press("KeyH", "h");
     await app.waitFor("__sound.ctx?.state === 'running'", 10_000);

@@ -806,6 +806,10 @@ already going (they end on their own; their logs stay in `remote-results/dash/`)
   plain test on the real code too; the bench says whether it does.
 - The mutation bench (`scripts/mutate.ts`) snapshots each file when it makes the mutants. Before 8 Dec 2026 it re-read the
   file at each mutant, so an edit during a run shifted the later mutants of that file: 9 false survivors.
+- **The CI runs the unit suite in four parts** (`--shard=1/4`…), one after the other. A `--parallel` worker keeps memory from
+  file to file: with four workers the whole suite peaks at 17.4 GB on the M1 Max (14.3 GB before the sound's lot), and the runner
+  killed it twice on 23 Dec 2026 (exit 143, « worker crashed: SIGKILL », no failed test). In four parts, new workers each: 9.4 GB,
+  the same 5 324 tests, 37 min instead of 31. A `Bun.gc(true)` between files changed nothing.
 - **An explorer's test gets a timeout sized for the CI's runner**, about three times slower than this Mac. Bun's default
   is 5 s. On 8 Dec 2026 two tests timed out:
   - the fleet's explorer: 40 s here, 125 s on the CI against its 120 s;

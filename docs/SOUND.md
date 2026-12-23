@@ -6,12 +6,21 @@
 > current: every source, the voices' radio, the measured mix) and, for the callouts, mission control, the
 > music and TARS, [TARS.md](TARS.md). What follows describes the director and the cues, and sums up the rest.
 
-Everything is synthesized live with the Web Audio API (`src/audio/engine.ts`): no sample, nothing
-downloaded. A director (`src/audio/director.ts`) watches the flight every frame and turns
-what changes into sound (`src/main.ts` feeds it every frame and plays the warp ticks). Settings ›
-Game › **Sound**: on/off, **Volume** (master), a mix of busses — **Flight computer** (beeps, alarms),
-**Engines & RCS**, **Cabin & wind**, **Interface**, **Music volume**, **Voice volume** — and **Headphones
-(3D sound)** (HRTF panners instead of equal-power ones). The toolbar's **Sound** button and the
+Nearly everything is synthesized live with the Web Audio API (`src/audio/engine.ts`); the A320 plays FlightGear's
+recordings. A director (`src/audio/director.ts`) watches the flight every frame and turns
+what changes into sound (`src/main.ts` feeds it every frame and plays the warp ticks).
+
+**One mixer (23 Dec 2026).** Every sound goes through one of eight channels — **Alarms**, **Voices**, **Engines & RCS**,
+**World**, **Cabin**, **Flight computer**, **Interface**, **Music** — then the master: one volume, one mute, for all of them, the
+browser's own speech and the onboard Linux computer included. ⋯ › **Sound and alarms** opens the console: each channel's level,
+meter, mute and solo, **Headphones** (HRTF panners instead of equal-power ones), and the alarms. The same levels are in Settings ›
+Game › **Sound**. The music is **off** until it is switched on.
+
+**Alarms have names.** Whenever one sounds, the strip under the top bar says which, why, and what to do — in every view, the
+interface hidden too. The gravest alone is heard, the others are listed; **Silence** (or Enter) quiets what is on until it comes
+back. The panel keeps the last ones and lets you listen to each. Details, costs and proofs: [AUDIO.md](AUDIO.md).
+
+The toolbar's **Sound** button and the
 flight HUD's speaker button mute / unmute (a toast says which). Browsers keep audio off until the first
 click or key; the context sleeps while the tab is hidden. Paused (or the simulation frozen), the
 thrusters fall quiet; the cabin hums on while the ship is flown.
@@ -71,9 +80,7 @@ engines, the ambience and the music lowered 8 dB under them. Details: [AUDIO.md]
 | In orbit, arrived, manoeuvre done | a three-note chime |
 | Manoeuvre node | 5 … 1 ticks (wall-clock seconds), a long tone at ignition, a double beep at cut-off |
 | Touchdown | a thud and a confirmation chirp · a crash (a "crash" warning in the log): an impact |
-| Propellant under 15 %, tank empty, errors (any error in the log) | a low buzz |
-| **Collision course** (the horizon, an impact within 45 s) | a two-tone alarm, repeating |
-| **Fast descent** near the ground (sinking > 12 m/s in flight, no collision alarm already) | a slow caution tone |
+| The alarms (missile, pull up, terrain, collision course, master warning, fuel, a game error, the A320's own) | each its own tone, named on the screen: [AUDIO.md](AUDIO.md) › *Alarmes* |
 | Interface | a click on every button, a breath on hovering the toolbar and the scene cards |
 
 ## For tools

@@ -34,6 +34,10 @@ l'écran), −11 % à l'aéroport de Nice, −17 % de nuit, −10 % en mer**, à
 crêtes a disparu. Comment : le sol lointain par le raster, les astres dans `main`, le sol nu dans ses propres noyaux par tuiles. Non
 mesuré sous Windows ni sur kerr-mini.
 
+**Son (23 déc.)** — tout le son passe par une seule table de mixage ([AUDIO](docs/AUDIO.md)) : volume, muet et solo par canal, au
+panneau « Son et alarmes » (menu ⋯). Chaque alarme qui sonne est écrite avec sa raison et quoi faire. Musique coupée par défaut.
+Thread audio de 8,7–11,9 % à 0,3–5,4 % d'un cœur (M1 Max). Prouvé : explorateur SND-1 à SND-7, mutation 98,0 %. À mesurer : kerr-mini.
+
 **Usine de données (22 déc., analyse + U0)** — [ANALYSE-USINE-DONNEES](docs/ANALYSE-USINE-DONNEES-2026-12-22.md). U0 a été
 mesuré sur M1 Max : le paquet Luxembourg retire de 3 à 10 fois le calcul des cellules et donne 2,5 fois plus de triangles
 proches ; il n'apporte aucun gain établi en temps sur cette machine. Suite : la mesure sur iPad ou kerr-mini, puis U1
@@ -376,6 +380,63 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
   passe était déjà sautée. Vu au passage, présent avant ce lot : un halo couleur de roche sur le ciel au bord des crêtes (vue
   `alps-3km`).
 - Suite : lot 2, le sol lointain hors du noyau `main`.
+
+### 2026-12-23 09:26 UTC — La suite unitaire de la CI en quatre parts : elle dépassait la mémoire du runner
+
+- Contribution à la destination : une CI qui garde `main` et met en ligne ; sans elle, aucun lot n'atteint le joueur.
+- Réalisé : le push de 7ce2f4308 a encore été tué en CI (« worker crashed: SIGKILL », aucun test en échec), avant même l'explorateur du
+  son : l'explication de l'entrée précédente était incomplète. Un worker de `bun test --parallel` garde de la mémoire de fichier en
+  fichier. `.github/workflows/pages.yml` passe la suite en quatre parts à la suite (`--shard`), dans ses quatre jobs.
+- Preuves : mesuré sur le M1 Max, quatre workers, une fois par côté : 14,3 Go au pic avant le lot du son (4c0425a47), 17,4 Go après
+  (7ce2f4308), 9,4 Go en quatre parts ; les mêmes 5 324 tests, 0 échec ; 37 min contre 31. Un ramassage forcé entre fichiers : sans effet.
+- Limites : ce que le lot du son ajoute au pic (3 Go, sur une seule mesure) n'est pas attribué à un fichier. Pas mesuré sur le runner.
+- Suite : lire la CI de ce push.
+
+### 2026-12-23 06:53 UTC — La CI rouge du son : son explorateur montait à 8 Go (§19)
+
+- Contribution à la destination : les preuves tournent là où elles gardent `main` (décision du 6 déc.).
+- Réalisé : le premier push du lot du son (0a0b2989c) a échoué en CI, sans test en échec : la suite tuée (code 143) après 32 min.
+  L'explorateur du son gardait chacun de ses milliers de mondes : écouteurs et minuteries de la page factice, et le
+  `BroadcastChannel` jamais fermé de chaque ordinateur de bord. `FakePage.reset()` les lâche, le canal est inerte
+  (`tests/verify/fake-audio.ts`). Aucun code du jeu changé.
+- Preuves : mesuré sur le M1 Max (`/usr/bin/time -l`) : pic 7,96 → 0,53 Go, 38–78 → 34 s, les mêmes 3 275 états et 9 716
+  transitions, les neuf témoins vus ; `check:explore` complet : 38 explorateurs passés sur ce code.
+- Limites : la cause est déduite de la mémoire mesurée et des tests en cours à l'arrêt ; le runner ne dit pas pourquoi il a tué.
+- Suite : lire la CI du nouveau push.
+
+### 2026-12-23 05:42 UTC — Une seule sortie pour tout le son, les alarmes nommées, le système prouvé (§19)
+
+- Contribution à la destination : l'audio fait partie de l'expérience (§19) ; une responsabilité commune avant plusieurs lecteurs ;
+  un système de plus sous vérification formelle (décision du 6 déc.).
+- Réalisé :
+  - **Une table de mixage** (`src/audio/mixer.ts`, `console.ts`) : huit canaux puis le master ; volume, muet, solo et baisse sous une
+    voix y sont décidés, une fois. Passaient à côté : l'ordinateur de bord Linux (son propre contexte), la parole du navigateur
+    (sourde au muet), le tonnerre et le vent, les stations, un envoi de réverbération de l'A320.
+  - **Les alarmes** (`alarms.ts`, `alarmdesk.ts`, `src/a320/sound/alarms.ts`) : 18 au registre, chacune avec son nom, sa raison et sa
+    consigne ; levées à chaque image, elles s'arrêtent avec leur condition. Une seule sonne, la plus grave ; le bandeau
+    (`src/ui/alarmstrip.ts`) écrit ce qui sonne, dans toutes les vues. L'alarme maître vivait dans le HUD : HUD masqué, elle pouvait
+    sonner sans fin et sans nom.
+  - **Le panneau « Son et alarmes »** (menu ⋯, `src/ui/soundpanel.ts`) : un curseur, un muet, un solo et un niveau par canal ; les
+    alarmes en cours, les 20 dernières, le catalogue à écouter. Mêmes actions pour TARS (outil `sound`) et `__bh.mixer`, `__bh.alarms`.
+  - **Musique coupée par défaut.** Le « allumée » gardé chez les joueurs était l'ancien défaut : il est éteint une fois ; rallumée ensuite,
+    elle le reste.
+  - **Le coût** (`voicegroup.ts`) : les voix se créent au premier besoin et se débranchent 5 s après leur dernier son ; un paramètre ne
+    s'écrit que s'il change.
+  - **Trouvés par ces preuves, corrigés** : le moteur coupé, sa place écrite chaque image sur un nœud que Chrome ne calcule plus
+    (les écritures s'accumulaient) ; les pastilles de chargement et de TARS sur les mots de l'alarme ; « Plan » ouvre la carte,
+    le graphe de l'interface disait qu'il n'ouvrait rien (écart ancien).
+- Preuves :
+  - explorateur `tests/verify/sound-explore.test.ts` : le vrai code, 3 275 états, 9 716 transitions, SND-1 à SND-7 tenus, neuf
+    défauts réinjectés vus ; banc de mutation `sound` : @MUT ;
+  - mesuré sur le M1 Max (`scripts/audio-bench.ts`, avant sur 4c0425a47) : thread audio 8,7–11,9 % → 0,3–5,4 % d'un cœur selon la scène (caméra libre 0,30 ; orbite 1,21 ; pleine poussée 3,72 ; RCS 5,41), page 81–134 → 1,2–2,5 µs par image, 91–115 → 0 écriture par image dans une scène tenue, premier geste 64 → 5 ms, niveaux égaux à 0,2 dB près en poussée et en RCS ;
+  - e2e sur le M1 Max, avec fenêtre : `sound-control` 2/2 (nouveau, contrat) ; verts aussi : ui-explore, ui-walk, ui-graph-census, topbar-map, topbar-states,
+    settings-parity, audio-space, a320-sound, f35-sound, drone-sound, approach-audio, music, music-panel, tars-duck, tars-voice, rain,
+    smoke. **Rouge : `tars-agent`, 2 tests sur 12** (Échap ou « stop » n'arrête pas un tour qui attend ; sa mémoire après
+    rechargement) — rouges aussi sur 4c0425a47, donc antérieurs à ce lot, non traités ;
+  - contrôles : `check:impact`, `check:proofs`, `tsc`, Biome, tests unitaires ciblés.
+- Limites : le coût sur kerr-mini et sur louis-pc n'est pas mesuré. La page de l'équipage garde sa propre sortie (un autre appareil).
+  Le timbre n'a été jugé qu'aux niveaux mesurés, pas à l'oreille.
+- Suite : l'écoute de Sam ; la mesure sur kerr-mini à son retour.
 
 ### 2026-12-22 22:50 UTC — Le titre compile la clé du vol sur la Terre, pas celle de « n'importe quel corps » (§19, EW2)
 

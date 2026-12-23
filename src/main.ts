@@ -19,7 +19,7 @@ import { A320Page, type FailureWhen } from "./ui/a320page";
 import { Frost, Wiper } from "./a320/glass";
 import { A320Sound } from "./a320/sound/model";
 import { SoundInputs } from "./a320/sound/soundinputs";
-import { A320Callouts } from "./a320/sound/callouts";
+import { A320Callouts, GPWS_HOLD_S } from "./a320/sound/callouts";
 import { SOUND_URL } from "./a320/sound/assets";
 import type { CraftVoice } from "./a320/sound/types";
 import { FAILURES, failureById } from "./a320/failures";
@@ -292,7 +292,7 @@ import { recorder } from "./game/recorder";
 import { shownSpeed } from "./ui/hud/model";
 import { CockpitScreens, tabAt } from "./ui/cockpitscreens";
 import { isAircraft, isSpacecraft, type SpacecraftId, VESSEL_IDS, VESSELS } from "./vessels";
-import { FlightHud } from "./ui/flighthud";
+import { FlightHud, flightAlerts } from "./ui/flighthud";
 import { AUTO_NAMES, type Auto, type Hold } from "./pilot";
 import { Mission } from "./mission";
 import { physicalReadouts } from "./readouts";
@@ -373,7 +373,14 @@ import { haptics } from "./input/haptics";
 import type { TravelGoal } from "./controller/travel";
 import type { Vec3 } from "./physics";
 import { SoundEngine, sound } from "./audio/engine";
-import { renderCalls } from "./audio/film-sound";
+import { filmMixOf, renderCalls } from "./audio/film-sound";
+import { alarms } from "./audio/alarmdesk";
+import { prefixOf } from "./a320/sound/alarms";
+import { ecamPress } from "./controller/jsys-acts";
+import { AlarmStrip } from "./ui/alarmstrip";
+import { SoundConsole } from "./audio/console";
+import type { AlarmId } from "./audio/alarms";
+import { SoundPanel } from "./ui/soundpanel";
 import { radioVoices, Speech, voiceHash, voiceScore } from "./audio/voice";
 import { synthesize } from "./audio/formant";
 import { phonemes } from "./audio/g2p";
@@ -1077,7 +1084,7 @@ async function main() {
       else if (effect === "resize") resized = true;
       if (k === "distance" || k === "whL") camera.sync();
     }
-    if (keys.some((k) => k.startsWith("sound") || k === "haptics")) audio.applyMix();
+    if (keys.some((k) => k.startsWith("sound") || k === "haptics" || k === "music")) audio.applyMix();
     // (the voices off: the line being said stopped — its subtitle stays its reading time)
     if (keys.includes("voice") && !settings.voice) voice.cut();
     if (keys.includes("subtitles") && !settings.subtitles) subtitles.hide();
@@ -1311,7 +1318,7 @@ async function main() {
   let lastGrade: string | null = null;
   let lastReport: import("./game/report").FlightReport | null = null;
   let earthLight = { s: 0, at: -1e9 };
-  let staticOn = false;
+
   // the score (PLAN-TARS T4): silence, but at the flight's great moments
   const score = new ScoreDirector();
   const music = new Music(() => sound.musicOut());
@@ -1630,7 +1637,7 @@ async function main() {
         auto: camera.pilot.auto,
         entry: camera.entryRun?.phase ?? "",
         hub: hub?.phase ?? "",
-        alerts: new Set(flightHud.alerts.map((a) => `${a.level}:${a.id}`)),
+        alerts: new Set(alarms.alerts.map((a) => `${a.level}:${a.id}`)),
         soi: st.soi,
         landed: camera.landed && !camera.rolling,
         docked: camera.docked,
@@ -2115,15 +2122,16 @@ async function main() {
   void finishFromFragment().then((k) => k && panel.toast(t("Connected: TARS speaks through OpenRouter.")));
   const voice = new Speech({
     lang: () => lang,
-    volume: () => settings.soundVoice * settings.soundVolume,
+    // (the mixer's word — audio/mixer.ts —: the browser's voices pass through no audio graph, they follow it all the same)
+    volume: () => sound.outsideVoice(),
     // (a test's page — ?e2e= —: silent, its lines timed and subtitled as without voices: a suite on a machine
-    // with speakers does not talk through it)
-    enabled: () => settings.voice && !/[?&]e2e=/.test(location.search),
+    // with speakers does not talk through it; the sound off: the subtitles alone too)
+    enabled: () => settings.voice && sound.outsideVoice() > 0 && !/[?&]e2e=/.test(location.search),
     onStart: (l) => {
       // (his words already on his console when it is open: not subtitled twice)
       subtitles.show(l, settings.subtitles && !(l.speaker === "tars" && tarsPanel.open));
       if (l.speaker === "tars") tarsPanel.setState("speaking");
-      if (l.radio && settings.sound) sound.radio(true);
+      if (l.radio) sound.radio(true);
       // (a line said heard over the engines: they, the ambience and the music lowered under it — audit TA-13; the voices
       // off — subtitles alone —: nothing to hear over them)
       if (settings.voice) sound.duck(true, "voice");
@@ -2132,7 +2140,7 @@ async function main() {
       subtitles.end(l);
       if (l.speaker === "tars" && tarsPanel.currentState === "speaking")
         tarsPanel.setState(tarsBusy ? "thinking" : tarsFollow ? "acting" : "idle");
-      if (l.radio && settings.sound) sound.radio(false);
+      if (l.radio) sound.radio(false);
       sound.duck(false, "voice");
     },
     // (the game's own voices, played by its audio: Deepgram's Aura-2 — TARS's through his grit, the radio's
@@ -2145,6 +2153,10 @@ async function main() {
         ? { name: settings.tarsSystemVoice || undefined, rate: settings.tarsVoiceRate, pitch: settings.tarsVoicePitch }
         : roleSystemVoice(l.speaker, l.lang ?? lang, l.voiceKey),
   });
+  // (the sound off, its volume or the voices' at 0: the line being said stops, its subtitle stays its reading time)
+  sound.onMuted = () => voice.cut();
+  // (the onboard computer's own sound — its Linux's /dev/dsp —: the flight computer's channel, muted with the rest)
+  obc.audioOut = () => (settings.sound ? sound.input("beeps") : null);
   /** the radio's roles' system voices (I4): another of the language's voices for each, when there are several — its natural ones, never
    *  a novelty one (radioVoices: the airliners' crews in English were said by macOS's « Bubbles », Sam 4 Dec 2026); a crew (`key`: its
    *  airliner) the same voice for all its lines */
@@ -2156,7 +2168,8 @@ async function main() {
   }
   /** what speaks a line, of the game's own (null: the system's): Deepgram when chosen and within reach, the robot (English) */
   function ownVoice(l: import("./audio/voice").VoiceLine): Promise<void> | null {
-    if (!settings.voice) return null;
+    // (nothing to hear: no voice made, none asked of Deepgram — the line lasts its reading time)
+    if (!settings.voice || sound.outsideVoice() === 0) return null;
     const inside = settings.shipMount === "cockpit" || settings.shipMount === "cabin";
     // (an e2e page never reaches Deepgram — no network, no key —: its robot voice speaks, as a player's offline)
     const reach = earState().by !== "browser" && !/[?&]e2e=/.test(location.search);
@@ -2622,6 +2635,7 @@ async function main() {
     "btn-scenes": () => scenes.toggle(),
     "btn-sound": () => toggleSound(),
     "btn-music": () => musicPanel.toggle(),
+    "btn-mixer": () => soundPanel.toggle(),
     "btn-camera": () => {
       camPanel!.toggle();
       syncCameraButton();
@@ -3764,9 +3778,7 @@ async function main() {
     scheduleUrlSave();
   }
   function toggleSound() {
-    settings.sound = !settings.sound;
-    audio.applyMix();
-    refreshGui();
+    soundConsole.mute("master");
     panel.toast(settings.sound ? t("Sound on") : t("Sound off"));
   }
   function togglePathInView() {
@@ -3888,6 +3900,8 @@ async function main() {
     inputs: new SoundInputs(),
     callouts: new A320Callouts(false),
     t: 0,
+    /** the EGPWS's last warning: its words, until when it is on [s of `t`], its recording's stop */
+    gpws: null as { text: string; until: number; stop: () => void } | null,
   };
   /** Its voices this frame (none: not the A320, its systems not running). */
   const a320Voices = (
@@ -3895,6 +3909,7 @@ async function main() {
     inside: boolean,
     info: Parameters<typeof gpwsOf>[0],
     pose: { S: number[][]; t: number[] } | null | undefined,
+    live: boolean,
   ): CraftVoice[] | null => {
     const P = camera.a320Props;
     const A = camera.a320;
@@ -3933,17 +3948,11 @@ async function main() {
     // and the air mixed under the game's other crafts: FlightGear's layers summed as OpenAL does, its listener's level)
     const voices = a320Audio.model.step(P, dt, { inside, ear }).map((v) => {
       const name = URL_NAME.get(v.url) ?? "";
-      const kind = /^gpws-/.test(name)
-        ? "gpws/"
-        : /^cockpit-(crc|cricket|chime|c-chord|cavalry|stall|1000hz|700hz|dual-input|elt|triplebelt|v1|cabin-chime|atc)/.test(name)
-          ? "alarm/"
-          : /^cockpit-(button|knob|switch|pushbutton|click|detent|relay|cockpitdoor)/.test(name)
-            ? "click/"
-            : "";
+      const kind = prefixOf(name);
       return kind ? { ...v, id: kind + v.id } : { ...v, gain: v.gain * (v.where === "outside" ? 0.45 : 0.6) };
     });
     // (the EGPWS's warnings — FlightGear's mk-viii's, said here: game/gpws.ts's ground ahead, the sink rate —)
-    if (I && settings.sound) {
+    if (I && live) {
       const gp = gpwsOf(info, groundAlertsOf(settings.vessel, settings.groundAlerts));
       for (const w of a320Audio.callouts.step({
         ra: I.ra,
@@ -3966,11 +3975,25 @@ async function main() {
         t: a320Audio.t,
       })) {
         const url = SOUND_URL[`gpws-${w}`];
-        if (url) sound.playSample(url, { bus: "beeps", id: "a320-egpws" });
+        a320Audio.gpws = {
+          text: w.replaceAll("-", " ").toUpperCase(),
+          until: a320Audio.t + GPWS_HOLD_S,
+          stop: url && !alarms.board.quiet("a320-gpws") ? sound.playSample(url, { bus: "alerts", id: "a320-egpws" }) : () => {},
+        };
       }
     }
+    // (on from its first call to a moment after its last: its words written, the A320's other alarms held under it)
+    if (a320Audio.gpws && a320Audio.t < a320Audio.gpws.until) alarms.raise("a320-gpws", { text: a320Audio.gpws.text });
+    else a320Audio.gpws = null;
     return voices;
   };
+  // (the player's silence: the A320's own buttons pressed — its red and amber lights out —, its EGPWS's recording stopped)
+  alarms.onSilence = (ids) => {
+    if (ids.includes("a320-gpws")) a320Audio.gpws?.stop();
+    if (ids.includes("a320-crc")) ecamPress(camera, "masterWarn");
+    if (ids.includes("a320-chime")) ecamPress(camera, "masterCaut");
+  };
+  const alarmStrip = new AlarmStrip({ silence: () => alarms.silence() });
   document.body.append(deckMarker.el);
   // (one bag for the deck and the systems: its switches, the systems' buses, its displays — controller/a320.ts)
   deckPoser.props = Object.assign(camera.a320Props, deckPoser.props);
@@ -5168,7 +5191,7 @@ async function main() {
       const said = camera.ejectArm();
       if (said) panel.toast(said);
     },
-    ack: () => (camera.combat?.status === "run" ? combatSay(camera.combatTrigger("fire")) : flightHud.acknowledge()),
+    ack: () => (camera.combat?.status === "run" ? combatSay(camera.combatTrigger("fire")) : void alarms.silence()),
     combat: (_, a) => {
       if (a === "padlock") {
         camera.padlock = !camera.padlock;
@@ -6320,7 +6343,7 @@ async function main() {
           if (!flightHud.mapView) flightHud.toggleMapView();
           tablet.setPage("systems");
         },
-        ack: () => flightHud.acknowledge(),
+        ack: () => void alarms.silence(),
         ring: (d) => say(camera.ringSet(d)),
         nextTarget: () => nextTarget(1),
         vessel: (id) => {
@@ -9580,6 +9603,35 @@ async function main() {
     },
   });
   flightHud.onMusic = () => musicPanel.toggle();
+  // (the sound's console — audio/console.ts —: one for its panel, the bar's button, TARS and __bh.mixer; the A320's alarms heard by
+  // their recordings)
+  const ALARM_RECORDING: Partial<Record<AlarmId, string>> = {
+    "a320-gpws": "gpws-pull-up",
+    "a320-stall": "cockpit-stall-voice",
+    "a320-crc": "cockpit-crc",
+    "a320-ap-off": "cockpit-cavalry-charge-once",
+    "a320-altitude": "cockpit-c-chord",
+    "a320-dual": "cockpit-dual-input",
+    "a320-elt": "cockpit-elt-horn",
+    "a320-call": "cockpit-triplebelt",
+    "a320-chime": "cockpit-chime",
+  };
+  const soundConsole = new SoundConsole({
+    settings,
+    changed: (keys) => {
+      onSettingsChange(keys);
+      guiDirty = true;
+    },
+    engine: sound,
+    alarms,
+    recording: (id) => SOUND_URL[ALARM_RECORDING[id] ?? ""] ?? null,
+  });
+  const soundPanel = new SoundPanel({
+    console: soundConsole,
+    levels: () => sound.channelLevels(),
+    openMusic: () => musicPanel.toggle(true),
+    toast: (x) => panel.toast(x),
+  });
   // the top bar's actions (ui/topbar.ts): the page's toolbar buttons moved in with their ids, the bar's own —
   // the least used go first into its ⋯ menu when the window is narrow
   {
@@ -9734,6 +9786,16 @@ async function main() {
       button: btn("btn-music"),
       prio: 3,
       secondary: true,
+    });
+    topBar.add({
+      id: "btn-mixer",
+      label: t("Sound and alarms"),
+      tip: t("Sound — each channel's volume, mute and solo; the alarms, what they mean"),
+      icon: TB_ICONS.mixer,
+      run: () => soundPanel.toggle(),
+      prio: 3,
+      secondary: true,
+      testid: "topbar-mixer",
     });
     topBar.add({
       id: "btn-sound",
@@ -10505,7 +10567,7 @@ async function main() {
     tools,
     flight: () => tarsNow(),
     phase: () => phaseWatch.current,
-    alerts: () => flightHud.alerts,
+    alerts: () => alarms.alerts,
     log: () => gameLog.events,
     report: () => lastReport,
     mission: () => ({
@@ -10574,6 +10636,7 @@ async function main() {
         sky: () => actions["btn-sky"]!(),
         camera: () => actions["btn-camera"]!(),
         music: () => musicPanel.toggle(true),
+        sound: () => soundPanel.toggle(true),
         render: () => renderDialog.toggle(true),
         atlas: () => atlas.open(),
         skyevents: () => void skyEvents.open(),
@@ -10827,6 +10890,7 @@ async function main() {
         return "none running";
       },
     },
+    sound: soundConsole,
     music: {
       state: () => ({ ...music.state(), intensitySet: music.prefs.intensity, mix: music.prefs.mix, muted: music.prefs.muted }),
       themes: () => MUSIC_THEMES.map((x) => ({ id: x.id, name: x.name })),
@@ -11309,12 +11373,11 @@ async function main() {
     // (RV3: a converged frame's scene at the film's time)
     time: () => sim.time,
     renderSound: (calls, seconds, preroll) => {
-      const mix = sound.mixNow();
       return renderCalls(calls, {
         seconds,
         preroll,
         sampleRate: 48000,
-        mix: { master: mix.master, engines: mix.engines, ambience: mix.ambience },
+        mix: filmMixOf(sound.mixNow()),
         make: (ctx) => new SoundEngine({ offline: ctx }),
       });
     },
@@ -11438,6 +11501,12 @@ async function main() {
     "#music-pop:not([hidden])",
     () => musicPanel.toggle(true),
     () => musicPanel.toggle(false),
+  );
+  regDomSurface(
+    "sound-panel",
+    "#sound-pop:not([hidden])",
+    () => soundPanel.toggle(true),
+    () => soundPanel.toggle(false),
   );
   regDomSurface(
     "render-dialog",
@@ -11762,6 +11831,7 @@ async function main() {
     audio,
     voice,
     capcom,
+    mixer: soundConsole,
     music,
     tars: {
       agent: tarsAgent,
@@ -12017,7 +12087,9 @@ async function main() {
     const bar = document.getElementById("topbar");
     // (fixed: its offsetParent always null — shown is its having boxes)
     meterAnchor.bar = bar && bar.getClientRects().length > 0 ? bar.getBoundingClientRect().bottom + 6 : 15;
-    meterAnchor.compile = compileMeter.hidden ? 0 : compileMeter.getBoundingClientRect().bottom + 4;
+    // (without the alarm strip's height, which moves both without resizing either: added below, live)
+    const alarmH = Number.parseFloat(document.documentElement.style.getPropertyValue("--alarm-h")) || 0;
+    meterAnchor.compile = compileMeter.hidden ? 0 : compileMeter.getBoundingClientRect().bottom + 4 - alarmH;
   });
   anchorObs.observe(compileMeter);
   const updateDataMeter = (now: number) => {
@@ -12069,8 +12141,11 @@ async function main() {
       meterAnchor.watched = true;
       anchorObs.observe(bar);
     }
-    const top = `${Math.max(meterAnchor.bar, meterAnchor.compile)}px`;
-    if (dataMeter.style.top !== top) dataMeter.style.top = top;
+    const top = Math.max(meterAnchor.bar, meterAnchor.compile);
+    if (dataMeter.dataset.top !== String(top)) {
+      dataMeter.dataset.top = String(top);
+      dataMeter.style.top = `calc(${top}px + var(--alarm-h, 0px))`;
+    }
     if (!on) return;
     dataMeter.replaceChildren(
       ...segs.map((s) => {
@@ -12376,13 +12451,11 @@ async function main() {
       });
     }
   };
-  // (the airliners' engines heard from the view — PLAN-AEROPORT-AAA V16 —: the airport view's; silent once it is left)
-  let airportHeard = false;
+  // (the airliners' engines heard from the view — PLAN-AEROPORT-AAA V16 —: the airport view's; not asked — it is left, the time held —,
+  // they fall silent: engine.ts settle())
   const airportSoundFrame = () => {
-    const on = !!airportState() && settings.sound;
-    if (on) sound.trafficFrame(camera.trafficSounds(camera.viewController(), viewEye()));
-    else if (airportHeard) sound.trafficFrame([]);
-    airportHeard = on;
+    if (airportState() && settings.sound && settings.animate && session.moving)
+      sound.trafficFrame(camera.trafficSounds(camera.viewController(), viewEye()));
   };
   const airportCaptionFrame = () => {
     airportAtcFrame();
@@ -12527,6 +12600,7 @@ async function main() {
     voyage: { fr: "le voyage", en: "the voyage" },
     instruments: { fr: "les instruments", en: "the instruments" },
     music: { fr: "la musique", en: "the music" },
+    alarms: { fr: "les alarmes", en: "the alarms" },
     "the frame's state": { fr: "l'état de l'image", en: "the frame's state" },
     "the craft's poses": { fr: "les poses de l'appareil", en: "the craft's poses" },
   };
@@ -12715,14 +12789,13 @@ async function main() {
             panel.toast(CB.say);
             CB.say = null;
           }
-          sound.combatFrame(
-            CB.world.firing && CB.world.stores.gun > 0,
-            CB.world.missiles.some((m) => m.alive && m.owner === "red" && m.target === -1),
-          );
+          sound.combatFrame(CB.world.firing && CB.world.stores.gun > 0);
           for (const e of CB.events) {
             if (e.kind === "launch") {
-              sound.combatCue(e.who === "blue" ? "launch" : "enemyLaunch");
-              if (e.who === "blue") replayEv |= EV.LAUNCH;
+              if (e.who === "blue") {
+                sound.combatCue("launch");
+                replayEv |= EV.LAUNCH;
+              } else alarms.event("launch");
             } else if (e.kind === "explode" && CB.last) {
               const d = Math.hypot(e.p[0] - CB.last.p[0], e.p[1] - CB.last.p[1], e.p[2] - CB.last.p[2]);
               if (d < 8000) replayEv |= EV.BOOM;
@@ -12743,7 +12816,7 @@ async function main() {
               });
             }
           CB.events = [];
-        } else sound.combatFrame(false, false);
+        } else sound.combatFrame(false);
         if (cpuProf.time("flight (camera.update)", () => sim.step(jitterStep ?? dt))) {
           changed = true;
           guiDirty = true;
@@ -13572,6 +13645,11 @@ async function main() {
     // (after the render: the instruments, the HUD, the sound — a stage that throws here skipped the rest of the frame, every frame)
     frameGuard.run("instruments", () => {
       if (pil && info) {
+        // (the flight's alerts, every frame and whatever draws them — the HUD hidden, the cockpit, the map —: the alarms' desk; the
+        // drone's pilot reads its OSD's warnings: written, not rung)
+        alarms.flight(flightAlerts({ ...info, status }, settings), fleet.active !== "drone" && !camera.puppet);
+        // (the radar warning receiver: a missile guiding on us — raised while it lives, the time held too)
+        if (camera.combat?.world.missiles.some((m) => m.alive && m.owner === "red" && m.target === -1)) alarms.raise("missile");
         // (drawn with the image: on the loop's turns that rendered one — the markers then match the view
         // shown, not a pose one or two frames ahead of it)
         // (the benchmark measures the image alone: the HUD hidden and not drawn)
@@ -13598,7 +13676,7 @@ async function main() {
             final: !!app?.final,
             hp: app?.hp,
             dh: RUNWAY_DH,
-            alerts: flightHud.alerts,
+            alerts: alarms.alerts,
             now: performance.now(),
             auto: camera.pilot.auto,
             drone: fleet.active === "drone",
@@ -13680,7 +13758,7 @@ async function main() {
               mach: A?.inAir ? A.mach : 0,
               agl: info.surface?.alt ?? Number.POSITIVE_INFINITY,
               g: A?.inAir ? (A.g ?? 1) : 1,
-              alarm: flightHud.alerts.some((a) => a.level === "warning"),
+              alarm: alarms.alerts.some((a) => a.level === "warning"),
             }),
           };
           // (TARS — PLAN-TARS T5b —: what he knows of the flight, for when he is asked; his remarks unasked)
@@ -13712,7 +13790,7 @@ async function main() {
                   tarsPersonality(),
                   lang,
                   wall,
-                  flightHud.alerts.map((a) => a.id),
+                  alarms.alerts.map((a) => a.id),
                 )
                 .then((r) => r && voice.say({ text: r, speaker: "tars", priority: 3, ttl: 20_000 }));
               return;
@@ -13730,7 +13808,7 @@ async function main() {
                 tarsPersonality(),
                 lang,
                 wall,
-                flightHud.alerts.map((a) => a.id),
+                alarms.alerts.map((a) => a.id),
               )
               .then((r) => r && voice.say({ text: r, speaker: "tars", priority: 3, ttl: 20_000 }));
           }
@@ -13742,8 +13820,8 @@ async function main() {
           tarsFuelLow = !!fuel && fuel.fraction < 0.15;
           if (info.links.length && !tarsDocked) said("docked");
           tarsDocked = !!info.links.length;
-          // (the blackout: the static on the radio while it lasts)
-          if (capcom.blackout !== staticOn && settings.sound) sound.radioNoise((staticOn = capcom.blackout) ? 1 : 0);
+          // (the blackout: the static on the radio while it lasts — asked every frame, let go when no longer: engine.ts settle())
+          if (capcom.blackout) sound.radioNoise(1);
         }
         // (the flight's recorder — game/recorder.ts —: the tablet's TELEMETRY page, its CSV)
         if (settings.ship && camera.piloting && status && info.region !== "hole") {
@@ -13802,12 +13880,13 @@ async function main() {
         // frames, their wall's time and their frozen flight, left out: PV3, the film's sound taped from these calls)
         const filmSound = filmHold.on;
         const sdt = filmSound ? poseDt : dt;
+        const live = filmSound ? settings.animate : settings.animate && !session.frozen;
         if (!filmSound || sdt > 0)
           cpuProf.time("sound", () =>
             // (a spectator far from the ship: its engines, its air out of earshot — two kilometres)
             audio.update(sdt, {
               flying: !camera.spectating || (renderer.shipPlace?.dist ?? Infinity) < 2000,
-              live: filmSound ? settings.animate : settings.animate && !session.frozen,
+              live,
               info,
               status,
               fired: camera.pilot.fired,
@@ -13823,7 +13902,14 @@ async function main() {
                 !camera.spectating && (settings.shipMount === "cockpit" || settings.shipMount === "cabin"),
                 info,
                 earPose,
+                live,
               ),
+              // (which failure the A320's chime is for: the ECAM's first red line, its first amber one)
+              craftAlert: (id) => {
+                const colour = id === "a320-crc" ? "r" : id === "a320-chime" ? "a" : null;
+                const line = colour && camera.a320Ecam?.left().find((l) => l.colour === colour && l.text.trim());
+                return line ? { text: line.text.trim() } : null;
+              },
               // (the F-35's turbofan: its spool, its thrust over its full wet thrust, its afterburner, its lift fan)
               jet:
                 settings.vessel === "f35"
@@ -13846,6 +13932,7 @@ async function main() {
         flightComputer.show(false);
         tablet.setVisible(false);
         windowFrame.hidden = true;
+        alarms.noFlight();
         audio.update(dt, {
           flying: false,
           live: false,
@@ -13862,6 +13949,16 @@ async function main() {
       if (camera.character.active) musicCue = { m: null, context: "onFoot", intensity: 0.4 };
       else if (!(settings.ship && camera.piloting && !camera.spectating)) musicCue = { m: null, context: null, intensity: 0.5 };
       music.update(musicCue.m, { context: musicCue.context, intensity: musicCue.intensity, enabled: settings.sound && settings.music });
+    });
+    // (the frame's sound closed: what nothing asked for any more let go — engine.ts settle() —; the alarms named on the screen, what
+    // is heard: ui/alarmstrip.ts — not on a film's frames)
+    frameGuard.run("alarms", () => {
+      if (!filmHold.on) sound.settle();
+      alarmStrip.update(alarms, performance.now(), {
+        bare: document.body.classList.contains("hide-ui"),
+        film: filmHold.on || bench.running,
+        audible: settings.sound && settings.soundVolume * settings.soundAlerts > 0,
+      });
     });
     hudTimer += dt;
     if (hudTimer > 0.15 && lastStats) {

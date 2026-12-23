@@ -260,7 +260,9 @@ export const PLAYER_MENU: PlayerGroup[] = [
     keys: [
       "sound",
       "soundVolume",
+      "soundAlerts",
       "soundEngines",
+      "soundWorld",
       "soundAmbience",
       "soundBeeps",
       "soundUi",

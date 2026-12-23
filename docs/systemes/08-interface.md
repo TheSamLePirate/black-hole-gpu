@@ -855,7 +855,7 @@ sont les suivantes.
 | `rangerStatus` | `none` | Bloc d’état du Ranger dans la télémétrie |
 | `pathInView` | `scene` | Tube de la trajectoire future (⇧Y, bouton de la barre de mission) |
 | `soiRings` | `none` | Sphères d’influence sur la carte |
-| `sound`, `soundVolume`, `soundBeeps`, `soundEngines`, `soundAmbience`, `soundUi` | `none` | `audio.applyMix()` ; voir [docs/SOUND.md](../SOUND.md) |
+| `sound`, `soundVolume`, `soundAlerts`, `soundVoice`, `soundEngines`, `soundWorld`, `soundAmbience`, `soundBeeps`, `soundUi`, `soundMusic`, `music` | `none` | `audio.applyMix()` ; panneau « Son et alarmes » (`ui/soundpanel.ts`), bandeau des alarmes (`ui/alarmstrip.ts`) ; voir [docs/AUDIO.md](../AUDIO.md) |
 | `shadowGuide` | `none` | Courbe critique analytique sur l’overlay (G) |
 | `skyLines`, `skyNames`, `starNames`, `gridEquatorial`, `gridHorizontal`, `skyEcliptic`, `skyChartOpacity` | `none` | Carte du ciel (N, ⇧N, U, panneau du ciel), dans `KEEP_ON_PRESET` |
 | `ship`, `vessel`, `shipMount`, `shipLookYaw`, `shipLookPitch` | `scene` | Mode vol, menus de vue et de vaisseau |

@@ -349,6 +349,7 @@ const ESCAPE_DOMAIN: Domain = {
       "src/renderdialog.ts",
       "src/ui/gametools.ts",
       "src/ui/musicpanel.ts",
+      "src/ui/soundpanel.ts",
       "src/ui/tars-panel.ts",
       "src/ui/gis-panel.ts",
       "src/ui/panel.ts",
@@ -1465,7 +1466,43 @@ const SCANNER_DOMAIN: Domain = {
   ],
 };
 
+/** The sound (docs/AUDIO.md « Preuves », 23 Dec 2026): the mixer, the console, the alarms, the engine's own books. */
+const SOUND_DOMAIN: Domain = {
+  id: "sound",
+  text:
+    "the sound: audio/mixer.ts (mixOf, gainsOf), audio/console.ts SoundConsole, audio/alarms.ts AlarmBoard, audio/alarmdesk.ts " +
+    "AlarmDesk, audio/voicegroup.ts VoiceGroup, a320/sound/alarms.ts CraftAlarms, audio/director.ts alarmFrame, audio/engine.ts's " +
+    "mute, holds, busses, alarm tone and end of frame (no strictness flip on the audio clock)",
+  threshold: 0.9,
+  // (the quick ones first; the explorer at depth 2: 3 adds sequences, not rules)
+  verify: [
+    ["bun", "test", "tests/sound-console.test.ts", "tests/sound-alarms.test.ts"],
+    ["bun", "test", "tests/sound-engine.test.ts"],
+    ["env", "SOUND_DEPTH=2", "bun", "test", "tests/verify/sound-explore.test.ts", "-t", "every sequence"],
+  ],
+  mutants: (read) => [
+    ...["mixOf", "gainsOf"].flatMap((f) => stepMutants(read, "src/audio/mixer.ts", f)),
+    ...["level", "mute", "solo", "music", "setHeadphones", "listen"].flatMap((f) =>
+      stepMutants(read, "src/audio/console.ts", `SoundConsole.${f}`),
+    ),
+    ...["raise", "event", "silence", "reset", "step", "remember"].flatMap((f) =>
+      stepMutants(read, "src/audio/alarms.ts", `AlarmBoard.${f}`),
+    ),
+    ...["flight", "noFlight", "raise", "event", "silence", "step"].flatMap((f) =>
+      stepMutants(read, "src/audio/alarmdesk.ts", `AlarmDesk.${f}`),
+    ),
+    ...stepMutants(read, "src/ui/alarmstrip.ts", "LastAlarm.step"),
+    ...stepMutants(read, "src/audio/voicegroup.ts", "VoiceGroup.hear"),
+    ...stepMutants(read, "src/a320/sound/alarms.ts", "CraftAlarms.step"),
+    ...stepMutants(read, "src/audio/director.ts", "SoundDirector.alarmFrame", { flips: false }),
+    ...["setMix", "applyGains", "setEnabled", "sleepSoon", "hold", "put", "idle", "setSolo", "duck", "settle", "alarmTone"].flatMap((f) =>
+      stepMutants(read, "src/audio/engine.ts", `SoundEngine.${f}`, { flips: false }),
+    ),
+  ],
+};
+
 export const DOMAINS: Domain[] = [
+  SOUND_DOMAIN,
   SCANNER_DOMAIN,
   GUIDANCE_DOMAIN,
   ESCAPE_DOMAIN,

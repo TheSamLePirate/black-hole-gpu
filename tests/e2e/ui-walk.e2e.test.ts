@@ -107,6 +107,7 @@ const R: Record<string, Recipe> = {
   "t-game-eclipses": { reach: "game", fire: [{ click: "#btn-eclipses" }] },
   "t-game-sky": { reach: "game", fire: [{ click: "#btn-sky" }] },
   "t-game-music": { reach: "game", fire: [{ click: "#btn-music" }] },
+  "t-game-sound": { reach: "game", fire: [{ click: "#btn-mixer" }] },
   "t-game-render": { reach: "game", fire: [{ click: "#btn-render" }] },
   "t-render-preview": { reach: { hole: "its « to » comes when a render finishes (the Studio's e2e)" }, fire: [] },
   "t-game-help": { reach: "game", fire: [{ click: "#btn-help" }] },

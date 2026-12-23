@@ -203,7 +203,7 @@
   {
    "id": "obc-console",
    "opened": true,
-   "z": 42,
+   "z": 43,
    "layer": null,
    "closedByEscape": false,
    "othersClosed": [],
@@ -342,6 +342,16 @@
    "leak": []
   },
   {
+   "id": "sound-panel",
+   "opened": true,
+   "z": 46,
+   "layer": 46,
+   "closedByEscape": true,
+   "othersClosed": [],
+   "closedByAction": true,
+   "leak": []
+  },
+  {
    "id": "space-challenges",
    "opened": true,
    "z": 50,
@@ -465,6 +475,176 @@
   },
   {
    "a": "atlas",
+   "b": "visual-assist",
+   "front": "atlas",
+   "closed": [
+    "atlas"
+   ],
+   "za": 50,
+   "zb": 46
+  },
+  {
+   "a": "camera-panel",
+   "b": "gametools",
+   "front": "gametools",
+   "closed": [
+    "gametools"
+   ],
+   "za": 46,
+   "zb": 46
+  },
+  {
+   "a": "camera-panel",
+   "b": "net-panel",
+   "front": "net-panel",
+   "closed": [
+    "net-panel"
+   ],
+   "za": 46,
+   "zb": 50
+  },
+  {
+   "a": "camera-panel",
+   "b": "replay-bar",
+   "front": "replay-bar",
+   "closed": [
+    "replay-bar"
+   ],
+   "za": 46,
+   "zb": 60
+  },
+  {
+   "a": "camera-panel",
+   "b": "time-panel",
+   "front": "time-panel",
+   "closed": [
+    "time-panel"
+   ],
+   "za": 46,
+   "zb": 50
+  },
+  {
+   "a": "challenge-panel",
+   "b": "flight-hub",
+   "front": "flight-hub",
+   "closed": [
+    "flight-hub"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "challenge-panel",
+   "b": "multi-exposure",
+   "front": "multi-exposure",
+   "closed": [
+    "multi-exposure"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "challenge-panel",
+   "b": "radial-wheel",
+   "front": "challenge-panel",
+   "closed": [
+    "challenge-panel"
+   ],
+   "za": 50,
+   "zb": 40
+  },
+  {
+   "a": "challenge-panel",
+   "b": "tars-panel",
+   "front": "challenge-panel",
+   "closed": [
+    "challenge-panel"
+   ],
+   "za": 50,
+   "zb": 46
+  },
+  {
+   "a": "controls-screen",
+   "b": "eclipses",
+   "front": "eclipses",
+   "closed": [
+    "eclipses"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "controls-screen",
+   "b": "mission-editor",
+   "front": "mission-editor",
+   "closed": [
+    "mission-editor"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "controls-screen",
+   "b": "place-panel",
+   "front": "place-panel",
+   "closed": [
+    "place-panel"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "controls-screen",
+   "b": "space-challenges",
+   "front": "space-challenges",
+   "closed": [
+    "space-challenges"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "eclipses",
+   "b": "camera-panel",
+   "front": "eclipses",
+   "closed": [
+    "eclipses"
+   ],
+   "za": 50,
+   "zb": 46
+  },
+  {
+   "a": "eclipses",
+   "b": "lab-panel",
+   "front": "eclipses",
+   "closed": [
+    "eclipses"
+   ],
+   "za": 50,
+   "zb": 4
+  },
+  {
+   "a": "eclipses",
+   "b": "pause",
+   "front": "pause",
+   "closed": [
+    "pause"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "eclipses",
+   "b": "sky-panel",
+   "front": "eclipses",
+   "closed": [
+    "eclipses"
+   ],
+   "za": 50,
+   "zb": 46
+  },
+  {
+   "a": "eclipses",
    "b": "weather-panel",
    "front": "weather-panel",
    "closed": [
@@ -474,37 +654,207 @@
    "zb": 50
   },
   {
-   "a": "camera-panel",
+   "a": "fleet-panel",
    "b": "gis-panel",
-   "front": "gis-panel",
+   "front": "fleet-panel",
    "closed": [
-    "gis-panel"
+    "fleet-panel"
    ],
-   "za": 44,
+   "za": 50,
    "zb": 46
   },
   {
-   "a": "camera-panel",
+   "a": "fleet-panel",
    "b": "observe-panel",
    "front": "observe-panel",
    "closed": [
     "observe-panel"
    ],
-   "za": 46,
+   "za": 50,
    "zb": 60
   },
   {
-   "a": "camera-panel",
+   "a": "fleet-panel",
    "b": "route-panel",
    "front": "route-panel",
    "closed": [
     "route-panel"
    ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "fleet-panel",
+   "b": "views-exception",
+   "front": "views-exception",
+   "closed": [
+    "views-exception"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "flight-hub",
+   "b": "flight-school",
+   "front": "flight-school",
+   "closed": [
+    "flight-school"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "flight-hub",
+   "b": "music-panel",
+   "front": "flight-hub",
+   "closed": [
+    "flight-hub"
+   ],
+   "za": 50,
+   "zb": 46
+  },
+  {
+   "a": "flight-hub",
+   "b": "render-dialog",
+   "front": "flight-hub",
+   "closed": [
+    "flight-hub"
+   ],
+   "za": 50,
+   "zb": 46
+  },
+  {
+   "a": "flight-hub",
+   "b": "telescope-ui",
+   "front": "telescope-ui",
+   "closed": [
+    "telescope-ui"
+   ],
+   "za": 50,
+   "zb": 60
+  },
+  {
+   "a": "flight-school",
+   "b": "eclipses",
+   "front": "eclipses",
+   "closed": [
+    "eclipses"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "flight-school",
+   "b": "mission-select",
+   "front": "mission-select",
+   "closed": [
+    "mission-select"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "flight-school",
+   "b": "player-settings",
+   "front": "player-settings",
+   "closed": [
+    "player-settings"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "flight-school",
+   "b": "space-missions",
+   "front": "space-missions",
+   "closed": [
+    "space-missions"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "gametools",
+   "b": "challenge-panel",
+   "front": "challenge-panel",
+   "closed": [
+    "challenge-panel"
+   ],
    "za": 46,
    "zb": 50
   },
   {
-   "a": "camera-panel",
+   "a": "gametools",
+   "b": "loads-debug",
+   "front": "loads-debug",
+   "closed": [
+    "loads-debug"
+   ],
+   "za": 46,
+   "zb": 46
+  },
+  {
+   "a": "gametools",
+   "b": "photo-mode",
+   "front": "gametools",
+   "closed": [
+    "gametools"
+   ],
+   "za": 46,
+   "zb": 40
+  },
+  {
+   "a": "gametools",
+   "b": "sound-panel",
+   "front": "sound-panel",
+   "closed": [
+    "sound-panel"
+   ],
+   "za": 46,
+   "zb": 46
+  },
+  {
+   "a": "gis-panel",
+   "b": "atlas",
+   "front": "atlas",
+   "closed": [
+    "atlas"
+   ],
+   "za": 46,
+   "zb": 50
+  },
+  {
+   "a": "gis-panel",
+   "b": "help-shortcuts",
+   "front": "help-shortcuts",
+   "closed": [
+    "help-shortcuts"
+   ],
+   "za": 46,
+   "zb": 50
+  },
+  {
+   "a": "gis-panel",
+   "b": "pads-screen",
+   "front": "pads-screen",
+   "closed": [
+    "pads-screen"
+   ],
+   "za": 46,
+   "zb": 50
+  },
+  {
+   "a": "gis-panel",
+   "b": "scenes",
+   "front": "scenes",
+   "closed": [
+    "scenes"
+   ],
+   "za": 46,
+   "zb": 50
+  },
+  {
+   "a": "gis-panel",
    "b": "visual-assist",
    "front": "visual-assist",
    "closed": [
@@ -514,47 +864,7 @@
    "zb": 46
   },
   {
-   "a": "challenge-panel",
-   "b": "gametools",
-   "front": "challenge-panel",
-   "closed": [
-    "challenge-panel"
-   ],
-   "za": 50,
-   "zb": 46
-  },
-  {
-   "a": "challenge-panel",
-   "b": "net-panel",
-   "front": "net-panel",
-   "closed": [
-    "net-panel"
-   ],
-   "za": 50,
-   "zb": 50
-  },
-  {
-   "a": "challenge-panel",
-   "b": "replay-bar",
-   "front": "replay-bar",
-   "closed": [
-    "replay-bar"
-   ],
-   "za": 50,
-   "zb": 60
-  },
-  {
-   "a": "challenge-panel",
-   "b": "views-exception",
-   "front": "views-exception",
-   "closed": [
-    "views-exception"
-   ],
-   "za": 50,
-   "zb": 50
-  },
-  {
-   "a": "controls-screen",
+   "a": "help-shortcuts",
    "b": "flight-school",
    "front": "flight-school",
    "closed": [
@@ -564,27 +874,27 @@
    "zb": 50
   },
   {
-   "a": "controls-screen",
-   "b": "music-panel",
-   "front": "controls-screen",
+   "a": "help-shortcuts",
+   "b": "net-panel",
+   "front": "net-panel",
    "closed": [
-    "controls-screen"
+    "net-panel"
    ],
    "za": 50,
-   "zb": 46
+   "zb": 50
   },
   {
-   "a": "controls-screen",
-   "b": "render-dialog",
-   "front": "controls-screen",
+   "a": "help-shortcuts",
+   "b": "replay-bar",
+   "front": "replay-bar",
    "closed": [
-    "controls-screen"
+    "replay-bar"
    ],
    "za": 50,
-   "zb": 46
+   "zb": 60
   },
   {
-   "a": "controls-screen",
+   "a": "help-shortcuts",
    "b": "time-panel",
    "front": "time-panel",
    "closed": [
@@ -594,267 +904,147 @@
    "zb": 50
   },
   {
-   "a": "eclipses",
-   "b": "flight-hub",
-   "front": "flight-hub",
+   "a": "lab-panel",
+   "b": "fleet-panel",
+   "front": "fleet-panel",
    "closed": [
-    "flight-hub"
+    "fleet-panel"
    ],
-   "za": 50,
+   "za": 4,
    "zb": 50
   },
   {
-   "a": "eclipses",
+   "a": "lab-panel",
    "b": "multi-exposure",
    "front": "multi-exposure",
    "closed": [
     "multi-exposure"
    ],
-   "za": 50,
+   "za": 4,
    "zb": 50
   },
   {
-   "a": "eclipses",
+   "a": "lab-panel",
    "b": "radial-wheel",
-   "front": "eclipses",
+   "front": "radial-wheel",
    "closed": [
-    "eclipses"
+    "radial-wheel"
    ],
-   "za": 50,
+   "za": 4,
    "zb": 40
   },
   {
-   "a": "eclipses",
-   "b": "telescope-ui",
-   "front": "telescope-ui",
-   "closed": [
-    "telescope-ui"
-   ],
-   "za": 50,
-   "zb": 60
-  },
-  {
-   "a": "fleet-panel",
-   "b": "eclipses",
-   "front": "eclipses",
-   "closed": [
-    "eclipses"
-   ],
-   "za": 50,
-   "zb": 50
-  },
-  {
-   "a": "fleet-panel",
-   "b": "mission-select",
-   "front": "mission-select",
-   "closed": [
-    "mission-select"
-   ],
-   "za": 50,
-   "zb": 50
-  },
-  {
-   "a": "fleet-panel",
-   "b": "player-settings",
-   "front": "player-settings",
-   "closed": [
-    "player-settings"
-   ],
-   "za": 50,
-   "zb": 50
-  },
-  {
-   "a": "fleet-panel",
+   "a": "lab-panel",
    "b": "tars-panel",
-   "front": "fleet-panel",
+   "front": "tars-panel",
    "closed": [
-    "fleet-panel"
+    "tars-panel"
    ],
-   "za": 50,
+   "za": 4,
    "zb": 46
   },
   {
-   "a": "flight-hub",
+   "a": "loads-debug",
    "b": "controls-screen",
    "front": "controls-screen",
    "closed": [
     "controls-screen"
    ],
-   "za": 50,
+   "za": 46,
    "zb": 50
   },
   {
-   "a": "flight-hub",
+   "a": "loads-debug",
    "b": "mission-editor",
    "front": "mission-editor",
    "closed": [
     "mission-editor"
    ],
-   "za": 50,
+   "za": 46,
    "zb": 50
   },
   {
-   "a": "flight-hub",
+   "a": "loads-debug",
    "b": "place-panel",
    "front": "place-panel",
    "closed": [
     "place-panel"
    ],
-   "za": 50,
+   "za": 46,
    "zb": 50
   },
   {
-   "a": "flight-hub",
-   "b": "space-missions",
-   "front": "space-missions",
-   "closed": [
-    "space-missions"
-   ],
-   "za": 50,
-   "zb": 50
-  },
-  {
-   "a": "flight-school",
-   "b": "challenge-panel",
-   "front": "challenge-panel",
-   "closed": [
-    "challenge-panel"
-   ],
-   "za": 50,
-   "zb": 50
-  },
-  {
-   "a": "flight-school",
-   "b": "loads-debug",
-   "front": "flight-school",
-   "closed": [
-    "flight-school"
-   ],
-   "za": 50,
-   "zb": 46
-  },
-  {
-   "a": "flight-school",
-   "b": "photo-mode",
-   "front": "flight-school",
-   "closed": [
-    "flight-school"
-   ],
-   "za": 50,
-   "zb": 40
-  },
-  {
-   "a": "flight-school",
+   "a": "loads-debug",
    "b": "space-challenges",
    "front": "space-challenges",
    "closed": [
     "space-challenges"
    ],
-   "za": 50,
+   "za": 46,
    "zb": 50
   },
   {
-   "a": "gametools",
+   "a": "mission-editor",
    "b": "camera-panel",
-   "front": "camera-panel",
+   "front": "mission-editor",
    "closed": [
-    "camera-panel"
+    "mission-editor"
    ],
-   "za": 46,
+   "za": 50,
    "zb": 46
   },
   {
-   "a": "gametools",
-   "b": "lab-panel",
-   "front": "gametools",
-   "closed": [
-    "gametools"
-   ],
-   "za": 46,
-   "zb": 4
-  },
-  {
-   "a": "gametools",
-   "b": "pause",
-   "front": "pause",
-   "closed": [
-    "pause"
-   ],
-   "za": 46,
-   "zb": 50
-  },
-  {
-   "a": "gametools",
-   "b": "sky-panel",
-   "front": "sky-panel",
-   "closed": [
-    "sky-panel"
-   ],
-   "za": 46,
-   "zb": 46
-  },
-  {
-   "a": "gis-panel",
-   "b": "atlas",
-   "front": "atlas",
-   "closed": [
-    "atlas"
-   ],
-   "za": 46,
-   "zb": 50
-  },
-  {
-   "a": "gis-panel",
+   "a": "mission-editor",
    "b": "help-shortcuts",
    "front": "help-shortcuts",
    "closed": [
     "help-shortcuts"
    ],
-   "za": 46,
+   "za": 50,
    "zb": 50
   },
   {
-   "a": "gis-panel",
-   "b": "pads-screen",
-   "front": "pads-screen",
+   "a": "mission-editor",
+   "b": "pause",
+   "front": "pause",
    "closed": [
-    "pads-screen"
+    "pause"
    ],
-   "za": 46,
+   "za": 50,
    "zb": 50
   },
   {
-   "a": "gis-panel",
-   "b": "scenes",
-   "front": "scenes",
+   "a": "mission-editor",
+   "b": "sky-panel",
+   "front": "mission-editor",
    "closed": [
-    "scenes"
-   ],
-   "za": 46,
-   "zb": 50
-  },
-  {
-   "a": "gis-panel",
-   "b": "weather-panel",
-   "front": "weather-panel",
-   "closed": [
-    "weather-panel"
-   ],
-   "za": 46,
-   "zb": 50
-  },
-  {
-   "a": "help-shortcuts",
-   "b": "gametools",
-   "front": "help-shortcuts",
-   "closed": [
-    "help-shortcuts"
+    "mission-editor"
    ],
    "za": 50,
    "zb": 46
   },
   {
-   "a": "help-shortcuts",
+   "a": "mission-editor",
+   "b": "weather-panel",
+   "front": "weather-panel",
+   "closed": [
+    "weather-panel"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "mission-select",
+   "b": "gametools",
+   "front": "mission-select",
+   "closed": [
+    "mission-select"
+   ],
+   "za": 50,
+   "zb": 46
+  },
+  {
+   "a": "mission-select",
    "b": "observe-panel",
    "front": "observe-panel",
    "closed": [
@@ -864,7 +1054,7 @@
    "zb": 60
   },
   {
-   "a": "help-shortcuts",
+   "a": "mission-select",
    "b": "route-panel",
    "front": "route-panel",
    "closed": [
@@ -874,127 +1064,47 @@
    "zb": 50
   },
   {
-   "a": "help-shortcuts",
-   "b": "visual-assist",
-   "front": "help-shortcuts",
-   "closed": [
-    "help-shortcuts"
-   ],
-   "za": 50,
-   "zb": 46
-  },
-  {
-   "a": "lab-panel",
-   "b": "flight-school",
-   "front": "flight-school",
-   "closed": [
-    "flight-school"
-   ],
-   "za": 4,
-   "zb": 50
-  },
-  {
-   "a": "lab-panel",
-   "b": "net-panel",
-   "front": "net-panel",
-   "closed": [
-    "net-panel"
-   ],
-   "za": 4,
-   "zb": 50
-  },
-  {
-   "a": "lab-panel",
-   "b": "replay-bar",
-   "front": "replay-bar",
-   "closed": [
-    "replay-bar"
-   ],
-   "za": 4,
-   "zb": 60
-  },
-  {
-   "a": "lab-panel",
+   "a": "mission-select",
    "b": "views-exception",
    "front": "views-exception",
    "closed": [
     "views-exception"
    ],
-   "za": 4,
+   "za": 50,
    "zb": 50
   },
   {
-   "a": "loads-debug",
+   "a": "multi-exposure",
    "b": "flight-hub",
    "front": "flight-hub",
    "closed": [
     "flight-hub"
    ],
-   "za": 46,
-   "zb": 50
-  },
-  {
-   "a": "loads-debug",
-   "b": "music-panel",
-   "front": "music-panel",
-   "closed": [
-    "music-panel"
-   ],
-   "za": 46,
-   "zb": 46
-  },
-  {
-   "a": "loads-debug",
-   "b": "render-dialog",
-   "front": "render-dialog",
-   "closed": [
-    "render-dialog"
-   ],
-   "za": 46,
-   "zb": 46
-  },
-  {
-   "a": "loads-debug",
-   "b": "time-panel",
-   "front": "time-panel",
-   "closed": [
-    "time-panel"
-   ],
-   "za": 46,
-   "zb": 50
-  },
-  {
-   "a": "mission-editor",
-   "b": "fleet-panel",
-   "front": "fleet-panel",
-   "closed": [
-    "fleet-panel"
-   ],
    "za": 50,
    "zb": 50
   },
   {
-   "a": "mission-editor",
-   "b": "multi-exposure",
+   "a": "multi-exposure",
+   "b": "music-panel",
    "front": "multi-exposure",
    "closed": [
     "multi-exposure"
    ],
    "za": 50,
-   "zb": 50
+   "zb": 46
   },
   {
-   "a": "mission-editor",
-   "b": "radial-wheel",
-   "front": "mission-editor",
+   "a": "multi-exposure",
+   "b": "render-dialog",
+   "front": "multi-exposure",
    "closed": [
-    "mission-editor"
+    "multi-exposure"
    ],
    "za": 50,
-   "zb": 40
+   "zb": 46
   },
   {
-   "a": "mission-editor",
+   "a": "multi-exposure",
    "b": "telescope-ui",
    "front": "telescope-ui",
    "closed": [
@@ -1004,158 +1114,78 @@
    "zb": 60
   },
   {
-   "a": "mission-select",
+   "a": "music-panel",
    "b": "eclipses",
    "front": "eclipses",
    "closed": [
     "eclipses"
    ],
-   "za": 50,
+   "za": 46,
    "zb": 50
   },
   {
-   "a": "mission-select",
+   "a": "music-panel",
    "b": "mission-editor",
    "front": "mission-editor",
    "closed": [
     "mission-editor"
    ],
-   "za": 50,
+   "za": 46,
    "zb": 50
   },
   {
-   "a": "mission-select",
+   "a": "music-panel",
    "b": "player-settings",
    "front": "player-settings",
    "closed": [
     "player-settings"
    ],
-   "za": 50,
+   "za": 46,
    "zb": 50
   },
   {
-   "a": "mission-select",
-   "b": "tars-panel",
-   "front": "mission-select",
-   "closed": [
-    "mission-select"
-   ],
-   "za": 50,
-   "zb": 46
-  },
-  {
-   "a": "multi-exposure",
-   "b": "controls-screen",
-   "front": "controls-screen",
-   "closed": [
-    "controls-screen"
-   ],
-   "za": 50,
-   "zb": 50
-  },
-  {
-   "a": "multi-exposure",
-   "b": "loads-debug",
-   "front": "multi-exposure",
-   "closed": [
-    "multi-exposure"
-   ],
-   "za": 50,
-   "zb": 46
-  },
-  {
-   "a": "multi-exposure",
-   "b": "place-panel",
-   "front": "place-panel",
-   "closed": [
-    "place-panel"
-   ],
-   "za": 50,
-   "zb": 50
-  },
-  {
-   "a": "multi-exposure",
+   "a": "music-panel",
    "b": "space-missions",
    "front": "space-missions",
    "closed": [
     "space-missions"
    ],
-   "za": 50,
+   "za": 46,
    "zb": 50
   },
   {
-   "a": "music-panel",
+   "a": "net-panel",
    "b": "challenge-panel",
    "front": "challenge-panel",
    "closed": [
     "challenge-panel"
    ],
-   "za": 46,
-   "zb": 50
-  },
-  {
-   "a": "music-panel",
-   "b": "lab-panel",
-   "front": "music-panel",
-   "closed": [
-    "music-panel"
-   ],
-   "za": 46,
-   "zb": 4
-  },
-  {
-   "a": "music-panel",
-   "b": "photo-mode",
-   "front": "music-panel",
-   "closed": [
-    "music-panel"
-   ],
-   "za": 46,
-   "zb": 40
-  },
-  {
-   "a": "music-panel",
-   "b": "space-challenges",
-   "front": "space-challenges",
-   "closed": [
-    "space-challenges"
-   ],
-   "za": 46,
+   "za": 50,
    "zb": 50
   },
   {
    "a": "net-panel",
-   "b": "camera-panel",
+   "b": "lab-panel",
    "front": "net-panel",
    "closed": [
     "net-panel"
    ],
    "za": 50,
-   "zb": 46
+   "zb": 4
   },
   {
    "a": "net-panel",
-   "b": "help-shortcuts",
-   "front": "help-shortcuts",
+   "b": "photo-mode",
+   "front": "net-panel",
    "closed": [
-    "help-shortcuts"
+    "net-panel"
    ],
    "za": 50,
-   "zb": 50
+   "zb": 40
   },
   {
    "a": "net-panel",
-   "b": "pause",
-   "front": "pause",
-   "closed": [
-    "pause"
-   ],
-   "za": 50,
-   "zb": 50
-  },
-  {
-   "a": "net-panel",
-   "b": "sky-panel",
+   "b": "sound-panel",
    "front": "net-panel",
    "closed": [
     "net-panel"
@@ -1205,56 +1235,16 @@
   },
   {
    "a": "observe-panel",
-   "b": "weather-panel",
+   "b": "visual-assist",
    "front": "observe-panel",
    "closed": [
     "observe-panel"
    ],
    "za": 60,
-   "zb": 50
-  },
-  {
-   "a": "pads-screen",
-   "b": "gametools",
-   "front": "pads-screen",
-   "closed": [
-    "pads-screen"
-   ],
-   "za": 50,
    "zb": 46
   },
   {
    "a": "pads-screen",
-   "b": "net-panel",
-   "front": "net-panel",
-   "closed": [
-    "net-panel"
-   ],
-   "za": 50,
-   "zb": 50
-  },
-  {
-   "a": "pads-screen",
-   "b": "route-panel",
-   "front": "route-panel",
-   "closed": [
-    "route-panel"
-   ],
-   "za": 50,
-   "zb": 50
-  },
-  {
-   "a": "pads-screen",
-   "b": "visual-assist",
-   "front": "pads-screen",
-   "closed": [
-    "pads-screen"
-   ],
-   "za": 50,
-   "zb": 46
-  },
-  {
-   "a": "pause",
    "b": "flight-school",
    "front": "flight-school",
    "closed": [
@@ -1264,17 +1254,17 @@
    "zb": 50
   },
   {
-   "a": "pause",
+   "a": "pads-screen",
    "b": "music-panel",
-   "front": "pause",
+   "front": "pads-screen",
    "closed": [
-    "pause"
+    "pads-screen"
    ],
    "za": 50,
    "zb": 46
   },
   {
-   "a": "pause",
+   "a": "pads-screen",
    "b": "replay-bar",
    "front": "replay-bar",
    "closed": [
@@ -1284,57 +1274,17 @@
    "zb": 60
   },
   {
-   "a": "pause",
-   "b": "views-exception",
-   "front": "views-exception",
-   "closed": [
-    "views-exception"
-   ],
-   "za": 50,
-   "zb": 50
-  },
-  {
-   "a": "photo-mode",
-   "b": "flight-hub",
-   "front": "flight-hub",
-   "closed": [
-    "flight-hub"
-   ],
-   "za": 40,
-   "zb": 50
-  },
-  {
-   "a": "photo-mode",
-   "b": "multi-exposure",
-   "front": "multi-exposure",
-   "closed": [
-    "multi-exposure"
-   ],
-   "za": 40,
-   "zb": 50
-  },
-  {
-   "a": "photo-mode",
-   "b": "render-dialog",
-   "front": "render-dialog",
-   "closed": [
-    "render-dialog"
-   ],
-   "za": 40,
-   "zb": 46
-  },
-  {
-   "a": "photo-mode",
+   "a": "pads-screen",
    "b": "time-panel",
    "front": "time-panel",
    "closed": [
     "time-panel"
    ],
-   "za": 40,
+   "za": 50,
    "zb": 50
   },
   {
-   "a": "place-panel",
+   "a": "pause",
    "b": "fleet-panel",
    "front": "fleet-panel",
    "closed": [
@@ -1344,7 +1294,7 @@
    "zb": 50
   },
   {
-   "a": "place-panel",
+   "a": "pause",
    "b": "mission-select",
    "front": "mission-select",
    "closed": [
@@ -1354,67 +1304,27 @@
    "zb": 50
   },
   {
-   "a": "place-panel",
+   "a": "pause",
    "b": "radial-wheel",
-   "front": "place-panel",
+   "front": "pause",
    "closed": [
-    "place-panel"
+    "pause"
    ],
    "za": 50,
    "zb": 40
   },
   {
-   "a": "place-panel",
-   "b": "telescope-ui",
-   "front": "telescope-ui",
-   "closed": [
-    "telescope-ui"
-   ],
-   "za": 50,
-   "zb": 60
-  },
-  {
-   "a": "player-settings",
-   "b": "eclipses",
-   "front": "eclipses",
-   "closed": [
-    "eclipses"
-   ],
-   "za": 50,
-   "zb": 50
-  },
-  {
-   "a": "player-settings",
-   "b": "mission-editor",
-   "front": "mission-editor",
-   "closed": [
-    "mission-editor"
-   ],
-   "za": 50,
-   "zb": 50
-  },
-  {
-   "a": "player-settings",
-   "b": "place-panel",
-   "front": "place-panel",
-   "closed": [
-    "place-panel"
-   ],
-   "za": 50,
-   "zb": 50
-  },
-  {
-   "a": "player-settings",
+   "a": "pause",
    "b": "tars-panel",
-   "front": "player-settings",
+   "front": "pause",
    "closed": [
-    "player-settings"
+    "pause"
    ],
    "za": 50,
    "zb": 46
   },
   {
-   "a": "radial-wheel",
+   "a": "photo-mode",
    "b": "controls-screen",
    "front": "controls-screen",
    "closed": [
@@ -1424,7 +1334,7 @@
    "zb": 50
   },
   {
-   "a": "radial-wheel",
+   "a": "photo-mode",
    "b": "loads-debug",
    "front": "loads-debug",
    "closed": [
@@ -1434,437 +1344,37 @@
    "zb": 46
   },
   {
-   "a": "radial-wheel",
-   "b": "photo-mode",
-   "front": "photo-mode",
-   "closed": [
-    "photo-mode"
-   ],
-   "za": 40,
-   "zb": 40
-  },
-  {
-   "a": "radial-wheel",
-   "b": "space-missions",
-   "front": "space-missions",
-   "closed": [
-    "space-missions"
-   ],
-   "za": 40,
-   "zb": 50
-  },
-  {
-   "a": "render-dialog",
-   "b": "challenge-panel",
-   "front": "challenge-panel",
-   "closed": [
-    "challenge-panel"
-   ],
-   "za": 46,
-   "zb": 50
-  },
-  {
-   "a": "render-dialog",
-   "b": "lab-panel",
-   "front": "render-dialog",
-   "closed": [
-    "render-dialog"
-   ],
-   "za": 46,
-   "zb": 4
-  },
-  {
-   "a": "render-dialog",
-   "b": "pause",
-   "front": "pause",
-   "closed": [
-    "pause"
-   ],
-   "za": 46,
-   "zb": 50
-  },
-  {
-   "a": "render-dialog",
-   "b": "space-challenges",
-   "front": "space-challenges",
-   "closed": [
-    "space-challenges"
-   ],
-   "za": 46,
-   "zb": 50
-  },
-  {
-   "a": "replay-bar",
-   "b": "camera-panel",
-   "front": "replay-bar",
-   "closed": [
-    "replay-bar"
-   ],
-   "za": 60,
-   "zb": 46
-  },
-  {
-   "a": "replay-bar",
-   "b": "help-shortcuts",
-   "front": "replay-bar",
-   "closed": [
-    "replay-bar"
-   ],
-   "za": 60,
-   "zb": 50
-  },
-  {
-   "a": "replay-bar",
-   "b": "pads-screen",
-   "front": "replay-bar",
-   "closed": [
-    "replay-bar"
-   ],
-   "za": 60,
-   "zb": 50
-  },
-  {
-   "a": "replay-bar",
-   "b": "sky-panel",
-   "front": "replay-bar",
-   "closed": [
-    "replay-bar"
-   ],
-   "za": 60,
-   "zb": 46
-  },
-  {
-   "a": "route-panel",
-   "b": "atlas",
-   "front": "atlas",
-   "closed": [
-    "atlas"
-   ],
-   "za": 50,
-   "zb": 50
-  },
-  {
-   "a": "route-panel",
-   "b": "gis-panel",
-   "front": "route-panel",
-   "closed": [
-    "route-panel"
-   ],
-   "za": 50,
-   "zb": 46
-  },
-  {
-   "a": "route-panel",
-   "b": "observe-panel",
-   "front": "observe-panel",
-   "closed": [
-    "observe-panel"
-   ],
-   "za": 50,
-   "zb": 60
-  },
-  {
-   "a": "route-panel",
-   "b": "scenes",
-   "front": "scenes",
-   "closed": [
-    "scenes"
-   ],
-   "za": 50,
-   "zb": 50
-  },
-  {
-   "a": "route-panel",
-   "b": "weather-panel",
-   "front": "weather-panel",
-   "closed": [
-    "weather-panel"
-   ],
-   "za": 50,
-   "zb": 50
-  },
-  {
-   "a": "scenes",
-   "b": "gametools",
-   "front": "scenes",
-   "closed": [
-    "scenes"
-   ],
-   "za": 50,
-   "zb": 46
-  },
-  {
-   "a": "scenes",
-   "b": "net-panel",
-   "front": "net-panel",
-   "closed": [
-    "net-panel"
-   ],
-   "za": 50,
-   "zb": 50
-  },
-  {
-   "a": "scenes",
-   "b": "replay-bar",
-   "front": "replay-bar",
-   "closed": [
-    "replay-bar"
-   ],
-   "za": 50,
-   "zb": 60
-  },
-  {
-   "a": "sky-panel",
-   "b": "flight-school",
-   "front": "flight-school",
-   "closed": [
-    "flight-school"
-   ],
-   "za": 46,
-   "zb": 50
-  },
-  {
-   "a": "sky-panel",
-   "b": "music-panel",
-   "front": "music-panel",
-   "closed": [
-    "music-panel"
-   ],
-   "za": 46,
-   "zb": 46
-  },
-  {
-   "a": "sky-panel",
-   "b": "render-dialog",
-   "front": "render-dialog",
-   "closed": [
-    "render-dialog"
-   ],
-   "za": 46,
-   "zb": 46
-  },
-  {
-   "a": "sky-panel",
-   "b": "views-exception",
-   "front": "views-exception",
-   "closed": [
-    "views-exception"
-   ],
-   "za": 46,
-   "zb": 50
-  },
-  {
-   "a": "space-challenges",
-   "b": "flight-hub",
-   "front": "flight-hub",
-   "closed": [
-    "flight-hub"
-   ],
-   "za": 50,
-   "zb": 50
-  },
-  {
-   "a": "space-challenges",
-   "b": "multi-exposure",
-   "front": "multi-exposure",
-   "closed": [
-    "multi-exposure"
-   ],
-   "za": 50,
-   "zb": 50
-  },
-  {
-   "a": "space-challenges",
-   "b": "radial-wheel",
-   "front": "space-challenges",
-   "closed": [
-    "space-challenges"
-   ],
-   "za": 50,
-   "zb": 40
-  },
-  {
-   "a": "space-challenges",
-   "b": "time-panel",
-   "front": "time-panel",
-   "closed": [
-    "time-panel"
-   ],
-   "za": 50,
-   "zb": 50
-  },
-  {
-   "a": "space-missions",
-   "b": "fleet-panel",
-   "front": "fleet-panel",
-   "closed": [
-    "fleet-panel"
-   ],
-   "za": 50,
-   "zb": 50
-  },
-  {
-   "a": "space-missions",
-   "b": "mission-select",
-   "front": "mission-select",
-   "closed": [
-    "mission-select"
-   ],
-   "za": 50,
-   "zb": 50
-  },
-  {
-   "a": "space-missions",
-   "b": "player-settings",
-   "front": "player-settings",
-   "closed": [
-    "player-settings"
-   ],
-   "za": 50,
-   "zb": 50
-  },
-  {
-   "a": "space-missions",
-   "b": "telescope-ui",
-   "front": "telescope-ui",
-   "closed": [
-    "telescope-ui"
-   ],
-   "za": 50,
-   "zb": 60
-  },
-  {
-   "a": "tars-panel",
-   "b": "eclipses",
-   "front": "eclipses",
-   "closed": [
-    "eclipses"
-   ],
-   "za": 46,
-   "zb": 50
-  },
-  {
-   "a": "tars-panel",
-   "b": "mission-editor",
-   "front": "mission-editor",
-   "closed": [
-    "mission-editor"
-   ],
-   "za": 46,
-   "zb": 50
-  },
-  {
-   "a": "tars-panel",
+   "a": "photo-mode",
    "b": "place-panel",
    "front": "place-panel",
    "closed": [
     "place-panel"
    ],
-   "za": 46,
+   "za": 40,
    "zb": 50
   },
   {
-   "a": "tars-panel",
-   "b": "space-missions",
-   "front": "space-missions",
-   "closed": [
-    "space-missions"
-   ],
-   "za": 46,
-   "zb": 50
-  },
-  {
-   "a": "telescope-ui",
-   "b": "controls-screen",
-   "front": "telescope-ui",
-   "closed": [
-    "telescope-ui"
-   ],
-   "za": 60,
-   "zb": 50
-  },
-  {
-   "a": "telescope-ui",
-   "b": "loads-debug",
-   "front": "telescope-ui",
-   "closed": [
-    "telescope-ui"
-   ],
-   "za": 60,
-   "zb": 46
-  },
-  {
-   "a": "telescope-ui",
-   "b": "photo-mode",
-   "front": "telescope-ui",
-   "closed": [
-    "telescope-ui"
-   ],
-   "za": 60,
-   "zb": 40
-  },
-  {
-   "a": "telescope-ui",
+   "a": "photo-mode",
    "b": "space-challenges",
-   "front": "telescope-ui",
+   "front": "space-challenges",
    "closed": [
-    "telescope-ui"
+    "space-challenges"
    ],
-   "za": 60,
+   "za": 40,
    "zb": 50
   },
   {
-   "a": "time-panel",
-   "b": "challenge-panel",
-   "front": "challenge-panel",
-   "closed": [
-    "challenge-panel"
-   ],
-   "za": 50,
-   "zb": 50
-  },
-  {
-   "a": "time-panel",
-   "b": "lab-panel",
-   "front": "time-panel",
-   "closed": [
-    "time-panel"
-   ],
-   "za": 50,
-   "zb": 4
-  },
-  {
-   "a": "time-panel",
-   "b": "pause",
-   "front": "pause",
-   "closed": [
-    "pause"
-   ],
-   "za": 50,
-   "zb": 50
-  },
-  {
-   "a": "time-panel",
-   "b": "sky-panel",
-   "front": "time-panel",
-   "closed": [
-    "time-panel"
-   ],
-   "za": 50,
-   "zb": 46
-  },
-  {
-   "a": "views-exception",
+   "a": "place-panel",
    "b": "camera-panel",
-   "front": "views-exception",
+   "front": "place-panel",
    "closed": [
-    "views-exception"
+    "place-panel"
    ],
    "za": 50,
    "zb": 46
   },
   {
-   "a": "views-exception",
+   "a": "place-panel",
    "b": "help-shortcuts",
    "front": "help-shortcuts",
    "closed": [
@@ -1874,7 +1384,7 @@
    "zb": 50
   },
   {
-   "a": "views-exception",
+   "a": "place-panel",
    "b": "pads-screen",
    "front": "pads-screen",
    "closed": [
@@ -1884,77 +1394,37 @@
    "zb": 50
   },
   {
-   "a": "views-exception",
-   "b": "scenes",
-   "front": "scenes",
+   "a": "place-panel",
+   "b": "sky-panel",
+   "front": "place-panel",
    "closed": [
-    "scenes"
+    "place-panel"
    ],
    "za": 50,
-   "zb": 50
-  },
-  {
-   "a": "visual-assist",
-   "b": "atlas",
-   "front": "atlas",
-   "closed": [
-    "atlas"
-   ],
-   "za": 46,
-   "zb": 50
-  },
-  {
-   "a": "visual-assist",
-   "b": "gis-panel",
-   "front": "gis-panel",
-   "closed": [
-    "gis-panel"
-   ],
-   "za": 46,
    "zb": 46
   },
   {
-   "a": "visual-assist",
-   "b": "observe-panel",
-   "front": "observe-panel",
-   "closed": [
-    "observe-panel"
-   ],
-   "za": 46,
-   "zb": 60
-  },
-  {
-   "a": "visual-assist",
-   "b": "route-panel",
-   "front": "route-panel",
-   "closed": [
-    "route-panel"
-   ],
-   "za": 46,
-   "zb": 50
-  },
-  {
-   "a": "visual-assist",
+   "a": "place-panel",
    "b": "weather-panel",
    "front": "weather-panel",
    "closed": [
     "weather-panel"
    ],
-   "za": 46,
+   "za": 50,
    "zb": 50
   },
   {
-   "a": "weather-panel",
+   "a": "player-settings",
    "b": "gametools",
-   "front": "weather-panel",
+   "front": "player-settings",
    "closed": [
-    "weather-panel"
+    "player-settings"
    ],
    "za": 50,
    "zb": 46
   },
   {
-   "a": "weather-panel",
+   "a": "player-settings",
    "b": "net-panel",
    "front": "net-panel",
    "closed": [
@@ -1964,7 +1434,377 @@
    "zb": 50
   },
   {
-   "a": "weather-panel",
+   "a": "player-settings",
+   "b": "route-panel",
+   "front": "route-panel",
+   "closed": [
+    "route-panel"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "player-settings",
+   "b": "views-exception",
+   "front": "views-exception",
+   "closed": [
+    "views-exception"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "radial-wheel",
+   "b": "flight-hub",
+   "front": "flight-hub",
+   "closed": [
+    "flight-hub"
+   ],
+   "za": 40,
+   "zb": 50
+  },
+  {
+   "a": "radial-wheel",
+   "b": "multi-exposure",
+   "front": "multi-exposure",
+   "closed": [
+    "multi-exposure"
+   ],
+   "za": 40,
+   "zb": 50
+  },
+  {
+   "a": "radial-wheel",
+   "b": "render-dialog",
+   "front": "render-dialog",
+   "closed": [
+    "render-dialog"
+   ],
+   "za": 40,
+   "zb": 46
+  },
+  {
+   "a": "radial-wheel",
+   "b": "telescope-ui",
+   "front": "telescope-ui",
+   "closed": [
+    "telescope-ui"
+   ],
+   "za": 40,
+   "zb": 60
+  },
+  {
+   "a": "render-dialog",
+   "b": "eclipses",
+   "front": "eclipses",
+   "closed": [
+    "eclipses"
+   ],
+   "za": 46,
+   "zb": 50
+  },
+  {
+   "a": "render-dialog",
+   "b": "mission-editor",
+   "front": "mission-editor",
+   "closed": [
+    "mission-editor"
+   ],
+   "za": 46,
+   "zb": 50
+  },
+  {
+   "a": "render-dialog",
+   "b": "place-panel",
+   "front": "place-panel",
+   "closed": [
+    "place-panel"
+   ],
+   "za": 46,
+   "zb": 50
+  },
+  {
+   "a": "render-dialog",
+   "b": "space-missions",
+   "front": "space-missions",
+   "closed": [
+    "space-missions"
+   ],
+   "za": 46,
+   "zb": 50
+  },
+  {
+   "a": "replay-bar",
+   "b": "challenge-panel",
+   "front": "replay-bar",
+   "closed": [
+    "replay-bar"
+   ],
+   "za": 60,
+   "zb": 50
+  },
+  {
+   "a": "replay-bar",
+   "b": "lab-panel",
+   "front": "replay-bar",
+   "closed": [
+    "replay-bar"
+   ],
+   "za": 60,
+   "zb": 4
+  },
+  {
+   "a": "replay-bar",
+   "b": "pause",
+   "front": "replay-bar",
+   "closed": [
+    "replay-bar"
+   ],
+   "za": 60,
+   "zb": 50
+  },
+  {
+   "a": "replay-bar",
+   "b": "sound-panel",
+   "front": "replay-bar",
+   "closed": [
+    "replay-bar"
+   ],
+   "za": 60,
+   "zb": 46
+  },
+  {
+   "a": "route-panel",
+   "b": "atlas",
+   "front": "atlas",
+   "closed": [
+    "atlas"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "route-panel",
+   "b": "gis-panel",
+   "front": "route-panel",
+   "closed": [
+    "route-panel"
+   ],
+   "za": 50,
+   "zb": 46
+  },
+  {
+   "a": "route-panel",
+   "b": "observe-panel",
+   "front": "observe-panel",
+   "closed": [
+    "observe-panel"
+   ],
+   "za": 50,
+   "zb": 60
+  },
+  {
+   "a": "route-panel",
+   "b": "scenes",
+   "front": "scenes",
+   "closed": [
+    "scenes"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "route-panel",
+   "b": "visual-assist",
+   "front": "route-panel",
+   "closed": [
+    "route-panel"
+   ],
+   "za": 50,
+   "zb": 46
+  },
+  {
+   "a": "scenes",
+   "b": "flight-school",
+   "front": "flight-school",
+   "closed": [
+    "flight-school"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "scenes",
+   "b": "render-dialog",
+   "front": "scenes",
+   "closed": [
+    "scenes"
+   ],
+   "za": 50,
+   "zb": 46
+  },
+  {
+   "a": "scenes",
+   "b": "time-panel",
+   "front": "time-panel",
+   "closed": [
+    "time-panel"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "sky-panel",
+   "b": "fleet-panel",
+   "front": "fleet-panel",
+   "closed": [
+    "fleet-panel"
+   ],
+   "za": 46,
+   "zb": 50
+  },
+  {
+   "a": "sky-panel",
+   "b": "mission-select",
+   "front": "mission-select",
+   "closed": [
+    "mission-select"
+   ],
+   "za": 46,
+   "zb": 50
+  },
+  {
+   "a": "sky-panel",
+   "b": "player-settings",
+   "front": "player-settings",
+   "closed": [
+    "player-settings"
+   ],
+   "za": 46,
+   "zb": 50
+  },
+  {
+   "a": "sky-panel",
+   "b": "tars-panel",
+   "front": "tars-panel",
+   "closed": [
+    "tars-panel"
+   ],
+   "za": 46,
+   "zb": 46
+  },
+  {
+   "a": "sound-panel",
+   "b": "controls-screen",
+   "front": "controls-screen",
+   "closed": [
+    "controls-screen"
+   ],
+   "za": 46,
+   "zb": 50
+  },
+  {
+   "a": "sound-panel",
+   "b": "loads-debug",
+   "front": "loads-debug",
+   "closed": [
+    "loads-debug"
+   ],
+   "za": 45,
+   "zb": 46
+  },
+  {
+   "a": "sound-panel",
+   "b": "photo-mode",
+   "front": "sound-panel",
+   "closed": [
+    "sound-panel"
+   ],
+   "za": 46,
+   "zb": 40
+  },
+  {
+   "a": "sound-panel",
+   "b": "space-challenges",
+   "front": "space-challenges",
+   "closed": [
+    "space-challenges"
+   ],
+   "za": 46,
+   "zb": 50
+  },
+  {
+   "a": "space-challenges",
+   "b": "camera-panel",
+   "front": "space-challenges",
+   "closed": [
+    "space-challenges"
+   ],
+   "za": 50,
+   "zb": 46
+  },
+  {
+   "a": "space-challenges",
+   "b": "help-shortcuts",
+   "front": "help-shortcuts",
+   "closed": [
+    "help-shortcuts"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "space-challenges",
+   "b": "pads-screen",
+   "front": "pads-screen",
+   "closed": [
+    "pads-screen"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "space-challenges",
+   "b": "scenes",
+   "front": "scenes",
+   "closed": [
+    "scenes"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "space-challenges",
+   "b": "weather-panel",
+   "front": "weather-panel",
+   "closed": [
+    "weather-panel"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "space-missions",
+   "b": "gametools",
+   "front": "space-missions",
+   "closed": [
+    "space-missions"
+   ],
+   "za": 50,
+   "zb": 46
+  },
+  {
+   "a": "space-missions",
+   "b": "net-panel",
+   "front": "net-panel",
+   "closed": [
+    "net-panel"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "space-missions",
    "b": "replay-bar",
    "front": "replay-bar",
    "closed": [
@@ -1974,11 +1814,261 @@
    "zb": 60
   },
   {
-   "a": "weather-panel",
+   "a": "space-missions",
    "b": "views-exception",
    "front": "views-exception",
    "closed": [
     "views-exception"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "tars-panel",
+   "b": "flight-hub",
+   "front": "flight-hub",
+   "closed": [
+    "flight-hub"
+   ],
+   "za": 46,
+   "zb": 50
+  },
+  {
+   "a": "tars-panel",
+   "b": "multi-exposure",
+   "front": "multi-exposure",
+   "closed": [
+    "multi-exposure"
+   ],
+   "za": 46,
+   "zb": 50
+  },
+  {
+   "a": "tars-panel",
+   "b": "radial-wheel",
+   "front": "tars-panel",
+   "closed": [
+    "tars-panel"
+   ],
+   "za": 46,
+   "zb": 40
+  },
+  {
+   "a": "tars-panel",
+   "b": "telescope-ui",
+   "front": "telescope-ui",
+   "closed": [
+    "telescope-ui"
+   ],
+   "za": 46,
+   "zb": 60
+  },
+  {
+   "a": "telescope-ui",
+   "b": "eclipses",
+   "front": "telescope-ui",
+   "closed": [
+    "telescope-ui"
+   ],
+   "za": 60,
+   "zb": 50
+  },
+  {
+   "a": "telescope-ui",
+   "b": "mission-editor",
+   "front": "telescope-ui",
+   "closed": [
+    "telescope-ui"
+   ],
+   "za": 60,
+   "zb": 50
+  },
+  {
+   "a": "telescope-ui",
+   "b": "place-panel",
+   "front": "telescope-ui",
+   "closed": [
+    "telescope-ui"
+   ],
+   "za": 60,
+   "zb": 50
+  },
+  {
+   "a": "telescope-ui",
+   "b": "space-challenges",
+   "front": "telescope-ui",
+   "closed": [
+    "telescope-ui"
+   ],
+   "za": 60,
+   "zb": 50
+  },
+  {
+   "a": "time-panel",
+   "b": "challenge-panel",
+   "front": "challenge-panel",
+   "closed": [
+    "challenge-panel"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "time-panel",
+   "b": "lab-panel",
+   "front": "time-panel",
+   "closed": [
+    "time-panel"
+   ],
+   "za": 50,
+   "zb": 4
+  },
+  {
+   "a": "time-panel",
+   "b": "pause",
+   "front": "pause",
+   "closed": [
+    "pause"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "time-panel",
+   "b": "sky-panel",
+   "front": "time-panel",
+   "closed": [
+    "time-panel"
+   ],
+   "za": 50,
+   "zb": 46
+  },
+  {
+   "a": "views-exception",
+   "b": "atlas",
+   "front": "atlas",
+   "closed": [
+    "atlas"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "views-exception",
+   "b": "gis-panel",
+   "front": "views-exception",
+   "closed": [
+    "views-exception"
+   ],
+   "za": 50,
+   "zb": 46
+  },
+  {
+   "a": "views-exception",
+   "b": "observe-panel",
+   "front": "observe-panel",
+   "closed": [
+    "observe-panel"
+   ],
+   "za": 50,
+   "zb": 60
+  },
+  {
+   "a": "views-exception",
+   "b": "route-panel",
+   "front": "route-panel",
+   "closed": [
+    "route-panel"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "views-exception",
+   "b": "visual-assist",
+   "front": "views-exception",
+   "closed": [
+    "views-exception"
+   ],
+   "za": 50,
+   "zb": 46
+  },
+  {
+   "a": "visual-assist",
+   "b": "flight-school",
+   "front": "flight-school",
+   "closed": [
+    "flight-school"
+   ],
+   "za": 46,
+   "zb": 50
+  },
+  {
+   "a": "visual-assist",
+   "b": "music-panel",
+   "front": "music-panel",
+   "closed": [
+    "music-panel"
+   ],
+   "za": 46,
+   "zb": 46
+  },
+  {
+   "a": "visual-assist",
+   "b": "render-dialog",
+   "front": "render-dialog",
+   "closed": [
+    "render-dialog"
+   ],
+   "za": 46,
+   "zb": 46
+  },
+  {
+   "a": "visual-assist",
+   "b": "telescope-ui",
+   "front": "telescope-ui",
+   "closed": [
+    "telescope-ui"
+   ],
+   "za": 46,
+   "zb": 60
+  },
+  {
+   "a": "weather-panel",
+   "b": "fleet-panel",
+   "front": "fleet-panel",
+   "closed": [
+    "fleet-panel"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "weather-panel",
+   "b": "mission-select",
+   "front": "mission-select",
+   "closed": [
+    "mission-select"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "weather-panel",
+   "b": "player-settings",
+   "front": "player-settings",
+   "closed": [
+    "player-settings"
+   ],
+   "za": 50,
+   "zb": 50
+  },
+  {
+   "a": "weather-panel",
+   "b": "space-missions",
+   "front": "space-missions",
+   "closed": [
+    "space-missions"
    ],
    "za": 50,
    "zb": 50

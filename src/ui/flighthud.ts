@@ -48,8 +48,9 @@ import { store } from "../util/storage";
 import { onEscape } from "./keys";
 import { wm } from "./wm/window-manager";
 import { el as h } from "./kit";
-import { alertsOf, MasterCaution } from "./hud/alerts";
-import { sound } from "../audio/engine";
+import { alertsOf } from "./hud/alerts";
+import { alarms } from "../audio/alarmdesk";
+
 import { hudShownFor } from "./hud/declutter";
 import { HudKindChooser, hudInView, hudKindName, type HudKind } from "../game/hudkind";
 import type { BarPiece } from "./topbar";
@@ -327,21 +328,13 @@ export class FlightHud {
   private warn = h("div", "fl-warn");
   /** the alert whose explanation is open (a click on its line), "" none */
   private alertOpen = "";
-  private caution = new MasterCaution();
   private alertSig = "";
-  /** the alerts of the last frame drawn (the landing's callouts say the warnings — PLAN-TARS T2) */
-  alerts: { id: string; level: string }[] = [];
-  /** The master caution acknowledged (Enter, or the lamp clicked): the lamp out, the warning silent. */
-  acknowledge() {
-    this.caution.acknowledge();
-    this.alertSig = "";
-  }
 
   private lamp(level: "warning" | "caution") {
     const b = h("button", `al-lamp ${level}`, level === "warning" ? t("MASTER WARNING") : t("MASTER CAUTION")) as HTMLButtonElement;
     b.title = t("Acknowledge (Enter)");
     b.dataset.testid = "master-caution";
-    b.onclick = () => this.acknowledge();
+    b.onclick = () => void alarms.silence();
     return b;
   }
   /** the air data (in the air): the flight law, the flow, the load, the skin, the configuration */
@@ -2360,12 +2353,10 @@ export class FlightHud {
           : `i ${ks.orbit.incDeg.toFixed(1)}° · e ${ks.orbit.ecc.toFixed(3)}`
         : "—";
     }
-    // the alerts (hud/alerts.ts) and the master caution: three lines at most, the gravest first; the
-    // lamp lit — and the master warning sounding — until acknowledged (Enter, or a click on the lamp)
-    const alerts = alertsOf({ ...i, animate: s.animate, fmtM: (t) => fmtM(t, s), fPress: unitsFor(s).fPress });
-    this.alerts = alerts;
-    const mc = this.caution.update(alerts);
-    sound.alarm("master", s.sound && mc.sound, "warning");
+    // the alerts (hud/alerts.ts) and the master caution: three lines at most, the gravest first; the lamp lit until acknowledged
+    // (Enter, or a click on the lamp). Read here, not made: the alarms' desk has them (audio/alarmdesk.ts), whatever draws them
+    const alerts = alarms.alerts;
+    const mc = alarms.master;
     const shown = alerts.slice(0, 3);
     const open = alerts.find((x) => x.id === this.alertOpen) ?? null;
     const sig = `${mc.lamp}|${shown.map((x) => `${x.id}:${x.level}:${mc.unacked.has(x.id)}:${x.text}`).join("|")}|${alerts.length}|${open?.id ?? ""}`;
@@ -4506,6 +4497,10 @@ function fmtG(g: number) {
   if (!(g >= 1e-6)) return "0 g";
   return g >= 1e4 ? `${g.toExponential(1)} g` : g >= 100 ? `${g.toFixed(0)} g` : `${g.toPrecision(3)} g`;
 }
+
+/** The flight's alerts this frame (hud/alerts.ts), in the player's units: the alarms' desk's (audio/alarmdesk.ts), each frame. */
+export const flightAlerts = (i: Omit<Parameters<typeof alertsOf>[0], "animate" | "fmtM" | "fPress">, s: Settings) =>
+  alertsOf({ ...i, animate: s.animate, fmtM: (x) => fmtM(x, s), fPress: unitsFor(s).fPress });
 
 /** A coordinate time in M, with its duration for the chosen mass. */
 function fmtM(t: number, s: Settings) {

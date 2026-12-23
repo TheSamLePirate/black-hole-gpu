@@ -51,7 +51,7 @@ export const UI_DOMAINS: readonly UiDomainSpec[] = [
     id: "SYSTEM_COMPANION",
     label: { fr: "Système & TARS", en: "System & TARS" },
     description: "TARS companion, Sound/Music, Player Settings, Labo, Help, Linux OBC, and Dev Tools.",
-    topbarIds: ["topbar-tars", "btn-sound", "btn-music", "btn-settings", "btn-info", "btn-help", "btn-obc", "btn-tools"],
+    topbarIds: ["topbar-tars", "btn-sound", "btn-mixer", "btn-music", "btn-settings", "btn-info", "btn-help", "btn-obc", "btn-tools"],
   },
 ];
 

@@ -1995,7 +1995,8 @@ body .sp-opener {
 }
 body .sp-opener:hover { border-color: var(--hud-edge-hi); background: linear-gradient(180deg, rgba(20, 34, 54, 0.9), rgba(10, 18, 30, 0.8)); }
 
-body .sp-toasts { top: calc(var(--tb-bottom, 52px) + 14px); }
+/* (--alarm-h: the height of the alarm strip under the bar, ui/alarmstrip.ts; the pills and the toasts go under it) */
+body .sp-toasts { top: calc(var(--tb-bottom, 52px) + 14px + var(--alarm-h, 0px)); }
 body.topbar-hidden:not(.piloting) .sp-toasts { top: 18px; }
 body .sp-toast {
   border-radius: 0; padding: 8px 18px 8px 14px;
@@ -2662,7 +2663,7 @@ body.mobile.portrait .tf-right { right: calc(14px + env(safe-area-inset-right));
 .fps-meter[hidden] { display: none; }
 /* the shaders compiling in the background: a thinking orb and their count, under the frame rate */
 .compile-meter {
-  position: fixed; top: calc(var(--tb-bottom, 52px) + 6px); left: 50%; transform: translateX(-50%); z-index: var(--z-toast); pointer-events: none;
+  position: fixed; top: calc(var(--tb-bottom, 52px) + 6px + var(--alarm-h, 0px)); left: 50%; transform: translateX(-50%); z-index: var(--z-toast); pointer-events: none;
   /* (a grid: the orb and the compiles on one line, the calibration's announcement — ui/loads-ui.css .cm-calib, B4 — under them) */
   display: grid; grid-template-columns: auto auto; align-items: center; gap: 0 6px; padding: 1px 8px 1px 4px; border-radius: 4px;
   background: rgba(4, 8, 14, 0.78); border: 1px solid rgba(124, 214, 255, 0.25);
@@ -2671,7 +2672,7 @@ body.mobile.portrait .tf-right { right: calc(14px + env(safe-area-inset-right));
 .compile-meter[hidden] { display: none; }
 /* the world's data loading (Settings › Render › Show the data's loading): its sources still coming, under the compiles */
 .data-meter {
-  position: fixed; top: calc(var(--tb-bottom, 52px) + 26px); left: 50%; transform: translateX(-50%); z-index: var(--z-toast); pointer-events: none;
+  position: fixed; top: calc(var(--tb-bottom, 52px) + 26px + var(--alarm-h, 0px)); left: 50%; transform: translateX(-50%); z-index: var(--z-toast); pointer-events: none;
   display: flex; align-items: center; gap: 0; padding: 1px 8px; border-radius: 4px;
   background: rgba(4, 8, 14, 0.78); border: 1px solid rgba(160, 210, 255, 0.18);
   font: 600 10px/14px var(--mono); color: #cfe3f2; letter-spacing: 0.02em; white-space: nowrap;
@@ -2741,7 +2742,7 @@ body.mobile.portrait .tf-right { right: calc(14px + env(safe-area-inset-right));
   pointer-events: auto;
 }
 .hud-rail-tl { top: calc(var(--tb-bottom, 52px) + 8px); left: 12px; align-items: flex-start; }
-.hud-rail-tc { top: calc(var(--tb-bottom, 52px) + 8px); left: 50%; transform: translateX(-50%); align-items: center; z-index: 46; }
+.hud-rail-tc { top: calc(var(--tb-bottom, 52px) + 8px + var(--alarm-h, 0px)); left: 50%; transform: translateX(-50%); align-items: center; z-index: 46; }
 .hud-rail-tr { top: calc(var(--tb-bottom, 52px) + 8px); right: 12px; align-items: flex-end; }
 .hud-rail-bl { bottom: calc(max(8px, env(safe-area-inset-bottom)) + 4px); left: 12px; align-items: flex-start; }
 .hud-rail-bc { bottom: calc(max(8px, env(safe-area-inset-bottom)) + 4px); left: 50%; transform: translateX(-50%); align-items: center; }

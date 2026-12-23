@@ -1,0 +1,52 @@
+/* The sound panel (ui/soundpanel.ts): the mixer's faders, the alarms. The music panel's look. */
+#sound-pop {
+  position: fixed; right: 16px; top: 64px; width: min(520px, calc(100vw - 32px)); max-height: calc(100vh - 96px); overflow: auto;
+  z-index: var(--z-window, 40); border-radius: 14px; padding: 14px 16px 16px; color: #e8f2ff;
+  background: var(--k-panel-bg, rgba(8, 14, 24, 0.92)); border: 1px solid rgba(160, 210, 255, 0.18); box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
+  font: 13px/1.4 var(--k-font, var(--font));
+}
+#sound-pop[hidden] { display: none; }
+#sound-pop h3 { margin: 18px 0 8px; font-size: 14px; font-weight: 600; color: #dcebfb; }
+#sound-pop .sd-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+#sound-pop .sd-head b { font-size: 16px; flex: 1; }
+#sound-pop button {
+  padding: 5px 10px; border-radius: 8px; cursor: pointer; font: inherit; color: #e8f2ff;
+  background: rgba(30, 50, 80, 0.55); border: 1px solid rgba(160, 210, 255, 0.22);
+}
+#sound-pop button:hover { border-color: rgba(160, 210, 255, 0.5); background: rgba(40, 70, 110, 0.6); }
+#sound-pop button.on { border-color: #ffb35c; color: #ffe6c6; background: rgba(255, 179, 92, 0.2); }
+#sound-pop button:focus-visible, #sound-pop input:focus-visible, #sound-pop summary:focus-visible { outline: 2px solid #6fc0ff; outline-offset: 2px; }
+#sound-pop .sd-row { display: grid; grid-template-columns: 118px 1fr 34px auto auto; gap: 4px 10px; align-items: center; padding: 3px 0; }
+#sound-pop .sd-row.master { padding-bottom: 10px; margin-bottom: 6px; border-bottom: 1px solid rgba(160, 210, 255, 0.14); }
+#sound-pop .sd-row.master .sd-name { font-weight: 600; color: #fff; }
+#sound-pop .sd-row.master .sd-mute { grid-column: 4 / 6; }
+#sound-pop .sd-name { color: #cfe0f2; }
+#sound-pop .sd-track { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+#sound-pop input[type="range"] { width: 100%; margin: 0; accent-color: #6fc0ff; }
+#sound-pop .sd-meter { height: 4px; border-radius: 2px; overflow: hidden; background: rgba(255, 255, 255, 0.08); }
+#sound-pop .sd-meter b { display: block; height: 100%; transform: scaleX(0); transform-origin: 0 50%; background: linear-gradient(90deg, #3ddc84, #e8d34f 75%, #ff5a46); }
+#sound-pop .sd-value { text-align: right; font-variant-numeric: tabular-nums; color: #dcebfb; }
+#sound-pop .sd-row.quiet .sd-name, #sound-pop .sd-row.quiet .sd-value { color: #8aa0b8; }
+#sound-pop .sd-more { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+#sound-pop .sd-state { margin-left: 8px; font-style: normal; color: #8aa0b8; }
+#sound-pop .on .sd-state { color: #7fe0a8; }
+#sound-pop .sd-alarms, #sound-pop .sd-list { display: flex; flex-direction: column; gap: 6px; }
+#sound-pop .sd-alarm { display: flex; align-items: center; gap: 12px; padding: 7px 10px; border-radius: 8px; background: rgba(0, 0, 0, 0.25); }
+#sound-pop .sd-alarm.on.warning { background: rgba(90, 14, 8, 0.75); }
+#sound-pop .sd-alarm.on.caution { background: rgba(70, 46, 8, 0.75); }
+#sound-pop .sd-words { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+#sound-pop .sd-words span { color: #b4c8dd; }
+#sound-pop .sd-alarm.on .sd-words span { color: #f3e3da; }
+#sound-pop .sd-words .sd-todo { color: #dcebfb; }
+#sound-pop .sd-alarm.warning b { color: #ff9d8a; }
+#sound-pop .sd-alarm.caution b { color: #ffc37a; }
+#sound-pop .sd-state { flex: none; color: #b4c8dd; font-variant-numeric: tabular-nums; }
+#sound-pop .sd-silence { align-self: flex-start; }
+#sound-pop .sd-none { margin: 0; color: #b4c8dd; }
+#sound-pop .sd-all { margin-top: 12px; }
+#sound-pop summary { cursor: pointer; padding: 4px 0; color: #cfe0f2; }
+#sound-pop .sd-list { margin-top: 6px; }
+@media (max-width: 600px) {
+  #sound-pop { right: 8px; left: 8px; width: auto; top: 56px; }
+  #sound-pop .sd-row { grid-template-columns: 88px 1fr 28px auto auto; gap: 4px 6px; }
+}

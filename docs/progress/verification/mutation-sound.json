@@ -1,0 +1,52 @@
+{
+ "domain": "sound",
+ "text": "the sound: audio/mixer.ts (mixOf, gainsOf), audio/console.ts SoundConsole, audio/alarms.ts AlarmBoard, audio/alarmdesk.ts AlarmDesk, audio/voicegroup.ts VoiceGroup, a320/sound/alarms.ts CraftAlarms, audio/director.ts alarmFrame, audio/engine.ts's mute, holds, busses, alarm tone and end of frame (no strictness flip on the audio clock)",
+ "date": "2026-12-23T05:07:33.279Z",
+ "commit": "4c0425a47",
+ "dirty": true,
+ "host": "MacBook-Pro-de-olivier",
+ "mutants": 201,
+ "killed": 197,
+ "score": 0.9801,
+ "threshold": 0.9,
+ "verify": [
+  "bun test tests/sound-console.test.ts tests/sound-alarms.test.ts",
+  "bun test tests/sound-engine.test.ts",
+  "env SOUND_DEPTH=2 bun test tests/verify/sound-explore.test.ts -t every sequence"
+ ],
+ "equivalent": [],
+ "survivors": [
+  {
+   "id": "guard-disabled:audio/engine.ts:511:SoundEngine.sleepSoon:this.offline || this.sleepTimer",
+   "file": "src/audio/engine.ts",
+   "line": 511,
+   "op": "guard-disabled",
+   "before": "this.offline || this.sleepTimer",
+   "after": "false"
+  },
+  {
+   "id": "guard-disabled:audio/engine.ts:521:SoundEngine.hold:on === this.holders.has(who)",
+   "file": "src/audio/engine.ts",
+   "line": 521,
+   "op": "guard-disabled",
+   "before": "on === this.holders.has(who)",
+   "after": "false"
+  },
+  {
+   "id": "guard-disabled:audio/engine.ts:615:SoundEngine.duck:on === this.ducks.has(by)",
+   "file": "src/audio/engine.ts",
+   "line": 615,
+   "op": "guard-disabled",
+   "before": "on === this.ducks.has(by)",
+   "after": "false"
+  },
+  {
+   "id": "guard-disabled:audio/engine.ts:2022:SoundEngine.settle:!ctx || !this.running",
+   "file": "src/audio/engine.ts",
+   "line": 2022,
+   "op": "guard-disabled",
+   "before": "!ctx || !this.running",
+   "after": "false"
+  }
+ ]
+}

@@ -6,7 +6,7 @@
 import type { MarkerKind } from "../game/approach-audio";
 import type { RotorVoice } from "./drone-voice";
 import type { Settings } from "../settings";
-import { t } from "../i18n";
+import { t, tf } from "../i18n";
 import type { RangerStatus } from "../game/status";
 import { alertsOf, type GpwsFlight, gpwsOf } from "../game/gpws";
 import { gameLog } from "../game/log";
@@ -14,9 +14,13 @@ import { fleet } from "../fleet";
 import { GEARS, type GearOut } from "../gear";
 import { jetLevel, rcsClusters, type ThrustAsked } from "../jets";
 import { VESSELS } from "../vessels";
+import { CraftAlarms, heardVoices } from "../a320/sound/alarms";
+import { alarms } from "./alarmdesk";
 import { sound, type Cue, type EngineSpace } from "./engine";
+import { mixOf } from "./mixer";
 import type { CraftVoice } from "../a320/sound/types";
 import { hapticMix, haptics } from "../input/haptics";
+import type { AlarmDetail, AlarmId } from "./alarms";
 import { airCutoff, centroid, doppler, hearing, radialSpeed, type ShipPose, shipSource, soundSpeed } from "./space";
 const HOLDS = ["prograde", "retrograde", "normal", "antinormal", "radialOut", "radialIn", "target", "antiTarget", "maneuver"];
 
@@ -117,17 +121,21 @@ export class SoundDirector {
   /** the flown craft's thruster clusters (S3), by vessel */
   private clusterCache: { vessel: string; cl: ReturnType<typeof rcsClusters> } | null = null;
 
+  /** the A320's recordings that are alarms */
+  private craftAlarms = new CraftAlarms();
+
   constructor(private s: Settings) {
     this.applyMix();
     // (events that are messages rather than states)
     gameLog.on((e) => {
+      // (a part of the game that failed: named, like every alarm — before, a buzz with nothing written)
+      if (e.kind === "error") alarms.event("fault", { text: e.text.split("\n")[0]!.slice(0, 120) });
       // (the vibrations first: felt with the sound off — H5)
       if (e.kind === "pilot" && /^Docked to /.test(e.text)) haptics.impulse("dock");
       else if (e.kind === "pilot" && /^Undocked from /.test(e.text)) haptics.impulse("undock");
       else if (/crash|collapsed|broke up/i.test(e.text)) haptics.impulse("crash");
       if (!this.s.sound) return;
       if (e.kind === "warn" && /crash/i.test(e.text)) sound.play("crash");
-      else if (e.kind === "error") sound.play("error");
       // (the messages as said — translated: in French the English prefixes never matched, the chime silent)
       else if (e.kind === "pilot" && arrived(e.text)) sound.play("arrive");
       // (docking: the capture, the hooks, the latches; undocking: the springs — S6)
@@ -154,23 +162,48 @@ export class SoundDirector {
     );
   }
 
-  /** Volumes from the settings (after a change). */
+  /** The mix the settings ask (audio/mixer.ts), every frame and after a change: whoever wrote them — the panel, TARS, a preset, a
+   *  save —, the mixer follows. */
   applyMix() {
     const s = this.s;
     sound.setHeadphones(!!s.soundHeadphones);
     haptics.intensity = s.haptics ?? 0.6;
-    sound.setMix(
-      {
-        master: s.soundVolume,
-        beeps: s.soundBeeps,
-        engines: s.soundEngines,
-        ambience: s.soundAmbience,
-        ui: s.soundUi,
-        voice: s.soundVoice ?? 0.9,
-        music: s.music ? (s.soundMusic ?? 0.6) : 0,
-      },
-      s.sound,
-    );
+    const m = mixOf(s);
+    sound.setMix(m.mix, m.enabled);
+  }
+
+  /** The alarms this frame (audio/alarms.ts): those of the ground and of the path raised, the A320's own named; the board judges,
+   *  the one heard sounds. The A320's voices let through. */
+  private alarmFrame(o: Parameters<SoundDirector["update"]>[1], inside: boolean): CraftVoice[] | null {
+    const { info, status } = o;
+    const s = this.s;
+    const craft = o.flying && o.craft?.length ? o.craft : null;
+    // a collision course (the horizon, a body), the ground coming. Low over the ground (3 km), the ground's own warnings
+    // (game/gpws.ts): on the wings, the ground ahead along the flight path — the free fall's impact, always seconds away low on
+    // the wings, rang the whole of a low flight —; falling, its closure. Higher, the free fall's impact within 45 s.
+    // (a craft with its own EGPWS — the A320's recordings: src/a320/sound/callouts.ts —, a drone, whose pilot reads its OSD: none)
+    if (o.flying && info && !info.landed && fleet.active !== "a320" && fleet.active !== "drone") {
+      const impact = status?.next?.kind === "impact" ? status.next.inS : Number.POSITIVE_INFINITY;
+      const g = gpwsOf(info as GpwsFlight, alertsOf(s.vessel, s.groundAlerts ?? "reduced"));
+      if (info.path?.fate === "horizon")
+        alarms.raise("collision", {
+          text: t("Gargantua's horizon"),
+          why: t("The predicted path falls into Gargantua's horizon: beyond it nothing comes back, not even light."),
+        });
+      else if (g.low) {
+        if (g.pullUp) alarms.raise("pull-up");
+        else if (g.terrain) alarms.raise("terrain");
+      } else if (impact < 45) alarms.raise("collision", { text: tf("Impact in {0} s", Math.max(0, Math.round(impact))) });
+    }
+    // (the time held: its one-shots remembered as they were — read as gone, each rang again at the resume)
+    if (o.live || !craft) {
+      const own = this.craftAlarms.step(craft, inside);
+      for (const id of own.raise) alarms.raise(id, o.craftAlert?.(id) ?? {});
+      for (const id of own.event) alarms.event(id, o.craftAlert?.(id) ?? {});
+    }
+    const f = alarms.step(performance.now(), o.live);
+    sound.alarmTone(f.tone);
+    return craft && heardVoices(craft, f.heard);
   }
 
   cue(c: Cue, arg = 0) {
@@ -348,6 +381,8 @@ export class SoundDirector {
       jet?: { spool: number; thrust: number; ab: number; fan: number } | null;
       /** a craft heard by its recordings (the A320's — src/a320/sound: FlightGear's): its voices this frame */
       craft?: CraftVoice[] | null;
+      /** what one of its alarms is about (the ECAM's line) */
+      craftAlert?: (id: AlarmId) => AlarmDetail | null;
       /** (PLAN-DRONE-SIM-AAA DS9) the flown drone (controller/droneflight.ts droneSound): its rotors' voices, its last strike
        *  not yet heard — no rocket's or thrusters' synthesis under it */
       drone?: { rotors: readonly RotorVoice[]; hit: { mat: string; speed: number } | null } | null;
@@ -358,6 +393,9 @@ export class SoundDirector {
   ) {
     const s = this.s;
     const { info, status, flying } = o;
+    this.applyMix();
+    const inCabin = hearing(s.shipMount, !!o.spectator) === "cabin";
+    const craft = this.alarmFrame(o, inCabin);
     // (the approach's ident keyed once an approach — its localizer received: the pilot identifies the aid —; the markers while
     // over them; each as the player's settings ask)
     const ap = flying && s.sound ? (o.approach ?? null) : null;
@@ -422,14 +460,8 @@ export class SoundDirector {
     });
     // (a craft's recordings — the A320's —, placed about the ear as the engine is: through the cabin or outside)
     const pose = o.pose ?? null;
-    sound.craftFrame(
-      flying && o.craft?.length ? o.craft : null,
-      { inside: hearing(s.shipMount, !!o.spectator) === "cabin", toEar: (p) => (pose ? shipSource(pose, p) : [0, 0, -1]) },
-      dt,
-    );
+    sound.craftFrame(craft, { inside: inCabin, toEar: (p) => (pose ? shipSource(pose, p) : [0, 0, -1]) }, dt);
     if (!flying || !info) {
-      sound.alarm("collision", false);
-      sound.alarm("terrain", false);
       this.prev = null;
       return;
     }
@@ -485,18 +517,7 @@ export class SoundDirector {
     for (let k = 5; k >= 1; k--) if (p.toNode > k && now.toNode <= k && now.toNode > k - 1) this.cue("node-tick");
     if (burning && !p.burning) this.cue("node-go");
     if (!burning && p.burning) this.cue("burn-end");
-    if (now.low && !p.low) this.cue("error");
-    if (now.empty && !p.empty) this.cue("error");
-    // alarms: a collision course (the horizon, a body), the ground coming. Low over the ground (3 km), the
-    // ground's own warnings (game/gpws.ts): on the wings, the ground ahead along the flight path — the free
-    // fall's impact, always seconds away low on the wings, rang the whole of a low flight —; falling, its
-    // closure. Higher, the free fall's impact within 45 s.
-    const impact = status?.next?.kind === "impact" ? status.next.inS : Infinity;
-    const horizon = info.path?.fate === "horizon";
-    const g = gpwsOf(info as GpwsFlight, alertsOf(s.vessel, s.groundAlerts ?? "reduced"));
-    // (a craft with its own EGPWS — the A320's recordings: src/a320/sound/callouts.ts —: not these tones)
-    const own = fleet.active === "a320";
-    sound.alarm("collision", s.sound && !own && !info.landed && (horizon || (g.low ? g.pullUp : impact < 45)), "warning");
-    sound.alarm("terrain", s.sound && !own && !info.landed && g.terrain && !g.pullUp, "caution");
+    if (now.low && !p.low) alarms.event("fuel-low");
+    if (now.empty && !p.empty) alarms.event("fuel-empty");
   }
 }

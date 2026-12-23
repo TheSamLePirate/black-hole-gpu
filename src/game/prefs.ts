@@ -9,6 +9,7 @@ import { store } from "../util/storage";
 const KEY = "kerr.prefs";
 const AUTO_KEY = "kerr.autosave";
 const NET_SHOWN_KEY = "kerr.prefs.netShown";
+const MUSIC_OFF_KEY = "kerr.prefs.musicOff";
 
 /** The player's settings as kept (checked: a value of the wrong kind is left out). */
 export function readPrefs(): Partial<Settings> {
@@ -27,6 +28,14 @@ export function readPrefs(): Partial<Settings> {
     kept.showLoading = true;
     store.setJSON(NET_SHOWN_KEY, true);
   }
+  // (the music off by default — Sam, 23 Dec 2026 —: the « on » kept by everyone was the old default, not a choice; put out once,
+  // turned on since it stays on)
+  if (store.getJSON<boolean>(MUSIC_OFF_KEY, false) !== true) {
+    delete kept.music;
+    store.setJSON(MUSIC_OFF_KEY, true);
+  }
+  // (the alarms' own volume, apart from the flight computer's since that day: first at the level it had)
+  if (!("soundAlerts" in kept) && typeof kept.soundBeeps === "number") kept.soundAlerts = kept.soundBeeps;
   const out: Record<string, unknown> = {};
   for (const k of settingKeys("pref")) if (k in kept && typeof kept[k] === typeof d[k]) out[k] = kept[k];
   return out as Partial<Settings>;
