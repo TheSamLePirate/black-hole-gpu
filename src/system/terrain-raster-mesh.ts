@@ -1,5 +1,6 @@
 import { cartToGeodetic, geodeticToCart, WGS84_A, WGS84_F } from "./ellipsoid";
 import { TERRAIN_CACHE_N, TERRAIN_CACHE_ROUNDS, type TerrainWindow } from "./terrain-cache-layout";
+import { blockOrder } from "./terrain-cull";
 import { RUNWAY_HALF_WIDTH, RUNWAY_GRADE } from "../game/sites";
 
 // Four runways, sixteen candidate knots per axis each. Every row/column spans the patch: no T junctions.
@@ -91,7 +92,7 @@ function cellHits(edge: Edge, x0: number, x1: number, y0: number, y1: number): {
   return { hits, chord: best };
 }
 
-interface Rectilinear extends RasterMesh {
+interface Rectilinear extends Omit<RasterMesh, "starts"> {
   grid: { xs: number[]; ys: number[]; vertices: Float32Array; per: number };
 }
 
@@ -105,6 +106,12 @@ export interface RasterMesh {
   cutTriangles: number;
   /** False when the cut budget was exceeded or no outline touches the patch: the grid alone is drawn. */
   conforming: boolean;
+  /** its triangles block after block (terrain-cull.ts): each block's first index */
+  starts: Uint32Array<ArrayBuffer>;
+}
+/** A mesh as drawn: its triangles in blocks (terrain-cull.ts). */
+function inBlocks(mesh: Omit<RasterMesh, "starts">): RasterMesh {
+  return { ...mesh, ...blockOrder(mesh.vertices, mesh.indices) };
 }
 
 /**
@@ -189,7 +196,7 @@ export function terrainRasterMesh(window: TerrainWindow, level: number, runways:
     let m = plainGrids.get(level);
     if (!m) {
       const { grid: _grid, ...mesh } = rectilinearMesh(level, [], 1e-4);
-      m = mesh;
+      m = inBlocks(mesh);
       plainGrids.set(level, m);
     }
     return m;
@@ -199,7 +206,7 @@ export function terrainRasterMesh(window: TerrainWindow, level: number, runways:
     // Only the outline corners need vertices: the cuts supply everything else.
     const base = rectilinearMesh(level, quads.flat(), KNOT_MERGE);
     const mesh = conformMesh(base, quads);
-    if (mesh) return mesh;
+    if (mesh) return inBlocks(mesh);
   }
   // The grid alone (no outline touches the patch, or the cuts exceed their budget): refine at the lattice.
   const lattice: Pt[] = [];
@@ -211,10 +218,10 @@ export function terrainRasterMesh(window: TerrainWindow, level: number, runways:
       for (const c of [-side, -hw, hw, side]) lattice.push(runwayPoint(window, level, runways, k, a, c));
   }
   const { grid: _grid, ...mesh } = rectilinearMesh(level, lattice, 1e-4);
-  return mesh;
+  return inBlocks(mesh);
 }
 
-function conformMesh(base: Rectilinear, quads: Pt[][]): RasterMesh | null {
+function conformMesh(base: Rectilinear, quads: Pt[][]): Omit<RasterMesh, "starts"> | null {
   const { xs, ys, vertices: gridVertices, per } = base.grid;
   const columns = xs.length,
     rows = ys.length;

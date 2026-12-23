@@ -40,6 +40,7 @@ import {
   runwayMeshKey,
   terrainRasterMesh,
 } from "./terrain-raster-mesh";
+import { blocksCasting, blocksSeen, drawSeen } from "./terrain-cull";
 import type { MeshReply, MeshRequest } from "./terrain-mesh-worker";
 import type { TerrainWindow } from "./terrain-cache-layout";
 
@@ -735,7 +736,11 @@ let ringScratch = new Uint32Array(0);
 /** A ring's triangles kept: those not wholly inside the finer level (x = v·ratio + hole in (RING_OVERLAP, last − RING_OVERLAP) at their
  *  three corners) — tests/terrain-ring-cut.test.ts: the same set as the corners tested one by one. `kept` is a shared scratch array: its
  *  first `n` read before the next call */
-export function ringCut(mesh: { vertices: Float32Array; indices: Uint32Array }, hole: readonly number[], ratio: number) {
+export function ringCut(
+  mesh: { vertices: Float32Array; indices: Uint32Array; starts: Uint32Array },
+  hole: readonly number[],
+  ratio: number,
+) {
   const ix = mesh.indices;
   const last = TERRAIN_CACHE_N - 1;
   const box = ringBoxes(mesh);
@@ -748,13 +753,19 @@ export function ringCut(mesh: { vertices: Float32Array; indices: Uint32Array }, 
   if (ringScratch.length < ix.length) ringScratch = new Uint32Array(ix.length);
   const kept = ringScratch;
   let n = 0;
-  for (let t = 0, i = 0; i < ix.length; t += 4, i += 3)
+  // (the mesh's blocks — terrain-cull.ts — kept: each one's first index among those kept)
+  const starts = new Uint32Array(mesh.starts.length);
+  let k = 1;
+  for (let t = 0, i = 0; i < ix.length; t += 4, i += 3) {
+    while (i >= mesh.starts[k]!) starts[k++] = n;
     if (!(box[t]! > lo && box[t + 1]! < hi && box[t + 2]! > loY && box[t + 3]! < hiY)) {
       kept[n++] = ix[i]!;
       kept[n++] = ix[i + 1]!;
       kept[n++] = ix[i + 2]!;
     }
-  return { kept, n };
+  }
+  starts.fill(n, k);
+  return { kept, n, starts };
 }
 
 interface RingState {
@@ -764,6 +775,8 @@ interface RingState {
   cutKey: string;
   vertexLevel: number;
   indexCount: number;
+  /** its blocks (terrain-cull.ts): each one's first index */
+  starts: Uint32Array | null;
   /** D32: its vertices written (the wire's placing pass) */
   vertexCount: number;
   vertex: GPUBuffer;
@@ -808,6 +821,11 @@ export class TerrainRaster {
   private vertex: GPUBuffer | null = null;
   private meshKey = "";
   private indexCount = 0;
+  private starts: Uint32Array | null = null;
+  /** the ground's blocks out of the image not drawn (terrain-cull.ts; false: whole, a measure), its indices drawn and all, last frame */
+  cullOn = true;
+  drawnIndices = 0;
+  allIndices = 0;
   /** D32: the patch's vertices written (the wire's placing pass: one invocation each) */
   private vertexCount = 0;
   private columns = 0;
@@ -1056,6 +1074,7 @@ export class TerrainRaster {
         key: "",
         cutKey: "",
         vertexLevel: -1,
+        starts: null,
         indexCount: 0,
         vertexCount: 0,
         vertex: d.createBuffer({
@@ -1408,6 +1427,7 @@ export class TerrainRaster {
       this.device.queue.writeBuffer(this.vertex!, 0, mesh.vertices);
       this.device.queue.writeBuffer(this.index!, 0, mesh.indices);
       this.indexCount = mesh.indices.length;
+      this.starts = mesh.starts;
       this.vertexCount = mesh.vertices.length / 3;
       this.columns = mesh.columns;
       this.rows = mesh.rows;
@@ -1462,7 +1482,8 @@ export class TerrainRaster {
     pass.setBindGroup(1, this.heightBind!);
     pass.setIndexBuffer(this.index!, "uint32");
     pass.setVertexBuffer(0, this.vertex!);
-    pass.drawIndexed(this.indexCount);
+    this.drawnIndices = this.allIndices = 0;
+    this.drawGround(pass, frame, this.starts, this.indexCount);
     // (the far rings beyond it: the farther ground found from them too, not marched from the camera)
     this.ringsDrawn = 0;
     this.ringsLast = [];
@@ -1541,7 +1562,8 @@ export class TerrainRaster {
       // (a triangle is cut out when its three corners fall inside the finer level, x = v·ratio + hole in (RING_OVERLAP, last −
       // RING_OVERLAP): in the grid's own units, its corners' box strictly within that rectangle — the boxes worked out once a grid
       // (ringBoxes), four comparisons a triangle; the same triangles as the corners tested one by one, 14 Nov 2026)
-      const { kept, n } = ringCut(mesh, ring.hole, ring.ratio);
+      const { kept, n, starts } = ringCut(mesh, ring.hole, ring.ratio);
+      r.starts = starts;
       // (its vertices only when its level changed: the same grid for every window and cut of a level)
       if (!this.ringReuse || r.vertexLevel !== ring.level) {
         d.queue.writeBuffer(r.vertex, 0, v);
@@ -1588,8 +1610,18 @@ export class TerrainRaster {
     pass.setBindGroup(1, r.heightBind);
     pass.setIndexBuffer(r.index, "uint32");
     pass.setVertexBuffer(0, r.vertex);
-    pass.drawIndexed(r.indexCount);
+    this.drawGround(pass, ring.frame, r.starts, r.indexCount);
     return true;
+  }
+  /** A ground mesh's draw: its blocks the image may see (terrain-cull.ts), in as few draws as they stand in runs. */
+  private drawGround(pass: GPURenderPassEncoder, frame: Float32Array, starts: Uint32Array | null, count: number) {
+    this.allIndices += count;
+    if (!this.cullOn || !starts) {
+      pass.drawIndexed(count);
+      this.drawnIndices += count;
+      return;
+    }
+    this.drawnIndices += drawSeen(starts, blocksSeen(frame), (n, first) => pass.drawIndexed(n, 1, first));
   }
 
   /**
@@ -1968,8 +2000,13 @@ export class TerrainRaster {
       pass.setVertexBuffer(0, this.vertex!);
       // (the finest levels in the first cascade alone — the second is read beyond it —; the coarsest ring, past the depth's reach,
       // in neither: its window outside the finer ones' is ±40 km away and more)
-      if (k === 0) pass.drawIndexed(this.indexCount);
-      for (const { r, level } of this.ringsLast) {
+      // (each mesh's blocks over the cascade's box alone: ±1.5 km of a ring 40 km wide and more — terrain-cull.ts)
+      const cast = (frame: Float32Array | null | undefined, starts: Uint32Array | null, count: number) => {
+        if (!this.cullOn || !starts || !frame) pass.drawIndexed(count);
+        else drawSeen(starts, blocksCasting(frame, suns[k]!), (c, first) => pass.drawIndexed(c, 1, first));
+      };
+      if (k === 0) cast(this.patchFrame, this.starts, this.indexCount);
+      for (const { r, level, frame } of this.ringsLast) {
         if (level >= TERRAIN_CACHE_RING_LAST || (k > 0 && level < TERRAIN_CACHE_SUN_C1)) continue;
         if (r.sunTable !== table) {
           r.sunBinds = [];
@@ -1979,7 +2016,7 @@ export class TerrainRaster {
         pass.setBindGroup(0, r.sunBinds[k]!);
         pass.setIndexBuffer(r.index, "uint32");
         pass.setVertexBuffer(0, r.vertex);
-        pass.drawIndexed(r.indexCount);
+        cast(frame, r.starts, r.indexCount);
       }
       scenery?.(pass, k);
     }

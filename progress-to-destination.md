@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 23 déc. 11:35 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 23 déc. 20:30 UTC)
 
 **Shaders de la Terre plus légers (23 déc., branche `worktree-shaders-legers`, demande de Sam)** — quatre lots faits, mesurés sur M1 Max.
 **Compilation à froid de la Terre raster : 46,1 → 25,2 s, puis encore −1,8 s (30,7 → 28,9 dans une série où le Mac était plus chaud)
@@ -33,6 +33,7 @@ avec les nuages hors de `main` et les chutes d'eau allégées.** **Image entièr
 l'écran), −11 % à l'aéroport de Nice, −17 % de nuit, −10 % en mer**, à image égale au bruit près ; le halo de roche sur le ciel au bord des
 crêtes a disparu. Comment : le sol lointain par le raster, les astres dans `main`, le sol nu dans ses propres noyaux par tuiles.
 **Le ciel à un rayon par 4 × 4 pixels au-dessus de 1,5 km : −6 à −10 ms en qualité « Temps réel », rien en qualité « Jeu » (M1 Max).**
+**Relief tiré par blocs, dans le champ seulement : −0,3 à −0,5 ms par image sur sa passe (M1 Max).**
 **Windows (RTX 4060) : la Terre toute compilée 187–261 → 71–104 s après « Voler ».** En « Jeu », l'aéroport et la côte restent à 18–21 ms
 sur M1 Max chaud. L'eau près des côtes : −5 à −9 % de sa passe ; le sol (neige sautée loin sous sa limite) : −4 à −7,5 % ; ≈ 0,3 ms chacun,
 image et compilation égales. Le coût du sol, premier poste, est réparti : aucun effet n'en porte la majorité.
@@ -305,6 +306,29 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-23 20:30 UTC — Le relief tiré par blocs, là où l'image et le Soleil le voient (§8 ; demande de Sam)
+
+- Contribution à la destination : §8, le coût de la visibilité du sol. **Gain maximal écrit d'avance** : la passe entière, 1,9 ms en
+  qualité « Jeu » et 2,6 à 3 à pleine définition ; espéré, la moitié. Obtenu : un cinquième à un quart.
+- Constat : le patch et ses anneaux (jusqu'à 131 072 triangles chacun) partaient à 360° à chaque image, leurs sommets calculés
+  (hauteurs, géoïde, pente, réfraction) derrière la caméra aussi. Le lointain seul était déjà limité au champ.
+- Réalisé (`src/system/terrain-cull.ts`, aucun shader changé) : les triangles de chaque maillage rangés en 16 × 16 blocs
+  (`blockOrder`, 1,6 ms une fois par maillage, dans le worker pour le patch) ; à chaque image, les blocs hors d'un plan de l'image
+  écartés (`blocksSeen`, ≈ 0,03 ms par maillage au CPU). Même tri pour chaque cascade de la carte d'ombre du relief (`blocksCasting`).
+- **Mesuré, visibilité** (M1 Max, 4 passages, médianes de l'ancien et du nouveau) : qualité « Jeu », 2,60 → 2,08 ms à l'aéroport de Nice,
+  1,73 → 1,23 à la côte ; pleine définition, 2,35 → 1,7 à 1,9, 1,48 → 1,20, Alpes 1,65 → 1,2 à 1,3. RTX 4060, aéroport :
+  0,49 à 0,80 → 0,30. **L'image entière ne le montre qu'à peine** (≈ 0,3 ms à l'aéroport à pleine définition, ailleurs dans le bruit).
+- **Mesuré, une mise à jour des ombres**, forcée à chaque image : 1,30 → 1,12 ms à l'aéroport, 1,06 → 0,85 dans les Alpes (moyennes ;
+  relevés dispersés, moins cher dans 14 paires sur 16). En vol elle n'a lieu que par moments ; son effet sur la régularité n'est pas mesuré.
+- Image : ꟻLIP au niveau du témoin (0,0190 / 0,0134 / 0,0175, témoins 0,0180 / 0,0154 / 0,0162). Deux feux clignotants différaient à chaque
+  fois à l'aéroport : douze images prises dans un ordre mélangé (RTX 4060) donnent 0,0336 % de pixels différents entre ancien et nouveau, 0,0337 %
+  entre deux images du même. **Méthode** : un ordre ancien/nouveau régulier peut tomber en phase avec un clignotement ; le mélanger.
+- Vérifié : `tests/terrain-cull.test.ts` (aucun point de sol dans l'image ou dans la boîte du Soleil n'est dans un bloc écarté, 112 vues,
+  avec témoin positif ; mêmes triangles, une fois chacun), les tests du relief, `check:proofs`, `pipeline-inventory --check`.
+- Non fait : la mesure en vol, kerr-mini, le `check:explore` complet (fin du chantier). La vue thermique et le fil de fer dessinent
+  toujours tout.
+- Prochaine étape : les options de fond pour le matériau et l'éclairage du sol (≈ 13 ms sur 31), à présenter à Sam.
 
 ### 2026-12-23 19:30 UTC — L'image de l'aéroport découpée étage par étage ; la normale du sol au besoin (§8 ; demande de Sam)
 
