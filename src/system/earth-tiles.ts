@@ -413,6 +413,12 @@ fn tileWaterAt(uv: vec2f, fpM: f32, cosLat: f32) -> f32 {
   }
   return -1.0;
 }
+// (any imagery level's, z 6 … 18, by the pixel's gradients — its window's uv, its side w; p: the stub's —: one read of each texture for them all)
+fn imageryGrad(z: u32, w: f32, uv: vec2f, p: vec2f, gx: vec2f, gy: vec2f) -> vec4f {
+  let fine = z >= ${ORTHO_Z0}u;
+  if (w > ${ORTHO_CLIP}.5) { return textureSampleGrad(imgTex2k, orthoSamp, uv, select(z - ${FINE_Z}u, z - ${ORTHO_Z0 - ORTHO_2K_LAYER0}u, fine), gx, gy); }
+  return textureSampleGrad(orthoTex, orthoSamp, uv, select(z + ${IMG_LAYER0}u - ${Z0}u, z - ${ORTHO_Z0}u, fine), gx, gy);
+}
 fn tileImgGrad(l: u32, p: vec2f, gx: vec2f, gy: vec2f) -> vec4f {
   let u = tileImgUv(l, p);
   if (u.z > ${ORTHO_CLIP}.5) { return textureSampleGrad(imgTex2k, orthoSamp, u.xy, l - ${FINE_Z - Z0}u, gx / u.z, gy / u.z); }

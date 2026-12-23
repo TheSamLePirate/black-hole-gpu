@@ -38,7 +38,9 @@ test("liteMaterial: a step's face in the mesh reads the photograph through a met
   const mat = trace.slice(trace.indexOf("fn liteMaterial("), trace.indexOf("fn liteLight("));
   expect(mat).toContain("let stepFace = !isTree && upF > 0.62 && dot(ngF, gq) < 0.5;");
   expect(mat).toContain("max(length(fx), 1.0 / EARTH_RM), stepFace)");
-  expect(mat).toContain("select(normalize(fx + vec3f(1e-12)) * fs, fxI, i == 0)");
+  // (the pixel's own read through them; a cliff's further ones, on their own since 23 Dec 2026, through a metre)
+  expect(mat).toContain("img = earthImageryAniso(gq, fxI, fyI);");
+  expect(mat).toContain("let fxF = normalize(fx + vec3f(1e-12)) * fs;");
   // (nor the pavement's detail nor the detail scans laid on it from above — the surface's plain colour kept)
   expect(mat).toContain("sv.kind == 1.0 && fpM < 3.0 && !stepFace");
   expect(mat).toContain("!mesh && !isTree && !stepFace && fpM < 300.0");

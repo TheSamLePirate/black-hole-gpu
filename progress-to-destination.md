@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 23 déc. 21:00 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 23 déc. 22:45 UTC)
 
 **Shaders de la Terre plus légers (23 déc., branche `worktree-shaders-legers`, demande de Sam)** — quatre lots faits, mesurés sur M1 Max.
 **Compilation à froid de la Terre raster : 46,1 → 25,2 s, puis encore −1,8 s (30,7 → 28,9 dans une série où le Mac était plus chaud)
@@ -306,6 +306,26 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-23 22:45 UTC — Le sol : une seule recherche de photo, les falaises à part, −12 à −17 % de sa passe (§8 ; oui de Sam pour les tuiles de couleur)
+
+- **Le plafond des tuiles de couleur, mesuré avant de les écrire** : une variante à une seule lecture, ni carte du jour, ni couleurs régionales, ni
+  falaises. Passe du sol, M1 Max froid, 1800 × 1168 : aéroport de Nice 6,7 ms, −33 % (−27 % en gardant les routes) ; côte 3,8, −43 % (−35 %) ;
+  Alpes 2,8, −58 % (−52 %). Avant le coût de fabrication des tuiles.
+- **Constat : les tuiles existent déjà.** L'imagerie est rangée du niveau 6 à 18, avec ses mips. Chaque couche retirée seule (relevé le plus froid) :
+  la boucle des falaises 0,9 / 0,4 / 0,4 ms alors que presque aucun pixel n'en a besoin, la recherche du niveau 0,5 / 0,6 / 0,8, les couleurs
+  régionales 0,6 / 0,2 / 0,3, la carte du jour 0,2 / illisible / 0,1. D'où ce lot, sans second système de tuiles.
+- Réalisé : `earthImageryAniso` parcourt une seule liste, du premier niveau utile au plus grossier (deux boucles avant, 13 niveaux depuis le plus
+  fin), par un seul lecteur de texture (`imageryGrad`, `earth-tiles.ts`) ; même composition au dix-millième près. `liteMaterial` : les trois
+  lectures d'une falaise hors de la boucle commune. L'eau et le traceur lisent la même fonction.
+- **Mesuré à levier égal, relevé le plus froid** : M1 Max 6,71 → 5,85 à 5,91 ms (aéroport), 3,80 → 3,27 (côte), 2,77 → 2,29 (Alpes). RTX 4060 :
+  Niagara 2,18 → 1,83, Edwards 1,66 → 1,54, Alpes d'hiver 0,54 → 0,46, nuit 0,47 → 0,42. Compilation à froid : 23,7 → 23,6 s (bruit).
+- Image : ꟻLIP au niveau du témoin à la côte, dans les Alpes, au Niagara, de nuit et sous la neige. Au-dessus à l'aéroport (0,0243, témoin 0,0198) et
+  à Edwards (0,0282, témoin 0,0242) : regardé, ce sont des feux clignotants et le bruit que le témoin a aux mêmes endroits.
+- **Essayé et retiré** : la couleur régionale pas lue sous une photo complète (rien de gagné).
+- Vérifié : `check-wgsl` 113/113, 730 tests des shaders et des tuiles, un test neuf (les niveaux du shader sont ceux du chargeur), `check:impact`.
+  `lite-sun-gate.test.ts` suivait le texte de l'ancienne boucle : il vérifie la même garantie sur la nouvelle.
+- Prochaine étape : l'aéroport en « Jeu », Mac froid (17,0 ms avant ce lot), puis dire si de vraies tuiles restent utiles. Non fait : kerr-mini.
 
 ### 2026-12-23 21:00 UTC — « Jeu » mesuré Mac froid : la côte à 60 images/s, l'aéroport à 17,0 ms ; les ombres du décor lues où elles comptent (§8 ; demande de Sam)
 

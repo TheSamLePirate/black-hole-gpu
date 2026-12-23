@@ -8355,6 +8355,11 @@ fn orthoGrad(k: u32, side: f32, uv: vec2f, gx: vec2f, gy: vec2f) -> vec4f { retu
 // (a relief level's imagery at p — its texels from its valid rectangle's corner —: by hand here, one bilinear tap)
 fn tileImgAt(l: u32, p: vec2f, lod: f32) -> vec4f { return tileImgHand(l, p); }
 fn tileImgGrad(l: u32, p: vec2f, gx: vec2f, gy: vec2f) -> vec4f { return tileImgHand(l, p); }
+// (any level's, z 6 … 18: its window's side w, the point's uv in it, its texels p from its valid rectangle's corner)
+fn imageryGrad(z: u32, w: f32, uv: vec2f, p: vec2f, gx: vec2f, gy: vec2f) -> vec4f {
+  if (z >= TILE_Z0 + TILE_IMG_LEVELS) { return vec4f(0.0); }
+  return tileImgHand(z - TILE_Z0, p);
+}
 // (the night's lights at uv — earthImagery's (dlon, −dM) —: the finest of z 6 … 8 there, by hand from the relief's texture)
 fn tileLightsAt(uv: vec2f) -> f32 {
   for (var k = 0u; k < 3u; k++) {
@@ -8514,98 +8519,76 @@ fn earthImagery(q: vec3f, foot: f32) -> TileImage {
 // does one thing now: the level's choice — the footprint's size taken as its long axis over its elongation (TUNE_ANISO at most),
 // the short one where less elongated; the reads themselves are the hardware's (before T9: TUNE_ANISO taps by hand along the long
 // axis — a single read at the long axis's level blurred a grazing ground both ways)
+// (the orthophotos' levels: z 15 … 18 — src/system/earth-tiles.ts ORTHO_Z0, ORTHO_Z1)
+const ORTHO_ZB = 15;
+const ORTHO_ZT = 18;
 fn earthImageryAniso(gq: vec3f, fx: vec3f, fy: vec3f) -> TileImage {
-  let la = length(fx);
-  let lb = length(fy);
-  let fMaj = max(la, lb);
-  let fMin = max(min(la, lb), 1e-12);
-  let n = clamp(ceil(fMaj / fMin - 0.25), 1.0, f32(max(TUNE_ANISO, 1u)));
   var o: TileImage;
   o.c = vec4f(0.0);
   o.w = 0.0;
   o.o = 0.0;
   if (P.tiles.w < 0.5) { return o; }
+  let la = length(fx);
+  let lb = length(fy);
+  let fMaj = max(la, lb);
+  let fMin = max(min(la, lb), 1e-12);
+  let n = clamp(ceil(fMaj / fMin - 0.25), 1.0, f32(max(TUNE_ANISO, 1u)));
   let foot = select(fMaj, max(fMaj / n, fMin), n > 1.0) * EARTH_RM;
-  let q = gq;
-  let cosLat = sqrt(max(1.0 - q.z * q.z, 1e-12));
-  let uv0 = imageryUv(q);
-  let zf = log2(EARTH_RM * TAU * cosLat / (256.0 * max(foot, 0.1)));
+  let cos2 = max(1.0 - gq.z * gq.z, 1e-12);
+  let zf = log2(EARTH_RM * TAU * sqrt(cos2) / (256.0 * max(foot, 0.1)));
+  let uv0 = imageryUv(gq);
   // (the footprint's axes on the tiles' Mercator [rad]: d atan2(y, x) and −d atanh(z) at the point — no difference of two nearby
   // places, their float32 rounding in it —; each level's in its texels × its pixels per radian)
-  let ixy = 1.0 / max(dot(q.xy, q.xy), 1e-12);
-  let iz = 1.0 / max(1.0 - q.z * q.z, 1e-12);
-  let mx = vec2f((q.x * fx.y - q.y * fx.x) * ixy, -fx.z * iz);
-  let my = vec2f((q.x * fy.y - q.y * fy.x) * ixy, -fy.z * iz);
-  var fine = vec3f(0.0);
-  var wf = 0.0;
-  for (var kk = 0; kk < i32(ORTHO_LEVELS); kk++) {
-    let k = ORTHO_LEVELS - 1u - u32(kk);
-    let a = bodies[ORTHO_OFF + 3u * k];
-    let b = bodies[ORTHO_OFF + 3u * k + 1u];
-    if (b.w < 0.5) { continue; }
-    let cc = bodies[ORTHO_OFF + 3u * k + 2u];
-    let wz = clamp(zf - cc.w + 1.0, 0.0, 1.0);
-    if (wz <= 0.0) { continue; }
-    let p0 = a.xy + uv0 * b.z;
-    let d = min(min(p0.x, p0.y), min(b.x - p0.x, b.y - p0.y));
-    let gx = mx * b.z;
-    let gy = my * b.z;
-    let w = wz * edgeWeight(d, edgeReachGrad(gx, gy));
-    if (w <= 0.0) { continue; }
-    // (T9a: the hardware's anisotropic filter along the pixel's footprint on the window — its gradients over the window's side —,
-    // its mips in linear light; its coverage the weight)
-    let sm = orthoGrad(k, cc.y, (a.zw + p0) / cc.y, gx / cc.y, gy / cc.y);
-    if (sm.a < 0.004) { continue; }
-    let lin = sm.rgb / sm.a;
-    let wc = w * sm.a;
-    fine += (1.0 - wf) * wc * lin;
-    wf += (1.0 - wf) * wc;
-    if (wf > 0.9999) { break; }
-  }
-  if (wf > 0.9999 && !IMG_LIGHTS) {
-    o.c = vec4f(fine / wf, 0.0);
-    o.w = 1.0;
-    o.o = 1.0;
-    return o;
-  }
+  let ixy = 1.0 / max(dot(gq.xy, gq.xy), 1e-12);
+  let mx = vec2f((gq.x * fx.y - gq.y * fx.x) * ixy, -fx.z / cos2);
+  let my = vec2f((gq.x * fy.y - gq.y * fy.x) * ixy, -fy.z / cos2);
+  // (every level in one walk, the finest the footprint wants — z < zf + 1 — to the coarsest: each laid under those before by what they
+  // leave, rem; ortho: the orthophotos' own share)
+  var c = vec3f(0.0);
   var rem = 1.0;
-  for (var li = 0; li < i32(TILE_IMG_LEVELS); li++) {
-    let l = TILE_IMG_LEVELS - 1u - u32(li);
-    let a = P.tileL[2u * l];
-    let b = P.tileL[2u * l + 1u];
+  var ortho = 0.0;
+  for (var z = clamp(i32(ceil(zf)), i32(TILE_Z0) - 1, ORTHO_ZT); z >= i32(TILE_Z0); z--) {
+    var a: vec4f;
+    var b: vec4f;
+    if (z >= ORTHO_ZB) {
+      let at = ORTHO_OFF + 3u * u32(z - ORTHO_ZB);
+      a = bodies[at];
+      b = bodies[at + 1u];
+      b.w *= bodies[at + 2u].y;
+    } else {
+      let l = 2u * (u32(z) - TILE_Z0);
+      a = P.tileL[l];
+      b = P.tileL[l + 1u];
+    }
     if (b.w < 0.5) { continue; }
-    let wz = clamp(zf - f32(TILE_Z0 + l) + 1.0, 0.0, 1.0);
-    if (wz <= 0.0) { continue; }
-    let p0 = a.xy + uv0 * b.z;
-    let d = min(min(p0.x, p0.y), min(b.x - p0.x, b.y - p0.y));
+    let p = a.xy + uv0 * b.z;
     let gx = mx * b.z;
     let gy = my * b.z;
-    let w = wz * edgeWeight(d, edgeReachGrad(gx, gy));
+    let w = clamp(zf - f32(z) + 1.0, 0.0, 1.0) * edgeWeight(min(min(p.x, p.y), min(b.x - p.x, b.y - p.y)), edgeReachGrad(gx, gy));
     if (w <= 0.0) { continue; }
-    // (T9b: the hardware's anisotropic filter along the pixel's footprint — its gradients in the level's texels —, its mips in
-    // linear light; its coverage the weight)
-    let sm = tileImgGrad(l, p0, gx, gy);
+    // (its window's side, its valid rectangle's corner in it — the relief's levels keep both with their layer's)
+    let side = u32(b.w) & 0xffffu;
+    let s = 1.0 / f32(side);
+    // (the hardware's anisotropic filter along the pixel's footprint, its mips in linear light; the coverage the weight)
+    let sm = imageryGrad(u32(z), f32(side), (vec2f(vec2u(a.zw) & vec2u(side - 1u)) + p) * s, p, gx * s, gy * s);
     if (sm.a < 0.004) { continue; }
-    let wc = w * sm.a;
-    o.c += rem * wc * vec4f(sm.rgb / sm.a, 0.0);
-    o.w += rem * wc;
-    rem *= 1.0 - wc;
+    c += rem * w * sm.rgb;
+    rem *= 1.0 - w * sm.a;
+    if (z >= ORTHO_ZB) { ortho = 1.0 - rem; }
     if (rem < 1e-4) { break; }
   }
-  if (o.w > 0.0) { o.c /= o.w; }
-  // (the night's lights, wanted: their own read — T9c —, the same at every level)
-  o.c.a = select(-1.0, tileLightsAt(uv0), IMG_LIGHTS && (o.w > 0.0 || wf > 0.0));
-  let box = bodies[ORTHO_OFF + 3u * ORTHO_LEVELS];
-  if (bodies[ORTHO_OFF + 3u * ORTHO_LEVELS + 1u].x > 0.5 && o.w > 0.0) {
-    let lat = asin(clamp(q.z, -1.0, 1.0));
-    let lon = atan2(q.y, q.x);
+  if (rem >= 1.0) { return o; }
+  o.w = select(1.0 - rem, 1.0, rem < 1e-4);
+  o.o = select(ortho, 1.0, ortho > 0.9999);
+  // (a: no lights read — negative, the global map's —, 0 under whole orthophotos)
+  o.c = vec4f(c / (1.0 - rem), select(-1.0, 0.0, o.o == 1.0));
+  if (IMG_LIGHTS) { o.c.a = tileLightsAt(uv0); }
+  // (the IGN's box: the relief's levels a photograph there too)
+  if (o.o < 1.0 && bodies[ORTHO_OFF + 3u * ORTHO_LEVELS + 1u].x > 0.5) {
+    let box = bodies[ORTHO_OFF + 3u * ORTHO_LEVELS];
+    let lat = asin(clamp(gq.z, -1.0, 1.0));
+    let lon = atan2(gq.y, gq.x);
     if (lon > box.x && lon < box.z && lat > box.y && lat < box.w) { o.o = o.w; }
-  }
-  if (wf > 0.0) {
-    let w = wf + (1.0 - wf) * o.w;
-    o.c = vec4f((fine + (1.0 - wf) * o.w * o.c.rgb) / w, o.c.a);
-    o.o = wf + (1.0 - wf) * o.o;
-    o.w = w;
   }
   return o;
 }
@@ -17978,17 +17961,22 @@ fn liteMaterial(gq: vec3f, q: vec3f, ph: vec3f, rd: vec3f, look: vec3f, tM: f32,
   let fxI = select(fx, normalize(fx + vec3f(1e-12)) * max(length(fx), 1.0 / EARTH_RM), stepFace);
   let fyI = select(fy, normalize(fy + vec3f(1e-12)) * max(length(fy), 1.0 / EARTH_RM), stepFace);
   if ((liteSkip() & 128u) == 0u) {
-    // (the samples down the face read through a small round footprint — a metre: one tap a level —, not the pixel's stretched
-    // one: a wall filling the view at 4 anisotropic reads a pixel cost 60 ms)
-    let fs = 1.0 / EARTH_RM;
-    for (var i = 0; i <= select(0, 3, faceW > 0.0); i++) {
-      TILE_AT_ON = anchored && i == 0 && !stepFace;
-      let t = earthImageryAniso(normalize(gq + faceDir * (2.5 * f32(i) * fs)), select(normalize(fx + vec3f(1e-12)) * fs, fxI, i == 0), select(normalize(fy + vec3f(1e-12)) * fs, fyI, i == 0));
-      TILE_AT_ON = false;
-      if (i == 0) { img = t; continue; }
-      let c = t.c.rgb * P.earth2.z;
-      let rock = luminance(c) * (1.0 - clamp(4.0 * (c.g - 0.5 * (c.r + c.b)) / max(luminance(c), 1e-3), 0.0, 1.0)) * select(0.0, 1.0, max(t.w, t.o) > 0.5);
-      if (rock > faceK) { faceK = rock; faceC = c; }
+    TILE_AT_ON = anchored && !stepFace;
+    img = earthImageryAniso(gq, fxI, fyI);
+    TILE_AT_ON = false;
+    // (a cliff's samples down its face, on their own — in one loop with the read above, every pixel's paid for them: 0.4 to 0.9 ms —,
+    // read through a small round footprint — a metre: one tap a level —, not the pixel's stretched one: a wall filling the view at 4
+    // anisotropic reads a pixel cost 60 ms)
+    if (faceW > 0.0) {
+      let fs = 1.0 / EARTH_RM;
+      let fxF = normalize(fx + vec3f(1e-12)) * fs;
+      let fyF = normalize(fy + vec3f(1e-12)) * fs;
+      for (var i = 1; i <= 3; i++) {
+        let t = earthImageryAniso(normalize(gq + faceDir * (2.5 * f32(i) * fs)), fxF, fyF);
+        let c = t.c.rgb * P.earth2.z;
+        let rock = luminance(c) * (1.0 - clamp(4.0 * (c.g - 0.5 * (c.r + c.b)) / max(luminance(c), 1e-3), 0.0, 1.0)) * select(0.0, 1.0, max(t.w, t.o) > 0.5);
+        if (rock > faceK) { faceK = rock; faceC = c; }
+      }
     }
   }
   var A = mix(day.rgb, img.c.rgb, img.w) * P.earth2.z;

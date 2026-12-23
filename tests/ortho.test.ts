@@ -84,3 +84,17 @@ test("T8a: a tile's words as the decode worker makes them — the colours' fits 
   expect(Math.max(wr, wg, wb) - Math.min(wr, wg, wb)).toBeLessThanOrEqual(1);
   expect(wg).toBe(233);
 });
+
+test("the shader's walk over the imagery's levels runs over the loader's own", async () => {
+  // (trace.wgsl earthImageryAniso: one loop from ORTHO_ZT down to TILE_Z0, the orthophotos' table from ORTHO_ZB on — a level added in
+  // earth-tiles.ts alone would be read from the wrong table, or not at all)
+  const wgsl = await Bun.file("src/shaders/trace.wgsl").text();
+  const of = (name: string) => Number(wgsl.match(new RegExp(`^const ${name} = (\\d+)u?;`, "m"))?.[1]);
+  const tiles = await import("../src/system/earth-tiles");
+  expect(of("ORTHO_ZB")).toBe(tiles.ORTHO_Z0);
+  expect(of("ORTHO_ZT")).toBe(tiles.ORTHO_Z1);
+  expect(of("ORTHO_LEVELS")).toBe(tiles.ORTHO_LEVELS);
+  expect(of("TILE_Z0")).toBe(tiles.Z0);
+  expect(of("TILE_Z0") + of("TILE_IMG_LEVELS")).toBe(tiles.ORTHO_Z0);
+  expect(tiles.IMG_Z1 + 1).toBe(tiles.ORTHO_Z0);
+});
