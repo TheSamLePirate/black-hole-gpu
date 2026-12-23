@@ -341,6 +341,12 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
   varie de 5 à 10 ms d'un tour à l'autre ; l'arbre portait aussi les changements non committés de la session « mer en 4K ») : témoins 56,6
   et 57,4 ms ; sans la surface de la mer 55,1, sans bateaux ni phares 54,1, sans cartes d'ombre 57,5, sans bâtiments lointains 58,7.
   Rien de net hors des bateaux et phares (2 à 3 ms, déjà vu, du contenu visible). Piste des passes de rendu close.
+- Plafond lu pour un sol à demi-rythme (11:17 à 11:28 UTC, M1 Max sous forte pression thermique, `earth-views-ab` ×1,4, 5 tours, médianes ;
+  réglage existant `earthRasterShading` « demi », tout le sol, l'arbre portant les changements non committés de la session « mer en 4K ») :
+  côte 47,6 / 47,5 ms (témoins) → 44,1 ; aéroport 57,1 / 54,7 → 48,2. Image arrêtée : ꟻLIP 0,0084 contre 0,0039 de bruit A/A sur la côte,
+  0,0139 contre 0,0081 à l'aéroport : au-dessus du bruit, le réglage tel quel n'est pas à image égale. Sam l'a laissé au joueur le 15 nov.
+  (les cimes « peignées » en mouvement) et cela reste. À essayer : le demi-rythme sur les seules tuiles de sol nu (`lite-tiles.ts`), les
+  arbres, bâtiments et pistes à chaque pixel ; son gain propre et son image en mouvement non mesurés.
 - Suite : l'eau coûte toujours environ 7 ms à l'aéroport et sur la côte, sans morceau dominant ; `env` (20,8k lignes) est le plus gros noyau.
 
 ### 2026-12-23 08:35 UTC — Terre : où passent l'aéroport et la côte ; un troisième noyau du sol essayé et retiré (§8 ; demande de Sam)
