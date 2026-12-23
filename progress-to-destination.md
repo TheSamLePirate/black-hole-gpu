@@ -331,6 +331,9 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
   série chaude ; c'est le code présent qui coûte. Ramené à ×1 par le nombre de pixels (estimé) : ≈ 1,1 ms sur les Alpes, avant la
   passe qui dirait les tuiles sans eau, et un noyau de plus à compiler. Sur la côte et à l'aéroport, le plafond compte aussi les pixels
   d'eau, qui gardent leur recherche.
+- Vérifié (M1 Max, ×1,4, sonde provisoire non gardée) : sans vaisseau, les passes `ship: …` dessinent les bateaux, les rampes d'approche
+  et les phares. Coupées en entier : aéroport 50,8 → ≈ 48,5 ms (3 mesures alternées), rien d'établi sur la côte, de nuit ni sur les
+  Alpes. Les 20 à 30 ms que le profileur leur prête sont le chevauchement des passes de rendu : ne pas les lire comme un coût.
 - Suite : l'eau coûte toujours environ 7 ms à l'aéroport et sur la côte, sans morceau dominant ; `env` (20,8k lignes) est le plus gros noyau.
 
 ### 2026-12-23 08:35 UTC — Terre : où passent l'aéroport et la côte ; un troisième noyau du sol essayé et retiré (§8 ; demande de Sam)
