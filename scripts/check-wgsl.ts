@@ -25,6 +25,7 @@ import { sceneryShader } from "../src/system/scenery";
 import { warpShader } from "../src/system/warp-grid";
 import { terrainCacheShader, withTerrainCache } from "../src/system/terrain-cache";
 import { earthHorizonShader } from "../src/system/earth-horizons";
+import { liteTilesShader } from "../src/system/lite-tiles";
 import { terrainRasterShader } from "../src/system/terrain-raster";
 import { COMPOSITE_WGSL, HOT_WGSL, INSET_WGSL, MESH_WGSL } from "../src/system/thermal-view";
 import { forestModuleOf, sceneryRasterShader } from "../src/system/scenery-raster";
@@ -117,6 +118,7 @@ shaders["the trees' impostors' 2 × 2 down (vegetation/tree-impostors.ts, V2b)"]
   );
 }
 // (the mountains' warp's grid pass: the tracer's noise taken from its source)
+shaders["the ground's tiles (system/lite-tiles.ts)"] = liteTilesShader(256, 64);
 shaders["the warp grid's pass (system/warp-grid.ts)"] = warpShader(shaders["trace.wgsl"]!);
 // (each reference scene's pipelines as the renderer makes their modules: specialised as source, their dead branches and the
 // functions only those reached removed — src/system/wgsl-specialise.ts, docs/PLAN-LEAN-TRACER-KERNELS.md P1b)

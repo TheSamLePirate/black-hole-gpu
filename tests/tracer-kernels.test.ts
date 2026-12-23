@@ -1,6 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { InlineModel, prune } from "../scripts/lib/wgsl-inline";
-import { FEATURE_TERRAIN_CACHE, FEATURE_TERRAIN_RASTER, tracerConstants, tracerEntryPoint } from "../src/system/tracer-kernels";
+import {
+  FEATURE_TERRAIN_CACHE,
+  FEATURE_TERRAIN_RASTER,
+  liteByTiles,
+  tracerConstants,
+  tracerEntryPoint,
+} from "../src/system/tracer-kernels";
 
 describe("tracer kernels: the constants of a features key", () => {
   test("feature bits map to their HAS_* constants", () => {
@@ -181,5 +187,43 @@ describe("the Earth-raster profile (P3)", () => {
     expect(tracerConstants(base | 8192, "main", { quality: true }).HAS_SCENERY).toBe(1);
     expect(tracerConstants((base & ~FEATURE_RASTER_PRIMARY) | 8192, "main", { rasterHint: true }).HAS_SCENERY).toBe(1);
     expect(tracerConstants(base & ~FEATURE_RASTER_PRIMARY, "main", { rasterHint: true }).HAS_WX).toBe(0);
+  });
+  test("the Earth's main without the near ground — the far ground's mesh draws it —, nothing else's", async () => {
+    const { FEATURE_RASTER_PRIMARY, NEAR_KIND_SHIFT } = await import("../src/system/tracer-kernels");
+    const raster = 128 | 512 | FEATURE_TERRAIN_RASTER | FEATURE_RASTER_PRIMARY;
+    const earth = raster | (1 << NEAR_KIND_SHIFT);
+    const ground = (key: number, entry: Parameters<typeof tracerConstants>[1], o = {}) =>
+      tracerConstants(key, entry, { rasterHint: true, ...o }).NEAR_GROUND;
+    expect(ground(earth, "main")).toBe(0);
+    // (its light probe, its material: the ground theirs)
+    for (const entry of ["env", "shadeLite", "discs"] as const) expect(ground(earth, entry)).toBe(1);
+    // (the lever off, over the raster's ceiling, photo mode, another world's raster: the ground traced)
+    expect(ground(earth, "main", { farGround: false })).toBe(1);
+    expect(ground(earth & ~FEATURE_RASTER_PRIMARY, "main")).toBe(1);
+    expect(ground(earth, "main", { quality: true })).toBe(1);
+    for (const kind of [2, 3, 5, 8]) expect(ground(raster | (kind << NEAR_KIND_SHIFT), "main")).toBe(1);
+  });
+  test("LITE_TILES: the Earth-raster profile's material launched by tiles, in two kernels; elsewhere over the whole screen", async () => {
+    const { FEATURE_RASTER_PRIMARY, NEAR_KIND_SHIFT } = await import("../src/system/tracer-kernels");
+    const raster = 128 | 512 | FEATURE_TERRAIN_RASTER | FEATURE_RASTER_PRIMARY;
+    const earth = raster | (1 << NEAR_KIND_SHIFT);
+    const tiles = (key: number, entry: Parameters<typeof tracerConstants>[1]) =>
+      tracerConstants(key, entry, { rasterHint: true }).LITE_TILES;
+    expect(tiles(earth, "shadeLite")).toBe(1);
+    expect(tiles(earth, "shadeLiteBare")).toBe(2);
+    expect(liteByTiles(earth)).toBe(true);
+    // (its light's by the same tiles, in two kernels too; its finishing's: every pixel)
+    expect(tiles(earth, "shadeLiteLight")).toBe(1);
+    expect(tiles(earth, "shadeLiteLightBare")).toBe(2);
+    for (const entry of ["shadeLiteFinish", "main", "env"] as const) expect(tiles(earth, entry)).toBe(0);
+    // (another world's ground, any near body's, the profile off: the whole screen — the renderer launches it so by the same test)
+    for (const key of [...[0, 2, 3, 5, 8].map((k) => raster | (k << NEAR_KIND_SHIFT)), earth & ~FEATURE_RASTER_PRIMARY]) {
+      expect(tiles(key, "shadeLite")).toBe(0);
+      expect(liteByTiles(key)).toBe(false);
+    }
+    // (the two differ by that constant alone)
+    const { LITE_TILES: _a, ...whole } = tracerConstants(earth, "shadeLite", { rasterHint: true });
+    const { LITE_TILES: _b, ...bare } = tracerConstants(earth, "shadeLiteBare", { rasterHint: true });
+    expect(bare).toEqual(whole);
   });
 });

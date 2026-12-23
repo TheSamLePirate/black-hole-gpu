@@ -25,7 +25,13 @@ export const TERRAIN_RASTER_ID_FORMAT: GPUTextureFormat = "r32uint";
 /** a pipeline of that pass that leaves the identity as it is (a mark: no object of its own) */
 export const NO_ID: GPUColorTargetState = { format: TERRAIN_RASTER_ID_FORMAT, writeMask: 0 };
 import { geoidLibrary, terrainHeightLibrary, type TerrainCacheSources } from "./terrain-cache";
-import { TERRAIN_RASTER_MAX_PIXELS, TERRAIN_RASTER_UNIFORM_BYTES } from "./terrain-raster-frame";
+import {
+  TERRAIN_FAR_COLS,
+  TERRAIN_FAR_ROWS,
+  TERRAIN_FAR_UNIFORM_BYTES,
+  TERRAIN_RASTER_MAX_PIXELS,
+  TERRAIN_RASTER_UNIFORM_BYTES,
+} from "./terrain-raster-frame";
 import { rasterGroundCode } from "./terrain-raster-hint";
 import {
   RASTER_MESH_INDEX_BYTES,
@@ -485,6 +491,66 @@ fn thermalRunway(g: vec3f, px: f32) -> vec2f {
   let d = length(v.p);
   return GroundOut(vec4f(d, 0.0, d, rasterCode(ring.w, v.n)), 0u);
 }
+// The ground past the last ring, to the horizon (the rings end ±314 km about the camera at most, half that where their window has
+// not moved yet; the horizon 195 km from 3 km up, 1 130 km from 100): a grid of azimuths × distances about the camera, over the
+// view's azimuths, from inside the last ring's edge — found for each azimuth — to where a summit as high as the Earth's drops under
+// the horizon, its steps a constant share of the distance. Its heights the bake's (earthH, the tiles then the global map) filtered to
+// its own steps — it moves with the camera: finer heights would swim —, the geoid, the air's lift as the vertices'. Its pixels the
+// material's, as a ring one coarser. (It was main's — one ray a 16-pixel block, rebuilt —, the relief's march and its whole shading
+// in that kernel for these few rows: two thirds of its compile. Marched a pixel here first, 23 Dec 2026: 27 ms from 60 km up.)
+// eye: the camera on the Earth's axes [m], w the first azimuth; up, east, north its geodetic frame, their w the azimuths' step, the
+// farthest angle from the camera, the nearest where no ring is; mark: x its code, y the last ring's half side the grid starts at
+// [its nodes; ≤ 0 none], z the depth's bias — a hair behind that ring's —
+struct Far { eye: vec4f, up: vec4f, east: vec4f, north: vec4f, mark: vec4f };
+@group(0) @binding(8) var<uniform> farAt: Far;
+const FAR_COLS = ${TERRAIN_FAR_COLS}u;
+const FAR_ROWS = ${TERRAIN_FAR_ROWS}u;
+fn farDir(dir: vec3f, s: f32) -> vec3f { return normalize(farAt.up.xyz * cos(s) + dir * sin(s)); }
+// (a geodetic direction's place in the last ring's window: nodes from its centre, the farther of the two)
+fn farNodes(g: vec3f) -> f32 {
+  let dl = atan2(g.y * u.reference.x - g.x * u.reference.y, g.x * u.reference.x + g.y * u.reference.y);
+  let db = asin(clamp(g.z, -1.0, 1.0)) - atan2(u.reference.z, u.reference.w);
+  return max(abs(dl), abs(db)) * u.figure.w;
+}
+@vertex fn farVs(@builtin(vertex_index) i: u32) -> Vertex {
+  let az = farAt.eye.w + f32(i % (FAR_COLS + 1u)) * farAt.up.w;
+  let dir = farAt.north.xyz * cos(az) + farAt.east.xyz * sin(az);
+  let s1 = farAt.east.w;
+  var s0 = farAt.north.w;
+  if (farAt.mark.y > 0.0) {
+    var hi = min(2.0 * f32(GRID_N) / u.figure.w, 1.5);
+    s0 = 0.0;
+    for (var k = 0u; k < 12u; k++) {
+      let m = 0.5 * (s0 + hi);
+      if (farNodes(farDir(dir, m)) < farAt.mark.y) { s0 = m; } else { hi = m; }
+    }
+  }
+  // (a horizon nearer than the ring's edge: the grid folded there, nothing drawn)
+  let k = log(max(s1 / max(s0, 1e-7), 1.0)) / f32(FAR_ROWS);
+  let s = s0 * exp(k * f32(i / (FAR_COLS + 1u)));
+  let g = farDir(dir, s);
+  let a = u.figure.x * u.figure.z;
+  // (the step of the grid there, the wider of the two: the heights' filter, half of it, and the slopes' reach)
+  let cell = max(s * max(k, farAt.up.w) * a, 1.0);
+  let h = max(earthH(g, 0.5 * cell, true).x, 0.0);
+  let N = a / sqrt(1.0 - u.figure.y * g.z * g.z);
+  let p0 = vec3f(N * g.xy, N * (1.0 - u.figure.y) * g.z) - farAt.eye.xyz + g * (h + geoidN(g));
+  let p = p0 + g * liftNearM(length(p0), h);
+  let east = normalize(vec3f(-g.y, g.x + 1e-9, 0.0));
+  let north = cross(g, east);
+  let reach = 0.5 * cell;
+  let he = max(earthH(normalize(g + east * (reach / a)), 0.5 * cell, true).x, 0.0);
+  let hn = max(earthH(normalize(g + north * (reach / a)), 0.5 * cell, true).x, 0.0);
+  var v: Vertex;
+  v.n = normalize(g - (he - h) / reach * east - (hn - h) / reach * north);
+  v.p = vec3f(dot(p, u.right.xyz), dot(p, u.up.xyz), dot(p, u.forward.xyz));
+  v.clip = vec4f(v.p.x / u.right.w + u.output.z * v.p.z, v.p.y / u.up.w + u.output.w * v.p.z, u.forward.w * farAt.mark.z, v.p.z);
+  return v;
+}
+@fragment fn farFs(v: Vertex) -> GroundOut {
+  let d = length(v.p);
+  return GroundOut(vec4f(d, 0.0, d, rasterCode(farAt.mark.x, v.n)), 0u);
+}
 // D27 (PLAN-REGLAGES-MACHINES, Q20) — the mesh in lines, stage 0's style 1: the patch's and the rings' own triangles drawn again as
 // their edges (a line list pulled from their index buffers — WebGPU has no polygon mode), against the visibility's kept depth
 // (read-only, the lines pulled toward the eye: the faces drawn by the visibility hide the lines behind them). r 1 where a line is, g the
@@ -620,6 +686,19 @@ ${SEA_SURFACE_WGSL}
 const RING_OVERLAP = 4;
 /** A far ring to draw about the patch: its level's frame (terrainRasterFrame), level and window, its nodes' offset on the next
  *  finer level's grid (×4 and this: its hole), how many levels coarser than the patch it is. */
+/** The far ground's grid's triangles (farVs): its vertices row by row, a row TERRAIN_FAR_COLS + 1 of them. */
+export function farGridIndices(): Uint16Array<ArrayBuffer> {
+  const [C, R] = [TERRAIN_FAR_COLS, TERRAIN_FAR_ROWS];
+  const out = new Uint16Array(6 * C * R);
+  let n = 0;
+  for (let r = 0; r < R; r++)
+    for (let c = 0; c < C; c++) {
+      const a = r * (C + 1) + c;
+      out.set([a, a + 1, a + C + 1, a + 1, a + C + 2, a + C + 1], n);
+      n += 6;
+    }
+  return out;
+}
 export interface TerrainRing {
   frame: Float32Array<ArrayBuffer>;
   level: number;
@@ -721,6 +800,10 @@ export class TerrainRaster {
   private module: GPUShaderModule;
   private inspectLayout: GPUBindGroupLayout;
   private uniform: GPUBuffer | null = null;
+  /** the frame's view as the mesh is drawn with it (struct U): the kernels' that sort the pixels it drew — lite-tiles.ts */
+  get view(): GPUBuffer | null {
+    return this.uniform;
+  }
   private index: GPUBuffer | null = null;
   private vertex: GPUBuffer | null = null;
   private meshKey = "";
@@ -798,6 +881,14 @@ export class TerrainRaster {
   private ringPipe: GPURenderPipeline | null = null;
   private rings: RingState[] = [];
   ringsDrawn = 0;
+  // the ground past the last ring (farFs): its pipeline, its uniform, its bindings — made again with the ring's they share
+  private farPipe: GPURenderPipeline | null = null;
+  private farUniform: GPUBuffer;
+  private farIndex: GPUBuffer;
+  private farBind: { u: GPUBuffer; table: GPUBuffer; bind: GPUBindGroup } | null = null;
+  private farHeight: { sources: TerrainCacheSources; bind: GPUBindGroup } | null = null;
+  /** whether the far ground was drawn this frame (stats) */
+  farDrawn = false;
   /** the rings drawn this frame and their levels (T6: drawn again into the shadow cascades) */
   private ringsLast: { r: RingState; level: number; frame?: Float32Array<ArrayBuffer> }[] = [];
   /** (W13b) the patch's frame drawn last (its uniform's), for a second view of the same meshes */
@@ -824,6 +915,10 @@ export class TerrainRaster {
       format: "depth32float",
       usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
     });
+    this.farUniform = device.createBuffer({ size: TERRAIN_FAR_UNIFORM_BYTES, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+    const grid = farGridIndices();
+    this.farIndex = device.createBuffer({ size: grid.byteLength, usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST });
+    device.queue.writeBuffer(this.farIndex, 0, grid);
     this.sunUniform = device.createBuffer({ size: 64, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
     this.sunUniforms = Array.from({ length: TERRAIN_SUN_CASCADES }, () =>
       device.createBuffer({ size: 64, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }),
@@ -892,6 +987,65 @@ export class TerrainRaster {
       },
       (e) => this.failed(e),
     );
+    void d
+      .createRenderPipelineAsync({
+        layout: "auto",
+        vertex: { module: this.module, entryPoint: "farVs" },
+        fragment: {
+          module: this.module,
+          entryPoint: "farFs",
+          targets: [{ format: TERRAIN_RASTER_FORMAT }, NO_MOTION, { format: TERRAIN_RASTER_ID_FORMAT }],
+        },
+        primitive: { topology: "triangle-list" },
+        depthStencil: { format: "depth32float", depthWriteEnabled: true, depthCompare: "greater" },
+      })
+      .then(
+        (p) => {
+          if (!this.disposed) this.farPipe = p;
+        },
+        (e) => this.failed(e),
+      );
+  }
+
+  /** The far ground after the meshes: `frame` its uniform (terrain-raster-frame.ts terrainFarFrame), `u` the last mesh's. */
+  private drawFar(pass: GPURenderPassEncoder, frame: Float32Array<ArrayBuffer>, u: GPUBuffer, sources: TerrainCacheSources): boolean {
+    const pipe = this.farPipe;
+    if (!pipe) return false;
+    const d = this.device;
+    if (this.farBind?.u !== u || this.farBind.table !== sources.table)
+      this.farBind = {
+        u,
+        table: sources.table,
+        bind: d.createBindGroup({
+          layout: pipe.getBindGroupLayout(0),
+          entries: [
+            { binding: 0, resource: { buffer: u } },
+            { binding: 1, resource: { buffer: sources.table } },
+            { binding: 8, resource: { buffer: this.farUniform } },
+          ],
+        }),
+      };
+    const old = this.farHeight?.sources;
+    if (!this.farHeight || !old || !(Object.keys(sources) as (keyof TerrainCacheSources)[]).every((k) => old[k] === sources[k]))
+      this.farHeight = {
+        sources,
+        bind: d.createBindGroup({
+          layout: pipe.getBindGroupLayout(1),
+          entries: [
+            { binding: 0, resource: { buffer: sources.params } },
+            { binding: 4, resource: sources.sampler },
+            { binding: 21, resource: sources.elevation.createView() },
+            { binding: 28, resource: sources.tiles.createView({ dimension: "2d-array" }) },
+          ],
+        }),
+      };
+    d.queue.writeBuffer(this.farUniform, 0, frame);
+    pass.setPipeline(pipe);
+    pass.setBindGroup(0, this.farBind.bind);
+    pass.setBindGroup(1, this.farHeight.bind);
+    pass.setIndexBuffer(this.farIndex, "uint16");
+    pass.drawIndexed(6 * TERRAIN_FAR_COLS * TERRAIN_FAR_ROWS);
+    return true;
   }
 
   private ringState(k: number): RingState {
@@ -1223,6 +1377,7 @@ export class TerrainRaster {
     profile: (label: string, descriptor: GPURenderPassDescriptor) => GPURenderPassDescriptor,
     scenery?: (pass: GPURenderPassEncoder) => void,
     rings: TerrainRing[] = [],
+    far: ((last: TerrainRing | null) => Float32Array<ArrayBuffer> | null) | null = null,
   ): boolean {
     this.idle("compiling");
     if (this.disposed || this.error) return false;
@@ -1311,14 +1466,21 @@ export class TerrainRaster {
     // (the far rings beyond it: the farther ground found from them too, not marched from the camera)
     this.ringsDrawn = 0;
     this.ringsLast = [];
+    let last: TerrainRing | null = null;
+    let lastUniform = this.uniform;
     if (this.ringPipe)
       for (let k = 0; k < rings.length; k++) {
         const r = this.ringState(k);
         if (this.drawRing(pass, this.ringPipe, r, rings[k]!, sources)) {
           this.ringsDrawn++;
           this.ringsLast.push({ r, level: rings[k]!.level, frame: rings[k]!.frame });
+          last = rings[k]!;
+          lastUniform = r.uniform;
         }
       }
+    // (past the last of them, to the horizon)
+    const farFrame = far?.(last);
+    this.farDrawn = !!farFrame && this.drawFar(pass, farFrame, lastUniform, sources);
     // (the scenery's instances after the ground, against its depth, their ids in g alone — system/scenery-raster.ts)
     scenery?.(pass);
     pass.end();
@@ -1919,6 +2081,7 @@ export class TerrainRaster {
       encodedFrames: this.encodedFrames,
       level: this.level,
       rings: this.ringsDrawn,
+      far: this.farDrawn,
       triangles: this.indexCount / 3,
       columns: this.columns,
       rows: this.rows,
@@ -1948,6 +2111,8 @@ export class TerrainRaster {
     this.uniform?.destroy();
     this.sunDepth.destroy();
     this.sunUniform.destroy();
+    this.farUniform.destroy();
+    this.farIndex.destroy();
     for (const b of this.sunUniforms) b.destroy();
     this.index?.destroy();
     this.vertex?.destroy();

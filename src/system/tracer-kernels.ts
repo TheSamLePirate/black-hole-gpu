@@ -39,7 +39,8 @@ export const FEATURE_TERRAIN_RASTER = 1 << 30;
 export const FEATURE_RASTER_PRIMARY = 1 << 29;
 
 /** the pipelines the renderer makes from trace.wgsl ("discs": main compiled with DISC_ONLY; "shadeWaterOpen": shadeWater compiled
- *  with WATER_OPEN — the open sea's pixels, the coasts' and the inland water's code out) */
+ *  with WATER_OPEN — the open sea's pixels, the coasts' and the inland water's code out; "shadeLiteBare": shadeLite compiled for the
+ *  bare ground's tiles — LITE_TILES 2, the trees', buildings', bridges' and runways' code out —, "shadeLiteLightBare" its light's) */
 export type TracerEntry =
   | "main"
   | "env"
@@ -47,8 +48,10 @@ export type TracerEntry =
   | "aerial"
   | "shadeMark"
   | "shadeLite"
+  | "shadeLiteBare"
   | "shadeLiteFinish"
   | "shadeLiteLight"
+  | "shadeLiteLightBare"
   | "shadeWater"
   | "shadeWaterOpen"
   | "shadeWaterFinish"
@@ -59,7 +62,14 @@ export type TracerEntry =
 
 /** the WGSL entry point a pipeline runs */
 export function tracerEntryPoint(entry: TracerEntry): string {
-  return entry === "discs" ? "main" : entry === "shadeWaterOpen" ? "shadeWater" : entry;
+  if (entry === "shadeLiteLightBare") return "shadeLiteLight";
+  return entry === "discs" ? "main" : entry === "shadeWaterOpen" ? "shadeWater" : entry === "shadeLiteBare" ? "shadeLite" : entry;
+}
+
+/** a key whose ground's material is launched by the screen's tiles, in two kernels (trace.wgsl LITE_TILES, system/lite-tiles.ts): the
+ *  Earth-raster profile's, the Earth near; elsewhere shadeLite runs over the whole screen */
+export function liteByTiles(key: number): boolean {
+  return (key & FEATURE_RASTER_PRIMARY) !== 0 && (key & FEATURE_TERRAIN_RASTER) !== 0 && nearKindOfKey(key) === 1;
 }
 
 /** the realtime kernels that read the raster's distances and the terrain cache */
@@ -67,8 +77,10 @@ const REALTIME_GROUND: ReadonlySet<TracerEntry> = new Set([
   "main",
   "shadeMark",
   "shadeLite",
+  "shadeLiteBare",
   "shadeLiteFinish",
   "shadeLiteLight",
+  "shadeLiteLightBare",
   "shadeWater",
   "shadeWaterOpen",
   "shadeWaterFinish",
@@ -77,13 +89,23 @@ const REALTIME_GROUND: ReadonlySet<TracerEntry> = new Set([
   "skyFill",
 ]);
 /** the raster's material kernels: the runways' code always in (their parameters say whether one is near) */
-const RASTER_RUNWAYS: ReadonlySet<TracerEntry> = new Set(["shadeMark", "shadeLite", "shadeLiteLight", "shadeWater", "shadeWaterOpen"]);
+const RASTER_RUNWAYS: ReadonlySet<TracerEntry> = new Set([
+  "shadeMark",
+  "shadeLite",
+  "shadeLiteBare",
+  "shadeLiteLight",
+  "shadeLiteLightBare",
+  "shadeWater",
+  "shadeWaterOpen",
+]);
 /** the raster's material kernels (the Earth-raster profile: the surface's and the scenery's code always in) */
 const MATERIAL: ReadonlySet<TracerEntry> = new Set([
   "shadeMark",
   "shadeLite",
+  "shadeLiteBare",
   "shadeLiteFinish",
   "shadeLiteLight",
+  "shadeLiteLightBare",
   "shadeWater",
   "shadeWaterOpen",
   "shadeWaterFinish",
@@ -100,6 +122,9 @@ export interface TracerConstantsOptions {
   tune?: Record<string, number>;
   /** the raster's companion kernels lean (NEAR_DETAIL off in the Earth-raster profile's main and discs; renderer.leanMain) */
   companion?: boolean;
+  /** the Earth's far ground drawn by the raster — its rings, then farFs —: out of the Earth-raster profile's main (NEAR_GROUND off;
+   *  renderer.farGround); in by default false alone */
+  farGround?: boolean;
   /** the light probe coarse (NEAR_DETAIL off in env; renderer.coarseProbe) */
   coarseProbe?: boolean;
 
@@ -154,6 +179,14 @@ export function tracerConstants(key: number, entry: TracerEntry, o: TracerConsta
   return {
     DISC_ONLY: entry === "discs" ? 1 : 0,
     WATER_OPEN: entry === "shadeWaterOpen" ? 1 : 0,
+    LITE_TILES:
+      quality || !liteByTiles(key)
+        ? 0
+        : entry === "shadeLiteBare" || entry === "shadeLiteLightBare"
+          ? 2
+          : entry === "shadeLite" || entry === "shadeLiteLight"
+            ? 1
+            : 0,
     WATER_REFL_DEFER: (entry === "shadeWater" || entry === "shadeWaterOpen") && o.waterReflDefer ? 1 : 0,
     HAS_RADIO: has(1),
     HAS_POL: has(2),
@@ -183,13 +216,22 @@ export function tracerConstants(key: number, entry: TracerEntry, o: TracerConsta
     // it, whatever the scene — P5)
     NEAR_DETAIL:
       (profile && o.companion !== false && (entry === "main" || entry === "discs")) || (entry === "env" && o.coarseProbe !== false) ? 0 : 1,
+    // (the near Earth's ground out of the profile's main: the raster draws it to the horizon — terrain-raster.ts farFs —; another
+    // world's under its own raster keeps its ground)
+    NEAR_GROUND: profile && nearKindOfKey(key) === 1 && o.farGround !== false && entry === "main" ? 0 : 1,
 
     // (the camera's rays only: the probes — env — see the near body from elsewhere — P7)
     // (and the raster's material: the Earth's — NEAR_KIND 1 — or another world's — 2, 3, 5–8, trace.wgsl bodyLite —, the other
     // compiled out)
     // (the light probe: the Earth's where its kernel is the Earth's alone — envNearKind, EW2's fourth lot)
     NEAR_KIND:
-      entry === "main" || entry === "discs" || entry === "shadeLite" || entry === "shadeLiteFinish" || entry === "shadeLiteLight"
+      entry === "main" ||
+      entry === "discs" ||
+      entry === "shadeLite" ||
+      entry === "shadeLiteBare" ||
+      entry === "shadeLiteFinish" ||
+      entry === "shadeLiteLight" ||
+      entry === "shadeLiteLightBare"
         ? nearKindOfKey(key)
         : entry === "env"
           ? envNearKind(key, o)

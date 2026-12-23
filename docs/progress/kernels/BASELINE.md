@@ -554,3 +554,22 @@ raster profile), it awaited the same promise (`pipelineMemo`), and `compileRepor
   in-flight one (`pipelineMemo`) and leave it out of `cold`, of `seconds` and of the calibration's means (B4), which today count it.
 - **A split of `shade` by material** (ground / buildings / water / trees as separate passes) — not studied here; only if the
   relaunch measure on louis-pc shows the cuts above are not enough.
+
+## 23 Dec 2026 — the Earth's shaders lighter (three lots, branch `worktree-shaders-legers`)
+
+M1 Max, Chrome on Metal, `scripts/kernel-cold.ts earth-raster` (a random constant in each source: no cache). Seconds, mean of 2
+rounds but for `shade` and `discs` (1 round, same night), before at `4c0425a47`:
+
+| pipeline | before | after | what changed |
+|---|---:|---:|---|
+| shade | 10.5 | — | lot 1: compiled at every launch, never launched since J9 |
+| main | 12.1 | 4.0 | lot 2: the far ground drawn by the raster (`farVs`), the relief's march and the ground's shading out (`NEAR_GROUND` 0) |
+| discs | 4.1 | — | lot 2: the lean `main` draws them itself |
+| env | 6.1 | 5.3 | lot 3: the key light read in the Sun's table, one copy of the clouds; Gargantua's worlds' colours out |
+| shadeLiteBare | — | 1.5 | lot 3: the bare ground's material, by tiles |
+| shadeLiteLightBare | — | 1.3 | lot 3: its light, by the same tiles (measured apart, 2 rounds) |
+| the eleven others | 13.2 | 13.1 | witness: unchanged |
+| **all** | **46.1** | **25.2** | |
+
+Inlined lines (thousands): `main` 28 → 15, `env` 30 → 21, `shadeLite` 9.1, `shadeLiteBare` 3.2. Not measured on Windows (louis-pc
+unreachable on 23 Dec): `shade` cost 112 s there, `main` 152, `env` 49, `discs` 36 on 22 Dec.

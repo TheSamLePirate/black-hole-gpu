@@ -153,9 +153,17 @@ describe("the Earth's light probe: the Earth's own (env, NEAR_KIND 1 — tracer-
       expect(copiesWith(src, "earthGround", id, "env")).toBe(1);
       expect(copiesWith(src, "nearShadow", id, "env")).toBe(0);
     });
-    test(`${id} env: one copy of the clouds' march besides the key light's`, () =>
-      expect(copiesWith(src, "earthClouds", id, "env")).toBeLessThanOrEqual(2));
+    test(`${id} env: one copy of the clouds' march, none for the key light (the transmittance table's)`, () => {
+      expect(copiesWith(src, "earthClouds", id, "env")).toBe(1);
+      expect(copiesWith(src, "earthLookNoGround", id, "env")).toBe(0);
+    });
   }
+  test("witness: the key light's own march for any near body, as before the light shaders' lot, is a second copy", () => {
+    const gate = "    if (NEAR_KIND != 1u) {\n      if (csT >= 0.0) { CLOUDS_BUFFERED";
+    expect(src.includes(gate)).toBe(true);
+    const back = src.replace(gate, "    if (csT < 9.0) {\n      if (csT >= 0.0) { CLOUDS_BUFFERED");
+    expect(copiesWith(back, "earthClouds", "earth-raster", "env")).toBe(2);
+  }, 30_000);
   test("the other worlds' probe keeps any near body (one kernel for them all, as before)", () => {
     expect(copiesWith(src, "nearShadow", "moon", "env")).toBe(1);
     expect(copiesWith(src, "earthGround", "moon", "env")).toBe(2);
@@ -164,6 +172,49 @@ describe("the Earth's light probe: the Earth's own (env, NEAR_KIND 1 — tracer-
     expect(copiesWith(src, "earthGround", "earth-raster", "env", { NEAR_KIND: 0 })).toBe(2);
     expect(copiesWith(src, "nearShadow", "earth-raster", "env", { NEAR_KIND: 0 })).toBe(1);
   });
+});
+
+// The light shaders' lot (23 Dec 2026): the Earth-raster profile's `main` draws the sky alone — the far ground a mesh of the
+// raster (terrain-raster.ts farVs), NEAR_GROUND 0 —, and the Earth's kernels leave Gargantua's worlds' colours out.
+describe("the Earth-raster profile's main: the sky alone", () => {
+  for (const id of ["earth-raster", "earth-raster-wx"])
+    test(`${id} main: neither the relief's march nor the ground's shading`, () => {
+      expect(copiesWith(src, "earthMarchFrom", id, "main")).toBe(0);
+      expect(copiesWith(src, "earthGround", id, "main")).toBe(0);
+    });
+  test("over the raster's ceiling the same main keeps both", () => {
+    expect(copiesWith(src, "earthMarchFrom", "earth-orbit", "main")).toBe(1);
+    expect(copiesWith(src, "earthGround", "earth-orbit", "main")).toBe(1);
+  });
+  test("witness: NEAR_GROUND on, as before, is seen", () => {
+    expect(copiesWith(src, "earthMarchFrom", "earth-raster", "main", { NEAR_GROUND: 1 })).toBe(1);
+    expect(copiesWith(src, "earthGround", "earth-raster", "main", { NEAR_GROUND: 1 })).toBe(1);
+  });
+});
+
+describe("the bare ground's material: none of what stands on it (LITE_TILES 2, system/lite-tiles.ts)", () => {
+  const STANDING = ["sceneryTreeLite", "sceneryTreeGeometry", "sceneryDeckBefore", "rasterBuilding", "barrierLook", "runwayPave"];
+  for (const fn of STANDING) {
+    test(`no ${fn}`, () => expect(copiesWith(src, fn, "earth-raster", "shadeLiteBare")).toBe(0));
+    test(`the whole kernel keeps ${fn} (the guard sees something)`, () =>
+      expect(copiesWith(src, fn, "earth-raster", "shadeLite")).toBeGreaterThan(0));
+  }
+  // (the map's roads, the water, the ground's own: both)
+  for (const fn of ["roadPavement", "liteWater", "groundDetail"])
+    test(`${fn} in both`, () => {
+      expect(copiesWith(src, fn, "earth-raster", "shadeLiteBare")).toBeGreaterThan(0);
+      expect(copiesWith(src, fn, "earth-raster", "shadeLite")).toBeGreaterThan(0);
+    });
+});
+
+describe("Gargantua's worlds' colours out of the Earth's kernels (planetAlbedo, NEAR_KIND 1)", () => {
+  for (const id of EARTH)
+    for (const entry of ["main", "env"])
+      test(`${id} ${entry}: no worldAlbedo`, () => expect(copiesWith(src, "worldAlbedo", id, entry)).toBe(0));
+  test("the space's kernels keep them (the guard sees something)", () =>
+    expect(copiesWith(src, "worldAlbedo", "game-space", "main")).toBeGreaterThan(0));
+  test("witness: the Earth's kernel for any near body carries them", () =>
+    expect(copiesWith(src, "worldAlbedo", "earth-raster", "main", { NEAR_KIND: 0 })).toBeGreaterThan(0));
 });
 
 describe("the far worlds' air without the Earth's clouds in the Earth's kernels (earthLookFar, NEAR_KIND 1)", () => {
@@ -189,7 +240,6 @@ describe("one call site: shadeBody in traceLook, earthMarchFrom in earthNear, th
     test(`${id} main: shadeBody twice at most`, () => expect(copiesWith(src, "shadeBody", id, "main")).toBeLessThanOrEqual(2));
   for (const [id, entry] of [
     ["earth-trace", "main"],
-    ["earth-raster", "main"],
     ["earth-orbit", "main"],
   ] as const)
     test(`${id} ${entry}: earthMarchFrom once`, () => expect(copiesWith(src, "earthMarchFrom", id, entry)).toBe(1));
@@ -205,7 +255,7 @@ describe("one call site: shadeBody in traceLook, earthMarchFrom in earthNear, th
     const one = "      t = earthMarchFrom(ro, rd, pixFoot(), tFrom);";
     expect(src.includes(one)).toBe(true);
     const back = src.replace(one, `${one}\n      if (t < -9.0) { t = earthMarchFrom(ro, rd, pixFoot(), 0.0); }`);
-    expect(copiesWith(back, "earthMarchFrom", "earth-raster", "main")).toBe(2);
+    expect(copiesWith(back, "earthMarchFrom", "earth-orbit", "main")).toBe(2);
   }, 30_000);
   test("witness: the walk at a second site in worldScenery is one more copy", () => {
     const one = "  let tree=forestQuery(o,d,hit.t,false,TUNE_FOREST_DETAIL);";

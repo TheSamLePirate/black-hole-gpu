@@ -47,6 +47,7 @@ import {
   nearKindOfKey,
   strippedBits,
   envNearKind,
+  liteByTiles,
   TUNE_MASK,
   TUNE_SHIFT,
   tracerConstants,
@@ -70,7 +71,13 @@ import { firstLaunchKeys, keysOfVias, sceneKeys } from "./load/reachable";
 import { REACHABLE_KEYS, START_KEYS } from "./load/reachable-keys";
 
 import { WgslSpecialiser } from "./system/wgsl-specialise";
-import { RASTER_HINT_BINDING, RASTER_HINT_TEXTURE_LIMIT, SUN_SHADOW_BINDING, SUN_SHADOW_TEXTURE_LIMIT } from "./system/terrain-raster-hint";
+import {
+  RASTER_HINT_BINDING,
+  RASTER_HINT_TEXTURE_LIMIT,
+  SUN_SHADOW_BINDING,
+  SUN_SHADOW_TEXTURE_LIMIT,
+  rasterGroundCode,
+} from "./system/terrain-raster-hint";
 import {
   rasterCeiling,
   TERRAIN_CACHE_LEVELS,
@@ -102,6 +109,7 @@ import {
   performanceCloudHistory,
 } from "./system/cloud-pass";
 import { Lightning } from "./system/lightning";
+import { type LiteTileLists, LiteTiles } from "./system/lite-tiles";
 import { TREE_SHADOW_BINDING, TREE_SHADOW_TEXTURE_LIMIT } from "./system/tree-shadow";
 import { GTAO_BINDING, GTAO_TEXTURE_LIMIT, Gtao } from "./system/gtao";
 import { DETAIL_BINDING, DETAIL_SAMPLER_BINDING, DETAIL_TEXTURE_LIMIT, DetailScans } from "./system/detail-scans";
@@ -109,7 +117,7 @@ import { CLV_TEX_H, CLV_TEX_W } from "./system/cloud-light-layout";
 import type { MirageKind } from "./system/mirage";
 import { type MirageGuess, mirageFromWeather } from "./system/refraction-weather";
 import { CLOUD_SHADOW_BINDING, CLOUD_SHADOW_TEXTURE_LIMIT, CSM_HALF_M, CSM_N } from "./system/cloud-shadow";
-import { TERRAIN_RASTER_MAX_PIXELS, terrainRasterFrame } from "./system/terrain-raster-frame";
+import { TERRAIN_RASTER_MAX_PIXELS, terrainFarFrame, terrainRasterFrame } from "./system/terrain-raster-frame";
 import { BodyRaster, reliefMax } from "./system/body-raster";
 import type { NetWalkerHome } from "./controller/netcraft";
 import { CharacterRenderer, type GrassView } from "./character-renderer";
@@ -519,8 +527,10 @@ const VARIANT_ENTRY = {
   air: "aerial",
   shadeMark: "shadeMark",
   shadeLite: "shadeLite",
+  shadeLiteBare: "shadeLiteBare",
   shadeLiteFinish: "shadeLiteFinish",
   shadeLiteLight: "shadeLiteLight",
+  shadeLiteLightBare: "shadeLiteLightBare",
   shadeWater: "shadeWater",
   shadeWaterOpen: "shadeWaterOpen",
   shadeWaterFinish: "shadeWaterFinish",
@@ -853,6 +863,8 @@ interface Target {
   /** the screen's water tiles' list, compacted each frame — its count the water's kernels' indirect dispatch (renderer
    *  encodeWaterTiles) */
   waterTiles?: { out: GPUBuffer; u: GPUBuffer; bind: GPUBindGroup; n: number };
+  /** the ground's tiles by kernel (system/lite-tiles.ts) */
+  liteTiles?: LiteTileLists;
   liteBinds?: {
     lut: GPUTexture | null;
     lite: GPUBindGroup;
@@ -3449,10 +3461,10 @@ export class Renderer {
     // the raster's open sea was last seen — the last word but one — and its sea drawn — its last word: trace.wgsl shadeWater, renderer
     // seaProbe)
     // (… and before those last four words, the list of the screen's 8 × 8 tiles holding water — trace.wgsl screenTileBase, renderer
-    // encodeWaterTiles)
+    // encodeWaterTiles —, the ground's by kernel before it, its two counts first: system/lite-tiles.ts)
     const tiles = Math.ceil(width / 8) * Math.ceil(height / 8);
     const stamps = d.createBuffer({
-      size: (px + 4 * SKY_DISCS_MAX + 12 + tiles + 4) * 4,
+      size: (px + 4 * SKY_DISCS_MAX + 12 + 2 + tiles + 4) * 4,
       usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST,
     });
     // realtime reconstruction of stale pixels (live view only): horizontal pass of the gather
@@ -3565,6 +3577,7 @@ export class Renderer {
     for (const m of t.liteMat ?? []) m.destroy();
     t.waterTiles?.out.destroy();
     t.waterTiles?.u.destroy();
+    LiteTiles.destroy(t.liteTiles);
   }
 
   /** the tiles the tracer reads (binding 28): the Moon's while they are drawn, else the Earth's */
@@ -5211,7 +5224,11 @@ export class Renderer {
     if (terrainCacheEligible) (this.featureKey |= FEATURE_TERRAIN_CACHE), (ki.terrainCache = true);
     if (hinting) (this.featureKey |= FEATURE_TERRAIN_RASTER), (ki.terrainRaster = true);
     // (the Earth-raster profile: the raster draws the near Earth — its kernels' constants fixed for the flight, tracer-kernels.ts)
-    if (rasterPrimary && this.stableProfiles) (this.featureKey |= FEATURE_RASTER_PRIMARY), (ki.rasterPrimary = true);
+    // (an image past the raster's pixel budget — a film's —: no raster ground, the whole near Earth main's: not the profile's, whose
+    // main has none — NEAR_GROUND)
+    const fits = t.width * t.height <= this.rasterMaxPixels;
+    if (rasterPrimary && this.stableProfiles && (fits || bodyRasterEligible))
+      (this.featureKey |= FEATURE_RASTER_PRIMARY), (ki.rasterPrimary = true);
     this.terrainCacheWanted = (terrainCacheEligible || inspecting || hinting) && (o.flags & FLAG_INTERLEAVED) !== 0;
     if (!o.probe) {
       this.terrainRasterRequested = inspecting || hinting;
@@ -6904,10 +6921,14 @@ export class Renderer {
       shadeMark: GPUComputePipeline | null;
       /** the raster's ground at every pixel, every frame (trace.wgsl shadeLite — TERRE-UNREAL U1) */
       shadeLite: GPUComputePipeline | null;
+      /** shadeLite for the bare ground's tiles (trace.wgsl LITE_TILES 2; system/lite-tiles.ts) */
+      shadeLiteBare: GPUComputePipeline | null;
       /** shadeLite's finishing pass — the air and the clouds before its surfaces (trace.wgsl shadeLiteFinish; withLiteSplit) */
       shadeLiteFinish: GPUComputePipeline | null;
       /** shadeLite deferred's light kernel (trace.wgsl shadeLiteLight; tracer-source.ts withLiteDeferred) */
       shadeLiteLight: GPUComputePipeline | null;
+      /** … for the bare ground's tiles, as shadeLiteBare */
+      shadeLiteLightBare: GPUComputePipeline | null;
       /** the raster's water, split from shadeLite (trace.wgsl shadeWater — TERRE-UNREAL U2d) */
       shadeWater: GPUComputePipeline | null;
       /** the open sea's water — shadeWater compiled with WATER_OPEN: the coasts' and the inland water's code out, its pixels the
@@ -6970,8 +6991,10 @@ export class Renderer {
       | "air"
       | "shadeMark"
       | "shadeLite"
+      | "shadeLiteBare"
       | "shadeLiteFinish"
       | "shadeLiteLight"
+      | "shadeLiteLightBare"
       | "shadeWater"
       | "shadeWaterOpen"
       | "shadeWaterFinish"
@@ -6991,8 +7014,10 @@ export class Renderer {
       air: null,
       shadeMark: null,
       shadeLite: null,
+      shadeLiteBare: null,
       shadeLiteFinish: null,
       shadeLiteLight: null,
+      shadeLiteLightBare: null,
       shadeWater: null,
       shadeWaterOpen: null,
       shadeWaterFinish: null,
@@ -7025,8 +7050,10 @@ export class Renderer {
 
         shadeMark: null,
         shadeLite: null,
+        shadeLiteBare: null,
         shadeLiteFinish: null,
         shadeLiteLight: null,
+        shadeLiteLightBare: null,
         shadeWater: null,
         shadeWaterOpen: null,
         shadeWaterFinish: null,
@@ -7056,7 +7083,10 @@ export class Renderer {
         (lutOk && !v.lut) ||
         (airOk && !v.air) ||
         (shadeOk &&
-          (!v.shadeMark || !v.shadeLite || !v.shadeWater || (this.seaWaterOpenOn && !v.shadeWaterOpen) || (this.cloudPass && !v.clouds))))
+          (!v.shadeMark ||
+            !v.shadeLite ||
+            (liteByTiles(key) && (!v.shadeLiteBare || (this.liteDeferred && !v.shadeLiteLightBare))) ||
+            (this.earthRasterKey(key) && (!v.shadeWater || (this.seaWaterOpenOn && !v.shadeWaterOpen) || (this.cloudPass && !v.clouds))))))
     )
       this.realtimeCascade(key, v);
     if (kind === "q" || kind === "lutq") v.qWanted = true;
@@ -7466,14 +7496,22 @@ export class Renderer {
     const v = this.variants.get(key);
     if (v?.failed) return true;
     const has = (kind: "shadeLite" | "shadeWater") => !!v?.[kind] || !!this.coveringVariant(key, kind);
-    return has("shadeLite") && has("shadeWater");
+    return has("shadeLite") && (!this.earthRasterKey(key) || has("shadeWater"));
+  }
+  /** a raster key whose near body is the Earth — or any (nearKinds off) —: the sea's, the clouds', the stars' and the discs' kernels
+   *  are its alone; another world's raster runs shadeLite and shadeMark, those were compiled for it and never drawn */
+  private earthRasterKey(key: number) {
+    return (key & FEATURE_TERRAIN_RASTER) !== 0 && nearKindOfKey(key) <= 1;
   }
   /** shadeLite with its finishing pass (withLiteSplit): the finishing pass compiled first, the pair kept together — a shadeLite
    *  without its own would leave its pixels unfinished */
   private async liteWithFinish(
+    key: number,
     slot: { shadeLiteFinish: GPUComputePipeline | null; shadeLiteLight: GPUComputePipeline | null },
     compile: (entry: "shadeLite" | "shadeLiteFinish" | "shadeLiteLight") => Promise<GPUComputePipeline | null>,
   ): Promise<GPUComputePipeline | null> {
+    // (its tiles' two small pipelines asked now, in long before it)
+    if (liteByTiles(key)) this.liteTiles ??= new LiteTiles(this.device, this.paramBuf, PARAMS.runways);
     const fin = slot.shadeLiteFinish ?? (await compile("shadeLiteFinish"));
     slot.shadeLiteFinish = fin;
     if (!fin) return null;
@@ -7485,10 +7523,38 @@ export class Renderer {
       if (!light) return null;
     }
     const lite = await compile("shadeLite");
-    if (lite) this.liteFinishOf.set(lite, { finish: fin, light });
+    // (the pipeline may be another key's already — pipelineMemo —, its bare ground's kernel in: kept)
+    if (lite) this.liteFinishOf.set(lite, { finish: fin, light, tiles: liteByTiles(key), bare: this.liteFinishOf.get(lite)?.bare ?? null });
     return lite;
   }
-  private liteFinishOf = new WeakMap<GPUComputePipeline, { finish: GPUComputePipeline; light: GPUComputePipeline | null }>();
+  /** a material's kernel's companions: its finishing pass, its light's; whether it is launched over the screen's tiles (trace.wgsl
+   *  LITE_TILES), the bare ground's kernel beside it once compiled — the whole one shades every tile until then */
+  private liteFinishOf = new WeakMap<
+    GPUComputePipeline,
+    {
+      finish: GPUComputePipeline;
+      light: GPUComputePipeline | null;
+      tiles: boolean;
+      bare: { material: GPUComputePipeline; light: GPUComputePipeline | null } | null;
+    }
+  >();
+  /** the ground's tiles sorted: the bare ones to their lighter kernel (system/lite-tiles.ts) */
+  private liteTiles: LiteTiles | null = null;
+  /** a measuring lever: false, every tile to the whole kernel */
+  liteBareOn = true;
+  /** the last frame's tiles by kernel, read back (a diagnostic: probes/earth-views-ab) */
+  async liteTileCounts(): Promise<{ bare: number; rest: number; all: number } | null> {
+    const l = this.live?.liteTiles;
+    if (!l) return null;
+    const stage = this.device.createBuffer({ size: 8, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
+    const enc = this.device.createCommandEncoder();
+    enc.copyBufferToBuffer(l.out, 32, stage, 0, 8);
+    this.device.queue.submit([enc.finish()]);
+    await stage.mapAsync(GPUMapMode.READ);
+    const [bare, rest] = new Uint32Array(stage.getMappedRange().slice(0));
+    stage.destroy();
+    return { bare: bare!, rest: rest!, all: l.n };
+  }
   /** a water kernel with its finishing pass (the staged water's E2 — tracer-source.ts withWaterReflDeferred): where the sea's
    *  reflections are deferred, shadeWaterFinish compiled first and kept with it — the water's pixels would be left without their
    *  reflections and their air otherwise —; shadeLiteFinish finishes them where they are not */
@@ -7715,8 +7781,10 @@ export class Renderer {
       | "aerial"
       | "shadeMark"
       | "shadeLite"
+      | "shadeLiteBare"
       | "shadeLiteFinish"
       | "shadeLiteLight"
+      | "shadeLiteLightBare"
       | "shadeWater"
       | "shadeWaterOpen"
       | "shadeWaterFinish"
@@ -7748,22 +7816,34 @@ export class Renderer {
     const ahead = () => {
       if (this.compileParallel() <= 1) return;
       if (!slot.env) void compile("env");
-      if (R && !slot.discs && this.discsKernel) void compile("discs");
+      if (R && !slot.discs && this.discsOwn(key)) void compile("discs");
     };
     const R = (key & FEATURE_TERRAIN_RASTER) !== 0;
-    // (the raster's kernels the image needs — the material, its water, the marks, the stars, the clouds: seconds each)
+    const earth = this.earthRasterKey(key);
+    // (the raster's kernels the image needs — the material, its water, the marks, the stars, the clouds: seconds each; another
+    // world's: the material and the marks)
     const rasterEarly = async () => {
       if (!R) return;
-      if (!slot.shadeLite) slot.shadeLite = await this.liteWithFinish(slot, compile);
-      if (!slot.shadeWater) slot.shadeWater = await this.waterWithFinish(slot, () => compile("shadeWater"), compile);
+      if (!slot.shadeLite) slot.shadeLite = await this.liteWithFinish(key, slot, compile);
+      if (!slot.shadeWater && earth) slot.shadeWater = await this.waterWithFinish(slot, () => compile("shadeWater"), compile);
       if (!slot.shadeMark) slot.shadeMark = await compile("shadeMark");
+      if (!earth) return;
       if (!slot.shadeStars) slot.shadeStars = await compile("shadeStars");
       if (!slot.clouds && this.cloudPass) slot.clouds = await compile("clouds");
     };
     // (… and one it can wait for: the discs' own kernel — main draws them meanwhile)
     const rasterLate = async () => {
-      if (!R) return;
-      if (!slot.discs && this.discsKernel) slot.discs = await compile("discs");
+      if (!earth) return;
+      // (the bare ground's material, lighter: the whole kernel shades its tiles meanwhile)
+      // (its light's too — deferred —; the two put to use together: a tile its material alone would stay unlit)
+      if (liteByTiles(key) && (!slot.shadeLiteBare || (this.liteDeferred && !slot.shadeLiteLightBare))) {
+        slot.shadeLiteBare ??= await compile("shadeLiteBare");
+        if (this.liteDeferred) slot.shadeLiteLightBare ??= await compile("shadeLiteLightBare");
+        const pair = slot.shadeLite && this.liteFinishOf.get(slot.shadeLite);
+        if (pair && slot.shadeLiteBare && (!this.liteDeferred || slot.shadeLiteLightBare))
+          pair.bare = { material: slot.shadeLiteBare, light: slot.shadeLiteLightBare };
+      }
+      if (!slot.discs && this.discsOwn(key)) slot.discs = await compile("discs");
       // (the open sea's water — PLAN-MER-WEBGPU S3 —: shadeWater shades every pixel meanwhile)
       if (!slot.shadeWaterOpen && this.seaWaterOpenOn)
         slot.shadeWaterOpen = await this.waterWithFinish(slot, () => compile("shadeWaterOpen"), compile);
@@ -7777,10 +7857,10 @@ export class Renderer {
       // (nothing to draw it until main — two minutes on a Windows PC, its driver's compile and DXC's, at every launch: the
       // browser's cache does not keep it there —: the material and the waiting sky first, seconds, an image meanwhile)
       else if (R && this.skyFillOn) {
-        if (!slot.shadeLite) slot.shadeLite = await this.liteWithFinish(slot, compile);
+        if (!slot.shadeLite) slot.shadeLite = await this.liteWithFinish(key, slot, compile);
         if (!slot.skyFill) slot.skyFill = await compile("skyFill");
         // (its clouds — the cloud pass, seconds —: the waiting sky's, the ground's, and the Sun behind them)
-        if (!slot.clouds && this.cloudPass) slot.clouds = await compile("clouds");
+        if (!slot.clouds && this.cloudPass && earth) slot.clouds = await compile("clouds");
       }
       if (!slot.rt) {
         const main = compile("main", () => (slot.rtGivenUp = true));
@@ -7911,8 +7991,10 @@ export class Renderer {
       | "air"
       | "shadeMark"
       | "shadeLite"
+      | "shadeLiteBare"
       | "shadeLiteFinish"
       | "shadeLiteLight"
+      | "shadeLiteLightBare"
       | "shadeWater"
       | "shadeWaterOpen"
       | "shadeWaterFinish"
@@ -7955,6 +8037,7 @@ export class Renderer {
         rasterHint: this.rasterHint,
         tune: this.tunes.get(tuneOfKey(k)),
         companion: this.leanMain,
+        farGround: this.farGround,
         coarseProbe: this.coarseProbe,
         otherUniverse: !this.otherUniverseOut,
       });
@@ -7983,8 +8066,10 @@ export class Renderer {
       | "aerial"
       | "shadeMark"
       | "shadeLite"
+      | "shadeLiteBare"
       | "shadeLiteFinish"
       | "shadeLiteLight"
+      | "shadeLiteLightBare"
       | "shadeWater"
       | "shadeWaterOpen"
       | "shadeWaterFinish"
@@ -8050,8 +8135,10 @@ export class Renderer {
       | "aerial"
       | "shadeMark"
       | "shadeLite"
+      | "shadeLiteBare"
       | "shadeLiteFinish"
       | "shadeLiteLight"
+      | "shadeLiteLightBare"
       | "shadeWater"
       | "shadeWaterOpen"
       | "shadeWaterFinish"
@@ -8069,6 +8156,7 @@ export class Renderer {
       rasterHint: this.rasterHint,
       tune: this.tunes.get(tuneOfKey(key)),
       companion: this.leanMain,
+      farGround: this.farGround,
       coarseProbe: this.coarseProbe,
 
       otherUniverse: !this.otherUniverseOut,
@@ -8099,27 +8187,31 @@ export class Renderer {
               ? this.liteDeferred
                 ? this.liteMatLayout
                 : this.liteLayout
-              : entryPoint === "shadeLiteLight"
-                ? this.liteLightLayout
-                : // (the water's — the staged water's first step —: shadeLite's layout, its surface to liteOut for the finishing pass)
-                  entryPoint === "shadeWater" || entryPoint === "shadeWaterOpen"
-                  ? this.waterReflDefer
-                    ? this.waterLayout
-                    : this.liteLayout
-                  : entryPoint === "shadeWaterFinish"
-                    ? this.waterFinishLayout
-                    : entryPoint === "main" ||
-                        entryPoint === "shadeMark" ||
-                        entryPoint === "shadeLiteFinish" ||
-                        entryPoint === "shadeStars" ||
-                        entryPoint === "skyFill" ||
-                        entryPoint === "discs"
-                      ? this.mainLayout
-                      : entryPoint === "lut"
-                        ? this.lutLayout
-                        : entryPoint === "aerial"
-                          ? this.aerialLayout
-                          : this.tracePipeLayout,
+              : entryPoint === "shadeLiteBare"
+                ? this.liteDeferred
+                  ? this.liteMatLayout
+                  : this.liteLayout
+                : entryPoint === "shadeLiteLight" || entryPoint === "shadeLiteLightBare"
+                  ? this.liteLightLayout
+                  : // (the water's — the staged water's first step —: shadeLite's layout, its surface to liteOut for the finishing pass)
+                    entryPoint === "shadeWater" || entryPoint === "shadeWaterOpen"
+                    ? this.waterReflDefer
+                      ? this.waterLayout
+                      : this.liteLayout
+                    : entryPoint === "shadeWaterFinish"
+                      ? this.waterFinishLayout
+                      : entryPoint === "main" ||
+                          entryPoint === "shadeMark" ||
+                          entryPoint === "shadeLiteFinish" ||
+                          entryPoint === "shadeStars" ||
+                          entryPoint === "skyFill" ||
+                          entryPoint === "discs"
+                        ? this.mainLayout
+                        : entryPoint === "lut"
+                          ? this.lutLayout
+                          : entryPoint === "aerial"
+                            ? this.aerialLayout
+                            : this.tracePipeLayout,
         compute: {
           module,
           // (the sky's discs: main's own, its sky's layer and its ground compiled out — DISC_ONLY)
@@ -8140,6 +8232,9 @@ export class Renderer {
   /** the profile's traced kernels lean — the near ground's sub-pixel detail out (NEAR_DETAIL), the raster drawing it (P4);
    *  false: the whole near ground in them, as before */
   leanMain = true;
+  /** the Earth's ground past the raster's rings drawn by the raster too (terrain-raster.ts farFs), the profile's main without any of
+   *  the near Earth's ground (NEAR_GROUND); false — before the first compile, a comparison —: main marches it, a ray a block */
+  farGround = true;
   /** the light probe coarse — the near ground's sub-pixel detail out of env, whatever the scene (P5); false: as before */
   coarseProbe = true;
   /** the Earth-raster profile's kernels without the other universe's code — the wormhole, Gargantua's metric and disk: from
@@ -8150,6 +8245,15 @@ export class Renderer {
   /** the sky's discs in their own kernel (main compiled with DISC_ONLY — TERRE-UNREAL U9); false: in main's layers z ≥ 1, one
    *  compile less (docs/PLAN-LEAN-TRACER-KERNELS.md P6) */
   discsKernel = true;
+  /** … for a key: the Earth's raster's alone, and not in its profile, main without the near ground (NEAR_GROUND, farGround) as small
+   *  as theirs — one kernel, the discs its layers z ≥ 1 */
+  private discsOwn(key: number): boolean {
+    if (!this.earthRasterKey(key)) return false;
+    const lean = tracerConstants(key, "main", { rasterHint: this.rasterHint, farGround: this.farGround }).NEAR_GROUND === 0;
+    return this.discsKernel && !(lean && this.discsInMain);
+  }
+  /** the discs in that lean main; false — before the first compile, a comparison —: their own kernel there too */
+  discsInMain = true;
   /** the near body's kind in the key (NEAR_KIND — P7): false, every near path in the camera's kernels, as before */
   nearKinds = true;
   /**
@@ -8903,7 +9007,7 @@ export class Renderer {
     // (the Earth raster's sky discs — TERRE-UNREAL U9 —: not over another world's, whose sky main traces whole)
     const discs = !quality && this.rasterLiteNow && !this.bodyRasterNow && t === this.live ? this.discRects(t) : [];
     // (their own kernel once in — TERRE-UNREAL U9 —: a pass after the sky's, else main's layers z ≥ 1)
-    const discsPipe = discs.length && this.discsKernel ? this.traceVariant("discs") : null;
+    const discsPipe = discs.length && this.discsOwn(this.featureKey) ? this.traceVariant("discs") : null;
     const gx = Math.max(1, Math.ceil(x / 8)),
       gy = Math.max(1, Math.ceil(y / 8));
     let dgx = 1,
@@ -9164,20 +9268,52 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       const bh = rate >= 16 ? 4 : rate > 2 ? 2 : 1;
       const gx = Math.ceil(Math.ceil(t.width / bw) / 8),
         gy = Math.ceil(Math.ceil(t.height / bh) / 8);
+      const pair = this.liteFinishOf.get(lite);
+      // (its tiles sorted first — system/lite-tiles.ts —: the bare ground's to their lighter kernel, the sky's to none)
+      const view = this.terrainRaster?.view;
+      if (pair?.tiles) {
+        this.liteTiles ??= new LiteTiles(this.device, this.paramBuf, PARAMS.runways);
+        // (its own small pipelines, asked at its making: a few ms)
+        if (!this.liteTiles.ready || !view) return;
+        const lists = this.liteTiles.encode(enc, this.prof.pass("earth lite: tiles"), t.liteTiles, {
+          width: t.width,
+          height: t.height,
+          block: [bw, bh],
+          bare: this.liteBareOn && !!pair.bare,
+          seen: hint,
+          view,
+          stamps: t.stamps,
+        });
+        if (!lists) return;
+        t.liteTiles = lists;
+      }
       const lp = enc.beginComputePass(this.prof.pass("earth lite (raster)"));
       lp.setPipeline(lite);
       lp.setBindGroup(0, this.hintBindFor(t, hint));
       lp.setBindGroup(1, this.liteDeferred ? lb.mat! : lb.lite);
-      lp.dispatchWorkgroups(gx, gy);
+      if (pair?.tiles) {
+        lp.dispatchWorkgroupsIndirect(t.liteTiles!.out, 16);
+        if (this.liteBareOn && pair.bare) {
+          lp.setPipeline(pair.bare.material);
+          lp.dispatchWorkgroupsIndirect(t.liteTiles!.out, 0);
+        }
+      } else lp.dispatchWorkgroups(gx, gy);
       lp.end();
-      const pair = this.liteFinishOf.get(lite);
       // (deferred — withLiteDeferred —: the light's kernel over the material's record)
       if (pair?.light) {
         const gp = enc.beginComputePass(this.prof.pass("earth lite: light"));
         gp.setPipeline(pair.light);
         gp.setBindGroup(0, this.hintBindFor(t, hint));
         gp.setBindGroup(1, lb.light!);
-        gp.dispatchWorkgroups(gx, gy);
+        // (over the material's tiles, the same lists: the whole kernel's — every one but the sky's while the bare ones' are not in —,
+        // then the bare ground's)
+        if (pair.tiles) {
+          gp.dispatchWorkgroupsIndirect(t.liteTiles!.out, 16);
+          if (this.liteBareOn && pair.bare?.light) {
+            gp.setPipeline(pair.bare.light);
+            gp.dispatchWorkgroupsIndirect(t.liteTiles!.out, 0);
+          }
+        } else gp.dispatchWorkgroups(gx, gy);
         gp.end();
       }
       // (its finishing pass — the air and the clouds before the surfaces it left in liteOut: tracer-source.ts withLiteSplit)
@@ -13578,8 +13714,10 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
 
       shadeMark: t("the ground's rays"),
       shadeLite: t("the ground's material"),
+      shadeLiteBare: t("the ground's material"),
       shadeLiteFinish: t("the ground's material"),
       shadeLiteLight: t("the ground's material"),
+      shadeLiteLightBare: t("the ground's material"),
       shadeWater: t("the water"),
       shadeStars: t("the stars"),
       discs: t("the sky's discs"),
@@ -15298,6 +15436,18 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       (label, descriptor) => this.prof.pass(label, descriptor),
       trees ? (pass) => this.sceneryRaster!.draw(pass) : undefined,
       (this.lastRings = this.terrainRings(frame, level, window, target, s)),
+      // (past the last ring, or the patch alone: a mark one coarser — a seam, a step more of tolerance)
+      this.farGround
+        ? (last) =>
+            terrainFarFrame(
+              this.lastNear!,
+              last?.frame ?? frame,
+              last?.window ?? window,
+              last?.level ?? level,
+              rasterGroundCode((last?.rank ?? 0) + 1, (last?.step ?? 0) + 1),
+              (last?.rank ?? 0) + 1,
+            )
+        : null,
     );
     // (the scenery's params when its raster ran this frame: its buildings cast into the cascades — Q4 S1)
     this.sunScp = trees ? this.earthScenery.params() : null;

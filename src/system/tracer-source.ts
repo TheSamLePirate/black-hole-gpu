@@ -153,6 +153,8 @@ export const LITE_MAT_IN = [18, 19, 20, 21] as const;
  * compiled out, −11 to −12.5 ms over a forest): its material and its light two kernels — shadeLite ends writing the material's
  * record (liteMaterial → liteMatStore, the pixel marked RASTER_MAT), shadeLiteLight reads it back, lights it (liteLight) and
  * finishes as shadeLite did (liteEpilogue). Where the device takes the record's four more textures; shadeLite whole otherwise.
+ * (The bare ground's kernel — LITE_TILES 2, a third of the code — tried whole, 23 Dec 2026, M1 Max: its material and light 0.83 of the
+ * whole kernels' at 11 km against 0.72 in two passes, 0.75 against 0.66 at night. Deferred too.)
  */
 export function withLiteDeferred(trace: string, supported: boolean): string {
   const marker = /\/\/ BEGIN_LITE_SURFACE[\s\S]*?\/\/ END_LITE_SURFACE/;

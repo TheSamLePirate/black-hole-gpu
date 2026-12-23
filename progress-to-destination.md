@@ -25,11 +25,13 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 23 déc. 02:45 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 23 déc. 07:00 UTC)
 
-**Shaders de la Terre plus légers (23 déc., branche `worktree-shaders-legers`, demande de Sam)** — lot 1 fait : le noyau `shade`,
-compilé et jamais lancé, est retiré ; les noyaux de la Terre raster à froid passent de 48,2 à 38,6 s sur M1 Max, image égale au bruit
-près. Non mesuré sous Windows. Suite : le sol lointain hors de `main` (lot 2), puis la sonde `env` (lot 3).
+**Shaders de la Terre plus légers (23 déc., branche `worktree-shaders-legers`, demande de Sam)** — trois lots faits, mesurés sur M1 Max.
+**Compilation à froid de la Terre raster : 46,1 → 25,2 s.** **Image entière : −24 % à 3 km sur les Alpes (22,1 → 16,8 ms, les 60 Hz de
+l'écran), −11 % à l'aéroport de Nice, −17 % de nuit, −10 % en mer**, à image égale au bruit près ; le halo de roche sur le ciel au bord des
+crêtes a disparu. Comment : le sol lointain par le raster, les astres dans `main`, le sol nu dans ses propres noyaux par tuiles. Non
+mesuré sous Windows ni sur kerr-mini.
 
 **Usine de données (22 déc., analyse + U0)** — [ANALYSE-USINE-DONNEES](docs/ANALYSE-USINE-DONNEES-2026-12-22.md). U0 a été
 mesuré sur M1 Max : le paquet Luxembourg retire de 3 à 10 fois le calcul des cellules et donne 2,5 fois plus de triangles
@@ -290,6 +292,33 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-23 07:00 UTC — Les shaders de la Terre allégés, lots 2 et 3 : le sol lointain au raster, le sol nu dans ses noyaux (§7, §8 ; demande de Sam)
+
+- Contribution à la destination : les 60 images/s sans rien retirer de l'image (§8), des compilations deux fois plus courtes, et une
+  responsabilité de moins au traceur : il ne dessine plus aucun sol de la Terre proche dans le profil raster (§7).
+- Réalisé, lot 2 : au-delà des anneaux du cache de relief, le sol est un maillage autour de la caméra (`terrain-raster.ts` `farVs`/`farFs`,
+  320 azimuts × 128 distances), ombré comme le reste ; `main` perd la marche du relief et son ombrage (`NEAR_GROUND` 0) et dessine
+  lui-même les astres (`discs` n'est plus compilé là) ; les autres mondes ne compilent plus l'eau, les étoiles ni les nuages de la Terre.
+- Réalisé, lot 3 : l'écran trié par tuiles de 8 × 8 (`system/lite-tiles.ts`) ; celles sans arbre, pont, bâtiment ni piste vont à
+  `shadeLiteBare` et `shadeLiteLightBare`, compilés sans ce code, par lancements indirects ; le ciel n'en lance aucun. La sonde `env` lit la
+  lumière du Soleil dans sa table au lieu de la marcher.
+- Preuves, mesuré (M1 Max, 23 déc.) : compilation à froid 46,1 → 25,2 s (`kernel-cold`, 2 tours ; `main` 12,1 → 4,0). Image entière dans la
+  même page, tours alternés : tableau de GRAPHICS-PIPELINE (« L'image entière, avant / après »). ꟻLIP avant/après égal au témoin sur six
+  vues sur sept ; à 3 km 0,8 % des pixels changent, tous sur les crêtes : le halo de roche sur le ciel n'y est plus
+  ([planche](docs/progress/shaders-legers/cretes-3km-2026-12-23.jpg)). Le sol lointain ne rampe pas (`probes/far-ground-steps`, dix pas
+  de 40 m : 0,029 contre 0,028 pour l'ancienne marche ; pas de témoin positif, donc indicatif). Aux télescopes, les astres dans `main` :
+  48,7 ms contre 50,8. En jeu : `raster-governor`, `runway-mesh`, `body-raster` (quatre mondes) passent sur le code final ;
+  `eclipse-raster`, `disc-cost` et `far-ground-steps`, avant le noyau de lumière du sol nu. `check-wgsl` 112/112. Tests unitaires : 5 028 passent, 1 échec (une garde textuelle de
+  `bridge-material`, mise à jour, passe). `check:explore` 37/37, `check:proofs`.
+- Essayé et retiré : matériau et lumière du sol nu en un seul noyau, plus lent que deux (les registres).
+- Limites : à ×1 l'écran borne l'image à 16,6 ms, le gain à 11 et 60 km ne se lit qu'à ×1,4 (−15 %, −10 %). Contre `4c0425a47` d'une page à
+  l'autre, l'image gagne moins (0 à 2,2 ms), pour la même raison et parce que le GPU baisse sa fréquence. À 60 km, le sol lointain
+  ombré par le matériau reprend presque ce que `main` a rendu. Le bord du globe est un peu plus net. La table du Soleil de `env` n'est pas
+  comparée nombre à nombre à l'ancienne marche. Non mesuré sur louis-pc (injoignable) ni sur kerr-mini (absent).
+- Vu au passage, non corrigé, lu dans le code sans l'avoir vu à l'écran : l'eau est lancée en une seule rangée de tuiles ; au-delà de
+  65 535 (une mer plein cadre d'un film 4K), WebGPU ignore ce lancement.
+- Suite : la mesure sur louis-pc (froid, relance), puis `env` et `main`, encore 9 des 25 s ; à l'image, le matériau et la lumière du sol.
 
 ### 2026-12-23 02:45 UTC — Les shaders de la Terre allégés, lot 1 : le noyau `shade` retiré (§8, §18, EW2 ; demande de Sam)
 

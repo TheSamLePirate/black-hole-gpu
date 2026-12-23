@@ -182,6 +182,10 @@ override HAS_TERRAIN_RASTER: bool = false; // the raster patch's distances (syst
 // companion kernels — the raster draws the near ground; the trace draws the sky, the far ground beyond the raster's rings
 // (sub-pixel there) and, while the raster's kernels compile, a coarser ground (docs/PLAN-LEAN-TRACER-KERNELS.md P4)
 override NEAR_DETAIL: bool = true;
+// the near Earth's ground marched and shaded by the camera's rays: out of the Earth-raster profile's main — the raster draws it all,
+// the far ground past its rings too (system/terrain-raster.ts farFs) —; a ray that meets the Earth there (a frame without the
+// raster's ground) sees its day map lit by the Sun, a few lines (coarseEarth), as the waiting sky does
+override NEAR_GROUND: bool = true;
 
 // the body near the camera, for the camera's rays (main, discs): 0 any — both paths —, 1 the Earth, 2 another world with
 // air (Mars), 3 a world without air not drawn from a map (Gargantua's worlds, a star), 4 none, 5 Titan (an air world — 2's paths
@@ -1719,7 +1723,26 @@ fn edmundsCloud(q: vec3f, tSec: f32, hi: bool) -> f32 {
   return pow(cl, 1.35);
 }
 
+// a body's map (surf ≥ 4: the solar system's): longitude about the pole, latitude (linear: an sRGB view; scaled to its albedo)
+fn mapAlbedo(nrm: vec3f, surf: u32, scale: f32) -> vec4f {
+  let lon = atan2(nrm.y, nrm.x);
+  let lat = asin(clamp(nrm.z, -1.0, 1.0));
+  let m = surf - 4u;
+  let gain = select(1.0, P.hd.y, i32(m) == i32(P.hd.x));
+  // (Jupiter's and Saturn's clouds moving: giantAlbedo, where their discs are drawn — planetShade)
+  let t = planetMapAt(m, vec2f(0.5 + lon / TAU, 0.5 - lat / PI));
+  return vec4f(min(t * scale * gain, vec3f(0.95)), f32(surf));
+}
+// (the Earth near — NEAR_KIND 1 —: the solar system's bodies, by their maps; Gargantua's worlds, beyond the wormhole's mouth by
+// Saturn, a thousandth of a pixel from there: their biomes, seas and ice — 1 000 lines a copy, four or five copies a kernel — out of
+// its kernels, an even grey for them)
 fn planetAlbedo(k: u32, qb: vec3f, tEm: f32) -> vec4f {
+  let b2 = bodies[BV * k + 2u];
+  if (NEAR_KIND != 1u) { return worldAlbedo(k, qb, tEm); }
+  if (b2.z < 3.5) { return vec4f(vec3f(0.3), b2.z); }
+  return mapAlbedo(qb, u32(b2.z), b2.y);
+}
+fn worldAlbedo(k: u32, qb: vec3f, tEm: f32) -> vec4f {
   let b2 = bodies[BV * k + 2u];
   let nrm = qb;
   let q = qb * 3.0 + vec3f(b2.w);
@@ -1940,14 +1963,7 @@ fn planetAlbedo(k: u32, qb: vec3f, tEm: f32) -> vec4f {
       EDM_WATER_ORB *= 1.0 - cl * 0.94;
     }
   } else if (surf >= 4u) {
-    // its map: longitude about the pole, latitude (linear: an sRGB view; scaled to its albedo)
-    let lon = atan2(nrm.y, nrm.x);
-    let lat = asin(clamp(nrm.z, -1.0, 1.0));
-    let m = surf - 4u;
-    let gain = select(1.0, P.hd.y, i32(m) == i32(P.hd.x));
-    // (Jupiter's and Saturn's clouds moving: giantAlbedo, where their discs are drawn — planetShade)
-    let t = planetMapAt(m, vec2f(0.5 + lon / TAU, 0.5 - lat / PI));
-    return vec4f(min(t * b2.y * gain, vec3f(0.95)), f32(surf));
+    return mapAlbedo(nrm, surf, b2.y);
   } else {
     let band = 0.5 + 0.5 * sin(nrm.z * 22.0 + 2.0 * gnoise(q * vec3f(1.0, 1.0, 4.0)));
     alb = mix(vec3f(0.72, 0.62, 0.45), vec3f(0.9, 0.84, 0.7), band);
@@ -14134,10 +14150,17 @@ fn earthLookCompose(ro: vec3f, rd: vec3f, tHit: f32, Ls: vec3f, E: vec3f, jit: f
   o.T = select(cloudsDirectT(alpha) * air.T, vec3f(0.0), tHit > 0.0);
   return o;
 }
+// the Earth's day map lit by the Sun at a squashed unit point q (Ls: the Sun squashed) — the ground where nothing finer draws it
+fn coarseEarth(q: vec3f, Ls: vec3f, E: vec3f) -> vec3f {
+  let gq = geoQ(q);
+  let A = textureSampleLevel(earthCube, bgSamp, eCube(gq), 0.0).rgb * P.earth2.z;
+  return A / PI * E * max(dot(gq, airPhysicalDirection(Ls)), 0.0);
+}
 fn earthLook(k: u32, ro: vec3f, rd: vec3f, tHit: f32, Ls: vec3f, E: vec3f, gx: vec3f, gy: vec3f, fp0: f32, fpK: f32, jit: f32, volume: bool) -> EarthLook {
   let s = earthLookSky(k, ro, rd, tHit, Ls, E, gx, gy, fp0, fpK, jit, volume);
   var G = vec3f(0.0);
-  if (!DISC_ONLY && tHit > 0.0) {
+  if (!DISC_ONLY && !NEAR_GROUND && tHit > 0.0) { G = coarseEarth(normalize(ro + rd * tHit), Ls, E); }
+  if (!DISC_ONLY && NEAR_GROUND && tHit > 0.0) {
     let ph = ro + rd * tHit;
     let q = normalize(ph);
     let fp = fp0 + fpK * tHit;
@@ -14424,7 +14447,7 @@ fn earthNear(look: vec3f, rnd: f32, k: u32) -> EarthNear {
   let mirUp = nearEarth(k) && mirageEscapes(look);
   if (mirUp) { t = -1.0; }
   // (the discs' kernel: no ground marched — DISC_ONLY)
-  if (!DISC_ONLY && nearEarth(k) && earthOn() && length(ro) < 1.5 && !mirUp) {
+  if (!DISC_ONLY && NEAR_GROUND && nearEarth(k) && earthOn() && length(ro) < 1.5 && !mirUp) {
     t = -3.0;
     // (the raster patch's distance, the ground there found by two reads and a refinement instead of a march)
     if (HAS_TERRAIN_RASTER && RHINT > 0.0 && P.walk[0].w < 0.5) {
@@ -17304,6 +17327,28 @@ fn waterTilePixel(wid: vec3u, lid: vec3u) -> vec3u {
   let t = stamps[screenTileBase() + wid.x];
   return vec3u((t % screenTilesX()) * 8u + lid.x, (t / screenTilesX()) * 8u + lid.y, 0u);
 }
+// The ground's material by the screen's tiles (system/lite-tiles.ts, renderer encodeLite), shadeLite compiled twice: 1 the whole kernel,
+// over the tiles where the scenery or a runway stands; 2 the bare ground's, over the others — the trees', bridges', buildings' and
+// runways' code out of it: on an Apple GPU a kernel pays for the code it holds, 2.7 ms of the 6.4–10.6 over the Alps (M1 Max, 23 Dec
+// 2026) —; 0 launched over the whole screen (another world's ground). The sky's tiles launch nothing.
+override LITE_TILES: u32 = 0u;
+// (a thread's place on the pattern's grid — a thread a pixel shaded —: its tile from the list, the bare ones from its start, the others
+// from its end, launched in rows of 1 024; a spare thread past the count: LITE_NO_TILE. The list and its two counts take the water's
+// place at the stamps' tail until the water's own is made)
+const LITE_NO_TILE = 0xffffffffu;
+fn liteTilePixel(wid: vec3u, lid: vec3u) -> vec3u {
+  let base = screenTileBase();
+  let bare = LITE_TILES == 2u;
+  let i = wid.y * 1024u + wid.x;
+  if (i >= stamps[base - select(1u, 2u, bare)]) { return vec3u(LITE_NO_TILE, 0u, 0u); }
+  let rate = rasterRate();
+  let block = vec2u(select(select(1u, 2u, rate >= 2u), 4u, rate >= 8u), select(select(1u, 2u, rate >= 4u), 4u, rate >= 16u));
+  let grid = (vec2u(P.res.xy) + block - 1u) / block;
+  let across = (grid.x + 7u) / 8u;
+  let n = across * ((grid.y + 7u) / 8u);
+  let t = stamps[base + select(n - 1u - i, i, bare)];
+  return vec3u((t % across) * 8u + lid.x, (t / across) * 8u + lid.y, 0u);
+}
 // a raster pixel's frame jitter (shadeLite, shadeWater alike)
 fn liteJitter(gid: vec2u) -> vec2f {
   if ((P.frame.z & FLAG_TEMPORAL) == 0u) { return vec2f(0.0); }
@@ -17904,7 +17949,7 @@ fn liteMaterial(gq: vec3f, q: vec3f, ph: vec3f, rd: vec3f, look: vec3f, tM: f32,
   let mu0 = dot(gq, Li);
   let mu0g = dot(gq, Lp);
   let dirW = toBody(look);
-  let mesh = atMesh(at);
+  let mesh = LITE_TILES != 2u && atMesh(at);
   // (near, over a survey's relief — the IGN's —: its own slopes, read in its grid at the point's anchored place; the mesh's
   // triangles are flat, their facets a metre each from a person's height, in bands)
   let fpM = fp * EARTH_RM;
@@ -17926,7 +17971,7 @@ fn liteMaterial(gq: vec3f, q: vec3f, ph: vec3f, rd: vec3f, look: vec3f, tM: f32,
   SC_APRON = false;
   // (review A6: a deck's road walked only where its paint shows — a pixel under 2 m, within 2.5 km —, its own segments alone; farther
   // the deck's plain carriageway)
-  let onBridgeDeck = atBridgeMesh(at) && dot(n, gq) > 0.55;
+  let onBridgeDeck = LITE_TILES != 2u && atBridgeMesh(at) && dot(n, gq) > 0.55;
   let deckWalk = onBridgeDeck && fpM < 2.0 && tM < 2500.0;
   SC_ON_BRIDGE = onBridgeDeck;
   if (HAS_SCENERY && (!mesh || deckWalk) && !isTree && (liteSkip() & 134217728u) == 0u) {
@@ -18008,27 +18053,25 @@ fn liteMaterial(gq: vec3f, q: vec3f, ph: vec3f, rd: vec3f, look: vec3f, tM: f32,
   // (a runway — its paving, markings and lamps, as the tracer's ground draws them: the material's, compiled in whether a
   // runway is near or not — no other key, nothing compiled in flight —; the ground levelled under it the mesh's)
   var rwyLamps = vec3f(0.0);
-  var lvl = 0.0;
   var rwyPaved = 0.0;
   var rwyAt = vec2f(0.0);
-  if (!mesh && !isTree && rwyCount() > 0u) {
+  if (LITE_TILES != 2u && !mesh && !isTree && rwyCount() > 0u) {
     let rp = runwayPave(dirW * tM, gq, q, rd, Ls, fx, fy, A, n);
     A = rp.A;
     n = rp.n;
     rwyLamps = rp.lamps;
     rwyPaved = rp.paved;
     rwyAt = rp.at;
-    lvl = runwayGrade(gq).y;
   }
   // (Q3 — a building's own material: its leaf in the visibility — terrainRasterLeaf: its own triangles', its oriented box's —,
   // its face found there — buildingFaceAt —, the traced pipeline's look on it — buildingLook, roofLook: its walls' material,
   // storeys and bays, shops, balconies; its roof's tiles, slates, zinc, dormers; its windows lit at night —, its face's exact
   // normal; liteSkip 262144 the old material)
-  let leaf = atLeaf(at);
+  let leaf = select(atLeaf(at), 0u, LITE_TILES == 2u);
   var bldS = 0.0;
   var bldE = vec3f(0.0);
   var bldAO = 1.0;
-  if (leaf > 0u && P.scenery[0].w > 0.5) {
+  if (LITE_TILES != 2u && leaf > 0u && P.scenery[0].w > 0.5) {
     let rb = rasterBuilding(leaf, dirW, tM, A);
     A = rb.albedo;
     n = rb.normal;
@@ -18088,7 +18131,7 @@ fn liteMaterial(gq: vec3f, q: vec3f, ph: vec3f, rd: vec3f, look: vec3f, tM: f32,
     }
   }
   // (Q8 D1: a wind turbine — its tower, nacelle and blades: a white matte paint, no windows)
-  if (atTurbine(at)) {
+  if (LITE_TILES != 2u && atTurbine(at)) {
     A = vec3f(0.7, 0.71, 0.72) * P.earth2.z;
     glass = 0.0;
     // (a tagged part — a turbine, a car, a notable bridge's tower or girder, a wall, a fence, a pool — has no window: the lit windows
@@ -18150,14 +18193,14 @@ fn liteMaterial(gq: vec3f, q: vec3f, ph: vec3f, rd: vec3f, look: vec3f, tM: f32,
     }
   }
   // (a pylon: galvanised steel, weathered)
-  if (atPylon(at)) {
+  if (LITE_TILES != 2u && atPylon(at)) {
     A = vec3f(0.33, 0.34, 0.35) * P.earth2.z;
     glass = 0.0;
     bldE = vec3f(0.0);
   }
   // (Q7 L9: the season's snow on what stands — the roofs facing up, the tops of the trees' crowns — as on the ground about
   // them: the same line, the same season (seasonSnow, taken flat — the roof's own tilt the cover's); a crown holds less)
-  if ((mesh || leaf > 0u || isTree) && (TUNE_SC_SKIP & 1024u) == 0u) {
+  if (LITE_TILES != 2u && (mesh || leaf > 0u || isTree) && (TUNE_SC_SKIP & 1024u) == 0u) {
     let up = dot(n, gq);
     let sn = seasonSnow(gq, gq, max(airHeight(ph) - geoidN(gq), 0.0), Ls, vec3f(0.5), 0u);
     let kU = select(smoothstep(0.5, 0.9, up), 0.6 * smoothstep(0.2, 0.8, up), isTree);
@@ -18169,7 +18212,7 @@ fn liteMaterial(gq: vec3f, q: vec3f, ph: vec3f, rd: vec3f, look: vec3f, tM: f32,
   var wetS = 0.0;
   var ripple = 0.0;
   // (PLAN-J8 J8-RP RP10, PLAN-PONT-ROUTES-AAA PR4: road's carriageway on ground and on bridge deck)
-  let isBridgeRoad = atBridgeMesh(at) && dot(n, gq) > 0.55;
+  let isBridgeRoad = LITE_TILES != 2u && atBridgeMesh(at) && dot(n, gq) > 0.55;
   let roadPaved = select(0.0, select(sv.cover, 1.0, isBridgeRoad), (sv.kind == 1.0 && !mesh && !isTree) || isBridgeRoad) * (1.0 - min(rwyPaved, 1.0));
   let paved = max(rwyPaved, roadPaved);
   let pavedAt = select(rwyAt, SC_AT, rwyPaved <= 0.0);
@@ -18275,8 +18318,9 @@ fn liteLight(gq: vec3f, q: vec3f, tM: f32, fx: vec3f, fy: vec3f, hG: f32, look: 
   let mu0 = dot(gq, Li);
   let mu0g = dot(gq, Lp);
   let dirW = toBody(look);
-  let mesh = atMesh(at);
-  let leaf = atLeaf(at);
+  // (LITE_TILES 2: the bare ground, nothing standing on it — the trees', the walls', the lamps' light out of its kernel)
+  let mesh = LITE_TILES != 2u && atMesh(at);
+  let leaf = select(atLeaf(at), 0u, LITE_TILES == 2u);
   // (liteSkip 4096: the Sun's and the sky's light plain — their transmittances and shadows not read: a measure)
   let plainLight = (liteSkip() & 4096u) != 0u;
   // (EsunAir: through the air; Esun: and the eclipse's share — the direct light's and the bounce's)
@@ -18322,13 +18366,13 @@ fn liteLight(gq: vec3f, q: vec3f, tM: f32, fx: vec3f, fy: vec3f, hG: f32, look: 
   // (a tree: lit as windsockShade lights it — the Sun on its face, six tenths of the sky, not the ground's open sky and
   // bounce: they lit the crowns yellow —, its crown's underside in its own shade (the carving's occlusion, left out here),
   // the light through its thin edge against the Sun)
-  if (isTree) {
+  if (LITE_TILES != 2u && isTree) {
     let ao = 0.5 + 0.5 * clamp(0.5 + 0.5 * dot(n, gq), 0.0, 1.0);
     let rim = 1.0 - abs(dot(n, dirW));
     G = A / PI * (Eg * max(dot(n, Li), 0.0) * sqrt(ao) + sky * 0.6 * ao)
       + WS_T / PI * Eg * max(-dot(n, Li), 0.0) * rim * (0.3 + 0.7 * pow(max(dot(dirW, Li), 0.0), 4.0));
   }
-  if (glass > 0.0) {
+  if (LITE_TILES != 2u && glass > 0.0) {
     let F = 0.04 + 0.96 * pow(1.0 - clamp(abs(dot(n, dirW)), 0.0, 1.0), 5.0);
     G += glass * F * sky * 1.5 / PI;
   }
@@ -18350,7 +18394,7 @@ fn liteLight(gq: vec3f, q: vec3f, tM: f32, fx: vec3f, fy: vec3f, hG: f32, look: 
   }
   // (a building's glass, its zinc: the sky mirrored at a grazing look and the Sun's glint — windsockShade's —; its windows lit
   // at night)
-  if (bldS > 0.0) {
+  if (LITE_TILES != 2u && bldS > 0.0) {
     let c = clamp(-dot(dirW, n), 0.0, 1.0);
     let F = bldS + (1.0 - bldS) * pow(1.0 - c, 5.0);
     let r = reflect(dirW, n);
@@ -18422,7 +18466,7 @@ fn liteLight(gq: vec3f, q: vec3f, tM: f32, fx: vec3f, fy: vec3f, hG: f32, look: 
   }
   // (Q8 L10: the streets' lamps on the buildings' walls by them — their pools' light where the wall stands, three tenths of the ground's (half lit the walls brighter than the street, +65 % to the night's mean):
   // a wall faces the lamp across the street, not under it; a lit town, at night, near)
-  if (mesh && nearL && dark > 0.0 && lamp > 0.02) {
+  if (LITE_TILES != 2u && mesh && nearL && dark > 0.0 && lamp > 0.02) {
     let pl = sceneryLampLight(xyL);
     // (a pool lights the wall's foot: the lamp's head ~8 m up, its light on the wall falling with the height over it — a tower
     // lit whole by the pools at its foot stood white up to its top over Manhattan at night, brighter than its windows — Sam,
@@ -18436,7 +18480,7 @@ fn liteLight(gq: vec3f, q: vec3f, tM: f32, fx: vec3f, fy: vec3f, hG: f32, look: 
   }
   G += rwyLamps * (luminance(E) / PI) * mix(mix(0.6, 8.0, P.runways[17].y), RWY_LAMPS_NIGHT, dark);
   // (Q8 D1: a car's lamps at night — its headlights warm white, its tail lights red)
-  {
+  if (LITE_TILES != 2u) {
     let cg = atTag(at);
     // (PLAN-J8 J8-L: a far one's light its share of the pixel — the tag's fraction over 0.45 —; a near one's whole)
     if (cg > 4.99 && cg < 6.5) {
@@ -18459,7 +18503,7 @@ fn liteLight(gq: vec3f, q: vec3f, tM: f32, fx: vec3f, fy: vec3f, hG: f32, look: 
     }
   }
   // (Q8 D1: a wind turbine's obstruction light — red at night, white by day, 40 flashes a minute, every farm in step)
-  if (atLamp(at)) {
+  if (LITE_TILES != 2u && atLamp(at)) {
     let on = select(0.0, 1.0, fract(P.runways[17].x / 1.5) < 0.35);
     // (a 2 kcd-class light, its block widened to a pixel and a half: its glow ~1 % of a runway lamp's per pixel: red, not burnt white)
     G += vec3f(1.0, 0.06, 0.03) * (luminance(E) / PI) * RWY_LAMPS_NIGHT * 0.012 * dark * on;
@@ -18844,7 +18888,13 @@ fn liteMatStore(px: vec2u, m: LiteMat, tM: f32, isTree: bool, bo: bool, wat: vec
 // and footprint found again as shadeLite found them, its water from the record —, lit (liteLight), its last touches and its finish
 // (liteEpilogue: its surface to liteOut for shadeLiteFinish)
 @compute @workgroup_size(8, 8)
-fn shadeLiteLight(@builtin(global_invocation_id) gp: vec3u) {
+fn shadeLiteLight(@builtin(global_invocation_id) at0: vec3u, @builtin(workgroup_id) wid: vec3u, @builtin(local_invocation_id) lid: vec3u) {
+  // (by the screen's tiles, as shadeLite: the whole kernel's, the bare ground's — LITE_TILES)
+  var gp = at0;
+  if (LITE_TILES != 0u) {
+    gp = liteTilePixel(wid, lid);
+    if (gp.x == LITE_NO_TILE) { return; }
+  }
   // (the rate's pattern — J5-6 —: its threads packed as shadeLite's)
   let rate = rasterRate();
   let gid = select(gp, vec3u(rasterPixel(gp.xy, rate, P.frame.x), 0u), rate > 1u);
@@ -18891,9 +18941,9 @@ fn shadeLiteLight(@builtin(global_invocation_id) gp: vec3u) {
   let fy = earthFootOn(q, rd, squashed(toBody(P.camUp.xyz), ab), fp, nFoot);
   let at = rasterAttrAt(centre, k);
   let flags = u32(p1.z);
-  let isTree = (flags & 1u) != 0u;
-  let mesh = atMesh(at);
-  let bo = !isTree && (mesh || atLeaf(at) > 0u);
+  let isTree = LITE_TILES != 2u && (flags & 1u) != 0u;
+  let mesh = LITE_TILES != 2u && atMesh(at);
+  let bo = LITE_TILES != 2u && !isTree && (mesh || atLeaf(at) > 0u);
   var m: LiteMat;
   m.A = p0.xyz;
   m.n = octDecode(p1.xy);
@@ -18919,7 +18969,12 @@ fn shadeLiteLight(@builtin(global_invocation_id) gp: vec3u) {
   liteEpilogue(gid.xy, idx, centre, pos, G, rd, tH, tM, Ls, E, k, mesh, isTree, wat, gq, hG, at);
 }
 @compute @workgroup_size(8, 8)
-fn shadeLite(@builtin(global_invocation_id) gp: vec3u, @builtin(workgroup_id) wid: vec3u) {
+fn shadeLite(@builtin(global_invocation_id) at0: vec3u, @builtin(workgroup_id) wid: vec3u, @builtin(local_invocation_id) lid: vec3u) {
+  var gp = at0;
+  if (LITE_TILES != 0u) {
+    gp = liteTilePixel(wid, lid);
+    if (gp.x == LITE_NO_TILE) { return; }
+  }
   var gid = gp;
   let W = u32(P.res.x);
   let H = u32(P.res.y);
@@ -18970,11 +19025,11 @@ fn shadeLite(@builtin(global_invocation_id) gp: vec3u, @builtin(workgroup_id) wi
   if (tM <= 0.0) { tM = terrainRasterHint(centre); }
   let ray = rasterRay(pos, k);
   // (a bridge's box here: its deck met before the ground — the exact test, the scenery's BVH —, the rays' kernel's pixel)
-  if (HAS_SCENERY && terrainRasterBridge(centre) && sceneryDeckBefore(normalize(toBody(ray.look)), max(tM - 0.3, 0.0))) { return; }
+  if (LITE_TILES != 2u && HAS_SCENERY && terrainRasterBridge(centre) && sceneryDeckBefore(normalize(toBody(ray.look)), max(tM - 0.3, 0.0))) { return; }
   // (a tree the raster drew here — U2 —: met along the ray before the ground, its point the surface; missed, the ground's)
   var isTree = false;
   let treeId = terrainRasterId(centre);
-  if (treeId != 0u && (liteSkip() & 64u) == 0u) {
+  if (LITE_TILES != 2u && treeId != 0u && (liteSkip() & 64u) == 0u) {
     // (four per-pixel draws, the frame's — the blue noise's channels, independent —: the impostors' fade, their view's pick, their cover)
     let surface=terrainRasterTreeSurface(centre);
     var tt=-1.0;
@@ -19026,7 +19081,7 @@ fn shadeLite(@builtin(global_invocation_id) gp: vec3u, @builtin(workgroup_id) wi
   let fy = earthFootOn(q, rd, squashed(toBody(P.camUp.xyz), ab), fp, nFoot);
   // (the water first — liteWater —: a pixel of open deep sea left to shadeWater at once, its ground's material never read; the
   // sea's weight whole — under 15 km: over it shadeWater mixes the ground's colour in)
-  let meshW = terrainRasterMesh(centre);
+  let meshW = LITE_TILES != 2u && terrainRasterMesh(centre);
   var wat = vec4f(0.0);
   if (!meshW && !isTree && (liteSkip() & 1u) == 0u) {
     let dirW0 = toBody(ray.look);
@@ -19147,6 +19202,7 @@ fn waterSplit(m: f32) -> bool { return m < RASTER_SPLIT_WATER + 0.1 && m > RASTE
 override WATER_HALF: bool = true;
 // (a measure — PLAN-J5: the ground's material's ceiling at half rate, a tile in two skipped whole; the image broken)
 override TUNE_LITE_HALF_TILES: u32 = 0u;
+
 override WATER_WG_Y: u32 = 4u;
 // (WATER_HALF: the pixel beside the one shaded, left this frame — its pair —, and whether it is water: shadeWater's output written to it too)
 var<private> WATER_PAIR: vec2u = vec2u(0u);
@@ -19839,10 +19895,40 @@ fn keyLight() {
     let g1 = normalize(cross(rd, select(vec3f(0.0, 0.0, 1.0), vec3f(1.0, 0.0, 0.0), abs(rd.z) > 0.9)));
     // (N3: the clouds between the craft and the Sun from their map — every layer, the weather's too —, the air's own
     // dimming from the look along the ray with no cloud — CLOUDS_BUFFERED: none —; the map's shell beyond it)
-    let csT = select(-1.0, cloudShadowAt(nearCam()), isEarth(kn) && (TUNE_GSKIP & 8192u) == 0u);
-    if (csT >= 0.0) { CLOUDS_BUFFERED = EarthClouds(0.0, vec3f(0.0), -1.0, -1.0); }
-    let tMarch = earthLookNoGround(kn, nearCam(), rd, rd, lt.e, g1, cross(rd, g1), 0.0, rs, 0.5, false).T;
-    CLOUDS_BUFFERED = EarthClouds(-1.0, vec3f(0.0), -1.0, -1.0);
+    var csT = select(-1.0, cloudShadowAt(nearCam()), isEarth(kn) && (TUNE_GSKIP & 8192u) == 0u);
+    var tMarch = vec3f(1.0);
+    // (the Earth's probe kernel — NEAR_KIND 1 —: the ground's own model of that Sun, the transmittance table — sunThrough —: measured
+    // beside the march, within 0.2 % of it from 15:30 to 19:15 UTC on J0 (below); the march was a second copy of the whole sky — its
+    // air, its clouds — for one ray. No map of the clouds' shadow on this device: the ground's 2D cover, its shadow's strength)
+    if (NEAR_KIND == 1u) {
+      let up = geoQ(nearCam());
+      tMarch = sunThrough(airHeight(nearCam()), dot(up, normalize(toBody(L))));
+      if (csT < 0.0) {
+        let q = normalize(nearCam());
+        let hC = airHeight(nearCam());
+        let mu = dot(q, rd);
+        let slant = (rd - q * mu) / max(mu, 0.06);
+        csT = 1.0;
+        if (hC < P.earth2.x * EARTH_RM) { csT = 1.0 - 0.8 * earthCloud(normalize(q + slant * P.earth2.x), g1 * 1e-3, cross(rd, g1) * 1e-3, rd).x; }
+        // (the weather's layers near the camera in place of the map's, as on the ground — earthGround)
+        let wg = wxNear(q);
+        if (HAS_WX && wg > 0.0) {
+          csT = mix(csT, 1.0, wg);
+          for (var i = 0u; i < 3u; i++) {
+            let Y = P.wx[1u + i];
+            if (Y.z <= 0.0 || hC >= Y.y) { continue; }
+            let above = clamp((Y.y - hC) / max(Y.y - Y.x, 1.0), 0.0, 1.0);
+            let qi = normalize(q + slant * (max(0.5 * (Y.x + Y.y) - hC, 0.0) / EARTH_RM));
+            csT *= 1.0 - wg * wxLayerA(qi, i) * (1.0 - exp(-0.5 * Y.w * above / max(mu, 0.06)));
+          }
+        }
+      }
+    }
+    if (NEAR_KIND != 1u) {
+      if (csT >= 0.0) { CLOUDS_BUFFERED = EarthClouds(0.0, vec3f(0.0), -1.0, -1.0); }
+      tMarch = earthLookNoGround(kn, nearCam(), rd, rd, lt.e, g1, cross(rd, g1), 0.0, rs, 0.5, false).T;
+      CLOUDS_BUFFERED = EarthClouds(-1.0, vec3f(0.0), -1.0, -1.0);
+    }
     // (PLAN-J3 J3-1, the probe: beside the march, the ground's model of the same Sun at the camera — the transmittance table,
     // sunThrough, its height and geodetic vertical as the clouds' light reads them —, written after the key (renderer.readShipKey).
     // Measured 13 Nov 2026 on J0, 15:30 to 19:15 UTC: the two within 0.2 % — the craft's march kept)

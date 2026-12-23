@@ -48,16 +48,18 @@ const NEAR_VENUS = 6 << NEAR_KIND_SHIFT;
 const NEAR_NONE = 4 << NEAR_KIND_SHIFT;
 const NEAR_MOONS = 7 << NEAR_KIND_SHIFT;
 const NEAR_MAPPED_AIRLESS = 8 << NEAR_KIND_SHIFT;
+// (no `discs`: in the Earth-raster profile main draws them — renderer discsOwn)
 const RASTER_ENTRIES: TracerEntry[] = [
   "shadeMark",
   "shadeLite",
   "shadeLiteFinish",
+  "shadeLiteBare",
   "shadeLiteLight",
+  "shadeLiteLightBare",
   "shadeWater",
   "shadeWaterOpen",
   "shadeWaterFinish",
   "shadeStars",
-  "discs",
   "clouds",
   "skyFill",
 ];

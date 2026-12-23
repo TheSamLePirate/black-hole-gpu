@@ -91,14 +91,14 @@ function taggedPartsUnlit(src: string): boolean {
     const at = lite.indexOf(head);
     return at < 0 ? "" : lite.slice(at, lite.indexOf("}", at));
   };
-  const turbine = lite.indexOf("if (atTurbine(at)) {");
-  const pylon = lite.indexOf("if (atPylon(at)) {");
+  const turbine = lite.indexOf("if (LITE_TILES != 2u && atTurbine(at)) {");
+  const pylon = lite.indexOf("if (LITE_TILES != 2u && atPylon(at)) {");
   return (
     lit > 0 &&
     turbine > lit &&
     pylon > lit &&
-    block("if (atTurbine(at)) {").includes("bldE = vec3f(0.0);") &&
-    block("if (atPylon(at)) {").includes("bldE = vec3f(0.0);")
+    block("if (LITE_TILES != 2u && atTurbine(at)) {").includes("bldE = vec3f(0.0);") &&
+    block("if (LITE_TILES != 2u && atPylon(at)) {").includes("bldE = vec3f(0.0);")
   );
 }
 
@@ -112,7 +112,7 @@ describe("a tagged part — a bridge's tower, a wall, a turbine — or a pylon h
       const end = trace.indexOf("}", at);
       return trace.slice(0, at) + trace.slice(at, end).replace(/bldE = vec3f\(0\.0\);/, "") + trace.slice(end);
     };
-    expect(taggedPartsUnlit(strip("if (atTurbine(at)) {"))).toBe(false);
-    expect(taggedPartsUnlit(strip("if (atPylon(at)) {"))).toBe(false);
+    expect(taggedPartsUnlit(strip("if (LITE_TILES != 2u && atTurbine(at)) {"))).toBe(false);
+    expect(taggedPartsUnlit(strip("if (LITE_TILES != 2u && atPylon(at)) {"))).toBe(false);
   });
 });
