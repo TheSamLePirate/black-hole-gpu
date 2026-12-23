@@ -337,6 +337,10 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 - Mesuré, passes de rendu coupées une à une (`earth-views-ab`, ×1,4, 3 tours, image entière) : sur la côte, 33,3 et 33,6 ms pour les
   deux témoins ; sans la surface de la mer 33,3, sans bateaux ni phares 32,7, sans cartes d'ombre 33,5, sans bâtiments lointains 33,2 :
   rien au-dessus de 0,9 ms. À l'aéroport la série ne vaut rien (témoins à 55,8 et 51,6 ms) : non établi.
+- Refait à l'aéroport (11:02 UTC, ×1,4, 5 tours, médianes ; le Mac passe sous forte pression thermique pendant la série, un même réglage
+  varie de 5 à 10 ms d'un tour à l'autre ; l'arbre portait aussi les changements non committés de la session « mer en 4K ») : témoins 56,6
+  et 57,4 ms ; sans la surface de la mer 55,1, sans bateaux ni phares 54,1, sans cartes d'ombre 57,5, sans bâtiments lointains 58,7.
+  Rien de net hors des bateaux et phares (2 à 3 ms, déjà vu, du contenu visible). Piste des passes de rendu close.
 - Suite : l'eau coûte toujours environ 7 ms à l'aéroport et sur la côte, sans morceau dominant ; `env` (20,8k lignes) est le plus gros noyau.
 
 ### 2026-12-23 08:35 UTC — Terre : où passent l'aéroport et la côte ; un troisième noyau du sol essayé et retiré (§8 ; demande de Sam)
