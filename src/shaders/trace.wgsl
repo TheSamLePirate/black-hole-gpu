@@ -370,6 +370,10 @@ override TUNE_GSKIP: u32 = 0u;
 override TUNE_RING_SHINE_N: u32 = 4u;
 // (0: the coastal swell field's reading compiled out of the water's kernels — a measure of what its presence costs, PLAN-MER-WEBGPU L2)
 override TUNE_SWELL: u32 = 1u;
+// (the raster water's parts compiled out of its kernels, a measure of what each costs, its work and its presence: 2 the Sun's light and
+// shadows, 4 the sky's light, 8 the inland water, 16 its falls, 32 the ground's normal under it, 64 the wakes, 256 the sea's shading,
+// 512 the FFT's waves)
+override TUNE_WATER: u32 = 0u;
 // (the scenery's parts left out, to measure them: 1 the camera ray's buildings, 2 the trees' look, 4 the OSM surfaces under the
 // ground)
 override TUNE_SC_SKIP: u32 = 0u;
@@ -10109,8 +10113,9 @@ fn seaWake(up: vec3f, footM: f32) -> SeaWake {
       let band = smoothstep(w, 0.45 * w, ay) * max(exp(-xw / life) * churn, wash);
       // (its white water a lace drawn out along the course — the cells a metre or two, stretched aft — where the pixel
       // resolves it, its mean beyond; the bubbles under it outlast the foam: the wake's pale turquoise lane)
-      let lace = noise01(anchor + vec3i(0, 0, 6), vec3f(x / 4.5, y / 1.2, tclock * 0.03));
       let fine = smoothstep(1.5, 0.5, footM);
+      var lace = 0.0;
+      if (fine > 0.0) { lace = noise01(anchor + vec3i(0, 0, 6), vec3f(x / 4.5, y / 1.2, tclock * 0.03)); }
       let white = band * clamp(0.5 + 0.6 * pn, 0.0, 1.0);
       o.foam = max(o.foam, mix(white * 0.75, white * smoothstep(0.55 - 0.4 * white, 0.9 - 0.3 * white, lace), fine));
       o.bub = max(o.bub, smoothstep(1.3 * w, 0.5 * w, ay) * max(exp(-xw / (2.5 * life)) * churn, 1.5 * wash));
@@ -10371,7 +10376,9 @@ fn seaShade(q: vec3f, view: vec3f, light: vec3f, Eg: vec3f, sky: vec3f, under: v
     U = mix(U, P.sea[0].w, b);
     tu = P.sea[0].xyz;
     var sw: SeaWaves;
-    if (P.seafft[0].x > 0.5) {
+    if ((TUNE_WATER & 512u) != 0u) {
+      sw.n = normal;
+    } else if (P.seafft[0].x > 0.5) {
       sw = seaWavesFft(normal, tu, P.sea[1].xyz, footM);
       tailU = P.seafft[2].x;
       tailC = P.seafft[2].y;
@@ -10380,19 +10387,28 @@ fn seaShade(q: vec3f, view: vec3f, light: vec3f, Eg: vec3f, sky: vec3f, under: v
       let Jt = P.seafft[2].z;
       let u = dot(SEA_D, tu) + P.sea[2].x;
       let c = dot(SEA_D, P.sea[1].xyz) + P.sea[2].y;
-      let st = gnoiseI(vec3i(i32(P.sea[2].z) * 32, i32(P.sea[2].w) * 32, 13), vec3f(u / 9.0, c / 2.5, 0.0));
+
       // (the band about the threshold the Jacobian's own spread's share — P.seafft[2].w —: the fixed +0.1 / −0.18 it was, right for
       // the Earth's force 5 — a spread of ~0.15 —, spanned Miller's whole distribution — a knee-deep chop, spread 0.07: its sea
       // grey with foam)
       let sJ = max(P.seafft[2].w, 1e-3);
-      crest = smoothstep(Jt + 0.67 * sJ, Jt - 1.2 * sJ, sw.foam) * clamp(0.55 + 0.9 * st, 0.0, 1.0) * (1.0 - calm);
+      let folded = smoothstep(Jt + 0.67 * sJ, Jt - 1.2 * sJ, sw.foam);
+      // (each noise here and below worked out only where its weight is not nought: a pixel wider than their cells had them all for nothing)
+      var st = 0.0;
+      if (folded > 0.0) {
+        st = gnoiseI(vec3i(i32(P.sea[2].z) * 32, i32(P.sea[2].w) * 32, 13), vec3f(u / 9.0, c / 2.5, 0.0));
+      }
+      crest = folded * clamp(0.55 + 0.9 * st, 0.0, 1.0) * (1.0 - calm);
       // (the foam left lying: a lace — bubbles gathered in cells and threads a metre or so across, drawn out along the
       // wind — thinning as it fades, its holes opening first)
       let fa = vec3i(i32(P.sea[2].z) * 32, i32(P.sea[2].w) * 32, 21);
-      let lace = 0.65 * noise01(fa, vec3f(u / 3.5, c / 0.9, 0.0)) + 0.35 * noise01(fa + vec3i(0, 0, 3), vec3f(u / 1.1, c / 0.45, 0.0));
-      let thin = clamp(sw.res * 1.4, 0.0, 1.0);
       // (the lace where a pixel resolves its cells — under ~1 m —, its mean beyond: no grain)
       let fine = smoothstep(1.2, 0.4, footM);
+      var lace = 0.0;
+      if (fine > 0.0) {
+        lace = 0.65 * noise01(fa, vec3f(u / 3.5, c / 0.9, 0.0)) + 0.35 * noise01(fa + vec3i(0, 0, 3), vec3f(u / 1.1, c / 0.45, 0.0));
+      }
+      let thin = clamp(sw.res * 1.4, 0.0, 1.0);
       lying = (smoothstep(1.0 - thin, 1.15 - 0.6 * thin, lace) * thin * fine + sw.res * 0.45 * (1.0 - fine)) * (1.0 - calm);
       // (a crest breaking now — the world foam's freshness, S4 —: a dense, nearly opaque core, its edge broken by the lace)
       crest = max(crest, smoothstep(0.35, 0.9, sw.fresh) * mix(0.75, smoothstep(0.25, 0.6, lace + 0.25), fine) * 0.95 * (1.0 - calm));
@@ -10407,7 +10423,7 @@ fn seaShade(q: vec3f, view: vec3f, light: vec3f, Eg: vec3f, sky: vec3f, under: v
     vx = sw.vx * (1.0 - calm);
     fine = 1.0 - 0.5 * b;
     // (the ships' wakes: their waves, their smoothed strips)
-    wk = seaWake(normal, footM);
+    if ((TUNE_WATER & 64u) == 0u) { wk = seaWake(normal, footM); }
     n = normalize(n - wk.g * b);
     let sm = 1.0 - 0.6 * wk.calm * b;
     fine *= sm;
@@ -10547,7 +10563,9 @@ fn seaShade(q: vec3f, view: vec3f, light: vec3f, Eg: vec3f, sky: vec3f, under: v
     let wq = seaWaterOf(SEA_KD);
     let deep = Ein * wq[1] / PI;
     water = mix(under, deep, b);
-    if (!WATER_OPEN && SEA_DEPTH_W > 0.0 && SEA_DEPTH < 60.0 && (TUNE_GSKIP & 1024u) == 0u) {
+    // (its weight first: no bed seen, nothing of it worked out)
+    let bedW = b * smoothstep(0.6, 1.0, SEA_DEPTH_W) * smoothstep(0.05, 0.12, luminance(under) * PI / max(luminance(Ein), 1e-6));
+    if (!WATER_OPEN && SEA_DEPTH_W > 0.0 && SEA_DEPTH < 60.0 && (TUNE_GSKIP & 1024u) == 0u && bedW > 0.0) {
       let u = dot(SEA_D, P.sea[0].xyz) + P.sea[2].x;
       let c = dot(SEA_D, P.sea[1].xyz) + P.sea[2].y;
       let anchor = vec3i(i32(P.sea[2].z) * 32, i32(P.sea[2].w) * 32, 17);
@@ -10564,7 +10582,7 @@ fn seaShade(q: vec3f, view: vec3f, light: vec3f, Eg: vec3f, sky: vec3f, under: v
       // through a few centimetres of water, a white line round the data's edge; and where the photograph sees a bed — its
       // albedo under the water over ~0.05–0.12: a reef's, a lagoon's sand —: the coarse bathymetry's shoals — a harbour filled
       // at 1–5 m, a coast's 400 m ramp — drew turquoise banks in Sydney's dark harbour, the T7 survey)
-      water = mix(water, shallow, b * smoothstep(0.6, 1.0, SEA_DEPTH_W) * smoothstep(0.05, 0.12, luminance(under) * PI / max(luminance(Ein), 1e-6)));
+      water = mix(water, shallow, bedW);
     }
     // (another world's water — Miller's —: its body as the world has it, the bed's caustics in it — the light focused where the
     // surface converges, near)
@@ -10670,7 +10688,10 @@ fn seaShade(q: vec3f, view: vec3f, light: vec3f, Eg: vec3f, sky: vec3f, under: v
   if (SEA_ON) {
     let u = dot(SEA_D, P.sea[0].xyz) + P.sea[2].x;
     let c = dot(SEA_D, P.sea[1].xyz) + P.sea[2].y;
-    let pn = gnoiseI(vec3i(i32(P.sea[2].z) * 32, i32(P.sea[2].w) * 32, 7), vec3f(u, c, 0.0) / 8.0);
+    var pn = 0.0;
+    if (tailU < 0.0) {
+      pn = gnoiseI(vec3i(i32(P.sea[2].z) * 32, i32(P.sea[2].w) * 32, 7), vec3f(u, c, 0.0) / 8.0);
+    }
     let spots = clamp(W * 5.0 * smoothstep(0.35, 0.8, pn), 0.0, 1.0);
     if (tailU >= 0.0) {
       // (the FFT's breaking crests where it resolves them — Monahan's mean cover beyond)
@@ -10696,7 +10717,10 @@ fn seaShade(q: vec3f, view: vec3f, light: vec3f, Eg: vec3f, sky: vec3f, under: v
       // (the foam's lace — its trails broken into streaks and holes, drifting —: the inner surf no lasting sheet)
       let laceU = dot(SEA_D, P.sea[0].xyz) + P.sea[2].x;
       let laceC = dot(SEA_D, P.sea[1].xyz) + P.sea[2].y;
-      let lace = smoothstep(0.3, 0.7, noise01(vec3i(i32(P.sea[2].z) * 32, i32(P.sea[2].w) * 32, 23), vec3f(laceU * 0.45, laceC, P.time.x * P.near5.w * 0.12) / 2.5));
+      var lace = 0.0;
+      if (nearX > 0.0) {
+        lace = smoothstep(0.3, 0.7, noise01(vec3i(i32(P.sea[2].z) * 32, i32(P.sea[2].w) * 32, 23), vec3f(laceU * 0.45, laceC, P.time.x * P.near5.w * 0.12) / 2.5));
+      }
       if (swl.held > 0.5 && (swBits & 16u) == 0u) {
         // (L2 — the field's surf: where the shoaled height reaches ~0.4–0.6 of the depth (Hs's; a single wave's 0.78) the
         // crests break, the front's white trailing seaward of each, broken along it; deeper in, the height held at that limit,
@@ -10749,8 +10773,11 @@ fn seaShade(q: vec3f, view: vec3f, light: vec3f, Eg: vec3f, sky: vec3f, under: v
   if (SEA_ON) {
     let u = dot(SEA_D, P.sea[0].xyz) + P.sea[2].x;
     let c = dot(SEA_D, P.sea[1].xyz) + P.sea[2].y;
-    let bub = noise01(vec3i(i32(P.sea[2].z) * 32, i32(P.sea[2].w) * 32, 29), vec3f(u / 0.35, c / 0.35, 0.0));
-    foam *= mix(1.0, 0.85 + 0.3 * bub, smoothstep(1.0, 0.3, footM));
+    let bubW = smoothstep(1.0, 0.3, footM);
+    if (bubW > 0.0) {
+      let bub = noise01(vec3i(i32(P.sea[2].z) * 32, i32(P.sea[2].w) * 32, 29), vec3f(u / 0.35, c / 0.35, 0.0));
+      foam *= mix(1.0, 0.85 + 0.3 * bub, bubW);
+    }
     let Eb = Eg * max(dot(normal, Ls), 0.0) + sky;
     sea += Eb * vec3f(0.02, 0.075, 0.085) / PI * clamp(W * 1.5, 0.0, 1.0) * 0.5 * (1.0 - Fv);
   }
@@ -19335,7 +19362,8 @@ fn shadeWater(@builtin(workgroup_id) wid: vec3u, @builtin(local_invocation_id) l
   if (openSea) { stamps[arrayLength(&stamps) - 2u] = P.frame.x; }
   if (WATER_OPEN && !openSea) { return; }
   if (!WATER_OPEN && openSea && P.seafft[0].x > 1.5) { return; }
-  var n = rasterNormal(centre, terrainRasterHint(centre), k);
+  var n = vec3f(0.0);
+  if ((TUNE_WATER & 32u) == 0u) { n = rasterNormal(centre, terrainRasterHint(centre), k); }
   if (dot(n, n) < 0.5) { n = gq; }
   // (liteSkip 4096 — a measure, as shadeLite's —: the Sun's light plain, its shadows not read)
   // (PLAN-J3 J3-7: the water lit by the Sun the ground is — the incident one, R3 —, as liteLight: its light, its shadows and its glint;
@@ -19343,44 +19371,35 @@ fn shadeWater(@builtin(workgroup_id) wid: vec3u, @builtin(local_invocation_id) l
   let Li = incidentSun(Lp);
   let LsI = normalize(squashed(Li, ab));
   var Eg = E * sunThrough(hG, dot(gq, Li));
-  if ((liteSkip() & 4096u) == 0u) {
-    Eg = liteSun(q, gq, hG, Ls, Li, Eg * sunSeen(q * (1.0 + hG / (EARTH_RM * earthSq(q))), Ls), fx, fy, dirW, tM, n, false);
+  if ((TUNE_WATER & 2u) == 0u) {
+    if ((liteSkip() & 4096u) == 0u) {
+      Eg = liteSun(q, gq, hG, Ls, Li, Eg * sunSeen(q * (1.0 + hG / (EARTH_RM * earthSq(q))), Ls), fx, fy, dirW, tM, n, false);
+    }
   }
-  var sky = liteSky(q, hG, E, Ls, dot(gq, Lp));
-  if ((liteSkip() & 4194304u) == 0u) { sky *= earthSkyOpen(gq, hG, n); }
+  var sky = 0.1 * E;
+  if ((TUNE_WATER & 4u) == 0u) {
+    sky = liteSky(q, hG, E, Ls, dot(gq, Lp));
+    if ((liteSkip() & 4194304u) == 0u) { sky *= earthSkyOpen(gq, hG, n); }
+  }
   var G = accum[idx].rgb;
   // (shadeLite's shallow sea: the bed's albedo, lit here)
   if (accum[idx].w > 1.5) { G *= (Eg * max(dot(gq, Li), 0.0) + sky) / PI; }
   SEA_KD = select(seaKd490(gq), 0.0, calm > 0.0);
-  // (the relief round the point, read at one call site — four copies of it were 71 % of this kernel —: a river's slope for its
-  // falls, four reads ±ds east and north)
-  var east = vec3f(-gq.y, gq.x, 0.0);
-  east = select(normalize(east), vec3f(0.0, 1.0, 0.0), dot(east, east) < 1e-12);
-  let north = cross(gq, east);
-  let fallOn = !WATER_OPEN && calm > 0.0 && HAS_SCENERY && P.scenery[0].w > 0.5;
-  let ds = max(25.0, 2.0 * footSea);
-  var hs = array<f32, 4>(0.0, 0.0, 0.0, 0.0);
-  // (the open sea's kernel without them at all: a loop of no turn is still compiled)
-  if (!WATER_OPEN) {
-    for (var i = 0u; i < select(0u, 4u, fallOn); i++) {
-      let a = f32(i) * 1.5707963;
-      hs[i] = earthReliefStepG(normalize(gq + (east * cos(a) + north * sin(a)) * (ds / EARTH_RM)), ds);
-    }
-  }
+
   RNDV = blueDraws(vec2u(centre), P.frame.x);
   RND = RNDV.z;
   RASTER_SHADE = true;
   // (the sea's style, or the inland water's — a river's, a lake's: not the sea's calmed)
-  var wcol: vec3f;
+  var wcol = sky / PI;
   // (the sea's reflections left to shadeWaterFinish — WATER_REFL_DEFER —: none for the inland water; their weight after the wash)
   SEA_RR_BITS = 0u;
   var washW = 0.0;
-  if (!WATER_OPEN && calm > 0.0) { wcol = inlandWater(q, -rd, LsI, Eg, sky, footSea, kind > 1.5); }
+  if (!WATER_OPEN && (TUNE_WATER & 8u) == 0u && calm > 0.0) { wcol = inlandWater(q, -rd, LsI, Eg, sky, footSea, kind > 1.5); }
   else {
     // (the pixel's footprint on the sea's axes [m]: the cascades filtered over its ellipse — seaTap)
     SEA_GX = vec2f(dot(fx, P.sea[0].xyz), dot(fx, P.sea[1].xyz)) * EARTH_RM;
     SEA_GY = vec2f(dot(fy, P.sea[0].xyz), dot(fy, P.sea[1].xyz)) * EARTH_RM;
-    wcol = seaShade(q, -rd, LsI, Eg, sky, G, footSea, 0.0, vec4f(0.0));
+    if ((TUNE_WATER & 256u) == 0u) { wcol = seaShade(q, -rd, LsI, Eg, sky, G, footSea, 0.0, vec4f(0.0)); }
     SEA_GX = vec2f(0.0);
     SEA_GY = vec2f(0.0);
     // (the shore's wash: where the probe found land within metres — a cliff's foot, a beach's edge —, the waves' white breaking
@@ -19411,8 +19430,19 @@ fn shadeWater(@builtin(workgroup_id) wid: vec3u, @builtin(local_invocation_id) l
   // the relief's own heights over ±25 m or two footprints, smooth: the mesh's facets' normals drew white triangles over a gorge
   // and its banks, and over ±8 m the relief's noise under a river — SRTM's, its voids — streaked a river white —, white water, aerated, in streaks drawn down the slope and running down it with the clock, lit as foam;
   // the flat water's look gone with the steepness)
-  if (fallOn) {
-    // (the slope from the reads above: east, north, west, south)
+  if (!WATER_OPEN && (TUNE_WATER & 16u) == 0u && HAS_SCENERY && calm > 0.0 && P.scenery[0].w > 0.5) {
+    // (the relief round the point, read at one call site — four copies of it were 71 % of this kernel —: four reads ±ds east and north.
+    // 23 Dec 2026: read here, not before the sea's shading: the four heights held through it at every pixel, a coast's without a river too)
+    var east = vec3f(-gq.y, gq.x, 0.0);
+    east = select(normalize(east), vec3f(0.0, 1.0, 0.0), dot(east, east) < 1e-12);
+    let north = cross(gq, east);
+    let ds = max(25.0, 2.0 * footSea);
+    var hs = array<f32, 4>(0.0, 0.0, 0.0, 0.0);
+    for (var i = 0u; i < 4u; i++) {
+      let a = f32(i) * 1.5707963;
+      hs[i] = earthReliefStepG(normalize(gq + (east * cos(a) + north * sin(a)) * (ds / EARTH_RM)), ds);
+    }
+    // (the slope from these: east, north, west, south)
     let gE = (hs[0] - hs[2]) / (2.0 * ds);
     let gN = (hs[1] - hs[3]) / (2.0 * ds);
     let slope = length(vec2f(gE, gN));

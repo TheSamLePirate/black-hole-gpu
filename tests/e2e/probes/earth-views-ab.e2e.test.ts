@@ -25,13 +25,20 @@ const POSES = [
   { name: "airport-1km", at: [43.64, 7.17], altKm: 1, off: [45, 60], date: NOON },
   // (inland water falling steeply — shadeWater's falls. The Rhine's at Schaffhausen, 23 m, are not steep enough to be drawn white)
   { name: "iguazu", at: [-25.7, -54.44], altKm: 1.2, off: [0, 35], date: "2026-06-21T15:30:00Z" },
+  // (the same shore from 60 m: the foam, its lace and the bed seen through the water, each finer than a pixel is wide)
+  { name: "coast-60m", at: [43.0, 6.1], altKm: 0.06, off: [40, 80], date: NOON },
+  // (Niagara's Horseshoe Falls from downstream: the falling water of the inland rivers — shadeWater's falls)
+  { name: "niagara", at: [43.094, -79.066], altKm: 0.5, off: [203, 80], date: "2026-06-21T17:00:00Z" },
   { name: "sea-11km", at: [41.5, 6.5], altKm: 11, off: [0, 84], date: NOON },
   { name: "night-11km", at: [45.4, 9.2], altKm: 11, off: [200, 82], date: "2026-06-21T23:30:00Z" },
 ];
 // (EV_LEVERS='[["before","__bh.renderer.farGround = false"],["now","__bh.renderer.farGround = true"]]': at each pose, each lever's
 // JavaScript run, its kernels waited for, its passes timed, EV_ROUNDS times over in turn — A B A B in one page, the same view, tiles
 // and heat: what two builds side by side cannot give on a Mac at work. The same lever twice under two names: the witness A/A.)
-const LEVERS = JSON.parse(process.env.EV_LEVERS ?? "[]") as [string, string][];
+// (EV_LEVERS_FILE: the same list in a file — Windows refuses a command line over 8 kB)
+const LEVERS = JSON.parse(
+  process.env.EV_LEVERS_FILE ? await Bun.file(process.env.EV_LEVERS_FILE).text() : (process.env.EV_LEVERS ?? "[]"),
+) as [string, string][];
 const ROUNDS = Number(process.env.EV_ROUNDS ?? 3);
 // (EV_RATIO 1.4: more pixels, both sides over the screen's refresh — at 1 an M1 Max holds its 60 Hz over the Alps: the frame waits there,
 // the GPU clocks down and the gain hides; 23 Dec 2026)
@@ -44,6 +51,9 @@ const FLY = process.env.EV_FLY === "1";
 // (EV_GAME=1, with EV_FLY: the player's own setting — the Game quality, its budget and its cap, the blocks and the scale governed —,
 // each lever then held 5 s for the governors to settle)
 const GAME = process.env.EV_GAME === "1";
+// (EV_SCALE=1, with EV_FLY without EV_GAME: the image's scale, 0.75 by default — more pixels, the frame over the screen's 16.7 ms, where
+// what a cut gives back is seen whole)
+const SCALE = Number(process.env.EV_SCALE ?? 0.75);
 // (EV_COST=1,5,15: after the levers, each of these cost views — renderer.costView: the rays' work by kind — captured, a kernel each, and
 // its counts read where it has some — 14, 15)
 const COST = (process.env.EV_COST ?? "").split(",").filter(Boolean).map(Number);
@@ -85,7 +95,7 @@ describe.skipIf(!E2E)("the Earth's fixed views, captured and timed", () => {
           earthSurface: "satellite", shipMount: "cockpit" });
         __bh.game.flyAt(${pose.at[0]}, ${pose.at[1]}, ${pose.altKm * 1000}, ${pose.off[0]}, 200);
         if (${GAME}) { __bh.game.quality("game"); Object.assign(__bh.settings, { fpsCap: 0, dynamicResolution: true, realtimeSubsampling: "auto" }); }
-        else __bh.forceScale(0.75);
+        else __bh.forceScale(${SCALE});
         __bh.freeze(true); __bh.refresh(); __bh.camera.viewReset(); return true; })()`);
       await app.waitFor("__bh.renderer.variantReady && __bh.renderer.compilesPending === 0", 600_000);
       const settled = await app.js<boolean>(`(async () => { const r = __bh.renderer, t0 = performance.now(); let calm = 0;

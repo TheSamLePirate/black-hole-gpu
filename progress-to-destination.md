@@ -34,7 +34,8 @@ l'écran), −11 % à l'aéroport de Nice, −17 % de nuit, −10 % en mer**, à
 crêtes a disparu. Comment : le sol lointain par le raster, les astres dans `main`, le sol nu dans ses propres noyaux par tuiles.
 **Le ciel à un rayon par 4 × 4 pixels au-dessus de 1,5 km : −6 à −10 ms en qualité « Temps réel », rien en qualité « Jeu » (M1 Max).**
 **Windows (RTX 4060) : la Terre toute compilée 187–261 → 71–104 s après « Voler ».** En « Jeu », l'aéroport et la côte restent à 18–21 ms
-sur M1 Max chaud. Non mesuré sur kerr-mini.
+sur M1 Max chaud. L'eau près des côtes : −6 à −10 % de sa passe (≈ 0,4 ms), image et compilation égales ; reste le sol, premier poste.
+Non mesuré sur kerr-mini.
 
 **La mer des films en 3840 × 2160 (23 déc., même branche)** — une mer plein cadre d'un film 4K du Studio, ou 1080p au ratio 2 (palier
 Équilibré), était noire : trop de tuiles d'eau pour un seul lancement. Corrigé par rangées de 1 024 (`system/screen-tiles.ts`), vu avant
@@ -303,6 +304,31 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-23 16:40 UTC — L'eau du raster : le travail sans effet retiré du noyau (§8 ; demande de Sam)
+
+- Contribution à la destination : §8, le coût de l'eau près des côtes. **Lot plafonné sous 1 ms, dit d'avance** : les chutes 0,7 ms
+  (retirées à la compilation), les bruits non chiffrés ; gardé parce que l'image et la compilation sont les mêmes.
+- Réalisé (`trace.wgsl`, `shadeWater`, `seaShade`, `seaWake`) : les quatre hauteurs du relief autour d'une chute lues dans le bloc des
+  chutes, pour la seule eau intérieure (elles étaient tenues pendant tout l'ombrage de la mer) ; ce bloc sort aussi du texte du noyau
+  de pleine mer ; les bruits de l'écume, de sa dentelle, des bulles, du ressac et du fond calculés seulement où leur poids n'est pas nul.
+- Mesuré (M1 Max chaud, cockpit, 1800 × 1168, `earth-views-ab` `EV_FLY=1 EV_SCALE=1`, ancien et nouveau alternés dans la même page,
+  5 passages, 2 témoins ; la durée rapportée à celle de `earth water: finishing`, inchangée, car le GPU change de cadence) :
+  `earth water (raster)` −10 % à la côte, −6 % à l'aéroport ; `earth water open` −5 % et −7 %. Soit ≈ 0,4 et 0,2 ms ; **l'image
+  entière ne le montre pas** (bruit de ± 2 ms). Compilation à froid : `shadeWater` 2,02 → 2,01 s, `shadeWaterOpen` 1,67 → 1,65.
+- Image (FLIP ancien / nouveau, témoin entre parenthèses) : côte 2 km 0,0165 (0,0159), aéroport 0,0241 (0,0264), côte 60 m 0,0159
+  (0,0162), Niagara 0,0173 (0,0183) ; témoins positifs : sans l'ombrage de la mer 0,195, sans les chutes 0,0230. La vue d'Iguazú ne
+  montre aucune chute : elle ne prouve rien.
+- **Ce que coûte l'eau** (mêmes conditions, passes coupées, image entière) : 5 à 8 ms sur ≈ 32 à la côte, 3 à 4 à l'aéroport ; le sol 6 à
+  8 ms et au moins 12. Dans `shadeWater` (4,5 ms affichées à la côte), ce que rend chaque partie retirée à la compilation : l'ombrage de
+  la mer 2,7 (dont les vagues 1,2), le Soleil et ses ombres 0,9, les chutes 0,7, les sillages 0,6, le ciel 0,3, l'eau intérieure 0,2.
+  Les reflets de la côte dans C19d : 0,8 ms. Aucun gros défaut : le coût est réparti.
+- RTX 4060 (louis-pc, 1366 × 768, somme des passes ; arbre avant ce lot) : l'eau ≈ 1,7 ms sur 7,4 à la côte, 1,3 à l'aéroport ; **le
+  plancher du bloc du ciel y rend ≈ 2,2 ms à la côte** (`trace` 2,66 → 0,27 ms, qualité « Temps réel »). Les temps d'image entière y
+  butent sur l'écran à 144 Hz (6,94 ms) : ne pas s'en servir près de ce palier.
+- Vérifié : `check-wgsl` 113/113, `tsc`, `kernel-budget` et `tracer-kernels` (316 tests), `pipeline-inventory --check`, aucun explorateur
+  touché. **Non fait** : la mesure en qualité « Jeu », kerr-mini, ce lot sous Windows, le `check:explore` complet.
+- Prochaine étape : le matériau du sol, le plus gros poste des deux vues.
 
 ### 2026-12-23 15:20 UTC — Terre : le ciel à un rayon par 4 × 4 pixels au-dessus de 1,5 km (§8 ; demande de Sam)
 
