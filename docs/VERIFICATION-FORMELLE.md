@@ -160,6 +160,8 @@ Pièges déjà rencontrés :
 - un monde refait des milliers de fois ne doit rien laisser derrière lui (écouteurs, minuteries, `BroadcastChannel` jamais
   fermé) : l'explorateur du son montait à 8 Go et a fait tuer toute la suite en CI (code 143, aucun test en échec, 23 déc.) ;
   sa mémoire se lit par `/usr/bin/time -l bun test <fichier>` avant de pousser un explorateur nouveau ;
+- un mutant « tué » parce qu'il boucle sans fin n'est vu par aucun test, et il remplit la mémoire du runner (`sound`, 23 déc.) : borner la
+  boucle dans le code, puis écrire le test qui voit le défaut ;
 - un contrôleur de test est construit sans écran : `headless = false` pour ce qui le demande ;
 - une loi partagée (`formationStep`, employée aussi par le ravitaillement) se change pour tous ses appelants : le
   `check:explore` complet l'a montré le 9 déc.

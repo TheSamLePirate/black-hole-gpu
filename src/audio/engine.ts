@@ -2726,10 +2726,11 @@ export class SoundEngine {
     }
     const now = ctx.currentTime;
     if (A.next < now) A.next = now;
-    while (A.next < now + 0.1) {
-      this.notes(want, A.next - now, A.gate);
-      A.next += TONES[want].every;
-    }
+    // (counted before the first is written: the loop ends whatever the beat does)
+    const { every } = TONES[want];
+    const due = Math.max(0, Math.ceil((now + 0.1 - A.next) / every));
+    for (let k = 0; k < due; k++) this.notes(want, A.next + k * every - now, A.gate);
+    A.next += due * every;
   }
   private lastTone: ToneId | null = null;
   /** the alarm's tone sounding now (tests, the panel) */
