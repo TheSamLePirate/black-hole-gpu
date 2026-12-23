@@ -1,8 +1,8 @@
 {
  "domain": "sound",
  "text": "the sound: audio/mixer.ts (mixOf, gainsOf), audio/console.ts SoundConsole, audio/alarms.ts AlarmBoard, audio/alarmdesk.ts AlarmDesk, audio/voicegroup.ts VoiceGroup, a320/sound/alarms.ts CraftAlarms, audio/director.ts alarmFrame, audio/engine.ts's mute, holds, busses, alarm tone and end of frame (no strictness flip on the audio clock)",
- "date": "2026-12-23T05:07:33.279Z",
- "commit": "4c0425a47",
+ "date": "2026-12-23T10:16:04.913Z",
+ "commit": "89eaf720f",
  "dirty": true,
  "host": "MacBook-Pro-de-olivier",
  "mutants": 201,

@@ -291,6 +291,16 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2026-12-23 10:16 UTC — Le son en ligne ; le banc de mutation y trouve une alarme mal gardée (§19)
+
+- Contribution à la destination : le lot du son atteint le joueur, et ses preuves tournent la nuit.
+- Réalisé : la CI de 89eaf720f est verte, samlepirate.org sert `89eaf72`. Dans le banc de la nuit, le job `sound` a été arrêté au mutant
+  201/201 (`A.next += …` retiré) : la boucle `while` des notes ne finissait plus. `SoundEngine.alarmTone` compte maintenant ses battements
+  avant d'écrire. Le mutant, jusque-là « tué » par son seul blocage, a alors survécu : aucun test ne voyait une alarme réécrite à chaque
+  image. `tests/sound-engine.test.ts` compte les notes de quatre alarmes sur 3 s.
+- Preuves : le mutant est tué par ce test ; explorateur `sound` 10/10 sur ce code ; scores dans `mutation-sound.json`.
+- Limites : le job de nuit n'a pas encore tourné sur ce correctif. `combat` reste sous son seuil (22/46, le même score la nuit d'avant).
+
 ### 2026-12-23 09:26 UTC — La suite unitaire de la CI en quatre parts : elle dépassait la mémoire du runner
 
 - Contribution à la destination : une CI qui garde `main` et met en ligne ; sans elle, aucun lot n'atteint le joueur.

@@ -191,6 +191,16 @@ describe("an alarm's tone", () => {
     expect([await over(null, 1), notes()]).toEqual([0, 0]);
   });
 
+  test("on its beat, each once: asked at every frame, its pattern is not written again at every frame", async () => {
+    await engine();
+    for (const tone of ["missile", "pull-up", "master", "terrain"] as const) {
+      const one = await over(tone, 0.05);
+      // (3 s of frames, the notes written 0.1 s ahead: from the first beat, those within 3.05 s)
+      const all = one + (await over(tone, 2.95));
+      expect([tone, all / one]).toEqual([tone, Math.ceil(3.05 / M.TONES[tone].every)]);
+    }
+  });
+
   test("two tones never over each other: the first is cut from the output as the second begins", async () => {
     await engine();
     await over("fuel", 0.05);
