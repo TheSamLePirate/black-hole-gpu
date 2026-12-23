@@ -309,7 +309,8 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ### 2026-12-23 23:50 UTC — « Jeu » à l'aéroport de Nice : 60 images/s à froid, pas dans la durée (§8)
 
-- **À froid, le palier est tenu** : 16,5 à 16,8 ms sur 12 relevés (1080 × 701, cockpit figé) ; la côte aussi. L'écran à 60 Hz retient l'image.
+- **À froid, le palier est tenu** : 16,5 à 16,8 ms sur 12 relevés (1080 × 701, cockpit figé) ; la côte aussi. (Corrigé le 24 déc. : ce chiffre est le travail du GPU par image, `frameGpu`, pas l'intervalle entre deux images ;
+  l'écran ne le retient pas, et il reste le même à 30 images/s bornées.)
 - **Dans la durée, non.** Aéroport affiché environ 6 min de suite, Mac refroidi avant chaque passage, ordre branche, `main`, `main`, branche (`main` =
   4fff4af42) : 16,6 ms contre 17,4 pendant les 4 premières minutes, puis **48 ms contre 53 pendant une à deux minutes**, puis 18 à 22 ms des deux
   côtés, sans écart lisible.
