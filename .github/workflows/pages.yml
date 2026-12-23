@@ -81,14 +81,16 @@ jobs:
       # against its TypeScript twin — both exit 0 without an adapter)
       - run: bun scripts/check-wgsl.ts
       - run: bun scripts/check-forest.ts --rays 2000
-      - run: bun test --parallel --timeout 30000 --reporter=junit --reporter-outfile=junit.xml
+      # (in four parts, one after the other, new workers each time: a worker keeps memory from file to file, and the whole suite at
+      # once passed the runner's — killed without a failed test, twice on 23 Dec 2026; measured, docs/E2E.md)
+      - run: for k in 1 2 3 4; do bun test --parallel --shard=$k/4 --timeout 30000 --reporter=junit --reporter-outfile=junit-$k.xml || exit 1; done
       - name: A320 systems CPU budget after the parallel suite
         run: A320_SYSTEMS_PERF=1 bun test tests/a320-systems.test.ts -t "6 000 frames"
       - if: always()
         uses: actions/upload-artifact@v4
         with:
           name: junit
-          path: junit.xml
+          path: junit-*.xml
       - run: bun run build:pages
 
   # a push (or a manual run): the site assembled from both branches' heads, each verified exactly as
@@ -194,7 +196,8 @@ jobs:
           if [ -f scripts/check-repo-size.ts ]; then bun scripts/check-repo-size.ts --base HEAD^1; fi
           bun scripts/check-wgsl.ts
           if [ -f scripts/check-forest.ts ]; then bun scripts/check-forest.ts --rays 2000; fi
-          bun test --parallel --timeout 30000 --reporter=junit --reporter-outfile=junit.xml
+          # (in four parts, new workers each: the whole suite at once passed the runner's memory — 23 Dec 2026, see « verify »)
+          for k in 1 2 3 4; do bun test --parallel --shard=$k/4 --timeout 30000 --reporter=junit --reporter-outfile=junit-$k.xml || exit 1; done
           # Measure the CPU budget after the parallel workers have finished.
           A320_SYSTEMS_PERF=1 bun test tests/a320-systems.test.ts -t "6 000 frames"
           bun run build:pages
@@ -209,7 +212,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: junit
-          path: junit.xml
+          path: junit-*.xml
           if-no-files-found: ignore
       - if: steps.built.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
@@ -274,7 +277,8 @@ jobs:
           if [ -f scripts/check-repo-size.ts ]; then bun scripts/check-repo-size.ts --base HEAD^1; fi
           bun scripts/check-wgsl.ts
           if [ -f scripts/check-forest.ts ]; then bun scripts/check-forest.ts --rays 2000; fi
-          bun test --parallel --timeout 30000 --reporter=junit --reporter-outfile=junit.xml
+          # (in four parts, new workers each: the whole suite at once passed the runner's memory — 23 Dec 2026, see « verify »)
+          for k in 1 2 3 4; do bun test --parallel --shard=$k/4 --timeout 30000 --reporter=junit --reporter-outfile=junit-$k.xml || exit 1; done
           # Measure the CPU budget after the parallel workers have finished.
           A320_SYSTEMS_PERF=1 bun test tests/a320-systems.test.ts -t "6 000 frames"
           bun run build:pages
@@ -283,7 +287,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: junit-preview
-          path: junit.xml
+          path: junit-*.xml
           if-no-files-found: ignore
       - if: steps.verify.outcome == 'success'
         uses: actions/upload-artifact@v4
@@ -350,7 +354,8 @@ jobs:
           if [ -f scripts/check-repo-size.ts ]; then bun scripts/check-repo-size.ts --base HEAD^1; fi
           bun scripts/check-wgsl.ts
           if [ -f scripts/check-forest.ts ]; then bun scripts/check-forest.ts --rays 2000; fi
-          bun test --parallel --timeout 30000 --reporter=junit --reporter-outfile=junit.xml
+          # (in four parts, new workers each: the whole suite at once passed the runner's memory — 23 Dec 2026, see « verify »)
+          for k in 1 2 3 4; do bun test --parallel --shard=$k/4 --timeout 30000 --reporter=junit --reporter-outfile=junit-$k.xml || exit 1; done
           # Measure the CPU budget after the parallel workers have finished.
           A320_SYSTEMS_PERF=1 bun test tests/a320-systems.test.ts -t "6 000 frames"
           bun run build:pages
@@ -359,7 +364,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: junit-ineptie
-          path: junit.xml
+          path: junit-*.xml
           if-no-files-found: ignore
       - if: steps.verify.outcome == 'success'
         uses: actions/upload-artifact@v4

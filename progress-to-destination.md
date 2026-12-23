@@ -291,6 +291,17 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2026-12-23 09:26 UTC — La suite unitaire de la CI en quatre parts : elle dépassait la mémoire du runner
+
+- Contribution à la destination : une CI qui garde `main` et met en ligne ; sans elle, aucun lot n'atteint le joueur.
+- Réalisé : le push de 7ce2f4308 a encore été tué en CI (« worker crashed: SIGKILL », aucun test en échec), avant même l'explorateur du
+  son : l'explication de l'entrée précédente était incomplète. Un worker de `bun test --parallel` garde de la mémoire de fichier en
+  fichier. `.github/workflows/pages.yml` passe la suite en quatre parts à la suite (`--shard`), dans ses quatre jobs.
+- Preuves : mesuré sur le M1 Max, quatre workers, une fois par côté : 14,3 Go au pic avant le lot du son (4c0425a47), 17,4 Go après
+  (7ce2f4308), 9,4 Go en quatre parts ; les mêmes 5 324 tests, 0 échec ; 37 min contre 31. Un ramassage forcé entre fichiers : sans effet.
+- Limites : ce que le lot du son ajoute au pic (3 Go, sur une seule mesure) n'est pas attribué à un fichier. Pas mesuré sur le runner.
+- Suite : lire la CI de ce push.
+
 ### 2026-12-23 06:53 UTC — La CI rouge du son : son explorateur montait à 8 Go (§19)
 
 - Contribution à la destination : les preuves tournent là où elles gardent `main` (décision du 6 déc.).
