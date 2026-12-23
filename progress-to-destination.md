@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 23 déc. 22:45 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 23 déc. 23:50 UTC)
 
 **Shaders de la Terre plus légers (23 déc., branche `worktree-shaders-legers`, demande de Sam)** — quatre lots faits, mesurés sur M1 Max.
 **Compilation à froid de la Terre raster : 46,1 → 25,2 s, puis encore −1,8 s (30,7 → 28,9 dans une série où le Mac était plus chaud)
@@ -306,6 +306,19 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-23 23:50 UTC — « Jeu » à l'aéroport de Nice : 60 images/s à froid, pas dans la durée (§8)
+
+- **À froid, le palier est tenu** : 16,5 à 16,8 ms sur 12 relevés (1080 × 701, cockpit figé) ; la côte aussi. L'écran à 60 Hz retient l'image.
+- **Dans la durée, non.** Aéroport affiché environ 6 min de suite, Mac refroidi avant chaque passage, ordre branche, `main`, `main`, branche (`main` =
+  4fff4af42) : 16,6 ms contre 17,4 pendant les 4 premières minutes, puis **48 ms contre 53 pendant une à deux minutes**, puis 18 à 22 ms des deux
+  côtés, sans écart lisible.
+- **Cause, lue dans l'historique du service thermique** : GPU occupé à 100 %, 15 à 16 W, 94 à 96 °C, pression « Heavy » ; la puce tombe alors de 1296
+  à 389 MHz (« Trapping » une fois), toutes les passes 3,3 fois plus longues d'un coup, puis remonte à 900 à 1 100 MHz.
+- **Ce que cela demande** : à la fréquence chaude (environ 1 000 MHz), 60 images/s veulent environ 13 ms d'image à pleine fréquence (calculé, non mesuré).
+- Somme de huit passes de calcul du sol, de l'eau, du ciel et de la reconstruction à froid : 9,5 → 8,8 ms.
+- Limites : vue figée, un seul lieu, d'autres programmes ouverts sur le Mac. Prochaine étape : `main` et la branche à 30 images/s bornées, pour lire la
+  charge et la chaleur à travail égal.
 
 ### 2026-12-23 22:45 UTC — Le sol : une seule recherche de photo, les falaises à part, −12 à −17 % de sa passe (§8 ; oui de Sam pour les tuiles de couleur)
 
