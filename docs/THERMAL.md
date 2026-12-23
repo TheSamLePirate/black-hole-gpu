@@ -69,7 +69,35 @@ ssh -t kerr-mini sudo sh ~/.local/share/kerr-thermal/install-root.sh    # Sam, u
 Après un changement dans `tools/mac-thermal/`, relancer `install` (sur chaque Mac) ; la moitié root ne change que si
 `powermetrics-feed.sh` change. Pour retirer : `bun scripts/thermal.ts uninstall [--host h]` et
 `sudo sh ~/.local/share/kerr-thermal/install-root.sh --uninstall`. Le PC Windows n'a pas ce service : l'outil lit
-les capteurs d'Apple Silicon.
+les capteurs d'Apple Silicon. Il a sa propre surveillance, ci-dessous.
+
+## Le PC Windows (louis-pc) : surveillé pendant chaque job, arrêté avant le bridage
+
+Demande de Sam, 23 déc. 2026 : le PC ne doit pas trop chauffer, et surtout ne pas atteindre le bridage du processeur. **Rien n'y est
+installé** : `scripts/lib/win-heat.ts` lit toutes les 5 s les compteurs de Windows (zone thermique, limite passive, puissance RAPL du
+processeur) et `nvidia-smi`.
+
+```sh
+bun scripts/thermal.ts --host louis-pc                        # un relevé
+bun scripts/thermal.ts watch --host louis-pc --minutes 10     # en direct (sans --minutes : jusqu'à Ctrl-C), --json aussi
+bun scripts/remote.ts --host louis-pc run --max-cpu 90 -- …   # une limite plus basse pour ce job (jamais plus haute)
+```
+
+Le lanceur du PC (`scripts/remote-runner.ts`, `watchHeat`) s'en charge lui-même pour chaque job GPU, même en file et sans ce Mac :
+
+- **Avant** : le job attend que le processeur soit sous 80 °C et la carte sous 70 °C, 5 min au plus.
+- **Pendant** : trois relevés de suite (≈ 15 s) avec un bridage, un processeur à 96 °C (sa limite critique est à 100) ou une carte à 87 °C
+  (sa température maximale de service) **arrêtent le job** ; six relevés sans température aussi. Son code n'est jamais 0, et `meta.json`
+  porte `error: "stopped: …"`.
+- **Après** : `[heat] …` dans le journal (maxima, relevés bridés), chaque relevé dans `remote-results/<id>/heat.jsonl`. Le moniteur du lab et
+  le dashboard lisent les mêmes fichiers que pour les Mac (`Nominal`, `Moderate` : proche de la limite, `Heavy` : bridé).
+
+Ce qu'on y a vu le 23 déc. : un e2e sans limite d'images par seconde l'a tenu à 97 °C (34 W), arrêté ; le même plafonné à 60 images/s
+(`EV_FPS=60`) : 84 °C en médiane, 94 au plus, 54 W en pointe pendant les compilations, la carte à 79 °C et 53 W au plus, jamais bridé.
+**Plafonner à 60 images/s les e2e qui n'ont pas besoin de plus.** La carte lève le drapeau « ralentie par la chaleur » (0x20) même
+à 49 °C : il n'est cru qu'à partir de 75 °C. Son « plafond de puissance » (0x4) est permanent en charge sur ce portable : ce n'est pas
+de la chaleur. Limite : la baisse du turbo par la puissance (sans drapeau) n'est pas vue comme un bridage ; le relevé donne la
+fréquence, en % de la nominale.
 
 ## Ce que ça coûte
 

@@ -22,6 +22,7 @@
 import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
+  appendFileSync,
   closeSync,
   copyFileSync,
   existsSync,
@@ -35,10 +36,23 @@ import {
   statSync,
   symlinkSync,
   writeFileSync,
+  writeSync,
 } from "node:fs";
 import { homedir, userInfo } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { alive, killTree, WINDOWS } from "./lib/procs";
+import {
+  COOL_MAX_MS,
+  cool,
+  HeatGuard,
+  heatLine,
+  keepHeat,
+  linesOf,
+  parseHeat,
+  powershellArgs,
+  samplerScript,
+  type WinHeat,
+} from "./lib/win-heat";
 
 const DIR = resolve(import.meta.dir, "../..");
 const BASE = join(DIR, "base");
@@ -55,6 +69,8 @@ interface Job {
   gpu: boolean;
   headed: boolean;
   hold: number;
+  /** the processor's temperature that ends it [°C], under the guard's own (0: the guard's) */
+  maxCpu?: number;
   /** the lab's name of the machine it runs on (scripts/lib/lab-hosts.ts) — the dashboard files the run under it */
   host?: string;
   /** the commit the tree was sent from ("+": changed since) — KERR_COMMIT in the job */
@@ -287,6 +303,63 @@ async function takeGpu(id: string) {
   }
 }
 
+/** The Windows machine's heat sampled while a GPU job has it (lib/win-heat.ts), each sample in the job's heat.jsonl and for the lab's
+ *  tools: `cooled` once it is cool enough to start (COOL_MAX_MS at most), `onHot` once it throttles or nears its limit. */
+function watchHeat(id: string, maxCpu: number, say: (s: string) => void) {
+  const p = spawn("powershell", powershellArgs(samplerScript()), { stdio: ["ignore", "pipe", "ignore"], windowsHide: true });
+  const guard = new HeatGuard(maxCpu);
+  let armed = false;
+  let warmTold = false;
+  let onHot: (why: string) => void = () => {};
+  let seen: (h: WinHeat | null) => void = () => {};
+  let level = "ok";
+  let ended = false;
+  void (async () => {
+    for await (const l of linesOf(p.stdout!)) {
+      const h = parseHeat(l);
+      if (!h) continue;
+      appendFileSync(join(jobDir(id), "heat.jsonl"), `${JSON.stringify(h)}\n`);
+      keepHeat(h);
+      seen(h);
+      if (!armed) continue;
+      const v = guard.add(h);
+      // (over a limit and back under it: each time; warm: the first alone — it comes and goes all along)
+      const over = (l: string) => l === "hot" || l === "stop";
+      if (over(v.level) !== over(level) || (v.level === "warm" && !warmTold))
+        say(`${over(v.level) ? "HOT" : v.level === "warm" ? "warm" : "back under its limits"} — ${heatLine(h)}`);
+      warmTold ||= v.level === "warm";
+      level = v.level;
+      if (v.level === "stop") onHot(v.why ?? "too hot");
+    }
+    // (the sampler gone while the job runs: said — the job is not guarded any more)
+    if (!ended) say("the heat's sampler ended: this job is not watched any more");
+    seen(null);
+  })();
+  return {
+    async cooled() {
+      const t0 = Date.now();
+      let told = false;
+      while (Date.now() - t0 < COOL_MAX_MS) {
+        const h = await Promise.race([new Promise<WinHeat | null>((ok) => (seen = ok)), Bun.sleep(30_000).then(() => null)]);
+        if (!h) return say("no heat sample in 30 s: started without waiting");
+        if (cool(h)) return say(`start — ${heatLine(h)}`);
+        if (!told) say(`waiting for it to cool (${COOL_MAX_MS / 60_000} min at most) — ${heatLine(h)}`);
+        told = true;
+      }
+      say("still warm: started all the same, watched");
+    },
+    arm(f: (why: string) => void) {
+      onHot = f;
+      armed = true;
+    },
+    end() {
+      ended = true;
+      if (p.pid) killTree(p.pid);
+      say(guard.summary());
+    },
+  };
+}
+
 async function worker(id: string) {
   const m = readMeta(id);
   const run = join(RUNS, id);
@@ -294,6 +367,9 @@ async function worker(id: string) {
   m.pid = process.pid;
   writeMeta(m);
   if (m.gpu) await takeGpu(id);
+  const say = (s: string) => writeSync(log, `[heat] ${s}\n`);
+  const heat = m.gpu && WINDOWS ? watchHeat(id, m.maxCpu ?? 0, say) : null;
+  await heat?.cooled();
   m.state = "running";
   m.started = Date.now();
   writeMeta(m);
@@ -313,7 +389,16 @@ async function worker(id: string) {
   // (the screen and the machine kept awake while it runs: a sleeping display stops a headed page's frames —
   // on Windows the power plan's: `remote.ts doctor --host louis-pc` says it)
   if (m.gpu && !WINDOWS) spawn("caffeinate", ["-dimsu", "-w", String(child.pid)], { stdio: "ignore" }).unref();
-  const code = await new Promise<number>((ok) => child.on("exit", (c, s) => ok(c ?? 128 + (s === "SIGKILL" ? 9 : 15))));
+  heat?.arm((why) => {
+    if (m.error) return;
+    m.error = `stopped: ${why}`;
+    say(`JOB STOPPED — ${why}`);
+    killTree(child.pid!);
+  });
+  let code = await new Promise<number>((ok) => child.on("exit", (c, s) => ok(c ?? 128 + (s === "SIGKILL" ? 9 : 15))));
+  heat?.end();
+  // (ended for its heat: never taken for a pass)
+  if (m.error && code === 0) code = 75;
   // (what it left behind — a Chrome, a server — goes with it: they are in its process group; on Windows its tree)
   if (WINDOWS) killTree(child.pid!);
   else

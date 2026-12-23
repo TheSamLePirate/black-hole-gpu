@@ -10,6 +10,9 @@
 // KERR_REMOTE chooses the host when no --host is given (kerr-mini); KERR_REMOTE_DIR / KERR_REMOTE_CLONE still
 // override the default host's folders.
 
+/** What a Windows machine runs of the tree before the tree is there: the runner and all it imports (tests/win-heat.test.ts holds it) */
+export const RUNNER_FILES = ["scripts/remote-runner.ts", "scripts/lib/procs.ts", "scripts/lib/thermal.ts", "scripts/lib/win-heat.ts"];
+
 export interface LabHost {
   /** its ssh alias */
   name: string;

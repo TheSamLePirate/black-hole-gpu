@@ -55,6 +55,9 @@ bun scripts/lab-monitor.ts                        # ce Mac, le mini et le PC (--
 Le dashboard (`bun run dashboard`) le montre aussi : sa carte, son « Doctor (pc) », et « louis-pc » comme
 destination d'un run.
 
+**Sa chaleur est surveillée pendant chaque job GPU, et le job arrêté avant le bridage** ([THERMAL](THERMAL.md), « Le PC Windows ») ;
+en direct : `bun scripts/thermal.ts watch --host louis-pc`. Un e2e plafonné à 60 images/s le chauffe moins.
+
 Ce qu'il lui faut, et ce qui y a été réglé (22 déc. 2026) :
 
 - **Le capot ouvert, branché, la session de Louis ouverte.** Sur secteur, l'écran ne s'éteint plus, le PC ne se

@@ -17,6 +17,8 @@
 //              sees it is in use, and can watch; one job at a time there, the others queued (the GPU lock)
 //   --headless no window (bench.ts, trace-ab.ts and the other scripts are headless whatever this says)
 //   --cpu      no browser in it (bun test, typecheck): runs beside the GPU jobs, without the lock
+//   --max-cpu <°C> (louis-pc) the job ended from this processor's temperature: lower than the guard's own 96, never higher
+//              (scripts/lib/win-heat.ts, docs/THERMAL.md)
 //   --hold <s> each e2e Chrome left open <s> seconds at its close (E2E_HOLD), to see where it ended
 //   --detach   back at once with the job's id (logs <id> -f, fetch <id> later)
 //
@@ -38,7 +40,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { LAB_DIR, labConfig } from "./lib/chrome-lock";
-import { labHost, remoteCommand, takeHost } from "./lib/lab-hosts";
+import { labHost, RUNNER_FILES, remoteCommand, takeHost } from "./lib/lab-hosts";
 import { shellJoin } from "./lib/shell";
 import { earthDataDir } from "../tests/e2e/lib/earth-cache";
 
@@ -198,7 +200,7 @@ async function pullClone() {
 /** Windows: this tree's runner (and what it imports) put in <dir>/bin, where RUNNER runs it from. */
 async function installRunner() {
   const ok = await patiently(`the runner sent to ${HOST}`, async () => {
-    const tar = Bun.spawn(["tar", "-czf", "-", "--no-xattrs", "--no-mac-metadata", "scripts/remote-runner.ts", "scripts/lib/procs.ts"], {
+    const tar = Bun.spawn(["tar", "-czf", "-", "--no-xattrs", "--no-mac-metadata", ...RUNNER_FILES], {
       stdout: "pipe",
       stderr: "inherit",
     });
@@ -562,7 +564,15 @@ if (sub === "run") {
   // (the commit the tree comes from, "+" if changed since: the job's KERR_COMMIT — its copy has no .git)
   const dirty = !!(await Bun.$`git status --porcelain --untracked-files=no`.quiet().nothrow().text()).trim();
   const commit = `${(await Bun.$`git rev-parse --short HEAD`.quiet().nothrow().text()).trim()}${dirty ? "+" : ""}`;
-  const job = { cmd, gpu: !cpu, headed: !cpu && !flag("headless"), hold: Number(val("hold") ?? 0), host: HOST, commit };
+  const job = {
+    cmd,
+    gpu: !cpu,
+    headed: !cpu && !flag("headless"),
+    hold: Number(val("hold") ?? 0),
+    maxCpu: Number(val("max-cpu") ?? 0),
+    host: HOST,
+    commit,
+  };
   // (its name: --name, or the test file's, or the command's first word)
   // (a test file first — not bun test's --preload one, named before it)
   const words = cmd.split(/\s+/);

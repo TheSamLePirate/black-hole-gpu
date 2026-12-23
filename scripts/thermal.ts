@@ -8,6 +8,7 @@
 //   bun scripts/thermal.ts doctor [--host kerr-mini | --all]               the agent, the root feed, macmon, the files' age
 //   bun scripts/thermal.ts install [--host kerr-mini]                      the user half (LaunchAgent, no sudo) — then once,
 //                                                                          by hand, the root half's sudo command it prints
+//   bun scripts/thermal.ts [status | watch [--minutes n]] --host louis-pc  the Windows PC's, read over ssh (lib/win-heat.ts), --json too
 //   bun scripts/thermal.ts uninstall [--host kerr-mini]                    the agent removed (the root half: install-root.sh --uninstall)
 //
 // The service: the LaunchAgent org.samlepirate.kerr-thermal (`bun mac-thermal.js service`: one macmon streaming,
@@ -19,6 +20,7 @@ import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { HOSTS, labHost } from "./lib/lab-hosts";
 import { brief, thermalLine, thermalNow, thermalSeries, thermalWarning, thermalWindow } from "./lib/thermal";
+import { HeatGuard, heatLine, linesOf, parseHeat, powershellArgs, samplerScript } from "./lib/win-heat";
 
 const argv = process.argv.slice(2);
 const flag = (k: string) => argv.includes(`--${k}`);
@@ -38,11 +40,40 @@ const SSH = ["-o", "BatchMode=yes", "-o", "ConnectTimeout=8"];
 const targets: (string | null)[] = flag("all")
   ? [null, ...HOSTS.filter((h) => h.os === "mac").map((h) => h.name)]
   : [opt("host", "") || null];
+// (a Windows machine — lib/win-heat.ts —: read over ssh, nothing installed there; `watch` a line every 5 s until ended or --minutes)
 for (const t of targets)
   if (t && labHost(t).os !== "mac") {
-    console.error(`${t}: macOS only — the toolkit reads Apple Silicon's sensors`);
-    process.exit(2);
+    if (cmd !== "status" && cmd !== "watch") {
+      console.error(`${t}: status or watch — the thermal service is the Macs'; there, each GPU job is watched (docs/THERMAL.md)`);
+      process.exit(2);
+    }
+    process.exit(await windowsHeat(t, cmd === "watch"));
   }
+
+async function windowsHeat(t: string, watch: boolean) {
+  const minutes = Number(opt("minutes", "0"));
+  const n = watch ? Math.ceil((minutes * 60) / 5) : 1;
+  const p = Bun.spawn(["ssh", ...SSH, t, ["powershell", ...powershellArgs(samplerScript(n))].join(" ")], {
+    stdout: "pipe",
+    stderr: "ignore",
+    stdin: "ignore",
+  });
+  const guard = new HeatGuard();
+  for await (const l of linesOf(p.stdout as unknown as AsyncIterable<Uint8Array>)) {
+    const h = parseHeat(l);
+    if (!h) continue;
+    const v = guard.add(h);
+    console.log(
+      JSON_OUT
+        ? JSON.stringify(h)
+        : `${t} ${new Date(h.t).toISOString().slice(11, 19)}  ${v.level === "ok" ? "" : `[${v.level}] `}${heatLine(h)}`,
+    );
+  }
+  await p.exited;
+  if (!guard.n) console.error(`${t}: no sample (unreachable?)`);
+  else if (watch && !JSON_OUT) console.log(guard.summary());
+  return guard.n ? 0 : 1;
+}
 
 async function run(host: string | null, script: string, inherit = false) {
   const args = host ? ["ssh", ...SSH, host, script] : ["sh", "-c", script];

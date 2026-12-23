@@ -136,8 +136,9 @@ async function local(): Promise<State> {
     jobs,
     tests,
     orphans,
-    thermal: WINDOWS ? null : thermalNow(),
-    heat: WINDOWS ? null : thermalSeries(15, 90),
+    // (Windows: sampled while a GPU job runs there — scripts/remote-runner.ts watchHeat —, null else)
+    thermal: thermalNow(),
+    heat: thermalSeries(15, 90),
     e2e: liveE2e(alive),
     machine: { chip: cpus()[0]?.model?.trim() ?? "?", cores: cpus().length },
   };
