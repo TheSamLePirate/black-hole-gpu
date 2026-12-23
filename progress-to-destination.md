@@ -314,7 +314,12 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
   côte, aéroport, ancien calcul contre nouveau, égal au bruit ; témoin positif à Iguazú, chutes coupées : 1,36 % des pixels changent
   contre 0,015 % de bruit. Les chutes du Rhin ne sont pas dessinées blanches : cette vue ne prouvait rien, retirée.
 - À savoir : `renderer.cloudPassOn = false` après la compilation laisse le ciel sans nuages ; y joindre `renderer.tune = { CLOUD_MARCH: 1 }`.
-  Les quatre tests qui s'en servent sont corrigés, non relancés.
+  Les quatre tests qui s'en servent sont corrigés ; `cloud-light-column` relancé contre `c87da05c0` (`ab-commit`) : mêmes luminances à 0,5
+  près. Les trois autres (`raster-motion`, `raster-flight`, `storm-blotch`), non relancés.
+- Vu au passage, déjà vrai avant ce lot : les nuages marchés par rayon (la sonde `env`, les reflets) sont plus sombres que ceux de la passe,
+  0,60 fois sous un ciel couvert, 0,71 à 0,81 ailleurs ; `cloud-light-column` l'écrit sans le juger.
+- Vérifié après l'intégration de `main` : `check:explore` 38 fichiers, 213 tests, 0 échec ; tests unitaires qui lisent les shaders, 628
+  passent ; `check-wgsl` 112/112 ; `disc-cost`, `raster-governor`, `runway-mesh` passent (avant l'intégration).
 - Garde-fous : `tests/kernel-budget.test.ts` (ni `earthClouds` dans `main`, ni `earthDetail` dans l'eau, avec témoins), budgets resserrés.
 - Non vérifié : louis-pc ne répond pas (08:27 et 09:10 UTC) ; rien de mesuré sous Windows ni sur kerr-mini.
 - Suite : l'eau coûte toujours environ 7 ms à l'aéroport et sur la côte, sans morceau dominant ; `env` (20,8k lignes) est le plus gros noyau.
