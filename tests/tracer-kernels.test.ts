@@ -203,6 +203,21 @@ describe("the Earth-raster profile (P3)", () => {
     expect(ground(earth, "main", { quality: true })).toBe(1);
     for (const kind of [2, 3, 5, 8]) expect(ground(raster | (kind << NEAR_KIND_SHIFT), "main")).toBe(1);
   });
+  test("CLOUD_MARCH: out of the Earth-raster profile's main alone, and only where the cloud pass draws them", async () => {
+    const { FEATURE_RASTER_PRIMARY, NEAR_KIND_SHIFT } = await import("../src/system/tracer-kernels");
+    const raster = 128 | 512 | FEATURE_TERRAIN_RASTER | FEATURE_RASTER_PRIMARY;
+    const earth = raster | (1 << NEAR_KIND_SHIFT);
+    const march = (key: number, entry: Parameters<typeof tracerConstants>[1], o = {}) =>
+      tracerConstants(key, entry, { rasterHint: true, ...o }).CLOUD_MARCH;
+    expect(march(earth, "main")).toBe(0);
+    for (const entry of ["env", "clouds", "discs"] as const) expect(march(earth, entry)).toBe(1);
+    // (no cloud pass, the far ground traced again — a ridge before a cloud —, photo mode, the profile off, another world)
+    expect(march(earth, "main", { cloudPass: false })).toBe(1);
+    expect(march(earth, "main", { farGround: false })).toBe(1);
+    expect(march(earth, "main", { quality: true })).toBe(1);
+    expect(march(earth & ~FEATURE_RASTER_PRIMARY, "main")).toBe(1);
+    for (const kind of [2, 3, 5, 8]) expect(march(raster | (kind << NEAR_KIND_SHIFT), "main")).toBe(1);
+  });
   test("LITE_TILES: the Earth-raster profile's material launched by tiles, in two kernels; elsewhere over the whole screen", async () => {
     const { FEATURE_RASTER_PRIMARY, NEAR_KIND_SHIFT } = await import("../src/system/tracer-kernels");
     const raster = 128 | 512 | FEATURE_TERRAIN_RASTER | FEATURE_RASTER_PRIMARY;

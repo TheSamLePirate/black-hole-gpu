@@ -182,6 +182,14 @@ describe("the Earth-raster profile's main: the sky alone", () => {
       expect(copiesWith(src, "earthMarchFrom", id, "main")).toBe(0);
       expect(copiesWith(src, "earthGround", id, "main")).toBe(0);
     });
+  for (const id of ["earth-raster", "earth-raster-wx"])
+    test(`${id} main: no clouds' march, the cloud pass's read — the probe's kept`, () => {
+      expect(copiesWith(src, "earthClouds", id, "main")).toBe(0);
+      expect(copiesWith(src, "cloudsBuffered", id, "main")).toBeGreaterThan(0);
+      expect(copiesWith(src, "earthClouds", id, "env")).toBe(1);
+    });
+  test("witness: CLOUD_MARCH on — a device without the cloud pass — is seen", () =>
+    expect(copiesWith(src, "earthClouds", "earth-raster", "main", { CLOUD_MARCH: 1 })).toBe(1));
   test("over the raster's ceiling the same main keeps both", () => {
     expect(copiesWith(src, "earthMarchFrom", "earth-orbit", "main")).toBe(1);
     expect(copiesWith(src, "earthGround", "earth-orbit", "main")).toBe(1);
@@ -218,9 +226,11 @@ describe("Gargantua's worlds' colours out of the Earth's kernels (planetAlbedo, 
 });
 
 describe("the far worlds' air without the Earth's clouds in the Earth's kernels (earthLookFar, NEAR_KIND 1)", () => {
+  // (none where the cloud pass draws them all: the profile's main — CLOUD_MARCH)
   for (const id of EARTH)
     for (const entry of ["main", "discs"].filter((e) => PROFILES.find((p) => p.id === id)!.entries.includes(e as never)))
-      test(`${id} ${entry}: one copy of earthClouds`, () => expect(copiesWith(src, "earthClouds", id, entry)).toBe(1));
+      test(`${id} ${entry}: one copy of earthClouds at most, CLOUD_MARCH on`, () =>
+        expect(copiesWith(src, "earthClouds", id, entry, { CLOUD_MARCH: 1 })).toBe(1));
   test("witness: earthLookFar's sky as before the fourth lot (earthLookSky for any world) is a second copy", () => {
     const gate = "  if (NEAR_KIND == 1u) { s = earthLookSkyNotEarth(k, ro, rd, tHit, Ls, E, jit); }";
     expect(src.includes(gate)).toBe(true);
@@ -230,8 +240,25 @@ describe("the far worlds' air without the Earth's clouds in the Earth's kernels 
         "  if (NEAR_KIND != 1u) { s = earthLookSky(k, ro, rd, tHit, Ls, E, gx, gy, fp0, fpK, jit, volume); }",
         "  s = earthLookSky(k, ro, rd, tHit, Ls, E, gx, gy, fp0, fpK, jit, volume);",
       );
-    expect(copiesWith(back, "earthClouds", "earth-raster", "main")).toBe(2);
+    expect(copiesWith(back, "earthClouds", "earth-raster", "main", { CLOUD_MARCH: 1 })).toBe(2);
   }, 30_000);
+});
+
+// (the falls' slope read from the relief's data — earthReliefStepG —: the procedural detail, faded to nothing at their 25 m, was
+// 38 % of shadeWater; Iguazú's falls the same image, 23 Dec 2026)
+describe("the water without the relief's procedural detail", () => {
+  for (const id of ["earth-raster", "earth-raster-wx"])
+    for (const entry of ["shadeWater", "shadeWaterOpen"])
+      test(`${id} ${entry}: no earthDetail`, () => expect(copiesWith(src, "earthDetail", id, entry)).toBe(0));
+  test("shadeWater keeps its falls' reads, the open sea has none", () => {
+    expect(copiesWith(src, "earthReliefStepG", "earth-raster", "shadeWater")).toBe(1);
+    expect(copiesWith(src, "earthReliefStepG", "earth-raster", "shadeWaterOpen")).toBe(0);
+  });
+  test("witness: the falls read through earthHeightStepG, as before, are seen", () => {
+    const now = "hs[i] = earthReliefStepG(";
+    expect(src.includes(now)).toBe(true);
+    expect(copiesWith(src.replace(now, "hs[i] = earthHeightStepG("), "earthDetail", "earth-raster", "shadeWater")).toBeGreaterThan(0);
+  });
 });
 
 describe("one call site: shadeBody in traceLook, earthMarchFrom in earthNear, the forest's walk in worldScenery", () => {

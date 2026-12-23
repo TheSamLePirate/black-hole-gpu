@@ -40,9 +40,10 @@ test.skipIf(!E2E)(
         let locked = false;
         for (const [k, js] of [
           ["pass", "__bh.renderer.cloudPassOn = true; __bh.renderer.tune = {};"],
-          ["k04", "__bh.renderer.cloudPassOn = false; __bh.renderer.tune = {};"],
-          ["k07", "__bh.renderer.cloudPassOn = false; __bh.renderer.tune = { CLOUD_COLUMN_K: 0.7 };"],
-          ["k10", "__bh.renderer.cloudPassOn = false; __bh.renderer.tune = { CLOUD_COLUMN_K: 1.0 };"],
+          // (CLOUD_MARCH: the sky's kernel is compiled without the march where the pass draws the clouds — 23 Dec 2026)
+          ["k04", "__bh.renderer.cloudPassOn = false; __bh.renderer.tune = { CLOUD_MARCH: 1 };"],
+          ["k07", "__bh.renderer.cloudPassOn = false; __bh.renderer.tune = { CLOUD_MARCH: 1, CLOUD_COLUMN_K: 0.7 };"],
+          ["k10", "__bh.renderer.cloudPassOn = false; __bh.renderer.tune = { CLOUD_MARCH: 1, CLOUD_COLUMN_K: 1.0 };"],
         ] as const) {
           await app.js(`(() => { ${js} __bh.touch(); return 1; })()`);
           await app.settled(120_000);

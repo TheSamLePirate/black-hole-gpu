@@ -33,7 +33,7 @@ const MODES: Record<string, string> = {
   rasterw15: `${RASTER} __bh.renderer.rasterJitter = "gauss"; __bh.settings.sharpen = 0.3; __bh.renderer.taParams = [1 / 16, 0.15, 2];`,
   rasterdefault: `${RASTER} __bh.renderer.rasterJitter = "gauss"; __bh.settings.sharpen = 0.3; __bh.renderer.taParams = [1 / 16, 0.05, 2];`,
   // (the cloud pass — trace.wgsl clouds — and its history off: each pixel marches its clouds)
-  rasternopass: `${RASTER} __bh.renderer.rasterJitter = "gauss"; __bh.settings.sharpen = 0.3; __bh.renderer.taParams = [1 / 16, 0.05, 2]; __bh.renderer.cloudPassOn = false;`,
+  rasternopass: `${RASTER} __bh.renderer.rasterJitter = "gauss"; __bh.settings.sharpen = 0.3; __bh.renderer.taParams = [1 / 16, 0.05, 2]; __bh.renderer.cloudPassOn = false; __bh.renderer.tune = { CLOUD_MARCH: 1 };`,
   // (the raster's shading rate — one pixel in four, eight, sixteen a frame — and its reconstruction: the history first)
   rquarter: `${RASTER} __bh.renderer.rasterJitter = "gauss"; __bh.settings.sharpen = 0.3; __bh.renderer.taParams = [1 / 16, 0.05, 2]; __bh.settings.earthRasterShading = "quarter";`,
   reighth: `${RASTER} __bh.renderer.rasterJitter = "gauss"; __bh.settings.sharpen = 0.3; __bh.renderer.taParams = [1 / 16, 0.05, 2]; __bh.settings.earthRasterShading = "eighth";`,
@@ -52,7 +52,7 @@ const MODES: Record<string, string> = {
   // (Q6's reference: every pixel at the canvas's scale, one in four shaded a frame — what a reconstruction at 75 % aims at)
   native100q: `${RASTER} __bh.renderer.rasterJitter = "gauss"; __bh.settings.earthRasterShading = "quarter"; __bh.renderer.taauOn = false; __bh.forceScale(1);`,
   spatial75: `${RASTER} __bh.renderer.rasterJitter = "gauss"; __bh.settings.earthRasterShading = "eighth"; __bh.renderer.taauOn = false; __bh.forceScale(0.75);`,
-  rasterpass: `${RASTER} __bh.renderer.rasterJitter = "gauss"; __bh.settings.sharpen = 0.3; __bh.renderer.taParams = [1 / 16, 0.05, 2]; __bh.renderer.cloudPassOn = true;`,
+  rasterpass: `${RASTER} __bh.renderer.rasterJitter = "gauss"; __bh.settings.sharpen = 0.3; __bh.renderer.taParams = [1 / 16, 0.05, 2]; __bh.renderer.cloudPassOn = true; __bh.renderer.tune = {};`,
 };
 const DETAIL = `Object.assign(__bh.settings, { earthScenery: "high", detailReach: "veryFar", earthSceneryShadows: true, earthSurface: "satellite" });`;
 const places = (process.env.PLACES ?? "tarifa-low,alps").split(",");

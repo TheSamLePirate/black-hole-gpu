@@ -186,6 +186,10 @@ override NEAR_DETAIL: bool = true;
 // the far ground past its rings too (system/terrain-raster.ts farFs) —; a ray that meets the Earth there (a frame without the
 // raster's ground) sees its day map lit by the Sun, a few lines (coarseEarth), as the waiting sky does
 override NEAR_GROUND: bool = true;
+// (the clouds' march out of a kernel whose every camera ray reads the cloud pass's buffer — the Earth-raster profile's main, without the
+// near ground: no ridge a ray stops at before a cloud —; its ray without a buffered cloud takes none, as skyFill's: the pass not in
+// yet, or its cloud beyond the limb. 3 500 of its 15 000 lines — 23 Dec 2026)
+override CLOUD_MARCH: bool = true;
 
 // the body near the camera, for the camera's rays (main, discs): 0 any — both paths —, 1 the Earth, 2 another world with
 // air (Mars), 3 a world without air not drawn from a map (Gargantua's worlds, a star), 4 none, 5 Titan (an air world — 2's paths
@@ -9098,6 +9102,20 @@ fn earthHeight(q: vec3f, foot: f32) -> f32 { let h = earthHeightG(geoQ(q), foot)
 // dispatch that takes seconds loses the GPU) — the crossing then refined on earthHeight
 fn earthHeightStep(q: vec3f, foot: f32) -> f32 { let g = geoQ(q); let h = earthHeightStepG(g, foot) + geoidN(g); GEO_H = h; return h / earthSq(q); }
 // (above the sea: earthHeightStep raises it by the geoid)
+// … its data alone, no procedural relief: a river's slope for its falls (shadeWater). Read there over 25 m at least, the detail's
+// footprint 100 m: its octaves, 4.2 km to 500 m, all faded where the heights are known to ~120 m or finer — the scenery's own ground,
+// the only one with falls —: zero, for 38 % of the kernel's code (23 Dec 2026).
+fn earthReliefStepG(q: vec3f, foot: f32) -> f32 {
+  var g = vec4f(0.0);
+  if (HAS_RWY) { g = runwayGrade(q); }
+  var h = 0.0;
+  if (P.tiles.w > 0.5) { h = earthH(q, foot, true).x; }
+  else {
+    let texelM = EARTH_RM * TAU / f32(textureDimensions(earthElev).x);
+    h = textureSampleLevel(earthElev, bgSamp, earthUV(q), max(log2(max(foot, 1.0) / texelM), 0.0)).r;
+  }
+  return max(mix(h, g.z, runwayLevelOver(g.y, h)), 0.0);
+}
 fn earthHeightStepG(q: vec3f, foot: f32) -> f32 {
   var g = vec4f(0.0);
   if (HAS_RWY) { g = runwayGrade(q); }
@@ -14065,10 +14083,12 @@ fn earthClouds(k: u32, ro: vec3f, rd: vec3f, tHit: f32, Ls: vec3f, E: vec3f, gx:
 // all it calls on D3D12 (docs/PLAN-LEAN-TRACER-KERNELS.md P5)
 struct EarthLookSky { air: EarthAir, alpha: f32, cl: vec3f, tc: f32, earth: bool, giant: u32 };
 fn earthLookSky(k: u32, ro: vec3f, rd: vec3f, tHit: f32, Ls: vec3f, E: vec3f, gx: vec3f, gy: vec3f, fp0: f32, fpK: f32, jit: f32, volume: bool) -> EarthLookSky {
-  var cs: EarthClouds;
+  var cs = EarthClouds(0.0, vec3f(0.0), -1.0, -1.0);
   // (the cloud pass's, unless its clouds begin beyond this ray's ground — a ray's pixel the raster does not bound, its
   // texel marched to the sky's end: the clouds behind a far ridge then marched here, before it)
-  if (cloudsBufferedFor(tHit)) { cs = CLOUDS_BUFFERED; } else { cs = earthClouds(k, ro, rd, tHit, Ls, E, gx, gy, fp0, fpK, jit, volume); }
+  let buffered = cloudsBufferedFor(tHit);
+  if (buffered) { cs = CLOUDS_BUFFERED; }
+  if (CLOUD_MARCH && !buffered) { cs = earthClouds(k, ro, rd, tHit, Ls, E, gx, gy, fp0, fpK, jit, volume); }
   return earthLookAir(k, ro, rd, tHit, Ls, E, jit, cs);
 }
 fn cloudsBufferedFor(tHit: f32) -> bool {
@@ -19331,9 +19351,12 @@ fn shadeWater(@builtin(workgroup_id) wid: vec3u, @builtin(local_invocation_id) l
   let fallOn = !WATER_OPEN && calm > 0.0 && HAS_SCENERY && P.scenery[0].w > 0.5;
   let ds = max(25.0, 2.0 * footSea);
   var hs = array<f32, 4>(0.0, 0.0, 0.0, 0.0);
-  for (var i = 0u; i < select(0u, 4u, fallOn); i++) {
-    let a = f32(i) * 1.5707963;
-    hs[i] = earthHeightStepG(normalize(gq + (east * cos(a) + north * sin(a)) * (ds / EARTH_RM)), ds);
+  // (the open sea's kernel without them at all: a loop of no turn is still compiled)
+  if (!WATER_OPEN) {
+    for (var i = 0u; i < select(0u, 4u, fallOn); i++) {
+      let a = f32(i) * 1.5707963;
+      hs[i] = earthReliefStepG(normalize(gq + (east * cos(a) + north * sin(a)) * (ds / EARTH_RM)), ds);
+    }
   }
   RNDV = blueDraws(vec2u(centre), P.frame.x);
   RND = RNDV.z;

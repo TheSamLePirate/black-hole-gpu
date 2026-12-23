@@ -21,6 +21,8 @@ const POSES = [
   { name: "alps-100km", at: [45.9, 6.95], altKm: 100, off: [180, 70], date: NOON },
   { name: "coast-2km", at: [43.0, 6.1], altKm: 2, off: [40, 84], date: NOON },
   { name: "airport-1km", at: [43.64, 7.17], altKm: 1, off: [45, 60], date: NOON },
+  // (inland water falling steeply — shadeWater's falls. The Rhine's at Schaffhausen, 23 m, are not steep enough to be drawn white)
+  { name: "iguazu", at: [-25.7, -54.44], altKm: 1.2, off: [0, 35], date: "2026-06-21T15:30:00Z" },
   { name: "sea-11km", at: [41.5, 6.5], altKm: 11, off: [0, 84], date: NOON },
   { name: "night-11km", at: [45.4, 9.2], altKm: 11, off: [200, 82], date: "2026-06-21T23:30:00Z" },
 ];

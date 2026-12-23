@@ -9,7 +9,7 @@ const MODES: Record<string, string> = {
   all: `__bh.renderer.tune = {}; Object.assign(__bh.renderer, { cloudPassOn: true, cloudHistoryOn: true });`,
   norain: `__bh.renderer.tune = { TUNE_GSKIP: 65536 };`,
   nocsm: `__bh.renderer.tune = { TUNE_GSKIP: 8192 };`,
-  nopass: `__bh.renderer.tune = {}; __bh.renderer.cloudPassOn = false;`,
+  nopass: `__bh.renderer.tune = { CLOUD_MARCH: 1 }; __bh.renderer.cloudPassOn = false;`,
   nohist: `__bh.renderer.tune = {}; Object.assign(__bh.renderer, { cloudPassOn: true, cloudHistoryOn: false });`,
   nolight: `__bh.renderer.tune = { TUNE_CLOUD_LIGHT: 0 }; Object.assign(__bh.renderer, { cloudPassOn: true, cloudHistoryOn: true });`,
   ref: `__bh.renderer.tune = {}; __bh.settings.earthPipeline = "trace"; __bh.settings.targetSpp = 64;`,

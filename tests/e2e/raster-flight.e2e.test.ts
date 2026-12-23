@@ -112,8 +112,8 @@ const MODE_SET: Record<string, string> = {
   sun: `__bh.settings.earthPipeline = "raster"; __bh.settings.earthRasterShading = "quarter"; __bh.renderer.sceneryRasterOn = true; __bh.game.set("realtimeSubsampling", 4); __bh.renderer.sunShadowOn = true;`,
   nosun: `__bh.settings.earthPipeline = "raster"; __bh.settings.earthRasterShading = "quarter"; __bh.renderer.sceneryRasterOn = true; __bh.game.set("realtimeSubsampling", 4); __bh.renderer.sunShadowOn = false;`,
   // (the cloud pass — trace.wgsl clouds, docs/PLAN-NUAGES-AAA.md N1 — on, the default, and off: each pixel marches its clouds)
-  cloudpass: `__bh.settings.earthPipeline = "raster"; __bh.settings.earthRasterShading = "quarter"; __bh.renderer.sceneryRasterOn = true; __bh.game.set("realtimeSubsampling", 4); __bh.renderer.cloudPassOn = true;`,
-  nocloudpass: `__bh.settings.earthPipeline = "raster"; __bh.settings.earthRasterShading = "quarter"; __bh.renderer.sceneryRasterOn = true; __bh.game.set("realtimeSubsampling", 4); __bh.renderer.cloudPassOn = false;`,
+  cloudpass: `__bh.settings.earthPipeline = "raster"; __bh.settings.earthRasterShading = "quarter"; __bh.renderer.sceneryRasterOn = true; __bh.game.set("realtimeSubsampling", 4); __bh.renderer.cloudPassOn = true; __bh.renderer.tune = {};`,
+  nocloudpass: `__bh.settings.earthPipeline = "raster"; __bh.settings.earthRasterShading = "quarter"; __bh.renderer.sceneryRasterOn = true; __bh.game.set("realtimeSubsampling", 4); __bh.renderer.cloudPassOn = false; __bh.renderer.tune = { CLOUD_MARCH: 1 };`,
   // (the cloud pass's light — N2 —: marched through the clouds, the default, or the column of their cover)
   cloudlight: `__bh.settings.earthPipeline = "raster"; __bh.settings.earthRasterShading = "quarter"; __bh.renderer.sceneryRasterOn = true; __bh.game.set("realtimeSubsampling", 4); __bh.renderer.cloudPassOn = true; __bh.renderer.tune = {};`,
   nocloudlight: `__bh.settings.earthPipeline = "raster"; __bh.settings.earthRasterShading = "quarter"; __bh.renderer.sceneryRasterOn = true; __bh.game.set("realtimeSubsampling", 4); __bh.renderer.cloudPassOn = true; __bh.renderer.tune = { TUNE_CLOUD_LIGHT: 0 };`,

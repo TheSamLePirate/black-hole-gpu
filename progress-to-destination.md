@@ -25,10 +25,11 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 23 déc. 07:00 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 23 déc. 09:30 UTC)
 
-**Shaders de la Terre plus légers (23 déc., branche `worktree-shaders-legers`, demande de Sam)** — trois lots faits, mesurés sur M1 Max.
-**Compilation à froid de la Terre raster : 46,1 → 25,2 s.** **Image entière : −24 % à 3 km sur les Alpes (22,1 → 16,8 ms, les 60 Hz de
+**Shaders de la Terre plus légers (23 déc., branche `worktree-shaders-legers`, demande de Sam)** — quatre lots faits, mesurés sur M1 Max.
+**Compilation à froid de la Terre raster : 46,1 → 25,2 s, puis encore −1,8 s (30,7 → 28,9 dans une série où le Mac était plus chaud)
+avec les nuages hors de `main` et les chutes d'eau allégées.** **Image entière : −24 % à 3 km sur les Alpes (22,1 → 16,8 ms, les 60 Hz de
 l'écran), −11 % à l'aéroport de Nice, −17 % de nuit, −10 % en mer**, à image égale au bruit près ; le halo de roche sur le ciel au bord des
 crêtes a disparu. Comment : le sol lointain par le raster, les astres dans `main`, le sol nu dans ses propres noyaux par tuiles. Non
 mesuré sous Windows ni sur kerr-mini.
@@ -292,6 +293,27 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-23 09:30 UTC — Terre : la marche des nuages hors de `main`, les chutes d'eau sans relief procédural (§7, §8 ; demande de Sam)
+
+- Contribution à la destination : des compilations plus courtes à image égale (§8), et une seule passe responsable des nuages vus par la
+  caméra dans le profil raster de la Terre (§7).
+- Réalisé, `main` : la passe `clouds` dessine déjà tous les nuages de la caméra ; `main` n'en garde plus que la lecture (`CLOUD_MARCH` 0,
+  `tracer-kernels.ts` ; 15,0k → 11,5k lignes intégrées). La marche reste sans passe des nuages (appareil à moins de 25 textures), en photo,
+  sur les autres mondes et dans la sonde `env`.
+- Réalisé, eau : la pente des chutes lue dans les données seules (`earthReliefStepG`) ; le relief procédural y était nul. `shadeWater`
+  5,8k → 3,8k lignes, `shadeWaterOpen` 5,0k → 2,8k.
+- Mesuré (M1 Max, `scripts/kernel-cold.ts`, 2 tours alternés, Mac plus chaud qu'à 04:30 : comparer dans la série) : profil entier 30,7 →
+  28,9 s ; `main` 5,1 → 3,7, `shadeWater` 2,8 → 2,5. Par image : `trace` −0,05 à −0,25 ms selon la vue ; `earth water` −0,7 ms aux chutes
+  d'Iguazú (un tour), rien d'établi sur la côte ni à l'aéroport. **Ce lot vaut par la compilation, pas par la cadence.**
+- Image (`probes/earth-views-ab`, leviers dans la même page) : six vues avec et sans la marche, écart ꟻLIP égal au bruit A/A. Eau : Iguazú,
+  côte, aéroport, ancien calcul contre nouveau, égal au bruit ; témoin positif à Iguazú, chutes coupées : 1,36 % des pixels changent
+  contre 0,015 % de bruit. Les chutes du Rhin ne sont pas dessinées blanches : cette vue ne prouvait rien, retirée.
+- À savoir : `renderer.cloudPassOn = false` après la compilation laisse le ciel sans nuages ; y joindre `renderer.tune = { CLOUD_MARCH: 1 }`.
+  Les quatre tests qui s'en servent sont corrigés, non relancés.
+- Garde-fous : `tests/kernel-budget.test.ts` (ni `earthClouds` dans `main`, ni `earthDetail` dans l'eau, avec témoins), budgets resserrés.
+- Non vérifié : louis-pc ne répond pas (08:27 et 09:10 UTC) ; rien de mesuré sous Windows ni sur kerr-mini.
+- Suite : l'eau coûte toujours environ 7 ms à l'aéroport et sur la côte, sans morceau dominant ; `env` (20,8k lignes) est le plus gros noyau.
 
 ### 2026-12-23 08:35 UTC — Terre : où passent l'aéroport et la côte ; un troisième noyau du sol essayé et retiré (§8 ; demande de Sam)
 

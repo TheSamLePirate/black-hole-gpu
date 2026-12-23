@@ -125,6 +125,9 @@ export interface TracerConstantsOptions {
   /** the Earth's far ground drawn by the raster — its rings, then farFs —: out of the Earth-raster profile's main (NEAR_GROUND off;
    *  renderer.farGround); in by default false alone */
   farGround?: boolean;
+  /** the clouds marched by their own pass (the device takes its buffers, renderer.cloudPassOn): their march out of that same main
+   *  (CLOUD_MARCH off); in by default false alone */
+  cloudPass?: boolean;
   /** the light probe coarse (NEAR_DETAIL off in env; renderer.coarseProbe) */
   coarseProbe?: boolean;
 
@@ -176,6 +179,9 @@ export function tracerConstants(key: number, entry: TracerEntry, o: TracerConsta
   // rays straight through it, our bodies on them)
   for (const bit of [64, 512]) if (strippedBits(key, o) & bit) fixed[bit] = 0;
   const has = (bit: number) => fixed[bit] ?? ((key & bit) !== 0 ? 1 : 0);
+  // (the near Earth's ground out of the profile's main: the raster draws it to the horizon — terrain-raster.ts farFs —; another
+  // world's under its own raster keeps its ground)
+  const skyAlone = profile && nearKindOfKey(key) === 1 && o.farGround !== false && entry === "main";
   return {
     DISC_ONLY: entry === "discs" ? 1 : 0,
     WATER_OPEN: entry === "shadeWaterOpen" ? 1 : 0,
@@ -216,9 +222,8 @@ export function tracerConstants(key: number, entry: TracerEntry, o: TracerConsta
     // it, whatever the scene — P5)
     NEAR_DETAIL:
       (profile && o.companion !== false && (entry === "main" || entry === "discs")) || (entry === "env" && o.coarseProbe !== false) ? 0 : 1,
-    // (the near Earth's ground out of the profile's main: the raster draws it to the horizon — terrain-raster.ts farFs —; another
-    // world's under its own raster keeps its ground)
-    NEAR_GROUND: profile && nearKindOfKey(key) === 1 && o.farGround !== false && entry === "main" ? 0 : 1,
+    NEAR_GROUND: skyAlone ? 0 : 1,
+    CLOUD_MARCH: skyAlone && o.cloudPass !== false ? 0 : 1,
 
     // (the camera's rays only: the probes — env — see the near body from elsewhere — P7)
     // (and the raster's material: the Earth's — NEAR_KIND 1 — or another world's — 2, 3, 5–8, trace.wgsl bodyLite —, the other

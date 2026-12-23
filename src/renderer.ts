@@ -8038,6 +8038,7 @@ export class Renderer {
         tune: this.tunes.get(tuneOfKey(k)),
         companion: this.leanMain,
         farGround: this.farGround,
+        cloudPass: this.cloudPass && this.cloudPassOn,
         coarseProbe: this.coarseProbe,
         otherUniverse: !this.otherUniverseOut,
       });
@@ -8157,6 +8158,7 @@ export class Renderer {
       tune: this.tunes.get(tuneOfKey(key)),
       companion: this.leanMain,
       farGround: this.farGround,
+      cloudPass: this.cloudPass && this.cloudPassOn,
       coarseProbe: this.coarseProbe,
 
       otherUniverse: !this.otherUniverseOut,
