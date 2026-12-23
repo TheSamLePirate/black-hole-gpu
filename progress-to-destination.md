@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 23 déc. 20:30 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 23 déc. 21:00 UTC)
 
 **Shaders de la Terre plus légers (23 déc., branche `worktree-shaders-legers`, demande de Sam)** — quatre lots faits, mesurés sur M1 Max.
 **Compilation à froid de la Terre raster : 46,1 → 25,2 s, puis encore −1,8 s (30,7 → 28,9 dans une série où le Mac était plus chaud)
@@ -34,8 +34,8 @@ l'écran), −11 % à l'aéroport de Nice, −17 % de nuit, −10 % en mer**, à
 crêtes a disparu. Comment : le sol lointain par le raster, les astres dans `main`, le sol nu dans ses propres noyaux par tuiles.
 **Le ciel à un rayon par 4 × 4 pixels au-dessus de 1,5 km : −6 à −10 ms en qualité « Temps réel », rien en qualité « Jeu » (M1 Max).**
 **Relief tiré par blocs, dans le champ seulement : −0,3 à −0,5 ms par image sur sa passe (M1 Max).**
-**Windows (RTX 4060) : la Terre toute compilée 187–261 → 71–104 s après « Voler ».** En « Jeu », l'aéroport et la côte restent à 18–21 ms
-sur M1 Max chaud. L'eau près des côtes : −5 à −9 % de sa passe ; le sol (neige sautée loin sous sa limite) : −4 à −7,5 % ; ≈ 0,3 ms chacun,
+**Windows (RTX 4060) : la Terre toute compilée 187–261 → 71–104 s après « Voler ».** En « Jeu », M1 Max froid : la côte à 16,7 ms (60 images/s),
+l'aéroport à 17,0 ; à chaud, 22 à 24 ms : pas tenu. L'eau près des côtes : −5 à −9 % de sa passe ; le sol (neige sautée loin sous sa limite) : −4 à −7,5 % ; ≈ 0,3 ms chacun,
 image et compilation égales. Le coût du sol, premier poste, est réparti : aucun effet n'en porte la majorité.
 Non mesuré sur kerr-mini.
 
@@ -306,6 +306,21 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-23 21:00 UTC — « Jeu » mesuré Mac froid : la côte à 60 images/s, l'aéroport à 17,0 ms ; les ombres du décor lues où elles comptent (§8 ; demande de Sam)
+
+- **Qualité « Jeu », M1 Max froid au départ** (`earth-views-ab`, cockpit, 3 passages, deux relevés chacun) : côte à 2 km 16,7 / 16,7 ms (le palier
+  de l'écran à 60 Hz), aéroport de Nice à 1 km **17,0 / 17,1 ms** (17 à 19 avant les lots de l'eau, du sol et du relief ; pas un A/B). La même vue
+  était à 23,5 ms le Mac sous pression « Heavy » : le palier n'est **pas** tenu à chaud.
+- Réalisé (`liteSun`) : les cartes d'ombre des arbres et des bâtiments (jusqu'à 32 lectures par pixel) ne sont plus lues à plus de 750 m, où leur
+  fondu les multipliait déjà par zéro, ni là où le relief ou les nuages ne laissent plus de Soleil. Image exacte par construction.
+- Mesuré à pleine définition, à levier égal, 8 relevés contre 8 : Alpes `earth lite: light` 4,73 → 4,55 ms (−4 %, relevés entièrement
+  séparés) ; côte : rien de net ; **aéroport : illisible, le Mac trop chaud** (2,5 à 8,4 ms pour le même code). ꟻLIP 0,0214 / 0,0153 / 0,0178
+  (témoins 0,0232 / 0,0138 / 0,0220).
+- **Ce que pèse l'éclairage** (Alpes, 4,7 ms, une part retirée à la fois) : ombres du relief et horizons 0,5, celle de l'appareil 0,3 à 0,4, nuages 0,1,
+  ciel ouvert moins de 0,1. Là non plus, aucune part ne domine.
+- Vérifié : `check-wgsl` 113/113, `kernel-budget`, `tracer-kernels`, `pipeline-inventory --check`, `check:impact`. Non fait : RTX 4060, kerr-mini.
+- Prochaine étape, sur le oui de Sam : la couleur du sol composée une fois en tuiles ; d'abord son plafond, par une variante à une seule lecture.
 
 ### 2026-12-23 20:30 UTC — Le relief tiré par blocs, là où l'image et le Soleil le voient (§8 ; demande de Sam)
 

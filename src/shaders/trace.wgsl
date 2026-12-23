@@ -17191,7 +17191,10 @@ fn liteSun(q: vec3f, gq: vec3f, hG: f32, Ls: vec3f, Lp: vec3f, Esun: vec3f, fx: 
       Eg *= rasterContactShadow(dirW * tM + nS * 0.05, Lp, clamp(max(far.z, 4.0), 4.0, 24.0));
     }
   }
-  if (HAS_SCENERY && P.scenery[0].w > 0.5 && P.scenery[2].w > 0.5 && dot(nS, Lp) > 0.0 && (liteSkip() & 2u) == 0u) {
+  // (read where it may change the light alone: nearer than its fade's end below — 750 m; the map, laid across the Sun's way, holds
+  // points kilometres off along it —, and where the relief or the clouds leave some Sun; 32 texels a pixel otherwise for nothing)
+  let shReads = tM < 750.0 && max(Eg.x, max(Eg.y, Eg.z)) > 0.0;
+  if (HAS_SCENERY && shReads && P.scenery[0].w > 0.5 && P.scenery[2].w > 0.5 && dot(nS, Lp) > 0.0 && (liteSkip() & 2u) == 0u) {
     // (the scenery's local frame — sceneryLocal's, written out: compiled out with the scenery)
     let toSc = mat3x3f(P.scenery[0].xyz, P.scenery[1].xyz, P.scenery[2].xyz);
     // (a building's own face — U2 —: its triangles are in the map, the point lifted off them, along its normal and towards
