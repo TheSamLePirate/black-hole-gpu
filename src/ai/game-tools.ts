@@ -83,6 +83,8 @@ import { SUBAGENTS_MAX, type SubResult, type SubTask } from "./subagents";
 import { type AttitudeSampler, TARS_CHANNELS, TELEMETRY_GROUPS, telemetry, type TarsChannel, type TelemetryGroup } from "./telemetry";
 import { liveSeries } from "../ui/tars/display";
 import { CHANNELS, type RecKey } from "../game/recorder";
+import { ALARM_IDS } from "../audio/alarms";
+import { FADERS, isFader } from "../audio/console";
 import { ORDER_IDS, type OrderId } from "../game/orders";
 import { FORMATION_IDS } from "../game/formations";
 import type { ImportOptions, WmsOptions, XyzOptions } from "../gis/model";
@@ -313,6 +315,8 @@ export interface GameHost {
     figures(): { id: string; name: string; brief: string; entry: object; best: number | null }[];
     figure(id: string, mode: "watch" | "fly"): string;
   };
+  /** the sound's console (audio/console.ts): the panel's own actions — the volumes, the mutes, the solo, the alarms */
+  sound?: import("../audio/console").SoundConsole;
   /** the music (audio/music.ts): its state, its themes, its mode, a theme listened to, its intensity, its mixer */
   music?: {
     state(): object;
@@ -450,6 +454,7 @@ export const PANELS = [
   "sky",
   "camera",
   "music",
+  "sound",
   "render",
   "atlas",
   "skyevents",
@@ -1803,7 +1808,7 @@ export function gameTools(h: GameHost): Tool[] {
     {
       name: "interface",
       description:
-        "The interface: open a panel (settings, place, time, weather, eclipses — the eclipse calculator's page —, scenes, photo — the photo mode —, controls, help, pause, planner: the flight computer's MISSION tab over the map, sky, camera, music — the music console —, render — the offline render dialog, atlas, skyevents, observe — the observatory —, multiexposure, flighthub — the F-35's flight preparation —, route — its flight plan —, challenges, title — the title screen, loads — the loads debugger: compiles, predictions, preloads, tiles, workers, GPU memory on a live timeline) or close the one on top; the map (open, tab: orbit/globe/map; on the ground: local planisphere, mapZoom 0–21, default 18); HUD density 0 full, 1 minimal, 2 clean; the ship's HUD (hudKind: auto — by the flight —, atmo, space, approach) and where it shows (hudViews: chaseDorsal — the default —, outside, all; in the cockpit the cabin's screens); a screenshot (PNG download).",
+        "The interface: open a panel (settings, place, time, weather, eclipses — the eclipse calculator's page —, scenes, photo — the photo mode —, controls, help, pause, planner: the flight computer's MISSION tab over the map, sky, camera, music — the music console —, sound — the mixer and the alarms —, render — the offline render dialog, atlas, skyevents, observe — the observatory —, multiexposure, flighthub — the F-35's flight preparation —, route — its flight plan —, challenges, title — the title screen, loads — the loads debugger: compiles, predictions, preloads, tiles, workers, GPU memory on a live timeline) or close the one on top; the map (open, tab: orbit/globe/map; on the ground: local planisphere, mapZoom 0–21, default 18); HUD density 0 full, 1 minimal, 2 clean; the ship's HUD (hudKind: auto — by the flight —, atmo, space, approach) and where it shows (hudViews: chaseDorsal — the default —, outside, all; in the cockpit the cabin's screens); a screenshot (PNG download).",
       params: {
         open: { type: "string", enum: PANELS },
         close: { type: "boolean" },
@@ -3356,6 +3361,43 @@ export function gameTools(h: GameHost): Tool[] {
             if (!N.lnav && (N.on.l || N.on.v)) changed();
             return view();
         }
+      }),
+    },
+    {
+      name: "sound",
+      description:
+        "The game's sound: one mixer for everything heard, and the alarms. state: on or off, the output's level, each channel's (alerts, voice, engines, world, ambience, beeps, ui, music) and what is heard on it, the alarms on now and the last ones — each with its name, what it is about, why it sounds, what to do: read it when asked « what is that alarm? ». set: channel (master: everything; omitted: master) with level (0–1) or mute (true/false); music on or off; headphones (binaural). silence: the alarms on now, quiet until they come back. alarms: every alarm of the game explained. listen: one alarm's sound played once (alarm: its id).",
+      params: {
+        action: { type: "string", enum: ["state", "set", "silence", "alarms", "listen"] },
+        channel: { type: "string", enum: [...FADERS] },
+        level: { type: "number", minimum: 0, maximum: 1 },
+        mute: { type: "boolean" },
+        music: { type: "boolean" },
+        headphones: { type: "boolean" },
+        alarm: { type: "string", enum: ALARM_IDS },
+      },
+      required: ["action"],
+      run: act((a) => {
+        const C = h.sound;
+        if (!C) return { error: "not available" };
+        if (a.action === "state") return C.state();
+        if (a.action === "alarms") return C.catalogue();
+        if (a.action === "silence") {
+          const on = C.silence();
+          return { silenced: on };
+        }
+        if (a.action === "listen") {
+          const id = ALARM_IDS.find((x) => x === a.alarm);
+          if (!id) return { error: `alarm: one of ${ALARM_IDS.join(", ")}` };
+          return C.listen(id) ? "played once" : { error: "nothing to hear: the sound or the alarms' channel is off" };
+        }
+        const f = a.channel === undefined ? "master" : String(a.channel);
+        if (!isFader(f)) return { error: `channel: one of ${FADERS.join(", ")}` };
+        if (a.level !== undefined) C.level(f, Number(a.level));
+        if (a.mute !== undefined) C.mute(f, !!a.mute);
+        if (a.music !== undefined) C.music(!!a.music);
+        if (a.headphones !== undefined) C.setHeadphones(!!a.headphones);
+        return C.state();
       }),
     },
     {

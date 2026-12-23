@@ -446,7 +446,9 @@ Section *Game* de `src/ui/schema.ts`, valeurs par défaut de `src/settings.ts`. 
 | `ballistic` | 900 kg/m² | `TUNING.ballistic` |
 | `autosave` | true | autosave périodique, à `pagehide` et à la perte du GPU ; reprise à la visite suivante |
 | `autosaveEvery` | 10 s | période (2–120 s) |
-| `sound` | true | activé ou non (gain master à 0 et alarmes coupées) |
+| `sound` | true | activé ou non (gain master à 0, plus rien de lancé, le thread audio endormi après 3 s) |
+| `music` | false | la musique, coupée par défaut depuis le 23 déc. 2026 |
+| `soundAlerts` / `soundVoice` / `soundWorld` / `soundMusic` | 0,8 / 0,9 / 1 / 0,6 | les canaux des alarmes, des voix, du monde, de la musique (`audio/mixer.ts`, [AUDIO.md](../AUDIO.md)) |
 | `soundVolume` / `soundBeeps` / `soundEngines` / `soundAmbience` / `soundUi` | 0,7 / 0,8 / 0,9 / 0,5 / 0,35 | gains des bus. `onSettingsChange` appelle `audio.applyMix()` pour toute clé `sound*`. `soundEngines` règle à la fois `engine` et `rcs` |
 
 D'autres réglages sont lus indirectement : `shipMount` (intérieur ou extérieur pour le son), `timeSpeed`, `animate`, `massSolar`, `target`, `ship`, `wormhole`, `system`, `quality`, `dynamicResolution`.

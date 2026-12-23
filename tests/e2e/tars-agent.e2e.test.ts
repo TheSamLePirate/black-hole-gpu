@@ -478,6 +478,8 @@ describe.skipIf(!E2E)("TARS the agent", () => {
     await run("/teleport orbit Lune 100");
     await app.waitFor(`__bh.game.status().soi === "moon"`, 5_000);
     // (a setting, the time, any tool by name)
+    await run("/set music on");
+    expect(await app.js<boolean>(`__bh.settings.music`)).toBe(true);
     await run("/set music off");
     expect(await app.js<boolean>(`__bh.settings.music`)).toBe(false);
     await run("/warp 100");

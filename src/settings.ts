@@ -671,16 +671,18 @@ export interface Settings extends DroneTuning {
   landingLights: boolean; // its landing lights
   sound: boolean; // the sound (flight computer, thrusters, cabin, interface)
   soundVolume: number; // master, 0…1
-  soundBeeps: number; // the flight computer's beeps and alarms
-  soundEngines: number; // the main engine and the RCS
-  soundAmbience: number; // the cabin (life support, reaction wheels) and the wind
+  soundAlerts: number; // the alarms (audio/alarms.ts): the warnings, the missile warning, the A320's aural alerts
+  soundBeeps: number; // the flight computer's beeps
+  soundEngines: number; // the flown craft: its engines, its RCS, its gun
+  soundWorld: number; // the world: wind, rain, thunder, booms, explosions, the runway, the other craft
+  soundAmbience: number; // the cabin (life support, reaction wheels, the hull, the breathing)
   soundUi: number; // the interface's clicks
   soundHeadphones: boolean; // headphones: the sources placed in 3D (HRTF); speakers: equal-power panning
   groundAlerts: "full" | "reduced" | "off"; // the ground's warnings low in the air (game/gpws.ts): an airliner's every callout, a fighter's few, the last-moment pull-up alone
   voice: boolean; // the voices spoken (the landing's callouts, mission control, TARS — PLAN-TARS); off: subtitles alone
   soundVoice: number; // their volume, 0…1
   subtitles: boolean; // the line being said shown, its speaker named
-  music: boolean; // the score at the flight's great moments (PLAN-TARS T4); silence otherwise
+  music: boolean; // the score at the flight's great moments (PLAN-TARS T4); off by default (Sam, 23 Dec 2026)
   soundMusic: number; // its volume, 0…1
   tarsRemarks: boolean; // TARS speaks unasked at the flight's moments (PLAN-TARS T5b)
   tarsHonesty: number; // his honesty, 0…100 %
@@ -1147,8 +1149,10 @@ export function defaultSettings(): Settings {
     landingLights: false,
     sound: true,
     soundVolume: 0.7,
+    soundAlerts: 0.8,
     soundBeeps: 0.8,
     soundEngines: 0.9,
+    soundWorld: 1,
     soundAmbience: 0.5,
     soundUi: 0.35,
     soundHeadphones: false,
@@ -1156,7 +1160,7 @@ export function defaultSettings(): Settings {
     voice: true,
     soundVoice: 0.9,
     subtitles: true,
-    music: true,
+    music: false,
     soundMusic: 0.6,
     tarsRemarks: true,
     tarsHonesty: 90,
@@ -2715,8 +2719,10 @@ export const SETTING_KIND: Record<keyof Settings, SettingKind> = {
   landingLights: "carried",
   sound: "pref",
   soundVolume: "pref",
+  soundAlerts: "pref",
   soundBeeps: "pref",
   soundEngines: "pref",
+  soundWorld: "pref",
   soundAmbience: "pref",
   soundUi: "pref",
   soundHeadphones: "pref",

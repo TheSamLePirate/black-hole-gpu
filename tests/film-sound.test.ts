@@ -25,7 +25,7 @@ test("the tape: a captured frame's pass alone, one state a frame, the game's own
   T.rec("play", ["sas-on", 0]);
   T.rec("play", ["transonic", 0]);
   T.rec("boomAt", [0.8, 0.1]);
-  T.rec("combatFrame", [true, true]);
+  T.rec("combatFrame", [true]);
   expect(T.taken).toBe(1);
   expect(T.recs.map((r) => [r.f, r.m])).toEqual([
     [0, "update"],
@@ -35,7 +35,7 @@ test("the tape: a captured frame's pass alone, one state a frame, the game's own
   ]);
   expect(T.recs[0]!.a[0]).toEqual({ throttle: 0.6 });
   expect(T.recs[1]!.a[0]).toBe("transonic");
-  expect(T.recs[3]!.a).toEqual([true, false]);
+  expect(T.recs[3]!.a).toEqual([true]);
   // (the passes the film holds after it, and a frame drawn again over the same step: nothing more)
   T.pass();
   T.rec("update", [{ throttle: 0.7 }]);

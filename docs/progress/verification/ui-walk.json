@@ -341,6 +341,15 @@
    "shown": true
   },
   {
+   "id": "t-game-sound",
+   "from": "game",
+   "to": "sound-panel",
+   "trigger": "btn-mixer",
+   "reached": true,
+   "fired": "click #btn-mixer",
+   "shown": true
+  },
+  {
    "id": "t-game-music",
    "from": "game",
    "to": "music-panel",

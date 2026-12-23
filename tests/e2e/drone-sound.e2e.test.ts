@@ -90,7 +90,10 @@ test.skipIf(!E2E)(
         lineOk(idle),
         `idle: its blade rate's line at ${idle.want.toFixed(0)} Hz, ${idle.atBpf.toFixed(1)} dB (the peak ${idle.hz.toFixed(0)} Hz, ${idle.db.toFixed(1)} dB)`,
       );
-      const rocket = await app.js<number>("__sound.eng.roar.gain.value + __sound.eng.rumble.gain.value");
+      // (its voices are made with its first thrust, 23 Dec 2026: none yet is silent too)
+      const rocket = await app.js<number>(
+        "(__sound.eng?.sub.gain.value ?? 0) + (__sound.engNoise ? __sound.engNoise.roar.gain.value + __sound.engNoise.rumble.gain.value : 0)",
+      );
       check(rocket < 1e-3, `the rocket's voice silent under it (${rocket.toExponential(1)})`);
       await app.stepDone(`ralenti : ${idle.hz.toFixed(0)} Hz`, problems.length === 0);
 

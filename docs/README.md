@@ -71,7 +71,7 @@ Anglais et français (`.fr.md`) quand les deux existent. Ils décrivent les touc
 | [RADAR.md](RADAR.md) / [RADAR.fr.md](RADAR.fr.md) | Radar, image tactique, pistes |
 | [SCANNER.md](SCANNER.md) / [SCANNER.fr.md](SCANNER.fr.md) | Le scanner (⇧@) : l'onde, le scan tenu, ses cinq modes, son bandeau, ses réglages, TARS |
 | [HUD.md](HUD.md), [COCKPIT.md](COCKPIT.md), [HOTAS.md](HOTAS.md), [MAP.md](MAP.md) | HUD, cockpit interactif, manettes, carte 3D |
-| [TARS.md](TARS.md), [AUDIO.md](AUDIO.md), [SOUND.md](SOUND.md) | Voix, musique, TARS ; son spatial et synthèse |
+| [TARS.md](TARS.md), [AUDIO.md](AUDIO.md), [SOUND.md](SOUND.md) | Voix, musique, TARS ; le son : l'unique mixeur, les alarmes nommées, leur coût et leurs preuves, le son spatial et la synthèse |
 | [CREW.md](CREW.md) | La console équipage (`crew/`), son API `__crew` |
 | [GAME-TOOLS.md](GAME-TOOLS.md) | Fenêtre des outils (F2), placement, date, sauvegardes, `__bh.game` |
 | [aviation/](aviation/fr/f35.md) (en, fr) | Base de connaissances aviation de TARS (11 pages) |

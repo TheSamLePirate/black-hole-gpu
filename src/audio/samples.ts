@@ -153,8 +153,7 @@ export type BusOf = (id: string, inside: boolean) => AudioNode;
 /**
  * A craft's voices played (the Web Audio's nodes for VoiceBook): per voice its source (looped; a new one per shot),
  * its gain, a panner (HRTF or equal-power as the engine's — headphones) at its place about the ear, into its bus — the
- * inside's (through the cabin's low-pass the engine applies on its listener's path) or the outside's —, a little of it
- * into the room.
+ * inside's (through the cabin's low-pass the engine applies on its listener's path) or the outside's.
  */
 export class CraftVoices {
   readonly bank: SampleBank;
@@ -165,7 +164,7 @@ export class CraftVoices {
     private ctx: AudioContext,
     private outInside: AudioNode,
     private outOutside: AudioNode,
-    private room?: AudioNode,
+
     private busOf?: BusOf,
     private model: () => PanningModelType = () => "HRTF",
   ) {
@@ -194,11 +193,9 @@ export class CraftVoices {
   }
 
   private wire(src: AudioNode, g: GainNode, pan: PannerNode, id: string) {
+    // (into its bus alone: the cabin's room is fed after the busses' gains. A send of each voice straight to the room — until
+    // 23 Dec 2026 — left the A320 heard with its engines' volume at 0: tests/verify/sound-explore.test.ts, SND-1)
     src.connect(g).connect(pan).connect(this.out(id));
-    if (this.room) {
-      const send = new GainNode(this.ctx, { gain: 0.12 });
-      pan.connect(send).connect(this.room);
-    }
   }
 
   private loopNodes(v: CraftVoice): VoiceNodes | null {

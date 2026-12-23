@@ -69,6 +69,7 @@ describe.skipIf(!LIVE)("TARS the agent, live", () => {
   }, 300_000);
 
   test("a setting found by words, the view, his memory kept and recalled", async () => {
+    await app.js(`(__bh.settings.music = true, true)`);
     await ask("Coupe la musique et mets la vue cockpit.");
     expect(await app.js<boolean>(`__bh.settings.music`)).toBe(false);
     expect(await app.js<string>(`__bh.settings.shipMount`)).toBe("cockpit");

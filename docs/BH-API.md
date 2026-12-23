@@ -500,11 +500,17 @@ The live settings of the view and the game: every field of `src/settings.ts` `Se
 | `uiScale` | number | 0.8 … 1.5 | 1 | interface scale |
 | `voice` | boolean | | true | the voices spoken (callouts, mission control, TARS); off: subtitles only |
 | `subtitles` | boolean | | true | the line being said, its speaker named |
-| `sound` | boolean | | true | the sound |
+| `sound` | boolean | | true | the sound: off, everything is silent and the audio thread sleeps |
 | `soundVolume` | number | 0 … 1 | 0.7 | master volume |
 | `soundVoice` | number | 0 … 1 | 0.9 | voices volume |
 | `soundMusic` | number | 0 … 1 | 0.6 | score volume |
-| `music` | boolean | | true | the score at the flight's great moments |
+| `soundAlerts` | number | 0 … 1 | 0.8 | the alarms' volume (23 Dec 2026) |
+| `soundEngines` | number | 0 … 1 | 0.9 | the flown craft: engines, thrusters, gun |
+| `soundWorld` | number | 0 … 1 | 1 | wind, rain, thunder, booms, explosions, the other craft, the stations (23 Dec 2026) |
+| `soundAmbience` | number | 0 … 1 | 0.5 | the cabin |
+| `soundBeeps` | number | 0 … 1 | 0.8 | the flight computer's beeps, the onboard Linux computer's sound |
+| `soundUi` | number | 0 … 1 | 0.35 | the interface's clicks |
+| `music` | boolean | | **false** | the score at the flight's great moments (off by default since 23 Dec 2026) |
 | `tarsOnline` | boolean | | true | TARS through OpenRouter when a key is there |
 | `tarsModel` | string | OpenRouter model id | `"z-ai/glm-5.3-flash"` | the model TARS thinks with |
 | `tarsWake` | boolean | | true | his reflexes and rules wake him |
@@ -3773,6 +3779,40 @@ from the Earth and dropped when that delay (the light's time divided by the warp
 | `blackout` | `boolean` | in the plasma's blackout now (the lines held till it ends) |
 
 *Used in:* no e2e test reads `__bh.capcom` directly (its lines reach the game through `__bh.voice`, as the callouts test observes).
+
+### `__bh.mixer` → SoundConsole
+
+What can be done to the game's sound (`src/audio/console.ts`, 23 Dec 2026), the same acts as the panel « Sound and alarms »
+(⋯, `src/ui/soundpanel.ts`), the speaker button and TARS's `sound` tool. It writes the player's settings; the mixer
+(`src/audio/mixer.ts`) follows. A `Fader` is `"master"` or a channel: `alerts`, `voice`, `engines`, `world`, `ambience`, `beeps`,
+`ui`, `music`. The rules: [AUDIO.md](AUDIO.md).
+
+| member | type | meaning |
+|---|---|---|
+| `state()` | `() => {…}` | everything: on, the levels, solo, music, headphones, the groups of voices awake (`sounding`), the alarm heard, the alarms on, the last ones |
+| `level(f, v)` / `levelOf(f)` | | a level written (0…1) / read |
+| `mute(f, on?)` / `muted(f)` | | a channel at 0 or back to its level; `"master"`: the whole sound (toggled when `on` is left out) |
+| `solo(c)` / `soloed` | `(Channel \| null)` | one channel heard alone (not a setting) |
+| `music(on)`, `setHeadphones(on)` | | the score; binaural |
+| `silence()` | `() => AlarmId[]` | the alarms on, quiet until they come back; which |
+| `listen(id)` | `(AlarmId) => boolean` | an alarm's sound once; false: nothing would be heard |
+| `alarmsNow()`, `catalogue()` | | the alarm heard, those shown, the history; every alarm with its name, why, what to do |
+| `check()` | `() => { id, why }[]` | the sound's invariants broken now (SND-2, 3, 5 — `src/verify/sound-invariants.ts`); `[]`: none |
+
+```js
+__bh.mixer.state().alarm;          // "pull-up" | … | null
+__bh.mixer.mute("engines");        // at 0; again: its level back
+__bh.mixer.check();                // []
+```
+*Used in:* `tests/e2e/sound-control.e2e.test.ts`.
+
+### `__bh.alarms` → AlarmDesk
+
+The alarms' desk (`src/audio/alarmdesk.ts`). `raise(id, detail?)`: a condition that holds — to be raised again every frame, or it
+stops; `event(id, detail?)`: something that happens once (heard once, written 6 s); `silence()`; `frame`: `{ tone, heard, shown }` of the
+last step; `alerts`: the flight's alerts; `master`: the master caution's lamp. For a test: raised from a page's own frame callback.
+
+*Used in:* `tests/e2e/sound-control.e2e.test.ts`.
 
 ### `__bh.music` → Music
 

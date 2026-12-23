@@ -4,6 +4,8 @@
 
 import { SCHEMA, SECTIONS, SCENE_GROUPS, PRESET_INFO } from "../src/ui/schema";
 import { KEYMAP } from "../src/input/keymap";
+import { ALARMS } from "../src/audio/alarms";
+import { CHANNEL_DEFS } from "../src/audio/mixer";
 
 export function dataStrings(): Set<string> {
   const out = new Set<string>();
@@ -20,6 +22,8 @@ export function dataStrings(): Set<string> {
   }
   for (const g of SCENE_GROUPS) add(g.label), add(g.hint);
   for (const i of Object.values(PRESET_INFO)) add(i.title), add(i.description);
+  for (const a of Object.values(ALARMS)) add(a.name), add(a.why), add(a.todo);
+  for (const c of Object.values(CHANNEL_DEFS)) add(c.label), add(c.what);
   for (const sec of KEYMAP) {
     add(sec.title);
     for (const r of sec.rows) add(r.keys), add(r.text);

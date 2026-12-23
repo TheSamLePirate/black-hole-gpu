@@ -11,6 +11,7 @@
 // frames a capture draws again over the same step (`converge`) tape nothing.
 
 import type { SoundEngine } from "./engine";
+import type { Mix } from "./mixer";
 
 /** The engine's calls a film keeps: the continuous (their last call in a frame) and the events (each one). */
 export type TapeMethod =
@@ -120,11 +121,9 @@ export class FilmTape {
   rec(m: TapeMethod, a: unknown[]) {
     if (this.open < 0) return;
     if (m === "play" && !FILM_CUES.has(String(a[0]))) return;
-    // (the gun heard, its missile warning not: an alert)
-    const args = m === "combatFrame" ? [a[0], false] : a;
     let copy: unknown[];
     try {
-      copy = structuredClone(args);
+      copy = structuredClone(a);
     } catch {
       return;
     }
@@ -151,12 +150,10 @@ export class FilmTape {
   }
 }
 
-/** The mix a film's sound is rendered with: the player's engines and ambience, nothing else. */
-export interface FilmMix {
-  master: number;
-  engines: number;
-  ambience: number;
-}
+/** The mix a film's sound is rendered with: the player's engines, world and cabin, nothing else (the alarms, the voices, the
+ *  beeps, the music left out). */
+export type FilmMix = Pick<Mix, "master" | "engines" | "world" | "ambience">;
+export const filmMixOf = (m: Mix): FilmMix => ({ master: m.master, engines: m.engines, world: m.world, ambience: m.ambience });
 
 /** A call played back on the offline engine (an A320's voices' ear: its places resolved when taped — `craftFrame`'s `ear.at`). */
 function replay(e: SoundEngine, r: TapeRec) {
@@ -181,7 +178,7 @@ function replay(e: SoundEngine, r: TapeRec) {
     case "otherDroneFrame":
       return e.otherDroneFrame(a[0]);
     case "combatFrame":
-      return e.combatFrame(a[0], a[1]);
+      return e.combatFrame(a[0]);
     case "combatCue":
       return e.combatCue(a[0], a[1]);
     case "boomAt":
@@ -259,7 +256,7 @@ export async function renderCalls(
   const length = Math.max(1, Math.ceil(o.seconds * sampleRate));
   const ctx = new OfflineAudioContext({ numberOfChannels: 2, length, sampleRate });
   const e = o.make(ctx);
-  e.setMix({ master: o.mix.master, engines: o.mix.engines, ambience: o.mix.ambience, beeps: 0, ui: 0, voice: 0, music: 0 }, true);
+  e.setMix({ ...o.mix, alerts: 0, beeps: 0, ui: 0, voice: 0, music: 0 }, true);
   await e.ready();
   const stops = new Map<number, TapeRec[]>();
   for (const c of [...calls].sort((a, b) => a.t - b.t)) {

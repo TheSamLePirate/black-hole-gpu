@@ -277,6 +277,27 @@ export const EXPLORERS: readonly ExplorerEntry[] = [
     lot: "SC0",
     guards: ["src/scanner/"],
   },
+  {
+    // (23 Dec 2026, docs/AUDIO.md « Preuves »)
+    file: "sound-explore.test.ts",
+    title:
+      "Le son : un seul mixeur, une seule sortie, muet = silence, chaque alarme entendue est nommée, rien ne reste sonner (SND-1…7, " +
+      "le vrai moteur sur un graphe Web Audio factice)",
+    lot: "SND",
+    guards: [
+      "src/audio/engine.ts",
+      "src/audio/mixer.ts",
+      "src/audio/console.ts",
+      "src/audio/alarms.ts",
+      "src/audio/alarmdesk.ts",
+      "src/audio/voicegroup.ts",
+      "src/audio/director.ts",
+      "src/audio/samples.ts",
+      "src/audio/voice.ts",
+      "src/a320/sound/alarms.ts",
+      "src/verify/sound-invariants.ts",
+    ],
+  },
 ];
 
 /** A guard's test on a path: a prefix, or a regular expression's source when it starts with « ^ ». */

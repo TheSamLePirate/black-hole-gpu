@@ -1,0 +1,8 @@
+{
+ "date": "2026-12-23T05:29:35.362Z",
+ "automationsPerFrame": 0.01,
+ "awakeAtRest": [
+  "cabin"
+ ],
+ "failures": []
+}

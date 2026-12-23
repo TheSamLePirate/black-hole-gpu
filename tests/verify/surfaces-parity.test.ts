@@ -45,6 +45,7 @@ export const TARS_WAY: Record<string, Way> = {
   "mission-select": { panel: "missions" },
   "multi-exposure": { panel: "multiexposure" },
   "music-panel": { panel: "music" },
+  "sound-panel": { panel: "sound" },
   "net-panel": { panel: "net" },
   "obc-console": { panel: "obc" },
   "observe-panel": { panel: "observe" },

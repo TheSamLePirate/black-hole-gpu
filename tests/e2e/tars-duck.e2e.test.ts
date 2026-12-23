@@ -24,7 +24,7 @@ describe.skipIf(!E2E)("the voices over the engines", () => {
     });
     await app.cdp.send("Network.setBlockedURLs", { urls: ["*geopf.fr*", "*ign.fr*", "*s3.amazonaws.com*", "*gibs.earthdata.nasa.gov*"] });
     await app.waitFor("__bh.camera.piloting", 60_000);
-    await app.js(`(__bh.settings.sound = true, __bh.settings.tarsEar = "browser", true)`);
+    await app.js(`(__bh.settings.sound = true, __bh.settings.music = true, __bh.settings.tarsEar = "browser", true)`);
     await app.press("KeyT");
     await app.press("KeyT");
     await app.waitFor(`__sound.ctx?.state === "running"`, 10_000);
@@ -55,6 +55,7 @@ describe.skipIf(!E2E)("the voices over the engines", () => {
       `  quiet ${JSON.stringify(quiet)}\n  under TARS ${JSON.stringify(under)} (engine ${dB(under.engine, quiet.engine)} dB)\n  after ${JSON.stringify(after)}`,
     );
     expect(quiet.engine).toBeGreaterThan(0);
+    expect(quiet.music).toBeGreaterThan(0);
     expect(under.engine).toBeLessThan(quiet.engine * 0.6);
     expect(under.music).toBeLessThan(quiet.music * 0.6 + 1e-6);
     expect(after.engine).toBeCloseTo(quiet.engine, 2);

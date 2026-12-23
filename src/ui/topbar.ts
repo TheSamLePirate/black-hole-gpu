@@ -42,6 +42,7 @@ export const TB_ICONS = {
   eclipse: '<circle cx="12" cy="12" r="7.5"/><path d="M14.6 5.2a7.5 7.5 0 0 1 0 13.6A7.5 7.5 0 0 0 14.6 5.2z" class="f"/>',
   sound: '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" class="f"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>',
   mute: '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" class="f"/><path d="M16 9.5l5 5M21 9.5l-5 5"/>',
+  mixer: '<path d="M6 3v18M12 3v18M18 3v18" opacity=".5"/><path d="M3.5 15h5M9.5 8h5M15.5 13h5" stroke-width="3"/>',
   atlas: '<path d="M3.5 6.5l5.5-2 6 2 5.5-2v13l-5.5 2-6-2-5.5 2z"/><path d="M9 4.5v13M15 6.5v13"/>',
   tripod: '<path d="M12 4.5v5M12 9.5l-6 10M12 9.5l6 10M12 9.5v10"/><rect x="8.5" y="3" width="7" height="4" rx="1" class="f"/>',
   skyEvents:

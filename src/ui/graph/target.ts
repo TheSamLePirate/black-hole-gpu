@@ -370,6 +370,7 @@ export const TARGET_UI_GRAPH: UiGraph = {
     wmWin("eclipses", "Eclipse Calculator", "src/ui/eclipses.ts", "eclipses", SKY_MODES),
     wmWin("sky-events", "Sky Events & Analemma", "src/ui/skyevents.ts", "sky-events", SKY_MODES),
     wmWin("multi-exposure", "Multiple Exposure & Analemma", "src/ui/multiexposure.ts", "multi-exposure", SKY_MODES),
+    wmWin("sound-panel", "Sound & Alarms", "src/ui/soundpanel.ts", "sound-pop", ALL6, { screenZone: "top-right" }),
     wmWin("music-panel", "Music & Orchestra Mixer", "src/ui/musicpanel.ts", "music-pop", ALL6, { screenZone: "top-right" }),
     wmWin("render-dialog", "Offline Render & Video Studio", "src/renderdialog.ts", "r-video", ALL6, { screenZone: "bottom-center" }),
     wmWin("replay-bar", "Replay & Trailer Player", "src/ui/replay.ts", "rp-bar", ["studio", "plane", "space"], {
@@ -538,6 +539,17 @@ export const TARGET_UI_GRAPH: UiGraph = {
       automation: { bh: '__bh.ui.open("render-dialog")', tars: "ui.open:render-dialog" },
     },
     {
+      id: "tb-mixer",
+      domId: "btn-mixer",
+      label: "Son et alarmes",
+      // (in the ⋯ menu: the bar's fourteen direct actions stay as they are)
+      slot: "more",
+      shownInModes: ALL6,
+      semanticModes: ALL6,
+      opensSurface: "sound-panel",
+      automation: { bh: '__bh.ui.open("sound-panel")', tars: "ui.open:sound-panel" },
+    },
+    {
       id: "tb-music",
       domId: "btn-music",
       label: "Musique & Son",
@@ -685,6 +697,7 @@ export const TARGET_UI_GRAPH: UiGraph = {
       "sky-events",
       "multi-exposure",
       "music-panel",
+      "sound-panel",
       "render-dialog",
       "replay-bar",
       "gametools",

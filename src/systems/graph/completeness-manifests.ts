@@ -427,6 +427,8 @@ export const UI_ROOT_OWNERS: Record<string, PillarOwner> = {
   "mobile.ts": "ui-graph",
   "multiexposure.ts": "ui-graph",
   "musicpanel.ts": "settings-graph",
+  "soundpanel.ts": "settings-graph",
+  "alarmstrip.ts": "ui-graph",
   "net-light.ts": "net-graph",
   "netask.ts": "net-graph",
   "netmatch-pure.ts": "net-graph",

@@ -111,7 +111,7 @@ export class NetVoice {
       // (a graph that reaches the output, silent: Chrome pulls a microphone's source only then)
       const mute = io.ctx.createGain();
       mute.gain.value = 0;
-      io.ctx.createMediaStreamSource(this.mic).connect(this.micAn).connect(mute).connect(io.ctx.destination);
+      io.ctx.createMediaStreamSource(this.mic).connect(this.micAn).connect(mute).connect(io.silent);
     }
     // (a clone sent, opened and closed by the voice — the microphone itself kept on: a disabled track is
     // silence, and the voice activation listens to it)
@@ -258,6 +258,8 @@ export class NetVoice {
     this.bind();
     const now = performance.now();
     const net = this.panel.net;
+    // (the levels are read through the graph: it runs on while muted, as long as there is someone to listen to or our microphone)
+    sound.hold("players", this.on || this.peers.size > 0);
     // ours
     const track = this.send;
     if (track && this.micAn) {

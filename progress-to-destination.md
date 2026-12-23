@@ -25,7 +25,11 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 22 déc. 22:45 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 23 déc. 05:42 UTC)
+
+**Son (23 déc.)** — tout le son passe par une seule table de mixage ([AUDIO](docs/AUDIO.md)) : volume, muet et solo par canal, au
+panneau « Son et alarmes » (menu ⋯). Chaque alarme qui sonne est écrite avec sa raison et quoi faire. Musique coupée par défaut.
+Thread audio de 8,7–11,9 % à 0,3–5,4 % d'un cœur (M1 Max). Prouvé : explorateur SND-1 à SND-7, mutation 98,0 %. À mesurer : kerr-mini.
 
 **Usine de données (22 déc., analyse + U0)** — [ANALYSE-USINE-DONNEES](docs/ANALYSE-USINE-DONNEES-2026-12-22.md). U0 a été
 mesuré sur M1 Max : le paquet Luxembourg retire de 3 à 10 fois le calcul des cellules et donne 2,5 fois plus de triangles
@@ -286,6 +290,40 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-23 05:42 UTC — Une seule sortie pour tout le son, les alarmes nommées, le système prouvé (§19)
+
+- Contribution à la destination : l'audio fait partie de l'expérience (§19) ; une responsabilité commune avant plusieurs lecteurs ;
+  un système de plus sous vérification formelle (décision du 6 déc.).
+- Réalisé :
+  - **Une table de mixage** (`src/audio/mixer.ts`, `console.ts`) : huit canaux puis le master ; volume, muet, solo et baisse sous une
+    voix y sont décidés, une fois. Passaient à côté : l'ordinateur de bord Linux (son propre contexte), la parole du navigateur
+    (sourde au muet), le tonnerre et le vent, les stations, un envoi de réverbération de l'A320.
+  - **Les alarmes** (`alarms.ts`, `alarmdesk.ts`, `src/a320/sound/alarms.ts`) : 18 au registre, chacune avec son nom, sa raison et sa
+    consigne ; levées à chaque image, elles s'arrêtent avec leur condition. Une seule sonne, la plus grave ; le bandeau
+    (`src/ui/alarmstrip.ts`) écrit ce qui sonne, dans toutes les vues. L'alarme maître vivait dans le HUD : HUD masqué, elle pouvait
+    sonner sans fin et sans nom.
+  - **Le panneau « Son et alarmes »** (menu ⋯, `src/ui/soundpanel.ts`) : un curseur, un muet, un solo et un niveau par canal ; les
+    alarmes en cours, les 20 dernières, le catalogue à écouter. Mêmes actions pour TARS (outil `sound`) et `__bh.mixer`, `__bh.alarms`.
+  - **Musique coupée par défaut.** Le « allumée » gardé chez les joueurs était l'ancien défaut : il est éteint une fois ; rallumée ensuite,
+    elle le reste.
+  - **Le coût** (`voicegroup.ts`) : les voix se créent au premier besoin et se débranchent 5 s après leur dernier son ; un paramètre ne
+    s'écrit que s'il change.
+  - **Trouvés par ces preuves, corrigés** : le moteur coupé, sa place écrite chaque image sur un nœud que Chrome ne calcule plus
+    (les écritures s'accumulaient) ; les pastilles de chargement et de TARS sur les mots de l'alarme ; « Plan » ouvre la carte,
+    le graphe de l'interface disait qu'il n'ouvrait rien (écart ancien).
+- Preuves :
+  - explorateur `tests/verify/sound-explore.test.ts` : le vrai code, 3 275 états, 9 716 transitions, SND-1 à SND-7 tenus, neuf
+    défauts réinjectés vus ; banc de mutation `sound` : @MUT ;
+  - mesuré sur le M1 Max (`scripts/audio-bench.ts`, avant sur 4c0425a47) : thread audio 8,7–11,9 % → 0,3–5,4 % d'un cœur selon la scène (caméra libre 0,30 ; orbite 1,21 ; pleine poussée 3,72 ; RCS 5,41), page 81–134 → 1,2–2,5 µs par image, 91–115 → 0 écriture par image dans une scène tenue, premier geste 64 → 5 ms, niveaux égaux à 0,2 dB près en poussée et en RCS ;
+  - e2e sur le M1 Max, avec fenêtre : `sound-control` 2/2 (nouveau, contrat) ; verts aussi : ui-explore, ui-walk, ui-graph-census, topbar-map, topbar-states,
+    settings-parity, audio-space, a320-sound, f35-sound, drone-sound, approach-audio, music, music-panel, tars-duck, tars-voice, rain,
+    smoke. **Rouge : `tars-agent`, 2 tests sur 12** (Échap ou « stop » n'arrête pas un tour qui attend ; sa mémoire après
+    rechargement) — rouges aussi sur 4c0425a47, donc antérieurs à ce lot, non traités ;
+  - contrôles : `check:impact`, `check:proofs`, `tsc`, Biome, tests unitaires ciblés.
+- Limites : le coût sur kerr-mini et sur louis-pc n'est pas mesuré. La page de l'équipage garde sa propre sortie (un autre appareil).
+  Le timbre n'a été jugé qu'aux niveaux mesurés, pas à l'oreille.
+- Suite : l'écoute de Sam ; la mesure sur kerr-mini à son retour.
 
 ### 2026-12-22 22:50 UTC — Le titre compile la clé du vol sur la Terre, pas celle de « n'importe quel corps » (§19, EW2)
 

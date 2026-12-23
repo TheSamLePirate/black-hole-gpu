@@ -18,6 +18,8 @@ describe.skipIf(!E2E)("the music panel", () => {
   });
 
   test("open it, listen to a theme: heard, its section and chord shown", async () => {
+    // (off by default since 23 Dec 2026: a theme listened to switches it on)
+    expect(await app.js<boolean>("__bh.settings.music")).toBe(false);
     await app.click("#btn-music");
     await app.waitFor(`!document.querySelector('[data-testid=music-panel]').hidden`, 5000);
     await app.js(
