@@ -330,6 +330,20 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
   Windows ; rien sur kerr-mini. Preuves : `check:impact`, `check-wgsl` ; `check:explore` complet non relancé.
 - Suite : l'aéroport et la côte en qualité « Jeu » (1080 × 701, Mac chaud, pression Heavy) : 20,7 et 18,5 ms, pour 16,6 visées.
 
+### 2026-12-23 14:10 UTC — Le coût de l'eau par image en 1080p, et celui de son lancement en rangées (§8 ; demande de Sam)
+
+- Contribution à la destination : le plafond d'un prochain lot sur l'eau est connu avant de l'ouvrir (§8, règle 1). Aucun code du jeu changé.
+- Mesuré (M1 Max chaud, pression Heavy, GPU ≈ 80 % de sa cadence ; 1920 × 1080 au ratio 1, vues tenues, sans appareil ni nuages ; sonde
+  `probes/water-cost`), l'image avec l'eau moins l'image sans elle, intervalle à 95 % : **15,2 ± 0,6 ms en pleine mer** (32 400 tuiles, 60 tours),
+  **11,3 ± 1,5 ms à Porquerolles** (22 040 tuiles, 12 tours), −0,3 ± 1,4 ms dans les Alpes (≈ 620 tuiles : le témoin). En pleine mer sans
+  charge ajoutée, l'image entière dure 30 à 33 ms : l'eau en fait environ la moitié.
+- Le lancement en rangées de `5913bd852` ne coûte rien de mesurable : −0,03 ± 0,9 ms (24 tours). Une première série donnait +1,5 ± 2,1 ms ; les
+  deux versions échangées de page, l'écart a changé de signe (−0,7 puis +0,7) : il suivait la page, pas le code.
+- Où va le temps en pleine mer (profileur, passes chevauchées, non additives) : `earth water open` ≈ 11 ms, `sea surface` ≈ 6,5,
+  `finishing` ≈ 3,2, `earth water` ≈ 1,5 ; le tri des tuiles 0,07. À Porquerolles : `sea surface` ≈ 24, `earth water` ≈ 9.
+- Limites : une seule machine, chaude ; pas de vol ni de cockpit ; sous 1 ms, un écart entre deux versions n'est pas vu. louis-pc et
+  kerr-mini non mesurés.
+
 ### 2026-12-23 12:20 UTC — Terre : le sol nu à demi-rythme, essayé et retiré (§8 ; demande de Sam)
 
 - Contribution à la destination : §8, la recherche des 60 images/s à l'aéroport et sur la côte. Une piste fermée sur mesure ; aucun
@@ -370,7 +384,7 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
   4K, Porquerolles en 4K.
 - Garde-fous : `tests/screen-tiles.test.ts` (sous et au-delà de 65 535, le WGSL évalué ; témoins : l'ancien lancement perd tout au-delà et
   passe en dessous) ; l'e2e ci-dessus. `check-wgsl` 113/113, `check:impact` passe.
-- Non vérifié : le coût par image (un fil de plus et une lecture par fil) ; le budget de film le plus grand (16,8 Mpx, calculé dans le test
+- Coût par image : non vérifié dans ce lot, mesuré ensuite (entrée du 23 déc. 14:10 UTC). Non vérifié : le budget de film le plus grand (16,8 Mpx, calculé dans le test
   unitaire, non filmé) ; louis-pc et kerr-mini, injoignables.
 
 ### 2026-12-23 09:30 UTC — Terre : la marche des nuages hors de `main`, les chutes d'eau sans relief procédural (§7, §8 ; demande de Sam)
