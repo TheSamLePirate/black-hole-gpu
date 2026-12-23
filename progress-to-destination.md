@@ -315,13 +315,16 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
   contre 0,015 % de bruit. Les chutes du Rhin ne sont pas dessinées blanches : cette vue ne prouvait rien, retirée.
 - À savoir : `renderer.cloudPassOn = false` après la compilation laisse le ciel sans nuages ; y joindre `renderer.tune = { CLOUD_MARCH: 1 }`.
   Les quatre tests qui s'en servent sont corrigés ; `cloud-light-column` relancé contre `c87da05c0` (`ab-commit`) : mêmes luminances à 0,5
-  près. Les trois autres (`raster-motion`, `raster-flight`, `storm-blotch`), non relancés.
+  près. Les trois autres (`raster-motion`, `raster-flight` sous cumulus, `storm-blotch`) relancés sur leurs modes avec et sans la passe :
+  les nuages y sont des deux côtés (vu sur les captures ; ces tests ne le jugent pas eux-mêmes).
 - Vu au passage, déjà vrai avant ce lot : les nuages marchés par rayon (la sonde `env`, les reflets) sont plus sombres que ceux de la passe,
   0,60 fois sous un ciel couvert, 0,71 à 0,81 ailleurs ; `cloud-light-column` l'écrit sans le juger.
 - Vérifié après l'intégration de `main` : `check:explore` 38 fichiers, 213 tests, 0 échec ; tests unitaires qui lisent les shaders, 628
   passent ; `check-wgsl` 112/112 ; `disc-cost`, `raster-governor`, `runway-mesh` passent (avant l'intégration).
 - Garde-fous : `tests/kernel-budget.test.ts` (ni `earthClouds` dans `main`, ni `earthDetail` dans l'eau, avec témoins), budgets resserrés.
-- Non vérifié : louis-pc ne répond pas (08:27 et 09:10 UTC) ; rien de mesuré sous Windows ni sur kerr-mini.
+- Non ouvert : l'étiquette des voitures prise pour un arbre (entrée de 08:35). Tous les arbres ensemble coûtent moins de 0,7 ms à
+  l'aéroport ; les voitures seules, une part de cela, et `terrainRasterId` sert aussi au ciel derrière les structures.
+- Non vérifié : louis-pc et kerr-mini injoignables (dernier essai 09:45 UTC) ; rien de mesuré sous Windows ni sur le mini.
 - Suite : l'eau coûte toujours environ 7 ms à l'aéroport et sur la côte, sans morceau dominant ; `env` (20,8k lignes) est le plus gros noyau.
 
 ### 2026-12-23 08:35 UTC — Terre : où passent l'aéroport et la côte ; un troisième noyau du sol essayé et retiré (§8 ; demande de Sam)
