@@ -7,6 +7,10 @@
  * A small kernel sorts the tiles from the visibility just drawn: bare — nothing of the scenery and no runway in any of its pixels —,
  * whole, or empty — the sky: in neither list. One list a tile each, the bare ones from its start, the others from its end; the kernels
  * read it at the stamps' tail (trace.wgsl liteTilePixel), where the water's list takes its place afterwards.
+ *
+ * (A third kernel tried and left out the same day, for the tiles built but plain — far buildings, cars, bridges' parts: 4 000 of the
+ * 6 300 others at Nice airport —, half the whole one's code: 0.7 ms of the material's 9.1 there, nothing on the coast nor over the
+ * Alps, for one more kernel to compile.)
  */
 import { RASTER_CODE, RASTER_CODE_SCALE } from "./terrain-raster-hint";
 

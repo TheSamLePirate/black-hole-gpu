@@ -293,6 +293,23 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2026-12-23 08:35 UTC — Terre : où passent l'aéroport et la côte ; un troisième noyau du sol essayé et retiré (§8 ; demande de Sam)
+
+- Contribution à la destination : dire où chercher le prochain gain des vues lourdes. Aucun code de rendu changé dans ce lot.
+- Mesuré (M1 Max, 23 déc., `probes/earth-views-ab`, interrupteurs alternés dans la même page, 2 tours ; Mac chaud et une autre session
+  y lançait des tests : comparer dans une série, pas aux chiffres de 07:00) : **l'eau coûte environ 7 ms de l'image** (aéroport de Nice
+  à 1 km 35,9 → 29,2 sans elle, côte à 2 km 30,4 → 23,5). Ses passes : 6,3 et 5,6 ms ; sa recherche dans le matériau, 2 à 3 ms. Coupés
+  un par un, ni les cinq morceaux de cette recherche, ni les photos, arbres, façades, routes ou scans du matériau ne rendent plus de
+  0,7 ms : le coût est réparti.
+- Essayé et retiré : un noyau pour les tuiles bâties mais simples (bâtiments lointains, voitures, pièces de ponts), 4 100 lignes contre
+  9 100 pour le complet. À l'aéroport 0,7 ms sur les 9,1 du matériau, rien sur la côte ni sur les Alpes : sous 1 ms, pour une
+  compilation de plus.
+- Observé : quand le Mac chauffe, l'aéroport passe de 28 à 77 ms (toutes les passes ralentissent d'autant).
+- Lu dans le code, non corrigé : l'étiquette d'une voiture ou d'une éolienne passe pour un numéro d'arbre (`terrainRasterId`), ces
+  pixels cherchent un arbre pour rien. Coût non mesuré.
+- Non vérifié : louis-pc ne répond toujours pas ; aucune compilation mesurée sous Windows.
+- Suite : l'eau (ses noyaux et ses pixels), si Sam veut aller plus loin sur ces deux vues.
+
 ### 2026-12-23 07:00 UTC — Les shaders de la Terre allégés, lots 2 et 3 : le sol lointain au raster, le sol nu dans ses noyaux (§7, §8 ; demande de Sam)
 
 - Contribution à la destination : les 60 images/s sans rien retirer de l'image (§8), des compilations deux fois plus courtes, et une
