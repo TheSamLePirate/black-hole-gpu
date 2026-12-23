@@ -325,6 +325,12 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 - Non ouvert : l'étiquette des voitures prise pour un arbre (entrée de 08:35). Tous les arbres ensemble coûtent moins de 0,7 ms à
   l'aéroport ; les voitures seules, une part de cela, et `terrainRasterId` sert aussi au ciel derrière les structures.
 - Non vérifié : louis-pc et kerr-mini injoignables (dernier essai 09:45 UTC) ; rien de mesuré sous Windows ni sur le mini.
+- Étudié, non ouvert (10:45 UTC) : un noyau du sol « sans eau », par tuiles. Plafond mesuré à ×1,4 (2 tours, témoins A/A égaux), toute la
+  recherche d'eau coupée du matériau : Alpes 3 km 8,95 → 6,74 ms, 11 km 4,94 → 3,79, côte 7,18 → 4,82, aéroport 13,29 → 11,39, nuit
+  2,75 → 2,15. Ses morceaux coupés un par un sur les Alpes (relief, profondeur, polygones, tuiles) : aucun gain net des bruits d'une
+  série chaude ; c'est le code présent qui coûte. Ramené à ×1 par le nombre de pixels (estimé) : ≈ 1,1 ms sur les Alpes, avant la
+  passe qui dirait les tuiles sans eau, et un noyau de plus à compiler. Sur la côte et à l'aéroport, le plafond compte aussi les pixels
+  d'eau, qui gardent leur recherche.
 - Suite : l'eau coûte toujours environ 7 ms à l'aéroport et sur la côte, sans morceau dominant ; `env` (20,8k lignes) est le plus gros noyau.
 
 ### 2026-12-23 08:35 UTC — Terre : où passent l'aéroport et la côte ; un troisième noyau du sol essayé et retiré (§8 ; demande de Sam)
