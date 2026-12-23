@@ -306,6 +306,22 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2026-12-23 19:30 UTC — L'image de l'aéroport découpée étage par étage ; la normale du sol au besoin (§8 ; demande de Sam)
+
+- **Prix de chaque étage**, coupes cumulées (`remote-results/ev-nest`, aéroport de Nice à 1 km, cockpit, M1 Max sous pression « Heavy »,
+  1800 × 1168, 4 passages, image entière 31 ms) : matériau et éclairage du sol ≈ 13 ms ; relief (visibilité, occlusion, décor) ≈ 5 ;
+  avion et cockpit ≈ 3 ; reconstruction ≈ 3 ; eau 1 à 2 (dispersé) ; air et ciel ≈ 1 ; nuages ≈ 0,5 ; reste, affichage compris, 4,5.
+- Réalisé : `liteMaterial` ne reconstruit la normale du maillage que là où il la lit. Mesuré à levier égal, 8 relevés : −2 % de la passe à
+  l'aéroport et dans les Alpes (≈ 0,15 ms), rien à la côte à 60 m ; ꟻLIP 0,0207 / 0,0177 / 0,0189 (témoins 0,0205 / 0,0200 / 0,0261) ;
+  compilation 2,75 → 2,68 s (bruit). **L'image entière ne le montre pas.**
+- **Correction** : le plafond écrit d'avance (0,8 ms) était faux. La variante « sans normale » donne aussi une normale verticale aux
+  bâtiments : elle retire une part de leurs façades, pas seulement ce calcul. Le poste « normales et pentes 1,4 ms » de l'entrée de 18:50 a le même
+  défaut.
+- **Pièges de mesure** : une passe devenue vide garde au profileur sa dernière durée (7,17 ms affichées pour rien) ; la lire à zéro ne prouve
+  rien, la lire non nulle non plus : regarder l'image de la variante.
+- Vérifié : `check-wgsl` 113/113, `kernel-budget`, `tracer-kernels`, `pipeline-inventory --check`. Non fait : RTX 4060, la qualité « Jeu ».
+- Prochaine étape : le relief (≈ 5 ms), jamais découpé ; puis les options de fond pour le sol, à présenter à Sam.
+
 ### 2026-12-23 18:50 UTC — Le sol du raster : la neige pas calculée loin sous sa limite (§8 ; demande de Sam)
 
 - Contribution à la destination : §8, le coût du matériau du sol. **Lot plafonné sous 1 ms, dit d'avance** ; gardé parce que l'image et la

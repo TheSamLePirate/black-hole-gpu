@@ -17967,8 +17967,10 @@ fn liteMaterial(gq: vec3f, q: vec3f, ph: vec3f, rd: vec3f, look: vec3f, tM: f32,
   // relief is not: the photograph seen from above smeared down it in columns, each pixel its own line of the photograph — beside a
   // parked car in a Paris street, 25 Nov 2026. Read there through a round footprint of a metre at least: the photograph's mean
   // across the face, no columns)
+  // (the mesh's own normal — three rays, ten reads —: worked out only where it is read, a mesh without a smooth one and, for a step's
+  // face, the pixels under a metre — past it the footprint is a metre or more already. The light's kernel works out its own)
   var ngF = gq;
-  if ((TUNE_GROUND & 1u) == 0u) { ngF = atNg(at, gq); }
+  if ((TUNE_GROUND & 1u) == 0u && (!at.vis || (!isTree && (dot(tn, tn) <= 0.5 || (upF > 0.62 && fp * EARTH_RM < 1.0))))) { ngF = atNg(at, gq); }
   let stepFace = !isTree && upF > 0.62 && dot(ngF, gq) < 0.5;
   let fxI = select(fx, normalize(fx + vec3f(1e-12)) * max(length(fx), 1.0 / EARTH_RM), stepFace);
   let fyI = select(fy, normalize(fy + vec3f(1e-12)) * max(length(fy), 1.0 / EARTH_RM), stepFace);
@@ -18574,7 +18576,8 @@ fn liteLight(gq: vec3f, q: vec3f, tM: f32, fx: vec3f, fy: vec3f, hG: f32, look: 
 }
 fn liteSurface(gq: vec3f, q: vec3f, ph: vec3f, rd: vec3f, look: vec3f, tM: f32, fp: f32, fx: vec3f, fy: vec3f, tn: vec3f, hG: f32,
     Ls: vec3f, Lp: vec3f, Li: vec3f, E: vec3f, isTree: bool, anchored: bool, at: RasterAttr) -> vec3f {
-  let m = liteMaterial(gq, q, ph, rd, look, tM, fp, fx, fy, tn, hG, Ls, Lp, Li, E, isTree, anchored, at);
+  var m = liteMaterial(gq, q, ph, rd, look, tM, fp, fx, fy, tn, hG, Ls, Lp, Li, E, isTree, anchored, at);
+  if (at.vis && !isTree) { m.ng = atNg(at, gq); }
   return liteLight(gq, q, tM, fx, fy, hG, look, Ls, Lp, Li, E, isTree, at, m);
 }
 // (a raster pixel's surface G at tM metres along its jittered ray — shadeLite's — given the air and the clouds before it: liteFinish
