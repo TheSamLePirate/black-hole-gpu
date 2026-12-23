@@ -334,6 +334,9 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 - Vérifié (M1 Max, ×1,4, sonde provisoire non gardée) : sans vaisseau, les passes `ship: …` dessinent les bateaux, les rampes d'approche
   et les phares. Coupées en entier : aéroport 50,8 → ≈ 48,5 ms (3 mesures alternées), rien d'établi sur la côte, de nuit ni sur les
   Alpes. Les 20 à 30 ms que le profileur leur prête sont le chevauchement des passes de rendu : ne pas les lire comme un coût.
+- Mesuré, passes de rendu coupées une à une (`earth-views-ab`, ×1,4, 3 tours, image entière) : sur la côte, 33,3 et 33,6 ms pour les
+  deux témoins ; sans la surface de la mer 33,3, sans bateaux ni phares 32,7, sans cartes d'ombre 33,5, sans bâtiments lointains 33,2 :
+  rien au-dessus de 0,9 ms. À l'aéroport la série ne vaut rien (témoins à 55,8 et 51,6 ms) : non établi.
 - Suite : l'eau coûte toujours environ 7 ms à l'aéroport et sur la côte, sans morceau dominant ; `env` (20,8k lignes) est le plus gros noyau.
 
 ### 2026-12-23 08:35 UTC — Terre : où passent l'aéroport et la côte ; un troisième noyau du sol essayé et retiré (§8 ; demande de Sam)
