@@ -1290,18 +1290,46 @@ fn lowAt(uv: vec2f, size: vec2f) -> vec3f {
   c += textureSampleLevel(lowTex, samp, vec2f(t3.x, t3.y), 0.0).rgb * w3.x * w3.y;
   return max(c, vec3f(0.0));
 }
+// (the render pixels round an 8 × 8 group, read once for its 64 pixels, whose 3 × 3 are the same ones over and over: the canvas is
+// finer than the render — the pass runs only then —, so a group's pixels span 8 render pixels at most, 10 with their neighbours)
+const TAAU_SIDE = 10;
+const TAAU_CELLS = 100u;
+// the native result in YCoCg of its tone-mapped values, the depth
+var<workgroup> taauNear: array<vec4f, TAAU_CELLS>;
+// this frame's sample, 1 where it was drawn this frame
+var<workgroup> taauSample: array<vec4f, TAAU_CELLS>;
+// where its ray went, from the pixel's centre [render px]
+var<workgroup> taauOff: array<vec2f, TAAU_CELLS>;
+fn taauFill(e: u32, first: vec2i, last: vec2i, hi: vec2i, W: u32) {
+  let at = first + vec2i(i32(e) % TAAU_SIDE, i32(e) / TAAU_SIDE);
+  if (e >= TAAU_CELLS || any(at > last)) { return; }
+  let q = clamp(at, vec2i(0), hi);
+  let qi = u32(q.y) * W + u32(q.x);
+  let m = moments[qi];
+  let fresh = stamps[qi] == TU.u.x;
+  taauNear[e] = vec4f(rgbToYcocg(tmFwd(textureLoad(lowTex, q, 0).rgb)), m.y);
+  taauSample[e] = vec4f(textureLoad(src, q, 0).rgb, select(0.0, 1.0, fresh));
+  if (fresh) { taauOff[e] = taauJitter(vec2u(q), m.x > 1e29); }
+}
 @compute @workgroup_size(8, 8)
-fn taau(@builtin(global_invocation_id) gid: vec3u) {
+fn taau(@builtin(global_invocation_id) gid: vec3u, @builtin(workgroup_id) wid: vec3u, @builtin(local_invocation_index) li: u32) {
   let size = textureDimensions(upOut);
-  if (gid.x >= size.x || gid.y >= size.y) { return; }
   let rs = textureDimensions(src);
   let W = rs.x;
+  let g0 = vec2f(wid.xy * 8u) + 0.5;
+  let hiR = vec2i(rs) - 1;
+  let first = clamp(vec2i(floor(g0 / vec2f(size) * vec2f(rs))), vec2i(0), hiR) - 1;
+  let last = clamp(vec2i(floor((g0 + 7.0) / vec2f(size) * vec2f(rs))), vec2i(0), hiR) + 1;
+  taauFill(li, first, last, hiR, W);
+  taauFill(li + 64u, first, last, hiR, W);
+  workgroupBarrier();
+  if (gid.x >= size.x || gid.y >= size.y) { return; }
   let o = vec2f(gid.xy) + 0.5;
   let uvO = o / vec2f(size);
   // (the output pixel's centre on the render grid)
   let c = uvO * vec2f(rs);
-  let base = clamp(vec2i(floor(c)), vec2i(0), vec2i(rs) - 1);
-  let hi = vec2i(rs) - 1;
+  // (within what the group read, whichever way the two roundings go)
+  let base = clamp(vec2i(floor(c)), first + 1, last - 1);
   // this frame's samples about it, each where its ray went; the native result's range there
   var sum = vec3f(0.0);
   var wsum = 0.0;
@@ -1320,18 +1348,19 @@ fn taau(@builtin(global_invocation_id) gid: vec3u) {
   let craft = mv.w > 0.5 && all(textureDimensions(motionTex) == rs);
   for (var j = -1; j <= 1; j++) {
     for (var i = -1; i <= 1; i++) {
-      let q = clamp(base + vec2i(i, j), vec2i(0), hi);
-      let n = rgbToYcocg(tmFwd(textureLoad(lowTex, q, 0).rgb));
-      m1 += n;
-      m2 += n * n;
-      let qi = u32(q.y) * W + u32(q.x);
-      dn = min(dn, moments[qi].y);
-      if (stamps[qi] == TU.u.x || craft) {
-        let pos = vec2f(q) + 0.5 + select(taauJitter(vec2u(q), moments[qi].x > 1e29), vec2f(0.0), craft);
+      let q = clamp(base + vec2i(i, j), vec2i(0), hiR);
+      let cell = base + vec2i(i, j) - first;
+      let e = u32(cell.y * TAAU_SIDE + cell.x);
+      let near = taauNear[e];
+      m1 += near.xyz;
+      m2 += near.xyz * near.xyz;
+      dn = min(dn, near.w);
+      let s = taauSample[e];
+      if (s.w > 0.5 || craft) {
+        let pos = vec2f(q) + 0.5 + select(taauOff[e], vec2f(0.0), craft);
         let d = pos - c;
         let w = exp(-dot(d, d) * inv2s2);
-        let s = textureLoad(src, q, 0).rgb;
-        sum += w * s;
+        sum += w * s.rgb;
         wsum += w;
       }
     }

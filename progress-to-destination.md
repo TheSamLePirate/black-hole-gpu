@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 24 déc. 11:30 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 24 déc. 11:40 UTC)
 
 **Shaders de la Terre plus légers (23 déc., branche `worktree-shaders-legers`, demande de Sam)** — quatre lots faits, mesurés sur M1 Max.
 **Compilation à froid de la Terre raster : 46,1 → 25,2 s, puis encore −1,8 s (30,7 → 28,9 dans une série où le Mac était plus chaud)
@@ -39,7 +39,7 @@ l'aéroport à 17,0 ; à chaud, 22 à 24 ms : pas tenu. L'eau près des côtes :
 image et compilation égales. Le coût du sol, premier poste, est réparti : aucun effet n'en porte la majorité.
 **Image comparée à `main` sur 17 vues (24 déc.)** : une petite régression trouvée (détail posé sur les facettes raides des Alpes) et corrigée ; restent
 deux différences, en mieux : pas de halo aux crêtes, le lointain plus net à 60 km. Refaites après la correction : rien d'autre au-dessus du bruit, et
-quatre vols en virage au niveau de leurs témoins. Non mesuré sur kerr-mini.
+quatre vols en virage au niveau de leurs témoins. Reconstruction finale allégée de 0,3 à 0,5 ms (M1 Max, « Jeu »). Non mesuré sur kerr-mini.
 
 **La mer des films en 3840 × 2160 (23 déc., même branche)** — une mer plein cadre d'un film 4K du Studio, ou 1080p au ratio 2 (palier
 Équilibré), était noire : trop de tuiles d'eau pour un seul lancement. Corrigé par rangées de 1 024 (`system/screen-tiles.ts`), vu avant
@@ -308,6 +308,27 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-24 11:40 UTC — La reconstruction à la taille de la toile (`taau`) lit ses voisins une fois par groupe (§8)
+
+- **Plafond écrit avant** : la passe vaut 1,17 ms sur 16,6 à l'aéroport de Nice en « Jeu », M1 Max.
+- **Fait** (`post.wgsl`) : les 3 × 3 pixels internes de chaque pixel de la toile étaient relus, convertis et leur gigue recalculée, 576 fois par
+  groupe de 64 pixels ; ils sont préparés une fois par groupe en mémoire partagée (`taauFill`), au plus 10 × 10.
+- **Mesuré** : les deux sources sur les mêmes entrées, dans la même image, 80 paires par vue, F-35 en vol, cockpit et poursuite :
+
+  | Vue | Avant → après (ms) | Écart médian des paires |
+  |---|---|---|
+  | Aéroport de Nice | 1,16 → 0,86 ; 1,25 → 0,89 | 0,29 ; 0,36 |
+  | Côte | 1,24 → 0,88 ; 1,31 → 0,91 | 0,36 ; 0,40 |
+  | Alpes | 1,23 → 0,87 ; 1,24 → 0,88 | 0,35 ; 0,36 |
+  | Plaine du Pô, nuit | 1,44 → 0,93 ; 1,68 → 1,18 | 0,51 ; 0,52 |
+
+- **Image** : 99,79 % des valeurs identiques au bit près au pire, 99,95 % ou plus ailleurs ; dans l'image affichée, 18 valeurs au plus sur 84 millions
+  s'écartent de plus de 0,4 % (arrondis, 4,4 % au plus). Témoins : l'ancienne contre elle-même, 0 ; une version faussée de 2 %, vue.
+- **Compilation** de cette passe à froid : 450 → 466 ms (témoin 447), 16 ms de plus.
+- **Garde** : `tests/taau-group.test.ts` (la taille du groupe à toutes les définitions, et la condition qui l'assure). 113 shaders compilent ; 687 tests
+  lisant shaders ou renderer passent. **Non mesuré** : l'image entière, kerr-mini, la RTX 4060.
+- **PC de Louis** : Sam a dit oui à l'effacement des 15 copies de test ; le PC est injoignable, pas encore fait.
 
 ### 2026-12-24 11:30 UTC — Branche des shaders légers : l'image tient à l'arrêt sur les 17 vues, et en virage (§8, qualité)
 
