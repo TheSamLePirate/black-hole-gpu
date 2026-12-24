@@ -325,6 +325,17 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
   74,9 → 69,5, 95ᵉ centile 122 → 97 (puce fortement ralentie par la chaleur : ne pas lire ces valeurs comme la cadence de Paris). Lyon : trop dispersé pour conclure.
 - **Limites** : kerr-mini et RTX 4060 non mesurés. Les 3 à 4 ms qui manquent à chaud à l'aéroport restent. Suite : les autres passes qui ne tournent qu'en vol.
 
+### 2026-12-24 15:32 UTC — En vol, le JavaScript occupe le fil principal à 80 % : une piste à image identique, pas encore traitée (§8)
+
+- **Mesuré** (profil Chrome, 25 s par relevé, aéroport de Nice, « Jeu », M1 Max ; surcoût du profileur et de la sonde e2e compris, ≈ 5 % à elle seule) : fil principal
+  occupé 36 % image figée, 83 et 84 % en vol (premier profil) ; dans le second, pas de page au 95ᵉ centile 16,5 ms figé, 18 puis 26,5 en vol.
+- **Où, en vol** [ms par seconde] : l'encodage de l'image 245 (relief 74, paramètres du traceur 60), le pas du vol 105, les chiffres du vol 96, les instruments 80, la
+  prédiction de trajectoire 28, l'état du vaisseau 19.
+- **Trouvé** : les chiffres du vol, la prédiction et l'état sont recalculés à chaque rafraîchissement de l'écran (≈ 95 à 120 par seconde), y compris aux tours où la
+  cadence bornée ne dessine rien ; le HUD attend déjà une image. Rien de changé : le son, les alarmes et TARS lisent les mêmes chiffres ; prix à mesurer d'abord.
+- **Le relief vu du Soleil** (redessiné dans 18 à 27 % des images en vol, par les fenêtres du relief et les cuissons de hauteurs, règles posées contre les ombres
+  fausses) : 0 à 1 ms par redessin, 0,1 à 0,3 par image. Laissé.
+
 ### 2026-12-24 14:29 UTC — Le prix d'un changement de passe : presque nul, regrouper les passes est écarté (§8)
 
 - **Question** : une image compte 35 à 36 passes de calcul et 7 de dessin (aéroport de Nice, « Jeu », M1 Max) ; les regrouper laisserait l'image identique.
