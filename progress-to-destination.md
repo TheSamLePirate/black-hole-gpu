@@ -315,7 +315,12 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 - **Mesuré** (louis-pc, 1024 × 576, F-35 en vol, `probes/earth-views-ab` `EV_GAME=1`, `main` 4fff4af42 contre fe1fa1afa), image entière puis somme des passes :
   aéroport 10,5 → 8,5 ms (7,84 → 6,41) ; Alpes à 3 km 10,8 → 7,3 (7,21 → 3,59) ; nuit à 11 km 7,4 → 7,1 (7,30 → 4,61) ; côte à 2 km
-  **9,5 → 10,5** (6,94 → 5,88). Les passes sont plus légères sur les quatre vues ; l'image entière plus lente à la côte, inexpliqué.
+  **9,5 → 10,5** (6,94 → 5,88). L'image entière plus lente à la côte, inexpliqué.
+- **Corrigé à 14:14** : ces sommes comptent des calculs occasionnels (« earth horizons » 2,32 ms chez `main` à l'aéroport, absent du relevé de la branche ; soleil du
+  relief, sonde de l'avion, rivage…). Sans eux, les passes de chaque image : **aéroport 4,54 → 4,48 ms, aucun gain lisible** ; côte 5,17 → 4,17 ; Alpes
+  6,25 → 3,01 (le lancer de rayons du lointain, 3,42 → 0,20) ; nuit 4,51 → 4,03. Le 10,5 → 8,5 de l'aéroport ne prouve donc pas un allègement.
+- **Partager les lectures de voisins ailleurs que dans `taau`, écarté** : restent `temporal` (0,34 ms en « Jeu », M1 Max, plafond) et la finition du sol (0,9 ms
+  à pleine définition) ; quelques dixièmes au mieux, pour 3 à 4 ms manquantes.
 - **Non confirmé** : un passage de chaque, des tuiles encore en route dans sept relevés sur huit. Les deux passages de contrôle n'ont pas pu tourner.
 - **Pourquoi** : le PC s'est mis à ouvrir les fichiers très lentement (160 ms par fichier neuf, 53 ms relu). L'assemblage de la page
   y reste bloqué, avec `main` comme avec la branche ; après une lecture préalable des fichiers, il aboutit en 12 s. Cause non trouvée. Vus au même moment :
