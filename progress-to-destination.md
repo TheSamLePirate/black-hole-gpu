@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 24 déc. 04:35 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 24 déc. 06:15 UTC)
 
 **Shaders de la Terre plus légers (23 déc., branche `worktree-shaders-legers`, demande de Sam)** — quatre lots faits, mesurés sur M1 Max.
 **Compilation à froid de la Terre raster : 46,1 → 25,2 s, puis encore −1,8 s (30,7 → 28,9 dans une série où le Mac était plus chaud)
@@ -306,6 +306,20 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-24 06:15 UTC — L'image « Jeu » chiffrée poste par poste avec un lest, et le sol un pixel sur deux mesuré (§8)
+
+- **Méthode** : un calcul constant ajouté à chaque image (dans la page de test) garde la puce à sa fréquence ; contrôle bon, +6,6 puis +6,5 ms par dose.
+  Avec `EV_COOL` (repos avant chaque levier), les relevés d'une variante tiennent en moins de 1 ms à l'aéroport. La sonde note aussi la cadence du sol
+  et la hauteur d'image réellement dessinées (`drawn`).
+- **Aéroport de Nice, M1 Max, « Jeu » (701p), 16,6 ms** ; ce que rend le retrait complet, un seul relevé à froid par poste : sol ≈ 6 ms, affichage et coût
+  fixe ≈ 3,4, eaux 2,6, avion 2,1, reconstruction 1,9, ciel et nuages 1,4.
+- **Affichage final écarté** : une simple recopie ne rend que 0,4 à 0,9 ms, les effets éteints retirés 0,2 à 0,7. Aucune copie mémoire inutile vue
+  dans le code des passes de dessin.
+- **Sol un pixel sur deux** (`earthRasterShading: "half"`, déjà dans les réglages ; « auto » garde tous les pixels près du sol) : aéroport −1,6 ms, côte
+  −1,0 ; un sur quatre : −2,3 et −1,5. FLIP aéroport 0,0252 et 0,0356 (témoin 0,0174), côte 0,0191 et 0,0211 (témoin 0,0135) : **image non égale**,
+  vue arrêtée ; non jugée en mouvement. Planche : `docs/progress/shaders-legers/sol-cadence-2026-12-24.jpg`. **Non activé** : décision de Sam.
+- Conclusion : à image strictement égale, il ne reste que des gains de quelques dixièmes ; les 3 à 4 ms manquants à chaud demandent un choix.
 
 ### 2026-12-24 04:35 UTC — « Jeu » bornée à 40 images/s : non concluant, le Mac consommait 20 W de plus (§8)
 

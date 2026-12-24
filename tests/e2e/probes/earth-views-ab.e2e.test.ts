@@ -66,6 +66,9 @@ const COST = (process.env.EV_COST ?? "").split(",").filter(Boolean).map(Number);
 // scripts/thermal.ts's history: busy × clock ÷ the images a second, the GPU's cycles an image. Capped, the chip slows its clock to the work
 // left: with the ground cut, the other passes last twice as long, and milliseconds compare nothing; 24 Dec 2026)
 const HOLD = Number(process.env.EV_HOLD ?? 0);
+// (EV_COOL=40: so many seconds at one image a second before each lever — the chip rested, its clock at the top again: an M1 Max drawing
+// without a pause slows down within one to four minutes, and the levers after that read the heat; 24 Dec 2026)
+const COOL = Number(process.env.EV_COOL ?? 0);
 
 describe.skipIf(!E2E)("the Earth's fixed views, captured and timed", () => {
   let app: App;
@@ -136,8 +139,15 @@ describe.skipIf(!E2E)("the Earth's fixed views, captured and timed", () => {
       const levers: Record<string, Record<string, number>[]> = {};
       const tiles: Record<string, unknown> = {};
       const held: Record<string, { from: string; to: string; frames: number }[]> = {};
+      // (what each lever really drew — the ground's shading rate, the image's height —: with EV_GAME the governors choose them)
+      const drawn: Record<string, string[]> = {};
       for (let round = 0; LEVERS.length && round < ROUNDS; round++)
         for (const [name, js] of round % 2 ? [...LEVERS].reverse() : LEVERS) {
+          if (COOL) {
+            await app.js("__bh.settings.fpsCap = 1");
+            await Bun.sleep(COOL * 1000);
+            await app.js(`__bh.settings.fpsCap = ${FPS}`);
+          }
           await app.js(`(() => { ${js}; return true; })()`);
           await app.waitFor("__bh.renderer.variantReady && __bh.renderer.compilesPending === 0", 600_000);
           const at = await app.js<number>("__bh.renderer.completedFrames");
@@ -145,6 +155,7 @@ describe.skipIf(!E2E)("the Earth's fixed views, captured and timed", () => {
           if (GAME) await Bun.sleep(5000);
           (frames[name] ??= []).push(await frameGpu());
           (levers[name] ??= []).push((await time(60)).passes);
+          (drawn[name] ??= []).push(await app.js<string>(`"1/" + __bh.renderer.rasterRateNow + " " + __bh.renderer.liveHeight + "p"`));
           if (HOLD) {
             const from = new Date().toISOString();
             const f0 = await app.js<number>("__bh.renderer.completedFrames");
@@ -197,7 +208,7 @@ describe.skipIf(!E2E)("the Earth's fixed views, captured and timed", () => {
         console.log(`    cost ${v}: ${JSON.stringify(await app.js("__bh.renderer.costStats()"))}`);
       }
       if (COST.length) await app.js("(() => { __bh.renderer.costView = 0; return 1; })()");
-      rows.push({ pose: pose.name, settled, gpu, total: +total.toFixed(3), ...m, light, levers, frames, tiles, held });
+      rows.push({ pose: pose.name, settled, gpu, total: +total.toFixed(3), ...m, light, levers, frames, tiles, held, drawn });
       expect(m.pipe).toBe("raster");
       expect(m.n).toBeGreaterThanOrEqual(30);
     }
