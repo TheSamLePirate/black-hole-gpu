@@ -12,8 +12,8 @@ import {
 } from "../src/quality/profiles";
 import { KNOBS } from "../src/quality/knobs";
 import { MachineNow } from "../src/quality/machine";
-import { displayRefresh, governedBudget, profiled } from "../src/quality-policy";
-import { defaultSettings, QUALITY } from "../src/settings";
+import { displayRefresh, governedBudget, profiled, profiledView } from "../src/quality-policy";
+import { defaultSettings, QUALITY, type Settings } from "../src/settings";
 
 // PLAN-REGLAGES-MACHINES D3–D4: the machine recognised, the optimiser's choices, the profiles' data (precision only — D6).
 
@@ -151,6 +151,21 @@ describe("D4 — the machine each frame (MachineNow)", () => {
     if (m.state.class) expect(p?.settings.realtimeBudget).toBe(Math.round(1000 / m.state.class.aimFps));
     else expect(p).toBeNull();
   });
+});
+
+test("the view reads as the copy, every setting, and follows the live ones; the player's never written", () => {
+  const s = { ...defaultSettings(), ...QUALITY.game, quality: "game" } as Settings;
+  const P = { settings: { denoise: false, motionDetail: "off", pixelRatio: 0.77 } } as Parameters<typeof profiled>[1];
+  const before = JSON.stringify(s);
+  const copy = profiled(s, P),
+    view = profiledView(s, P);
+  expect(copy).not.toBe(s);
+  for (const k of Object.keys(s) as (keyof Settings)[]) expect(view[k]).toEqual(copy[k]);
+  expect(JSON.stringify(s)).toBe(before);
+  s.fov += 7;
+  expect(view.fov).toBe(s.fov);
+  // (nothing to change: the settings themselves, as profiled)
+  expect(profiledView(s, null)).toBe(s);
 });
 
 describe("D4 — the profile over the frame's settings (profiled)", () => {

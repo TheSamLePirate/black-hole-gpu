@@ -191,6 +191,15 @@ export const PROFILE_ROUTED = [
  * are never written (saved, shown in the panel as chosen): a copy, made only when a value differs.
  */
 export function profiled(s: Settings, profile: ProfileValues | null): Settings {
+  return overlaid(s, profile, () => ({ ...s }));
+}
+/** The same values, to read and not to keep: the profile's over the live settings, nothing copied — the governor asks several times a
+ *  loop turn, each copy the whole of the settings (26 ms of the page's time a second in flight, 24 Dec 2026). Its fields read as
+ *  profiled's; not to spread nor list (the others are its prototype's). */
+export function profiledView(s: Settings, profile: ProfileValues | null): Settings {
+  return overlaid(s, profile, () => Object.create(s) as Settings);
+}
+function overlaid(s: Settings, profile: ProfileValues | null, over: () => Settings): Settings {
   const P = profile?.settings;
   if (!P || !automaticQuality(s)) return s;
   let out: Settings | null = null;
@@ -199,7 +208,7 @@ export function profiled(s: Settings, profile: ProfileValues | null): Settings {
     if (v === undefined || s[k] === v) continue;
     const ref = (QUALITY.game as Partial<Settings>)[k] ?? DEFAULTS[k];
     if (s[k] !== ref) continue;
-    out ??= { ...s };
+    out ??= over();
     (out as unknown as Record<string, unknown>)[k] = v;
   }
   return out ?? s;

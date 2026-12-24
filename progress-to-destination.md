@@ -336,6 +336,17 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 - **Le relief vu du Soleil** (redessiné dans 18 à 27 % des images en vol, par les fenêtres du relief et les cuissons de hauteurs, règles posées contre les ombres
   fausses) : 0 à 1 ms par redessin, 0,1 à 0,3 par image. Laissé.
 
+### 2026-12-24 15:48 UTC — Processeur : deux calculs répétés allégés, résultat identique (§8)
+
+- **Le prix du processeur, mesuré** (Nice, « Jeu », en vol, M1 Max, relevés de 9 s) : 3 ms ajoutées à chaque tour de boucle font tomber la cadence de 52–58 à 41–45 images/s
+  tant que la puce tient sa vitesse. Sauter les chiffres du vol un tour sur deux : deux relevés meilleurs, deux moins bons ; **aucun gain établi, rien de changé là**.
+- **Réglages du gouverneur** (`quality-policy.ts` `profiledView`) : tout l'objet des réglages était copié plusieurs fois par tour ; une vue sur les réglages vivants, le profil
+  par-dessus. 26 → 0,3 ms par seconde. Test : chaque réglage lu pareil que dans la copie.
+- **Tri des blocs du relief** (`terrain-cull.ts`) : la part de chaque plan qui ne dépend que de la longitude est faite une fois. 26 → 14 µs par maillage, 27 → 14 ms par
+  seconde en vol. Ancien contre nouveau : 0 bloc différent sur 10,2 millions (20 000 vues tirées au hasard, image et Soleil).
+- **Vérifié** : tsc, Biome, tests unitaires, check:impact (3 explorateurs), check:proofs. **Pas établi** : un gain d'images/s — la charge totale en vol baisse de 94,5 à 89,9 %
+  sur un relevé, de 98,6 à 97,6 sur l'autre. Pas mesuré sur kerr-mini ni RTX 4060.
+
 ### 2026-12-24 14:29 UTC — Le prix d'un changement de passe : presque nul, regrouper les passes est écarté (§8)
 
 - **Question** : une image compte 35 à 36 passes de calcul et 7 de dessin (aéroport de Nice, « Jeu », M1 Max) ; les regrouper laisserait l'image identique.

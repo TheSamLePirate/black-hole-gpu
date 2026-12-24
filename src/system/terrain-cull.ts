@@ -51,6 +51,11 @@ const out = new Uint8Array(2 * 2 * BLOCKS * 2 * BLOCKS);
 const seenNow = new Uint8Array(BLOCKS * BLOCKS);
 const cosLon = new Float64Array(2 * BLOCKS);
 const sinLon = new Float64Array(2 * BLOCKS);
+// (each plane along the longitudes, its constant; a row's lowest and highest grounds)
+const turn = new Float64Array(5 * 2 * BLOCKS);
+const rest = new Float64Array(5);
+const low = new Float64Array(2 * BLOCKS);
+const high = new Float64Array(2 * BLOCKS);
 
 /**
  * The blocks a level's frame may show (terrain-raster-frame.ts terrainRasterFrame's uniform `u`: the camera's axes, half-widths, the
@@ -121,30 +126,44 @@ function blocksIn(u: Float32Array, count: number): Uint8Array {
     sinLon[i] = Math.sin(lon);
   }
 
+  // (each plane's part that turns with the longitude alone, and the eye's: a corner's side of a plane is then two products — the
+  // place's x, y, z and each height's were made again for each, 27 ms of the page's time a second in flight, 24 Dec 2026)
+  for (let q = 0; q < count; q++) {
+    const b = 5 * q;
+    const p0 = planes[b]!;
+    const p1 = planes[b + 1]!;
+    for (let i = 0; i < n; i++) turn[q * n + i] = p0 * cosLon[i]! + p1 * sinLon[i]!;
+    rest[q] = planes[b + 3]! + pad * planes[b + 4]! - p0 * ex - p1 * ey;
+  }
   for (let j = 0; j < n; j++) {
     const lat = lat0 + (at(j) - half) / per;
     const sl = Math.sin(lat);
     const cl = Math.cos(lat);
     const N = WGS84_A / Math.sqrt(1 - e2 * sl * sl);
     const z = N * (1 - e2) * sl - ez;
+    const Ncl = N * cl;
     for (let i = 0; i < n; i++) {
-      const gx = cl * cosLon[i]!;
-      const gy = cl * sinLon[i]!;
-      const x = N * gx - ex;
-      const y = N * gy - ey;
+      const x = Ncl * cosLon[i]! - ex;
+      const y = Ncl * sinLon[i]! - ey;
       const d = Math.sqrt(x * x + y * y + z * z) + reach;
       const drop = (d * d) / (2 * WGS84_A);
-      for (let k = 0; k < 2; k++) {
-        const h = k === 0 ? GROUND_LOW_M - 0.5 * drop : GROUND_HIGH_M + drop + bend;
-        const px = x + gx * h;
-        const py = y + gy * h;
-        const pz = z + sl * h;
-        let outside = 0;
-        for (let q = 0; q < count; q++) {
-          const b = 5 * q;
-          if (px * planes[b]! + py * planes[b + 1]! + pz * planes[b + 2]! + planes[b + 3]! < -pad * planes[b + 4]!) outside |= 1 << q;
-        }
-        out[2 * (j * n + i) + k] = outside;
+      low[i] = GROUND_LOW_M - 0.5 * drop;
+      high[i] = GROUND_HIGH_M + drop + bend;
+    }
+    const row = 2 * j * n;
+    out.fill(0, row, row + 2 * n);
+    for (let q = 0; q < count; q++) {
+      const pz = planes[5 * q + 2]!;
+      const c = rest[q]! + pz * z;
+      const up = pz * sl;
+      const bit = 1 << q;
+      const T = q * n;
+      for (let i = 0; i < n; i++) {
+        const t = turn[T + i]!;
+        const base = Ncl * t + c;
+        const slope = cl * t + up;
+        if (base + slope * low[i]! < 0) out[row + 2 * i]! |= bit;
+        if (base + slope * high[i]! < 0) out[row + 2 * i + 1]! |= bit;
       }
     }
   }

@@ -345,6 +345,7 @@ import {
   lighterSettings,
   lightOn,
   profiled,
+  profiledView,
 } from "./quality-policy";
 import { cappedRatio } from "./tier";
 import { gpuFixedText, gpuIntroText, gpuToastText } from "./ui/gpu-tip";
@@ -7178,9 +7179,9 @@ async function main() {
   const governor: Governor = new Governor({
     renderer,
     // (D4: the frame's settings — the machine's profile over the knobs the player left as Game set them: the scale's ceiling, the
-    // raster's rate — quality-policy profiled)
+    // raster's rate — quality-policy profiled, its view: only read)
     get settings() {
-      return profiled(settings, renderer.profile);
+      return profiledView(settings, renderer.profile);
     },
     canvas,
     resize: () => resize(),
