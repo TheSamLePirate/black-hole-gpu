@@ -75,6 +75,7 @@ import { GEAR_HINGES, gearMesh } from "./gear-mesh";
 import type { GpuProfiler } from "./gpuprof";
 import { cockpitHull, samplePoints, vesselHulls } from "./system/collide";
 import { buildBVH, imageMipsOff, meshLodsOff } from "./system/cpu-client";
+import { ShipCull } from "./ship-cull";
 import { pickLod } from "./ship-lod";
 import { cabinHitOf } from "./cockpit/pick";
 import { MAX_SEGMENTS, SEG_FLOATS } from "./contrails";
@@ -513,6 +514,13 @@ const STRIDE = 10 * 4; // position, normal, material, ambient occlusion, UV
 /** whether the cockpit's t-th triangle (in idx) is glass */
 const isGlassTri = (idx: Uint32Array, verts: Float32Array, t: number) => Math.round(verts[10 * idx[3 * t]! + 6]!) === 71;
 
+/** the materials their part's map alone poses (ship.wgsl isJet, jetPos: the F-35's, the A320's, its flight deck's) */
+const posedByPart = (mat: number) => (mat > 29.5 && mat < 39.5) || (mat > 99.5 && mat < 139.5);
+/** a mesh's runs drawn (ship-cull.ts visible: first index, indices — by twos) */
+const drawRuns = (rp: GPURenderPassEncoder, runs: number[], inst: number) => {
+  for (let i = 0; i < runs.length; i += 2) rp.drawIndexed(runs[i + 1]!, 1, runs[i]!, 0, inst);
+};
+
 interface Mesh {
   vbuf: GPUBuffer;
   ibuf: GPUBuffer;
@@ -524,6 +532,8 @@ interface Mesh {
   /** its levels of detail, coarser and coarser (ship-lod.ts — the traffic's meshes): each its triangles over the same vertices, its
    *  error [m]; made off the page's thread once the mesh is in */
   lods?: { mesh: Mesh; error: number }[];
+  /** its runs and their spheres, for the craft one sits in: what the view does not hold is not sent (ship-cull.ts) */
+  cull?: ShipCull;
   /** (G4-3D, transparency) a GIS object holding a cut or faded material (its vertices' alpha word — gis/model-mesh.ts alphaWord): its
    *  depth pre-pass, shadow and motion drawn by the cut pipelines (cutPipes), once compiled — opaque until then */
   cut?: boolean;
@@ -867,7 +877,16 @@ export class ShipRenderer {
   /** the flown F-35's nozzle exit now (ship frame): where its plume starts, which way */
   private jetExit: { p: V3; d: V3 } | null = null;
   /** this frame's draws: mesh, and whether in the shadow map */
-  private draws: { mesh: Mesh; shadow: boolean; cabin?: boolean; inst: number; mirror?: boolean }[] = [];
+  private draws: { mesh: Mesh; shadow: boolean; cabin?: boolean; inst: number; mirror?: boolean; runs?: number[] }[] = [];
+  /** the runs' arrays kept from an image to the next (the hull's, the flight deck's) */
+  private runsKept: [number[], number[]] = [[], []];
+  /** the A320's flight deck's own shading pipeline (ship.wgsl DECK): compiled once its mesh is in, the F-35's (the same image) until
+   *  then; its bind groups, made for its layouts */
+  private deckPipe: GPURenderPipeline | null = null;
+  private deckBind: { gen: number; hdr: GPUTexture; mb: GPUBuffer; g: GPUBindGroup } | null = null;
+  private deckOcc: { tex: GPUTexture; g: GPUBindGroup } | null = null;
+  /** (a measure) what the last image sent of the craft one sits in: its opaque indices, of all it has, in how many draws */
+  lastCull = { sent: 0, of: 0, draws: 0 };
   /** the Ranger's landing gear (gear-mesh.ts), made at its first draw */
   private gearMeshBuf: Mesh | null = null;
   /** the cockpit (the Ranger's cabin): its mesh, its sticks' pivots; loading */
@@ -1851,7 +1870,7 @@ export class ShipRenderer {
     d.queue.writeBuffer(vbuf, 0, verts);
     const ibuf = d.createBuffer({ size: idx.byteLength, usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST });
     d.queue.writeBuffer(ibuf, 0, idx);
-    this.meshes.f35 = { vbuf, ibuf, count: idx.length, solid, bound: { c, r, lo, hi } };
+    this.meshes.f35 = { vbuf, ibuf, count: idx.length, solid, bound: { c, r, lo, hi }, cull: new ShipCull(verts, idx, solid, posedByPart) };
     void this.loadJetMaps();
   }
 
@@ -1892,7 +1911,14 @@ export class ShipRenderer {
     d.queue.writeBuffer(vbuf, 0, verts);
     const ibuf = d.createBuffer({ size: idx.byteLength, usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST });
     d.queue.writeBuffer(ibuf, 0, idx);
-    this.meshes.a320 = { vbuf, ibuf, count: idx.length, solid, bound: { c, r, lo, hi } };
+    this.meshes.a320 = {
+      vbuf,
+      ibuf,
+      count: idx.length,
+      solid,
+      bound: { c, r, lo, hi },
+      cull: new ShipCull(verts, idx, solid, posedByPart),
+    };
     // (its glass's pipeline compiled now, before its first frame — B5)
     this.glassOf(0, true);
     // (its levels of detail — the traffic's A320s, drawn rigged near the view: their parts apart, ship-lod.ts; never the flown one)
@@ -1985,7 +2011,20 @@ export class ShipRenderer {
     d.queue.writeBuffer(vbuf, 0, verts);
     const ibuf = d.createBuffer({ size: idx.byteLength, usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST });
     d.queue.writeBuffer(ibuf, 0, idx);
-    this.deckMesh = { vbuf, ibuf, count: idx.length, solid, bound: { c, r, lo, hi } };
+    this.deckMesh = { vbuf, ibuf, count: idx.length, solid, bound: { c, r, lo, hi }, cull: new ShipCull(verts, idx, solid, posedByPart) };
+    if (this.shipVertex && this.module)
+      d.createRenderPipelineAsync({
+        label: "ship: A320 flight deck",
+        layout: "auto",
+        vertex: { ...this.shipVertex, entryPoint: "deckVs" },
+        fragment: { module: this.module, entryPoint: "fs", targets: [{ format: "rgba16float" }], constants: { HULL_JET: 1, DECK: 1 } },
+        primitive: { topology: "triangle-list", cullMode: "back", frontFace: "ccw" },
+        depthStencil: { format: "depth32float", depthWriteEnabled: true, depthCompare: "greater-equal" },
+        multisample: { count: SHIP_MSAA },
+      }).then(
+        (p) => (this.deckPipe = p),
+        (e) => console.warn("the A320 flight deck's own shader refused:", e),
+      );
     void this.loadDeckLayers();
     this.onLoaded?.();
   }
@@ -3198,6 +3237,21 @@ export class ShipRenderer {
       }
     }
     this.device.queue.writeBuffer(this.instBuf, 0, this.instData, 0, nInst * INST_FLOATS);
+    // (from inside: the hull's and the flight deck's runs the view holds — the shadow map keeps them all)
+    this.lastCull = { sent: 0, of: 0, draws: 0 };
+    if (v.inside && this.flown && !this.debugSkip.has("ship-cull"))
+      for (const dr of this.draws) {
+        const deck = this.deckDrawn && dr.mesh === this.deckMesh;
+        if (!dr.mesh.cull || dr.cabin || (dr.inst !== 0 && !deck)) continue;
+        const parts = this.instData[dr.inst * INST_FLOATS + 19]!;
+        if (!(parts > 0)) continue;
+        // (the A320's wings bent past where their parts' maps put them: ship.wgsl a320Flex, its tip's rise × 1.05² at most)
+        const bend = deck ? 0 : Math.abs(this.instData[parts * INST_FLOATS + 16]!) * 1.2;
+        dr.runs = dr.mesh.cull.visible(this.instData, dr.inst, parts, tanH * v.aspect, tanH, bend, this.runsKept[deck ? 1 : 0]);
+        for (let i = 1; i < dr.runs.length; i += 2) this.lastCull.sent += dr.runs[i]!;
+        this.lastCull.of += dr.mesh.solid ?? dr.mesh.count;
+        this.lastCull.draws += dr.runs.length / 2;
+      }
     if (jetSlot)
       this.device.queue.writeBuffer(
         this.instBuf,
@@ -3807,7 +3861,8 @@ export class ShipRenderer {
           }
           rp.setVertexBuffer(0, dr.mesh.vbuf);
           rp.setIndexBuffer(dr.mesh.ibuf, "uint32");
-          rp.drawIndexed(dr.cabin ? this.cockpit!.solid : (dr.mesh.solid ?? dr.mesh.count), 1, 0, 0, dr.inst);
+          if (dr.runs) drawRuns(rp, dr.runs, dr.inst);
+          else rp.drawIndexed(dr.cabin ? this.cockpit!.solid : (dr.mesh.solid ?? dr.mesh.count), 1, 0, 0, dr.inst);
         });
       rp.setPipeline(this.pipes.ship);
       // (the traced image the craft are drawn over: its sharp reflections — ship.wgsl screenRefl —, its
@@ -3839,13 +3894,50 @@ export class ShipRenderer {
             entries: [{ binding: 0, resource: occTex.createView() }],
           }),
         };
+      // (the A320's flight deck's: its own pipeline's once compiled — debugSkip "deck-lean", a measure: the hulls' as before 24 Dec 2026)
+      const deckOwn = this.deckDrawn && !this.debugSkip.has("deck-lean");
+      const deckPipe = deckOwn ? this.deckPipe : null;
+      if (deckPipe && (this.deckBind?.gen !== this.bindGen || this.deckBind.hdr !== hdr || this.deckBind.mb !== mb))
+        this.deckBind = {
+          gen: this.bindGen,
+          hdr,
+          mb,
+          g: this.device.createBindGroup({
+            layout: deckPipe.getBindGroupLayout(0),
+            entries: [...this.shipEntries!, { binding: 10, resource: hdr.createView() }, { binding: 11, resource: { buffer: mb } }],
+          }),
+        };
+      if (deckPipe && this.deckOcc?.tex !== occTex)
+        this.deckOcc = {
+          tex: occTex,
+          g: this.device.createBindGroup({
+            layout: deckPipe.getBindGroupLayout(1),
+            entries: [{ binding: 0, resource: occTex.createView() }],
+          }),
+        };
       let jetNow = false;
       rp.setBindGroup(0, res.bind);
       rp.setBindGroup(1, res.occBind!.g);
       this.draws.forEach((dr) => {
         if (dr.cabin || this.debugSkip.has("hull") || (dr.mesh === this.deckMesh && this.debugSkip.has("deck"))) return;
         if (dr.inst === 0 && this.deckDrawn && this.debugSkip.has("a320-hull")) return;
-        const jet = dr.mesh === this.meshes.f35;
+        const deck = deckOwn && dr.mesh === this.deckMesh;
+        if (deck && deckPipe) {
+          rp.setPipeline(deckPipe);
+          rp.setBindGroup(0, this.deckBind!.g);
+          rp.setBindGroup(1, this.deckOcc!.g);
+          rp.setVertexBuffer(0, dr.mesh.vbuf);
+          rp.setIndexBuffer(dr.mesh.ibuf, "uint32");
+          if (dr.runs) drawRuns(rp, dr.runs, dr.inst);
+          else rp.drawIndexed(dr.mesh.solid ?? dr.mesh.count, 1, 0, 0, dr.inst);
+          // (the next craft's, back to its own)
+          rp.setPipeline(jetNow ? this.pipes!.shipJet : this.pipes!.ship);
+          rp.setBindGroup(0, jetNow ? res.jetBind! : res.bind!);
+          rp.setBindGroup(1, jetNow ? res.jetOcc!.g : res.occBind!.g);
+          return;
+        }
+        // (the deck, its own pipeline not in yet: the F-35's — it has none of the plating nor of the grime that one leaves out)
+        const jet = dr.mesh === this.meshes.f35 || deck;
         if (jet !== jetNow) {
           rp.setPipeline(jet ? this.pipes!.shipJet : this.pipes!.ship);
           rp.setBindGroup(0, jet ? res.jetBind! : res.bind!);
@@ -3856,7 +3948,8 @@ export class ShipRenderer {
         rp.setIndexBuffer(dr.mesh.ibuf, "uint32");
         // (debugSkip "hull-half", a measure: the first half of each hull's triangles — is its cost the geometry's? PLAN-J3 J3-6)
         const n = dr.mesh.solid ?? dr.mesh.count;
-        rp.drawIndexed(this.debugSkip.has("hull-half") ? Math.floor(n / 6) * 3 : n, 1, 0, 0, dr.inst);
+        if (dr.runs && !this.debugSkip.has("hull-half")) drawRuns(rp, dr.runs, dr.inst);
+        else rp.drawIndexed(this.debugSkip.has("hull-half") ? Math.floor(n / 6) * 3 : n, 1, 0, 0, dr.inst);
       });
       // the craft's images in the sea, where nothing else is drawn
       const mirrored = v.sea ? this.draws.filter((dr) => dr.mirror) : [];
@@ -4033,7 +4126,8 @@ export class ShipRenderer {
         if (this.debugSkip.has("own")) continue;
         mp.setVertexBuffer(0, dr.mesh.vbuf);
         mp.setIndexBuffer(dr.mesh.ibuf, "uint32");
-        mp.drawIndexed(dr.cabin ? this.cockpit!.solid : (dr.mesh.solid ?? dr.mesh.count), 1, 0, 0, dr.inst);
+        if (dr.runs) drawRuns(mp, dr.runs, dr.inst);
+        else mp.drawIndexed(dr.cabin ? this.cockpit!.solid : (dr.mesh.solid ?? dr.mesh.count), 1, 0, 0, dr.inst);
       }
       mp.end();
       res.own.rect = [x0, y0, bw, bh];

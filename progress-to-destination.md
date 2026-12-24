@@ -25,10 +25,12 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 24 déc. 17:31 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 24 déc. 21:16 UTC)
 
 **Shaders de la Terre plus légers (23–24 déc., branche `worktree-shaders-legers` fusionnée dans `main` le 24 déc. sur demande de Sam)** — mesurés sur M1 Max.
-**À chaud, la cadence ne suit pas** : quatre vols de 10 min à Nice, ≈ 8 % de travail GPU en moins par image, 33,8 images/s contre 34,1 pour l'ancien `main`.
+**Dans le cockpit de l'A320 : 23,2 → 12,9 ms par image, 23,7 → 38,3 images/s en vol sur le Mac chaud**, à image égale (24 déc., en local, pas dans `main`) :
+son poste de pilotage a son propre programme et n'envoie que ce que le champ contient.
+**À chaud, dans le F-35, la cadence ne suit pas** : quatre vols de 10 min à Nice, ≈ 8 % de travail GPU en moins par image, 33,8 images/s contre 34,1 pour l'ancien `main`.
 RTX 4060, shaders prêts : pas de gain net. **L'objectif « tourne beaucoup mieux » reste ouvert.**
 **Compilation à froid de la Terre raster : 46,1 → 25,2 s, puis encore −1,8 s (30,7 → 28,9 dans une série où le Mac était plus chaud)
 avec les nuages hors de `main` et les chutes d'eau allégées.** **Image entière : −24 % à 3 km sur les Alpes (22,1 → 16,8 ms, les 60 Hz de
@@ -315,6 +317,18 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-24 21:16 UTC — Le cockpit de l'A320 : 44 % de temps d'image en moins, à image égale (§8)
+
+- Contribution à la destination : performance du profil principal (§8), le levier noté le 25 novembre (« un `fs` propre aux avions de ligne »).
+- Réalisé : le poste de pilotage de l'A320 a son pipeline (`deckPipe`, `ship.wgsl` `DECK`, `deckMat`, `deckVs`) ; vus de l'intérieur, la coque et le poste
+  n'envoient que les triangles du champ ([src/ship-cull.ts](src/ship-cull.ts)), la carte d'ombre gardant tout.
+- Preuves (mesuré, M1 Max, Nice, « Jeu ») : passe de l'appareil 11,94 → 1,43 ms, image 23,2 → 12,9 ms à pleine horloge ; en vol, Mac chaud, 23,7 → 38,3 images/s,
+  9 passages sur 9. Image : ancien et nouveau dessin de la même image, écart ≤ 0,0001 de jour, de nuit et sous quatre angles, témoin faussé vu. Compilation : 95 ms de
+  plus, en arrière-plan. `tests/ship-cull.test.ts` (vrais maillages, cinq vues, témoin), `check:impact` (vessel-explore 4/4), `check:proofs`, `check-wgsl` 113/113.
+- Limites : non mesuré sur kerr-mini ni sur la RTX 4060 ; le F-35 n'y gagne rien de mesurable ; l'A320 vu de l'extérieur et les avions du trafic gardent le `fs` commun.
+  Corrigé en route : une première comparaison d'images ne prouvait rien (le tri était recalculé à chaque dessin, le témoin restait muet).
+- Suite : le même programme propre pour la coque des avions de ligne, si sa mesure de l'extérieur le justifie.
 
 ### 2026-12-24 19:58 UTC — Deux voyants de quelques pixels coûtaient 5 % de la cadence à chaud : avancés avec les images (§8)
 

@@ -170,11 +170,11 @@
    "tests": 4,
    "failures": 0,
    "skipped": 0,
-   "time": 33.23,
-   "at": "2026-12-24T16:10:16.912Z",
-   "rev": "e9f2baccf+changes",
+   "time": 23.26,
+   "at": "2026-12-24T21:15:51.560Z",
+   "rev": "52856016c+changes",
    "failed": [],
-   "digest": "6b26fcd9d2f1703b",
+   "digest": "57493b783f454b6e",
    "inputs": 102
   },
   "eva-explore.test.ts": {

@@ -358,6 +358,10 @@ struct VOut {
 override MIRROR: bool = false;
 // the F-35's own pipeline (ship.ts: pipes.shipJet): its maps alone, the other craft's procedural plating and grime left out
 override HULL_JET: bool = false;
+// the A320's flight deck's own pipeline (ship.ts deckPipe, with HULL_JET): its materials alone (deckMat), none of the other craft's; its
+// shadow read only where the key light reaches; the thrusters' and the lamps' light on the craft's first instance left out (the deck is
+// never it) — the same image, 24 Dec 2026
+override DECK: bool = false;
 
 // the near plane [m] (reversed depth: 1 there, 0 at infinity)
 const NEAR = 0.01;
@@ -679,6 +683,14 @@ fn shadowCutFs(c: CutV) {
 
 @vertex
 fn vs(v: VIn, @builtin(instance_index) ii: u32) -> VOut { return shipVertex(v, ii); }
+// the A320's flight deck's (DECK): its integral lighting's overlay (122) out of the image while it is unlit — by day, or the CABIN knob
+// down: each of its pixels was shaded, then left out (deckMat, the same test)
+@vertex
+fn deckVs(v: VIn, @builtin(instance_index) ii: u32) -> VOut {
+  var o = shipVertex(v, ii);
+  if (abs(v.mat - 122.0) < 0.5 && S.cab.x * deckNight() < 0.0299) { o.clip = vec4f(2.0, 2.0, 2.0, 1.0); }
+  return o;
+}
 fn shipVertex(v: VIn, ii: u32) -> VOut {
   var o: VOut;
   let M = inst[ii].model;
@@ -1157,6 +1169,75 @@ fn gisCut(mat: f32, word: f32, uv: vec2f, px: vec2f) -> bool {
   return !gisKeep(word, a, px);
 }
 
+/** The A320's flight deck's materials (120–126, 130–134; 127–129 its glass): one text for the hulls' pipeline and for the deck's own (DECK). */
+struct DeckMat { albedo: vec3f, metal: f32, rough: f32, coat: f32, emit: vec3f };
+fn deckMat(part: u32, uv: vec2f, duvx: vec2f, duvy: vec2f, cosV: f32) -> DeckMat {
+  var m = DeckMat(vec3f(0.0), 0.0, 0.5, 0.0, vec3f(0.0));
+  switch part {
+    // the A320's flight deck (docs/PLAN-A320.md, A5 — scripts/build-a320-cockpit.py): FlightGear's maps, the A320's
+    // array's layers 4–7 (3: the traffic's white livery) (the panels, the other panels, the glareshield, the atlas — their UVs in them) — matte
+    // painted panels, the glareshield's fabric, the knobs' satin plastic, the seats' leather; the push-buttons' lights,
+    // the INOP placards and the FCU's and radios' displays glowing; no grime inside
+    case 120u, 121u, 122u, 123u, 124u, 125u, 131u, 132u, 133u: {
+      let L = select(7, 4 + i32(part) - 120, part <= 122u);
+      let a = textureSampleGrad(a320Albedo, mapSamp, uv, L, duvx, duvy);
+      if (a.a < 0.5) { discard; }
+      m.albedo = a.rgb;
+      // (FlightGear's fd_glare: the integral lighting's overlay — the legends, the knobs' marks, the lit strips —:
+      // glowing by night at the CABIN knob's level, left out by day; display-referred, as the cabin's lamps)
+      if (part == 122u) {
+        let lit = S.cab.x * deckNight();
+        if (lit < 0.03) { discard; }
+        m.emit = mix(a.rgb, vec3f(1.4, 0.16, 0.05) * dot(a.rgb, vec3f(0.33)), S.cab.y) * lit * 0.6;
+        m.albedo = vec3f(0.02);
+      }
+      let lum = dot(m.albedo, vec3f(0.2126, 0.7152, 0.0722));
+      m.metal = 0.0;
+      m.coat = 0.0;
+      switch part {
+        // (FlightGear's panels' paint drawn darker than Airbus's grey-blue — its lightmaps lit it —: a half brighter)
+        case 120u, 121u: { m.rough = 0.62; m.albedo *= 1.5; }
+        case 122u: { m.rough = 0.9; }
+        case 123u: { m.rough = 0.42; m.coat = 0.15; }
+        case 124u: { m.rough = 0.35; m.emit = m.albedo * smoothstep(0.25, 0.7, lum) * 2.0; }
+        case 125u: { m.rough = 0.5; m.coat = 0.12; }
+        case 131u: { m.rough = 0.4; m.emit = m.albedo * 0.6; }
+        case 132u: { m.rough = 0.3; m.emit = m.albedo * smoothstep(0.15, 0.6, lum) * 1.5; }
+        default: { m.rough = 0.6; }
+      }
+    }
+    // (a display's screen: its picture — the displays' atlas, src/a320/du — as an LCD gives it, behind a dark glass)
+    case 126u: {
+      m.albedo = vec3f(0.006, 0.007, 0.008);
+      m.metal = 0.0;
+      m.rough = 0.08;
+      m.coat = 0.6;
+      m.emit = pcdLight(uv, duvx, duvy, cosV) * 1.1;
+    }
+    case 130u: {
+      let rg = uv.x;
+      let g = floor(rg / 256.0 + 1e-3);
+      m.albedo = pow(clamp(vec3f((rg - 256.0 * g) / 255.0, g / 255.0, uv.y), vec3f(0.0), vec3f(1.0)), vec3f(2.2));
+      m.metal = 0.0;
+      m.rough = 0.55;
+      m.coat = 0.0;
+    }
+    // (the deck's texts — the FCU's windows, the radios, the clock: src/a320/du/texts.ts —, their segments lit, cut out
+    // of their quad where unlit)
+    case 134u: {
+      let tx = textureSampleGrad(jetScreen, mapSamp, uv, duvx, duvy);
+      if (tx.a < 0.08) { discard; }
+      m.albedo = vec3f(0.01);
+      m.metal = 0.0;
+      m.rough = 0.3;
+      m.coat = 0.0;
+      m.emit = tx.rgb / max(tx.a, 0.08) * tx.a * 1.4;
+    }
+    default: {}
+  }
+  return m;
+}
+
 @fragment
 fn fs(in: VOut, @builtin(front_facing) front: bool) -> @location(0) vec4f {
   // (S.air.x bit 8 — ship.debugFs, a measure —: a flat grey at once, the shading left out: what the geometry, its raster and its MSAA cost alone)
@@ -1259,6 +1340,14 @@ fn fs(in: VOut, @builtin(front_facing) front: bool) -> @location(0) vec4f {
   var rough = 0.5 + 0.2 * grime;
   var coat = S.light.y; // clear coat over the paint
   var emit = vec3f(0.0);
+  if (DECK || (part >= 120u && part <= 126u) || (part >= 130u && part <= 134u)) {
+    let m = deckMat(part, in.uv, duvx, duvy, abs(dot(ng, normalize(-pS))));
+    albedo = m.albedo;
+    metal = m.metal;
+    rough = m.rough;
+    coat = m.coat;
+    emit = m.emit;
+  } else {
   switch part {
     case 1u: { albedo = vec3f(0.01, 0.012, 0.015); metal = 0.0; rough = 0.03; coat = 0.0; }        // glass
     case 2u: { albedo = vec3f(0.35, 0.33, 0.31); metal = 1.0; rough = 0.32 + 0.1 * grime; coat = 0.0; } // nozzles
@@ -1349,65 +1438,7 @@ fn fs(in: VOut, @builtin(front_facing) front: bool) -> @location(0) vec4f {
       rough = 0.4 + 0.1 * grime;
       coat = 0.0;
     }
-    // the A320's flight deck (docs/PLAN-A320.md, A5 — scripts/build-a320-cockpit.py): FlightGear's maps, the A320's
-    // array's layers 4–7 (3: the traffic's white livery) (the panels, the other panels, the glareshield, the atlas — their UVs in them) — matte
-    // painted panels, the glareshield's fabric, the knobs' satin plastic, the seats' leather; the push-buttons' lights,
-    // the INOP placards and the FCU's and radios' displays glowing; no grime inside
-    case 120u, 121u, 122u, 123u, 124u, 125u, 131u, 132u, 133u: {
-      let L = select(7, 4 + i32(part) - 120, part <= 122u);
-      let a = textureSampleGrad(a320Albedo, mapSamp, in.uv, L, duvx, duvy);
-      if (a.a < 0.5) { discard; }
-      albedo = a.rgb;
-      // (FlightGear's fd_glare: the integral lighting's overlay — the legends, the knobs' marks, the lit strips —:
-      // glowing by night at the CABIN knob's level, left out by day; display-referred, as the cabin's lamps)
-      if (part == 122u) {
-        let lit = S.cab.x * deckNight();
-        if (lit < 0.03) { discard; }
-        emit = mix(a.rgb, vec3f(1.4, 0.16, 0.05) * dot(a.rgb, vec3f(0.33)), S.cab.y) * lit * 0.6;
-        albedo = vec3f(0.02);
-      }
-      let lum = dot(albedo, vec3f(0.2126, 0.7152, 0.0722));
-      metal = 0.0;
-      coat = 0.0;
-      switch part {
-        // (FlightGear's panels' paint drawn darker than Airbus's grey-blue — its lightmaps lit it —: a half brighter)
-        case 120u, 121u: { rough = 0.62; albedo *= 1.5; }
-        case 122u: { rough = 0.9; }
-        case 123u: { rough = 0.42; coat = 0.15; }
-        case 124u: { rough = 0.35; emit = albedo * smoothstep(0.25, 0.7, lum) * 2.0; }
-        case 125u: { rough = 0.5; coat = 0.12; }
-        case 131u: { rough = 0.4; emit = albedo * 0.6; }
-        case 132u: { rough = 0.3; emit = albedo * smoothstep(0.15, 0.6, lum) * 1.5; }
-        default: { rough = 0.6; }
-      }
-    }
-    // (a display's screen: its picture — the displays' atlas, src/a320/du — as an LCD gives it, behind a dark glass)
-    case 126u: {
-      albedo = vec3f(0.006, 0.007, 0.008);
-      metal = 0.0;
-      rough = 0.08;
-      coat = 0.6;
-      emit = pcdLight(in.uv, duvx, duvy, abs(dot(ng, normalize(-pS)))) * 1.1;
-    }
-    case 130u: {
-      let rg = in.uv.x;
-      let g = floor(rg / 256.0 + 1e-3);
-      albedo = pow(clamp(vec3f((rg - 256.0 * g) / 255.0, g / 255.0, in.uv.y), vec3f(0.0), vec3f(1.0)), vec3f(2.2));
-      metal = 0.0;
-      rough = 0.55;
-      coat = 0.0;
-    }
-    // (the deck's texts — the FCU's windows, the radios, the clock: src/a320/du/texts.ts —, their segments lit, cut out
-    // of their quad where unlit)
-    case 134u: {
-      let tx = textureSampleGrad(jetScreen, mapSamp, in.uv, duvx, duvy);
-      if (tx.a < 0.08) { discard; }
-      albedo = vec3f(0.01);
-      metal = 0.0;
-      rough = 0.3;
-      coat = 0.0;
-      emit = tx.rgb / max(tx.a, 0.08) * tx.a * 1.4;
-    }
+
     // the real traffic's airliners (ship.ts AIRLINERS): their livery's colour (a layer each), a glossy painted
     // skin; their lights' lenses a clear glass
     case 40u, 41u: {
@@ -1580,6 +1611,7 @@ fn fs(in: VOut, @builtin(front_facing) front: bool) -> @location(0) vec4f {
       }
     }
   }
+  }
   // (a ground unit destroyed — its record's burnt, 0…1 over its first seconds —: charred, its paint gone to soot)
   if (part >= 74u && part <= 79u && I.flags.w > 0.5) {
     let burnt = inst[u32(I.flags.w + 0.5)].model[0].w;
@@ -1613,7 +1645,9 @@ fn fs(in: VOut, @builtin(front_facing) front: bool) -> @location(0) vec4f {
   // (S.air.x: a measuring mask — ship.debugFs, 0 always in play —: 1 no shadow map read, 2 no screen reflection, 4 no probe specular, 8 no
   // shading at all — fs's first line)
   let dbg = u32(S.air.x);
-  if (shOn && (dbg & 1u) == 0u) { sd = shadowAt(pR, ng, dom.xyz); }
+  // (DECK: with a key light the shadow only scales that light — not read on a face it does not reach, the key's own tests below)
+  let shRead = !DECK || !keyOn || (dot(n, dom.xyz) > 0.0 && dot(ng, dom.xyz) > -0.02);
+  if (shOn && shRead && (dbg & 1u) == 0u) { sd = shadowAt(pR, ng, dom.xyz); }
   // (G4-3D, 7th lot — flags.z bit 2: a GIS object) the scene's shadow from the Sun on it — the relief's and the buildings' —, where
   // the key light is the Sun the map was drawn from
   if ((u32(I.flags.z + 0.5) & 4u) != 0u && (dbg & 1u) == 0u && S.sunT[3].x > 0.5) {
@@ -1623,7 +1657,7 @@ fn fs(in: VOut, @builtin(front_facing) front: bool) -> @location(0) vec4f {
   // (the A320's flight deck: its sky seen through its windows, and that light bounced about its grey panels — the
   // ceiling lit from below by the floor and the panels: half the light from all sides alike, whiter, the occlusion
   // softer)
-  let deck = part >= 120u && part <= 139u;
+  let deck = DECK || (part >= 120u && part <= 139u);
   let occD = mix(1.0, sd, dirW) * select(ao, mix(0.4, 1.0, ao), deck);
   let so = clamp(pow(nv + ao, exp2(-16.0 * rough - 1.0)) - 1.0 + ao, 0.0, 1.0); // specular occlusion (Lagarde)
   let occS = so * horizon * horizon * mix(1.0, sd, specW);
@@ -1698,7 +1732,7 @@ fn fs(in: VOut, @builtin(front_facing) front: bool) -> @location(0) vec4f {
   // the thrusters' own light on the hull (and in the engine bays): display-referred, like the flames
   var jl = vec3f(0.0);
   let dif = albedo * (1.0 - metal) + f0 * 0.25;
-  for (var k = 0u; k < u32(S.jet.x); k++) {
+  for (var k = 0u; !DECK && k < u32(S.jet.x); k++) {
     let J = jets[k];
     let main = J.d.w < 0.5;
     let src = J.p.xyz + J.d.xyz * select(0.25, 0.9, main);
@@ -1723,7 +1757,7 @@ fn fs(in: VOut, @builtin(front_facing) front: bool) -> @location(0) vec4f {
     emit += (albedo * (1.0 - metal) + f0 * 0.2) * lampCol * (0.12 * S.cab.x * mix(0.15, 1.0, deckNight())) * mix(0.5, 1.0, ao);
   }
   // (the flown Ranger's lamps: their lenses lit on its hull — their glare is drawn with the flames)
-  if (in.ii == 0u) {
+  if (!DECK && in.ii == 0u) {
     for (var i = 0u; i < u32(S.lampN.x); i++) {
       let lp = S.lamp[3u * i];
       emit += S.lamp[3u * i + 1u].rgb * 0.5 * (1.0 - smoothstep(lp.w * 0.6, lp.w * 1.6, length(in.q - lp.xyz)));
