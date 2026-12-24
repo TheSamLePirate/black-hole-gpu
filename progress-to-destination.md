@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 24 déc. 01:20 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 24 déc. 03:55 UTC)
 
 **Shaders de la Terre plus légers (23 déc., branche `worktree-shaders-legers`, demande de Sam)** — quatre lots faits, mesurés sur M1 Max.
 **Compilation à froid de la Terre raster : 46,1 → 25,2 s, puis encore −1,8 s (30,7 → 28,9 dans une série où le Mac était plus chaud)
@@ -306,6 +306,18 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-24 03:55 UTC — Branche `worktree-shaders-legers` : non-régression vérifiée sur deux machines, le lancer de rayons compile aussi plus vite
+
+- **Explorateurs** : 38 fichiers, 213 tests, 0 échec (preuve committée, 648d5b26b).
+- **M1 Max, e2e** : `smoke`, `earth-surface`, `sunset-incident`, `refraction-lift`, `edmunds-depth` passent sur la branche ; `main` (4fff4af42) manque
+  `earth-surface` (délai de compilation) et l'arche d'`edmunds-depth`, un seul passage de chaque côté.
+- **`bridges-joints`** : louis-pc 16 raccords sur 23. Six des sept échecs sont ceux notés le 20 déc. (Tancarville nord, Brooklyn côté Brooklyn, Pont Rouge ×2,
+  Adolphe sud, Pétrusse). Le septième, Adolphe nord (marche de 0,25 m), échoue à l'identique sur `main`, deux fois sur deux, sur le M1 Max : pas la branche.
+- **Lancer de rayons de la Terre, compilé à froid** (`kernel-cold.ts earth-trace`, deux tours) : M1 Max 29,2 → 26,0 s ; RTX 4060 sous Windows, noyau
+  principal 441 → 388 s, sonde 41 → 29 s. Il reste très lourd sous Windows : plusieurs e2e y dépassent leur délai en l'attendant, sur les deux versions.
+- Non prouvé sur louis-pc : `sunset-incident`, `refraction-lift`, `edmunds-depth` (délais dépassés) ; une étape de `smoke` et la comparaison de temps
+  d'`earth-surface` y échouent, `main` non comparé. `golden` : références périmées sur `main` aussi.
 
 ### 2026-12-24 01:20 UTC — Découper l'image « Jeu » : la fréquence de la puce fausse les retraits (§8)
 
