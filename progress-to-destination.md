@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 24 déc. 03:55 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 24 déc. 04:35 UTC)
 
 **Shaders de la Terre plus légers (23 déc., branche `worktree-shaders-legers`, demande de Sam)** — quatre lots faits, mesurés sur M1 Max.
 **Compilation à froid de la Terre raster : 46,1 → 25,2 s, puis encore −1,8 s (30,7 → 28,9 dans une série où le Mac était plus chaud)
@@ -307,6 +307,14 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2026-12-24 04:35 UTC — « Jeu » bornée à 40 images/s : non concluant, le Mac consommait 20 W de plus (§8)
+
+- Aéroport de Nice, M1 Max, environ 12 min par version, un passage chacune : 40 images/s tenues 2 à 3 min, puis 25 à 31 des deux côtés. Moyenne 30,1 (branche)
+  et 30,2 (`main`) ; `main` passe par un creux à 17, la branche non. **Aucun gain visible dans ces conditions.**
+- Le Mac entier tirait environ 62 W au départ (35 à 45 W dans les essais de la nuit) et la puce est descendue vers 600 MHz à 74 °C seulement : une limite
+  d'énergie de la machine, pas la température du GPU. Cause non trouvée (écran, autre application ?). À refaire au calme avant de juger 40 images/s.
+- Bilan de la cadence : 30 images/s tenues 7 à 8 min ; 60 s'effondrent après 4 min ; 40 inconnu.
+
 ### 2026-12-24 03:55 UTC — Branche `worktree-shaders-legers` : non-régression vérifiée sur deux machines, le lancer de rayons compile aussi plus vite
 
 - **Explorateurs** : 38 fichiers, 213 tests, 0 échec (preuve committée, 648d5b26b).
@@ -316,6 +324,7 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
   Adolphe sud, Pétrusse). Le septième, Adolphe nord (marche de 0,25 m), échoue à l'identique sur `main`, deux fois sur deux, sur le M1 Max : pas la branche.
 - **Lancer de rayons de la Terre, compilé à froid** (`kernel-cold.ts earth-trace`, deux tours) : M1 Max 29,2 → 26,0 s ; RTX 4060 sous Windows, noyau
   principal 441 → 388 s, sonde 41 → 29 s. Il reste très lourd sous Windows : plusieurs e2e y dépassent leur délai en l'attendant, sur les deux versions.
+- `bridges-joints` rejoué sur louis-pc avec `main` : les sept mêmes raccords en défaut que la branche.
 - Non prouvé sur louis-pc : `sunset-incident`, `refraction-lift`, `edmunds-depth` (délais dépassés) ; une étape de `smoke` et la comparaison de temps
   d'`earth-surface` y échouent, `main` non comparé. `golden` : références périmées sur `main` aussi.
 
