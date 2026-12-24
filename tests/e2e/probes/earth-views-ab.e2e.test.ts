@@ -62,6 +62,10 @@ const FPS = Number(process.env.EV_FPS ?? 0);
 // (EV_COST=1,5,15: after the levers, each of these cost views — renderer.costView: the rays' work by kind — captured, a kernel each, and
 // its counts read where it has some — 14, 15)
 const COST = (process.env.EV_COST ?? "").split(",").filter(Boolean).map(Number);
+// (EV_HOLD=35, with EV_FPS=30: each lever then held so many seconds, its span kept in the row (`held`) — for the chip's own counters over it,
+// scripts/thermal.ts's history: busy × clock ÷ the images a second, the GPU's cycles an image. Capped, the chip slows its clock to the work
+// left: with the ground cut, the other passes last twice as long, and milliseconds compare nothing; 24 Dec 2026)
+const HOLD = Number(process.env.EV_HOLD ?? 0);
 
 describe.skipIf(!E2E)("the Earth's fixed views, captured and timed", () => {
   let app: App;
@@ -131,6 +135,7 @@ describe.skipIf(!E2E)("the Earth's fixed views, captured and timed", () => {
       const frames: Record<string, number[]> = {};
       const levers: Record<string, Record<string, number>[]> = {};
       const tiles: Record<string, unknown> = {};
+      const held: Record<string, { from: string; to: string; frames: number }[]> = {};
       for (let round = 0; LEVERS.length && round < ROUNDS; round++)
         for (const [name, js] of round % 2 ? [...LEVERS].reverse() : LEVERS) {
           await app.js(`(() => { ${js}; return true; })()`);
@@ -140,6 +145,13 @@ describe.skipIf(!E2E)("the Earth's fixed views, captured and timed", () => {
           if (GAME) await Bun.sleep(5000);
           (frames[name] ??= []).push(await frameGpu());
           (levers[name] ??= []).push((await time(60)).passes);
+          if (HOLD) {
+            const from = new Date().toISOString();
+            const f0 = await app.js<number>("__bh.renderer.completedFrames");
+            await Bun.sleep(HOLD * 1000);
+            const frames = (await app.js<number>("__bh.renderer.completedFrames")) - f0;
+            (held[name] ??= []).push({ from, to: new Date().toISOString(), frames });
+          }
           if (round === 0) await app.shot(`${OUT}/${pose.name}-${name}.png`);
           // (the ground's tiles by kernel — system/lite-tiles.ts —: the lever seen to act)
           // (and the sky's rays, one a block of so many pixels a side)
@@ -185,7 +197,7 @@ describe.skipIf(!E2E)("the Earth's fixed views, captured and timed", () => {
         console.log(`    cost ${v}: ${JSON.stringify(await app.js("__bh.renderer.costStats()"))}`);
       }
       if (COST.length) await app.js("(() => { __bh.renderer.costView = 0; return 1; })()");
-      rows.push({ pose: pose.name, settled, gpu, total: +total.toFixed(3), ...m, light, levers, frames, tiles });
+      rows.push({ pose: pose.name, settled, gpu, total: +total.toFixed(3), ...m, light, levers, frames, tiles, held });
       expect(m.pipe).toBe("raster");
       expect(m.n).toBeGreaterThanOrEqual(30);
     }

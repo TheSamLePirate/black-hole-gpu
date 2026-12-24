@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 24 déc. 00:15 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 24 déc. 01:20 UTC)
 
 **Shaders de la Terre plus légers (23 déc., branche `worktree-shaders-legers`, demande de Sam)** — quatre lots faits, mesurés sur M1 Max.
 **Compilation à froid de la Terre raster : 46,1 → 25,2 s, puis encore −1,8 s (30,7 → 28,9 dans une série où le Mac était plus chaud)
@@ -306,6 +306,17 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-24 01:20 UTC — Découper l'image « Jeu » : la fréquence de la puce fausse les retraits (§8)
+
+- **Aéroport de Nice et côte, « Jeu » bornée à 30 images/s, chaque couche retirée : chiffres écartés.** Le sol retiré, les autres passes durent
+  deux fois plus (relief 1,3 → 2,6 ms, reconstruction 1,2 → 1,6) : la puce, moins chargée, baisse sa fréquence, et le gain disparaît du temps.
+- **Compter les cycles (occupation × fréquence ÷ images/s, sonde `EV_HOLD`) ne suffit pas non plus** : le témoin A/A diffère de 15 % (27,3 et 23,1
+  millions de cycles). Seul l'ordre de grandeur se lit : le sol et le relief d'abord, puis le ciel, l'avion, la reconstruction et l'eau. Aucun gain chiffré n'en est tiré.
+- Restent valables : `main` contre la branche à 30 images/s (fréquences voisines, 1 285 et 1 227 à 1 265 MHz ; écart plutôt sous-estimé), et les
+  relevés à pleine définition, où la puce reste à sa fréquence haute.
+- **Tests sur louis-pc** : les vols `golden` échouent à l'identique sur `main`, ici aussi (références du 20 oct., périmées ; aucun code de vol touché par la branche).
+  `earth-surface` (comparaison de temps), une étape de `smoke` et `sunset-incident` (délai de 15 min) échouent sur la branche : `main` en cours pour comparer.
 
 ### 2026-12-24 00:15 UTC — « Jeu » bornée à 30 images/s : tenue 7 à 8 min, la branche 5 % plus légère que `main` (§8)
 
