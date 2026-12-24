@@ -374,7 +374,8 @@ remote-results/e2e-reports/<time>-<host>/<file>/<NN>/     (NN: the test's place 
 
 The run's line `e2e reports: <root>` says where (a mini run's come back in its artifacts). The test's name
 and verdict are matched from bun test's output, in order. `E2E_REPORT_ROOT` chooses the root,
-`E2E_TELEMETRY=0` or `App.boot({ telemetry: false })` turns it off. The sampler only observes (it keeps
+`E2E_TELEMETRY=0` or `App.boot({ telemetry: false })` turns it off — do so for any measure of regularity (p95, p99, slow images): each
+sample asks TARS's whole sky report, 8–19 ms of the page's thread at once, twice a second (M1 Max, 24 Dec 2026). The sampler only observes (it keeps
 the hub's caches, the cheaper way; dropping them on every sample is proven harmless too — `landing`,
 `golden`, `rates` pass either way).
 Plain `E2E=1 bun test …` (no preload) records nothing — but is still **live** (below).

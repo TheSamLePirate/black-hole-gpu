@@ -46,7 +46,8 @@ import {
 } from "../maneuver";
 import { fleet } from "../fleet";
 import { VESSEL_IDS, VESSELS, type VesselId } from "../vessels";
-import { mouth, sphericalFrame } from "../wormhole";
+import { type Dneg, mouth, sphericalFrame } from "../wormhole";
+import { ephemerisVersion } from "../system/de440";
 import { circularVelocity } from "../system/geopotential";
 import { gravityHome, homeOf, homeToRep, ourState, referenceBody, repToHomeVec } from "../system/our-side";
 import { nodeDvHome, predictOurs, type OurPath } from "../system/our-predict";
@@ -1651,12 +1652,37 @@ function ourNav(this: CameraController, cam: ReturnType<typeof cameraFrame>) {
   if (!onOurSide(s, cam) || s.system !== "gargantua") return null;
   const t = this.nowTime();
   const w = mouth(s).w;
-  const X = homeOf(w, cam.ell, cam.n);
-  const V = repToHomeVec(w, cam.ell, cam.n, cam.beta);
+  // (the last answer kept: some twenty readers a loop turn ask it for the same place, velocity and instant — ~40 ms of the page's time
+  // a second in flight, 24 Dec 2026)
+  const { ell, n, beta } = cam;
+  let L = navKept;
+  if (!L || L.t !== t || L.w !== w || L.ephemeris !== ephemerisVersion || L.ell !== ell || !same3(L.n, n) || !same3(L.beta, beta)) {
+    const at: Vec3 = [n[0], n[1], n[2]];
+    navKept = L = { t, w, ephemeris: ephemerisVersion, ell, n: at, beta: [beta[0], beta[1], beta[2]], nav: navAt(w, ell, at, beta, t) };
+  }
+  // (its vectors copied out: a reader may write on its own)
+  const o = L.nav;
+  return {
+    ...o,
+    X: copy3(o.X),
+    V: copy3(o.V),
+    refPos: copy3(o.refPos),
+    refVel: copy3(o.refVel),
+    refVelRep: copy3(o.refVelRep),
+    radial: copy3(o.radial),
+  };
+}
+/** (ourNav's last question and its answer) */
+let navKept: { t: number; w: Dneg; ephemeris: number; ell: number; n: Vec3; beta: Vec3; nav: ReturnType<typeof navAt> } | null = null;
+const same3 = (a: Vec3, b: Vec3) => a[0] === b[0] && a[1] === b[1] && a[2] === b[2];
+const copy3 = (a: Vec3): Vec3 => [a[0], a[1], a[2]];
+function navAt(w: Dneg, ell: number, n: Vec3, beta: Vec3, t: number) {
+  const X = homeOf(w, ell, n);
+  const V = repToHomeVec(w, ell, n, beta);
   const ref = referenceBody(X, t);
   const st = ourState(ref, t);
   const R = sub3(X, st.pos);
-  const toRep = (v: Vec3) => homeToRep(w, cam.ell, cam.n, v);
+  const toRep = (v: Vec3) => homeToRep(w, ell, n, v);
   const Rr = toRep(R);
   return { X, V, ref, refPos: st.pos, refVel: st.vel, refVelRep: toRep(st.vel), radial: lin(Rr, 1 / Math.hypot(...Rr), Rr, 0), toRep, t };
 }

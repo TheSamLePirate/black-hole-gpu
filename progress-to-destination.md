@@ -40,7 +40,8 @@ image et compilation égales. Le coût du sol, premier poste, est réparti : auc
 **Image comparée à `main` sur 17 vues (24 déc.)** : une petite régression trouvée (détail posé sur les facettes raides des Alpes) et corrigée ; restent
 deux différences, en mieux : pas de halo aux crêtes, le lointain plus net à 60 km. Refaites après la correction : rien d'autre au-dessus du bruit, et
 quatre vols en virage au niveau de leurs témoins. Reconstruction finale allégée de 0,3 à 0,5 ms (M1 Max, « Jeu »). Non mesuré sur kerr-mini.
-**Ombre des bâtiments lointains triée (24 déc.) : un à-coup de ≈ 11 ms toutes les 20 à 30 images de vol en moins, carte identique au bit (M1 Max).**
+**Processeur en vol (24 déc.) : la copie des réglages, le tri du relief et la position de l'appareil allégés, ≈ 75 ms par seconde en moins à résultat identique ; gain
+d'images/s non établi.** **Ombre des bâtiments lointains triée (24 déc.) : un à-coup de ≈ 11 ms toutes les 20 à 30 images de vol en moins, carte identique au bit (M1 Max).**
 **Cadence à chaud (« Auto », M1 Max)** : 60 images/s tant que la puce suit, 30 quand elle ralentit, puis des essais de retour. Vol de 18 min à
 Nice : aucune chute à 18 images/s (100 s sans la règle), mais aucun retour à 60 n'a tenu, et la moyenne est plus basse.
 
@@ -346,6 +347,17 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
   seconde en vol. Ancien contre nouveau : 0 bloc différent sur 10,2 millions (20 000 vues tirées au hasard, image et Soleil).
 - **Vérifié** : tsc, Biome, tests unitaires, check:impact (3 explorateurs), check:proofs. **Pas établi** : un gain d'images/s — la charge totale en vol baisse de 94,5 à 89,9 %
   sur un relevé, de 98,6 à 97,6 sur l'autre. Pas mesuré sur kerr-mini ni RTX 4060.
+
+### 2026-12-24 16:11 UTC — La position de l'appareil calculée une fois par question ; les e2e mesuraient aussi leur propre enregistreur (§8)
+
+- **`ourNav`** (`controller/plan.ts`) : une vingtaine de lecteurs par tour demandaient la même place au même instant. La dernière réponse est gardée, comparée sur toutes
+  ses entrées exactes, et rendue en copie. En vol à Nice (« Jeu », M1 Max, profil de 25 s) : 40 → 5 ms par seconde.
+- **Preuve** : 331 878 réponses en vol comparées à la même refaite à neuf, 0 différente (une question voisine donne bien une autre réponse, à chaque fois) ;
+  `tests/our-nav-kept.test.ts` voit une entrée oubliée et un vecteur partagé ; check:impact 11 explorateurs, 70 tests, 0 échec.
+- **Défaut de mesure trouvé** : l'enregistreur des e2e (`tests/e2e/lib/telemetry.ts`) demande deux fois par seconde le rapport de réfraction complet de TARS, 8 à 19 ms d'un
+  bloc. Le joueur ne le subit pas. Huit paires de 9 s, moyennes : images de plus de 25 ms 9,3 → 7,7 %, 99ᵉ centile 38,7 → 31,5 ms sans lui. Les comparaisons avant/après
+  faites avec lui des deux côtés gardent leur sens. À couper pour mesurer la régularité : `E2E_TELEMETRY=0` (docs/E2E.md).
+- **Pas établi** : un gain d'images/s dû à `ourNav` (l'enregistreur a été coupé entre les deux profils). Pas mesuré sur kerr-mini ni RTX 4060.
 
 ### 2026-12-24 14:29 UTC — Le prix d'un changement de passe : presque nul, regrouper les passes est écarté (§8)
 
