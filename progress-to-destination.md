@@ -311,6 +311,17 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2026-12-24 14:13 UTC — RTX 4060, « Jeu » : `main` contre la branche complète, un seul passage de chaque (§8)
+
+- **Mesuré** (louis-pc, 1024 × 576, F-35 en vol, `probes/earth-views-ab` `EV_GAME=1`, `main` 4fff4af42 contre fe1fa1afa), image entière puis somme des passes :
+  aéroport 10,5 → 8,5 ms (7,84 → 6,41) ; Alpes à 3 km 10,8 → 7,3 (7,21 → 3,59) ; nuit à 11 km 7,4 → 7,1 (7,30 → 4,61) ; côte à 2 km
+  **9,5 → 10,5** (6,94 → 5,88). Les passes sont plus légères sur les quatre vues ; l'image entière plus lente à la côte, inexpliqué.
+- **Non confirmé** : un passage de chaque, des tuiles encore en route dans sept relevés sur huit. Les deux passages de contrôle n'ont pas pu tourner.
+- **Pourquoi** : le PC s'est mis à ouvrir les fichiers très lentement (160 ms par fichier neuf, 53 ms relu). L'assemblage de la page
+  y reste bloqué, avec `main` comme avec la branche ; après une lecture préalable des fichiers, il aboutit en 12 s. Cause non trouvée. Vus au même moment :
+  deux `sshd` et une recherche de fichiers `dir /s` à plein processeur, d'origine inconnue, laissés. Sunshine arrêté avec l'accord de Sam.
+- **Décision de Sam** : image intacte, pas de sol à demi-cadence même à chaud. **Suite** : refaire ces passages sur un PC redémarré.
+
 ### 2026-12-24 12:33 UTC — La cadence d'une machine chaude : 60, puis 30 quand la puce ralentit, puis 60 essayé (§8)
 
 - **Demande de Sam** (« Oui, écris-le »). Ce n'est pas un gain de rendu : le but est d'éviter l'effondrement de la puce, vu après 4 min à 60.
