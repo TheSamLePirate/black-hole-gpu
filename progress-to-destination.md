@@ -25,9 +25,11 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 24 déc. 12:33 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 24 déc. 17:31 UTC)
 
-**Shaders de la Terre plus légers (23 déc., branche `worktree-shaders-legers`, demande de Sam)** — quatre lots faits, mesurés sur M1 Max.
+**Shaders de la Terre plus légers (23–24 déc., branche `worktree-shaders-legers` fusionnée dans `main` le 24 déc. sur demande de Sam)** — mesurés sur M1 Max.
+**À chaud, la cadence ne suit pas** : quatre vols de 10 min à Nice, ≈ 8 % de travail GPU en moins par image, 33,8 images/s contre 34,1 pour l'ancien `main`.
+RTX 4060, shaders prêts : pas de gain net. **L'objectif « tourne beaucoup mieux » reste ouvert.**
 **Compilation à froid de la Terre raster : 46,1 → 25,2 s, puis encore −1,8 s (30,7 → 28,9 dans une série où le Mac était plus chaud)
 avec les nuages hors de `main` et les chutes d'eau allégées.** **Image entière : −24 % à 3 km sur les Alpes (22,1 → 16,8 ms, les 60 Hz de
 l'écran), −11 % à l'aéroport de Nice, −17 % de nuit, −10 % en mer**, à image égale au bruit près ; le halo de roche sur le ciel au bord des
@@ -378,6 +380,14 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
   Alpes 3,8 → 3,5, nuit 4,5 → 4,3. **Pas de gain net en régime établi.** Les écarts plus grands (Alpes 7,4 → 3,8) viennent du traceur de `main`, encore en compilation
   au moment de la mesure (« looked at anyway » au second passage ; même écart au premier) : l'attente est plus longue sur `main`, et plus chère.
 - **Conséquence** : tenir 60 images/s à ≈ 900 MHz demanderait ≈ 15 millions de cycles par image, un tiers de moins. Les coupes à image identique n'y mènent pas.
+
+### 2026-12-24 18:25 UTC — Branche fusionnée dans `main` ; le travail de fond du processeur écarté (§8)
+
+- **Fusion** demandée par Sam (« Fusionne et push et continue ») : `main` n'avait pas bougé depuis 4fff4af42, avance simple. Avant l'envoi : `bun run check`, les
+  tests unitaires en quatre parts comme la CI, les preuves touchées sur ce code.
+- **Processeur, plafond mesuré avant tout code** : en vol la page occupe ≈ 2,5 cœurs contre 0,6 figée ; l'ouvrier du décor 59 à 82 % d'un cœur, le décodage des tuiles
+  23 à 35 %. Deux cœurs occupés exprès, 8 passages de chaque, Mac chaud : 37,6 → 36,3 images/s, 31,0 → 31,3 W. Alléger ce travail rendrait donc moins d'une image/s : écarté.
+- **M1 Max 14 pouces, constat** : la puce ralentit vers 95 °C à 16 W de GPU et 60 W en tout, puis se tient vers 30 W ; ventilateurs forts (Sam), secteur 96 W, capot ouvert.
 
 ### 2026-12-24 14:29 UTC — Le prix d'un changement de passe : presque nul, regrouper les passes est écarté (§8)
 
