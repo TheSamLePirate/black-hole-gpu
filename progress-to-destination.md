@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 24 déc. 09:00 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 24 déc. 11:30 UTC)
 
 **Shaders de la Terre plus légers (23 déc., branche `worktree-shaders-legers`, demande de Sam)** — quatre lots faits, mesurés sur M1 Max.
 **Compilation à froid de la Terre raster : 46,1 → 25,2 s, puis encore −1,8 s (30,7 → 28,9 dans une série où le Mac était plus chaud)
@@ -38,7 +38,8 @@ crêtes a disparu. Comment : le sol lointain par le raster, les astres dans `mai
 l'aéroport à 17,0 ; à chaud, 22 à 24 ms : pas tenu. L'eau près des côtes : −5 à −9 % de sa passe ; le sol (neige sautée loin sous sa limite) : −4 à −7,5 % ; ≈ 0,3 ms chacun,
 image et compilation égales. Le coût du sol, premier poste, est réparti : aucun effet n'en porte la majorité.
 **Image comparée à `main` sur 17 vues (24 déc.)** : une petite régression trouvée (détail posé sur les facettes raides des Alpes) et corrigée ; restent
-deux différences, en mieux : pas de halo aux crêtes, le lointain plus net à 60 km. Non mesuré sur kerr-mini.
+deux différences, en mieux : pas de halo aux crêtes, le lointain plus net à 60 km. Refaites après la correction : rien d'autre au-dessus du bruit, et
+quatre vols en virage au niveau de leurs témoins. Non mesuré sur kerr-mini.
 
 **La mer des films en 3840 × 2160 (23 déc., même branche)** — une mer plein cadre d'un film 4K du Studio, ou 1080p au ratio 2 (palier
 Équilibré), était noire : trop de tuiles d'eau pour un seul lancement. Corrigé par rangées de 1 024 (`system/screen-tiles.ts`), vu avant
@@ -307,6 +308,29 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-24 11:30 UTC — Branche des shaders légers : l'image tient à l'arrêt sur les 17 vues, et en virage (§8, qualité)
+
+- **À l'arrêt, avec la correction de 09:00** (`2838b7715`, M1 Max, photos après 20 à 30 s, branche et `main` deux fois chacune) : les 13 vues qui
+  restaient sont faites. ꟻLIP croisé au niveau du plus grand témoin, sauf Alpes à 3 km 0,0235 (0,0148 : le halo gris de `main` au-dessus des crêtes,
+  absent ici ; carte ×8 regardée), Alpes à 60 km 0,0101 (0,0063 : lointain plus net, déjà vu) et Edwards au crépuscule 0,0072 (0,0064 : les mêmes
+  lumières, zoom ×3 regardé). La côte à 60 m prouve peu : ses vagues donnent 0,038 entre deux rendus de `main`.
+- **En mouvement** : `motion-quality`, F-35B en virage à 30°, pas fixe de 1/30 s, premier instant pris en vol, deux prises par version.
+
+  | Lieu | Branche contre `main` (quatre croisements) | Témoins branche / `main` | PSNR en vol, branche | PSNR en vol, `main` |
+  |---|---|---|---|---|
+  | Alpes | 0,0105 à 0,0340 | 0,0328 / 0,0331 | 32,05 et 32,59 | 32,03 et 32,55 |
+  | Aéroport de Nice | 0,0119 à 0,0164 | 0,0153 / 0,0187 | 39,85 et 39,92 | 40,01 et 40,07 |
+  | Côte | 0,0087 à 0,0150 | 0,0154 / 0,0096 | 52,50 et 52,53 | 52,30 et 52,46 |
+  | Plaine du Pô, nuit | 0,0071 à 0,0149 | 0,0139 / 0,0155 | 39,56 et 39,95 | 39,66 et 39,99 |
+
+  À prise égale (même mode des deux côtés), l'écart est de 0,0071 à 0,0162, sous le plus grand témoin partout ; les croisements de prises différentes le
+  suivent (Alpes 0,0340 pour 0,0331). À l'aéroport, la branche est 0,15 dB sous `main` aux deux
+  prises : trop petit pour être vu, non expliqué. Planche (branche, `main`, écart ×8) : `docs/progress/shaders-legers/virage-2026-12-24.jpg`.
+- **Limites** : la référence de chaque prise n'était pas convergée après 90 s, des deux côtés : le PSNR ne compare que les versions entre elles. Un
+  seul instant par prise : ni scintillement ni traînées suivis dans la durée. Les temps de ces prises ne sont pas cités (Mac chaud, ordre non alterné).
+- **Reste** : la fluidité, sous l'objectif (≈ 5 % en « Jeu » à l'aéroport ; la puce s'effondre après ≈ 4 min à 60 images/s). La cadence à chaud attend
+  la décision de Sam. Rien de fusionné.
 
 ### 2026-12-24 09:00 UTC — L'image de la branche comparée à `main` sur 17 vues : une régression trouvée et corrigée (§8, qualité)
 
