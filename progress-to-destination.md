@@ -359,6 +359,26 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
   faites avec lui des deux côtés gardent leur sens. À couper pour mesurer la régularité : `E2E_TELEMETRY=0` (docs/E2E.md).
 - **Pas établi** : un gain d'images/s dû à `ourNav` (l'enregistreur a été coupé entre les deux profils). Pas mesuré sur kerr-mini ni RTX 4060.
 
+### 2026-12-24 17:19 UTC — Longs vols et RTX 4060, `main` contre la branche : ≈ 8 % de travail GPU en moins sur Mac, pas de cadence meilleure à chaud (§8)
+
+- **M1 Max, quatre vols de 10 min** (`main` 4fff4af42, branche d8ec63b49, branche, `main` ; Nice, « Jeu », F-35 qui vole, même tronçon rejoué chaque minute, limite à 60,
+  4 min de repos avant chacun, enregistreur e2e coupé) :
+
+  | | main 1 | branche 1 | branche 2 | main 2 |
+  |---|---|---|---|---|
+  | Cadence moyenne [images/s] | 34,9 | 38,5 | 29,0 | 33,2 |
+  | 2 premières minutes et demie | 52,7 | 53,2 | 36,3 | 42,2 |
+  | Sous 20 images/s (puce à 389 MHz) | 150 s | 0 | 0 | 0 |
+  | Horloge moyenne du GPU [MHz] | 904 | 892 | 718 | 886 |
+  | Millions de cycles GPU par image (médiane) | 25,0 | 22,9 | 23,6 | 25,4 |
+
+- **Lecture** : le travail par image baisse d'environ 8 % (22,9 et 23,6 contre 25,0 et 25,4) ; la cadence à chaud, non : 33,8 en moyenne contre 34,1. L'horloge que macOS
+  accorde, très différente d'un vol à l'autre, décide. Quatre minutes de repos ne remettent pas la machine au même état.
+- **RTX 4060 (PC de Louis), second tour** : sans le lancer de rayons ni les calculs occasionnels, moyenne de deux passages : aéroport 5,3 ms contre 5,3, côte 5,0 → 4,9,
+  Alpes 3,8 → 3,5, nuit 4,5 → 4,3. **Pas de gain net en régime établi.** Les écarts plus grands (Alpes 7,4 → 3,8) viennent du traceur de `main`, encore en compilation
+  au moment de la mesure (« looked at anyway » au second passage ; même écart au premier) : l'attente est plus longue sur `main`, et plus chère.
+- **Conséquence** : tenir 60 images/s à ≈ 900 MHz demanderait ≈ 15 millions de cycles par image, un tiers de moins. Les coupes à image identique n'y mènent pas.
+
 ### 2026-12-24 14:29 UTC — Le prix d'un changement de passe : presque nul, regrouper les passes est écarté (§8)
 
 - **Question** : une image compte 35 à 36 passes de calcul et 7 de dessin (aéroport de Nice, « Jeu », M1 Max) ; les regrouper laisserait l'image identique.
