@@ -408,6 +408,7 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 - **Sol un pixel sur deux** (`earthRasterShading: "half"`, déjà dans les réglages ; « auto » garde tous les pixels près du sol) : aéroport −1,6 ms, côte
   −1,0 ; un sur quatre : −2,3 et −1,5. FLIP aéroport 0,0252 et 0,0356 (témoin 0,0174), côte 0,0191 et 0,0211 (témoin 0,0135) : **image non égale**,
   vue arrêtée ; non jugée en mouvement. Planche : `docs/progress/shaders-legers/sol-cadence-2026-12-24.jpg`. **Non activé** : décision de Sam.
+  **Tranché le 24 déc. (« Non, image intacte »)** : pas de sol à demi-cadence, même quand la machine est chaude.
 - **Avion** (2,1 ms) lu dans le code, sans mesure par partie : sonde de reflets déjà étalée (une image sur deux en mouvement, une sur quatre au calme),
   ombre gardée tant que sa clé tient, surfaces intermédiaires jetées. Rien d'inutile trouvé.
 - Conclusion : à image strictement égale, il ne reste que des gains de quelques dixièmes ; les 3 à 4 ms manquants à chaud demandent un choix.
