@@ -65,12 +65,14 @@ describe.skipIf(!E2E)("the A320's windshield in the rain", () => {
     const g = await glass();
     console.log(`  wipers: ${JSON.stringify(g?.wipers)} rates ${JSON.stringify(g?.rates)}`);
     expect(Math.abs(g!.rates[0]!)).toBeGreaterThan(1);
-    // (the arms posed outside by them)
-    // (the arms posed outside by them — read a frame apart)
-    const arm = await app.js<number>(`__bh.renderer.a320Pose.props["fdm/jsbsim/fcs/left-wiper-pos-norm"]`);
+    // (the arms posed outside by them — both read in one call: at 3.2 strokes a second, two calls 80 ms apart differ by 0.25)
+    const [arm, wiper] = await app.js<[number, number]>(
+      `[__bh.renderer.a320Pose.props["fdm/jsbsim/fcs/left-wiper-pos-norm"], __bh.renderer.a320Glass.wipers[0]]`,
+    );
+    console.log(`  the arm ${arm.toFixed(3)}, its wiper ${wiper.toFixed(3)}`);
     expect(arm).toBeGreaterThanOrEqual(0);
     expect(arm).toBeLessThanOrEqual(1);
-    expect(Math.abs(arm - g!.wipers[0]!)).toBeLessThan(0.25);
+    expect(Math.abs(arm - wiper)).toBeLessThan(0.25);
     await shot(app, "a320-rain-wipers");
     // (a still image mid-sweep: the time held)
     await app.js(`(__bh.freeze(true), true)`);

@@ -358,7 +358,9 @@ struct VOut {
 override MIRROR: bool = false;
 // the F-35's own pipeline (ship.ts: pipes.shipJet): its maps alone, the other craft's procedural plating and grime left out
 override HULL_JET: bool = false;
-// the A320's flight deck's own pipeline (ship.ts deckPipe, with HULL_JET): its materials alone (deckMat), none of the other craft's; its
+// the A320's own from outside, and the traffic's (ship.ts familyPipes): its maps and its grime, no plating, none of the other craft's
+override HULL_A320: bool = false;
+// the A320's flight deck's own pipeline (ship.ts familyPipes, with HULL_JET): its materials alone (deckMat), none of the other craft's; its
 // shadow read only where the key light reaches; the thrusters' and the lamps' light on the craft's first instance left out (the deck is
 // never it) — the same image, 24 Dec 2026
 override DECK: bool = false;
@@ -1238,6 +1240,103 @@ fn deckMat(part: u32, uv: vec2f, duvx: vec2f, duvy: vec2f, cosV: f32) -> DeckMat
   return m;
 }
 
+/** A craft's material, and its normal where a map bends it. */
+struct HullMat { albedo: vec3f, metal: f32, rough: f32, coat: f32, emit: vec3f, n: vec3f };
+/** The F-35's materials (30, 31, 33, 35–37; 32 and 34 its glass): one text for the hulls' pipeline and for its own (HULL_JET). ng: the
+ *  geometric normal, n: the one so far. */
+fn jetMat(part: u32, uv: vec2f, duvx: vec2f, duvy: vec2f, dpx: vec3f, dpy: vec3f, ng: vec3f, n: vec3f, cosV: f32, grime: f32) -> HullMat {
+  var m = HullMat(vec3f(0.0), 0.0, 0.5, 0.0, vec3f(0.0), n);
+  switch part {
+    // the F-35: its painted maps (the airframe's layer, the atlas's), normals by the same cotangent frame
+    // as the Lander's, glTF's metal-roughness; no varnish (its coating is matte); the lights glow
+    case 30u, 31u, 33u: {
+      let layer = select(1, 0, part == 30u);
+      m.albedo = textureSampleGrad(jetAlbedo, mapSamp, uv, layer, duvx, duvy).rgb;
+      var tn = textureSampleGrad(jetNormal, mapSamp, uv, layer, duvx, duvy).xyz * 2.0 - 1.0;
+      tn.y = -tn.y;
+      let d2 = cross(dpy, ng);
+      let d1 = cross(ng, dpx);
+      let T = d2 * duvx.x + d1 * duvy.x;
+      let B = d2 * duvx.y + d1 * duvy.y;
+      let im = inverseSqrt(max(max(dot(T, T), dot(B, B)), 1e-30));
+      m.n = normalize(T * im * tn.x + B * im * tn.y + ng * max(tn.z, 0.05));
+      let mr = textureSampleGrad(jetMr, mapSamp, uv, layer, duvx, duvy);
+      m.rough = max(mr.g, 0.12);
+      m.metal = mr.b;
+      m.coat = 0.0;
+      if (part == 33u) { m.emit = m.albedo * 1.5; }
+    }
+    // the F-35's panoramic display: its picture's light through an LCD panel under an anti-reflective glass (an
+    // avionics display's: F0 0.6 %, 0.4 % diffuse — the cockpit's black kept, the sky seen in it only grazing; the sun
+    // on it still washes it out)
+    case 36u: {
+      m.albedo = vec3f(0.004);
+      m.metal = 0.0;
+      m.rough = 0.06;
+      m.coat = 0.0;
+      m.emit = pcdLight(uv, duvx, duvy, cosV) * 1.3;
+    }
+    // its cockpit's dark hardware (the stick, the throttle: generated)
+    case 37u: { m.albedo = vec3f(0.035, 0.036, 0.04); m.metal = 0.1; m.rough = 0.55; m.coat = 0.0; }
+    // (the F-35B's lift fan, its well: generated — a plain dark metal)
+    case 35u: { m.albedo = vec3f(0.07, 0.07, 0.075); m.metal = 0.85; m.rough = 0.42 + 0.1 * grime; m.coat = 0.0; }
+    default: {}
+  }
+  return m;
+}
+/** The A320's outside materials (100–105, 110, 112–114): the same, for its own pipeline (HULL_A320). coat: the hulls' varnish. */
+fn a320Mat(part: u32, uv: vec2f, duvx: vec2f, duvy: vec2f, dpx: vec3f, dpy: vec3f, ng: vec3f, n: vec3f, q: vec3f, kind: u32, flags: vec4f, coat: f32, grime: f32, fw: f32) -> HullMat {
+  var m = HullMat(vec3f(0.0), 0.0, 0.5, coat, vec3f(0.0), n);
+  switch part {
+    // the A320 (docs/PLAN-A320.md, A1–A2): FlightGear's maps — the livery's paint (glossy on the fuselage, the fin,
+    // the doors; matte on the wing and the tailplane), the static elements, the engines (painted, their bare lips
+    // chromed, their pylons matte), the gear (painted, its sliding tubes chromed), the placards (decals: their alpha
+    // cuts them out), a plain colour (its rgb in the UV); normals from FlightGear's maps by the same cotangent frame
+    case 100u, 101u, 102u, 103u, 104u, 105u, 112u, 113u, 114u: {
+      let c = a320Map(part, uv);
+      let L = i32(c.x + 0.5);
+      // (a traffic airliner — its livery's record after its rig's parts, ship.ts A320_LIVERY_REC —: the white livery (layer 3, once in:
+      // the record's model[2].w) under its airline's colours; the flown one's, another player's: its own livery)
+      var liv = mat4x4f();
+      if (kind == 21u && flags.w > 0.5) { liv = inst[u32(flags.w + 0.5) + A320_LIVERY_REC].model; }
+      let painted = u32(liv[0].y + 0.5) > 0u;
+      let a = textureSampleGrad(a320Albedo, mapSamp, c.yz, select(L, 3, painted && L == 0 && liv[2].w > 0.5), duvx * c.w, duvy * c.w);
+      if (part == 105u && a.a < 0.5) { discard; }
+      m.albedo = a.rgb;
+      if (painted && (part == 100u || part == 103u)) { m.albedo = trafficPaint(m.albedo, q, liv, 2u, part == 103u, fw); }
+      var tn = textureSampleGrad(a320Normal, mapSamp, c.yz, L, duvx * c.w, duvy * c.w).xyz * 2.0 - 1.0;
+      tn.y = -tn.y;
+      let d2 = cross(dpy, ng);
+      let d1 = cross(ng, dpx);
+      let T = d2 * duvx.x + d1 * duvy.x;
+      let B = d2 * duvx.y + d1 * duvy.y;
+      let im = inverseSqrt(max(max(dot(T, T), dot(B, B)), 1e-30));
+      m.n = normalize(T * im * tn.x + B * im * tn.y + ng * max(tn.z, 0.05));
+      let lum = dot(m.albedo, vec3f(0.2126, 0.7152, 0.0722));
+      switch part {
+        case 100u: { m.metal = 0.0; m.rough = 0.24 + 0.1 * grime; m.coat = 0.6 * coat; }
+        case 101u: { m.metal = 0.25; m.rough = 0.42 + 0.12 * grime; m.coat = 0.0; }
+        case 102u: { m.metal = 0.3 * smoothstep(0.2, 0.6, lum); m.rough = 0.5 + 0.15 * grime; m.coat = 0.0; }
+        case 103u: { m.metal = 0.0; m.rough = 0.28 + 0.08 * grime; m.coat = 0.5 * coat; }
+        case 104u, 113u: { m.metal = 1.0; m.albedo = mix(vec3f(0.55), m.albedo, 0.4) * (0.9 + 0.2 * lum); m.rough = 0.14 + 0.1 * grime; m.coat = 0.0; }
+        case 114u: { m.metal = 0.1; m.rough = 0.5 + 0.1 * grime; m.coat = 0.0; }
+        case 112u: { m.metal = 0.15; m.rough = 0.42 + 0.15 * grime; m.coat = 0.2 * coat; }
+        default: { m.metal = 0.0; m.rough = 0.4; m.coat = 0.2 * coat; }
+      }
+    }
+    case 110u: {
+      let rg = uv.x;
+      let g = floor(rg / 256.0 + 1e-3);
+      m.albedo = pow(clamp(vec3f((rg - 256.0 * g) / 255.0, g / 255.0, uv.y), vec3f(0.0), vec3f(1.0)), vec3f(2.2)) * 0.6;
+      m.metal = 0.6;
+      m.rough = 0.4 + 0.1 * grime;
+      m.coat = 0.0;
+    }
+    default: {}
+  }
+  return m;
+}
+
 @fragment
 fn fs(in: VOut, @builtin(front_facing) front: bool) -> @location(0) vec4f {
   // (S.air.x bit 8 — ship.debugFs, a measure —: a flat grey at once, the shading left out: what the geometry, its raster and its MSAA cost alone)
@@ -1309,7 +1408,7 @@ fn fs(in: VOut, @builtin(front_facing) front: bool) -> @location(0) vec4f {
   // (HULL_JET — the F-35's own pipeline, its maps its relief —: none of it, nor the grime below; TERRE-UNREAL U6)
   var h0 = vec2f(0.0, 0.5);
   var grad = vec3f(0.0);
-  if (!HULL_JET) {
+  if (!HULL_JET && !HULL_A320) {
     let aq = abs(qn);
     let w = select(select(vec3f(0.0, 0.0, 1.0), vec3f(0.0, 1.0, 0.0), aq.y >= aq.z), vec3f(1.0, 0.0, 0.0), aq.x >= aq.y && aq.x >= aq.z);
     let c = w.x * in.q.zy + w.y * in.q.xz + w.z * in.q.xy;
@@ -1321,7 +1420,7 @@ fn fs(in: VOut, @builtin(front_facing) front: bool) -> @location(0) vec4f {
     grad = w.x * vec3f(0.0, g.y, g.x) + w.y * vec3f(g.x, 0.0, g.y) + w.z * vec3f(g.x, g.y, 0.0);
     grad -= dot(grad, qn) * qn;
   }
-  let bumpOn = select(0.0, 1.0, kind == 0u && (part == 0u || part == 4u) && !HULL_JET);
+  let bumpOn = select(0.0, 1.0, kind == 0u && (part == 0u || part == 4u) && !HULL_JET && !HULL_A320);
   let qb = normalize(qn - grad * bumpOn);
   var n = normalize((model * vec4f(qb, 0.0)).xyz);
   // (the maps' footprint: the UV's and the position's derivatives, taken here — in uniform control flow)
@@ -1340,13 +1439,29 @@ fn fs(in: VOut, @builtin(front_facing) front: bool) -> @location(0) vec4f {
   var rough = 0.5 + 0.2 * grime;
   var coat = S.light.y; // clear coat over the paint
   var emit = vec3f(0.0);
-  if (DECK || (part >= 120u && part <= 126u) || (part >= 130u && part <= 134u)) {
+  if (DECK || (!HULL_JET && !HULL_A320 && ((part >= 120u && part <= 126u) || (part >= 130u && part <= 134u)))) {
     let m = deckMat(part, in.uv, duvx, duvy, abs(dot(ng, normalize(-pS))));
     albedo = m.albedo;
     metal = m.metal;
     rough = m.rough;
     coat = m.coat;
     emit = m.emit;
+  } else if (HULL_JET || (!HULL_A320 && (part == 30u || part == 31u || part == 33u || (part >= 35u && part <= 37u)))) {
+    let m = jetMat(part, in.uv, duvx, duvy, dpx, dpy, ng, n, abs(dot(ng, normalize(-pS))), grime);
+    albedo = m.albedo;
+    metal = m.metal;
+    rough = m.rough;
+    coat = m.coat;
+    emit = m.emit;
+    n = m.n;
+  } else if (HULL_A320 || (part >= 100u && part <= 105u) || part == 110u || (part >= 112u && part <= 114u)) {
+    let m = a320Mat(part, in.uv, duvx, duvy, dpx, dpy, ng, n, in.q, kind, I.flags, coat, grime, fw);
+    albedo = m.albedo;
+    metal = m.metal;
+    rough = m.rough;
+    coat = m.coat;
+    emit = m.emit;
+    n = m.n;
   } else {
   switch part {
     case 1u: { albedo = vec3f(0.01, 0.012, 0.015); metal = 0.0; rough = 0.03; coat = 0.0; }        // glass
@@ -1375,69 +1490,8 @@ fn fs(in: VOut, @builtin(front_facing) front: bool) -> @location(0) vec4f {
       coat = 0.35 * coat;
       emit = textureSampleGrad(lightsMap, mapSamp, in.uv, duvx, duvy).rgb;
     }
-    // the F-35: its painted maps (the airframe's layer, the atlas's), normals by the same cotangent frame
-    // as the Lander's, glTF's metal-roughness; no varnish (its coating is matte); the lights glow
-    case 30u, 31u, 33u: {
-      let layer = select(1, 0, part == 30u);
-      albedo = textureSampleGrad(jetAlbedo, mapSamp, in.uv, layer, duvx, duvy).rgb;
-      var tn = textureSampleGrad(jetNormal, mapSamp, in.uv, layer, duvx, duvy).xyz * 2.0 - 1.0;
-      tn.y = -tn.y;
-      let d2 = cross(dpy, ng);
-      let d1 = cross(ng, dpx);
-      let T = d2 * duvx.x + d1 * duvy.x;
-      let B = d2 * duvx.y + d1 * duvy.y;
-      let im = inverseSqrt(max(max(dot(T, T), dot(B, B)), 1e-30));
-      n = normalize(T * im * tn.x + B * im * tn.y + ng * max(tn.z, 0.05));
-      let mr = textureSampleGrad(jetMr, mapSamp, in.uv, layer, duvx, duvy);
-      rough = max(mr.g, 0.12);
-      metal = mr.b;
-      coat = 0.0;
-      if (part == 33u) { emit = albedo * 1.5; }
-    }
-    // the A320 (docs/PLAN-A320.md, A1–A2): FlightGear's maps — the livery's paint (glossy on the fuselage, the fin,
-    // the doors; matte on the wing and the tailplane), the static elements, the engines (painted, their bare lips
-    // chromed, their pylons matte), the gear (painted, its sliding tubes chromed), the placards (decals: their alpha
-    // cuts them out), a plain colour (its rgb in the UV); normals from FlightGear's maps by the same cotangent frame
-    case 100u, 101u, 102u, 103u, 104u, 105u, 112u, 113u, 114u: {
-      let c = a320Map(part, in.uv);
-      let L = i32(c.x + 0.5);
-      // (a traffic airliner — its livery's record after its rig's parts, ship.ts A320_LIVERY_REC —: the white livery (layer 3, once in:
-      // the record's model[2].w) under its airline's colours; the flown one's, another player's: its own livery)
-      var liv = mat4x4f();
-      if (kind == 21u && I.flags.w > 0.5) { liv = inst[u32(I.flags.w + 0.5) + A320_LIVERY_REC].model; }
-      let painted = u32(liv[0].y + 0.5) > 0u;
-      let a = textureSampleGrad(a320Albedo, mapSamp, c.yz, select(L, 3, painted && L == 0 && liv[2].w > 0.5), duvx * c.w, duvy * c.w);
-      if (part == 105u && a.a < 0.5) { discard; }
-      albedo = a.rgb;
-      if (painted && (part == 100u || part == 103u)) { albedo = trafficPaint(albedo, in.q, liv, 2u, part == 103u, fw); }
-      var tn = textureSampleGrad(a320Normal, mapSamp, c.yz, L, duvx * c.w, duvy * c.w).xyz * 2.0 - 1.0;
-      tn.y = -tn.y;
-      let d2 = cross(dpy, ng);
-      let d1 = cross(ng, dpx);
-      let T = d2 * duvx.x + d1 * duvy.x;
-      let B = d2 * duvx.y + d1 * duvy.y;
-      let im = inverseSqrt(max(max(dot(T, T), dot(B, B)), 1e-30));
-      n = normalize(T * im * tn.x + B * im * tn.y + ng * max(tn.z, 0.05));
-      let lum = dot(albedo, vec3f(0.2126, 0.7152, 0.0722));
-      switch part {
-        case 100u: { metal = 0.0; rough = 0.24 + 0.1 * grime; coat = 0.6 * coat; }
-        case 101u: { metal = 0.25; rough = 0.42 + 0.12 * grime; coat = 0.0; }
-        case 102u: { metal = 0.3 * smoothstep(0.2, 0.6, lum); rough = 0.5 + 0.15 * grime; coat = 0.0; }
-        case 103u: { metal = 0.0; rough = 0.28 + 0.08 * grime; coat = 0.5 * coat; }
-        case 104u, 113u: { metal = 1.0; albedo = mix(vec3f(0.55), albedo, 0.4) * (0.9 + 0.2 * lum); rough = 0.14 + 0.1 * grime; coat = 0.0; }
-        case 114u: { metal = 0.1; rough = 0.5 + 0.1 * grime; coat = 0.0; }
-        case 112u: { metal = 0.15; rough = 0.42 + 0.15 * grime; coat = 0.2 * coat; }
-        default: { metal = 0.0; rough = 0.4; coat = 0.2 * coat; }
-      }
-    }
-    case 110u: {
-      let rg = in.uv.x;
-      let g = floor(rg / 256.0 + 1e-3);
-      albedo = pow(clamp(vec3f((rg - 256.0 * g) / 255.0, g / 255.0, in.uv.y), vec3f(0.0), vec3f(1.0)), vec3f(2.2)) * 0.6;
-      metal = 0.6;
-      rough = 0.4 + 0.1 * grime;
-      coat = 0.0;
-    }
+
+
 
     // the real traffic's airliners (ship.ts AIRLINERS): their livery's colour (a layer each), a glossy painted
     // skin; their lights' lenses a clear glass
@@ -1566,20 +1620,7 @@ fn fs(in: VOut, @builtin(front_facing) front: bool) -> @location(0) vec4f {
     case 79u: { albedo = vec3f(0.42, 0.41, 0.38) * (0.85 + 0.3 * grime); metal = 0.0; rough = 0.92; coat = 0.0; }
     case 98u: { albedo = vec3f(0.09, 0.085, 0.08); metal = 0.85; rough = 0.55; coat = 0.0; }
     case 42u: { albedo = vec3f(0.03); metal = 0.0; rough = 0.08; coat = 0.0; }
-    // the F-35's panoramic display: its picture's light through an LCD panel under an anti-reflective glass (an
-    // avionics display's: F0 0.6 %, 0.4 % diffuse — the cockpit's black kept, the sky seen in it only grazing; the sun
-    // on it still washes it out)
-    case 36u: {
-      albedo = vec3f(0.004);
-      metal = 0.0;
-      rough = 0.06;
-      coat = 0.0;
-      emit = pcdLight(in.uv, duvx, duvy, abs(dot(ng, normalize(-pS)))) * 1.3;
-    }
-    // its cockpit's dark hardware (the stick, the throttle: generated)
-    case 37u: { albedo = vec3f(0.035, 0.036, 0.04); metal = 0.1; rough = 0.55; coat = 0.0; }
-    // (the F-35B's lift fan, its well: generated — a plain dark metal)
-    case 35u: { albedo = vec3f(0.07, 0.07, 0.075); metal = 0.85; rough = 0.42 + 0.1 * grime; coat = 0.0; }
+
     // the Endurance's parts (as endurance.wgsl): metal, non-metal panels, glass, tiles, lights, interior,
     // the rolling shuttle
     case 20u: { albedo = vec3f(0.72) * (1.0 - 0.18 * grime); metal = 1.0; rough = 0.38 + 0.12 * grime; coat = 0.0; }
@@ -1645,8 +1686,9 @@ fn fs(in: VOut, @builtin(front_facing) front: bool) -> @location(0) vec4f {
   // (S.air.x: a measuring mask — ship.debugFs, 0 always in play —: 1 no shadow map read, 2 no screen reflection, 4 no probe specular, 8 no
   // shading at all — fs's first line)
   let dbg = u32(S.air.x);
-  // (DECK: with a key light the shadow only scales that light — not read on a face it does not reach, the key's own tests below)
-  let shRead = !DECK || !keyOn || (dot(n, dom.xyz) > 0.0 && dot(ng, dom.xyz) > -0.02);
+  // (the pipelines of one craft: with a key light the shadow only scales that light — not read on a face it does not reach, the key's
+  // own tests below)
+  let shRead = !(HULL_JET || HULL_A320) || !keyOn || (dot(n, dom.xyz) > 0.0 && dot(ng, dom.xyz) > -0.02);
   if (shOn && shRead && (dbg & 1u) == 0u) { sd = shadowAt(pR, ng, dom.xyz); }
   // (G4-3D, 7th lot — flags.z bit 2: a GIS object) the scene's shadow from the Sun on it — the relief's and the buildings' —, where
   // the key light is the Sun the map was drawn from

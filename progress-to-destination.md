@@ -25,10 +25,10 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 24 déc. 21:16 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 24 déc. 22:44 UTC)
 
 **Shaders de la Terre plus légers (23–24 déc., branche `worktree-shaders-legers` fusionnée dans `main` le 24 déc. sur demande de Sam)** — mesurés sur M1 Max.
-**Dans le cockpit de l'A320 : 23,2 → 12,9 ms par image, 23,7 → 38,3 images/s en vol sur le Mac chaud**, à image égale (24 déc., en local, pas dans `main`) :
+**Dans le cockpit de l'A320 : 23,2 → 12,9 ms par image, 23,7 → 38,3 images/s en vol sur le Mac chaud**, à image égale (24 déc., dans `main`, `cb5b5c36b` ; en local : l'A320 et le F-35 vus de dehors, 1 à 3 ms de moins) :
 son poste de pilotage a son propre programme et n'envoie que ce que le champ contient.
 **À chaud, dans le F-35, la cadence ne suit pas** : quatre vols de 10 min à Nice, ≈ 8 % de travail GPU en moins par image, 33,8 images/s contre 34,1 pour l'ancien `main`.
 RTX 4060, shaders prêts : pas de gain net. **L'objectif « tourne beaucoup mieux » reste ouvert.**
@@ -317,6 +317,19 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-24 22:34 UTC — L'A320 et le F-35 vus de dehors : leurs seuls matériaux, 1 à 3 ms de moins, à image égale (§8)
+
+- Contribution à la destination : performance du profil principal (§8), suite du poste de l'A320.
+- Réalisé : `jetMat` et `a320Mat` (`ship.wgsl`), un seul texte pour le programme commun et les programmes propres ; `HULL_JET` ne porte plus que les matériaux du
+  F-35, `HULL_A320` ceux de l'A320, trafic compris ; `families` (`ship.ts`) remplace `deckPipe`.
+- Preuves (mesuré, M1 Max, « Jeu », passages alternés) : de derrière, F-35 16,7 → 13,7 ms, A320 17,6 → 16,3 ; San Francisco 15,4 → 15,0. Une autre sonde donne 2 ms pour le F-35 :
+  retenir 2 à 3. Image : ancien et nouveau texte comparés valeur à valeur dans neuf vues, écart ≤ 0,0009, témoin faussé vu pour le F-35, l'A320 et le trafic. Compilation : 62 ms de plus.
+- `check:impact`, `check:proofs`, `check-wgsl` 113/113, tests ciblés 184/184 ; `a320-rain` 4/4, quatre fois, après correction du test : il lisait le bras d'essuie-glace
+  et son balai en deux appels, et échouait dès que 80 ms les séparaient.
+- Limites : **au poste du F-35, 0,2 ms, dans le bruit** : la cadence à Nice, Mac chaud, n'y gagne rien. Non mesuré : en vol à chaud, kerr-mini, RTX 4060.
+  Corrigé en route : une première comparaison annonçait « zéro écart » sans avoir dessiné l'avion (groupe de liaison d'un autre pipeline, passe refusée) ; la sonde
+  compte maintenant les pixels couverts et les erreurs du GPU.
 
 ### 2026-12-24 21:16 UTC — Le cockpit de l'A320 : 44 % de temps d'image en moins, à image égale (§8)
 
