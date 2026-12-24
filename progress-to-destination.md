@@ -327,6 +327,8 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 - **Mesure corrigée** : `completedDurations` et `lastGpuMs` s'arrêtent quand la page apprend la fin de l'image. À 30 images/s en vol, 95 % sous 22–23 ms vues de la page, sous 16 ms
   à l'horloge du GPU : les « images lentes » du 24 déc. mêlaient les deux.
 - **40 images/s ne tiennent pas** (M1 Max, un vol de 12 min) : 3 min 30 régulières, puis 389 MHz et 17 images/s pendant plus de 5 min. Pas de palier à 40.
+- **Autres appareils relevés** (limite 30, 6 s chacun : F-35 et A320 au poste et de l'extérieur, Ranger, drone) : aucune animation sans fin en vol, sauf l'icône d'une alarme qui
+  sonne ; la page change encore 7 fois par seconde entre deux images (19 pour le drone). Reste estimé à quelques dixièmes d'image par seconde : laissé.
 - **Limites** : kerr-mini et RTX 4060 non mesurés ; les autres animations sans fin (alarmes, pages ouvertes) laissées. e2e `data-meter` échoue sur `hide-ui`, sur l'ancien `main` aussi :
   non traité. 60 images/s à chaud : toujours pas.
 
