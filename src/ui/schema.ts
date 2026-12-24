@@ -3047,7 +3047,7 @@ export const SCHEMA: ControlDef[] = [
     style: "segmented",
     effect: "none",
     options: [0, 30, 60, 120].map((v) => ({ value: v, label: v === 0 ? "Auto" : `${v}` })),
-    help: "Images rendered per second at most. Auto: the machine's cap where the game knows it (60 on an M1 Max), else as fast as the screen refreshes. A cap under it leaves the GPU room — steadier frames, a cooler laptop — and the automatic subsampling spends that room on a sharper image.",
+    help: "Images rendered per second at most. Auto: the machine's cap where the game knows it (60 on an M1 Max, a steady 30 for a while when it is too hot to follow), else as fast as the screen refreshes. A cap under it leaves the GPU room — steadier frames, a cooler laptop — and the automatic subsampling spends that room on a sharper image.",
     keywords: "fps frame rate cap limit vsync battery",
   },
   {

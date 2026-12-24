@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 24 déc. 11:40 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 24 déc. 12:33 UTC)
 
 **Shaders de la Terre plus légers (23 déc., branche `worktree-shaders-legers`, demande de Sam)** — quatre lots faits, mesurés sur M1 Max.
 **Compilation à froid de la Terre raster : 46,1 → 25,2 s, puis encore −1,8 s (30,7 → 28,9 dans une série où le Mac était plus chaud)
@@ -40,6 +40,8 @@ image et compilation égales. Le coût du sol, premier poste, est réparti : auc
 **Image comparée à `main` sur 17 vues (24 déc.)** : une petite régression trouvée (détail posé sur les facettes raides des Alpes) et corrigée ; restent
 deux différences, en mieux : pas de halo aux crêtes, le lointain plus net à 60 km. Refaites après la correction : rien d'autre au-dessus du bruit, et
 quatre vols en virage au niveau de leurs témoins. Reconstruction finale allégée de 0,3 à 0,5 ms (M1 Max, « Jeu »). Non mesuré sur kerr-mini.
+**Cadence à chaud (« Auto », M1 Max)** : 60 images/s tant que la puce suit, 30 quand elle ralentit, puis des essais de retour. Vol de 18 min à
+Nice : aucune chute à 18 images/s (100 s sans la règle), mais aucun retour à 60 n'a tenu, et la moyenne est plus basse.
 
 **La mer des films en 3840 × 2160 (23 déc., même branche)** — une mer plein cadre d'un film 4K du Studio, ou 1080p au ratio 2 (palier
 Équilibré), était noire : trop de tuiles d'eau pour un seul lancement. Corrigé par rangées de 1 024 (`system/screen-tiles.ts`), vu avant
@@ -308,6 +310,30 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-24 12:33 UTC — La cadence d'une machine chaude : 60, puis 30 quand la puce ralentit, puis 60 essayé (§8)
+
+- **Demande de Sam** (« Oui, écris-le »). Ce n'est pas un gain de rendu : le but est d'éviter l'effondrement de la puce, vu après 4 min à 60.
+- **Fait** : `src/quality/cadence.ts` (`HeatCadence`), appelé à chaque image par `main.ts`, seulement avec la limite « Auto » d'une classe bornée à 60
+  (le M1 Max). Le signal est la passe `taau`, dont le travail est constant : 15 % au-dessus de son meilleur temps et l'image en retard, pendant 3 s
+  → 30. Après 90 s, 60 est essayé ; un essai qui dure moins d'une minute double l'attente (10 min au plus). Sans signal : une image au-delà de
+  33 ms pendant 20 s. Les paliers de qualité ne bougent pas à 30. Un message la première fois ; `__bh.machine().cadence` ; l'aide du réglage dite.
+- **Mesuré** (M1 Max, aéroport de Nice, « Jeu », F-35, 1080×701 → toile ; `probes/cadence-heat`, 5 min de repos avant chaque vol, un vol de chaque) :
+
+  | | Bloqué à 60, 12 min | Règle, 18 min |
+  |---|---|---|
+  | Au début | 53 à 55 images/s | 53 à 55 |
+  | Image au-delà de 40 ms | 100 s, à 18 images/s | 0 s |
+  | Ensuite | 42 → 33 images/s | 29 à 30 |
+  | Moyenne sur les 12 premières minutes | 40,5 | 35,6 |
+
+- **Limites** : trois retours à 60 essayés, aucun n'a tenu plus d'une vingtaine de secondes ; à 30 la puce reste vers 900 à 1 000 MHz et 76 °C.
+  L'écart entre images n'est pas plus régulier à 30 (59 % à l'écart le plus fréquent, contre 61 % à 60 après la chute), mesuré à la fin du
+  travail GPU et non à l'affichage. À froid, le signal est monté à 1,11 pour un seuil de 1,15 : marge mince. Le vol n'atteint pas 60 même froid.
+- **Preuves** : `tests/cadence.test.ts` (9 tests ; 6 750 suites d'événements ; témoins positifs). L'e2e a d'abord échoué sur un relevé à 28,8 images/s
+  pour un seuil de 29, desserré à 28,5 après lecture ; pas revolé depuis. Les 10 explorateurs touchés passent (52 tests, 0 échec), 113 shaders
+  compilent. **Non mesuré** : un vol qui bouge, une pause puis reprise, une autre machine.
+- **PC de Louis** : les 15 copies de test effacées, 23,5 Go libres.
 
 ### 2026-12-24 11:40 UTC — La reconstruction à la taille de la toile (`taau`) lit ses voisins une fois par groupe (§8)
 

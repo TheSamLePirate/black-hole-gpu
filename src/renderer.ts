@@ -13123,6 +13123,18 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
   profile: ProfileValues | null = null;
   /** the recognised machine class's frame rate cap, taken when the player's is « Auto » (main.ts, quality-policy effectiveFpsCap) */
   classFpsCap = 0;
+  /** a hot machine drawing at 30 (quality/cadence.ts, set by main.ts): the tier neither raised nor lowered on what is measured then */
+  eased = false;
+  private clockSeen = -1;
+  /** The pass whose work is the same at every image (post.wgsl taau, over the canvas), timed since the last call, with the sizes that
+   *  work depends on — the chip's clock, read by quality/cadence.ts; null: none (the profiler off, no timestamps, the pass not run). */
+  takeClock(): { key: string; ms: number } | null {
+    const p = this.prof.seen("taau");
+    const t = this.live;
+    if (!p || p.at === this.clockSeen || !t?.taau) return null;
+    this.clockSeen = p.at;
+    return { key: `${t.taau.w}x${t.taau.h}:${t.width}x${t.height}`, ms: p.last };
+  }
   /**
    * Whether the image is the scene's own (the tests wait for it before they look): the first frame out, the scene's
    * specialised kernel there (or given up — the general one drawing), none still compiling ahead (the surface's,

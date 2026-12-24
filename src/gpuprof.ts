@@ -157,6 +157,11 @@ export class GpuProfiler {
     return p && p.n > 2 ? p.last : 0;
   }
 
+  /** One pass as it was last timed (null: never). */
+  seen(label: string): PassTime | null {
+    return this.stats.get(label) ?? null;
+  }
+
   /** The passes, most expensive first; `maxAge`: only those measured within that many profiled frames (what runs now — a pass left
    *  behind keeps its last value: the horizons' occasional bake wants it, a table of the frame does not) */
   table(maxAge?: number): PassTime[] {

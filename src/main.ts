@@ -441,6 +441,7 @@ import { waitTracker } from "./load/wait-state";
 import { type RailChannel, waitRail } from "./load/wait-rail";
 import { craftClass, waitView } from "./load/wait-view";
 import { ENVIRONMENTS, envTracker, sunDegAt } from "./quality/environment";
+import { heatCadence } from "./quality/cadence";
 import { machineNow } from "./quality/machine";
 import { browserOf, deliverSheet, MachineSheetAction, SHEET_SECONDS } from "./quality/machine-sheet";
 import { loadRegister } from "./load/register";
@@ -12554,6 +12555,8 @@ async function main() {
   );
   outOfView.watch(document);
   let lastStats: FrameStats | null = null;
+  // (the images finished at the last look of the hot machine's cadence)
+  let cadenceFrames = -1;
   /** the loop's frames; this frame's view pose and the flight's accepted state (game/view-pose.ts — audit AR-07) */
   let frameNo = 0;
   let viewPose: ViewPose | null = null;
@@ -13393,7 +13396,30 @@ async function main() {
         // (D4 — the machine recognised, its profile in this environment: what the governors aim at and the tracer's precision, in
         // Game's automatic mode — quality/machine.ts)
         const profile = machineNow.update(renderer.adapter, renderer.refreshMs, envTracker.state.id, renderer.tier.level);
-        renderer.classFpsCap = machineNow.state.class?.fpsCap ?? 0;
+        // (its cap with « Auto »: 60 on the M1 Max, a steady 30 while the chip is too hot to follow — quality/cadence.ts, Sam, 24 Dec 2026)
+        {
+          const fresh = renderer.completedFrames !== cadenceFrames;
+          cadenceFrames = renderer.completedFrames;
+          const was = heatCadence.eased;
+          renderer.classFpsCap = heatCadence.tick({
+            now,
+            cap: machineNow.state.class?.fpsCap ?? 0,
+            judged:
+              lastStats?.phase === "realtime" &&
+              renderer.variantReady &&
+              renderer.compilesPending === 0 &&
+              !document.hidden &&
+              !bench.running &&
+              !renderer.offlineActive &&
+              !filmHold.on &&
+              settings.fpsCap === 0,
+            imageMs: fresh ? renderer.lastGpuMs : null,
+            clock: renderer.takeClock(),
+          });
+          renderer.eased = heatCadence.eased && settings.fpsCap === 0;
+          if (renderer.eased && !was && heatCadence.times === 1)
+            panel.toast(t("This machine is hot and slowing down: a steady 30 images/s for a while, then 60 again"));
+        }
         // (another profile — another environment —: the targets made again at its pixel ratio and the raster's scale)
         if (profile !== renderer.profile) {
           renderer.profile = profile;

@@ -255,7 +255,8 @@ export class Governor {
       this.idleAtCap = promotionEligible({
         automatic: on,
         benching: this.d.benching(),
-        stable: renderer.calibrationReady && settled,
+        // (nor while a hot machine draws at 30 — quality/cadence.ts —: its room is there to cool it, not to draw more)
+        stable: renderer.calibrationReady && settled && !renderer.eased,
         pixelCapped: capped,
         precisionCapped: renderer.effectiveQuality(settings).capped,
         tier: renderer.tier,
@@ -284,7 +285,7 @@ export class Governor {
       this.overAtFloor = demotionEligible({
         automatic: on,
         benching: this.d.benching(),
-        stable: renderer.calibrationReady && settled,
+        stable: renderer.calibrationReady && settled && !renderer.eased,
         scale: this.renderScale,
         block,
         measuredMs: this.gpuEma,

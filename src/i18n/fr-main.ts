@@ -26,6 +26,8 @@ export default {
     "Le périphérique graphique a été réinitialisé ({0}).\n\nVotre vol a été sauvegardé. Rechargez la page pour continuer.\n",
   Reload: "Recharger",
   "GPU error: {0}": "Erreur GPU : {0}",
+  "This machine is hot and slowing down: a steady 30 images/s for a while, then 60 again":
+    "La machine chauffe et ralentit : 30 images/s régulières un moment, puis de nouveau 60",
   "An unexpected error was recorded — the flight goes on (Pause › Download graphics diagnostic)":
     "Une erreur inattendue a été enregistrée — le vol continue (Pause › Télécharger le diagnostic graphique)",
   "The solar system — NASA/JPL ephemerides (DE440)": "Le système solaire — éphémérides NASA/JPL (DE440)",

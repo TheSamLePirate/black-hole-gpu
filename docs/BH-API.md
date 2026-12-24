@@ -1160,7 +1160,7 @@ resident round the eye), `gearDown`. Read only: no profile is applied from it ye
 « environment ».
 *Used in:* `environment.e2e.test.ts`.
 
-### `__bh.machine()` → `{ fingerprint, class, profile, budgetMs }`
+### `__bh.machine()` → `{ fingerprint, class, profile, budgetMs, cadence }`
 
 The machine as the game sees it (PLAN-REGLAGES-MACHINES D4 = RM7, 15 Dec 2026 — `src/quality/machine.ts`, `profiles.ts`):
 `fingerprint` (`vendor`, `architecture`, `description` of the adapter, `cores` — `navigator.hardwareConcurrency` —, `memoryGB`,
@@ -1172,6 +1172,11 @@ the profile taken in the environment now (`profiles-data.ts`, written by `bun sc
 none measured there — the class's budget alone), `budgetMs` the frame time the governors aim at now (`renderer.frameBudget`: in Game's
 automatic mode the profile's budget unless `realtimeBudget` was changed by hand). The profile also replaces the tier's guessed caps of
 `realtimeEps`/`realtimeSteps` where they are the Game quality's (`effectiveQuality`). Read only.
+`cadence` (24 Dec 2026 — `src/quality/cadence.ts`): the « Auto » frame rate cap of a class capped at 60 (the M1 Max) turned to a steady
+30 while the chip is too hot to follow: `eased` (the 30 in force), `times` (how many times this session), `forS` (seconds in the cadence
+in force), `holdS` (how long the 30 is held before 60 is tried: 90 s, doubled up to 600 s while the tries fail within a minute),
+`slowness` (the fixed upsampling pass over its best time: 1 the chip at full speed, 1.15 the threshold, null unknown). The player's own
+30, 60 or 120 wins over it.
 *Used in:* `machine.e2e.test.ts`.
 
 **The volunteers' machine sheet** (PLAN-REGLAGES-MACHINES EW4, Sam's D31, 16 Dec 2026 — `src/quality/machine-sheet.ts`): three members

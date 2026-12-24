@@ -4,6 +4,7 @@ import { waitRail } from "./load/wait-rail";
 import { isScanMode, SCAN_MODES } from "./scanner/state";
 import { waitView } from "./load/wait-view";
 import { envTracker } from "./quality/environment";
+import { heatCadence } from "./quality/cadence";
 import { machineNow } from "./quality/machine";
 import { loadRegister } from "./load/register";
 import { debugCards, type DebugWindow } from "./load/loads-debug-model";
@@ -958,11 +959,15 @@ export function installBh(c: BhContext) {
       // (EW4, D31: and the volunteers' machine sheet — the same action as the Labo's ⋯ › Machine sheet and TARS's machine_sheet:
       // `sheet()` now, with the last measure; `measureSheet(seconds = 15, { deliver })` a measure then the sheet, downloaded and
       // copied with deliver; `sheetState()` running, its progress, the last sheet and how it was handed over)
-      machine: Object.assign(() => ({ ...machineNow.state, budgetMs: renderer.frameBudget(settings) }), {
-        sheet: () => c.machineSheet.sheet(),
-        measureSheet: (seconds?: number, o?: { deliver?: boolean }) => c.machineSheet.run(seconds, o),
-        sheetState: () => c.machineSheet.state(),
-      }),
+      // (`cadence`: 60, or a steady 30 while the machine is hot — quality/cadence.ts)
+      machine: Object.assign(
+        () => ({ ...machineNow.state, budgetMs: renderer.frameBudget(settings), cadence: heatCadence.state(performance.now()) }),
+        {
+          sheet: () => c.machineSheet.sheet(),
+          measureSheet: (seconds?: number, o?: { deliver?: boolean }) => c.machineSheet.run(seconds, o),
+          sheetState: () => c.machineSheet.state(),
+        },
+      ),
       /** PLAN-REGLAGES-MACHINES A1 — the loads' register (load/register.ts): each frame's class I/V/A/B, the episodes V/A/B with the
        *  works under way, the longest frozen span; `holdImage(ms)`: the scene not drawn for that long, as a missing kernel (the
        *  register's positive witness) */
