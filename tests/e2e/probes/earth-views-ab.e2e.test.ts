@@ -31,6 +31,9 @@ const POSES = [
   { name: "coast-60m", at: [43.0, 6.1], altKm: 0.06, off: [40, 80], date: NOON },
   // (Niagara's Horseshoe Falls from downstream: the falling water of the inland rivers — shadeWater's falls)
   { name: "niagara", at: [43.094, -79.066], altKm: 0.5, off: [203, 80], date: "2026-06-21T17:00:00Z" },
+  // (a dense city by its buildings, a forest by its trees: the ground's built and planted tiles)
+  { name: "paris-600m", at: [48.853, 2.349], altKm: 0.6, off: [300, 70], date: NOON },
+  { name: "forest-300m", at: [48.03, 7.0], altKm: 1.3, off: [20, 65], date: NOON },
   { name: "sea-11km", at: [41.5, 6.5], altKm: 11, off: [0, 84], date: NOON },
   { name: "night-11km", at: [45.4, 9.2], altKm: 11, off: [200, 82], date: "2026-06-21T23:30:00Z" },
 ];

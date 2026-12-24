@@ -34,6 +34,26 @@ test("the gate's model: a relief step's face turned from the Sun — the old gat
   expect(newGate).toBe(true);
 });
 
+// (24 Dec 2026: the mesh's normal bounded at the photograph's metre a pixel, the detail scans — read to 300 m — were laid on the Alps'
+// steep facets from 3 km. Its bound is the farthest reader's)
+test("liteMaterial: the mesh's normal is worked out as far as any reader of a step's face goes", () => {
+  const mat = trace.slice(trace.indexOf("fn liteMaterial("), trace.indexOf("fn liteLight("));
+  const code = mat.replace(/\/\/.*$/gm, "");
+  const metres = (s: string) => (s === "STEP_FACE_M" ? Number(trace.match(/const STEP_FACE_M = ([\d.]+);/)![1]) : Number(s));
+  const farthest = (src: string) => {
+    const bound = metres(src.match(/upF > 0\.62 && fp \* EARTH_RM < ([\w.]+)\)/)![1]!);
+    // (every condition that leaves a step's face out, with the footprint it is read under)
+    const gates = src.split("\n").filter((l) => l.includes("!stepFace") && l.trimStart().startsWith("if"));
+    return { bound, reach: gates.map((l) => metres(l.match(/fpM < ([\w.]+)/)![1]!)) };
+  };
+  const now = farthest(code);
+  expect(now.reach.length).toBe(2);
+  expect(now.bound).toBeGreaterThanOrEqual(Math.max(...now.reach));
+  // (the defect put back is seen)
+  const old = farthest(code.replace("fp * EARTH_RM < STEP_FACE_M", "fp * EARTH_RM < 1.0"));
+  expect(old.bound).toBeLessThan(Math.max(...old.reach));
+});
+
 test("liteMaterial: a step's face in the mesh reads the photograph through a metre at least — no columns smeared down it", () => {
   const mat = trace.slice(trace.indexOf("fn liteMaterial("), trace.indexOf("fn liteLight("));
   expect(mat).toContain("let stepFace = !isTree && upF > 0.62 && dot(ngF, gq) < 0.5;");
@@ -43,7 +63,7 @@ test("liteMaterial: a step's face in the mesh reads the photograph through a met
   expect(mat).toContain("let fxF = normalize(fx + vec3f(1e-12)) * fs;");
   // (nor the pavement's detail nor the detail scans laid on it from above — the surface's plain colour kept)
   expect(mat).toContain("sv.kind == 1.0 && fpM < 3.0 && !stepFace");
-  expect(mat).toContain("!mesh && !isTree && !stepFace && fpM < 300.0");
+  expect(mat).toContain("!mesh && !isTree && !stepFace && fpM < STEP_FACE_M");
   // (one depth-image normal read, shared with the light's)
   expect(mat).toContain("var ng = ngF;");
 });

@@ -17932,6 +17932,8 @@ fn barrierLook(cg: f32, sp: vec3f, nL: vec3f, fpM: f32, tc: f32) -> vec4f {
   }
   return vec4f(A, 0.0);
 }
+// (the ground's fine detail: read under this footprint [m a pixel], and so the mesh's steep facets, which it leaves bare)
+const STEP_FACE_M = 300.0;
 // (its material: the colour — the day's map, the imagery, the surface, the orthophotos, snow, the map's roads, slopes, detail scans,
 // the cliffs' faces, runways, buildings, meshes, cars, turbines, pylons, the rain's wet — and its normals, the rest the light reads)
 fn liteMaterial(gq: vec3f, q: vec3f, ph: vec3f, rd: vec3f, look: vec3f, tM: f32, fp: f32, fx: vec3f, fy: vec3f, tn: vec3f, hG: f32,
@@ -17954,9 +17956,10 @@ fn liteMaterial(gq: vec3f, q: vec3f, ph: vec3f, rd: vec3f, look: vec3f, tM: f32,
   // parked car in a Paris street, 25 Nov 2026. Read there through a round footprint of a metre at least: the photograph's mean
   // across the face, no columns)
   // (the mesh's own normal — three rays, ten reads —: worked out only where it is read, a mesh without a smooth one and, for a step's
-  // face, the pixels under a metre — past it the footprint is a metre or more already. The light's kernel works out its own)
+  // face, the pixels under STEP_FACE_M — the reach of the finest reader of stepFace below, the ground's fine detail; bounded at the
+  // photograph's metre, it laid that detail on the Alps' steep facets, 24 Dec 2026. The light's kernel works out its own)
   var ngF = gq;
-  if ((TUNE_GROUND & 1u) == 0u && (!at.vis || (!isTree && (dot(tn, tn) <= 0.5 || (upF > 0.62 && fp * EARTH_RM < 1.0))))) { ngF = atNg(at, gq); }
+  if ((TUNE_GROUND & 1u) == 0u && (!at.vis || (!isTree && (dot(tn, tn) <= 0.5 || (upF > 0.62 && fp * EARTH_RM < STEP_FACE_M))))) { ngF = atNg(at, gq); }
   let stepFace = !isTree && upF > 0.62 && dot(ngF, gq) < 0.5;
   let fxI = select(fx, normalize(fx + vec3f(1e-12)) * max(length(fx), 1.0 / EARTH_RM), stepFace);
   let fyI = select(fy, normalize(fy + vec3f(1e-12)) * max(length(fy), 1.0 / EARTH_RM), stepFace);
@@ -18069,7 +18072,7 @@ fn liteMaterial(gq: vec3f, q: vec3f, ph: vec3f, rd: vec3f, look: vec3f, tM: f32,
   }
   // (Q7 L8 / VIPER B3: the detail scans on the ground near — the photograph's albedo times the scan's ratio, its normal tilted —,
   // where the scenery's frame is known and its scans are in; liteSkip 2147483648 none — an A/B)
-  if (DETAIL_BOUND && !mesh && !isTree && !stepFace && fpM < 300.0 && HAS_SCENERY && P.scenery[0].w > 0.5 && P.scenery[6].z > 0.5 && (liteSkip() & 2147483648u) == 0u) {
+  if (DETAIL_BOUND && !mesh && !isTree && !stepFace && fpM < STEP_FACE_M && HAS_SCENERY && P.scenery[0].w > 0.5 && P.scenery[6].z > 0.5 && (liteSkip() & 2147483648u) == 0u) {
     let dL = vec3f(dot(dirW, P.scenery[0].xyz), dot(dirW, P.scenery[1].xyz), dot(dirW, P.scenery[2].xyz));
     let xy = (P.scenery[3].xyz + dL * tM).xy + P.scenery[6].xy;
     // (Q7 L8: the season's snow — seasonSnow — hides it: the material read from the bare ground's albedo, its contrast and tilt

@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 24 déc. 06:15 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 24 déc. 09:00 UTC)
 
 **Shaders de la Terre plus légers (23 déc., branche `worktree-shaders-legers`, demande de Sam)** — quatre lots faits, mesurés sur M1 Max.
 **Compilation à froid de la Terre raster : 46,1 → 25,2 s, puis encore −1,8 s (30,7 → 28,9 dans une série où le Mac était plus chaud)
@@ -37,7 +37,8 @@ crêtes a disparu. Comment : le sol lointain par le raster, les astres dans `mai
 **Windows (RTX 4060) : la Terre toute compilée 187–261 → 71–104 s après « Voler ».** En « Jeu », M1 Max froid : la côte à 16,7 ms (60 images/s),
 l'aéroport à 17,0 ; à chaud, 22 à 24 ms : pas tenu. L'eau près des côtes : −5 à −9 % de sa passe ; le sol (neige sautée loin sous sa limite) : −4 à −7,5 % ; ≈ 0,3 ms chacun,
 image et compilation égales. Le coût du sol, premier poste, est réparti : aucun effet n'en porte la majorité.
-Non mesuré sur kerr-mini.
+**Image comparée à `main` sur 17 vues (24 déc.)** : une petite régression trouvée (détail posé sur les facettes raides des Alpes) et corrigée ; restent
+deux différences, en mieux : pas de halo aux crêtes, le lointain plus net à 60 km. Non mesuré sur kerr-mini.
 
 **La mer des films en 3840 × 2160 (23 déc., même branche)** — une mer plein cadre d'un film 4K du Studio, ou 1080p au ratio 2 (palier
 Équilibré), était noire : trop de tuiles d'eau pour un seul lancement. Corrigé par rangées de 1 024 (`system/screen-tiles.ts`), vu avant
@@ -306,6 +307,23 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-24 09:00 UTC — L'image de la branche comparée à `main` sur 17 vues : une régression trouvée et corrigée (§8, qualité)
+
+- **Méthode** : `probes/earth-views-ab`, M1 Max, `main` (4fff4af42) et la branche deux fois chacune, ꟻLIP des quatre croisements contre les deux
+  témoins, puis la carte des écarts ×8 des vues au-dessus. Deux poses ajoutées : `paris-600m`, `forest-300m`.
+- **Régression trouvée** : à 3 km sur les Alpes, des taches sur la pente (écart moyen 1/255, 42 au plus). Dichotomie sur 14 commits, 5 913 pixels
+  témoins : `ffd7e3d56`. La normale du maillage y était bornée à 1 m par pixel, pour la photo ; le détail fin du sol lit la même variable jusqu'à
+  300 m et se posait sur les facettes raides. **Corrigé** : une seule borne, `STEP_FACE_M`, pour les deux ; `tests/lite-sun-gate.test.ts` la tient et
+  voit le défaut remis. Après : plus de 98 % de ces pixels redevenus ceux de `main`. Le gain de 2 % de `ffd7e3d56` est en partie rendu, non remesuré.
+- **Différences qui restent, connues** : le halo gris au-dessus des crêtes de `main` absent (3 km, hiver), le lointain plus net à 60 km (0,0101,
+  témoin 0,0063) : le sol lointain par le raster (`497e2092b`). Planche : `docs/progress/shaders-legers/tour-image-2026-12-24.jpg`.
+- **Fausses alertes** : 100 km, deux fois plus sombre — l'exposition s'adapte en quelques secondes, `main` donne la même photo ; 20 s plus tard 0,0017
+  (témoin 0,0017). Aéroport : bâtiments pas encore arrivés. Une photo de comparaison attend l'exposition **et** le décor.
+- Vues refaites avec la correction, chargées, écart moyen (plus grand témoin) : côte 0,0060 (0,0062), aéroport 0,0139 (0,0143), forêt 0,0211 (0,0279),
+  Alpes en hiver 0,0187 (0,0161 ; le halo). 113 shaders compilés. Les autres vues n'ont pas été refaites après la correction.
+- **Normale partagée entre le matériau et la lumière : écartée**, moins de 0,1 ms (lumière 1,03 → 0,96 ms sans elle, un relevé presque froid).
+- **PC de Louis** : disque plein (ENOSPC) par mes copies de tests ; la tournée y a échoué, refaite ici.
 
 ### 2026-12-24 06:15 UTC — L'image « Jeu » chiffrée poste par poste avec un lest, et le sol un pixel sur deux mesuré (§8)
 
