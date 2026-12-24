@@ -311,6 +311,14 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2026-12-24 14:29 UTC — Le prix d'un changement de passe : presque nul, regrouper les passes est écarté (§8)
+
+- **Question** : une image compte 35 à 36 passes de calcul et 7 de dessin (aéroport de Nice, « Jeu », M1 Max) ; les regrouper laisserait l'image identique.
+- **Mesuré** (sonde `earth-views-ab`, lest constant, 35 s de repos avant chaque relevé, 4 tours, image entière) : témoins 22,5 et 22,2 ms ; 100 passes presque vides
+  de plus, 22,9 ; les 100 mêmes calculs dans une seule passe, 22,8. Soit ≈ 0,5 ms pour 100 passes, dont ≈ 0,1 pour les changements eux-mêmes.
+- **Conclusion** : même les 43 passes réunies en une rendraient au plus ≈ 0,2 ms. Écarté, aucun code changé. Limite : ces passes de test n'écrivent pas de grande
+  image ; le coût d'enchaîner deux passes qui se partagent une texture n'est pas isolé.
+
 ### 2026-12-24 14:13 UTC — RTX 4060, « Jeu » : `main` contre la branche complète, un seul passage de chaque (§8)
 
 - **Mesuré** (louis-pc, 1024 × 576, F-35 en vol, `probes/earth-views-ab` `EV_GAME=1`, `main` 4fff4af42 contre fe1fa1afa), image entière puis somme des passes :
