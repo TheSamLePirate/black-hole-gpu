@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 23 déc. 23:50 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 24 déc. 00:15 UTC)
 
 **Shaders de la Terre plus légers (23 déc., branche `worktree-shaders-legers`, demande de Sam)** — quatre lots faits, mesurés sur M1 Max.
 **Compilation à froid de la Terre raster : 46,1 → 25,2 s, puis encore −1,8 s (30,7 → 28,9 dans une série où le Mac était plus chaud)
@@ -306,6 +306,14 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-24 00:15 UTC — « Jeu » bornée à 30 images/s : tenue 7 à 8 min, la branche 5 % plus légère que `main` (§8)
+
+- Aéroport de Nice, M1 Max, 30 relevés d'affilée, ordre `main`, branche, branche, `main` : **17,5 / 17,6 ms de GPU par image pour `main`, 16,5 / 16,8
+  pour la branche**. GPU occupé à 62-69 % contre 59 et 70 % ; 8,1 à 8,7 W contre 7,3 et 7,4 W ; 80 à 82 °C contre 76 et 80 °C. Aucun effondrement.
+- Limite : au 2ᵉ passage de la branche, le Mac entier consommait deux fois plus au début (un autre programme) ; températures à lire avec prudence.
+- **Conclusion** : dans cette vue et cette qualité, l'allègement est réel mais petit (environ 1 ms). Il manque 3 à 4 ms pour 60 images/s à chaud.
+- Prochaine étape : découper l'image de la qualité « Jeu », bornée à 30 pour que la fréquence de la puce ne bouge pas.
 
 ### 2026-12-23 23:50 UTC — « Jeu » à l'aéroport de Nice : 60 images/s à froid, pas dans la durée (§8)
 
