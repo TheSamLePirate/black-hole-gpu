@@ -40,6 +40,7 @@ image et compilation égales. Le coût du sol, premier poste, est réparti : auc
 **Image comparée à `main` sur 17 vues (24 déc.)** : une petite régression trouvée (détail posé sur les facettes raides des Alpes) et corrigée ; restent
 deux différences, en mieux : pas de halo aux crêtes, le lointain plus net à 60 km. Refaites après la correction : rien d'autre au-dessus du bruit, et
 quatre vols en virage au niveau de leurs témoins. Reconstruction finale allégée de 0,3 à 0,5 ms (M1 Max, « Jeu »). Non mesuré sur kerr-mini.
+**Ombre des bâtiments lointains triée (24 déc.) : un à-coup de ≈ 11 ms toutes les 20 à 30 images de vol en moins, carte identique au bit (M1 Max).**
 **Cadence à chaud (« Auto », M1 Max)** : 60 images/s tant que la puce suit, 30 quand elle ralentit, puis des essais de retour. Vol de 18 min à
 Nice : aucune chute à 18 images/s (100 s sans la règle), mais aucun retour à 60 n'a tenu, et la moyenne est plus basse.
 
@@ -310,6 +311,19 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-24 15:12 UTC — L'ombre des bâtiments lointains triée pour le Soleil : un à-coup de 11 ms en moins en vol (§8)
+
+- **Trouvé** en reliant chaque image lente à ses passes, en vol (aéroport de Nice, « Jeu », M1 Max) : les 3 à 5 % d'images qui redessinent la carte d'ombre des arbres et
+  des bâtiments duraient ≈ 11 ms de plus. Le profileur n'en montrait que 0,5 : il ne chronométrait que la couche des arbres.
+- **Cause** : la couche des bâtiments dessinait toute la réserve lointaine (6 144 blocs × 256 places × 54 sommets) pour une carte de ±900 m. Gain maximal écrit
+  avant : 0,4–0,5 ms par image en moyenne, 11 ms sur les images touchées.
+- **Fait** : `src/system/far-shadow-cull.ts` garde la boîte de chaque bloc et ne laisse que ceux qui touchent la carte vue du Soleil ; la passe est chronométrée en entier ;
+  `farShadowAll` rend l'ancien dessin (levier de mesure). `tests/far-shadow-cull.test.ts` : 5 villes, 120 vues, aucun bâtiment oublié ; un tri faux est vu.
+- **Mesuré** (sonde jetable, M1 Max) : carte **identique au bit** à Paris et Lyon (sans les bâtiments lointains, 53 076 et 2 412 texels changent ; à Nice, vue sur la mer,
+  carte vide). Redessin forcé à chaque image, Nice : 28,2 → 16,8 ms. En vol, trois paires : Nice, moyenne 18,4 → 17,5 ms, 95ᵉ centile 30,4 → 25,6 ; Paris, moyenne
+  74,9 → 69,5, 95ᵉ centile 122 → 97 (puce fortement ralentie par la chaleur : ne pas lire ces valeurs comme la cadence de Paris). Lyon : trop dispersé pour conclure.
+- **Limites** : kerr-mini et RTX 4060 non mesurés. Les 3 à 4 ms qui manquent à chaud à l'aéroport restent. Suite : les autres passes qui ne tournent qu'en vol.
 
 ### 2026-12-24 14:29 UTC — Le prix d'un changement de passe : presque nul, regrouper les passes est écarté (§8)
 

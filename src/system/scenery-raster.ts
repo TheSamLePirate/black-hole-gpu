@@ -10,6 +10,7 @@ import { NEAR_TREE_SLOTS, NEAR_TREE_WGSL, NearTreeGeometry } from "../vegetation
 // costs a missed exact test, never a lost tree) — in the terrain raster's pass, against its depth, their id in the
 // visibility target's g (the cell + 1, exact in a float below 2²⁴), the proxy's distance in its b.
 
+import { FarShadowCull } from "./far-shadow-cull";
 import { CABLE_WIDTH_M } from "./pylons";
 import { LAMP_POLE_M } from "./streetlamps";
 import { LANE_M } from "./traffic";
@@ -1857,12 +1858,16 @@ export class SceneryRaster {
     draw: GPUBuffer;
     cullBind: GPUBindGroup;
     drawBind: GPUBindGroup;
+    /** the blocks that reach the shadow map (far-shadow-cull.ts) */
+    sunCull: FarShadowCull;
     pipes: { cull: GPUComputePipeline; vis: GPURenderPipeline; quad: GPURenderPipeline; shadow: GPURenderPipeline } | null;
   } | null = null;
   private farUData = new ArrayBuffer(32);
   /** the far layer drawing (its pipelines in, a cell resident) — and its parts left out to measure them (1 culling, 2 visibility, 4 shadow) */
   farOn = true;
   farSkip = 0;
+  /** (an A/B's) every place of the pool drawn into the shadow map, as before 24 Dec 2026 */
+  farShadowAll = false;
   /**
    * The far layer's GPU pool made: `blocks` blocks of 256 records (48 bytes each), `slots` cells' frames; its pipelines compiled
    * (awaited). Made once; `farRelease` lets it go.
@@ -1941,6 +1946,7 @@ export class SceneryRaster {
       cell,
       list,
       draw,
+      sunCull: new FarShadowCull(blocks, slots),
       pipes: { cull, vis, quad, shadow },
       cullBind: d.createBindGroup({
         layout: cullL,
@@ -1979,13 +1985,17 @@ export class SceneryRaster {
       const n = Math.max(0, Math.min(256, records - i * 256));
       if (n > 0) q.writeBuffer(F.rec, b * 256 * 48, words as Uint32Array<ArrayBuffer>, i * 256 * 12, n * 12);
       q.writeBuffer(F.block, b * 8, new Uint32Array([slot, n]));
+      F.sunCull.upload(b, words, i * 256, n, slot);
     }
   }
   /** blocks let go: their counts 0 (drawn no more) */
   farClear(blocks: readonly number[]) {
     const F = this.far;
     if (!F) return;
-    for (const b of blocks) this.device.queue.writeBuffer(F.block, b * 8, new Uint32Array([0, 0]));
+    for (const b of blocks) {
+      this.device.queue.writeBuffer(F.block, b * 8, new Uint32Array([0, 0]));
+      F.sunCull.clear(b);
+    }
   }
   /** (G5, 2nd lot) one word of a far record (its record k in the pool, its word 0–11) written — a tint, its last */
   farWord(k: number, word: number, value: number) {
@@ -1993,7 +2003,9 @@ export class SceneryRaster {
   }
   /** a cell's frame in the scene's (building-layer.ts cellFrameInScene: 16 floats) */
   farFrame(slot: number, frame: Float32Array) {
-    if (this.far) this.device.queue.writeBuffer(this.far.cell, slot * 64, frame as Float32Array<ArrayBuffer>);
+    if (!this.far) return;
+    this.device.queue.writeBuffer(this.far.cell, slot * 64, frame as Float32Array<ArrayBuffer>);
+    this.far.sunCull.frame(slot, frame);
   }
   /** the near scene's reach left to it [m], a building's leaf (the material, for now), the quads' threshold [px]; the far roofs' mark
    *  (0.5: terrainRasterFar — their own materials, farMat; 0: a near building's without a leaf, generic — a lever, J8-A); the
@@ -2741,7 +2753,14 @@ export class SceneryRaster {
           depthLoadOp: "clear",
           depthStoreOp: "store",
         },
-        ...(descriptor && k === 0 ? { timestampWrites: descriptor } : {}),
+        // (timed over both layers: the first's start, the second's end — the trees' alone hid 11 ms of buildings until 24 Dec 2026)
+        ...(descriptor
+          ? {
+              timestampWrites: k
+                ? { querySet: descriptor.querySet, endOfPassWriteIndex: descriptor.endOfPassWriteIndex }
+                : { querySet: descriptor.querySet, beginningOfPassWriteIndex: descriptor.beginningOfPassWriteIndex },
+            }
+          : {}),
       });
     this.nearTrees.keepShadowCounts(enc);
     const trees = layer(0);
@@ -2759,13 +2778,14 @@ export class SceneryRaster {
     buildings.drawIndirect(this.draws, LISTS * 16);
     buildings.setPipeline(this.meshShadowPipe!);
     buildings.drawIndirect(this.draws, (LISTS + 4) * 16);
-    // (PLAN-J8 J8-4: the far buildings', all those resident — those the near scene draws left out)
+    // (PLAN-J8 J8-4: the far buildings', those of the blocks that reach the map — those the near scene draws left out)
     if (this.farActive && !(this.farSkip & 4)) {
       const F = this.far!;
       buildings.setPipeline(F.pipes!.shadow);
       buildings.setBindGroup(0, this.drawBind);
       buildings.setBindGroup(1, F.drawBind);
-      buildings.draw(54, F.blocks * 256);
+      if (this.farShadowAll) buildings.draw(54, F.blocks * 256);
+      else for (const [first, count] of F.sunCull.runs(this.sunData)) buildings.draw(54, count, 0, first);
     }
     // (PLAN-J8 J8-8 lot 3: the near mesh cells' triangles)
     if (this.near && this.nearOn && this.near.usedTri > 0) {
