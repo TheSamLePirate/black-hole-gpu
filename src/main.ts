@@ -10,6 +10,7 @@ import "./net-install";
 import { NetLight } from "./ui/net-light";
 import { UiActionRegistry } from "./ui/core/actions";
 import { getHudRails } from "./ui/hud/rails";
+import { imagePaced } from "./ui/image-paced";
 import { onEscape } from "./ui/keys";
 import { wm } from "./ui/wm/window-manager";
 import { scopeRange } from "./ui/hud/symbology";
@@ -12069,6 +12070,7 @@ async function main() {
   dataMeter.dataset.testid = "data-meter";
   dataMeter.dataset.state = "idle";
   document.body.append(dataMeter);
+  const pulseDots = (ms: number) => dataMeter.style.setProperty("--pulse-at", `${-Math.round(ms)}ms`);
   let failSeen = { moon: 0, scenery: "" as string | null },
     failUntil = 0,
     failText = "",
@@ -13448,6 +13450,9 @@ async function main() {
       // in — not sharing the link with it)
       if (!jovianFirst) void afterSkyPrefetch(2000).then(() => loadEphemerides(ephemerisUrls(["jup"])));
     }
+    // (the network's light and the loading dots, moved with the images: ui/image-paced.ts)
+    imagePaced.pulse = dataMeter.dataset.state === "loading" && !dataMeter.hidden ? pulseDots : null;
+    imagePaced.step(now, !!st);
     if (st) {
       renderedAt = now;
       fpsN++;

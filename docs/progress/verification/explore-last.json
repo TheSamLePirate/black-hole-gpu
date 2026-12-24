@@ -135,11 +135,11 @@
    "failures": 0,
    "skipped": 0,
    "time": 0,
-   "at": "2026-12-24T15:47:55.034Z",
-   "rev": "cfe5ee289+changes",
+   "at": "2026-12-24T19:39:38.853Z",
+   "rev": "9257a1e66+changes",
    "failed": [],
-   "digest": "bce66c1cb7ede44f",
-   "inputs": 222
+   "digest": "f0b625efdb663350",
+   "inputs": 223
   },
   "a320-ground-explore.test.ts": {
    "file": "a320-ground-explore.test.ts",
@@ -291,10 +291,10 @@
    "failures": 0,
    "skipped": 0,
    "time": 0.02,
-   "at": "2026-12-24T15:47:55.034Z",
-   "rev": "cfe5ee289+changes",
+   "at": "2026-12-24T19:39:38.853Z",
+   "rev": "9257a1e66+changes",
    "failed": [],
-   "digest": "5befeec05951261c",
+   "digest": "5ce4ff745ed0395f",
    "inputs": 5
   },
   "protections-explore.test.ts": {
@@ -350,11 +350,11 @@
    "tests": 4,
    "failures": 0,
    "skipped": 0,
-   "time": 0.21,
-   "at": "2026-12-24T15:47:55.034Z",
-   "rev": "cfe5ee289+changes",
+   "time": 0.19,
+   "at": "2026-12-24T19:39:38.853Z",
+   "rev": "9257a1e66+changes",
    "failed": [],
-   "digest": "427f3fc9b6305d69",
+   "digest": "e4d7137ed9a72cfe",
    "inputs": 6
   },
   "room-explore.test.ts": {

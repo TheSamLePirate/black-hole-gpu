@@ -2494,6 +2494,9 @@ pas — le cache du pilote répond en ~45 ms ; il faut une branche vivante sur u
 
 ## 6. Ce que la frame partage avec le reste du jeu
 
+- **La page par-dessus l'image** (24 déc. 2026) : Chrome recompose l'écran dès qu'un élément bouge, même entre deux images. Une animation CSS sans fin sur un
+  élément toujours visible en vol coûte donc de la cadence : deux voyants, 39,0 → 41,2 images/s une fois tenus (M1 Max chaud, Nice, limite 60, sonde jetable). Les faire
+  avancer par `src/ui/image-paced.ts`. `lastGpuMs` et `completedDurations` finissent quand la page l'apprend : pour la durée vraie, les horodatages du profileur.
 - **Simulation → rendu** : `writeParams` lit l'état accepté (temps, caméra en float64, corps, Soleil) ; les différences vers
   l'origine locale sont faites en float64 avant la conversion (contrat de §7.3 de la stratégie). Les hauteurs sont
   géodésiques (WGS84 + géoïde, `TABLE_GEOID`).

@@ -9,10 +9,12 @@
 // It also keeps the time spent in each state since its last reset — `__bh.netLight.stats()` —: a flight's share of network idle
 // while data was asked is what the streaming leaves on the table.
 import { type NetCounts, netSnapshot } from "../system/net-activity";
+import { imagePaced } from "./image-paced";
 
 export type NetState = "idle" | "loading" | "waiting" | "error";
 const ERROR_MS = 2500;
 const TICK_MS = 100;
+const FLASH_MS = 160;
 
 export type NetLightStats = NetCounts & {
   state: NetState;
@@ -74,17 +76,18 @@ export class NetLight {
       this.el.dataset.state = st;
     }
     this.el.dataset.inflight = String(s.inflight);
-    // (an answer in: a flash — the light's blink, a disk's —, animated without reading the layout)
+    // (an answer in: a flash — the light's blink, a disk's —, animated without reading the layout; moved with the game's images, not at
+    // the screen's rate: ui/image-paced.ts)
     if (shown && s.done !== this.lastDone)
-      this.el.animate(
-        [
-          { filter: "brightness(2.2)", transform: "scale(1.25)" },
-          { filter: "none", transform: "none" },
-        ],
-        {
-          duration: 160,
-          easing: "ease-out",
-        },
+      imagePaced.flash(
+        this.el.animate(
+          [
+            { filter: "brightness(2.2)", transform: "scale(1.25)" },
+            { filter: "none", transform: "none" },
+          ],
+          { duration: FLASH_MS, easing: "ease-out" },
+        ),
+        FLASH_MS,
       );
     this.lastDone = s.done;
   }

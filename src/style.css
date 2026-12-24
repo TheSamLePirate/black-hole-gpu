@@ -2680,7 +2680,8 @@ body.mobile.portrait .tf-right { right: calc(14px + env(safe-area-inset-right));
 .data-meter[hidden] { display: none; }
 .data-meter > span + span::before { content: "·"; margin: 0 6px; color: rgba(207, 227, 242, 0.45); }
 .data-meter > span::after { content: ""; display: inline-block; width: 5px; height: 5px; margin-left: 5px; border-radius: 50%;
-  vertical-align: 1px; background: #7cd6ff; animation: data-pulse 1.2s ease-in-out infinite; }
+  /* (held, its clock moved with the game's images — ui/image-paced.ts —: running by itself, it had the page put together 120 times a second) */
+  vertical-align: 1px; background: #7cd6ff; animation: data-pulse 1.2s ease-in-out infinite paused; animation-delay: var(--pulse-at, 0ms); }
 .data-meter > .dm-failed { color: #ffc76b; }
 .data-meter > .dm-failed::after { display: none; }
 @keyframes data-pulse { 50% { opacity: 0.25; } }

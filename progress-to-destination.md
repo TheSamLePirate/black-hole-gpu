@@ -44,6 +44,7 @@ deux différences, en mieux : pas de halo aux crêtes, le lointain plus net à 6
 quatre vols en virage au niveau de leurs témoins. Reconstruction finale allégée de 0,3 à 0,5 ms (M1 Max, « Jeu »). Non mesuré sur kerr-mini.
 **Processeur en vol (24 déc.) : la copie des réglages, le tri du relief et la position de l'appareil allégés, ≈ 75 ms par seconde en moins à résultat identique ; gain
 d'images/s non établi.** **Ombre des bâtiments lointains triée (24 déc.) : un à-coup de ≈ 11 ms toutes les 20 à 30 images de vol en moins, carte identique au bit (M1 Max).**
+**Voyants de chargement avancés avec les images (24 déc.) : 39,0 → 41,2 images/s à chaud, Nice en vol, limite 60 (M1 Max).**
 **Cadence à chaud (« Auto », M1 Max)** : 60 images/s tant que la puce suit, 30 quand elle ralentit, puis des essais de retour. Vol de 18 min à
 Nice : aucune chute à 18 images/s (100 s sans la règle), mais aucun retour à 60 n'a tenu, et la moyenne est plus basse.
 
@@ -314,6 +315,20 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-24 19:58 UTC — Deux voyants de quelques pixels coûtaient 5 % de la cadence à chaud : avancés avec les images (§8)
+
+- **Trouvé** par ablation, M1 Max chaud, Nice en vol, « Jeu », limite 60 : tout affiché 38,2 images/s, HUD caché 39,5, panneaux cachés 41,7, rien 42,0. Deux animations
+  CSS sans fin suffisent : le carré du réseau et les points de « Photos / Scenery ». Elles tournaient au rythme de l'écran (≈ 120 Hz) et faisaient recomposer la page entre deux images.
+- **Fait** : `src/ui/image-paced.ts` tient ces animations en pause et avance leur horloge aux tours qui ont dessiné une image (un pas toutes les 100 ms sinon). Même courbe, mêmes couleurs.
+- **Mesuré** (sonde jetable, dix passages de chaque, ordre alterné) : ancien 39,0, **nouveau 41,2 images/s (+5,6 %)**, sans voyants 41,6 ; le nouveau devant l'ancien aux onze passages.
+  Les points vont de 0,25 à 1 et le carré à 2,2 comme avant, un pas par image ; plus aucune animation ne tourne seule en vol. `tests/image-paced.test.ts`, `check:impact`,
+  `ui-graph-census` 9/9.
+- **Mesure corrigée** : `completedDurations` et `lastGpuMs` s'arrêtent quand la page apprend la fin de l'image. À 30 images/s en vol, 95 % sous 22–23 ms vues de la page, sous 16 ms
+  à l'horloge du GPU : les « images lentes » du 24 déc. mêlaient les deux.
+- **40 images/s ne tiennent pas** (M1 Max, un vol de 12 min) : 3 min 30 régulières, puis 389 MHz et 17 images/s pendant plus de 5 min. Pas de palier à 40.
+- **Limites** : kerr-mini et RTX 4060 non mesurés ; les autres animations sans fin (alarmes, pages ouvertes) laissées. e2e `data-meter` échoue sur `hide-ui`, sur l'ancien `main` aussi :
+  non traité. 60 images/s à chaud : toujours pas.
 
 ### 2026-12-24 15:12 UTC — L'ombre des bâtiments lointains triée pour le Soleil : un à-coup de 11 ms en moins en vol (§8)
 
