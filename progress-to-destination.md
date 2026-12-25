@@ -321,6 +321,14 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2026-12-25 22:52 UTC — SOHO : le lancement analysé sur le travail de la navette (§19)
+
+- Documenté (aucun code) : [plan de SOHO, § 4](docs/PLAN-SOHO-AAA.md) — ce que le pas de tir, la fumée, le son et les caméras de la navette donnent à
+  l'Atlas IIAS, ce qui est encore écrit pour elle seule, la séquence et les cotes lues dans le guide public de l'Atlas, le découpage SO9a à SO9f.
+- Établi hors du jeu : la fumée d'un lancement se rejoue jusqu'à T+60 s en 5 ms, à un mètre près ; le plan de l'orbite d'attente passe à
+  134 km du pas 36B, à corriger avant le raccord.
+- Suite : SO9a, quand la navette sera dans `main`.
+
 ### 2026-12-25 20:16 UTC — SOHO : le Soleil à toute date, l'étage Centaur, la console de l'équipage (§19)
 
 - Réalisé (branche `feat/soho`, non fusionnée) : « Le Soleil ce jour-là », l'image de SOHO la plus proche d'une date demandée à Helioviewer, ou

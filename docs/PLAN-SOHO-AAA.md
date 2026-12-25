@@ -58,7 +58,89 @@ inventée) ; après la fin des données, un halo calculé. Le côté ±Z des ins
 | SO6 | l'œil de SOHO : EIT et LASCO posés dans le ciel du jeu, à leur taille | **fait** dans les chapitres |
 | SO7 | la visite : le moteur des chapitres, la caméra, la voix, les fiches des instruments | **fait** (10 chapitres, 40 plans) , l'étage Centaur sous la sonde jusqu'à la séparation |
 | SO8 | preuves, e2e, coûts, documentation, fusion | explorateur SOHO-1…9, mutation 90,7 %, e2e `soho` **faits** ; fusion : à décider |
-| SO9 | le lancement (Atlas IIAS, LC-36B) — après la fusion de la navette | attend |
+| SO9 | le lancement (Atlas IIAS, LC-36B) — après la fusion de la navette | attend ; analysé et découpé au § 4 |
 
 **Gain maximal en performance** : aucun, le lot ajoute du contenu. Plafond visé : 0 ms loin de SOHO (rien sur le GPU), ≤ 1,5 ms
 en gros plan sur le M1 Max.
+
+## 4. SO9 — le lancement : ce que l'on reprend de la navette
+
+Analyse du 25 décembre 2026, sur `feat/navette` à `3f7b4a6a1` (lots N5 à N6e ; N6f, les abandons, ne nous concerne pas). Rien n'est encore
+codé ici : ce lot commence quand la navette est dans `main`.
+
+### 4.1. Le lancement réel d'AC-121
+
+Source principale : *Atlas Mission Planner's Guide*, révision 3 (DTIC ADA258845, public), copié dans `~/Documents/DEV/soho-data/atlas`.
+Les pages citées ont été lues sur l'image, le texte numérisé étant abîmé.
+
+| Fait | Valeur | Source |
+|---|---|---|
+| Décollage | 2 déc. 1995, 08:08:00,859 UTC, 3 h 08 du matin à Cap Canaveral, après un arrêt du compte, juste avant la fin de la fenêtre | Short & Behuncik 1996 |
+| Ciel | nuit noire : Soleil à −49,7°, Lune couchée (−3,7°) | calculé par le jeu |
+| Premier étage | 3,05 × 24,9 m, 156,24 t d'ergols (kérosène et oxygène) ; bloc booster 1 841 kN, moteur central 269 kN | fig. 1-1 |
+| Quatre Castor IVA | 11,3 × 1,02 m, 11,56 t, 433,6 kN, 53 s ; deux allumés au sol, deux en vol | § 1.2, fig. 1-1 |
+| Centaur, coiffe | 3,05 × 10,05 m, 16,8 t ; grande coiffe de 4,19 × 12,22 m (supposée pour SOHO : à confirmer sur photo) | fig. 1-1 |
+| Montée | altitude, vitesse, accélération et pression dynamique de 0 à 400 s, propres à l'IIAS | fig. 2-22 |
+| Pas 36B | plan du complexe ; tour mobile de 209 pieds, dix-neuf niveaux ; tour ombilicale d'environ 185 pieds (cote peu lisible), quinze niveaux, ses deux bras et le conduit d'air de la coiffe | fig. 5-8 à 5-10 |
+
+Séquence type de l'IIAS (table 2-2, mission vers l'orbite de transfert géostationnaire), en secondes : Castor 1 et 2 allumés −0,5 ; éteints
+54,1 ; Castor 3 et 4 allumés 57,5 ; première paire larguée 88,1 ; seconde éteinte 112,1, larguée 114,1 ; bloc booster éteint 167,9 (à 5,2 g),
+largué 171,0 ; coiffe 220,6 ; moteur central éteint 277,4 ; séparation 279,4 ; Centaur allumé 290,4, éteint 567,5. **Pour SOHO, seule la
+dernière est connue** : 652,96 s. Les autres resteront « séquence type » à l'écran ; le vrai rapport (ATS-96-008) n'est pas public à ma connaissance.
+
+### 4.2. Ce qui se reprend
+
+| Brique de la navette | Pour l'Atlas |
+|---|---|
+| `scripts/launch/kit.ts` : poutrelles, treillis, planchers, escaliers, tuyaux, occlusion cuite ; matériaux `padMat` | tel quel, pour les deux tours, le massif et les réservoirs du 36B |
+| `launch/sites.ts` : repère du pas, WGS84 et géoïde ; terrain aplani, bâtiments d'aujourd'hui masqués (`padMaskRings`) | tel quel, un site de plus ; indispensable, le 36 est aujourd'hui le pas de New Glenn |
+| `launch/sequence.ts` : compte fait d'événements, chaque véhicule apporte sa liste | le moteur tel quel ; `PadCue` et `PadPose` (tour tournante, bras d'équipage, coiffe d'évent) sont ceux de la navette : à ouvrir |
+| `launch/fx.ts`, `fx-renderer.ts` : fumée volumique, traînée au vent, eau, lumière des flammes sur le pas, les nuages et la mer | le cœur tel quel ; **flammes à refaire** (4.3) |
+| `launch/sound.ts` : le son en retard, son Doppler, les détonations | tel quel |
+| `launch/cameras.ts` : `track`, `still`, `air`, `aboard`, `column`, coupes sur l'horloge | la méthode et les constructeurs ; `MIDDLE`, `SIZE` et la liste sont ceux de la navette |
+| `flameExposure`, projecteurs `FLOODS` | tel quel : notre lancement est de nuit, c'est leur cas le plus dur, déjà réglé |
+| `shuttle/ascent.ts` : `us76`, `cutoffFor`, `flyAhead`, `steer` | la méthode de guidage pour le Centaur, moteurs et masses en paramètre |
+| Critères du § 4 bis, preuves PAD-1 à PAD-9, e2e du son mesuré en temps réel | le même niveau d'exigence |
+
+### 4.3. Ce qui ne convient pas en l'état
+
+1. **Le véhicule est la navette partout.** `launchcine.ts` (l. 64, 109), `launchfx.ts` (l. 33), `launchpad.ts` et les preuves lisent
+   `fleet.active === "shuttle"`, `fleet.stack` et `c.ascent`. Il faut une couture : un objet « lancement » qui donne le site, la pose du véhicule,
+   ses tuyères et leur niveau, ses pièces, ses caméras, son compte. La navette en devient la première réalisation, sans changer d'un pixel.
+2. **La navette se pilote, SOHO se regarde.** Pas de `padPlace`, de pilote, de carburant ni de sauvegarde pour l'Atlas : sa place est une
+   fonction pure de la date, comme la sonde. La visite se met en pause, recule et saute d'un plan à l'autre.
+3. **Les effets avancent, ils ne se placent pas à une date.** Essayé hors du jeu, sur leur `LaunchFx`, avec deux boosters fictifs : rejoué par pas de
+   0,1 s, le nuage de T+60 s se refait en 5 ms, son centre à 1 m et sa masse à 0,6 % de la version jouée à 60 images/s ; deux passages identiques donnent
+   exactement le même. À chaque saut, il suffit donc de repartir de T−20 s, à pas fixe.
+4. **Il n'y a pas de flamme de kérosène.** `srb` est un solide de 12 MN long de 105 m, `ssme` un moteur à hydrogène presque transparent. L'Atlas
+   demande une troisième sorte, orange, lumineuse, avec sa suie, et des solides à l'échelle (un Castor pousse 28 fois moins). `flameShape`, `flameLight` et
+   le partage « trois moteurs, deux boosters » (`exhaust`) prennent la taille en constante : à lire de la tuyère.
+5. **La sortie des gaz est celle du pas 39.** `PadFlow` est bien une donnée, mais `mist` lit la fosse du 39 et `lights` suppose les orifices en
+   positions 1 et 2. Le 36B n'a ni plate-forme mobile ni longue fosse : un massif et un déflecteur (« flame bucket »).
+6. **Les détonations et les pièces larguées** sont celles de la navette : ajouter les quatre Castor, le bloc booster, les deux demi-coiffes, l'étage Atlas.
+
+### 4.4. Le raccord avec l'orbite d'attente
+
+La montée doit finir sur l'état que la visite connaît déjà : 176,8 km, 7 799 m/s, à 2 771 km du pas. **Mais le plan de l'orbite d'attente passe à
+134 km du pas 36B** (inclinaison 29,73°). Il vient de l'intégration à rebours de l'injection, qui suppose une poussée sans composante latérale.
+Le plus simple, à vérifier : prendre pour plan celui du pas et du point d'allumage, et mettre la petite rotation (de l'ordre d'un degré) dans les
+118 s du Centaur, puis contrôler que l'orbite de transfert reste celle de JPL Horizons.
+
+### 4.5. Découpage
+
+| Lot | Contenu | Preuve |
+|---|---|---|
+| SO9a | l'Atlas en calcul pur : poussées, masses, séquence, montée jusqu'à l'orbite d'attente, `rocketAt(date)` | la figure 2-22 rejouée ; T/P de 1,3 au départ, 5,2 g à l'arrêt du bloc booster ; raccord sans saut avec la sonde |
+| SO9b | la couture « lancement » commune aux deux fusées | les tests et e2e de la navette inchangés, images identiques |
+| SO9c | l'Atlas IIAS (le Centaur existe déjà) et le pas 36B | cotes contre le guide ; captures de nuit |
+| SO9d | flamme de kérosène, solides à l'échelle, allumage en vol, largages, nuage du 36B | captures ; coût mesuré, au plus le leur (0,8 à 3,7 ms sur M1 Max) |
+| SO9e | le chapitre « Le lancement » : plans, voix, compte, son en retard, saut et pause | e2e filmé, du compte à l'orbite ; invariants SOHO-10 et suivants |
+| SO9f | documentation, coûts, preuves complètes | `check:explore`, mutation |
+
+À trouver avant SO9c : la place exacte du pas (photographies de l'USGS d'avant 2007), l'orientation du déflecteur, des photos d'AC-121 et sa livrée.
+
+### 4.6. La fusion
+
+Essai à blanc de `feat/soho` avec `feat/navette` : neuf fichiers en conflit, dont six de documentation ou de résultats ; les trois autres sont
+`src/verify/explorers.ts` et les deux fichiers des vignettes. **Les deux branches ont réparé le même générateur de vignettes** : garder une seule
+version. La navette se fusionne en un seul commit (ses anciens commits portent un fichier GPL v3) : ne jamais fusionner `feat/navette` ici, attendre `main`.
