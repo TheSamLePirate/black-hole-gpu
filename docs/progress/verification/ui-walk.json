@@ -478,6 +478,15 @@
    "shown": true
   },
   {
+   "id": "t-scenes-soho",
+   "from": "scenes",
+   "to": "soho-visit",
+   "trigger": "scene-SOHO: thirty years before the Sun",
+   "reached": true,
+   "fired": "click [data-testid=\"scene-SOHO: thirty years before the Sun\"]; js new Promise((r) => { const t0 = performance.now(); const f = () => (__bh.soho.tour.state().on || performance.now() - t0 > 25000 ? r(1) : setTimeout(f, 100)); f(); })",
+   "shown": true
+  },
+  {
    "id": "t-pause-views",
    "from": "pause",
    "to": "views-exception",

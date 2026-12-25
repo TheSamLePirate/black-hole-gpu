@@ -130,6 +130,16 @@ const R: Record<string, Recipe> = {
   "t-wheel-missionplan": { reach: "wheel:f35", fire: [{ wheel: "Mission plan" }], phase: 2 },
   "t-wheel-replay": { reach: "wheel:f35", fire: [{ wheel: "Replay" }], phase: 2 },
   "t-wheel-views": { reach: "wheel:f35", fire: [{ wheel: "Views of exception" }], phase: 2 },
+  // (its data come in first: a few seconds the first time)
+  "t-scenes-soho": {
+    reach: { surface: "scenes" },
+    fire: [
+      { click: tid("scene-SOHO: thirty years before the Sun") },
+      {
+        js: "new Promise((r) => { const t0 = performance.now(); const f = () => (__bh.soho.tour.state().on || performance.now() - t0 > 25000 ? r(1) : setTimeout(f, 100)); f(); })",
+      },
+    ],
+  },
   "t-challenges-brief": { reach: { surface: "challenge-panel" }, fire: [{ text: "Briefing" }] },
 };
 

@@ -118,8 +118,8 @@ export function drawSystemMap(
       c.strokeStyle = m.colour;
       c.lineWidth = 1.4;
       c.stroke();
-    } else if (m.kind === "jwst") {
-      p.star(m.x, m.y, 6, "#ffd45f", true);
+    } else if (m.kind === "probe") {
+      p.star(m.x, m.y, 6, m.colour, true);
     } else if (m.kind === "target") {
       c.beginPath();
       c.arc(m.x, m.y, 9, 0, Math.PI * 2);
@@ -196,7 +196,7 @@ export function drawSystemMap(
   }
   c.restore();
   const markHits = P.marks
-    .filter((m) => m.id && (m.kind === "lag-unstable" || m.kind === "lag-stable" || m.kind === "jwst"))
+    .filter((m) => m.id && (m.kind === "lag-unstable" || m.kind === "lag-stable" || m.kind === "probe"))
     .map((m) => ({ id: m.id!, x: r.x + m.x, y: r.y + m.y, r: 8 }));
   return { span: scene.span, bodies: [...P.discs.map((d) => ({ id: d.id, x: r.x + d.x, y: r.y + d.y, r: d.r })), ...markHits] };
 }

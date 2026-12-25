@@ -41,7 +41,7 @@ export interface SceneMark {
   pos: V3;
   label: string;
   colour: string;
-  kind: "craft" | "node" | "target" | "body" | "ghost" | "other" | "lag-unstable" | "lag-stable" | "jwst";
+  kind: "craft" | "node" | "target" | "body" | "ghost" | "other" | "lag-unstable" | "lag-stable" | "probe";
 }
 export interface SystemScene {
   side: "ours" | "hole";
@@ -282,7 +282,10 @@ export function systemScene(s: InstrumentSnapshot | null, focus: Focus = "body",
     }
   }
   if (s.jwst) {
-    marks.push({ id: "jwst", pos: s.jwst, label: "JWST", colour: "#ffd45f", kind: "jwst" });
+    marks.push({ id: "jwst", pos: s.jwst, label: "JWST", colour: "#ffd45f", kind: "probe" });
+  }
+  if (s.soho) {
+    marks.push({ id: "soho", pos: s.soho, label: "SOHO", colour: "#ffb35c", kind: "probe" });
   }
   // the focus and its extent: the craft's body and its sphere; the Sun and the farthest planet's orbit
   const sun = placed.get("sun") ?? [0, 0, 0];

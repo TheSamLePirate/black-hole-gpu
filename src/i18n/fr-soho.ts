@@ -77,5 +77,6 @@ export default {
   "LASCO catalogue (CDAW), per six months": "Catalogue LASCO (CDAW), par six mois",
   "LASCO catalogue (CDAW), per day over 40 days": "Catalogue LASCO (CDAW), par jour sur 40 jours",
   "Not during a render or a replay": "Pas pendant un rendu ou un replay",
+  "On foot: go back to the craft or to the free camera first": "À pied : reviens d'abord au vaisseau ou à la caméra libre",
   "The visit moves the clock: leave the network room first": "La visite déplace l'horloge : quitte d'abord le salon réseau",
 };

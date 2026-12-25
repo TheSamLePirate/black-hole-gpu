@@ -211,6 +211,21 @@ describe.skipIf(!E2E)("SOHO's visit", () => {
     );
     await app.shot(`${OUT}/8-back.png`);
 
+    // 10 — from the free camera: its mode, its place, its look given back
+    await app.js(`__bh.mode.set("free")`);
+    await app.waitFor(`document.body.dataset.mode === "free"`, 15_000);
+    await frames(30);
+    const FREE = `({ mode: document.body.dataset.mode, ship: __bh.settings.ship, piloting: __bh.camera.piloting, at: __bh.camera.spectator ? ["whL", "whTheta", "whPhi"].map((k) => +(__bh.camera.spectator.s[k] ?? 0).toPrecision(6)) : null, lens: Math.round(__bh.camera.spectator?.s.fov ?? 0), fov: Math.round(__bh.settings.fov), target: __bh.settings.target })`;
+    const f0 = await app.js(FREE);
+    await app.shot(`${OUT}/9-free-before.png`);
+    await app.js(`__bh.soho.tour.start(3)`);
+    await frames(60);
+    await app.click(id("soho-leave"));
+    await frames(60);
+    const f1 = await app.js(FREE);
+    check(JSON.stringify(f0) === JSON.stringify(f1), `the free camera given back: ${JSON.stringify(f0)} → ${JSON.stringify(f1)}`);
+    await app.shot(`${OUT}/9-free-after.png`);
+
     writeFileSync(
       `${OUT}/report.json`,
       JSON.stringify({ date: new Date().toISOString(), failures, gpu: await app.js("__bh.soho.gpu()") }, null, 1),

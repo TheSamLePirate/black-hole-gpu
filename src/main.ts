@@ -10092,6 +10092,8 @@ async function main() {
   // the visit's scene, its clock, its eye — then all given back
   let sohoEntering = false;
   let sohoBefore: ReturnType<typeof mxSnapshot> | null = null;
+  /** the free camera left beside a craft flown: its own pose, its way beside the craft */
+  let sohoSpectator: { s: Settings; follow: boolean; off: Vec3; vel: Vec3 } | null = null;
   const sohoTour = new SohoApi({
     time: () => sim.time,
     orbit: sohoFetch,
@@ -10102,12 +10104,17 @@ async function main() {
         ? t("Not during a render or a replay")
         : netPanel.net?.room
           ? t("The visit moves the clock: leave the network room first")
-          : null,
+          : camera.character.active
+            ? t("On foot: go back to the craft or to the free camera first")
+            : null,
     enter: () => {
       sohoBefore = mxSnapshot();
+      const out = camera.spectator;
+      sohoSpectator = out ? { s: { ...out.s }, follow: camera.spectatorFollow, off: [...camera.specOff], vel: [...camera.specVel] } : null;
       sohoEntering = true;
       try {
-        if (camera.character.active) leaveWalk("free");
+        // (without a word: the free camera comes back with the game)
+        if (camera.spectating) camera.stopSpectator();
         applyPreset(SOHO_SCENE);
       } finally {
         sohoEntering = false;
@@ -10122,7 +10129,25 @@ async function main() {
         mxHost.restore(b);
         // (the lens glides to its aim: the visit's last field — 2° on the Sun — was still it)
         camera.fovTarget = settings.fov = b.settings.fov;
+        // (the free camera beside the craft: out again, where it was)
+        const w = sohoSpectator;
+        if (w && !camera.spectating) camera.startSpectator();
+        if (w && camera.spectator) {
+          const to = camera.spectator.s as unknown as Record<string, unknown>;
+          for (const k of [...REPLAY_KEYS, "fov", "lookAt", "target"] as const) to[k] = w.s[k];
+          camera.spectator.fovTarget = w.s.fov;
+          camera.spectatorFollow = w.follow;
+          camera.specOff = w.off;
+          camera.specVel = w.vel;
+          camera.spectator.sync();
+          renderer.shipPlace = null;
+          renderer.shipFocus = null;
+        }
+        syncMode();
+        syncButtons();
       }
+      sohoSpectator = null;
+      subtitles.hide();
       renderer.resetTemporal();
     },
     clock: (ms, rate) => {

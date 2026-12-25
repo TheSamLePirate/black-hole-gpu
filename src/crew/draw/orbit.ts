@@ -36,7 +36,14 @@ export const BODY_FR: Record<string, string> = {
   edmunds: "Edmunds",
   k2: "K2 (étoile)",
 };
-const BODY_EN: Record<string, string> = { wormhole: "Wormhole", mouth: "Wormhole mouth", k2: "K2 (star)", jwst: "JWST", iss: "ISS" };
+const BODY_EN: Record<string, string> = {
+  wormhole: "Wormhole",
+  mouth: "Wormhole mouth",
+  k2: "K2 (star)",
+  jwst: "JWST",
+  soho: "SOHO",
+  iss: "ISS",
+};
 /** a body's name in the console's language (English: its own name, capitalised) */
 export const bodyName = (id: string): string => {
   const m = /^lag:([a-z0-9]+):([1-5])$/.exec(id);

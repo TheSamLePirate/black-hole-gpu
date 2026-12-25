@@ -2651,12 +2651,12 @@ views.onWp = (i, x, y) => {
 };
 views.onMoveWp = (i, at) =>
   void fire(null, "nav.move", { index: i, lat: Math.round(at.lat * 1e5) / 1e5, lon: Math.round(at.lon * 1e5) / 1e5 });
-// a body, Lagrange point, or JWST touched on the system map (K6): taken for the target, a mission previewed to it
+// a body, Lagrange point, or a probe (JWST, SOHO) touched on the system map (K6): taken for the target, a mission previewed to it
 views.onBody = (id, x, y) => {
   const name = bodyName(id);
   const isLag = id.startsWith("lag:");
-  const isJwst = id === "jwst";
-  const defaultArrival = isJwst ? "station" : isLag ? "halo" : "orbit";
+  const isProbe = id === "jwst" || id === "soho";
+  const defaultArrival = isProbe ? "station" : isLag ? "halo" : "orbit";
   menu(x, y, name, L("Carte système", "System map"), [
     actButton(L("Prendre pour cible", "Take as target"), "sp.target", { name: id }, "ctx-body-target", (ok) => ok && closeMenu()),
     actButton(

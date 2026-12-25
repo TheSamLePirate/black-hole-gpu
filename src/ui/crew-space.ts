@@ -15,6 +15,7 @@ import { bodyState } from "../system/ephemeris";
 import { cartToGeodetic, flatteningOf } from "../system/ellipsoid";
 import { SOLAR_BODIES, solarBody, solarState } from "../system/solar";
 import { jwstTrack } from "../system/jwst";
+import { sohoTrack } from "../system/soho";
 import { C_MPS, M_METRES, M_SECONDS } from "../units";
 import { isAircraft, isSpacecraft, VESSELS, type VesselId } from "../vessels";
 import type { Info } from "./flighthud";
@@ -152,6 +153,10 @@ export function crewSpace(
     if (c.s.jwst) {
       const jw = jwstTrack.peek(tm);
       if (jw) out.jwst = [Math.round(jw.X[0] * KM), Math.round(jw.X[1] * KM), Math.round(jw.X[2] * KM)];
+    }
+    if (c.s.soho) {
+      const so = sohoTrack.peek(tm);
+      if (so) out.soho = [Math.round(so.X[0] * KM), Math.round(so.X[1] * KM), Math.round(so.X[2] * KM)];
     }
     // (the room's other spacecraft about the same body, within its sphere — or within 5M km of us in heliocentric/L2 space — N6)
     if (out.state) {

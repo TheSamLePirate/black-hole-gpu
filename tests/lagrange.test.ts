@@ -362,9 +362,12 @@ describe("Network & Crew Console Lagrange / JWST integration", () => {
   test("readSpace preserves jwst vector & Lagrange target ids; readCrewCmd accepts halo & station missions", () => {
     const sp = readSpace({
       jwst: [1.51e8, 2.5e5, -2.6e5],
+      soho: [1.48e8, -3e5, 1e5],
       target: { id: "lag:earth:2", name: "Sun–Earth L2", dist: 1500000, rate: -120, ca: 10000, caIn: 86400 },
     });
     expect(sp.jwst).toEqual([1.51e8, 2.5e5, -2.6e5]);
+    expect(sp.soho).toEqual([1.48e8, -3e5, 1e5]);
+    expect(readSpace({ soho: [1, Number.NaN, 2] }).soho).toBeUndefined();
     expect(sp.target?.id).toBe("lag:earth:2");
 
     const cmdHalo = readCrewCmd({
@@ -419,6 +422,6 @@ describe("Network & Crew Console Lagrange / JWST integration", () => {
     expect(lagMarks.find((m) => m.id === "lag:earth:2")?.kind).toBe("lag-unstable");
     expect(lagMarks.find((m) => m.id === "lag:earth:4")?.kind).toBe("lag-stable");
     expect(lagMarks.find((m) => m.id === "lag:moon:2")?.kind).toBe("lag-unstable");
-    expect(scene.marks.find((m) => m.kind === "jwst")?.id).toBe("jwst");
+    expect(scene.marks.find((m) => m.kind === "probe")?.id).toBe("jwst");
   });
 });

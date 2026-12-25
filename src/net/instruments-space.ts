@@ -184,6 +184,8 @@ export interface InstrumentSpace {
   bodies?: InstrumentBody[];
   /** JWST position [km] in the home frame (Sun–Earth L2 Halo orbit) */
   jwst?: V3 | null;
+  /** SOHO's position [km] in the home frame (its real trajectory about Sun–Earth L1) */
+  soho?: V3 | null;
   /** the craft's sensors' picture (PLAN-RADAR-AAA RD4): the body it is about, its tracks the nearest first */
   spacePic?: { ref: string; tracks: InstrumentSpaceTrack[] } | null;
   /** the room's other spacecraft about the same body (N6) */
@@ -315,6 +317,7 @@ export function readSpace(x: Record<string, unknown>): InstrumentSpace {
         parent: label(b.parent, 16),
       }));
   if (v3(x.jwst)) out.jwst = [...x.jwst];
+  if (v3(x.soho)) out.soho = [...x.soho];
   const a = x.att;
   if (record(a) && v3(a.nose) && v3(a.up)) out.att = { nose: [...a.nose], up: [...a.up] };
   const d = x.dock;

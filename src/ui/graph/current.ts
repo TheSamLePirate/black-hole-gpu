@@ -3181,12 +3181,12 @@ export const CURRENT_UI_GRAPH: UiGraph = {
     },
     // (its scene chosen — the title's free camera, the scenes' gallery — begins it; Escape or « Leave » gives the game back)
     {
-      id: "t-title-soho",
-      from: "title",
+      id: "t-scenes-soho",
+      from: "scenes",
       to: "soho-visit",
-      trigger: "SOHO: thirty years before the Sun",
+      trigger: "scene-SOHO: thirty years before the Sun",
       triggerKind: "button",
-      reversible: true,
+      reversible: false,
       returnTo: "game",
     },
     {
