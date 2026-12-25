@@ -216,3 +216,25 @@ test("the probes' table: a place to look from, on the sunlit side of SOHO", () =
   const A = sohoAxes(st.X, st.V, t);
   expect(dot(unit(sub(q.X, st.X)), A[0])).toBeGreaterThan(0.4);
 });
+
+describe("the Centaur under it (AC-121's second stage)", () => {
+  const at = (iso: string) => {
+    const t = sceneOf(Date.parse(iso));
+    const o = sohoOrbit(t)!;
+    return sohoCraft(o.X, sohoAxes(o.X, o.V, t), t).centaur;
+  };
+  test("held under it, its engines lit for their 118 s", () => {
+    expect(at("1995-12-02T09:26:00Z")).toMatchObject({ at: [0, 0, 0], burn: 0 });
+    expect(at("1995-12-02T09:33:50Z")!.burn).toBe(1);
+    expect(at("1995-12-02T09:35:00Z")!.burn).toBe(0);
+  });
+  test("left at the separation, away along its own axis, out of sight in forty minutes", () => {
+    const a = at("1995-12-02T10:12:07Z")!;
+    expect(Math.hypot(...a.at)).toBeCloseTo(60, 6);
+    // (its attitude kept: its axes still square, as the probe turns to the Sun)
+    expect(a.axes[0].reduce((s, x, i) => s + x * a.axes[1][i]!, 0)).toBeCloseTo(0, 9);
+    expect(Math.hypot(...a.axes[2])).toBeCloseTo(1, 9);
+    expect(at("1995-12-02T11:00:00Z")).toBeNull();
+    expect(at("2003-01-01T00:00:00Z")).toBeNull();
+  });
+});

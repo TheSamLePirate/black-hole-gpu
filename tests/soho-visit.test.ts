@@ -144,7 +144,15 @@ describe("its parts' places", () => {
       const m = f[SOHO_PARTS.indexOf(part)]!;
       return [0, 1, 2].map((k) => m[0][k]! * p[0] + m[1][k]! * p[1] + m[2][k]! * p[2] + m[3][k]!);
     };
-    for (const s of [1, -1] as const) expect(Math.abs(at(s > 0 ? "outerP" : "outerM", [ARRAY.x, s * ARRAY.tip, 0])[1]!)).toBeLessThan(1.9);
+    for (const s of [1, -1] as const) {
+      const [yoke, inner, outer] = (s > 0 ? ["yokeP", "innerP", "outerP"] : ["yokeM", "innerM", "outerM"]) as (typeof SOHO_PARTS)[number][];
+      const y = (p: (typeof SOHO_PARTS)[number], a: number) => s * at(p, [ARRAY.x, s * a, 0])[1]!;
+      expect(y(outer!, ARRAY.tip)).toBeLessThan(1.9);
+      // (one on the other, out from its side, none through another)
+      expect(y(inner!, 2.6) - y(yoke!, 1.7)).toBeGreaterThan(0.03);
+      expect(y(outer!, 4) - y(inner!, 2.6)).toBeGreaterThan(0.03);
+      expect(y(yoke!, 1.7)).toBeGreaterThan(1.3);
+    }
   });
   test("apart, each instrument is moved, away from the others", () => {
     const seen = SOHO_CARDS.filter((c) => c.kind !== "craft").map((c) => partAt(c.parts[0]!, whole, 1));

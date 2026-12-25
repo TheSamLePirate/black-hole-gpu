@@ -89,8 +89,8 @@ export const CHAPTERS: Chapter[] = [
         d: 17,
         at: "1995-12-02T09:26:00Z",
         frame: "flight",
-        from: { look: [0, 0, 0], az: 205, el: 16, dist: 24, fov: 50 },
-        end: { look: [0, 0, 0], az: 150, el: 8, dist: 15, fov: 46 },
+        from: { look: [-5.5, 0, 0], az: 118, el: 14, dist: 30, fov: 46 },
+        end: { look: [-3, 0, 0], az: 62, el: 9, dist: 18, fov: 46 },
         say: {
           fr: "Deux décembre 1995. Une fusée Atlas a quitté Cap Canaveral il y a une heure et dix-huit minutes. À cent soixante-quinze kilomètres au-dessus du Pacifique, une sonde attend le bon moment pour partir.",
           en: "The second of December, 1995. An Atlas rocket left Cape Canaveral an hour and eighteen minutes ago. A hundred and seventy-five kilometres above the Pacific, a probe is waiting for the right moment to leave.",
@@ -102,8 +102,8 @@ export const CHAPTERS: Chapter[] = [
         at: "1995-12-02T09:32:50Z",
         to: "1995-12-02T09:35:10Z",
         frame: "flight",
-        from: { look: [0, 0, 0], az: 25, el: 10, dist: 13, fov: 48 },
-        end: { look: [0, 0, 0], az: -20, el: 20, dist: 26, fov: 48 },
+        from: { look: [-9, 0, 0], az: 206, el: 6, dist: 15, fov: 48 },
+        end: { look: [-5.5, 0, 0], az: 158, el: 15, dist: 30, fov: 48 },
         say: {
           fr: "Neuf heures trente-deux. L'étage Centaur se rallume : cent dix-huit secondes de poussée, trois kilomètres par seconde de plus. À onze kilomètres par seconde, elle ne reviendra pas.",
           en: "Nine thirty-two. The Centaur stage lights again: a hundred and eighteen seconds of thrust, three more kilometres a second. At eleven kilometres a second, it will not come back.",
@@ -115,7 +115,7 @@ export const CHAPTERS: Chapter[] = [
         at: "1995-12-02T10:10:20Z",
         to: "1995-12-02T10:22:30Z",
         frame: "still",
-        from: { look: [0, 0, 0], az: 60, el: 26, dist: 19, fov: 45 },
+        from: { look: [0, 0, 0], az: 60, el: 26, dist: 27, fov: 45 },
         end: { look: [0, 0, 0], az: 118, el: 34, dist: 15, fov: 42 },
         say: {
           fr: "Trente-cinq minutes plus tard, le Centaur la lâche. Seule, elle cherche le Soleil, le trouve, et ouvre ses ailes : neuf mètres et demi.",

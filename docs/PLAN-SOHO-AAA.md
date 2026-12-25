@@ -54,9 +54,9 @@ inventée) ; après la fin des données, un halo calculé. Le côté ±Z des ins
 | SO2 | le modèle : 30 pièces articulées, matériaux de vol (Kapton noir et cuivré, miroirs OSR, cellules) | **fait** (28 pièces) |
 | SO3 | le rendu : passe propre, éclaté, mise en valeur, niveaux de détail, coût mesuré | **fait** (0,1 à 0,75 ms de près, M1 Max) |
 | SO4 | cible, carte, voyage, HUD, équipage, TARS, `__bh.soho`, réglage | **fait** ; la console de l'équipage ne la montre pas encore |
-| SO5 | les données à la date : relais Helioviewer, CME, particules, comètes | données embarquées **faites** ; l'image du jour à une date quelconque : à faire |
+| SO5 | les données à la date : relais Helioviewer, CME, particules, comètes | **fait** : données embarquées, et l'image de SOHO la plus proche de n'importe quelle date (« Le Soleil ce jour-là », demandée à Helioviewer) |
 | SO6 | l'œil de SOHO : EIT et LASCO posés dans le ciel du jeu, à leur taille | **fait** dans les chapitres |
-| SO7 | la visite : le moteur des chapitres, la caméra, la voix, les fiches des instruments | **fait** (10 chapitres, 40 plans) ; le Centaur, montré dans deux plans, viendra avec SO9 |
+| SO7 | la visite : le moteur des chapitres, la caméra, la voix, les fiches des instruments | **fait** (10 chapitres, 40 plans) , l'étage Centaur sous la sonde jusqu'à la séparation |
 | SO8 | preuves, e2e, coûts, documentation, fusion | explorateur SOHO-1…9, mutation 90,3 %, e2e `soho` **faits** ; fusion : à décider |
 | SO9 | le lancement (Atlas IIAS, LC-36B) — après la fusion de la navette | attend |
 

@@ -9,7 +9,8 @@ import sohoUrl from "../../assets/soho/soho.bin" with { type: "file" };
 
 import { compositeMeshBox, MESH_STRIDE, MeshBox, meshBoxPass, meshBoxPipelines, sphereBox, sphereRadiusPx } from "../meshbox";
 import type { Vec3 } from "../physics";
-import { PARTS_FLOATS, type SohoLook, writeParts } from "./pose";
+import { CENTAUR_REACH } from "./parts";
+import { type CraftPose, PARTS_FLOATS, type SohoLook, writeParts } from "./pose";
 
 const SHADOW = 2048;
 /** its least radius on the image to be drawn [px], for its own shadows, for its full mesh, for its middle one */
@@ -37,7 +38,7 @@ export interface SohoView {
   pre: number;
   mPerM: number;
   /** its parts' state (system/soho.ts sohoCraft), what the visit shows of them */
-  craft: { arrays: number; antenna: Vec3 };
+  craft: CraftPose & { centaur: (NonNullable<CraftPose["centaur"]> & { burn: number }) | null };
   look: SohoLook;
 }
 
@@ -58,7 +59,7 @@ interface Gpu {
 }
 
 /** the visit's fill light in the Earth's shadow, times its share: of the Sun's irradiance */
-const NIGHT_FILL = 1.2e-4;
+const NIGHT_FILL = 0.8e-4;
 
 export class SohoRenderer {
   ready = false;
@@ -134,7 +135,7 @@ export class SohoRenderer {
     const r = await get(sohoUrl);
     const buf = await new Response(r.body!.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
     const dv = new DataView(buf);
-    if (new TextDecoder().decode(new Uint8Array(buf, 0, 4)) !== "SOHM" || dv.getUint32(4, true) !== 1) throw new Error("bad SOHO mesh");
+    if (new TextDecoder().decode(new Uint8Array(buf, 0, 4)) !== "SOHM" || dv.getUint32(4, true) !== 2) throw new Error("bad SOHO mesh");
     const n = dv.getUint32(8, true);
     const reach = dv.getFloat32(12, true);
     const levels = Array.from({ length: n }, (_, i) => ({ first: dv.getUint32(16 + 8 * i, true), count: dv.getUint32(20 + 8 * i, true) }));
@@ -191,9 +192,13 @@ export class SohoRenderer {
     const H = hdr.height;
     const p = v.rel;
     // (its parts apart reach three metres further)
-    const R = mesh.reach + 0.1 + 3.4 * v.look.explode;
+    const own = mesh.reach + 0.1 + 3.4 * v.look.explode;
+    // (the Centaur under it, or behind: the sphere drawn holds both; its shadows while they are one)
+    const C = v.craft.centaur;
+    const off = C ? Math.hypot(...C.at) : 0;
+    const R = C ? Math.max(own, off + CENTAUR_REACH) : own;
     const dist = Math.hypot(...p);
-    const px = sphereRadiusPx(R, dist, H, v.tanH);
+    const px = sphereRadiusPx(own, dist, H, v.tanH);
     if (px < SOHO_MIN_PX) return;
     const rect = sphereBox(p, R, W, H, v.tanH, v.aspect);
     if (!rect) return;
@@ -209,10 +214,10 @@ export class SohoRenderer {
     u.set([...v.sun, v.sunRadius], 12);
     // (the stars' light, a ten-thousandth of the Sun's in truth: raised as JWST's is, for the shaded side to read)
     u.set([...v.sunE, 0.02], 16);
-    u.set([...p, R], 20);
+    u.set([...p, C && off < 30 ? R : own], 20);
     for (let r = 0; r < 3; r++) u.set([v.axes[0][r]!, v.axes[1][r]!, v.axes[2][r]!, p[r]!], 24 + 4 * r);
     u.set([...sunM, shadowed ? 1 : 0], 36);
-    u.set([shown ? shown.width / W : 1, 0, 0, 0], 40);
+    u.set([shown ? shown.width / W : 1, C?.burn ?? 0, 0, 0], 40);
     // (in the Earth's shadow the visit's light is dimmed to the night's: a share of the Sun's own, not of the exposure — the meter,
     // seeing it, would close on it, and the light follow)
     u.set([v.look.fill, (performance.now() / 1e3) % 3600, v.sunShare, (1 - v.sunShare) * NIGHT_FILL * v.sunE[1]], 44);
@@ -243,6 +248,7 @@ export class SohoRenderer {
         sp.setIndexBuffer(mesh.ibuf, "uint32");
         const l = mesh.levels[0]!;
         sp.drawIndexed(l.count, 1, l.first);
+        if (C) sp.drawIndexed(mesh.levels[3]!.count, 1, mesh.levels[3]!.first);
         sp.end();
         this.shadowSun = sunM;
         this.shadowParts.set(u.subarray(HEAD));
@@ -265,7 +271,7 @@ export class SohoRenderer {
         }),
       };
     }
-    const level = Math.min(mesh.levels.length - 1, px >= SOHO_LOD_PX[0] ? 0 : px >= SOHO_LOD_PX[1] ? 1 : 2);
+    const level = Math.min(2, px >= SOHO_LOD_PX[0] ? 0 : px >= SOHO_LOD_PX[1] ? 1 : 2);
     const l = mesh.levels[level]!;
     const rp = enc.beginRenderPass({ label: "soho", ...meshBoxPass(box) });
     rp.setPipeline(g.pipe);
@@ -273,6 +279,7 @@ export class SohoRenderer {
     rp.setVertexBuffer(0, mesh.vbuf);
     rp.setIndexBuffer(mesh.ibuf, "uint32");
     rp.drawIndexed(l.count, 1, l.first);
+    if (C) rp.drawIndexed(mesh.levels[3 + level]!.count, 1, mesh.levels[3 + level]!.first);
     rp.end();
     compositeMeshBox(d, enc, "soho composite", hdr, g.comp, g.uniform, box, bx, by);
     if (shown) compositeMeshBox(d, enc, "soho composite (shown)", hdr, g.comp, g.uniform, box, bx, by, { out: shown, k: shown.width / W });

@@ -3389,7 +3389,7 @@ drawn by `src/soho/renderer.ts`. Plan: [PLAN-SOHO-AAA](PLAN-SOHO-AAA.md).
 - `__bh.soho.orbit(t)` → `{X, V, real} | null`: its state at a scene time [M] (home frame); null before it was in orbit; `real`: its flown trajectory.
 - `__bh.soho.track` → ProbeTracker (as `__bh.jwst.track`); `pinned`: held to its own orbit whoever is near (its visit).
 - `__bh.soho.axes(X, V, t)` → `[x, y, z]`: x to the Sun, z its upright (turned over by its 180° rolls), y along its arrays.
-- `__bh.soho.craft()` → its state now: its health, its arrays (0 folded … 1 open), its antenna, how far that points from the Earth.
+- `__bh.soho.craft()` → its state now: its health, its arrays (0 folded … 1 open), its antenna, how far that points from the Earth, the Centaur while it can be seen (`centaur: {axes, at, burn}`).
 - `__bh.soho.start(t, dist)`: a pose before it, as `__bh.jwst.start`. `loaded()`, `span()` [TDB s past J2000], `at(iso | ms)` → the scene's time [M].
 - `__bh.soho.look(o?)`: what is shown of it — `{explode, shown, glow, others, fill}` (`src/soho/pose.ts`) —, merged, read back.
 - `__bh.soho.gpu()` → `{ready, preparing, stats, rect}`, as JWST's; `stats.sunOnPicture`: the Sun's light on it as exposed.
@@ -3397,8 +3397,8 @@ drawn by `src/soho/renderer.ts`. Plan: [PLAN-SOHO-AAA](PLAN-SOHO-AAA.md).
 ### `__bh.soho.tour` → SohoApi
 
 Its documentary visit (`src/soho/api.ts`), the same object as the page's buttons and TARS's `soho`: `start(chapter = 1)` (a number from 1,
-an id or a title; resolves to null, or why not), `show(instrument | null)`, `goDate(ms)`, `at(ms)` (what a date had: wind, protons,
-eruptions, event), `state()`. `visit` is the machine itself (`src/soho/visit.ts`): `next()`, `prev()`, `toChapter(k)`, `toggle()`,
+an id or a title; resolves to null, or why not), `show(instrument | null)`, `goDate(ms)`, `sun(ms?, layer?)` (its picture nearest a date, over the Sun — `src/soho/live.ts`, asked of
+Helioviewer), `at(ms)` (what a date had: wind, protons, eruptions, event), `state()`. `visit` is the machine itself (`src/soho/visit.ts`): `next()`, `prev()`, `toChapter(k)`, `toggle()`,
 `hold()` (the camera to the visitor), `pick(id)`, `setExplode(on)`, `setFill(on)`, `turn(daz, del, zoom)`, `stop()`. Beginning sets the
 whole game aside; ending gives it back as it was.
 

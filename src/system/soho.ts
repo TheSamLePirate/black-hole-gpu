@@ -273,6 +273,34 @@ export interface SohoCraft {
   flipped: boolean;
   /** the angle between its antenna's axis and the Earth [rad] */
   offEarth: number;
+  /** the Centaur under it, then left behind, while it can be seen: its axes in the probe's frame, its place [m], its engines' thrust 0…1 */
+  centaur: { axes: Axes; at: Vec3; burn: number } | null;
+}
+/** The pace the springs part them at [m/s], how long it is followed [ms] (a usual figure: this one's was not published) */
+const PART_MPS = 0.6;
+const PART_MS = 40 * 60e3;
+/** The Centaur, from its orbit to its going out of sight: held under the probe, then left along its own axis, keeping its attitude. */
+function centaurOf(A: Axes, ms: number): SohoCraft["centaur"] {
+  const T = SOHO_T;
+  if (ms < T.meco1 - 1 || ms > T.separation + PART_MS) return null;
+  const up = (from: number, d: number) => smooth((ms - from) / d);
+  const burn = up(T.mes2, 1500) * (1 - up(T.meco2, 700));
+  if (ms <= T.separation)
+    return {
+      axes: [
+        [1, 0, 0],
+        [0, 1, 0],
+        [0, 0, 1],
+      ],
+      at: [0, 0, 0],
+      burn,
+    };
+  const t0 = sceneOf(T.separation);
+  const st = sohoOrbit(t0);
+  if (!st) return null;
+  const on = sohoAxes(st.X, st.V, t0);
+  const mine = (v: Vec3): Vec3 => [dot(v, A[0]), dot(v, A[1]), dot(v, A[2])];
+  return { axes: [mine(on[0]), mine(on[1]), mine(on[2])], at: scale(mine(on[0]), (-PART_MPS * (ms - T.separation)) / 1e3), burn };
 }
 /** Where its antenna has stayed since it stuck, in its own frame: the mean way to the Earth over the years after, as the rolls keep it
  *  (tests/soho.test.ts: the angle to the Earth is widest in the operators' "keyholes") */
@@ -309,6 +337,7 @@ export function sohoCraft(X: Vec3, A: Axes, t: number): SohoCraft {
     antennaFree: free,
     flipped: sohoRoll(ms) > Math.PI / 2,
     offEarth: Math.acos(Math.max(-1, Math.min(1, dot(antenna, toEarth)))),
+    centaur: centaurOf(A, ms),
   };
 }
 

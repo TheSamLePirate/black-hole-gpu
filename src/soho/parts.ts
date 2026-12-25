@@ -40,6 +40,7 @@ export const SOHO_PARTS = [
   "outerM",
   "lga",
   "adapter",
+  "centaur",
 ] as const;
 export type SohoPart = (typeof SOHO_PARTS)[number];
 export const partIndex = (p: SohoPart) => SOHO_PARTS.indexOf(p);
@@ -74,8 +75,11 @@ export const SOHO_LAYOUT: Record<SohoPart, { at: Vec3; out: Vec3 }> = {
   outerM: { at: [FLOOR + 0.1, -4.0, 0], out: [0, -1.2, 0] },
   lga: { at: [FLOOR + 0.12, 0.35, 1.8], out: [0, 0, 0.6] },
   adapter: { at: [FLOOR - 0.12, 0.6, 0], out: [-0.4, 0, 0] },
+  centaur: { at: [FLOOR - 4.6, 0, 0], out: [-4, 0, 0] },
 };
 
+/** How far the Centaur's engines reach from the origin [m] */
+export const CENTAUR_REACH = 12.6;
 /** The arrays' hinges: along z, on each side at y = ±(yoke, inner, outer) [m] */
 export const ARRAY = { x: FLOOR + 0.1, yoke: 1.36, inner: 1.86, outer: 3.33, tip: 4.75, halfZ: 1.32 };
 /** Its antenna's pivot (the dish turns about it), the dish's radius [m] */
@@ -97,4 +101,6 @@ export const KIND = {
   titanium: 11,
   cable: 12,
   alodine: 13,
+  foam: 14,
+  bell: 15,
 } as const;

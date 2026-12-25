@@ -25,10 +25,10 @@ struct U {
   row1: vec4f,
   row2: vec4f,
   lightM: vec4f,   // towards the Sun in the model frame; w: 1 its self-shadowing on, 0 off
-  comp: vec4f,     // x: the image shown's pixels a render pixel (meshbox.ts compositeMeshBox)
+  comp: vec4f,     // x: the image shown's pixels a render pixel (meshbox.ts compositeMeshBox); y: the Centaur's engines' thrust, 0…1
   more: vec4f,     // x: the visit's fill light (share of the Sun's), y: the time [s]; z: the Sun's share the Earth leaves; w: the fill light's own
                    //    strength in its shadow (tracer units)
-  parts: array<Part, 28>,
+  parts: array<Part, 29>,
 };
 
 @group(0) @binding(0) var<uniform> u: U;
@@ -77,7 +77,7 @@ fn project(q: vec3f) -> vec4f {
 @vertex
 fn vs(v: VIn) -> VOut {
   var o: VOut;
-  let i = min(v.part.x, 27u);
+  let i = min(v.part.x, 28u);
   let m = place(i, v.p, 1.0);
   let nm = place(i, v.n.xyz, 0.0);
   o.p = toCam(m, 1.0);
@@ -102,7 +102,7 @@ fn lightClip(q: vec3f) -> vec3f {
 
 @vertex
 fn shadowVs(v: VIn) -> @builtin(position) vec4f {
-  return vec4f(lightClip(place(min(v.part.x, 27u), v.p, 1.0)), 1.0);
+  return vec4f(lightClip(place(min(v.part.x, 28u), v.p, 1.0)), 1.0);
 }
 
 fn shadowAt(q: vec3f, n: vec3f, turn: f32) -> f32 {
@@ -293,6 +293,15 @@ fn fs(in: VOut) -> FOut {
     case 10u: { metal = 1.0; rough = 0.24; }
     case 11u: { metal = 1.0; rough = 0.38; }
     case 13u: { metal = 0.75; rough = 0.42; }
+    case 14u: {
+      // sprayed foam, sanded: matt, its tone uneven by the hand and by the metre
+      let n = noised(in.q * 1.7).x * 0.6 + noised(in.q * 9.0).x * 0.4 * (1.0 - smoothstep(0.2, 0.6, px * 9.0));
+      base *= 1.0 + 0.10 * n;
+      slope = 0.05 * noised(in.q * 40.0).yzw * (1.0 - smoothstep(0.15, 0.5, px * 40.0));
+      rough = 0.85;
+      f0 = 0.03;
+    }
+    case 15u: { rough = 0.7; }
     default: { rough = 0.55; }
   }
   if (any(slope != vec3f(0.0))) {
@@ -346,6 +355,12 @@ fn fs(in: VOut) -> FOut {
     let F = F0 + (1.0 - F0) * pow(1.0 - clamp(dot(V, H), 0.0, 1.0), 5.0);
     let spec = min(ggx(clamp(dot(N, H), 0.0, 1.0), nv, max(nk, 1e-3), max(rough, 0.33), 0.0), 6.0);
     col += (albedo / PI + spec * F) * (E * u.more.z + u.more.w) * nk * fill * mix(0.55, 1.0, sky);
+  }
+  // the inside of a bell while its engine burns: the throat white, the wall red towards its end (hydrogen's flame itself is not seen)
+  if (in.kind.x == 15u && u.comp.y > 0.0) {
+    let deep = clamp((in.q.x + 11.6) / 1.75, 0.0, 1.0);
+    let hot = mix(vec3f(0.55, 0.10, 0.02), vec3f(1.0, 0.72, 0.45), deep * deep) * (0.25 + 5.0 * deep * deep * deep);
+    col += hot * u.comp.y * E.y * mix(3.2e-5, 0.05, u.more.z);
   }
   // the part shown: its edges drawn in light; the others held back
   col *= look.y;

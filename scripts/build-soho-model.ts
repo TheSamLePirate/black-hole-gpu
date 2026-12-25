@@ -8,7 +8,7 @@
 // What it does: parametric surfaces (each its own grid, creased where it is a blanket) into one mesh; the sky's share baked in
 // each vertex (48 rays through a tree of its triangles, the arrays open); three levels of detail (meshoptimizer).
 //
-// Out, gzipped, little endian: "SOHM", u32 version 1, u32 levels, f32 radius; per level u32 first index, u32 indices;
+// Out, gzipped, little endian: "SOHM", u32 version 2, u32 levels (the probe's three, the Centaur's three), f32 radius; per level u32 first index, u32 indices;
 // u32 vertices, u32 indices; vertices × 24 bytes (src/meshbox.ts: position f32×3 [m], normal snorm8×3 and the sky's share
 // snorm8, colour sRGB unorm8×3 and its surface kind (parts.ts KIND) unorm8, part uint8, 3 × 0); indices u32.
 
@@ -1155,12 +1155,254 @@ for (const [part, s, seed] of [
   box(alodine("startrackers"), [F(1.98), -0.62, 0.86], [0.24, 0.09, 0.06], { r: 0.008 });
 }
 
+// ------------------------------------------------------------------------------------ the Centaur (AC-121's second stage)
+// 10.06 m by 3.05 m, two RL10A-4 (planet4589.org, spaceflightnow.com); its look: NASA KSC-95PC-1746 — the mustard of its foam, bare
+// since the fairing left —, its front: the launch adapter, the equipment module's cone, the stub adapter. Under the probe's own adapter
+// ring; last in the mesh, drawn apart (its own levels) while it is there.
+const CENTAUR_FROM = ix.length;
+{
+  const c = (s: number): number => F(-0.25 - s);
+  const D: V = [-1, 0, 0];
+  const at = (s: number): V => [c(s), 0, 0];
+  const foam: Mat = { ...hard("centaur", KIND.foam, [0.62, 0.49, 0.25]) };
+  const bare = hard("centaur", KIND.aluminium, [0.74, 0.74, 0.76]);
+  const band = hard("centaur", KIND.white, [0.82, 0.81, 0.78]);
+  lathe(
+    bare,
+    at(0),
+    D,
+    [
+      [0, 0.58],
+      [0, 0.625],
+      [0.05, 0.63],
+      [0.35, 0.87],
+      [0.4, 0.88],
+    ],
+    96,
+  );
+  lathe(
+    alodine("centaur"),
+    at(0.4),
+    D,
+    [
+      [0, 0.7],
+      [0, 0.93],
+      [0.68, 1.45],
+      [0.72, 1.5],
+    ],
+    96,
+  );
+  // (the avionics round its cone)
+  for (let i = 0; i < 14; i++) {
+    const a = (2 * Math.PI * (i + 0.3)) / 14;
+    const n = unit([0.61, 0.79 * Math.cos(a), 0.79 * Math.sin(a)]);
+    const w = 0.13 + 0.07 * hash(i, 3, 1, 9);
+    box(
+      i % 4 === 1 ? white("centaur") : i % 3 ? black("centaur", 200 + i, 0.004) : alu("centaur"),
+      [c(0.78), 1.25 * Math.cos(a), 1.25 * Math.sin(a)],
+      [0.08 + 0.05 * hash(i, 1, 2, 9), w, 0.17],
+      {
+        ax: [n, unit(cross([0, -Math.sin(a), Math.cos(a)], n)), [0, -Math.sin(a), Math.cos(a)]],
+        r: 0.01,
+      },
+    );
+  }
+  lathe(
+    band,
+    at(1.12),
+    D,
+    [
+      [0, 1.42],
+      [0, 1.545],
+      [0.05, 1.55],
+      [0.09, 1.53],
+      [0.6, 1.53],
+      [0.63, 1.555],
+      [0.68, 1.555],
+      [0.68, 1.52],
+    ],
+    128,
+  );
+  for (let i = 0; i < 64; i++) {
+    const a = (2 * Math.PI * i) / 64;
+    lathe(
+      bare,
+      [c(1.46), 1.53 * Math.cos(a), 1.53 * Math.sin(a)],
+      [0, Math.cos(a), Math.sin(a)],
+      [
+        [0, 0.012],
+        [0.012, 0.01],
+        [0.012, 0],
+      ],
+      6,
+    );
+  }
+  // the tank under its foam, its seams, the band it was held to the interstage by
+  lathe(
+    foam,
+    at(1.8),
+    D,
+    [
+      [0, 1.525],
+      [0.03, 1.545],
+      [2.55, 1.545],
+    ],
+    128,
+  );
+  lathe(
+    hard("centaur", KIND.foam, [0.42, 0.33, 0.17]),
+    at(4.35),
+    D,
+    [
+      [0, 1.545],
+      [0.008, 1.54],
+      [0.022, 1.54],
+      [0.03, 1.545],
+    ],
+    128,
+  );
+  lathe(
+    foam,
+    at(4.38),
+    D,
+    [
+      [0, 1.545],
+      [2.5, 1.545],
+      [2.54, 1.525],
+    ],
+    128,
+  );
+  lathe(
+    bare,
+    at(6.92),
+    D,
+    [
+      [0, 1.52],
+      [0, 1.56],
+      [0.09, 1.56],
+      [0.12, 1.53],
+      [0.42, 1.525],
+    ],
+    128,
+  );
+  // the cable tunnel and the hydrogen's lines down its side
+  box(foam, [c(4.35), 0, 1.6], [2.5, 0.11, 0.07], { r: 0.03 });
+  tube(bare, [c(1.9), 0.55, 1.5], [c(7.0), 0.55, 1.5], 0.045, 14);
+  tube(bare, [c(2.6), -1.6, -0.1], [c(7.2), -1.6, -0.1], 0.06, 14);
+  // the oxygen tank's bottom, its bright blanket, the thrust barrel
+  const dome: [number, number][] = [];
+  for (let i = 0; i <= 14; i++) {
+    const a = (i / 14) * (Math.PI / 2) * 0.86;
+    dome.push([0.98 * Math.sin(a), 1.5 * Math.cos(a)]);
+  }
+  lathe(silver("centaur", 210, 0.012), at(7.34), D, dome, 96);
+  lathe(
+    bare,
+    at(8.2),
+    D,
+    [
+      [0, 0.42],
+      [0.24, 0.4],
+      [0.24, 0],
+    ],
+    48,
+  );
+  // the bottles about the engines: helium, hydrazine
+  for (const [a, r, m] of [
+    [0.6, 0.3, 0],
+    [2.4, 0.3, 0],
+    [3.7, 0.26, 1],
+    [5.5, 0.26, 1],
+  ] as const) {
+    const o: V = [c(7.95), 1.12 * Math.cos(a), 1.12 * Math.sin(a)];
+    const p: [number, number][] = [];
+    for (let i = 0; i <= 12; i++) p.push([-r * Math.cos((Math.PI * i) / 12), r * Math.sin((Math.PI * i) / 12)]);
+    lathe(m ? hard("centaur", KIND.titanium, [0.6, 0.57, 0.52]) : gold("centaur"), o, D, p, 28);
+  }
+  // its small thrusters, four pairs on the aft ring
+  for (let i = 0; i < 4; i++) {
+    const a = Math.PI / 4 + (i * Math.PI) / 2;
+    for (const k of [-0.05, 0.05]) {
+      const o: V = [c(7.22), 1.6 * Math.cos(a + k), 1.6 * Math.sin(a + k)];
+      box(bare, o, [0.06, 0.04, 0.04], { r: 0.006 });
+      lathe(
+        hard("centaur", KIND.titanium, [0.4, 0.37, 0.34]),
+        add(o, D, 0.05),
+        D,
+        [
+          [0, 0.012],
+          [0.09, 0.035],
+        ],
+        14,
+      );
+    }
+  }
+  // two RL10A-4: the pumps, the chamber, the bell of tubes and its carbon end
+  for (const s of [1, -1]) {
+    const o: V = [c(8.3), s * 0.66, 0];
+    const bell: [number, number][] = [];
+    for (let i = 0; i <= 16; i++) {
+      const u = i / 16;
+      bell.push([0.32 + 1.42 * u, 0.075 + 0.51 * u ** 0.62]);
+    }
+    lathe(
+      bare,
+      o,
+      D,
+      [
+        [-0.06, 0],
+        [-0.06, 0.16],
+        [0.06, 0.17],
+        [0.1, 0.13],
+        [0.22, 0.125],
+        [0.32, 0.075],
+      ],
+      32,
+    );
+    lathe(hard("centaur", KIND.titanium, [0.62, 0.6, 0.58]), o, D, bell.slice(0, 11), 64);
+    lathe(hard("centaur", KIND.black, [0.16, 0.15, 0.15]), o, D, bell.slice(10), 64);
+    lathe(
+      hard("centaur", KIND.bell, [0.2, 0.18, 0.17]),
+      add(o, D, 0.0),
+      D,
+      bell.map(([a, r]) => [a, r - 0.006] as [number, number]),
+      64,
+      true,
+    );
+    disc(hard("centaur", KIND.bell, [0.2, 0.18, 0.17]), [o[0] - 0.33, o[1], 0], D, 0.074, 24);
+    for (const [t, r] of [
+      [0.75, 0.375],
+      [1.12, 0.46],
+    ] as const)
+      lathe(
+        bare,
+        add(o, D, t),
+        D,
+        [
+          [0, r],
+          [0.012, r + 0.02],
+          [0.03, r + 0.02],
+          [0.042, r + 0.01],
+        ],
+        64,
+      );
+    box(bare, [o[0] - 0.1, o[1], 0.24], [0.16, 0.09, 0.09], { r: 0.02 });
+    tube(silver("centaur", 220, 0.003), [o[0] - 0.02, o[1] - 0.05 * s, 0.3], [o[0] + 0.45, 0.25 * s, 0.35], 0.055, 16);
+    tube(bare, [o[0] - 0.05, o[1], -0.2], [o[0] - 0.5, o[1], -0.29], 0.03, 12);
+    // (the arms that steer it)
+    for (const z of [0.3, -0.3]) tube(bare, [o[0] + 0.2, o[1] * 0.4, z], [o[0] - 0.36, o[1], z * 0.45], 0.02, 10);
+  }
+}
+
 // ------------------------------------------------------------------------------------ the sky's share (ambient occlusion)
 const NV = vp.length / 3;
 const P = Float32Array.from(vp);
 const N = Float32Array.from(vn);
 const I = Uint32Array.from(ix);
 const NT = I.length / 3;
+/** its first triangle, its first vertex: the probe's own sky does not see it (it is there an hour of thirty years) */
+const CENTAUR_TRI = CENTAUR_FROM / 3;
+const CENTAUR_VERT = I[CENTAUR_FROM]!;
 /** a tree of boxes over the triangles, 4 per leaf (median split) */
 const order = Uint32Array.from({ length: NT }, (_, i) => i);
 const cen = new Float32Array(NT * 3);
@@ -1202,7 +1444,7 @@ const BX = Float32Array.from(nodeBox);
 const NA = Int32Array.from(nodeA);
 const NB = Int32Array.from(nodeB);
 const stack = new Int32Array(64);
-function hit(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, far: number): boolean {
+function hit(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, far: number, own: boolean): boolean {
   const ix_ = 1 / dx;
   const iy_ = 1 / dy;
   const iz_ = 1 / dz;
@@ -1226,6 +1468,7 @@ function hit(ox: number, oy: number, oz: number, dx: number, dy: number, dz: num
       continue;
     }
     for (let i = -1 - NA[n]!; i < NB[n]!; i++) {
+      if (own && order[i]! >= CENTAUR_TRI) continue;
       const t = 3 * order[i]!;
       const a = 3 * I[t]!;
       const q = 3 * I[t + 1]!;
@@ -1276,7 +1519,7 @@ for (let v = 0; v < NV; v++) {
     const t = spin + i * 2.399963;
     const c = Math.sqrt(1 - r2);
     const d = add(add(mul(n, c), a, s * Math.cos(t)), b, s * Math.sin(t));
-    if (!hit(o[0], o[1], o[2], d[0], d[1], d[2], 2.5)) free++;
+    if (!hit(o[0], o[1], o[2], d[0], d[1], d[2], 2.5, v < CENTAUR_VERT)) free++;
   }
   sky[v] = free / RAYS;
 }
@@ -1298,7 +1541,7 @@ for (let v = 0; v < NV; v++) {
   dv.setInt8(o + 15, Math.round(sky[v]! * 127));
   dv.setUint8(o + 19, m.kind);
   dv.setUint8(o + 20, partIndex(m.part));
-  radius = Math.max(radius, Math.hypot(P[3 * v]!, P[3 * v + 1]!, P[3 * v + 2]!));
+  if (v < CENTAUR_VERT) radius = Math.max(radius, Math.hypot(P[3 * v]!, P[3 * v + 1]!, P[3 * v + 2]!));
 }
 await MeshoptEncoder.ready;
 await MeshoptSimplifier.ready;
@@ -1327,16 +1570,23 @@ kept.forEach((v, i) => vb.set(raw.subarray(v * STRIDE, (v + 1) * STRIDE), i * ST
 // the levels: all of it; an eighth (a few hundred pixels); a sixtieth (a few dozen)
 const pos = new Float32Array(kept.length * 3);
 kept.forEach((v, i) => pos.set(P.subarray(3 * v, 3 * v + 3), 3 * i));
-const levels = [idx];
-for (const [share, err] of [
-  [0.14, 0.004],
-  [0.022, 0.02],
-] as const) {
-  const [s] = MeshoptSimplifier.simplifySloppy
-    ? MeshoptSimplifier.simplify(idx, pos, 3, Math.floor((idx.length * share) / 3) * 3, err, ["Prune"] as never)
-    : [idx];
-  levels.push(s as Uint32Array<ArrayBuffer>);
-}
+// — the probe's own three, then the Centaur's three
+const isC = (t: number) => vb[wi[3 * t]! * STRIDE + 20] === partIndex("centaur");
+const split = [false, true].map((c) => Uint32Array.from(wi.filter((_, i) => isC(Math.floor(i / 3)) === c)));
+const levels = split.flatMap((own) => [
+  own,
+  ...(
+    [
+      [0.14, 0.004],
+      [0.022, 0.02],
+    ] as const
+  ).map(
+    ([share, err]) =>
+      MeshoptSimplifier.simplify(own, pos, 3, Math.floor((own.length * share) / 3) * 3, err, [
+        "Prune",
+      ] as never)[0] as Uint32Array<ArrayBuffer>,
+  ),
+]);
 const all = new Uint32Array(levels.reduce((a, l) => a + l.length, 0));
 let at = 0;
 const spans = levels.map((l) => {
@@ -1345,8 +1595,7 @@ const spans = levels.map((l) => {
   return [at - l.length, l.length] as const;
 });
 // (each level's triangles for the cache, the vertices in the first's order)
-const [first] = spans;
-const [re, unique] = MeshoptEncoder.reorderMesh(all.slice(first![0], first![0] + first![1]), true, true);
+const [re, unique] = MeshoptEncoder.reorderMesh(Uint32Array.from([...levels[0]!, ...levels[3]!]), true, true);
 const vb2 = new Uint8Array(unique * STRIDE);
 for (let v = 0; v < kept.length; v++) if (re[v]! !== 0xffffffff) vb2.set(vb.subarray(v * STRIDE, (v + 1) * STRIDE), re[v]! * STRIDE);
 vb = vb2;
@@ -1354,7 +1603,7 @@ idx = all.map((i) => re[i]!) as Uint32Array<ArrayBuffer>;
 
 const head = new DataView(new ArrayBuffer(16 + 8 * spans.length + 8));
 new Uint8Array(head.buffer).set(new TextEncoder().encode("SOHM"));
-head.setUint32(4, 1, true);
+head.setUint32(4, 2, true);
 head.setUint32(8, spans.length, true);
 head.setFloat32(12, radius, true);
 spans.forEach(([a, n], i) => {

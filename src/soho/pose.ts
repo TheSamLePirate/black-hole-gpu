@@ -63,18 +63,28 @@ function aim(d: Vec3): M {
   return r;
 }
 
+/** What the model is told of the probe (system/soho.ts sohoCraft) */
+export interface CraftPose {
+  arrays: number;
+  antenna: Vec3;
+  /** the Centaur, while it is there: its axes in the probe's frame, its origin's place [m] */
+  centaur?: { axes: [Vec3, Vec3, Vec3]; at: Vec3 } | null;
+}
+/** Folded, its panels lie on each other, this much apart at their hinges [m] */
+const FOLD = 0.03;
 /** Each part's placement in the probe's frame. */
-export function partPlacements(craft: { arrays: number; antenna: Vec3 }, explode: number): M[] {
+export function partPlacements(craft: CraftPose, explode: number): M[] {
   const out: M[] = SOHO_PARTS.map(() => ID);
+  if (craft.centaur) out[partIndex("centaur")] = [...craft.centaur.axes, craft.centaur.at];
   const f = 1 - craft.arrays;
   for (const s of [1, -1] as const) {
     const [y, i, o] = (s > 0 ? ["yokeP", "innerP", "outerP"] : ["yokeM", "innerM", "outerM"]) as SohoPart[];
     const q = (Math.PI / 2) * f * s;
     const yoke = f > 0 ? hinge(ARRAY.x, s * ARRAY.yoke, -q) : ID;
-    const inner = f > 0 ? mul(yoke, hinge(ARRAY.x, s * ARRAY.inner, 2 * q)) : ID;
+    const inner = f > 0 ? mul(yoke, hinge(ARRAY.x - FOLD * f, s * ARRAY.inner, 2 * q)) : ID;
     out[partIndex(y!)] = yoke;
     out[partIndex(i!)] = inner;
-    out[partIndex(o!)] = f > 0 ? mul(inner, hinge(ARRAY.x, s * ARRAY.outer, -2 * q)) : ID;
+    out[partIndex(o!)] = f > 0 ? mul(inner, hinge(ARRAY.x + FOLD * f, s * ARRAY.outer, -2 * q)) : ID;
   }
   out[partIndex("hga")] = aim(craft.antenna);
   if (explode > 0)
@@ -87,7 +97,7 @@ export function partPlacements(craft: { arrays: number; antenna: Vec3 }, explode
 }
 
 /** The parts' block of the shader's uniform (soho.wgsl `parts`), written at `o` of `u`. */
-export function writeParts(u: Float32Array, o: number, craft: { arrays: number; antenna: Vec3 }, look: SohoLook) {
+export function writeParts(u: Float32Array, o: number, craft: CraftPose, look: SohoLook) {
   const P = partPlacements(craft, look.explode);
   const some = look.shown.length > 0;
   P.forEach((m, k) => {
@@ -100,6 +110,6 @@ export function writeParts(u: Float32Array, o: number, craft: { arrays: number; 
 }
 
 /** Where a part's centre is now [m, the probe's frame]: its label's place, the camera's aim */
-export function partAt(p: SohoPart, craft: { arrays: number; antenna: Vec3 }, explode: number): Vec3 {
+export function partAt(p: SohoPart, craft: CraftPose, explode: number): Vec3 {
   return at(partPlacements(craft, explode)[partIndex(p)]!, SOHO_LAYOUT[p].at);
 }
