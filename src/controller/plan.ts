@@ -22,7 +22,7 @@ import {
   ourTarget,
 } from "../targeting";
 import { defaultHaloAzM, lagrangeIdsFor, lagrangeName, lagrangeState } from "../system/lagrange";
-import { jwstTrack } from "../system/jwst";
+import { isProbe, PROBES, probesShown } from "../system/probes";
 import { fromZamo, step as geoStep, toZamo } from "../geodesic";
 import { engineThrust, fuelOn, loadShare, pressureFactor, tank } from "../engine";
 import { dryThrust } from "../f35/engine";
@@ -341,7 +341,7 @@ async function planOurs(
   const target = kind === "wormhole" ? "wormhole" : kind === "orbit" ? nav.ref : String(s.target);
   // (the space station: a rendezvous beside its forward port — iss-plan.ts)
   if (kind === "target" && (s.target === "iss" || isCraft(s.target))) return this.planIss(nav);
-  if (kind === "target" && !isOurBody(s.target as Body) && !isLagrangeTarget(s.target) && s.target !== "jwst")
+  if (kind === "target" && !isOurBody(s.target as Body) && !isLagrangeTarget(s.target) && !isProbe(s.target))
     return t("Transfer: select a body of ours as the target (Tab, or a click on the map)");
   // (the first burn at least a minute away, and ~10 s of the pilot's time at this warp)
   const o = { lead: Math.max(60 / M_SECONDS, 10 * (s.animate ? s.timeSpeed : 0)), mouthR: mouth(s).w.rho, accel: this.thrustMax() };
@@ -487,13 +487,13 @@ async function missionPlan(
         afterText: tf("Arrival 200 m off {0}'s port in {1}, then the docking autopilot", name(target), fmtDur((p.tArrive - nav.t) * Msec)),
       };
     }
-    if (target !== "wormhole" && !isOurBody(target as Body) && !isLagrangeTarget(target) && target !== "jwst")
-      return fail(t("Pick a destination (a body, a Lagrange point, JWST, the station, a craft, the wormhole)"));
+    if (target !== "wormhole" && !isOurBody(target as Body) && !isLagrangeTarget(target) && !isProbe(target))
+      return fail(t("Pick a destination (a body, a Lagrange point, a space probe, the station, a craft, the wormhole)"));
     if (target === nav.ref) return fail(tf("Already about {0}: the ORBIT tab's operations", name(target)));
     const isLag = isLagrangeTarget(target);
-    const isJwst = target === "jwst";
+    const probe = isProbe(target) ? PROBES[target] : null;
     const arrival: Arrival =
-      target === "wormhole" ? "flyby" : isJwst ? "station" : isLag ? (spec.arrival ?? "halo") : (spec.arrival ?? "orbit");
+      target === "wormhole" ? "flyby" : probe ? "station" : isLag ? (spec.arrival ?? "halo") : (spec.arrival ?? "orbit");
     const defaultAltKm = isLag ? Math.round(defaultHaloAzM(target, nav.t) / 1e3) : 200;
     const o = { lead, mouthR: mouth(s).w.rho, accel: this.thrustMax() };
     this.planBusy = true;
@@ -537,8 +537,8 @@ async function missionPlan(
       };
       const arrive = { body: target, t: res.mission.tArrive };
       this.fcPreview(burns, res.note, { ours: res.path, arrive });
-      const what = isJwst
-        ? t("rendezvous 200 m beside JWST on its L2 Halo orbit, then station-keeping")
+      const what = probe
+        ? tf("rendezvous 200 m beside {0} on its Halo orbit ({1}), then station-keeping", probe.name, t(probe.place))
         : arrival === "halo"
           ? tf("into a {0} km Halo orbit (JWST-style)", Math.round(spec.altKm ?? defaultAltKm))
           : arrival === "station"
@@ -656,9 +656,11 @@ function missionTargets(this: CameraController): {
         if (p) list.push({ id, name: VESSELS[id].name, group: t("Craft about the Earth"), far: fmt(dist(p.X as Vec3)) });
       }
     }
-    if (s.jwst) {
-      const jw = jwstTrack.peek(nav.t);
-      list.push({ id: "jwst", name: "JWST (Sun–Earth L2)", group: t("Lagrange points & JWST"), far: jw ? fmt(dist(jw.X)) : "" });
+    for (const id of probesShown(s)) {
+      const P = PROBES[id];
+      const st = P.track.peek(nav.t);
+      // (one not in flight at this date — SOHO before December 1995 — is no destination)
+      if (st) list.push({ id, name: `${P.name} (${t(P.place)})`, group: t("Lagrange points & space probes"), far: fmt(dist(st.X)) });
     }
     // Key Lagrange points: Sun–Earth L1–L5, Earth–Moon L1–L5, current body's pair, plus Mars L2 & Jupiter L4/L5
     const lagIds = new Set<string>([
@@ -672,7 +674,7 @@ function missionTargets(this: CameraController): {
     if (isLagrangeTarget(s.target)) lagIds.add(String(s.target));
     for (const lid of lagIds) {
       const ls = lagrangeState(lid, nav.t);
-      if (ls) list.push({ id: lid, name: lagrangeName(lid), group: t("Lagrange points & JWST"), far: fmt(dist(ls.pos)) });
+      if (ls) list.push({ id: lid, name: lagrangeName(lid), group: t("Lagrange points & space probes"), far: fmt(dist(ls.pos)) });
     }
     if (s.wormhole) list.push({ id: "wormhole", name: t("The wormhole"), group: t("Beyond"), far: fmt(Math.hypot(...nav.X) * M_METRES) });
     return { universe: "ours", here: nav.ref, list };

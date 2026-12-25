@@ -15,6 +15,7 @@ import { nodeDvComponents, nodeDvHome, predictOurs, type OurNode, type OurPath }
 import { referenceBody, soiOf } from "./our-side";
 import { M_METRES, M_SECONDS, solarBody, solarState, SOLAR_BODIES } from "./solar";
 import { isLagrangeId } from "./lagrange";
+import { isProbe } from "./probes";
 import { planLagrangeTransfer, refineLagrangeNode } from "./lagrange-plan";
 import { C_MPS } from "../units";
 import { add, cross, dot, len as norm, scale, sub, unit } from "../math/vec3";
@@ -789,7 +790,7 @@ function clearOfRings(id: string, altM: number) {
 }
 
 export function planOurTransfer(X: Vec3, V: Vec3, t: number, goal0: OurGoal, o: PlanOptions): OurPlanResult {
-  if (isLagrangeId(goal0.target) || goal0.target === "jwst") return planLagrangeTransfer(X, V, t, goal0, o);
+  if (isLagrangeId(goal0.target) || isProbe(goal0.target)) return planLagrangeTransfer(X, V, t, goal0, o);
   const home = referenceBody(X, t);
   const clear = clearOfRings(goal0.target === home ? home : goal0.target, goal0.altM);
   const goal = { ...goal0, altM: clear.altM };
@@ -1438,7 +1439,7 @@ function aimAndBuild(X: Vec3, V: Vec3, t: number, m: OurMission, t1: number, dv0
  * move), or null when it is no longer needed (a correction under a few cm/s).
  */
 export function refineOurNode(X: Vec3, V: Vec3, t: number, m: OurMission, node: PlanNode, o: PlanOptions): PlanNode | null {
-  if (m.type === "lagrange" || isLagrangeId(m.goal.target) || m.goal.target === "jwst") return refineLagrangeNode(X, V, t, m, node, o);
+  if (m.type === "lagrange" || isLagrangeId(m.goal.target) || isProbe(m.goal.target)) return refineLagrangeNode(X, V, t, m, node, o);
   const tn = Math.max(node.t, t + o.lead);
   const g = m.goal;
   if (node.role === "arrive") {

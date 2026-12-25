@@ -40,7 +40,7 @@ import {
   type KerrOrbit,
 } from "../fc/kerr-ops";
 import { issOrbit } from "../system/iss";
-import { jwstOrbit } from "../system/jwst";
+import { isProbe, PROBES } from "../system/probes";
 import { isLagrangeId, lagrangeName, lagrangeState, parseLagrangeId } from "../system/lagrange";
 import { aeroForces, airAt } from "../aero";
 import { GEAR, groundR, toGlobal } from "../landing";
@@ -136,9 +136,9 @@ function fcContext(
       targetName = "ISS";
       const o = id === "earth" ? issOrbit(nav.t) : null;
       if (o) st = o;
-    } else if (T === "jwst") {
-      targetName = BODY_NAMES.jwst;
-      const o = id === "sun" ? jwstOrbit(nav.t) : null;
+    } else if (isProbe(T)) {
+      targetName = BODY_NAMES[T];
+      const o = id === "sun" ? PROBES[T].orbit(nav.t) : null;
       if (o) st = o;
     } else if (isLagrangeId(T)) {
       targetName = lagrangeName(T);

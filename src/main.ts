@@ -456,10 +456,11 @@ import { watchMobile } from "./ui/mobile";
 import { TouchFlight } from "./ui/touchflight";
 import { ViewOverlay } from "./ui/overlay";
 import { gameTimeOf, issAxes, issStart, issTrack } from "./system/iss";
-import { jwstStart, jwstTrack } from "./system/jwst";
+import { isProbe, PROBES } from "./system/probes";
+import { loadSohoOrbit } from "./system/soho";
 import { defaultHaloAzM, haloState, isLagrangeId, lagrangeState } from "./system/lagrange";
 import { loadEphemerides } from "./system/de440";
-import { ephemerisUrls, JOVIAN } from "./system/ephemeris-files";
+import { ephemerisUrls, sohoOrbitUrl, JOVIAN } from "./system/ephemeris-files";
 import { store } from "./util/storage";
 import { caught, caughtErrors, DEV, DEV_TOOLS } from "./debug";
 import { advanceFrameClock, frameNow } from "./frameclock";
@@ -729,6 +730,10 @@ async function main() {
   setLeftWord(() => t("time left"));
   loading.stage("ephemeris", t("The solar system — NASA/JPL ephemerides (DE440)"), { weight: 2 });
   const ephemerides = loading.track("ephemeris", "", loadEphemerides(ephemerisUrls(jovianFirst ? ["de", "jup"] : ["de"]), ephemerisFetch));
+  // (SOHO's trajectory: with the ephemerides when the start is about it, else after the first image)
+  const sohoFetch = () => loadSohoOrbit(sohoOrbitUrl(), (u) => loading.fetch(u, "ephemeris"));
+  const sohoFirst = /"target":"soho"/.test(startScene ? JSON.stringify(presets[startScene] ?? {}) : JSON.stringify(autosave.get()));
+  if (sohoFirst) void sohoFetch();
   loading.stage("sky", t("Milky Way — the Gaia DR2 map"), { weight: 2 });
   loading.stage("stars", t("Stars — the Hipparcos & HYG catalogue"), { weight: 2 });
   // (the sky after the ephemerides, not beside them: DE440 is what the scene needs first — sharing the link it
@@ -2938,22 +2943,23 @@ async function main() {
         BODY_NAMES.iss,
       );
     }
-    if (b === "jwst") {
-      if (!(S.system === "gargantua" && S.wormhole && S.jwst))
-        return t("JWST orbits Sun–Earth L2 in our universe (Gargantua-system scenes)");
-      if (!jwstTrack.peek(sim.time)) return t("JWST: orbit unavailable at this date");
+    if (isProbe(b)) {
+      const P = PROBES[b];
+      if (!(S.system === "gargantua" && S.wormhole && S[b]))
+        return tf("{0} orbits {1} in our universe (Gargantua-system scenes)", P.name, t(P.place));
+      if (!P.track.peek(sim.time)) return tf("{0}: not in flight at this date", P.name);
       const goal = (time: number): TravelGoal => {
-        const q = jwstStart(time, 38)!;
-        const st = jwstTrack.peek(time) ?? jwstTrack.peek(sim.time)!;
+        const q = P.start(time, P.startM) ?? P.start(sim.time, P.startM)!;
+        const st = P.track.peek(time) ?? P.track.peek(sim.time)!;
         return { X: q.X, fwd: q.fwd, up: q.up, V: st.V, C: st.X };
       };
       return travelTo(
         goal,
         () => {
-          C.selectTarget("jwst", { focus: true });
-          panel.toast(t("Camera: around JWST (Sun–Earth L2)"));
+          C.selectTarget(b, { focus: true });
+          panel.toast(tf("Camera: around {0} ({1})", P.name, t(P.place)));
         },
-        BODY_NAMES.jwst,
+        BODY_NAMES[b],
       );
     }
     if (isLagrangeId(b)) {
@@ -3111,9 +3117,10 @@ async function main() {
     } else if (b === "iss" && issTrack.peek(sim.time)) {
       C = (time) => (issTrack.peek(time) ?? issTrack.peek(sim.time)!).X;
       R = 400 / M_METRES;
-    } else if (b === "jwst" && jwstTrack.peek(sim.time)) {
-      C = (time) => (jwstTrack.peek(time) ?? jwstTrack.peek(sim.time)!).X;
-      R = 120 / M_METRES;
+    } else if (isProbe(b) && PROBES[b].track.peek(sim.time)) {
+      const P = PROBES[b];
+      C = (time) => (P.track.peek(time) ?? P.track.peek(sim.time)!).X;
+      R = P.standoffM / M_METRES;
     } else if (isLagrangeId(b) && lagrangeState(String(b), sim.time)) {
       const id = String(b);
       const azM = defaultHaloAzM(id, sim.time);
@@ -13448,6 +13455,7 @@ async function main() {
       splash.firstImage();
       // (Jupiter's moons' ephemeris, when the start did not wait for it: now, the first image drawn and the sky
       // in — not sharing the link with it)
+      if (!sohoFirst) void afterSkyPrefetch(2000).then(sohoFetch);
       if (!jovianFirst) void afterSkyPrefetch(2000).then(() => loadEphemerides(ephemerisUrls(["jup"])));
     }
     // (the network's light and the loading dots, moved with the images: ui/image-paced.ts)

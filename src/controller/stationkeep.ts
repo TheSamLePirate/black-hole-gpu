@@ -13,7 +13,7 @@ import { isAircraft } from "../vessels";
 import { gravityHome, ourState } from "../system/our-side";
 import { BODY_NAMES, type Body, isCraft, isLagrangeTarget, isNetTarget } from "../targeting";
 import { lagrangeState } from "../system/lagrange";
-import { jwstAxes, jwstTrack } from "../system/jwst";
+import { isProbe, PROBES, probesShown } from "../system/probes";
 import { C_MPS, M_METRES, M_SECONDS } from "../units";
 import { VESSELS, type VesselId } from "../vessels";
 import type { CameraController, DockTarget } from "../controls";
@@ -29,7 +29,7 @@ declare module "../controls" {
     /** an undocking's backing off asked: the held point that far further out [m] */
     keepAway?: number;
     keepWant: typeof keepWant;
-    jwstFollow: typeof jwstFollow;
+    probesFollow: typeof probesFollow;
     keepKey: typeof keepKey;
     keepHold: typeof keepHold;
     rendezvousStart: typeof rendezvousStart;
@@ -167,23 +167,24 @@ function keepWant(
     this.setHubWarp(Math.min(s.timeSpeed, 5000 / M_SECONDS));
     return out(lin(L.vel, 1, want, 1 / C_MPS), ff);
   }
-  // JWST station-keeping within 5 km (holds relative offset in JWST's sunshield frame)
-  if (s.target === "jwst") {
-    // (read, not moved: the simulation's step moves the tracker — jwstFollow)
-    const jw = jwstTrack.peek(t0);
-    if (!jw) return say(t("Station keeping: JWST unavailable"));
+  // a probe's station-keeping within 5 km (JWST, SOHO: the offset held in its own frame, which follows the Sun)
+  if (isProbe(s.target)) {
+    const P0 = PROBES[s.target];
+    // (read, not moved: the simulation's step moves the tracker — probesFollow)
+    const jw = P0.track.peek(t0);
+    if (!jw) return say(tf("Station keeping: {0} unavailable", P0.name));
     const distM = Math.hypot(...sub3(nav.X, jw.X)) * M_METRES;
-    if (distM > 2 * KEEP.reach) return say(t("Station keeping: within 5 km of JWST"));
-    const A = jwstAxes(jw.X, jw.V, t0);
-    if (!this.keepRun || this.keepRun.target !== ("jwst" as unknown as DockTarget)) {
+    if (distM > 2 * KEEP.reach) return say(tf("Station keeping: within 5 km of {0}", P0.name));
+    const A = P0.axes(jw.X, jw.V, t0);
+    if (!this.keepRun || this.keepRun.target !== (P0.id as unknown as DockTarget)) {
       const rho = lin(sub3(nav.X, jw.X), M_METRES, nav.X, 0);
       this.keepRun = {
-        target: "jwst" as unknown as DockTarget,
-        title: "JWST",
+        target: P0.id as unknown as DockTarget,
+        title: P0.name,
         frame: "body",
         at: [dot3(rho, A[0]), dot3(rho, A[1]), dot3(rho, A[2])],
       };
-      this.onPilotMessage?.(tf("Station keeping · JWST · {0} m", Math.round(distM)));
+      this.onPilotMessage?.(tf("Station keeping · {0} · {1} m", P0.name, Math.round(distM)));
     }
     const K = this.keepRun;
     const rhoA = lin(lin(A[0], K.at[0], A[1], K.at[1]), 1 / M_METRES, A[2], K.at[2] / M_METRES);
@@ -193,7 +194,7 @@ function keepWant(
     const sp = keepSpeed(d);
     const want: Vec3 = d > 1e-6 ? lin(gap, sp / d, gap, 0) : [0, 0, 0];
     const ff = sub3(gravityHome(jw.X, t0).acc, gravityHome(nav.X, t0).acc);
-    this.hubNote = { off: d, drift: Math.hypot(...sub3(nav.V, jw.V)) * C_MPS, name: "JWST" };
+    this.hubNote = { off: d, drift: Math.hypot(...sub3(nav.V, jw.V)) * C_MPS, name: P0.name };
     this.setHubWarp(Math.min(s.timeSpeed, KEEP.warp / M_SECONDS));
     return out(lin(jw.V, 1, want, 1 / C_MPS), ff);
   }
@@ -235,17 +236,19 @@ function keepWant(
 }
 
 /**
- * JWST's tracker moved on with the flight (sim.ts, once per completed step, at the step's time): within 50 km of the
- * craft, JWST flown in the same gravity as it (system/jwst.ts JwstTracker). The one writer of the tracker — the
+ * The probes' trackers moved on with the flight (sim.ts, once per completed step, at the step's time): within 50 km of the
+ * craft, a probe flown in the same gravity as it (system/probe-track.ts). The one writer of the trackers — the
  * renderer, the maps, the HUD, station keeping read it (`peek`), so where the camera looks from never re-anchors it.
  */
-function jwstFollow(this: CameraController, t: number) {
+function probesFollow(this: CameraController, t: number) {
   const s = this.s;
-  if (!s.jwst || !s.wormhole) return;
+  if (!s.wormhole) return;
+  const shown = probesShown(s);
+  if (!shown.length) return;
   const nav = this.ourNav(cameraFrame(s));
-  if (nav) jwstTrack.state(t, nav.X);
+  if (nav) for (const id of shown) PROBES[id].track.state(t, nav.X);
 }
 
 export function installStationKeep(C: { prototype: CameraController }) {
-  Object.assign(C.prototype, { keepWant, jwstFollow, keepKey, keepHold, rendezvousStart, inApproachEllipsoid });
+  Object.assign(C.prototype, { keepWant, probesFollow, keepKey, keepHold, rendezvousStart, inApproachEllipsoid });
 }

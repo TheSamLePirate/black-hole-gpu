@@ -34,6 +34,7 @@ import {
   type MapScene,
   type Universe,
 } from "./scene";
+import { isProbe, PROBES } from "../../system/probes";
 import type { Info } from "../flighthud";
 import { extensionHorizon, type Extension } from "../../system/our-extend";
 import { extendTheirs } from "../../system/their-extend";
@@ -1317,7 +1318,7 @@ export class Map3D {
     const tp = t0 + this.preview;
     const previewing = this.preview > 0;
     const sc = (this.scene = ours
-      ? ourScene(tp, s.whRho, { lagrange: s.lagrangePoints, jwst: s.jwst, target: i.target, focus: this.focus })
+      ? ourScene(tp, s.whRho, { lagrange: s.lagrangePoints, jwst: s.jwst, soho: s.soho, target: i.target, focus: this.focus })
       : theirScene(s, tp, cm));
     this.btns.lagrange?.classList.toggle("on", !!s.lagrangePoints);
     if (this.btns.lagrange) this.btns.lagrange.hidden = !ours;
@@ -1533,7 +1534,7 @@ export class Map3D {
       const lg = b.lagrange;
       const secB = sc.byId.get(lg.secondary);
       const priB = sc.byId.get(lg.primary);
-      const isActive = b.id === tgt || b.id === fid || (lg.secondary === "earth" && lg.index === 2 && tgt === "jwst");
+      const isActive = b.id === tgt || b.id === fid || (tgt && isProbe(tgt) && PROBES[tgt].lagrange === b.id);
       // Draw 3D Halo orbit loop when visible and spread on screen
       if (b.halo?.length) {
         const pb = P(b.pos),
@@ -1605,6 +1606,25 @@ export class Map3D {
           );
           pt.disc(p.x, p.y, 1.5 * dpr, `rgba(${b.col}, 0.95)`);
         }
+      } else if (b.id === "soho") {
+        // SOHO's badge: its two arrays about its body
+        const R = 2.1 * dpr;
+        const w = 3.4 * dpr;
+        for (const k of [-1, 1])
+          pt.poly(
+            p.x + k * (R + w * 0.62),
+            p.y,
+            [
+              [-w / 2, -R * 0.8],
+              [w / 2, -R * 0.8],
+              [w / 2, R * 0.8],
+              [-w / 2, R * 0.8],
+            ],
+            "rgba(88, 132, 220, 0.95)",
+            "rgba(4, 8, 20, 0.8)",
+            0.8 * dpr,
+          );
+        pt.disc(p.x, p.y, R, "rgba(255, 158, 92, 0.98)", "rgba(0, 0, 0, 0.6)", 0.9 * dpr);
       } else if (b.id === "jwst") {
         // Golden hexagonal telescope badge for JWST
         const R = 4.6 * dpr;

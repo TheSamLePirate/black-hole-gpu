@@ -5,6 +5,7 @@ import { planOurOrbit, planOurTransfer, refineOurNode, type PlanNode, type OurGo
 import type { Vec3 } from "../physics";
 import { predictOurs } from "./our-predict";
 import { loadEphemerides } from "./de440";
+import { loadSohoOrbit } from "./soho";
 import { extendFrom } from "./our-extend";
 import { predict, type Massive } from "../geodesic";
 import { lensesOf } from "../lenses";
@@ -107,8 +108,12 @@ if (typeof g.document === "undefined" && typeof (globalThis as { WorkerGlobalSco
   // where the models put it, thousands of km from where DE440 does, would not be the page's)
   // (the page sends the files' URLs first: this bundle's own would not be served)
   let ready: Promise<void> = new Promise(() => {});
-  g.onmessage = (e: MessageEvent<PlanRequest | { kind: "ephemeris"; urls: string[] }>) => {
-    if (e.data.kind === "ephemeris") return void (ready = loadEphemerides(e.data.urls));
+  g.onmessage = (e: MessageEvent<PlanRequest | { kind: "ephemeris"; urls: string[]; soho?: string }>) => {
+    if (e.data.kind === "ephemeris") {
+      const { urls, soho } = e.data;
+      ready = Promise.all([loadEphemerides(urls), soho ? loadSohoOrbit(soho) : undefined]).then(() => undefined);
+      return;
+    }
     const q = e.data;
     void ready.then(() => {
       try {

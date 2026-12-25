@@ -8,7 +8,7 @@
 //      • "flyby": passes through the Lagrange point / Halo point with no insertion burn
 //      • "jwst": 200 m standoff beside JWST on its Sun–Earth L2 Southern Halo orbit
 //  - Generates a smart physical first-guess transfer:
-//      • From Earth LEO to Sun–Earth L1/L2 (or JWST): Ariane-5 / JWST-style high-energy transfer ellipse
+//      • From Earth LEO to Sun–Earth L1/L2 (or a space probe): Ariane-5 / JWST-style high-energy transfer ellipse
 //        (≈ 3.18 km/s from 400 km LEO, ~28–32 day flight time) phased along the parking orbit!
 //      • From Earth LEO to Earth–Moon L1–L5: trans-lunar transfer ellipse (~3.5–5 days)!
 //      • From any planetary orbit or heliocentric space to any Lagrange point: Lambert + patched escape!
@@ -34,7 +34,7 @@ import {
   type PlanOptions,
 } from "./our-plan";
 import { haloAzOf, haloPhase0At, haloState, isLagrangeId, lagrangeName, lagrangeState, parseLagrangeId } from "./lagrange";
-import { JWST_HALO, jwstAxes, jwstOrbit } from "./jwst";
+import { isProbe, PROBES } from "./probes";
 
 const C = C_MPS;
 const MS = 1 / C;
@@ -48,7 +48,7 @@ const kmTxt = (m: number) => `${Math.round(m / 1e3).toLocaleString("en")} km`;
 export interface LagrangeArrivalState {
   pos: Vec3;
   vel: Vec3;
-  /** Halo amplitude [m] when arrival === "halo" (or JWST) */
+  /** Halo amplitude [m] when arrival === "halo" (or a space probe) */
   azM: number;
   /** Halo phase0 [rad] */
   phase0: number;
@@ -64,14 +64,14 @@ export function lagrangeGoalState(
   phase0 = 0,
   branch: 1 | -1 = -1,
 ): LagrangeArrivalState | null {
-  if (target === "jwst") {
-    const st = jwstOrbit(t);
+  if (isProbe(target)) {
+    const P = PROBES[target];
+    const st = P.orbit(t);
     if (!st) return null;
-    // 200 m standoff on JWST's mirror side (+X, +Y, +Z: the boresight is +Z — the secondary mirror stands in front of
-    // the primary along it, jwst.ts jwstAxes —; until 2026-11-24 −Z put the arrival behind the primary)
-    const A = jwstAxes(st.X, st.V, t);
-    const off = scale(unit(add(add(scale(A[0], 0.55), A[1], 0.35), A[2], 0.76)), 200 / M_METRES);
-    return { pos: add(st.X, off), vel: st.V, azM: JWST_HALO.azM, phase0: JWST_HALO.phase0, branch: JWST_HALO.branch };
+    // 200 m off the side worth seeing (its table's: JWST's mirrors, SOHO's instruments)
+    const A = P.axes(st.X, st.V, t);
+    const off = scale(unit(add(add(scale(A[0], P.side[0]), A[1], P.side[1]), A[2], P.side[2])), 200 / M_METRES);
+    return { pos: add(st.X, off), vel: st.V, azM: P.halo.azM, phase0: P.halo.phase0, branch: P.halo.branch };
   }
   if (!isLagrangeId(target)) return null;
   if (arrival === "halo" || arrival === "orbit") {
@@ -162,7 +162,7 @@ function solveLM(
 
 /**
  * First-guess departure burn (t1, dv0, tArrive) from a parking orbit or free space to a Lagrange
- * arrival state (Halo point, fixed L-point, or JWST).
+ * arrival state (Halo point, fixed L-point, or a space probe).
  */
 function firstGuessLagrange(
   X: Vec3,
@@ -174,8 +174,8 @@ function firstGuessLagrange(
   altM: number,
   o: PlanOptions,
 ): { t1: number; dv0: Vec3; tArrive: number; phase0: number; azM: number } | null {
-  const isJwst = target === "jwst";
-  const parsed = isJwst ? { primary: "sun", secondary: "earth", index: 2 as const } : parseLagrangeId(target);
+  const probe = isProbe(target) ? PROBES[target] : null;
+  const parsed = parseLagrangeId(probe ? probe.lagrange : target);
   if (!parsed) return null;
 
   const hb = solarBody(home)!;
@@ -189,14 +189,14 @@ function firstGuessLagrange(
   let tof: number;
   if (home === parsed.secondary && parsed.index <= 2) {
     // E.g. Earth orbit -> Sun–Earth L1/L2 (JWST: ~29 days) or Moon orbit -> Earth–Moon L1/L2 (~2 days)
-    const L0 = lagrangeState(isJwst ? "lag:earth:2" : target, t)!;
+    const L0 = lagrangeState(probe ? probe.lagrange : target, t)!;
     const dist = L0.distSecondary;
     const aGuess = (norm(r0) + dist) / 2;
     tof = Math.min(Math.max(Math.PI * Math.sqrt(aGuess ** 3 / hb.mass) * 1.1, 0.4 * DAY), 60 * DAY);
     if (parsed.secondary === "earth" && parsed.primary === "sun") tof = 29 * DAY;
   } else if (home === parsed.primary) {
     // E.g. Earth orbit -> Earth–Moon L1..L5 (~4.2 days) or Sun orbit -> Sun–Earth L2
-    const L0 = lagrangeState(isJwst ? "lag:earth:2" : target, t)!;
+    const L0 = lagrangeState(probe ? probe.lagrange : target, t)!;
     const dist = norm(sub(L0.pos, h0.pos));
     const aGuess = (norm(r0) + dist) / 2;
     tof = Math.PI * Math.sqrt(aGuess ** 3 / hb.mass);
@@ -220,8 +220,8 @@ function firstGuessLagrange(
   // The orbit's amplitude (the one asked, else the point's own — as flown: within the model's range, haloAzOf) and its
   // phase at the arrival
   const tArr0 = t + o.lead + tof;
-  const haloArrival = !isJwst && (arrival === "halo" || arrival === "orbit");
-  const azM = isJwst ? JWST_HALO.azM : haloArrival ? haloAzOf(target, altM).azM : 0;
+  const haloArrival = !probe && (arrival === "halo" || arrival === "orbit");
+  const azM = probe ? probe.halo.azM : haloArrival ? haloAzOf(target, altM).azM : 0;
 
   // Case 1: Local transfer within home's gravity well (Earth -> SE-L1/L2/JWST, Earth -> EM-L1..L5, Moon -> EM-L1/L2)
   const local = home === parsed.primary || (home === parsed.secondary && parsed.index <= 2);
@@ -281,7 +281,7 @@ function firstGuessLagrange(
       }
       return { t1: bestT1, dv0: bestDv, tArrive: bestT1 + tof, phase0, azM, score: bestScore };
     };
-    if (!(haloArrival && parsed.index <= 3)) return scan(isJwst ? JWST_HALO.phase0 : 0);
+    if (!(haloArrival && parsed.index <= 3)) return scan(probe ? probe.halo.phase0 : 0);
     // A Halo arrival: the arrival's phase chosen too — the orbit's clock runs with the pair's synodic angle, so each
     // phase τ at tArr0 has its phase0 (haloPhase0At); twelve tried, the cheapest kept (from LEO to Sun–Earth L2 the
     // insertion where the transfer meets the loop: ≈ 3.3 km/s + 0.4 km/s, against 6.7 + 0.5 at the x–z crossing)
@@ -292,7 +292,7 @@ function firstGuessLagrange(
     }
     return best!;
   }
-  const phase0 = isJwst ? JWST_HALO.phase0 : haloArrival && parsed.index <= 3 ? haloPhase0At(target, tArr0, 0, { azM, branch: -1 }) : 0;
+  const phase0 = probe ? probe.halo.phase0 : haloArrival && parsed.index <= 3 ? haloPhase0At(target, tArr0, 0, { azM, branch: -1 }) : 0;
 
   // Case 2: Heliocentric or non-parking transfer — direct Lambert around the dominant central body
   const central = home === "sun" || !local ? "sun" : home;
@@ -399,25 +399,25 @@ function aimLagrangeBurn(
 }
 
 /**
- * Plans a full N-body transfer to any Lagrange point (`lag:<sec>:<1..5>`) or JWST (`jwst`),
+ * Plans a full N-body transfer to any Lagrange point (`lag:<sec>:<1..5>`) or a space probe (`jwst`, `soho`),
  * with Halo orbit insertion (JWST-style), direct libration-point insertion, or flyby!
  */
 export function planLagrangeTransfer(X: Vec3, V: Vec3, t: number, goal: OurGoal, o: PlanOptions): OurPlanResult {
   const target = goal.target;
-  const isJwst = target === "jwst";
-  if (!isJwst && !isLagrangeId(target)) return { error: `Unknown Lagrange target: ${target}` };
+  const probe = isProbe(target) ? PROBES[target] : null;
+  if (!probe && !isLagrangeId(target)) return { error: `Unknown Lagrange target: ${target}` };
   const home = referenceBody(X, t);
   const guess = firstGuessLagrange(X, V, t, home, target, goal.arrival, goal.altM, o);
-  if (!guess) return { error: `Transfer: no trajectory to ${isJwst ? "JWST" : lagrangeName(target)} found` };
+  if (!guess) return { error: `Transfer: no trajectory to ${probe ? probe.name : lagrangeName(target)} found` };
 
-  const tolKm = isJwst ? 5 : goal.target.startsWith("lag:moon:") ? 50 : 500;
+  const tolKm = probe ? 5 : goal.target.startsWith("lag:moon:") ? 50 : 500;
   // Aim departure burn in full N-body gravity
   let dep = aimLagrangeBurn(X, V, t, guess.t1, guess.dv0, target, goal.arrival, guess.azM, guess.phase0, guess.tArrive, o, true, tolKm);
   if (!dep) {
     // Fallback without time variable if LM hit a planet during time step
     dep = aimLagrangeBurn(X, V, t, guess.t1, guess.dv0, target, goal.arrival, guess.azM, guess.phase0, guess.tArrive, o, false, tolKm * 4);
   }
-  if (!dep) return { error: `Transfer: N-body aim to ${isJwst ? "JWST" : lagrangeName(target)} did not converge` };
+  if (!dep) return { error: `Transfer: N-body aim to ${probe ? probe.name : lagrangeName(target)} did not converge` };
 
   const t1 = dep.t;
   const tArrive = guess.tArrive;
@@ -427,7 +427,7 @@ export function planLagrangeTransfer(X: Vec3, V: Vec3, t: number, goal: OurGoal,
   const sMcc = stateAt(dep.path, tMcc);
   let mccDv: Vec3 = [0, 0, 0];
   let fullPath = dep.path;
-  if (sMcc && dep.missKm > (isJwst ? 0.5 : 10)) {
+  if (sMcc && dep.missKm > (probe ? 0.5 : 10)) {
     const mcc = aimLagrangeBurn(
       sMcc.X,
       sMcc.V,
@@ -441,7 +441,7 @@ export function planLagrangeTransfer(X: Vec3, V: Vec3, t: number, goal: OurGoal,
       tArrive,
       o,
       false,
-      isJwst ? 0.2 : 10,
+      probe ? 0.2 : 10,
     );
     if (mcc && norm(mcc.dv) < 500 * MS) {
       mccDv = mcc.dv;
@@ -467,17 +467,17 @@ export function planLagrangeTransfer(X: Vec3, V: Vec3, t: number, goal: OurGoal,
   ];
 
   const isFlyby = goal.arrival === "flyby";
-  const labelName = isJwst ? "JWST" : lagrangeName(target);
+  const labelName = probe ? probe.name : lagrangeName(target);
   let note = `${kms(norm(dep.dv))} burn in ${days(t1 - t)} · ${labelName} at +${days(tArrive - t1)}`;
 
   if (!isFlyby && sArr) {
     const dvInsertHome = sub(gArr.vel, sArr.V);
     const dvInsert = nodeDvComponents(sArr.X, sArr.V, tArrive, dvInsertHome);
-    const thenMode = isJwst ? "keep" : goal.arrival === "station" ? "keep" : "orbit";
+    const thenMode = probe ? "keep" : goal.arrival === "station" ? "keep" : "orbit";
     nodes.push({ t: tArrive, dv: dvInsert, role: "capture", body: target, then: thenMode as PlanNode["then"] });
-    note += ` · ${isJwst ? "rendezvous" : goal.arrival === "station" ? "insertion" : "Halo insertion"} ${kms(norm(dvInsert))}`;
+    note += ` · ${probe ? "rendezvous" : goal.arrival === "station" ? "insertion" : "Halo insertion"} ${kms(norm(dvInsert))}`;
     // (the amplitude flown, said — and the one asked when the model's range changed it: never silently)
-    if (!isJwst && goal.arrival !== "station") {
+    if (!probe && goal.arrival !== "station") {
       const A = haloAzOf(target, goal.altM);
       note += ` · A_z ${kmTxt(A.azM)}`;
       if (A.clamped) note += ` (asked ${kmTxt(goal.altM)}: valid ${kmTxt(A.minM)}–${kmTxt(A.maxM)})`;
@@ -511,7 +511,7 @@ export function planLagrangeTransfer(X: Vec3, V: Vec3, t: number, goal: OurGoal,
 }
 
 /**
- * In-flight re-aiming for Lagrange / JWST missions (called from refineOurNode):
+ * In-flight re-aiming for Lagrange / probe missions (called from refineOurNode):
  *  - `depart`: re-aims departure onto exact arrival state at m.tArrive
  *  - `mcc`: re-aims mid-course correction in full N-body to hit arrival within kilometres (or drops if < 5 cm/s)
  *  - `capture`: recomputes the exact Halo / Lagrange / JWST velocity-matching insertion burn at m.tArrive
@@ -539,7 +539,7 @@ export function refineLagrangeNode(X: Vec3, V: Vec3, t: number, m: OurMission, n
 
   // depart or mcc
   const tn = Math.max(node.t, t + o.lead);
-  const tolKm = target === "jwst" ? 0.5 : 20;
+  const tolKm = isProbe(target) ? 0.5 : 20;
   const res = aimLagrangeBurn(
     X,
     V,

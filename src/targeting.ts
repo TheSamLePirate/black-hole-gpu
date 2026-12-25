@@ -15,7 +15,7 @@ import { OUR_TARGETS, SYSTEM_BODIES, type OurBody, type Settings, type SystemBod
 import { homeOf, homeToRep, ourState } from "./system/our-side";
 import { M_METRES, seenFrom, solarBody, SOLAR_BODIES } from "./system/solar";
 import { issTrack } from "./system/iss";
-import { JWST_RADIUS_M, jwstTrack } from "./system/jwst";
+import { isProbe, PROBES, probesShown } from "./system/probes";
 import { isLagrangeId, lagrangeIdsFor, lagrangeName, lagrangeState } from "./system/lagrange";
 import { fleet } from "./fleet";
 import { vesselHulls } from "./system/collide";
@@ -53,7 +53,7 @@ export const netTargets: {
  *  traffic, "ais:<mmsi>" a ship at sea, "wing:<k>" a wingman, "ejc:me" the pilot ejected (W5), "cbt:<id>" a fight's aircraft and "msl:<id>" its missile in flight (W6's films) — a Body at run time, as another player's craft is */
 export const isSubject = (b: Body | string) => typeof b === "string" && /^(trf|ais|wing|ejc|cbt|msl|drn):/.test(b);
 /** Any craft one can follow with the camera: the fleet's, the station, JWST, another player's, the traffic's, a ship */
-export const isCraftLike = (b: Body | string) => isCraft(b as Body) || b === "iss" || b === "jwst" || isNetTarget(b) || isSubject(b);
+export const isCraftLike = (b: Body | string) => isCraft(b as Body) || b === "iss" || isProbe(b) || isNetTarget(b) || isSubject(b);
 /** A Lagrange libration point target ("lag:<secondary>:<1..5>") */
 export const isLagrangeTarget = (b: Body | string) => isLagrangeId(b);
 /**
@@ -92,6 +92,7 @@ const NAMES: Record<string, string> = Object.fromEntries(
     edmunds: "Edmunds",
     iss: "ISS",
     jwst: "JWST",
+    soho: "SOHO",
     ranger: "Ranger",
     lander: "Lander",
     endurance: "Endurance",
@@ -118,7 +119,7 @@ export const isOurBody = (b: Body): b is OurBody => (OUR_TARGETS as string[]).in
 export const isCraft = (b: Body): b is VesselId => (VESSEL_IDS as string[]).includes(b);
 /** A target of our universe: a body of the solar system, the space station, JWST, a Lagrange point, a craft of the fleet */
 export const isOurs = (b: Body) =>
-  isOurBody(b) || b === "iss" || b === "jwst" || isLagrangeTarget(b) || isCraft(b) || isNetTarget(b) || isSubject(b);
+  isOurBody(b) || b === "iss" || isProbe(b) || isLagrangeTarget(b) || isCraft(b) || isNetTarget(b) || isSubject(b);
 /** A craft's half-size, for framing and picking [m] (its hull's sphere; before its mesh loads, a guess) */
 export const craftRadius = (b: VesselId) =>
   vesselHulls[b].radius || { ranger: 10, lander: 16, endurance: 40, f35: 9, a320: 25, drone: 0.25 }[b];
@@ -273,7 +274,7 @@ export function bodyRadius(s: Settings, body: Body) {
   if (body === "wormhole") return mouth(s).w.rho;
   if (isOurBody(body)) return solarBody(body)!.radius;
   if (body === "iss") return ISS_RADIUS_M / M_METRES;
-  if (body === "jwst") return JWST_RADIUS_M / M_METRES;
+  if (isProbe(body)) return PROBES[body].radiusM / M_METRES;
   if (isLagrangeTarget(body)) return 25_000e3 / M_METRES;
   if (isCraft(body)) return craftRadius(body) / M_METRES;
   // (another player's craft: a craft's size — not the hole's horizon, the fallback below)
@@ -316,7 +317,7 @@ export function availableBodies(s: Settings, cam: CameraFrame): Body[] {
       ? [
           ...OUR_TARGETS,
           ...(s.iss ? (["iss"] as Body[]) : []),
-          ...(s.jwst ? (["jwst"] as Body[]) : []),
+          ...(probesShown(s) as Body[]),
           ...lagList,
           ...targetCrafts(s),
           ...netTargets.list(),
@@ -350,9 +351,9 @@ export function ourTarget(s: Settings, b: Body, t: number): { pos: Vec3; vel: Ve
     const st = issTrack.peek(t) ?? { X: ourState("earth", t).pos, V: ourState("earth", t).vel };
     return { pos: st.X, vel: st.V, radius: ISS_RADIUS_M / M_METRES, mass: 0 };
   }
-  if (b === "jwst") {
-    const st = jwstTrack.peek(t) ?? { X: ourState("earth", t).pos, V: ourState("earth", t).vel };
-    return { pos: st.X, vel: st.V, radius: JWST_RADIUS_M / M_METRES, mass: 0 };
+  if (isProbe(b)) {
+    const st = PROBES[b].track.peek(t) ?? { X: ourState("earth", t).pos, V: ourState("earth", t).vel };
+    return { pos: st.X, vel: st.V, radius: PROBES[b].radiusM / M_METRES, mass: 0 };
   }
   if (isLagrangeTarget(b)) {
     const L = lagrangeState(String(b), t);
@@ -589,7 +590,7 @@ export function pick(s: Settings, cam: CameraFrame, look: Vec3, time: number): B
       "wormhole",
       ...OUR_TARGETS,
       ...(s.iss ? ["iss"] : []),
-      ...(s.jwst ? ["jwst"] : []),
+      ...probesShown(s),
       ...targetCrafts(s),
       ...netTargets.list(),
       ...craftSubjects.list(),

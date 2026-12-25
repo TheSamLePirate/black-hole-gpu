@@ -10,13 +10,13 @@
 // the same orbit); within 50 km of the player's spacecraft, integrated with the game's own full
 // N-body `gravityHome` (velocity Verlet, same fall as the ship: zero relative drift during formation
 // flight or station-keeping). The tracker has one writer, the simulation's step (controller/
-// stationkeep.ts jwstFollow, from sim.ts); the renderer, the maps, the HUD and the station keeping
+// stationkeep.ts probesFollow, from sim.ts); the renderer, the maps, the HUD and the station keeping
 // read it with `peek`.
 
 import type { Vec3 } from "../physics";
-import { add, cross, dot, len, lin, scale, sub, unit } from "../math/vec3";
+import { add, cross, dot, len, scale, sub, unit } from "../math/vec3";
 import { M_METRES, M_SECONDS, solarState } from "./solar";
-import { gravityHome } from "./our-side";
+import { ProbeTracker } from "./probe-track";
 import { haloOrbitLoop, haloState, type HaloParams } from "./lagrange";
 
 /** JWST's bounding sphere half-span for framing, picking, and shadow map [m]. */
@@ -28,9 +28,6 @@ export const JWST_HALO: HaloParams = {
   branch: -1,
   phase0: 0.45,
 };
-
-const C_KMS = 299792.458;
-const M_S = M_METRES / (C_KMS * 1e3);
 
 /** JWST's deterministic Halo orbit state at scene time `t` [M] in the home frame [M, c]. */
 export function jwstOrbit(t: number): { X: Vec3; V: Vec3 } | null {
@@ -75,62 +72,10 @@ export function jwstAxes(X: Vec3, _V: Vec3, t: number): [Vec3, Vec3, Vec3] {
   return [ex, ey, ez];
 }
 
-/**
- * JWST tracker (mirrors IssTracker in iss.ts):
- * Deterministic Halo orbit afar; within 50 km of the player's craft, flown by velocity Verlet in
- * `gravityHome` so relative motion during rendezvous / station-keeping is exact.
- */
-export class JwstTracker {
-  private st: { t: number; X: Vec3; V: Vec3 } | null = null;
-  near = false;
-  anchors = 0;
-
-  state(t: number, ship: Vec3 | null): { X: Vec3; V: Vec3 } | null {
-    const h = jwstOrbit(t);
-    if (!h) return null;
-    const d = ship ? len(sub(ship, h.X)) * M_METRES : Infinity;
-    if (d > (this.near ? 60e3 : 50e3)) {
-      this.near = false;
-      this.st = null;
-      return h;
-    }
-    this.near = true;
-    const st = this.st;
-    if (st && t < st.t && (st.t - t) * M_S < 300) return this.flown(st, t);
-    if (!st || t < st.t || (t - st.t) * M_S > 3600) {
-      this.anchors++;
-      this.st = { t, X: h.X, V: h.V };
-      return this.st;
-    }
-    this.st = this.flown(st, t);
-    return this.st;
-  }
-
-  last() {
-    return this.st;
-  }
-
-  peek(t: number): { X: Vec3; V: Vec3 } | null {
-    const st = this.st;
-    if (this.near && st && Math.abs(t - st.t) * M_S < 3600) return this.flown(st, t);
-    return jwstOrbit(t);
-  }
-
-  private flown(st: { t: number; X: Vec3; V: Vec3 }, t1: number) {
-    const span = t1 - st.t;
-    if (span === 0) return st;
-    const n = Math.max(1, Math.ceil((Math.abs(span) * M_S) / 10));
-    const h = span / n;
-    let { X, V, t } = st;
-    let a = gravityHome(X, t).acc;
-    for (let i = 0; i < n; i++) {
-      V = lin(V, 1, a, h / 2);
-      X = lin(X, 1, V, h);
-      t += h;
-      a = gravityHome(X, t).acc;
-      V = lin(V, 1, a, h / 2);
-    }
-    return { t: t1, X, V };
+/** JWST's tracker (probe-track.ts: its Halo afar, flown in the game's gravity within 50 km of the player's craft). */
+export class JwstTracker extends ProbeTracker {
+  constructor() {
+    super(jwstOrbit);
   }
 }
 

@@ -15,7 +15,7 @@ import { mouth } from "../../wormhole";
 import { isco, horizon, photonOrbits } from "../../physics";
 import { OUR_COLOURS } from "../hudkit";
 import { issAxes, issOrbit, issTrack } from "../../system/iss";
-import { jwstHaloLoop, jwstTrack } from "../../system/jwst";
+import { isProbe, PROBE_IDS, PROBES } from "../../system/probes";
 import {
   defaultHaloAzM,
   haloOrbitLoop,
@@ -38,12 +38,12 @@ import { t } from "../../i18n";
 
 const isCraftId = (id: string): id is VesselId => (VESSEL_IDS as readonly string[]).includes(id);
 /** a craft of the map: the station, JWST, the fleet's, another player's (R6) */
-export const isMapCraft = (id: string) => id === "iss" || id === "jwst" || isCraftId(id) || isNetTarget(id);
+export const isMapCraft = (id: string) => id === "iss" || isProbe(id) || isCraftId(id) || isNetTarget(id);
 
 /** A place in our universe's home frame at t: a body of the solar system's, the space station's, JWST's, a Lagrange point's, a craft's. */
 export function ourPos(id: string, t: number): V3 {
   if (id === "iss") return (issTrack.peek(t)?.X ?? solarState("earth", t).pos) as V3;
-  if (id === "jwst") return (jwstTrack.peek(t)?.X ?? solarState("earth", t).pos) as V3;
+  if (isProbe(id)) return (PROBES[id].track.peek(t)?.X ?? solarState("earth", t).pos) as V3;
   if (isLagrangeId(id)) return (lagrangeState(id, t)?.pos ?? solarState("earth", t).pos) as V3;
   // (another player's: where his samples have him — a coasting craft along its orbit)
   if (isNetTarget(id)) return (netTargets.state(id as Body, t)?.pos ?? solarState("earth", t).pos) as V3;
@@ -192,7 +192,7 @@ function cachedOrbit(key: string, t0: number, make: () => V3[], maxDt: number): 
 export function ourScene(
   t0: number,
   mouthRadius = 0.05,
-  o: { lagrange?: boolean; jwst?: boolean; target?: string; focus?: string | null } = {},
+  o: { lagrange?: boolean; jwst?: boolean; soho?: boolean; target?: string; focus?: string | null } = {},
 ): MapScene {
   budget = 3;
   const bodies: MapBody[] = [];
@@ -303,25 +303,27 @@ export function ourScene(
       period: T,
     });
   }
-  // JWST on its Southern Halo orbit around Sun–Earth L2
-  if (o.jwst !== false) {
-    const jw = jwstTrack.peek(t0);
+  // the space probes on their Halo orbits: JWST about Sun–Earth L2, SOHO about L1
+  for (const pid of PROBE_IDS) {
+    if (o[pid] === false) continue;
+    const P = PROBES[pid];
+    const jw = P.track.peek(t0);
     if (jw) {
-      const halo = jwstHaloLoop(t0, 72) as V3[];
+      const halo = P.loop(t0, 72) as V3[];
       bodies.push({
-        id: "jwst",
-        name: "JWST",
+        id: pid,
+        name: P.name,
         kind: "craft",
         parent: "earth",
         pos: jw.X as V3,
-        radius: 12 / M_METRES,
-        col: "255, 212, 95",
+        radius: P.radiusM / M_METRES,
+        col: P.colour,
         pole: Z,
         soi: 0,
         orbit: halo,
         orbitOff: [0, 0, 0],
         light: "sun",
-        period: (178 * 86400) / M_SECONDS,
+        period: (P.periodDays * 86400) / M_SECONDS,
       });
     }
   }
@@ -343,7 +345,8 @@ export function ourScene(
         const stable = !!stab?.linearlyStable;
         const col = stable ? "105, 235, 175" : ls.index >= 4 ? "255, 130, 120" : "255, 196, 92";
         const showHalo =
-          ls.index <= 2 && (lid === "lag:earth:2" || lid === o.target || lid === o.focus || o.focus === sec || o.target === "jwst");
+          ls.index <= 2 &&
+          (lid === "lag:earth:2" || lid === o.target || lid === o.focus || o.focus === sec || o.target === "jwst" || o.target === "soho");
         const halo = showHalo ? (haloOrbitLoop(lid, t0, { azM: defaultHaloAzM(lid, t0), branch: -1 }, 64) as V3[]) : undefined;
         bodies.push({
           id: lid,

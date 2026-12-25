@@ -6,11 +6,16 @@
 // run alone, by its content — 13 Nov 2026)
 import deUrl from "../../assets/ephemeris/de440.bin" with { type: "file" };
 import jupUrl from "../../assets/ephemeris/jup365.bin" with { type: "file" };
+import sohoUrl from "../../assets/soho/orbit.bin" with { type: "file" };
+
+const whole = (u: string) => (typeof location === "undefined" ? u : new URL(u, location.href).href);
+/** SOHO's flown trajectory (scripts/build-soho-orbit.ts: 480 kB, wanted when the probe is shown) */
+export const sohoOrbitUrl = () => whole(sohoUrl);
 
 /** The files' URLs: DE440 (the planets, the Moon: 3.3 MB) and JUP365 (Jupiter's centre and its Galilean
  *  moons: 7.5 MB, wanted only about Jupiter — the page fetches it after its first image elsewhere). */
 export function ephemerisUrls(which: readonly ("de" | "jup")[] = ["de", "jup"]): string[] {
-  return which.map((k) => (k === "de" ? deUrl : jupUrl)).map((u) => (typeof location === "undefined" ? u : new URL(u, location.href).href));
+  return which.map((k) => (k === "de" ? deUrl : jupUrl)).map(whole);
 }
 
 /** Jupiter and its moons named (a scene's or a save's) — JUP365 then wanted before the scene is placed. */

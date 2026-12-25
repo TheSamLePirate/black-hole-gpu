@@ -105,6 +105,7 @@ export type Target =
   | OurBody
   | "iss"
   | "jwst"
+  | "soho"
   | "ranger"
   | "lander"
   | "endurance"
@@ -257,6 +258,7 @@ export interface Settings extends DroneTuning {
   diskHaze: number; // the scattering mist over the volumetric disk (0: none)
   iss: boolean; // the International Space Station on its real orbit, near the Earth
   jwst: boolean; // the James Webb Space Telescope on its Sun–Earth L2 Halo orbit
+  soho: boolean; // the SOHO solar observatory where it really flew, about the Sun–Earth L1
   endurance: boolean; // the Endurance on an orbit around the hole (cinematic scale)
   enduranceOrbit: number; // its orbit's radius [M]
   endurancePhase: number; // where on it at t = 0 [deg]
@@ -762,6 +764,7 @@ export function defaultSettings(): Settings {
     diskHaze: 0,
     iss: true,
     jwst: true,
+    soho: true,
     endurance: false,
     enduranceOrbit: 24,
     endurancePhase: 0,
@@ -2333,6 +2336,7 @@ export const SETTING_KIND: Record<keyof Settings, SettingKind> = {
   diskHaze: "scene",
   iss: "scene",
   jwst: "scene",
+  soho: "scene",
   endurance: "scene",
   enduranceOrbit: "scene",
   endurancePhase: "scene",

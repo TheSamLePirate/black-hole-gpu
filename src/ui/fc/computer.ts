@@ -31,6 +31,7 @@ import type { KerrOrbit } from "../../fc/kerr-ops";
 import { alignOverSite, firstReachable, sitePasses, type Pass, type SiteTrack } from "../../fc/land-ops";
 import { horizon, isco } from "../../physics";
 import { defaultHaloAzM, haloAzRangeM, isLagrangeId, lagrangeStability, lagrangeStabilityText } from "../../system/lagrange";
+import { isProbe, PROBES } from "../../system/probes";
 import { BODY_NAMES } from "../../targeting";
 import { G0 } from "../../units";
 import { store } from "../../util/storage";
@@ -673,7 +674,7 @@ export class FlightComputer {
     const dest = T.list.find((x) => x.id === M.target)!;
     const craft = dest.id === "iss" || (VESSEL_IDS as string[]).includes(dest.id);
     const isLag = isLagrangeId(dest.id);
-    const isJwst = dest.id === "jwst";
+    const probe = isProbe(dest.id) ? PROBES[dest.id] : null;
     const fields: HTMLElement[] = [];
     let help = "";
     if (T.universe === "ours" && isLag) {
@@ -722,9 +723,11 @@ export class FlightComputer {
       help = st
         ? tf("{0} — N-body transfer & insertion burn, then Halo orbit autopilot / station-keeping", lagrangeStabilityText(st))
         : t("N-body transfer & insertion burn into a 3D Halo orbit (JWST-style) or libration point hold");
-    } else if (T.universe === "ours" && isJwst) {
-      help = t(
-        "N-body transfer from orbit to the James Webb Space Telescope on its Sun–Earth L2 Southern Halo orbit (200 m standoff, then station-keeping)",
+    } else if (T.universe === "ours" && probe) {
+      help = tf(
+        "N-body transfer from orbit to {0} on its Halo orbit about {1} (200 m standoff, then station-keeping)",
+        probe.name,
+        t(probe.place),
       );
     } else if (T.universe === "ours" && !craft && dest.id !== "wormhole") {
       if (M.arrival === "halo" || M.arrival === "station") M.arrival = "orbit";
@@ -780,7 +783,7 @@ export class FlightComputer {
       void this.host
         .missionPlan({
           target: M.target,
-          arrival: isJwst ? "station" : M.arrival,
+          arrival: probe ? "station" : M.arrival,
           altKm: isLag ? M.haloKm : M.altKm,
           retKm: M.retKm,
           orbit: M.orbit,
