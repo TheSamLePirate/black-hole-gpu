@@ -7,6 +7,7 @@ import { sceneOf, sohoOrbit } from "../system/soho";
 import { utcOf } from "../system/solar";
 import { CHAPTERS } from "./chapters";
 import { SOHO_CARDS, sohoCard } from "./instruments";
+import { LIVE_LAYERS, liveLayer } from "./live";
 import type { SohoRecords } from "./records";
 import { eventAt, SOHO_EVENTS } from "./timeline";
 import { SohoVisit, type VisitHost } from "./visit";
@@ -108,6 +109,15 @@ export class SohoApi {
     return this.visit.goDate(ms) ? null : "before its launch, 2 December 1995";
   }
 
+  /** The Sun as it sees it at a date (UTC ms; none: the date it is), through a layer of its pictures (soho/live.ts). */
+  async sun(ms?: number, layer?: string): Promise<string | null> {
+    if (layer !== undefined && !liveLayer(layer)) return `no layer ${layer}: ${LIVE_LAYERS.map((l) => l.id).join(", ")}`;
+    const why = ms === undefined ? (this.visit.mode === "off" ? await this.start("sun") : null) : await this.goDate(ms);
+    if (why) return why;
+    this.visit.sun(true, layer);
+    return null;
+  }
+
   /** What is known of a date. */
   async at(ms: number): Promise<SohoDate> {
     await this.data();
@@ -134,6 +144,8 @@ export class SohoApi {
       ...s,
       loading: this.loading,
       on: s.mode !== "off",
+      /** its own look at the Sun, and the picture over it */
+      sun: s.mode === "free" && v.free.sun ? v.layer : null,
       chapterId: s.mode === "off" ? null : c.id,
       shotId: v.now?.id ?? null,
       utc: new Date(utcOf(this.game.time())).toISOString(),

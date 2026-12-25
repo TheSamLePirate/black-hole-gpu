@@ -10,6 +10,7 @@ import { CHAPTERS } from "../soho/chapters";
 import { SOHO_BURNS, SOHO_KEYHOLES, SOHO_ROLLS } from "../soho/data";
 import { SOHO_IMAGES, type SohoImage, type SohoLayer } from "../soho/images";
 import { SOHO_CARDS, sohoCard } from "../soho/instruments";
+import { LIVE_LAYERS, liveHour, liveLayer, liveUrl, noPicture } from "../soho/live";
 import { partAt } from "../soho/pose";
 import type { SohoRecords } from "../soho/records";
 import { eventAt, SOHO_EVENTS } from "../soho/timeline";
@@ -31,6 +32,31 @@ const NAMES: Record<SohoLayer, string> = {
   mdiMag: "MDI",
   mdiInt: "MDI",
 };
+/** what each layer shows, for its button */
+const SHOWS: Record<SohoLayer, string> = {
+  mdiInt: "Surface",
+  mdiMag: "Magnetic field",
+  eit304: "80,000 K",
+  eit171: "1 million K",
+  eit195: "1.5 million K",
+  eit284: "2 million K",
+  c2: "Inner corona",
+  c3: "Outer corona",
+};
+const STEPS = ["−1 year", "−1 month", "−1 day", "+1 day", "+1 month", "+1 year"] as const;
+/** a date moved by a step of the buttons */
+export function stepDate(ms: number, step: (typeof STEPS)[number]): number {
+  const d = new Date(ms);
+  const k = step.startsWith("−") ? -1 : 1;
+  if (step.endsWith("day")) return ms + k * 86400e3;
+  // (a month's last days kept within the month gone to)
+  const day = d.getUTCDate();
+  d.setUTCDate(1);
+  if (step.endsWith("month")) d.setUTCMonth(d.getUTCMonth() + k);
+  else d.setUTCFullYear(d.getUTCFullYear() + k);
+  d.setUTCDate(Math.min(day, new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate()));
+  return d.getTime();
+}
 const HEAT: Partial<Record<SohoLayer, string>> = {
   eit304: "80 000 K",
   eit171: "1 000 000 K",
@@ -116,6 +142,19 @@ export class SohoVisitUi {
     { type: "button", "data-testid": "soho-fill", title: t("A soft light by the camera: in truth the shaded sides are black") },
     t("Fill light"),
   );
+  private bSun = h("button", { type: "button", "data-testid": "soho-sun" }, t("The Sun that day"));
+  /** its look at the Sun on any date: the layers, the date's steps */
+  private sun = h("div", { class: "sv-sun", hidden: true, "data-testid": "soho-sun-bar" });
+  private layers = new Map<string, HTMLButtonElement>();
+  /** the picture asked of Helioviewer: the one shown, the one on its way, the address that failed */
+  private live: { shown: HTMLImageElement | null; next: HTMLImageElement | null; failed: string; asked: string; since: number } = {
+    shown: null,
+    next: null,
+    failed: "",
+    asked: "",
+    since: 0,
+  };
+  private capKey = "";
   private imgs = new Map<string, HTMLImageElement>();
   private unEscape: (() => void) | null = null;
   private seen = -1;
@@ -139,6 +178,27 @@ export class SohoVisitUi {
     this.bFree.onclick = () => (visit.mode === "free" ? visit.toggle() : visit.hold());
     this.bApart.onclick = () => visit.setExplode(visit.explode < 0.5);
     this.bFill.onclick = () => visit.setFill(!visit.fill);
+    this.bSun.onclick = () => visit.sun(!(visit.mode === "free" && visit.free.sun));
+    const chips = h("div", { class: "sv-row", role: "group", "aria-label": t("What the picture shows") });
+    for (const l of LIVE_LAYERS) {
+      const x = h(
+        "button",
+        { type: "button", title: NAMES[l.id], onclick: () => visit.sun(true, l.id), "data-testid": `soho-layer-${l.id}` },
+        t(SHOWS[l.id]),
+      );
+      this.layers.set(l.id, x);
+      chips.append(x);
+    }
+    const steps = h("div", { class: "sv-row", role: "group", "aria-label": t("Another date") });
+    for (const s of STEPS)
+      steps.append(
+        h(
+          "button",
+          { type: "button", onclick: () => host.goDate(stepDate(utcOf(host.time()), s)), "data-testid": `soho-step-${STEPS.indexOf(s)}` },
+          t(s),
+        ),
+      );
+    this.sun.append(chips, steps);
     const bar = h("nav", { class: "sv-chapters", "aria-label": t("Chapters") });
     CHAPTERS.forEach((c, i) => {
       const x = h(
@@ -165,6 +225,7 @@ export class SohoVisitUi {
       this.bFree,
       bInstr,
       bDates,
+      this.bSun,
       this.bApart,
       this.bFill,
       h("button", { type: "button", onclick: () => visit.stop(), "data-testid": "soho-leave" }, t("Leave")),
@@ -182,7 +243,7 @@ export class SohoVisitUi {
       this.data,
       this.side,
       this.list,
-      h("div", { class: "sv-bar" }, bar, row),
+      h("div", { class: "sv-bar" }, this.sun, bar, row),
       this.veil,
     );
     this.el.style.zIndex = String(Z.windowMax);
@@ -277,6 +338,7 @@ export class SohoVisitUi {
         this.open(null);
         this.sky.replaceChildren();
         this.imgs.clear();
+        this.live = { shown: null, next: null, failed: "", asked: "", since: 0 };
         this.shotKey = "";
       }
     }
@@ -335,6 +397,14 @@ export class SohoVisitUi {
     this.bFree.classList.toggle("on", free);
     this.bApart.classList.toggle("on", v.explode > 0.5);
     this.bFill.classList.toggle("on", v.fill);
+    const sun = free && v.free.sun;
+    this.bSun.classList.toggle("on", sun);
+    this.sun.hidden = !sun;
+    this.el.classList.toggle("sun", sun);
+    for (const [id, x] of this.layers) {
+      x.classList.toggle("on", id === v.layer);
+      x.setAttribute("aria-pressed", String(id === v.layer));
+    }
     const card = v.card ? sohoCard(v.card) : null;
     this.side.hidden = !card;
     if (card) {
@@ -388,6 +458,8 @@ export class SohoVisitUi {
   private pictures(eye: ScriptedEye | null, ms: number) {
     const v = this.visit;
     const s = v.now!;
+    if (eye && v.mode === "free" && v.free.sun) return this.thatDay(eye, ms);
+    for (const el of [this.live.shown, this.live.next]) if (el) el.style.opacity = "0";
     const want = eye ? this.wanted(ms) : [];
     this.sky.classList.toggle("on", want.length > 0);
     this.cap.classList.toggle("on", want.length > 0);
@@ -397,6 +469,28 @@ export class SohoVisitUi {
     for (const i of set) this.image(i);
     this.sky.classList.toggle("disc", want[0]!.img.layer !== "c2" && want[0]!.img.layer !== "c3");
     this.sky.classList.toggle("cut", s.img !== "day" && s.img !== "cycle");
+    const lay = this.onSun(eye);
+    const shown = new Set(want.map((w) => w.img.url));
+    for (const [url, el] of this.imgs) if (!shown.has(url)) el.style.opacity = "0";
+    want.forEach((w, i) => {
+      const el = this.image(w.img);
+      lay(el, w.img.field);
+      el.style.opacity = String(w.a);
+      // (each coronagraph's picture inside the hole of the one before: C2 to its six radii, the disc to its limb)
+      el.dataset.fit = i === 0 ? "" : w.img.layer;
+    });
+    const top = want[want.length - 1]!.img;
+    const names = want.map((w) => NAMES[w.img.layer]).join(" + ");
+    const when = new Date(top.t * 1e3).toISOString().slice(0, 16).replace("T", " ");
+    this.caption(`${names}${want.length === 1 && HEAT[top.layer] ? ` · ${HEAT[top.layer]}` : ""}`, `${when} UTC`);
+  }
+  private caption(what: string, when: string) {
+    if (this.capKey === what + when) return;
+    this.capKey = what + when;
+    this.cap.replaceChildren(what, h("em", {}, when), h("em", {}, "SOHO (ESA & NASA) · Helioviewer"));
+  }
+  /** Lays a picture of a field [arcsec] over the Sun, its up the Sun's north. */
+  private onSun(eye: ScriptedEye): (el: HTMLImageElement, field: number) => void {
     const H = this.el.clientHeight || innerHeight;
     const W = this.el.clientWidth || innerWidth;
     const f = H / 2 / Math.tan((eye.fov * Math.PI) / 360);
@@ -409,27 +503,71 @@ export class SohoVisitUi {
     // (its up is the Sun's north, as its pictures')
     const n = solarNorth(eye.fwd);
     const turn = Math.atan2(dot(n, right), dot(n, eye.up));
-    const shown = new Set(want.map((w) => w.img.url));
-    for (const [url, el] of this.imgs) if (!shown.has(url)) el.style.opacity = "0";
-    want.forEach((w, i) => {
-      const el = this.image(w.img);
-      const side = 2 * f * Math.tan((w.img.field / 2 / 3600) * (Math.PI / 180));
+    return (el, field) => {
+      const side = 2 * f * Math.tan((field / 2 / 3600) * (Math.PI / 180));
       el.style.width = el.style.height = `${side.toFixed(1)}px`;
       el.style.left = `${(cx - side / 2).toFixed(1)}px`;
       el.style.top = `${(cy - side / 2).toFixed(1)}px`;
       el.style.transform = `rotate(${turn.toFixed(4)}rad)`;
-      el.style.opacity = String(w.a);
-      // (each coronagraph's picture inside the hole of the one before: C2 to its six radii, the disc to its limb)
-      el.dataset.fit = i === 0 ? "" : w.img.layer;
-    });
-    const top = want[want.length - 1]!.img;
-    const names = want.map((w) => NAMES[w.img.layer]).join(" + ");
-    const when = new Date(top.t * 1e3).toISOString().slice(0, 16).replace("T", " ");
-    this.cap.replaceChildren(
-      `${names}${want.length === 1 && HEAT[top.layer] ? ` · ${HEAT[top.layer]}` : ""}`,
-      h("em", {}, `${when} UTC`),
-      h("em", {}, "SOHO (ESA & NASA) · Helioviewer"),
-    );
+    };
+  }
+  /** The visitor's date: the picture nearest it, asked of Helioviewer once the date stops moving; the one before shown until it is in. */
+  private thatDay(eye: ScriptedEye, ms: number) {
+    const v = this.visit;
+    const L1 = this.live;
+    const layer = liveLayer(v.layer)!;
+    const now = performance.now();
+    const url = liveUrl(layer, ms) ?? "";
+    for (const el of this.imgs.values()) el.style.opacity = "0";
+    if (url !== L1.asked) {
+      L1.asked = url;
+      L1.since = now;
+      L1.next?.remove();
+      L1.next = null;
+    }
+    if (url && !L1.next && L1.shown?.src !== new URL(url).href && L1.failed !== url && now - L1.since > 350) {
+      const el = h("img", { alt: "", decoding: "async", dataset: { field: String(layer.field), layer: layer.id } });
+      el.onload = () => {
+        if (L1.next !== el) return;
+        L1.shown?.remove();
+        L1.shown = el;
+        L1.next = null;
+      };
+      el.onerror = () => {
+        if (L1.next !== el) return;
+        L1.failed = url;
+        L1.next = null;
+        el.remove();
+      };
+      el.src = url;
+      el.style.opacity = "0";
+      L1.next = el;
+      this.sky.append(el);
+    }
+    const lay = this.onSun(eye);
+    const el = L1.shown;
+    // (another layer's, or none for the date: not shown for what it is not)
+    const good = !!el && !!url && el.dataset.layer === layer.id;
+    if (el) {
+      lay(el, Number(el.dataset.field));
+      el.style.opacity = good ? (L1.next ? "0.55" : "1") : "0";
+      el.dataset.fit = "";
+    }
+    this.sky.classList.add("on", "cut");
+    this.sky.classList.toggle("disc", layer.id !== "c2" && layer.id !== "c3");
+    this.cap.classList.add("on");
+    const none = noPicture(layer, ms);
+    const day = new Date(liveHour(ms)).toISOString().slice(0, 10);
+    const said = none
+      ? { before: t("This instrument has not begun yet"), after: t("This instrument has ended"), off: t("Its instruments were off then") }[
+          none
+        ]
+      : L1.failed === url
+        ? t("Helioviewer does not answer")
+        : good && !L1.next
+          ? tf("the picture nearest {0}", day)
+          : t("Asking Helioviewer…");
+    this.caption(`${NAMES[layer.id]}${HEAT[layer.id] ? ` · ${HEAT[layer.id]}` : ""}`, said);
   }
   private image(i: SohoImage): HTMLImageElement {
     let el = this.imgs.get(i.url);
@@ -467,9 +605,12 @@ export class SohoVisitUi {
     g.lineCap = "round";
     g.textBaseline = "middle";
     const free = v.mode === "free";
-    if (free || s.explode) this.names(g, at, time, dpr, W, H);
+    if ((free && !v.free.sun) || s.explode) this.names(g, at, time, dpr, W, H);
     if (s.path && !free) this.way(g, at, time, dpr);
-    if (!free && s.frame === "eye" && s.img && this.wanted(utcOf(time)).some((w) => w.img.layer === "c3") && eye.fov > 8) {
+    const c3 = free
+      ? v.free.sun && v.layer === "c3"
+      : s.frame === "eye" && !!s.img && this.wanted(utcOf(time)).some((w) => w.img.layer === "c3");
+    if (c3 && eye.fov > 8) {
       for (const id of PLANETS) {
         const [x, y, z] = at(solarState(id, time).pos);
         if (z <= 0 || Math.hypot(x - W / 2, y - H / 2) > 0.48 * H) continue;
@@ -639,7 +780,7 @@ export class SohoVisitUi {
   /** What it measured about the date, the rolls, the loss's clock. */
   private figures(ms: number) {
     const v = this.visit;
-    const kind = v.mode === "guided" ? v.now!.data : undefined;
+    const kind = v.mode === "guided" ? v.now!.data : v.free.sun ? "cme" : undefined;
     const R = this.host.records();
     const n = (x: number, d = 0) => x.toLocaleString(lang, { maximumFractionDigits: d });
     const chart = (vals: (number | null)[], log = false) => {
@@ -720,7 +861,7 @@ export class SohoVisitUi {
         ];
       } else if (kind === "cme") {
         const c = R.recent(ms, 6, 1)[0];
-        const long = v.now!.id === "cycle";
+        const long = v.mode === "guided" && v.now!.id === "cycle";
         kids = [
           h("h4", {}, t("Coronal mass ejections catalogued")),
           big(n(R.cmesUntil(ms)), long ? "" : c?.speed ? tf("the last at {0} km/s", n(c.speed)) : ""),

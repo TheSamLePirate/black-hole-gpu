@@ -4680,7 +4680,7 @@ export function gameTools(h: GameHost): Tool[] {
       // (PLAN-SOHO-AAA, 25 Dec 2026: the same verbs as __bh.soho.tour and the visit's buttons)
       name: "soho",
       description:
-        "SOHO, the solar observatory at the Sun-Earth L1 point, and its documentary visit (its real trajectory from JPL Horizons, its model, its own pictures and measurements). status: the visit's state and its chapters; visit (chapter: its number or id; none: the first): begins it — it sets the game aside and gives it back at the end — or goes to a chapter; pause, resume, next, previous; free: the camera to the player; instrument (id: golf, virgo, mdi, sumer, cds, eit, uvcs, lasco, swan, celias, costep, erne, antenna, thrusters, trackers, arrays; none: the whole probe): shown in the visit, with its card; read (id): that card's words, without showing it; exploded (on); date (utc, ISO): the visit's camera before the probe on that date; data (utc): what that date had — the solar wind, the protons, the eruptions, the mission's last event; events: the mission's chronology; leave: ends the visit, the game as it was.",
+        "SOHO, the solar observatory at the Sun-Earth L1 point, and its documentary visit (its real trajectory from JPL Horizons, its model, its own pictures and measurements). status: the visit's state and its chapters; visit (chapter: its number or id; none: the first): begins it — it sets the game aside and gives it back at the end — or goes to a chapter; pause, resume, next, previous; free: the camera to the player; instrument (id: golf, virgo, mdi, sumer, cds, eit, uvcs, lasco, swan, celias, costep, erne, antenna, thrusters, trackers, arrays; none: the whole probe): shown in the visit, with its card; read (id): that card's words, without showing it; exploded (on); date (utc, ISO): the visit's camera before the probe on that date; sun (utc: none for the visit's date; layer: mdiInt the surface, mdiMag its magnetic field, eit304 80 000 K, eit171 1 million, eit195 1.5 million, eit284 2 million, c2 and c3 the corona): SOHO's own picture nearest that date, shown over the Sun; data (utc): what that date had — the solar wind, the protons, the eruptions, the mission's last event; events: the mission's chronology; leave: ends the visit, the game as it was.",
       params: {
         action: {
           type: "string",
@@ -4696,6 +4696,7 @@ export function gameTools(h: GameHost): Tool[] {
             "read",
             "exploded",
             "date",
+            "sun",
             "data",
             "events",
             "leave",
@@ -4705,6 +4706,7 @@ export function gameTools(h: GameHost): Tool[] {
         id: { type: "string", maxLength: 16 },
         utc: { type: "string", maxLength: 32 },
         on: { type: "boolean" },
+        layer: { type: "string", enum: ["mdiInt", "mdiMag", "eit304", "eit171", "eit195", "eit284", "c2", "c3"] },
       },
       required: ["action"],
       run: act(async (a) => {
@@ -4733,6 +4735,8 @@ export function gameTools(h: GameHost): Tool[] {
           }
           case "date":
             return said(await V.goDate(ms()));
+          case "sun":
+            return said(await V.sun(a.utc === undefined ? undefined : ms(), a.layer === undefined ? undefined : String(a.layer)));
           case "data":
             return V.at(ms());
           case "events":

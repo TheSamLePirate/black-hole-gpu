@@ -15,7 +15,7 @@ import { beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { CHAPTERS } from "../../src/soho/chapters";
 import { sohoCard } from "../../src/soho/instruments";
 import { SOHO_LOOK, type SohoLook } from "../../src/soho/pose";
-import { EV, FREE_FAR, FREE_NEAR, SEEN, SohoVisit, type VisitState } from "../../src/soho/visit";
+import { EV, FREE_FAR, FREE_NEAR, SEEN, SUN_FAR, SUN_NEAR, SohoVisit, type VisitState } from "../../src/soho/visit";
 import { addSohoOrbit, sceneOf, SOHO_T, sohoOrbit } from "../../src/system/soho";
 import { M_METRES, utcOf } from "../../src/system/solar";
 import type { ScriptedEye } from "../../src/controls";
@@ -126,6 +126,10 @@ const ACTIONS: ExploreSpec<World>["actions"] = [
   { id: "wheel:in", run: (w) => w.v.turn(0, 0, 1e-4) },
   { id: "date:2013", run: (w) => w.v.goDate(Date.UTC(2013, 10, 28)) },
   { id: "date:before", run: (w) => w.v.goDate(Date.UTC(1995, 0, 1)) },
+  { id: "sun", run: (w) => w.v.sun(true) },
+  { id: "sun:c3", run: (w) => w.v.sun(true, "c3") },
+  { id: "sun:unknown", run: (w) => w.v.sun(true, "xray") },
+  { id: "sun:off", run: (w) => w.v.sun(false) },
   // (the shot to its end, its line still being said; then the line over)
   { id: "to-end", run: (w) => frames(w, (w.v.now?.d ?? 1) + 0.5) },
   {
@@ -137,13 +141,26 @@ const ACTIONS: ExploreSpec<World>["actions"] = [
   },
 ];
 
-type Before = VisitState & { ms: number; az: number; version: number; frame?: string; apart: number; eye: ScriptedEye | null };
+type Before = VisitState & {
+  ms: number;
+  az: number;
+  version: number;
+  frame?: string;
+  sun: boolean;
+  layer: string;
+  sunFov: number;
+  apart: number;
+  eye: ScriptedEye | null;
+};
 const before = (w: World): Before => ({
   ...w.v.state(),
   ms: w.ms,
   az: w.v.free.az,
   version: w.v.version,
   frame: w.v.now?.frame,
+  sun: w.v.mode === "free" && w.v.free.sun,
+  layer: w.v.layer,
+  sunFov: w.v.free.sunFov,
   apart: w.v.shownExplode,
   eye: w.eye?.(sceneOf(w.ms)) ?? null,
 });
@@ -178,7 +195,7 @@ export function judge(w: World, action: string, b?: Before): { id: string; why: 
       if (Math.abs(v.shownExplode - (e ? e[0] + (e[1] - e[0]) * k : 0)) > 1e-9 || v.explode)
         bad("SOHO-9", `apart by ${v.shownExplode}, ${v.explode}`);
     }
-    if (w.ev !== EV[v.mode === "free" ? "probe" : v.now!.frame]) bad("SOHO-9", `its exposure ${w.ev}`);
+    if (w.ev !== EV[v.mode === "free" ? (v.free.sun ? "eye" : "probe") : v.now!.frame]) bad("SOHO-9", `its exposure ${w.ev}`);
     if (!Bun.deepEquals(w.look, v.lookNow())) bad("SOHO-9", "the model shown is not the visit's");
     if (w.over) bad("SOHO-6", "a line begun over another");
     if (w.ms < SOHO_T.meco1) bad("SOHO-3", `its clock at ${new Date(w.ms).toISOString()}, before the probe is in orbit`);
@@ -190,7 +207,7 @@ export function judge(w: World, action: string, b?: Before): { id: string; why: 
       if (![...e.X, ...e.fwd, ...e.up, ...e.V, e.fov].every(Number.isFinite)) bad("SOHO-4", "its eye is not a number");
       if (Math.abs(Math.hypot(...e.fwd) - 1) > 1e-9 || Math.abs(Math.hypot(...e.up) - 1) > 1e-9 || Math.abs(dot(e.fwd, e.up)) > 1e-9)
         bad("SOHO-4", "its axes are not square");
-      if (!(e.fov > 0.3 && e.fov < 90)) bad("SOHO-4", `its field ${e.fov}°`);
+      if (!(e.fov >= SUN_NEAR && e.fov < 90)) bad("SOHO-4", `its field ${e.fov}°`);
       const d = Math.hypot(...e.X.map((x, i) => x - st.X[i]!)) * M_METRES;
       if (!(d > 1)) bad("SOHO-4", `its eye ${d.toFixed(2)} m from the probe's middle`);
     }
@@ -200,7 +217,15 @@ export function judge(w: World, action: string, b?: Before): { id: string; why: 
     if (w.speaking && w.said !== v.now?.say.en) bad("SOHO-6", "says another shot's line");
     if (
       v.mode === "free" &&
-      !(v.free.dist >= FREE_NEAR && v.free.dist <= FREE_FAR && Math.abs(v.free.el) <= 86 && v.free.az >= -720 && v.free.az < 720)
+      !(
+        v.free.dist >= FREE_NEAR &&
+        v.free.dist <= FREE_FAR &&
+        Math.abs(v.free.el) <= 86 &&
+        v.free.az >= -720 &&
+        v.free.az < 720 &&
+        v.free.sunFov >= SUN_NEAR &&
+        v.free.sunFov <= SUN_FAR
+      )
     )
       bad("SOHO-7", `the visitor's eye at ${JSON.stringify(v.free)}`);
   }
@@ -265,7 +290,7 @@ export function judge(w: World, action: string, b?: Before): { id: string; why: 
   }
   if ((action === "touch" || action === "wheel:zero") && b.mode === "guided")
     says(v.mode === "guided" && v.t === b.t, "a hand's tremor took the camera");
-  if (action === "turn" && b.mode === "free")
+  if (action === "turn" && b.mode === "free" && !b.sun)
     says(Math.abs((((v.free.az - b.az + 30) % 360) + 360) % 360) < 1e-9, `turned to ${v.free.az}°, from ${b.az}°`);
   if (action === "chapter:sun" || action === "chapter:last")
     says(v.mode === "guided" && v.playing && v.shot === 0, "the chapter not begun");
@@ -273,6 +298,21 @@ export function judge(w: World, action: string, b?: Before): { id: string; why: 
     says(false, `its parts stopped at ${v.shownExplode}`);
   if ((action === "hold" || action === "drag" || action === "wheel:in" || action === "wheel:out") && wasOn)
     says(v.mode === "free", "the camera not given");
+  // (its own look at the Sun: the wheel its lens, a drag nothing; its place about the probe kept for after)
+  if (b.sun && (action === "drag" || action === "turn"))
+    return says(v.free.sun && v.free.az === b.az && v.free.sunFov === b.sunFov, "the Sun left"), out;
+  if (b.sun && (action === "wheel:out" || action === "wheel:in"))
+    return says(v.free.sun && v.free.sunFov === (action === "wheel:out" ? SUN_FAR : SUN_NEAR), `its lens at ${v.free.sunFov}°`), out;
+  if ((action === "sun" || action === "sun:c3") && wasOn) {
+    says(v.mode === "free" && v.free.sun && v.card === null && v.version > b.version, "not at the Sun");
+    says(action === "sun" ? v.layer === b.layer : v.layer === "c3" && v.free.sunFov > 16, `through ${v.layer}, ${v.free.sunFov}°`);
+  }
+  if (action === "sun:unknown" && wasOn)
+    says(v.mode === b.mode && v.layer === b.layer && (v.mode !== "free" || v.free.sun === b.sun), "a picture that is none");
+  if (action === "sun:off" && wasOn) says(v.mode === "free" && !v.free.sun, "still at the Sun");
+  if (b.sun && (action === "date:2013" || action === "date:before")) says(v.free.sun, "the date moved, the Sun left");
+  if (b.sun && (action === "pick:mdi" || action === "pick:none" || action === "apart" || action === "together"))
+    says(!v.free.sun, "the probe asked, the Sun still shown");
   if (action === "wheel:out" && wasOn) says(v.free.dist === FREE_FAR, `at ${v.free.dist} m`);
   if (action === "wheel:in" && wasOn) says(v.free.dist === FREE_NEAR, `at ${v.free.dist} m`);
   if (action === "drag" && wasOn) says(v.free.el === 86, `raised to ${v.free.el}°`);
@@ -306,6 +346,7 @@ const spec = (depth: number, broken?: Broken): ExploreSpec<World> => ({
       v.card,
       v.explode,
       v.fill,
+      v.mode === "free" && v.free.sun ? v.layer : "",
       typeof v.free.about === "string" ? v.free.about : "",
       Math.abs(v.shownExplode - v.explode) < 1e-3,
       v.free.dist <= FREE_NEAR ? "near" : v.free.dist >= FREE_FAR ? "far" : "",

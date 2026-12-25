@@ -35,6 +35,12 @@ body.soho-visit :is(.fl-root, .fl-hud, #hud, #panel, #overlay, .kh, #cam-pop, #s
 .sv-row button:hover { border-color: var(--amber); }
 .sv-row button.on { color: var(--amber); border-color: var(--amber); }
 .sv-row svg { width: 17px; height: 17px; fill: currentColor; }
+.sv-sun { display: flex; flex-wrap: wrap; gap: 10px 26px; margin-bottom: 4px; }
+.sv-sun[hidden] { display: none; }
+.sv-sun .sv-row { gap: 5px; }
+.sv-sun .sv-row button { min-height: 32px; padding: 0 10px; font-size: 13.5px; }
+.sv.sun .sv-cap { bottom: 172px; }
+.sv.sun .sv-list { bottom: 170px; }
 .sv-clock { margin-left: auto; font: 500 14px/1.3 var(--mono, ui-monospace, monospace); font-variant-numeric: tabular-nums; text-align: right; color: #ded7c9; text-shadow: 0 1px 6px #000; }
 .sv-clock em { font-style: normal; color: #a8a194; display: block; font-size: 12px; }
 .sv-side { position: absolute; top: 22px; right: clamp(12px, 3vw, 44px); width: min(350px, 88vw); max-height: calc(100vh - 230px); overflow: auto; pointer-events: auto; background: var(--ink); border: 1px solid var(--line); padding: 18px 20px 16px; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }

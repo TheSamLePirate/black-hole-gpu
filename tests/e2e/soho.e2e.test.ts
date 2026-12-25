@@ -173,6 +173,21 @@ describe.skipIf(!E2E)("SOHO's visit", () => {
     check((await app.js<number>("__bh.soho.craft().health")) !== 1 || (await state()).utc.startsWith("1998-07-10"), "lost, in July 1998");
     await app.shot(`${OUT}/7-lost.png`);
 
+    // 7b — the Sun on that date's: none while it was lost, then a day of 2010 — Helioviewer's (its answer waited 25 s; the network's own
+    // failure is said on the page, and is not this test's)
+    await app.click(id("soho-sun"));
+    await frames(10);
+    check((await app.js<string>(`document.querySelector(".sv-cap").textContent`)).includes("off then"), "lost: no picture, and why");
+    await app.js(`__bh.soho.tour.goDate(Date.parse("2010-08-01T12:00:00Z"))`);
+    await app.click(id("soho-layer-c3"));
+    await app.waitOptional(`/nearest|does not answer/.test(document.querySelector(".sv-cap").textContent)`, 25_000);
+    const cap = await app.js<string>(`document.querySelector(".sv-cap").textContent`);
+    check(/nearest 2010-08-01|does not answer/.test(cap), `2010: ${cap}`);
+    await app.shot(`${OUT}/7b-that-day.png`);
+    await app.click(id("soho-step-5"));
+    check((await state()).utc.startsWith("2011-08-01"), "a year on");
+    await app.click(id("soho-sun"));
+
     // 8 — TARS
     const tars = (args: object) =>
       app.js<Record<string, unknown>>(

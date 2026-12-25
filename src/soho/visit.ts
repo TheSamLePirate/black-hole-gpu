@@ -12,6 +12,8 @@ import { sceneOf, SOHO_T, sohoAxes, sohoCraft, type SohoCraft } from "../system/
 import { M_METRES, solarState } from "../system/solar";
 import { type Cam, CHAPTERS, type Frame, type Shot } from "./chapters";
 import { cardOfPart, sohoCard } from "./instruments";
+import type { SohoLayer } from "./images";
+import { liveLayer } from "./live";
 import type { SohoPart } from "./parts";
 import { partAt, SOHO_LOOK, type SohoLook } from "./pose";
 
@@ -49,8 +51,14 @@ export interface FreeEye {
   /** what it turns about: a part, or a point of the probe [m, its axes] */
   about: Cam["look"];
   fov: number;
+  /** its own look at the Sun instead (its picture of the date over it), the field of that look [°] */
+  sun: boolean;
+  sunFov: number;
 }
-const FREE: FreeEye = { az: 30, el: 26, dist: 11, about: [0.35, 0, 0], fov: 42 };
+const FREE: FreeEye = { az: 30, el: 26, dist: 11, about: [0.35, 0, 0], fov: 42, sun: false, sunFov: 0.86 };
+/** the field of its own look: from the disc's edge to LASCO's whole picture [°] */
+export const SUN_NEAR = 0.2;
+export const SUN_FAR = 18;
 export const EV: Record<Frame, number> = { probe: 1, still: 0.6, flight: 0.3, space: 0, eye: 0 };
 const DEG = Math.PI / 180;
 const ease = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * x * (x * (6 * x - 15) + 10));
@@ -173,6 +181,8 @@ export class SohoVisit {
   explode = 0;
   fill = true;
   free: FreeEye = { ...FREE };
+  /** the picture shown over the Sun in the visitor's hands (soho/live.ts) */
+  layer: SohoLayer = "eit195";
   /** bumped when something the page shows changes */
   version = 0;
 
@@ -286,6 +296,7 @@ export class SohoVisit {
       const t = sceneOf(this.host.now());
       const e = s.end ?? s.from;
       this.free = {
+        ...FREE,
         az: mix(s.from.az, e.az, k),
         el: mix(s.from.el, e.el, k),
         dist: Math.exp(mix(Math.log(s.from.dist), Math.log(e.dist), k)),
@@ -308,8 +319,10 @@ export class SohoVisit {
     this.hold();
     const c = what === null ? null : (sohoCard(what) ?? cardOfPart(what as SohoPart));
     this.card = c?.id ?? null;
+    this.free.sun = false;
     this.free.about = c ? c.parts[0]! : FREE.about;
     // (from where the visit shows it: a part is hidden from most places)
+    this.host.expose(EV.probe);
     if (c) Object.assign(this.free, SEEN[c.id]);
     else this.free.dist = Math.max(this.free.dist, 10);
     this.host.look(this.lookNow());
@@ -324,9 +337,27 @@ export class SohoVisit {
     this.version++;
     return true;
   }
+  /** Its own look at the Sun on the date it is, its picture over it (a layer: that one, framed whole); false: before the probe again. */
+  sun(on: boolean, layer?: string): void {
+    if (this.mode === "off") return;
+    const l = layer === undefined ? null : liveLayer(layer);
+    if (layer !== undefined && !l) return;
+    this.hold();
+    this.free.sun = on;
+    if (on) {
+      this.card = null;
+      if (l) this.layer = l.id;
+      this.free.sunFov = Math.min(SUN_FAR, ((liveLayer(this.layer)?.field ?? 2700) / 3600) * 1.15);
+    }
+    this.host.look(this.lookNow());
+    this.host.expose(EV[on ? "eye" : "probe"]);
+    this.version++;
+  }
   setExplode(on: boolean): void {
     if (this.mode === "off") return;
     this.hold();
+    this.free.sun = false;
+    this.host.expose(EV.probe);
     this.explode = on ? 1 : 0;
     this.version++;
   }
@@ -344,6 +375,11 @@ export class SohoVisit {
       this.hold();
     }
     const f = this.free;
+    // (its own look: the wheel is its lens, and it looks at the Sun)
+    if (f.sun) {
+      f.sunFov = Math.min(SUN_FAR, Math.max(SUN_NEAR, f.sunFov * zoom));
+      return;
+    }
     f.az = (((f.az + daz) % 360) + 360) % 360;
     f.el = Math.min(86, Math.max(-86, f.el + del));
     f.dist = Math.min(FREE_FAR, Math.max(FREE_NEAR, f.dist * zoom));
@@ -399,6 +435,10 @@ export class SohoVisit {
     if (!st) return null;
     if (this.mode === "free") {
       const f = this.free;
+      if (f.sun) {
+        const eye: Cam = { look: [0, 0, 0], az: 0, el: 0, dist: 0, fov: f.sunFov };
+        return camEye("eye", eye, eye, 0, st, t, 0);
+      }
       const c: Cam = { look: f.about, az: f.az, el: f.el, dist: f.dist, fov: f.fov };
       return camEye("probe", c, c, 0, st, t, this.shownExplode);
     }

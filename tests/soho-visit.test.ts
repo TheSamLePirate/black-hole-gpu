@@ -8,6 +8,7 @@ import { SOHO_IMAGES } from "../src/soho/images";
 import { cardOfPart, SOHO_CARDS, sohoCard } from "../src/soho/instruments";
 import { ARRAY, SOHO_LAYOUT, SOHO_PARTS } from "../src/soho/parts";
 import { PARTS_FLOATS, partAt, partPlacements, SOHO_LOOK, writeParts } from "../src/soho/pose";
+import { LIVE_LAYERS, liveLayer, liveUrl, noPicture } from "../src/soho/live";
 import { SohoRecords } from "../src/soho/records";
 import { eventAt, SOHO_EVENTS } from "../src/soho/timeline";
 import { addSohoOrbit, sceneOf, SOHO_T, sohoAxes, sohoCraft, sohoOrbit } from "../src/system/soho";
@@ -85,6 +86,29 @@ describe("its pictures", () => {
       for (const i of set) expect(existsSync(i.url), i.url).toBe(true);
       if (name !== "day") for (let k = 1; k < set.length; k++) expect(set[k]!.t, name).toBeGreaterThanOrEqual(set[k - 1]!.t);
     }
+  });
+});
+
+describe("its picture of any date (soho/live.ts)", () => {
+  const eit = liveLayer("eit195")!;
+  test("asked of Helioviewer by the hour, its side the instrument's field", () => {
+    const u = new URL(liveUrl(eit, Date.UTC(2010, 7, 1, 0, 20))!);
+    expect(u.host).toBe("api.helioviewer.org");
+    expect(u.searchParams.get("layers")).toBe("[1,1,100]");
+    expect(u.searchParams.get("date")).toBe("2010-08-01T00:00:00Z");
+    expect(Number(u.searchParams.get("imageScale")) * Number(u.searchParams.get("width"))).toBeCloseTo(eit.field, 0);
+    expect(liveUrl(eit, Date.UTC(2010, 7, 1, 0, 25))).toBe(u.href.replaceAll("%5B", "[").replaceAll("%5D", "]"));
+  });
+  test("none before its instrument, after its end, nor while the probe was lost", () => {
+    const mdi = liveLayer("mdiInt")!;
+    expect(noPicture(mdi, Date.UTC(1996, 0, 1))).toBe("before");
+    expect(noPicture(mdi, Date.UTC(2015, 0, 1))).toBe("after");
+    expect(noPicture(eit, Date.UTC(1998, 6, 10))).toBe("off");
+    expect(noPicture(eit, Date.UTC(1999, 0, 10))).toBe("off");
+    expect(noPicture(eit, Date.UTC(2026, 11, 1))).toBeNull();
+    expect(liveUrl(mdi, Date.UTC(2015, 0, 1))).toBeNull();
+    expect(liveLayer("xray")).toBeNull();
+    expect(new Set(LIVE_LAYERS.map((l) => l.source)).size).toBe(8);
   });
 });
 
@@ -263,6 +287,11 @@ describe("its verbs (soho/api.ts)", () => {
     expect(await api.goDate(Date.UTC(1990, 0, 1))).toContain("before its launch");
     expect(await api.goDate(Number.NaN)).toBe("not a date");
     expect(await api.goDate(Date.UTC(2013, 10, 28))).toBeNull();
+    expect(await api.sun(Date.UTC(2010, 7, 1), "xray")).toContain("no layer");
+    expect(await api.sun(Date.UTC(2010, 7, 1), "c2")).toBeNull();
+    expect(api.state().sun).toBe("c2");
+    expect(api.state().utc.slice(0, 10)).toBe("2010-08-01");
+    expect(await api.sun()).toBeNull();
     const d = await api.at(Date.UTC(2003, 9, 29, 12));
     expect(d.trajectory).toBe("real");
     expect(d.event).toContain("2003-10-28");
