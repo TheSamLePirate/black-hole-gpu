@@ -24,22 +24,13 @@
   "ui-walk-coverage.test.ts": {
    "file": "ui-walk-coverage.test.ts",
    "tests": 2,
-   "failures": 2,
+   "failures": 0,
    "skipped": 0,
    "time": 0,
-   "at": "2026-12-25T19:51:44.753Z",
-   "rev": "f6a252ffa",
-   "failed": [
-    {
-     "name": "every transition of the UI graph walked, or a known hole with its reason",
-     "message": ""
-    },
-    {
-     "name": "witnesses: a walked transition lost, a transition missing from the walk, are caught; the walk as is, not",
-     "message": ""
-    }
-   ],
-   "digest": "b371fae934dc0146",
+   "at": "2026-12-25T20:01:55.351Z",
+   "rev": "c795087cb",
+   "failed": [],
+   "digest": "ef9769e6a9370c1d",
    "inputs": 9
   },
   "machine.test.ts": {
@@ -95,11 +86,11 @@
    "tests": 5,
    "failures": 0,
    "skipped": 0,
-   "time": 115.42,
-   "at": "2026-12-25T19:51:44.753Z",
-   "rev": "f6a252ffa",
+   "time": 116.12,
+   "at": "2026-12-25T20:01:55.351Z",
+   "rev": "c795087cb",
    "failed": [],
-   "digest": "0fa2513260561865",
+   "digest": "8f0ea2545ef978e5",
    "inputs": 39
   },
   "aar-explore.test.ts": {
@@ -144,10 +135,10 @@
    "failures": 0,
    "skipped": 0,
    "time": 0,
-   "at": "2026-12-25T19:51:44.753Z",
-   "rev": "f6a252ffa",
+   "at": "2026-12-25T20:11:49.959Z",
+   "rev": "c795087cb+changes",
    "failed": [],
-   "digest": "69ed22aa5245cca3",
+   "digest": "f037f0878c3f8ab6",
    "inputs": 225
   },
   "a320-ground-explore.test.ts": {
@@ -299,11 +290,11 @@
    "tests": 3,
    "failures": 0,
    "skipped": 0,
-   "time": 0.04,
-   "at": "2026-12-25T19:51:44.753Z",
-   "rev": "f6a252ffa",
+   "time": 0.02,
+   "at": "2026-12-25T20:01:55.351Z",
+   "rev": "c795087cb",
    "failed": [],
-   "digest": "18601d74d575ed29",
+   "digest": "684f9ba0323e25e7",
    "inputs": 5
   },
   "protections-explore.test.ts": {
@@ -347,11 +338,11 @@
    "tests": 5,
    "failures": 0,
    "skipped": 0,
-   "time": 61.59,
-   "at": "2026-12-24T01:21:11.401Z",
-   "rev": "b8423960d",
+   "time": 59.26,
+   "at": "2026-12-25T20:01:55.351Z",
+   "rev": "c795087cb",
    "failed": [],
-   "digest": "5abcbd7069a8f86b",
+   "digest": "f1b2180e499b67a0",
    "inputs": 38
   },
   "runtime.test.ts": {
@@ -359,11 +350,11 @@
    "tests": 4,
    "failures": 0,
    "skipped": 0,
-   "time": 0.32,
-   "at": "2026-12-25T19:51:44.753Z",
-   "rev": "f6a252ffa",
+   "time": 0.23,
+   "at": "2026-12-25T20:01:55.351Z",
+   "rev": "c795087cb",
    "failed": [],
-   "digest": "9fe6a2ded34ba2b0",
+   "digest": "d7d9f102eb739d09",
    "inputs": 6
   },
   "room-explore.test.ts": {
@@ -371,11 +362,11 @@
    "tests": 9,
    "failures": 0,
    "skipped": 0,
-   "time": 95.29,
-   "at": "2026-12-24T01:21:11.401Z",
-   "rev": "b8423960d",
+   "time": 81.23,
+   "at": "2026-12-25T20:01:55.351Z",
+   "rev": "c795087cb",
    "failed": [],
-   "digest": "b319216e7db2883e",
+   "digest": "446394eba59cbb34",
    "inputs": 38
   },
   "settings-parity.test.ts": {

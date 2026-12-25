@@ -50,7 +50,7 @@ d'images/s non établi.** **Ombre des bâtiments lointains triée (24 déc.) : u
 **Cadence à chaud (« Auto », M1 Max)** : 60 images/s tant que la puce suit, 30 quand elle ralentit, puis des essais de retour. Vol de 18 min à
 Nice : aucune chute à 18 images/s (100 s sans la règle), mais aucun retour à 60 n'a tenu, et la moyenne est plus basse.
 
-**SOHO (25 déc., branche `feat/soho`, non fusionnée)** — la visite documentaire de la sonde : trajectoire réelle 1995 → 2027, modèle de 28 pièces,
+**SOHO (25 déc., branche `feat/soho`, non fusionnée)** — la visite documentaire de la sonde : trajectoire réelle 1995 → 2027, modèle de 29 pièces (étage Centaur compris),
 images et mesures d'époque, dix chapitres ([plan](docs/PLAN-SOHO-AAA.md)). 0,1 à 0,75 ms par image de près (M1 Max). Reste : le lancement.
 
 **La mer des films en 3840 × 2160 (23 déc., même branche)** — une mer plein cadre d'un film 4K du Studio, ou 1080p au ratio 2 (palier
@@ -320,6 +320,18 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-25 20:16 UTC — SOHO : le Soleil à toute date, l'étage Centaur, la console de l'équipage (§19)
+
+- Réalisé (branche `feat/soho`, non fusionnée) : « Le Soleil ce jour-là », l'image de SOHO la plus proche d'une date demandée à Helioviewer, ou
+  la raison de son absence ; l'étage Centaur sous la sonde, sa poussée du 2 déc. 1995 et la séparation ; la fiche de SOHO sur la console de
+  l'équipage ; sa vignette ; la caméra libre rendue où elle était en quittant la visite.
+- Corrigé : `scripts/scene-thumbs.ts` perdait à chaque régénération les cinq vignettes empruntées d'Edmunds ; elles sont dans le générateur.
+- Preuves : `check:impact` prouvé, mutation 137/151 = 90,7 %, e2e `soho`, `ui-walk` et `ui-graph-census` verts (M1 Max). La suite unitaire
+  complète a montré cinq échecs (réglage `soho` non classé, vignettes perdues, compte des scènes) : corrigés, leurs fichiers repassés, la suite
+  entière non relancée depuis. Coût du Centaur : écart médian de −0,2 à +0,1 ms, dans le bruit (6 alternances, 1080p, Mac chaud).
+- Non vérifié : kerr-mini, iPad, voix réelles.
+- Suite : SO9, le lancement (Atlas IIAS, LC-36B), après la fusion de `feat/navette`.
 
 ### 2026-12-25 19:35 UTC — SOHO : sa visite documentaire, de sa trajectoire réelle à ses images posées sur le Soleil (§19)
 

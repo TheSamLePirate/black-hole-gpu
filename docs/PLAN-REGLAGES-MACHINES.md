@@ -987,7 +987,7 @@ annexe C de GRAPHICS-PIPELINE) quand sa passe y sera mesurée seule.
 
 _Généré par `bun scripts/knobs.ts --write` depuis `src/quality/knobs.ts`, `src/ui/schema.ts` et le graphe des chargements. Ne pas éditer à la main._
 
-130 réglages : 39 précision, 32 contenu, 17 rendu (goût), 35 monde, 7 outil. D6 : seule la précision cède d'office pour tenir le plancher ; un réglage de contenu réglé d'office par la machine est signalé (**à trancher**).
+131 réglages : 39 précision, 33 contenu, 17 rendu (goût), 35 monde, 7 outil. D6 : seule la précision cède d'office pour tenir le plancher ; un réglage de contenu réglé d'office par la machine est signalé (**à trancher**).
 
 | réglage | classe | ce qu'on perd en le baissant | d'office | interface (section · effet) | chargement |
 |---|---|---|---|---|---|
@@ -1037,6 +1037,7 @@ _Généré par `bun scripts/knobs.ts --write` depuis `src/quality/knobs.ts`, `sr
 | `aurora` | contenu | les aurores dessinées ou non | — | sky · scene | — |
 | `iss` | contenu | la station spatiale dessinée ou non | — | sky · scene | — |
 | `jwst` | contenu | le télescope James Webb dessiné ou non | — | sky · scene | — |
+| `soho` | contenu | la sonde SOHO dessinée ou non | — | sky · scene | — |
 | `earthTerrain` | contenu | le vrai relief ou une Terre lisse | — | sky · scene | recharge |
 | `earthOrtho` | contenu | les photographies aériennes (France, Suisse) | — | sky · scene | recharge |
 | `earthIgnRelief` | contenu | le relief plus fin des relevés nationaux | — | sky · scene | recharge |

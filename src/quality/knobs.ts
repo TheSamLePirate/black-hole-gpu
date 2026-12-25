@@ -100,6 +100,7 @@ export const KNOBS: Partial<Record<keyof Settings, Knob>> = {
   aurora: C("les aurores dessinées ou non"),
   iss: C("la station spatiale dessinée ou non"),
   jwst: C("le télescope James Webb dessiné ou non"),
+  soho: C("la sonde SOHO dessinée ou non"),
   earthTerrain: C("le vrai relief ou une Terre lisse"),
   earthOrtho: C("les photographies aériennes (France, Suisse)"),
   orthoDelight: P("les ombres cuites des photographies levées"),
