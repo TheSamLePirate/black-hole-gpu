@@ -1276,6 +1276,8 @@ const EARTH_VIEW: Preset = {
 // (the solar system's worlds, Gargantua's: the same system, the Ranger on its orbit, the camera behind its
 // cockpit — it moves with them: Miller runs round Gargantua at half the speed of light)
 const WORLD_VIEW: Preset = { ...EARTH_VIEW };
+/** SOHO's visit (soho/api.ts): the scene the visit is played in — no ship, our side, the eye its own. Chosen, it begins the visit. */
+export const SOHO_SCENE = "SOHO: thirty years before the Sun";
 const GARGANTUA_WORLD: Preset = { ...EARTH_VIEW, anchor: "hole", fov: 40, time: 109.6 };
 /** the game's start [M], a day [M] */
 const T0 = 109.6,
@@ -1499,6 +1501,7 @@ export const presets: Record<string, Preset> = {
   // ---- the Earth (group "earth"): its air, clouds, relief and night; the Sun, the Moon and the stars from it
   // the whole day side from 15 000 km: the Americas and the Atlantic, the clouds, the limb's blue
   "Earth: the Blue Marble": { ...EARTH_VIEW, target: "earth", fov: 55, time: T0, pose: { at: [-10, -40], altKm: 15000, look: "earth" } },
+  [SOHO_SCENE]: { ...EARTH_VIEW, ship: false, target: "soho", fov: 45, time: T0, pose: { at: [-10, -40], altKm: 15000, look: "earth" } },
   // 2 500 km over the Indian Ocean, the Sun just over the limb: the air's arc, the glint, the terminator
   "Earth: sunset from orbit": {
     ...EARTH_VIEW,

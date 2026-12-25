@@ -306,6 +306,8 @@ export const CONTROLS_CLASS_CONTRACTS: Record<string, ControllerStateSpec> = {
 
 /** Explicit ownership of EVERY file in `src/` registering a `keydown` or `wheel` event listener. */
 export const INPUT_LISTENER_OWNERS: Record<string, PillarOwner> = {
+  // (PLAN-SOHO-AAA: the visit's own keys — Space, the arrows —, the game's held while it plays)
+  "src/ui/soho-visit.ts": "ui-graph",
   "src/main.ts": "actions-graph",
   // (17 Dec 2026: the loads debugger's window keeps the game's keys while it has the focus — Escape let through to the stack)
   "src/ui/loads-debug.ts": "ui-graph",
@@ -341,6 +343,7 @@ export const INPUT_LISTENER_OWNERS: Record<string, PillarOwner> = {
 
 /** Explicit 1-to-1 ownership of EVERY file in `src/` registering an `onEscape(...)` handler (AST-extracted). */
 export const ESCAPE_HANDLER_OWNERS: Record<string, PillarOwner> = {
+  "src/ui/soho-visit.ts": "ui-graph",
   "src/main.ts": "ui-graph",
   "src/ui/loads-debug.ts": "ui-graph",
   "src/renderdialog.ts": "ui-graph",

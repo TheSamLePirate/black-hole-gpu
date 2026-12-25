@@ -278,6 +278,14 @@ export const EXPLORERS: readonly ExplorerEntry[] = [
     guards: ["src/scanner/"],
   },
   {
+    // (PLAN-SOHO-AAA SO8, 25 Dec 2026)
+    file: "soho-explore.test.ts",
+    title:
+      "La visite de SOHO : chaque suite de ses actions — chapitres, pause, caméra libre, instruments, dates, sortie —, le jeu rendu (SOHO-1…8)",
+    lot: "SO8",
+    guards: ["src/soho/visit.ts", "src/soho/chapters.ts", "src/soho/instruments.ts", "src/soho/pose.ts", "src/system/soho.ts"],
+  },
+  {
     // (23 Dec 2026, docs/AUDIO.md « Preuves »)
     file: "sound-explore.test.ts",
     title:

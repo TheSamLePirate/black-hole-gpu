@@ -1466,6 +1466,35 @@ const SCANNER_DOMAIN: Domain = {
   ],
 };
 
+/** SOHO's visit (PLAN-SOHO-AAA SO8, 25 Dec 2026) */
+const SOHO_DOMAIN: Domain = {
+  id: "soho",
+  text: "SOHO's visit: soho/visit.ts SohoVisit (start, stop, next, prev, toChapter, toggle, hold, pick, goDate, setExplode, setFill, turn, tick), soho/api.ts's verbs, the Earth's shadow",
+  threshold: 0.9,
+  verify: [["bun", "test", "tests/soho-visit.test.ts", "tests/verify/soho-explore.test.ts"]],
+  mutants: (read) => [
+    ...[
+      "start",
+      "stop",
+      "go",
+      "next",
+      "prev",
+      "toChapter",
+      "toShot",
+      "toggle",
+      "hold",
+      "pick",
+      "goDate",
+      "setExplode",
+      "setFill",
+      "turn",
+      "tick",
+    ].flatMap((f) => stepMutants(read, "src/soho/visit.ts", `SohoVisit.${f}`)),
+    ...["chapterOf", "start", "show", "goDate"].flatMap((f) => stepMutants(read, "src/soho/api.ts", `SohoApi.${f}`)),
+    ...["discLeft", "sunLeft"].flatMap((f) => stepMutants(read, "src/system/sunshade.ts", f)),
+  ],
+};
+
 /** The sound (docs/AUDIO.md « Preuves », 23 Dec 2026): the mixer, the console, the alarms, the engine's own books. */
 const SOUND_DOMAIN: Domain = {
   id: "sound",
@@ -1504,6 +1533,7 @@ const SOUND_DOMAIN: Domain = {
 export const DOMAINS: Domain[] = [
   SOUND_DOMAIN,
   SCANNER_DOMAIN,
+  SOHO_DOMAIN,
   GUIDANCE_DOMAIN,
   ESCAPE_DOMAIN,
   MISSIONS_DOMAIN,

@@ -23,6 +23,8 @@ export class ProbeTracker {
   private st: (ProbeState & { t: number }) | null = null;
   near = false;
   anchors = 0;
+  /** held to its own orbit, whoever is near (SOHO's visit: its clock leaps, its burns are its orbit's) */
+  pinned = false;
 
   /** `orbit`: its own orbit at a scene time [M] (null: not in flight then) */
   constructor(private orbit: (t: number) => ProbeState | null) {}
@@ -34,7 +36,7 @@ export class ProbeTracker {
       this.st = null;
       return null;
     }
-    const d = ship ? len(sub(ship, h.X)) * M_METRES : Infinity;
+    const d = ship && !this.pinned ? len(sub(ship, h.X)) * M_METRES : Infinity;
     if (d > (this.near ? 60e3 : 50e3)) {
       this.near = false;
       this.st = null;
@@ -58,7 +60,7 @@ export class ProbeTracker {
 
   peek(t: number): ProbeState | null {
     const st = this.st;
-    if (this.near && st && Math.abs(t - st.t) * M_S < 3600) return this.flown(st, t);
+    if (this.near && !this.pinned && st && Math.abs(t - st.t) * M_S < 3600) return this.flown(st, t);
     return this.orbit(t);
   }
 

@@ -1,0 +1,295 @@
+// SOHO's renderer: assets/soho/soho.bin (scripts/build-soho-model.ts) with soho.wgsl, as JWST's (jwst.ts; their common part in
+// meshbox.ts): a 4× MSAA depth-tested box, composited into the linear HDR image before bloom.
+//
+// Its life cycle is JWST's: nothing on the GPU until it is approached (its module, its three pipelines — in the background —, its
+// mesh), nothing drawn while it is under a pixel, all but the pipelines let go two minutes after it is left. Three levels of
+// detail by its size on the image; its 2048² map from the Sun drawn again only when the Sun or a part has moved in its own frame:
+// pointed at the Sun, never.
+import sohoUrl from "../../assets/soho/soho.bin" with { type: "file" };
+
+import { compositeMeshBox, MESH_STRIDE, MeshBox, meshBoxPass, meshBoxPipelines, sphereBox, sphereRadiusPx } from "../meshbox";
+import type { Vec3 } from "../physics";
+import { PARTS_FLOATS, type SohoLook, writeParts } from "./pose";
+
+const SHADOW = 2048;
+/** its least radius on the image to be drawn [px], for its own shadows, for its full mesh, for its middle one */
+export const SOHO_MIN_PX = 1;
+export const SOHO_SHADOW_PX = 16;
+export const SOHO_LOD_PX = [150, 28] as const;
+/** beyond it [km] for SOHO_RELEASE_S of wall time its memory is let go */
+export const SOHO_RELEASE_KM = 300_000;
+export const SOHO_RELEASE_S = 120;
+const SHADOW_REDRAW_RAD = 2e-4;
+const HEAD = 48;
+const FLOATS = HEAD + PARTS_FLOATS;
+
+export interface SohoView {
+  /** its centre from the camera [m], its axes in the camera's frame */
+  rel: Vec3;
+  axes: [Vec3, Vec3, Vec3];
+  sun: Vec3;
+  sunRadius: number;
+  sunE: Vec3;
+  /** the share of the Sun the Earth leaves it (system/sunshade.ts) */
+  sunShare: number;
+  tanH: number;
+  aspect: number;
+  pre: number;
+  mPerM: number;
+  /** its parts' state (system/soho.ts sohoCraft), what the visit shows of them */
+  craft: { arrays: number; antenna: Vec3 };
+  look: SohoLook;
+}
+
+interface Mesh {
+  vbuf: GPUBuffer;
+  ibuf: GPUBuffer;
+  levels: { first: number; count: number }[];
+  reach: number;
+}
+interface Gpu {
+  uniform: GPUBuffer;
+  pipe: GPURenderPipeline;
+  shadowPipe: GPURenderPipeline;
+  comp: GPURenderPipeline;
+  shadowBind: GPUBindGroup;
+  sampler: GPUSampler;
+  noShadow: GPUTexture;
+}
+
+/** the visit's fill light in the Earth's shadow, times its share: of the Sun's irradiance */
+const NIGHT_FILL = 1.2e-4;
+
+export class SohoRenderer {
+  ready = false;
+  preparing: Promise<void> | null = null;
+  private gpu: Gpu | null = null;
+  private mesh: Mesh | null = null;
+  private shadowTex: GPUTexture | null = null;
+  /** what the shadow map was drawn for: the Sun in the model's frame, its parts' places */
+  private shadowSun: Vec3 | null = null;
+  private shadowParts = new Float32Array(PARTS_FLOATS);
+  private bind: { g: GPUBindGroup; sceneDepth: GPUBuffer; shadow: GPUTexture } | null = null;
+  private box: MeshBox;
+  private farSince: number | null = null;
+  private u = new Float32Array(FLOATS);
+  stats = { prepared: 0, released: 0, shadowDraws: 0, draws: 0, level: -1, triangles: 0, sunOnPicture: 0 };
+  rect: [number, number, number, number] = [0, 0, 0, 0];
+
+  constructor(
+    private device: GPUDevice,
+    private wgsl: string,
+  ) {
+    this.box = new MeshBox(device);
+  }
+
+  depthTexture(): GPUTexture | null {
+    return this.rect[2] > 0 ? (this.box.current?.resDepth ?? null) : null;
+  }
+
+  /** Its pipelines (in the background) and its mesh made, once (again after a release: the mesh alone). */
+  prepare(get: (url: string) => Promise<Response> = fetch): Promise<void> {
+    if (this.ready) return Promise.resolve();
+    return (this.preparing ??= (async () => {
+      try {
+        const d = this.device;
+        // (the mesh fetched while the pipelines compile)
+        const mesh = this.mesh ? Promise.resolve(this.mesh) : this.loadMesh(get);
+        if (!this.gpu) {
+          const module = d.createShaderModule({ code: this.wgsl, label: "soho" });
+          const P = meshBoxPipelines(module, "soho");
+          const [pipe, shadowPipe, comp] = await Promise.all([
+            d.createRenderPipelineAsync(P.main),
+            d.createRenderPipelineAsync(P.shadow),
+            d.createRenderPipelineAsync(P.comp),
+          ]);
+          const uniform = d.createBuffer({ label: "soho", size: FLOATS * 4, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+          this.gpu = {
+            uniform,
+            pipe,
+            shadowPipe,
+            comp,
+            shadowBind: d.createBindGroup({
+              layout: shadowPipe.getBindGroupLayout(0),
+              entries: [{ binding: 0, resource: { buffer: uniform } }],
+            }),
+            sampler: d.createSampler({ compare: "less-equal", magFilter: "linear", minFilter: "linear" }),
+            noShadow: d.createTexture({
+              size: [1, 1],
+              format: "depth32float",
+              usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT,
+            }),
+          };
+        }
+        this.mesh = await mesh;
+        this.ready = true;
+        this.stats.prepared++;
+      } finally {
+        this.preparing = null;
+      }
+    })());
+  }
+
+  private async loadMesh(get: (url: string) => Promise<Response>): Promise<Mesh> {
+    const r = await get(sohoUrl);
+    const buf = await new Response(r.body!.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
+    const dv = new DataView(buf);
+    if (new TextDecoder().decode(new Uint8Array(buf, 0, 4)) !== "SOHM" || dv.getUint32(4, true) !== 1) throw new Error("bad SOHO mesh");
+    const n = dv.getUint32(8, true);
+    const reach = dv.getFloat32(12, true);
+    const levels = Array.from({ length: n }, (_, i) => ({ first: dv.getUint32(16 + 8 * i, true), count: dv.getUint32(20 + 8 * i, true) }));
+    const h = 16 + 8 * n;
+    const nv = dv.getUint32(h, true);
+    const ni = dv.getUint32(h + 4, true);
+    const d = this.device;
+    const vbuf = d.createBuffer({
+      label: "soho: vertices",
+      size: nv * MESH_STRIDE,
+      usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
+    });
+    d.queue.writeBuffer(vbuf, 0, buf, h + 8, nv * MESH_STRIDE);
+    const ibuf = d.createBuffer({ label: "soho: indices", size: ni * 4, usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST });
+    d.queue.writeBuffer(ibuf, 0, buf, h + 8 + nv * MESH_STRIDE, ni * 4);
+    return { vbuf, ibuf, levels, reach };
+  }
+
+  /** Told how far it is each frame [km]: beyond SOHO_RELEASE_KM for SOHO_RELEASE_S, its memory let go. */
+  distance(km: number, nowMs: number) {
+    if (!(km > SOHO_RELEASE_KM)) {
+      this.farSince = null;
+      return;
+    }
+    this.farSince ??= nowMs;
+    if (nowMs - this.farSince > SOHO_RELEASE_S * 1000 && (this.mesh || this.shadowTex || this.box.current)) this.release();
+  }
+
+  release() {
+    if (this.preparing) return;
+    const mesh = this.mesh;
+    const shadow = this.shadowTex;
+    this.mesh = null;
+    this.shadowTex = null;
+    this.shadowSun = null;
+    this.bind = null;
+    this.ready = false;
+    this.box.release();
+    void this.device.queue.onSubmittedWorkDone().then(() => {
+      mesh?.vbuf.destroy();
+      mesh?.ibuf.destroy();
+      shadow?.destroy();
+    });
+    this.stats.released++;
+  }
+
+  /** `shown`: the image shown when it is not `hdr` (the temporal upsampling's): composited there too, scaled */
+  encode(enc: GPUCommandEncoder, hdr: GPUTexture, sceneDepth: GPUBuffer, v: SohoView, shown?: GPUTexture) {
+    this.rect = [0, 0, 0, 0];
+    const g = this.gpu;
+    const mesh = this.mesh;
+    if (!this.ready || !g || !mesh) return;
+    const W = hdr.width;
+    const H = hdr.height;
+    const p = v.rel;
+    // (its parts apart reach three metres further)
+    const R = mesh.reach + 0.1 + 3.4 * v.look.explode;
+    const dist = Math.hypot(...p);
+    const px = sphereRadiusPx(R, dist, H, v.tanH);
+    if (px < SOHO_MIN_PX) return;
+    const rect = sphereBox(p, R, W, H, v.tanH, v.aspect);
+    if (!rect) return;
+    const [bx, by, bw, bh] = rect;
+    const box = this.box.ensure(Math.ceil(bw / 64) * 64, Math.ceil(bh / 64) * 64);
+    const sunM = v.axes.map((a) => v.sun[0] * a[0] + v.sun[1] * a[1] + v.sun[2] * a[2]) as Vec3;
+    const shadowed = px >= SOHO_SHADOW_PX;
+    const u = this.u;
+    // (its nearest point may be a hand from the camera: the near plane by the distance to its sphere, 2 cm at least)
+    u.set([v.tanH * v.aspect, v.tanH, Math.max(dist - R * 1.05, 0.05), dist + R * 1.05], 0);
+    u.set([bx, by, box.w, box.h], 4);
+    u.set([W, H, v.mPerM, v.pre], 8);
+    u.set([...v.sun, v.sunRadius], 12);
+    // (the stars' light, a ten-thousandth of the Sun's in truth: raised as JWST's is, for the shaded side to read)
+    u.set([...v.sunE, 0.02], 16);
+    u.set([...p, R], 20);
+    for (let r = 0; r < 3; r++) u.set([v.axes[0][r]!, v.axes[1][r]!, v.axes[2][r]!, p[r]!], 24 + 4 * r);
+    u.set([...sunM, shadowed ? 1 : 0], 36);
+    u.set([shown ? shown.width / W : 1, 0, 0, 0], 40);
+    // (in the Earth's shadow the visit's light is dimmed to the night's: a share of the Sun's own, not of the exposure — the meter,
+    // seeing it, would close on it, and the light follow)
+    u.set([v.look.fill, (performance.now() / 1e3) % 3600, v.sunShare, (1 - v.sunShare) * NIGHT_FILL * v.sunE[1]], 44);
+    this.stats.sunOnPicture = v.sunE[1] * v.pre;
+    writeParts(u, HEAD, v.craft, v.look);
+    const d = this.device;
+    d.queue.writeBuffer(g.uniform, 0, u);
+
+    if (shadowed) {
+      if (!this.shadowTex) {
+        this.shadowTex = d.createTexture({
+          label: "soho: shadow map",
+          size: [SHADOW, SHADOW],
+          format: "depth32float",
+          usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+        });
+        this.shadowSun = null;
+      }
+      if (this.shadowStale(sunM, u)) {
+        const sp = enc.beginRenderPass({
+          label: "soho: shadow map",
+          colorAttachments: [],
+          depthStencilAttachment: { view: this.shadowTex.createView(), depthClearValue: 1, depthLoadOp: "clear", depthStoreOp: "store" },
+        });
+        sp.setPipeline(g.shadowPipe);
+        sp.setBindGroup(0, g.shadowBind);
+        sp.setVertexBuffer(0, mesh.vbuf);
+        sp.setIndexBuffer(mesh.ibuf, "uint32");
+        const l = mesh.levels[0]!;
+        sp.drawIndexed(l.count, 1, l.first);
+        sp.end();
+        this.shadowSun = sunM;
+        this.shadowParts.set(u.subarray(HEAD));
+        this.stats.shadowDraws++;
+      }
+    }
+    const shadowTex = this.shadowTex ?? g.noShadow;
+    if (this.bind?.sceneDepth !== sceneDepth || this.bind.shadow !== shadowTex) {
+      this.bind = {
+        sceneDepth,
+        shadow: shadowTex,
+        g: d.createBindGroup({
+          layout: g.pipe.getBindGroupLayout(0),
+          entries: [
+            { binding: 0, resource: { buffer: g.uniform } },
+            { binding: 1, resource: { buffer: sceneDepth } },
+            { binding: 2, resource: shadowTex.createView() },
+            { binding: 3, resource: g.sampler },
+          ],
+        }),
+      };
+    }
+    const level = Math.min(mesh.levels.length - 1, px >= SOHO_LOD_PX[0] ? 0 : px >= SOHO_LOD_PX[1] ? 1 : 2);
+    const l = mesh.levels[level]!;
+    const rp = enc.beginRenderPass({ label: "soho", ...meshBoxPass(box) });
+    rp.setPipeline(g.pipe);
+    rp.setBindGroup(0, this.bind.g);
+    rp.setVertexBuffer(0, mesh.vbuf);
+    rp.setIndexBuffer(mesh.ibuf, "uint32");
+    rp.drawIndexed(l.count, 1, l.first);
+    rp.end();
+    compositeMeshBox(d, enc, "soho composite", hdr, g.comp, g.uniform, box, bx, by);
+    if (shown) compositeMeshBox(d, enc, "soho composite (shown)", hdr, g.comp, g.uniform, box, bx, by, { out: shown, k: shown.width / W });
+    this.rect = [bx, by, box.w, box.h];
+    this.stats.draws++;
+    this.stats.level = level;
+    this.stats.triangles = l.count / 3;
+  }
+
+  /** The Sun or a part moved in its frame since the map was drawn */
+  private shadowStale(sunM: Vec3, u: Float32Array): boolean {
+    const s = this.shadowSun;
+    if (!s || Math.hypot(sunM[0] - s[0], sunM[1] - s[1], sunM[2] - s[2]) > SHADOW_REDRAW_RAD) return true;
+    for (let i = 0; i < PARTS_FLOATS; i++) {
+      // (their looks aside: 12…15 of each)
+      if (i % 16 < 12 && Math.abs(this.shadowParts[i]! - u[HEAD + i]!) > 2e-4) return true;
+    }
+    return false;
+  }
+}

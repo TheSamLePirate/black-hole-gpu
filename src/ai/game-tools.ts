@@ -59,6 +59,8 @@ import { GARGANTUA_SYSTEM } from "../system/bodies";
 import { SOLAR_BODIES, solarBody } from "../system/solar";
 import { lagrangeIdsFor, lagrangeName, lagrangeStability, lagrangeStabilityText, resolveLagrangeName } from "../system/lagrange";
 import { FRENCH, lang as uiLang, t, tr, type Text } from "../i18n";
+import { sohoCard } from "../soho/instruments";
+import { SOHO_EVENTS } from "../soho/timeline";
 import { sayResolved } from "../controller/approach";
 import { unitsFor } from "../ui/unitsys";
 import { findSettings, checkSetting } from "./settings-tools";
@@ -173,6 +175,8 @@ export interface GameHost {
   loads?: Pick<import("../load/loads-summary").LoadsAction, "summary" | "notice" | "stopCalibration">;
   /** PLAN-PHARES-AAA — the lighthouses (world/lighthouses/api.ts): the same as __bh.lighthouses */
   lighthouses?: import("../world/lighthouses/api").LighthouseApi;
+  /** SOHO's visit (soho/api.ts): the same as __bh.soho.tour and the page's */
+  soho?: import("../soho/api").SohoApi;
   /** PLAN-SCANNER-AAA — the scanner (main.ts scannerApi): the same verbs as ⇧@, its wheel and __bh.scanner */
   scanner?: {
     pulse(mode?: import("../scanner/state").ScanMode): void;
@@ -545,6 +549,9 @@ export function resolveBody(name: string): Target | null {
     webb: "jwst",
     "james webb space telescope": "jwst",
     "telescope james webb": "jwst",
+    soho: "soho",
+    "solar and heliospheric observatory": "soho",
+    "observatoire solaire et heliospherique": "soho",
   };
   if (extra[n]) return extra[n] as Target;
   for (const id of ids) if (keys(id).includes(n)) return id as Target;
@@ -876,12 +883,17 @@ export function gameTools(h: GameHost): Tool[] {
     {
       name: "list_bodies",
       description:
-        "The bodies of the ship's universe (radius, sphere of influence, distance, altitude), the targets available, JWST (at Sun-Earth L2), and the main Lagrange points (L1-L5) with their linear stability.",
+        "The bodies of the ship's universe (radius, sphere of influence, distance, altitude), the targets available, JWST (at Sun-Earth L2), SOHO (at Sun-Earth L1), and the main Lagrange points (L1-L5) with their linear stability.",
       run: () => ({
         bodies: tools.bodies(),
         soi: tools.soi(),
         targets: tools.targets(),
         jwst: { id: "jwst", name: "James Webb Space Telescope", location: "lag:earth:2 (Southern Halo, Az ≈ 260 000 km)" },
+        soho: {
+          id: "soho",
+          name: "SOHO",
+          location: "lag:earth:1 (Halo, Az ≈ 120 000 km; its real trajectory from JPL Horizons, 1995-2027)",
+        },
         lagrange: ["earth", "moon", "mars", "jupiter", "saturn"].flatMap((sec) =>
           lagrangeIdsFor(sec).map((id) => {
             const st = lagrangeStability(id, camera.nowTime());
@@ -4662,6 +4674,79 @@ export function gameTools(h: GameHost): Tool[] {
           S.mode(m);
         } else if (a.action === "stop") S.stop();
         return S.state();
+      }),
+    },
+    {
+      // (PLAN-SOHO-AAA, 25 Dec 2026: the same verbs as __bh.soho.tour and the visit's buttons)
+      name: "soho",
+      description:
+        "SOHO, the solar observatory at the Sun-Earth L1 point, and its documentary visit (its real trajectory from JPL Horizons, its model, its own pictures and measurements). status: the visit's state and its chapters; visit (chapter: its number or id; none: the first): begins it — it sets the game aside and gives it back at the end — or goes to a chapter; pause, resume, next, previous; free: the camera to the player; instrument (id: golf, virgo, mdi, sumer, cds, eit, uvcs, lasco, swan, celias, costep, erne, antenna, thrusters, trackers, arrays; none: the whole probe): shown in the visit, with its card; read (id): that card's words, without showing it; exploded (on); date (utc, ISO): the visit's camera before the probe on that date; data (utc): what that date had — the solar wind, the protons, the eruptions, the mission's last event; events: the mission's chronology; leave: ends the visit, the game as it was.",
+      params: {
+        action: {
+          type: "string",
+          enum: [
+            "status",
+            "visit",
+            "pause",
+            "resume",
+            "next",
+            "previous",
+            "free",
+            "instrument",
+            "read",
+            "exploded",
+            "date",
+            "data",
+            "events",
+            "leave",
+          ],
+        },
+        chapter: { type: "string", maxLength: 40 },
+        id: { type: "string", maxLength: 16 },
+        utc: { type: "string", maxLength: 32 },
+        on: { type: "boolean" },
+      },
+      required: ["action"],
+      run: act(async (a) => {
+        const V = h.soho;
+        if (!V) throw new Error("no SOHO in this page");
+        const ms = () => {
+          const m = Date.parse(String(a.utc ?? ""));
+          if (!Number.isFinite(m)) throw new Error(`${a.action}: give utc, an ISO date`);
+          return m;
+        };
+        const said = (why: string | null) => {
+          if (why) throw new Error(why);
+          return V.state();
+        };
+        switch (a.action) {
+          case "status":
+            return V.state();
+          case "visit":
+            return said(await V.start(a.chapter === undefined ? 1 : String(a.chapter)));
+          case "instrument":
+            return said(await V.show(a.id ? String(a.id) : null));
+          case "read": {
+            const card = sohoCard(String(a.id ?? ""));
+            if (!card) throw new Error("read: an instrument's id");
+            return card;
+          }
+          case "date":
+            return said(await V.goDate(ms()));
+          case "data":
+            return V.at(ms());
+          case "events":
+            return SOHO_EVENTS.map((e) => ({ utc: e.at, what: tr(e.text) }));
+        }
+        if (V.visit.mode === "off") throw new Error("the visit has not begun (visit first)");
+        if (a.action === "pause" && V.visit.playing) V.visit.toggle();
+        else if (a.action === "resume" && !V.visit.playing) V.visit.toggle();
+        else if (a.action === "next") V.visit.next();
+        else if (a.action === "previous") V.visit.prev();
+        else if (a.action === "free") V.visit.hold();
+        else if (a.action === "exploded") V.visit.setExplode(a.on !== false);
+        else if (a.action === "leave") V.visit.stop();
+        return V.state();
       }),
     },
     {

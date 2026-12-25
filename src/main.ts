@@ -316,6 +316,7 @@ import { SkyPanel } from "./ui/skypanel";
 import {
   defaultSettings,
   EARTH_WORLD_SCENE,
+  SOHO_SCENE,
   isGameWorld,
   presets,
   QUALITY,
@@ -457,7 +458,10 @@ import { TouchFlight } from "./ui/touchflight";
 import { ViewOverlay } from "./ui/overlay";
 import { gameTimeOf, issAxes, issStart, issTrack } from "./system/iss";
 import { isProbe, PROBES } from "./system/probes";
-import { loadSohoOrbit } from "./system/soho";
+import { loadSohoOrbit, sohoTrack } from "./system/soho";
+import { SohoApi } from "./soho/api";
+import { sohoRecords } from "./soho/records";
+import { SohoVisitUi } from "./ui/soho-visit";
 import { defaultHaloAzM, haloState, isLagrangeId, lagrangeState } from "./system/lagrange";
 import { loadEphemerides } from "./system/de440";
 import { ephemerisUrls, sohoOrbitUrl, JOVIAN } from "./system/ephemeris-files";
@@ -2434,6 +2438,11 @@ async function main() {
   // (a preset exposed for our side — sunlit Saturn, ~21 EV above the disk — does not pass its exposure on)
   let exposedForOurSide = false;
   function applyPreset(name: string) {
+    // (SOHO's scene is its visit: the game set aside, the visit begun — soho/api.ts —; its own host asks the scene itself)
+    if (name === SOHO_SCENE && !sohoEntering) {
+      void sohoTour.start().then((why) => why && panel.toast(why));
+      return;
+    }
     currentScene = presets[name] ? name : null;
     if (camera.spectating) setSpectator(false);
     renderer.resetTemporal(); // (another scene: no history carried into it)
@@ -7172,7 +7181,7 @@ async function main() {
     ownPrefs: !benchPage,
     started: () => firstFrame,
     // (a render's, a film's or a replay's scene — its poses, its settings — not the flight's)
-    busy: () => renderer.offlineActive || replay.active || !!filmStudio?.active,
+    busy: () => renderer.offlineActive || replay.active || !!filmStudio?.active || camera.scriptedEye !== null,
     // (refused — storage full or blocked —: said once, not every ten seconds; said again after one has taken)
     refused: () => panel.toast(t("Autosave failed — the browser's storage is full or blocked; save by hand (Pause › Save) or export")),
     time: (label, f) => cpuProf.time(label, f),
@@ -10079,6 +10088,86 @@ async function main() {
       touch();
     },
   };
+  // SOHO's visit (PLAN-SOHO-AAA; soho/visit.ts plays, ui/soho-visit.ts shows): the whole game set aside as the multiple exposure's is,
+  // the visit's scene, its clock, its eye — then all given back
+  let sohoEntering = false;
+  let sohoBefore: ReturnType<typeof mxSnapshot> | null = null;
+  const sohoTour = new SohoApi({
+    time: () => sim.time,
+    orbit: sohoFetch,
+    model: () => renderer.soho.prepare((u) => loading.fetch(u, "soho")),
+    records: () => sohoRecords((u) => loading.fetch(u, "soho")),
+    refused: () =>
+      renderer.offlineActive || replay.active || filmStudio?.active
+        ? t("Not during a render or a replay")
+        : netPanel.net?.room
+          ? t("The visit moves the clock: leave the network room first")
+          : null,
+    enter: () => {
+      sohoBefore = mxSnapshot();
+      sohoEntering = true;
+      try {
+        if (camera.character.active) leaveWalk("free");
+        applyPreset(SOHO_SCENE);
+      } finally {
+        sohoEntering = false;
+      }
+      camera.scriptedHand = (az, el, zoom) => sohoTour.visit.turn(az, el, zoom);
+    },
+    leave: () => {
+      camera.scriptedHand = null;
+      const b = sohoBefore;
+      sohoBefore = null;
+      if (b) {
+        mxHost.restore(b);
+        // (the lens glides to its aim: the visit's last field — 2° on the Sun — was still it)
+        camera.fovTarget = settings.fov = b.settings.fov;
+      }
+      renderer.resetTemporal();
+    },
+    clock: (ms, rate) => {
+      tools.setDate(new Date(ms).toISOString());
+      settings.timeSpeed = rate / M_SECONDS;
+      settings.animate = rate !== 0;
+      renderer.resetTemporal();
+      touch();
+    },
+    pace: (rate) => {
+      settings.animate = rate !== 0;
+      if (rate !== 0) settings.timeSpeed = rate / M_SECONDS;
+      touch();
+    },
+    eye: (f) => {
+      camera.scriptedEye = f;
+      sohoTrack.pinned = f !== null;
+      touch();
+    },
+    look: (l) => {
+      renderer.sohoLook = l;
+    },
+    expose: (ev) => {
+      settings.exposure = ev;
+    },
+    say: (text) => voice.say({ text, speaker: "tars", priority: 2 }),
+    hush: () => voice.stop(),
+    speaking: () => voice.queue.current !== null,
+  });
+  const sohoUi = new SohoVisitUi(sohoTour.visit, {
+    time: () => sim.time,
+    records: () => sohoTour.rec,
+    goDate: (ms) => void sohoTour.goDate(ms),
+    planetName: (id) => t(solarBody(id)?.name ?? id),
+  });
+  {
+    let down: { x: number; y: number } | null = null;
+    canvas.addEventListener("pointerdown", (e) => {
+      down = e.button === 0 && sohoTour.visit.mode !== "off" ? { x: e.clientX, y: e.clientY } : null;
+    });
+    canvas.addEventListener("pointerup", (e) => {
+      if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 5) sohoUi.click(e.clientX, e.clientY);
+      down = null;
+    });
+  }
   /** What a framing of the player's own leaves out of the image: how many of the subject's places (the Suns, the
    *  phases, the Moons, the station's way), of how many — none asked when the series framed itself. */
   const framedOut = (asked: Framing | undefined, view: Framing, pts: { az: number; alt: number }[], aspect: number) =>
@@ -10706,6 +10795,7 @@ async function main() {
     loads: loadsAction,
     scanner: scannerApi,
     lighthouses: lighthouseApi,
+    soho: sohoTour,
     loadsDebug: {
       cards: () => debugCards(loadsDebugSources()),
       trace: () => traceDigest(loadTrace, gpuMemoryNow()),
@@ -11774,6 +11864,7 @@ async function main() {
     localProfile: () => localProfile,
     scanner: scannerApi,
     lighthouses: lighthouseApi,
+    soho: sohoTour,
     mission,
     cockpitScreens,
     pcd: { pcd: jetPcd, stats: pcdStats },
@@ -13509,6 +13600,12 @@ async function main() {
     }
     // (the camera's smoothness sensor — src/camera/metrics.ts, PLAN-CAMERA-AAA CAM0 —: the view's place from the body
     // it is nearest, on that body's ground for ours — its turn and an orbit's motion not the view's —, look, field)
+    // (SOHO's visit: the game held — the pause, a card over it —: held with it)
+    frameGuard.run("soho", () => {
+      sohoTour.visit.tick(session.paused || session.frozen ? 0 : Math.min(dt, 0.1));
+      sohoUi.frame();
+      if (sohoTour.visit.mode !== "off") touch();
+    });
     frameGuard.run("voyage", () => {
       voyageHud.update(camera.viewController().voyage, settings);
       tourStep();

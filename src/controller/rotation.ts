@@ -922,6 +922,11 @@ function dragBy(this: CameraController, dx: number, dy: number, dtEv: number, lo
     this.vYaw = smooth(this.vYaw, (-dx * kLook) / dtEv);
     this.vPitch = smooth(this.vPitch, (dy * kLook) / dtEv);
   };
+  // (a scripted view — SOHO's visit —: its hand's; a turn of the picture's height, 110°)
+  if (this.scriptedEye) {
+    this.scriptedHand?.((-dx * 110) / this.canvas.clientHeight, (dy * 110) / this.canvas.clientHeight, 1);
+    return;
+  }
   // (about a craft, chased or aboard: the drag turns the head, swings the chase round — camera/subjectcam.ts)
   if (!this.piloting && this.subjectActive() && (s.subjectView !== "tower" || (s.issView !== "off" && s.target === "iss"))) {
     this.subjectLook(-dx * kLook * (s.subjectView === "chase" ? 2 : 1), dy * kLook);
@@ -986,6 +991,11 @@ function dragBy(this: CameraController, dx: number, dy: number, dtEv: number, lo
 function zoomStep(this: CameraController, dy: number, alt: boolean) {
   this.activity = performance.now();
   this.flight = null;
+  // (a scripted view: its hand's)
+  if (this.scriptedEye) {
+    this.scriptedHand?.(0, 0, Math.exp(clamp(dy, -400, 400) * 0.0015));
+    return;
+  }
   // (the telescope: the wheel is its zoom, in every mode)
   if (this.s.telescope) return this.zoomLens(Math.exp(dy * 0.0015));
   if (this.flyMode) {

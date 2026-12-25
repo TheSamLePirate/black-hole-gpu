@@ -101,6 +101,7 @@ export function subjectPose(s: Settings, b: Body, t: number): SubjectPose | null
 /** A view about a craft is under way (chase, aboard, tower: this module's; around: the rig's). */
 function subjectActive(this: CameraController): boolean {
   const s = this.s;
+  if (this.scriptedEye) return true;
   // (the airport's movements, one after the other — controller/airportview.ts —: whatever the target; a view saved on while
   // none runs — the page reloaded — given back to « around »)
   if (s.subjectView === "airport") {
@@ -123,6 +124,22 @@ function subjectLook(this: CameraController, dyaw: number, dpitch: number) {
 
 /** A frame of the view about a craft; false: none (the rig, the flight… place the view). */
 function subjectStep(this: CameraController, dt: number): boolean {
+  // (a scripted view — controls.ts scriptedEye —: its eye as it stands at the time the frame shows, its field at once)
+  if (this.scriptedEye) {
+    const at = Number.isFinite(this.frameEnd)
+      ? this.frameEnd
+      : this.nowTime() + (this.s.animate && timeRate(this.s) > 0 ? dt * timeRate(this.s) : 0);
+    const e = this.scriptedEye(at);
+    if (e) {
+      setHomePose(this.s, e.X, e.fwd, e.up, e.V);
+      this.s.motion = "geodesic";
+      this.s.fov = e.fov;
+      this.fovTarget = e.fov;
+      this.subject.q = null;
+      this.sync();
+      return true;
+    }
+  }
   // (the airport's view: its director places the eye — controller/airportview.ts)
   if (this.s.subjectView === "airport" && airportState()) return airportStep(this, dt);
   // (a drone's gimbal — PLAN-DRONE-AAA D2 —: its own field, kept as the tower's and the ISS cameras' are)

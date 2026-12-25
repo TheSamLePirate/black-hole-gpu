@@ -50,6 +50,9 @@ d'images/s non établi.** **Ombre des bâtiments lointains triée (24 déc.) : u
 **Cadence à chaud (« Auto », M1 Max)** : 60 images/s tant que la puce suit, 30 quand elle ralentit, puis des essais de retour. Vol de 18 min à
 Nice : aucune chute à 18 images/s (100 s sans la règle), mais aucun retour à 60 n'a tenu, et la moyenne est plus basse.
 
+**SOHO (25 déc., branche `feat/soho`, non fusionnée)** — la visite documentaire de la sonde : trajectoire réelle 1995 → 2027, modèle de 28 pièces,
+images et mesures d'époque, dix chapitres ([plan](docs/PLAN-SOHO-AAA.md)). 0,1 à 0,75 ms par image de près (M1 Max). Reste : le lancement.
+
 **La mer des films en 3840 × 2160 (23 déc., même branche)** — une mer plein cadre d'un film 4K du Studio, ou 1080p au ratio 2 (palier
 Équilibré), était noire : trop de tuiles d'eau pour un seul lancement. Corrigé par rangées de 1 024 (`system/screen-tiles.ts`), vu avant
 et après sur M1 Max ; 1080p inchangé au bruit près. Coût par image non mesuré.
@@ -317,6 +320,21 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-25 19:35 UTC — SOHO : sa visite documentaire, de sa trajectoire réelle à ses images posées sur le Soleil (§19)
+
+- Contribution à la destination : une expérience complète (§19) bâtie sur les contrats du jeu — une seule sonde simulée, lue par le
+  rendu, la carte, la caméra, TARS et `__bh` —, sans chemin de rendu nouveau (boîte MSAA commune `src/meshbox.ts`).
+- Réalisé (branche `feat/soho`, non fusionnée) : trajectoire de JPL Horizons du 2 déc. 1995 à févr. 2027 et ses retournements ; registre
+  commun aux sondes (JWST, SOHO) ; modèle de 28 pièces articulées et son rendu ; 132 images d'EIT, LASCO et MDI à leur vraie place et à leur
+  vraie taille dans le ciel ; vent solaire, protons et 43 559 éruptions jour par jour ; dix chapitres, quarante plans, douze fiches
+  d'instruments, vue éclatée, chronologie ; l'outil `soho` de TARS et `__bh.soho.tour`. Le jeu est mis de côté à l'entrée et rendu à la sortie.
+- Défauts trouvés et corrigés : la profondeur linéaire des boîtes de maillage s'interpole mal sur un grand triangle vu de près (corrigé pour
+  SOHO ; **`jwst.wgsl` a la même écriture, non corrigée ni vérifiée**) ; les sondes étaient éclairées dans l'ombre de la Terre (corrigé pour les deux).
+- Preuves : explorateur `soho-explore` (1 240 états, SOHO-1 à 9, 7 témoins), mutation 131/145 = 90,3 %, 20 tests unitaires de la visite, e2e
+  `soho` vert (M1 Max, 40 s, 0 erreur JS). Coût mesuré : 0,1 à 0,75 ms par image de près (Mac chaud, A/A ±0,5 ms).
+- Non vérifié : kerr-mini, iPad, voix réelles (muettes en e2e), `check:impact` complet au moment de cette entrée.
+- Suite : l'image de SOHO à n'importe quelle date, puis le lancement (Atlas IIAS, étage Centaur) après la fusion de la navette.
 
 ### 2026-12-24 22:34 UTC — L'A320 et le F-35 vus de dehors : leurs seuls matériaux, 1 à 3 ms de moins, à image égale (§8)
 

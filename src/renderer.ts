@@ -238,6 +238,7 @@ import shipWGSL from "./shaders/ship.wgsl" with { type: "text" };
 import enduranceWGSL from "./shaders/endurance.wgsl" with { type: "text" };
 import stationWGSL from "./shaders/station.wgsl" with { type: "text" };
 import jwstWGSL from "./shaders/jwst.wgsl" with { type: "text" };
+import sohoWGSL from "./shaders/soho.wgsl" with { type: "text" };
 import edmundsCloudsWGSL from "./shaders/edmunds-clouds.wgsl" with { type: "text" };
 import edmundsForestWGSL from "./shaders/edmunds-forest.wgsl" with { type: "text" };
 import layerDepthWGSL from "./shaders/layer-depth.wgsl" with { type: "text" };
@@ -275,6 +276,10 @@ import { LayerDepth } from "./layer-depth";
 import { EDMUNDS_PROPS_DRAW_KM, EDMUNDS_PROPS_PREPARE_KM, EdmundsPropsRenderer, type EdmundsPropsView } from "./edmunds-props";
 import { issAxes, issTrack, refreshIssElements, stationAngles } from "./system/iss";
 import { jwstAxes, jwstTrack } from "./system/jwst";
+import { SohoRenderer } from "./soho/renderer";
+import { SOHO_LOOK, type SohoLook } from "./soho/pose";
+import { sohoAxes, sohoCraft, sohoTrack } from "./system/soho";
+import { sunLeft } from "./system/sunshade";
 import { loadRingProfile, ringOpacitySums } from "./system/ring-profile";
 import { GIANT_TOPS_TABLE } from "./system/giant-tops";
 import { GpuProfiler } from "./gpuprof";
@@ -476,6 +481,7 @@ const VENUS_GROUND = 0.12;
 /** the space station's loading stage, as the loading screen names it */
 const STATION_LOADING = t("The space station");
 const JWST_LOADING = t("James Webb (JWST)");
+const SOHO_LOADING = t("SOHO (solar observatory)");
 
 const RENDER_MODES = { physical: 0, redshift: 1, temperature: 2, order: 3, steps: 4 } as const;
 const SHIFT_MODES = { full: 0, gravitational: 1, noBeaming: 2, none: 3 } as const;
@@ -1060,6 +1066,9 @@ export class Renderer {
   readonly station: StationRenderer;
   /** The James Webb Space Telescope on its Sun–Earth L2 Halo orbit (jwst.ts, system/jwst.ts). */
   readonly jwst: JwstRenderer;
+  /** SOHO about the Sun–Earth L1 (soho/renderer.ts, system/soho.ts), and what its visit shows of it (soho/pose.ts) */
+  readonly soho: SohoRenderer;
+  sohoLook: SohoLook = { ...SOHO_LOOK };
   /** Brand's Camp 3D outpost on Edmunds (-4° S, 123° E — camp.ts, lazily prepared within 50 km). */
   readonly camp: CampRenderer;
   /** Lot 5: AAA volumetric 3D clouds, rain shafts & valley fog on Edmunds (driven by Earth's full weather system). */
@@ -1536,6 +1545,7 @@ export class Renderer {
       endurance: string;
       station: string;
       jwst: string;
+      soho: string;
       edmundsClouds: string;
       edmundsForest: string;
       layerDepth: string;
@@ -2075,6 +2085,7 @@ export class Renderer {
     this.endurance = new EnduranceRenderer(device, src.endurance);
     this.station = new StationRenderer(device, src.station);
     this.jwst = new JwstRenderer(device, src.jwst);
+    this.soho = new SohoRenderer(device, src.soho);
     this.camp = new CampRenderer(device, src.jwst);
     this.edmundsClouds = new EdmundsCloudsRenderer(device, src.edmundsClouds);
     this.edmundsForest = new EdmundsForestRenderer(device, src.edmundsForest);
@@ -2884,6 +2895,7 @@ export class Renderer {
       endurance: await wgsl(enduranceWGSL),
       station: await wgsl(stationWGSL),
       jwst: await wgsl(jwstWGSL),
+      soho: await wgsl(sohoWGSL),
       edmundsClouds: await wgsl(edmundsCloudsWGSL),
       edmundsForest: await wgsl(edmundsForestWGSL),
       layerDepth: await wgsl(layerDepthWGSL),
@@ -10533,9 +10545,11 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
           ? { depth: this.station.depthTexture()!, rect: this.station.rect }
           : this.jwst.depthTexture()
             ? { depth: this.jwst.depthTexture()!, rect: this.jwst.rect }
-            : this.camp.depthTexture()
-              ? { depth: this.camp.depthTexture()!, rect: this.camp.rect }
-              : undefined),
+            : this.soho.depthTexture()
+              ? { depth: this.soho.depthTexture()!, rect: this.soho.rect }
+              : this.camp.depthTexture()
+                ? { depth: this.camp.depthTexture()!, rect: this.camp.rect }
+                : undefined),
       t.sceneDepth,
       compose,
     );
@@ -10612,6 +10626,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       if (s && i === r0) {
         this.encodeStation(enc, t, s);
         this.encodeJwst(enc, t, s);
+        this.encodeSoho(enc, t, s);
       }
       if (s && shipOn && !inScene) this.encodeShipNow(enc, t, s, false);
       else if (i === r0 && !shipOn) {
@@ -11685,7 +11700,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
    * Draws the James Webb Space Telescope (jwst.ts) on its Sun–Earth L2 Halo orbit: prepared on approach (within
    * JWST_PREPARE_KM: its pipelines compiled in the background, its mesh fetched), drawn within JWST_DRAW_KM when it
    * covers a pixel, its GPU memory let go far away (jwst.ts). Reads JWST's tracker, never moves it (the simulation's
-   * step does: stationkeep.ts jwstFollow) — a camera far from the craft cannot re-anchor it.
+   * step does: stationkeep.ts probesFollow) — a camera far from the craft cannot re-anchor it.
    */
   private encodeJwst(enc: GPUCommandEncoder, t: Target, s: Settings) {
     this.jwst.rect = [0, 0, 0, 0];
@@ -11713,6 +11728,16 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
           (e) => console.error("JWST:", e),
         );
     if (!(distKm < JWST_DRAW_KM) || !this.jwst.ready) return;
+    const at = this.probePlace(t, s, st.X, Xc, jwstAxes(st.X, st.V, time), time, mR);
+    if (!at) return;
+    this.jwst.encode(enc, t.hdr, t.sceneDepth, at, t.taau?.on ? t.taau.out : undefined);
+  }
+
+  /** A probe (JWST, SOHO) in the camera's frame [m], its axes, the Sun on it — what its renderer takes; null too far to matter. */
+  private probePlace(t: Target, s: Settings, X: Vec3, Xc: Vec3, A: [Vec3, Vec3, Vec3], time: number, mR: number): JwstView | null {
+    const cam = this.lastCam;
+    if (!cam || cam.region !== "throat") return null;
+    const w = mouth(s).w;
     const toCam = (v: Vec3): Vec3 => {
       const r = homeToRep(w, cam.ell, cam.n, v);
       return [
@@ -11725,40 +11750,77 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       const l = Math.hypot(...v) || 1;
       return [v[0] / l, v[1] / l, v[2] / l];
     };
-    const relH: Vec3 = [st.X[0] - Xc[0], st.X[1] - Xc[1], st.X[2] - Xc[2]];
+    const relH: Vec3 = [X[0] - Xc[0], X[1] - Xc[1], X[2] - Xc[2]];
     const rel = toCam(relH).map((c) => c * mR) as Vec3;
     if (s.ship && this.shipPose) {
       const e = shipToCamera(this.shipPose, s.shipLookYaw, s.shipLookPitch).t;
       for (let k = 0; k < 3; k++) rel[k]! += e[k]!;
     }
-    if (Math.hypot(...rel) > 2e6) return;
-    const A = jwstAxes(st.X, st.V, time);
-    const axes = A.map((a) => unitV(toCam(a))) as [Vec3, Vec3, Vec3];
+    if (Math.hypot(...rel) > 2e6) return null;
     const sunB = this.lastBodies.find((b) => b.id === "sun");
     const S = solarState("sun", time).pos;
-    const toSun: Vec3 = [S[0] - st.X[0], S[1] - st.X[1], S[2] - st.X[2]];
+    const toSun: Vec3 = [S[0] - X[0], S[1] - X[1], S[2] - X[2]];
     const dS = Math.hypot(...toSun);
-    const sunH = unitV(toSun);
-    const rhoS = Math.asin(Math.min((sunB?.radius ?? 0.00471 * dS) / dS, 1));
     const T = sunB?.temperature ?? 5772;
     const bb = blackbodyXYZ(T);
     const rgb0 = xyzToLinearSRGB([bb[0] / bb[1], 1, bb[2] / bb[1]]).map((c) => Math.max(c, 0)) as Vec3;
     const lum = 0.2126 * rgb0[0] + 0.7152 * rgb0[1] + 0.0722 * rgb0[2];
     const Esun =
       Math.PI * 10 ** (this.logYOf(Math.round(T / 50) * 50) - this.lastLogY) * (sunB?.brightness ?? 1) * ((sunB?.radius ?? 0) / dS) ** 2;
-    const sunE = rgb0.map((c) => (c / lum) * Esun) as Vec3;
-    const view: JwstView = {
+    return {
       rel,
-      axes,
-      sun: unitV(toCam(sunH)),
-      sunRadius: rhoS,
-      sunE,
+      axes: A.map((a) => unitV(toCam(a))) as [Vec3, Vec3, Vec3],
+      sun: unitV(toCam(unitV(toSun))),
+      sunRadius: Math.asin(Math.min((sunB?.radius ?? 0.00471 * dS) / dS, 1)),
+      sunE: rgb0.map((c) => (c / lum) * Esun) as Vec3,
+      // (in the Earth's shadow, near it: SOHO on its parking orbit)
+      sunShare: sunLeft(X, time),
       tanH: Math.tan((s.fov * Math.PI) / 360),
       aspect: t.width / t.height,
       pre: preExposure(this.ev(s)),
       mPerM: mR,
     };
-    this.jwst.encode(enc, t.hdr, t.sceneDepth, view, t.taau?.on ? t.taau.out : undefined);
+  }
+
+  /**
+   * Draws SOHO (soho/renderer.ts) where it was at the scene's date, as JWST is: prepared on approach, drawn when it covers a pixel, let
+   * go far away. What the visit shows of it — its exploded view, a part among the others, a fill light — is `sohoLook`.
+   */
+  private encodeSoho(enc: GPUCommandEncoder, t: Target, s: Settings) {
+    this.soho.rect = [0, 0, 0, 0];
+    const now = performance.now();
+    if (!s.soho || !s.wormhole || s.system !== "gargantua") return this.soho.distance(Number.POSITIVE_INFINITY, now);
+    const cam = this.lastCam;
+    if (!cam || cam.region !== "throat" || cam.ell >= 0) return this.soho.distance(Number.POSITIVE_INFINITY, now);
+    const time = this.lastTime;
+    const Xc = homeOf(mouth(s).w, cam.ell, cam.n);
+    const mR = 1476.625 * (s.massSolar || 1);
+    const st = sohoTrack.peek(time);
+    if (!st) return this.soho.distance(Number.POSITIVE_INFINITY, now);
+    const distKm = (Math.hypot(Xc[0] - st.X[0], Xc[1] - st.X[1], Xc[2] - st.X[2]) * mR) / 1e3;
+    this.soho.distance(distKm, now);
+    if (distKm < JWST_PREPARE_KM && !this.soho.ready && !this.soho.preparing)
+      void loading
+        .track(
+          "soho",
+          SOHO_LOADING,
+          this.soho.prepare((u) => loading.fetch(u, "soho")),
+        )
+        .then(
+          () => this.invalidate(),
+          (e) => console.error("SOHO:", e),
+        );
+    if (!(distKm < JWST_DRAW_KM) || !this.soho.ready) return;
+    const A = sohoAxes(st.X, st.V, time);
+    const at = this.probePlace(t, s, st.X, Xc, A, time, mR);
+    if (!at) return;
+    this.soho.encode(
+      enc,
+      t.hdr,
+      t.sceneDepth,
+      { ...at, craft: sohoCraft(st.X, A, time), look: this.sohoLook },
+      t.taau?.on ? t.taau.out : undefined,
+    );
   }
 
   /** Draws Edmunds' Lots 4-8 procedural 3D world: K2 forests, geological wonders/POIs, Brand's Camp 3D, and volumetric 3D weather clouds. */

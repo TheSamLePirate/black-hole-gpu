@@ -186,6 +186,14 @@ export type PoseKeys = "anchor" | "whL" | "distance" | "inclination" | "azimuth"
 /** what a craft docks to: the station, one of the fleet's craft, another player's ("net:<slot>", R7) */
 export type DockTarget = VesselId | "iss" | `net:${number}`;
 
+/** A scripted view's eye, home frame: its place [M], its look and up (unit), its velocity [c], its vertical field [°] */
+export interface ScriptedEye {
+  X: Vec3;
+  fwd: Vec3;
+  up: Vec3;
+  V: Vec3;
+  fov: number;
+}
 export interface DockInfo {
   /** what it docks to, its name, its port (index, name); its kind (another player's: the craft he flies) */
   target: DockTarget;
@@ -1278,6 +1286,11 @@ export class CameraController {
     /** the last group framed: craft found, their spread and the eye's distance [m] */
     gInfo?: { n: number; spread: number; dist: number } | null;
   } = { yaw: 0, pitch: 0, zoom: 1, q: null, tower: null, fov0: null, group: [] };
+  /** a scripted view (SOHO's visit — soho/visit.ts): where the eye is at a scene time, asked each frame; it places the view while it is
+   *  set, whatever the target and the views about a craft. Null: it has none now (the views as usual). */
+  scriptedEye: ((t: number) => ScriptedEye | null) | null = null;
+  /** the hand on a scripted view: a drag [°], the wheel's factor */
+  scriptedHand: ((daz: number, del: number, zoom: number) => void) | null = null;
   /** a cut made on purpose (a montage's): told to the camera's sensor */
   onCut: (() => void) | null = null;
   /** whose settings hold the clock (a spectator's: the ship's — its own copy synced from them each frame) */

@@ -82,6 +82,7 @@ import { sceneOthers } from "./game/others-between";
 import { CONSTELLATIONS, NAMED_STARS, type ChartFrame } from "./skychart";
 import { issAxes, issElements, issOrbit, issStart, issTrack, setIssElements, station } from "./system/iss";
 import { jwstAxes, jwstHaloLoop, jwstOrbit, jwstStart, jwstTrack } from "./system/jwst";
+import { sceneOf, sohoAxes, sohoCraft, sohoOrbit, sohoOrbitLoaded, sohoSpan, sohoStart, sohoTrack } from "./system/soho";
 import {
   defaultHaloAzM,
   haloAzRangeM,
@@ -156,6 +157,8 @@ export interface BhContext {
   bench: KerrBench;
   /** the bench's « Apply » / « Remove » (bench/local-action.ts) */
   localProfile: () => LocalProfileAction | null;
+  /** SOHO's visit (soho/api.ts): the same as TARS's `soho` and the page's */
+  soho: import("./soho/api").SohoApi;
   /** PLAN-PHARES-AAA — the lighthouses (world/lighthouses/api.ts): the same as TARS's `lighthouses` and the card */
   lighthouses: import("./world/lighthouses/api").LighthouseApi;
   /** PLAN-SCANNER-AAA — the scanner's verbs (main.ts scannerApi): the same as ⇧@, its wheel and TARS */
@@ -736,6 +739,38 @@ export function installBh(c: BhContext) {
           preparing: !!renderer.jwst.preparing,
           stats: { ...renderer.jwst.stats },
           rect: [...renderer.jwst.rect],
+        }),
+      },
+      /** SOHO where it really flew (system/soho.ts): its trajectory, attitude, parts' state, renderer, what is shown of it */
+      soho: {
+        orbit: sohoOrbit,
+        track: sohoTrack,
+        axes: sohoAxes,
+        start: sohoStart,
+        /** its state now: its health, its arrays, its antenna (and how far that points from the Earth [rad]), upside down or not */
+        craft: () => {
+          const now = sohoTrack.peek(sim.time);
+          return now ? sohoCraft(now.X, sohoAxes(now.X, now.V, sim.time), sim.time) : null;
+        },
+        /** its flown trajectory is in, the span it covers [TDB s past J2000] */
+        loaded: sohoOrbitLoaded,
+        span: sohoSpan,
+        /** a UTC instant (ISO or ms) as the scene's time [M] */
+        at: (when: string | number) => sceneOf(typeof when === "number" ? when : Date.parse(when)),
+        /** what is shown of it: { explode, shown, glow, others, fill } (soho/pose.ts), merged; read back */
+        look: (o?: Partial<typeof renderer.sohoLook>) => {
+          if (o) renderer.sohoLook = { ...renderer.sohoLook, ...o };
+          return { ...renderer.sohoLook };
+        },
+        /** its visit (soho/api.ts): `start(chapter?)` (its number, its id), `stop()`, `show(instrument|null)`, `goDate(ms)`, `at(ms)`
+         *  (what a date had), `state()`; `visit` — the machine: `next()`, `prev()`, `toggle()`, `hold()`, `setExplode(on)`, `setFill(on)`,
+         *  `turn(daz, del, zoom)` */
+        tour: c.soho,
+        gpu: () => ({
+          ready: renderer.soho.ready,
+          preparing: !!renderer.soho.preparing,
+          stats: { ...renderer.soho.stats },
+          rect: [...renderer.soho.rect],
         }),
       },
       /** Lagrange points (L1–L5), linear & N-body stability, and 3D Richardson Halo orbits (system/lagrange.ts) */

@@ -1,5 +1,5 @@
 import { WEATHER_DIAL_KEYS, WEATHER_DIALS, WEATHER_PRESETS } from "../weather";
-import { CLOUD_DETAILS, CLOUD_FORMS, OUR_TARGETS, type Settings } from "../settings";
+import { CLOUD_DETAILS, CLOUD_FORMS, OUR_TARGETS, SOHO_SCENE, type Settings } from "../settings";
 import { SOLAR_BODIES } from "../system/solar";
 import { LANDSCAPES } from "../system/landscapes";
 import { MOUNTS } from "../mounts";
@@ -6104,6 +6104,13 @@ export const PRESET_INFO: Record<string, { title?: string; description: string; 
   ...Object.fromEntries(
     LANDSCAPES.map((l) => [l.scene, { title: l.title, description: l.description, icon: l.icon, group: "landscapes" as const }]),
   ),
+  [SOHO_SCENE]: {
+    title: "SOHO: thirty years before the Sun",
+    description:
+      "The visit of the solar observatory: its launch and voyage to L1, its twelve instruments one by one, the Sun in its own pictures, its loss in 1998 and its recovery, its comets — its real trajectory and measurements.",
+    icon: "☉",
+    group: "solar",
+  },
   "Moon: Earthrise": {
     title: "Earthrise",
     description: "On the Moon's far edge, the gibbous Earth just over the horizon, the ground's craters and stones lit by a low Sun.",

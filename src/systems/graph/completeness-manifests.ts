@@ -164,6 +164,9 @@ export const CONTROLS_CLASS_INTERNAL: Record<string, PillarOwner> = {
   fovRate: "camera-graph",
   subject: "sim-graph",
   onCut: "actions-graph",
+  // (a scripted view's eye and the hand on it — SOHO's visit, soho/visit.ts)
+  scriptedEye: "camera-graph",
+  scriptedHand: "camera-graph",
   timeHost: "sim-graph",
   viewCarry: "sim-graph",
   cineZoom: "camera-graph",
@@ -375,6 +378,8 @@ export const UI_ROOT_OWNERS: Record<string, PillarOwner> = {
   "atlas.ts": "ui-graph",
   // (PLAN-PHARES-AAA PH7: the Atlas's lighthouse layer, drawn on its canvas — tests/lighthouses-atlas.test.ts)
   "atlas-lighthouses.ts": "ui-graph",
+  // (PLAN-SOHO-AAA: the visit's screen — tests/verify/soho-explore.test.ts, e2e soho)
+  "soho-visit.ts": "ui-graph",
   "bench.ts": "ui-graph",
   "camerapanel.ts": "camera-graph",
   "challengepanel.ts": "activities-graph",

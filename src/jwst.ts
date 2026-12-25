@@ -45,6 +45,8 @@ export interface JwstView {
   sun: Vec3;
   sunRadius: number;
   sunE: Vec3;
+  /** the share of the Sun the Earth leaves it (system/sunshade.ts) */
+  sunShare: number;
   tanH: number;
   aspect: number;
   pre: number;
@@ -214,7 +216,7 @@ export class JwstRenderer {
     u.set([W, H, v.mPerM, v.pre], 8);
     u.set([...v.sun, v.sunRadius], 12);
     // w = subtle deep-space starlight ambient ratio so the shaded 24k gold beryllium mirror glows subtly
-    u.set([...v.sunE, 0.055], 16);
+    u.set([...v.sunE.map((c) => c * v.sunShare), 0.055], 16);
     u.set([...p, R], 20);
     // model -> camera 3x4 rows
     for (let r = 0; r < 3; r++) u.set([v.axes[0][r]!, v.axes[1][r]!, v.axes[2][r]!, p[r]!], 24 + 4 * r);

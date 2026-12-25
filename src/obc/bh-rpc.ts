@@ -56,6 +56,7 @@ export const RPC_ROOTS: ReadonlySet<string> = new Set([
   "issCamera",
   "issCameras",
   "jwst",
+  "soho",
   "lagrange",
   "goTo",
   "voyage",
@@ -456,7 +457,19 @@ function serializeToolSummary(t: Tool) {
 
 function buildCatalog(root: Record<string, unknown>) {
   const members: { path: string; kind: LsEntry["kind"]; preview: string; arity?: number; fnParams?: string[] }[] = [];
-  const deepRoots = new Set(["settings", "obc", "fleet", "camera", "flight", "lagrange", "jwst", "tars", "cockpitScreens", "audio"]);
+  const deepRoots = new Set([
+    "settings",
+    "obc",
+    "fleet",
+    "camera",
+    "flight",
+    "lagrange",
+    "jwst",
+    "soho",
+    "tars",
+    "cockpitScreens",
+    "audio",
+  ]);
   const MAX_MEMBERS = 500;
 
   const pushEntry = (path: string, entry: LsEntry) => {

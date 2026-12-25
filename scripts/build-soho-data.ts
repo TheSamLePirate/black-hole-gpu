@@ -29,12 +29,21 @@ const holes = (await Bun.file(`${SRC}/roll/keyholes.txt`).text())
     return [when(c[0]!), when(c[1]!)] as const;
   });
 
-const built = (await Bun.file(`${ROOT}docs/progress/soho/orbit-build.json`).json()) as { burns: { utc: string; min: number; ms: number }[]; to: string };
+const built = (await Bun.file(`${ROOT}docs/progress/soho/orbit-build.json`).json()) as {
+  burns: { utc: string; min: number; ms: number }[];
+  to: string;
+};
 const burns = built.burns.filter((b) => b.ms >= 0.03).map((b) => [s(Date.parse(`${b.utc}Z`)), b.min, +b.ms.toFixed(2)] as const);
 
 const list = (rows: readonly (readonly number[])[], per: number) => {
   const out: string[] = [];
-  for (let i = 0; i < rows.length; i += per) out.push(`  ${rows.slice(i, i + per).map((r) => `[${r.join(", ")}]`).join(", ")},`);
+  for (let i = 0; i < rows.length; i += per)
+    out.push(
+      `  ${rows
+        .slice(i, i + per)
+        .map((r) => `[${r.join(", ")}]`)
+        .join(", ")},`,
+    );
   return out.join("\n");
 };
 await Bun.write(

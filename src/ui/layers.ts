@@ -22,7 +22,7 @@ export type BarFamily = "play" | "work" | "menu" | "full";
 
 /** Full screens hide the bar and show its handle; menus dim it, inactive; work views keep it active. */
 export function barFamily(classes: ReadonlySet<string>, settingsOpen: boolean): BarFamily {
-  if (["title-open", "replay", "airport-mode", "studio"].some((c) => classes.has(c))) return "full";
+  if (["title-open", "replay", "airport-mode", "studio", "soho-visit"].some((c) => classes.has(c))) return "full";
   if (classes.has("paused") || settingsOpen) return "menu";
   if (classes.has("telescope-open") || classes.has("photo")) return "work";
   return "play";

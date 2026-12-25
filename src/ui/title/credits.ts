@@ -149,6 +149,18 @@ export const CREDITS: CreditSection[] = [
       },
       {
         what: {
+          fr: "SOHO : sa trajectoire (JPL Horizons), ses images (EIT, LASCO, MDI, par Helioviewer), ses mesures (CELIAS, COSTEP, catalogue LASCO du CDAW)",
+          en: "SOHO: its trajectory (JPL Horizons), its pictures (EIT, LASCO, MDI, by Helioviewer), its measurements (CELIAS, COSTEP, CDAW's LASCO catalogue)",
+        },
+        who: {
+          fr: "ESA & NASA — SOHO est un projet de coopération internationale entre l'ESA et la NASA ; images : consortiums SOHO/EIT, SOHO/LASCO et SOHO/MDI. Le modèle est celui du jeu, d'après les photographies de l'ESA",
+          en: "ESA & NASA — SOHO is a project of international cooperation between ESA and NASA; images: the SOHO/EIT, SOHO/LASCO and SOHO/MDI consortia. The model is the game's own, after ESA's photographs",
+        },
+        url: "https://soho.nascom.nasa.gov/",
+        readme: "assets/soho/README.md",
+      },
+      {
+        what: {
           fr: "Les porte-avions (Gerald R. Ford, Kiev, Implacable), les avions de ligne et les navires du trafic",
           en: "The carriers (Gerald R. Ford, Kiev, Implacable), the airliners and the ships of the traffic",
         },
