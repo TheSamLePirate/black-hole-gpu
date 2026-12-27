@@ -9,11 +9,13 @@ import type { ScriptedEye } from "../controls";
 import type { Vec3 } from "../physics";
 import { add, cross, dot, scale, sub, unit } from "../math/vec3";
 import { sceneOf, SOHO_T, sohoAxes, sohoCraft, type SohoCraft } from "../system/soho";
-import { M_METRES, solarState } from "../system/solar";
+import { M_METRES, solarState, utcOf } from "../system/solar";
+import { LAUNCH_MS, underFairing } from "../system/soho-launch";
 import { type Cam, CHAPTERS, type Frame, type Shot } from "./chapters";
 import { cardOfPart, sohoCard } from "./instruments";
 import type { SohoLayer } from "./images";
 import { liveLayer } from "./live";
+import { overGround, pad36Dir, pad36Home } from "./pad36";
 import type { SohoPart } from "./parts";
 import { partAt, SOHO_LOOK, type SohoLook } from "./pose";
 
@@ -59,7 +61,7 @@ const FREE: FreeEye = { az: 30, el: 26, dist: 11, about: [0.35, 0, 0], fov: 42, 
 /** the field of its own look: from the disc's edge to LASCO's whole picture [°] */
 export const SUN_NEAR = 0.2;
 export const SUN_FAR = 18;
-export const EV: Record<Frame, number> = { probe: 1, still: 0.6, flight: 0.3, space: 0, eye: 0 };
+export const EV: Record<Frame, number> = { probe: 1, still: 0.6, flight: 0.3, space: 0, eye: 0, pad: 0 };
 const DEG = Math.PI / 180;
 const ease = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * x * (x * (6 * x - 15) + 10));
 const mix = (a: number, b: number, k: number) => a + (b - a) * k;
@@ -74,9 +76,13 @@ export const SEEN: Record<string, { az: number; el: number; dist: number }> = {
 for (const c of CHAPTERS)
   for (const s of c.shots)
     if (s.card && !SEEN[s.card] && s.frame === "probe") SEEN[s.card] = { az: (s.from.az + 360) % 360, el: s.from.el, dist: s.from.dist };
+/** the free eye before the rocket while SOHO is under its fairing */
+const BEFORE: Partial<FreeEye> = { az: 74, el: 2, dist: 96, about: [-15, 0, 0], fov: 46 };
 /** the free eye's reach [m] */
 export const FREE_NEAR = 1.2;
 export const FREE_FAR = 400;
+/** the free eye no nearer the probe's middle than this [m] */
+const INSIDE = 1.15;
 
 /** Where a camera's frame stands at a scene time: its origin [M], its axes (first, second, up), its unit [M], its velocity [c] */
 export interface Stand {
@@ -97,6 +103,10 @@ export function standAt(frame: Frame, st: { X: Vec3; V: Vec3 }, t: number): Stan
     return { O: E.pos, V: E.vel, ax: up3([0, 0, 1], sub(S, E.pos)), unit: 1e6 / M_METRES };
   }
   const m = 1 / M_METRES;
+  if (frame === "pad") {
+    const { X, V } = pad36Home([0, 0, 0], t);
+    return { O: X, V, ax: [pad36Dir([1, 0, 0], t), pad36Dir([0, 1, 0], t), pad36Dir([0, 0, 1], t)], unit: m };
+  }
   if (frame === "probe" || frame === "eye") {
     // (z, y, x: the angles go from its z side towards its y side, its Sun side up)
     const [x, y, z] = sohoAxes(st.X, st.V, t);
@@ -137,6 +147,18 @@ export function camEye(frame: Frame, a: Cam, b: Cam, k: number, st: { X: Vec3; V
     const north = solarNorth(fwd);
     return { X: add(st.X, scale(fwd, 6 * F.unit)), fwd, up: north, V: st.V, fov };
   }
+  const up = F.ax[2];
+  const seen = (X: Vec3, L: Vec3): ScriptedEye => {
+    const f = unit(sub(L, X));
+    return { X, fwd: f, up: unit(sub(up, scale(f, dot(up, f)))), V: F.V, fov };
+  };
+  if (a.eye) {
+    // (standing there, the rocket followed)
+    const e = b.eye ?? a.eye;
+    const X = add(F.O, scale(on([mix(a.eye[0], e[0], k), mix(a.eye[1], e[1], k), mix(a.eye[2], e[2], k)]), F.unit));
+    const nose = sohoAxes(st.X, st.V, t)[0];
+    return seen(overGround(X, t), add(st.X, scale(nose, mix(a.track ?? 0, b.track ?? a.track ?? 0, k) * F.unit)));
+  }
   const craft = sohoCraft(st.X, sohoAxes(st.X, st.V, t), t);
   const la = typeof a.look === "string" ? partLook(a.look, craft, explode) : pointLook(a.look, frame);
   const lb = typeof b.look === "string" ? partLook(b.look, craft, explode) : pointLook(b.look, frame);
@@ -147,9 +169,10 @@ export function camEye(frame: Frame, a: Cam, b: Cam, k: number, st: { X: Vec3; V
   const d: Vec3 = [Math.cos(el) * Math.cos(az), Math.cos(el) * Math.sin(az), Math.sin(el)];
   const L = add(F.O, scale(on(look), F.unit));
   const X = add(L, scale(on(d), dist * F.unit));
+  // (by its pad: never under the ground)
+  if (utcOf(t) < LAUNCH_MS + 60e3) return seen(overGround(X, t), L);
   const fwd = scale(on(d), -1);
-  const up = unit(sub(F.ax[2], scale(fwd, dot(F.ax[2], fwd))));
-  return { X, fwd, up, V: F.V, fov };
+  return { X, fwd, up: unit(sub(up, scale(fwd, dot(up, fwd)))), V: F.V, fov };
 }
 /** The Sun's north pole across a line of sight (its J2000 direction: RA 286.13°, Dec 63.87°, on the ecliptic's axes) */
 export function solarNorth(fwd: Vec3): Vec3 {
@@ -289,7 +312,7 @@ export class SohoVisit {
   hold(): void {
     if (this.mode === "off" || this.mode === "free") return;
     const s = this.now!;
-    this.free = { ...FREE };
+    this.free = { ...FREE, ...(underFairing(this.host.now()) ? BEFORE : {}) };
     const st = this.host.probe(sceneOf(this.host.now()));
     if (s.frame === "probe" && st) {
       const k = ease(this.k);
@@ -332,6 +355,9 @@ export class SohoVisit {
   goDate(ms: number): boolean {
     if (this.mode === "off" || !(ms >= SOHO_T.meco1 || this.host.probe(sceneOf(ms)))) return false;
     this.hold();
+    // (from the rocket to the probe, from the probe to the rocket: the eye where each is seen)
+    const under = underFairing(ms);
+    if (under !== underFairing(this.host.now())) Object.assign(this.free, FREE, under ? BEFORE : {}, { sun: this.free.sun, sunFov: this.free.sunFov });
     this.host.clock(ms, 1);
     this.host.look(this.lookNow());
     this.version++;
@@ -440,7 +466,11 @@ export class SohoVisit {
         return camEye("eye", eye, eye, 0, st, t, 0);
       }
       const c: Cam = { look: f.about, az: f.az, el: f.el, dist: f.dist, fov: f.fov };
-      return camEye("probe", c, c, 0, st, t, this.shownExplode);
+      const e = camEye("probe", c, c, 0, st, t, this.shownExplode);
+      // (from under it, close: kept out of its body)
+      const d = sub(e.X, st.X);
+      const l = Math.hypot(...d) * M_METRES;
+      return l < INSIDE ? { ...e, X: add(st.X, scale(d, INSIDE / Math.max(l, 1e-6))) } : e;
     }
     const s = this.now!;
     return camEye(s.frame, s.from, s.end ?? s.from, ease(this.k), st, t, this.shownExplode);

@@ -30,6 +30,9 @@ struct U {
   more: vec4f,     // x: the visit's fill light (share of the Sun's), y: the time [s]; z: the Sun's share the Earth leaves; w: the fill light's own
                    //    strength in its shadow (tracer units)
   parts: array<Part, 37>,   // the probe's 29, then its launcher's 8 (soho/launcher.ts)
+  night: vec4f,             // x: how lit its pad's floodlights are (tracer units), y: how many, z: how many of its flames' lights
+  lamps: array<vec4f, 7>,   // the floodlights (camera frame [m])
+  fires: array<vec4f, 8>,   // the flames' lights; w: their intensity (tracer units × m²)
 };
 
 @group(0) @binding(0) var<uniform> u: U;
@@ -194,6 +197,37 @@ fn creases(q: vec3f, px: f32) -> vec3f {
 fn gridLine(x: f32, half: f32, w: f32) -> f32 {
   let d = 0.5 - abs(fract(x) - 0.5);
   return (1.0 - smoothstep(half - 0.5 * w, half + 0.5 * w, d)) * min(1.0, 2.0 * half / max(w, 2.0 * half));
+}
+
+fn nightLight(p: vec3f, N: vec3f, V: vec3f, albedo: vec3f, F0: vec3f, nv: f32, rough: f32, sky: f32) -> vec4f {
+  var out = vec3f(0.0);
+  let open = mix(0.4, 1.0, sky);
+  if (u.night.x > 0.0) {
+    var e = 0.0;
+    var g = 0.0;
+    for (var i = 0u; i < u32(u.night.y); i++) {
+      let D = u.lamps[i].xyz - p;
+      let d2 = max(dot(D, D), 1.0);
+      let l = D / sqrt(d2);
+      let fall = 3600.0 / (d2 + 900.0);
+      let nl = dot(N, l);
+      e += fall * (0.25 * max(nl + 0.15, 0.0) + 0.75 * max(nl, 0.0));
+      if (nl > 0.0) { g += fall * nl * min(ggx(clamp(dot(N, normalize(l + V)), 0.0, 1.0), nv, nl, max(rough, 0.12), 0.02), 60.0); }
+    }
+    out += vec3f(1.0, 0.94, 0.84) * u.night.x * open * (albedo * (e + 0.09) + F0 * PI * (g + 0.05));
+  }
+  for (var i = 0u; i < u32(u.night.z); i++) {
+    let D = u.fires[i].xyz - p;
+    let d2 = max(dot(D, D), 9.0);
+    let l = D / sqrt(d2);
+    let nl = dot(N, l);
+    // (a flame metres wide: it wraps round what it lights)
+    // (and the smoke it lights gives some of it back from all round)
+    let wrap = max(nl * 0.75 + 0.25, 0.0) + 0.07;
+    let spec = min(ggx(clamp(dot(N, normalize(l + V)), 0.0, 1.0), nv, max(nl, 0.05), max(rough, 0.22), 0.1), 12.0);
+    out += vec3f(1.0, 0.56, 0.25) * (u.fires[i].w / d2 * open) * (albedo / PI * wrap + F0 * spec * max(nl, 0.0));
+  }
+  return vec4f(out, step(1e-12, u.night.x + u.night.z));
 }
 
 struct FOut {
@@ -376,9 +410,13 @@ fn fs(in: VOut) -> FOut {
     }
   }
 
-  // the visit's light, by the camera: broad, white, never sharper than a hand's breadth
+  // its pad's floodlights (ship.wgsl padFlood: the same lamps, the same fall), its own flames: a long fire under it, broad in its gloss
+  let night = nightLight(in.p, N, V, albedo, F0, nv, rough, sky);
+  col += night.rgb;
+
+  // the visit's light, by the camera: broad, white, never sharper than a hand's breadth (its pad lit: it is let down)
   let look = u.parts[in.kind.y].look;
-  let fill = u.more.x;
+  let fill = u.more.x * (1.0 - 0.9 * night.w);
   if (fill > 0.0) {
     let K = normalize(V + vec3f(0.35, 0.45, 0.0));
     let nk = max(dot(N, K), 0.0);

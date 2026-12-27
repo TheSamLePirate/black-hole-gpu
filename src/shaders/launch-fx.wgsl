@@ -35,6 +35,7 @@ struct U {
   tint: vec4f,     // its colour; w: its share under full daylight (the surroundings' albedo when unknown)
   spark: vec4f,    // the sparklers: from, to (clock), the ice: from; w: the craft's foot's height
   sparkAt: array<vec4f, 4>,
+  own: vec4f,      // the box of what was lit as it was drawn [px]: x, y, width, height (0: none)
 };
 @group(0) @binding(0) var<uniform> u: U;
 
@@ -460,13 +461,17 @@ fn srbMarch(I: Item, s: vec2f, ro: vec3f, rd: vec3f, jit: f32) {
     let burn = 1.0 - smoothstep(0.3, 0.95, h + (0.5 - N.a) * 0.45 + 0.12 * q);
     if (burn <= 0.0) { continue; }
     let hot = core * core * burn;
-    let col = mix(vec3f(1.0, 0.3, 0.06), mix(vec3f(1.0, 0.62, 0.26), vec3f(1.0, 0.88, 0.66), smoothstep(0.35, 0.95, hot)), smoothstep(0.02, 0.4, hot));
+    var col = mix(vec3f(1.0, 0.3, 0.06), mix(vec3f(1.0, 0.62, 0.26), vec3f(1.0, 0.88, 0.66), smoothstep(0.35, 0.95, hot)), smoothstep(0.02, 0.4, hot));
+    // (kerosene's: its soot yellower and less bright; dim at the lip, where the turbines' unburnt gas wraps it; torn and red as the air thins)
+    let kero = I.m.w;
+    col = mix(col, mix(vec3f(1.0, 0.26, 0.04), vec3f(1.0, 0.7, 0.32), smoothstep(0.05, 0.75, hot)), kero);
+    let sooty = mix(1.0, 0.42 * mix(0.35, 1.0, smoothstep(0.0, 5.0 * r0, z)), kero);
     // [cd/m²]: the core some thirty times a sunlit cloud — the real one's a hundred: the image keeps its fringe
     let e = mix(0.35, 1.0, sqrt(air)) * (30000.0 + 1100000.0 * hot * hot + 140000.0 * hot);
     // (it thins as it burns out: its smoke takes over, no soot)
     let dens = core * mix(0.02, 0.55, air) * burn * sqrt(burn) * lv;
     let near = exp(-z / (6.0 * r0));
-    put(dens * (1.0 + near), dt, col * (e * (1.0 + 0.8 * near) * u.probeY.w), t);
+    put(dens * (1.0 + near) * mix(1.0, 0.75, kero), dt, col * (e * sooty * (1.0 + 0.8 * near * (1.0 - kero)) * u.probeY.w), t);
   }
 }
 
@@ -768,6 +773,7 @@ fn litBy(E0: f32, onPad: f32, wet: f32, day: f32) -> vec2f {
 // ------------------------------------------------------------------------------------------ the far ground's light
 @group(0) @binding(28) var farOut: texture_storage_2d<rgba16float, write>;
 @group(0) @binding(29) var farTex: texture_2d<f32>;
+@group(0) @binding(30) var litTex: texture_2d<f32>;
 @compute @workgroup_size(8, 8)
 fn farMain(@builtin(global_invocation_id) id: vec3u) {
   if (any(id.xy >= textureDimensions(farOut))) { return; }
@@ -927,7 +933,13 @@ fn compFs(in: LOut) -> @location(0) vec4f {
   // (through a cloud: its scattering takes the picture of what is behind sooner than its cover says)
   let clear = smoothstep(0.3, 1.0, 1.0 - min(cover, 1.0));
   // what is lit: far off, in the mean of the pixels about (farMain); near, each by its own face
-  let crowd = smoothstep(500.0, 800.0, z);
+  // (what took the flames' light as it was drawn: the smoke's shade alone)
+  var own = false;
+  if (u.own.z > 0.0) {
+    let b = vec2i(in.uv * u.size.zw - u.own.xy);
+    own = all(b >= vec2i(0)) && all(b < vec2i(u.own.zw)) && textureLoad(litTex, b, 0).y > 0.5;
+  }
+  let crowd = select(smoothstep(500.0, 800.0, z), 0.0, own);
   let o = select(vec4f(0.0, 0.0, 1.0, 0.0), textureSampleLevel(farTex, linSamp, in.uv, 0.0), crowd > 0.0);
   var lit = o.x;
   var more = o.y;
@@ -936,7 +948,7 @@ fn compFs(in: LOut) -> @location(0) vec4f {
     let p = u.cam.xyz + rd * z;
     let q = shadeAt(p);
     shade = mix(q.x, shade, crowd);
-    if (u.glow.x > 0.5) {
+    if (u.glow.x > 0.5 && !own) {
       // (its normal, from the depths about it: the nearer neighbour each way)
       let px = in.uv * u.size.zw;
       let at = vec2i(px);
@@ -1015,9 +1027,12 @@ fn sparkVs(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> 
     let a = u.cam.w - born;
     if (a < 0.0 || a > 4.6) { return o; }
     let ang = h.y * 6.283;
-    let z0 = u.spark.w + 8.0 + 44.0 * h.z;
+    // (its tank: the radius, the axis' place, from how high over the foot, over how much — the Shuttle's, or the pad's own)
+    let own = vec4f(u.sparkAt[0].w, u.sparkAt[1].w, u.sparkAt[2].w, u.sparkAt[3].w);
+    let ice = select(vec4f(4.4, 9.0, 8.0, 44.0), own, own.x > 0.0);
+    let z0 = u.spark.w + ice.z + ice.w * h.z;
     let out = vec3f(cos(ang), sin(ang), 0.0);
-    p = vec3f(out.xy * 4.4 + vec2f(0.0, 9.0), z0) + out * (0.6 + 2.2 * g.x) * a - vec3f(0.0, 0.0, 4.4 * a * a);
+    p = vec3f(out.xy * ice.x + vec2f(0.0, ice.y), z0) + out * (0.6 + 2.2 * g.x) * a - vec3f(0.0, 0.0, 4.4 * a * a);
     if (p.z < u.wind.w) { return o; }
     v = vec3f(0.0, 0.0, -9.0 * a - 0.5);
     wide = 0.05 + 0.11 * g.y * g.y;

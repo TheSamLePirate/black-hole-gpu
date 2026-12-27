@@ -42,6 +42,8 @@ export interface LaunchFxView {
   clouds: readonly [GPUTexture, GPUTexture] | null;
   /** the water's record of its facets (trace.wgsl seaFacet: the flames mirrored in it); null: none drawn by those kernels */
   water: GPUTexture | null;
+  /** what has taken the flames' light as it was drawn (SOHO's rocket): its box's coverage (y), its place in the image; null: nothing */
+  lit?: { depth: GPUTexture; rect: readonly [number, number, number, number] } | null;
 }
 
 const VOX = [128, 128, 40] as const;
@@ -54,7 +56,7 @@ const TILE = 8;
 const MAX_LIST = 90_000;
 const PUFF_F = 12;
 const ITEM_F = 24;
-const UNI_F = 4 * (18 + 8 + 2 + 4);
+const UNI_F = 4 * (18 + 8 + 2 + 4 + 1);
 const SPARKS = 900;
 const ICE = 260;
 
@@ -359,7 +361,10 @@ export class LaunchFxRenderer {
     const W = fx.spark;
 
     U.set([W?.from ?? 1e9, W?.to ?? 1e8, fx.shaken !== null && fx.t < fx.shaken + 16 ? fx.shaken : 1e9, fx.foot], 108);
-    fx.flow.sparks.slice(0, 4).forEach((q, i) => U.set([...q, 0], 112 + 4 * i));
+    // (w: where the ice falls from — 0: the Shuttle's tank)
+    const ice = fx.flow.ice;
+    for (let i = 0; i < 4; i++) U.set([...(fx.flow.sparks[i] ?? [0, 0, 0]), ice?.[i] ?? 0], 112 + 4 * i);
+    U.set(V.lit ? V.lit.rect : [0, 0, 0, 0], 128);
     d.queue.writeBuffer(this.uni, 0, U);
     this.last = { cam, right: F.right, up: F.up, fwd: F.fwd, tx, ty, at: now0, fx };
     this.stats = { puffs: now.length, cuts, items: list.length, listed, voxel: B?.w ?? 0 };
@@ -486,6 +491,7 @@ export class LaunchFxRenderer {
           26: c1,
           27: water,
           29: S.far,
+          30: V.lit?.depth ?? this.sky[0],
         }),
       );
       rp.draw(3);
@@ -546,7 +552,8 @@ export class LaunchFxRenderer {
         f.dir,
         start,
         [f.kind === "ssme" ? 2 : 1, 0, len, f.level],
-        [f.r, 0.37 + i * 0.61, I.air, 0],
+        // (w: kerosene's soot, a yellower flame)
+        [f.r, 0.37 + i * 0.61, I.air, f.kind === "kero" ? 1 : 0],
       );
     }
     const T = fx.trailNow(MAX_ITEMS - 180);

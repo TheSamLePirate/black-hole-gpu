@@ -17,10 +17,11 @@ import { eventAt, SOHO_EVENTS } from "../soho/timeline";
 import { type SohoVisit, solarNorth, standAt } from "../soho/visit";
 import { sceneOf, SOHO_T, sohoAxes, sohoCraft, sohoOrbit } from "../system/soho";
 import { M_METRES, solarState, utcOf } from "../system/solar";
-import { underFairing } from "../system/soho-launch";
+import { LAUNCH_MS, rocketState, underFairing } from "../system/soho-launch";
 import { onEscape } from "./keys";
 import { h } from "./kit";
 import { Z } from "./layers";
+import { type UnitSys, unitsFor } from "./unitsys";
 
 const L = (x: { fr: string; en: string }) => x[lang];
 const NAMES: Record<SohoLayer, string> = {
@@ -92,6 +93,8 @@ export interface VisitUiHost {
   /** the clock taken to a date of the chronology, the camera before the probe (free) */
   goDate(ms: number): void;
   planetName(id: string): string;
+  /** the player's units (ui/unitsys.ts) */
+  settings: { units?: UnitSys };
 }
 
 /** The way flown, in the frame turning with the Earth and the Sun [thousands of km from the Earth: to the Sun, across, north], a point a
@@ -134,6 +137,8 @@ export class SohoVisitUi {
   private list = h("div", { class: "sv-list", hidden: true, "data-testid": "soho-list" });
   private cap = h("div", { class: "sv-cap" });
   private clock = h("div", { class: "sv-clock", "data-testid": "soho-clock" });
+  /** the last ten seconds before the lift-off */
+  private count = h("div", { class: "sv-count", "data-testid": "soho-count", "aria-live": "off" });
   private chapters: HTMLButtonElement[] = [];
   private bPlay = h("button", { type: "button", "data-testid": "soho-play" });
   private bFree = h("button", { type: "button", "data-testid": "soho-free" });
@@ -241,6 +246,7 @@ export class SohoVisitUi {
       this.title,
       this.line,
       this.cap,
+      this.count,
       this.data,
       this.side,
       this.list,
@@ -359,10 +365,15 @@ export class SohoVisitUi {
     this.title.classList.toggle("on", v.mode === "guided" && v.shot === 0 && v.t > 0.5 && v.t < 5.2);
     // (a cut: a breath of black)
     this.veil.classList.toggle("on", v.mode === "guided" && v.playing && (v.t < 0.16 || (s.d - v.t < 0.2 && v.t < s.d)));
+    const R = rocketState(time);
     this.clock.replaceChildren(
       new Date(ms).toISOString().slice(0, 19).replace("T", " "),
-      h("em", {}, `UTC · ${sohoOrbit(time)?.real ? t("real trajectory, JPL Horizons") : t("computed orbit")}`),
+      h("em", {}, R ? this.climb(R) : `UTC · ${sohoOrbit(time)?.real ? t("real trajectory, JPL Horizons") : t("computed orbit")}`),
     );
+    // (the last ten seconds, large)
+    const left = Math.ceil((LAUNCH_MS - ms) / 1e3);
+    const count = R && left <= 10 && left > -3 ? (left > 0 ? String(left) : t("Liftoff")) : "";
+    if (this.count.textContent !== count) this.count.textContent = count;
     this.pictures(eye, ms);
     this.draw(eye, time);
     if (performance.now() - this.dataAt > 180) {
@@ -623,6 +634,17 @@ export class SohoVisitUi {
         this.text(g, this.host.planetName(id), x + 14 * dpr, y, 13 * dpr, "#ffe3bd");
       }
     }
+  }
+  /** The climb's figures: its time, its height, its speed over the ground; where they come from — the instants called on NASA's film of this very
+   *  flight until its second solids fall, a typical flight's or computed ones after (soho/atlas.ts SEQUENCE). */
+  private climb(R: { t: number; h: number; speed: number }) {
+    const u = unitsFor(this.host.settings);
+    const a = Math.floor(Math.abs(R.t));
+    const clock = `T${R.t < 0 ? "−" : "+"}${String(Math.floor(a / 60)).padStart(2, "0")}:${String(a % 60).padStart(2, "0")}`;
+    const from = R.t < 122 ? t("computed ascent, timed on NASA's film") : t("computed ascent, typical sequence");
+    return R.t <= 0
+      ? `UTC · ${clock}`
+      : `${clock} · ${(R.h < 9500 ? u.fAlt : u.fDist)(Math.max(R.h - 37, 0))} · ${u.fSpd(R.speed)} · ${from}`;
   }
   private text(g: CanvasRenderingContext2D, s: string, x: number, y: number, px: number, col: string, weight = 600) {
     g.font = `${weight} ${px}px Rajdhani, system-ui, sans-serif`;

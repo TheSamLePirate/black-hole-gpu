@@ -60,6 +60,13 @@ import lc39Gox from "../assets/launch/lc39-gox.bin";
 import lc39Hood from "../assets/launch/lc39-hood.bin";
 import lc39Vent from "../assets/launch/lc39-vent.bin";
 import lc39Line from "../assets/launch/lc39-line.bin";
+import lc36Base from "../assets/launch/lc36-base.bin";
+import lc36Boom from "../assets/launch/lc36-boom.bin";
+import lc36Damper from "../assets/launch/lc36-damper.bin";
+import lc36Duct from "../assets/launch/lc36-duct.bin";
+import lc36Field from "../assets/launch/lc36-field.bin";
+import lc36Mst from "../assets/launch/lc36-mst.bin";
+import lc36Tower from "../assets/launch/lc36-tower.bin";
 import { type LaunchMeshId, leaned, type StackMeshId } from "./launch/parts";
 import { PAYLOAD_MESHES, type PayloadMeshId } from "./shuttle/payload";
 import shuttleAlbedo0 from "../assets/shuttle/shuttle-albedo-0.ktx2";
@@ -300,6 +307,13 @@ const TRAFFIC_MESHES: Record<TrafficMeshId, string> = {
   "lc39-hood": lc39Hood,
   "lc39-vent": lc39Vent,
   "lc39-line": lc39Line,
+  "lc36-base": lc36Base,
+  "lc36-field": lc36Field,
+  "lc36-tower": lc36Tower,
+  "lc36-boom": lc36Boom,
+  "lc36-damper": lc36Damper,
+  "lc36-duct": lc36Duct,
+  "lc36-mst": lc36Mst,
   "gu-tel": guTelUrl,
   "gu-tank": guTankUrl,
   "gu-truck": guTruckUrl,
@@ -328,7 +342,7 @@ export const A320_LIVERIES: Record<string, [string, string]> = {
 };
 const isCarrier = (id: ShipMeshId): id is CarrierId => id === "ford" || id === "kiev" || id === "implacable" || id === "cdg";
 const isTraffic = (id: ShipMeshId): id is TrafficMeshId => id in TRAFFIC_MESHES;
-const isPad = (id: ShipMeshId): id is LaunchMeshId => id.startsWith("lc39-");
+const isPad = (id: ShipMeshId): id is LaunchMeshId => id.startsWith("lc3");
 const STACK_MESHES = ["shuttle-tank", "shuttle-srb"] as const;
 const isPayload = (id: ShipMeshId): id is PayloadMeshId => (PAYLOAD_MESHES as readonly string[]).includes(id);
 /** drawn by the Shuttle's pipeline, apart from its rig: its tank and boosters, what its payload bay carries */

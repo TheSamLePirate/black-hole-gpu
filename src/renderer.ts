@@ -153,7 +153,7 @@ import {
 import { MarineFeed, type SeaState, windSea } from "./sea/marine";
 import { forestSource } from "./forest-shader";
 import { lampsOf } from "./cockpit/lights";
-import { EARTH_RUNWAYS, gradedGrounds, landingEnd, PAD_GRADES, runwayGrade, runwayPaved } from "./game/sites";
+import { EARTH_RUNWAYS, gradedGrounds, landingEnd, PAD_GRADES, runwayGrade, runwayPaved, visitGroundNow } from "./game/sites";
 import { PAD_FLAG } from "./launch/sites";
 import {
   bodyAxes,
@@ -5550,16 +5550,19 @@ export class Renderer {
           this.earthScenery.trafficRunwaysChanged(changed);
           this.streetFar?.trafficRunwaysChanged(changed);
         }
-        this.sceneryExclusions = [
-          ...SCENERY_EXCLUSIONS,
-          ...worldRunwaysNow().map((r) => ({
-            lat: r.site.lat,
-            lon: r.site.lon,
-            heading: r.site.rwy ?? 0,
-            length: r.len,
-            halfWidth: r.halfWidth + 40,
-          })),
-        ];
+        this.keepSceneryOff();
+        this.invalidate();
+      }
+      // (a visit's own ground come or gone: SOHO's pad)
+      if (visitGroundNow() !== this.visitGroundSeen) {
+        const was = this.visitGroundSeen;
+        this.visitGroundSeen = visitGroundNow();
+        const f = this.visitGroundSeen ?? was;
+        this.keepSceneryOff();
+        if (f) {
+          this.earthScenery.trafficRunwaysChanged([f]);
+          this.streetFar?.trafficRunwaysChanged([f]);
+        }
         this.invalidate();
       }
     }
@@ -11265,6 +11268,22 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     /** the pad's middle as `rel`, its axes on the camera's, the land about it over that middle [m] (launch/flood-renderer.ts) */
     about: { at: Vec3; east: Vec3; north: Vec3; up: Vec3; land: number };
   } | null = null;
+  private visitGroundSeen: ReturnType<typeof visitGroundNow> = null;
+  /** The scenery kept off the runways about the eye, and off a visit's own ground. */
+  private keepSceneryOff() {
+    const g = this.visitGroundSeen;
+    this.sceneryExclusions = [
+      ...SCENERY_EXCLUSIONS,
+      ...worldRunwaysNow().map((r) => ({
+        lat: r.site.lat,
+        lon: r.site.lon,
+        heading: r.site.rwy ?? 0,
+        length: r.len,
+        halfWidth: r.halfWidth + 40,
+      })),
+      ...(g ? [{ lat: g.site.lat, lon: g.site.lon, heading: g.site.rwy ?? 0, length: g.len, halfWidth: g.halfWidth + 90 }] : []),
+    ];
+  }
   /** the xenon lights behind the landing Shuttle, by night (controller/shuttlerunway.ts) */
   runwayFlood: RunwayFlood | null = null;
   xenonRenderer: XenonRenderer | null = null;
@@ -11400,6 +11419,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
         depthSize: [t.width, t.height],
         clouds: this.cloudPassDrawn && t.cloudA && t.cloudB ? [t.cloudA, t.cloudB] : null,
         water: (this.waterReflDefer && t.liteMat?.[2]) || null,
+        lit: this.soho.depthTexture() && { depth: this.soho.depthTexture()!, rect: this.soho.rect },
       },
       t.taau?.on ? [t.hdr, t.taau.out] : [t.hdr],
       (name) => this.prof.pass(name) as GPUComputePassDescriptor,
@@ -12085,9 +12105,32 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       enc,
       t.hdr,
       t.sceneDepth,
-      { ...at, craft: sohoCraft(st.X, A, time), look: this.sohoLook, launcher: rocket },
+      { ...at, craft: sohoCraft(st.X, A, time), look: this.sohoLook, launcher: rocket, lamps: rocket && this.sohoLamps(s) },
       t.taau?.on ? t.taau.out : undefined,
     );
+    // (its smoke before and behind it: its depth in the scene's)
+    if (rocket && this.launchFx) this.soho.stampDepth(enc, t.sceneDepth, t.width, t.height, mR);
+  }
+
+  /** What lights SOHO's rocket by night: its pad's floodlights, its own flames (their light's places about it) — on the camera's axes [m]. */
+  private sohoLamps(s: Settings): { level: number; at: Vec3[]; fire: { at: Vec3; e: number }[] } | undefined {
+    const eye = this.othersEye(s);
+    if (!eye) return undefined;
+    const P = this.padFlood;
+    const F = this.launchFx;
+    return {
+      // (the beams are aimed at it: brighter on it than on what stands about)
+      level: P && !this.padFloodOff ? (0.42 * P.level) / 2 ** this.ev(s) : 0,
+      at: P?.rel.map((p) => p.map((x, i) => x + eye[i]!) as Vec3) ?? [],
+      fire:
+        F && !this.launchFxOff
+          ? F.fx.lights().map(([e, n, u, cd]) => {
+              const d = [e - F.at[0], n - F.at[1], u - F.at[2]];
+              const on = (a: readonly number[], i: number) => a[0]! * d[0]! + a[1]! * d[1]! + a[2]! * d[2]! + eye[i]!;
+              return { at: [on(F.right, 0), on(F.up, 1), on(F.fwd, 2)], e: cd * this.luxUnit };
+            })
+          : [],
+    };
   }
 
   /** Draws Edmunds' Lots 4-8 procedural 3D world: K2 forests, geological wonders/POIs, Brand's Camp 3D, and volumetric 3D weather clouds. */

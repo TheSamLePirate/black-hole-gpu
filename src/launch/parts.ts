@@ -1,5 +1,6 @@
 // A launch complex's rigid parts and where they stand (docs/PLAN-NAVETTE-HELICOPTERES.md N5): the meshes of scripts/build-launch-pad.ts,
 // each about its pivot in the pad's frame (layout.ts: e east, n north, u up), placed from the pad's moving parts' state. Pure.
+import type { Lc36MeshId } from "../soho/pad36";
 import { GOX, OAA, RSS, SKIRT_Z, type V3, VEHICLE, VENT } from "./layout";
 
 /** the pad's meshes (assets/launch), and the Shuttle's stack's two (assets/shuttle/stack.bin) */
@@ -15,7 +16,8 @@ export const LAUNCH_MESHES = [
   "lc39-vent",
   "lc39-line",
 ] as const;
-export type LaunchMeshId = (typeof LAUNCH_MESHES)[number];
+/** (pad 36B's: SOHO's — src/soho/pad36.ts) */
+export type LaunchMeshId = (typeof LAUNCH_MESHES)[number] | Lc36MeshId;
 export type StackMeshId = "shuttle-tank" | "shuttle-srb";
 
 /** the moving parts, 0 against the vehicle … 1 clear of it */

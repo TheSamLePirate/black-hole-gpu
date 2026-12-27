@@ -87,6 +87,7 @@ import { launchSound } from "./controller/launchcine";
 import { shuttleNoise } from "./controller/shuttlenoise";
 import { told } from "./game/told";
 import { padMaskRings } from "./controller/launchpad";
+import { sohoMaskRings, sohoSound } from "./controller/soho-pad";
 import { drapeGeo } from "./gis/drape-math";
 import type { GisDrapePass } from "./gis/drape-pass";
 import { cssRgb, type LineMade, makeLine, packLines } from "./gis/lines";
@@ -8835,7 +8836,7 @@ async function main() {
   // (PLAN-PHARES-AAA PH6: the lighthouses' towers drawn mask the buildings under their foot too — controller/lighthouses.ts)
   const gisMask = (rings: [number, number][][], overlap: boolean[] = []) => {
     // (and the launch pads theirs: today's buildings on their mounds and ramps — controller/launchpad.ts)
-    const lh = [...lighthouseMaskRings(), ...padMaskRings(camera.viewController())];
+    const lh = [...lighthouseMaskRings(), ...padMaskRings(camera.viewController()), ...sohoMaskRings()];
     const touched = lh.length
       ? setBuildingMasks([...rings, ...lh], [...overlap, ...rings.slice(overlap.length).map(() => false), ...lh.map(() => false)])
       : setBuildingMasks(rings, overlap);
@@ -10375,6 +10376,7 @@ async function main() {
     records: () => sohoTour.rec,
     goDate: (ms) => void sohoTour.goDate(ms),
     planetName: (id) => t(solarBody(id)?.name ?? id),
+    settings,
   });
   {
     let down: { x: number; y: number } | null = null;
@@ -14316,9 +14318,13 @@ async function main() {
         tablet.setVisible(false);
         windowFrame.hidden = true;
         alarms.noFlight();
+        // (SOHO's launch, in its visit: heard from where its eye stands — controller/soho-pad.ts)
+        const launch = sohoSound();
         audio.update(dt, {
-          flying: false,
-          live: false,
+          flying: !!launch,
+          live: !!launch && !session.frozen,
+          spectator: true,
+          launch,
           info: null,
           status: null,
           fired: camera.pilot.fired,

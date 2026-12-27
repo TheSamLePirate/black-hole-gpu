@@ -13,6 +13,7 @@ import { SohoRecords } from "../src/soho/records";
 import { eventAt, SOHO_EVENTS } from "../src/soho/timeline";
 import { addSohoOrbit, sceneOf, SOHO_T, sohoAxes, sohoCraft, sohoOrbit } from "../src/system/soho";
 import { SEEN } from "../src/soho/visit";
+import { addSohoAscent, PAD_FROM_MS } from "../src/system/soho-launch";
 import { solarState } from "../src/system/solar";
 import { discLeft, sunLeft } from "../src/system/sunshade";
 
@@ -21,6 +22,7 @@ let rec: SohoRecords;
 beforeAll(async () => {
   try {
     addSohoOrbit(await Bun.file(`${ROOT}/assets/soho/orbit.bin`).arrayBuffer());
+    addSohoAscent(await Bun.file(`${ROOT}/assets/soho/ascent.bin`).arrayBuffer());
   } catch {
     // (already in)
   }
@@ -31,8 +33,8 @@ beforeAll(async () => {
 const shots = CHAPTERS.flatMap((c) => c.shots.map((s) => ({ c, s })));
 
 describe("its words", () => {
-  test("ten chapters, every shot with its line in both languages, one id each", () => {
-    expect(CHAPTERS.length).toBe(10);
+  test("eleven chapters, every shot with its line in both languages, one id each", () => {
+    expect(CHAPTERS.length).toBe(11);
     for (const { c, s } of shots) {
       expect(s.say.fr.length, `${c.id}/${s.id}`).toBeGreaterThan(20);
       expect(s.say.en.length, `${c.id}/${s.id}`).toBeGreaterThan(20);
@@ -43,7 +45,7 @@ describe("its words", () => {
   test("every date is one, in its order, with the probe in space", () => {
     for (const { c, s } of shots) {
       const a = s.at === "now" ? Date.UTC(2026, 11, 25) : Date.parse(s.at);
-      expect(a, `${c.id}/${s.id}`).toBeGreaterThanOrEqual(SOHO_T.meco1);
+      expect(a, `${c.id}/${s.id}`).toBeGreaterThanOrEqual(c.id === "launch" ? PAD_FROM_MS : SOHO_T.meco1);
       if (s.to) expect(Date.parse(s.to), `${c.id}/${s.id}`).toBeGreaterThan(a);
       expect(sohoOrbit(sceneOf(a)), `${c.id}/${s.id}`).not.toBeNull();
     }
@@ -231,9 +233,9 @@ describe("its verbs (soho/api.ts)", () => {
     expect(await api.start("loss")).toBeNull();
     expect(log).toEqual(["orbit", "model", "enter", "say"]);
     expect(api.state().chapterId).toBe("loss");
-    expect(await api.start("3")).toBeNull();
+    expect(await api.start("4")).toBeNull();
     expect(api.state().chapterId).toBe("instruments");
-    expect(await api.start(2)).toBeNull();
+    expect(await api.start(3)).toBeNull();
     expect(api.state().chapterId).toBe("probe");
     expect(await api.start("Lost")).toBeNull();
     expect(api.state().chapterId).toBe("loss");

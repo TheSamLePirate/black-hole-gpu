@@ -127,7 +127,7 @@ const slope = (p: number, q: number, u: number, v: number, h: number, x: number)
 const OMEGA = 7.292115e-5;
 const M_S = M_METRES / M_SECONDS;
 /** A place on the Earth's axes [m] and a speed over its ground [m/s], in the home frame [M, c] */
-function home(q: Vec3, v: Vec3, t: number): { X: Vec3; V: Vec3 } {
+export function onEarth(q: Vec3, v: Vec3, t: number): { X: Vec3; V: Vec3 } {
   const A = bodyAxes(solarBody("earth")!, t);
   const E = solarState("earth", t);
   const u: Vec3 = [v[0] - OMEGA * q[1], v[1] + OMEGA * q[0], v[2]];
@@ -200,7 +200,7 @@ export function rocketState(time: number): RocketState | null {
     plane = [0, 1, 2].map((i) => A[0][i]! * p[0]! + A[1][i]! * p[1]! + A[2][i]! * p[2]!) as Vec3;
   }
   return {
-    ...home(q, v, time),
+    ...onEarth(q, v, time),
     axes: rocketAxes(nose, plane, f.roll, t),
     t,
     mass: num(0),
@@ -259,7 +259,7 @@ export function pieceState(p: Piece, time: number): PieceState | null {
   };
   const out = (v: Vec3): Vec3 => [0, 1, 2].map((j) => R.axes[0][j]! * v[0] + R.axes[1][j]! * v[1] + R.axes[2][j]! * v[2]) as Vec3;
   const axes: Axes = [out(own([1, 0, 0])), out(own([0, 1, 0])), out(own([0, 0, 1]))];
-  const C = home(q, [0, 0, 0], time).X;
+  const C = onEarth(q, [0, 0, 0], time).X;
   const X = [0, 1, 2].map((j) => C[j]! - (axes[0][j]! * T.at[0] + axes[1][j]! * T.at[1] + axes[2][j]! * T.at[2]) / M_METRES) as Vec3;
   return { X, axes };
 }

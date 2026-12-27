@@ -14,6 +14,20 @@ import { LAUNCHER_GROUPS, LAUNCHER_PARTS, type LauncherPart } from "./launcher";
 import { CENTAUR_REACH, SOHO_PARTS } from "./parts";
 import { type CraftPose, PARTS_FLOATS, type SohoLook, writeLauncher, writeParts } from "./pose";
 
+const STAMP = /* wgsl */ `
+struct U { rect: vec4f, img: vec4f };
+@group(0) @binding(0) var<uniform> u: U;
+@group(0) @binding(1) var<storage, read_write> depth: array<f32>;
+@group(0) @binding(2) var box: texture_2d<f32>;
+@compute @workgroup_size(8, 8)
+fn main(@builtin(global_invocation_id) id: vec3u) {
+  let q = vec2i(id.xy) + vec2i(u.rect.xy);
+  if (any(id.xy >= textureDimensions(box)) || any(q < vec2i(0)) || any(q >= vec2i(u.img.xy))) { return; }
+  let d = textureLoad(box, id.xy, 0);
+  if (d.y < 0.5) { return; }
+  let i = u32(q.y) * u32(u.img.x) + u32(q.x);
+  depth[i] = min(depth[i], d.x / d.y / u.img.z);
+}`;
 const SHADOW = 2048;
 /** its least radius on the image to be drawn [px], for its own shadows, for its full mesh, for its middle one */
 export const SOHO_MIN_PX = 1;
@@ -27,7 +41,9 @@ const SHADOW_REDRAW_RAD = 2e-4;
 const LAUNCHER_REACH = 38;
 const LAUNCHER_HALF = 24;
 const HEAD = 48;
-const FLOATS = HEAD + PARTS_FLOATS;
+const LIGHTS = HEAD + PARTS_FLOATS;
+/** (the head's two, the lamps, the flames: LAMPS and FIRES) */
+const FLOATS = LIGHTS + 4 * (1 + 7 + 8);
 
 export interface SohoView {
   /** its centre from the camera [m], its axes in the camera's frame */
@@ -47,7 +63,13 @@ export interface SohoView {
   look: SohoLook;
   /** its rocket, while it is there: its parts, the frost on its tank, its engines' thrust (0…1) */
   launcher?: { parts: readonly LauncherPart[]; frost: number; burn: number };
+  /** what lights it by night, on the camera's axes [m]: its pad's floodlights (how lit, in the image's units), its flames' light (its places, its
+   *  intensity in the Sun's units × m²) */
+  lamps?: { level: number; at: readonly Vec3[]; fire: readonly { at: readonly number[]; e: number }[] };
 }
+/** its pad's lamps, its flames' lights: at most */
+const LAMPS = 7;
+const FIRES = 8;
 
 interface Mesh {
   vbuf: GPUBuffer;
@@ -260,6 +282,12 @@ export class SohoRenderer {
     this.stats.sunOnPicture = v.sunE[1] * v.pre;
     writeParts(u, HEAD, v.craft, v.look);
     if (K) writeLauncher(u, HEAD, K.parts);
+    const Q = K ? v.lamps : undefined;
+    const lit = Q?.at.slice(0, LAMPS) ?? [];
+    const fire = Q?.fire.slice(0, FIRES) ?? [];
+    u.set([Q?.level ?? 0, lit.length, fire.length, 0], LIGHTS);
+    lit.forEach((q, i) => u.set([...q, 1], LIGHTS + 4 + 4 * i));
+    fire.forEach((q, i) => u.set([q.at[0]!, q.at[1]!, q.at[2]!, q.e], LIGHTS + 4 * (1 + LAMPS) + 4 * i));
     const rocket = (pass: GPURenderPassEncoder, level: number, all: boolean) => {
       if (!K || !this.atlas) return;
       pass.setVertexBuffer(0, this.atlas.vbuf);
@@ -299,7 +327,7 @@ export class SohoRenderer {
         rocket(sp, 1, false);
         sp.end();
         this.shadowSun = sunM;
-        this.shadowParts.set(u.subarray(HEAD));
+        this.shadowParts.set(u.subarray(HEAD, LIGHTS));
         this.stats.shadowDraws++;
       }
     }
@@ -339,6 +367,38 @@ export class SohoRenderer {
       ((capped ? 0 : l.count) +
         (K && this.atlas ? K.parts.reduce((a, q) => a + this.atlas!.levels[3 * LAUNCHER_GROUPS.indexOf(q.group) + level]!.count, 0) : 0)) /
       3;
+  }
+
+  private stamp: { pipe: GPUComputePipeline; uni: GPUBuffer } | null = null;
+  /** Its depth written into the scene's — the launch's smoke marched to it, before it and behind (launch/fx-renderer.ts) —, once drawn. */
+  stampDepth(enc: GPUCommandEncoder, sceneDepth: GPUBuffer, W: number, H: number, mPerM: number) {
+    const box = this.depthTexture();
+    if (!box) return;
+    const d = this.device;
+    if (!this.stamp) {
+      const module = d.createShaderModule({ code: STAMP, label: "soho: depth" });
+      this.stamp = {
+        pipe: d.createComputePipeline({ label: "soho: depth", layout: "auto", compute: { module, entryPoint: "main" } }),
+        uni: d.createBuffer({ size: 32, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST, label: "soho: depth" }),
+      };
+    }
+    const { pipe, uni } = this.stamp;
+    d.queue.writeBuffer(uni, 0, new Float32Array([...this.rect, W, H, mPerM, 0]));
+    const c = enc.beginComputePass({ label: "soho: depth" });
+    c.setPipeline(pipe);
+    c.setBindGroup(
+      0,
+      d.createBindGroup({
+        layout: pipe.getBindGroupLayout(0),
+        entries: [
+          { binding: 0, resource: { buffer: uni } },
+          { binding: 1, resource: { buffer: sceneDepth } },
+          { binding: 2, resource: box.createView() },
+        ],
+      }),
+    );
+    c.dispatchWorkgroups(Math.ceil(this.rect[2] / 8), Math.ceil(this.rect[3] / 8));
+    c.end();
   }
 
   /** The Sun or a part moved in its frame since the map was drawn */

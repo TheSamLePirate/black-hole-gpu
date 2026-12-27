@@ -15,6 +15,9 @@ export interface Cam {
   /** [the frame's unit: m, or thousands of km in "space"] */
   dist: number;
   fov?: number;
+  /** ("pad") the eye's own place, whatever it looks at; the station of the rocket it follows (the probe's x [m]): `look`, the angles unused */
+  eye?: [number, number, number];
+  track?: number;
 }
 /**
  * - "probe": the probe's own axes, its Sun side up; first axis its z (metres)
@@ -22,8 +25,10 @@ export interface Cam {
  * - "flight": along its way about the Earth, the zenith up (metres)
  * - "space": from the Earth, the ecliptic's north up, the first axis to the Sun (thousands of km)
  * - "eye": the probe's own look at the Sun: `dist` and the angles unused, only the field
+ * - "pad": standing at its launch pad (soho/pad36.ts): the first axis away from the emblem's side, the second where the flames leave, up from
+ *   the launch building's deck, the origin the rocket's axis (metres)
  */
-export type Frame = "probe" | "still" | "flight" | "space" | "eye";
+export type Frame = "probe" | "still" | "flight" | "space" | "eye" | "pad";
 
 export interface Shot {
   id: string;
@@ -80,6 +85,121 @@ const tour = (
 
 export const CHAPTERS: Chapter[] = [
   {
+    id: "launch",
+    title: { fr: "Le lancement", en: "The launch" },
+    when: { fr: "Cap Canaveral, 3 h 08 du matin", en: "Cape Canaveral, 3:08 in the morning" },
+    shots: [
+      {
+        id: "pad",
+        d: 17,
+        at: "1995-12-02T08:06:20Z",
+        frame: "pad",
+        from: { look: [2, -3, 17], az: 214, el: 7, dist: 150, fov: 44 },
+        end: { look: [1, -3, 19], az: 188, el: 2, dist: 92, fov: 44 },
+        say: {
+          fr: "Deux décembre 1995, trois heures huit du matin, Cap Canaveral. Sur le pas de tir 36B, une fusée Atlas de quarante-sept mètres. La tour de service s'est retirée, le compte s'est arrêté puis a repris. La fenêtre se referme bientôt.",
+          en: "The second of December 1995, eight minutes past three in the morning, Cape Canaveral. On launch pad 36B, an Atlas rocket forty-seven metres tall. The service tower has rolled back, the count has been held, then resumed. The window is about to close.",
+        },
+      },
+      {
+        id: "fairing",
+        d: 12,
+        at: "1995-12-02T08:07:05Z",
+        frame: "pad",
+        from: { look: [0, -1, 33], az: 200, el: -8, dist: 40, fov: 42 },
+        end: { look: [0, 0, 41], az: 183, el: -4, dist: 22, fov: 42 },
+        say: {
+          fr: "Sous la coiffe, un observatoire construit en Europe : SOHO. Il est posé sur deux cent trente-six tonnes, dont plus de deux cents de kérosène, d'oxygène, d'hydrogène et de poudre.",
+          en: "Under the fairing, an observatory built in Europe: SOHO. It sits on top of two hundred and thirty-six tonnes, more than two hundred of them kerosene, oxygen, hydrogen and powder.",
+        },
+      },
+      {
+        id: "ignition",
+        d: 13.4,
+        at: "1995-12-02T08:07:48.500Z",
+        frame: "pad",
+        from: { look: [0, 0, 7], az: 201, el: 1, dist: 46, fov: 42 },
+        end: { look: [0, 1, 9], az: 196, el: 1, dist: 50, fov: 44 },
+        say: {
+          fr: "Dix secondes. Les trois moteurs à kérosène d'abord, puis deux des quatre propulseurs à poudre.",
+          en: "Ten seconds. The three kerosene engines first, then two of the four solid boosters.",
+        },
+      },
+      {
+        id: "liftoff",
+        d: 11,
+        at: "1995-12-02T08:08:01.900Z",
+        frame: "pad",
+        from: { look: [0, 0, 30], az: 180, el: 0, dist: 100, fov: 52, eye: [-118, -16, -3], track: -12 },
+        end: { look: [0, 0, 30], az: 180, el: 0, dist: 100, fov: 46, eye: [-118, -16, -3], track: -16 },
+        say: {
+          fr: "« Décollage de SOHO et de sa fusée Atlas, pour une mission internationale de physique solaire. »",
+          en: "“Liftoff of SOHO and the Atlas vehicle, on an international mission of solar physics.”",
+        },
+      },
+      {
+        id: "sea",
+        d: 16,
+        at: "1995-12-02T08:08:12.900Z",
+        frame: "pad",
+        from: { look: [0, 0, 30], az: 0, el: 0, dist: 100, fov: 38, eye: [1450, 420, -3], track: -40 },
+        end: { look: [0, 0, 30], az: 0, el: 0, dist: 100, fov: 26, eye: [1450, 420, -3], track: -40 },
+        say: {
+          fr: "Vu du large, à un kilomètre et demi, le grondement arrive plus de quatre secondes après la lumière.",
+          en: "Seen from the sea, a kilometre and a half away, the roar comes more than four seconds after the light.",
+        },
+      },
+      {
+        id: "solids",
+        d: 14,
+        at: "1995-12-02T08:09:09Z",
+        frame: "probe",
+        from: { look: [-24, 0, 0], az: 52, el: 4, dist: 74, fov: 46 },
+        end: { look: [-26, 0, 0], az: 34, el: -12, dist: 88, fov: 46 },
+        say: {
+          fr: "Soixante-quinze secondes, douze kilomètres d'altitude. Les deux premiers propulseurs, vides, sont largués. Les deux autres brûlent déjà.",
+          en: "Seventy-five seconds, twelve kilometres up. The first two boosters are empty and let go. The other two are already burning.",
+        },
+      },
+      {
+        id: "boosters",
+        d: 15,
+        at: "1995-12-02T08:10:42Z",
+        frame: "probe",
+        from: { look: [-20, 0, 0], az: 72, el: 12, dist: 64, fov: 46 },
+        end: { look: [-28, 0, 0], az: 96, el: 4, dist: 76, fov: 46 },
+        say: {
+          fr: "Soixante et onze kilomètres. Presque vide, la fusée subit cinq fois son poids. Les deux moteurs latéraux se coupent, et leur bloc s'en va.",
+          en: "Seventy-one kilometres. Almost empty, the rocket is pulling five g. The two side engines shut down, and their whole section falls away.",
+        },
+      },
+      {
+        id: "open",
+        d: 14,
+        at: "1995-12-02T08:11:37Z",
+        frame: "probe",
+        from: { look: [-3, 0, 0], az: 8, el: 14, dist: 26, fov: 46 },
+        end: { look: [0, 0, 0], az: 34, el: 22, dist: 30, fov: 46 },
+        say: {
+          fr: "À cent dix kilomètres, il n'y a plus d'air contre lequel se protéger. La coiffe s'ouvre en deux. Pour la première fois, SOHO est dans l'espace.",
+          en: "At a hundred and ten kilometres there is no more air to hide from. The fairing splits in two. For the first time, SOHO is in space.",
+        },
+      },
+      {
+        id: "centaur",
+        d: 19,
+        at: "1995-12-02T08:12:38Z",
+        frame: "probe",
+        from: { look: [-14, 0, 0], az: 64, el: 16, dist: 42, fov: 46 },
+        end: { look: [-8, 0, 0], az: 40, el: 24, dist: 27, fov: 46 },
+        say: {
+          fr: "L'Atlas a fait son travail. L'étage Centaur s'en détache et allume ses deux moteurs à hydrogène. Neuf minutes et demie après le décollage, SOHO tourne autour de la Terre.",
+          en: "The Atlas has done its work. The Centaur stage parts from it and lights its two hydrogen engines. Nine and a half minutes after liftoff, SOHO is going round the Earth.",
+        },
+      },
+    ],
+  },
+  {
     id: "departure",
     title: { fr: "Quitter la Terre", en: "Leaving the Earth" },
     when: { fr: "2 décembre 1995", en: "2 December 1995" },
@@ -92,8 +212,8 @@ export const CHAPTERS: Chapter[] = [
         from: { look: [-5.5, 0, 0], az: 118, el: 14, dist: 30, fov: 46 },
         end: { look: [-3, 0, 0], az: 62, el: 9, dist: 18, fov: 46 },
         say: {
-          fr: "Deux décembre 1995. Une fusée Atlas a quitté Cap Canaveral il y a une heure et dix-huit minutes. À cent soixante-quinze kilomètres au-dessus du Pacifique, une sonde attend le bon moment pour partir.",
-          en: "The second of December, 1995. An Atlas rocket left Cape Canaveral an hour and eighteen minutes ago. A hundred and seventy-five kilometres above the Pacific, a probe is waiting for the right moment to leave.",
+          fr: "Une heure et dix-huit minutes après le décollage. À cent soixante-quinze kilomètres au-dessus du Pacifique, une sonde attend le bon moment pour partir.",
+          en: "An hour and eighteen minutes after liftoff. A hundred and seventy-five kilometres above the Pacific, a probe is waiting for the right moment to leave.",
         },
       },
       {

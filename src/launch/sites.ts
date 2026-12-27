@@ -4,8 +4,8 @@ import { geodeticToCart, WGS84_A, WGS84_F } from "../system/ellipsoid";
 import type { V3 } from "./layout";
 
 export type LaunchSiteId = "lc39a" | "lc39b";
-export interface LaunchSite {
-  id: LaunchSiteId;
+export interface LaunchSite<Id extends string = LaunchSiteId> {
+  id: Id;
   name: string;
   /** the pad's origin (layout.ts: on the flame trench's axis) [° WGS84] */
   lat: number;
@@ -27,8 +27,8 @@ export const PAD_STRIP = { south: 430, length: 530, half: 75 } as const;
 /** a pad's flag among the graded runways (trace.wgsl runwayFlags): levelled, nothing painted nor lit on it */
 export const PAD_FLAG = 256;
 
-export interface PadFrame {
-  site: LaunchSite;
+export interface PadFrame<Id extends string = LaunchSiteId> {
+  site: LaunchSite<Id>;
   /** its origin [m, body-fixed WGS84], and east, north, up there */
   o: V3;
   E: V3;
@@ -36,7 +36,7 @@ export interface PadFrame {
   U: V3;
 }
 /** A pad's frame: `geoid` the geoid's height there over the ellipsoid [m] (system/geoid-grid.ts geoidDeg — the levels are over the sea). */
-export function padFrame(site: LaunchSite, geoid: number): PadFrame {
+export function padFrame<Id extends string>(site: LaunchSite<Id>, geoid: number): PadFrame<Id> {
   const la = (site.lat * Math.PI) / 180,
     lo = (site.lon * Math.PI) / 180;
   return {
@@ -49,8 +49,8 @@ export function padFrame(site: LaunchSite, geoid: number): PadFrame {
 }
 const dot = (a: readonly number[], b: readonly number[]) => a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!;
 /** a direction of the pad's frame on the Earth's axes, and back */
-export const dirToEarth = (F: PadFrame, d: readonly number[]): V3 =>
+export const dirToEarth = (F: PadFrame<string>, d: readonly number[]): V3 =>
   [0, 1, 2].map((i) => F.E[i]! * d[0]! + F.N[i]! * d[1]! + F.U[i]! * d[2]!) as V3;
-export const dirToPad = (F: PadFrame, d: readonly number[]): V3 => [dot(d, F.E), dot(d, F.N), dot(d, F.U)];
-export const toEarth = (F: PadFrame, p: readonly number[]): V3 => dirToEarth(F, p).map((x, i) => x + F.o[i]!) as V3;
-export const toPad = (F: PadFrame, q: readonly number[]): V3 => dirToPad(F, [q[0]! - F.o[0], q[1]! - F.o[1], q[2]! - F.o[2]]);
+export const dirToPad = (F: PadFrame<string>, d: readonly number[]): V3 => [dot(d, F.E), dot(d, F.N), dot(d, F.U)];
+export const toEarth = (F: PadFrame<string>, p: readonly number[]): V3 => dirToEarth(F, p).map((x, i) => x + F.o[i]!) as V3;
+export const toPad = (F: PadFrame<string>, q: readonly number[]): V3 => dirToPad(F, [q[0]! - F.o[0], q[1]! - F.o[1], q[2]! - F.o[2]]);

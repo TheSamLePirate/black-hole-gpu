@@ -11,9 +11,10 @@
 //  - Short & Behuncik 1996 (NASA/GSFC): the lift-off's instant; "approximately" 10 min of ascent, 74 min of coast, 118 s of burn.
 // The flight's own report (ATS-96-008) is not public: what no source gives is computed, and said to be (SOURCE).
 
-/** Pad 36B: the rocket's place (geodetic, WGS84, within 5 m: NAIP's 2010 aerial against AMPG fig. 5-8), its base's height over the sea
- *  [m] — the ground's 2.7, the launch building's deck 20 ft above it (fig. 5-10) —, the way its ramp climbs and its flames leave [°] */
-export const PAD_36B = { lat: 28.46834, lon: -80.54102, base: 9.1, axis: 28 };
+/** Pad 36B: the rocket's place (geodetic, WGS84, within 5 m: NAIP's 2010 aerial against AMPG fig. 5-8); heights over the sea [m]: the ground,
+ *  the launch building's deck 20 ft above it (fig. 5-13), the engines' exits — the tower's arms meet the rocket where they do on the photographs
+ *  (PL95C-11578) and in fig. 5-10 with 1.8 m under them —; the way its ramp climbs and its flames leave [°] */
+export const PAD_36B = { lat: 28.46834, lon: -80.54102, ground: 2.7, deck: 8.8, base: 10.6, axis: 28 };
 
 /** Stations up the rocket from its engines' exits [m] */
 export const STATION = {

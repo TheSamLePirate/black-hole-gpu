@@ -361,8 +361,24 @@ export const PAD_GRADES: readonly RunwayFrame[] = LAUNCH_SITES.map((p) =>
     16 | PAD_FLAG,
   ),
 );
+/** A place as it was at a visit's date (SOHO's pad — controller/soho-pad.ts): its ground levelled while the view is there, as a pad's; nothing of
+ *  today's on it (renderer.ts sceneryExclusions). */
+let visitGround: RunwayFrame | null = null;
+export const visitGroundNow = () => visitGround;
+export function setVisitGround(
+  g: { name: string; lat: number; lon: number; heading: number; elev: number; length: number; halfWidth: number; flags: number } | null,
+) {
+  const old = visitGround;
+  visitGround = g
+    ? runwayFrame({ body: "earth", name: g.name, lat: g.lat, lon: g.lon, rwy: g.heading, elev: g.elev }, g.length, g.halfWidth, g.flags)
+    : null;
+  runwaysRev++;
+  // (the scenes about it made again: their feet on the ground it has now)
+  const f = visitGround ?? old;
+  if (f) runwayLevelsMoved(f, old ? f.elev : f.elev - 5, visitGround ? f.elev : f.elev - 5);
+}
 /** All that grades the Earth's ground: the runways and the launch pads. */
-export const gradedGrounds = (): readonly RunwayFrame[] => [...EARTH_RUNWAYS, ...PAD_GRADES];
+export const gradedGrounds = (): readonly RunwayFrame[] => [...EARTH_RUNWAYS, ...PAD_GRADES, ...(visitGround ? [visitGround] : [])];
 /** The world's runways near the eye (src/world/runways3d.ts — PLAN-RADAR-AAA RD13) put after the sites'. */
 export function setWorldRunways(frames: RunwayFrame[]) {
   EARTH_RUNWAYS.length = SITE_RUNWAYS.length;

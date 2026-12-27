@@ -20,6 +20,8 @@ import { RCS_LEAST } from "./jets";
 import { ourWake } from "./controller/seatraffic";
 import { approachLights } from "./controller/approach-lights";
 import { launchFxFrame } from "./controller/launchfx";
+import { sohoPad } from "./controller/soho-pad";
+import { M_SECONDS } from "./units";
 import { padLeanNow } from "./controller/launchpad";
 import { orbiterLamps } from "./controller/orbiter";
 import { FLOOD_LUX } from "./launch/fx";
@@ -142,7 +144,9 @@ export class Simulation {
     // (PH4: the lighthouses' towers nearest the view and their turning optics)
     const towers = () => lighthouseTowers(vc, s, r.ship, performance.now());
     // (the launch pads about the view, their floodlights by night — controller/launchpad.ts)
-    const flood = c.padFlood(vc);
+    // (SOHO's visit at its launch: its own pad, in the Shuttle's stead — controller/soho-pad.ts)
+    const pad36 = sohoPad(vc, !!s.soho && !flying, this.time, s.animate && Math.abs(timeRate(s) * M_SECONDS - 1) < 0.02);
+    const flood = pad36 ? pad36.flood : c.padFlood(vc);
     r.padFlood = flood;
     if (flood) {
       r.padFlood = { ...flood, lux: flood.level * FLOOD_LUX };
@@ -154,11 +158,12 @@ export class Simulation {
     // (the payload bay's floodlights and the station's by its port, at night — controller/orbiter.ts)
     r.dockLamps = flying && !c.spectating ? orbiterLamps(c) : null;
     // (the launch's flames, smoke and water about its pad — controller/launchfx.ts)
-    r.launchFx = launchFxFrame(c, vc);
+    r.launchFx = pad36 ? pad36.fx : launchFxFrame(c, vc);
+    if (pad36) r.launchFxAhead();
     if (flying && c.pads.on) r.launchFxAhead();
     r.shipLean = padLeanNow(c);
     const earthOthers = () => [
-      ...c.padShips(vc),
+      ...(pad36 ? pad36.ships : c.padShips(vc)),
       ...c.ascentShips(vc),
       ...c.armShips(vc),
       ...c.carrierShips(vc),

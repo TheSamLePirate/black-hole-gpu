@@ -24,6 +24,8 @@ export interface Vent {
   /** how far the directions spread about it [°], sideways and up */
   fan: [number, number];
   speed: number;
+  /** an opening of the deck under the vehicle: what the way down cannot take comes back up through it, while it stands low */
+  hole?: boolean;
 }
 export interface PadFlow {
   /** the boosters' flames' ways out, the main engines' */
@@ -35,6 +37,16 @@ export interface PadFlow {
   water: readonly { at: V3; to: V3 }[];
   /** the sparklers under the main engines */
   sparks: readonly V3[];
+  /** where the water runs out of the pad — its place, half its width, which way along n —, how far round the vehicle its mist hangs [m] */
+  drain: { at: V3; half: number; way: 1 | -1; round: number };
+  /** how many solids, how many main engines lit at the ground are the whole of the vents' smoke */
+  full: { srb: number; ssme: number };
+  /** its clouds' size beside a Shuttle's (1) */
+  size?: number;
+  /** the solids' trail beside a Shuttle booster's: its width; how far behind the nozzles it shows [m] (34) */
+  trail?: { wide: number; behind: number };
+  /** the ice's tank about the vehicle's foot: its radius, its axis along n, from how high, over how much [m] (the Shuttle's) */
+  ice?: readonly [number, number, number, number];
 }
 const mid = (h: readonly number[], z: number): V3 => [(h[0]! + h[1]!) / 2, (h[2]! + h[3]!) / 2, z];
 /** Launch Complex 39 under a Shuttle: the boosters' flames go north down the trench, the main engines' south; what the holes cannot take
@@ -49,8 +61,8 @@ export const LC39_FLOW: PadFlow = {
       fan: [34, 16],
       speed: 78,
     },
-    { id: "hole-w", at: mid(HOLES[0]!, MLP.top + 1), half: [2.5, 4, 0.5], dir: [-0.8, 0.35, 0.5], fan: [40, 20], speed: 26 },
-    { id: "hole-e", at: mid(HOLES[1]!, MLP.top + 1), half: [2.5, 4, 0.5], dir: [0.8, 0.35, 0.5], fan: [40, 20], speed: 26 },
+    { id: "hole-w", at: mid(HOLES[0]!, MLP.top + 1), half: [2.5, 4, 0.5], dir: [-0.8, 0.35, 0.5], fan: [40, 20], speed: 26, hole: true },
+    { id: "hole-e", at: mid(HOLES[1]!, MLP.top + 1), half: [2.5, 4, 0.5], dir: [0.8, 0.35, 0.5], fan: [40, 20], speed: 26, hole: true },
     { id: "under", at: [0, 18, 3], half: [18, 6, 2.5], dir: [0, 0.8, 0.25], fan: [85, 12], speed: 34 },
   ],
   ssme: [{ id: "south", at: [0, TRENCH.south - 1, 1.5], half: [TRENCH.half - 1.5, 3, 1.5], dir: [0, -1, 0.42], fan: [24, 14], speed: 52 }],
@@ -69,6 +81,8 @@ export const LC39_FLOW: PadFlow = {
     [-4.2, -1.2, MLP.top - 1],
     [4.2, -1.2, MLP.top - 1],
   ],
+  drain: { at: [0, TRENCH.south + 6, trenchFloor(TRENCH.south + 6) + 2], half: TRENCH.half, way: -1, round: 15 },
+  full: { srb: 2, ssme: 3 },
 };
 
 /** A puff: born at `at`, thrown at `v`. */
@@ -111,6 +125,8 @@ export interface TrailPoint {
   k: number;
   /** the air's pressure over the sea's there: thinner, the smoke is wider at once */
   air: number;
+  /** its width beside a Shuttle booster's (1) */
+  w?: number;
 }
 
 /** A nozzle burning: its exit, the way of its flame, its exit's radius, its level (0…1). */
@@ -119,10 +135,16 @@ export interface Flame {
   dir: V3;
   r: number;
   level: number;
-  /** a solid booster's, a main engine's, a separation motor's (its age then [s]: its smoke outlives it) */
-  kind: "srb" | "ssme" | "sep";
+  /** a solid booster's, a main engine's, a separation motor's (its age then [s]: its smoke outlives it); a small solid's (a Castor IVA), a
+   *  kerosene engine's */
+  kind: "srb" | "ssme" | "sep" | "castor" | "kero";
   age?: number;
+  /** a kerosene engine's thrust over one of the Atlas's boosters' (920 kN) */
+  size?: number;
 }
+/** a solid: opaque, near white, its smoke thick */
+const solid = (f: Flame) => f.kind === "srb" || f.kind === "castor";
+const liquid = (f: Flame) => f.kind === "ssme" || f.kind === "kero";
 /** The cloud a vehicle gathers about it at the speed of sound: the moist air chilled where the flow speeds round its shoulders — a collar,
  *  open behind. Where it starts, the way of the flow, its radii there and at its end, its length [m]; how dense (0 … 1). */
 export interface Collar {
@@ -166,14 +188,29 @@ export const KICK_SEEN = 2.6;
 export function flameShape(f: Flame, air: number): { len: number; r1: number } {
   const thin = Math.min(1 / Math.sqrt(Math.max(air, 0.004)), 9);
   if (f.kind === "sep") return { len: 13 * Math.min(0.6 + 0.4 * thin, 2) * Math.sqrt(f.level), r1: 1.6 * Math.min(thin, 4) };
+  // (read on the photographs of SOHO's launch, KSC-95PC-1746 to 1748, the rocket's width for a rule)
+  if (f.kind === "castor") return { len: 36 * Math.min(0.6 + 0.4 * thin, 2.2) * Math.sqrt(f.level), r1: 2.7 * Math.min(thin, 7) };
+  if (f.kind === "kero") {
+    const k = Math.sqrt(f.size ?? 1);
+    return { len: 34 * k * Math.min(0.6 + 0.4 * thin, 2.4) * Math.sqrt(f.level), r1: 2.1 * k * Math.min(thin, 8) };
+  }
   return f.kind === "srb"
     ? { len: 105 * Math.min(0.6 + 0.4 * thin, 2.2) * Math.sqrt(f.level), r1: 7.5 * Math.min(thin, 7) }
     : { len: 30 * Math.min(0.7 + 0.3 * thin, 2) * Math.sqrt(f.level), r1: 1.9 * Math.min(thin, 7) };
 }
 /** Its light seen from the side, from afar [cd]: its luminance over its section. */
 export const flameLight = (f: Flame, air: number): number =>
-  // (four small motors, a thirtieth of a booster's thrust)
-  f.kind === "sep" ? 1.8e7 * f.level : f.kind === "srb" ? 5.5e8 * f.level * Math.min(flameShape(f, air).len / 105, 1.6) : 6e6 * f.level;
+  // (a Castor's thrust: a twenty-ninth of a Shuttle booster's, its section a ninth; kerosene's soot, bright and yellower)
+  f.kind === "castor"
+    ? 6e7 * f.level * Math.min(flameShape(f, air).len / 36, 1.6)
+    : f.kind === "kero"
+      ? 2.6e7 * (f.size ?? 1) * f.level * (0.15 + 0.85 * Math.sqrt(air))
+      : // (four small motors, a thirtieth of a booster's thrust)
+        f.kind === "sep"
+        ? 1.8e7 * f.level
+        : f.kind === "srb"
+          ? 5.5e8 * f.level * Math.min(flameShape(f, air).len / 105, 1.6)
+          : 6e6 * f.level;
 
 /** a pad's floodlights on it and on the vehicle [lux] */
 export const FLOOD_LUX = 400;
@@ -261,7 +298,7 @@ export function puffAt(q: Puff, t: number, wind: readonly number[], ground: (e: 
 export function trailAt(q: TrailPoint, t: number): { r: number; sig: number } {
   const a = Math.max(t - q.born, 0);
   const wide = Math.min(1 / Math.sqrt(Math.max(q.air, 0.02)), 4);
-  const r = (7 + 9 * (1 - Math.exp(-a / 0.6)) + 8.5 * a ** 0.62) * wide;
+  const r = (7 + 9 * (1 - Math.exp(-a / 0.6)) + 8.5 * a ** 0.62) * wide * (q.w ?? 1);
   // (forming out of the flame in a quarter of a second; dried out within minutes)
   const form = Math.min(a / 0.25, 1);
   const dry = Math.max(1 - a / LAST, 0) ** 1.2;
@@ -306,8 +343,8 @@ export class LaunchFx {
     this.water = gate(this.water, I.deluge, 3);
     this.spark = gate(this.spark, I.sparks, 1.5);
     const lit = I.flames.filter((f) => f.level > 0.02);
-    const srb = lit.filter((f) => f.kind === "srb"),
-      ssme = lit.filter((f) => f.kind === "ssme");
+    const srb = lit.filter(solid),
+      ssme = lit.filter(liquid);
     if (I.standing && I.flames.length) this.foot = Math.min(...I.flames.map((f) => f.at[2]));
     if (ssme.length && this.shaken === null) this.shaken = I.t;
     else if (I.standing && !ssme.length) this.shaken = null;
@@ -332,7 +369,7 @@ export class LaunchFx {
   /** The smoke of flames going down through the pad, or falling on it from above. `steam`: how white. */
   private exhaust(F: readonly Flame[], vents: readonly Vent[], born: number, steam: number) {
     const n = this.n;
-    const level = F.reduce((a, f) => a + f.level, 0) / (steam ? 3 : 2);
+    const level = F.reduce((a, f) => a + f.level, 0) / (steam ? this.flow.full.ssme : this.flow.full.srb);
     const foot = F.reduce((a, f) => add(a, f.at, 1 / F.length), [0, 0, 0] as V3);
     const aim = F.reduce((a, f) => add(a, f.dir, 1 / F.length), [0, 0, 0] as V3);
     if (aim[2] > -0.3) return;
@@ -341,7 +378,7 @@ export class LaunchFx {
     vents.forEach((V, i) => {
       // (the openings of the deck breathe one tick in two)
       if (i && (n + i) % 2) return;
-      const k = down * level * (i === 1 || i === 2 ? Math.max(1 - Math.abs(h - 12) / 30, 0) : 1);
+      const k = down * level * (V.hole ? Math.max(1 - Math.abs(h - 12) / 30, 0) : 1);
       if (k < 0.03) return;
       const s = n * 7 + i * 131 + (steam ? 5000 : 0);
       const yaw = (rnd(s) - 0.5) * 2 * V.fan[0] * D,
@@ -350,6 +387,7 @@ export class LaunchFx {
         el = Math.asin(V.dir[2] / len(V.dir)) + lift;
       const speed = V.speed * (0.62 + 0.55 * rnd(s + 2)) * Math.sqrt(k);
       const big = V.speed / 78;
+      const z = this.flow.size ?? 1;
       this.puffs.push({
         at: [
           V.at[0] + (rnd(s + 3) * 2 - 1) * V.half[0],
@@ -359,10 +397,10 @@ export class LaunchFx {
         v: [Math.cos(az) * Math.cos(el) * speed, Math.sin(az) * Math.cos(el) * speed, Math.sin(el) * speed],
         born,
         tau: 2.4 + 1.6 * rnd(s + 6),
-        r0: 4 + 3.5 * big,
-        r1: (9 + 9 * rnd(s + 7)) * (0.45 + 0.55 * big),
-        k: (4 + 3.6 * rnd(s + 8)) * (steam ? 0.62 : 1),
-        rise: (steam ? 55 : 80) * (0.4 + 1.3 * rnd(s + 9)),
+        r0: (4 + 3.5 * big) * z,
+        r1: (9 + 9 * rnd(s + 7)) * (0.45 + 0.55 * big) * z,
+        k: (4 + 3.6 * rnd(s + 8)) * (steam ? 0.62 : 1) * z,
+        rise: (steam ? 55 : 80) * (0.4 + 1.3 * rnd(s + 9)) * z,
         tr: 13 + 12 * rnd(s + 10),
         sig: (steam ? 0.34 : 0.62) * Math.sqrt(k),
         life: (steam ? 55 : 130) * (0.6 + 0.8 * rnd(s + 11)),
@@ -381,17 +419,18 @@ export class LaunchFx {
     const onDeck = Math.abs(hit[0]) < this.flow.deck.e + 4 && Math.abs(hit[1]) < this.flow.deck.n + 4;
     const az = rnd(s) * 2 * Math.PI;
     const from = onDeck && rnd(s + 1) < 0.45 ? this.flow.deck.u + 1 : this.ground(hit[0], hit[1]) + 3;
-    const out = from > 5 ? 9 : 16;
-    const speed = (30 + 38 * rnd(s + 2)) * Math.sqrt(fall);
+    const z = this.flow.size ?? 1;
+    const out = (from > 5 ? 9 : 16) * z;
+    const speed = (30 + 38 * rnd(s + 2)) * Math.sqrt(fall) * z;
     this.puffs.push({
       at: [hit[0] + Math.cos(az) * out, hit[1] + Math.sin(az) * out, from],
       v: [Math.cos(az) * speed, Math.sin(az) * speed, speed * (0.06 + 0.2 * rnd(s + 3))],
       born,
       tau: 2 + 1.5 * rnd(s + 4),
-      r0: 6,
-      r1: 9 + 9 * rnd(s + 5),
-      k: 3.8 + 3.4 * rnd(s + 6),
-      rise: 70 * (0.3 + 1.2 * rnd(s + 7)),
+      r0: 6 * z,
+      r1: (9 + 9 * rnd(s + 5)) * z,
+      k: (3.8 + 3.4 * rnd(s + 6)) * z,
+      rise: 70 * (0.3 + 1.2 * rnd(s + 7)) * z,
       tr: 14 + 12 * rnd(s + 8),
       sig: 0.5 * Math.sqrt(fall),
       life: 110 * (0.6 + 0.8 * rnd(s + 9)),
@@ -404,12 +443,13 @@ export class LaunchFx {
   /** the water's own mist, out of the trench's south end and round the deck */
   private mist(born: number) {
     const s = this.n * 3 + 40_000;
-    const south = rnd(s) < 0.5;
-    const e = (rnd(s + 1) * 2 - 1) * (south ? TRENCH.half : 15),
-      n = south ? TRENCH.south + 6 : (rnd(s + 2) * 2 - 1) * 15;
+    const out = rnd(s) < 0.5;
+    const D = this.flow.drain;
+    const e = (rnd(s + 1) * 2 - 1) * (out ? D.half : D.round),
+      n = out ? D.at[1] : (rnd(s + 2) * 2 - 1) * D.round;
     this.puffs.push({
-      at: [e, n, south ? trenchFloor(n) + 2 : this.flow.deck.u + 1],
-      v: [(rnd(s + 3) - 0.5) * 4, south ? -5 : (rnd(s + 4) - 0.5) * 4, 2],
+      at: [e, n, out ? D.at[2] : this.flow.deck.u + 1],
+      v: [(rnd(s + 3) - 0.5) * 4, out ? 5 * D.way : (rnd(s + 4) - 0.5) * 4, 2],
       born,
       tau: 1.2,
       r0: 2.2,
@@ -431,13 +471,14 @@ export class LaunchFx {
     const aim = F.reduce((a, f) => add(a, f.dir, 1 / F.length), [0, 0, 0] as V3);
     const level = F.reduce((a, f) => a + f.level, 0) / F.length;
     // (the smoke shows some way behind the nozzles: under it the flame hides it)
-    const at = add(foot, aim, 34);
+    const at = add(foot, aim, this.flow.trail?.behind ?? 34);
+    const w = this.flow.trail && { w: this.flow.trail.wide };
     // (the first of it above the pad's own cloud)
     if (at[2] < this.ground(at[0], at[1]) + 10) return;
     const from = this.lastAt;
     if (!from) {
       this.lastAt = at;
-      this.trail.push({ p: at, born: I.t, s: 0, k: level, air: I.air });
+      this.trail.push({ p: at, born: I.t, s: 0, k: level, air: I.air, ...w });
       return;
     }
     const d = Math.hypot(at[0] - from[0], at[1] - from[1], at[2] - from[2]);
@@ -454,6 +495,7 @@ export class LaunchFx {
         s: this.arc + d * u,
         k: level,
         air: I.air,
+        ...w,
       });
     }
     this.arc += d;
@@ -503,20 +545,20 @@ export class LaunchFx {
       if (!(f.level > 0.02)) continue;
       const { len: l } = flameShape(f, I.air);
       const cd = flameLight(f, I.air);
-      const at = f.kind === "srb" ? [0.16, 0.5] : [0.25];
+      const at = solid(f) ? [0.16, 0.5] : [0.25];
       for (const u of at) {
         const p = add(f.at, f.dir, l * u);
         out.push([p[0], p[1], Math.max(p[2], 2), cd / at.length]);
       }
-      if (f.kind === "srb" && f.dir[2] < -0.3) deep += cd * this.down(f.at[2]);
+      if (solid(f) && f.dir[2] < -0.3) deep += cd * this.down(f.at[2]);
     }
     if (deep > 0) {
       const V = this.flow.srb[0]!;
       const mouth = add(V.at, V.dir, 14);
       out.push([mouth[0], mouth[1], mouth[2] + 6, 0.35 * deep]);
-      const holes = this.flow.srb.slice(1, 3);
+      const holes = this.flow.srb.filter((q) => q.hole);
       const m = holes.reduce((a, q) => add(a, q.at, 1 / holes.length), [0, 0, 0] as V3);
-      out.push([m[0], m[1], m[2] + 9, 0.3 * deep]);
+      if (holes.length) out.push([m[0], m[1], m[2] + 9, 0.3 * deep]);
     }
     return out.sort((a, b) => b[3] - a[3]).slice(0, 8);
   }

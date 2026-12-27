@@ -4,20 +4,26 @@
 // and after the frames flown:
 //   SOHO-1  the game given back whole: off ⇔ entered as many times as left, no eye, no look, no voice, nothing playing;
 //   SOHO-2  on: entered once more than left, its eye set, a shot that exists, its time ≥ 0; it plays only guided;
-//   SOHO-3  its clock: held (pace 0) when paused, real time in the visitor's hands, forward always, never before the probe is in orbit;
+//   SOHO-3  its clock: held (pace 0) when paused, real time in the visitor's hands, forward always, never before the rocket stood on its pad;
 //   SOHO-4  its eye: finite, its axes unit and square, a field a lens has, never within a metre of the probe's middle;
 //   SOHO-5  its card one that exists: the shot's own when guided;
 //   SOHO-6  its voice: the shot's line and no other, silent when paused or in the visitor's hands;
 //   SOHO-7  the visitor's hand held within its reach: nearer nor farther than told, never over the pole;
 //   SOHO-9  what the page and the model show is the visit's: told of each change, its parts apart as the shot has them, its exposure;
+//   SOHO-10 at the launch, its eye over the ground and the sea (SO9, 27 Dec 2026): never under them, whatever the shot, the drag, the wheel;
 //   SOHO-8  an action does what it says (the next shot the next, the last one's next the visitor's hands, a chapter its first shot…).
 import { beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { CHAPTERS } from "../../src/soho/chapters";
 import { sohoCard } from "../../src/soho/instruments";
 import { SOHO_LOOK, type SohoLook } from "../../src/soho/pose";
 import { EV, FREE_FAR, FREE_NEAR, SEEN, SUN_FAR, SUN_NEAR, SohoVisit, type VisitState } from "../../src/soho/visit";
+import { PAD_36B } from "../../src/soho/atlas";
+import { cartToGeodetic, WGS84_A, WGS84_F } from "../../src/system/ellipsoid";
+import { geoidDeg } from "../../src/system/geoid-grid";
+import { toBodyFixed } from "../../src/system/our-surface";
 import { addSohoOrbit, sceneOf, SOHO_T, sohoOrbit } from "../../src/system/soho";
-import { M_METRES, utcOf } from "../../src/system/solar";
+import { addSohoAscent, LAUNCH_MS, PAD_FROM_MS, underFairing } from "../../src/system/soho-launch";
+import { M_METRES, solarState, utcOf } from "../../src/system/solar";
 import type { ScriptedEye } from "../../src/controls";
 import { type ExploreSpec, explore } from "./explorer";
 
@@ -105,7 +111,7 @@ const ACTIONS: ExploreSpec<World>["actions"] = [
   { id: "start", run: (w) => w.v.start() },
   { id: "chapter:last", run: (w) => w.v.toChapter(last) },
   { id: "chapter:none", run: (w) => w.v.toChapter(99) },
-  { id: "chapter:sun", run: (w) => w.v.toChapter(4) },
+  { id: "chapter:sun", run: (w) => w.v.toChapter(CHAPTERS.findIndex((c) => c.id === "sun")) },
   { id: "stop", run: (w) => w.v.stop() },
   { id: "next", run: (w) => w.v.next() },
   { id: "prev", run: (w) => w.v.prev() },
@@ -125,6 +131,8 @@ const ACTIONS: ExploreSpec<World>["actions"] = [
   { id: "wheel:out", run: (w) => w.v.turn(0, 0, 1e4) },
   { id: "wheel:in", run: (w) => w.v.turn(0, 0, 1e-4) },
   { id: "date:2013", run: (w) => w.v.goDate(Date.UTC(2013, 10, 28)) },
+  { id: "date:pad", run: (w) => w.v.goDate(LAUNCH_MS - 60e3) },
+  { id: "drag:down", run: (w) => w.v.turn(0, -200) },
   { id: "date:before", run: (w) => w.v.goDate(Date.UTC(1995, 0, 1)) },
   { id: "sun", run: (w) => w.v.sun(true) },
   { id: "sun:c3", run: (w) => w.v.sun(true, "c3") },
@@ -198,7 +206,7 @@ export function judge(w: World, action: string, b?: Before): { id: string; why: 
     if (w.ev !== EV[v.mode === "free" ? (v.free.sun ? "eye" : "probe") : v.now!.frame]) bad("SOHO-9", `its exposure ${w.ev}`);
     if (!Bun.deepEquals(w.look, v.lookNow())) bad("SOHO-9", "the model shown is not the visit's");
     if (w.over) bad("SOHO-6", "a line begun over another");
-    if (w.ms < SOHO_T.meco1) bad("SOHO-3", `its clock at ${new Date(w.ms).toISOString()}, before the probe is in orbit`);
+    if (w.ms < PAD_FROM_MS) bad("SOHO-3", `its clock at ${new Date(w.ms).toISOString()}, before its rocket stood there`);
     const t = sceneOf(w.ms);
     const e = w.eye?.(t);
     const st = sohoOrbit(t);
@@ -210,6 +218,16 @@ export function judge(w: World, action: string, b?: Before): { id: string; why: 
       if (!(e.fov >= SUN_NEAR && e.fov < 90)) bad("SOHO-4", `its field ${e.fov}°`);
       const d = Math.hypot(...e.X.map((x, i) => x - st.X[i]!)) * M_METRES;
       if (!(d > 1)) bad("SOHO-4", `its eye ${d.toFixed(2)} m from the probe's middle`);
+      if (w.ms < LAUNCH_MS + 60e3) {
+        // (by the geodesy alone, not the pad's own frame)
+        const g = cartToGeodetic(WGS84_A, WGS84_F, toBodyFixed("earth", e.X, t).map((x) => x * M_METRES) as [number, number, number]);
+        const D = 180 / Math.PI;
+        const h = g.h - geoidDeg(g.lat * D, g.lon * D);
+        const off = Math.hypot((g.lat * D - PAD_36B.lat) * 110_840, (g.lon * D - PAD_36B.lon) * 97_860);
+        // (over the land about the pad; over the sea a kilometre off, over its waves)
+        if (!(h > (off < 400 ? PAD_36B.ground : 0) + 1.4))
+          bad("SOHO-10", `its eye at ${h.toFixed(2)} m over the sea, ${off.toFixed(0)} m from the pad`);
+      }
     }
     if (v.card && !sohoCard(v.card)) bad("SOHO-5", `no card ${v.card}`);
     if (v.mode === "guided" && v.card !== (v.now?.card ?? null)) bad("SOHO-5", `the shot's card is ${v.now?.card}, ${v.card} shown`);
@@ -286,7 +304,10 @@ export function judge(w: World, action: string, b?: Before): { id: string; why: 
   }
   if (action === "hold" && b.mode === "guided") {
     says(Math.abs(v.explode - b.apart) < 1e-9, `its parts, ${b.apart} apart, sent to ${v.explode}`);
-    if (b.frame !== "probe") says(v.free.dist === 11 && v.free.az === 30 && typeof v.free.about !== "string", "not before the probe");
+    if (b.frame !== "probe") {
+      const [dist, az] = underFairing(b.ms) ? [96, 74] : [11, 30];
+      says(v.free.dist === dist && v.free.az === az && typeof v.free.about !== "string", "not before the probe, nor its rocket");
+    }
   }
   if ((action === "touch" || action === "wheel:zero") && b.mode === "guided")
     says(v.mode === "guided" && v.t === b.t, "a hand's tremor took the camera");
@@ -327,6 +348,8 @@ export function judge(w: World, action: string, b?: Before): { id: string; why: 
   if (action === "fill" && wasOn) says(v.fill === !b.fill && v.mode === b.mode && w.look.fill > 0 === v.fill, "its light not turned");
   if (action === "date:2013" && wasOn)
     says(v.mode === "free" && w.ms === Date.UTC(2013, 10, 28) && v.version > b.version, `at ${new Date(w.ms).toISOString()}`);
+  if (action === "date:pad" && wasOn) says(v.mode === "free" && w.ms === LAUNCH_MS - 60e3 && v.free.dist >= FREE_NEAR, "not at the pad");
+  if (action === "drag:down" && wasOn && !b.sun) says(v.free.el === -86, `lowered to ${v.free.el}°`);
   if (action === "date:before" && wasOn) says(v.mode === b.mode && w.ms === b.ms, "went before its launch");
   return out;
 }
@@ -349,6 +372,8 @@ const spec = (depth: number, broken?: Broken): ExploreSpec<World> => ({
       v.mode === "free" && v.free.sun ? v.layer : "",
       typeof v.free.about === "string" ? v.free.about : "",
       Math.abs(v.shownExplode - v.explode) < 1e-3,
+      w.ms < LAUNCH_MS + 60e3 ? "pad" : "",
+      v.free.el < -80 ? "low" : "",
       v.free.dist <= FREE_NEAR ? "near" : v.free.dist >= FREE_FAR ? "far" : "",
       w.rate === 0 ? 0 : w.rate === 1 ? 1 : "fast",
     ].join("|");
@@ -362,6 +387,7 @@ const spec = (depth: number, broken?: Broken): ExploreSpec<World> => ({
 beforeAll(async () => {
   try {
     addSohoOrbit(await Bun.file(`${import.meta.dir}/../../assets/soho/orbit.bin`).arrayBuffer());
+    addSohoAscent(await Bun.file(`${import.meta.dir}/../../assets/soho/ascent.bin`).arrayBuffer());
   } catch {
     // (already in: another test of the same run)
   }
@@ -411,6 +437,23 @@ describe("SOHO's visit explored", () => {
   const host = (w: World) => (w.v as unknown as { host: Record<string, (...a: never[]) => unknown> }).host;
   witness("a visit that keeps the game", "SOHO-1", (w) => {
     host(w).leave = () => {};
+  });
+  witness("an eye that goes under the ground", "SOHO-10", (w) => {
+    // (the ground lifted from under it: the eye put twelve metres lower)
+    const set = host(w).eye! as unknown as (f: ((t: number) => ScriptedEye | null) | null) => void;
+    host(w).eye = ((f: ((t: number) => ScriptedEye | null) | null) =>
+      set(
+        f &&
+          ((t) => {
+            const e = f(t);
+            const st = sohoOrbit(t);
+            const E = st && solarState("earth", t).pos;
+            if (!e || !E || w.ms > LAUNCH_MS) return e;
+            const up = e.X.map((x, i) => x - E[i]!);
+            const l = Math.hypot(...up);
+            return { ...e, X: e.X.map((x, i) => x - (up[i]! / l) * (32 / M_METRES)) as ScriptedEye["X"] };
+          }),
+      )) as never;
   });
   witness("an eye kept after the end", "SOHO-1", (w) => {
     const set = host(w).eye!;

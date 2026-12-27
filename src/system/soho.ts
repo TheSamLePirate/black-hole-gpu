@@ -25,7 +25,7 @@ const utc = (iso: string) => Date.parse(`${iso}Z`);
 export const SOHO_T = {
   launch: LAUNCH_MS,
   /** in its parking orbit, the Centaur's second burn, its end: computed (scripts/build-soho-orbit.ts), the plane through its pad */
-  meco1: utc("1995-12-02T08:17:29.549"),
+  meco1: utc("1995-12-02T08:17:29.542"),
   mes2: utc("1995-12-02T09:33:18.600"),
   meco2: utc("1995-12-02T09:35:16.600"),
   separation: utc("1995-12-02T10:10:27"),
