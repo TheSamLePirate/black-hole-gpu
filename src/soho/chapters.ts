@@ -131,7 +131,7 @@ export const CHAPTERS: Chapter[] = [
         at: "1995-12-02T08:08:01.900Z",
         frame: "pad",
         from: { look: [0, 0, 30], az: 180, el: 0, dist: 100, fov: 52, eye: [-118, -16, -3], track: -12 },
-        end: { look: [0, 0, 30], az: 180, el: 0, dist: 100, fov: 46, eye: [-118, -16, -3], track: -16 },
+        end: { look: [0, 0, 30], az: 180, el: 0, dist: 100, fov: 30, eye: [-118, -16, -3], track: -20 },
         say: {
           fr: "« Décollage de SOHO et de sa fusée Atlas, pour une mission internationale de physique solaire. »",
           en: "“Liftoff of SOHO and the Atlas vehicle, on an international mission of solar physics.”",
@@ -142,7 +142,7 @@ export const CHAPTERS: Chapter[] = [
         d: 16,
         at: "1995-12-02T08:08:12.900Z",
         frame: "pad",
-        from: { look: [0, 0, 30], az: 0, el: 0, dist: 100, fov: 38, eye: [1450, 420, -3], track: -40 },
+        from: { look: [0, 0, 30], az: 0, el: 0, dist: 100, fov: 40, eye: [1450, 420, -3], track: -150 },
         end: { look: [0, 0, 30], az: 0, el: 0, dist: 100, fov: 26, eye: [1450, 420, -3], track: -40 },
         say: {
           fr: "Vu du large, à un kilomètre et demi, le grondement arrive plus de quatre secondes après la lumière.",
@@ -154,8 +154,8 @@ export const CHAPTERS: Chapter[] = [
         d: 14,
         at: "1995-12-02T08:09:09Z",
         frame: "probe",
-        from: { look: [-24, 0, 0], az: 52, el: 4, dist: 74, fov: 46 },
-        end: { look: [-26, 0, 0], az: 34, el: -12, dist: 88, fov: 46 },
+        from: { look: [-28, 0, 0], az: 52, el: 4, dist: 84, fov: 46 },
+        end: { look: [-34, 0, 0], az: 34, el: -12, dist: 104, fov: 46 },
         say: {
           fr: "Soixante-quinze secondes, douze kilomètres d'altitude. Les deux premiers propulseurs, vides, sont largués. Les deux autres brûlent déjà.",
           en: "Seventy-five seconds, twelve kilometres up. The first two boosters are empty and let go. The other two are already burning.",
@@ -166,8 +166,8 @@ export const CHAPTERS: Chapter[] = [
         d: 15,
         at: "1995-12-02T08:10:42Z",
         frame: "probe",
-        from: { look: [-20, 0, 0], az: 72, el: 12, dist: 64, fov: 46 },
-        end: { look: [-28, 0, 0], az: 96, el: 4, dist: 76, fov: 46 },
+        from: { look: [-24, 0, 0], az: 72, el: 14, dist: 84, fov: 46 },
+        end: { look: [-36, 0, 0], az: 100, el: 4, dist: 104, fov: 46 },
         say: {
           fr: "Soixante et onze kilomètres. Presque vide, la fusée subit cinq fois son poids. Les deux moteurs latéraux se coupent, et leur bloc s'en va.",
           en: "Seventy-one kilometres. Almost empty, the rocket is pulling five g. The two side engines shut down, and their whole section falls away.",

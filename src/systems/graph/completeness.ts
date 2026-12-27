@@ -100,6 +100,7 @@ export const CONTROLLER_OWNERSHIP: Record<string, PillarOwner> = {
   "rdvcine.ts": "sim-graph",
   "arm.ts": "sim-graph",
   "shuttlenoise.ts": "sim-graph",
+  "soho-pad.ts": "sim-graph",
   "aborts.ts": "sim-graph",
   "bailout.ts": "sim-graph",
   "ascent.ts": "sim-graph",

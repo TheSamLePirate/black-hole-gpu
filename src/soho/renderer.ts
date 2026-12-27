@@ -218,6 +218,8 @@ export class SohoRenderer {
     const mesh = this.mesh;
     const atlas = this.atlas;
     const shadow = this.shadowTex;
+    const stamped = this.stamp?.depth;
+    if (this.stamp) this.stamp.depth = null;
     this.mesh = null;
     this.atlas = null;
     this.shadowTex = null;
@@ -231,6 +233,7 @@ export class SohoRenderer {
       atlas?.vbuf.destroy();
       atlas?.ibuf.destroy();
       shadow?.destroy();
+      stamped?.destroy();
     });
     this.stats.released++;
   }
@@ -369,20 +372,30 @@ export class SohoRenderer {
       3;
   }
 
-  private stamp: { pipe: GPUComputePipeline; uni: GPUBuffer } | null = null;
-  /** Its depth written into the scene's — the launch's smoke marched to it, before it and behind (launch/fx-renderer.ts) —, once drawn. */
-  stampDepth(enc: GPUCommandEncoder, sceneDepth: GPUBuffer, W: number, H: number, mPerM: number) {
+  private stamp: { pipe: GPUComputePipeline; uni: GPUBuffer; depth: GPUBuffer | null } | null = null;
+  /** The scene's depth with its own in it — the launch's smoke marched to it, before it and behind (launch/fx-renderer.ts) —, once drawn: a copy
+   *  (the scene's is kept from an image to the next while nothing moves; it would hide itself the image after). */
+  stampDepth(enc: GPUCommandEncoder, sceneDepth: GPUBuffer, W: number, H: number, mPerM: number): GPUBuffer | null {
     const box = this.depthTexture();
-    if (!box) return;
+    if (!box) return null;
     const d = this.device;
     if (!this.stamp) {
       const module = d.createShaderModule({ code: STAMP, label: "soho: depth" });
       this.stamp = {
         pipe: d.createComputePipeline({ label: "soho: depth", layout: "auto", compute: { module, entryPoint: "main" } }),
         uni: d.createBuffer({ size: 32, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST, label: "soho: depth" }),
+        depth: null,
       };
     }
-    const { pipe, uni } = this.stamp;
+    const S = this.stamp;
+    if (S.depth?.size !== sceneDepth.size) {
+      const old = S.depth;
+      if (old) void d.queue.onSubmittedWorkDone().then(() => old.destroy());
+      S.depth = d.createBuffer({ size: sceneDepth.size, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST, label: "soho: depth" });
+    }
+    const { pipe, uni } = S;
+    const depth = S.depth!;
+    enc.copyBufferToBuffer(sceneDepth, 0, depth, 0, sceneDepth.size);
     d.queue.writeBuffer(uni, 0, new Float32Array([...this.rect, W, H, mPerM, 0]));
     const c = enc.beginComputePass({ label: "soho: depth" });
     c.setPipeline(pipe);
@@ -392,13 +405,14 @@ export class SohoRenderer {
         layout: pipe.getBindGroupLayout(0),
         entries: [
           { binding: 0, resource: { buffer: uni } },
-          { binding: 1, resource: { buffer: sceneDepth } },
+          { binding: 1, resource: { buffer: depth } },
           { binding: 2, resource: box.createView() },
         ],
       }),
     );
     c.dispatchWorkgroups(Math.ceil(this.rect[2] / 8), Math.ceil(this.rect[3] / 8));
     c.end();
+    return depth;
   }
 
   /** The Sun or a part moved in its frame since the map was drawn */

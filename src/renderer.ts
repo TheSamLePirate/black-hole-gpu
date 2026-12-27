@@ -11415,7 +11415,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
         // (as shown: no more than a picture exposed for them has)
         flood: Math.min(this.padFlood?.lux ?? 0, 1 / (2 ** this.ev(s) * this.luxUnit)),
         craft: this.ship.ready ? { image: this.ship.target(t.hdr).resolved, rect: this.ship.rectFor(t.hdr) } : null,
-        depth: t.sceneDepth,
+        depth: this.launchDepth ?? t.sceneDepth,
         depthSize: [t.width, t.height],
         clouds: this.cloudPassDrawn && t.cloudA && t.cloudB ? [t.cloudA, t.cloudB] : null,
         water: (this.waterReflDefer && t.liteMat?.[2]) || null,
@@ -12065,8 +12065,11 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
    * Draws SOHO (soho/renderer.ts) where it was at the scene's date, as JWST is: prepared on approach, drawn when it covers a pixel, let
    * go far away. What the visit shows of it — its exploded view, a part among the others, a fill light — is `sohoLook`.
    */
+  /** the scene's depth with SOHO's rocket in it, for the launch's effects this frame (null: the scene's own) */
+  private launchDepth: GPUBuffer | null = null;
   private encodeSoho(enc: GPUCommandEncoder, t: Target, s: Settings) {
     this.soho.rect = [0, 0, 0, 0];
+    this.launchDepth = null;
     const now = performance.now();
     if (!s.soho || !s.wormhole || s.system !== "gargantua") return this.soho.distance(Number.POSITIVE_INFINITY, now);
     const cam = this.lastCam;
@@ -12109,7 +12112,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       t.taau?.on ? t.taau.out : undefined,
     );
     // (its smoke before and behind it: its depth in the scene's)
-    if (rocket && this.launchFx) this.soho.stampDepth(enc, t.sceneDepth, t.width, t.height, mR);
+    if (rocket && this.launchFx) this.launchDepth = this.soho.stampDepth(enc, t.sceneDepth, t.width, t.height, mR);
   }
 
   /** What lights SOHO's rocket by night: its pad's floodlights, its own flames (their light's places about it) — on the camera's axes [m]. */

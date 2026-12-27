@@ -13,7 +13,7 @@ import { SohoRecords } from "../src/soho/records";
 import { eventAt, SOHO_EVENTS } from "../src/soho/timeline";
 import { addSohoOrbit, sceneOf, SOHO_T, sohoAxes, sohoCraft, sohoOrbit } from "../src/system/soho";
 import { SEEN } from "../src/soho/visit";
-import { addSohoAscent, PAD_FROM_MS } from "../src/system/soho-launch";
+import { addSohoAscent, LAUNCH_MS, PAD_FROM_MS } from "../src/system/soho-launch";
 import { solarState } from "../src/system/solar";
 import { discLeft, sunLeft } from "../src/system/sunshade";
 
@@ -175,6 +175,8 @@ describe("the Earth's shadow on it (system/sunshade.ts)", () => {
   test("the share of a disc behind another", () => {
     expect(discLeft(1, 1, 3)).toBe(1);
     expect(discLeft(1, 2, 0.5)).toBe(0);
+    // (the Sun behind the Earth seen from low: wholly dark, no rounding left of it)
+    expect(discLeft(0.00465, 1.3, 0.5)).toBe(0);
     expect(discLeft(2, 1, 0.5)).toBeCloseTo(0.75, 9);
     expect(discLeft(1, 100, 100)).toBeCloseTo(0.5, 1);
     // (one within the other, their centres nearly together; just touching; far apart)
@@ -288,6 +290,64 @@ describe("its verbs (soho/api.ts)", () => {
     const bare = game({ model: () => Promise.reject(new Error("no mesh")), records: () => Promise.reject(new Error("no records")) });
     expect(await bare.api.start()).toBeNull();
     expect(bare.api.state().on).toBe(true);
+  });
+  test("from the probe to its rocket and back, the eye where each is seen, at once", async () => {
+    let looks = 0;
+    const { api } = game({ look: () => looks++ });
+    await api.start("probe");
+    await api.goDate(Date.UTC(2010, 0, 1));
+    const before = looks;
+    expect(await api.goDate(LAUNCH_MS - 60e3)).toBeNull();
+    // (shown on its new date without waiting for a frame)
+    expect(looks).toBe(before + 1);
+    expect(api.visit.free.dist).toBeGreaterThan(60);
+    api.visit.turn(0, 0, 1.5);
+    const mine = api.visit.free.dist;
+    expect(mine).toBeGreaterThan(90);
+    expect(await api.goDate(Date.UTC(2013, 10, 28))).toBeNull();
+    expect(api.visit.free.dist).toBe(11);
+  });
+  test("a touch is not a drag; a drag takes the camera as the shot showed it, its parts still apart", async () => {
+    const { api } = game({ speaking: () => true });
+    const k = CHAPTERS.findIndex((c) => c.shots.some((s) => s.explode && s.explode[1] > 0));
+    const n = CHAPTERS[k]!.shots.findIndex((s) => s.explode && s.explode[1] > 0);
+    await api.start(CHAPTERS[k]!.id);
+    for (let i = 0; i < n; i++) api.visit.next();
+    const s = CHAPTERS[k]!.shots[n]!;
+    api.visit.tick(s.d);
+    expect(api.visit.shownExplode).toBeCloseTo(s.explode![1], 5);
+    api.visit.turn(0.05, 0.05);
+    expect(api.visit.mode).toBe("guided");
+    api.visit.turn(5, 0);
+    expect(api.visit.mode).toBe("free");
+    expect(api.visit.explode).toBeCloseTo(s.explode![1], 5);
+    // (left and begun again: whole)
+    api.visit.stop();
+    expect(api.visit.shownExplode).toBe(0);
+  });
+  test("a line longer than its shot: held on its last picture, the clock at its own pace; begun again after three seconds", async () => {
+    const paces: number[] = [];
+    let speaking = true;
+    const { api } = game({ speaking: () => speaking, pace: (p) => paces.push(p) });
+    const k = CHAPTERS.findIndex((c) => c.shots[0]!.to);
+    const s = CHAPTERS[k]!.shots[0]!;
+    await api.start(CHAPTERS[k]!.id);
+    paces.length = 0;
+    api.visit.tick(s.d);
+    expect(paces).toEqual([1]);
+    api.visit.tick(1);
+    expect(paces).toEqual([1]);
+    api.visit.toggle();
+    api.visit.toggle();
+    expect(paces).toEqual([1, 0, 1]);
+    speaking = false;
+    api.visit.tick(0);
+    expect(api.visit.shot).toBe(1);
+    api.visit.tick(4);
+    api.visit.prev();
+    expect(api.visit.shot).toBe(1);
+    api.visit.prev();
+    expect(api.visit.shot).toBe(0);
   });
   test("an instrument, a date, what a date had", async () => {
     const { api } = game();

@@ -43,6 +43,8 @@ export interface PadFlow {
   full: { srb: number; ssme: number };
   /** its clouds' size beside a Shuttle's (1) */
   size?: number;
+  /** the colour of its flames' light on the smoke and on what stands about (the Shuttle's boosters') */
+  fire?: readonly [number, number, number];
   /** the solids' trail beside a Shuttle booster's: its width; how far behind the nozzles it shows [m] (34) */
   trail?: { wide: number; behind: number };
   /** the ice's tank about the vehicle's foot: its radius, its axis along n, from how high, over how much [m] (the Shuttle's) */

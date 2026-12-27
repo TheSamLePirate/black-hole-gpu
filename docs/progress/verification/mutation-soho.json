@@ -1,13 +1,13 @@
 {
  "domain": "soho",
  "text": "SOHO's visit: soho/visit.ts SohoVisit (start, stop, next, prev, toChapter, toggle, hold, pick, goDate, setExplode, setFill, turn, tick), soho/api.ts's verbs, the Earth's shadow",
- "date": "2026-12-25T19:44:20.021Z",
- "commit": "2170521e9",
- "dirty": true,
- "host": "MacBook-Pro-de-olivier",
- "mutants": 151,
- "killed": 137,
- "score": 0.9073,
+ "date": "2026-12-27T02:02:51.739Z",
+ "commit": "6f9b83f87+changes",
+ "dirty": false,
+ "host": "mini-de-olivier.home",
+ "mutants": 157,
+ "killed": 144,
+ "score": 0.9172,
  "threshold": 0.9,
  "verify": [
   "bun test tests/soho-visit.test.ts tests/verify/soho-explore.test.ts"
@@ -15,113 +15,105 @@
  "equivalent": [],
  "survivors": [
   {
-   "id": "statement-removed:soho/visit.ts:219:SohoVisit.stop:this.shownExplode = 0;",
+   "id": "comparison-flipped:soho/visit.ts:282:SohoVisit.prev:this.t > 3",
    "file": "src/soho/visit.ts",
-   "line": 219,
-   "op": "statement-removed",
-   "before": "this.shownExplode = 0;",
-   "after": ";"
-  },
-  {
-   "id": "comparison-flipped:soho/visit.ts:259:SohoVisit.prev:this.t > 3",
-   "file": "src/soho/visit.ts",
-   "line": 259,
+   "line": 282,
    "op": "comparison-flipped",
    "before": ">",
    "after": ">="
   },
   {
-   "id": "comparison-flipped:soho/visit.ts:280:SohoVisit.toggle:this.t >= s.d",
+   "id": "comparison-flipped:soho/visit.ts:303:SohoVisit.toggle:this.t >= s.d",
    "file": "src/soho/visit.ts",
-   "line": 280,
+   "line": 303,
    "op": "comparison-flipped",
    "before": ">=",
    "after": ">"
   },
   {
-   "id": "statement-removed:soho/visit.ts:292:SohoVisit.hold:this.free = { ...FREE };",
+   "id": "comparison-flipped:soho/visit.ts:356:SohoVisit.goDate:ms >= SOHO_T.meco1",
    "file": "src/soho/visit.ts",
-   "line": 292,
-   "op": "statement-removed",
-   "before": "this.free = { ...FREE };",
-   "after": ";"
+   "line": 356,
+   "op": "comparison-flipped",
+   "before": ">=",
+   "after": ">"
   },
   {
-   "id": "statement-removed:soho/visit.ts:307:SohoVisit.hold:this.explode = s.explode ? mix(s.explode",
+   "id": "comparison-flipped:soho/visit.ts:400:SohoVisit.turn:Math.abs(daz) + Math.abs(del) < 0.2",
    "file": "src/soho/visit.ts",
-   "line": 307,
-   "op": "statement-removed",
-   "before": "this.explode = s.explode ? mix(s.explode[0], s.explode[1], ease(this.k)) : 0;",
-   "after": ";"
-  },
-  {
-   "id": "statement-removed:soho/visit.ts:336:SohoVisit.goDate:this.host.look(this.lookNow());",
-   "file": "src/soho/visit.ts",
-   "line": 336,
-   "op": "statement-removed",
-   "before": "this.host.look(this.lookNow());",
-   "after": ";"
-  },
-  {
-   "id": "comparison-flipped:soho/visit.ts:374:SohoVisit.turn:Math.abs(daz) + Math.abs(del) < 0.2",
-   "file": "src/soho/visit.ts",
-   "line": 374,
+   "line": 400,
    "op": "comparison-flipped",
    "before": "<",
    "after": "<="
   },
   {
-   "id": "comparison-flipped:soho/visit.ts:396:SohoVisit.tick:this.t >= s.d",
+   "id": "comparison-flipped:soho/visit.ts:423:SohoVisit.tick:this.t >= s.d",
    "file": "src/soho/visit.ts",
-   "line": 396,
+   "line": 423,
    "op": "comparison-flipped",
    "before": ">=",
    "after": ">"
   },
   {
-   "id": "comparison-flipped:soho/visit.ts:396:SohoVisit.tick:before < s.d",
+   "id": "guard-disabled:soho/visit.ts:432:SohoVisit.tick:Math.abs(this.explode - this.shownExplod",
    "file": "src/soho/visit.ts",
-   "line": 396,
-   "op": "comparison-flipped",
-   "before": "<",
-   "after": "<="
-  },
-  {
-   "id": "comparison-flipped:soho/visit.ts:397:SohoVisit.tick:this.t >= s.d",
-   "file": "src/soho/visit.ts",
-   "line": 397,
-   "op": "comparison-flipped",
-   "before": ">=",
-   "after": ">"
-  },
-  {
-   "id": "guard-disabled:soho/visit.ts:406:SohoVisit.tick:Math.abs(this.explode - this.shownExplod",
-   "file": "src/soho/visit.ts",
-   "line": 406,
+   "line": 432,
    "op": "guard-disabled",
    "before": "Math.abs(this.explode - this.shownExplode) < 1e-4",
    "after": "false"
   },
   {
-   "id": "comparison-flipped:soho/visit.ts:406:SohoVisit.tick:Math.abs(this.explode - this.shownExplod",
+   "id": "comparison-flipped:soho/visit.ts:432:SohoVisit.tick:Math.abs(this.explode - this.shownExplod",
    "file": "src/soho/visit.ts",
-   "line": 406,
+   "line": 432,
    "op": "comparison-flipped",
    "before": "<",
    "after": "<="
   },
   {
-   "id": "statement-removed:soho/visit.ts:406:SohoVisit.tick:this.shownExplode = this.explode;",
+   "id": "statement-removed:soho/visit.ts:432:SohoVisit.tick:this.shownExplode = this.explode;",
    "file": "src/soho/visit.ts",
-   "line": 406,
+   "line": 432,
    "op": "statement-removed",
    "before": "this.shownExplode = this.explode;",
    "after": ";"
   },
   {
-   "id": "comparison-flipped:system/sunshade.ts:24:sunLeft:dE >= dS",
+   "id": "comparison-flipped:soho/api.ts:61:SohoApi.chapterOf:i < 0",
+   "file": "src/soho/api.ts",
+   "line": 61,
+   "op": "comparison-flipped",
+   "before": "<",
+   "after": "<="
+  },
+  {
+   "id": "comparison-flipped:system/sunshade.ts:11:discLeft:d + a <= b",
    "file": "src/system/sunshade.ts",
-   "line": 24,
+   "line": 11,
+   "op": "comparison-flipped",
+   "before": "<=",
+   "after": "<"
+  },
+  {
+   "id": "guard-disabled:system/sunshade.ts:12:discLeft:d >= a + b",
+   "file": "src/system/sunshade.ts",
+   "line": 12,
+   "op": "guard-disabled",
+   "before": "d >= a + b",
+   "after": "false"
+  },
+  {
+   "id": "comparison-flipped:system/sunshade.ts:12:discLeft:d >= a + b",
+   "file": "src/system/sunshade.ts",
+   "line": 12,
+   "op": "comparison-flipped",
+   "before": ">=",
+   "after": ">"
+  },
+  {
+   "id": "comparison-flipped:system/sunshade.ts:26:sunLeft:dE >= dS",
+   "file": "src/system/sunshade.ts",
+   "line": 26,
    "op": "comparison-flipped",
    "before": ">=",
    "after": ">"

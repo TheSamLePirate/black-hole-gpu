@@ -6,7 +6,8 @@ import { App, E2E, stopServer } from "../lib/app";
 // thing it lets go) at the instants of its flight; then pad 36B, the lift-off by night, the climb, as NASA's photographers stood.
 // What it learns: passing, the rocket's mesh is drawn at each instant with the parts it then has, the pad's are all there, the flames' effects run,
 // nothing is said to the console; failing, the instant that is not. The pictures are for the eye.
-// The chapter itself, played — the middle of each shot skipped, whole (two minutes and a half) with SOHO_WHOLE=1 —: -t "visit". One of the three alone: -t "rocket", -t "launch", -t "visit". Shots in remote-results/soho-rocket/. Duration: ~40 s each.
+// The chapter itself, played — the middle of each shot skipped, whole (two minutes and a half) with SOHO_WHOLE=1 —: -t "visit". Their cost (the whole frame's GPU time, alternated): -t "cost:".
+// One of them alone: -t "rocket:", -t "launch:", -t "visit:", -t "cost:". Shots in remote-results/soho-rocket/. Duration: ~40 s each.
 const OUT = process.env.SOHO_OUT ?? "remote-results/soho-rocket";
 const T0 = Date.parse("1995-12-02T08:08:00.859Z");
 /** a name, seconds from the lift-off, the eye: az from the umbilicals' side to the emblem's, el, how far, what about [m, the probe's x (y, z)], its
@@ -117,5 +118,49 @@ describe.skipIf(!E2E)("SOHO", () => {
     expect(app.cdp.errors).toEqual([]);
     expect(seen.length).toBe(18);
   }, 260_000);
+  test("cost: the effects, the pad, with and without, alternated", async () => {
+    await app.js(`(__bh.settings.fpsCap = "off", __bh.soho.tour.start("launch"), 1)`);
+    await app.waitFor(
+      "__bh.renderer.soho.launcherReady && __bh.renderer.ship.families.get('pad')?.pipe && __bh.renderer.launchFxRenderer?.ready",
+      40_000,
+    );
+    const med = (a: number[]) => [...a].sort((x, y) => x - y)[a.length >> 1]!;
+    const out: Record<string, Record<string, number>> = {};
+    // (a shot of the chapter, held at an instant of it)
+    for (const [name, shot, t] of [
+      ["le pas, T-90", 0, 8],
+      ["l'allumage, T-1", 2, 11.4],
+      ["l'envol, T+4", 3, 3],
+      ["du large, T+18", 4, 6],
+      ["les Castor, T+72", 5, 4],
+    ] as const) {
+      await app.js(
+        `(()=>{const v=__bh.soho.tour.visit;v.go(0,${shot});v.toggle();v.t=${t};v.host.clock(Date.parse(v.now.at)+${t * 1e3},0);v.host.pace(0);return 1})()`,
+      );
+      await frames(60);
+      out[name] = {};
+      for (const [what, off, on] of [
+        ["effets", "R.launchFxOff=true", "R.launchFxOff=false"],
+        ["pas", "R.ship.debugOthers=(o)=>!o.id.startsWith('lc36')", "R.ship.debugOthers=null"],
+      ] as const) {
+        const g: Record<"on" | "off", number[]> = { on: [], off: [] };
+        for (const v of ["on", "off", "off", "on", "on", "off"] as const)
+          g[v].push(
+            await app.js<number>(`(async()=>{const R=__bh.renderer;${v === "off" ? off : on};R.prof.enabled=false;const a=[],t0=performance.now();
+              while(performance.now()-t0<800){__bh.touch();await new Promise(requestAnimationFrame);if(performance.now()-t0>300)a.push(__bh.game.perf({gpu:true}).gpuFrameMs)}
+              ${on};return a.sort((x,y)=>x-y)[a.length>>1]})()`),
+          );
+        const d = med(g.on) - med(g.off);
+        out[name]![what] = d;
+        const all = (a: number[]) => a.map((x) => x.toFixed(1)).join(" ");
+        console.log(
+          `    ${name.padEnd(18)} ${what.padEnd(7)} ${med(g.on).toFixed(1)} contre ${med(g.off).toFixed(1)} ms : ${d.toFixed(1)} ms   ${all(g.on)} | ${all(g.off)}`,
+        );
+      }
+    }
+    // (no flame yet: nothing to pay — the negative witness)
+    expect(Math.abs(out["le pas, T-90"]!.effets!)).toBeLessThan(1.5);
+    expect(app.cdp.errors).toEqual([]);
+  }, 200_000);
   test("launch: the pad, the lift-off by night, the climb", () => shoot(LAUNCH, true), 240_000);
 });

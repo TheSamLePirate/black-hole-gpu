@@ -312,7 +312,7 @@ function field(): Pad {
       const at = (r: number, t: number): V3 => {
         const a = (2 * Math.PI * t) / k;
         // (it dips under the land about it at its rim)
-        return [r * Math.cos(a), r * Math.sin(a), G - (r > 180 ? 0.25 : 0)];
+        return [r * Math.cos(a), r * Math.sin(a), G - (r > 180 ? 0.7 : 0)];
       };
       const [mat, col] = r0 === 134 ? ([MAT.concrete, ROAD] as const) : ([MAT.gravel, r0 < 134 ? SAND : GRASS] as const);
       if (r0 === 0) m.tri(at(0, 0), at(r1, j), at(r1, j + 1), mat, col);

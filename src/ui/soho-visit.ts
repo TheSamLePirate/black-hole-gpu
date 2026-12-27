@@ -256,6 +256,10 @@ export class SohoVisitUi {
     this.el.style.zIndex = String(Z.windowMax);
     parent.append(this.el);
     window.addEventListener("keydown", (e) => this.key(e), true);
+    // (a button clicked by the mouse gives the keys back: Space pauses, it does not press it again)
+    this.el.addEventListener("click", (e) => {
+      if (e.detail > 0 && document.activeElement instanceof HTMLButtonElement) document.activeElement.blur();
+    });
   }
 
   /** The visit's own keys, before the game's: Space, the arrows, Enter. */

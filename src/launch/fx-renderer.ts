@@ -357,7 +357,7 @@ export class LaunchFxRenderer {
     U.set([lights.length, V.near, out.width, out.height], 68);
     U.fill(0, 72, 72 + 32);
     lights.forEach((l, i) => U.set(l.slice(0, 4), 72 + 4 * i));
-    U.set([1, 0.56, 0.25, 0.1], 104);
+    U.set(fx.flow.fire ? [...fx.flow.fire, 1] : [1, 0.63, 0.34, 0], 104);
     const W = fx.spark;
 
     U.set([W?.from ?? 1e9, W?.to ?? 1e8, fx.shaken !== null && fx.t < fx.shaken + 16 ? fx.shaken : 1e9, fx.foot], 108);

@@ -476,7 +476,7 @@ import type { SightMount } from "./shuttle/sight";
 import { gameTimeOf, issAxes, issMorning, issStart, issTrack } from "./system/iss";
 import { isProbe, PROBES } from "./system/probes";
 import { loadSohoOrbit, sohoTrack } from "./system/soho";
-import { loadSohoAscent } from "./system/soho-launch";
+import { LAUNCH_MS, loadSohoAscent } from "./system/soho-launch";
 import { SohoApi } from "./soho/api";
 import { sohoRecords } from "./soho/records";
 import { SohoVisitUi } from "./ui/soho-visit";
@@ -10346,6 +10346,8 @@ async function main() {
     },
     clock: (ms, rate) => {
       tools.setDate(new Date(ms).toISOString());
+      // (its launch by a clear night — the photographs, NASA's film —: the map's clouds are not that night's)
+      settings.earthClouds = ms < LAUNCH_MS + 120e3 ? 0 : 1;
       settings.timeSpeed = rate / M_SECONDS;
       settings.animate = rate !== 0;
       renderer.resetTemporal();

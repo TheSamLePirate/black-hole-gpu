@@ -56,7 +56,36 @@ describe.skipIf(!E2E)("SOHO's visit", () => {
     await app.js(`(__bh.game.preset("SOHO: thirty years before the Sun"), 1)`);
     await app.waitFor(`${STATE}.on`, 40_000);
     await app.waitFor("__bh.soho.loaded() && __bh.renderer.soho.ready && __bh.renderer.soho.rect[2] > 60", 40_000);
-    check((await state()).chapterId === "departure", "begun at its first chapter");
+    check((await state()).chapterId === "launch", "begun at its first chapter");
+    // (its launch: the pad there, the count, the lift-off heard late from the sea, the rocket off its pad, held then gone back)
+    await app.waitFor(
+      `__bh.renderer.soho.launcherReady && __bh.renderer.combatOthers.filter((o) => o.id.startsWith("lc36") && __bh.renderer.ship.has(o.id)).length >= 7 && __bh.renderer.launchFxRenderer?.ready`,
+      60_000,
+    );
+    check(
+      await app.js<boolean>("__bh.renderer.visitGroundSeen !== null && __bh.settings.earthClouds === 0"),
+      "its ground and its sky of that night",
+    );
+    const at = (s: number) =>
+      app.js(`(async()=>{await __bh.soho.tour.goDate(Date.parse("1995-12-02T08:08:00.859Z")+${s * 1e3});return 1})()`);
+    const count = () => app.js<string>(`document.querySelector('${id("soho-count")}').textContent`);
+    await at(-6.5);
+    await frames(5);
+    check(/^[4-7]$/.test(await count()), `the count: ${await count()}`);
+    await at(4);
+    await frames(40);
+    const up = await app.js<{ h: number; puffs: number; sound: boolean }>(
+      `({h:__bh.soho.launch().now.h,puffs:__bh.renderer.launchFxRenderer.stats.puffs,sound:__bh.settings.sound})`,
+    );
+    check(up.h > 55 && up.puffs > 200, `it climbs over its smoke (${JSON.stringify(up)})`);
+    await app.shot(`${OUT}/0-launch.png`);
+    await at(-30);
+    await frames(20);
+    check(
+      (await app.js<number>("__bh.renderer.launchFx?.fx.puffs.length ?? 0")) === 0 && (await count()) === "",
+      "gone back before the lift-off: no smoke left, no count",
+    );
+    await app.click(id("soho-chapter-departure"));
     check(
       await app.js<boolean>(
         `!document.querySelector(".sv").hidden && getComputedStyle(document.querySelector("#topbar")).visibility !== "visible" || document.body.dataset.barFamily === "full"`,
@@ -208,6 +237,10 @@ describe.skipIf(!E2E)("SOHO's visit", () => {
     check(
       await app.js<boolean>(`document.querySelector(".sv").hidden && !document.body.classList.contains("soho-visit")`),
       "its page gone",
+    );
+    check(
+      await app.js<boolean>("__bh.renderer.visitGroundSeen === null && !__bh.renderer.combatOthers.some((o) => o.id.startsWith('lc36'))"),
+      "its pad and its ground gone with it",
     );
     await app.shot(`${OUT}/8-back.png`);
 

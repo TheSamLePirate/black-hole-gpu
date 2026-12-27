@@ -54,7 +54,7 @@ const strip = () => {
     lat: PAD_36B.lat - (back * Math.cos(a)) / 110_840,
     lon: PAD_36B.lon - (back * Math.sin(a)) / (111_320 * Math.cos((PAD_36B.lat * Math.PI) / 180)),
     heading: PAD_36B.axis,
-    elev: PAD_36B.ground - 0.15,
+    elev: PAD_36B.ground - 0.5,
     length: 2 * back,
     halfWidth: 110,
     flags: 16 | PAD_FLAG,

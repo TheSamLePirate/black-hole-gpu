@@ -159,7 +159,11 @@ export class Simulation {
     r.dockLamps = flying && !c.spectating ? orbiterLamps(c) : null;
     // (the launch's flames, smoke and water about its pad — controller/launchfx.ts)
     r.launchFx = pad36 ? pad36.fx : launchFxFrame(c, vc);
-    if (pad36) r.launchFxAhead();
+    if (pad36) {
+      r.launchFxAhead();
+      // (Cape Canaveral's light, 900 m off: its glints belong to the sea, not to the pad's low ground)
+      r.lighthouseGlints = null;
+    }
     if (flying && c.pads.on) r.launchFxAhead();
     r.shipLean = padLeanNow(c);
     const earthOthers = () => [

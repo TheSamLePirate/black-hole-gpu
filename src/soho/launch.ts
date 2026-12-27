@@ -36,6 +36,8 @@ export const FLOW_36: PadFlow = {
   drain: { at: [0, 18, GROUND_36 + 1], half: 4.5, way: 1, round: 7 },
   full: { srb: 2, ssme: 2.3 },
   size: 0.55,
+  // (on the photographs, tungsten to a daylight film: cream near the flames, tan far off)
+  fire: [1, 0.74, 0.47],
   trail: { wide: 0.42, behind: 15 },
   ice: [RADIUS.tank + 0.05, 0, STATION.thrust, STATION.isa - STATION.thrust],
 };

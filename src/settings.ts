@@ -1505,7 +1505,24 @@ export const presets: Record<string, Preset> = {
   // ---- the Earth (group "earth"): its air, clouds, relief and night; the Sun, the Moon and the stars from it
   // the whole day side from 15 000 km: the Americas and the Atlantic, the clouds, the limb's blue
   "Earth: the Blue Marble": { ...EARTH_VIEW, target: "earth", fov: 55, time: T0, pose: { at: [-10, -40], altKm: 15000, look: "earth" } },
-  [SOHO_SCENE]: { ...EARTH_VIEW, ship: false, target: "soho", fov: 45, time: T0, pose: { at: [-10, -40], altKm: 15000, look: "earth" } },
+  // (its launch by a clear night, as the photographs and NASA's film show it: no cloud of today's)
+  [SOHO_SCENE]: {
+    ...EARTH_VIEW,
+    ship: false,
+    target: "soho",
+    fov: 45,
+    time: T0,
+    pose: { at: [-10, -40], altKm: 15000, look: "earth" },
+    weather: "custom",
+    wx1Cover: 0,
+    wx2Cover: 0,
+    wx3Cover: 0,
+    wxRain: 0,
+    wxFogTop: 0,
+    wxLightning: 0,
+    wxVisibility: 30000,
+    wxTemperature: 14,
+  },
   // 2 500 km over the Indian Ocean, the Sun just over the limb: the air's arc, the glint, the terminator
   "Earth: sunset from orbit": {
     ...EARTH_VIEW,

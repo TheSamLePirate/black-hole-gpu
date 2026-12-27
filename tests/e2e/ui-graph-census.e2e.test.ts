@@ -151,7 +151,7 @@ describe.skipIf(!E2E)("ui-graph-census: exhaustive live DOM, menus, modes & side
     await app.press("Escape");
 
     await app.click('[data-testid="title-mode-ship"]');
-    await app.waitFor(`document.querySelectorAll('[data-testid^="title-vessel-"]').length === 3`, 4_000);
+    await app.waitFor(`document.querySelectorAll('[data-testid^="title-vessel-"]').length === 4`, 4_000);
     // Probe MissionSelect (.ms-root) from Title › By ship › Missions
     allResults.push(
       await probeSurface(app, {

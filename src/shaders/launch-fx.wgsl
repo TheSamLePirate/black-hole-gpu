@@ -32,7 +32,7 @@ struct U {
   pFwd: vec4f,     // w: the pad's floodlights on it [lux]
   glow: vec4f,     // the flames' lights: how many; nothing nearer than this [m] (the cabin about the eye); the shown image's size [px]
   lights: array<vec4f, 8>, // each: where it is, w: its intensity [cd]
-  tint: vec4f,     // its colour; w: its share under full daylight (the surroundings' albedo when unknown)
+  tint: vec4f,     // its colour; w: 1: the pad lit pixel by pixel — thin steel by the light about it, nothing painted over its own colours
   spark: vec4f,    // the sparklers: from, to (clock), the ice: from; w: the craft's foot's height
   sparkAt: array<vec4f, 4>,
   own: vec4f,      // the box of what was lit as it was drawn [px]: x, y, width, height (0: none)
@@ -278,7 +278,6 @@ var<private> eKey: vec3f;
 var<private> eSky: vec3f;
 var<private> eGround: vec3f;
 var<private> cosSun: f32;
-const FIRE = vec3f(1.0, 0.63, 0.34);
 // (the light that leaves a thick white cloud over what three octaves of scattering give: a sunlit one is nearly a white wall)
 const THICK = 2.7;
 
@@ -327,13 +326,13 @@ fn volumeTo(tv: ptr<function, f32>, until: f32, dt0: f32, ro: vec3f, rd: vec3f) 
       let alb = mix(vec3f(0.9, 0.88, 0.855), vec3f(0.98, 0.98, 0.98), A.z);
       let up = 0.5 + 0.5 * clamp((p.z - u.wind.w) / 160.0, 0.0, 1.0);
       var rad = eKey * (THICK * sunIn(L.x * 0.62 + own, cosSun)) + (eSky * L.y * cre * 1.25 + eGround * (1.0 - up) * 0.45) / PI;
-      rad += FIRE * (L.z * 1e6 * u.probeY.w / (4.0 * PI)) * (0.6 + 0.4 * cre);
+      rad += u.tint.xyz * (L.z * 1e6 * u.probeY.w / (4.0 * PI)) * (0.6 + 0.4 * cre);
       // (over the pad, its floodlights)
       let lamp = u.pFwd.w / pow(1.0 + dot(p.xy, p.xy) / 9000.0 + p.z * max(p.z, 0.0) / 6000.0, 2.0);
       rad += vec3f(1.0, 0.94, 0.84) * (lamp * u.probeY.w / PI) * (0.25 + 0.75 * L.y) * cre;
       rad *= alb;
       // (still hot from the flame: it glows through)
-      rad += FIRE * vec3f(1.0, 0.8, 0.6) * (A.y * A.y * 160000.0 * u.probeY.w * (0.35 + N.a));
+      rad += u.tint.xyz * vec3f(1.0, 0.8, 0.6) * (A.y * A.y * 160000.0 * u.probeY.w * (0.35 + N.a));
       put(d, step, rad, t);
     }
     *tv = t + step;
@@ -424,7 +423,7 @@ fn trailMarch(I: Item, s: vec2f, ro: vec3f, rd: vec3f, jit: f32) {
     let cre = clamp(0.3 + 0.95 * N.g, 0.0, 1.0);
     let ao = mix(0.35, 1.0, sqrt(q2));
     var rad = eKey * (THICK * sunIn(tau, cosSun)) + (eSky * ao * cre * 1.25 + eGround * 0.3) / PI;
-    rad += FIRE * (fireOn(p) * 0.35 * u.probeY.w / (4.0 * PI));
+    rad += u.tint.xyz * (fireOn(p) * 0.35 * u.probeY.w / (4.0 * PI));
     put(sig, dt, rad * vec3f(0.92, 0.905, 0.885), t);
   }
 }
@@ -469,7 +468,8 @@ fn srbMarch(I: Item, s: vec2f, ro: vec3f, rd: vec3f, jit: f32) {
     // [cd/m²]: the core some thirty times a sunlit cloud — the real one's a hundred: the image keeps its fringe
     let e = mix(0.35, 1.0, sqrt(air)) * (30000.0 + 1100000.0 * hot * hot + 140000.0 * hot);
     // (it thins as it burns out: its smoke takes over, no soot)
-    let dens = core * mix(0.02, 0.55, air) * burn * sqrt(burn) * lv;
+    // (kerosene's soot still shows where the air is gone)
+    let dens = core * max(mix(0.02, 0.55, air), 0.075 * kero) * burn * sqrt(burn) * lv;
     let near = exp(-z / (6.0 * r0));
     put(dens * (1.0 + near) * mix(1.0, 0.75, kero), dt, col * (e * sooty * (1.0 + 0.8 * near * (1.0 - kero)) * u.probeY.w), t);
   }
@@ -531,7 +531,7 @@ fn waterMarch(I: Item, s: vec2f, ro: vec3f, rd: vec3f, jit: f32) {
     let e = clamp((1.0 - q2) * 1.9 - (1.0 - N.b) * 1.2, 0.0, 1.0);
     if (e <= 0.0) { continue; }
     var rad = eKey * (THICK * sunIn(0.4 + q2, cosSun)) + eSky / PI;
-    rad += FIRE * (fireOn(p) * 0.4 * u.probeY.w / (4.0 * PI));
+    rad += u.tint.xyz * (fireOn(p) * 0.4 * u.probeY.w / (4.0 * PI));
     put(mix(I.na.w, I.nb.w, z / L) * e, dt, rad, t);
   }
 }
@@ -562,7 +562,7 @@ fn collarMarch(I: Item, s: vec2f, ro: vec3f, rd: vec3f, jit: f32) {
     let e = (sheet + haze) * smoothstep(0.0, 0.08, h) * pow(1.0 - h, 2.0) * (0.35 + 1.1 * F.b) * beat;
     if (e <= 0.002) { continue; }
     var rad3 = eKey * (THICK * sunIn(0.25 + 0.4 * q, cosSun)) + (eSky * 1.1 + eGround * 0.3) / PI;
-    rad3 += FIRE * (fireOn(p) * 0.5 * u.probeY.w / (4.0 * PI));
+    rad3 += u.tint.xyz * (fireOn(p) * 0.5 * u.probeY.w / (4.0 * PI));
     put(0.42 * e * I.k.w, dt, rad3, s.x + (f32(i) + jit) * dt);
   }
 }
@@ -674,7 +674,7 @@ fn cloudGlow(rd: vec3f, t: f32, c: f32) -> vec3f {
     let face = 0.35 + 0.65 * phase(dot(normalize(v), -rd), 0.35) / phase(1.0, 0.35);
     e += u.lights[k].w / max(r2, 2.0e4) * mix(1.0, face, 0.6);
   }
-  return FIRE * vec3f(1.0, 0.94, 0.86) * (0.5 / PI * e * u.probeY.w * c);
+  return u.tint.xyz * vec3f(1.0, 0.94, 0.86) * (0.5 / PI * e * u.probeY.w * c);
 }
 // (the water as drawn — trace.wgsl seaShade, inlandWater —: its facet's slopes and the variance of those under its pixel, in the last
 // texture's w of its record — seaFacet there; under 4: no water)
@@ -865,7 +865,7 @@ fn seaFs(in: SeaOut) -> @location(0) vec4f {
   let q = vec2i(in.uv * vec2f(textureDimensions(cloudA)));
   let d = textureLoad(cloudB, q, 0).z * u.probeX.w;
   if (d > 0.0 && d < z) { seen *= 1.0 - clamp(textureLoad(cloudA, q, 0).a, 0.0, 1.0); }
-  return vec4f(FIRE * min(G * u.probeY.w, 40.0) * seen, 0.0);
+  return vec4f(u.tint.xyz * min(G * u.probeY.w, 40.0) * seen, 0.0);
 }
 @vertex
 fn compVs(@builtin(vertex_index) vi: u32) -> COut {
@@ -937,7 +937,7 @@ fn compFs(in: LOut) -> @location(0) vec4f {
   var own = false;
   if (u.own.z > 0.0) {
     let b = vec2i(in.uv * u.size.zw - u.own.xy);
-    own = all(b >= vec2i(0)) && all(b < vec2i(u.own.zw)) && textureLoad(litTex, b, 0).y > 0.5;
+    own = all(b >= vec2i(0)) && all(b < vec2i(u.own.zw)) && textureLoad(litTex, b, 0).y > 0.02;
   }
   let crowd = select(smoothstep(500.0, 800.0, z), 0.0, own);
   let o = select(vec4f(0.0, 0.0, 1.0, 0.0), textureSampleLevel(farTex, linSamp, in.uv, 0.0), crowd > 0.0);
@@ -971,13 +971,19 @@ fn compFs(in: LOut) -> @location(0) vec4f {
         let r2 = max(dot(v, v), 25.0);
         E += u.lights[k].w / r2 * max(dot(n, v) / sqrt(r2) * 0.85 + 0.15, 0.0);
       }
-      let L = litBy(E * q.y * q.y, step(max(abs(pc.x), abs(pc.y)), 260.0), wetAt(at, pc), in.day);
+      // (a beam a pixel wide: no face to be read in the depths about it — lit as something round)
+      if (u.tint.w > 0.0) {
+        let thin = smoothstep(0.25, 0.6, max(min(abs(dx1 - z), abs(dx0 - z)), min(abs(dy1 - z), abs(dy0 - z))));
+        E = mix(E, 0.4 * fireOn(pc), thin * u.tint.w);
+      }
+      var L = litBy(E * q.y * q.y, step(max(abs(pc.x), abs(pc.y)), 260.0), wetAt(at, pc), in.day);
+      if (pc.z > u.wind.w + 1.0) { L.x *= 1.0 - 0.9 * u.tint.w; }
       lit = mix(L.x, lit, crowd);
       more = mix(L.y, more, crowd);
     }
   }
   keep *= shade + more * clear;
-  add += s.a * clear * FIRE * lit;
+  add += s.a * clear * u.tint.xyz * lit;
   return vec4f(add, keep);
 }
 

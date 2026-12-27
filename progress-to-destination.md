@@ -64,8 +64,9 @@ d'images/s non établi.** **Ombre des bâtiments lointains triée (24 déc.) : u
 Nice : aucune chute à 18 images/s (100 s sans la règle), mais aucun retour à 60 n'a tenu, et la moyenne est plus basse.
 
 **SOHO (25 déc., branche `feat/soho`, non fusionnée)** — la visite documentaire de la sonde : trajectoire réelle 1995 → 2027, modèle de 29 pièces (étage Centaur compris),
-images et mesures d'époque, dix chapitres ([plan](docs/PLAN-SOHO-AAA.md)). 0,1 à 0,75 ms par image de près (M1 Max). **Le lancement est en cours (27 déc.)** : la
-montée du pas 36B à l'orbite est calculée et recoupée avec la télémétrie du vrai vol ; restent la fusée dessinée, son pas de tir et ses effets.
+images et mesures d'époque, onze chapitres ([plan](docs/PLAN-SOHO-AAA.md)). 0,1 à 0,75 ms par image de près (M1 Max). **Son lancement est fait (27 déc.)** : l'Atlas
+IIAS et le pas 36B d'après les photos et le guide de 1995, de nuit, du compte à l'orbite, le son en retard ; montée recoupée avec la télémétrie du vrai vol. 16 à
+23 ms par image sur kerr-mini. Restent : la fusion (décision de Sam), le coût sur M1 Max.
 
 **La mer des films en 3840 × 2160 (23 déc., même branche)** — une mer plein cadre d'un film 4K du Studio, ou 1080p au ratio 2 (palier
 Équilibré), était noire : trop de tuiles d'eau pour un seul lancement. Corrigé par rangées de 1 024 (`system/screen-tiles.ts`), vu avant
@@ -334,6 +335,26 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-27 01:40 UTC — SOHO : son lancement, de la fusée au chapitre joué (§19)
+
+- **Contribution à la destination** : le lancement est un contenu commun à deux fusées très différentes ; les effets de la navette acceptent un autre pas, d'autres
+  moteurs et une autre taille sans être copiés. Tout y est une fonction de la date.
+- **Réalisé** (branche `feat/soho`, `main` intégré jusqu'à `f4a45c5cf`) : l'Atlas IIAS AC-121 (`scripts/build-atlas-model.ts`), ses pièces larguées à leur heure ; le pas 36B
+  du 2 décembre 1995 (`scripts/build-lc36.ts`, `src/soho/pad36.ts`) ; flammes de kérosène, Castor à l'échelle, fumée, traînée (`src/soho/launch.ts`, `src/launch/fx.ts`) ; le son en
+  retard ; le chapitre « Le lancement », neuf plans ; le terrain, les bâtiments, les nuages et le trafic d'aujourd'hui retirés pendant la visite.
+- **Preuves** : planche contre deux photos de la NASA ([lancement](docs/progress/soho/lancement-2026-12-27.jpg)) ; `tests/soho-launch.test.ts` (13 tests : le pas touche la fusée où il
+  faut, un saut dans le temps donne la même fumée que la lecture, le son arrive à son heure) ; explorateur `soho-explore`, invariant nouveau SOHO-10 (l'œil jamais sous le
+  sol) et son témoin ; effets de la navette : même empreinte avant et après. Sur kerr-mini, en
+  plein écran : la visite entière (`soho.e2e`, run `20261227-023300`) et le recensement (`ui-graph-census`, 9 sur 9, `20261227-024418`).
+  Les explorateurs touchés passent ; banc de défauts de SOHO 144 sur 157 (91,7 %), après quatre tests ajoutés. Suite unitaire, 5 617 tests sur kerr-mini : deux échecs dus au
+  lancement (copie sans dépôt git ; un test de terrain au-delà de ses 30 s, machine chargée), tous deux verts relancés seuls.
+- **Trouvé et corrigé** : la fusée se cachait elle-même quand l'image était figée ; l'œil libre entrait dans la sonde, vue de dessous ; changer de date quittait la vue du Soleil ;
+  un bouton cliqué à la souris gardait la barre d'espace ; la base de la fusée 1,5 m trop bas. Le recensement de l'interface attendait trois vaisseaux au titre : quatre
+  depuis la navette. Liste des noyaux atteignables refaite (mêmes 160 clés, rangs changés par la météo de la scène de SOHO).
+- **Limites** : intérieur du déflecteur, armoires et place des mâts d'éclairage inventés faute de source ; vent de cette nuit-là supposé ; après T+122 s, les heures sont celles d'un
+  vol type ou calculées, et l'écran le dit. Coût mesuré sur kerr-mini seulement. Voix réelles et iPad non vérifiés.
+- **Suite** : décision de Sam sur la fusion.
 
 ### 2026-12-27 00:35 UTC — La navette spatiale dans `main` (N0 à N29, un seul commit)
 

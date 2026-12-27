@@ -357,7 +357,8 @@ export class SohoVisit {
     this.hold();
     // (from the rocket to the probe, from the probe to the rocket: the eye where each is seen)
     const under = underFairing(ms);
-    if (under !== underFairing(this.host.now())) Object.assign(this.free, FREE, under ? BEFORE : {}, { sun: this.free.sun, sunFov: this.free.sunFov });
+    if (under !== underFairing(this.host.now()))
+      Object.assign(this.free, FREE, under ? BEFORE : {}, { sun: this.free.sun, sunFov: this.free.sunFov });
     this.host.clock(ms, 1);
     this.host.look(this.lookNow());
     this.version++;

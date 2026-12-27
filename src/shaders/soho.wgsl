@@ -225,9 +225,10 @@ fn nightLight(p: vec3f, N: vec3f, V: vec3f, albedo: vec3f, F0: vec3f, nv: f32, r
     // (and the smoke it lights gives some of it back from all round)
     let wrap = max(nl * 0.75 + 0.25, 0.0) + 0.07;
     let spec = min(ggx(clamp(dot(N, normalize(l + V)), 0.0, 1.0), nv, max(nl, 0.05), max(rough, 0.22), 0.1), 12.0);
-    out += vec3f(1.0, 0.56, 0.25) * (u.fires[i].w / d2 * open) * (albedo / PI * wrap + F0 * spec * max(nl, 0.0));
+    out += vec3f(1.0, 0.74, 0.47) * (u.fires[i].w / d2 * open) * (albedo / PI * wrap + F0 * spec * max(nl, 0.0));
   }
-  return vec4f(out, step(1e-12, u.night.x + u.night.z));
+  // (w: how much of the visit's own light it stands for)
+  return vec4f(out, max(step(1e-12, u.night.x), 0.2 * step(0.5, u.night.z)));
 }
 
 struct FOut {

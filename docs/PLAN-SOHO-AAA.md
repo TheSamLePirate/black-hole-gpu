@@ -58,7 +58,7 @@ inventée) ; après la fin des données, un halo calculé. Le côté ±Z des ins
 | SO6 | l'œil de SOHO : EIT et LASCO posés dans le ciel du jeu, à leur taille | **fait** dans les chapitres |
 | SO7 | la visite : le moteur des chapitres, la caméra, la voix, les fiches des instruments | **fait** (10 chapitres, 40 plans) , l'étage Centaur sous la sonde jusqu'à la séparation |
 | SO8 | preuves, e2e, coûts, documentation, fusion | explorateur SOHO-1…9, mutation 90,7 %, e2e `soho` **faits** ; fusion : à décider |
-| SO9 | le lancement (Atlas IIAS, LC-36B) | **en cours** : la montée calculée est faite, le modèle suit (§ 4.5) |
+| SO9 | le lancement (Atlas IIAS, LC-36B) | **fait** : montée, fusée, pas de tir, flammes, son, chapitre (§ 4.5) ; coût A/B à mesurer |
 
 **Gain maximal en performance** : aucun, le lot ajoute du contenu. Plafond visé : 0 ms loin de SOHO (rien sur le GPU), ≤ 1,5 ms
 en gros plan sur le M1 Max.
@@ -153,10 +153,11 @@ La NASA écrit « environ » 10 min de montée, 74 min de vol libre, 118 s de po
 | Lot | Contenu | Preuve |
 |---|---|---|
 | SO9a **(fait)** | l'Atlas en calcul pur : poussées, masses, séquence, montée jusqu'à l'orbite d'attente, `rocketAt(date)` | la figure 2-22 rejouée ; T/P de 1,3 au départ, 5,2 g à l'arrêt du bloc booster ; raccord sans saut avec la sonde |
-| SO9b | la couture « lancement » commune aux deux fusées | les tests et e2e de la navette inchangés, images identiques |
-| SO9c | l'Atlas IIAS (le Centaur existe déjà) et le pas 36B | cotes contre le guide ; captures de nuit |
-| SO9d | flamme de kérosène, solides à l'échelle, allumage en vol, largages, nuage du 36B | captures ; coût mesuré, au plus le leur (0,8 à 3,7 ms sur M1 Max) |
-| SO9e | le chapitre « Le lancement » : plans, voix, compte, son en retard, saut et pause | e2e filmé, du compte à l'orbite ; invariants SOHO-10 et suivants |
+| SO9b **(fait autrement)** | pas de couture générale : `controller/soho-pad.ts` donne à `sim.ts` les mêmes trois choses que la navette (pièces, projecteurs, effets), à sa place, pendant la visite | effets de la navette : même empreinte avant et après |
+| SO9c **(fait)** | l'Atlas IIAS (`build-atlas-model.ts`) et le pas 36B (`build-lc36.ts`, `soho/pad36.ts`) ; la base de la fusée remontée de 1,5 m : les bras de la tour la touchent aux mêmes endroits que sur les photos | cotes contre le guide (`tests/soho-launch.test.ts`) ; captures de nuit |
+| SO9d **(fait, coût à mesurer)** | flamme de kérosène, solides à l'échelle, allumage en vol, largages, nuage du 36B | captures ; coût mesuré, au plus le leur (0,8 à 3,7 ms sur M1 Max) |
+| SO9e **(fait)** | le chapitre « Le lancement » : plans, voix, compte, son en retard, saut et pause | e2e filmé, du compte à l'orbite ; invariants SOHO-10 et suivants |
+| SO9d, SO9e : coût mesuré | kerr-mini, 1920 × 1080, 27 déc. 2026, `probes/soho-rocket` `-t cost:` (ABBA, image entière) : 16 à 23 ms par image. Effets : 1,9 ms à l'allumage, 3,2 du large, 3,3 à T+72 s ; pas de tir : 1,3 à l'allumage, 2,2 du large. Les écarts sous 16,7 ms, l'écran du mini, ne se voient pas. M1 Max : non mesuré | |
 | SO9f | documentation, coûts, preuves complètes | `check:explore`, mutation |
 
 Tout ce qu'il fallait trouver avant SO9c l'est : voir l'encadré du § 4.1.
