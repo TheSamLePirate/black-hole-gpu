@@ -408,7 +408,7 @@ les risques. Les estimations non mesurées sont marquées *(estimation)*.
   - la gomme sur les traces des roues (Gaussiennes à 0 et ±1,2 m de l'axe, plus fortes dans la zone de toucher) et l'huile ;
   - les fissures fines éteintes sous le pixel, la poussière au bord, un bord irrégulier ;
   - **la peinture écaillée** par le détail (B3), plus mince sur l'axe ;
-  - **les billes de verre** au Soleil bas.
+  - **les billes de verre** au Soleil bas (fait le 27 déc. 2026 sous les phares de l'appareil, `craft-beams.wgsl` `beads` ; au Soleil bas : reste à faire).
 - **Ce qui existe** : `runwayShade` a les marquages OACI, la gomme en bande et le pied de pixel par axe (`fA`, `fC`), avec
   `bandCover` et `stripeCover`, l'équivalent de la bande antialiasée de VIPER. Ce qui manque : la texture du revêtement et
   l'usure.

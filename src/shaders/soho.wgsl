@@ -236,6 +236,12 @@ struct FOut {
   @location(1) depth: vec4f,
 };
 
+// How much the normals n turn within the pixel, as what it adds to α² (Kaplanyan & Hoffman 2016: half the squared derivatives, held)
+fn pixelTurn(n: vec3f) -> f32 {
+  let x = dpdx(n);
+  let y = dpdy(n);
+  return min(0.5 * (dot(x, x) + dot(y, y)), 0.18);
+}
 @fragment
 fn fs(in: VOut) -> FOut {
   let dist = length(in.p);
@@ -251,6 +257,7 @@ fn fs(in: VOut) -> FOut {
   N *= side;
   Nm *= side;
   let fw = fwidth(in.q);
+  let turn = pixelTurn(in.n);
   let px = max(max(fw.x, fw.y), max(fw.z, 1e-6));
 
   var base = in.col.rgb;
@@ -379,6 +386,9 @@ fn fs(in: VOut) -> FOut {
   }
   // (the creases gone under the pixel: they widen the gloss)
   if (in.kind.x < 3u) { rough = mix(rough, 0.42, smoothstep(0.004, 0.05, px)); }
+
+  // (and the built shape's own turn within the pixel, added to α² — Kaplanyan & Hoffman 2016)
+  rough = sqrt(sqrt(min(rough * rough * rough * rough + turn, 1.0)));
 
   let nv = clamp(dot(N, V), 1e-3, 1.0);
   let F0 = mix(vec3f(f0), base, metal);

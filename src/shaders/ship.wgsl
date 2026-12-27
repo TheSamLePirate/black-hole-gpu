@@ -15,7 +15,7 @@
 //   vs / fs             shading: painted plating under a clear coat, procedural relief (seams,
 //                       rivets, pillowed and slightly tilted panels), baked ambient occlusion,
 //                       split-sum reflections with multiple-scattering compensation
-//                       (Fdez-Agüera 2019), specular occlusion, specular anti-aliasing; the key
+//                       (Fdez-Agüera 2019), specular occlusion, specular anti-aliasing (the shape's and the maps'); the key
 //                       light (a star near: analytic — trace.wgsl keyLight) in GGX with its own
 //                       shadow; the mirror-like layers reflecting the traced image itself where it
 //                       holds the reflected direction (screenRefl)
@@ -812,6 +812,15 @@ fn envSpec(d: vec3f, rough: f32) -> vec3f {
   return textureSampleLevel(envTex, linSamp, envUV(toProbe(d)), rough * (S.mat.w - 1.0)).rgb / k;
 }
 
+// An occlusion ao with the light the hollow's own sides send back into it, in their colour A (Jimenez et al. 2016, « Practical
+// Realtime Strategies for Accurate Indirect Occlusion »: the fit of the multiple bounces) — a pale nacelle's inside no longer sooty.
+fn aoBounced(ao: f32, A: vec3f) -> vec3f {
+  let a = 2.0404 * A - 0.3324;
+  let b = -4.7951 * A + 0.6417;
+  let c = 2.7552 * A + 0.6903;
+  return max(vec3f(ao), ((ao * a + b) * ao + c) * ao);
+}
+
 // split-sum environment BRDF scale and bias (Karis 2014, analytic fit): F0·x + y
 fn envAB(rough: f32, nv: f32) -> vec2f {
   let c0 = vec4f(-1.0, -0.0275, -0.572, 0.022);
@@ -820,6 +829,17 @@ fn envAB(rough: f32, nv: f32) -> vec2f {
   let a004 = min(r.x * r.x, exp2(-9.28 * nv)) * r.x + r.y;
   return vec2f(-1.04, 1.04) * a004 + r.zw;
 }
+
+// How much the normals n turn within the pixel, as what it adds to α² (Kaplanyan & Hoffman 2016: half the squared derivatives, held)
+fn pixelTurn(n: vec3f) -> f32 {
+  let x = dpdx(n);
+  let y = dpdy(n);
+  return min(0.5 * (dot(x, x) + dot(y, y)), 0.18);
+}
+
+// What bare metals mirror at normal incidence, linear (their measured indices over the visible: src/metals.ts, its test)
+const ALUMINIUM = vec3f(0.807, 0.823, 0.823);
+const STEEL = vec3f(0.552, 0.565, 0.565);
 
 // GGX specular from a disc light (angular radius rs) for the irradiance it gives at normal incidence:
 // D · V (height-correlated Smith), the lobe widened by the disc (Karis 2013: α' = α + rs/2 — the
@@ -1377,6 +1397,10 @@ fn deckMat(part: u32, uv: vec2f, duvx: vec2f, duvy: vec2f, cosV: f32, q: vec3f) 
   return m;
 }
 
+/** The relief a normal map's texel no longer holds — its mips' means, shorter than 1 the more their normals differ (kept so in the
+ *  KTX2s) —, as the roughness it is from afar: added to α² (Toksvig 2005). Under 0.6 % short: the compression's own noise. */
+var<private> MAP_SPREAD: f32 = 0.0;
+fn mapSpread(tn: vec3f) -> f32 { return 2.0 * clamp(1.0 - length(tn) - 0.006, 0.0, 0.1); }
 /** A craft's material, and its normal where a map bends it. */
 struct HullMat { albedo: vec3f, metal: f32, rough: f32, coat: f32, emit: vec3f, n: vec3f };
 /** The F-35's materials (30, 31, 33, 35–37; 32 and 34 its glass): one text for the hulls' pipeline and for its own (HULL_JET). ng: the
@@ -1390,6 +1414,7 @@ fn jetMat(part: u32, uv: vec2f, duvx: vec2f, duvy: vec2f, dpx: vec3f, dpy: vec3f
       let layer = select(1, 0, part == 30u);
       m.albedo = textureSampleGrad(jetAlbedo, mapSamp, uv, layer, duvx, duvy).rgb;
       var tn = textureSampleGrad(jetNormal, mapSamp, uv, layer, duvx, duvy).xyz * 2.0 - 1.0;
+      MAP_SPREAD = mapSpread(tn);
       tn.y = -tn.y;
       let d2 = cross(dpy, ng);
       let d1 = cross(ng, dpx);
@@ -1442,6 +1467,7 @@ fn a320Mat(part: u32, uv: vec2f, duvx: vec2f, duvy: vec2f, dpx: vec3f, dpy: vec3
       m.albedo = a.rgb;
       if (painted && (part == 100u || part == 103u)) { m.albedo = trafficPaint(m.albedo, q, liv, 2u, part == 103u, fw); }
       var tn = textureSampleGrad(a320Normal, mapSamp, c.yz, L, duvx * c.w, duvy * c.w).xyz * 2.0 - 1.0;
+      MAP_SPREAD = mapSpread(tn);
       tn.y = -tn.y;
       let d2 = cross(dpy, ng);
       let d1 = cross(ng, dpx);
@@ -1455,7 +1481,7 @@ fn a320Mat(part: u32, uv: vec2f, duvx: vec2f, duvy: vec2f, dpx: vec3f, dpy: vec3
         case 101u: { m.metal = 0.25; m.rough = 0.42 + 0.12 * grime; m.coat = 0.0; }
         case 102u: { m.metal = 0.3 * smoothstep(0.2, 0.6, lum); m.rough = 0.5 + 0.15 * grime; m.coat = 0.0; }
         case 103u: { m.metal = 0.0; m.rough = 0.28 + 0.08 * grime; m.coat = 0.5 * coat; }
-        case 104u, 113u: { m.metal = 1.0; m.albedo = mix(vec3f(0.55), m.albedo, 0.4) * (0.9 + 0.2 * lum); m.rough = 0.14 + 0.1 * grime; m.coat = 0.0; }
+        case 104u, 113u: { m.metal = 1.0; m.albedo = mix(ALUMINIUM, m.albedo, 0.4) * (0.9 + 0.2 * lum); m.rough = 0.14 + 0.1 * grime; m.coat = 0.0; }
         case 114u: { m.metal = 0.1; m.rough = 0.5 + 0.1 * grime; m.coat = 0.0; }
         case 112u: { m.metal = 0.15; m.rough = 0.42 + 0.15 * grime; m.coat = 0.2 * coat; }
         default: { m.metal = 0.0; m.rough = 0.4; m.coat = 0.2 * coat; }
@@ -1678,6 +1704,7 @@ fn shuttleMat(part_: u32, uv: vec2f, duvx: vec2f, duvy: vec2f, dpx: vec3f, dpy: 
       let k = select(vec2f(2.0, 1.0), vec2f(1.0), atlas);
       m.albedo = textureSampleGrad(a320Albedo, mapSamp, at, L, duvx * k, duvy * k).rgb;
       var tn = textureSampleGrad(a320Normal, mapSamp, at, L, duvx * k, duvy * k).xyz * 2.0 - 1.0;
+      MAP_SPREAD = mapSpread(tn);
       tn.y = -tn.y;
       let d2 = cross(dpy, ng);
       let d1 = cross(ng, dpx);
@@ -1798,9 +1825,9 @@ fn fs(in0: VOut, @builtin(front_facing) front: bool) -> @location(0) vec4f {
   let qn = normalize(in.qn) * side;      // same, ship frame
   let part = u32(in.mat + 0.5);
   let fw = max(length(fwidth(in.q)), 1e-5);
-  // specular anti-aliasing (Kaplanyan & Hoffman 2016): normal variation within the pixel
-  let dn = fwidth(ng);
-  let kernel = min(2.0 * dot(dn, dn), 0.25);
+  // specular anti-aliasing: normal variation within the pixel (until 27 Dec 2026 2·fwidth², 4 to 8 times the paper's: a smooth
+  // nose's highlight spread and dimmed)
+  let turn = pixelTurn(ng);
 
   // ---- procedural relief: gradient of the height field by finite differences, in the ship frame
   // plating projected along the dominant axis only (blending projections would cross two seam
@@ -1887,7 +1914,7 @@ fn fs(in0: VOut, @builtin(front_facing) front: bool) -> @location(0) vec4f {
     case 3u: { albedo = vec3f(0.04); metal = 0.0; rough = 0.45; coat = 0.5 * coat; }                // window frames
     case 4u: { albedo *= 0.72; }                                                                     // hatch, airlock
     // the landing gear (gear-mesh.ts): its struts' steel and chromed pistons, the tyres, the hubs
-    case 5u: { albedo = vec3f(0.62, 0.62, 0.64); metal = 1.0; rough = 0.22 + 0.15 * grime; coat = 0.0; }
+    case 5u: { albedo = STEEL; metal = 1.0; rough = 0.22 + 0.15 * grime; coat = 0.0; }
     case 6u: { albedo = vec3f(0.028, 0.028, 0.03); metal = 0.0; rough = 0.82; coat = 0.0; }
     case 7u: { albedo = vec3f(0.3, 0.31, 0.33); metal = 0.8; rough = 0.4 + 0.15 * grime; coat = 0.0; }
     case 10u: {
@@ -1895,6 +1922,7 @@ fn fs(in0: VOut, @builtin(front_facing) front: bool) -> @location(0) vec4f {
       // 2013), its lights; plates of painted metal under a thin varnish, the dark ones rougher
       albedo = textureSampleGrad(albedoMap, mapSamp, in.uv, duvx, duvy).rgb;
       var tn = textureSampleGrad(normalMap, mapSamp, in.uv, duvx, duvy).xyz * 2.0 - 1.0;
+      MAP_SPREAD = mapSpread(tn);
       tn.y = -tn.y;
       let d2 = cross(dpy, ng);
       let d1 = cross(ng, dpx);
@@ -1946,7 +1974,7 @@ fn fs(in0: VOut, @builtin(front_facing) front: bool) -> @location(0) vec4f {
     // the plain airliners' gear (scripts/build-traffic-gear.ts — the game's A320's): its painted struts, its chromed sliding tubes,
     // its tyres, its hubs
     case 55u: { albedo = vec3f(0.6, 0.61, 0.62) * (0.9 + 0.12 * grime); metal = 0.1; rough = 0.42 + 0.15 * grime; coat = 0.2 * coat; }
-    case 56u: { albedo = vec3f(0.62, 0.62, 0.64); metal = 1.0; rough = 0.16 + 0.1 * grime; coat = 0.0; }
+    case 56u: { albedo = STEEL; metal = 1.0; rough = 0.16 + 0.1 * grime; coat = 0.0; }
     case 57u: { albedo = vec3f(0.028, 0.028, 0.03) * (1.0 + 0.4 * grime); metal = 0.0; rough = 0.85; coat = 0.0; }
     case 58u: { albedo = vec3f(0.42, 0.43, 0.44) * (0.85 + 0.2 * grime); metal = 0.6; rough = 0.4 + 0.12 * grime; coat = 0.0; }
     case 48u: { albedo = vec3f(0.72, 0.72, 0.69); metal = 0.0; rough = 0.45 + 0.15 * grime; coat = 0.2 * coat; }
@@ -2080,7 +2108,7 @@ fn fs(in0: VOut, @builtin(front_facing) front: bool) -> @location(0) vec4f {
   }
   rough = clamp(rough * S.mat.z, 0.03, 1.0);
   let alpha = rough * rough;
-  rough = sqrt(sqrt(min(alpha * alpha + kernel, 1.0)));
+  rough = sqrt(sqrt(min(alpha * alpha + turn + MAP_SPREAD, 1.0)));
   metal = clamp(metal, 0.0, 1.0);
   // baked per vertex (≈ 0.45 m triangles): softened a little, and the seams' own cavity added
   let ao = pow(clamp(select(in.ao, 1.0, part == 199u), 0.0, 1.0), 0.8) * mix(1.0, 0.55, seamDepth * bumpOn);
@@ -2121,7 +2149,8 @@ fn fs(in0: VOut, @builtin(front_facing) front: bool) -> @location(0) vec4f {
   // (the Shuttle's payload bay, its doors shut — S.air.w —: neither the sky's light nor its reflections get in)
   var bay = 1.0;
   if (HULL_SHUTTLE && S.air.w > 0.0 && in.ii == 0u) { bay = 1.0 - 0.985 * S.air.w * bayInside(in.q, in.qn); }
-  let occD = mix(1.0, sd, dirW) * select(ao, mix(0.4, 1.0, ao), deck) * bay;
+  // (a wheel bay's, a seam's own light back from its paint; the flight deck's softened already)
+  let occD = mix(1.0, sd, dirW) * bay * select(aoBounced(ao, albedo * (1.0 - metal)), vec3f(mix(0.4, 1.0, ao)), deck);
   let so = clamp(pow(nv + ao, exp2(-16.0 * rough - 1.0)) - 1.0 + ao, 0.0, 1.0); // specular occlusion (Lagarde)
   let occS = so * horizon * horizon * mix(1.0, sd, specW) * bay;
   var E = irradiance(n);
@@ -2178,7 +2207,8 @@ fn fs(in0: VOut, @builtin(front_facing) front: bool) -> @location(0) vec4f {
       key = (kdk + sk * ms) * Ek * nl * vis;
       let fcv = (0.04 + 0.96 * pow(1.0 - vh, 5.0)) * coat;
       keyFc = fcv;
-      keyCoat = ggxSpec(nh, nv, nl, cr, rs) * fcv * Ek * nl * vis * (1.0 - wC * lf);
+      // (the varnish's highlight, sharper than any: widened by the hull's own turn within the pixel, no more — it broke into dashes)
+      keyCoat = ggxSpec(nh, nv, nl, sqrt(sqrt(cr * cr * cr * cr + turn)), rs) * fcv * Ek * nl * vis * (1.0 - wC * lf);
     }
   }
   // clear coat: a thin varnish (F0 = 0.04, roughness 0.05) that darkens what is below by its Fresnel
@@ -3110,7 +3140,7 @@ fn cabinShade(in: VOut, front: bool, glassPass: bool) -> vec4f {
     case 66u: {
       // brushed aluminium: streaks along the part's longest axis (the noise stretched)
       let st = vnoise(in.q * vec3f(3.0, 3.0, 3.0) + vec3f(0.0, 0.0, in.q.x * 80.0));
-      albedo = vec3f(0.62, 0.62, 0.64) * (0.92 + 0.08 * st); metal = 1.0; rough = 0.24 + 0.14 * st + 0.1 * grime; coat = 0.0;
+      albedo = ALUMINIUM * (0.92 + 0.08 * st); metal = 1.0; rough = 0.24 + 0.14 * st + 0.1 * grime; coat = 0.0;
     }
     case 67u: { albedo = vec3f(0.03, 0.032, 0.035); metal = 0.2; rough = 0.45; coat = 0.0; }
     case 68u: { albedo = vec3f(0.008); metal = 0.0; rough = 0.35; coat = 0.0; }
@@ -3122,7 +3152,7 @@ fn cabinShade(in: VOut, front: bool, glassPass: bool) -> vec4f {
       let L = K.pose[ctlIndex(in.uv) * 4u + 3u];
       switch kp {
         case 0u: { albedo = vec3f(0.035, 0.037, 0.04); metal = 0.0; rough = 0.5; }
-        case 1u: { albedo = vec3f(0.6, 0.6, 0.62); metal = 1.0; rough = 0.3; }
+        case 1u: { albedo = STEEL; metal = 1.0; rough = 0.3; }
         case 2u: {
           // (a knob: white — the gear's wheel lit red from within while the gear moves)
           albedo = vec3f(0.75, 0.75, 0.72) * (1.0 - 0.6 * max(max(L.r, L.g), L.b)); metal = 0.0; rough = 0.4;
@@ -3171,7 +3201,7 @@ fn cabinShade(in: VOut, front: bool, glassPass: bool) -> vec4f {
   let ab = envAB(rough, nv);
   let fss = f0 * ab.x + ab.y;
   let kd = albedo * (1.0 - metal);
-  var col = (envSpec(r, rough) * fss + kd * irradiance(n) / PI) * sky * ao;
+  var col = (envSpec(r, rough) * fss * ao + kd * irradiance(n) / PI * aoBounced(ao, kd)) * sky;
   // the Sun (the key light, or the probe's dominant light) through the windows: its patches
   let dom = vec4f(fromProbe(sh[9].xyz), sh[9].w);
   let keyOn = sh[11].w > 0.5;
@@ -3654,7 +3684,7 @@ fn tvFs(in: VOut, @builtin(front_facing) front: bool) -> @location(0) vec4f {
   let kd = m.albedo * (1.0 - m.metal);
   var shut = 1.0;
   if (S.air.w > 0.0 && in.ii == 0u) { shut = 1.0 - 0.985 * S.air.w * bayInside(in.q, normalize(in.qn) * side); }
-  var col = (kd * irradiance(m.n) / PI + envSpec(reflect(-v, m.n), rough) * (f0 * ab.x + ab.y)) * (ao * shut);
+  var col = (kd * irradiance(m.n) / PI * aoBounced(ao, kd) + envSpec(reflect(-v, m.n), rough) * (f0 * ab.x + ab.y) * ao) * shut;
   let l = fromProbe(sh[9].xyz);
   let nl = dot(m.n, l);
   if (sh[11].w > 0.5 && nl > 0.0 && dot(ng, l) > -0.02) {

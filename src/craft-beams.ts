@@ -3,6 +3,8 @@
 // (src/shaders/craft-beams.wgsl), before the craft is drawn into it. None lit, or by day: neither pass nor program.
 
 import shader from "./shaders/craft-beams.wgsl" with { type: "text" };
+import trace from "./shaders/trace.wgsl" with { type: "text" };
+import { wgslClosure } from "./system/wgsl-library";
 
 type V3 = [number, number, number];
 /** A beam: its lamp, its way, its cone's cosine, how far its light holds [m] — on the craft's axes, or the camera's. */
@@ -20,10 +22,29 @@ export const HAZE = 5e-4;
 /** a searchlight's cone */
 export const SEARCH_CONE = Math.cos((8.5 * Math.PI) / 180);
 
+/** The paved runway about, on the camera's axes: its published frame's way and right, the eye's place in it [m], its size [m], its
+ *  designation (1 … 36), how dry it is (0 … 1). */
+export interface BeamRunway {
+  along: V3;
+  across: V3;
+  eye: [number, number];
+  len: number;
+  halfWidth: number;
+  number: number;
+  dry: number;
+}
+
+/** The program, the runway's paint the tracer's own (trace.wgsl runwayPaint): the markings its beads light are the ones drawn. */
+export function craftBeamsShader(): string {
+  const { functions } = wgslClosure(trace, ["runwayPaint"]);
+  return shader.replace(/\/\/ BEGIN_RUNWAY_PAINT[\s\S]*?\/\/ END_RUNWAY_PAINT/, () => [...functions.values()].join("\n"));
+}
+
 export interface BeamView {
   /** from the eye, on the camera's axes */
   beams: CraftBeam[];
   up: V3;
+  runway: BeamRunway | null;
   fov: number;
   /** a display-referred light in the image's units, 0 by day */
   light: number;
@@ -35,7 +56,9 @@ export interface BeamView {
   own: { tex: GPUTexture; rect: ArrayLike<number> };
 }
 const LABEL = "ship: beams on the world";
-const FLOATS = 16 + MAX_BEAMS * 8;
+/** the beams' first float in the uniform */
+const BEAMS_AT = 28;
+const FLOATS = BEAMS_AT + MAX_BEAMS * 8;
 
 /** The shader's uniform (craft-beams.wgsl U) for an image `aspect` wide for its height. */
 export function beamUniform(
@@ -47,9 +70,11 @@ export function beamUniform(
   into.fill(0);
   const n = Math.min(V.beams.length, MAX_BEAMS);
   into.set([...V.depthSize, ty * aspect, ty, V.mPerM, V.light, n, V.haze, ...V.up, 0, ...Array.from(V.own.rect)]);
+  const R = V.runway;
+  if (R) into.set([...R.along, R.eye[0], ...R.across, R.eye[1], R.len, R.halfWidth, R.number, R.dry], 16);
   for (let i = 0; i < n; i++) {
     const b = V.beams[i]!;
-    into.set([...b.p, b.reach, ...b.d, b.cone], 16 + 8 * i);
+    into.set([...b.p, b.reach, ...b.d, b.cone], BEAMS_AT + 8 * i);
   }
   return into;
 }
@@ -86,7 +111,7 @@ export class CraftBeams {
   private prepare() {
     if (this.asked) return;
     this.asked = true;
-    const module = this.device.createShaderModule({ code: shader, label: LABEL });
+    const module = this.device.createShaderModule({ code: craftBeamsShader(), label: LABEL });
     this.device
       .createRenderPipelineAsync({
         label: LABEL,

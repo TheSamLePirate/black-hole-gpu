@@ -156,6 +156,21 @@ fn ggx(nh: f32, nv: f32, nl: f32, rough: f32, rs: f32) -> f32 {
   return D * V;
 }
 
+// What bare gold mirrors at normal incidence, linear (its measured index over the visible: src/metals.ts, its test)
+const GOLD = vec3f(1.0, 0.687, 0.283);
+// How much the normals n turn within the pixel, as what it adds to α² (Kaplanyan & Hoffman 2016: half the squared derivatives, held)
+fn pixelTurn(n: vec3f) -> f32 {
+  let x = dpdx(n);
+  let y = dpdy(n);
+  return min(0.5 * (dot(x, x) + dot(y, y)), 0.18);
+}
+// the roughness widened by the normals' turn within the pixel — spread, added to α² (Kaplanyan & Hoffman 2016) —: a glint smaller than
+// a pixel sparkled as the craft or the eye moved
+fn widened(rough: f32, spread: f32) -> f32 {
+  let a = rough * rough;
+  return sqrt(sqrt(min(a * a + spread, 1.0)));
+}
+
 // Subtle procedural crinkle perturbation for the 5-layer Kapton sunshield foils
 fn foilCrinkle(q: vec3f) -> vec3f {
   let p = q * 3.8;
@@ -186,6 +201,7 @@ fn fs(in: VOut) -> FOut {
     Nq = -Nq;
   }
   let fw = fwidth(in.q);
+  var spread = pixelTurn(in.n);
 
   var base = in.col;
   var metal = 0.15;
@@ -197,14 +213,18 @@ fn fs(in: VOut) -> FOut {
   switch (in.kind) {
     case 1u: {
       // 24k gold-coated beryllium primary & secondary mirror
-      base = vec3f(0.96, 0.62, 0.09);
+      base = GOLD;
       metal = 0.96;
       rough = 0.09;
       f0 = 0.04;
     }
     case 2u: {
       // 5-layer Kapton sunshield foils & MLI blankets (crinkled specular reflection)
-      let cr = toCam(foilCrinkle(in.q), 0.0);
+      // (its creases, half a metre long: gone into the gloss as they pass under the pixel)
+      let keep = exp(-15.0 * dot(fw, fw));
+      let cr = toCam(foilCrinkle(in.q), 0.0) * keep;
+      // (their own spread alone: the foils are flat, their vertices' normals jump at the seams — dark dots along them)
+      spread = 0.0027 * (1.0 - keep * keep);
       N = normalize(N + cr);
       metal = 0.84;
       rough = 0.24;
@@ -240,6 +260,8 @@ fn fs(in: VOut) -> FOut {
       rough = 0.52;
     }
   }
+
+  rough = widened(rough, spread);
 
   let nv = clamp(dot(N, V), 1e-3, 1.0);
   let F0 = mix(vec3f(f0), base, metal);

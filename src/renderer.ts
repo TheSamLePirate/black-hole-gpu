@@ -7,7 +7,7 @@ import { type LaunchFxFrame, LaunchFxRenderer } from "./launch/fx-renderer";
 import { flameExposure, flameGive, FLOOD_LUX } from "./launch/fx";
 import { XENON } from "./shuttle/runway-lights";
 import { type RunwayFlood, XenonRenderer } from "./shuttle/xenon-renderer";
-import { CraftBeams, HAZE as BEAM_HAZE, turnBeam } from "./craft-beams";
+import { type BeamRunway, CraftBeams, HAZE as BEAM_HAZE, turnBeam } from "./craft-beams";
 import { LighthouseBeamRenderer } from "./world/lighthouses/beam-renderer";
 import { LighthouseGlintRenderer } from "./world/lighthouses/glint-renderer";
 import { buildLoadMap, LOAD_LEVEL_FLOATS, LOAD_MAP_ROWS, LOAD_MAP_W } from "./scanner/load-map";
@@ -11363,6 +11363,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       {
         beams: this.ship.beams.map((b) => ({ ...b, p: on(b.p).map((x, k) => x + C.t[k]!) as Vec3, d: on(b.d) })),
         up: on([0, 1, 0]),
+        runway: this.beamRunway(),
         fov: s.fov,
         light: (this.craftNight * preExposure(ev)) / 2 ** ev,
         haze: BEAM_HAZE,
@@ -11374,6 +11375,37 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       t.hdr,
       (name) => this.prof.pass(name).timestampWrites,
     );
+  }
+  /** The paved runway about the eye on the camera's axes, for its paint's glass beads (craft-beams.ts): of the tracer's four, as it draws
+   *  them (P.runways, this frame's), the nearest within 1.5 km of its strip; null: none. */
+  private beamRunway(): BeamRunway | null {
+    const f = this.paramsF.subarray(PARAMS.runways, PARAMS.sea);
+    const near = this.lastNear,
+      cam = this.lastCam;
+    if (!near || !cam) return null;
+    const view = (v: ArrayLike<number>) => {
+      const w = [0, 1, 2].map((i) => near.axes[0]![i]! * v[0]! + near.axes[1]![i]! * v[1]! + near.axes[2]![i]! * v[2]!);
+      return [cam.right, cam.up, cam.fwd].map((c) => c[0] * w[0]! + c[1] * w[1]! + c[2] * w[2]!) as Vec3;
+    };
+    let best: BeamRunway | null = null;
+    let least = 1500;
+    for (let k = 0; k < f[0]!; k++) {
+      const r = f.subarray(4 + 16 * k, 20 + 16 * k);
+      const flags = r[11]!;
+      // (paved alone: grass, earth, snow have no paint; a launch pad's level is no runway)
+      if ((flags >> 1) & 7 || flags & PAD_FLAG) continue;
+      const along = r.subarray(4, 7),
+        across = r.subarray(8, 11),
+        d = r.subarray(12, 15);
+      const a = d[0]! * along[0]! + d[1]! * along[1]! + d[2]! * along[2]!;
+      const c = d[0]! * across[0]! + d[1]! * across[1]! + d[2]! * across[2]!;
+      const off = Math.hypot(Math.max(-a, a - r[3]!, 0), Math.max(Math.abs(c) - r[7]!, 0));
+      if (off >= least) continue;
+      least = off;
+      const number = Math.floor(f[68 + (k >= 2 ? 3 : 2)]! / (k & 1 ? 37 : 1)) % 37;
+      best = { along: view(along), across: view(across), eye: [a, c], len: r[3]!, halfWidth: r[7]!, number, dry: 1 - this.wetness };
+    }
+    return best;
   }
   /** The searchlight's way this frame, turned at its motors' pace; null: off. */
   private searchNow(s: Settings): Vec3 | null {

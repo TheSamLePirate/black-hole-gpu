@@ -12,6 +12,11 @@ struct U {
   k: vec4f,    // metres in a unit of depth; a display-referred light in the image's units; how many beams; what the air scatters [1/m]
   up: vec4f,   // the way up there
   own: vec4f,  // the craft's own mask's box in the image [px]: x, y, width, height
+  // the paved runway about (its published frame): its way and its right on the camera's axes, w: the eye's place along and across [m];
+  // its length, half its width [m] (0: no runway), its designation, how dry it is (its beads under water send nothing back)
+  along: vec4f,
+  across: vec4f,
+  rwy: vec4f,
   beams: array<Beam, 4>,
 };
 @group(0) @binding(0) var<uniform> u: U;
@@ -37,6 +42,17 @@ fn depthAt(q: vec2i) -> f32 {
 }
 fn rayAt(uv: vec2f) -> vec3f { return normalize(vec3f(vec2f(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0) * u.size.zw, 1.0)); }
 fn placeAt(q: vec2i) -> vec3f { return rayAt((vec2f(q) + 0.5) / u.size.xy) * depthAt(q); }
+
+// BEGIN_RUNWAY_PAINT (craft-beams.ts takes the tracer's own, trace.wgsl runwayPaint: the markings drawn are those lit)
+fn runwayPaint(a0: f32, c0: f32, L: f32, hw: f32, fw: vec2f, n0: u32) -> f32 { return 0.0; }
+// END_RUNWAY_PAINT
+/** What the glass beads in a runway's paint send back towards the lamp, seen `cosO` (cosine) off it: luminance over the light that
+ *  falls square to the beam [cd/m²/lx]. New white marking: 0.225 at 1.05° (FAA P-620, the 30 m geometry of ASTM E1710); its fall with
+ *  the angle — a third as much 1.6° further — is an estimate: brightest to the crew over the lamps, nothing to one who stands aside. */
+fn beads(cosO: f32) -> f32 {
+  let off = degrees(sqrt(max(2.0 - 2.0 * cosO, 0.0)));
+  return 0.225 * exp((1.05 - off) / 1.5);
+}
 
 /** a beam's light at p, before what faces it: its cone — a bright middle, a soft edge —, its fall */
 fn lit(b: Beam, p: vec3f) -> f32 {
@@ -97,12 +113,24 @@ fn fs(in: VO) -> @location(0) vec4f {
       var N = cross(dx, dy);
       N = select(u.up.xyz, normalize(N), dot(N, N) > 1e-12);
       if (dot(N, rd) > 0.0) { N = -N; }
+      // (the runway's paint here: on its strip, on what lies flat — not on what stands on it)
+      var paint = 0.0;
+      if (u.rwy.y > 0.0 && dot(N, u.up.xyz) > 0.9) {
+        let at = vec2f(dot(p, u.along.xyz) + u.along.w, dot(p, u.across.xyz) + u.across.w);
+        if (at.x > 0.0 && at.x < u.rwy.x && abs(at.y) < u.rwy.y) {
+          let fw = max(vec2f(max(abs(dot(dx, u.along.xyz)), abs(dot(dy, u.along.xyz))), max(abs(dot(dx, u.across.xyz)), abs(dot(dy, u.across.xyz)))), vec2f(0.02));
+          paint = runwayPaint(at.x, at.y, u.rwy.x, u.rwy.y, fw, u32(u.rwy.z)) * u.rwy.w;
+        }
+      }
+      var back = 0.0;
       for (var i = 0; i < n; i++) {
         if (each[i] <= 0.002) { continue; }
         let L = u.beams[i].p.xyz - p;
         let far = length(L);
         let l = L / far;
-        e += each[i] * (0.18 + 0.82 * max(dot(N, l), 0.0)) * open(p, l, far, jit);
+        let seen = each[i] * open(p, l, far, jit);
+        e += seen * (0.18 + 0.82 * max(dot(N, l), 0.0));
+        if (paint > 0.0) { back += seen * beads(dot(l, -rd)); }
       }
       // (what it reflects: the image's own light there against what is about it, its hue kept by half)
       let c0 = max(textureLoad(scene, px, 0).rgb, vec3f(0.0));
@@ -121,7 +149,8 @@ fn fs(in: VO) -> @location(0) vec4f {
       let ym = max(dot(mean, LUMA), 1e-7);
       let hue = pow(clamp(c0 / y0, vec3f(0.35), vec3f(2.2)), vec3f(0.4)) * vec3f(1.03, 1.0, 0.9);
       let alb = 0.15 * clamp(pow(y0 / ym, 0.9), 0.22, 3.6);
-      o += hue * alb * 4.6 * e;
+      // (a matt white sends 1 / π of its light each way: the beads' share in the same units)
+      o += hue * alb * 4.6 * e + vec3f(4.6 * 3.14159 * paint * back);
     }
   }
 

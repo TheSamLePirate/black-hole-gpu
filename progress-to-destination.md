@@ -52,6 +52,9 @@ treuillés et ramenés, notés sur 100.
 ligne dupliquée ; son poste est à gauche : sept cadrans à aiguilles, tableau d'alarmes, VEMD, navigateur, radio, transpondeur, disjoncteurs, 122 commandes. L'école se vole avec lui ;
 les secours prennent le H145, pour son treuil. Les deux hélicoptères partagent leurs programmes graphiques et leurs outils de fabrication. Coût lu à chaud seulement.
 
+**Image (27 déc. au soir, ce Mac M1, branche `agx-materiaux`)** — les nuits HDR ont le même noir que les nuits SDR (AgX raccordé, choix de Sam) ; la peinture de piste brille dans les phares ;
+les reflets du Soleil sur les coques sont continus ; aluminium, acier et or ont leurs couleurs mesurées. Les rebonds colorés dans les creux se voient à peine. [Planche](docs/progress/materiaux-2026-12-27/planche.jpg).
+
 **Shaders de la Terre plus légers (23–24 déc., branche `worktree-shaders-legers` fusionnée dans `main` le 24 déc. sur demande de Sam)** — mesurés sur M1 Max.
 **Dans le cockpit de l'A320 : 23,2 → 12,9 ms par image, 23,7 → 38,3 images/s en vol sur le Mac chaud**, à image égale (24 déc., dans `main`, `cb5b5c36b` ; en local : l'A320 et le F-35 vus de dehors, 1 à 3 ms de moins) :
 son poste de pilotage a son propre programme et n'envoie que ce que le champ contient.
@@ -347,6 +350,53 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-27 21:22 UTC — AgX raccordé dans le jeu ; piste qui renvoie les phares, reflets, creux et métaux (§8, §19)
+
+- Contribution à la destination : même image en SDR et en HDR ; matériaux plus justes (§19). Idées prises à Filament ; choix de Sam pour la courbe (l'entrée de 20:13 est close).
+- Réalisé :
+  - **Courbe de tons** : `display.wgsl` `agxExt` est la courbe HDR du jeu pour AgX ; GT7 et le levier `toneTry` sont retirés. ACES garde `hdrMap`.
+  - **Piste** : la peinture renvoie les phares vers l'œil (`craft-beams.wgsl` `beads`), sur les marquages du traceur (`runwayPaint`, une seule définition).
+  - **Reflets** : `pixelTurn`, la forme de l'article (Kaplanyan et Hoffman 2016), pour les coques, le vernis, le JWST, l'ISS et SOHO ; les cartes de normales du H145 et du F-35 élargissent aussi le reflet.
+    L'ancien noyau des coques était 4 à 8 fois trop fort.
+  - **Creux** : `aoBounced` (Jimenez 2016) sur l'occlusion cuite des coques, des cabines et de l'astronaute.
+  - **Métaux** : aluminium, acier et or à leurs réflectances mesurées (`src/metals.ts`), pour les pièces de métal nu des appareils et le miroir du JWST.
+- Preuves (ce Mac, Apple M1, A = 3b17a460f, B = cet arbre) : [planche](docs/progress/materiaux-2026-12-27/planche.jpg), sonde [materials-ab](tests/e2e/probes/materials-ab.e2e.test.ts).
+  - Courbe : HDR − SDR des parties sombres à Paris la nuit, +22,4 → −0,16 niveau sur 255 ; témoin ACES +19,2.
+  - Piste, siège de l'A320 : barres du seuil 151 → 181, point de visée 152 → 206 ; coût dans le bruit (0,3 ms au plus).
+  - Reflets : sur le nez de l'A320, l'éclat haché devient continu. Calcul contre 1 024 échantillons par pixel (sphère de 40 px, rugosité 0,15) : erreur 29 % avec la forme de l'article, 73 % avec l'ancienne, 7 % sans lissage ;
+    sur un vernis plus lisse (0,08) : 53, 87 et 66 %. Le lissage ne gagne donc que là où l'éclat est plus petit qu'un pixel.
+    Scintillement mesuré sur fond de ciel (F-35, H145, cinq vues, mesures répétées) : pas de baisse établie, pas de hausse non plus.
+  - Creux : les nacelles et le train de l'A320 s'éclaircissent un peu ; rien de visible dans la cabine.
+  - 120 shaders sur 120 compilent ; tsc, Biome, tests unitaires touchés, `check:impact` et l'inventaire du pipeline passent.
+- Limites / transitions restantes : rebonds essayés au pied des façades : aucune différence visible, retirés du noyau du sol ; l'occlusion d'écran (`gtao`) reste éteinte. L'or du JWST, juste en couleur, paraît plus pâle
+  quand il est surexposé. La chute du renvoi des billes avec l'angle est une estimation. Non jugé : un vrai écran HDR, kerr-mini, le M1 Max ; coût des reflets et des creux non isolé. Vu, non corrigé, déjà là avant : la teinte du bitume sous
+  les phares change d'un chargement à l'autre.
+- Décision de Sam (27 déc.) : l'or du JWST reste à sa couleur mesurée.
+- Suite : le regard de Sam sur un écran HDR.
+
+### 2026-12-27 20:13 UTC — Courbe de tons : deux candidates à l'essai, Sam choisit (§8, §19)
+
+- Contribution à la destination : une même image sur un écran SDR et sur un écran HDR (§19) ; idée venue de la lecture de Filament (GT7).
+- Réalisé : `display.wgsl` `agxExt` (l'HDR raccordé aux ombres et aux tons moyens du SDR) et `gt7` (Gran Turismo 7, licence MIT, dans les deux sorties), derrière
+  `renderer.toneTry` (0 en jeu : rien ne change). Sonde [tone-curves](tests/e2e/probes/tone-curves.e2e.test.ts) : une image figée redessinée par chaque courbe.
+- Preuves : mesuré sur ce Mac (Apple M1), cinq scènes. Écart HDR − SDR des parties sombres, en niveaux sur 255 : aujourd'hui +22,4 (Paris la nuit), +9,6 (décollage de nuit), +26,9
+  (Biarritz au couchant), +1,8 et +2,1 de jour ; les deux candidates à 0,5 au plus. [Planche](docs/progress/courbe-de-tons/planche-2026-12-27.jpg) (de gauche à droite : SDR, SDR GT7, HDR,
+  HDR raccordé, HDR GT7). 118 shaders sur 119 compilés, le dernier (`display.wgsl`) corrigé puis recompilé seul ; tsc, Biome, `check:impact`, inventaire du pipeline passent.
+- Limites / transitions restantes : coût GPU non mesuré ; éclat des hautes lumières non jugé sur un vrai écran HDR ; non commité. GT7 assombrit les ombres de jour (médiane des Alpes 56 → 33).
+  `scripts/media/hdr-grade.ts` défait `hdrMap` : si l'HDR change, il ne vaut plus que pour les films déjà tournés.
+- Suite : le choix de Sam ; au lot suivant, la courbe retenue devient celle du jeu, l'autre et le levier partent.
+
+### 2026-12-27 17:14 UTC — « Atlantis, la nuit » : un film du lancement vu de la mer (§19)
+
+- Contribution à la destination : l’expérience montrée (§19) — le lancement de nuit, ses reflets et ses nuages éclairés, en film ; trois limites du rendu relevées.
+- Réalisé : `scripts/media/promo-launch-night.e2e.test.ts` (quatre plans sur l’horloge du lancement, T−17 à T+45 s), `scripts/media/atlantis-nuit-montage.ts` (titre, son,
+  crédits, masters HDR10 et SDR), `scripts/media/hdr-grade.ts` (les ombres du SDR rendues à une prise HDR10). `tests/e2e/lib/radio-voices.ts` : le son d’un film ne s’arrête plus avec
+  sa dernière réplique. `scripts/promo-cut.ts` (`pqOf`) : un film HDR10 portant ses métadonnées n’est plus pris pour du SDR (crête 1 055 → 117 cd/m²). Aucun fichier de `src/` changé. Guide : [VIDEOS-PROMO](docs/VIDEOS-PROMO.md) §4.
+- Preuves : film tourné sur kerr-mini (1 488 images, 0 donnée abandonnée, 0 dérive, 0 erreur de page), images relues ; `tests/hdr-grade.test.ts`, `tests/promo-cut.test.ts` (témoins HDR10, PQ nu, SDR), tsc et Biome passent.
+- Limites / transitions restantes : le film n’est pas commité (taille ; planche : `docs/progress/navette/film-atlantis-nuit.jpg`). Non corrigés dans le jeu : le cargo mal dessiné de nuit, le raster qui s’efface sans le dire au-delà de
+  4,19 Mpx, les ombres plus grises en HDR qu’en SDR (carnet `qualite-image`).
+- Suite : la même vue peut servir au film documentaire « ATLANTIS ».
 
 ### 2026-12-27 12:40 UTC — D'un hélicoptère à l'autre en vol, pour de vrai ; l'exposition des lancements ; les pilotes du H145 (§7, §19)
 

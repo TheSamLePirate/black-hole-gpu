@@ -443,7 +443,8 @@ Interstellar : +2 EV, virage teal/orange, chaque canal roule séparément vers u
 **HDR** : `configureOutput()` bascule le canvas en `rgba16float` + `toneMapping: { mode: "extended" }`
 si `hdr = "on"` ou `"auto"` avec `(dynamic-range: high)`. Le pipeline d’affichage utilisé devient
 `export16Pipeline` ; `hdrMap` garde le linéaire jusqu’à un genou `min(0,6, ½ pic)` puis une épaule
-exponentielle vers `hdrPeak` appliquée au canal max (teinte préservée) ; `filmHdr` relève ce qui brûle
+exponentielle vers `hdrPeak` appliquée au canal max (teinte préservée) ; AgX y garde les ombres et les
+tons moyens de son image SDR (`agxExt`, 27 déc. 2026) ; `filmHdr` relève ce qui brûle
 en SDR.
 
 Trois pipelines d’affichage existent : `displayPipeline` (format préféré du canvas), `export8Pipeline`

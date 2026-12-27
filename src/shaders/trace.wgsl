@@ -7904,6 +7904,31 @@ fn designation(n: u32, a: f32, c: f32, fA: f32, fC: f32) -> f32 {
   return max(digitPaint(tens, c + 4.5, a - 45.0, fC, fA), digitPaint(ones, c - 1.5, a - 45.0, fC, fA));
 }
 
+// A paved runway's paint at (a0, c0) [m] of its published frame (0 bare … 1 painted) — both ends' markings alike, for a pixel of
+// footprint fw along and across. Its light by the craft's own lamps reads it too (craft-beams.ts: its glass beads send theirs back).
+fn runwayPaint(a0: f32, c0: f32, L: f32, hw: f32, fw: vec2f, n0: u32) -> f32 {
+  let fA = fw.x;
+  let fC = fw.y;
+  let ac = abs(c0);
+  // (the marks at either end: from the nearer threshold)
+  let am = min(a0, L - a0);
+  // threshold bars: 30 m long, 1.8 m wide, 1.8 m apart, either side of a 3.6 m gap (and at the far end)
+  let bars = stripeCover(ac - 1.8, 3.6, 1.8, fC) * bandCover(ac, 1.8, hw - 3.0, fC);
+  var m = bars * bandCover(am, 6.0, 36.0, fA);
+  // centreline: 36 m dashes, 24 m gaps, 0.9 m wide
+  m = max(m, stripeCover(a0 - 80.0, 60.0, 36.0, fA) * bandCover(c0, -0.45, 0.45, fC) * bandCover(a0, 80.0, L - 80.0, fA));
+  // edges: 0.9 m lines
+  m = max(m, bandCover(ac, hw - 1.4, hw - 0.5, fC) * bandCover(a0, 0.0, L, fA));
+  // aiming point: two 45 m × 9 m blocks 300 m in; touchdown zone: pairs of 22.5 m bars every 150 m
+  m = max(m, bandCover(am, 300.0, 345.0, fA) * bandCover(ac, 6.0, 15.0, fC));
+  let tz = stripeCover(am - 150.0, 150.0, 22.5, fA) * bandCover(am, 150.0, 922.5, fA) * (1.0 - bandCover(am, 280.0, 360.0, fA));
+  m = max(m, tz * stripeCover(ac - 4.5, 3.0, 1.8, fC) * bandCover(ac, 4.5, 12.6, fC));
+  // (the designations: the published end's number past its threshold, the other's — 18 more — past its own,
+  // turned about: each read from its approach — A2)
+  let n1 = (n0 + 17u) % 36u + 1u;
+  return max(m, max(designation(n0, a0, c0, fA, fC), designation(n1, L - a0, -c0, fA, fC)));
+}
+
 fn runwayShade(a0: f32, c0: f32, L: f32, hw: f32, fw: vec2f, el: f32, rev: bool, lit0: bool, n0: u32, fl: u32) -> RunwayLook {
   var o: RunwayLook;
   // (the pixel's footprint along the runway and across it [m]: seen down a final, the first a hundred times
@@ -7961,22 +7986,7 @@ fn runwayShade(a0: f32, c0: f32, L: f32, hw: f32, fw: vec2f, el: f32, rev: bool,
     // (the touchdown zone's rubber: darker in the middle)
     alb *= 1.0 - 0.35 * bandCover(am, 250.0, 1100.0, fA) * bandCover(ac, -1.0, 12.0, fC);
   }
-  var m = 0.0;
-  // threshold bars: 30 m long, 1.8 m wide, 1.8 m apart, either side of a 3.6 m gap (and at the far end)
-  let bars = stripeCover(ac - 1.8, 3.6, 1.8, fC) * bandCover(ac, 1.8, hw - 3.0, fC);
-  m = max(m, bars * max(bandCover(a, 6.0, 36.0, fA), bandCover(a, L - 36.0, L - 6.0, fA)));
-  // centreline: 36 m dashes, 24 m gaps, 0.9 m wide
-  m = max(m, stripeCover(a - 80.0, 60.0, 36.0, fA) * bandCover(c, -0.45, 0.45, fC) * bandCover(a, 80.0, L - 80.0, fA));
-  // edges: 0.9 m lines
-  m = max(m, bandCover(ac, hw - 1.4, hw - 0.5, fC) * bandCover(a, 0.0, L, fA));
-  // aiming point: two 45 m × 9 m blocks 300 m in; touchdown zone: pairs of 22.5 m bars every 150 m
-  m = max(m, bandCover(am, 300.0, 345.0, fA) * bandCover(ac, 6.0, 15.0, fC));
-  let tz = stripeCover(am - 150.0, 150.0, 22.5, fA) * bandCover(am, 150.0, 922.5, fA) * (1.0 - bandCover(am, 280.0, 360.0, fA));
-  m = max(m, tz * stripeCover(ac - 4.5, 3.0, 1.8, fC) * bandCover(ac, 4.5, 12.6, fC));
-  // (the designations: the published end's number past its threshold, the other's — 18 more — past its own,
-  // turned about: each read from its approach — A2)
-  let n1 = (n0 + 17u) % 36u + 1u;
-  m = max(m, max(designation(n0, a0, c0, fA, fC), designation(n1, L - a0, -c0, fA, fC)));
+  let m = runwayPaint(a0, c0, L, hw, fw, n0);
   o.albedo = mix(alb, vec3f(0.72, 0.72, 0.7), m * paved);
   // the parallel taxiway (A2; the published frame: 120 m left of the axis, 23 m wide, the runway's length) and
   // its three links (the ends, the middle): darker asphalt, a yellow centreline, the holding lines across

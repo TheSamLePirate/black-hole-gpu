@@ -671,6 +671,13 @@ fn hdrMap(c: vec3f, peak: f32, punchy: bool) -> vec3f {
   return mix(scaled, vec3f(m2), 0.75 * w);
 }
 
+// AgX in the extended range (Sam, 27 Dec 2026), joined to SDR's image — hdrMap alone left the shadows linear, a night grey —: up to the
+// middle grey the very light AgX gives in SDR, from there on hdrMap's, whose lights pass SDR white. Both rise with the light and hdrMap
+// is the higher: so does their mix.
+fn agxExt(c: vec3f, punchy: bool, keep: f32, peak: f32) -> vec3f {
+  return mix(agx(c, punchy, keep), hdrMap(c, peak, punchy), smoothstep(0.18, 1.5, max(max(c.r, c.g), c.b)));
+}
+
 // The film's look (Interstellar's Gargantua): 2 EV of overexposure, split toning (cool shadows,
 // warm highlights), saturated orange mid-tones kept from turning yellow — in linear light, before
 // the curve.
@@ -940,7 +947,7 @@ fn fs(in: VSOut) -> @location(0) vec4f {
       c = srgbToLinear(clamp(vec3f(2.0 * t, 2.0 * t - 0.5, 2.0 * t - 1.0), vec3f(0.0), vec3f(1.0)));
     } else if (D.hdr.x > 0.5) {
       if (D.iss.w > 0.5) { c *= D.issB.x; }
-      if (tm == 3u) { c = min(c, vec3f(D.hdr.y)); } else if (tm == 4u) { c = filmHdr(c, D.hdr.y); } else { c = hdrMap(c, D.hdr.y, tm == 1u); }
+      if (tm == 3u) { c = min(c, vec3f(D.hdr.y)); } else if (tm == 4u) { c = filmHdr(c, D.hdr.y); } else if (tm < 2u) { c = agxExt(c, tm == 1u, D.hdr.w, D.hdr.y); } else { c = hdrMap(c, D.hdr.y, false); }
     } else if (tm == 0u || tm == 1u || tm == 2u || tm == 4u) {
       // (Q6-ISS ISS3: the camera's exposure, before the curve)
       if (D.iss.w > 0.5) { c *= D.issB.x; }

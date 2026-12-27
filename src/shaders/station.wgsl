@@ -149,7 +149,7 @@ fn fs(in: VOut) -> FOut {
   let ih = u32(u.img.y);
   let idx = min(ip.y, ih - 1u) * iw + min(ip.x, iw - 1u);
   if (sceneDepth[idx] * u.img.z < dist * 0.999) { discard; }
-  return FOut(shade(in, -in.p / dist, fwidth(in.q)), vec4f(dist, 1.0, 0.0, 1.0));
+  return FOut(shade(in, -in.p / dist, fwidth(in.q), pixelTurn(in.n)), vec4f(dist, 1.0, 0.0, 1.0));
 }
 
 // The station in the Space Shuttle's television (src/shuttle/cctv-view.ts): the same light, from another place — ship.wgsl Tv
@@ -164,9 +164,16 @@ fn tvVs(v: VIn) -> VOut {
   return o;
 }
 @fragment
-fn tvFs(in: VOut) -> @location(0) vec4f { return shade(in, normalize(tv.eye.xyz - in.p), fwidth(in.q)); }
+fn tvFs(in: VOut) -> @location(0) vec4f { return shade(in, normalize(tv.eye.xyz - in.p), fwidth(in.q), pixelTurn(in.n)); }
 
-fn shade(in: VOut, V: vec3f, fw: vec3f) -> vec4f {
+// How much the normals n turn within the pixel, as what it adds to α² (Kaplanyan & Hoffman 2016: half the squared derivatives, held)
+fn pixelTurn(n: vec3f) -> f32 {
+  let x = dpdx(n);
+  let y = dpdy(n);
+  return min(0.5 * (dot(x, x) + dot(y, y)), 0.18);
+}
+
+fn shade(in: VOut, V: vec3f, fw: vec3f, turn: f32) -> vec4f {
   var N = normalize(in.n);
   if (dot(N, V) < 0.0) { N = -N; } // (thin parts: the face seen)
   var base = in.col;
@@ -189,6 +196,9 @@ fn shade(in: VOut, V: vec3f, fw: vec3f) -> vec4f {
     case 2u: { base = mix(in.col, vec3f(0.85), 0.5); rough = 0.35; }
     default: {}
   }
+  // (the normals' turn within the pixel added to α² — Kaplanyan & Hoffman 2016 —: a tube's or a handrail's glint, thinner than a pixel,
+  // sparkled as the station passed)
+  rough = sqrt(sqrt(min(rough * rough * rough * rough + turn, 1.0)));
   let nv = clamp(dot(N, V), 1e-3, 1.0);
   let F0 = mix(vec3f(f0), base, metal);
   let albedo = base * (1.0 - metal);

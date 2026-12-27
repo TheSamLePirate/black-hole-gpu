@@ -55,6 +55,15 @@ fn envSpecular(r:vec3f,rough:f32)->vec3f{
  let k=select(1.,sh[22].x,arrayLength(&sh)>=23u&&sh[22].x>0.);
  return textureSampleLevel(envTex,envSamp,envUV(toProbe(r)),rough*u.probeY.w).rgb/k;
 }
+// An occlusion ao with the light the hollow's own sides send back into it, in their colour A (Jimenez et al. 2016, « Practical
+// Realtime Strategies for Accurate Indirect Occlusion »: the fit of the multiple bounces) — a white suit's folds no longer sooty.
+fn aoBounced(ao: f32, A: vec3f) -> vec3f {
+  let a = 2.0404 * A - 0.3324;
+  let b = -4.7951 * A + 0.6417;
+  let c = 2.7552 * A + 0.6903;
+  return max(vec3f(ao), ((ao * a + b) * ao + c) * ao);
+}
+
 // Split-sum environment BRDF, scale and bias (Karis 2014, analytic fit): F0·x + y.
 fn envAB(rough:f32,nv:f32)->vec2f{
  let r=rough*vec4f(-1,-.0275,-.572,.022)+vec4f(1,.0425,1.04,-.04);
@@ -190,7 +199,7 @@ fn skin(v:SkinIn)->SkinV{
  // (the surroundings: the probe's irradiance on the suit, its pre-filtered image in the visor and the metal —
  // the split sum's scale and bias, the specular occluded with the cavities, Lagarde)
  let ab=envAB(rough,nv);let so=clamp(pow(nv+ao,exp2(-16*rough-1))-1+ao,0.0,1.0);
- let ambient=diffuse*ambientIrradiance(N)*ao+envSpecular(reflect(-V,N),rough)*(f0*ab.x+ab.y)*so;
+ let ambient=diffuse*ambientIrradiance(N)*aoBounced(ao,diffuse)+envSpecular(reflect(-V,N),rough)*(f0*ab.x+ab.y)*so;
  var o:Out;o.color=vec4f((direct+ambient)*u.image.w,1);o.occluder=vec4f(length(v.p),1,0,1);o.motion=vec4f(0,0,1,1);return o;
 }
 

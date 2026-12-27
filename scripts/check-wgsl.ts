@@ -10,6 +10,7 @@
 // says so and exits 0: nothing could be checked, nothing is known to be broken — except in CI (CI set): there it exits 1, the
 // shaders' check lost is a failure, not a silence (audit QA-26: the runner's Chrome losing SwiftShader would have gone unseen).
 import { Glob } from "bun";
+import { craftBeamsShader } from "../src/craft-beams";
 import { earthShoreShader } from "../src/system/earth-shore";
 import { SWELL_NODE_VEC4S } from "../src/system/earth-shore-layout";
 import { earthSwellShader } from "../src/system/earth-swell";
@@ -119,6 +120,7 @@ shaders["the trees' impostors' 2 × 2 down (vegetation/tree-impostors.ts, V2b)"]
   );
 }
 // (the mountains' warp's grid pass: the tracer's noise taken from its source)
+shaders["the craft's beams, the runway's paint the tracer's (craft-beams.ts)"] = craftBeamsShader();
 shaders["the ground's tiles (system/lite-tiles.ts)"] = liteTilesShader(256, 64);
 shaders["the water's tiles (system/screen-tiles.ts)"] = WATER_TILES_WGSL;
 shaders["the warp grid's pass (system/warp-grid.ts)"] = warpShader(shaders["trace.wgsl"]!);

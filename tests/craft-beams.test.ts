@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, test } from "bun:test";
-import { beamUniform, type CraftBeam, MAX_BEAMS, turnBeam } from "../src/craft-beams";
+import { beamUniform, type CraftBeam, craftBeamsShader, MAX_BEAMS, turnBeam } from "../src/craft-beams";
 import { heliApi } from "../src/heli/api";
 import { CABLE_R, type Hung, hungNow, hungWay } from "../src/heli/hung";
 import { HOOK, LOADS } from "../src/heli/line";
@@ -20,6 +20,7 @@ describe("the beams", () => {
   const beam = (reach: number): CraftBeam => ({ p: [1, 2, 3], d: [0, 0, 1], cone: 0.99, reach });
   const V = {
     up: [0, 1, 0] as [number, number, number],
+    runway: null,
     fov: 60,
     light: 2,
     haze: 1e-4,
@@ -36,8 +37,18 @@ describe("the beams", () => {
     expect([...u.subarray(0, 2)]).toEqual([800, 450]);
     expect(u[2]).toBeCloseTo(2 * Math.tan(Math.PI / 6), 5);
     expect([u[4], u[5], u[6]]).toEqual([1476, 2, 4]);
-    expect([...u.subarray(16, 24)].map((x) => Math.round(x * 100) / 100)).toEqual([1, 2, 3, 100, 0, 0, 1, 0.99]);
-    expect(u[16 + 8 * 3 + 3]).toBe(400);
+    expect([...u.subarray(16, 28)].every((x) => x === 0)).toBe(true); // (no runway about: half its width 0, no paint looked for)
+    expect([...u.subarray(28, 36)].map((x) => Math.round(x * 100) / 100)).toEqual([1, 2, 3, 100, 0, 0, 1, 0.99]);
+    expect(u[28 + 8 * 3 + 3]).toBe(400);
+  });
+  test("the runway about, field by field; its paint the tracer's own, not the stand-in", () => {
+    const runway = { along: [0, 0, 1], across: [1, 0, 0], eye: [250, -3], len: 3000, halfWidth: 22.5, number: 24, dry: 0.5 } as const;
+    const u = beamUniform({ ...V, runway: { ...runway, along: [0, 0, 1], across: [1, 0, 0], eye: [250, -3] }, beams: [] }, 2);
+    expect([...u.subarray(16, 28)]).toEqual([0, 0, 1, 250, 1, 0, 0, -3, 3000, 22.5, 24, 0.5]);
+    const code = craftBeamsShader();
+    expect(code.match(/fn runwayPaint\(/g)?.length).toBe(1);
+    for (const f of ["designation", "digitPaint", "bandCover", "stripeCover"]) expect(code).toContain(`fn ${f}(`);
+    expect(code).not.toContain("BEGIN_RUNWAY_PAINT");
   });
   test("turned to where it is asked, no faster than its motors", () => {
     let d: [number, number, number] = [0, 0, 1];
