@@ -440,7 +440,17 @@ import {
   WGS84_F,
 } from "./system/ellipsoid";
 import { AIR_K, MSLUT_OFF, setTransmittanceLut, sunThroughY, TransmittanceLutBuilder } from "./system/earth-air";
-import { craftHold, craftShare, RIM_SHARE, rimCap, rimWeight, SPACE_LIT_SHARE, spaceDarkRatio, spaceRaise } from "./system/space-eye";
+import {
+  craftHold,
+  craftShare,
+  dayRaise,
+  RIM_SHARE,
+  rimCap,
+  rimWeight,
+  SPACE_LIT_SHARE,
+  spaceDarkRatio,
+  spaceRaise,
+} from "./system/space-eye";
 import {
   ISS_HALF,
   issMagnitude,
@@ -1404,6 +1414,12 @@ export class Renderer {
   private meterGain = 1;
   /** the shadows kept from "AgX punchy"'s deepening (display.wgsl: agx): a landscape by day */
   private shadowKeep = 0;
+  /** a day's landscape exposed over the meter's grey [EV] (space-eye.ts dayRaise) */
+  private dayRaiseNow = 0;
+  /** (a measure's lever: tests/e2e/probes/day-exposure) the day left at the meter's grey */
+  dayRaiseOff = false;
+  /** the Camera profile's daylight balance by day, 0 none … 1 whole (display.wgsl DAYLIGHT) */
+  dayWhite = 0.6;
   private meterAt = 0;
   /** exposure the meter adds [EV] (auto exposure) */
   autoEV = 0;
@@ -4340,6 +4356,7 @@ export class Renderer {
         };
         this.shadowKeep = smooth(0.07, 0.26, mu) * smooth(0.3, 0.9, ecl) * (1 - smooth(20, 60, (surface.h * EARTH_RM) / 1e3));
       }
+      this.dayRaiseNow = this.dayRaiseOff ? 0 : dayRaise(this.shadowKeep, s.tonemap, this.hdrActive);
     }
     // camera path tube: radius = 1.8 pixel angles × distance along the ray (constant apparent width)
     set(PARAMS_V4.path, s.showGeodesic ? this.pathCount : 0, 1.8 * pixelAngle, this.pathFate, 0);
@@ -5505,13 +5522,15 @@ export class Renderer {
     const lens = target === this.live && this.lens;
     // (the canopy's scratches — Q6 I6 A2 —: the Camera profile in the cockpit, glinting where bright light comes through)
     const scratches = camera && !lens && s.ship && !this.seeThrough && s.shipMount === "cockpit" ? this.canopyScratchesScreen : 0;
+    // (the day's white balance — B13 —: the Camera profile's, a day's landscape in the air; gone with the low Sun, whose gold stays)
+    const white = camera ? this.dayWhite * this.shadowKeep : 0;
     this.device.queue.writeBuffer(
       this.displayBuf,
       272,
       new Float32Array(
         lens
-          ? [GOPRO_F, GOPRO.theta0, GOPRO.compress, GOPRO_SRC_TAN, GOPRO.band, target.width / target.height, scratches, 0]
-          : [0, 0, 0, 0, 0, 0, scratches, 0],
+          ? [GOPRO_F, GOPRO.theta0, GOPRO.compress, GOPRO_SRC_TAN, GOPRO.band, target.width / target.height, scratches, white]
+          : [0, 0, 0, 0, 0, 0, scratches, white],
       ),
     );
   }
@@ -13281,6 +13300,9 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
         }
       }
     }
+    // (a day's landscape over that grey, past the highlights' caps: they hold white under the curve's shoulder, where it still has two
+    // stops — space-eye.ts dayRaise; the telescope's spot its own; no incident light read: m is the exposure in use, the raise in it)
+    if (this.meterInAir && !this.meterSpotUsed && this.meterIncident > 0) m *= 2 ** this.dayRaiseNow;
     const target = Math.min(Math.max(Math.log2(m), -6), 32);
     this.meterTarget = target;
     const now = performance.now();

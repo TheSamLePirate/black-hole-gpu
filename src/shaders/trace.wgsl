@@ -6509,7 +6509,7 @@ struct AirSpec {
   hr: f32,     // scale heights [m]: the molecules, the aerosols
   hm: f32,
   br: vec3f,   // molecular scattering at the ground [1/m]
-  bo: vec3f,   // absorption carried with the molecules [1/m] (the Earth's ozone)
+  bo: vec3f,   // the Earth's ozone's absorption at its layer's heart [1/m] (airOzone; 0 elsewhere)
   bms: vec3f,  // the aerosols' scattering [1/m] (their albedo × their extinction)
   bme: f32,    // their extinction [1/m]
   g: vec3f,    // their asymmetry, per colour
@@ -6547,7 +6547,7 @@ fn setAir(k: u32) {
   var a = AirSpec(
     squashOf(k), EARTH_RM, 100e3, // ab, rm, top
     8000.0, 1200.0, // hr, hm
-    vec3f(5.802e-6, 13.558e-6, 33.1e-6), vec3f(1.22e-6, 3.53e-6, 0.16e-6), // br, bo
+    vec3f(5.802e-6, 13.558e-6, 33.1e-6), vec3f(0.65e-6, 1.881e-6, 0.085e-6), // br, bo
     vec3f(2.1e-5), 2.33e-5, vec3f(0.8), // bms, bme, g
     max(P.earth2.w, 1.0), vec3f(0.035, 0.06, 0.12), 1.0); // k, sky, moon
   if (m != 0u) { a.moon = 0.0; }
@@ -6661,12 +6661,15 @@ fn airColumn(h: f32, mu: f32, H: f32) -> f32 {
   let x0 = x * sqrt(max(1.0 - mu * mu, 0.0));
   return (2.0 * chUp(x0, 0.0) * exp(min(X - x0, 60.0)) - chUp(x, -mu) * exp(-h / H)) * H;
 }
+// the ozone's density at a height h [m] over its layer's heart: a tent from 10 to 40 km (system/earth-air.ts ozoneAt its twin)
+fn airOzone(h: f32) -> f32 { return max(1.0 - abs(h / airK() - 25000.0) / 15000.0, 0.0); }
 // the sunlight's transmission down to a height h [m], the sun at mu from the zenith
 fn sunThrough(h: f32, mu: f32) -> vec3f {
   // (Q5 C1: the Earth's air — AIR.moon its mark — through the transmittance table when it is in: the integral, where
   // Chapman's column — Schüler's — let 10–35 % too much through with the Sun 1–10° up)
   if (AIR.moon > 0.5 && bodies[TLUT_OFF].x > 0.5) { return exp(-tlutTau(h, mu)) * groundShade(h, mu); }
-  var tau = ((AIR.br + AIR.bo) * airColumn(h, mu, airHR()) + vec3f(AIR.bme * airColumn(h, mu, airHM()))) / airK();
+  // (the ozone's column with the molecules': its 15 km over their 8 — until the table is in)
+  var tau = ((AIR.br + AIR.bo * 1.875) * airColumn(h, mu, airHR()) + vec3f(AIR.bme * airColumn(h, mu, airHM()))) / airK();
   // (Venus's cloud deck — its column above, slant)
   if (venusKernel() && AIR_SLAB.z > 0.0) { tau += vec3f(AIR_SLAB.z * slabCol(h) / max(mu, 0.03)); }
   return exp(-tau) * groundShade(h, mu);
@@ -7225,7 +7228,7 @@ fn earthAir(ro: vec3f, rd: vec3f, tEnd: f32, Ls: vec3f, E: vec3f, jit: f32, tSpl
     let h = airHeight(p);
     let dR = exp(-h / airHR()) / airK();
     let dM = exp(-h / airHM()) / airK();
-    var ext = (AIR.br + AIR.bo) * dR + vec3f(AIR.bme * dM);
+    var ext = AIR.br * dR + AIR.bo * (airOzone(h) / airK()) + vec3f(AIR.bme * dM);
     // (Venus's cloud deck: its droplets' extinction — as much scattered —, forward — g 0.7)
     var dS = 0.0;
     var dW = VENUS_W;

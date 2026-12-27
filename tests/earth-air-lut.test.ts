@@ -1,6 +1,15 @@
 import { expect, test } from "bun:test";
 import { TABLE_TLUT } from "../src/gpu-tables";
-import { lutThrough, opticalDepthExact, setTransmittanceLut, sunThrough, TLUT_H, TLUT_W, transmittanceLut } from "../src/system/earth-air";
+import {
+  lutThrough,
+  opticalDepthExact,
+  ozoneAt,
+  setTransmittanceLut,
+  sunThrough,
+  TLUT_H,
+  TLUT_W,
+  transmittanceLut,
+} from "../src/system/earth-air";
 import { EARTH_RM } from "../src/terrain";
 
 // Q5 C1 — the Earth's air's transmittance table (system/earth-air.ts): read as the shader reads it, against the integral
@@ -68,6 +77,24 @@ test("under the geometric horizon the ground's shade takes the Sun down; over th
   expect(f[0]).toBe(1);
   expect(f[1]).toBe(TLUT_W);
   expect(f[2]).toBe(TLUT_H);
+});
+
+test("the ozone in its layer: the same column overhead, no green lost along a level sight", async () => {
+  // (the vertical column: 15 km at the layer's heart — 0.028 in the green, as before)
+  let col = 0;
+  for (let h = 50; h < 60e3; h += 100) col += ozoneAt(h) * 100;
+  expect(col).toBeCloseTo(15000, -1);
+  expect(1.881e-6 * col).toBeCloseTo(3.53e-6 * 8000, 4);
+  expect(ozoneAt(0)).toBe(0);
+  expect(ozoneAt(9_000)).toBe(0);
+  expect(ozoneAt(25_000)).toBe(1);
+  // (50 km level at 1 500 m: nothing taken; the witness, the old profile with the molecules, a seventh of the green)
+  expect(Math.exp(-1.881e-6 * ozoneAt(1500) * 50e3)).toBe(1);
+  expect(Math.exp(-3.53e-6 * Math.exp(-1500 / 8000) * 50e3)).toBeLessThan(0.87);
+  const wgsl = await Bun.file(new URL("../src/shaders/trace.wgsl", import.meta.url)).text();
+  expect(wgsl).toContain("vec3f(0.65e-6, 1.881e-6, 0.085e-6), // br, bo");
+  expect(wgsl).toContain("return max(1.0 - abs(h / airK() - 25000.0) / 15000.0, 0.0);");
+  expect(wgsl).toContain("AIR.bo * (airOzone(h) / airK())");
 });
 
 test("the shader reads the same table: its offset and its grid's sizes", async () => {

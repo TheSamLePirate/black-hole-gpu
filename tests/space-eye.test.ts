@@ -3,6 +3,9 @@ import {
   CRAFT_SHARE_HI,
   craftHold,
   craftShare,
+  DAY_RAISE_HDR,
+  DAY_RAISE_SDR,
+  dayRaise,
   SPACE_DARK_HI,
   SPACE_DARK_LO,
   SPACE_EYE_H0,
@@ -16,6 +19,23 @@ const EYE = 1e-5;
 const DAY = 1 + EYE;
 const NIGHT = 1e-7 + EYE;
 const M = 0.4; // (the incident meter's exposure for a sunlit camera)
+
+test("the day's landscape alone is raised, by the curve that darkens it, less in the extended range", () => {
+  expect(dayRaise(1, "AgX punchy", false)).toBe(DAY_RAISE_SDR);
+  expect(dayRaise(1, "AgX punchy", true)).toBe(DAY_RAISE_HDR);
+  expect(DAY_RAISE_HDR).toBeLessThan(DAY_RAISE_SDR);
+  // (dusk to noon: rising, no step)
+  let last = 0;
+  for (let day = 0; day <= 1.0001; day += 0.05) {
+    const e = dayRaise(day, "AgX punchy", false);
+    expect(e).toBeGreaterThanOrEqual(last);
+    expect(e - last).toBeLessThan(0.05);
+    last = e;
+  }
+  // (negative witnesses: night, orbit, a totality — weight 0 —; the other curves)
+  for (const hdr of [false, true]) expect(dayRaise(0, "AgX punchy", hdr)).toBe(0);
+  for (const t of ["AgX", "ACES", "clamp", "Film"]) expect(dayRaise(1, t, false)).toBe(0);
+});
 
 test("in the shadow or low in the air: no raise (negative witness)", () => {
   expect(spaceDarkRatio(1000e3, NIGHT, NIGHT)).toBe(1);
