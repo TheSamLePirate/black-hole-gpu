@@ -10,10 +10,14 @@ import { fleet } from "../fleet";
 import { CHECKLISTS, type Failure, type SystemsState } from "../game/systems";
 import { t, tf } from "../i18n";
 import { lostOf, round } from "../shuttle/aborts";
+import { radarHolds } from "../shuttle/radios";
+import { armJettison, freeOnShip } from "./arm";
+import { place } from "./ascent";
 import { BACKUP, disengage, engage, feeds, giveCrt, loadDps, PRIMARIES, RECOVER_S, statusMatrix, works } from "../shuttle/computers";
 import {
   alarm,
   APU,
+  armCut,
   at,
   bayPowered,
   bayReady,
@@ -22,10 +26,12 @@ import {
   CRYO,
   discharge,
   dpsWorld,
+  dumpPipes,
   enter,
   freonFlow,
   freshOrbiter,
   move,
+  navWorld,
   type OrbiterConfig,
   type OrbiterEffects,
   type OrbiterFault,
@@ -34,6 +40,7 @@ import {
   type OrbiterState,
   type Power,
   power,
+  radioWorld,
   REACTANT,
   safe,
   settle,
@@ -43,7 +50,9 @@ import {
   SWITCHES,
 } from "../shuttle/systems";
 import { ShuttleEar } from "../shuttle/sound";
+import { airDataFrom, dialled, imuWorks, mlsChannel, type NavIn, onAxis, radarAlt } from "../shuttle/navigation";
 import { cartToGeodetic, WGS84_A, WGS84_F } from "../system/ellipsoid";
+import type { Vec3 } from "../math/vec3";
 import { bayLamps, type Lamp, lampLevel, STATION_LAMPS } from "../shuttle/baylights";
 import { dvLeft } from "../shuttle/propulsion";
 import { sunInSight, toBodyFixed } from "../system/our-surface";
@@ -62,8 +71,11 @@ export class Orbiter {
     steer: true,
     dark: false,
     fly: true,
+    stick: true,
     strings: [true, true, true, true],
     shut: [false, false, false],
+    gimbals: true,
+    valves: [true, true, true],
     safed: [],
     rang: [],
   };
@@ -71,13 +83,23 @@ export class Orbiter {
   rtls = false;
   /** when it left its pad, on the flight's clock [s]; null: this flight began in orbit, or in the air */
   liftoff: number | null = null;
+  /** what was last said of the radio: Houston hears it */
+  heard = true;
   /** the seconds it has stood still on its wheels */
   still = 0;
   /** its machinery as it is heard (controller/shuttlenoise.ts) */
   readonly ear = new ShuttleEar();
   /** the engines the systems have shut down already told */
   shut = new Set<number>();
+  /** the attitude its « ATT REF » buttons kept for its displays' ball (the ship's axes by column: controls.ts shipMatrix); null: none yet */
+  ref: [Vec3, Vec3, Vec3] | null = null;
+  /** its aft station's SENSE switch as set by hand (0 X, −1 −X, 1 −Z); null: the way its eye looks */
+  sense: Sense | null = null;
 }
+/** The aft hand controllers' sense (panel A6): along the nose (0), the way the bay's windows look (−1), up through the overhead ones (1). */
+export type Sense = -1 | 0 | 1;
+/** A push as the eye has it — right, up, ahead — on the ship's own: right, up, to the nose. */
+export const sensed = (s: Sense, [r, u, f]: Vec3): Vec3 => (s === 0 ? [r, u, f] : s < 0 ? [-r, u, -f] : [-r, f, u]);
 
 const KINDS: OrbiterFaultKind[] = ["bus", "fuelCell", "apu", "freon", "cabinLeak", "avFire", "scrubber", "gpc", "gpcSet"];
 const faultOf = (f: Failure): OrbiterFault => ({ kind: f.kind as OrbiterFaultKind, unit: f.unit ?? 0 });
@@ -93,6 +115,9 @@ declare module "../controls" {
     orbiterSilence: typeof orbiterSilence;
     orbiterBay: typeof orbiterBay;
     orbiterInfo: typeof orbiterInfo;
+    orbiterNavError: typeof orbiterNavError;
+    orbiterDump: typeof orbiterDump;
+    houstonHears: typeof houstonHears;
   }
 }
 
@@ -132,6 +157,52 @@ function heightOf(c: CameraController): number {
   return Math.max(cartToGeodetic(WGS84_A, WGS84_F, [q[0] * M_METRES, q[1] * M_METRES, q[2] * M_METRES]).h, 0);
 }
 
+/** the sky's way on the ship's axes — left, up, nose — */
+function skyward(c: CameraController): [number, number, number] {
+  const p = place(c);
+  const ax = c.activePoseNow()?.ax;
+  return p && ax ? (ax.map((a) => a[0]! * p.up[0] + a[1]! * p.up[1] + a[2]! * p.up[2]) as [number, number, number]) : [0, 1, 0];
+}
+/** Something its radar can hold: the station about, Hubble let go, within 20 km. */
+export function radarTarget(c: CameraController): boolean {
+  if (c.docked) return false;
+  if (c.dockInfo?.kind === "iss") return true;
+  const H = c.arm.state.load === "free" ? freeOnShip(c) : null;
+  return !!H && Math.hypot(...H.at) < 20e3;
+}
+/** Houston hears the craft flown, and is heard: always, but the Shuttle whose crew has cut its radios. */
+function houstonHears(this: CameraController): boolean {
+  return fleet.active !== "shuttle" || this.orbiter.state.voice.touch || this.orbiter.state.phase === null;
+}
+/** « MPS PRPLT DUMP SEQUENCE START » (panel R2): what to say. */
+function orbiterDump(this: CameraController): string {
+  if (fleet.active !== "shuttle") return t("Systems' switches: the Space Shuttle's");
+  if (this.ascent && this.ascent.cut === null) return t("Propellant dump: once the main engines are cut");
+  return dumpPipes(this.orbiter.state) ? t("Propellant dump: two minutes") : t("Propellant dump: the engines' pipes are empty");
+}
+
+/** under this speed it glows no more: its receivers hear [m/s]; the Mach number its probes go out under */
+const GLOWS = 4500;
+const PROBES = 5;
+/** What its receivers have about it: the runway it comes down to — its way there by the entry's law, then the approach's figures. */
+function heard(c: CameraController, h: number): Pick<NavIn, "mach" | "blackout" | "runway"> {
+  const L = c.airFlight.last,
+    R = c.entryRun;
+  const site = R?.site;
+  const to = R?.app ?? (R?.law ? { along: -R.law.range, across: 0 } : null);
+  return {
+    mach: L?.out.mach ?? 0,
+    blackout: h > 50e3 && h < 95e3 && (L?.speed ?? 0) > GLOWS,
+    runway: site && to ? { along: to.along, across: to.across, len: site.len ?? 3000, hdg: site.rwy ?? 0 } : null,
+  };
+}
+/** What it believes of its place, less where it is, on a runway's axis (`hdg` [°]) [m]; its height over the ground by a radar altimeter: true. */
+function orbiterNavError(this: CameraController, hdg: number): ReturnType<typeof onAxis> & { radar: boolean } {
+  const X = this.orbiter.state,
+    W = navWorld(X, this.orbiter.power);
+  return { ...onAxis(X.nav.err, (hdg * Math.PI) / 180), radar: radarAlt(W, 1) || radarAlt(W, 2) };
+}
+
 /** `sec` seconds of them. */
 function orbiterStep(this: CameraController, S: SystemsState, sec: number) {
   const O = this.orbiter;
@@ -149,6 +220,10 @@ function orbiterStep(this: CameraController, S: SystemsState, sec: number) {
     configure(X, O.still > 60 ? "ground" : config);
     if (this.shuttleBay) bayReady(X, true);
     settle(X);
+    if (phase === "entry" && (this.airFlight.last?.out.mach ?? 0) < PROBES) {
+      probesOut(X);
+      X.nav.probes = [1, 1];
+    }
   } else if (X.phase !== config) {
     if (auto) {
       configure(X, config);
@@ -166,6 +241,9 @@ function orbiterStep(this: CameraController, S: SystemsState, sec: number) {
   // (a warp's great step cut: the evaporator, the cells follow the heat they make)
   const n = Math.min(Math.max(Math.ceil(sec / 60), 1), 40);
   const rang: string[] = [];
+  const nav = heard(this, h);
+  const radio = { up: skyward(this), target: radarTarget(this) };
+  const touched = X.voice.touch;
   let out = { power: O.power, effects: O.effects };
   for (let k = 0; k < n; k++) {
     out = stepOrbiter(X, {
@@ -177,11 +255,22 @@ function orbiterStep(this: CameraController, S: SystemsState, sec: number) {
       engines: [level, level, level],
       faults: live.map(faultOf),
       spend: this.s.spaceConsumables !== false,
+      nav,
+      radio,
     });
     rang.push(...out.effects.rang);
   }
   O.power = out.power;
   O.effects = { ...out.effects, rang };
+  // (the radio lost by the crew's switches, found again; the entry's glow is Houston's to tell — game/capcom.ts)
+  if (X.voice.touch !== touched && !nav.blackout && O.heard !== X.voice.touch) {
+    O.heard = X.voice.touch;
+    this.onPilotMessage?.(
+      X.voice.touch ? t("Houston hears you again") : t("Houston no longer hears you: S-band and UHF (panels A1, C3, O6), or the Ku dish"),
+    );
+  }
+  // (the arm's pyrotechnics, the dish's: gone for good)
+  if (armCut(X) && !this.arm.state.gone && !O.effects.dark) this.onPilotMessage?.(armJettison(this));
   // (a failure ended by the crew's own switches: no longer one)
   for (const f of live)
     if (out.effects.safed.some((q) => q.kind === f.kind && q.unit === f.unit)) {
@@ -245,12 +334,26 @@ function interconnect(c: CameraController, orbit: boolean) {
   }
 }
 
+/** the two air data probes sent out, heated */
+const probesOut = (X: OrbiterState) => void (["left", "right"] as const).map((s) => move(X, `navigation/air-data-deploy-${s}-switch`, 2));
 /** What the flight engineer watches between the phases: on orbit, the radiators before the evaporator's water is gone; a purge a day. */
 function engineer(c: CameraController, X: OrbiterState, phase: OrbiterPhase) {
   const water = X.supply / 305;
   interconnect(c, phase === "orbit" && X.phase === "orbit");
+  // (coming down: the probes under Mach 5, the landing system on its runway's channel)
+  if (phase === "entry") {
+    const m = X.nav.mach;
+    if (m > 1 && m < PROBES && !at(X, "navigation/air-data-deploy-left-switch") && !at(X, "navigation/air-data-deploy-right-switch")) {
+      probesOut(X);
+      c.onPilotMessage?.(t("Flight engineer: air data probes deployed"));
+    }
+    const hdg = c.entryRun?.site?.rwy;
+    if (hdg !== undefined) for (const [k, v] of Object.entries(dialled(mlsChannel(hdg)))) move(X, k, v);
+  } else if (phase === "orbit") for (const s of ["left", "right"]) move(X, `navigation/air-data-deploy-${s}-switch`, 0);
   if (phase === "orbit" && X.phase === "orbit" && X.dps.engaged && X.dps.since > RECOVER_S) recover(c, X);
   if (phase === "orbit") {
+    // (the dish a radar near what it can hold, else a voice)
+    move(X, "ku/mode", radarTarget(c) ? 0 : -1);
     const hot = c.shuttleBay ? 2 : 1;
     move(X, "atcs/fes-hi-load-status", hot);
     if (!c.shuttleBay && water < BAY_BY && !c.dockAuto) {
@@ -396,6 +499,9 @@ function orbiterInfo(this: CameraController) {
     },
     smoke: X.bays.map((b) => Math.round(b.smoke * 100) / 100),
     doors: { ...X.doors },
+    navigation: navigationInfo(O),
+    radio: { ...X.voice, dish: X.ku.gone ? "gone" : X.doors.ku > 0.98 ? (radarHolds(X.ku, radioWorld(X, P)) ? "holds" : "out") : "in" },
+    pipesKg: Math.round(X.pipes.lo2 + X.pipes.lh2),
     computers: computersInfo(O),
     lights: [...X.lit],
     alarm: alarm(X),
@@ -403,6 +509,23 @@ function orbiterInfo(this: CameraController) {
   };
 }
 export type OrbiterInfo = NonNullable<ReturnType<typeof orbiterInfo>>;
+
+/** Its navigation: what it is wrong by [m], what corrects it, its inertial units, its probes. */
+function navigationInfo(O: Orbiter) {
+  const N = O.state.nav,
+    W = navWorld(O.state, O.power);
+  const sets = (x: readonly boolean[]) => x.flatMap((on, k) => (on ? [k + 1] : []));
+  return {
+    error: { level: Math.round(Math.hypot(N.err[0], N.err[1])), up: Math.round(N.err[2]) },
+    gps: N.gps,
+    tacan: sets(N.tacan),
+    mls: sets(N.mls),
+    imus: [1, 2, 3].filter((k) => imuWorks(W, k)),
+    probes: N.probes.map((x) => Math.round(x * 100) / 100),
+    airData: airDataFrom(N, W, 0) ?? "navigation",
+    radarAltimeters: ([1, 2] as const).filter((k) => radarAlt(W, k)),
+  };
+}
 
 /** The systems' computer runs: on orbit its own, else the backup. */
 export const smRuns = (O: Orbiter): boolean =>
@@ -440,6 +563,9 @@ export function installOrbiter(C: { prototype: CameraController }) {
     orbiterSilence,
     orbiterBay,
     orbiterInfo,
+    orbiterNavError,
+    orbiterDump,
+    houstonHears,
   });
 }
 

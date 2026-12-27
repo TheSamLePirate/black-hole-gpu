@@ -42,8 +42,16 @@ class Mdu implements DuDisplay<MedsData> {
     else DRAW[s.show].draw(x, d);
     const m = MENUS[s.menu];
     menu(x, s.show === "dps" ? "" : m.title, m.keys, litKey(s));
+    // (its knob, 0…10: a tenth the least one reads)
+    const lit = Number(d.deck[`sim/model/shuttle/controls/PFD/mode${KNOBS.indexOf(this.name) + 1}`] ?? 10) / 10;
+    if (lit < 1) {
+      x.fillStyle = `rgba(0, 0, 0, ${(1 - lit ** 1.6).toFixed(3)})`;
+      x.fillRect(0, 0, 1024, 1024);
+    }
   }
 }
+/** the displays' brightness knobs, in FlightGear's order (« PFD/mode1 » … 11) */
+const KNOBS = ["L1", "L2", "C1", "C2", "C3", "C4", "C5", "R1", "R2", "A6", "R11"];
 
 /** the head-up displays' picture, in the atlas's last cell (ship.wgsl fsHud) */
 const HUD_CELL: [number, number, number, number] = [0.75, 0.5, 0.25, 0.25];

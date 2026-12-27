@@ -689,6 +689,8 @@ fn identityKept(ip: vec2i, up: vec2i, mobile: bool) -> f32 {
 // (the head turning, the seat shaking — mv, its motion [px] —: a shorter one, resampled each frame it would soften what it shows)
 fn craftAlpha(w: f32, mv: vec2f) -> f32 {
   if (w > 0.9) { return CRAFT_ALPHA; }
+  // (a head-up display's figures move with the world behind the deck: nearly this frame's alone)
+  if (w < 0.57) { return 0.85; }
   return mix(select(0.1, 0.3, w < 0.7), 0.6, smoothstep(0.03, 1.5, length(mv)));
 }
 @group(0) @binding(29) var albOut: texture_storage_2d<rgba16float, write>;

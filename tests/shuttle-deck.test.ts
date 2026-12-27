@@ -5,6 +5,9 @@ import { condition, partCount, type Props, rigMatrices } from "../src/a320/rig";
 import { majorMode, ShuttleDeck } from "../src/shuttle/deck";
 import {
   BAY,
+  ELSEWHERE,
+  LEVER,
+  leverNotches,
   type ShuttleDeckGame,
   shuttleCall,
   shuttleChanged,
@@ -91,15 +94,18 @@ function game() {
     // (its systems)
     orbiter: freshOrbiter(),
     fired: [] as number[],
+    dumped: 0,
     systems: {
       state: () => g.orbiter,
       power: () => power(g.orbiter, "orbit"),
       set: (id: string, v: number) => void move(g.orbiter, id, v),
       discharge: (b: number) => void g.fired.push(b),
+      dump: () => void g.dumped++,
       backup: (on: boolean) => void g.backed.push(on),
       give: (gpc: number, crt: number) => giveCrt(g.orbiter.dps, gpc, crt),
       bayAt: () => (g.doors ? 1 : 0),
       burning: () => false,
+      locked: () => false,
     },
     // (its climb)
     shut: null as number | null,
@@ -109,6 +115,23 @@ function game() {
       lost: () => (g.shut === null ? [] : [g.shut]),
       abort: (m: "rtls" | "tal" | "ato") => void (g.abort = m),
       mode: () => g.abort,
+      separate: (w: "boosters" | "tank") => void g.parted.push(w),
+    },
+    // (its levers)
+    parted: [] as string[],
+    lever: null as number | null,
+    bf: null as -1 | 0 | 1 | null,
+    sensed: null as -1 | 0 | 1 | null,
+    refs: 0,
+    levers: {
+      byHand: () => g.lever !== null,
+      at: () => g.lever ?? 1 - g.sb,
+      take: (v: number | null) => void (g.lever = v),
+      flap: () => g.bf,
+      setFlap: (w: -1 | 0 | 1 | null) => void (g.bf = w),
+      sense: () => g.sensed ?? 0,
+      setSense: (s: -1 | 0 | 1) => void (g.sensed = s),
+      attRef: () => void g.refs++,
     },
     // (its arm)
     rms: newArm("berth"),
@@ -234,8 +257,10 @@ describe("its controls", () => {
 
   test("every tooltip names its control and says where it stands, or that its system is not simulated", () => {
     const { P } = deck(game());
-    const wired = mesh.controls.filter(shuttleWired).length;
-    expect(wired).toBeGreaterThan(480);
+    // (872 controls; the four left are the valves of the orbital engines' extra tanks, which this orbiter does not carry)
+    const left = mesh.controls.filter((c) => !shuttleWired(c)).flatMap((c) => c.actions[0]?.bindings[0]?.property ?? "?");
+    expect(left.length).toBe(4);
+    for (const k of left) expect(k).toMatch(/oms-hardware\/(helium|tank)-kit-oms-valve-[AB]-status$/);
     for (const c of mesh.controls) {
       const tip = shuttleTip(c, P);
       expect(tip.name.length).toBeGreaterThan(0);
@@ -282,7 +307,14 @@ describe("its controls", () => {
     const { P, click } = deck(g);
     shuttleDeckSync(g, P);
     const owner = (prop: string) => mesh.controls.find((c) => c.actions.some((a) => a.bindings.some((b) => b.property === prop)));
-    const lost = Object.keys(SWITCHES).filter((k) => !owner(S + k) && !Object.values(MOMENTARY).includes(k));
+    // (two keep FlightGear's own names; the landing system's channel turns by its thumbwheels)
+    const own = new Map(Object.entries(ELSEWHERE).map(([p, k]) => [k, p]));
+    const lost = Object.keys(SWITCHES).filter(
+      (k) =>
+        !owner(own.get(k) ?? S + k) &&
+        !Object.values(MOMENTARY).includes(k) &&
+        !owner(S + k.replace(/mls-channel-set-pos(\d)/, "channel$1-up")),
+    );
     expect(lost).toEqual([]);
     for (const [pos, relay] of Object.entries(MOMENTARY)) {
       const c = owner(S + pos);
@@ -449,8 +481,71 @@ describe("its controls", () => {
     expect(g.ap).toBe(true);
     click("button_roll-yaw_css_cmd");
     expect(g.ap).toBe(false);
+    // (« SPD BK/THROT »: taken by hand where it stands, given back)
     click("button_sb_cmd");
-    expect(g.sb).toBe(1);
+    expect(g.lever).toBe(1);
+    click("button_sb_cmd");
+    expect(g.lever).toBeNull();
+  });
+
+  test("the levers: a notch takes it, the takeover button gives it back; the flap; the separations; SENSE, ATT REF, the thumbwheels", () => {
+    leverNotches(mesh.controls);
+    const g = game();
+    const { P, click, wheel } = deck(g);
+    shuttleDeckSync(g, P);
+    expect([P[LEVER], P[`${S}ap/automatic-sb-control`]]).toEqual([1, 1]);
+    wheel("man-sb-thrust-cmd", 1);
+    expect(g.lever).toBeCloseTo(0.9, 6);
+    shuttleDeckSync(g, P);
+    expect([P[LEVER], P[`${S}ap/automatic-sb-control`], P["controls/shuttle/man-sb-thrust-select"]]).toEqual([0.9, 0, 1]);
+    wheel("man-sb-thrust-cmd", 1);
+    expect(g.lever).toBeCloseTo(0.8, 6);
+    click("button_sb_plt");
+    expect(g.lever).toBeNull();
+
+    click("button_bf_cmd");
+    expect(g.bf).toBe(0);
+    shuttleDeckSync(g, P);
+    wheel("bodyflap", -1);
+    expect(g.bf).toBe(1);
+    shuttleDeckSync(g, P);
+    expect([P[`${S}fcs/bodyflap-manual-switch`], P["controls/shuttle/button_bf_mode"]]).toEqual([1, 1]);
+    click("button_bf_plt");
+    expect(g.bf).toBeNull();
+
+    click("button_srb_sep");
+    click("button_et_sep");
+    expect(g.parted).toEqual(["boosters", "tank"]);
+    click("srb-sep");
+    expect(at(g.orbiter, "sep/srb-mode")).toBe(1);
+    shuttleDeckSync(g, P);
+    expect(P["controls/shuttle/srb-separation-mode"]).toBe(1);
+
+    wheel("sense", 1);
+    expect(g.sensed).toBe(-1);
+    click("f6-att-ref");
+    click("a6-att-ref");
+    expect(g.refs).toBe(2);
+
+    click("channel3-set-up");
+    expect(at(g.orbiter, "navigation/mls-channel-set-pos3")).toBe(9);
+    shuttleDeckSync(g, P);
+    click("channel3-set-up");
+    expect(at(g.orbiter, "navigation/mls-channel-set-pos3")).toBe(0);
+    shuttleDeckSync(g, P);
+    click("channel1-set-dn");
+    expect(at(g.orbiter, "navigation/mls-channel-set-pos1")).toBe(9);
+  });
+
+  test("the head-up display: DCLT springs back to NORM, one level more each time, then all of it again", () => {
+    const g = game();
+    const { P } = deck(g);
+    const mode = `${S}hud/mode-switch-cdr`;
+    for (const level of [1, 2, 3, 0]) {
+      P[mode] = 0;
+      shuttleDeckSync(g, P);
+      expect([P[mode], P["kerr/hud-declutter-cdr"]]).toEqual([1, level]);
+    }
   });
 });
 

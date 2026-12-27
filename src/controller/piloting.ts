@@ -72,7 +72,7 @@ import { entryBrake, type forecast, ShuttleEntryLaw, TAEM_SHORT } from "../shutt
 import { armCamera, ShuttleArm } from "./arm";
 import { ShuttleFlight } from "../shuttle/flight";
 import { fullTanks } from "../shuttle/propulsion";
-import { Orbiter } from "./orbiter";
+import { Orbiter, sensed } from "./orbiter";
 import { ShuttleProp } from "./shuttleprop";
 import { ascentAround } from "./ascent";
 import { launchEye } from "./launchfx";
@@ -1017,9 +1017,11 @@ function pilotInput(this: CameraController, pad: ReturnType<GamepadInput["poll"]
     if (!VESSELS[fleet.active].cabinLook) return i;
     const held = (a: HeldAxis) => k(heldCode(a));
     const sense = Math.cos((this.s.shipLookYaw * Math.PI) / 180) < 0 ? -1 : 1;
-    i.tx = sense * (held("rcsRight") - held("rcsLeft"));
-    i.ty = held("rcsUp") - held("rcsDown");
-    i.tz = sense * (held("rcsForward") - held("rcsBack"));
+    [i.tx, i.ty, i.tz] = sensed(!this.arm.hands && this.orbiter.sense !== null ? this.orbiter.sense : sense < 0 ? -1 : 0, [
+      held("rcsRight") - held("rcsLeft"),
+      held("rcsUp") - held("rcsDown"),
+      held("rcsForward") - held("rcsBack"),
+    ]);
     if (!this.arm.hands) return i;
     // (its arm in hand: every key its own, the seat kept — the eye's sense along the ship's axes, none along its end's)
     const k2 = this.arm.state.mode === "end" ? sense : 1;
@@ -1162,6 +1164,8 @@ function flyShip(this: CameraController, dt: number, pad: ReturnType<GamepadInpu
   this.hubWarpLimit = null;
   this.railsCap = Infinity;
   const inp = this.pilotInput(pad);
+  // (the Shuttle's hand controllers switched off, all three: nothing of the stick)
+  if (fleet.active === "shuttle") this.shuttleHands(inp);
   // (the A320's assistance and its easy take-off, through its own controls — controller/a320assist.ts)
   if (fleet.active === "a320") this.a320AssistStep(inp, dt);
   // (G-LOC — the F-35's G effects on —: the pilot out, his hands off the controls; his law flies on)
@@ -2311,7 +2315,7 @@ function entryStep(
       const u = law.step({ t: simS, x: fr.s.x, va, v: fr.s.v, h, out: LA?.out ?? null, mass: craft.mass, roll }, aim);
       R.bank = law.cmd!.bank;
       R.bankFlown = u.bank;
-      this.airBrake = entryBrake(len3(va));
+      this.airBrake = this.shuttle.byHand ? 1 - this.shuttle.lever : entryBrake(len3(va));
       if (simS >= R.next && !R.pending) {
         R.pending = true;
         R.next = simS + 10;

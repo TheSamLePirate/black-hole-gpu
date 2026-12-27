@@ -2,9 +2,11 @@
 
 # The assets' binary files (`.bin`: meshes, decks, ephemerides) are files, whatever imports them: `bun test` with a warm transpiler
 # cache read one as JavaScript at random, depending on the importing test's content (memory 13 Nov 2026: de440.bin; 11 Dec 2026:
-# drone-explore, ford.deck.bin then endurance-lod2.bin). The page's build gives them the same loader by default.
+# drone-explore, ford.deck.bin then endurance-lod2.bin). The page's build gives them the same loader by default. The GIS samples' `.kmz`
+# too (27 Dec 2026: tars-tools, once the on-board computer's address came to read src/gis/samples.ts).
 [loader]
 ".bin" = "file"
+".kmz" = "file"
 
 [test]
 # Every e2e run tells the lab what it is doing — even `E2E=1 bun test …` without `bun run e2e`'s own preload

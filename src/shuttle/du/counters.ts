@@ -5,8 +5,11 @@
 
 import type { DuDisplay } from "../../a320/du/set";
 import { ARM } from "../arm";
+import { figureLevels } from "../decklights";
 import { type ArmState, endOf } from "../armdrive";
 
+import { radarHolds } from "../radios";
+import { radioWorld } from "../systems";
 import { eventText, missionText } from "../timers";
 import type { MedsData } from "./data";
 
@@ -29,7 +32,7 @@ type Pen = Pick<
   "beginPath" | "moveTo" | "lineTo" | "closePath" | "fill" | "fillStyle" | "fillRect" | "globalAlpha"
 >;
 /** The text in seven segments, to the right of the box: the unlit ones a shadow, as behind a real window. */
-export function sevenSegments(x: Pen, s: string, X: number, Y: number, W: number, H: number, figures: number) {
+export function sevenSegments(x: Pen, s: string, X: number, Y: number, W: number, H: number, figures: number, level = 1) {
   const h = H * 0.74;
   const w = Math.min((0.96 * W) / Math.max(textWidth(s), figures), h * 0.72);
   const t = Math.min(h * 0.13, w * 0.2);
@@ -57,7 +60,7 @@ export function sevenSegments(x: Pen, s: string, X: number, Y: number, W: number
     x.closePath();
     x.fill();
   };
-  x.fillStyle = "rgb(255, 150, 40)";
+  x.fillStyle = `rgb(${[255, 150, 40].map((c) => Math.round(c * level)).join(", ")})`;
   for (const c of s) {
     const cw = w * wide(c);
     if (c === ":" || c === ".") {
@@ -134,10 +137,13 @@ export function armTexts(A: ArmState, parameter: number, joint: number): [string
   }
 }
 
-/** Panel O3's quantities [%]: each tank's, by its selector's place — the thrusters' three, or the orbital engines' two. */
+/** Panel O3's quantities [%]: each tank's, by its selector's place (0 RCS OXID, 1 RCS FUEL, 2 LOWEST, 3 OMS OXID, 4 OMS FUEL). */
 export function quantityTexts(tanks: MedsData["tanks"], sel: number): [string, string, string] {
   const p = (k: keyof MedsData["tanks"]) => String(Math.round(100 * tanks[k].share));
-  return sel === 2 ? [p("omsL"), "", p("omsR")] : [p("rcsL"), p("rcsF"), p("rcsR")];
+  // (its oxidizer and its fuel are drawn together: one figure for both; « LOWEST »: the lower of a side's)
+  const low = (a: keyof MedsData["tanks"], b: keyof MedsData["tanks"]) => p(tanks[a].share <= tanks[b].share ? a : b);
+  if (sel === 2) return [low("rcsL", "omsL"), p("rcsF"), low("rcsR", "omsR")];
+  return sel > 2 ? [p("omsL"), "", p("omsR")] : [p("rcsL"), p("rcsF"), p("rcsR")];
 }
 
 /** All the windows' texts, by their strip's name; a window without its power, or its breaker, is dark. */
@@ -148,10 +154,13 @@ export function counterTexts(d: MedsData): Record<string, string> {
   const event = eventText(T, d.t);
   const mission = missionText(d.date, Number(P["kerr/mission-timer"] ?? 1) > 0 ? d.met : null);
   // (its dish on its boom out of the bay: the radar's)
-  const [range, rate] = radarTexts(d.systems.doors.ku > 0.98 && d.radar ? d.radar.range : null, d.radar?.rdot ?? 0);
+  const [range, rate] = radarTexts(
+    d.radar && radarHolds(d.systems.ku, radioWorld(d.systems, d.power)) ? d.radar.range : null,
+    d.radar?.rdot ?? 0,
+  );
   const [arm1, arm2, arm3] = armTexts(d.arm, Number(P[`${S}rms/parameter-selection-mode`] ?? 1), Number(P[`${S}rms/joint-sel-mode`] ?? 0));
   const [qtyLeft, qtyFwd, qtyRight] = on("rms-oms-qty-gauge")
-    ? quantityTexts(d.tanks, Number(P[`${S}oms-hardware/gauges/pressure-selector-switch`] ?? 0))
+    ? quantityTexts(d.tanks, Number(P[`${S}oms-hardware/gauges/tank-selector-switch`] ?? 0))
     : ["", "", ""];
   return {
     ...{ range, rate, arm1, arm2, arm3, qtyLeft, qtyFwd, qtyRight },
@@ -176,8 +185,9 @@ export class Counters implements DuDisplay<MedsData> {
   }
   draw(x: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, d: MedsData) {
     const T = counterTexts(d);
+    const lit = figureLevels(d.deck);
     // (the strips in the 4 096-wide atlas's texels: this cell's the last row's first)
     for (const [k, [X, Y, W, H]] of Object.entries(this.strips))
-      sevenSegments(x as Pen, T[k] ?? "", X % 1024, Y % 1024, W, H, ROOM[k] ?? 4);
+      sevenSegments(x as Pen, T[k] ?? "", X % 1024, Y % 1024, W, H, ROOM[k] ?? 4, /Fwd|^qty/.test(k) ? lit.fwd : lit.aft);
   }
 }

@@ -254,6 +254,8 @@ export class CraftFeed {
             bayAt: camera.arm.bay,
             arm: armProps(camera.arm.state),
             antenna: camera.orbiter.state.doors.ku,
+            probes: camera.orbiter.state.nav.probes,
+            gone: { arm: !!camera.arm.state.gone, ku: camera.orbiter.state.ku.gone },
             // (out from 300 m of the station to the latches)
             ring: camera.shuttleBay && !camera.docked && camera.dockInfo?.own === "shuttle" && camera.dockInfo.range < 300,
             groundSpeed: status?.speed ?? 0,

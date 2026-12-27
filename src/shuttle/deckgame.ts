@@ -12,6 +12,7 @@ import type { ArmState } from "./armdrive";
 import type { AbortMode } from "./aborts";
 import { CCTV, type CctvSource, sourceProp } from "./cctv";
 import type { DapButton } from "../controller/shuttleprop";
+import { DECK_LIGHT } from "./decklights";
 import { edgeOf, keyOf, type MedsPages } from "./du/pages";
 import type { Sight, SightMount } from "./sight";
 import frDeck from "./fr-deck";
@@ -23,6 +24,7 @@ import {
   at,
   cryoPress,
   CRYO,
+  controlled,
   dpsWorld,
   freonFlow,
   HYD,
@@ -42,6 +44,41 @@ const SIGHT_SWITCH = new RegExp(`^${S}electrical/hud/coas-pwr-(fwd|aft)-switch$`
 const DISPLAY_POWER = new RegExp(`^${S}electrical/hud/|^${S}light/hud-dim-`);
 /** the systems' switches (systems.ts) by their property, the momentary ones by theirs; the gauges' selectors, read here alone */
 const SWITCH_OF = Object.keys(SWITCHES).map((k) => [S + k, k] as const);
+/** those FlightGear keeps elsewhere */
+export const ELSEWHERE: Record<string, string> = {
+  "controls/shuttle/srb-separation-mode": "sep/srb-mode",
+  "controls/shuttle/et-separation-mode": "sep/et-mode",
+  "fdm/jsbsim/fcs/controller-power-cdr": "fcs/controller-power-cdr",
+  "fdm/jsbsim/fcs/controller-power-plt": "fcs/controller-power-plt",
+  "fdm/jsbsim/fcs/controller-power-aft": "fcs/controller-power-aft",
+  "controls/shuttle/ku-antenna-slew-rate": "ku/slew-rate",
+  "controls/shuttle/ku-function": "ku/function",
+  "controls/shuttle/ku-mode": "ku/mode",
+};
+/** its extra orbital engines' tanks, carried in the bay on a few flights alone */
+const KIT = new RegExp(`^${S}oms-hardware/(helium|tank)-kit-oms-valve-[AB]-status$`);
+/** the systems' switch a property is (null: none) */
+const switchOf = (prop: string): string | null =>
+  ELSEWHERE[prop] ?? (prop.startsWith(S) && prop.slice(S.length) in SWITCHES ? prop.slice(S.length) : null);
+/** what the flight displays read of the deck by themselves (du/data.ts, du/meds.ts, du/hud.ts): the ball's, the compass's, the air data's
+ *  and the radar altimeter's selectors, each display's brightness, the head-up displays' modes */
+const SHOWN = new RegExp(
+  `^${S}(adi/(attitude|error-range|rate-range|hsi-source|hsi-unit|hsi-mode|air-data)-select|navigation/rdr-altm|light/hud-bright-(cmd|plt)|dps/crt[lr]-sel)$|^sim/model/shuttle/controls/PFD/mode\\d+$|^controls/shuttle/Hud-cover-(cmd|plt)-show$`,
+);
+const HUD_MODE = new RegExp(`^${S}hud/mode-switch-(cdr|plt)$`);
+/** the lever between the seats' (« SPD BK/THROT »), whose hand it is in; the body flap's switch; the aft station's SENSE */
+export const LEVER = "fdm/jsbsim/fcs/throttle-cmd-norm";
+const BY_HAND = "controls/shuttle/man-sb-thrust-select";
+const FLAP = `${S}fcs/bodyflap-manual-switch`;
+const SENSE = `${S}fcs/sense-switch`;
+/** the landing system's thumbwheels: a click, one more or one less */
+const WHEEL = new RegExp(`^${S}navigation/channel([123])-(up|dn)$`);
+/** the lever's notches: a tenth each (FlightGear's list, 0…55, was its angle's) */
+export function leverNotches(controls: readonly DeckControl[]) {
+  const tenths = Array.from({ length: 11 }, (_, k) => String(k / 10));
+  for (const c of controls)
+    for (const a of c.actions) for (const b of a.bindings) if (b.property === LEVER && Array.isArray(b.value)) b.value = tenths;
+}
 const MOMENT_OF = Object.keys(MOMENTARY).map((k) => S + k);
 const SELECTOR = new RegExp(`^${S}(eclss|electrical)/gauges/[a-z0-9-]+-(switch|knob)$`);
 const FUNCTION = new RegExp(`^${S}dps/idp-function-switch(?:\\[(\\d)\\])?$`);
@@ -94,6 +131,21 @@ export interface ShuttleDeckGame {
     lost(): readonly number[];
     abort(mode: "rtls" | "tal" | "ato"): void;
     mode(): AbortMode | null;
+    /** « SRB SEP », « ET SEP » */
+    separate(what: "boosters" | "tank"): void;
+  };
+  /** « SPD BK/THROT »: its lever 0…1 as it stands, by hand (null: the computers'); the body flap's switch, by hand (null: its schedule) */
+  levers: {
+    byHand(): boolean;
+    at(): number;
+    take(lever: number | null): void;
+    flap(): -1 | 0 | 1 | null;
+    setFlap(way: -1 | 0 | 1 | null): void;
+    /** the aft station's sense now; as set by hand */
+    sense(): -1 | 0 | 1;
+    setSense(s: -1 | 0 | 1): void;
+    /** the attitude now kept for the ball (« ATT REF ») */
+    attRef(): void;
   };
   /** its systems (controller/orbiter.ts): as they stand, one of their switches moved, an avionics bay's bottle fired (1…3); how far its
    *  bay's doors are open 0…1; whether the main engines run */
@@ -102,11 +154,15 @@ export interface ShuttleDeckGame {
     power(): Power;
     set(id: string, v: number): void;
     discharge(bay: number): void;
+    /** the main engines' pipes dumped */
+    dump(): void;
     /** the backup computer engaged, disengaged; a display given to a computer */
     backup(on: boolean): void;
     give(gpc: number, crt: number): boolean;
     bayAt(): number;
     burning(): boolean;
+    /** a main engine's valves held by its lost hydraulics (0 the upper one, 1 the left, 2 the right) */
+    locked(engine: number): boolean;
   };
   /** its propulsion (controller/shuttleprop.ts) */
   prop: {
@@ -158,7 +214,7 @@ const RMS_SWITCHES = new Set([
   "drive-sel-exe",
   "direct-drive-switch",
   "auto-switch",
-  ...[1, 2, 3, 4].map((k) => `retention-release-${k}-switch`),
+  ...[1, 2, 3, 4, 5].map((k) => `retention-release-${k}-switch`),
 ]);
 const rmsOf = (prop: string) => (prop.startsWith(RMS) && RMS_SWITCHES.has(prop.slice(RMS.length)) ? prop.slice(RMS.length) : null);
 
@@ -194,6 +250,18 @@ const CALLS: Record<string, (g: ShuttleDeckGame, P: Props, a: (number | string)[
     else g.say(t("Drag chute: not out"));
   },
   "master_alarm_mngr.unset_alarm": (g) => g.silence(),
+  coas_att_ref: (g) => g.levers.attRef(),
+  // (said by their switch itself, or their button — pushed — moved with them)
+  "air_data_system.update_adta_status": () => {},
+  hud_bright_mode: () => {},
+  bodyflap_up: () => {},
+  bodyflap_down: () => {},
+  force_external_tank_separate: () => {},
+  fuel_dump_start: (g) => g.systems.dump(),
+  ku_antenna_slew_loop: () => {},
+  "antenna_manager.set_quadrant": () => {},
+  "antenna_manager.ku_antenna_search_init": () => {},
+  "antenna_manager.ku_antenna_search_end": () => {},
   coas_look: (g, _P, [at]) => g.sight.look(at === "aft" ? "aft" : "fwd"),
   "coas_device.toggle_filter": (g) => void (g.sight.state().filter = !g.sight.state().filter),
   "coas_device.increase_brightness": (g) => g.sight.state().dim(0.1),
@@ -228,7 +296,11 @@ const pushed = (object: string): ((g: ShuttleDeckGame) => void) | null => {
   if (/^button_(pitch|roll-yaw)_css_(cmd|plt)$/.test(object)) return (g) => g.auto() && g.setAuto(false);
   // (the three master alarm buttons: FlightGear's script on them is not in their bindings — they did nothing until N10)
   if (/^button_master-alarm_(cmd|plt|pbs)$/.test(object)) return (g) => g.silence();
-  if (/^button_sb_(cmd|plt)$/.test(object)) return (g) => g.setBrake(g.brake() > 0 ? 0 : 1);
+  // (« SPD BK/THROT », « BODY FLAP »: the computers', or by hand — the lever, the switch where they are)
+  if (/^button_sb_(cmd|plt)$/.test(object)) return (g) => g.levers.take(g.levers.byHand() ? null : g.levers.at());
+  if (/^button_bf_(cmd|plt)$/.test(object)) return (g) => g.levers.setFlap(g.levers.flap() === null ? 0 : null);
+  if (object === "button_srb_sep") return (g) => g.climb.separate("boosters");
+  if (object === "button_et_sep") return (g) => g.climb.separate("tank");
   return null;
 };
 
@@ -292,13 +364,40 @@ export function shuttleChanged(g: ShuttleDeckGame, prop: string, v: number): boo
   const key = prop.slice(S.length);
   const relay = prop.startsWith(S) ? MOMENTARY[key] : undefined;
   if (relay) {
+    // (their relays take their electricity from the control buses)
+    if (!controlled(g.systems.state(), g.systems.power()) && !/cont-bus/.test(relay)) {
+      g.say(t("No control bus: its relay does not move (panel R1)"));
+      return true;
+    }
     g.systems.set(relay, at(g.systems.state(), relay) ? 0 : 1);
     return true;
   }
-  if (prop.startsWith(S) && key in SWITCHES) {
-    g.systems.set(key, v);
+  const sw = switchOf(prop);
+  if (sw) {
+    g.systems.set(sw, v);
     return true;
   }
+  if (prop === LEVER || prop === BY_HAND) {
+    // (the lever moved takes it, as its takeover button does)
+    g.levers.take(prop === LEVER ? v : v ? g.levers.at() : null);
+    return true;
+  }
+  if (prop === FLAP) {
+    g.levers.setFlap(Math.sign(v) as -1 | 0 | 1);
+    return true;
+  }
+  if (prop === SENSE) {
+    g.levers.setSense(Math.sign(v) as -1 | 0 | 1);
+    return true;
+  }
+  const wheel = WHEEL.exec(prop);
+  if (wheel) {
+    const id = `navigation/mls-channel-set-pos${wheel[1]}`;
+    g.systems.set(id, (at(g.systems.state(), id) + (wheel[2] === "up" ? 1 : 9)) % 10);
+    return true;
+  }
+  if (HUD_MODE.test(prop)) return true;
+  if (SHOWN.test(prop) || DECK_LIGHT.test(prop) || HATCH.test(prop)) return true;
   for (const m of [0, 1] as const)
     if (prop === sourceProp(m)) {
       g.tv.select(m, CCTV[v] ?? "auto");
@@ -344,7 +443,7 @@ export function shuttleChanged(g: ShuttleDeckGame, prop: string, v: number): boo
     if ((v === 2) !== g.prop.noYaw()) g.prop.setNoYaw(v === 2);
     return true;
   }
-  if (prop === `${GAUGES}pressure-selector-switch` || prop === ABORT_SWITCH) return true;
+  if (prop === `${GAUGES}pressure-selector-switch` || prop === `${GAUGES}tank-selector-switch` || prop === ABORT_SWITCH) return true;
   return DISPLAY_POWER.test(prop);
 }
 
@@ -353,6 +452,7 @@ function systemsSync(g: ShuttleDeckGame, P: Props) {
   const X = g.systems.state(),
     W = g.systems.power();
   for (const [prop, k] of SWITCH_OF) P[prop] = at(X, k);
+  for (const prop in ELSEWHERE) P[prop] = at(X, ELSEWHERE[prop]!);
   for (const prop of MOMENT_OF) P[prop] = 0.5;
   const dark = W.main.every((v) => v < 20);
   P[`${S}electrical/total-available-power-kW`] = dark ? 0 : 21;
@@ -430,7 +530,8 @@ function systemsSync(g: ShuttleDeckGame, P: Props) {
     P[`${S}mps/${e}/data-path`] = 1;
     P[`${S}mps/${e}/engine-operational`] = Number(P[`${S}mps/${e}/run-cmd`] ?? 1);
     P[`${S}mps/${e}/engine-running-redline`] = g.systems.burning() ? 1 : 0;
-    P[`${S}mps/${e}/lockup`] = 0;
+    // (the deck's engines: left, right, centre)
+    P[`${S}mps/${e}/lockup`] = g.systems.locked(e === "engine" ? 1 : e === "engine[1]" ? 2 : 0) ? 1 : 0;
   }
 }
 
@@ -449,7 +550,7 @@ function armSync(g: ShuttleDeckGame, P: Props) {
   set("ready-to-latch", A.q.every((x) => Math.abs(x) < 0.01) ? 1 : 0);
   set("soft-stop", A.stop ? 1 : 0);
   set("payload-ready-to-latch", A.load === "berth" || A.latch === 1 ? 1 : 0);
-  for (const k of [1, 2, 3, 4]) {
+  for (const k of [1, 2, 3, 4, 5]) {
     set(`retention-release-${k}-switch`, 1 - A.latchWant);
     set(`retention-latch-${k}-pos`, 1 - A.latch);
   }
@@ -467,6 +568,32 @@ function timerSync(g: ShuttleDeckGame, P: Props) {
   if (T.byHand) return;
   P[`${S}timer/event-tmr-mode`] = T.mode === "down" ? 1 : 2;
   P[`${S}timer/event-tmr-cntrl`] = T.running ? 2 : 1;
+}
+
+/** The levers, the flap, the separations' buttons, the thumbwheels' springs, the head-up displays' declutter. */
+function leversSync(g: ShuttleDeckGame, P: Props) {
+  const L = g.levers,
+    X = g.systems.state();
+  P[LEVER] = Math.round(L.at() * 10) / 10;
+  P[BY_HAND] = L.byHand() ? 1 : 0;
+  P[`${S}ap/automatic-sb-control`] = L.byHand() ? 0 : 1;
+  const f = L.flap();
+  P[FLAP] = f ?? 0;
+  P["controls/shuttle/button_bf_mode"] = f === null ? 0 : 1;
+  P[SENSE] = L.sense();
+  P["controls/shuttle/srb-separation"] = P["controls/shuttle/et-separation"] = 0;
+  for (const k of [1, 2, 3]) P[`${S}navigation/channel${k}-up`] = P[`${S}navigation/channel${k}-dn`] = 0;
+  // (its battery of probes: under way, the displays' own reading — du/data.ts)
+  P[`${S}navigation/air-data-left-pos`] = X.nav.probes[0];
+  P[`${S}navigation/air-data-right-pos`] = X.nav.probes[1];
+  // (« DCLT » springs back to NORM, one level more each time, then all of it again)
+  for (const k of ["cdr", "plt"]) {
+    const p = `${S}hud/mode-switch-${k}`,
+      n = `kerr/hud-declutter-${k}`;
+    if (Number(P[p] ?? 1) !== 0) continue;
+    P[p] = 1;
+    P[n] = (Number(P[n] ?? 0) + 1) % 4;
+  }
 }
 
 /** The game's state on the deck's switches and lamps: once a frame. */
@@ -496,7 +623,7 @@ export function shuttleDeckSync(g: ShuttleDeckGame, P: Props) {
   P[BAY] = g.bay() ? 1 : Number(P[BAY] ?? 0) > 0 ? 0 : (P[BAY] ?? 0);
   P[`${S}ap/automatic-pitch-control`] = P[`${S}ap/automatic-roll-control`] = g.auto() ? 1 : 0;
   P[`${S}ap/css-pitch-control`] = P[`${S}ap/css-roll-control`] = g.auto() ? 0 : 1;
-  P[`${S}ap/automatic-sb-control`] = g.brake() > 0 && !g.auto() ? 0 : 1;
+
   P[`${S}light/console-eff-norm-panel-left`] = Math.round(g.light() * 10) / 10;
   // (an abort begun elsewhere — the card, TARS, the guidance: its place on the knob)
   const mode0 = g.climb.mode();
@@ -507,6 +634,7 @@ export function shuttleDeckSync(g: ShuttleDeckGame, P: Props) {
   sightSync(g.sight.state(), P);
   armSync(g, P);
   timerSync(g, P);
+  leversSync(g, P);
   for (const m of [0, 1] as const) P[sourceProp(m)] = CCTV.indexOf(g.tv.source(m));
   g.pages.give ??= (gpc, crt) => g.systems.give(gpc, crt);
   g.pages.item ??= (n) => shuttleItem(g, Number(P[`${S}dps/major-mode`] ?? 0), n);
@@ -589,11 +717,19 @@ export function shuttleWired(c: DeckControl): boolean {
               b.property === ENTRY_MODE ||
               b.property === ABORT_SWITCH ||
               b.property === `${GAUGES}pressure-selector-switch` ||
+              b.property === `${GAUGES}tank-selector-switch` ||
               b.property === ARM.left ||
               b.property === ARM.right ||
               VALVE_OF.has(b.property) ||
               rmsOf(b.property) !== null ||
-              (b.property.startsWith(S) && (b.property.slice(S.length) in SWITCHES || b.property.slice(S.length) in MOMENTARY)) ||
+              switchOf(b.property) !== null ||
+              (b.property.startsWith(S) && b.property.slice(S.length) in MOMENTARY) ||
+              [LEVER, BY_HAND, FLAP, SENSE].includes(b.property) ||
+              WHEEL.test(b.property) ||
+              HUD_MODE.test(b.property) ||
+              SHOWN.test(b.property) ||
+              DECK_LIGHT.test(b.property) ||
+              HATCH.test(b.property) ||
               SELECTOR.test(b.property) ||
               TIMER.test(b.property) ||
               OURS.test(b.property) ||
@@ -627,5 +763,6 @@ export function shuttleTip(c: DeckControl, P: Props): { name: string; state: str
   const place = at ?? (c.type === "knob" ? String(Math.round(v * 100) / 100) : "");
   if (HATCH.test(prop)) return { name, state: t("Click: open or shut"), key: null };
   const key = /gear_down/i.test(o) || /gear_down/.test(c.actions[0]?.bindings.map((b) => b.script ?? "").join() ?? "") ? "G" : null;
-  return { name, state: [place, shuttleWired(c) ? "" : t("Its system is not simulated yet")].filter(Boolean).join(" · "), key };
+  const none = KIT.test(prop) ? t("Not fitted: no extra tanks in the bay") : t("Its system is not simulated yet");
+  return { name, state: [place, shuttleWired(c) ? "" : none].filter(Boolean).join(" · "), key };
 }

@@ -45,6 +45,14 @@ export class ShuttleFlight {
   chute: ChutePhase = "stowed";
   /** seconds in that phase */
   chuteT = 0;
+  /** « SPD BK/THROT » by hand: the lever between the seats' (0 the engines at their least, the speed brake full out … 1) */
+  byHand = false;
+  lever = 1;
+  /** the body flap by hand: where it is asked [rad] (null: its schedule's); its switch (1 UP, −1 DOWN) */
+  flapHand: number | null = null;
+  flapSwitch: -1 | 0 | 1 = 0;
+  /** when its dead hand controllers were last told of [ms] */
+  toldHands = Number.NEGATIVE_INFINITY;
 
   /** Fires the chute's mortar — true when it did: on the wheels, under its speed, not yet used. */
   deploy(mains: boolean, speed: number): boolean {
@@ -84,9 +92,13 @@ export class ShuttleFlight {
     const pace = i.hydraulics ?? 1;
     const go = (pace * i.dt) / SPEED_BRAKE_S;
     this.brake += Math.min(Math.max(i.brake - this.brake, -go), go);
-    const want = this.flapWanted(i);
-    if (this.flap === null) this.flap = want;
     const bf = pace * BODY_FLAP.rate * i.dt;
+    if (this.flapSwitch) {
+      const to = (this.flapHand ?? this.flap ?? 0) + (this.flapSwitch > 0 ? -bf : bf);
+      this.flapHand = Math.min(Math.max(to, BODY_FLAP.up), BODY_FLAP.down);
+    }
+    const want = this.flapHand ?? this.flapWanted(i);
+    if (this.flap === null) this.flap = want;
     this.flap += Math.min(Math.max(want - this.flap, -bf), bf);
     this.chuteT += i.dt;
     if (this.chute === "mortar" && this.chuteT >= CHUTE.mortar) this.next("reefed");

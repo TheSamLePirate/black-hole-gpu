@@ -5,11 +5,12 @@
 // its SDR preview (H.264, BT.709). ffmpeg without drawtext here: the captions and cards drawn by ImageMagick, laid over as images —
 // white in SDR, at SDR white's PQ level (≈ 203 cd/m², grey 150) in the HDR master.
 //
-//   bun scripts/media/this-is-earth-montage.ts [--film this-is-earth|observatoire] --out <dir> <shot dir>…    (each dir: shots.json, film-hdr.mp4, film-sdr-apercu.mp4)
+//   bun scripts/media/this-is-earth-montage.ts [--film this-is-earth|observatoire|atlantis…] [--sdr] [--music <dir>] --out <dir> <shot dir>…    (each dir: shots.json, film-hdr.mp4, film-sdr-apercu.mp4)
 import { existsSync, mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { $ } from "bun";
 import { x265Hdr10Params } from "../../src/hdr10";
+import { type FilmSound, filmSound } from "./montage-sound";
 
 const args = process.argv.slice(2);
 const outAt = args.indexOf("--out");
@@ -17,7 +18,17 @@ if (outAt < 0) throw Error("--out <dir> required");
 const OUT = resolve(args[outAt + 1]);
 const filmAt = args.indexOf("--film");
 const FILM_ID = filmAt < 0 ? "this-is-earth" : args[filmAt + 1];
-const flagged = new Set([outAt, outAt + 1, ...(filmAt < 0 ? [] : [filmAt, filmAt + 1])]);
+const musicAt = args.indexOf("--music");
+const MUSIC = musicAt < 0 ? "remote-results/music" : resolve(args[musicAt + 1]);
+/** a test's films (SDR alone: film.mp4) cut before the real ones are filmed */
+const SDR_ONLY = args.includes("--sdr");
+const flagged = new Set([
+  outAt,
+  outAt + 1,
+  ...(filmAt < 0 ? [] : [filmAt, filmAt + 1]),
+  ...(musicAt < 0 ? [] : [musicAt, musicAt + 1]),
+  args.indexOf("--sdr"),
+]);
 const SOURCES = args.filter((_, i) => !flagged.has(i)).map((d) => resolve(d));
 mkdirSync(join(OUT, "cards"), { recursive: true });
 
@@ -146,7 +157,45 @@ const EDMUNDS_DOC_CUT: Cut = [
   { name: "nuit", title: "LA FACE DE LA NUIT", line: "Au-delà du terminateur, K2 ne se lève jamais" },
   { name: "fin", title: "", line: "" },
 ];
+// « ATLANTIS » (Sam, 27 Dec 2026: « un film promo parfait, documentaire, sur la navette spatiale, les lancements, les missions ») —
+// promo-shuttle.e2e.test.ts's six chapters: a launch at dawn, one by day, Hubble (STS-125), the station and the landing (STS-135).
+const ATLANTIS_CUT: Cut = [
+  { name: "pas-1", title: "KENNEDY, PAS DE TIR 39A", line: "Floride — un peu avant l’aube" },
+  { name: "pas-2", title: "ATLANTIS", line: "L’une des cinq navettes qui ont volé dans l’espace, de 1981 à 2011" },
+  { name: "pas-3", title: "LE BRAS DE L’ÉQUIPAGE", line: "La dernière passerelle avant l’espace" },
+  { name: "pas-4", title: "À BORD", line: "Cinq calculateurs, et plus de mille interrupteurs", next: "fade" },
+  { name: "pas-5", title: "T – 6 SECONDES", line: "Les trois moteurs s’allument l’un après l’autre", next: "cut", capIn: 6.2 },
+  { name: "pas-6", title: "DÉCOLLAGE", line: "Deux mille tonnes quittent le sol", next: "cut", capIn: 2.2 },
+  { name: "pas-7", title: "", line: "", next: "cut" },
+  { name: "pas-8", title: "MACH 1", line: "L’air se condense autour du réservoir", next: "fadeblack", capIn: 1.4 },
+  { name: "montee-1", title: "DEUX MINUTES", line: "45 km d’altitude — les boosters ont brûlé mille tonnes de poudre", next: "cut" },
+  { name: "montee-2", title: "", line: "" },
+  { name: "montee-3", title: "HUIT MINUTES ET DEMIE", line: "Près de 28 000 km/h — les moteurs s’éteignent", next: "cut" },
+  { name: "montee-4", title: "LE RÉSERVOIR", line: "La seule grande pièce qui ne revient jamais", next: "fadeblack" },
+  { name: "hubble-1", title: "HUBBLE", line: "Mission STS-125, mai 2009 — la cinquième et dernière visite" },
+  { name: "hubble-2", title: "LE BRAS ROBOTIQUE", line: "Quinze mètres, six articulations", next: "cut" },
+  { name: "hubble-3", title: "", line: "", next: "cut" },
+  { name: "hubble-4", title: "ONZE TONNES", line: "Déposées dans la soute, au centimètre près" },
+  { name: "hubble-5", title: "", line: "", next: "cut" },
+  { name: "hubble-6", title: "CINQ SORTIES DANS L’ESPACE", line: "Pour le réparer. Il observe toujours", next: "fadeblack" },
+  { name: "iss-1", title: "LA STATION SPATIALE", line: "Mission STS-135, juillet 2011 — le dernier vol d’une navette" },
+  { name: "iss-2", title: "LE RETOURNEMENT", line: "Elle montre son bouclier : l’équipage de la station le photographie" },
+  { name: "iss-3", title: "", line: "", next: "cut" },
+  { name: "iss-4", title: "", line: "", next: "cut" },
+  { name: "iss-5", title: "LE CONTACT", line: "Trois centimètres par seconde" },
+  { name: "iss-6", title: "AMARRÉE", line: "Deux vaisseaux, une seule orbite", next: "fadeblack" },
+  { name: "rentree-1", title: "LA RENTRÉE", line: "Jusqu’à 1 650 °C sur le nez et les bords d’attaque" },
+  { name: "rentree-2", title: "", line: "", next: "fade" },
+  { name: "rentree-3", title: "UN PLANEUR", line: "Sans moteur : une seule approche", next: "fade" },
+  { name: "piste-1", title: "KENNEDY", line: "21 juillet 2011, avant l’aube", next: "cut" },
+  { name: "piste-2", title: "", line: "", next: "cut" },
+  { name: "piste-3", title: "", line: "", next: "fade" },
+  { name: "piste-4", title: "ROUES ARRÊTÉES", line: "Après 135 vols, trente ans de navettes s’achèvent" },
+  { name: "piste-5", title: "", line: "" },
+];
 type Film = {
+  /** its sound: the game's under each shot, the music, the radio (none: a silent master, as the first films) */
+  sound?: FilmSound;
   cut: Cut;
   title: string;
   out: string;
@@ -231,6 +280,44 @@ const FILMS: Record<string, Film> = {
     ],
   },
 };
+FILMS.atlantis = {
+  cut: ATLANTIS_CUT,
+  title: "ATLANTIS",
+  out: "atlantis",
+  capY: 0,
+  end: ["135 VOLS · 355 PERSONNES", "À la mémoire des équipages de Challenger et de Columbia"],
+  titleSize: 120,
+  sound: {
+    music: [
+      { theme: "orbit-drift", from: "pas-1", to: "pas-4", db: -7, fadeIn: 3, fadeOut: 4 },
+      { theme: "endurance", from: "montee-1", to: "montee-4", db: -9, fadeIn: 3, fadeOut: 3 },
+      { theme: "event-horizon", from: "hubble-1", to: "hubble-6", db: -7, fadeIn: 2, fadeOut: 3 },
+      { theme: "docking", from: "iss-1", to: "iss-6", db: -8, fadeIn: 2, fadeOut: 3 },
+      { theme: "endurance", from: "rentree-1", to: "piste-1", db: -10, at: 20, fadeIn: 3, fadeOut: 4 },
+      { theme: "orbit-drift", from: "piste-3", to: "piste-5", db: -6, fadeIn: 3, fadeOut: 14 },
+    ],
+    radio: [
+      { shot: "pas-4", at: 1.2, id: "capcom", text: "Atlantis, close and lock your visors. Have a great flight." },
+      { shot: "pas-5", at: 1.0, id: "flight", text: "Ten. Nine. Eight. Seven. We have a go for main engine start." },
+      { shot: "pas-6", at: 1.0, id: "flight", text: "Booster ignition, and lift-off of space shuttle Atlantis." },
+      { shot: "pas-6", at: 10.5, id: "cdr", text: "Houston, Atlantis. Roll program." },
+      { shot: "pas-6", at: 13.4, id: "capcom", text: "Roger roll, Atlantis." },
+      { shot: "pas-8", at: 2.2, id: "capcom", text: "Atlantis, go at throttle up." },
+      { shot: "montee-3", at: 1.0, id: "cdr", text: "Houston, Atlantis. MECO." },
+      { shot: "hubble-3", at: 3.4, id: "cdr", text: "Houston, Atlantis. Hubble has arrived on board." },
+      { shot: "iss-5", at: 4.6, id: "cdr", text: "Houston, Station. Capture confirmed." },
+      { shot: "piste-4", at: 1.0, id: "cdr", text: "Houston, Atlantis. Wheels stop." },
+    ],
+  },
+  credits: [
+    "Toutes les images sont rendues par le moteur du jeu, en WebGPU, image par image ; les vols sont pilotés par ses autopilotes",
+    "Les voix de la radio sont synthétiques, et leurs phrases reconstituées",
+    "",
+    "La navette : FlightGear, SpaceShuttle (GPL v2) · son poste de pilotage : Chris Kuhn (CC BY 3.0)",
+    "Chiffres et déroulé : NASA · orbite de la station : CelesTrak",
+    "Relief et images : USGS · ETOPO 2022 (NOAA) · Copernicus Sentinel-2 (ESA WorldCover, EOX) · © OpenStreetMap contributors (ODbL)",
+  ],
+};
 const FILM = FILMS[FILM_ID];
 if (!FILM) throw Error(`--film ${FILM_ID}: one of ${Object.keys(FILMS).join(", ")}`);
 const CUT = FILM.cut;
@@ -245,10 +332,13 @@ const CAP_S = 3.6; // its length [s]
 // (the shots: which source film holds each, its frames — shots.json's first…last, 1-based)
 type Src = { dir: string; shots: { name: string; frames: number[] }[]; peak: number };
 const srcs: Src[] = [];
+/** a source's SDR film: an HDR film's preview, or the film itself */
+const sdrFile = (dir: string) => (existsSync(join(dir, "film-sdr-apercu.mp4")) ? "film-sdr-apercu.mp4" : "film.mp4");
 for (const dir of SOURCES) {
   const shots = (await Bun.file(join(dir, "shots.json")).json()).shots as Src["shots"];
   const cuts = await Bun.file(join(dir, "cuts.json")).json();
-  for (const f of ["film-hdr.mp4", "film-sdr-apercu.mp4"]) if (!existsSync(join(dir, f))) throw Error(`${dir}: ${f} missing`);
+  for (const f of SDR_ONLY ? [sdrFile(dir)] : ["film-hdr.mp4", "film-sdr-apercu.mp4"])
+    if (!existsSync(join(dir, f))) throw Error(`${dir}: ${f} missing`);
   srcs.push({ dir, shots, peak: cuts.render?.hdr?.peakNits ?? 1000 });
 }
 const where = CUT.map((c) => {
@@ -400,11 +490,30 @@ const TOTAL = CRED_AT + CRED_S + 0.5;
 const TITLE_AT = HEAD + 0.6;
 const TITLE_S = 4.2;
 
+// (the sound, once for both masters: each shot's own, crossfaded with the picture; the music; the radio)
+const SOUND = FILM.sound
+  ? await filmSound({
+      sound: FILM.sound,
+      shots: where.map((w, i) => ({
+        name: w.name,
+        wav: join(srcs[w.src].dir, "film.wav"),
+        from: w.a / FPS,
+        at: starts[i],
+        s: (w.b - w.a + 1) / FPS,
+        fadeIn: i === 0 ? 1.6 : Math.max(overlap(where[i - 1].next), 0.03),
+        fadeOut: i === where.length - 1 ? 1.4 : Math.max(overlap(w.next), 0.03),
+      })),
+      total: TOTAL,
+      fps: FPS,
+      out: join(OUT, "sound"),
+      music: MUSIC,
+    })
+  : null;
+
 async function master(kind: "hdr" | "sdr") {
-  const file = kind === "hdr" ? "film-hdr.mp4" : "film-sdr-apercu.mp4";
   const pix = kind === "hdr" ? "yuv420p10le" : "yuv420p";
   const inputs: string[] = [];
-  for (const s of srcs) inputs.push("-i", join(s.dir, file));
+  for (const s of srcs) inputs.push("-i", join(s.dir, kind === "hdr" ? "film-hdr.mp4" : sdrFile(s.dir)));
   const cards: { png: string; at: number; s: number }[] = [
     { png: `${kind}-title.png`, at: TITLE_AT, s: TITLE_S },
     ...CUT.flatMap((c, i) =>
@@ -427,7 +536,9 @@ async function master(kind: "hdr" | "sdr") {
   // (each source split into its shots)
   for (const [si] of srcs.entries()) {
     const mine = where.map((w, i) => ({ w, i })).filter((x) => x.w.src === si);
-    g.push(`[${si}:v]format=${pix},split=${mine.length}${mine.map((x) => `[r${x.i}]`).join("")}`);
+    g.push(
+      `[${si}:v]format=${pix}${SDR_ONLY ? ",scale=1920:1080:flags=lanczos,setsar=1" : ""},split=${mine.length}${mine.map((x) => `[r${x.i}]`).join("")}`,
+    );
     for (const { w, i } of mine)
       g.push(
         `[r${i}]trim=start_frame=${w.a}:end_frame=${w.b + 1},setpts=PTS-STARTPTS,settb=AVTB${w.hold ? `,tpad=stop_mode=clone:stop_duration=${w.hold}` : ""}[s${i}]`,
@@ -496,13 +607,15 @@ async function master(kind: "hdr" | "sdr") {
           "-colorspace",
           "bt709",
         ];
-  await $`ffmpeg -v error -y ${inputs} -/filter_complex ${graph} -map [out] -r ${FPS} ${enc} -movflags +faststart ${out}`;
+  const sound = SOUND ? ["-i", SOUND] : [];
+  const mapped = SOUND ? ["-map", `${srcs.length + cards.length}:a`, "-c:a", "aac", "-b:a", "256k"] : [];
+  await $`ffmpeg -v error -y ${inputs} ${sound} -/filter_complex ${graph} -map [out] ${mapped} -r ${FPS} ${enc} -movflags +faststart ${out}`;
   const p =
     await $`ffprobe -v error -count_frames -select_streams v -show_entries stream=nb_read_frames,width,height,pix_fmt,color_transfer -of json ${out}`.json();
   console.log(kind, JSON.stringify(p.streams[0]), `${TOTAL.toFixed(2)} s expected`);
   return out;
 }
-const which = process.env.TIE_ONLY;
+const which = SDR_ONLY ? "sdr" : process.env.TIE_ONLY;
 if (!which || which === "sdr") await master("sdr");
 if (!which || which === "hdr") await master("hdr");
 await Bun.write(

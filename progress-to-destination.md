@@ -25,12 +25,12 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 27 déc. 00:05 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 27 déc. 01:30 UTC)
 
-**Navette spatiale (25 déc., branche `feat/navette`, pas encore dans `main`)** — l'orbiteur est dans le jeu et à l'écran-titre : en orbite, soute ouverte ou
+**Navette spatiale (25 déc., dans `main` depuis le 27 déc.)** — l'orbiteur est dans le jeu et à l'écran-titre : en orbite, soute ouverte ou
 fermée, et il **plane de Mach 2,5 à l'arrêt** avec une aérodynamique tirée des essais en soufflerie de la NASA (Edwards, KSC ; parachute). Elle **revient
 d'orbite toute seule jusqu'à l'arrêt**, ou à la main en suivant l'anneau, par le vrai guidage de rentrée. **Son poste de pilotage est complet** : 872 commandes
-cliquables, onze écrans, la visée tête haute ; 540 commandes agissent sur le jeu, les autres le disent. **Ses systèmes vivent** (26 déc.) : piles à combustible,
+cliquables, dont 868 agissent sur le jeu, onze écrans, la visée tête haute, ses treize lampes. **Ses systèmes vivent** (26 déc.) : piles à combustible,
 hydraulique, refroidissement, cabine, cinq calculateurs, alarmes et pannes, tenus par un mécanicien de bord ou par vous. **En orbite, elle a ses vrais
 moteurs** : 2 OMS et 44 propulseurs aux chiffres de la NASA, cinq réservoirs, 42 vannes, son pilote automatique orbital ; la rentrée ne vole plus qu'avec eux. Au siège, il coûte moins
 que celui de l'A320 (22,4 contre 35,3 ms de GPU de bout en bout, M1 Max). **Elle se tient sur son pas de tir** : 39A et 39B aux cotes de la NASA, tours et bras
@@ -383,6 +383,23 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
   Worker : 1,20 Mo, un seul script.
 - **Preuves.** `tests/build-entries.test.ts` construit chacun des 17 scripts et refuse un CSS ou un fichier de `src/ui/` : il échoue avec l'ancien
   import, passe avec le nouveau. `build-pages.ts` complet passé en local ; explorateurs touchés reprouvés. Aucun e2e, aucune mesure en jeu.
+
+### 2026-12-27 01:30 UTC — La navette (N30 à N32) : les derniers panneaux du poste branchés
+
+- **Contribution** (§19, expérience complète) : un poste entièrement jouable. **868 commandes sur 872 agissent** (615 au dernier lot) ; les quatre
+  autres sont les vannes de réservoirs que cette navette n'emporte pas.
+- **Navigation, leviers, écrans de vol (N30)** : la navette vole là où elle croit être ; ses aides coupées, elle se pose à côté de la piste. Levier de
+  poussée et d'aérofrein, volet, séparations à la main. Une donnée absente se dit : drapeau rouge, « OFF ». Les chiffres de la visée ne traînent plus sur
+  les montants. `src/shuttle/navigation.ts`, `src/controller/shuttle.ts`.
+- **Électricité, réservoirs, hélium, radios, pyrotechniques (N31)** : Houston se tait si ses radios sont coupées. `src/shuttle/radios.ts`, `systems.ts`.
+- **Un moteur principal sans hydraulique garde sa puissance**, bloquée ; les deux autres réduisent pour lui à 3 g, et l'orbite est atteinte
+  (`shuttle-levers`, 3,53 g au plus). `src/controller/ascent.ts` `lockUps`.
+- **106 légendes de panneaux encore empâtées** réécrites ; des lettres et chiffres isolés, minuscules, le restent.
+- **Lampes du poste (N32)** : treize projecteurs et neuf zones de légendes, chacun à son bouton. `src/shuttle/decklights.ts`, `ship.wgsl` `deckLamps`.
+- **Preuves** : tests unitaires de la navette ; `orbiter-explore` avec un second alphabet, ORB-11 et ORB-12 et leurs défauts injectés ; e2e `shuttle-levers`
+  (nouveau), `shuttle`, `shuttle-computers`, `shuttle-systems`, `cockpit-labels`, `a320-deck` sur M1 Max. Coût des lampes : dans le bruit (M1 Max, vue figée).
+- **Non fait** : aucun essai sur kerr-mini (réservé à la session SOHO) ; pas de zone sans relais satellite ; aucune centrale ne tombe en panne toute seule.
+- **Suite** : les derniers restes de la navette, son film, puis le H145.
 
 ### 2026-12-27 00:35 UTC — La navette spatiale dans `main` (N0 à N29, un seul commit)
 

@@ -56,8 +56,8 @@ Le cours pas à pas : [VOL-VAISSEAUX.md](VOL-VAISSEAUX.md), leçons 8 bis et sui
 | **Hubble** | la scène « La navette et Hubble » et sa carte « Bras robotique » |
 | **Le retour** | **⇧G** : de l'orbite à l'arrêt sur la piste ; **⇧F4** : à la main, guidé ; **G** le train, **⇧P** l'aérofrein, **P** le parachute |
 
-Elle se pose en planeur, sans moteur et sans seconde chance : la finale descend à 20°. Son poste compte 872 commandes ; l'infobulle de
-celles dont le système n'est pas encore simulé le dit.
+Elle se pose en planeur, sans moteur et sans seconde chance : la finale descend à 20°. Son poste compte 872 commandes, et 868 agissent
+vraiment : l'infobulle dit ce que chacune fait et où elle est.
 
 ## Pour commencer
 

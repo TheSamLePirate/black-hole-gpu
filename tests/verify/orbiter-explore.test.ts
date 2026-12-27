@@ -10,10 +10,11 @@ import { explore, type ExploreAction } from "./explorer";
 
 // The Space Shuttle's systems on the REAL controller (docs/PLAN-NAVETTE-HELICOPTERES.md N10): every sequence of the crew's switches (the
 // deck's, __bh's and TARS's one entry), of the failures and their actions, of the payload bay, of the flight engineer on or off, of a save
-// loaded, of a minute, an hour, a day of them, on orbit and in the entry, judged by src/verify/orbiter-invariants.ts ORB-1…10. Then its
-// witnesses: each invariant sees the defect injected for it.
+// loaded, of a minute, an hour, a day of them, on orbit and in the entry, judged by src/verify/orbiter-invariants.ts ORB-1…12. The panels of
+// the navigation, the radios, the payload, the helium and the pyrotechnics (N30, N31) in an alphabet of their own. Then its witnesses: each
+// invariant sees the defect injected for it.
 
-setDefaultTimeout(300_000);
+setDefaultTimeout(600_000);
 const DEPTH = Number(process.env.ORBITER_DEPTH ?? 3);
 afterAll(resetFlights);
 
@@ -24,7 +25,8 @@ interface World {
 const step = (w: World, s: number, times = 1) => {
   const S = w.c.systemsOf("shuttle")!;
   for (let i = 0; i < times; i++) {
-    w.seen.before = structuredClone(w.c.orbiter.state) as OrbiterState;
+    // (judged on its last step alone: one copy for a day of them)
+    if (i === times - 1) w.seen.before = structuredClone(w.c.orbiter.state) as OrbiterState;
     // (the flight's own way: the failures' fixes timed, then the systems)
     S.t += s;
     for (const f of S.failures) if (!f.fixed && f.fixAt !== undefined && S.t >= f.fixAt) f.fixed = true;
@@ -124,6 +126,41 @@ const ACTIONS: ExploreAction<World>[] = [
   },
   { id: "wait:60", run: (w) => step(w, 10, 6) },
 ];
+/** the panels of N30 and N31, with what moves under them: a failure of the four computers, a cell's, a save, time */
+const PANELS: ExploreAction<World>[] = [
+  turn("navigation/gps-power-switch", 1, 0),
+  turn("navigation/tacan-sys1-switch", 3, 0),
+  turn("navigation/air-data-deploy-left-switch", 0, 1, 2),
+  turn("dummy/switch/cont-bus-pwr-mn-a", 1, 0),
+  turn("dummy/R1-panel-dummy/o2-man-valve-1", 1, 0),
+  turn("dummy/switch/o2-tank1-r-t", 0, 2),
+  turn("electrical/ac/ac-cont-1a", 1, 0),
+  turn("mps/engine/helium-interconnect-valve-status", 0, 1, -1),
+  turn("mps/helium-isolation-valve-Px-status", 0, 1),
+  turn("mps/LO2-manifold-valve-status", 0, 1),
+  turn("antenna/xpndr-sel-switch", 1, 0),
+  turn("ku/mode", 0, -1),
+  turn("ku/function", 0, 3),
+  turn("antenna/ku-antenna-slew-azimuth-cmd", 0, 1),
+  turn("mechanical/ku-antenna-deploy-switch", 0, 1),
+  turn("mechanical/ku-antenna-arm-switch", 0, 1),
+  turn("mechanical/ku-antenna-jett-switch", 0, 1),
+  turn("fcs/controller-power-cdr", 1, 0),
+  {
+    id: "imus",
+    run: (w) => {
+      const off = (w.c.orbiter.state.sw["navigation/imu1-switch"] ?? 1) !== 0;
+      for (const k of [1, 2, 3]) w.c.orbiterSwitch(`navigation/imu${k}-switch`, off ? 0 : 1);
+      w.seen.nominal = false;
+      step(w, 1);
+    },
+  },
+  ...ACTIONS.filter((a) => ["fail:gpcSet", "fail:fuelCell", "bay", "engineer", "save-load", "wait:60"].includes(a.id)),
+];
+const panelsKey = (w: World) => {
+  const S = w.c.orbiter.state;
+  return `${key(w)}${JSON.stringify([S.nav.probes.map((x) => round(x, 0.5)), S.nav.gps, S.nav.tacan, S.ku.gone, S.ku.track, round(S.ku.off, 5), S.voice, S.tripped, S.he.map((x) => round(x, 400)), round(S.doors.ku, 0.5)])}`;
+};
 /** the time an entry has, or an orbit */
 const WAITS: Record<"orbit" | "entry", ExploreAction<World>[]> = {
   orbit: [
@@ -179,6 +216,25 @@ describe("the Shuttle's systems, every sequence", () => {
     });
 });
 
+describe("the panels of its navigation, its radios, its payload, every sequence", () => {
+  for (const where of ["orbit", "entry"] as const)
+    test(`${where}: ${DEPTH} actions deep`, () => {
+      const r = explore<World>({
+        setup: begin(where),
+        actions: PANELS,
+        key: panelsKey,
+        before: (w) => structuredClone(w.c.orbiter.state),
+        check: (w, _action, before) => orbiterViolations(w.c.orbiter, { ...w.seen, before: (before as OrbiterState) ?? null }),
+        settle: (w) => step(w, 1),
+        depth: DEPTH,
+      });
+      console.log(`  panels, ${where}: ${r.states} states, ${r.transitions} transitions, ${(r.ms / 1000).toFixed(1)} s`);
+      expect(r.thrown).toEqual([]);
+      expect(r.counterexamples.slice(0, 5)).toEqual([]);
+      expect(r.states).toBeGreaterThan(300);
+    });
+});
+
 describe("its witnesses: each defect injected is seen", () => {
   const seenBy = (id: string, spoil: (w: World) => void, where: "orbit" | "entry" = "orbit") =>
     test(id, () => {
@@ -201,6 +257,20 @@ describe("its witnesses: each defect injected is seen", () => {
     step(w, 1);
   });
   seenBy("ORB-8", (w) => void (w.c.orbiter.state.sw["not/one"] = 1));
+  seenBy("ORB-11", (w) => {
+    w.c.orbiter.state.nav.tacan = [true, false, false];
+    w.c.orbiterSwitch("navigation/tacan-sys1-switch", 0);
+  });
+  seenBy("ORB-11", (w) => {
+    w.seen.before = structuredClone(w.c.orbiter.state);
+    w.c.orbiter.state.nav.err = [40, 0, 0];
+  });
+  seenBy("ORB-12", (w) => void (w.c.orbiter.state.voice.touch = false));
+  seenBy("ORB-12", (w) => {
+    w.seen.before = structuredClone(w.c.orbiter.state);
+    w.c.orbiter.state.pipes.lo2 = 100;
+  });
+  seenBy("ORB-12", (w) => void ((w.seen.before = structuredClone(w.c.orbiter.state)).ku.gone = true));
   seenBy("ORB-10", (w) => void (w.c.orbiter.effects.strings[1] = false));
   seenBy("ORB-10", (w) => void (w.c.orbiter.effects.fly = false));
   seenBy("ORB-10", (w) => void (w.c.orbiter.state.dps.gpcs[0]!.halt = true), "entry");

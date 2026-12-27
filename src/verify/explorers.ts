@@ -299,10 +299,13 @@ export const EXPLORERS: readonly ExplorerEntry[] = [
     file: "orbiter-explore.test.ts",
     title:
       "Les systèmes de la navette : piles, bus, APU et hydraulique, refroidissement, cabine, feu, portes ; chaque interrupteur, chaque panne " +
-      "et son remède, la soute, le mécanicien de bord, une sauvegarde, en orbite et en rentrée (ORB-1…8)",
+      "et son remède, la soute, le mécanicien de bord, une sauvegarde, en orbite et en rentrée ; la navigation, les radios, les " +
+      "réservoirs, l'hélium et les pyrotechniques dans un second alphabet (ORB-1…12)",
     lot: "N10",
     guards: [
       "src/shuttle/systems.ts",
+      "src/shuttle/navigation.ts",
+      "src/shuttle/radios.ts",
       "src/controller/orbiter.ts",
       "src/controller/systems.ts",
       "src/controller/shuttle.ts",

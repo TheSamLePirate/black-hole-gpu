@@ -55,8 +55,8 @@ in French: [VOL-VAISSEAUX.md](VOL-VAISSEAUX.md), lessons 8 bis and after.
 | **Hubble** | the scene “The Space Shuttle and Hubble” and its “Robot arm” card |
 | **The way home** | **⇧G**: from orbit to a stop on the runway; **⇧F4**: by hand, guided; **G** the gear, **⇧P** the speed brake, **P** the chute |
 
-It lands as a glider, with no engine and no second try: its final comes down at 20°. Its flight deck has 872 controls; the tooltip of those
-whose system is not simulated yet says so.
+It lands as a glider, with no engine and no second try: its final comes down at 20°. Its flight deck has 872 controls, and 868 of them
+really act: the tooltip says what each one is and where it stands.
 
 ## Getting in
 

@@ -115,6 +115,17 @@ function tape(
   text(x, name, px + w / 2, py - 24, 28, C.w, "center");
 }
 
+/** An instrument without its data: its box crossed out in red. */
+function flag(x: Ctx, px: number, py: number, w: number, h: number) {
+  x.fillStyle = "#000";
+  x.fillRect(px, py, w, h);
+  x.strokeStyle = C.r;
+  x.lineWidth = 5;
+  x.strokeRect(px, py, w, h);
+  line(x, C.r, 5, px, py, px + w, py + h);
+  line(x, C.r, 5, px + w, py, px, py + h);
+}
+
 /** The attitude ball: light above the horizon, dark under it, its pitch ladder and roll scale; its body rates on three sides. */
 function adi(x: Ctx, d: MedsData, cx: number, cy: number, R: number) {
   x.save();
@@ -122,10 +133,11 @@ function adi(x: Ctx, d: MedsData, cx: number, cy: number, R: number) {
   x.arc(cx, cy, R, 0, 2 * Math.PI);
   x.clip();
   x.translate(cx, cy);
-  x.rotate(-d.roll * D);
+  const B = d.ball;
+  x.rotate(-B.roll * D);
   const k = R / 42;
   // (a sphere seen from ahead: the pitch marks close up to its edge)
-  const at = (p: number) => ((-R * Math.sin(clamp(p - d.pitch, -90, 90) * D) * (k * 57.3)) / R) * 0.74;
+  const at = (p: number) => ((-R * Math.sin(clamp(p - B.pitch, -90, 90) * D) * (k * 57.3)) / R) * 0.74;
   const hz = at(0);
   x.fillStyle = "#c9cdd2";
   x.fillRect(-R, -2 * R, 2 * R, 2 * R + hz);
@@ -133,7 +145,7 @@ function adi(x: Ctx, d: MedsData, cx: number, cy: number, R: number) {
   x.fillRect(-R, hz, 2 * R, 3 * R);
   line(x, "#fff", 4, -R, hz, R, hz);
   for (let p = -90; p <= 90; p += 5) {
-    if (!p || Math.abs(p - d.pitch) > 50) continue;
+    if (!p || Math.abs(p - B.pitch) > 50) continue;
     const y = at(p),
       w = p % 10 ? 26 : 62,
       col = p > 0 ? "#14171a" : "#f2f2f2";
@@ -157,8 +169,8 @@ function adi(x: Ctx, d: MedsData, cx: number, cy: number, R: number) {
       l = a % 30 ? 10 : 18;
     line(x, C.w, a % 30 ? 2 : 4, cx + s * (R + 5), cy + c * (R + 5), cx + s * (R + 5 + l), cy + c * (R + 5 + l));
   }
-  const s = Math.sin(d.roll * D),
-    c = -Math.cos(d.roll * D);
+  const s = Math.sin(B.roll * D),
+    c = -Math.cos(B.roll * D);
   shape(
     x,
     C.w,
@@ -187,15 +199,15 @@ function adi(x: Ctx, d: MedsData, cx: number, cy: number, R: number) {
     if (along === "x") {
       line(x, C.w, 2, px - L, py, px + L, py);
       for (const n of [-1, -0.5, 0, 0.5, 1]) line(x, C.w, 3, px + n * L, py - 8, px + n * L, py + 8);
-      const q = px + clamp(v / 5, -1, 1) * L;
+      const q = px + clamp(v / d.scale.rate, -1, 1) * L;
       shape(x, C.g, q, py + 2, q - 11, py + 24, q + 11, py + 24);
     } else {
       line(x, C.w, 2, px, py - L, px, py + L);
       for (const n of [-1, -0.5, 0, 0.5, 1]) line(x, C.w, 3, px - 8, py + n * L, px + 8, py + n * L);
-      const q = py - clamp(v / 5, -1, 1) * L;
+      const q = py - clamp(v / d.scale.rate, -1, 1) * L;
       shape(x, C.g, px - 2, q, px - 24, q - 11, px - 24, q + 11);
     }
-    text(x, "5", along === "x" ? px + L + 16 : px, along === "x" ? py : py - L - 16, 20, C.w, "center");
+    text(x, String(d.scale.rate), along === "x" ? px + L + 16 : px, along === "x" ? py : py - L - 16, 20, C.w, "center");
   };
   rate(d.rates[0], "x", cx, cy - R - 42);
   rate(d.rates[1], "y", cx + R + 46, cy);
@@ -203,14 +215,14 @@ function adi(x: Ctx, d: MedsData, cx: number, cy: number, R: number) {
   // the errors: by hand on the guidance's cue, the attitude's three needles — flown to: up, right, rolled right; else what it asks of the
   // bank, of the path
   if (d.err) {
-    const [p, y, r] = [d.err[0] / 10, d.err[1] / 10, d.err[2] / 25].map((v) => clamp(v, -1, 1) * R * 0.55) as [number, number, number];
+    const [p, y, r] = d.err.map((v, k) => v / d.scale.err[k]!).map((v) => clamp(v, -1, 1) * R * 0.55) as [number, number, number];
     line(x, C.m, 6, cx + r, cy - R * 0.82, cx + r, cy - R * 0.42);
     line(x, C.m, 6, cx + R * 0.42, cy - p, cx + R * 0.86, cy - p);
     line(x, C.m, 6, cx + y, cy + R * 0.42, cx + y, cy + R * 0.82);
     return;
   }
   if (d.bankCmd !== null) {
-    const q = cx + clamp((d.bankCmd - d.roll) / 25, -1, 1) * R * 0.55;
+    const q = cx + clamp((d.bankCmd - d.roll) / d.scale.err[2], -1, 1) * R * 0.55;
     line(x, C.m, 6, q, cy - R * 0.82, q, cy - R * 0.42);
   }
   if (d.hRef !== null) {
@@ -254,7 +266,14 @@ function hsi(x: Ctx, d: MedsData, cx: number, cy: number, R: number) {
     x.restore();
   };
   ptr(d.track, R - 62, C.c, "E");
-  if (d.site) {
+  // (its source: the navigation, a TACAN, a landing system; one that hears nothing: its flag, no course)
+  text(x, d.hsi.src === "NAV" ? "NAV" : `${d.hsi.src} ${d.hsi.unit}`, cx + R + 8, cy + R - 14, 22, d.hsi.ok ? C.grey : C.o);
+  if (!d.hsi.ok) {
+    x.fillStyle = C.r;
+    x.fillRect(cx - 62, cy + 44, 124, 36);
+    text(x, "OFF", cx, cy + 63, 27, C.w, "center");
+  }
+  if (d.site && d.hsi.ok) {
     const hdg = d.site.hdg;
     x.save();
     x.translate(cx, cy);
@@ -263,14 +282,17 @@ function hsi(x: Ctx, d: MedsData, cx: number, cy: number, R: number) {
     line(x, C.m, 7, 0, r, 0, r - 46);
     line(x, C.m, 7, 0, -r, 0, -r + 52);
     shape(x, C.m, 0, -r - 8, -15, -r + 20, 15, -r + 20);
-    if (d.across !== null) {
+    if (d.across !== null && d.along !== null && d.hsi.mode !== "ENTRY") {
       for (const n of [-2, -1, 1, 2]) {
         x.fillStyle = C.w;
         x.beginPath();
         x.arc(n * 30, 0, 5, 0, 2 * Math.PI);
         x.fill();
       }
-      const q = clamp(-d.across / 5000, -2.2, 2.2) * 30;
+      // (a dot: 5,000 ft in the terminal area; 1.25° from the far end in approach)
+      const off =
+        d.hsi.mode === "APPROACH" ? Math.atan2(d.across, Math.max(d.site.len * 3.28084 - d.along, 500)) / D / 1.25 : d.across / 5000;
+      const q = clamp(-off, -2.2, 2.2) * 30;
       line(x, C.m, 7, q, -r + 62, q, r - 56);
     }
     x.restore();
@@ -286,13 +308,14 @@ export class OrbitPfd {
   draw(x: Ctx, d: MedsData) {
     adi(x, d, 512, 420, 262);
     [
-      ["ROLL", d.roll],
-      ["PITCH", d.pitch],
-      ["YAW", d.heading],
+      ["ROLL", d.ball.roll],
+      ["PITCH", d.ball.pitch],
+      ["YAW", d.ball.yaw],
     ].forEach(([k, v], i) => {
       text(x, k as string, 60, 60 + i * 44, 26, C.grey);
       text(x, (((v as number) + 360) % 360).toFixed(1).padStart(5, "0"), 250, 60 + i * 44, 30, C.w, "right");
     });
+    text(x, d.ball.ref, 60, 196, 26, C.g);
     d.rates.forEach((v, i) => {
       text(x, `${["R", "P", "Y"][i]} RATE`, 740, 60 + i * 44, 24, C.grey);
       text(x, `${v < 0 ? "-" : "+"}${Math.abs(v).toFixed(2)}`, 990, 60 + i * 44, 28, C.w, "right");
@@ -324,10 +347,10 @@ export class Pfd {
     text(x, "MM:", 800, 24, 25, C.grey, "right");
     text(x, `${d.mode}${gliding(d.mode) ? "T" : d.climb?.abort ? "R" : ""}`, 810, 24, 25);
     text(x, "ATT:", 800, 54, 25, C.grey, "right");
-    text(x, "LVLH", 810, 54, 25);
+    text(x, d.ball.ref, 810, 54, 25);
     [
-      ["R", d.roll],
-      ["P", d.pitch],
+      ["R", d.ball.roll],
+      ["P", d.ball.pitch],
       ["Y", d.beta],
     ].forEach(([k, v], i) =>
       text(x, `${k}: ${String(Math.round(((v as number) + 360) % 360)).padStart(3, "0")}`, 740, 92 + i * 25, 23, C.w),
@@ -364,6 +387,14 @@ export class Pfd {
         d.mach.toFixed(d.mach < 4 ? 2 : 1),
       );
     tape(x, 172, 130, 96, 370, d.alpha, 13, 5, (n) => (n % 10 ? "" : String(Math.round(n))), "α", d.alpha.toFixed(1));
+    // (the probe asked gives nothing: both its tapes flagged; worked out of the navigation under Mach 5: said)
+    if (!d.air)
+      for (const [fx, fw] of [
+        [28, 118],
+        [172, 96],
+      ] as const)
+        flag(x, fx, 130, fw, 370);
+    else if (d.air === "nav" && !fast && d.mach < 5) text(x, "NAV", 87, 520, 22, C.o, "center");
     // right: the height, its rate
     const hk = d.h > 400e3;
     const hs = d.h > 100e3 ? 1000 : 1;
@@ -392,7 +423,8 @@ export class Pfd {
       box(x, px + 104, y - 21, 132, 42);
       text(x, v, px + 226, y + 1, 29, col, "right");
     };
-    fig("KEAS", String(Math.round(d.keas)), 28, 600);
+    // (no figure without its air data: the flag's)
+    fig("KEAS", d.air ? String(Math.round(d.keas)) : "OFF", 28, 600, d.air ? C.w : C.r);
     fig("Nz", d.nz.toFixed(1), 28, 654, d.nz > 2.5 ? C.o : C.w);
     fig("β", d.beta.toFixed(1), 28, 708);
     fig("SB %", String(Math.round(d.brake)), 28, 762);
@@ -487,6 +519,18 @@ export class OmsMps {
       gauge(x, 128 + i * 150, 540, 250, pc, 0, 120, [0, 80, 100], pc.toFixed(0), `Pc% ${n}`, pc > 0 ? [80, 120] : undefined);
     }
     text(x, `N2 TANK  L 2280   R 2290`, 256, 866, 21, C.w, "center", false);
+    // (what the climb left in the engines' pipes, their pressure)
+    const Q = d.systems.pipes;
+    text(
+      x,
+      `MANF ${Q.psi.toFixed(0)} PSI   LO2 ${Q.lo2.toFixed(0)}  LH2 ${Q.lh2.toFixed(0)} KG`,
+      768,
+      866,
+      21,
+      Q.lo2 + Q.lh2 > 0 ? C.y : C.w,
+      "center",
+      false,
+    );
     // (the state's order: left, right, centre, the pneumatic one)
     for (const [i, n] of ["PNEU", "L", "C", "R"].entries()) {
       const he = d.systems.he[[3, 0, 2, 1][i]!]!;

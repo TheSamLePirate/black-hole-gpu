@@ -69,6 +69,7 @@ import lc36Mst from "../assets/launch/lc36-mst.bin";
 import lc36Tower from "../assets/launch/lc36-tower.bin";
 import { type LaunchMeshId, leaned, type StackMeshId } from "./launch/parts";
 import { PAYLOAD_MESHES, type PayloadMeshId } from "./shuttle/payload";
+import { DECK_LIGHTS, deckLights } from "./shuttle/decklights";
 import shuttleAlbedo0 from "../assets/shuttle/shuttle-albedo-0.ktx2";
 import shuttleAlbedo1 from "../assets/shuttle/shuttle-albedo-1.ktx2";
 import shuttleAlbedo2 from "../assets/shuttle/shuttle-albedo-2.ktx2";
@@ -580,7 +581,9 @@ const SUN_AT = TPAINT_AT + TRAFFIC_PAINT_GEO.byteLength;
 /** (PLAN-NAVETTE N5) then a launch pad's floodlights (S.flood) */
 const FLOOD_AT = SUN_AT + 11 * 16;
 const FLOODS_MAX = 7;
-const SHIP_UNIFORM_BYTES = FLOOD_AT + (1 + FLOODS_MAX) * 16;
+/** (N32) then the Shuttle's flight deck's own lights (S.deckL: src/shuttle/decklights.ts) */
+const DECKL_AT = FLOOD_AT + (1 + FLOODS_MAX) * 16;
+const SHIP_UNIFORM_BYTES = DECKL_AT + (DECK_LIGHTS + 4) * 4;
 const INST_FLOATS = 20;
 /**
  * The craft's pass's samples (its shading's pipelines, its box's colour and depth): 4, its MSAA; 1 (a measure, read once at the
@@ -1357,7 +1360,18 @@ export class ShipRenderer {
       multisample: { count: SHIP_MSAA },
     });
     this.glassCompile = (mode, a320) => d.createRenderPipelineAsync(glassDesc(mode, a320));
-    this.hudCompile = () => d.createRenderPipelineAsync({ ...glassDesc(0, false, "fsHud"), label: "ship: Shuttle head-up displays" });
+    // (its alpha: the coverage as any glass's, but 0.9991 over the opaque deck — the blend constant —: composeColor's mark of a picture that
+    // changes at each frame, so the history's few frames leave no second figure beside the first)
+    this.hudCompile = () => {
+      const D = glassDesc(0, false, "fsHud");
+      const alpha: GPUBlendComponent = { srcFactor: "one-minus-dst-alpha", dstFactor: "constant", operation: "add" };
+      const [q] = D.fragment!.targets as GPUColorTargetState[];
+      return d.createRenderPipelineAsync({
+        ...D,
+        fragment: { ...D.fragment!, targets: [{ ...q!, blend: { color: q!.blend!.color, alpha } }] },
+        label: "ship: Shuttle head-up displays",
+      });
+    };
     this.shipVertex = vertex;
     this.pipes = {
       copy: cp("envCopy"),
@@ -3824,7 +3838,9 @@ export class ShipRenderer {
     // (the Shuttle's head-up displays in their place: how bright each is — its power, its knob)
     const hudLit = (side: string) =>
       Number(v.shuttleDeck?.[`fdm/jsbsim/systems/electrical/hud/${side}-pwr-switch`] ?? 0) *
-      (0.25 + 0.75 * Number(v.shuttleDeck?.[`fdm/jsbsim/systems/light/hud-dim-${side}`] ?? 1));
+      (0.25 + 0.75 * Number(v.shuttleDeck?.[`fdm/jsbsim/systems/light/hud-dim-${side}`] ?? 1)) *
+      // (its three places: NIGHT, AUTO, DAY)
+      ([0.35, 1, 1.5][Number(v.shuttleDeck?.[`fdm/jsbsim/systems/light/hud-bright-${side}`] ?? 1)] ?? 1);
     // (its optical alignment sight: src/shuttle/deckgame.ts sightSync)
     const coas = (k: string) => Number(v.shuttleDeck?.[`kerr/coas-${k}`] ?? 0);
     this.device.queue.writeBuffer(
@@ -3836,6 +3852,7 @@ export class ShipRenderer {
           : [0, hudLit("cmd"), hudLit("plt"), 0, coas("fwd"), coas("aft"), 0, coas("filter")],
       ),
     );
+    if (v.shuttleDeck) this.device.queue.writeBuffer(this.uniform, DECKL_AT, deckLights(v.shuttleDeck));
     this.device.queue.writeBuffer(this.uniform, LIFT_AT, new Float32Array(sea && v.lift ? v.lift : [0, 0, 0, 0]));
     if (v.flood || this.floodOn) {
       const F = v.flood;
@@ -4519,6 +4536,7 @@ export class ShipRenderer {
             }),
           };
         rp.setPipeline(this.hudPipe!);
+        rp.setBlendConstant([0, 0, 0, 0.9991]);
         rp.setBindGroup(0, this.hudBind.g);
         rp.setVertexBuffer(0, hud.mesh.vbuf);
         rp.setIndexBuffer(hud.mesh.ibuf, "uint32");

@@ -15,6 +15,10 @@
 //   ORB-10 the computers: a string flies with one computer that runs, and only that one speaks — the backup alone once engaged, never before —;
 //          the flight is told so; one lost stays lost; no lamp for one switched off, the GPC light with a yellow one; a display fed by a
 //          computer that runs, or crossed out;
+//   ORB-11 the navigation: an aid heard has its set on, its breaker, its bus; with the satellites its error is some metres or shrinking; a
+//          probe that gives air data is out; the flight has its attitude from an inertial unit that works;
+//   ORB-12 the radios: Houston hears by one of the three, each with what it needs; the dish a voice or a radar; cut away, it stays so; the
+//          pipes only empty once the climb is over; the stick has a computer and its power; the nozzles, a hydraulic system;
 //   ORB-9  the state reaches the crew the same: the figures __bh, TARS and the tablet read.
 import type { Orbiter } from "../controller/orbiter";
 import { feeds, statusMatrix } from "../shuttle/computers";
@@ -102,7 +106,9 @@ export function orbiterViolations(O: Orbiter, seen: OrbiterSeen): { id: string; 
     S.h2.forEach((x, k) => less("hydrogen", B.h2[k]!, x));
     S.nh3.forEach((x, k) => less("ammonia", B.nh3[k]!, x));
     S.n2.forEach((x, k) => less("nitrogen", B.n2[k]!, x));
-    S.he.forEach((x, k) => less("helium", B.he[k]!, x));
+    // (from a bottle to another by its interconnections: all of it together)
+    const all = (he: readonly number[]) => he.reduce((a, b) => a + b, 0);
+    less("helium", all(B.he), all(S.he));
     for (const i of U) {
       less(`unit ${i + 1}'s fuel`, B.apus[i]!.fuel, S.apus[i]!.fuel);
       less(`unit ${i + 1}'s water`, B.apus[i]!.water, S.apus[i]!.water);
@@ -145,7 +151,11 @@ export function orbiterViolations(O: Orbiter, seen: OrbiterSeen): { id: string; 
   const speaks = runs.map((r, k) => r && (k === 4 ? D.engaged : !D.engaged && at(S, `dps/gpc${k + 1}-bus-switch`) === 0));
   const strings = D.strings.map((g) => (D.engaged ? speaks[4]! : speaks[g - 1]!));
   if (strings.join() !== E.strings.join()) say("ORB-10", `strings ${E.strings.join()}, with a computer: ${strings.join()}`);
-  if (E.fly !== strings.includes(true)) say("ORB-10", `told ${E.fly ? "flown" : "not flown"}, strings ${strings.join()}`);
+  const N = S.nav;
+  const bus = (i: number) => P.main[i % 3]! > 24;
+  const imu = U.some((i) => at(S, `navigation/imu${i + 1}-switch`) !== 0 && (bus(i) || bus(i + 1)));
+  if (E.fly !== (strings.includes(true) && imu))
+    say("ORB-10", `told ${E.fly ? "flown" : "not flown"}, strings ${strings.join()}, attitude ${imu}`);
   if (!E.fly && (E.surfaces > 0 || E.steer)) say("ORB-10", "no computer, and the surfaces or the nose wheel answer");
   if (D.engaged && runs.slice(0, 4).includes(true) && D.gpcs.slice(0, 4).every((G) => G.halt)) say("ORB-10", "a stopped primary runs");
   const M = statusMatrix(D, dpsWorld(S, P));
@@ -168,6 +178,33 @@ export function orbiterViolations(O: Orbiter, seen: OrbiterSeen): { id: string; 
       const g = feeds(D, dpsWorld(S, P), crt, sm, S.phase === "orbit");
       if (g !== null && !runs[g - 1]) say("ORB-10", `display ${crt} fed by computer ${g}, which does not run`);
     }
+  // ---- ORB-11
+  if (!N.err.every((x) => Math.abs(x) <= 9000)) say("ORB-11", `its error ${N.err.join()} m`);
+  N.probes.forEach((x, k) => within("ORB-11", `probe ${k + 1}`, x, 0, 1));
+  for (const i of U)
+    for (const k of ["tacan", "mls"] as const)
+      if (N[k][i] && !(at(S, `navigation/${k}-sys${i + 1}-switch`) !== 0 && at(S, `circuit-breakers/${k}${i + 1}`) !== 0 && bus(i)))
+        say("ORB-11", `${k} ${i + 1} heard, off`);
+  if (N.gps && at(S, "navigation/gps-power-switch") === 0) say("ORB-11", "the satellites heard, their set off");
+  const flat = (e: readonly number[]) => Math.hypot(e[0]!, e[1]!);
+  if (B && N.gps && flat(N.err) > Math.max(flat(B.nav.err), 6) + 1e-6)
+    say("ORB-11", `${flat(N.err).toFixed(1)} m with the satellites, and growing`);
+  // ---- ORB-12
+  const V = S.voice;
+  if (V.touch !== (V.s || V.uhf || V.ku)) say("ORB-12", `Houston ${V.touch ? "hears" : "does not"}, by ${JSON.stringify(V)}`);
+  const heard = !V.s && !V.uhf && !V.ku;
+  if (!alive && !heard) say("ORB-12", "a voice without electricity");
+  if (V.s && at(S, "antenna/xpndr-sel-switch") === 0) say("ORB-12", "the S-band without its transponder");
+  if (V.ku && (S.doors.ku < 0.98 || at(S, "ku/mode") >= 0 || S.ku.track)) say("ORB-12", "the dish a voice: in, or a radar");
+  if (S.ku.track && (S.doors.ku < 0.98 || S.ku.gone)) say("ORB-12", "a target held by a dish that is in, or gone");
+  if (B?.ku.gone && !S.ku.gone) say("ORB-12", "the dish back on its boom");
+  if (S.ku.gone && S.doors.ku > 0) say("ORB-12", "a boom out with no dish");
+  if (B && O.phase !== "ascent" && S.pipes.lo2 + S.pipes.lh2 > B.pipes.lo2 + B.pipes.lh2 + 1e-6)
+    say("ORB-12", "the engines' pipes filled again");
+  if (E.stick && (!E.fly || ["cdr", "plt", "aft"].every((k) => at(S, `fcs/controller-power-${k}`) === 0)))
+    say("ORB-12", "a stick without power");
+  if (E.gimbals && !up.length) say("ORB-12", "nozzles steered without hydraulics");
+  for (const i of U) if (E.valves[i] && !up.includes(i)) say("ORB-12", `main engine ${i + 1}: its valves answer without hydraulics`);
   // ---- ORB-8
   const back = JSON.parse(JSON.stringify(S));
   if (!checkOrbiter(back)) say("ORB-8", "its save refused");

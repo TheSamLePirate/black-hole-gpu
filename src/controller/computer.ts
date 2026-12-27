@@ -815,11 +815,13 @@ function approach(
   if (fleet.active === "shuttle") {
     // (the Shuttle, no engine to go around on: its own terminal guidance — src/shuttle/taem.ts —, flown by the same laws)
     const out = this.airFlight.last?.out;
+    // (flown to where it believes it is: src/shuttle/navigation.ts — nothing off with its aids alive; the last feet by its radar altimeters)
+    const E = this.orbiterNavError(site.rwy ?? 0);
     const T3 = taemStep((R.taem ??= newTaem()), {
-      along: sAl,
-      across: xt,
-      h: hp,
-      agl,
+      along: sAl + E.along,
+      across: xt + E.across,
+      h: Math.max(hp + E.up, 0),
+      agl: E.radar ? agl : Math.max(agl + E.up, 0),
       chi: Math.atan2(dot3(vh, rgt), dot3(vh, along)),
       gam,
       speed: sp,
@@ -851,7 +853,7 @@ function approach(
     };
     const stall = (VESSELS.shuttle.aero.wing?.stall ?? 0.35) - 0.05;
     R.alpha = this.glideAlpha(R, gRef, gam, gdot, sp, T3.bank, agl, dt, stall, T3.phase ? 1.05 : 1.15, T3.gdotRef, spAir);
-    this.airBrake = T3.brake;
+    this.airBrake = this.shuttle.byHand ? 1 - this.shuttle.lever : T3.brake;
     const vA = this.airVelocity(va);
     const kick = T3.phase && agl < 12 ? 1 - agl / 12 : 0;
     const att = attitudeFor(fr.s.x, lin(vA, 1 - kick, va, kick), R.alpha, T3.bank, fr.env.normal?.(fr.s.x));

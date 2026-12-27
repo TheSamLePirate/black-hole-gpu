@@ -117,7 +117,15 @@ import { type DeckGame, deckCall, deckChanged, deckTip, deckWired } from "./a320
 import { lostOf } from "./shuttle/aborts";
 import { giveCrt } from "./shuttle/computers";
 import { ShuttleDeck } from "./shuttle/deck";
-import { type ShuttleDeckGame, shuttleCall, shuttleChanged, shuttleDeckSync, shuttlePress, shuttleTip } from "./shuttle/deckgame";
+import {
+  leverNotches,
+  type ShuttleDeckGame,
+  shuttleCall,
+  shuttleChanged,
+  shuttleDeckSync,
+  shuttlePress,
+  shuttleTip,
+} from "./shuttle/deckgame";
 import { MedsPages } from "./shuttle/du/pages";
 import { gaugeOf, valveOpen } from "./shuttle/propulsion";
 import { ATK_LAYERS, type AtkLayer, Pcd, type PcdPage } from "./f35/pcd";
@@ -4536,6 +4544,8 @@ async function main() {
   // own craft heard by the room's pilots too)
   camera.onRadio = (text, role) => {
     // (a launch's calls are about its instant: with the time sped up, the ones it has left behind are not said)
+    // (nor heard without a radio: the Shuttle's cut by its crew — src/shuttle/radios.ts)
+    if (role === "mission" && !camera.houstonHears()) return;
     if (role === "launch" || role === "mission") return voice.say({ text, speaker: role, priority: 1, radio: true, ttl: 5000 });
     if (settings.f35RadioRoles === false) return voice.say({ text, speaker: "tower", priority: 2 });
     const r = role ? { role, text } : roleOfLine(text);
@@ -5683,6 +5693,21 @@ async function main() {
       lost: () => (camera.ascent ? lostOf(camera.ascent) : []),
       abort: (mode) => panel.toast(camera.ascentAbort(mode)),
       mode: () => camera.ascent?.abort?.mode ?? null,
+      separate: (what) => panel.toast(camera.ascentSeparate(what)),
+    },
+    levers: {
+      byHand: () => camera.shuttle.byHand,
+      at: () => camera.shuttleLever(),
+      take: (lever) => panel.toast(camera.shuttleThrottle(lever)),
+      flap: () => (camera.shuttle.flapHand === null ? null : camera.shuttle.flapSwitch),
+      setFlap: (way) => panel.toast(camera.shuttleFlap(way)),
+      sense: () =>
+        camera.orbiter.sense ?? (settings.shipMount === "cabin" && Math.cos((settings.shipLookYaw * Math.PI) / 180) < 0 ? -1 : 0),
+      setSense: (s) => void (camera.orbiter.sense = s),
+      attRef: () => {
+        camera.orbiter.ref = camera.shipMatrix() as typeof camera.orbiter.ref;
+        panel.toast(t("Attitude reference: this one"));
+      },
     },
     brake: () => camera.airBrake,
     setBrake: () => keyActions.airBrake(new KeyboardEvent("keydown")),
@@ -5692,10 +5717,12 @@ async function main() {
       power: () => camera.orbiter.power,
       set: (id, v) => void camera.orbiterSwitch(id, v),
       discharge: (bay) => panel.toast(camera.orbiterDischarge(bay)),
+      dump: () => panel.toast(camera.orbiterDump()),
       backup: (on) => panel.toast(camera.orbiterBackup(on)),
       give: (gpc, crt) => giveCrt(camera.orbiter.state.dps, gpc, crt),
       bayAt: () => renderer.shuttlePose?.bay ?? (camera.shuttleBay ? 1 : 0),
       burning: () => !!camera.ascent && camera.ascent.cut === null,
+      locked: (k) => typeof camera.ascent?.held[k] === "number",
     },
     light: () => settings.cabinLight,
     setLight: (v) => {
@@ -5735,6 +5762,7 @@ async function main() {
     if (!shuttleCtl && mesh) {
       const picker = new DeckPicker(mesh);
       const P = shuttleDeck.props;
+      leverNotches(mesh.controls);
       shuttleCtl = new DeckControls(mesh, P, {
         ray: (x, y) => renderer.ship.cabinRay(x, y),
         mats: () => renderer.ship.deckMats,
@@ -14106,7 +14134,12 @@ async function main() {
                 drone: fleet.active === "drone",
               }),
             );
-          for (let k = capcomDue.length - 1; k >= 0; k--) if (capcomDue[k]!.at <= wall) voice.say(capcomDue.splice(k, 1)[0]!.line);
+          const heard = camera.houstonHears();
+          for (let k = capcomDue.length - 1; k >= 0; k--)
+            if (capcomDue[k]!.at <= wall) {
+              const { line } = capcomDue.splice(k, 1)[0]!;
+              if (heard) voice.say(line);
+            }
           // (the score: the moment's piece — none: silence)
           const ph2 = phaseWatch.current;
           const plasmaNow = A?.inAir ? Math.min(Math.max((Math.log10(Math.max(A.heat, 1)) - 4.6) / 1.7, 0), 1) : 0;

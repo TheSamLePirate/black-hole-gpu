@@ -26,6 +26,20 @@ import {
   stringsAlive,
 } from "./computers";
 
+import {
+  attitudeKnown,
+  freshNav,
+  NAV_SWITCHES,
+  type NavIn,
+  navLoads,
+  type NavState,
+  type NavWorld,
+  probeReads,
+  stepNav,
+} from "./navigation";
+
+import { freshKu, inTouch, type KuState, kuVoice, RADIO_SWITCHES, type RadioIn, type RadioWorld, sBand, stepKu, uhf } from "./radios";
+
 export type OrbiterPhase = "pad" | "ascent" | "orbit" | "entry" | "ground";
 /** what the switches are set for: the phases, and before the entry the deorbit — one auxiliary power unit, the bay shut */
 export type OrbiterConfig = OrbiterPhase | "deorbit";
@@ -63,7 +77,9 @@ const CREW = 7;
 /** the cabin [psi]; what a psi of it weighs [kg]: oxygen, nitrogen (65.8 m³ at 21 °C) */
 export const CABIN = { total: 14.7, o2: 3.2, kgO2: 5.94, kgN2: 5.2, n2Kg: 61 } as const;
 /** the main engines' helium [psi]: full, what a second of their burn takes */
-const HELIUM = { full: 4350, burn: 4.2, pneu: 4300, after: 1150 } as const;
+const HELIUM = { full: 4350, burn: 4.2, pneu: 4300, after: 1150, least: 400 } as const;
+/** what is left in the engines' pipes at their cut-off [kg]; dumped in [s]; the pressure they rise to undumped, held for the entry [psi] */
+export const PIPES = { lo2: 1700, lh2: 650, dump: 120, warm: 42, held: 20 } as const;
 
 // ------------------------------------------------------------------------------------------------------------------ the switches
 
@@ -81,6 +97,8 @@ const HEATED = {
   flap: [["body-flap-heat-a-status", "body-flap-heat-b-status"]],
   elevon: [["elevon-heat-a-status", "elevon-heat-b-status"]],
   aft: [["aft-fuselage-heat-a-status", "aft-fuselage-heat-b-status"]],
+  arm: [["rms/thermal/port-heater-A-switch", "rms/thermal/port-heater-B-switch"]],
+  dish: [["mechanical/ku-antenna-heater-cb"], ["mechanical/ku-antenna-cable-heater-cb"]],
 } as const;
 export type Heated = keyof typeof HEATED;
 const HEATERS = Object.values(HEATED).flat(2);
@@ -98,7 +116,22 @@ export const MOMENTARY: Record<string, string> = Object.fromEntries([
     [n("electrical/ac", i, "inverter-power-switch-pos"), n("electrical/ac", i, "inverter-power-switch")],
     [n("electrical/ac", i, "inv-ac-switch-pos"), n("electrical/ac", i, "inv-ac-switch")],
   ]),
+  ...["h2-man-valve-1", "h2-man-valve-2", "o2-man-valve-1", "o2-man-valve-2", "pl-pri-fc3", "pl-pri-mn-b", "pl-pri-mn-c"].map((k) => [
+    `dummy/R1-panel-dummy/${k}-pos`,
+    `dummy/R1-panel-dummy/${k}`,
+  ]),
 ]);
+/** FlightGear's names of panel R1's: its manifolds' valves, its payload buses */
+const R1 = "dummy/R1-panel-dummy";
+const PHASES = ["a", "b", "c"] as const;
+/** the payload's three primary feeds, the bus each takes from */
+const FEEDS = [
+  ["pl-pri-fc3", 2],
+  ["pl-pri-mn-b", 1],
+  ["pl-pri-mn-c", 2],
+] as const;
+/** the main propulsion's fill and drain valves (panel R4) */
+const DRAINS = (g: "LO2" | "LH2") => [`propellant/${g}-outboard-status`, `propellant/${g}-inboard-status`];
 
 /** Every switch the systems read, where it stands with the orbiter powered on its pad (those of the deck that change nothing here are not
  *  in it: their tooltip says so — deckgame.ts). */
@@ -133,11 +166,54 @@ export const SWITCHES: Record<string, number> = {
       [n("mps/engine", i, "helium-isolation-valve-A-status"), 1],
       [n("mps/engine", i, "helium-isolation-valve-B-status"), 1],
 
+      // (its bus's sensor: −1 OFF, 0 MONITOR, 1 AUTO TRIP; its three phases' breakers)
+      [n("electrical/ac", i, "ac-bus-snsr"), 0],
+      ...PHASES.map((p) => [n("electrical/ac", i, `ac-cont-${i + 1}${p}`), 1]),
+      [n("apu/apu", i, "boiler-heater-status"), 1],
+      [n("apu/apu", i, "tvc-isolation-valve-status"), 1],
+      [n("mps/engine", i, "helium-interconnect-valve-status"), 0],
+      [`dummy/switch/cont-bus-pwr-mn-${PHASES[i]}`, 1],
+      // (a tank's heaters' detector: 0 TEST, 2 RESET, sprung to its middle)
+      [`dummy/switch/o2-tank${i + 1}-r-t`, 1],
+
       [`landing/brake-isolation-valve-${i + 1}-status`, 1],
       [`fire-suppression/avbay-${i + 1}-arm-switch`, 0],
     ]),
   ),
   "electrical/purge-heater-switch": 0,
+  ...NAV_SWITCHES,
+  ...RADIO_SWITCHES,
+  ...Object.fromEntries(["h2", "o2"].flatMap((g) => [1, 2].map((k) => [`${R1}/${g}-man-valve-${k}`, 1]))),
+  [`${R1}/pl-pri-fc3`]: 0,
+  [`${R1}/pl-pri-mn-b`]: 1,
+  [`${R1}/pl-pri-mn-c`]: 0,
+  "dummy/switch/pl-cabin": 1,
+  "dummy/switch/pl-aux": 1,
+  "dummy/switch/pl-aft-mn-b": 1,
+  "dummy/switch/pl-aft-mn-c": 0,
+  // (the Freon's share: 0 the cabin's exchanger, 1 the payload's)
+  "dummy/switch/flow-prop-vlv-loop1": 0,
+  "dummy/switch/flow-prop-vlv-loop2": 0,
+  "dummy/switch/sd-circuit-test": 0,
+  "eclss/nitrogen/sys1-o2-n2-cntrl-valve-status": 1,
+  "eclss/nitrogen/sys2-o2-n2-cntrl-valve-status": 1,
+  // (the main propulsion: 0 INHIBIT, 1 AUTO, 2 ENABLE; its helium's crossover and pneumatic valves; its manifolds' pressure; the liquids' drains)
+  "mps/limit-shutdown-enable": 1,
+  "mps/backup-LH2-valve-status": 0,
+  "mps/helium-isolation-valve-Px-status": 0,
+  "mps/helium-isolation-valve-P-status": 1,
+  "mps/LH2-manifold-valve-status": 0,
+  "mps/LO2-manifold-valve-status": 0,
+  ...Object.fromEntries((["LO2", "LH2"] as const).flatMap(DRAINS).map((k) => [k, 0])),
+  "rms/retention-power-1-switch": 1,
+  "rms/retention-power-2-switch": 1,
+  ...Object.fromEntries(["arm", "shl", "fwd", "mid", "aft"].map((k) => [`rms/rms-port-jett-${k}-switch`, 0])),
+  // (the hand controllers' power, panels F7, F8, A6; the boosters' and the tank's separation, panel C3: 0 AUTO)
+  "fcs/controller-power-cdr": 1,
+  "fcs/controller-power-plt": 1,
+  "fcs/controller-power-aft": 1,
+  "sep/srb-mode": 0,
+  "sep/et-mode": 0,
 
   ...Object.fromEntries(CRYO_HEAT.map((k) => [k, k.includes("a-heat") ? 1 : 0])),
   ...Object.fromEntries(HEATERS.map((k) => [k, /(-B-|-b-)/.test(k) ? 0 : 1])),
@@ -251,8 +327,16 @@ export interface OrbiterState {
   he: [number, number, number, number];
   /** the positions 0…1: the belly's doors (left, right, their latches, the centreline's), the star trackers', the Ku antenna */
   doors: { left: number; right: number; leftLatch: number; rightLatch: number; centre: number; y: number; z: number; ku: number };
-  /** the five computers (computers.ts) */
+  /** the five computers (computers.ts); the navigation (navigation.ts) */
   dps: Dps;
+  nav: NavState;
+  /** the dish on its boom (radios.ts); who carries the voice; Houston hears it */
+  ku: KuState;
+  voice: { s: boolean; uhf: boolean; ku: boolean; touch: boolean };
+  /** what the climb leaves in the main engines' pipes [kg]: oxygen, hydrogen; their pressure [psi]; the dump under way [s left] */
+  pipes: { lo2: number; lh2: number; psi: number; dump: number };
+  /** the oxygen tanks' heaters cut by their detector */
+  tripped: T3<boolean>;
   /** the caution and warning lights on, those the crew has silenced the tone of */
   lit: string[];
   heard: string[];
@@ -280,6 +364,11 @@ export function freshOrbiter(): OrbiterState {
     he: [HELIUM.full, HELIUM.full, HELIUM.full, HELIUM.pneu],
     doors: { left: 0, right: 0, leftLatch: 0, rightLatch: 0, centre: 1, y: 0, z: 0, ku: 0 },
     dps: freshDps(),
+    nav: freshNav(),
+    ku: freshKu(),
+    voice: { s: true, uhf: true, ku: false, touch: true },
+    pipes: { lo2: 0, lh2: 0, psi: 0, dump: 0 },
+    tripped: [false, false, false],
     lit: [],
     heard: [],
   };
@@ -345,6 +434,8 @@ const CONFIG: Record<OrbiterConfig, Record<string, number>> = {
   },
   entry: {
     ...apuSet(true),
+    "mps/LO2-manifold-valve-status": 1,
+    "mps/LH2-manifold-valve-status": 1,
     ...radiators(false),
     ...floods(0),
     "atcs/fes-hi-load-status": 1,
@@ -372,6 +463,25 @@ export const dpsWorld = (S: OrbiterState, P: Power): DpsWorld => ({
   power: P.main.some((v) => v > 24),
   burnt: (bay) => S.bays[bay]!.lost,
 });
+/** what its navigation reads of the orbiter */
+export const navWorld = (S: OrbiterState, P: Pick<Power, "main">): NavWorld => ({ at: (k) => at(S, k), main: P.main });
+export const radioWorld = (S: OrbiterState, P: Pick<Power, "main">): RadioWorld => ({
+  at: (k) => at(S, k),
+  power: P.main.some((v) => v > 24),
+  out: S.doors.ku > 0.98,
+});
+/** The control buses alive (panel R1), one at least on its main bus: without them no motor, no relay moves. */
+export const controlled = (S: OrbiterState, P: Pick<Power, "main">): boolean =>
+  U.some((i) => P.main[i]! > 24 && on(S, `dummy/switch/cont-bus-pwr-mn-${PHASES[i]}`));
+/** The payload's own electricity: one of its three primary feeds alive. */
+export const payloadFed = (S: OrbiterState, P: Pick<Power, "main">): boolean =>
+  FEEDS.some(([k, i]) => on(S, `${R1}/${k}`) && P.main[i] > 24);
+/** its berth's latches: their logic, the payload's electricity */
+export const latchesFed = (S: OrbiterState, P: Pick<Power, "main">): boolean =>
+  payloadFed(S, P) && [1, 2].some((k) => on(S, `rms/retention-power-${k}-switch`));
+/** The arm cut off its pedestals: armed, its shoulder and its three cradles fired. */
+export const armCut = (S: OrbiterState): boolean =>
+  ["arm", "shl", "fwd", "mid", "aft"].every((k) => on(S, `rms/rms-port-jett-${k}-switch`));
 /** The payload bay's doors as the flight engineer readies them: their power, their latches' — and the radiators flowing once they are open. */
 export function bayReady(S: OrbiterState, open: boolean) {
   const k = open ? 1 : 0;
@@ -407,7 +517,14 @@ const circBus = (S: OrbiterState, i: number) => ((i + (at(S, n("apu/apu", i, "hy
 
 /** What the switches ask of each main bus [kW]. */
 function loads(S: OrbiterState, phase: OrbiterPhase, effort: number, faults: OrbiterFault[]): T3 {
-  const q: T3 = [2.7, 2.6, 2.5];
+  const q: T3 = [2.6, 1.8, 2.5];
+  // (the payload's feeds share its half kilowatt; its cabin's, its aft end's, the auxiliary one's)
+  const feeds = FEEDS.filter(([k]) => on(S, `${R1}/${k}`));
+  for (const [, i] of feeds) q[i] += 0.6 / feeds.length;
+  if (on(S, "dummy/switch/pl-cabin")) q[0] += 0.1;
+  if (on(S, "dummy/switch/pl-aux")) q[1] += 0.1;
+  if (on(S, "dummy/switch/pl-aft-mn-b")) q[1] += 0.1;
+  if (on(S, "dummy/switch/pl-aft-mn-c")) q[2] += 0.1;
   const dyn = phase === "ascent" ? 1.4 : phase === "entry" ? 1.1 : 0;
   for (const i of U) {
     q[i] += dyn;
@@ -430,6 +547,8 @@ function loads(S: OrbiterState, phase: OrbiterPhase, effort: number, faults: Orb
   // (the heaters: on about a third of the time)
   HEATERS.forEach((k, i) => on(S, k) && (q[(i % 3) as 0] += 0.045));
   CRYO_HEAT.forEach((k, i) => on(S, k) && (q[(i % 3) as 0] += 0.06));
+  const nav = navLoads({ at: (k) => at(S, k), main: three(() => 28) });
+  for (const i of U) q[i] += nav[i];
   return q;
 }
 
@@ -465,12 +584,17 @@ export function power(S: OrbiterState, phase: OrbiterPhase, effort = 0, faults: 
     main[i]! > 24 &&
     on(S, n("electrical/ac", i, "inverter-power-switch")) &&
     on(S, n("electrical/ac", i, "inv-ac-switch")) &&
+    // (its pumps and fans turn on two phases)
+    phasesOf(S, i) > 1 &&
     !S.bays[i]!.lost
       ? 117
       : 0,
   );
   return { kW, volts, amps, main, ess, ac, total: kW[0] + kW[1] + kW[2] };
 }
+/** an alternating bus's phases whose breaker is closed, 0…3 */
+export const phasesOf = (S: OrbiterState, i: number): number =>
+  PHASES.filter((p) => on(S, n("electrical/ac", i, `ac-cont-${i + 1}${p}`))).length;
 const cellVolts = (S: OrbiterState, i: number, kW: number) => Math.max(CELL.open - CELL.drop * kW - S.cells[i]!.foul, 0);
 
 // ------------------------------------------------------------------------------------------------------------------ what comes of it
@@ -488,6 +612,10 @@ export interface OrbiterIn {
   faults: OrbiterFault[];
   /** the consumables counted */
   spend: boolean;
+  /** what its receivers have about it (none given: nothing, still) */
+  nav?: Pick<NavIn, "mach" | "blackout" | "runway">;
+  /** where its antennas look, what its radar could hold (none given: nose to the horizon, nothing) */
+  radio?: Pick<RadioIn, "up" | "target">;
 }
 export interface OrbiterEffects {
   /** hydraulic systems under pressure, 0…3 */
@@ -499,11 +627,18 @@ export interface OrbiterEffects {
   steer: boolean;
   /** no main bus alive */
   dark: boolean;
-  /** a computer flies: without one, nothing answers the stick nor the guidance; the four strings that have a computer */
+  /** a computer flies, an inertial unit gives it its attitude: without them, nothing answers the stick nor the guidance; the four strings
+   *  that have a computer */
   fly: boolean;
+  /** a hand controller has its power */
+  stick: boolean;
   strings: boolean[];
   /** the main engines the systems shut down (the game's order: upper, left, right) */
   shut: T3<boolean>;
+  /** their nozzles can be steered: a hydraulic system behind an open valve */
+  gimbals: boolean;
+  /** each main engine's valves answer: its own hydraulic system behind its open valve (the game's order: the first one's the upper) */
+  valves: T3<boolean>;
   /** the failures the crew's switches have ended */
   safed: OrbiterFault[];
   /** the caution and warning lights that came on this step */
@@ -522,16 +657,20 @@ export function effectsNow(S: OrbiterState, P: Power): Omit<OrbiterEffects, "saf
     const ctl =
       (on(S, n("mps/engine", e, "controller-A-power-switch-status")) && P.ac[a]! > 0) ||
       (on(S, n("mps/engine", e, "controller-B-power-switch-status")) && P.ac[b]! > 0);
-    const he = on(S, n("mps/engine", e, "helium-isolation-valve-A-status")) || on(S, n("mps/engine", e, "helium-isolation-valve-B-status"));
+    // (starved of helium: a limit, held off by its switch on INHIBIT)
+    const he =
+      (on(S, n("mps/engine", e, "helium-isolation-valve-A-status")) || on(S, n("mps/engine", e, "helium-isolation-valve-B-status"))) &&
+      (S.he[e]! > HELIUM.least || at(S, "mps/limit-shutdown-enable") === 0);
     const side = ["left", "right", "center"][e];
     const fed = on(S, `propellant/LO2-${side}-prevalve-status`) && on(S, `propellant/LH2-${side}-prevalve-status`);
     return !ctl || !he || !fed;
   };
   const strings = stringsAlive(S.dps, dpsWorld(S, P));
-  const fly = strings.some((x) => x);
+  const fly = strings.some((x) => x) && attitudeKnown(navWorld(S, P));
   return {
     hyd,
     fly,
+    stick: fly && ["cdr", "plt", "aft"].some((k) => on(S, `fcs/controller-power-${k}`)),
     strings,
     surfaces: fly ? surfacesOf(hyd) : 0,
     // (the first and the second systems half the brakes each, the third in reserve of both)
@@ -539,6 +678,8 @@ export function effectsNow(S: OrbiterState, P: Power): Omit<OrbiterEffects, "saf
     steer: fly && on(S, "circuit-breakers/nose-wheel") && (up[0]! || up[1]!) && P.main.some((v) => v > 24),
     dark: P.main.every((v) => v < 20),
     shut: three((k) => dead(ENGINE_AT[k]!)),
+    gimbals: U.some((i) => up[i] && on(S, n("apu/apu", i, "tvc-isolation-valve-status"))),
+    valves: three((i) => !!up[i] && on(S, n("apu/apu", i, "tvc-isolation-valve-status"))),
   };
 }
 
@@ -552,7 +693,8 @@ export function lights(S: OrbiterState, P: Power, phase: OrbiterPhase): string[]
   );
   add(
     "ac-voltage",
-    P.ac.some((v) => v < 110),
+    // (each by its sensor: OFF, it watches nothing)
+    U.some((i) => (P.ac[i]! < 110 || phasesOf(S, i) < 3) && at(S, n("electrical/ac", i, "ac-bus-snsr")) >= 0),
   );
   add(
     "fuel-cell-reac",
@@ -593,10 +735,16 @@ export function lights(S: OrbiterState, P: Power, phase: OrbiterPhase): string[]
   const p = S.cabin.o2 + S.cabin.n2;
   add("cabin-atm", p < 14 || p > 15.4 || S.cabin.o2 < 2.8 || S.cabin.o2 > 3.6 || S.cabin.co2 > 7.6);
   add("avbay-cabin-air", S.bays.some((b) => b.temp > 130) || S.cabin.temp > 95);
-  add("imu-dlma", !["A", "B", "C"].some((k) => on(S, `eclss/avbay/imu-fan-${k}-switch`)));
+  add(
+    "imu-dlma",
+    !["A", "B", "C"].some((k) => on(S, `eclss/avbay/imu-fan-${k}-switch`)) || [1, 2, 3].some((k) => !on(S, `navigation/imu${k}-switch`)),
+  );
+  // (its breakers all open; and under Mach 2.5 with no probe out)
+  const W = navWorld(S, P);
   add(
     "air-data",
-    [1, 2, 3, 4].every((k) => !on(S, `circuit-breakers/adta${k}`)),
+    [1, 2, 3, 4].every((k) => !on(S, `circuit-breakers/adta${k}`)) ||
+      (phase === "entry" && S.nav.mach > 0.3 && S.nav.mach < 2.5 && !([0, 1] as const).some((k) => probeReads(S.nav, W, k))),
   );
   add("mps", phase === "ascent" && S.he.slice(0, 3).some((h) => h < HELIUM.after));
   add("gpc-hardware-fault", gpcLight(S.dps, dpsWorld(S, P)));
@@ -623,13 +771,14 @@ export function waterFlow(S: OrbiterState, P: Power, k: number): number {
 export function cryoPress(S: OrbiterState, g: "o2" | "h2", k: number): number {
   const full = g === "o2" ? CRYO.pO2 : CRYO.pH2;
   const share = S[g][k]! / CRYO[g];
-  const warm = k > 2 || ["a", "b"].some((s) => on(S, `dummy/switch/${g}-tank${k + 1}${s}-heat`));
+  const warm = k > 2 || (!(g === "o2" && S.tripped[k]) && ["a", "b"].some((s) => on(S, `dummy/switch/${g}-tank${k + 1}${s}-heat`)));
   return share <= 0 ? 0 : warm ? full : full * (0.2 + 0.8 * share);
 }
 /** The smoke detectors' lights by the deck's names: the bays', each on its breaker. */
 export const smokeLights = (S: OrbiterState): string[] =>
   S.bays.flatMap((b, k) =>
-    b.smoke < 0.3
+    // (« SMOKE DETECTION CIRCUIT TEST »: all of them)
+    b.smoke < 0.3 && !on(S, "dummy/switch/sd-circuit-test")
       ? []
       : [
           ...(on(S, `circuit-breakers/${["smoke-detn-bay-1A2B", "smoke-detn-bay-2A3B", "smoke-detn-bay-1B3A"][k]}`)
@@ -739,10 +888,9 @@ export function stepOrbiter(S: OrbiterState, i: OrbiterIn): { power: Power; effe
   const spend = i.spend ? dt : 0;
 
   // ---- the cells: running while their gases come, their controller powered, their stack under its limit
-  const left5 = (tanks: number[]) => tanks.some((x) => x > 0);
-  const gases = left5(S.o2) && left5(S.h2);
   for (const k of U) {
     const c = S.cells[k]!;
+    const gases = (["o2", "h2"] as const).every((g) => reached(S, g, k).some((t) => S[g][t]! > 0));
     const fed = on(S, n("electrical/fc", k, "reactant-valve-status")) && gases && !c.dead;
     // (too hot: stopped for good, until the crew starts it again)
     if (c.stack >= CELL.stop) move(S, n("electrical/fc", k, "fc-start-cmd"), 0);
@@ -751,8 +899,17 @@ export function stepOrbiter(S: OrbiterState, i: OrbiterIn): { power: Power; effe
   const P = power(S, phase, i.effort, faults);
   // (the gases' and the water: a fifth of the tanks each, those left)
   const kWh = (P.total * spend) / 3600;
-  draw(S.o2, kWh * REACTANT.o2 + (CREW * 0.84 * spend) / 86400);
-  draw(S.h2, kWh * REACTANT.h2);
+  draw(S.o2, (CREW * 0.84 * spend) / 86400);
+  for (const k of U) {
+    const own = (P.kW[k]! * spend) / 3600;
+    draw(S.o2, own * REACTANT.o2, reached(S, "o2", k));
+    draw(S.h2, own * REACTANT.h2, reached(S, "h2", k));
+    // (its heaters' detector: tried, it cuts them; until its reset)
+    const rt = at(S, `dummy/switch/o2-tank${k + 1}-r-t`);
+    if (rt === 0) S.tripped[k] = true;
+    if (rt === 2) S.tripped[k] = false;
+    if (rt !== 1) move(S, `dummy/switch/o2-tank${k + 1}-r-t`, 1);
+  }
   S.supply = Math.min(S.supply + kWh * (REACTANT.o2 + REACTANT.h2), COOL.supply);
 
   // ---- the heat: the water loops take it from the cabin and the bays, the Freon ones to what throws it away
@@ -794,7 +951,9 @@ export function stepOrbiter(S: OrbiterState, i: OrbiterIn): { power: Power; effe
   S.freon.forEach((f, k) => {
     // (what is not thrown away warms the loops: 180 kJ a degree)
     const target = left > 0.02 || !flows[k] ? 190 : 39;
-    f.out = target === 39 ? near(f.out, 39, 60, dt) : Math.min(f.out + ((flows[k] ? heat : 4) * dt) / 180, target);
+    // (its share given to the payload: five degrees warmer to the cabin)
+    const cool = 39 + (on(S, `dummy/switch/flow-prop-vlv-loop${k + 1}`) ? 5 : 0);
+    f.out = target === 39 ? near(f.out, cool, 60, dt) : Math.min(f.out + ((flows[k] ? heat : 4) * dt) / 180, target);
     f.rad = near(f.rad, radOn.includes(k) && rad ? want : f.out + 25, 120, dt);
   });
   const cold = running && water ? Math.min(...S.freon.filter((_, k) => flows[k]! > 0).map((f) => f.out)) : 130;
@@ -828,7 +987,10 @@ export function stepOrbiter(S: OrbiterState, i: OrbiterIn): { power: Power; effe
     if (!ask) a.over = false;
     a.asked = at(S, n("apu/apu", k, "apu-operate")) === 1 ? Math.min(a.asked + dt, 1e6) : 0;
     if (burns) a.fuel = Math.max(a.fuel - APU.burn * (speed / APU.norm) * spend, 0);
-    const boiler = on(S, n("apu/apu", k, "boiler-power-status")) && on(S, n("apu/apu", k, "boiler-N2-valve-status")) && a.water > 0;
+    // (its controller A on its own bus, B on the next one)
+    const from = P.main[(k + (at(S, n("apu/apu", k, "boiler-heater-status")) ? 0 : 1)) % 3]!;
+    const boiler =
+      on(S, n("apu/apu", k, "boiler-power-status")) && from > 24 && on(S, n("apu/apu", k, "boiler-N2-valve-status")) && a.water > 0;
     a.oil = near(a.oil, burns ? (boiler ? 250 : 420) : 60, burns ? 260 : 9000, dt);
     if (burns && boiler && a.oil > 235) a.water = Math.max(a.water - APU.boil * spend, 0);
     if (a.oil > 340) a.dead = true;
@@ -851,6 +1013,7 @@ export function stepOrbiter(S: OrbiterState, i: OrbiterIn): { power: Power; effe
     (k) =>
       on(S, `eclss/nitrogen/sys${k + 1}-n2-supply-valve-status`) &&
       on(S, `eclss/nitrogen/sys${k + 1}-n2-reg-inlet-valve-status`) &&
+      on(S, `eclss/nitrogen/sys${k + 1}-o2-n2-cntrl-valve-status`) &&
       S.n2[k]! > 0,
   );
   const hole = [0, 1, 2].some((k) => has("cabinLeak", k)) ? 1 / 2400 : 0;
@@ -901,8 +1064,21 @@ export function stepOrbiter(S: OrbiterState, i: OrbiterIn): { power: Power; effe
 
   // ---- the main propulsion's helium; the doors
   for (const k of U) if (i.engines[k]! > 0.05) S.he[k] = Math.max(S.he[k]! - HELIUM.burn * dt, 0);
+  heliumStep(S, dt);
+  pipesStep(S, P, i);
   doorsStep(S, P, i);
+  const R = radioWorld(S, P);
+  const ears = { h: i.h, blackout: i.nav?.blackout ?? false, up: i.radio?.up ?? ([0, 1, 0] as [number, number, number]) };
+  stepKu(S.ku, R, { dt, target: i.radio?.target ?? false });
+  if (S.ku.gone) S.doors.ku = 0;
+  S.voice = { s: sBand(R, ears), uhf: uhf(R, ears), ku: kuVoice(S.ku, R, ears), touch: inTouch(S.ku, R, ears) };
   stepDps(S.dps, dpsWorld(S, P), dt);
+  stepNav(S.nav, navWorld(S, P), {
+    dt,
+    h: i.h,
+    known: phase === "orbit" || phase === "pad" || phase === "ground",
+    ...(i.nav ?? { mach: 0, blackout: false, runway: null }),
+  });
 
   // ---- the lights, and the failures the switches ended
   const now = lights(S, P, phase);
@@ -912,18 +1088,73 @@ export function stepOrbiter(S: OrbiterState, i: OrbiterIn): { power: Power; effe
   return { power: P, effects: { ...effectsNow(S, P), safed: faults.filter((f) => safed(S, P, f)), rang } };
 }
 
-/** `kg` taken from the tanks, alike from those left. */
-function draw(tanks: number[], kg: number) {
+/** `kg` taken from the tanks — those given, or all —, alike from those left. */
+function draw(tanks: number[], kg: number, from: readonly number[] = tanks.keys().toArray()) {
   if (!(kg > 0)) return;
-  const full = tanks.filter((x) => x > 0).length;
-  if (!full) return;
-  const each = kg / full;
-  for (let k = 0; k < tanks.length; k++) if (tanks[k]! > 0) tanks[k] = Math.max(tanks[k]! - each, 0);
+  const full = from.filter((k) => tanks[k]! > 0);
+  for (const k of full) tanks[k] = Math.max(tanks[k]! - kg / full.length, 0);
+}
+/** The pairs of tanks a cell's line reaches: its own — the third's: all from the third on —, and across the manifold's two valves where open. */
+export function reached(S: OrbiterState, g: "o2" | "h2", cell: number): number[] {
+  const open = [1, 2].map((k) => on(S, `${R1}/${g}-man-valve-${k}`));
+  const lines = [[0], [1], Array.from({ length: CRYO.sets - 2 }, (_, k) => k + 2)];
+  return lines.flatMap((t, j) => {
+    const [a, b] = [Math.min(cell, j), Math.max(cell, j)];
+    return open.slice(a, b).every(Boolean) ? t : [];
+  });
+}
+
+/** The helium's crossings: an engine's bottles filled from the pneumatic one (IN), emptied into it (OUT); the left engine's by the crossover. */
+function heliumStep(S: OrbiterState, dt: number) {
+  if (!on(S, "mps/helium-isolation-valve-P-status")) return;
+  const flow = (from: 0 | 1 | 2 | 3, to: 0 | 1 | 2 | 3) => {
+    const d = Math.min(Math.max(S.he[from] - S.he[to], 0) * 0.5, 25 * dt);
+    S.he[from] -= d;
+    S.he[to] += d;
+  };
+  for (const k of U) {
+    const v = at(S, n("mps/engine", k, "helium-interconnect-valve-status"));
+    if (v > 0) flow(3, k);
+    if (v < 0) flow(k, 3);
+  }
+  if (on(S, "mps/helium-isolation-valve-Px-status")) flow(0, 3);
+}
+/** What the climb leaves in the main engines' pipes: warming, dumped overboard — by the computers two minutes after the cut-off, by its button,
+ *  through the drains opened by hand —, then helium in them, against the air of the way down. */
+function pipesStep(S: OrbiterState, P: Power, i: OrbiterIn) {
+  const Q = S.pipes,
+    { dt } = i;
+  if (i.phase === "ascent") {
+    if (i.engines.some((x) => x > 0.05)) Object.assign(Q, { lo2: PIPES.lo2, lh2: PIPES.lh2, psi: 30, dump: -PIPES.dump });
+    return;
+  }
+  const left = Q.lo2 + Q.lh2 > 0;
+  if (Q.dump < 0) {
+    // (the computers' own count to it)
+    Q.dump += dt;
+    if (Q.dump >= 0) Q.dump = stringsAlive(S.dps, dpsWorld(S, P)).some((x) => x) ? PIPES.dump : 0;
+  }
+  const byHand = (g: "LO2" | "LH2") => DRAINS(g).every((k) => on(S, k));
+  const out = (kg: number, open: boolean) => (open && P.main.some((v) => v > 24) ? (kg / PIPES.dump) * dt : 0);
+  Q.lo2 = Math.max(Q.lo2 - out(PIPES.lo2, Q.dump > 0 || byHand("LO2")), 0);
+  if (Q.lo2 < 0.01) Q.lo2 = 0;
+  Q.lh2 = Math.max(Q.lh2 - out(PIPES.lh2, Q.dump > 0 || byHand("LH2") || on(S, "mps/backup-LH2-valve-status")), 0);
+  if (Q.lh2 < 0.01) Q.lh2 = 0;
+  if (Q.dump > 0) Q.dump = left ? Math.max(Q.dump - dt, 0) : 0;
+  const press = S.he[3] > 100 && (on(S, "mps/LO2-manifold-valve-status") || on(S, "mps/LH2-manifold-valve-status"));
+  if (press && Q.psi < PIPES.held) S.he[3] = Math.max(S.he[3] - 0.5 * dt, 0);
+  Q.psi = near(Q.psi, press ? PIPES.held : left && Q.dump <= 0 ? PIPES.warm : 0, press ? 8 : left ? 600 : 40, dt);
+}
+/** The dump asked by its button: false, nothing left to dump, or still climbing. */
+export function dumpPipes(S: OrbiterState): boolean {
+  if (S.pipes.lo2 + S.pipes.lh2 <= 0 || S.phase === "ascent") return false;
+  S.pipes.dump = PIPES.dump;
+  return true;
 }
 
 /** The belly's doors, the star trackers', the Ku antenna: each to its switch at its motor's pace. */
 function doorsStep(S: OrbiterState, P: Power, i: OrbiterIn) {
-  if (!P.main.some((v) => v > 24)) return;
+  if (!controlled(S, P)) return;
   const D = S.doors;
   const go = (k: keyof typeof D, to: boolean, s: number) => void (D[k] = clamp(D[k] + (to ? 1 : -1) * (i.dt / s), 0, 1));
   const orbit = i.phase === "orbit";

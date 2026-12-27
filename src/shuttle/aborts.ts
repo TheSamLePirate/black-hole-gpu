@@ -14,6 +14,8 @@ export const round = (m: AbortMode | null | undefined) => m === "ato" || m === "
 /** The engines a climb has lost, in the order they were (0 the upper one, 1 the left, 2 the right). */
 export const lostOf = (A: { out: { engine: number } | null; out2: { engine: number } | null }): number[] =>
   [A.out, A.out2].flatMap((x) => (x ? [x.engine] : []));
+/** An engine's own power [%] while it runs: what is asked, or what its lost hydraulics hold it at. */
+export const enginePower = (A: { asked: number; held: readonly (number | null)[] }, k: number): number => A.held[k] ?? A.asked;
 
 const MU = 3.986004418e14;
 

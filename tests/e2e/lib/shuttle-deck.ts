@@ -40,12 +40,17 @@ export function deckHand(app: App, OUT: string) {
     }
     // (a hand's small moves until its tooltip: the ray is the last image's, seconds old while the place just reached still compiles)
     let tip = "",
-      still = false;
+      still = false,
+      seen = p;
     for (const t0 = Date.now(); !(tip && still) && Date.now() - t0 < 6000; ) {
       // (the look may still be turning to it: a click on its way there pressed one key and let another go, on kerr-mini)
-      const was = p;
-      p = await where();
+      const was = seen;
+      seen = p = await where();
       still = Math.hypot(p.x - was.x, p.y - was.y) < 0.5;
+      // (a thin toggle's middle may be between its triangles: after a second and a half, round it, 3 to 9 px off)
+      const late = Math.max(Math.floor((Date.now() - t0 - 1500) / 200) + 1, 0);
+      if (late > 0)
+        p = { ...p, x: p.x + 3 * (1 + (late % 3)) * Math.cos(2.4 * late), y: p.y + 3 * (1 + (late % 3)) * Math.sin(2.4 * late) };
       await app.mouse("move", p.x - 1, p.y);
       await app.mouse("move", p.x, p.y);
       await Bun.sleep(150);

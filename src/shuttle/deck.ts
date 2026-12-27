@@ -5,6 +5,7 @@
 
 import type { DeckMesh } from "../a320/deck";
 import type { Props } from "../a320/rig";
+import { LIGHTS_AT_START } from "./decklights";
 
 /** What the flight gives the deck each frame. */
 export interface ShuttleDeckInputs {
@@ -66,6 +67,17 @@ export class ShuttleDeck {
     // (the two head-up displays on)
     [`${S}electrical/hud/cmd-pwr-switch`]: 1,
     [`${S}electrical/hud/plt-pwr-switch`]: 1,
+    // (their modes, their brightness by the light outside; the ball on the local horizon, its needles' scales: 10° off, 5°/s)
+    [`${S}hud/mode-switch-cdr`]: 1,
+    [`${S}hud/mode-switch-plt`]: 1,
+    [`${S}light/hud-bright-cmd`]: 1,
+    [`${S}light/hud-bright-plt`]: 1,
+    [`${S}adi/attitude-select`]: 0,
+    [`${S}adi/rate-range-select`]: 0,
+    [`${S}adi/error-range-select`]: 1,
+    ...LIGHTS_AT_START,
+    // (each display at its full brightness)
+    ...Object.fromEntries(Array.from({ length: 11 }, (_, k) => [`sim/model/shuttle/controls/PFD/mode${k + 1}`, 10])),
     // (the left keyboard on CRT 1, the right one on CRT 2)
     [`${S}dps/crtl-sel`]: 1,
     [`${S}dps/crtr-sel`]: 0,

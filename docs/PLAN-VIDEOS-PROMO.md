@@ -559,3 +559,46 @@ HDR (`PROMO_HDR=1`), images effacées une fois lues, le MP4 et `cuts.json` gard�
 
 **Fini quand** : chaque plan est relu image par image (données chargées, aucun artefact), les faits et les chiffres dits à l'écran ont
 leur source NASA, et le film est montré à Sam.
+
+### Découpage proposé (27 déc. 2026) — « ATLANTIS »
+
+**L'angle** : un seul orbiteur, celui que le jeu dessine. Atlantis a réparé Hubble une dernière fois (STS-125, mai 2009) et a volé la toute dernière
+mission des navettes (STS-135, juillet 2011), du pas 39A à l'ISS, avec un retour de nuit à Kennedy. Le film suit STS-135 dans l'ordre et s'arrête à mi-chemin sur Hubble.
+Environ 3 min, 26 plans, légendes en français (le lieu ou l'instant, puis ce qu'on regarde), le son du jeu, la radio de Houston, une musique sobre. Outils :
+`scripts/media/promo-shuttle.e2e.test.ts` à écrire (`PROMO_SHUTTLE=<plans>`, chaque plan dans son dossier), `this-is-earth-montage.ts --film atlantis`.
+
+| # | Plan | Durée | Caméra | Légende |
+|---|---|---|---|---|
+| 1 | Le pas 39A la nuit, les projecteurs | 8 s | grue lente du château d'eau vers la navette | KENNEDY, PAS 39A — juillet 2011 |
+| 2 | Le titre, sur le jour qui se lève derrière la pile | 7 s | trépied, longue focale | ATLANTIS |
+| 3 | Le bras de l'équipage se retire | 5 s | sur la tour | Quatre astronautes à bord |
+| 4 | Le poste, écrans vivants, mains sur les commandes | 7 s | du siège, tête qui glisse vers la fenêtre | T−2 min |
+| 5 | L'eau, les étincelles, les trois moteurs, le balancement | 7 s | sous les tuyères, puis de face | T−6 s |
+| 6 | Le décollage | 9 s | au ras du pas, la tour dépassée | 2 000 tonnes, 8 juillet 2011 |
+| 7 | Le même, de la plage | 7 s | trépied, le son en retard | — |
+| 8 | Le roulis, Mach 1, l'anneau de vapeur | 6 s | poursuite | MACH 1 |
+| 9 | Les boosters s'écartent | 7 s | caméra du réservoir, puis large | DEUX MINUTES — 45 km |
+| 10 | L'horizon courbe, la flamme transparente | 6 s | travelling | — |
+| 11 | L'extinction, le réservoir largué | 7 s | sous l'aile | HUIT MINUTES ET DEMIE — en orbite |
+| 12 | Les portes de soute s'ouvrent sur la Terre | 9 s | orbite lente | 340 KM |
+| 13 | *Fondu au noir.* Hubble dans le soleil | 6 s | longue focale | DEUX ANS PLUS TÔT |
+| 14 | Le bras attrape Hubble | 9 s | caméra de la main, puis de la soute | STS-125 — la dernière visite à Hubble |
+| 15 | Hubble en soute, vu du poste arrière | 6 s | derrière les vitres | Cinq sorties dans l'espace |
+| 16 | Hubble lâché, il s'éloigne | 7 s | large, la nuit qui tombe | HUBBLE — il observe toujours |
+| 17 | *Fondu.* L'ISS, un point puis une ville | 8 s | trajectoire d'approche | STS-135 |
+| 18 | Le tour sur le dos, les tuiles face à la station | 9 s | de la station | LE RETOURNEMENT — à 180 m |
+| 19 | Le contact | 6 s | l'axe du port | 3 cm par seconde |
+| 20 | Amarrée, le lever du jour sur les panneaux | 8 s | large | — |
+| 21 | Le plasma aux vitres, la nuit | 8 s | du siège | LA RENTRÉE — Mach 25 |
+| 22 | La traînée au-dessus du Golfe | 6 s | de dehors | — |
+| 23 | Le virage sur le cône, les lumières de la Floride | 6 s | poursuite | Un planeur, une seule approche |
+| 24 | L'arrondi dans les projecteurs, le toucher | 9 s | bord de piste | KENNEDY — 21 juillet 2011, 5 h 57 |
+| 25 | Le parachute, l'arrêt | 8 s | travelling arrière | — |
+| 26 | Le poste s'éteint, lampe après lampe | 8 s | du siège | 135 VOLS — 355 PERSONNES — 14 VIES PERDUES |
+
+Puis le générique et « Do you KERR ? ».
+
+**Sources des chiffres** : [bilan du programme](https://www.nasa.gov/news-release/nasas-proud-space-shuttle-program-ends-with-atlantis-landing/) (135 vols, 355 personnes),
+[Atlantis en chiffres](https://www.nasa.gov/topics/shuttle_station/features/135numbers.html), [déroulé d'un lancement](https://spaceflight.nasa.gov/shuttle/reference/basics/launch.html)
+(séparation vers 45 km, extinction à 8 min 30), [STS-125](https://www.nasa.gov/history/15-years-ago-sts-125-the-final-hubble-servicing-mission/). À vérifier avant le montage :
+l'heure locale du toucher, l'altitude de l'orbite, la distance du retournement, Mach 25, « il observe toujours », les 14 vies perdues (Challenger, Columbia).

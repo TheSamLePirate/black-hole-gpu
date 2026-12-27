@@ -39,6 +39,10 @@ export interface ShuttleInputs {
   arm?: Record<string, number>;
   /** the Ku-band antenna swung out 0…1 */
   antenna?: number;
+  /** the air data probes out 0…1: left, right */
+  probes?: readonly [number, number];
+  /** cut away for good: the arm, the dish */
+  gone?: { arm: boolean; ku: boolean };
   /** the docking system's ring asked out, for an approach */
   ring?: boolean;
   groundSpeed: number;
@@ -107,6 +111,10 @@ export class ShuttlePoser {
       "fdm/jsbsim/fcs/bodyflap-pos-rad": this.bodyFlap,
       "fdm/jsbsim/fcs/speedbrake-pos-norm": this.brake,
       "fdm/jsbsim/systems/mechanical/ku-antenna-pos": i.antenna ?? 0,
+      "fdm/jsbsim/systems/navigation/air-data-left-pos": i.probes?.[0] ?? 0,
+      "fdm/jsbsim/systems/navigation/air-data-right-pos": i.probes?.[1] ?? 0,
+      "shuttle/arm-fitted": i.gone?.arm ? 0 : 1,
+      "shuttle/ku-fitted": i.gone?.ku ? 0 : 1,
       "shuttle/ods-ring": this.ring,
       ...i.arm,
     });

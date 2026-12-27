@@ -186,8 +186,11 @@ describe.skipIf(!E2E)("the Space Shuttle", () => {
       expect(await app.js<string>(`__bh.camera.pilot.auto`)).toBe("entry");
       await go("button_pitch_css_cmd", seat);
       expect(await app.js<string>(`__bh.camera.pilot.auto`)).toBe("none");
-      // one whose system is not simulated says so
-      expect(await go("tvc-iso-vlv-sys1", mid, false)).toMatch(/pas encore simulé|not simulated/);
+      // the first nozzles' isolation valve: turned, its system follows
+      const tvc = `__bh.camera.orbiter.state.sw["apu/apu/tvc-isolation-valve-status"]`;
+      const was = await app.js<number>(`${tvc} ?? 1`);
+      expect(await go("tvc-iso-vlv-sys1", mid)).toMatch(/OPEN|CLOSE/);
+      expect(await app.js<number>(tvc)).not.toBe(was);
       expect(app.cdp.errors).toEqual([]);
       await app.stepDone("onglets, clavier, train, soute, pilote automatique");
     },

@@ -13,10 +13,11 @@ import { cartToGeodetic, WGS84_A, WGS84_F } from "../../system/ellipsoid";
 import { geoidN } from "../../system/geoid-grid";
 import { toBodyFixed } from "../../system/our-surface";
 import { M_METRES } from "../../units";
-import { lostOf } from "../aborts";
+import { enginePower, lostOf } from "../aborts";
 import { type Engines, gaugeOf, RCS, type TankId, TANKS, valveOpen } from "../propulsion";
 import { feeds, statusMatrix, stringsAlive } from "../computers";
-import { at, dpsWorld, type OrbiterState, type Power } from "../systems";
+import { airDataFrom, radarAlt } from "../navigation";
+import { dpsWorld, navWorld, type OrbiterState, type Power } from "../systems";
 import type { ClimbData } from "./climb";
 import type { ArmState } from "../armdrive";
 import { middleOf } from "../payload";
@@ -103,6 +104,15 @@ export interface MedsData {
   burn: { dv: number; done: number; tgo: number /** how long it burns yet [s] */; left: number } | null;
   /** its climb, from its count on the pad to the tank gone (climb.ts); the speed over the ground gained a second [ft/s²] */
   climb: ClimbData | null;
+  /** the attitude ball by its selector: the local horizon's, the stars', the one its button kept; its needles' full scales [deg, deg/s] */
+  ball: { pitch: number; roll: number; yaw: number; ref: "LVLH" | "INRTL" | "REF" };
+  scale: { err: V3; rate: number };
+  /** where the air data come from: a probe, else worked out of the navigation (no wind in them); false: the probe asked gives none */
+  air: "left" | "right" | "nav" | false;
+  /** the compass's source as asked (its set's number), whether it has it; its course scale */
+  hsi: { src: "NAV" | "TAC" | "MLS"; unit: number; ok: boolean; mode: "ENTRY" | "TAEM" | "APPROACH" };
+  /** the head-up display's: how much is taken off it 0…3, its test picture */
+  hud: { less: number; test: boolean };
   /** the station near it: where it is from its port (relnav.ts); null: none within 5 km */
   rel: RelData | null;
   /** what its radar looks at — the station, Hubble let go —: how far, how fast it goes [ft, ft/s] */
@@ -134,6 +144,27 @@ export function attitudeError(
   const u = cue.up ? on(cue.up) : null;
   return [Math.atan2(n[1], n[2]) * D, -Math.atan2(n[0], n[2]) * D, u && Math.hypot(u[0], u[1]) > 0.1 ? -Math.atan2(u[0], u[1]) * D : 0];
 }
+
+/** An attitude read against a reference one (both: the ship's axes — left, up, nose — by column) [deg]: nose up, rolled right, nose right. */
+export function attitudeFrom(
+  ref: readonly (readonly number[])[],
+  M: readonly (readonly number[])[],
+): { pitch: number; roll: number; yaw: number } {
+  // (the ship's left, up and nose on the reference's own)
+  const R = [0, 1, 2].map((a) => [0, 1, 2].map((b) => ref[0]![a]! * M[0]![b]! + ref[1]![a]! * M[1]![b]! + ref[2]![a]! * M[2]![b]!));
+  return {
+    pitch: Math.asin(Math.min(Math.max(R[1]![2]!, -1), 1)) * D,
+    roll: Math.atan2(R[1]![0]!, R[1]![1]!) * D,
+    yaw: Math.atan2(-R[0]![2]!, R[2]![2]!) * D,
+  };
+}
+const STARS = [
+  [1, 0, 0],
+  [0, 1, 0],
+  [0, 0, 1],
+] as const;
+/** « UNIT » as engraved (panels F6, F8), by its switch's place */
+const UNIT: Record<number, number> = { 1: 2, 2: 1, 3: 3 };
 
 /** The computers as the displays have them. */
 export function gpcData(S: OrbiterState, P: Power): MedsData["gpc"] {
@@ -279,7 +310,46 @@ export function medsData(
   const climb = climbData(c, { vrel: vr * FT, vi, h: agl * FT, hdot: vz * FT, q: (L?.out.q ?? 0) / 47.88, nz });
   if (climb && (climb.stage !== "pad" || c.pads.count)) pages.timer.follow(climb.t, t);
   const rel = relData(c);
+  // ---- the selectors of the panels beside the displays
+  const X = c.orbiter.state,
+    W = navWorld(X, c.orbiter.power);
+  const sel = (k: string) => Number(deck[`fdm/jsbsim/systems/${k}`] ?? 0);
+  const M = c.shipMatrix();
+  const from = sel("adi/attitude-select");
+  const ball: MedsData["ball"] =
+    from > 0
+      ? { ...attitudeFrom(STARS, M), ref: "INRTL" }
+      : from < 0 && c.orbiter.ref
+        ? { ...attitudeFrom(c.orbiter.ref, M), ref: "REF" }
+        : { pitch: now[1], roll: now[0], yaw: (now[2] + 360) % 360, ref: "LVLH" };
+  const errScale = sel("adi/error-range-select"),
+    rateScale = sel("adi/rate-range-select");
+  // (the air data: a probe's; none out, the navigation's own speed over the still air)
+  const airSel = sel("adi/air-data-select");
+  const probe = airDataFrom(X.nav, W, airSel);
+  const airOf = L?.air;
+  const byNav = !probe && !!airOf && airOf.rho > 0;
+  const mach = byNav ? vr / airOf.a : (L?.out.mach ?? 0);
+  const keas = byNav ? vr * Math.sqrt(airOf.rho / 1.225) : Math.sqrt((2 * (L?.out.q ?? 0)) / 1.225);
+  // (what it believes of its place, on the runway's axis: src/shuttle/navigation.ts)
+  const E = R?.site ? c.orbiterNavError(R.site.rwy ?? 0) : { along: 0, across: 0, up: X.nav.err[2] };
+  const src = sel("adi/hsi-source-select"),
+    unit = UNIT[sel("adi/hsi-unit-select")] ?? 1;
+  const set = src > 0 ? X.nav.tacan : src < 0 ? X.nav.mls : null;
+  const by = set ? { along: 0, across: 0 } : E;
+  const raSet = (sel("navigation/rdr-altm") ? 1 : 2) as 1 | 2;
+  const side = c.s.shipMount === "cabin" && (c.cabinCam.eye?.[0] ?? 1) < 0 ? "plt" : "cdr";
   return {
+    ball,
+    scale: { err: errScale > 0 ? [10, 10, 25] : errScale < 0 ? [1, 1, 5] : [5, 5, 10], rate: rateScale > 0 ? 10 : rateScale < 0 ? 1 : 5 },
+    air: probe ?? (airSel ? false : "nav"),
+    hsi: {
+      src: src > 0 ? "TAC" : src < 0 ? "MLS" : "NAV",
+      unit,
+      ok: !set || !!set[unit - 1],
+      mode: (["APPROACH", "TAEM", "ENTRY"] as const)[Math.sign(sel("adi/hsi-mode-select")) + 1]!,
+    },
+    hud: { less: Number(deck[`kerr/hud-declutter-${side}`] ?? 0), test: sel(`hud/mode-switch-${side}`) === 2 },
     climb,
     rel,
     radar: radarData(c, rel),
@@ -300,14 +370,14 @@ export function medsData(
     alpha: (L?.out.alpha ?? 0) * D,
     beta: (L?.out.beta ?? 0) * D,
     nz,
-    h: (geo.h - geoidN(geo.lat, geo.lon)) * FT,
+    h: (geo.h - geoidN(geo.lat, geo.lon) + E.up) * FT,
     hdot: vz * FT,
-    // (its two radio altimeters on their breakers)
-    ra: agl * FT < 5000 && [1, 2].some((k) => at(c.orbiter.state, `circuit-breakers/radar-alt${k}`)) ? Math.max(agl * FT, 0) : null,
+    // (the radar altimeter of the two its switch chooses)
+    ra: agl * FT < 5000 && radarAlt(W, raSet) ? Math.max(agl * FT, 0) : null,
     vrel: vr * FT,
     vi,
-    mach: L?.out.mach ?? 0,
-    keas: Math.sqrt((2 * (L?.out.q ?? 0)) / 1.225) * KT,
+    mach,
+    keas: keas * KT,
     q: (L?.out.q ?? 0) / 47.88,
     drag: ((L?.out.D ?? 0) / mass) * FT,
     lat: geo.lat * D,
@@ -331,11 +401,11 @@ export function medsData(
     ) as MedsData["manifolds"],
     throttle: c.pilot.throttle,
     site: R?.site ? { name: R.site.name, hdg: R.site.rwy ?? 0, len: R.site.len ?? 3000, hw: R.site.hw ?? 45 } : null,
-    hRwy: A ? (A.hp ?? A.agl) * FT : null,
+    hRwy: A ? Math.max((A.hp ?? A.agl) + E.up, 0) * FT : null,
     profile: R?.prof ? { outer: "OGS", preflare: "FLARE", inner: "IGS", flare: "FNL FLARE", rollout: "ROLLOUT" }[R.prof.phase] : "",
     range: A?.energy ? A.energy.toGo / NM : guided ? law.range / NM : null,
-    along: A ? A.along * FT : null,
-    across: A ? A.across * FT : null,
+    along: A ? (A.along + by.along) * FT : null,
+    across: A ? (A.across + by.across) * FT : null,
     energy: A?.energy ? (A.energy.e - A.energy.need) * FT : null,
     hRef: R?.prof ? R.prof.h * FT : null,
     leg: R?.taem ? R.taem.leg : "",
@@ -352,7 +422,7 @@ export function medsData(
     gpc: gpcData(c.orbiter.state, c.orbiter.power),
     systems: c.orbiter.state,
     power: c.orbiter.power,
-    mps: [1, 0, 2].map((k) => (c.ascent && c.ascent.cut === null && !lostOf(c.ascent).includes(k) ? c.ascent.power : 0)) as V3,
+    mps: [1, 0, 2].map((k) => (c.ascent && c.ascent.cut === null && !lostOf(c.ascent).includes(k) ? enginePower(c.ascent, k) : 0)) as V3,
     deck,
     pages,
   };

@@ -1377,11 +1377,29 @@ export function gameTools(h: GameHost): Tool[] {
             "Space Shuttle orbital autopilot button: attitude (auto, inrtl: on the stars, lvlh: on the horizon, free), a: 2°/s, b: 0.5°/s, its jets (pri, alt: tail alone, vern: fine), lowz: nothing fired up at a station",
         },
         yawJets: { type: "boolean", description: "Space Shuttle entry: yaw jets on (normal) or off" },
+        speedBrakeThrottle: {
+          type: "number",
+          minimum: -1,
+          maximum: 1,
+          description:
+            "Space Shuttle « SPD BK/THROT » lever by hand: in the climb 0 is 67 % of power, 1 its most; in the glide 0 is the speed brake full out, 1 shut. −1 gives it back to the computers",
+        },
+        bodyFlap: {
+          type: "string",
+          enum: ["auto", "up", "down", "hold"],
+          description: "Space Shuttle body flap: its schedule, or moved by hand",
+        },
+        separate: {
+          type: "string",
+          enum: ["boosters", "tank"],
+          description:
+            "Space Shuttle: the crew's separation button (its switch on MAN first: systemSwitch « sep/srb-mode » or « sep/et-mode », 1); refused while they burn",
+        },
         systemSwitch: {
           type: "object",
           properties: { id: { type: "string" }, value: { type: "number", minimum: -9, maximum: 9 } },
           description:
-            "One switch of the Space Shuttle's systems, { id, value }, as on its panels: « apu/apu/apu-operate » (0 off, 1 run; its second and third: apu[1], apu[2]), « electrical/fc[1]/reactant-valve-status », « electrical/bus/tie-switch », « atcs/freon-pump-1-status » (0 off, 1 A, −1 B), « fire-suppression/avbay-1-arm-switch ». Its flight engineer (setting shuttleEngineer) sets them by himself at each phase",
+            "One switch of the Space Shuttle's systems, { id, value }, as on its panels: « apu/apu/apu-operate » (0 off, 1 run; its second and third: apu[1], apu[2]), « electrical/fc[1]/reactant-valve-status », « electrical/bus/tie-switch », « atcs/freon-pump-1-status » (0 off, 1 A, −1 B), « fire-suppression/avbay-1-arm-switch », « navigation/tacan-sys1-switch » (0 off … 3 by the computers), « navigation/mls-sys1-switch », « navigation/imu1-switch », « navigation/air-data-deploy-left-switch » (0 stowed, 1 out, 2 out and heated). Its flight engineer (setting shuttleEngineer) sets them by himself at each phase",
         },
         extinguisher: {
           type: "number",
@@ -1441,6 +1459,13 @@ export function gameTools(h: GameHost): Tool[] {
         if (a.omsEngines !== undefined) told.push(camera.shuttleEngines(a.omsEngines as "both"));
         if (a.orbitalDap !== undefined) told.push(camera.shuttleDap(a.orbitalDap as "auto"));
         if (a.yawJets !== undefined) told.push(camera.shuttleNoYaw(!a.yawJets));
+        if (a.speedBrakeThrottle !== undefined) {
+          const k = Number(a.speedBrakeThrottle);
+          told.push(camera.shuttleThrottle(k < 0 ? null : k));
+        }
+        if (a.bodyFlap !== undefined)
+          told.push(camera.shuttleFlap(({ auto: null, up: 1, down: -1, hold: 0 } as const)[a.bodyFlap as "auto" | "up" | "down" | "hold"]));
+        if (a.separate !== undefined) told.push(camera.ascentSeparate(a.separate as "tank"));
         const valve = a.valve as { id?: string; open?: boolean } | undefined;
         if (valve?.id) told.push(camera.shuttleValve(valve.id, valve.open !== false));
         const sw = a.systemSwitch as { id?: string; value?: number } | undefined;

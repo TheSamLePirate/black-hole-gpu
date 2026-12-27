@@ -3,9 +3,11 @@
 // keyboard, __bh and TARS.
 
 import type { CameraController } from "../controls";
+import { frameNow } from "../frameclock";
 import { fleet } from "../fleet";
-import { t } from "../i18n";
-import { CHUTE } from "../shuttle/flight";
+import { t, tf } from "../i18n";
+import type { PilotInput } from "../pilot";
+import { CHUTE, type ShuttleFlight } from "../shuttle/flight";
 import { at } from "../shuttle/systems";
 import { bayHeld } from "./arm";
 import { bailWatch } from "./bailout";
@@ -19,7 +21,68 @@ declare module "../controls" {
     shuttleBaySet(open?: boolean): string;
     /** the drag chute fired, or let go once out: what is said */
     shuttleChuteToggle(): string;
+    shuttleHands: typeof shuttleHands;
+    shuttleThrottle: typeof shuttleThrottle;
+    shuttleFlap: typeof shuttleFlap;
+    shuttleLever: typeof shuttleLever;
   }
+}
+/** Where « SPD BK/THROT »'s lever stands 0…1: by hand, where it was put; else where the computers would have it. */
+function shuttleLever(this: CameraController): number {
+  const F = this.shuttle;
+  if (F.byHand) return F.lever;
+  const A = this.ascent;
+  if (A && A.cut === null) return Math.min(Math.max((A.power - HAND.least) / (HAND.most - HAND.least), 0), 1);
+  return 1 - Math.min(Math.max(this.airBrake, 0), 1);
+}
+
+/** its main engines' least power by hand, their usual one [%] */
+export const HAND = { least: 67, most: 104.5 } as const;
+/** the power its lever asks [%]; null: the computers' own */
+export const handPower = (F: Pick<ShuttleFlight, "byHand" | "lever">, most: number = HAND.most): number | null =>
+  F.byHand ? HAND.least + F.lever * (most - HAND.least) : null;
+
+/** Its hand controllers without power (panels F7, F8, A6), or without the computers that read them: nothing of the stick. */
+function shuttleHands(this: CameraController, inp: PilotInput) {
+  if (this.orbiter.effects.stick || this.arm.hands || !(inp.pitch || inp.yaw || inp.roll || inp.tx || inp.ty || inp.tz)) return;
+  inp.pitch = inp.yaw = inp.roll = inp.tx = inp.ty = inp.tz = 0;
+  const now = frameNow();
+  if (now - this.shuttle.toldHands < 20_000) return;
+  this.shuttle.toldHands = now;
+  if (this.orbiter.effects.fly) this.onPilotMessage?.(t("Hand controllers: no power — FLT CNTLR PWR, panels F7, F8 or A6"));
+}
+
+/** « SPD BK/THROT » taken by hand (`lever` 0…1: the climb's power from its least to its most, or the speed brake from full out to in),
+ *  or given back to the computers (null). What to say. */
+function shuttleThrottle(this: CameraController, lever: number | null): string {
+  if (fleet.active !== "shuttle") return t("Speed brake and throttle by hand: the Space Shuttle's");
+  const F = this.shuttle;
+  const climbs = !!this.ascent && this.ascent.cut === null;
+  if (lever === null) {
+    F.byHand = false;
+    return climbs ? t("Throttle: the computers'") : t("Speed brake: the computers'");
+  }
+  F.byHand = true;
+  F.lever = Math.min(Math.max(Number.isFinite(lever) ? lever : 1, 0), 1);
+  if (climbs) return tf("Throttle by hand: {0} %", Math.round(handPower(F)!));
+  this.airBrake = 1 - F.lever;
+  return tf("Speed brake by hand: {0} %", Math.round(100 * (1 - F.lever)));
+}
+
+/** The body flap moved by hand (1 up, −1 down, 0 held where it is), or given back to its schedule (null). What to say. */
+function shuttleFlap(this: CameraController, way: -1 | 0 | 1 | null): string {
+  if (fleet.active !== "shuttle") return t("Body flap: the Space Shuttle's");
+  const F = this.shuttle;
+  F.flapSwitch = way ?? 0;
+  if (way === null) F.flapHand = null;
+  else F.flapHand ??= F.flap ?? 0;
+  return way === null
+    ? t("Body flap: the computers'")
+    : way > 0
+      ? t("Body flap by hand: up")
+      : way < 0
+        ? t("Body flap by hand: down")
+        : t("Body flap by hand");
 }
 
 /** The dynamic pressure past which the doors stay shut, and shut themselves [Pa]: the air of 100 km at orbital speed. */
@@ -36,6 +99,8 @@ function shuttleStep(this: CameraController, dt: number, onWheels: boolean) {
   const mains = contact >= 2 && this.gearExt >= 1;
   const speed = LA?.speed ?? 0;
   bailWatch(this);
+  // (away from the aft station, its sense is the eye's again)
+  if (this.s.shipMount !== "cabin") this.orbiter.sense = null;
   if (this.shuttleBay && (LA?.out.q ?? 0) > BAY_Q) {
     this.shuttleBay = false;
     this.onPilotMessage?.(t("Payload bay doors: closing — the air is here"));
@@ -85,5 +150,5 @@ function shuttleChuteToggle(this: CameraController): string {
 }
 
 export function installShuttle(C: { prototype: CameraController }) {
-  Object.assign(C.prototype, { shuttleStep, shuttleBaySet, shuttleChuteToggle });
+  Object.assign(C.prototype, { shuttleStep, shuttleBaySet, shuttleChuteToggle, shuttleHands, shuttleThrottle, shuttleFlap, shuttleLever });
 }

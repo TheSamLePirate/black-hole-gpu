@@ -58,6 +58,11 @@ beforeAll(() => {
 const base = (): MedsData => ({
   date: new Date("2026-06-21T17:30:00Z"),
   t: 1000,
+  ball: { pitch: 10, roll: 0, yaw: 0, ref: "LVLH" },
+  scale: { err: [10, 10, 25], rate: 5 },
+  air: "nav",
+  hsi: { src: "NAV", unit: 1, ok: true, mode: "TAEM" },
+  hud: { less: 0, test: false },
   mode: 201,
   auto: true,
   onGround: false,

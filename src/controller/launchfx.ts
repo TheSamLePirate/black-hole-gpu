@@ -10,7 +10,7 @@ import { type V3, VEHICLE } from "../launch/layout";
 import { leaned, VEHICLE_AXES } from "../launch/parts";
 import { dirToEarth, dirToPad, type LaunchSiteId, type PadFrame, toPad } from "../launch/sites";
 import { padGround } from "../launch/surface";
-import { lostOf } from "../shuttle/aborts";
+import { enginePower, lostOf } from "../shuttle/aborts";
 import { BOOST_S } from "../shuttle/ascent";
 import { PLUMES } from "../shuttle/propulsion";
 import { bodyAxes, M_METRES, solarBody } from "../system/solar";
@@ -35,7 +35,7 @@ export function engineLevels(c: CameraController): number[] {
   const n = c.pads.count;
   const main = A
     ? A.cut === null && S?.tank
-      ? [0, 1, 2].map((k) => (lostOf(A).includes(k) ? 0 : A.power / 100))
+      ? [0, 1, 2].map((k) => (lostOf(A).includes(k) ? 0 : enginePower(A, k) / 100))
       : [0, 0, 0]
     : n?.running && c.pads.on && S
       ? ignition(n.t)

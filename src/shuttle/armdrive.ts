@@ -57,6 +57,8 @@ export interface ArmState {
   /** why it stands still, or null; how long it has moved again since [s] */
   stop: string | null;
   freed: number;
+  /** cut off its pedestals, for good */
+  gone?: boolean;
 }
 /** moved again this long, what stopped it is forgotten [s]: pushed on against it, it is said once */
 const FREED = 0.5;
@@ -119,6 +121,8 @@ export interface ArmWorld {
   /** Hubble let go: where it is, about the ship; null: not in sight */
   free: Placed | null;
   fine?: boolean;
+  /** the berth's latches have their electricity (none said: they do) */
+  latches?: boolean;
 }
 
 export const endOf = (A: ArmState): ArmPose => armPose(A.q, A.out);
@@ -257,7 +261,8 @@ export function armStep(A: ArmState, hand: ArmHand, w: ArmWorld, dt: number): Ar
     const home = loadPlace(A);
     const seated = !!home && len(add(home.at, BERTHED.at, -1)) < 0.03;
     // (they open on what the arm holds, they shut on what sits there)
-    if (A.latchWant === 0 ? A.load === "arm" && A.snare === 1 : seated) A.latch = ramp(l, A.latchWant, dt / PACE.latch);
+    if (w.latches !== false && (A.latchWant === 0 ? A.load === "arm" && A.snare === 1 : seated))
+      A.latch = ramp(l, A.latchWant, dt / PACE.latch);
     A.snare = ramp(s, A.snareWant, dt / (SNARE.seconds + SNARE.rigid));
     if (o < 1 && A.out === 1) ev.push("out");
     if (o > 0 && A.out === 0) ev.push("in");

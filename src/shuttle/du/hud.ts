@@ -40,11 +40,15 @@ export class Hud {
     return true;
   }
   draw(x: Ctx, d: MedsData) {
-    if (!gliding(d.mode) || d.mach > 6 || !d.gpc.fly) return;
     x.strokeStyle = x.fillStyle = G;
     x.lineWidth = 3;
     x.font = `bold 27px ${FONT}`;
     x.textBaseline = "middle";
+    // (its switch on TEST: its frame, its axis, whatever the phase)
+    if (d.hud.test) return this.test(x);
+    if (!gliding(d.mode) || d.mach > 6 || !d.gpc.fly) return;
+    // (« DCLT »: the runway taken off, then the horizon, its bars and the figures, then all but the nose's axis)
+    const less = d.hud.less;
     const at = (elev: number, az: number, hdg = d.heading) =>
       hudPoint(d, [Math.cos(elev * D) * Math.cos(az * D), Math.cos(elev * D) * Math.sin(az * D), Math.sin(elev * D)], hdg);
     const path = (pts: ([number, number] | null)[], shut = false) => {
@@ -66,8 +70,8 @@ export class Hud {
     // the horizon, the pitch's bars every 5° (dashed under it), about where the craft goes
     const gam = Math.asin(Math.min(Math.max(d.hdot / Math.max(d.vrel, 1), -1), 1)) / D;
     const drift = d.onGround ? 0 : ((d.track - d.heading + 540) % 360) - 180;
-    path([-14, -7, 0, 7, 14].map((a) => at(0, a)));
-    for (let e = -35; e <= 35 && !d.onGround; e += 5) {
+    if (less < 2) path([-14, -7, 0, 7, 14].map((a) => at(0, a)));
+    for (let e = -35; e <= 35 && !d.onGround && less < 2; e += 5) {
       // (none on the wheels, none where the figures stand beside the velocity vector)
       if (!e || Math.abs(e - gam) > 13 || Math.abs(e - gam) < 1.1) continue;
       x.setLineDash(e < 0 ? [16, 10] : []);
@@ -89,8 +93,9 @@ export class Hud {
     x.moveTo(bx, by - 14);
     x.lineTo(bx, by + 14);
     x.stroke();
+    if (less > 2) return;
     // the runway: its outline, drawn on it — its far end, the Earth's curve
-    if (d.site && d.along !== null && d.across !== null && !d.onGround) {
+    if (d.site && d.along !== null && d.across !== null && !d.onGround && less < 1) {
       const h = (d.hRwy ?? d.h) * FT;
       const corner = (al: number, ac: number) => {
         const f = al - d.along! * FT,
@@ -126,13 +131,16 @@ export class Hud {
       // the airspeed and the height beside it
       x.font = `bold 32px ${FONT}`;
       x.textAlign = "right";
-      x.fillText(String(Math.round(d.keas)), a - 62, b - 2);
+      if (d.air && less < 2) x.fillText(String(Math.round(d.keas)), a - 62, b - 2);
       x.textAlign = "left";
-      x.fillText(
-        d.ra !== null ? String(d.ra < 200 ? Math.round(d.ra) : Math.round(d.ra / 10) * 10) : `${(Math.round(d.h / 100) * 100).toFixed(0)}`,
-        a + 62,
-        b - 2,
-      );
+      if (less < 2)
+        x.fillText(
+          d.ra !== null
+            ? String(d.ra < 200 ? Math.round(d.ra) : Math.round(d.ra / 10) * 10)
+            : `${(Math.round(d.h / 100) * 100).toFixed(0)}`,
+          a + 62,
+          b - 2,
+        );
     } else {
       x.font = `bold 32px ${FONT}`;
       x.textAlign = "right";
@@ -175,5 +183,24 @@ export class Hud {
               : "";
     x.fillText(d.auto ? phase : phase ? `${phase} · CSS` : "CSS", 512, 892);
     if (!d.onGround && d.gear > 0) x.fillText(d.gear > 0.99 ? "GR-DN" : "//GEAR//", 512, 930);
+  }
+
+  /** The test picture: its field's frame, the nose's axis, the angles every 5°. */
+  private test(x: Ctx) {
+    const step = Math.tan(5 * D);
+    x.beginPath();
+    for (let i = -2; i <= 2; i++) {
+      const [a0, b0] = px([i * step, -2 * step - HUD_DOWN]),
+        [a1, b1] = px([i * step, 2 * step - HUD_DOWN]);
+      x.moveTo(a0, b0);
+      x.lineTo(a1, b1);
+      const [c0, d0] = px([-2 * step, i * step - HUD_DOWN]),
+        [c1, d1] = px([2 * step, i * step - HUD_DOWN]);
+      x.moveTo(c0, d0);
+      x.lineTo(c1, d1);
+    }
+    x.stroke();
+    x.textAlign = "center";
+    x.fillText("HUD TEST", 512, 892);
   }
 }

@@ -79,7 +79,10 @@ describe("the counters", () => {
   test("the quantities, by the selector", () => {
     const T = Object.fromEntries(TANKS.map((k) => [k, gaugeOf(fullTanks(), {}, k)])) as Parameters<typeof quantityTexts>[0];
     expect(quantityTexts(T, 0)).toEqual(["100", "100", "100"]);
-    expect(quantityTexts(T, 2)).toEqual(["100", "", "100"]);
+    expect(quantityTexts(T, 3)).toEqual(["100", "", "100"]);
+    // (« LOWEST »: the lower of a side's two)
+    const low = { ...T, omsL: { ...T.omsL, share: 0.3 }, rcsR: { ...T.rcsR, share: 0.7 } };
+    expect(quantityTexts(low, 2)).toEqual(["30", "100", "70"]);
   });
   test("seven segments: within their window, right-hand; the lit ones a figure's own", () => {
     let xs: number[] = [];

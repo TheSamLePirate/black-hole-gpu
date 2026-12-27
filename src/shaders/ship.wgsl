@@ -126,6 +126,8 @@ struct Ship {
   // pad's parts and the vehicle's (HULL_PAD, HULL_SHUTTLE). (N12) A docking's lamps by night: w the distance [m] they fall by half at
   // (0: a pad's), z how many, first, are in the payload bay
   flood: array<vec4f, 8>,
+  // (N32) the Shuttle's flight deck's own lights (src/shuttle/decklights.ts): its thirteen floods' levels, three empty; its legends' by zone, nine
+  deckL: array<vec4f, 7>,
 };
 
 // A craft drawn: craft → camera frame, then its kind (0 Ranger, 1 Lander, 2 Endurance, 3 F-35), in the shadow
@@ -1221,9 +1223,44 @@ fn gisCut(mat: f32, word: f32, uv: vec2f, px: vec2f) -> bool {
   return !gisKeep(word, a, px);
 }
 
+/** The Shuttle's flight deck's floods (ship frame [m]), w their strength: under the glareshield — left, middle left, middle right, right —, over
+ *  the seats, over the centre console from either side, on the side walls, at the aft station. */
+const DECK_LAMPS = array<vec4f, 13>(
+  vec4f(0.99, 4.80, 12.36, 0.07), vec4f(0.23, 4.92, 12.41, 0.07), vec4f(-0.33, 4.92, 12.41, 0.07), vec4f(-1.07, 4.80, 12.36, 0.07),
+  vec4f(0.50, 5.63, 11.70, 0.24), vec4f(-0.50, 5.63, 11.70, 0.24), vec4f(0.40, 5.61, 11.80, 0.24), vec4f(-0.40, 5.61, 11.80, 0.24),
+  vec4f(1.02, 5.27, 11.94, 0.12), vec4f(-1.02, 5.27, 11.94, 0.12),
+  vec4f(0.0, 5.76, 10.80, 0.26), vec4f(1.10, 5.31, 10.86, 0.12), vec4f(-1.10, 5.31, 10.86, 0.12));
+/** What they give a surface at q (ship frame), its normal qn: each by its distance and its angle — a lens 20 cm long: no hot spot under it —,
+ *  the console's warmer; and what the cabin's walls give back of them all. */
+fn deckLamps(q: vec3f, qn: vec3f) -> vec3f {
+  var e = vec3f(0.0);
+  var all = 0.0;
+  for (var i = 0u; i < 13u; i++) {
+    let k = S.deckL[i >> 2u][i & 3u];
+    let P = DECK_LAMPS[i];
+    all += k * P.w;
+    let l = P.xyz - q;
+    let d2 = dot(l, l);
+    let u = inverseSqrt(d2);
+    let nl = max((dot(qn, l) * u + 0.25) / 1.25, 0.0);
+    // (they look down: hardly any of it on what is above them)
+    let down = 0.1 + 1.15 * max(l.y * u, 0.0);
+    e += select(vec3f(1.0), vec3f(1.12, 0.92, 0.66), i == 6u || i == 7u) * (k * P.w * nl * down / (d2 + 0.09));
+  }
+  return e + vec3f(0.17 * all);
+}
+/** The light through its engraved legends where q is: the overhead (left, right, its middle), the aft station (middle, right), the front, the
+ *  consoles. */
+fn deckLegend(q: vec3f) -> f32 {
+  var z = select(1u, 0u, q.x > 0.0);
+  if (q.y > 5.3) { z = select(select(3u, 2u, q.x > 0.0), 4u, abs(q.x) < 0.16); }
+  else if (q.z < 11.25) { z = select(7u, 8u, q.x < -0.6); }
+  else if (q.z > 12.2 && q.y > 4.45) { z = select(6u, 5u, q.x > -0.2); }
+  return S.deckL[4u + (z >> 2u)][z & 3u];
+}
 /** The A320's flight deck's materials (120–126, 130–134; 127–129 its glass): one text for the hulls' pipeline and for the deck's own (DECK). */
 struct DeckMat { albedo: vec3f, metal: f32, rough: f32, coat: f32, emit: vec3f };
-fn deckMat(part: u32, uv: vec2f, duvx: vec2f, duvy: vec2f, cosV: f32) -> DeckMat {
+fn deckMat(part: u32, uv: vec2f, duvx: vec2f, duvy: vec2f, cosV: f32, q: vec3f) -> DeckMat {
   var m = DeckMat(vec3f(0.0), 0.0, 0.5, 0.0, vec3f(0.0));
   switch part {
     // the A320's flight deck (docs/PLAN-A320.md, A5 — scripts/build-a320-cockpit.py): FlightGear's maps, the A320's
@@ -1252,7 +1289,7 @@ fn deckMat(part: u32, uv: vec2f, duvx: vec2f, duvy: vec2f, cosV: f32) -> DeckMat
         m.rough = 0.6;
         // (its integral lighting: light through the engraved legends, the panels' paint dark)
         let lum = dot(c, vec3f(0.2126, 0.7152, 0.0722));
-        m.emit = mix(vec3f(1.0, 0.93, 0.8), vec3f(1.4, 0.16, 0.05), S.cab.y) * smoothstep(0.5, 0.8, lum) * S.cab.x * deckNight() * 0.85;
+        m.emit = mix(vec3f(1.0, 0.93, 0.8), vec3f(1.4, 0.16, 0.05), S.cab.y) * smoothstep(0.5, 0.8, lum) * S.cab.x * deckLegend(q) * deckNight() * 0.85;
         break;
       }
       let L = select(7, 4 + i32(part) - 120, part <= 122u);
@@ -1786,7 +1823,7 @@ fn fs(in0: VOut, @builtin(front_facing) front: bool) -> @location(0) vec4f {
   var coat = S.light.y; // clear coat over the paint
   var emit = vec3f(0.0);
   if (DECK || (!HULL_OWN && ((part >= 120u && part <= 126u) || (part >= 130u && part <= 134u)))) {
-    let m = deckMat(part, in.uv, duvx, duvy, abs(dot(ng, normalize(-pS))));
+    let m = deckMat(part, in.uv, duvx, duvy, abs(dot(ng, normalize(-pS))), in.q);
     albedo = m.albedo;
     metal = m.metal;
     rough = m.rough;
@@ -2176,7 +2213,8 @@ fn fs(in0: VOut, @builtin(front_facing) front: bool) -> @location(0) vec4f {
   if (deck) {
     let lampCol = mix(vec3f(1.0, 0.93, 0.82), vec3f(1.4, 0.16, 0.05), S.cab.y);
     // (the Shuttle's: its fluorescent floods, on through each orbit's night)
-    let lampK = select(0.12, 0.5, DECK_SHUTTLE);
+    var lampK = vec3f(0.12);
+    if (DECK_SHUTTLE) { lampK = deckLamps(in.q, qn); }
     // (few and small, its windows: by day too, its floods light it)
     let byDay = select(0.15, 0.6, DECK_SHUTTLE);
     emit += (albedo * (1.0 - metal) + f0 * 0.2) * lampCol * (lampK * S.cab.x * mix(byDay, 1.0, deckNight())) * mix(0.5, 1.0, ao);
@@ -3743,11 +3781,11 @@ fn composeColor(@builtin(global_invocation_id) gid: vec3u) {
   // (its colour as the resolve's: pre-exposed radiance, the variance unknown)
   textureStore(cmpHdr, px, vec4f(min(s.rgb / s.a, vec3f(60000.0)), -1.0));
   // (its motion — xy [px], z 1, or 2 none; w 1: the craft's — post.wgsl temporal, taau)
-  // (w under 0.9: the flown craft's inside, read at another point of the pixel each frame — fineIn —; 0.6 a display's)
+  // (w under 0.9: the flown craft's inside, read at another point of the pixel each frame — fineIn —; 0.6 a display's, 0.53 a head-up display's)
   if ((CU.img.z & 2u) != 0u) {
     let ii = u32(m.z + 0.5) >> 2u;
     let own = (CU.img.z & 8u) != 0u && (ii == 0u || ii == CU.img.z >> 8u);
-    textureStore(cmpMotion, px, vec4f(m.xy, f32(u32(m.z + 0.5) & 3u), select(1.0, select(0.75, 0.6, s.a < 0.9998), own)));
+    textureStore(cmpMotion, px, vec4f(m.xy, f32(u32(m.z + 0.5) & 3u), select(1.0, select(select(0.75, 0.6, s.a < 0.9998), 0.53, s.a < 0.9993), own)));
   }
   let idx = px.y * CU.img.x + px.x;
   cmpDepth[idx] = min(cmpDepth[idx], m.w);

@@ -3697,7 +3697,8 @@ PLAN-NAVETTE-HELICOPTERES N7 à N9 (branche `feat/navette`). Aucune passe nouvel
   entre les panneaux) n'est chargé que dans la navette, et trié par le champ (`ship-cull.ts`) :
   278 000 indices envoyés sur 1 682 000 au siège, 64 tirages.
 - **Ses gravures** : `shuttle-cockpit-{0,1}.ktx2` (4096², un canal utile, 2,8 Mo à elles deux), texture à deux couches au binding 27 dans son propre bind group. Leurs
-  textes relus le 27 déc. 2026 (N29) : 4 190 mots et lettres replacés, là où la première lecture laissait des lettres rongées.
+  textes relus le 27 déc. 2026 (N29) : 4 190 mots et lettres replacés, là où la première lecture laissait des lettres rongées ; 106 encore le même jour (N32), restés en pâtés. Des chiffres et des
+  lettres isolés de moins de 2 mm le sont encore.
 - **Ses écrans** : l'atlas des écrans de l'A320 (`duTex`, 4096², cellules de 1024²), rempli par `src/shuttle/du/` — onze écrans de 4 à 20 Hz, et la visée
   tête haute à 30 Hz dans la douzième cellule.
 - **La visée** : « ship: head-up display » (`fsHud`, liaisons 0, 12, 16, 25), additive sur les deux glaces (matériau 127), lue par la **direction**
@@ -3705,6 +3706,13 @@ PLAN-NAVETTE-HELICOPTERES N7 à N9 (branche `feat/navette`). Aucune passe nouvel
   (`coasSight`, 26 déc. 2026) passe par le même tirage : sa glace porte 2 (avant) ou 3 (arrière) en UV, son réticule est calculé en
   degrés autour de l'axe du nez ou de l'axe d'amarrage, sans texture. Sa lumière et son filtre : `S.wg1.x`, `y`, `w`. Coût non mesuré
   (une glace de 7 cm).
+- **Ses chiffres et les montants** (27 déc. 2026, N30) : le mélange de « ship: head-up display » écrit aussi l'alpha (`one-minus-dst-alpha` × une constante, 0,9991),
+  une marque que `composeColor` rend par un poids de 0,53 et que `post.wgsl` lit (`craftAlpha` 0,85 sous 0,57) : un trait de la visée posé sur un montant ne traîne
+  plus dans l'historique de l'antialiasage. Aucune passe ni cible nouvelle.
+- **Ses lampes** (27 déc. 2026, N32) : `S.deckL` (7 `vec4f`, écrits par `ship.ts` depuis `src/shuttle/decklights.ts`, dans la navette seulement) porte les niveaux de
+  treize projecteurs et de neuf zones de légendes. `deckLamps(q, qn)` remplace l'éclairage de nuit constant : distance, angle, direction vers le bas, rebond sur les
+  parois ; `deckLegend(q)` choisit la zone. Le tout sous `DECK_SHUTTLE` : les autres postes ne le compilent pas. **Coût mesuré** (M1 Max, vue figée du siège
+  arrière, de nuit, 6 séries par bras) : `ship: shading (MSAA)` 8,55 ms contre 8,40 avec la constante, l'image 17,5 contre 17,9 : dans le bruit.
 - **La rentrée** : dans un poste (`deck`), le plasma n'éclaire plus les faces tournées vers l'air, mais entre par les vitres (`emit`) ; et la coque
   de l'appareil piloté ne rougeoie plus à moins de 3 m de l'œil (elle se voyait par les interstices de la cabine). `ship: hull distance` dessine
   aussi le poste (`deckMesh`, ses suites dans le champ) : le plasma s'arrête devant les montants et la visée. `distVs` place chaque sommet par

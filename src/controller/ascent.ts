@@ -53,6 +53,8 @@ import {
 } from "./aborts";
 import { siteNamed } from "../game/sites";
 import { fmtDur, spinAxis } from "./util";
+import { handPower } from "./shuttle";
+import { at } from "../shuttle/systems";
 import { launchBang } from "./launchcine";
 import { engineLevels } from "./launchfx";
 import { padAround } from "./launchpad";
@@ -114,11 +116,17 @@ export interface Ascent {
   /** the engines cut at [s]; the power now [%] */
   cut: number | null;
   power: number;
+  /** what the computers ask of the engines that answer [%]; what each one that has lost its hydraulics is held at (0 the upper one, 1 the
+   *  left, 2 the right): its valves stay where they were (the « hydraulic lock-up ») */
+  asked: number;
+  held: [number | null, number | null, number | null];
   /** the engine lost (0 the upper one, 1 the left, 2 the right) and when [s]; the abort under way (controller/aborts.ts) */
   out: { engine: number; t: number } | null;
   /** the second one */
   out2: { engine: number; t: number } | null;
   abort: Abort | null;
+  /** what the crew's button has asked let go (« SRB SEP », « ET SEP », panel C3) */
+  sep: "boosters" | "tank" | null;
   /** what two engines still allow, by the last look; the steering that look found, for the next one; the guidance has chosen */
   able: Able | null;
   ways: { rtls?: Steer };
@@ -153,8 +161,16 @@ export interface AscentSave {
   out?: { engine: number; t: number };
   out2?: { engine: number; t: number };
   abort?: { mode: AbortMode; leg: Abort["leg"]; site: string | null };
+  /** the engines held by their lost hydraulics, at what power [%] */
+  held?: Ascent["held"];
   stack: Stack;
 }
+/** The mean power of the engines running, those that answer at `free` [%]. */
+const meanPower = (A: Ascent, free: number): number => {
+  const run = RUNNING(A);
+  return run.length ? run.reduce((s, k) => s + (A.held[k] ?? free), 0) / run.length : 0;
+};
+const RUNNING = (A: Ascent) => [0, 1, 2].filter((k) => !lostOf(A).includes(k));
 
 /** What a frame of the ascent gives the flight computer. */
 interface AscentFrame {
@@ -177,6 +193,7 @@ declare module "../controls" {
     ascentTurned: typeof ascentTurned;
     ascentOut: typeof ascentOut;
     ascentAbort: typeof ascentAbort;
+    ascentSeparate: typeof ascentSeparate;
     ascentNow: typeof ascentNow;
     ascentHome: typeof ascentHome;
     ascentHub: typeof ascentHub;
@@ -243,11 +260,14 @@ export function ascentAround(A: Ascent, o: { yaw: number; pitch: number; dist: n
 }
 
 /** What a climb has not known yet: no engine lost, no abort. */
-const fresh = () => ({
+const fresh = (): Pick<Ascent, "th" | "periKm" | "asked" | "held" | "out" | "out2" | "abort" | "sep" | "able" | "ways" | "chosen"> => ({
   periKm: PERIGEE_KM,
+  asked: POWER,
+  held: [null, null, null],
   out: null,
   out2: null,
   abort: null,
+  sep: null,
   able: null,
   ways: {},
   chosen: false,
@@ -355,7 +375,11 @@ function ascentStep(this: CameraController, sec: number): AscentFrame | null {
   const v = Math.hypot(...rel);
   const s: State = { r: p.r, vr: dot(p.v, p.up), vt: dot(p.v, unit(cross(A.N, p.up))), m: mp.mass };
   // (the engines that run; a decision taken once the boosters are gone: what they still allow looked at with the guidance's cycle)
-  const e3 = enginesOf(A, POWER);
+  // (the crew's lever: the power the guidance counts on is the one it has)
+  const usual = enginesOf(A, POWER);
+  const hand = handPower(this.shuttle, usual.power);
+  lockUps(this, A);
+  const e3 = { ...usual, power: meanPower(A, hand ?? usual.power) };
   if (S.boost === null && A.cut === null && A.t >= A.next) ascentLook(this, A, p, s, S.tank ?? 0);
   const back = A.abort?.mode === "rtls" && S.boost === null;
   const loft = A.abort?.mode === "contingency" && S.boost === null;
@@ -464,7 +488,17 @@ function ascentStep(this: CameraController, sec: number): AscentFrame | null {
 
   // ---- what pushes (no computer left to command them: the engines stay where they were, until the tank is dry)
   const blind = !this.orbiter.effects.fly;
-  A.power = A.cut !== null ? 0 : blind ? A.power : throttle(A.t, mp.mass, e3.power, e3.n);
+  if (A.cut === null && !blind) {
+    const free = RUNNING(A).filter((k) => A.held[k] === null).length;
+    const want = hand ?? throttle(A.t, mp.mass, S.boost === null ? e3.power : usual.power, e3.n);
+    // (past the boosters, those that answer give way for those that do not: the three g are the stack's)
+    const rest = free ? (want * e3.n - meanPower(A, 0) * e3.n) / free : want;
+    A.asked = hand !== null || S.boost !== null || !free ? want : Math.min(usual.power, Math.max(ENGINE.min, rest));
+  }
+  A.power = A.cut !== null ? 0 : meanPower(A, A.asked);
+  // (by hand nobody else holds the three g)
+  if (hand !== null && A.cut === null && S.boost === null && (e3.n * ENGINE.thrust * hand) / 100 > mp.mass * 9.80665 * 3.1)
+    say(this, A, "3ghand", t("over three g: throttle back"));
   const air = airAt(solarBody("earth")!.atmosphere, Math.max(p.h, 0));
   const push = stackPush(S, A.cut === null ? e3.n : 0, A.power, airPressure(air), mp.com as Vec3);
   let level = push.F > 0 ? 1 : 0;
@@ -485,8 +519,23 @@ function ascentStep(this: CameraController, sec: number): AscentFrame | null {
   if (S.boost === null && A.cut === null && !back && !loft)
     A.steer = { ...A.steer, a: A.steer.a + A.steer.b * sec, left: A.steer.left - sec };
   ascentCalls(this, A, S, p);
-  const att = auto ? { nose: unit(p.nav.toRep(dir) as Vec3), up: unit(p.nav.toRep(top) as Vec3), throttle: 0, burn: push.F > 0 } : null;
+  // (its engines' nozzles steer it once the boosters are gone: their three hydraulic valves shut, nothing does)
+  const steers = S.boost !== null || A.cut !== null || this.orbiter.effects.gimbals;
+  const att =
+    auto && steers ? { nose: unit(p.nav.toRep(dir) as Vec3), up: unit(p.nav.toRep(top) as Vec3), throttle: 0, burn: push.F > 0 } : null;
   return { att, push, level, rate: (S.boost !== null || A.abort?.leg === "turn" || A.abort?.down ? 10 : 5) * D };
+}
+
+/** Each engine that has lost its hydraulic system held at the power it had, until the system is back. */
+function lockUps(c: CameraController, A: Ascent) {
+  for (const k of [0, 1, 2] as const) {
+    if (A.cut !== null || lostOf(A).includes(k) || c.orbiter.effects.valves[k]) A.held[k] = null;
+    else if (A.held[k] === null) {
+      A.held[k] = A.asked;
+      const name = [t("Upper main engine"), t("Left main engine"), t("Right main engine")][k]!;
+      c.onPilotMessage?.(tf("{0}: no hydraulics, its power stays at {1} %", name, A.asked.toFixed(0)));
+    }
+  }
 }
 
 /** The guidance's look at what two engines still allow; with one lost, the boosters gone, the best of it taken — what the crew has not. */
@@ -600,6 +649,29 @@ function ascentAbort(this: CameraController, mode: AbortMode): string {
   return where ? `${ABORT_NAMES[mode]()} — ${where}` : ABORT_NAMES[mode]();
 }
 
+/** the boosters' thrust has faded from here: their crew may let them go [s] */
+const FADED = BOOST_S - 3;
+/** « SRB SEP », « ET SEP » (panel C3), its switch on MAN: the boosters let go once they have burnt out, the tank once the engines are cut.
+ *  What to say. */
+function ascentSeparate(this: CameraController, what: "boosters" | "tank"): string {
+  const A = this.ascent,
+    S = fleet.stack;
+  const X = this.orbiter.state;
+  if (fleet.active !== "shuttle" || !A || !S) return t("Separation: nothing left to let go");
+  if (what === "boosters") {
+    if (S.boost === null) return t("Booster separation: gone already");
+    if (!at(X, "sep/srb-mode")) return t("Booster separation: its switch to MAN/AUTO first (panel C3)");
+    if (A.t < FADED) return t("Booster separation: held, they still burn");
+  } else {
+    if (S.boost !== null) return t("Tank separation: the boosters first");
+    if (S.tank === null) return t("Tank separation: gone already");
+    if (!at(X, "sep/et-mode")) return t("Tank separation: its switch to MAN first (panel C3)");
+    if (A.cut === null) return t("Tank separation: held, the main engines burn");
+  }
+  A.sep = what;
+  return what === "boosters" ? t("Booster separation") : t("Tank separation");
+}
+
 /** What Houston says on the way. */
 function ascentCalls(c: CameraController, A: Ascent, S: Stack, p: Place) {
   const T = A.t;
@@ -626,7 +698,9 @@ function ascentBurnt(this: CameraController, f: AscentFrame, sec: number) {
   if (S.tank !== null) S.tank = Math.max(0, S.tank - f.push.flow * f.level * sec);
   if (S.boost !== null) {
     S.boost = A.t;
-    if (A.t >= BOOSTERS_OFF) {
+    // (by its computers; without one, by nobody)
+    if ((A.t >= BOOSTERS_OFF && this.orbiter.effects.fly) || A.sep === "boosters") {
+      A.sep = null;
       this.ascentDrop("shuttle-srb");
       S.boost = null;
       say(this, A, "boosters", t("booster separation"));
@@ -636,7 +710,10 @@ function ascentBurnt(this: CameraController, f: AscentFrame, sec: number) {
       }
     }
   }
-  if (A.cut !== null && S.boost === null && S.tank !== null && A.t >= A.cut + tankOff(A)) {
+  // (« ET SEP » on MAN: it waits for the button)
+  const drops = A.cut !== null && A.t >= A.cut + tankOff(A) && this.orbiter.effects.fly && !at(this.orbiter.state, "sep/et-mode");
+  if (A.cut !== null && S.boost === null && S.tank !== null && (drops || A.sep === "tank")) {
+    A.sep = null;
     this.ascentDrop("shuttle-tank");
     say(this, A, "tank", t("external tank separation"));
     const auto = this.pilot.auto === "takeoff";
@@ -821,6 +898,7 @@ function ascentNow(this: CameraController) {
     left: S.boost !== null ? BOOST_S - A.t : A.cut === null ? A.steer.left : A.cut + tankOff(A) - A.t,
     engineOut: A.out?.engine ?? null,
     enginesOut: lostOf(A),
+    enginesHeld: A.held,
     abort: A.abort ? { mode: A.abort.mode, leg: A.abort.leg, site: A.abort.site?.name ?? null } : null,
     able: A.able,
     altKm: A.altKm,
@@ -934,6 +1012,7 @@ function ascentSave(this: CameraController): AscentSave | null {
         cut: A.cut,
         down: A.down,
         ...(A.to ? { to: A.to } : {}),
+        ...(A.held.some((x) => x !== null) ? { held: [...A.held] as Ascent["held"] } : {}),
         ...(A.out ? { out: { ...A.out } } : {}),
         ...(A.out2 ? { out2: { ...A.out2 } } : {}),
         ...(A.abort ? { abort: { mode: A.abort.mode, leg: A.abort.leg, site: A.abort.site?.name ?? null } } : {}),
@@ -957,6 +1036,7 @@ export function checkAscent(x: unknown): x is AscentSave {
     (s.cut === null || num(s.cut, 0, 2000)) &&
     (s.down === undefined || num(s.down, 0, 4e7)) &&
     (s.to === undefined || s.to === "iss") &&
+    (s.held === undefined || (Array.isArray(s.held) && s.held.length === 3 && s.held.every((x) => x === null || num(x, 0, ENGINE.max)))) &&
     [s.out, s.out2].every((o) => o === undefined || (num(o.engine, 0, 2) && num(o.t, 0, 2000))) &&
     (s.out2 === undefined || (s.out !== undefined && s.out2.engine !== s.out.engine)) &&
     (s.abort === undefined ||
@@ -1003,6 +1083,7 @@ function ascentRestore(this: CameraController, s: AscentSave) {
     steer: { a: 0.3, b: -0.001, left: 0 },
     next: 0,
     power: POWER,
+    held: s.held ? [...s.held] : [null, null, null],
     // (what was said before is not said again)
     said: new Set(
       ["tower", "roll", "down", "up", "press", "heads", "3g"].filter((_, i) => s.t > [6.5, ROLL_AT, 39, 69, 330, HEADS_UP, 440][i]!),
@@ -1028,6 +1109,7 @@ export function installAscent(C: { prototype: CameraController }) {
     ascentTurned,
     ascentOut,
     ascentAbort,
+    ascentSeparate,
     ascentNow,
     ascentHome,
     ascentHub,

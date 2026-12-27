@@ -348,10 +348,14 @@ export class Dps {
     this.put(1, 5, `40 TAEM TGT`);
     this.put(1, 6, `   ${d.leg ? (d.leg === "acquire" ? "ACQ" : d.leg.toUpperCase()) : "NOM"}`);
     this.put(1, 8, "NAV   STAT DELTA");
-    this.put(1, 9, `TACAN  3   +0.0`);
-    this.put(1, 10, `GPS    AUT +0.0`);
-    this.put(1, 11, `DRAG H AUT +0.1`);
-    this.put(1, 12, `ADTA H ${d.mach < 2.5 ? "AUT" : "INH"} +0.0`);
+    // (what corrects it now; how far off it is, in nautical miles, in thousands of feet)
+    const N = d.systems.nav;
+    const on = (a: readonly boolean[]) => a.map((x, k) => (x ? String(k + 1) : "-")).join("");
+    const off = Math.hypot(N.err[0], N.err[1]) / 1852;
+    this.put(1, 9, `TACAN  ${on(N.tacan)} ${pad(off, 5, 2)}`, !N.tacan.some((x) => x) && d.mach < 5);
+    this.put(1, 10, `GPS    ${N.gps ? "AUT" : "INH"} ${pad(off, 5, 2)}`, !N.gps);
+    this.put(1, 11, `MLS    ${on(N.mls)}`);
+    this.put(1, 12, `ADTA H ${d.air === "left" || d.air === "right" ? "AUT" : "INH"} ${pad((N.err[2] * 3.28084) / 1000, 5, 1)}`);
     this.put(1, 14, `ALTM 9   ${d.site ? "29.92" : ""}`);
     this.put(1, 16, `WINDS HD 33 NOM`);
     this.put(1, 22, `RWY NM ${d.range === null ? "" : pad(d.range, 6, 1)}   ΔY ${d.across === null ? "" : pad(d.across, 7)}`);

@@ -1563,10 +1563,10 @@ const LAUNCHPAD_DOMAIN: Domain = {
 // (26 Dec 2026, docs/PLAN-NAVETTE-HELICOPTERES.md N10: the orbiter's systems)
 const ORBITER_DOMAIN: Domain = {
   id: "orbiter",
-  text: "the Shuttle's systems: shuttle/systems.ts (power, stepOrbiter, doorsStep, lights, safe, safed, discharge, configure), controller/orbiter.ts (phaseOf, orbiterStep, engineer)",
+  text: "the Shuttle's systems: shuttle/systems.ts (power, stepOrbiter, doorsStep, lights, safe, safed, discharge, configure), controller/orbiter.ts (phaseOf, orbiterStep, engineer); its navigation (stepNav, navLoads) and its radios (sBand, stepKu)",
   threshold: 0.9,
   verify: [
-    ["bun", "test", "tests/shuttle-systems.test.ts"],
+    ["bun", "test", "tests/shuttle-systems.test.ts", "tests/shuttle-radios.test.ts", "tests/shuttle-navigation.test.ts"],
     ["bun", "test", "tests/shuttle-systems-flight.test.ts"],
     ["env", "ORBITER_DEPTH=2", "bun", "test", "tests/verify/orbiter-explore.test.ts"],
   ],
@@ -1578,6 +1578,8 @@ const ORBITER_DOMAIN: Domain = {
     ...["phaseOf", "orbiterStep", "engineer"].flatMap((f) =>
       stepMutants(read, "src/controller/orbiter.ts", f, { flips: false, words: /^(c|this)\.onPilotMessage/ }),
     ),
+    ...["stepNav", "navLoads"].flatMap((f) => stepMutants(read, "src/shuttle/navigation.ts", f, { flips: false })),
+    ...["sBand", "stepKu"].flatMap((f) => stepMutants(read, "src/shuttle/radios.ts", f, { flips: false })),
   ],
 };
 

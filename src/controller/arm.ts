@@ -6,6 +6,7 @@
 import { cameraFrame } from "../camera";
 import type { CameraController } from "../controls";
 import { Sight } from "../shuttle/sight";
+import { latchesFed } from "../shuttle/systems";
 import { fleet } from "../fleet";
 import { t, tf } from "../i18n";
 import type { MountPose } from "../mounts";
@@ -202,8 +203,25 @@ export function armWorld(c: CameraController): ArmWorld {
     gpc: smRuns(c.orbiter),
     bay: A.bay ?? (c.shuttleBay ? 1 : 0),
     free: A.state.load === "free" ? freeOnShip(c) : null,
-    fine: c.pilot.precision,
+    // (its joints without their heaters, stiff in the cold: slow)
+    fine: c.pilot.precision || c.orbiter.state.warm.arm[0]! < -20,
+    latches: latchesFed(c.orbiter.state, c.orbiter.power),
   };
+}
+
+/** The arm cut off its pedestals and pushed away, for good (panel A14): what to say; Hubble in its hand, it stays. */
+export function armJettison(c: CameraController): string {
+  const A = c.arm;
+  if (A.state.load === "arm") {
+    for (const k of ["shl", "fwd", "mid", "aft"]) c.orbiterSwitch(`rms/rms-port-jett-${k}-switch`, 0);
+    return t("Arm jettison: not with Hubble in its hand");
+  }
+  haltArm(A.state);
+  approachOff(A);
+  A.hands = false;
+  A.direct = 0;
+  A.state = { ...newArm(A.state.load), latch: A.state.latch, latchWant: A.state.latchWant, gone: true };
+  return t("Arm jettisoned: it drifts away, the bay is clear");
 }
 
 /** The keys given to the arm in hand, taken from the ship: its end's way — right, up, ahead —, its turn: the nose up, right, a roll. */
@@ -313,6 +331,7 @@ function armOrder(this: CameraController, o: ArmOrder): string {
   if (this.landed || this.rolling || this.pads.on || this.ascent) return t("Arm: in orbit only");
   const A = this.arm;
   const S = A.state;
+  if (S.gone) return t("Arm: jettisoned");
   switch (o) {
     case "halt":
       haltArm(S);
@@ -385,9 +404,11 @@ function armSwitch(this: CameraController, id: string, v: number): string | null
   if (latch) {
     // (its berth's, together: they open on what the arm holds)
     if (v && S.load !== "arm") return t("Hubble's latches: grapple it first");
+    if (!armWorld(this).latches) return t("Hubble's latches: no power — its logic (panel A6), the payload's bus (R1)");
     S.latchWant = v ? 0 : 1;
     return null;
   }
+  if (S.gone) return t("Arm: jettisoned");
   switch (id) {
     case "rms-power-switch":
       return !!v === S.power ? null : this.armOrder("power");

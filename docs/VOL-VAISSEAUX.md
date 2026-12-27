@@ -479,6 +479,12 @@ dernier. La page illustrée viendra à l'étape N14 du [plan](PLAN-NAVETTE-HELIC
   piste, en pieds. En finale raide, le cercle est posé un peu avant la piste ; à la ressource, le losange remonte, suivez-le.
 - **Le train** : **ARM** d'abord, puis **DN**. Sans ARM, il refuse et le dit. Le **parachute** : **ARM**, puis **DPY** ; **JETT** le largue.
 - **PITCH** et **ROLL/YAW** : **AUTO** rend la main à l'autopilote de rentrée, **CSS** vous la donne.
+- **Le levier SPD BK/THROT**, entre les sièges : un clic ou la molette le prend. En plané, il règle l'**aérofrein**, pilote automatique en marche ou non ; en
+  montée, la **puissance** des moteurs, de 67 à 104,5 %. Le bouton **SPD BK/THROT AUTO** le rend aux calculateurs. En montée, tenu à la main, plus personne ne
+  limite l'accélération à 3 g : réduisez.
+- **La situation horizontale et la vitesse** viennent d'instruments qui peuvent se tromper (leçon 8 quater, « Où croit-elle être ? »). Un **drapeau rouge OFF**
+  veut dire : cette source ne donne rien, choisissez-en une autre (panneaux F6 et F8).
+- **La visée** : **DCLT** retire des chiffres, un cran à la fois ; **TEST** montre sa mire.
 - **Les écrans** ont six touches sous leur dalle : la première remonte au menu, les suivantes ouvrent les pages (vol, orbite, OMS/MPS,
   hydraulique, gouvernes, calculateurs). **Les claviers** parlent aux calculateurs : `SPEC 50 PRO` montre la situation horizontale, `SPEC 78 PRO` les
   systèmes, `RESUME` revient à la page du vol.
@@ -527,6 +533,7 @@ voyant reste tant que sa cause dure ; la tête haute et la tablette (page **Syst
 |---|---|---|
 | Pile à combustible | son bus meurt, avec trois à cinq écrans | fermer sa vanne, **coupler** son bus à un autre (R1, MAIN BUS TIE) |
 | APU en survitesse | il se coupe seul, un circuit perdu | OPERATE sur OFF, vanne fermée ; voler doucement |
+| Le même, en montée | **un moteur principal garde sa puissance**, bloqué ; les deux autres réduisent pour lui à 3 g | rien : l'orbite reste possible |
 | Pompe de fréon | la moitié du refroidissement | pompe **B** (L1) |
 | Fuite de la cabine | la pression tombe, 8 psi en une demi-heure environ | la liste de la tablette |
 | Feu dans une baie | fumée détectée ; la baie est perdue après 6 min | **ARM**, puis la bouteille (L1) |
@@ -551,6 +558,27 @@ programme et se surveillent ; le cinquième, le secours, écoute. En orbite, deu
 poste, à la souris, par `shuttle-computers.e2e`.)*
 
 ![Le deuxième calculateur perdu : sa colonne sur la matrice ; le secours engagé, un écran barré](progress/navette/n27-calculateurs.jpg)
+
+**Où croit-elle être ?** Trois **centrales à inertie** (panneau O14 à O16) gardent sa position, et dérivent. En descendant, trois aides les corrigent : les
+**satellites**, les trois **TACAN** sous 44 km, puis le **guidage micro-ondes** (MLS) dans l'axe de la piste. Tout allumé, l'erreur est de quelques mètres.
+
+- **Aides coupées** (panneaux O7 et O8) : l'erreur grandit, et l'autopilote vole juste… vers le mauvais endroit : la navette se pose à côté de la piste. La page
+  **HORIZ SIT** (`SPEC 50 PRO`) montre ce que chaque aide corrige.
+- **Le canal du MLS** est celui de la piste : le mécanicien de bord le règle en rentrée. Un mauvais canal, et il se tait.
+- **Les deux sondes** sortent sous Mach 5 (panneau C3) : sans elles, plus de vitesse ni d'incidence mesurées ; l'écran marque **NAV**, ou un drapeau rouge.
+
+**Les radios** : la **bande S** par les satellites relais, l'**UHF** près du sol, l'antenne **Ku** au bout de son mât, qui sert de **radar** ou de voix, pas des deux à
+la fois. Toutes coupées, Houston ne vous entend plus et se tait ; un message le dit, et un autre quand la liaison revient.
+
+**La lumière du poste** : chaque lampe a son interrupteur et son bouton. **GLARESHIELD** (O6 et O8) sous l'auvent, **SEAT/CENTER CONSOLE** au-dessus des sièges ou du
+pylône, **SIDE CONSOLE** sur les murs, **FLOOD** au poste arrière. Pour un atterrissage de nuit, baissez tout sauf les instruments.
+
+*(Navigation : `tests/shuttle-navigation.test.ts`, deux planés jusqu'au sol, avec et sans les aides ; leviers : `tests/shuttle-levers.test.ts` ; à la souris :
+`shuttle-levers.e2e`.)*
+
+![Les aides à l'atterrissage coupées, la visée allégée, les sondes sorties](progress/navette/n30-instruments.jpg)
+
+![Le poste éclairé par ses lampes : toutes, une seule, aucune](progress/navette/n32-lampes.jpg)
 
 **Les pages des calculateurs** : `SPEC 66 PRO` la cabine, `67` l'électricité, `68` les réservoirs froids, `78` et `79` les résumés, `86` les APU et
 l'hydraulique, `88` le refroidissement. Une flèche marque une valeur hors limites.
@@ -1042,9 +1070,15 @@ son plan ; le Lander à 500 km, 25° devant ; le Ranger amarré au port avant de
 - **Mesuré par les tests** : 24 désorbitations de 250 à 440 km (deux pistes) toutes amenées à la zone terminale (90 à 97 km) ; quatre
   retours complets de l'orbite à l'arrêt (deux automatiques et un à la main en simulation, un dans le jeu) ; six planés (cinq à Edwards, un au KSC), toucher entre 0,5 et 1,6 m/s, à moins de 15 m de l'axe, moins de 2,5 g.
 - **Poste de pilotage** (`src/shuttle/deck.ts`, `deckgame.ts`, `du/`) : 872 commandes, 11 écrans, la visée tête haute. Reliés au jeu : train, parachute,
-  aérofrein, modes AUTO et CSS, portes de soute, alarme générale, éclairage, écrans et claviers, vannes, armement des OMS, pilote orbital, jets de lacet
-  et les systèmes (`shuttleWired` : 540). Les autres bougent, et
-  l'infobulle dit « Son système n'est pas encore simulé ». Les positions gravées restent en anglais, comme sur les panneaux.
+  aérofrein, modes AUTO et CSS, portes de soute, alarme générale, éclairage, écrans et claviers, vannes, armement des OMS, pilote orbital, jets de lacet,
+  les systèmes et, depuis N30 à N32 (27 déc. 2026), la navigation, les radios, les leviers et les lampes (`shuttleWired` : **868 sur 872**). Les quatre autres
+  ouvrent des réservoirs OMS supplémentaires que cette navette n'emporte pas ; l'infobulle le dit. Les positions gravées restent en anglais, comme sur les panneaux.
+- **Navigation** (`src/shuttle/navigation.ts`, pur) : l'écart entre la position crue et la vraie, en mètres ; TACAN sous 145 000 ft, altitude anémométrique
+  sous Mach 2,5, MLS à 15° de l'axe, 20 NM et 20 000 ft au plus. Le guidage terminal vole sur la position **crue**. **Simplifié** : toute piste du jeu où elle se pose
+  est supposée équipée ; aucune centrale ne tombe en panne toute seule.
+- **Radios** (`src/shuttle/radios.ts`, pur) : antennes par quadrant, relais ou sol, silence dans le plasma ; antenne Ku radar ou voix, coupée pour de bon par ses
+  pyrotechniques. **Simplifié** : pas de zone sans relais satellite.
+- **Lampes** (`src/shuttle/decklights.ts`, pur ; `ship.wgsl` `deckLamps`, `deckLegend`).
 - **Systèmes** (`src/shuttle/systems.ts`, pur ; `src/controller/orbiter.ts`), aux chiffres du *Shuttle Crew Operations Manual* :
   - Électricité : trois piles de 12 kW au plus, 33,5 V moins 0,5 V par kW ; trois bus principaux couplables, trois alternatifs ; 14 kW en orbite, 16 à 21 en montée
     selon ce qui est allumé ; cinq paires de réservoirs (1 770 kg d'oxygène, 208 kg d'hydrogène), deux semaines. Les écrans, les pompes et les ventilateurs
@@ -1059,8 +1093,9 @@ son plan ; le Lander à 500 km, 25° devant ; le Ranger amarré au port avant de
     automatiques ; un chargement dure 40 s ; les largages se font aussi sans calculateur ; une chaîne perdue ne touche ni les moteurs principaux ni les vannes.
   - Moteurs principaux : un moteur s'arrête si ses deux contrôleurs, ses deux vannes d'hélium ou une de ses prévannes sont coupés.
   - **Simplifié ou estimé** : les constantes de temps thermiques, le débit d'une fuite, l'autorité des gouvernes à deux et à un circuit, le bus de chaque pompe ;
-    un réchauffeur garde sa pièce chaude ou non ; le blocage hydraulique des moteurs principaux, la température des ergols
-    et la sortie du train aux pyrotechniques ne sont pas simulés.
+    un réchauffeur garde sa pièce chaude ou non ; la température des ergols et la sortie du train aux pyrotechniques ne sont pas simulées.
+    Chaque moteur principal a son circuit hydraulique (haut 1, gauche 2, droit 3) : sans lui, ou sa vanne d'isolement fermée, sa puissance reste
+    où elle était (`ascent.ts` `lockUps`, `A.held`) ; dans le jeu elle se libère si le circuit revient.
 - **Pas de tir** (`src/launch/`, réutilisable pour d'autres lanceurs ; `src/controller/launchpad.ts`) : 39A et 39B aux cotes de la NASA, le sol pris au
   lidar. `layout.ts` tient les places et la butte, `parts.ts` les pièces et leurs articulations, `sites.ts` les lieux, `sequence.ts` le compte (`SHUTTLE_COUNT`)
   et la durée de chaque mouvement (`PAD_TIMES`) ; `scripts/build-launch-pad.ts` fabrique les maillages. Sur ses plots, l'origine de l'orbiteur est à 33,9 m
