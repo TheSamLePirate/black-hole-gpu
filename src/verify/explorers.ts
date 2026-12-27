@@ -327,10 +327,11 @@ export const EXPLORERS: readonly ExplorerEntry[] = [
     file: "shuttle-arm-explore.test.ts",
     title:
       "Le bras robotique de la navette : ses séquences, l'approche de Hubble, le collet, les freins, le courant, le bras en main, les portes " +
-      "de la soute, tout lâché, un autre appareil ; Hubble à côté, tenu, en soute, ou absent (ARM-1…7)",
+      "de la soute, tout lâché, un autre appareil ; Hubble à côté, tenu, en soute, ou absent (ARM-1…7) ; ses programmes tout automatiques (ARM-8)",
     lot: "N11",
     guards: [
       "src/controller/arm.ts",
+      "src/controller/shuttleauto.ts",
       "src/controller/release.ts",
       "src/controller/shuttle.ts",
       "src/shuttle/arm.ts",

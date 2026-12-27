@@ -7,6 +7,7 @@ import type { SpacecraftId, VesselId } from "../vessels";
 import type { Auto, Hold } from "../pilot";
 import type { DapButton } from "../controller/shuttleprop";
 import type { ArmOrder } from "../controller/arm";
+import type { AutoPlan } from "../controller/shuttleauto";
 import type { ArmNow } from "./armcard";
 import type { PadDo, PadNow } from "../controller/launchpad";
 import type { Dap, Engines } from "../shuttle/propulsion";
@@ -42,6 +43,8 @@ export interface SpaceWheelState {
     /** the crew may bail out now (controller/bailout.ts) */
     bail?: boolean;
     arm?: ArmNow | null;
+    /** flown whole by itself: the plans it could fly from here, the one under way */
+    itself?: { plans: AutoPlan[]; now: { plan: AutoPlan; say: string } | null };
     /** on orbit: its inertial units set right by the stars now, or not; undefined: not on orbit */
     aligning?: boolean;
   } | null;
@@ -94,6 +97,8 @@ export interface SpaceWheelActions {
   shuttleDap?(b: DapButton): void;
   /** its launch pad: set on it, its count, its towers and arms (controller/launchpad.ts padDo) */
   pad?(what: PadDo, o?: { pad?: string; from?: number }): void;
+  /** the whole of it by itself (controller/shuttleauto.ts) */
+  itself?(plan: AutoPlan | null): void;
   /** its arm: what it is asked, its cameras (controller/arm.ts armOrder) */
   arm?(what: ArmOrder): void;
   armView?(mount: "armEnd" | "armElbow" | "cabin"): void;
@@ -144,13 +149,20 @@ const ASSISTS: [SpaceAssistLevel, string, string, string, string][] = [
   ["beginner", "Débutant", "Beginner", "Le même, des rotations douces, pas de pannes", "The same, gentle turns, no failures"],
 ];
 
+const PLANS: Record<AutoPlan, [string, string, string, string]> = {
+  orbit: ["Jusqu'en orbite", "Up to its orbit", "Le pas de tir, le compte, la montée", "The pad, the count, the climb"],
+  iss: ["Jusqu'à l'ISS", "To the ISS", "Amarrage compris", "Docking included"],
+  hubble: ["Hubble en soute", "Hubble into the bay", "L'approche, le bras, le berceau", "The approach, the arm, the berth"],
+  letgo: ["Relâcher Hubble", "Let Hubble go", "Levé, lâché, la navette s'éloigne", "Raised, released, the ship backs away"],
+  home: ["Rentrer et se poser", "Home, on a runway", "De l'orbite à l'arrêt sur la piste", "From orbit to a stop on the runway"],
+};
 /** Its arm's sector: the card's orders and its cameras. */
 function armWheel(n: ArmNow, run: NonNullable<SpaceWheelActions["arm"]>, view: NonNullable<SpaceWheelActions["armView"]>): WheelItem[] {
   const it = (o: ArmOrder, fr: string, en: string, on?: boolean): WheelItem => ({ label: { fr, en }, on, run: () => run(o) });
   const out = n.out === 1 && n.cradle === 1;
   return [
     ...(out ? [] : [it("deploy", "Déployer", "Deploy", n.task === "deploy")]),
-    ...(n.load === "free" ? [it("approach", "Approcher Hubble", "Approach Hubble", n.approach)] : []),
+    ...(n.load === "free" ? [it("approach", "Approcher Hubble", "Approach Hubble", n.approach && !n.leaving)] : []),
     ...(out && n.load !== "none" && n.load !== "arm" ? [it("grapple", "Saisir Hubble", "Grapple Hubble", n.task === "grapple")] : []),
     ...(n.load === "arm"
       ? [
@@ -159,6 +171,7 @@ function armWheel(n: ArmNow, run: NonNullable<SpaceWheelActions["arm"]>, view: N
           it("release", "Lâcher Hubble", "Release Hubble", n.task === "release"),
         ]
       : []),
+    ...(n.load === "free" ? [it("leave", "S'éloigner de Hubble", "Back away from Hubble", n.leaving)] : []),
     ...(out && n.load !== "arm" ? [it("stow", "Ranger", "Stow", n.task === "stow")] : []),
     ...(out ? [it("hands", "Prendre en main", "Take in hand", n.hands)] : []),
     ...(out && n.opr && n.task !== "opr" ? [it("point", "Au point tapé (SPEC 94)", "To the typed point (SPEC 94)")] : []),
@@ -230,7 +243,29 @@ export function spaceWheel(S: SpaceWheelState, A: SpaceWheelActions): WheelItem[
     ...(hint ? { hint: { fr: hint[0], en: hint[1] } } : {}),
   });
   const endurance = S.vessel === "endurance";
+  const self = S.shuttle?.itself;
   const items: WheelItem[] = [
+    // (the Shuttle's whole flights, one choice each: first)
+    ...(self && A.itself && (self.plans.length || self.now)
+      ? [
+          {
+            label: { fr: "Tout automatique", en: "All by itself" },
+            hint: self.now ? { fr: self.now.say, en: self.now.say } : { fr: "Un choix, elle fait tout", en: "One choice, it does it all" },
+            on: !!self.now,
+            sub: [
+              ...self.plans.map(
+                (p): WheelItem => ({
+                  label: { fr: PLANS[p][0], en: PLANS[p][1] },
+                  hint: { fr: PLANS[p][2], en: PLANS[p][3] },
+                  on: self.now?.plan === p,
+                  run: () => A.itself!(p),
+                }),
+              ),
+              ...(self.now ? [{ label: { fr: "Arrêter", en: "Stop" }, run: () => A.itself!(null) }] : []),
+            ],
+          },
+        ]
+      : []),
     { label: { fr: "SAS", en: "SAS" }, key: "T", on: S.sas, run: A.sas },
     // (the nine holds and manual)
     {

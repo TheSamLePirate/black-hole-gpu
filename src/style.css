@@ -2780,6 +2780,15 @@ body.mobile.portrait .tf-right { right: calc(14px + env(safe-area-inset-right));
 .pad-card[hidden], .hide-ui .pad-card, .map-open .pad-card { display: none; }
 .pad-name { color: #9fb3c6; letter-spacing: .02em; }
 .pad-clock { font: 500 34px/1.15 "JetBrains Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums; margin: 2px 0 4px; }
+/* (the Shuttle by itself, ui/autostrip.ts: over the pad's or the arm's card) */
+.auto-strip { position: fixed; z-index: 24; left: max(20px, env(safe-area-inset-left)); bottom: max(20px, env(safe-area-inset-bottom)); width: 292px; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 10px 9px 16px; border: 1px solid #ffb45e66; border-radius: 12px; background: #080e18c4; backdrop-filter: blur(16px); color: #e8f0f7; box-shadow: 0 8px 32px #0005; font: 12px/1.35 Inter, sans-serif; }
+.auto-strip[hidden], .hide-ui .auto-strip, .map-open .auto-strip { display: none; }
+.pad-on .auto-strip { width: 326px; bottom: calc(max(20px, env(safe-area-inset-bottom)) + var(--pad-card-h, 250px) + 8px); }
+.touch-flight:not(.pad-on) .auto-strip { bottom: calc(176px + env(safe-area-inset-bottom)); }
+.auto-strip b { display: block; color: #ffd2a0; font-weight: 600; }
+.auto-strip button { flex: none; padding: 7px 10px; border: 1px solid #b7ccdf55; border-radius: 7px; background: #ffffff0d; color: inherit; font: inherit; cursor: pointer; }
+.auto-strip button:hover { background: #ffffff1c; }
+.auto-strip button:focus-visible { outline: 2px solid #ffb45e; outline-offset: 2px; }
 .pad-card.running .pad-clock { color: #ffb45e; }
 .pad-parts[hidden] { display: none; }
 .pad-line { white-space: pre-line; min-height: 32px; line-height: 16px; color: #cfdbe6; }

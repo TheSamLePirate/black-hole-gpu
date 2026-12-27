@@ -1,0 +1,27 @@
+{
+ "domain": "shuttle-auto",
+ "text": "the Shuttle by itself: controller/shuttleauto.ts (climbs, armDoes, takes, leaves, stageOf, autoPlans, shuttleAutoSet, shuttleAutoStep, shuttleAutoNow)",
+ "date": "2026-12-27T21:00:30.533Z",
+ "commit": "58628af1d",
+ "dirty": true,
+ "host": "MacBook-Pro-de-olivier",
+ "mutants": 90,
+ "killed": 89,
+ "score": 0.9889,
+ "threshold": 0.9,
+ "verify": [
+  "bun test --bail tests/shuttle-auto-stages.test.ts",
+  "bun test --bail tests/shuttle-auto.test.ts"
+ ],
+ "equivalent": [],
+ "survivors": [
+  {
+   "id": "comparison-flipped:controller/shuttleauto.ts:184:stageOf:c.shuttleAuto.tries > 0",
+   "file": "src/controller/shuttleauto.ts",
+   "line": 184,
+   "op": "comparison-flipped",
+   "before": ">",
+   "after": ">="
+  }
+ ]
+}

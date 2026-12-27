@@ -407,6 +407,24 @@ toucher : « Touchdown … · X m/s down ».
 **Erreurs** : partir trop près ou trop bas (sous énergie : remise de gaz) — le plané **ne remet pas de poussée**, seule
 la remise de gaz vole aux moteurs ; le train oublié ; l'Endurance (pas de bouclier : elle brûle).
 
+### La navette, en un choix
+
+*(Volé par `tests/shuttle-auto.test.ts` et `tests/e2e/shuttle-auto.e2e.test.ts`.)*
+
+**Tab › Tout automatique** : elle fait tout le vol, étape par étape. Un bandeau en bas à gauche dit laquelle.
+
+| Choix | D'où | Ce qu'elle fait |
+|---|---|---|
+| **Jusqu'en orbite** | au sol | le pas 39A, le compte depuis T−2 min 35, la montée, l'orbite arrondie |
+| **Jusqu'à l'ISS** | au sol ou en orbite | l'attente de la fenêtre et le décollage s'il le faut, le rendez-vous, l'amarrage |
+| **Hubble en soute** | Hubble à moins de 250 m | l'approche, la saisie, le berceau |
+| **Relâcher Hubble** | Hubble tenu ou en soute | il est levé, lâché ; la navette recule de 40 m et range son bras |
+| **Rentrer et se poser** | en orbite, ou en plané | Hubble relâché ou désamarrage s'il le faut, le bras rangé, la rentrée, la piste, l'arrêt |
+
+- **Arrêter** (le bandeau) : plus d'étape suivante ; celle en cours se termine. **⌫** : tout s'arrête, vous avez les commandes.
+- Prendre le bras en main, ou reprendre la montée ou le plané, l'arrête aussi.
+- Elle se pose sur la première piste possible, parfois Baïkonour. Pour en choisir une : l'ordinateur de vol, onglet **ATTERRIR**, avant de partir.
+
 ## Leçon 8 ter — La navette en orbite : tourner, pousser, choisir ses moteurs
 
 *(Volée par `tests/shuttle-prop-flight.test.ts` ; les panneaux à la souris et les panaches par `shuttle.e2e`, partie « propulsion ».)*
@@ -671,6 +689,7 @@ referment sur une goupille de Hubble. Le bras ne va pas chercher loin : c'est **
 | **Poser en soute** | Hubble descend sur son berceau ; trois verrous se ferment | ≈ 1 min 45 |
 | **Lever Hubble** | les verrous s'ouvrent, Hubble remonte | ≈ 1 min 35 |
 | **Lâcher Hubble** | le collet s'ouvre, le bras recule | ≈ 1 min 15 |
+| **S'éloigner de Hubble** | la navette recule de 40 m sur ses petits propulseurs : assez pour tourner sans le toucher | ≈ 2 min |
 | **Ranger le bras** | il se recouche, ses verrous se ferment, il se replie | ≈ 1 min 30 |
 
 **Hubble se cogne.** Lâché, il a sa masse et sa forme : si la navette le touche, il s'éloigne et se met à tourner, et un message donne la vitesse du choc. Un Hubble

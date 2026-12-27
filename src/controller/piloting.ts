@@ -1175,7 +1175,11 @@ function flyShip(this: CameraController, dt: number, pad: ReturnType<GamepadInpu
   this.railsCap = Infinity;
   const inp = this.pilotInput(pad);
   // (the Shuttle's hand controllers switched off, all three: nothing of the stick)
-  if (fleet.active === "shuttle") this.shuttleHands(inp);
+  if (fleet.active === "shuttle") {
+    this.shuttleHands(inp);
+    // (its whole flight by itself: the next order)
+    this.shuttleAutoStep(dt);
+  }
   // (the A320's assistance and its easy take-off, through its own controls — controller/a320assist.ts)
   if (fleet.active === "a320") this.a320AssistStep(inp, dt);
   // (G-LOC — the F-35's G effects on —: the pilot out, his hands off the controls; his law flies on)

@@ -29,6 +29,7 @@ import { completeMission, type MissionPatch, patchMission, type Resolver, type S
 import { aspectOf, bearingOf, clockOf } from "../game/threats";
 import type { WeaponSel } from "../controller/combat";
 import { ARM_ORDERS, type ArmOrder } from "../controller/arm";
+import { AUTO_PLANS, type AutoPlan, autoPlans } from "../controller/shuttleauto";
 import { sightLook } from "../controller/rdvcine";
 import type { SightMount } from "../shuttle/sight";
 import { CCTV, type CctvSource } from "../shuttle/cctv";
@@ -3325,7 +3326,7 @@ export function gameTools(h: GameHost): Tool[] {
     {
       name: "robot_arm",
       description:
-        "The Space Shuttle's robot arm and Hubble (the Shuttle flown, in orbit, its payload bay doors open; the scene « Earth: the Space Shuttle and Hubble » has the telescope let go 20 m over the bay). approach: the ship brought under Hubble on its thrusters, some two minutes, and kept there; deploy: the arm rolled out and off its cradles; grapple: its hand to Hubble's pin and the snare shut; berth: Hubble laid on its berth in the bay, latched; raise: unlatched and held over the bay; release: the snare opened, the arm backed away; stow: back in its cradles (the bay doors shut only then, Hubble gone); hands: the arm in the pilot's hands (I K J L H N move its end, W S A D Q E turn it), or given back; snare: shut or opened by hand; brakes, power, halt; point: its end flown to the crew's own point, `end` (X, Y, Z in inches in the orbiter's axes, then pitch, yaw, roll in degrees, as `por` reads where it is now), or the one typed on its page SPEC 94. status: its joints, its end, what it holds, how far the pin is, the order that comes next (`next`), what stopped it (`stop`). One order after the other: wait for `task` to be null.",
+        "The Space Shuttle's robot arm and Hubble (the Shuttle flown, in orbit, its payload bay doors open; the scene « Earth: the Space Shuttle and Hubble » has the telescope let go 20 m over the bay). approach: the ship brought under Hubble on its thrusters, some two minutes, and kept there; leave: the ship backed 40 m away from Hubble let go, on the same thrusters; deploy: the arm rolled out and off its cradles; grapple: its hand to Hubble's pin and the snare shut; berth: Hubble laid on its berth in the bay, latched; raise: unlatched and held over the bay; release: the snare opened, the arm backed away; stow: back in its cradles (the bay doors shut only then, Hubble gone); hands: the arm in the pilot's hands (I K J L H N move its end, W S A D Q E turn it), or given back; snare: shut or opened by hand; brakes, power, halt; point: its end flown to the crew's own point, `end` (X, Y, Z in inches in the orbiter's axes, then pitch, yaw, roll in degrees, as `por` reads where it is now), or the one typed on its page SPEC 94. status: its joints, its end, what it holds, how far the pin is, the order that comes next (`next`), what stopped it (`stop`). One order after the other: wait for `task` to be null.",
       params: {
         action: { type: "string", enum: ["status", ...ARM_ORDERS] },
         end: { type: "array", items: { type: "number", minimum: -3000, maximum: 3000 }, description: "point: the six figures" },
@@ -3336,6 +3337,18 @@ export function gameTools(h: GameHost): Tool[] {
         if (a.action === "status") return c.armInfo() ?? { said: "The robot arm is the Space Shuttle's" };
         const said = a.action === "point" && Array.isArray(a.end) ? c.armGo(a.end as number[]) : c.armOrder(a.action as ArmOrder);
         return { said, ...c.armInfo() };
+      }),
+    },
+    {
+      name: "shuttle_by_itself",
+      description:
+        "The Space Shuttle flown whole by itself, one plan at a time (« emmène-nous à l'ISS », « rentre à la maison »): orbit — from the ground, set on pad 39A, the count, the climb, the orbit made round, some 35 minutes of flight shortened by the warp —; iss — the same on the station's launch window, then the rendezvous and the docking; from orbit: the rendezvous and the docking —; hubble — Hubble taken by the arm and laid in the bay —; letgo — raised, released, the ship backed away, the arm stowed —; home — undocked, or Hubble let go and the arm stowed, then the deorbit, the entry and a runway, to the stop. status: what it does now, the plans possible from here. stop: no further order. It says each stage itself.",
+      params: { plan: { type: "string", enum: ["status", "stop", ...AUTO_PLANS] } },
+      required: ["plan"],
+      run: act((a) => {
+        const c = h.camera;
+        const said = a.plan === "status" ? "" : c.shuttleAutoSet(a.plan === "stop" ? null : (a.plan as AutoPlan));
+        return { said, now: c.shuttleAutoNow(), plans: autoPlans(c) };
       }),
     },
     {

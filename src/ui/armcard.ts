@@ -31,6 +31,7 @@ const KEYS: Record<Exclude<ArmOrder, "hands" | "halt" | "snare" | "brakes" | "po
   deploy: () => t("Deploy the arm"),
   stow: () => t("Stow the arm"),
   approach: () => t("Approach Hubble"),
+  leave: () => t("Back away from Hubble"),
   grapple: () => t("Grapple Hubble"),
   release: () => t("Release Hubble"),
   raise: () => t("Raise Hubble"),
@@ -57,9 +58,11 @@ export function armCardView(
           ? t("Stowed")
           : t("Arm out");
   const doing = n.approach
-    ? n.kept
-      ? t("The ship keeps Hubble in the arm's reach")
-      : t("The ship goes under Hubble on its thrusters")
+    ? n.leaving
+      ? t("The ship backs away from Hubble on its thrusters")
+      : n.kept
+        ? t("The ship keeps Hubble in the arm's reach")
+        : t("The ship goes under Hubble on its thrusters")
     : n.task
       ? DOING[n.task]()
       : null;
@@ -69,14 +72,14 @@ export function armCardView(
       ? (doing ?? (n.hands ? t("In your hands") : n.next ? t("Ready") : t("Nothing to do")))
       : // (in hand, near the pin: what the snare needs)
         tf("Ahead {0} cm · aside {1} cm · askew {2}°", Math.round(p!.along * 100), Math.round(p!.across * 100), p!.askew.toFixed(0));
-  const task = (o: Exclude<ArmTask, "opr"> | "approach" | "point", main = false): ArmKey => ({
+  const task = (o: Exclude<ArmTask, "opr"> | "approach" | "leave" | "point", main = false): ArmKey => ({
     id: o,
     label: KEYS[o](),
     order: o,
     main,
-    on: o === "approach" && n.approach ? true : undefined,
+    on: (o === "approach" && n.approach && !n.leaving) || (o === "leave" && n.leaving) ? true : undefined,
   });
-  const can: (Exclude<ArmTask, "opr"> | "approach")[] = n.task
+  const can: (Exclude<ArmTask, "opr"> | "approach" | "leave")[] = n.task
     ? []
     : holding
       ? ["raise", "berth", "release"]
@@ -85,7 +88,7 @@ export function armCardView(
         : n.load === "none"
           ? ["stow"]
           : n.load === "free"
-            ? ["approach", "grapple", "stow"]
+            ? ["approach", "grapple", "stow", "leave"]
             : ["grapple", "stow"];
   const tasks = can.map((o) => task(o, o === n.next));
   // (an end point typed on SPEC 94: there)

@@ -1730,6 +1730,23 @@ const SHUTTLE_ARM_DOMAIN: Domain = {
   ],
 };
 
+// (27 Dec 2026, docs/PLAN-NAVETTE-HELICOPTERES.md N35: the Shuttle flown whole by itself)
+const SHUTTLE_AUTO_DOMAIN: Domain = {
+  id: "shuttle-auto",
+  text: "the Shuttle by itself: controller/shuttleauto.ts (climbs, armDoes, takes, leaves, stageOf, autoPlans, shuttleAutoSet, shuttleAutoStep, shuttleAutoNow)",
+  threshold: 0.9,
+  covered: true,
+  verify: [
+    ["bun", "test", "--bail", "tests/shuttle-auto-stages.test.ts"],
+    ["bun", "test", "--bail", "tests/shuttle-auto.test.ts"],
+  ],
+  mutants: (read) =>
+    ["climbs", "armDoes", "takes", "leaves", "stageOf", "autoPlans", "shuttleAutoSet", "shuttleAutoStep", "shuttleAutoNow"].flatMap((f) =>
+      // (metres and seconds: only an exact tie would tell a strict comparison from another)
+      stepMutants(read, "src/controller/shuttleauto.ts", f, { continuous: /off\(|range|idle/ }),
+    ),
+};
+
 // (25 Dec 2026, docs/PLAN-NAVETTE-HELICOPTERES.md N6b: the ascent flown whole, on the real controller)
 const ASCENT_DOMAIN: Domain = {
   id: "ascent",
@@ -1784,6 +1801,7 @@ export const DOMAINS: Domain[] = [
   ORBITER_DOMAIN,
   SHUTTLE_DOCK_DOMAIN,
   SHUTTLE_ARM_DOMAIN,
+  SHUTTLE_AUTO_DOMAIN,
   ASCENT_DOMAIN,
   SOUND_DOMAIN,
   SCANNER_DOMAIN,

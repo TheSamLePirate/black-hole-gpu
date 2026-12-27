@@ -46,6 +46,8 @@ import { G_PER_M, planVoyage } from "./camera/voyage";
 import { analyse as analyseCam, CamProbe, type CamAnalyseOptions } from "./camera/metrics";
 import { CharacterHud } from "./ui/characterhud";
 import { ArmCard } from "./ui/armcard";
+import { AutoStrip } from "./ui/autostrip";
+import { autoPlans } from "./controller/shuttleauto";
 import { PadCard } from "./ui/padcard";
 import { FootHud, type CompassMark } from "./ui/foothud";
 import { DroneOsd } from "./ui/drone-osd";
@@ -976,6 +978,7 @@ async function main() {
     (text) => panel.toast(text),
     (m) => setMount(m),
   );
+  const autoStrip = new AutoStrip(camera, (text) => panel.toast(text));
   const sceneryHitboxes = new SceneryHitboxes();
   /** the take recorder (take.ts): the replay's take, rendered afterwards as a video */
   const take = new Take();
@@ -6608,6 +6611,7 @@ async function main() {
                 pad: camera.padNow(),
                 bail: !camera.ejection && !bailRefused(camera),
                 arm: camera.armInfo(),
+                itself: { plans: autoPlans(camera), now: camera.shuttleAutoNow() },
                 aligning: camera.orbiter.phase === "orbit" ? camera.orbiter.aligning || !!camera.orbiter.state.align?.turning : undefined,
               }
             : null,
@@ -6663,6 +6667,7 @@ async function main() {
         pad: (what, o) => say(camera.padDo(what, o)),
         bail: () => say(camera.eject()),
         arm: (what) => say(camera.armOrder(what)),
+        itself: (p) => say(camera.shuttleAutoSet(p)),
         armView: (m) => setMount(m),
         align: () => say(camera.orbiterAlign()),
         systems: () => {
@@ -13418,6 +13423,7 @@ async function main() {
       characterHud.update(now);
       padCard.update(now);
       armCard.update(now);
+      autoStrip.update(now);
       footHud.show(camera.character.active && !flightHud.mapView);
       footHud.update(now);
       sceneryHitboxes.update(

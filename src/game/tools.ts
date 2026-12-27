@@ -20,6 +20,7 @@ import { fieldByCode } from "../world/runways";
 import { pushbackPath, standOf, standPlace } from "./airportnet";
 import { loadAirportNet } from "./airportfetch";
 import { sightLook } from "../controller/rdvcine";
+import { autoPlans } from "../controller/shuttleauto";
 import { worldRunwaysUpdate } from "../world/runways3d";
 import { fleet } from "../fleet";
 import { isHeli, VESSEL_IDS } from "../vessels";
@@ -342,6 +343,15 @@ export class GameTools {
     if (typeof what !== "string") return { said: c.armGo(what), ...c.armInfo() };
     const said = what === "ship" || what === "end" || what === "joint" ? c.armSetMode(what, joint) : c.armOrder(what);
     return { said, ...c.armInfo() };
+  }
+
+  /** The Space Shuttle flown whole by itself (controller/shuttleauto.ts): `orbit` (from the ground to its orbit), `iss` (docked to the station, from
+   *  the ground or from orbit), `hubble` (into the bay), `letgo` (let go, left behind), `home` (undocked, Hubble let go, its arm stowed, the entry,
+   *  a runway) —, asked again or null: let go. Without one: what it does now, the plans it could fly from here. */
+  auto(plan?: import("../controller/shuttleauto").AutoPlan | null) {
+    const c = this.ctx.camera;
+    const said = plan === undefined ? "" : c.shuttleAutoSet(plan);
+    return { said, now: c.shuttleAutoNow(), plans: autoPlans(c) };
   }
 
   /** The Space Shuttle's television (src/shuttle/cctv.ts): a camera put on a monitor of its aft station (1, 2) — `auto`, the bay's `A` `B` `C`

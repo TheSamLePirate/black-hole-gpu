@@ -134,6 +134,7 @@ import { ShuttleFlight } from "./shuttle/flight";
 import { installShuttle } from "./controller/shuttle";
 import { installArm, ShuttleArm } from "./controller/arm";
 import { installStarTrack } from "./controller/startrack";
+import { installShuttleAuto, type ShuttleAuto } from "./controller/shuttleauto";
 import { installOrbiter, Orbiter } from "./controller/orbiter";
 import { installShuttleProp, ShuttleProp } from "./controller/shuttleprop";
 import { installAscent } from "./controller/ascent";
@@ -1394,6 +1395,8 @@ export class CameraController {
   orbiter = new Orbiter();
   /** its payload bay: its arm, Hubble held, berthed or let go beside it (controller/arm.ts) */
   arm = new ShuttleArm();
+  /** the Shuttle flown whole by itself: its plan under way (controller/shuttleauto.ts); null: none */
+  shuttleAuto: ShuttleAuto | null = null;
   /** the arm's two cameras' places, moved with it once a frame (stepMount), kept through a new flight: the ship's own place is told from the
    *  view's */
   armCams: { armEnd: MountPose; armElbow: MountPose } | null = null;
@@ -2025,6 +2028,7 @@ installShuttleProp(CameraController);
 installOrbiter(CameraController);
 installArm(CameraController);
 installStarTrack(CameraController);
+installShuttleAuto(CameraController);
 installLaunchpad(CameraController);
 installAscent(CameraController);
 installA320Ap(CameraController);

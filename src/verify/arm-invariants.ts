@@ -9,7 +9,8 @@
 //   ARM-5  braked, unpowered or rolled in, its joints stand; a sequence and a hand on it never both; the approach is Hubble's alone, and pushes
 //          nothing once the snare is on it;
 //   ARM-6  its two cameras are somewhere, near the ship;
-//   ARM-7  another craft flown, nothing of it runs.
+//   ARM-7  another craft flown, nothing of it runs;
+//   ARM-8  the whole flight by itself: the Shuttle's alone, at a stage it says, no order given more than three times; Backspace ends it.
 import { freeOnShip } from "../controller/arm";
 import type { CameraController } from "../controls";
 import { fleet } from "../fleet";
@@ -39,6 +40,13 @@ export function armViolations(c: CameraController, before?: ArmBefore): { id: st
   const unit = (x: number) => x >= 0 && x <= 1;
   if (!S.q.every(Number.isFinite) || !inLimits(S.q)) say("ARM-1", `its joints at ${S.q.map((x) => x.toFixed(1)).join(" ")}°`);
   if (![S.out, S.cradle, S.snare, S.latch, A.bay ?? 1].every(unit)) say("ARM-1", "a motor past its end");
+  // (ARM-8: the whole flight by itself — controller/shuttleauto.ts)
+  const R = c.shuttleAuto;
+  if (R) {
+    if (fleet.active !== "shuttle") say("ARM-8", `« ${R.plan} » still flying itself under the ${fleet.active}`);
+    if (!R.stage || !(R.n >= 1 && R.n <= 60)) say("ARM-8", `« ${R.plan} » at the stage « ${R.stage} », ${R.n}`);
+    if (R.tries > 3 || !(R.idle >= 0 && R.idle < 9)) say("ARM-8", `« ${R.stage} » asked ${R.tries} times, idle ${R.idle.toFixed(1)} s`);
+  }
   const runs = !!S.task || A.approach || A.hands || A.direct !== 0;
   if (fleet.active !== "shuttle") {
     if (runs) say("ARM-7", `still at work under the ${fleet.active}`);
@@ -67,6 +75,7 @@ export function armViolations(c: CameraController, before?: ArmBefore): { id: st
   if (moves && before.bound && bound(S)) say("ARM-5", "its joints turn, braked, unpowered or rolled in");
   if (S.task && A.hands) say("ARM-5", `the sequence « ${S.task.id} » and a hand on it`);
   if (A.approach && S.load !== "free") say("ARM-5", `an approach to a Hubble « ${S.load} »`);
+  if (A.leaving && (!A.approach || A.kept)) say("ARM-5", "backing away, and kept there or not flown");
   if (!A.approach && A.pushing.some(Boolean)) say("ARM-5", "its thrusters pushing for no approach");
   if (moves && before.latching && latching(S)) say("ARM-5", `moving what its berth's latches (${S.latch.toFixed(2)}) still hold`);
   for (const [id, m] of Object.entries(c.armCams ?? {}))

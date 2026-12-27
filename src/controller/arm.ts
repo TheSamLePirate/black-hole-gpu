@@ -75,6 +75,8 @@ export class ShuttleArm {
   pushing: [boolean, boolean, boolean] = [false, false, false];
   /** brought there: kept there until the arm has it */
   kept = false;
+  /** the other way: backed away from Hubble let go, by the same thrusters */
+  leaving = false;
   /** the bay's doors, as far as they are; null: a new flight's, where they are asked */
   bay: number | null = null;
   /** what the aft station's two monitors show (src/shuttle/cctv.ts) */
@@ -87,6 +89,7 @@ export const ARM_ORDERS = [
   "deploy",
   "stow",
   "approach",
+  "leave",
   "grapple",
   "raise",
   "release",
@@ -119,6 +122,7 @@ const WHY: Record<string, () => string> = {
   stowed: () => t("it is stowed already"),
   holding: () => t("it holds Hubble"),
   nothing: () => t("nothing to take"),
+  moving: () => t("it is moving: wait for its end"),
   far: () => t("Hubble is out of its reach: bring the ship nearer"),
   empty: () => t("it holds nothing"),
   latching: () => t("Hubble's latches are still closing"),
@@ -291,8 +295,10 @@ function armSaid(c: CameraController, e: ArmEvent) {
 
 /** how far from where the arm takes it the ship stops [m]; its fastest on the way [m/s]; its thrusters' dead band [m/s] */
 const TAKE = { near: 0.15, v: 0.35, band: 0.02, fine: 0.006 } as const;
+/** where Hubble is left, over the bay [m] */
+const AWAY: V3 = [ALOFT.at[0], ALOFT.at[1] + 46, ALOFT.at[2]];
 function approachOff(A: ShuttleArm) {
-  A.approach = A.kept = false;
+  A.approach = A.kept = A.leaving = false;
   A.pushing = [false, false, false];
 }
 /** The ship brought under Hubble, its bay to it, until its pin is where the arm takes it: its thrusters' pulses, as the crew would. */
@@ -307,9 +313,11 @@ function armGuide(c: CameraController, inp: PilotInput, sec: number) {
   if (A.state.load === "arm" || A.state.snareWant === 1) return off();
   if (!p || len(p.at) > 300) return off(t("Approach stopped: Hubble is not in reach"));
   if ([inp.tx, inp.ty, inp.tz, inp.throttle].some((x) => x !== 0)) return off(t("Approach stopped: by hand"));
-  const e = add(p.at, ALOFT.at, -1);
+  const e = add(p.at, A.leaving ? AWAY : ALOFT.at, -1);
   const far = len(e);
-  if (!A.kept && far < TAKE.near && len(p.v) < TAKE.band) {
+  // (backed away: Hubble over the bay, far enough for the ship to turn)
+  if (A.leaving && p.at[1] > AWAY[1] - 6) return off(t("Hubble left behind: the ship may turn"));
+  if (!A.leaving && !A.kept && far < TAKE.near && len(p.v) < TAKE.band) {
     A.kept = true;
     c.onPilotMessage?.(t("Hubble in the arm's reach: the ship keeps it there"));
   }
@@ -337,6 +345,8 @@ function armOrder(this: CameraController, o: ArmOrder): string {
   const A = this.arm;
   const S = A.state;
   if (S.gone) return t("Arm: jettisoned");
+  // (the crew's own order while the Shuttle flies a plan by itself: the plan let go, or it would undo it)
+  if (this.shuttleAuto && !this.shuttleAuto.giving) this.shuttleAutoSet(null);
   switch (o) {
     case "point":
       return this.armGo();
@@ -367,6 +377,20 @@ function armOrder(this: CameraController, o: ArmOrder): string {
       haltArm(S);
       S.snareWant = S.snareWant ? 0 : 1;
       return S.snareWant ? t("Arm: snare closing") : t("Arm: snare opening");
+    case "leave": {
+      if (A.leaving) {
+        approachOff(A);
+        return t("Approach stopped");
+      }
+      const p = S.load === "free" ? freeOnShip(this) : null;
+      if (!p || len(p.at) > 250) return t("Backing away: from Hubble let go, within 250 m");
+      if (S.task) return tf("Arm: {0}", armWhy("moving"));
+      approachOff(A);
+      this.shuttleProp.dap.lvlh = true;
+      this.pilot.setHold("none");
+      A.approach = A.leaving = true;
+      return t("The ship backs away from Hubble on its thrusters");
+    }
     case "approach": {
       if (A.approach) {
         approachOff(A);
@@ -571,6 +595,7 @@ function armInfo(this: CameraController) {
     hands: A.hands,
     approach: A.approach,
     kept: A.kept,
+    leaving: A.leaving,
     bay: w.bay,
     pin: off,
     /** Hubble's middle from the bay's [m], its way against the ship [m/s] */

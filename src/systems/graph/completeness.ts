@@ -109,6 +109,8 @@ export const CONTROLLER_OWNERSHIP: Record<string, PillarOwner> = {
   "droneflight.ts": "sim-graph",
   // (N34: the Shuttle's platform set on the stars)
   "startrack.ts": "sim-graph",
+  // (N35: its whole flights by themselves)
+  "shuttleauto.ts": "sim-graph",
   "heliflight.ts": "sim-graph",
   // (H9: what makes the helicopters easy)
   "heliaids.ts": "sim-graph",

@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 27 déc. 19:55 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 27 déc. 20:20 UTC)
 
 **Navette spatiale (25 déc., dans `main` depuis le 27 déc.)** — l'orbiteur est dans le jeu et à l'écran-titre : en orbite, soute ouverte ou
 fermée, et il **plane de Mach 2,5 à l'arrêt** avec une aérodynamique tirée des essais en soufflerie de la NASA (Edwards, KSC ; parachute). Elle **revient
@@ -38,7 +38,7 @@ qui bougent, projecteurs de nuit, compte à rebours ; le pas coûte 1,4 à 3,3 m
 boosters largués à 2 min, extinction à 8 min 25, réservoir largué, orbite à 3 km près. **Le décollage a son feu, sa fumée et son eau** : nuage volumique, colonne
 qui dérive au vent, flammes qui éclairent la fumée, le pas et la mer, de jour comme de nuit, pour 1,0 à 3,5 ms de GPU (M1 Max). **Il se regarde comme à la télévision** : vingt caméras sur l'horloge, le son en retard de son trajet,
 les anneaux de vapeur à Mach 1, les nuages éclairés par les flammes. **Un moteur perdu ne perd plus la navette** : retour à Kennedy avec demi-tour moteurs
-allumés, traversée jusqu'à Istres, Morón ou l'Afrique de l'Ouest, un seul tour de la Terre pour rentrer à White Sands, ou orbite basse, au choix du guidage ou de l'équipage ; ce retour se vole aussi à la main, sur l'anneau, jusqu'à la piste. **Deux non plus** : elle plane vers une piste de la côte, ou ses sept occupants sautent en parachute. Ses écrans suivent chaque phase, du compte à l'arrêt. **Elle s'amarre à l'ISS** : le tour complet sous la station, le contact à 3 cm/s, en automatique, à la main ou filmé. **Son bras prend Hubble** et le pose dans la soute, en automatique ou à la main. Sa mécanique s'entend, sa rentrée rougeoie au nez et aux bords d'attaque. **Elle s'apprend en cinq leçons et se joue en cinq missions. Elle part de Kennedy, s'amarre à l'ISS et rentre se poser, en un seul vol.** Vue de dehors, elle ne coûte pas plus que l'A320. Plus aucun fichier GPL v3. Plan : [navette puis hélicoptères](docs/PLAN-NAVETTE-HELICOPTERES.md).
+allumés, traversée jusqu'à Istres, Morón ou l'Afrique de l'Ouest, un seul tour de la Terre pour rentrer à White Sands, ou orbite basse, au choix du guidage ou de l'équipage ; ce retour se vole aussi à la main, sur l'anneau, jusqu'à la piste. **Deux non plus** : elle plane vers une piste de la côte, ou ses sept occupants sautent en parachute. Ses écrans suivent chaque phase, du compte à l'arrêt. **Elle fait tout en un choix** (roue › Tout automatique) : en orbite, à l'ISS, Hubble, retour sur une piste. **Elle s'amarre à l'ISS** : le tour complet sous la station, le contact à 3 cm/s, en automatique, à la main ou filmé. **Son bras prend Hubble** et le pose dans la soute, en automatique ou à la main. Sa mécanique s'entend, sa rentrée rougeoie au nez et aux bords d'attaque. **Elle s'apprend en cinq leçons et se joue en cinq missions. Elle part de Kennedy, s'amarre à l'ISS et rentre se poser, en un seul vol.** Vue de dehors, elle ne coûte pas plus que l'A320. Plus aucun fichier GPL v3. Plan : [navette puis hélicoptères](docs/PLAN-NAVETTE-HELICOPTERES.md).
 
 **« ATLANTIS », le film (27 déc.)** — le documentaire de la navette est monté : 4 min 08, 31 plans, du pas de tir à l'arrêt, en HDR10 et en SDR, avec sa musique, sa radio et ses chiffres
 sourcés à la NASA. L'exposition d'un film suit maintenant le temps du film, et les images mal dessinées sont trouvées et remplacées au montage. Deux défauts du jeu vus au passage et non
@@ -352,6 +352,21 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-27 20:20 UTC — La navette, tout automatique en un choix (N35) (§7, §19)
+
+- Contribution à la destination : l'expérience complète (§19) — la mission la plus longue du jeu accessible sans rien savoir du pilotage — par les mêmes
+  ordres que l'équipage, `__bh` et TARS : aucune loi de vol nouvelle, un enchaîneur qui lit l'état du vol.
+- Réalisé : `src/controller/shuttleauto.ts` (cinq programmes : en orbite, à l'ISS, Hubble en soute, Hubble relâché, retour et atterrissage), la roue (« Tout
+  automatique », premier secteur), un bandeau (`src/ui/autostrip.ts`), l'ordre « s'éloigner de Hubble » du bras (`src/controller/arm.ts`), `__bh.game.auto`,
+  TARS `shuttle_by_itself`, FR et EN.
+- Preuves : `tests/shuttle-auto.test.ts` sur le vrai contrôleur : d'une piste d'Edwards aux crochets de l'ISS, puis de l'ISS à l'arrêt sur une piste, en deux
+  choix ; Hubble pris, relâché, laissé à plus de 35 m, la rentrée engagée. `tests/shuttle-auto-stages.test.ts` (chaque étape, chaque refus), ARM-8 dans
+  `shuttle-arm-explore` avec son témoin, domaine de mutation `shuttle-auto` (score : `docs/progress/verification/mutation-shuttle-auto.json`). Ces preuves ont trouvé deux défauts, corrigés :
+  un rebond sur la piste pris pour une reprise en main, un ordre du joueur au bras défait par le programme ; e2e `shuttle-auto` 2 sur 2 dans le jeu (M1 Max).
+- Limites / transitions restantes : le programme « à l'ISS » est volé en test, pas filmé de bout en bout dans le jeu par cet enchaîneur ; il se pose sur la première piste
+  possible, pas toujours en Amérique ; la roue de la navette a quatorze secteurs, c'est beaucoup.
+- Suite : la vidange des propulseurs avant, le bras qui fléchit, les domaines de mutation encore sous 90 % (appareils, combat, salons, gardes).
 
 ### 2026-12-27 19:55 UTC — Les hélicoptères faciles à piloter (H9) ; la navette se recale sur les étoiles (N34) (§7, §19)
 
