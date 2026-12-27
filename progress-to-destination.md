@@ -25,7 +25,9 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 27 déc. 10:30 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 27 déc. 21:40 UTC)
+
+**[Beauté à budget constant](docs/PLAN-BEAUTE-BUDGET-CONSTANT.md)** — plan ouvert, premier essai proposé sur la lumière des arbres. E2E suspendus à la demande de Sam.
 
 **Navette spatiale (25 déc., dans `main` depuis le 27 déc.)** — l'orbiteur est dans le jeu et à l'écran-titre : en orbite, soute ouverte ou
 fermée, et il **plane de Mach 2,5 à l'arrêt** avec une aérodynamique tirée des essais en soufflerie de la NASA (Edwards, KSC ; parachute). Elle **revient
@@ -350,6 +352,11 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-27 21:40 UTC — Beauté à budget constant (§§8 et 19)
+
+- Documenté sur la base de `66c4c6487` dans le [plan](docs/PLAN-BEAUTE-BUDGET-CONSTANT.md) et la carte des docs. Dix pistes, scènes de contrôle et critères de livraison.
+- Aucun changement du rendu, aucun test, E2E ou benchmark. Qualité et coût restent à établir. Suite proposée, vérifier les lecteurs des attributs des arbres avant le prototype B1.
 
 ### 2026-12-27 21:22 UTC — AgX raccordé dans le jeu ; piste qui renvoie les phares, reflets, creux et métaux (§8, §19)
 
