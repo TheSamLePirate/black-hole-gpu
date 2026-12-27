@@ -20,7 +20,7 @@
 //
 // A helicopter on it (docs/PLAN-NAVETTE-HELICOPTERES.md H2): the left stick its cyclic, the bumpers its pedals, the triggers its lever (RT up),
 // the head and the zoom the same —
-//   A  its flying aid (the next)   B  acknowledge   X  the sliding doors   View  tap: the camera's view   Menu  tap: the aid · hold: the settings
+//   A  its flying aid (the next)   B  acknowledge   X  the sliding doors   View  tap: the camera's view   Menu  tap: the autopilot · hold: the settings
 //
 // Shaped for a fighter: the sticks' fine centre (their curve), the rudder eased in rather than banged, the head's
 // look a spring — where the stick points, back ahead as it is let go —, the zoom eased in and out.
@@ -121,7 +121,7 @@ const AIRLINER_TAP_HOLD: Partial<Record<number, [JetPadAction, JetPadAction | nu
 
 /** The helicopter's (main.ts heliKey behind them); its taps and holds the airliner's. */
 const HELI_PRESS: Partial<Record<number, JetPadAction>> = {
-  [A]: { action: "jetSystem", arg: "ap" },
+  [A]: { action: "flightMode" },
   [B]: { action: "ack" },
   [X]: { action: "jetSystem", arg: "stovl" },
 };

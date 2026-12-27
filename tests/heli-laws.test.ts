@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { type AfcsState, ASKED, freshAfcs, type Sensed, stepAfcs, type Sticks, TRACK } from "../src/heli/afcs";
+import { type AfcsState, ASKED, freshAfcs, levelPitch, type Sensed, stepAfcs, type Sticks, TRACK } from "../src/heli/afcs";
 import { HeliFlight, SKIDS, TOUCH } from "../src/heli/flight";
 
 // The H145's laws one by one (src/heli/afcs.ts, called with what its sensors would tell) and its skids on a ground that slopes, that slides
@@ -10,7 +10,10 @@ const STILL: Sensed = {
   ...{ bank: 0, pitch: 0, heading: 0, p: 0, q: 0, r: 0, ahead: 0, right: 0, climb: 0, air: 0, slip: 0, east: 0, north: 0, height: 50 },
   ...{ radar: 50, antiTorque: 0, torque: 0.5, nr: 1, onGround: false },
 };
-const held = (o: Partial<AfcsState> = {}): AfcsState => ({ ...freshAfcs(), iPitch: 0, iBank: 0, ...o });
+const held = (o: Partial<AfcsState> = {}): AfcsState => ({
+  ...{ ...freshAfcs(), iPitch: -levelPitch(0), iBank: 0 },
+  ...o,
+});
 const law = (A: AfcsState, s: Partial<Sensed> = {}, u: Partial<Sticks> = {}, steps = 1) => {
   let b = stepAfcs(A, { ...STILL, ...s }, { ...LET_GO, ...u }, dt);
   for (let k = 1; k < steps; k++) b = stepAfcs(A, { ...STILL, ...s }, { ...LET_GO, ...u }, dt);
@@ -70,11 +73,11 @@ describe("the hover's law", () => {
   test("a steady push is learnt — its trims gather against it, ahead and aside —, not on the ground, not aside while fast", () => {
     const A = held({ place: [0, 0] });
     law(A, { east: 2, north: 3 }, {}, 240 * 5);
-    expect(A.iPitch).toBeGreaterThan(0.05);
+    expect(A.iPitch).toBeGreaterThan(0.05 - levelPitch(0));
     expect(A.iBank).toBeLessThan(-0.03);
     const G = held();
     law(G, { onGround: true, ahead: 3, right: 3 }, {}, 240 * 5);
-    expect([G.iPitch, G.iBank]).toEqual([0, 0]);
+    expect([G.iPitch, G.iBank]).toEqual([-levelPitch(0), 0]);
     const fast = held({ ahead: 40 });
     law(fast, { ahead: 40, air: 40, right: 3 }, {}, 240 * 5);
     expect(fast.iBank).toBe(0);

@@ -105,6 +105,8 @@ function routeBingo(this: CameraController): number | null {
 function routeFlyTo(this: CameraController, name: string, lat: number, lon: number): string {
   const ej = ejectedRefusal(this);
   if (ej) return ej;
+  // (a helicopter: straight there, to a hover over it)
+  if (this.flownHeli()) return this.heliGo([{ lat: (lat * Math.PI) / 180, lon: (lon * Math.PI) / 180, name: name.slice(0, 24) }]);
   const N = this.nav;
   const R = N.route;
   const g = this.geoNow();

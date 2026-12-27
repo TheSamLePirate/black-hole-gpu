@@ -1,8 +1,10 @@
 import type { CameraController } from "../controls";
-import { HELI_MODES } from "../controller/heliflight";
+import { HELI_MODES, type HeliAsk } from "../controller/heliflight";
 import { fleet } from "../fleet";
 import { t, tf } from "../i18n";
 import { AFCS_MODES, type AfcsMode } from "./afcs";
+import { nameOf } from "./deck";
+import { type HeliSystems, type Lamp, LAMPS, lampsOf, placeOf, SAY, SWITCH_IDS, SWITCHES, type SwitchId } from "./systems";
 
 // The flown helicopter's handle (docs/PLAN-NAVETTE-HELICOPTERES.md, H2): `__bh.heli` and TARS's helicopter tool. Its actions are the
 // controller's own (controller/heliflight.ts), the ones the keys and the craft's choice call: no second path.
@@ -19,6 +21,24 @@ export interface HeliApi {
   doors(open?: boolean): string;
   /** an engine (1, 2) running or shut down; flipped when not given */
   engine(n: 1 | 2, on?: boolean): string;
+  /** its autopilot, each on its own axis: a heading [°], an airspeed [m/s], a height over the sea [m], a climb [m/s], a height over the
+   *  ground [m] (one of the last three); null lets that one go; nothing: what it has now held, or all let go */
+  ap(ask?: HeliAsk): string;
+  /** its autopilot and its flight to a place let go: what they held, the hover's own control system keeps */
+  apOff(): string;
+  /** it flies itself to a place [°] over the relief, to a hover over it, or down on it */
+  go(to: { lat: number; lon: number; name?: string; land?: boolean; hover?: number }): string;
+  /** up to a hover where it stands; down where it is; along the flight plan */
+  takeoff(): string;
+  land(): string;
+  plan(): string;
+  /** a switch of its cockpit (heli/systems.ts SWITCHES) to a place, or to the next; every one of them: its name, its place, its places */
+  switch(id: SwitchId, v?: number): string;
+  switches(): { id: SwitchId; name: string; at: number; says: string; min: number; max: number }[];
+  /** an engine's (1, 2) emergency switch: its fuel and its air cut, or open again; `bottle`: a fire bottle into it */
+  fire(n: 1 | 2, bottle?: boolean): string;
+  /** its current, its tanks, its engines' gas, its oils, its hydraulics, the lamps of its warning unit — null: not flown */
+  systems(): (Omit<HeliSystems, "sw"> & { lamps: Lamp[] }) | null;
   /** set down again where it took off, both engines running */
   relaunch(): string;
   /** in the air at a place [°], `h` over the ellipsoid [m], heading [°], speed ahead [m/s] (null: done; else why it cannot) */
@@ -54,6 +74,37 @@ export function heliApi(c: CameraController, taken: () => void = () => {}): Heli
       const F = c.flownHeli();
       if (F && on !== undefined && F.state.engines[n - 1] === on) return on ? tf("Engine {0} running", n) : tf("Engine {0} shut down", n);
       return c.heliSystem(n === 1 ? "engine1" : "engine2");
+    },
+    ap: (ask) => c.heliAp(ask),
+    apOff() {
+      if (!c.flownHeli()) return t("No helicopter flown");
+      c.heliApOff();
+      return t("Autopilot off");
+    },
+    go(to) {
+      const D = Math.PI / 180;
+      const name = to.name ?? `${to.lat.toFixed(3)}, ${to.lon.toFixed(3)}`;
+      return c.heliGo([{ lat: to.lat * D, lon: to.lon * D, name, land: to.land, hover: to.hover }]);
+    },
+    takeoff: () => c.heliSystem("takeoff"),
+    land: () => c.heliSystem("land"),
+    plan: () => c.heliSystem("plan"),
+    switch: (id, v) => c.heliSwitch(id, v),
+    switches() {
+      const S = c.flownHeli() && c.heliRun?.sys;
+      if (!S) return [];
+      return SWITCH_IDS.map((id) => ({
+        ...{ id, name: nameOf(SAY[id][0]), at: S.sw[id], says: placeOf(S, id), min: SWITCHES[id].min, max: SWITCHES[id].max },
+      }));
+    },
+    fire: (n, bottle) => c.heliFire((n - 1) as 0 | 1, bottle),
+    systems() {
+      const F = c.flownHeli();
+      const S = F && c.heliRun?.sys;
+      if (!S) return null;
+      const { sw: _, ...rest } = S;
+      const L = lampsOf(S, { engines: F.state.engines, nr: F.out?.nr ?? 1, onGround: F.onGround, held: F.afcs.mode !== "off" });
+      return { ...structuredClone(rest), lamps: LAMPS.filter((k) => L[k]) };
     },
     relaunch: () => c.heliSystem("relaunch"),
     air: (at) => (c.flownHeli() ? c.heliAir(at) : t("No helicopter flown")),

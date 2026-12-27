@@ -1508,11 +1508,13 @@ const SOHO_DOMAIN: Domain = {
 const HELI_DOMAIN: Domain = {
   id: "heli",
   text:
-    "the flown helicopter: controller/heliflight.ts (heliStart, heliSet, heliAir, heliTake, heliLeave, heliMode, heliSystem), heli/api.ts, " +
-    "heli/flight.ts (its contact, its ground followed, its loss), heli/afcs.ts stepAfcs (its laws)",
+    "the flown helicopter: controller/heliflight.ts (heliStart, heliSet, heliAir, heliTake, heliLeave, heliMode, heliSystem, " +
+    "heliAp, heliApOff, heliGo, heliGoOff, goOn), heli/api.ts, heli/flight.ts (its contact, its ground followed, its loss), " +
+    "heli/afcs.ts (its laws, the hands on its autopilot), heli/nav.ts goStep (where it flies itself), heli/systems.ts (its current, its fuel, its " +
+    "lamps), heli/deck.ts (its cockpit's controls), heli/du/pages.ts (its displays' keys)",
   threshold: 0.9,
   verify: [
-    ["bun", "test", "tests/heli-laws.test.ts", "tests/heli-game.test.ts"],
+    ["bun", "test", "tests/heli-laws.test.ts", "tests/heli-game.test.ts", "tests/heli-nav.test.ts", "tests/heli-systems.test.ts"],
     ["bun", "test", "tests/heli-flight.test.ts"],
     ["env", "HELI_DEPTH=3", "bun", "test", "tests/verify/heli-explore.test.ts"],
   ],
@@ -1520,6 +1522,18 @@ const HELI_DOMAIN: Domain = {
     ...["heliStart", "heliSet", "heliAir", "heliTake", "heliLeave", "heliMode", "heliSystem"].flatMap((f) =>
       stepMutants(read, "src/controller/heliflight.ts", f, { continuous: /Math\.|KEEP|speed/ }),
     ),
+    ...["heliAp", "heliApOff", "heliGo", "heliGoOff", "goOn", "heliSwitch", "heliFire", "systemsOn"].flatMap((f) =>
+      stepMutants(read, "src/controller/heliflight.ts", f, { continuous: /./ }),
+    ),
+    ...["stepSystems", "pressFire", "pressBottle", "lampsOf", "setSwitch"].flatMap((f) =>
+      stepMutants(read, "src/heli/systems.ts", f, { continuous: /./ }),
+    ),
+    ...["changed", "turnAp", "call", "hold", "key", "mfdKey"].flatMap((f) =>
+      stepMutants(read, "src/heli/deck.ts", `HeliDeck.${f}`, { continuous: /./ }),
+    ),
+    ...["pressKey", "touchGtn"].flatMap((f) => stepMutants(read, "src/heli/du/pages.ts", f, { continuous: /./ })),
+    ...stepMutants(read, "src/heli/nav.ts", "goStep", { continuous: /./ }),
+    ...stepMutants(read, "src/heli/afcs.ts", "hands", { continuous: /./ }),
     ...["contact", "followGround", "refreshGround", "advance"].flatMap((f) =>
       stepMutants(read, "src/heli/flight.ts", `HeliFlight.${f}`, { continuous: /./ }),
     ),

@@ -186,7 +186,7 @@ describe.skipIf(!E2E)("Atlantis, the documentary", () => {
         to: [count(-12), 90],
         shots: [launchCam(12.4, "the water, the sparks, the three engines, the lean")],
       },
-      { ev: -0.7, shots: [launchCam(17, "the lift-off, the tower cleared, the roll")], seen: `!!c.ascentNow()` },
+      { ev: -1.5, shots: [launchCam(17, "the lift-off, the tower cleared, the roll")], seen: `!!c.ascentNow()` },
       { to: [T(27), 30], shots: [launchCam(6, "from the beach, the sound late")] },
       { to: [T(43), 30], shots: [launchCam(7, "Mach 1, the ring of vapour")] },
     ]);
@@ -252,12 +252,12 @@ describe.skipIf(!E2E)("Atlantis, the documentary", () => {
       // (under the station, the Sun up: its first half hour is the orbit's night)
       {
         to: [`c.dockAuto?.rdv?.phase === "flip"`, 900],
-        ev: 0.8,
-        shots: [rdvCam("arrival", 8, "the station over it, a town in the sky")],
+        ev: 1.6,
+        shots: [rdvCam("beside", 8, "beside it as it turns over, the Earth's edge behind")],
       },
       {
         to: [`c.dockAuto?.rdv?.phase === "flip" && c.dockAuto.rdv.turned > 0.9`, 900],
-        ev: 0.8,
+        ev: 1.6,
         shots: [rdvCam("window", 10, "the flip: its tiles shown to the station")],
       },
       {
@@ -266,24 +266,27 @@ describe.skipIf(!E2E)("Atlantis, the documentary", () => {
       },
       { to: [`c.dockInfo?.range < 25`, 900], shots: [rdvCam("bay", 6, "from the payload bay, the port ahead")] },
       { to: [`c.dockInfo?.range < 1.2`, 900], shots: [rdvCam("port", 7, "the last metre: three centimetres a second")] },
-      { to: [`!!c.docked`, 300], ev: 0.6, shots: [around([140, 100], [10, 24], [90, 170], 9, "docked, drawing back")] },
+      { to: [`!!c.docked`, 300], ev: 1, shots: [around([140, 100], [10, 24], [90, 170], 9, "docked, drawing back")] },
     ]);
   });
 
   chapter("rentree", async () => {
     await scene(ORBIT, "2011-07-21T04:30:00Z", ["shuttle"]);
     // (a place of the orbit whose first pass within reach brings it to Kennedy before the dawn: the wait and the burn by the autopilot's own warp)
-    let hour = 0;
-    for (const nu of [0, 45, 90, 135, 180, 225, 270, 315]) {
+    let hour = 0,
+      raan = 0;
+    // (the plane turned a degree lands it four minutes earlier: turned to Atlantis's own hour, 09:57 UTC)
+    for (const nu of [90, 90, 90, 45, 0, 135, 135, 180]) {
       await app.js(`(() => { const c = __bh.camera; __bh.freeze(false); c.shuttleBay = false; __bh.settings.wind = 0;
         __bh.game.setDate("2011-07-21T04:00:00Z"); __bh.game.glideTo("Kennedy"); const site = c.entrySite; c.pilot.setAuto("none");
-        __bh.game.orbit("earth", { altKm: 340, inc: 51.6, nu: ${nu} }); c.entrySite = site; c.setWarpAuthority?.(true); c.pilot.setAuto("entry"); return 1; })()`);
+        __bh.game.orbit("earth", { altKm: 340, inc: 51.6, raan: ${raan}, nu: ${nu} }); c.entrySite = site; c.setWarpAuthority?.(true); c.pilot.setAuto("entry"); return 1; })()`);
       await app.waitFor(`__bh.camera.entryRun?.phase === "wait"`, 30_000);
       hour = await app.js<number>(`4 + (__bh.camera.entryRun.tBurn - __bh.camera.nowTime() * 492.5490947) / 3600 + 0.95`);
-      console.log(`  orbit at ${nu}°: lands at ${hour.toFixed(1)} h UTC`);
-      if (hour > 5 && hour < 10) break;
+      console.log(`  orbit at ${nu}°, its node at ${raan.toFixed(1)}°: lands at ${hour.toFixed(2)} h UTC`);
+      if (Math.abs(hour - 9.95) < 0.15) break;
+      raan -= (hour - 9.95) * 15;
     }
-    expect(hour).toBeLessThan(10);
+    expect(Math.abs(hour - 9.95)).toBeLessThan(0.3);
     await app.js(`(__bh.freeze(true), 1)`);
     const real = `c.setWarpAuthority?.(false); __bh.game.warp(1)`;
     const mach = (m: number) =>
@@ -308,7 +311,7 @@ describe.skipIf(!E2E)("Atlantis, the documentary", () => {
         ev: 1.4,
         shots: [around([26, 48], [5, 6], [62, 54], 6, "the flare in the xenon lights, the touch")],
       },
-      { to: [`/reefed|full/.test(c.shuttle.chute)`, 40], ev: 1.4, shots: [around([30, 52], [6, 9], [96, 116], 8, "the chute")] },
+      { to: [`/reefed|full/.test(c.shuttle.chute)`, 40], ev: 2.6, shots: [around([30, 52], [6, 9], [96, 116], 8, "the chute")] },
       { to: [`c.ourLanded`, 120], ev: 0.8, shots: [around([200, 160], [3, 5], [60, 44], 6, "wheels stopped")] },
       {
         js: `const P = __bh.shuttleDeck.props, L = "fdm/jsbsim/systems/light/"; window.__lamps = Object.keys(P).filter((k) => k.startsWith(L) && /cabinlight\\d+r?-intensity|cabinlight[12]-mode/.test(k)); window.__t0 = 0`,

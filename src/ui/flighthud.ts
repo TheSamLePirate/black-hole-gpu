@@ -4312,7 +4312,7 @@ export class FlightHud {
       const je = i.engine.jet;
       const hl = i.heli;
       R.eng.textContent = hl
-        ? `${tf("TORQUE {0} %", Math.round(Math.max(...hl.torque) * 100))} · ${tf("ROTOR {0} %", Math.round(hl.nr * 100))} · ${tf("FUEL {0} kg", Math.round(hl.fuel))} · ${t(HELI_SHORT[hl.mode])}`
+        ? `${tf("TORQUE {0} %", Math.round(Math.max(...hl.torque) * 100))} · ${tf("ROTOR {0} %", Math.round(hl.nr * 100))} · ${tf("FUEL {0} kg", Math.round(hl.fuel))} · ${hl.go ? `${t("AUTO")} → ${hl.go.name}` : hl.ap ? t("AUTOPILOT") : t(HELI_SHORT[hl.mode])}`
         : je
           ? `F135 · ${je.kg <= 0 ? t("FLAMEOUT") : tf("FUEL {0} kg", Math.round(je.kg).toLocaleString())}`
           : `${i.engine.kind === "crew" ? t("CREW") : t("CINEMA")} ${fmtG(i.engine.max * gUnit)}${fu ? ` · ${fu.empty ? t("TANK EMPTY") : `${t("PROP")} ${Math.round(fu.fraction * 100)}% · Δv ${fmtDvLeft(fu.dvLeft)}`}` : ""}`;

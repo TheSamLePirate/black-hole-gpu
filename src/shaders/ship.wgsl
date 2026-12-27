@@ -379,6 +379,8 @@ override HULL_OWN: bool = HULL_JET || HULL_A320 || HULL_SHUTTLE || HULL_PAD;
 override DECK: bool = false;
 // the Shuttle's (with DECK): two sheets alone, drawn (scripts/shuttle/panels.py) — its legends lit by night
 override DECK_SHUTTLE: bool = false;
+// the H145's cockpit (with DECK): its one sheet (scripts/build-h145-cockpit.py), its legends lit alike by its instrument lights
+override DECK_HELI: bool = false;
 
 // the near plane [m] (reversed depth: 1 there, 0 at infinity)
 const NEAR = 0.01;
@@ -1269,11 +1271,28 @@ fn deckMat(part: u32, uv: vec2f, duvx: vec2f, duvy: vec2f, cosV: f32, q: vec3f) 
     // the INOP placards and the FCU's and radios' displays glowing; no grime inside
     case 120u, 121u, 122u, 123u, 124u, 125u, 131u, 132u, 133u: {
       // (the Shuttle's lamps, drawn while lit: a plain colour's, rgb in the UV as 130's; a sheet's, its plate lit through)
-      if (DECK_SHUTTLE && part == 124u) {
+      if ((DECK_SHUTTLE || DECK_HELI) && part == 124u) {
         let g = floor(uv.x / 256.0 + 1e-3);
         m.albedo = vec3f(0.05);
         m.rough = 0.35;
         m.emit = pow(clamp(vec3f((uv.x - 256.0 * g) / 255.0, g / 255.0, uv.y), vec3f(0.0), vec3f(1.0)), vec3f(2.2)) * 0.9;
+        break;
+      }
+      if (DECK_HELI) {
+        let c = textureSampleGrad(a320Albedo, mapSamp, uv, 0, duvx, duvy).rgb;
+        let lum = dot(c, vec3f(0.2126, 0.7152, 0.0722));
+        if (part == 125u) {
+          // (a lamp's face: its letters lit, its glass dark)
+          m.albedo = c * 0.3;
+          m.rough = 0.3;
+          m.emit = c * smoothstep(0.02, 0.2, max(c.r, max(c.g, c.b))) * 1.3;
+          break;
+        }
+        m.albedo = c * 1.15;
+        m.rough = 0.58;
+        // (the engraved legends lit through by night, the panels' paint dark)
+        let sat = max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b));
+        m.emit = mix(vec3f(0.9, 0.96, 1.0), vec3f(1.4, 0.16, 0.05), S.cab.y) * smoothstep(0.22, 0.6, lum) * (1.0 - smoothstep(0.1, 0.35, sat)) * S.cab.x * deckNight() * 0.6;
         break;
       }
       if (DECK_SHUTTLE) {

@@ -1748,19 +1748,28 @@ Restarts the time in each state and the `since` counts.
 ### `__bh.heli` → `HeliApi` (object, `src/heli/api.ts`)
 
 The helicopter the pilot flies (the Airbus H145 — [VOL-HELICOPTERES](VOL-HELICOPTERES.md), 27 Dec 2026). The same actions as its keys (F, ⇧B,
-⇧X) and TARS's `helicopter` tool, on the controller's own methods (`camera.heliMode`, `heliSystem`, `heliAir`): one path. Never its sticks.
+⇧X, U, F7, ', ⇧M) and TARS's `helicopter` tool, on the controller's own methods (`camera.heliMode`, `heliSystem`, `heliAir`): one path. Never its sticks.
 Each action answers what the game says (in the player's language); « No helicopter flown » without it. Proved by
 `tests/verify/heli-explore.test.ts`.
 
 | Member | Returns | What |
 |---|---|---|
-| `__bh.heli.state()` | object \| null | Null without it. `lat`, `lon` [°], `h` [m over the ellipsoid], `agl` and `radar` [m, its skids over the ground]; `heading`, `pitch` (nose up +), `bank` (right side down +) [°]; over the ground `ahead`, `right`, `climb` [m/s], through the air `air` [m/s]; `mode` (`gtc`, `att`, `sas`, `off`), `holds` {`place`, `height`, `heading`}; `blades` (its controls as they are: collective 0…1, fore, left, pedal −1…1); `nr` (the rotor's speed, 1: 100 %), `torque` (each engine's, 1: 100 %), `over` (over the limit it is given: past 1, too much), `ring` (how deep in its own vortex ring 0…1), `stall`; `engines` [bool, bool], `fuel`, `mass` [kg]; `onGround`, `lost` (`ground`, `rotor`, `tail`, `hull` — null), `touch` (its hardest touch of the ground [m/s]); `doors` (front, sliding, rear — left, right —, 0…1) |
+| `__bh.heli.state()` | object \| null | Null without it. `lat`, `lon` [°], `h` [m over the ellipsoid], `agl` and `radar` [m, its skids over the ground]; `heading`, `pitch` (nose up +), `bank` (right side down +) [°]; over the ground `ahead`, `right`, `climb` [m/s], through the air `air` [m/s]; `mode` (`gtc`, `att`, `sas`, `off`), `holds` {`place`, `height`, `heading`}; `blades` (its controls as they are: collective 0…1, fore, left, pedal −1…1); `nr` (the rotor's speed, 1: 100 %), `torque` (each engine's, 1: 100 %), `over` (over the limit it is given: past 1, too much), `ring` (how deep in its own vortex ring 0…1), `stall`; `engines` [bool, bool], `fuel`, `mass` [kg]; `onGround`, `lost` (`ground`, `rotor`, `tail`, `hull` — null), `touch` (its hardest touch of the ground [m/s]); `doors` (front, sliding, rear — left, right —, 0…1); (H3) `ap` — what its autopilot holds, null: nothing —: `hdg` [°], `ias` [m/s], `alt` [m over the sea], `vs` [m/s], `crht` [m over the ground], each null when not; `go` — where it flies itself, null: nowhere —: `name`, `land`, `phase` (`climb`, `cruise`, `slow`, `over`, `down`, `done`), `dist` [m], `left` (the places left) |
 | `__bh.heli.fly()` | string \| null | Taken: on the nearest airfield's runway, its rotor turning. Null: done; else why not |
 | `__bh.heli.mode(m?)` | string | Its flying aid; the next one when omitted |
 | `__bh.heli.modes()` | `{ id, name, says }[]` | The four, in the player's language |
 | `__bh.heli.doors(open?)` | string | Its sliding doors; flipped when omitted; under 31 m/s only |
 | `__bh.heli.engine(n, on?)` | string | Engine 1 or 2 running or shut down; flipped when omitted |
-| `__bh.heli.relaunch()` | string | Set down again where it took off, both engines running, its doors shut |
+| `__bh.heli.ap(ask?)` | string | (H3) Its autopilot, in flight: `{ hdg?, ias?, alt?, vs?, crht? }` in the units above, each on its own axis, one of the last three at a time; null lets that one go. Nothing asked: it holds the heading, speed (over 15 m/s) and height it has, or lets all go if something was held. The hands-on hover taken from `sas` and `off`. The hand on a stick takes its axis back |
+| `__bh.heli.apOff()` | string | Its autopilot and its flight to a place let go |
+| `__bh.heli.go({ lat, lon, name?, land?, hover? })` | string | It flies itself there [°], 60 m over the relief on the way, to a hover `hover` [m, 12] over it, or down on it. A hand on a stick takes it back, said |
+| `__bh.heli.takeoff()` · `land()` · `plan()` | string | Up to a hover where it stands; down where it can stop; along the flight plan, landed at its last point |
+| `__bh.heli.switches()` | `{ id, name, at, says, min, max }[]` | (H4) Every switch of its cockpit (`src/heli/systems.ts SWITCHES`: `battery`, `generator1`, `engine1` — 0 off, 1 idle, 2 flight —, `transferAft`, `pitotHeat1`, `instrumentLevel`, `baro`…), its place and what the panel calls it. Empty when not flown |
+| `__bh.heli.switch(id, at?)` | string | One of them moved to a place, or to the next: « Battery master: OFF » |
+| `__bh.heli.fire(n, bottle?)` | string | Engine `n`'s emergency switch: its fuel and air cut, or open again; `bottle` true: a fire bottle into it (its switch pressed first) |
+| `__bh.heli.systems()` | object \| null | Its current: `volts` {`battery`, `gen` [2], `bus` [2]}, `amps` [2], `battery` 0…1; `supply` [2, kg]; its engines' `n1` [%], `tot` [°C], `oilT`, `oilP`, `flow` [kg/h]; `mgb` {`t`, `p`}, `hyd` [2, bar]; `fire`, `emer` [2], `bottles`; `lamps`: those lit on its warning unit |
+| `__bh.heliDeck` | `HeliDeck` | (H4) Its cockpit (`src/heli/deck.ts`): `props` — its rig's properties —, `pages` — its three displays' pages, ranges, brightness, its two navigators' —, `set` — the figures turned on the autopilot's panel, not held yet —, `mfdKey(display, key)` — a bezel's key pressed (`T1`…`T6`, `L`, `R`, `B`, `PWR`, `BRT`, `LUM`, `CTRS`, `KNOB`); false: nothing on it. Its picture: `__bh.renderer.heliDu.canvasOf("MFD0")`. *Used in:* `heli-deck` |
+| `__bh.heli.relaunch()` | string | Set down again where it took off, both engines running, its tanks full, its doors shut |
 | `__bh.heli.air({ lat, lon, h, hdg?, speed? })` | string \| null | In the air there, balanced: `h` [m over the ellipsoid], `hdg` [°], `speed` ahead [m/s]. Null: done; else why it cannot fly so |
 
 ### `__bh.drone` → `DroneApi` (object, `src/drone/api.ts`)

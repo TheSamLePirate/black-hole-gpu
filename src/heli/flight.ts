@@ -6,10 +6,20 @@
 // craft, metres; the body's axes ahead, left, up; heights over the ellipsoid. The pose given out is on the turning Earth.
 
 import type { Vec3 } from "../physics";
-import { anchorAt, dirToEcef, frameChange, type GroundProbe, normalGravity, type Placement, qmul, toEcef } from "../drone/flight";
+import {
+  anchorAt,
+  dirToEcef,
+  dirToLocal,
+  frameChange,
+  type GroundProbe,
+  normalGravity,
+  type Placement,
+  qmul,
+  toEcef,
+} from "../drone/flight";
 import { integrateAttitude, quatToMatrix } from "../drone/dynamics";
-import { cartToGeodetic, WGS84_A, WGS84_F } from "../system/ellipsoid";
-import { type AfcsState, type Blades, freshAfcs, stepAfcs, type Sensed, type Sticks } from "./afcs";
+import { cartToGeodetic, geodeticToCart, WGS84_A, WGS84_F } from "../system/ellipsoid";
+import { type AfcsState, type Blades, freshAfcs, levelPitch, stepAfcs, type Sensed, type Sticks } from "./afcs";
 import {
   FENESTRON,
   freshHeli,
@@ -76,6 +86,8 @@ export interface HeliFlightState {
   fan: number;
   fuel: number;
   engines: [boolean, boolean];
+  /** each on « idle » (heli/systems.ts) */
+  idle: [boolean, boolean];
 }
 /** the rotor's asked speed [share]: slower turning when it is light and slow — less noise */
 export const askedNr = (sigma: number) => Math.min(1.04, 1 + 0.12 * Math.max(0, 1 - sigma));
@@ -111,7 +123,14 @@ export class HeliFlight {
   ) {
     this.state = {
       ...{ p: new Float64Array(3), v: new Float64Array(3), q: Float64Array.of(1, 0, 0, 0), w: new Float64Array(3) },
-      ...{ heli: freshHeli(true), turn: 0.3, fan: 0, fuel: 360, engines: [true, true] as [boolean, boolean] },
+      ...{
+        heli: freshHeli(true),
+        turn: 0.3,
+        fan: 0,
+        fuel: 360,
+        engines: [true, true] as [boolean, boolean],
+        idle: [false, false] as [boolean, boolean],
+      },
     };
     this.place(place);
   }
@@ -130,6 +149,7 @@ export class HeliFlight {
     this.turnTo(at.heading, 0, 0);
     s.heli = freshHeli(true);
     s.engines = [true, true];
+    s.idle = [false, false];
     Object.assign(this.afcs, freshAfcs(this.afcs.mode));
     this.lost = null;
     this.touch = 0;
@@ -159,7 +179,7 @@ export class HeliFlight {
     this.touch = 0;
     Object.assign(this.afcs, freshAfcs(this.afcs.mode), {
       ...{ fore: t.fore, left: t.left, pedal: t.pedal - this.antiTorque(t.out), lever: t.collective, trimPitch: -t.pitch },
-      ...{ ahead, right: 0, iPitch: -t.pitch, iBank: t.roll },
+      ...{ ahead, right: 0, iPitch: -t.pitch - levelPitch(ahead), iBank: t.roll },
     });
     this.blades = { collective: t.collective, fore: t.fore, left: t.left, pedal: t.pedal };
     this.refreshGround();
@@ -250,6 +270,7 @@ export class HeliFlight {
       ...{ dt: STEP, rho, a, mass: this.mass, vel, rate: [s.w[0]!, s.w[1]!, s.w[2]!], ...this.blades },
       height: over ?? Number.POSITIVE_INFINITY,
       engines: s.fuel > 0 ? s.engines : [false, false],
+      idle: s.idle,
       nr: askedNr(rho / 1.225),
     }));
     s.turn = (s.turn + o.nr * H145_MAIN.omega * STEP) % (2 * Math.PI);
@@ -342,17 +363,26 @@ export class HeliFlight {
     this.state.engines = [false, false];
   }
 
+  /** The ground's height in its local frame [m], so far to its east and its north; null: not known */
+  groundAt(east: number, north: number): number | null {
+    const s = this.state;
+    const g = cartToGeodetic(WGS84_A, WGS84_F, toEcef(this.anchor, [s.p[0]! + east, s.p[1]! + north, 0]));
+    const h = this.probe(g.lat, g.lon);
+    return h === null ? null : h - g.h;
+  }
+  /** A place [rad] from it: to its east, its north [m] */
+  offsetTo(lat: number, lon: number): [number, number] {
+    const P = geodeticToCart(WGS84_A, WGS84_F, lat, lon, this.anchor.h);
+    const o = this.anchor.origin;
+    const d = dirToLocal(this.anchor, [P[0] - o[0], P[1] - o[1], P[2] - o[2]]);
+    return [d[0] - this.state.p[0]!, d[1] - this.state.p[1]!];
+  }
   private refreshGround() {
     const s = this.state,
       G = this.ground;
-    const at = (dx: number, dy: number) => {
-      const g = cartToGeodetic(WGS84_A, WGS84_F, toEcef(this.anchor, [s.p[0]! + dx, s.p[1]! + dy, 0]));
-      const h = this.probe(g.lat, g.lon);
-      return h === null ? null : h - g.h;
-    };
-    const h0 = at(0, 0),
-      hx = at(PROBE_M, 0),
-      hy = at(0, PROBE_M);
+    const h0 = this.groundAt(0, 0),
+      hx = this.groundAt(PROBE_M, 0),
+      hy = this.groundAt(0, PROBE_M);
     if (h0 === null || hx === null || hy === null) return void (G.known = false);
     G.known = true;
     G.gx = Math.min(Math.max((hx - h0) / PROBE_M, -1.5), 1.5);
@@ -385,7 +415,8 @@ export class HeliFlight {
     const s = this.state;
     const P = toEcef(this.anchor, s.p);
     const g = cartToGeodetic(WGS84_A, WGS84_F, P);
-    const next = anchorAt(g.lat, g.lon, g.h - s.p[2]!);
+    // (the same height kept for its zero: the heights its system holds are told from it)
+    const next = anchorAt(g.lat, g.lon, this.anchor.h);
     const dq = frameChange(this.anchor, next);
     const turn = quatToMatrix(dq, new Float64Array(9));
     const map = (v: ArrayLike<number>) => [0, 1, 2].map((r) => turn[3 * r]! * v[0]! + turn[3 * r + 1]! * v[1]! + turn[3 * r + 2]! * v[2]!);
@@ -395,7 +426,7 @@ export class HeliFlight {
     s.q.set(q.map((x) => x / l));
     const A = this.afcs;
     if (A.place) A.place = [A.place[0] - s.p[0]!, A.place[1] - s.p[1]!];
-    s.p.set([0, 0, s.p[2]!]);
+    s.p.set([0, 0, g.h - this.anchor.h]);
     this.anchor = next;
     this.stick.fill(null);
     this.refreshGround();

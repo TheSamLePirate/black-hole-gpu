@@ -120,6 +120,8 @@ export interface RadarPicture {
 export interface SymInfo {
   /** the flown craft's docking port's axis (camera coordinates): the COAS's boresight */
   dockBore?: number[] | null;
+  /** the helicopter flown (controller/heliflight.ts heliNow): where a free fall would end is not where it goes */
+  heli?: object | null;
   /** a spacecraft's own panel (game/craftpanel.ts) */
   craftPanel?: import("../../game/craftpanel").CraftPanel | null;
   /** the designation cursor on the HUD's scope (input/tdc.ts): its place, a share of the scope's radius (x right, y up) */
@@ -1185,7 +1187,7 @@ function drawFuture(
   // (a wing carrying the craft: the free fall's path and its impact are not where it goes — the flight
   // path vector and the runway's cues are)
   const A = i.air;
-  if (A && A.inAir && A.q > 1000 && A.mode === "plane") return;
+  if (i.heli || (A && A.inAir && A.q > 1000 && A.mode === "plane")) return;
   // ---- the path
   if (s.hudPath && !tube && fu.pts.length > 1 && on(F, "path")) {
     const runs: [number, number][][] = [];

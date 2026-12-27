@@ -5,6 +5,9 @@
 //   « att »  its attitude held: the stick asks a bank and a pitch, let go it comes back to its trim — the real one's basic way;
 //   « gtc »  the stick asks a speed over the ground, let go it is kept — none: the place itself held —, the lever a climb, let go the height
 //            held: after Helionix's « ground trajectory command », the way everyone can fly it, on a keyboard too.
+// Over them its upper modes, each on its own axis (H3 — the real panel's HDG, IAS, ALT, V/S, CR.HT): a heading, an airspeed, a height over the
+// sea, a climb, a height over the ground held in « att » and « gtc », the hand on that axis letting it go; and a guide (heli/nav.ts) that flies
+// all four: a velocity over the ground, a heading, a climb.
 // Pure: its own state, stepped with the flight (240 Hz).
 //
 // Angles: `bank` its right side down, `pitch` its nose up, `heading` clockwise from the north [rad]; rates p (+ right side down), q (+ nose
@@ -56,8 +59,27 @@ export interface Blades {
   left: number;
   pedal: number;
 }
+/** The upper modes engaged (null: not): on the roll and the yaw a heading [rad], on the pitch an airspeed [m/s], on the lever one of a height
+ *  over the flight's reference [m], a climb [m/s], a height over the ground [m] */
+export interface Upper {
+  hdg: number | null;
+  ias: number | null;
+  alt: number | null;
+  vs: number | null;
+  crht: number | null;
+}
+export const noUpper = (): Upper => ({ hdg: null, ias: null, alt: null, vs: null, crht: null });
+/** what a guide asks: a velocity over the ground, east and north [m/s], a heading [rad], a climb [m/s] */
+export interface Guide {
+  east: number;
+  north: number;
+  heading: number;
+  climb: number;
+}
 export interface AfcsState {
   mode: AfcsMode;
+  up: Upper;
+  guide: Guide | null;
   /** the integrators: the stick's trims, the pedals', the lever's */
   fore: number;
   left: number;
@@ -77,15 +99,21 @@ export interface AfcsState {
   stopped: boolean;
   /** the speed loops' integrators [rad] */
   iPitch: number;
+  /** the speed asked a step ago [m/s] (null: none), how fast it is gathered [m/s²]: flown ahead of the error, never learnt from */
+  was: number | null;
+  gather: number;
   iBank: number;
 }
 export const freshAfcs = (mode: AfcsMode = "gtc"): AfcsState => ({
+  ...{ up: noUpper(), guide: null },
   ...{ mode, fore: 0, left: 0, pedal: 0.3, lever: 0, trimPitch: 0.06, heading: null, course: null },
-  ...{ ahead: 0, right: 0, place: null, height: null, stopped: false, iPitch: 0.075, iBank: -0.06 },
+  ...{ ahead: 0, right: 0, place: null, height: null, stopped: false, iPitch: 0, iBank: -0.06, was: null, gather: 0 },
 });
 
 const clamp = (x: number, a: number, b: number) => Math.min(Math.max(x, a), b);
 const wrap = (x: number) => Math.atan2(Math.sin(x), Math.cos(x));
+/** the attitude it flies level at, by its airspeed [rad, nose up] (trim.ts at 2 700 kg, within a degree): what `iPitch` is learnt from */
+export const levelPitch = (air: number) => 0.083 - 4.15e-5 * Math.max(air, 0) ** 2;
 /** a stick let go */
 const STILL = 0.03;
 const G = 9.81;
@@ -93,6 +121,125 @@ const G = 9.81;
 export const ASKED = { bank: 0.6, pitch: 0.35, rollRate: 0.9, pitchRate: 0.55, turn: 0.7, climb: 7, sink: 5 };
 /** « gtc »: the speeds it keeps [m/s] — ahead, back, aside —, the speed past which it banks to turn, the way it gathers speed [m/s²] */
 export const TRACK = { fast: 69, back: -9, side: 9, banks: 18, gather: 3.2 };
+
+/** an upper mode holds the lever */
+export const vertical = (A: AfcsState) =>
+  A.mode !== "off" && A.mode !== "sas" && (A.up.alt !== null || A.up.vs !== null || A.up.crht !== null);
+
+/** The hand on a stick takes its axis back from the upper modes; on any, from the guide. */
+function hands(A: AfcsState, u: Sticks) {
+  const [roll, pitch, yaw, lever] = [u.roll, u.pitch, u.yaw, u.climb].map((x) => Math.abs(x) > STILL) as [
+    boolean,
+    boolean,
+    boolean,
+    boolean,
+  ];
+  if (roll || pitch || yaw || lever) A.guide = null;
+  if (roll || yaw) A.up.hdg = null;
+  if (pitch) A.up.ias = null;
+  if (lever) A.up.alt = A.up.vs = A.up.crht = null;
+}
+
+/** « gtc », its attitude: the stick's speed over the ground, the place held at a stop, the heading kept fast — or the guide's velocity, the
+ *  upper modes' airspeed and heading. */
+function groundTrack(A: AfcsState, i: Sensed, u: Sticks, dt: number, fast: number) {
+  const s = Math.sin(i.heading),
+    c = Math.cos(i.heading);
+  const banks = i.ahead > TRACK.banks;
+  const W = A.guide;
+  if (i.onGround) Object.assign(A, { ahead: 0, right: 0, place: null });
+  else if (W) {
+    // (turning onto its way, banked: no braking for what is still aside)
+    const along = W.east * s + W.north * c;
+    A.ahead = clamp(banks ? Math.max(along, 0.8 * Math.hypot(W.east, W.north)) : along, i.ahead - 6, i.ahead + 6);
+    A.right = banks ? 0 : clamp(W.east * c - W.north * s, -TRACK.side, TRACK.side);
+  } else {
+    // (slowed down to a stop, it stays stopped while the stick is held: let go, then pulled again, it goes back)
+    if (Math.abs(u.pitch) <= STILL) A.stopped = false;
+    else if (!A.stopped) {
+      const next = clamp(A.ahead - u.pitch * TRACK.gather * dt, TRACK.back, TRACK.fast);
+      A.stopped = A.ahead * next <= 0 && Math.abs(A.ahead) > 0;
+      A.ahead = A.stopped ? 0 : next;
+    }
+    // (an airspeed held: the ground's the wind's doing)
+    if (A.up.ias !== null) A.ahead = i.ahead;
+    // (never asked far from what it does: the stick let go keeps the speed it has, not the one it was running after)
+    A.ahead = clamp(A.ahead, i.ahead - 6, i.ahead + 6);
+    // (aside: as fast as the stick leans, let go it stops)
+    A.right = banks ? 0 : u.roll * TRACK.side;
+  }
+  const free = Math.abs(u.pitch) <= STILL && Math.abs(u.roll) <= STILL && !W && A.up.ias === null;
+  // (let go nearly still: it stops, and holds the place)
+  if (free && !banks && Math.hypot(A.ahead, A.right) < 1.6) A.ahead = A.right = 0;
+  const still = free && A.ahead === 0 && A.right === 0;
+  let ea = A.up.ias !== null && !W ? A.up.ias - i.air : A.ahead - i.ahead,
+    er = A.right - i.right;
+  if (still && !i.onGround) {
+    if (!A.place && Math.hypot(i.ahead, i.right) < 0.8) A.place = [i.east, i.north];
+    if (A.place) {
+      const de = clamp(A.place[0] - i.east, -8, 8),
+        dn = clamp(A.place[1] - i.north, -8, 8);
+      ea += 0.32 * (de * s + dn * c);
+      er += 0.32 * (de * c - dn * s);
+    }
+  } else A.place = null;
+  // (slow, tight: a hover; fast, soft)
+  const tight = 1 - fast;
+  // (speed is gathered with the power the lever leaves: near the limit, the climb first)
+  const spare = clamp((1.03 - i.torque) / 0.2, 0, 1) * clamp((i.nr - 0.93) / 0.045, 0, 1);
+  const speed = A.up.ias !== null && !W ? A.up.ias : A.ahead;
+  if (A.was !== null && dt > 0) A.gather += (clamp((speed - A.was) / dt, -3, 3) - A.gather) * Math.min(1, dt / 0.3);
+  A.was = speed;
+  const aa = clamp((0.55 + 0.4 * tight) * ea + A.gather, -3.2, 0.4 + 2.8 * spare),
+    ar = clamp((0.6 + 0.4 * tight) * er, -3, 3);
+  if (!i.onGround) {
+    // (learnt with the stick let go, near what is asked: gathering or losing speed teaches it nothing)
+    if (Math.abs(u.pitch) <= STILL && Math.abs(ea) < 3 && Math.abs(A.gather) < 0.3) A.iPitch = clamp(A.iPitch - 0.02 * ea * dt, -0.3, 0.3);
+    if (!banks) A.iBank = clamp(A.iBank + 0.02 * clamp(er, -4, 4) * dt, -0.3, 0.3);
+  }
+  const pitch = levelPitch(i.air) + A.iPitch - Math.atan(aa / G);
+  let bank: number;
+  // (fast: the stick banks it to turn; let go it banks to keep its heading)
+  if (banks) {
+    const turned = Math.abs(u.roll) > STILL || Math.abs(u.yaw) > STILL;
+    const asked = W?.heading ?? A.up.hdg;
+    if (turned) A.course = null;
+    else if (asked !== null) A.course = asked;
+    else if (A.course === null && Math.abs(i.bank) < 0.12) A.course = i.heading;
+    // (a heading asked: turned to at 25° of bank at most)
+    const most = asked !== null ? 0.44 : 0.3;
+    bank = u.roll * ASKED.bank + (A.course !== null ? clamp(1.1 * wrap(A.course - i.heading), -most, most) : 0);
+  } else {
+    A.course = null;
+    bank = A.iBank + Math.atan(ar / G);
+  }
+  return { pitch, bank, banks };
+}
+
+/** « gtc », its lever: the climb asked, let go the height held — or the guide's climb, the upper modes' height, climb, radio height. */
+function height(A: AfcsState, i: Sensed, u: Sticks, dt: number): number {
+  const U = A.up,
+    W = A.guide;
+  const upper = !W && (U.alt !== null || U.vs !== null || U.crht !== null);
+  if (Math.abs(u.climb) > STILL || i.onGround || W || upper) A.height = null;
+  else if (A.height === null && Math.abs(i.climb) < 0.6) A.height = i.height;
+  // (down near the ground: slower as it comes, half a metre a second at the touch)
+  const sink = -Math.min(W ? 8 : ASKED.sink, 0.5 + 0.4 * Math.max(i.radar, 0));
+  let vs: number;
+  if (W) vs = Math.max(W.climb, sink);
+  else if (U.crht !== null) vs = clamp(0.5 * (U.crht - i.radar), -4, ASKED.climb);
+  else if (U.alt !== null) vs = clamp(0.35 * (U.alt - i.height), -ASKED.sink, ASKED.climb);
+  // (a climb held never into the ground: 15 m over it, it levels off)
+  else if (U.vs !== null) vs = Math.max(U.vs, clamp(0.4 * (15 - i.radar), -ASKED.sink, 2));
+  else if (A.height !== null) vs = clamp(0.8 * (A.height - i.height), -3, 3);
+  else vs = Math.max(u.climb * (u.climb > 0 ? ASKED.climb : ASKED.sink), sink);
+  const ev = vs - i.climb;
+  const rest = i.onGround && (W ? W.climb : upper ? vs : u.climb) <= STILL;
+  // (on its skids with nothing asked: the lever down; asked up: it comes up as the lever does)
+  if (rest) A.lever = Math.max(A.lever - 0.35 * dt, 0);
+  else A.lever = clamp(A.lever + 0.11 * clamp(ev, -4, 4) * dt, 0, 1);
+  return rest ? A.lever : A.lever + 0.075 * clamp(ev, -4, 4);
+}
 
 /** A step of `dt`: the blades' controls for the sticks and what is sensed. */
 export function stepAfcs(A: AfcsState, i: Sensed, u: Sticks, dt: number): Blades {
@@ -111,84 +258,24 @@ export function stepAfcs(A: AfcsState, i: Sensed, u: Sticks, dt: number): Blades
     rollRate = u.roll * ASKED.rollRate;
     pitchRate = -u.pitch * ASKED.pitchRate;
   } else {
-    if (A.mode === "att") {
-      bank = u.roll * ASKED.bank - 0.06 * (1 - fast);
-      pitch = A.trimPitch + u.pitch * ASKED.pitch;
-    } else {
-      // ---- the ground's track
-      const banks = i.ahead > TRACK.banks;
-      if (i.onGround) Object.assign(A, { ahead: 0, right: 0, place: null });
-      else {
-        // (slowed down to a stop, it stays stopped while the stick is held: let go, then pulled again, it goes back)
-        if (Math.abs(u.pitch) <= STILL) A.stopped = false;
-        else if (!A.stopped) {
-          const next = clamp(A.ahead - u.pitch * TRACK.gather * dt, TRACK.back, TRACK.fast);
-          A.stopped = A.ahead * next <= 0 && Math.abs(A.ahead) > 0;
-          A.ahead = A.stopped ? 0 : next;
-        }
-        // (never asked far from what it does: the stick let go keeps the speed it has, not the one it was running after)
-        A.ahead = clamp(A.ahead, i.ahead - 6, i.ahead + 6);
-        // (aside: as fast as the stick leans, let go it stops)
-        A.right = banks ? 0 : u.roll * TRACK.side;
-      }
-      const free = Math.abs(u.pitch) <= STILL && Math.abs(u.roll) <= STILL;
-      // (let go nearly still: it stops, and holds the place)
-      if (free && !banks && Math.hypot(A.ahead, A.right) < 1.6) A.ahead = A.right = 0;
-      const still = free && A.ahead === 0 && A.right === 0;
-      let ea = A.ahead - i.ahead,
-        er = A.right - i.right;
-      if (still && !i.onGround) {
-        if (!A.place && Math.hypot(i.ahead, i.right) < 0.8) A.place = [i.east, i.north];
-        if (A.place) {
-          const s = Math.sin(i.heading),
-            c = Math.cos(i.heading);
-          const de = clamp(A.place[0] - i.east, -8, 8),
-            dn = clamp(A.place[1] - i.north, -8, 8);
-          ea += 0.32 * (de * s + dn * c);
-          er += 0.32 * (de * c - dn * s);
-        }
-      } else A.place = null;
-      // (slow, tight: a hover; fast, soft)
-      const tight = 1 - fast;
-      const aa = clamp((0.55 + 0.4 * tight) * ea, -3.2, 3.2),
-        ar = clamp((0.6 + 0.4 * tight) * er, -3, 3);
-      if (!i.onGround) {
-        A.iPitch = clamp(A.iPitch - 0.02 * clamp(ea, -4, 4) * dt, -0.3, 0.3);
-        if (!banks) A.iBank = clamp(A.iBank + 0.02 * clamp(er, -4, 4) * dt, -0.3, 0.3);
-      }
-      pitch = A.iPitch - Math.atan(aa / G);
-      // (fast: the stick banks it to turn; let go it banks to keep its heading)
-      if (banks) {
-        const turned = Math.abs(u.roll) > STILL || Math.abs(u.yaw) > STILL;
-        if (turned) A.course = null;
-        else if (A.course === null && Math.abs(i.bank) < 0.12) A.course = i.heading;
-        bank = u.roll * ASKED.bank + (A.course !== null ? clamp(1.1 * wrap(A.course - i.heading), -0.3, 0.3) : 0);
-      } else {
-        A.course = null;
-        bank = A.iBank + Math.atan(ar / G);
-      }
-      // ---- the height: the lever's climb, let go it is held
-      if (Math.abs(u.climb) > STILL || i.onGround) A.height = null;
-      else if (A.height === null && Math.abs(i.climb) < 0.6) A.height = i.height;
-      // (down near the ground: slower as it comes, half a metre a second at the touch)
-      const sink = -Math.min(ASKED.sink, 0.5 + 0.4 * Math.max(i.radar, 0));
-      const vs =
-        A.height !== null ? clamp(0.8 * (A.height - i.height), -3, 3) : Math.max(u.climb * (u.climb > 0 ? ASKED.climb : ASKED.sink), sink);
-      const ev = vs - i.climb;
-      // (on its skids with nothing asked: the lever down; asked up: it comes up as the lever does)
-      if (i.onGround && u.climb <= STILL) A.lever = Math.max(A.lever - 0.35 * dt, 0);
-      else A.lever = clamp(A.lever + 0.11 * clamp(ev, -4, 4) * dt, 0, 1);
-      lever = i.onGround && u.climb <= STILL ? A.lever : A.lever + 0.075 * clamp(ev, -4, 4);
-    }
+    hands(A, u);
+    const track = A.mode === "gtc" || !!A.guide;
+    // (« att »: the axes an upper mode does not hold are the sticks' own)
+    const G4 = track || A.up.ias !== null || A.up.hdg !== null ? groundTrack(A, i, u, dt, fast) : null;
+    pitch = track || A.up.ias !== null ? G4!.pitch : A.trimPitch + u.pitch * ASKED.pitch;
+    bank = track || (A.up.hdg !== null && G4!.banks) ? G4!.bank : u.roll * ASKED.bank - 0.06 * (1 - fast);
+    if (track || vertical(A)) lever = height(A, i, u, dt);
     rollRate = clamp(2.6 * (bank - i.bank), -1.1, 1.1);
     // (+ nose down)
     pitchRate = clamp(-2.2 * (pitch - i.pitch), -0.7, 0.7);
   }
   // ---- the turn: on the spot the pedals' own, let go the heading held; in flight the bank's, no slip
+  const asked = A.guide?.heading ?? A.up.hdg;
   const pedals = Math.abs(u.yaw) > STILL;
   // (and its nose brought into its own wind)
   const flown = (G * Math.tan(clamp(i.bank, -1.2, 1.2)) + 0.9 * i.slip) / Math.max(i.air, 12);
   if (pedals || i.onGround || fast > 0.5) A.heading = null;
+  else if (asked !== null && A.mode !== "sas") A.heading = asked;
   else if (A.heading === null && Math.abs(i.r) < 0.12) A.heading = i.heading;
   const held = A.heading !== null ? clamp(1.1 * wrap(A.heading - i.heading), -0.5, 0.5) : 0;
   // (clockwise: r is the other way)
@@ -209,9 +296,11 @@ export function stepAfcs(A: AfcsState, i: Sensed, u: Sticks, dt: number): Blades
     A.pedal = clamp(A.pedal + 1.3 * er * dt, -1, 1);
   }
   const over = Math.max(0, i.torque - 1);
-  if (A.mode === "gtc" && over > 0) A.lever = Math.max(A.lever - 1.2 * over * dt, 0);
+  const governed = A.mode === "gtc" || !!A.guide || vertical(A);
+  const slow = governed ? Math.max(0, 0.985 - i.nr) : 0;
+  if (governed) A.lever = Math.max(A.lever - (1.2 * over + 5 * slow) * dt, 0);
   // (the lever raised faster than the engines answer: held back as the rotor slows)
-  const droop = A.mode === "gtc" ? 3 * Math.max(0, 0.985 - i.nr) : 0;
+  const droop = 3 * slow;
   return {
     // (the first limit reached, the lever gives no more: its torque governed)
     collective: clamp(lever - 1.5 * over - droop, 0, 1),

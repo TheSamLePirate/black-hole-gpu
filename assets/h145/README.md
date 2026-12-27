@@ -11,9 +11,16 @@ release), by Melchior Franz, Heiko Schulz, Maik Justus, StuartC, Martien van der
 | `rig.json` | the moving parts, readable | `scripts/build-h145.py` |
 | `h145-albedo-{0,1,2}.ktx2`, `h145-normal-{0,1,2}.ktx2` | `Models/liveriesH/*` (the panel lines and rivets kept, the paint not), the inside's textures named in `scripts/h145/layers.py` | `scripts/build-h145-maps.py`, `scripts/h145/layers.py` |
 
+| `h145-cockpit.bin` | `Models/mainpanel/ec145-main-panel.ac`, `Models/instruments/{warn-D2/warn, compass/compass, GTN750/gtn750, GTN750/gtn750-1, audiopanel/audiopanel, ccp/ccp, ap/ap-m, overhead/overhead}.ac`, `Models/collective.ac`, `Models/cyclic.ac`, and the switches' axes of their XML files | `scripts/build-h145-cockpit.py` |
+| `h145-cockpit-0.ktx2` | the textures of those panels (`SHEET` in the same script), one sheet | `scripts/build-h145-cockpit.py`, basisu |
+
 **Changes**: the AC3D files read and turned into the game's frame (x to the craft's left, y up, z its nose; the belly at y = 0, the mast at
 z = 0); the coarse hull smoothed, its doors and glass with it; the moving parts put under a rig of ours (`src/heli/pose.ts` drives it, its
 nodes evaluated by `src/a320/rig.ts`); ambient occlusion baked per vertex; the textures gathered into three layers and encoded as KTX2.
+
+**The cockpit**: the panels put where the source's XML files put them; each key of the displays' bezels a piece of its own; the lamps in two
+pieces, out and lit; the sticks' grips black where the source has them red; what no eye in the cockpit sees left out; its controls written
+anew (`CONTROLS`), its displays all ours (`src/heli/du/`: none of the source's canvases, SVG or Nasal files is used).
 
 **Ours**: the main rotor (the H145 D-3's five bearingless blades of 10.80 m, where the source has the older craft's four), the Fenestron's
 ten blades, the discs of the turning rotors, the house's "Kerr" livery and its registration F-HKER (fictitious). No operator's livery is kept.

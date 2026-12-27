@@ -3694,6 +3694,18 @@ PLAN-NAVETTE-HELICOPTERES H1 et H2. Aucune passe nouvelle, un programme de plus 
   écrit dans le premier enregistrement de pièces (`flags.yz`).
 - **Coût : non mesuré.** À l'image, l'e2e lit 39 à 49 images/s sur le M1 Max (1800×1169, piste de Kennedy, 27 déc. 04:44 UTC), navigateur de test visible.
 
+### Le poste du H145 — 27 décembre 2026
+
+PLAN-NAVETTE-HELICOPTERES H4. Aucune passe nouvelle, un programme de plus dans `ship: shading (MSAA)` :
+- **« ship: helicopter cockpit »** (`ship.ts` `families` « heli-deck ») : `deckVs` + `fs`, constantes `HULL_JET`, `DECK` et `DECK_HELI` — les matériaux des postes
+  (`deckMat` : 120 la planche des panneaux, 125 la même allumée, 124 une couleur unie allumée, 126 un écran, 127 le verre, 130 une couleur unie). Ses légendes
+  s'allument la nuit selon l'éclairage de ses instruments (`S.cab.x`, tiré de ses interrupteurs et de son courant). Compilé en arrière-plan à la première vue du poste.
+- **Son maillage** : `assets/h145/h145-cockpit.bin` (40 718 triangles, 144 pièces mobiles, 182 commandes, format « A32C », 1 Mo), sa planche
+  `h145-cockpit-0.ktx2` (4 096², 5 Mo) — chargés à la première vue du poste. La coque reste tirée autour.
+- **Ses six écrans** dans l'atlas des écrans (`src/heli/du/`) : trois de 756×1 024 (page de vol 20 fois par seconde, cartes 10, page appareil 5), l'instrument de
+  secours 20, deux navigateurs tactiles 8 ; trois dessinés par image au plus. Le relief des cartes : une grille de 128×128 hauteurs lue dix lignes par image
+  (`src/heli/du/relief.ts`), sur le processeur.
+
 ### Coût de la navette vue de dehors — 25 décembre 2026
 
 M1 Max, `307961f03`, sonde jetable, 4 passages alternés avec l'A320 au même endroit (Edwards), rendu 2025×1315 : à 55 m 41,3 ms l'image contre 41,1 ;

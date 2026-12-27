@@ -8,8 +8,10 @@ import { App, E2E, stopServer } from "./lib/app";
 //   2 the outside views, the seat's, its rotor stopped: a picture each;
 //   3 the lever's key up: it lifts off, the key let go it holds its height and its place (within a metre) for ten seconds;
 //   4 the stick's key ahead: over 30 m/s, the height kept within 6 m; the bank's key: it turns;
-//   5 the stick back, let go: a hover again; the lever's key down: on its skids, gently.
-// Shots in remote-results/heli/. Duration: ~2 min on this Mac. Done when: each step's state read in the page, no page error.
+//   5 the stick back, let go: a hover again; the lever's key down: on its skids, gently;
+//   6 its autopilot (H3): the take-off key, up to a hover by itself; a flight to a place 1.5 km off, over the relief, landed there under
+//     1.5 m/s within 4 m; the autopilot's key in flight, its heading, speed and height held; ⌫ lets all go.
+// Shots in remote-results/heli/. Duration: ~5 min on this Mac. Done when: each step's state read in the page, no page error.
 const OUT = "remote-results/heli";
 // (the player's keys by their place: W S the stick ahead and back, E its right, the arrows the lever)
 const [AHEAD, BACK, RIGHT, LEVER_UP, LEVER_DOWN] = ["KeyW", "KeyS", "KeyE", "ArrowUp", "ArrowDown"];
@@ -28,6 +30,13 @@ interface Heli {
   lost: string | null;
   touch: number;
   holds: { place: boolean; height: boolean };
+  mode: string;
+  lat: number;
+  lon: number;
+  radar: number;
+  air: number;
+  ap: { hdg: number | null; ias: number | null; alt: number | null } | null;
+  go: { name: string; phase: string; dist: number } | null;
 }
 
 describe.skipIf(!E2E)("the H145", () => {
@@ -35,7 +44,15 @@ describe.skipIf(!E2E)("the H145", () => {
   beforeAll(async () => {
     mkdirSync(OUT, { recursive: true });
     app = await App.boot({ width: 1600, height: 900, hash: "scene=game:interstellar", tiles: true });
-    app.steps(["pris au sol", "les vues", "décollage, stationnaire", "en avant, en virage", "retour au sol"]);
+    app.steps([
+      "pris au sol",
+      "les vues",
+      "décollage, stationnaire",
+      "en avant, en virage",
+      "retour au sol",
+      "il vole seul",
+      "tenu, puis rendu",
+    ]);
     await app.waitFor("__bh.camera.piloting", 60_000);
   }, 300_000);
   afterAll(() => {
@@ -148,4 +165,49 @@ describe.skipIf(!E2E)("the H145", () => {
     await app.stepDone(`posé à ${c.touch.toFixed(1)} m/s`);
     expect(app.cdp.errors).toEqual([]);
   }, 240_000);
+
+  test("flies itself: up, to a place, down on it", async () => {
+    await app.step("il vole seul");
+    await hold("KeyU", 0.1);
+    await app.waitFor("__bh.camera.heliNow().go === null && __bh.camera.heliNow().holds.place", 45_000);
+    const up = await now();
+    expect(up.agl).toBeGreaterThan(9);
+    expect(up.agl).toBeLessThan(15);
+    const to = { lat: up.lat + 0.0135, lon: up.lon, name: "Pad", land: true };
+    const said = await app.js<string>(`__bh.heli.go(${JSON.stringify(to)})`);
+    expect(said).toContain("Pad");
+    await app.waitFor("__bh.camera.heliNow().ahead > 30", 45_000);
+    await app.shot(`${OUT}/itself.png`);
+    await app.waitFor("__bh.camera.heliNow().go?.dist < 400", 60_000);
+    await app.waitFor("__bh.camera.heliNow().go === null || __bh.camera.heliNow().go.phase === 'down'", 60_000);
+    await app.waitFor("__bh.camera.heliNow().go === null", 45_000);
+    const c = await now();
+    expect([c.onGround, c.lost]).toEqual([true, null]);
+    expect(c.touch).toBeLessThan(1.5);
+    const off = Math.hypot(c.lat - to.lat, (c.lon - to.lon) * Math.cos((c.lat * Math.PI) / 180)) * 111_000;
+    expect(off).toBeLessThan(4);
+    await app.shot(`${OUT}/itself-down.png`);
+    await app.stepDone(`1,5 km, posé à ${off.toFixed(1)} m du point`);
+  }, 300_000);
+
+  test("holds what it has at the autopilot's key, lets all go at ⌫", async () => {
+    await app.step("tenu, puis rendu");
+    const s = await now();
+    await app.js(`(__bh.heli.air({ lat: ${s.lat}, lon: ${s.lon}, h: 400, hdg: 90, speed: 45 }), 1)`);
+    await Bun.sleep(1500);
+    await app.js(`(dispatchEvent(new KeyboardEvent("keydown", { code: "Quote", key: "'", bubbles: true })), 1)`);
+    await app.waitFor("!!__bh.camera.heliNow().ap", 10_000);
+    const a = await app.js<{ alt: number; hdg: number }>("({ alt: __bh.camera.heliNow().ap.alt, hdg: __bh.camera.heliNow().ap.hdg })");
+    const h0 = await app.js<number>("__bh.camera.heliNow().h");
+    await Bun.sleep(10_000);
+    const b = await now();
+    expect(Math.abs(((b.heading - a.hdg + 540) % 360) - 180)).toBeLessThan(2);
+    expect(Math.abs((await app.js<number>("__bh.camera.heliNow().h")) - h0)).toBeLessThan(6);
+    expect(b.air).toBeGreaterThan(40);
+    await app.shot(`${OUT}/autopilot.png`);
+    await app.js(`(dispatchEvent(new KeyboardEvent("keydown", { code: "Backspace", key: "Backspace", bubbles: true })), 1)`);
+    await app.waitFor("__bh.camera.heliNow().ap === null && __bh.camera.heliNow().mode === 'att'", 10_000);
+    await app.stepDone(`cap ${a.hdg.toFixed(0)}° tenu, ⌫ rend tout`);
+    expect(app.cdp.errors).toEqual([]);
+  }, 120_000);
 });

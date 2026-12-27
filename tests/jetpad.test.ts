@@ -122,7 +122,7 @@ test("the A320's layout (audit FX-07): the stick rolls, no gun, no cursor, no lo
   heli(pad());
   const on = heli(pad({ lx: 0.4, held: [0, 2, 12, 14] }));
   expect([on.gun, on.roll]).toEqual([false, 0.4]);
-  expect(on.actions.map((a) => `${a.action}:${a.arg}`)).toEqual(["jetSystem:ap", "jetSystem:stovl"]);
+  expect(on.actions.map((a) => `${a.action}:${a.arg}`)).toEqual(["flightMode:undefined", "jetSystem:stovl"]);
   // the stick right: the roll; A held: no gun
   const r = step(pad({ lx: 0.7, held: [0] }), 0.2);
   expect(r.out.roll).toBeCloseTo(0.7, 6);

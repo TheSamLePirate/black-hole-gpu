@@ -4,9 +4,8 @@ Ce document apprend à piloter l'**Airbus H145** du jeu, au clavier, à la manet
 H145 est un hélicoptère de secours biturbine de 3,8 t : rotor de 10,80 m à cinq pales, rotor de queue caréné (Fenestron). Il vole sur la
 vraie Terre (WGS84). La **partie I** est le cours, la **partie II** la référence du code.
 
-*Rédigé le 27 décembre 2026 (UTC), lots H0 à H2 de [PLAN-NAVETTE-HELICOPTERES](PLAN-NAVETTE-HELICOPTERES.md). Les recettes des leçons 1 à
-3 sont celles que volent `tests/e2e/heli.e2e.test.ts` et `tests/heli-flight.test.ts`. Le code fait foi. À venir : la suite de l'autopilote
-(H3), le poste de pilotage et ses écrans (H4), les systèmes, les pannes et le treuil (H5), se poser partout (H6), l'école (H7).*
+*Rédigé le 27 décembre 2026 (UTC), lots H0 à H3 de [PLAN-NAVETTE-HELICOPTERES](PLAN-NAVETTE-HELICOPTERES.md). Les recettes des leçons 1 à
+3 et 5 sont celles que volent `tests/e2e/heli.e2e.test.ts` et `tests/heli-flight.test.ts`. Le code fait foi. À venir : les systèmes, les pannes et le treuil (H5), se poser partout (H6), l'école (H7).*
 
 Pour les avions : [VOL-AVIONS](VOL-AVIONS.md) ; les vaisseaux : [VOL-VAISSEAUX](VOL-VAISSEAUX.md) ; les drones : [VOL-DRONES](VOL-DRONES.md).
 
@@ -27,7 +26,8 @@ Pour les avions : [VOL-AVIONS](VOL-AVIONS.md) ; les vaisseaux : [VOL-VAISSEAUX](
 | **Amorti** | une vitesse de rotation | le pas des pales | il dérive doucement |
 | **Nu** | le pas des pales | le pas des pales | il part : il se pilote sans arrêt |
 
-- **⌫** coupe les automatismes : le stationnaire tenu passe en assiette tenue, et le levier est à vous.
+- **⌫** coupe les automatismes : l'autopilote et le vol vers un lieu s'arrêtent, le stationnaire tenu passe en assiette tenue, et le
+  levier est à vous.
 
 ## Leçon 1 — Décoller et tenir le stationnaire
 
@@ -56,6 +56,36 @@ Pour les avions : [VOL-AVIONS](VOL-AVIONS.md) ; les vaisseaux : [VOL-VAISSEAUX](
 - **Les deux moteurs** : levier en bas tout de suite, 120 km/h. L'air qui remonte à travers le rotor l'entraîne (autorotation, environ
   10 m/s de descente). Près du sol, cabrer, puis lever le levier pour amortir.
 
+## Leçon 5 — Le laisser voler
+
+1. **U** : il décolle seul et tient le stationnaire à 12 m.
+2. **⇧,** (⇧M en QWERTY) : il suit le plan de vol (carte **M**, ou l'ordinateur de vol) et se pose au dernier point. Un lieu choisi sur la carte avec
+   « voler vers » suffit. En route il garde 60 m au-dessus du relief qu'il voit venir, ralentit devant une pente trop raide, et freine
+   à temps pour s'arrêter.
+3. **F7** : il se pose là où il est, après s'être arrêté.
+4. **ù** (' en QWERTY) en vol : il tient le cap, la vitesse et l'altitude qu'il a. Chaque axe est indépendant : pencher le manche lui reprend le cap,
+   le pousser la vitesse, bouger le levier l'altitude. **ù** de nouveau : il lâche tout.
+5. Toucher une commande pendant un vol vers un lieu vous le rend aussitôt ; il garde la vitesse qu'il a.
+
+## Leçon 6 — Le poste de pilotage
+
+Vue **poste** (touche **V** jusqu'au cockpit). Le pilote est à droite. Tout se clique ; la molette ou un glisser tourne les boutons ; le nom et
+la position de chaque commande s'affichent sous le pointeur.
+
+- **Les trois écrans.** Devant le pilote la page de vol **FND** ; au milieu la page appareil **VMS** ; devant le copilote la carte **NAVD**.
+  Les touches du haut changent la page : FND, NAVD, VMS, DMAP. Les touches au bord d'un écran font ce qui est écrit à côté.
+- **La page de vol.** En haut, ce qui tient chaque axe : levier, roulis, tangage — en vert ce que l'autopilote tient (`GTC.H` : stationnaire). À
+  gauche, le **premier limiteur (FLI)** : à 10, un moteur est à sa limite, et le nom de celle-ci est écrit dessous (`TRQ` couple, `TOT` température,
+  `N1`). Sous lui, la vitesse du rotor : verte entre 94 et 108 %.
+- **Les cartes** colorent le sol selon la hauteur qu'il reste sous l'appareil : rouge au-dessus de vous, orange moins de 30 m, jaune moins de
+  150 m, vert moins de 300 m. `TERRAIN AHEAD` : le relief à une minute devant est plus haut que vous.
+- **L'autopilote** est sur la console : tourner un bouton règle un chiffre, le pousser le tient, le repousser le lâche. **AP1** ou **AP2** coupe tout.
+- **Les deux navigateurs** se touchent : carte, plan de vol (« FLY THIS PLAN » le suit), radio.
+- **Le plafonnier** : courant, carburant, feux, dégivrage. Couper la batterie et les deux génératrices éteint tout, sauf l'instrument de secours, et l'autopilote
+  lâche. Couper les deux pompes de transfert vide en une demi-heure les réservoirs qui nourrissent les moteurs.
+- **Moteurs** : interrupteurs `OFF`, `IDLE`, `FLIGHT` sous l'écran du milieu. Les deux boutons rouges `EMER OFF` coupent carburant et air ; `EXT` envoie
+  un extincteur (il y en a deux).
+
 ## Au clavier, à la manette, au HOTAS
 
 | Action | Clavier (AZERTY) | Manette | HOTAS |
@@ -63,9 +93,12 @@ Pour les avions : [VOL-AVIONS](VOL-AVIONS.md) ; les vaisseaux : [VOL-VAISSEAUX](
 | Manche | Z S · A E | stick gauche | le manche |
 | Palonnier | Q D | LB · RB | la torsion ou les pédales |
 | Levier | ↑ ↓ | RT · LT | la manette des gaz ; en stationnaire tenu, son milieu tient la hauteur |
-| Niveau d'aide | F | A ou Menu | une touche |
+| Niveau d'aide | F | A | une touche |
 | Portes coulissantes (sous 110 km/h) | ⇧B | X | une touche |
-| Reposer | ⇧X | — | une touche |
+| Décoller seul · se poser seul | U · F7 | — | une touche |
+| Autopilote : tenir, lâcher | ù (' en QWERTY) | Menu | une touche |
+| Suivre le plan de vol | ⇧, (⇧M en QWERTY) | — | une touche |
+| Reposer, réservoirs pleins | ⇧X | — | une touche |
 | Phare d'atterrissage | la touche des avions | — | — |
 
 ## Par `__bh`
@@ -75,6 +108,10 @@ __bh.heli.fly();                 // null : pris ; sinon la raison
 __bh.heli.state();               // place (WGS84), hauteurs, vitesses, assiette, couple, rotor, ce qu'il tient…
 __bh.heli.mode("att");           // gtc · att · sas · off
 __bh.heli.air({ lat: 45.9, lon: 6.87, h: 1500, hdg: 180, speed: 50 }); // en l'air, équilibré
+__bh.heli.takeoff();             // jusqu'au stationnaire, 12 m
+__bh.heli.go({ lat: 45.93, lon: 6.87, name: "Hôpital", land: true }); // il y va seul, s'y pose (hover : la hauteur au-dessus)
+__bh.heli.ap({ hdg: 270, ias: 55, alt: 1800 });  // cap °, vitesse air m/s, et un seul de alt (sur la mer), vs, crht (sur le sol)
+__bh.heli.land(); __bh.heli.plan(); __bh.heli.apOff();
 ```
 
 ---
@@ -86,7 +123,11 @@ __bh.heli.air({ lat: 45.9, lon: 6.87, h: 1500, hdg: 180, speed: 50 }); // en l'a
 | `src/heli/rotor.ts` | un rotor par éléments de pale (16 azimuts × 8 rayons) : flux induit (quantité de mouvement, anneau tourbillonnaire, moulinet), effet de sol (Hayden), battement, décrochage, compressibilité |
 | `src/heli/h145.ts` | le H145 : ses rotors, son Fenestron, ses moteurs (Arriel 2E), sa cellule, ses limites (`LIMITS`, EASA R.010) |
 | `src/heli/trim.ts` | l'équilibre en vol stabilisé, les inerties |
-| `src/heli/afcs.ts` | les quatre niveaux d'aide (`gtc`, `att`, `sas`, `off`) |
+| `src/heli/afcs.ts` | les quatre niveaux d'aide (`gtc`, `att`, `sas`, `off`), les modes supérieurs de l'autopilote (`hdg`, `ias`, `alt`, `vs`, `crht`), la protection du couple et du régime rotor |
+| `src/heli/nav.ts` | le vol vers un lieu : monter, suivre le relief à 60 m, ralentir (0,7 m/s²), s'arrêter, se poser |
+| `src/heli/systems.ts` | ses interrupteurs (une table), son courant, son carburant, ses moteurs, ses voyants |
+| `src/heli/deck.ts` | son poste : ses commandes sur le jeu, le jeu sur ses voyants (`scripts/build-h145-cockpit.py`) |
+| `src/heli/du/` | ses six écrans |
 | `src/heli/flight.ts` | le vol : 240 pas par seconde, repère local ancré sur l'ellipsoïde, patins, chocs, carburant |
 | `src/heli/pose.ts` | ce qu'on en dessine : pales, plateau cyclique, Fenestron, portes, flou de rotation |
 | `src/heli/api.ts` | `__bh.heli`, l'outil `helicopter` de TARS |
@@ -96,5 +137,6 @@ __bh.heli.air({ lat: 45.9, lon: 6.87, h: 1500, hdg: 180, speed: 50 }); // en l'a
 **Tenu aux chiffres publiés** (`tests/heli-rotor.test.ts`) : plafond de stationnaire hors effet de sol 2 729 m et dans l'effet de sol
 3 807 m à 3 800 kg (à 250 et 350 m près), croisière de 241 km/h au couple continu (à 5 % près).
 
-**Limites du jeu, à ce jour.** Le rotor ne heurte ni les arbres ni les bâtiments (H6). Le poste n'a pas encore son tableau de bord (H4) :
-les instruments sont ceux du HUD. Les niveaux du son sont estimés, sans enregistrement de référence. Pas de givrage ni de masque de vent.
+**Limites du jeu, à ce jour.** Le rotor ne heurte ni les arbres ni les bâtiments (H6). Les chiffres des moteurs autres que le couple
+(N1, TOT, huile, débit) sont estimés d'après lui. L'essuie-glace, le crochet, le coupe-câble, la flottabilité et les prises de la cabine
+se manœuvrent sans effet dehors (H5). Les niveaux du son sont estimés, sans enregistrement de référence. Pas de givrage ni de masque de vent.

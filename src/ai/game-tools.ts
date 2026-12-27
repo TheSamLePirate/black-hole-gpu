@@ -3671,17 +3671,33 @@ export function gameTools(h: GameHost): Tool[] {
     {
       name: "helicopter",
       description:
-        "The helicopter the pilot flies (the Airbus H145, on the real Earth). state: where it is (WGS84), its height over the ground (agl) and its radio altimeter's, its speeds over the ground (ahead, right, climb [m/s]) and through the air, its attitude, its control system's mode and what it holds (place, height, heading), its rotor's speed (nr, 1: 100 %), each engine's torque (1: 100 %) and the torque over its limit (over: past 1, too much), how deep it is in its own vortex ring, its engines, fuel [kg], mass, doors, lost (what struck the ground). fly: the pilot takes the H145, set on the nearest airfield's runway, its rotor turning (the Earth only). mode (mode optional; the next one when omitted): gtc — hands-on hover, for everyone: the stick asks a speed over the ground and let go it is kept, at a stop the place and the height are held, the lever asks a climb —; att — the stick asks a bank and a pitch —; sas — the stick asks a turn rate —; off — the bare helicopter. doors (on optional): its sliding doors, under 60 kt. engine (engine 1 or 2; on optional): running or shut down — one out it flies on, both out it must be flown down in autorotation. relaunch: set down again where it took off, both engines running. air (lat, lon, h over the ellipsoid [m], hdg [°], speed [m/s]): put in the air there. Never its sticks: the pilot flies it.",
+        "The helicopter the pilot flies (the Airbus H145, on the real Earth). state: where it is (WGS84), its height over the ground (agl) and its radio altimeter's, its speeds over the ground (ahead, right, climb [m/s]) and through the air, its attitude, its control system's mode and what it holds (place, height, heading), its rotor's speed (nr, 1: 100 %), each engine's torque (1: 100 %) and the torque over its limit (over: past 1, too much), how deep it is in its own vortex ring, its engines, fuel [kg], mass, doors, lost (what struck the ground). fly: the pilot takes the H145, set on the nearest airfield's runway, its rotor turning (the Earth only). mode (mode optional; the next one when omitted): gtc — hands-on hover, for everyone: the stick asks a speed over the ground and let go it is kept, at a stop the place and the height are held, the lever asks a climb —; att — the stick asks a bank and a pitch —; sas — the stick asks a turn rate —; off — the bare helicopter. doors (on optional): its sliding doors, under 60 kt. engine (engine 1 or 2; on optional): running or shut down — one out it flies on, both out it must be flown down in autorotation. relaunch: set down again where it took off, both engines running, its tanks full. air (lat, lon, h over the ellipsoid [m], hdg [°], speed [m/s]): put in the air there. ap: its four-axis autopilot, in flight — any of hdg [°], ias (airspeed [m/s], up to 70), and one of alt (over the sea [m]), vs (climb [m/s]), crht (over the ground [m]); none given: it holds the heading, speed and height it has, or lets all go if something was held; release true: all let go. go (lat, lon, name; land: down there; hover: how high over it [m]): it flies itself there over the relief, then hovers, or lands. takeoff: up to a hover where it stands. land: down where it is. plan: along the flight plan, landing at its last point. systems: its current (volts, amperes, battery), its supply tanks [kg], its engines' gas (n1 [%], tot [°C]), oils, hydraulics, the warning unit's lamps lit. switches: every switch of its cockpit — id, name, place (at), its range. switch (id, at; the next place when omitted): one of them moved — an engine's main switch 0 off, 1 idle, 2 flight. fire (engine; on true: a fire bottle into it): its emergency switch, its fuel and air cut. The pilot's hand on a stick takes it back. Never its sticks: the pilot flies it, or its autopilot.",
       params: {
-        action: { type: "string", enum: ["state", "fly", "mode", "doors", "engine", "relaunch", "air"] },
+        action: {
+          type: "string",
+          enum: [
+            ...["state", "fly", "mode", "doors", "engine", "relaunch", "air", "ap", "go", "takeoff", "land", "plan"],
+            ...["systems", "switches", "switch", "fire"],
+          ],
+        },
+        id: { type: "string", description: "switch: its id (switches lists them)" },
+        at: { type: "number", description: "switch: the place it goes to" },
         mode: { type: "string", enum: ["gtc", "att", "sas", "off"] },
         engine: { type: "number", minimum: 1, maximum: 2, integer: true },
         on: { type: "boolean" },
         lat: { type: "number" },
         lon: { type: "number" },
         h: { type: "number", description: "air: height over the WGS84 ellipsoid [m]" },
-        hdg: { type: "number" },
+        hdg: { type: "number", description: "air, ap: heading [°]" },
         speed: { type: "number", description: "air: speed ahead [m/s]" },
+        ias: { type: "number", description: "ap: airspeed [m/s]" },
+        alt: { type: "number", description: "ap: height over the sea [m]" },
+        vs: { type: "number", description: "ap: climb [m/s]" },
+        crht: { type: "number", description: "ap: height over the ground [m]" },
+        release: { type: "boolean", description: "ap: all let go" },
+        name: { type: "string", description: "go: the place's name" },
+        land: { type: "boolean", description: "go: land there" },
+        hover: { type: "number", minimum: 3, maximum: 300, description: "go: how high to hover over it [m]" },
       },
       required: ["action"],
       run: act((a) => {
@@ -3702,6 +3718,27 @@ export function gameTools(h: GameHost): Tool[] {
           const why = H.air({ lat, lon, h: high, hdg: Number(a.hdg ?? 0), speed: Number(a.speed ?? 0) });
           return why ? { error: why } : (H.state() ?? "done");
         }
+        if (a.action === "ap") {
+          if (a.release === true) return H.apOff();
+          const ask = Object.fromEntries(
+            (["hdg", "ias", "alt", "vs", "crht"] as const).filter((k) => a[k] !== undefined).map((k) => [k, Number(a[k])]),
+          );
+          return Object.keys(ask).length ? H.ap(ask) : H.ap();
+        }
+        if (a.action === "go") {
+          const [lat, lon] = [a.lat, a.lon].map(Number) as [number, number];
+          if (!Number.isFinite(lat) || !Number.isFinite(lon)) return { error: "lat, lon needed" };
+          return H.go({
+            ...{ lat, lon, land: a.land === true },
+            ...(a.name !== undefined ? { name: String(a.name) } : {}),
+            ...(a.hover !== undefined ? { hover: Number(a.hover) } : {}),
+          });
+        }
+        if (a.action === "takeoff" || a.action === "land" || a.action === "plan") return H[a.action]();
+        if (a.action === "systems") return H.systems() ?? none();
+        if (a.action === "switches") return H.state() ? H.switches() : none();
+        if (a.action === "switch") return H.switch(String(a.id) as never, a.at === undefined ? undefined : Number(a.at));
+        if (a.action === "fire") return H.fire(Number(a.engine) as 1 | 2, a.on === true);
         return H.relaunch();
       }),
     },

@@ -109,6 +109,8 @@ export interface HeliIn {
   height: number;
   /** each engine turning, its governor holding the rotor's speed */
   engines: readonly [boolean, boolean];
+  /** each engine's main switch on « idle »: it turns, it carries nothing while the other is on « flight » */
+  idle?: readonly [boolean, boolean];
   /** the rotor's speed asked [share] */
   nr?: number;
 }
@@ -223,17 +225,23 @@ export function stepHeli(X: HeliState, i: HeliIn): HeliOut {
 
   // ---- the shaft
   const need = m.power + tail + LOSS.fixed * share;
-  const want = i.nr ?? 1;
+  const idle = [0, 1].map((k) => i.engines[k]! && !!i.idle?.[k]) as [boolean, boolean];
+  // (those that carry: on « flight »; both on « idle », the rotor held at three quarters of its speed)
+  const carry = [0, 1].filter((k) => i.engines[k] && !idle[k]).length;
+  const all = carry === 0 && n > 0;
+  const want = (i.nr ?? 1) * (all ? 0.75 : 1);
+  const share2 = all ? n : carry;
   let shaft = 0;
   for (const k of [0, 1] as const) {
     let t = 0;
-    if (i.engines[k]) {
+    if (idle[k] && !all) t = 0.02;
+    else if (i.engines[k]) {
       const most =
-        n === 2
+        share2 === 2
           ? Math.min(LIMITS.takeoff * 1.095, gasPower("takeoff", sigma) / TORQUE_100)
           : Math.min(LIMITS.oei30s, gasPower("oei30s", sigma) / TORQUE_100);
       // (what is needed, more the slower the rotor turns)
-      t = Math.min(Math.max(need / (1 - LOSS.share) / n / TORQUE_100 / Math.max(share, 0.3) + (want - share) * 9, 0), most);
+      t = Math.min(Math.max(need / (1 - LOSS.share) / share2 / TORQUE_100 / Math.max(share, 0.3) + (want - share) * 9, 0), most);
     }
     // (the gas follows in half a second)
     X.torque[k] += (t - X.torque[k]) * (1 - Math.exp(-i.dt / (i.engines[k] ? 0.35 : 0.8)));

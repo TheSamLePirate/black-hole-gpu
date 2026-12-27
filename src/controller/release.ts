@@ -146,6 +146,7 @@ function releaseFlight(this: CameraController): string[] {
   }
   // (a helicopter's: its speed, its place and its height no longer held — its attitude only, its lever the pilot's)
   const H = this.flownHeli();
+  if (H && this.heliApOff()) let_.push(t("autopilot"));
   if (H?.afcs.mode === "gtc") {
     this.heliMode("att");
     let_.push(t("hands-on hover"));

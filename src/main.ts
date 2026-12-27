@@ -117,6 +117,7 @@ import { DeckPicker } from "./a320/deckpick";
 import { type DeckGame, deckCall, deckChanged, deckTip, deckWired } from "./a320/deckgame";
 import { lostOf } from "./shuttle/aborts";
 import { giveCrt } from "./shuttle/computers";
+import { HeliDeck, heliTip } from "./heli/deck";
 import { ShuttleDeck } from "./shuttle/deck";
 import {
   leverNotches,
@@ -5162,7 +5163,10 @@ async function main() {
     hold: (_, h) => (jetOnly() ? undefined : pilotHold(h as Hold)),
     // (the F-35: its own take-off and landing; the orbital autopilots are a rocket's)
     auto: (_, a) =>
-      (a === "takeoff" && droneKey("arm")) || (a !== "takeoff" && a !== "land" && jetOnly()) || isLocalFlyer(fleet.active)
+      (a === "takeoff" && (droneKey("arm") || heliKey("takeoff"))) ||
+      (a === "land" && heliKey("land")) ||
+      (a !== "takeoff" && a !== "land" && jetOnly()) ||
+      isLocalFlyer(fleet.active)
         ? undefined
         : pilotAuto(a as Auto),
     // (DS13: the drone flown, its tactical map full screen — the flight's map still in the top bar's menu)
@@ -5246,7 +5250,7 @@ async function main() {
     pushback: () => panel.toast(fleet.active === "a320" ? camera.a320PushCmd("cycle") : t("Pushback: the A320's")),
     jetSystem: (_, a) =>
       (a === "recover" && (droneKey("relaunch") || heliKey("relaunch"))) ||
-      (isHeli(fleet.active) && camera.piloting && (a === "stovl" ? heliKey("doors") : heliKey("mode"))) ||
+      (isHeli(fleet.active) && camera.piloting && heliKey(a === "stovl" ? "doors" : a === "nav" ? "plan" : "ap")) ||
       (fleet.active === "drone" && camera.piloting && (panel.toast(t("Not on the drone: a jet's function")), true)) ||
       panel.toast(
         fleet.active === "a320" && (a === "ab" || a === "stovl")
@@ -5788,16 +5792,64 @@ async function main() {
   };
   shuttleDeck.sync = (P) => shuttleDeckSync(shuttleGame, P);
   const inShuttle = () => settings.vessel === "shuttle" && !!renderer.ship.deckMats;
+  // the H145's, the same (src/heli/deck.ts)
+  const heliDeck = new HeliDeck({
+    now: () => {
+      const N = camera.heliNow();
+      const R = camera.heliRun;
+      if (!N || !R) return null;
+      const D = Math.PI / 180;
+      return { ...N, sys: R.sys, alt: N.h - geoidN(N.lat * D, N.lon * D) };
+    },
+    switch: (id, v) => camera.heliSwitch(id, v),
+    fire: (k, bottle) => camera.heliFire(k, bottle),
+    ap: (ask) => camera.heliAp(ask ?? undefined),
+    mode: (m) => camera.heliMode(m),
+    order: (what) => {
+      if (what !== "apOff") return camera.heliSystem(what);
+      camera.heliApOff();
+      return t("Autopilot off");
+    },
+    light: () => {
+      settings.landingLights = !settings.landingLights;
+      onSettingsChange(["landingLights"]);
+      panel.toast(settings.landingLights ? t("Landing light on") : t("Landing light off"));
+    },
+    touched: () => heliCtl?.lastHit?.screen ?? null,
+    silence: () => void alarms.silence(),
+    say: (what) => panel.toast(what),
+  });
+  let heliCtl: DeckControls | null = null;
+  const heliControls = () => {
+    const mesh = renderer.ship.deckOf("h145");
+    if (!heliCtl && mesh) {
+      const picker = new DeckPicker(mesh);
+      heliCtl = new DeckControls(mesh, heliDeck.props, {
+        ray: (x, y) => renderer.ship.cabinRay(x, y),
+        mats: () => renderer.ship.deckMats,
+        picker: () => picker,
+        call: (c) => heliDeck.call(c),
+        changed: (p, v) => heliDeck.changed(p, v),
+      });
+    }
+    return heliCtl;
+  };
+  const inHeli = () => settings.vessel === "h145" && !!renderer.ship.deckMats;
   camera.cockpit = {
     get input() {
-      return (onDeck() && deckControls()) || (inShuttle() && shuttleControls()) || cockpitInput;
+      return (onDeck() && deckControls()) || (inShuttle() && shuttleControls()) || (inHeli() && heliControls()) || cockpitInput;
     },
-    active: () => camera.piloting && (renderer.ship.cabinShown || onDeck() || inShuttle()) && !camera.spectating,
+    active: () => camera.piloting && (renderer.ship.cabinShown || onDeck() || inShuttle() || inHeli()) && !camera.spectating,
     tip: (id, x, y) => {
       const Sh = inShuttle() ? shuttleControls() : null;
       if (Sh) {
         const c = Sh.control(id);
         return cockpitTip.show(c && id !== null ? shuttleTip(c, shuttleDeck.props) : null, x, y);
+      }
+      const He = inHeli() ? heliControls() : null;
+      if (He) {
+        const c = He.control(id);
+        return cockpitTip.show(c && id !== null ? heliTip(c, heliDeck.props, heliDeck.pages) : null, x, y);
       }
       const D = onDeck() ? deckControls() : null;
       if (D) {
@@ -12127,6 +12179,7 @@ async function main() {
     camera,
     a320Mcdu: (side) => (fleet.active === "a320" ? a320Mcdus()[side] : null),
     shuttleDeck: { props: shuttleDeck.props, pages: shuttlePages },
+    heliDeck,
     sim,
     tools,
     bench,
@@ -12956,6 +13009,8 @@ async function main() {
     shuttleDeck,
     shuttlePages,
     shuttleDeckCtl: () => (fleet.active === "shuttle" ? shuttleControls() : null),
+    heliDeck,
+    heliDeckCtl: () => (fleet.active === "h145" ? heliControls() : null),
     deckGame,
     deckMarker,
     deckCtl: () => deckCtl,

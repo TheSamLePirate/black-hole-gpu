@@ -81,6 +81,8 @@ import shuttleDeckBin from "../assets/shuttle/shuttle-cockpit.bin";
 import shuttleDeck0 from "../assets/shuttle/shuttle-cockpit-0.ktx2";
 import shuttleDeck1 from "../assets/shuttle/shuttle-cockpit-1.ktx2";
 import { bayDark, CHUTE_AT, restShuttle, type ShuttlePose } from "./shuttle/pose";
+import h145DeckBin from "../assets/h145/h145-cockpit.bin";
+import h145Deck0 from "../assets/h145/h145-cockpit-0.ktx2";
 import h145Bin from "../assets/h145/h145.bin";
 import h145Albedo0 from "../assets/h145/h145-albedo-0.ktx2";
 import h145Albedo1 from "../assets/h145/h145-albedo-1.ktx2";
@@ -507,6 +509,8 @@ export interface ShipView {
   a320Deck?: Props | null;
   /** the Shuttle's (src/shuttle/deck.ts), the same */
   shuttleDeck?: Props | null;
+  /** the helicopter's (src/heli/deck.ts), the same */
+  heliDeck?: Props | null;
   /** the F-35's panoramic display's look (ship.wgsl pcdLight): its brightness (0…1), its style (0 realistic, 1
    *  cinematic), the last touch (u, v on the display; its age [s]), the last page changed (its part, u0 v0 u1 v1;
    *  its age [s]) */
@@ -644,16 +648,17 @@ const isGlassTri = (idx: Uint32Array, verts: Float32Array, t: number) => Math.ro
 
 /** the A320's flight deck and its outside (the traffic's too): each its own shading pipeline (ship.wgsl DECK, HULL_A320) — the common
  *  one holds every craft's materials, paid at each pixel */
-type Family = "deck" | "a320" | "heli" | "shuttle" | "shuttle-deck" | "pad";
+type Family = "deck" | "a320" | "heli" | "heli-deck" | "shuttle" | "shuttle-deck" | "pad";
 
 /** the craft with a whole flight deck of their own (src/a320/deck.ts: their mesh, their rig, their controls), loaded with their first look
  *  from inside */
-export type DeckCraft = "a320" | "shuttle";
+export type DeckCraft = "a320" | "shuttle" | "h145";
 const DECKS: Record<DeckCraft, { bin: string; family: Family }> = {
   a320: { bin: a320DeckBin, family: "deck" },
   shuttle: { bin: shuttleDeckBin, family: "shuttle-deck" },
+  h145: { bin: h145DeckBin, family: "heli-deck" },
 };
-export const isDeckCraft = (v: string): v is DeckCraft => v === "a320" || v === "shuttle";
+export const isDeckCraft = (v: string): v is DeckCraft => v in DECKS;
 interface DeckState {
   deck: DeckMesh;
   mesh: Mesh;
@@ -1050,12 +1055,13 @@ export class ShipRenderer {
     if (this.families.has(f) || !this.shipVertex || !this.module) return;
     const F: FamilyPipe = { pipe: null };
     this.families.set(f, F);
-    const deck = f === "deck" || f === "shuttle-deck";
+    const deck = f === "deck" || f === "shuttle-deck" || f === "heli-deck";
     const own: Record<Family, { label: string; constants: Record<string, number> }> = {
       deck: { label: "ship: A320 flight deck", constants: { HULL_JET: 1, DECK: 1 } },
       a320: { label: "ship: A320", constants: { HULL_A320: 1 } },
       // (the A320's materials over its own maps: scripts/build-h145.py)
       heli: { label: "ship: helicopter", constants: { HULL_A320: 1 } },
+      "heli-deck": { label: "ship: helicopter cockpit", constants: { HULL_JET: 1, DECK: 1, DECK_HELI: 1 } },
       shuttle: { label: "ship: Space Shuttle", constants: { HULL_SHUTTLE: 1 } },
       pad: { label: "ship: launch pad", constants: { HULL_PAD: 1 } },
       "shuttle-deck": { label: "ship: Space Shuttle flight deck", constants: { HULL_JET: 1, DECK: 1, DECK_SHUTTLE: 1 } },
@@ -2509,6 +2515,7 @@ export class ShipRenderer {
     this.decks[id] = { deck: m, mesh, runs };
     this.askFamily(family);
     if (id === "a320") void this.loadDeckLayers();
+    else if (id === "h145") void this.loadHeliDeckMaps();
     else {
       void this.loadShuttleDeckMaps();
       this.hudCompile?.().then(
@@ -2517,6 +2524,19 @@ export class ShipRenderer {
       );
     }
     this.onLoaded?.();
+  }
+
+  /** The H145's cockpit's sheet (scripts/build-h145-cockpit.py), in the same place. */
+  private heliDeckMaps: GPUTexture | null = null;
+  private async loadHeliDeckMaps() {
+    if (this.heliDeckMaps) return;
+    try {
+      this.heliDeckMaps = await this.craftArray([h145Deck0], true);
+      this.bind();
+      this.onLoaded?.();
+    } catch (e) {
+      console.error("H145 cockpit maps:", e);
+    }
   }
 
   /** The Shuttle's flight deck's two sheets (scripts/shuttle/panels.py): in the A320's colour array's place for its own pipeline. */
@@ -3102,7 +3122,9 @@ export class ShipRenderer {
           ? this.heliMaps
           : f === "shuttle-deck"
             ? { albedo: this.shuttleDeckMaps, normal: null }
-            : null;
+            : f === "heli-deck"
+              ? { albedo: this.heliDeckMaps, normal: null }
+              : null;
     if (!own) return this.shipEntries!;
     return this.shipEntries!.map((e) => {
       const tex = e.binding === 27 ? own.albedo : e.binding === 28 ? own.normal : null;
@@ -3841,7 +3863,7 @@ export class ShipRenderer {
     if (isDeckCraft(this.vessel) && this.flown && v.inside) {
       void this.loadDeck(this.vessel);
       const { mesh: dm, deck } = this.deckState ?? {};
-      const props = this.vessel === "a320" ? v.a320Deck : v.shuttleDeck;
+      const props = this.vessel === "a320" ? v.a320Deck : this.vessel === "h145" ? v.heliDeck : v.shuttleDeck;
       if (dm && deck && nInst < MAX_INST && partCount(deck) <= DECK_PARTS) {
         const at = MAX_INST + JET_SLOTS * MAX_PARTS;
         model(R, t, this.instData, nInst * INST_FLOATS);

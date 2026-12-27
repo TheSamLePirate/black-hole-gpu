@@ -7,6 +7,7 @@ import { AFCS_MODES, type AfcsMode } from "../../src/heli/afcs";
 import { type HeliApi, heliApi } from "../../src/heli/api";
 import { SKIDS } from "../../src/heli/flight";
 import { LIMITS } from "../../src/heli/h145";
+import { mayRun, SWITCH_IDS, SWITCHES } from "../../src/heli/systems";
 import { t } from "../../src/i18n";
 import { setGroundRelief } from "../../src/system/our-surface";
 import { flight, resetFlights, type Run } from "../helpers/flight";
@@ -26,7 +27,13 @@ import { type ExploreAction, exploreAsync } from "./explorer";
 //   HELI-5:MODES — the mode is one of the four; the next one follows the list; a mode asked is the mode had;
 //   HELI-6:ENGINES — one shut down gives no torque; both, the rotor only slows with the lever up;
 //   HELI-7:SAID — the same action through the keys, __bh and TARS says the same words; the state is one, whoever reads it;
-//   HELI-8:NET — flown, what the room is sent is its place, its kind read back as the helicopter.
+//   HELI-8:NET — flown, what the room is sent is its place, its kind read back as the helicopter;
+//   HELI-9:AP — its autopilot (H3) holds within its limits, one thing at a time on the lever, never with a flight to a place; on the ground,
+//          lost or left it holds nothing; asked in flight it holds what was asked; its height over the ground never under 10 m by itself;
+//   HELI-11:SYSTEMS (H4) — its switches within their range; its tanks no fuller than what is aboard, its currents, its gas, its pressures within
+//          bounds; no engine turning without its switch, its line, its fuel; a switch moved is where it was put, said the same by all; no control
+//          system without current; set down again, every switch at its place;
+//   HELI-10:HAND — the hand on a stick takes its axis back at once: the flight to a place let go and said, the upper mode of that axis.
 setDefaultTimeout(300_000);
 const DEPTH = Math.max(3, Number(process.env.HELI_DEPTH ?? 4));
 const EDWARDS = { lat: 34.905, lon: -117.884 };
@@ -98,6 +105,19 @@ const ACTIONS: ExploreAction<World>[] = [
   A("air", (w) => w.api.air({ lat: EDWARDS.lat, lon: EDWARDS.lon, h: 1000, hdg: 90, speed: 45 })),
   A("drop", (w) => w.api.air({ lat: EDWARDS.lat, lon: EDWARDS.lon, h: 706, hdg: 0, speed: 0 })),
   A("release", (w) => w.run.c.releaseFlight()),
+  A("ap", (w) => w.run.c.heliSystem("ap")),
+  A("tars:ap", (w) => w.tars({ action: "ap", hdg: 200, ias: 45, vs: -5 })),
+  A("bh:go", (w) => w.api.go({ lat: EDWARDS.lat + 0.02, lon: EDWARDS.lon, name: "THERE", land: true })),
+  A("takeoff", (w) => w.run.c.heliSystem("takeoff")),
+  A("land", (w) => w.tars({ action: "land" })),
+  A("dark", (w) => ["battery", "generator1", "generator2"].map((k) => w.api.switch(k as "battery", 0))[0]),
+  A("idle1", (w) => w.tars({ action: "switch", id: "engine1", at: 1 })),
+  A("dry", (w) => {
+    for (const k of ["transferAft", "transferFwd"] as const) w.api.switch(k, 0);
+    if (F(w)) w.run.c.heliRun!.sys.supply = [0.01, 40];
+    return w.api.switch("transferAft", 0);
+  }),
+  A("fire2", (w) => w.tars({ action: "fire", engine: 2 })),
 ];
 
 interface Before {
@@ -106,6 +126,10 @@ interface Before {
   place: number[] | null;
   lost: boolean;
   parked: string | null;
+  going: boolean;
+  ground: boolean;
+  running: boolean;
+  emer: boolean;
 }
 /** the parked helicopter's whole state, to see it untouched */
 const parkedState = (w: World) => {
@@ -120,6 +144,10 @@ const before = (w: World): Before => ({
   place: F(w) ? [...F(w)!.position()] : null,
   lost: !!F(w)?.lost,
   parked: parkedState(w),
+  going: !!F(w) && !!w.run.c.heliRun!.go,
+  ground: !!F(w)?.onGround,
+  running: !!F(w)?.state.engines.some(Boolean),
+  emer: !!w.run.c.heliRun?.sys.emer[1],
 });
 const NOT_FLOWN = () => t("No helicopter flown");
 const dist = (a: ArrayLike<number>, b: ArrayLike<number>) => Math.hypot(a[0]! - b[0]!, a[1]! - b[1]!, a[2]! - b[2]!);
@@ -182,9 +210,59 @@ function check(w: World, step: string, b0?: unknown): { id: string; why: string 
       bad("HELI-5:MODES", `${b.mode} → ${S.mode}`);
     if (action === "bh:gtc" && S.mode !== "gtc") bad("HELI-5:MODES", `gtc asked, ${S.mode}`);
     if (action === "tars:off" && S.mode !== "off") bad("HELI-5:MODES", `off asked, ${S.mode}`);
-    if (!["key:mode", "bh:gtc", "tars:off", "release"].includes(action) && b.mode !== S.mode)
+    // (what flies itself takes the hands-on hover)
+    const itself = ["ap", "tars:ap", "bh:go", "takeoff", "land"].includes(action) && S.mode === "gtc";
+    const unfed = !w.api.systems()!.volts.bus.some((v) => v > 20);
+    if (!itself && !unfed && !["key:mode", "bh:gtc", "tars:off", "release"].includes(action) && b.mode !== S.mode)
       bad("HELI-5:MODES", `${action}: ${b.mode} made ${S.mode}`);
   }
+  // ---- its autopilot
+  const U = f.afcs.up;
+  const upper = Object.values(U).some((x) => x !== null);
+  const go = c.heliRun!.go;
+  if (["alt", "vs", "crht"].filter((k) => U[k as "alt"] !== null).length > 1) bad("HELI-9:AP", "two things held by the lever");
+  if (upper && go) bad("HELI-9:AP", "an upper mode and a flight to a place");
+  if ((upper || go) && (S.mode === "off" || S.mode === "sas")) bad("HELI-9:AP", `held in ${S.mode}`);
+  if (!!go !== !!S.go || upper !== !!S.ap) bad("HELI-9:AP", "its state does not say what it holds");
+  if (f.lost && (upper || go)) bad("HELI-9:AP", "lost, something held");
+  if (Object.values(U).some((x) => x !== null && !Number.isFinite(x))) bad("HELI-9:AP", "a held figure that is not a number");
+  if (U.hdg !== null && Math.abs(U.hdg) > Math.PI + 1e-9) bad("HELI-9:AP", `heading ${U.hdg}`);
+  if (b?.flown && !b.lost) {
+    if (action === "tars:ap") {
+      const held = U.ias === 45 && U.vs !== null && Math.abs((((U.hdg! * 180) / Math.PI + 360) % 360) - 200) < 1e-6;
+      if (held === b.ground) bad("HELI-9:AP", b.ground ? "held on the ground" : "asked in flight, not held");
+    }
+    if (["bh:go", "takeoff"].includes(action) && !!go !== b.running) bad("HELI-9:AP", `${action}, engines ${b.running}: going ${!!go}`);
+    if (action === "land" && !!go !== (b.running && !b.ground)) bad("HELI-9:AP", `land: going ${!!go}`);
+    if (["release", "relaunch", "air", "drop"].includes(action) && (upper || go || f.afcs.guide))
+      bad("HELI-3:BACKSPACE", `${action}, still flying itself`);
+  }
+  // (the hand: judged once flown, at least a step)
+  if (flownOn && (c.keys.size || c.codes.size) && !f.lost && c.s.animate) {
+    if (go) bad("HELI-10:HAND", "the stick held, still flying to a place");
+    if (c.keys.size && (U.alt !== null || U.vs !== null || U.crht !== null)) bad("HELI-10:HAND", "the lever held, still a height");
+    if (c.codes.has("KeyW") && U.ias !== null) bad("HELI-10:HAND", "the stick pushed, still a speed");
+    if (c.codes.has("KeyE") && U.hdg !== null) bad("HELI-10:HAND", "the stick aside, still a heading");
+  }
+  // ---- its systems
+  const Y = c.heliRun!.sys;
+  const sum = Y.supply[0] + Y.supply[1];
+  if (!(sum <= s.fuel + 0.2) || Y.supply.some((x) => !(x >= 0 && x <= 47.01))) bad("HELI-11:SYSTEMS", `supply ${Y.supply} of ${s.fuel}`);
+  for (const v of [Y.volts.battery, ...Y.volts.gen, ...Y.volts.bus]) if (!(v >= 0 && v < 30)) bad("HELI-11:SYSTEMS", `${v} V`);
+  for (const v of [...Y.amps, ...Y.n1, ...Y.hyd, ...Y.oilP, Y.mgb.p]) if (!(v >= 0 && v < 200)) bad("HELI-11:SYSTEMS", `a figure of ${v}`);
+  for (const v of Y.tot) if (!(v > -60 && v < 1000)) bad("HELI-11:SYSTEMS", `${v} °C`);
+  for (const id of SWITCH_IDS)
+    if (!(Y.sw[id] >= SWITCHES[id].min && Y.sw[id] <= SWITCHES[id].max)) bad("HELI-11:SYSTEMS", `${id} at ${Y.sw[id]}`);
+  if (flownOn) {
+    s.engines.forEach((on, k) => {
+      if (on && !mayRun(Y, k as 0 | 1)) bad("HELI-11:SYSTEMS", `engine ${k + 1} turning on nothing`);
+    });
+    if (S.mode !== "off" && !Y.volts.bus.some((v) => v > 20)) bad("HELI-11:SYSTEMS", `${S.mode} without current`);
+  }
+  if (action === "idle1" && b?.flown && (Y.sw.engine1 !== 1 || !String(w.said).includes("IDLE"))) bad("HELI-11:SYSTEMS", "not on idle");
+  if (action === "fire2" && b?.flown && !b.lost && Y.emer[1] === b.emer) bad("HELI-11:SYSTEMS", "its emergency switch still");
+  if (action === "relaunch" && b?.flown && SWITCH_IDS.some((id) => !["position", "strobe"].includes(id) && Y.sw[id] !== SWITCHES[id].start))
+    bad("HELI-11:SYSTEMS", "set down again, a switch elsewhere");
   // ---- the engines
   s.engines.forEach((on, k) => {
     if (!on && S.engines[k]) bad("HELI-6:ENGINES", "said running, shut down");
@@ -211,9 +289,23 @@ const key = (w: World) => {
   const S = w.api.state()!;
   const held = [...w.run.c.keys, ...w.run.c.codes].join("+");
   const bin = (x: number, d: number) => Math.round(x / d);
-  return [S.mode, S.onGround, f.lost, s2(S.engines), bin(S.agl, 25), bin(Math.hypot(S.ahead, S.right), 15), S.doors[2]! > 0.5, held].join(
-    "|",
-  );
+  const own = `${S.go?.phase ?? "-"}${Object.values(f.afcs.up)
+    .map((x) => (x === null ? 0 : 1))
+    .join("")}`;
+  const Y = w.run.c.heliRun!.sys;
+  const sys = [Y.volts.bus[0] > 20, Y.sw.engine1, Y.emer[1], Y.supply[0] < 1].map(Number).join("");
+  return [
+    own,
+    sys,
+    S.mode,
+    S.onGround,
+    f.lost,
+    s2(S.engines),
+    bin(S.agl, 25),
+    bin(Math.hypot(S.ahead, S.right), 15),
+    S.doors[2]! > 0.5,
+    held,
+  ].join("|");
 };
 const s2 = (e: readonly boolean[]) => e.map(Number).join("");
 const settle = (w: World) => void w.run.fly(0.5);
@@ -267,6 +359,39 @@ describe("the flown helicopter explored", () => {
       ["fly", "drop", "engine1", "engine2*10", "release", "relaunch*4", "lever-up*6", "let-go*6"],
     ];
     for (const p of paths) expect((await along(p)).found).toEqual([]);
+  });
+  test("HELI-9, HELI-10: it flies itself — up, there, down —, a hand takes it back, an upper mode never into the ground", async () => {
+    const there = await along(["fly", "bh:go*220"]);
+    expect(there.found).toEqual([]);
+    const S = there.w.api.state()!;
+    expect(S.onGround).toBe(true);
+    expect(S.go).toBeNull();
+    expect(Math.abs(S.lat - EDWARDS.lat - 0.02) * 111_000).toBeLessThan(4);
+    const up = await along(["fly", "takeoff*24", "tars:ap*60", "ahead-right*2", "let-go*2", "land*220"]);
+    expect(up.found).toEqual([]);
+    expect(up.w.api.state()!.onGround).toBe(true);
+    // (sinking at 5 m/s from 1 000 m over the ellipsoid, 298 over the ground: levelled off)
+    const low = await along(["fly", "air", "tars:ap*180"]);
+    expect(low.found).toEqual([]);
+    expect(low.w.api.state()!.agl).toBeGreaterThan(9);
+    expect(low.w.api.state()!.agl).toBeLessThan(25);
+    for (const p of [
+      ["fly", "air*2", "ap*20", "bh:go*10", "ahead-right", "ap*4", "release*2"],
+      ["fly", "air", "ap", "jet*2", "tars:ap", "bh:go", "fly*4"],
+      // (« att »: the autopilot's lever, taken back by the hand)
+      ["fly", "air", "tars:ap*4", "key:mode*4", "lever-up*4", "let-go*4", "bh:go*4", "key:mode*2", "lever-down*2"],
+      ["fly", "engine1", "bh:go*30", "engine2*4", "relaunch*2", "takeoff*10", "tars:off*2", "relaunch"],
+    ])
+      expect((await along(p)).found).toEqual([]);
+  });
+  test("HELI-11: its systems along deep paths: dark, dry, its line cut, set down again whole", async () => {
+    for (const p of [
+      ["fly", "air*2", "dark*8", "lever-up*2", "let-go*2", "relaunch*3"],
+      ["fly", "takeoff*20", "dry*8", "idle1*4", "fire2*8", "relaunch*2", "takeoff*10"],
+      ["fly", "bh:go*30", "fire2*6", "idle1*6", "engine1*2", "engine1*4", "land*60"],
+      ["fly", "idle1*4", "dark*2", "jet*2", "dark", "fire2", "fly*2", "relaunch*2"],
+    ])
+      expect((await along(p)).found).toEqual([]);
   });
   test("HELI-6: shut down, an engine gives no torque; both, the rotor slows with the lever up", async () => {
     const one = await along(["fly", "air", "engine1*12"]);
@@ -380,6 +505,27 @@ describe("the explorer's witnesses (rule 3)", () => {
       };
     };
     expect(await seen(["fly"], off)).toContain("HELI-8:NET");
+    // (the hand not heard; ⌫ that keeps the flight to a place; an autopilot that holds on the ground)
+    const deaf: Broken = (w) => {
+      const real = w.run.c.pilotInput.bind(w.run.c);
+      w.run.c.pilotInput = (p) => ({ ...real(p), pitch: 0, roll: 0 });
+    };
+    expect(await seen(["fly", "air", "tars:ap", "ahead-right"], deaf)).toContain("HELI-10:HAND");
+    const keeps: Broken = (w) => (w.run.c.heliApOff = () => true);
+    expect(await seen(["fly", "takeoff*4", "release"], keeps)).toContain("HELI-3:BACKSPACE");
+    const early: Broken = (w) =>
+      (w.run.c.heliAp = () => ((F(w)!.afcs.up = { hdg: 200 / 57.29577951308232, ias: 45, alt: 9, vs: -5, crht: null }), ""));
+    expect(await seen(["fly", "tars:ap"], early)).toContain("HELI-9:AP");
+    // (switches that do nothing; tanks that fill by themselves)
+    expect(await seen(["fly", "air", "idle1"], (w) => (w.run.c.heliSwitch = () => ""))).toContain("HELI-11:SYSTEMS");
+    const more: Broken = (w) => {
+      const real = w.run.c.heliStep.bind(w.run.c);
+      w.run.c.heliStep = (dt, pad) => {
+        real(dt, pad);
+        if (w.run.c.heliRun) w.run.c.heliRun.sys.supply = [47, 400];
+      };
+    };
+    expect(await seen(["fly"], more)).toContain("HELI-11:SYSTEMS");
     // (set down again without its engines)
     const dead: Broken = (w) => {
       const real = w.run.c.heliSet.bind(w.run.c);

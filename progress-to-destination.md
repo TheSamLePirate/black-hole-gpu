@@ -40,9 +40,10 @@ qui dérive au vent, flammes qui éclairent la fumée, le pas et la mer, de jour
 les anneaux de vapeur à Mach 1, les nuages éclairés par les flammes. **Un moteur perdu ne perd plus la navette** : retour à Kennedy avec demi-tour moteurs
 allumés, traversée jusqu'à Istres, Morón ou l'Afrique de l'Ouest, un seul tour de la Terre pour rentrer à White Sands, ou orbite basse, au choix du guidage ou de l'équipage ; ce retour se vole aussi à la main, sur l'anneau, jusqu'à la piste. **Deux non plus** : elle plane vers une piste de la côte, ou ses sept occupants sautent en parachute. Ses écrans suivent chaque phase, du compte à l'arrêt. **Elle s'amarre à l'ISS** : le tour complet sous la station, le contact à 3 cm/s, en automatique, à la main ou filmé. **Son bras prend Hubble** et le pose dans la soute, en automatique ou à la main. Sa mécanique s'entend, sa rentrée rougeoie au nez et aux bords d'attaque. **Elle s'apprend en cinq leçons et se joue en cinq missions. Elle part de Kennedy, s'amarre à l'ISS et rentre se poser, en un seul vol.** Vue de dehors, elle ne coûte pas plus que l'A320. Plus aucun fichier GPL v3. Plan : [navette puis hélicoptères](docs/PLAN-NAVETTE-HELICOPTERES.md).
 
-**Hélicoptère H145 (27 déc., branche locale, pas encore dans `main`)** — il se pilote : physique du rotor tenue aux chiffres d'Airbus et de l'EASA, quatre
+**Hélicoptère H145 (27 déc.)** — son poste est complet : trois écrans, deux navigateurs tactiles, 182 commandes qui agissent, le relief coloré par la hauteur ; il
+décolle, suit un plan de vol au-dessus du relief et se pose tout seul. Il se pilote : physique du rotor tenue aux chiffres d'Airbus et de l'EASA, quatre
 niveaux d'aide, stationnaire tenu à moins de 60 cm dans le jeu, croisière, virage, posé en douceur ; clavier, manette, HOTAS, `__bh.heli`, TARS, réseau, son du rotor,
-alertes. Cours : [VOL-HELICOPTERES](docs/VOL-HELICOPTERES.md). Il manque son tableau de bord (H4), et le coût n'est pas mesuré.
+alertes. Cours : [VOL-HELICOPTERES](docs/VOL-HELICOPTERES.md). À venir : pannes et treuil (H5), arbres et bâtiments (H6), l'école (H7).
 
 **Shaders de la Terre plus légers (23–24 déc., branche `worktree-shaders-legers` fusionnée dans `main` le 24 déc. sur demande de Sam)** — mesurés sur M1 Max.
 **Dans le cockpit de l'A320 : 23,2 → 12,9 ms par image, 23,7 → 38,3 images/s en vol sur le Mac chaud**, à image égale (24 déc., dans `main`, `cb5b5c36b` ; en local : l'A320 et le F-35 vus de dehors, 1 à 3 ms de moins) :
@@ -339,6 +340,21 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-27 05:20 UTC — Le H145 : son autopilote et son poste de pilotage (H3 et H4, §19)
+
+- Contribution à la destination : §19, l'expérience complète — un hélicoptère qui se pilote de son siège, aux instruments. Une seule table d'interrupteurs
+  (`src/heli/systems.ts`) pour le poste, `__bh.heli.switch` et TARS ; les écrans lisent une seule source (`src/heli/du/data.ts`).
+- Réalisé, H3 : cap, vitesse, altitude, montée et hauteur radio tenus chacun sur son axe ; décollage, vol vers un lieu ou le long du plan de vol à 60 m au-dessus du relief, pose
+  (`src/heli/nav.ts`) ; couple et régime du rotor protégés ; la main reprend l'axe qu'elle touche. H4 : le poste de FlightGear (GPL v2) construit par
+  `scripts/build-h145-cockpit.py` (40 718 triangles, 144 pièces mobiles, 182 commandes), le programme « ship: helicopter cockpit », six écrans dessinés chez nous, le relief
+  des cartes coloré par la hauteur qui reste ; courant, carburant, moteurs, hydraulique et voyants suivent les interrupteurs.
+- Preuves : 20 tests de l'autopilote, 20 des systèmes et du poste — chaque commande y est actionnée et doit agir —, 15 des écrans dans neuf états de vol ;
+  explorateur HELI-1…11 (387 états, 2 600 transitions) ; il a trouvé qu'un levier tenu ne reprenait pas la main en « assiette tenue », corrigé. e2e `heli` 6 sur 6 (1,5 km volés
+  et posé à moins de 4 m du point) et `heli-deck` 4 sur 4 aux vrais clics, sur le M1 Max, 57 à 61 images/s affichées dans les Alpes.
+- Limites / transitions restantes : les chiffres des moteurs autres que le couple sont estimés ; crochet, treuil, flottabilité et essuie-glace sans effet dehors (H5) ; les arbres et les
+  bâtiments ne l'arrêtent pas (H6) ; manette et HOTAS éprouvés sans matériel ; kerr-mini non mesuré.
+- Suite : H5.
 
 ### 2026-12-27 04:05 UTC — Le site publié avec la navette ; les tests longs ont de la marge en CI
 

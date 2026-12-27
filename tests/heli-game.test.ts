@@ -2,6 +2,7 @@ import { afterAll, describe, expect, test } from "bun:test";
 import type { HeliRun } from "../src/controller/heliflight";
 import { fleet } from "../src/fleet";
 import { ourGroundPose, type Pose } from "../src/game/place";
+import { levelPitch } from "../src/heli/afcs";
 import { heliApi } from "../src/heli/api";
 import { SKIDS } from "../src/heli/flight";
 import { t } from "../src/i18n";
@@ -157,7 +158,7 @@ describe("its switches", () => {
     const S = F.sensed();
     api.mode("att");
     expect(run.c.pilot.throttle).toBe(was);
-    expect([F.afcs.trimPitch, F.afcs.iPitch, F.afcs.iBank]).toEqual([S.pitch, S.pitch, S.bank]);
+    expect([F.afcs.trimPitch, F.afcs.iPitch, F.afcs.iBank]).toEqual([S.pitch, S.pitch - levelPitch(S.air), S.bank]);
     run.fly(2);
     api.mode("gtc");
     expect(F.afcs.ahead).toBe(F.sensed().ahead);

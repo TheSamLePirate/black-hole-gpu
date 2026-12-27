@@ -10552,7 +10552,11 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
         heli: s.vessel === "h145" ? this.heliPose : null,
         a320Deck: s.vessel === "a320" && this.a320Deck ? { ...this.a320Deck, ...this.a320Force } : null,
         shuttleDeck: s.vessel === "shuttle" ? this.shuttleDeck : null,
-        cabin: lampsOf(s, this.cockpitGlow),
+        heliDeck: s.vessel === "h145" ? this.heliDeck : null,
+        cabin:
+          s.vessel === "h145" && this.heliDeck
+            ? lampsOf({ cabinLight: Number(this.heliDeck["heli/light"] ?? 0), nightLighting: s.nightLighting }, this.cockpitGlow)
+            : lampsOf(s, this.cockpitGlow),
         pcd: s.vessel === "f35" ? this.pcdLook : null,
         a320Glass: s.vessel === "a320" && this.a320Deck ? this.a320Glass : null,
         lamps: { navLights: s.navLights, strobeLights: s.strobeLights, landingLights: s.landingLights, t: this.frameMs() / 1000 },
@@ -10909,6 +10913,9 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
   shuttlePose: import("./shuttle/pose").ShuttlePose | null = null;
   /** the flown helicopter's moving parts (src/heli/pose.ts) */
   heliPose: import("./heli/pose").HeliPose | null = null;
+  /** its cockpit's properties (src/heli/deck.ts), while it is seen from inside; its displays (src/heli/du) */
+  heliDeck: import("./a320/rig").Props | null = null;
+  heliDu: import("./heli/du").HeliDu | null = null;
   shuttleForce: import("./a320/rig").Props = {};
   /** its flight deck's properties (src/shuttle/deck.ts), while it is seen from inside */
   shuttleDeck: import("./a320/rig").Props | null = null;
@@ -16123,6 +16130,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     this.a320Pose = old.a320Pose;
     this.shuttlePose = old.shuttlePose;
     this.heliPose = old.heliPose;
+    this.heliDeck = old.heliDeck;
     this.shuttleDeck = old.shuttleDeck;
     this.a320Deck = old.a320Deck;
     this.prof.enabled = old.prof.enabled;
