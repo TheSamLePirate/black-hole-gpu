@@ -3693,7 +3693,7 @@ PLAN-NAVETTE-HELICOPTERES H1 et H2. Aucune passe nouvelle, un programme de plus 
 - **« ship: helicopter »** (`ship.ts` `families` « heli ») : `vs` + `fs`, constante `HULL_A320` — les matériaux des avions de ligne (100–114, 127) et **116, un
   rotor qui tourne trop vite pour l'image** (`rotorBlur` de `ship.wgsl` : des secteurs étirés sur l'angle balayé pendant la pose, à leur opacité de pale). Compilé en
   arrière-plan à l'arrivée de son maillage, chargé seulement quand le H145 est piloté ou présent dans la salle.
-- **Son maillage** : `assets/h145/h145.bin` (56 647 triangles, format « A320 » v1, pièces mobiles posées par `src/heli/pose.ts` et `src/a320/rig.ts`), trois couches
+- **Son maillage** : `assets/h145/h145.bin` (65 729 triangles depuis le 27 déc. 12:00 UTC, ses deux pilotes compris, tirés de dehors seulement ; 56 647 avant, format « A320 » v1, pièces mobiles posées par `src/heli/pose.ts` et `src/a320/rig.ts`), trois couches
   d'albédo et trois de normales en KTX2 (`h145-albedo-*.ktx2`, `h145-normal-*.ktx2`, 4 096²), dans le bind group des avions de ligne.
 - **Les disques** du rotor et du Fenestron passent avec les vitres (transparents) ; les pales pleines sont tirées seulement sous 8,4 rad/s environ. L'angle balayé est
   écrit dans le premier enregistrement de pièces (`flags.yz`).

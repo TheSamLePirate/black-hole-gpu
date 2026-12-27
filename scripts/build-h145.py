@@ -67,6 +67,7 @@ FAN_AT = (6.748, 0.088, 1.008)
 FAN = node(STILL, "spin", "h145/fan", (0.0, 1.0, 0.0), FAN_AT, name="fan")
 FAN_BLADED = node(FAN, "select", cond=["not", over("h145/fan-disc")], name="fan-blades")
 FAN_DISC = node(FAN, "select", cond=over("h145/fan-disc"), name="fan-disc")
+OUTSIDE = node(STILL, "select", cond=over("h145/crew"), name="crew")
 DOOR = {}
 # (the crew's doors on their front pillar, the sliding ones out 7 cm then back 1.2 m, the clamshells at the back)
 for side, y in (("L", -1), ("R", 1)):
@@ -112,8 +113,31 @@ PAINT = "EC-145_Gendarmerie_tex1.png"
 LINING = (0.42, 0.43, 0.44)
 
 
+def islands(pos, most):
+    """The triangles of what stands alone — joined by its corners to nothing else — and is no larger than `most` [m]."""
+    q, inv = np.unique(np.round(pos.reshape(-1, 3), 4), axis=0, return_inverse=True)
+    t = inv.reshape(-1, 3)
+    lab = np.arange(len(q))
+    while True:
+        low = lab[t].min(1)
+        new = lab.copy()
+        for c in range(3):
+            np.minimum.at(new, t[:, c], low)
+        new = new[new]
+        if (new == lab).all():
+            break
+        lab = new
+    out = np.zeros(len(t), bool)
+    at = lab[t[:, 0]]
+    for k in np.unique(at):
+        p = q[lab == k]
+        if np.linalg.norm(np.ptp(p, axis=0)) < most:
+            out |= at == k
+    return out
+
+
 def take(path, part=None, d=(0, 0, 0), only=None, thin=None, metal=False, turn=None):
-    mats, root = read_ac(MOD + "/" + path)
+    mats, root = read_ac(path if os.path.isabs(path) else MOD + "/" + path)
     for n, _ in walk(root):
         name = n["name"]
         if not n["surfs"] or name in SKIP or (only and not only(name)):
@@ -140,7 +164,7 @@ def take(path, part=None, d=(0, 0, 0), only=None, thin=None, metal=False, turn=N
             mat = np.full(k, 103)
         elif tex == "blackskids.png":
             mat = np.full(k, 112)
-        elif tex in ("center-spar.png", "bk117seat.png", "pedal.png", "bag-texture.png", "book-texture.png", "fireex.png", "glaresh-texture.png", "seat.png"):
+        elif tex in ("center-spar.png", "bk117seat.png", "pedal.png", "bag-texture.png", "book-texture.png", "fireex.png", "glaresh-texture.png", "seat.png", "general_pilot.png"):
             mat = np.full(k, 102)
             uv = cell_uv(tex, uv)
         else:
@@ -153,6 +177,12 @@ def take(path, part=None, d=(0, 0, 0), only=None, thin=None, metal=False, turn=N
                     mat[f], uv[f] = 109, 0
         if thin:
             pos, uv, nrm, mat = thinned(pos, uv, thin, mat)
+        if name == "fuselage":
+            # (its probes on the nose, seen from the seat with no hull under them — drawn from outside alone —: from there they hung in the air)
+            small = islands(pos, 0.25) & (pos[:, :, 0].mean(1) < -2.8)
+            log("probes of the nose:", int(small.sum()), "triangles")
+            put(OUTSIDE, pos[small], uv[small], mat[small], nrm[small], False)
+            pos, uv, mat, nrm = pos[~small], uv[~small], mat[~small], nrm[~small]
         put(part_of(name) if part is None else part, pos, uv, mat, nrm, name in HULL)
 
 
@@ -170,6 +200,10 @@ for row, x, yaw in ((0, -1.35, 180), (1, 0.42, 0)):
     c, s = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
     for y in (-0.5, 0.0, 0.5):
         take("Divers/Seats/seat.ac", STILL, (x, y, -0.42), thin=900, turn=np.array([[c, -s, 0], [s, c, 0], [0, 0, 1.0]]))
+# (its two pilots, seen from outside only: FlightGear's EC130's one, put on each seat — its cushion's top, its back)
+CREW = os.path.expanduser("~/Documents/DEV/fg-appareils/sources/ec130/Models/People/general_pilot.ac")
+for y in (0.39, -0.425):
+    take(CREW, OUTSIDE, (1.8, y + 0.675, 0.635), only=lambda n: True)
 log("source parts", len(OUTP), "triangles", sum(len(o[2]) for o in OUTP))
 
 # ---------------------------------------------------------------------------- the main rotor of the D-3

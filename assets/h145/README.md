@@ -11,6 +11,7 @@ release), by Melchior Franz, Heiko Schulz, Maik Justus, StuartC, Martien van der
 | `rig.json` | the moving parts, readable | `scripts/build-h145.py` |
 | `h145-albedo-{0,1,2}.ktx2`, `h145-normal-{0,1,2}.ktx2` | `Models/liveriesH/*` (the panel lines and rivets kept, the paint not), the inside's textures named in `scripts/h145/layers.py` | `scripts/build-h145-maps.py`, `scripts/h145/layers.py` |
 
+| in `h145.bin` and `h145-albedo-1.ktx2`: its two pilots | `Models/People/general_pilot.{ac, png}` of FlightGear's EC130 (FGAddon revision 21724, GPL v2 or later: `assets/ec130/README.md`) | the same scripts |
 | `h145-cockpit.bin` | `Models/mainpanel/ec145-main-panel.ac`, `Models/instruments/{warn-D2/warn, compass/compass, GTN750/gtn750, GTN750/gtn750-1, audiopanel/audiopanel, ccp/ccp, ap/ap-m, overhead/overhead}.ac`, `Models/collective.ac`, `Models/cyclic.ac`, and the switches' axes of their XML files | `scripts/build-h145-cockpit.py` |
 | `h145-cockpit-0.ktx2` | the textures of those panels (`SHEET` in the same script), one sheet | `scripts/build-h145-cockpit.py`, basisu |
 

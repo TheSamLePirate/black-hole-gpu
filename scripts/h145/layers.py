@@ -13,6 +13,8 @@ CELLS = {  # x, y, w, h (layer 1)
     "fireex.png": (0, 2048, 1024, 1024),
     "glaresh-texture.png": (1024, 2048, 1024, 1024),
     "seat.png": (2048, 2048, 1024, 512),
+    # (its two pilots: FlightGear's EC130's — GPL v2 or later)
+    "general_pilot.png": (3072, 2048, 1024, 1024),
 }
 PAD = 1.5
 # (plain colours: 64 a row, 32 px each, from the bottom left up)

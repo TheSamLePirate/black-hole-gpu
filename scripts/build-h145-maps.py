@@ -23,6 +23,7 @@ from paint import encode, lum, places, relief, rgb, smooth, stamp, up  # noqa: E
 MOD = (sys.argv[1] if len(sys.argv) > 1 else os.path.expanduser("~/Documents/DEV/fg-appareils/sources/ec145-archive")) + "/Models"
 WORK = os.path.expanduser("~/Documents/DEV/fg-appareils/work/h145")
 OUT = ROOT + "/assets/h145"
+CREW = os.path.expanduser("~/Documents/DEV/fg-appareils/sources/ec130/Models/People")
 os.makedirs(WORK, exist_ok=True)
 # ---------------------------------------------------------------------------- what the liveries have in common, over their paint
 def common(kind, names):
@@ -92,7 +93,7 @@ n0 = relief(s0, 9.0)
 # ---- layer 1
 l1 = Image.new("RGB", (SIZE, SIZE), (110, 110, 112))
 for name, (x, y, w, h) in CELLS.items():
-    q = next(q for q in (f"{MOD}/{name}", f"{MOD}/Divers/Seats/{name}") if os.path.exists(q))
+    q = next(q for q in (f"{MOD}/{name}", f"{MOD}/Divers/Seats/{name}", f"{CREW}/{name}") if os.path.exists(q))
     im = Image.open(q).convert("RGB")
     if name == "seat.png":  # (the cabin's seats: a dark grey cloth, not the source's bright blue)
         im = Image.fromarray(np.clip(18 + 0.42 * lum(np.asarray(im).astype(np.float32))[..., None] * np.array([1, 1.02, 1.08]), 0, 255).astype(np.uint8))

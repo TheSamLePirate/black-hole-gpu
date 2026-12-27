@@ -454,6 +454,24 @@
    ]
   },
   {
+   "type": "select",
+   "parent": -1,
+   "objects": [
+    "crew"
+   ],
+   "cond": [
+    "greater-than",
+    [
+     "prop",
+     "h145/crew"
+    ],
+    [
+     "val",
+     0.5
+    ]
+   ]
+  },
+  {
    "type": "rotate",
    "parent": -1,
    "objects": [
@@ -504,7 +522,7 @@
   },
   {
    "type": "translate",
-   "parent": 24,
+   "parent": 25,
    "objects": [
     "slideL"
    ],
@@ -602,7 +620,7 @@
   },
   {
    "type": "translate",
-   "parent": 28,
+   "parent": 29,
    "objects": [
     "slideR"
    ],
@@ -773,7 +791,7 @@
     0.12,
     2.25
    ],
-   "node": 33
+   "node": 34
   },
   {
    "kind": "taxi",
