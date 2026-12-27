@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   type Flame,
   flameExposure,
+  flameGive,
   flameLight,
   flameShape,
   FLOOD_LUX,
@@ -182,6 +183,15 @@ describe("the flames' light", () => {
     expect(flameExposure(F, 1, [40_000, 0, 60], [-1, 0, 0])).toBeLessThan(near / 50);
     expect(flameExposure([], 1, [600, 0, 60], [-1, 0, 0], FLOOD_LUX)).toBeCloseTo(200, 0);
     expect(flameExposure([], 1, [600, 0, 60], [1, 0, 0], FLOOD_LUX)).toBe(0);
+  });
+  test("let burn less and less by day, held to five stops by night, no step between", () => {
+    expect([1, 0.03].map(flameGive)).toEqual([1.6, 1.6]);
+    expect(flameGive(3e-5)).toBeCloseTo(40, 9);
+    expect(flameGive(0)).toBeCloseTo(40, 9);
+    // (sunrise, 400 lux: two stops)
+    expect(flameGive(4e-3)).toBeGreaterThan(3.5);
+    expect(flameGive(4e-3)).toBeLessThan(5);
+    for (let e = -6; e < 0; e += 0.01) expect(flameGive(10 ** e) / flameGive(10 ** (e + 0.01))).toBeLessThan(1.02);
   });
 });
 

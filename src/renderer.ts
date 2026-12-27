@@ -4,7 +4,7 @@ import { CctvView } from "./shuttle/cctv-view";
 import { TrafficLightRenderer, type TrafficLamp } from "./traffic/light-renderer";
 import { PadFloodRenderer } from "./launch/flood-renderer";
 import { type LaunchFxFrame, LaunchFxRenderer } from "./launch/fx-renderer";
-import { flameExposure, FLOOD_LUX } from "./launch/fx";
+import { flameExposure, flameGive, FLOOD_LUX } from "./launch/fx";
 import { XENON } from "./shuttle/runway-lights";
 import { type RunwayFlood, XenonRenderer } from "./shuttle/xenon-renderer";
 import { CraftBeams, HAZE as BEAM_HAZE, turnBeam } from "./craft-beams";
@@ -13144,8 +13144,8 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       }
     }
     // (a launch in view: its flame is let burn, as on any film of one — the exposure stays the scene's, its light in it already: by day held
-    // to two thirds of a stop under it, by night to five: the pad's own lamps are in it)
-    const flameFloor = this.launchFire > 0 && !this.meterSpotUsed ? m / (darkEye ? 40 : 1.6) : 0;
+    // to two thirds of a stop under it, by night to five: the pad's own lamps are in it — launch/fx.ts flameGive)
+    const flameFloor = this.launchFire > 0 && !this.meterSpotUsed ? m / flameGive(darkEye ? 0 : this.eyeIncident) : 0;
     if (Lhi > 0) m = Math.min(m, 6 / Lhi);
     // (the telescope's spot: the target's disc alone — its brightest part put just under white, the sky behind it
     // kept dark: a faint galaxy, the wormhole's mouth and the other universe in it drawn bright, the Moon not burnt.

@@ -11,7 +11,7 @@ import { promoDir, promoKernels, promoLabel, promoRender, promoTimeout } from ".
 // film.mp4 and its cuts.json) and cut together by this-is-earth-montage.ts --film atlantis: the pad at dawn and the launch, the climb to the
 // orbit, Hubble and the arm, the station, the entry, the night landing at Kennedy. The game's own cameras (src/launch/cameras.ts,
 // src/shuttle/rdv-cameras.ts, the crew's seats, the outside view), its autopilots flying at real time; between two shots the flight is
-// played unfilmed. PROMO_SHUTTLE=pas,montee,hubble,iss,rentree,piste — some of them only.
+// played unfilmed. PROMO_SHUTTLE=pas,montee,hubble,iss,rentree,piste — some of them only; PROMO_SHOTS=pas-8 — of these, some shots alone.
 //
 //   PROMO_SHUTTLE=pas bun run e2e scripts/media/promo-shuttle          a test's film (720p, scale 0.5)
 //   PROMO_HDR=1 PROMO_RES=1080 PROMO_SCALE=1 …                         the real one (kerr-mini)
@@ -108,6 +108,7 @@ describe.skipIf(!E2E)("Atlantis, the documentary", () => {
     expect(await app.js<string | null>(`__bh.camera.airFlight.failure ?? null`)).toBeNull();
     expect((await app.js<boolean>(`((c) => !!(${cond}))(__bh.camera)`)) ? "" : cond).toBe("");
   };
+  const only = process.env.PROMO_SHOTS?.split(",") ?? null;
   /** a chapter's film: its acts, each a moment waited for unfilmed then its shots */
   interface Act {
     to?: [cond: string, most: number];
@@ -124,19 +125,36 @@ describe.skipIf(!E2E)("Atlantis, the documentary", () => {
     const D = new Director(app, { filmDir: DIR, log: (t) => console.log(`  ${t}`) });
     // (the montage's own form: a shot's name, its first, middle and last frame, from 1)
     const marks: { name: string; frames: [number, number, number]; label: string; state: unknown }[] = [];
-    let frame = 0;
-    for (const [k, a] of acts.entries()) {
+    let frame = 0,
+      skipped = 0,
+      begun = false;
+    for (const a of acts) {
       if (a.to) await until(...a.to);
+      // (PROMO_SHOTS=pas-8: some of the chapter's shots alone, under their own names; the others' time played unfilmed)
+      if (only && a.shots.length && !a.shots.some((_, i) => only.includes(`${id}-${marks.length + skipped + i + 1}`))) {
+        if (a.js) await app.js(`(() => { const c = __bh.camera; ${a.js}; return 1; })()`);
+        await app.js(
+          `(async () => { for (let i = 0; i < ${Math.round(length(a.shots) * 30)}; i++) { __bh.step(1 / 30); if (i % 60 === 59) await new Promise((r) => requestAnimationFrame(r)); } return 1; })()`,
+        );
+        skipped += a.shots.length;
+        continue;
+      }
       await app.js(`(__bh.settings.exposure = ${a.ev ?? 0}, 1)`);
       if (a.js) await app.js(`(() => { const c = __bh.camera; ${a.js}; return 1; })()`);
-      if (k === 0) await D.recordPromo({ ...R });
+      if (!begun) await D.recordPromo({ ...R });
+      begun = true;
       if (a.seen) expect((await app.js<boolean>(`((c) => !!(${a.seen}))(__bh.camera)`)) ? "" : a.seen).toBe("");
       if (!a.shots.length) continue;
       const state = await app.js(`(() => { const c = __bh.camera, A = c.ascentNow?.(); return { date: __bh.game.date?.() ?? null,
         pad: __bh.game.pad().said || null, T: A?.t ?? null, h: A?.height ?? null, dock: c.dockAuto?.phase ?? null, entry: c.entryRun?.phase ?? null }; })()`);
       for (const s of a.shots) {
         const n = Math.round(s.hold * D.fps);
-        marks.push({ name: `${id}-${marks.length + 1}`, frames: [frame + 1, frame + 1 + (n >> 1), frame + n], label: s.label, state });
+        marks.push({
+          name: `${id}-${marks.length + skipped + 1}`,
+          frames: [frame + 1, frame + 1 + (n >> 1), frame + n],
+          label: s.label,
+          state,
+        });
         frame += n;
       }
       await D.program(a.shots);
@@ -186,7 +204,7 @@ describe.skipIf(!E2E)("Atlantis, the documentary", () => {
         to: [count(-12), 90],
         shots: [launchCam(12.4, "the water, the sparks, the three engines, the lean")],
       },
-      { ev: -1.5, shots: [launchCam(17, "the lift-off, the tower cleared, the roll")], seen: `!!c.ascentNow()` },
+      { shots: [launchCam(17, "the lift-off, the tower cleared, the roll")], seen: `!!c.ascentNow()` },
       { to: [T(27), 30], shots: [launchCam(6, "from the beach, the sound late")] },
       { to: [T(43), 30], shots: [launchCam(7, "Mach 1, the ring of vapour")] },
     ]);

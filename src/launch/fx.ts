@@ -217,6 +217,15 @@ export const flameLight = (f: Flame, air: number): number =>
 /** a pad's floodlights on it and on the vehicle [lux] */
 export const FLOOD_LUX = 400;
 
+/** How far the exposure may give under the scene's own for a launch's flame (a ratio), from the light falling there without it (1: the
+ *  noon's, some 100 000 lux): by a day of 3 000 lux and more two thirds of a stop, at night — three lux — five stops, evenly by the light's
+ *  magnitude between them. (One step at three lux before 27 Dec 2026: at dawn, the day's rule under a dim sky, the stack lit by its boosters
+ *  burnt to white and its tank to a flat red.) */
+export function flameGive(light: number): number {
+  const [day, night] = [3e-2, 3e-5];
+  const t = Math.min(Math.max(Math.log(day / Math.max(light, 1e-12)) / Math.log(day / night), 0), 1);
+  return 1.6 * 25 ** t;
+}
 /** how far from a flame what it lights is exposed for [m]; from this far on the launch is a small part of the picture */
 const LIT_AT = 450;
 const SMALL_AT = 5000;
