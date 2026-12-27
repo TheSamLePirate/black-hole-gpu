@@ -348,6 +348,16 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2026-12-27 12:40 UTC — D'un hélicoptère à l'autre en vol, pour de vrai ; l'exposition des lancements ; les pilotes du H145 (§7, §19)
+
+- Contribution à la destination : un changement d'appareil sans rupture, une exposition juste dès la première image d'une caméra, un appareil habité vu de dehors.
+- Réalisé : `controller/fleet.ts` — l'EC130 prend la place du H145 en l'air (le changement posait d'abord l'ancien au sol : ce que l'entrée de 10:30 disait fait ne l'était pas) ;
+  `launch/fx.ts flameGive` et `cineCam` — à l'aube un lancement ne brûle plus au blanc, et chaque caméra de lancement ou d'amarrage a son exposition dès la coupe ; deux pilotes dans le H145,
+  ses sondes de nez et deux butées de vitre ne flottent plus vues du siège ; banc de mutation « heli » réordonné et partagé en quatre la nuit.
+- Preuves : HELI-16:PLACE et son témoin, `tests/heli-game.test.ts`, `tests/launch-fx.test.ts` ; e2e `heli`, `heli-deck`, `heli-work` réussis avant le passage en mode speed (12:50 UTC), pas depuis.
+- Limites : le correctif du changement d'appareil n'est pas encore revu dans le jeu (gros e2e de fin) ; score de mutation « heli » non refait en entier.
+- Suite : banc de mutation, gros e2e des deux hélicoptères, coût au frais. Le film ATLANTIS est fini par une autre session, sur kerr-mini.
+
 ### 2026-12-27 10:30 UTC — L'EC130 (H8), sur les mêmes modules que le H145 (§7, §19)
 
 - Contribution à la destination : un second hélicoptère au même niveau, et une responsabilité commune au lieu de deux : ce qu'est un hélicoptère pour le vol tient dans un seul contrat

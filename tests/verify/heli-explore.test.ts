@@ -49,7 +49,7 @@ import { type ExploreAction, exploreAsync } from "./explorer";
 //          back; marks only once done, 0 to 100; lost, it is failed; let go or the helicopter left: none, the cabin's weight as before; the one
 //          looked for stands there until strapped in, weighs only once aboard;
 //   HELI-16:ONE (H8) — the EC130 the same way, the two taken in turn: never a second engine nor anything of one, no hoist's cable; the H145's
-//          switches never the EC130's own;
+//          switches never the EC130's own; from one to the other whole, the new one is where the last was, in the air or on the ground (:PLACE);
 //   HELI-10:HAND — the hand on a stick takes its axis back at once: the flight to a place let go and said, the upper mode of that axis.
 // (its widest space: 127 s on the M1 Max eight at a time, 324 on the site's builder)
 setDefaultTimeout(900_000);
@@ -665,8 +665,16 @@ describe("the flown helicopter explored", () => {
     const only: ExploreAction<World>[] = [
       ...ACTIONS.filter((a) => !["idle1", "dry", "hoist-in", "tars:off", "bh:gtc", "fail:computers", "drop"].includes(a.id)),
       A("other", (w) => {
+        const was = w.api.state();
         w.kind = w.kind === "ec130" ? "h145" : "ec130";
-        return w.api.fly(w.kind);
+        const out = w.api.fly(w.kind);
+        // (HELI-16:PLACE)
+        const now = w.api.state();
+        if (was && !was.lost && !out && now && (now.onGround !== was.onGround || Math.abs(now.h - was.h) > 3))
+          throw new Error(
+            `HELI-16:PLACE: ${was.onGround ? "on the ground" : "in the air"} at ${was.h.toFixed(0)} m, then ${now.h.toFixed(0)} m`,
+          );
+        return out;
       }),
       A("idle1", (w) => w.tars({ action: "switch", id: "engine1", at: 1 })),
       A("brake", (w) => w.api.switch("rotorBrake")),
@@ -700,6 +708,12 @@ describe("the flown helicopter explored", () => {
         };
       });
       expect(wrong.found.some((x) => x.invariant === "HELI-16:ONE")).toBe(true);
+      // (the witness: the one left set down first, as until 27 Dec 2026)
+      const fall = alongIn(only, ["fly", "air", "other"], (w) => {
+        const start = w.run.c.heliStart.bind(w.run.c);
+        w.run.c.heliStart = () => (w.run.c.heliLeave(), start());
+      });
+      expect(await fall.then(() => "", String)).toContain("HELI-16:PLACE");
     } finally {
       machine = "h145";
     }
