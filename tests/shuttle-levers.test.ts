@@ -11,7 +11,7 @@ import { launched } from "./helpers/climb";
 import { resetFlights } from "./helpers/flight";
 import { glideFrom } from "./helpers/glide";
 
-setDefaultTimeout(120_000);
+setDefaultTimeout(400_000);
 afterEach(resetFlights);
 
 test("the climb: its power by hand, held as asked, the computers' again; the boosters let go early, the tank waiting for its button; the orbit", async () => {

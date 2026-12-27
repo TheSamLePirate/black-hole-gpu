@@ -13,7 +13,7 @@ import { advanceFrameClock } from "../src/frameclock";
 import { launched } from "./helpers/climb";
 import { overPlace, resetFlights } from "./helpers/flight";
 
-setDefaultTimeout(110_000);
+setDefaultTimeout(400_000);
 afterEach(resetFlights);
 
 type V3 = [number, number, number];

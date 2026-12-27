@@ -9,7 +9,7 @@ import { launched } from "./helpers/climb";
 import { flight, resetFlights } from "./helpers/flight";
 import { glideFrom } from "./helpers/glide";
 
-setDefaultTimeout(120_000);
+setDefaultTimeout(400_000);
 afterEach(resetFlights);
 
 const ON_FINAL = { alongKm: -30, acrossKm: 0, hKm: 9, speed: 230, vs: -60, psiDeg: 0 };

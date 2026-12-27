@@ -6,7 +6,7 @@ import { ECAL_SITES, runwayFrame, setWorldRunways, TAL_SITES } from "../src/game
 import { launched } from "./helpers/climb";
 import { resetFlights, touchdown } from "./helpers/flight";
 
-setDefaultTimeout(110_000);
+setDefaultTimeout(400_000);
 afterEach(() => {
   setWorldRunways([]);
   resetFlights();

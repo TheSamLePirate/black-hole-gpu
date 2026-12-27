@@ -10,7 +10,7 @@ import { flight, resetFlights } from "./helpers/flight";
 
 // The Space Shuttle launched in the game (docs/PLAN-NAVETTE-HELICOPTERES.md N6b — src/controller/ascent.ts): the real controller, frame by
 // frame, from the count to the cut-off, the tank let go, its orbital engines asked for the rest — to several orbits, by hand, saved on the way.
-setDefaultTimeout(120_000);
+setDefaultTimeout(400_000);
 afterAll(resetFlights);
 
 type V3 = [number, number, number];

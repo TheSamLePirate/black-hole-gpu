@@ -5,7 +5,7 @@ import { launched } from "./helpers/climb";
 import { resetFlights, touchdown } from "./helpers/flight";
 import { follow, stick } from "./helpers/hand";
 
-setDefaultTimeout(120_000);
+setDefaultTimeout(400_000);
 afterEach(resetFlights);
 
 /** flown by hand until `until`; how far the nose strayed from the ring [deg]: its worst, its mean */

@@ -89,7 +89,7 @@ Le vol des hélicoptères est en YASim : une configuration, pas des tables. **La
 
 | # | Étape | Fini quand |
 |---|---|---|
-| H0 | **La physique du rotor** (pure) : éléments de pale, flux induit, effet de sol, translation, anneau tourbillonnaire, autorotation, anticouple | puissance en stationnaire et vitesse maxi comparées aux chiffres publiés |
+| H0 | **La physique du rotor** (pure) : éléments de pale, flux induit, effet de sol, translation, anneau tourbillonnaire, autorotation, anticouple | **Fait le 27 déc. (UTC), en unitaire** (`src/heli/rotor.ts`, `h145.ts`, `trim.ts`, `tests/heli-rotor.test.ts`, 16 tests) — le H145 retenu est l'actuel, le D-3 (cinq pales, Ø 10,80 m, 3 800 kg). À 3 800 kg : plafond en stationnaire à 250 m près des 2 729 m publiés hors effet de sol, à 350 m près des 3 807 m dans l'effet de sol ; 241 km/h pour 73 % de couple (74 % en continu) ; autorotation vers 10 m/s de descente à 120 km/h. Repris de la famille BK117, sans source pour le D-3 : corde, vrillage et raideur des pales, inerties, traînée du fuselage, pertes d'installation des moteurs (réglées sur les chiffres ci-dessus) |
 | H1 | **Le H145** : modèle, rotor, patins, livrée maison | vu en jeu, en vol |
 | H2 | **Les commandes** : collectif, cyclique, palonnier, manette et HOTAS, aides réglables | tenu en stationnaire au clavier, à la manette, au HOTAS |
 | H3 | **L'autopilote 4 axes** : maintien d'attitude, stationnaire, altitude, approche | stationnaire tenu avec vent |

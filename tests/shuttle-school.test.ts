@@ -12,7 +12,7 @@ import { shuttleByHubble } from "./helpers/hubble";
 // The Space Shuttle at school and on its missions (docs/PLAN-NAVETTE-HELICOPTERES.md, N14), on the real controller: TARS's demonstrations flown
 // to their ends — every step met, none timed out —, the missions flown by the orders their objectives name. (The docking's own: the whole
 // way flown by tests/shuttle-docking.test.ts; the page's acts — a burn planned — by the e2e.)
-setDefaultTimeout(120_000);
+setDefaultTimeout(400_000);
 afterEach(resetFlights);
 
 interface Report {

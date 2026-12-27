@@ -20,12 +20,14 @@ import { promoDir, promoKernels, promoLabel, promoRender, promoTimeout } from ".
 const R = promoRender();
 const LIMIT = promoTimeout(7_200_000);
 const CHAPTERS = ["pas", "montee", "hubble", "iss", "rentree", "piste"] as const;
-type Chapter = (typeof CHAPTERS)[number];
+type Chapter = (typeof CHAPTERS)[number] | "reperage";
 const asked = (process.env.PROMO_SHUTTLE?.split(",") ?? [...CHAPTERS]) as Chapter[];
-for (const k of asked) if (!CHAPTERS.includes(k)) throw new Error(`PROMO_SHUTTLE: « ${k} » is not one of ${CHAPTERS.join(", ")}`);
+for (const k of asked)
+  if (k !== "reperage" && !CHAPTERS.includes(k)) throw new Error(`PROMO_SHUTTLE: « ${k} » is not one of ${CHAPTERS.join(", ")}`);
 
 const PAD = "Kennedy: the Space Shuttle on launch pad 39A";
 const ORBIT = "Earth: the Space Shuttle, 340 km up";
+
 const HUBBLE = "Earth: the Space Shuttle and Hubble";
 const STATION = "Earth: the Space Shuttle docking to the ISS";
 
@@ -171,14 +173,9 @@ describe.skipIf(!E2E)("Atlantis, the documentary", () => {
     return film("pas", [
       {
         shots: [
-          about(
-            8,
-            "the pad before the Sun, a long lens from the lagoon",
-            [[-1500, -760, 5], [0, 0, 34], 7.5],
-            [[-1440, -840, 26], [0, 0, 36], 6],
-          ),
-          about(8, "up along the stack, the dawn behind", [[-128, -96, 6], [0, 2, 26], 44], [[-104, -88, 66], [0, 2, 50], 40]),
-          about(6, "the crew's arm, the hatch", [[18, -26, 62], [-3, -2, 41], 42], [[10, -30, 57], [-3, -2, 42], 38]),
+          about(8, "the pad before the Sun, from the crawler's ramp", [[-96, -436, 3], [0, 0, 34], 23], [[34, -418, 9], [2, 0, 36], 19]),
+          about(8, "up along the stack, the dawn behind", [[60, -95, 8], [0, 2, 26], 50], [[84, -70, 60], [0, 2, 48], 42]),
+          about(6, "the crew's arm, the hatch", [[15, -36, 50], [-3, -2, 42], 42], [[22, -28, 46], [-3, -2, 43], 34]),
         ],
       },
       {
@@ -193,6 +190,13 @@ describe.skipIf(!E2E)("Atlantis, the documentary", () => {
       { to: [T(27), 30], shots: [launchCam(6, "from the beach, the sound late")] },
       { to: [T(43), 30], shots: [launchCam(7, "Mach 1, the ring of vapour")] },
     ]);
+  });
+
+  // the scouting of the pad's places (PROMO_SHUTTLE=reperage PROMO_SCOUT='[[eye,look,fov],…]'): one frame each, in the dawn's light
+  chapter("reperage", async () => {
+    await scene(PAD, "2011-07-08T10:22:00Z", ["shuttle-tank", "shuttle-srb", "lc39-base"]);
+    const places = JSON.parse(process.env.PROMO_SCOUT ?? "[]") as Key[];
+    return film("reperage", [{ shots: places.map((k) => about(1 / 24, JSON.stringify(k), k, k)) }]);
   });
 
   chapter("montee", async () => {
@@ -211,23 +215,31 @@ describe.skipIf(!E2E)("Atlantis, the documentary", () => {
   chapter("hubble", async () => {
     await scene(HUBBLE, null, ["shuttle", "hubble"]);
     return film("hubble", [
-      { shots: [around([146, 118], [22, 10], [60, 42], 6, "Hubble in the Sun, over the open bay")] },
+      { ev: 1.2, shots: [around([146, 118], [4, -2], [104, 88], 7, "Hubble in the Sun, over the open bay")] },
       {
         js: `__bh.game.arm("approach")`,
-        shots: [mount("armElbow", 5, "the arm unfolded, Hubble coming")],
+        ev: 1.2,
+        shots: [around([-128, -146], [26, 18], [46, 40], 6, "the arm unfolded, Hubble coming")],
       },
       { to: [`c.arm.kept`, 400], js: `__bh.game.arm("grapple")`, shots: [] },
-      { to: [`c.arm.state.task?.leg === 2`, 200], shots: [mount("armEnd", 7, "the hand's camera: the pin and its target")] },
+      { to: [`c.arm.state.task?.leg === 2`, 200], ev: 0.4, shots: [mount("armEnd", 7, "the hand's camera: the pin and its target")] },
       { to: [`c.arm.state.load === "arm" && !c.arm.state.task`, 200], js: `__bh.game.arm("berth")`, shots: [] },
       {
+        ev: 1.2,
         shots: [
-          around([-145, -110], [22, 30], [40, 30], 9, "eleven tonnes moved to the bay"),
-          mount("cabin", 6, "from the aft station, through the windows"),
+          around([-145, -110], [22, 30], [44, 36], 9, "eleven tonnes moved to the bay"),
+          {
+            kind: "free",
+            js: `__bh.settings.shipMount = "cabin"; __bh.refresh(); __bh.settings.shipLookYaw = 180; __bh.settings.shipLookPitch = 6; __bh.refresh()`,
+            hold: 6,
+            label: "from the aft station, through the windows",
+          },
         ],
       },
       {
         to: [`c.arm.state.latch === 1 && !c.arm.state.task`, 900],
-        shots: [around([110, 160], [8, 30], [34, 46], 7, "berthed, the Earth under it")],
+        ev: 1.2,
+        shots: [around([110, 160], [8, 30], [38, 50], 7, "berthed, the Earth under it")],
       },
     ]);
   });
@@ -287,9 +299,9 @@ describe.skipIf(!E2E)("Atlantis, the documentary", () => {
       {
         to: [`c.entryRun?.app?.agl < 15`, 90],
         ev: 1.4,
-        shots: [around([26, 64], [5, 6], [62, 50], 10, "the flare in the xenon lights, the touch")],
+        shots: [around([26, 48], [5, 6], [62, 54], 6, "the flare in the xenon lights, the touch")],
       },
-      { to: [`c.shuttle.chute === "full"`, 40], ev: 1.6, shots: [around([44, 16], [6, 9], [96, 78], 8, "the chute")] },
+      { to: [`/reefed|full/.test(c.shuttle.chute)`, 40], ev: 1.4, shots: [around([30, 52], [6, 9], [96, 116], 8, "the chute")] },
       { to: [`c.ourLanded`, 120], ev: 0.8, shots: [around([200, 160], [3, 5], [60, 44], 6, "wheels stopped")] },
       {
         js: `const P = __bh.shuttleDeck.props, L = "fdm/jsbsim/systems/light/"; window.__lamps = Object.keys(P).filter((k) => k.startsWith(L) && /cabinlight\\d+r?-intensity|cabinlight[12]-mode/.test(k)); window.__t0 = 0`,

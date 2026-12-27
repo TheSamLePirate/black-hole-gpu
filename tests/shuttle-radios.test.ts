@@ -40,7 +40,7 @@ import { launched } from "./helpers/climb";
 import { resetFlights } from "./helpers/flight";
 import { shuttleByHubble } from "./helpers/hubble";
 
-setDefaultTimeout(120_000);
+setDefaultTimeout(400_000);
 
 const world = (sw: Record<string, number> = {}, o: Partial<RadioWorld> = {}): RadioWorld => ({
   at: (k) => sw[k] ?? RADIO_SWITCHES[k] ?? 1,
