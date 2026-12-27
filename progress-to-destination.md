@@ -48,7 +48,7 @@ Cours : [VOL-HELICOPTERES](docs/VOL-HELICOPTERES.md). **Il se pose partout (H6)*
 **Il a son école et ses secours (H7)** : cinq leçons, puis un alpiniste sur la Mer de Glace, un naufragé au large de Porquerolles, une randonneuse de nuit dans les calanques,
 treuillés et ramenés, notés sur 100.
 
-**Hélicoptère EC130 (27 déc., H8)** — le second hélicoptère, de tourisme, à une turbine et un rotor qui tourne dans l'autre sens. Il vole sur la physique du H145, sans une
+**Hélicoptère EC130 (27 déc., H8 ; mode speed depuis 12:50 UTC, décision de Sam)** — le second hélicoptère, de tourisme, à une turbine et un rotor qui tourne dans l'autre sens. Il vole sur la physique du H145, sans une
 ligne dupliquée ; son poste est à gauche : sept cadrans à aiguilles, tableau d'alarmes, VEMD, navigateur, radio, transpondeur, disjoncteurs, 122 commandes. L'école se vole avec lui ;
 les secours prennent le H145, pour son treuil. Les deux hélicoptères partagent leurs programmes graphiques et leurs outils de fabrication. Coût lu à chaud seulement.
 

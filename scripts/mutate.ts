@@ -1519,25 +1519,13 @@ const HELI_DOMAIN: Domain = {
       "a strictness flip against a continuous height (3 m over the ground): only an exact tie differs",
     "comparison-flipped:controller/heliflight.ts:843": "a door is asked open or shut, 1 or 0: never the half it is compared with",
   },
+  shards: 4,
+  // (the quick ones first, each stopping at its first failure: a killed mutant costs seconds, only a survivor meets them all)
   verify: [
-    [
-      "bun",
-      "test",
-      "tests/heli-laws.test.ts",
-      "tests/heli-game.test.ts",
-      "tests/heli-nav.test.ts",
-      "tests/heli-systems.test.ts",
-      "tests/heli-deck.test.ts",
-      "tests/heli-line.test.ts",
-      "tests/heli-failures.test.ts",
-      "tests/heli-world.test.ts",
-      "tests/heli-places.test.ts",
-      "tests/heli-tasks.test.ts",
-      "tests/heli-ec130.test.ts",
-      "tests/heli-ec130-deck.test.ts",
-    ],
-    ["bun", "test", "tests/heli-flight.test.ts"],
-    ["env", "HELI_DEPTH=3", "bun", "test", "tests/verify/heli-explore.test.ts"],
+    ["bun", "test", "--bail", ...["laws", "deck", "line", "systems", "game", "world"].map((f) => `tests/heli-${f}.test.ts`)],
+    ["bun", "test", "--bail", ...["failures", "ec130-deck", "ec130", "flight"].map((f) => `tests/heli-${f}.test.ts`)],
+    ["bun", "test", "--bail", ...["places", "nav", "tasks"].map((f) => `tests/heli-${f}.test.ts`)],
+    ["env", "HELI_DEPTH=3", "bun", "test", "--bail", "tests/verify/heli-explore.test.ts"],
   ],
   mutants: (read) => [
     ...["heliStart", "heliSet", "heliAir", "heliTake", "heliLeave", "heliMode", "heliSystem"].flatMap((f) =>
