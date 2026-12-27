@@ -331,6 +331,15 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2026-12-27 01:53 UTC — Banc de mutation de nuit : les deux domaines trop longs partagés
+
+- **Constat (nuits du 23 au 26 déc.).** `drone` (762 mutants) et `aar-law` (153) s'arrêtaient à 350 min, sans score. Partagés en 5 et 3 jobs, aucun
+  mutant retiré, seuil 90 % inchangé ; le job `score` les rassemble et refuse de noter si un mutant n'a été jugé par aucune part.
+- **Reste rouge, et ce n'est pas le temps** : `vessels` 23/76, `combat` 22/46, `rooms` 34/38, `aar-law` 56/153 (25 déc.) sont sous 90 %. Leurs
+  explorateurs laissent passer ces défauts : à renforcer.
+- **Preuves.** Tests unitaires du partage et du rassemblement (part absente, en double, d'un autre commit) ; la fusion jouée sur des parts
+  fictives. Pas encore vu tourner en CI.
+
 ### 2026-12-27 01:46 UTC — Le site se construit de nouveau : le worker du planificateur sans l'interface de la page
 
 - **Contribution.** Des workers petits et purs (stratégie §7, « préparer les données avant la frame »), et un site qui se publie.

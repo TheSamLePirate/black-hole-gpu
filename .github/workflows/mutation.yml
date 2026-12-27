@@ -21,11 +21,13 @@ concurrency:
 
 # (9 Dec 2026, the proof map's lot 4: a domain per explorer — 21 domains, the refuelling law's 153 mutants alone ≈ 2 h — one job
 #  per domain side by side, each with its own artifact; the list read from scripts/mutate.ts DOMAINS, never copied here)
+# (27 Dec 2026: the domains too long for one job — `shards` — split in several, none of their mutants left out: the `score` job
+#  puts their parts together, refuses a mutant no part judged, and holds the threshold)
 jobs:
   domains:
     runs-on: ubuntu-latest
     outputs:
-      ids: ${{ steps.ids.outputs.ids }}
+      jobs: ${{ steps.jobs.outputs.jobs }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -34,16 +36,17 @@ jobs:
         with:
           bun-version: 1.3.14
       - run: bun install --frozen-lockfile
-      - id: ids
-        run: echo "ids=$(bun scripts/mutate.ts --ids)" >> "$GITHUB_OUTPUT"
+      - id: jobs
+        run: echo "jobs=$(bun scripts/mutate.ts --ids)" >> "$GITHUB_OUTPUT"
   mutate:
+    name: mutate (${{ matrix.job.name }})
     needs: domains
     runs-on: ubuntu-latest
     timeout-minutes: 350
     strategy:
       fail-fast: false
       matrix:
-        domain: ${{ fromJSON(needs.domains.outputs.ids) }}
+        job: ${{ fromJSON(needs.domains.outputs.jobs) }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -66,10 +69,37 @@ jobs:
           key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
       - run: bun install --frozen-lockfile
       # (exit 1 when a domain is under its threshold: the run is red, its survivors listed in the log and the artifact)
-      - run: bun scripts/mutate.ts --domain ${{ matrix.domain }}
+      - run: bun scripts/mutate.ts --domain ${{ matrix.job.domain }} --shard ${{ matrix.job.shard }}
       - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: mutation-${{ matrix.domain }}
-          path: docs/progress/verification/mutation-${{ matrix.domain }}.json
+          name: ${{ matrix.job.shard == '1/1' && 'mutation' || 'part' }}-${{ matrix.job.name }}
+          path: |
+            ${{ matrix.job.shard == '1/1' && format('docs/progress/verification/mutation-{0}.json', matrix.job.domain) || format('remote-results/mutation/part-{0}.json', matrix.job.name) }}
+          if-no-files-found: ignore
+  score:
+    needs: mutate
+    # (a part's job stopped: the merge still runs, and says which mutants nobody judged)
+    if: ${{ !cancelled() && needs.mutate.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.14
+      - run: bun install --frozen-lockfile
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: part-*
+          path: mutation-parts
+      # (the committed scores are an older run's: only the merged ones in the artifact)
+      - run: rm -f docs/progress/verification/mutation-*.json
+      - run: bun scripts/mutate.ts --merge mutation-parts
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mutation-merged
+          path: docs/progress/verification/mutation-*.json
           if-no-files-found: ignore

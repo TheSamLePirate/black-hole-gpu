@@ -275,6 +275,8 @@ bun test tests/verify/sound-explore.test.ts    # SOUND_DEPTH=2 : ~10 s ; SOUND_S
 # pourrait apporter, écrit dans une copie de l'arbre ; la vérification du domaine doit échouer. Score par domaine, prouvé à 90 %,
 # écrit dans docs/progress/verification/mutation-<domaine>.json et affiché par check:proofs et l'onglet Preuves du Dashboard.
 # La nuit en CI (.github/workflows/mutation.yml, 03:15 UTC, un job par domaine : `mutate.ts --ids`) ; jamais en pre-push.
+# Un domaine trop long pour un job de 350 min est partagé (`shards` : drone 5, aar-law 3 — 27 déc.) : chaque part juge un mutant
+# sur n (`--shard i/n`), le job « score » les rassemble (`--merge`) et refuse de noter si un mutant n'a été jugé par aucune.
 # Depuis le 9 déc. 2026 : 21 domaines, un par explorateur (ou sa raison : NO_MUTATION) ; le score de chacun sur sa carte.
 bun scripts/mutate.ts --domain guidance        # 93 mutants, ~8 min sur le M1 Max (4 copies) ; prouvé à 92,5 % le 8 déc.
 bun scripts/mutate.ts --domain escape          # la touche Escape (V5c) : 36 mutants, ~1 min ; 100 % le 8 déc.

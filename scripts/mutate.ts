@@ -12,6 +12,9 @@
 //   bun scripts/mutate.ts --only release       the mutants whose id contains « release » (« a|b »: either — one run, one unmutated pass)
 //   bun scripts/mutate.ts --keep               the copy kept (its path printed) to replay a survivor by hand
 //   bun scripts/mutate.ts --jobs 4             4 copies, 4 mutants at once (default: half the cores, 4 at most)
+//   bun scripts/mutate.ts --domain drone --shard 2/5    one mutant in 5, from the 2nd: its verdicts in remote-results/mutation/,
+//                                              no score (the nightly's jobs: a domain too long for one — `shards`)
+//   bun scripts/mutate.ts --merge <dir>        those domains' parts put together: every mutant judged once, or no score
 //
 // Writes docs/progress/verification/mutation-<domain>.json (date, commit, mutants, killed, score, threshold, survivors), which
 // `bun run check:proofs` shows. Exit 1 when a full domain is under its threshold, or the copy's own verification fails unmutated.
@@ -53,6 +56,8 @@ export interface Domain {
   id: string;
   text: string;
   threshold: number;
+  /** the nightly's jobs it is split in (a GitHub job stops at 350 min), the score made of all of them; one if not said */
+  shards?: number;
   /** the verification that must fail on a mutant: each command run in the copy, killed at the first that fails */
   verify: string[][];
   /** the mutants shown equivalent — no behaviour of the game changes —, each with its reason (a text the mutant's id contains →
@@ -748,6 +753,8 @@ const AAR_LAW_DOMAIN: Domain = {
   id: "aar-law",
   text: "the refuelling's law in a closed loop: controller/aar.ts aarJet (a law: bounds taken away, terms turned; no strictness flip)",
   threshold: 0.9,
+  // (26 Dec 2026, on GitHub's runner: 142 of its 153 mutants in 350 min)
+  shards: 3,
   verify: [["bun", "test", "tests/verify/aar-law-explore.test.ts", "-t", "every case of the grid"]],
   mutants: (read) => stepMutants(read, "src/controller/aar.ts", "aarJet", { flips: false, law: true }),
 };
@@ -774,6 +781,8 @@ const DRONE_DOMAIN: Domain = {
     "response, the props' damage, the ground under its back —, drone/world-colliders.ts — the game's solids in its frame), the pack " +
     "past empty (battery.ts), the turtle and the solids on __bh.drone",
   threshold: 0.9,
+  // (24–26 Dec 2026, on GitHub's runner: 275 min, then 454 and 314 of its 762 mutants in 350 min)
+  shards: 5,
   verify: [
     // (the quick ones first — a mutant they kill costs seconds, not the explorer's minute: DS13's ALT HOLD, its barometer, the pad's
     // layout and the tactical map; DS6's settings, DS5's air)
@@ -1716,16 +1725,98 @@ async function runVerify(dir: string, cmds: string[][], timeoutMs: number): Prom
   return { ok: true, failed: "", ms: performance.now() - t0 };
 }
 
+/** The mutants of shard `i` of `n` (from 1), by their place in the domain's list: one in n, so a slow function's are spread. */
+export const shardOf = (count: number, i: number, n: number) => Array.from({ length: count }, (_, k) => k).filter((k) => k % n === i - 1);
+
+/** The nightly's jobs: a domain each, or one of its shards (.github/workflows/mutation.yml's matrix). */
+export const nightlyJobs = () =>
+  DOMAINS.flatMap(({ id, shards: n = 1 }) =>
+    Array.from({ length: n }, (_, k) => ({ name: n > 1 ? `${id}-${k + 1}` : id, domain: id, shard: `${k + 1}/${n}` })),
+  );
+
+/** What a shard judged: its mutants by their place in the domain's list, those that survived. */
+export interface Part {
+  domain: string;
+  commit: string;
+  ran: number[];
+  survived: number[];
+}
+
+/** A domain's parts put together: its survivors, and what forbids a score — a mutant judged by no part or by two, two commits. */
+export function mergeParts(count: number, parts: Part[]): { survived: number[]; wrong: string[] } {
+  const seen = new Map<number, number>();
+  for (const k of parts.flatMap((p) => p.ran)) seen.set(k, (seen.get(k) ?? 0) + 1);
+  const missing = Array.from({ length: count }, (_, k) => k).filter((k) => !seen.has(k));
+  const wrong: string[] = [];
+  if (missing.length) wrong.push(`${missing.length} of ${count} mutants judged by no part`);
+  if ([...seen.values()].some((n) => n > 1)) wrong.push("mutants judged by two parts");
+  if ([...seen.keys()].some((k) => k >= count)) wrong.push("mutants the domain does not have");
+  if (new Set(parts.map((p) => p.commit)).size > 1) wrong.push("parts of several commits");
+  return { survived: parts.flatMap((p) => p.survived).sort((a, b) => a - b), wrong };
+}
+
+/** A domain's score said; a whole run's written (docs/progress/verification/mutation-<id>.json). False: under its threshold. */
+function conclude(
+  d: Domain,
+  ms: Mutant[],
+  survivors: Mutant[],
+  equivalent: { m: Mutant; why: string }[],
+  partial: boolean,
+  from: { commit: string; dirty: boolean },
+): boolean {
+  const killed = ms.length - survivors.length;
+  const score = ms.length ? killed / ms.length : 0;
+  console.log(
+    `  ${d.id}: ${killed}/${ms.length} killed = ${(score * 100).toFixed(1)} % ${score >= d.threshold ? "≥" : "<"} ${d.threshold * 100} %${partial ? " (partial run)" : ""}`,
+  );
+  for (const s of survivors) console.log(`    survivor ${s.id}: ${s.before.slice(0, 80).replace(/\s+/g, " ")} → ${s.after}`);
+  for (const e of equivalent) console.log(`    equivalent ${e.m.id} (not counted): ${e.why}`);
+  if (partial) return true;
+  mkdirSync(join(ROOT, "docs/progress/verification"), { recursive: true });
+  writeFileSync(
+    join(ROOT, `docs/progress/verification/mutation-${d.id}.json`),
+    `${JSON.stringify(
+      {
+        domain: d.id,
+        text: d.text,
+        date: new Date().toISOString(),
+        ...from,
+        host: require("node:os").hostname(),
+        mutants: ms.length,
+        killed,
+        score: +score.toFixed(4),
+        threshold: d.threshold,
+        verify: d.verify.map((c) => c.join(" ")),
+        equivalent: equivalent.map(({ m, why }) => ({ id: m.id, file: m.file, line: m.line, why })),
+        survivors: survivors.map((s) => ({
+          id: s.id,
+          file: s.file,
+          line: s.line,
+          op: s.op,
+          before: s.before.slice(0, 160),
+          after: s.after,
+        })),
+      },
+      null,
+      1,
+    )}\n`,
+  );
+  return score >= d.threshold;
+}
+
 if (import.meta.main && process.argv.includes("--ids")) {
-  // (the domains' ids, as JSON — the nightly CI's matrix, .github/workflows/mutation.yml)
-  console.log(JSON.stringify(DOMAINS.map((d) => d.id)));
+  // (the nightly CI's matrix, as JSON — .github/workflows/mutation.yml)
+  console.log(JSON.stringify(nightlyJobs()));
   process.exit(0);
 }
 
 if (import.meta.main) {
   const only = arg("--only");
   const max = Number(arg("--max") ?? Infinity);
-  const domains = DOMAINS.filter((d) => !arg("--domain") || d.id === arg("--domain"));
+  const mergeDir = arg("--merge");
+  const domains = DOMAINS.filter((d) => (mergeDir ? (d.shards ?? 1) > 1 : !arg("--domain") || d.id === arg("--domain")));
+  const [shard, shards] = (arg("--shard") ?? "1/1").split("/").map(Number) as [number, number];
+  if (!(shard >= 1 && shard <= shards)) throw new Error(`--shard ${arg("--shard")}: i/n, i from 1 to n`);
   // (each file read ONCE — the run's snapshot: the mutants' offsets are its, and each is written into the copies from it.
   //  8 Dec 2026: read afresh at each mutant, a file edited in the working tree during the run shifted every later mutant of
   //  it — release.ts edited mid-run, 9 « survivors » that were mutants applied at the wrong place)
@@ -1739,10 +1830,35 @@ if (import.meta.main) {
   let bad = false;
   for (const d of domains) {
     const eqOf = (m: Mutant) => Object.entries(d.equivalent ?? {}).find(([k]) => m.id.includes(k))?.[1];
-    const equivalent = d.mutants(read).filter((m) => eqOf(m) !== undefined);
+    const equivalent = d.mutants(read).flatMap((m) => (eqOf(m) !== undefined ? [{ m, why: eqOf(m)! }] : []));
     let ms = d.mutants(read).filter((m) => eqOf(m) === undefined && (!only || only.split("|").some((o) => m.id.includes(o))));
     const all = ms.length;
     ms = ms.slice(0, max);
+    if (mergeDir) {
+      const parts = [...new Bun.Glob(`**/part-${d.id}-*.json`).scanSync(mergeDir)].map(
+        (f) => JSON.parse(require("node:fs").readFileSync(join(mergeDir, f), "utf8")) as Part,
+      );
+      const { survived, wrong } = mergeParts(all, parts);
+      console.log(`\n${d.id} — ${parts.length} part(s) of ${d.shards}`);
+      if (wrong.length) console.log(`  ✗ no score: ${wrong.join(", ")}`);
+      const from = { commit: parts[0]?.commit ?? commit, dirty };
+      if (
+        wrong.length ||
+        !conclude(
+          d,
+          ms,
+          survived.map((k) => ms[k]!),
+          equivalent,
+          false,
+          from,
+        )
+      )
+        bad = true;
+      continue;
+    }
+    // (its mutants' places in the whole list, kept for the merge)
+    const places = shardOf(ms.length, shard, shards);
+    ms = places.map((k) => ms[k]!);
     console.log(`\n${d.id} — ${d.text}: ${ms.length}${ms.length < all ? ` of ${all}` : ""} mutants, threshold ${d.threshold * 100} %`);
     if (process.argv.includes("--list")) {
       for (const m of ms) console.log(`  ${m.id}   ${m.before.slice(0, 60).replace(/\s+/g, " ")} → ${m.after}`);
@@ -1763,8 +1879,7 @@ if (import.meta.main) {
       }
       console.log(`  unmutated: verification passes (${(base.ms / 1000).toFixed(1)} s); ${jobs} at once`);
       const timeout = Math.max(60_000, base.ms * 4);
-      const survivors: (Mutant & { note?: string })[] = [];
-      let killed = 0;
+      const survivors: Mutant[] = [];
       let next = 0;
       let done = 0;
       const worker = async (wdir: string) => {
@@ -1778,52 +1893,19 @@ if (import.meta.main) {
           const r = await runVerify(wdir, d.verify, timeout);
           writeFileSync(path, text);
           if (r.ok) survivors.push(m);
-          else killed++;
           console.log(`  [${++done}/${ms.length}] ${r.ok ? "SURVIVED" : "killed  "} ${m.id}${r.ok ? "" : `   (${r.failed.slice(0, 90)})`}`);
         }
       };
       await Promise.all(dirs.map(worker));
       survivors.sort((a, b) => ms.indexOf(a) - ms.indexOf(b));
-      const score = ms.length ? killed / ms.length : 0;
-      const partial = ms.length < all || !!only;
-      console.log(
-        `  ${d.id}: ${killed}/${ms.length} killed = ${(score * 100).toFixed(1)} % ${score >= d.threshold ? "≥" : "<"} ${d.threshold * 100} %${partial ? " (partial run)" : ""}`,
-      );
-      for (const s of survivors) console.log(`    survivor ${s.id}: ${s.before.slice(0, 80).replace(/\s+/g, " ")} → ${s.after}`);
-      for (const e of equivalent) console.log(`    equivalent ${e.id} (not counted): ${eqOf(e)}`);
-      if (!partial) {
-        if (score < d.threshold) bad = true;
-        mkdirSync(join(ROOT, "docs/progress/verification"), { recursive: true });
-        writeFileSync(
-          join(ROOT, `docs/progress/verification/mutation-${d.id}.json`),
-          `${JSON.stringify(
-            {
-              domain: d.id,
-              text: d.text,
-              date: new Date().toISOString(),
-              commit,
-              dirty,
-              host: require("node:os").hostname(),
-              mutants: ms.length,
-              killed,
-              score: +score.toFixed(4),
-              threshold: d.threshold,
-              verify: d.verify.map((c) => c.join(" ")),
-              equivalent: equivalent.map((e) => ({ id: e.id, file: e.file, line: e.line, why: eqOf(e) })),
-              survivors: survivors.map((s) => ({
-                id: s.id,
-                file: s.file,
-                line: s.line,
-                op: s.op,
-                before: s.before.slice(0, 160),
-                after: s.after,
-              })),
-            },
-            null,
-            1,
-          )}\n`,
+      if (shards > 1) {
+        const part: Part = { domain: d.id, commit, ran: places, survived: survivors.map((m) => places[ms.indexOf(m)]!) };
+        mkdirSync(join(ROOT, "remote-results/mutation"), { recursive: true });
+        writeFileSync(join(ROOT, `remote-results/mutation/part-${d.id}-${shard}.json`), JSON.stringify(part));
+        console.log(
+          `  part ${shard}/${shards}: ${survivors.length} of ${ms.length} survived — the score, all the parts together (--merge)`,
         );
-      }
+      } else if (!conclude(d, ms, survivors, equivalent, ms.length < all || !!only, { commit, dirty })) bad = true;
     } finally {
       if (process.argv.includes("--keep")) console.log(`  copies kept: ${dirs.join(" ")}`);
       else for (const x of dirs) rmSync(x, { recursive: true, force: true });
