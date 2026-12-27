@@ -184,7 +184,10 @@ function switchVessel(this: CameraController, id: VesselId): string | null {
     // left is dropped — chosen again, set down anew)
     const old = fleet.active;
     const me = this.activePoseNow();
+    // (from one helicopter to the other, whole: this one takes its place, in the air as it was — nothing set down, no runway)
+    const relay = heli && isHeli(old) && !!this.heliRun && !this.heliRun.flight.lost;
     if (old === "drone") this.droneLeave();
+    else if (relay) this.heliTaskStop();
     else if (isHeli(old)) this.heliLeave();
     else if (me && !fleet.assembly(old).includes("iss")) fleet.setFree(old, me, t, this.coastCom(), this.groundBody());
     // (each craft its own gear, flaps and brakes — audit FX-14)
@@ -198,6 +201,7 @@ function switchVessel(this: CameraController, id: VesselId): string | null {
     delete fleet.config[id];
     if (drone) this.droneStart(old);
     // (a helicopter: on the nearest airfield's runway, as an aircraft — game/tools.ts lineUp, placeAt —; before the camera without it)
+    else if (relay) this.heliStart();
     else if (heli) {
       const was = this.heliRun;
       this.onJetStart?.();

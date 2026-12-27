@@ -86,6 +86,35 @@ describe("taken", () => {
     expect(viewOff(run)).toBeLessThan(1.2);
     expect(Math.hypot(...F.position().map((x, k) => x - p[k]!))).toBeLessThan(100);
   });
+  test("from one helicopter to the other: in its place, in the air as it was, or on the ground; lost, the other set down anew", () => {
+    const { run, api } = parked();
+    api.fly("h145");
+    // (its ground in: nothing said of waiting for it)
+    expect(run.msgs).not.toContain(t("The helicopter waits for the ground to load"));
+    api.air({ lat: EDWARDS.lat + 0.004, lon: EDWARDS.lon, h: 1500, hdg: 90, speed: 45 });
+    run.fly(0.5);
+    const a = api.state()!;
+    expect(api.fly("ec130")).toBeNull();
+    const b = api.state()!;
+    expect([b.machine, b.onGround]).toEqual(["ec130", false]);
+    expect(Math.abs(b.h - a.h)).toBeLessThan(2);
+    expect(Math.abs(b.ahead - a.ahead)).toBeLessThan(1);
+    expect(Math.abs(b.heading - a.heading)).toBeLessThan(1);
+    expect(Math.hypot(b.lat - a.lat, b.lon - a.lon) * 111_000).toBeLessThan(5);
+    expect(viewOff(run)).toBeLessThan(1.6);
+    // (on the ground: on the ground)
+    api.relaunch();
+    const g = api.state()!;
+    expect(api.fly("h145")).toBeNull();
+    const h = api.state()!;
+    expect([h.machine, h.onGround]).toEqual(["h145", true]);
+    expect(Math.hypot(h.lat - g.lat, h.lon - g.lon) * 111_000).toBeLessThan(1);
+    // (lost in the air: the other does not take its place there)
+    api.air({ lat: EDWARDS.lat, lon: EDWARDS.lon, h: 1500, hdg: 90, speed: 45 });
+    run.c.heliRun!.flight.lost = "rotor";
+    expect(api.fly("ec130")).toBeNull();
+    expect([api.state()!.onGround, api.state()!.lost]).toEqual([true, null]);
+  });
   test("left with none flown yet, nothing happens", () => {
     const { run } = parked();
     expect(() => run.c.heliLeave()).not.toThrow();
