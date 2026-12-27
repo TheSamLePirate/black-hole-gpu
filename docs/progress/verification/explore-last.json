@@ -27,10 +27,10 @@
    "failures": 0,
    "skipped": 0,
    "time": 0,
-   "at": "2026-12-27T01:55:11.316Z",
-   "rev": "6f9b83f87+changes",
+   "at": "2026-12-27T20:13:28.405Z",
+   "rev": "9595dc8f9",
    "failed": [],
-   "digest": "6878f9f79fe6aa0b",
+   "digest": "4de997a3d3e726a6",
    "inputs": 9
   },
   "machine.test.ts": {
