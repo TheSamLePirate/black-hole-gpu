@@ -82,6 +82,8 @@ import { sceneOthers } from "./game/others-between";
 import { CONSTELLATIONS, NAMED_STARS, type ChartFrame } from "./skychart";
 import { issAxes, issElements, issOrbit, issStart, issTrack, setIssElements, station } from "./system/iss";
 import { jwstAxes, jwstHaloLoop, jwstOrbit, jwstStart, jwstTrack } from "./system/jwst";
+import { launcherNow } from "./soho/launcher";
+import { launchEvents, rocketState } from "./system/soho-launch";
 import { sceneOf, sohoAxes, sohoCraft, sohoOrbit, sohoOrbitLoaded, sohoSpan, sohoStart, sohoTrack } from "./system/soho";
 import {
   defaultHaloAzM,
@@ -756,6 +758,13 @@ export function installBh(c: BhContext) {
           const now = sohoTrack.peek(sim.time);
           return now ? sohoCraft(now.X, sohoAxes(now.X, now.V, sim.time), sim.time) : null;
         },
+        /** its rocket now (soho/launcher.ts): its parts, held or let go, and their places in the probe's frame, its frost, its engines; undefined:
+         *  not there. `launch()`: the rocket's state (system/soho-launch.ts): mass, acceleration, height, speed; its flight's instants */
+        rocket: () => {
+          const now = sohoTrack.peek(sim.time);
+          return now ? launcherNow(now.X, sohoAxes(now.X, now.V, sim.time), sim.time) : undefined;
+        },
+        launch: () => ({ now: rocketState(sim.time), events: launchEvents() }),
         /** its flown trajectory is in, the span it covers [TDB s past J2000] */
         loaded: sohoOrbitLoaded,
         span: sohoSpan,

@@ -286,6 +286,7 @@ import { issAxes, issTrack, refreshIssElements, stationAngles } from "./system/i
 import { jwstAxes, jwstTrack } from "./system/jwst";
 import { SohoRenderer } from "./soho/renderer";
 import { SOHO_LOOK, type SohoLook } from "./soho/pose";
+import { launcherNow } from "./soho/launcher";
 import { sohoAxes, sohoCraft, sohoTrack } from "./system/soho";
 import { sunLeft } from "./system/sunshade";
 import { loadRingProfile, ringOpacitySums } from "./system/ring-profile";
@@ -12072,11 +12073,19 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     const A = sohoAxes(st.X, st.V, time);
     const at = this.probePlace(t, s, st.X, Xc, A, time, mR);
     if (!at) return;
+    const rocket = launcherNow(st.X, A, time);
+    if (rocket && !this.soho.launcherReady)
+      void this.soho
+        .prepareLauncher((u) => loading.fetch(u, "soho"))
+        .then(
+          () => this.invalidate(),
+          (e) => console.error("SOHO's rocket:", e),
+        );
     this.soho.encode(
       enc,
       t.hdr,
       t.sceneDepth,
-      { ...at, craft: sohoCraft(st.X, A, time), look: this.sohoLook },
+      { ...at, craft: sohoCraft(st.X, A, time), look: this.sohoLook, launcher: rocket },
       t.taau?.on ? t.taau.out : undefined,
     );
   }

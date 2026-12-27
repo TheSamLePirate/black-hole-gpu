@@ -3,6 +3,7 @@
 
 import type { Vec3 } from "../physics";
 import { cross, dot, len, unit } from "../math/vec3";
+import { LAUNCHER_PARTS, LAUNCHER_SLOTS, type LauncherPart } from "./launcher";
 import { ARRAY, HGA, partIndex, SOHO_LAYOUT, SOHO_PARTS, type SohoPart } from "./parts";
 
 /** What the visit asks of the model */
@@ -21,7 +22,7 @@ export const SOHO_LOOK: SohoLook = { explode: 0, shown: [], glow: 0, others: 1, 
 
 /** Floats per part: three rows of its placement (model → placed), its look */
 export const PART_FLOATS = 16;
-export const PARTS_FLOATS = PART_FLOATS * SOHO_PARTS.length;
+export const PARTS_FLOATS = PART_FLOATS * (SOHO_PARTS.length + LAUNCHER_SLOTS);
 
 type M = [Vec3, Vec3, Vec3, Vec3]; // the rotation's columns, the translation
 const ID: M = [
@@ -107,6 +108,16 @@ export function writeParts(u: Float32Array, o: number, craft: CraftPose, look: S
     u[b + 12] = on ? look.glow : 0;
     u[b + 13] = some && !on ? look.others : 1;
   });
+}
+
+/** The launcher's parts' block, after the probe's */
+export function writeLauncher(u: Float32Array, o: number, parts: readonly LauncherPart[]) {
+  for (const { piece, m } of parts) {
+    const b = o + PART_FLOATS * (SOHO_PARTS.length + LAUNCHER_PARTS.indexOf(piece));
+    for (let r = 0; r < 3; r++) u.set([m[0][r]!, m[1][r]!, m[2][r]!, m[3][r]!], b + 4 * r);
+    u[b + 12] = 0;
+    u[b + 13] = 1;
+  }
 }
 
 /** Where a part's centre is now [m, the probe's frame]: its label's place, the camera's aim */

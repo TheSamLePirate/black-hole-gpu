@@ -5,12 +5,14 @@
 // mesh), nothing drawn while it is under a pixel, all but the pipelines let go two minutes after it is left. Three levels of
 // detail by its size on the image; its 2048² map from the Sun drawn again only when the Sun or a part has moved in its own frame:
 // pointed at the Sun, never.
+import atlasUrl from "../../assets/soho/atlas.bin" with { type: "file" };
 import sohoUrl from "../../assets/soho/soho.bin" with { type: "file" };
 
 import { compositeMeshBox, MESH_STRIDE, MeshBox, meshBoxPass, meshBoxPipelines, sphereBox, sphereRadiusPx } from "../meshbox";
 import type { Vec3 } from "../physics";
-import { CENTAUR_REACH } from "./parts";
-import { type CraftPose, PARTS_FLOATS, type SohoLook, writeParts } from "./pose";
+import { LAUNCHER_GROUPS, LAUNCHER_PARTS, type LauncherPart } from "./launcher";
+import { CENTAUR_REACH, SOHO_PARTS } from "./parts";
+import { type CraftPose, PARTS_FLOATS, type SohoLook, writeLauncher, writeParts } from "./pose";
 
 const SHADOW = 2048;
 /** its least radius on the image to be drawn [px], for its own shadows, for its full mesh, for its middle one */
@@ -21,6 +23,9 @@ export const SOHO_LOD_PX = [150, 28] as const;
 export const SOHO_RELEASE_KM = 300_000;
 export const SOHO_RELEASE_S = 120;
 const SHADOW_REDRAW_RAD = 2e-4;
+/** how far the rocket reaches from the probe's origin [m]: its engines' exits; its half length, for its levels of detail */
+const LAUNCHER_REACH = 38;
+const LAUNCHER_HALF = 24;
 const HEAD = 48;
 const FLOATS = HEAD + PARTS_FLOATS;
 
@@ -40,6 +45,8 @@ export interface SohoView {
   /** its parts' state (system/soho.ts sohoCraft), what the visit shows of them */
   craft: CraftPose & { centaur: (NonNullable<CraftPose["centaur"]> & { burn: number }) | null };
   look: SohoLook;
+  /** its rocket, while it is there: its parts, the frost on its tank, its engines' thrust (0…1) */
+  launcher?: { parts: readonly LauncherPart[]; frost: number; burn: number };
 }
 
 interface Mesh {
@@ -66,6 +73,9 @@ export class SohoRenderer {
   preparing: Promise<void> | null = null;
   private gpu: Gpu | null = null;
   private mesh: Mesh | null = null;
+  /** its rocket's, fetched when it is first there */
+  private atlas: Mesh | null = null;
+  private atlasComing: Promise<void> | null = null;
   private shadowTex: GPUTexture | null = null;
   /** what the shadow map was drawn for: the Sun in the model's frame, its parts' places */
   private shadowSun: Vec3 | null = null;
@@ -131,13 +141,30 @@ export class SohoRenderer {
     })());
   }
 
-  private async loadMesh(get: (url: string) => Promise<Response>): Promise<Mesh> {
-    const r = await get(sohoUrl);
+  /** The rocket's mesh, once. */
+  prepareLauncher(get: (url: string) => Promise<Response> = fetch): Promise<void> {
+    if (this.atlas) return Promise.resolve();
+    return (this.atlasComing ??= (async () => {
+      try {
+        this.atlas = await this.loadMesh(get, true);
+      } finally {
+        this.atlasComing = null;
+      }
+    })());
+  }
+  get launcherReady() {
+    return !!this.atlas;
+  }
+
+  private async loadMesh(get: (url: string) => Promise<Response>, rocket = false): Promise<Mesh> {
+    const r = await get(rocket ? atlasUrl : sohoUrl);
     const buf = await new Response(r.body!.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
     const dv = new DataView(buf);
-    if (new TextDecoder().decode(new Uint8Array(buf, 0, 4)) !== "SOHM" || dv.getUint32(4, true) !== 2) throw new Error("bad SOHO mesh");
-    const n = dv.getUint32(8, true);
-    const reach = dv.getFloat32(12, true);
+    const [magic, version] = rocket ? ["SOHL", 1] : ["SOHM", 2];
+    if (new TextDecoder().decode(new Uint8Array(buf, 0, 4)) !== magic || dv.getUint32(4, true) !== version)
+      throw new Error("bad SOHO mesh");
+    const n = dv.getUint32(8, true) * (rocket ? dv.getUint32(12, true) : 1);
+    const reach = rocket ? LAUNCHER_REACH : dv.getFloat32(12, true);
     const levels = Array.from({ length: n }, (_, i) => ({ first: dv.getUint32(16 + 8 * i, true), count: dv.getUint32(20 + 8 * i, true) }));
     const h = 16 + 8 * n;
     const nv = dv.getUint32(h, true);
@@ -167,8 +194,10 @@ export class SohoRenderer {
   release() {
     if (this.preparing) return;
     const mesh = this.mesh;
+    const atlas = this.atlas;
     const shadow = this.shadowTex;
     this.mesh = null;
+    this.atlas = null;
     this.shadowTex = null;
     this.shadowSun = null;
     this.bind = null;
@@ -177,6 +206,8 @@ export class SohoRenderer {
     void this.device.queue.onSubmittedWorkDone().then(() => {
       mesh?.vbuf.destroy();
       mesh?.ibuf.destroy();
+      atlas?.vbuf.destroy();
+      atlas?.ibuf.destroy();
       shadow?.destroy();
     });
     this.stats.released++;
@@ -192,13 +223,18 @@ export class SohoRenderer {
     const H = hdr.height;
     const p = v.rel;
     // (its parts apart reach three metres further)
-    const own = mesh.reach + 0.1 + 3.4 * v.look.explode;
+    // (its rocket: the probe inside its fairing is not drawn; what has been let go is, as far as the sphere goes)
+    const K = this.atlas && v.launcher?.parts.length ? v.launcher : null;
+    const held = K?.parts.some((q) => q.held) ?? false;
+    const capped = K?.parts.some((q) => q.held && q.group === "fairing") ?? false;
+    const loose = K ? Math.max(0, ...K.parts.filter((q) => !q.held).map((q) => Math.hypot(...q.m[3]) + 45)) : 0;
+    const own = held ? LAUNCHER_REACH : mesh.reach + 0.1 + 3.4 * v.look.explode;
     // (the Centaur under it, or behind: the sphere drawn holds both; its shadows while they are one)
     const C = v.craft.centaur;
     const off = C ? Math.hypot(...C.at) : 0;
-    const R = C ? Math.max(own, off + CENTAUR_REACH) : own;
+    const R = Math.max(own, C ? off + CENTAUR_REACH : 0, loose);
     const dist = Math.hypot(...p);
-    const px = sphereRadiusPx(own, dist, H, v.tanH);
+    const px = sphereRadiusPx(held ? LAUNCHER_HALF : own, dist, H, v.tanH);
     if (px < SOHO_MIN_PX) return;
     const rect = sphereBox(p, R, W, H, v.tanH, v.aspect);
     if (!rect) return;
@@ -214,15 +250,26 @@ export class SohoRenderer {
     u.set([...v.sun, v.sunRadius], 12);
     // (the stars' light, a ten-thousandth of the Sun's in truth: raised as JWST's is, for the shaded side to read)
     u.set([...v.sunE, 0.02], 16);
-    u.set([...p, C && off < 30 ? R : own], 20);
+    u.set([...p, held ? own : C && off < 30 ? Math.max(own, off + CENTAUR_REACH) : own], 20);
     for (let r = 0; r < 3; r++) u.set([v.axes[0][r]!, v.axes[1][r]!, v.axes[2][r]!, p[r]!], 24 + 4 * r);
     u.set([...sunM, shadowed ? 1 : 0], 36);
-    u.set([shown ? shown.width / W : 1, C?.burn ?? 0, 0, 0], 40);
+    u.set([shown ? shown.width / W : 1, C?.burn ?? 0, K?.frost ?? 0, K?.burn ?? 0], 40);
     // (in the Earth's shadow the visit's light is dimmed to the night's: a share of the Sun's own, not of the exposure — the meter,
     // seeing it, would close on it, and the light follow)
     u.set([v.look.fill, (performance.now() / 1e3) % 3600, v.sunShare, (1 - v.sunShare) * NIGHT_FILL * v.sunE[1]], 44);
     this.stats.sunOnPicture = v.sunE[1] * v.pre;
     writeParts(u, HEAD, v.craft, v.look);
+    if (K) writeLauncher(u, HEAD, K.parts);
+    const rocket = (pass: GPURenderPassEncoder, level: number, all: boolean) => {
+      if (!K || !this.atlas) return;
+      pass.setVertexBuffer(0, this.atlas.vbuf);
+      pass.setIndexBuffer(this.atlas.ibuf, "uint32");
+      for (const q of K.parts) {
+        if (!all && !q.held) continue;
+        const s = this.atlas.levels[3 * LAUNCHER_GROUPS.indexOf(q.group) + level]!;
+        pass.drawIndexed(s.count, 1, s.first, 0, SOHO_PARTS.length + LAUNCHER_PARTS.indexOf(q.piece));
+      }
+    };
     const d = this.device;
     d.queue.writeBuffer(g.uniform, 0, u);
 
@@ -247,8 +294,9 @@ export class SohoRenderer {
         sp.setVertexBuffer(0, mesh.vbuf);
         sp.setIndexBuffer(mesh.ibuf, "uint32");
         const l = mesh.levels[0]!;
-        sp.drawIndexed(l.count, 1, l.first);
+        if (!capped) sp.drawIndexed(l.count, 1, l.first);
         if (C) sp.drawIndexed(mesh.levels[3]!.count, 1, mesh.levels[3]!.first);
+        rocket(sp, 1, false);
         sp.end();
         this.shadowSun = sunM;
         this.shadowParts.set(u.subarray(HEAD));
@@ -278,15 +326,19 @@ export class SohoRenderer {
     rp.setBindGroup(0, this.bind.g);
     rp.setVertexBuffer(0, mesh.vbuf);
     rp.setIndexBuffer(mesh.ibuf, "uint32");
-    rp.drawIndexed(l.count, 1, l.first);
+    if (!capped) rp.drawIndexed(l.count, 1, l.first);
     if (C) rp.drawIndexed(mesh.levels[3 + level]!.count, 1, mesh.levels[3 + level]!.first);
+    rocket(rp, level, true);
     rp.end();
     compositeMeshBox(d, enc, "soho composite", hdr, g.comp, g.uniform, box, bx, by);
     if (shown) compositeMeshBox(d, enc, "soho composite (shown)", hdr, g.comp, g.uniform, box, bx, by, { out: shown, k: shown.width / W });
     this.rect = [bx, by, box.w, box.h];
     this.stats.draws++;
     this.stats.level = level;
-    this.stats.triangles = l.count / 3;
+    this.stats.triangles =
+      ((capped ? 0 : l.count) +
+        (K && this.atlas ? K.parts.reduce((a, q) => a + this.atlas!.levels[3 * LAUNCHER_GROUPS.indexOf(q.group) + level]!.count, 0) : 0)) /
+      3;
   }
 
   /** The Sun or a part moved in its frame since the map was drawn */

@@ -103,4 +103,7 @@ export const KIND = {
   alodine: 13,
   foam: 14,
   bell: 15,
+  /** the launcher's: thin steel, frosted where the oxygen is; painted corrugations */
+  steel: 16,
+  ribbed: 17,
 } as const;

@@ -8,7 +8,9 @@ import { solarBody, solarState } from "./solar";
 
 /** The share of a disc of angular radius `a` left by one of radius `b`, their centres `d` apart (all in radians, small or not). */
 export function discLeft(a: number, b: number, d: number): number {
-  // (apart, or one within the other: the arcs' angles clamped give it too)
+  if (d + a <= b) return 0;
+  if (d >= a + b) return 1;
+  // (the small one within the large: the arcs' angles clamped give it too)
   const x = (d * d + a * a - b * b) / (2 * Math.max(d, 1e-15));
   const y = Math.sqrt(Math.max(0, a * a - x * x));
   const over = a * a * Math.acos(Math.min(1, Math.max(-1, x / a))) + b * b * Math.acos(Math.min(1, Math.max(-1, (d - x) / b))) - d * y;

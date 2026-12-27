@@ -25,10 +25,11 @@ struct U {
   row1: vec4f,
   row2: vec4f,
   lightM: vec4f,   // towards the Sun in the model frame; w: 1 its self-shadowing on, 0 off
-  comp: vec4f,     // x: the image shown's pixels a render pixel (meshbox.ts compositeMeshBox); y: the Centaur's engines' thrust, 0…1
+  comp: vec4f,     // x: the image shown's pixels a render pixel (meshbox.ts compositeMeshBox); y: the Centaur's engines' thrust, 0…1;
+                   // z: the frost on the Atlas's oxygen tank, 0…1; w: its own engines' thrust
   more: vec4f,     // x: the visit's fill light (share of the Sun's), y: the time [s]; z: the Sun's share the Earth leaves; w: the fill light's own
                    //    strength in its shadow (tracer units)
-  parts: array<Part, 29>,
+  parts: array<Part, 37>,   // the probe's 29, then its launcher's 8 (soho/launcher.ts)
 };
 
 @group(0) @binding(0) var<uniform> u: U;
@@ -74,10 +75,13 @@ fn project(q: vec3f) -> vec4f {
   return vec4f(nb * q.z, z, q.z);
 }
 
+// (the launcher's parts are drawn by their instance: one Castor's mesh for four, one half of the fairing for two)
+fn slotOf(part: u32, instance: u32) -> u32 { return select(min(part, 28u), min(instance, 36u), instance > 28u); }
+
 @vertex
-fn vs(v: VIn) -> VOut {
+fn vs(v: VIn, @builtin(instance_index) inst: u32) -> VOut {
   var o: VOut;
-  let i = min(v.part.x, 28u);
+  let i = slotOf(v.part.x, inst);
   let m = place(i, v.p, 1.0);
   let nm = place(i, v.n.xyz, 0.0);
   o.p = toCam(m, 1.0);
@@ -101,8 +105,8 @@ fn lightClip(q: vec3f) -> vec3f {
 }
 
 @vertex
-fn shadowVs(v: VIn) -> @builtin(position) vec4f {
-  return vec4f(lightClip(place(min(v.part.x, 28u), v.p, 1.0)), 1.0);
+fn shadowVs(v: VIn, @builtin(instance_index) inst: u32) -> @builtin(position) vec4f {
+  return vec4f(lightClip(place(slotOf(v.part.x, inst), v.p, 1.0)), 1.0);
 }
 
 fn shadowAt(q: vec3f, n: vec3f, turn: f32) -> f32 {
@@ -302,6 +306,33 @@ fn fs(in: VOut) -> FOut {
       f0 = 0.03;
     }
     case 15u: { rough = 0.7; }
+    case 16u: {
+      // the Atlas's tank, thin steel: bright, drawn lengthwise; the frost the oxygen makes of the night's moist air, from station 12 up,
+      // its foot ragged, run down in streaks
+      let around = atan2(in.q.z, in.q.y);
+      let far = 1.0 - smoothstep(0.02, 0.2, px);
+      let run = noised(vec3f(around * 9.0, in.q.x * 0.22, 3.0)).x;
+      let fine = noised(in.q * vec3f(7.0, 16.0, 16.0)).x * far;
+      metal = 1.0;
+      rough = 0.17 + 0.05 * run;
+      base *= 1.0 + 0.10 * noised(vec3f(around * 40.0, in.q.x * 0.6, 1.0)).x * far;
+      let foot = -25.4 - 1.6 * run - 0.5 * fine;
+      let white = u.comp.z * smoothstep(foot - 0.5, foot + 0.7, in.q.x) * (0.86 + 0.14 * run + 0.10 * fine);
+      let k = clamp(white, 0.0, 1.0);
+      base = mix(base, vec3f(0.74, 0.77, 0.80), k);
+      metal = 1.0 - k;
+      rough = mix(rough, 0.85, k);
+      slope = k * 0.05 * noised(in.q * 21.0).yzw * (1.0 - smoothstep(0.15, 0.5, px * 21.0));
+    }
+    case 17u: {
+      // painted skin on its stringers: a wave every 7 cm round
+      let around = atan2(in.q.z, in.q.y) * 90.0;
+      let r = max(length(in.q.yz), 0.1);
+      let keep = 1.0 - smoothstep(0.5, 2.0, 90.0 * px / r);
+      let s = 0.35 * keep * sin(around);
+      slope = vec3f(0.0, -in.q.z, in.q.y) / r * s;
+      rough = 0.55;
+    }
     default: { rough = 0.55; }
   }
   if (any(slope != vec3f(0.0))) {
@@ -357,10 +388,13 @@ fn fs(in: VOut) -> FOut {
     col += (albedo / PI + spec * F) * (E * u.more.z + u.more.w) * nk * fill * mix(0.55, 1.0, sky);
   }
   // the inside of a bell while its engine burns: the throat white, the wall red towards its end (hydrogen's flame itself is not seen)
-  if (in.kind.x == 15u && u.comp.y > 0.0) {
-    let deep = clamp((in.q.x + 11.6) / 1.75, 0.0, 1.0);
+  let push = select(u.comp.y, u.comp.w, in.kind.y > 28u);
+  if (in.kind.x == 15u && push > 0.0) {
+    // (the Centaur's; the Atlas's own bells, deeper down the rocket: kerosene's)
+    let atlas = in.kind.y > 28u;
+    let deep = select(clamp((in.q.x + 11.6) / 1.75, 0.0, 1.0), clamp((in.q.x + 37.4) / 2.2, 0.0, 1.0), atlas);
     let hot = mix(vec3f(0.55, 0.10, 0.02), vec3f(1.0, 0.72, 0.45), deep * deep) * (0.25 + 5.0 * deep * deep * deep);
-    col += hot * u.comp.y * E.y * mix(3.2e-5, 0.05, u.more.z);
+    col += hot * push * E.y * mix(3.2e-5, 0.05, u.more.z);
   }
   // the part shown: its edges drawn in light; the others held back
   col *= look.y;

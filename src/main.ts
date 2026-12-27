@@ -13207,7 +13207,9 @@ async function main() {
       const vc = camera.viewController();
       const craft = camera.piloting ? camera.geoNow() : null;
       const view = vc === camera && camera.piloting ? craft : vc.geoNow();
-      const F = trafficFocus.update({ on: settings.traffic && !titleScreen.isOpen, craft, view });
+      // (SOHO's visit goes through 1995 to 2026: none of today's traffic in it)
+      const traffic = settings.traffic && sohoTour.visit.mode === "off";
+      const F = trafficFocus.update({ on: traffic && !titleScreen.isOpen, craft, view });
       const here = trafficFocus.here;
       camera.trafficAt = here ? { lat: here.lat, lon: here.lon, alt: here.alt, airR: F?.airR } : null;
       trafficFeed.delay = settings.trafficDelay ?? 0;
@@ -13231,9 +13233,10 @@ async function main() {
           if (short.length) trafficFeed.backfill(short.slice(0, 6));
         }
       }
-      trafficFeed.tick(now / 1000, F, settings.traffic);
+      trafficFeed.tick(now / 1000, F, traffic);
       {
         const live =
+          traffic &&
           trafficFeed.status === "live" &&
           trafficFeed.attribution.length > 0 &&
           (trafficFeed.planes.size > 0 || trafficFeed.ships.size > 0);
@@ -13257,7 +13260,9 @@ async function main() {
       viewOverlay.trafficMarks =
         !replay.active && !titleScreen.isOpen
           ? [
-              ...(settings.traffic ? [...camera.trafficOverlay(u.fAlt, vc, viewEye()), ...camera.seaOverlay(u.fSpd, vc)] : []),
+              ...(settings.traffic && sohoTour.visit.mode === "off"
+                ? [...camera.trafficOverlay(u.fAlt, vc, viewEye()), ...camera.seaOverlay(u.fSpd, vc)]
+                : []),
               ...camera.carrierOverlay(u.fSpd, vc),
             ]
           : [];

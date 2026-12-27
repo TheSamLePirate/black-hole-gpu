@@ -34,8 +34,9 @@ export const stationX = (s: number) => s - 37.46;
 /** Radii [m]: the tanks, the fairing, a Castor; how far a Castor's axis stands from the rocket's, how far from ±z each pair opens [rad] */
 export const RADIUS = { tank: 1.525, fairing: 2.12, srb: 0.51, srbAt: 2.22, srbSpread: (20 * Math.PI) / 180 };
 export const SRB_LENGTH = 11.28;
-/** Its engines' exits [m, station and offsets]: the two boosters on ±y, the sustainer between them, the Castors about ±z */
-export const srbAngle = (k: number) => (k < 2 ? 1 : -1) * (Math.PI / 2) + (k % 2 ? 1 : -1) * RADIUS.srbSpread * (k < 2 ? 1 : -1);
+/** Its engines' exits [m, station and offsets]: the two boosters on ±y, the sustainer between them, the Castors about ±z, the two pairs lit together
+ *  (0 and 2, 1 and 3) each across the rocket */
+export const srbAngle = (k: number) => ((k < 2 ? 1 : -1) * Math.PI) / 2 + (k === 0 || k === 2 ? -1 : 1) * RADIUS.srbSpread;
 
 const G0 = 9.80665;
 /** The masses [kg]. The lift-off's total is NASA's; what is left of it once the published masses are taken is the empty Atlas, shared

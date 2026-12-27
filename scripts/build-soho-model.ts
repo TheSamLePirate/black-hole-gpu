@@ -19,10 +19,8 @@ import {
   bakeSky,
   box,
   cable,
-  cells,
   cross,
   disc,
-  dot,
   frame,
   hash,
   ix,
@@ -31,7 +29,6 @@ import {
   mats,
   mul,
   sheet,
-  sub,
   surface,
   tube,
   unit,
@@ -40,6 +37,7 @@ import {
   vn,
   vp,
 } from "./soho/mesh";
+import { onSkin, type Pt, quad, stroke, word } from "./soho/lettering";
 import { ARRAY, FLOOR, HGA, KIND, partIndex, type SohoPart } from "../src/soho/parts";
 
 // ------------------------------------------------------------------------------------ the materials
@@ -1069,6 +1067,32 @@ const CENTAUR_FROM = ix.length;
     ],
     128,
   );
+  // its marks, the same on its two sides (KSC-95PC-1746): the maker's name down the foam, going on over the interstage; the Atlas's blue mark,
+  // spelled in flat shapes; the flight's number, on both sides of it
+  for (const side of [0, 180]) {
+    const DEG = Math.PI / 180;
+    const paint = (col: V) => hard("centaur", KIND.foam, col);
+    const on = (a: number, st = 0) => onSkin((side + a) * DEG, st, () => 1.545);
+    word(paint([0.17, 0.17, 0.12]), on(23), "LOCKHEED", [-0.2, 32.78], 0.34, 0.062, { down: 0.467, wide: 0.36 });
+    for (const a of [-41, 51]) word(paint([0.2, 0.18, 0.1]), on(a), "121", [-0.31, 29.12], 0.4, 0.05, { wide: 0.16, gap: 0.08 });
+    const mark = on(-22, 31.85);
+    const blue = paint([0.11, 0.17, 0.52]);
+    const px = (x: number, y: number): Pt => [(x - 188) / 141, (424 - y) / 146];
+    quad(blue, mark, [px(116, 430), px(180, 430), px(191, 310), px(150, 312)], 0.004);
+    quad(blue, mark, [px(186, 430), px(222, 430), px(209, 312), px(196, 310)], 0.004);
+    quad(blue, mark, [px(214, 430), px(272, 430), px(272, 405), px(216, 404)], 0.0046);
+    // (its foot, in lines that thin out)
+    for (let i = 0; i < 7; i++) {
+      const y = 441 + 15 * i;
+      const w = (7.5 - 0.8 * i) / 141;
+      const s = 1.2 * i;
+      for (const [a, b] of [
+        [114 - s, 176 - s],
+        [186, 270 - s],
+      ] as const)
+        stroke(blue, mark, [px(a, y), px(b, y)], w, 0.004);
+    }
+  }
   // the cable tunnel and the hydrogen's lines down its side
   box(foam, [c(4.35), 0, 1.6], [2.5, 0.11, 0.07], { r: 0.03 });
   tube(bare, [c(1.9), 0.55, 1.5], [c(7.0), 0.55, 1.5], 0.045, 14);

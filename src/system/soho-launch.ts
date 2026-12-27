@@ -22,6 +22,11 @@ export const PAD_FROM_MS = LAUNCH_MS - 3 * 3600e3;
 
 export const PIECES = ["castor0", "castor1", "castor2", "castor3", "package", "fairingP", "fairingM", "atlas"] as const;
 export type Piece = (typeof PIECES)[number];
+/** The probe is still inside its fairing at that date */
+export const underFairing = (ms: number) => {
+  const e = launchEvents();
+  return !!e && ms < LAUNCH_MS + e.fairing * 1e3;
+};
 export type LaunchEvent = "beco" | "package" | "fairing" | "seco" | "part" | "mes1" | "meco1";
 const EVENTS: LaunchEvent[] = ["beco", "package", "fairing", "seco", "part", "mes1", "meco1"];
 /** How each piece turns once it is let go: about which of its axes (the probe's frame), how fast [rad/s], about which station and offsets [m];

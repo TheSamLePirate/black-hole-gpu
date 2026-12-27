@@ -328,9 +328,9 @@ export class SohoVisit {
     this.host.look(this.lookNow());
     this.version++;
   }
-  /** The camera before the probe at a date (UTC ms); false: before it was in space. */
+  /** The camera before the probe at a date (UTC ms); false: before its rocket stood on its pad. */
   goDate(ms: number): boolean {
-    if (this.mode === "off" || !(ms >= SOHO_T.meco1)) return false;
+    if (this.mode === "off" || !(ms >= SOHO_T.meco1 || this.host.probe(sceneOf(ms)))) return false;
     this.hold();
     this.host.clock(ms, 1);
     this.host.look(this.lookNow());

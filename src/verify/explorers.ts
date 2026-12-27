@@ -283,7 +283,16 @@ export const EXPLORERS: readonly ExplorerEntry[] = [
     title:
       "La visite de SOHO : chaque suite de ses actions — chapitres, pause, caméra libre, instruments, dates, sortie —, le jeu rendu (SOHO-1…8)",
     lot: "SO8",
-    guards: ["src/soho/visit.ts", "src/soho/chapters.ts", "src/soho/instruments.ts", "src/soho/pose.ts", "src/system/soho.ts"],
+    guards: [
+      "src/soho/visit.ts",
+      "src/soho/chapters.ts",
+      "src/soho/instruments.ts",
+      "src/soho/pose.ts",
+      "src/system/soho.ts",
+      "src/system/soho-launch.ts",
+      "src/soho/launcher.ts",
+      "src/soho/atlas.ts",
+    ],
   },
   {
     // (26 Dec 2026, docs/PLAN-NAVETTE-HELICOPTERES.md N10)

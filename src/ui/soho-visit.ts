@@ -17,6 +17,7 @@ import { eventAt, SOHO_EVENTS } from "../soho/timeline";
 import { type SohoVisit, solarNorth, standAt } from "../soho/visit";
 import { sceneOf, SOHO_T, sohoAxes, sohoCraft, sohoOrbit } from "../system/soho";
 import { M_METRES, solarState, utcOf } from "../system/solar";
+import { underFairing } from "../system/soho-launch";
 import { onEscape } from "./keys";
 import { h } from "./kit";
 import { Z } from "./layers";
@@ -636,7 +637,8 @@ export class SohoVisitUi {
     const v = this.visit;
     const st = sohoOrbit(time);
     const e = v.eyeAt(time);
-    if (!st || !e) return;
+    // (inside its fairing: nothing of it to be named yet)
+    if (!st || !e || underFairing(utcOf(time))) return;
     const F = standAt("probe", st, time);
     const A = sohoAxes(F.O, F.V, time);
     const craft = sohoCraft(F.O, A, time);
