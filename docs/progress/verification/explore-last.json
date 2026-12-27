@@ -528,18 +528,13 @@
   "heli-explore.test.ts": {
    "file": "heli-explore.test.ts",
    "tests": 13,
-   "failures": 1,
+   "failures": 0,
    "skipped": 0,
-   "time": 254.26,
-   "at": "2026-12-27T15:38:56.676Z",
-   "rev": "4d422b4a3",
-   "failed": [
-    {
-     "name": "a HOTAS: its stick banks it, its lever's middle holds the height, up it climbs; in the other ways the lever is the blades' pitch",
-     "message": ""
-    }
-   ],
-   "digest": "8ad69393fd973390",
+   "time": 257.72,
+   "at": "2026-12-27T15:44:12.783Z",
+   "rev": "fb1b4dbca",
+   "failed": [],
+   "digest": "8244c82c3f1ab4d0",
    "inputs": 33
   }
  }
