@@ -368,8 +368,10 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
   aucune cause nouvelle, comme avant. Banc : partie 1 de `heli`, 206 verdicts sur 206 identiques à l'ancien, 20 min au lieu de 25, dont
   8 passées sur un mutant qui boucle sans fin (arrêté depuis au temps de son test). Le run 52132394882 avait échoué sur les 30 min de
   `flight-explore`, rien trouvé.
-- Limites : le temps de la CI à huit machines n'est pas encore mesuré ; le score complet de `heli` est en cours. Les autres domaines du
-  banc gardent l'ancienne manière.
+- Score de `heli` (18:58 à Paris) : **771 défauts vus sur 822, 93,8 %** (seuil 90 % ; 76,2 % au dernier score complet, sur 345 mutants d'un code
+  plus ancien). Les parties 1 à 3 viennent de l'ancien banc ; leurs survivants et la partie 4 rejugés par le nouveau, les nouveaux
+  tests compris : 323 mutants en 25 min 34, pendant que `flight-explore` passait deux fois à côté.
+- Limites : les autres domaines du banc gardent l'ancienne manière.
 - Suite : lire le temps du premier run, reprendre les durées des fichiers (`--learn`), le score de `heli`.
 
 ### 2026-12-27 15:40 UTC — Le Soleil d'une orbite, l'horizon qui clignote, la première image d'une coupe ; les hélicoptères au frais (§7, §8, §19)
