@@ -1,5 +1,8 @@
 import { expect, test } from "bun:test";
-import { type RadioLine, schedule, voiceFor } from "./e2e/lib/radio-voices";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { layRadio, type RadioLine, schedule, voiceFor } from "./e2e/lib/radio-voices";
 
 // The airport film's radio said after the capture (VIDEOS-PROMO §10): one voice a crew for the whole film, the tower's its own; one
 // speaker at a time on the frequency; nothing begun past the film's end.
@@ -26,4 +29,24 @@ test("one speaker at a time: a line waits for the one before and a breath; none 
   // (frame 30 is 1.25 s — the pilot speaks until 4 s, a breath: 4.35 s)
   expect(s[1]!.at).toBeCloseTo(4.35, 6);
   expect(s[2]!.at).toBe(10);
+});
+
+// (the CI's runner has no ffmpeg)
+const FF = Bun.which("ffmpeg") ?? "/opt/homebrew/bin/ffmpeg";
+test.skipIf(!existsSync(FF))("the film's sound goes on after the last line said, to its own end", () => {
+  const dir = mkdtempSync(join(tmpdir(), "radio-"));
+  try {
+    const tone = (f: number, s: number, file: string) =>
+      Bun.spawnSync([FF, "-y", "-loglevel", "error", "-f", "lavfi", "-i", `sine=frequency=${f}:sample_rate=48000:duration=${s}`, file]);
+    tone(110, 6, join(dir, "game.wav"));
+    tone(900, 1, join(dir, "line.wav"));
+    expect(layRadio(FF, join(dir, "game.wav"), [{ file: join(dir, "line.wav"), at: 1 }], join(dir, "out.wav"))).toBeNull();
+    const s = (a: string[]) => Bun.spawnSync([FF.replace(/ffmpeg$/, "ffprobe"), "-v", "error", ...a, join(dir, "out.wav")]).stdout;
+    expect(Number(s(["-show_entries", "format=duration", "-of", "csv=p=0"]).toString())).toBeCloseTo(6, 1);
+    // (and it is heard there, not padded with silence)
+    const end = Bun.spawnSync([FF, "-ss", "5", "-i", join(dir, "out.wav"), "-af", "volumedetect", "-f", "null", "-"]).stderr.toString();
+    expect(Number(/mean_volume: (-?[\d.]+)/.exec(end)?.[1])).toBeGreaterThan(-40);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

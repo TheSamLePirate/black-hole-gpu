@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 27 déc. 10:30 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 27 déc. 14:00 UTC)
 
 **Navette spatiale (25 déc., dans `main` depuis le 27 déc.)** — l'orbiteur est dans le jeu et à l'écran-titre : en orbite, soute ouverte ou
 fermée, et il **plane de Mach 2,5 à l'arrêt** avec une aérodynamique tirée des essais en soufflerie de la NASA (Edwards, KSC ; parachute). Elle **revient
@@ -39,6 +39,10 @@ boosters largués à 2 min, extinction à 8 min 25, réservoir largué, orbite �
 qui dérive au vent, flammes qui éclairent la fumée, le pas et la mer, de jour comme de nuit, pour 1,0 à 3,5 ms de GPU (M1 Max). **Il se regarde comme à la télévision** : vingt caméras sur l'horloge, le son en retard de son trajet,
 les anneaux de vapeur à Mach 1, les nuages éclairés par les flammes. **Un moteur perdu ne perd plus la navette** : retour à Kennedy avec demi-tour moteurs
 allumés, traversée jusqu'à Istres, Morón ou l'Afrique de l'Ouest, un seul tour de la Terre pour rentrer à White Sands, ou orbite basse, au choix du guidage ou de l'équipage ; ce retour se vole aussi à la main, sur l'anneau, jusqu'à la piste. **Deux non plus** : elle plane vers une piste de la côte, ou ses sept occupants sautent en parachute. Ses écrans suivent chaque phase, du compte à l'arrêt. **Elle s'amarre à l'ISS** : le tour complet sous la station, le contact à 3 cm/s, en automatique, à la main ou filmé. **Son bras prend Hubble** et le pose dans la soute, en automatique ou à la main. Sa mécanique s'entend, sa rentrée rougeoie au nez et aux bords d'attaque. **Elle s'apprend en cinq leçons et se joue en cinq missions. Elle part de Kennedy, s'amarre à l'ISS et rentre se poser, en un seul vol.** Vue de dehors, elle ne coûte pas plus que l'A320. Plus aucun fichier GPL v3. Plan : [navette puis hélicoptères](docs/PLAN-NAVETTE-HELICOPTERES.md).
+
+**« ATLANTIS », le film (27 déc.)** — le documentaire de la navette est monté : 4 min 08, 31 plans, du pas de tir à l'arrêt, en HDR10 et en SDR, avec sa musique, sa radio et ses chiffres
+sourcés à la NASA. L'exposition d'un film suit maintenant le temps du film, et les images mal dessinées sont trouvées et remplacées au montage. Deux défauts du jeu vus au passage et non
+corrigés : le Soleil qui clignote dans la soute près de l'ISS, le ciel à moitié dessiné sur quelques images du lancement à l'aube. Mode d'emploi : [VIDEOS-PROMO](docs/VIDEOS-PROMO.md) §14.
 
 **Hélicoptère H145 (27 déc.)** — son poste est complet : trois écrans, deux navigateurs tactiles, 182 commandes qui agissent, le relief coloré par la hauteur ; il
 décolle, suit un plan de vol au-dessus du relief et se pose tout seul. Il se pilote : physique du rotor tenue aux chiffres d'Airbus et de l'EASA, quatre
@@ -347,6 +351,22 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-27 14:00 UTC — « ATLANTIS », le documentaire de la navette ; l'exposition des films sur leur propre horloge (§19)
+
+- Contribution à la destination : la navette montrée d'un bout à l'autre, du pas de tir à l'arrêt, par les caméras et les autopilotes du jeu ; un outil de film qui voit ses propres
+  défauts.
+- Réalisé : le film monté en HDR10 et en SDR, 4 min 08, 31 plans, six chapitres (`scripts/media/promo-shuttle.e2e.test.ts`, `this-is-earth-montage.ts --film atlantis`, `montage-sound.ts`).
+  Allumage, décollage, plage, Mach 1, main du bras, plané et arrondi refilmés. Chaque légende a sa source NASA ([plan](docs/PLAN-VIDEOS-PROMO.md)) ; une seule corrigée.
+  **L'exposition d'un film suit désormais le temps du film** (`tests/e2e/lib/film-exposure.ts`) : le jeu la règle sur l'horloge de la page, croyait la vue immobile entre deux images et
+  sautait d'un cran d'un coup. **Les images isolées mal dessinées sont trouvées et remplacées** (`scripts/media/film-mend.ts`). Le son d'un film à radio ne s'arrête plus avec la
+  dernière phrase (`layRadio`). `scripts/remote.ts` ouvre sa propre connexion : deux envois étaient restés bloqués sans un mot.
+- Preuves : chaque image du film monté passée au détecteur, chaque coupe relue avec ses voisines, puis une image par seconde ; son mesuré à −16,8 LUFS, crête −1,3 dBFS, jusqu'au générique. Tests : `film-mend`, `radio-voices`, `director-promo` (témoins positifs et négatifs). Rendus lus dans `cuts.json`
+  ([films-rendus](docs/progress/reglages-machines/films-rendus.md)). [Planche](docs/progress/promo/atlantis-2026-12-27.jpg).
+- Limites : **deux défauts du jeu vus au passage, non corrigés**. Dans la soute avant l'amarrage, le Soleil manque sur 18 images de 144 (remplacées au montage). Au lancement à l'aube, en 1080p, quelques images ont la moitié haute du ciel non redessinée, toujours les mêmes ; cause non trouvée, et le jeu peut l'avoir. À l'échelle de rendu
+  0,5, les étincelles sous les tuyères n'ont ni halo ni couleur. Les films rendus avant ce jour gardent les marches d'exposition. La dernière version du réalisateur (un pas de plus à la
+  coupe des caméras du jeu) est testée sur sa page simulée, pas encore en rendu.
+- Suite : la réponse de Sam sur le film, et sur sa mise en ligne (les MP4 ne sont pas dans le dépôt).
 
 ### 2026-12-27 12:40 UTC — D'un hélicoptère à l'autre en vol, pour de vrai ; l'exposition des lancements ; les pilotes du H145 (§7, §19)
 
