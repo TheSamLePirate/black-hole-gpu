@@ -68,6 +68,7 @@ export const CURRENT_UI_GRAPH: UiGraph = {
     "telescope-open",
     "title-open",
     "topbar-hidden",
+    "touch-flight",
   ],
   menus: [
     // Title sub-screens

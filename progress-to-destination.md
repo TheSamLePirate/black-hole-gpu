@@ -365,7 +365,7 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
     faisait ni monter ni descendre un hélicoptère. Sur tablette, la carte et les crédits couvraient aussi le levier et un bouton, pour tous les appareils.
   - **N34** (`src/shuttle/alignment.ts`, `src/controller/startrack.ts`, `src/shuttle/du/{align,rms}.ts`) : la plate-forme dérive et se recale sur deux
     étoiles ; le bras va au point tapé ; le vent porte les parachutes ; quatre pages de calculateur (SPEC 21, 22, 94, 169).
-- Preuves : `tests/heli-*.test.ts` ; HELI-17 (226 états, 1 365 transitions) et ses deux témoins ; domaine de mutation `heli-aids` (son score :
+- Preuves : `tests/heli-*.test.ts` ; HELI-17 (226 états, 1 365 transitions) et ses deux témoins ; domaine de mutation `heli-aids`, 75 défauts semés sur 77 vus (97,4 % ;
   `docs/progress/verification/`) ; e2e `heli-aids` 4 sur 4 dans le jeu à Kennedy (M1 Max) : moteurs coupés à 330 m au-dessus des bois, revenu seul se poser sur la piste ou le
   long d'elle à 1,2–1,5 m/s, quatre fois sur quatre. Autorotation tirée au sort : 36 cas sur 36 posés entiers.
 - Limites / transitions restantes : moteurs coupés sans vitesse entre 20 et 150 m, l'appareil est perdu (zone interdite des vrais) ; dans un bois sans clairière à portée,
