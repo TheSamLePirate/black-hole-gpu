@@ -372,7 +372,9 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
   plus ancien). Les parties 1 à 3 viennent de l'ancien banc ; leurs survivants et la partie 4 rejugés par le nouveau, les nouveaux
   tests compris : 323 mutants en 25 min 34, pendant que `flight-explore` passait deux fois à côté.
 - Limites : les autres domaines du banc gardent l'ancienne manière.
-- Suite : lire le temps du premier run, reprendre les durées des fichiers (`--learn`), le score de `heli`.
+- CI mesurée (run 52148266666, `317da47d2`) : **17 min 04 de l'envoi au site publié** (les tests 7 à 14 min selon la machine), contre
+  65 min pour le run 52120260015 une fois sorti de la file ; les 1 725 fichiers de tests passés, chacun une fois. Les durées des fichiers reprises de ce run.
+- Suite : marquer `covered` les autres domaines longs du banc, leurs verdicts comparés d'abord.
 
 ### 2026-12-27 15:40 UTC — Le Soleil d'une orbite, l'horizon qui clignote, la première image d'une coupe ; les hélicoptères au frais (§7, §8, §19)
 

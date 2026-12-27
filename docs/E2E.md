@@ -810,7 +810,8 @@ already going (they end on their own; their logs stay in `remote-results/dash/`)
   file at each mutant, so an edit during a run shifted the later mutants of that file: 9 false survivors.
 - **The CI runs the unit suite on eight machines** (27 Dec 2026, the job « tests » of `pages.yml`): `bun scripts/test-parts.ts k/8`
   deals the files by their time (`docs/progress/verification/test-times.json`; a file not in it counts half a second, so a new
-  test needs nothing). On one machine, 173 min of tests took 56 min before each deployment. When the parts drift apart, read the
+  test needs nothing). On one machine, 173 min of tests took 56 min before each deployment; on eight, 14 min for the slowest
+  (run 52148266666, 17 min from the push to the site). When the parts drift apart, read the
   times again from a run: `gh run download <run> -p 'junit-*' -D <dir>` then `bun scripts/test-parts.ts --learn <dir>`.
 - **The aircraft's explorer runs in four processes** (`tests/verify/flight-explore-parts.ts`): its worlds, its flights to their end
   and its probes do not know each other. 141 s on the M1 Max alone, 775 s before among the others, the same edges and causes. In one
