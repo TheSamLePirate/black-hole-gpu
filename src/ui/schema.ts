@@ -3,6 +3,7 @@ import { CLOUD_DETAILS, CLOUD_FORMS, OUR_TARGETS, SOHO_SCENE, type Settings } fr
 import { SOLAR_BODIES } from "../system/solar";
 import { LANDSCAPES } from "../system/landscapes";
 import { MOUNTS } from "../mounts";
+import { isHeli } from "../vessels";
 import { AGENT_MODELS } from "../ai/openrouter";
 import { AURA_VOICES, type AuraVoice } from "../audio/aura-voices";
 import { voiceHint } from "../i18n/fr-voices";
@@ -3827,6 +3828,35 @@ export const SCHEMA: ControlDef[] = [
     enabled: (s) => s.ship && s.vessel !== "f35" && s.vessel !== "a320",
     help: "The spacecraft's electricity (a battery fed by its generators, drawn by its systems, thrusters and wheels — flat, no thrusters and no wheels), its crew's oxygen (0.84 kg a person a day) and its CO₂ scrubbers counted, their alarms on the HUD.",
     keywords: "consumables battery power oxygen life support scrubber co2 spacecraft",
+  },
+  {
+    key: "heliAssist",
+    type: "choice",
+    section: "game",
+    group: "Helicopters",
+    label: "Help",
+    style: "segmented",
+    effect: "none",
+    enabled: (s) => s.ship && isHeli(s.vessel),
+    help: "How much a helicopter helps, kept from one flight to the next. Hover held: the stick asks a speed, let go it stays; stopped, it holds its place and its height by itself — the easiest. Attitude held: the stick asks a bank, let go it comes back level. Damped: only its turns are calmed. Bare: the sticks are the blades, nothing helps. The key F goes to the next one.",
+    keywords: "helicopter assistance difficulty beginner easy hover autopilot stabilisation sas attitude h145 ec130",
+    options: [
+      { value: "gtc", label: "Hover held", hint: "Hands off, it stays where it is" },
+      { value: "att", label: "Attitude held", hint: "Hands off, it comes back level" },
+      { value: "sas", label: "Damped", hint: "Its turns calmed, nothing held" },
+      { value: "off", label: "Bare", hint: "To be flown all the time" },
+    ],
+  },
+  {
+    key: "heliProtect",
+    type: "toggle",
+    section: "game",
+    group: "Helicopters",
+    label: "Helicopter protections",
+    effect: "none",
+    enabled: (s) => s.ship && isHeli(s.vessel),
+    help: "With the hover held, the helicopter clears the ground, the trees and the buildings ahead by itself: it climbs, or slows down where the slope is too steep. Slower than 20 km/h it comes down where you want. And when no engine turns any more, it flies its own way down — the autorotation — and lands; the stick still turns it. Off: all of it is yours.",
+    keywords: "helicopter protection terrain avoidance ground collision autorotation engine failure safety easy",
   },
   {
     key: "shuttleEngineer",

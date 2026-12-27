@@ -297,6 +297,11 @@ function helpOf(id: string): { why: string; todo: string } {
         why: t("No engine turns the rotor: only the air going up through it does."),
         todo: t("Lever down, 120 km/h ahead; near the ground raise the nose to slow down, then the lever to cushion the touch."),
       };
+    case "heli-fall":
+      return {
+        why: t("No engine turns the rotor: only the air going up through it does."),
+        todo: t("It flies itself down and lands: turn it with the stick towards a clear field, touch nothing else."),
+      };
     case "heli-oei":
       return {
         why: t("One engine only: enough to fly level, not to hover this heavy."),
@@ -378,11 +383,15 @@ function heliAlerts(h: NonNullable<AlertInput["heli"]>, add: (id: string, level:
   if (T.oil && h.nr > 0.5) add("heli-oil", "warning", t("GEARBOX OIL PRESSURE"));
   if (flying && T.heavy) add("heli-hydraulics", "warning", t("HYDRAULICS LOST"));
   if (flying && T.generators === 0) add("heli-battery", "caution", t("ON THE BATTERY ALONE"));
-  if (flying && h.nr < (on ? LIMITS.nrMin : LIMITS.nrOffMin)) add("heli-rotor", "warning", tf("LOW ROTOR {0} %", Math.round(h.nr * 100)));
+  // (its own autorotation spends the rotor's last turns on the touch: no alarm of that)
+  if (flying && (!h.fall || h.fall === "glide") && h.nr < (on ? LIMITS.nrMin : LIMITS.nrOffMin))
+    add("heli-rotor", "warning", tf("LOW ROTOR {0} %", Math.round(h.nr * 100)));
   if (flying && h.wet && h.agl < 12 && h.climb < 0 && !h.armed && !(h.floats > 0))
     add("heli-water", "caution", t("WATER — FLOATS NOT ARMED"));
   if (flying && h.ring > 0.45) add("heli-ring", "warning", t("VORTEX RING"));
-  if (flying && on === 0)
+  if (flying && on === 0 && h.fall)
+    add("heli-fall", "warning", h.engines.length > 1 ? t("BOTH ENGINES OUT — IT LANDS ITSELF") : t("ENGINE OUT — IT LANDS ITSELF"));
+  else if (flying && on === 0)
     add("heli-dead", "warning", h.engines.length > 1 ? t("BOTH ENGINES OUT — AUTOROTATE") : t("ENGINE OUT — AUTOROTATE"));
   else if (on === 1 && h.engines.length > 1) add("heli-oei", "caution", tf("ENGINE {0} OUT", h.engines[0] ? 2 : 1));
   if (flying && on > 0 && h.over > 1.04) add("heli-torque", "caution", tf("TORQUE {0} %", Math.round(Math.max(...h.torque) * 100)));

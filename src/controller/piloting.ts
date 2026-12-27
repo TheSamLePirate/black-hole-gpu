@@ -1066,6 +1066,7 @@ function pilotInput(this: CameraController, pad: ReturnType<GamepadInput["poll"]
   i.pitch = clamp(i.pitch + t.pitch, -1, 1);
   i.yaw = clamp(i.yaw + t.yaw, -1, 1);
   i.roll = clamp(i.roll + t.roll, -1, 1);
+  i.throttle = clamp(i.throttle + (t.climb ?? 0), -1, 1);
   const J = this.jetPadOut;
   if (J) {
     // the F-35's pad (input/jetpad.ts): the left stick pitch and roll, the bumpers the rudder, the triggers the

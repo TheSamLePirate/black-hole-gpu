@@ -74,6 +74,7 @@ export const PLAYER_MENU: PlayerGroup[] = [
     title: { fr: "Pilotage", en: "Flying" },
     keys: ["flightMode", "turnRate", "gyroscopes", "autoGear", "gearForgiving", "crashSpeed", "wind", "damage", "antigrav"],
   },
+  { tab: "game", title: { fr: "Hélicoptères", en: "Helicopters" }, keys: ["heliAssist", "heliProtect"] },
   {
     tab: "game",
     title: { fr: "F-35", en: "F-35" },

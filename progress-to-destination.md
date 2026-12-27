@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 27 déc. 17:40 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 27 déc. 19:55 UTC)
 
 **Navette spatiale (25 déc., dans `main` depuis le 27 déc.)** — l'orbiteur est dans le jeu et à l'écran-titre : en orbite, soute ouverte ou
 fermée, et il **plane de Mach 2,5 à l'arrêt** avec une aérodynamique tirée des essais en soufflerie de la NASA (Edwards, KSC ; parachute). Elle **revient
@@ -50,7 +50,8 @@ niveaux d'aide, stationnaire tenu à moins de 60 cm dans le jeu, croisière, vir
 alertes. **Il travaille (H5)** : caisse au crochet, sauveteur au treuil, douze pannes, un projecteur qui éclaire le vrai sol la nuit, comme désormais les phares de l'A320 et du F-35.
 Cours : [VOL-HELICOPTERES](docs/VOL-HELICOPTERES.md). **Il se pose partout (H6)** : toits, pont d'un porte-avions en route, eau avec ses flotteurs ; arbres, murs et navires cassent son rotor.
 **Il a son école et ses secours (H7)** : cinq leçons, puis un alpiniste sur la Mer de Glace, un naufragé au large de Porquerolles, une randonneuse de nuit dans les calanques,
-treuillés et ramenés, notés sur 100.
+treuillés et ramenés, notés sur 100. **Il est facile (H9)** : une roue à lui, T pour le stabiliser, retour, aérodrome et tour d'un lieu en un choix, le relief évité tout seul,
+et l'atterrissage sans moteurs volé par l'appareil lui-même.
 
 **Hélicoptère EC130 (27 déc., H8 ; mode speed depuis 11:50 UTC, décision de Sam)** — le second hélicoptère, de tourisme, à une turbine et un rotor qui tourne dans l'autre sens. Il vole sur la physique du H145, sans une
 ligne dupliquée ; son poste est à gauche : sept cadrans à aiguilles, tableau d'alarmes, VEMD, navigateur, radio, transpondeur, disjoncteurs, 122 commandes. L'école se vole avec lui ;
@@ -351,6 +352,26 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-27 19:55 UTC — Les hélicoptères faciles à piloter (H9) ; la navette se recale sur les étoiles (N34) (§7, §19)
+
+- Contribution à la destination : l'expérience complète (§19) — un appareil difficile que chacun peut piloter — et des lois de vol à leur place :
+  le contrôleur décide, l'affichage et la roue lisent.
+- Réalisé :
+  - **H9** (`src/controller/heliaids.ts`, `src/heli/{nav,afcs}.ts`, `src/ui/heliwheel.ts`, `src/ui/hud/helihud.ts`) : une roue et un affichage à eux ; T
+    stabilise ; retour au départ, aérodrome le plus proche, tour d'un lieu ; relief, arbres et bâtiments dégagés pendant qu'on pilote ; autorotation volée
+    et posée toute seule vers la bande la plus dégagée à portée ; carte tactique ; deux réglages (`heliAssist`, `heliProtect`) ; `__bh.heli`, TARS, FR et EN.
+  - **Deux défauts d'avant corrigés** : repasser en stationnaire tenu en plein piqué gardait le nez en bas jusqu'au sol ; sur un écran tactile, le levier ne
+    faisait ni monter ni descendre un hélicoptère. Sur tablette, la carte et les crédits couvraient aussi le levier et un bouton, pour tous les appareils.
+  - **N34** (`src/shuttle/alignment.ts`, `src/controller/startrack.ts`, `src/shuttle/du/{align,rms}.ts`) : la plate-forme dérive et se recale sur deux
+    étoiles ; le bras va au point tapé ; le vent porte les parachutes ; quatre pages de calculateur (SPEC 21, 22, 94, 169).
+- Preuves : `tests/heli-*.test.ts` ; HELI-17 (226 états, 1 365 transitions) et ses deux témoins ; domaine de mutation `heli-aids` (son score :
+  `docs/progress/verification/`) ; e2e `heli-aids` 4 sur 4 dans le jeu à Kennedy (M1 Max) : moteurs coupés à 330 m au-dessus des bois, revenu seul se poser sur la piste ou le
+  long d'elle à 1,2–1,5 m/s, quatre fois sur quatre. Autorotation tirée au sort : 36 cas sur 36 posés entiers.
+- Limites / transitions restantes : moteurs coupés sans vitesse entre 20 et 150 m, l'appareil est perdu (zone interdite des vrais) ; dans un bois sans clairière à portée,
+  il finit dans les arbres. La recherche de terrain lit les arbres par morceaux (tout d'un coup : 21 ms sur M1 Max dans un bois ; par morceaux : non mesuré). iPad réel : non essayé, l'écran
+  tactile est émulé par Chrome.
+- Suite : les mêmes entrées en un choix pour la navette (du pas de tir à l'orbite, à l'ISS, retour et atterrissage).
 
 ### 2026-12-27 17:40 UTC — Les preuves plus vite : la CI sur huit machines, le grand explorateur du vol en quatre processus, le banc de mutation par lignes
 

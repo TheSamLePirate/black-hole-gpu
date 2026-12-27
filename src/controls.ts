@@ -47,6 +47,7 @@ import { installPiloting } from "./controller/piloting";
 import { installComputer } from "./controller/computer";
 import { installFleet } from "./controller/fleet";
 import { installDroneFlight } from "./controller/droneflight";
+import { installHeliAids } from "./controller/heliaids";
 import { installHeliFlight } from "./controller/heliflight";
 import { installDroneLesson } from "./controller/dronelesson";
 import { installHeliTask } from "./controller/helitask";
@@ -404,8 +405,8 @@ export class CameraController {
   dockInfo: DockInfo | null = null;
   /** let go of the station, not yet clear of the port */
   undocking = false;
-  /** the touch screen's flight controls (ui/touchflight.ts), −1…1: read with the keys */
-  readonly touchInput = { pitch: 0, yaw: 0, roll: 0 };
+  /** the touch screen's flight controls (ui/touchflight.ts), −1…1: read with the keys (`climb`: a helicopter's lever, sprung) */
+  readonly touchInput: { pitch: number; yaw: number; roll: number; climb?: number } = { pitch: 0, yaw: 0, roll: 0 };
   /** Pilot messages (autopilot engaged, impossible manoeuvre…) for the app to show. */
   onPilotMessage?: (text: string) => void;
   /** a click in the F-35's cockpit (ndc): on its panoramic display, a touch — true: taken (main.ts) */
@@ -1952,6 +1953,7 @@ installComputer(CameraController);
 installFleet(CameraController);
 installDroneFlight(CameraController);
 installHeliFlight(CameraController);
+installHeliAids(CameraController);
 installHeliTask(CameraController);
 installDroneRace(CameraController);
 installDroneLesson(CameraController);

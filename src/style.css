@@ -1601,6 +1601,8 @@ body.hide-ui .fl-root > :not(.fl-warn) { display: none; }
 .fl-root[data-craft="jet"] :is(.fl-target, .fl-orbit), .fl-root[data-craft="jet"] .fl-cockpit > :not(.fl-hubcard) { display: none !important; }
 /* the Ranger's nose radar on in the air: its scope in the orbit panel's corner */
 .fl-root[data-craft="nose"] .fl-orbit { display: none !important; }
+/* (a helicopter: its height, its speed are on its own display — hud/helihud.ts) */
+.fl-root.heli .fl-tel { display: none !important; }
 .fl-root[data-view="bare"]:not(.mapview) .fl-cockpit > :not(.fl-hubcard) { display: none !important; }
 /* the Shuttle's flight deck: the card at the top right, its displays left clear */
 body:not(.mobile) .fl-root.deck-shuttle:not(.mapview) .fl-cockpit { left: auto; right: 14px; top: 74px; bottom: auto; transform: none; }
@@ -2412,6 +2414,15 @@ body.has-topbar #sky-pop, body.piloting #sky-pop { top: calc(var(--tb-bottom, 52
 .tf-thrk { position: absolute; top: 6px; left: 0; right: 0; text-align: center; font: 700 11px var(--hud-font); letter-spacing: 0.14em; color: rgba(214, 226, 242, 0.7); }
 .tf-thrv { position: absolute; bottom: 6px; left: 0; right: 0; text-align: center; font: 600 11px var(--mono); color: #fff; text-shadow: 0 1px 3px #000; }
 
+/* (flown by the fingers: the data's credits beside the lever and its buttons, not on them) */
+body.touch-flight .hud-rail-br { right: calc(150px + env(safe-area-inset-right)); }
+/* (no keys to tell of) */
+body.touch-flight .kh { display: none; }
+/* (a tablet: the map in that corner lifted over the lever and the buttons — it lay on them, 27 Dec 2026) */
+@media (min-width: 901px) { body.touch-flight:not(.mobile) .fl-root:not(.mapview) > .fl-right { bottom: calc(186px + env(safe-area-inset-bottom)); width: min(var(--map-w, 282px), 206px); }
+  body.touch-flight:not(.mobile) .fl-root:not(.mapview) .fl-right :is(.gt-stage, .jm-stage, .m3-stage) { height: min(var(--map-h, 196px), 140px); }
+  body.touch-flight:not(.mobile) .fl-root:not(.mapview) .fl-maptabs button { padding-inline: 1px; font-size: 9px; letter-spacing: 0; } }
+
 /* ================================================================ phones (ui/mobile.ts: body.mobile)
    A touch screen with a phone's short side, held either way. The settings in a round button top right;
    flying, the mission bar across the top (two lines upright), the tapes smaller between it and the touch
@@ -2714,6 +2725,7 @@ body.mobile.portrait .tf-right { right: calc(14px + env(safe-area-inset-right));
   background: rgba(8, 12, 20, 0.88); color: #e4eaf2; font: 10px/1.3 Inter, sans-serif;
 }
 .scenery-credit[hidden] { display: none; }
+/* (flown by the fingers: beside the lever and its buttons, not on them) */
 .eots-head-exit {
   position: fixed;
   top: calc(var(--tb-bottom, 52px) + 10px);

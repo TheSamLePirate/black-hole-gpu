@@ -1,0 +1,98 @@
+{
+ "domain": "heli-aids",
+ "text": "the helicopters' aids: controller/heliaids.ts (heliRecover, heliHome, heliField, heliTour, tourOn, stripOn, shieldOn, heliHelp, helpOn, heliGuard), heli/nav.ts (keepClear, tourStep, glidesTo, stripCost, clearStrip), heli/afcs.ts fallen (its autorotation flown by itself)",
+ "date": "2026-12-27T19:51:41.347Z",
+ "commit": "51054dd8d",
+ "dirty": true,
+ "host": "MacBook-Pro-de-olivier",
+ "mutants": 78,
+ "killed": 69,
+ "score": 0.8846,
+ "threshold": 0.9,
+ "verify": [
+  "bun test --bail tests/heli-aids.test.ts",
+  "env HELI_DEPTH=3 bun test --bail tests/verify/heli-explore.test.ts -t HELI-17"
+ ],
+ "equivalent": [
+  {
+   "id": "guard-disabled:controller/heliaids.ts:232:shieldOn:v < KEEP.from",
+   "file": "src/controller/heliaids.ts",
+   "line": 232,
+   "why": "keepClear asks nothing under that speed either: the guard only spares it the look at the ground"
+  }
+ ],
+ "survivors": [
+  {
+   "id": "guard-disabled:controller/heliaids.ts:43:heliRecover:!F",
+   "file": "src/controller/heliaids.ts",
+   "line": 43,
+   "op": "guard-disabled",
+   "before": "!F",
+   "after": "false"
+  },
+  {
+   "id": "statement-removed:controller/heliaids.ts:48:heliRecover:this.heliApOff();",
+   "file": "src/controller/heliaids.ts",
+   "line": 48,
+   "op": "statement-removed",
+   "before": "this.heliApOff();",
+   "after": ";"
+  },
+  {
+   "id": "guard-disabled:controller/heliaids.ts:66:heliHome:!R || !this.flownHeli()",
+   "file": "src/controller/heliaids.ts",
+   "line": 66,
+   "op": "guard-disabled",
+   "before": "!R || !this.flownHeli()",
+   "after": "false"
+  },
+  {
+   "id": "guard-disabled:controller/heliaids.ts:73:heliField:!F",
+   "file": "src/controller/heliaids.ts",
+   "line": 73,
+   "op": "guard-disabled",
+   "before": "!F",
+   "after": "false"
+  },
+  {
+   "id": "guard-disabled:controller/heliaids.ts:229:shieldOn:!F.state.engines.some(Boolean)",
+   "file": "src/controller/heliaids.ts",
+   "line": 229,
+   "op": "guard-disabled",
+   "before": "!F.state.engines.some(Boolean)",
+   "after": "false"
+  },
+  {
+   "id": "guard-disabled:controller/heliaids.ts:251:heliHelp:!R || !this.flownHeli()",
+   "file": "src/controller/heliaids.ts",
+   "line": 251,
+   "op": "guard-disabled",
+   "before": "!R || !this.flownHeli()",
+   "after": "false"
+  },
+  {
+   "id": "statement-removed:heli/afcs.ts:255:fallen:A.guide = null;",
+   "file": "src/heli/afcs.ts",
+   "line": 255,
+   "op": "statement-removed",
+   "before": "A.guide = null;",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:heli/afcs.ts:257:fallen:A.place = null;",
+   "file": "src/heli/afcs.ts",
+   "line": 257,
+   "op": "statement-removed",
+   "before": "A.place = null;",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:heli/afcs.ts:258:fallen:A.height = null;",
+   "file": "src/heli/afcs.ts",
+   "line": 258,
+   "op": "statement-removed",
+   "before": "A.height = null;",
+   "after": ";"
+  }
+ ]
+}

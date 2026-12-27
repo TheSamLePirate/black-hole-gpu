@@ -9,7 +9,7 @@ import { cameraFrame } from "../camera";
 import { criticalCurveDirections, projectLook } from "../shadow";
 import { BODY_NAMES } from "../targeting";
 import { shipToCamera } from "../mounts";
-import { VESSELS } from "../vessels";
+import { isHeli, VESSELS } from "../vessels";
 import { lookOf, type ChartFrame } from "../skychart";
 import { drawChartLabels } from "./skylabels";
 import { drawTelescope, type ReticleStyle, type TelescopeView } from "./telescope";
@@ -721,7 +721,8 @@ export class ViewOverlay {
     const rw = this.camera.piloting ? this.camera.runwayView() : null;
     if (rw && rw.agl < 20e3) return null;
     // (the F-35 flown: no body to aim at — its radar and its own symbology mark what matters)
-    if (this.camera.piloting && this.settings.vessel === "f35") return null;
+    // (a helicopter: the same — a planet is not where it goes)
+    if (this.camera.piloting && (this.settings.vessel === "f35" || isHeli(this.settings.vessel))) return null;
     const v = this.camera.lockView();
     if (!v || !v.dir.every(Number.isFinite)) return null;
     return { v: { ...v, colour: v.colour || BODY_COLOURS[v.id as Target] || "" }, alpha };

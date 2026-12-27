@@ -1583,6 +1583,32 @@ const HELI_DOMAIN: Domain = {
   ],
 };
 
+/** What makes the helicopters easy (docs/PLAN-NAVETTE-HELICOPTERES.md H9, 27 Dec 2026). */
+const HELI_AIDS_DOMAIN: Domain = {
+  id: "heli-aids",
+  text:
+    "the helicopters' aids: controller/heliaids.ts (heliRecover, heliHome, heliField, heliTour, tourOn, stripOn, shieldOn, heliHelp, helpOn, " +
+    "heliGuard), heli/nav.ts (keepClear, tourStep, glidesTo, stripCost, clearStrip), heli/afcs.ts fallen (its autorotation flown by itself)",
+  threshold: 0.9,
+  equivalent: {
+    "shieldOn:v < KEEP.from": "keepClear asks nothing under that speed either: the guard only spares it the look at the ground",
+  },
+  covered: true,
+  verify: [
+    ["bun", "test", "--bail", "tests/heli-aids.test.ts"],
+    ["env", "HELI_DEPTH=3", "bun", "test", "--bail", "tests/verify/heli-explore.test.ts", "-t", "HELI-17"],
+  ],
+  mutants: (read) => [
+    ...["heliRecover", "heliHome", "heliField", "heliTour", "tourOn", "stripOn", "shieldOn", "heliHelp", "helpOn", "heliGuard"].flatMap(
+      (f) => stepMutants(read, "src/controller/heliaids.ts", f, { continuous: /./ }),
+    ),
+    ...["keepClear", "tourStep", "glidesTo", "stripCost", "clearStrip"].flatMap((f) =>
+      stepMutants(read, "src/heli/nav.ts", f, { continuous: /./ }),
+    ),
+    ...stepMutants(read, "src/heli/afcs.ts", "fallen", { continuous: /./ }),
+  ],
+};
+
 /** The sound (docs/AUDIO.md « Preuves », 23 Dec 2026): the mixer, the console, the alarms, the engine's own books. */
 const SOUND_DOMAIN: Domain = {
   id: "sound",
@@ -1763,6 +1789,7 @@ export const DOMAINS: Domain[] = [
   SCANNER_DOMAIN,
   SOHO_DOMAIN,
   HELI_DOMAIN,
+  HELI_AIDS_DOMAIN,
   GUIDANCE_DOMAIN,
   ESCAPE_DOMAIN,
   MISSIONS_DOMAIN,

@@ -29,7 +29,9 @@ import { drawApproach } from "../../world/approach-draw";
 import { fieldShown, fieldsNearCached } from "../../world/runways";
 import { drawApproachHud, drawSpaceHud, drawSpaceScope, type ApproachHudInfo, type SpaceHudInfo } from "./kindhud";
 import { t, tf } from "../../i18n";
-import { isHeli } from "../../vessels";
+
+import { geoidN } from "../../system/geoid-grid";
+import { drawHeliHud } from "./helihud";
 import { heldCode, keyLabel, layout } from "../../input/bindings";
 
 /** The phase lets this element show (hud/declutter.ts — none given: all). */
@@ -121,7 +123,7 @@ export interface SymInfo {
   /** the flown craft's docking port's axis (camera coordinates): the COAS's boresight */
   dockBore?: number[] | null;
   /** the helicopter flown (controller/heliflight.ts heliNow): where a free fall would end is not where it goes */
-  heli?: { task: ReturnType<import("../../controls").CameraController["heliTaskState"]> } | null;
+  heli?: import("./helihud").HeliInfo | null;
   /** a spacecraft's own panel (game/craftpanel.ts) */
   craftPanel?: import("../../game/craftpanel").CraftPanel | null;
   /** the designation cursor on the HUD's scope (input/tdc.ts): its place, a share of the scope's radius (x right, y up) */
@@ -694,7 +696,8 @@ export function drawSymbology(F: SymFrame) {
   }
 
   // ---- the bank scale: fixed to the craft, its pointer to the sky's up
-  if (up && pilotView && s.hudBank && !F.compact && on(F, "bank")) {
+  // (a helicopter's horizon says it: no arc across its picture)
+  if (up && pilotView && s.hudBank && !F.compact && !i.heli && on(F, "bank")) {
     const X: V3 = [S[0]![0]!, S[1]![0]!, S[2]![0]!],
       Y: V3 = [S[0]![1]!, S[1]![1]!, S[2]![1]!];
     // (> 0 banked right: the left wing — the ship's +x — high)
@@ -748,8 +751,12 @@ export function drawSymbology(F: SymFrame) {
   if (F.future && F.density < 2) drawFuture(F, F.future, pr, stroke, text, inside);
 
   // ---- approach and landing: the runway, the vertical landing's scope and cues
-  if (F.runway && s.hudRunway && on(F, "runway") && !F.outside && F.density < 2) drawRunway(F, F.runway, pr, stroke, text, inside);
-  if (i.surface && !i.surface.landed && s.hudHover && on(F, "hover") && !F.outside && F.density < 2 && !F.compact)
+  // (a helicopter lands where it wants: no runway's box; its own speed, height, power and drift — ui/hud/helihud.ts)
+  if (F.runway && !i.heli && s.hudRunway && on(F, "runway") && !F.outside && F.density < 2)
+    drawRunway(F, F.runway, pr, stroke, text, inside);
+  if (i.heli && !F.film && pilotView && on(F, "hover"))
+    drawHeliHud({ ctx, W, H, dpr, compact: !!F.compact, top: F.top }, i.heli, unitsFor(s), i.heli.h - geoidUnder(i.heli), stroke, text);
+  else if (i.surface && !i.surface.landed && s.hudHover && on(F, "hover") && !F.outside && F.density < 2 && !F.compact)
     drawHover(F, i.surface, up, pr, stroke, text, inside);
   // ---- the powered landing's point: where the autopilot lands, the stick moving it (the LPD)
   if (i.lpd?.dir && !F.outside && F.density < 2) drawLpd(F, i.lpd, pr, stroke, text, inside);
@@ -871,14 +878,14 @@ export function drawSymbology(F: SymFrame) {
   // (the spacecraft's sensors — PLAN-RADAR-AAA RD4 —: its scope on its LVLH axes)
   if (F.kind === "space" && pilotView && !F.compact && i.spacePic && s.f35Radar !== false)
     drawSpaceScope({ ctx, W, H, dpr }, i.spacePic, String(s.target), text);
-  if (F.kind === "approach" && pilotView && i.surface && !(helmet && jet)) {
+  if (F.kind === "approach" && pilotView && i.surface && !i.heli && !(helmet && jet)) {
     const mls = F.runway?.mls;
     drawApproachHud(
       { ctx, W, H, dpr, units: s.units === "imperial" ? "aviation" : "metric" },
       {
         radar: i.surface.alt,
         vs: i.surface.vVert,
-        gear: isHeli(s.vessel) ? null : (i.gear ?? null),
+        gear: i.gear ?? null,
         el: mls?.elIn ? mls.el : null,
         az: mls?.azIn ? mls.az : null,
         landed: !!i.surface.landed,
@@ -891,7 +898,7 @@ export function drawSymbology(F: SymFrame) {
 
   // ---- the orbital markers the view lacked: radial, normal
   // (not for the F-35: an orbit's directions mean nothing to it — its flight path marker is the air's)
-  if (s.hudMarkers && on(F, "markers") && !i.avionics) {
+  if (s.hudMarkers && on(F, "markers") && !i.avionics && !i.heli) {
     const r = 11 * dpr;
     // (the target: the lock's ring, name, distance and edge arrow already — targethud.ts)
     for (const k of ["radialOut", "radialIn", "normal", "antinormal"] as const) {
@@ -905,7 +912,7 @@ export function drawSymbology(F: SymFrame) {
   }
 
   // ---- what leaves the screen: an arrow at its edge, its glyph beside it
-  if (s.hudEdge && on(F, "edge") && !i.avionics) {
+  if (s.hudEdge && on(F, "edge") && !i.avionics && !i.heli) {
     const m = 46 * dpr;
     // (the retrograde too when the prograde is off the screen as well — turned side-on, as before a
     // deorbit burn: the way to either end of the flight path)
@@ -2247,6 +2254,8 @@ function drawChallenge(
   }
 }
 
+/** the sea's height over the ellipsoid where a helicopter is [m] */
+const geoidUnder = (h: { lat: number; lon: number }) => geoidN((h.lat * Math.PI) / 180, (h.lon * Math.PI) / 180);
 /** A helicopter's lesson or rescue (controller/helitask.ts): its title, its step, what it asks; its marks at its end. */
 function drawHeliTask(
   F: SymFrame,

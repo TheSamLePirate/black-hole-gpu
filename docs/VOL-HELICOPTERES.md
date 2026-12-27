@@ -5,7 +5,7 @@ L'**Airbus H145** est un hélicoptère de secours biturbine de 3,8 t : rotor de 
 est un hélicoptère de tourisme de 2,5 t, à une turbine et trois pales : sa leçon est la onzième, tout le reste est commun. Ils volent sur la
 vraie Terre (WGS84). La **partie I** est le cours, la **partie II** la référence du code.
 
-*Rédigé le 27 décembre 2026 (UTC), lots H0 à H3 de [PLAN-NAVETTE-HELICOPTERES](PLAN-NAVETTE-HELICOPTERES.md). Les recettes des leçons 1 à
+*Rédigé le 27 décembre 2026 (UTC), lots H0 à H9 de [PLAN-NAVETTE-HELICOPTERES](PLAN-NAVETTE-HELICOPTERES.md). Les recettes des leçons 1 à
 3 et 5 sont celles que volent `tests/e2e/heli.e2e.test.ts` et `tests/heli-flight.test.ts`, celles de la leçon 11 `tests/e2e/heli-ec130.e2e.test.ts`
 et `tests/heli-ec130*.test.ts`. Le code fait foi.*
 
@@ -30,6 +30,24 @@ Pour les avions : [VOL-AVIONS](VOL-AVIONS.md) ; les vaisseaux : [VOL-VAISSEAUX](
 
 - **⌫** coupe les automatismes : l'autopilote et le vol vers un lieu s'arrêtent, le stationnaire tenu passe en assiette tenue, et le
   levier est à vous.
+
+- **Perdu ? Touche T.** Il se remet à plat, s'arrête et tient sa place, d'où qu'il soit : penché, en piqué, de nuit.
+- **Tab ouvre la roue** : tout ce qu'il sait faire, en français, rangé par ce qu'on veut (voler tout seul, travailler, l'école).
+
+## Le plus simple : quatre gestes
+
+1. **U** : il décolle et tient sa place.
+2. **Tab › Voler tout seul** : l'aérodrome le plus proche, le retour au départ, le plan de vol, un tour autour d'un lieu.
+3. **Z S A E** quand vous voulez piloter : il vous rend la main aussitôt. Lâchez : il garde sa vitesse, ou sa place à l'arrêt.
+4. **F7** : il choisit une place libre et se pose.
+
+Pendant que vous pilotez, avec le stationnaire tenu, **ses protections veillent** (réglage « Protections de l'hélicoptère », ou Tab › Aide au pilotage) :
+
+- **le relief, les arbres et les bâtiments devant** : il monte à temps, ou ralentit s'il ne peut pas. L'affichage le dit. Sous 30 km/h environ, rien ne vous
+  retient : vous vous posez où vous voulez ;
+- **les moteurs coupés** : il descend seul en autorotation, tourne vers le terrain le plus dégagé qu'il puisse atteindre, cabre et se pose sur ses patins. Votre manche
+  le tourne ailleurs si vous préférez. Moteurs coupés entre 20 et 150 m sans vitesse, il ne peut rien : c'est la zone interdite des vrais hélicoptères. Dans une
+  forêt sans clairière à portée, il finit dans les arbres.
 
 ## Leçon 1 — Décoller et tenir le stationnaire
 
@@ -56,7 +74,7 @@ Pour les avions : [VOL-AVIONS](VOL-AVIONS.md) ; les vaisseaux : [VOL-VAISSEAUX](
 - **L'anneau tourbillonnaire** : descendre vite, sans vitesse, moteur en puissance, c'est tomber dans son propre souffle. L'alarme
   « ANNEAU TOURBILLONNAIRE » s'allume. Manche en avant pour en sortir ; tirer sur le levier aggrave la chute.
 - **Un moteur en panne** : il vole encore en palier à 120 km/h, mais ne tient plus le stationnaire à pleine charge.
-- **Les deux moteurs** : levier en bas tout de suite, 120 km/h. L'air qui remonte à travers le rotor l'entraîne (autorotation, environ
+- **Les deux moteurs** : avec les protections, il se pose seul (plus haut). Sans elles, ou à l'exercice : levier en bas tout de suite, 120 km/h. L'air qui remonte à travers le rotor l'entraîne (autorotation, environ
   10 m/s de descente). Près du sol, cabrer, puis lever le levier pour amortir.
 
 ## Leçon 5 — Le laisser voler
@@ -69,7 +87,10 @@ Pour les avions : [VOL-AVIONS](VOL-AVIONS.md) ; les vaisseaux : [VOL-VAISSEAUX](
 4. **ù** (' en QWERTY) en vol : il tient le cap, la vitesse et l'altitude qu'il a. Chaque axe est indépendant : pencher le manche lui reprend le cap,
    le pousser la vitesse, bouger le levier l'altitude. **ù** de nouveau : il lâche tout. Haut, lourd ou lent, il monte à ce que donne le moteur : le
    levier attend que le rotor ait repris ses tours.
-5. Toucher une commande pendant un vol vers un lieu vous le rend aussitôt ; il garde la vitesse qu'il a.
+5. **Tab › Voler tout seul › Tourner autour** : un cercle de 400 m à droite ou à gauche, ou de 60 m, le nez vers le lieu, pour regarder ou filmer. Il tient le cercle
+   malgré le vent et passe au-dessus du relief.
+6. **Aérodrome le plus proche** et **Revenir au départ** : il y va et s'y pose. Parti d'un navire, il y revient où qu'il soit.
+7. Toucher une commande pendant un vol vers un lieu vous le rend aussitôt ; il garde la vitesse qu'il a.
 
 ## Leçon 6 — Le poste de pilotage
 
@@ -184,6 +205,8 @@ l'autre garde la place et la vitesse.
 | Palonnier | Q D | LB · RB | la torsion ou les pédales |
 | Levier | ↑ ↓ | RT · LT | la manette des gaz ; en stationnaire tenu, son milieu tient la hauteur |
 | Niveau d'aide | F | A | une touche |
+| Stabiliser : à plat, arrêté, tenu | T | — | une touche |
+| La roue : tout ce qu'il sait faire | Tab | la roue des avions | — |
 | Portes coulissantes (sous 110 km/h) | ⇧B | X | une touche |
 | Décoller seul · se poser seul | U · F7 | — | une touche |
 | Autopilote : tenir, lâcher | ù (' en QWERTY) | Menu | une touche |
@@ -206,6 +229,9 @@ __bh.heli.takeoff();             // jusqu'au stationnaire, 12 m
 __bh.heli.go({ lat: 45.93, lon: 6.87, name: "Hôpital", land: true }); // il y va seul, s'y pose (hover : la hauteur au-dessus)
 __bh.heli.ap({ hdg: 270, ias: 55, alt: 1800 });  // cap °, vitesse air m/s, et un seul de alt (sur la mer), vs, crht (sur le sol)
 __bh.heli.land(); __bh.heli.plan(); __bh.heli.apOff();
+__bh.heli.recover(); __bh.heli.home(); __bh.heli.field(); // stabilisé ; au départ ; à l'aérodrome le plus proche, posé
+__bh.heli.tour({ r: 400 }); __bh.heli.tour({ lat: 48.858, lon: 2.294, facing: true, r: 200 }); __bh.heli.tour(null); // autour d'un lieu ; lâché
+__bh.heli.protect(false);        // ses protections (réglage heliProtect) ; state().shield, state().fall : ce qu'elles font
 __bh.heli.hook("bucket"); __bh.heli.drop();       // une charge au crochet, lâchée
 __bh.heli.hoist("out");           // out · stop · in · cut
 __bh.heli.ship("ford"); __bh.heli.floats();         // sur le porte-avions ; ses flotteurs (interrupteur « floats » d'abord)
@@ -225,7 +251,9 @@ __bh.heli.fail("tail"); __bh.heli.failures(); __bh.heli.search();
 | `src/heli/machine.ts`, `machines.ts` | ce qu'est un hélicoptère pour le vol (`HeliMachine`) ; les deux. Aucune physique n'est dupliquée : `turn` dit le sens du rotor |
 | `src/heli/trim.ts` | l'équilibre en vol stabilisé, les inerties |
 | `src/heli/afcs.ts` | les quatre niveaux d'aide (`gtc`, `att`, `sas`, `off`), les modes supérieurs de l'autopilote (`hdg`, `ias`, `alt`, `vs`, `crht`), la protection du couple et du régime rotor |
-| `src/heli/nav.ts` | le vol vers un lieu : monter, suivre le relief à 60 m, ralentir (0,7 m/s²), s'arrêter, se poser |
+| `src/heli/nav.ts` | le vol vers un lieu : monter, suivre le relief à 60 m, ralentir (0,7 m/s²), s'arrêter, se poser ; le relief dégagé devant (`keepClear`) ; le tour d'un lieu (`tourStep`) ; la descente sans moteurs vers la bande la plus dégagée (`clearStrip` : un virage, puis la ligne droite, 24 chemins essayés par image) |
+| `src/controller/heliaids.ts` | ce qui le rend facile : `heliRecover`, `heliHome`, `heliField`, `heliTour`, ses protections (`shieldOn`, `stripOn`), l'aide gardée d'un vol à l'autre |
+| `src/ui/heliwheel.ts`, `src/ui/hud/helihud.ts` | sa roue ; son affichage : vitesse et puissance, hauteur et montée, dérive vue de dessus, qui le pilote et où |
 | `src/heli/systems.ts` | ses interrupteurs (une table), son courant, son carburant, ses moteurs, ses voyants |
 | `src/heli/line.ts` | ce qui pend : élingue du crochet (1 600 kg, 10 m), câble du treuil (272 kg, 90 m, 1 m/s) ; pendule, vent, souffle du rotor, sol, traction rendue à l'appareil |
 | `src/heli/world.ts` | ce qu'il rencontre d'autre que le sol : le disque du rotor contre un arbre, un mur, un mât ; les toits et les ponts où il tient ; où il peut se poser |
@@ -246,6 +274,10 @@ __bh.heli.fail("tail"); __bh.heli.failures(); __bh.heli.search();
 
 **L'EC130** (`tests/heli-ec130.test.ts`, à 2 500 kg) : plafond de stationnaire hors effet de sol 2 666 m calculés pour 2 957 m publiés ; dans l'effet de sol 3 951 m
 pour 3 429 m, soit 15 % de trop ; 237 km/h à 79 % de couple pour 81,3 % en continu ; montée de 9 m/s à 89 % ; moteur coupé, 9 m/s de descente à 120 km/h.
+
+**L'autorotation automatique** (`heli/afcs.ts fallen`, `tests/heli-aids.test.ts`) : les deux appareils posés entiers dans 36 cas tirés au sort (70 à 450 m, 0 à 65 m/s, 9 m/s de
+vent, pente de 5 %), toucher le plus dur 1,8 m/s ; 8 cas sur 8 au-dessus d'une bande de 200 m dans une forêt de 18 m. Dans le jeu, au-dessus des bois de Kennedy
+à 330 m : revenu le long de la piste, posé à 1,2 m/s (`tests/e2e/heli-aids.e2e.test.ts`, 27 déc.).
 
 **Limites du jeu, à ce jour.** Les autres navires que les porte-avions n'ont pas de pont où se poser ; les vagues ne le font pas rouler sur l'eau. Les chiffres des moteurs autres que le couple
 (N1, TOT, huile, débit) sont estimés d'après lui. L'essuie-glace et les prises de la cabine
