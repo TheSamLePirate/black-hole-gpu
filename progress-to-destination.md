@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 27 déc. 23:45 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 28 déc. 00:05 UTC)
 
 **Navette spatiale (25 déc., dans `main` depuis le 27 déc.)** — l'orbiteur est dans le jeu et à l'écran-titre : en orbite, soute ouverte ou
 fermée, et il **plane de Mach 2,5 à l'arrêt** avec une aérodynamique tirée des essais en soufflerie de la NASA (Edwards, KSC ; parachute). Elle **revient
@@ -352,6 +352,16 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-28 00:05 UTC — F-35 : le puits de la soufflante ne sort plus du fuselage ; plan navette et hélicoptères terminé (§19)
+
+- Contribution à la destination : des appareils justes de près (§19).
+- Diagnostic (défaut vu par Sam) : derrière la verrière, un volet noir dressé. Le puits de la soufflante, un cylindre au niveau du dos, dépassait de 45 cm là où le
+  fuselage descend. Portes ouvertes, on voyait aussi le sol à travers l'avion par les deux entrées d'air auxiliaires.
+- Réalisé : `scripts/build-f35.py` (le bord du puits suit la peau, un fond sous les entrées d'air), `assets/f35/f35.bin` reconstruit ; le reste du modèle est identique
+  au bit près, hors les pistes du train (bruit d'arrondi).
+- Preuves : `tests/f35-hull.test.ts` (l'ancien modèle échoue de 45 cm) ; vu dans le jeu, portes fermées et ouvertes (M1 Max, `docs/progress/f35/puits-soufflante.jpg`).
+- Aussi : le bras de la navette, mutation 161/169 (95,3 %) ; [PLAN-NAVETTE-HELICOPTERES](docs/PLAN-NAVETTE-HELICOPTERES.md) clos, ses limites en tête.
 
 ### 2026-12-27 23:45 UTC — Correctif urgent : la vue « autour » d'un appareil plantait la page près du sol (§19)
 

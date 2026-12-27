@@ -1,5 +1,9 @@
 # Plan navette spatiale et hélicoptères (25 décembre 2026)
 
+**Terminé le 28 décembre 2026 : toutes les étapes sont dans `main` et en ligne.** Limites connues : la navette rentre sur la première piste possible ; l'herbe du pas ne
+se couche pas ; l'effet de sol de l'EC130 est environ 15 % trop haut ; l'essuie-glace du H145 n'agit pas dehors ; hélicoptères non essayés avec une vraie manette, un
+HOTAS ni un iPad. À décider par Sam : ce que les autres joueurs voient d'un secours (personne, fumée, projecteur). La souplesse du bras est écartée (Sam, 28 déc.).
+
 **Mode speed depuis le 27 décembre 2026, 11:50 UTC (décision de Sam : « e2e mode speed »), mode normal avant · branche `feat/navette` (partie de `main` à `0e2dcb8e6`) · état : §6.**
 
 Deux nouvelles sortes d'appareils pilotables, au niveau de l'A320 : le modèle, le vol, le poste entier cliquable, les écrans, les
