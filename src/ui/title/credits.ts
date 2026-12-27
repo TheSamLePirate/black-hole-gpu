@@ -133,7 +133,7 @@ export const CREDITS: CreditSection[] = [
           en: "EC130 helicopter — FlightGear's: its hull, its cabin, its cockpit; the rotor, the Fenestron, the dials, the screens and the livery made anew",
         },
         who: "Heiko Schulz, Melchior Franz, Michael Habarta",
-        licence: "GNU GPL v2+",
+        licence: "GNU GPL v2",
         url: "https://sourceforge.net/p/flightgear/fgaddon/21724/tree/trunk/Aircraft/ec130/",
         readme: "assets/ec130/README.md",
       },
