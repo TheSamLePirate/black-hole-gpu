@@ -1650,8 +1650,16 @@ du houppier balancé (sphère ou cône, les tests de `shadowFs` factorisés en `
 manqué est rejeté — l'enveloppe entière masquait les arbres et bâtiments derrière (« anneau de sol nu »). Le matériau
 (`sceneryTreeLite`, houppier simple `detail −1`) touche ce même houppier.
 
-**Asset (format 2, 24 nov.)** : `trees-v1-1a95a303e00030d6.bin` (KTG1, format 2 ; 24 modèles : 12 × LOD 0 + 12 × LOD 1),
-**3 949 312 octets décompressés, 2 278 887 octets gzip** (format 1 : 9 519 424 et 3 979 761). Sommet de 16 octets
+**B1, 27 déc. 2026, prototype** — `scripts/tree-sky.ts` précalcule la part de ciel dégagé dans
+`scripts/build-tree-assets.ts`. Même attribut d’ombrage à 16 valeurs dans les deux LOD et, pour la reconstruction
+des imposteurs au chargement, dans `assets/vegetation/tree-sky.json` (31 793 octets source inclus via le module
+`tree-model.ts`, poids du bundle non mesuré). Aucune passe ou lecture GPU supplémentaire. Sur kerr-mini M1,
+`tree-impostors` du 27 déc. UTC, `bakeMs` des atlas, une observation par variante : 177 ms sur 02845d3e0
+(run 214153), 144 ms au premier essai (214310), 211 ms avec la correction (214501). Cache et variance
+non contrôlés, aucune conclusion de performance. La visibilité des feuilles est calculée hors jeu.
+
+**Asset (format 2, 27 déc.)** : `trees-v1-69d277706a80f2a6.bin` (KTG1, format 2 ; 24 modèles : 12 × LOD 0 + 12 × LOD 1),
+**3 949 312 octets décompressés, 2 227 015 octets gzip** (périmé, 24 nov. : `trees-v1-1a95a303e00030d6.bin`, 2 278 887 gzip) (format 1 : 9 519 424 et 3 979 761). Sommet de 16 octets
 (position `unorm16x4` dans la boîte commune de l'asset, normale octaédrique `snorm16x2`, attributs `unorm8x4` : u, v,
 matière, ombrage) au lieu de 40 ; indices `uint16` locaux à leur modèle (tous < 65 536 sommets, `baseVertex`). Les deux blobs
 sont dans l'ordre d'upload : vues du tampon décompressé, envoyées telles quelles (plus de concaténation). Récupération,
@@ -3074,7 +3082,7 @@ Paris jusqu'à `earthSettled` » chronométré par étape.
 
 <!-- pipeline-inventory:begin (bun scripts/pipeline-inventory.ts --write) -->
 
-_Généré le 2026-12-27T21:22:40Z sur `3b17a460f` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
+_Généré le 2026-12-27T21:46:48Z sur `02845d3e0` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
 
 **180 sites de création de pipeline** (123 rendu, 57 calcul, dont 136 asynchrones) et 71 `createShaderModule` dans 54 fichiers ; **70 programmes WGSL** (33 fichiers .wgsl, 37 chaînes dans le TypeScript) ; **82 libellés de passes** du profileur GPU (+ 20 sites à libellé dynamique).
 

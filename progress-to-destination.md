@@ -25,9 +25,9 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 27 déc. 21:40 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 27 déc. 21:46 UTC)
 
-**[Beauté à budget constant](docs/PLAN-BEAUTE-BUDGET-CONSTANT.md)** — plan ouvert, premier essai proposé sur la lumière des arbres. E2E suspendus à la demande de Sam.
+**[Beauté à budget constant](docs/PLAN-BEAUTE-BUDGET-CONSTANT.md)** — B1 en prototype, teintes du feuillage précalculées. E2E sur modèles et atlas réussis sur le mini partagé. Vol et cadence à vérifier.
 
 **Navette spatiale (25 déc., dans `main` depuis le 27 déc.)** — l'orbiteur est dans le jeu et à l'écran-titre : en orbite, soute ouverte ou
 fermée, et il **plane de Mach 2,5 à l'arrêt** avec une aérodynamique tirée des essais en soufflerie de la NASA (Edwards, KSC ; parachute). Elle **revient
@@ -352,6 +352,16 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-27 21:46 UTC — B1, visibilité du ciel dans la couronne (§§7, 8 et 19)
+
+- Prototype sur 02845d3e0. `scripts/tree-sky.ts` et `build-tree-assets.ts` préparent les douze modèles et leurs deux niveaux,
+  dont `tree-model.ts` partage la teinte avec les imposteurs. Format GPU inchangé. Ancien binaire remplacé sur la branche.
+- Premier témoin en défaut sur les palmiers, corrigé en recentrant les deux groupes de feuilles. Huit tests unitaires
+  (modèles et assets), génération identique octet par octet. Sur le mini M1 le 27 déc., `j9-models` (214335)
+  et `tree-impostors` (214153) en référence, puis les deux (214501) après correction, réussis. Effet discret sur le feuillu isolé.
+- [Plan B1](docs/PLAN-BEAUTE-BUDGET-CONSTANT.md) : vérifier la lisière en vol et le coût total, y compris le chargement
+  de la table embarquée. Aucun vol, A/A de cadence, essai sur M1 Max ni suite complète. Aucun gain de performance établi.
 
 ### 2026-12-27 21:40 UTC — Beauté à budget constant (§§8 et 19)
 

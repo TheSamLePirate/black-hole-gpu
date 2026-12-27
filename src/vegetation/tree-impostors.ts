@@ -2,7 +2,7 @@
 // Q8 F3): each modelled tree (vegetation/tree-model.ts — a kind at a proportion) photographed from 8 × 8 directions over the upper
 // hemisphere (an octahedral map of the hemisphere turned 45°: views from overhead to the horizon, the way an aircraft sees trees —
 // not the azimuth alone), each view an orthographic 64² frame of the tree's bounding sphere, into two texture arrays (a layer a
-// model): its albedo's terms (r: the leaves' shade — variation × the crown's depth —, g: leaf 1 / bark 0, b: unused, a: coverage)
+// model): its albedo's terms (r: the leaves' shade — baked sky exposure and local variation × crown depth —, g: leaf 1 / bark 0, b: unused, a: coverage)
 // and its surface (rg: the shading normal octahedrally encoded in the tree's frame, b: the depth along the view from the frame's
 // plane, in bounding radii, a: coverage). Rendered at twice the size and averaged down 2 × 2 (coverage soft at the edges). To come
 // with their drawing (V2c): the mips, each mip's coverage rescaled so that its thresholded share equals the full level's (Castaño

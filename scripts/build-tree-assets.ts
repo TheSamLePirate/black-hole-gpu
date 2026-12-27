@@ -1,5 +1,6 @@
 // J9-2: build shared geometry in Bun, never in the image loop.
 // Packs 24 models: the 12 full near models (LOD 0) followed by the 12 structured tuft/limb LOD 1 models.
+import { bakeSky } from "./tree-sky";
 import { MeshoptEncoder, MeshoptSimplifier } from "meshoptimizer";
 import {
   encodeTreeAssets,
@@ -121,10 +122,15 @@ const lodStudy: {
   canonicalError: number;
 }[] = [];
 
+const sky: Record<string, string> = {};
 for (const kind of TREE_MODEL_KINDS)
   for (const aspect of TREE_ASPECTS[kind]!) {
-    const m0 = treeModel(kind, aspect, 1, 0),
-      m1 = treeModel(kind, aspect, 1, 1),
+    const m0 = treeModel(kind, aspect, 1, 0, (leaves) => {
+        const code = bakeSky(leaves);
+        sky[`${kind}/${aspect}`] = code;
+        return code;
+      }),
+      m1 = treeModel(kind, aspect, 1, 1, () => sky[`${kind}/${aspect}`]!),
       barkCount = m0.segments * 30;
     const [bark, error] = MeshoptSimplifier.simplify(m0.index.slice(0, barkCount), m0.pos, 3, Math.floor((barkCount * 0.5) / 3) * 3, 0.002);
     barkLodStudy.push({
@@ -167,6 +173,7 @@ for (const path of [
   "src/vegetation/tree-leaf.ts",
   "src/vegetation/tree-assets.ts",
   "scripts/build-tree-assets.ts",
+  "scripts/tree-sky.ts",
 ]) {
   sourceHash.update(path);
   sourceHash.update(await Bun.file(path).arrayBuffer());
@@ -176,6 +183,7 @@ const packed = packTreeAssets(models);
 const bytes = encodeTreeAssets(packed),
   zip = Bun.gzipSync(bytes, { level: 9 });
 const out = process.argv[2] ?? "assets/vegetation/trees-v1";
+await Bun.write(process.argv[2] ? `${out}-sky.json` : "assets/vegetation/tree-sky.json", `${JSON.stringify(sky)}\n`);
 const generation = sourceHash.digest("hex");
 const binaryPath = `${out}-${generation.slice(0, 16)}.bin`;
 await Bun.write(binaryPath, zip);
