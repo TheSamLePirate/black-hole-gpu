@@ -51,6 +51,7 @@ export const CONTROLS_CLASS_INTERNAL: Record<string, PillarOwner> = {
   onJetStart: "actions-graph",
   onAirEntry: "actions-graph",
   onCraftLost: "actions-graph",
+  onCraftBack: "actions-graph",
   onAirborne: "actions-graph",
   flightGen: "sim-graph",
   noDamageGen: "sim-graph",
