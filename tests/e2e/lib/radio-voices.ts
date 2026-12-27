@@ -168,7 +168,8 @@ export async function mixRadio(
   const out = join(dir, "film-radio.wav");
   const ins = plan.flatMap((p) => ["-i", made[p.i]!.file]);
   const delays = plan.map((p, j) => `[${j + 1}]adelay=${Math.round(p.at * 1000)}:all=1[r${j}]`).join(";");
-  const bus = `${plan.map((_, j) => `[r${j}]`).join("")}amix=inputs=${plan.length}:normalize=0:duration=longest,aformat=channel_layouts=stereo,volume=1.4,asplit=2[rk][rm]`;
+  // (the key padded: the compressor stops with its shorter input — a film's sound ended with its last line, 27 Dec 2026)
+  const bus = `${plan.map((_, j) => `[r${j}]`).join("")}amix=inputs=${plan.length}:normalize=0:duration=longest,aformat=channel_layouts=stereo,volume=1.4,asplit=2[rq][rm];[rq]apad[rk]`;
   const r = Bun.spawnSync([
     ff,
     "-y",

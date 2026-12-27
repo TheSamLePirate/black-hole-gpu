@@ -72,6 +72,13 @@ interface Cut {
   hdrPeak?: number;
 }
 
+/** Is this film in PQ already? (its value alone on its line: in csv, a film with HDR10's metadata said « smpte2084, » and was taken for
+ *  SDR — its 1 055 cd/m² brought to 117, 27 Dec 2026) */
+export async function pqOf(src: string): Promise<boolean> {
+  const said = await Bun.$`ffprobe -v error -select_streams v:0 -show_entries stream=color_transfer -of default=nw=1:nk=1 ${src}`.text();
+  return said.trim() === "smpte2084";
+}
+
 /** A 3D LUT (.cube, red fastest) from SDR's sRGB signal to HDR10's: its curve undone, BT.709 → BT.2020, at `white` cd/m², PQ. */
 export function sdrPqCube(n = 65, white = SDR_WHITE_NITS): string {
   const M = M709_2020;
@@ -213,9 +220,6 @@ async function main() {
   // (HDR10: an SDR picture to PQ BT.2020 — its YUV read as BT.709's, the LUT on 16 bits, back to BT.2020's YUV on 10 bits)
   const sdrToPq = (alpha: boolean) =>
     `format=${alpha ? "gbrap16le" : "gbrp16le"},lut3d=file='${cube}':interp=tetrahedral,scale=out_color_matrix=bt2020:out_range=tv,format=${alpha ? "yuva444p10le" : "yuv422p10le"}`;
-  const pqOf = async (src: string) =>
-    (await Bun.$`ffprobe -v error -select_streams v:0 -show_entries stream=color_transfer -of csv=p=0 ${src}`.text()).trim() ===
-    "smpte2084";
   // (each piece to the montage's size, rate and sound: H.264 intra-light, PCM — silence where the film has none)
   const pieces: { file: string; dur: number; fade?: number; transition?: Transition }[] = [];
   for (const [i, p] of C.pieces.entries()) {

@@ -213,6 +213,44 @@ bun scripts/media/this-is-earth-montage.ts --film boats --out remote-results/boa
 - Sans appareil piloté, le son du film est muet (pas de moteurs entendus) : le montage est sans son, comme *This is Earth*.
 - `PROMO_FPS=12` n’est pas proposé : une répétition est en 720p24 ×0,5.
 
+**Atlantis, la nuit (27 décembre 2026)** — `scripts/media/promo-launch-night.e2e.test.ts` (outil média), monté par
+`scripts/media/atlantis-nuit-montage.ts`. Demande de Sam : « Fais une vidéo promo du lancement d’Atlantis de nuit, vue à distance, avec
+les reflets sur la mer, avec un peu de nuages (comme sur le e2e) ». La vue de `launch-sea` : un seul lancement depuis le pas 39A, son
+horloge jamais coupée (T−17 à T+45 s), vu de la mer seule, de plus en plus loin — le pas éclairé (2,5 km), l’allumage et le décollage
+(1,7 km), la colonne (3,9 km), l’arc (7 km). Le 8 juillet 2011 au soir, Soleil à −8,5°, quelques cumulus (35 %, base 1 400 m), un voile haut.
+
+```sh
+# composer : une image fixe par instant du compte (≈ 1 min)
+PROMO_PIXEL_RATIO=2 PROMO_NIGHT_STILLS="-12,-3,3,10,22,42" bun run e2e promo-launch-night
+# le film, puis la musique du jeu, puis le montage (HDR10 et SDR)
+PROMO_HDR=1 PROMO_WAIT=1 PROMO_RES=1080 PROMO_SCALE=1 PROMO_PIXEL_RATIO=2 bun run e2e promo-launch-night
+bun scripts/render-music.ts remote-results/music --secs 100 --only orbit-drift
+bun scripts/media/atlantis-nuit-montage.ts --in remote-results/promo-atlantis-nuit --out remote-results/atlantis-nuit
+```
+
+- **L’œil est celui du pas** (`camera.pads.eye`, vue « free »), pas `film.eye` : le son arrive en retard de son trajet, comme en jeu.
+- **Au ratio 2 en 1080p, relever `renderer.rasterMaxPixels`** (`STUDIO_RASTER_MAX_PIXELS`) : au-delà de 4,19 Mpx le raster s’efface sans
+  le dire, la Terre est tracée seule, et les flammes ne sont plus ni dans la mer ni sur les nuages.
+- **L’exposition se pose à la main** (`autoExposure: false`, une courbe sur le compte) : le posemètre du jeu, qui lit l’image, passait du
+  crépuscule à la nuit pendant les premières secondes. À T0 les boosters donnent 36 fois plus de lumière d’un coup : l’objectif, ouvert
+  sur les trois moteurs, se referme en une seconde — l’éclair allume les nuages et toute la mer.
+- **L’HDR10 du jeu ne creusait pas les ombres** (corrigé dans le jeu le 27 déc. au soir, `agxExt` : `hdr-grade.ts` ne sert plus qu’aux prises
+  d’avant, une prise plus récente s’étalonne sans lui) : en SDR la courbe « AgX punchy » les enfonce, en plage étendue `hdrMap` les laisse linéaires
+  (une lumière de 0,01 : niveau 3 en SDR, 26 en HDR) — une nuit filmée en HDR10 sort grise, son aperçu SDR aussi.
+  `scripts/media/hdr-grade.ts` défait `hdrMap` et en tire deux LUT 3D : l’image SDR du jeu, et l’HDR10 avec les ombres du SDR, ses
+  lumières intactes ; l’exposition d’un plan peut y être reprise (`SHOT_EV`).
+- **Tourné le 27 déc. 2026 sur kerr-mini** (3b17a460f + ces outils, 1080p24 HDR10 au ratio 2) : 1 488 images, médiane 2 273 ms/image,
+  p95 2 549, max 2 791, 0 donnée abandonnée, 0 dérive, crête 811 cd/m², 3 618 s en tout. L’horloge de la montée n’avance que tous les tiers
+  de seconde : l’exposition calée dessus se fermait par marches et débordait de sept images sur les plans 2 et 3 ; repris au montage (`shots.json › ev`), corrigé dans l’outil (le temps du plan).
+  Planche : [film-atlantis-nuit.jpg](progress/navette/film-atlantis-nuit.jpg).
+- **`seaLife: false`** : un cargo de la vie maritime, à 1 km dans la lueur, était mal dessiné (coque de la couleur de la mer, superstructure
+  reflétée à part). Défaut du jeu, non corrigé ici (carnet `qualite-image`).
+- **Des plans qui se suivent dans le film restent une seule pièce** pour `promo-cut.ts` : enchaînés par des fondus d’une image, la suite
+  du deuxième se perdait. Et `mixRadio` arrêtait le son avec la dernière réplique : corrigé (la clé du compresseur prolongée).
+- **`promo-cut.ts` prenait un film HDR10 pour du SDR** quand ses métadonnées de mastering étaient dans le fichier (`ffprobe` en csv dit alors
+  « smpte2084, ») : la crête tombait de 1 055 à 117 cd/m². Corrigé (`pqOf`, témoin dans `tests/promo-cut.test.ts`) ; le montage refuse
+  désormais un master dont la crête ou le nombre d’images n’est pas celui de l’étalonnage (à 5 % et une image près).
+
 **This is Edmunds (20 décembre 2026)** — `scripts/media/promo-edmunds.e2e.test.ts` (outil média), monté par
 `scripts/media/this-is-earth-montage.ts --film edmunds`. Demande de Sam : « Sur le modèle de This is Earth details, fais une super
 vidéo sur la planète Edmund avec tous les détails, les biomes, les POI, les arbres, les oiseaux… AAA, fais-le sur ce Mac ». Dix-sept

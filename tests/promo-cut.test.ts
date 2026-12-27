@@ -1,6 +1,9 @@
 import { expect, test } from "bun:test";
-import { barHeight, cardHtml, graph, sdrPqCube } from "../scripts/promo-cut";
-import { pqDecode } from "../src/hdr10";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { barHeight, cardHtml, graph, pqOf, sdrPqCube } from "../scripts/promo-cut";
+import { pqDecode, x265Hdr10Params } from "../src/hdr10";
 
 // The trailer's montage (PV5): its joins, its look, its cards (scripts/promo-cut.ts).
 
@@ -53,3 +56,22 @@ test("HDR10: the cards faded in PQ's YUV with their alpha", () => {
   const g = graph([{ dur: 4 }], [{ at: 1, dur: 2, title: "K" }], 0.6, { cardFormat: "yuva444p10le" });
   expect(g.filter).toContain("format=yuva444p10le,fade=t=in");
 });
+
+test.skipIf(!Bun.which("ffmpeg") || !Bun.which("ffprobe"))(
+  "a film in PQ is known as such, HDR10's metadata on it or not; an SDR one is not",
+  async () => {
+    const dir = mkdtempSync(join(tmpdir(), "pq-"));
+    try {
+      const make = async (name: string, trc: string, params: string) => {
+        const f = join(dir, name);
+        await Bun.$`ffmpeg -v error -y -f lavfi -i color=gray:s=64x64:r=24 -frames:v 2 -pix_fmt yuv420p10le -c:v libx265 -x265-params ${params} -color_trc ${trc} ${f}`.quiet();
+        return f;
+      };
+      expect(await pqOf(await make("hdr10.mp4", "smpte2084", `log-level=error:${x265Hdr10Params(812)}`))).toBe(true);
+      expect(await pqOf(await make("pq.mp4", "smpte2084", "log-level=error:transfer=smpte2084"))).toBe(true);
+      expect(await pqOf(await make("sdr.mp4", "bt709", "log-level=error:transfer=bt709"))).toBe(false);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  },
+);
