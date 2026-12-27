@@ -81,7 +81,8 @@ export async function exploreAll(n = Math.max(1, Math.min(4, cpus().length))): P
   return found;
 }
 
-if (import.meta.main) {
+/** One of its processes: a piece at a time, as it is told, until there is none. */
+async function answer() {
   const send = (m: Answer | "ready") => process.send!(m);
   const log = console.log;
   if (!((await loadEdwardsData()) > 0)) throw new Error("Edwards' fields are not loaded");
@@ -109,3 +110,4 @@ if (import.meta.main) {
   });
   send("ready");
 }
+if (import.meta.main) void answer();

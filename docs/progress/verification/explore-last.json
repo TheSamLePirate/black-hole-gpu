@@ -278,11 +278,11 @@
    "tests": 1,
    "failures": 0,
    "skipped": 0,
-   "time": 365.01,
-   "at": "2026-12-27T17:43:31.547Z",
-   "rev": "cbc930c42+changes",
+   "time": 312,
+   "at": "2026-12-27T17:52:38.462Z",
+   "rev": "910c9dd9f+changes",
    "failed": [],
-   "digest": "368202ee494a36f6",
+   "digest": "11dd6db53bf9e919",
    "inputs": 337
   },
   "modes-explore.test.ts": {
