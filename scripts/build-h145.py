@@ -87,6 +87,8 @@ LAMP = node(STILL, "rotate", "h145/landing-light", (0.0, 1.0, 0.0), LAND_AT + np
 SKIP = {
     "FixedGlassin", "WindowDBLin", "WindowDBRin", "WindowDFLin", "WindowDFRin", "WindowDRLin", "WindowDRRin", "headsetholder", "book",
     "DoorJettisonL", "DoorJettisonR", "rotor", "decals", "ExitSigns", "SunP", "strobes",
+    # (two stops on the glass overhead: from the seat, with the glass unseen, they hang in the air)
+    "GlassSpacer",
 }
 GLASS = {"FixedGlass", "WindowDBL", "WindowDBR", "WindowDFL", "WindowDFR", "WindowDRL", "WindowDRR"}
 HULL = {"fuselage", "FrontdoorL", "FrontdoorR", "BackdoorL", "BackdoorR", "ReardoorL", "ReardoorR"} | GLASS

@@ -48,6 +48,8 @@ export interface HeliMachine {
     vneOei: number;
     vneOff: number;
     mass: number;
+    /** with a load on its hook, the load counted [kg] */
+    slung: number;
     ceiling: number;
   };
   /** what an engine's gas can give at the sea, 15 °C [W]: for take-off, 30 s with the other out */

@@ -355,7 +355,8 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 - Réalisé : `src/heli/machine.ts`, `machines.ts`, `ec130.ts` (le sens du rotor est un nombre, `turn`) ; systèmes, pannes et interrupteurs d'un appareil à une turbine (`systems.ts`) ; son poste
   (`deck130.ts`, `du/ec130.ts`) ; sa coque, sa livrée, son poste et leurs cadrans faits par `scripts/build-ec130*.py` ; les outils sortis des scripts du H145 dans `scripts/heli/` (les fichiers du
   H145 refaits à l'octet près : `h145.bin`, `h145-cockpit.bin`) ; écran-titre, crédits, aide aux touches, TARS (`fly` avec `craft`), `__bh.heli.fly("ec130")`. D'un hélicoptère à l'autre, en vol,
-  le nouveau reprend la place et la vitesse de l'ancien (défaut trouvé par l'essai : l'ancien restait).
+  le nouveau reprend la place et la vitesse de l'ancien (défaut trouvé par l'essai : l'ancien restait). Trouvé à la relecture : le renderer demandait trois fois « h145 » seul —
+  le rotor de l'EC130 restait figé à l'image, sa charge et son projecteur ne se dessinaient pas ; corrigé, et un test refuse désormais toute demande du H145 seul dans `src/`.
 - Preuves : `tests/heli-ec130.test.ts`, `tests/heli-ec130-deck.test.ts`, explorateur HELI-16 (les deux appareils, dans tous les ordres), e2e `heli-ec130` cinq étapes sur cinq (M1 Max). Relancés après le
   partage du code : `heli`, `heli-deck`, `heli-work`, `heli-night`, `heli-rescue`, `heli-places`, tous réussis. Deux d'entre eux étaient périmés depuis H5 et H6 (un posé dans les arbres, un moteur cru
   rallumé aussitôt) : corrigés, le jeu avait raison. Coût mesuré à chaud seulement ([couts-reglages](docs/progress/reglages-machines/couts-reglages.md)).

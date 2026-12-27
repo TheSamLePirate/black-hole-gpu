@@ -54,18 +54,22 @@ describe.skipIf(!E2E)("the EC130", () => {
       return best;
     })()`);
   };
+  /** (the page's own frames, not a time: a slow one under load missed the pointer) */
+  const frames = () =>
+    app.js("new Promise((done) => { let n = 4; const f = () => (--n ? requestAnimationFrame(f) : done(1)); requestAnimationFrame(f); })");
   const point = async (object: string) => {
     const p = await place(object);
     expect(p, `${object} not in view`).not.toBeNull();
     await app.mouse("move", p!.x, p!.y);
-    await Bun.sleep(150);
+    await frames();
     return p!;
   };
   const click = async (object: string) => {
     const p = await point(object);
     await app.mouse("down", p.x, p.y);
     await app.mouse("up", p.x, p.y);
-    await Bun.sleep(300);
+    await frames();
+    await Bun.sleep(150);
   };
   const sys = <T>(js: string) => app.js<T>(`__bh.camera.heliRun.sys.${js}`);
   const prop = (name: string) => app.js<number>(`Number(__bh.heliDeck.props[${JSON.stringify(name)}])`);
@@ -129,6 +133,9 @@ describe.skipIf(!E2E)("the EC130", () => {
 
   test("its controls, under the pointer", async () => {
     await app.step("les commandes");
+    // (nobody at its sticks: high over the valley, or it meets the mountain before the last click)
+    const high = "(__bh.heli.air({ lat: 45.92, lon: 6.86, h: 3200, hdg: 60, speed: 35 }), __bh.heli.ap({ alt: 3200 }), 1)";
+    await app.js(high);
     // (the switches' unit)
     const dome = await sys<number>("sw.cabinLights");
     await click("domelt");
@@ -154,6 +161,7 @@ describe.skipIf(!E2E)("the EC130", () => {
     expect(lit).toBe(0);
     await click("breaker.014[0]");
     // (the heading's knob: turned, pushed, held)
+    await app.js(high);
     const p = await point("HDGSelector");
     for (let k = 0; k < 6; k++) await app.mouse("wheel", p.x, p.y, { deltaY: -100 });
     await Bun.sleep(200);
@@ -198,6 +206,13 @@ describe.skipIf(!E2E)("the EC130", () => {
     const a = await app.js<{ ahead: number; right: number; climb: number; agl: number }>("__bh.camera.heliNow()");
     expect(Math.hypot(a.ahead, a.right)).toBeLessThan(0.5);
     await app.shot(`${OUT}/hover.png`);
+    // (a load under it, let go before it lands)
+    expect(await app.js<string>("__bh.heli.hook('crate')")).toStartWith("On the hook");
+    await Bun.sleep(1500);
+    expect(await app.js<string[]>("__bh.renderer.hungShips(__bh.settings).map((x) => x.id)")).toContain("heli-crate");
+    await app.shot(`${OUT}/crate.png`);
+    await app.js("(__bh.heli.drop(), 1)");
+    await Bun.sleep(1500);
     await app.js("(__bh.heli.land(), 1)");
     await app.waitFor("__bh.camera.heliNow().onGround", 60_000);
     const b = await app.js<{ touch: number; lost: string | null }>("__bh.camera.heliNow()");

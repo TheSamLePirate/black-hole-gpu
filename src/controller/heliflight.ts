@@ -700,7 +700,7 @@ function heliLine(this: CameraController, what: LineAction, kind?: LoadKind): st
     const [near, k] = nearest(F, R.lying);
     const load = near ? near.kind : (kind ?? "crate");
     if (!(load in LOADS) || load === "hook" || load === "rescuer" || load === "survivor") return t("Nothing for the hook");
-    const over = F.mass + LOADS[load].mass - F.K.limits.mass;
+    const over = F.mass + LOADS[load].mass - F.K.limits.slung;
     if (over > 0) return tf("Too heavy by {0} kg", Math.ceil(over));
     if (near) R.lying.splice(k, 1);
     setSwitch(S, "hook", 1);

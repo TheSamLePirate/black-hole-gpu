@@ -10560,7 +10560,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
           s.vessel === "shuttle" && this.shuttlePose
             ? { ...this.shuttlePose, props: { ...this.shuttlePose.props, ...this.shuttleForce } }
             : null,
-        heli: s.vessel === "h145" ? this.heliPose : null,
+        heli: isHeli(s.vessel) ? this.heliPose : null,
         a320Deck: s.vessel === "a320" && this.a320Deck ? { ...this.a320Deck, ...this.a320Force } : null,
         shuttleDeck: s.vessel === "shuttle" ? this.shuttleDeck : null,
         heliDeck: isHeli(s.vessel) ? this.heliDeck : null,
@@ -11378,7 +11378,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
   /** The searchlight's way this frame, turned at its motors' pace; null: off. */
   private searchNow(s: Settings): Vec3 | null {
     const L = this.heliSearch;
-    if (!L || s.vessel !== "h145" || !this.shipPose) return null;
+    if (!L || !isHeli(s.vessel) || !this.shipPose) return null;
     const gaze = s.shipMount === "cockpit" ? (shipToCamera(this.shipPose, s.shipLookYaw, s.shipLookPitch).S[2] as Vec3) : null;
     // (it hangs under the nose: no higher than level, no farther round than its stops)
     const to: Vec3 = L.at ?? (gaze && gaze[2] > -0.3 ? [gaze[0], Math.min(gaze[1], 0.05), gaze[2]] : [0, -0.35, 0.94]);
@@ -11552,7 +11552,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
   /** What hangs under the flown helicopter as instances, on its pose from the camera: a cable never thinner than half a pixel. */
   private hungShips(s: Settings): ShipInstance[] {
     const G = this.heliHung;
-    if (!G?.length || !s.ship || s.vessel !== "h145" || !this.shipPose) return [];
+    if (!G?.length || !s.ship || !isHeli(s.vessel) || !this.shipPose) return [];
     const P = shipToCamera(this.shipPose, s.shipLookYaw, s.shipLookPitch);
     return this.hungOn(s, G, P.S as unknown as [Vec3, Vec3, Vec3], P.t as Vec3);
   }
@@ -11708,7 +11708,8 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     // (a helicopter's searchlight on what hangs under it)
     if (this.heliSearch?.at && this.craftNight > 0 && isHeli(s.vessel) && this.shipPose) {
       const C = shipToCamera(this.shipPose, s.shipLookYaw, s.shipLookPitch);
-      const lamp: Vec3 = [0, 0.35, 3.2];
+      // (its « taxi » lamp, as its mesh has it: scripts/build-h145.py, build-ec130.py LAMPS)
+      const lamp: Vec3 = s.vessel === "ec130" ? [-0.4, -0.02, 1.45] : [0, 0.35, 3.2];
       return {
         level: this.craftNight,
         at: [[0, 1, 2].map((r) => C.S[r]![0]! * lamp[0] + C.S[r]![1]! * lamp[1] + C.S[r]![2]! * lamp[2] + C.t[r]!) as Vec3],

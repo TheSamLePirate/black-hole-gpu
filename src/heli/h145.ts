@@ -47,7 +47,7 @@ export const H145: HeliMachine = {
     ...{ takeoff: 0.95, continuous: 0.74, transient: 0.95 * 1.095, oei30s: 1.5, oei2min: 1.43, oeiContinuous: 1 },
     // (engines off: heavier than 2 250 kg)
     ...{ nrMin: 0.94, nrMax: 1.075, nrOffMin: 0.85, nrOffMax: 1.09 },
-    ...{ vne: 77.17, vneOei: 56.6, vneOff: 46.3, mass: 3800, ceiling: 6095 },
+    ...{ vne: 77.17, vneOei: 56.6, vneOff: 46.3, mass: 3800, slung: 3800, ceiling: 6095 },
   },
   // (Safran: 894, 1 072 hp)
   gas: { takeoff: 667_000, oei30s: 800_000 },

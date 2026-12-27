@@ -28,7 +28,7 @@ export const EC130: HeliMachine = {
   limits: {
     ...{ takeoff: 1, continuous: 0.813, transient: 1.04, oei30s: 1, oei2min: 1, oeiContinuous: 0.813 },
     ...{ nrMin: 375 / 386, nrMax: 405 / 386, nrOffMin: 320 / 386, nrOffMax: 430 / 386 },
-    ...{ vne: 79.74, vneOei: 64.3, vneOff: 64.3, mass: 2500, ceiling: 7010 },
+    ...{ vne: 79.74, vneOei: 64.3, vneOff: 64.3, mass: 2500, slung: 3050, ceiling: 7010 },
   },
   gas: { takeoff: 710_000, oei30s: 710_000 },
   hull: { front: 1.42, side: 6, top: 6.5 },
@@ -38,8 +38,8 @@ export const EC130: HeliMachine = {
   fin: { area: 1.5, x: -6, z: 0.6, slope: 2.8, set: 0.08, max: 1.1 },
   pitch: { low: 0.03, high: 0.33, fore: 0.21, aft: 0.13, side: 0.105 },
   loss: { fixed: 7_000, share: 0.025 },
-  // (its hook under the gearbox: 1 160 kg, the B4's; no hoist aboard this one)
-  hook: { at: [0.05, 0, -1.2], most: 1160 },
+  // (its hook under the gearbox: 1 500 kg, the maker's — Onboard Systems' TALON for the T2 —; 3 050 kg in all with it, Airbus's technical page; no hoist aboard this one)
+  hook: { at: [0.05, 0, -1.2], most: 1500 },
   hoist: false,
   floats: [
     [1.5, 1.34, -1.12],

@@ -164,7 +164,7 @@ l'autre garde la place et la vitesse.
 5. **La console** : le navigateur (carte, plan de vol, fréquences), la radio, le transpondeur — quatre chiffres de 0 à 7, tapés l'un après l'autre —, les touches des systèmes,
    vertes quand elles sont en marche, puis les disjoncteurs. Un disjoncteur tiré éteint vraiment ce qu'il alimente.
 6. **Arrêter tout, au sol** : le sélecteur de démarrage sur `OFF`, puis le frein du rotor. Il s'arrête en moins de vingt secondes. En vol, le frein refuse.
-7. **Ce qu'il n'a pas** : un treuil. Un secours vous met donc aux commandes du H145. Il a un crochet (1 160 kg), des flotteurs et un projecteur, aux mêmes touches.
+7. **Ce qu'il n'a pas** : un treuil. Un secours vous met donc aux commandes du H145. Il a un crochet (1 500 kg, et 3 050 kg en tout avec une charge), des flotteurs et un projecteur, aux mêmes touches.
 
 | | H145 | EC130 |
 |---|---|---|
