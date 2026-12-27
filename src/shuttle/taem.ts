@@ -4,7 +4,7 @@
 // height kept to the way's own, the speed brake on the energy; then the final: 20° down to an aim point 2.2 km short of the runway, a
 // pull-up at 600 m onto 1.5°, the flare, 200 kt at the wheels. Pure: the runway's frame in, the path, the bank and the brake out.
 
-import { type LandingSpec, landingProfile } from "../controller/util";
+import { type LandingSpec, landingProfile } from "../controller/landing-profile";
 
 const G0 = 9.81;
 const clamp = (x: number, a: number, b: number) => Math.min(Math.max(x, a), b);

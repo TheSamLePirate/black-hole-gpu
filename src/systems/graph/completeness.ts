@@ -132,6 +132,7 @@ export const CONTROLLER_OWNERSHIP: Record<string, PillarOwner> = {
   "lens.ts": "camera-graph",
   // (PLAN-PHARES-AAA: the world's lighthouses — their lamps this frame, read from the world's tiles)
   "lighthouses.ts": "sim-graph",
+  "landing-profile.ts": "sim-graph",
   "lowthrust.ts": "sim-graph",
   "mission.ts": "activities-graph",
   "motion.ts": "sim-graph",

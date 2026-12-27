@@ -12,6 +12,7 @@ import type { DisplayMode, KernelHandle, KernelSnapshot, Pty, SoundChunk } from 
 import { store } from "../util/storage";
 import { startObcVsockServer, wireObcMountFs, type ObcHostAdapter, type ObcMountHandle, type ObcVsockHandle } from "./bridge";
 import { type FbFrameSource, FbPuller } from "./fb-pull";
+import { distroUrl } from "./distro-url";
 import type { ObcDrawSource } from "./fb-renderer";
 import { createObcHostCommands } from "./host-commands";
 import { emptyTelemetry, normalizeWispUrl } from "./protocol";
@@ -568,14 +569,13 @@ export class ObcRuntime {
       this.warmupState = "idle";
 
       const kernelUrl = new URL("obc/unkernel.wasm", base).toString();
-      const distroFile = this.config.distro === "debian" ? "obc/debian.erofs" : "obc/alpine.erofs";
-      const distroUrl = new URL(distroFile, base).toString();
+      const distro = await distroUrl(this.config.distro === "debian" ? "debian" : "alpine", base);
       let lastPct = -1;
 
       const vm = await mod.createKernel({
         worker: true,
         kernel: kernelUrl,
-        distro: distroUrl,
+        distro,
         ...(restore ? { restore } : {}),
         memoryMiB: this.config.memoryMiB,
         memoryFallbackMiB: [2048, 1024, 512, 256],

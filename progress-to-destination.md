@@ -63,10 +63,10 @@ d'images/s non établi.** **Ombre des bâtiments lointains triée (24 déc.) : u
 **Cadence à chaud (« Auto », M1 Max)** : 60 images/s tant que la puce suit, 30 quand elle ralentit, puis des essais de retour. Vol de 18 min à
 Nice : aucune chute à 18 images/s (100 s sans la règle), mais aucun retour à 60 n'a tenu, et la moyenne est plus basse.
 
-**SOHO (25 déc., branche `feat/soho`, non fusionnée)** — la visite documentaire de la sonde : trajectoire réelle 1995 → 2027, modèle de 29 pièces (étage Centaur compris),
+**SOHO (25–27 déc., dans `main`)** — la visite documentaire de la sonde : trajectoire réelle 1995 → 2027, modèle de 29 pièces (étage Centaur compris),
 images et mesures d'époque, onze chapitres ([plan](docs/PLAN-SOHO-AAA.md)). 0,1 à 0,75 ms par image de près (M1 Max). **Son lancement est fait (27 déc.)** : l'Atlas
 IIAS et le pas 36B d'après les photos et le guide de 1995, de nuit, du compte à l'orbite, le son en retard ; montée recoupée avec la télémétrie du vrai vol. 16 à
-23 ms par image sur kerr-mini. Restent : la fusion (décision de Sam), le coût sur M1 Max.
+23 ms par image sur kerr-mini. Reste : le coût sur M1 Max.
 
 **La mer des films en 3840 × 2160 (23 déc., même branche)** — une mer plein cadre d'un film 4K du Studio, ou 1080p au ratio 2 (palier
 Équilibré), était noire : trop de tuiles d'eau pour un seul lancement. Corrigé par rangées de 1 024 (`system/screen-tiles.ts`), vu avant
@@ -354,7 +354,35 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
   depuis la navette. Liste des noyaux atteignables refaite (mêmes 160 clés, rangs changés par la météo de la scène de SOHO).
 - **Limites** : intérieur du déflecteur, armoires et place des mâts d'éclairage inventés faute de source ; vent de cette nuit-là supposé ; après T+122 s, les heures sont celles d'un
   vol type ou calculées, et l'écran le dit. Coût mesuré sur kerr-mini seulement. Voix réelles et iPad non vérifiés.
-- **Suite** : décision de Sam sur la fusion.
+- **Suite** : fusionné dans `main` et poussé le 27 décembre, décision de Sam. Coût sur M1 Max à mesurer.
+
+### 2026-12-27 01:53 UTC — Banc de mutation de nuit : les deux domaines trop longs partagés
+
+- **Constat (nuits du 23 au 26 déc.).** `drone` (762 mutants) et `aar-law` (153) s'arrêtaient à 350 min, sans score. Partagés en 5 et 3 jobs, aucun
+  mutant retiré, seuil 90 % inchangé ; le job `score` les rassemble et refuse de noter si un mutant n'a été jugé par aucune part.
+- **Reste rouge, et ce n'est pas le temps** : `vessels` 23/76, `combat` 22/46, `rooms` 34/38, `aar-law` 56/153 (25 déc.) sont sous 90 %. Leurs
+  explorateurs laissent passer ces défauts : à renforcer.
+- **Preuves.** Tests unitaires du partage et du rassemblement (part absente, en double, d'un autre commit) ; la fusion jouée sur des parts
+  fictives. Pas encore vu tourner en CI.
+
+### 2026-12-27 02:02 UTC — Le site sous 900 Mo avec la navette ; le Linux de bord lu par plages
+
+- **Constat.** Avec la navette le site Pages faisait 944 Mo : son assemblage l'aurait refusé (garde de 900, inchangée).
+- **Réalisé.** L'image Debian de l'ordinateur de bord (72,6 Mo) laissée au serveur du jeu, comme les monuments le 20 déc. ; la page l'y lit si son
+  site ne l'a pas (`src/obc/distro-url.ts`). Alpine, par défaut, reste sur Pages. Attendu : 871 Mo.
+- **Défaut trouvé.** `samlepirate.org` répond 200 au lieu de 206 à une lecture par plages d'Alpine et de Debian (compressées par nginx, derrière
+  Cloudflare) ; unkernel refuse une telle réponse. Les deux images ne sont plus compressées. L'image du serveur vérifie sa configuration (`nginx -t`).
+- **Preuves.** Tests unitaires (`tests/obc-distro-url.test.ts`). Pas de démarrage de Debian ni d'Alpine dans un navigateur, pas d'e2e.
+
+### 2026-12-27 01:46 UTC — Le site se construit de nouveau : le worker du planificateur sans l'interface de la page
+
+- **Contribution.** Des workers petits et purs (stratégie §7, « préparer les données avant la frame »), et un site qui se publie.
+- **Défaut.** `plan-worker.ts` → la loi de rentrée de la navette → `controller/util.ts` → la console de l'ordinateur de bord → la feuille de
+  style de xterm : deux sorties sous le même nom, `build:pages` échouait sur `f4a45c5cf`.
+- **Réalisé.** Le profil d'atterrissage, pur, dans `src/controller/landing-profile.ts` ; `util.ts` le réexporte, `shuttle/taem.ts` l'importe de là.
+  Worker : 1,20 Mo, un seul script.
+- **Preuves.** `tests/build-entries.test.ts` construit chacun des 17 scripts et refuse un CSS ou un fichier de `src/ui/` : il échoue avec l'ancien
+  import, passe avec le nouveau. `build-pages.ts` complet passé en local ; explorateurs touchés reprouvés. Aucun e2e, aucune mesure en jeu.
 
 ### 2026-12-27 00:35 UTC — La navette spatiale dans `main` (N0 à N29, un seul commit)
 

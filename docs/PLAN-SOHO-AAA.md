@@ -4,7 +4,7 @@
 de faire une partie visite/documentaire et de montrer tous les détails de la mission ». Le lancement vient en dernier, sur le
 travail du thread de la navette et de son pas de tir, une fois fusionné.
 
-Mode : **normal**. Branche `feat/soho`, dossier `../black-hole-gpu-soho`. Sources brutes hors du dépôt : `~/Documents/DEV/soho-data`.
+Mode : **normal**. Fusionné dans `main` le 27 décembre 2026. Branche `feat/soho`, dossier `../black-hole-gpu-soho`. Sources brutes hors du dépôt : `~/Documents/DEV/soho-data`.
 
 ## 1. Ce que l'on montre
 

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { DOMAINS } from "../scripts/mutate";
+import { DOMAINS, mergeParts, nightlyJobs, type Part, shardOf } from "../scripts/mutate";
 import { GUIDANCE } from "../src/controller/guidance";
 
 // The mutation bench's mutants (scripts/mutate.ts, PLAN-VERIFICATION-REELLE V4): what it would run, checked without running it.
@@ -91,5 +91,31 @@ describe("every explorer has its mutation domain or a stated reason", () => {
       for (const m of ms) expect(read(m.file).slice(m.start, m.end)).toBe(m.before);
       expect(new Set(ms.map((m) => m.id)).size).toBe(ms.length);
     }
+  });
+});
+
+// (27 Dec 2026: drone and aar-law stopped at GitHub's 350 min, no score for days)
+describe("the nightly's shards", () => {
+  const part = (ran: number[], survived: number[] = [], commit = "a"): Part => ({ domain: "x", commit, ran, survived });
+
+  test("every mutant of every domain in exactly one job", () => {
+    for (const d of DOMAINS) {
+      const n = d.mutants(read).length;
+      const jobs = nightlyJobs().filter((j) => j.domain === d.id);
+      const ran = jobs.flatMap((j) => shardOf(n, ...(j.shard.split("/").map(Number) as [number, number])));
+      expect(ran.sort((a, b) => a - b)).toEqual(Array.from({ length: n }, (_, k) => k));
+    }
+    const names = nightlyJobs().map((j) => j.name);
+    expect(new Set(names).size).toBe(names.length);
+  });
+
+  test("the parts together give the survivors; a part missing, twice, too far or of another commit gives no score", () => {
+    const [a, b] = [part(shardOf(5, 1, 2), [4]), part(shardOf(5, 2, 2), [1])];
+    expect(mergeParts(5, [a, b])).toEqual({ survived: [1, 4], wrong: [] });
+    expect(mergeParts(5, []).wrong).toEqual(["5 of 5 mutants judged by no part"]);
+    expect(mergeParts(5, [a]).wrong).toEqual(["2 of 5 mutants judged by no part"]);
+    expect(mergeParts(5, [a, b, b]).wrong).toEqual(["mutants judged by two parts"]);
+    expect(mergeParts(4, [a, b]).wrong).toEqual(["mutants the domain does not have"]);
+    expect(mergeParts(5, [a, { ...b, commit: "c" }]).wrong).toEqual(["parts of several commits"]);
   });
 });
