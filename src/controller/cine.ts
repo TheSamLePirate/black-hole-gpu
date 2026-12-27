@@ -117,7 +117,8 @@ function cineStep(this: CameraController, dt: number) {
   this.cineClock += dtCam;
   // (a launch: its own cameras, cut on its clock — controller/launchcine.ts; the brain fresh again after it)
   // (the Shuttle's docking to the station: its own too — controller/rdvcine.ts)
-  if (launchDirect(this) || rdvDirect(this)) {
+  this.cineCam = launchDirect(this) ?? rdvDirect(this);
+  if (this.cineCam) {
     this.cine.reset();
     return;
   }
@@ -150,6 +151,7 @@ function cineLeave(this: CameraController) {
   this.cineOn = false;
   this.cineFov = null;
   this.cineOut = null;
+  this.cineCam = null;
   this.cineZoom = 1;
   this.cine.reset();
 }

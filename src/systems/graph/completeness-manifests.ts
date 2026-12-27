@@ -154,6 +154,7 @@ export const CONTROLS_CLASS_INTERNAL: Record<string, PillarOwner> = {
   airBrake: "sim-graph",
   cine: "camera-graph",
   cineOut: "camera-graph",
+  cineCam: "camera-graph",
   cineOn: "camera-graph",
   cineFov: "camera-graph",
   camFollow: "camera-graph",

@@ -100,6 +100,8 @@ export interface FilmScreens {
 export class CraftFeed {
   /** the F-35's pose inputs last given (the replay's, the tests') */
   jetIn: JetInputs | null = null;
+  /** the launch's camera last fed (camera.cineCam) */
+  private cineCam: string | null = null;
   /** the Shuttle's displays, made at its deck's first draw */
   private shuttleDu: ShuttleDu | null = null;
   private heliDu: HeliDu | HeliDu130 | null = null;
@@ -242,6 +244,11 @@ export class CraftFeed {
           // (another player followed: his surfaces, his gear, his nozzle — ui/netsession.ts)
           if (netSession.followJet) renderer.jetPose = netSession.followJet;
         } else this.jetIn = null;
+        // (cut to another of a launch's cameras: no history kept, its own exposure at once)
+        if (camera.cineCam !== this.cineCam) {
+          this.cineCam = camera.cineCam;
+          if (this.cineCam) renderer.resetTemporal();
+        }
         // (its beams on the world, by night: craft-beams.ts)
         {
           const lit =

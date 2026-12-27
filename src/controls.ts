@@ -1259,6 +1259,9 @@ export class CameraController {
    *  frame (ship frame), the lens's field before it took the lens, the wheel's distance factor, its clock [s] */
   readonly cine = new CineBrain();
   cineOut: MountPose | null = null;
+  /** the launch's or the docking's camera now on, in the director's view (cine.ts); null: none — another: its picture exposed at once, as a
+   *  camera set before it is cut to (game/craft-feed.ts) */
+  cineCam: string | null = null;
   cineOn = false;
   /** the director's field this frame (null: off) */
   cineFov: number | null = null;

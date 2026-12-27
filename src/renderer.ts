@@ -10854,7 +10854,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     // (read every METER_EVERY frames — the exposure eases towards its reading each frame meanwhile —, at once while it is to
     // be found afresh or a spot is metered: a pass over the whole image for a value that moves slowly, ~0.8 ms on an M1 —
     // TERRE-UNREAL U6)
-    const meterDue = !this.autoEVSet || !!this.meterSpot || this.meterTick + 1 >= METER_EVERY;
+    const meterDue = !this.autoEVSet || this.meterCut || !!this.meterSpot || this.meterTick + 1 >= METER_EVERY;
     // (C4: not stage 0's own image — its exposure the scene's)
     const meterOn = s?.autoExposure && t === this.live && !this.meterPending && !this.stage0Covers;
     if (meterOn) this.meterTick = meterDue ? 0 : this.meterTick + 1;

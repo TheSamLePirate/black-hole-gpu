@@ -158,7 +158,13 @@ describe.skipIf(!E2E)("Atlantis, the documentary", () => {
         frame += n;
       }
       await D.program(a.shots);
-      await D.roll(length(a.shots));
+      // (each act, each of the launch's own cuts: its exposure found before its first frame is kept)
+      let cam: string | null | undefined;
+      await D.roll(length(a.shots), async () => {
+        const on = await app.js<string | null>("__bh.camera.cineCam ?? null");
+        if (on !== cam) await D.exposed();
+        cam = on;
+      });
     }
     const out = await D.stop();
     const cuts = JSON.parse(readFileSync(join(DIR, "cuts.json"), "utf8"));
@@ -187,7 +193,9 @@ describe.skipIf(!E2E)("Atlantis, the documentary", () => {
 
   chapter("pas", async () => {
     // (the Sun up over the Atlantic some minutes after the frame opens: 8 July 2011, 10:31 UTC at Kennedy)
-    await scene(PAD, "2011-07-08T10:22:00Z", ["shuttle-tank", "shuttle-srb", "lc39-base"]);
+    // (the launch itself filmed apart, seven minutes on: at the first ray up there the stack is a flat red, minutes later gold)
+    const launch = only?.every((n) => /^pas-[5-8]$/.test(n));
+    await scene(PAD, launch ? "2011-07-08T10:29:00Z" : "2011-07-08T10:22:00Z", ["shuttle-tank", "shuttle-srb", "lc39-base"]);
     return film("pas", [
       {
         shots: [

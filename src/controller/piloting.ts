@@ -343,6 +343,7 @@ function rigidMount(this: CameraController) {
   this.cine.reset();
   this.cineOn = false;
   this.cineOut = null;
+  this.cineCam = null;
   this.lastPose = this.mountTarget();
 }
 
