@@ -99,6 +99,7 @@ const NAMES: Record<string, string> = Object.fromEntries(
     f35: "F-35B",
     a320: "A320",
     h145: "H145",
+    ec130: "EC130",
     ...(Object.fromEntries(SOLAR_BODIES.map((b) => [b.id, b.name])) as Record<OurBody, string>),
   }).map(([k, v]) => [k, t(v)]),
 );
@@ -123,7 +124,7 @@ export const isOurs = (b: Body) =>
   isOurBody(b) || b === "iss" || isProbe(b) || isLagrangeTarget(b) || isCraft(b) || isNetTarget(b) || isSubject(b);
 /** A craft's half-size, for framing and picking [m] (its hull's sphere; before its mesh loads, a guess) */
 export const craftRadius = (b: VesselId) =>
-  vesselHulls[b].radius || { ranger: 10, lander: 16, endurance: 40, shuttle: 22, f35: 9, a320: 25, h145: 8, drone: 0.25 }[b];
+  vesselHulls[b].radius || { ranger: 10, lander: 16, endurance: 40, shuttle: 22, f35: 9, a320: 25, h145: 8, ec130: 7.5, drone: 0.25 }[b];
 /** The craft that can be targeted: the fleet's, but the one flown (and those docked to it) */
 export function targetCrafts(s: Settings): Body[] {
   const mine = s.ship ? fleet.assembly(fleet.active) : [];

@@ -7,7 +7,7 @@
 import { blToCartesian, cameraFrame } from "../camera";
 import type { F35Pose } from "../f35/model";
 import { JetPoser } from "../f35/pose";
-import { FENESTRON, H145_MAIN, PITCH } from "../heli/h145";
+import { MACHINES } from "../heli/machines";
 import { gearOf, type Hung, SEEN } from "../heli/hung";
 import { heliPose, type HeliPose } from "../heli/pose";
 import type { CraftState } from "../net/remote";
@@ -19,7 +19,7 @@ import { betaToCoord, zamoBeta } from "../landing";
 import { mapToRest } from "../system/local-patch";
 import { mouth, sphericalFrame } from "../wormhole";
 import { C_MPS, M_METRES, M_SECONDS } from "../units";
-import { VESSEL_IDS, type VesselId } from "../vessels";
+import { type HeliId, isHeli, VESSEL_IDS, type VesselId } from "../vessels";
 import type { DroneVisual } from "../net/proto";
 import { AIRFRAME_PRESETS, FPV5_FREESTYLE } from "../drone/presets";
 import type { Airframe } from "../drone/airframe";
@@ -96,7 +96,7 @@ function netOwnWalker(
 }
 
 /** the network's kinds (src/net/proto.ts KINDS) → the craft */
-const KIND_IDS: (VesselId | "walker")[] = ["ranger", "lander", "endurance", "f35", "walker", "a320", "drone", "shuttle", "h145"];
+const KIND_IDS: (VesselId | "walker")[] = ["ranger", "lander", "endurance", "f35", "walker", "a320", "drone", "shuttle", "h145", "ec130"];
 /** (DS11: the drone a craft of the room's as the others are — out of the fleet's VESSEL_IDS, never parked in it, flown by its pilot) */
 export const kindOf = (k: number): VesselId | null => {
   const id = KIND_IDS[k];
@@ -592,22 +592,29 @@ function netShips(
       };
     }
     let heli: HeliPose | undefined;
-    if (id === "h145" && dist < 20_000) {
+    if (isHeli(id) && dist < 20_000) {
+      const K = MACHINES[id];
+      const PITCH = K.pitch;
       let P = rotors.get(s.slot);
       if (!P) rotors.set(s.slot, (P = { turn: s.slot, fan: 0 }));
       const nr = V.fan;
-      P.turn = (P.turn + nr * H145_MAIN.omega * dt) % (2 * Math.PI);
-      P.fan = (P.fan + nr * FENESTRON.omega * dt) % (2 * Math.PI);
-      heli = heliPose({
-        ...{ turn: P.turn, fan: P.fan, omega: nr * H145_MAIN.omega, fanOmega: nr * FENESTRON.omega },
-        // (its disc: coned by its load, leaning as its cyclic asks)
-        ...{ b0: 0.05 * V.throttle, bx: -0.05 * V.pitch, by: -0.04 * V.roll },
-        collective: PITCH.low + (PITCH.high - PITCH.low) * V.throttle,
-        ...{ fore: V.pitch * PITCH.fore, left: -V.roll * PITCH.side, pedal: V.yaw },
-        ...{ doors: [0, 0, V.stovl, V.stovl, 0, 0], landing: s.flags & 4 ? 1 : 0 },
-      });
+      P.turn = (P.turn + nr * K.main.omega * dt) % (2 * Math.PI);
+      P.fan = (P.fan + nr * K.fan.omega * dt) % (2 * Math.PI);
+      heli = heliPose(
+        {
+          ...{ turn: P.turn, fan: P.fan, omega: nr * K.main.omega, fanOmega: nr * K.fan.omega },
+          // (its disc: coned by its load, leaning as its cyclic asks)
+          ...{ b0: 0.05 * V.throttle, bx: -0.05 * V.pitch, by: -0.04 * V.roll },
+          collective: PITCH.low + (PITCH.high - PITCH.low) * V.throttle,
+          ...{ fore: V.pitch * PITCH.fore, left: -V.roll * PITCH.side, pedal: V.yaw },
+          ...{ doors: [0, 0, V.stovl, V.stovl, 0, 0], landing: s.flags & 4 ? 1 : 0 },
+        },
+        1,
+        K,
+      );
     }
-    const hung = heli && V.heli && dist < SEEN ? gearOf(V.heli, axesHome.map((a) => dot(U3, a)) as Vec3) : undefined;
+    const hung =
+      heli && V.heli && dist < SEEN ? gearOf(V.heli, axesHome.map((a) => dot(U3, a)) as Vec3, MACHINES[id as HeliId]) : undefined;
     const [e, n, u] = [dot(relHome, E3), dot(relHome, N3), dot(relHome, U3)];
     const ve = dot(vH, E3),
       vn = dot(vH, N3);
@@ -629,7 +636,7 @@ function netShips(
       heli,
       hung,
       thrust: {
-        throttle: id === "h145" ? 0 : V.throttle,
+        throttle: isHeli(id) ? 0 : V.throttle,
         boost: Math.max(1, V.boost),
         air: Math.min(1, Math.max(0, Math.exp(-Math.max(h, 0) / 8500))),
       },

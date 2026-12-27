@@ -17,9 +17,9 @@ import "./a320/aero";
 import "./shuttle/aero";
 import { PLUMES } from "./shuttle/propulsion";
 
-export type VesselId = "ranger" | "lander" | "endurance" | "shuttle" | "f35" | "a320" | "h145" | "drone";
+export type VesselId = "ranger" | "lander" | "endurance" | "shuttle" | "f35" | "a320" | "h145" | "ec130" | "drone";
 /** the craft offered to the player (the flown drone joins them once it flies in the game: PLAN-DRONE-SIM-AAA DS2b) */
-export const VESSEL_IDS: VesselId[] = ["ranger", "lander", "endurance", "shuttle", "f35", "a320", "h145"];
+export const VESSEL_IDS: VesselId[] = ["ranger", "lander", "endurance", "shuttle", "f35", "a320", "h145", "ec130"];
 /** The aircraft: only where they are flown — put on a runway when chosen (controller/fleet.ts). */
 export type AircraftId = "f35" | "a320";
 export const isAircraft = (id: VesselId): id is AircraftId => id === "f35" || id === "a320";
@@ -29,8 +29,8 @@ export type DroneCraftId = "drone";
 export const isDroneCraft = (id: VesselId): id is DroneCraftId => id === "drone";
 /** The helicopters (docs/PLAN-NAVETTE-HELICOPTERES.md, H0–H8): their own flight (src/heli/flight.ts, controller/heliflight.ts), on the
  *  Earth, set down on the ground or a pad where they are chosen. */
-export type HeliId = "h145";
-export const isHeli = (id: VesselId): id is HeliId => id === "h145";
+export type HeliId = import("./heli/machine").HeliId;
+export const isHeli = (id: VesselId): id is HeliId => id === "h145" || id === "ec130";
 /** The craft whose flight is their own model in the Earth's frame, on its ground: found nowhere else, dropped when left. */
 export const isLocalFlyer = (id: VesselId): id is DroneCraftId | HeliId => isDroneCraft(id) || isHeli(id);
 /** The spacecraft: the fleet near the Earth, always somewhere (fleet.ts fleetStart). */
@@ -842,6 +842,62 @@ export const VESSELS: Record<VesselId, VesselDef> = {
       belly: { eye: [0.35, -0.2, 1.6], aim: [0.1, -0.9, 12] },
       rear: { eye: [0, 2.2, 13], aim: [0, 1.3, -4] },
       dock: { eye: [-0.385, 1.5, 2.02], aim: [-0.385, 0, 11.5] },
+    },
+  },
+  // the EC130 (assets/ec130: scripts/build-ec130.py — 10.7 m long, a rotor of 10.69 m, its mast at z = 0): empty with its pilot 1.5 t, half its
+  // fuel, three aboard; its flight is its own (src/heli/ec130.ts)
+  ec130: {
+    id: "ec130",
+    name: "EC130",
+    callsign: "Kerr Tour",
+    mass: 2005,
+    fuelKg: 215,
+    accel: 1,
+    slThrust: 1,
+    spool: 0.4,
+    gyr: 1.7,
+    rg: [1.56, 1.45, 0.79],
+    tank: [0, 0.2, -0.2],
+    agility: 1,
+    com: [0, 0.93, -0.09],
+    centre: [0, 1.3, -1.2],
+    viewDist: 22,
+    ports: [],
+    lands: true,
+    jets: [],
+    flame: 0,
+    flies: false,
+    aero: {
+      area: [12, 8, 3.6],
+      cdA0: 1.55,
+      cp: [
+        [0, 1, -0.5],
+        [0, 1, -0.5],
+        [0, 1, 0],
+      ],
+      cw: [0, 1, -0.5],
+      curve: [0, 0.2, 0.6],
+      damp: [2, 2, 0.5],
+      len: 10.68,
+      noseR: 0.8,
+      shield: null,
+      hull: { tMax: 400, cap: 5e3, eps: 0.85 },
+      pMax: 5e5,
+      gMax: 4,
+      ctrl: [0.05, 0.07, 0.3],
+    },
+    mounts: {
+      // (the pilot's eyes: the left seat, as the EC130 is flown; 9° down)
+      cockpit: { eye: [0.65, 1.4, 1.74], aim: [0.6, 0.2, 11.2] },
+      cabin: { eye: [0, 1.35, 0.3], aim: [0, 1.2, 10] },
+      quarter: { eye: [9, 3.6, -10], aim: [-1, 1.2, 2.5] },
+      chase: { eye: [0, 5, -19], aim: [0, 1.6, 8] },
+      dorsal: { eye: [0, 3.4, -5.2], aim: [0, 1.6, 12] },
+      // (on the left skid's step, forward along the hull)
+      wing: { eye: [1.75, 0.75, -1.9], aim: [0.9, 0.7, 6] },
+      belly: { eye: [0.35, -0.2, 1.6], aim: [0.1, -0.9, 12] },
+      rear: { eye: [0, 2.2, 13], aim: [0, 1.3, -4] },
+      dock: { eye: [0.65, 1.4, 1.74], aim: [0.6, 0.2, 11.2] },
     },
   },
   drone: droneDef(),

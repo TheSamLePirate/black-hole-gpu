@@ -159,7 +159,7 @@ export interface BhContext {
   a320Mcdu?: (side: 0 | 1) => import("./a320/mcdu/mcdu").Mcdu | null;
   shuttleDeck?: { props: import("./a320/rig").Props; pages: import("./shuttle/du/pages").MedsPages };
   /** the helicopter's cockpit (heli/deck.ts): its rig's properties, its displays' pages, its calls */
-  heliDeck?: import("./heli/deck").HeliDeck;
+  heliDeck?: () => import("./heli/deck").HeliDeck | import("./heli/deck130").Deck130;
   sim: Simulation;
   tools: GameTools;
   bench: KerrBench;
@@ -858,7 +858,9 @@ export function installBh(c: BhContext) {
       a320Mcdu: (side: 0 | 1 = 0) => c.a320Mcdu?.(side) ?? null,
       /** the Space Shuttle's flight deck: its switches and lamps by property (`props`), its displays' and computers' pages (`pages`) */
       shuttleDeck: c.shuttleDeck ?? null,
-      heliDeck: c.heliDeck ?? null,
+      get heliDeck() {
+        return c.heliDeck?.() ?? null;
+      },
       /** the docking's director (controller/rdvcine.ts): one of its cameras held — « window », « bay », « ring »… —, or null: cut by the
        *  approach again */
       rdvCam: (id: RdvCamId | null = null) => {

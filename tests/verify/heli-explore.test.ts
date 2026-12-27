@@ -7,12 +7,11 @@ import { readDeck } from "../../src/game/carrier";
 import { ourGroundPose } from "../../src/game/place";
 import { AFCS_MODES, type AfcsMode } from "../../src/heli/afcs";
 import { type HeliApi, heliApi } from "../../src/heli/api";
-import { SKIDS } from "../../src/heli/flight";
 import { heliTaskThings } from "../../src/controller/helitask";
 import { HELI_TASKS } from "../../src/heli/tasks";
-import { LIMITS } from "../../src/heli/h145";
+import type { HeliId } from "../../src/heli/machine";
 import { HOIST, HOOK, LOADS } from "../../src/heli/line";
-import { mayRun, SWITCH_IDS, SWITCHES } from "../../src/heli/systems";
+import { hasSwitch, mayRun, SWITCH_IDS, SWITCHES } from "../../src/heli/systems";
 import { t } from "../../src/i18n";
 import { geoidUnder } from "../../src/system/geoid";
 import { setGroundRelief } from "../../src/system/our-surface";
@@ -49,6 +48,8 @@ import { type ExploreAction, exploreAsync } from "./explorer";
 //   HELI-15:TASKS (H7) — an exercise only with the helicopter flown, one at a time, from its first step, the machine whole; its step never goes
 //          back; marks only once done, 0 to 100; lost, it is failed; let go or the helicopter left: none, the cabin's weight as before; the one
 //          looked for stands there until strapped in, weighs only once aboard;
+//   HELI-16:ONE (H8) — the EC130 the same way, the two taken in turn: never a second engine nor anything of one, no hoist's cable; the H145's
+//          switches never the EC130's own;
 //   HELI-10:HAND — the hand on a stick takes its axis back at once: the flight to a place let go and said, the upper mode of that axis.
 setDefaultTimeout(300_000);
 const DEPTH = Math.max(3, Number(process.env.HELI_DEPTH ?? 4));
@@ -63,6 +64,8 @@ afterAll(async () => {
 interface World {
   run: Run;
   api: HeliApi;
+  /** the helicopter its « fly » takes */
+  kind: HeliId;
   tars(a: Record<string, unknown>): Promise<unknown>;
   /** what the last entry answered */
   said: unknown;
@@ -75,6 +78,8 @@ type Broken = (w: World) => void;
 const noop = () => {};
 /** where it all happens: the flat ground; a yard — a 9 m roof 26 m north, a wall 14 m high 30 m east, a mast west —; the open sea, a carrier */
 type Where = "flat" | "yard" | "sea";
+/** the helicopter of the worlds made next (HELI-16: the EC130) */
+let machine: HeliId = "h145";
 const SEA = { lat: 42.6, lon: 6.1 };
 const YARD: readonly (readonly number[])[] = [
   [-14, 26, 14, 54, 9],
@@ -100,7 +105,7 @@ function world(broken?: Broken): World {
   run.c.onCraftLost = (why) => void lost.push(why);
   const api = heliApi(run.c);
   const tool = gameTools({ heli: api, log: () => [] } as unknown as GameHost).find((x) => x.name === "helicopter")!;
-  const w: World = { run, api, tars: async (a) => tool.run(a, new AbortController().signal), said: null, lost, left: null };
+  const w: World = { run, api, kind: machine, tars: async (a) => tool.run(a, new AbortController().signal), said: null, lost, left: null };
   if (sea) {
     run.c.seaHs = 1.5;
     run.c.carrierSpawn("ford", { lat: SEA.lat + 0.004, lon: SEA.lon, heading: 90, speed: 10, seed: 3 });
@@ -124,7 +129,7 @@ const A = (id: string, run: (w: World) => unknown): ExploreAction<World> => ({
   },
 });
 const ACTIONS: ExploreAction<World>[] = [
-  A("fly", (w) => w.api.fly()),
+  A("fly", (w) => w.api.fly(w.kind)),
   A("jet", (w) => {
     const p = F(w)?.position();
     if (p) w.left = [...p];
@@ -245,16 +250,20 @@ function tasksOf(w: World, action: string, b: Before | undefined): string[] {
   if (!!X !== !!T || JSON.stringify(w.api.state()!.task) !== JSON.stringify(T)) out.push("its state does not say its exercise");
   const load = X?.person === "aboard" ? CABIN + LOADS.survivor.mass - LOADS.rescuer.mass : CABIN;
   if (f.load !== load) out.push(`${f.load} kg in the cabin, not ${load}`);
-  const began = action.startsWith("task:") && action !== "task:nothing" ? action.slice(5) : action === "relaunch" ? b?.task?.id : undefined;
+  const asked = action.startsWith("task:") && action !== "task:nothing" ? action.slice(5) : action === "relaunch" ? b?.task?.id : undefined;
+  // (a rescue without a hoist: refused, whatever goes on left as it is)
+  const refused = asked === "mountain" && !f.K.hoist;
+  if (refused && b?.flown && w.said !== t("A rescue needs a hoist: take the H145")) out.push(`a rescue begun with no hoist: ${w.said}`);
+  const began = refused ? undefined : asked;
   if (began && b?.flown) {
     if (T?.id !== began || T.step !== 1 || T.state !== "flown" || T.time !== 0) out.push(`${began} begun: ${JSON.stringify(T)}`);
-    if (f.lost || !f.state.engines.every(Boolean) || f.line) out.push(`${began} begun, the machine not whole`);
+    if (f.lost || !f.state.engines.slice(0, f.K.engines).every(Boolean) || f.line) out.push(`${began} begun, the machine not whole`);
     const at = HELI_TASKS.find((x) => x.id === began)!.start;
     if (at && Math.hypot(...f.offsetTo(at.lat / DEG, at.lon / DEG)) > 5) out.push(`${began} begun elsewhere`);
   }
   if (action === "task-stop" && T) out.push("let go, still flown");
   if (!T) {
-    if (b?.task && b.flown && !["task-stop", "jet"].includes(action)) out.push(`${action} let the exercise go`);
+    if (b?.task && b.flown && !["task-stop", "jet", "other"].includes(action)) out.push(`${action} let the exercise go`);
     return out;
   }
   if (!(T.step >= 1 && T.step <= T.steps) || !Number.isFinite(T.time)) out.push(`step ${T.step} of ${T.steps}`);
@@ -286,7 +295,7 @@ function check(w: World, step: string, b0?: unknown): { id: string; why: string 
   if (!f) {
     if (S !== null) bad("HELI-4:ISOLATION", "a state, none flown");
     if (c.heliSound() !== null) bad("HELI-4:ISOLATION", "heard, none flown");
-    const own = ["fly", "jet", "lever-up", "lever-down", "ahead-right", "let-go", "release", "ahead", "left", "deck"];
+    const own = ["fly", "jet", "lever-up", "lever-down", "ahead-right", "let-go", "release", "ahead", "left", "deck", "other"];
     if (b && !b.flown && !own.includes(action)) {
       const said = typeof w.said === "string" ? w.said : ((w.said as { error?: string } | null)?.error ?? "");
       if (said !== NOT_FLOWN()) bad("HELI-4:ISOLATION", `${action} answered « ${JSON.stringify(w.said)} »`);
@@ -294,7 +303,7 @@ function check(w: World, step: string, b0?: unknown): { id: string; why: string 
     }
     const P = c.heliRun?.flight;
     if (P) {
-      const over = (P.overGround() ?? 0) + SKIDS[0]![2];
+      const over = (P.overGround() ?? 0) + P.K.skids[0]![2];
       if (Math.abs(over) > 0.1 || Math.hypot(...P.state.v) > 1e-6)
         bad("HELI-4:ISOLATION", `left ${over.toFixed(2)} m over the ground, moving`);
       if (w.left && dist(P.position(), w.left) > 1500) bad("HELI-4:ISOLATION", "left elsewhere");
@@ -302,15 +311,15 @@ function check(w: World, step: string, b0?: unknown): { id: string; why: string 
     return out;
   }
   // ---- flown
-  if (fleet.active !== "h145") bad("HELI-4:ISOLATION", `flown as ${fleet.active}`);
+  if (fleet.active !== w.kind || f.K.id !== w.kind) bad("HELI-4:ISOLATION", `flown as ${fleet.active}`);
   if (!S) return [...out, { id: "HELI-7:SAID", why: "flown, no state" }];
   const s = f.state;
   const all = [...s.p, ...s.v, ...s.q, ...s.w, S.nr, ...S.torque, s.fuel, S.agl, S.pitch, S.bank, ...S.doors];
   if (!all.every(Number.isFinite)) bad("HELI-1:BOUNDED", "a figure that is not a number");
   if (Math.hypot(...s.v) > 110) bad("HELI-1:BOUNDED", `${Math.hypot(...s.v).toFixed(0)} m/s`);
   if (S.nr < 0 || S.nr > 1.35) bad("HELI-1:BOUNDED", `rotor ${S.nr}`);
-  if (S.torque.some((x) => x < 0 || x > LIMITS.oei30s + 0.3)) bad("HELI-1:BOUNDED", `torque ${S.torque}`);
-  if (s.fuel < 0 || s.fuel > 723) bad("HELI-1:BOUNDED", `fuel ${s.fuel}`);
+  if (S.torque.some((x) => x < 0 || x > f.K.limits.oei30s + 0.3)) bad("HELI-1:BOUNDED", `torque ${S.torque}`);
+  if (s.fuel < 0 || s.fuel > f.K.tank + 0.01) bad("HELI-1:BOUNDED", `fuel ${s.fuel}`);
   if (S.doors.some((x) => x < 0 || x > 1)) bad("HELI-1:BOUNDED", `doors ${S.doors}`);
   // ---- the ground
   if (!f.lost && S.agl < (f.wet ? -1.8 : -0.45)) bad("HELI-2:GROUND", `${S.agl.toFixed(2)} m under its ground`);
@@ -343,7 +352,7 @@ function check(w: World, step: string, b0?: unknown): { id: string; why: string 
       !itself &&
       !unfed &&
       !w.run.c.heliRun!.sys.failed.autopilot &&
-      !["key:mode", "bh:gtc", "tars:off", "release"].includes(action) &&
+      !["key:mode", "bh:gtc", "tars:off", "release", "other"].includes(action) &&
       b.mode !== S.mode
     )
       bad("HELI-5:MODES", `${action}: ${b.mode} made ${S.mode}`);
@@ -395,16 +404,28 @@ function check(w: World, step: string, b0?: unknown): { id: string; why: string 
     });
     if (S.mode !== "off" && !Y.volts.bus.some((v) => v > 20)) bad("HELI-11:SYSTEMS", `${S.mode} without current`);
   }
+  // (HELI-16) what one engine has none of
+  if (f.K.engines === 1) {
+    if (s.engines[1] || S.engines.length !== 1 || S.torque[1]! > 0) bad("HELI-16:ONE", "a second engine");
+    if (Y.sw.engine2 || Y.sw.generator2 || Y.volts.gen[1] > 1 || Y.supply[1] > 0 || Y.emer[1])
+      bad("HELI-16:ONE", "a second engine's systems");
+    if (L0(f) === "hoist") bad("HELI-16:ONE", "a hoist's cable, no hoist");
+  } else if (Y.sw.rotorBrake || Y.sw.crank) bad("HELI-16:ONE", "the other craft's switches moved");
   if (action === "idle1" && b?.flown && (Y.sw.engine1 !== 1 || !String(w.said).includes("IDLE"))) bad("HELI-11:SYSTEMS", "not on idle");
-  if (action === "fire2" && b?.flown && !b.lost && Y.emer[1] === b.emer) bad("HELI-11:SYSTEMS", "its emergency switch still");
-  if (action === "relaunch" && b?.flown && SWITCH_IDS.some((id) => !["position", "strobe"].includes(id) && Y.sw[id] !== SWITCHES[id].start))
+  if (action === "fire2" && b?.flown && !b.lost && f.K.engines > 1 && Y.emer[1] === b.emer)
+    bad("HELI-11:SYSTEMS", "its emergency switch still");
+  if (
+    action === "relaunch" &&
+    b?.flown &&
+    SWITCH_IDS.some((id) => hasSwitch(Y, id) && !["position", "strobe"].includes(id) && Y.sw[id] !== SWITCHES[id].start)
+  )
     bad("HELI-11:SYSTEMS", "set down again, a switch elsewhere");
   // ---- what hangs
   const L = f.line;
   if (!!L !== !!S.line) bad("HELI-12:LINE", "its state does not say what hangs");
   if (c.heliRun!.lying.length > 6) bad("HELI-12:LINE", "loads left without end");
   if (L) {
-    const sling = L.at === HOOK.at;
+    const sling = L.at !== HOIST.at;
     if (![...L.r, ...L.v, L.pull, L.length].every(Number.isFinite)) bad("HELI-12:LINE", "a figure that is not a number");
     if (L.pull < 0 || (L.free && L.pull > 0)) bad("HELI-12:LINE", `a pull of ${L.pull} N`);
     if (sling ? L.length !== HOOK.line : L.length < HOIST.stowed - 0.01 || L.length > HOIST.cable)
@@ -417,7 +438,7 @@ function check(w: World, step: string, b0?: unknown): { id: string; why: string 
       bad("HELI-12:LINE", `${action}, something still hangs`);
   }
   if (b?.flown && action === "hook" && L && !b.line && !b.ground && S.agl > 17) bad("HELI-12:LINE", `hooked ${S.agl.toFixed(0)} m up`);
-  if (b?.flown && action === "unhook" && L && !L.free && L.at === HOOK.at && Y.sw.hook > 0) bad("HELI-12:LINE", "let go, still held");
+  if (b?.flown && action === "unhook" && L && !L.free && L.at !== HOIST.at && Y.sw.hook > 0) bad("HELI-12:LINE", "let go, still held");
   // ---- what broke
   if (action === "relaunch" && b?.flown && Object.values(Y.failed).some(Boolean)) bad("HELI-13:FAIL", "set down again, still broken");
   if (action === "fail:tail" && b?.flown && !Y.failed.tail) bad("HELI-13:FAIL", "asked, not broken");
@@ -433,7 +454,8 @@ function check(w: World, step: string, b0?: unknown): { id: string; why: string 
   if (action === "relaunch" && b?.flown) {
     // (over the sea, no ship to go back to: in a hover; an exercise begun in the air: there)
     const air = (f.wet && S.agl > 5) || !!c.heliTask?.task.air;
-    if (f.lost || !s.engines.every(Boolean) || !(f.onGround || air)) bad("HELI-2:GROUND", "set down again, not whole on the ground");
+    if (f.lost || !s.engines.slice(0, f.K.engines).every(Boolean) || !(f.onGround || air))
+      bad("HELI-2:GROUND", "set down again, not whole on the ground");
     if (S.doors.some((x) => x > 0.35)) bad("HELI-1:BOUNDED", "set down again, its doors open");
   }
   if (action === "air" && b?.flown && w.said === null && (f.lost || S.agl < 100)) bad("HELI-2:GROUND", "put in the air, not there");
@@ -444,10 +466,11 @@ function check(w: World, step: string, b0?: unknown): { id: string; why: string 
     if (own.frame !== 0 || own.body !== 0) bad("HELI-8:NET", `sent in frame ${own.frame}`);
     // (the sample is the craft's origin: its belly, under its centre of gravity)
     if (dist(own.p, f.position()) > 1.2) bad("HELI-8:NET", `sent ${dist(own.p, f.position()).toFixed(1)} m off`);
-    if (kindOf(kindIndex("h145")) !== "h145") bad("HELI-8:NET", "its kind read as another");
+    if (kindOf(kindIndex(w.kind)) !== w.kind) bad("HELI-8:NET", "its kind read as another");
   }
   return out;
 }
+const L0 = (f: NonNullable<ReturnType<typeof F>>) => (!f.line ? null : f.line.at === HOIST.at ? "hoist" : "hook");
 /** what is wrong with where it stands, what it is in, what it is said to have struck */
 function floors(w: World, f: NonNullable<ReturnType<typeof F>>): string[] {
   const S = w.api.state()!;
@@ -480,7 +503,7 @@ function floors(w: World, f: NonNullable<ReturnType<typeof F>>): string[] {
 const DEG = 180 / Math.PI;
 const key = (w: World) => {
   const f = F(w);
-  if (!f) return `left:${!!w.run.c.heliRun}:${w.run.c.heliRun?.flight.afcs.mode ?? "-"}`;
+  if (!f) return `${w.kind}:left:${!!w.run.c.heliRun}:${w.run.c.heliRun?.flight.afcs.mode ?? "-"}`;
   const S = w.api.state()!;
   const held = [...w.run.c.keys, ...w.run.c.codes].join("+");
   const bin = (x: number, d: number) => Math.round(x / d);
@@ -488,12 +511,13 @@ const key = (w: World) => {
     .map((x) => (x === null ? 0 : 1))
     .join("")}`;
   const Y = w.run.c.heliRun!.sys;
-  const hung = !f.line ? 0 : f.line.free ? 1 : f.line.at === HOOK.at ? 2 : f.line.asked < 2 ? 3 : 4;
+  const hung = !f.line ? 0 : f.line.free ? 1 : f.line.at !== HOIST.at ? 2 : f.line.asked < 2 ? 3 : 4;
   const broken = [Y.failed.tail, Y.failed.autopilot, c0(w).cut, c0(w).lying.length > 0, Y.cranking.some(Boolean)].map(Number).join("");
   const X = w.run.c.heliTask;
   const task = X ? `${X.task.id}${X.run.step}${X.run.state}${X.person}` : "";
   const sys = `${[Y.volts.bus[0] > 20, Y.sw.engine1, Y.emer[1], Y.supply[0] < 1].map(Number).join("")}${hung}${broken}`;
   return [
+    w.kind,
     own,
     task,
     sys,
@@ -634,6 +658,50 @@ describe("the flown helicopter explored", () => {
       ["fly", "task:autorotation*60", "relaunch*10", "task:nothing", "release*2"],
     ])
       expect((await alongIn(TASKS, p)).found).toEqual([]);
+  });
+  test("HELI-16: the EC130, one engine, its rotor the other way, in every order; the two in turn", async () => {
+    machine = "ec130";
+    const only: ExploreAction<World>[] = [
+      ...ACTIONS.filter((a) => !["idle1", "dry", "hoist-in", "tars:off", "bh:gtc", "fail:computers", "drop"].includes(a.id)),
+      A("other", (w) => {
+        w.kind = w.kind === "ec130" ? "h145" : "ec130";
+        return w.api.fly(w.kind);
+      }),
+      A("idle1", (w) => w.tars({ action: "switch", id: "engine1", at: 1 })),
+      A("brake", (w) => w.api.switch("rotorBrake")),
+      A("crank", (w) => w.tars({ action: "switch", id: "crank" })),
+      A("task:mountain", (w) => w.api.task("mountain")),
+    ];
+    try {
+      const r = await exploreAsync(spec(Math.max(3, DEPTH - 1), undefined, only));
+      console.log(`  heli, the EC130: ${r.states} states, ${r.transitions} transitions, ${(r.ms / 1000).toFixed(1)} s`);
+      expect(r.thrown).toEqual([]);
+      expect(r.counterexamples).toEqual([]);
+      expect(r.states).toBeGreaterThan(60);
+      for (const p of [
+        // (up, ahead, its engine out: down on its rotor; set down again)
+        ["fly", "takeoff*20", "ahead-right*20", "let-go*6", "engine1*20", "relaunch*4", "land"],
+        ["fly", "engine1*120", "brake*40", "crank*20", "engine1*60", "lever-up*6", "let-go*6"],
+        ["fly", "air", "tars:ap*40", "bh:go*200"],
+        ["fly", "takeoff*20", "hook", "hoist", "task:mountain", "other*4", "engine2*4", "other*4", "relaunch*2"],
+        ["fly", "air", "other*2", "jet*2", "fly*4", "release*4"],
+      ])
+        expect((await alongIn(only, p)).found).toEqual([]);
+      const back = await alongIn(only, ["fly", "bh:go*220"]);
+      expect(back.w.api.state()).toMatchObject({ onGround: true, lost: null, machine: "ec130" });
+      // (the witness: a second engine lit where there is none)
+      const wrong = await alongIn(only, ["fly", "air*2"], (w) => {
+        const fly = w.run.fly;
+        w.run.fly = (...a) => {
+          const out = fly(...a);
+          if (F(w)) w.run.c.heliRun!.flight.state.engines[1] = true;
+          return out;
+        };
+      });
+      expect(wrong.found.some((x) => x.invariant === "HELI-16:ONE")).toBe(true);
+    } finally {
+      machine = "h145";
+    }
   });
   test("HELI-11: its systems along deep paths: dark, dry, its line cut, set down again whole", async () => {
     for (const p of [

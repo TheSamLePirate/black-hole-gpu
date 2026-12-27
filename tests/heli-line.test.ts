@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { HeliFlight, isaAir, SKIDS } from "../src/heli/flight";
+import { HeliFlight, isaAir } from "../src/heli/flight";
+import { H145 } from "../src/heli/h145";
 import { hang, HOIST, HOOK, type Line, lean, LOADS, stepLine } from "../src/heli/line";
 
 // H5 (docs/PLAN-NAVETTE-HELICOPTERES.md): what hangs under the H145 — the sling's load and the hoist's: the line only pulls, the load beats as a
@@ -113,6 +114,6 @@ describe("the craft with it", () => {
     F.advance(1 / 30, { ...LET_GO, climb: 1 });
     expect(Math.abs(F.blades.collective - was)).toBeLessThan(0.006);
     expect(isaAir(0).rho).toBeCloseTo(1.225, 2);
-    expect(SKIDS.length).toBe(4);
+    expect(H145.skids.length).toBe(4);
   });
 });

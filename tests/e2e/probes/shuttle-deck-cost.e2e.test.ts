@@ -7,7 +7,7 @@ import { App, E2E, stopServer } from "../lib/app";
 // displays' drawing time (DisplaySet.cost), the triangles sent. The two crafts in turn share the Mac's heat: the difference is what is
 // read, not the figures alone. A positive witness — the Shuttle with its triangles out of view sent too (`ship-cull` skipped) — and the
 // A/A of each craft's passages.
-// SDC_CRAFT=h145: the helicopter's instead of the Shuttle's (PLAN H4) — each from outside too.
+// SDC_CRAFT=h145 (or ec130): the helicopter's instead of the Shuttle's (PLAN H4) — each from outside too.
 // SDC_OUT (remote-results/<craft>-deck-cost).
 // The GPU's times span the images in flight: they compare the two decks, they are not an image's period. (The passes drawn many times
 // more, for their slope — ship.debugRepeat —, heated the M1 Max to a third of its speed within 3 min, 25 Dec 2026: not done.)
@@ -18,7 +18,7 @@ const CRAFT = process.env.SDC_CRAFT ?? "shuttle";
 const OUT = process.env.SDC_OUT ?? `remote-results/${CRAFT}-deck-cost`;
 const VIEWS = [
   ["seat", 0, 0],
-  ["panels", CRAFT === "h145" ? -25 : 25, -35],
+  ["panels", CRAFT === "h145" ? -25 : CRAFT === "ec130" ? 28 : 25, -35],
   ["outside", 30, 8],
 ] as const;
 const med = (a: number[]) => [...a].sort((x, y) => x - y)[a.length >> 1] ?? 0;
@@ -61,7 +61,7 @@ describe.skipIf(!E2E)("the Shuttle's flight deck: its cost against the A320's", 
       const q = (x) => x.sort((u, v) => u - v)[x.length >> 1];
       p.enabled = true; const e = p.every; p.every = 2; await new Promise((q) => setTimeout(q, 1500));
       const t = p.table(24).map((x) => [x.label, x.ms]); p.every = e; p.enabled = false;
-      const D = ${craft === "a320" ? "r.a320Du" : craft === "h145" ? "r.heliDu" : "r.shuttleDu"};
+      const D = ${craft === "a320" ? "r.a320Du" : craft === "h145" || craft === "ec130" ? "r.heliDu" : "r.shuttleDu"};
       return { gpu: q(a), raf: q(f), n: f.length, du: Object.values(D?.cost ?? {}).reduce((s, x) => s + x, 0), cull: { ...r.ship.lastCull }, t }; })()`);
 
   test("both at the seat, in turn", async () => {

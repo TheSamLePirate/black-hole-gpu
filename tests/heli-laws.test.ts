@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { type AfcsState, ASKED, freshAfcs, levelPitch, type Sensed, stepAfcs, type Sticks, TRACK } from "../src/heli/afcs";
-import { HeliFlight, SKIDS, TOUCH } from "../src/heli/flight";
+import { H145 } from "../src/heli/h145";
+import { HeliFlight, TOUCH } from "../src/heli/flight";
 
 // The H145's laws one by one (src/heli/afcs.ts, called with what its sensors would tell) and its skids on a ground that slopes, that slides
 // under it, that moves (src/heli/flight.ts contact, followGround) — what the whole flights of heli-flight.test.ts do not tell apart.
@@ -157,7 +158,7 @@ describe("the skids", () => {
   const fly = (F: HeliFlight, s: number, u: Partial<Sticks> = {}) => {
     for (let k = 0; k < s * 60; k++) F.advance(1 / 60, { ...LET_GO, ...u });
   };
-  const up = (F: HeliFlight) => F.overGround()! + SKIDS[0]![2];
+  const up = (F: HeliFlight) => F.overGround()! + H145.skids[0]![2];
   test("on a slope of 6° it stands leaning with it, and does not slide", () => {
     for (const [e, n] of [
       [0.105, 0],
@@ -223,11 +224,11 @@ describe("the skids", () => {
     fly(F, 2);
     set(() => 0.7);
     fly(F, 1);
-    expect(F.geodetic().h - 100.7 + SKIDS[0]![2]).toBeWithin(-0.1, 0.05);
+    expect(F.geodetic().h - 100.7 + H145.skids[0]![2]).toBeWithin(-0.1, 0.05);
     expect(F.touch).toBeLessThan(0.3);
     set(() => -0.5);
     fly(F, 1 / 60);
-    expect(F.geodetic().h - 99.5 + SKIDS[0]![2]).toBeWithin(-0.1, 0.05);
+    expect(F.geodetic().h - 99.5 + H145.skids[0]![2]).toBeWithin(-0.1, 0.05);
     fly(F, 4, { climb: 1 });
     const h = F.geodetic().h;
     set(() => h - 100 + 5);

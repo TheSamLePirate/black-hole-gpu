@@ -5,7 +5,6 @@
 import type { CameraController } from "../../controls";
 import { type NdExtra, ndExtra } from "../../a320/du/nd-data";
 import { geoidN } from "../../system/geoid-grid";
-import { LIMITS } from "../h145";
 import { avionics, busLive, type HeliSystems, type Lamp, lampsOf } from "../systems";
 import type { HeliPages } from "./pages";
 import { type Relief, reliefAround } from "./relief";
@@ -43,7 +42,7 @@ export interface HeliDuData {
   nr: number;
   torque: [number, number];
   fli: [number, number];
-  engines: readonly [boolean, boolean];
+  engines: readonly boolean[];
   fuel: number;
   mass: number;
   oat: number;
@@ -77,7 +76,8 @@ export function heliDuData(c: CameraController, pages: HeliPages, date: Date, t:
   const w = c.windNow;
   const map = pages.mfd.some((m) => m.on && m.terrain && (m.page === "NAVD" || m.page === "DMAP"));
   const range = Math.max(...pages.mfd.filter((m) => m.page === "NAVD" || m.page === "DMAP").map((m) => m.range), 2);
-  const one = H.engines[0] !== H.engines[1];
+  const LIMITS = F.K.limits;
+  const one = H.engines.length === 2 && H.engines[0] !== H.engines[1];
   const most = one ? LIMITS.oei2min : LIMITS.takeoff;
   return {
     ...{ t, date, pages, sys: S, power: [avionics(S, 0), avionics(S, 1)], bus: [busLive(S, 0), busLive(S, 1)] },
@@ -92,7 +92,7 @@ export function heliDuData(c: CameraController, pages: HeliPages, date: Date, t:
     wind: w ? { from: w.from, kt: w.speed * KT } : null,
     ...{ nr: H.nr * 100, torque: [H.torque[0]! * 100, H.torque[1]! * 100] },
     fli: [0, 1].map((k) => firstLimit(H.torque[k]! / most, S.tot[k as 0], S.n1[k as 0])) as [number, number],
-    ...{ engines: H.engines as unknown as [boolean, boolean], fuel: H.fuel, mass: H.mass, oat: oatOf(H.h) },
+    ...{ engines: H.engines, fuel: H.fuel, mass: H.mass, oat: oatOf(H.h) },
     vne: (H.engines.every(Boolean) ? LIMITS.vne : H.engines.some(Boolean) ? LIMITS.vneOei : LIMITS.vneOff) * KT,
     ...{ mode: H.mode, holds: H.holds, onGround: H.onGround, doors: H.doors, lat: H.lat, lon: H.lon },
     ap: H.ap && {

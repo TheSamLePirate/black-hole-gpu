@@ -4,7 +4,7 @@ import { fleet } from "../src/fleet";
 import { ourGroundPose, type Pose } from "../src/game/place";
 import { levelPitch } from "../src/heli/afcs";
 import { heliApi } from "../src/heli/api";
-import { SKIDS } from "../src/heli/flight";
+import { H145 } from "../src/heli/h145";
 import { t } from "../src/i18n";
 import { add, scale } from "../src/math/vec3";
 import { groundVelocity, setGroundRelief, toBodyFixed } from "../src/system/our-surface";
@@ -189,6 +189,6 @@ describe("its switches", () => {
     const F = run.c.heliRun!.flight;
     expect(Math.hypot(...F.position().map((x, k) => x - home[k]!))).toBeLessThan(0.2);
     expect(F.state.fuel).toBeGreaterThan(300);
-    expect(F.geodetic().h - GROUND + SKIDS[0]![2]).toBeWithin(-0.1, 0.1);
+    expect(F.geodetic().h - GROUND + H145.skids[0]![2]).toBeWithin(-0.1, 0.1);
   });
 });

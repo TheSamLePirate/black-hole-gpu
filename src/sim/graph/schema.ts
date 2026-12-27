@@ -22,7 +22,7 @@ export type SimInvariantId =
   | "SYS-11:WHEEL-AND-HUB-PARITY"
   | "SYS-12:TARS-100PCT-COVERAGE";
 
-export type CraftKind = "f35b" | "f35c" | "a320" | "ranger" | "lander" | "endurance" | "shuttle" | "drone" | "h145";
+export type CraftKind = "f35b" | "f35c" | "a320" | "ranger" | "lander" | "endurance" | "shuttle" | "drone" | "h145" | "ec130";
 
 /**
  * A property proved on the real code: the explorer `test` that runs the game's own controller and the invariant id it

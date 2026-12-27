@@ -18,7 +18,7 @@ export type Start = "runway" | "final" | "cruise";
 export type Hour = "now" | "dawn" | "morning" | "noon" | "dusk" | "night";
 export type LessonHow = "demo" | "try" | "guided";
 export type FigureHow = "fly" | "watch";
-export type Aircraft = "f35" | "a320" | "h145";
+export type Aircraft = "f35" | "a320" | "h145" | "ec130";
 
 /** the aircraft a free flight is flown in: its name, its line */
 export const AIRCRAFT: { id: Aircraft; label: Text; text: Text }[] = [
@@ -44,6 +44,14 @@ export const AIRCRAFT: { id: Aircraft; label: Text; text: Text }[] = [
     text: {
       fr: "L'hélicoptère de secours : vol stationnaire tenu manche lâché, quatre niveaux d'aide, jusqu'au pilotage nu.",
       en: "The rescue helicopter: a hover held with the stick let go, four levels of help, down to the bare rotor.",
+    },
+  },
+  {
+    id: "ec130",
+    label: { fr: "Airbus EC130", en: "Airbus EC130" },
+    text: {
+      fr: "L'hélicoptère léger des vols panoramiques : un seul moteur, une cabine toute vitrée, trois pales qui tournent à la française.",
+      en: "The light helicopter of the scenic flights: one engine, a cabin all glass, three blades turning the French way.",
     },
   },
 ];

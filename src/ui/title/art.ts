@@ -10,6 +10,7 @@ import hourMorning from "../../../assets/title/hour-morning.webp";
 import hourNight from "../../../assets/title/hour-night.webp";
 import hourNoon from "../../../assets/title/hour-noon.webp";
 import planeA320 from "../../../assets/title/plane-a320.webp";
+import planeEC130 from "../../../assets/title/plane-ec130.webp";
 import planeH145 from "../../../assets/title/plane-h145.webp";
 import planeF35 from "../../../assets/title/plane-f35.webp";
 import wxCloudy from "../../../assets/title/wx-cloudy.webp";
@@ -63,7 +64,7 @@ export const TURNTABLES: Record<VesselChoice, string> = {
 
 // By plane's free flight (scripts/showcase-shots.ts, scripts/build-showcase.py): the setting focused shows its picture — the
 // aircraft, the airfield, the hour of the day, the weather (null: as it is — the aircraft's; real: the clear sky's)
-const AIRCRAFT_ART: Record<Aircraft, string> = { f35: planeF35, a320: planeA320, h145: planeH145 };
+const AIRCRAFT_ART: Record<Aircraft, string> = { f35: planeF35, a320: planeA320, h145: planeH145, ec130: planeEC130 };
 export const aircraftArt = (a: Aircraft) => AIRCRAFT_ART[a] ?? planeWide;
 export const FIELD_ART: string = fieldArt;
 const HOUR_ART: Partial<Record<Hour, string>> = { dawn: hourDawn, morning: hourMorning, noon: hourNoon, dusk: hourDusk, night: hourNight };

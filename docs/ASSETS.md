@@ -104,6 +104,9 @@ pointer, the object goes to GitHub's LFS store.
   read: `src/util/inflate.ts` knows them by their first two bytes), by their build scripts too. The three interactive cockpits' normals
   and baked shade are rounded before gzip (`scripts/a320/compact.py`: 1/256, 1/64 — under what the picture shows): A320 13.2 → 9.3 MB, Shuttle
   15.1 → 11.4 MB, H145 1.0 → 0.8 MB. The players' downloads shrink by as much.
+- **27 December 2026, the EC130 (`assets/ec130/`, 11 MB)**: built by `scripts/build-ec130.py` (Blender), `scripts/build-ec130-maps.py` and
+  `scripts/build-ec130-cockpit.py` from FlightGear's (GPL v2 or later — [its README](../assets/ec130/README.md)); the sources stay out of the
+  repository. The tools shared with the H145: `scripts/heli/`.
 - **5 December 2026 (PLAN-GIS-VIEWER-AAA G4-3D)**: the GIS viewer's examples (`assets/gis-samples/*.kmz`, built by
   `scripts/build-gis-samples.ts`) in LFS — the Eiffel Tower 11.3 MB (CC BY 4.0, shatlykxfree on Sketchfab; its credit in the KML and in
   `src/gis/samples.ts`). Their sources (`assets/<folder>/scene.gltf`, `scene.bin`: 29 MB for the tower) stay out of the repository,

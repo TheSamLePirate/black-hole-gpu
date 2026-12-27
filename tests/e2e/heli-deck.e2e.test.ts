@@ -118,7 +118,10 @@ describe.skipIf(!E2E)("the H145's cockpit", () => {
     await app.shot(`${OUT}/one-engine.png`);
     await click("main1");
     await click("main1");
-    expect(await app.js<boolean>("__bh.camera.heliNow().engines[0]")).toBe(true);
+    // (lit again on its starter: some ten seconds)
+    await app.waitFor("__bh.camera.heliNow().engines[0]", 30_000);
+    // (nobody at its sticks all that while: up again, clear of the relief)
+    await app.js(`(__bh.heli.air({ lat: 45.905, lon: 6.86, h: 2600, hdg: 330, speed: 45 }), 1)`);
     // (the console: a figure turned on the autopilot's panel, pushed: held; a navigator's glass: its radio)
     const p = await point("hdg");
     for (let k = 0; k < 5; k++) await app.mouse("wheel", p.x, p.y, { deltaY: -100 });
@@ -142,6 +145,7 @@ describe.skipIf(!E2E)("the H145's cockpit", () => {
   test("without current: the standby instrument alone; the control system lets go", async () => {
     await app.step("sans courant");
     await look(-20, -20, 46);
+    await app.js(`(__bh.heli.air({ lat: 45.905, lon: 6.86, h: 2600, hdg: 330, speed: 45 }), 1)`);
     await app.js(`(["battery", "generator1", "generator2"].forEach((k) => __bh.heli.switch(k, 0)), 1)`);
     await app.waitFor("__bh.camera.heliNow().mode === 'off'", 20_000);
     await Bun.sleep(700);

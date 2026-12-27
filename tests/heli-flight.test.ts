@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { AFCS_MODES, type Sticks } from "../src/heli/afcs";
-import { HeliFlight, SKIDS } from "../src/heli/flight";
+import { HeliFlight } from "../src/heli/flight";
 import { heliPose, restHeli } from "../src/heli/pose";
-import { H145_MAIN, LIMITS } from "../src/heli/h145";
+import { H145, H145_MAIN } from "../src/heli/h145";
 import { cartToGeodetic, WGS84_A, WGS84_F } from "../src/system/ellipsoid";
 
 // H1–H2 (docs/PLAN-NAVETTE-HELICOPTERES.md): the H145 flown by its sticks — src/heli/flight.ts, src/heli/afcs.ts —, over a ground 100 m
@@ -18,7 +18,7 @@ const fly = (s: number, u: Partial<Sticks> = {}, each?: () => void) => {
   }
   return F.sensed();
 };
-const up = () => (F.overGround() ?? Number.NaN) + SKIDS[0]![2];
+const up = () => (F.overGround() ?? Number.NaN) + H145.skids[0]![2];
 beforeEach(() => {
   ground = () => 100;
   F = new HeliFlight({ lat: 0.75, lon: 0.1, heading: 0.5 }, (a, b) => ground(a, b));
@@ -109,8 +109,8 @@ describe("the hands-on hover (« gtc »)", () => {
       most = Math.max(most, ...F.out!.torque);
       least = Math.min(least, F.out!.nr);
     });
-    expect(most).toBeLessThan(LIMITS.takeoff * 1.12);
-    expect(least).toBeGreaterThan(LIMITS.nrMin);
+    expect(most).toBeLessThan(H145.limits.takeoff * 1.12);
+    expect(least).toBeGreaterThan(H145.limits.nrMin);
   });
 });
 
@@ -146,7 +146,7 @@ describe("what goes wrong", () => {
     F.placeAir({ lat: 0.75, lon: 0.1, heading: 0.5, h: 900 }, 33);
     F.state.engines[0] = false;
     fly(10);
-    expect([F.lost, F.out!.nr > LIMITS.nrMin]).toEqual([null, true]);
+    expect([F.lost, F.out!.nr > H145.limits.nrMin]).toEqual([null, true]);
     expect(F.out!.torque[0]).toBeLessThan(1e-3);
     F.state.engines[1] = false;
     F.afcs.mode = "att";
@@ -185,7 +185,7 @@ describe("what goes wrong", () => {
     ground = () => 342;
     fly(1);
     const g = F.geodetic();
-    expect(g.h - 342 + SKIDS[0]![2]).toBeWithin(-0.1, 0.1);
+    expect(g.h - 342 + H145.skids[0]![2]).toBeWithin(-0.1, 0.1);
   });
 });
 

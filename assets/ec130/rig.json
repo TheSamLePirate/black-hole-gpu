@@ -1,0 +1,812 @@
+{
+ "nodes": [
+  {
+   "type": "select",
+   "parent": -1,
+   "objects": [
+    "crew"
+   ],
+   "cond": [
+    "greater-than",
+    [
+     "prop",
+     "ec130/crew"
+    ],
+    [
+     "val",
+     0.5
+    ]
+   ]
+  },
+  {
+   "type": "spin",
+   "parent": -1,
+   "objects": [
+    "rotor"
+   ],
+   "prop": "ec130/rotor",
+   "factor": 1.0,
+   "offset": 0.0,
+   "axis": [
+    0.0,
+    0.99863,
+    0.052336
+   ],
+   "center": [
+    0.0,
+    2.655,
+    0.0
+   ]
+  },
+  {
+   "type": "select",
+   "parent": 1,
+   "objects": [
+    "blades"
+   ],
+   "cond": [
+    "not",
+    [
+     "greater-than",
+     [
+      "prop",
+      "ec130/disc"
+     ],
+     [
+      "val",
+      0.5
+     ]
+    ]
+   ]
+  },
+  {
+   "type": "rotate",
+   "parent": 2,
+   "objects": [
+    "flap-0"
+   ],
+   "prop": "ec130/flap-0",
+   "factor": 1.0,
+   "offset": 0.0,
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "center": [
+    0.0,
+    2.643486,
+    0.219698
+   ]
+  },
+  {
+   "type": "rotate",
+   "parent": 3,
+   "objects": [
+    "pitch-0"
+   ],
+   "prop": "ec130/pitch-0",
+   "factor": 1.0,
+   "offset": 0.0,
+   "axis": [
+    0.0,
+    0.052336,
+    -0.99863
+   ],
+   "center": [
+    0.0,
+    2.655,
+    0.0
+   ]
+  },
+  {
+   "type": "rotate",
+   "parent": 2,
+   "objects": [
+    "flap-1"
+   ],
+   "prop": "ec130/flap-1",
+   "factor": 1.0,
+   "offset": 0.0,
+   "axis": [
+    0.5,
+    -0.045324,
+    0.864839
+   ],
+   "center": [
+    0.190526,
+    2.660757,
+    -0.109849
+   ]
+  },
+  {
+   "type": "rotate",
+   "parent": 5,
+   "objects": [
+    "pitch-1"
+   ],
+   "prop": "ec130/pitch-1",
+   "factor": 1.0,
+   "offset": 0.0,
+   "axis": [
+    -0.866025,
+    -0.026168,
+    0.499315
+   ],
+   "center": [
+    0.0,
+    2.655,
+    0.0
+   ]
+  },
+  {
+   "type": "rotate",
+   "parent": 2,
+   "objects": [
+    "flap-2"
+   ],
+   "prop": "ec130/flap-2",
+   "factor": 1.0,
+   "offset": 0.0,
+   "axis": [
+    0.5,
+    0.045324,
+    -0.864839
+   ],
+   "center": [
+    -0.190526,
+    2.660757,
+    -0.109849
+   ]
+  },
+  {
+   "type": "rotate",
+   "parent": 7,
+   "objects": [
+    "pitch-2"
+   ],
+   "prop": "ec130/pitch-2",
+   "factor": 1.0,
+   "offset": 0.0,
+   "axis": [
+    0.866025,
+    -0.026168,
+    0.499315
+   ],
+   "center": [
+    0.0,
+    2.655,
+    0.0
+   ]
+  },
+  {
+   "type": "rotate",
+   "parent": -1,
+   "objects": [
+    "tilt-fore"
+   ],
+   "prop": "ec130/tilt-fore",
+   "factor": 1.0,
+   "offset": 0.0,
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "center": [
+    0.0,
+    2.655,
+    0.0
+   ]
+  },
+  {
+   "type": "rotate",
+   "parent": 9,
+   "objects": [
+    "tilt-left"
+   ],
+   "prop": "ec130/tilt-left",
+   "factor": 1.0,
+   "offset": 0.0,
+   "axis": [
+    0.0,
+    0.052336,
+    -0.99863
+   ],
+   "center": [
+    0.0,
+    2.655,
+    0.0
+   ]
+  },
+  {
+   "type": "spin",
+   "parent": 10,
+   "objects": [
+    "disc"
+   ],
+   "prop": "ec130/rotor",
+   "factor": 1.0,
+   "offset": 0.0,
+   "axis": [
+    0.0,
+    0.99863,
+    0.052336
+   ],
+   "center": [
+    0.0,
+    2.655,
+    0.0
+   ]
+  },
+  {
+   "type": "select",
+   "parent": 11,
+   "objects": [
+    "disc"
+   ],
+   "cond": [
+    "greater-than",
+    [
+     "prop",
+     "ec130/disc"
+    ],
+    [
+     "val",
+     0.5
+    ]
+   ]
+  },
+  {
+   "type": "rotate",
+   "parent": -1,
+   "objects": [
+    "swash-fore"
+   ],
+   "prop": "ec130/swash-fore",
+   "factor": 1.0,
+   "offset": 0.0,
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "center": [
+    0.0,
+    2.225589,
+    -0.022504
+   ]
+  },
+  {
+   "type": "rotate",
+   "parent": 13,
+   "objects": [
+    "swash-left"
+   ],
+   "prop": "ec130/swash-left",
+   "factor": 1.0,
+   "offset": 0.0,
+   "axis": [
+    0.0,
+    0.052336,
+    -0.99863
+   ],
+   "center": [
+    0.0,
+    2.225589,
+    -0.022504
+   ]
+  },
+  {
+   "type": "translate",
+   "parent": 14,
+   "objects": [
+    "swash-up"
+   ],
+   "prop": "ec130/swash-up",
+   "factor": 1.0,
+   "offset": 0.0,
+   "axis": [
+    0.0,
+    0.99863,
+    0.052336
+   ]
+  },
+  {
+   "type": "spin",
+   "parent": 15,
+   "objects": [
+    "swash-spin"
+   ],
+   "prop": "ec130/rotor",
+   "factor": 1.0,
+   "offset": 0.0,
+   "axis": [
+    0.0,
+    0.99863,
+    0.052336
+   ],
+   "center": [
+    0.0,
+    2.655,
+    0.0
+   ]
+  },
+  {
+   "type": "spin",
+   "parent": -1,
+   "objects": [
+    "fan"
+   ],
+   "prop": "ec130/fan",
+   "factor": 1.0,
+   "offset": 0.0,
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "center": [
+    0.045,
+    1.402,
+    -6.396
+   ]
+  },
+  {
+   "type": "select",
+   "parent": 17,
+   "objects": [
+    "fan-blades"
+   ],
+   "cond": [
+    "not",
+    [
+     "greater-than",
+     [
+      "prop",
+      "ec130/fan-disc"
+     ],
+     [
+      "val",
+      0.5
+     ]
+    ]
+   ]
+  },
+  {
+   "type": "select",
+   "parent": 17,
+   "objects": [
+    "fan-disc"
+   ],
+   "cond": [
+    "greater-than",
+    [
+     "prop",
+     "ec130/fan-disc"
+    ],
+    [
+     "val",
+     0.5
+    ]
+   ]
+  },
+  {
+   "type": "rotate",
+   "parent": -1,
+   "objects": [
+    "frontL"
+   ],
+   "prop": "ec130/door-frontL",
+   "factor": 75.0,
+   "offset": 0.0,
+   "axis": [
+    0.067992,
+    -0.917895,
+    0.390955
+   ],
+   "center": [
+    0.99,
+    0.68,
+    2.433
+   ]
+  },
+  {
+   "type": "translate",
+   "parent": -1,
+   "objects": [
+    "slide-outL"
+   ],
+   "prop": "ec130/door-slideL",
+   "factor": 1.0,
+   "offset": 0.0,
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "table": [
+    [
+     0,
+     0
+    ],
+    [
+     0.05,
+     0
+    ],
+    [
+     0.1,
+     0.03
+    ],
+    [
+     1,
+     0.07
+    ]
+   ]
+  },
+  {
+   "type": "translate",
+   "parent": 21,
+   "objects": [
+    "slideL"
+   ],
+   "prop": "ec130/door-slideL",
+   "factor": 1.0,
+   "offset": 0.0,
+   "axis": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "table": [
+    [
+     0,
+     0
+    ],
+    [
+     1,
+     0.85
+    ]
+   ]
+  },
+  {
+   "type": "rotate",
+   "parent": -1,
+   "objects": [
+    "rearL"
+   ],
+   "prop": "ec130/door-rearL",
+   "factor": 100.0,
+   "offset": 0.0,
+   "axis": [
+    0.268093,
+    -0.036558,
+    0.962699
+   ],
+   "center": [
+    0.99,
+    1.11,
+    0.393
+   ]
+  },
+  {
+   "type": "rotate",
+   "parent": -1,
+   "objects": [
+    "frontR"
+   ],
+   "prop": "ec130/door-frontR",
+   "factor": 75.0,
+   "offset": 0.0,
+   "axis": [
+    0.067992,
+    0.917895,
+    -0.390955
+   ],
+   "center": [
+    -0.99,
+    0.68,
+    2.433
+   ]
+  },
+  {
+   "type": "translate",
+   "parent": -1,
+   "objects": [
+    "slide-outR"
+   ],
+   "prop": "ec130/door-slideR",
+   "factor": 1.0,
+   "offset": 0.0,
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "table": [
+    [
+     0,
+     0
+    ],
+    [
+     0.05,
+     0
+    ],
+    [
+     0.1,
+     0.03
+    ],
+    [
+     1,
+     0.07
+    ]
+   ]
+  },
+  {
+   "type": "translate",
+   "parent": 25,
+   "objects": [
+    "slideR"
+   ],
+   "prop": "ec130/door-slideR",
+   "factor": 1.0,
+   "offset": 0.0,
+   "axis": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "table": [
+    [
+     0,
+     0
+    ],
+    [
+     1,
+     0.85
+    ]
+   ]
+  },
+  {
+   "type": "rotate",
+   "parent": -1,
+   "objects": [
+    "rearR"
+   ],
+   "prop": "ec130/door-rearR",
+   "factor": 100.0,
+   "offset": 0.0,
+   "axis": [
+    0.268093,
+    0.036558,
+    -0.962699
+   ],
+   "center": [
+    -0.99,
+    1.11,
+    0.393
+   ]
+  },
+  {
+   "type": "rotate",
+   "parent": -1,
+   "objects": [
+    "pedalsl"
+   ],
+   "prop": "ec130/pedal",
+   "factor": 18.0,
+   "offset": 0.0,
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "center": [
+    0.67,
+    0.29,
+    2.623
+   ]
+  },
+  {
+   "type": "rotate",
+   "parent": -1,
+   "objects": [
+    "pedalsr"
+   ],
+   "prop": "ec130/pedal",
+   "factor": -18.0,
+   "offset": 0.0,
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "center": [
+    0.67,
+    0.29,
+    2.623
+   ]
+  }
+ ],
+ "lamps": [
+  {
+   "kind": "nav",
+   "colour": "green",
+   "p": [
+    -1.385,
+    1.08,
+    -4.887
+   ]
+  },
+  {
+   "kind": "nav",
+   "colour": "red",
+   "p": [
+    1.385,
+    1.08,
+    -4.887
+   ]
+  },
+  {
+   "kind": "nav",
+   "colour": "white",
+   "p": [
+    -0.075,
+    3.15,
+    -7.317
+   ]
+  },
+  {
+   "kind": "beacon",
+   "colour": "red",
+   "p": [
+    -0.045,
+    3.175,
+    -6.652
+   ]
+  },
+  {
+   "kind": "strobe",
+   "colour": "white",
+   "p": [
+    -1.385,
+    1.08,
+    -5.007
+   ]
+  },
+  {
+   "kind": "strobe",
+   "colour": "white",
+   "p": [
+    1.385,
+    1.08,
+    -5.007
+   ]
+  },
+  {
+   "kind": "landing",
+   "colour": "white",
+   "p": [
+    0.486,
+    0.005,
+    1.453
+   ]
+  },
+  {
+   "kind": "taxi",
+   "colour": "white",
+   "p": [
+    -0.395,
+    -0.017,
+    1.453
+   ]
+  }
+ ],
+ "swatches": [
+  [
+   184,
+   186,
+   191
+  ],
+  [
+   8,
+   8,
+   8
+  ],
+  [
+   19,
+   20,
+   21
+  ],
+  [
+   13,
+   13,
+   14
+  ],
+  [
+   128,
+   128,
+   125
+  ],
+  [
+   34,
+   34,
+   34
+  ],
+  [
+   11,
+   11,
+   11
+  ],
+  [
+   130,
+   128,
+   123
+  ],
+  [
+   255,
+   255,
+   255
+  ],
+  [
+   36,
+   36,
+   36
+  ],
+  [
+   14,
+   15,
+   16
+  ],
+  [
+   188,
+   0,
+   0
+  ],
+  [
+   31,
+   31,
+   33
+  ],
+  [
+   84,
+   46,
+   22
+  ],
+  [
+   0,
+   0,
+   0
+  ],
+  [
+   217,
+   217,
+   217
+  ],
+  [
+   236,
+   255,
+   255
+  ],
+  [
+   41,
+   42,
+   45
+  ],
+  [
+   209,
+   158,
+   13
+  ],
+  [
+   33,
+   33,
+   36
+  ],
+  [
+   51,
+   51,
+   54
+  ]
+ ]
+}

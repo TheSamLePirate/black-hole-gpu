@@ -9,6 +9,7 @@ import { freshPages, keysOf, PAGES, pressKey, rangeStep, touchGtn, tune } from "
 import { cellAt, forgetRelief, N, reliefAround, reliefColour } from "../src/heli/du/relief";
 import {
   freshSystems,
+  hasSwitch,
   HYD_BAR,
   LAMPS,
   lampsOf,
@@ -163,7 +164,7 @@ describe("its engines, its oils, its hydraulics", () => {
 describe("its switches", () => {
   test("each keeps within its range, whole but for what turns; each place has its name", () => {
     const S = freshSystems();
-    for (const id of SWITCH_IDS) {
+    for (const id of SWITCH_IDS.filter((id) => hasSwitch(S, id))) {
       const d = SWITCHES[id];
       expect(setSwitch(S, id, 1e9)).toBe(d.max);
       expect(setSwitch(S, id, -1e9)).toBe(d.min);
@@ -219,7 +220,7 @@ describe("the cockpit as built", () => {
     const { deck, api } = flown();
     const props = new Set(mesh.nodes.map((n) => n.prop));
     const clicked = new Set(mesh.controls.flatMap((c) => c.actions.flatMap((a) => a.bindings.map((b) => b.property))));
-    for (const id of SWITCH_IDS)
+    for (const id of SWITCH_IDS.filter((id) => hasSwitch(freshSystems(), id)))
       expect([id, clicked.has(SWITCHES[id].prop)]).toEqual([id, !["prime1", "prime2"].includes(id) || clicked.has(SWITCHES[id].prop)]);
     for (const id of ["battery", "engine1", "generator2", "transferFwd", "wiper"] as const) expect(props.has(SWITCHES[id].prop)).toBe(true);
     api.switch("battery", 0);

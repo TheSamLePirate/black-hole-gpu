@@ -128,6 +128,16 @@ export const CREDITS: CreditSection[] = [
         readme: "assets/h145/README.md",
       },
       {
+        what: {
+          fr: "Hélicoptère EC130 — celui de FlightGear : sa cellule, sa cabine, son poste ; rotor, Fenestron, cadrans, écrans et livrée refaits",
+          en: "EC130 helicopter — FlightGear's: its hull, its cabin, its cockpit; the rotor, the Fenestron, the dials, the screens and the livery made anew",
+        },
+        who: "Heiko Schulz, Melchior Franz, Michael Habarta",
+        licence: "GNU GPL v2+",
+        url: "https://sourceforge.net/p/flightgear/fgaddon/21724/tree/trunk/Aircraft/ec130/",
+        readme: "assets/ec130/README.md",
+      },
+      {
         what: { fr: "CRJ900 articulé", en: "Animated CRJ900" },
         who: 'Ryan "Skyop" Miller, D-JSB, Daniel M. and FlightGear CRJ700-family contributors',
         licence: "CC BY 4.0",

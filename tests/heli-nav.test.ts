@@ -1,7 +1,8 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { freshAfcs, type Sensed, stepAfcs } from "../src/heli/afcs";
 import { heliApi } from "../src/heli/api";
-import { HeliFlight, SKIDS } from "../src/heli/flight";
+import { H145 } from "../src/heli/h145";
+import { HeliFlight } from "../src/heli/flight";
 import { type Go, GO, goStep, newGo } from "../src/heli/nav";
 import { fleet } from "../src/fleet";
 import { ourGroundPose } from "../src/game/place";
@@ -39,7 +40,7 @@ describe("its flights to a place", () => {
       F.afcs.guide = goStep(
         G,
         {
-          ...{ east: e, north: n, there: F.groundAt(e, n), height: S.height + SKIDS[0]![2], radar: S.radar },
+          ...{ east: e, north: n, there: F.groundAt(e, n), height: S.height + H145.skids[0]![2], radar: S.radar },
           ...{ ve: F.state.v[0]!, vn: F.state.v[1]!, heading: S.heading, onGround: S.onGround },
           ahead: (x) => F.groundAt((e / Math.max(d, 1)) * x, (n / Math.max(d, 1)) * x),
         },
@@ -73,7 +74,7 @@ describe("its flights to a place", () => {
     const r = go(() => 0, 2500, { land: false, hover: 20 }, [12, 0, 0]);
     expect(r.G.phase).toBe("done");
     expect(r.off).toBeLessThan(2.5);
-    expect(r.F.overGround()! + SKIDS[0]![2]).toBeWithin(17, 23);
+    expect(r.F.overGround()! + H145.skids[0]![2]).toBeWithin(17, 23);
   });
   test("where it stands: straight up to its hover, its heading kept", () => {
     const r = go(() => 50, 0, { land: false, hover: 12, heading: 2 });

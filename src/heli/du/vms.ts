@@ -3,7 +3,7 @@
 
 import type { Ctx } from "../../a320/du/set";
 import { SUPPLY } from "../systems";
-import { LIMITS } from "../h145";
+import { H145 } from "../h145";
 import type { HeliDuData } from "./data";
 import { bar, box, C, dial, line, text, W } from "./draw";
 
@@ -52,8 +52,8 @@ export function drawVms(x: Ctx, d: HeliDuData) {
   // ---- the engines: torque, heat, the gas's speed
   const one = d.engines[0] !== d.engines[1];
   const full = one ? 160 : 110;
-  const lim = one ? LIMITS.oei30s : LIMITS.takeoff;
-  const cont = one ? LIMITS.oeiContinuous : LIMITS.continuous;
+  const lim = one ? H145.limits.oei30s : H145.limits.takeoff;
+  const cont = one ? H145.limits.oeiContinuous : H145.limits.continuous;
   for (const k of [0, 1] as const) {
     const cx = k ? 632 : 124;
     const q = d.torque[k];
@@ -139,8 +139,8 @@ export function drawVms(x: Ctx, d: HeliDuData) {
   cell(454, "BUS 2", `${V.bus[1].toFixed(1)} V`, S.sw.busTie2 ? "TIED" : "OPEN", V.bus[1] > 20);
   cell(598, "GEN 2", `${V.gen[1].toFixed(1)} V`, `${Math.round(S.amps[1])} A`, V.gen[1] > 20);
   // ---- the weights
-  text(x, `MASS ${Math.round(d.mass)} kg`, 26, 926, 23, d.mass > LIMITS.mass ? C.red : C.white, "left");
-  text(x, `MAX ${LIMITS.mass}`, 270, 926, 19, C.grey, "left");
+  text(x, `MASS ${Math.round(d.mass)} kg`, 26, 926, 23, d.mass > H145.limits.mass ? C.red : C.white, "left");
+  text(x, `MAX ${H145.limits.mass}`, 270, 926, 19, C.grey, "left");
   text(x, `OAT ${Math.round(d.oat)} °C`, W - 26, 926, 23, C.white, "right");
   const lights = [
     S.sw.beacon && "A-COLL",

@@ -62,8 +62,8 @@ test("the tabs' entries: missions then fights, the lessons, the challenges then 
   expect(FIGURE_HOWS.map((x) => x.id)).toEqual(["fly", "watch"]);
 });
 
-test("the aircraft: the F-35, the A320 and the H145", () => {
-  expect(AIRCRAFT.map((a) => a.id)).toEqual(["f35", "a320", "h145"]);
+test("the aircraft: the F-35, the A320, the H145 and the EC130", () => {
+  expect(AIRCRAFT.map((a) => a.id)).toEqual(["f35", "a320", "h145", "ec130"]);
 });
 
 test("the world's airports found by a code, a name or a town (names.json, served with the runways)", async () => {

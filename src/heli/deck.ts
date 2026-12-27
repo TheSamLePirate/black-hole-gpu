@@ -14,7 +14,7 @@ import { type HeliSystems, LAMPS, lampsOf, SWITCH_IDS, SWITCHES, type SwitchId, 
 /** the flight as the cockpit shows it (controller/heliflight.ts heliNow) */
 export interface HeliDeckState {
   sys: HeliSystems;
-  engines: readonly [boolean, boolean];
+  engines: readonly boolean[];
   nr: number;
   onGround: boolean;
   mode: string;

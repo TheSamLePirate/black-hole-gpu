@@ -111,6 +111,7 @@ export type Target =
   | "endurance"
   | "shuttle"
   | "h145"
+  | "ec130"
   | "f35"
   | "a320"
   | "drone";
@@ -468,7 +469,7 @@ export interface Settings extends DroneTuning {
   // the spaceship carrying the camera (Interstellar's Ranger)
   ship: boolean;
   /** the craft flown (vessels.ts): the Ranger, the Lander, the Endurance */
-  vessel: "ranger" | "lander" | "endurance" | "shuttle" | "f35" | "a320" | "h145" | "drone";
+  vessel: "ranger" | "lander" | "endurance" | "shuttle" | "f35" | "a320" | "h145" | "ec130" | "drone";
   shipMount: string; // attach point of the camera (ship.ts MOUNTS)
   camSoft: "off" | "chase" | "hull"; // the hull views softened (controller/camrig.ts): none, the chase and the dorsal, every outside attach point on the hull
   camBinding: "lockToTarget" | "lockNoRoll" | "worldUp" | "world"; // how the softened view's offset turns with the craft (Cinemachine's binding modes)

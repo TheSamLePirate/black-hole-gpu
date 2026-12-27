@@ -66,9 +66,37 @@ export const SWITCHES = {
   /** the altimeter's setting [hPa]; the copilot's display: 0 normal, 1 the flight page, 2 off, 3 the vehicle page */
   baro: way("heli/baro", 1013, 940, 1060),
   copilotDisplay: way("heli/ccp", 0, 0, 3),
+  // ---- (H8) the EC130's own: the horn of its rotor's speed, its two gyroscopes, its engine turned with no fuel, its rotor's brake
+  horn: on("heli/horn", 1),
+  horizon: on("heli/horizon", 1),
+  gyro: on("heli/gyro", 1),
+  crank: on("heli/crank"),
+  rotorBrake: on("heli/rotor-brake"),
 } satisfies Record<string, SwitchDef>;
 export type SwitchId = keyof typeof SWITCHES;
 export const SWITCH_IDS = Object.keys(SWITCHES) as SwitchId[];
+/** (H8) What a helicopter of one engine has none of: the second one's, what shares the current and the fuel between the two, the hoist's. What
+ *  they carry stays as it starts. And what it alone has. */
+const ALONE: ReadonlySet<SwitchId> = new Set([
+  ...([
+    "generator2",
+    "busTie1",
+    "busTie2",
+    "avionics2",
+    "standbyBattery",
+    "engine2",
+    "fadecEmer2",
+    "training",
+    "sockets",
+    "heating",
+  ] as const),
+  ...(["transferAft", "transferFwd", "prime2", "auxTank", "pitotHeat2", "hisl", "ventCabin", "fireTest2", "cableCutter"] as const),
+  ...(["copilotDisplay", "strobe", "wiper", "groundPower"] as const),
+]);
+const OWN: ReadonlySet<SwitchId> = new Set(["horn", "horizon", "gyro", "crank", "rotorBrake"] as const);
+const LONE: ReadonlySet<FailId> = new Set(["engine2", "fire2", "generator2"] as const);
+export const hasSwitch = (S: HeliSystems, id: SwitchId) => id in SWITCHES && !(S.one ? ALONE : OWN).has(id);
+export const hasFailure = (S: HeliSystems, id: FailId) => id in FAILURES && !(S.one && LONE.has(id));
 /** the switch a property of the cockpit is */
 export const switchOf = (prop: string): SwitchId | null => BY_PROP.get(prop) ?? null;
 const BY_PROP = new Map(SWITCH_IDS.map((id) => [SWITCHES[id].prop, id]));
@@ -121,10 +149,28 @@ export const SAY: Record<SwitchId, readonly [string, ...string[]]> = {
   elt: ["Emergency locator transmitter", "ARMED", "ON"],
   baro: ["Altimeter setting [hPa]"],
   copilotDisplay: ["Copilot's display", "NORM", "FND", "OFF", "VMD"],
+  horn: ["Rotor speed horn", ...TWO],
+  horizon: ["Artificial horizon", ...TWO],
+  gyro: ["Gyrocompass", ...TWO],
+  crank: ["Dry crank", ...TWO],
+  rotorBrake: ["Rotor brake", ...TWO],
 };
+/** (H8) the same, on the craft of one engine: no number, its own panel's words */
+const SAY_ONE: Partial<typeof SAY> = {
+  generator1: ["Generator", ...TWO],
+  shedBus: ["Direct battery", ...TWO],
+  avionics1: ["Avionics master", ...TWO],
+  engine1: ["Engine start selector", "OFF", "IDLE", "FLIGHT"],
+  fadecEmer1: ["Backup engine control", ...TWO],
+  prime1: ["Fuel pump", ...TWO],
+  pitotHeat1: ["Pitot heating", ...TWO],
+  fireTest1: ["Fire test", "OFF", "EXT", "EXT WRN"],
+};
+/** a switch's name and its places, as the flown craft's panel has them */
+export const sayOf = (S: HeliSystems, id: SwitchId): readonly [string, ...string[]] => (S.one && SAY_ONE[id]) || SAY[id];
 /** its place in words */
 export function placeOf(S: HeliSystems, id: SwitchId): string {
-  const [, ...names] = SAY[id];
+  const [, ...names] = sayOf(S, id);
   const v = S.sw[id];
   if (names.length) return names[v - SWITCHES[id].min] ?? String(v);
   return id === "baro" ? String(v) : `${Math.round(v * 100)} %`;
@@ -169,6 +215,8 @@ export const BURNS = 75;
 export const LIT_N1 = 62;
 
 export interface HeliSystems {
+  /** one engine only: its « second » never there (ALONE) */
+  one: boolean;
   sw: Record<SwitchId, number>;
   failed: Record<FailId, boolean>;
   /** each engine on its starter; how long each has burnt [s] */
@@ -196,30 +244,35 @@ export interface HeliSystems {
   /** seconds run: the lamps' flash, the pre-flight test's */
   t: number;
 }
-export const freshSystems = (): HeliSystems => ({
-  sw: Object.fromEntries(SWITCH_IDS.map((id) => [id, SWITCHES[id].start])) as Record<SwitchId, number>,
+export const freshSystems = (one = false): HeliSystems => ({
+  one,
+  sw: Object.fromEntries(SWITCH_IDS.map((id) => [id, one && (id === "engine2" || id === "generator2") ? 0 : SWITCHES[id].start])) as Record<
+    SwitchId,
+    number
+  >,
   failed: Object.fromEntries(FAIL_IDS.map((id) => [id, false])) as Record<FailId, boolean>,
   cranking: [false, false],
   burnt: [0, 0],
   battery: 1,
-  volts: { battery: BATTERY.volts, gen: [BATTERY.gen, BATTERY.gen], bus: [BATTERY.gen, BATTERY.gen] },
+  volts: { battery: BATTERY.volts, gen: [BATTERY.gen, one ? 0 : BATTERY.gen], bus: [BATTERY.gen, BATTERY.gen] },
   amps: [55, 55],
-  supply: [...SUPPLY] as [number, number],
-  n1: [84, 84],
-  tot: [560, 560],
-  oilT: [78, 78],
-  oilP: [4.2, 4.2],
-  flow: [110, 110],
+  supply: [SUPPLY[0], one ? 0 : SUPPLY[1]],
+  n1: [84, one ? 0 : 84],
+  tot: [560, one ? 15 : 560],
+  oilT: [78, one ? 15 : 78],
+  oilP: [4.2, one ? 0 : 4.2],
+  flow: [110, one ? 0 : 110],
   mgb: { t: 74, p: 3.4 },
   hyd: [HYD_BAR, HYD_BAR],
   fire: [false, false],
   emer: [false, false],
-  bottles: 2,
+  bottles: one ? 1 : 2,
   t: 0,
 });
 
 /** A switch to a place of its own (the ones between them for what turns); what it now is. */
 export function setSwitch(S: HeliSystems, id: SwitchId, v: number): number {
+  if (!hasSwitch(S, id)) return S.sw[id];
   const d = SWITCHES[id];
   const whole = !["instrumentLevel", "ventCockpit", "heating"].includes(id);
   const x = Math.min(Math.max(Number.isFinite(v) ? v : S.sw[id], d.min), d.max);
@@ -245,6 +298,7 @@ const toward = (x: number, to: number, k: number) => x + (to - x) * (1 - Math.ex
 
 /** Something breaks, or is mended: a fire lit, or out. */
 export function setFailure(S: HeliSystems, id: FailId, on = true): void {
+  if (!hasFailure(S, id)) return;
   S.failed[id] = on;
   const k = id === "fire1" ? 0 : id === "fire2" ? 1 : null;
   if (k !== null) {
@@ -270,15 +324,18 @@ export function stepSystems(S: HeliSystems, i: SystemsIn): void {
   const share = i.torque[0] + i.torque[1];
   const main = Math.max(i.fuel - S.supply[0] - S.supply[1], 0);
   let left = main;
-  for (const k of [0, 1] as const) {
-    if (i.engines[k]) S.supply[k] = Math.max(S.supply[k] - i.drank * (share > 0.01 ? i.torque[k] / share : 0.5), 0);
-    const pump = (k ? S.sw.transferFwd : S.sw.transferAft) > 0 && busLive(S, k);
-    // (either pump fills both, half as fast)
-    const other = (k ? S.sw.transferAft : S.sw.transferFwd) > 0 && busLive(S, (1 - k) as 0 | 1);
-    const got = Math.min((pump ? 0.3 : 0) * dt + (other ? 0.15 : 0) * dt, SUPPLY[k] - S.supply[k], left);
-    S.supply[k] += Math.max(got, 0);
-    left -= Math.max(got, 0);
-  }
+  // (one engine: one tank, its feed the foot of it, nothing to pump)
+  if (S.one) S.supply = [Math.min(i.fuel, SUPPLY[0]), 0];
+  else
+    for (const k of [0, 1] as const) {
+      if (i.engines[k]) S.supply[k] = Math.max(S.supply[k] - i.drank * (share > 0.01 ? i.torque[k] / share : 0.5), 0);
+      const pump = (k ? S.sw.transferFwd : S.sw.transferAft) > 0 && busLive(S, k);
+      // (either pump fills both, half as fast)
+      const other = (k ? S.sw.transferAft : S.sw.transferFwd) > 0 && busLive(S, (1 - k) as 0 | 1);
+      const got = Math.min((pump ? 0.3 : 0) * dt + (other ? 0.15 : 0) * dt, SUPPLY[k] - S.supply[k], left);
+      S.supply[k] += Math.max(got, 0);
+      left -= Math.max(got, 0);
+    }
   // (never more in them than there is aboard)
   const all = S.supply[0] + S.supply[1];
   if (all > i.fuel) for (const k of [0, 1] as const) S.supply[k] *= i.fuel / Math.max(all, 1e-6);
@@ -296,7 +353,7 @@ export function stepSystems(S: HeliSystems, i: SystemsIn): void {
   const G = S.volts.gen;
   const tie = [S.sw.busTie1 > 0, S.sw.busTie2 > 0];
   for (const k of [0, 1] as const) S.volts.bus[k] = Math.max(G[k], tie[0] && tie[1] ? G[1 - k]! : 0, tie[k] ? Math.max(batt, ground) : 0);
-  const shed = Math.min(G[0], G[1]) < LIVE_V && S.sw.shedBus === 0;
+  const shed = Math.min(G[0], S.one ? G[0] : G[1]) < LIVE_V && S.sw.shedBus === 0;
   // (what is drawn [A]: the essential loads, the avionics, the heaters, the lights)
   const w = S.sw;
   const load =
@@ -324,8 +381,10 @@ export function stepSystems(S: HeliSystems, i: SystemsIn): void {
     const run = i.engines[k];
     // (its start: turned by its starter, lit past a sixth of its speed, hot, then by itself — some fifteen seconds)
     if (S.cranking[k] && (run || !mayRun(S, k) || !mayCrank(S, k))) S.cranking[k] = false;
-    const crank = S.cranking[k],
-      lit = crank && S.n1[k] > 15;
+    // (turned with no fuel, the switches' unit's CRANK: to rinse it, to cool it)
+    const dry = S.one && w.crank > 0 && !run && !S.cranking[k] && mayCrank(S, k);
+    const crank = S.cranking[k] || dry,
+      lit = S.cranking[k] && S.n1[k] > 15;
     const [n1, quick] = run ? [68 + 27 * Math.min(q, 1.5) ** 0.7, 1.6] : lit ? [82, 0.11] : crank ? [24, 0.3] : [0, 0.35];
     S.n1[k] = toward(S.n1[k], n1, dt * quick);
     S.tot[k] = toward(S.tot[k], run ? 430 + 330 * q + 1.2 * (i.oat - 15) : lit ? 790 : i.oat, dt * (run ? 1.2 : lit ? 0.35 : 0.03));
@@ -344,6 +403,61 @@ export function stepSystems(S: HeliSystems, i: SystemsIn): void {
     const cut = test === (k ? 1 : -1) || S.failed[k ? "hydraulics2" : "hydraulics1"];
     S.hyd[k] = toward(S.hyd[k], cut ? 0 : HYD_BAR * Math.min(i.nr / 0.4, 1), dt * 4);
   }
+}
+
+/** (H8) the EC130's warning panel: its lamps by the names of its picture (scripts/build-ec130-cockpit.py LEGENDS) */
+export const PLATE = [
+  ...[
+    "LIGHT",
+    "fuel",
+    "GEN",
+    "pitot",
+    "mgbtemp",
+    "engchip",
+    "servo",
+    "fuelp",
+    "batt",
+    "horn",
+    "p2ovht",
+    "mgbchip",
+    "hydr",
+    "fuelf",
+    "door",
+    "gov",
+  ],
+  ...["tgbchip", "LIMITwarn", "instlight", "engp", "engfire", "mgbp", "batttemp", "gov.001", "twtgrip"],
+] as const;
+export type PlateLamp = (typeof PLATE)[number];
+/** What is wrong on it, as its warning panel says it: `limit`: its controls near the end of what they can hold; `doors`: one open. */
+export function plateOf(
+  S: HeliSystems,
+  i: { engine: boolean; fuel: number; limit: boolean; doors: boolean; landing: boolean },
+): Record<PlateLamp, boolean> {
+  const out = Object.fromEntries(PLATE.map((k) => [k, false])) as Record<PlateLamp, boolean>;
+  if (!busLive(S, 0)) return out;
+  const w = S.sw;
+  if (w.warningTest === 1) return Object.fromEntries(PLATE.map((k) => [k, true])) as Record<PlateLamp, boolean>;
+  return {
+    ...out,
+    LIGHT: i.landing,
+    fuel: i.fuel < 48,
+    GEN: S.volts.gen[0] < LIVE_V,
+    pitot: w.pitotHeat1 === 0,
+    mgbtemp: S.mgb.t > 115,
+    servo: S.hyd[0] < 60 !== S.hyd[1] < 60,
+    fuelp: !i.engine && w.prime1 === 0,
+    batt: w.battery === 0,
+    horn: w.horn === 0,
+    hydr: S.hyd[0] < 60 && S.hyd[1] < 60,
+    door: i.doors,
+    gov: w.fadecEmer1 > 0,
+    LIMITwarn: i.limit,
+    instlight: w.instrumentLights === 0,
+    engp: S.oilP[0] < 1.3,
+    engfire: S.fire[0] || w.fireTest1 === 2,
+    mgbp: S.mgb.p < 1,
+    twtgrip: w.engine1 === 1,
+  };
 }
 
 /** An engine's emergency switch: its fuel and its air cut, the bottle ready; pressed again, open. */
@@ -369,19 +483,19 @@ export type Lamp = (typeof LAMPS)[number];
 /** What is wrong, as the warning unit says it. `held`: the autopilot has what it needs to hold the craft. */
 export function lampsOf(
   S: HeliSystems,
-  i: { engines: readonly [boolean, boolean]; nr: number; onGround: boolean; held: boolean },
+  i: { engines: readonly boolean[]; nr: number; onGround: boolean; held: boolean },
 ): Record<Lamp, boolean> {
   const out = Object.fromEntries(LAMPS.map((k) => [k, false])) as Record<Lamp, boolean>;
   if (!busLive(S, 0) && !busLive(S, 1)) return out;
   if (S.sw.warningTest === 1) return Object.fromEntries(LAMPS.map((k) => [k, true])) as Record<Lamp, boolean>;
-  for (const k of [0, 1] as const) {
+  for (const k of S.one ? ([0] as const) : ([0, 1] as const)) {
     const n = k + 1;
     const T = S.sw[k ? "fireTest2" : "fireTest1"];
     const fire = S.fire[k] || T === 2;
     out[`fire${n}` as Lamp] = fire;
     out[`active${n}` as Lamp] = S.emer[k];
     out[`ext${n}` as Lamp] = T >= 1 || (S.emer[k] && S.bottles > 0);
-    out[`bot${n}` as Lamp] = S.emer[k] && S.bottles < 2;
+    out[`bot${n}` as Lamp] = S.emer[k] && S.bottles < (S.one ? 1 : 2);
     out[`fuel${n}` as Lamp] = S.supply[k] < 24;
     out[`fail${n}` as Lamp] = !i.engines[k];
   }

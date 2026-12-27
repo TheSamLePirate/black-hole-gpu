@@ -26,7 +26,6 @@ import { C_MPS, G0 } from "../units";
 import { cross, dot as dot3, lin, sub as sub3 } from "../math/vec3";
 import { unitV } from "./util";
 import { frameRate } from "../game/place";
-import { SKIDS } from "../heli/flight";
 
 import type { CameraController } from "../controls";
 import type { Want } from "../pilot";
@@ -85,7 +84,9 @@ function surfaceInfo(this: CameraController) {
     // (a helicopter: on its skids by its own contact, its height theirs — heli/flight.ts)
     const H = this.flownHeli();
     const over = H?.overGround();
-    return S && H ? { ...S, landed: H.onGround, rolling: false, ...(over == null ? {} : { alt: Math.max(over + SKIDS[0]![2], 0) }) } : S;
+    return S && H
+      ? { ...S, landed: H.onGround, rolling: false, ...(over == null ? {} : { alt: Math.max(over + H.K.skids[0]![2], 0) }) }
+      : S;
   }
   const { F, L } = lf;
   const c = C_MPS;

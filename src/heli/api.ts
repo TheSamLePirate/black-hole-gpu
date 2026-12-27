@@ -3,6 +3,7 @@ import { HELI_MODES, type HeliAsk } from "../controller/heliflight";
 import { heliTasks } from "../controller/helitask";
 import { type HeliTaskId, heliTaskOf } from "./tasks";
 import { fleet } from "../fleet";
+import { type HeliId, isHeli } from "../vessels";
 import { CARRIER, type CarrierId } from "../game/carrier";
 import { t, tf } from "../i18n";
 import { AFCS_MODES, type AfcsMode } from "./afcs";
@@ -11,12 +12,14 @@ import {
   FAIL_IDS,
   type FailId,
   FAILURES,
+  hasFailure,
+  hasSwitch,
   type HeliSystems,
   type Lamp,
   LAMPS,
   lampsOf,
   placeOf,
-  SAY,
+  sayOf,
   SWITCH_IDS,
   SWITCHES,
   type SwitchId,
@@ -29,8 +32,8 @@ export interface HeliApi {
   /** how it flies now — null: no helicopter flown —: its place (WGS84 °, m), its height over the ground, its speeds [m/s], its attitude [°],
    *  its system's mode and what it holds, its rotor's speed and its engines' torque (1: 100 %), its fuel, its doors, how it was lost */
   state(): ReturnType<CameraController["heliNow"]>;
-  /** taken: on the nearest airfield's runway (null: done; else why not) */
-  fly(): string | null;
+  /** taken — the H145, the EC130; none given: the one flown, else the H145 —: on the nearest airfield's runway (null: done; else why not) */
+  fly(kind?: HeliId): string | null;
   /** its control system's way: gtc (hands-on hover), att, sas, off; the next one when not given */
   mode(m?: AfcsMode): string;
   /** its sliding doors open or shut; flipped when not given */
@@ -84,10 +87,10 @@ export interface HeliApi {
 export function heliApi(c: CameraController, taken: () => void = () => {}, hour: (iso: string) => void = () => {}): HeliApi {
   return {
     state: () => c.heliNow(),
-    fly() {
-      if (c.flownHeli()) return null;
+    fly(kind = isHeli(fleet.active) ? fleet.active : "h145") {
+      if (c.flownHeli()?.K.id === kind) return null;
       if (!c.piloting) return t("A craft must be flown first");
-      const why = c.switchVessel("h145");
+      const why = c.switchVessel(kind);
       if (why) return why;
       c.s.vessel = fleet.active;
       taken();
@@ -103,8 +106,8 @@ export function heliApi(c: CameraController, taken: () => void = () => {}, hour:
       return c.heliSystem("doors");
     },
     engine(n, on) {
-      if (n !== 1 && n !== 2) return tf("No such engine: {0}", String(n));
       const F = c.flownHeli();
+      if (n !== 1 && (n !== 2 || F?.K.engines === 1)) return tf("No such engine: {0}", String(n));
       if (F && on !== undefined && F.state.engines[n - 1] === on) return on ? tf("Engine {0} running", n) : tf("Engine {0} shut down", n);
       return c.heliSystem(n === 1 ? "engine1" : "engine2");
     },
@@ -126,8 +129,8 @@ export function heliApi(c: CameraController, taken: () => void = () => {}, hour:
     switches() {
       const S = c.flownHeli() && c.heliRun?.sys;
       if (!S) return [];
-      return SWITCH_IDS.map((id) => ({
-        ...{ id, name: nameOf(SAY[id][0]), at: S.sw[id], says: placeOf(S, id), min: SWITCHES[id].min, max: SWITCHES[id].max },
+      return SWITCH_IDS.filter((id) => hasSwitch(S, id)).map((id) => ({
+        ...{ id, name: nameOf(sayOf(S, id)[0]), at: S.sw[id], says: placeOf(S, id), min: SWITCHES[id].min, max: SWITCHES[id].max },
       }));
     },
     fire: (n, bottle) => c.heliFire((n - 1) as 0 | 1, bottle),
@@ -142,7 +145,7 @@ export function heliApi(c: CameraController, taken: () => void = () => {}, hour:
     fail: (id, on) => c.heliFail(id, on),
     failures() {
       const S = c.flownHeli() && c.heliRun?.sys;
-      return S ? FAIL_IDS.map((id) => ({ id, name: t(FAILURES[id]), on: S.failed[id] })) : [];
+      return S ? FAIL_IDS.filter((id) => hasFailure(S, id)).map((id) => ({ id, name: t(FAILURES[id]), on: S.failed[id] })) : [];
     },
     hook: (kind) => c.heliLine("hook", kind),
     drop: () => c.heliLine("drop"),

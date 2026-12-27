@@ -294,6 +294,7 @@ export const SCHEMA: ControlDef[] = [
       { value: "f35", label: "F-35B", hint: "The F-35B (when another craft is flown): where it was left" },
       { value: "a320", label: "A320", hint: "The A320 (when another craft is flown): where it was left" },
       { value: "h145", label: "H145", hint: "The H145 (when another craft is flown): where it was left" },
+      { value: "ec130", label: "EC130", hint: "The EC130 (when another craft is flown): where it was left" },
     ],
     help: "The body the camera orbits and aims at (Tab cycles, a click on its image selects it — even a lensed secondary image). Orbiting the star follows it along its orbit, co-moving: the camera takes the star's velocity, so the star shows no Doppler shift.",
     keywords: "select body pivot focus star hole wormhole follow",
@@ -3268,6 +3269,11 @@ export const SCHEMA: ControlDef[] = [
         value: "h145",
         label: "H145",
         hint: "The Airbus H145, a twin-engined rescue helicopter of 3.8 t: it hovers by itself with the stick let go — chosen, it waits on the nearest runway, its rotor turning",
+      },
+      {
+        value: "ec130",
+        label: "EC130",
+        hint: "The Airbus EC130, a light single-engined helicopter of 2.5 t, its wide cabin all glass, its rotor turning the French way — chosen, it waits on the nearest runway",
       },
       {
         value: "drone",

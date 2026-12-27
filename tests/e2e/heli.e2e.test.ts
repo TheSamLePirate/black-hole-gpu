@@ -60,6 +60,8 @@ describe.skipIf(!E2E)("the H145", () => {
     stopServer();
   });
   const now = () => app.js<Heli>("__bh.camera.heliNow()");
+  /** its runway, as it was set on it: its heading */
+  let runway = { heading: 0 };
   const shot = async (name: string, mount: string, js = "") => {
     await app.js(`(__bh.settings.shipMount = ${JSON.stringify(mount)}, __bh.refresh(), ${js || 1}, 1)`);
     // (the view's glide from the one before)
@@ -87,6 +89,7 @@ describe.skipIf(!E2E)("the H145", () => {
     expect(s.lost).toBeNull();
     expect(Math.abs(s.agl)).toBeLessThan(0.3);
     expect(s.nr).toBeGreaterThan(0.95);
+    runway = { heading: s.heading };
     await app.stepDone(`rotor à ${(100 * s.nr).toFixed(0)} %`);
   }, 240_000);
 
@@ -128,6 +131,7 @@ describe.skipIf(!E2E)("the H145", () => {
 
   test("flies ahead, turns, comes back to a hover, sets down", async () => {
     await app.step("en avant, en virage");
+    const from = await app.js<{ lat: number; lon: number; h: number }>("(({ lat, lon, h }) => ({ lat, lon, h }))(__bh.camera.heliNow())");
     const h0 = (await now()).agl;
     await hold(AHEAD, 12);
     const a = await now();
@@ -152,10 +156,19 @@ describe.skipIf(!E2E)("the H145", () => {
     await app.step("retour au sol");
     await hold(BACK, 14);
     await app.waitFor("__bh.camera.heliNow().holds.place", 40_000);
+    // (its turn ended over the woods, whose trees break a rotor since H6: back over the runway, where it comes down)
+    await app.js(`(__bh.heli.air({ lat: ${from.lat}, lon: ${from.lon}, h: ${from.h + 6}, hdg: 200, speed: 0 }), 1)`);
+    await app.waitFor("__bh.camera.heliNow().holds.place", 20_000);
     await key("keydown", LEVER_DOWN);
-    await app.waitFor("__bh.camera.heliNow().onGround", 60_000);
-    await Bun.sleep(2500);
-    await key("keyup", LEVER_DOWN);
+    try {
+      await app.waitFor("__bh.camera.heliNow().onGround", 60_000);
+      await Bun.sleep(2500);
+    } catch (e) {
+      throw new Error(`${e}\n${JSON.stringify(await app.js("(({ sys, ...n }) => n)(__bh.camera.heliNow())")).slice(0, 1200)}`);
+    } finally {
+      // (never left held for the next step)
+      await key("keyup", LEVER_DOWN);
+    }
     const c = await now();
     expect(c.lost).toBeNull();
     expect(c.touch).toBeLessThan(1.5);
@@ -173,7 +186,13 @@ describe.skipIf(!E2E)("the H145", () => {
     const up = await now();
     expect(up.agl).toBeGreaterThan(9);
     expect(up.agl).toBeLessThan(15);
-    const to = { lat: up.lat + 0.0135, lon: up.lon, name: "Pad", land: true };
+    // (along its runway, 1.4 km on: the ground there is clear, no tree to be shy of)
+    const way = (runway.heading * Math.PI) / 180;
+    const to = {
+      lat: up.lat + (1400 * Math.cos(way)) / 111_000,
+      lon: up.lon + (1400 * Math.sin(way)) / (111_000 * Math.cos((up.lat * Math.PI) / 180)),
+      ...{ name: "Pad", land: true },
+    };
     const said = await app.js<string>(`__bh.heli.go(${JSON.stringify(to)})`);
     expect(said).toContain("Pad");
     await app.waitFor("__bh.camera.heliNow().ahead > 30", 45_000);

@@ -1,10 +1,10 @@
 import { expect, test } from "bun:test";
 import { heliVoice, type HeliSoundIn } from "../src/audio/heli-voice";
-import { FENESTRON, H145_MAIN } from "../src/heli/h145";
+import { H145, H145_MAIN } from "../src/heli/h145";
 
 // The H145's voice (src/audio/heli-voice.ts): its tones where its blades pass, its slap where a helicopter slaps, silence stopped.
 const hover: HeliSoundIn = {
-  ...{ omega: H145_MAIN.omega, blades: H145_MAIN.blades, fanOmega: FENESTRON.omega, fanBlades: FENESTRON.blades },
+  ...{ omega: H145_MAIN.omega, blades: H145_MAIN.blades, fanOmega: H145.fan.omega, fanBlades: H145.fan.blades },
   ...{ load: 1, pedal: 0.45, air: 0, climb: 0, ring: 0, power: [0.6, 0.6] },
 };
 test("the tones are the blades' passing: 32 Hz for the rotor, some 600 Hz for the fan", () => {

@@ -7,7 +7,7 @@ import type { FlightInfo } from "../../controller/telemetry";
 import { BODY_NAMES } from "../../targeting";
 import { t, tf } from "../../i18n";
 import { CHECKLISTS, type FailureKind } from "../../game/systems";
-import { LIMITS } from "../../heli/h145";
+import { MACHINES } from "../../heli/machines";
 
 /** Why each failure shows (its symptoms). */
 const SYS_WHY: Record<FailureKind, string> = {
@@ -364,9 +364,10 @@ const fBar = (pa: number) => `${(pa / 1e5).toFixed(0)} bar`;
 
 const RANK: Record<AlertLevel, number> = { warning: 0, caution: 1, advisory: 2 };
 
-/** A helicopter's (heli/h145.ts LIMITS): its rotor slowed, its own ring under it, its torque over its limit, an engine out, its fuel. */
+/** A helicopter's (heli/machines.ts, its limits): its rotor slowed, its own ring under it, its torque over its limit, an engine out, its fuel. */
 function heliAlerts(h: NonNullable<AlertInput["heli"]>, add: (id: string, level: AlertLevel, text: string) => void) {
   const flying = !h.onGround && !h.lost;
+  const LIMITS = MACHINES[h.machine].limits;
   const on = h.engines.filter(Boolean).length;
   if (h.lost) return add("heli-lost", "warning", t("LOST — ⇧X: SET DOWN AGAIN"));
   const T = h.trouble;
@@ -381,8 +382,9 @@ function heliAlerts(h: NonNullable<AlertInput["heli"]>, add: (id: string, level:
   if (flying && h.wet && h.agl < 12 && h.climb < 0 && !h.armed && !(h.floats > 0))
     add("heli-water", "caution", t("WATER — FLOATS NOT ARMED"));
   if (flying && h.ring > 0.45) add("heli-ring", "warning", t("VORTEX RING"));
-  if (flying && on === 0) add("heli-dead", "warning", t("BOTH ENGINES OUT — AUTOROTATE"));
-  else if (on === 1) add("heli-oei", "caution", tf("ENGINE {0} OUT", h.engines[0] ? 2 : 1));
+  if (flying && on === 0)
+    add("heli-dead", "warning", h.engines.length > 1 ? t("BOTH ENGINES OUT — AUTOROTATE") : t("ENGINE OUT — AUTOROTATE"));
+  else if (on === 1 && h.engines.length > 1) add("heli-oei", "caution", tf("ENGINE {0} OUT", h.engines[0] ? 2 : 1));
   if (flying && on > 0 && h.over > 1.04) add("heli-torque", "caution", tf("TORQUE {0} %", Math.round(Math.max(...h.torque) * 100)));
   if (h.fuel < 48) add("heli-fuel", h.fuel <= 0 ? "warning" : "caution", tf("LOW FUEL {0} kg", Math.round(h.fuel)));
 }

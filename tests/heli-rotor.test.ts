@@ -1,18 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import {
-  FENESTRON,
-  fenestronPower,
-  freshHeli,
-  gasPower,
-  type HeliIn,
-  H145_MAIN,
-  LIMITS,
-  stepHeli,
-  TORQUE_100,
-  type V3,
-} from "../src/heli/h145";
+import { H145, H145_MAIN } from "../src/heli/h145";
+import { fenestronPower, freshHeli, gasPower, type HeliIn, stepHeli, type V3 } from "../src/heli/machine";
 import { freshRotor, groundShare, inflow, stepRotor } from "../src/heli/rotor";
-import { INERTIA, type Trim, trimHeli } from "../src/heli/trim";
+import { type Trim, trimHeli } from "../src/heli/trim";
 
 // H0 (docs/PLAN-NAVETTE-HELICOPTERES.md): the H145's flight model held against what is published of it — Airbus's technical page (a hover at
 // 3 800 kg out of the ground effect up to 2 729 m, in it up to 3 807 m; a cruise of 241 km/h) and EASA's data sheet R.010 (torque limits,
@@ -24,7 +14,7 @@ const isa = (h: number) => {
 };
 const FAR = Number.POSITIVE_INFINITY;
 /** the power the engines may give at an altitude, both running [W] */
-const given = (h: number) => Math.min(2 * LIMITS.takeoff * TORQUE_100, 2 * gasPower("takeoff", isa(h).rho / 1.225));
+const given = (h: number) => Math.min(2 * H145.limits.takeoff * H145.torque100, 2 * gasPower(H145, "takeoff", isa(h).rho / 1.225));
 const hover = (mass: number, h: number, height = FAR) => trimHeli({ mass, ...isa(h), ahead: 0, climb: 0, height })!;
 /** the highest it hovers, by halves [m] */
 const ceiling = (mass: number, height: number) => {
@@ -57,8 +47,8 @@ describe("the H145 against its published figures", () => {
     };
     for (const k of [40, 80, 120, 160, 200]) torque(k);
     const cruise = torque(241);
-    expect(Math.abs(cruise - LIMITS.continuous)).toBeLessThan(0.05);
-    expect(torque(LIMITS.vne * 3.6)).toBeGreaterThan(LIMITS.takeoff);
+    expect(Math.abs(cruise - H145.limits.continuous)).toBeLessThan(0.05);
+    expect(torque(H145.limits.vne * 3.6)).toBeGreaterThan(H145.limits.takeoff);
     // (the cyclic still has some way left there, the blades are not yet stalled over more than a tenth of the disc)
     expect(t!.fore).toBeLessThan(0.95);
     expect(t!.out.stall).toBeLessThan(0.1);
@@ -80,9 +70,9 @@ describe("the H145 against its published figures", () => {
   test("one engine out: no hover at full mass, a flight on at 120 km/h", () => {
     const one = { mass: 3800, ...isa(0), engines: [true, false] as const };
     const still = trimHeli({ ...one, ahead: 0, climb: 0, height: FAR })!;
-    expect(still.out.need).toBeGreaterThan(LIMITS.oei2min * TORQUE_100);
+    expect(still.out.need).toBeGreaterThan(H145.limits.oei2min * H145.torque100);
     const on = trimHeli({ ...one, ahead: 33.4, climb: 0 })!;
-    expect(on.out.torque[0]).toBeLessThan(LIMITS.oeiContinuous);
+    expect(on.out.torque[0]).toBeLessThan(H145.limits.oeiContinuous);
     expect(on.out.torque[1]).toBe(0);
   });
   test("both out: the air alone turns the rotor, some ten metres a second down at 120 km/h", () => {
@@ -99,7 +89,7 @@ describe("the H145 against its published figures", () => {
 
 /** a craft let go in the flat world: its attitude as three axes, six freedoms */
 class Body {
-  X = freshHeli();
+  X = freshHeli(H145);
   w: V3 = [0, 0, 0];
   v: V3 = [0, 0, 0];
   /** the world's ahead, left, up in the craft's axes */
@@ -109,7 +99,7 @@ class Body {
     [0, 0, 1],
   ];
   z = 500;
-  out = stepHeli(freshHeli(), { ...BASE, dt: 1e-6 });
+  out = stepHeli(freshHeli(H145), { ...BASE, dt: 1e-6 }, H145);
   constructor(
     readonly mass: number,
     t: Trim,
@@ -128,9 +118,9 @@ class Body {
     this.v = this.ax[0].map((x) => x * ahead) as V3;
   }
   step(u: Partial<HeliIn>, dt = 1 / 120) {
-    const o = stepHeli(this.X, { ...BASE, ...u, dt, mass: this.mass, vel: this.v, rate: this.w, height: u.height ?? FAR });
+    const o = stepHeli(this.X, { ...BASE, ...u, dt, mass: this.mass, vel: this.v, rate: this.w, height: u.height ?? FAR }, H145);
     const [p, q, r] = this.w;
-    const I = INERTIA;
+    const I = H145.inertia;
     const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
     const wv = cross(this.w, this.v);
     this.v = this.v.map((x, k) => x + (o.force[k]! / this.mass - 9.80665 * this.ax[2][k]! - wv[k]!) * dt) as V3;
@@ -194,7 +184,7 @@ describe("the H145 let go", () => {
     const off = { engines: [false, false] as const };
     const held = new Body(3800, t);
     for (let k = 0; k < 180; k++) held.step({ ...sticks(t), ...off });
-    expect(held.out.nr).toBeLessThan(LIMITS.nrOffMin);
+    expect(held.out.nr).toBeLessThan(H145.limits.nrOffMin);
     const saved = new Body(3800, t);
     for (let k = 0; k < 60; k++) saved.step({ ...sticks(t), ...off });
     for (let k = 0; k < 120; k++) saved.step({ ...sticks(t), ...off, collective: 0, pedal: -0.1 });
@@ -214,13 +204,13 @@ describe("the H145 let go", () => {
       return { low, high, end: b.out.nr };
     };
     const some = pull(t.collective + 0.12);
-    expect(some.low).toBeGreaterThan(LIMITS.nrMin);
+    expect(some.low).toBeGreaterThan(H145.limits.nrMin);
     expect(some.end).toBeWithin(0.98, 1.02);
     // (all the way up: more than the engines have, the rotor slows)
     const all = pull(1);
-    expect(all.high).toBeLessThanOrEqual(LIMITS.takeoff * 1.095 + 1e-9);
-    expect(all.high).toBeGreaterThan(LIMITS.takeoff);
-    expect(all.low).toBeLessThan(LIMITS.nrMin);
+    expect(all.high).toBeLessThanOrEqual(H145.limits.takeoff * 1.095 + 1e-9);
+    expect(all.high).toBeGreaterThan(H145.limits.takeoff);
+    expect(all.low).toBeLessThan(H145.limits.nrMin);
   });
 });
 
@@ -291,8 +281,8 @@ describe("a rotor's theory", () => {
   });
   test("the Fenestron: a hover's anticouple for some 90 kW, more with the thrust", () => {
     const t = hover(3800, 0);
-    expect(t.out.tailThrust * FENESTRON.arm).toBeCloseTo((t.out.main / H145_MAIN.omega) as number, -3);
+    expect(t.out.tailThrust * H145.fan.arm).toBeCloseTo((t.out.main / H145_MAIN.omega) as number, -3);
     expect(t.out.tail).toBeWithin(60_000, 130_000);
-    expect(fenestronPower(4000, 1.225)).toBeGreaterThan(2.4 * fenestronPower(1500, 1.225));
+    expect(fenestronPower(H145, 4000, 1.225)).toBeGreaterThan(2.4 * fenestronPower(H145, 1500, 1.225));
   });
 });

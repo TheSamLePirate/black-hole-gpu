@@ -118,7 +118,8 @@ import { DeckPicker } from "./a320/deckpick";
 import { type DeckGame, deckCall, deckChanged, deckTip, deckWired } from "./a320/deckgame";
 import { lostOf } from "./shuttle/aborts";
 import { giveCrt } from "./shuttle/computers";
-import { HeliDeck, heliTip } from "./heli/deck";
+import { HeliDeck, type HeliDeckHost, heliTip } from "./heli/deck";
+import { Deck130, tip130 } from "./heli/deck130";
 import { ShuttleDeck } from "./shuttle/deck";
 import {
   leverNotches,
@@ -5795,7 +5796,7 @@ async function main() {
   shuttleDeck.sync = (P) => shuttleDeckSync(shuttleGame, P);
   const inShuttle = () => settings.vessel === "shuttle" && !!renderer.ship.deckMats;
   // the H145's, the same (src/heli/deck.ts)
-  const heliDeck = new HeliDeck({
+  const heliHost = {
     now: () => {
       const N = camera.heliNow();
       const R = camera.heliRun;
@@ -5817,26 +5818,43 @@ async function main() {
       onSettingsChange(["landingLights"]);
       panel.toast(settings.landingLights ? t("Landing light on") : t("Landing light off"));
     },
-    touched: () => heliCtl?.lastHit?.screen ?? null,
+    touched: () => heliControls()?.lastHit?.screen ?? null,
     silence: () => void alarms.silence(),
     say: (what) => panel.toast(what),
-  });
-  let heliCtl: DeckControls | null = null;
-  const heliControls = () => {
-    const mesh = renderer.ship.deckOf("h145");
-    if (!heliCtl && mesh) {
+  } satisfies HeliDeckHost;
+  // (the EC130's: src/heli/deck130.ts)
+  const heliDecks = {
+    h145: new HeliDeck(heliHost),
+    ec130: new Deck130({
+      ...heliHost,
+      landing: () => settings.landingLights,
+      search: () => camera.heliSystem("search"),
+      genReset: () => {
+        camera.heliFail("generator1", false);
+        return t("Generator reset");
+      },
+    }),
+  };
+  const heliDeck = () => heliDecks[heliNamed()];
+  const heliNamed = () => (settings.vessel === "ec130" ? "ec130" : "h145");
+  const heliCtls: Partial<Record<"h145" | "ec130", DeckControls>> = {};
+  const heliControls = (): DeckControls | null => {
+    const id = heliNamed();
+    const mesh = renderer.ship.deckOf(id);
+    if (!heliCtls[id] && mesh) {
       const picker = new DeckPicker(mesh);
-      heliCtl = new DeckControls(mesh, heliDeck.props, {
+      const deck = heliDecks[id];
+      heliCtls[id] = new DeckControls(mesh, deck.props, {
         ray: (x, y) => renderer.ship.cabinRay(x, y),
         mats: () => renderer.ship.deckMats,
         picker: () => picker,
-        call: (c) => heliDeck.call(c),
-        changed: (p, v) => heliDeck.changed(p, v),
+        call: (c) => deck.call(c),
+        changed: (p, v) => deck.changed(p, v),
       });
     }
-    return heliCtl;
+    return heliCtls[id] ?? null;
   };
-  const inHeli = () => settings.vessel === "h145" && !!renderer.ship.deckMats;
+  const inHeli = () => isHeli(settings.vessel) && !!renderer.ship.deckMats;
   camera.cockpit = {
     get input() {
       return (onDeck() && deckControls()) || (inShuttle() && shuttleControls()) || (inHeli() && heliControls()) || cockpitInput;
@@ -5851,7 +5869,10 @@ async function main() {
       const He = inHeli() ? heliControls() : null;
       if (He) {
         const c = He.control(id);
-        return cockpitTip.show(c && id !== null ? heliTip(c, heliDeck.props, heliDeck.pages) : null, x, y);
+        const E = heliDecks.ec130;
+        const F = heliDecks.h145;
+        const said = !c || id === null ? null : heliNamed() === "ec130" ? tip130(c, E.props) : heliTip(c, F.props, F.pages);
+        return cockpitTip.show(said, x, y);
       }
       const D = onDeck() ? deckControls() : null;
       if (D) {
@@ -9094,10 +9115,12 @@ async function main() {
     void (async () => {
       const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
       for (let k = 0; k < 50 && !flown && camera.flownHeli(); k++) await wait(50);
-      let why = heliHandle.fly();
+      // (a rescue: the H145's, for its hoist)
+      const kind = X.kind === "rescue" ? "h145" : undefined;
+      let why = heliHandle.fly(kind);
       for (let k = 0; k < 300 && why; k++) {
         await wait(200);
-        why = heliHandle.fly();
+        why = heliHandle.fly(kind);
       }
       if (why) return panel.toast(why);
       if (!X.start && !flown) {
@@ -13064,7 +13087,7 @@ async function main() {
     shuttlePages,
     shuttleDeckCtl: () => (fleet.active === "shuttle" ? shuttleControls() : null),
     heliDeck,
-    heliDeckCtl: () => (fleet.active === "h145" ? heliControls() : null),
+    heliDeckCtl: () => (isHeli(fleet.active) ? heliControls() : null),
     deckGame,
     deckMarker,
     deckCtl: () => deckCtl,
@@ -14144,7 +14167,9 @@ async function main() {
         : null,
       now,
       isHeli(fleet.active)
-        ? "heli"
+        ? settings.vessel === "ec130"
+          ? "heliLight"
+          : "heli"
         : fleet.active === "drone"
           ? camera.droneRun?.flight.nav
             ? "dronePhoto"

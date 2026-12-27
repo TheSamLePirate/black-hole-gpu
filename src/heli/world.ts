@@ -1,7 +1,7 @@
 import { type Collider, floorUnder, newContact, sphereContact } from "../drone/colliders";
 import type { Anchor } from "../drone/flight";
 import type { Vec3 } from "../physics";
-import type { V3 } from "./h145";
+import type { V3 } from "./machine";
 
 // What a helicopter meets that is not the plain ground (docs/PLAN-NAVETTE-HELICOPTERES.md, H6): roofs and bridges to stand on, walls, trees
 // and ships' upperworks to break a rotor on, decks that move under it. The solids are the drone's (drone/colliders.ts, world-colliders.ts):
@@ -32,8 +32,8 @@ export interface Stand {
 /** what was struck, said */
 export type Struck = "ground" | "tree" | "structure" | "ship" | "water";
 
-/** the rotor's disc [m]; twigs it cuts through before it breaks [m]; how far under a roof's edge a skid is still said on it [m] */
-export const DISC = { r: 5.4, clip: 0.5 } as const;
+/** the rotor's disc: twigs it cuts through before it breaks [m]; how far under a roof's edge a skid is still said on it [m] */
+export const DISC = { clip: 0.5 } as const;
 export const STEP_UP = 0.5;
 /** a skid's clearance under a bridge for it to stand below it [m] */
 export const HEADROOM = 3.9;
@@ -41,9 +41,8 @@ export const HEADROOM = 3.9;
 const K = newContact();
 /** How deep the turning rotor is in a solid [m]; 0: clear. `hub` its centre, `up` its axis (local). The disc's point nearest the solid's
  *  middle, or its nearest wall, says it: a pole is not missed between two blades. */
-export function discDepth(c: Collider, hub: V3, up: V3): number {
+export function discDepth(c: Collider, hub: V3, up: V3, r = 5.4): number {
   const b = c.box;
-  const r = DISC.r;
   if (hub[0] + r < b[0] || hub[0] - r > b[3] || hub[1] + r < b[1] || hub[1] - r > b[4] || hub[2] + r < b[2] || hub[2] - r > b[5]) return 0;
   let x = hub[0],
     y = hub[1];

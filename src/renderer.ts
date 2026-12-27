@@ -263,7 +263,7 @@ import {
   type ShipView,
   type Thrust,
 } from "./ship";
-import type { VesselId } from "./vessels";
+import { isHeli, type VesselId } from "./vessels";
 import type { F35Pose } from "./f35/model";
 import { fleet } from "./fleet";
 import { vesselHulls } from "./system/collide";
@@ -10563,9 +10563,9 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
         heli: s.vessel === "h145" ? this.heliPose : null,
         a320Deck: s.vessel === "a320" && this.a320Deck ? { ...this.a320Deck, ...this.a320Force } : null,
         shuttleDeck: s.vessel === "shuttle" ? this.shuttleDeck : null,
-        heliDeck: s.vessel === "h145" ? this.heliDeck : null,
+        heliDeck: isHeli(s.vessel) ? this.heliDeck : null,
         cabin:
-          s.vessel === "h145" && this.heliDeck
+          isHeli(s.vessel) && this.heliDeck
             ? lampsOf({ cabinLight: Number(this.heliDeck["heli/light"] ?? 0), nightLighting: s.nightLighting }, this.cockpitGlow)
             : lampsOf(s, this.cockpitGlow),
         pcd: s.vessel === "f35" ? this.pcdLook : null,
@@ -10929,7 +10929,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
   heliPose: import("./heli/pose").HeliPose | null = null;
   /** its cockpit's properties (src/heli/deck.ts), while it is seen from inside; its displays (src/heli/du) */
   heliDeck: import("./a320/rig").Props | null = null;
-  heliDu: import("./heli/du").HeliDu | null = null;
+  heliDu: import("./heli/du").HeliDu | import("./heli/du/ec130").HeliDu130 | null = null;
   shuttleForce: import("./a320/rig").Props = {};
   /** its flight deck's properties (src/shuttle/deck.ts), while it is seen from inside */
   shuttleDeck: import("./a320/rig").Props | null = null;
@@ -11706,7 +11706,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
         };
     }
     // (a helicopter's searchlight on what hangs under it)
-    if (this.heliSearch?.at && this.craftNight > 0 && s.vessel === "h145" && this.shipPose) {
+    if (this.heliSearch?.at && this.craftNight > 0 && isHeli(s.vessel) && this.shipPose) {
       const C = shipToCamera(this.shipPose, s.shipLookYaw, s.shipLookPitch);
       const lamp: Vec3 = [0, 0.35, 3.2];
       return {

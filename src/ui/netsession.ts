@@ -95,10 +95,30 @@ type Vec3 = [number, number, number];
 const AWAY_SLOT = 200;
 
 /** a craft's door off its side [m] (controller/character.ts accessOffset) */
-const ACCESS: Record<VesselId, number> = { ranger: 9, lander: 13, endurance: 75, shuttle: 8, f35: 8, a320: 12, h145: 5, drone: 1 };
+const ACCESS: Record<VesselId, number> = {
+  ranger: 9,
+  lander: 13,
+  endurance: 75,
+  shuttle: 8,
+  f35: 8,
+  a320: 12,
+  h145: 5,
+  ec130: 5,
+  drone: 1,
+};
 
 /** a craft's half-width [m]: the room left beside it */
-const HALF: Record<VesselId, number> = { ranger: 12, lander: 8, endurance: 40, shuttle: 12, f35: 5.4, a320: 18, h145: 5.4, drone: 1 };
+const HALF: Record<VesselId, number> = {
+  ranger: 12,
+  lander: 8,
+  endurance: 40,
+  shuttle: 12,
+  f35: 5.4,
+  a320: 18,
+  h145: 5.4,
+  ec130: 5.35,
+  drone: 1,
+};
 const halfOf = (id: string) => HALF[id as VesselId] ?? 40;
 
 export interface NetTag {

@@ -257,7 +257,7 @@ export const CURRENT_SIM_GRAPH: SimGraph = {
       file: "src/controller/heliflight.ts",
       anchor: "function heliMode",
       states: ["none", "left", "gtc", "att", "sas", "off", "lost"],
-      crafts: ["h145"],
+      crafts: ["h145", "ec130"],
       mustClearOnRelease: true,
       release: { test: "tests/verify/heli-explore.test.ts", invariant: "HELI-3:BACKSPACE" },
       mustResetOnVesselSwitch: true,

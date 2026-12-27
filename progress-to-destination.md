@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 27 déc. 08:30 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 27 déc. 10:30 UTC)
 
 **Navette spatiale (25 déc., dans `main` depuis le 27 déc.)** — l'orbiteur est dans le jeu et à l'écran-titre : en orbite, soute ouverte ou
 fermée, et il **plane de Mach 2,5 à l'arrêt** avec une aérodynamique tirée des essais en soufflerie de la NASA (Edwards, KSC ; parachute). Elle **revient
@@ -46,7 +46,11 @@ niveaux d'aide, stationnaire tenu à moins de 60 cm dans le jeu, croisière, vir
 alertes. **Il travaille (H5)** : caisse au crochet, sauveteur au treuil, douze pannes, un projecteur qui éclaire le vrai sol la nuit, comme désormais les phares de l'A320 et du F-35.
 Cours : [VOL-HELICOPTERES](docs/VOL-HELICOPTERES.md). **Il se pose partout (H6)** : toits, pont d'un porte-avions en route, eau avec ses flotteurs ; arbres, murs et navires cassent son rotor.
 **Il a son école et ses secours (H7)** : cinq leçons, puis un alpiniste sur la Mer de Glace, un naufragé au large de Porquerolles, une randonneuse de nuit dans les calanques,
-treuillés et ramenés, notés sur 100. À venir : l'EC130 (H8).
+treuillés et ramenés, notés sur 100.
+
+**Hélicoptère EC130 (27 déc., H8)** — le second hélicoptère, de tourisme, à une turbine et un rotor qui tourne dans l'autre sens. Il vole sur la physique du H145, sans une
+ligne dupliquée ; son poste est à gauche : sept cadrans à aiguilles, tableau d'alarmes, VEMD, navigateur, radio, transpondeur, disjoncteurs, 122 commandes. L'école se vole avec lui ;
+les secours prennent le H145, pour son treuil. Les deux hélicoptères partagent leurs programmes graphiques et leurs outils de fabrication. Coût lu à chaud seulement.
 
 **Shaders de la Terre plus légers (23–24 déc., branche `worktree-shaders-legers` fusionnée dans `main` le 24 déc. sur demande de Sam)** — mesurés sur M1 Max.
 **Dans le cockpit de l'A320 : 23,2 → 12,9 ms par image, 23,7 → 38,3 images/s en vol sur le Mac chaud**, à image égale (24 déc., dans `main`, `cb5b5c36b` ; en local : l'A320 et le F-35 vus de dehors, 1 à 3 ms de moins) :
@@ -343,6 +347,21 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-27 10:30 UTC — L'EC130 (H8), sur les mêmes modules que le H145 (§7, §19)
+
+- Contribution à la destination : un second hélicoptère au même niveau, et une responsabilité commune au lieu de deux : ce qu'est un hélicoptère pour le vol tient dans un seul contrat
+  (`HeliMachine`), lu par le vol, l'équilibre, les commandes, ce qui pend, le réseau et le dessin.
+- Réalisé : `src/heli/machine.ts`, `machines.ts`, `ec130.ts` (le sens du rotor est un nombre, `turn`) ; systèmes, pannes et interrupteurs d'un appareil à une turbine (`systems.ts`) ; son poste
+  (`deck130.ts`, `du/ec130.ts`) ; sa coque, sa livrée, son poste et leurs cadrans faits par `scripts/build-ec130*.py` ; les outils sortis des scripts du H145 dans `scripts/heli/` (les fichiers du
+  H145 refaits à l'octet près : `h145.bin`, `h145-cockpit.bin`) ; écran-titre, crédits, aide aux touches, TARS (`fly` avec `craft`), `__bh.heli.fly("ec130")`. D'un hélicoptère à l'autre, en vol,
+  le nouveau reprend la place et la vitesse de l'ancien (défaut trouvé par l'essai : l'ancien restait).
+- Preuves : `tests/heli-ec130.test.ts`, `tests/heli-ec130-deck.test.ts`, explorateur HELI-16 (les deux appareils, dans tous les ordres), e2e `heli-ec130` cinq étapes sur cinq (M1 Max). Relancés après le
+  partage du code : `heli`, `heli-deck`, `heli-work`, `heli-night`, `heli-rescue`, `heli-places`, tous réussis. Deux d'entre eux étaient périmés depuis H5 et H6 (un posé dans les arbres, un moteur cru
+  rallumé aussitôt) : corrigés, le jeu avait raison. Coût mesuré à chaud seulement ([couts-reglages](docs/progress/reglages-machines/couts-reglages.md)).
+- Limites : plafond dans l'effet de sol calculé 15 % au-dessus du chiffre publié ; corde, vrillage, inerties repris de la famille AS350 ; niveaux du son estimés ; coût à remesurer au frais ; banc de mutation du
+  domaine « heli » sous son seuil à la dernière mesure (76 %), à refaire avec le poste de l'EC130.
+- Suite : le film de la navette (dernier chapitre en rendu), le banc de mutation, le coût des deux hélicoptères au frais.
 
 ### 2026-12-27 08:30 UTC — L'école et les secours du H145 (H7) ; un appareil posé attend son sol (§7, §19)
 

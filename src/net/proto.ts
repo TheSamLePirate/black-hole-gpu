@@ -127,7 +127,7 @@ export const FRAME_INERTIAL = 1;
 /** the bodies a sample can name (index on the wire; 255: another) */
 export const BODIES = ["earth", "moon", "sun", "mercury", "venus", "mars", "jupiter", "saturn", "uranus", "neptune"] as const;
 /** the crafts' kinds (vessels.ts VesselId) — and a player on foot (R5: his place, his heading, his speed) */
-export const KINDS = ["ranger", "lander", "endurance", "f35", "walker", "a320", "drone", "shuttle", "h145"] as const;
+export const KINDS = ["ranger", "lander", "endurance", "f35", "walker", "a320", "drone", "shuttle", "h145", "ec130"] as const;
 export const WALKER = 4;
 /** (PLAN-DRONE-SIM-AAA DS11) the flown drone: its visual the drone's block (`Visual.drone`) — a page that does not know it refuses
  *  its samples (`decodeCraft`: its kind past its KINDS), it is not drawn there */
@@ -135,6 +135,9 @@ export const DRONE = 6;
 /** (PLAN-NAVETTE-HELICOPTERES H2) a helicopter: in its surfaces' bytes its rotor's speed (`fan`, over its rated one), its blades' collective
  *  (`throttle`), its cyclic and its pedals (`pitch`, `roll`, `yaw`), its sliding doors (`stovl`) — controller/netcraft.ts poses it */
 export const H145 = 8;
+/** (H8) … the EC130, the same bytes */
+export const EC130 = 9;
+const rotary = (kind: number) => kind === H145 || kind === EC130;
 
 /** flags of a sample */
 export const F_GROUND = 1,
@@ -270,7 +273,7 @@ export function encodeCraft(s: CraftSample): ArrayBuffer {
   d.setInt8(101, i8(V.steer, 127));
   d.setUint8(102, u8(V.comp, 510));
   if (s.kind === DRONE) encodeDrone(d, V.drone);
-  if (s.kind === H145) encodeHeli(d, V.heli);
+  if (rotary(s.kind)) encodeHeli(d, V.heli);
   return b;
 }
 
@@ -387,7 +390,7 @@ function readCraft(buf: Uint8Array): CraftSample {
   // (DS11: a drone's block, its surfaces' bytes not surfaces)
   if (s.kind === DRONE)
     s.vis = { ...emptyVisual(), throttle: s.vis.throttle, pitch: s.vis.pitch, roll: s.vis.roll, yaw: s.vis.yaw, drone: readDrone(d) };
-  if (s.kind === H145) {
+  if (rotary(s.kind)) {
     const { throttle, stovl, fan, pitch, roll, yaw } = s.vis;
     s.vis = { ...emptyVisual(), throttle, stovl, fan, pitch, roll, yaw, heli: readHeli(d) };
   }

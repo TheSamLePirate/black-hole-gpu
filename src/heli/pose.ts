@@ -1,5 +1,6 @@
 import type { Props } from "../a320/rig";
-import { H145_MAIN } from "./h145";
+import { H145 } from "./h145";
+import type { HeliMachine } from "./machine";
 
 // The H145 as ship.ts draws it (docs/PLAN-NAVETTE-HELICOPTERES.md, H1): its rig's properties (assets/h145/h145.bin — scripts/build-h145.py —,
 // evaluated by src/a320/rig.ts) from its flight's state — each blade where the disc's cone and tilt put it at its place of the turn, its
@@ -41,39 +42,42 @@ const BLURRED = 0.07;
 /** a blade's droop, the rotor stopped [rad]: held by its root alone; and the pitch of a stopped rotor's */
 export const DROOP = -0.035;
 const DOORS = ["frontL", "frontR", "slideL", "slideR", "rearL", "rearR"] as const;
-const BLADES = H145_MAIN.blades;
 
 /** `slow`: the images' own time against the flight's (a film's, a pause: 0 — nothing blurs) */
-export function heliPose(i: HeliPoseIn, slow = 1): HeliPose {
+export function heliPose(i: HeliPoseIn, slow = 1, K: HeliMachine = H145): HeliPose {
+  const id = K.id,
+    n = K.main.blades;
   const smear = Math.abs(i.omega) * EXPOSURE * slow;
   const fan = Math.abs(i.fanOmega) * EXPOSURE * slow;
   // (the turn's pull holds the blades out: at a tenth of its speed they still hang)
-  const lift = Math.min(1, (i.omega / (0.35 * H145_MAIN.omega)) ** 2);
+  const lift = Math.min(1, (i.omega / (0.35 * K.main.omega)) ** 2);
   const props: Props = {
-    "h145/disc": smear > BLURRED ? 1 : 0,
-    "h145/fan-disc": fan > 0.12 ? 1 : 0,
+    [`${id}/disc`]: smear > BLURRED ? 1 : 0,
+    [`${id}/fan-disc`]: fan > 0.12 ? 1 : 0,
     // (about the axis to the right: + raises the nose's side; about the axis aft: + raises the left's)
-    "h145/tilt-fore": i.bx * DEG,
-    "h145/tilt-left": i.by * DEG,
-    "h145/swash-fore": -i.fore * DEG,
-    "h145/swash-left": -i.left * DEG,
-    "h145/swash-up": (i.collective - 0.15) * 0.12,
-    "h145/pedal": i.pedal,
-    "h145/landing-light": i.landing ?? 0,
+    [`${id}/tilt-fore`]: i.bx * DEG,
+    [`${id}/tilt-left`]: i.by * DEG,
+    [`${id}/swash-fore`]: -i.fore * DEG,
+    [`${id}/swash-left`]: -i.left * DEG,
+    [`${id}/swash-up`]: (i.collective - 0.15) * 0.12,
+    [`${id}/pedal`]: i.pedal,
+    [`${id}/landing-light`]: i.landing ?? 0,
   };
-  for (let k = 0; k < BLADES; k++) {
-    const psi = i.turn + (2 * Math.PI * k) / BLADES;
+  // (a rotor turning clockwise: its place counted the other way, its controls felt a quarter of a turn before still)
+  const turn = K.turn * i.turn;
+  for (let k = 0; k < n; k++) {
+    const psi = turn + (2 * Math.PI * k) / n;
     const c = Math.cos(psi),
       s = Math.sin(psi);
     const flap = (i.b0 + i.bx * c + i.by * s) * lift + DROOP * (1 - lift);
-    props[`h145/flap-${k}`] = flap * DEG;
-    props[`h145/pitch-${k}`] = (i.collective + i.fore * s - i.left * c) * DEG;
+    props[`${id}/flap-${k}`] = flap * DEG;
+    props[`${id}/pitch-${k}`] = (i.collective + K.turn * (i.fore * s - i.left * c)) * DEG;
   }
   DOORS.forEach((d, k) => {
-    props[`h145/door-${d}`] = i.doors?.[k] ?? 0;
+    props[`${id}/door-${d}`] = i.doors?.[k] ?? 0;
   });
-  return { props, spins: { "h145/rotor": i.turn, "h145/fan": i.fan }, smear: [smear > BLURRED ? smear : 0, fan > 0.12 ? fan : 0] };
+  return { props, spins: { [`${id}/rotor`]: turn, [`${id}/fan`]: i.fan }, smear: [smear > BLURRED ? smear : 0, fan > 0.12 ? fan : 0] };
 }
 /** On the ground, everything stopped and shut */
-export const restHeli = (): HeliPose =>
-  heliPose({ turn: 0.3, fan: 0, omega: 0, fanOmega: 0, b0: 0, bx: 0, by: 0, collective: 0.03, fore: 0, left: 0, pedal: 0 });
+export const restHeli = (K: HeliMachine = H145): HeliPose =>
+  heliPose({ turn: 0.3, fan: 0, omega: 0, fanOmega: 0, b0: 0, bx: 0, by: 0, collective: 0.03, fore: 0, left: 0, pedal: 0 }, 1, K);

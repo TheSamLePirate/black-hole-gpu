@@ -77,7 +77,13 @@ export function subjectPose(s: Settings, b: Body, t: number): SubjectPose | null
   if (isCraft(b)) {
     const p = fleet.pose(b, t);
     if (!p) return null;
-    return { X: p.X, V: p.V, ax: p.ax, length: 2 * craftRadius(b), kind: b === "f35" || b === "a320" || b === "h145" ? "air" : "space" };
+    return {
+      X: p.X,
+      V: p.V,
+      ax: p.ax,
+      length: 2 * craftRadius(b),
+      kind: b === "f35" || b === "a320" || b === "h145" || b === "ec130" ? "air" : "space",
+    };
   }
   if (!isCraftLike(b)) return null;
   // (the station, another player's craft: its place and velocity; its axes along its motion about the Earth)

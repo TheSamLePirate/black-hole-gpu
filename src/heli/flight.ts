@@ -21,21 +21,10 @@ import { boxHit, type Collider, floorUnder } from "../drone/colliders";
 import { integrateAttitude, quatToMatrix } from "../drone/dynamics";
 import { cartToGeodetic, geodeticToCart, WGS84_A, WGS84_F } from "../system/ellipsoid";
 import { type AfcsState, type Blades, freshAfcs, levelPitch, stepAfcs, type Sensed, type Sticks } from "./afcs";
-import {
-  FENESTRON,
-  freshHeli,
-  gasPower,
-  type HeliOut,
-  type HeliState,
-  H145_MAIN,
-  LIMITS,
-  PITCH,
-  stepHeli,
-  TORQUE_100,
-  type V3,
-} from "./h145";
+import { H145 } from "./h145";
+import { freshHeli, gasPower, type HeliMachine, type HeliOut, type HeliState, stepHeli, type V3 } from "./machine";
 import { type Line, stepLine } from "./line";
-import { INERTIA, trimHeli } from "./trim";
+import { trimHeli } from "./trim";
 import { DISC, discDepth, type HeliWorld, isTree, pointDepth, roofFor, STEP_UP, type Stand, type Struck } from "./world";
 
 export const STEP = 1 / 240;
@@ -43,34 +32,14 @@ export const MAX_FRAME_S = 0.12;
 const REANCHOR_M = 800;
 /** the ground's slope read this far about it [m] */
 const PROBE_M = 2;
-/** its empty mass with its crew, a full tank [kg]; the fuel its engines drink [kg] a joule at the shaft, idling [kg/s] each */
-export const EMPTY = 2090;
-export const TANK = 723;
+/** the fuel its engines drink [kg] a joule at the shaft, idling [kg/s] each */
 const DRINKS = 0.35 / 3.6e6;
 const IDLES = 0.011;
 
-/** Where it touches, from its centre of gravity: ahead, left, up [m] (assets/h145: the skids' tubes 1.37 m under it) */
-export const SKIDS: readonly V3[] = [
-  [2.1, 1.26, -1.37],
-  [2.1, -1.26, -1.37],
-  [-0.8, 1.26, -1.37],
-  [-0.8, -1.26, -1.37],
-];
-/** what is not made to: its nose, its belly's tail end, the fin's foot, the stabiliser's tips, the rotor's tips (eight of its turn) */
-export const FRAIL: readonly { at: V3; what: "hull" | "tail" | "rotor" }[] = [
-  { at: [3.55, 0, -0.55], what: "hull" },
-  { at: [-2.3, 0, -0.35], what: "hull" },
-  { at: [-7.1, 0, -0.2], what: "tail" },
-  { at: [-5.1, 1.3, 0.65], what: "tail" },
-  { at: [-5.1, -1.3, 0.65], what: "tail" },
-  ...Array.from({ length: 8 }, (_, k) => ({
-    at: [0.09 + 5.4 * Math.cos((k * Math.PI) / 4), 5.4 * Math.sin((k * Math.PI) / 4), 1.75] as V3,
-    what: "rotor" as const,
-  })),
-];
-const BODY = FRAIL.filter((x) => x.what !== "rotor");
 /** the skids' cross tubes: a sag of 4 cm under its weight, their damping, the rubbing of steel on the ground */
 const SAG = 0.04;
+/** its centre of gravity over its floor, standing [m] */
+export const standing = (K: HeliMachine) => -K.skids[0]![2] - SAG;
 const MU = 0.45;
 /** how hard the skids may take the ground [m/s]: past the first they spread, past the second the craft is lost */
 export const TOUCH = { hard: 3.2, lost: 6 };
@@ -123,7 +92,7 @@ export class HeliFlight {
   solids: Collider[] = [];
   private within = false;
   /** what each skid may stand on besides the ground, what is under its middle */
-  private readonly stands: (Stand | null)[] = SKIDS.map(() => null);
+  private readonly stands: (Stand | null)[];
   under: Stand | null = null;
   /** its weight on a roof or a deck; the seconds flown since its surroundings were looked at */
   floored = false;
@@ -146,7 +115,9 @@ export class HeliFlight {
   helped = 1;
   /** the craft's axes in the local frame (row-major body → local) */
   readonly R = new Float64Array(9);
-  private readonly stick: (Float64Array | null)[] = SKIDS.map(() => null);
+  private readonly stick: (Float64Array | null)[];
+  /** what of it is not made to touch, its rotor aside */
+  private readonly body: HeliMachine["frail"];
   private readonly f = new Float64Array(3);
   private readonly m = new Float64Array(3);
   private acc = 0;
@@ -160,23 +131,28 @@ export class HeliFlight {
     place: Placement,
     readonly probe: GroundProbe,
     world: HeliWorld = {},
+    /** what it is */
+    readonly K: HeliMachine = H145,
   ) {
     this.world = world;
+    this.stands = K.skids.map(() => null);
+    this.stick = K.skids.map(() => null);
+    this.body = K.frail.filter((x) => x.what !== "rotor");
     this.state = {
       ...{ p: new Float64Array(3), v: new Float64Array(3), q: Float64Array.of(1, 0, 0, 0), w: new Float64Array(3) },
       ...{
-        heli: freshHeli(true),
+        heli: freshHeli(this.K),
         turn: 0.3,
         fan: 0,
-        fuel: 360,
-        engines: [true, true] as [boolean, boolean],
+        fuel: K.fuel,
+        engines: [true, K.engines === 2] as [boolean, boolean],
         idle: [false, false] as [boolean, boolean],
       },
     };
     this.place(place);
   }
   get mass() {
-    return EMPTY + this.load + this.state.fuel;
+    return this.K.empty + this.load + this.state.fuel;
   }
 
   /** On the ground at a place, at rest, its rotor turning at its speed. */
@@ -184,12 +160,12 @@ export class HeliFlight {
     const s = this.state;
     const h = this.probe(at.lat, at.lon) ?? 0;
     this.anchor = anchorAt(at.lat, at.lon, h);
-    s.p.set([0, 0, -SKIDS[0]![2] - SAG]);
+    s.p.set([0, 0, -this.K.skids[0]![2] - SAG]);
     s.v.fill(0);
     s.w.fill(0);
     this.turnTo(at.heading, 0, 0);
-    s.heli = freshHeli(true);
-    s.engines = [true, true];
+    s.heli = freshHeli(this.K);
+    s.engines = [true, this.K.engines === 2];
     s.idle = [false, false];
     Object.assign(this.afcs, freshAfcs(this.afcs.mode));
     this.anew();
@@ -200,11 +176,11 @@ export class HeliFlight {
     this.solids = this.world.solids?.(this.anchor, s.p, 9) ?? [];
     const roof = roofFor(this.solids, 0, 0, this.ground.known ? this.ground.h : null);
     this.floored = roof > 0;
-    if (this.floored) s.p[2] = roof - SKIDS[0]![2] - SAG;
+    if (this.floored) s.p[2] = roof - this.K.skids[0]![2] - SAG;
     const HIGH = 80;
     const d = this.deckAt([0, 0, HIGH]);
     if (d && HIGH - d.over > 0) {
-      s.p[2] = HIGH - d.over / d.n[2] - SKIDS[0]![2] - SAG;
+      s.p[2] = HIGH - d.over / d.n[2] - this.K.skids[0]![2] - SAG;
       s.v.set(d.v);
       this.ref.set(d.v);
       this.seated = this.onGround = this.floored = true;
@@ -229,11 +205,11 @@ export class HeliFlight {
     const s = this.state,
       G = this.ground;
     const floor = G.h + G.gx * s.p[0]! + G.gy * s.p[1]!;
-    s.p[2] = floor - SKIDS[0]![2] - SAG;
+    s.p[2] = floor - this.K.skids[0]![2] - SAG;
     this.solids = this.world.solids?.(this.anchor, s.p, 9) ?? [];
     const roof = roofFor(this.solids, s.p[0]!, s.p[1]!, floor);
     this.floored = roof > floor;
-    if (this.floored) s.p[2] = roof - SKIDS[0]![2] - SAG;
+    if (this.floored) s.p[2] = roof - this.K.skids[0]![2] - SAG;
     s.v.fill(0);
     this.stick.fill(null);
     this.stands.fill(null);
@@ -261,13 +237,13 @@ export class HeliFlight {
     s.p.fill(0);
     s.w.fill(0);
     s.fuel = Math.max(s.fuel, 200);
-    const t = trimHeli({ mass: this.mass, ...this.air(at.h), ahead, climb: 0 });
+    const t = trimHeli({ machine: this.K, mass: this.mass, ...this.air(at.h), ahead, climb: 0 });
     if (!t) return false;
     this.turnTo(at.heading, -t.pitch, t.roll);
     s.v.set([ahead * Math.sin(at.heading), ahead * Math.cos(at.heading), 0]);
     s.heli = structuredClone(t.state);
-    s.heli.rotor.omega = H145_MAIN.omega;
-    s.engines = [true, true];
+    s.heli.rotor.omega = this.K.main.omega;
+    s.engines = [true, this.K.engines === 2];
     this.anew();
     this.seated = true;
     this.onGround = false;
@@ -333,7 +309,7 @@ export class HeliFlight {
     this.tau = 0;
     const speed = Math.hypot(s.v[0]!, s.v[1]!, s.v[2]!);
     this.solids = W.solids?.(this.anchor, p, 9 + speed * T) ?? [];
-    const foot = -SKIDS[0]![2] - SAG;
+    const foot = -this.K.skids[0]![2] - SAG;
     // (a building come in round it as it stands there: up on its roof; the same roof drawn anew a little higher or lower: with it)
     if (this.onGround && speed < 0.3 && this.solids.length) {
       const was = this.under?.what === "roof" ? this.under.at[2] - this.under.over : null;
@@ -350,8 +326,8 @@ export class HeliFlight {
       if (d && d.over <= z - top && d.over > -STEP_UP) return d;
       return Number.isFinite(top) ? { what: "roof", at: [x, y, z], over: z - top, n: [0, 0, 1], v: STILL } : null;
     };
-    for (let j = 0; j < SKIDS.length; j++) this.stands[j] = stand(...this.at(SKIDS[j]!));
-    this.under = stand(p[0]!, p[1]!, p[2]! + SKIDS[0]![2]);
+    for (let j = 0; j < this.K.skids.length; j++) this.stands[j] = stand(...this.at(this.K.skids[j]!));
+    this.under = stand(p[0]!, p[1]!, p[2]! + this.K.skids[0]![2]);
     const g = this.geodetic();
     this.wet = !!W.wet?.(g.lat, g.lon);
     // ---- what it goes with
@@ -371,8 +347,9 @@ export class HeliFlight {
         const q = this.at(b);
         return W.hull!(toEcef(this.anchor, [q[0], q[1], q[2] + up]));
       };
-      for (const x of FRAIL) if ((x.what !== "rotor" || s.heli.rotor.omega >= 6) && inside(x.at)) return void this.lose(x.what, "ship");
-      for (const b of SKIDS) if (inside(b, STEP_UP + 0.1)) return void this.lose("hull", "ship");
+      for (const x of this.K.frail)
+        if ((x.what !== "rotor" || s.heli.rotor.omega >= 6) && inside(x.at)) return void this.lose(x.what, "ship");
+      for (const b of this.K.skids) if (inside(b, STEP_UP + 0.1)) return void this.lose("hull", "ship");
     }
   }
   /** a point of its body in the local frame */
@@ -397,10 +374,10 @@ export class HeliFlight {
   private points() {
     const R = this.R;
     return {
-      hub: this.at(HUB),
+      hub: this.at(this.K.hub),
       up: [R[2]!, R[5]!, R[8]!] as V3,
-      frail: BODY.map((x) => ({ what: x.what, P: this.at(x.at) })),
-      skids: SKIDS.map((b) => this.at(b)),
+      frail: this.body.map((x) => ({ what: x.what, P: this.at(x.at) })),
+      skids: this.K.skids.map((b) => this.at(b)),
       turning: this.state.heli.rotor.omega >= 6,
     };
   }
@@ -413,7 +390,7 @@ export class HeliFlight {
     const put = (what: HeliLoss, d: number, bears: number) => {
       if (d > 0 && (!out || d - bears > out.deep)) out = { what, deep: d - bears };
     };
-    if (it.turning) put("rotor", discDepth(c, it.hub, it.up), soft);
+    if (it.turning) put("rotor", discDepth(c, it.hub, it.up, this.K.main.R), soft);
     for (const x of it.frail) put(x.what, pointDepth(c, x.P), x.what === "tail" ? soft : soft * 6);
     // (a skid beside a wall's top is against it, not on it)
     if (!soft) for (const P of it.skids) if (P[2] < c.box[5] - STEP_UP) put("hull", pointDepth(c, P), 0);
@@ -443,7 +420,7 @@ export class HeliFlight {
     if (!o) return 0;
     const share = Math.max(o.nr, 0.3);
     const sigma = this.air(this.height()).rho / 1.225;
-    return o.main / (share * H145_MAIN.omega) / FENESTRON.arm / FENESTRON.most / Math.max(sigma * share * share, 0.2);
+    return o.main / (share * this.K.main.omega) / this.K.fan.arm / this.K.fan.most / Math.max(sigma * share * share, 0.2);
   }
 
   /** What its sensors tell its control system. */
@@ -459,10 +436,10 @@ export class HeliFlight {
       vn = s.v[1]! - this.ref[1]!;
     const o = this.out;
     const sigma = this.air(this.height()).rho / 1.225;
-    const both = s.engines[0] && s.engines[1];
+    const both = s.engines[0] && (s.engines[1] || this.K.engines === 1);
     const most = both
-      ? Math.min(LIMITS.takeoff, gasPower("takeoff", sigma) / TORQUE_100)
-      : Math.min(LIMITS.oei2min, gasPower("oei30s", sigma) / TORQUE_100);
+      ? Math.min(this.K.limits.takeoff, gasPower(this.K, "takeoff", sigma) / this.K.torque100)
+      : Math.min(this.K.limits.oei2min, gasPower(this.K, "oei30s", sigma) / this.K.torque100);
     return {
       bank: Math.atan2(R[7]!, R[8]!),
       pitch: Math.asin(Math.min(Math.max(R[6]!, -1), 1)),
@@ -474,7 +451,7 @@ export class HeliFlight {
       air: ax * sh + ay * ch,
       slip: ax * ch - ay * sh,
       ...{ east: s.p[0]!, north: s.p[1]!, height: s.p[2]! },
-      radar: (this.overGround() ?? Number.POSITIVE_INFINITY) + SKIDS[0]![2],
+      radar: (this.overGround() ?? Number.POSITIVE_INFINITY) + this.K.skids[0]![2],
       antiTorque: this.antiTorque(o),
       torque: o ? Math.max(o.torque[0], o.torque[1]) / most : 0,
       nr: o?.nr ?? 1,
@@ -504,16 +481,20 @@ export class HeliFlight {
       az = s.v[2]! - this.wind[2]!;
     const vel: V3 = [0, 1, 2].map((c) => R[c]! * ax + R[3 + c]! * ay + R[6 + c]! * az) as V3;
     const over = this.overGround();
-    const o = (this.out = stepHeli(s.heli, {
-      ...{ dt: STEP, rho, a, mass: this.mass, vel, rate: [s.w[0]!, s.w[1]!, s.w[2]!], ...this.blades },
-      height: over ?? Number.POSITIVE_INFINITY,
-      engines: s.fuel > 0 ? s.engines : [false, false],
-      idle: s.idle,
-      nr: askedNr(rho / 1.225),
-      fan: this.fanDriven,
-    }));
-    s.turn = (s.turn + o.nr * H145_MAIN.omega * STEP) % (2 * Math.PI);
-    s.fan = (s.fan + o.nr * FENESTRON.omega * STEP) % (2 * Math.PI);
+    const o = (this.out = stepHeli(
+      s.heli,
+      {
+        ...{ dt: STEP, rho, a, mass: this.mass, vel, rate: [s.w[0]!, s.w[1]!, s.w[2]!], ...this.blades },
+        height: over ?? Number.POSITIVE_INFINITY,
+        engines: s.fuel > 0 ? s.engines : [false, false],
+        idle: s.idle,
+        nr: askedNr(rho / 1.225),
+        fan: this.fanDriven,
+      },
+      this.K,
+    ));
+    s.turn = (s.turn + o.nr * this.K.main.omega * STEP) % (2 * Math.PI);
+    s.fan = (s.fan + o.nr * this.K.fan.omega * STEP) % (2 * Math.PI);
     const on = (s.engines[0] ? 1 : 0) + (s.engines[1] ? 1 : 0);
     s.fuel = Math.max(0, s.fuel - (o.shaft * DRINKS + IDLES * on) * STEP);
     // (deep in its own ring the wake comes and goes: it shakes, it falls — the same shake for the same flight)
@@ -547,7 +528,7 @@ export class HeliFlight {
         M,
       );
     for (let k = 0; k < 3; k++) s.v[k] = s.v[k]! + (F[k]! / m) * STEP;
-    const [I0, I1, I2] = INERTIA;
+    const [I0, I1, I2] = this.K.inertia;
     const [p, q, r] = [s.w[0]!, s.w[1]!, s.w[2]!];
     s.w[0] = p + ((M[0]! - (I2 - I1) * q * r) / I0) * STEP;
     s.w[1] = q + ((M[1]! - (I0 - I2) * r * p) / I1) * STEP;
@@ -583,8 +564,8 @@ export class HeliFlight {
       const P = [s.p[0]! + o[0], s.p[1]! + o[1], s.p[2]! + o[2]] as const;
       return { o, P, depth: G.known ? (G.h + G.gx * P[0] + G.gy * P[1] - P[2]) * n[2] : -1 };
     };
-    for (let j = 0; j < SKIDS.length; j++) {
-      const b = SKIDS[j]!;
+    for (let j = 0; j < this.K.skids.length; j++) {
+      const b = this.K.skids[j]!;
       const X = at(b);
       const { o, P } = X;
       // (water bears its floats only)
@@ -642,7 +623,7 @@ export class HeliFlight {
       for (let q = 0; q < 3; q++) M[q] = M[q]! + R[q]! * T[0]! + R[3 + q]! * T[1]! + R[6 + q]! * T[2]!;
     }
     if (!G.known) return;
-    for (const x of FRAIL) {
+    for (const x of this.K.frail) {
       if (x.what === "rotor" && s.heli.rotor.omega < 6) continue;
       // (in the water its hull goes under first)
       const bears = this.wet && x.what !== "rotor" ? FLOATS.under : 0.02;
@@ -689,7 +670,7 @@ export class HeliFlight {
       s = this.state;
     if (!G.known) return;
     const now = G.h + G.gx * s.p[0]! + G.gy * s.p[1]!;
-    const foot = -SKIDS[0]![2] - SAG;
+    const foot = -this.K.skids[0]![2] - SAG;
     if (!this.seated) {
       s.p[2] = now + foot;
       s.v.fill(0);
@@ -742,7 +723,7 @@ export class HeliFlight {
     const g = G.known ? s.p[2]! - G.h - G.gx * s.p[0]! - G.gy * s.p[1]! : null;
     const f = this.floorOver();
     if (f === null) return g;
-    const up = f - SKIDS[0]![2];
+    const up = f - this.K.skids[0]![2];
     return g === null ? up : Math.min(g, up);
   }
   /** its skids over the roof or the deck under its middle [m] */
@@ -750,7 +731,7 @@ export class HeliFlight {
     const U = this.under;
     if (!U) return null;
     const p = this.state.p;
-    const P: V3 = [p[0]!, p[1]!, p[2]! + SKIDS[0]![2]];
+    const P: V3 = [p[0]!, p[1]!, p[2]! + this.K.skids[0]![2]];
     return U.over + [0, 1, 2].reduce((a, q) => a + (P[q]! - U.at[q]! - U.v[q]! * this.tau) * U.n[q]!, 0);
   }
   /** The floor's height in its local frame [m] so far to its east and its north, for what is at `z` there: the ground, a roof, a deck. */
@@ -798,14 +779,12 @@ export class HeliFlight {
   pitch() {
     const b = this.blades;
     return {
-      collective: PITCH.low + (PITCH.high - PITCH.low) * b.collective,
-      fore: b.fore * (b.fore > 0 ? PITCH.fore : PITCH.aft),
-      left: b.left * PITCH.side,
+      collective: this.K.pitch.low + (this.K.pitch.high - this.K.pitch.low) * b.collective,
+      fore: b.fore * (b.fore > 0 ? this.K.pitch.fore : this.K.pitch.aft),
+      left: b.left * this.K.pitch.side,
     };
   }
 }
-/** the rotor's centre, from its centre of gravity [m] */
-const HUB: V3 = [0.09, 0, 1.75];
 const s_add = (a: Float64Array, k: number, x: number) => {
   a[k] = a[k]! + x;
 };

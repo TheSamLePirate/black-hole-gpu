@@ -1,11 +1,13 @@
 # Piloter un hélicoptère — le cours, puis la référence
 
-Ce document apprend à piloter l'**Airbus H145** du jeu, au clavier, à la manette ou au HOTAS, comme à un LLM qui passe par `__bh`. Le
-H145 est un hélicoptère de secours biturbine de 3,8 t : rotor de 10,80 m à cinq pales, rotor de queue caréné (Fenestron). Il vole sur la
+Ce document apprend à piloter les deux hélicoptères du jeu, au clavier, à la manette ou au HOTAS, comme à un LLM qui passe par `__bh`.
+L'**Airbus H145** est un hélicoptère de secours biturbine de 3,8 t : rotor de 10,80 m à cinq pales, rotor de queue caréné (Fenestron). L'**EC130**
+est un hélicoptère de tourisme de 2,5 t, à une turbine et trois pales : sa leçon est la onzième, tout le reste est commun. Ils volent sur la
 vraie Terre (WGS84). La **partie I** est le cours, la **partie II** la référence du code.
 
 *Rédigé le 27 décembre 2026 (UTC), lots H0 à H3 de [PLAN-NAVETTE-HELICOPTERES](PLAN-NAVETTE-HELICOPTERES.md). Les recettes des leçons 1 à
-3 et 5 sont celles que volent `tests/e2e/heli.e2e.test.ts` et `tests/heli-flight.test.ts`. Le code fait foi. À venir : les secours et l'école (H7).*
+3 et 5 sont celles que volent `tests/e2e/heli.e2e.test.ts` et `tests/heli-flight.test.ts`, celles de la leçon 11 `tests/e2e/heli-ec130.e2e.test.ts`
+et `tests/heli-ec130*.test.ts`. Le code fait foi.*
 
 Pour les avions : [VOL-AVIONS](VOL-AVIONS.md) ; les vaisseaux : [VOL-VAISSEAUX](VOL-VAISSEAUX.md) ; les drones : [VOL-DRONES](VOL-DRONES.md).
 
@@ -145,6 +147,33 @@ pendant que l'appareil s'enfonce. Il n'y a qu'un essai par chute.
 
 **Un départ lointain** attend que le sol soit chargé : l'appareil reste posé, le message le dit, et le temps de l'exercice ne court pas.
 
+## Leçon 11 — L'EC130 : une seule turbine, tout l'autre sens
+
+Le prendre : écran-titre › **En avion** › **EC130**, ou **EC130** dans le choix de l'appareil, ou `__bh.heli.fly("ec130")`. En vol, passer d'un hélicoptère à
+l'autre garde la place et la vitesse.
+
+1. **Le rotor tourne dans l'autre sens** (celui des aiguilles d'une montre, vu de dessus). Sans aide (niveau **Amorti** ou **Nu**), tout ce que vous avez appris sur le
+   H145 s'inverse : au stationnaire il penche à droite de 3,5°, et lever le levier emmène le nez à gauche, à tenir au palonnier droit. Avec les deux premiers niveaux
+   d'aide, vous ne le sentez pas.
+2. **Une turbine.** Il n'y a pas de second moteur : dès que l'alarme sonne, levier en bas, puis 120 km/h. Il descend à 9 m/s environ, un peu moins vite que le
+   H145. À 30 m, cabrer ; vers 7 m, à plat, et le levier monte. Gardez toujours en vue un champ où vous poser.
+3. **Le poste.** Le pilote est à **gauche**. Devant lui, sept cadrans à aiguilles : vitesse, horizon, altitude ; hauteur radio, compas, vitesse verticale ; la montre. Au
+   dessus, le tableau d'alarmes (vingt-cinq voyants) et le compte-tours du rotor : l'aiguille dans le vert.
+4. **Le VEMD**, les deux écrans du milieu. Celui du haut montre la première limite (`TRQ` couple, `T4` chaleur, `N1`) : à 10, c'est la limite de décollage ; dans le jaune, cinq
+   minutes au plus. Celui du bas change de page : l'appareil (carburant, courant, huile), le moteur, le poids — et la masse avec laquelle il peut tenir le stationnaire ici.
+5. **La console** : le navigateur (carte, plan de vol, fréquences), la radio, le transpondeur — quatre chiffres de 0 à 7, tapés l'un après l'autre —, les touches des systèmes,
+   vertes quand elles sont en marche, puis les disjoncteurs. Un disjoncteur tiré éteint vraiment ce qu'il alimente.
+6. **Arrêter tout, au sol** : le sélecteur de démarrage sur `OFF`, puis le frein du rotor. Il s'arrête en moins de vingt secondes. En vol, le frein refuse.
+7. **Ce qu'il n'a pas** : un treuil. Un secours vous met donc aux commandes du H145. Il a un crochet (1 160 kg), des flotteurs et un projecteur, aux mêmes touches.
+
+| | H145 | EC130 |
+|---|---|---|
+| Masse au décollage | 3 800 kg | 2 500 kg |
+| Turbines, couple à 100 % | 2 | 1, 598 kW |
+| Croisière | 241 km/h | 237 km/h |
+| À ne jamais dépasser | 278 km/h | 287 km/h ; moteur coupé 231 km/h |
+| Siège du pilote | à droite | à gauche |
+
 ## Au clavier, à la manette, au HOTAS
 
 | Action | Clavier (AZERTY) | Manette | HOTAS |
@@ -167,7 +196,7 @@ pendant que l'appareil s'enfonce. Il n'y a qu'un essai par chute.
 ## Par `__bh`
 
 ```js
-__bh.heli.fly();                 // null : pris ; sinon la raison
+__bh.heli.fly();                 // null : pris ; sinon la raison ("h145", "ec130" ; celui qu'on pilote, sinon le H145)
 __bh.heli.state();               // place (WGS84), hauteurs, vitesses, assiette, couple, rotor, ce qu'il tient…
 __bh.heli.mode("att");           // gtc · att · sas · off
 __bh.heli.air({ lat: 45.9, lon: 6.87, h: 1500, hdg: 180, speed: 50 }); // en l'air, équilibré
@@ -190,6 +219,8 @@ __bh.heli.fail("tail"); __bh.heli.failures(); __bh.heli.search();
 |---|---|
 | `src/heli/rotor.ts` | un rotor par éléments de pale (16 azimuts × 8 rayons) : flux induit (quantité de mouvement, anneau tourbillonnaire, moulinet), effet de sol (Hayden), battement, décrochage, compressibilité |
 | `src/heli/h145.ts` | le H145 : ses rotors, son Fenestron, ses moteurs (Arriel 2E), sa cellule, ses limites (`LIMITS`, EASA R.010) |
+| `src/heli/ec130.ts` | l'EC130 : ses chiffres (EASA R.008, page technique d'Airbus) ; ce que ces sources ne donnent pas vient de la famille AS350, dit à sa ligne |
+| `src/heli/machine.ts`, `machines.ts` | ce qu'est un hélicoptère pour le vol (`HeliMachine`) ; les deux. Aucune physique n'est dupliquée : `turn` dit le sens du rotor |
 | `src/heli/trim.ts` | l'équilibre en vol stabilisé, les inerties |
 | `src/heli/afcs.ts` | les quatre niveaux d'aide (`gtc`, `att`, `sas`, `off`), les modes supérieurs de l'autopilote (`hdg`, `ias`, `alt`, `vs`, `crht`), la protection du couple et du régime rotor |
 | `src/heli/nav.ts` | le vol vers un lieu : monter, suivre le relief à 60 m, ralentir (0,7 m/s²), s'arrêter, se poser |
@@ -200,7 +231,8 @@ __bh.heli.fail("tail"); __bh.heli.failures(); __bh.heli.search();
 | `src/heli/hung.ts` | où le dessiner : bras du treuil, câble, charges, celles laissées au sol (`scripts/build-heli-gear.ts`) |
 | `src/craft-beams.ts` | ses faisceaux sur le monde, la nuit : projecteur, phares de tous les appareils |
 | `src/heli/deck.ts` | son poste : ses commandes sur le jeu, le jeu sur ses voyants (`scripts/build-h145-cockpit.py`) |
-| `src/heli/du/` | ses six écrans |
+| `src/heli/deck130.ts`, `src/heli/du/ec130.ts` | le poste de l'EC130 et ses écrans (VEMD, navigateur, radio, transpondeur) : `scripts/build-ec130-cockpit.py`, ses cadrans `scripts/heli/dials.py` |
+| `src/heli/du/` | les six écrans du H145 |
 | `src/heli/flight.ts` | le vol : 240 pas par seconde, repère local ancré sur l'ellipsoïde, patins, chocs, carburant |
 | `src/heli/pose.ts` | ce qu'on en dessine : pales, plateau cyclique, Fenestron, portes, flou de rotation |
 | `src/heli/api.ts` | `__bh.heli`, l'outil `helicopter` de TARS |
@@ -209,6 +241,9 @@ __bh.heli.fail("tail"); __bh.heli.failures(); __bh.heli.search();
 
 **Tenu aux chiffres publiés** (`tests/heli-rotor.test.ts`) : plafond de stationnaire hors effet de sol 2 729 m et dans l'effet de sol
 3 807 m à 3 800 kg (à 250 et 350 m près), croisière de 241 km/h au couple continu (à 5 % près).
+
+**L'EC130** (`tests/heli-ec130.test.ts`, à 2 500 kg) : plafond de stationnaire hors effet de sol 2 666 m calculés pour 2 957 m publiés ; dans l'effet de sol 3 951 m
+pour 3 429 m, soit 15 % de trop ; 237 km/h à 79 % de couple pour 81,3 % en continu ; montée de 9 m/s à 89 % ; moteur coupé, 9 m/s de descente à 120 km/h.
 
 **Limites du jeu, à ce jour.** Les autres navires que les porte-avions n'ont pas de pont où se poser ; les vagues ne le font pas rouler sur l'eau. Les chiffres des moteurs autres que le couple
 (N1, TOT, huile, débit) sont estimés d'après lui. L'essuie-glace et les prises de la cabine

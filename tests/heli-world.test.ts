@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { type Collider, cone, cylinder, ellipsoid, prism } from "../src/drone/colliders";
 import type { Sticks } from "../src/heli/afcs";
-import { FLOATS, HeliFlight, SKIDS } from "../src/heli/flight";
-import { clearSpot, DISC, discDepth, topNear } from "../src/heli/world";
+import { H145 } from "../src/heli/h145";
+import { FLOATS, HeliFlight } from "../src/heli/flight";
+import { clearSpot, discDepth, topNear } from "../src/heli/world";
 import type { Vec3 } from "../src/physics";
 
 // H6 (docs/PLAN-NAVETTE-HELICOPTERES.md): what the H145 stands on and strikes besides the plain ground — src/heli/world.ts, flight.ts —: a roof,
@@ -37,8 +38,8 @@ describe("the rotor's disc", () => {
     for (let k = 0; k < 97; k++) {
       const a = k * 0.6473;
       const pole = (r: number) => cylinder(r * Math.cos(a), r * Math.sin(a), 0.12, -10, 10, "wood");
-      expect(discDepth(pole(DISC.r - 0.1), [0, 0, 0], [0, 0, 1])).toBeGreaterThan(0);
-      expect(discDepth(pole(DISC.r + 0.3), [0, 0, 0], [0, 0, 1])).toBe(0);
+      expect(discDepth(pole(5.4 - 0.1), [0, 0, 0], [0, 0, 1])).toBeGreaterThan(0);
+      expect(discDepth(pole(5.4 + 0.3), [0, 0, 0], [0, 0, 1])).toBe(0);
       expect(discDepth(pole(2), [0, 0, 11], [0, 0, 1])).toBe(0);
     }
   });
@@ -63,7 +64,7 @@ describe("a roof", () => {
     expect(F.sensed().radar).toBeWithin(18, 22);
     fly(30, { climb: -1 });
     expect([F.lost, F.onGround, F.floored]).toEqual([null, true, true]);
-    expect(F.state.p[2]! + SKIDS[0]![2]).toBeCloseTo(-20.03, 1);
+    expect(F.state.p[2]! + H145.skids[0]![2]).toBeCloseTo(-20.03, 1);
     expect(F.touch).toBeLessThan(1);
     expect(F.floorAt(0, 0)).toBeCloseTo(-20, 5);
     expect(F.floorAt(30, 0)!).toBeCloseTo(-32, 1);
@@ -74,12 +75,12 @@ describe("a roof", () => {
   test("a building there when it is set down: on its roof; under a bridge high enough: on the road", () => {
     solids = [block(-9, -9, 9, 9, -3, 14)];
     F.place(AT);
-    expect(F.state.p[2]! + SKIDS[0]![2]).toBeCloseTo(13.96, 2);
+    expect(F.state.p[2]! + H145.skids[0]![2]).toBeCloseTo(13.96, 2);
     fly(3);
     expect([F.lost, F.onGround]).toEqual([null, true]);
     solids = [block(-9, -9, 9, 9, 7, 9)];
     F.place(AT);
-    expect(F.state.p[2]! + SKIDS[0]![2]).toBeCloseTo(-0.04, 2);
+    expect(F.state.p[2]! + H145.skids[0]![2]).toBeCloseTo(-0.04, 2);
     fly(3);
     expect([F.lost, F.onGround]).toEqual([null, true]);
   });
@@ -87,11 +88,11 @@ describe("a roof", () => {
     fly(2);
     solids = [block(-9, -9, 9, 9, -3, 11)];
     fly(2);
-    expect(F.state.p[2]! + SKIDS[0]![2]).toBeCloseTo(10.96, 1);
+    expect(F.state.p[2]! + H145.skids[0]![2]).toBeCloseTo(10.96, 1);
     solids = [block(-9, -9, 9, 9, -3, 11.4)];
     let most = 0;
     fly(3, {}, () => void (most = Math.max(most, Math.abs(F.state.v[2]!))));
-    expect(F.state.p[2]! + SKIDS[0]![2]).toBeCloseTo(11.36, 1);
+    expect(F.state.p[2]! + H145.skids[0]![2]).toBeCloseTo(11.36, 1);
     expect(most).toBeLessThan(0.3);
     expect(F.lost).toBeNull();
   });
@@ -124,7 +125,7 @@ describe("what breaks it", () => {
   test("a tree: its twigs cut, they shake it; farther in, its rotor", () => {
     hover(10);
     const crown = (x: number) => ellipsoid(x, 0, 1.75, 3, 3, 4);
-    solids = [crown(3 + DISC.r + 0.09 - 0.3)];
+    solids = [crown(3 + H145.main.R + 0.09 - 0.3)];
     fly(1);
     expect(F.lost).toBeNull();
     expect(F.twigs).toBeGreaterThan(0.5);
@@ -194,7 +195,7 @@ describe("a ship under way", () => {
     F.place(AT);
   });
   test("set down on it, it stands on it and goes with it: a minute on, less than 5 cm from where it was", () => {
-    expect(F.state.p[2]! + SKIDS[0]![2]).toBeCloseTo(11.96, 1);
+    expect(F.state.p[2]! + H145.skids[0]![2]).toBeCloseTo(11.96, 1);
     sail(2);
     const a = aboard();
     let most = 0;
@@ -202,7 +203,7 @@ describe("a ship under way", () => {
     expect([F.lost, F.onGround, F.floored]).toEqual([null, true, true]);
     expect(most).toBeLessThan(0.05);
     expect(F.position()[0]).not.toBe(frame.o[0]);
-    expect(Math.abs(aboard()[2] - top(aboard()) + SKIDS[0]![2])).toBeLessThan(0.06);
+    expect(Math.abs(aboard()[2] - top(aboard()) + H145.skids[0]![2])).toBeLessThan(0.06);
   });
   test("frames of a third of a second: still on it", () => {
     sail(1);
@@ -267,7 +268,7 @@ describe("the water", () => {
     fly(12, { climb: -1 });
     expect([F.lost, F.onGround]).toEqual([null, true]);
     fly(14);
-    const deep = -(F.overGround()! + SKIDS[0]![2]);
+    const deep = -(F.overGround()! + H145.skids[0]![2]);
     expect(deep).toBeWithin(FLOATS.sag * 0.7, FLOATS.sag * 1.2);
     expect(Math.hypot(F.state.v[0]!, F.state.v[1]!)).toBeLessThan(0.4);
     fly(6, { climb: 1 });
@@ -281,7 +282,7 @@ describe("where it can land", () => {
     expect(clearSpot([], 3, 4, flat)).toEqual([3, 4]);
     const trees = [cylinder(4, 0, 0.3, 0, 12), ellipsoid(4, 0, 9, 4, 4, 5)];
     const p = clearSpot(trees, 0, 0, flat)!;
-    expect(Math.hypot(p[0] - 4, p[1])).toBeGreaterThan(DISC.r);
+    expect(Math.hypot(p[0] - 4, p[1])).toBeGreaterThan(H145.main.R);
     expect(Math.hypot(...p)).toBeLessThan(13);
   });
   test("never on the water, nor on a slope, nor in a wood", () => {
@@ -297,7 +298,7 @@ describe("where it can land", () => {
     const on = (x: number, y: number) => (Math.abs(x) < 20 && Math.abs(y) < 20 ? 15 : 0);
     expect(clearSpot([roof], 0, 0, on)).toEqual([0, 0]);
     const p = clearSpot([roof, block(3, -20, 9, 20, 0, 30)], 0, 0, on)!;
-    expect(Math.abs(p[0] - 6)).toBeGreaterThan(3 + DISC.r);
+    expect(Math.abs(p[0] - 6)).toBeGreaterThan(3 + H145.main.R);
   });
   test("the highest thing round a place", () => {
     const l = [block(0, 0, 10, 10, 0, 8), cylinder(20, 0, 1, 0, 25)];

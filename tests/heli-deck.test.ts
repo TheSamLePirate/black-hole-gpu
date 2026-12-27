@@ -279,7 +279,7 @@ describe("in the game", () => {
     expect(R.s.navLights).toBe(false);
     R.fly(0.1);
     expect(c.heliRun!.sys.sw.strobe).toBe(1);
-    expect(c.heliFire(2 as never)).toBe(tf("No such engine: {0}", "2"));
+    expect(c.heliFire(2 as never)).toBe(tf("No such engine: {0}", "3"));
     expect(c.heliRun!.sys.emer).toEqual([false, false]);
     expect(c.heliFire(0, true)).toBe(t("Its emergency switch first"));
     expect(c.heliFire(0)).toBe(tf("Engine {0}: fuel and air cut", 1));

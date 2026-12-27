@@ -1,4 +1,5 @@
-import { freshHeli, H145_MAIN, type HeliIn, type HeliOut, type HeliState, stepHeli, type V3 } from "./h145";
+import { H145 } from "./h145";
+import { freshHeli, type HeliIn, type HeliMachine, type HeliOut, type HeliState, stepHeli, type V3 } from "./machine";
 
 // The balance of a helicopter in a steady flight (docs/PLAN-NAVETTE-HELICOPTERES.md, H0): the controls and the attitude that leave it no
 // acceleration at a speed, a rate of climb, a mass, in an air. Used where a flight begins in the air and by the tests that hold the model
@@ -7,6 +8,8 @@ import { freshHeli, H145_MAIN, type HeliIn, type HeliOut, type HeliState, stepHe
 const G = 9.80665;
 
 export interface Steady {
+  /** which helicopter (none: the H145) */
+  machine?: HeliMachine;
   mass: number;
   rho: number;
   a: number;
@@ -50,17 +53,16 @@ function settle(s: Steady, u: readonly number[], X: HeliState, n: number): { out
     ...{ dt: DT, rho: s.rho, a: s.a, mass: s.mass, vel, rate: [0, 0, 0], collective, fore, left, pedal },
     ...{ height: s.height ?? Number.POSITIVE_INFINITY, engines: s.engines ?? [true, true] },
   };
+  const M = s.machine ?? H145;
   let out!: HeliOut;
   for (let k = 0; k < n; k++) {
-    X.rotor.omega = H145_MAIN.omega;
-    out = stepHeli(X, i);
+    X.rotor.omega = M.main.omega;
+    out = stepHeli(X, i, M);
   }
   const g = body(0, -G);
   const f = out.force.map((x, k) => x / s.mass + g[k]!);
-  return { out, res: [...f, ...out.moment.map((x, k) => x / INERTIA[k]!)] };
+  return { out, res: [...f, ...out.moment.map((x, k) => x / M.inertia[k]!)] };
 }
-/** the craft's moments of inertia at a middling load [kg m²] (the BK117's family: 1 500, 6 900, 6 200) */
-export const INERTIA: V3 = [2300, 9200, 7900];
 
 /** The balance — from `from`, a flight near it, or by way of a hover, then of the flight level. Null: none found (it cannot fly so). */
 export function trimHeli(s: Steady, from?: Trim | null): Trim | null {
@@ -71,8 +73,11 @@ export function trimHeli(s: Steady, from?: Trim | null): Trim | null {
   return t;
 }
 function newton(s: Steady, from: Trim | null): Trim | null {
-  const u = from ? [from.collective, from.fore, from.left, from.pedal, from.pitch, from.roll] : [0.5, 0.1, 0, 0.6, 0, 0.04];
-  const X = from ? structuredClone(from.state) : freshHeli();
+  const M = s.machine ?? H145;
+  const u = from
+    ? [from.collective, from.fore, from.left, from.pedal, from.pitch, from.roll]
+    : [0.5, 0.1, 0, 0.6 * M.turn, 0, 0.04 * M.turn];
+  const X = from ? structuredClone(from.state) : freshHeli(M);
   let at = settle(s, u, X, 90);
   for (let k = 0; k < 25; k++) {
     const worst = Math.max(...at.res.map(Math.abs));

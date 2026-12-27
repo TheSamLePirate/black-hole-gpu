@@ -9,26 +9,21 @@ images: white over a deep-space blue, a gold edge between them, a gold ring roun
 source's liveries only the seams, the rivets, the grilles and the soot are kept: what several of them have in common, whatever their paint
 (their operators' colours, names and badges are left out). The normals from those seams.
 """
-import gzip, json, os, struct, subprocess, sys
-from concurrent.futures import ThreadPoolExecutor
+import gzip, json, os, sys
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw
 from scipy import ndimage
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, ROOT + "/scripts/h145")
+sys.path[:0] = [ROOT + "/scripts/h145", ROOT + "/scripts/heli"]
 from layers import CELLS, SIZE, SWATCH  # noqa: E402
+from paint import encode, lum, places, relief, rgb, smooth, stamp, up  # noqa: E402
 
 MOD = (sys.argv[1] if len(sys.argv) > 1 else os.path.expanduser("~/Documents/DEV/fg-appareils/sources/ec145-archive")) + "/Models"
 WORK = os.path.expanduser("~/Documents/DEV/fg-appareils/work/h145")
 OUT = ROOT + "/assets/h145"
 os.makedirs(WORK, exist_ok=True)
-FONT = ROOT + "/assets/a320/fonts"
-rgb = lambda p: np.asarray(Image.open(p).convert("RGB")).astype(np.float32)
-lum = lambda a: a @ np.array([0.2126, 0.7152, 0.0722], np.float32)
-up = lambda a, n: np.asarray(Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).resize((n, n), Image.LANCZOS)).astype(np.float32)
-
 # ---------------------------------------------------------------------------- what the liveries have in common, over their paint
 def common(kind, names):
     """The shade over the paint: each livery's light over its own flat paint's (its most frequent colour nearby), the median of them."""
@@ -48,65 +43,10 @@ SHADE2 = common("Ht", ("Airbus", "MMES", "SAS", "REGA", "Qinetiq"))
 
 # ---------------------------------------------------------------------------- where each texel is on the craft
 raw = gzip.decompress(open(f"{OUT}/h145.bin", "rb").read())
-_, nv, ni = struct.unpack("<3I", raw[4:16])
-nj = struct.unpack("<I", raw[40:44])[0]
-V = np.frombuffer(raw, np.float32, nv * 10, 44 + nj).reshape(-1, 10)
-I = np.frombuffer(raw, np.uint32, ni, 44 + nj + nv * 40).reshape(-1, 3)
 swatches = json.load(open(f"{OUT}/rig.json"))["swatches"]
 
 
-def places(mat, n):
-    """→ (n, n, 3) the ship-frame place under each texel (NaN: none), (n, n, 3) its normal."""
-    at = np.full((n, n, 3), np.nan, np.float32)
-    nm = np.zeros((n, n, 3), np.float32)
-    for t in I[V[I[:, 0], 6].round() == mat]:
-        q = V[t, 8:10] * n
-        lo = np.maximum(np.floor(q.min(0) - 1.5), 0).astype(int)
-        hi = np.minimum(np.ceil(q.max(0) + 1.5), n).astype(int)
-        if (hi <= lo).any():
-            continue
-        d = (q[1, 0] - q[0, 0]) * (q[2, 1] - q[0, 1]) - (q[1, 1] - q[0, 1]) * (q[2, 0] - q[0, 0])
-        if abs(d) < 1e-6:
-            continue
-        x, y = np.meshgrid(np.arange(lo[0], hi[0]) + 0.5, np.arange(lo[1], hi[1]) + 0.5)
-        b = ((x - q[0, 0]) * (q[2, 1] - q[0, 1]) - (y - q[0, 1]) * (q[2, 0] - q[0, 0])) / d
-        c = ((q[1, 0] - q[0, 0]) * (y - q[0, 1]) - (q[1, 1] - q[0, 1]) * (x - q[0, 0])) / d
-        a = 1 - b - c
-        e = 1.5 / max(np.sqrt(abs(d)), 1)
-        ok = (a >= -e) & (b >= -e) & (c >= -e)
-        yy, xx = (y[ok] - 0.5).astype(int), (x[ok] - 0.5).astype(int)
-        w = np.stack([a[ok], b[ok], c[ok]], 1)
-        at[yy, xx] = w @ V[t, :3]
-        nm[yy, xx] = w @ V[t, 3:6]
-    return at, nm
-
-
 WHITE, NAVY, GOLD, DARK = (np.array(c, np.float32) for c in ((232, 234, 236), (14, 26, 62), (222, 158, 58), (22, 23, 26)))
-smooth = lambda x, a, b: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
-font = lambda s: ImageFont.truetype(next(p for p in (f"{FONT}/Jost.ttf", "/System/Library/Fonts/Supplemental/Futura.ttc", "/System/Library/Fonts/Helvetica.ttc") if os.path.exists(p)), s)
-
-
-def word(text, h, px=400):
-    """A word's picture: its height `h` [m]; → (mask, metres a pixel)."""
-    f = font(int(h * px * 1.38))
-    b = f.getbbox(text)
-    im = Image.new("L", (b[2] - b[0] + 8, b[3] - b[1] + 8), 0)
-    ImageDraw.Draw(im).text((4 - b[0], 4 - b[1]), text, font=f, fill=255)
-    return np.asarray(im).astype(np.float32) / 255, h / (b[3] - b[1])
-
-
-def stamp(paint, at, nm, text, h, z0, y0, colour, slope=0.0):
-    """A word on both sides, read from the nose to the tail on the left side, from the tail to the nose on the right: its middle at (y0, z0)."""
-    m, k = word(text, h)
-    for side in (1, -1):
-        # (seen from the left the nose is on the left)
-        u = (z0 - at[..., 2]) * side / k + m.shape[1] / 2
-        v = (y0 + slope * (z0 - at[..., 2]) - at[..., 1]) / k + m.shape[0] / 2
-        on = (nm[..., 0] * side > 0.25) & np.isfinite(at[..., 0])
-        a = ndimage.map_coordinates(m, [np.where(on, v, -9), np.where(on, u, -9)], order=1, mode="constant")
-        paint[:] = paint * (1 - a[..., None]) + colour * a[..., None]
-
-
 def livery(at, nm):
     """The house's paint at each place (ship frame: z to the nose, y up)."""
     z, y, x = at[..., 2], at[..., 1], at[..., 0]
@@ -129,7 +69,7 @@ def livery(at, nm):
 
 
 def painted(shade, mat, n, words):
-    at, nm = places(mat, n)
+    at, nm = places(raw, mat, n)
     known = np.isfinite(at[..., 0])
     p = np.where(known[..., None], livery(np.nan_to_num(at), nm), WHITE)
     for w in words:
@@ -139,15 +79,6 @@ def painted(shade, mat, n, words):
     p = p[i[0], i[1]]
     sh = np.asarray(Image.fromarray(shade.astype(np.float32)).resize((n, n), Image.BICUBIC))
     return p, sh, known
-
-
-def relief(shade, gain):
-    h = np.clip(shade - ndimage.gaussian_filter(shade, 7), -0.25, 0.08)
-    h = ndimage.gaussian_filter(h, 0.8)
-    gy, gx = np.gradient(h)
-    v = np.stack([-gx * gain, gy * gain, np.ones_like(h)], 2)
-    v /= np.linalg.norm(v, axis=2, keepdims=True)
-    return np.clip(v * 127.5 + 128, 0, 255).astype(np.uint8)
 
 
 # ---- layer 0
@@ -184,18 +115,4 @@ n2[:] = (128, 128, 255)
 n2[:H, :H] = relief(np.asarray(Image.fromarray(s2.astype(np.float32)).resize((H, H), Image.BILINEAR)), 7.0)
 
 
-def ktx(job):
-    kind, k, a = job
-    png = f"{WORK}/{kind}-{k}.png"
-    Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).save(png, compress_level=1)
-    if os.environ.get("PNG"):
-        return png
-    out = f"{OUT}/h145-{kind}-{k}.ktx2"
-    subprocess.run(["basisu", "-uastc", "-uastc_level", "1", "-uastc_rdo_l", "2.0" if kind == "albedo" else "3.0", "-ktx2", "-ktx2_zstandard_level", "18", "-mipmap", *(["-normal_map"] if kind == "normal" else []), "-output_file", out, png], check=True, stdout=subprocess.DEVNULL)
-    return f"{out} {os.path.getsize(out) / 1e6:.1f} MB"
-
-
-jobs = [("albedo", k, a) for k, a in enumerate((a0, a1, a2))] + [("normal", k, a) for k, a in enumerate((n0, n1, n2))]
-with ThreadPoolExecutor(3) as ex:
-    for line in ex.map(ktx, jobs):
-        print(line, flush=True)
+encode([("albedo", k, a) for k, a in enumerate((a0, a1, a2))] + [("normal", k, a) for k, a in enumerate((n0, n1, n2))], WORK, f"{OUT}/h145")

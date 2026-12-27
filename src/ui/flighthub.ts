@@ -72,7 +72,9 @@ export class FlightHub {
           ? t("Prepare a flight — A320")
           : fleet.active === "h145"
             ? t("Prepare a flight — H145")
-            : t("Prepare a flight — F-35B"),
+            : fleet.active === "ec130"
+              ? t("Prepare a flight — EC130")
+              : t("Prepare a flight — F-35B"),
       body: [root],
       cls: "fhb-frame",
       testid: "flight-hub",
@@ -262,7 +264,7 @@ export interface FlightSetup {
   fuel?: number;
   dest?: string | null;
   /** the aircraft flown (none: the one flown now if an aircraft, else the F-35) */
-  aircraft?: "f35" | "a320" | "h145";
+  aircraft?: "f35" | "a320" | "h145" | "ec130";
 }
 export const FLIGHT_STARTS: Start[] = ["runway", "final", "cruise"];
 export const FLIGHT_HOURS: Hour[] = ["now", "dawn", "morning", "noon", "dusk", "night"];
@@ -290,7 +292,7 @@ export function prepareFlight(H: HubHost, o: FlightSetup): string {
   if (!F) throw new Error(`no airfield "${o.field}"`);
   const start = o.start ?? "runway",
     hour = o.hour ?? "now";
-  const ac = o.aircraft ?? (fleet.active === "a320" || fleet.active === "h145" ? fleet.active : "f35");
+  const ac = o.aircraft ?? (fleet.active === "a320" || isHeli(fleet.active) ? fleet.active : "f35");
   const heli = isHeli(ac);
   if (fleet.active !== ac || !(isAircraft(fleet.active) || heli)) T.set("vessel", ac);
   if (hour !== "now") {

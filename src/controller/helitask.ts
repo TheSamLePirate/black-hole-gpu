@@ -4,7 +4,7 @@
 // (Its methods, out of controls.ts: installed on its prototype — `this` the controller.)
 import type { CameraController } from "../controls";
 import { type HeliTask, heliTaskOf, HELI_TASKS, type Person, type TaskEvent, TaskRun } from "../heli/tasks";
-import { HOIST, HOOK, lean, LOADS } from "../heli/line";
+import { HOIST, lean, LOADS } from "../heli/line";
 import type { HeliGearId } from "../heli/hung";
 import { t, tf, tr } from "../i18n";
 import type { Vec3 } from "../math/vec3";
@@ -72,13 +72,15 @@ function heliTaskStart(this: CameraController, id: string): string {
   if (!F0) return t("No helicopter flown");
   const X = heliTaskOf(id);
   if (!X) return tf("No such exercise: {0}", id);
+  // (H8: a rescue is a hoist's work: the H145's)
+  if (X.kind === "rescue" && !F0.K.hoist) return t("A rescue needs a hoist: take the H145");
   this.heliTask = null;
   const g = F0.geodetic();
   const [f] = F0.localAxes();
   const at = X.start
     ? { lat: X.start.lat * D, lon: X.start.lon * D, heading: X.start.hdg * D }
     : { lat: g.lat, lon: g.lon, heading: Math.atan2(f[0], f[1]) };
-  F0.state.fuel = Math.max(F0.state.fuel, 500);
+  F0.state.fuel = Math.max(F0.state.fuel, Math.min(500, F0.K.tank));
   this.heliSet(at);
   const F = this.heliRun!.flight;
   F.load = CABIN;
@@ -160,7 +162,7 @@ export function heliTaskStep(c: CameraController, R: HeliRun, sec: number): void
     dist: place ? Math.hypot(...F.offsetTo(place.lat, place.lon)) : Number.POSITIVE_INFINITY,
     ...{ speed: Math.hypot(S.ahead, S.right), climb: S.climb, turned, nr: S.nr, touch: F.touch, lost: !!F.lost },
     engines: F.state.engines.filter(Boolean).length,
-    ...{ hook: !!L && !L.free && L.at === HOOK.at, hoist: !!L && !L.free && L.at === HOIST.at },
+    ...{ hook: !!L && !L.free && L.at !== HOIST.at, hoist: !!L && !L.free && L.at === HOIST.at },
     lean: L && !L.free && !L.down && L.length > 3 ? lean(L, F.R) : 0,
     crate: crate && X.places.pad && !L ? far(crate, X.places.pad) : null,
     person: X.person,

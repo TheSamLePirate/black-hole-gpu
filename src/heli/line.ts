@@ -1,10 +1,11 @@
-import type { V3 } from "./h145";
+import type { V3 } from "./machine";
 
 // What hangs under a helicopter (docs/PLAN-NAVETTE-HELICOPTERES.md, H5): a load on a line — the belly hook's sling, the hoist's cable —, a mass
 // swinging at its end in the wind, in the rotor's wash, dragged on the ground; its pull on the craft where the line is made fast. The hoist
 // reels its cable; the line opened, the load falls and stays where it fell. Pure: stepped with the flight, in its local frame.
 // Sources: Airbus, H145 — cargo hook 1 600 kg; hoist 272 kg, 90 m of cable, 1 m/s (Goodrich 44301 family).
 
+/** (where the hook is, what it bears: each machine's — machine.ts) */
 export const HOOK = { at: [0.05, 0, -1.12] as V3, most: 1600, line: 10 };
 /** the hoist's arm, over the right sliding door */
 export const HOIST = { at: [0.75, -1.5, 0.75] as V3, most: 272, cable: 90, speed: 1, stowed: 1.1 };

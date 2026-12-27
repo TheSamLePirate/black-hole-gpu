@@ -13,7 +13,7 @@ export type CraftClass = "spacecraft" | "aircraft" | "none";
 /** the craft flown's class (settings.vessel) */
 export function craftClass(vessel: string): CraftClass {
   if (vessel === "ranger" || vessel === "lander" || vessel === "endurance" || vessel === "shuttle") return "spacecraft";
-  if (vessel === "f35" || vessel === "a320" || vessel === "h145" || vessel === "drone") return "aircraft";
+  if (vessel === "f35" || vessel === "a320" || vessel === "h145" || vessel === "ec130" || vessel === "drone") return "aircraft";
   return "none";
 }
 

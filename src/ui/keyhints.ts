@@ -107,8 +107,8 @@ const HINTS = {
     [`${key("KeyG", "G")} · ${key("KeyP", "P")}`, { fr: "train · volets", en: "gear · flaps" }],
     [tr({ fr: "Échap", en: "Esc" }), { fr: "pause", en: "pause" }],
   ],
-  // (a helicopter: the lever on the arrows, its system's help, its doors)
-  heli: (): Hint[] => [
+  // (a helicopter: the lever on the arrows, its system's help, its doors; no hoist on the EC130)
+  heli: (hoist = true): Hint[] => [
     ["↑ · ↓", { fr: "monter · descendre", en: "climb · descend" }],
     [
       `${key("KeyW", "W")} ${key("KeyS", "S")} · ${key("KeyQ", "Q")} ${key("KeyE", "E")}`,
@@ -120,10 +120,12 @@ const HINTS = {
     [`⇧${key("KeyM", "M")}`, { fr: "suivre le plan de vol", en: "fly the flight plan" }],
     [key("KeyF", "F"), { fr: "aide au pilotage : quatre niveaux", en: "flying aid: four levels" }],
     [`⇧${key("KeyB", "B")} · ⇧${key("KeyF", "F")}`, { fr: "portes coulissantes · projecteur", en: "sliding doors · searchlight" }],
-    [
-      `${key("KeyP", "P")} · ${key("KeyG", "G")} · ${key("KeyB", "B")}`,
-      { fr: "crochet : prendre, lâcher · treuil · flotteurs", en: "hook: take, let go · hoist · floats" },
-    ],
+    hoist
+      ? [
+          `${key("KeyP", "P")} · ${key("KeyG", "G")} · ${key("KeyB", "B")}`,
+          { fr: "crochet : prendre, lâcher · treuil · flotteurs", en: "hook: take, let go · hoist · floats" },
+        ]
+      : [`${key("KeyP", "P")} · ${key("KeyB", "B")}`, { fr: "crochet : prendre, lâcher · flotteurs", en: "hook: take, let go · floats" }],
     [tr({ fr: "Échap", en: "Esc" }), { fr: "pause", en: "pause" }],
   ],
   // (the drone — PLAN-DRONE-SIM-AAA DS2e —: its radio's switches on the keyboard, its throttle held, its views)
@@ -171,7 +173,7 @@ const HINTS = {
 } satisfies Record<string, () => Hint[]>;
 
 /** What is flown, where its keys are not a rocket's. */
-type Kind = "plane" | "fight" | "airliner" | "heli" | "drone" | "dronePhoto" | "pad" | "glider";
+type Kind = "plane" | "fight" | "airliner" | "heli" | "heliLight" | "drone" | "dronePhoto" | "pad" | "glider";
 /** The hints for a phase (none for an offline render); `jet` the F-35 flown (in a fight or not), the A320, the Shuttle. */
 export function hintsFor(p: FlightPhase, jet: Kind | null = null): Hint[] {
   if (jet === "pad") return p.mode === "landed" ? HINTS.pad() : hintsFor(p);
@@ -180,7 +182,7 @@ export function hintsFor(p: FlightPhase, jet: Kind | null = null): Hint[] {
     const air = p.stage === "air" || p.stage === "entry" || p.stage === "approach";
     return p.mode === "flight" && air && p.control !== "auto" ? HINTS.gliderAir() : hintsFor(p);
   }
-  if (jet === "heli" && (p.mode === "flight" || p.mode === "landed")) return HINTS.heli();
+  if ((jet === "heli" || jet === "heliLight") && (p.mode === "flight" || p.mode === "landed")) return HINTS.heli(jet === "heli");
   if (jet === "drone" && (p.mode === "flight" || p.mode === "landed")) return HINTS.drone();
   if (jet === "dronePhoto" && (p.mode === "flight" || p.mode === "landed")) return HINTS.dronePhoto();
   if (jet === "airliner" && (p.mode === "flight" || p.mode === "landed"))

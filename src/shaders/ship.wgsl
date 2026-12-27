@@ -3397,17 +3397,21 @@ fn a320Wet(in: VOut, gn: vec3f, gv: vec3f) -> vec4f {
 // blur disc (115: the spinning blades' smear, translucent). Premultiplied, as the canopy's.
 /** A helicopter's rotor turning too fast for an image to hold it (material 116 — scripts/build-h145.py disc()): what its blades cover of each
  *  place while the image takes its light — a wedge behind each, as wide as its way — and, half of it, what the eye keeps: their mean over the
- *  turn. in.uv: the radius's share, the azimuth's (0: the first blade); the ways [rad] in the craft's first part's record (ship.ts). */
+ *  turn. in.uv: the radius's share, the azimuth's (0: the first blade); the ways [rad] in the craft's first part's record (ship.ts), and
+ *  whose blades they are: 0 the H145's five, 1 the EC130's three, wider, turning the other way, their tips yellow. */
 fn rotorBlur(in: VOut, front: bool) -> vec4f {
-  let way = inst[u32(inst[in.ii].flags.w + 0.5)].flags.yz;
+  let way = inst[u32(inst[in.ii].flags.w + 0.5)].flags;
+  let ec = way.w > 0.5;
   let fan = in.q.z < -5.0;
-  let n = select(5.0, 10.0, fan);
-  let r = max(in.uv.x, 0.02) * select(5.4, 0.571, fan);
-  let chord = select(0.29 * (1.0 - 0.42 * pow(clamp((in.uv.x - 0.92) / 0.08, 0.0, 1.0), 2.0)), 0.078, fan) / r;
+  let n = select(select(5.0, 3.0, ec), 10.0, fan);
+  let r = max(in.uv.x, 0.02) * select(select(5.4, 5.345, ec), select(0.571, 0.493, ec), fan);
+  let blade = select(0.29 * (1.0 - 0.42 * pow(clamp((in.uv.x - 0.92) / 0.08, 0.0, 1.0), 2.0)), 0.35, ec);
+  let chord = select(blade, select(0.078, 0.07, ec), fan) / r;
   let turn = 2.0 * PI / n;
   let mean = clamp(chord / turn, 0.0, 0.9);
-  let smear = max(select(way.x, way.y, fan), 1e-3);
-  let behind = (1.0 - fract(in.uv.y * n)) * turn;
+  let smear = max(select(way.y, way.z, fan), 1e-3);
+  let on = fract(in.uv.y * n);
+  let behind = select(1.0 - on, on, ec && !fan) * turn;
   // (a blade of angular width `chord` moved by `smear`: a trapezium)
   let one = clamp(min(behind, chord + smear - behind) / min(chord, smear), 0.0, 1.0) * min(1.0, chord / smear);
   // (the eye keeps more of a dark blade before a bright sky than its share of the time: half as much again)
@@ -3415,7 +3419,8 @@ fn rotorBlur(in: VOut, front: bool) -> vec4f {
   let a = min(1.5 * mix(one, mean, soft), 0.92) * smoothstep(1.0, 0.985, in.uv.x);
   let n0 = normalize(in.n) * select(-1.0, 1.0, front);
   let gv = normalize(-in.p);
-  let paint = select(vec3f(0.036, 0.038, 0.043), vec3f(0.55, 0.035, 0.02), !fan && in.uv.x > 0.878);
+  let tip = select(vec3f(0.55, 0.035, 0.02), vec3f(0.62, 0.34, 0.01), ec);
+  let paint = select(vec3f(0.036, 0.038, 0.043), tip, !fan && in.uv.x > select(0.878, 0.887, ec));
   var o = paint * irradiance(n0) / PI;
   // (the light through its thin wake side, and the Sun caught by the blades all round their turn)
   if (sh[11].w > 0.5) {
