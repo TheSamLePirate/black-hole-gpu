@@ -4007,7 +4007,7 @@ export class ShipRenderer {
         typeof x === "number" ? Math.round(x * 100) / 100 : x,
       );
     } else this.shadowKey = null;
-    this.writeReentry(v.reentry, mesh, list[0]?.id === "shuttle");
+    this.writeReentry(v.reentry, mesh, list[0]?.id === "shuttle", !!v.inside);
     const tr = this.flown ? v.contrails : null;
     this.trailCount = tr ? Math.min(tr.n, MAX_SEGMENTS) : 0;
     if (this.trailCount) this.device.queue.writeBuffer(this.trailBuf, 0, tr!.data, 0, this.trailCount * SEG_FLOATS);
@@ -4067,7 +4067,7 @@ export class ShipRenderer {
    * body along the flow — its front and back from its centre, its radius across the flow (from its box's
    * projected area), the wake's length.
    */
-  private writeReentry(re: Reentry | null | undefined, mesh: Mesh, shuttle: boolean) {
+  private writeReentry(re: Reentry | null | undefined, mesh: Mesh, shuttle: boolean, inside: boolean) {
     const blk = new Float32Array(24);
     this.reOn = { glow: false, sheath: false };
     if (re && this.flown) {
@@ -4098,7 +4098,7 @@ export class ShipRenderer {
         re.rho / 1.225,
         ...re.glow,
         shuttle ? 1 : 0,
-        0,
+        inside ? 1 : 0,
         0,
         0,
         0,

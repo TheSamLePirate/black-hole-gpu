@@ -177,7 +177,7 @@ const ATLANTIS_CUT: Cut = [
   { name: "hubble-3", title: "", line: "", next: "cut" },
   { name: "hubble-4", title: "ONZE TONNES", line: "Déposées dans la soute, au centimètre près" },
   { name: "hubble-5", title: "", line: "", next: "cut" },
-  { name: "hubble-6", title: "CINQ SORTIES DANS L’ESPACE", line: "Pour le réparer. Il observe toujours", next: "fadeblack" },
+  { name: "hubble-6", title: "CINQ SORTIES DANS L’ESPACE", line: "Pour le réparer, une dernière fois", next: "fadeblack" },
   { name: "iss-1", title: "LA STATION SPATIALE", line: "Mission STS-135, juillet 2011 — le dernier vol d’une navette" },
   { name: "iss-2", title: "LE RETOURNEMENT", line: "Elle montre son bouclier : l’équipage de la station le photographie" },
   { name: "iss-3", title: "", line: "", next: "cut" },
@@ -405,7 +405,8 @@ async function caption(file: string, title: string, line: string, grey: number) 
     file,
   );
 }
-async function card(file: string, big: string, small: string, grey: number, size = 128) {
+async function card(file: string, big: string, small: string, grey: number, wanted = 128) {
+  const size = Math.round(Math.min(wanted, (wanted * 15) / big.length)); // (a long line keeps inside the picture)
   const fill = `rgb(${grey},${grey},${grey})`;
   const dim = `rgb(${Math.round(grey * 0.72)},${Math.round(grey * 0.72)},${Math.round(grey * 0.72)})`;
   await magick(

@@ -9,6 +9,7 @@ flat parts — ship.wgsl), so no map is needed. A face's vertices shared with it
     python3 scripts/build-a320-services.py [~/Documents/DEV/A320/flightgear-a320]
 """
 
+import gzip
 import os
 import struct
 import sys
@@ -129,8 +130,9 @@ def build(name, rel, only, skip):
         # (material 90: the colour in the UV — r + 256 g in u, b / 255 in v; sRGB as ship.wgsl decodes it)
         buf += struct.pack("<10f", *p, *nn, 90.0, 1.0, c8[0] + 256.0 * c8[1], c8[2] / 255.0)
     buf += struct.pack(f"<{len(idx)}I", *idx)
+    # (gzipped, no date in it: read by ship.ts loadTraffic's `inflated`)
     with open(os.path.join(OUT, name + ".bin"), "wb") as f:
-        f.write(buf)
+        f.write(gzip.compress(bytes(buf), 9, mtime=0))
     print(f"{name}: {len(verts)} vertices, {len(idx) // 3} triangles, {len(buf) / 1024:.0f} kB, {np.round(hi - lo, 2)} m, lo {np.round(lo, 2)}")
 
 

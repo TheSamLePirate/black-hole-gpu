@@ -292,9 +292,15 @@ describe.skipIf(!E2E)("Atlantis, the documentary", () => {
     const mach = (m: number) =>
       `c.entryRun?.phase === "entry" && (c.airFlight.last?.out.mach ?? 99) < ${m} && (c.airFlight.last?.h ?? 1e9) < 82e3`;
     return film("rentree", [
-      { to: [mach(24.6), 40_000], js: real, shots: [seat([-8, 14], [-6, 4], [64, 56], 8, "the plasma at the windows")] },
-      { to: [mach(20), 900], js: real, shots: [around([24, 56], [6, 14], [95, 70], 8, "the glow over the night side")] },
-      { to: [mach(3), 2500], js: real, shots: [around([165, 140], [4, 10], [70, 55], 6, "a glider, one approach")] },
+      {
+        to: [mach(24.6), 40_000],
+        // (the deck's lamps low, as for a night entry: the eyes on the glow outside)
+        js: `${real}; const P = __bh.shuttleDeck.props, L = "fdm/jsbsim/systems/light/"; for (const k of Object.keys(P)) if (k.startsWith(L) && /cabinlight\\d+r?-intensity/.test(k)) P[k] = 0.12 * Number(P[k])`,
+        ev: 2.6,
+        shots: [seat([20, 2], [8, 5], [66, 54], 8, "the plasma at the windows")],
+      },
+      { to: [mach(20), 900], js: real, ev: 1.3, shots: [around([24, 56], [6, 12], [66, 48], 8, "the glow over the night side")] },
+      { to: [mach(3), 2500], js: real, ev: 0.8, shots: [around([165, 140], [4, 10], [70, 55], 6, "a glider, one approach")] },
     ]);
   });
 

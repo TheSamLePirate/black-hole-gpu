@@ -428,7 +428,7 @@ function heliSystem(this: CameraController, what: HeliAction): string {
   if (what === "plan") {
     // (the flight plan's points, from the one flown to; its last: landed at)
     const N = this.nav;
-    const W = N.route.wps.slice(Math.max(N.lnav?.active ?? 1, N.route.wps.length > 1 ? 1 : 0));
+    const W = N.route.wps.slice(Math.max(N.lnav?.active ?? 0, N.route.wps.length > 1 ? 1 : 0));
     if (!W.length) return t("No flight plan: a place chosen on the map, or a plan first");
     return this.heliGo(W.map((w, k) => ({ lat: w.lat / DEG, lon: w.lon / DEG, name: w.name, land: k === W.length - 1 })));
   }

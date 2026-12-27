@@ -29,6 +29,7 @@ sys.path[:0] = [ROOT + "/scripts", ROOT + "/scripts/a320"]
 from fgac import read_ac  # noqa: E402
 import fgrig  # noqa: E402
 import a320.fgmesh as fgmesh  # noqa: E402
+from a320.compact import compact  # noqa: E402
 
 FG = sys.argv[1] if len(sys.argv) > 1 else os.path.expanduser("~/Documents/DEV/fg-appareils/sources/SpaceShuttle")
 MOD = FG + "/Models"
@@ -790,7 +791,7 @@ W[:, 9] = V[:, 7]
 W[:, 7] = V[:, 9] + np.clip(AO, 0, 1) * 0.999
 W[:, :3] = np.round(W[:, :3], 5)
 W[:, 3:6] = np.round(W[:, 3:6], 3)
-out += W.tobytes() + IDX.astype("<u4").tobytes()
+out += compact(W).tobytes() + IDX.astype("<u4").tobytes()
 ob = OB.astype(np.uint16).tobytes()
 out += ob + b"\0" * ((4 - len(ob) % 4) % 4)
 with open(f"{OUT}/shuttle-cockpit.bin", "wb") as f:

@@ -99,6 +99,11 @@ pointer, the object goes to GitHub's LFS store.
   every lot adds some, the app never loads them) and the carriers' meshes (`assets/carriers/*.bin`: the Charles de Gaulle comes with
   PLAN-GUERRE-AAA W7) moved to LFS — 305.5 MB, 1 515 files, the Git binaries from 699.9 MB (the budget reached: W5's push refused at
   700.1 MB) to some 394 MB. The history keeps their earlier blobs (not rewritten).
+- **27 December 2026 (the site near its limit: 882 of 900 MB, the H145 adds 24)**: the six meshes stored as they were built —
+  `assets/carriers/{ford,implacable,kiev}.bin`, `assets/traffic/{cargo,tanker,gs-tug}.bin` — are gzipped (27.5 → 8.6 MB, the same bytes once
+  read: `src/util/inflate.ts` knows them by their first two bytes), by their build scripts too. The three interactive cockpits' normals
+  and baked shade are rounded before gzip (`scripts/a320/compact.py`: 1/256, 1/64 — under what the picture shows): A320 13.2 → 9.3 MB, Shuttle
+  15.1 → 11.4 MB, H145 1.0 → 0.8 MB. The players' downloads shrink by as much.
 - **5 December 2026 (PLAN-GIS-VIEWER-AAA G4-3D)**: the GIS viewer's examples (`assets/gis-samples/*.kmz`, built by
   `scripts/build-gis-samples.ts`) in LFS — the Eiffel Tower 11.3 MB (CC BY 4.0, shatlykxfree on Sketchfab; its credit in the KML and in
   `src/gis/samples.ts`). Their sources (`assets/<folder>/scene.gltf`, `scene.bin`: 29 MB for the tower) stay out of the repository,

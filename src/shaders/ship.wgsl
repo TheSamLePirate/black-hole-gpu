@@ -56,7 +56,7 @@ struct Ship {
   dash2: vec4f,
   // the re-entry (written each frame): the motion through the air (ship frame, unit) and the plasma's
   // level 0…1; the shield's and hull's temperatures [K], Mach, the air's density (/ sea level); the
-  // gas's glow (linear rgb) and the air's temperature [K]; the shield's direction and cone; the body
+  // gas's glow (linear rgb), 1: the Shuttle's; x: seen from inside (1); the body
   // along the flow (its front and back from the centre [m], its radius across it, the wake's length);
   // the body's centre (ship frame) and a clock [s]
   re0: vec4f,
@@ -2191,7 +2191,7 @@ fn fs(in0: VOut, @builtin(front_facing) front: bool) -> @location(0) vec4f {
   let pl = S.plasma.w;
   if (pl > 0.0 && deck) {
     let ahead = 0.35 + 0.65 * max(dot(n, (S.model * vec4f(0.0, 0.5, 0.87, 0.0)).xyz), 0.0);
-    emit += albedo * (1.0 - metal) * vec3f(1.0, 0.42, 0.2) * (pl * pl * 0.5 * ahead * ao * (0.85 + 0.15 * sin(S.re5.w * 23.0)));
+    emit += albedo * (1.0 - metal) * vec3f(1.0, 0.42, 0.2) * (pl * pl * 1.5 * ahead * ao * (0.55 + 0.75 * vnoise(vec3f(S.re5.w * 5.0, 0.5, 0.5)) + 0.1 * sin(S.re5.w * 23.0)));
   } else if (HULL_SHUTTLE && in.ii == 0u) {
     let Tw = S.re1.x;
     if (Tw > 750.0 || pl > 0.0) {
@@ -2628,13 +2628,18 @@ fn shuttleShock(q: vec3f, u: vec3f, tm: f32) -> vec3f {
   let hot = exp(-s / 9.0) + 0.4 * exp(-pow(e / 1.1, 2.0)) * smoothstep(-12.0, -6.0, z);
   let r = length(vec2f(max(e, 0.0), min(off, 0.0)));
   var a = exp(-pow(r / thick, 2.0) * 1.4) * (0.35 + 0.35 * nz + 0.9 * hot);
+  var wash = 0.0;
   if (off > 0.0) {
     // (over the wing and the body: nothing but what left the edges)
     let veil = exp(-pow((e - 0.12 * past) / (0.55 + 0.1 * past), 2.0));
     a = a * smoothstep(0.0, 0.8, e) * exp(-pow(off / 0.45, 2.0)) + veil * exp(-past / 7.0) * (0.16 + 0.75 * nz * nz) * smoothstep(-13.5, -8.0, z) * 0.8;
+    // (round the nose the hottest of it is swept up before the windshield, in gusts: what the crew sees)
+    let bow = exp(-pow((e - 0.5 - 0.1 * past) / (0.9 + 0.12 * past), 2.0)) * smoothstep(12.0, 17.5, z);
+    let gust = vnoise(vec3f(p.x * 0.8 + 7.0, past * 0.22 - tm * 6.0, tm * 1.3)) * 0.65 + vnoise(vec3f(p.x * 2.1, past * 0.5 - tm * 13.0, 4.0)) * 0.35;
+    wash = bow * exp(-past / 9.0) * (0.07 + 14.0 * pow(gust, 5.0)) * (0.35 + 2.4 * S.re3.x);
   }
   let c = mix(S.re2.rgb * vec3f(1.0, 0.8, 0.72), vec3f(1.0, 0.74, 0.5), clamp(hot * 0.7, 0.0, 0.85));
-  return c * (a * lev * lev * 3.4);
+  return (c * a + vec3f(1.0, 0.36, 0.13) * wash) * (lev * lev * 3.4);
 }
 
 @fragment

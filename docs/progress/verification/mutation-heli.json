@@ -1,84 +1,620 @@
 {
  "domain": "heli",
- "text": "the flown helicopter: controller/heliflight.ts (heliStart, heliSet, heliAir, heliTake, heliLeave, heliMode, heliSystem, heliAp, heliApOff, heliGo, heliGoOff, goOn), heli/api.ts, heli/flight.ts (its contact, its ground followed, its loss), heli/afcs.ts (its laws, the hands on its autopilot), heli/nav.ts goStep (where it flies itself)",
- "date": "2026-12-27T04:43:41.391Z",
+ "text": "the flown helicopter: controller/heliflight.ts (heliStart, heliSet, heliAir, heliTake, heliLeave, heliMode, heliSystem, heliAp, heliApOff, heliGo, heliGoOff, goOn), heli/api.ts, heli/flight.ts (its contact, its ground followed, its loss), heli/afcs.ts (its laws, the hands on its autopilot), heli/nav.ts goStep (where it flies itself), heli/systems.ts (its current, its fuel, its lamps), heli/deck.ts (its cockpit's controls), heli/du/pages.ts (its displays' keys)",
+ "date": "2026-12-27T05:30:07.337Z",
  "commit": "097e7e2f3",
  "dirty": true,
  "host": "MacBook-Pro-de-olivier",
- "mutants": 210,
- "killed": 195,
- "score": 0.9286,
+ "mutants": 345,
+ "killed": 263,
+ "score": 0.7623,
  "threshold": 0.9,
  "verify": [
-  "bun test tests/heli-laws.test.ts tests/heli-game.test.ts tests/heli-nav.test.ts",
+  "bun test tests/heli-laws.test.ts tests/heli-game.test.ts tests/heli-nav.test.ts tests/heli-systems.test.ts",
   "bun test tests/heli-flight.test.ts",
   "env HELI_DEPTH=3 bun test tests/verify/heli-explore.test.ts"
  ],
  "equivalent": [],
  "survivors": [
   {
-   "id": "statement-removed:controller/heliflight.ts:144:heliStart:this.pilot.throttle = 0;",
+   "id": "statement-removed:controller/heliflight.ts:166:heliStart:this.pilot.throttle = 0;",
    "file": "src/controller/heliflight.ts",
-   "line": 144,
+   "line": 166,
    "op": "statement-removed",
    "before": "this.pilot.throttle = 0;",
    "after": ";"
   },
   {
-   "id": "statement-removed:controller/heliflight.ts:145:heliStart:this.pilot.omega = [0, 0, 0];",
+   "id": "statement-removed:controller/heliflight.ts:167:heliStart:this.pilot.omega = [0, 0, 0];",
    "file": "src/controller/heliflight.ts",
-   "line": 145,
+   "line": 167,
    "op": "statement-removed",
    "before": "this.pilot.omega = [0, 0, 0];",
    "after": ";"
   },
   {
-   "id": "statement-removed:controller/heliflight.ts:168:heliSet:this.airFlight.failure = null;",
+   "id": "statement-removed:controller/heliflight.ts:180:heliSet:fit(sys, flight.state.fuel);",
    "file": "src/controller/heliflight.ts",
-   "line": 168,
+   "line": 180,
+   "op": "statement-removed",
+   "before": "fit(sys, flight.state.fuel);",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:controller/heliflight.ts:193:heliSet:this.airFlight.failure = null;",
+   "file": "src/controller/heliflight.ts",
+   "line": 193,
    "op": "statement-removed",
    "before": "this.airFlight.failure = null;",
    "after": ";"
   },
   {
-   "id": "statement-removed:controller/heliflight.ts:169:heliSet:this.pilot.throttle = 0;",
+   "id": "statement-removed:controller/heliflight.ts:194:heliSet:this.pilot.throttle = 0;",
    "file": "src/controller/heliflight.ts",
-   "line": 169,
+   "line": 194,
    "op": "statement-removed",
    "before": "this.pilot.throttle = 0;",
    "after": ";"
   },
   {
-   "id": "comparison-flipped:controller/heliflight.ts:207:heliTake:g.h - ground < 3",
+   "id": "statement-removed:controller/heliflight.ts:208:heliAir:S.emer = [false, false];",
    "file": "src/controller/heliflight.ts",
-   "line": 207,
+   "line": 208,
+   "op": "statement-removed",
+   "before": "S.emer = [false, false];",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:controller/heliflight.ts:209:heliAir:setSwitch(S, \"engine1\", 2);",
+   "file": "src/controller/heliflight.ts",
+   "line": 209,
+   "op": "statement-removed",
+   "before": "setSwitch(S, \"engine1\", 2);",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:controller/heliflight.ts:210:heliAir:setSwitch(S, \"engine2\", 2);",
+   "file": "src/controller/heliflight.ts",
+   "line": 210,
+   "op": "statement-removed",
+   "before": "setSwitch(S, \"engine2\", 2);",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:controller/heliflight.ts:211:heliAir:fit(S, F.state.fuel);",
+   "file": "src/controller/heliflight.ts",
+   "line": 211,
+   "op": "statement-removed",
+   "before": "fit(S, F.state.fuel);",
+   "after": ";"
+  },
+  {
+   "id": "comparison-flipped:controller/heliflight.ts:238:heliTake:g.h - ground < 3",
+   "file": "src/controller/heliflight.ts",
+   "line": 238,
    "op": "comparison-flipped",
    "before": "<",
    "after": "<="
   },
   {
-   "id": "statement-removed:controller/heliflight.ts:216:heliTake:poseAt(this, tt);",
+   "id": "statement-removed:controller/heliflight.ts:247:heliTake:poseAt(this, tt);",
    "file": "src/controller/heliflight.ts",
-   "line": 216,
+   "line": 247,
    "op": "statement-removed",
    "before": "poseAt(this, tt);",
    "after": ";"
   },
   {
-   "id": "comparison-flipped:controller/heliflight.ts:400:heliSystem:N.route.wps.length > 1",
+   "id": "comparison-flipped:controller/heliflight.ts:431:heliSystem:N.route.wps.length > 1",
    "file": "src/controller/heliflight.ts",
-   "line": 400,
+   "line": 431,
    "op": "comparison-flipped",
    "before": ">",
    "after": ">="
   },
   {
-   "id": "comparison-flipped:controller/heliflight.ts:412:heliSystem:R.asked[2]! > 0.5",
+   "id": "comparison-flipped:controller/heliflight.ts:443:heliSystem:R.asked[2]! > 0.5",
    "file": "src/controller/heliflight.ts",
-   "line": 412,
+   "line": 443,
    "op": "comparison-flipped",
    "before": ">",
    "after": ">="
+  },
+  {
+   "id": "guard-disabled:controller/heliflight.ts:471:heliSwitch:id === \"position\"",
+   "file": "src/controller/heliflight.ts",
+   "line": 471,
+   "op": "guard-disabled",
+   "before": "id === \"position\"",
+   "after": "false"
+  },
+  {
+   "id": "statement-removed:controller/heliflight.ts:471:heliSwitch:this.s.navLights = S.sw.position > 0;",
+   "file": "src/controller/heliflight.ts",
+   "line": 471,
+   "op": "statement-removed",
+   "before": "this.s.navLights = S.sw.position > 0;",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:controller/heliflight.ts:472:heliSwitch:this.s.strobeLights = S.sw.strobe > 0;",
+   "file": "src/controller/heliflight.ts",
+   "line": 472,
+   "op": "statement-removed",
+   "before": "this.s.strobeLights = S.sw.strobe > 0;",
+   "after": ";"
+  },
+  {
+   "id": "guard-disabled:controller/heliflight.ts:479:heliFire:k !== 0 && k !== 1",
+   "file": "src/controller/heliflight.ts",
+   "line": 479,
+   "op": "guard-disabled",
+   "before": "k !== 0 && k !== 1",
+   "after": "false"
+  },
+  {
+   "id": "guard-disabled:controller/heliflight.ts:480:heliFire:bottle",
+   "file": "src/controller/heliflight.ts",
+   "line": 480,
+   "op": "guard-disabled",
+   "before": "bottle",
+   "after": "false"
+  },
+  {
+   "id": "statement-removed:controller/heliflight.ts:494:systemsOn:c.onPilotMessage?.(tf(\"Engine {0} shut d",
+   "file": "src/controller/heliflight.ts",
+   "line": 494,
+   "op": "statement-removed",
+   "before": "c.onPilotMessage?.(tf(\"Engine {0} shut down\", k + 1));",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:controller/heliflight.ts:500:systemsOn:S.sw.strobe = c.s.strobeLights ? 1 : 0;",
+   "file": "src/controller/heliflight.ts",
+   "line": 500,
+   "op": "statement-removed",
+   "before": "S.sw.strobe = c.s.strobeLights ? 1 : 0;",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:heli/systems.ts:224:stepSystems:S.t += dt;",
+   "file": "src/heli/systems.ts",
+   "line": 224,
+   "op": "statement-removed",
+   "before": "S.t += dt;",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:heli/systems.ts:236:stepSystems:left -= Math.max(got, 0);",
+   "file": "src/heli/systems.ts",
+   "line": 236,
+   "op": "statement-removed",
+   "before": "left -= Math.max(got, 0);",
+   "after": ";"
+  },
+  {
+   "id": "guard-disabled:heli/systems.ts:271:stepSystems:n || ground",
+   "file": "src/heli/systems.ts",
+   "line": 271,
+   "op": "guard-disabled",
+   "before": "n || ground",
+   "after": "false"
+  },
+  {
+   "id": "statement-removed:heli/systems.ts:271:stepSystems:S.battery = Math.min(S.battery + (30 * d",
+   "file": "src/heli/systems.ts",
+   "line": 271,
+   "op": "statement-removed",
+   "before": "S.battery = Math.min(S.battery + (30 * dt) / 3600 / BATTERY.ah, 1);",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:heli/systems.ts:282:stepSystems:S.oilT[k] = toward(S.oilT[k], run ? 70 +",
+   "file": "src/heli/systems.ts",
+   "line": 282,
+   "op": "statement-removed",
+   "before": "S.oilT[k] = toward(S.oilT[k], run ? 70 + 22 * q + 0.3 * (i.oat - 15) : i.oat, dt * 0.01);",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:heli/systems.ts:283:stepSystems:S.oilP[k] = toward(S.oilP[k], S.n1[k] > ",
+   "file": "src/heli/systems.ts",
+   "line": 283,
+   "op": "statement-removed",
+   "before": "S.oilP[k] = toward(S.oilP[k], S.n1[k] > 20 ? 2 + 0.03 * (S.n1[k] - 20) : 0, dt * 2);",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:heli/systems.ts:287:stepSystems:S.mgb.t = toward(S.mgb.t, 62 + 14 * shar",
+   "file": "src/heli/systems.ts",
+   "line": 287,
+   "op": "statement-removed",
+   "before": "S.mgb.t = toward(S.mgb.t, 62 + 14 * share, dt * 0.01);",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:heli/systems.ts:288:stepSystems:S.mgb.p = toward(S.mgb.p, 3.4 * Math.min",
+   "file": "src/heli/systems.ts",
+   "line": 288,
+   "op": "statement-removed",
+   "before": "S.mgb.p = toward(S.mgb.p, 3.4 * Math.min(i.nr / 0.9, 1), dt * 2);",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:heli/systems.ts:332:lampsOf:out[`fuel${n}` as Lamp] = S.supply[k] < ",
+   "file": "src/heli/systems.ts",
+   "line": 332,
+   "op": "statement-removed",
+   "before": "out[`fuel${n}` as Lamp] = S.supply[k] < 24;",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:heli/systems.ts:336:lampsOf:out.oilp = S.mgb.p < 1;",
+   "file": "src/heli/systems.ts",
+   "line": 336,
+   "op": "statement-removed",
+   "before": "out.oilp = S.mgb.p < 1;",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:heli/deck.ts:107:HeliDeck.changed:this.host.say(this.host.switch(id, Numbe",
+   "file": "src/heli/deck.ts",
+   "line": 107,
+   "op": "statement-removed",
+   "before": "this.host.say(this.host.switch(id, Number(v)));",
+   "after": ";"
+  },
+  {
+   "id": "guard-disabled:heli/deck.ts:120:HeliDeck.changed:mfd",
+   "file": "src/heli/deck.ts",
+   "line": 120,
+   "op": "guard-disabled",
+   "before": "mfd",
+   "after": "false"
+  },
+  {
+   "id": "guard-disabled:heli/deck.ts:122:HeliDeck.changed:m.page === \"FND\"",
+   "file": "src/heli/deck.ts",
+   "line": 122,
+   "op": "guard-disabled",
+   "before": "m.page === \"FND\"",
+   "after": "false"
+  },
+  {
+   "id": "statement-removed:heli/deck.ts:122:HeliDeck.changed:this.turnAp(\"hdg\", by);",
+   "file": "src/heli/deck.ts",
+   "line": 122,
+   "op": "statement-removed",
+   "before": "this.turnAp(\"hdg\", by);",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:heli/deck.ts:123:HeliDeck.changed:m.range = rangeStep(m.range, by);",
+   "file": "src/heli/deck.ts",
+   "line": 123,
+   "op": "statement-removed",
+   "before": "m.range = rangeStep(m.range, by);",
+   "after": ";"
+  },
+  {
+   "id": "guard-disabled:heli/deck.ts:127:HeliDeck.changed:gtn",
+   "file": "src/heli/deck.ts",
+   "line": 127,
+   "op": "guard-disabled",
+   "before": "gtn",
+   "after": "false"
+  },
+  {
+   "id": "statement-removed:heli/deck.ts:128:HeliDeck.changed:tune(this.pages.gtn[Number(gtn[1] ?? 0) ",
+   "file": "src/heli/deck.ts",
+   "line": 128,
+   "op": "statement-removed",
+   "before": "tune(this.pages.gtn[Number(gtn[1] ?? 0) as 0 | 1], gtn[2] === \"mhz\" ? by : 0, gtn[2] === \"khz\" ? by : 0);",
+   "after": ";"
+  },
+  {
+   "id": "guard-disabled:heli/deck.ts:142:HeliDeck.turnAp:!N",
+   "file": "src/heli/deck.ts",
+   "line": 142,
+   "op": "guard-disabled",
+   "before": "!N",
+   "after": "false"
+  },
+  {
+   "id": "guard-disabled:heli/deck.ts:145:HeliDeck.turnAp:k === \"hdg\"",
+   "file": "src/heli/deck.ts",
+   "line": 145,
+   "op": "guard-disabled",
+   "before": "k === \"hdg\"",
+   "after": "false"
+  },
+  {
+   "id": "statement-removed:heli/deck.ts:145:HeliDeck.turnAp:v = ((v % 360) + 360) % 360;",
+   "file": "src/heli/deck.ts",
+   "line": 145,
+   "op": "statement-removed",
+   "before": "v = ((v % 360) + 360) % 360;",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:heli/deck.ts:150:HeliDeck.turnAp:this.host.say(SET[k](v));",
+   "file": "src/heli/deck.ts",
+   "line": 150,
+   "op": "statement-removed",
+   "before": "this.host.say(SET[k](v));",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:heli/deck.ts:166:HeliDeck.call:H.light();",
+   "file": "src/heli/deck.ts",
+   "line": 166,
+   "op": "statement-removed",
+   "before": "H.light();",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:heli/deck.ts:184:HeliDeck.call:m.page = m.page === \"DMAP\" ? \"VMS\" : \"DM",
+   "file": "src/heli/deck.ts",
+   "line": 184,
+   "op": "statement-removed",
+   "before": "m.page = m.page === \"DMAP\" ? \"VMS\" : \"DMAP\";",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:heli/deck.ts:190:HeliDeck.call:swap(this.pages.gtn[n as 0 | 1].com);",
+   "file": "src/heli/deck.ts",
+   "line": 190,
+   "op": "statement-removed",
+   "before": "swap(this.pages.gtn[n as 0 | 1].com);",
+   "after": ";"
+  },
+  {
+   "id": "guard-disabled:heli/deck.ts:194:HeliDeck.call:at && touchGtn(this.pages.gtn[n as 0 | 1",
+   "file": "src/heli/deck.ts",
+   "line": 194,
+   "op": "guard-disabled",
+   "before": "at && touchGtn(this.pages.gtn[n as 0 | 1], at.u, at.v) === \"plan\"",
+   "after": "false"
+  },
+  {
+   "id": "guard-disabled:heli/deck.ts:204:HeliDeck.hold:!N",
+   "file": "src/heli/deck.ts",
+   "line": 204,
+   "op": "guard-disabled",
+   "before": "!N",
+   "after": "false"
+  },
+  {
+   "id": "guard-disabled:heli/deck.ts:207:HeliDeck.hold:!(k in ASK)",
+   "file": "src/heli/deck.ts",
+   "line": 207,
+   "op": "guard-disabled",
+   "before": "!(k in ASK)",
+   "after": "false"
+  },
+  {
+   "id": "guard-disabled:heli/deck.ts:213:HeliDeck.key:k === \"msg\"",
+   "file": "src/heli/deck.ts",
+   "line": 213,
+   "op": "guard-disabled",
+   "before": "k === \"msg\"",
+   "after": "false"
+  },
+  {
+   "id": "statement-removed:heli/deck.ts:214:HeliDeck.key:this.host.silence();",
+   "file": "src/heli/deck.ts",
+   "line": 214,
+   "op": "statement-removed",
+   "before": "this.host.silence();",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:heli/deck.ts:215:HeliDeck.key:P[\"heli/key/msg\"] = 0;",
+   "file": "src/heli/deck.ts",
+   "line": 215,
+   "op": "statement-removed",
+   "before": "P[\"heli/key/msg\"] = 0;",
+   "after": ";"
+  },
+  {
+   "id": "guard-disabled:heli/deck.ts:216:HeliDeck.key:k === \"hld\"",
+   "file": "src/heli/deck.ts",
+   "line": 216,
+   "op": "guard-disabled",
+   "before": "k === \"hld\"",
+   "after": "false"
+  },
+  {
+   "id": "statement-removed:heli/deck.ts:216:HeliDeck.key:this.host.say(this.host.mode(\"gtc\"));",
+   "file": "src/heli/deck.ts",
+   "line": 216,
+   "op": "statement-removed",
+   "before": "this.host.say(this.host.mode(\"gtc\"));",
+   "after": ";"
+  },
+  {
+   "id": "guard-disabled:heli/deck.ts:218:HeliDeck.key:k === \"ftr\"",
+   "file": "src/heli/deck.ts",
+   "line": 218,
+   "op": "guard-disabled",
+   "before": "k === \"ftr\"",
+   "after": "false"
+  },
+  {
+   "id": "statement-removed:heli/deck.ts:220:HeliDeck.key:this.host.say(this.host.mode(free ? \"att",
+   "file": "src/heli/deck.ts",
+   "line": 220,
+   "op": "statement-removed",
+   "before": "this.host.say(this.host.mode(free ? \"att\" : \"sas\"));",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:heli/deck.ts:221:HeliDeck.key:P[\"heli/key/ftr\"] = free ? 0 : 1;",
+   "file": "src/heli/deck.ts",
+   "line": 221,
+   "op": "statement-removed",
+   "before": "P[\"heli/key/ftr\"] = free ? 0 : 1;",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:heli/deck.ts:222:HeliDeck.key:P[`heli/key/${k}`] = P[`heli/key/${k}`] ",
+   "file": "src/heli/deck.ts",
+   "line": 222,
+   "op": "statement-removed",
+   "before": "P[`heli/key/${k}`] = P[`heli/key/${k}`] ? 0 : 1;",
+   "after": ";"
+  },
+  {
+   "id": "guard-disabled:heli/deck.ts:228:HeliDeck.mfdKey:key === \"KNOB\"",
+   "file": "src/heli/deck.ts",
+   "line": 228,
+   "op": "guard-disabled",
+   "before": "key === \"KNOB\"",
+   "after": "false"
+  },
+  {
+   "id": "guard-disabled:heli/deck.ts:230:HeliDeck.mfdKey:m.page !== \"FND\"",
+   "file": "src/heli/deck.ts",
+   "line": 230,
+   "op": "guard-disabled",
+   "before": "m.page !== \"FND\"",
+   "after": "false"
+  },
+  {
+   "id": "statement-removed:heli/deck.ts:231:HeliDeck.mfdKey:m.range = 8;",
+   "file": "src/heli/deck.ts",
+   "line": 231,
+   "op": "statement-removed",
+   "before": "m.range = 8;",
+   "after": ";"
+  },
+  {
+   "id": "guard-disabled:heli/deck.ts:235:HeliDeck.mfdKey:said",
+   "file": "src/heli/deck.ts",
+   "line": 235,
+   "op": "guard-disabled",
+   "before": "said",
+   "after": "false"
+  },
+  {
+   "id": "statement-removed:heli/deck.ts:235:HeliDeck.mfdKey:H.say(said);",
+   "file": "src/heli/deck.ts",
+   "line": 235,
+   "op": "statement-removed",
+   "before": "H.say(said);",
+   "after": ";"
+  },
+  {
+   "id": "guard-disabled:heli/deck.ts:239:HeliDeck.mfdKey:a === false",
+   "file": "src/heli/deck.ts",
+   "line": 239,
+   "op": "guard-disabled",
+   "before": "a === false",
+   "after": "false"
+  },
+  {
+   "id": "guard-disabled:heli/deck.ts:242:HeliDeck.mfdKey:a === \"std\"",
+   "file": "src/heli/deck.ts",
+   "line": 242,
+   "op": "guard-disabled",
+   "before": "a === \"std\"",
+   "after": "false"
+  },
+  {
+   "id": "statement-removed:heli/deck.ts:242:HeliDeck.mfdKey:say(H.switch(\"baro\", 1013));",
+   "file": "src/heli/deck.ts",
+   "line": 242,
+   "op": "statement-removed",
+   "before": "say(H.switch(\"baro\", 1013));",
+   "after": ";"
+  },
+  {
+   "id": "guard-disabled:heli/deck.ts:243:HeliDeck.mfdKey:a === \"baro+\" || a === \"baro-\"",
+   "file": "src/heli/deck.ts",
+   "line": 243,
+   "op": "guard-disabled",
+   "before": "a === \"baro+\" || a === \"baro-\"",
+   "after": "false"
+  },
+  {
+   "id": "statement-removed:heli/deck.ts:243:HeliDeck.mfdKey:say(H.switch(\"baro\", baro + (a === \"baro",
+   "file": "src/heli/deck.ts",
+   "line": 243,
+   "op": "statement-removed",
+   "before": "say(H.switch(\"baro\", baro + (a === \"baro+\" ? 1 : -1)));",
+   "after": ";"
+  },
+  {
+   "id": "guard-disabled:heli/deck.ts:244:HeliDeck.mfdKey:a === \"mode\"",
+   "file": "src/heli/deck.ts",
+   "line": 244,
+   "op": "guard-disabled",
+   "before": "a === \"mode\"",
+   "after": "false"
+  },
+  {
+   "id": "statement-removed:heli/deck.ts:244:HeliDeck.mfdKey:say(H.mode());",
+   "file": "src/heli/deck.ts",
+   "line": 244,
+   "op": "statement-removed",
+   "before": "say(H.mode());",
+   "after": ";"
+  },
+  {
+   "id": "guard-disabled:heli/deck.ts:245:HeliDeck.mfdKey:a === \"hover\"",
+   "file": "src/heli/deck.ts",
+   "line": 245,
+   "op": "guard-disabled",
+   "before": "a === \"hover\"",
+   "after": "false"
+  },
+  {
+   "id": "statement-removed:heli/deck.ts:245:HeliDeck.mfdKey:say(H.mode(\"gtc\"));",
+   "file": "src/heli/deck.ts",
+   "line": 245,
+   "op": "statement-removed",
+   "before": "say(H.mode(\"gtc\"));",
+   "after": ";"
+  },
+  {
+   "id": "guard-disabled:heli/deck.ts:246:HeliDeck.mfdKey:a",
+   "file": "src/heli/deck.ts",
+   "line": 246,
+   "op": "guard-disabled",
+   "before": "a",
+   "after": "false"
+  },
+  {
+   "id": "statement-removed:heli/deck.ts:246:HeliDeck.mfdKey:say(H.order(a));",
+   "file": "src/heli/deck.ts",
+   "line": 246,
+   "op": "statement-removed",
+   "before": "say(H.order(a));",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:heli/du/pages.ts:94:pressKey:m.bright = m.bright > 0.6 ? 0.5 : 1;",
+   "file": "src/heli/du/pages.ts",
+   "line": 94,
+   "op": "statement-removed",
+   "before": "m.bright = m.bright > 0.6 ? 0.5 : 1;",
+   "after": ";"
+  },
+  {
+   "id": "guard-disabled:heli/du/pages.ts:116:touchGtn:v < 0.8",
+   "file": "src/heli/du/pages.ts",
+   "line": 116,
+   "op": "guard-disabled",
+   "before": "v < 0.8",
+   "after": "false"
+  },
+  {
+   "id": "statement-removed:heli/du/pages.ts:116:touchGtn:swap(g.nav);",
+   "file": "src/heli/du/pages.ts",
+   "line": 116,
+   "op": "statement-removed",
+   "before": "swap(g.nav);",
+   "after": ";"
   },
   {
    "id": "guard-disabled:heli/nav.ts:79:goStep:h === null",
@@ -89,49 +625,49 @@
    "after": "false"
   },
   {
-   "id": "guard-disabled:heli/flight.ts:297:HeliFlight.contact:!G.known",
+   "id": "guard-disabled:heli/flight.ts:308:HeliFlight.contact:!G.known",
    "file": "src/heli/flight.ts",
-   "line": 297,
+   "line": 308,
    "op": "guard-disabled",
    "before": "!G.known",
    "after": "false"
   },
   {
-   "id": "statement-removed:heli/flight.ts:391:HeliFlight.followGround:this.seated = true;",
+   "id": "statement-removed:heli/flight.ts:402:HeliFlight.followGround:this.seated = true;",
    "file": "src/heli/flight.ts",
-   "line": 391,
+   "line": 402,
    "op": "statement-removed",
    "before": "this.seated = true;",
    "after": ";"
   },
   {
-   "id": "statement-removed:heli/flight.ts:392:HeliFlight.followGround:this.onGround = true;",
+   "id": "statement-removed:heli/flight.ts:403:HeliFlight.followGround:this.onGround = true;",
    "file": "src/heli/flight.ts",
-   "line": 392,
+   "line": 403,
    "op": "statement-removed",
    "before": "this.onGround = true;",
    "after": ";"
   },
   {
-   "id": "guard-disabled:heli/flight.ts:395:HeliFlight.followGround:!was",
+   "id": "guard-disabled:heli/flight.ts:406:HeliFlight.followGround:!was",
    "file": "src/heli/flight.ts",
-   "line": 395,
+   "line": 406,
    "op": "guard-disabled",
    "before": "!was",
    "after": "false"
   },
   {
-   "id": "guard-disabled:heli/flight.ts:400:HeliFlight.followGround:a",
+   "id": "guard-disabled:heli/flight.ts:411:HeliFlight.followGround:a",
    "file": "src/heli/flight.ts",
-   "line": 400,
+   "line": 411,
    "op": "guard-disabled",
    "before": "a",
    "after": "false"
   },
   {
-   "id": "statement-removed:heli/flight.ts:400:HeliFlight.followGround:a[2] = a[2]! + d;",
+   "id": "statement-removed:heli/flight.ts:411:HeliFlight.followGround:a[2] = a[2]! + d;",
    "file": "src/heli/flight.ts",
-   "line": 400,
+   "line": 411,
    "op": "statement-removed",
    "before": "a[2] = a[2]! + d;",
    "after": ";"

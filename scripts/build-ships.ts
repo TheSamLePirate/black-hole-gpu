@@ -74,7 +74,8 @@ function write(name: string, m: Mesh) {
       i * 10,
     );
   new Uint32Array(buf, 40 + nv * 40, ni).set(m.idx);
-  return Bun.write(`${out}/${name}.bin`, buf).then(() =>
+  // (gzipped: read by ship.ts loadTraffic's `inflated` — two thirds lighter, the same bytes)
+  return Bun.write(`${out}/${name}.bin`, Bun.gzipSync(new Uint8Array(buf), { level: 9 })).then(() =>
     console.log(
       `${name}: ${nv} vertices, ${ni / 3} triangles, ${(hi[0]! - lo[0]!).toFixed(1)} × ${(hi[1]! - lo[1]!).toFixed(1)} × ${(hi[2]! - lo[2]!).toFixed(1)} m (draught ${(-lo[1]!).toFixed(1)} m)`,
     ),

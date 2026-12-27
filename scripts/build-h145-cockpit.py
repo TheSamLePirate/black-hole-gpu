@@ -24,6 +24,7 @@ sys.path[:0] = [ROOT + "/scripts", ROOT + "/scripts/a320"]
 from fgac import read_ac  # noqa: E402
 import fgrig  # noqa: E402
 import a320.fgmesh as fgmesh  # noqa: E402
+from a320.compact import compact  # noqa: E402
 
 ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
 MOD = (ARGS[0] if ARGS else os.path.expanduser("~/Documents/DEV/fg-appareils/sources/ec145-archive")) + "/Models"
@@ -700,7 +701,7 @@ F[:, 9] = V[:, 7]
 F[:, 7] = V[:, 9] + np.clip(AO, 0, 1) * 0.999
 F[:, :3] = np.round(F[:, :3], 5)
 F[:, 3:6] = np.round(F[:, 3:6], 3)
-out += F.tobytes() + IDX.astype("<u4").tobytes()
+out += compact(F).tobytes() + IDX.astype("<u4").tobytes()
 ob = OB.astype(np.uint16).tobytes()
 out += ob + b"\0" * ((4 - len(ob) % 4) % 4)
 with open(f"{OUT}/h145-cockpit.bin", "wb") as f:

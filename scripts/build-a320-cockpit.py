@@ -33,6 +33,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT + "/scripts/a320")
 from fgac import read_ac  # noqa: E402
 import fgrig  # noqa: E402
+from compact import compact  # noqa: E402
 from fgmesh import bake_ao, dedupe, triangles  # noqa: E402
 
 argv = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
@@ -492,7 +493,7 @@ V[:, 3:6] = V_N
 V[:, 6] = V_M
 V[:, 7] = V_PT + np.clip(AO, 0, 1) * 0.999
 V[:, 8:10] = V_UV
-out += V.tobytes() + IDX.tobytes()
+out += compact(V).tobytes() + IDX.tobytes()
 ob = OB.astype(np.uint16).tobytes()
 ob += b"\0" * ((4 - len(ob) % 4) % 4)
 out += ob

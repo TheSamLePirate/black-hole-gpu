@@ -118,6 +118,8 @@ describe("placed by the game's tools", () => {
     c.heliTake({ ...pose(g, -4, 0, now) });
     s = api.state()!;
     expect([s.onGround, Math.abs(s.agl) < 0.1]).toEqual([true, true]);
+    // (the view with it at once, the time held or not)
+    expect(viewOff(run)).toBeLessThan(1.2);
     c.heliTake({ ...pose(g, 300, 50, now), landed: {} });
     expect(api.state()!.onGround).toBe(true);
     c.heliTake({ ...pose(g, 300, 50, now) });

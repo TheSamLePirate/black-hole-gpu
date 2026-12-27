@@ -13,7 +13,8 @@ const simplify: Simplify = (ix, pos, e, prune) =>
   MeshoptSimplifier.simplify(ix, pos, 3, 0, e, prune ? ["LockBorder", "ErrorAbsolute", "Prune"] : ["LockBorder", "ErrorAbsolute"]);
 
 async function trafficMesh(name: string) {
-  const buf = await Bun.file(`assets/traffic/${name}.bin`).arrayBuffer();
+  const file = new Uint8Array(await Bun.file(`assets/traffic/${name}.bin`).arrayBuffer());
+  const buf = new Uint8Array(file[0] === 0x1f ? gunzipSync(file) : file).buffer; // (the ships' are stored gzipped)
   expect(new TextDecoder().decode(new Uint8Array(buf, 0, 4))).toBe("TRFC");
   const u = new Uint32Array(buf, 0, 4);
   const nv = u[2]!,

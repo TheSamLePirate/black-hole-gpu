@@ -1513,8 +1513,21 @@ const HELI_DOMAIN: Domain = {
     "heli/afcs.ts (its laws, the hands on its autopilot), heli/nav.ts goStep (where it flies itself), heli/systems.ts (its current, its fuel, its " +
     "lamps), heli/deck.ts (its cockpit's controls), heli/du/pages.ts (its displays' keys)",
   threshold: 0.9,
+  equivalent: {
+    "comparison-flipped:controller/heliflight.ts:238":
+      "a strictness flip against a continuous height (3 m over the ground): only an exact tie differs",
+    "comparison-flipped:controller/heliflight.ts:443": "a door is asked open or shut, 1 or 0: never the half it is compared with",
+  },
   verify: [
-    ["bun", "test", "tests/heli-laws.test.ts", "tests/heli-game.test.ts", "tests/heli-nav.test.ts", "tests/heli-systems.test.ts"],
+    [
+      "bun",
+      "test",
+      "tests/heli-laws.test.ts",
+      "tests/heli-game.test.ts",
+      "tests/heli-nav.test.ts",
+      "tests/heli-systems.test.ts",
+      "tests/heli-deck.test.ts",
+    ],
     ["bun", "test", "tests/heli-flight.test.ts"],
     ["env", "HELI_DEPTH=3", "bun", "test", "tests/verify/heli-explore.test.ts"],
   ],
