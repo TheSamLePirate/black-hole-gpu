@@ -249,6 +249,23 @@ export const CURRENT_SIM_GRAPH: SimGraph = {
       bhReachable: true,
       note: "TARS starts no room match, for any craft (as for the planes): its tars flag is the drone's own tool",
     },
+    // ── Domain 1c: the helicopters (PLAN-NAVETTE-HELICOPTERES H2, 27 Dec 2026) ───
+    {
+      id: "he-afcs",
+      domain: "aircraft",
+      label: "Helicopter — its control system's four ways, the place and the height held, its engines, set down again",
+      file: "src/controller/heliflight.ts",
+      anchor: "function heliMode",
+      states: ["none", "left", "gtc", "att", "sas", "off", "lost"],
+      crafts: ["h145"],
+      mustClearOnRelease: true,
+      release: { test: "tests/verify/heli-explore.test.ts", invariant: "HELI-3:BACKSPACE" },
+      mustResetOnVesselSwitch: true,
+      vesselSwitch: { test: "tests/verify/heli-explore.test.ts", invariant: "HELI-4:ISOLATION" },
+      guard: { test: "tests/verify/heli-explore.test.ts", invariant: "HELI-4:ISOLATION" },
+      tarsReachable: true,
+      bhReachable: true,
+    },
     // ── Domain 2: Spacecraft (Ranger, Lander, Endurance) ────────────────────
     {
       id: "sc-pilot-holds",

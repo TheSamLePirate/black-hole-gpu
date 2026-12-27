@@ -7,6 +7,7 @@ import type { FlightInfo } from "../../controller/telemetry";
 import { BODY_NAMES } from "../../targeting";
 import { t, tf } from "../../i18n";
 import { CHECKLISTS, type FailureKind } from "../../game/systems";
+import { LIMITS } from "../../heli/h145";
 
 /** Why each failure shows (its symptoms). */
 const SYS_WHY: Record<FailureKind, string> = {
@@ -274,6 +275,35 @@ function helpOf(id: string): { why: string; todo: string } {
       return { why: t("The landing gear is hit: it no longer moves."), todo: t("Up: a belly landing on a long runway, or eject.") };
     case "dmg-g":
       return { why: t("The structure is hit: it bears less load."), todo: t("No hard turns: the load limit is lowered.") };
+    case "heli-lost":
+      return { why: t("The helicopter struck the ground."), todo: t("⇧X sets it down again where it took off.") };
+    case "heli-rotor":
+      return {
+        why: t("The rotor turns too slowly: the engines give less than its blades take, or none — its lift goes, its blades cone up."),
+        todo: t("Lower the lever at once; engines out, keep 120 km/h ahead: the air driven up through the disc turns it."),
+      };
+    case "heli-ring":
+      return {
+        why: t("It sinks into its own wash: the air goes round through the rotor, more power only makes it sink faster."),
+        todo: t("Stick ahead or aside to fly out of it, the lever down a little; then climb."),
+      };
+    case "heli-dead":
+      return {
+        why: t("No engine turns the rotor: only the air going up through it does."),
+        todo: t("Lever down, 120 km/h ahead; near the ground raise the nose to slow down, then the lever to cushion the touch."),
+      };
+    case "heli-oei":
+      return {
+        why: t("One engine only: enough to fly level, not to hover this heavy."),
+        todo: t("Keep 120 km/h, land on a runway with some speed ahead."),
+      };
+    case "heli-torque":
+      return {
+        why: t("The engines give more than their gearbox may take for long."),
+        todo: t("Ease the lever down until the torque is under its limit."),
+      };
+    case "heli-fuel":
+      return { why: t("The supply tanks are being drawn: some ten minutes left."), todo: t("Land now, anywhere flat.") };
     case "wheels":
       return { why: t("Rolling on the ground."), todo: t("Keep straight; the brakes come once the nose wheel is down.") };
     case "landed":
@@ -290,7 +320,7 @@ export type AlertInput = Pick<
   FlightInfo,
   "path" | "landed" | "surface" | "air" | "ergo" | "region" | "r" | "photon" | "isco" | "auto" | "target" | "engine"
 > &
-  Partial<Pick<FlightInfo, "vessel" | "spaceGuard" | "ring" | "systems" | "damage" | "launch">> & {
+  Partial<Pick<FlightInfo, "vessel" | "spaceGuard" | "ring" | "systems" | "damage" | "launch" | "heli">> & {
     status?: { soi: string; status: string } | null;
     landedOn?: FlightInfo["landedOn"];
     /** the time running */
@@ -307,9 +337,29 @@ const fBar = (pa: number) => `${(pa / 1e5).toFixed(0)} bar`;
 
 const RANK: Record<AlertLevel, number> = { warning: 0, caution: 1, advisory: 2 };
 
+/** A helicopter's (heli/h145.ts LIMITS): its rotor slowed, its own ring under it, its torque over its limit, an engine out, its fuel. */
+function heliAlerts(h: NonNullable<AlertInput["heli"]>, add: (id: string, level: AlertLevel, text: string) => void) {
+  const flying = !h.onGround && !h.lost;
+  const on = h.engines.filter(Boolean).length;
+  if (h.lost) return add("heli-lost", "warning", t("LOST — ⇧X: SET DOWN AGAIN"));
+  if (flying && h.nr < (on ? LIMITS.nrMin : LIMITS.nrOffMin)) add("heli-rotor", "warning", tf("LOW ROTOR {0} %", Math.round(h.nr * 100)));
+  if (flying && h.ring > 0.45) add("heli-ring", "warning", t("VORTEX RING"));
+  if (flying && on === 0) add("heli-dead", "warning", t("BOTH ENGINES OUT — AUTOROTATE"));
+  else if (on === 1) add("heli-oei", "caution", tf("ENGINE {0} OUT", h.engines[0] ? 2 : 1));
+  if (flying && on > 0 && h.over > 1.04) add("heli-torque", "caution", tf("TORQUE {0} %", Math.round(Math.max(...h.torque) * 100)));
+  if (h.fuel < 48) add("heli-fuel", h.fuel <= 0 ? "warning" : "caution", tf("LOW FUEL {0} kg", Math.round(h.fuel)));
+}
+
 export function alertsOf(i: AlertInput): Alert[] {
   const out: Alert[] = [];
   const add = (id: string, level: AlertLevel, text: string) => out.push({ id, level, text, ...helpOf(id) });
+  // (a helicopter: its own only — no orbit, no heat shield, no wing)
+  if (i.heli) {
+    heliAlerts(i.heli, add);
+    if (i.heli.onGround && !out.length) add("landed", "advisory", t("LANDED"));
+    if (!i.animate) add("paused", "advisory", t("PAUSED"));
+    return out.sort((a, b) => RANK[a.level] - RANK[b.level]);
+  }
   const nm = (b: string) => (b === "star" ? t("THE STAR") : ((BODY_NAMES as Record<string, string>)[b] ?? b).toUpperCase());
   const p = i.path;
   if (p?.fate === "horizon") add("horizon", "warning", tf("COLLISION COURSE — HORIZON IN {0}", i.fmtM(p.pts.length * p.dt).toUpperCase()));

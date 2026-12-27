@@ -118,6 +118,16 @@ export const CREDITS: CreditSection[] = [
         readme: "assets/shuttle/README.md",
       },
       {
+        what: {
+          fr: "Hélicoptère H145 — l'EC145 de FlightGear : sa cellule, sa cabine, son poste ; rotor à cinq pales, Fenestron et livrée refaits",
+          en: "H145 helicopter — FlightGear's EC145: its hull, its cabin, its cockpit; the five-blade rotor, the Fenestron and the livery made anew",
+        },
+        who: "Melchior Franz, Heiko Schulz, Maik Justus, StuartC, Martien van der P., litzi",
+        licence: "GNU GPL v2",
+        url: "https://github.com/OPEN-SOURCE-FGFS-ARCHIVE/ec145",
+        readme: "assets/h145/README.md",
+      },
+      {
         what: { fr: "CRJ900 articulé", en: "Animated CRJ900" },
         who: 'Ryan "Skyop" Miller, D-JSB, Daniel M. and FlightGear CRJ700-family contributors',
         licence: "CC BY 4.0",

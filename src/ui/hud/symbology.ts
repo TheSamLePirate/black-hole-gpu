@@ -29,6 +29,7 @@ import { drawApproach } from "../../world/approach-draw";
 import { fieldShown, fieldsNearCached } from "../../world/runways";
 import { drawApproachHud, drawSpaceHud, drawSpaceScope, type ApproachHudInfo, type SpaceHudInfo } from "./kindhud";
 import { t, tf } from "../../i18n";
+import { isHeli } from "../../vessels";
 import { heldCode, keyLabel, layout } from "../../input/bindings";
 
 /** The phase lets this element show (hud/declutter.ts — none given: all). */
@@ -874,7 +875,7 @@ export function drawSymbology(F: SymFrame) {
       {
         radar: i.surface.alt,
         vs: i.surface.vVert,
-        gear: i.gear ?? null,
+        gear: isHeli(s.vessel) ? null : (i.gear ?? null),
         el: mls?.elIn ? mls.el : null,
         az: mls?.azIn ? mls.az : null,
         landed: !!i.surface.landed,

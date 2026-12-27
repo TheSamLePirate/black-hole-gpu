@@ -10549,6 +10549,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
           s.vessel === "shuttle" && this.shuttlePose
             ? { ...this.shuttlePose, props: { ...this.shuttlePose.props, ...this.shuttleForce } }
             : null,
+        heli: s.vessel === "h145" ? this.heliPose : null,
         a320Deck: s.vessel === "a320" && this.a320Deck ? { ...this.a320Deck, ...this.a320Force } : null,
         shuttleDeck: s.vessel === "shuttle" ? this.shuttleDeck : null,
         cabin: lampsOf(s, this.cockpitGlow),
@@ -10906,6 +10907,8 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
   a320Pose: { props: import("./a320/rig").Props; spins: import("./a320/rig").Props } | null = null;
   /** the flown Shuttle's (src/shuttle/pose.ts), and properties a test or a capture holds */
   shuttlePose: import("./shuttle/pose").ShuttlePose | null = null;
+  /** the flown helicopter's moving parts (src/heli/pose.ts) */
+  heliPose: import("./heli/pose").HeliPose | null = null;
   shuttleForce: import("./a320/rig").Props = {};
   /** its flight deck's properties (src/shuttle/deck.ts), while it is seen from inside */
   shuttleDeck: import("./a320/rig").Props | null = null;
@@ -11445,6 +11448,8 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     /** (DS11) its model when not its kind's: another's drone, its airframe's (controller/netcraft.ts droneMeshKey) */
     mesh?: ShipMeshId;
     jet?: F35Pose;
+    /** a helicopter's blades, its doors */
+    heli?: import("./heli/pose").HeliPose;
     thrust?: { throttle: number; boost: number; air: number };
   }[] = [];
 
@@ -11500,6 +11505,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
           t: [o.rel[0] + eye[0], o.rel[1] + eye[1], o.rel[2] + eye[2]] as Vec3,
           shadow: Math.hypot(...o.rel) < vesselHulls[o.id].radius + vesselHulls[s.vessel].radius + 60,
           jet: o.jet,
+          heli: o.heli,
           thrust: o.thrust,
           far: true,
         }));
@@ -11530,6 +11536,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
           t,
           shadow: sep < vesselHulls[o.id].radius + vesselHulls[s.vessel].radius + 60,
           jet: o.jet,
+          heli: o.heli,
           thrust: o.thrust,
           far: true,
         };
@@ -16115,6 +16122,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     this.jetPose = old.jetPose;
     this.a320Pose = old.a320Pose;
     this.shuttlePose = old.shuttlePose;
+    this.heliPose = old.heliPose;
     this.shuttleDeck = old.shuttleDeck;
     this.a320Deck = old.a320Deck;
     this.prof.enabled = old.prof.enabled;

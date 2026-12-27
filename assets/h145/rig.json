@@ -1,0 +1,895 @@
+{
+ "nodes": [
+  {
+   "type": "spin",
+   "parent": -1,
+   "objects": [
+    "rotor"
+   ],
+   "prop": "h145/rotor",
+   "factor": 1.0,
+   "offset": 0.0,
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "center": [
+    0.0,
+    0.85,
+    0.0
+   ]
+  },
+  {
+   "type": "select",
+   "parent": 0,
+   "objects": [
+    "blades"
+   ],
+   "cond": [
+    "not",
+    [
+     "greater-than",
+     [
+      "prop",
+      "h145/disc"
+     ],
+     [
+      "val",
+      0.5
+     ]
+    ]
+   ]
+  },
+  {
+   "type": "rotate",
+   "parent": 1,
+   "objects": [
+    "flap-0"
+   ],
+   "prop": "h145/flap-0",
+   "factor": 1.0,
+   "offset": 0.0,
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "center": [
+    0.0,
+    2.68,
+    0.54
+   ]
+  },
+  {
+   "type": "rotate",
+   "parent": 2,
+   "objects": [
+    "pitch-0"
+   ],
+   "prop": "h145/pitch-0",
+   "factor": 1.0,
+   "offset": 0.0,
+   "axis": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "center": [
+    0.0,
+    2.68,
+    0.0
+   ]
+  },
+  {
+   "type": "rotate",
+   "parent": 1,
+   "objects": [
+    "flap-1"
+   ],
+   "prop": "h145/flap-1",
+   "factor": 1.0,
+   "offset": 0.0,
+   "axis": [
+    -0.309017,
+    0.0,
+    0.951057
+   ],
+   "center": [
+    0.513571,
+    2.68,
+    0.166869
+   ]
+  },
+  {
+   "type": "rotate",
+   "parent": 4,
+   "objects": [
+    "pitch-1"
+   ],
+   "prop": "h145/pitch-1",
+   "factor": 1.0,
+   "offset": 0.0,
+   "axis": [
+    0.951057,
+    0.0,
+    0.309017
+   ],
+   "center": [
+    0.0,
+    2.68,
+    0.0
+   ]
+  },
+  {
+   "type": "rotate",
+   "parent": 1,
+   "objects": [
+    "flap-2"
+   ],
+   "prop": "h145/flap-2",
+   "factor": 1.0,
+   "offset": 0.0,
+   "axis": [
+    0.809017,
+    0.0,
+    0.587785
+   ],
+   "center": [
+    0.317404,
+    2.68,
+    -0.436869
+   ]
+  },
+  {
+   "type": "rotate",
+   "parent": 6,
+   "objects": [
+    "pitch-2"
+   ],
+   "prop": "h145/pitch-2",
+   "factor": 1.0,
+   "offset": 0.0,
+   "axis": [
+    0.587785,
+    0.0,
+    -0.809017
+   ],
+   "center": [
+    0.0,
+    2.68,
+    0.0
+   ]
+  },
+  {
+   "type": "rotate",
+   "parent": 1,
+   "objects": [
+    "flap-3"
+   ],
+   "prop": "h145/flap-3",
+   "factor": 1.0,
+   "offset": 0.0,
+   "axis": [
+    0.809017,
+    0.0,
+    -0.587785
+   ],
+   "center": [
+    -0.317404,
+    2.68,
+    -0.436869
+   ]
+  },
+  {
+   "type": "rotate",
+   "parent": 8,
+   "objects": [
+    "pitch-3"
+   ],
+   "prop": "h145/pitch-3",
+   "factor": 1.0,
+   "offset": 0.0,
+   "axis": [
+    -0.587785,
+    0.0,
+    -0.809017
+   ],
+   "center": [
+    0.0,
+    2.68,
+    0.0
+   ]
+  },
+  {
+   "type": "rotate",
+   "parent": 1,
+   "objects": [
+    "flap-4"
+   ],
+   "prop": "h145/flap-4",
+   "factor": 1.0,
+   "offset": 0.0,
+   "axis": [
+    -0.309017,
+    0.0,
+    -0.951057
+   ],
+   "center": [
+    -0.513571,
+    2.68,
+    0.166869
+   ]
+  },
+  {
+   "type": "rotate",
+   "parent": 10,
+   "objects": [
+    "pitch-4"
+   ],
+   "prop": "h145/pitch-4",
+   "factor": 1.0,
+   "offset": 0.0,
+   "axis": [
+    -0.951057,
+    0.0,
+    0.309017
+   ],
+   "center": [
+    0.0,
+    2.68,
+    0.0
+   ]
+  },
+  {
+   "type": "rotate",
+   "parent": -1,
+   "objects": [
+    "tilt-fore"
+   ],
+   "prop": "h145/tilt-fore",
+   "factor": 1.0,
+   "offset": 0.0,
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "center": [
+    0.0,
+    2.68,
+    0.0
+   ]
+  },
+  {
+   "type": "rotate",
+   "parent": 12,
+   "objects": [
+    "tilt-left"
+   ],
+   "prop": "h145/tilt-left",
+   "factor": 1.0,
+   "offset": 0.0,
+   "axis": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "center": [
+    0.0,
+    2.68,
+    0.0
+   ]
+  },
+  {
+   "type": "spin",
+   "parent": 13,
+   "objects": [
+    "disc"
+   ],
+   "prop": "h145/rotor",
+   "factor": 1.0,
+   "offset": 0.0,
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "center": [
+    0.0,
+    0.85,
+    0.0
+   ]
+  },
+  {
+   "type": "select",
+   "parent": 14,
+   "objects": [
+    "disc"
+   ],
+   "cond": [
+    "greater-than",
+    [
+     "prop",
+     "h145/disc"
+    ],
+    [
+     "val",
+     0.5
+    ]
+   ]
+  },
+  {
+   "type": "rotate",
+   "parent": -1,
+   "objects": [
+    "swash-fore"
+   ],
+   "prop": "h145/swash-fore",
+   "factor": 1.0,
+   "offset": 0.0,
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "center": [
+    0.0,
+    2.45,
+    0.0
+   ]
+  },
+  {
+   "type": "rotate",
+   "parent": 16,
+   "objects": [
+    "swash-left"
+   ],
+   "prop": "h145/swash-left",
+   "factor": 1.0,
+   "offset": 0.0,
+   "axis": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "center": [
+    0.0,
+    2.45,
+    0.0
+   ]
+  },
+  {
+   "type": "translate",
+   "parent": 17,
+   "objects": [
+    "swash-up"
+   ],
+   "prop": "h145/swash-up",
+   "factor": 1.0,
+   "offset": 0.0,
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ]
+  },
+  {
+   "type": "spin",
+   "parent": 18,
+   "objects": [
+    "swash-spin"
+   ],
+   "prop": "h145/rotor",
+   "factor": 1.0,
+   "offset": 0.0,
+   "axis": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "center": [
+    0.0,
+    0.85,
+    0.0
+   ]
+  },
+  {
+   "type": "spin",
+   "parent": -1,
+   "objects": [
+    "fan"
+   ],
+   "prop": "h145/fan",
+   "factor": 1.0,
+   "offset": 0.0,
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "center": [
+    -0.088,
+    1.858,
+    -6.748
+   ]
+  },
+  {
+   "type": "select",
+   "parent": 20,
+   "objects": [
+    "fan-blades"
+   ],
+   "cond": [
+    "not",
+    [
+     "greater-than",
+     [
+      "prop",
+      "h145/fan-disc"
+     ],
+     [
+      "val",
+      0.5
+     ]
+    ]
+   ]
+  },
+  {
+   "type": "select",
+   "parent": 20,
+   "objects": [
+    "fan-disc"
+   ],
+   "cond": [
+    "greater-than",
+    [
+     "prop",
+     "h145/fan-disc"
+    ],
+    [
+     "val",
+     0.5
+    ]
+   ]
+  },
+  {
+   "type": "rotate",
+   "parent": -1,
+   "objects": [
+    "frontL"
+   ],
+   "prop": "h145/door-frontL",
+   "factor": 70.0,
+   "offset": 0.0,
+   "axis": [
+    0.0,
+    0.835876,
+    -0.548918
+   ],
+   "center": [
+    0.866,
+    1.538,
+    2.311
+   ]
+  },
+  {
+   "type": "translate",
+   "parent": -1,
+   "objects": [
+    "slide-outL"
+   ],
+   "prop": "h145/door-slideL",
+   "factor": 1.0,
+   "offset": 0.0,
+   "axis": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "table": [
+    [
+     0,
+     0
+    ],
+    [
+     0.12,
+     0.07
+    ],
+    [
+     1,
+     0.07
+    ]
+   ]
+  },
+  {
+   "type": "translate",
+   "parent": 24,
+   "objects": [
+    "slideL"
+   ],
+   "prop": "h145/door-slideL",
+   "factor": 1.0,
+   "offset": 0.0,
+   "axis": [
+    0.0,
+    -0.049938,
+    -0.998752
+   ],
+   "table": [
+    [
+     0,
+     0
+    ],
+    [
+     0.1,
+     0
+    ],
+    [
+     1,
+     1.2
+    ]
+   ]
+  },
+  {
+   "type": "rotate",
+   "parent": -1,
+   "objects": [
+    "rearL"
+   ],
+   "prop": "h145/door-rearL",
+   "factor": 100.0,
+   "offset": 0.0,
+   "axis": [
+    0.07146,
+    -0.803379,
+    0.591165
+   ],
+   "center": [
+    0.827,
+    0.702,
+    -0.979
+   ]
+  },
+  {
+   "type": "rotate",
+   "parent": -1,
+   "objects": [
+    "frontR"
+   ],
+   "prop": "h145/door-frontR",
+   "factor": 70.0,
+   "offset": 0.0,
+   "axis": [
+    0.0,
+    -0.835876,
+    0.548918
+   ],
+   "center": [
+    -0.866,
+    1.538,
+    2.311
+   ]
+  },
+  {
+   "type": "translate",
+   "parent": -1,
+   "objects": [
+    "slide-outR"
+   ],
+   "prop": "h145/door-slideR",
+   "factor": 1.0,
+   "offset": 0.0,
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "table": [
+    [
+     0,
+     0
+    ],
+    [
+     0.12,
+     0.07
+    ],
+    [
+     1,
+     0.07
+    ]
+   ]
+  },
+  {
+   "type": "translate",
+   "parent": 28,
+   "objects": [
+    "slideR"
+   ],
+   "prop": "h145/door-slideR",
+   "factor": 1.0,
+   "offset": 0.0,
+   "axis": [
+    0.0,
+    -0.049938,
+    -0.998752
+   ],
+   "table": [
+    [
+     0,
+     0
+    ],
+    [
+     0.1,
+     0
+    ],
+    [
+     1,
+     1.2
+    ]
+   ]
+  },
+  {
+   "type": "rotate",
+   "parent": -1,
+   "objects": [
+    "rearR"
+   ],
+   "prop": "h145/door-rearR",
+   "factor": 100.0,
+   "offset": 0.0,
+   "axis": [
+    0.07146,
+    0.803379,
+    -0.591165
+   ],
+   "center": [
+    -0.827,
+    0.702,
+    -0.979
+   ]
+  },
+  {
+   "type": "rotate",
+   "parent": -1,
+   "objects": [
+    "pedalsL"
+   ],
+   "prop": "h145/pedal",
+   "factor": 20.0,
+   "offset": 0.0,
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "center": [
+    0.0,
+    0.616,
+    3.017
+   ]
+  },
+  {
+   "type": "rotate",
+   "parent": -1,
+   "objects": [
+    "pedalsR"
+   ],
+   "prop": "h145/pedal",
+   "factor": -20.0,
+   "offset": 0.0,
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "center": [
+    0.0,
+    0.616,
+    3.017
+   ]
+  },
+  {
+   "type": "rotate",
+   "parent": -1,
+   "objects": [
+    "landing-light"
+   ],
+   "prop": "h145/landing-light",
+   "factor": -80.0,
+   "offset": 0.0,
+   "axis": [
+    -1.0,
+    0.0,
+    0.0
+   ],
+   "center": [
+    -0.26,
+    0.146,
+    2.376
+   ]
+  }
+ ],
+ "lamps": [
+  {
+   "kind": "nav",
+   "colour": "green",
+   "p": [
+    -1.325,
+    1.605,
+    -5.2
+   ]
+  },
+  {
+   "kind": "nav",
+   "colour": "red",
+   "p": [
+    1.325,
+    1.605,
+    -5.2
+   ]
+  },
+  {
+   "kind": "nav",
+   "colour": "white",
+   "p": [
+    0.026,
+    2.14,
+    -7.66
+   ]
+  },
+  {
+   "kind": "beacon",
+   "colour": "red",
+   "p": [
+    0.045,
+    3.66,
+    -7.07
+   ]
+  },
+  {
+   "kind": "strobe",
+   "colour": "white",
+   "p": [
+    -0.87,
+    0.867,
+    -0.97
+   ]
+  },
+  {
+   "kind": "strobe",
+   "colour": "white",
+   "p": [
+    0.87,
+    0.867,
+    -0.97
+   ]
+  },
+  {
+   "kind": "landing",
+   "colour": "white",
+   "p": [
+    -0.26,
+    0.12,
+    2.25
+   ],
+   "node": 33
+  },
+  {
+   "kind": "taxi",
+   "colour": "white",
+   "p": [
+    0.0,
+    0.35,
+    3.2
+   ]
+  }
+ ],
+ "swatches": [
+  [
+   204,
+   204,
+   204
+  ],
+  [
+   38,
+   38,
+   38
+  ],
+  [
+   255,
+   255,
+   255
+  ],
+  [
+   12,
+   12,
+   12
+  ],
+  [
+   26,
+   26,
+   26
+  ],
+  [
+   136,
+   136,
+   136
+  ],
+  [
+   38,
+   40,
+   42
+  ],
+  [
+   107,
+   110,
+   112
+  ],
+  [
+   22,
+   22,
+   22
+  ],
+  [
+   0,
+   0,
+   0
+  ],
+  [
+   31,
+   31,
+   31
+  ],
+  [
+   11,
+   11,
+   11
+  ],
+  [
+   133,
+   133,
+   133
+  ],
+  [
+   8,
+   8,
+   8
+  ],
+  [
+   61,
+   61,
+   61
+  ],
+  [
+   24,
+   24,
+   24
+  ],
+  [
+   174,
+   174,
+   174
+  ],
+  [
+   51,
+   54,
+   59
+  ],
+  [
+   18,
+   18,
+   19
+  ],
+  [
+   199,
+   26,
+   13
+  ],
+  [
+   33,
+   33,
+   36
+  ]
+ ]
+}

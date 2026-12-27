@@ -129,19 +129,19 @@ export function toEcef(a: Anchor, p: ArrayLike<number>): Vec3 {
   ];
 }
 /** a direction ECEF → local ENU */
-const dirToLocal = (a: Anchor, d: ArrayLike<number>): Vec3 => [
+export const dirToLocal = (a: Anchor, d: ArrayLike<number>): Vec3 => [
   a.e[0] * d[0]! + a.e[1] * d[1]! + a.e[2] * d[2]!,
   a.n[0] * d[0]! + a.n[1] * d[1]! + a.n[2] * d[2]!,
   a.u[0] * d[0]! + a.u[1] * d[1]! + a.u[2] * d[2]!,
 ];
-const dirToEcef = (a: Anchor, d: ArrayLike<number>): Vec3 => [
+export const dirToEcef = (a: Anchor, d: ArrayLike<number>): Vec3 => [
   a.e[0] * d[0]! + a.n[0] * d[1]! + a.u[0] * d[2]!,
   a.e[1] * d[0]! + a.n[1] * d[1]! + a.u[1] * d[2]!,
   a.e[2] * d[0]! + a.n[2] * d[1]! + a.u[2] * d[2]!,
 ];
 
 /** Hamilton product a ⊗ b (w, x, y, z) */
-function qmul(a: ArrayLike<number>, b: ArrayLike<number>, out: Float64Array): Float64Array {
+export function qmul(a: ArrayLike<number>, b: ArrayLike<number>, out: Float64Array): Float64Array {
   const [aw, ax, ay, az] = [a[0]!, a[1]!, a[2]!, a[3]!];
   const [bw, bx, by, bz] = [b[0]!, b[1]!, b[2]!, b[3]!];
   out[0] = aw * bw - ax * bx - ay * by - az * bz;
@@ -152,7 +152,7 @@ function qmul(a: ArrayLike<number>, b: ArrayLike<number>, out: Float64Array): Fl
 }
 
 /** The rotation between two anchors' local frames as a quaternion (old local → new local). */
-function frameChange(from: Anchor, to: Anchor): Float64Array {
+export function frameChange(from: Anchor, to: Anchor): Float64Array {
   // columns: the old axes expressed in the new frame
   const ex = dirToLocal(to, from.e);
   const ny = dirToLocal(to, from.n);

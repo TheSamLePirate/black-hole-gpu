@@ -17,9 +17,9 @@ import "./a320/aero";
 import "./shuttle/aero";
 import { PLUMES } from "./shuttle/propulsion";
 
-export type VesselId = "ranger" | "lander" | "endurance" | "shuttle" | "f35" | "a320" | "drone";
+export type VesselId = "ranger" | "lander" | "endurance" | "shuttle" | "f35" | "a320" | "h145" | "drone";
 /** the craft offered to the player (the flown drone joins them once it flies in the game: PLAN-DRONE-SIM-AAA DS2b) */
-export const VESSEL_IDS: VesselId[] = ["ranger", "lander", "endurance", "shuttle", "f35", "a320"];
+export const VESSEL_IDS: VesselId[] = ["ranger", "lander", "endurance", "shuttle", "f35", "a320", "h145"];
 /** The aircraft: only where they are flown — put on a runway when chosen (controller/fleet.ts). */
 export type AircraftId = "f35" | "a320";
 export const isAircraft = (id: VesselId): id is AircraftId => id === "f35" || id === "a320";
@@ -27,9 +27,15 @@ export const isAircraft = (id: VesselId): id is AircraftId => id === "f35" || id
  *  controller (Betaflight's), put on the ground where it is chosen. */
 export type DroneCraftId = "drone";
 export const isDroneCraft = (id: VesselId): id is DroneCraftId => id === "drone";
+/** The helicopters (docs/PLAN-NAVETTE-HELICOPTERES.md, H0–H8): their own flight (src/heli/flight.ts, controller/heliflight.ts), on the
+ *  Earth, set down on the ground or a pad where they are chosen. */
+export type HeliId = "h145";
+export const isHeli = (id: VesselId): id is HeliId => id === "h145";
+/** The craft whose flight is their own model in the Earth's frame, on its ground: found nowhere else, dropped when left. */
+export const isLocalFlyer = (id: VesselId): id is DroneCraftId | HeliId => isDroneCraft(id) || isHeli(id);
 /** The spacecraft: the fleet near the Earth, always somewhere (fleet.ts fleetStart). */
-export type SpacecraftId = Exclude<VesselId, AircraftId | DroneCraftId>;
-export const isSpacecraft = (id: VesselId): id is SpacecraftId => !isAircraft(id) && !isDroneCraft(id);
+export type SpacecraftId = Exclude<VesselId, AircraftId | DroneCraftId | HeliId>;
+export const isSpacecraft = (id: VesselId): id is SpacecraftId => !isAircraft(id) && !isDroneCraft(id) && !isHeli(id);
 /** The craft that fly as aeroplanes in the air (the plane law by default, a runway's take-off and landing). */
 export const isPlane = (id: VesselId) => id === "ranger" || id === "shuttle" || isAircraft(id);
 /** The orbit about a craft (the « around » view): its least distance [m] — a spacecraft's 12 m, the drone's 0.4 m (DS2d). */
@@ -779,6 +785,63 @@ export const VESSELS: Record<VesselId, VesselDef> = {
       belly: { eye: [0.4, -0.5, 2], aim: [0.1, -0.2, 30] },
       rear: { eye: [0, 4.5, 30], aim: [0, 2.6, -10] },
       dock: { eye: [0.45, 3.22, 16.193], aim: [0.45, -6.13, 60.193] },
+    },
+  },
+  // the H145 (assets/h145: scripts/build-h145.py — 11.7 m long, a rotor of 10.8 m, its skids 0.44 m under y = 0, its mast at z = 0): empty with
+  // its crew 2.1 t, half its fuel, four aboard; its flight is its own (src/heli/h145.ts) — the generic model's figures below for what
+  // reads them (a stand-in's, the map's)
+  h145: {
+    id: "h145",
+    name: "H145",
+    callsign: "Kerr Rescue",
+    mass: 3050,
+    fuelKg: 360,
+    accel: 1,
+    slThrust: 1,
+    spool: 0.4,
+    gyr: 1.7,
+    rg: [1.74, 1.61, 0.87],
+    tank: [0, 0.2, -0.2],
+    agility: 1,
+    com: [0, 0.93, -0.09],
+    centre: [0, 1.3, -1.2],
+    viewDist: 22,
+    ports: [],
+    lands: true,
+    jets: [],
+    flame: 0,
+    flies: false,
+    aero: {
+      area: [14, 9, 4.2],
+      cdA0: 2.1,
+      cp: [
+        [0, 1, -0.5],
+        [0, 1, -0.5],
+        [0, 1, 0],
+      ],
+      cw: [0, 1, -0.5],
+      curve: [0, 0.2, 0.6],
+      damp: [2, 2, 0.5],
+      len: 11.69,
+      noseR: 0.8,
+      shield: null,
+      hull: { tMax: 400, cap: 5e3, eps: 0.85 },
+      pMax: 5e5,
+      gMax: 4,
+      ctrl: [0.05, 0.07, 0.3],
+    },
+    mounts: {
+      // (the pilot's eyes, the right seat; 9° down: the panel under the horizon)
+      cockpit: { eye: [-0.385, 1.5, 2.02], aim: [-0.385, 0, 11.5] },
+      cabin: { eye: [0, 1.35, 0.3], aim: [0, 1.2, 10] },
+      quarter: { eye: [9, 3.6, -10], aim: [-1, 1.2, 2.5] },
+      chase: { eye: [0, 5, -19], aim: [0, 1.6, 8] },
+      dorsal: { eye: [0, 3.4, -5.2], aim: [0, 1.6, 12] },
+      // (on the left skid's step, forward along the hull)
+      wing: { eye: [1.75, 0.75, -1.9], aim: [0.9, 0.7, 6] },
+      belly: { eye: [0.35, -0.2, 1.6], aim: [0.1, -0.9, 12] },
+      rear: { eye: [0, 2.2, 13], aim: [0, 1.3, -4] },
+      dock: { eye: [-0.385, 1.5, 2.02], aim: [-0.385, 0, 11.5] },
     },
   },
   drone: droneDef(),

@@ -81,9 +81,18 @@ import shuttleDeckBin from "../assets/shuttle/shuttle-cockpit.bin";
 import shuttleDeck0 from "../assets/shuttle/shuttle-cockpit-0.ktx2";
 import shuttleDeck1 from "../assets/shuttle/shuttle-cockpit-1.ktx2";
 import { bayDark, CHUTE_AT, restShuttle, type ShuttlePose } from "./shuttle/pose";
+import h145Bin from "../assets/h145/h145.bin";
+import h145Albedo0 from "../assets/h145/h145-albedo-0.ktx2";
+import h145Albedo1 from "../assets/h145/h145-albedo-1.ktx2";
+import h145Albedo2 from "../assets/h145/h145-albedo-2.ktx2";
+import h145Normal0 from "../assets/h145/h145-normal-0.ktx2";
+import h145Normal1 from "../assets/h145/h145-normal-1.ktx2";
+import h145Normal2 from "../assets/h145/h145-normal-2.ktx2";
+import { type HeliPose, restHeli } from "./heli/pose";
 
 /** the A320 at rest (gear down, everything neutral): the others' without their own pose */
 const A320_REST = restA320();
+const HELI_REST = restHeli();
 /** the Shuttle at rest in orbit: its gear up, its bay shut */
 const SHUTTLE_REST = restShuttle(0);
 import { PCD_H, PCD_W } from "./f35/pcd-size";
@@ -366,6 +375,8 @@ export interface ShipInstance {
   a320?: { props: Props; spins: Props };
   /** a Space Shuttle's (src/shuttle/pose.ts); none: at rest, its gear up */
   shuttle?: ShuttlePose;
+  /** a helicopter's (src/heli/pose.ts); none: on the ground, stopped */
+  heli?: HeliPose;
   /** hidden where the traced image holds something nearer (default: yes) */
   far?: boolean;
   /** a carrier (docs/PLAN-AVIATION-AAA.md M2): the nearest one has the shadow map's second half — its shadow on
@@ -490,6 +501,8 @@ export interface ShipView {
   a320?: { props: Props; spins: Props } | null;
   /** the flown Space Shuttle's (src/shuttle/pose.ts) */
   shuttle?: ShuttlePose | null;
+  /** the flown helicopter's (src/heli/pose.ts) */
+  heli?: HeliPose | null;
   /** its flight deck's rig's properties (src/a320/deck.ts — drawn from inside) */
   a320Deck?: Props | null;
   /** the Shuttle's (src/shuttle/deck.ts), the same */
@@ -631,7 +644,7 @@ const isGlassTri = (idx: Uint32Array, verts: Float32Array, t: number) => Math.ro
 
 /** the A320's flight deck and its outside (the traffic's too): each its own shading pipeline (ship.wgsl DECK, HULL_A320) — the common
  *  one holds every craft's materials, paid at each pixel */
-type Family = "deck" | "a320" | "shuttle" | "shuttle-deck" | "pad";
+type Family = "deck" | "a320" | "heli" | "shuttle" | "shuttle-deck" | "pad";
 
 /** the craft with a whole flight deck of their own (src/a320/deck.ts: their mesh, their rig, their controls), loaded with their first look
  *  from inside */
@@ -1041,6 +1054,8 @@ export class ShipRenderer {
     const own: Record<Family, { label: string; constants: Record<string, number> }> = {
       deck: { label: "ship: A320 flight deck", constants: { HULL_JET: 1, DECK: 1 } },
       a320: { label: "ship: A320", constants: { HULL_A320: 1 } },
+      // (the A320's materials over its own maps: scripts/build-h145.py)
+      heli: { label: "ship: helicopter", constants: { HULL_A320: 1 } },
       shuttle: { label: "ship: Space Shuttle", constants: { HULL_SHUTTLE: 1 } },
       pad: { label: "ship: launch pad", constants: { HULL_PAD: 1 } },
       "shuttle-deck": { label: "ship: Space Shuttle flight deck", constants: { HULL_JET: 1, DECK: 1, DECK_SHUTTLE: 1 } },
@@ -2054,6 +2069,7 @@ export class ShipRenderer {
     if (id === "f35") return this.loadJet();
     if (id === "a320") return this.loadA320();
     if (id === "shuttle") return this.loadShuttle();
+    if (id === "h145") return this.loadHeli();
     // (the piloted drone — PLAN-DRONE-SIM-AAA DS2b, DS2c —: its family's model made from its airframe — drone/model.ts: the X frame
     // of a 5″, its props' dithered blur; the airframe chosen by a setting in DS6 —. Each craft named: an unknown one had fallen
     // through to the Endurance's 64 m mesh)
@@ -2245,6 +2261,66 @@ export class ShipRenderer {
     this.lodsFor(mesh, verts, idx);
     void this.loadShuttleMaps();
   }
+  /** The H145 (assets/h145/h145.bin: scripts/build-h145.py): the A320's materials over its own maps, its glass, its lenses and its rotors'
+   *  blur last; its hull for contacts without them; its maps. */
+  private heliMesh: A320Mesh | null = null;
+  private heliMaps: { albedo: GPUTexture; normal: GPUTexture } | null = null;
+  /** its parts as drawn now: its lamps ride them */
+  private heliNow: { mats: Float32Array; props: Props } | null = null;
+  private async loadHeli() {
+    const d = this.device;
+    const m = (this.heliMesh = parseA320(await this.getter(h145Bin).then(inflated)));
+    const { verts, lo, hi } = m;
+    const nv = verts.length / 10;
+    const seen = (t: number) => {
+      const k = Math.round(verts[10 * m.idx[3 * t]! + 6]!);
+      return (k >= 106 && k <= 109) || k === 116 || k === 127;
+    };
+    const idx = new Uint32Array(m.idx.length);
+    let o = 0,
+      solid = 0;
+    for (const g of [false, true])
+      for (let t = 0; t < m.idx.length / 3; t++)
+        if (seen(t) === g) {
+          idx.set(m.idx.subarray(3 * t, 3 * t + 3), 3 * o++);
+          if (!g) solid = 3 * o;
+        }
+    const pos = new Float32Array(nv * 3);
+    for (let i = 0; i < nv; i++) pos.set(verts.subarray(10 * i, 10 * i + 3), 3 * i);
+    const c: V3 = [0, 1, 2].map((j) => (lo[j]! + hi[j]!) / 2) as V3;
+    const r = Math.hypot(...sub(hi, lo)) / 2;
+    const H = vesselHulls.h145;
+    H.points = samplePoints(verts, 10, nv, 0.4);
+    H.bvh = await buildBVH(pos, idx.slice(0, solid));
+    H.radius = r + Math.hypot(...c);
+    H.lo = lo;
+    H.hi = hi;
+    const vbuf = d.createBuffer({ size: verts.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
+    d.queue.writeBuffer(vbuf, 0, verts);
+    const ibuf = d.createBuffer({ size: idx.byteLength, usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST });
+    d.queue.writeBuffer(ibuf, 0, idx);
+    const mesh: Mesh = { vbuf, ibuf, count: idx.length, solid, bound: { c, r, lo, hi }, family: "heli" };
+    mesh.cull = new ShipCull(verts, idx, solid, posedByPart);
+    this.meshes.h145 = mesh;
+    this.askFamily("heli");
+    this.glassOf(0, true);
+    this.lodsFor(mesh, verts, idx);
+    try {
+      const [albedo, normal] = await Promise.all([
+        this.craftArray([h145Albedo0, h145Albedo1, h145Albedo2], true),
+        this.craftArray([h145Normal0, h145Normal1, h145Normal2], false),
+      ]);
+      this.heliMaps = { albedo, normal };
+      this.bind();
+      this.onLoaded?.();
+    } catch (e) {
+      console.error("H145 maps:", e);
+    }
+  }
+  /** The H145's mesh and rig (null: not loaded). */
+  get heli(): A320Mesh | null {
+    return this.heliMesh;
+  }
   private shuttleMapsAsked = false;
   private partsLoading: Partial<Record<"stack" | "payload", Promise<void>>> = {};
   /** The Shuttle's tank and booster (assets/shuttle/stack.bin), or Hubble and its berth (hubble.bin — scripts/build-shuttle.py: two parts of
@@ -2339,9 +2415,7 @@ export class ShipRenderer {
 
   /** The flown A320's lamps now (src/a320/rig.ts lamps — FlightGear's light models): each on the part it rides,
    *  its beam turned with it; the wingtip's those of the fences or of the sharklets fitted. */
-  private a320Lamps(): PlacedLamp[] {
-    const m = this.a320Mesh!;
-    const now = this.a320Now;
+  private rigLamps(m: A320Mesh, now: { mats: Float32Array; props: Props } | null): PlacedLamp[] {
     const sharklets = Number(now?.props["sim/multiplay/generic/int[12]"] ?? 0) > 0.5;
     const COL: Record<string, V3> = { red: [3, 0.18, 0.09], green: [0.24, 3, 0.9], white: [2.4, 2.3, 2] };
     const out: PlacedLamp[] = [];
@@ -3021,7 +3095,14 @@ export class ShipRenderer {
   /** The hulls' bindings with a family's own maps in the A320's places (27, 28 — ship.wgsl shuttleMat; the Shuttle's deck's sheets, 27:
    *  deckMat); the A320's own until they load. */
   private familyEntries(f: Family | undefined): GPUBindGroupEntry[] {
-    const own = f === "shuttle" ? this.shuttleMaps : f === "shuttle-deck" ? { albedo: this.shuttleDeckMaps, normal: null } : null;
+    const own =
+      f === "shuttle"
+        ? this.shuttleMaps
+        : f === "heli"
+          ? this.heliMaps
+          : f === "shuttle-deck"
+            ? { albedo: this.shuttleDeckMaps, normal: null }
+            : null;
     if (!own) return this.shipEntries!;
     return this.shipEntries!.map((e) => {
       const tex = e.binding === 27 ? own.albedo : e.binding === 28 ? own.normal : null;
@@ -3301,9 +3382,14 @@ export class ShipRenderer {
     if (v.controls && this.ctlBuf) this.device.queue.writeBuffer(this.ctlBuf, 0, v.controls);
     // (the flown craft's lamps, those lit — ship.wgsl S.lampN, S.lamp: the Ranger's, the F-35's)
     {
-      const a320 = this.vessel === "a320" && this.a320Mesh ? this.a320Lamps() : null;
+      const a320 =
+        this.vessel === "a320" && this.a320Mesh
+          ? this.rigLamps(this.a320Mesh, this.a320Now)
+          : this.vessel === "h145" && this.heliMesh
+            ? this.rigLamps(this.heliMesh, this.heliNow)
+            : null;
       const defs = a320 ?? (this.vessel === "ranger" ? RANGER_LAMPS : this.vessel === "f35" ? F35_LAMPS : null);
-      const H = defs ? vesselHulls[this.vessel as "ranger" | "f35" | "a320"].bvh : null;
+      const H = defs ? vesselHulls[this.vessel].bvh : null;
       if (defs && H && !a320 && !this.lampsPlaced[this.vessel]) this.lampsPlaced[this.vessel] = placeLamps(H, defs);
       const placed = a320 ?? this.lampsPlaced[this.vessel] ?? null;
       const on = this.flown && !!defs && !!v.lamps && !!placed;
@@ -3369,6 +3455,7 @@ export class ShipRenderer {
       f35: 3,
       a320: 21,
       shuttle: 36,
+      h145: 37,
       a320t: 4,
       crj900: 5,
       b738: 32,
@@ -3460,6 +3547,7 @@ export class ShipRenderer {
       jet?: F35Pose;
       a320?: ShipInstance["a320"];
       shuttle?: ShipInstance["shuttle"];
+      heli?: ShipInstance["heli"];
       thrust?: ShipInstance["thrust"];
       big?: boolean;
       pad?: ShipInstance["pad"];
@@ -3494,6 +3582,7 @@ export class ShipRenderer {
           jet: o.jet,
           a320: o.a320,
           shuttle: o.shuttle,
+          heli: o.heli,
           thrust: o.thrust,
           big: o.big,
           pad: o.pad,
@@ -3619,6 +3708,14 @@ export class ShipRenderer {
         const R = (i === 0 && this.flown ? v.shuttle : it.shuttle) ?? SHUTTLE_REST;
         this.writeParts(rigMatrices(this.shuttleMesh, R.props, R.spins), parts);
         if (i > 0 && it.thrust) lit.push({ id: "shuttle", R: it.R, t: it.t, thrust: it.thrust, exit: null });
+      } else if (it.id === "h145" && this.heliMesh && jetSlot < JET_SLOTS) {
+        parts = MAX_INST + jetSlot++ * MAX_PARTS;
+        const P = (i === 0 && this.flown ? v.heli : it.heli) ?? HELI_REST;
+        const mats = rigMatrices(this.heliMesh, P.props, P.spins);
+        this.writeParts(mats, parts);
+        // (its blades', its fan's way during an image, for their blur — ship.wgsl rotorBlur —, in its first part's record)
+        this.instData.set([0, ...P.smear, 0], parts * INST_FLOATS + 16);
+        if (i === 0 && this.flown) this.heliNow = { mats, props: P.props };
       } else if (i > 0 && it.thrust && !isTraffic(it.id) && VESSELS[it.id as VesselId])
         // (a craft's own jets: a mesh of the game's own — another's drone, `drone:<airframe>` — has none: DS11, 11 Dec 2026)
         lit.push({ id: it.id as VesselId, R: it.R, t: it.t, thrust: it.thrust, exit: null });
@@ -4543,7 +4640,7 @@ export class ShipRenderer {
         rp.drawIndexed(hud.mesh.count - hud.mesh.solid!, 1, hud.mesh.solid!, 0, hud.inst);
       }
       // (an A320 among them: the pipeline with its glass's code — GLASS_A320; its glass left out the frames its compile runs)
-      const a320 = glassy.some((dr) => dr.mesh === this.meshes.a320);
+      const a320 = glassy.some((dr) => dr.mesh === this.meshes.a320 || dr.mesh === this.meshes.h145);
       const main = a320 ? this.glassOf(0, true) : this.pipes.jetGlass;
       if (glassy.length && !this.debugSkip.has("glass") && main) {
         // (11: the occlusion depth — the glass hidden where the scene is nearer, as the hull — 25 Nov 2026)

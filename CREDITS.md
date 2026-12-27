@@ -17,6 +17,7 @@ them in More… › Credits.
 - [A320 — FlightGear's A320-family: model, flight deck, displays, sounds, systems](https://github.com/legoboyvdlp/A320-family) — Josh Davidson, Jonathan Redpath, merspieler, Matthew Maring, Thorsten Herrmann, Semir Gebran (after Immersive Design Group) · GNU GPL v2
 - [Space Shuttle — FlightGear's SpaceShuttle: the orbiter, its skin, its tank, its boosters, its arm, Hubble, the flight deck's controls](https://sourceforge.net/p/flightgear/fgaddon/19798/tree/trunk/Aircraft/SpaceShuttle/) — Herbert Wagner, Richard Harrison, Wayne Bragg, japreja, Wolf (Space Shuttle Ultra), Snax, after NASA's model · GNU GPL
 - [The Shuttle's flight deck, thinned and engraved anew](https://www.blendswap.com/blends/view/74692) — Chris Kuhn (Blend Swap 74692) · CC BY 3.0
+- [H145 helicopter — FlightGear's EC145: its hull, its cabin, its cockpit; the five-blade rotor, the Fenestron and the livery made anew](https://github.com/OPEN-SOURCE-FGFS-ARCHIVE/ec145) — Melchior Franz, Heiko Schulz, Maik Justus, StuartC, Martien van der P., litzi · GNU GPL v2
 - [Animated CRJ900](https://sourceforge.net/p/flightgear/fgaddon/21802/tree/trunk/Aircraft/CRJ700-family/) — Ryan "Skyop" Miller, D-JSB, Daniel M. and FlightGear CRJ700-family contributors · CC BY 4.0
 - [Boeing 737-800, 747-400, 777-200ER and 777-300ER airliners](https://sourceforge.net/p/flightgear/fgaddon/21802/tree/trunk/Aircraft/) — FlightGear FGAddon aircraft contributors · GNU GPL v2
 - [The A320's display font (ECAM)](https://github.com/flybywiresim) — FlyByWire Simulations · GNU GPL v3

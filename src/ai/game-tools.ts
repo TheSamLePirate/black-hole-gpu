@@ -95,6 +95,7 @@ import { FADERS, isFader } from "../audio/console";
 import { ORDER_IDS, type OrderId } from "../game/orders";
 import { FORMATION_IDS } from "../game/formations";
 import type { ImportOptions, WmsOptions, XyzOptions } from "../gis/model";
+import type { AfcsMode } from "../heli/afcs";
 import type { DroneMode } from "../drone/api";
 import type { PhotoMode } from "../drone/photo";
 
@@ -348,6 +349,8 @@ export interface GameHost {
   gis?: import("../gis/api").GisApi;
   /** the flown drone (drone/api.ts — PLAN-DRONE-SIM-AAA): its state, taken, armed, its mode, relaunched — never its sticks */
   drone?: import("../drone/api").DroneApi;
+  /** the flown helicopter (heli/api.ts): its state, taken, its flying aid, its doors, its engines, set down again — never its sticks */
+  heli?: import("../heli/api").HeliApi;
   telescopeApi?: import("../telescope/controller").TelescopeApi;
   /** the sky's events from where one stands on the Earth (ui/skyevents.ts): listed, taken a way, the page opened */
   skyEvents?: {
@@ -1566,10 +1569,10 @@ export function gameTools(h: GameHost): Tool[] {
     {
       name: "set_craft",
       description:
-        "The ship on or off (off: the free camera), and the craft flown: ranger, lander, endurance, shuttle (the Space Shuttle's orbiter) (the spacecraft), f35, a320 (the aircraft), drone (the FPV quad — the drone tool arms it, sets its mode, relaunches it).",
+        "The ship on or off (off: the free camera), and the craft flown: ranger, lander, endurance, shuttle (the Space Shuttle's orbiter) (the spacecraft), f35, a320 (the aircraft), h145 (the rescue helicopter — the helicopter tool sets its flying aid, its doors, its engines), drone (the FPV quad — the drone tool arms it, sets its mode, relaunches it).",
       params: {
         ship: { type: "boolean" },
-        vessel: { type: "string", enum: ["ranger", "lander", "endurance", "shuttle", "f35", "a320", "drone"] },
+        vessel: { type: "string", enum: ["ranger", "lander", "endurance", "shuttle", "f35", "a320", "h145", "drone"] },
       },
       run: act((a) => {
         if (a.ship !== undefined && settings.ship !== a.ship) h.key("ship");
@@ -3663,6 +3666,43 @@ export function gameTools(h: GameHost): Tool[] {
         if (a.action === "lesson") return D.lesson(String(a.lesson ?? ""));
         if (a.action === "lesson_stop") return D.lesson(null);
         return D.relaunch();
+      }),
+    },
+    {
+      name: "helicopter",
+      description:
+        "The helicopter the pilot flies (the Airbus H145, on the real Earth). state: where it is (WGS84), its height over the ground (agl) and its radio altimeter's, its speeds over the ground (ahead, right, climb [m/s]) and through the air, its attitude, its control system's mode and what it holds (place, height, heading), its rotor's speed (nr, 1: 100 %), each engine's torque (1: 100 %) and the torque over its limit (over: past 1, too much), how deep it is in its own vortex ring, its engines, fuel [kg], mass, doors, lost (what struck the ground). fly: the pilot takes the H145, set on the nearest airfield's runway, its rotor turning (the Earth only). mode (mode optional; the next one when omitted): gtc — hands-on hover, for everyone: the stick asks a speed over the ground and let go it is kept, at a stop the place and the height are held, the lever asks a climb —; att — the stick asks a bank and a pitch —; sas — the stick asks a turn rate —; off — the bare helicopter. doors (on optional): its sliding doors, under 60 kt. engine (engine 1 or 2; on optional): running or shut down — one out it flies on, both out it must be flown down in autorotation. relaunch: set down again where it took off, both engines running. air (lat, lon, h over the ellipsoid [m], hdg [°], speed [m/s]): put in the air there. Never its sticks: the pilot flies it.",
+      params: {
+        action: { type: "string", enum: ["state", "fly", "mode", "doors", "engine", "relaunch", "air"] },
+        mode: { type: "string", enum: ["gtc", "att", "sas", "off"] },
+        engine: { type: "number", minimum: 1, maximum: 2, integer: true },
+        on: { type: "boolean" },
+        lat: { type: "number" },
+        lon: { type: "number" },
+        h: { type: "number", description: "air: height over the WGS84 ellipsoid [m]" },
+        hdg: { type: "number" },
+        speed: { type: "number", description: "air: speed ahead [m/s]" },
+      },
+      required: ["action"],
+      run: act((a) => {
+        const H = h.heli;
+        if (!H) return { error: "not available" };
+        const none = () => ({ flown: false, said: t("No helicopter flown") });
+        if (a.action === "state") return H.state() ?? none();
+        if (a.action === "fly") {
+          const why = H.fly();
+          return why ? { error: why } : (H.state() ?? "done");
+        }
+        if (a.action === "mode") return H.mode(a.mode as AfcsMode | undefined);
+        if (a.action === "doors") return H.doors(a.on as boolean | undefined);
+        if (a.action === "engine") return H.engine(Number(a.engine) as 1 | 2, a.on as boolean | undefined);
+        if (a.action === "air") {
+          const [lat, lon, high] = [a.lat, a.lon, a.h].map(Number) as [number, number, number];
+          if (![lat, lon, high].every(Number.isFinite)) return { error: "lat, lon, h needed" };
+          const why = H.air({ lat, lon, h: high, hdg: Number(a.hdg ?? 0), speed: Number(a.speed ?? 0) });
+          return why ? { error: why } : (H.state() ?? "done");
+        }
+        return H.relaunch();
       }),
     },
     {

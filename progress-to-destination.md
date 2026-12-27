@@ -40,6 +40,10 @@ qui dérive au vent, flammes qui éclairent la fumée, le pas et la mer, de jour
 les anneaux de vapeur à Mach 1, les nuages éclairés par les flammes. **Un moteur perdu ne perd plus la navette** : retour à Kennedy avec demi-tour moteurs
 allumés, traversée jusqu'à Istres, Morón ou l'Afrique de l'Ouest, un seul tour de la Terre pour rentrer à White Sands, ou orbite basse, au choix du guidage ou de l'équipage ; ce retour se vole aussi à la main, sur l'anneau, jusqu'à la piste. **Deux non plus** : elle plane vers une piste de la côte, ou ses sept occupants sautent en parachute. Ses écrans suivent chaque phase, du compte à l'arrêt. **Elle s'amarre à l'ISS** : le tour complet sous la station, le contact à 3 cm/s, en automatique, à la main ou filmé. **Son bras prend Hubble** et le pose dans la soute, en automatique ou à la main. Sa mécanique s'entend, sa rentrée rougeoie au nez et aux bords d'attaque. **Elle s'apprend en cinq leçons et se joue en cinq missions. Elle part de Kennedy, s'amarre à l'ISS et rentre se poser, en un seul vol.** Vue de dehors, elle ne coûte pas plus que l'A320. Plus aucun fichier GPL v3. Plan : [navette puis hélicoptères](docs/PLAN-NAVETTE-HELICOPTERES.md).
 
+**Hélicoptère H145 (27 déc., branche locale, pas encore dans `main`)** — il se pilote : physique du rotor tenue aux chiffres d'Airbus et de l'EASA, quatre
+niveaux d'aide, stationnaire tenu à moins de 60 cm dans le jeu, croisière, virage, posé en douceur ; clavier, manette, HOTAS, `__bh.heli`, TARS, réseau, son du rotor,
+alertes. Cours : [VOL-HELICOPTERES](docs/VOL-HELICOPTERES.md). Il manque son tableau de bord (H4), et le coût n'est pas mesuré.
+
 **Shaders de la Terre plus légers (23–24 déc., branche `worktree-shaders-legers` fusionnée dans `main` le 24 déc. sur demande de Sam)** — mesurés sur M1 Max.
 **Dans le cockpit de l'A320 : 23,2 → 12,9 ms par image, 23,7 → 38,3 images/s en vol sur le Mac chaud**, à image égale (24 déc., dans `main`, `cb5b5c36b` ; en local : l'A320 et le F-35 vus de dehors, 1 à 3 ms de moins) :
 son poste de pilotage a son propre programme et n'envoie que ce que le champ contient.
@@ -343,6 +347,21 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 - **Réalisé.** Un run rouge (`9a02768d`) l'était sur le seul temps : le tour unique de la navette, 130 s sur une machine de GitHub, plus de 200 s sur une
   autre. Délai agrandi pour lui et cinq fichiers proches de leur limite, aucune assertion changée ; les trois explorateurs concernés reprouvés (38 tests).
 - **Reste.** Aucun démarrage de Linux vérifié dans un navigateur. Le partage du banc de mutation attend sa première nuit.
+
+### 2026-12-27 03:55 UTC — Le H145 se pilote (H0 à H2 du plan navette et hélicoptères, §19)
+
+- Contribution à la destination : §19, l'expérience complète — le premier hélicoptère du jeu, sur la vraie Terre, avec une physique propre et un seul propriétaire de son
+  état (`src/heli/flight.ts`).
+- Réalisé : le rotor par éléments de pale, les moteurs, le Fenestron (`src/heli/`) ; quatre niveaux d'aide, du stationnaire tenu au pilotage nu ; le modèle à cinq pales et sa
+  livrée (`assets/h145/`), le programme « ship: helicopter » et le flou des rotors ; le contrôleur (`src/controller/heliflight.ts`) ; menus, écran titre, crédits,
+  aide aux touches, HUD (couple, rotor, carburant, niveau d'aide), alertes, manette et HOTAS, son synthétisé, réseau, `__bh.heli`, outil TARS ; ⌫ rend le levier. Cours et
+  référence : [VOL-HELICOPTERES](docs/VOL-HELICOPTERES.md).
+- Preuves : 16 tests de la physique tenue aux chiffres publiés, 18 du vol, 4 de la voix ; explorateur HELI-1…8 (108 états, 752 transitions) avec ses témoins — il a trouvé que
+  « reposer » laissait la caméra en l'air tant que le temps était tenu, corrigé ; e2e `heli` 4 sur 4 sur le M1 Max (stationnaire tenu à moins de 60 cm pendant 10 s, posé
+  sous 1,5 m/s). Banc de mutation, domaine `heli` : score dans `docs/progress/verification/`.
+- Limites / transitions restantes : pas de tableau de bord dans le cockpit (H4) ; le rotor ne heurte ni arbres ni bâtiments (H6) ; coût GPU non mesuré ; son sans
+  enregistrement de référence ; manette et HOTAS éprouvés sans matériel.
+- Suite : le poste et ses écrans, puis l'autopilote quatre axes.
 
 ### 2026-12-27 01:40 UTC — SOHO : son lancement, de la fusée au chapitre joué (§19)
 

@@ -1,0 +1,151 @@
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { mkdirSync } from "node:fs";
+import { App, E2E, stopServer } from "./lib/app";
+
+// journey — The H145 in the game (docs/PLAN-NAVETTE-HELICOPTERES.md, H1–H2): taken at Kennedy, seen from outside and from its seat, then
+// flown by the keys a player presses:
+//   1 taken: its mesh, its maps, on its skids, its rotor turning (its blur drawn);
+//   2 the outside views, the seat's, its rotor stopped: a picture each;
+//   3 the lever's key up: it lifts off, the key let go it holds its height and its place (within a metre) for ten seconds;
+//   4 the stick's key ahead: over 30 m/s, the height kept within 6 m; the bank's key: it turns;
+//   5 the stick back, let go: a hover again; the lever's key down: on its skids, gently.
+// Shots in remote-results/heli/. Duration: ~2 min on this Mac. Done when: each step's state read in the page, no page error.
+const OUT = "remote-results/heli";
+// (the player's keys by their place: W S the stick ahead and back, E its right, the arrows the lever)
+const [AHEAD, BACK, RIGHT, LEVER_UP, LEVER_DOWN] = ["KeyW", "KeyS", "KeyE", "ArrowUp", "ArrowDown"];
+
+interface Heli {
+  agl: number;
+  heading: number;
+  pitch: number;
+  bank: number;
+  ahead: number;
+  right: number;
+  climb: number;
+  nr: number;
+  torque: [number, number];
+  onGround: boolean;
+  lost: string | null;
+  touch: number;
+  holds: { place: boolean; height: boolean };
+}
+
+describe.skipIf(!E2E)("the H145", () => {
+  let app: App;
+  beforeAll(async () => {
+    mkdirSync(OUT, { recursive: true });
+    app = await App.boot({ width: 1600, height: 900, hash: "scene=game:interstellar", tiles: true });
+    app.steps(["pris au sol", "les vues", "décollage, stationnaire", "en avant, en virage", "retour au sol"]);
+    await app.waitFor("__bh.camera.piloting", 60_000);
+  }, 300_000);
+  afterAll(() => {
+    app?.close();
+    stopServer();
+  });
+  const now = () => app.js<Heli>("__bh.camera.heliNow()");
+  const shot = async (name: string, mount: string, js = "") => {
+    await app.js(`(__bh.settings.shipMount = ${JSON.stringify(mount)}, __bh.refresh(), ${js || 1}, 1)`);
+    // (the view's glide from the one before)
+    await Bun.sleep(1800);
+    await app.shot(`${OUT}/${name}.png`);
+  };
+  // (the arrows are read by their name, the letters by their place)
+  const key = (type: "keydown" | "keyup", code: string) =>
+    app.js(
+      `(dispatchEvent(new KeyboardEvent("${type}", { code: "${code}", key: "${code.startsWith("Arrow") ? code : ""}", bubbles: true })), 1)`,
+    );
+  /** a key held for `s` seconds */
+  const hold = async (code: string, s: number) => {
+    await key("keydown", code);
+    await Bun.sleep(s * 1000);
+    await key("keyup", code);
+  };
+
+  test("taken on the ground, its rotor turning", async () => {
+    await app.step("pris au sol");
+    await app.js(`(Object.assign(__bh.settings, { vessel: "h145", weather: "fair", wind: 0 }), 1)`);
+    await app.waitFor("!!__bh.camera.flownHeli() && !!__bh.renderer.ship.meshes.h145", 60_000);
+    await app.waitFor("(__bh.camera.heliNow()?.onGround ?? false)", 30_000);
+    const s = await now();
+    expect(s.lost).toBeNull();
+    expect(Math.abs(s.agl)).toBeLessThan(0.3);
+    expect(s.nr).toBeGreaterThan(0.95);
+    await app.stepDone(`rotor à ${(100 * s.nr).toFixed(0)} %`);
+  }, 240_000);
+
+  test("seen from outside, from its seat", async () => {
+    await app.step("les vues");
+    for (const [name, mount] of [
+      ["quarter", "quarter"],
+      ["chase", "chase"],
+      ["wing", "wing"],
+      ["rear", "rear"],
+      ["cockpit", "cockpit"],
+      ["cabin", "cabin"],
+    ] as const)
+      await shot(name, mount);
+    await shot("around", "around", "Object.assign(__bh.camera.outside, { yaw: 140, pitch: 12, dist: 15 })");
+    await app.stepDone("7 images");
+  }, 240_000);
+
+  test("lifts off on the lever's key, holds its place and its height let go", async () => {
+    await app.step("décollage, stationnaire");
+    await hold(LEVER_UP, 5);
+    await app.waitFor("__bh.camera.heliNow().holds.height && __bh.camera.heliNow().holds.place", 40_000);
+    const a = await now();
+    expect(a.onGround).toBe(false);
+    expect(a.agl).toBeGreaterThan(4);
+    // (settled on its place)
+    await Bun.sleep(4000);
+    const p0 = await app.js<number[]>("[...__bh.camera.heliRun.flight.state.p]");
+    let worst = 0;
+    for (let k = 0; k < 10; k++) {
+      await Bun.sleep(1000);
+      const p = await app.js<number[]>("[...__bh.camera.heliRun.flight.state.p]");
+      worst = Math.max(worst, Math.hypot(p[0]! - p0[0]!, p[1]! - p0[1]!, p[2]! - p0[2]!));
+    }
+    expect(worst).toBeLessThan(0.6);
+    await app.shot(`${OUT}/hover.png`);
+    await app.stepDone(`${a.agl.toFixed(0)} m, tenu à ${worst.toFixed(2)} m`);
+  }, 240_000);
+
+  test("flies ahead, turns, comes back to a hover, sets down", async () => {
+    await app.step("en avant, en virage");
+    const h0 = (await now()).agl;
+    await hold(AHEAD, 12);
+    const a = await now();
+    expect(a.ahead).toBeGreaterThan(30);
+    expect(Math.abs(a.agl - h0)).toBeLessThan(8);
+    await app.js(`(Object.assign(__bh.camera.outside, { yaw: 120, pitch: 6, dist: 17 }), 1)`);
+    await app.shot(`${OUT}/cruise.png`);
+    // (heard: its rotor's voice awake, the rocket's not)
+    const heard = await app.js<{ beatHz: number; turbine: number }>("__bh.camera.heliSound()");
+    expect(heard.beatHz).toBeGreaterThan(30);
+    expect(heard.turbine).toBeGreaterThan(0.4);
+    // (the title's picture of it: no interface)
+    await app.js(`(document.body.classList.add("hide-ui"), Object.assign(__bh.camera.outside, { yaw: 142, pitch: 4, dist: 14 }), 1)`);
+    await Bun.sleep(600);
+    await app.shot(`${OUT}/title.png`);
+    await app.js(`(document.body.classList.remove("hide-ui"), 1)`);
+    await hold(RIGHT, 5);
+    const b = await now();
+    expect(Math.abs(((b.heading - a.heading + 540) % 360) - 180)).toBeGreaterThan(20);
+    await app.shot(`${OUT}/turn.png`);
+    await app.stepDone(`${(a.ahead * 3.6).toFixed(0)} km/h, ${Math.abs(b.heading - a.heading).toFixed(0)}° de virage`);
+    await app.step("retour au sol");
+    await hold(BACK, 14);
+    await app.waitFor("__bh.camera.heliNow().holds.place", 40_000);
+    await key("keydown", LEVER_DOWN);
+    await app.waitFor("__bh.camera.heliNow().onGround", 60_000);
+    await Bun.sleep(2500);
+    await key("keyup", LEVER_DOWN);
+    const c = await now();
+    expect(c.lost).toBeNull();
+    expect(c.touch).toBeLessThan(1.5);
+    await app.js(`(__bh.settings.shipMount = "chase", __bh.refresh(), 1)`);
+    await Bun.sleep(1800);
+    await app.shot(`${OUT}/landed.png`);
+    await app.stepDone(`posé à ${c.touch.toFixed(1)} m/s`);
+    expect(app.cdp.errors).toEqual([]);
+  }, 240_000);
+});

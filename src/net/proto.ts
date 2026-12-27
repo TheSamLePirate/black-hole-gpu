@@ -127,11 +127,14 @@ export const FRAME_INERTIAL = 1;
 /** the bodies a sample can name (index on the wire; 255: another) */
 export const BODIES = ["earth", "moon", "sun", "mercury", "venus", "mars", "jupiter", "saturn", "uranus", "neptune"] as const;
 /** the crafts' kinds (vessels.ts VesselId) — and a player on foot (R5: his place, his heading, his speed) */
-export const KINDS = ["ranger", "lander", "endurance", "f35", "walker", "a320", "drone", "shuttle"] as const;
+export const KINDS = ["ranger", "lander", "endurance", "f35", "walker", "a320", "drone", "shuttle", "h145"] as const;
 export const WALKER = 4;
 /** (PLAN-DRONE-SIM-AAA DS11) the flown drone: its visual the drone's block (`Visual.drone`) — a page that does not know it refuses
  *  its samples (`decodeCraft`: its kind past its KINDS), it is not drawn there */
 export const DRONE = 6;
+/** (PLAN-NAVETTE-HELICOPTERES H2) a helicopter: in its surfaces' bytes its rotor's speed (`fan`, over its rated one), its blades' collective
+ *  (`throttle`), its cyclic and its pedals (`pitch`, `roll`, `yaw`), its sliding doors (`stovl`) — controller/netcraft.ts poses it */
+export const H145 = 8;
 
 /** flags of a sample */
 export const F_GROUND = 1,

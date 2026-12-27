@@ -90,8 +90,8 @@ Le vol des hélicoptères est en YASim : une configuration, pas des tables. **La
 | # | Étape | Fini quand |
 |---|---|---|
 | H0 | **La physique du rotor** (pure) : éléments de pale, flux induit, effet de sol, translation, anneau tourbillonnaire, autorotation, anticouple | **Fait le 27 déc. (UTC), en unitaire** (`src/heli/rotor.ts`, `h145.ts`, `trim.ts`, `tests/heli-rotor.test.ts`, 16 tests) — le H145 retenu est l'actuel, le D-3 (cinq pales, Ø 10,80 m, 3 800 kg). À 3 800 kg : plafond en stationnaire à 250 m près des 2 729 m publiés hors effet de sol, à 350 m près des 3 807 m dans l'effet de sol ; 241 km/h pour 73 % de couple (74 % en continu) ; autorotation vers 10 m/s de descente à 120 km/h. Repris de la famille BK117, sans source pour le D-3 : corde, vrillage et raideur des pales, inerties, traînée du fuselage, pertes d'installation des moteurs (réglées sur les chiffres ci-dessus) |
-| H1 | **Le H145** : modèle, rotor, patins, livrée maison | vu en jeu, en vol |
-| H2 | **Les commandes** : collectif, cyclique, palonnier, manette et HOTAS, aides réglables | tenu en stationnaire au clavier, à la manette, au HOTAS |
+| H1 | **Le H145** : modèle, rotor, patins, livrée maison | **Fait le 27 déc. (UTC)** : 56 647 triangles, rotor à cinq pales du D-3 et Fenestron refaits, flou de rotation, livrée « Kerr » F-HKER (`assets/h145/`, `scripts/build-h145.py`) ; vu en jeu au sol, en stationnaire, en croisière, en virage (`tests/e2e/heli.e2e.test.ts`) |
+| H2 | **Les commandes** : collectif, cyclique, palonnier, manette et HOTAS, aides réglables | **Fait le 27 déc. (UTC)** : quatre niveaux d'aide ; stationnaire tenu à moins de 60 cm dans le jeu (clavier), à quelques centimètres dans les tests ; manette et HOTAS en unitaire, pas encore essayés avec un vrai matériel ; le son du rotor, les alertes, le réseau, `__bh.heli`, TARS ; cours : [VOL-HELICOPTERES](VOL-HELICOPTERES.md) ; explorateur HELI-1…8 |
 | H3 | **L'autopilote 4 axes** : maintien d'attitude, stationnaire, altitude, approche | stationnaire tenu avec vent |
 | H4 | **Le poste** et ses écrans Helionix, cliquables | comme N7–N9 |
 | H5 | **Systèmes, pannes, treuil, projecteur** | explorateur |

@@ -44,6 +44,7 @@ import frObc from "./i18n/fr-obc";
 import frGis from "./i18n/fr-gis";
 import frScanner from "./i18n/fr-scanner";
 import frSoho from "./i18n/fr-soho";
+import frHeli from "./i18n/fr-heli";
 import frLighthouses from "./i18n/fr-lighthouses";
 
 export type Lang = "fr" | "en";
@@ -154,6 +155,7 @@ addFrench(frA320);
 addFrench(frA320Deck);
 addFrench(frA320Ground);
 addFrench(frShuttle);
+addFrench(frHeli);
 addFrench(frDrone);
 addFrench(frSpaceMissions);
 addFrench(frNetSpace);

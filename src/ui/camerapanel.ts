@@ -148,6 +148,7 @@ export const BODY_COLOURS: Record<Target, string> = {
   k2: "255, 190, 120",
   edmunds: "220, 170, 120",
   iss: "95, 255, 208",
+  h145: "255, 206, 120",
   jwst: "255, 212, 92",
   soho: "255, 158, 92",
   ranger: "255, 214, 120",

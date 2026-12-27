@@ -22,7 +22,7 @@ import { loadAirportNet } from "./airportfetch";
 import { sightLook } from "../controller/rdvcine";
 import { worldRunwaysUpdate } from "../world/runways3d";
 import { fleet } from "../fleet";
-import { VESSEL_IDS } from "../vessels";
+import { isHeli, VESSEL_IDS } from "../vessels";
 import { GEARS } from "../gear";
 
 import type { Settings, Target } from "../settings";
@@ -265,6 +265,7 @@ export class GameTools {
       c = this.ctx.camera;
     this.placings++;
     this.shipOn();
+    const craft = p;
     // (the pose is the craft's — its nose, its top —: the camera's own axes from them through the view's
     // mount, as a craft flown to is placed — fleet.ts placeOnPose —; set as the camera's, the chase view's
     // look down tilted the craft 5–7° nose up on its gear, the cockpit's another way)
@@ -309,6 +310,8 @@ export class GameTools {
       c.gearDown = true;
     }
     c.sync();
+    // (a helicopter: its own flight begun there, on its skids or in the air — controller/heliflight.ts)
+    if (isHeli(fleet.active) && craft.frame === "ours") c.heliTake(craft);
     this.ctx.refresh();
     this.log.add("place", p.note, this.ctx.time());
     this.ctx.toast(p.note);

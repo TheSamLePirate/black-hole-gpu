@@ -59,6 +59,7 @@ import { atlasGis } from "./gis/atlas-layers";
 import { bodyFigure, type GisBody } from "./gis/body";
 import { gisApi } from "./gis/api";
 import { droneApi } from "./drone/api";
+import { heliApi } from "./heli/api";
 import { courseAside, courseById } from "./drone/courses";
 import { bailRefused } from "./controller/bailout";
 import { DRONE_WORLD } from "./controller/droneflight";
@@ -315,7 +316,8 @@ import { fleet, fleetSpinStart, fleetStart } from "./fleet";
 import { recorder } from "./game/recorder";
 import { shownSpeed } from "./ui/hud/model";
 import { CockpitScreens, tabAt } from "./ui/cockpitscreens";
-import { isAircraft, isSpacecraft, type SpacecraftId, VESSEL_IDS, VESSELS } from "./vessels";
+import { isAircraft, isHeli, isLocalFlyer, isSpacecraft, type SpacecraftId, VESSEL_IDS, VESSELS } from "./vessels";
+import type { HeliAction } from "./controller/heliflight";
 import { FlightHud, flightAlerts } from "./ui/flighthud";
 import { AUTO_NAMES, type Auto, type Hold } from "./pilot";
 import { Mission } from "./mission";
@@ -5005,7 +5007,9 @@ async function main() {
         ? t("Not on the F-35: a spacecraft's function")
         : fleet.active === "a320"
           ? t("Not on the A320: a spacecraft's function")
-          : t("Not on the drone: a spacecraft's function"),
+          : isHeli(fleet.active)
+            ? t("Not on the helicopter: a spacecraft's function")
+            : t("Not on the drone: a spacecraft's function"),
     );
     return true;
   };
@@ -5013,6 +5017,12 @@ async function main() {
   const droneKey = (what: DroneAction) => {
     if (!camera.piloting || fleet.active !== "drone") return false;
     panel.toast(camera.droneSystem(what));
+    return true;
+  };
+  /** (a helicopter's: F its control system's help, ⇧X set down again where it took off — controller/heliflight.ts) */
+  const heliKey = (what: HeliAction) => {
+    if (!camera.piloting || !isHeli(fleet.active)) return false;
+    panel.toast(camera.heliSystem(what));
     return true;
   };
   /** (13 Dec 2026, Sam: « le menu top n'a pas les modèles de drones ») Another drone model flown — the bar's craft menu, [ ] while
@@ -5152,7 +5162,7 @@ async function main() {
     hold: (_, h) => (jetOnly() ? undefined : pilotHold(h as Hold)),
     // (the F-35: its own take-off and landing; the orbital autopilots are a rocket's)
     auto: (_, a) =>
-      (a === "takeoff" && droneKey("arm")) || (a !== "takeoff" && a !== "land" && jetOnly()) || fleet.active === "drone"
+      (a === "takeoff" && droneKey("arm")) || (a !== "takeoff" && a !== "land" && jetOnly()) || isLocalFlyer(fleet.active)
         ? undefined
         : pilotAuto(a as Auto),
     // (DS13: the drone flown, its tactical map full screen — the flight's map still in the top bar's menu)
@@ -5180,7 +5190,7 @@ async function main() {
     // (the craft flown: KSP's [ ]; the drone flown: its models — 13 Dec 2026)
     vessel: (_, d) => droneModelCycle(d === "1" ? 1 : -1) || camera.cycleVessel(d === "1" ? 1 : -1),
     flightMode: () => {
-      if (droneKey("mode")) return;
+      if (droneKey("mode") || heliKey("mode")) return;
       // the flight law in the air: rocket → plane → the sci-fi flight computer
       const V = VESSELS[fleet.active];
       if (!V.flies) panel.toast(tf("The {0} is no aircraft: it flies as a rocket", V.name));
@@ -5212,6 +5222,7 @@ async function main() {
     },
     flaps: () => {
       const cfg = camera.airFlight.cfg;
+      if (isHeli(fleet.active)) return panel.toast(t("Not on the helicopter: it has no flaps"));
       // (the Space Shuttle has no flaps: its drag chute on that key)
       if (fleet.active === "shuttle") return panel.toast(camera.shuttleChuteToggle());
       // (the A320's lever: 0, 1, 2, 3, FULL — 1 is 1+F on the ground —, each press a notch, FULL back to 0)
@@ -5234,7 +5245,8 @@ async function main() {
     // (the A320's pushback — controller/a320ground.ts)
     pushback: () => panel.toast(fleet.active === "a320" ? camera.a320PushCmd("cycle") : t("Pushback: the A320's")),
     jetSystem: (_, a) =>
-      (a === "recover" && droneKey("relaunch")) ||
+      (a === "recover" && (droneKey("relaunch") || heliKey("relaunch"))) ||
+      (isHeli(fleet.active) && camera.piloting && (a === "stovl" ? heliKey("doors") : heliKey("mode"))) ||
       (fleet.active === "drone" && camera.piloting && (panel.toast(t("Not on the drone: a jet's function")), true)) ||
       panel.toast(
         fleet.active === "a320" && (a === "ab" || a === "stovl")
@@ -8998,6 +9010,11 @@ async function main() {
     radios,
     (anchor, p, reach) => worldColliders(anchor, p, reach, DRONE_WORLD),
   );
+  // (the flown helicopter's — heli/api.ts —: __bh.heli, TARS's helicopter tool)
+  const heliHandle = heliApi(camera, () => {
+    refreshGui();
+    scheduleUrlSave();
+  });
   const gisHandle = gisApi(gis, gisPanel, {
     why: gisWhy,
     openWhy: gisOpenWhy,
@@ -11097,6 +11114,7 @@ async function main() {
     },
     gis: gisHandle,
     drone: droneHandle,
+    heli: heliHandle,
     telescopeApi: telescopeHandle,
     atlas: {
       search: async (q, body) => {
@@ -12298,6 +12316,7 @@ async function main() {
     netLight,
     gis: gisHandle,
     drone: droneHandle,
+    heli: heliHandle,
     // (the Parrot Flypad read from Flypad Studio — input/flypad.ts)
     flypad: flypadApi({
       on: () => settings.flypad,
@@ -14015,21 +14034,23 @@ async function main() {
         ? phaseWatch.current
         : null,
       now,
-      fleet.active === "drone"
-        ? camera.droneRun?.flight.nav
-          ? "dronePhoto"
-          : "drone"
-        : fleet.active === "a320"
-          ? "airliner"
-          : camera.pads.on
-            ? "pad"
-            : isAircraft(fleet.active)
-              ? camera.combat?.status === "run"
-                ? "fight"
-                : "plane"
-              : fleet.active === "shuttle" && !camera.ascent
-                ? "glider"
-                : null,
+      isHeli(fleet.active)
+        ? "heli"
+        : fleet.active === "drone"
+          ? camera.droneRun?.flight.nav
+            ? "dronePhoto"
+            : "drone"
+          : fleet.active === "a320"
+            ? "airliner"
+            : camera.pads.on
+              ? "pad"
+              : isAircraft(fleet.active)
+                ? camera.combat?.status === "run"
+                  ? "fight"
+                  : "plane"
+                : fleet.active === "shuttle" && !camera.ascent
+                  ? "glider"
+                  : null,
     );
     const wantVa =
       settings.visualAssist &&
@@ -14082,7 +14103,7 @@ async function main() {
             alerts: alarms.alerts,
             now: performance.now(),
             auto: camera.pilot.auto,
-            drone: fleet.active === "drone",
+            drone: isLocalFlyer(fleet.active),
             shuttle: fleet.active === "shuttle",
             gpws: gpwsOf(info, groundAlertsOf(settings.vessel, settings.groundAlerts)),
             tcas:
@@ -14342,6 +14363,7 @@ async function main() {
               approach: camera.ilsRun || camera.a320App ? camera.approachAudio() : null,
               // (the flown drone's rotors and strikes — PLAN-DRONE-SIM-AAA DS9)
               drone: camera.droneSound(),
+              heli: camera.heliSound(),
               // (a launch: its sound as it reaches the view — PLAN-NAVETTE N6e)
               launch: launchSound(camera),
               // (the Shuttle's machinery: its arm, its doors, its power units, its latches — N13)

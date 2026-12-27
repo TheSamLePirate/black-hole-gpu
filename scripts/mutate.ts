@@ -1504,6 +1504,29 @@ const SOHO_DOMAIN: Domain = {
   ],
 };
 
+/** The helicopters (docs/PLAN-NAVETTE-HELICOPTERES.md H2, 27 Dec 2026). */
+const HELI_DOMAIN: Domain = {
+  id: "heli",
+  text:
+    "the flown helicopter: controller/heliflight.ts (heliStart, heliSet, heliAir, heliTake, heliLeave, heliMode, heliSystem), heli/api.ts, " +
+    "heli/flight.ts (its contact, its ground followed, its loss), heli/afcs.ts stepAfcs (its laws)",
+  threshold: 0.9,
+  verify: [
+    ["bun", "test", "tests/heli-laws.test.ts", "tests/heli-game.test.ts"],
+    ["bun", "test", "tests/heli-flight.test.ts"],
+    ["env", "HELI_DEPTH=3", "bun", "test", "tests/verify/heli-explore.test.ts"],
+  ],
+  mutants: (read) => [
+    ...["heliStart", "heliSet", "heliAir", "heliTake", "heliLeave", "heliMode", "heliSystem"].flatMap((f) =>
+      stepMutants(read, "src/controller/heliflight.ts", f, { continuous: /Math\.|KEEP|speed/ }),
+    ),
+    ...["contact", "followGround", "refreshGround", "advance"].flatMap((f) =>
+      stepMutants(read, "src/heli/flight.ts", `HeliFlight.${f}`, { continuous: /./ }),
+    ),
+    ...stepMutants(read, "src/heli/afcs.ts", "stepAfcs", { continuous: /./ }),
+  ],
+};
+
 /** The sound (docs/AUDIO.md « Preuves », 23 Dec 2026): the mixer, the console, the alarms, the engine's own books. */
 const SOUND_DOMAIN: Domain = {
   id: "sound",
@@ -1683,6 +1706,7 @@ export const DOMAINS: Domain[] = [
   SOUND_DOMAIN,
   SCANNER_DOMAIN,
   SOHO_DOMAIN,
+  HELI_DOMAIN,
   GUIDANCE_DOMAIN,
   ESCAPE_DOMAIN,
   MISSIONS_DOMAIN,

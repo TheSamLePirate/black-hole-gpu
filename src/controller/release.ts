@@ -144,6 +144,12 @@ function releaseFlight(this: CameraController): string[] {
     nav.release();
     let_.push(t("position hold"));
   }
+  // (a helicopter's: its speed, its place and its height no longer held — its attitude only, its lever the pilot's)
+  const H = this.flownHeli();
+  if (H?.afcs.mode === "gtc") {
+    this.heliMode("att");
+    let_.push(t("hands-on hover"));
+  }
   // (DS10: a race's demonstration — the course flown through the sticks — let go, the throttle where it held it; the race goes on)
   if (this.droneRace?.demo) {
     this.droneRaceDemo(false);

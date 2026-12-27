@@ -13,7 +13,8 @@ import { gameLog } from "../game/log";
 import { fleet } from "../fleet";
 import { GEARS, type GearOut } from "../gear";
 import { jetLevel, rcsClusters, type ThrustAsked } from "../jets";
-import { VESSELS } from "../vessels";
+import { isLocalFlyer, VESSELS } from "../vessels";
+import type { HeliVoice } from "./heli-voice";
 import { CraftAlarms, heardVoices } from "../a320/sound/alarms";
 import { alarms } from "./alarmdesk";
 import { sound, type Cue, type EngineSpace } from "./engine";
@@ -187,7 +188,7 @@ export class SoundDirector {
     // the wings, rang the whole of a low flight —; falling, its closure. Higher, the free fall's impact within 45 s, on the wings a
     // dive's ground within 10 s (highImpact).
     // (a craft with its own EGPWS — the A320's recordings: src/a320/sound/callouts.ts —, a drone, whose pilot reads its OSD: none)
-    if (o.flying && info && !info.landed && fleet.active !== "a320" && fleet.active !== "drone") {
+    if (o.flying && info && !info.landed && fleet.active !== "a320" && !isLocalFlyer(fleet.active)) {
       const impact = status?.next?.kind === "impact" ? status.next.inS : Number.POSITIVE_INFINITY;
       const g = gpwsOf(info as GpwsFlight, alertsOf(s.vessel, s.groundAlerts ?? "reduced"));
       if (info.path?.fate === "horizon")
@@ -394,6 +395,8 @@ export class SoundDirector {
       /** (PLAN-DRONE-SIM-AAA DS9) the flown drone (controller/droneflight.ts droneSound): its rotors' voices, its last strike
        *  not yet heard — no rocket's or thrusters' synthesis under it */
       drone?: { rotors: readonly RotorVoice[]; hit: { mat: string; speed: number } | null } | null;
+      /** the flown helicopter's voice (audio/heli-voice.ts, from controller/heliflight.ts heliSound) */
+      heli?: HeliVoice | null;
       /** the approach flown in the headset (PLAN-APPROCHES AP9 — controller/ils.ts approachAudio): its localizer's ident when
        *  received, the marker beacon over which the craft passes */
       approach?: { key: string; ident: string | null; marker: MarkerKind | null } | null;
@@ -419,7 +422,7 @@ export class SoundDirector {
     sound.marker(ap && s.markerAudio ? ap.marker : null);
     // ---- continuous: thrusters, cabin, wind
     // (a craft heard by its recordings: no rocket's synthesis under them)
-    const fresh = flying && performance.now() - o.fired.at < 300 && !o.craft?.length && !o.drone;
+    const fresh = flying && performance.now() - o.fired.at < 300 && !o.craft?.length && !o.drone && !o.heli;
     const drone = flying ? (o.drone ?? null) : null;
     if (drone?.hit && o.live) sound.droneHit(drone.hit.mat, drone.hit.speed);
     const L = flying && !drone ? (o.launch ?? null) : null;
@@ -482,6 +485,7 @@ export class SoundDirector {
       rain: o.rain ?? 0,
       jet: flying ? (o.jet ?? null) : null,
       drone: drone?.rotors ?? null,
+      heli: flying ? (o.heli ?? null) : null,
       // (the F-35's pilot in his mask, from its cockpit; G-LOC; the wing's buffet, by the dynamic pressure)
       mask: flying && fleet.active === "f35" && s.f35Breathing && hearing(s.shipMount, !!o.spectator) === "cabin",
       out: flying && !!info?.body?.gloc && s.f35GEffects,

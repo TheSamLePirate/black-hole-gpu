@@ -293,6 +293,7 @@ export const SCHEMA: ControlDef[] = [
       { value: "shuttle", label: "Space Shuttle", hint: "The Space Shuttle (when another craft is flown): 340 km up at the start" },
       { value: "f35", label: "F-35B", hint: "The F-35B (when another craft is flown): where it was left" },
       { value: "a320", label: "A320", hint: "The A320 (when another craft is flown): where it was left" },
+      { value: "h145", label: "H145", hint: "The H145 (when another craft is flown): where it was left" },
     ],
     help: "The body the camera orbits and aims at (Tab cycles, a click on its image selects it — even a lensed secondary image). Orbiting the star follows it along its orbit, co-moving: the camera takes the star's velocity, so the star shows no Doppler shift.",
     keywords: "select body pivot focus star hole wormhole follow",
@@ -3264,12 +3265,17 @@ export const SCHEMA: ControlDef[] = [
         hint: "The Airbus A320-214: 65 t, an airliner for the Earth's air — chosen, it waits lined up on the nearest runway",
       },
       {
+        value: "h145",
+        label: "H145",
+        hint: "The Airbus H145, a twin-engined rescue helicopter of 3.8 t: it hovers by itself with the stick let go — chosen, it waits on the nearest runway, its rotor turning",
+      },
+      {
         value: "drone",
         label: "Drone FPV",
         hint: "A 5-inch FPV quad, 650 g, flown by its own Betaflight controller — chosen, it waits on the ground 3 m before the camera, disarmed (U arms it)",
       },
     ],
-    help: "The craft flown ([ and ] in flight). The others coast on Kepler orbits where they were left, or stay docked: docked craft fly together — the one flown pushes the others, their masses added. Lander: “Endurance Lander from Interstellar” by Crusty Bread (Sketchfab), CC BY 4.0, modified. Endurance: “Interstellar | Endurance” by devPilot (Sketchfab), CC BY 4.0, modified. F-35B: “F-35A Lightning II” by shangus930 (Sketchfab), CC BY 4.0, modified. A320: FlightGear's A320-family (Josh Davidson, Jonathan Redpath and its authors), GPL v2, modified. Space Shuttle: FlightGear's SpaceShuttle (Thorsten Renk, Richard Harrison, Chris Kuhn, Wolf and its authors), GPL, modified.",
+    help: "The craft flown ([ and ] in flight). The others coast on Kepler orbits where they were left, or stay docked: docked craft fly together — the one flown pushes the others, their masses added. Lander: “Endurance Lander from Interstellar” by Crusty Bread (Sketchfab), CC BY 4.0, modified. Endurance: “Interstellar | Endurance” by devPilot (Sketchfab), CC BY 4.0, modified. F-35B: “F-35A Lightning II” by shangus930 (Sketchfab), CC BY 4.0, modified. A320: FlightGear's A320-family (Josh Davidson, Jonathan Redpath and its authors), GPL v2, modified. Space Shuttle: FlightGear's SpaceShuttle (Thorsten Renk, Richard Harrison, Chris Kuhn, Wolf and its authors), GPL, modified. H145: FlightGear's EC145 (Heiko Schulz and its authors), GPL v2, modified.",
     keywords: "vessel craft ranger lander endurance switch fleet ship",
   },
   {

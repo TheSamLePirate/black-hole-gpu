@@ -94,10 +94,10 @@ type Vec3 = [number, number, number];
 const AWAY_SLOT = 200;
 
 /** a craft's door off its side [m] (controller/character.ts accessOffset) */
-const ACCESS: Record<VesselId, number> = { ranger: 9, lander: 13, endurance: 75, shuttle: 8, f35: 8, a320: 12, drone: 1 };
+const ACCESS: Record<VesselId, number> = { ranger: 9, lander: 13, endurance: 75, shuttle: 8, f35: 8, a320: 12, h145: 5, drone: 1 };
 
 /** a craft's half-width [m]: the room left beside it */
-const HALF: Record<VesselId, number> = { ranger: 12, lander: 8, endurance: 40, shuttle: 12, f35: 5.4, a320: 18, drone: 1 };
+const HALF: Record<VesselId, number> = { ranger: 12, lander: 8, endurance: 40, shuttle: 12, f35: 5.4, a320: 18, h145: 5.4, drone: 1 };
 const halfOf = (id: string) => HALF[id as VesselId] ?? 40;
 
 export interface NetTag {
@@ -1040,6 +1040,7 @@ export class NetSession {
         X: s.X,
         axesHome: s.axesHome,
         jet: s.jet,
+        heli: s.heli,
         thrust: s.thrust,
       }));
     const members = new Map(net.room.members.map((m) => [m.slot, m]));
@@ -1276,6 +1277,8 @@ export class NetSession {
     this.lastCoast = coast ? { t: st, body: own.body, p: own.p, v: own.v } : null;
     // (DS11: the drone flown — its rotors, its props, armed, its sticks as the commands)
     const dn = fleet.active === "drone" ? c.droneNet() : null;
+    // (a helicopter: its rotor, its sticks as its blades have them, its doors)
+    const hl = c.heliNow();
     net.sendCraft({
       // (stamped with our scene's time: the pose's)
       t: this.d.sceneTime(),
@@ -1315,6 +1318,12 @@ export class NetSession {
         cl: L?.out.cl ?? 0,
         mach: L?.out.mach ?? 0,
         ...(dn ? { drone: dn.drone } : {}),
+        ...(hl
+          ? {
+              ...{ throttle: hl.blades.collective, fan: Math.min(hl.nr, 1), pitch: hl.blades.fore, roll: -hl.blades.left },
+              ...{ yaw: -hl.blades.pedal, stovl: hl.doors[2] ?? 0 },
+            }
+          : {}),
       },
     });
     this.sent++;

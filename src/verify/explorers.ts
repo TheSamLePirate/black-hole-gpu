@@ -252,6 +252,14 @@ export const EXPLORERS: readonly ExplorerEntry[] = [
     ],
   },
   {
+    // (PLAN-NAVETTE-HELICOPTERES H2, 27 Dec 2026)
+    file: "heli-explore.test.ts",
+    title:
+      "L'hélicoptère piloté : pris, laissé, repris, ses quatre modes, ses portes, ses moteurs, reposé, mis en l'air, ⌫, manche et levier tenus — par l'appareil choisi, les touches, __bh et TARS (HELI-1…8)",
+    lot: "PLAN-NAVETTE-HELICOPTERES H2",
+    guards: ["src/controller/heliflight.ts", "src/controller/release.ts", "src/heli/"],
+  },
+  {
     // (PLAN-REGLAGES-MACHINES B1, 16 Dec 2026)
     file: "keys-explore.test.ts",
     title:

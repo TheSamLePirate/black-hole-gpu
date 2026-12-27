@@ -18,6 +18,10 @@
 //   D-pad ▲ gear  ▼ flaps (a notch)  ▶ speed brakes   View  tap: the camera's view   Menu  tap: the autopilot · hold: the settings
 // — the keymap's actions, through the keys' own guards (the reversers on the ground only, the A320's FCU for the AP).
 //
+// A helicopter on it (docs/PLAN-NAVETTE-HELICOPTERES.md H2): the left stick its cyclic, the bumpers its pedals, the triggers its lever (RT up),
+// the head and the zoom the same —
+//   A  its flying aid (the next)   B  acknowledge   X  the sliding doors   View  tap: the camera's view   Menu  tap: the aid · hold: the settings
+//
 // Shaped for a fighter: the sticks' fine centre (their curve), the rudder eased in rather than banged, the head's
 // look a spring — where the stick points, back ahead as it is let go —, the zoom eased in and out.
 
@@ -80,8 +84,8 @@ const A = 0,
   LEFT = 14,
   RIGHT = 15;
 
-/** The layout: a fighter's (the F-35's) or an airliner's (the A320's). */
-export type JetPadKind = "fighter" | "airliner";
+/** The layout: a fighter's (the F-35's), an airliner's (the A320's) or a helicopter's (the H145's). */
+export type JetPadKind = "fighter" | "airliner" | "helicopter";
 
 /** Which buttons fire what on their press (tap-or-hold ones apart). */
 const ON_PRESS: Partial<Record<number, JetPadAction>> = {
@@ -115,6 +119,13 @@ const AIRLINER_TAP_HOLD: Partial<Record<number, [JetPadAction, JetPadAction | nu
   [VIEW]: [{ action: "mount" }, null],
 };
 
+/** The helicopter's (main.ts heliKey behind them); its taps and holds the airliner's. */
+const HELI_PRESS: Partial<Record<number, JetPadAction>> = {
+  [A]: { action: "jetSystem", arg: "ap" },
+  [B]: { action: "ack" },
+  [X]: { action: "jetSystem", arg: "stovl" },
+};
+
 const ease = (cur: number, target: number, dt: number, tau: number) => cur + (target - cur) * (1 - Math.exp(-dt / tau));
 
 export class JetPad {
@@ -142,7 +153,7 @@ export class JetPad {
     const on = (i: number) => !!held[i];
     const actions: JetPadAction[] = [];
     const fighter = kind === "fighter";
-    const PRESS = fighter ? ON_PRESS : AIRLINER_PRESS;
+    const PRESS = fighter ? ON_PRESS : kind === "helicopter" ? HELI_PRESS : AIRLINER_PRESS;
     const TH = fighter ? TAP_HOLD : AIRLINER_TAP_HOLD;
     // (both bumpers held: the TDC — their rudders cancel anyway; A then designates — the fighter's alone)
     const tdc = fighter && on(LB) && on(RB);

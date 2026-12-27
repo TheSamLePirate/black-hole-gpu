@@ -230,6 +230,8 @@ export class CraftFeed {
           // (another player followed: his surfaces, his gear, his nozzle — ui/netsession.ts)
           if (netSession.followJet) renderer.jetPose = netSession.followJet;
         } else this.jetIn = null;
+        // (a helicopter's: its blades, its doors — src/heli/pose.ts)
+        if (settings.vessel === "h145") renderer.heliPose = camera.heliPoseNow();
         // (the Shuttle's: its elevons, its rudder opened as the speed brake, its gear, its payload bay — src/shuttle/pose.ts)
         if (settings.vessel === "shuttle") {
           const th = renderer.shipThrust;

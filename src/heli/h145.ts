@@ -34,6 +34,7 @@ export const H145_MAIN: RotorSpec = {
 /** the Fenestron: ten blades of 1.15 m of diameter in a duct through the fin */
 export const FENESTRON = {
   R: 0.575,
+  blades: 10,
   /** behind and over the centre of gravity [m] */
   arm: 6.35,
   up: 0.55,

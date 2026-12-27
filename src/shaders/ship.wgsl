@@ -3332,7 +3332,40 @@ fn a320Wet(in: VOut, gn: vec3f, gv: vec3f) -> vec4f {
 // The A320's glass (docs/PLAN-A320.md, A2): the windshield (106) — from outside a dark glass mirroring the sky by
 // its Fresnel —, the lights' lenses (107 red, 108 green, 109 white: a coloured clear glass over the lamp), the fan's
 // blur disc (115: the spinning blades' smear, translucent). Premultiplied, as the canopy's.
+/** A helicopter's rotor turning too fast for an image to hold it (material 116 — scripts/build-h145.py disc()): what its blades cover of each
+ *  place while the image takes its light — a wedge behind each, as wide as its way — and, half of it, what the eye keeps: their mean over the
+ *  turn. in.uv: the radius's share, the azimuth's (0: the first blade); the ways [rad] in the craft's first part's record (ship.ts). */
+fn rotorBlur(in: VOut, front: bool) -> vec4f {
+  let way = inst[u32(inst[in.ii].flags.w + 0.5)].flags.yz;
+  let fan = in.q.z < -5.0;
+  let n = select(5.0, 10.0, fan);
+  let r = max(in.uv.x, 0.02) * select(5.4, 0.571, fan);
+  let chord = select(0.29 * (1.0 - 0.42 * pow(clamp((in.uv.x - 0.92) / 0.08, 0.0, 1.0), 2.0)), 0.078, fan) / r;
+  let turn = 2.0 * PI / n;
+  let mean = clamp(chord / turn, 0.0, 0.9);
+  let smear = max(select(way.x, way.y, fan), 1e-3);
+  let behind = (1.0 - fract(in.uv.y * n)) * turn;
+  // (a blade of angular width `chord` moved by `smear`: a trapezium)
+  let one = clamp(min(behind, chord + smear - behind) / min(chord, smear), 0.0, 1.0) * min(1.0, chord / smear);
+  // (the eye keeps more of a dark blade before a bright sky than its share of the time: half as much again)
+  let soft = select(0.45, 0.9, fan);
+  let a = min(1.5 * mix(one, mean, soft), 0.92) * smoothstep(1.0, 0.985, in.uv.x);
+  let n0 = normalize(in.n) * select(-1.0, 1.0, front);
+  let gv = normalize(-in.p);
+  let paint = select(vec3f(0.036, 0.038, 0.043), vec3f(0.55, 0.035, 0.02), !fan && in.uv.x > 0.878);
+  var o = paint * irradiance(n0) / PI;
+  // (the light through its thin wake side, and the Sun caught by the blades all round their turn)
+  if (sh[11].w > 0.5) {
+    let l = fromProbe(sh[9].xyz);
+    let h = normalize(l + gv);
+    o += sh[11].rgb * 0.012 * pow(clamp(abs(dot(n0, h)), 0.0, 1.0), 24.0);
+  }
+  o *= S.light.x;
+  return vec4f(o * a / (1.0 + dot(o, vec3f(0.2126, 0.7152, 0.0722))), a);
+}
+
 fn a320Glass(in: VOut, front: bool, part: u32, fan: vec4f) -> vec4f {
+  if (part == 116u) { return rotorBlur(in, front); }
   let gn = normalize(in.n) * select(-1.0, 1.0, front);
   let gv = normalize(-in.p);
   let gnv = clamp(dot(gn, gv), 1e-4, 1.0);
@@ -3607,7 +3640,7 @@ fn fsJetGlass(in: VOut, @builtin(front_facing) front: bool) -> @location(0) vec4
     // (the A320's fan disc: its blur, in the engines' cell)
     let fanUv = a320Map(115u, in.uv);
     let fan = textureSample(a320Albedo, mapSamp, fanUv.yz, 2);
-    if ((part >= 106u && part <= 109u) || part == 115u || (part >= 127u && part <= 129u)) { return a320Glass(in, front, part, fan); }
+    if ((part >= 106u && part <= 109u) || part == 115u || part == 116u || (part >= 127u && part <= 129u)) { return a320Glass(in, front, part, fan); }
   }
   if (part != 32u && part != 34u) { discard; }
   if (GLASS_MODE == 2u) { return vec4f(0.002, 0.002, 0.0, 0.1); }

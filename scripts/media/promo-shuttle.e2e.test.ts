@@ -186,7 +186,7 @@ describe.skipIf(!E2E)("Atlantis, the documentary", () => {
         to: [count(-12), 90],
         shots: [launchCam(12.4, "the water, the sparks, the three engines, the lean")],
       },
-      { shots: [launchCam(17, "the lift-off, the tower cleared, the roll")], seen: `!!c.ascentNow()` },
+      { ev: -0.7, shots: [launchCam(17, "the lift-off, the tower cleared, the roll")], seen: `!!c.ascentNow()` },
       { to: [T(27), 30], shots: [launchCam(6, "from the beach, the sound late")] },
       { to: [T(43), 30], shots: [launchCam(7, "Mach 1, the ring of vapour")] },
     ]);
@@ -203,11 +203,12 @@ describe.skipIf(!E2E)("Atlantis, the documentary", () => {
     await scene(PAD, "2011-07-08T15:29:00Z", ["shuttle-tank", "shuttle-srb", "lc39-base"], `__bh.game.pad("start", { from: 31 })`);
     return film("montee", [
       { to: [T(117), 200], shots: [launchCam(8, "two minutes: the boosters pushed aside")], seen: `c.ascentNow().stage === "boosters"` },
-      { to: [T(300), 220], shots: [launchCam(7, "the bent horizon, the clear flame")] },
-      { to: [`c.ascentNow()?.stage === "coast"`, 300], shots: [launchCam(6, "the cut-off")] },
+      { to: [T(300), 220], ev: 0.5, shots: [launchCam(7, "the bent horizon, the clear flame")] },
+      { to: [`c.ascentNow()?.stage === "coast"`, 300], ev: 0.9, shots: [launchCam(6, "the cut-off")] },
       {
         to: [`!c.ascentNow() || c.loose?.some?.((x) => x.id === "tank")`, 120],
-        shots: [around([150, 120], [-12, -4], [70, 95], 8, "the tank let go, falling behind")],
+        ev: 1.1,
+        shots: [around([150, 120], [-12, -4], [46, 66], 8, "the tank let go, falling behind")],
       },
     ]);
   });
@@ -230,7 +231,7 @@ describe.skipIf(!E2E)("Atlantis, the documentary", () => {
           around([-145, -110], [22, 30], [44, 36], 9, "eleven tonnes moved to the bay"),
           {
             kind: "free",
-            js: `__bh.settings.shipMount = "cabin"; __bh.refresh(); __bh.settings.shipLookYaw = 180; __bh.settings.shipLookPitch = 6; __bh.refresh()`,
+            js: `__bh.settings.shipMount = "cabin"; __bh.refresh(); __bh.settings.shipLookYaw = 180; __bh.settings.shipLookPitch = 27; __bh.refresh()`,
             hold: 6,
             label: "from the aft station, through the windows",
           },
@@ -248,9 +249,15 @@ describe.skipIf(!E2E)("Atlantis, the documentary", () => {
     await scene(STATION, null, ["shuttle"]);
     await app.js(`(() => { const c = __bh.camera; __bh.game.target("iss"); c.pilot.setAuto("dock"); return 1; })()`);
     return film("iss", [
-      { shots: [rdvCam("arrival", 8, "the station, a point then a town")] },
+      // (under the station, the Sun up: its first half hour is the orbit's night)
+      {
+        to: [`c.dockAuto?.rdv?.phase === "flip"`, 900],
+        ev: 0.8,
+        shots: [rdvCam("arrival", 8, "the station over it, a town in the sky")],
+      },
       {
         to: [`c.dockAuto?.rdv?.phase === "flip" && c.dockAuto.rdv.turned > 0.9`, 900],
+        ev: 0.8,
         shots: [rdvCam("window", 10, "the flip: its tiles shown to the station")],
       },
       {
@@ -259,7 +266,7 @@ describe.skipIf(!E2E)("Atlantis, the documentary", () => {
       },
       { to: [`c.dockInfo?.range < 25`, 900], shots: [rdvCam("bay", 6, "from the payload bay, the port ahead")] },
       { to: [`c.dockInfo?.range < 1.2`, 900], shots: [rdvCam("port", 7, "the last metre: three centimetres a second")] },
-      { to: [`!!c.docked`, 300], shots: [around([140, 100], [10, 24], [90, 170], 9, "docked, drawing back")] },
+      { to: [`!!c.docked`, 300], ev: 0.6, shots: [around([140, 100], [10, 24], [90, 170], 9, "docked, drawing back")] },
     ]);
   });
 

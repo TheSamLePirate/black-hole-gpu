@@ -174,6 +174,8 @@ export interface FlightInfo {
     fuel: ReturnType<typeof tank> | null;
     jet?: { kg: number; full: number; bingo?: number } | null;
   };
+  /** the helicopter flown (controller/heliflight.ts heliNow): its torque, its rotor, its fuel, what it holds; null: none */
+  heli: ReturnType<CameraController["heliNow"]>;
   speedMode: CameraController["speedMode"];
   precision: boolean;
   // ---- the map: position, velocity, nose and view (flat map: the hole's frame, or our home frame)
@@ -385,10 +387,10 @@ function flightInfo(this: CameraController): FlightInfo {
     // (the drone flown — PLAN-DRONE-SIM-AAA —: landed while its frame touches the ground, its own contact — drone/flight.ts —, the
     // controller's `landed` left to the craft it flies: set down on a runway from a landed jet, it had read as a lift-off)
     // (only the drone flown: one left parked on the ground — DS2f — says nothing of the craft flown)
-    landed: this.landed || (this.flownDrone() && !!this.droneRun?.flight.onGround),
+    landed: this.landed || (this.flownDrone() && !!this.droneRun?.flight.onGround) || !!this.flownHeli()?.onGround,
     /** the body landed on */
     landedOn:
-      this.landed || (this.flownDrone() && this.droneRun?.flight.onGround)
+      this.landed || (this.flownDrone() && this.droneRun?.flight.onGround) || this.flownHeli()?.onGround
         ? (this.nearestBody(blToCartesian(cam.r, cam.theta, cam.phi), this.nowTime()) ?? null)
         : null,
     // directions in camera coordinates, and the ship's axes
@@ -587,6 +589,7 @@ function flightInfo(this: CameraController): FlightInfo {
             heavy: this.stovl.heavy,
           }
         : null,
+    heli: this.heliNow(),
     /** the engine and the tank */
     engine: (() => {
       const V = VESSELS[fleet.active];

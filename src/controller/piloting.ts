@@ -40,8 +40,9 @@ import type { V3 } from "../cine/rig";
 import { upOf, viewBlend } from "./camrig";
 import { fleet } from "../fleet";
 import { droneLensPose, droneMountPose } from "./droneflight";
+import { heliChase } from "./heliflight";
 import { fuelOn, loadShare } from "../engine";
-import { aroundMinM, isPlane, isSpacecraft, VESSELS, type VesselId } from "../vessels";
+import { aroundMinM, isHeli, isPlane, isSpacecraft, VESSELS, type VesselId } from "../vessels";
 import { fuelFlow } from "../f35/engine";
 import type { GamepadInput } from "../gamepad";
 import { mouth } from "../wormhole";
@@ -714,6 +715,8 @@ function mountTarget(this: CameraController): MountPose {
       if (L) return droneLensPose(this.droneRun, L.tiltDeg);
     }
   }
+  // (a helicopter's chase: level behind its nose — leaning 20° to gather speed, it does not lean the world)
+  if (isHeli(fleet.active) && this.heliRun && !A && !v && this.s.shipMount === "chase") return heliChase(this.heliRun, o.dist / V.viewDist);
   // (standing on a launch pad, its nose up: about it on the world's horizon — on the craft's own axes the pad lay on its side)
   // (locked on a target or not: on the Earth, the target of the pad's scene, the lock laid it on its side again)
   if (v === "around" && this.pads.on) return padAround(o);
@@ -892,7 +895,9 @@ function stepMount(this: CameraController, dt: number, held = false) {
   // them with a quad's flips)
   const v0 = this.outsideView();
   if (s.shipMount === "armEnd" || s.shipMount === "armElbow") armCamera(this, s.shipMount, true);
-  const droneLevel = fleet.active === "drone" && !!this.droneRun && (v0 === "around" || (!v0 && s.shipMount === "chase"));
+  const droneLevel =
+    (fleet.active === "drone" && !!this.droneRun && (v0 === "around" || (!v0 && s.shipMount === "chase"))) ||
+    (isHeli(fleet.active) && !!this.heliRun && !v0 && s.shipMount === "chase");
   const to = droneLevel ? this.mountTarget() : this.camRigStep(this.mountTarget(), held ? 0 : dt);
   let pose: MountPose | null = this.softMount() && !droneLevel ? to : null;
   if (this.mountAnim) {
@@ -1158,6 +1163,8 @@ function flyShip(this: CameraController, dt: number, pad: ReturnType<GamepadInpu
   // (the drone: its own flight — Betaflight's controller, its physics in fixed steps —, not the craft's laws below;
   // controller/droneflight.ts)
   if (fleet.active === "drone") return this.droneStep(dt, pad);
+  // (a helicopter: the same — controller/heliflight.ts)
+  if (isHeli(fleet.active)) return this.heliStep(dt, pad);
   // (the autopilot off, or no ceiling of its last frame — done holding the warp: the pilot's own wish
   // back, the rails holding it where they must; then this frame's ceilings)
   if (this.hubWarpLimit === null || this.pilot.auto === "none") this.releaseHubWarp();

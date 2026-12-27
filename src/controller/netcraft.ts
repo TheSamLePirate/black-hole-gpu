@@ -7,6 +7,8 @@
 import { blToCartesian, cameraFrame } from "../camera";
 import type { F35Pose } from "../f35/model";
 import { JetPoser } from "../f35/pose";
+import { FENESTRON, H145_MAIN, PITCH } from "../heli/h145";
+import { heliPose, type HeliPose } from "../heli/pose";
 import type { CraftState } from "../net/remote";
 import { fromBodyFixed, groundVelocity, solidBody, toBodyFixed } from "../system/our-surface";
 import { bodyAxes, solarBody } from "../system/solar";
@@ -93,7 +95,7 @@ function netOwnWalker(
 }
 
 /** the network's kinds (src/net/proto.ts KINDS) → the craft */
-const KIND_IDS: (VesselId | "walker")[] = ["ranger", "lander", "endurance", "f35", "walker", "a320", "drone", "shuttle"];
+const KIND_IDS: (VesselId | "walker")[] = ["ranger", "lander", "endurance", "f35", "walker", "a320", "drone", "shuttle", "h145"];
 /** (DS11: the drone a craft of the room's as the others are — out of the fleet's VESSEL_IDS, never parked in it, flown by its pilot) */
 export const kindOf = (k: number): VesselId | null => {
   const id = KIND_IDS[k];
@@ -477,6 +479,8 @@ export interface NetShip {
   /** (DS11) a drone's rotors, props and wash (its sound, the Crew's) */
   drone?: DroneVisual;
   jet?: F35Pose;
+  /** a helicopter's blades, its doors */
+  heli?: HeliPose;
   /** its engines: throttle 0–1, afterburner (1: dry), the air about it 0–1 */
   thrust: { throttle: number; boost: number; air: number };
   /** heading up from the flown craft's nose: right, ahead, up [m]; its track over the ground [rad, from the nose] */
@@ -491,6 +495,8 @@ export const netFrame: { ships: NetShip[] } = { ships: [] };
 
 /** each other's F-35 posed from frame to frame (its surfaces move at their actuators' rates) */
 const posers = new Map<number, { poser: JetPoser; fan: number }>();
+/** a helicopter's rotor and fan, turned from one sample to the next */
+const rotors = new Map<number, { turn: number; fan: number }>();
 
 /**
  * The others' craft on the Earth for the renderer: each from the flown craft, on the camera's axes, its axes
@@ -582,6 +588,22 @@ function netShips(
         }),
       };
     }
+    let heli: HeliPose | undefined;
+    if (id === "h145" && dist < 20_000) {
+      let P = rotors.get(s.slot);
+      if (!P) rotors.set(s.slot, (P = { turn: s.slot, fan: 0 }));
+      const nr = V.fan;
+      P.turn = (P.turn + nr * H145_MAIN.omega * dt) % (2 * Math.PI);
+      P.fan = (P.fan + nr * FENESTRON.omega * dt) % (2 * Math.PI);
+      heli = heliPose({
+        ...{ turn: P.turn, fan: P.fan, omega: nr * H145_MAIN.omega, fanOmega: nr * FENESTRON.omega },
+        // (its disc: coned by its load, leaning as its cyclic asks)
+        ...{ b0: 0.05 * V.throttle, bx: -0.05 * V.pitch, by: -0.04 * V.roll },
+        collective: PITCH.low + (PITCH.high - PITCH.low) * V.throttle,
+        ...{ fore: V.pitch * PITCH.fore, left: -V.roll * PITCH.side, pedal: V.yaw },
+        ...{ doors: [0, 0, V.stovl, V.stovl, 0, 0], landing: s.flags & 4 ? 1 : 0 },
+      });
+    }
     const [e, n, u] = [dot(relHome, E3), dot(relHome, N3), dot(relHome, U3)];
     const ve = dot(vH, E3),
       vn = dot(vH, N3);
@@ -600,11 +622,16 @@ function netShips(
       ghost: s.ghost,
       ...(id === "drone" ? { mesh: droneMeshKey(droneAirframeOf(V.drone)), drone: V.drone } : {}),
       jet,
-      thrust: { throttle: V.throttle, boost: Math.max(1, V.boost), air: Math.min(1, Math.max(0, Math.exp(-Math.max(h, 0) / 8500))) },
+      heli,
+      thrust: {
+        throttle: id === "h145" ? 0 : V.throttle,
+        boost: Math.max(1, V.boost),
+        air: Math.min(1, Math.max(0, Math.exp(-Math.max(h, 0) / 8500))),
+      },
       state: s,
     });
   }
-  for (const k of posers.keys()) if (!states.some((s) => s.slot === k)) posers.delete(k);
+  for (const M of [posers, rotors]) for (const k of M.keys()) if (!states.some((s) => s.slot === k)) M.delete(k);
   netFrame.ships = out;
   return out;
 }

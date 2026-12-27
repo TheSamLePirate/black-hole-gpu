@@ -18,7 +18,7 @@ export type Start = "runway" | "final" | "cruise";
 export type Hour = "now" | "dawn" | "morning" | "noon" | "dusk" | "night";
 export type LessonHow = "demo" | "try" | "guided";
 export type FigureHow = "fly" | "watch";
-export type Aircraft = "f35" | "a320";
+export type Aircraft = "f35" | "a320" | "h145";
 
 /** the aircraft a free flight is flown in: its name, its line */
 export const AIRCRAFT: { id: Aircraft; label: Text; text: Text }[] = [
@@ -36,6 +36,14 @@ export const AIRCRAFT: { id: Aircraft; label: Text; text: Text }[] = [
     text: {
       fr: "L'avion de ligne : écrans du poste, pilote automatique, MCDU, ECAM, vol d'aéroport en aéroport.",
       en: "The airliner: the flight deck's displays, the autopilot, the MCDU, the ECAM, from airport to airport.",
+    },
+  },
+  {
+    id: "h145",
+    label: { fr: "Airbus H145", en: "Airbus H145" },
+    text: {
+      fr: "L'hélicoptère de secours : vol stationnaire tenu manche lâché, quatre niveaux d'aide, jusqu'au pilotage nu.",
+      en: "The rescue helicopter: a hover held with the stick let go, four levels of help, down to the bare rotor.",
     },
   },
 ];

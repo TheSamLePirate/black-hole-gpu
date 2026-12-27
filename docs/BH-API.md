@@ -1745,6 +1745,24 @@ __bh.netLight.reset(); /* … a flight … */ __bh.netLight.stats().stallShare
 
 Restarts the time in each state and the `since` counts.
 
+### `__bh.heli` → `HeliApi` (object, `src/heli/api.ts`)
+
+The helicopter the pilot flies (the Airbus H145 — [VOL-HELICOPTERES](VOL-HELICOPTERES.md), 27 Dec 2026). The same actions as its keys (F, ⇧B,
+⇧X) and TARS's `helicopter` tool, on the controller's own methods (`camera.heliMode`, `heliSystem`, `heliAir`): one path. Never its sticks.
+Each action answers what the game says (in the player's language); « No helicopter flown » without it. Proved by
+`tests/verify/heli-explore.test.ts`.
+
+| Member | Returns | What |
+|---|---|---|
+| `__bh.heli.state()` | object \| null | Null without it. `lat`, `lon` [°], `h` [m over the ellipsoid], `agl` and `radar` [m, its skids over the ground]; `heading`, `pitch` (nose up +), `bank` (right side down +) [°]; over the ground `ahead`, `right`, `climb` [m/s], through the air `air` [m/s]; `mode` (`gtc`, `att`, `sas`, `off`), `holds` {`place`, `height`, `heading`}; `blades` (its controls as they are: collective 0…1, fore, left, pedal −1…1); `nr` (the rotor's speed, 1: 100 %), `torque` (each engine's, 1: 100 %), `over` (over the limit it is given: past 1, too much), `ring` (how deep in its own vortex ring 0…1), `stall`; `engines` [bool, bool], `fuel`, `mass` [kg]; `onGround`, `lost` (`ground`, `rotor`, `tail`, `hull` — null), `touch` (its hardest touch of the ground [m/s]); `doors` (front, sliding, rear — left, right —, 0…1) |
+| `__bh.heli.fly()` | string \| null | Taken: on the nearest airfield's runway, its rotor turning. Null: done; else why not |
+| `__bh.heli.mode(m?)` | string | Its flying aid; the next one when omitted |
+| `__bh.heli.modes()` | `{ id, name, says }[]` | The four, in the player's language |
+| `__bh.heli.doors(open?)` | string | Its sliding doors; flipped when omitted; under 31 m/s only |
+| `__bh.heli.engine(n, on?)` | string | Engine 1 or 2 running or shut down; flipped when omitted |
+| `__bh.heli.relaunch()` | string | Set down again where it took off, both engines running, its doors shut |
+| `__bh.heli.air({ lat, lon, h, hdg?, speed? })` | string \| null | In the air there, balanced: `h` [m over the ellipsoid], `hdg` [°], `speed` ahead [m/s]. Null: done; else why it cannot fly so |
+
 ### `__bh.drone` → `DroneApi` (object, `src/drone/api.ts`)
 
 The drone the pilot flies ([PLAN-DRONE-SIM-AAA](PLAN-DRONE-SIM-AAA.md) DS2f, branch `drone-sim`, 10 Dec 2026): an FPV quad flown by

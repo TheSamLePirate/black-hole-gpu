@@ -4310,10 +4310,13 @@ export class FlightHud {
       R.thr.textContent = `${Math.round(thrK * 100)}%${i.precision ? ` ${t("FINE")}` : ""}`;
       R.g.textContent = i.accel > 0 ? fmtG(i.accel * gUnit) : "0 g";
       const je = i.engine.jet;
-      R.eng.textContent = je
-        ? `F135 · ${je.kg <= 0 ? t("FLAMEOUT") : tf("FUEL {0} kg", Math.round(je.kg).toLocaleString())}`
-        : `${i.engine.kind === "crew" ? t("CREW") : t("CINEMA")} ${fmtG(i.engine.max * gUnit)}${fu ? ` · ${fu.empty ? t("TANK EMPTY") : `${t("PROP")} ${Math.round(fu.fraction * 100)}% · Δv ${fmtDvLeft(fu.dvLeft)}`}` : ""}`;
-      R.eng.classList.toggle("hot", !!fu && (fu.empty || fu.fraction < 0.15));
+      const hl = i.heli;
+      R.eng.textContent = hl
+        ? `${tf("TORQUE {0} %", Math.round(Math.max(...hl.torque) * 100))} · ${tf("ROTOR {0} %", Math.round(hl.nr * 100))} · ${tf("FUEL {0} kg", Math.round(hl.fuel))} · ${t(HELI_SHORT[hl.mode])}`
+        : je
+          ? `F135 · ${je.kg <= 0 ? t("FLAMEOUT") : tf("FUEL {0} kg", Math.round(je.kg).toLocaleString())}`
+          : `${i.engine.kind === "crew" ? t("CREW") : t("CINEMA")} ${fmtG(i.engine.max * gUnit)}${fu ? ` · ${fu.empty ? t("TANK EMPTY") : `${t("PROP")} ${Math.round(fu.fraction * 100)}% · Δv ${fmtDvLeft(fu.dvLeft)}`}` : ""}`;
+      R.eng.classList.toggle("hot", hl ? hl.over > 1.04 || hl.fuel < 48 : !!fu && (fu.empty || fu.fraction < 0.15));
     }
     // rotation rates: short bars (pitch right side, yaw bottom)
     ctx.lineWidth = 3 * dpr;
@@ -4528,6 +4531,9 @@ function fmtG(g: number) {
   if (!(g >= 1e-6)) return "0 g";
   return g >= 1e4 ? `${g.toExponential(1)} g` : g >= 100 ? `${g.toFixed(0)} g` : `${g.toPrecision(3)} g`;
 }
+
+/** a helicopter's control system's way, in short */
+const HELI_SHORT = { gtc: "HANDS-ON HOVER", att: "ATTITUDE", sas: "DAMPED", off: "BARE" } as const;
 
 /** The flight's alerts this frame (hud/alerts.ts), in the player's units: the alarms' desk's (audio/alarmdesk.ts), each frame. */
 export const flightAlerts = (i: Omit<Parameters<typeof alertsOf>[0], "animate" | "fmtM" | "fPress">, s: Settings) =>

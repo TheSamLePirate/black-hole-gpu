@@ -13,7 +13,7 @@ import { newPlan } from "../game/flightplan";
 import { SITES } from "../game/sites";
 import { t, tf, tr } from "../i18n";
 import type { Settings } from "../settings";
-import { isAircraft, VESSELS } from "../vessels";
+import { isAircraft, isHeli, VESSELS } from "../vessels";
 import type { WeatherPreset } from "../weather";
 import { button, el as h, modal } from "./kit";
 
@@ -67,7 +67,12 @@ export class FlightHub {
     if (this.close) return;
     const root = h("div", "fhb");
     const m = modal({
-      title: fleet.active === "a320" ? t("Prepare a flight — A320") : t("Prepare a flight — F-35B"),
+      title:
+        fleet.active === "a320"
+          ? t("Prepare a flight — A320")
+          : fleet.active === "h145"
+            ? t("Prepare a flight — H145")
+            : t("Prepare a flight — F-35B"),
       body: [root],
       cls: "fhb-frame",
       testid: "flight-hub",
@@ -257,7 +262,7 @@ export interface FlightSetup {
   fuel?: number;
   dest?: string | null;
   /** the aircraft flown (none: the one flown now if an aircraft, else the F-35) */
-  aircraft?: "f35" | "a320";
+  aircraft?: "f35" | "a320" | "h145";
 }
 export const FLIGHT_STARTS: Start[] = ["runway", "final", "cruise"];
 export const FLIGHT_HOURS: Hour[] = ["now", "dawn", "morning", "noon", "dusk", "night"];
@@ -285,8 +290,9 @@ export function prepareFlight(H: HubHost, o: FlightSetup): string {
   if (!F) throw new Error(`no airfield "${o.field}"`);
   const start = o.start ?? "runway",
     hour = o.hour ?? "now";
-  const ac = o.aircraft ?? (fleet.active === "a320" ? "a320" : "f35");
-  if (fleet.active !== ac || !isAircraft(fleet.active)) T.set("vessel", ac);
+  const ac = o.aircraft ?? (fleet.active === "a320" || fleet.active === "h145" ? fleet.active : "f35");
+  const heli = isHeli(ac);
+  if (fleet.active !== ac || !(isAircraft(fleet.active) || heli)) T.set("vessel", ac);
   if (hour !== "now") {
     // (the airfield's mean solar hour → UTC, on the scene's day)
     const day = T.date().slice(0, 10);
@@ -302,13 +308,18 @@ export function prepareFlight(H: HubHost, o: FlightSetup): string {
   const name = F.len ? (F.icao ?? F.name) : F.name;
   // (at a stand: lined up first — the stand once the airport's network is in: FlightHub.go)
   if (start === "runway" || start === "stand") T.lineUp(F.len ? F : name);
+  // (a helicopter: nearer, lower, at its own speeds)
+  else if (heli) start === "final" ? T.glideTo(name, 5, 0.3, 45) : T.glideTo(name, 15, 0.6, 64);
   else if (start === "final") T.glideTo(name, 15, 0.9, ac === "a320" ? 92 : 110);
   else T.glideTo(name, 40, 6, 230);
   // (the fuel after the placing: it fills the tanks)
   const full = VESSELS[ac].fuelKg ?? 0;
   fleet.fuel[ac] = full * Math.min(Math.max(o.fuel ?? 1, 0.05), 1);
   const C = H.camera;
-  if (start !== "runway" && start !== "stand") {
+  // (a helicopter's tank is its flight's own)
+  const flown = heli ? C.flownHeli() : null;
+  if (flown) flown.state.fuel = fleet.fuel[ac]!;
+  if (!heli && start !== "runway" && start !== "stand") {
     // (in the air: flown by hand — the glide's entry autopilot let go —, the engine at the power that
     // holds the speed; on final the gear down and half flaps, cruising clean)
     if (C.pilot.auto !== "none") C.pilot.setAuto(C.pilot.auto);

@@ -107,6 +107,18 @@ const HINTS = {
     [`${key("KeyG", "G")} · ${key("KeyP", "P")}`, { fr: "train · volets", en: "gear · flaps" }],
     [tr({ fr: "Échap", en: "Esc" }), { fr: "pause", en: "pause" }],
   ],
+  // (a helicopter: the lever on the arrows, its system's help, its doors)
+  heli: (): Hint[] => [
+    ["↑ · ↓", { fr: "monter · descendre", en: "climb · descend" }],
+    [
+      `${key("KeyW", "W")} ${key("KeyS", "S")} · ${key("KeyQ", "Q")} ${key("KeyE", "E")}`,
+      { fr: "avancer, ralentir · gauche, droite", en: "ahead, slower · left, right" },
+    ],
+    [`${key("KeyA", "A")} ${key("KeyD", "D")}`, { fr: "tourner sur place", en: "turn on the spot" }],
+    [key("KeyF", "F"), { fr: "aide au pilotage : quatre niveaux", en: "flying aid: four levels" }],
+    [`⇧${key("KeyB", "B")}`, { fr: "portes coulissantes", en: "sliding doors" }],
+    [tr({ fr: "Échap", en: "Esc" }), { fr: "pause", en: "pause" }],
+  ],
   // (the drone — PLAN-DRONE-SIM-AAA DS2e —: its radio's switches on the keyboard, its throttle held, its views)
   drone: (): Hint[] => [
     [key("KeyU", "U"), { fr: "armer · désarmer (gaz en bas)", en: "arm · disarm (throttle low)" }],
@@ -152,7 +164,7 @@ const HINTS = {
 } satisfies Record<string, () => Hint[]>;
 
 /** What is flown, where its keys are not a rocket's. */
-type Kind = "plane" | "fight" | "airliner" | "drone" | "dronePhoto" | "pad" | "glider";
+type Kind = "plane" | "fight" | "airliner" | "heli" | "drone" | "dronePhoto" | "pad" | "glider";
 /** The hints for a phase (none for an offline render); `jet` the F-35 flown (in a fight or not), the A320, the Shuttle. */
 export function hintsFor(p: FlightPhase, jet: Kind | null = null): Hint[] {
   if (jet === "pad") return p.mode === "landed" ? HINTS.pad() : hintsFor(p);
@@ -161,6 +173,7 @@ export function hintsFor(p: FlightPhase, jet: Kind | null = null): Hint[] {
     const air = p.stage === "air" || p.stage === "entry" || p.stage === "approach";
     return p.mode === "flight" && air && p.control !== "auto" ? HINTS.gliderAir() : hintsFor(p);
   }
+  if (jet === "heli" && (p.mode === "flight" || p.mode === "landed")) return HINTS.heli();
   if (jet === "drone" && (p.mode === "flight" || p.mode === "landed")) return HINTS.drone();
   if (jet === "dronePhoto" && (p.mode === "flight" || p.mode === "landed")) return HINTS.dronePhoto();
   if (jet === "airliner" && (p.mode === "flight" || p.mode === "landed"))

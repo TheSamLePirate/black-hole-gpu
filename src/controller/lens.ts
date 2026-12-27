@@ -15,7 +15,7 @@ import { isDroneAction, padThrottleSource } from "../input/dronepad";
 import { FLYPAD_ID } from "../input/flypad";
 import { freeCameraKeys } from "../input/bindings";
 import { fleet } from "../fleet";
-import { isAircraft, isSpacecraft } from "../vessels";
+import { isAircraft, isHeli, isSpacecraft } from "../vessels";
 import type { StickMode } from "../input/dronepad";
 import { JETPAD } from "../input/jetpad";
 import { shipToCamera } from "../mounts";
@@ -217,13 +217,15 @@ function advanceMethod(this: CameraController, dt: number, time?: number): boole
   const jetPadOn =
     !!pad &&
     !!pad.held &&
-    isAircraft(fleet.active) &&
+    (isAircraft(fleet.active) || isHeli(fleet.active)) &&
     this.piloting &&
     !this.spectator &&
     !this.character.active &&
     this.outsideView() !== "free" &&
     !this.padControls.flightOwned(pad.id);
-  this.jetPadOut = jetPadOn ? this.jetPad.step(pad!, dt, fleet.active === "f35" ? "fighter" : "airliner") : null;
+  this.jetPadOut = jetPadOn
+    ? this.jetPad.step(pad!, dt, fleet.active === "f35" ? "fighter" : isHeli(fleet.active) ? "helicopter" : "airliner")
+    : null;
   if (!jetPadOn) this.jetPad.reset();
   // (a spacecraft flown with a pad — its own layout, input/spacepad.ts —: its sticks, its RCS's translation, its holds,
   // the wheel it opens and aims)

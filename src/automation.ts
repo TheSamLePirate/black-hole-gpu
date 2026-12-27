@@ -315,6 +315,7 @@ export interface BhContext {
   gis: import("./gis/api").GisApi;
   /** the flown drone (drone/api.ts — PLAN-DRONE-SIM-AAA DS2f): its state, taken, armed, its mode, relaunched; TARS's drone tool */
   drone: import("./drone/api").DroneApi;
+  heli: import("./heli/api").HeliApi;
   /** the Parrot Flypad read from Flypad Studio (input/flypad.ts): its state, linked at an address, let go */
   flypad: ReturnType<typeof import("./input/flypad").flypadApi>;
   /** the AAA deep-sky telescope (telescope/controller.ts) */
@@ -1499,6 +1500,7 @@ export function installBh(c: BhContext) {
       pwa: c.pwa,
       gis: c.gis,
       drone: c.drone,
+      heli: c.heli,
       flypad: c.flypad,
       telescope: c.telescope,
       /** the network's light: stats() — in flight now by kind, requests, failures, 429s, MB, seconds in each state and the
