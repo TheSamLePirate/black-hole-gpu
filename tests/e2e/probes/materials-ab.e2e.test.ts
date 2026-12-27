@@ -14,13 +14,16 @@ import { writePng } from "../lib/png";
 // desert behind, its grain was the whole figure; so was the Camera profile's film grain. The witness is the same build measured twice; the space
 // views drift between two frames, the same build ±40 %: their captures alone.) The runway's views give the GPU's cost of the beams and the
 // craft's passes [ms], with the paint's return and without it, in the order 1 0 0 1.
+// MT_ONLY=paint or MT_ONLY=rooms: opt-in A320 paint at Edwards, or Paris facades at night. Same camera for both builds.
 // MT_ONLY=runway,street: some of them. MT_OUT (remote-results/materials-ab): <view>.png, figures.json. Both builds:
 //   AB_CMD='for s in A B; do u=AB_${s}_URL; E2E_URL=${(P)u} MT_OUT=$AB_OUT/$s bun run e2e materials-ab; done' bun scripts/ab-commit.ts <rev>
 // Duration: ~1 min a view on an M1.
 // Done when: each view is drawn, no page error.
 const OUT = process.env.MT_OUT ?? "remote-results/materials-ab";
 const ONLY = process.env.MT_ONLY?.split(",");
-const VIEWS = ["runway", "street", "hulls", "space"].filter((v) => !ONLY || ONLY.includes(v));
+const VIEWS = ["runway", "street", "hulls", "space", "paint", "rooms"].filter((v) =>
+  ONLY ? ONLY.includes(v) : v !== "paint" && v !== "rooms",
+);
 
 describe.skipIf(!E2E)("the materials, one build's views", () => {
   let app: App | undefined;
@@ -95,10 +98,11 @@ describe.skipIf(!E2E)("the materials, one build's views", () => {
   test.each(VIEWS)(
     "%s",
     async (v) => {
-      const a = await boot(v === "street" ? `scene=${encodeURIComponent("Earth: the Blue Marble")}` : "scene=game:artemis");
+      const street = v === "street" || v === "rooms";
+      const a = await boot(street ? `scene=${encodeURIComponent("Earth: the Blue Marble")}` : "scene=game:artemis");
       a.steps([v]);
       await a.step(v);
-      if (v !== "street") {
+      if (!street) {
         await a.waitFor("__bh.camera.piloting", 60_000);
         await a.js(`(Object.assign(__bh.settings, { traffic: false, wind: 0, damage: false, hints: false, dynamicResolution: false, weather: "clear", earthClouds: 0,
           landingLights: true }), document.body.classList.add("hide-ui"), 1)`);
@@ -129,19 +133,36 @@ describe.skipIf(!E2E)("the materials, one build's views", () => {
           figures[`${id}-cost`] = cost;
           console.log(`  ${id} [ms]: ${cost.join(" | ")}`);
         }
-      } else if (v === "street") {
-        await a.js(`(() => { __bh.game.setDate("2026-06-21T11:00:00Z"); __bh.presets["MT"] = { ...__bh.presets["Earth: the Blue Marble"], animate: false, ship: false,
+      } else if (street) {
+        await a.js(`(() => { __bh.game.setDate("2026-06-21T${v === "rooms" ? "23" : "11"}:00:00Z"); __bh.presets["MT"] = { ...__bh.presets["Earth: the Blue Marble"], animate: false, ship: false,
           time: __bh.sim.time, earthClouds: 0, weather: "clear", dynamicResolution: false, realtimeSubsampling: 1, targetSpp: 0, traffic: false, earthPipeline: "raster",
           earthSurface: "satellite", pose: { body: "earth", at: [48.8656, 2.3352], altKm: 0.16, look: "earth", off: [320, 55] } }; __bh.preset("MT"); return 1; })()`);
         await a.dataSettled("Paris", { maxMs: 90_000 }).catch((e) => console.log(`  ⚠ ${String(e).slice(0, 120)}`));
         await a.waitFor(`__bh.renderer.earthScenery?.stats?.().status === "ready" && !__bh.renderer.earthScenery.stats().pending`, 90_000);
-        await shot(a, "street");
+        await shot(a, v);
         // (the walls' feet, in the shade, from the street itself)
         await a.js(
           `(__bh.presets["MT"].pose = { body: "earth", at: [48.8656, 2.3352], altKm: 0.05, look: "earth", off: [320, 84] }, __bh.preset("MT"), 1)`,
         );
         await a.dataSettled("the street", { maxMs: 60_000 }).catch((e) => console.log(`  ⚠ ${String(e).slice(0, 120)}`));
-        await shot(a, "street-low");
+        await shot(a, `${v}-low`);
+      } else if (v === "paint") {
+        await craft(a, "a320");
+        await a.js(`(() => { __bh.game.setDate("2026-06-21T15:00:00Z"); __bh.game.lineUp("Edwards",90);
+          Object.assign(__bh.settings,{shipMount:"around",lookProfile:"neutral",motionBlur:0,dof:false});
+          __bh.refresh(); return 1; })()`);
+        await a.dataSettled("Edwards", { maxMs: 90000 });
+        for (const [yaw, pitch, dist] of [
+          [140, 2, 28],
+          [170, -6, 25],
+          [50, -8, 32],
+        ] as const) {
+          await a.js(`(__bh.freeze(false),Object.assign(__bh.camera.outside,{yaw:${yaw},pitch:${pitch},dist:${dist}}),1)`);
+          await a.settled(90000);
+          await a.js("(__bh.freeze(true),1)");
+          await shot(a, `paint-${yaw}`);
+          figures[`paint-${yaw}`] = await a.js(passesJs(40));
+        }
       } else if (v === "hulls") {
         // (the A320's deck by day: the hollows baked in its cabin; then its wheels down, from under)
         await craft(a, "a320");

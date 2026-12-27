@@ -1,3 +1,12 @@
+import {
+  BAKE_WGSL,
+  DOWN_WGSL,
+  IMPOSTOR_MIPS,
+  IMPOSTOR_SIZE,
+  IMPOSTOR_TEX_MIPS,
+  IMPOSTOR_VIEW_PX,
+  withTreeImpostors,
+} from "../src/vegetation/tree-impostors";
 import { expect, test } from "bun:test";
 import {
   decodeTreeAssets,
@@ -107,4 +116,36 @@ test("tree asset codec roundtrip keeps all bytes and rejects duplicate model key
     p = decodeTreeAssets(raw);
   expect(encodeTreeAssets(p)).toEqual(new Uint8Array(raw));
   expect(() => encodeTreeAssets({ ...p, models: [p.models[0]!, p.models[0]!] })).toThrow("Duplicate");
+});
+
+test("impostor mips preserve a downward normal across the octahedral fold and an empty border", () => {
+  const reader = withTreeImpostors("// BEGIN_IMPOSTOR\n// END_IMPOSTOR", true);
+  expect(BAKE_WGSL).toContain("0.5 + 0.5 * n.z");
+  expect(BAKE_WGSL).toContain("0.5 + 0.5 * n.xy");
+  expect(DOWN_WGSL).toContain("acc += t;");
+  expect(DOWN_WGSL).toContain("acc * 0.25");
+  expect(reader).toContain("vec3f(S.rg, A.b) * 2.0 - vec3f(A.a)");
+  expect(reader).toContain("S.b * invCoverage");
+  expect(reader).toContain("A.r * invCoverage");
+  expect(reader).toContain("if (A.a <= rnd.z) { return none; }");
+  expect(reader).toContain(`0.0, ${IMPOSTOR_MIPS - 1}.0)`);
+  expect(IMPOSTOR_VIEW_PX >> (IMPOSTOR_MIPS - 1)).toBe(4);
+  expect(IMPOSTOR_SIZE >> (IMPOSTOR_TEX_MIPS - 1)).toBe(1);
+
+  // Near the south pole: two almost equal vectors, on opposite corners of the encoded square.
+  const z = -Math.sqrt(1 - 2 * 0.05 ** 2);
+  const a = octEncode(0.05, 0.05, z),
+    b = octEncode(-0.05, -0.05, z);
+  expect(octDecode((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)[2]).toBeGreaterThan(0.99);
+  // Two covered texels and two empty ones. Quantise the draw and each reduction to unorm8.
+  const byte = (n: number) => Math.round(n * 255) / 255;
+  const average = (x: number, y: number) => byte((byte(x) + byte(y)) / 4);
+  const alpha = average(1, 1);
+  const filtered = (x: number, y: number) => 2 * average(0.5 + 0.5 * x, 0.5 + 0.5 * y) - alpha;
+  const x = filtered(0.05, -0.05),
+    y = filtered(0.05, -0.05),
+    nz = filtered(z, z);
+  expect(nz / Math.hypot(x, y, nz)).toBeLessThan(-0.99);
+  expect(average(0.8, 0.8) / alpha).toBeCloseTo(0.8, 2);
+  expect(average(0.75, 0.75) / alpha).toBeCloseTo(0.75, 2);
 });

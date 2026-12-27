@@ -25,9 +25,9 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 27 déc. 21:46 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 27 déc. 22:15 UTC)
 
-**[Beauté à budget constant](docs/PLAN-BEAUTE-BUDGET-CONSTANT.md)** — B1 en prototype, teintes du feuillage précalculées. E2E sur modèles et atlas réussis sur le mini partagé. Vol et cadence à vérifier.
+**[Beauté à budget constant](docs/PLAN-BEAUTE-BUDGET-CONSTANT.md)** — Cinq prototypes : arbres (B1, B10), sol (B3), nuages (B4), fenêtres de nuit (B8). E2E ciblés réussis sur le mini partagé. Effets modérés ; cadence et vol à vérifier.
 
 **Navette spatiale (25 déc., dans `main` depuis le 27 déc.)** — l'orbiteur est dans le jeu et à l'écran-titre : en orbite, soute ouverte ou
 fermée, et il **plane de Mach 2,5 à l'arrêt** avec une aérodynamique tirée des essais en soufflerie de la NASA (Edwards, KSC ; parachute). Elle **revient
@@ -352,6 +352,18 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-27 22:15 UTC — B3, B4, B8, B10 en prototype ; B2 essayé et retiré (§§7, 8 et 19)
+
+- Contribution : une image plus riche avec les mêmes passes, les mêmes lectures de texture et les mêmes formats GPU.
+- Réalisé : sol (`groundDetail`, trois échelles différenciées, pentes tournées avec leur motif, bouclage à 4 096 m) ; volumes de cumulus et d'enclumes (`noise3d.ts`,
+  bourgeons secondaires, même base) ; fenêtres de nuit groupées par logement ou bureau (`buildingLook`) ; atlas des arbres filtrés en normales cartésiennes prémultipliées.
+  B2 (vernis de l'A320) retiré : effet trop discret pour 0,27 à 0,55 ms de plus.
+- Preuves (kerr-mini M1) : 329 tests unitaires des fichiers touchés, tsc, Biome, 120 shaders sur 120, inventaire du pipeline. E2E `j9-reference` (Maures, 34 contrôles),
+  `tree-impostors`, `detail-scans`, `cloud-forms` (quatre vues, avant et après) réussis.
+- Limites : une seule paire par vue, aucun gain ni perte de cadence établi. Passe des nuages 7,49 → 7,85 ms (tours), 4,40 → 3,91 (nappe), 5,38 → 5,06 (dedans), 6,41 → 6,47 (couchant) ;
+  leur carte d'ombre 2,78 → 4,51 ms sur les tours, à refaire. Effet visible mais modéré sur les nuages, à peine perceptible sur la forêt vue du sol.
+- Suite : l'exposition de jour (B11), dont l'effet attendu sur toute l'image est plus grand, puis les A/B alternés.
 
 ### 2026-12-27 21:46 UTC — B1, visibilité du ciel dans la couronne (§§7, 8 et 19)
 

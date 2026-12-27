@@ -9387,42 +9387,48 @@ fn detailMaterial(A: vec3f, road: bool, cover: u32) -> vec2f {
   if (A.r > A.b * 1.25) { return select(vec2f(1.0, 0.8), vec2f(2.0, 0.6), l > 0.25); }
   return select(vec2f(4.0, 0.5), vec2f(3.0, 0.35), l > 0.12);
 }
-// (its ratio at a world point xy [m] — the scenery frame's, P.scenery[6]'s origin added: continuous as the frame moves — for a
-// footprint fpM [m]: three scales — 4 m, 32 m turned 37°, 512 m turned 71° —, each faded out as its texels pass under the
-// footprint; x the albedo's factor, yz the normal's tilt along east and north)
+// Integer turns in the 4096 m wrap of detailOrigin, so a change of scenery origin cannot
+// shift the rotated textures. Columns of the UV transform in cycles per period.
 fn groundDetail(xy: vec2f, fpM: f32, mat: vec2f) -> vec3f {
   var r = 1.0;
   var t = vec2f(0.0);
-  let S = vec3f(4.0, 32.0, 512.0);
-  let ang = vec3f(0.0, 0.6458, 1.2392);
+  let turns = array<vec2f, 3>(vec2f(1024, 0), vec2f(102, 77), vec2f(3, 7));
+  let freq = vec3f(0.25, 0.031201325, 0.00185932);
+  // Fine grain, clumps and broad patches. Do not light metre-wide grass as a blade.
+  let relief = vec3f(0.58, 0.32, 0.10);
+  let contrast = vec3f(1.0, 0.85, 0.56);
   for (var i = 0; i < 3; i++) {
-    let lod = log2(max(fpM * 512 / S[i], 1.0));
+    let lod = log2(max(fpM * 512 * freq[i], 1.0));
     let w = 1.0 - smoothstep(6.0, 8.5, lod);
     if (w <= 0.0) { continue; }
-    let c = cos(ang[i]);
-    let sn = sin(ang[i]);
-    let uv = vec2f(c * xy.x - sn * xy.y, sn * xy.x + c * xy.y) / S[i];
+    let uAxis = turns[i];
+    let rot = mat2x2f(uAxis, vec2f(-uAxis.y, uAxis.x));
+    let uv = rot * (xy / 4096.0);
     var d: vec4f;
-    // (the finest scale's repetition broken — Íñigo Quílez's "texture repetition", technique 3 —: a smooth value noise over ~20 m
+    // (the finest scale's repetition broken — Íñigo Quílez's "texture repetition", technique 3 —: a periodic value noise over 16 m
     // picks two of eight offsets and blends them; one more read)
     if (i == 0) {
-      let p = xy / 20.0;
-      let ip = floor(p);
+      let p = xy / 16.0;
+      let ip = vec2u(vec2i(floor(p))) & vec2u(255u);
+      let next = (ip + 1u) & vec2u(255u);
       let fp = fract(p);
       let u = fp * fp * (3.0 - 2.0 * fp);
-      let h = mix(mix(hash31(vec3f(ip, 7.0)), hash31(vec3f(ip + vec2f(1.0, 0.0), 7.0)), u.x), mix(hash31(vec3f(ip + vec2f(0.0, 1.0), 7.0)), hash31(vec3f(ip + vec2f(1.0, 1.0), 7.0)), u.x), u.y);
+      let h = mix(mix(u2f(hash3u(vec3u(ip, 7u))), u2f(hash3u(vec3u(next.x, ip.y, 7u))), u.x),
+                  mix(u2f(hash3u(vec3u(ip.x, next.y, 7u))), u2f(hash3u(vec3u(next, 7u))), u.x), u.y);
       let k = h * 8.0;
-      let ia = floor(k);
+      let ia = u32(k);
       let fa = fract(k);
-      let oa = vec2f(hash31(vec3f(ia, 1.0, 3.0)), hash31(vec3f(ia, 2.0, 3.0)));
-      let ob = vec2f(hash31(vec3f(ia + 1.0, 1.0, 3.0)), hash31(vec3f(ia + 1.0, 2.0, 3.0)));
+      let oa = unpack2x16unorm(pcg(ia + 19u));
+      let ob = unpack2x16unorm(pcg(ia + 20u));
       let db = detailRead(uv + ob, i32(mat.x), lod);
       d = mix(detailRead(uv + oa, i32(mat.x), lod), db, smoothstep(0.2, 0.8, fa));
     } else {
       d = detailRead(uv, i32(mat.x), lod);
     }
-    r *= 1.0 + w * mat.y * (d.r * 2.0 - 1.0);
-    t += w * (d.gb * 2.0 - 1.0) * 0.5;
+    r *= 1.0 + w * mat.y * contrast[i] * (d.r * 2.0 - 1.0);
+    // NormalGL +y is up the image, texture v down. Pull the slope back into east/north.
+    let slope = vec2f(d.g - 0.5, 0.5 - d.b);
+    t += (slope * rot) * (w * relief[i] / (2048.0 * freq[i]));
   }
   return vec3f(max(r, 0.05), t);
 }
@@ -11436,9 +11442,15 @@ fn buildingLook(hit:SceneryHit,p:vec3f,ray:vec3f,alb:ptr<function,vec3f>,n:ptr<f
     if(height>=0.0 && p.z<eave-0.3 && len>2.4 && ((w>>18u)&7u)!=5u && !blindWall){
       let shop=skirt>0.0 && floorI<0.5 && storeys>=4u;
       let share=select(select(0.28,0.08,work),0.55,shop);
-      let hsh=hash3u(vec3u(id,u32(floorI),u32(bay+512.0)));
-      // Stable room temperatures across the near/filtered transition, neutral at subpixel scale.
-      let warmth=u2f(pcg(hsh^0x51ab23u));
+      // B8. A home shares two bays, a shop or office four. Offset the groups by building
+      // and floor. Most panes share occupancy and lamp colour, blinds remain per pane.
+      let cell=u32(bay+512.0);
+      let room=(cell+((id^u32(floorI))&3u))>>select(1u,2u,work||shop);
+      let groupSeed=hash3u(vec3u(id,u32(floorI),room));
+      let hsh=pcg(groupSeed^cell);
+      let occupied=u2f(select(groupSeed,hsh,(hsh&3u)==0u))<share;
+      let warmth=u2f(pcg(groupSeed^0x51ab23u));
+      let intensity=0.05+0.09*(f32((hsh>>2u)&63u)/63.0);
       let lamp=mix(vec3f(1.0,0.68,0.36),vec3f(0.91,0.93,1.0),select(warmth*0.68,0.55+0.45*warmth,work));
       // The same roller blind occludes the near pane and its filtered night image.
       let drop=select(0.0,max(0.0,u2f(pcg(hsh^0x738bdu))-0.54)*hs,!shop && floorI>0.0);
@@ -11449,7 +11461,7 @@ fn buildingLook(hit:SceneryHit,p:vec3f,ray:vec3f,alb:ptr<function,vec3f>,n:ptr<f
         // — while a bay spans a pixel and more; past that the mean)
         let wuF=select(0.26,0.12,shop);
         let cov=boxCover(u*bw,wuF*bw,(1.0-wuF)*bw,foot)*boxCover(v*hs,select(0.28,0.08,shop)*hs,clearTop,foot);
-        let cellE=select(0.0,(0.05+0.09*u2f(pcg(hsh)))*cov,u2f(hsh)<share);
+        let cellE=select(0.0,intensity*cov,occupied);
         WS_E+=mix(vec3f(1.0,0.8,0.52)*0.0257*share,lamp*cellE,smoothstep(1.0,2.0,min(bw,hs)/foot))*(1.0-near);
       }
       if(near<=0.0){return;}
@@ -11505,7 +11517,7 @@ fn buildingLook(hit:SceneryHit,p:vec3f,ray:vec3f,alb:ptr<function,vec3f>,n:ptr<f
         WS_AO*=1.0-0.22*near;
         if(!panel){
           WS_S=0.055*near*glazing*reveal*(1.0-0.7*blind);
-          if(u2f(hsh)<share){WS_E+=lamp*(0.05+0.09*u2f(pcg(hsh)))*near*glazing*reveal*(1.0-blind)*(1.0-0.51*curtain);}
+          if(occupied){WS_E+=lamp*intensity*near*glazing*reveal*(1.0-blind)*(1.0-0.51*curtain);}
         }
       }else if(edge > -0.10){
         let lip=1.0-smoothstep(0.006,0.02+foot,abs(edge+0.064));

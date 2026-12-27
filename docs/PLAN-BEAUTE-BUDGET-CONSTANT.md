@@ -2,8 +2,8 @@
 
 27 décembre 2026 · Mode normal · Branche `beaute-budget-constant` · Base `66c4c6487`
 
-**B1 en prototype, 27 décembre 2026.** Les E2E passent sur le Mac mini partagé, dans la file du labo.
-La qualité en vol et le coût complet restent à établir. B2 à B10 restent des propositions.
+**Prototypes B1, B3, B4, B8 et B10, B2 retiré, 27 décembre 2026.** Essais sur le Mac mini partagé.
+Les comparaisons restent exploratoires. Le coût soutenu et le bénéfice en mouvement restent à établir.
 
 ## Objectif et décision de livraison
 
@@ -50,7 +50,43 @@ Sur kerr-mini, A (02845d3e0, teinte analytique), puis B corrigé (asset 69d27770
 sans scintillement ni saut aux transitions, avec les mesures ci-dessous. Contrôler aussi le poids du bundle
 et la mémoire de la table embarquée. Aucun verdict de cadence à partir des temps de génération des atlas.
 
-## Lots candidats, dans l'ordre proposé
+### Passage dans les Maures
+
+Le 27 déc. sur kerr-mini M1, `J9_CASES=maures-floor J9_GEOMETRY=1 bun run e2e j9-reference` passe
+sur 02845d3e0 et cfb631af1. Dans chaque exécution, seul le milieu de la séquence active la géométrie.
+Le témoin sans géométrie ne représente donc pas la version précédente. Voir les [mesures](progress/reglages-machines/temps-image.md).
+Le changement est discret dans cette vue au sol. La lisière en mouvement reste à contrôler.
+
+## Deuxième série — prototypes et limites
+
+- **B2 retiré** — faute des sources FlightGear et de l’encodeur, essai de vernis et de rugosité
+  liés à la normale existante sur l’A320. Reflets peu différents. Au second passage en ordre inverse,
+  l’ombrage coûte encore 0,27 à 0,55 ms de plus selon la vue. Le pic initial de face ne se reproduit pas.
+  La sonde Edwards reste disponible pour un futur essai sur les textures.
+- **B3** — les scans sources manquent également. Les trois échelles des textures existantes sont différenciées
+  par le poids du relief et du contraste. La pente suit désormais l’orientation du motif et les coordonnées
+  rebouclent à 4 096 m. En Beauce, les traces au sol sont plus lisibles, avec moins de contraste local.
+  Le décor témoin se rafraîchissait encore. Ne pas en déduire une différence de cadence.
+- **B4** — seule la préparation des volumes météo terrestres 1 et 2 change, sans modifier le bruit partagé
+  avec le disque ou les planètes géantes. Les sommets secondaires utilisent les sites existants et la base
+  du cumulus garde la même hauteur. Les intégrales d’éclairage suivent la densité modifiée.
+- **B8** — groupement des pièces par deux ou quatre baies, sans toucher aux tours vitrées déjà zonées.
+  Les mêmes choix alimentent les fenêtres proches et filtrées. Le [test numérique](../tests/material-budget.test.ts)
+  compare les taux d’occupation à un témoin indépendant, sans garantir l’énergie finale après stores et exposition.
+- **B10** — la normale cartésienne remplace le filtrage des coordonnées octaédriques dans les atlas des arbres.
+  Le canal bleu libre de l’albédo reçoit Z. Couverture prémultipliée, profondeur et attributs reconstitués
+  sur les texels retenus. Le [témoin du pli](../tests/tree-assets.test.ts) vérifie que deux feuilles tournées
+  vers le bas ne produisent pas une normale vers le haut. Les sommets proches gardent leur format.
+
+### Points à résoudre pour la suite
+
+Les façades **B5** disposent déjà de palettes régionales. Une variation par quartier doit être commune
+aux deux préparateurs de `buildingLeaves` et tenir compte des cellules hors ligne (`MESH_RECIPE`).
+Pour **B6**, la profondeur et le Kd490 sont connus, la géologie ne se déduit pas de la turbidité.
+Les atlas source de **B7** et les maillages avant simplification de **B9** doivent être disponibles
+pour comparer leurs variantes à format constant. Aucun de ces quatre lots n’est livré.
+
+## Liste initiale des pistes
 
 | Lot | Changement à essayer | Scène et risque à surveiller |
 |---|---|---|
