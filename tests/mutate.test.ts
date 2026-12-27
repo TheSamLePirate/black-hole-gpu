@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { DOMAINS, mergeParts, nightlyJobs, type Part, shardOf } from "../scripts/mutate";
+import { DOMAINS, goesThrough, linesOf, mergeParts, nightlyJobs, type Part, perFile, perTest, shardOf } from "../scripts/mutate";
 import { GUIDANCE } from "../src/controller/guidance";
 
 // The mutation bench's mutants (scripts/mutate.ts, PLAN-VERIFICATION-REELLE V4): what it would run, checked without running it.
@@ -62,6 +62,48 @@ describe("the mutation bench's escape domain", () => {
     // (the six rules of ESCAPE_RULES)
     expect(ms.filter((m) => m.op === "rule-disabled").length).toBe(6);
     expect(new Set(ms.map((m) => m.id)).size).toBe(ms.length);
+  });
+});
+
+// A `covered` domain runs on a mutant only the tests that go through its line (27 Dec 2026): a test left out by mistake would make a
+// survivor of a defect that is seen.
+describe("the tests a mutant is judged by", () => {
+  const u = { lines: linesOf("SF:src/a.ts\nDA:3,0\nDA:4,2\nDA:9,0\nend_of_record\nSF:src/b.ts\nDA:1,1\nend_of_record\n") };
+  test("those that go through one of its lines; all that load its file when none of them is counted", () => {
+    expect(goesThrough(u, "src/a.ts", 4, 4)).toBe(true);
+    expect(goesThrough(u, "src/a.ts", 3, 4)).toBe(true);
+    expect(goesThrough(u, "src/a.ts", 9, 11)).toBe(false);
+    expect(goesThrough(u, "src/a.ts", 5, 7)).toBe(true);
+    expect(goesThrough(u, "src/c.ts", 4, 4)).toBe(false);
+  });
+  test("a file a command; a long test alone, every other in what is left — one added later too", () => {
+    const cmd = ["env", "D=3", "bun", "test", "--bail", "tests/a.test.ts"];
+    expect(perFile([[...cmd, "tests/b.test.ts"], cmd])).toEqual([cmd, [...cmd.slice(0, 5), "tests/b.test.ts"], cmd]);
+    const names = ["HELI-1…8 (all)", "HELI-14: the yard", "quick", "quicker"];
+    const cut = perTest(
+      cmd,
+      names.map((name, k) => ({ name, ms: k < 2 ? 9000 : 10 })),
+    );
+    expect(cut.length).toBe(3);
+    const taken = (name: string) => cut.filter((c) => new RegExp(c.at(-1)!).test(`the suite ${name}`)).length;
+    for (const name of [...names, "written tomorrow"]) expect([name, taken(name)]).toEqual([name, 1]);
+    // (nothing long, or already a choice of tests: left whole; a name inside another's: not taken alone)
+    expect(perTest(cmd, [{ name: "x", ms: 9 }])).toEqual([cmd]);
+    expect(
+      perTest(
+        [...cmd, "-t", "x"],
+        [
+          { name: "x", ms: 9000 },
+          { name: "y", ms: 9 },
+        ],
+      ).length,
+    ).toBe(1);
+    expect(
+      perTest(cmd, [
+        { name: "a", ms: 9000 },
+        { name: "a b", ms: 9 },
+      ]),
+    ).toEqual([cmd]);
   });
 });
 

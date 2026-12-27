@@ -278,12 +278,12 @@
    "tests": 1,
    "failures": 0,
    "skipped": 0,
-   "time": 774.72,
-   "at": "2026-12-27T14:04:42.788Z",
-   "rev": "50b45f6a4",
+   "time": 365.01,
+   "at": "2026-12-27T17:43:31.547Z",
+   "rev": "cbc930c42+changes",
    "failed": [],
-   "digest": "f0de50ac7651cadb",
-   "inputs": 336
+   "digest": "368202ee494a36f6",
+   "inputs": 337
   },
   "modes-explore.test.ts": {
    "file": "modes-explore.test.ts",

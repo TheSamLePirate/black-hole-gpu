@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 27 déc. 15:40 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 27 déc. 17:40 UTC)
 
 **Navette spatiale (25 déc., dans `main` depuis le 27 déc.)** — l'orbiteur est dans le jeu et à l'écran-titre : en orbite, soute ouverte ou
 fermée, et il **plane de Mach 2,5 à l'arrêt** avec une aérodynamique tirée des essais en soufflerie de la NASA (Edwards, KSC ; parachute). Elle **revient
@@ -351,6 +351,26 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-27 17:40 UTC — Les preuves plus vite : la CI sur huit machines, le grand explorateur du vol en quatre processus, le banc de mutation par lignes
+
+- Contribution à la destination : la méthode (VERIFICATION-FORMELLE), pas le rendu : les mêmes preuves, moins d'attente avant chaque mise
+  en ligne.
+- Réalisé :
+  - **CI** (`.github/workflows/pages.yml`, `scripts/test-parts.ts`) : les tests unitaires, 173 min de travail sur une seule machine à
+    4 cœurs, partagés en huit parts de même durée, une par machine ; le site attend les huit et la construction.
+  - **`flight-explore`** (`tests/verify/flight-explore-parts.ts`) : ses mondes, ses vols jusqu'au bout et ses sondes répartis entre
+    quatre processus, leurs causes et leurs arêtes réunies puis jugées comme avant.
+  - **Banc de mutation** (`scripts/mutate.ts`, domaine `heli`) : un mutant ne lance que les tests qui passent par sa ligne, les plus
+    courts d'abord ; `--survivors` ne rejuge que les survivants après des tests ajoutés.
+  - 34 tests des petits ordres des hélicoptères (`tests/heli-orders.test.ts`), écrits sur les survivants du banc.
+- Preuves : `flight-explore` seul sur le M1 Max : 141 s, contre 775 s parmi les autres au dernier passage ; 598/598 arêtes, 689 pas distincts,
+  aucune cause nouvelle, comme avant. Banc : partie 1 de `heli`, 206 verdicts sur 206 identiques à l'ancien, 20 min au lieu de 25, dont
+  8 passées sur un mutant qui boucle sans fin (arrêté depuis au temps de son test). Le run 52132394882 avait échoué sur les 30 min de
+  `flight-explore`, rien trouvé.
+- Limites : le temps de la CI à huit machines n'est pas encore mesuré ; le score complet de `heli` est en cours. Les autres domaines du
+  banc gardent l'ancienne manière.
+- Suite : lire le temps du premier run, reprendre les durées des fichiers (`--learn`), le score de `heli`.
 
 ### 2026-12-27 15:40 UTC — Le Soleil d'une orbite, l'horizon qui clignote, la première image d'une coupe ; les hélicoptères au frais (§7, §8, §19)
 
