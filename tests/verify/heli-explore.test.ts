@@ -51,7 +51,8 @@ import { type ExploreAction, exploreAsync } from "./explorer";
 //   HELI-16:ONE (H8) — the EC130 the same way, the two taken in turn: never a second engine nor anything of one, no hoist's cable; the H145's
 //          switches never the EC130's own;
 //   HELI-10:HAND — the hand on a stick takes its axis back at once: the flight to a place let go and said, the upper mode of that axis.
-setDefaultTimeout(300_000);
+// (its widest space: 127 s on the M1 Max eight at a time, 324 on the site's builder)
+setDefaultTimeout(900_000);
 const DEPTH = Math.max(3, Number(process.env.HELI_DEPTH ?? 4));
 const EDWARDS = { lat: 34.905, lon: -117.884 };
 const GROUND_M = 702;
