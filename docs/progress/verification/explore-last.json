@@ -434,11 +434,11 @@
    "tests": 9,
    "failures": 0,
    "skipped": 0,
-   "time": 0.32,
-   "at": "2026-12-27T11:01:49.461Z",
-   "rev": "ee2ca40c9",
+   "time": 0.21,
+   "at": "2026-12-27T11:08:45.283Z",
+   "rev": "ab149903f",
    "failed": [],
-   "digest": "c63e9ea147428ee2",
+   "digest": "8ee70b051c86779c",
    "inputs": 14
   },
   "scanner-explore.test.ts": {
@@ -470,11 +470,11 @@
    "tests": 12,
    "failures": 0,
    "skipped": 0,
-   "time": 487.87,
-   "at": "2026-12-27T07:22:42.867Z",
-   "rev": "4bbbc2540",
+   "time": 320.32,
+   "at": "2026-12-27T11:08:45.283Z",
+   "rev": "ab149903f",
    "failed": [],
-   "digest": "20ad49cd177e1171",
+   "digest": "e2632bbd039bd2c6",
    "inputs": 25
   },
   "orbiter-explore.test.ts": {
@@ -530,11 +530,11 @@
    "tests": 13,
    "failures": 0,
    "skipped": 0,
-   "time": 504.22,
-   "at": "2026-12-27T11:01:49.461Z",
-   "rev": "ee2ca40c9",
+   "time": 256.88,
+   "at": "2026-12-27T11:08:45.283Z",
+   "rev": "ab149903f",
    "failed": [],
-   "digest": "fc0cd08b3b05a935",
+   "digest": "46728ae761e8aa7e",
    "inputs": 33
   }
  }

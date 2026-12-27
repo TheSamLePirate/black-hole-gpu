@@ -3859,6 +3859,7 @@ arrière-plan. Encodé par `encodeLaunchFx` dans `encodePost`, après le tempore
   tranchée et au-dessus des trous (`LaunchFx.lights`).
 - **L'exposition** (E19) : un lancement en vue ajoute sa lumière à celle que reçoit la caméra (`flameExposure`, `renderer.launchFire`), moins quand il est loin,
   rien quand on regarde ailleurs. De nuit la flamme brûlait toute l'image. Les projecteurs du pas baissent alors à l'écran comme leurs 400 lux (`floodShown`).
+  Ce qu'elle cède à la flamme suit la lumière du lieu sans marche (`flameGive`, 27 déc.) : deux tiers de diaphragme au-dessus de 3 000 lux, cinq diaphragmes sous 3 lux.
 - **De jour comme de nuit, l'exposition ne descend pas sous un plancher** (`flameFloor`, N6e) : celle du lieu divisée par 1,6 de jour, par 40 de nuit. Sans lui, la
   flamme assombrissait tout le ciel de midi.
 - **Les nuages du ciel éclairés par les flammes** (N6e, `cloudGlow` dans `compFs`) : là où un nuage est l'objet le plus proche, la lumière des flammes à sa distance,
