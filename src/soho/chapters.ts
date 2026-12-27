@@ -99,14 +99,14 @@ export const CHAPTERS: Chapter[] = [
       {
         id: "injection",
         d: 16,
-        at: "1995-12-02T09:32:50Z",
-        to: "1995-12-02T09:35:10Z",
+        at: "1995-12-02T09:33:14Z",
+        to: "1995-12-02T09:35:30Z",
         frame: "flight",
         from: { look: [-9, 0, 0], az: 206, el: 6, dist: 15, fov: 48 },
         end: { look: [-5.5, 0, 0], az: 158, el: 15, dist: 30, fov: 48 },
         say: {
-          fr: "Neuf heures trente-deux. L'étage Centaur se rallume : cent dix-huit secondes de poussée, trois kilomètres par seconde de plus. À onze kilomètres par seconde, elle ne reviendra pas.",
-          en: "Nine thirty-two. The Centaur stage lights again: a hundred and eighteen seconds of thrust, three more kilometres a second. At eleven kilometres a second, it will not come back.",
+          fr: "Neuf heures trente-trois. L'étage Centaur se rallume : cent dix-huit secondes de poussée, trois kilomètres par seconde de plus. À onze kilomètres par seconde, elle ne reviendra pas.",
+          en: "Nine thirty-three. The Centaur stage lights again: a hundred and eighteen seconds of thrust, three more kilometres a second. At eleven kilometres a second, it will not come back.",
         },
       },
       {

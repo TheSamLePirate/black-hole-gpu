@@ -18,8 +18,8 @@ export const SOHO_EVENTS: SohoEvent[] = [
     "Décollage de Cap Canaveral, pas 36B, Atlas IIAS AC-121",
     "Lift-off from Cape Canaveral, pad 36B, Atlas IIAS AC-121",
   ),
-  e("1995-12-02T08:19:00Z", "flight", "En orbite d'attente, 175 km", "In its parking orbit, 175 km up"),
-  e("1995-12-02T09:32:54Z", "burn", "Second allumage du Centaur : 118 s, 3,2 km/s", "The Centaur's second burn: 118 s, 3.2 km/s"),
+  e("1995-12-02T08:17:30Z", "flight", "En orbite d'attente, 175 km", "In its parking orbit, 175 km up"),
+  e("1995-12-02T09:33:19Z", "burn", "Second allumage du Centaur : 118 s, 3,2 km/s", "The Centaur's second burn: 118 s, 3.2 km/s"),
   e("1995-12-02T10:10:27Z", "flight", "Séparation du Centaur", "Parted from the Centaur"),
   e("1995-12-04T00:21:00Z", "burn", "Première correction : 3,04 m/s", "First correction: 3.04 m/s"),
   e(

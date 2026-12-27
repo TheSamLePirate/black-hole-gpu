@@ -459,12 +459,13 @@ import { ViewOverlay } from "./ui/overlay";
 import { gameTimeOf, issAxes, issStart, issTrack } from "./system/iss";
 import { isProbe, PROBES } from "./system/probes";
 import { loadSohoOrbit, sohoTrack } from "./system/soho";
+import { loadSohoAscent } from "./system/soho-launch";
 import { SohoApi } from "./soho/api";
 import { sohoRecords } from "./soho/records";
 import { SohoVisitUi } from "./ui/soho-visit";
 import { defaultHaloAzM, haloState, isLagrangeId, lagrangeState } from "./system/lagrange";
 import { loadEphemerides } from "./system/de440";
-import { ephemerisUrls, sohoOrbitUrl, JOVIAN } from "./system/ephemeris-files";
+import { ephemerisUrls, sohoAscentUrl, sohoOrbitUrl, JOVIAN } from "./system/ephemeris-files";
 import { store } from "./util/storage";
 import { caught, caughtErrors, DEV, DEV_TOOLS } from "./debug";
 import { advanceFrameClock, frameNow } from "./frameclock";
@@ -735,7 +736,8 @@ async function main() {
   loading.stage("ephemeris", t("The solar system — NASA/JPL ephemerides (DE440)"), { weight: 2 });
   const ephemerides = loading.track("ephemeris", "", loadEphemerides(ephemerisUrls(jovianFirst ? ["de", "jup"] : ["de"]), ephemerisFetch));
   // (SOHO's trajectory: with the ephemerides when the start is about it, else after the first image)
-  const sohoFetch = () => loadSohoOrbit(sohoOrbitUrl(), (u) => loading.fetch(u, "ephemeris"));
+  const sohoGet = (u: string) => loading.fetch(u, "ephemeris");
+  const sohoFetch = () => Promise.all([loadSohoOrbit(sohoOrbitUrl(), sohoGet), loadSohoAscent(sohoAscentUrl(), sohoGet)]);
   const sohoFirst = /"target":"soho"/.test(startScene ? JSON.stringify(presets[startScene] ?? {}) : JSON.stringify(autosave.get()));
   if (sohoFirst) void sohoFetch();
   loading.stage("sky", t("Milky Way — the Gaia DR2 map"), { weight: 2 });

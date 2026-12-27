@@ -51,7 +51,8 @@ d'images/s non établi.** **Ombre des bâtiments lointains triée (24 déc.) : u
 Nice : aucune chute à 18 images/s (100 s sans la règle), mais aucun retour à 60 n'a tenu, et la moyenne est plus basse.
 
 **SOHO (25 déc., branche `feat/soho`, non fusionnée)** — la visite documentaire de la sonde : trajectoire réelle 1995 → 2027, modèle de 29 pièces (étage Centaur compris),
-images et mesures d'époque, dix chapitres ([plan](docs/PLAN-SOHO-AAA.md)). 0,1 à 0,75 ms par image de près (M1 Max). Reste : le lancement.
+images et mesures d'époque, dix chapitres ([plan](docs/PLAN-SOHO-AAA.md)). 0,1 à 0,75 ms par image de près (M1 Max). **Le lancement est en cours (27 déc.)** : la
+montée du pas 36B à l'orbite est calculée et recoupée avec la télémétrie du vrai vol ; restent la fusée dessinée, son pas de tir et ses effets.
 
 **La mer des films en 3840 × 2160 (23 déc., même branche)** — une mer plein cadre d'un film 4K du Studio, ou 1080p au ratio 2 (palier
 Équilibré), était noire : trop de tuiles d'eau pour un seul lancement. Corrigé par rangées de 1 024 (`system/screen-tiles.ts`), vu avant
@@ -320,6 +321,20 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-27 00:34 UTC — SOHO : la montée de son Atlas, du pas 36B à l'orbite d'attente (§19)
+
+- **Contribution à la destination** : une seule autorité pour la place de la sonde, du sol à 2027 : sa montée est une fonction de la date, comme son
+  orbite ; la visite peut s'y arrêter, reculer, sauter.
+- **Réalisé** : les données de l'Atlas IIAS (`src/soho/atlas.ts`) ; un simulateur de vol (`scripts/soho/ascent.ts`), dont le guidage résout cinq
+  constantes ; la trajectoire du lancement et la chute de huit pièces (`assets/soho/ascent.bin`, 80 ko, `src/system/soho-launch.ts`). L'orbite d'attente
+  passe maintenant par le pas de tir (134 km d'écart avant) ; les outils de maillage de SOHO sont partagés (`scripts/soho/mesh.ts`), son modèle inchangé
+  à l'octet.
+- **Preuves** : `tests/soho-atlas.test.ts` (12 tests) : vol type du guide du constructeur, télémétrie lue sur le film de la NASA (T+31, T+81, T+118 s), pas de
+  saut de place ni d'attitude du pas à l'orbite ; `check:impact` 4 explorateurs, 0 échec.
+- **Corrigé** : la coupure du Centaur à T+652,96 s, donnée le 25 décembre comme une heure réelle, venait de mon calcul ; elle est à 568,7 s.
+- **Limites** : la fusée n'est pas encore dessinée ; aucune mesure de coût. L'heure de la coupure des boosters, de la coiffe et du Centaur est calculée.
+- **Suite** : `main` et le pas de tir de la navette à intégrer, puis le modèle de l'Atlas.
 
 ### 2026-12-25 22:52 UTC — SOHO : le lancement analysé sur le travail de la navette (§19)
 

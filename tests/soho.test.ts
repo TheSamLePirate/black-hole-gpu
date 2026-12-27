@@ -44,6 +44,7 @@ describe("SOHO's trajectory", () => {
       expect(len(g.vel)).toBeGreaterThan(7.77);
       expect(len(g.vel)).toBeLessThan(7.84);
     }
+    // (no ascent read here: nothing before the orbit; tests/soho-atlas.test.ts flies it)
     expect(sohoOrbit(sceneOf(SOHO_T.launch + 60e3))).toBeNull();
   });
 
@@ -55,8 +56,8 @@ describe("SOHO's trajectory", () => {
     const lon = Math.atan2(dot(p, y), dot(p, x));
     const cape = [(28.47 * Math.PI) / 180, (-80.54 * Math.PI) / 180] as const;
     const arc = Math.acos(Math.sin(lat) * Math.sin(cape[0]) + Math.cos(lat) * Math.cos(cape[0]) * Math.cos(lon - cape[1]));
-    expect(arc * 6371).toBeGreaterThan(2000);
-    expect(arc * 6371).toBeLessThan(3000);
+    expect(arc * 6371).toBeGreaterThan(1800);
+    expect(arc * 6371).toBeLessThan(2300);
     // (to the south-east of it, over the Atlantic)
     expect(lon).toBeGreaterThan(cape[1]);
     expect(lat).toBeLessThan(cape[0]);
@@ -66,8 +67,10 @@ describe("SOHO's trajectory", () => {
     const a = sohoGeo(tdbOf(SOHO_T.mes2))!;
     const b = sohoGeo(tdbOf(SOHO_T.meco2))!;
     expect(len(b.vel) - len(a.vel)).toBeCloseTo(3.18, 1);
-    expect(len(b.vel)).toBeCloseTo(10.985, 2);
-    expect(Math.abs((SOHO_T.mes2 + SOHO_T.meco2) / 2 - Date.parse("1995-12-02T09:34:00Z"))).toBeLessThan(15e3);
+    expect(len(b.vel)).toBeCloseTo(10.973, 2);
+    expect(Math.abs((SOHO_T.mes2 + SOHO_T.meco2) / 2 - Date.parse("1995-12-02T09:34:00Z"))).toBeLessThan(30e3);
+    // (NASA: the Centaur held it 35 minutes after the injection)
+    expect((SOHO_T.separation - SOHO_T.meco2) / 60e3).toBeCloseTo(35.2, 1);
   });
 
   test("JPL Horizons' own lines, kept to a hundred metres", () => {
@@ -226,7 +229,7 @@ describe("the Centaur under it (AC-121's second stage)", () => {
   test("held under it, its engines lit for their 118 s", () => {
     expect(at("1995-12-02T09:26:00Z")).toMatchObject({ at: [0, 0, 0], burn: 0 });
     expect(at("1995-12-02T09:33:50Z")!.burn).toBe(1);
-    expect(at("1995-12-02T09:35:00Z")!.burn).toBe(0);
+    expect(at("1995-12-02T09:35:25Z")!.burn).toBe(0);
   });
   test("left at the separation, away along its own axis, out of sight in forty minutes", () => {
     const a = at("1995-12-02T10:12:07Z")!;

@@ -58,15 +58,15 @@ inventée) ; après la fin des données, un halo calculé. Le côté ±Z des ins
 | SO6 | l'œil de SOHO : EIT et LASCO posés dans le ciel du jeu, à leur taille | **fait** dans les chapitres |
 | SO7 | la visite : le moteur des chapitres, la caméra, la voix, les fiches des instruments | **fait** (10 chapitres, 40 plans) , l'étage Centaur sous la sonde jusqu'à la séparation |
 | SO8 | preuves, e2e, coûts, documentation, fusion | explorateur SOHO-1…9, mutation 90,7 %, e2e `soho` **faits** ; fusion : à décider |
-| SO9 | le lancement (Atlas IIAS, LC-36B) — après la fusion de la navette | attend ; analysé et découpé au § 4 |
+| SO9 | le lancement (Atlas IIAS, LC-36B) | **en cours** : la montée calculée est faite, le modèle suit (§ 4.5) |
 
 **Gain maximal en performance** : aucun, le lot ajoute du contenu. Plafond visé : 0 ms loin de SOHO (rien sur le GPU), ≤ 1,5 ms
 en gros plan sur le M1 Max.
 
 ## 4. SO9 — le lancement : ce que l'on reprend de la navette
 
-Analyse du 25 décembre 2026, sur `feat/navette` à `3f7b4a6a1` (lots N5 à N6e ; N6f, les abandons, ne nous concerne pas). Rien n'est encore
-codé ici : ce lot commence quand la navette est dans `main`.
+Analyse du 25 décembre 2026, sur `feat/navette` à `3f7b4a6a1` (lots N5 à N6e ; N6f, les abandons, ne nous concerne pas). **Le 27 décembre,
+Sam a demandé de commencer ce qui n'en dépend pas** ; la navette est entrée dans `main` le même jour (`f4a45c5cf`). État par lot : § 4.5.
 
 ### 4.1. Le lancement réel d'AC-121
 
@@ -87,6 +87,25 @@ Séquence type de l'IIAS (table 2-2, mission vers l'orbite de transfert géostat
 54,1 ; Castor 3 et 4 allumés 57,5 ; première paire larguée 88,1 ; seconde éteinte 112,1, larguée 114,1 ; bloc booster éteint 167,9 (à 5,2 g),
 largué 171,0 ; coiffe 220,6 ; moteur central éteint 277,4 ; séparation 279,4 ; Centaur allumé 290,4, éteint 567,5. **Pour SOHO, seule la
 dernière est connue** : 652,96 s. Les autres resteront « séquence type » à l'écran ; le vrai rapport (ATS-96-008) n'est pas public à ma connaissance.
+
+> **Corrigé le 27 décembre.** Les 652,96 s n'étaient pas une donnée du vol : elles venaient de mon propre calcul (l'injection moins 74 minutes
+> arrondies). En revanche, **le film de la NASA donne de vraies heures d'AC-121**, à une demi-seconde près : la lumière des moteurs et la télémétrie
+> lue à voix haute.
+>
+> | Fait (secondes après le décollage) | Vol réel (film) | Séquence type | Calculé |
+> |---|---|---|---|
+> | Première paire de Castor éteinte | 55,7 à 58 | 54,1 | — |
+> | Seconde paire allumée | 61,6 | 57,5 | — |
+> | Première paire larguée | 75,1 | 88,1 | — |
+> | Seconde paire éteinte, puis larguée | 117,5 à 119,5 ; 121,8 | 112,1 ; 114,1 | — |
+> | Bloc booster éteint (5,2 g) | — | 167,9 | 167,8 |
+> | Coiffe | — | 220,6 | reprise de la séquence type |
+> | Moteur central éteint, Centaur allumé | — | 277,4 ; 290,4 | 279,7 ; 292,7 |
+> | Centaur éteint, en orbite | « environ 10 min » | 567,5 | 568,7 |
+>
+> La montée calculée passe par les chiffres lus en direct : à T+81 s, « 9 miles, 1 249 mph » ; à T+118 s, « 22 miles d'altitude, 22 miles de distance »
+> (`tests/soho-atlas.test.ts`). Photos : la coiffe est bien la grande (4,2 m), l'écusson SOHO mesure 3,07 m de côté, sur deux faces opposées.
+> Le pas : 28,46834° N, 80,54102° O, à 5 m près (photo aérienne NAIP de 2010 contre la figure 5-8) ; ses flammes sortent vers 28° (nord-nord-est).
 
 ### 4.2. Ce qui se reprend
 
@@ -121,23 +140,26 @@ dernière est connue** : 652,96 s. Les autres resteront « séquence type » à 
 
 ### 4.4. Le raccord avec l'orbite d'attente
 
-La montée doit finir sur l'état que la visite connaît déjà : 176,8 km, 7 799 m/s, à 2 771 km du pas. **Mais le plan de l'orbite d'attente passe à
-134 km du pas 36B** (inclinaison 29,73°). Il vient de l'intégration à rebours de l'injection, qui suppose une poussée sans composante latérale.
-Le plus simple, à vérifier : prendre pour plan celui du pas et du point d'allumage, et mettre la petite rotation (de l'ordre d'un degré) dans les
-118 s du Centaur, puis contrôler que l'orbite de transfert reste celle de JPL Horizons.
+**Fait le 27 décembre.** L'orbite d'attente de la première version passait à 134 km du pas : elle supposait une poussée sans composante
+latérale. La direction de la poussée est maintenant résolue pour que le plan passe par le pas au décollage, et l'instant de la coupure pour que la
+fusée arrive sur l'orbite là où l'orbite l'attend (écart nul). La poussée est de 8,5° sur le côté et tourne le plan de 3,0° ; la vitesse gagnée ne
+change presque pas (3,174 km/s au lieu de 3,184), l'orbite de transfert reste celle de JPL Horizons. Orbite d'attente : 174 × 182 km, 29,9°.
+
+La NASA écrit « environ » 10 min de montée, 74 min de vol libre, 118 s de poussée et 35 min jusqu'à la séparation. Le calcul donne 9,5 min, 75,8 min,
+118 s et 35,2 min. L'écart de 1,8 min sur le vol libre reste inexpliqué ; les quatre chiffres arrondis de la source ne s'additionnent pas exactement.
 
 ### 4.5. Découpage
 
 | Lot | Contenu | Preuve |
 |---|---|---|
-| SO9a | l'Atlas en calcul pur : poussées, masses, séquence, montée jusqu'à l'orbite d'attente, `rocketAt(date)` | la figure 2-22 rejouée ; T/P de 1,3 au départ, 5,2 g à l'arrêt du bloc booster ; raccord sans saut avec la sonde |
+| SO9a **(fait)** | l'Atlas en calcul pur : poussées, masses, séquence, montée jusqu'à l'orbite d'attente, `rocketAt(date)` | la figure 2-22 rejouée ; T/P de 1,3 au départ, 5,2 g à l'arrêt du bloc booster ; raccord sans saut avec la sonde |
 | SO9b | la couture « lancement » commune aux deux fusées | les tests et e2e de la navette inchangés, images identiques |
 | SO9c | l'Atlas IIAS (le Centaur existe déjà) et le pas 36B | cotes contre le guide ; captures de nuit |
 | SO9d | flamme de kérosène, solides à l'échelle, allumage en vol, largages, nuage du 36B | captures ; coût mesuré, au plus le leur (0,8 à 3,7 ms sur M1 Max) |
 | SO9e | le chapitre « Le lancement » : plans, voix, compte, son en retard, saut et pause | e2e filmé, du compte à l'orbite ; invariants SOHO-10 et suivants |
 | SO9f | documentation, coûts, preuves complètes | `check:explore`, mutation |
 
-À trouver avant SO9c : la place exacte du pas (photographies de l'USGS d'avant 2007), l'orientation du déflecteur, des photos d'AC-121 et sa livrée.
+Tout ce qu'il fallait trouver avant SO9c l'est : voir l'encadré du § 4.1.
 
 ### 4.6. La fusion
 

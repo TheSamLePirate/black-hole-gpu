@@ -14,6 +14,7 @@ import { SOHO_ROLLS } from "../soho/data";
 import { bodyPole, M_METRES, M_SECONDS, solarBody, solarState, utcOf } from "./solar";
 import { haloOrbitLoop, haloState, type HaloParams } from "./lagrange";
 import { ProbeTracker, type ProbeState } from "./probe-track";
+import { engineLevels, LAUNCH_MS, PAD_FROM_MS, rocketState, secondBurn } from "./soho-launch";
 import { tdbOf } from "./timescale";
 
 /** SOHO's half-span with its arrays out (9.5 m) and a margin: for framing, picking, its shadow map [m] */
@@ -22,11 +23,11 @@ export const SOHO_RADIUS_M = 5.2;
 const utc = (iso: string) => Date.parse(`${iso}Z`);
 /** The mission's instants the simulation itself needs [UTC ms] (the story's: soho/timeline.ts) */
 export const SOHO_T = {
-  launch: utc("1995-12-02T08:08:00.859"),
-  /** the parking orbit (reconstructed), the Centaur's second burn, its end */
-  meco1: utc("1995-12-02T08:18:53.816"),
-  mes2: utc("1995-12-02T09:32:53.816"),
-  meco2: utc("1995-12-02T09:34:51.816"),
+  launch: LAUNCH_MS,
+  /** in its parking orbit, the Centaur's second burn, its end: computed (scripts/build-soho-orbit.ts), the plane through its pad */
+  meco1: utc("1995-12-02T08:17:29.549"),
+  mes2: utc("1995-12-02T09:33:18.600"),
+  meco2: utc("1995-12-02T09:35:16.600"),
   separation: utc("1995-12-02T10:10:27"),
   /** its arrays out (the minutes after the separation: the order is known, not the minute) */
   arrays: utc("1995-12-02T10:18:00"),
@@ -142,11 +143,18 @@ const KMS = 1 / 299792.458;
 /** the scene's time [M] ↔ its UTC [ms] */
 export const sceneOf = (ms: number) => (ms - utcOf(0)) / 1e3 / M_SECONDS;
 
-/** SOHO at the scene's time t [M], home frame [M, c]; null before it was in orbit. `real`: its flown trajectory (else the computed Halo). */
+/** SOHO at the scene's time t [M], home frame [M, c]; null before its rocket stood alone on its pad (PAD_FROM_MS). `real`: its flown
+ *  trajectory (else the computed Halo). */
 export function sohoOrbit(t: number): (ProbeState & { real: boolean }) | null {
   const ms = utcOf(t);
-  if (ms < SOHO_T.meco1 + 100) return null;
-  const g = sohoGeo(tdbOf(ms));
+  if (ms < SOHO_T.meco1) {
+    const r = rocketState(t);
+    if (r) return { X: r.X, V: r.V, real: true };
+    // (the millisecond between the ascent's last instant and the orbit's first)
+    if (ms < SOHO_T.meco1 - 2) return null;
+  }
+  const g = sohoGeo(tdbOf(ms)) ?? (ms < SOHO_T.meco1 + 5 && orbit ? sohoGeo(orbit.from) : null);
+  if (!g && ms < SOHO_T.meco1 + 5) return null;
   if (g) {
     const E = solarState("earth", t);
     return { X: lin(E.pos, 1, g.pos, KM), V: lin(E.vel, 1, g.vel, KMS), real: true };
@@ -244,10 +252,25 @@ function between(a: Axes, b: Axes, k: number): Axes {
  */
 export function sohoAxes(X: Vec3, V: Vec3, t: number): Axes {
   const ms = utcOf(t);
+  if (ms < SOHO_T.meco1) {
+    const r = rocketState(t);
+    if (r) return r.axes;
+  }
   if (ms < SOHO_T.separation + 600e3) {
-    // (on the Centaur: its nose along the flight; parted, it finds the Sun in ten minutes)
+    // (on the Centaur: its nose along the flight, but for its burn — its thrust a little aside, the way it turned the orbit's plane —;
+    // parted, it finds the Sun in ten minutes)
     const E = solarState("earth", t);
-    const x = unit(sub(V, E.vel));
+    const way = unit(sub(V, E.vel));
+    const n = unit(cross(sub(X, E.pos), way));
+    const b = secondBurn();
+    const k = smooth((ms - SOHO_T.mes2 + 600e3) / 90e3) * (1 - smooth((ms - SOHO_T.meco2 - 2e3) / 92e3));
+    let x = k > 0 ? unit(add(add(way, scale(cross(n, way), k * Math.tan(b.up))), scale(n, k * Math.tan(b.aside)))) : way;
+    const left = 1 - smooth((ms - SOHO_T.meco1) / 120e3);
+    if (left > 0) {
+      // (levelled from the way it pushed)
+      const r = rocketState(sceneOf(SOHO_T.meco1 - 3));
+      if (r) x = unit(lin(x, 1 - left, r.axes[0], left));
+    }
     const up = sub(X, E.pos);
     const z = unit(sub(up, scale(x, dot(up, x))));
     const on: Axes = [x, cross(z, x), z];
@@ -282,9 +305,9 @@ const PART_MS = 40 * 60e3;
 /** The Centaur, from its orbit to its going out of sight: held under the probe, then left along its own axis, keeping its attitude. */
 function centaurOf(A: Axes, ms: number): SohoCraft["centaur"] {
   const T = SOHO_T;
-  if (ms < T.meco1 - 1 || ms > T.separation + PART_MS) return null;
+  if (ms < PAD_FROM_MS || ms > T.separation + PART_MS) return null;
   const up = (from: number, d: number) => smooth((ms - from) / d);
-  const burn = up(T.mes2, 1500) * (1 - up(T.meco2, 700));
+  const burn = ms < T.meco1 + 5e3 ? engineLevels((ms - T.launch) / 1e3).centaur : up(T.mes2, 1500) * (1 - up(T.meco2, 700));
   if (ms <= T.separation)
     return {
       axes: [
@@ -341,7 +364,8 @@ export function sohoCraft(X: Vec3, A: Axes, t: number): SohoCraft {
   };
 }
 
-export const sohoTrack = new ProbeTracker(sohoOrbit);
+/** pushed until the Centaur's last cut-off */
+export const sohoTrack = new ProbeTracker(sohoOrbit, (t) => utcOf(t) < SOHO_T.meco2 + 1e3);
 
 /** A place to look at it from, `dist` metres off: before its instruments, to a side, a little above — the Sun behind the shoulder. */
 export function sohoStart(t: number, dist = 16): { X: Vec3; fwd: Vec3; up: Vec3; vel: Vec3 } | null {
