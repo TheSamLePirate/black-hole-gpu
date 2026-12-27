@@ -13,7 +13,8 @@ import { M_SECONDS } from "../src/units";
 import { launched } from "./helpers/climb";
 import { flight, resetFlights } from "./helpers/flight";
 
-setDefaultTimeout(200_000);
+// (40 to 51 s here, 130 to over 200 s on GitHub's runners: a red run on time alone, 27 Dec 2026)
+setDefaultTimeout(400_000);
 afterEach(() => {
   setWorldRunways([]);
   resetFlights();

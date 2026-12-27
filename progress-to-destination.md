@@ -336,6 +336,14 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2026-12-27 04:05 UTC — Le site publié avec la navette ; les tests longs ont de la marge en CI
+
+- **Observé en ligne** (GET publics, `9c0c622`) : Pages et `samlepirate.org` servent la nouvelle construction ; worker du planificateur 1,22 Mo ; site
+  882 Mo (garde 900 : 18 Mo de marge). Les images Alpine et Debian se lisent par plages (206) sur `samlepirate.org`, 200 avant.
+- **Réalisé.** Un run rouge (`9a02768d`) l'était sur le seul temps : le tour unique de la navette, 130 s sur une machine de GitHub, plus de 200 s sur une
+  autre. Délai agrandi pour lui et cinq fichiers proches de leur limite, aucune assertion changée ; les trois explorateurs concernés reprouvés (38 tests).
+- **Reste.** Aucun démarrage de Linux vérifié dans un navigateur. Le partage du banc de mutation attend sa première nuit.
+
 ### 2026-12-27 01:40 UTC — SOHO : son lancement, de la fusée au chapitre joué (§19)
 
 - **Contribution à la destination** : le lancement est un contenu commun à deux fusées très différentes ; les effets de la navette acceptent un autre pas, d'autres

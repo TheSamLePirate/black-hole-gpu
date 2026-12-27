@@ -470,11 +470,11 @@
    "tests": 12,
    "failures": 0,
    "skipped": 0,
-   "time": 389.42,
-   "at": "2026-12-27T02:42:19.516Z",
-   "rev": "66d83a84b+changes",
+   "time": 357,
+   "at": "2026-12-27T04:03:09.076Z",
+   "rev": "9c0c62214+changes",
    "failed": [],
-   "digest": "1fd85b6220cb258e",
+   "digest": "bf823cf969c334d2",
    "inputs": 25
   },
   "orbiter-explore.test.ts": {
@@ -482,11 +482,11 @@
    "tests": 21,
    "failures": 0,
    "skipped": 0,
-   "time": 543.77,
-   "at": "2026-12-27T02:42:19.516Z",
-   "rev": "66d83a84b+changes",
+   "time": 518.96,
+   "at": "2026-12-27T04:03:09.076Z",
+   "rev": "9c0c62214+changes",
    "failed": [],
-   "digest": "17e9331370069141",
+   "digest": "670a46715abf464d",
    "inputs": 11
   },
   "shuttle-dock-explore.test.ts": {
@@ -494,11 +494,11 @@
    "tests": 5,
    "failures": 0,
    "skipped": 0,
-   "time": 206.68,
-   "at": "2026-12-27T02:42:19.516Z",
-   "rev": "66d83a84b+changes",
+   "time": 199,
+   "at": "2026-12-27T04:03:09.076Z",
+   "rev": "9c0c62214+changes",
    "failed": [],
-   "digest": "f3e638f4cd01e171",
+   "digest": "01ec163d53339d86",
    "inputs": 12
   },
   "shuttle-arm-explore.test.ts": {
