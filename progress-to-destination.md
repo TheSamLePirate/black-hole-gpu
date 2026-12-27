@@ -331,6 +331,16 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2026-12-27 01:46 UTC — Le site se construit de nouveau : le worker du planificateur sans l'interface de la page
+
+- **Contribution.** Des workers petits et purs (stratégie §7, « préparer les données avant la frame »), et un site qui se publie.
+- **Défaut.** `plan-worker.ts` → la loi de rentrée de la navette → `controller/util.ts` → la console de l'ordinateur de bord → la feuille de
+  style de xterm : deux sorties sous le même nom, `build:pages` échouait sur `f4a45c5cf`.
+- **Réalisé.** Le profil d'atterrissage, pur, dans `src/controller/landing-profile.ts` ; `util.ts` le réexporte, `shuttle/taem.ts` l'importe de là.
+  Worker : 1,20 Mo, un seul script.
+- **Preuves.** `tests/build-entries.test.ts` construit chacun des 17 scripts et refuse un CSS ou un fichier de `src/ui/` : il échoue avec l'ancien
+  import, passe avec le nouveau. `build-pages.ts` complet passé en local ; explorateurs touchés reprouvés. Aucun e2e, aucune mesure en jeu.
+
 ### 2026-12-27 00:35 UTC — La navette spatiale dans `main` (N0 à N29, un seul commit)
 
 - **Fusion** demandée par Sam. L'historique lot par lot reste sur la branche locale `feat/navette` : les commits cités plus bas n'existent pas
