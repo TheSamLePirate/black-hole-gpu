@@ -17,8 +17,10 @@ const HR = 8000 * AIR_K,
 const BR = [5.802e-6, 13.558e-6, 33.1e-6];
 /** the ozone's absorption [1/m] at its layer's heart: a tent from 10 to 40 km, whole at 25 (Bruneton 2017, Hillaire 2020). Until
  *  27 Dec 2026 it fell with the molecules, the same column but most of it low down: 50 km of a level sight lost 16 % of its green —
- *  a mauve haze at noon (PLAN-BEAUTE-BUDGET-CONSTANT B12) */
-const BO = [0.65e-6, 1.881e-6, 0.085e-6];
+ *  a mauve haze at noon (PLAN-BEAUTE-BUDGET-CONSTANT B12). Per colour at a screen's primaries, 610, 550 and 465 nm — the eclipsed
+ *  Moon's own (trace.wgsl earthRingLight tauO: 0.042, 0.027, 0.005 overhead, 300 DU) —: the usual 680 nm red stands past the Chappuis
+ *  band, whose green alone taken turned the dusk purple; at 610 its red goes the most, the blue hour */
+const BO = [2.8e-6, 1.8e-6, 0.333e-6];
 const OZ_MID = 25000 * AIR_K,
   OZ_HALF = 15000 * AIR_K;
 /** its density at a height h [m] over its heart's (the tracer's airOzone) */

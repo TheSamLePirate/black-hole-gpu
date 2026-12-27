@@ -80,19 +80,27 @@ test("under the geometric horizon the ground's shade takes the Sun down; over th
 });
 
 test("the ozone in its layer: the same column overhead, no green lost along a level sight", async () => {
-  // (the vertical column: 15 km at the layer's heart — 0.028 in the green, as before)
+  // (the vertical column: 15 km at the layer's heart — 0.042, 0.027, 0.005 overhead, the eclipsed Moon's)
   let col = 0;
   for (let h = 50; h < 60e3; h += 100) col += ozoneAt(h) * 100;
   expect(col).toBeCloseTo(15000, -1);
-  expect(1.881e-6 * col).toBeCloseTo(3.53e-6 * 8000, 4);
+  const over = opticalDepthExact(EARTH_RM + 10e3, 1, 4000, 0);
+  const rayleigh = [5.802e-6, 13.558e-6, 33.1e-6].map((b) => b * 8000 * Math.exp(-10 / 8));
+  [0.042, 0.027, 0.005].forEach((t, i) => expect(over[i]! - rayleigh[i]!).toBeCloseTo(t, 3));
+  // (the Sun 4° under a point at the sea lights its zenith through the layer: red goes the most, green next — blue, not purple)
+  const graze = opticalDepthExact(EARTH_RM + 18e3, 0, 4000, 0);
+  const column = graze.map((t, i) => t / [5.802e-6, 13.558e-6, 33.1e-6][i]!);
+  // (per unit of Rayleigh, the ozone weighs most on the red, then the green)
+  expect(column[0]!).toBeGreaterThan(1.5 * column[1]!);
+  expect(column[1]!).toBeGreaterThan(column[2]!);
   expect(ozoneAt(0)).toBe(0);
   expect(ozoneAt(9_000)).toBe(0);
   expect(ozoneAt(25_000)).toBe(1);
   // (50 km level at 1 500 m: nothing taken; the witness, the old profile with the molecules, a seventh of the green)
-  expect(Math.exp(-1.881e-6 * ozoneAt(1500) * 50e3)).toBe(1);
+  expect(Math.exp(-1.8e-6 * ozoneAt(1500) * 50e3)).toBe(1);
   expect(Math.exp(-3.53e-6 * Math.exp(-1500 / 8000) * 50e3)).toBeLessThan(0.87);
   const wgsl = await Bun.file(new URL("../src/shaders/trace.wgsl", import.meta.url)).text();
-  expect(wgsl).toContain("vec3f(0.65e-6, 1.881e-6, 0.085e-6), // br, bo");
+  expect(wgsl).toContain("vec3f(2.8e-6, 1.8e-6, 0.333e-6), // br, bo");
   expect(wgsl).toContain("return max(1.0 - abs(h / airK() - 25000.0) / 15000.0, 0.0);");
   expect(wgsl).toContain("AIR.bo * (airOzone(h) / airK())");
 });

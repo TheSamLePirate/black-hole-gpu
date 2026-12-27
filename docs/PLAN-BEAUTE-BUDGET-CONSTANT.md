@@ -2,7 +2,7 @@
 
 27 décembre 2026 · Mode normal · Branche `beaute-budget-constant` · Base `66c4c6487`
 
-**Prototypes B1, B3, B4, B8 et B10, B2 retiré, 27 décembre 2026.** Essais sur le Mac mini partagé.
+**Prototypes B1, B3, B4, B8, B10 et B11 à B13 (lumière du jour), B2 retiré, 27 décembre 2026.** Essais sur le Mac mini partagé.
 Les comparaisons restent exploratoires. Le coût soutenu et le bénéfice en mouvement restent à établir.
 
 ## Objectif et décision de livraison
@@ -77,6 +77,20 @@ Le changement est discret dans cette vue au sol. La lisière en mouvement reste 
   Le canal bleu libre de l’albédo reçoit Z. Couverture prémultipliée, profondeur et attributs reconstitués
   sur les texels retenus. Le [témoin du pli](../tests/tree-assets.test.ts) vérifie que deux feuilles tournées
   vers le bas ne produisent pas une normale vers le haut. Les sommets proches gardent leur format.
+
+## Troisième série — la lumière du jour (B11 à B13)
+
+Constat sur les captures : à midi en été, l'image était grise et l'horizon mauve. Ces trois lots ne touchent ni les passes ni les textures.
+
+- **B11, exposition de jour** — le posemètre vise 0,4 pour un sol d'albédo 0,3, puis « AgX punchy » assombrit les tons moyens. De jour
+  seulement, +0,8 EV (+0,5 en HDR, valeur à juger sur un vrai écran HDR). Sur les quatre vues de jour, le 95ᵉ centile passe d'environ 150 à 180 sur 255,
+  sans pixel brûlé. À +1,1 les ombres grisent. Couchant et nuit gardent la même exposition.
+- **B12, ozone à sa vraie altitude** — il était réparti comme les molécules, donc surtout près du sol, et retirait 16 % du vert sur 50 km de vue
+  horizontale. En couche de 10 à 40 km, même colonne verticale. Juste au-dessus de l'horizon, rouge : vert : bleu passe de 1,03 : 1 : 1,23 à 0,96 : 1 : 1,12.
+- **B13, balance des blancs** — un nuage de midi avait 18 % de rouge de plus que de vert. Le profil Caméra ramène 60 % de l'écart vers le
+  blanc D55, de jour seulement. Le profil Neutre (science, photo) reste physique.
+
+Sonde : [day-exposure](../tests/e2e/probes/day-exposure.e2e.test.ts).
 
 ### Points à résoudre pour la suite
 

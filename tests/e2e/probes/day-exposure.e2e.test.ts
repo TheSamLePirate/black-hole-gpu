@@ -113,7 +113,20 @@ describe.skipIf(!E2E)("the day's exposure", () => {
       // (the GPU's passes, the game's own image: for an A/B of two builds, alternated)
       await a.js(`(() => { const r = __bh.renderer; r.dayRaiseOff = false; r.dayWhite = 0.6; __bh.refresh(); return 1; })()`);
       const passes = await a.js<unknown>(passesJs(60));
-      figures[S.name] = { placed, scenery, meter, exposures: row, again: again.stats, passes };
+      // (the light's own colours, no curve, no grade: red and blue over green at points of the view)
+      const raw = await a.js<unknown>(`(async () => { const r = __bh.renderer, s = __bh.settings, was = [s.tonemap, s.lookProfile];
+        r.dayRaiseOff = true; r.dayWhite = 0; Object.assign(s, { tonemap: "clamp", lookProfile: "neutral", exposure: -1.5 }); __bh.refresh();
+        for (let k = 0; k < 100; k++) { __bh.touch(); await new Promise(requestAnimationFrame); }
+        const x = await r.exportRGBA(s, true); Object.assign(s, { tonemap: was[0], lookProfile: was[1], exposure: 0 }); r.dayRaiseOff = false; r.dayWhite = 0.6;
+        const lin = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }, out = {};
+        for (const [n, u, v] of [["zenith", 0.5, 0.04], ["mid", 0.5, 0.25], ["above", 0.3, 0.41], ["horizon", 0.3, 0.44], ["far", 0.3, 0.49], ["near", 0.85, 0.62]]) {
+          const c = [0, 0, 0];
+          for (let j = -6; j < 6; j++) for (let i = -40; i < 40; i++) { const k = 4 * ((Math.round(v * x.height) + j) * x.width + Math.round(u * x.width) + i);
+            for (let q = 0; q < 3; q++) c[q] += lin(x.data[k + q]) / 960; }
+          out[n] = [c[0] / c[1], c[2] / c[1], c[1]].map((z) => +z.toFixed(3));
+        }
+        return out; })()`);
+      figures[S.name] = { placed, scenery, meter, exposures: row, again: again.stats, passes, raw };
       writeFileSync(`${OUT}/figures.json`, `${JSON.stringify(figures, null, 1)}\n`);
       console.log(`  ${S.name}: ${JSON.stringify({ meter, row })}`);
       expect(Math.abs(again.stats.p50 - row.off!.p50)).toBeLessThan(1.5);
