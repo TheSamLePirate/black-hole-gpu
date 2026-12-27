@@ -340,6 +340,15 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 - **Preuves.** Tests unitaires du partage et du rassemblement (part absente, en double, d'un autre commit) ; la fusion jouée sur des parts
   fictives. Pas encore vu tourner en CI.
 
+### 2026-12-27 02:02 UTC — Le site sous 900 Mo avec la navette ; le Linux de bord lu par plages
+
+- **Constat.** Avec la navette le site Pages faisait 944 Mo : son assemblage l'aurait refusé (garde de 900, inchangée).
+- **Réalisé.** L'image Debian de l'ordinateur de bord (72,6 Mo) laissée au serveur du jeu, comme les monuments le 20 déc. ; la page l'y lit si son
+  site ne l'a pas (`src/obc/distro-url.ts`). Alpine, par défaut, reste sur Pages. Attendu : 871 Mo.
+- **Défaut trouvé.** `samlepirate.org` répond 200 au lieu de 206 à une lecture par plages d'Alpine et de Debian (compressées par nginx, derrière
+  Cloudflare) ; unkernel refuse une telle réponse. Les deux images ne sont plus compressées. L'image du serveur vérifie sa configuration (`nginx -t`).
+- **Preuves.** Tests unitaires (`tests/obc-distro-url.test.ts`). Pas de démarrage de Debian ni d'Alpine dans un navigateur, pas d'e2e.
+
 ### 2026-12-27 01:46 UTC — Le site se construit de nouveau : le worker du planificateur sans l'interface de la page
 
 - **Contribution.** Des workers petits et purs (stratégie §7, « préparer les données avant la frame »), et un site qui se publie.

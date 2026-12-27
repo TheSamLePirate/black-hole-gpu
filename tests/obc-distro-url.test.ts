@@ -1,0 +1,47 @@
+// (27 Dec 2026 — the GitHub Pages site past its 900 MB guard with the Space Shuttle) Debian's image left out of the Pages site
+// (.github/workflows/pages.yml, "Assemble the site") and read from the game's server when the page's site has none.
+import { expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { SAMPLES_SERVER } from "../src/gis/samples";
+import { distroUrl } from "../src/obc/distro-url";
+
+const BASE = "https://pages.example/game/";
+const answering = (status: number | null) => {
+  const asked: string[] = [];
+  const ask = (async (u: string | URL | Request, o?: RequestInit) => {
+    asked.push(`${o?.method} ${u}`);
+    if (status === null) throw new TypeError("offline");
+    return new Response(null, { status });
+  }) as typeof fetch;
+  return { asked, ask };
+};
+
+test("Debian: the site's own image where there is one, the game's server on a 404", async () => {
+  const here = answering(200);
+  expect(await distroUrl("debian", BASE, here.ask)).toBe(`${BASE}obc/debian.erofs`);
+  expect(here.asked).toEqual([`HEAD ${BASE}obc/debian.erofs`]);
+  expect(await distroUrl("debian", BASE, answering(404).ask)).toBe(`${SAMPLES_SERVER}obc/debian.erofs`);
+});
+
+test("the negative witnesses: offline or a server's error stays on the site's own; Alpine never asked elsewhere", async () => {
+  expect(await distroUrl("debian", BASE, answering(null).ask)).toBe(`${BASE}obc/debian.erofs`);
+  expect(await distroUrl("debian", BASE, answering(503).ask)).toBe(`${BASE}obc/debian.erofs`);
+  const a = answering(404);
+  expect(await distroUrl("alpine", BASE, a.ask)).toBe(`${BASE}obc/alpine.erofs`);
+  expect(a.asked).toEqual([]);
+});
+
+test("the site's assembly removes it, the server's image takes it back, nginx serves its ranges to other origins", () => {
+  const read = (f: string) => readFileSync(`${import.meta.dir}/../${f}`, "utf8");
+  const yml = read(".github/workflows/pages.yml");
+  expect(yml).toContain("rm -f _site/obc/debian.erofs");
+  expect(yml).toContain("tar -xf site-main/site-main.tar -C _site ./obc/debian.erofs");
+  const nginx = read("deploy/nginx.conf");
+  const at = nginx.indexOf('location ~ "^/obc/[a-z]+\\.erofs$" {');
+  expect(at).toBeGreaterThan(0);
+  const block = nginx.slice(at, nginx.indexOf("}", at));
+  expect(block).toContain('Access-Control-Allow-Origin "*"');
+  // (its reader needs the ranges' total: unkernel HttpBase, « server does not support Range requests » without it)
+  expect(block).toContain('Access-Control-Expose-Headers "Content-Range');
+  expect(block).toContain("gzip off;");
+});
