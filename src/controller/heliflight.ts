@@ -273,7 +273,7 @@ function heliStart(this: CameraController): string | null {
     const g = other.geodetic(),
       S = other.sensed(),
       up = !other.onGround;
-    this.heliSet({ lat: g.lat, lon: g.lon, heading: S.heading });
+    this.heliSet({ lat: g.lat, lon: g.lon, heading: S.heading }, up);
     if (up) this.heliAir({ lat: g.lat * DEG, lon: g.lon * DEG, h: g.h, hdg: S.heading * DEG, speed: Math.max(S.ahead, 0) });
     return taken(this, nav.t);
   }
@@ -297,8 +297,8 @@ function taken(c: CameraController, tt: number): null {
 }
 const sub3 = (a: ArrayLike<number>, b: ArrayLike<number>): Vec3 => [a[0]! - b[0]!, a[1]! - b[1]!, a[2]! - b[2]!];
 
-/** On the ground at a place, its rotor turning, its doors shut. */
-function heliSet(this: CameraController, place: Placement) {
+/** On the ground at a place, its rotor turning, its doors shut. (`aloft`: put in the air next — no ground waited for.) */
+function heliSet(this: CameraController, place: Placement, aloft = false) {
   const R = this.heliRun;
   const was = !!R?.flight.lost;
   if (R) R.flight.place(place);
@@ -311,7 +311,8 @@ function heliSet(this: CameraController, place: Placement) {
     flight,
     sys,
     view: viewOf(flight),
-    home: place,
+    // (taken over in the air: set down again where the one before took off — not on whatever lies under it)
+    home: aloft ? (R?.home ?? place) : place,
     doors: [0, 0, 0, 0, 0, 0],
     asked: [0, 0, 0, 0, 0, 0],
     said: null,
@@ -320,7 +321,7 @@ function heliSet(this: CameraController, place: Placement) {
     lying: R?.lying ?? [],
     cut: false,
     search: R?.search ?? false,
-    ship: null,
+    ship: aloft ? (R?.ship ?? null) : null,
     about: { list: [], at: [0, 0, 0], in: 0, far: { list: [], in: 0, anchor: null } },
     swelling: false,
     told: { twigs: false },
@@ -329,6 +330,7 @@ function heliSet(this: CameraController, place: Placement) {
   this.airFlight.failure = null;
   this.pilot.throttle = 0;
   if (was) this.onCraftBack?.();
+  if (aloft) return;
   flight.awaitGround(GROUND_WAIT);
   if (flight.wait > 0) this.onPilotMessage?.(t("The helicopter waits for the ground to load"));
   if (!(flight.wait > 0)) overSea(this);

@@ -1,6 +1,6 @@
 # Plan navette spatiale et hélicoptères (25 décembre 2026)
 
-**Mode speed depuis le 27 décembre 2026, 12:50 UTC (décision de Sam : « e2e mode speed »), mode normal avant · branche `feat/navette` (partie de `main` à `0e2dcb8e6`) · état : §6.**
+**Mode speed depuis le 27 décembre 2026, 11:50 UTC (décision de Sam : « e2e mode speed »), mode normal avant · branche `feat/navette` (partie de `main` à `0e2dcb8e6`) · état : §6.**
 
 Deux nouvelles sortes d'appareils pilotables, au niveau de l'A320 : le modèle, le vol, le poste entier cliquable, les écrans, les
 systèmes, les autopilotes, le son, la preuve. D'abord la navette spatiale, puis le H145, puis l'EC130.

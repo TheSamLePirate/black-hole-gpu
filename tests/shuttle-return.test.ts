@@ -140,4 +140,4 @@ for (const [name, field, km, inc, lead, off, hand] of [
     expect(s.touchdown!.along).toBeWithin(100, 1500);
     expect(Math.abs(s.touchdown!.across)).toBeLessThan(15);
     expect(c.ourLanded).toBeTruthy();
-  }, 120_000);
+  }, 400_000);

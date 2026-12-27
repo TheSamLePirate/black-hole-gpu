@@ -52,7 +52,7 @@ Cours : [VOL-HELICOPTERES](docs/VOL-HELICOPTERES.md). **Il se pose partout (H6)*
 **Il a son école et ses secours (H7)** : cinq leçons, puis un alpiniste sur la Mer de Glace, un naufragé au large de Porquerolles, une randonneuse de nuit dans les calanques,
 treuillés et ramenés, notés sur 100.
 
-**Hélicoptère EC130 (27 déc., H8 ; mode speed depuis 12:50 UTC, décision de Sam)** — le second hélicoptère, de tourisme, à une turbine et un rotor qui tourne dans l'autre sens. Il vole sur la physique du H145, sans une
+**Hélicoptère EC130 (27 déc., H8 ; mode speed depuis 11:50 UTC, décision de Sam)** — le second hélicoptère, de tourisme, à une turbine et un rotor qui tourne dans l'autre sens. Il vole sur la physique du H145, sans une
 ligne dupliquée ; son poste est à gauche : sept cadrans à aiguilles, tableau d'alarmes, VEMD, navigateur, radio, transpondeur, disjoncteurs, 122 commandes. L'école se vole avec lui ;
 les secours prennent le H145, pour son treuil. Les deux hélicoptères partagent leurs programmes graphiques et leurs outils de fabrication. Coût lu à chaud seulement.
 
@@ -368,14 +368,17 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
   coupe des caméras du jeu) est testée sur sa page simulée, pas encore en rendu.
 - Suite : la réponse de Sam sur le film, et sur sa mise en ligne (les MP4 ne sont pas dans le dépôt).
 
-### 2026-12-27 12:40 UTC — D'un hélicoptère à l'autre en vol, pour de vrai ; l'exposition des lancements ; les pilotes du H145 (§7, §19)
+### 2026-12-27 12:20 UTC — D'un hélicoptère à l'autre en vol, pour de vrai ; l'exposition des lancements ; les pilotes du H145 (§7, §19)
 
 - Contribution à la destination : un changement d'appareil sans rupture, une exposition juste dès la première image d'une caméra, un appareil habité vu de dehors.
 - Réalisé : `controller/fleet.ts` — l'EC130 prend la place du H145 en l'air (le changement posait d'abord l'ancien au sol : ce que l'entrée de 10:30 disait fait ne l'était pas) ;
   `launch/fx.ts flameGive` et `cineCam` — à l'aube un lancement ne brûle plus au blanc, et chaque caméra de lancement ou d'amarrage a son exposition dès la coupe ; deux pilotes dans le H145,
   ses sondes de nez et deux butées de vitre ne flottent plus vues du siège ; banc de mutation « heli » réordonné et partagé en quatre la nuit.
-- Preuves : HELI-16:PLACE et son témoin, `tests/heli-game.test.ts`, `tests/launch-fx.test.ts` ; e2e `heli`, `heli-deck`, `heli-work` réussis avant le passage en mode speed (12:50 UTC), pas depuis.
-- Limites : le correctif du changement d'appareil n'est pas encore revu dans le jeu (gros e2e de fin) ; score de mutation « heli » non refait en entier.
+- Preuves : HELI-16:PLACE et son témoin, `tests/heli-game.test.ts`, `tests/launch-fx.test.ts` ; e2e `heli`, `heli-deck`, `heli-work` réussis avant le passage en mode speed (11:50 UTC), pas depuis.
+- Gros e2e de fin (12:35–13:45 UTC, M1 Max ralenti par un encodage vidéo) : `heli` 6/6, `heli-deck` 4/4, `heli-work` 3/3, `heli-rescue` 4/4, `heli-places` 3/3, `heli-night` 3/3, `heli-ec130` 5/6 — la
+  sixième, l'appareil lancé sans pilote vers la montagne par l'essai lui-même, corrigée sans être rejouée. Il a trouvé un défaut du jeu : après un échange en vol, ⇧X posait l'appareil sous le point de l'échange et
+  non là où il avait décollé ; corrigé, prouvé par `tests/heli-game.test.ts` et revu dans le jeu.
+- Limites : score de mutation « heli » non refait en entier ; coût des deux appareils non mesuré au frais.
 - Suite : banc de mutation, gros e2e des deux hélicoptères, coût au frais. Le film ATLANTIS est fini par une autre session, sur kerr-mini.
 
 ### 2026-12-27 10:30 UTC — L'EC130 (H8), sur les mêmes modules que le H145 (§7, §19)
