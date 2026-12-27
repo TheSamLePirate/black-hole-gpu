@@ -506,9 +506,13 @@ export interface AeroConfig {
   deflect?: V3;
   /** the A320's configuration as its systems set it (src/a320/fcs.ts: the surfaces, the slats, the flaps…) */
   a320?: import("./a320/aero").A320Surfaces;
+  /** the Shuttle's (src/shuttle/flight.ts: its body flap, its drag chute, its elevons where they are held) */
+  shuttle?: import("./shuttle/aero").ShuttleConfig;
 }
 
 export interface AeroOut {
+  /** where the Shuttle's elevons [deg] and body flap [rad] trim it (src/shuttle/aero.ts) */
+  trim?: { elevon: number; flap: number };
   /** force [N] and moment about the centre of mass [N m], ship frame */
   F: V3;
   M: V3;

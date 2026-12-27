@@ -31,6 +31,9 @@ export const MOUNTS = {
   },
   gear: { label: t("Main gear, from under the belly"), short: t("Gear"), eye: [0.6, -0.4, 6], aim: [4.3, -1.1, 0.5], only: ["a320"] },
   tail: { label: t("Fin top, looking forward"), short: t("Fin top"), eye: [0, 12.3, -17.5], aim: [0, 3.5, 25], only: ["a320"] },
+  // (the Shuttle's arm's: on its hand, on its elbow — their poses move with it: controller/arm.ts armCamera)
+  armEnd: { label: t("Arm's camera, on its hand"), short: t("Arm: hand"), eye: [2.7, 4.6, -5], aim: [2.7, 4.6, -15], only: ["shuttle"] },
+  armElbow: { label: t("Arm's camera, on its elbow"), short: t("Arm: elbow"), eye: [2.7, 4.8, 2], aim: [2.7, 4.6, -5], only: ["shuttle"] },
   // (the docking camera: in the rear hatch, on its axis, looking out — the port to back onto)
   dock: { label: t("Docking camera, rear hatch"), short: t("Dock"), eye: [0.04, 1.11, -5.5], aim: [0.04, 1.11, -40] },
   // outside the ship (controls.ts: their poses move — around it: drag turns about it, the wheel its

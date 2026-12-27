@@ -9,7 +9,7 @@ import { fleet } from "../../src/fleet";
 import { setMountVessel } from "../../src/mounts";
 import { ourGroundPose, type Pose } from "../../src/game/place";
 import { add, scale } from "../../src/math/vec3";
-import { defaultSettings, presets } from "../../src/settings";
+import { defaultSettings, presets, type Settings } from "../../src/settings";
 import { groundVelocity, setGroundHeights } from "../../src/system/our-surface";
 import { M_METRES, M_SECONDS } from "../../src/units";
 import type { VesselId } from "../../src/vessels";
@@ -17,6 +17,8 @@ import { setSceneTime } from "../../src/wormhole";
 
 export interface Run {
   c: CameraController;
+  /** its settings */
+  s: Settings;
   msgs: string[];
   /** frames of 1/30 s for so many seconds of wall time, until … (the seconds it took) */
   fly(seconds: number, until?: () => boolean): number;
@@ -41,7 +43,7 @@ export function flight(pose: Pose, hover: boolean, vessel: VesselId = "ranger"):
     ...presets["Earth: the Blue Marble"]!,
     timeSpeed: 1 / M_SECONDS,
     vessel,
-    flightMode: vessel === "ranger" ? ("plane" as const) : ("rocket" as const),
+    flightMode: vessel === "ranger" || vessel === "shuttle" ? ("plane" as const) : ("rocket" as const),
   };
   const c = new CameraController({} as HTMLCanvasElement, s, () => {}, true);
   const msgs: string[] = [];
@@ -71,7 +73,7 @@ export function flight(pose: Pose, hover: boolean, vessel: VesselId = "ranger"):
     return seconds;
   };
   const here = () => ({ q: c.activePoseNow()!.X as [number, number, number], t: c.nowTime() });
-  return { c, msgs, fly, here };
+  return { c, s, msgs, fly, here };
 }
 
 /** A craft `altKm` over a place, at rest over it (carried by the ground) — hovering, or not. */
@@ -106,6 +108,13 @@ export function resetFlights() {
   //  up by room-form-explore came back so in a320-ground's turn, in the air an instant, its Auto-GCAS armed and pulled up at full
   //  power — GRD-5 failing whenever that file ran before, the « check:explore » flake)
   for (const k of Object.keys(fleet.config)) delete (fleet.config as Record<string, unknown>)[k];
+  // (what is docked, hung under or carried — fleet.links, stack, cargo —, the systems, the propellant spent: a mission's start left the
+  //  Ranger docked to the Endurance, 940 t for the next file's lunar landings — 26 Dec 2026)
+  fleet.links = [];
+  fleet.stack = null;
+  fleet.cargo = null;
+  fleet.systems = {};
+  fleet.spent = {};
   // (a fight's stores: their mass off the jet)
   fleet.payload.f35 = 0;
   for (const b of ["moon", "earth", "mars"]) setGroundHeights(b, null);

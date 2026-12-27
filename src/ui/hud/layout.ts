@@ -28,6 +28,8 @@ const PANELS = [
   ".ins-panel",
   ".msn-hud",
   ".character-hud",
+  ".pad-card",
+  ".arm-card",
   ".tars-panel",
 ];
 

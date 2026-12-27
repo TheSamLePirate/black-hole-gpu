@@ -69,6 +69,16 @@ et choisir sa vue dans le panneau caméra :
 Choisir une de ces vues arrête le suivi de votre propre appareil par la caméra libre. Depuis le 24 novembre 2026, ces
 vues marchent aussi sans aucun appareil piloté (le sol de l'appareil suivi tenu de même, `renderer.subjectFocus`).
 
+## Un lancement filmé
+
+La navette sur son pas ou en montée, **Caméras du lancement** (la carte du pas, la roue du vaisseau › Pas de tir, TARS) donne la vue Réalisateur aux
+caméras du lancement (`src/launch/cameras.ts`). Avant la dernière demi-minute, elles font lentement le tour du véhicule. Ensuite, chacune a son
+moment sur l'horloge : l'eau sur la plate-forme, sous les moteurs, la pile qui penche, le décollage depuis le château d'eau, le haut de la tour, la
+longue focale sur le roulis, l'hélicoptère, la plage à cinq kilomètres, l'avion d'accompagnement à Mach 1, la caméra du réservoir, les boosters
+largués, le bord de la Terre. La molette zoome toujours. Une caméra qui volerait à l'aveugle dans une couche de nuages fermée laisse la place à la plage.
+
+**Le son arrive en retard**, comme là-bas : quatorze secondes depuis la plage, tout de suite à bord. L'image tremble quand il arrive.
+
 ## Le trafic autour de la caméra
 
 Les avions et les bateaux réels (avec la vie en mer et les porte-avions) vivent autour du **foyer du trafic**

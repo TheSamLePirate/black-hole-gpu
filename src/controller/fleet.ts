@@ -108,7 +108,9 @@ function moveCabin(this: CameraController, dt: number, move: number[], fast: boo
   let e: Vec3 = [...e0] as Vec3;
   let d = lin(C.vel, dt, C.vel, 0);
   const R = 0.15;
-  const H = cockpitHull;
+  // (the Shuttle's flight deck: its room between the panels, the seats passed through; the Ranger's cabin: its own walls)
+  const V = VESSELS[fleet.active];
+  const H = V.cabinBox ? { ...cockpitHull, bvh: null } : cockpitHull;
   for (let k = 0; k < 3 && H.bvh; k++) {
     const len = Math.hypot(...d);
     if (len < 1e-6) break;
@@ -130,7 +132,8 @@ function moveCabin(this: CameraController, dt: number, move: number[], fast: boo
   }
   if (!H.bvh) e = lin(e, 1, d, 1);
   // (within the cabin's box)
-  if (H.bvh) e = [0, 1, 2].map((i) => clamp(e[i]!, H.lo[i]! + R, H.hi[i]! - R)) as Vec3;
+  const box = V.cabinBox ?? (H.bvh ? { lo: H.lo, hi: H.hi } : null);
+  if (box) e = [0, 1, 2].map((i) => clamp(e[i]!, box.lo[i]! + R, box.hi[i]! - R)) as Vec3;
   C.eye = e;
 }
 
@@ -158,6 +161,8 @@ function groundBody(this: CameraController): string | undefined {
 function switchVessel(this: CameraController, id: VesselId): string | null {
   const s = this.s;
   if (id === fleet.active) return null;
+  // (climbing on its tank: its crew stays with it to the orbit — controller/ascent.ts)
+  if (this.ascent) return t_("The Shuttle is climbing: its crew stays aboard to the orbit");
   const cam = cameraFrame(s);
   const nav = this.ourNav(cam);
   // (tf: `t` is the time in these functions)
@@ -178,7 +183,9 @@ function switchVessel(this: CameraController, id: VesselId): string | null {
     if (old === "drone") this.droneLeave();
     else if (me && !fleet.assembly(old).includes("iss")) fleet.setFree(old, me, t, this.coastCom(), this.groundBody());
     // (each craft its own gear, flaps and brakes — audit FX-14)
+    this.armRelease();
     fleet.config[old] = captureConfig(this);
+    this.pads.leave(this.padSave() ?? this.pads.parked);
     fleet.active = id;
     s.vessel = id;
     this.craftMounts(id);
@@ -220,7 +227,10 @@ function switchVessel(this: CameraController, id: VesselId): string | null {
   const leftOn = fleet.free[id]?.ground?.body;
   for (const v of fleet.assembly(id)) if (v !== "iss") delete fleet.free[v];
   // (each craft its own gear, flaps and brakes — audit FX-14: the Ranger came in orbit with the F-35's gear and flaps)
+  this.armRelease();
   fleet.config[old] = captureConfig(this);
+  // (the Shuttle left standing on its launch pad: found there again, on its posts — controller/launchpad.ts)
+  this.pads.leave(this.padSave() ?? this.pads.parked);
   fleet.active = id;
   s.vessel = id;
   this.craftMounts(id);
@@ -263,6 +273,7 @@ function switchVessel(this: CameraController, id: VesselId): string | null {
     this.setOurLanded({ body: leftOn, q: toBodyFixed(leftOn, to.X, t) });
     this.groundChanged();
   }
+  if (id === "shuttle") this.padBack();
   if (to.w && Math.hypot(...to.w) > 0) this.pilot.omega = to.ax.map((a) => -dot3(to.w!, a) * timeRate(s)) as Vec3;
   this.dockInfo = null;
   this.carryCommit(before, Math.max(1.2, viewBlend(s).time * 1.5));

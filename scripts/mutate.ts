@@ -1530,7 +1530,145 @@ const SOUND_DOMAIN: Domain = {
   ],
 };
 
+/** The launch pads (docs/PLAN-NAVETTE-HELICOPTERES.md N5): their parts, their count, the orders given to them. */
+const LAUNCHPAD_DOMAIN: Domain = {
+  id: "launchpad",
+  text: "the launch pads: launch/sequence.ts (movePad, startCount, stepCount), controller/launchpad.ts (padStep, padSend, padCount, padSave, padRestore, checkPad, windowStep, padWindow), launch/window.ts",
+  threshold: 0.9,
+  verify: [
+    ["bun", "test", "tests/launch.test.ts"],
+    ["bun", "test", "tests/launch-window.test.ts"],
+    ["bun", "test", "tests/shuttle-mission.test.ts", "-t", "the wait let go"],
+    ["env", "PAD_DEPTH=3", "bun", "test", "tests/verify/launchpad-explore.test.ts"],
+  ],
+  mutants: (read) => [
+    ...["movePad", "startCount", "stepCount"].flatMap((f) => stepMutants(read, "src/launch/sequence.ts", f)),
+    ...["padStep", "padSend", "padCount", "padSave", "padRestore", "checkPad"].flatMap((f) =>
+      stepMutants(read, "src/controller/launchpad.ts", f),
+    ),
+    ...["padWindow", "windowStep"].flatMap((f) => stepMutants(read, "src/controller/launchpad.ts", f, { flips: false })),
+    ...["seen", "launchWindows", "launchWindow"].flatMap((f) => stepMutants(read, "src/launch/window.ts", f, { flips: false })),
+  ],
+};
+
+// (26 Dec 2026, docs/PLAN-NAVETTE-HELICOPTERES.md N10: the orbiter's systems)
+const ORBITER_DOMAIN: Domain = {
+  id: "orbiter",
+  text: "the Shuttle's systems: shuttle/systems.ts (power, stepOrbiter, doorsStep, lights, safe, safed, discharge, configure), controller/orbiter.ts (phaseOf, orbiterStep, engineer)",
+  threshold: 0.9,
+  verify: [
+    ["bun", "test", "tests/shuttle-systems.test.ts"],
+    ["bun", "test", "tests/shuttle-systems-flight.test.ts"],
+    ["env", "ORBITER_DEPTH=2", "bun", "test", "tests/verify/orbiter-explore.test.ts"],
+  ],
+  mutants: (read) => [
+    ...["power", "stepOrbiter", "doorsStep", "lights", "safe", "safed", "discharge", "effectsNow"].flatMap((f) =>
+      // (its bounds on continuous measures — volts, degrees, kilograms: a flip there is an exact tie's)
+      stepMutants(read, "src/shuttle/systems.ts", f, { flips: false }),
+    ),
+    ...["phaseOf", "orbiterStep", "engineer"].flatMap((f) =>
+      stepMutants(read, "src/controller/orbiter.ts", f, { flips: false, words: /^(c|this)\.onPilotMessage/ }),
+    ),
+  ],
+};
+
+// (26 Dec 2026, docs/PLAN-NAVETTE-HELICOPTERES.md N12: the docking to the station)
+const SHUTTLE_DOCK_DOMAIN: Domain = {
+  id: "shuttle-dock",
+  text: "the Shuttle's docking: shuttle/rendezvous.ts (rdvStart, rdvStep, rdvAttitude, roundRadius, pulsing), shuttle/rdv-cameras.ts rdvCut, shuttle/baylights.ts bayLamps, docking-guidance.ts (nominalDockClosing, dockContactIn), controller/docking.ts shuttleRendezvous",
+  threshold: 0.9,
+  verify: [
+    ["bun", "test", "tests/shuttle-docking.test.ts"],
+    ["env", "DOCK_DEPTH=2", "bun", "test", "tests/verify/shuttle-dock-explore.test.ts"],
+  ],
+  mutants: (read) => [
+    // (its bounds on continuous measures — metres, radians: a flip there is an exact tie's)
+    ...["rdvStart", "rdvStep", "rdvAttitude", "roundRadius", "pulsing"].flatMap((f) =>
+      stepMutants(read, "src/shuttle/rendezvous.ts", f, { flips: false }),
+    ),
+    ...stepMutants(read, "src/shuttle/rdv-cameras.ts", "rdvCut", { flips: false }),
+    ...stepMutants(read, "src/shuttle/baylights.ts", "bayLamps"),
+    ...["nominalDockClosing", "dockContactIn"].flatMap((f) => stepMutants(read, "src/docking-guidance.ts", f)),
+    ...stepMutants(read, "src/controller/docking.ts", "shuttleRendezvous", { flips: false, words: /^this\.onPilotMessage/ }),
+  ],
+};
+
+// (26 Dec 2026, docs/PLAN-NAVETTE-HELICOPTERES.md N11: the robot arm and Hubble)
+const SHUTTLE_ARM_DOMAIN: Domain = {
+  id: "shuttle-arm",
+  text: "the Shuttle's robot arm: shuttle/armdrive.ts (taskRefused, beginTask, tryJoints, armStep, snareStep, taskStep), shuttle/payload.ts (pinOff, upright), controller/arm.ts (armFly, armLetGo, armGuide, armOrder, armRelease, bayHeld)",
+  threshold: 0.9,
+  verify: [
+    ["bun", "test", "tests/shuttle-arm.test.ts"],
+    ["bun", "test", "tests/shuttle-arm-flight.test.ts"],
+    ["env", "ARM_DEPTH=2", "bun", "test", "tests/verify/shuttle-arm-explore.test.ts"],
+  ],
+  mutants: (read) => [
+    ...["taskRefused", "beginTask", "tryJoints", "armStep", "snareStep", "taskStep"].flatMap((f) =>
+      stepMutants(read, "src/shuttle/armdrive.ts", f, { flips: false, words: /^ev\.push/ }),
+    ),
+    ...["pinOff", "upright"].flatMap((f) => stepMutants(read, "src/shuttle/payload.ts", f, { flips: false })),
+    ...["armFly", "armLetGo", "armGuide", "armOrder", "armRelease", "bayHeld"].flatMap((f) =>
+      stepMutants(read, "src/controller/arm.ts", f, { flips: false, words: /^(c|this)\.onPilotMessage/ }),
+    ),
+  ],
+};
+
+// (25 Dec 2026, docs/PLAN-NAVETTE-HELICOPTERES.md N6b: the ascent flown whole, on the real controller)
+const ASCENT_DOMAIN: Domain = {
+  id: "ascent",
+  text: "the Shuttle's ascent: controller/ascent.ts (ignition, planeOf, ascentStart, ascentBurnt, ascentDrop, checkAscent, ascentLook, ascentOut, ascentAbort), shuttle/stack.ts (stackPush, stackPieces); its aborts (N6f): controller/aborts.ts (acrossTo, beginAbort, returnStep, abortRefused)",
+  threshold: 0.9,
+  verify: [
+    ["bun", "test", "tests/shuttle-aborts.test.ts"],
+    ["bun", "test", "tests/shuttle-launch-flight.test.ts"],
+    ["bun", "test", "tests/shuttle-aborts-landing.test.ts"],
+  ],
+  mutants: (read) => [
+    ...["ignition", "planeOf", "ascentStart", "ascentBurnt", "ascentDrop", "checkAscent", "ascentLook", "ascentOut", "ascentAbort"].flatMap(
+      (f) => stepMutants(read, "src/controller/ascent.ts", f),
+    ),
+    ...["acrossTo", "beginAbort", "returnStep", "abortRefused"].flatMap((f) => stepMutants(read, "src/controller/aborts.ts", f)),
+    ...["stackPush", "stackPieces"].flatMap((f) => stepMutants(read, "src/shuttle/stack.ts", f)),
+  ],
+};
+
+// (26 Dec 2026, N24: the crew's way out — its glide, its order, the runway no longer in reach)
+const BAILOUT_DOMAIN: Domain = {
+  id: "bailout",
+  text: "the Shuttle's crew bailing out: shuttle/bailout.ts (glideStep, onShip, startJump), controller/bailout.ts (bailRefused, bailOut, bailFrame, bailWatch), game/eject.ts (ejectStep); two engines lost: controller/aborts.ts (gliding, openSea, loftStep)",
+  threshold: 0.9,
+  verify: [
+    ["bun", "test", "tests/shuttle-bailout.test.ts"],
+    ["bun", "test", "tests/eject.test.ts"],
+    ["bun", "test", "tests/shuttle-aborts-landing.test.ts"],
+  ],
+  equivalent: {
+    'ejectStep:enter("canopy")': "a pull begins in this phase (startEject): entering it again says nothing",
+    'ejectStep:enter("fall")': "one of a crew begins in this phase (startJump): entering it again says nothing",
+    "ejectStep:E.t < EJECT.drogue": "the rocket ends as the drogue opens (0.2 + 0.3 = 0.5 s): no time between them",
+    'ejectStep:enter("seat")': "the same: never entered with these figures",
+    "bailRefused:!own":
+      "no craft near the Earth: bailOut and bailWatch read the same place — the next line would throw where this one refuses",
+  },
+  // (continuous measures: times, heights, speeds, the way left over the reach — a flip there changes only an exact tie)
+  mutants: (read) => [
+    ...["glideStep", "onShip", "startJump"].flatMap((f) => stepMutants(read, "src/shuttle/bailout.ts", f, { flips: false })),
+    ...["bailRefused", "bailOut", "bailFrame", "bailWatch"].flatMap((f) =>
+      stepMutants(read, "src/controller/bailout.ts", f, { continuous: /R\.t|E\.t|height\(|alt\(|speed|h [<>]/ }),
+    ),
+    ...stepMutants(read, "src/game/eject.ts", "ejectStep", { flips: false }),
+    ...["gliding", "openSea", "loftStep"].flatMap((f) => stepMutants(read, "src/controller/aborts.ts", f, { flips: false })),
+  ],
+};
+
 export const DOMAINS: Domain[] = [
+  BAILOUT_DOMAIN,
+  LAUNCHPAD_DOMAIN,
+  ORBITER_DOMAIN,
+  SHUTTLE_DOCK_DOMAIN,
+  SHUTTLE_ARM_DOMAIN,
+  ASCENT_DOMAIN,
   SOUND_DOMAIN,
   SCANNER_DOMAIN,
   SOHO_DOMAIN,

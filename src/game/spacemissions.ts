@@ -12,6 +12,11 @@ export type SpaceMissionId =
   | "moon-landing"
   | "mars-landing"
   | "rescue"
+  | "sts-135"
+  | "sts-iss"
+  | "sts-125"
+  | "sts-home"
+  | "sts-full"
   | "c1-launch"
   | "c2-endurance"
   | "c3-wormhole"
@@ -97,6 +102,74 @@ export const SPACE_MISSIONS: SpaceMission[] = [
     objectives: [{ text: "Docked to the Endurance", done: { docked: true } }],
     budget: { timeS: 1500 },
     failures: [{ at: 60, kind: "rcsStuck" }],
+  },
+  // ---- the Space Shuttle (PLAN-NAVETTE N14)
+  {
+    id: "sts-135",
+    title: "STS-135: the last lift-off",
+    brief: "Kennedy, 8 July 2011. Atlantis on pad 39A for the Shuttle's last flight: the count, the boosters, the orbit.",
+    start: { vessel: "shuttle", preset: "Kennedy: the Space Shuttle on launch pad 39A" },
+    objectives: [
+      { text: "Lift-off (the count, from the pad's card)", done: { climb: "boosters" } },
+      { text: "The boosters let go", done: { climb: "engines" } },
+      { text: "Main engine cut-off", done: { climb: "coast" } },
+      { text: "In orbit (periapsis above 150 km)", done: { peAbove: 150 } },
+      { text: "The payload bay open, its radiators to the sky", done: { bay: "open" } },
+    ],
+  },
+  {
+    id: "sts-iss",
+    title: "The Shuttle to the ISS",
+    brief: "Atlantis under the station, its bay open: the turn for the crew's cameras, then docked — bay first.",
+    start: { vessel: "shuttle", preset: "Earth: the Space Shuttle docking to the ISS", target: "iss" },
+    objectives: [
+      { text: "Within 200 m of the station", done: { targetBelow: 200 } },
+      { text: "Docked to the forward port", done: { docked: true } },
+    ],
+    budget: { timeS: 7200 },
+  },
+  {
+    id: "sts-125",
+    title: "STS-125: Hubble's last visit",
+    brief: "May 2009, 560 km up: catch Hubble with the arm, berth it for its repairs, then give it back to the sky and stow the arm.",
+    start: { vessel: "shuttle", preset: "Earth: the Space Shuttle and Hubble" },
+    objectives: [
+      { text: "Hubble within the arm's reach", done: { hubble: "reach" } },
+      { text: "Hubble held by the arm", done: { hubble: "arm" } },
+      { text: "Berthed in the bay, its three latches shut", done: { hubble: "berth" } },
+      { text: "Raised off its berth", done: { hubble: "arm" } },
+      { text: "Let go, back on its orbit", done: { hubble: "free" } },
+      { text: "The arm stowed", done: { armStowed: true } },
+    ],
+  },
+  {
+    id: "sts-home",
+    title: "The way home",
+    brief: "340 km up, the mission done: the bay shut, the deorbit burn, twenty-five times the speed of sound, one runway, one try.",
+    start: { vessel: "shuttle", preset: "Earth: the Space Shuttle, 340 km up" },
+    objectives: [
+      { text: "The payload bay shut", done: { bay: "shut" } },
+      { text: "The deorbit burn (periapsis below 60 km)", done: { peBelow: 60 } },
+      { text: "Through the plasma (below 45 km)", done: { altBelow: 45 } },
+      { text: "On the runway", done: { landed: true } },
+      { text: "Wheels stopped", done: { stopped: true } },
+    ],
+  },
+  {
+    id: "sts-full",
+    title: "A whole flight: the pad, the ISS, the runway",
+    brief:
+      "Kennedy to the station and home, in one flight: wait at T−9 min for the window, climb into the station's own orbit, catch it a day later, dock — then undock, and one runway, one try.",
+    start: { vessel: "shuttle", preset: "Kennedy: the Space Shuttle on launch pad 39A" },
+    objectives: [
+      { text: "Lift-off to the ISS (« To the ISS » on the pad's card)", done: { climb: "boosters" } },
+      { text: "Main engine cut-off", done: { climb: "coast" } },
+      { text: "In orbit (periapsis above 150 km)", done: { peAbove: 150 } },
+      { text: "Docked to the forward port", done: { docked: true } },
+      { text: "The deorbit burn (periapsis below 60 km)", done: { peBelow: 60 } },
+      { text: "On the runway", done: { landed: true } },
+      { text: "Wheels stopped", done: { stopped: true } },
+    ],
   },
   // ---- the Interstellar campaign
   {
@@ -195,6 +268,11 @@ export const EDITOR_DONE: { key: string; unit?: "km" | "m" | "M" | "rpm" | "n"; 
   { key: "side", pick: ["ours", "gargantua"] },
   { key: "kerrBelow", unit: "M" },
   { key: "kerrAbove", unit: "M" },
+  { key: "bay", pick: ["open", "shut"] },
+  { key: "climb", pick: ["boosters", "engines", "coast"] },
+  { key: "hubble", pick: ["reach", "arm", "berth", "free"] },
+  { key: "armStowed" },
+  { key: "stopped" },
 ];
 
 const BODY: Record<string, string> = {
@@ -240,6 +318,22 @@ export function doneText(d: SpaceDone): string {
       return tf("Inside {0} M of Gargantua", v as number);
     case "kerrAbove":
       return tf("Past {0} M from Gargantua", v as number);
+    case "bay":
+      return v === "open" ? t("The payload bay open") : t("The payload bay shut");
+    case "climb":
+      return v === "boosters" ? t("Lift-off") : v === "engines" ? t("The boosters let go") : t("Main engine cut-off");
+    case "hubble":
+      return v === "reach"
+        ? t("Hubble within the arm's reach")
+        : v === "arm"
+          ? t("Hubble held by the arm")
+          : v === "berth"
+            ? t("Hubble berthed")
+            : t("Hubble let go");
+    case "armStowed":
+      return t("The arm stowed");
+    case "stopped":
+      return t("Wheels stopped");
   }
   return k;
 }
@@ -247,7 +341,7 @@ export function doneText(d: SpaceDone): string {
 /** An objective's words, in the language read. */
 export const objText = (O: SpaceObjective) => (O.text ? t(O.text) : doneText(O.done));
 
-const VESSELS = ["ranger", "lander", "endurance"];
+const VESSELS = ["ranger", "lander", "endurance", "shuttle"];
 const DONE_KEYS = new Set(EDITOR_DONE.map((x) => x.key));
 
 /** A mission from elsewhere (a link) checked: what is wrong in it, else the mission (its own words not

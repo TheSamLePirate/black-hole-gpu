@@ -24,13 +24,15 @@ export type TapeMethod =
   | "combatCue"
   | "boomAt"
   | "thunderAt"
+  | "launchCue"
+  | "worksKnock"
   | "play";
 
 /** the continuous calls — one state a frame: the last kept */
 const CONTINUOUS = new Set<TapeMethod>(["update", "craftFrame", "trafficFrame", "othersFrame", "otherDroneFrame", "combatFrame"]);
 /** the game's own sounds among the cues (engine.ts `play`): the rest — the flight computer's beeps, the interface's clicks — out; « boom »
  *  taped as the `boomAt` it calls (taped twice, it boomed twice) */
-export const FILM_CUES = new Set(["transonic", "crash"]);
+export const FILM_CUES = new Set(["transonic", "crash", "dock", "undock"]);
 
 export interface TapeRec {
   /** the frame captured it belongs to: 0 the film's first (heard from 0 s) */

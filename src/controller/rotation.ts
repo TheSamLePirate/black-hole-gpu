@@ -322,7 +322,8 @@ function lockView(this: CameraController) {
   const info = this.targetInfo();
   if (!info) return null;
   const mR = 1476.625 * (s.massSolar || 1);
-  const R = Math.tan(info.ang) * info.dist * mR;
+  // (its edge is the tangent from the eye: its sine, not its tangent — from a low orbit the distance read 0.00 m)
+  const R = Math.sin(info.ang) * info.dist * mR;
   const dirC = toCam(info.look);
   const vt = this.targetVelLocal(cam);
   const vr: Vec3 = vt ? lin(sub3(vt, cam.beta), C_MS, vt, 0) : [0, 0, 0];

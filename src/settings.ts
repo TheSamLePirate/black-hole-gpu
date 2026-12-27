@@ -109,6 +109,7 @@ export type Target =
   | "ranger"
   | "lander"
   | "endurance"
+  | "shuttle"
   | "f35"
   | "a320"
   | "drone";
@@ -466,7 +467,7 @@ export interface Settings extends DroneTuning {
   // the spaceship carrying the camera (Interstellar's Ranger)
   ship: boolean;
   /** the craft flown (vessels.ts): the Ranger, the Lander, the Endurance */
-  vessel: "ranger" | "lander" | "endurance" | "f35" | "a320" | "drone";
+  vessel: "ranger" | "lander" | "endurance" | "shuttle" | "f35" | "a320" | "drone";
   shipMount: string; // attach point of the camera (ship.ts MOUNTS)
   camSoft: "off" | "chase" | "hull"; // the hull views softened (controller/camrig.ts): none, the chase and the dorsal, every outside attach point on the hull
   camBinding: "lockToTarget" | "lockNoRoll" | "worldUp" | "world"; // how the softened view's offset turns with the craft (Cinemachine's binding modes)
@@ -581,6 +582,7 @@ export interface Settings extends DroneTuning {
   spaceAutoProtect: boolean; // a spacecraft's protections act in the realistic level too (the ground: the hover; the keep-out sphere: station keeping)
   spaceFailures: "off" | "rare" | "realistic" | "hard"; // a spacecraft's failures drawn: none · rare · realistic · hard (off for a beginner)
   spaceConsumables: boolean; // a spacecraft's electricity, oxygen and scrubbers counted
+  shuttleEngineer: boolean; // the Space Shuttle's systems' switches set phase by phase by a flight engineer (off: the crew's own)
   gyroscopes: boolean; // near the hole, the ship's axes carried as gyroscopes (Fermi–Walker: gyro.ts), else fixed on the distant stars
   wind: 0 | 1 | 2 | 3; // the wind and its turbulence: calm, light, moderate, strong (wind.ts) — the fair weather's
   sunShafts: number;
@@ -828,8 +830,7 @@ export function defaultSettings(): Settings {
     polTickSize: 24,
     renderMode: "physical",
     shiftMode: "full",
-    realtimeSubsampling: "auto",
-    realtimeBudget: 30,
+
     fpsCap: 0,
     showFps: false,
     showLoading: true,
@@ -900,16 +901,15 @@ export function defaultSettings(): Settings {
     runSpeed: 4,
     jumpSpeed: 3.6,
     characterDistance: 4.5,
-    realtimeEps: 0.07,
-    realtimeSteps: 600,
-    qualityEps: 0.02,
-    qualitySteps: 4000,
-    targetSpp: 64,
-    adaptiveIntegrator: true,
-    integratorTolerance: 1e-5,
-    noiseThreshold: 0.01,
+    // (the Game quality: the frame rate held, the machine's measured profile applied — Sam, 26 Dec 2026; High before, where no profile
+    // applies: Kennedy's pad at 15 images a second on kerr-mini, 59 in Game)
+    ...QUALITY.game,
+    quality: "game",
+    realtimeSubsampling: "auto",
+    realtimeBudget: 16,
     temporalBlend: 0.5,
     denoise: true,
+    dynamicResolution: true,
     denoiseStrength: 1,
     exposure: 0,
     autoExposure: false,
@@ -924,8 +924,7 @@ export function defaultSettings(): Settings {
     goproHud: "off",
     hdr: "auto",
     hdrPeak: 4,
-    pixelRatio: Math.min(globalThis.devicePixelRatio ?? 1, 1.5),
-    quality: "high",
+    pixelRatio: Math.min(globalThis.devicePixelRatio ?? 1, 1.25),
     shadowGuide: false,
     massSolar: 6.5e9,
     cinematicSpeed: 8,
@@ -1061,6 +1060,7 @@ export function defaultSettings(): Settings {
     spaceAutoProtect: true,
     spaceFailures: "off",
     spaceConsumables: true,
+    shuttleEngineer: true,
     gyroscopes: true,
     wind: 1,
     sunShafts: 100,
@@ -1194,7 +1194,6 @@ export function defaultSettings(): Settings {
     droneMapRange: 200,
     flypad: false,
     ...TUNING_DEFAULTS,
-    dynamicResolution: false,
   };
 }
 
@@ -1211,12 +1210,17 @@ export type Preset = Partial<Settings> & {
     | "earthGround"
     | "earthMoon"
     | "iss"
+    // (the Shuttle 560 km up, its arm out, Hubble let go over its bay: controller/arm.ts)
+    | "hubble"
     | "fleet"
     | "fleetSpin"
     | "enduranceHole"
+    | "launchPad"
     | BodyView /** pose "iss": the ship's distance from the port [m], off its axis [m, station frame] */;
   issDistance?: number;
   issOffset?: [number, number, number];
+  /** begun some minutes into the station's day, the next one: its night an hour away */
+  issDay?: boolean;
   /** (no ship) the camera falls freely from the pose, on its velocity — an orbit (the camera panel's view « fall ») */
   fall?: boolean;
 };
@@ -1949,10 +1953,38 @@ export const presets: Record<string, Preset> = {
   // seen from the docking camera in the hatch; its arrays turned to the Sun (at night: in the Earth's
   // shadow, as it is)
   "Earth: docking to the ISS": { ...EARTH_VIEW, target: "earth", shipMount: "dock", pose: "iss", issDistance: 60 },
+  // the Shuttle's (shuttle/rendezvous.ts): 420 m under the station and a little behind, its bay to it — turned over once under it, round to
+  // ahead of it, then down the port's axis, by itself (B) or by hand
+  "Earth: the Space Shuttle docking to the ISS": {
+    ...EARTH_VIEW,
+    target: "iss",
+    vessel: "shuttle",
+    shipMount: "director",
+    pose: "iss",
+    issDistance: 0,
+    issOffset: [-60, 0, 420],
+    issDay: true,
+  },
+  // the last servicing mission (STS-125, May 2009): Atlantis under Hubble, twenty metres to go, the arm out of its cradles
+  "Earth: the Space Shuttle and Hubble": { ...EARTH_VIEW, target: "earth", vessel: "shuttle", shipMount: "around", pose: "hubble" },
   // the fleet (fleet.ts) at the real time now, in the station's plane: the Endurance 800 km up, the
   // Ranger on its fore port; the Lander 500 km up — each flown from its own orbit ([ ]: the other craft)
   "Earth: the Endurance, 800 km up": { ...EARTH_VIEW, target: "earth", vessel: "endurance", shipMount: "quarter", pose: "fleet" },
   "Earth: the Lander, 500 km up": { ...EARTH_VIEW, target: "earth", vessel: "lander", shipMount: "quarter", pose: "fleet" },
+  "Earth: the Space Shuttle, 340 km up": { ...EARTH_VIEW, target: "earth", vessel: "shuttle", shipMount: "quarter", pose: "fleet" },
+  // the Shuttle on launch pad 39A (controller/launchpad.ts), its last launch's morning: Atlantis, STS-135, 8 July 2011, lifted off at
+  // 15:29:04 UTC — nine minutes and a half before
+  "Kennedy: the Space Shuttle on launch pad 39A": {
+    ...EARTH_VIEW,
+    target: "earth",
+    vessel: "shuttle",
+    shipMount: "around",
+    pose: "launchPad",
+    // (the cloud map's overcast is not that morning's: a few fair-weather clouds)
+    weather: "fair",
+    earthClouds: 0.15,
+    time: (Date.UTC(2011, 6, 8, 15, 19, 34) - Date.UTC(2067, 0, 1)) / 1000 / M_SECONDS,
+  },
   // the film's docking (fleet.ts fleetSpinStart): the Endurance tumbling about its axis at 3 rpm, 300 km up,
   // the Lander on its aft port; the Ranger 150 m out on the fore port's axis — dock while it turns (the turn
   // matched), stop the assembly's turn, then fly the Endurance up to a 400 km orbit
@@ -2635,6 +2667,7 @@ export const SETTING_KIND: Record<keyof Settings, SettingKind> = {
   spaceAutoProtect: "pref",
   spaceFailures: "pref",
   spaceConsumables: "pref",
+  shuttleEngineer: "pref",
   gyroscopes: "pref",
   wind: "pref",
   sunShafts: "pref",
@@ -2795,6 +2828,6 @@ export const isGameWorld = (s: Pick<Settings, "wormhole" | "system">) => s.wormh
  */
 export function gameWorldSettings(s: Settings): Settings {
   if (isGameWorld(s)) return s;
-  const { time: _t, mission: _m, pose: _p, issDistance: _d, issOffset: _o, fall: _f, ...preset } = presets[EARTH_WORLD_SCENE]!;
+  const { time: _t, mission: _m, pose: _p, issDistance: _d, issOffset: _o, issDay: _n, fall: _f, ...preset } = presets[EARTH_WORLD_SCENE]!;
   return { ...defaultSettings(), ...pickSettings(s, "pref", "carried"), ...preset };
 }

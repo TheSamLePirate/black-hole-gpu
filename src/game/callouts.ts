@@ -39,6 +39,8 @@ export interface CalloutInput {
   /** a drone flown (PLAN-DRONE-SIM-AAA): none of an aircraft's voice — its pilot reads its OSD (the e2e drone-flight heard « Ten »
    *  as it climbed off the runway, 10 Dec) */
   drone?: boolean;
+  /** the Space Shuttle flown: its own envelope, steeper */
+  shuttle?: boolean;
 }
 
 /** The radio heights called going down [m]. */
@@ -54,20 +56,38 @@ const HEIGHT_TEXT: Record<number, () => string> = {
   10: () => t("Ten"),
 };
 
-/** The sink rate past which "sink rate" is called [m/s], at a height over the ground (none above 700 m). */
-export function sinkLimit(agl: number): number {
-  const T: [number, number][] = [
-    [10, 6],
-    [30, 7],
-    [50, 8],
-    [70, 14],
-    [100, 27],
-    [150, 37],
-    [200, 44],
-    [300, 53],
-    [500, 72],
-    [700, 73],
-  ];
+const ENVELOPE: [number, number][] = [
+  [10, 6],
+  [30, 7],
+  [50, 8],
+  [70, 14],
+  [100, 27],
+  [150, 37],
+  [200, 44],
+  [300, 53],
+  [500, 72],
+  [700, 73],
+];
+/** The Space Shuttle's, down a slope of 20° — 1.4 times the greatest sink of eight of its autopilot's landings, Edwards and Kennedy: 4.3 m/s
+ *  under 30 m, 7.2 at 40, 11.4 at 50, 18 at 70, 25 at 100, 34 at 150, 41 at 200, 53 at 300, 70 at 500, 75 at 700 (26 Dec 2026: every good
+ *  landing was called past the Ranger's between 70 and 40 m). */
+const SHUTTLE_ENVELOPE: [number, number][] = [
+  [10, 6],
+  [30, 7],
+  [40, 10],
+  [50, 16],
+  [70, 25],
+  [100, 35],
+  [150, 47],
+  [200, 58],
+  [300, 74],
+  [500, 98],
+  [700, 105],
+];
+
+/** The sink rate past which "sink rate" is called [m/s], at a height over the ground (none above 700 m): the Ranger's, the Shuttle's. */
+export function sinkLimit(agl: number, shuttle = false): number {
+  const T = shuttle ? SHUTTLE_ENVELOPE : ENVELOPE;
   if (agl > 700) return Infinity;
   if (agl <= T[0]![0]) return T[0]![1];
   for (let i = 1; i < T.length; i++) {
@@ -154,11 +174,11 @@ export class Callouts {
     }
     // the ground seconds away, low: "pull up" (not in the flare: within 30 m it is the landing)
     const tti = i.vz < 0 ? i.agl / -i.vz : Infinity;
-    const pull = i.gpws ? i.gpws.pullUp : i.agl > 30 && i.agl < 500 && (tti < 2.5 || -i.vz > 1.3 * sinkLimit(i.agl));
+    const pull = i.gpws ? i.gpws.pullUp : i.agl > 30 && i.agl < 500 && (tti < 2.5 || -i.vz > 1.3 * sinkLimit(i.agl, i.shuttle));
     if (pull && !this.pulling) out.push({ id: "pull-up", text: t("Terrain! Pull up!"), speaker: "callout", priority: 0 });
     this.pulling = pull;
     // the descent past its envelope
-    const sink = !pull && (i.gpws?.sinkRate ?? true) && i.vz < -sinkLimit(i.agl);
+    const sink = !pull && (i.gpws?.sinkRate ?? true) && i.vz < -sinkLimit(i.agl, i.shuttle);
     if (sink && !this.sinking) out.push({ id: "sink-rate", text: t("Sink rate!"), speaker: "callout", priority: 0 });
     this.sinking = sink;
     // the decision height on a runway's final (the height over the threshold), once going down

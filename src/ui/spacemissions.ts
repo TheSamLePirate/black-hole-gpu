@@ -17,6 +17,7 @@ import {
   type SpaceMissionId,
 } from "../game/spacemissions";
 import { t, tf } from "../i18n";
+import { VESSELS } from "../vessels";
 import { COOP_MISSIONS } from "../game/coopmissions";
 import { button, el as h, modal } from "./kit";
 
@@ -236,14 +237,7 @@ export function spaceMissionEditor(host: SpaceMissionHost, start: SpaceStart) {
   );
   root.append(
     grid,
-    h(
-      "p",
-      "smed-start",
-      tf(
-        "Start: the flight as it is now — the {0}",
-        start.vessel === "ranger" ? "Ranger" : start.vessel === "lander" ? "Lander" : "Endurance",
-      ),
-    ),
+    h("p", "smed-start", tf("Start: the flight as it is now — the {0}", VESSELS[start.vessel].name)),
     h("h3", "chp-h", t("Objectives, in their order")),
     rows,
     field(t("Messages"), says),

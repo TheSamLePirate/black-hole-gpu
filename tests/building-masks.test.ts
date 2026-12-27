@@ -158,3 +158,12 @@ test("a scan's mask by overlap: an oriented box (a far record's heading) turned 
   expect(maskedBuildings(C, c, undefined, along)).not.toBeNull();
   expect(maskedBuildings(C, c, undefined, across)).toBeNull();
 });
+
+// PLAN-NAVETTE N5 (25 Dec 2026): the scene's worker draws its own buildings while the near cells load; it read the masks for its trees and lamps
+// only, and today's towers stood over the launch pads. Each of its three sources (BD TOPO, Overture, OpenFreeMap) asks them now.
+test("the scene's worker leaves the masked buildings out, whatever their source", async () => {
+  const src = await Bun.file(`${import.meta.dir}/../src/system/scenery-worker.ts`).text();
+  const loops = src.split("\n").filter((l) => /if \(index\(lat, lon\) < 0 \|\| excluded\(lat, lon\)/.test(l));
+  expect(loops.length).toBe(3);
+  for (const l of loops) expect(l).toContain("buildingMasked(lat, lon)");
+});

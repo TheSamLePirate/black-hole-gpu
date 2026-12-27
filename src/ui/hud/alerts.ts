@@ -16,6 +16,65 @@ const SYS_WHY: Record<FailureKind, string> = {
   bus: "A short on the main bus: the systems draw three times their power, the battery runs down.",
   o2Leak: "The cabin loses oxygen: the stock empties in hours.",
   scrubber: "The CO₂ scrubbers stopped: the crew's air fouls.",
+  fuelCell: "One of the three fuel cells has stopped: its main bus is dead, with the displays and the pumps on it.",
+  apu: "An auxiliary power unit ran away and shut itself down: its hydraulic system is gone, two carry the surfaces and the brakes.",
+  freon: "A Freon loop has lost its pump: half the cooling, the avionics and the cells warm up.",
+  cabinLeak: "The cabin leaks faster than its regulators feed it: under 8 psi the crew cannot stay without its suits.",
+  avFire: "Smoke in an avionics bay: past six minutes the fire takes the bay and its alternating bus.",
+  gpc: "One of the five computers has stopped: its share of the thrusters is lost, its displays are crossed out; the others carry on.",
+  gpcSet: "The four primary computers stopped together: nothing answers the stick nor the guidance until the backup is engaged.",
+};
+/** The Space Shuttle's caution and warning lights (shuttle/systems.ts): as engraved, why each is on, what to do. */
+export const SHUTTLE_LIGHTS: Record<string, [string, string, string]> = {
+  "gpc-hardware-fault": [
+    "GPC",
+    "A computer is lost: voted out by the others, or by itself.",
+    "Panel O1: the yellow lamp says which; panel O6: its power off.",
+  ],
+  "main-bus-undervolt": [
+    "MAIN BUS UNDERVOLT",
+    "A main bus under 26.4 V.",
+    "Panel R1: its fuel cell's valve open, its bus connected; else tie it to another bus.",
+  ],
+  "ac-voltage": ["AC VOLTAGE", "An alternating bus is dead.", "Panel R1: its inverter's two switches on; its main bus fed."],
+  "fuel-cell-reac": ["FUEL CELL REAC", "A fuel cell's reactant valve is shut.", "Panel R1: open it, unless the cell has failed."],
+  "fuel-cell-stack-temp": [
+    "FUEL CELL STACK TEMP",
+    "A fuel cell runs too hot or too cold.",
+    "Both Freon loops running; fewer loads on its bus.",
+  ],
+  "fuel-cell-pump": ["FUEL CELL PUMP", "A fuel cell's coolant pump has no current.", "Panel R1: its alternating bus back."],
+  "freon-loop": [
+    "FREON LOOP",
+    "A Freon loop stopped, or its heat no longer thrown away.",
+    "Panel L1: pump B; the evaporator on, or the payload bay doors open and the radiators flowing.",
+  ],
+  "h2o-loop": ["H2O LOOP", "No water loop runs: the cabin's heat stays aboard.", "Panel L1: a water pump on."],
+  "hyd-press": ["HYD PRESS", "A hydraulic system under 2,400 psi.", "Panel R2: its auxiliary power unit started, its pump at NORM."],
+  "apu-temp": [
+    "APU TEMP",
+    "An auxiliary power unit's oil too hot, or its fuel too cold.",
+    "Panel R2: its boiler's power and nitrogen on; panel A12: its heaters.",
+  ],
+  "apu-overspeed": ["APU OVERSPEED", "An auxiliary power unit ran away.", "Panel R2: OPERATE off, its fuel valve shut."],
+  "apu-underspeed": [
+    "APU UNDERSPEED",
+    "An auxiliary power unit asked to run does not turn.",
+    "Panel R2: its controller's power, its fuel valve, its fuel.",
+  ],
+  "cabin-atm": [
+    "CABIN ATM",
+    "The cabin's pressure, its oxygen or its carbon dioxide out of limits.",
+    "Panel L2: the oxygen and nitrogen valves open, the vents shut; a cabin fan on.",
+  ],
+  "avbay-cabin-air": [
+    "AV BAY/CABIN AIR",
+    "An avionics bay or the cabin too hot.",
+    "Panel L1: the bays' fans and the cabin's on, the water loop running.",
+  ],
+  mps: ["MPS", "A main engine's helium runs low.", "Watch its isolation valves (panel R2)."],
+  "imu-dlma": ["IMU", "No fan blows on the inertial units.", "Panel L1: an IMU fan on."],
+  "air-data": ["AIR DATA", "The four air data units are off.", "Panels O14 to O16: their breakers in."],
 };
 
 export type AlertLevel = "warning" | "caution" | "advisory";
@@ -40,6 +99,10 @@ function helpOf(id: string): { why: string; todo: string } {
         why: t(SYS_WHY[id.slice(4) as FailureKind]),
         todo: [...C.steps.map((x) => t(x)), `→ ${t(C.action)} (${t("the tablet's Systems page")})`].join(" · "),
       };
+  }
+  if (id.startsWith("cw-")) {
+    const L = SHUTTLE_LIGHTS[id.slice(3)];
+    if (L) return { why: t(L[1]), todo: t(L[2]) };
   }
   switch (id) {
     case "horizon":
@@ -150,6 +213,16 @@ function helpOf(id: string): { why: string; todo: string } {
         why: t("The battery runs down: the generators give less than the systems, the thrusters and the wheels draw."),
         todo: t("Ease off the thrusters, shed loads; flat, only the main engine answers — the systems recharge it slowly."),
       };
+    case "sys-dark":
+      return {
+        why: t("None of the three main buses is alive: no computer, no display, no thruster."),
+        todo: t("Panel R1: a fuel cell's reactant valve open, started, its bus connected."),
+      };
+    case "sys-computers":
+      return {
+        why: t("No computer flies the orbiter: the stick, the surfaces, the thrusters and the nozzles are all theirs."),
+        todo: t("Engage the backup: the button on a hand controller, or the checklist; GPC 5 in RUN, its output in BACKUP (panel O6)."),
+      };
     case "sys-o2":
       return {
         why: t("The cabin's oxygen runs low for its crew (0.84 kg a person a day)."),
@@ -177,6 +250,13 @@ function helpOf(id: string): { why: string; todo: string } {
       return {
         why: t("The engine is out: hit, or burnt out."),
         todo: t("Glide: keep the best glide speed, turn towards the nearest field."),
+      };
+    case "ssme-out":
+      return {
+        why: t("One of the Shuttle's three main engines has stopped: the two others at 109 percent, the climb is longer."),
+        todo: t(
+          "The guidance takes the best way left: back to Kennedy, across the Atlantic, a low orbit or your own. The pad's card and panel F6's ABORT MODE choose another.",
+        ),
       };
     case "dmg-wing":
       return {
@@ -210,7 +290,7 @@ export type AlertInput = Pick<
   FlightInfo,
   "path" | "landed" | "surface" | "air" | "ergo" | "region" | "r" | "photon" | "isco" | "auto" | "target" | "engine"
 > &
-  Partial<Pick<FlightInfo, "spaceGuard" | "ring" | "systems" | "damage">> & {
+  Partial<Pick<FlightInfo, "vessel" | "spaceGuard" | "ring" | "systems" | "damage" | "launch">> & {
     status?: { soi: string; status: string } | null;
     landedOn?: FlightInfo["landedOn"];
     /** the time running */
@@ -246,7 +326,8 @@ export function alertsOf(i: AlertInput): Alert[] {
   if (air && (air.inAir || air.margins.shield > 0.6 || air.margins.hull > 0.6 || air.margins.p > 0.6)) {
     const pc = (x: number) => `${Math.round(x * 100)} %`;
     if (air.failure) add("failure", "warning", air.failure.toUpperCase());
-    if (air.margins.shield > 0.85)
+    // (the Shuttle's carbon nose lives near its limit: 84 to 88 % of it on every good entry, 1 760 to 1 840 K — called past that)
+    if (air.margins.shield > (i.vessel === "shuttle" ? 0.9 : 0.85))
       add(
         "shield",
         air.margins.shield > 0.95 ? "warning" : "caution",
@@ -270,6 +351,10 @@ export function alertsOf(i: AlertInput): Alert[] {
     if (air.gearWarn) add("gear", "warning", t("GEAR UP · TOO LOW"));
     if (air.heat > 5e4) add("plasma", "advisory", tf("PLASMA · {0} W/cm² · MACH {1}", (air.heat / 1e4).toFixed(0), air.mach.toFixed(1)));
   }
+  // the Shuttle climbing with an engine lost
+  if (i.launch && i.launch.enginesOut.length > 1 && i.launch.stage !== "coast") add("ssme-two", "warning", t("TWO MAIN ENGINES OUT"));
+  else if (i.launch && i.launch.engineOut !== null && i.launch.stage !== "coast")
+    add("ssme-out", "warning", [t("UPPER MAIN ENGINE OUT"), t("LEFT MAIN ENGINE OUT"), t("RIGHT MAIN ENGINE OUT")][i.launch.engineOut]!);
   // a spacecraft's protections (controller/spaceguard.ts): foreseen, taken over
   const G = i.spaceGuard;
   if (G?.kind === "ground")
@@ -298,9 +383,19 @@ export function alertsOf(i: AlertInput): Alert[] {
         f.fixing ? tf("{0} · FIXING", t(CHECKLISTS[f.kind].title)) : t(CHECKLISTS[f.kind].title),
       );
     const bat = Y.batteryKWh > 0 ? Y.battery / Y.batteryKWh : 1;
-    if (Y.battery <= 0) add("sys-power", "warning", t("BATTERY FLAT · NO THRUSTERS, NO WHEELS"));
+    if (Y.shuttle) {
+      // (its lights, unless a failure under way already says why)
+      if (!Y.failures.length)
+        for (const k of Y.shuttle.lights) if (SHUTTLE_LIGHTS[k]) add(`cw-${k}`, "caution", tf("C/W · {0}", t(SHUTTLE_LIGHTS[k][0])));
+      if (Y.shuttle.dark) add("sys-dark", "warning", t("NO ELECTRICITY · NO DISPLAYS, NO THRUSTERS"));
+      else if (!Y.shuttle.fly) add("sys-computers", "warning", t("NO FLIGHT COMPUTER · ENGAGE THE BACKUP"));
+      if (!Y.shuttle.dark && bat < 0.15)
+        add("sys-power", "caution", tf("REACTANTS {0} % · {1} DAYS", Math.round(bat * 100), Y.shuttle.days.toFixed(1)));
+    } else if (Y.battery <= 0) add("sys-power", "warning", t("BATTERY FLAT · NO THRUSTERS, NO WHEELS"));
     else if (bat < 0.15) add("sys-power", "caution", tf("BATTERY {0} %", Math.round(bat * 100)));
-    if (Y.o2Kg <= 0) add("sys-o2", "warning", t("NO OXYGEN LEFT"));
+    if (Y.shuttle) {
+      // (its oxygen: its cells' — said above)
+    } else if (Y.o2Kg <= 0) add("sys-o2", "warning", t("NO OXYGEN LEFT"));
     else if (Y.o2Hours < 2) add("sys-o2", "warning", tf("O₂ {0} MIN LEFT", Math.round(Y.o2Hours * 60)));
     else if (Y.o2Hours < 24) add("sys-o2", "caution", tf("O₂ {0} H LEFT", Math.round(Y.o2Hours)));
     if (Y.scrubDays < 1)
@@ -356,7 +451,7 @@ export function alertsOf(i: AlertInput): Alert[] {
   else if (i.region === "hole" && i.r < i.isco) add("isco", "caution", t("BELOW THE ISCO · NO STABLE ORBIT"));
   // the ground, the time
   if (i.surface?.rolling) add("wheels", "advisory", tf("ON THE WHEELS · {0} · {1} M/S", nm(i.surface.body), Math.round(i.surface.vHor)));
-  else if (i.surface?.landed) add("landed", "advisory", tf("LANDED ON {0}", nm(i.surface.body)));
+  else if (i.surface?.landed) add("landed", "advisory", i.surface.pad ? t("ON THE LAUNCH PAD") : tf("LANDED ON {0}", nm(i.surface.body)));
   else if (i.landed && !i.surface) add("landed", "advisory", tf("LANDED ON {0}", nm(i.landedOn ?? "star")));
   if (!i.animate) add("paused", "advisory", t("TIME PAUSED · SPACE TO FLY"));
   // (the gravest first, in the order found)

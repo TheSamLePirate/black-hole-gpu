@@ -7,7 +7,7 @@ Three spacecraft brought to the F-35's level, solo or in a room: the **Ranger** 
 both sides of the wormhole. Four assistance levels and a recovery key, automatic protections, station keeping, a
 full ISS-style rendezvous, a landing point designator, an editable mission plan, consumables and failures with
 their checklists, a HUD for each craft, an eleven-sector wheel, a pad and HOTAS layout, three cockpits, a voice
-per craft, phase reports out of 20, a space school of fifteen lessons, seven challenges, a mission library and the
+per craft, phase reports out of 20, a space school of twenty lessons (five for the Space Shuttle), seven challenges, a mission library and the
 Interstellar campaign — and the whole of it played together: the room's fleet, orders, sharing, a copilot aboard,
 the controls handed over, room challenges and co-op missions with roles.
 
@@ -40,6 +40,23 @@ figures below are the game's own measurements.
 
 The Endurance's tanks hold 22 Rangers' worth of propellant (it weighs 22 Rangers); its crew is twelve, the
 Ranger's four (40 kg of oxygen: 11.9 days).
+
+## The Space Shuttle
+
+A fourth craft, a real one (December 2026): NASA's Shuttle, with its whole mission and a flight deck to click on. The step-by-step course,
+in French: [VOL-VAISSEAUX.md](VOL-VAISSEAUX.md), lessons 8 bis and after.
+
+| Step | How |
+|---|---|
+| **The launch** | the scene “The Space Shuttle on its launch pad” of the title screen, then **U**: the count, the ignition, orbit in 8 min 30 s |
+| **The aborts** | an engine lost: the guidance chooses between the return to Kennedy, the far side of the Atlantic, once around the Earth and a low orbit; panel F6 too |
+| **The orbit** | two orbital engines, lit or not, 44 thrusters, the attitude autopilot on panel C3 |
+| **The ISS** | target **ISS**, then **B**; by hand from the cabin view, at the aft station |
+| **Hubble** | the scene “The Space Shuttle and Hubble” and its “Robot arm” card |
+| **The way home** | **⇧G**: from orbit to a stop on the runway; **⇧F4**: by hand, guided; **G** the gear, **⇧P** the speed brake, **P** the chute |
+
+It lands as a glider, with no engine and no second try: its final comes down at 20°. Its flight deck has 872 controls; the tooltip of those
+whose system is not simulated yet says so.
 
 ## Getting in
 

@@ -114,7 +114,6 @@ export const PROOF_MAP: ProofEntry[] = [
   { prefix: "src/edmunds-clouds.ts", kind: "e2e", by: ["edmunds"], why: "AAA volumetric 3D weather clouds, rain shafts & fog on Edmunds" },
   { prefix: "src/station.ts", kind: "e2e", by: ["dock-undock", "iss-cameras"], why: "the station drawn and docked to" },
   { prefix: "src/endurance.ts", kind: "e2e", by: ["dock-undock"], why: "the Endurance drawn and docked to" },
-  { prefix: "src/docking-guidance.ts", kind: "e2e", by: ["assist-dock", "dock-undock"], why: "the docking's guidance flown" },
   { prefix: "src/holefleet.ts", kind: "e2e", by: ["gargantua-ground"], why: "the fleet around Gargantua" },
   { prefix: "src/forest-shader.ts", kind: "e2e", by: ["forest-aaa", "scripts/check-wgsl.ts"], why: "the forest's shader" },
   { prefix: "src/readouts.ts", kind: "e2e", by: ["title-plane"], why: "the HUD's readouts" },
@@ -124,6 +123,18 @@ export const PROOF_MAP: ProofEntry[] = [
     kind: "data",
     by: ["tests/i18n.test.ts"],
     why: "the French texts: every key present, loaded whole by the i18n test",
+  },
+  {
+    prefix: "src/shuttle/ascent-data.ts",
+    kind: "data",
+    by: ["tests/shuttle-ascent.test.ts"],
+    why: "the boosters' thrust, the stack's drag and the first stage's path, generated: flown against NASA's reference ascent, instant by instant",
+  },
+  {
+    prefix: "src/shuttle/aero-data.ts",
+    kind: "data",
+    by: ["tests/shuttle-aero.test.ts"],
+    why: "the orbiter's aerodynamic tables, generated: read back at NASA's measured points, then its figures (Mach 0.3 to 25)",
   },
   // ---- the proofs' own inventories
   { prefix: "src/sim/graph/", kind: "inventory", by: ["scripts/check-proofs.ts"], why: "the simulation graph's schema" },

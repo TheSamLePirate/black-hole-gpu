@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { geodeticNormal, geodeticToCart, WGS84_A, WGS84_F } from "../src/system/ellipsoid";
 import { gradeAt, levelOver } from "../src/game/runway-grade";
-import { EARTH_RUNWAYS, runwayFrame, runwayGrade, runwayWeight, setWorldRunways } from "../src/game/sites";
+import { EARTH_RUNWAYS, gradedGrounds, runwayFrame, runwayGrade, runwayWeight, setWorldRunways } from "../src/game/sites";
 
 // CPU boundary cases in physical WGS84 metres. GPU numerical parity runs in ellipsoid.e2e.test.ts.
 
@@ -104,7 +104,8 @@ test("runwayGrade: the near runways' list (T8c) gives the full scan's answers, a
   const reference = (q: [number, number, number]) => {
     const point = geodeticToCart(WGS84_A, WGS84_F, Math.atan2(q[2], Math.hypot(q[0], q[1])), Math.atan2(q[1], q[0]), 0);
     const g = { flat: 0, level: 0, elev: 0, cut: 0, past: 0 };
-    for (const r of EARTH_RUNWAYS) {
+    // (the launch pads grade their ground as a strip does)
+    for (const r of gradedGrounds()) {
       if (r.world?.measuring) continue;
       const d = point.map((v, i) => v - r.origin[i]!);
       const cut = r.len + 19655;

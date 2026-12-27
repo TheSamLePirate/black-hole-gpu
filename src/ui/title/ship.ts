@@ -33,10 +33,14 @@ const ROLE: Record<VesselChoice, Text> = {
     fr: "L'anneau du film : 900 t, ses modules en couronne. Il ne se pose jamais : il vit en orbite, d'un monde à l'autre.",
     en: "The film's ring: 900 t, its modules in a crown. It never lands: it lives in orbit, from one world to the next.",
   },
+  shuttle: {
+    fr: "L'orbiteur de la navette spatiale : 99 t, une soute de 18 m, des ailes pour rentrer. Il ne se pose que sur une piste.",
+    en: "The Space Shuttle's orbiter: 99 t, an 18 m payload bay, wings to come home on. It lands on a runway, nowhere else.",
+  },
 };
 
-/** The three craft's sheets, from their definitions (vessels.ts). */
-export const CRAFT: CraftSheet[] = (["ranger", "lander", "endurance"] as const).map((id) => ({
+/** The craft's sheets, from their definitions (vessels.ts). */
+export const CRAFT: CraftSheet[] = (["ranger", "lander", "endurance", "shuttle"] as const).map((id) => ({
   id,
   name: VESSELS[id].name,
   role: ROLE[id],
@@ -128,6 +132,45 @@ const SCENES: Record<VesselChoice, ShipItem[]> = {
       scene: "Interstellar: the Endurance before Gargantua",
     },
   ],
+  shuttle: [
+    {
+      id: "scene:shuttle-pad",
+      title: { fr: "La navette sur son pas de tir", en: "The Space Shuttle on its launch pad" },
+      text: {
+        fr: "Atlantis sur 39A, le matin du dernier vol : le compte à rebours, les tours, les bras",
+        en: "Atlantis on 39A, the morning of the last flight: the countdown, the towers, the arms",
+      },
+      art: "Kennedy: the Space Shuttle on launch pad 39A",
+      scene: "Kennedy: the Space Shuttle on launch pad 39A",
+    },
+    {
+      id: "scene:shuttle-iss",
+      title: { fr: "La navette s'amarre à l'ISS", en: "The Space Shuttle docks to the ISS" },
+      text: {
+        fr: "Sous la station, soute ouverte : le retournement, le tour, le contact à 3 cm/s",
+        en: "Under the station, its bay open: turned over, round, the contact at 3 cm/s",
+      },
+      art: "Earth: the Space Shuttle docking to the ISS",
+      scene: "Earth: the Space Shuttle docking to the ISS",
+    },
+    {
+      id: "scene:shuttle-hubble",
+      title: { fr: "La navette et Hubble", en: "The Space Shuttle and Hubble" },
+      text: {
+        fr: "Le bras robotique, le télescope : saisi, posé debout dans la soute, relâché",
+        en: "The robot arm, the telescope: grappled, stood in the bay, let go",
+      },
+      art: "Earth: the Space Shuttle and Hubble",
+      scene: "Earth: the Space Shuttle and Hubble",
+    },
+    {
+      id: "scene:shuttle-340",
+      title: { fr: "La navette à 340 km", en: "The Space Shuttle, 340 km up" },
+      text: { fr: "L'orbiteur en orbite au-dessus de la Terre", en: "The orbiter in orbit above the Earth" },
+      art: "Earth: the Space Shuttle, 340 km up",
+      scene: "Earth: the Space Shuttle, 340 km up",
+    },
+  ],
 };
 
 /** the free destinations: where any craft can go — the grounds only for one that lands */
@@ -200,15 +243,22 @@ export const DESTINATIONS: ShipItem[] = [
 ];
 
 const NO_GROUND: Text = { fr: "{0} ne se pose jamais — aucun sol ne lui est ouvert", en: "The {0} never lands — no ground is open to it" };
+/** a craft that needs a runway: the airless and wild grounds closed to it */
+const RUNWAY_ONLY: Partial<Record<VesselChoice, Text>> = {
+  shuttle: { fr: "La navette ne se pose que sur une piste", en: "The Space Shuttle lands on a runway only" },
+};
 
 /** What By ship offers a craft: the destinations (a ground locked for one that does not land), then its missions
  *  and scenes. */
 export function shipItems(v: VesselChoice): { destinations: ShipItem[]; missions: ShipItem[] } {
   const c = CRAFT.find((x) => x.id === v)!;
-  const locked = (d: ShipItem): ShipItem =>
-    d.ground && !c.lands
+  const locked = (d: ShipItem): ShipItem => {
+    const runway = RUNWAY_ONLY[v];
+    if (d.ground && runway) return { ...d, locked: runway };
+    return d.ground && !c.lands
       ? { ...d, locked: { fr: NO_GROUND.fr.replace("{0}", `L'${c.name}`), en: NO_GROUND.en.replace("{0}", c.name) } }
       : d;
+  };
   return { destinations: DESTINATIONS.map(locked), missions: SCENES[v] };
 }
 

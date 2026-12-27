@@ -20,6 +20,9 @@ import { dockedFrame, VESSELS, VESSEL_IDS, type SpacecraftId, type VesselId } fr
 import { cross, dot, lin, sub } from "./math/vec3";
 import { GEARS } from "./gear";
 import { setGear } from "./landing";
+import { fullTanks, PROP_FULL, propLeft } from "./shuttle/propulsion";
+import { type Piece, type Stack, withStack } from "./shuttle/stack";
+import { propellantKg, spentFor } from "./game/propellant";
 
 /** A craft's place: centre (the ship frame's origin), velocity, its axes (x left, y up, z nose; unit, home). */
 export interface Pose {
@@ -122,13 +125,46 @@ export class Fleet {
   payload: Partial<Record<VesselId, number>> = {};
   /** the tanks' model (the scene's exhaust speed and mass ratio); null: no propellant counted */
   tanks: { exhaust: number; massRatio: number } | null = null;
+  /** the Space Shuttle's propellant, tank by tank (shuttle/propulsion.ts): its own, in the place of the scene's model */
+  shuttle = fullTanks();
+  /** what still hangs under it in its ascent (shuttle/stack.ts; controller/ascent.ts): its tank, its boosters. Null: nothing */
+  stack: Stack | null = null;
+  /** what its payload bay carries, or its arm holds (controller/arm.ts): Hubble. Null: nothing */
+  cargo: Piece | null = null;
 
   /** A craft's mass now over its full mass: its propellant burnt (engine.ts). */
   massLeft(id: VesselId): number {
     // (an aircraft: its fuel burnt, not a rocket's propellant)
     const V = VESSELS[id];
     if (V.fuelKg) return (V.mass - V.fuelKg + Math.max(this.fuel[id] ?? V.fuelKg, 0) + (this.payload[id] ?? 0)) / V.mass;
+    if (id === "shuttle") return this.tanks ? (V.mass - PROP_FULL + propLeft(this.shuttle)) / V.mass : 1;
     return this.tanks ? massLeft(this.tanks, this.spent[id] ?? 0) : 1;
+  }
+
+  /** A rocket's propellant now and full [kg] (null: an aircraft, or none counted). */
+  propellant(id: VesselId): { kg: number; full: number } | null {
+    if (!this.tanks || VESSELS[id].fuelKg) return null;
+    if (id === "shuttle") return { kg: propLeft(this.shuttle), full: PROP_FULL };
+    return propellantKg(VESSELS[id].mass, this.tanks, this.spent[id] ?? 0);
+  }
+  /** Its tanks set to so much [kg] (given, received): the Shuttle's each by its share of what is missing, or of what there is. */
+  setPropellant(id: VesselId, kg: number) {
+    if (!this.tanks) return;
+    if (id !== "shuttle") {
+      this.spent[id] = spentFor(VESSELS[id].mass, this.tanks, Math.max(kg, 0));
+      return;
+    }
+    const T = this.shuttle;
+    const F = fullTanks();
+    const now = propLeft(T);
+    const want = Math.min(Math.max(kg, 0), PROP_FULL);
+    for (const k of Object.keys(T.kg) as (keyof typeof T.kg)[])
+      T.kg[k] =
+        want <= now
+          ? now > 0
+            ? (T.kg[k] * want) / now
+            : 0
+          : T.kg[k] + ((F.kg[k] - T.kg[k]) * (want - now)) / Math.max(PROP_FULL - now, 1e-9);
   }
 
   /** The craft (and the station) docked together with id, id included. */
@@ -356,7 +392,7 @@ export class Fleet {
       const v = VESSELS[id];
       const left = this.massLeft(id);
       const m = v.mass * left;
-      const prop = v.fuelKg ?? (this.tanks ? v.mass * (1 - 1 / Math.max(this.tanks.massRatio, 1)) : 0);
+      const prop = v.fuelKg ?? (this.tanks ? (id === "shuttle" ? PROP_FULL : v.mass * (1 - 1 / Math.max(this.tanks.massRatio, 1))) : 0);
       const dry = v.mass - prop;
       // (full: com; the tank's share burnt: the dry centre plus what is left at the tank)
       const comDry = prop > 0 ? lin(v.com, v.mass / dry, v.tank, -prop / dry) : v.com;
@@ -367,18 +403,19 @@ export class Fleet {
     const me = piece(root);
     const own = (me.m * (me.k2[0] + me.k2[1] + me.k2[2])) / 3;
     const group = this.assembly(root).filter((v) => v !== "iss");
-    if (group.length < 2)
-      return {
-        mass: me.m,
-        com: me.com,
-        inertia: own,
-        own,
-        I: [
-          [me.m * me.k2[0], 0, 0],
-          [0, me.m * me.k2[1], 0],
-          [0, 0, me.m * me.k2[2]],
-        ],
-      };
+    if (group.length < 2) {
+      const I: M3 = [
+        [me.m * me.k2[0], 0, 0],
+        [0, me.m * me.k2[1], 0],
+        [0, 0, me.m * me.k2[2]],
+      ];
+      if (root === "shuttle" && (this.stack || this.cargo)) {
+        const more = this.cargo ? [this.cargo] : [];
+        const W = withStack({ mass: me.m, com: me.com as [number, number, number], I }, this.stack, more);
+        return { ...W, inertia: (W.I[0][0] + W.I[1][1] + W.I[2][2]) / 3, own };
+      }
+      return { mass: me.m, com: me.com, inertia: own, own, I };
+    }
     // each piece's frame in the flown one's (the links walked from it)
     const frames = new Map<VesselId, { c: Vec3; ax: [Vec3, Vec3, Vec3] }>([
       [
@@ -543,10 +580,13 @@ export function fleetStart(t: number, active: VesselId): Record<SpacecraftId, Po
       x = cross(y, z);
     return { X: lin(E.pos, 1, rh, r), V: lin(E.vel, 1, vh, Math.sqrt(mu / r)), ax: [x, y, z] };
   };
+  // (the Shuttle: on its way to the station, 340 km up, 12° behind it)
   const end = circ(800, -40),
-    lan = circ(500, 25);
+    lan = circ(500, 25),
+    sht = circ(340, -12);
   if (active !== "endurance") fleet.setFree("endurance", end, t);
   if (active !== "lander") fleet.setFree("lander", lan, t);
+  if (active !== "shuttle") fleet.setFree("shuttle", sht, t);
   // (the Ranger on the Endurance's fore port, its rear hatch in, its top along the Endurance's)
   const host = VESSELS.endurance.ports[0]!,
     guest = VESSELS.ranger.ports[0]!;
@@ -557,7 +597,7 @@ export function fleetStart(t: number, active: VesselId): Record<SpacecraftId, Po
     V: end.V,
     ax: ax.map((v) => onAxes(end.ax, v)) as [Vec3, Vec3, Vec3],
   };
-  return { endurance: end, lander: lan, ranger: ran };
+  return { endurance: end, lander: lan, ranger: ran, shuttle: sht };
 }
 
 /** The tumbling Endurance's start (fleetSpinStart): its height [km], its turn about its axis [rpm], the Ranger out on its fore port's axis [m]. */
@@ -572,8 +612,9 @@ export const SPIN_START = { altKm: 300, rpm: 3, rangerM: 150 };
  */
 export function fleetSpinStart(t: number, o: Partial<typeof SPIN_START> = {}): Record<SpacecraftId, Pose> {
   const S = { ...SPIN_START, ...o };
-  fleetStart(t, "ranger");
+  const { shuttle } = fleetStart(t, "ranger");
   fleet.free = {};
+  fleet.setFree("shuttle", shuttle, t);
   fleet.links = [];
   const mu = solarBody("earth")!.mass;
   const E = ourState("earth", t);
@@ -616,5 +657,5 @@ export function fleetSpinStart(t: number, o: Partial<typeof SPIN_START> = {}): R
     V: end.V,
     ax: fore.ax.map((v) => onAxes(end.ax, v)) as [Vec3, Vec3, Vec3],
   };
-  return { endurance: { ...end, w }, lander: lan, ranger: ran };
+  return { endurance: { ...end, w }, lander: lan, ranger: ran, shuttle };
 }

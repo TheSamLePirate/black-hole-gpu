@@ -47,6 +47,23 @@ test("a drone: neither Houston nor the tower — its set-down read as a lift-off
   expect(fly([{ mode: "landed", stage: "ground" }, { drone: true }, { mode: "flight", stage: "air" }]).out).toEqual([]);
 });
 
+test("a landing that skips on its wheels: no lift-off said; once stopped, the next one is (the Shuttle at Kennedy, 26 Dec 2026)", () => {
+  const down: Partial<CapcomInput>[] = [
+    { mode: "flight", stage: "air" },
+    { mode: "landed", stage: "ground" },
+    { mode: "flight", stage: "air" },
+    { mode: "landed", stage: "ground" },
+  ];
+  expect(fly(down).out).toEqual([]);
+  const again: Partial<CapcomInput>[] = [
+    { mode: "landed", stage: "ground", stopped: true },
+    { mode: "flight", stage: "air" },
+  ];
+  expect(fly([...down, ...again]).out.map((x) => x.id)).toEqual(["liftoff"]);
+  // (stopped, then put 80 km out on its glide)
+  expect(fly([again[0]!, { ...again[1]!, entry: "glide" }]).out).toEqual([]);
+});
+
 test("lift-off, a good orbit, the escape: Houston's, with the light's delay", () => {
   const { out } = fly([
     { mode: "landed", stage: "ground" },

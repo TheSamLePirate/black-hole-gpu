@@ -52,8 +52,8 @@ export default {
   // ---- the air fleet (main.ts onPossess)
   "Near the Earth only": "Près de la Terre seulement",
   // ---- the ejection (W5 — controller/eject.ts, main.ts, input/keymap.ts)
-  "The F-35's ejection handle: twice within 2 s — the seat, the canopy; the aircraft lost":
-    "La poignée d'éjection du F-35 : deux fois en 2 s — le siège, le parachute ; l'avion perdu",
+  "Leaves the craft, twice within 2 s: the F-35's ejection handle — the seat, the canopy —; the Space Shuttle's crew under 9 km — the hatch, the pole, seven canopies":
+    "Quitter l'appareil, deux fois en 2 s : la poignée d'éjection du F-35 (le siège, le parachute) ; l'équipage de la navette sous 9 km (le panneau, la perche, sept parachutes)",
   "Ejected — picked up from the sea": "Éjecté — repêché en mer",
   "Ejected — landed safely": "Éjecté — posé sain et sauf",
   "Ejection armed — pull again to eject": "Éjection armée — tirez encore pour vous éjecter",

@@ -94,6 +94,8 @@ export interface InstrumentTarget {
  *  the failures under way. */
 export interface InstrumentSysx {
   battery: number;
+  /** the Space Shuttle's: its fuel cells' reactants for a battery, its caution and warning lights (shuttle/systems.ts) */
+  lights?: string[];
   kwh: number;
   balance: number;
   o2h: number;
@@ -359,6 +361,9 @@ export function readSpace(x: Record<string, unknown>): InstrumentSpace {
       o2h: num(y.o2h),
       scrub: num(y.scrub),
       crew: Math.max(0, Math.min(99, Math.round(num(y.crew)))),
+      ...(Array.isArray(y.lights)
+        ? { lights: y.lights.slice(0, 24).filter((k): k is string => typeof k === "string" && /^[a-z0-9-]{2,24}$/.test(k)) }
+        : {}),
       failures: Array.isArray(y.failures)
         ? y.failures
             .slice(0, SPACE_BOUNDS.failures)

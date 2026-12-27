@@ -46,8 +46,8 @@ const WALL: Record<string, { n: number; why: string }> = {
     why: "the GPU's measures (each scale's frame time kept 30 s, a minute after a demotion — wall time) — moved from main.ts, 13 Nov 2026",
   },
   "game/craft-feed.ts": {
-    n: 7,
-    why: "the displays (the dashboard's stamp, the A320's display units' blink and refresh) and cost measurement (the PCD's read and upload) — moved from main.ts with the craft's poses, 13 Nov 2026",
+    n: 8,
+    why: "the displays (the dashboard's stamp, the A320's and the Shuttle's display units' blink and refresh) and cost measurement (the PCD's read and upload) — moved from main.ts with the craft's poses, 13 Nov 2026",
   },
 };
 

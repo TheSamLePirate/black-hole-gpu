@@ -14,6 +14,13 @@ const FAILURE_FR: Record<string, string> = {
   bus: "COURT-CIRCUIT BUS",
   o2Leak: "FUITE D’OXYGÈNE",
   scrubber: "ÉPURATEUR EN PANNE",
+  fuelCell: "PILE À COMBUSTIBLE EN PANNE",
+  apu: "APU EN SURVITESSE",
+  freon: "POMPE FRÉON EN PANNE",
+  cabinLeak: "FUITE CABINE",
+  avFire: "FEU BAIE AVIONIQUE",
+  gpc: "CALCULATEUR EN PANNE",
+  gpcSet: "CALCULATEURS PRIMAIRES PERDUS",
 };
 const FAILURE_EN: Record<string, string> = {
   engine: "MAIN ENGINE OUT",
@@ -22,6 +29,13 @@ const FAILURE_EN: Record<string, string> = {
   bus: "BUS SHORT",
   o2Leak: "OXYGEN LEAK",
   scrubber: "SCRUBBER FAILED",
+  fuelCell: "FUEL CELL FAILED",
+  apu: "APU OVERSPEED",
+  freon: "FREON PUMP OUT",
+  cabinLeak: "CABIN LEAK",
+  avFire: "AV BAY FIRE",
+  gpc: "COMPUTER FAILED",
+  gpcSet: "PRIMARY COMPUTERS LOST",
 };
 export const failureName = (k: string) => (lang() === "fr" ? FAILURE_FR : FAILURE_EN)[k] ?? k.toUpperCase();
 const ROLE_FR: Record<string, string> = {
@@ -123,13 +137,18 @@ export function drawSpaceStatus(p: Pen, r: Rect, sc: Scene) {
   const Y = s.sysx;
   if (Y) {
     head(L("SYSTÈMES", "SYSTEMS"));
-    p.text(L("Batterie", "Battery"), x, y, { col: C.dim, size: 11 });
+    p.text(Y.lights ? L("Piles", "Fuel cells") : L("Batterie", "Battery"), x, y, { col: C.dim, size: 11 });
     bar(p, x + 60, y - 7, w - 110, Y.battery);
     p.text(`${fmt(Y.battery * 100)} %`, x + w, y, { col: C.text, size: 12, weight: 700, align: "right" });
     y += 20;
-    line(L("Bilan électrique", "Power balance"), `${Y.balance >= 0 ? "+" : ""}${fmt(Y.balance, 1)} kW`, Y.balance < 0 ? C.amber : C.green);
+    line(
+      L("Bilan électrique", "Power balance"),
+      `${Y.balance >= 0 ? "+" : ""}${fmt(Y.balance, 1)} kW`,
+      Y.balance < 0 && Y.battery < 0.5 ? C.amber : C.green,
+    );
     line(L("Oxygène", "Oxygen"), `${dur(Y.o2h * 3600)} ${L("pour", "for")} ${Y.crew}`, Y.o2h < 24 ? C.red : C.text);
     line(L("Épurateurs CO₂", "CO₂ scrubbers"), `${fmt(Y.scrub, 1)} ${L("j", "d")}`, Y.scrub < 1 ? C.amber : C.text);
+    for (const k of (Y.lights ?? []).slice(0, 4)) line(k.replace(/-/g, " ").toUpperCase(), "C/W", C.amber);
     for (const f of Y.failures)
       line(failureName(f.kind), f.fixing ? L("réparation…", "repairing…") : L("PANNE", "FAILED"), f.fixing ? C.amber : C.red);
   }

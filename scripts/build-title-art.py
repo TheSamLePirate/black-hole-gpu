@@ -43,7 +43,7 @@ for mode, (cx, cy) in MODES.items():
 
 # the hangar's turntables: the craft in the upper middle of each square view, the Earth below
 FW, FH, COLS = 512, 288, 6
-for v in ("ranger", "lander", "endurance"):
+for v in ("ranger", "lander", "endurance", "shuttle"):
     if ONLY and v not in ONLY:
         continue
     sheet = Image.new("RGB", (FW * COLS, FH * 6))

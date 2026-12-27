@@ -8,7 +8,7 @@ côtés du trou de ver. Quatre niveaux d'assistance et une touche de récupérat
 maintien à poste, un rendez-vous complet façon ISS, un désignateur de point d'atterrissage, un plan de mission
 éditable, des consommables et des pannes avec leurs checklists, un HUD par vaisseau, une roue de onze secteurs, une
 disposition manette et HOTAS, trois cockpits, une voix par vaisseau, des comptes rendus de phase sur 20, une école
-spatiale de quinze leçons, sept défis, une bibliothèque de missions et la campagne Interstellar — et tout cela à
+spatiale de vingt leçons (dont cinq pour la navette spatiale), sept défis, une bibliothèque de missions et la campagne Interstellar — et tout cela à
 plusieurs : la flotte de la salle, les ordres, le partage, un copilote à bord, la passation du manche, les défis de
 salle et les missions coopératives à rôles.
 
@@ -41,6 +41,23 @@ Unités) ; les chiffres ci-dessous sont ceux que mesure le jeu.
 
 Les réservoirs de l'Endurance valent 22 fois ceux du Ranger (elle pèse 22 Rangers) ; son équipage compte douze
 personnes, celui du Ranger quatre (40 kg d'oxygène : 11,9 jours).
+
+## La navette spatiale
+
+Un quatrième vaisseau, réel celui-là (décembre 2026) : la navette de la NASA, avec sa mission entière et son poste de pilotage cliquable.
+Le cours pas à pas : [VOL-VAISSEAUX.md](VOL-VAISSEAUX.md), leçons 8 bis et suivantes.
+
+| Étape | Comment |
+|---|---|
+| **Le décollage** | la scène « La navette sur son pas de tir » de l'écran-titre, puis **U** : le compte à rebours, l'allumage, l'orbite en 8 min 30 |
+| **Les abandons** | un moteur perdu : le guidage choisit entre le retour à Kennedy, l'autre côté de l'Atlantique, un tour de la Terre et une orbite basse ; le panneau F6 aussi |
+| **L'orbite** | deux moteurs orbitaux allumés ou coupés, 44 propulseurs, l'autopilote d'attitude du panneau C3 |
+| **L'ISS** | cible **ISS**, puis **B** ; à la main depuis la vue cabine, au poste arrière |
+| **Hubble** | la scène « La navette et Hubble » et sa carte « Bras robotique » |
+| **Le retour** | **⇧G** : de l'orbite à l'arrêt sur la piste ; **⇧F4** : à la main, guidé ; **G** le train, **⇧P** l'aérofrein, **P** le parachute |
+
+Elle se pose en planeur, sans moteur et sans seconde chance : la finale descend à 20°. Son poste compte 872 commandes ; l'infobulle de
+celles dont le système n'est pas encore simulé le dit.
 
 ## Pour commencer
 

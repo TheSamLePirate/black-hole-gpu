@@ -28,7 +28,63 @@ function fly(h: number, v: number, cap = 900, ground = 0, x = -100) {
   return { E, at, rateAt1000 };
 }
 
+const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+
 describe("the sequence", () => {
+  test("each phase entered once, in its order, at its time; the seat on the ground after him", () => {
+    const { E, at } = fly(6000, 200);
+    expect(Object.keys(at)).toEqual(["rocket", "drogue", "main", "chute", "landed"]);
+    for (const [ph, t] of [
+      ["rocket", EJECT.canopy],
+
+      ["drogue", EJECT.drogue],
+      ["chute", at.main! + EJECT.fill],
+    ] as const)
+      expect([ph, Math.abs(at[ph]! - t) < 0.08]).toEqual([ph, true]);
+    // (let go high, falling faster than he does; low, he is down first and it goes on)
+    expect(E.seat!.down).toBe(true);
+    const low = startEject({ p: [0, 0, 60], v: [0, 0, 0], fwd: [0, 1, 0], up: [0, 0, 1] });
+    low.mainAt = low.seatOffAt = 0;
+    low.t = 5;
+    low.seat = { p: [0, 0, 400], v: [0, 0, 0], fwd: [0, 1, 0], up: [0, 0, 1], down: false };
+    while (low.landedAt === null) ejectStep(low, 0.05, env());
+    expect(low.seat.down).toBe(false);
+    for (let i = 0; i < 400; i++) ejectStep(low, 0.05, env());
+    expect(low.seat.down).toBe(true);
+  });
+  test("the way he faces: the drogue behind him, then upright under the canopy, his face to his drift; landed, standing still on the ground", () => {
+    const E = startEject({ p: [-100, 0, 7000], v: [0, 200, 0], fwd: [1, 0, 0], up: [0, 0, 1] });
+    const wind: V3 = [6, 0, 0];
+    const e = { ...env(120), wind: () => wind };
+    let drogue = 1,
+      canopy = 1;
+    while (E.landedAt === null) {
+      ejectStep(E, 0.05, e);
+      expect(Math.abs(dot(E.up, E.fwd))).toBeLessThan(1e-9);
+      expect(dot(E.up, E.up)).toBeCloseTo(1, 9);
+      const air: V3 = [E.v[0] - wind[0], E.v[1], E.v[2]];
+      if (E.phase === "drogue" && E.t > 6) drogue = Math.min(drogue, -dot(E.up, air) / Math.hypot(...air));
+      if (E.mainAt !== null && E.t - E.mainAt > 12 && E.landedAt === null) canopy = Math.min(canopy, E.up[2]);
+    }
+    expect(drogue).toBeGreaterThan(0.99);
+    expect(canopy).toBeGreaterThan(0.999);
+    expect(E.p[2]).toBeCloseTo(120, 9);
+    expect(E.v).toEqual([0, 0, 0]);
+    expect(E.up).toEqual([0, 0, 1]);
+    // (drifting with the wind: carried its way)
+    expect(E.p[0]).toBeGreaterThan(1000);
+  });
+  test("under the canopy he turns to the way he drifts through the air, his face at the horizon", () => {
+    const E = startEject({ p: [-100, 0, 2000], v: [0, 30, 0], fwd: [1, 0, 0], up: [0, 0, 1] });
+    E.mainAt = E.seatOffAt = 0;
+    E.t = 0.1;
+    for (let i = 0; i < 40; i++) ejectStep(E, 0.05, env());
+    expect(E.fwd[1]).toBeGreaterThan(0.7);
+    for (let i = 0; i < 400; i++) ejectStep(E, 0.05, env());
+    // (his drift through the air gone: as he was turned by then)
+    expect(E.fwd[1]).toBeGreaterThan(0.8);
+    expect(Math.abs(E.fwd[2])).toBeLessThan(1e-3);
+  });
   test("low and slow (1 000 m, 150 m/s): canopy, rocket, drogue at once, the main canopy out by 2 s; the pilot thrown clear above", () => {
     const { E, at } = fly(1000, 150);
     expect(Math.abs(at.rocket! - EJECT.canopy)).toBeLessThan(0.06);

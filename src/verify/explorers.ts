@@ -286,6 +286,85 @@ export const EXPLORERS: readonly ExplorerEntry[] = [
     guards: ["src/soho/visit.ts", "src/soho/chapters.ts", "src/soho/instruments.ts", "src/soho/pose.ts", "src/system/soho.ts"],
   },
   {
+    // (26 Dec 2026, docs/PLAN-NAVETTE-HELICOPTERES.md N10)
+    file: "orbiter-explore.test.ts",
+    title:
+      "Les systèmes de la navette : piles, bus, APU et hydraulique, refroidissement, cabine, feu, portes ; chaque interrupteur, chaque panne " +
+      "et son remède, la soute, le mécanicien de bord, une sauvegarde, en orbite et en rentrée (ORB-1…8)",
+    lot: "N10",
+    guards: [
+      "src/shuttle/systems.ts",
+      "src/controller/orbiter.ts",
+      "src/controller/systems.ts",
+      "src/controller/shuttle.ts",
+      "src/game/systems.ts",
+      "src/controller/craftsave.ts",
+      "src/verify/orbiter-invariants.ts",
+    ],
+  },
+  {
+    // (26 Dec 2026, docs/PLAN-NAVETTE-HELICOPTERES.md N11)
+    file: "shuttle-arm-explore.test.ts",
+    title:
+      "Le bras robotique de la navette : ses séquences, l'approche de Hubble, le collet, les freins, le courant, le bras en main, les portes " +
+      "de la soute, tout lâché, un autre appareil ; Hubble à côté, tenu, en soute, ou absent (ARM-1…7)",
+    lot: "N11",
+    guards: [
+      "src/controller/arm.ts",
+      "src/controller/release.ts",
+      "src/controller/shuttle.ts",
+      "src/shuttle/arm.ts",
+      "src/shuttle/armdrive.ts",
+      "src/shuttle/payload.ts",
+      "src/system/iss.ts",
+      "src/verify/arm-invariants.ts",
+      "tests/helpers/hubble.ts",
+    ],
+  },
+  {
+    // (26 Dec 2026, docs/PLAN-NAVETTE-HELICOPTERES.md N12)
+    file: "shuttle-dock-explore.test.ts",
+    title:
+      "La navette près de l'ISS : l'amarrage automatique, tout lâché, désamarrée, les portes de la soute, le maintien à poste, ses caméras, " +
+      "un autre appareil, du dernier mètre, de l'axe et de dessous (DCK-1…7)",
+    lot: "N12",
+    guards: [
+      "src/controller/docking.ts",
+      "src/controller/rdvcine.ts",
+      "src/controller/shuttle.ts",
+      "src/controller/shuttleprop.ts",
+      "src/controller/stationkeep.ts",
+      "src/shuttle/rendezvous.ts",
+      "src/shuttle/rdv-cameras.ts",
+      "src/docking-guidance.ts",
+      "src/system/iss.ts",
+      "src/verify/rdv-invariants.ts",
+    ],
+  },
+  {
+    // (25 Dec 2026, docs/PLAN-NAVETTE-HELICOPTERES.md N5)
+    file: "launchpad-explore.test.ts",
+    title:
+      "Le pas de tir : la navette tenue sur ses plots, les tours et les bras qui ne se croisent pas, le compte lancé, arrêté, repris, " +
+      "remis au départ, sauvegardé ; les moteurs allumés puis coupés, la montée, les boosters largués, les flammes et l'eau, les caméras et le son, les abandons (PAD-1…10)",
+    lot: "N5",
+    guards: [
+      "src/launch/",
+      "src/system/iss.ts",
+      "src/controller/launchpad.ts",
+      "src/controller/launchfx.ts",
+      "src/controller/launchcine.ts",
+      "src/controller/aborts.ts",
+      "src/shuttle/aborts.ts",
+      "src/controller/ascent.ts",
+      "src/shuttle/ascent.ts",
+      "src/shuttle/stack.ts",
+      "src/controller/release.ts",
+      "src/controller/craftsave.ts",
+      "src/verify/pad-invariants.ts",
+    ],
+  },
+  {
     // (23 Dec 2026, docs/AUDIO.md « Preuves »)
     file: "sound-explore.test.ts",
     title:
@@ -302,6 +381,8 @@ export const EXPLORERS: readonly ExplorerEntry[] = [
       "src/audio/director.ts",
       "src/audio/samples.ts",
       "src/audio/voice.ts",
+      "src/game/told.ts",
+      "src/shuttle/sound.ts",
       "src/a320/sound/alarms.ts",
       "src/verify/sound-invariants.ts",
     ],

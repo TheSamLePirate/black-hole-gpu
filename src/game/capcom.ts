@@ -10,6 +10,8 @@ import { t, tf } from "../i18n";
 import type { VoiceLine } from "../audio/voice";
 
 export interface CapcomInput {
+  /** the Space Shuttle climbing on its stack: its lift-off is called by its own launch (controller/ascent.ts) */
+  launch?: boolean;
   /** the wall's clock [ms] */
   now: number;
   /** the units said (settings.units: metric unless imperial) */
@@ -65,8 +67,11 @@ export class Capcom {
   private finalSaid = false;
   private wheelsSaid = false;
   private failSaid = false;
+  /** down, still rolling: a skip back into the air is no lift-off */
+  private rolling = false;
 
   reset() {
+    this.rolling = false;
     this.prev = null;
     this.blackout = false;
     this.warnedLos = false;
@@ -120,9 +125,12 @@ export class Capcom {
     }
     if (i.plasma < 0.05 && i.stage !== "entry") this.warnedLos = false;
 
-    // the lift-off (off the ground under power), a good orbit, the escape
+    // the lift-off (off the ground under power — not a skip of its wheels as it lands), a good orbit, the escape
+    if (p.mode === "flight" && i.mode === "landed") this.rolling = true;
+    if (i.stopped) this.rolling = false;
     if (p.mode === "landed" && i.mode === "flight" && i.stage !== "ground") {
-      houston("liftoff", tf("{0}, Houston. Lift-off. You're clear.", cs));
+      // (an entry's autopilot on: put there by a jump to its glide, not flown off)
+      if (!i.launch && !this.rolling && !i.entry) houston("liftoff", tf("{0}, Houston. Lift-off. You're clear.", cs));
       this.wheelsSaid = false;
       this.finalSaid = false;
     }

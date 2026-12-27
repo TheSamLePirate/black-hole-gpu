@@ -11,7 +11,7 @@ import { blToCartesian, cameraFrame } from "../camera";
 import { horizon, isco, photonOrbits, type Vec3 } from "../physics";
 import { bodyCentre, bodyVelocity, ourTarget } from "../targeting";
 import { fromZamo } from "../geodesic";
-import { fuelOn, tank } from "../engine";
+import { fuelOn, type tank } from "../engine";
 import { toU, type Auto, type Director } from "../pilot";
 import type { ManeuverNode } from "../maneuver";
 import { shipToCamera } from "../mounts";
@@ -223,6 +223,8 @@ export interface FlightInfo {
   air: ReturnType<CameraController["airInfo"]>;
   /** the straight flight path's seconds to the ground (our worlds, low; Infinity else — game/gpws.ts) */
   terrainAhead: number;
+  /** the Space Shuttle's climb under way (controller/ascent.ts) */
+  launch: ReturnType<CameraController["ascentNow"]>;
   /** the jet's systems (plane mode, in the air — game/jet.ts): the altitude over the sea [m], the throttle,
    *  the modes engaged */
   jet: { alt: number; throttle: number; modes: JetModes } | null;
@@ -455,6 +457,7 @@ function flightInfo(this: CameraController): FlightInfo {
     surface: this.surfaceInfo(),
     air: this.airInfo(),
     terrainAhead: this.local ? Infinity : this.terrainAheadNow(),
+    launch: this.ascentNow(),
     gear: { down: this.gearDown, ext: this.gearExt, flaps: this.airFlight.cfg.flaps ?? 0, brake: this.airBrake },
     jet: (() => {
       // (in the air, however it is flown: the Atmosphere HUD's figures — its modes engage in plane mode only)
@@ -587,7 +590,7 @@ function flightInfo(this: CameraController): FlightInfo {
     /** the engine and the tank */
     engine: (() => {
       const V = VESSELS[fleet.active];
-      if (!V.turbofan) return { kind: s.engine, max: this.thrustMax(), fuel: fuelOn(s) ? tank(s, this.spent) : null, jet: null };
+      if (!V.turbofan) return { kind: s.engine, max: this.thrustMax(), fuel: fuelOn(s) ? this.tankNow() : null, jet: null };
       const full = V.fuelKg ?? 0;
       const kg = fleet.fuel[fleet.active] ?? full;
       const fraction = full > 0 ? kg / full : 0;
@@ -791,7 +794,7 @@ function flightInfo(this: CameraController): FlightInfo {
     info.dockClosingMark =
       D && (!D.corridor || !Number.isFinite(D.askedClosing))
         ? null
-        : dockClosingMark(di.closing, D?.askedClosing ?? nominalDockClosing(di.along));
+        : dockClosingMark(di.closing, D?.askedClosing ?? nominalDockClosing(di.along, di.own));
     const vl = Math.hypot(...di.vrel);
     if (vl > 1e-4) {
       const u = nav.toRep(lin(di.vrel, 1 / vl, di.vrel, 0));

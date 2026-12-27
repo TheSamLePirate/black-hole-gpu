@@ -125,6 +125,15 @@ import { installNetcraft } from "./controller/netcraft";
 import { installStovl, noStovl, type StovlState } from "./controller/stovl";
 import type { A320Fcs } from "./a320/fcs";
 import { installA320 } from "./controller/a320";
+import type { Rdv } from "./shuttle/rendezvous";
+import { RdvCine } from "./controller/rdvcine";
+import { ShuttleFlight } from "./shuttle/flight";
+import { installShuttle } from "./controller/shuttle";
+import { installArm, ShuttleArm } from "./controller/arm";
+import { installOrbiter, Orbiter } from "./controller/orbiter";
+import { installShuttleProp, ShuttleProp } from "./controller/shuttleprop";
+import { installAscent } from "./controller/ascent";
+import { installLaunchpad, Pads } from "./controller/launchpad";
 import { installA320Ap } from "./controller/a320ap";
 import { installA320Assist } from "./controller/a320assist";
 import { installA320Ground } from "./controller/a320ground";
@@ -1114,6 +1123,8 @@ export class CameraController {
     dv: number;
     done: number;
     guid: EntryGuidance | null;
+    /** the Shuttle's own entry (src/shuttle/entry-law.ts), its guidance in place of `guid`'s — which keeps its forecast, for the map and the hub */
+    law?: import("./shuttle/entry-law").ShuttleEntryLaw;
     bank: number;
     /** the bank flown in the entry phase: the guidance's, its phugoid damped (EntryGuidance.flown) */
     bankFlown?: number;
@@ -1142,6 +1153,8 @@ export class CameraController {
     dhSeen?: boolean;
     /** the last decision at the minima: off the axis and the profile there [m], gone around */
     dhCheck?: { across: number; dh: number; ga: boolean };
+    /** the Shuttle's own terminal guidance (src/shuttle/taem.ts), in the circuit's place */
+    taem?: import("./shuttle/taem").TaemRun;
     /** the heading alignment cylinder (too high): its side of the axis (the bank's sign), its radius [m]; absent: none */
     spiral?: { side: number; r: number };
     /** the final's course error integrated [rad s] (approach: the wind's shear taken out) */
@@ -1192,6 +1205,8 @@ export class CameraController {
     trace?: [number, number][];
     rev?: { t: number; a: number; rate: number };
     inCorr?: boolean;
+    /** no runway ahead: the crew told to get ready to bail out (controller/bailout.ts) */
+    told?: boolean;
   } | null = null;
 
   /** The flight computer's burns about one of Gargantua's worlds (its frame): their time [s of the
@@ -1360,6 +1375,28 @@ export class CameraController {
   a320Reverse = 0;
   /** the A320's parking brake (its deck's handle — src/a320/deckgame.ts) */
   a320Park = false;
+  /** the Shuttle's payload bay doors asked open (src/shuttle/pose.ts moves them, 63 s) */
+  shuttleBay = false;
+  /** its speed brake, body flap and drag chute (src/shuttle/flight.ts) — a new flight's, afresh */
+  shuttle = new ShuttleFlight();
+  /** its engines, its thrusters, its valves, its orbital autopilot (controller/shuttleprop.ts) — a new flight's, afresh */
+  shuttleProp = new ShuttleProp();
+  /** its systems: its cells, its hydraulics, its cooling, its cabin (controller/orbiter.ts) */
+  orbiter = new Orbiter();
+  /** its payload bay: its arm, Hubble held, berthed or let go beside it (controller/arm.ts) */
+  arm = new ShuttleArm();
+  /** the arm's two cameras' places, moved with it once a frame (stepMount), kept through a new flight: the ship's own place is told from the
+   *  view's */
+  armCams: { armEnd: MountPose; armElbow: MountPose } | null = null;
+  /** the launch pads: their towers and arms, their countdown (controller/launchpad.ts) */
+  pads = new Pads();
+  /** the docking to the station filmed (controller/rdvcine.ts): the phase on, since when */
+  rdvCine = new RdvCine();
+  /** the Shuttle's ascent under way, the pieces of its stack let go (controller/ascent.ts) */
+  ascent: import("./controller/ascent").Ascent | null = null;
+  loose: import("./controller/ascent").Loose[] = [];
+  /** what pushes it, the last frame's (piloting.ts); null: not climbing on its main engines */
+  ascentPush: import("./shuttle/stack").Push | null = null;
   readonly jetAthr = new Autothrottle();
   jetCws = { pitch: false, roll: false, thr: Number.NaN };
   /** the throttle's modifiers held (controller/piloting.ts modGate — audit FX-01): since when, and whether a chord
@@ -1605,6 +1642,11 @@ export class CameraController {
     /** the station's waypoints on the approach (docking-guidance.ts DOCK_WAYPOINTS): which are still to hold, the one
      *  held and since when (the scene's time [M]) */
     wp?: { left: number[]; held: number | null; since: number };
+    /** the Shuttle's way to the station (shuttle/rendezvous.ts): under it, turned over, round to the axis; the scene's time it was last
+     *  stepped at [M]. Null: straight in */
+    rdv?: (Rdv & { t: number }) | null;
+    /** its thrusters pushing now, or coasting within their band */
+    pulse?: boolean;
   } | null = null;
 
   /** Warp the pilot asked for, while the rails (or a glide) hold it lower (null: none held back). */
@@ -1873,6 +1915,10 @@ export class CameraController {
   /** a mission into orbit, its capture done: the height it asked, for the circularization's last look —
    *  arrived more than a little off it (the aim's miss, a correction flown short), a Hohmann to it */
   heightGoal: { body: string; altKm: number } | null = null;
+  /** launched for the station: its orbit round, the rendezvous follows (controller/ascent.ts → lowthrust.ts ourCircWant) */
+  toStation = false;
+  /** a launch abandoned for one turn: once its orbit is round, home to this runway (controller/aborts.ts) */
+  onceHome: Site | null = null;
 
   runwayCache: { at: number; v: RunwayView | null; key?: string; geo?: RunwayGeo } | null = null;
   /** a hand-flown final's profile, frozen as its pull-up nears (the runway it is for) */
@@ -1962,6 +2008,12 @@ installInstructor(CameraController);
 installNetcraft(CameraController);
 installStovl(CameraController);
 installA320(CameraController);
+installShuttle(CameraController);
+installShuttleProp(CameraController);
+installOrbiter(CameraController);
+installArm(CameraController);
+installLaunchpad(CameraController);
+installAscent(CameraController);
 installA320Ap(CameraController);
 installA320Assist(CameraController);
 installA320Ground(CameraController);

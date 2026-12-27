@@ -1,0 +1,108 @@
+{
+ "domain": "ascent",
+ "text": "the Shuttle's ascent: controller/ascent.ts (ignition, planeOf, ascentStart, ascentBurnt, ascentDrop, checkAscent, ascentLook, ascentOut, ascentAbort), shuttle/stack.ts (stackPush, stackPieces); its aborts (N6f): controller/aborts.ts (acrossTo, beginAbort, returnStep, abortRefused)",
+ "date": "2026-12-26T12:05:32.233Z",
+ "commit": "eca712387",
+ "dirty": false,
+ "host": "MacBook-Pro-de-olivier",
+ "mutants": 119,
+ "killed": 108,
+ "score": 0.9076,
+ "threshold": 0.9,
+ "verify": [
+  "bun test tests/shuttle-aborts.test.ts",
+  "bun test tests/shuttle-launch-flight.test.ts",
+  "bun test tests/shuttle-aborts-landing.test.ts"
+ ],
+ "equivalent": [],
+ "survivors": [
+  {
+   "id": "comparison-flipped:controller/ascent.ts:189:ignition:s <= 0",
+   "file": "src/controller/ascent.ts",
+   "line": 189,
+   "op": "comparison-flipped",
+   "before": "<=",
+   "after": "<"
+  },
+  {
+   "id": "guard-disabled:controller/ascent.ts:276:ascentStart:!p || !pose",
+   "file": "src/controller/ascent.ts",
+   "line": 276,
+   "op": "guard-disabled",
+   "before": "!p || !pose",
+   "after": "false"
+  },
+  {
+   "id": "statement-removed:controller/ascent.ts:579:ascentBurnt:this.toStation = !!on;",
+   "file": "src/controller/ascent.ts",
+   "line": 579,
+   "op": "statement-removed",
+   "before": "this.toStation = !!on;",
+   "after": ";"
+  },
+  {
+   "id": "guard-disabled:controller/ascent.ts:595:ascentDrop:!p || !pose",
+   "file": "src/controller/ascent.ts",
+   "line": 595,
+   "op": "guard-disabled",
+   "before": "!p || !pose",
+   "after": "false"
+  },
+  {
+   "id": "comparison-flipped:controller/ascent.ts:836:checkAscent:Math.abs(Math.hypot(...v) - 1) < 1e-3",
+   "file": "src/controller/ascent.ts",
+   "line": 836,
+   "op": "comparison-flipped",
+   "before": "<",
+   "after": "<="
+  },
+  {
+   "id": "comparison-flipped:controller/aborts.ts:82:acrossTo:Math.abs(b.aside) < Math.abs(a.aside)",
+   "file": "src/controller/aborts.ts",
+   "line": 82,
+   "op": "comparison-flipped",
+   "before": "<",
+   "after": "<="
+  },
+  {
+   "id": "statement-removed:controller/aborts.ts:134:beginAbort:A.lift = 0;",
+   "file": "src/controller/aborts.ts",
+   "line": 134,
+   "op": "statement-removed",
+   "before": "A.lift = 0;",
+   "after": ";"
+  },
+  {
+   "id": "comparison-flipped:controller/aborts.ts:160:returnStep:A.t >= A.next",
+   "file": "src/controller/aborts.ts",
+   "line": 160,
+   "op": "comparison-flipped",
+   "before": ">=",
+   "after": ">"
+  },
+  {
+   "id": "comparison-flipped:controller/aborts.ts:162:returnStep:g.left > 15",
+   "file": "src/controller/aborts.ts",
+   "line": 162,
+   "op": "comparison-flipped",
+   "before": ">",
+   "after": ">="
+  },
+  {
+   "id": "comparison-flipped:controller/aborts.ts:164:returnStep:prop - MASS.left - g.burnt < RTLS.left +",
+   "file": "src/controller/aborts.ts",
+   "line": 164,
+   "op": "comparison-flipped",
+   "before": "<",
+   "after": "<="
+  },
+  {
+   "id": "comparison-flipped:shuttle/stack.ts:116:stackPush:F > 0",
+   "file": "src/shuttle/stack.ts",
+   "line": 116,
+   "op": "comparison-flipped",
+   "before": ">",
+   "after": ">="
+  }
+ ]
+}

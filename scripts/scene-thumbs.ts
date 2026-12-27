@@ -13,15 +13,6 @@ import { presets } from "../src/settings";
 import { readdirSync, renameSync, mkdirSync, existsSync } from "node:fs";
 import { sceneSlug } from "./scene-slug";
 
-/** The scenes without a picture of their own, and the one they borrow (a regeneration would lose them otherwise). */
-const BORROWED: Record<string, string> = {
-  "Edmunds: Brand's camp": "Edmunds: the plains",
-  "Edmunds: Wolf's landing site": "Edmunds: the plains",
-  "Edmunds: the canyon oasis": "Edmunds: the plains",
-  "Edmunds: the obsidian caldera": "Edmunds: the plains",
-  "Edmunds: the turquoise coast": "Edmunds: the plains",
-};
-
 mkdirSync("assets/scenes", { recursive: true });
 for (const f of existsSync("snapshots") ? readdirSync("snapshots") : []) {
   const m = /^scene-(.+\.webp)$/.exec(f);
@@ -30,22 +21,17 @@ for (const f of existsSync("snapshots") ? readdirSync("snapshots") : []) {
 const have = new Set(readdirSync("assets/scenes"));
 const lines: string[] = [];
 const entries: string[] = [];
-const at = new Map<string, number>();
 let i = 0;
 for (const name of Object.keys(presets)) {
-  const file = `${sceneSlug(name)}.webp`;
-  const lent = BORROWED[name];
-  if (!have.has(file) && lent && at.has(lent)) {
-    entries.push(`  ${JSON.stringify(name)}: t${at.get(lent)},`);
-    continue;
-  }
+  const own = `${sceneSlug(name)}.webp`;
+  // (Edmunds' places without a picture of their own: the plains')
+  const file = !have.has(own) && name.startsWith("Edmunds:") ? "edmunds-the-plains.webp" : own;
   if (!have.has(file)) {
     console.warn(`no picture for “${name}”`);
     continue;
   }
   lines.push(`import t${i} from "../../assets/scenes/${file}";`);
   entries.push(`  ${JSON.stringify(name)}: t${i},`);
-  at.set(name, i);
   i++;
 }
 await Bun.write(

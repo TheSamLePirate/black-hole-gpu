@@ -12,6 +12,7 @@ import {
   failNow,
   freshSystems,
   O2_PER_DAY,
+  SHUTTLE_FAILURES,
   SYSTEMS,
   type SystemsEffects,
   type SystemsState,
@@ -22,6 +23,7 @@ import { t, tf } from "../i18n";
 import type { PilotInput } from "../pilot";
 import type { VesselId } from "../vessels";
 import type { CameraController } from "../controls";
+import { orbiterSafe, REACTANT_KWH } from "./orbiter";
 
 /** The systems' figures for the HUD and the tablet. */
 export interface SystemsInfo {
@@ -37,6 +39,9 @@ export interface SystemsInfo {
   failures: { kind: FailureKind; fixing: boolean; at: number }[];
   engine: number;
   rcs: number;
+  /** the Shuttle's (controller/orbiter.ts): `battery` its reactants; what its cells give [kW], the days left at that; its caution lights,
+   *  whether their alarm sounds, no main bus alive, a computer that flies */
+  shuttle?: { kW: number; days: number; lights: string[]; alarm: boolean; dark: boolean; fly: boolean };
 }
 
 declare module "../controls" {
@@ -86,7 +91,25 @@ function systemsStep(this: CameraController, inp: PilotInput, dt: number) {
   const s = this.s;
   const sec = s.animate ? timeRate(s) * dt * 4.925490947e-6 * s.massSolar : 0;
   const effort = Math.max(this.pilot.fired.rcs, this.pilot.fired.turn);
-  const f = stepSystems(SYSTEMS[v as SpaceId], S, sec, { effort }, { consumables: s.spaceConsumables !== false, rate: rateNow(this) });
+  // (the Shuttle's consumables: its own systems' — controller/orbiter.ts —, its scrubbers' days alone counted here)
+  const own = v === "shuttle";
+  const consumables = s.spaceConsumables !== false;
+  const f = stepSystems(
+    SYSTEMS[v as SpaceId],
+    S,
+    sec,
+    { effort },
+    {
+      consumables: consumables && !own,
+      rate: rateNow(this),
+      ...(own ? { kinds: SHUTTLE_FAILURES } : {}),
+    },
+  );
+  if (own) {
+    if (consumables && !S.failures.some((q) => q.kind === "scrubber" && !q.fixed)) S.scrub = Math.max(0, S.scrub - sec / 86400);
+    this.orbiterStep(S, sec);
+    this.armFly(inp, sec);
+  }
   if (f) this.onPilotMessage?.(tf("Master caution: {0} — its checklist on the HUD and the tablet (Systems)", t(CHECKLISTS[f.kind].title)));
   const e = effectsOf(S);
   if (e.push.some((x) => x !== 0) && !e.powerOut) {
@@ -100,6 +123,7 @@ function systemsStep(this: CameraController, inp: PilotInput, dt: number) {
 function systemsFix(this: CameraController, kind: FailureKind): string {
   const S = this.systemsOf(fleet.active);
   if (!S || !startFix(S, kind)) return t("Nothing to fix");
+  if (fleet.active === "shuttle") orbiterSafe(this, S.failures.find((f) => f.kind === kind && !f.fixed)!);
   return tf("{0}: under way", t(CHECKLISTS[kind].action));
 }
 
@@ -145,6 +169,24 @@ function systemsInfo(this: CameraController): SystemsInfo | null {
   const draw = spec.baseKW * (bus ? 3 : 1) + spec.effortKW * Math.max(this.pilot.fired.rcs, this.pilot.fired.turn);
   const leak = S.failures.some((f) => f.kind === "o2Leak" && !f.fixed);
   const perH = (spec.crew * O2_PER_DAY) / 24 + (leak ? spec.o2Kg / 6 : 0);
+  if (v === "shuttle") {
+    // (its reactants for a battery, their days for the oxygen's: the cells drink most of it)
+    const I = this.orbiterInfo()!;
+    return {
+      vessel: v,
+      battery: S.battery,
+      batteryKWh: REACTANT_KWH,
+      balanceKW: -I.kW,
+      o2Kg: S.o2,
+      o2Hours: I.daysLeft * 24,
+      scrubDays: S.scrub,
+      crew: spec.crew,
+      failures: S.failures.filter((f) => !f.fixed).map((f) => ({ kind: f.kind, fixing: f.fixAt !== undefined, at: f.at })),
+      engine: e.engine,
+      rcs: e.rcs,
+      shuttle: { kW: I.kW, days: I.daysLeft, lights: I.lights, alarm: I.alarm, dark: this.orbiter.effects.dark, fly: I.computers.fly },
+    };
+  }
   return {
     vessel: v,
     battery: S.battery,

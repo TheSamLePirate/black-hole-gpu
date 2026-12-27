@@ -52,14 +52,17 @@ const read = (f: string): Holder | null => {
  * The test Chromes left behind — a browser started with a DevTools port whose process died hard (a crash,
  * a SIGKILL, an agent stopped) runs on, its GPU taken: on a Mac adopted by launchd (parent 1), on Windows its
  * parent simply gone (scripts/lib/procs.ts, orphaned) — a main Chrome process with --remote-debugging-port (the
- * user's own Chrome has no such port) and, with `kill`, ended. Swept whenever the lock is taken;
- * scripts/lab-monitor.ts shows them.
+ * user's own Chrome has no such port), on a profile of this project's, and, with `kill`, ended. Swept whenever the
+ * lock is taken; scripts/lab-monitor.ts shows them. (The profile: other projects' tools on this Mac start detached
+ * Chromes of their own — 25 Dec 2026, an e2e ended the one another session was working with.)
  */
+const OURS = /(^|[/\\])(kerr-[^/\\]*|\.kerr-lab|black-hole-gpu[^/\\]*|[^/\\]*-black-hole-gpu[^/\\]*)([/\\]|$)/;
 export function orphanChromes(kill = false): { pid: number; elapsed: string; profile: string }[] {
   const out: { pid: number; elapsed: string; profile: string }[] = [];
   for (const p of processes(/--remote-debugging-port=/)) {
     if (!orphaned(p) || !/Chrome|chromium|chrome/.test(p.command) || p.command.includes("--type=")) continue;
     const o = { pid: p.pid, elapsed: p.elapsed, profile: p.command.match(/--user-data-dir=("[^"]+"|\S+)/)?.[1]?.replace(/"/g, "") ?? "" };
+    if (!OURS.test(o.profile)) continue;
     out.push(o);
     if (kill) killTree(o.pid);
   }

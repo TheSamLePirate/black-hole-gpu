@@ -27,6 +27,10 @@ export interface NationalSource {
   holds(lat: number, lon: number): boolean;
   /** its orthophotos' tile (null: a relief-only source — Mapterhorn's world, lot E —: the imagery stays the world's) */
   orthoUrl: ((z: number, x: number, y: number) => string) | null;
+  /** an answer that holds no photograph, though a 200 (absent: a 404 alone says so) */
+  orthoEmpty?: (b: { type: string; size: number }) => boolean;
+  /** a photograph with holes in it (transparent pixels): the world's imagery laid under it */
+  orthoHoles?: (b: { type: string; size: number }) => boolean;
   /** its orthophotos' finest level (none: every level the game asks — the IGN's, swisstopo's go to z 18 and finer); beyond it the
    *  coarser levels' imagery, not asked: the USGS's cache ends at z 16, its z 17–18 answered 404 by the hundred — the network's
    *  light red all the way down an approach to JFK (Sam, 6 Nov 2026) */

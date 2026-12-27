@@ -57,6 +57,7 @@ import { gearHeight, groundSpeeds, solidBody } from "../system/our-surface";
 import { SOLAR_BODIES, solarBody, solarState } from "../system/solar";
 import { issTrack } from "../system/iss";
 import { craftPoint, freePort, planIssRendezvous, refineIssNode, rendezvousPoint } from "../system/iss-plan";
+import { burnOf, fullTanks } from "../shuttle/propulsion";
 import { AU_M, C_MPS, DAY_S, G0, M_METRES, M_SECONDS } from "../units";
 import { add as axpy, dot as dot3, lin, sub as sub3 } from "../math/vec3";
 import { frameNow } from "../frameclock";
@@ -638,7 +639,9 @@ function missionTargets(this: CameraController): {
     m >= 1.495978707e10
       ? `${(m / AU_M).toFixed(2)} AU`
       : m >= 1e7
-        ? `${Math.round(m / 1e3).toLocaleString("en")} km`
+        ? `${Math.round(m / 1e3)
+            .toLocaleString("en")
+            .replace(/,/g, " ")} km`
         : `${(m / 1e3).toFixed(0)} km`;
   if (nav) {
     const list: { id: string; name: string; group: string; far: string }[] = [];
@@ -729,7 +732,7 @@ function planIss(this: CameraController, nav: NonNullable<ReturnType<CameraContr
   const craft = isCraft(s.target) ? s.target : null;
   if (craft && freePort(craft) === null) return tf("The {0}: no free docking port", VESSELS[craft].name);
   const point = craft ? craftPoint(craft) : rendezvousPoint;
-  const name = craft ? `the ${VESSELS[craft].name}` : "the ISS";
+  const name = craft ? tf("the {0}", VESSELS[craft].name) : t("the ISS");
   const p = planIssRendezvous(
     nav.X,
     nav.V,
@@ -737,7 +740,7 @@ function planIss(this: CameraController, nav: NonNullable<ReturnType<CameraContr
     lead,
     point,
     name,
-    craft ? `its ${VESSELS[craft].ports[freePort(craft)!]!.name}` : "IDA-2",
+    craft ? tf("its {0}", t(VESSELS[craft].ports[freePort(craft)!]!.name)) : "IDA-2",
   );
   if (!p) return tf("No rendezvous with {0} found in the next day", craft ? tf("the {0}", VESSELS[craft].name) : t("the ISS"));
   this.ourMission = null;
@@ -1760,6 +1763,15 @@ function thrustMax(this: CameraController) {
       (((dryThrust(J.turbofan, e.mach, e.sigma) * this.damageFx().thrust) / fleet.massProps().mass) * 1476.625 * s.massSolar) / C_MPS ** 2
     );
   }
+  // (the Shuttle climbing: its main engines and its boosters — controller/ascent.ts —, this frame's)
+  if (this.ascentPush) return ((this.ascentPush.F / fleet.massProps().mass / C_MPS ** 2) * 1476.625 * s.massSolar) as number;
+  // (the Shuttle's: its engines as chosen and armed, their tanks — controller/shuttleprop.ts)
+  if (this.shuttleReal()) {
+    const mp = fleet.massProps();
+    const P = this.shuttleProp;
+    const F = burnOf(fleet.shuttle, P.live(), P.engines, P.arm, mp.com as [number, number, number]).thrust;
+    return ((F * this.pressureThrust() * this.systemsEffects().engine) / mp.mass / C_MPS ** 2) * 1476.625 * s.massSolar;
+  }
   if (fuelOn(s) && tank(s, this.spent).empty) return 0;
   // (the craft flown: its own engines' force — a share of the crew setting's at full tanks —, over its
   // assembly's mass now: the craft docked to it pushed along, the propellant burnt lightening it; in the
@@ -1796,6 +1808,10 @@ function pressureThrust(this: CameraController) {
 function refuel(this: CameraController) {
   this.spent = 0;
   delete fleet.fuel[fleet.active];
+  if (fleet.active === "shuttle") {
+    fleet.shuttle = fullTanks();
+    this.shuttleProp.said.clear();
+  }
 }
 
 /** Angular rate of a circular orbit around the hole through C (the frame a body there turns with). */

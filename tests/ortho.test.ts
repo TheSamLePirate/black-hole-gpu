@@ -10,7 +10,38 @@ import {
   tileLayout,
   withOrthoImagery,
 } from "../src/system/earth-tiles";
+import { eoxUnder, eoxUrl } from "../src/system/earth-tiles";
+import { usgsEmpty, usgsHoles } from "../src/system/usa-ground";
 import { imageryWords, orthoWords } from "../src/system/tile-decode";
+
+// (25 Dec 2026: the USGS's mosaic leaves Edwards' range out — the tiles across its border, transparent past it, drew a dark lake)
+test("an orthophoto with a hole: EOX's imagery there, the photograph elsewhere", () => {
+  const n = 256 * 256;
+  const photo = new Uint8ClampedArray(4 * n),
+    under = new Uint8ClampedArray(4 * n),
+    night = new Uint8ClampedArray(4 * n);
+  for (let i = 0; i < n; i++) {
+    // (its right half transparent: zeros)
+    if (i % 256 < 128) photo.set([120, 110, 90, 255], 4 * i);
+    under.set([150, 130, 100, 255], 4 * i);
+  }
+  const eox = imageryWords(under, night, null, true)[0]! & 0xffffff;
+  for (const words of [imageryWords(photo, night, ORTHO_FIT, true, null, under), orthoWords(photo, ORTHO_FIT, under)]) {
+    expect(words[200]! & 0xffffff).toBe(eox);
+    expect(words[10]! & 0xffffff).toBe(orthoWords(photo, ORTHO_FIT)[10]! & 0xffffff);
+  }
+  // (the positive witness: without it, the hole is black)
+  expect(imageryWords(photo, night, ORTHO_FIT, true)[200]! & 0xffffff).toBe(1);
+  const png = (size: number) => ({ type: "image/png", size });
+  expect([usgsHoles(png(1347)), usgsHoles(png(872)), usgsEmpty(png(872)), usgsHoles({ type: "image/jpeg", size: 9000 })]).toEqual([
+    true,
+    false,
+    true,
+    false,
+  ]);
+  expect(eoxUnder(14, 5, 7)).toEqual({ url: eoxUrl(14, 5, 7), crop: null });
+  expect(eoxUnder(16, 4 * 5 + 3, 4 * 7 + 1)).toEqual({ url: eoxUrl(14, 5, 7), crop: [192, 64, 64] });
+});
 
 test("the orthophotos' colours: the survey's brightness brought to the Earth's, a white kept white, a dark field greened", () => {
   const [r, g, b] = orthoColour(255, 255, 255);

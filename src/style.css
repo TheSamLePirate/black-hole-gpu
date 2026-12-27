@@ -928,7 +928,9 @@ body.piloting #hint { display: none; }
 .fl-cockpit { z-index: 2; position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%); pointer-events: none; }
 .fl-cockpit > * { pointer-events: auto; }
 /* the hub's card, beside the ring: the autopilot flying — its phase, its figures, what it predicts */
-.fl-hubcard { left: calc(100% + 6px); bottom: 26px; width: 236px; pointer-events: none !important; }
+.fl-hubcard { left: calc(100% + 6px); bottom: 26px; width: 268px; pointer-events: none !important; }
+/* (a value longer than its place goes on under itself, never cut) */
+.fl-hub-rows.fl-stgrid b { white-space: normal; overflow: visible; }
 /* Independent flight and warp controls on the hub card. */
 .fl-hubcard .fl-title { flex-wrap: wrap; gap: 4px; }
 .fl-hub-controls { margin-left: auto; display: flex; gap: 4px; }
@@ -1323,6 +1325,7 @@ body.hide-ui .mission-caption { display: none; }
 .subtitles[data-speaker="awacs"] small { color: rgba(255, 150, 120, 0.95); }
 .subtitles[data-speaker="mother"] small { color: rgba(200, 180, 255, 0.95); }
 .subtitles[data-speaker="lso"] small { color: rgba(255, 230, 120, 0.95); }
+.subtitles[data-speaker="launch"] small { color: rgba(255, 176, 96, 0.95); }
 .subtitles.radio span { font-style: italic; }
 body.hide-ui .subtitles { display: none; }
 
@@ -1599,6 +1602,9 @@ body.hide-ui .fl-root > :not(.fl-warn) { display: none; }
 /* the Ranger's nose radar on in the air: its scope in the orbit panel's corner */
 .fl-root[data-craft="nose"] .fl-orbit { display: none !important; }
 .fl-root[data-view="bare"]:not(.mapview) .fl-cockpit > :not(.fl-hubcard) { display: none !important; }
+/* the Shuttle's flight deck: the card at the top right, its displays left clear */
+body:not(.mobile) .fl-root.deck-shuttle:not(.mapview) .fl-cockpit { left: auto; right: 14px; top: 74px; bottom: auto; transform: none; }
+body:not(.mobile) .fl-root.deck-shuttle:not(.mapview) .fl-hubcard { position: relative; left: 0; bottom: auto; }
 
 /* smaller screens: the least needed go first, the rest shrinks */
 .fl-cockpit { transform-origin: 50% 100%; }
@@ -2757,6 +2763,25 @@ body.mobile.portrait .tf-right { right: calc(14px + env(safe-area-inset-right));
 .on-foot .fl-root, .on-foot .kh { display: none !important; }
 .character-hud { position: fixed; z-index: 24; bottom: max(96px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); min-width: 280px; max-width: calc(100vw - 32px); padding: 14px 20px; border: 1px solid #b7ccdf38; border-radius: 14px; background: #080e18b5; backdrop-filter: blur(16px); color: #e8f0f7; text-align: center; box-shadow: 0 8px 32px #0005; font: 12px Inter, sans-serif; }
 .character-hud[hidden], .hide-ui .character-hud { display: none; }
+/* the launch pad's card (ui/padcard.ts): bottom left, clear of the vehicle in the middle of the view */
+.pad-card { position: fixed; z-index: 24; bottom: max(20px, env(safe-area-inset-bottom)); left: max(20px, env(safe-area-inset-left)); width: 292px; padding: 14px 16px; border: 1px solid #b7ccdf38; border-radius: 14px; background: #080e18c4; backdrop-filter: blur(16px); color: #e8f0f7; box-shadow: 0 8px 32px #0005; font: 12px Inter, sans-serif; }
+.pad-card[hidden], .hide-ui .pad-card, .map-open .pad-card { display: none; }
+.pad-name { color: #9fb3c6; letter-spacing: .02em; }
+.pad-clock { font: 500 34px/1.15 "JetBrains Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums; margin: 2px 0 4px; }
+.pad-card.running .pad-clock { color: #ffb45e; }
+.pad-parts[hidden] { display: none; }
+.pad-line { white-space: pre-line; min-height: 32px; line-height: 16px; color: #cfdbe6; }
+.pad-keys { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.pad-card button { padding: 7px 10px; border: 1px solid #b7ccdf55; border-radius: 7px; background: #ffffff0d; color: inherit; font: inherit; cursor: pointer; }
+.pad-card button:hover { background: #ffffff1c; }
+/* (what comes next) */
+.pad-card button.main { background: #ffb45e; border-color: #ffb45e; color: #1c1204; font-weight: 600; }
+.pad-card button.main:hover { background: #ffc582; }
+.pad-card button.main[aria-pressed="true"] { color: #1c1204; box-shadow: inset 0 0 0 2px #1c120466; }
+.pad-card button:focus-visible { outline: 2px solid #ffb45e; outline-offset: 2px; }
+.pad-card button[aria-pressed="true"] { border-color: #ffb45e; color: #ffd2a0; }
+.pad-parts { padding-top: 10px; border-top: 1px solid #b7ccdf22; }
+@media (pointer: coarse) { .pad-card button { min-height: 40px; } }
 .character-status { font-size: 11px; font-weight: 600; letter-spacing: .14em; margin-bottom: 8px; }
 .character-controls { color: #b9c9d7; line-height: 1.7; margin-bottom: 8px; }
 .character-hud button { padding: 8px 14px; border: 1px solid #b7ccdf55; border-radius: 7px; background: #ffffff0d; color: inherit; cursor: pointer; }

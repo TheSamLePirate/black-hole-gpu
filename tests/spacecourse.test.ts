@@ -28,9 +28,9 @@ const fix = (o: Partial<SpaceFix> = {}): Omit<SpaceFix, "stepT"> => ({
   ...o,
 });
 
-test("fifteen lessons, each with a pilot's step, each pilot's step with its demonstration and its guard", () => {
-  expect(SPACE_LESSONS.length).toBe(15);
-  expect(new Set(SPACE_LESSONS.map((L) => L.id)).size).toBe(15);
+test("twenty lessons, each with a pilot's step, each pilot's step with its demonstration and its guard", () => {
+  expect(SPACE_LESSONS.length).toBe(20);
+  expect(new Set(SPACE_LESSONS.map((L) => L.id)).size).toBe(20);
   for (const L of SPACE_LESSONS) {
     const you = L.steps.filter((s) => s.who === "you");
     expect(you.length).toBeGreaterThan(0);

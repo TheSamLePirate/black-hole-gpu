@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { withGpuStubs } from "./lib/gpu-stubs";
 import { published } from "./lib/published-tiles";
 import type { Vec3 } from "../src/physics";
-import { EarthTiles, enlarge, FAIL_SHOWN, RETRY_MAX_MS, retryDelay, TILE, tileImagery } from "../src/system/earth-tiles";
+import { EarthTiles, enlarge, FAIL_SHOWN, RETRY_MAX_MS, retryDelay, TILE, tileImagery, USA } from "../src/system/earth-tiles";
 import { geodeticToCart, WGS84_F } from "../src/system/ellipsoid";
 
 // CM1 (docs/PLAN-CHARGEMENT-MONDE.md): no hole for good. A relief tile that will not load is never given the global map's
@@ -186,6 +186,21 @@ test("CM1: the night's lights refused — the day's imagery drawn alone, its lig
   expect(words).toBeInstanceOf(Uint32Array);
   expect(words![0]! >>> 24).toBe(0);
   expect(words![0]! & 0xffffff).toBeGreaterThan(0);
+});
+
+test("the USGS's transparent tile (no photograph there: Edwards) gives way to the world's imagery; its photograph is kept", async () => {
+  const run = async (body: Blob) => {
+    const asked: string[] = [];
+    globalThis.fetch = ((url: string) => {
+      asked.push(String(url));
+      return Promise.resolve(new Response(/USGSImageryOnly/.test(String(url)) ? body : new Blob([new Uint8Array(8)])));
+    }) as unknown as typeof fetch;
+    const words = await tileImagery(14, 2828, 6494, new AbortController().signal, USA);
+    expect(words).toBeInstanceOf(Uint32Array);
+    return asked.some((u) => /eox/i.test(u));
+  };
+  expect(await run(new Blob([new Uint8Array(872)], { type: "image/png" }))).toBe(true);
+  expect(await run(new Blob([new Uint8Array(20_000)], { type: "image/jpeg" }))).toBe(false);
 });
 
 test("CM3: the coarse relief ready for a first image once each level z ≤ 10 is drawn round the camera", () => {

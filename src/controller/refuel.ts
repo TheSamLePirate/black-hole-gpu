@@ -4,7 +4,7 @@
 // (Its methods, out of controls.ts: installed on its prototype — `this` the controller.)
 import { fleet } from "../fleet";
 import { fuelOn } from "../engine";
-import { propellantKg, transfer } from "../game/propellant";
+
 import { t, tf } from "../i18n";
 import { VESSELS, type VesselId } from "../vessels";
 import type { CameraController } from "../controls";
@@ -18,10 +18,8 @@ declare module "../controls" {
 
 /** A craft's propellant now: its mass [kg] and share of its tank (null: not counted — no tanks, an aircraft). */
 function propellantOf(this: CameraController, id: VesselId): { kg: number; share: number } | null {
-  const T = fleet.tanks;
-  if (!T || VESSELS[id].fuelKg) return null;
-  const p = propellantKg(VESSELS[id].mass, T, fleet.spent[id] ?? 0);
-  return { kg: p.kg, share: p.full > 0 ? p.kg / p.full : 0 };
+  const p = fleet.propellant(id);
+  return p && { kg: p.kg, share: p.full > 0 ? p.kg / p.full : 0 };
 }
 
 /** The flown craft's tank filled from a craft docked to it (the Endurance first, else the fullest). What to say. */
@@ -34,22 +32,15 @@ function refuelFromDocked(this: CameraController): string {
   if (!partners.length) return t("Refuel: docked to a craft of the fleet first (the Endurance holds the most)");
   const giver =
     partners.find((v) => VESSELS[v].ring) ?? partners.sort((a, b) => (this.propellantOf(b)?.kg ?? 0) - (this.propellantOf(a)?.kg ?? 0))[0]!;
-  const r = transfer(
-    fleet.tanks,
-    { mass: VESSELS[giver].mass, spent: fleet.spent[giver] ?? 0 },
-    { mass: VESSELS[me].mass, spent: fleet.spent[me] ?? 0 },
-  );
-  if (r.kg < 1)
+  // (as much as there is room for, no more than the giver has)
+  const [a, b] = [fleet.propellant(giver)!, fleet.propellant(me)!];
+  const kg = Math.max(0, Math.min(a.kg, b.full - b.kg));
+  if (kg < 1)
     return mine.share > 0.999 ? t("Refuel: the tank is full") : tf("Refuel: the {0} has nothing left to give", VESSELS[giver].name);
-  fleet.spent[giver] = r.fromSpent;
-  fleet.spent[me] = r.toSpent;
+  fleet.setPropellant(giver, a.kg - kg);
+  fleet.setPropellant(me, b.kg + kg);
   const left = this.propellantOf(giver)!;
-  return tf(
-    "Refuelled from the {0}: {1} t — the {0} at {2} %",
-    VESSELS[giver].name,
-    (r.kg / 1000).toFixed(1),
-    Math.round(left.share * 100),
-  );
+  return tf("Refuelled from the {0}: {1} t — the {0} at {2} %", VESSELS[giver].name, (kg / 1000).toFixed(1), Math.round(left.share * 100));
 }
 
 export function installRefuel(C: { prototype: CameraController }) {

@@ -103,6 +103,7 @@ function surfaceInfo(this: CameraController) {
     gLocal: (g * F.aUnit) / G0,
     twr: this.thrustMax() / Math.max(g, 1e-30),
     landed: L.landed,
+    pad: false,
     rolling: !!L.rolling,
     air: airDensity(F, d - F.R),
     /** where on the world (its frame's ξ: the HUD's globe) */

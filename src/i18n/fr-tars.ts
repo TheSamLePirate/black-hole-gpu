@@ -1,7 +1,6 @@
 // French for the music, the voices and TARS (PLAN-TARS: audio/voice.ts, ui/subtitles.ts, game/callouts.ts,
 // the settings) — keyed by the English.
 export default {
-  RANGER: "RANGER",
   "MISSION CONTROL": "CONTRÔLE MISSION",
   COMPUTER: "ORDINATEUR",
   TOWER: "TOUR",

@@ -2,6 +2,8 @@
 
 *Écrit le 2026-10-18, sur `main` (`dd2e453c`). Inventaire fait le même jour (F-35, vaisseaux, console crew, réseau).*
 
+> **À faire, plus tard (Sam, 27 décembre 2026) : refaire le cockpit du Ranger** — [PLAN-COCKPIT](PLAN-COCKPIT.md), « K8 — À planifier ».
+
 Demande (2026-10-18) :
 - amener **le Ranger, le Lander et l'Endurance au niveau du F-35** : options, assistances, pilotes automatiques,
   **HUD spécialisés**, **UI spécialisées**, **la roue (Tab maintenu)** — tout le polish ;

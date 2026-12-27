@@ -43,9 +43,22 @@ export const TOOL_GROUPS = {
   },
   world: {
     // (his sub-agents and skills are his own ways of working: always sent — the e2e of his console found them missing)
-    tools: ["character", "offline_zones", "room", "mission", "weather_at", "machine_sheet", "kerr_bench", "loads", "lighthouses"],
+    tools: [
+      "character",
+      "offline_zones",
+      "room",
+      "mission",
+      "weather_at",
+      "machine_sheet",
+      "kerr_bench",
+      "loads",
+      "lighthouses",
+      "launch_pad",
+      "robot_arm",
+      "shuttle_television",
+    ],
     about:
-      "on foot (the explorer), the offline zones, the network room and its fleet, missions (listed, created, flown), the real weather anywhere at any date, the machine sheet a volunteer sends us, the Kerr Bench (the machine measured, its settings applied or removed), what the game is loading or compiling and the shader preparation (stopped on demand), the world's lighthouses (their lights, a card, found by name, looked at from the sea)",
+      "on foot (the explorer), the offline zones, the network room and its fleet, missions (listed, created, flown), the real weather anywhere at any date, the machine sheet a volunteer sends us, the Kerr Bench (the machine measured, its settings applied or removed), what the game is loading or compiling and the shader preparation (stopped on demand), the world's lighthouses (their lights, a card, found by name, looked at from the sea), the Space Shuttle's launch pads (its countdown, their towers and arms), its robot arm (Hubble approached, grappled, berthed, released)",
   },
 } as const;
 export type ToolGroup = keyof typeof TOOL_GROUPS;

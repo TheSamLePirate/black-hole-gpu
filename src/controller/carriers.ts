@@ -133,7 +133,7 @@ function carrierSpawn(
 
 function carrierClear(this: CameraController) {
   this.carriers = [];
-  setPlatforms("earth", []);
+  setPlatforms("earth", this.padPlatforms());
 }
 
 /** The carriers now: their poses at the scene's time, in the sea's height about us. */
@@ -203,7 +203,8 @@ export function escortsOf(sp: CarrierSpawn, P: CarrierPose, t: number, hs: numbe
 /** A frame of the carriers: their decks the gear's platforms; their radar source (friendly: their own). */
 function carrierStep(this: CameraController) {
   const list = this.carriers ?? [];
-  const pls: Platform[] = [];
+  // (the launch pads' with them — controller/launchpad.ts)
+  const pls: Platform[] = this.padPlatforms();
   for (const sp of list) {
     const D = deckOf(sp.kind);
     if (D) pls.push(platformOf(sp, D, () => this.seaHs ?? 1));

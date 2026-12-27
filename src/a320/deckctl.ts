@@ -30,6 +30,8 @@ export interface DeckHost {
   call(c: NasalCall): boolean;
   /** a property set by the deck: true if the game follows it (a light's switch, the parking brake…) */
   changed?(prop: string, value: number | string): boolean;
+  /** a control pressed, before its bindings: true if the game does it by itself (the Shuttle's keyboards, its displays' keys) */
+  pressed?(c: DeckControl): boolean;
 }
 
 /** the Nasal calls that make nothing the game shows (a cabin call): done, silently — core.pushbutton is the click's */
@@ -243,7 +245,7 @@ export class DeckControls {
     const c = this.mesh.controls[i]!;
     const acts = this.actionsFor(c, button);
     if (!acts.length) return null;
-    let live = false;
+    let live = button === 0 && !!this.host.pressed?.(c);
     const ups: DeckBinding[] = [];
     for (const a of acts) {
       live = runBindings(a.bindings, this.P, this.host, 1, button >= 3) || live;

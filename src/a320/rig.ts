@@ -65,9 +65,10 @@ export interface A320Mesh {
   lamps: RigLamp[];
 }
 
-export function parseA320(buf: ArrayBuffer): A320Mesh {
+/** A rigged craft's mesh (the A320's; the Shuttle's, magic "SHTL" — scripts/build-shuttle.py). */
+export function parseA320(buf: ArrayBuffer, want: "A320" | "SHTL" = "A320"): A320Mesh {
   const magic = new TextDecoder().decode(new Uint8Array(buf, 0, 4));
-  if (magic !== "A320") throw new Error("bad a320.bin");
+  if (magic !== want) throw new Error(`bad rigged mesh: ${magic}, not ${want}`);
   const [, nv, ni] = new Uint32Array(buf, 4, 3) as unknown as [number, number, number];
   const b = new Float32Array(buf, 16, 6);
   let off = 40;

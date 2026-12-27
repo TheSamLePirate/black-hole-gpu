@@ -6,7 +6,8 @@
 // scenery stands there). Their level: the median of the bare relief under them (the sites' own way — A7: the tiles carry
 // trees and roofs, the airfield's published height another datum), measured as they come, again at 5 and 20 s, then every
 // 10 s while near (the relief's finer tiles arriving — on kerr-mini later than 20 s: Toulon-Hyères's 05 kept at 14.6 m, the
-// coarse relief's, 12 m over the fine one's sea, 2 Dec 2026), left out of the grading while measured. The water's runways (seaplane bases):
+// coarse relief's, 12 m over the fine one's sea, 2 Dec 2026), left out of the grading while measured — never under the wheels of the craft
+// that lands or rolls on it (`runwaysHeldFor`). The water's runways (seaplane bases):
 // neither graded nor drawn. The game's own airfields (SITES) keep theirs.
 
 import { bodyFixedOf, groundRelief } from "../system/our-surface";
@@ -14,6 +15,7 @@ import { cartToGeodetic, WGS84_A, WGS84_F } from "../system/ellipsoid";
 import { EARTH_RUNWAYS, type RunwayFrame, runwayFrame, runwayLevelsMoved, setWorldRunways, SITES, type Site } from "../game/sites";
 import { type Airfield, fieldsNear, type Runway } from "./runways";
 import { geoidN } from "../system/geoid-grid";
+import { RUNWAY_GRADE, type V3 } from "../game/runway-grade";
 
 /** How far from the eye [m], how many at most (the shader's four nearest drawn of them; the gear's all). */
 const REACH = 25_000;
@@ -23,7 +25,9 @@ const SURFACE_FLAG: Record<string, number> = { paved: 0, grass: 1, dirt: 2, snow
 let lastAt = -1e9;
 let lastKey = "";
 /** each world runway's frame by its key, kept while it stays near (its level measured again as the relief comes) */
-const kept = new Map<string, { frame: RunwayFrame; born: number; measured: number; at?: number }>();
+const kept = new Map<string, Kept>();
+/** `own`: the level under its own length [m], before its airfield's strips that touch it share theirs (sharedLevels) */
+type Kept = { frame: RunwayFrame; born: number; measured: number; at?: number; own: number };
 
 /** (3 Dec 2026) After its first three measures, a runway's level measured again every this [ms] … */
 export const REMEASURE_MS = 10_000;
@@ -73,9 +77,11 @@ function frameOf(f: Airfield, w: Runway): RunwayFrame {
   return fr;
 }
 
-/** The level under a runway: the median of the bare relief at 11 points down its axis [m]. */
+/** The level under a runway: the median of the bare relief at 11 points down its axis [m] — its airfield's other strips not grading it
+ *  either: a neighbour's level read as the relief's, both kept a wrong one. */
 function measure(fr: RunwayFrame): number {
-  fr.world!.measuring = true;
+  const field = [fr, ...[...kept.values()].map((k) => k.frame).filter((f) => f !== fr && f.world!.field === fr.world!.field)];
+  for (const f of field) f.world!.measuring = true;
   const hs: number[] = [],
     raw: number[] = [];
   for (let k = 0; k <= 10; k++) {
@@ -87,7 +93,7 @@ function measure(fr: RunwayFrame): number {
     // (the level over the sea, as the grading takes it — terrain.ts earthHeightSampler —: the geoid taken off)
     hs.push(raw[k]! - geoidN(g.lat, g.lon));
   }
-  fr.world!.measuring = false;
+  for (const f of field) f.world!.measuring = false;
   // (no relief yet — the sea's 0 everywhere —: the published height kept)
   return raw.every((h) => h === 0) ? fr.elev : runwayLevelOf(hs, fr.world!.published ?? fr.elev);
 }
@@ -119,21 +125,22 @@ export function worldRunwaysUpdate(lat: number, lon: number, now: number, force 
   if (force) lastAt = -1e9;
   let changed = false;
   // (the levels measured again as the relief comes: at 5 and 20 s, then every 10 s — taken when they moved)
-  for (const k of kept.values())
-    if (measureDue(k.measured, k.born, k.at ?? k.born, now)) {
-      const was = k.frame.elev;
+  // (not under a craft that lands or rolls on it: measured when it has gone or stopped)
+  const due = [...kept.values()].filter((k) => measureDue(k.measured, k.born, k.at ?? k.born, now));
+  const held = due.length ? heldFields() : null;
+  for (const k of due)
+    if (!held!.has(k.frame.world!.field)) {
       const m = measure(k.frame);
       k.measured++;
       k.at = now;
       // (how many times measured, read by the tests that wait for the second — the finer relief's — rather than 21 s)
       k.frame.world!.measured = k.measured;
-      if (k.measured <= 2 || Math.abs(m - was) > REMEASURE_M) {
-        k.frame.elev = k.frame.site.elev = m;
+      if (k.measured <= 2 || Math.abs(m - k.own) > REMEASURE_M) {
+        k.own = m;
         changed = true;
-        // (a level moved: the near scene graded by the old one asked again — its trees, its buildings)
-        if (Math.abs(m - was) > REMEASURE_M) runwayLevelsMoved(k.frame, was, m);
       }
     }
+  if (changed) shareLevels(held!);
   if (now - lastAt < 1500) return changed;
   lastAt = now;
   const fields = fieldsNear(lat, lon, REACH, (f) => f.kind !== "seaplane" && f.kind !== "heliport" && f.runways.length > 0 && !siteNear(f));
@@ -149,14 +156,14 @@ export function worldRunwaysUpdate(lat: number, lon: number, now: number, force 
   const key = chosen.map((x) => keyOf(x.f, x.w)).join(",");
   if (key === lastKey) return changed;
   lastKey = key;
-  const next = new Map<string, { frame: RunwayFrame; born: number; measured: number }>();
+  const next = new Map<string, Kept>();
   for (const { f, w } of chosen) {
     const k = keyOf(f, w);
     const had = kept.get(k);
     if (had) next.set(k, had);
     else {
       const frame = frameOf(f, w);
-      next.set(k, { frame, born: now, measured: 0 });
+      next.set(k, { frame, born: now, measured: 0, own: frame.elev });
     }
   }
   kept.clear();
@@ -164,9 +171,95 @@ export function worldRunwaysUpdate(lat: number, lon: number, now: number, force 
   // (the new ones' levels: measured before they grade — their airfield's together, none grading the others' ground)
   const fresh = [...kept.values()].filter((v) => v.measured === 0 && v.born === now);
   setWorldRunways([...kept.values()].filter((v) => !fresh.includes(v)).map((v) => v.frame));
-  for (const v of fresh) v.frame.elev = v.frame.site.elev = measure(v.frame);
+  for (const v of fresh) v.frame.elev = v.frame.site.elev = v.own = measure(v.frame);
+  shareLevels(heldFields());
   setWorldRunways([...kept.values()].map((v) => v.frame));
   return true;
+}
+
+/** The craft an airfield's levels are held for, where it is on the Earth's axes [m] while it flies or rolls (null: at rest, or away —
+ *  controller/netcraft.ts `movingAt`, set once by main.ts). */
+let heldFor: (() => readonly number[] | null) | null = null;
+export function runwaysHeldFor(at: (() => readonly number[] | null) | null) {
+  heldFor = at;
+}
+/** The airfields whose runway that craft lands or rolls on: all their strips held — they cross, one's level is the others' ground. */
+function heldFields(): Set<string> {
+  const p = heldFor?.();
+  const out = new Set<string>();
+  if (p) for (const k of kept.values()) if (overRunway(k.frame, p)) out.add(k.frame.world!.field);
+  return out;
+}
+/** Held within this of a runway's ends [m], aside of its edge [m], over its level [m]: the flare and the roll, a balked landing */
+export const HELD = { along: 2500, across: 150, over: 150 };
+
+/**
+ * Is a point of the Earth (`p`, its axes [m]) over a runway or about to be? The level measured there again would move the ground under the
+ * wheels: 18 m down as the Shuttle touched White Sands, its gear broken (26 Dec 2026, the relief's finer tiles come during its final).
+ */
+export function overRunway(f: RunwayFrame, p: readonly number[]): boolean {
+  const d = [0, 1, 2].map((i) => p[i]! - f.origin[i]!);
+  const on = (u: readonly number[]) => d[0]! * u[0]! + d[1]! * u[1]! + d[2]! * u[2]!;
+  const a = on(f.along);
+  if (a < -HELD.along || a > f.len + HELD.along || Math.abs(on(f.across)) > f.halfWidth + HELD.across) return false;
+  const g = cartToGeodetic(WGS84_A, WGS84_F, [p[0]!, p[1]!, p[2]!]);
+  return g.h - geoidN(g.lat, g.lon) - f.elev < HELD.over;
+}
+
+/** The least distance [m] between two runways' axes, each run on by what its grading levels past its ends (runway-grade.ts). */
+function axesApart(a: RunwayFrame, b: RunwayFrame): number {
+  const on = RUNWAY_GRADE.levelPast + RUNWAY_GRADE.levelEase;
+  const end = (f: RunwayFrame, s: number) => f.origin.map((v, i) => v + f.along[i]! * s) as V3;
+  const [p, q] = [end(a, -on), end(b, -on)];
+  const [la, lb] = [a.len + 2 * on, b.len + 2 * on];
+  const w = p.map((v, i) => v - q[i]!) as V3;
+  const dot = (u: V3, v: V3) => u[0] * v[0] + u[1] * v[1] + u[2] * v[2];
+  const c = dot(a.along, b.along),
+    d = dot(a.along, w),
+    e = dot(b.along, w),
+    k = 1 - c * c;
+  const clampTo = (x: number, l: number) => Math.min(Math.max(x, 0), l);
+  // (the nearest point of one axis, then of the other from it, then back: two segments in a plane)
+  let s = clampTo(k > 1e-6 ? (c * e - d) / k : la / 2, la);
+  const t = clampTo(e + c * s, lb);
+  s = clampTo(c * t - d, la);
+  return Math.hypot(...w.map((v, i) => v + a.along[i]! * s - b.along[i]! * t));
+}
+
+/**
+ * The runways of an airfield whose levelled grounds meet — they cross, or run side by side — share one level: their own, each by its
+ * length. Each at its own, the ground stepped where they cross: 15 m at White Sands, the Shuttle's gear broken on the edge of the other
+ * strip (26 Dec 2026). The strips far apart keep theirs (Roissy's two pairs). `levels`: the level each comes to, in their order.
+ */
+export function sharedLevels(strips: readonly { frame: RunwayFrame; own: number }[]): number[] {
+  const group = strips.map((_, i) => i);
+  const root = (i: number): number => (group[i] === i ? i : root(group[i]!));
+  // (a real runway's ground levelled to its half width and 100 m, eased over 200)
+  const meet = (a: RunwayFrame, b: RunwayFrame) => a.world?.field === b.world?.field && axesApart(a, b) < a.halfWidth + b.halfWidth + 600;
+  for (let i = 0; i < strips.length; i++)
+    for (let j = 0; j < i; j++) if (meet(strips[i]!.frame, strips[j]!.frame)) group[root(i)] = root(j);
+  return strips.map((s, i) => {
+    let sum = 0,
+      len = 0;
+    for (let j = 0; j < strips.length; j++)
+      if (root(j) === root(i)) {
+        sum += strips[j]!.own * strips[j]!.frame.len;
+        len += strips[j]!.frame.len;
+      }
+    return len === s.frame.len ? s.own : Math.round((10 * sum) / len) / 10;
+  });
+}
+/** The kept runways brought to their shared levels, but an airfield's `held`. */
+function shareLevels(held: ReadonlySet<string>) {
+  const all = [...kept.values()];
+  sharedLevels(all).forEach((m, i) => {
+    const f = all[i]!.frame;
+    const was = f.elev;
+    if (m === was || held.has(f.world!.field)) return;
+    f.elev = f.site.elev = m;
+    // (a level moved: the near scene graded by the old one asked again — its trees, its buildings)
+    if (Math.abs(m - was) > REMEASURE_M) runwayLevelsMoved(f, was, m);
+  });
 }
 
 /** The world's runways graded now (tests, the API). */

@@ -10,7 +10,7 @@ import {
   spaceMissionFromHash,
   spaceMissionToHash,
 } from "../src/game/spacemissions";
-import fr from "../src/i18n/fr-spacemissions";
+import { FRENCH } from "../src/i18n";
 
 // PLAN-VAISSEAUX X11: the spacecraft's missions — the library and the Interstellar campaign (each chapter opened by
 // the one before), their texts in French; in flight, the Moon landing's objectives in their order, a failure injected
@@ -30,9 +30,9 @@ globalThis.localStorage = {
   clear: () => mem.clear(),
 } as unknown as Storage;
 
-test("five library missions, seven chapters in their order, each opened by the one before; every text in French", () => {
-  expect(SPACE_MISSIONS.length).toBe(12);
-  expect(new Set(SPACE_MISSIONS.map((m) => m.id)).size).toBe(12);
+test("nine library missions, seven chapters in their order, each opened by the one before; every text in French", () => {
+  expect(SPACE_MISSIONS.length).toBe(17);
+  expect(new Set(SPACE_MISSIONS.map((m) => m.id)).size).toBe(17);
   expect(CAMPAIGN.map((m) => m.chapter)).toEqual([1, 2, 3, 4, 5, 6, 7]);
   expect(chapterOpen(CAMPAIGN[0]!, 0)).toBe(true);
   expect(chapterOpen(CAMPAIGN[1]!, 0)).toBe(false);
@@ -41,7 +41,7 @@ test("five library missions, seven chapters in their order, each opened by the o
   expect(chapterOpen(SPACE_MISSIONS.find((m) => m.id === "iss")!, 0)).toBe(true);
   for (const M of SPACE_MISSIONS) {
     expect(M.objectives.length).toBeGreaterThan(0);
-    for (const s of [M.title, M.brief, ...M.objectives.map((o) => o.text!)]) expect(fr[s as keyof typeof fr]).toBeTruthy();
+    for (const s of [M.title, M.brief, ...M.objectives.map((o) => o.text!)]) expect([s, FRENCH.has(s)]).toEqual([s, true]);
   }
 });
 

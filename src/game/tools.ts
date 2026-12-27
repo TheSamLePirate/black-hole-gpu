@@ -19,6 +19,7 @@ import { runwaySitesNear, siteByName, worldSite } from "../world/fieldsite";
 import { fieldByCode } from "../world/runways";
 import { pushbackPath, standOf, standPlace } from "./airportnet";
 import { loadAirportNet } from "./airportfetch";
+import { sightLook } from "../controller/rdvcine";
 import { worldRunwaysUpdate } from "../world/runways3d";
 import { fleet } from "../fleet";
 import { VESSEL_IDS } from "../vessels";
@@ -35,7 +36,7 @@ import { millerTrains, MW_HEIGHT } from "../terrain";
 import { BODY_NAMES } from "../targeting";
 import { bodyAxes, EPOCH_DATE, M_METRES, M_SECONDS, SOLAR_BODIES, solarBody, solarState, spinVector, utcOf } from "../system/solar";
 import { bodyFixedOf, fromBodyFixed, GEAR, gearHeight, groundVelocity, solidBody, toBodyFixed } from "../system/our-surface";
-import { EARTH_RUNWAYS, RUNWAY_LENGTH, runwayDesignation, runwayFrame, SITES, type Site } from "./sites";
+import { EARTH_RUNWAYS, RUNWAY_LENGTH, runwayDesignation, runwayFrame, SITES, type Site, siteNamed } from "./sites";
 import { cartToGeodetic, geodeticToCart, WGS84_A, WGS84_F } from "../system/ellipsoid";
 import { ourState, soiOf } from "../system/our-side";
 import { GARGANTUA_SYSTEM } from "../system/bodies";
@@ -96,6 +97,34 @@ const nameOf = (id: string) =>
 export const dateOf = (t: number) => new Date(EPOCH_DATE + t * M_SECONDS * 1e3);
 export const fmtDate = (t: number) => dateOf(t).toISOString().slice(0, 16).replace("T", " ");
 
+/**
+ * The craft in flight kept over the same ground as the clock is set to another time: at the same height, its attitude and its motion over
+ * the turning ground the same — the hour changed, the flight does not: the Earth turned under a craft carried in space, 50 m over the sea it
+ * met the water. The Space Shuttle's climb with it: its orbit's plane, its pieces let go (ascentTurned). Read at t0, then put at t1.
+ */
+export function overGround(c: CameraController, ref: string, t0: number): ((t1: number) => void) | null {
+  const p = c.activePoseNow();
+  const camAx = c.camAxesHome();
+  if (!p || !camAx) return null;
+  const A0 = bodyAxes(solarBody(ref)!, t0);
+  const fixed = (v: readonly number[]): V3 => [0, 1, 2].map((k) => v[0]! * A0[k]![0]! + v[1]! * A0[k]![1]! + v[2]! * A0[k]![2]!) as V3;
+  const q = toBodyFixed(ref, p.X as V3, t0);
+  const gv0 = groundVelocity(ref, p.X as V3, t0);
+  const vRel = fixed([0, 1, 2].map((i) => p.V[i]! - gv0[i]!));
+  const fwd = fixed(camAx[2]),
+    up = fixed(camAx[1]);
+  return (t1) => {
+    const A1 = bodyAxes(solarBody(ref)!, t1);
+    const home = (v: V3): V3 => [0, 1, 2].map((i) => v[0] * A1[0]![i]! + v[1] * A1[1]![i]! + v[2] * A1[2]![i]!) as V3;
+    const X = fromBodyFixed(ref, q, t1) as V3;
+    const gv1 = groundVelocity(ref, X, t1);
+    const hv = home(vRel);
+    setHomePose(c.s, X, home(fwd), home(up), [0, 1, 2].map((i) => gv1[i]! + hv[i]!) as V3);
+    c.s.anchor = "wormhole";
+    if (ref === "earth") c.ascentTurned((v) => home(fixed(v)));
+  };
+}
+
 export class GameTools {
   readonly log = gameLog;
   private errors: string[] = [];
@@ -125,6 +154,7 @@ export class GameTools {
       "soi()                         the sphere of influence the ship is in, and the chain of its primaries",
       "orbit(body, {altKm, peKm, apKm, inc, raan, argPe, nu, retrograde})   put the Ranger in orbit",
       "land(body, lat, lon)          put it on the ground (our solid bodies)",
+      "pad('place'|'start'|'hold'|'recycle'|'rss-close'|…, {pad, from})   the Space Shuttle on its launch pad (39A, 39B), its count, its towers, its climb to orbit",
       "walk(body, lat, lon)          on foot: the ship landed there, the astronaut out beside it (third person)",
       "near(body, {altKm, rM})       beside a body at rest (the hover autopilot holds it there)",
       "hoverOver(body, lat, lon, altKm)   over a place of a ground, at rest over it, hovering (G lands it); a giant's: over its 1 bar level",
@@ -283,6 +313,52 @@ export class GameTools {
     this.log.add("place", p.note, this.ctx.time());
     this.ctx.toast(p.note);
     return p.note;
+  }
+
+  /**
+   * The Space Shuttle's launch pads (controller/launchpad.ts): `place` it on one (`pad`: "lc39a", "lc39b"), run the count (`start` from
+   * `from` seconds before the lift-off, `hold`, `resume`, `recycle`), send a tower or an arm, the floodlights; without an order, the
+   * pad's state (padNow). An order's answer: what it says, and the state after it.
+   */
+  pad(what?: import("../controller/launchpad").PadDo, o: { pad?: string; from?: number } = {}) {
+    const c = this.ctx.camera;
+    if (!what) return { said: "", ...c.padNow() };
+    const said = c.padDo(what, o);
+    return { said, ...c.padNow() };
+  }
+
+  /**
+   * The Space Shuttle's robot arm and what it handles (controller/arm.ts): an order — `deploy`, `stow`, `approach`, `grapple`, `raise`, `release`,
+   * `berth`, `hands`, `snare`, `brakes`, `power`, `halt` —, or the axes its hand moves along (`ship`, `end`, `joint` with which); without one,
+   * its state (armInfo). An order's answer: what it says, and the state after it.
+   */
+  arm(what?: import("../controller/arm").ArmOrder | import("../shuttle/armdrive").ArmMode, joint?: number) {
+    const c = this.ctx.camera;
+    if (!what) return { said: "", ...c.armInfo() };
+    const said = what === "ship" || what === "end" || what === "joint" ? c.armSetMode(what, joint) : c.armOrder(what);
+    return { said, ...c.armInfo() };
+  }
+
+  /** The Space Shuttle's television (src/shuttle/cctv.ts): a camera put on a monitor of its aft station (1, 2) — `auto`, the bay's `A` `B` `C`
+   *  `D`, `elbow`, `wrist`, `centre` —; without one, what both show. */
+  television(monitor?: 1 | 2, camera?: import("../shuttle/cctv").CctvSource) {
+    const c = this.ctx.camera;
+    const said = monitor && camera ? c.tvSelect(monitor, camera) : "";
+    return { said, monitors: [...c.arm.tv] };
+  }
+  /** The Space Shuttle's backup computer: engaged (true) — it flies, the four primaries stop —, disengaged (false: on orbit, a primary loaded
+   *  again); without it, how the five stand. A failure of one: `__bh.camera.systemsFail("gpc")`, of the four together: `"gpcSet"`. */
+  backup(on?: boolean) {
+    const c = this.ctx.camera;
+    const said = on === undefined ? "" : c.orbiterBackup(on);
+    return { said, ...c.orbiterInfo()?.computers };
+  }
+  /** The Space Shuttle's optical alignment sight (src/shuttle/sight.ts): the eye behind it, overhead along the docking axis (« aft ») or by the
+   *  commander's window along the nose (« fwd »); « off »: put out. */
+  sight(at: import("../shuttle/sight").SightMount | "off" = "aft") {
+    const c = this.ctx.camera;
+    const said = sightLook(c, at);
+    return { said, on: c.arm.sight.on, mount: c.arm.sight.mount };
   }
 
   /**
@@ -574,6 +650,11 @@ export class GameTools {
     const pose = u === "ours" ? ourOrbitPose({ body, ...o }, t) : theirOrbitPose({ body, ...o }, t, s.spin, s.massSolar);
     const note = this.placeAt(pose);
     if (s.target === body) this.target(u === "ours" && body !== "sun" ? "sun" : "hole");
+    // (its gear stowed, as flyAt's: placed there from a runway, it orbited with its wheels out — the Shuttle's cannot be raised)
+    const c = this.ctx.camera;
+    c.gearInit = true;
+    c.gearDown = false;
+    c.gearExt = 0;
     return note;
   }
 
@@ -766,28 +847,10 @@ export class GameTools {
       if (st.side === "ours" && st.soi) {
         const p = c.activePoseNow();
         const camAx = c.camAxesHome();
-        // (near a world's ground — in its air, under 100 km —: kept over the same ground, at the same height, its
-        // attitude and its motion over the turning ground the same — the hour changed, the flight does not: the Earth
-        // turned under a craft carried in space, 50 m over the sea it met the water)
-        if (p && camAx && solidBody(st.soi) && st.altKm < 100) {
-          const ref = st.soi;
-          const A0 = bodyAxes(solarBody(ref)!, t0);
-          const fixed = (v: readonly number[]): V3 =>
-            [0, 1, 2].map((k) => v[0]! * A0[k]![0]! + v[1]! * A0[k]![1]! + v[2]! * A0[k]![2]!) as V3;
-          const q = toBodyFixed(ref, p.X as V3, t0);
-          const gv0 = groundVelocity(ref, p.X as V3, t0);
-          const vRel = fixed([0, 1, 2].map((i) => p.V[i]! - gv0[i]!));
-          const fwd = fixed(camAx[2]),
-            up = fixed(camAx[1]);
-          carry = () => {
-            const A1 = bodyAxes(solarBody(ref)!, t1);
-            const home = (v: V3): V3 => [0, 1, 2].map((i) => v[0] * A1[0]![i]! + v[1] * A1[1]![i]! + v[2] * A1[2]![i]!) as V3;
-            const X = fromBodyFixed(ref, q, t1) as V3;
-            const gv1 = groundVelocity(ref, X, t1);
-            const hv = home(vRel);
-            setHomePose(s, X, home(fwd), home(up), [0, 1, 2].map((i) => gv1[i]! + hv[i]!) as V3);
-            s.anchor = "wormhole";
-          };
+        // (near a world's ground, or climbing from it: with the ground)
+        if (p && camAx && solidBody(st.soi) && (st.altKm < 100 || c.ascent)) {
+          const over = overGround(c, st.soi, t0);
+          carry = over && (() => over(t1));
         } else if (p && Math.hypot(...p.X) > 3 * mouth(s).rGlue) {
           // (by the mouth — within a few of its gluing radii —: kept against it, the home frame's origin)
           const a = ourState(st.soi, t0),
@@ -1052,9 +1115,7 @@ export class GameTools {
     // none saved, none: the last flight's kept graded a Lander at Kennedy on its distance to Le Bourget)
     // (a save from before 2 Nov 2026 names Kourou's and Tanegashima's sites by their former names: their place's first word)
     const named = save.ship.entrySite;
-    const site = named
-      ? (SITES.find((q) => q.name === named) ?? SITES.find((q) => q.name.split(/[ ,–]/)[0] === named.split(/[ ,–]/)[0]))
-      : undefined;
+    const site = named ? (siteNamed(named) ?? SITES.find((q) => q.name.split(/[ ,–]/)[0] === named.split(/[ ,–]/)[0])) : undefined;
     c.entrySite = site ?? null;
     // (the flight plan: kept, its guidance off — engaged again by the pilot)
     const rt = save.ship.route;

@@ -4,6 +4,7 @@
 // controls. Out of main.ts's loop (13 Nov 2026), as it was there — each frame's `frame({ pil, info, status, dt })` —, this module
 // owning the state only it reads (the last jet inputs, the A320's display set, the PCD's pending regions and pace).
 
+import { armProps } from "../controller/arm";
 import { DuSet } from "../a320/du";
 import { type DuData, duData } from "../a320/du/data";
 import { type DeckGame, deckExterior, deckSync } from "../a320/deckgame";
@@ -13,6 +14,13 @@ import type { Frost, Wiper } from "../a320/glass";
 import type { Mcdu } from "../a320/mcdu/mcdu";
 import type { A320Poser } from "../a320/pose";
 import type { Props } from "../a320/rig";
+import { majorMode, type ShuttleDeck } from "../shuttle/deck";
+import { tvScene } from "../controller/arm";
+import { type CctvKnobs, cctvKnobs, MONITORS_AT } from "../shuttle/cctv";
+import { flapPercent, ShuttleDu } from "../shuttle/du";
+import { medsData } from "../shuttle/du/data";
+import type { MedsPages } from "../shuttle/du/pages";
+import { ShuttlePoser } from "../shuttle/pose";
 import { tugVehicle } from "../a320/services";
 import { poseData } from "../cockpit/controls";
 import type { Chrono } from "../cockpit/chrono";
@@ -54,6 +62,10 @@ export interface CraftFeedDeps {
   a320GlassSim: { wipers: [Wiper, Wiper]; frost: Frost };
   a320Mcdus: () => [Mcdu, Mcdu];
   deckPoser: DeckPoser;
+  shuttleDeck: ShuttleDeck;
+  /** its displays' pages, its controls (made at its first look) */
+  shuttlePages: MedsPages;
+  shuttleDeckCtl: () => DeckControls | null;
   deckGame: DeckGame;
   deckMarker: { el: HTMLElement; at: [number, number, number] | null };
   /** the deck's controls (made at the deck's first look) */
@@ -77,6 +89,8 @@ export interface FilmScreens {
 export class CraftFeed {
   /** the F-35's pose inputs last given (the replay's, the tests') */
   jetIn: JetInputs | null = null;
+  /** the Shuttle's displays, made at its deck's first draw */
+  private shuttleDu: ShuttleDu | null = null;
   /** the A320's display units, made at the deck's first draw */
   private duSet: DuSet | null = null;
   /** the F-35's PCD: its fonts readied once; its changed regions waiting for their upload, the last upload's time */
@@ -87,6 +101,10 @@ export class CraftFeed {
   private pcdRev = -1;
   /** the A320's displays' data given this frame (null: not drawn) — a recording's */
   duIn: DuData | null = null;
+  /** the Shuttle's moving parts */
+  private shuttlePoser = new ShuttlePoser();
+  /** the flight they are of */
+  private shuttleOf: unknown = null;
 
   constructor(private d: CraftFeedDeps) {}
 
@@ -174,6 +192,8 @@ export class CraftFeed {
             comp: legs.map((L, k) => Math.min(Math.max(gl?.[k]?.comp ?? 0, 0), L.stroke)),
           };
         }
+        // (the game paused: the crafts' surfaces where they were — on, they ran to the last command's stop)
+        const moving = settings.animate ? dt : 0;
         // (the F-35's moving parts: its control surfaces as its flight controls move them, its gear, its
         // nozzle, its canopy — src/f35/pose.ts)
         if (settings.vessel === "f35") {
@@ -185,7 +205,7 @@ export class CraftFeed {
           const speed = status?.speed ?? 0;
           renderer.jetPose = jetPoser.step(
             (this.jetIn = {
-              dt,
+              dt: moving,
               // (the pilot's: the roll left-positive — pilot.ts —; here right-positive)
               torque: th ? [th.torque[0], th.torque[1], -th.torque[2]] : [0, 0, 0],
               rates: ((r) => [camera.pilot.omega[0] / r[0], camera.pilot.omega[1] / r[1], -camera.pilot.omega[2] / r[2]])(
@@ -210,6 +230,95 @@ export class CraftFeed {
           // (another player followed: his surfaces, his gear, his nozzle — ui/netsession.ts)
           if (netSession.followJet) renderer.jetPose = netSession.followJet;
         } else this.jetIn = null;
+        // (the Shuttle's: its elevons, its rudder opened as the speed brake, its gear, its payload bay — src/shuttle/pose.ts)
+        if (settings.vessel === "shuttle") {
+          const th = renderer.shipThrust;
+          // (its surfaces in the air only: in orbit its thrusters turn it)
+          const air = (camera.airFlight.last?.out.q ?? 0) > 50 ? 1 : 0;
+          // (another flight: its bay as it begins, not seen opening)
+          if (this.shuttleOf !== camera.orbiter) {
+            this.shuttleOf = camera.orbiter;
+            this.shuttlePoser = new ShuttlePoser();
+            this.shuttlePoser.bay = camera.shuttleBay ? 1 : 0;
+          }
+          renderer.shuttlePose = this.shuttlePoser.step({
+            dt: moving,
+            trim: air * (camera.airFlight.last?.out.trim?.elevon ?? 0),
+            pitch: air * (th?.torque[0] ?? 0),
+            // (the pilot's roll left-positive — pilot.ts —; here right-positive)
+            roll: -air * (th?.torque[2] ?? 0),
+            speedBrake: camera.shuttle.brake,
+            bodyFlap: camera.shuttle.flap ?? 0,
+            gear: camera.gearExt,
+            bayDoors: camera.shuttleBay ? 1 : 0,
+            bayAt: camera.arm.bay,
+            arm: armProps(camera.arm.state),
+            antenna: camera.orbiter.state.doors.ku,
+            // (out from 300 m of the station to the latches)
+            ring: camera.shuttleBay && !camera.docked && camera.dockInfo?.own === "shuttle" && camera.dockInfo.range < 300,
+            groundSpeed: status?.speed ?? 0,
+            onGround: !!camera.gearLast && camera.gearLast.contact > 0,
+          });
+          renderer.shuttlePose.chute = camera.shuttle.trail;
+          // (its flight deck, from inside — src/shuttle/deck.ts)
+          const inside = settings.shipMount === "cockpit" || settings.shipMount === "cabin";
+          const deckMesh = renderer.ship.deckOf("shuttle");
+          if (deckMesh) this.d.shuttleDeck.load(deckMesh);
+          const tq = th?.torque ?? [0, 0, 0];
+          const out = camera.airFlight.last?.out;
+          renderer.shuttleDeck = inside
+            ? this.d.shuttleDeck.step({
+                stick: [tq[0]!, -tq[2]!],
+                pedals: tq[1]!,
+                throttle: camera.pilot.throttle,
+                gear: camera.gearDown ? 1 : 0,
+                mode: majorMode({
+                  inAir: (out?.q ?? 0) > 50 || !!camera.gearLast?.contact || !!camera.rolling || !!camera.ourLanded,
+                  mach: out?.mach ?? 0,
+                  deorbit: camera.entryRun?.phase ?? null,
+                  climb: camera.pads.on ? "pad" : (camera.ascentNow()?.stage ?? null),
+                  rtls: camera.orbiter.rtls,
+                }),
+                mach: out?.mach ?? 0,
+                q: out?.q ?? 0,
+              })
+            : null;
+          // (the control under the pointer lit; its displays, drawn while it is seen — src/shuttle/du)
+          const ctl = this.d.shuttleDeckCtl();
+          const hc = renderer.shuttleDeck && ctl ? ctl.control(ctl.focus) : null;
+          renderer.ship.deckHover = hc && deckMesh ? hc.objects.map((o) => deckMesh.objects.indexOf(o)).filter((k) => k >= 0) : null;
+          if (renderer.shuttleDeck && deckMesh && renderer.ship.deckMats) {
+            if (this.shuttleDu && this.shuttleDu.atlas !== renderer.ship.duAtlas) this.shuttleDu = null;
+            this.shuttleDu ??= renderer.shuttleDu = new ShuttleDu(deckMesh.screens, deckMesh.strips, renderer.ship.duAtlas);
+            const F = renderer.shuttlePose.props;
+            const deg = (k: string) => Number(F[`fdm/jsbsim/fcs/${k}`] ?? 0);
+            const O = status?.orbit;
+            const data = medsData(camera, settings, renderer.shuttleDeck, this.d.shuttlePages, dateOf(sim.time), {
+              mode: Number(renderer.shuttleDeck["fdm/jsbsim/systems/dps/major-mode"]),
+              elevon: [deg("inboard-elevon-left-pos-deg"), deg("inboard-elevon-right-pos-deg")],
+              flap: flapPercent(deg("bodyflap-pos-rad")),
+              rudder: deg("rudder-pos-deg"),
+              brakeCmd: camera.airBrake,
+              orbit: O && Number.isFinite(O.apKm) ? { ha: O.apKm / 1.852, hp: O.peKm / 1.852 } : null,
+            });
+            renderer.ship.updateDu(this.shuttleDu.frame(performance.now() / 1000, data));
+            // (its television: the aft station's two monitors — src/shuttle/cctv.ts)
+            const { TV1, TV2 } = deckMesh.screens;
+            const P = renderer.shuttleDeck;
+            renderer.shuttleTv =
+              TV1 && TV2 && settings.shipMount === "cabin" && data
+                ? {
+                    scene: tvScene(camera),
+                    knobs: [0, 1].map((k) => {
+                      const K = cctvKnobs(P, k as 0 | 1);
+                      return { ...K, power: K.power && data.power.main.some((v) => v > 24) };
+                    }) as [CctvKnobs, CctvKnobs],
+                    cells: [TV1, TV2],
+                    at: MONITORS_AT,
+                  }
+                : null;
+          } else renderer.shuttleTv = null;
+        }
         // (the A320's: its surfaces as its flight controls move them, its slats and flaps by configuration, its
         // spoilers, its gear and doors, its fans, its lights — src/a320/pose.ts)
         if (settings.vessel === "a320") {
@@ -227,7 +336,7 @@ export class CraftFeed {
           const n1s: [number, number] = F ? [F.engines[0].n1, F.engines[1].n1] : [0, 0];
           const deckOut = deckExterior(deckPoser.props);
           renderer.a320Pose = a320Poser.step({
-            dt,
+            dt: moving,
             pitch: cmd(0, 1),
             yaw: cmd(1, 1),
             // (the pilot's roll left-positive — pilot.ts —; here right-positive)

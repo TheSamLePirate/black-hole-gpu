@@ -153,8 +153,9 @@ export interface FlightContext {
    *  the hold given free (antigravity: no engine, no propellant) */
   sf?: { beta: V3; ff: V3; nose: V3; up: V3; free: V3 } | null;
   /** the entry autopilot: the attitude it holds (local: the nose, the ship's top) and the throttle it
-   *  asks once the nose is on (the deorbit's burn) */
-  att?: { nose: V3; up: V3; throttle?: number } | null;
+   *  asks once the nose is on (the deorbit's burn); `burn`: the nose's way is a burn's — the thrust goes there —; `rate`: that
+   *  attitude's own turn, flown ahead (the ship's axes, the pilot's signs [rad/s]) */
+  att?: { nose: V3; up: V3; throttle?: number; burn?: boolean; rate?: V3 } | null;
   /** executing a manoeuvre node: the burn's direction (local) and the throttle wanted once aligned;
    *  far: the burn is still far off (an attitude hold may point the nose meanwhile) */
   burn?: { dir: V3; throttle: number; far?: boolean } | null;
@@ -173,6 +174,8 @@ export interface FlightContext {
   /** the engines' thrust now as a share of `thrust` (the A320's FADEC — src/a320/fcs.ts —: its own spooling;
    *  reversed < 0) — none: the throttle's, lagged by spoolK */
   engineNow?: number;
+  /** its push is off its nose and a burn is flown on the push, thrusters or not: the Shuttle's main engines, 14° under it */
+  canted?: boolean;
   /** the thrust's direction on the ship's axes (x left, y up, z the nose; unit) — none: along the nose (the
    *  F-35B's swivelling nozzle and lift fan: controller/stovl.ts) */
   thrustDir?: V3;
@@ -181,6 +184,11 @@ export interface FlightContext {
   vtol?: { nose: V3; up: V3; throttle: number };
   /** the RCS translation's share (0: none — an aircraft's turbofan has no thrusters to slide it) */
   rcs?: number;
+  /** a craft with real thrusters (the Shuttle's 44 — controller/shuttleprop.ts): the most each way along its axes (x left, y up,
+   *  z nose) [c²/M], in the place of a share of the main engine's; its engines' thrust off its nose (`thrustDir`): a burn points the
+   *  thrust, not the nose; `hold`: the rates its stabiliser holds, the stick let go (pitch, yaw, roll left [rad/s]) (`turn`: the angular acceleration they give about each axis, beside the surfaces' [rad/s²]; `band`: the error in rate they leave
+   *  alone — past it they fire until it is gone, as the real autopilot's phase plane [rad/s]; `slack`: the yaw left so far off [rad]) */
+  jets?: { pos: V3; neg: V3; hold: V3; turn: V3; band: number; slack?: number } | null;
   /** the battery flat (game/systems.ts): the reaction wheels and the thrusters dead */
   wheelsOff?: boolean;
   /** an attitude reference drifting (an IMU failing): the rates the holds and the SAS fly without knowing [rad/s] */
@@ -369,7 +377,22 @@ export class FlightComputer {
   /** what fired last step (the sound follows it): the main engine's throttle as applied, the RCS
    *  (fraction of its authority, the push sideways in the ship's frame: + to its right), the
    *  attitude effort (angular acceleration / the most the wheels give, 0…1) */
-  fired = { throttle: 0, rcs: 0, rcsSide: 0, turn: 0, yaw: 0, at: 0, force: [0, 0, 0] as V3, torque: [0, 0, 0] as V3 };
+  fired = {
+    throttle: 0,
+    rcs: 0,
+    rcsSide: 0,
+    turn: 0,
+    yaw: 0,
+    at: 0,
+    force: [0, 0, 0] as V3,
+    torque: [0, 0, 0] as V3,
+    /** each jet's own level (vessels.ts jets' order) when the craft reckons them (the Shuttle), null: from the push and the turn asked */
+    levels: null as Float32Array | null,
+    /** the turning its real thrusters did, a share of the most they give about each axis (the Shuttle's) */
+    turns: [0, 0, 0] as V3,
+  };
+  /** its real thrusters firing about each axis (their band left, not yet stopped) */
+  private jetOn = [false, false, false];
 
   /**
    * A new flight: nothing of the last one's motion or laws carried — the ship's body rates, the engine's
@@ -391,7 +414,19 @@ export class FlightComputer {
     this.nInt = 0;
     this.airbus.reset();
     this.airbusOut = null;
-    this.fired = { throttle: 0, rcs: 0, rcsSide: 0, turn: 0, yaw: 0, at: 0, force: [0, 0, 0], torque: [0, 0, 0] };
+    this.fired = {
+      throttle: 0,
+      rcs: 0,
+      rcsSide: 0,
+      turn: 0,
+      yaw: 0,
+      at: 0,
+      force: [0, 0, 0],
+      torque: [0, 0, 0],
+      levels: null,
+      turns: [0, 0, 0],
+    };
+    this.jetOn = [false, false, false];
   }
 
   /** (assisted, a hold is the pilot's way to follow the cue: the autopilot kept, and kept by it) */
@@ -405,6 +440,9 @@ export class FlightComputer {
     if (this.auto === "none") this.throttle = 0;
     else if (!this.assist) this.hold = "none";
   }
+
+  /** the way its burns push, on the ship's axes: its nose's, or its canted engines' — what a hold and a burn lay on their direction */
+  pushes: V3 = [0, 0, 1];
 
   step(c: FlightContext, inp: PilotInput): FlightOutput {
     const { dt, S } = c;
@@ -428,6 +466,45 @@ export class FlightComputer {
       const hl = len(hz) || 1;
       return add(scale(hz, Math.cos(GEAR_PITCH_MAX) / hl), scale(u, Math.sin(GEAR_PITCH_MAX)));
     };
+    // (the thrust off the nose — the Shuttle's engines, 15° under it —: a burn's way for the thrust, the nose and the top that give it)
+    const tdC = c.thrustDir ? add(add(scale(X, c.thrustDir[0]), scale(Y, c.thrustDir[1])), scale(Z, c.thrustDir[2])) : null;
+    const T0 = (c.jets || c.canted) && tdC ? tdC : null;
+    this.pushes = T0 ? c.thrustDir! : [0, 0, 1];
+    let burnC: V3 | null = null;
+    const aim = (dir: V3, top: V3 | null): { point: V3; up: V3 | null } => {
+      burnC = dir;
+      if (!T0) return { point: dir, up: top };
+      const across = (v: V3, d: V3): V3 => {
+        const p = add(v, scale(d, -dot(v, d)));
+        const l = len(p);
+        return l > 0.05 ? scale(p, 1 / l) : [0, 0, 0];
+      };
+      const a1 = across(Y, T0),
+        a2 = cross(T0, a1);
+      let b1 = across(top ?? (this.rollAlign ? this.levelUp(c, toC, dir) : null) ?? Y, dir);
+      if (len(b1) < 0.5) b1 = across(Y, dir);
+      if (len(b1) < 0.5) b1 = across(Z, dir);
+      const b2 = cross(dir, b1);
+      const turned = (v: V3): V3 => add(add(scale(dir, dot(v, T0)), scale(b1, dot(v, a1))), scale(b2, dot(v, a2)));
+      return { point: turned(Z), up: turned(Y) };
+    };
+    /** how well the thrust is on the burn (the cosine) */
+    const onBurn = (dir: V3) => (c.snap ? 1 : dot(T0 ?? Z, dir));
+    // the thrusters' reach: a share of the main engine's, or each axis' own
+    const reach = c.jets ? Math.min(...c.jets.pos, ...c.jets.neg) : TUNING.rcs * c.thrust * (c.rcs ?? 1);
+    const limit = (v: V3): V3 => {
+      if (!c.jets) {
+        const a = len(v);
+        return a > reach ? scale(v, reach / a) : v;
+      }
+      const J = c.jets;
+      let k = 1;
+      body(v).forEach((x, i) => {
+        const m = (x > 0 ? J.pos : J.neg)[i]!;
+        if (Math.abs(x) > m) k = Math.min(k, m / Math.abs(x));
+      });
+      return scale(v, k);
+    };
     // ---- autopilot: required proper acceleration → a burn direction and a throttle
     let rcsC: V3 = [0, 0, 0];
     let point: V3 | null = null; // desired nose direction (C)
@@ -436,12 +513,16 @@ export class FlightComputer {
     let throttle = this.throttle;
     if (c.sf && this.auto === "none") {
       ({ point, upC, throttle, rcsC } = this.sfCommand(c, c.sf, toC, Z));
-    } else if ((this.auto === "entry" || this.auto === "burns") && c.att) {
+    } else if ((this.auto === "entry" || this.auto === "burns" || this.auto === "takeoff") && c.att) {
       // the entry: the attitude the guidance asks (the angle of attack, the bank — or retrograde for the
       // deorbit's burn, fired once the nose is on it)
-      point = toC(c.att.nose);
-      upC = toC(c.att.up);
-      const align = c.snap ? 1 : dot(Z, point);
+      const dir = toC(c.att.nose);
+      if (c.att.burn) ({ point, up: upC } = aim(dir, toC(c.att.up)));
+      else {
+        point = dir;
+        upC = toC(c.att.up);
+      }
+      const align = c.att.burn ? onBurn(dir) : c.snap ? 1 : dot(Z, point);
       throttle = (c.att.throttle ?? 0) * clamp((align - 0.9945) / (0.9994 - 0.9945), 0, 1);
     } else if (this.auto === "node" && c.burn) {
       // manoeuvre node: point along the burn, fire only when on it (within ~3°); long before it, an
@@ -451,18 +532,16 @@ export class FlightComputer {
         point = this.holdDirection(c, toC);
         throttle = 0;
       } else {
-        point = toC(c.burn.dir);
-        const align = c.snap ? 1 : dot(Z, point);
-        throttle = c.burn.throttle * clamp((align - 0.9945) / (0.9994 - 0.9945), 0, 1);
+        const dir = toC(c.burn.dir);
+        ({ point, up: upC } = aim(dir, null));
+        throttle = c.burn.throttle * clamp((onBurn(dir) - 0.9945) / (0.9994 - 0.9945), 0, 1);
       }
     } else if ((this.auto === "dock" || this.auto === "keep") && c.want) {
       // docking, station keeping: the thrusters only, within their authority; the attitude held on the port's axis
       // (station keeping: the pilot's — the SAS)
       const T = Math.max(1.2 * c.tauRate, 1e-3);
       const A = add(scale(add(toU(c.want.beta), scale(toU(c.beta), -1)), 1 / T), c.want.ff);
-      const a = len(A);
-      const rcsMax = TUNING.rcs * c.thrust * (c.rcs ?? 1);
-      rcsC = toC(a > rcsMax ? scale(A, rcsMax / a) : A);
+      rcsC = limit(toC(A));
       throttle = 0;
       if (c.dock) {
         point = toC(c.dock.nose);
@@ -498,9 +577,8 @@ export class FlightComputer {
         }
       }
       const a = len(A);
-      const rcsMax = TUNING.rcs * c.thrust * (c.rcs ?? 1);
       // (nothing to push — or nothing to push with: no burn, never a direction of a zero vector)
-      if (a < 0.8 * rcsMax || a === 0) {
+      if (a < 0.8 * reach || a === 0) {
         rcsC = toC(A); // fine corrections: RCS only, no need to turn (an attitude hold may point the nose)
         throttle = 0;
         if (this.hold !== "none") point = this.holdDirection(c, toC);
@@ -510,23 +588,24 @@ export class FlightComputer {
         }
       } else {
         this.burn = scale(A, 1 / a);
-        point = onGround(toC(this.burn));
+        const dir = onGround(toC(this.burn));
+        ({ point, up: upC } = aim(dir, upC));
 
         // throttle only once the nose is on the burn vector (cos 12° … cos 3°) — landing, from 60° off it to 25°:
         // the burn's direction turning as the craft brakes, cut while the nose chased it the Lander fell, its
         // attitude swinging 0° to 60° every 6 s from 11 km down, and hit at 41 m/s
-        const align = c.snap ? 1 : dot(Z, point);
+        const align = onBurn(dir);
         const k = this.auto === "land" ? clamp((align - 0.5) / (0.9 - 0.5), 0, 1) : clamp((align - 0.978) / (0.9986 - 0.978), 0, 1);
         throttle = clamp(a / c.thrust, 0, 1) * k;
         // the RCS takes the rest (sideways part), within its authority
-        const main = scale(point, throttle * c.thrust);
-        const rest = add(toC(A), scale(main, -1));
-        const rl = len(rest);
-        rcsC = rl > rcsMax ? scale(rest, rcsMax / rl) : rest;
+        const main = scale(dir, throttle * c.thrust);
+        rcsC = limit(add(toC(A), scale(main, -1)));
         A = [0, 0, 0];
       }
     } else if (this.hold !== "none") {
       point = this.holdDirection(c, toC);
+      // (the orbit's directions and the manoeuvre's are burns': the thrust's; the target's, the nose's)
+      if (point && T0 && this.hold !== "target" && this.hold !== "antiTarget") ({ point, up: upC } = aim(point, null));
     }
 
     // ---- assisted: the autopilot's commands kept as the director's cue — the pilot flies
@@ -538,7 +617,7 @@ export class FlightComputer {
         nose,
         up: upC,
         throttle: clamp(throttle, 0, 1),
-        rcs: len(rcsC) > 1e-12 && c.thrust > 0 ? (scale(rcsC, 1 / (TUNING.rcs * c.thrust)) as V3) : null,
+        rcs: len(rcsC) > 1e-12 && reach > 0 ? (scale(rcsC, 1 / (c.jets ? reach : TUNING.rcs * c.thrust)) as V3) : null,
         align: nose ? dot(Z, nose) : 1,
       };
       point = null;
@@ -568,6 +647,8 @@ export class FlightComputer {
     const flown = this.auto === "none" || assisted;
     const manual: V3 = c.sf && flown ? [0, 0, 0] : [inp.pitch * fine, inp.yaw * fine, -inp.roll * fine];
     const want: V3 = [...this.omega];
+    /** the roll begun and ended no quicker than this [rad/s²] (null: its own strength) */
+    let rollAcc: number | null = null;
     const active = manual.some((m) => m !== 0);
     // the control surfaces' authority, added to the thrusters' (the plane and the sci-fi laws)
     const A3 = c.air && (c.air.mode !== "rocket" || this.auto === "entry") ? c.air.auth : [0, 0, 0];
@@ -675,7 +756,10 @@ export class FlightComputer {
       }
       // (on its own gear the nose wheel steers it: the rudder only as the pedals ask)
       // (the sideslip fought harder as the incidence grows — a fighter's departure resistance)
-      const kb = P.fbw ? 2 + 4 * smoothstep(0.35, 0.8, Math.abs(P.alpha)) : 2;
+      const slip = c.jets?.slack ?? 0;
+      const kb =
+        (P.fbw ? 2 + 4 * smoothstep(0.35, 0.8, Math.abs(P.alpha)) : 2) *
+        (slip > 0 ? smoothstep(0.5 * slip, 1.5 * slip, Math.abs(P.beta)) : 1);
       // (the pedals at high incidence: no sideslip asked — a roll about the flight path, the "pedal turn" —)
       const pedalRoll = P.fbw && !P.ground ? smoothstep(0.35, 0.7, Math.abs(P.alpha)) : 0;
       want[1] = P.ground
@@ -699,7 +783,9 @@ export class FlightComputer {
       const rollMax = P.fbw
         ? Math.min(rates[2] * (1 - 0.85 * smoothstep(0.26, 0.7, Math.abs(P.alpha))), 0.35 / Math.max(ta, 0.05)) *
           (1 - 0.8 * smoothstep(0.05, 0.17, Math.abs(P.beta)))
-        : rates[2];
+        : c.jets
+          ? 1.5 * TUNING.turnRate
+          : rates[2];
       want[2] =
         manual[2] !== 0
           ? manual[2] * rollMax
@@ -714,7 +800,9 @@ export class FlightComputer {
       }
       // (a fighter's law rolls about the flight path, not the nose: at high incidence a roll about the nose turns
       // the incidence into sideslip — the departure —; the yaw that keeps it, r = p tan α)
-      if (P.fbw && !P.ground) want[1] += -want[2] * Math.tan(clamp(P.alpha, -1.2, 1.2));
+      if ((P.fbw || c.jets) && !P.ground) want[1] += -want[2] * Math.tan(clamp(P.alpha, -1.2, 1.2));
+      // (the Shuttle's, its yaw held by thrusters alone in an entry: its roll begun no quicker than they can follow, as its autopilot's)
+      if (c.jets && !P.ground) rollAcc = Math.min(acc3[2], (0.7 * acc3[1]) / Math.max(ta, 0.05));
     } else if (point && !active) {
       const e = cross(Z, point);
       const s = len(e);
@@ -725,6 +813,24 @@ export class FlightComputer {
       const wb = body(wC);
       want[0] = wb[0];
       want[1] = wb[1];
+      // (surfaces and thrusters, each axis its own strength: the pitch not slowed by the yaw's few jets)
+      const toward = (a: number, i: number) =>
+        Math.sign(a) * Math.min(TUNING.turnRate, Math.sqrt(2 * 0.7 * acc3[i]! * Math.abs(a)), 3 * Math.abs(a));
+      if (c.jets && c.air && s > 1e-9) {
+        const eb = body(scale(e, ang / s));
+        want[0] = toward(eb[0], 0);
+        // (the yaw held by thrusters alone — an entry's —: left within its slack, as the real autopilot's deadband)
+        const slack = c.jets.slack ?? 0;
+        want[1] = toward(eb[1], 1) * (slack > 0 ? smoothstep(0.5 * slack, 1.5 * slack, Math.abs(eb[1])) : 1);
+      }
+      // (thrusters alone, in space: each axis left within its deadband — held to the last hundredth of a degree, they never stopped firing)
+      const still = c.jets && !c.air ? (c.jets.slack ?? 0) : 0;
+      const eased = (a: number) => (still > 0 ? smoothstep(0.5 * still, 1.5 * still, Math.abs(a)) : 1);
+      if (still > 0 && s > 1e-9) {
+        const eb = body(scale(e, ang / s));
+        want[0] *= eased(eb[0]);
+        want[1] *= eased(eb[1]);
+      }
       // roll: the ship's top towards the orbit's normal — its wings in the orbital plane (along the
       // normal itself, towards the hole instead)
       want[2] = 0;
@@ -736,17 +842,27 @@ export class FlightComputer {
       }
       if (up) {
         const ra = Math.atan2(dot(cross(Y, up), Z), dot(Y, up));
-        want[2] = Math.sign(ra) * Math.min(TUNING.turnRate, Math.sqrt(2 * 0.7 * TUNING.turnAccel * Math.abs(ra)), 3 * Math.abs(ra));
+        if (c.jets && c.air) {
+          // (rolled about its way, not its nose: the yaw that keeps the slip away, r = p tan α, flown with it — and begun no quicker than
+          // that yaw can follow)
+          const ta = Math.tan(clamp(Math.abs(c.air.alpha), 0, 1.2));
+          rollAcc = Math.min(acc3[2]!, (0.7 * acc3[1]!) / Math.max(ta, 0.05));
+          want[2] = Math.sign(ra) * Math.min(TUNING.turnRate, Math.sqrt(2 * 0.7 * rollAcc * Math.abs(ra)), 3 * Math.abs(ra));
+          if (!c.att?.rate) want[1] -= want[2] * Math.tan(clamp(c.air.alpha, -1.2, 1.2));
+        } else
+          want[2] =
+            eased(ra) * Math.sign(ra) * Math.min(TUNING.turnRate, Math.sqrt(2 * 0.7 * TUNING.turnAccel * Math.abs(ra)), 3 * Math.abs(ra));
       }
       // (the Endurance's ring held turning: the nose held, the ship turning about it at the ring's rate — a hold or an
       // autopilot pointing the nose once set the roll to 0 and braked the ring)
       if (c.spinHold) want[2] = c.spinHold;
       // (docking to a craft that turns: its turn flown ahead, the error only corrected about it)
-      const ffr = this.auto === "dock" ? c.dock?.rate : undefined;
+      const ffr = this.auto === "dock" ? c.dock?.rate : this.auto === "entry" ? c.att?.rate : undefined;
       if (ffr) for (let i = 0; i < 3; i++) want[i] = want[i]! + ffr[i]!;
     } else {
       for (let i = 0; i < 3; i++) {
         if (manual[i] !== 0) want[i] = sas ? manual[i]! * TUNING.turnRate : this.omega[i]! + manual[i]! * TUNING.turnAccel * dt;
+        else if (sas && c.jets && !c.onGear) want[i] = c.jets.hold[i]!;
         // (on the gear: the roll still held, the pitch and the yaw left to the springs and the nose wheel)
         else if (i === 2 && c.spinHold) want[i] = c.spinHold;
         else if (sas && !(c.onGear && i !== 2)) want[i] = 0;
@@ -758,10 +874,23 @@ export class FlightComputer {
     if (c.drift && !c.snap) for (let i = 0; i < 3; i++) want[i] = want[i]! + c.drift[i]!;
     let effort = 0;
     const torque: V3 = [0, 0, 0];
+    const turns: V3 = [0, 0, 0];
+    if (rollAcc !== null) acc3[2] = rollAcc;
     for (let i = 0; i < 3; i++) {
       // (the ring's turn changed by its thrusters about the long axis, slowly: a 900 t ring)
       const ai = i === 2 && c.spinHold != null && c.spinAcc ? Math.min(acc3[i]!, c.spinAcc) : acc3[i]!;
-      const d = clamp(want[i]! - this.omega[i]!, -ai * dt, ai * dt);
+      let d = clamp(want[i]! - this.omega[i]!, -ai * dt, ai * dt);
+      if (c.jets && dt > 0) {
+        // (the surfaces first; the thrusters for what is left, once past their band, until none is)
+        const all = want[i]! - this.omega[i]!;
+        const m = Math.min(c.jets.turn[i]!, ai);
+        const s = clamp(all, -(ai - m) * dt, (ai - m) * dt);
+        const left = all - s;
+        this.jetOn[i] = m > 0 && Math.abs(left) > (this.jetOn[i] ? 0.1 : 1) * c.jets.band;
+        const j = this.jetOn[i] ? clamp(left, -m * dt, m * dt) : 0;
+        turns[i] = m > 0 ? j / (m * dt) : 0;
+        d = s + j;
+      }
       if (dt > 0) {
         torque[i] = acc3[i]! > 0 ? d / (acc3[i]! * dt) : 0;
         effort = Math.max(effort, Math.abs(torque[i]!));
@@ -784,10 +913,12 @@ export class FlightComputer {
     if (I && dt > 0 && !c.snap) this.omega = gyroscopic(this.omega, I, dt);
     let rot = add(add(scale(X, this.omega[0] * dt), scale(Y, this.omega[1] * dt)), scale(Z, this.omega[2] * dt));
     if (c.snap && point && !active) {
-      // attitude on rails: the nose straight onto the burn
-      const e = cross(Z, point);
+      // attitude on rails: the nose straight onto the burn — or the thrust itself, off the nose (the Shuttle's engines, 15° under it: its
+      // nose put where a burn wants it, its top left where it was, pushed up to 22° off)
+      const [from, to] = T0 && burnC ? [T0, burnC as V3] : [Z, point];
+      const e = cross(from, to);
       const s = len(e);
-      rot = s > 1e-12 ? scale(e, Math.atan2(s, dot(Z, point)) / s) : [0, 0, 0];
+      rot = s > 1e-12 ? scale(e, Math.atan2(s, dot(from, to)) / s) : [0, 0, 0];
       this.omega = [0, 0, 0];
     }
 
@@ -797,10 +928,10 @@ export class FlightComputer {
         ? clamp(c.vtol.throttle, 0, 1)
         : clamp(this.throttle + inp.throttle * (this.precision ? 0.15 : 0.6) * dt, 0, 1);
       throttle = this.throttle;
-      const rcsMax = TUNING.rcs * c.thrust * (c.rcs ?? 1);
       // (the ship's right is −x)
-      const k = rcsMax * (this.precision ? 0.25 : 1);
-      rcsC = add(add(scale(X, -inp.tx * k), scale(Y, inp.ty * k)), scale(Z, inp.tz * k));
+      const J = c.jets;
+      const k = (i: number, x: number) => x * (J ? (x > 0 ? J.pos : J.neg)[i]! : reach) * (this.precision ? 0.25 : 1);
+      rcsC = add(add(scale(X, k(0, -inp.tx)), scale(Y, k(1, inp.ty))), scale(Z, k(2, inp.tz)));
     }
     // (the engine follows the throttle with its lag)
     const k = c.spoolK ?? 1;
@@ -809,8 +940,9 @@ export class FlightComputer {
     if (throttle === 0 && this.engineNow < 1e-6) this.engineNow = 0;
     if (c.engineNow !== undefined && c.thrust > 0) this.engineNow = c.engineNow;
     throttle = this.engineNow;
-    const rcsAuth = TUNING.rcs * c.thrust;
+    const rcsAuth = c.jets ? reach : TUNING.rcs * c.thrust;
     const rl = len(rcsC);
+    const J = c.jets;
     this.fired = {
       throttle: c.thrust > 0 ? throttle : 0,
       rcs: rcsAuth > 0 ? clamp(rl / rcsAuth, 0, 1) : 0,
@@ -820,15 +952,21 @@ export class FlightComputer {
       at: performance.now(),
       // (ship frame: x left, y up, z nose — the RCS push, as a fraction of its authority; the angular
       // acceleration asked, as a fraction of the most the wheels give)
-      force: rcsAuth > 0 ? (body(rcsC).map((x) => x / rcsAuth) as V3) : [0, 0, 0],
+      force: J
+        ? (body(rcsC).map((x, i) => (x ? x / ((x > 0 ? J.pos : J.neg)[i]! || Infinity) : 0)) as V3)
+        : rcsAuth > 0
+          ? (body(rcsC).map((x) => x / rcsAuth) as V3)
+          : [0, 0, 0],
       torque: c.snap ? [0, 0, 0] : torque,
+      levels: null,
+      turns: c.snap ? [0, 0, 0] : turns,
     };
     // (the gimbal's reach: a few degrees off the nose — never a burn's thrust turned round with a
     // burn that reversed, the engine still running down)
-    const gimballed = c.gimbal && point && throttle > 0 && dot(Z, point) > 0.985;
-    // (the thrust along its own direction — the F-35B's nozzle swivelled, its lift fan —, else the nose)
-    const tdC = c.thrustDir ? add(add(scale(X, c.thrustDir[0]), scale(Y, c.thrustDir[1])), scale(Z, c.thrustDir[2])) : null;
-    const accC = add(scale(gimballed ? point! : (tdC ?? Z), throttle * c.thrust), rcsC);
+    const along = T0 ? burnC : point;
+    const gimballed = c.gimbal && along && throttle > 0 && dot(T0 ?? Z, along) > 0.985;
+    // (the thrust along its own direction — the F-35B's nozzle swivelled, its lift fan; the Shuttle's engines —, else the nose)
+    const accC = add(scale(gimballed ? along! : (tdC ?? Z), throttle * c.thrust), rcsC);
     const acc = fromC(accC);
     this.accel = len(acc);
     return { rot, acc, burn: this.burn };

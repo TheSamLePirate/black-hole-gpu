@@ -63,6 +63,17 @@ function pilotAutoCmd(this: CameraController, a: Auto): { said: string; answer?:
         : t("Take-off: line up on a runway first");
     return { said: why, answer: why };
   }
+  // (held on a launch pad's posts: no autopilot flies it — the count does)
+  if (this.pads.on && a !== "none" && P.auto !== a) {
+    const said = t("On the launch pad: the countdown launches it, no autopilot");
+    return { said, answer: said };
+  }
+  // (climbing on its main engines: its own guidance, given and let go — controller/ascent.ts —; no other)
+  if (this.ascent && a !== "none") {
+    const said =
+      a === "takeoff" ? this.ascentFly(P.auto !== "takeoff") : t("The Shuttle is climbing: its own guidance only (U), to the orbit");
+    return { said, answer: said };
+  }
   // (the orbital autopilots are a spacecraft's: letting one go is always allowed)
   const no = a !== "none" && P.auto !== a ? notOnAircraft() : null;
   if (no) return { said: no, answer: no };

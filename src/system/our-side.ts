@@ -192,7 +192,7 @@ export function soiOf(id: string, t: number): number {
  * The game's start (game:interstellar): a circular orbit 400 km above the Earth, over its day side
  * (60° from the point under the Sun), the nose prograde and the Earth below. Home frame, at time t.
  */
-export function earthStart(t = 0, altKm = 400, moonPlane = false): { X: Vec3; fwd: Vec3; up: Vec3; vel: Vec3 } {
+export function earthStart(t = 0, altKm = 400, moonPlane = false, fromSun = Math.PI / 3): { X: Vec3; fwd: Vec3; up: Vec3; vel: Vec3 } {
   const E = ourState("earth", t);
   const sun = ourState("sun", t).pos;
   const earth = SOLAR_BODIES.find((b) => b.id === "earth")!;
@@ -206,15 +206,15 @@ export function earthStart(t = 0, altKm = 400, moonPlane = false): { X: Vec3; fw
     const hl = Math.hypot(...h);
     n = [h[0] / hl, h[1] / hl, h[2] / hl];
   }
-  // (60° from the point under the Sun, in the plane)
+  // (60° past the point under the Sun, in the plane)
   const s0: Vec3 = [sun[0] - E.pos[0], sun[1] - E.pos[1], sun[2] - E.pos[2]];
   const sd = s0[0] * n[0] + s0[1] * n[1] + s0[2] * n[2];
   const sp: Vec3 = [s0[0] - sd * n[0], s0[1] - sd * n[1], s0[2] - sd * n[2]];
   const sl = Math.hypot(...sp);
   const s: Vec3 = [sp[0] / sl, sp[1] / sl, sp[2] / sl];
   const e: Vec3 = [n[1] * s[2] - n[2] * s[1], n[2] * s[0] - n[0] * s[2], n[0] * s[1] - n[1] * s[0]];
-  const c = Math.cos(Math.PI / 3),
-    sn = Math.sin(Math.PI / 3);
+  const c = Math.cos(fromSun),
+    sn = Math.sin(fromSun);
   const u: Vec3 = [c * s[0] + sn * e[0], c * s[1] + sn * e[1], c * s[2] + sn * e[2]];
   const r = earth.radius + (altKm * 1e3) / M_METRES;
   const X: Vec3 = [E.pos[0] + r * u[0], E.pos[1] + r * u[1], E.pos[2] + r * u[2]];

@@ -290,6 +290,7 @@ export const SCHEMA: ControlDef[] = [
       { value: "ranger", label: "Ranger", hint: "The Ranger (when another craft is flown)" },
       { value: "lander", label: "Lander", hint: "The Lander (when another craft is flown): 500 km up at the start" },
       { value: "endurance", label: "Endurance", hint: "The Endurance (when another craft is flown): 800 km up at the start" },
+      { value: "shuttle", label: "Space Shuttle", hint: "The Space Shuttle (when another craft is flown): 340 km up at the start" },
       { value: "f35", label: "F-35B", hint: "The F-35B (when another craft is flown): where it was left" },
       { value: "a320", label: "A320", hint: "The A320 (when another craft is flown): where it was left" },
     ],
@@ -3248,6 +3249,11 @@ export const SCHEMA: ControlDef[] = [
         hint: "The Endurance: 900 t, the ring ship — docks by its hub's ends, never lands; 800 km up at the start",
       },
       {
+        value: "shuttle",
+        label: "Space Shuttle",
+        hint: "The Space Shuttle's orbiter: 99 t, a winged spacecraft — flies its orbit on two small engines, comes home as a glider; 340 km up at the start",
+      },
+      {
         value: "f35",
         label: "F-35B",
         hint: "The F-35B Lightning II: 20 t, a fighter for the Earth's air — chosen, it waits lined up on the nearest runway",
@@ -3263,7 +3269,7 @@ export const SCHEMA: ControlDef[] = [
         hint: "A 5-inch FPV quad, 650 g, flown by its own Betaflight controller — chosen, it waits on the ground 3 m before the camera, disarmed (U arms it)",
       },
     ],
-    help: "The craft flown ([ and ] in flight). The others coast on Kepler orbits where they were left, or stay docked: docked craft fly together — the one flown pushes the others, their masses added. Lander: “Endurance Lander from Interstellar” by Crusty Bread (Sketchfab), CC BY 4.0, modified. Endurance: “Interstellar | Endurance” by devPilot (Sketchfab), CC BY 4.0, modified. F-35B: “F-35A Lightning II” by shangus930 (Sketchfab), CC BY 4.0, modified. A320: FlightGear's A320-family (Josh Davidson, Jonathan Redpath and its authors), GPL v2, modified.",
+    help: "The craft flown ([ and ] in flight). The others coast on Kepler orbits where they were left, or stay docked: docked craft fly together — the one flown pushes the others, their masses added. Lander: “Endurance Lander from Interstellar” by Crusty Bread (Sketchfab), CC BY 4.0, modified. Endurance: “Interstellar | Endurance” by devPilot (Sketchfab), CC BY 4.0, modified. F-35B: “F-35A Lightning II” by shangus930 (Sketchfab), CC BY 4.0, modified. A320: FlightGear's A320-family (Josh Davidson, Jonathan Redpath and its authors), GPL v2, modified. Space Shuttle: FlightGear's SpaceShuttle (Thorsten Renk, Richard Harrison, Chris Kuhn, Wolf and its authors), GPL, modified.",
     keywords: "vessel craft ranger lander endurance switch fleet ship",
   },
   {
@@ -3809,6 +3815,17 @@ export const SCHEMA: ControlDef[] = [
     enabled: (s) => s.ship && s.vessel !== "f35" && s.vessel !== "a320",
     help: "The spacecraft's electricity (a battery fed by its generators, drawn by its systems, thrusters and wheels — flat, no thrusters and no wheels), its crew's oxygen (0.84 kg a person a day) and its CO₂ scrubbers counted, their alarms on the HUD.",
     keywords: "consumables battery power oxygen life support scrubber co2 spacecraft",
+  },
+  {
+    key: "shuttleEngineer",
+    type: "toggle",
+    section: "game",
+    group: "Spacecraft",
+    label: "Shuttle flight engineer",
+    effect: "none",
+    enabled: (s) => s.ship && s.vessel === "shuttle",
+    help: "The Space Shuttle's systems set by a flight engineer, phase by phase: the auxiliary power units started five minutes before the lift-off and before the entry, stopped on orbit, the radiators, the evaporator, the ammonia, the belly's doors. You can move any switch after them. Off: every one of those checklists is yours, on the flight deck's panels.",
+    keywords: "shuttle systems apu hydraulics fuel cell radiator checklist engineer automatic switches",
   },
   {
     key: "spaceInfinitePropellant",
@@ -6021,6 +6038,33 @@ export const PRESET_INFO: Record<string, { title?: string; description: string; 
     description:
       "The Lander 500 km up, in the station's plane: fly it, rendezvous with the Endurance 800 km up or the ISS, dock by its dorsal hatch ([ ]: the other craft).",
     icon: "⊟",
+    group: "earth",
+  },
+  "Earth: the Space Shuttle, 340 km up": {
+    title: "The Space Shuttle in Earth orbit",
+    description: "The Space Shuttle's orbiter 340 km up: a winged spacecraft of 99 t on two small orbital engines ([ ]: the other craft).",
+    icon: "✈",
+    group: "earth",
+  },
+  "Earth: the Space Shuttle docking to the ISS": {
+    title: "The Space Shuttle docks to the ISS",
+    description:
+      "Four hundred metres under the station, at sunrise, the payload bay open. B: the autopilot turns the orbiter over once, its tiles shown to the crew, takes it round and docks it at 3 cm/s. Or by hand, from the aft flight deck (I K J L H N: the thrusters).",
+    icon: "⊕",
+    group: "earth",
+  },
+  "Earth: the Space Shuttle and Hubble": {
+    title: "The Space Shuttle and Hubble",
+    description:
+      "May 2009, 560 km up: Atlantis twenty metres under the Hubble telescope, its payload bay open. Bring it nearer, take it with the robot arm, stand it in the bay — or let it go again.",
+    icon: "⊕",
+    group: "earth",
+  },
+  "Kennedy: the Space Shuttle on launch pad 39A": {
+    title: "The Space Shuttle on its launch pad",
+    description:
+      "Launch Complex 39A, the morning of the last flight: Atlantis on its tank and its two boosters, held on the mobile launcher. Run the countdown, send the towers and the arms, look round the pad, by day or under its floodlights.",
+    icon: "▲",
     group: "earth",
   },
   "Earth: the Endurance tumbling, 300 km up": {

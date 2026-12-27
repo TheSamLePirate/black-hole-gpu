@@ -45,6 +45,23 @@ export function spaceRaise(mInc: number, ratio: number, lit2: number): number {
   return w > 0 ? mInc * ratio ** w : mInc;
 }
 
+// A sunlit craft in view (25 Dec 2026, the Shuttle just off its tank, seen from outside against the black sky): it fills a hundredth of
+// the image, under the 2 % above — the exposure opened for the stars and burnt it to a white shape. A photograph of a craft in the Sun
+// shows it and a black sky: the raise is held back as the craft grows in the frame — a dot far away changes nothing, the night's cities
+// and stars come back as the view leaves it, or from its seat.
+
+/** the image's share a craft fills, from which it holds the exposure, and holds it whole */
+export const CRAFT_SHARE_LO = 5e-4;
+export const CRAFT_SHARE_HI = 3e-3;
+/** A craft's share of the image: r its bounding sphere's radius over the image's half height, as it appears; a hull fills about a fifth of
+ *  that disc, the image 16:9. */
+export const craftShare = (r: number): number => (0.2 * Math.PI * r * r) / (4 * (16 / 9));
+/** What is left of the raise (m over mInc, the incident meter's) with a sunlit craft filling `share` of the image. */
+export function craftHold(m: number, mInc: number, share: number): number {
+  if (!(m > mInc) || !(mInc > 0)) return m;
+  return mInc * (m / mInc) ** (1 - smooth(CRAFT_SHARE_LO, CRAFT_SHARE_HI, share));
+}
+
 // The bright rim over the night (15 Dec 2026, Sam: « l'anneau de l'atmosphère est brûlé en blanc »): the Earth before the Sun
 // seen from its shadow (59 445 km, 29.15 EV) — its air's ring, the sunlight through it, 6–9 EV over the night's exposure and a
 // tenth of a per cent of the image, under the 0.5 % the meter's highlight rule reads and under the night's 3-EV floor: burnt

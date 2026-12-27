@@ -115,7 +115,8 @@ export function terrariumHeights(px: Uint8ClampedArray): Float32Array {
 /**
  * A relief tile's imagery: the day's pixels brought into the Blue Marble's colours — an orthophoto's by its source's fit (`fit`),
  * EOX's finer tiles by theirs (`fine`), GIBS's as they are — and the night's lights (its pixels' luminance × alpha, a square
- * root, a floor of 0.07 where any) in alpha: the packed words the GPU takes (0: none).
+ * root, a floor of 0.07 where any) in alpha: the packed words the GPU takes (0: none). `under`: EOX's pixels there, where the
+ * orthophoto has none (transparent — national.ts orthoHoles).
  */
 export function imageryWords(
   day: Uint8ClampedArray,
@@ -123,6 +124,7 @@ export function imageryWords(
   fit: OrthoFit | null,
   fine: boolean,
   roads: { mask: Float32Array | null; mpp: number } | null = null,
+  under: Uint8ClampedArray | null = null,
 ): Uint32Array {
   const out = new Uint32Array(TILE * TILE);
   const tone = fit ? toneOf(fit) : null;
@@ -139,22 +141,35 @@ export function imageryWords(
     const r = day[4 * i]!,
       g = day[4 * i + 1]!,
       b = day[4 * i + 2]!;
-    const w = fit ? orthoWord(r, g, b, fit, tone!) : fine ? eoxWord(r, g, b) : r | (g << 8) | (b << 16);
+    const w =
+      under && day[4 * i + 3]! < 128
+        ? eoxWord(under[4 * i]!, under[4 * i + 1]!, under[4 * i + 2]!)
+        : fit
+          ? orthoWord(r, g, b, fit, tone!)
+          : fine
+            ? eoxWord(r, g, b)
+            : r | (g << 8) | (b << 16);
     out[i] = (Math.max(w & 255, 1) | (w & 0xffff00) | (lights << 24)) >>> 0;
   }
   return out;
 }
 
-/** An orthophotos' level's tile (imagery alone): its pixels by its source's fit, alpha 255 (0: no image) */
-export function orthoWords(px: Uint8ClampedArray, fit: OrthoFit): Uint32Array {
+/** An orthophotos' level's tile (imagery alone): its pixels by its source's fit, alpha 255 (0: no image); `under` as imageryWords' */
+export function orthoWords(px: Uint8ClampedArray, fit: OrthoFit, under: Uint8ClampedArray | null = null): Uint32Array {
   const col = new Uint32Array(TILE * TILE);
   const tone = toneOf(fit);
   for (let i = 0; i < col.length; i++) {
-    const w = orthoWord(px[4 * i]!, px[4 * i + 1]!, px[4 * i + 2]!, fit, tone);
+    const w =
+      under && px[4 * i + 3]! < 128
+        ? eoxWord(under[4 * i]!, under[4 * i + 1]!, under[4 * i + 2]!)
+        : orthoWord(px[4 * i]!, px[4 * i + 1]!, px[4 * i + 2]!, fit, tone);
     col[i] = (Math.max(w & 255, 1) | (w & 0xffff00) | (255 << 24)) >>> 0;
   }
   return col;
 }
+
+/** EOX's imagery under an orthophoto with holes: its tile, or the square of a coarser one to enlarge */
+export type Under = { blob: Blob; crop: readonly [number, number, number] | null };
 
 /** What the decode worker is asked: a Terrarium tile's heights, a relief tile's imagery, an orthophoto's colours */
 export type DecodeRequest =
@@ -170,12 +185,13 @@ export type DecodeRequest =
       night: Blob | null;
       nightCrop: readonly [number, number, number] | null;
       fit: OrthoFit | null;
+      under?: Under | null;
       fine: boolean;
       /** (a street level's — night-roads.ts —: its tile, and OpenFreeMap's vector tile there, null if none came) */
       roads?: { hydroX?: number; z: number; y: number; mvt: ArrayBuffer | null; sub: { k: number; x: number; y: number } } | null;
     }
   /** (L7b's prototype — ortho-delight.ts) `delight`: the canopy under it, its cast shadows lifted before its colours */
-  | { id: number; op: "ortho"; blob: Blob; fit: OrthoFit; delight?: DelightIn }
+  | { id: number; op: "ortho"; blob: Blob; fit: OrthoFit; under?: Under | null; delight?: DelightIn }
   /** (25 Nov 2026 — water-flatten.ts) a relief tile's ground (TILE², its row-major heights) levelled under its inland water: OpenFreeMap's
    *  vector tile over it (its square `sub` of it), its metres a texel from its z and row; (25 Nov) its overground after it, when the
    *  array has one (2 · TILE²), cleared over that water; `level` false: the ground as it is (a second pass's, levelled already) */
@@ -256,11 +272,13 @@ export async function decodeTile(
   if (q.op === "ortho") {
     const px = await pixels(q.blob);
     const delight = q.delight ? delightTile(px, q.delight) : undefined;
-    return { words: orthoWords(px, q.fit), ...(delight ? { delight } : {}) };
+    const under = q.under ? await pixels(q.under.blob, q.under.crop) : null;
+    return { words: orthoWords(px, q.fit, under), ...(delight ? { delight } : {}) };
   }
-  const [d, n] = await Promise.all([
+  const [d, n, under] = await Promise.all([
     pixels(q.day, q.dayCrop),
     q.night ? pixels(q.night, q.nightCrop) : Promise.resolve(new Uint8ClampedArray(4 * TILE * TILE)),
+    q.under ? pixels(q.under.blob, q.under.crop) : null,
   ]);
   let roads: { mask: Float32Array | null; mpp: number } | null = null;
   let water: Uint8Array | undefined;
@@ -281,7 +299,7 @@ export async function decodeTile(
       /* (none: no water there) */
     }
   }
-  return { words: imageryWords(d, n, q.fit, q.fine, roads), ...(water ? { water } : {}) };
+  return { words: imageryWords(d, n, q.fit, q.fine, roads, under), ...(water ? { water } : {}) };
 }
 
 /** a cover (0 … 1, linear) as the bytes of an sRGB view (the hardware decodes them back to linear: the mips average in linear light) */

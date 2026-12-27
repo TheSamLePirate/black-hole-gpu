@@ -48,7 +48,7 @@ import {
 import { inLuxembourg, LUX_BOX } from "./national-borders";
 import { luxSurfaceTile } from "./cog";
 import { USA_LUT } from "./usa-colour";
-import { MAPTERHORN_Z1, mapterhornUrl, USA_OUTLINE, usgsImageryUrl } from "./usa-ground";
+import { MAPTERHORN_Z1, mapterhornUrl, USA_OUTLINE, usgsEmpty, usgsHoles, usgsImageryUrl } from "./usa-ground";
 import { IGN_MNH } from "./ign-canopy";
 import { ArrivalLog } from "./tile-arrivals";
 import { blockCompress, blockPipeline, canBlockCompress } from "./bc-encode";
@@ -931,6 +931,8 @@ export const USA: NationalSource = {
   box: { west: -125, east: -66.5, south: 24.2, north: 49.5 },
   holds: (lat, lon) => insideOutline(lat, lon, USA_OUTLINE),
   orthoUrl: usgsImageryUrl,
+  orthoEmpty: usgsEmpty,
+  orthoHoles: usgsHoles,
   // (its cache's finest level: z 17 and 18 not there — a 404 each)
   orthoZ1: 16,
   // (its colours brought to EOX's by a table per channel — usa-colour.ts, scripts/fit-usgs-colour.py)
@@ -3651,7 +3653,12 @@ export class EarthTiles {
       else {
         // (decoded and brought into the Blue Marble's colours off the page's thread — tile-decode.ts orthoWords)
         blob = await res.blob();
-        col = (await decodeOff({ op: "ortho", blob, fit: src!.fit })).words ?? null;
+        if (src!.orthoEmpty?.(blob)) none = true;
+        else {
+          const E = src!.orthoHoles?.(blob) ? eoxUnder(O.z, xw, y) : null;
+          const under = E && { blob: await parentBlob(E.url), crop: E.crop };
+          col = (await decodeOff({ op: "ortho", blob, fit: src!.fit, under })).words ?? null;
+        }
         this.arrivals.mark(key, "got");
       }
     } catch {
@@ -4487,10 +4494,12 @@ async function imagery(
     // grid, EOX's where it has none; the lights' z 8 parent, the tile's square of it enlarged)
     const fine = z > GIBS_Z1;
     const night = nightOf(z, x, y);
-    const day = async (): Promise<[Got, NationalSource | null]> => {
+    const day = async (): Promise<[Got, NationalSource | null, Got?]> => {
       if (fine && ortho?.orthoUrl)
         try {
-          return [await get(ortho.orthoUrl(z, x, y)), ortho];
+          const got = await get(ortho.orthoUrl(z, x, y));
+          if (ortho.orthoHoles?.(got.blob)) return [got, ortho, await get(eoxUrl(z, x, y))];
+          if (!ortho.orthoEmpty?.(got.blob)) return [got, ortho];
         } catch {
           if (signal.aborted) throw new Error("aborted");
         }
@@ -4512,7 +4521,7 @@ async function imagery(
     });
     // (given up with the tile before the day came: its rejection handled here)
     nightP.catch(() => undefined);
-    const [[d, photo], roadTile] = await Promise.all([day(), mvt]);
+    const [[d, photo, under], roadTile] = await Promise.all([day(), mvt]);
     let grace: ReturnType<typeof setTimeout> | undefined;
     const n = await Promise.race([nightP, new Promise<null>((ok) => (grace = setTimeout(() => ok(null), NIGHT_GRACE_MS)))]).finally(() =>
       clearTimeout(grace),
@@ -4525,6 +4534,7 @@ async function imagery(
       night: n?.blob ?? null,
       nightCrop: n?.crop ?? null,
       fit: photo?.fit ?? null,
+      under,
       fine,
       roads: street ? { z, y, mvt: roadTile, sub, hydroX: hydro ? x : undefined } : null,
     });
@@ -4551,6 +4561,14 @@ export function nightOf(z: number, x: number, y: number): { z: number; x: number
   const k = z - GIBS_Z1,
     side = TILE >> k;
   return { z: GIBS_Z1, x: x >> k, y: y >> k, crop: [(x - ((x >> k) << k)) * side, (y - ((y >> k) << k)) * side, side] };
+}
+
+/** EOX's imagery over an orthophotos' tile: its own, or past EOX's finest level the square of that level's over it. */
+export function eoxUnder(z: number, x: number, y: number): { url: string; crop: [number, number, number] | null } {
+  const k = Math.max(z - IMG_Z1, 0);
+  if (!k) return { url: eoxUrl(z, x, y), crop: null };
+  const side = TILE >> k;
+  return { url: eoxUrl(z - k, x >> k, y >> k), crop: [(x - ((x >> k) << k)) * side, (y - ((y >> k) << k)) * side, side] };
 }
 
 /** the reference's longitude in turns from −½ (Mercator's x over the level's width) */

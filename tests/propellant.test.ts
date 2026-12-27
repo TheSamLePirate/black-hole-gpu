@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
-import { propellantKg, spentFor, transfer } from "../src/game/propellant";
+import { propellantKg, spentFor } from "../src/game/propellant";
 import { CameraController } from "../src/controls";
 import { fleet, fleetStart } from "../src/fleet";
 import { defaultSettings, presets } from "../src/settings";
@@ -24,16 +24,6 @@ test("the propellant from the rapidity spent, and back", () => {
   const half = spentFor(40e3, T, full.full / 2);
   expect(propellantKg(40e3, T, half).kg).toBeCloseTo(full.full / 2, 6);
   expect(propellantKg(40e3, T, 1).kg).toBe(0);
-});
-
-test("a transfer: no more than the giver has nor the taker holds; the mass kept", () => {
-  const giver = { mass: 900e3, spent: spentFor(900e3, T, 300e3) };
-  const taker = { mass: 40e3, spent: spentFor(40e3, T, 5e3) };
-  const r = transfer(T, giver, taker);
-  expect(r.kg).toBeCloseTo(40e3 * (2 / 3) - 5e3, 3);
-  expect(propellantKg(40e3, T, r.toSpent).kg + propellantKg(900e3, T, r.fromSpent).kg).toBeCloseTo(305e3, 2);
-  const poor = transfer(T, { mass: 900e3, spent: spentFor(900e3, T, 2e3) }, taker);
-  expect(poor.kg).toBeCloseTo(2e3, 3);
 });
 
 test("the Ranger docked to the Endurance, half full: REFUEL fills it from the Endurance", () => {
@@ -62,13 +52,23 @@ test("the Ranger docked to the Endurance, half full: REFUEL fills it from the En
   const Tk = fleet.tanks!;
   fleet.spent.ranger = spentFor(VESSELS.ranger.mass, Tk, propellantKg(VESSELS.ranger.mass, Tk, 0).full / 2);
   expect(c.propellantOf("ranger")!.share).toBeCloseTo(0.5, 3);
+  const whole = () => c.propellantOf("ranger")!.kg + c.propellantOf("endurance")!.kg;
+  const was = whole();
   const said = c.refuelFromDocked();
   console.log(`  ${said}`);
   expect(said).toMatch(/Refuelled from the Endurance/);
+  // (the mass kept)
+  expect(whole()).toBeCloseTo(was, 2);
   expect(c.propellantOf("ranger")!.share).toBeCloseTo(1, 3);
   expect(c.propellantOf("endurance")!.share).toBeLessThan(1);
   expect(c.flightInfo().ownFuel).toBeCloseTo(1, 3);
   expect(c.refuelFromDocked()).toMatch(/full/);
+  // (a giver nearly dry: no more than it has)
+  fleet.setPropellant("ranger", 5e3);
+  fleet.setPropellant("endurance", 2e3);
+  expect(c.refuelFromDocked()).toMatch(/2\.0 t/);
+  expect(c.propellantOf("ranger")!.kg).toBeCloseTo(7e3, 1);
+  expect(c.refuelFromDocked()).toMatch(/nothing left to give/);
   // (the propellant not counted: the refuel said so, nothing moved — the mutation bench's craft-guards domain)
   const spent = JSON.stringify(fleet.spent);
   c.s.fuel = false;

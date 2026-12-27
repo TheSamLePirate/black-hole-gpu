@@ -1341,6 +1341,9 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
     treesMasked++;
     return true;
   };
+  // (the scene's own buildings — before the near cells hold them, or without them —: out under the masks like the cells'. PLAN-NAVETTE N5,
+  //  25 Dec 2026: while the cells loaded, today's towers stood over the launch pads)
+  const buildingMasked = (lat: number, lon: number) => objectMasks.length > 0 && maskedAt(lat, lon, objectMasks);
   const trim = () => {
     choices.sort((a, b) => a.d - b.d);
     if (choices.length <= limit) return;
@@ -1479,7 +1482,7 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
           if (geo.reduce((s, r) => s + r.length, 0) > 8192) continue;
           const lat = outer.reduce((s, v) => s + v.lat, 0) / outer.length,
             lon = outer.reduce((s, v) => s + v.lon, 0) / outer.length;
-          if (index(lat, lon) < 0 || excluded(lat, lon)) continue;
+          if (index(lat, lon) < 0 || excluded(lat, lon) || buildingMasked(lat, lon)) continue;
           out.push({ geo, lat, lon, h, low: 0, d: capDistance(lat, lon), a });
         }
       }
@@ -1584,7 +1587,7 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
             if (geo.reduce((t, r) => t + r.length, 0) > 8192) continue;
             const lat = outer.reduce((t, v) => t + v.lat, 0) / outer.length,
               lon = outer.reduce((t, v) => t + v.lon, 0) / outer.length;
-            if (index(lat, lon) < 0 || excluded(lat, lon)) continue;
+            if (index(lat, lon) < 0 || excluded(lat, lon) || buildingMasked(lat, lon)) continue;
             const floors = num(pr.num_floors);
             const top = Math.min(500, Math.max(2, num(pr.height) ?? (floors !== null ? floors * 3.2 + 1 : 6)));
             const low = Math.min(top - 1, Math.max(0, num(pr.min_height) ?? (num(pr.min_floor) ?? 0) * 3.2));
@@ -1693,7 +1696,7 @@ async function prepare(q: SceneryRequest): Promise<SceneryReply> {
           if (!outer?.length || geo.reduce((s, r) => s + r.length, 0) > 8192) continue;
           const lat = outer.reduce((s, v) => s + v.lat, 0) / outer.length,
             lon = outer.reduce((s, v) => s + v.lon, 0) / outer.length;
-          if (index(lat, lon) < 0 || excluded(lat, lon)) continue;
+          if (index(lat, lon) < 0 || excluded(lat, lon) || buildingMasked(lat, lon)) continue;
           const h = Math.min(500, Math.max(2, Number(feature.properties.render_height) || 6));
           const low = Math.min(h - 1, Math.max(0, Number(feature.properties.render_min_height) || 0));
           into.push({

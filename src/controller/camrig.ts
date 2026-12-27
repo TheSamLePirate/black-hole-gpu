@@ -32,6 +32,7 @@ import { solarBody } from "../system/solar";
 import { C_MPS, M_METRES } from "../units";
 import { VESSELS } from "../vessels";
 import type { CameraController } from "../controls";
+import { launchShake } from "./launchcine";
 import { clamp } from "./util";
 import { canDriverOverrideFov } from "../camera/optics";
 
@@ -293,7 +294,8 @@ function shakePose(this: CameraController, pose: MountPose, dt: number): MountPo
               turb: L && !this.rolling ? clamp((this.weatherNow?.wind.turb ?? 0) / 3, 0, 1) : 0,
             }
           : {
-              rocket: clamp(this.pilot.engineNow / (V.sound?.sub ?? 1) ** 0.5, 0, 1.4),
+              // (a launch: its engines by the structure, or their sound as it reaches the camera)
+              rocket: launchShake(this) ?? clamp(this.pilot.engineNow / (V.sound?.sub ?? 1) ** 0.5, 0, 1.4),
               plasma: L?.air ? clamp((Math.log10(Math.max(this.airInfo().heat, 1)) - 4.6) / 1.7, 0, 1) : 0,
               ring: V.ring
                 ? clamp(Math.abs((this.ringInfo()?.asked ?? this.ringInfo()?.rpm ?? 0) - (this.ringInfo()?.rpm ?? 0)) / 2, 0, 1)

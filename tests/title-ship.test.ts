@@ -21,8 +21,8 @@ const fake = () => {
   return { g, calls };
 };
 
-test("the hangar: three craft, their sheets from their definitions", () => {
-  expect(CRAFT.map((c) => c.id)).toEqual(["ranger", "lander", "endurance"]);
+test("the hangar: four craft, their sheets from their definitions", () => {
+  expect(CRAFT.map((c) => c.id)).toEqual(["ranger", "lander", "endurance", "shuttle"]);
   const [ranger, lander, endurance] = CRAFT;
   expect(ranger!.accel).toBe(1);
   expect(lander!.massT).toBeGreaterThan(ranger!.massT);
@@ -41,7 +41,7 @@ test("the hangar: three craft, their sheets from their definitions", () => {
 test("each craft's missions and scenes: their scenes and pictures exist; the missions are the Ranger's", () => {
   expect(shipItems("ranger").missions.length).toBeGreaterThanOrEqual(5);
   expect(shipItems("ranger").missions.every((x) => x.mark?.fr.includes("min"))).toBe(true);
-  for (const v of ["ranger", "lander", "endurance"] as const) {
+  for (const v of ["ranger", "lander", "endurance", "shuttle"] as const) {
     const { missions, destinations } = shipItems(v);
     expect(missions.length).toBeGreaterThanOrEqual(1);
     for (const x of [...missions, ...destinations]) {
@@ -56,13 +56,15 @@ test("each craft's missions and scenes: their scenes and pictures exist; the mis
 });
 
 test("the grounds: open to the Ranger and the Lander, closed to the Endurance (shown, with why)", () => {
-  const closed = (v: "ranger" | "lander" | "endurance") =>
+  const closed = (v: "ranger" | "lander" | "endurance" | "shuttle") =>
     shipItems(v)
       .destinations.filter((d) => d.locked)
       .map((d) => d.id);
   expect(closed("ranger")).toEqual([]);
   expect(closed("lander")).toEqual([]);
   expect(closed("endurance")).toEqual(["dest:moon-ground", "dest:mars-ground"]);
+  expect(closed("shuttle")).toEqual(["dest:moon-ground", "dest:mars-ground"]);
+  expect(shipItems("shuttle").destinations.find((d) => d.locked)!.locked!.en).toMatch(/runway only/);
   const moon = shipItems("endurance").destinations.find((d) => d.id === "dest:moon-ground")!;
   expect(moon.locked!.en).toMatch(/Endurance never lands/);
   const { g, calls } = fake();

@@ -9,10 +9,11 @@
 // it — the same fall as the ship's: the analytic orbit's J2 and the game's point masses would part the
 // two by metres a minute, and docking takes centimetres.
 
+import { dockedFrame, type Port, VESSELS } from "../vessels";
 import type { Vec3 } from "../physics";
 import { EPOCH_DATE, M_METRES, M_SECONDS, solarBody, solarState, bodyAxes, utcOf } from "./solar";
 import { gravityHome } from "./our-side";
-import { dragAccel } from "./our-surface";
+import { dragAccel, sunInSight } from "./our-surface";
 
 /** the station's ballistic coefficient m/(C_D A) [kg/m²] */
 export const ISS_BALLISTIC = 130;
@@ -314,26 +315,31 @@ export class IssTracker {
     return issOrbit(t);
   }
 
-  /** The state flown from `st` to t1 (either way: velocity Verlet is reversible). */
+  /** The state flown from `st` to t1 (the station's own ballistic coefficient: 420 t over C_D A ≈ 2.2 × 1 500 m²). */
   private flown(st: { t: number; X: Vec3; V: Vec3 }, t1: number) {
-    const span = t1 - st.t;
-    if (span === 0) return st;
-    const n = Math.max(1, Math.ceil((Math.abs(span) * M_S) / 2));
-    const h = span / n;
-    let { X, V, t } = st;
-    // (the station's own ballistic coefficient: 420 t over C_D A ≈ 2.2 × 1 500 m²)
-    const acc = (Xq: Vec3, Vq: Vec3, tq: number) => lin(gravityHome(Xq, tq).acc, 1, dragAccel("earth", Xq, Vq, tq, ISS_BALLISTIC), 1);
-    let a = acc(X, V, t);
-    for (let i = 0; i < n; i++) {
-      // (velocity Verlet: the ship's own scheme in the air)
-      V = lin(V, 1, a, h / 2);
-      X = lin(X, 1, V, h);
-      t += h;
-      a = acc(X, V, t);
-      V = lin(V, 1, a, h / 2);
-    }
-    return { t: t1, X, V };
+    return fallen(st, t1, ISS_BALLISTIC);
   }
+}
+
+/** A body about the Earth flown from `st` to t1 by the ship's own gravity and drag — `ballistic` [kg/m²] —, either way (velocity Verlet is
+ *  reversible): the station's near the ship, Hubble's let go beside it. */
+export function fallen(st: { t: number; X: Vec3; V: Vec3 }, t1: number, ballistic: number): { t: number; X: Vec3; V: Vec3 } {
+  const span = t1 - st.t;
+  if (span === 0) return st;
+  const n = Math.max(1, Math.ceil((Math.abs(span) * M_S) / 2));
+  const h = span / n;
+  let { X, V, t } = st;
+  const acc = (Xq: Vec3, Vq: Vec3, tq: number) => lin(gravityHome(Xq, tq).acc, 1, dragAccel("earth", Xq, Vq, tq, ballistic), 1);
+  let a = acc(X, V, t);
+  for (let i = 0; i < n; i++) {
+    // (velocity Verlet: the ship's own scheme in the air)
+    V = lin(V, 1, a, h / 2);
+    X = lin(X, 1, V, h);
+    t += h;
+    a = acc(X, V, t);
+    V = lin(V, 1, a, h / 2);
+  }
+  return { t: t1, X, V };
 }
 
 /** The one tracker: the renderer draws where the game flies it. */
@@ -342,28 +348,33 @@ export const issTrack = new IssTracker();
 /** The game's clock [M] at a UTC instant [ms] (utcOf's inverse). */
 export const gameTimeOf = (utcMs: number) => (utcMs - EPOCH_DATE) / (M_SECONDS * 1e3);
 
-/** The Ranger's docking ring in its own frame (x left, y up, z nose) [m]: its rear hatch. */
-export const RANGER_RING: Vec3 = [0.04, 1.11, -5.34];
+/** The station's next morning from t: some minutes after it leaves the Earth's shadow, a whole pass of daylight before it (t itself, its
+ *  day just begun; a beta angle with no night: t). */
+export function issMorning(t: number, after = 240): number {
+  const sun = (sec: number) => {
+    const at = t + sec / M_S;
+    const st = issOrbit(at);
+    return st ? sunInSight(st.X, at) : 1;
+  };
+  for (let s = -after; s < 6000; s += 30) if (sun(s) < 0.5 && sun(s + 30) >= 0.5) return t + (s + 30 + after) / M_S;
+  return t;
+}
 
 /**
- * A start beside the station: the Ranger `dist` metres out along the axis of IDA-2 (Harmony's forward
- * port; `offset` [m, station frame] off it
- * port: ahead of the station on its orbit), its nose along that axis and its top to the zenith — its
- * rear hatch facing the port, to back in. Home frame: its centre, nose, top, velocity (the station's,
- * with the turn of the orbit at that offset).
+ * A start beside the station: a craft's ring (`guest`: the Ranger's rear hatch) `dist` metres out along the axis of IDA-2 (Harmony's
+ * forward port; `offset` [m, station frame] off it: ahead of the station on its orbit), facing the port — the Ranger's nose along that
+ * axis, to back in —, its top (its nose, for a ring on its back) to the zenith. Home frame: its centre, nose, top, velocity (the
+ * station's, with the turn of the orbit at that offset).
  */
-export function issStart(t: number, dist = 150, offset: Vec3 = [0, 0, 0]) {
+export function issStart(t: number, dist = 150, offset: Vec3 = [0, 0, 0], guest: Port = VESSELS.ranger.ports[0]!) {
   const iss = issOrbit(t);
   if (!iss) return null;
   const A = issAxes(iss.X, iss.V, t);
   const st = (v: Vec3): Vec3 => lin(lin(A[0], v[0], A[1], v[1]), 1, A[2], v[2]);
   const p = station.ports[0]!;
-  const z = st(p.axis);
-  const y = lin(A[2], -1, A[2], 0);
-  const x = cross(y, z);
-  const m = 1 / M_METRES;
-  const ringH = lin(lin(x, RANGER_RING[0], y, RANGER_RING[1]), 1, z, RANGER_RING[2]);
-  const X = lin(lin(iss.X, 1, st(lin(p.centre, 1, offset, 1)), m), 1, lin(z, dist, ringH, -1), m);
+  const F = dockedFrame(guest, p, [0, 0, -1]);
+  const X = lin(iss.X, 1, st(lin(lin(F.c, 1, offset, 1), 1, p.axis, dist)), 1 / M_METRES);
+  const [z, y] = [st(F.ax[2]), st(F.ax[1])];
   const E = solarState("earth", t);
   const r = sub(iss.X, E.pos),
     v = sub(iss.V, E.vel);

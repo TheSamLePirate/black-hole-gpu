@@ -78,7 +78,23 @@ describe.skipIf(!E2E)("by ship, on the title", () => {
     expect(await vessel()).toBe("endurance");
     await app.press("KeyE", "e");
     await settle();
+    expect(await vessel()).toBe("shuttle");
+    expect(await app.js<string>(`document.querySelector(".tt-turn").style.backgroundImage`)).toContain("turn-shuttle");
+    expect(await app.js<string>(`document.querySelector("[data-testid=title-ship-sheet]").textContent`)).toMatch(/ t/);
+    await shot("E5-1b-navette");
+    // (a runway only: the Moon's ground closed, with why; its scene there)
+    await app.click("[data-testid=title-ship-dest-moon-ground]");
+    await settle();
+    expect(await app.js<string>(`document.querySelector(".tt-preview-mark").textContent`)).toMatch(/runway only|que sur une piste/);
+    expect(
+      await app.js<number>(`document.querySelectorAll("[data-testid^=title-ship-scene-shuttle], [data-testid*=shuttle]").length`),
+    ).toBeGreaterThan(0);
+    await app.press("KeyE", "e");
+    await settle();
     expect(await vessel()).toBe("ranger");
+    await app.press("KeyQ", "q");
+    await settle();
+    expect(await vessel()).toBe("shuttle");
     await app.press("KeyQ", "q");
     await settle();
     expect(await vessel()).toBe("endurance");

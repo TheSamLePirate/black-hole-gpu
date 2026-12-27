@@ -5,6 +5,11 @@
 
 import type { SpacecraftId, VesselId } from "../vessels";
 import type { Auto, Hold } from "../pilot";
+import type { DapButton } from "../controller/shuttleprop";
+import type { ArmOrder } from "../controller/arm";
+import type { ArmNow } from "./armcard";
+import type { PadDo, PadNow } from "../controller/launchpad";
+import type { Dap, Engines } from "../shuttle/propulsion";
 import type { WheelItem } from "./wheel";
 
 export type SpaceAssistLevel = "manual" | "realistic" | "assisted" | "beginner";
@@ -23,6 +28,21 @@ export interface SpaceWheelState {
   docked: boolean;
   rcsTranslate: boolean;
   gearDown: boolean;
+  /** the Space Shuttle's (null: another craft): its payload bay doors asked open, its speed brake out, its drag chute out */
+  /** the docking's own cameras: on, or not; none here: undefined */
+  dockFilm?: boolean;
+  /** the Shuttle's optical alignment sight: the eye behind it, or not; another craft: undefined */
+  sight?: boolean;
+  shuttle?: {
+    bay: boolean;
+    brake: boolean;
+    chute: boolean;
+    prop?: { engines: Engines; dap: Dap; mode: string };
+    pad?: PadNow;
+    /** the crew may bail out now (controller/bailout.ts) */
+    bail?: boolean;
+    arm?: ArmNow | null;
+  } | null;
   navLights: boolean;
   landingLights: boolean;
   /** the mission plan's burns */
@@ -54,6 +74,8 @@ export interface SpaceWheelActions {
   auto(a: Auto): void;
   keep(): void;
   undock(): void;
+  dockFilm?(): void;
+  sight?(): void;
   refuel(): void;
   recover(): void;
   computer(tab: ComputerTab): void;
@@ -62,6 +84,17 @@ export interface SpaceWheelActions {
   gear(): void;
   lights(which: "nav" | "landing"): void;
   rcsMode(): void;
+  /** the Space Shuttle's: its payload bay doors, its speed brake, its drag chute */
+  shuttle?(which: "bay" | "brake" | "chute"): void;
+  /** its propulsion: the engines a burn uses; a button of its orbital autopilot (controller/shuttleprop.ts) */
+  shuttleEngines?(e: Engines): void;
+  bail?(): void;
+  shuttleDap?(b: DapButton): void;
+  /** its launch pad: set on it, its count, its towers and arms (controller/launchpad.ts padDo) */
+  pad?(what: PadDo, o?: { pad?: string; from?: number }): void;
+  /** its arm: what it is asked, its cameras (controller/arm.ts armOrder) */
+  arm?(what: ArmOrder): void;
+  armView?(mount: "armEnd" | "armElbow" | "cabin"): void;
   systems(): void;
   ack(): void;
   ring(dir: 1 | -1): void;
@@ -107,7 +140,82 @@ const ASSISTS: [SpaceAssistLevel, string, string, string, string][] = [
   ["beginner", "Débutant", "Beginner", "Le même, des rotations douces, pas de pannes", "The same, gentle turns, no failures"],
 ];
 
+/** Its arm's sector: the card's orders and its cameras. */
+function armWheel(n: ArmNow, run: NonNullable<SpaceWheelActions["arm"]>, view: NonNullable<SpaceWheelActions["armView"]>): WheelItem[] {
+  const it = (o: ArmOrder, fr: string, en: string, on?: boolean): WheelItem => ({ label: { fr, en }, on, run: () => run(o) });
+  const out = n.out === 1 && n.cradle === 1;
+  return [
+    ...(out ? [] : [it("deploy", "Déployer", "Deploy", n.task === "deploy")]),
+    ...(n.load === "free" ? [it("approach", "Approcher Hubble", "Approach Hubble", n.approach)] : []),
+    ...(out && n.load !== "none" && n.load !== "arm" ? [it("grapple", "Saisir Hubble", "Grapple Hubble", n.task === "grapple")] : []),
+    ...(n.load === "arm"
+      ? [
+          it("raise", "Lever Hubble", "Raise Hubble", n.task === "raise"),
+          it("berth", "Poser en soute", "Berth Hubble", n.task === "berth"),
+          it("release", "Lâcher Hubble", "Release Hubble", n.task === "release"),
+        ]
+      : []),
+    ...(out && n.load !== "arm" ? [it("stow", "Ranger", "Stow", n.task === "stow")] : []),
+    ...(out ? [it("hands", "Prendre en main", "Take in hand", n.hands)] : []),
+    ...(n.task || n.approach ? [it("halt", "Arrêter", "Stop")] : []),
+    { label: { fr: "Caméra de la main", en: "Hand camera" }, run: () => view("armEnd") },
+    { label: { fr: "Caméra du coude", en: "Elbow camera" }, run: () => view("armElbow") },
+  ];
+}
+
 /** The wheel of a spacecraft. */
+/** The launch pad's sector: off a pad, the two to stand on; on one, its count and what stands about the vehicle. */
+function padWheel(n: PadNow, run: NonNullable<SpaceWheelActions["pad"]>): WheelItem[] {
+  const film: WheelItem = { label: { fr: "Caméras du lancement", en: "Launch cameras" }, on: !!n.camera, run: () => run("cameras") };
+  if (n.ascent)
+    return [
+      film,
+      n.ascent.auto
+        ? { label: { fr: "Piloter à la main", en: "Fly it by hand" }, run: () => run("fly-hand") }
+        : { label: { fr: "Rendre au guidage", en: "Back to the guidance" }, run: () => run("fly-auto") },
+      ...(n.ascent.stage === "coast"
+        ? []
+        : [
+            ...(n.ascent.enginesOut.length < 2
+              ? [{ label: { fr: "Perdre un moteur", en: "Lose an engine" }, run: () => run("engine-out") } satisfies WheelItem]
+              : []),
+            ...(
+              [
+                ["rtls", "Retour à Kennedy", "Back to Kennedy"],
+                ["tal", "Vers l'Europe", "Across the Atlantic"],
+                ["aoa", "Un tour de Terre", "Once around"],
+                ["ato", "Orbite basse", "A low orbit"],
+              ] as const
+            ).map(([m, fr, en]): WheelItem => ({ label: { fr, en }, on: n.ascent!.abort?.mode === m, run: () => run(`abort-${m}`) })),
+          ]),
+    ];
+  if (!n.on)
+    return [
+      { label: { fr: "Sur 39A", en: "On 39A" }, run: () => run("place", { pad: "lc39a" }) },
+      { label: { fr: "Sur 39B", en: "On 39B" }, run: () => run("place", { pad: "lc39b" }) },
+    ];
+  const p = n.pose!;
+  const count: WheelItem[] =
+    n.t === null
+      ? [
+          { label: { fr: "Compte : T−9 min", en: "Count: T−9 min" }, run: () => run("start") },
+          { label: { fr: "Vers l'ISS", en: "To the ISS" }, run: () => run("station") },
+        ]
+      : [
+          n.running
+            ? { label: { fr: "Arrêter le compte", en: "Hold the count" }, run: () => run("hold") }
+            : { label: { fr: "Reprendre le compte", en: "Resume the count" }, on: n.held === "window", run: () => run("resume") },
+          { label: { fr: "Remettre au départ", en: "Recycle the count" }, run: () => run("recycle") },
+        ];
+  return [
+    ...count,
+    film,
+    { label: { fr: "Tour tournante", en: "Rotating tower" }, on: p.rss <= 0.5, run: () => run(p.rss > 0.5 ? "rss-close" : "rss-open") },
+    { label: { fr: "Bras d'accès", en: "Access arm" }, on: p.oaa <= 0.5, run: () => run(p.oaa > 0.5 ? "arm-extend" : "arm-retract") },
+    { label: { fr: "Coiffe d'évent", en: "Vent hood" }, on: p.hood <= 0.5, run: () => run(p.hood > 0.5 ? "hood-extend" : "hood-retract") },
+    { label: { fr: "Projecteurs", en: "Floodlights" }, on: n.lit, run: () => run(n.lit ? "lights-off" : "lights-on") },
+  ];
+}
 export function spaceWheel(S: SpaceWheelState, A: SpaceWheelActions): WheelItem[] {
   const auto = (a: Auto, fr: string, en: string, key?: string, hint?: [string, string]): WheelItem => ({
     label: { fr, en },
@@ -156,7 +264,7 @@ export function spaceWheel(S: SpaceWheelState, A: SpaceWheelActions): WheelItem[
               auto("takeoff", "Décoller vers l'orbite", "Take off to orbit", "U"),
             ]
           : []),
-        ...(S.vessel === "ranger" || S.vessel === "lander" ? [auto("entry", "Rentrée", "Entry", "⇧G")] : []),
+        ...(S.vessel !== "endurance" ? [auto("entry", "Rentrée", "Entry", "⇧G")] : []),
         { label: { fr: "Coupé", en: "Off" }, on: S.auto === "none", run: () => A.auto("none") },
       ],
     },
@@ -175,6 +283,86 @@ export function spaceWheel(S: SpaceWheelState, A: SpaceWheelActions): WheelItem[
           : []),
       ],
     },
+    // (the Space Shuttle's propulsion: which engines burn, its orbital autopilot — panels C3 and A6)
+    ...(S.shuttle?.prop && A.shuttleEngines && A.shuttleDap
+      ? [
+          {
+            label: { fr: "Propulsion", en: "Propulsion" },
+            hint: { fr: "Moteurs orbitaux, propulseurs", en: "Orbital engines, thrusters" },
+            on: S.shuttle.prop.engines !== "both" || S.shuttle.prop.dap.set === "B" || S.shuttle.prop.dap.jets !== "pri",
+            sub: [
+              ...(
+                [
+                  ["both", "Deux moteurs OMS", "Both OMS engines"],
+                  ["left", "OMS gauche", "Left OMS"],
+                  ["right", "OMS droit", "Right OMS"],
+                  ["rcs", "Propulseurs arrière", "Aft thrusters"],
+                ] as const
+              ).map(([e, fr, en]) => ({ label: { fr, en }, on: S.shuttle!.prop!.engines === e, run: () => A.shuttleEngines!(e) })),
+              {
+                label: { fr: "Rotation lente (DAP B)", en: "Slow turns (DAP B)" },
+                hint: { fr: "0,5°/s au lieu de 2°/s", en: "0.5°/s instead of 2°/s" },
+                on: S.shuttle.prop.dap.set === "B",
+                run: () => A.shuttleDap!(S.shuttle!.prop!.dap.set === "B" ? "a" : "b"),
+              },
+              {
+                label: { fr: "Verniers", en: "Verniers" },
+                hint: { fr: "Six petits propulseurs : orientation fine", en: "Six small thrusters: fine pointing" },
+                on: S.shuttle.prop.dap.jets === "vern",
+                run: () => A.shuttleDap!(S.shuttle!.prop!.dap.jets === "vern" ? "pri" : "vern"),
+              },
+              {
+                label: { fr: "Tenue sur l'horizon", en: "Horizon hold (LVLH)" },
+                on: S.shuttle.prop.mode === "lvlh",
+                run: () => A.shuttleDap!(S.shuttle!.prop!.mode === "lvlh" ? "inrtl" : "lvlh"),
+              },
+            ],
+          },
+        ]
+      : []),
+    // (its launch pads: set on one; on it, the count and the towers — the pad's card's own orders, ui/padcard.ts)
+    ...(S.shuttle?.pad && A.pad
+      ? [
+          {
+            label: { fr: "Pas de tir", en: "Launch pad" },
+            hint: S.shuttle.pad.on
+              ? { fr: "Compte à rebours, tours et bras", en: "Countdown, towers and arms" }
+              : { fr: "La navette sur 39A ou 39B", en: "The Shuttle on 39A or 39B" },
+            on: !!S.shuttle.pad.on,
+            sub: padWheel(S.shuttle.pad, A.pad),
+          },
+        ]
+      : []),
+    // (its arm: the card's own orders, ui/armcard.ts)
+    ...(S.shuttle?.arm && A.arm && A.armView && !S.shuttle.pad?.on
+      ? [
+          {
+            label: { fr: "Bras robotique", en: "Robot arm" },
+            hint: { fr: "Hubble, la soute", en: "Hubble, the payload bay" },
+            on: !S.shuttle.arm.stowed,
+            sub: armWheel(S.shuttle.arm, A.arm, A.armView),
+          },
+        ]
+      : []),
+    // (its crew's way out, under 9 km: the same handle as the F-35's ejection)
+    ...(S.shuttle?.bail && A.bail
+      ? [
+          {
+            label: { fr: "Évacuer", en: "Bail out" },
+            hint: { fr: "Confirmer pour sauter en parachute", en: "Confirm to leave by parachute" },
+            sub: [
+              {
+                label: { fr: "Sauter !", en: "Bail out!" },
+                hint: {
+                  fr: "Le panneau, la perche, sept parachutes ; la navette perdue",
+                  en: "The hatch, the pole, seven canopies; the orbiter lost",
+                },
+                run: A.bail,
+              },
+            ],
+          },
+        ]
+      : []),
     // (the systems: the gear, the lights, the RCS's mode, the X3 page, the alarm, the ring)
     {
       label: { fr: "Systèmes", en: "Systems" },
@@ -198,6 +386,24 @@ export function spaceWheel(S: SpaceWheelState, A: SpaceWheelActions): WheelItem[
         { label: { fr: "Acquitter l'alarme", en: "Acknowledge the alarm" }, run: A.ack },
         { label: { fr: "Stopper la rotation", en: "Stop the tumble" }, key: "⇧X", run: A.recover },
         ...(S.lands ? [{ label: { fr: "Train", en: "Gear" }, key: "G", on: S.gearDown, run: A.gear }] : []),
+        ...(S.shuttle && A.shuttle
+          ? [
+              {
+                label: { fr: "Portes de soute", en: "Payload bay doors" },
+                hint: { fr: "En orbite seulement ; une minute", en: "In orbit only; a minute" },
+                on: S.shuttle.bay,
+                run: () => A.shuttle!("bay"),
+              },
+              { label: { fr: "Aérofreins", en: "Speed brake" }, key: "⇧P", on: S.shuttle.brake, run: () => A.shuttle!("brake") },
+              {
+                label: { fr: "Parachute de freinage", en: "Drag chute" },
+                key: "P",
+                hint: { fr: "Sur les roues ; encore : largué", en: "On the wheels; again: let go" },
+                on: S.shuttle.chute,
+                run: () => A.shuttle!("chute"),
+              },
+            ]
+          : []),
         ...(S.vessel === "ranger"
           ? [
               { label: { fr: "Feux de navigation", en: "Navigation lights" }, on: S.navLights, run: () => A.lights("nav") },
@@ -235,6 +441,12 @@ export function spaceWheel(S: SpaceWheelState, A: SpaceWheelActions): WheelItem[
               { label: { fr: "Amarrer", en: "Dock" }, key: "B", on: S.auto === "dock", run: () => A.auto("dock") },
               { label: { fr: "Maintien à poste", en: "Station keeping" }, key: "⇧8", on: S.auto === "keep", run: A.keep },
             ]),
+        ...(S.dockFilm !== undefined && A.dockFilm
+          ? [{ label: { fr: "Caméras de l'amarrage", en: "Docking cameras" }, on: S.dockFilm, run: A.dockFilm }]
+          : []),
+        ...(S.sight !== undefined && A.sight
+          ? [{ label: { fr: "Viseur optique (COAS)", en: "Optical sight (COAS)" }, on: S.sight, run: A.sight }]
+          : []),
         { label: { fr: "Cible suivante", en: "Next target" }, key: "Tab", run: A.nextTarget },
       ],
     },
@@ -302,9 +514,7 @@ export function spaceWheel(S: SpaceWheelState, A: SpaceWheelActions): WheelItem[
             run: () => A.assist(lv),
           })),
         },
-        ...(S.vessel === "ranger" || S.vessel === "lander"
-          ? [{ label: { fr: "Mode de vol (air)", en: "Flight mode (air)" }, key: "F", run: A.flightMode }]
-          : []),
+        ...(S.vessel !== "endurance" ? [{ label: { fr: "Mode de vol (air)", en: "Flight mode (air)" }, key: "F", run: A.flightMode }] : []),
         { label: { fr: "HUD suivant", en: "Next HUD" }, key: "⇧²", run: A.hudKind },
         { label: { fr: "Commandes fines", en: "Fine controls" }, key: "Caps", run: A.precision },
       ],

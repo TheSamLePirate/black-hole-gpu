@@ -54,6 +54,7 @@ export const PLAYER_MENU: PlayerGroup[] = [
       "spaceAssist",
       "spaceAutoProtect",
       "spaceConsumables",
+      "shuttleEngineer",
       "spaceFailures",
       "spaceInfinitePropellant",
       "engine",

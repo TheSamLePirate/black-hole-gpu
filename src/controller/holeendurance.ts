@@ -26,7 +26,7 @@ import type { Vec3 } from "../physics";
 import type { Want } from "../pilot";
 import { mapToRest } from "../system/local-patch";
 import { C_MPS, M_METRES, M_SECONDS } from "../units";
-import { dockedFrame, VESSELS, type VesselId } from "../vessels";
+import { dockedFrame, isPlane, VESSELS, type VesselId } from "../vessels";
 import { sphericalFrame } from "../wormhole";
 import type { CameraController } from "../controls";
 
@@ -329,7 +329,7 @@ function holeSwitch(this: CameraController, id: VesselId): string | null {
   this.pilot.hold = "none";
   this.pilot.throttle = 0;
   this.pilot.omega = [0, 0, 0];
-  s.flightMode = id === "ranger" ? "plane" : "rocket";
+  s.flightMode = isPlane(id) ? "plane" : "rocket";
   this.plan = { nodes: [], path: null, at: 0, note: "" };
   this.outside.dist = VESSELS[id].viewDist;
   this.local = null;

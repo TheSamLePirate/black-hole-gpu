@@ -539,3 +539,23 @@ le ranger et pas l'iss ») et **les tuyères RCS jamais allumées pendant l'amar
 seuil de 3 % — des bouffées maintenant ; Sam : « pas une seule fois on voit les booster du ranger s'allumer »). Essais sur kerr-mini
 (720p24, ×0,5) : ISS t6 réussi (101,5 s, 231 ms par image, amarré à 0,08 m/s), Endurance t4 réussi (104,5 s, 232 ms) ; planche
 `docs/progress/promo/pv5-amarrage-iss.jpg`. Restent : l'Endurance refilmée avec les correctifs, puis les deux finals HDR10.
+
+## Le film de la navette (demandé par Sam le 27 décembre 2026 — à faire quand la navette est finie)
+
+**Demande.** « Quand la navette sera finie, tu feras sur le mini un film promo parfait, documentaire, sur la navette spatiale, les
+lancements, les missions. » Le film commence après la fusion de la navette dans `main`
+([PLAN-NAVETTE-HELICOPTERES](PLAN-NAVETTE-HELICOPTERES.md), NH-S8 et NH-S9), pendant que le plan continue sur le M1 Max.
+
+**Cadre.** Rendu sur kerr-mini, avec les règles en place : essais en 720p24 à l'échelle 0,5, rendu livré en 1080p24 à l'échelle 1, en
+HDR (`PROMO_HDR=1`), images effacées une fois lues, le MP4 et `cuts.json` gardés.
+
+**À couvrir** (découpage à écrire avant le premier rendu) :
+1. le pas de tir 39A, de nuit puis au lever du jour ; le compte à rebours ;
+2. le décollage : allumage, eau, fumée, tour dépassée, anneau de vapeur, séparation des boosters, réservoir largué ;
+3. l'orbite : les portes de soute, la Terre, le bras et Hubble ;
+4. l'ISS : le rendez-vous et l'amarrage ;
+5. le poste de pilotage, vu de l'intérieur, écrans vivants ;
+6. la rentrée : le plasma, le plané, l'approche, le parachute, la piste.
+
+**Fini quand** : chaque plan est relu image par image (données chargées, aucun artefact), les faits et les chiffres dits à l'écran ont
+leur source NASA, et le film est montré à Sam.

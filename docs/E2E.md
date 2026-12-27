@@ -55,7 +55,8 @@ galleries, the WGSL check) first takes that Mac's lock, `~/.kerr-lab/chrome.lock
 ([scripts/lib/chrome-lock.ts](../scripts/lib/chrome-lock.ts)). Others wait their turn in arrival order
 (`chrome-lock: waiting — Chrome held by pid …` every 30 s). Two renderers on one GPU slow each other down
 and skew every measurement. A lock whose process died is cleared. A test Chrome left orphaned (its parent
-killed) is ended the next time anyone takes the lock or lets it go (`lab-monitor --sweep` ends it now). On the mini,
+killed) is ended the next time anyone takes the lock or lets it go (`lab-monitor --sweep` ends it now) — by its profile
+(`kerr-*`, `.kerr-lab`, `black-hole-gpu*`): another project's detached Chrome is left alone (25 Dec 2026: an e2e had ended one in use). On the mini,
 the remote runner also queues GPU jobs one at a time (`remote.ts status`: `queued` / `running`).
 
 **Each Chrome a test opens is closed at its file's end, whatever happens** (2 Nov 2026: three were left headless on this

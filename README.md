@@ -9,7 +9,9 @@ solar system to scale, to the wormhole near Saturn and Gargantua's side (Miller,
 working cockpit, real weather and airports, spatial sound, HOTAS support, and TARS, an AI copilot that can
 fly, navigate and set anything in the game. Over the photorealistic Earth one also walks, and flies the
 **F-35B and F-35C** as the real fighter (its control law and protections, an always-on radar, missiles and the
-gun, AI wingmen and orders, carriers at sea, ILS and Case I/II/III approaches, a flight school, missions) among
+gun, AI wingmen and orders, carriers at sea, ILS and Case I/II/III approaches, a flight school, missions) and the
+**Space Shuttle** through its whole mission (the count and the launch from pad 39A, the aborts, the ISS, Hubble and
+its robot arm, the re-entry and the glide to the runway, from a clickable flight deck) among
 the real airliners and ships of the moment — alone or with two to four players in a room, a phone or a tablet
 joining as the crew's glass cockpit.
 
@@ -87,7 +89,7 @@ Testing and automating it:
   frequent failures and their causes, French);
   [`docs/E2E-CATALOGUE.md`](docs/E2E-CATALOGUE.md) — every e2e file, what it proves and its time.
 - [`docs/VOL-AVIONS.md`](docs/VOL-AVIONS.md), [`docs/VOL-VAISSEAUX.md`](docs/VOL-VAISSEAUX.md) — **learning to fly** the
-  aircraft (F-35, A320) and the spacecraft (Ranger, Lander, Endurance): a step-by-step course for a person at the
+  aircraft (F-35, A320) and the spacecraft (Ranger, Lander, Endurance, Space Shuttle): a step-by-step course for a person at the
   keyboard or an LLM through `__bh`, then the reference (models, controls, systems, limits) — French; illustrated
   versions with diagrams and cockpit captures: [`docs/apprendre-avions.html`](docs/apprendre-avions.html),
   [`docs/apprendre-vaisseaux.html`](docs/apprendre-vaisseaux.html).

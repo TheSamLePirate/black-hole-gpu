@@ -26,7 +26,7 @@ test("six modes, each with its picture and its entries, ids unique", () => {
       for (const t of [a.title, a.hint]) expect(t.fr && t.en).toBeTruthy();
     }
   }
-  expect(VESSELS.map((v) => v.id)).toEqual(["ranger", "lander", "endurance"]);
+  expect(VESSELS.map((v) => v.id)).toEqual(["ranger", "lander", "endurance", "shuttle"]);
   // (an airport's local hour: Los Angeles at 15:49 UTC, 07:55; Tokyo, 01:08 — night)
   const at = Date.UTC(2026, 10, 26, 15, 49);
   expect(localHour(-118.41, at)).toEqual({ hhmm: "07:55", day: true });

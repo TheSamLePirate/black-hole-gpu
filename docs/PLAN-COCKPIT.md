@@ -2,6 +2,9 @@
 
 Suite de [`PLAN-MONDE.md`](PLAN-MONDE.md), phase **M8 : le cockpit interactif**. Suivi global : [`AAA-PROGRESS.md`](AAA-PROGRESS.md).
 
+> **À FAIRE, plus tard (demande de Sam, 27 décembre 2026) : refaire le cockpit du Ranger.** Il est devenu bien moins bon que les autres.
+> Rien n'est commencé ; la description est plus bas, en « K8 — À planifier ».
+
 ## Décisions du propriétaire (08/10/2026)
 
 - **La sélection par un rayon CPU** : un rayon par clic ou par survol, lancé contre le BVH de la cabine (il existe déjà pour s'y déplacer), étendu pour rendre la pièce touchée. Ce choix remplace la pré-passe d'identifiants GPU du plan Monde : le résultat est exact, sans coût GPU.
@@ -47,3 +50,27 @@ Suite de [`PLAN-MONDE.md`](PLAN-MONDE.md), phase **M8 : le cockpit interactif**.
 | K7 | **Labo, finitions** | un vol mené au tableau par de vrais clics (le train sorti, les volets, l'autopilote) ; `docs/COCKPIT.md`, FR + EN, planche finale | **fait** : e2e **`cockpit-flight`** — le plané vers Edwards (30 km, 5 km, 220 m/s), le vol à pas fixes, les clics entre : ENTRY cliqué (l'autopilote vole) ; sous 3 km AP OFF, le levier GEAR abaissé à la main (le réglage « train automatique » coupé), un cran de FLAPS, ENTRY de nouveau ; posé sur ses roues, volets ½, **noté A ou B** sur la carte du rapport (planche : A 20/20, 1,9 m de l'axe). **Trouvé en chemin** : le rapport d'atterrissage lisait la piste dans le pas même du toucher, où son repère n'est pas encore celui de l'appareil — un posé à 2 m de l'axe, 260 m après le seuil, noté 119 m de l'axe et 840 m : F ; selon le pas où tombe le contact, une fois sur trois (le flake connu de `report.e2e`, « F vu une fois sur trois ») — désormais noté au début de l'image suivante (`reportDue`, `flyShip`), la piste lue fraîche (pas la vue du HUD gardée 100 ms) ; `report.e2e` 3/3 relancé trois fois. `docs/COCKPIT.md` (le pointeur, les 20 commandes et leurs touches, les écrans, le train, les lumières et leur coût, les outils `__bh`, les tests). Planche `k7-vol-au-tableau.jpg` |
 
 Chaque étape : un commit, une planche dans `docs/progress/cockpit/`, FR + EN.
+
+## K8 — À planifier : refaire le cockpit du Ranger (demande de Sam, 27 décembre 2026)
+
+**« Le cockpit du Ranger est devenu beaucoup moins bien que les autres. »** À planifier, pas à faire maintenant. Rien n'est commencé.
+
+Ce qui le sépare aujourd'hui des autres postes :
+
+| | Ranger | A320, navette |
+|---|---|---|
+| Maillage | 76 000 triangles, 26 objets fusionnés, aucun bouton nommé | 462 000 triangles et 1 545 pièces nommées (navette) |
+| Commandes | celles de K2 à K5, posées sur les petites pièces du modèle | chaque interrupteur, bouton et voyant est une pièce qui bouge et qui agit (872 commandes cliquables dans la navette) |
+| Écrans | huit affichages dans un canevas de 2048 × 1024 (512 px chacun), partagés par 30 écrans | un canevas de 1024 × 1024 par écran, chacun à sa cadence |
+| Légendes | placards ajoutés, et des étiquettes simulées par du bruit sur les consoles | légendes gravées, dessinées d'après des données, lisibles depuis le siège |
+| Matières | teintes unies par pièce, grain procédural | planches dessinées, rétroéclairage des légendes, voyants |
+
+À décider avec Sam avant de commencer :
+- **le modèle** : repartir d'un nouveau maillage (lequel, sous quelle licence) ou en construire un, pièce par pièce, comme les planches de la navette ;
+- **le style** : au plus près du film *Interstellar*, ou un poste plus complet que celui du film ;
+- **le Lander et la passerelle de l'Endurance** : dans le même chantier, ou après.
+
+À reprendre des autres postes :
+- l'armature de la navette et de l'A320 : `DisplaySet` pour les écrans, le rig des pièces, le clic par pièce nommée, `deckVs` et le tri par le champ (`ship-cull.ts`) ;
+- la reconstruction du poste à la résolution de l'écran (N29 de [PLAN-NAVETTE-HELICOPTERES](PLAN-NAVETTE-HELICOPTERES.md)), déjà active dans le Ranger ;
+- les preuves : une commande cliquable = un effet, l'e2e des étiquettes (`cockpit-labels`), le coût mesuré sur les deux Macs.

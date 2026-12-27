@@ -116,7 +116,7 @@ export const TARGET_UI_GRAPH: UiGraph = {
       id: "title:space",
       parent: "title",
       label: "Title › Vol Spatial",
-      items: ["ranger", "lander", "endurance", "destinations", "missions", "campaign", "challenges", "school"],
+      items: ["ranger", "lander", "endurance", "shuttle", "destinations", "missions", "campaign", "challenges", "school"],
     },
     {
       id: "title:foot",

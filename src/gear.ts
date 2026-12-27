@@ -95,6 +95,21 @@ export const GEARS: Record<string, GearDef> = {
     muBrake: 0.5,
     roll: 0.015,
   },
+  // the Shuttle's tricycle (its model's axles; the wheels 6.9 m apart): the mains 1.36 m behind the centre of mass carry it, the nose's
+  // leg shorter — it sits 3.6° nose down —; no thrust to lift it, its tyres good for 225 kt
+  shuttle: {
+    height: 2.58,
+    legs: [
+      { at: [0, -1.4 - 0.12, 16.2], stroke: 0.4, share: 0.066, wheel: true, steers: true, mu: 0.35 },
+      { at: [3.45, legY(2.58, 0.4, 0.3), -4.06], stroke: 0.4, share: 0.467, wheel: true, brakes: true },
+      { at: [-3.45, legY(2.58, 0.4, 0.3), -4.06], stroke: 0.4, share: 0.467, wheel: true, brakes: true },
+    ],
+    sag: 0.3,
+    zeta: 0.6,
+    mu: 0.8,
+    muBrake: 0.35,
+    roll: 0.015,
+  },
   lander: {
     height: 6,
     legs: [
@@ -115,6 +130,21 @@ export const GEARS: Record<string, GearDef> = {
  *  the fuselage either side, the tail — that slide on the ground, scraping (pads: they grip as the
  *  hull's metal does, a sliding friction), no spring to speak of. Its height 0: the belly on the ground. */
 export const BELLY: Record<string, GearDef> = {
+  // the Shuttle's: its nose's underside, its belly's two chines, its body flap
+  shuttle: {
+    height: 0,
+    legs: [
+      { at: [0, 0.35, 16], stroke: 0.08, share: 0.2, wheel: false },
+      { at: [2.6, 0.05, 1], stroke: 0.08, share: 0.3, wheel: false },
+      { at: [-2.6, 0.05, 1], stroke: 0.08, share: 0.3, wheel: false },
+      { at: [0, 0.12, -13.5], stroke: 0.08, share: 0.2, wheel: false },
+    ],
+    sag: 0.3,
+    zeta: 0.9,
+    mu: 0.45,
+    muBrake: 0.45,
+    roll: 0,
+  },
   ranger: {
     height: 0,
     legs: [

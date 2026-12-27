@@ -19,20 +19,51 @@ export interface SystemsSpec {
   scrubDays: number;
 }
 
-export const SYSTEMS: Record<"ranger" | "lander" | "endurance", SystemsSpec> = {
+export const SYSTEMS: Record<"ranger" | "lander" | "endurance" | "shuttle", SystemsSpec> = {
   // (the Ranger: four, a few days' flight — fuel cells)
   ranger: { crew: 4, batteryKWh: 60, genKW: 4, baseKW: 2.6, effortKW: 6, o2Kg: 40, scrubDays: 14 },
   // (the Lander: two, its batteries the larger, its generators the smaller — a descent and a stay)
   lander: { crew: 2, batteryKWh: 120, genKW: 1.6, baseKW: 2, effortKW: 9, o2Kg: 20, scrubDays: 10 },
   // (the Endurance: the expedition's ship — twelve, its arrays and its reactor, years of air)
   endurance: { crew: 12, batteryKWh: 2000, genKW: 40, baseKW: 25, effortKW: 60, o2Kg: 8000, scrubDays: 730 },
+  // (the Shuttle: seven, three fuel cells of 7 kW each and about 14 kW drawn in orbit, sixteen days aboard. It carries no battery to
+  // speak of: a small one stands for the cells' reserve)
+  shuttle: { crew: 7, batteryKWh: 30, genKW: 21, baseKW: 14, effortKW: 6, o2Kg: 95, scrubDays: 16 },
 };
 
 /** NASA's oxygen per person per day [kg]. */
 export const O2_PER_DAY = 0.84;
 
-export type FailureKind = "engine" | "rcsStuck" | "gyro" | "bus" | "o2Leak" | "scrubber";
+export type FailureKind =
+  | "engine"
+  | "rcsStuck"
+  | "gyro"
+  | "bus"
+  | "o2Leak"
+  | "scrubber"
+  // (the Space Shuttle's own: shuttle/systems.ts)
+  | "fuelCell"
+  | "apu"
+  | "freon"
+  | "cabinLeak"
+  | "avFire"
+  | "gpc"
+  // (the four primary computers together: never drawn — a drill's)
+  | "gpcSet";
 export const FAILURES: FailureKind[] = ["engine", "rcsStuck", "gyro", "bus", "o2Leak", "scrubber"];
+/** those drawn for the Space Shuttle */
+export const SHUTTLE_FAILURES: FailureKind[] = [
+  "rcsStuck",
+  "gyro",
+  "bus",
+  "scrubber",
+  "fuelCell",
+  "apu",
+  "freon",
+  "cabinLeak",
+  "avFire",
+  "gpc",
+];
 
 /** A failure under way: what, since when [s of the flight], fixed or not, its parameters (a stuck thruster's axis). */
 export interface Failure {
@@ -43,6 +74,8 @@ export interface Failure {
   push?: [number, number, number];
   /** a fix under way: done at that time [s] */
   fixAt?: number;
+  /** the Shuttle's: which of its units (controller/orbiter.ts) */
+  unit?: number;
 }
 
 export interface SystemsState {
@@ -189,7 +222,21 @@ export function failNow(S: SystemsState, kind: FailureKind): Failure {
 }
 
 /** The fix's time [s] once its last step is taken (a relight cools first; a valve closes at once). */
-export const FIX_S: Record<FailureKind, number> = { engine: 30, rcsStuck: 2, gyro: 5, bus: 3, o2Leak: 60, scrubber: 20 };
+export const FIX_S: Record<FailureKind, number> = {
+  engine: 30,
+  rcsStuck: 2,
+  gyro: 5,
+  bus: 3,
+  o2Leak: 60,
+  scrubber: 20,
+  fuelCell: 3,
+  apu: 2,
+  freon: 2,
+  cabinLeak: 60,
+  avFire: 5,
+  gpc: 2,
+  gpcSet: 1,
+};
 
 /** The last step of a failure's checklist taken: its fix under way. What it does (false: nothing to fix). */
 export function startFix(S: SystemsState, kind: FailureKind): boolean {
@@ -230,6 +277,53 @@ export const CHECKLISTS: Record<FailureKind, { title: string; steps: string[]; a
     title: "CO₂ SCRUBBER FAILED",
     steps: ["Check the CO₂ partial pressure", "Fit the spare cartridge's adapter", "Restart the fan"],
     action: "FIT THE SPARE CARTRIDGE",
+  },
+  fuelCell: {
+    title: "FUEL CELL FAILED",
+    steps: [
+      "Read the cell's volts and its stack temperature",
+      "Reduce the loads of its main bus",
+      "Main bus tie: ON for the dead bus and a live one",
+    ],
+    action: "SHUT ITS REACTANT VALVE, TIE THE BUS",
+  },
+  apu: {
+    title: "APU OVERSPEED",
+    steps: [
+      "Identify the unit by its hydraulic pressure",
+      "Check the two others: 3,000 psi",
+      "Easy on the controls: two systems carry the surfaces",
+    ],
+    action: "APU OFF, FUEL VALVE SHUT",
+  },
+  freon: {
+    title: "FREON LOOP PUMP OUT",
+    steps: ["Identify the loop by its flow", "Power down what can be", "Check the evaporator's outlet temperature"],
+    action: "SELECT PUMP B",
+  },
+  cabinLeak: {
+    title: "CABIN LEAK",
+    steps: ["Visors down, suits' oxygen on", "Read dP/dt: the time left to 8 psi", "Close the vents and the hatches one by one"],
+    action: "PLUG THE LEAK",
+  },
+  avFire: {
+    title: "AVIONICS BAY FIRE",
+    steps: ["Identify the bay by its smoke detectors", "Visors down", "Arm the bay's bottle (panel L1)"],
+    action: "DISCHARGE THE BOTTLE",
+  },
+  gpc: {
+    title: "COMPUTER FAILED",
+    steps: [
+      "Identify it on the status matrix (panel O1): the yellow lamp",
+      "Its displays are crossed out: read the others",
+      "Its thrusters' manifolds are lost until a safe orbit",
+    ],
+    action: "GPC OFF, ITS DISPLAYS TO ANOTHER",
+  },
+  gpcSet: {
+    title: "PRIMARY COMPUTERS LOST",
+    steps: ["The controls no longer answer: nobody flies", "GPC 5 in RUN, its output in BACKUP (panel O6)"],
+    action: "ENGAGE THE BACKUP",
   },
 };
 

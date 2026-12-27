@@ -6,7 +6,7 @@
 
 import { t, tf } from "../i18n";
 
-export const SPACE_VESSELS = ["ranger", "lander", "endurance"] as const;
+export const SPACE_VESSELS = ["ranger", "lander", "endurance", "shuttle"] as const;
 
 /** The room's other spacecraft where they are now (N6: the crew's map), filled by the room's session: each one's name,
  *  colour, kind and place [M, the home frame]. */
@@ -75,7 +75,12 @@ const ST: Record<string, string> = {
   bound: "bound to Gargantua",
   unbound: "free of Gargantua",
 };
-const VESSEL_NAME: Record<SpaceVesselId, string> = { ranger: "Ranger", lander: "Lander", endurance: "Endurance" };
+const VESSEL_NAME: Record<SpaceVesselId, string> = {
+  ranger: "Ranger",
+  lander: "Lander",
+  endurance: "Endurance",
+  shuttle: "Space Shuttle",
+};
 const BODY_NAME: Record<string, string> = {
   sun: "the Sun",
   earth: "the Earth",

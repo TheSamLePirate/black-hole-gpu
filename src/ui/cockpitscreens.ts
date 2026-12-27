@@ -1225,8 +1225,8 @@ export class CockpitScreens {
     this.rows(
       g,
       [
-        ["BATTERY", `${Math.round(share * 100)} % · ${Math.round(S.batteryKWh)} kWh`],
-        ["BALANCE", `${S.balanceKW >= 0 ? "+" : ""}${S.balanceKW.toFixed(1)} kW`, S.balanceKW < 0 ? AMBER : GREEN],
+        [S.shuttle ? "REACTANTS" : "BATTERY", `${Math.round(share * 100)} % · ${Math.round(S.batteryKWh)} kWh`],
+        ["BALANCE", `${S.balanceKW >= 0 ? "+" : ""}${S.balanceKW.toFixed(1)} kW`, S.balanceKW < 0 && share < 0.5 ? AMBER : GREEN],
         ["OXYGEN", !Number.isFinite(h) ? "∞" : h >= 48 ? `${(h / 24).toFixed(0)} d` : `${h.toFixed(1)} h`, h < 24 ? RED : TEXT],
         ["SCRUBBERS", `${S.scrubDays.toFixed(1)} d`],
         ["CREW", String(S.crew)],

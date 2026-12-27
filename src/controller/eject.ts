@@ -15,11 +15,14 @@ import { fleet } from "../fleet";
 import { t, tr } from "../i18n";
 import { cartToGeodetic, geodeticNormal, WGS84_A, WGS84_F } from "../system/ellipsoid";
 import { geoidN } from "../system/geoid-grid";
+import { BAILOUT, onShip } from "../shuttle/bailout";
 import { heightOverGround } from "../system/our-surface";
 import { solarBody } from "../system/solar";
 import { M_METRES } from "../units";
 import type { CameraController } from "../controls";
 import type { Vec3 } from "../math/vec3";
+import { isOpenSea } from "./aborts";
+import { bailFrame, type Bailing, bailOut } from "./bailout";
 import { earthView } from "./netcraft";
 
 /** The ejection under way: the pilot's, the wreck's, the moments of its story. */
@@ -37,6 +40,10 @@ export interface EjectRun {
   landedRun?: number;
   /** the handle pulled at: the height over the sea [m], the speed [m/s] — the debrief's */
   start: { alt: number; speed: number };
+  /** the Space Shuttle's crew on its way out instead (controller/bailout.ts): `E` its commander, the last to go */
+  bail?: Bailing;
+  /** the commander's descent sped up */
+  fast?: boolean;
 }
 
 declare module "../controls" {
@@ -65,11 +72,12 @@ function ejectArm(this: CameraController): string | null {
     return this.eject();
   }
   this.ejectArmed = now;
-  return t("Ejection armed — pull again to eject");
+  return fleet.active === "shuttle" ? t("Bailout armed — once more to leave the orbiter") : t("Ejection armed — pull again to eject");
 }
 
 /** The handle pulled: why not (an A320 has no ejection seat; not near the Earth; ejected already), or null — the sequence under way. */
 function eject(this: CameraController): string | null {
+  if (fleet.active === "shuttle") return bailOut(this);
   if (this.ejection) return t("Already ejected");
   if (fleet.active !== "f35") return t("No ejection seat in this craft");
   const own = this.netOwn();
@@ -132,7 +140,7 @@ function eject(this: CameraController): string | null {
 }
 
 /** The environment the pilot falls through: the vertical (WGS84), the ground's and the sea's heights, the air. */
-function envOf() {
+export function fallAir() {
   const atm = solarBody("earth")!.atmosphere;
   const geo = (p: Vec3) => cartToGeodetic(WGS84_A, WGS84_F, p);
   const height = (p: Vec3) => heightOverGround("earth", [p[0] / M_METRES, p[1] / M_METRES, p[2] / M_METRES] as Vec3);
@@ -157,26 +165,10 @@ function envOf() {
 function ejectFrame(this: CameraController, dt: number) {
   const R = this.ejection;
   if (!R || !(dt > 0)) return;
-  R.t += dt;
-  const env = envOf();
-  const entered: EjectPhase[] = ejectStep(R.E, dt, env);
-  // (its controls still cut)
-  this.pilot.throttle = this.pilot.engineNow = 0;
-  if (R.wreck && !R.wreck.end && fallStep(R.wreck, dt, env.normal, env.height)) {
-    R.crash = { p: [...(R.wreck.end ?? R.wreck.p)] as Vec3, t: R.t };
-    this.onPilotMessage?.(R.wreck.broke ? t("The aircraft broke up in the air") : t("The aircraft crashed"));
-  }
-  for (const ph of entered) {
-    if (ph === "main") {
-      this.onPilotMessage?.(t("Canopy out"));
-      // (a wingman watching: « good chute »)
-      if (this.wing?.list.some((w) => w.alive))
-        this.onRadio?.(tr({ fr: "Parachute ouvert, bon parachute !", en: "Good chute, good chute!" }), "wingman");
-    }
-    if (ph === "landed") this.onPilotMessage?.(R.E.water ? t("In the water — the raft out") : t("On the ground"));
-  }
-  // (the eye on the pilot: once the seat is clear of the craft — a second and a half —, the free camera's subject view behind him)
-  if (!R.onPilot && R.t > 1.6) {
+  if (R.bail) bailFrame(this, R, dt);
+  else ejectFall(this, R, dt);
+  // (the eye on the pilot: once clear of the craft — a second and a half —, the free camera's subject view behind him)
+  if (!R.onPilot && (R.bail ? R.E.phase !== "aboard" && R.E.t > 2.5 : R.t > 1.6)) {
     R.onPilot = true;
     this.onEjectView?.();
   }
@@ -186,6 +178,27 @@ function ejectFrame(this: CameraController, dt: number) {
   if (R.landedRun !== undefined && !R.offered && R.t - R.landedRun > 3) {
     R.offered = true;
     this.onEjectLanded?.(R.E.water);
+  }
+}
+/** The F-35's: its pilot's sequence, the wreck. */
+function ejectFall(c: CameraController, R: EjectRun, dt: number) {
+  R.t += dt;
+  const env = fallAir();
+  const entered: EjectPhase[] = ejectStep(R.E, dt, env);
+  // (its controls still cut)
+  c.pilot.throttle = c.pilot.engineNow = 0;
+  if (R.wreck && !R.wreck.end && fallStep(R.wreck, dt, env.normal, env.height)) {
+    R.crash = { p: [...(R.wreck.end ?? R.wreck.p)] as Vec3, t: R.t };
+    c.onPilotMessage?.(R.wreck.broke ? t("The aircraft broke up in the air") : t("The aircraft crashed"));
+  }
+  for (const ph of entered) {
+    if (ph === "main") {
+      c.onPilotMessage?.(t("Canopy out"));
+      // (a wingman watching: « good chute »)
+      if (c.wing?.list.some((w) => w.alive))
+        c.onRadio?.(tr({ fr: "Parachute ouvert, bon parachute !", en: "Good chute, good chute!" }), "wingman");
+    }
+    if (ph === "landed") c.onPilotMessage?.(R.E.water ? t("In the water — the raft out") : t("On the ground"));
   }
 }
 
@@ -198,6 +211,8 @@ declare module "../controls" {
 
 /** The ejection over (a craft of the fleet taken, a new flight): the wreck's placing let go, the eye back with the craft. */
 function ejectEnd(this: CameraController) {
+  // (the stretch of sea a glide with no runway was aimed at: no destination of the next flight)
+  if (isOpenSea(this.entrySite)) this.entrySite = null;
   if (!this.ejection) return;
   this.ejection = null;
   this.puppet = null;
@@ -209,7 +224,7 @@ function ejectInfo(this: CameraController) {
   const R = this.ejection;
   if (!R) return null;
   const E = R.E;
-  const env = envOf();
+  const env = fallAir();
   const n = env.normal(E.p);
   const g = cartToGeodetic(WGS84_A, WGS84_F, E.p);
   return {
@@ -232,11 +247,22 @@ function ejectInfo(this: CameraController) {
       : null,
     start: { alt: Math.round(R.start.alt), speed: Math.round(R.start.speed) },
     offered: R.offered,
+    // (the Shuttle's crew: how many are out, down; the orbiter's glide)
+    crew: R.bail
+      ? {
+          of: BAILOUT.crew,
+          out: R.bail.gone,
+          canopies: R.bail.crew.filter((q) => q.mainAt !== null).length,
+          down: R.bail.crew.filter((q) => q.landedAt !== null).length,
+          orbiter: Math.round(env.height(R.bail.G.p)),
+        }
+      : null,
   };
 }
 
 /** What a phase draws of the pilot: in his seat, under his canopy (filling from 0.8 s after it is out), landed or in his raft. */
-export function ejectMesh(phase: EjectPhase, sinceMain: number | null, water: boolean): EjectMeshId {
+export function ejectMesh(phase: EjectPhase, sinceMain: number | null, water: boolean, bail = false): EjectMeshId {
+  if (bail) return phase === "landed" ? (water ? "bo-water" : "bo-ground") : sinceMain !== null && sinceMain > 0.8 ? "bo-chute" : "bo-fall";
   if (phase === "landed") return water ? "ej-water" : "ej-ground";
   if (sinceMain !== null && sinceMain > 0.8) return "ej-chute";
   return "ej-seat";
@@ -271,16 +297,24 @@ function ejectShips(this: CameraController, view: CameraController = this): Ejec
     return { id, rel, axes: [dirCam(left), dirCam(u), dirCam(fwd)], hidden: false, far: true };
   };
   const out: EjectInstance[] = [];
-  if (R) {
-    const E = R.E;
+  for (const E of R ? (R.bail?.crew ?? [R.E]) : []) {
+    if (E.phase === "aboard") continue;
     const since = E.mainAt !== null ? E.t - E.mainAt : null;
     const sway = E.phase === "chute" ? 0.09 * Math.sin(1.25 * E.t) : 0;
-    const a = inst(ejectMesh(E.phase, since, E.water), E.p, E.fwd, E.up, sway);
+    const a = inst(ejectMesh(E.phase, since, E.water, E.bail), E.p, E.fwd, E.up, sway);
     if (a) out.push(a);
     if (E.seat) {
       const b = inst("ej-seat0", E.seat.p, E.seat.fwd, E.seat.up);
       if (b) out.push(b);
     }
+  }
+  // (the orbiter's: its hatch gone, the pole out through it)
+  const B = R?.bail;
+  if (B?.hatch) {
+    const h = inst("bo-hatch", B.hatch.p, B.hatch.fwd, B.hatch.up);
+    if (h) out.push(h);
+    const q = B.G.end || R!.t < BAILOUT.pole ? null : inst("bo-pole", onShip(B.G, [0, 0, 0]), B.G.fwd, B.G.up);
+    if (q) out.push(q);
   }
   for (const w of remote) {
     const ph = (w.s?.[0] ?? 0) as number;

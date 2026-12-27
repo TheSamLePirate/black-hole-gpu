@@ -14,7 +14,7 @@ import { cameraFrame } from "../camera";
 import type { Vec3 } from "../physics";
 import type { Target } from "../settings";
 import { bodyCentre, BODY_NAMES, type Body, bodyVelocity, isCraft } from "../targeting";
-import { fuelOn, tank } from "../engine";
+import { fuelOn } from "../engine";
 import { attitudeFor } from "../entry";
 import { siteDir, type Site } from "../game/sites";
 import { MISSED_HOLD, MISSED_SIDE, MISSED_TOP_H, MISSED_TURN_H, RUNWAY_DH, unstableWhy } from "../game/procedures";
@@ -23,6 +23,8 @@ import { elements as kepElements, fromPNR, propagate as kepProp, type V3 as KV3 
 import type { Burn, FcContext, OpResult } from "../fc/ops";
 import { contrailPersistence, engineTrail, sheetTrail, tipTrail, type ContrailSource } from "../contrails";
 import { A320Fx, humidityOf } from "../a320/effects";
+import { WING_AREA } from "../shuttle/aero";
+import { APU } from "../shuttle/systems";
 import { ATTACHMENTS, attachmentScale, attachmentOffset, effectPoint } from "../traffic/attachments";
 import { trafficPresentation, trafficFlapAngle } from "./traffic";
 import { airportState } from "./airportview";
@@ -63,6 +65,7 @@ import { netFrame } from "./netcraft";
 import type { CameraController } from "../controls";
 import { LANDING, clamp, finalGate, fmtDur, landingProfile, spinAxis, unitV } from "./util";
 import { GearWarn } from "../game/gear-warn";
+import { newTaem, SHUTTLE_LANDING, shuttleProfile, taemStep } from "../shuttle/taem";
 
 declare module "../controls" {
   interface CameraController {
@@ -188,7 +191,8 @@ function fcContext(
 function fcSiteTrack(this: CameraController, site: Site): SiteTrack | null {
   const c = this.fcContext();
   if (!c || c.body !== site.body) return null;
-  const reach = fleet.active === "ranger" ? 600e3 : 150e3;
+  // (the Shuttle's crossrange: 1 085 nautical miles, its delta wing made for it)
+  const reach = fleet.active === "shuttle" ? 2000e3 : fleet.active === "ranger" ? 600e3 : 150e3;
   const name = site.name.split(",")[0]!;
   const cam = cameraFrame(this.s);
   const nav = this.ourNav(cam);
@@ -587,7 +591,7 @@ function fcBudget(this: CameraController): { dv: number; accel: number } {
   const s = this.s;
   const c = C_MPS;
   // (no gauge: the propellant is not counted)
-  const left = fuelOn(s) ? tank(s, this.spent).left * c : Infinity;
+  const left = fuelOn(s) ? this.tankNow().left * c : Infinity;
   return { dv: left, accel: (this.thrustMax() * c * c) / (1476.625 * s.massSolar) };
 }
 
@@ -596,7 +600,10 @@ function fcBudget(this: CameraController): { dv: number; accel: number } {
  * prograde, normal and radial parts at the orbit then (two bodies about the world: its frame made
  * inertial) — and fired until its Δv is given (the proper acceleration's), the time sped up between.
  */
-function burnsStep(this: CameraController, cam: ReturnType<typeof cameraFrame>): { nose: Vec3; up: Vec3; throttle?: number } | null {
+function burnsStep(
+  this: CameraController,
+  cam: ReturnType<typeof cameraFrame>,
+): { nose: Vec3; up: Vec3; throttle?: number; burn?: boolean } | null {
   const s = this.s;
   const P = this.pilot;
   const say = (t: string) => {
@@ -618,7 +625,7 @@ function burnsStep(this: CameraController, cam: ReturnType<typeof cameraFrame>):
   const wait = Math.max(B.tAbs - burnT / 2 - now, 0);
   const at = kepProp(fc.ctx.mu, fc.ctx.r, fc.ctx.v, Math.max(B.tAbs - now, 0));
   const dir = unitV(fromPNR(at.r, at.v, B.dv) as Vec3);
-  const att = { nose: fr.toLocal(dir), up: fr.toLocal(unitV(fc.ctx.r as Vec3)) };
+  const att = { nose: fr.toLocal(dir), up: fr.toLocal(unitV(fc.ctx.r as Vec3)), burn: true };
   if (!B.firing) {
     this.setHubWarp((wait > 40 ? Math.min(1000, Math.max((wait - 25) / 3, 1)) : 1) / Msec);
     // (assisted: the pilot lighting it in the last half burn before its start starts it)
@@ -667,7 +674,9 @@ function glideAlpha(
   const g = 9.81;
   const k = agl < 80 ? 1.6 : 0.8;
   // (the reference's own turn fed forward — gdotRef —, the damping on what departs from it)
-  const need = (m * (g * Math.cos(gam) + sp * (gdotRef + k * (gRef - gam) - 0.6 * (gdot - gdotRef)))) / Math.max(Math.cos(bank), 0.5);
+  let need = (m * (g * Math.cos(gam) + sp * (gdotRef + k * (gRef - gam) - 0.6 * (gdot - gdotRef)))) / Math.max(Math.cos(bank), 0.5);
+  // (the Shuttle: 2.2 g asked at most — 2.5 its limit in the air)
+  if (fleet.active === "shuttle") need = clamp(need, -0.5 * m * g, 2.2 * m * g);
   // (the angle whose lift — signed, the craft's own aerodynamics in the air it is in — is that:
   // Newton's steps from the angle it has)
   let want = R.alpha;
@@ -791,17 +800,63 @@ function approach(
   const spAir = Math.hypot(...this.airVelocity(va));
   const agl = this.aglNow(cam, h);
   // (the height the final's profile and its minima read: over the threshold — a barometric one, as a pilot's
-  // decision height is —, the ground under the craft's only in the last 500 m before it, down to the wheels.
+  // decision height is —, the ground under the craft's only in the last 300 m before it, down to the wheels.
   // On the ground's: a 40 m rise 3.3 km out of Edwards set off the minima there — 60 m over it, 108 over the
-  // runway —, a go-around "45 m low")
+  // runway —, a go-around "45 m low". The last 300 m, where the ground is the strip's own level (sites.ts runwayGrade): read from
+  // 1.5 km out, a strip on ground 33 m under it broke the Shuttle's gear, its flare flown over the low ground — White Sands, 26 Dec 2026)
   const hThr = nav
     ? agl + groundRelief(nav.ref, toBodyFixed(nav.ref, nav.X, nav.t)) - groundRelief(nav.ref, bodyFixedOf(nav.ref, site.lat, site.lon, 0))
     : agl;
-  const hp = Math.max(hThr + (agl - hThr) * smooth01((sAl + 1500) / 1000), 0);
+  const hp = Math.max(hThr + (agl - hThr) * smooth01((sAl + 300) / 300), 0);
   const vh = unitV(lin(va, 1, up, -dot3(va, up)));
   const gam = Math.asin(clamp(dot3(va, up) / Math.max(sp, 1e-9), -1, 1));
   const gdot = R.gPrev !== null && dt > 0 ? (gam - R.gPrev) / dt : 0;
   R.gPrev = gam;
+  if (fleet.active === "shuttle") {
+    // (the Shuttle, no engine to go around on: its own terminal guidance — src/shuttle/taem.ts —, flown by the same laws)
+    const out = this.airFlight.last?.out;
+    const T3 = taemStep((R.taem ??= newTaem()), {
+      along: sAl,
+      across: xt,
+      h: hp,
+      agl,
+      chi: Math.atan2(dot3(vh, rgt), dot3(vh, along)),
+      gam,
+      speed: sp,
+      air: spAir,
+      eas: Math.sqrt((2 * (out?.q ?? 0)) / 1.225),
+      mach: out?.mach ?? 0,
+      dt,
+    });
+    R.leg = T3.leg === "acquire" ? "join" : T3.leg === "cone" ? "spiral" : "final";
+    R.prof = T3.phase ? { phase: T3.phase, aim: shuttleProfile(sAl).aim, td: SHUTTLE_LANDING.td, h: T3.hRef } : undefined;
+    R.bank = T3.bank;
+    // (the path turned no faster than 0.6 g, but on the final's own profile)
+    let gRef = T3.gRef;
+    const last = R.app?.gRef;
+    if (T3.leg !== "final" && last !== undefined && dt > 0) {
+      const rate = (0.6 * 9.81 * dt) / Math.max(sp, 50);
+      gRef = clamp(gRef, last - rate, last + rate);
+    }
+    R.app = {
+      along: sAl,
+      across: xt,
+      final: T3.leg === "final",
+      agl,
+      hp,
+      speed: sp,
+      gRef,
+      gam,
+      energy: { e: T3.energy, need: T3.need, toGo: T3.toGo, ld: 0, low: T3.energy < T3.need - 1500 },
+    };
+    const stall = (VESSELS.shuttle.aero.wing?.stall ?? 0.35) - 0.05;
+    R.alpha = this.glideAlpha(R, gRef, gam, gdot, sp, T3.bank, agl, dt, stall, T3.phase ? 1.05 : 1.15, T3.gdotRef, spAir);
+    this.airBrake = T3.brake;
+    const vA = this.airVelocity(va);
+    const kick = T3.phase && agl < 12 ? 1 - agl / 12 : 0;
+    const att = attitudeFor(fr.s.x, lin(vA, 1 - kick, va, kick), R.alpha, T3.bank, fr.env.normal?.(fr.s.x));
+    return { nose: fr.toLocal(att[2]), up: fr.toLocal(att[1]), throttle: 0 };
+  }
   // (too high to make it — the gate over the final's start even at the steepest glide, 24°; the final's
   // corner even down its steepest slope, 19° —: the heading alignment cylinder, as the Shuttle's — a circle
   // tangent to the runway's axis at the final's start, on the craft's side, its radius a 29° bank's at the
@@ -1502,7 +1557,9 @@ function contrailsFrame(this: CameraController): { data: Float32Array<ArrayBuffe
     const thr = performance.now() - f.at < 300 ? f.throttle : 0;
     const e = engineTrail(thr, LA.air.rho, LA.air.T, LA.air.gas.R);
     // (from a little behind each exit: the exhaust condenses as it mixes)
-    if (e > 0) V.jets.forEach((J, i) => J.main && src.push({ key: `e${i}`, p: at(lin(J.p, 1, J.d, 2)), kind: 0, str: e }));
+    // (a launcher's: its smoke is the launch's own — controller/launchfx.ts)
+    if (e > 0 && !this.ascent)
+      V.jets.forEach((J, i) => J.main && !J.launch && src.push({ key: `e${i}`, p: at(lin(J.p, 1, J.d, 2)), kind: 0, str: e }));
     const wing = V.aero.wing;
     // (the A320's own — src/a320/effects.ts: its wing's vapour, its vortices in humid air, its inlets', its tyres',
     // a wet runway's spray —, in place of the generic wingtips')
@@ -1544,6 +1601,27 @@ function contrailsFrame(this: CameraController): { data: Float32Array<ArrayBuffe
         const s = u % 1;
         src.push({ key: "a320deice", p: at([side * (3 + 13 * s), 2.3 + 0.9 * s, -0.5 - 3.5 * s]), kind: 7, str: 0.9 });
       }
+    }
+    // (the Shuttle's — src/shuttle/effects.ts: its tyres' smoke, its tips' vortices, the wet runway's spray, its power units' breath)
+    if (fleet.active === "shuttle" && !this.ascent) {
+      const g = this.geoNow();
+      const S = this.shuttle;
+      for (const f of S.fx.step({
+        dt: Math.min(Math.max(fr.now - (S.fxAt ?? fr.now), 0), 0.25),
+        cl: LA.out.q > 0 ? Math.abs(LA.out.L) / (LA.out.q * WING_AREA) : 0,
+        rho: LA.air.rho,
+        T: LA.air.T,
+        speed: LA.speed,
+        humidity: humidityOf(this.weatherNow),
+        onGround: !!this.rolling || !!this.ourLanded,
+        gs: g?.gs ?? LA.speed,
+        vz: g?.vs ?? 0,
+        wet: this.weatherNow?.rain ?? 0,
+        legs: this.gearLast?.legs.map((l) => l.load) ?? null,
+        apus: this.orbiter.state.apus.map((a) => a.speed / APU.norm),
+      }))
+        src.push({ key: f.key, p: at(f.q), kind: f.kind, str: f.str });
+      S.fxAt = fr.now;
     }
     if (tip && wing && LA.out.q > 0) {
       const cl = Math.abs(LA.out.L) / (LA.out.q * wing.S);

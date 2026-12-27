@@ -43,7 +43,9 @@ beforeAll(async () => {
 afterAll(() => page.leave());
 
 type Craft = "ranger" | "f35" | "a320" | null;
-type Cause = "throttle" | "gun" | "other" | "traffic" | "static" | "rain";
+type V3 = [number, number, number];
+const WORKS = ["arm", "drive", "apu", "vent", "pad", "sparks"] as const;
+type Cause = "throttle" | "gun" | "other" | "traffic" | "static" | "rain" | "rocket";
 
 interface World {
   s: Settings;
@@ -109,7 +111,7 @@ const setup = async (): Promise<World> => {
     obc: new M.ObcRuntime(),
     craft: "ranger",
     live: true,
-    on: { throttle: false, gun: false, other: false, traffic: false, static: false, rain: false },
+    on: { throttle: false, gun: false, other: false, traffic: false, static: false, rain: false, rocket: false },
     cond: { missile: false, ground: false, path: false, red: false, crc: false },
     last: {},
     hush: new Set(),
@@ -215,6 +217,25 @@ function frame(w: World, dt: number) {
     rain: w.on.rain && w.live ? 1 : 0,
     jet: w.craft === "f35" ? { spool: 0.7, thrust: 0.4, ab: 0, fan: 0 } : null,
     craft: w.craft === "a320" ? craftVoices(w) : null,
+    // (a launch heard from the ground — controller/launchcine.ts —: a rocket's, the Ranger standing for the Shuttle)
+    launch:
+      w.on.rocket && w.craft === "ranger"
+        ? { dir: [300, 100, 900], dist: 950, srb: 0.6, ssme: 0.5, dop: 0.95, lag: 2.8, aboard: false, water: 0.3, bangs: [] }
+        : null,
+    // (its machinery with it — shuttle/sound.ts —, seen from beside it)
+    ...(w.on.rocket && w.craft === "ranger"
+      ? {
+          pose: {
+            S: [
+              [1, 0, 0],
+              [0, 1, 0],
+              [0, 0, 1],
+            ] as [V3, V3, V3],
+            t: [12, 0, 20] as V3,
+          },
+          shuttle: { works: WORKS.map((id) => ({ id, level: 0.8, pitch: 1, at: [0, 4, 0] as V3 })), knocks: [] },
+        }
+      : {}),
   });
   sound.settle();
   // ---- the story
@@ -223,12 +244,14 @@ function frame(w: World, dt: number) {
   for (const id of w.hush) if (now - (w.last[id] ?? now) > M.REARM_MS) w.hush.delete(id);
   if (!w.cond.red || !flown) w.acked = false;
   const c: Record<Cause, boolean> = {
-    throttle: w.on.throttle && w.live && w.craft === "ranger",
+    // (a launch's engines: the rocket's voice, with the launcher's own over it)
+    throttle: w.live && w.craft === "ranger" && (w.on.throttle || w.on.rocket),
     gun: w.on.gun && w.live && flown,
     other: w.on.other,
     traffic: w.on.traffic && w.live,
     static: w.on.static && flown,
     rain: w.on.rain && w.live,
+    rocket: w.on.rocket && w.live && w.craft === "ranger",
   };
   for (const k of Object.keys(c) as Cause[]) if (c[k]) w.last[k] = now;
   if (w.s.sound) w.mutedAt = null;
@@ -340,6 +363,7 @@ function check(w: World, action: string): { id: string; why: string }[] {
       ["other", ["other-engine"]],
       ["traffic", ["traffic-0"]],
       ["rain", ["rain"]],
+      ["rocket", ["launch", "deluge", ...WORKS.map((x) => `works-${x}`)]],
     ];
     for (const [k, gs] of GROUP)
       for (const g of gs) {
@@ -392,6 +416,7 @@ const ACTIONS: ExploreSpec<World>["actions"] = [
   cause("traffic"),
   cause("static"),
   cause("rain"),
+  cause("rocket"),
   cond("missile"),
   cond("ground"),
   cond("path"),
@@ -426,6 +451,8 @@ const ACTIONS: ExploreSpec<World>["actions"] = [
       w.dir.thunder(900);
       M.sound.combatCue("explode", { dist: 300 });
       M.sound.boomAt(0.5, 0.08);
+      for (const k of ["boosters", "release", "separation", "tank"] as const) M.sound.launchCue(k, 0.7);
+      for (const k of ["snare", "latch", "latches", "gear", "locked", "mortar"] as const) M.sound.worksKnock(k, [3, 1, -8]);
       M.sound.playSample("chime.ogg", { bus: "alerts", id: "x" });
       w.con.listen("pull-up");
       w.con.listen("a320-crc");

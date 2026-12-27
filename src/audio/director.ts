@@ -8,7 +8,7 @@ import type { RotorVoice } from "./drone-voice";
 import type { Settings } from "../settings";
 import { t, tf } from "../i18n";
 import type { RangerStatus } from "../game/status";
-import { alertsOf, type GpwsFlight, gpwsOf } from "../game/gpws";
+import { alertsOf, type GpwsFlight, gpwsOf, highImpact, ImpactHold } from "../game/gpws";
 import { gameLog } from "../game/log";
 import { fleet } from "../fleet";
 import { GEARS, type GearOut } from "../gear";
@@ -19,8 +19,11 @@ import { alarms } from "./alarmdesk";
 import { sound, type Cue, type EngineSpace } from "./engine";
 import { mixOf } from "./mixer";
 import type { CraftVoice } from "../a320/sound/types";
+import type { LaunchSound } from "../controller/launchcine";
 import { hapticMix, haptics } from "../input/haptics";
 import type { AlarmDetail, AlarmId } from "./alarms";
+import { told } from "../game/told";
+import type { ShuttleSound } from "../shuttle/sound";
 import { airCutoff, centroid, doppler, hearing, radialSpeed, type ShipPose, shipSource, soundSpeed } from "./space";
 const HOLDS = ["prograde", "retrograde", "normal", "antinormal", "radialOut", "radialIn", "target", "antiTarget", "maneuver"];
 
@@ -80,10 +83,11 @@ function panelFrom(pose: ShipPose): [number, number, number] {
   return [c[0], c[1], -c[2]];
 }
 
-/** An arrival's message (an orbit reached, a body arrived at, a manoeuvre flown), in English or as translated. */
-function arrived(text: string): boolean {
-  const heads = ["In orbit around {0}", "Arrived: {0}", "Manoeuvre done"].flatMap((k) => [k, t(k)].map((x) => x.split("{0}")[0]!.trim()));
-  return heads.some((h) => h && text.toLowerCase().startsWith(h.toLowerCase()));
+/** A launch in the engine's panner: its way only, at the panner's own distance; the air's highs lost on the way. */
+export function launchSpace(L: LaunchSound): EngineSpace {
+  const l = Math.hypot(...L.dir) || 1;
+  const k = 10 / l;
+  return { pos: [L.dir[0] * k, L.dir[1] * k, -L.dir[2] * k], dist: L.dist, dop: L.dop, cutoff: L.aboard ? 20000 : airCutoff(L.dist, 1) };
 }
 
 export class SoundDirector {
@@ -131,16 +135,15 @@ export class SoundDirector {
       // (a part of the game that failed: named, like every alarm — before, a buzz with nothing written)
       if (e.kind === "error") alarms.event("fault", { text: e.text.split("\n")[0]!.slice(0, 120) });
       // (the vibrations first: felt with the sound off — H5)
-      if (e.kind === "pilot" && /^Docked to /.test(e.text)) haptics.impulse("dock");
-      else if (e.kind === "pilot" && /^Undocked from /.test(e.text)) haptics.impulse("undock");
-      else if (/crash|collapsed|broke up/i.test(e.text)) haptics.impulse("crash");
+      // (the messages as said, in the game's language: game/told.ts — in French the docking, the undocking and the crash were silent)
+      const what = e.kind === "pilot" || e.kind === "warn" ? told(e.text) : null;
+      if (what === "docked") haptics.impulse("dock");
+      else if (what === "undocked") haptics.impulse("undock");
+      else if (what === "crashed") haptics.impulse("crash");
       if (!this.s.sound) return;
-      if (e.kind === "warn" && /crash/i.test(e.text)) sound.play("crash");
-      // (the messages as said — translated: in French the English prefixes never matched, the chime silent)
-      else if (e.kind === "pilot" && arrived(e.text)) sound.play("arrive");
       // (docking: the capture, the hooks, the latches; undocking: the springs — S6)
-      else if (e.kind === "pilot" && /^Docked to /.test(e.text)) sound.play("dock");
-      else if (e.kind === "pilot" && /^Undocked from /.test(e.text)) sound.play("undock");
+      const cue = what && ({ docked: "dock", undocked: "undock", crashed: "crash", arrived: "arrive" } as const)[what];
+      if (cue) sound.play(cue);
     });
     // the interface: a click for every button, a breath on hover over the main controls
     addEventListener(
@@ -172,6 +175,7 @@ export class SoundDirector {
     sound.setMix(m.mix, m.enabled);
   }
 
+  private readonly impact = new ImpactHold();
   /** The alarms this frame (audio/alarms.ts): those of the ground and of the path raised, the A320's own named; the board judges,
    *  the one heard sounds. The A320's voices let through. */
   private alarmFrame(o: Parameters<SoundDirector["update"]>[1], inside: boolean): CraftVoice[] | null {
@@ -180,7 +184,8 @@ export class SoundDirector {
     const craft = o.flying && o.craft?.length ? o.craft : null;
     // a collision course (the horizon, a body), the ground coming. Low over the ground (3 km), the ground's own warnings
     // (game/gpws.ts): on the wings, the ground ahead along the flight path — the free fall's impact, always seconds away low on
-    // the wings, rang the whole of a low flight —; falling, its closure. Higher, the free fall's impact within 45 s.
+    // the wings, rang the whole of a low flight —; falling, its closure. Higher, the free fall's impact within 45 s, on the wings a
+    // dive's ground within 10 s (highImpact).
     // (a craft with its own EGPWS — the A320's recordings: src/a320/sound/callouts.ts —, a drone, whose pilot reads its OSD: none)
     if (o.flying && info && !info.landed && fleet.active !== "a320" && fleet.active !== "drone") {
       const impact = status?.next?.kind === "impact" ? status.next.inS : Number.POSITIVE_INFINITY;
@@ -193,7 +198,10 @@ export class SoundDirector {
       else if (g.low) {
         if (g.pullUp) alarms.raise("pull-up");
         else if (g.terrain) alarms.raise("terrain");
-      } else if (impact < 45) alarms.raise("collision", { text: tf("Impact in {0} s", Math.max(0, Math.round(impact))) });
+      } else {
+        const inS = this.impact.step(highImpact(info as GpwsFlight, impact), performance.now());
+        if (inS !== null) alarms.raise("collision", { text: tf("Impact in {0} s", Math.max(0, Math.round(inS))) });
+      }
     }
     // (the time held: its one-shots remembered as they were — read as gone, each rang again at the resume)
     if (o.live || !craft) {
@@ -389,6 +397,10 @@ export class SoundDirector {
       /** the approach flown in the headset (PLAN-APPROCHES AP9 — controller/ils.ts approachAudio): its localizer's ident when
        *  received, the marker beacon over which the craft passes */
       approach?: { key: string; ident: string | null; marker: MarkerKind | null } | null;
+      /** a launch, as it reaches the view (controller/launchcine.ts): its engines' sound late, from where they were */
+      launch?: LaunchSound | null;
+      /** the Space Shuttle's machinery this frame (shuttle/sound.ts): at work, knocking */
+      shuttle?: ShuttleSound | null;
     },
   ) {
     const s = this.s;
@@ -410,7 +422,16 @@ export class SoundDirector {
     const fresh = flying && performance.now() - o.fired.at < 300 && !o.craft?.length && !o.drone;
     const drone = flying ? (o.drone ?? null) : null;
     if (drone?.hit && o.live) sound.droneHit(drone.hit.mat, drone.hit.speed);
-    const f = fresh ? o.fired : { throttle: 0, rcs: 0, rcsSide: 0, turn: 0, yaw: 0, at: 0 };
+    const L = flying && !drone ? (o.launch ?? null) : null;
+    // (a launch: its main engines, its boosters over them, as they are heard — not as they burn)
+    const f = {
+      ...(fresh ? o.fired : { throttle: 0, rcs: 0, rcsSide: 0, turn: 0, yaw: 0, at: 0 }),
+      ...(L ? { throttle: Math.min(1, 0.55 * L.ssme + 0.75 * L.srb) } : {}),
+    };
+    if (L && o.live && s.sound) for (const b of L.bangs) sound.launchCue(b.kind, b.level);
+    if (L && o.live) for (const b of L.bangs) if (b.kind !== "release") haptics.impulse("boom", b.level);
+    const own = flying && o.pose ? (o.shuttle ?? null) : null;
+    if (own && o.live && s.sound) for (const k of own.knocks) sound.worksKnock(k.kind, shipSource(o.pose!, k.at));
     this.spin += (f.yaw - this.spin) * Math.min(1, dt * 4);
     const sf = info?.surface ?? null;
     const ground = this.groundSound(o.pose ?? null, o.gear ?? null, sf, info, f.throttle);
@@ -425,12 +446,17 @@ export class SoundDirector {
       torque: f.turn,
       // (the cockpit and the cabin aboard, the hull's mounts through its structure — the audit's § 12: the
       // cockpit was heard as an outside view)
-      inside: hearing(s.shipMount, !!o.spectator) !== "outside",
+      inside: !!L?.aboard || hearing(s.shipMount, !!o.spectator) !== "outside",
+      launch: L ? { srb: L.srb, water: L.water } : null,
+      works: own?.works.map((w) => ({ id: w.id, level: w.level, pitch: w.pitch, pos: shipSource(o.pose!, w.at) })) ?? null,
       rcsClusters: fresh && o.pose && o.thrust ? this.clusterSound(o.pose, o.thrust) : null,
       // (each craft its voice — X7)
-      voice: VESSELS[fleet.active].sound ?? null,
+      // (a launcher's: lower the more its boosters make of it)
+      voice: L
+        ? { pitch: 0.9 - (0.35 * L.srb) / Math.max(L.srb + L.ssme, 1e-3), rcs: 1, sub: 0.75 }
+        : (VESSELS[fleet.active].sound ?? null),
       // (the cabin — S4: how the view hears the ship, the load the crew feels, the hull heating, the panel)
-      hearing: hearing(s.shipMount, !!o.spectator),
+      hearing: L?.aboard && hearing(s.shipMount, !!o.spectator) === "outside" ? "hull" : hearing(s.shipMount, !!o.spectator),
       g: this.felt(info),
       heating: this.hullHeating(info, dt),
       panel: o.pose ? panelFrom(o.pose) : null,
@@ -439,12 +465,15 @@ export class SoundDirector {
       ground,
       groundWind: o.groundWind ?? 0,
       station: this.stationSound(info, status, o.pose ?? null),
-      space: this.engineSpace(
-        o.pose ?? null,
-        sf ? Math.min(sf.air / 1.225, 2) : 0,
-        dt,
-        o.live ? s.timeSpeed * 4.925490947e-6 * s.massSolar : 0,
-      ),
+      // (a launch: from where it was as it made what is heard now; its loudness told already — the panner only turns it)
+      space: L
+        ? launchSpace(L)
+        : this.engineSpace(
+            o.pose ?? null,
+            sf ? Math.min(sf.air / 1.225, 2) : 0,
+            dt,
+            o.live ? s.timeSpeed * 4.925490947e-6 * s.massSolar : 0,
+          ),
       air: sf ? Math.min(sf.air / 1.225, 2) : 0,
       airspeed: sf ? Math.hypot(sf.vVert, sf.vHor) : 0,
       plasma,

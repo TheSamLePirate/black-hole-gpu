@@ -41,6 +41,8 @@ export interface ScoreInput {
 export const GARGANTUA_NEAR = 30;
 /** How long the lift-off's theme plays after the wheels leave the ground [s]. */
 export const LIFTOFF_S = 75;
+/** Off the ground again within this of coming down [s]: its wheels skipped. */
+const SKIP_S = 6;
 /** How long a moment holds at least once begun [s] (a graver one may still take over): each change of moment
  *  builds a new track and crossfades — not to be done at every flicker of a threshold. */
 export const MOMENT_HOLD_S = 8;
@@ -50,19 +52,22 @@ const GRAVITY: Moment[] = ["wormhole", "entry", "final", "liftoff", "docking", "
 /** The moment the flight is in, or none. Remembers the lift-off's time, the moment last given and since when. */
 export class ScoreDirector {
   private liftoffAt = -Infinity;
+  /** when it came down: a skip of its wheels just after is no lift-off (the Shuttle's, 26 Dec 2026: TARS said one) */
+  private downAt = -Infinity;
   private prevMode: string | null = null;
   private last: Moment | null = null;
   private since = -Infinity;
 
   reset() {
-    this.liftoffAt = -Infinity;
+    this.liftoffAt = this.downAt = -Infinity;
     this.prevMode = null;
     this.last = null;
     this.since = -Infinity;
   }
 
   moment(i: ScoreInput): Moment | null {
-    if (this.prevMode === "landed" && i.mode === "flight") this.liftoffAt = i.now;
+    if (this.prevMode === "flight" && i.mode === "landed") this.downAt = i.now;
+    if (this.prevMode === "landed" && i.mode === "flight" && i.now - this.downAt > SKIP_S) this.liftoffAt = i.now;
     if (i.mode === "landed") this.liftoffAt = -Infinity;
     this.prevMode = i.mode;
     if (i.mode !== "flight" && i.mode !== "landed" && i.mode !== "docked") {

@@ -1,5 +1,15 @@
 import { expect, test } from "bun:test";
-import { SPACE_DARK_HI, SPACE_DARK_LO, SPACE_EYE_H0, SPACE_EYE_H1, spaceDarkRatio, spaceRaise } from "../src/system/space-eye";
+import {
+  CRAFT_SHARE_HI,
+  craftHold,
+  craftShare,
+  SPACE_DARK_HI,
+  SPACE_DARK_LO,
+  SPACE_EYE_H0,
+  SPACE_EYE_H1,
+  spaceDarkRatio,
+  spaceRaise,
+} from "../src/system/space-eye";
 
 // (the calibrated night's numbers — renderer.ts: the night's floor 1e-7, the eye's adaptation 1e-5)
 const EYE = 1e-5;
@@ -12,6 +22,25 @@ test("in the shadow or low in the air: no raise (negative witness)", () => {
   expect(spaceDarkRatio(SPACE_EYE_H0, DAY, NIGHT)).toBe(1);
   expect(spaceDarkRatio(10e3, DAY, NIGHT)).toBe(1);
   expect(spaceRaise(M, 1, 0)).toBe(M);
+});
+
+test("a sunlit craft in view holds the exposure as it grows in the frame; a dot, or none, leaves the night's", () => {
+  const up = M * 1e5;
+  // (the Shuttle at 130 m, the image 60° high: its sphere of 20 m)
+  const near = craftShare(20 / 130 / Math.tan(Math.PI / 6));
+  expect(near).toBeGreaterThan(CRAFT_SHARE_HI);
+  expect(craftHold(up, M, near)).toBeCloseTo(M, 9);
+  expect(craftHold(up, M, 0)).toBeCloseTo(up, 3);
+  expect(craftHold(up, M, craftShare(20 / 2000 / Math.tan(Math.PI / 6)))).toBeCloseTo(up, 3);
+  // (never under the incident meter's, nor over the raise; falling as it grows)
+  let last = up;
+  for (let s = 0; s < 0.004; s += 1e-4) {
+    const m = craftHold(up, M, s);
+    expect(m).toBeLessThanOrEqual(last * (1 + 1e-12));
+    expect(m).toBeGreaterThanOrEqual(M * (1 - 1e-12));
+    last = m;
+  }
+  expect(craftHold(M / 2, M, near)).toBe(M / 2);
 });
 
 test("sunlit camera above the air, the night side alone: the shadow's exposure (positive witness)", () => {

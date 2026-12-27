@@ -9,6 +9,14 @@ export const mapterhornUrl = (z: number, x: number, y: number) => `https://tiles
 export const usgsImageryUrl = (z: number, x: number, y: number) =>
   `https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/${z}/${y}/${x}`;
 
+/** Whether an imagery answer is the National Map's « no photograph »: over the areas its mosaic leaves out (Edwards' whole range, seen
+ *  on 25 Dec 2026) it answers 200 with an all-transparent 872-byte PNG — read as a photograph, black ground by day. */
+export const usgsEmpty = (b: { type: string; size: number }) => b.size < 1000 && b.type.startsWith("image/png");
+
+/** Whether it is a photograph with a part missing: the tiles across those areas' borders are PNGs transparent past it (every other, a
+ *  JPEG) — read whole, that part was a dark lake with straight shores round Edwards. */
+export const usgsHoles = (b: { type: string; size: number }) => b.type.startsWith("image/png") && !usgsEmpty(b);
+
 /** the contiguous states' outline (lon, lat pairs; coarse, its coasts a little out to sea) */
 export const USA_OUTLINE = [
   -124.8, 48.5, -123.3, 49.0, -95.15, 49.0, -94.8, 49.4, -89.6, 48.0, -84.8, 46.5, -82.4, 45.3, -82.5, 42.6, -83.1, 42.0, -78.9, 42.9,

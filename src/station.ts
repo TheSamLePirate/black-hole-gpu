@@ -10,11 +10,13 @@ import type { Vec3 } from "./physics";
 import { m34mul, partTransforms, setStationGeometry, PORT_NAMES, type M34, type StationJoint, type StationPort } from "./system/iss";
 import { dragonMesh } from "./system/dragon";
 import { stationHulls, TriBVH } from "./system/collide";
-import { compositeMeshBox, MESH_STRIDE as STRIDE, MeshBox, meshBoxPass, meshBoxPipelines, sphereBox } from "./meshbox";
+import { compositeMeshBox, MESH_STRIDE as STRIDE, MeshBox, meshBoxPass, meshBoxPipelines, sphereBox, VERTEX_LAYOUT } from "./meshbox";
 
 /** the shadow map's reach: the station's bounding sphere [m] */
 const REACH = 62;
 const SHADOW = 2048;
+/** the most lamps on it (station.wgsl u.lamp) */
+const LAMPS = 7;
 
 interface Mesh {
   vbuf: GPUBuffer;
@@ -42,9 +44,14 @@ export interface StationView {
   pre: number;
   /** metres per M (the traced depth's unit) */
   mPerM: number;
+  /** (N12) the lamps on it at night — a Shuttle's payload bay, its own by its port —: from the eye [m], their shares, the distance they
+   *  fall by half at; their light's scale in the image */
+  lamps?: { level: number; at: Vec3[]; w?: number[]; reach?: number; scale: number } | null;
   /** (Q6-ISS) the visiting Crew Dragon at Harmony's forward port drawn — system/dragon.ts; off while a craft flown is near the
    *  station (issTrack.near): that port the player's */
   dragon?: boolean;
+  /** (N21) in the Shuttle's television too: its light and its shadows made ready though it is out of this view */
+  tv?: boolean;
 }
 
 export class StationRenderer {
@@ -83,7 +90,7 @@ export class StationRenderer {
   ) {
     const d = device;
     const module = (this.module = d.createShaderModule({ code: wgsl, label: "station" }));
-    this.uniform = d.createBuffer({ size: (6 + 9 + 39 + 1) * 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+    this.uniform = d.createBuffer({ size: (6 + 9 + 39 + 1 + 1 + LAMPS) * 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
     // (meshbox.ts: the pipelines it shares with JWST's — its own created at start-up, as before)
     const P = meshBoxPipelines(module, "station");
     this.pipe = d.createRenderPipeline(P.main);
@@ -164,6 +171,52 @@ export class StationRenderer {
     })());
   }
 
+  /** (N21) in the Shuttle's television (cctv-view.ts): its pipeline asked at the first, its groups by camera; whether this frame's uniform
+   *  and shadow map are its own */
+  private tvPipe: GPURenderPipeline | null = null;
+  private tvAsked = false;
+  private tvBinds = new WeakMap<GPUBuffer, GPUBindGroup>();
+  private tvReady = false;
+  drawTv(rp: GPURenderPassEncoder, tv: GPUBuffer) {
+    const mesh = this.meshes[0] ?? this.meshes[1];
+    if (!this.tvReady || !mesh) return;
+    const d = this.device;
+    if (!this.tvAsked) {
+      this.tvAsked = true;
+      d.createRenderPipelineAsync({
+        label: "station: television",
+        layout: "auto",
+        vertex: { module: this.module, entryPoint: "tvVs", buffers: VERTEX_LAYOUT },
+        fragment: { module: this.module, entryPoint: "tvFs", targets: [{ format: "rgba16float" }] },
+        primitive: { topology: "triangle-list", cullMode: "none" },
+        depthStencil: { format: "depth32float", depthWriteEnabled: true, depthCompare: "greater" },
+        multisample: { count: 4 },
+      }).then(
+        (p) => (this.tvPipe = p),
+        (e) => console.warn("the station's television refused:", e),
+      );
+    }
+    if (!this.tvPipe) return;
+    let B = this.tvBinds.get(tv);
+    if (!B) {
+      B = d.createBindGroup({
+        layout: this.tvPipe.getBindGroupLayout(0),
+        entries: [
+          { binding: 0, resource: { buffer: this.uniform } },
+          { binding: 2, resource: this.shadowTex.createView() },
+          { binding: 3, resource: d.createSampler({ compare: "less-equal", magFilter: "linear", minFilter: "linear" }) },
+          { binding: 5, resource: { buffer: tv } },
+        ],
+      });
+      this.tvBinds.set(tv, B);
+    }
+    rp.setPipeline(this.tvPipe);
+    rp.setBindGroup(0, B);
+    rp.setVertexBuffer(0, mesh.vbuf);
+    rp.setIndexBuffer(mesh.ibuf, "uint32");
+    rp.drawIndexed(mesh.count);
+  }
+
   /** The parts' transforms, station frame at rest → station frame (the joints turned). */
   partMatrices(angles: number[]): M34[] {
     return partTransforms(this.joints, angles);
@@ -173,6 +226,7 @@ export class StationRenderer {
    *  (the temporal upsampling's, made before the station: without it the ISS was missing from every view rendered under the canvas). */
   encode(enc: GPUCommandEncoder, hdr: GPUTexture, sceneDepth: GPUBuffer, v: StationView, shown?: GPUTexture) {
     this.rect = [0, 0, 0, 0];
+    this.tvReady = false;
     if (!this.ready) return;
     const W = hdr.width,
       H = hdr.height;
@@ -181,8 +235,9 @@ export class StationRenderer {
     const dist = Math.hypot(...p);
     // the box: the bounding sphere's projection (all of the image when the camera is inside it — meshbox.ts)
     const rect = sphereBox(p, R, W, H, v.tanH, v.aspect);
-    if (!rect) return;
-    const [bx, by, bw, bh] = rect;
+    if (!rect && !v.tv) return;
+    this.tvReady = !!v.tv;
+    const [bx, by, bw, bh] = rect ?? [0, 0, 64, 64];
     // (the finer level near: its download started when first wanted)
     const fine = dist < 2500 || bw > 500;
     if (fine && !this.meshes[1]) this.fetchLod(1).catch((e) => console.error("ISS:", e));
@@ -190,7 +245,7 @@ export class StationRenderer {
     if (!mesh) return;
     const box = this.box.ensure(Math.ceil(bw / 64) * 64, Math.ceil(bh / 64) * 64);
     // the uniforms
-    const u = new Float32Array((6 + 9 + 39 + 1) * 4);
+    const u = new Float32Array((6 + 9 + 39 + 1 + 1 + LAMPS) * 4);
     u.set([v.tanH * v.aspect, v.tanH, Math.max(dist - R * 1.2, 0.05), dist + R * 1.2], 0);
     u.set([bx, by, box.w, box.h], 4);
     u.set([W, H, v.mPerM, v.pre], 8);
@@ -207,6 +262,12 @@ export class StationRenderer {
     });
     // (the image shown's pixels a render pixel: its composite there too — compositeMeshBox)
     u.set([shown ? shown.width / W : 1, 0, 0, 0], (6 + 9 + 39) * 4);
+    const L = v.lamps;
+    if (L) {
+      const at = L.at.slice(0, LAMPS);
+      u.set([L.level * L.scale, at.length, 0, L.reach ?? 6], (6 + 9 + 39 + 1) * 4);
+      at.forEach((q, i) => u.set([...q, L.w?.[i] ?? 1], (6 + 9 + 39 + 1 + 1 + i) * 4));
+    }
     this.device.queue.writeBuffer(this.uniform, 0, u);
     const d = this.device;
     // its shadow map (from the Sun), then the shading
@@ -226,6 +287,8 @@ export class StationRenderer {
       sp.drawIndexed(this.dragon.count);
     }
     sp.end();
+    // (seen by the television alone)
+    if (!rect) return;
     if (this.bind?.sceneDepth !== sceneDepth) {
       this.bind = {
         sceneDepth,
