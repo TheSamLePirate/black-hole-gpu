@@ -168,7 +168,9 @@ describe.skipIf(!E2E)("the H145's rescues", () => {
     await app.step("la caisse sur le H");
     await app.js(`(__bh.game.setDate("2026-07-10T15:30:00Z"), 1)`);
     // (beside Le Bourget's strip, as from the menu)
-    await app.js(`(__bh.camera.heliSet({ lat: 48.97281 * Math.PI / 180, lon: 2.45526 * Math.PI / 180, heading: 247.8 * Math.PI / 180 }), 1)`);
+    await app.js(
+      `(__bh.camera.heliSet({ lat: 48.97281 * Math.PI / 180, lon: 2.45526 * Math.PI / 180, heading: 247.8 * Math.PI / 180 }), 1)`,
+    );
     await Bun.sleep(1000);
     await app.waitFor("!__bh.heli.state().waits", 40_000);
     await app.settled(60_000);

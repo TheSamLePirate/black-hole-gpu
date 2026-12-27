@@ -50,7 +50,10 @@ describe("a helicopter's load in the room", () => {
     expect(ids({ ...G, load: "crate", hoist: false, free: true })).toEqual(["heli-hoist", "heli-crate"]);
     expect(ids({ ...G, load: null, floats: 0.5 })).toEqual(["heli-hoist", ...Array(4).fill("heli-float")]);
     const [, cable, load] = gearOf(G, [0, 1, 0]);
-    expect(Math.hypot(...cable!.y)).toBeCloseTo(Math.hypot(cable!.p[0] - load!.p[0], cable!.p[1] - load!.p[1], cable!.p[2] - load!.p[2]), 6);
+    expect(Math.hypot(...cable!.y)).toBeCloseTo(
+      Math.hypot(cable!.p[0] - load!.p[0], cable!.p[1] - load!.p[1], cable!.p[2] - load!.p[2]),
+      6,
+    );
     expect(gearOf({ ...G, free: true }, [0, 1, 0])[1]!.y).toEqual([0, 1, 0]);
   });
 });
@@ -60,7 +63,16 @@ describe("the distress signal's smoke (contrails.ts kind 11)", () => {
   const puffsAt = (C: Contrails, now: number) => {
     C.step(now, "earth", (p) => p, [src]);
     const out = new Float32Array(MAX_SEGMENTS * SEG_FLOATS);
-    const n = C.view(now, [0, 0, 0], [[1, 0, 0], [0, 1, 0], [0, 0, 1]], out);
+    const n = C.view(
+      now,
+      [0, 0, 0],
+      [
+        [1, 0, 0],
+        [0, 1, 0],
+        [0, 0, 1],
+      ],
+      out,
+    );
     return Array.from({ length: n }, (_, k) => [...out.subarray(k * SEG_FLOATS, (k + 1) * SEG_FLOATS)]);
   };
   test("puffs, not a ribbon: born small and dense at its foot, wide and thin at its top, each carried on from one image to the next", () => {
