@@ -62,11 +62,11 @@
    "tests": 3,
    "failures": 0,
    "skipped": 0,
-   "time": 38.3,
-   "at": "2026-12-27T06:35:25.542Z",
-   "rev": "635a24af0+changes",
+   "time": 50.21,
+   "at": "2026-12-27T07:22:42.867Z",
+   "rev": "4bbbc2540",
    "failed": [],
-   "digest": "e9f9fc17cc1b3248",
+   "digest": "496dc2ee5180e66c",
    "inputs": 128
   },
   "session-explore.test.ts": {
@@ -135,10 +135,10 @@
    "failures": 0,
    "skipped": 0,
    "time": 0,
-   "at": "2026-12-27T06:35:25.542Z",
-   "rev": "635a24af0+changes",
+   "at": "2026-12-27T07:22:42.867Z",
+   "rev": "4bbbc2540",
    "failed": [],
-   "digest": "8d92b53fb496ced6",
+   "digest": "b0027f13b2c3c785",
    "inputs": 227
   },
   "a320-ground-explore.test.ts": {
@@ -146,11 +146,11 @@
    "tests": 4,
    "failures": 0,
    "skipped": 0,
-   "time": 19.38,
-   "at": "2026-12-27T06:35:25.542Z",
-   "rev": "635a24af0+changes",
+   "time": 26.81,
+   "at": "2026-12-27T07:22:42.867Z",
+   "rev": "4bbbc2540",
    "failed": [],
-   "digest": "1dafbbbdcb313616",
+   "digest": "e12eeb3c9a90646c",
    "inputs": 199
   },
   "a320-phases-explore.test.ts": {
@@ -170,11 +170,11 @@
    "tests": 4,
    "failures": 0,
    "skipped": 0,
-   "time": 71.93,
-   "at": "2026-12-27T06:35:25.542Z",
-   "rev": "635a24af0+changes",
+   "time": 83.96,
+   "at": "2026-12-27T07:22:42.867Z",
+   "rev": "4bbbc2540",
    "failed": [],
-   "digest": "c15f3ea6df2dbc9f",
+   "digest": "3b87091ee9ec0489",
    "inputs": 118
   },
   "eva-explore.test.ts": {
@@ -182,11 +182,11 @@
    "tests": 3,
    "failures": 0,
    "skipped": 0,
-   "time": 2.23,
-   "at": "2026-12-27T06:35:25.542Z",
-   "rev": "635a24af0+changes",
+   "time": 3.01,
+   "at": "2026-12-27T07:22:42.867Z",
+   "rev": "4bbbc2540",
    "failed": [],
-   "digest": "a8530e687c12b77c",
+   "digest": "a86035d9c5479274",
    "inputs": 118
   },
   "activities-explore.test.ts": {
@@ -194,11 +194,11 @@
    "tests": 6,
    "failures": 0,
    "skipped": 0,
-   "time": 23.82,
-   "at": "2026-12-27T06:35:25.542Z",
-   "rev": "635a24af0+changes",
+   "time": 28.14,
+   "at": "2026-12-27T07:22:42.867Z",
+   "rev": "4bbbc2540",
    "failed": [],
-   "digest": "6968551eac9d61ab",
+   "digest": "01b31473df144acc",
    "inputs": 224
   },
   "pcd-explore.test.ts": {
@@ -218,11 +218,11 @@
    "tests": 8,
    "failures": 0,
    "skipped": 0,
-   "time": 64.32,
-   "at": "2026-12-27T06:35:25.542Z",
-   "rev": "635a24af0+changes",
+   "time": 82.9,
+   "at": "2026-12-27T07:22:42.867Z",
+   "rev": "4bbbc2540",
    "failed": [],
-   "digest": "44e73c18c08add82",
+   "digest": "9c9ef49fa35af4da",
    "inputs": 117
   },
   "crew-explore.test.ts": {
@@ -230,11 +230,11 @@
    "tests": 20,
    "failures": 0,
    "skipped": 0,
-   "time": 49.17,
-   "at": "2026-12-27T06:35:25.542Z",
-   "rev": "635a24af0+changes",
+   "time": 61.42,
+   "at": "2026-12-27T07:22:42.867Z",
+   "rev": "4bbbc2540",
    "failed": [],
-   "digest": "56fa48d472728e86",
+   "digest": "4437bbca20c63efa",
    "inputs": 118
   },
   "camera-release-explore.test.ts": {
@@ -242,11 +242,11 @@
    "tests": 3,
    "failures": 0,
    "skipped": 0,
-   "time": 32.94,
-   "at": "2026-12-27T06:35:25.542Z",
-   "rev": "635a24af0+changes",
+   "time": 39.05,
+   "at": "2026-12-27T07:22:42.867Z",
+   "rev": "4bbbc2540",
    "failed": [],
-   "digest": "7efeba7714d35d0b",
+   "digest": "b1d081446bea4dfd",
    "inputs": 130
   },
   "aar-law-explore.test.ts": {
@@ -278,11 +278,11 @@
    "tests": 1,
    "failures": 0,
    "skipped": 0,
-   "time": 493.31,
-   "at": "2026-12-27T06:35:25.542Z",
-   "rev": "635a24af0+changes",
+   "time": 683.21,
+   "at": "2026-12-27T07:22:42.867Z",
+   "rev": "4bbbc2540",
    "failed": [],
-   "digest": "169972366608e248",
+   "digest": "d2ecbadbfbd6e598",
    "inputs": 335
   },
   "modes-explore.test.ts": {
@@ -290,11 +290,11 @@
    "tests": 3,
    "failures": 0,
    "skipped": 0,
-   "time": 0.02,
-   "at": "2026-12-27T06:35:25.542Z",
-   "rev": "635a24af0+changes",
+   "time": 0.12,
+   "at": "2026-12-27T07:22:42.867Z",
+   "rev": "4bbbc2540",
    "failed": [],
-   "digest": "3bd5175a981aaf16",
+   "digest": "a3892839fbcf352d",
    "inputs": 5
   },
   "protections-explore.test.ts": {
@@ -302,11 +302,11 @@
    "tests": 3,
    "failures": 0,
    "skipped": 0,
-   "time": 9.62,
-   "at": "2026-12-27T06:35:25.542Z",
-   "rev": "635a24af0+changes",
+   "time": 13.55,
+   "at": "2026-12-27T07:22:42.867Z",
+   "rev": "4bbbc2540",
    "failed": [],
-   "digest": "8761197188c182d8",
+   "digest": "54671512e864cb2b",
    "inputs": 199
   },
   "fleet-explore.test.ts": {
@@ -350,11 +350,11 @@
    "tests": 4,
    "failures": 0,
    "skipped": 0,
-   "time": 0.5,
-   "at": "2026-12-27T06:35:25.542Z",
-   "rev": "635a24af0+changes",
+   "time": 0.39,
+   "at": "2026-12-27T07:22:42.867Z",
+   "rev": "4bbbc2540",
    "failed": [],
-   "digest": "0a78b3af2b4f4294",
+   "digest": "8b022011081f70de",
    "inputs": 6
   },
   "room-explore.test.ts": {
@@ -398,11 +398,11 @@
    "tests": 15,
    "failures": 0,
    "skipped": 0,
-   "time": 180.25,
-   "at": "2026-12-27T06:35:25.542Z",
-   "rev": "635a24af0+changes",
+   "time": 208.04,
+   "at": "2026-12-27T07:22:42.867Z",
+   "rev": "4bbbc2540",
    "failed": [],
-   "digest": "3f79b23b42d5ab3e",
+   "digest": "5919167eba097aba",
    "inputs": 334
   },
   "track-play-explore.test.ts": {
@@ -470,11 +470,11 @@
    "tests": 12,
    "failures": 0,
    "skipped": 0,
-   "time": 560.08,
-   "at": "2026-12-27T06:05:07.047Z",
-   "rev": "58bf34f1e",
+   "time": 487.87,
+   "at": "2026-12-27T07:22:42.867Z",
+   "rev": "4bbbc2540",
    "failed": [],
-   "digest": "14dfac55b8d145a8",
+   "digest": "20ad49cd177e1171",
    "inputs": 25
   },
   "orbiter-explore.test.ts": {
@@ -527,15 +527,15 @@
   },
   "heli-explore.test.ts": {
    "file": "heli-explore.test.ts",
-   "tests": 10,
+   "tests": 11,
    "failures": 0,
    "skipped": 0,
-   "time": 106.38,
-   "at": "2026-12-27T06:47:05.960Z",
-   "rev": "2e3015ced+changes",
+   "time": 244.02,
+   "at": "2026-12-27T07:40:19.909Z",
+   "rev": "4bbbc2540+changes",
    "failed": [],
-   "digest": "10b7c630311a735d",
-   "inputs": 26
+   "digest": "4d76663fff6d6634",
+   "inputs": 27
   }
  }
 }

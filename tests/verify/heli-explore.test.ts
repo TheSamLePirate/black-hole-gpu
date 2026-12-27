@@ -526,7 +526,11 @@ describe("the flown helicopter explored", () => {
     try {
       for (const at of ["yard", "sea"] as const) {
         where = at;
-        const r = await exploreAsync({ ...spec(DEPTH, undefined, PLACES), settle: (w: World) => void w.run.fly(2) });
+        // (the sea a step less: 520 states at 4, none broken — 27 Dec 2026 —, but 4 min of them)
+        const r = await exploreAsync({
+          ...spec(at === "sea" ? Math.min(DEPTH, Math.max(3, DEPTH - 1)) : DEPTH, undefined, PLACES),
+          settle: (w: World) => void w.run.fly(2),
+        });
         console.log(`  heli, the ${at}: ${r.states} states, ${r.transitions} transitions, ${(r.ms / 1000).toFixed(1)} s`);
         expect(r.thrown).toEqual([]);
         expect(r.counterexamples).toEqual([]);
