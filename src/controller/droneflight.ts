@@ -206,6 +206,14 @@ export function easeHeading(st: Pick<DroneViewState, "h">, want: [number, number
   st.h = [a * c - b * s, a * s + b * c];
 }
 
+/** a direction of the world (east, north, up) on the craft's axes (left, up, ahead) */
+const onAxes =
+  ([f, l, u]: DroneViewState["axes"]) =>
+  (w: Vec3): Vec3 => [
+    w[0] * l[0] + w[1] * l[1] + w[2] * l[2],
+    w[2] * u[2] + w[0] * u[0] + w[1] * u[1],
+    w[0] * f[0] + w[1] * f[1] + w[2] * f[2],
+  ];
 /**
  * The drone's outside views on the world's horizon (DS2d): its chase — behind it along its eased way, above it, the horizon
  * level whatever its roll or flips —, and the orbit about it (the drag's yaw and pitch about the world's up from behind its way,
@@ -217,12 +225,7 @@ export function droneMountPose(
   o: { yaw: number; pitch: number; dist: number },
   viewDist: number,
 ): { eye: Vec3; aim: Vec3; up: Vec3 } {
-  const [f, l, u] = R.view.axes;
-  const toCraft = (w: Vec3): Vec3 => [
-    w[0] * l[0] + w[1] * l[1] + w[2] * l[2],
-    w[2] * u[2] + w[0] * u[0] + w[1] * u[1],
-    w[0] * f[0] + w[1] * f[1] + w[2] * f[2],
-  ];
+  const toCraft = onAxes(R.view.axes);
   const [hx, hy] = R.view.h;
   const up = toCraft([0, 0, 1]);
   if (view === "chase") {
@@ -235,6 +238,12 @@ export function droneMountPose(
       up,
     };
   }
+  return droneAround(R.view, o);
+}
+/** Round a craft on the world's horizon, its nose's heading kept (`view`): `yaw`, `pitch` [°], `dist` [m]. */
+export function droneAround(view: DroneViewState, o: { yaw: number; pitch: number; dist: number }): { eye: Vec3; aim: Vec3; up: Vec3 } {
+  const toCraft = onAxes(view.axes);
+  const [hx, hy] = view.h;
   const d = Math.PI / 180;
   const yaw = o.yaw * d,
     pitch = Math.max(-88, Math.min(88, o.pitch)) * d;
@@ -247,7 +256,7 @@ export function droneMountPose(
     -hy * Math.cos(yaw) * cp + sy * Math.sin(yaw) * cp,
     Math.sin(pitch),
   ];
-  return { eye: toCraft([dir[0] * o.dist, dir[1] * o.dist, dir[2] * o.dist]), aim: [0, 0, 0], up };
+  return { eye: toCraft([dir[0] * o.dist, dir[1] * o.dist, dir[2] * o.dist]), aim: [0, 0, 0], up: toCraft([0, 0, 1]) };
 }
 
 /** The throttle's travel per second at full key or trigger [0–1 per s]: from idle to full in 1.25 s. */

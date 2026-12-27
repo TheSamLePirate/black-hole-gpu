@@ -7,6 +7,7 @@ import { type LaunchFxFrame, LaunchFxRenderer } from "./launch/fx-renderer";
 import { flameExposure, FLOOD_LUX } from "./launch/fx";
 import { XENON } from "./shuttle/runway-lights";
 import { type RunwayFlood, XenonRenderer } from "./shuttle/xenon-renderer";
+import { CraftBeams, HAZE as BEAM_HAZE, turnBeam } from "./craft-beams";
 import { LighthouseBeamRenderer } from "./world/lighthouses/beam-renderer";
 import { LighthouseGlintRenderer } from "./world/lighthouses/glint-renderer";
 import { buildLoadMap, LOAD_LEVEL_FLOATS, LOAD_MAP_ROWS, LOAD_MAP_W } from "./scanner/load-map";
@@ -10560,6 +10561,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
         pcd: s.vessel === "f35" ? this.pcdLook : null,
         a320Glass: s.vessel === "a320" && this.a320Deck ? this.a320Glass : null,
         lamps: { navLights: s.navLights, strobeLights: s.strobeLights, landingLights: s.landingLights, t: this.frameMs() / 1000 },
+        search: this.searchNow(s),
         glares: this.glaresNow(s),
         flood: this.floodNow(s),
         mount: this.shipPose ?? (s.shipMount as Mount),
@@ -10665,6 +10667,8 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       if (s && i === r0) this.encodePadFlood(enc, t, s);
       // (and the lights behind a Shuttle on its final: its runway, the haze)
       if (s && i === r0) this.encodeXenon(enc, t, s);
+      // (the flown craft's own beams: its landing lights, a helicopter's searchlight)
+      if (s && i === r0) this.encodeCraftBeams(enc, t, s);
       if (s && inScene) this.encodeShipNow(enc, t, s, true, motionNow);
       if (s && i === r0 && t === this.live && this.encodeTemporal(enc, t, s) && s.motionBlur > 0 && !this.costViewMode)
         this.encodeMotionBlur(enc, t);
@@ -10946,6 +10950,8 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
   /** the A320's ground vehicles (src/a320/services.ts — main.ts each frame): their meshes, places in its frame [m] and
    *  turns about its up axis [rad] — drawn with it while it is flown */
   a320Ground: import("./a320/services").GroundVehicle[] | null = null;
+  /** what hangs under the flown helicopter, what it left (src/heli/hung.ts — craft-feed.ts each frame) */
+  heliHung: import("./heli/hung").Hung[] | null = null;
   a320Force: import("./a320/rig").Props = {};
   /** its displays (src/a320/du — main.ts: captures and tests read their canvases) */
   a320Du: import("./a320/du").DuSet | null = null;
@@ -11328,6 +11334,51 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       (name) => this.prof.pass(name).timestampWrites,
     );
   }
+  /** how dark it is about the flown craft, its lights on (0: by day, or none lit — game/craft-feed.ts); a helicopter's searchlight on: towards
+   *  `at` (craft axes), else where the pilot looks, else ahead and down */
+  craftNight = 0;
+  heliSearch: { at: Vec3 | null } | null = null;
+  private searchWay: Vec3 = [0, -0.35, 0.94];
+  craftBeams: CraftBeams | null = null;
+  /** (a measure's lever) not drawn */
+  beamsOff = false;
+  private encodeCraftBeams(enc: GPUCommandEncoder, t: Target, s: Settings) {
+    if (!s.ship || !this.shipPose || this.craftNight <= 0 || this.beamsOff || !this.ship.beams.length) return;
+    const C = shipToCamera(this.shipPose, s.shipLookYaw, s.shipLookPitch);
+    const on = (v: readonly number[]) => [0, 1, 2].map((r) => C.S[r]![0]! * v[0]! + C.S[r]![1]! * v[1]! + C.S[r]![2]! * v[2]!) as Vec3;
+    const ev = this.ev(s);
+    this.craftBeams ??= new CraftBeams(this.device);
+    this.craftBeams.encode(
+      enc,
+      {
+        beams: this.ship.beams.map((b) => ({ ...b, p: on(b.p).map((x, k) => x + C.t[k]!) as Vec3, d: on(b.d) })),
+        up: on([0, 1, 0]),
+        fov: s.fov,
+        light: (this.craftNight * preExposure(ev)) / 2 ** ev,
+        haze: BEAM_HAZE,
+        own: this.ship.ownMaskOf(t.hdr) ?? { tex: this.ship.ownMaskDummy(), rect: [0, 0, 0, 0] },
+        mPerM: 1476.625 * (s.massSolar || 1),
+        depth: t.sceneDepth,
+        depthSize: [t.width, t.height],
+      },
+      t.hdr,
+      (name) => this.prof.pass(name).timestampWrites,
+    );
+  }
+  /** The searchlight's way this frame, turned at its motors' pace; null: off. */
+  private searchNow(s: Settings): Vec3 | null {
+    const L = this.heliSearch;
+    if (!L || s.vessel !== "h145" || !this.shipPose) return null;
+    const gaze = s.shipMount === "cockpit" ? (shipToCamera(this.shipPose, s.shipLookYaw, s.shipLookPitch).S[2] as Vec3) : null;
+    // (it hangs under the nose: no higher than level, no farther round than its stops)
+    const to: Vec3 = L.at ?? (gaze && gaze[2] > -0.3 ? [gaze[0], Math.min(gaze[1], 0.05), gaze[2]] : [0, -0.35, 0.94]);
+    const l = Math.hypot(...to) || 1;
+    const now = this.frameMs();
+    const dt = Math.min(Math.max((now - this.searchMs) / 1000, 0), 0.1);
+    this.searchMs = now;
+    return (this.searchWay = turnBeam(this.searchWay, [to[0] / l, to[1] / l, to[2] / l], dt));
+  }
+  private searchMs = 0;
   /** its light on the land past the pad's mound */
   padFloodRenderer: PadFloodRenderer | null = null;
   /** (a measure's lever) not drawn */
@@ -11487,8 +11538,26 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     });
   }
 
+  /** What hangs under the flown helicopter as instances, on its pose from the camera: a cable never thinner than half a pixel. */
+  private hungShips(s: Settings): ShipInstance[] {
+    const G = this.heliHung;
+    if (!G?.length || !s.ship || s.vessel !== "h145" || !this.shipPose) return [];
+    const P = shipToCamera(this.shipPose, s.shipLookYaw, s.shipLookPitch);
+    const S = P.S as unknown as [Vec3, Vec3, Vec3];
+    const on = (v: readonly number[], r: number) => S[r]![0]! * v[0]! + S[r]![1]! * v[1]! + S[r]![2]! * v[2]!;
+    const pixel = (2 * Math.tan((s.fov * Math.PI) / 360)) / Math.max(this.live?.height ?? 1080, 1);
+    return G.filter((v) => this.ship.has(v.id)).map((v) => {
+      const t = [0, 1, 2].map((r) => on(v.p, r) + P.t[r]!) as Vec3;
+      const end = [0, 1, 2].map((r) => t[r]! - on(v.y, r)) as Vec3;
+      const wide =
+        v.id === "heli-cable" ? Math.max(1, (0.9 * pixel * Math.min(Math.hypot(...t), Math.hypot(...end))) / Math.hypot(...v.x)) : 1;
+      const M = [0, 1, 2].map((r) => [on(v.x, r) * wide, on(v.y, r), on(v.z, r) * wide]) as [Vec3, Vec3, Vec3];
+      return { id: v.id, S: M, t, shadow: true, far: false };
+    });
+  }
+
   private shipOthers(s: Settings): ShipInstance[] {
-    const extra = [...this.groundShips(s), ...this.netShips(s), ...this.combatShips(s), ...this.holeShips(s)];
+    const extra = [...this.groundShips(s), ...this.hungShips(s), ...this.netShips(s), ...this.combatShips(s), ...this.holeShips(s)];
     return extra.length ? [...extra, ...this.fleetOthers(s)] : this.fleetOthers(s);
   }
 
@@ -11626,6 +11695,16 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
           w: X.onCraft.map((b) => XENON_ON_CRAFT * b),
           reach: XENON.reach,
         };
+    }
+    // (a helicopter's searchlight on what hangs under it)
+    if (this.heliSearch?.at && this.craftNight > 0 && s.vessel === "h145" && this.shipPose) {
+      const C = shipToCamera(this.shipPose, s.shipLookYaw, s.shipLookPitch);
+      const lamp: Vec3 = [0, 0.35, 3.2];
+      return {
+        level: this.craftNight,
+        at: [[0, 1, 2].map((r) => C.S[r]![0]! * lamp[0] + C.S[r]![1]! * lamp[1] + C.S[r]![2]! * lamp[2] + C.t[r]!) as Vec3],
+        ...{ w: [9], reach: 60 },
+      };
     }
     if (!F) return this.lampsNow(s);
     const eye = F && this.othersEye(s);
@@ -16130,6 +16209,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     this.a320Pose = old.a320Pose;
     this.shuttlePose = old.shuttlePose;
     this.heliPose = old.heliPose;
+    this.heliHung = old.heliHung;
     this.heliDeck = old.heliDeck;
     this.shuttleDeck = old.shuttleDeck;
     this.a320Deck = old.a320Deck;

@@ -75,7 +75,8 @@ describe.skipIf(!E2E)("the H145's cockpit", () => {
     await app.js(`(Object.assign(__bh.settings, { weather: "fair", wind: 0, shipMount: "cockpit" }), __bh.refresh(), 1)`);
     await app.waitFor("!!__bh.camera.flownHeli() && !!__bh.renderer.ship.deckMats && !!__bh.renderer.heliDu", 60_000);
     await app.js(`(__bh.game.setDate("2026-07-10T09:30:00Z"), __bh.heli.air({ lat: 45.905, lon: 6.86, h: 2600, hdg: 150, speed: 48 }), 1)`);
-    await Bun.sleep(9000);
+    // (its flight settled: nine seconds of it)
+    for (let k = 0; k < 9; k++) await Bun.sleep(1000);
     for (const [name, y, p, f] of [
       ["seat", -14, -8, 66],
       ["panel", -20, -20, 46],

@@ -5215,7 +5215,7 @@ async function main() {
       }
     },
     antigrav: () => {
-      if (jetOnly()) return;
+      if (heliKey("search") || jetOnly()) return;
       settings.antigrav = !settings.antigrav;
       onSettingsChange(["antigrav"]);
       panel.toast(
@@ -5226,7 +5226,7 @@ async function main() {
     },
     flaps: () => {
       const cfg = camera.airFlight.cfg;
-      if (isHeli(fleet.active)) return panel.toast(t("Not on the helicopter: it has no flaps"));
+      if (heliKey("hook")) return;
       // (the Space Shuttle has no flaps: its drag chute on that key)
       if (fleet.active === "shuttle") return panel.toast(camera.shuttleChuteToggle());
       // (the A320's lever: 0, 1, 2, 3, FULL — 1 is 1+F on the ground —, each press a notch, FULL back to 0)
@@ -5281,7 +5281,7 @@ async function main() {
       panel.toast(camera.airBrake > 0 ? t("Air brake out") : t("Air brake in"));
     },
     // (G on the drone: its turtle's switch — DS4)
-    gear: () => droneKey("turtle") || setGear(!camera.gearDown),
+    gear: () => droneKey("turtle") || heliKey("hoist") || setGear(!camera.gearDown),
     tars: (e) => tarsKey(e),
     pathInView: () => togglePathInView(),
     hudDensity: () => panel.toast(flightHud.cycleDensity()),

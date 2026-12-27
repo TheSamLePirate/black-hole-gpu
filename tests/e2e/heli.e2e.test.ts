@@ -199,7 +199,8 @@ describe.skipIf(!E2E)("the H145", () => {
     await app.waitFor("!!__bh.camera.heliNow().ap", 10_000);
     const a = await app.js<{ alt: number; hdg: number }>("({ alt: __bh.camera.heliNow().ap.alt, hdg: __bh.camera.heliNow().ap.hdg })");
     const h0 = await app.js<number>("__bh.camera.heliNow().h");
-    await Bun.sleep(10_000);
+    // (held ten seconds, read each second)
+    for (let k = 0; k < 10; k++) await Bun.sleep(1000);
     const b = await now();
     expect(Math.abs(((b.heading - a.hdg + 540) % 360) - 180)).toBeLessThan(2);
     expect(Math.abs((await app.js<number>("__bh.camera.heliNow().h")) - h0)).toBeLessThan(6);

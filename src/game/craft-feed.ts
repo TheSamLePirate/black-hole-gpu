@@ -17,6 +17,8 @@ import type { Props } from "../a320/rig";
 import type { HeliDeck } from "../heli/deck";
 import { HeliDu } from "../heli/du";
 import { heliDuData } from "../heli/du/data";
+import { hungNow, hungWay } from "../heli/hung";
+import { sunLevel } from "../controller/launchpad";
 import { majorMode, type ShuttleDeck } from "../shuttle/deck";
 import { tvScene } from "../controller/arm";
 import { type CctvKnobs, cctvKnobs, MONITORS_AT } from "../shuttle/cctv";
@@ -236,9 +238,20 @@ export class CraftFeed {
           // (another player followed: his surfaces, his gear, his nozzle — ui/netsession.ts)
           if (netSession.followJet) renderer.jetPose = netSession.followJet;
         } else this.jetIn = null;
+        // (its beams on the world, by night: craft-beams.ts)
+        {
+          const lit =
+            settings.landingLights || (settings.vessel === "h145" && !!camera.heliRun?.search) || !!renderer.a320Pose?.props["deck/taxi"];
+          const g = lit ? renderer.viewGeo : null;
+          renderer.craftNight = g ? sunLevel(camera, { lat: g.lat, lon: g.lon }) : 0;
+        }
         // (a helicopter's: its blades, its doors — src/heli/pose.ts)
         if (settings.vessel === "h145") {
           renderer.heliPose = camera.heliPoseNow();
+          const R = camera.flownHeli() ? camera.heliRun! : null;
+          // (its searchlight: on what hangs, if something does)
+          renderer.heliSearch = R?.search ? { at: hungWay(R) } : null;
+          renderer.heliHung = camera.flownHeli() ? hungNow(camera.heliRun) : null;
           // (its cockpit, from inside: its rig, the control under the pointer, its displays — src/heli/deck.ts, src/heli/du)
           const inside = settings.shipMount === "cockpit" || settings.shipMount === "cabin";
           const mesh = renderer.ship.deckOf("h145");
@@ -250,8 +263,8 @@ export class CraftFeed {
           if (renderer.heliDeck && mesh && renderer.ship.deckMats) {
             if (this.heliDu && this.heliDu.atlas !== renderer.ship.duAtlas) this.heliDu = null;
             this.heliDu ??= renderer.heliDu = new HeliDu(mesh.screens, renderer.ship.duAtlas);
-            const data = heliDuData(camera, this.d.heliDeck.pages, dateOf(sim.time), performance.now() / 1000);
-            renderer.ship.updateDu(this.heliDu.frame(performance.now() / 1000, data));
+            const at = performance.now() / 1000;
+            renderer.ship.updateDu(this.heliDu.frame(at, heliDuData(camera, this.d.heliDeck.pages, dateOf(sim.time), at)));
           }
         }
         // (the Shuttle's: its elevons, its rudder opened as the speed brake, its gear, its payload bay — src/shuttle/pose.ts)

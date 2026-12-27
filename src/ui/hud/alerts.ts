@@ -297,6 +297,28 @@ function helpOf(id: string): { why: string; todo: string } {
         why: t("One engine only: enough to fly level, not to hover this heavy."),
         todo: t("Keep 120 km/h, land on a runway with some speed ahead."),
       };
+    case "heli-fire":
+      return {
+        why: t("An engine burns: it gives up within a minute or so."),
+        todo: t("Its emergency switch (the red guard under the glareshield), then a bottle; the other engine carries you: land."),
+      };
+    case "heli-tail":
+      return {
+        why: t("Nothing holds the hull against the rotor's torque any more: it turns to the right on itself."),
+        todo: t("Lever down, speed up to 120 km/h: the fin holds it; land running on a runway, or cut both engines low over the ground."),
+      };
+    case "heli-oil":
+      return { why: t("The main gearbox runs dry: it is proved for half an hour so."), todo: t("Land as soon as you can.") };
+    case "heli-hydraulics":
+      return {
+        why: t("The blades are moved by your arms alone: they follow slowly."),
+        todo: t("Small, early movements; a long flat approach, land running."),
+      };
+    case "heli-battery":
+      return {
+        why: t("No generator gives current: some half an hour of battery."),
+        todo: t("Shed what you can (the overhead panel), land before it dies: the autopilot goes with it."),
+      };
     case "heli-torque":
       return {
         why: t("The engines give more than their gearbox may take for long."),
@@ -342,6 +364,14 @@ function heliAlerts(h: NonNullable<AlertInput["heli"]>, add: (id: string, level:
   const flying = !h.onGround && !h.lost;
   const on = h.engines.filter(Boolean).length;
   if (h.lost) return add("heli-lost", "warning", t("LOST — ⇧X: SET DOWN AGAIN"));
+  const T = h.trouble;
+  T.fire.forEach((x, k) => {
+    if (x) add("heli-fire", "warning", tf("ENGINE {0} FIRE", k + 1));
+  });
+  if (flying && T.tail) add("heli-tail", "warning", t("TAIL ROTOR LOST"));
+  if (T.oil && h.nr > 0.5) add("heli-oil", "warning", t("GEARBOX OIL PRESSURE"));
+  if (flying && T.heavy) add("heli-hydraulics", "warning", t("HYDRAULICS LOST"));
+  if (flying && T.generators === 0) add("heli-battery", "caution", t("ON THE BATTERY ALONE"));
   if (flying && h.nr < (on ? LIMITS.nrMin : LIMITS.nrOffMin)) add("heli-rotor", "warning", tf("LOW ROTOR {0} %", Math.round(h.nr * 100)));
   if (flying && h.ring > 0.45) add("heli-ring", "warning", t("VORTEX RING"));
   if (flying && on === 0) add("heli-dead", "warning", t("BOTH ENGINES OUT — AUTOROTATE"));

@@ -86,6 +86,28 @@ la position de chaque commande s'affichent sous le pointeur.
 - **Moteurs** : interrupteurs `OFF`, `IDLE`, `FLIGHT` sous l'écran du milieu. Les deux boutons rouges `EMER OFF` coupent carburant et air ; `EXT` envoie
   un extincteur (il y en a deux).
 
+- **Démarrer un moteur** : l'interrupteur sur `FLIGHT`, et une dizaine de secondes de démarreur : la turbine s'allume, chauffe, puis porte. Il lui faut du courant.
+
+## Leçon 7 — Au travail : le crochet et le treuil
+
+1. **Une charge.** En stationnaire immobile sous 15 m, **P** : une caisse de 600 kg pend à 10 m sous le crochet. Montez doucement : tirée d'un coup, l'élingue casse.
+2. En route, elle se balance comme un pendule et traîne derrière vous. Accélérez et ralentissez en douceur ; arrêtez-vous tôt.
+3. Posez-la : descendez jusqu'à ce que l'élingue se détende, puis **P** la lâche. Repassez au-dessus et **P** la reprend.
+4. **Le treuil.** En stationnaire, **G** : la porte de droite s'ouvre et le sauveteur descend, 1 m par seconde, 90 m au plus. **G** arrête, **G** encore remonte.
+   Tenez le stationnaire (aide complète, touche **F**) : c'est vous qui portez quelqu'un.
+5. **La nuit**, **⇧F** allume le projecteur. Du siège, il éclaire où vous regardez ; quand quelque chose pend, il le suit.
+
+## Leçon 8 — Les pannes
+
+Demandez-les à TARS (« mets-moi une panne du rotor de queue ») ou par `__bh.heli.fail`. **⇧X** repose un appareil entier.
+
+- **Feu moteur** : le bouton rouge `EMER OFF` du moteur, puis `EXT`. Sans réponse, il lâche en un peu plus d'une minute. L'autre moteur vous porte.
+- **Rotor de queue** : la cabine part à droite sur elle-même. Levier en bas, de la vitesse : à 120 km/h la dérive la tient. Posez-vous en glissant sur une piste.
+- **Les deux circuits hydrauliques** : les commandes suivent lentement. Des gestes petits, tôt. Un seul circuit perdu ne se sent pas.
+- **Huile de la boîte principale** : posez-vous vite ; elle est prouvée pour une demi-heure à sec.
+- **Calculateurs** : plus de stationnaire tenu ni d'autopilote ; il reste amorti.
+- **Génératrices** : une seule suffit ; aucune, une demi-heure de batterie environ.
+
 ## Au clavier, à la manette, au HOTAS
 
 | Action | Clavier (AZERTY) | Manette | HOTAS |
@@ -98,6 +120,9 @@ la position de chaque commande s'affichent sous le pointeur.
 | Décoller seul · se poser seul | U · F7 | — | une touche |
 | Autopilote : tenir, lâcher | ù (' en QWERTY) | Menu | une touche |
 | Suivre le plan de vol | ⇧, (⇧M en QWERTY) | — | une touche |
+| Crochet : prendre, lâcher | P | croix bas | une touche |
+| Treuil : descendre, arrêter, remonter | G | croix haut | une touche |
+| Projecteur | ⇧F | — | — |
 | Reposer, réservoirs pleins | ⇧X | — | une touche |
 | Phare d'atterrissage | la touche des avions | — | — |
 
@@ -112,6 +137,9 @@ __bh.heli.takeoff();             // jusqu'au stationnaire, 12 m
 __bh.heli.go({ lat: 45.93, lon: 6.87, name: "Hôpital", land: true }); // il y va seul, s'y pose (hover : la hauteur au-dessus)
 __bh.heli.ap({ hdg: 270, ias: 55, alt: 1800 });  // cap °, vitesse air m/s, et un seul de alt (sur la mer), vs, crht (sur le sol)
 __bh.heli.land(); __bh.heli.plan(); __bh.heli.apOff();
+__bh.heli.hook("bucket"); __bh.heli.drop();       // une charge au crochet, lâchée
+__bh.heli.hoist("out");           // out · stop · in · cut
+__bh.heli.fail("tail"); __bh.heli.failures(); __bh.heli.search();
 ```
 
 ---
@@ -126,6 +154,9 @@ __bh.heli.land(); __bh.heli.plan(); __bh.heli.apOff();
 | `src/heli/afcs.ts` | les quatre niveaux d'aide (`gtc`, `att`, `sas`, `off`), les modes supérieurs de l'autopilote (`hdg`, `ias`, `alt`, `vs`, `crht`), la protection du couple et du régime rotor |
 | `src/heli/nav.ts` | le vol vers un lieu : monter, suivre le relief à 60 m, ralentir (0,7 m/s²), s'arrêter, se poser |
 | `src/heli/systems.ts` | ses interrupteurs (une table), son courant, son carburant, ses moteurs, ses voyants |
+| `src/heli/line.ts` | ce qui pend : élingue du crochet (1 600 kg, 10 m), câble du treuil (272 kg, 90 m, 1 m/s) ; pendule, vent, souffle du rotor, sol, traction rendue à l'appareil |
+| `src/heli/hung.ts` | où le dessiner : bras du treuil, câble, charges, celles laissées au sol (`scripts/build-heli-gear.ts`) |
+| `src/craft-beams.ts` | ses faisceaux sur le monde, la nuit : projecteur, phares de tous les appareils |
 | `src/heli/deck.ts` | son poste : ses commandes sur le jeu, le jeu sur ses voyants (`scripts/build-h145-cockpit.py`) |
 | `src/heli/du/` | ses six écrans |
 | `src/heli/flight.ts` | le vol : 240 pas par seconde, repère local ancré sur l'ellipsoïde, patins, chocs, carburant |
@@ -138,5 +169,5 @@ __bh.heli.land(); __bh.heli.plan(); __bh.heli.apOff();
 3 807 m à 3 800 kg (à 250 et 350 m près), croisière de 241 km/h au couple continu (à 5 % près).
 
 **Limites du jeu, à ce jour.** Le rotor ne heurte ni les arbres ni les bâtiments (H6). Les chiffres des moteurs autres que le couple
-(N1, TOT, huile, débit) sont estimés d'après lui. L'essuie-glace, le crochet, le coupe-câble, la flottabilité et les prises de la cabine
-se manœuvrent sans effet dehors (H5). Les niveaux du son sont estimés, sans enregistrement de référence. Pas de givrage ni de masque de vent.
+(N1, TOT, huile, débit) sont estimés d'après lui. L'essuie-glace, la flottabilité et les prises de la cabine
+se manœuvrent sans effet dehors. Une charge ne heurte que le sol ; personne n'est encore à secourir (H7). Les niveaux du son sont estimés, sans enregistrement de référence. Pas de givrage ni de masque de vent.

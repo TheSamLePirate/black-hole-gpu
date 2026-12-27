@@ -145,8 +145,35 @@ export const LIVE_V = 20;
 /** the hydraulics' pressure [bar]; the engines' oil's, the main gearbox's [bar] */
 export const HYD_BAR = 103;
 
+/** What can fail, and how it is called; each lasts until it is mended (`__bh.heli.fail`, TARS; set down again: whole). */
+export const FAILURES = {
+  engine1: "Engine 1 flamed out",
+  engine2: "Engine 2 flamed out",
+  fire1: "Fire in engine 1",
+  fire2: "Fire in engine 2",
+  tail: "Tail rotor drive broken",
+  hydraulics1: "Hydraulics 1 lost",
+  hydraulics2: "Hydraulics 2 lost",
+  generator1: "Generator 1 failed",
+  generator2: "Generator 2 failed",
+  gearbox: "Main gearbox oil lost",
+  fuelLeak: "Fuel leak",
+  autopilot: "Autopilot computers failed",
+} as const;
+export type FailId = keyof typeof FAILURES;
+export const FAIL_IDS = Object.keys(FAILURES) as FailId[];
+/** a leak's flow [kg/s]; an engine burning gives up after this long [s] */
+export const LEAK = 0.25;
+export const BURNS = 75;
+/** an engine's gas turning by itself [%]: started */
+export const LIT_N1 = 62;
+
 export interface HeliSystems {
   sw: Record<SwitchId, number>;
+  failed: Record<FailId, boolean>;
+  /** each engine on its starter; how long each has burnt [s] */
+  cranking: [boolean, boolean];
+  burnt: [number, number];
   /** the battery's charge 0 … 1, the volts at it, at each generator, on each bus; the amperes each generator gives */
   battery: number;
   volts: { battery: number; gen: [number, number]; bus: [number, number] };
@@ -171,6 +198,9 @@ export interface HeliSystems {
 }
 export const freshSystems = (): HeliSystems => ({
   sw: Object.fromEntries(SWITCH_IDS.map((id) => [id, SWITCHES[id].start])) as Record<SwitchId, number>,
+  failed: Object.fromEntries(FAIL_IDS.map((id) => [id, false])) as Record<FailId, boolean>,
+  cranking: [false, false],
+  burnt: [0, 0],
   battery: 1,
   volts: { battery: BATTERY.volts, gen: [BATTERY.gen, BATTERY.gen], bus: [BATTERY.gen, BATTERY.gen] },
   amps: [55, 55],
@@ -213,8 +243,22 @@ export interface SystemsIn {
 }
 const toward = (x: number, to: number, k: number) => x + (to - x) * (1 - Math.exp(-k));
 
-/** Whether an engine may turn: its main switch on, its emergency switch untouched, fuel in its supply tank. */
-export const mayRun = (S: HeliSystems, k: 0 | 1) => S.sw[k ? "engine2" : "engine1"] > 0 && !S.emer[k] && S.supply[k] > 0.05;
+/** Something breaks, or is mended: a fire lit, or out. */
+export function setFailure(S: HeliSystems, id: FailId, on = true): void {
+  S.failed[id] = on;
+  const k = id === "fire1" ? 0 : id === "fire2" ? 1 : null;
+  if (k !== null) {
+    S.fire[k] = on;
+    S.burnt[k] = 0;
+  }
+}
+/** Whether an engine may turn: its main switch on, its emergency switch untouched, fuel in its supply tank, itself whole. */
+export const mayRun = (S: HeliSystems, k: 0 | 1) =>
+  S.sw[k ? "engine2" : "engine1"] > 0 && !S.emer[k] && S.supply[k] > 0.05 && !S.failed[k ? "engine2" : "engine1"] && S.burnt[k] < BURNS;
+/** Whether its starter has what it needs: a live bus. */
+export const mayCrank = (S: HeliSystems, k: 0 | 1) => busLive(S, k) || busLive(S, (1 - k) as 0 | 1);
+/** the share of the controls' help the hydraulics give: one system is enough; none, the arms alone */
+export const helpOf = (S: HeliSystems) => Math.min(Math.max(S.hyd[0], S.hyd[1]) / (0.4 * HYD_BAR), 1);
 /** each bus powered; the avionics: the displays, the autopilot, the navigators */
 export const busLive = (S: HeliSystems, k: 0 | 1) => S.volts.bus[k] > LIVE_V;
 export const avionics = (S: HeliSystems, k: 0 | 1) => busLive(S, k) && S.sw[k ? "avionics2" : "avionics1"] > 0;
@@ -242,7 +286,7 @@ export function stepSystems(S: HeliSystems, i: SystemsIn): void {
   // ---- the current: a generator with its engine turning; tied, one feeds both; else the battery, or the ground's
   const ground = i.onGround && S.sw.groundPower > 0 ? BATTERY.ground : 0;
   for (const k of [0, 1] as const) {
-    const turns = i.engines[k] && S.n1[k] > 50 && (k ? S.sw.generator2 : S.sw.generator1) > 0;
+    const turns = i.engines[k] && S.n1[k] > 50 && (k ? S.sw.generator2 : S.sw.generator1) > 0 && !S.failed[k ? "generator2" : "generator1"];
     S.volts.gen[k] = toward(S.volts.gen[k], turns ? BATTERY.gen : 0, dt * 3);
   }
   // (a lead battery's: down a tenth as it empties, then all at once)
@@ -262,7 +306,9 @@ export function stepSystems(S: HeliSystems, i: SystemsIn): void {
     4 * (w.transferAft + w.transferFwd + w.prime1 + w.prime2) +
     3 * (w.beacon + w.position + w.strobe + w.hisl + w.instrumentLights) +
     8 * w.floodlight +
-    6 * Math.abs(w.wiper);
+    6 * Math.abs(w.wiper) +
+    // (a starter draws the most of all)
+    260 * ((S.cranking[0] ? 1 : 0) + (S.cranking[1] ? 1 : 0));
   const given = G.map((v) => (v > LIVE_V ? 1 : 0)) as [number, number];
   const n = given[0] + given[1];
   for (const k of [0, 1] as const)
@@ -276,22 +322,28 @@ export function stepSystems(S: HeliSystems, i: SystemsIn): void {
   for (const k of [0, 1] as const) {
     const q = i.torque[k];
     const run = i.engines[k];
-    const crank = false;
-    S.n1[k] = toward(S.n1[k], run ? 68 + 27 * Math.min(q, 1.5) ** 0.7 : crank ? 18 : 0, dt * (run ? 1.6 : 0.35));
-    S.tot[k] = toward(S.tot[k], run ? 430 + 330 * q + 1.2 * (i.oat - 15) : i.oat, dt * (run ? 1.2 : 0.03));
+    // (its start: turned by its starter, lit past a sixth of its speed, hot, then by itself — some fifteen seconds)
+    if (S.cranking[k] && (run || !mayRun(S, k) || !mayCrank(S, k))) S.cranking[k] = false;
+    const crank = S.cranking[k],
+      lit = crank && S.n1[k] > 15;
+    const [n1, quick] = run ? [68 + 27 * Math.min(q, 1.5) ** 0.7, 1.6] : lit ? [82, 0.11] : crank ? [24, 0.3] : [0, 0.35];
+    S.n1[k] = toward(S.n1[k], n1, dt * quick);
+    S.tot[k] = toward(S.tot[k], run ? 430 + 330 * q + 1.2 * (i.oat - 15) : lit ? 790 : i.oat, dt * (run ? 1.2 : lit ? 0.35 : 0.03));
+    if (S.fire[k]) S.burnt[k] += dt;
     S.oilT[k] = toward(S.oilT[k], run ? 70 + 22 * q + 0.3 * (i.oat - 15) : i.oat, dt * 0.01);
     S.oilP[k] = toward(S.oilP[k], S.n1[k] > 20 ? 2 + 0.03 * (S.n1[k] - 20) : 0, dt * 2);
     S.flow[k] = toward(S.flow[k], run ? 48 + 150 * q : 0, dt * 2);
   }
   // ---- what the rotor turns: the gearbox's oil, the two hydraulic pumps (one cut off by the test, on the ground)
-  S.mgb.t = toward(S.mgb.t, 62 + 14 * share, dt * 0.01);
-  S.mgb.p = toward(S.mgb.p, 3.4 * Math.min(i.nr / 0.9, 1), dt * 2);
+  // (its oil lost: no pressure in twenty seconds, hotter and hotter — half an hour is what it is proved for)
+  const dry = S.failed.gearbox;
+  S.mgb.t = toward(S.mgb.t, (dry ? 135 : 62) + 14 * share, dt * (dry ? 0.004 : 0.01));
+  S.mgb.p = toward(S.mgb.p, dry ? 0 : 3.4 * Math.min(i.nr / 0.9, 1), dt * (dry ? 0.12 : 2));
   const test = i.onGround ? w.hydraulicsTest : 0;
   for (const k of [0, 1] as const) {
-    const cut = test === (k ? 1 : -1);
+    const cut = test === (k ? 1 : -1) || S.failed[k ? "hydraulics2" : "hydraulics1"];
     S.hyd[k] = toward(S.hyd[k], cut ? 0 : HYD_BAR * Math.min(i.nr / 0.4, 1), dt * 4);
   }
-  // (a bottle in it puts a fire out)
 }
 
 /** An engine's emergency switch: its fuel and its air cut, the bottle ready; pressed again, open. */
@@ -304,6 +356,7 @@ export function pressBottle(S: HeliSystems, k: 0 | 1): boolean {
   if (!S.emer[k] || S.bottles === 0) return false;
   S.bottles--;
   S.fire[k] = false;
+  S.failed[k ? "fire2" : "fire1"] = false;
   return true;
 }
 
@@ -334,6 +387,7 @@ export function lampsOf(
   }
   out.rpm = i.nr < 0.95 || i.nr > 1.09;
   out.oilp = S.mgb.p < 1;
+  out.batt = S.volts.gen[0] < LIVE_V && S.volts.gen[1] < LIVE_V;
   out.ap = !i.held;
   return out;
 }

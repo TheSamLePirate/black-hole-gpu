@@ -177,6 +177,13 @@ import ejSeat0Url from "../assets/traffic/ej-seat0.bin";
 import ejChuteUrl from "../assets/traffic/ej-chute.bin";
 import ejGroundUrl from "../assets/traffic/ej-ground.bin";
 import ejWaterUrl from "../assets/traffic/ej-water.bin";
+import heliHoistUrl from "../assets/h145/heli-hoist.bin";
+import heliCableUrl from "../assets/h145/heli-cable.bin";
+import heliHookUrl from "../assets/h145/heli-hook.bin";
+import heliCrateUrl from "../assets/h145/heli-crate.bin";
+import heliBucketUrl from "../assets/h145/heli-bucket.bin";
+import heliRescuerUrl from "../assets/h145/heli-rescuer.bin";
+import heliSurvivorUrl from "../assets/h145/heli-survivor.bin";
 import boFallUrl from "../assets/traffic/bo-fall.bin";
 import boChuteUrl from "../assets/traffic/bo-chute.bin";
 import boGroundUrl from "../assets/traffic/bo-ground.bin";
@@ -199,6 +206,8 @@ import { type Livery, liveryRecord, TRAFFIC_PAINT_GEO } from "./traffic/livery";
 import { shadowGroup } from "./ship-casters";
 import { MISSILE_SHAPES, type MissileMeshId } from "./game/missile-models";
 import type { EjectMeshId } from "./game/eject";
+import type { HeliGearId } from "./heli/hung";
+import { type CraftBeam, REACH, SEARCH_CONE } from "./craft-beams";
 import cargoHullUrl from "../assets/traffic/cargo-hull.jpg";
 import cargoBridgeUrl from "../assets/traffic/cargo-bridge.jpg";
 import cargoBoxesUrl from "../assets/traffic/cargo-boxes.jpg";
@@ -248,6 +257,7 @@ export type TrafficMeshId =
   | MissileMeshId
   | GroundUnitId
   | EjectMeshId
+  | HeliGearId
   | "shuttle-chute"
   | LaunchMeshId;
 /** A mesh the craft's pass draws: a craft's, an airliner's, a ship's. */
@@ -299,6 +309,14 @@ const TRAFFIC_MESHES: Record<TrafficMeshId, string> = {
   "ej-chute": ejChuteUrl,
   "ej-ground": ejGroundUrl,
   "ej-water": ejWaterUrl,
+  // (what hangs under a helicopter — PLAN-NAVETTE H5, scripts/build-heli-gear.ts)
+  "heli-hoist": heliHoistUrl,
+  "heli-cable": heliCableUrl,
+  "heli-hook": heliHookUrl,
+  "heli-crate": heliCrateUrl,
+  "heli-bucket": heliBucketUrl,
+  "heli-rescuer": heliRescuerUrl,
+  "heli-survivor": heliSurvivorUrl,
   // (the Space Shuttle's crew bailing out: the same builder's)
   "bo-fall": boFallUrl,
   "bo-chute": boChuteUrl,
@@ -456,6 +474,8 @@ export interface ShipView {
    *  (cockpit/lights.ts) */
   cabin?: { level: number; red: number; colours: Float32Array | null };
   /** the Ranger's lamps switched on (the cockpit's switches — ship-lights.ts), a clock for the strobes [s] */
+  /** a helicopter's searchlight: its way, on the craft's axes (none: off) */
+  search?: [number, number, number] | null;
   lamps?: { navLights: boolean; strobeLights: boolean; landingLights: boolean; t: number };
   /** glares out in the scene, drawn as the lamps' (a fight's flares — PLAN-RADAR-AAA RD8a): on the camera's axes */
   glares?: Glare[];
@@ -2421,7 +2441,9 @@ export class ShipRenderer {
 
   /** The flown A320's lamps now (src/a320/rig.ts lamps — FlightGear's light models): each on the part it rides,
    *  its beam turned with it; the wingtip's those of the fences or of the sharklets fitted. */
-  private rigLamps(m: A320Mesh, now: { mats: Float32Array; props: Props } | null): PlacedLamp[] {
+  /** the lamps lit whose beams light the world (craft axes) */
+  beams: CraftBeam[] = [];
+  private rigLamps(m: A320Mesh, now: { mats: Float32Array; props: Props } | null, heli = false): PlacedLamp[] {
     const sharklets = Number(now?.props["sim/multiplay/generic/int[12]"] ?? 0) > 0.5;
     const COL: Record<string, V3> = { red: [3, 0.18, 0.09], green: [0.24, 3, 0.9], white: [2.4, 2.3, 2] };
     const out: PlacedLamp[] = [];
@@ -2433,7 +2455,7 @@ export class ShipRenderer {
       const side = L.p[0] >= 0 ? 1 : -1;
       const beam: V3 | undefined =
         L.kind === "landing"
-          ? norm([0, -0.1, 1])
+          ? norm([0, heli ? -0.55 : -0.1, 1])
           : L.kind === "taxi"
             ? norm([0, -0.22, 1])
             : L.kind === "turnoff"
@@ -2455,7 +2477,8 @@ export class ShipRenderer {
         at: L.p,
         out: [0, 1, 0],
         colour,
-        beam: beam && norm(ap(beam, 0)),
+        // (a landing light folds out of the wing or the belly: lit only out, its beam where it points then — turned with its arm it lit the sky)
+        beam: beam && (L.kind === "landing" ? beam : norm(ap(beam, 0))),
         cone: beam ? Math.cos(((L.kind === "landing" ? 12 : L.kind === "taxi" ? 18 : 25) * Math.PI) / 180) : undefined,
         p: ap(L.p, 1),
         n: [0, 1, 0],
@@ -3408,7 +3431,7 @@ export class ShipRenderer {
         this.vessel === "a320" && this.a320Mesh
           ? this.rigLamps(this.a320Mesh, this.a320Now)
           : this.vessel === "h145" && this.heliMesh
-            ? this.rigLamps(this.heliMesh, this.heliNow)
+            ? this.rigLamps(this.heliMesh, this.heliNow, true)
             : null;
       const defs = a320 ?? (this.vessel === "ranger" ? RANGER_LAMPS : this.vessel === "f35" ? F35_LAMPS : null);
       const H = defs ? vesselHulls[this.vessel].bvh : null;
@@ -3421,7 +3444,15 @@ export class ShipRenderer {
       // (the F-35's landing light rides its nose gear: lit only with the gear down)
       if (on && this.vessel === "f35") defs!.forEach((L, i) => L.kind === "landing" && (v.jet?.gear ?? 1) < 0.97 && (levels[i] = 0));
       // (the A320's: its landing lights shine extended, its taxi and turn-off lights with its nose gear down)
-      if (on && a320) {
+      // (a helicopter's: its landing light shines turned out; its « taxi » light is its searchlight, turned where it is asked)
+      if (on && a320 && this.vessel === "h145")
+        defs!.forEach((L, i) => {
+          if (L.kind === "taxi") {
+            levels[i] = v.search ? 1 : 0;
+            if (v.search) Object.assign(L, { beam: v.search, cone: SEARCH_CONE, colour: [9, 8.7, 7.8] });
+          }
+        });
+      else if (on && a320) {
         const P = this.a320Now?.props ?? {};
         const gear = Number(P["gear/gear[0]/position-norm"] ?? 1);
         const ext = Number(P["controls/lighting/landing-light-pos-l"] ?? 0);
@@ -3433,6 +3464,15 @@ export class ShipRenderer {
           if ((L.kind === "taxi" || L.kind === "turnoff" || L.kind === "wing") && !sw(L.kind)) levels[i] = 0;
         });
       }
+      // (what they throw on the world: craft-beams.ts, before this one is drawn — of the frame before)
+      this.beams = on
+        ? placed!
+            .flatMap((L, i): CraftBeam[] => {
+              const reach = L.kind === "taxi" && this.vessel === "h145" ? REACH.search : REACH[L.kind as "landing"];
+              return levels[i]! > 0 && L.beam && reach ? [{ p: L.p, d: L.beam, cone: L.cone ?? 0.97, reach }] : [];
+            })
+            .sort((a, b) => b.reach - a.reach)
+        : [];
       if (on && H)
         placed!.forEach((L, i) => {
           if (!levels[i]) return;
@@ -3524,6 +3564,13 @@ export class ShipRenderer {
       "ej-chute": 23,
       "ej-ground": 23,
       "ej-water": 23,
+      "heli-hoist": 23,
+      "heli-cable": 23,
+      "heli-hook": 23,
+      "heli-crate": 23,
+      "heli-bucket": 23,
+      "heli-rescuer": 23,
+      "heli-survivor": 23,
       "bo-fall": 23,
       "bo-chute": 23,
       "bo-ground": 23,

@@ -4,7 +4,20 @@ import { fleet } from "../fleet";
 import { t, tf } from "../i18n";
 import { AFCS_MODES, type AfcsMode } from "./afcs";
 import { nameOf } from "./deck";
-import { type HeliSystems, type Lamp, LAMPS, lampsOf, placeOf, SAY, SWITCH_IDS, SWITCHES, type SwitchId } from "./systems";
+import {
+  FAIL_IDS,
+  type FailId,
+  FAILURES,
+  type HeliSystems,
+  type Lamp,
+  LAMPS,
+  lampsOf,
+  placeOf,
+  SAY,
+  SWITCH_IDS,
+  SWITCHES,
+  type SwitchId,
+} from "./systems";
 
 // The flown helicopter's handle (docs/PLAN-NAVETTE-HELICOPTERES.md, H2): `__bh.heli` and TARS's helicopter tool. Its actions are the
 // controller's own (controller/heliflight.ts), the ones the keys and the craft's choice call: no second path.
@@ -39,6 +52,16 @@ export interface HeliApi {
   fire(n: 1 | 2, bottle?: boolean): string;
   /** its current, its tanks, its engines' gas, its oils, its hydraulics, the lamps of its warning unit — null: not flown */
   systems(): (Omit<HeliSystems, "sw"> & { lamps: Lamp[] }) | null;
+  /** something breaks (`on` false: mended); every one that can, its name, whether it has */
+  fail(id: FailId, on?: boolean): string;
+  failures(): { id: FailId; name: string; on: boolean }[];
+  /** the belly hook: a load taken under it (crate 600 kg, bucket 900 kg, or the one lying there), let go */
+  hook(kind?: "crate" | "bucket"): string;
+  drop(): string;
+  /** the hoist: the rescuer down on its cable, up again, stopped where it is, its cable cut */
+  hoist(what: "out" | "in" | "stop" | "cut"): string;
+  /** its searchlight lit or not (flipped when not given): it looks where the pilot looks, or at what hangs */
+  search(on?: boolean): string;
   /** set down again where it took off, both engines running */
   relaunch(): string;
   /** in the air at a place [°], `h` over the ellipsoid [m], heading [°], speed ahead [m/s] (null: done; else why it cannot) */
@@ -105,6 +128,20 @@ export function heliApi(c: CameraController, taken: () => void = () => {}): Heli
       const { sw: _, ...rest } = S;
       const L = lampsOf(S, { engines: F.state.engines, nr: F.out?.nr ?? 1, onGround: F.onGround, held: F.afcs.mode !== "off" });
       return { ...structuredClone(rest), lamps: LAMPS.filter((k) => L[k]) };
+    },
+    fail: (id, on) => c.heliFail(id, on),
+    failures() {
+      const S = c.flownHeli() && c.heliRun?.sys;
+      return S ? FAIL_IDS.map((id) => ({ id, name: t(FAILURES[id]), on: S.failed[id] })) : [];
+    },
+    hook: (kind) => c.heliLine("hook", kind),
+    drop: () => c.heliLine("drop"),
+    hoist: (what) => (["out", "in", "stop", "cut"].includes(what) ? c.heliLine(what) : tf("No such order: {0}", String(what))),
+    search(on) {
+      const R = c.flownHeli() ? c.heliRun! : null;
+      if (R && on !== undefined && R.search === on)
+        return on ? t("Searchlight on: it looks where you look, or at what hangs") : t("Searchlight off");
+      return c.heliSystem("search");
     },
     relaunch: () => c.heliSystem("relaunch"),
     air: (at) => (c.flownHeli() ? c.heliAir(at) : t("No helicopter flown")),

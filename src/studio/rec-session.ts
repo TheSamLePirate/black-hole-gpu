@@ -57,6 +57,9 @@ export interface RecRender {
   /** the A320's ground vehicles, its windshield (rain, frost, wipers), the deck's control under the pointer; the F-35 PCD's light */
   ground?: Renderer["a320Ground"];
   glass?: Renderer["a320Glass"];
+  /** a helicopter's blades and doors, what hangs under it (src/heli) — absent before 27 Dec 2026 */
+  heli?: Renderer["heliPose"];
+  hung?: Renderer["heliHung"];
   hover?: number[] | null;
   look?: Renderer["pcdLook"];
   /** the rain as seen from the view (its streaks), the craft's speed through the air on the Earth's axes (the streaks' slant), the swell */
@@ -107,6 +110,8 @@ type Held = Partial<
     | "cockpitGlow"
     | "a320Pose"
     | "a320Ground"
+    | "heliPose"
+    | "heliHung"
     | "a320Glass"
     | "a320Deck"
     | "pcdLook"
@@ -326,6 +331,8 @@ export class RecSession {
       dash: r.cockpitDash,
       glow: r.cockpitGlow,
       ground: r.a320Ground,
+      heli: r.heliPose,
+      hung: r.heliHung,
       glass: r.a320Glass,
       hover: r.ship.deckHover,
       look: r.pcdLook,
@@ -436,6 +443,7 @@ export class RecSession {
         fields.a320Pose = props ? { props: { ...props } as Props, spins: { ...(C.get("a320Spins") ?? {}) } as Props } : null;
         fields.a320Deck = deck ? { ...deck } : null;
         fields.a320Ground = A.ground ?? null;
+        if (A.heli) Object.assign(fields, { heliPose: A.heli, heliHung: A.hung ?? null });
         fields.a320Glass = A.glass ?? null;
         fields.pcdLook = A.look ?? null;
         fields.rain = A.rain ?? null;

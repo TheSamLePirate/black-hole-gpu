@@ -1511,12 +1511,12 @@ const HELI_DOMAIN: Domain = {
     "the flown helicopter: controller/heliflight.ts (heliStart, heliSet, heliAir, heliTake, heliLeave, heliMode, heliSystem, " +
     "heliAp, heliApOff, heliGo, heliGoOff, goOn), heli/api.ts, heli/flight.ts (its contact, its ground followed, its loss), " +
     "heli/afcs.ts (its laws, the hands on its autopilot), heli/nav.ts goStep (where it flies itself), heli/systems.ts (its current, its fuel, its " +
-    "lamps), heli/deck.ts (its cockpit's controls), heli/du/pages.ts (its displays' keys)",
+    "lamps), heli/deck.ts (its cockpit's controls), heli/du/pages.ts (its displays' keys), heli/line.ts (what hangs)",
   threshold: 0.9,
   equivalent: {
-    "comparison-flipped:controller/heliflight.ts:238":
+    "comparison-flipped:controller/heliflight.ts:268":
       "a strictness flip against a continuous height (3 m over the ground): only an exact tie differs",
-    "comparison-flipped:controller/heliflight.ts:443": "a door is asked open or shut, 1 or 0: never the half it is compared with",
+    "comparison-flipped:controller/heliflight.ts:608": "a door is asked open or shut, 1 or 0: never the half it is compared with",
   },
   verify: [
     [
@@ -1527,6 +1527,8 @@ const HELI_DOMAIN: Domain = {
       "tests/heli-nav.test.ts",
       "tests/heli-systems.test.ts",
       "tests/heli-deck.test.ts",
+      "tests/heli-line.test.ts",
+      "tests/heli-failures.test.ts",
     ],
     ["bun", "test", "tests/heli-flight.test.ts"],
     ["env", "HELI_DEPTH=3", "bun", "test", "tests/verify/heli-explore.test.ts"],
@@ -1535,16 +1537,28 @@ const HELI_DOMAIN: Domain = {
     ...["heliStart", "heliSet", "heliAir", "heliTake", "heliLeave", "heliMode", "heliSystem"].flatMap((f) =>
       stepMutants(read, "src/controller/heliflight.ts", f, { continuous: /Math\.|KEEP|speed/ }),
     ),
-    ...["heliAp", "heliApOff", "heliGo", "heliGoOff", "goOn", "heliSwitch", "heliFire", "systemsOn"].flatMap((f) =>
-      stepMutants(read, "src/controller/heliflight.ts", f, { continuous: /./ }),
-    ),
-    ...["stepSystems", "pressFire", "pressBottle", "lampsOf", "setSwitch"].flatMap((f) =>
+    ...[
+      "heliAp",
+      "heliApOff",
+      "heliGo",
+      "heliGoOff",
+      "goOn",
+      "heliSwitch",
+      "heliFire",
+      "systemsOn",
+      "heliFail",
+      "heliLine",
+      "nearest",
+      "lineOn",
+    ].flatMap((f) => stepMutants(read, "src/controller/heliflight.ts", f, { continuous: /./ })),
+    ...["stepSystems", "pressFire", "pressBottle", "lampsOf", "setSwitch", "setFailure"].flatMap((f) =>
       stepMutants(read, "src/heli/systems.ts", f, { continuous: /./ }),
     ),
     ...["changed", "turnAp", "call", "hold", "key", "mfdKey"].flatMap((f) =>
       stepMutants(read, "src/heli/deck.ts", `HeliDeck.${f}`, { continuous: /./ }),
     ),
     ...["pressKey", "touchGtn"].flatMap((f) => stepMutants(read, "src/heli/du/pages.ts", f, { continuous: /./ })),
+    ...["hang", "stepLine"].flatMap((f) => stepMutants(read, "src/heli/line.ts", f, { continuous: /./ })),
     ...stepMutants(read, "src/heli/nav.ts", "goStep", { continuous: /./ }),
     ...stepMutants(read, "src/heli/afcs.ts", "hands", { continuous: /./ }),
     ...["contact", "followGround", "refreshGround", "advance"].flatMap((f) =>

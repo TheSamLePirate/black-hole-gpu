@@ -40,7 +40,7 @@ import type { V3 } from "../cine/rig";
 import { upOf, viewBlend } from "./camrig";
 import { fleet } from "../fleet";
 import { droneLensPose, droneMountPose } from "./droneflight";
-import { heliChase } from "./heliflight";
+import { heliAround, heliChase } from "./heliflight";
 import { fuelOn, loadShare } from "../engine";
 import { aroundMinM, isHeli, isPlane, isSpacecraft, VESSELS, type VesselId } from "../vessels";
 import { fuelFlow } from "../f35/engine";
@@ -717,6 +717,7 @@ function mountTarget(this: CameraController): MountPose {
   }
   // (a helicopter's chase: level behind its nose — leaning 20° to gather speed, it does not lean the world)
   if (isHeli(fleet.active) && this.heliRun && !A && !v && this.s.shipMount === "chase") return heliChase(this.heliRun, o.dist / V.viewDist);
+  if (isHeli(fleet.active) && this.heliRun && !A && v === "around") return heliAround(this.heliRun, o);
   // (standing on a launch pad, its nose up: about it on the world's horizon — on the craft's own axes the pad lay on its side)
   // (locked on a target or not: on the Earth, the target of the pad's scene, the lock laid it on its side again)
   if (v === "around" && this.pads.on) return padAround(o);
@@ -897,7 +898,7 @@ function stepMount(this: CameraController, dt: number, held = false) {
   if (s.shipMount === "armEnd" || s.shipMount === "armElbow") armCamera(this, s.shipMount, true);
   const droneLevel =
     (fleet.active === "drone" && !!this.droneRun && (v0 === "around" || (!v0 && s.shipMount === "chase"))) ||
-    (isHeli(fleet.active) && !!this.heliRun && !v0 && s.shipMount === "chase");
+    (isHeli(fleet.active) && !!this.heliRun && (v0 === "around" || (!v0 && s.shipMount === "chase")));
   const to = droneLevel ? this.mountTarget() : this.camRigStep(this.mountTarget(), held ? 0 : dt);
   let pose: MountPose | null = this.softMount() && !droneLevel ? to : null;
   if (this.mountAnim) {

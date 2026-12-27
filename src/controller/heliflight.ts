@@ -10,19 +10,28 @@ import { frameNow } from "../frameclock";
 import type { GamepadInput } from "../gamepad";
 import { AFCS_MODES, type AfcsMode, ASKED, levelPitch, noUpper, vertical } from "../heli/afcs";
 import { HeliFlight, type HeliLoss, SKIDS } from "../heli/flight";
+import { hang, HOIST, HOOK, lean, type LoadKind, LOADS } from "../heli/line";
 import { GO, type Go, goStep, newGo } from "../heli/nav";
 import { geoidN } from "../system/geoid";
 import { unitsFor } from "../ui/unitsys";
 import {
   avionics,
+  type FailId,
+  FAILURES,
   freshSystems,
+  helpOf,
   type HeliSystems,
+  LEAK,
+  LIT_N1,
+  LIVE_V,
+  mayCrank,
   mayRun,
   nextPlace,
   placeOf,
   pressBottle,
   pressFire,
   SAY,
+  setFailure,
   setSwitch,
   stepSystems,
   SUPPLY,
@@ -46,7 +55,7 @@ import { weatherHere } from "../weather";
 import type { CameraController } from "../controls";
 import type { Placement } from "../drone/flight";
 import { shipPose } from "./carriers";
-import { droneHeading, type DroneViewState, earthGround, easeHeading, placementAhead } from "./droneflight";
+import { droneAround, droneHeading, type DroneViewState, earthGround, easeHeading, placementAhead } from "./droneflight";
 import { clamp } from "./util";
 
 declare module "../controls" {
@@ -63,6 +72,8 @@ declare module "../controls" {
     heliSystem: typeof heliSystem;
     heliSwitch: typeof heliSwitch;
     heliFire: typeof heliFire;
+    heliFail: typeof heliFail;
+    heliLine: typeof heliLine;
     heliAp: typeof heliAp;
     heliApOff: typeof heliApOff;
     heliApSay: typeof heliApSay;
@@ -93,7 +104,22 @@ export interface HeliRun {
   running: number;
   /** where it flies itself: the places left, its way there now (heli/nav.ts); null: nowhere */
   go: { to: HeliPlace[]; at: Go } | null;
+  /** what it set down or dropped, lying where it is [rad, m over the ellipsoid]; the hoist's cable cut */
+  lying: HeliLoad[];
+  cut: boolean;
+  /** its searchlight lit */
+  search: boolean;
 }
+export interface HeliLoad {
+  kind: LoadKind;
+  lat: number;
+  lon: number;
+  h: number;
+  heading: number;
+}
+/** the loads left lying kept at the most; how near the hook must come to one to take it again [m] */
+const LYING = 6;
+const REACH = 6;
 /** a place it flies to [rad]; land there */
 export interface HeliPlace {
   lat: number;
@@ -188,6 +214,9 @@ function heliSet(this: CameraController, place: Placement) {
     said: null,
     running: 0,
     go: null,
+    lying: R?.lying ?? [],
+    cut: false,
+    search: R?.search ?? false,
   };
   fleet.fuel.h145 = flight.state.fuel;
   this.airFlight.failure = null;
@@ -206,6 +235,7 @@ function heliAir(this: CameraController, at: { lat: number; lon: number; h: numb
   // (balanced on both its engines: their switches with them)
   const S = this.heliRun!.sys;
   S.emer = [false, false];
+  S.cranking = [false, false];
   setSwitch(S, "engine1", 2);
   setSwitch(S, "engine2", 2);
   fit(S, F.state.fuel);
@@ -271,7 +301,10 @@ function heliAp(this: CameraController, ask?: HeliAsk): string {
   } else if (S.onGround && Object.values(ask).some((x) => x !== null)) return t("The autopilot holds it in flight only");
   const bad = Object.values(ask).some((x) => x !== null && x !== undefined && !Number.isFinite(x));
   if (bad) return t("The autopilot: a number is needed");
-  if (A.mode === "off" || A.mode === "sas") this.heliMode("gtc");
+  if (A.mode === "off" || A.mode === "sas") {
+    const why = this.heliMode("gtc");
+    if (this.heliRun!.sys.failed.autopilot) return why;
+  }
   const U = A.up;
   if (Object.values(ask).some((x) => x !== null && x !== undefined)) this.heliGoOff();
   if (ask.hdg !== undefined) U.hdg = ask.hdg === null ? null : wrapPi(ask.hdg / DEG);
@@ -351,6 +384,7 @@ function heliGo(this: CameraController, places: HeliPlace[] | null, land = false
   }
   if (!to.length || to.some((p) => !Number.isFinite(p.lat) || !Number.isFinite(p.lon) || Math.abs(p.lat) > Math.PI / 2))
     return t("The autopilot: a place is needed");
+  if (R.sys.failed.autopilot) return t("Its autopilot computers have failed: damped at the best");
   if (F.afcs.mode !== "gtc") this.heliMode("gtc");
   F.afcs.up = noUpper();
   R.go = {
@@ -395,7 +429,11 @@ function heliMode(this: CameraController, to?: AfcsMode): string {
   const F = this.flownHeli();
   if (!F) return t("No helicopter flown");
   const A = F.afcs;
-  const next = to ?? AFCS_MODES[(AFCS_MODES.indexOf(A.mode) + AFCS_MODES.length - 1) % AFCS_MODES.length]!;
+  let next = to ?? AFCS_MODES[(AFCS_MODES.indexOf(A.mode) + AFCS_MODES.length - 1) % AFCS_MODES.length]!;
+  if (this.heliRun!.sys.failed.autopilot && (next === "gtc" || next === "att")) {
+    if (to) return t("Its autopilot computers have failed: damped at the best");
+    next = "sas";
+  }
   if (next !== A.mode) {
     // (bare or damped, nothing is held for the pilot)
     if (next === "off" || next === "sas") this.heliApOff();
@@ -416,7 +454,121 @@ function heliMode(this: CameraController, to?: AfcsMode): string {
   return `${t(HELI_MODES[next].name)} — ${t(HELI_MODES[next].says)}`;
 }
 
-export type HeliAction = "mode" | "ap" | "takeoff" | "land" | "plan" | "doors" | "engine1" | "engine2" | "relaunch";
+/** What breaks, or is mended (`on` false): what to say. */
+function heliFail(this: CameraController, id: FailId, on = true): string {
+  const R = this.heliRun;
+  if (!R || !this.flownHeli()) return t("No helicopter flown");
+  if (!(id in FAILURES)) return tf("No such failure: {0}", String(id));
+  setFailure(R.sys, id, on);
+  return on ? tf("Failure: {0}", t(FAILURES[id])) : tf("Mended: {0}", t(FAILURES[id]));
+}
+
+export type LineAction = "hook" | "drop" | "out" | "in" | "stop" | "cut";
+/** What hangs under it: the belly hook's load taken or let go, the hoist's cable paid out, reeled in, stopped, cut. What to say. */
+function heliLine(this: CameraController, what: LineAction, kind?: LoadKind): string {
+  const R = this.heliRun;
+  const F = this.flownHeli();
+  if (!R || !F) return t("No helicopter flown");
+  if (F.lost) return t("⇧X sets it down again where it took off.");
+  const S = R.sys;
+  const L = F.line;
+  const V = unitsFor(this.s);
+  const sling = L?.at === HOOK.at;
+  if (what === "hook") {
+    if (L) return sling ? t("A load hangs from the hook already") : t("The hoist's cable is out: the hook waits");
+    const S0 = F.sensed();
+    if (S0.radar > HOOK.line + 6 || Math.hypot(S0.ahead, S0.right) > 2) return t("The hook: a hover under 15 m, still");
+    // (one lying under it taken up again; else a crate)
+    const [near, k] = nearest(F, R.lying);
+    const load = near ? near.kind : (kind ?? "crate");
+    if (!(load in LOADS) || load === "hook" || load === "rescuer" || load === "survivor") return t("Nothing for the hook");
+    const over = F.mass + LOADS[load].mass - LIMITS.mass;
+    if (over > 0) return tf("Too heavy by {0} kg", Math.ceil(over));
+    if (near) R.lying.splice(k, 1);
+    setSwitch(S, "hook", 1);
+    F.line = hang(load, HOOK.at, HOOK.line, F.R, F.state.v);
+    // (on the ground under it until the line is taut)
+    F.line.r[2] = Math.max(F.line.r[2], LOADS[load].foot - (S0.radar - SKIDS[0]![2]));
+    return tf("On the hook: {0} kg, a line of {1}", LOADS[load].mass, V.fAlt(HOOK.line));
+  }
+  if (what === "drop") {
+    if (!L || !sling) return t("Nothing on the hook");
+    if (S.sw.hook === 0) return t("The hook is not armed: its switch first");
+    L.free = true;
+    return t("The load let go");
+  }
+  if (what === "cut") {
+    if (!L || sling) return t("The hoist's cable is not out");
+    L.free = true;
+    R.cut = true;
+    setSwitch(S, "cableCutter", 1);
+    return t("The hoist's cable cut");
+  }
+  if (sling) return t("A load hangs from the hook already");
+  if (what === "stop") {
+    if (!L) return t("The hoist's cable is not out");
+    L.asked = L.length;
+    return tf("The hoist stopped: {0} of cable", V.fAlt(L.length));
+  }
+  if (!mayCrank(S, 0)) return t("The hoist: no current");
+  if (R.cut) return t("The hoist's cable was cut");
+  if (what === "in") {
+    if (!L) return t("The hoist's cable is not out");
+    L.asked = HOIST.stowed;
+    return t("The hoist reels in");
+  }
+  if (Math.abs(F.sensed().air) > 31) return t("The hoist: under 110 km/h only");
+  if (!L && F.sensed().radar < 4) return t("The hoist: in a hover, over 4 m");
+  if (R.asked[3]! < 0.5) R.asked[3] = 1;
+  if (!L) F.line = hang(kind === "hook" ? "hook" : "rescuer", HOIST.at, HOIST.stowed, F.R, F.state.v);
+  F.line!.asked = HOIST.cable;
+  return L ? t("The hoist pays out") : t("The rescuer goes down on the hoist");
+}
+/** the load lying nearest the hook's reach, its rank */
+function nearest(F: HeliFlight, lying: HeliLoad[]): [HeliLoad | null, number] {
+  let best: HeliLoad | null = null,
+    at = -1,
+    d = REACH;
+  lying.forEach((x, k) => {
+    const m = Math.hypot(...F.offsetTo(x.lat, x.lon));
+    if (m < d && x.kind !== "rescuer" && x.kind !== "survivor") (best = x), (at = k), (d = m);
+  });
+  return [best, at];
+}
+/** What hangs, a frame on: let go and come to rest, it lies there; the hoist home, whoever was on it is aboard. */
+function lineOn(c: CameraController, R: HeliRun) {
+  const F = R.flight;
+  const L = F.line;
+  if (!L) return;
+  if (L.free && (L.r[2] < -400 || (L.down && Math.hypot(...L.v) < 0.1))) {
+    F.line = null;
+    if (!L.down) return;
+    const g = F.geodeticAt(L.r);
+    R.lying.push({ kind: L.kind, lat: g.lat, lon: g.lon, h: g.h - LOADS[L.kind].foot, heading: F.sensed().heading });
+    if (R.lying.length > LYING) R.lying.shift();
+  } else if (!L.free && L.at === HOIST.at && L.asked <= HOIST.stowed && L.length <= HOIST.stowed + 0.02) {
+    F.line = null;
+    c.onPilotMessage?.(t("The hoist is home, the rescuer aboard"));
+  } else if (!L.free && L.at === HOOK.at && L.pull > HOOK.most * 9.81 * 3.5) {
+    // (its line's own limit: a snatch, not a weight)
+    L.free = true;
+    c.onPilotMessage?.(t("The sling broke"));
+  }
+}
+
+export type HeliAction =
+  | "mode"
+  | "ap"
+  | "takeoff"
+  | "land"
+  | "plan"
+  | "doors"
+  | "engine1"
+  | "engine2"
+  | "relaunch"
+  | "hook"
+  | "hoist"
+  | "search";
 /** Its switches, from the keys, the wheel, `__bh` and TARS: what to say. */
 function heliSystem(this: CameraController, what: HeliAction): string {
   const R = this.heliRun;
@@ -424,6 +576,19 @@ function heliSystem(this: CameraController, what: HeliAction): string {
   if (!R || !F) return t("No helicopter flown");
   if (what === "mode") return this.heliMode();
   if (what === "ap") return this.heliAp();
+  // (one key each: a load taken, then let go; the cable out, stopped on its way, reeled in)
+  if (what === "hook") return this.heliLine(F.line && F.line.at === HOOK.at && !F.line.free ? "drop" : "hook");
+  if (what === "search") {
+    if (!R.search && !mayCrank(R.sys, 0)) return t("The searchlight: no current");
+    R.search = !R.search;
+    return R.search ? t("Searchlight on: it looks where you look, or at what hangs") : t("Searchlight off");
+  }
+  if (what === "hoist") {
+    const L = F.line;
+    if (!L || L.at === HOOK.at) return this.heliLine("out");
+    const moving = Math.abs(L.asked - L.length) > 0.05 && !L.down;
+    return this.heliLine(moving ? "stop" : L.down || L.length > HOIST.stowed + 0.1 ? "in" : "out");
+  }
   if (what === "takeoff" || what === "land") return this.heliGo(null, what === "land");
   if (what === "plan") {
     // (the flight plan's points, from the one flown to; its last: landed at)
@@ -447,8 +612,10 @@ function heliSystem(this: CameraController, what: HeliAction): string {
     return open ? t("Sliding doors closing") : t("Sliding doors opening");
   }
   const k = what === "engine1" ? 0 : 1;
-  this.heliSwitch(what, F.state.engines[k] ? 0 : 2);
-  return tf(F.state.engines[k] ? "Engine {0} running" : "Engine {0} shut down", k + 1);
+  const S = R.sys;
+  const said = this.heliSwitch(what, F.state.engines[k] || S.cranking[k] ? 0 : 2);
+  if (S.sw[what] > 0 && !S.cranking[k]) return said;
+  return tf(S.cranking[k] ? "Engine {0} starting" : "Engine {0} shut down", k + 1);
 }
 /** the supply tanks filled from what is aboard */
 function fit(S: HeliSystems, fuel: number) {
@@ -463,14 +630,20 @@ function heliSwitch(this: CameraController, id: SwitchId, v?: number): string {
   if (!(id in SWITCHES)) return tf("No such switch: {0}", String(id));
   const S = R.sys;
   setSwitch(S, id, v ?? nextPlace(S, id));
+  const says = `${nameOf(SAY[id][0])}: ${placeOf(S, id)}`;
   if (id === "engine1" || id === "engine2") {
     const k = id === "engine1" ? 0 : 1;
-    // (lit again only from its switch: a dry tank, a cut line, it stays out)
-    F.state.engines[k] = !F.lost && mayRun(S, k);
+    // (lit again only from its switch, on its starter: a dry tank, a cut line, no current, it stays out)
+    if (S.sw[id] === 0) F.state.engines[k] = S.cranking[k] = false;
+    else if (!F.state.engines[k] && !S.cranking[k]) {
+      if (F.lost || !mayRun(S, k)) return `${says} · ${tf("Engine {0} will not start", k + 1)}`;
+      if (!mayCrank(S, k)) return `${says} · ${tf("Engine {0}: no current for its starter", k + 1)}`;
+      S.cranking[k] = true;
+    }
   }
   if (id === "position") this.s.navLights = S.sw.position > 0;
   if (id === "strobe") this.s.strobeLights = S.sw.strobe > 0;
-  return `${nameOf(SAY[id][0])}: ${placeOf(S, id)}`;
+  return says;
 }
 /** An engine's emergency switch pressed (its fuel, its air cut; again: open), or a bottle sent into it. What to say. */
 function heliFire(this: CameraController, k: 0 | 1, bottle = false): string {
@@ -488,7 +661,26 @@ function systemsOn(c: CameraController, R: HeliRun, sec: number, drank: number) 
   const F = R.flight,
     S = R.sys,
     s = F.state;
+  if (S.failed.fuelLeak) s.fuel = Math.max(s.fuel - LEAK * sec, 0);
+  F.fanDriven = S.failed.tail ? 0 : 1;
+  F.helped = helpOf(S);
+  if (S.failed.autopilot && (F.afcs.mode === "gtc" || F.afcs.mode === "att")) {
+    c.heliMode("sas");
+    c.onPilotMessage?.(t("Its autopilot computers have failed: damped at the best"));
+  }
+  // (nothing turns the rotor: its way let go, the rest is the pilot's)
+  if (R.go && !s.engines.some(Boolean)) {
+    c.heliGoOff();
+    c.onPilotMessage?.(t("Autopilot off — both engines out"));
+  }
+  lineOn(c, R);
+  if (R.search && !mayCrank(S, 0)) R.search = false;
   for (const k of [0, 1] as const) {
+    if (S.cranking[k] && S.n1[k] >= LIT_N1 && mayRun(S, k)) {
+      S.cranking[k] = false;
+      s.engines[k] = !F.lost;
+      c.onPilotMessage?.(tf("Engine {0} running", k + 1));
+    }
     if (s.engines[k] && !mayRun(S, k)) {
       s.engines[k] = false;
       c.onPilotMessage?.(tf("Engine {0} shut down", k + 1));
@@ -575,6 +767,7 @@ function heliStep(this: CameraController, dt: number, pad: ReturnType<GamepadInp
   }
   fleet.fuel.h145 = F.state.fuel;
   R.doors = R.doors.map((d, k) => d + clamp(R.asked[k]! - d, -sec / DOOR_S, sec / DOOR_S));
+  if (F.lost) this.heliApOff();
   if (F.lost && R.said !== F.lost) {
     R.said = F.lost;
     const why = t(LOST[F.lost]);
@@ -636,6 +829,13 @@ export function heliChase(R: HeliRun, k: number): MountPose {
   return { eye: at(19 * k, 4.2 * k), aim: at(-9, 0.4), up: on([0, 0, 1]) };
 }
 
+/** About it, on the world's horizon too: it banks and pitches, the world does not. */
+export function heliAround(R: HeliRun, o: { yaw: number; pitch: number; dist: number }): MountPose {
+  const c = VESSELS.h145.centre;
+  const P = droneAround(R.view, o);
+  return { eye: [P.eye[0] + c[0], P.eye[1] + c[1], P.eye[2] + c[2]], aim: [...c], up: P.up };
+}
+
 /** What draws it now (heli/pose.ts). */
 function heliPoseNow(this: CameraController): HeliPose {
   const R = this.heliRun;
@@ -692,8 +892,29 @@ function heliNow(this: CameraController) {
     doors: [...(this.heliRun?.doors ?? [])],
     ap: apNow(F),
     go: goNow(this.heliRun!),
+    search: this.heliRun!.search,
+    trouble: troubleNow(this.heliRun!.sys),
+    line: lineNow(F),
+    lying: this.heliRun!.lying.map((x) => ({ ...x, lat: x.lat * D, lon: x.lon * D, heading: x.heading * D })),
   };
 }
+/** what its alerts say of its systems (ui/hud/alerts.ts): each engine afire, its hydraulics' help, its gearbox's oil, its current, its tail's drive */
+const troubleNow = (S: HeliSystems) => ({
+  fire: [...S.fire] as [boolean, boolean],
+  heavy: helpOf(S) < 0.5,
+  oil: S.mgb.p < 1,
+  generators: S.volts.gen.filter((v) => v > LIVE_V).length,
+  tail: S.failed.tail,
+});
+/** what hangs: its place from the craft's centre of gravity [m: east, north, up], its cable [m], its pull [N], the lean of it [°] */
+const lineNow = (F: HeliFlight) => {
+  const L = F.line;
+  if (!L) return null;
+  return {
+    ...{ from: L.at === HOOK.at ? ("hook" as const) : ("hoist" as const), kind: L.kind, length: L.length, asked: L.asked },
+    ...{ r: [...L.r] as Vec3, pull: L.pull, lean: lean(L, F.R), down: L.down, free: L.free },
+  };
+};
 const apNow = (F: HeliFlight) => {
   const U = F.afcs.up;
   if (Object.values(U).every((x) => x === null)) return null;
@@ -723,6 +944,8 @@ export function installHeliFlight(C: { prototype: CameraController }) {
       heliSystem,
       heliSwitch,
       heliFire,
+      heliFail,
+      heliLine,
       heliNow,
       heliSound,
       heliAp,

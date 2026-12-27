@@ -2254,6 +2254,10 @@ fn fs(in0: VOut, @builtin(front_facing) front: bool) -> @location(0) vec4f {
     }
     else { emit += dif * padFlood(pR, n, ao) * 0.26; }
   }
+  // (what hangs under a helicopter, in its searchlight; not its own arm, a step from the lamp)
+  if (!DECK && !HULL_OWN && in.ii != 0u && S.flood[0].x * S.flood[0].w > 0.0) {
+    emit += dif * dockLamps(pR, n, vec3f(0.0), ao) * 0.5 * smoothstep(3.0, 7.0, length(S.flood[1].xyz - pR));
+  }
   // (J3-2: the air between it and the eye — nothing within a few metres, the haze of its distance on a far craft)
   let o = shipAir(in.p, vec4f(col * S.light.x + (dif * jl * ao * own + emit * 2.0) * S.jet.y, 1.0)).rgb;
   // (a display's: a hair under opaque — composeColor tells it by it: what changes on it, a short history)

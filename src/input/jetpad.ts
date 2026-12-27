@@ -124,6 +124,9 @@ const HELI_PRESS: Partial<Record<number, JetPadAction>> = {
   [A]: { action: "flightMode" },
   [B]: { action: "ack" },
   [X]: { action: "jetSystem", arg: "stovl" },
+  // (the hoist, the hook: main.ts heliKey)
+  [UP]: { action: "gear" },
+  [DOWN]: { action: "flaps" },
 };
 
 const ease = (cur: number, target: number, dt: number, tau: number) => cur + (target - cur) * (1 - Math.exp(-dt / tau));

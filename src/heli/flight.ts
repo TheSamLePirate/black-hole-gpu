@@ -33,6 +33,7 @@ import {
   TORQUE_100,
   type V3,
 } from "./h145";
+import { type Line, stepLine } from "./line";
 import { INERTIA, trimHeli } from "./trim";
 
 export const STEP = 1 / 240;
@@ -109,6 +110,11 @@ export class HeliFlight {
   touch = 0;
   blades: Blades = { collective: 0, fore: 0, left: 0, pedal: 0 };
   out: HeliOut | null = null;
+  /** what hangs under it, on the hook's sling or the hoist's cable (line.ts); null: nothing */
+  line: Line | null = null;
+  /** what its failures take from it: the tail fan driven (1) or not, the controls helped by the hydraulics (1) or by the arms alone */
+  fanDriven = 1;
+  helped = 1;
   /** the craft's axes in the local frame (row-major body → local) */
   readonly R = new Float64Array(9);
   private readonly stick: (Float64Array | null)[] = SKIDS.map(() => null);
@@ -152,6 +158,7 @@ export class HeliFlight {
     s.idle = [false, false];
     Object.assign(this.afcs, freshAfcs(this.afcs.mode));
     this.lost = null;
+    this.line = null;
     this.touch = 0;
     this.stick.fill(null);
     this.refreshGround();
@@ -173,6 +180,7 @@ export class HeliFlight {
     s.heli.rotor.omega = H145_MAIN.omega;
     s.engines = [true, true];
     this.lost = null;
+    this.line = null;
     this.stick.fill(null);
     this.seated = true;
     this.onGround = false;
@@ -260,7 +268,18 @@ export class HeliFlight {
     const R = quatToMatrix(s.q, this.R);
     const h = this.height();
     const { rho, a } = this.air(h);
-    this.blades = stepAfcs(this.afcs, this.sensed(), u, STEP);
+    const asked = stepAfcs(this.afcs, this.sensed(), u, STEP);
+    // (no hydraulics: the blades moved by the arms alone, slowly)
+    if (this.helped >= 1) this.blades = asked;
+    else {
+      const most = (0.12 + 3 * this.helped) * STEP;
+      const to = (now: number, x: number) => now + Math.min(Math.max(x - now, -most), most);
+      const b = this.blades;
+      this.blades = {
+        ...{ collective: to(b.collective, asked.collective), fore: to(b.fore, asked.fore) },
+        ...{ left: to(b.left, asked.left), pedal: to(b.pedal, asked.pedal) },
+      };
+    }
     const ax = s.v[0]! - this.wind[0]!,
       ay = s.v[1]! - this.wind[1]!,
       az = s.v[2]! - this.wind[2]!;
@@ -272,6 +291,7 @@ export class HeliFlight {
       engines: s.fuel > 0 ? s.engines : [false, false],
       idle: s.idle,
       nr: askedNr(rho / 1.225),
+      fan: this.fanDriven,
     }));
     s.turn = (s.turn + o.nr * H145_MAIN.omega * STEP) % (2 * Math.PI);
     s.fan = (s.fan + o.nr * FENESTRON.omega * STEP) % (2 * Math.PI);
@@ -288,6 +308,16 @@ export class HeliFlight {
     F[2] = F[2]! - m * normalGravity(this.anchor.lat, h);
     M.set([o.moment[0] + shake * 0.12 * Math.sin(5 * t), o.moment[1] + shake * 0.15 * Math.cos(6.3 * t), o.moment[2]]);
     this.contact(m);
+    if (this.line)
+      stepLine(
+        this.line,
+        {
+          ...{ dt: STEP, p: s.p, v: s.v, R, w: s.w, wind: this.wind, rho, g: normalGravity(this.anchor.lat, h) },
+          ...{ wash: 2 * o.down, ground: this.underLine },
+        },
+        F,
+        M,
+      );
     for (let k = 0; k < 3; k++) s.v[k] = s.v[k]! + (F[k]! / m) * STEP;
     const [I0, I1, I2] = INERTIA;
     const [p, q, r] = [s.w[0]!, s.w[1]!, s.w[2]!];
@@ -300,6 +330,13 @@ export class HeliFlight {
     }
     integrateAttitude(s.q, s.w[0]!, s.w[1]!, s.w[2]!, STEP);
   }
+
+  /** the ground under what hangs: read once a frame where it is, as the craft's own */
+  private readonly lineGround = { e: 0, n: 0, h: null as number | null };
+  private readonly underLine = (e: number, n: number): number | null => {
+    const G = this.lineGround;
+    return G.h === null ? null : G.h + this.ground.gx * (e - G.e) + this.ground.gy * (n - G.n);
+  };
 
   /** The ground under its skids — springs, dampers, rubbing —, and what must not touch it. */
   private contact(m: number) {
@@ -383,6 +420,8 @@ export class HeliFlight {
     const h0 = this.groundAt(0, 0),
       hx = this.groundAt(PROBE_M, 0),
       hy = this.groundAt(0, PROBE_M);
+    const L = this.line;
+    if (L) Object.assign(this.lineGround, { e: s.p[0]! + L.r[0], n: s.p[1]! + L.r[1], h: this.groundAt(L.r[0], L.r[1]) });
     if (h0 === null || hx === null || hy === null) return void (G.known = false);
     G.known = true;
     G.gx = Math.min(Math.max((hx - h0) / PROBE_M, -1.5), 1.5);
@@ -421,6 +460,10 @@ export class HeliFlight {
     const turn = quatToMatrix(dq, new Float64Array(9));
     const map = (v: ArrayLike<number>) => [0, 1, 2].map((r) => turn[3 * r]! * v[0]! + turn[3 * r + 1]! * v[1]! + turn[3 * r + 2]! * v[2]!);
     s.v.set(map(s.v));
+    if (this.line) {
+      this.line.r = map(this.line.r) as V3;
+      this.line.v = map(this.line.v) as V3;
+    }
     const q = qmul(dq, s.q, new Float64Array(4));
     const l = Math.hypot(q[0]!, q[1]!, q[2]!, q[3]!);
     s.q.set(q.map((x) => x / l));
@@ -450,6 +493,11 @@ export class HeliFlight {
   }
   geodetic() {
     return cartToGeodetic(WGS84_A, WGS84_F, this.position());
+  }
+  /** a place from its centre of gravity [m: east, north, up] on the ellipsoid */
+  geodeticAt(r: V3) {
+    const p = this.state.p;
+    return cartToGeodetic(WGS84_A, WGS84_F, toEcef(this.anchor, [p[0]! + r[0], p[1]! + r[1], p[2]! + r[2]]));
   }
   /** ahead, left, up in the local frame */
   localAxes(): [Vec3, Vec3, Vec3] {

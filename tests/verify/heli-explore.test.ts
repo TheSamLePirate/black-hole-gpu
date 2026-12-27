@@ -7,6 +7,7 @@ import { AFCS_MODES, type AfcsMode } from "../../src/heli/afcs";
 import { type HeliApi, heliApi } from "../../src/heli/api";
 import { SKIDS } from "../../src/heli/flight";
 import { LIMITS } from "../../src/heli/h145";
+import { HOIST, HOOK, LOADS } from "../../src/heli/line";
 import { mayRun, SWITCH_IDS, SWITCHES } from "../../src/heli/systems";
 import { t } from "../../src/i18n";
 import { setGroundRelief } from "../../src/system/our-surface";
@@ -33,6 +34,9 @@ import { type ExploreAction, exploreAsync } from "./explorer";
 //   HELI-11:SYSTEMS (H4) — its switches within their range; its tanks no fuller than what is aboard, its currents, its gas, its pressures within
 //          bounds; no engine turning without its switch, its line, its fuel; a switch moved is where it was put, said the same by all; no control
 //          system without current; set down again, every switch at its place;
+//   HELI-12:LINE (H5) — what hangs: one line at a time, no longer than it is, its load near its end, never under the ground, a pull never a push;
+//          the hook takes a load only in a low still hover, lets it go only armed; set down again, put in the air: nothing hangs;
+//   HELI-13:FAIL — a failure takes what it is said to and nothing else; no autopilot on its broken computers; set down again: whole;
 //   HELI-10:HAND — the hand on a stick takes its axis back at once: the flight to a place let go and said, the upper mode of that axis.
 setDefaultTimeout(300_000);
 const DEPTH = Math.max(3, Number(process.env.HELI_DEPTH ?? 4));
@@ -118,6 +122,12 @@ const ACTIONS: ExploreAction<World>[] = [
     return w.api.switch("transferAft", 0);
   }),
   A("fire2", (w) => w.tars({ action: "fire", engine: 2 })),
+  A("hook", (w) => w.tars({ action: "hook", load: "crate" })),
+  A("unhook", (w) => w.api.drop()),
+  A("hoist", (w) => w.api.hoist("out")),
+  A("hoist-in", (w) => w.tars({ action: "hoist", order: "in" })),
+  A("fail:tail", (w) => w.tars({ action: "fail", id: "tail" })),
+  A("fail:computers", (w) => w.api.fail("autopilot")),
 ];
 
 interface Before {
@@ -130,6 +140,7 @@ interface Before {
   ground: boolean;
   running: boolean;
   emer: boolean;
+  line: boolean;
 }
 /** the parked helicopter's whole state, to see it untouched */
 const parkedState = (w: World) => {
@@ -148,6 +159,7 @@ const before = (w: World): Before => ({
   ground: !!F(w)?.onGround,
   running: !!F(w)?.state.engines.some(Boolean),
   emer: !!w.run.c.heliRun?.sys.emer[1],
+  line: !!F(w)?.line,
 });
 const NOT_FLOWN = () => t("No helicopter flown");
 const dist = (a: ArrayLike<number>, b: ArrayLike<number>) => Math.hypot(a[0]! - b[0]!, a[1]! - b[1]!, a[2]! - b[2]!);
@@ -208,12 +220,19 @@ function check(w: World, step: string, b0?: unknown): { id: string; why: string 
     const n = AFCS_MODES.length;
     if (action === "key:mode" && AFCS_MODES.indexOf(S.mode) !== (AFCS_MODES.indexOf(b.mode!) + n - 1) % n)
       bad("HELI-5:MODES", `${b.mode} → ${S.mode}`);
-    if (action === "bh:gtc" && S.mode !== "gtc") bad("HELI-5:MODES", `gtc asked, ${S.mode}`);
+    if (action === "bh:gtc" && S.mode !== (w.run.c.heliRun!.sys.failed.autopilot ? b.mode : "gtc"))
+      bad("HELI-5:MODES", `gtc asked, ${S.mode}`);
     if (action === "tars:off" && S.mode !== "off") bad("HELI-5:MODES", `off asked, ${S.mode}`);
     // (what flies itself takes the hands-on hover)
     const itself = ["ap", "tars:ap", "bh:go", "takeoff", "land"].includes(action) && S.mode === "gtc";
     const unfed = !w.api.systems()!.volts.bus.some((v) => v > 20);
-    if (!itself && !unfed && !["key:mode", "bh:gtc", "tars:off", "release"].includes(action) && b.mode !== S.mode)
+    if (
+      !itself &&
+      !unfed &&
+      !w.run.c.heliRun!.sys.failed.autopilot &&
+      !["key:mode", "bh:gtc", "tars:off", "release"].includes(action) &&
+      b.mode !== S.mode
+    )
       bad("HELI-5:MODES", `${action}: ${b.mode} made ${S.mode}`);
   }
   // ---- its autopilot
@@ -230,10 +249,12 @@ function check(w: World, step: string, b0?: unknown): { id: string; why: string 
   if (b?.flown && !b.lost) {
     if (action === "tars:ap") {
       const held = U.ias === 45 && U.vs !== null && Math.abs((((U.hdg! * 180) / Math.PI + 360) % 360) - 200) < 1e-6;
-      if (held === b.ground) bad("HELI-9:AP", b.ground ? "held on the ground" : "asked in flight, not held");
+      if (held === (b.ground || w.run.c.heliRun!.sys.failed.autopilot))
+        bad("HELI-9:AP", b.ground ? "held on the ground" : "asked in flight, not held");
     }
-    if (["bh:go", "takeoff"].includes(action) && !!go !== b.running) bad("HELI-9:AP", `${action}, engines ${b.running}: going ${!!go}`);
-    if (action === "land" && !!go !== (b.running && !b.ground)) bad("HELI-9:AP", `land: going ${!!go}`);
+    const fit = b.running && !w.run.c.heliRun!.sys.failed.autopilot;
+    if (["bh:go", "takeoff"].includes(action) && !!go !== fit) bad("HELI-9:AP", `${action}, engines ${b.running}: going ${!!go}`);
+    if (action === "land" && !!go !== (fit && !b.ground)) bad("HELI-9:AP", `land: going ${!!go}`);
     if (["release", "relaunch", "air", "drop"].includes(action) && (upper || go || f.afcs.guide))
       bad("HELI-3:BACKSPACE", `${action}, still flying itself`);
   }
@@ -263,6 +284,33 @@ function check(w: World, step: string, b0?: unknown): { id: string; why: string 
   if (action === "fire2" && b?.flown && !b.lost && Y.emer[1] === b.emer) bad("HELI-11:SYSTEMS", "its emergency switch still");
   if (action === "relaunch" && b?.flown && SWITCH_IDS.some((id) => !["position", "strobe"].includes(id) && Y.sw[id] !== SWITCHES[id].start))
     bad("HELI-11:SYSTEMS", "set down again, a switch elsewhere");
+  // ---- what hangs
+  const L = f.line;
+  if (!!L !== !!S.line) bad("HELI-12:LINE", "its state does not say what hangs");
+  if (c.heliRun!.lying.length > 6) bad("HELI-12:LINE", "loads left without end");
+  if (L) {
+    const sling = L.at === HOOK.at;
+    if (![...L.r, ...L.v, L.pull, L.length].every(Number.isFinite)) bad("HELI-12:LINE", "a figure that is not a number");
+    if (L.pull < 0 || (L.free && L.pull > 0)) bad("HELI-12:LINE", `a pull of ${L.pull} N`);
+    if (sling ? L.length !== HOOK.line : L.length < HOIST.stowed - 0.01 || L.length > HOIST.cable)
+      bad("HELI-12:LINE", `${L.length} m of line`);
+    // (made fast some two metres from its middle at the most; a snatch stretches it)
+    if (!L.free && Math.hypot(...L.r) > L.length + 5) bad("HELI-12:LINE", `its load ${Math.hypot(...L.r).toFixed(1)} m off`);
+    const foot = s.p[2]! + L.r[2] - LOADS[L.kind].foot - f.ground.h;
+    if (foot < -0.7) bad("HELI-12:LINE", `its load ${foot.toFixed(2)} m under the ground`);
+    if (action === "relaunch" || (["air", "drop"].includes(action) && w.said === null))
+      bad("HELI-12:LINE", `${action}, something still hangs`);
+  }
+  if (b?.flown && action === "hook" && L && !b.line && !b.ground && S.agl > 17) bad("HELI-12:LINE", `hooked ${S.agl.toFixed(0)} m up`);
+  if (b?.flown && action === "unhook" && L && !L.free && L.at === HOOK.at && Y.sw.hook > 0) bad("HELI-12:LINE", "let go, still held");
+  // ---- what broke
+  if (action === "relaunch" && b?.flown && Object.values(Y.failed).some(Boolean)) bad("HELI-13:FAIL", "set down again, still broken");
+  if (action === "fail:tail" && b?.flown && !Y.failed.tail) bad("HELI-13:FAIL", "asked, not broken");
+  if (flownOn) {
+    if (Y.failed.autopilot && (S.mode === "gtc" || S.mode === "att")) bad("HELI-13:FAIL", `${S.mode} on broken computers`);
+    if (!f.lost && (f.fanDriven === 0) !== Y.failed.tail) bad("HELI-13:FAIL", "its tail fan is not as its drive");
+    if (Y.cranking.some((x, k) => x && s.engines[k])) bad("HELI-13:FAIL", "a starter on a running engine");
+  }
   // ---- the engines
   s.engines.forEach((on, k) => {
     if (!on && S.engines[k]) bad("HELI-6:ENGINES", "said running, shut down");
@@ -293,7 +341,9 @@ const key = (w: World) => {
     .map((x) => (x === null ? 0 : 1))
     .join("")}`;
   const Y = w.run.c.heliRun!.sys;
-  const sys = [Y.volts.bus[0] > 20, Y.sw.engine1, Y.emer[1], Y.supply[0] < 1].map(Number).join("");
+  const hung = !f.line ? 0 : f.line.free ? 1 : f.line.at === HOOK.at ? 2 : f.line.asked < 2 ? 3 : 4;
+  const broken = [Y.failed.tail, Y.failed.autopilot, c0(w).cut, c0(w).lying.length > 0, Y.cranking.some(Boolean)].map(Number).join("");
+  const sys = `${[Y.volts.bus[0] > 20, Y.sw.engine1, Y.emer[1], Y.supply[0] < 1].map(Number).join("")}${hung}${broken}`;
   return [
     own,
     sys,
@@ -307,6 +357,7 @@ const key = (w: World) => {
     held,
   ].join("|");
 };
+const c0 = (w: World) => w.run.c.heliRun!;
 const s2 = (e: readonly boolean[]) => e.map(Number).join("");
 const settle = (w: World) => void w.run.fly(0.5);
 const spec = (depth: number, broken?: Broken, actions = ACTIONS) => ({

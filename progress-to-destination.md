@@ -43,7 +43,8 @@ allumés, traversée jusqu'à Istres, Morón ou l'Afrique de l'Ouest, un seul to
 **Hélicoptère H145 (27 déc.)** — son poste est complet : trois écrans, deux navigateurs tactiles, 182 commandes qui agissent, le relief coloré par la hauteur ; il
 décolle, suit un plan de vol au-dessus du relief et se pose tout seul. Il se pilote : physique du rotor tenue aux chiffres d'Airbus et de l'EASA, quatre
 niveaux d'aide, stationnaire tenu à moins de 60 cm dans le jeu, croisière, virage, posé en douceur ; clavier, manette, HOTAS, `__bh.heli`, TARS, réseau, son du rotor,
-alertes. Cours : [VOL-HELICOPTERES](docs/VOL-HELICOPTERES.md). À venir : pannes et treuil (H5), arbres et bâtiments (H6), l'école (H7).
+alertes. **Il travaille (H5)** : caisse au crochet, sauveteur au treuil, douze pannes, un projecteur qui éclaire le vrai sol la nuit, comme désormais les phares de l'A320 et du F-35.
+Cours : [VOL-HELICOPTERES](docs/VOL-HELICOPTERES.md). À venir : arbres et bâtiments (H6), secours et école (H7).
 
 **Shaders de la Terre plus légers (23–24 déc., branche `worktree-shaders-legers` fusionnée dans `main` le 24 déc. sur demande de Sam)** — mesurés sur M1 Max.
 **Dans le cockpit de l'A320 : 23,2 → 12,9 ms par image, 23,7 → 38,3 images/s en vol sur le Mac chaud**, à image égale (24 déc., dans `main`, `cb5b5c36b` ; en local : l'A320 et le F-35 vus de dehors, 1 à 3 ms de moins) :
@@ -340,6 +341,22 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-27 06:30 UTC — Le H145 au travail et en panne (H5), des phares qui éclairent le monde, le site allégé, la rentrée de la navette vue du siège (§8, §19)
+
+- Contribution à la destination : §19, l'expérience complète — un hélicoptère qui sert à quelque chose, la nuit comprise ; §8, un poids de site tenu.
+- Réalisé, H145 : ce qui pend (`src/heli/line.ts`) : crochet et treuil, un pendule dans le vent et le souffle du rotor, dont la traction revient à l'appareil ; douze pannes
+  (`src/heli/systems.ts`), huit alertes ; démarrage des moteurs ; P, G, ⇧F, manette, `__bh.heli`, TARS ; vue « autour » à l'horizon droit. **`ship: beams on the world`**
+  (`src/craft-beams.ts`) : le projecteur et les phares d'atterrissage éclairent le sol, les arbres, les bâtiments et la brume, pour l'H145, l'A320, le F-35 et le Ranger ; ceux de l'A320,
+  sortis, visaient le ciel : corrigé.
+- Réalisé, navette : le plasma rougeoie aux vitres du poste (Mach 24,6 : 94 sur 255 contre 5 sans lui).
+- Réalisé, poids : six maillages de navires et d'avions compressés, trois postes arrondis sous le visible : 27 Mo de moins sur le site.
+- Preuves : `heli-work` 3 sur 3, `heli-night` 3 sur 3 (sol éclairé 102 contre 7,5 sur 255), `shuttle-entry-window`, M1 Max ; 40 tests unitaires de plus ; explorateur HELI-1…13. Il a trouvé un
+  autopilote qui se tenait sur des calculateurs morts et un sauveteur sorti sous la piste, corrigés ; le banc de mutation, un plan de vol d'un seul point refusé, corrigé. Images :
+  [treuil et projecteur](docs/progress/helicopteres/h5-treuil-projecteur.jpg), [vitres](docs/progress/helicopteres/navette-vitres-plasma.jpg).
+- Limites / transitions restantes : coût GPU des faisceaux non mesuré ; celui du poste du H145 mesuré sur un Mac chaud seulement (63 ms de bout en bout contre 52 pour l'A320, à refaire au frais) ;
+  la charge ne heurte que le sol ; les autres joueurs ne voient ni charge ni faisceau.
+- Suite : H6, se poser partout.
 
 ### 2026-12-27 05:20 UTC — Le H145 : son autopilote et son poste de pilotage (H3 et H4, §19)
 

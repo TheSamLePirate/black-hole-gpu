@@ -318,7 +318,10 @@ describe("in flight", () => {
     R.fly(0.2);
     expect(api.state()!.engines).toEqual([true, false]);
     api.fire(2);
+    // (lit again on its starter)
     api.switch("engine2", 2);
+    expect(api.state()!.engines).toEqual([true, false]);
+    R.fly(25);
     expect(api.state()!.engines).toEqual([true, true]);
     R.c.heliRun!.sys.supply[0] = 0;
     api.switch("transferAft", 0);

@@ -119,7 +119,8 @@ const HINTS = {
     [key("Quote", "'"), { fr: "pilote auto : cap, vitesse, altitude", en: "autopilot: heading, speed, height" }],
     [`⇧${key("KeyM", "M")}`, { fr: "suivre le plan de vol", en: "fly the flight plan" }],
     [key("KeyF", "F"), { fr: "aide au pilotage : quatre niveaux", en: "flying aid: four levels" }],
-    [`⇧${key("KeyB", "B")}`, { fr: "portes coulissantes", en: "sliding doors" }],
+    [`⇧${key("KeyB", "B")} · ⇧${key("KeyF", "F")}`, { fr: "portes coulissantes · projecteur", en: "sliding doors · searchlight" }],
+    [`${key("KeyP", "P")} · ${key("KeyG", "G")}`, { fr: "crochet : prendre, lâcher · treuil", en: "hook: take, let go · hoist" }],
     [tr({ fr: "Échap", en: "Esc" }), { fr: "pause", en: "pause" }],
   ],
   // (the drone — PLAN-DRONE-SIM-AAA DS2e —: its radio's switches on the keyboard, its throttle held, its views)

@@ -113,6 +113,8 @@ export interface HeliIn {
   idle?: readonly [boolean, boolean];
   /** the rotor's speed asked [share] */
   nr?: number;
+  /** the tail fan driven (1, when not given), or not (0: its shaft broken) */
+  fan?: number;
 }
 export interface HeliOut {
   /** on the craft but its weight, craft axes, about the centre of gravity */
@@ -195,8 +197,9 @@ export function stepHeli(X: HeliState, i: HeliIn): HeliOut {
   const across = vy - r * FENESTRON.arm - p * FENESTRON.up;
   const ask = i.pedal >= 0 ? i.pedal * FENESTRON.most : -i.pedal * FENESTRON.least;
   // (its axis: + pushes the tail to the right, the air to the left; the tail going right already, it finds less)
-  const tailThrust = sigma * share * share * (ask + across * 28 * (omF / FENESTRON.omega));
-  const tail = fenestronPower(tailThrust, i.rho, share, -across);
+  const driven = i.fan ?? 1;
+  const tailThrust = driven * sigma * share * share * (ask + across * 28 * (omF / FENESTRON.omega));
+  const tail = driven * fenestronPower(tailThrust, i.rho, share, -across);
   F[1] -= tailThrust;
   M[0] += tailThrust * FENESTRON.up;
   M[2] += tailThrust * FENESTRON.arm;

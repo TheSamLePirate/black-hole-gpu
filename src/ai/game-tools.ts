@@ -3671,29 +3671,31 @@ export function gameTools(h: GameHost): Tool[] {
     {
       name: "helicopter",
       description:
-        "The helicopter the pilot flies (the Airbus H145, on the real Earth). state: where it is (WGS84), its height over the ground (agl) and its radio altimeter's, its speeds over the ground (ahead, right, climb [m/s]) and through the air, its attitude, its control system's mode and what it holds (place, height, heading), its rotor's speed (nr, 1: 100 %), each engine's torque (1: 100 %) and the torque over its limit (over: past 1, too much), how deep it is in its own vortex ring, its engines, fuel [kg], mass, doors, lost (what struck the ground). fly: the pilot takes the H145, set on the nearest airfield's runway, its rotor turning (the Earth only). mode (mode optional; the next one when omitted): gtc — hands-on hover, for everyone: the stick asks a speed over the ground and let go it is kept, at a stop the place and the height are held, the lever asks a climb —; att — the stick asks a bank and a pitch —; sas — the stick asks a turn rate —; off — the bare helicopter. doors (on optional): its sliding doors, under 60 kt. engine (engine 1 or 2; on optional): running or shut down — one out it flies on, both out it must be flown down in autorotation. relaunch: set down again where it took off, both engines running, its tanks full. air (lat, lon, h over the ellipsoid [m], hdg [°], speed [m/s]): put in the air there. ap: its four-axis autopilot, in flight — any of hdg [°], ias (airspeed [m/s], up to 70), and one of alt (over the sea [m]), vs (climb [m/s]), crht (over the ground [m]); none given: it holds the heading, speed and height it has, or lets all go if something was held; release true: all let go. go (lat, lon, name; land: down there; hover: how high over it [m]): it flies itself there over the relief, then hovers, or lands. takeoff: up to a hover where it stands. land: down where it is. plan: along the flight plan, landing at its last point. systems: its current (volts, amperes, battery), its supply tanks [kg], its engines' gas (n1 [%], tot [°C]), oils, hydraulics, the warning unit's lamps lit. switches: every switch of its cockpit — id, name, place (at), its range. switch (id, at; the next place when omitted): one of them moved — an engine's main switch 0 off, 1 idle, 2 flight. fire (engine; on true: a fire bottle into it): its emergency switch, its fuel and air cut. The pilot's hand on a stick takes it back. Never its sticks: the pilot flies it, or its autopilot.",
+        "The helicopter the pilot flies (the Airbus H145, on the real Earth). state: where it is (WGS84), its height over the ground (agl) and its radio altimeter's, its speeds over the ground (ahead, right, climb [m/s]) and through the air, its attitude, its control system's mode and what it holds (place, height, heading), its rotor's speed (nr, 1: 100 %), each engine's torque (1: 100 %) and the torque over its limit (over: past 1, too much), how deep it is in its own vortex ring, its engines, fuel [kg], mass, doors, lost (what struck the ground). fly: the pilot takes the H145, set on the nearest airfield's runway, its rotor turning (the Earth only). mode (mode optional; the next one when omitted): gtc — hands-on hover, for everyone: the stick asks a speed over the ground and let go it is kept, at a stop the place and the height are held, the lever asks a climb —; att — the stick asks a bank and a pitch —; sas — the stick asks a turn rate —; off — the bare helicopter. doors (on optional): its sliding doors, under 110 km/h. engine (engine 1 or 2; on optional): running or shut down — one out it flies on, both out it must be flown down in autorotation. relaunch: set down again where it took off, both engines running, its tanks full. air (lat, lon, h over the ellipsoid [m], hdg [°], speed [m/s]): put in the air there. ap: its four-axis autopilot, in flight — any of hdg [°], ias (airspeed [m/s], up to 70), and one of alt (over the sea [m]), vs (climb [m/s]), crht (over the ground [m]); none given: it holds the heading, speed and height it has, or lets all go if something was held; release true: all let go. go (lat, lon, name; land: down there; hover: how high over it [m]): it flies itself there over the relief, then hovers, or lands. takeoff: up to a hover where it stands. land: down where it is. plan: along the flight plan, landing at its last point. systems: its current (volts, amperes, battery), its supply tanks [kg], its engines' gas (n1 [%], tot [°C]), oils, hydraulics, the warning unit's lamps lit. switches: every switch of its cockpit — id, name, place (at), its range. switch (id, at; the next place when omitted): one of them moved — an engine's main switch 0 off, 1 idle, 2 flight. fire (engine; on true: a fire bottle into it): its emergency switch, its fuel and air cut. A stopped engine takes some fifteen seconds on its starter, with current. failures: every one that can happen, whether it has. fail (id; on false: mended): one of them, to train the pilot. hook (load crate or bucket): in a still hover under 15 m, a load taken on its belly hook's 10 m sling, or the one lying there; drop: let go. hoist (order out, in, stop, cut): the rescuer down on its 90 m cable at 1 m/s and up again, under 110 km/h. search (on optional): its searchlight — by night it lights the ground where the pilot looks, or what hangs. The pilot's hand on a stick takes it back. Never its sticks: the pilot flies it, or its autopilot.",
       params: {
         action: {
           type: "string",
           enum: [
             ...["state", "fly", "mode", "doors", "engine", "relaunch", "air", "ap", "go", "takeoff", "land", "plan"],
-            ...["systems", "switches", "switch", "fire"],
+            ...["systems", "switches", "switch", "fire", "failures", "fail", "hook", "drop", "hoist", "search"],
           ],
         },
-        id: { type: "string", description: "switch: its id (switches lists them)" },
-        at: { type: "number", description: "switch: the place it goes to" },
+        id: { type: "string", description: "switch, fail: its id (switches, failures list them)" },
+        load: { type: "string", enum: ["crate", "bucket"], description: "hook: what is taken (a crate of 600 kg, a bucket of 900 kg)" },
+        order: { type: "string", enum: ["out", "in", "stop", "cut"], description: "hoist: what it does" },
+        at: { type: "number", minimum: -1, maximum: 1060, description: "switch: the place it goes to" },
         mode: { type: "string", enum: ["gtc", "att", "sas", "off"] },
         engine: { type: "number", minimum: 1, maximum: 2, integer: true },
         on: { type: "boolean" },
-        lat: { type: "number" },
-        lon: { type: "number" },
-        h: { type: "number", description: "air: height over the WGS84 ellipsoid [m]" },
-        hdg: { type: "number", description: "air, ap: heading [°]" },
-        speed: { type: "number", description: "air: speed ahead [m/s]" },
-        ias: { type: "number", description: "ap: airspeed [m/s]" },
-        alt: { type: "number", description: "ap: height over the sea [m]" },
-        vs: { type: "number", description: "ap: climb [m/s]" },
-        crht: { type: "number", description: "ap: height over the ground [m]" },
+        lat: { type: "number", minimum: -90, maximum: 90 },
+        lon: { type: "number", minimum: -180, maximum: 180 },
+        h: { type: "number", minimum: -500, maximum: 6500, description: "air: height over the WGS84 ellipsoid [m]" },
+        hdg: { type: "number", minimum: -360, maximum: 360, description: "air, ap: heading [°]" },
+        speed: { type: "number", minimum: 0, maximum: 80, description: "air: speed ahead [m/s]" },
+        ias: { type: "number", minimum: 0, maximum: 80, description: "ap: airspeed [m/s]" },
+        alt: { type: "number", minimum: -500, maximum: 6500, description: "ap: height over the sea [m]" },
+        vs: { type: "number", minimum: -15, maximum: 15, description: "ap: climb [m/s]" },
+        crht: { type: "number", minimum: 3, maximum: 600, description: "ap: height over the ground [m]" },
         release: { type: "boolean", description: "ap: all let go" },
         name: { type: "string", description: "go: the place's name" },
         land: { type: "boolean", description: "go: land there" },
@@ -3739,6 +3741,12 @@ export function gameTools(h: GameHost): Tool[] {
         if (a.action === "switches") return H.state() ? H.switches() : none();
         if (a.action === "switch") return H.switch(String(a.id) as never, a.at === undefined ? undefined : Number(a.at));
         if (a.action === "fire") return H.fire(Number(a.engine) as 1 | 2, a.on === true);
+        if (a.action === "failures") return H.state() ? H.failures() : none();
+        if (a.action === "fail") return H.fail(String(a.id) as never, a.on !== false);
+        if (a.action === "hook") return H.hook(a.load as "crate" | undefined);
+        if (a.action === "drop") return H.drop();
+        if (a.action === "hoist") return H.hoist(String(a.order ?? "out") as "out");
+        if (a.action === "search") return H.search(a.on as boolean | undefined);
         return H.relaunch();
       }),
     },
