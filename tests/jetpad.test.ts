@@ -116,13 +116,15 @@ test("the A320's layout (audit FX-07): the stick rolls, no gun, no cursor, no lo
     }
     return { out, acts: acts.map((a) => a.action + (a.arg ? `:${a.arg}` : "")) };
   };
-  // (a helicopter's: the same sticks; its aid on A and Menu, its doors on X, no weapon, no gear)
+  // (a helicopter's: the same sticks; its aid on A and Menu, its doors on X, its hoist on the cross's up, its hook on its down; no weapon)
   const H = new JetPad();
   const heli = (p: PadState) => H.step(p, 1 / 60, "helicopter");
   heli(pad());
   const on = heli(pad({ lx: 0.4, held: [0, 2, 12, 14] }));
   expect([on.gun, on.roll]).toEqual([false, 0.4]);
-  expect(on.actions.map((a) => `${a.action}:${a.arg}`)).toEqual(["flightMode:undefined", "jetSystem:stovl"]);
+  expect(on.actions.map((a) => `${a.action}:${a.arg}`)).toEqual(["flightMode:undefined", "jetSystem:stovl", "gear:undefined"]);
+  heli(pad());
+  expect(heli(pad({ held: [13] })).actions.map((a) => a.action)).toEqual(["flaps"]);
   // the stick right: the roll; A held: no gun
   const r = step(pad({ lx: 0.7, held: [0] }), 0.2);
   expect(r.out.roll).toBeCloseTo(0.7, 6);
