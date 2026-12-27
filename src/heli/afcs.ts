@@ -232,8 +232,12 @@ function height(A: AfcsState, i: Sensed, u: Sticks, dt: number): number {
   // (a climb held never into the ground: 15 m over it, it levels off)
   else if (U.vs !== null) vs = Math.max(U.vs, clamp(0.4 * (15 - i.radar), -ASKED.sink, 2));
   else if (A.height !== null) vs = clamp(0.8 * (A.height - i.height), -3, 3);
-  else vs = Math.max(u.climb * (u.climb > 0 ? ASKED.climb : ASKED.sink), sink);
-  const ev = vs - i.climb;
+  // (up near the ground: slower too — let go at a height, it stops within a metre of it)
+  else if (u.climb > 0) vs = u.climb * Math.min(ASKED.climb, 2 + 0.5 * Math.max(i.radar, 0));
+  else vs = Math.max(u.climb * ASKED.sink, sink);
+  // (more climb than its engines can give is not asked of the blades: their pitch raised on a rotor slowing down keeps it slow, and climbs
+  //  no better — the lever waits for the turns to come back)
+  const ev = (vs - i.climb) * (vs > i.climb ? clamp((i.nr - 0.972) / 0.02, 0, 1) : 1);
   const rest = i.onGround && (W ? W.climb : upper ? vs : u.climb) <= STILL;
   // (on its skids with nothing asked: the lever down; asked up: it comes up as the lever does)
   if (rest) A.lever = Math.max(A.lever - 0.35 * dt, 0);

@@ -35,7 +35,8 @@ Pour les avions : [VOL-AVIONS](VOL-AVIONS.md) ; les vaisseaux : [VOL-VAISSEAUX](
 
 1. Prendre le H145 : écran titre › **En avion** › appareil **Airbus H145** ; ou **H145** dans le choix de l'appareil ; ou
    `__bh.heli.fly()`. Il attend sur la piste la plus proche, rotor tournant.
-2. **↑** : il décolle. Lâcher : il s'arrête de monter et tient sa place à quelques centimètres.
+2. **↑** : il décolle, doucement près du sol (2 m/s), puis de plus en plus vite (7 m/s dès 10 m). Lâcher : il s'arrête à un mètre et demi de là au
+   plus, et tient sa place à quelques centimètres.
 3. **Q / D** (clavier AZERTY) : il tourne sur place. **Z / S, A / E** : il se déplace, à la vitesse demandée par la durée de l'appui.
 
 ## Leçon 2 — Avancer, virer, revenir
@@ -66,7 +67,8 @@ Pour les avions : [VOL-AVIONS](VOL-AVIONS.md) ; les vaisseaux : [VOL-VAISSEAUX](
    à temps pour s'arrêter.
 3. **F7** : il se pose là où il est, après s'être arrêté.
 4. **ù** (' en QWERTY) en vol : il tient le cap, la vitesse et l'altitude qu'il a. Chaque axe est indépendant : pencher le manche lui reprend le cap,
-   le pousser la vitesse, bouger le levier l'altitude. **ù** de nouveau : il lâche tout.
+   le pousser la vitesse, bouger le levier l'altitude. **ù** de nouveau : il lâche tout. Haut, lourd ou lent, il monte à ce que donne le moteur : le
+   levier attend que le rotor ait repris ses tours.
 5. Toucher une commande pendant un vol vers un lieu vous le rend aussitôt ; il garde la vitesse qu'il a.
 
 ## Leçon 6 — Le poste de pilotage

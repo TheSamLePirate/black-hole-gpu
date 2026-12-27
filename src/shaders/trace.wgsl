@@ -16888,7 +16888,18 @@ fn main(@builtin(global_invocation_id) gid: vec3u, @builtin(local_invocation_id)
     }
     accum[idx] = vec4f(col, 1.0);
     if (polOn) { polAcc[idx] = qu; }
-    moments[idx] = vec2f(0.0, tr.depth);
+    // (over the raster's ground, a ray that met the far ground itself — past what the raster covers, on the horizon's own line, a cloud's
+    // before it no matter —: marked as the ground's, its colour its own pixel's alone. Kept as the sky's, the frame its row fell there —
+    // one in five over a flat coast — the ground's colour was spread over the sixteen rows of sky above: a dark band blinking,
+    // 12/255 — tests/e2e/probes/sky-horizon, 27 Dec 2026)
+    var mark = 0.0;
+    if (rasterPrimary() && tr.bgW <= 0.0) {
+      let ro = nearCam();
+      let rl = length(ro);
+      let up = dot(rasterRay(pos, u32(P.near1.w)).rd, ro / rl);
+      if (up < 6.0 * P.cam.w / P.res.y - 0.9 * sqrt(max(2.0 * (rl - 1.0), 0.0))) { mark = RASTER_MARK; }
+    }
+    moments[idx] = vec2f(mark, tr.depth);
     stamps[idx] = frameStamp;
     return;
   }

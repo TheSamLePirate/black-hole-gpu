@@ -2385,10 +2385,10 @@ async function main() {
   /**
    * The Moon's and the Sun's discs in the image this frame (renderer.skyDiscs — TERRE-UNREAL U8: drawn at one ray a pixel over
    * the raster's sky, not by its sparse rays): their centres [ndc] and radii [ndc of the height], from the ephemerides with
-   * the light's time and the refraction (targeting.ts bodyDisc), in front of the camera; none off the raster's Earth.
+   * the light's time and the refraction (targeting.ts bodyDisc), in front of the camera; none off our side (from an orbit, another
+   * world: drawn so while the sky's rays are a block apart — renderer.dispatchTrace).
    */
   function skyDiscsNow(): { x: number; y: number; r: number; moon: boolean }[] {
-    if (!renderer.rasterPrimaryNow) return [];
     const view = camera.viewSettings();
     const cam = cameraFrame(view);
     const tanH = Math.tan((view.fov * Math.PI) / 360);

@@ -746,11 +746,12 @@ Pièges vus :
   complète. Passer `film-mend.ts`, puis regarder chaque coupe image par image.
 - **L'exposition avançait par marches** : le jeu la fait glisser sur l'horloge de la page, et une image de film prend 0,5 à 2 s. Il croyait la vue immobile, tenait
   l'exposition jusqu'à un cran d'écart, puis sautait d'un coup. Les films rendus avant le 27 décembre l'ont.
-- **Le ciel à moitié dessiné : cause non trouvée**. Au lancement, à l'aube, en 1080p : des rayures toutes les 16 lignes, ou la vue d'avant dans la moitié haute.
-  Ce sont les mêmes images d'un rendu à l'autre (1 à 8, 142, 292, 295 de `pas-5` à `pas-7`), donc rien d'aléatoire. Le jeu peut l'avoir aussi.
-- **Le Soleil clignote** dans la soute avant l'amarrage : absent de 18 images de 144. Défaut du jeu, non corrigé ; ces images sont nommées au montage (`odd`).
+- **Le ciel à moitié dessiné, la vue d'avant dans l'image : corrigés le 27 décembre** après le rendu du film. Deux causes : les rayons du ciel qui tombaient sur la ligne
+  d'horizon y prenaient la couleur du sol, et une image changée en cours de route gardait la profondeur de la vue d'avant ([HORIZON-FLICKER](progress/HORIZON-FLICKER.md)).
+  Le film n'a pas été refait : `mend` et `odd` restent utiles pour ce rendu, un nouveau rendu dira s'ils le sont encore.
+- **Le Soleil clignotait** dans la soute avant l'amarrage : absent de 18 images de 144, nommées au montage (`odd`). Corrigé le 27 décembre : il a son propre dessin en orbite
+  et sur les autres mondes aussi.
 - **Le son s'arrêtait avec la dernière phrase de la radio** : le compresseur de ffmpeg finit avec sa plus courte entrée. Le premier montage perdait ainsi ses
   25 dernières secondes. Corrigé dans `layRadio` (`tests/e2e/lib/radio-voices.ts`), avec son test. Un film à radio monté avant le 27 décembre peut
   avoir ce défaut : comparer la durée du son à celle de l'image.
-- **À l'échelle 0,5, les étincelles sous les tuyères sont blanches et sans halo** : elles se dessinent dans l'image agrandie, après le halo. À l'échelle 1 elles sont
-  orange. Ne pas juger leur couleur sur un essai.
+- **À l'échelle 0,5, les étincelles sous les tuyères étaient blanches et sans halo** : corrigé le 27 décembre, elles sont orange à toute échelle.

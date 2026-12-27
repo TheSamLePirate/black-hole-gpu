@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 27 déc. 14:00 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 27 déc. 15:40 UTC)
 
 **Navette spatiale (25 déc., dans `main` depuis le 27 déc.)** — l'orbiteur est dans le jeu et à l'écran-titre : en orbite, soute ouverte ou
 fermée, et il **plane de Mach 2,5 à l'arrêt** avec une aérodynamique tirée des essais en soufflerie de la NASA (Edwards, KSC ; parachute). Elle **revient
@@ -42,7 +42,7 @@ allumés, traversée jusqu'à Istres, Morón ou l'Afrique de l'Ouest, un seul to
 
 **« ATLANTIS », le film (27 déc.)** — le documentaire de la navette est monté : 4 min 08, 31 plans, du pas de tir à l'arrêt, en HDR10 et en SDR, avec sa musique, sa radio et ses chiffres
 sourcés à la NASA. L'exposition d'un film suit maintenant le temps du film, et les images mal dessinées sont trouvées et remplacées au montage. Deux défauts du jeu vus au passage et non
-corrigés : le Soleil qui clignote dans la soute près de l'ISS, le ciel à moitié dessiné sur quelques images du lancement à l'aube. Mode d'emploi : [VIDEOS-PROMO](docs/VIDEOS-PROMO.md) §14.
+corrigés alors (ils le sont depuis 15:40 UTC, après le rendu) : le Soleil qui clignote dans la soute près de l'ISS, le ciel à moitié dessiné sur quelques images du lancement à l'aube. Mode d'emploi : [VIDEOS-PROMO](docs/VIDEOS-PROMO.md) §14.
 
 **Hélicoptère H145 (27 déc.)** — son poste est complet : trois écrans, deux navigateurs tactiles, 182 commandes qui agissent, le relief coloré par la hauteur ; il
 décolle, suit un plan de vol au-dessus du relief et se pose tout seul. Il se pilote : physique du rotor tenue aux chiffres d'Airbus et de l'EASA, quatre
@@ -54,7 +54,7 @@ treuillés et ramenés, notés sur 100.
 
 **Hélicoptère EC130 (27 déc., H8 ; mode speed depuis 11:50 UTC, décision de Sam)** — le second hélicoptère, de tourisme, à une turbine et un rotor qui tourne dans l'autre sens. Il vole sur la physique du H145, sans une
 ligne dupliquée ; son poste est à gauche : sept cadrans à aiguilles, tableau d'alarmes, VEMD, navigateur, radio, transpondeur, disjoncteurs, 122 commandes. L'école se vole avec lui ;
-les secours prennent le H145, pour son treuil. Les deux hélicoptères partagent leurs programmes graphiques et leurs outils de fabrication. Coût lu à chaud seulement.
+les secours prennent le H145, pour son treuil. Les deux hélicoptères partagent leurs programmes graphiques et leurs outils de fabrication. Au frais, ils coûtent comme l'A320 : 8 à 9,5 ms par image (M1 Max).
 
 **Shaders de la Terre plus légers (23–24 déc., branche `worktree-shaders-legers` fusionnée dans `main` le 24 déc. sur demande de Sam)** — mesurés sur M1 Max.
 **Dans le cockpit de l'A320 : 23,2 → 12,9 ms par image, 23,7 → 38,3 images/s en vol sur le Mac chaud**, à image égale (24 déc., dans `main`, `cb5b5c36b` ; en local : l'A320 et le F-35 vus de dehors, 1 à 3 ms de moins) :
@@ -351,6 +351,25 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-27 15:40 UTC — Le Soleil d'une orbite, l'horizon qui clignote, la première image d'une coupe ; les hélicoptères au frais (§7, §8, §19)
+
+- **Contribution à la destination** : une image stable d'un instant à l'autre (§7, §19) ; les deux hélicoptères mesurés dans les règles (§8).
+- **Réalisé** — les défauts que le film de la navette avait montrés, et ce que les essais ont trouvé en chemin :
+  - **Le Soleil manquait sur une partie des images en orbite et sur la Lune** : le ciel y est tracé un rayon tous les 4 à 8 pixels, le disque passe entre deux. Il a son propre dessin
+    dès que les rayons sont espacés (`renderer.ts` `dispatchTrace`, `sparseDiscs` ; `main.ts` `skyDiscsNow`), comme près du sol.
+  - **Une bande sombre clignotait au-dessus de l'horizon** : un rayon du ciel tombé sur la mer lointaine colorait seize rangées de ciel (`trace.wgsl` `main`, `post.wgsl` `resolve`).
+  - **La première image après une coupe cachait des objets derrière le sol de la vue d'avant** : ce que l'image en cours vient de tracer n'est plus jamais compté comme périmé
+    (`writeResolve`). C'est aussi la cause, restée inconnue depuis octobre, des pixels « périmés » de l'horizon ([HORIZON-FLICKER](docs/progress/HORIZON-FLICKER.md)).
+  - **Les étincelles sous les tuyères sont orange avec leur halo** à toute échelle de rendu ; à celle par défaut (0,75) elles étaient blanches.
+  - **Hélicoptères** : en montée haute ou lourde, le pilote automatique tirait le levier plus que la turbine ne donne : le rotor de l'EC130 restait à 90 %, alarme allumée, plus de 30 s.
+    Le levier attend maintenant les tours (`afcs.ts`). Le décollage est progressif : touche lâchée, l'appareil s'arrête à un mètre et demi au plus, deux avant.
+- **Preuves** (M1 Max) : sonde `shuttle-sun`, avec son témoin : Soleil absent de 16 à 24 images sur 48 sans la correction, d'aucune avec, taille constante à 20 % près, en orbite et sur la Lune ;
+  sonde `sky-horizon` : 19 images sur 64 touchées avant, 0 après ; part d'image fausse après une coupe 2,2 % → 0,4 %. Coût mesuré du Soleil : 0 en orbite, +0,07 ms sur la Lune. Hélicoptères :
+  aucune alarme de rotor de 500 à 4 500 m, 2 à 45 m/s, deux masses (`heli-ec130.test.ts`) ; e2e `heli-ec130` 6 sur 6, `heli` 6 sur 6, `heli-work` 3 sur 3 ; coût au frais 8,0 à 9,5 ms par image
+  contre 8,9 à 10,2 pour l'A320. Planche : [n33](docs/progress/navette/n33-ciel-soleil-etincelles.jpg).
+- **Limites** : le film « ATLANTIS » garde ces défauts, masqués au montage ; il n'a pas été refait. Coût de la correction de l'horizon non mesuré. Rien de ce lot n'a été mesuré sur kerr-mini.
+- **Suite** : le banc de mutation des hélicoptères en entier.
 
 ### 2026-12-27 14:00 UTC — « ATLANTIS », le documentaire de la navette ; l'exposition des films sur leur propre horloge (§19)
 

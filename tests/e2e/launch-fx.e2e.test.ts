@@ -8,7 +8,7 @@ import { readPng } from "./lib/png";
 // trail in thin air. What it asserts: the passes compiled, puffs and trail born and drawn, the stack leaning before the lift-off and upright
 // at it, the cloud over the sky and gone from it once the effects are left out (the same instant, its witness), by night lit by the flames
 // and not burnt, no page error. Shots in LAUNCH_FX_OUT (remote-results/launch-fx).
-// Duration: ~1 min on the M1 Max (boot, the pad's tiles, twice the count from T−31 s).
+// LAUNCH_FX_SCALE: the render scale held (0.5, 0.75 …), the shown image upsampled. Duration: ~1 min on the M1 Max (boot, the pad's tiles, twice the count from T−31 s).
 
 const OUT = process.env.LAUNCH_FX_OUT ?? "remote-results/launch-fx";
 interface Shot {
@@ -91,6 +91,7 @@ describe.skipIf(!E2E)("a launch's flames and smoke", () => {
     );
     await app.js(`(() => { __bh.settings.subtitles = false; return 1; })()`);
     await app.settled(60_000).catch(() => {});
+    if (process.env.LAUNCH_FX_SCALE) await app.js(`(__bh.forceScale(${Number(process.env.LAUNCH_FX_SCALE)}), 1)`);
   }, 200_000);
   afterAll(() => {
     app?.close();

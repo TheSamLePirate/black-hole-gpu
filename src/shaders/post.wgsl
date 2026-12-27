@@ -251,31 +251,33 @@ fn resolve(@builtin(global_invocation_id) gid: vec3u) {
     let c10 = loadAvg(p11.x, p00.y, W);
     let c01 = loadAvg(p00.x, p11.y, W);
     let c11 = loadAvg(p11.x, p11.y, W);
-    let bil = mix(mix(c00, c10, t.x), mix(c01, c11, t.x), t.y);
+    // (the corners the raster shaded left out — the ground's colour bled over the skyline otherwise —; none left: the
+    // pixel's own last colour. A disc's sky — depth 1e9, trace.wgsl main's layers — kept: a fresh sky sample, the sky's
+    // own skipped there — left out, the pixels round a rectangle kept the disc's light, a bright frame round the eclipse)
+    // (at every block: from an orbit, the Sun's disc in one corner put a line of its light over or under it, a fiftieth of it
+    // still far past white — 27 Dec 2026)
+    let ok = vec4f(
+      select(1.0, 0.0, rasterCorner(p00.y * W + p00.x)),
+      select(1.0, 0.0, rasterCorner(p00.y * W + p11.x)),
+      select(1.0, 0.0, rasterCorner(p11.y * W + p00.x)),
+      select(1.0, 0.0, rasterCorner(p11.y * W + p11.x)),
+    );
+    let wq = vec4f((1.0 - t.x) * (1.0 - t.y), t.x * (1.0 - t.y), (1.0 - t.x) * t.y, t.x * t.y) * ok;
+    let ws = wq.x + wq.y + wq.z + wq.w;
+    let bil = vec4f((c00 * wq.x + c10 * wq.y + c01 * wq.z + c11 * wq.w) / max(ws, 1e-6), select(0.0, 1.0, ws > 1e-4));
     // vertical pass of the normalized convolution (horizontal sums in gatherBuf); the sky's block of 16: the bilinear alone
     // (gatherH: none)
     if (block >= 16u) {
-      // (the corners the raster shaded left out — the ground's colour bled over the skyline otherwise —; none left: the
-      // pixel's own last colour. A disc's sky — depth 1e9, trace.wgsl main's layers — kept: a fresh sky sample, the sky's
-      // own skipped there — left out, the pixels round a rectangle kept the disc's light, a bright frame round the eclipse)
-      let ok = vec4f(
-        select(1.0, 0.0, rasterCorner(p00.y * W + p00.x)),
-        select(1.0, 0.0, rasterCorner(p00.y * W + p11.x)),
-        select(1.0, 0.0, rasterCorner(p11.y * W + p00.x)),
-        select(1.0, 0.0, rasterCorner(p11.y * W + p11.x)),
-      );
-      let wq = vec4f((1.0 - t.x) * (1.0 - t.y), t.x * (1.0 - t.y), (1.0 - t.x) * t.y, t.x * t.y) * ok;
-      let ws = wq.x + wq.y + wq.z + wq.w;
-      c = select(loadAvg(gid.x, gid.y, W), (c00 * wq.x + c10 * wq.y + c01 * wq.z + c11 * wq.w) / max(ws, 1e-6), ws > 1e-4);
+      c = select(loadAvg(gid.x, gid.y, W), bil.rgb, bil.w > 0.0);
     } else {
       let h = i32(block);
-      var acc = vec4f(bil * 0.02, 0.02);
+      var acc = vec4f(bil.rgb, 1.0) * (0.02 * bil.w);
       for (var dy = -h; dy <= h; dy++) {
         let y = i32(gid.y) + dy;
         if (y < 0 || y > maxP.y) { continue; }
         acc += gatherWeight(dy, block) * gatherBuf[u32(y) * W + gid.x];
       }
-      c = acc.rgb / acc.w;
+      c = select(loadAvg(gid.x, gid.y, W), acc.rgb / max(acc.w, 1e-12), acc.w > 1e-9);
     }
   }
   let pre = R.f.x;
