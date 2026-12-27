@@ -55,6 +55,9 @@ les secours prennent le H145, pour son treuil. Les deux hélicoptères partagent
 **Image (27 déc. au soir, ce Mac M1, branche `agx-materiaux`)** — les nuits HDR ont le même noir que les nuits SDR (AgX raccordé, choix de Sam) ; la peinture de piste brille dans les phares ;
 les reflets du Soleil sur les coques sont continus ; aluminium, acier et or ont leurs couleurs mesurées. Les rebonds colorés dans les creux se voient à peine. [Planche](docs/progress/materiaux-2026-12-27/planche.jpg).
 
+**Soleil (28 déc., ce Mac M1, branche `agx-materiaux`)** — rond partout : vu du sol, en vol, d'une orbite, de la Lune et de Mars à Neptune. Avant : carré dans l'espace, barres et cadre en vol.
+Ses rayons (la couronne) ne se voient plus qu'à l'éclipse. [Planche](docs/progress/soleil-2026-12-28/planche.png). À voir encore : les autres machines, la sortie HDR, le coût.
+
 **Shaders de la Terre plus légers (23–24 déc., branche `worktree-shaders-legers` fusionnée dans `main` le 24 déc. sur demande de Sam)** — mesurés sur M1 Max.
 **Dans le cockpit de l'A320 : 23,2 → 12,9 ms par image, 23,7 → 38,3 images/s en vol sur le Mac chaud**, à image égale (24 déc., dans `main`, `cb5b5c36b` ; en local : l'A320 et le F-35 vus de dehors, 1 à 3 ms de moins) :
 son poste de pilotage a son propre programme et n'envoie que ce que le champ contient.
@@ -350,6 +353,19 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-27 23:24 UTC — Le Soleil rond, sans barres ni rayons, sur Terre et dans l'espace (§8, §19)
+
+- Contribution à la destination : stabilité et justesse de l'image (§19) ; défaut ancien signalé par Sam.
+- Réalisé :
+  - Repris de `4d422b4a3` (sur `origin/main`, non fusionné) : hors du raster de la Terre, le Soleil et la Lune ont leur propre dessin dès que les rayons du ciel sont espacés ; coins de la reconstruction ; rayons de l'horizon.
+  - **Traceur** : les rayons espacés du ciel ne dessinent plus le Soleil quand il a son dessin (`SUN_LAYER`), ni une deuxième fois comme point (`SUN_DRAWN`) ; un pixel qui garde de la lumière du bord reste
+    marqué « astre », même quand les rayons de l'image l'ont manqué ; un pixel de ciel noir du rectangle est vidé, pas laissé avec un ancien contenu ; un Soleil de moins de 4 px est moyenné sans plafond.
+  - **Reconstruction et historique** (`post.wgsl`) : la lumière du disque d'une image passée n'est ni gardée ni prise pour voisine (`discLeft`, `discBody`).
+  - **Couronne** : dessinée seulement quand un astre cache le disque (`solar.ts` `coronaShown`, `starShare`) ; la totalité garde la sienne.
+- Preuves : sonde `probes/sun-disc`, A/B contre `66c4c6487` sur ce Mac (Apple M1, profil neutre) : chiffres et images dans [soleil-2026-12-28](docs/progress/soleil-2026-12-28/README.md). Test unitaire de la règle de la couronne.
+- Limites : autres machines, sortie HDR et coût **non vérifiés** ici. Une petite lune ou planète de quelques pixels peut encore paraître en carré quand la vue bouge.
+- Suite : décider avec Sam de la fusion avec `origin/main` ; étendre le dessin propre aux petites lunes.
 
 ### 2026-12-27 21:22 UTC — AgX raccordé dans le jeu ; piste qui renvoie les phares, reflets, creux et métaux (§8, §19)
 

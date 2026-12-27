@@ -1214,6 +1214,8 @@ fn farPoints(side: u32, d: vec3f, org: vec4f, filt: SkyFilter, g: f32) -> vec3f 
     if (ours && R * max(ringOuter(k), 1.0) >= 0.5 * beam() * (D + org.w)) { continue; }
     // (ours on the raster's sky at its absolute scale: drawn at their own pixels with the catalogue's stars — shadeStars)
     if (ours && rasterStarsOn() && skyPhysical() && !physicalPoints) { continue; }
+    // (the Sun with its own layer: its disk drawn there, however small — here a second time, a square of a block round it from Jupiter on)
+    if (ours && SUN_DRAWN && bodyKind(k) == 0u) { continue; }
     // (the filter lives in the tangent plane at d: a point behind the ray would land on its centre)
     if (dot(d, bd) <= 0.0) { continue; }
     let kern = skyKernel(filt, d - probeShift - bd);
@@ -2431,11 +2433,15 @@ fn ourSegment(o: vec3f, d: vec3f, tMax: f32, out: ptr<function, WhOut>, gObs: f3
     }
   }
   // our Sun's corona, seen where nothing stands before it (the Moon in front: it hides the corona there
-  // too) — only an eclipse shows it: a millionth of the Sun's light, drowned in the day's sky otherwise
+  // too) — only an eclipse shows it: a millionth of the Sun's light, drowned in the day's sky otherwise, and in space in the
+  // glare of the disk itself (the body's word: how much of it shows, solar.ts coronaShown — until 27 Dec 2026 it stood round the whole
+  // Sun in a black sky, a ball of rays ten times its size as the exposure opened)
   for (var ki = 0u; ki < select(nB, 0u, (TUNE_SKIP & 256u) != 0u); ki++) {
     let k = listedBody(ki, list);
     cost(10u);
     if (bodyKind(k) != 0u || probeNoStar) { continue; }
+    let shown = bodies[BV * k + 3u].y;
+    if (shown <= 0.0) { continue; }
     let wk = bodyWhere(k);
     if (!(wk == 4u || (wk == 2u && !dneg))) { continue; }
     let c = bodies[BV * k].xyz - o;
@@ -2447,12 +2453,15 @@ fn ourSegment(o: vec3f, d: vec3f, tMax: f32, out: ptr<function, WhOut>, gObs: f3
     // (faded out from 10 to 16 radii, where it stops: seen from the Earth's shadow — the exposure a night's, 15 Dec 2026, Sam's view
     // from 59 445 km — its cut at 12 radii was a hard circle round the Sun, as bright as a city's lights there; within 10 radii as
     // before — the totality's streamers from Burgos, 12 Aug 2026, unchanged: faded from 6, their tips were shortened)
-    (*out).glow += (*out).tint * sunCorona(k, normalize(d * b - c), r, gObs, P.time.x) * (1.0 - smoothstep(10.0, 16.0, r));
+    (*out).glow += (*out).tint * sunCorona(k, normalize(d * b - c), r, gObs, P.time.x) * (shown * (1.0 - smoothstep(10.0, 16.0, r)));
   }
   // our stars' disks, their edges antialiased: a pixel's share of the disk (not a point: in or out as the
   // samples jitter) — the image's brightest light by far, its bloom over the whole frame steady from frame
   // to frame; a body before it (the Moon's limb on the Sun) taking its own share of the pixel
-  for (var ki = 0u; ki < select(nB, 0u, (TUNE_SKIP & 512u) != 0u); ki++) {
+  // (the Sun drawn by its own layer — main —: not by the sky's sparse rays. Their footprint a block wide, its edge antialiased over 8 or
+  // 16 pixels: a ray that far off the limb still took a share of a light 10⁵ times the sky's, white over its whole block — a square
+  // Sun from an orbit, a bar under it in flight, for as long as the sky's rays are apart; 27 Dec 2026)
+  for (var ki = 0u; ki < select(nB, 0u, (TUNE_SKIP & 512u) != 0u || SUN_LAYER); ki++) {
     let k = listedBody(ki, list);
     cost(10u);
     if (bodyKind(k) != 0u || probeNoStar) { continue; }
@@ -2510,6 +2519,7 @@ fn ourSegment(o: vec3f, d: vec3f, tMax: f32, out: ptr<function, WhOut>, gObs: f3
     // (where the ray meets it, or — passing just outside — its limb's nearest point)
     var X = c - perp * (R / max(pd, 1e-30));
     if (pd < R) { X = d * (b - sqrt(R * R - pd * pd)); }
+    SUN_TAKEN = true;
     (*out).glow += (*out).tint * shadeStar(k, X, c, gObs, d, P.time.x) * (cov3 * vis);
   }
   if (!hit) { return false; }
@@ -2875,6 +2885,12 @@ fn starGlow(k: u32, p: vec3f, c: vec3f, g: f32, tEm: f32) -> vec3f {
   return Is / R * (white * corona * 0.12 + halpha * (chrom * 0.6 + prom * 2.0));
 }
 
+// (the sky's sparse rays, the Sun drawn by its own layer this frame: main, sunHasLayer)
+var<private> SUN_LAYER: bool = false;
+// (the same, for the layers' own rays too: never the Sun as a point — farPoints)
+var<private> SUN_DRAWN: bool = false;
+// (a ray of this pixel took some of the Sun's light, its disk met or its edge's share alone: main's disc layers)
+var<private> SUN_TAKEN: bool = false;
 // Our Sun's corona as it is seen (its light along the sight line): r [its radii] from its centre, dir
 // the direction from it. The K and F coronae's mean radiance over the disk's (Baumbach: 10⁻⁶ (0.0532 r^−2.5
 // + 1.425 r^−7 + 2.565 r^−17) — a millionth of the Sun, a full Moon's light, all told), streamers along
@@ -16569,6 +16585,17 @@ fn inDiscRect(px: u32, py: u32, W: u32, layers: u32) -> bool {
   }
   return false;
 }
+// (the Sun drawn by its own layer this frame, its rectangle in the image)
+fn sunHasLayer(W: u32) -> bool {
+  let n = arrayLength(&stamps);
+  let base0 = W * u32(P.res.y);
+  for (var i = 0u; i < 4u; i++) {
+    let b = base0 + 4u * i;
+    if (b + 3u >= n) { break; }
+    if (stamps[b + 2u] > 0u && ((stamps[b + 3u] >> 16u) & 1u) == 0u) { return true; }
+  }
+  return false;
+}
 // (main's disc layers: the body the layer draws — renderer discRects: 0 the Sun, 1 the Moon)
 var<private> DISC_KIND: u32 = 0u;
 // (its rays a pixel: four for a small disc, its limb antialiased — renderer discRects —, one for a wide one)
@@ -16644,6 +16671,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u, @builtin(local_invocation_id)
   // planetShade, shadeStar — each pixel, the discs' kept as fresh samples, the sky's left to the rebuilding)
   // (the workgroup's layer — uniform: the discs' kernel returns its sky's whole groups before their barriers)
   let disc = wid.z >= 1u;
+  var discTiny = false;
   if (DISC_ONLY && !disc) { return; }
   if (disc) {
     let base = W * H + 4u * (gid.z - 1u);
@@ -16654,6 +16682,9 @@ fn main(@builtin(global_invocation_id) gid: vec3u, @builtin(local_invocation_id)
     FOOT = 1.0;
     let w4 = stamps[base + 3u];
     DISC_KIND = (w4 >> 16u) & 1u;
+    // (its rectangle: its width, 3 px of margin on each side — renderer discRects)
+    discTiny = DISC_KIND == 0u && max(stamps[base + 2u], w4 & 0xffffu) <= 10u;
+    SUN_DRAWN = true;
     DISC_RAYS = select(1u, 4u, ((w4 >> 17u) & 1u) != 0u);
     // (a wide disc held still in the view — the stabilised telescope's Moon over the image —: one pixel of each 2 × 2 a
     // frame, in turn, the three others kept — re-stamped below —: its full resolution in four frames for a quarter of the
@@ -16692,6 +16723,8 @@ fn main(@builtin(global_invocation_id) gid: vec3u, @builtin(local_invocation_id)
     // (a disc's rectangle the disc's layer's alone: two rays on one pixel in one dispatch race, and the sky's, its body at
     // its own gain, caught the limb at the block's pitch — a lattice flickering with the offset)
     if (inRange && inDiscRect(px, py, W, 4u)) { inRange = false; }
+    SUN_LAYER = sunHasLayer(W);
+    SUN_DRAWN = SUN_LAYER;
   } else {
     px = gid.x;
     py = gid.y + u32(P.region.x);
@@ -16768,7 +16801,9 @@ fn main(@builtin(global_invocation_id) gid: vec3u, @builtin(local_invocation_id)
     // 1/(1 + L), L exposed (white ≈ 1/16 pre-exposed: post.wgsl downShip), Karis's —: a limb pixel its share of a disc far
     // past white, not white or sky as one jittered ray falls. The loop's count a runtime one, around the one call of trace()
     // — a constant four, unrolled, inlined it four times: minutes of compile)
-    let k = 16.0 * P.zamo2.y;
+    // (a Sun under a pixel or two — past Jupiter —: its light summed as it is. No pixel is whole within it: weighted, it stopped at white,
+    // a dull dot with no glare, blinking as its rays fell)
+    let k = select(16.0 * P.zamo2.y, 0.0, discTiny);
     // (the turn the pixel's own: one shared by a frame's pixels shifted each 2 × 2 phase's image as a whole — a checker
     // where the Moon's texture is sharp)
     let turn = hash4(vec3u(px, py, frameStamp ^ 0x9e37u)).xy;
@@ -16776,6 +16811,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u, @builtin(local_invocation_id)
     var sum = vec3f(0.0);
     var wsum = 0.0;
     DISC_HIT = false;
+    SUN_TAKEN = false;
     // (the cloud pass's clouds for each of the pixel's rays: earthNear lets them go after a ray — a reflection's march its own —,
     // so the three others marched their own, lit otherwise — the cloud pass's sunward march, theirs the cover's column: a pale
     // square over the Sun behind a deck, the disc's rectangle — Q5 C10)
@@ -16795,7 +16831,9 @@ fn main(@builtin(global_invocation_id) gid: vec3u, @builtin(local_invocation_id)
         let w = 1.0 / (1.0 + luminance(c) * k);
         sum += c * w;
         wsum += w;
-        if (tr.bgW <= 0.0) { DISC_HIT = true; }
+        // (the Sun's edge too, its share of the pixel a glow over the sky: taken for the sky's, the blocks round it were rebuilt from
+        // its light — two bars beside a Sun of a pixel, from Neptune; 27 Dec 2026)
+        if (tr.bgW <= 0.0 || SUN_TAKEN) { DISC_HIT = true; }
       }
     }
     if (disc) { tr.col = sum / max(wsum, 1e-30); }
@@ -16814,7 +16852,20 @@ fn main(@builtin(global_invocation_id) gid: vec3u, @builtin(local_invocation_id)
   if (disc) {
     var dcol = tr.col;
     if (isNan(dcol.r + dcol.g + dcol.b)) { dcol = vec3f(0.0); }
+    // (a black sky's pixel, no air nor corona in it: left to the sky's rebuilding, with its Milky Way and its stars' veil — this layer
+    // draws no background: a black square stood round a small Sun, its margin's — 27 Dec 2026)
     let dold = accum[idx];
+    if (!DISC_HIT && !rasterPrimary() && max(dcol.r, max(dcol.g, dcol.b)) <= 0.0) {
+      // (emptied, no sample of any frame and marked as a body's: the sky's rebuilding reads its corners whatever their age — post.wgsl
+      // resolve —, and a light left here long before came back as a square each time the rays' offset fell on it. Its history in this
+      // epoch, the Sun's edge in it, kept)
+      if (!(stamps[idx] >= epoch && dold.a > 1.0005)) {
+        accum[idx] = vec4f(0.0);
+        moments[idx] = vec2f(RASTER_MARK, DISC_BODY_DEPTH);
+        stamps[idx] = 0u;
+        return;
+      }
+    }
     // (the history: this epoch's — the camera's —, or for a disc held still in the view (the stabilised telescope: DISC_IL)
     // its own last disc sample whatever the craft did — in flight each frame a new epoch, the limb's one ray a frame unmixed:
     // a staircase flickering along it)
@@ -16824,20 +16875,25 @@ fn main(@builtin(global_invocation_id) gid: vec3u, @builtin(local_invocation_id)
     // (its weight: the frame's — in flight ~1, no history: the camera moved —, a disc held still its own: each pixel drawn
     // one frame in four or sixteen, averaged over a few of its turns)
     let wNew = select(P.ext.w, 0.4, DISC_IL);
+    // (the body's light in the pixel: this frame's rays, or the history mixed with them)
+    var body = DISC_HIT;
     if ((temporal || DISC_IL) && kept && dold.a > 0.0) {
+      // (a frame whose rays all missed the limb keeps the Sun's light of those before: still the body's. Marked as the sky's, the sky was
+      // rebuilt from it a block round — a square Sun, on more than half of the images of a held view from an orbit; 27 Dec 2026)
+      body = body || (!DISC_IL && dold.a > 1.0005);
       // (the history mixed as the average above, weighted: a flicker of the limb not a white flash)
-      let k = 16.0 * P.zamo2.y;
+      let k = select(16.0 * P.zamo2.y, 0.0, discTiny);
       let o = dold.rgb / dold.a;
       let a = (1.0 - wNew) / (1.0 + luminance(o) * k);
       let b = wNew / (1.0 + luminance(dcol) * k);
       dcol = (o * a + dcol * b) / max(a + b, 1e-30);
     }
     // (its weight 1, or 1.001 where a ray met the body — the colour the same, the re-stamping below telling body from sky)
-    let aw = select(1.0, DISC_BODY_W, DISC_HIT);
+    let aw = select(1.0, DISC_BODY_W, body);
     accum[idx] = vec4f(dcol * aw, aw);
     // (its depth: the sky's, 1e9 — the sky's rebuilding round the rectangle may read it (post.wgsl resolve, gatherH: a
     // fresh sky sample) —; where a ray met the body or a cloud before it, DISC_BODY_DEPTH: kept out, as the ground is)
-    moments[idx] = vec2f(RASTER_MARK, select(1e9, DISC_BODY_DEPTH, DISC_HIT));
+    moments[idx] = vec2f(RASTER_MARK, select(1e9, DISC_BODY_DEPTH, body));
     stamps[idx] = frameStamp;
     if (DISC_IL) {
       // (the block's others, drawn by a disc's ray in the frames before (marked): kept, fresh — the disc still in the view)
@@ -16898,7 +16954,18 @@ fn main(@builtin(global_invocation_id) gid: vec3u, @builtin(local_invocation_id)
     }
     accum[idx] = vec4f(col, 1.0);
     if (polOn) { polAcc[idx] = qu; }
-    moments[idx] = vec2f(0.0, tr.depth);
+    // (over the raster's ground, a ray that met the far ground itself — past what the raster covers, on the horizon's own line, a cloud's
+    // before it no matter —: marked as the ground's, its colour its own pixel's alone. Kept as the sky's, the frame its row fell there —
+    // one in five over a flat coast — the ground's colour was spread over the sixteen rows of sky above: a dark band blinking,
+    // 12/255 — tests/e2e/probes/sky-horizon, 27 Dec 2026)
+    var mark = 0.0;
+    if (rasterPrimary() && tr.bgW <= 0.0) {
+      let ro = nearCam();
+      let rl = length(ro);
+      let up = dot(rasterRay(pos, u32(P.near1.w)).rd, ro / rl);
+      if (up < 6.0 * P.cam.w / P.res.y - 0.9 * sqrt(max(2.0 * (rl - 1.0), 0.0))) { mark = RASTER_MARK; }
+    }
+    moments[idx] = vec2f(mark, tr.depth);
     stamps[idx] = frameStamp;
     return;
   }

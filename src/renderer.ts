@@ -162,9 +162,11 @@ import {
   M_METRES,
   mapIndex,
   SOLAR_BODIES,
+  coronaShown,
   seenFrom,
   solarBody,
   solarState,
+  starShare,
   sunShare,
   type MapName,
   utcOf,
@@ -4227,6 +4229,14 @@ export class Renderer {
       }
     }
     packBodies(bodies, this.bodyData, origin);
+    // (the Sun's record, its illum's word — a planet's —: how much of its corona shows, by what hides its disk from here — trace.wgsl)
+    const sunAt = bodies.findIndex((b) => b.id === "sun");
+    if (sunAt >= 0 && sunAt < MAX_BODIES) {
+      const from = (b: GpuBody) => ({ pos: b.pos.map((x, i) => x - origin[i]!) as Vec3, radius: b.radius });
+      const { pos, radius } = from(bodies[sunAt]!);
+      const worlds = bodies.filter((b, k) => k >= ourStart(bodies) && b.kind === BODY_PLANET).map(from);
+      this.bodyData[(BODY_VEC4 * sunAt + 3) * 4 + 1] = coronaShown(starShare(pos, radius, worlds));
+    }
     if (!o.probe) this.lastBodies = bodies;
     // encodeTemporal measures motion after dispatch. Gate the checkerboard
     // here, before uploading the frame flags, from the very same two poses.
@@ -5647,7 +5657,16 @@ export class Renderer {
     // x: block | view << 8 | image width << 16
     const r =
       t === this.live
-        ? [this.lastBlock | view | (t.width << 16), ...this.lastOffset, this.validFrom]
+        ? // (never past this frame's own samples: the scene invalidated between its trace and here — a cut's exposure, tiles landing —,
+          // they are still this camera's. All taken as stale, the occlusion depth kept the view's before: after a cut, a launch tower
+          // half hidden for an image by the ground that had stood there — 27 Dec 2026)
+          // (y: this frame's stamp in the offset's high bits — a disc's old pixels told from its own: post.wgsl discLeft)
+          [
+            this.lastBlock | view | (t.width << 16),
+            this.lastOffset[0]! | ((this.frameStamp & 0xffffff) << 8),
+            this.lastOffset[1]!,
+            Math.min(this.validFrom, this.frameStamp),
+          ]
         : [1 | view | (t.width << 16), 0, 0, 0];
     this.device.queue.writeBuffer(t.resolveBuf, 0, new Uint32Array(r));
     // (the cost view shown as it is: its heat map neither exposed nor tone-mapped — the display's bypass)
@@ -9049,8 +9068,13 @@ export class Renderer {
     }
     // (the sky's bodies' discs at one ray a pixel — trace.wgsl main's layers z ≥ 1, TERRE-UNREAL U8 —: their rectangles in the
     // stamps' words past the image, the dispatch as wide as the widest of them)
-    // (the Earth raster's sky discs — TERRE-UNREAL U9 —: not over another world's, whose sky main traces whole)
-    const discs = !quality && this.rasterLiteNow && !this.bodyRasterNow && t === this.live ? this.discRects(t) : [];
+    // (off the Earth's raster — an orbit, another world's sky —: the small ones alone, while the rays are a block apart. One ray in
+    // 8 × 8 pixels caught the Sun's 10 px from the station's orbit on one image and missed it on the next — 18 images of 144 of the
+    // Shuttle's film, 27 Dec 2026)
+    const ownSky = this.rasterLiteNow && !this.bodyRasterNow;
+    // (at a ray a pixel too: its single jittered ray drew the Sun three pixels wider for that image)
+    const sparse = !ownSky && this.sparseDiscs;
+    const discs = !quality && t === this.live && (ownSky || sparse) ? this.discRects(t, sparse) : [];
     // (their own kernel once in — TERRE-UNREAL U9 —: a pass after the sky's, else main's layers z ≥ 1)
     const discsPipe = discs.length && this.discsOwn(this.featureKey) ? this.traceVariant("discs") : null;
     const gx = Math.max(1, Math.ceil(x / 8)),
@@ -13350,7 +13374,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
    *  the jitter, the edge's antialiasing —, clipped to the image; none off it). However wide — the telescope's Moon over the
    *  whole image, one ray a pixel (the sky's 16 × 16 blocks blurred it to a smear) —; four rays a pixel only for a small one
    *  (96 × 96 px at most: its limb far past white, a single jittered ray flickering white or sky — trace.wgsl main) */
-  private discRects(t: Target): [number, number, number, number][] {
+  private discRects(t: Target, small = false): [number, number, number, number][] {
     const out: [number, number, number, number][] = [];
     for (const d of this.skyDiscs) {
       if (out.length >= SKY_DISCS_MAX) break;
@@ -13367,6 +13391,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       if (x1 <= x0 || y1 <= y0) continue;
       // (the body in the height's word's high bits: 1 the Moon — trace.wgsl DISC_KIND —, then the four rays' bit)
       const area = (x1 - x0) * (y1 - y0);
+      if (small && 2 * r > 96) continue;
       // (a wide one held still in the view — discsStill: the stabilised telescope —: a 2 × 2 block's pixel a frame, in turn)
       // (the Sun and the Moon still to each other — half an arcsecond a second —: either held, both)
       const il = (this.discsStill === "moon" || this.discsStill === "sun") && area > 160 * 160;
@@ -13779,6 +13804,8 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
   /** the sky's bodies' discs this frame (main.ts: the Moon's, the Sun's — bodyDisc): their centre in the image [ndc] and their
    *  radius [ndc of the height]; drawn at one ray a pixel over the raster's sky (trace.wgsl main, z ≥ 1) */
   skyDiscs: { x: number; y: number; r: number; moon: boolean }[] = [];
+  /** a probe's lever (tests/e2e/probes/shuttle-sun): false leaves the discs off the Earth's raster to the sky's sparse rays */
+  sparseDiscs = true;
   /** the worlds looked at this frame (main.ts lookedBodiesNow — the view's pose): each its finer maps' name, its distance in
    *  its radii, its disc in the image or within half a field of it — H1b: the relief alone of the one looked at */
   looked: { map: MapName; dN: number; inView: boolean; nearView: boolean }[] = [];

@@ -7,7 +7,7 @@
 @group(0) @binding(2) var dst: texture_storage_2d<rgba16float, write>;
 @group(0) @binding(3) var addTex: texture_2d<f32>;
 @group(0) @binding(4) var<storage, read> accum: array<vec4f>;
-// u: realtime block size, interleave offset x, y, epoch; f.x: pre-exposure (the radiance is scaled
+// u: realtime block size, interleave offset x (low byte; the frame's stamp above), y, epoch; f.x: pre-exposure (the radiance is scaled
 // before it is stored in half floats: our side's sunlit Saturn is ~10⁻⁷ of the disk's radiance)
 struct Resolve { u: vec4u, f: vec4f };
 @group(0) @binding(5) var<uniform> R: Resolve;
@@ -29,6 +29,15 @@ fn gatherWeight(d: i32, block: u32) -> f32 {
   let sg = max(0.5 * f32(block), 0.8);
   return exp(-f32(d * d) / (2.0 * sg * sg));
 }
+
+// A disc's body — the Sun's, the Moon's, trace.wgsl DISC_BODY_DEPTH — left by an earlier frame: drawn whole each frame, its rectangle has
+// moved off it. Its light, 10⁵ times the sky's, is not the sky's to rebuild from, nor its own pixel's to keep: kept, a bar and two
+// lines of it stood beside the Sun (27 Dec 2026)
+fn discBody(i: u32) -> bool {
+  let m = moments[i];
+  return m.x > 1e29 && m.y > 9e7 && m.y < 1.1e8;
+}
+fn discLeft(i: u32) -> bool { return discBody(i) && (stamps[i] & 0xffffffu) != (R.u.y >> 8u); }
 
 @compute @workgroup_size(8, 8)
 fn gatherH(@builtin(global_invocation_id) gid: vec3u) {
@@ -210,7 +219,8 @@ fn resolve(@builtin(global_invocation_id) gid: vec3u) {
         if (any(q < vec2i(0)) || q.x >= i32(W) || q.y >= i32(size.y)) { continue; }
         let qi = u32(q.y) * W + u32(q.x);
         let m = moments[qi];
-        if (m.x < 1e29 || stamps[qi] < R.u.w) { continue; }
+        // (nor a sky disc's: the Sun on the skyline lit the ground's stale pixels under it)
+        if (m.x < 1e29 || m.y > 9e7 || stamps[qi] < R.u.w) { continue; }
         let rel = (m.y - dp) / (0.05 * dp + 1e-12);
         // (a floor under the depths' likeness: where none is alike — a grazing ground's depth changes by more than 5 % a
         // row, a silhouette —, the nearest fresh samples still decide; the pixel's own old colour, the camera turned since,
@@ -219,7 +229,7 @@ fn resolve(@builtin(global_invocation_id) gid: vec3u) {
       }
     }
     c = select(loadAvg(gid.x, gid.y, W), acc.rgb / acc.w, acc.w > 0.0);
-  } else if (block <= 1u || stamps[idx] >= R.u.w || ((u32(R.f.w) & 1u) != 0u && rasterCorner(idx) && stamps[idx] + 2u >= R.u.w)) {
+  } else if (block <= 1u || (stamps[idx] >= R.u.w && !discLeft(idx)) || ((u32(R.f.w) & 1u) != 0u && rasterCorner(idx) && !discLeft(idx) && stamps[idx] + 2u >= R.u.w)) {
     // sample taken with the current camera (possibly a few frames old while animating) — or a pixel of the raster's ground
     // (RASTER_MARK, written within the last two frames — a pixel the raster has left, the view pitched up, is the sky's to
     // rebuild again) the tracer's stamp calls stale this frame: its own colour, the raster's last, never rebuilt from the
@@ -236,7 +246,7 @@ fn resolve(@builtin(global_invocation_id) gid: vec3u) {
     // Stale pixel (older than the camera change, or than the sample-age window while time runs):
     // Gaussian-weighted gather of the valid (recent) samples around it; they include the latest
     // frame's, one per block. Fallback: bilinear reconstruction from the latest frame.
-    let o = vec2f(f32(R.u.y), f32(R.u.z)) + 0.5;
+    let o = vec2f(f32(R.u.y & 0xffu), f32(R.u.z)) + 0.5;
     let nb = vec2i((size + block - 1u) / block);
     let f = (vec2f(gid.xy) + 0.5 - o) / f32(block);
     let b0 = vec2i(floor(f));
@@ -244,38 +254,40 @@ fn resolve(@builtin(global_invocation_id) gid: vec3u) {
     let lo = vec2i(0);
     let hi = nb - 1;
     let maxP = vec2i(size) - 1;
-    let off = vec2i(i32(R.u.y), i32(R.u.z));
+    let off = vec2i(i32(R.u.y & 0xffu), i32(R.u.z));
     let p00 = vec2u(min(clamp(b0, lo, hi) * i32(block) + off, maxP));
     let p11 = vec2u(min(clamp(b0 + 1, lo, hi) * i32(block) + off, maxP));
     let c00 = loadAvg(p00.x, p00.y, W);
     let c10 = loadAvg(p11.x, p00.y, W);
     let c01 = loadAvg(p00.x, p11.y, W);
     let c11 = loadAvg(p11.x, p11.y, W);
-    let bil = mix(mix(c00, c10, t.x), mix(c01, c11, t.x), t.y);
+    // (the corners the raster shaded left out — the ground's colour bled over the skyline otherwise —; none left: the
+    // pixel's own last colour. A disc's sky — depth 1e9, trace.wgsl main's layers — kept: a fresh sky sample, the sky's
+    // own skipped there — left out, the pixels round a rectangle kept the disc's light, a bright frame round the eclipse)
+    // (at every block: from an orbit, the Sun's disc in one corner put a line of its light over or under it, a fiftieth of it
+    // still far past white — 27 Dec 2026)
+    let ok = vec4f(
+      select(1.0, 0.0, rasterCorner(p00.y * W + p00.x)),
+      select(1.0, 0.0, rasterCorner(p00.y * W + p11.x)),
+      select(1.0, 0.0, rasterCorner(p11.y * W + p00.x)),
+      select(1.0, 0.0, rasterCorner(p11.y * W + p11.x)),
+    );
+    let wq = vec4f((1.0 - t.x) * (1.0 - t.y), t.x * (1.0 - t.y), (1.0 - t.x) * t.y, t.x * t.y) * ok;
+    let ws = wq.x + wq.y + wq.z + wq.w;
+    let bil = vec4f((c00 * wq.x + c10 * wq.y + c01 * wq.z + c11 * wq.w) / max(ws, 1e-6), select(0.0, 1.0, ws > 1e-4));
     // vertical pass of the normalized convolution (horizontal sums in gatherBuf); the sky's block of 16: the bilinear alone
     // (gatherH: none)
     if (block >= 16u) {
-      // (the corners the raster shaded left out — the ground's colour bled over the skyline otherwise —; none left: the
-      // pixel's own last colour. A disc's sky — depth 1e9, trace.wgsl main's layers — kept: a fresh sky sample, the sky's
-      // own skipped there — left out, the pixels round a rectangle kept the disc's light, a bright frame round the eclipse)
-      let ok = vec4f(
-        select(1.0, 0.0, rasterCorner(p00.y * W + p00.x)),
-        select(1.0, 0.0, rasterCorner(p00.y * W + p11.x)),
-        select(1.0, 0.0, rasterCorner(p11.y * W + p00.x)),
-        select(1.0, 0.0, rasterCorner(p11.y * W + p11.x)),
-      );
-      let wq = vec4f((1.0 - t.x) * (1.0 - t.y), t.x * (1.0 - t.y), (1.0 - t.x) * t.y, t.x * t.y) * ok;
-      let ws = wq.x + wq.y + wq.z + wq.w;
-      c = select(loadAvg(gid.x, gid.y, W), (c00 * wq.x + c10 * wq.y + c01 * wq.z + c11 * wq.w) / max(ws, 1e-6), ws > 1e-4);
+      c = select(loadAvg(gid.x, gid.y, W), bil.rgb, bil.w > 0.0);
     } else {
       let h = i32(block);
-      var acc = vec4f(bil * 0.02, 0.02);
+      var acc = vec4f(bil.rgb, 1.0) * (0.02 * bil.w);
       for (var dy = -h; dy <= h; dy++) {
         let y = i32(gid.y) + dy;
         if (y < 0 || y > maxP.y) { continue; }
         acc += gatherWeight(dy, block) * gatherBuf[u32(y) * W + gid.x];
       }
-      c = acc.rgb / acc.w;
+      c = select(loadAvg(gid.x, gid.y, W), acc.rgb / max(acc.w, 1e-12), acc.w > 1e-9);
     }
   }
   let pre = R.f.x;
@@ -590,6 +602,9 @@ fn ycocgToRgb(y: vec3f) -> vec3f {
   return vec3f(y.x + y.y - y.z, y.x + y.z, y.x - y.y - y.z);
 }
 // a reversible tone map (Karis): the clamp and its statistics where a bright sample does not dominate
+// (a history's colour held to what its half floats hold: brought to each frame's exposure, the Sun's pixel could pass their greatest
+// number as the exposure opens — an infinity there would go through the bloom into the whole image. A guard: none was seen)
+fn kept16(c: vec3f) -> vec3f { return clamp(c, vec3f(0.0), vec3f(60000.0)); }
 fn tmFwd(c: vec3f) -> vec3f { return c / (1.0 + luminance(c)); }
 fn tmInv(c: vec3f) -> vec3f { return c / max(1.0 - luminance(c), 1e-4); }
 
@@ -825,7 +840,7 @@ fn temporal(@builtin(global_invocation_id) gid: vec3u) {
       n = nh + nc;
     }
     c += (1.0 - a) * starsAt(idx) * TA.k.x;
-    textureStore(dst, gid.xy, vec4f(max(c, vec3f(0.0)), n));
+    textureStore(dst, gid.xy, vec4f(kept16(c), n));
     return;
   }
   let block = max(R.u.x & 0xffu, 1u);
@@ -922,7 +937,10 @@ fn temporal(@builtin(global_invocation_id) gid: vec3u) {
       // the range of the current frame around the pixel, at the block's scale (mean ± g σ, YCoCg of the
       // tone-mapped values; the fresh samples' alone, R2's suggestion, read the stamps nine times more for
       // +0.3 ms and nothing measurable)
-      let st = select(i32(max(block / 2u, 1u)), 1, rasterPx || craft);
+      // (a sky disc's rectangle — the Sun's, the Moon's —: a ray a pixel, its range a pixel's; the sky round it, its range the sky's alone:
+      // four or eight pixels off, the disc let its own light of the frame before stay where it no longer was — 27 Dec 2026)
+      let ofDisc = mxp > 1e29 && depth > 9e7;
+      let st = select(i32(max(block / 2u, 1u)), 1, rasterPx || craft || ofDisc);
       let hi = vec2i(size) - 1;
       var m1 = vec3f(0.0);
       var m2 = vec3f(0.0);
@@ -930,6 +948,7 @@ fn temporal(@builtin(global_invocation_id) gid: vec3u) {
       for (var j = -1; j <= 1; j++) {
         for (var i = -1; i <= 1; i++) {
           let qp = clamp(vec2i(gid.xy) + vec2i(i, j) * st, vec2i(0), hi);
+          if (st > 1 && discBody(u32(qp.y) * W + u32(qp.x))) { continue; }
           // (the range at this pixel's albedo: its neighbours' texture is theirs — RASTER_DETAIL)
           let sw = select(1.0, albSwap(aAcc, rasterAlb(moments[u32(qp.y) * W + u32(qp.x)].x)), aAcc > 0.0);
           let q = rgbToYcocg(tmFwd(textureLoad(src, qp, 0).rgb * sw));
@@ -938,6 +957,7 @@ fn temporal(@builtin(global_invocation_id) gid: vec3u) {
           ws += 1.0;
         }
       }
+      ws = max(ws, 1.0);
       m1 /= ws;
       var sd = sqrt(max(m2 / ws - m1 * m1, vec3f(0.0)));
       // (a raster pixel left this frame at 1 in 8 or 16: its range from the fresh samples alone round it — this frame's
@@ -1048,7 +1068,7 @@ fn occlusion(@builtin(global_invocation_id) gid: vec3u) {
   // horizon, blocks of sky stood at the trees' 1 500 m, a launch's flames lit them, what flies far off behind was hidden there)
   if (block > 1u && stamps[idx] < R.u.w && !ofRaster(moments[idx].x)) {
     let size = vec2u(W, H);
-    let off = vec2i(i32(R.u.y), i32(R.u.z));
+    let off = vec2i(i32(R.u.y & 0xffu), i32(R.u.z));
     let nb = vec2i((size + block - 1u) / block);
     let b0 = vec2i(floor((vec2f(gid.xy) + 0.5 - (vec2f(off) + 0.5)) / f32(block)));
     let maxP = vec2i(size) - 1;
@@ -1453,9 +1473,9 @@ fn taau(@builtin(global_invocation_id) gid: vec3u, @builtin(workgroup_id) wid: v
     outc = select(l, mix(l, sum / max(wsum, 1e-6), wsum / (1.0 + wsum)), wsum > 1e-4);
     nOut = 1.0 + wsum;
   }
-  outc = max(outc, vec3f(0.0));
+  outc = kept16(outc);
   textureStore(dst, gid.xy, vec4f(outc, nOut));
   // (the stars splatted on the render grid: the nearest's, its flux kept over the canvas's smaller pixels)
   let sc = f32(rs.x * rs.y) / f32(size.x * size.y);
-  textureStore(upOut, gid.xy, vec4f(outc + starsAt(bi) * sc * f32(TU.u.z), 1.0));
+  textureStore(upOut, gid.xy, vec4f(kept16(outc + starsAt(bi) * sc * f32(TU.u.z)), 1.0));
 }
