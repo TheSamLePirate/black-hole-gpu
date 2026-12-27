@@ -269,6 +269,8 @@ export function groundRelief(id: string, q: Vec3): number {
 export interface Platform {
   key: string;
   under(q: Vec3, t: number): { h: number; n: Vec3; v: Vec3 } | null;
+  /** a point inside it: its hull, what stands on its deck (none: only its floor is known) */
+  within?(q: Vec3, t: number): boolean;
   toLocal(q: Vec3, t: number): Vec3;
   toFixed(l: Vec3, t: number): Vec3;
   dirToLocal(d: Vec3, t: number): Vec3;
@@ -292,6 +294,9 @@ export function platformUnder(id: string, p: Vec3, t: number): { pl: Platform; h
   }
   return best;
 }
+
+/** A body-fixed point [m] inside one of the platforms at t. */
+export const inPlatform = (id: string, q: Vec3, t: number) => !!platforms.get(id)?.some((pl) => pl.within?.(q, t));
 
 /** The relief's height [m] under a body-fixed point, and that point's height over the figure [m]; at a time, a
  *  platform's deck under it too — the nearer of the two under it. */

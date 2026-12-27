@@ -17,6 +17,7 @@ import {
   qmul,
   toEcef,
 } from "../drone/flight";
+import { boxHit, type Collider, floorUnder } from "../drone/colliders";
 import { integrateAttitude, quatToMatrix } from "../drone/dynamics";
 import { cartToGeodetic, geodeticToCart, WGS84_A, WGS84_F } from "../system/ellipsoid";
 import { type AfcsState, type Blades, freshAfcs, levelPitch, stepAfcs, type Sensed, type Sticks } from "./afcs";
@@ -35,6 +36,7 @@ import {
 } from "./h145";
 import { type Line, stepLine } from "./line";
 import { INERTIA, trimHeli } from "./trim";
+import { DISC, discDepth, type HeliWorld, isTree, pointDepth, roofFor, STEP_UP, type Stand, type Struck } from "./world";
 
 export const STEP = 1 / 240;
 export const MAX_FRAME_S = 0.12;
@@ -66,11 +68,18 @@ export const FRAIL: readonly { at: V3; what: "hull" | "tail" | "rotor" }[] = [
     what: "rotor" as const,
   })),
 ];
+const BODY = FRAIL.filter((x) => x.what !== "rotor");
 /** the skids' cross tubes: a sag of 4 cm under its weight, their damping, the rubbing of steel on the ground */
 const SAG = 0.04;
 const MU = 0.45;
 /** how hard the skids may take the ground [m/s]: past the first they spread, past the second the craft is lost */
 export const TOUCH = { hard: 3.2, lost: 6 };
+/** its emergency floats [m, 1/s, m²]: how deep they sit under its weight, how fast the water stops it, the air's hold on them; without them it is
+ *  gone once its hull is that deep */
+export const FLOATS = { sag: 0.42, drag: 0.6, area: 1.6, under: 0.9 };
+/** a deck this near under it is what its hover and its speeds are told from [m], once it goes with it this nearly [m/s] */
+const WITH = { over: 30, slip: 6 };
+const STILL: V3 = [0, 0, 0];
 
 export type HeliLoss = "ground" | "rotor" | "tail" | "hull";
 
@@ -106,6 +115,26 @@ export class HeliFlight {
   onGround = false;
   /** set down: at rest on the ground, nothing moved until its lever is */
   lost: HeliLoss | null = null;
+  /** what it struck then */
+  struck: Struck = "ground";
+  /** what else is there than the ground (world.ts) */
+  world: HeliWorld;
+  /** the solids about it this frame; the ones it came into view inside of are not struck until it is out of them */
+  solids: Collider[] = [];
+  private within = false;
+  /** what each skid may stand on besides the ground, what is under its middle */
+  private readonly stands: (Stand | null)[] = SKIDS.map(() => null);
+  under: Stand | null = null;
+  /** its weight on a roof or a deck; the seconds flown since its surroundings were looked at */
+  floored = false;
+  private tau = 0;
+  /** water under it; its emergency floats: 0 folded … 1 full; how long its blades have cut twigs [s] */
+  wet = false;
+  floats = 0;
+  twigs = 0;
+  /** what its speeds and its hover are told from [m/s, local]: the ground, a deck under it, the ship it flies to */
+  readonly ref = new Float64Array(3);
+  follow: V3 | null = null;
   /** the last touch of the ground [m/s], the hardest yet */
   touch = 0;
   blades: Blades = { collective: 0, fore: 0, left: 0, pedal: 0 };
@@ -126,7 +155,9 @@ export class HeliFlight {
   constructor(
     place: Placement,
     readonly probe: GroundProbe,
+    world: HeliWorld = {},
   ) {
+    this.world = world;
     this.state = {
       ...{ p: new Float64Array(3), v: new Float64Array(3), q: Float64Array.of(1, 0, 0, 0), w: new Float64Array(3) },
       ...{
@@ -157,13 +188,37 @@ export class HeliFlight {
     s.engines = [true, true];
     s.idle = [false, false];
     Object.assign(this.afcs, freshAfcs(this.afcs.mode));
-    this.lost = null;
-    this.line = null;
-    this.touch = 0;
-    this.stick.fill(null);
+    this.anew();
     this.refreshGround();
     this.seated = this.ground.known;
     this.onGround = this.ground.known;
+    // (a building there, a ship's deck: on it)
+    this.solids = this.world.solids?.(this.anchor, s.p, 9) ?? [];
+    const roof = roofFor(this.solids, 0, 0, this.ground.known ? this.ground.h : null);
+    this.floored = roof > 0;
+    if (this.floored) s.p[2] = roof - SKIDS[0]![2] - SAG;
+    const HIGH = 80;
+    const d = this.deckAt([0, 0, HIGH]);
+    if (d && HIGH - d.over > 0) {
+      s.p[2] = HIGH - d.over / d.n[2] - SKIDS[0]![2] - SAG;
+      s.v.set(d.v);
+      this.ref.set(d.v);
+      this.seated = this.onGround = this.floored = true;
+    }
+    this.look(0);
+  }
+  /** nothing of what came before kept */
+  private anew() {
+    this.lost = null;
+    this.struck = "ground";
+    this.line = null;
+    this.touch = this.floats = this.twigs = this.tau = this.acc = 0;
+    this.within = this.floored = false;
+    this.follow = null;
+    this.ref.fill(0);
+    this.stick.fill(null);
+    this.stands.fill(null);
+    this.under = null;
   }
   /** In the air at a place: `h` over the ellipsoid, its speed ahead [m/s] on its heading, balanced. False: it cannot fly so. */
   placeAir(at: Placement & { h: number }, ahead: number): boolean {
@@ -179,18 +234,16 @@ export class HeliFlight {
     s.heli = structuredClone(t.state);
     s.heli.rotor.omega = H145_MAIN.omega;
     s.engines = [true, true];
-    this.lost = null;
-    this.line = null;
-    this.stick.fill(null);
+    this.anew();
     this.seated = true;
     this.onGround = false;
-    this.touch = 0;
     Object.assign(this.afcs, freshAfcs(this.afcs.mode), {
       ...{ fore: t.fore, left: t.left, pedal: t.pedal - this.antiTorque(t.out), lever: t.collective, trimPitch: -t.pitch },
       ...{ ahead, right: 0, iPitch: -t.pitch - levelPitch(ahead), iBank: t.roll },
     });
     this.blades = { collective: t.collective, fore: t.fore, left: t.left, pedal: t.pedal };
     this.refreshGround();
+    this.look(0);
     return true;
   }
   /** heading clockwise from the north, nose up, right side down */
@@ -215,11 +268,140 @@ export class HeliFlight {
     this.followGround(was);
     // (set down before its ground is known: it waits for it)
     if (!this.seated) return;
+    this.look(T);
     this.acc += T;
     while (this.acc >= STEP && !this.lost) {
       this.acc -= STEP;
       this.step(sticks);
+      this.tau += STEP;
     }
+    // (a frame longer than it can fly: the deck it stands on has gone on, it with it)
+    const d = this.floored && this.under?.what === "deck" ? this.under.v : null;
+    if (d && sec > T)
+      for (let k = 0; k < 3; k++) {
+        s_add(this.state.p, k, d[k]! * (sec - T));
+        for (const a of this.stick) if (a) s_add(a, k, d[k]! * (sec - T));
+      }
+  }
+
+  /** The deck under a place of its frame. */
+  private deckAt(p: V3): Stand | null {
+    const d = this.world.deck?.(toEcef(this.anchor, p));
+    if (!d) return null;
+    return { what: "deck", at: p, over: d.h, n: dirToLocal(this.anchor, d.n), v: dirToLocal(this.anchor, d.v) };
+  }
+  /** What is about it, once a frame: the solids within its reach, what each skid may stand on, the water, the deck it goes with. */
+  private look(T: number) {
+    const s = this.state,
+      p = s.p,
+      W = this.world;
+    this.tau = 0;
+    const speed = Math.hypot(s.v[0]!, s.v[1]!, s.v[2]!);
+    this.solids = W.solids?.(this.anchor, p, 9 + speed * T) ?? [];
+    const foot = -SKIDS[0]![2] - SAG;
+    // (a building come in round it as it stands there: up on its roof; the same roof drawn anew a little higher or lower: with it)
+    if (this.onGround && speed < 0.3 && this.solids.length) {
+      const was = this.under?.what === "roof" ? this.under.at[2] - this.under.over : null;
+      const roof = roofFor(this.solids, p[0]!, p[1]!, this.ground.known ? this.ground.h : null);
+      const lift = roof + foot - p[2]!;
+      if (was !== null ? Math.abs(roof - was) > 0.02 && Math.abs(roof - was) < 3 : lift > STEP_UP) {
+        s.p[2] = p[2]! + (was !== null ? roof - was : lift);
+        this.stick.fill(null);
+      }
+    }
+    const stand = (x: number, y: number, z: number): Stand | null => {
+      const top = floorUnder(this.solids, x, y, z + STEP_UP);
+      const d = this.deckAt([x, y, z]);
+      if (d && d.over <= z - top && d.over > -STEP_UP) return d;
+      return Number.isFinite(top) ? { what: "roof", at: [x, y, z], over: z - top, n: [0, 0, 1], v: STILL } : null;
+    };
+    for (let j = 0; j < SKIDS.length; j++) this.stands[j] = stand(...this.at(SKIDS[j]!));
+    this.under = stand(p[0]!, p[1]!, p[2]! + SKIDS[0]![2]);
+    const g = this.geodetic();
+    this.wet = !!W.wet?.(g.lat, g.lon);
+    // ---- what it goes with
+    const d = this.under?.what === "deck" && this.under.over < WITH.over ? this.under.v : null;
+    const slip = d ? Math.hypot(s.v[0]! - d[0], s.v[1]! - d[1]) : 0;
+    const same = d && (slip < WITH.slip || Math.hypot(this.ref[0]!, this.ref[1]!) > 0.1);
+    this.goWith(this.follow ?? (same ? d : STILL));
+    // ---- come into view round it, a solid is not struck: once out of it, it is
+    const cap = 0.15 + 2 * speed * STEP;
+    const it = this.points();
+    this.within = this.solids.some((c) => {
+      const h = this.meet(c, it);
+      return !!h && (this.within || h.deep > cap || (h.deep > 0 && speed < 0.1));
+    });
+    if (W.hull && !this.lost) {
+      const inside = (b: V3, up = 0) => {
+        const q = this.at(b);
+        return W.hull!(toEcef(this.anchor, [q[0], q[1], q[2] + up]));
+      };
+      for (const x of FRAIL) if ((x.what !== "rotor" || s.heli.rotor.omega >= 6) && inside(x.at)) return void this.lose(x.what, "ship");
+      for (const b of SKIDS) if (inside(b, STEP_UP + 0.1)) return void this.lose("hull", "ship");
+    }
+  }
+  /** a point of its body in the local frame */
+  private at(b: V3): V3 {
+    const p = this.state.p,
+      R = this.R;
+    return [0, 1, 2].map((j) => p[j]! + R[3 * j]! * b[0] + R[3 * j + 1]! * b[1] + R[3 * j + 2]! * b[2]) as V3;
+  }
+  /** Its speeds told from `v` now: what it is asked keeps it flying as it does. */
+  private goWith(v: V3) {
+    const d = [v[0] - this.ref[0]!, v[1] - this.ref[1]!];
+    if (Math.hypot(d[0]!, d[1]!) > 1) {
+      const R = this.R,
+        A = this.afcs;
+      const l = Math.hypot(R[0]!, R[3]!) || 1;
+      A.ahead -= (d[0]! * R[0]! + d[1]! * R[3]!) / l;
+      A.place = null;
+    }
+    this.ref.set(v);
+  }
+  /** where what may strike is now: its rotor's middle and axis, its hull's and tail's points, its skids */
+  private points() {
+    const R = this.R;
+    return {
+      hub: this.at(HUB),
+      up: [R[2]!, R[5]!, R[8]!] as V3,
+      frail: BODY.map((x) => ({ what: x.what, P: this.at(x.at) })),
+      skids: SKIDS.map((b) => this.at(b)),
+      turning: this.state.heli.rotor.omega >= 6,
+    };
+  }
+  /** What of it a solid is in, how far past what it bears [m] (under 0: twigs only); null: nothing. */
+  private meet(c: Collider, it: ReturnType<HeliFlight["points"]>): { what: HeliLoss; deep: number } | null {
+    const p = this.state.p;
+    if (!boxHit(c.box, p[0]!, p[1]!, p[2]!, 8)) return null;
+    const soft = c.mat === "foliage" ? DISC.clip : 0;
+    let out: { what: HeliLoss; deep: number } | null = null;
+    const put = (what: HeliLoss, d: number, bears: number) => {
+      if (d > 0 && (!out || d - bears > out.deep)) out = { what, deep: d - bears };
+    };
+    if (it.turning) put("rotor", discDepth(c, it.hub, it.up), soft);
+    for (const x of it.frail) put(x.what, pointDepth(c, x.P), x.what === "tail" ? soft : soft * 6);
+    // (a skid beside a wall's top is against it, not on it)
+    if (!soft) for (const P of it.skids) if (P[2] < c.box[5] - STEP_UP) put("hull", pointDepth(c, P), 0);
+    return out;
+  }
+  /** Its blades, its hull, its tail against the solids. */
+  private strike(m: number) {
+    if (this.within) return;
+    let twigs = false;
+    const it = this.points();
+    for (const c of this.solids) {
+      const h = this.meet(c, it);
+      if (!h) continue;
+      if (h.deep > 0) return void this.lose(h.what, isTree(c) ? "tree" : "structure");
+      twigs = true;
+    }
+    if (!twigs) return;
+    // (leaves and twigs: they hold it back and shake it)
+    this.twigs += STEP;
+    const t = this.state.turn * 4;
+    for (let k = 0; k < 3; k++) s_add(this.f, k, -0.35 * m * (this.state.v[k]! - this.ref[k]!));
+    s_add(this.m, 0, 900 * Math.sin(t));
+    s_add(this.m, 1, 1100 * Math.cos(t));
   }
 
   private antiTorque(o: HeliOut | null) {
@@ -238,6 +420,8 @@ export class HeliFlight {
       ch = Math.cos(heading);
     const ax = s.v[0]! - this.wind[0]!,
       ay = s.v[1]! - this.wind[1]!;
+    const ve = s.v[0]! - this.ref[0]!,
+      vn = s.v[1]! - this.ref[1]!;
     const o = this.out;
     const sigma = this.air(this.height()).rho / 1.225;
     const both = s.engines[0] && s.engines[1];
@@ -249,8 +433,8 @@ export class HeliFlight {
       pitch: Math.asin(Math.min(Math.max(R[6]!, -1), 1)),
       heading,
       ...{ p: s.w[0]!, q: s.w[1]!, r: s.w[2]! },
-      ahead: s.v[0]! * sh + s.v[1]! * ch,
-      right: s.v[0]! * ch - s.v[1]! * sh,
+      ahead: ve * sh + vn * ch,
+      right: ve * ch - vn * sh,
       climb: s.v[2]!,
       air: ax * sh + ay * ch,
       slip: ax * ch - ay * sh,
@@ -307,7 +491,16 @@ export class HeliFlight {
       F[k] = R[3 * k]! * o.force[0] + R[3 * k + 1]! * o.force[1] + R[3 * k + 2]! * (o.force[2] - shake * (0.6 + 0.4 * Math.sin(7 * t)));
     F[2] = F[2]! - m * normalGravity(this.anchor.lat, h);
     M.set([o.moment[0] + shake * 0.12 * Math.sin(5 * t), o.moment[1] + shake * 0.15 * Math.cos(6.3 * t), o.moment[2]]);
+    if (this.floats > 0) {
+      const q = 0.5 * rho * FLOATS.area * this.floats * Math.hypot(ax, ay, az);
+      F[0] = F[0]! - q * ax;
+      F[1] = F[1]! - q * ay;
+      F[2] = F[2]! - q * az;
+    }
     this.contact(m);
+    if (this.solids.length && !this.lost) this.strike(m);
+    const held = this.afcs.place;
+    if (held) this.afcs.place = [held[0] + this.ref[0]! * STEP, held[1] + this.ref[1]! * STEP];
     if (this.line)
       stepLine(
         this.line,
@@ -341,44 +534,67 @@ export class HeliFlight {
   /** The ground under its skids — springs, dampers, rubbing —, and what must not touch it. */
   private contact(m: number) {
     const G = this.ground;
-    this.onGround = false;
-    if (!G.known) return;
+    this.onGround = this.floored = false;
+    if (!G.known && !this.under) return;
     const s = this.state,
       R = this.R,
       F = this.f,
       M = this.m;
     const nl = Math.hypot(G.gx, G.gy, 1);
-    const n = [-G.gx / nl, -G.gy / nl, 1 / nl] as const;
-    const k = (m * 9.81) / 4 / SAG;
-    const c = 0.7 * Math.sqrt((k * m) / 4);
+    const plain = [-G.gx / nl, -G.gy / nl, 1 / nl] as const;
+    const n = plain;
     const at = (b: V3) => {
       const o = [0, 1, 2].map((j) => R[3 * j]! * b[0] + R[3 * j + 1]! * b[1] + R[3 * j + 2]! * b[2]) as V3;
       const P = [s.p[0]! + o[0], s.p[1]! + o[1], s.p[2]! + o[2]] as const;
-      return { o, P, depth: (G.h + G.gx * P[0] + G.gy * P[1] - P[2]) * n[2] };
+      return { o, P, depth: G.known ? (G.h + G.gx * P[0] + G.gy * P[1] - P[2]) * n[2] : -1 };
     };
     for (let j = 0; j < SKIDS.length; j++) {
       const b = SKIDS[j]!;
-      const { o, P, depth } = at(b);
+      const X = at(b);
+      const { o, P } = X;
+      // (water bears its floats only)
+      const afloat = this.wet;
+      let depth = afloat && this.floats < 0.05 ? -1 : X.depth;
+      let n: readonly [number, number, number] = plain;
+      let V = STILL;
+      let bears = afloat;
+      const S = this.stands[j];
+      if (S) {
+        const d = -(S.over + [0, 1, 2].reduce((a, q) => a + (P[q as 0 | 1 | 2] - S.at[q]! - S.v[q]! * this.tau) * S.n[q]!, 0));
+        if (d > depth) {
+          depth = d;
+          n = S.n;
+          V = S.v;
+          bears = false;
+          if (d > 0) this.floored = true;
+        }
+      }
       if (depth <= 0) {
         this.stick[j] = null;
         continue;
       }
       this.onGround = true;
+      const k = (m * 9.81) / 4 / (bears ? FLOATS.sag / this.floats : SAG);
+      const c = 0.7 * Math.sqrt((k * m) / 4);
       const w = s.w;
       const cb: V3 = [w[1]! * b[2] - w[2]! * b[1], w[2]! * b[0] - w[0]! * b[2], w[0]! * b[1] - w[1]! * b[0]];
-      const v = [0, 1, 2].map((q) => s.v[q]! + R[3 * q]! * cb[0] + R[3 * q + 1]! * cb[1] + R[3 * q + 2]! * cb[2]);
+      const v = [0, 1, 2].map((q) => s.v[q]! - V[q]! + R[3 * q]! * cb[0] + R[3 * q + 1]! * cb[1] + R[3 * q + 2]! * cb[2]);
       const vn = v[0]! * n[0] + v[1]! * n[1] + v[2]! * n[2];
       if (!this.stick[j]) {
         this.touch = Math.max(this.touch, -vn);
-        if (-vn > TOUCH.lost) return void this.lose("ground");
+        const on = V !== STILL ? "ship" : n !== plain ? "structure" : afloat ? "water" : "ground";
+        if (-vn > TOUCH.lost) return void this.lose("ground", on);
       }
       const fn = Math.max(0, k * depth - c * vn);
       const A = (this.stick[j] ??= Float64Array.of(P[0], P[1], P[2]));
+      // (its hold on a deck goes with the deck; on the water it has none, it is only slowed)
+      for (let q = 0; q < 3; q++) A[q] = bears ? P[q as 0 | 1 | 2] : A[q]! + V[q]! * STEP;
       const d = [P[0] - A[0]!, P[1] - A[1]!, P[2] - A[2]!];
       const dn = d[0]! * n[0] + d[1]! * n[1] + d[2]! * n[2];
-      const ft = [0, 1, 2].map((q) => -0.6 * k * (d[q]! - dn * n[q]!) - 0.6 * c * (v[q]! - vn * n[q]!));
+      const rub = bears ? (m / 4) * FLOATS.drag : 0.6 * c;
+      const ft = [0, 1, 2].map((q) => -0.6 * k * (d[q]! - dn * n[q]!) - rub * (v[q]! - vn * n[q]!));
       const l = Math.hypot(ft[0]!, ft[1]!, ft[2]!);
-      if (l > MU * fn) {
+      if (!bears && l > MU * fn) {
         const g = l > 0 ? (MU * fn) / l : 0;
         for (let q = 0; q < 3; q++) {
           ft[q] = ft[q]! * g;
@@ -390,13 +606,17 @@ export class HeliFlight {
       const T = [o[1] * f[2] - o[2] * f[1], o[2] * f[0] - o[0] * f[2], o[0] * f[1] - o[1] * f[0]];
       for (let q = 0; q < 3; q++) M[q] = M[q]! + R[q]! * T[0]! + R[3 + q]! * T[1]! + R[6 + q]! * T[2]!;
     }
+    if (!G.known) return;
     for (const x of FRAIL) {
       if (x.what === "rotor" && s.heli.rotor.omega < 6) continue;
-      if (at(x.at).depth > 0.02) return void this.lose(x.what);
+      // (in the water its hull goes under first)
+      const bears = this.wet && x.what !== "rotor" ? FLOATS.under : 0.02;
+      if (at(x.at).depth > bears) return void this.lose(x.what, this.wet ? "water" : "ground");
     }
   }
-  private lose(how: HeliLoss) {
+  private lose(how: HeliLoss, by: Struck = "ground") {
     this.lost = how;
+    this.struck = by;
     this.state.engines = [false, false];
   }
 
@@ -421,7 +641,7 @@ export class HeliFlight {
       hx = this.groundAt(PROBE_M, 0),
       hy = this.groundAt(0, PROBE_M);
     const L = this.line;
-    if (L) Object.assign(this.lineGround, { e: s.p[0]! + L.r[0], n: s.p[1]! + L.r[1], h: this.groundAt(L.r[0], L.r[1]) });
+    if (L) Object.assign(this.lineGround, { e: s.p[0]! + L.r[0], n: s.p[1]! + L.r[1], h: this.floorAt(L.r[0], L.r[1], s.p[2]! + L.r[2]) });
     if (h0 === null || hx === null || hy === null) return void (G.known = false);
     G.known = true;
     G.gx = Math.min(Math.max((hx - h0) / PROBE_M, -1.5), 1.5);
@@ -445,6 +665,7 @@ export class HeliFlight {
     if (!was) return;
     const before = was.h + was.gx * s.p[0]! + was.gy * s.p[1]!;
     const d = now - before;
+    if (this.floored) return;
     if (this.onGround && Math.abs(d) > 1e-4 && Math.hypot(s.v[0]!, s.v[1]!) < 1) {
       s.p[2] = s.p[2]! + d;
       for (const a of this.stick) if (a) a[2] = a[2]! + d;
@@ -479,14 +700,45 @@ export class HeliFlight {
   height() {
     return this.anchor.h + this.state.p[2]!;
   }
-  /** its centre of gravity over the ground under it [m]; null: not known */
+  /** its centre of gravity over the ground, the roof or the deck under it [m]; null: not known */
   overGround(): number | null {
     const G = this.ground,
       s = this.state;
-    return G.known ? s.p[2]! - G.h - G.gx * s.p[0]! - G.gy * s.p[1]! : null;
+    const g = G.known ? s.p[2]! - G.h - G.gx * s.p[0]! - G.gy * s.p[1]! : null;
+    const f = this.floorOver();
+    if (f === null) return g;
+    const up = f - SKIDS[0]![2];
+    return g === null ? up : Math.min(g, up);
   }
+  /** its skids over the roof or the deck under its middle [m] */
+  private floorOver(): number | null {
+    const U = this.under;
+    if (!U) return null;
+    const p = this.state.p;
+    const P: V3 = [p[0]!, p[1]!, p[2]! + SKIDS[0]![2]];
+    return U.over + [0, 1, 2].reduce((a, q) => a + (P[q]! - U.at[q]! - U.v[q]! * this.tau) * U.n[q]!, 0);
+  }
+  /** The floor's height in its local frame [m] so far to its east and its north, for what is at `z` there: the ground, a roof, a deck. */
+  floorAt(east: number, north: number, z = Number.POSITIVE_INFINITY, solids = this.solids): number | null {
+    const p = this.state.p;
+    const x = p[0]! + east,
+      y = p[1]! + north;
+    const g = this.groundAt(east, north);
+    const roof = Number.isFinite(z) ? floorUnder(solids, x, y, z + STEP_UP) : roofFor(solids, x, y, g);
+    const high = Number.isFinite(z) ? z : p[2]! + 80;
+    const d = this.deckAt([x, y, high]);
+    const top = Math.max(roof, d ? high - d.over / d.n[2] : Number.NEGATIVE_INFINITY);
+    return g === null ? (Number.isFinite(top) ? top : null) : Math.max(g, top);
+  }
+  /** its place now: to the frame's own time, past its last whole step */
   position(): Vec3 {
-    return toEcef(this.anchor, this.state.p);
+    const { p, v } = this.state;
+    const t = this.lost ? 0 : this.acc;
+    return toEcef(this.anchor, [p[0]! + v[0]! * t, p[1]! + v[1]! * t, p[2]! + v[2]! * t]);
+  }
+  /** a direction or a velocity fixed to the Earth in its local frame */
+  localOf(v: Vec3): V3 {
+    return dirToLocal(this.anchor, v);
   }
   velocity(): Vec3 {
     return dirToEcef(this.anchor, this.state.v);
@@ -517,6 +769,11 @@ export class HeliFlight {
     };
   }
 }
+/** the rotor's centre, from its centre of gravity [m] */
+const HUB: V3 = [0.09, 0, 1.75];
+const s_add = (a: Float64Array, k: number, x: number) => {
+  a[k] = a[k]! + x;
+};
 /** The standard atmosphere at a height [m] */
 export function isaAir(h: number) {
   const T = 288.15 - 0.0065 * Math.min(Math.max(h, -500), 11_000);

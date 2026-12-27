@@ -5,7 +5,7 @@ H145 est un hélicoptère de secours biturbine de 3,8 t : rotor de 10,80 m à ci
 vraie Terre (WGS84). La **partie I** est le cours, la **partie II** la référence du code.
 
 *Rédigé le 27 décembre 2026 (UTC), lots H0 à H3 de [PLAN-NAVETTE-HELICOPTERES](PLAN-NAVETTE-HELICOPTERES.md). Les recettes des leçons 1 à
-3 et 5 sont celles que volent `tests/e2e/heli.e2e.test.ts` et `tests/heli-flight.test.ts`. Le code fait foi. À venir : les systèmes, les pannes et le treuil (H5), se poser partout (H6), l'école (H7).*
+3 et 5 sont celles que volent `tests/e2e/heli.e2e.test.ts` et `tests/heli-flight.test.ts`. Le code fait foi. À venir : les secours et l'école (H7).*
 
 Pour les avions : [VOL-AVIONS](VOL-AVIONS.md) ; les vaisseaux : [VOL-VAISSEAUX](VOL-VAISSEAUX.md) ; les drones : [VOL-DRONES](VOL-DRONES.md).
 
@@ -108,6 +108,19 @@ Demandez-les à TARS (« mets-moi une panne du rotor de queue ») ou par `__bh.h
 - **Calculateurs** : plus de stationnaire tenu ni d'autopilote ; il reste amorti.
 - **Génératrices** : une seule suffit ; aucune, une demi-heure de batterie environ.
 
+## Leçon 9 — Se poser partout
+
+1. **Un toit.** Approchez à 15 m au-dessus, arrêtez-vous, descendez : la hauteur affichée est celle du toit. L'autopilote le fait seul : un lieu choisi sur la
+   carte, avec « s'y poser ».
+2. **Un arbre, un mur.** Le rotor fait 10,8 m de large. Il coupe les feuilles sur 50 cm, un message vous le dit : dégagez. Plus loin, il casse. Une branche, un mur,
+   un mât : cassé aussitôt.
+3. **Une place prise.** L'autopilote regarde le sol avant de descendre. S'il y a un mât, un arbre, de l'eau ou une pente de plus de 8°, il se pose à côté, à 42 m au plus,
+   et dit de combien. S'il ne trouve rien, il reste au-dessus.
+4. **Un navire.** Au-dessus du pont, à moins de 30 m et à peu près à sa vitesse, vos vitesses se comptent par rapport à lui : manche lâché, vous restez au-dessus
+   du pont. **F7** en mer va s'y poser seul. **⇧X** vous y repose, où qu'il soit.
+5. **L'eau.** Armez les flotteurs (leur interrupteur, sur le tableau) avant une traversée. Au contact, ils se gonflent en une seconde. Sans eux, l'appareil coule.
+   **B** les sort à la main, sous 150 km/h. Ils ne se replient qu'au sol.
+
 ## Au clavier, à la manette, au HOTAS
 
 | Action | Clavier (AZERTY) | Manette | HOTAS |
@@ -123,6 +136,7 @@ Demandez-les à TARS (« mets-moi une panne du rotor de queue ») ou par `__bh.h
 | Crochet : prendre, lâcher | P | croix bas | une touche |
 | Treuil : descendre, arrêter, remonter | G | croix haut | une touche |
 | Projecteur | ⇧F | — | — |
+| Flotteurs de secours (armés d'abord) | B | — | — |
 | Reposer, réservoirs pleins | ⇧X | — | une touche |
 | Phare d'atterrissage | la touche des avions | — | — |
 
@@ -139,6 +153,7 @@ __bh.heli.ap({ hdg: 270, ias: 55, alt: 1800 });  // cap °, vitesse air m/s, et 
 __bh.heli.land(); __bh.heli.plan(); __bh.heli.apOff();
 __bh.heli.hook("bucket"); __bh.heli.drop();       // une charge au crochet, lâchée
 __bh.heli.hoist("out");           // out · stop · in · cut
+__bh.heli.ship("ford"); __bh.heli.floats();         // sur le porte-avions ; ses flotteurs (interrupteur « floats » d'abord)
 __bh.heli.fail("tail"); __bh.heli.failures(); __bh.heli.search();
 ```
 
@@ -155,6 +170,7 @@ __bh.heli.fail("tail"); __bh.heli.failures(); __bh.heli.search();
 | `src/heli/nav.ts` | le vol vers un lieu : monter, suivre le relief à 60 m, ralentir (0,7 m/s²), s'arrêter, se poser |
 | `src/heli/systems.ts` | ses interrupteurs (une table), son courant, son carburant, ses moteurs, ses voyants |
 | `src/heli/line.ts` | ce qui pend : élingue du crochet (1 600 kg, 10 m), câble du treuil (272 kg, 90 m, 1 m/s) ; pendule, vent, souffle du rotor, sol, traction rendue à l'appareil |
+| `src/heli/world.ts` | ce qu'il rencontre d'autre que le sol : le disque du rotor contre un arbre, un mur, un mât ; les toits et les ponts où il tient ; où il peut se poser |
 | `src/heli/hung.ts` | où le dessiner : bras du treuil, câble, charges, celles laissées au sol (`scripts/build-heli-gear.ts`) |
 | `src/craft-beams.ts` | ses faisceaux sur le monde, la nuit : projecteur, phares de tous les appareils |
 | `src/heli/deck.ts` | son poste : ses commandes sur le jeu, le jeu sur ses voyants (`scripts/build-h145-cockpit.py`) |
@@ -168,6 +184,6 @@ __bh.heli.fail("tail"); __bh.heli.failures(); __bh.heli.search();
 **Tenu aux chiffres publiés** (`tests/heli-rotor.test.ts`) : plafond de stationnaire hors effet de sol 2 729 m et dans l'effet de sol
 3 807 m à 3 800 kg (à 250 et 350 m près), croisière de 241 km/h au couple continu (à 5 % près).
 
-**Limites du jeu, à ce jour.** Le rotor ne heurte ni les arbres ni les bâtiments (H6). Les chiffres des moteurs autres que le couple
-(N1, TOT, huile, débit) sont estimés d'après lui. L'essuie-glace, la flottabilité et les prises de la cabine
+**Limites du jeu, à ce jour.** Les autres navires que les porte-avions n'ont pas de pont où se poser ; les vagues ne le font pas rouler sur l'eau. Les chiffres des moteurs autres que le couple
+(N1, TOT, huile, débit) sont estimés d'après lui. L'essuie-glace et les prises de la cabine
 se manœuvrent sans effet dehors. Une charge ne heurte que le sol ; personne n'est encore à secourir (H7). Les niveaux du son sont estimés, sans enregistrement de référence. Pas de givrage ni de masque de vent.

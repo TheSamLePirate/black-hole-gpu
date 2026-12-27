@@ -3766,7 +3766,7 @@ fn imagePx(p: vec3f, t: vec2f) -> vec2f {
   return vec2f(0.5 + 0.5 * ndc.x, 0.5 - 0.5 * ndc.y) * S.img.xy;
 }
 // (PLAN-J3 J3-2, the air attributed to each distance) a premultiplied colour at p [m, camera frame] seen through the air between it and
-// the eye — the aerial table at its place on the image and its distance (trace.wgsl apSliceZ: AP_T0 then exponential slices to
+// the eye — the aerial table at its place on the image and its distance (trace.wgsl apSliceZ: AP_T0, sh[12].w, then exponential slices to
 // apFar, sh[12].x): c × T + L × alpha; as it was where no table is written (S.air.z 0) or no reach (sh[12].z 0)
 fn shipAir(p: vec3f, c: vec4f) -> vec4f {
   let r = sh[12];
@@ -3775,7 +3775,7 @@ fn shipAir(p: vec3f, c: vec4f) -> vec4f {
   if (S.air.z < 0.5 || r.z < 0.5 || p.z <= 0.0 || dot(p, p) < 2500.0) { return c; }
   let uv = clamp(imagePx(p, S.proj.xy) / S.img.xy, vec2f(0.0), vec2f(1.0));
   let t = length(p) / max(r.y, 1.0);
-  let t0 = 5e-7;
+  let t0 = max(r.w, 5e-7);
   let tf = max(r.x, 2.0 * t0);
   let z = select(min(1.0 + log(t / t0) / log(tf / t0) * 30.0, 31.0), max(t, 0.0) / t0, t <= t0);
   let uvw = vec3f(uv, (z + 0.5) / 32.0);

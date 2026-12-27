@@ -5277,6 +5277,7 @@ async function main() {
       ),
     route: () => openPlan(),
     airBrake: () => {
+      if (heliKey("floats")) return;
       camera.airBrake = camera.airBrake > 0 ? 0 : 1;
       panel.toast(camera.airBrake > 0 ? t("Air brake out") : t("Air brake in"));
     },

@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 27 déc. 01:30 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 27 déc. 07:15 UTC)
 
 **Navette spatiale (25 déc., dans `main` depuis le 27 déc.)** — l'orbiteur est dans le jeu et à l'écran-titre : en orbite, soute ouverte ou
 fermée, et il **plane de Mach 2,5 à l'arrêt** avec une aérodynamique tirée des essais en soufflerie de la NASA (Edwards, KSC ; parachute). Elle **revient
@@ -44,7 +44,8 @@ allumés, traversée jusqu'à Istres, Morón ou l'Afrique de l'Ouest, un seul to
 décolle, suit un plan de vol au-dessus du relief et se pose tout seul. Il se pilote : physique du rotor tenue aux chiffres d'Airbus et de l'EASA, quatre
 niveaux d'aide, stationnaire tenu à moins de 60 cm dans le jeu, croisière, virage, posé en douceur ; clavier, manette, HOTAS, `__bh.heli`, TARS, réseau, son du rotor,
 alertes. **Il travaille (H5)** : caisse au crochet, sauveteur au treuil, douze pannes, un projecteur qui éclaire le vrai sol la nuit, comme désormais les phares de l'A320 et du F-35.
-Cours : [VOL-HELICOPTERES](docs/VOL-HELICOPTERES.md). À venir : arbres et bâtiments (H6), secours et école (H7).
+Cours : [VOL-HELICOPTERES](docs/VOL-HELICOPTERES.md). **Il se pose partout (H6)** : toits, pont d'un porte-avions en route, eau avec ses flotteurs ; arbres, murs et navires cassent son rotor.
+À venir : secours et école (H7).
 
 **Shaders de la Terre plus légers (23–24 déc., branche `worktree-shaders-legers` fusionnée dans `main` le 24 déc. sur demande de Sam)** — mesurés sur M1 Max.
 **Dans le cockpit de l'A320 : 23,2 → 12,9 ms par image, 23,7 → 38,3 images/s en vol sur le Mac chaud**, à image égale (24 déc., dans `main`, `cb5b5c36b` ; en local : l'A320 et le F-35 vus de dehors, 1 à 3 ms de moins) :
@@ -341,6 +342,19 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-27 07:15 UTC — Le H145 se pose partout (H6) ; les anneaux de l'air vus d'altitude disparaissent (§7, §19)
+
+- **Contribution** : le monde possède les supports, l'appareil les lit. Toits, ponts, arbres, murs et navires viennent des solides du marcheur et du drone, ceux
+  dont l'image est tirée ; aucune deuxième géométrie de choc. L'air au-dessus du sol lointain est juste à toutes les altitudes.
+- **Réalisé** : `src/heli/world.ts` (disque du rotor contre arbre, mur, mât ; toits ; place libre), `src/heli/flight.ts` (chaque patin sur le sol, un toit ou un pont
+  mobile ; vitesses comptées sur le pont ; flotteurs), l'autopilote (`nav.ts`, `heliflight.ts`) qui passe au-dessus de ce qui se dresse, cherche une place et va sur
+  un porte-avions ; `SceneryContact.water` ; le souffle du rotor marque la mer ; flotteurs dessinés ; touche B, `__bh.heli.ship/floats`, TARS, alerte « eau ».
+  Traceur : la dernière tranche de la table de l'air et sa première distance (`trace.wgsl aerial`, `apNear`). La caméra « tour » du lancement n'a plus la grue devant elle.
+- **Preuves** : 22 + 10 tests unitaires, HELI-14 à la profondeur 3 (profondeur 4 avec les preuves du lot), e2e `heli-places` 3/3 sur ce Mac (toit du VAB à 132 m, Ford à 10 m/s sans glisser,
+  mer) ; sonde `air-rings`, table contre air marché, six vues de 300 m à 100 km ; 119 shaders sur 119 compilent.
+- **Limites** : seuls les porte-avions ont un pont ; pas de roulis dans les vagues ; coût GPU non mesuré à froid. Coup d'œil de l'autopilote au loin : 0,3 ms toutes les 1,5 s.
+- **Suite** : H7, les secours et l'école ; le film de la navette, deux chapitres refaits avec l'air corrigé.
 
 ### 2026-12-27 06:30 UTC — Le H145 au travail et en panne (H5), des phares qui éclairent le monde, le site allégé, la rentrée de la navette vue du siège (§8, §19)
 

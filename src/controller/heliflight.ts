@@ -11,7 +11,7 @@ import type { GamepadInput } from "../gamepad";
 import { AFCS_MODES, type AfcsMode, ASKED, levelPitch, noUpper, vertical } from "../heli/afcs";
 import { HeliFlight, type HeliLoss, SKIDS } from "../heli/flight";
 import { hang, HOIST, HOOK, lean, type LoadKind, LOADS } from "../heli/line";
-import { GO, type Go, goStep, newGo } from "../heli/nav";
+import { GO, GO_TOPS, type Go, goStep, newGo } from "../heli/nav";
 import { geoidN } from "../system/geoid";
 import { unitsFor } from "../ui/unitsys";
 import {
@@ -46,16 +46,22 @@ import { type HeliVoice, heliVoice } from "../audio/heli-voice";
 import { t, tf } from "../i18n";
 import type { Vec3 } from "../math/vec3";
 import type { MountPose } from "../mounts";
-import { fromBodyFixed, groundVelocity, reliefKnown, toBodyFixed } from "../system/our-surface";
+import { fromBodyFixed, groundVelocity, inPlatform, platformUnder, reliefKnown, toBodyFixed } from "../system/our-surface";
+import { sceneryContact } from "../system/scenery-contact";
+import type { Collider } from "../drone/colliders";
+import { worldColliders } from "../drone/world-colliders";
+import { CARRIER, type CarrierId, carrierPose, fromDeck } from "../game/carrier";
+import { VL_SPOT } from "../game/deckland";
+import { CLEAR, clearSpot, type HeliWorld, type Struck, topNear } from "../heli/world";
 import { bodyAxes, daysOf, M_METRES, solarBody } from "../system/solar";
-import { cartToGeodetic, WGS84_A, WGS84_F } from "../system/ellipsoid";
+import { cartToGeodetic, geodeticToCart, WGS84_A, WGS84_F } from "../system/ellipsoid";
 import { C_MPS } from "../units";
 import { isHeli, VESSELS } from "../vessels";
 import { weatherHere } from "../weather";
 import type { CameraController } from "../controls";
-import type { Placement } from "../drone/flight";
-import { shipPose } from "./carriers";
-import { droneAround, droneHeading, type DroneViewState, earthGround, easeHeading, placementAhead } from "./droneflight";
+import type { Anchor, Placement } from "../drone/flight";
+import { deckOf, secOf, shipPose } from "./carriers";
+import { DRONE_WORLD, droneAround, droneHeading, type DroneViewState, earthGround, easeHeading, placementAhead } from "./droneflight";
 import { clamp } from "./util";
 
 declare module "../controls" {
@@ -79,9 +85,12 @@ declare module "../controls" {
     heliApSay: typeof heliApSay;
     heliGo: typeof heliGo;
     heliGoOff: typeof heliGoOff;
+    heliShip: typeof heliShip;
     heliNow: typeof heliNow;
     heliSound: typeof heliSound;
     heliPoseNow: typeof heliPoseNow;
+    /** the view and the scene brought back to it, with the time held too */
+    heliShow: typeof heliShow;
     flownHeli: typeof flownHeli;
     /** the last reason it could not be set down (said once) */
     heliWhy?: string | null;
@@ -109,6 +118,13 @@ export interface HeliRun {
   cut: boolean;
   /** its searchlight lit */
   search: boolean;
+  /** the ship it was set on (⇧X sets it there again) */
+  ship: CarrierId | null;
+  /** what stands about it farther than its rotor, for its autopilot: read again now and then */
+  about: { list: Collider[]; at: Vec3; in: number; far: { list: Collider[]; in: number; anchor: Anchor | null } };
+  /** its floats swelling; its twigs, its water said */
+  swelling: boolean;
+  told: { twigs: boolean };
 }
 export interface HeliLoad {
   kind: LoadKind;
@@ -128,6 +144,10 @@ export interface HeliPlace {
   land?: boolean;
   /** how high it hovers over it [m] */
   hover?: number;
+  /** a ship at sea: the place its deck's spot, wherever it now is */
+  ship?: CarrierId;
+  /** its ground looked at for something in the way: from afar, once over it */
+  seen?: number;
 }
 /** what its autopilot is asked: a heading [°], an airspeed [m/s], a height over the sea [m], a climb [m/s], a height over the ground [m];
  *  null: that one let go */
@@ -143,11 +163,68 @@ const AHEAD = 16;
 /** left farther than this from the camera, it is set down anew [m] */
 const KEEP = 20_000;
 const LOST: Record<HeliLoss, string> = {
-  ground: "Struck the ground",
-  rotor: "The main rotor struck the ground",
-  tail: "The tail struck the ground",
-  hull: "The hull struck the ground",
+  ground: "Struck {0} too hard",
+  rotor: "The main rotor struck {0}",
+  tail: "The tail struck {0}",
+  hull: "The hull struck {0}",
 };
+const STRUCK: Record<Struck, string> = {
+  ground: "the ground",
+  tree: "a tree",
+  structure: "a structure",
+  ship: "the ship",
+  water: "the water",
+};
+/** how it was lost, in words */
+export const heliLoss = (F: HeliFlight) =>
+  F.lost === null
+    ? null
+    : F.struck === "water" && F.lost !== "ground" && F.lost !== "rotor"
+      ? t("It went under: its floats were not out")
+      : tf(LOST[F.lost], t(STRUCK[F.struck]));
+/** its floats full in so long [s]; out under this airspeed only [m/s]; the sea is no higher than this over its level [m] */
+const FLOAT = { fill: 1.2, most: 41, near: 1.2 } as const;
+const SEA_M = 0.3;
+/** set down over the water, it hovers this high instead [m] */
+const OVER_SEA = 15;
+/** What is there besides the ground: the drone's solids, the ships' decks and the pads now, the water. */
+const worldOf = (c: CameraController): HeliWorld => {
+  const units = (q: Vec3): Vec3 => [q[0] / M_METRES, q[1] / M_METRES, q[2] / M_METRES];
+  return {
+    solids: (a, p, reach, above) => worldColliders(a, p, reach, DRONE_WORLD, above),
+    deck: (q) => platformUnder("earth", units(q), c.nowTime()),
+    hull: (q) => inPlatform("earth", q, c.nowTime()),
+    wet(lat, lon) {
+      const h = earthGround(lat, lon);
+      if (h === null) return false;
+      // (the scenery's own water, else the sea's level where nothing is known of the ground — a polder is no sea)
+      const S = sceneryContact();
+      return S ? S.water(geodeticToCart(WGS84_A, WGS84_F, lat, lon, h)) : h - geoidN(lat, lon) <= SEA_M;
+    },
+  };
+};
+const NONE: Collider[] = [];
+const ROUND = Array.from({ length: 8 }, (_, k) => [9 * Math.cos((k * Math.PI) / 4), 9 * Math.sin((k * Math.PI) / 4)] as const);
+/** what stands within reach of its way, read again as it goes [m, s] */
+const ABOUT = { near: 150, every: 0.5, under: 50, far: 1.5 };
+function aboutNow(R: HeliRun, sec: number): Collider[] {
+  const F = R.flight,
+    A = R.about;
+  const p = F.position();
+  A.in -= sec;
+  if (A.in > 0 && Math.hypot(p[0] - A.at[0], p[1] - A.at[1], p[2] - A.at[2]) < 40) return A.list;
+  // (near, all of them; far, what comes up to it)
+  const s = F.state.p;
+  const W = F.world.solids;
+  // (its frame moved: the far ones read again with it)
+  if (A.far.in <= 0 || A.far.anchor !== F.anchor)
+    A.far = { list: W?.(F.anchor, s, GO_TOPS, s[2]! - ABOUT.under) ?? [], in: ABOUT.far, anchor: F.anchor };
+  A.far.in -= ABOUT.every;
+  A.list = W ? [...W(F.anchor, s, ABOUT.near), ...A.far.list] : [];
+  A.at = p;
+  A.in = ABOUT.every;
+  return A.list;
+}
 /** a controller's lever about its middle: no climb asked */
 const LEVER_DEAD = 0.16;
 const DEG = 180 / Math.PI;
@@ -201,7 +278,7 @@ function heliStart(this: CameraController): string | null {
 function heliSet(this: CameraController, place: Placement) {
   const R = this.heliRun;
   if (R) R.flight.place(place);
-  const flight = R?.flight ?? new HeliFlight(place, earthGround);
+  const flight = R?.flight ?? new HeliFlight(place, earthGround, worldOf(this));
   const sys = freshSystems();
   fit(sys, flight.state.fuel);
   this.heliRun = {
@@ -217,10 +294,23 @@ function heliSet(this: CameraController, place: Placement) {
     lying: R?.lying ?? [],
     cut: false,
     search: R?.search ?? false,
+    ship: null,
+    about: { list: [], at: [0, 0, 0], in: 0, far: { list: [], in: 0, anchor: null } },
+    swelling: false,
+    told: { twigs: false },
   };
   fleet.fuel.h145 = flight.state.fuel;
   this.airFlight.failure = null;
   this.pilot.throttle = 0;
+  // (over the water, no deck there: in a hover over it)
+  if (flight.wet && !flight.under) {
+    const h = (earthGround(place.lat, place.lon) ?? 0) + OVER_SEA;
+    this.heliAir({ lat: place.lat * DEG, lon: place.lon * DEG, h, hdg: place.heading * DEG, speed: 0 });
+  }
+}
+/** The view brought to it at once: with the time held no frame would. */
+function heliShow(this: CameraController) {
+  poseAt(this, this.nowTime());
 }
 /** In the air at a place [°], `h` over the ellipsoid [m], its heading [°], its speed ahead [m/s]: what to say if it cannot fly so. */
 function heliAir(this: CameraController, at: { lat: number; lon: number; h: number; hdg?: number; speed?: number }): string | null {
@@ -232,6 +322,8 @@ function heliAir(this: CameraController, at: { lat: number; lon: number; h: numb
   this.heliRun!.view = viewOf(F);
   this.heliRun!.said = null;
   this.heliRun!.go = null;
+  this.heliRun!.swelling = this.heliRun!.told.twigs = false;
+  this.heliRun!.about.in = this.heliRun!.about.far.in = 0;
   // (balanced on both its engines: their switches with them)
   const S = this.heliRun!.sys;
   S.emer = [false, false];
@@ -335,6 +427,7 @@ function heliGoOff(this: CameraController): boolean {
   R.go = null;
   const A = R.flight.afcs;
   A.guide = null;
+  R.flight.follow = null;
   // (from where it is: the speed it has, its place not the one of before)
   const S = R.flight.sensed();
   Object.assign(A, { ahead: S.ahead, right: 0, place: null, height: null, course: null, heading: null });
@@ -368,6 +461,8 @@ function heliGo(this: CameraController, places: HeliPlace[] | null, land = false
   let to = places;
   if (!to) {
     if (land && S.onGround) return t("Already on the ground");
+    // (over the sea with a ship about: on it)
+    if (land && F.wet && !F.under && this.carriers?.length) return this.heliShip();
     // (over where it can stop)
     const g = F.geodetic();
     const D = Math.hypot(S.ahead, S.right);
@@ -399,16 +494,71 @@ function goOn(c: CameraController, R: HeliRun, sec: number) {
   const go = R.go;
   if (!go) return;
   const p = go.to[0]!;
-  const [east, north] = F.offsetTo(p.lat, p.lon);
+  const ref = F.ref;
+  if (p.ship) {
+    const deck = shipSpot(c, p.ship);
+    if (!deck) {
+      c.heliGoOff();
+      c.onPilotMessage?.(t("The ship is not at sea any more: the hover held"));
+      return;
+    }
+    Object.assign(p, { lat: deck.lat, lon: deck.lon });
+    go.at.heading = deck.heading;
+    // (its speeds told from the ship: it comes to a stop over its deck, not over the sea)
+    F.follow = F.localOf(deck.v);
+    F.follow[2] = 0;
+  } else if (ref[0] || ref[1]) {
+    // (a place on a deck it goes with)
+    p.lat += (ref[1]! * sec) / 6_371_000;
+    p.lon += (ref[0]! * sec) / (6_371_000 * Math.cos(p.lat));
+  }
+  let [east, north] = F.offsetTo(p.lat, p.lon);
   const S = F.sensed();
-  const d = Math.hypot(east, north);
-  const at = (x: number) => (d > 1 ? F.groundAt((east / d) * x, (north / d) * x) : F.groundAt(0, 0));
+  let d = Math.hypot(east, north);
+  const list = aboutNow(R, sec);
+  const s = F.state.p;
+  // (down there: looked at from afar, and again once over it — a tree, a slope, water: the nearest clear place)
+  const look = d < 14 ? 2 : d < 120 ? 1 : 0;
+  if (p.land && !p.ship && look > (p.seen ?? 0) && go.at.phase !== "climb") {
+    p.seen = look;
+    const wet = F.world.wet;
+    const spot = clearSpot(list, s[0]! + east, s[1]! + north, (x, y) => {
+      const h = F.floorAt(x - s[0]!, y - s[1]!, Number.POSITIVE_INFINITY, list);
+      if (h === null || !wet) return h;
+      const g = F.groundAt(x - s[0]!, y - s[1]!);
+      const G = F.geodeticAt([x - s[0]!, y - s[1]!, 0]);
+      return g !== null && h - g < 0.5 && wet(G.lat, G.lon) ? null : h;
+    });
+    if (!spot) {
+      p.land = go.at.land = false;
+      c.onPilotMessage?.(t("No clear place to land there: over it, the hover held"));
+    } else {
+      const off = Math.hypot(spot[0] - s[0]! - east, spot[1] - s[1]! - north);
+      if (off > 0.5) {
+        const G = F.geodeticAt([spot[0] - s[0]!, spot[1] - s[1]!, 0]);
+        Object.assign(p, { lat: G.lat, lon: G.lon });
+        [east, north] = [spot[0] - s[0]!, spot[1] - s[1]!];
+        d = Math.hypot(east, north);
+        if (go.at.phase === "over" || go.at.phase === "down") go.at.phase = "slow";
+        c.onPilotMessage?.(tf("Something stands there: landing {0} beside it", unitsFor(c.s).fAlt(off)));
+      }
+    }
+  }
+  const at = (x: number) => (d > 1 ? F.floorAt((east / d) * x, (north / d) * x, Number.POSITIVE_INFINITY, NONE) : F.floorAt(0, 0));
+  const tops = (x: number) => {
+    const [e, n] = d > 1 ? [(east / d) * x, (north / d) * x] : [0, 0];
+    let top = topNear(list, s[0]! + e, s[1]! + n, CLEAR.r);
+    // (a ship's island: read about it, its tail and its rotor's width)
+    if (p.ship && Math.abs(d - x) < 400)
+      for (const [de, dn] of ROUND) top = Math.max(top, F.floorAt(e + de, n + dn, Number.POSITIVE_INFINITY, NONE) ?? top);
+    return top;
+  };
   F.afcs.guide = goStep(
     go.at,
     {
-      ...{ east, north, there: F.groundAt(east, north), height: S.height + SKIDS[0]![2], radar: S.radar },
-      ...{ ve: F.state.v[0]!, vn: F.state.v[1]!, heading: S.heading, onGround: S.onGround },
-      ahead: at,
+      ...{ east, north, there: F.floorAt(east, north, Number.POSITIVE_INFINITY, list), height: S.height + SKIDS[0]![2], radar: S.radar },
+      ...{ ve: F.state.v[0]! - ref[0]!, vn: F.state.v[1]! - ref[1]!, heading: S.heading, onGround: S.onGround },
+      ...{ ahead: at, tops },
     },
     sec,
   );
@@ -422,6 +572,31 @@ function goOn(c: CameraController, R: HeliRun, sec: number) {
     c.heliGoOff();
     c.onPilotMessage?.(go.at.land ? tf("Landed at {0}", p.name) : tf("Over {0}: the hover held", p.name));
   }
+}
+
+/** A carrier's spot for it, where it now is [rad], its heading, its velocity (fixed to the Earth); null: none at sea, its deck not read. */
+function shipSpot(c: CameraController, kind: CarrierId) {
+  const sp = (c.carriers ?? []).find((x) => x.kind === kind);
+  if (!sp || !deckOf(kind)) return null;
+  const P = carrierPose(sp, secOf(c.nowTime()), c.seaHs ?? 1);
+  const [x, z] = VL_SPOT[kind];
+  const g = cartToGeodetic(WGS84_A, WGS84_F, fromDeck(P, [x, CARRIER[kind].deck, z]) as Vec3);
+  return { lat: g.lat, lon: g.lon, heading: sp.heading, v: P.v as Vec3 };
+}
+/** It flies itself onto a ship at sea — the one asked, else the nearest. What to say. */
+function heliShip(this: CameraController, kind?: CarrierId): string {
+  const F = this.flownHeli();
+  if (!F) return t("No helicopter flown");
+  const list = (this.carriers ?? []).filter((x) => !kind || x.kind === kind);
+  const far = (k: CarrierId) => {
+    const s = shipSpot(this, k);
+    return s ? Math.hypot(...F.offsetTo(s.lat, s.lon)) : Number.POSITIVE_INFINITY;
+  };
+  const near = list.map((x) => ({ k: x.kind, d: far(x.kind) })).sort((a, b) => a.d - b.d)[0];
+  if (!near) return t("No carrier at sea: send one first");
+  if (!Number.isFinite(near.d)) return t("Its deck is still loading");
+  const s = shipSpot(this, near.k)!;
+  return this.heliGo([{ lat: s.lat, lon: s.lon, name: CARRIER[near.k].name, land: true, ship: near.k }]);
 }
 
 /** Its control system's way of helping: the one asked, or the next. What to say. */
@@ -568,7 +743,9 @@ export type HeliAction =
   | "relaunch"
   | "hook"
   | "hoist"
-  | "search";
+  | "search"
+  | "floats"
+  | "ship";
 /** Its switches, from the keys, the wheel, `__bh` and TARS: what to say. */
 function heliSystem(this: CameraController, what: HeliAction): string {
   const R = this.heliRun;
@@ -589,6 +766,14 @@ function heliSystem(this: CameraController, what: HeliAction): string {
     const moving = Math.abs(L.asked - L.length) > 0.05 && !L.down;
     return this.heliLine(moving ? "stop" : L.down || L.length > HOIST.stowed + 0.1 ? "in" : "out");
   }
+  if (what === "ship") return this.heliShip();
+  if (what === "floats") {
+    if (F.floats > 0 || R.swelling) return t("Its floats are out: folded again on the ground only");
+    if (R.sys.sw.floats === 0) return t("The floats are not armed: their switch first");
+    if (Math.hypot(F.state.v[0]!, F.state.v[1]!) > FLOAT.most) return t("The floats: under 150 km/h only");
+    R.swelling = true;
+    return t("Emergency floats out");
+  }
   if (what === "takeoff" || what === "land") return this.heliGo(null, what === "land");
   if (what === "plan") {
     // (the flight plan's points, from the one flown to; its last: landed at)
@@ -599,10 +784,15 @@ function heliSystem(this: CameraController, what: HeliAction): string {
   }
   if (what === "relaunch") {
     F.state.fuel = Math.max(F.state.fuel, VESSELS.h145.fuelKg ?? 0);
+    // (off a ship: on it again, where it now is)
+    const ship = R.ship;
+    if (ship && shipSpot(this, ship)) {
+      this.carrierLand(ship);
+      return t("The helicopter set down again on the ship");
+    }
     this.heliSet(R.home);
-    // (at once: with the time held no frame would bring the view back to it)
-    poseAt(this, this.nowTime());
-    return t("The helicopter set down again where it took off");
+    this.heliShow();
+    return F.onGround ? t("The helicopter set down again where it took off") : t("Water there: the helicopter hovers over it");
   }
   if (what === "doors") {
     const open = R.asked[2]! > 0.5;
@@ -674,6 +864,16 @@ function systemsOn(c: CameraController, R: HeliRun, sec: number, drank: number) 
     c.onPilotMessage?.(t("Autopilot off — both engines out"));
   }
   lineOn(c, R);
+  // (armed, its floats go off by themselves as it meets the water)
+  if (F.wet && S.sw.floats > 0 && !R.swelling && F.sensed().radar < FLOAT.near && F.state.v[2]! < 0.2 && !F.lost) {
+    R.swelling = true;
+    c.onPilotMessage?.(t("Emergency floats out"));
+  }
+  if (R.swelling) F.floats = Math.min(F.floats + sec / FLOAT.fill, 1);
+  if (F.twigs > 0.15 && !R.told.twigs) {
+    R.told.twigs = true;
+    c.onPilotMessage?.(t("The rotor cuts into the leaves: out of there"));
+  }
   if (R.search && !mayCrank(S, 0)) R.search = false;
   for (const k of [0, 1] as const) {
     if (S.cranking[k] && S.n1[k] >= LIT_N1 && mayRun(S, k)) {
@@ -742,6 +942,8 @@ function heliStep(this: CameraController, dt: number, pad: ReturnType<GamepadInp
   const simDt = s.animate ? timeRate(s) * dt : 0;
   const sec = simDt * Msec;
   R.running = dt > 0 ? sec / dt : 0;
+  // (the ships' decks, the pads: this frame's)
+  this.carrierStep?.();
   const inp = this.pilotInput(pad);
   if (Object.values(inp).some((x) => x !== 0)) this.activity = performance.now();
   // (the lever its control system's own: the hands-on hover's, its autopilot's in « att » — taken back, it is where the blades are)
@@ -770,7 +972,7 @@ function heliStep(this: CameraController, dt: number, pad: ReturnType<GamepadInp
   if (F.lost) this.heliApOff();
   if (F.lost && R.said !== F.lost) {
     R.said = F.lost;
-    const why = t(LOST[F.lost]);
+    const why = heliLoss(F)!;
     if (this.damageOn) {
       this.airFlight.failure = why;
       this.onCraftLost?.(why);
@@ -887,7 +1089,12 @@ function heliNow(this: CameraController) {
       mass: F.mass,
       onGround: F.onGround,
       lost: F.lost,
+      struck: F.lost ? F.struck : null,
       touch: F.touch,
+      wet: F.wet,
+      floats: F.floats,
+      armed: this.heliRun!.sys.sw.floats > 0,
+      on: F.onGround ? (F.floored ? (F.under?.what ?? "roof") : F.wet ? "water" : "ground") : null,
     },
     doors: [...(this.heliRun?.doors ?? [])],
     ap: apNow(F),
@@ -954,6 +1161,8 @@ export function installHeliFlight(C: { prototype: CameraController }) {
       heliGo,
       heliGoOff,
       heliPoseNow,
+      heliShow,
+      heliShip,
       flownHeli,
     },
   });

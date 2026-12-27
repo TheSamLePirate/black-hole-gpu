@@ -47,6 +47,16 @@ test("roads and water exclude grass even when WorldCover says grassland", () => 
   expect(empty.grass(point(0, 0))).toBe(false);
   expect(a.cover(scale(point(0, 0), 1))).toBe(30);
 });
+test("on the water: a river but its island, a stream's line, the satellite's water; not the bank, not a road", () => {
+  // (a river's polygon with an island: a hole in it)
+  const river = polygonPrimitive([ring(40), ring(8)], 0, 0, 4, [0.02, 0.05, 0.04])!;
+  const stream = surfaceSegment([60, -50, 0], [60, 50, 0], 3, 3, [0.02, 0.05, 0.04]);
+  const road = surfaceSegment([-90, -50, 0], [-90, 50, 0], 5, 1, [0.1, 0.1, 0.1]);
+  const c = new SceneryContact(reply, packScenery([], pixels, [river, stream, road]));
+  expect([20, 0, 45, 60, 64, -90].map((x) => c.water(point(x, 0)))).toEqual([true, false, false, true, false, false]);
+  expect(new SceneryContact(reply, packScenery([], new Uint32Array(SCENERY_GRID ** 2).fill(80 << 24))).water(point(0, 0))).toBe(true);
+  expect(new SceneryContact(reply, packScenery([], pixels)).water(point(0, 0))).toBe(false);
+});
 test("what grows: the class and the satellite's colour, bare under roads, buildings and on built, snowy or water ground", () => {
   const road = surfaceSegment([-10, 0, 0], [10, 0, 0], 4, 1, [0.1, 0.1, 0.1]);
   const house = polygonPrimitive([ring(3)], 0, 6, 1, [0.5, 0.5, 0.5])!;

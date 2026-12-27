@@ -276,7 +276,12 @@ function helpOf(id: string): { why: string; todo: string } {
     case "dmg-g":
       return { why: t("The structure is hit: it bears less load."), todo: t("No hard turns: the load limit is lowered.") };
     case "heli-lost":
-      return { why: t("The helicopter struck the ground."), todo: t("⇧X sets it down again where it took off.") };
+      return { why: t("The helicopter struck what it does not bear."), todo: t("⇧X sets it down again where it took off.") };
+    case "heli-water":
+      return {
+        why: t("Water under it, its floats folded: it would go under."),
+        todo: t("Arm the floats (their switch, on the panel): they go off as it meets the water; or land elsewhere."),
+      };
     case "heli-rotor":
       return {
         why: t("The rotor turns too slowly: the engines give less than its blades take, or none — its lift goes, its blades cone up."),
@@ -373,6 +378,8 @@ function heliAlerts(h: NonNullable<AlertInput["heli"]>, add: (id: string, level:
   if (flying && T.heavy) add("heli-hydraulics", "warning", t("HYDRAULICS LOST"));
   if (flying && T.generators === 0) add("heli-battery", "caution", t("ON THE BATTERY ALONE"));
   if (flying && h.nr < (on ? LIMITS.nrMin : LIMITS.nrOffMin)) add("heli-rotor", "warning", tf("LOW ROTOR {0} %", Math.round(h.nr * 100)));
+  if (flying && h.wet && h.agl < 12 && h.climb < 0 && !h.armed && !(h.floats > 0))
+    add("heli-water", "caution", t("WATER — FLOATS NOT ARMED"));
   if (flying && h.ring > 0.45) add("heli-ring", "warning", t("VORTEX RING"));
   if (flying && on === 0) add("heli-dead", "warning", t("BOTH ENGINES OUT — AUTOROTATE"));
   else if (on === 1) add("heli-oei", "caution", tf("ENGINE {0} OUT", h.engines[0] ? 2 : 1));

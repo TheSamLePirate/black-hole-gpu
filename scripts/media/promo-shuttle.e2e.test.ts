@@ -317,7 +317,7 @@ describe.skipIf(!E2E)("Atlantis, the documentary", () => {
         ev: 1.4,
         shots: [around([26, 48], [5, 6], [62, 54], 6, "the flare in the xenon lights, the touch")],
       },
-      { to: [`/reefed|full/.test(c.shuttle.chute)`, 40], ev: 2.6, shots: [around([30, 52], [6, 9], [96, 116], 8, "the chute")] },
+      { to: [`/reefed|full/.test(c.shuttle.chute)`, 40], ev: 1.3, shots: [around([30, 52], [6, 9], [96, 116], 8, "the chute")] },
       { to: [`c.ourLanded`, 120], ev: 0.8, shots: [around([200, 160], [3, 5], [60, 44], 6, "wheels stopped")] },
       {
         js: `const P = __bh.shuttleDeck.props, L = "fdm/jsbsim/systems/light/"; window.__lamps = Object.keys(P).filter((k) => k.startsWith(L) && /cabinlight\\d+r?-intensity|cabinlight[12]-mode/.test(k)); window.__t0 = 0`,

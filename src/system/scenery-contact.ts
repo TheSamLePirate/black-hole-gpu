@@ -35,10 +35,10 @@ export class SceneryContact {
     const d = sub(qMetres, this.frame.origin);
     return [dot(d, this.frame.east), dot(d, this.frame.north), dot(d, this.frame.up)];
   }
-  private visit(p: Vec3, radius: number, surface: boolean, fn: (base: number) => void) {
+  private visit(p: Vec3, radius: number, surface: boolean | "water", fn: (base: number) => void) {
     const f = this.f;
-    const start = surface ? f[4]! * 4 : 16;
-    const count = surface ? f[5]! : f[0]!;
+    const start = surface === "water" ? f[9]! * 4 : surface ? f[4]! * 4 : 16;
+    const count = surface === "water" ? f[10]! : surface ? f[5]! : f[0]!;
     const geom = surface ? f[6]! : f[1]!;
     let i = 0;
     while (i < count) {
@@ -52,11 +52,11 @@ export class SceneryContact {
       i++;
     }
   }
-  private polygon(p: Vec3, base: number, radius = 0) {
+  private polygon(p: Vec3, base: number, radius = 0, edges = this.f[base + 2]!) {
     const f = this.f;
     let inside = false,
       edge = false;
-    for (let i = base + 12; i < base + 12 + f[base + 2]! * 4; i += 4) {
+    for (let i = base + 12; i < base + 12 + edges * 4; i += 4) {
       const x = f[i]!,
         y = f[i + 1]!,
         dx = f[i + 2]! - x,
@@ -120,6 +120,30 @@ export class SceneryContact {
       if (this.f[b + 3]! > 0.5 && this.polygon(p, b, volume)) out = true;
     });
     return out;
+  }
+  /** Is q on water: a river's, a lake's, the sea's polygon or a stream's line, but an island's in it (trace.wgsl sceneryWaterAt), or the
+   *  satellite's water class (docs/PLAN-NAVETTE-HELICOPTERES.md H6: what a helicopter comes down on). */
+  water(q: Vec3) {
+    const p = this.local(q),
+      f = this.f;
+    let water = false,
+      island = false,
+      bank = false;
+    this.visit(p, 0.12, "water", (b) => {
+      if (f[b + 11]! > 0.5) {
+        if (f[b + 3] !== 3 && f[b + 3] !== 4) return;
+        if (this.polygon(p, b)) {
+          water = true;
+          bank ||= f[b + 3] === 4;
+        } else if (f[b + 3] === 4 && this.polygon(p, b, 0, f[b + 11])) island = true;
+      } else if (f[b + 5] === 3 || f[b + 5] === 4) {
+        const dx = f[b + 2]! - f[b]!,
+          dy = f[b + 3]! - f[b + 1]!;
+        const t = Math.max(0, Math.min(1, ((p[0] - f[b]!) * dx + (p[1] - f[b + 1]!) * dy) / (dx * dx + dy * dy || 1)));
+        water ||= Math.hypot(p[0] - f[b]! - t * dx, p[1] - f[b + 1]! - t * dy) < f[b + 4]!;
+      }
+    });
+    return island && !bank ? false : water || this.cover(q) === 80;
   }
   /**
    * What grows at q: its WorldCover class (0: outside the raster or excluded — a road, a building, water,
@@ -212,20 +236,26 @@ export class SceneryContact {
   /**
    * PLAN-DRONE-SIM-AAA DS4 (the drone's local collision set, drone/world-colliders.ts): the solids within `reach` [m] of q (ECEF) in
    * this scenery's frame — the trees whose trunk or crown reaches it, and each building's or deck's leaf: its edges (x0 y0 x1 y1),
-   * its bottom and its top over q (a roof's planes there; a deck's slice its drawn plane, its intrados that less its thickness).
+   * its bottom and its top over q (a roof's planes there; a deck's slice its drawn plane, its intrados that less its thickness). `above`: only
+   * the buildings and decks whose top is over that height of the frame.
    */
   solidsNear(
     q: Vec3,
     reach: number,
+    above = -Infinity,
   ): { trees: ReturnType<typeof forestTreesNear>; leaves: { seg: Float32Array; bottom: number; top: number }[] } {
     const p = this.local(q);
     const f = this.f;
     const leaves: { seg: Float32Array; bottom: number; top: number }[] = [];
+    // (a far look for what is tall: the buildings only, by their highest)
+    const high = above > -Infinity;
     this.visit(p, reach, false, (b) => {
-      const top = this.topAt(b, p[0], p[1]);
+      if (high && f[b + 1]! < above) return;
+      const top = high ? f[b + 1]! : this.topAt(b, p[0], p[1]);
       const bottom = f[b + 11] === DECK_PLANE ? top - f[b + 12 + f[b + 2]! * 4 + 3]! : f[b]!;
       leaves.push({ seg: f.subarray(b + 12, b + 12 + f[b + 2]! * 4), bottom, top });
     });
+    if (high) return { trees: [], leaves };
     // (CP5: each wall's, fence's or hedge's piece a box: its four edges)
     for (const w of this.walls?.near(p[0], p[1], reach) ?? []) {
       const c = w.corners,

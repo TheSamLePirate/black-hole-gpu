@@ -36,7 +36,9 @@ import { windFrom } from "../wind";
 import { earthView } from "./netcraft";
 import type { TrafficMark } from "./traffic";
 import { cross as cross3, type Vec3 } from "../math/vec3";
-import { geodeticToCart, WGS84_A, WGS84_F } from "../system/ellipsoid";
+import { cartToGeodetic, geodeticToCart, WGS84_A, WGS84_F } from "../system/ellipsoid";
+import { fleet } from "../fleet";
+import { isHeli } from "../vessels";
 import type { CameraController } from "../controls";
 import fordDeckUrl from "../../assets/carriers/ford.deck.bin";
 import kievDeckUrl from "../../assets/carriers/kiev.deck.bin";
@@ -87,7 +89,7 @@ export function putDeck(kind: CarrierId, D: DeckMap) {
 }
 
 /** The scene's time [M] → the clock the carriers steam on [s since 1970]. */
-const secOf = (t: number) => utcOf(t) / 1000;
+export const secOf = (t: number) => utcOf(t) / 1000;
 
 /**
  * A carrier set off: `at` its place [°] (else 4 km ahead of the craft over the sea), its heading [°] (else into the
@@ -153,6 +155,11 @@ function platformOf(sp: CarrierSpawn, D: DeckMap, hs: () => number): Platform {
   return {
     key: sp.kind,
     under: (q, t) => deckUnder(pose(t), D, q),
+    within: (q, t) => {
+      const l = toDeck(pose(t), q);
+      const top = deckHeight(D, l[0], l[2]);
+      return l[1] < top - 0.05 && l[1] > -12;
+    },
     toLocal: (q, t) => toDeck(pose(t), q),
     toFixed: (l, t) => fromDeck(pose(t), l),
     dirToLocal: (d, t) => {
@@ -453,10 +460,20 @@ function carrierLand(
   if (!sp || !D) return "carrier: not at sea yet (or its deck still loading)";
   const t = this.nowTime();
   const P = carrierPose(sp, secOf(t), this.seaHs ?? 1);
-  const x = spot.x ?? 0,
-    z = spot.z ?? -0.25 * CARRIER[kind].len;
+  const own = isHeli(fleet.active) ? VL_SPOT[kind] : null;
+  const x = spot.x ?? own?.[0] ?? 0,
+    z = spot.z ?? own?.[1] ?? -0.25 * CARRIER[kind].len;
   const top = deckHeight(D, x, z);
   if (!Number.isFinite(top)) return "carrier: no deck there";
+  // (a helicopter: its own flight, on its skids there — controller/heliflight.ts)
+  if (isHeli(fleet.active)) {
+    setPlatforms("earth", [platformOf(sp, D, () => this.seaHs ?? 1)]);
+    const g = cartToGeodetic(WGS84_A, WGS84_F, fromDeck(P, [x, top, z]) as Vec3);
+    this.heliSet({ lat: g.lat, lon: g.lon, heading: sp.heading + ((spot.facing ?? 0) * Math.PI) / 180 });
+    this.heliRun!.ship = kind;
+    this.heliShow();
+    return `On ${CARRIER[kind].name}'s deck`;
+  }
   // (its reference point the gear's height over the deck)
   const l: Vec3 = [x, top + GEAR + (spot.drop ?? 0), z];
   const a = ((spot.facing ?? 0) * Math.PI) / 180;

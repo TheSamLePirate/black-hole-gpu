@@ -25,17 +25,21 @@ export interface WorldSources {
 const DEG = Math.PI / 180;
 const flightFrame = (a: Anchor): EnuFrame => ({ origin: a.origin, east: a.e, north: a.n, up: a.u });
 
-/** The world's solids within `reach` [m] of the drone's centre `p` (its flight's local frame), as its colliders. */
-export function worldColliders(anchor: Anchor, p: ArrayLike<number>, reach: number, src: WorldSources): Collider[] {
+/** The world's solids within `reach` [m] of the drone's centre `p` (its flight's local frame), as its colliders; `above`: only those whose top
+ *  is over that height there (a far look for what is in the way: few of a city's). */
+export function worldColliders(anchor: Anchor, p: ArrayLike<number>, reach: number, src: WorldSources, above = -Infinity): Collider[] {
   const out: Collider[] = [];
   const q = toEcef(anchor, p);
   const to = flightFrame(anchor);
   const S = src.scenery();
   if (S) {
     const map = frameMap(S.enu, to);
-    const { trees, leaves } = S.solidsNear(q, reach);
+    // (that height in the scene's own frame, there)
+    const high = above > -Infinity ? above + S.local(q)[2] - p[2]! : above;
+    const { trees, leaves } = S.solidsNear(q, reach, high);
     for (const t of trees) {
       const trunk = trunkOf(t);
+
       if (trunk.radius > 0) {
         const [x, y, z0] = map(t.x, t.y, t.z);
         out.push(cylinder(x, y, trunk.radius, z0, z0 + (trunk.top - t.z)));
@@ -69,6 +73,8 @@ export function worldColliders(anchor: Anchor, p: ArrayLike<number>, reach: numb
     const g = cartToGeodetic(WGS84_A, WGS84_F, q);
     for (const cell of N(g.lat / DEG, g.lon / DEG, reach)) {
       for (const L of cell.leaves) {
+        // (its height over the flight's plane: the ellipsoid's own fall over a kilometre is 8 cm)
+        if (L.top - anchor.h < above) continue;
         const seg = new Float64Array(L.seg.length);
         let z = 0;
         for (let i = 0; i < L.seg.length; i += 2) {

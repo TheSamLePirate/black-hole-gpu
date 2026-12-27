@@ -1773,7 +1773,9 @@ Each action answers what the game says (in the player's language); « No helicop
 | `__bh.heli.hook(kind?)` · `drop()` | string | (H5) In a still hover under 15 m a load on the belly hook's 10 m sling — `crate` (600 kg), `bucket` (900 kg), or the one lying within 6 m —; let go (the hook's switch armed) |
 | `__bh.heli.hoist(what)` | string | (H5) `out`: the rescuer down on the hoist's cable, 1 m/s, 90 m; `stop`, `in`, `cut`. Under 31 m/s, with current. `state().line`: `from`, `kind`, `length`, `asked` [m], `r` [m: east, north, up of the craft], `pull` [N], `lean` [°], `down`, `free`; `state().lying`: what was left on the ground |
 | `__bh.heli.search(on?)` | string | (H5) Its searchlight: where the pilot looks, or at what hangs; by night on the world (`renderer.beamsOff`: a measure's lever) |
-| `__bh.heli.relaunch()` | string | Set down again where it took off, both engines running, its tanks full, its doors shut |
+| `__bh.heli.ship(kind?)` | string | (H6) It flies itself onto a carrier at sea (`camera.carrierSpawn`) — `ford`, `kiev`, `implacable`, `cdg`, else the nearest —, to its deck's spot, the ship moving; `land()` over the sea does the same |
+| `__bh.heli.floats()` | string | (H6) Its emergency floats out: armed first (`switch("floats", 1)`), under 41 m/s; armed, by themselves on the water. `state().floats` 0 … 1, `armed`, `wet`, `on`: `ground`, `roof`, `deck`, `water` or null in the air; `struck`: what it was lost against (`ground`, `tree`, `structure`, `ship`, `water`) |
+| `__bh.heli.relaunch()` | string | Set down again where it took off — on its ship, where that now is; over water with none, in a hover —, both engines running, its tanks full, its doors shut |
 | `__bh.heli.air({ lat, lon, h, hdg?, speed? })` | string \| null | In the air there, balanced: `h` [m over the ellipsoid], `hdg` [°], `speed` ahead [m/s]. Null: done; else why it cannot fly so |
 
 ### `__bh.drone` → `DroneApi` (object, `src/drone/api.ts`)

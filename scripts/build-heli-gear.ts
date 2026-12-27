@@ -8,6 +8,7 @@
 //   heli-crate    a crate on its pallet in a net, its four slings
 //   heli-bucket   an orange water bucket, its lines
 //   heli-rescuer  the rescuer in his strop; heli-survivor him and the one he brings up
+//   heli-float    one of its four emergency floats, full, about its middle, along the craft
 // Material 92 (ship.wgsl: a flat paint, its sRGB colour in the UV — trfc.flat).
 
 import { HOIST, LOADS } from "../src/heli/line";
@@ -69,6 +70,20 @@ const SURVIVOR: Look = { suit: flat(52, 74, 108), vest: flat(240, 120, 30), helm
     (n) => [n[0], -n[2], n[1]],
   );
   await write("heli-cable", m, "assets/h145", true);
+}
+
+// ---- a float: a bag 1.85 m long, its seams, the straps that hold it to the skid
+{
+  const m = mesh();
+  const BAG = flat(238, 142, 32);
+  const R = 0.37,
+    L = 0.925;
+  lathe(m, -L, L, [[0, 0.02], [0.012, 0.13], [0.045, 0.25], [0.1, 0.335], [0.17, R], [0.83, R], [0.9, 0.335], [0.955, 0.25], [0.988, 0.13], [1, 0.02]], 32, PAINT, BAG); // biome-ignore format: its profile
+  for (const z of [-0.61, -0.2, 0.2, 0.61]) lathe(m, z - 0.012, z + 0.012, [[0, R + 0.001], [0.5, R + 0.008], [1, R + 0.001]], 32, PAINT, flat(196, 108, 20)); // biome-ignore format: its profile
+  for (const z of [-0.42, 0.42]) lathe(m, z - 0.035, z + 0.035, [[0, R + 0.002], [0.1, R + 0.012], [0.9, R + 0.012], [1, R + 0.002]], 32, PAINT, BLACK); // biome-ignore format: its profile
+  // (its filling valve, its hose)
+  limb(m, [0, R - 0.02, 0], [0, R + 0.05, 0], 0.03, STEEL, 10);
+  await write("heli-float", m, "assets/h145", true);
 }
 
 /** the hook under its ball */

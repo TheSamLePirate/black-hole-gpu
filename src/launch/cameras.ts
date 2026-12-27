@@ -115,8 +115,8 @@ const column =
     return { eye, aim, up: [0, 0, 1], fov: fov / D, aboard: false };
   };
 
-/** the tower's top, where a camera looks over the deck */
-const TOWER: V3 = [FSS.e + 7.2, FSS.n - 7.2, FSS.top + 3];
+/** the tower's top, where a camera looks over the deck: its north-east corner — the crane's counterweight hangs over the other one */
+const TOWER: V3 = [FSS.e + 7.2, FSS.n + 7.2, FSS.top + 3];
 
 /** the cameras of a Shuttle's launch from Complex 39 */
 export const LAUNCH_CAMS = {

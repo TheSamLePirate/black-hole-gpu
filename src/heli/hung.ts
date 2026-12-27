@@ -7,7 +7,15 @@ import { LOADS, type LoadKind } from "./line";
 // arm, a cable stretched from where it is made fast to its load, the load in line with it — upright once on the ground —, the loads lying. In the
 // ship's frame (x left, y up, z ahead, its origin the craft's). Pure.
 
-export type HeliGearId = "heli-hoist" | "heli-cable" | "heli-hook" | "heli-crate" | "heli-bucket" | "heli-rescuer" | "heli-survivor";
+export type HeliGearId =
+  | "heli-hoist"
+  | "heli-cable"
+  | "heli-hook"
+  | "heli-crate"
+  | "heli-bucket"
+  | "heli-rescuer"
+  | "heli-survivor"
+  | "heli-float";
 export interface Hung {
   id: HeliGearId;
   p: V3;
@@ -16,6 +24,13 @@ export interface Hung {
   y: V3;
   z: V3;
 }
+/** where its four floats lie along its skids, from its centre of gravity: ahead, left, up [m] */
+export const FLOAT_AT: readonly V3[] = [
+  [1.62, 1.34, -1.16],
+  [1.62, -1.34, -1.16],
+  [-0.42, 1.34, -1.16],
+  [-0.42, -1.34, -1.16],
+];
 /** a cable's radius [m]; what lies farther than this is not drawn [m] */
 export const CABLE_R = 0.004;
 export const SEEN = 2500;
@@ -58,6 +73,11 @@ export function hungNow(run: HeliRun | null | undefined): Hung[] {
   const body = (l: readonly number[]): V3 => [0, 1, 2].map((c) => R[c]! * l[0]! + R[3 + c]! * l[1]! + R[6 + c]! * l[2]!) as V3;
   const up = ship(body([0, 0, 1]));
   const out: Hung[] = [{ id: "heli-hoist", p: [0, 0, 0], x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] }];
+  // (its floats, swelling)
+  if (F.floats > 0) {
+    const w = 0.15 + 0.85 * F.floats;
+    for (const b of FLOAT_AT) out.push({ id: "heli-float", p: from(b), x: [w, 0, 0], y: [0, w, 0], z: [0, 0, 0.6 + 0.4 * F.floats] });
+  }
   const L = F.line;
   if (L) {
     const a = from(L.at),

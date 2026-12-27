@@ -13879,8 +13879,13 @@ var<private> AP_N: u32 = 0u;
 var<private> AP_UV: vec2f = vec2f(-1.0);
 // the slices' nearest distance (≈ 3 m of the Earth's radius) and the farthest: past the air's end along any ray
 // from the camera that misses the ground — to its horizon, √(r² − 1), then on to the air's top, √(A² − 1) (a tenth more)
-const AP_T0 = 5e-7;
+// (from high up the nearest slice is a tenth of the height away — the air about the eye is even there, all that counts is far below —: the
+// slices are spent on the air near the ground, 1.2 times each other's distance from 45 km up, not 1.5; set with the reach, apFar)
+const AP_NEAR = 5e-7;
+var<private> AP_T0: f32 = 5e-7;
+fn apNear(ro: vec3f) -> f32 { return max(AP_NEAR, 0.1 * (length(ro) - 1.0)); }
 fn apFar(ro: vec3f) -> f32 {
+  AP_T0 = apNear(ro);
   return 1.1 * (sqrt(max(dot(ro, ro) - 1.0, 0.0)) + sqrt(max(airTop() * airTop() - 1.0, 0.0))) + 1e-6;
 }
 fn apSliceT(z: u32, tFar: f32) -> f32 {
@@ -13961,13 +13966,18 @@ fn aerial(@builtin(global_invocation_id) gid: vec3u) {
   // apCovers)
   textureStore(apOutB, vec3u(gid.xy, 0u), vec4f(1.0, 1.0, 1.0, tEnd / tFar));
   AP_N = 3u;
+  // (the slice the ground cuts, its share before the ground: the slice's own end is written on the line from its start through the ground,
+  // so that the readers' straight reading at the ground's distance gives the whole air before it — held at the ground's value it gave that
+  // share only: from 45 km up, its slices 100 km long and the air all in their last twenty, a blue ring on the sea each slice, 27 Dec 2026)
+  let zEnd = apSliceZ(tEnd, tFar);
   for (var z = 1u; z < AP_Z; z++) {
     let t = min(apSliceT(z, tFar), tEnd);
     if (t > tPrev) {
       let e = earthAir(ro + rd * tPrev, rd, t - tPrev, Ls, lt.e, 0.5, 3e38);
-      L += T * e.L;
-      Lm += luminance(T * e.Lm);
-      T *= e.T;
+      let share = 1.0 / clamp(zEnd - f32(z - 1u), 0.02, 1.0);
+      L += T * e.L * share;
+      Lm += luminance(T * e.Lm) * share;
+      T += T * (e.T - 1.0) * share;
       tPrev = t;
     }
     textureStore(apOutA, vec3u(gid.xy, z), vec4f(L, Lm) * apScale());
@@ -20016,7 +20026,7 @@ fn keyLight() {
     // Measured 13 Nov 2026 on J0, 15:30 to 19:15 UTC: the two within 0.2 % — the craft's march kept)
     // (PLAN-J3 J3-2: the aerial table's reach from the camera — apFar — and the metres per unit, for the craft's air: ship.wgsl shipAir,
     // through the probe's harmonics' buffer — envSH copies it to sh[12])
-    if (arrayLength(&envBuf) >= ENV_W * ENV_H + 8u) { envBuf[ENV_W * ENV_H + 7u] = vec4f(apFar(nearCam()), P.near4.w, 1.0, 0.0); }
+    if (arrayLength(&envBuf) >= ENV_W * ENV_H + 8u) { envBuf[ENV_W * ENV_H + 7u] = vec4f(apFar(nearCam()), P.near4.w, 1.0, apNear(nearCam())); }
     if (arrayLength(&envBuf) >= ENV_W * ENV_H + 7u) {
       envBuf[ENV_W * ENV_H + 2u] = vec4f(tMarch, csT);
       envBuf[ENV_W * ENV_H + 3u] = select(vec4f(-1.0), vec4f(sunThrough(airHeight(nearCam()), dot(geoQ(nearCam()), normalize(toBody(L)))), airHeight(nearCam())), isEarth(kn));

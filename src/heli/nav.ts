@@ -35,6 +35,8 @@ export interface GoSensed {
   onGround: boolean;
   /** the relief on the way: a height over the reference `d` metres ahead towards the place (null: not known) */
   ahead(d: number): number | null;
+  /** what stands there higher than the relief — a building, trees, a ship's island —: its top, over the same reference (−∞: nothing) */
+  tops?(d: number): number;
 }
 export const newGo = (o: Partial<Go> = {}): Go => ({
   hover: 12,
@@ -58,8 +60,12 @@ export const GO = {
   up: 6,
   down: 7,
   sink: 3.5,
-  look: [0, ...Array.from({ length: 19 }, (_, k) => 60 * 1.24 ** k)],
+  look: [0, 10, 20, 30, 45, ...Array.from({ length: 19 }, (_, k) => 60 * 1.24 ** k)],
+  /** over what stands on its way [m]: at the least, cruising; stopped this far from it while it is not over it */
+  ...{ over: 5, wide: 40, off: 18 },
 } as const;
+/** how far what stands on its way is looked for [m] */
+export const GO_TOPS = 720;
 const clamp = (x: number, a: number, b: number) => Math.min(Math.max(x, a), b);
 
 /** What it asks now; `G`'s phase moved on. */
@@ -73,6 +79,15 @@ export function goStep(G: Go, i: GoSensed, dt: number): Guide {
   let want = floor;
   const end = G.through ? Math.sqrt(GO.pass ** 2 + 2 * GO.slow * Math.max(d - GO.turn, 0)) : Math.sqrt(2 * GO.slow * d);
   let speed: number = Math.min(G.speed, end);
+  // (what stands there read closer: no gap a tower goes through)
+  if (i.tops)
+    for (let x = 0; x <= Math.min(d, GO_TOPS); x += 12) {
+      const top = i.tops(x);
+      if (top === Number.NEGATIVE_INFINITY) continue;
+      want = Math.max(want, top + GO.over + (GO.wide - GO.over) * far);
+      const rise = top + GO.over - i.height;
+      if (rise > 0) speed = Math.min(speed, (Math.max(x - GO.off, 0) * GO.up * 0.7) / rise);
+    }
   for (const x of GO.look) {
     if (x > d) break;
     const h = i.ahead(x);

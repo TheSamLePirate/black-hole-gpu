@@ -1,7 +1,9 @@
-import { afterAll, describe, expect, setDefaultTimeout, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { type GameHost, gameTools } from "../../src/ai/game-tools";
+import { putDeck } from "../../src/controller/carriers";
 import { kindIndex, kindOf } from "../../src/controller/netcraft";
 import { fleet } from "../../src/fleet";
+import { readDeck } from "../../src/game/carrier";
 import { ourGroundPose } from "../../src/game/place";
 import { AFCS_MODES, type AfcsMode } from "../../src/heli/afcs";
 import { type HeliApi, heliApi } from "../../src/heli/api";
@@ -10,7 +12,9 @@ import { LIMITS } from "../../src/heli/h145";
 import { HOIST, HOOK, LOADS } from "../../src/heli/line";
 import { mayRun, SWITCH_IDS, SWITCHES } from "../../src/heli/systems";
 import { t } from "../../src/i18n";
+import { geoidUnder } from "../../src/system/geoid";
 import { setGroundRelief } from "../../src/system/our-surface";
+import { setNearBuildingsSolids } from "../../src/system/scenery-contact";
 import { flight, resetFlights, type Run } from "../helpers/flight";
 import { type ExploreAction, exploreAsync } from "./explorer";
 
@@ -37,6 +41,9 @@ import { type ExploreAction, exploreAsync } from "./explorer";
 //   HELI-12:LINE (H5) — what hangs: one line at a time, no longer than it is, its load near its end, never under the ground, a pull never a push;
 //          the hook takes a load only in a low still hover, lets it go only armed; set down again, put in the air: nothing hangs;
 //   HELI-13:FAIL — a failure takes what it is said to and nothing else; no autopilot on its broken computers; set down again: whole;
+//   HELI-14:FLOORS (H6), in two more worlds — a yard with a roof, a wall and a mast; the sea with a carrier under way —: standing, its skids are
+//          on what it says it stands on, over nothing; whole, nothing of it is inside a solid, a ship or under the water; what it struck is one
+//          of the things there; on a deck it goes with the ship; its floats out only once armed, never folded in flight;
 //   HELI-10:HAND — the hand on a stick takes its axis back at once: the flight to a place let go and said, the upper mode of that axis.
 setDefaultTimeout(300_000);
 const DEPTH = Math.max(3, Number(process.env.HELI_DEPTH ?? 4));
@@ -45,6 +52,7 @@ const GROUND_M = 702;
 afterAll(async () => {
   resetFlights();
   setGroundRelief("earth", null);
+  setNearBuildingsSolids(null);
 });
 
 interface World {
@@ -60,10 +68,27 @@ interface World {
 }
 type Broken = (w: World) => void;
 const noop = () => {};
+/** where it all happens: the flat ground; a yard — a 9 m roof 26 m north, a wall 14 m high 30 m east, a mast west —; the open sea, a carrier */
+type Where = "flat" | "yard" | "sea";
+const SEA = { lat: 42.6, lon: 6.1 };
+const YARD: readonly (readonly number[])[] = [
+  [-14, 26, 14, 54, 9],
+  [30, -30, 34, 30, 14],
+  [-26, -0.2, -25.6, 0.2, 18],
+];
+let where: Where = "flat";
+beforeAll(async () => putDeck("ford", readDeck(await Bun.file("assets/carriers/ford.deck.bin").arrayBuffer())));
 function world(broken?: Broken): World {
   resetFlights();
-  setGroundRelief("earth", () => GROUND_M);
-  const g = ourGroundPose("earth", EDWARDS.lat, EDWARDS.lon, 0);
+  const sea = where === "sea";
+  const AT = sea ? SEA : EDWARDS;
+  setGroundRelief("earth", sea ? (q) => geoidUnder(q) : () => GROUND_M);
+  const leaves = YARD.map(([x0, y0, x1, y1, h]) => ({
+    seg: Float32Array.of(...[x0!, y0!, x1!, y0!], ...[x1!, y0!, x1!, y1!], ...[x1!, y1!, x0!, y1!], ...[x0!, y1!, x0!, y0!]),
+    ...{ bottom: GROUND_M - 1, top: GROUND_M + h! },
+  }));
+  setNearBuildingsSolids(where === "yard" ? () => [{ origin: YARD_AT, leaves }] : null);
+  const g = ourGroundPose("earth", AT.lat, AT.lon, 0);
   const run = flight({ ...g, landed: g.landed }, false, "f35");
   run.c.onJetStart = noop;
   const lost: string[] = [];
@@ -71,10 +96,16 @@ function world(broken?: Broken): World {
   const api = heliApi(run.c);
   const tool = gameTools({ heli: api, log: () => [] } as unknown as GameHost).find((x) => x.name === "helicopter")!;
   const w: World = { run, api, tars: async (a) => tool.run(a, new AbortController().signal), said: null, lost, left: null };
+  if (sea) {
+    run.c.seaHs = 1.5;
+    run.c.carrierSpawn("ford", { lat: SEA.lat + 0.004, lon: SEA.lon, heading: 90, speed: 10, seed: 3 });
+  }
   run.fly(0.1);
   broken?.(w);
   return w;
 }
+/** (set 16 m before the parked jet: the yard about that place) */
+const YARD_AT = { lat: EDWARDS.lat + 16 / 111_000, lon: EDWARDS.lon };
 const F = (w: World) => w.run.c.flownHeli();
 const hold = (w: World, ...codes: string[]) => {
   w.run.c.codes.clear();
@@ -130,6 +161,21 @@ const ACTIONS: ExploreAction<World>[] = [
   A("fail:computers", (w) => w.api.fail("autopilot")),
 ];
 
+/** the other worlds' entries: up, down, ahead, aside; by itself; onto the ship; its floats */
+const PLACES: ExploreAction<World>[] = [
+  ...["fly", "lever-up", "lever-down", "ahead-right", "let-go", "takeoff", "land", "relaunch", "engine1", "release"].map(
+    (id) => ACTIONS.find((a) => a.id === id)!,
+  ),
+  A("ahead", (w) => hold(w, "KeyW")),
+  A("left", (w) => hold(w, "KeyQ")),
+  A("onto-roof", (w) => w.api.go({ lat: YARD_AT.lat + 40 / 111_000, lon: YARD_AT.lon, name: "ROOF", land: true })),
+  A("ship", (w) => w.tars({ action: "ship" })),
+  A("deck", (w) => w.run.c.carrierLand("ford")),
+  A("arm", (w) => w.api.switch("floats", 1)),
+  A("floats", (w) => w.run.c.heliSystem("floats")),
+  A("tars:floats", (w) => w.tars({ action: "floats" })),
+];
+
 interface Before {
   flown: boolean;
   mode: AfcsMode | null;
@@ -178,7 +224,8 @@ function check(w: World, step: string, b0?: unknown): { id: string; why: string 
   if (!f) {
     if (S !== null) bad("HELI-4:ISOLATION", "a state, none flown");
     if (c.heliSound() !== null) bad("HELI-4:ISOLATION", "heard, none flown");
-    if (b && !b.flown && !["fly", "jet", "lever-up", "lever-down", "ahead-right", "let-go", "release"].includes(action)) {
+    const own = ["fly", "jet", "lever-up", "lever-down", "ahead-right", "let-go", "release", "ahead", "left", "deck"];
+    if (b && !b.flown && !own.includes(action)) {
       const said = typeof w.said === "string" ? w.said : ((w.said as { error?: string } | null)?.error ?? "");
       if (said !== NOT_FLOWN()) bad("HELI-4:ISOLATION", `${action} answered « ${JSON.stringify(w.said)} »`);
       if (parkedState(w) !== b.parked) bad("HELI-4:ISOLATION", `${action} changed the helicopter left`);
@@ -204,7 +251,8 @@ function check(w: World, step: string, b0?: unknown): { id: string; why: string 
   if (s.fuel < 0 || s.fuel > 723) bad("HELI-1:BOUNDED", `fuel ${s.fuel}`);
   if (S.doors.some((x) => x < 0 || x > 1)) bad("HELI-1:BOUNDED", `doors ${S.doors}`);
   // ---- the ground
-  if (!f.lost && S.agl < -0.45) bad("HELI-2:GROUND", `${S.agl.toFixed(2)} m under its ground`);
+  if (!f.lost && S.agl < (f.wet ? -1.8 : -0.45)) bad("HELI-2:GROUND", `${S.agl.toFixed(2)} m under its ground`);
+  for (const v of floors(w, f)) bad("HELI-14:FLOORS", v);
   if (f.lost && s.engines.some(Boolean)) bad("HELI-2:GROUND", "lost, an engine running");
   if (b?.lost && f.lost && b.place && b.flown && dist(f.position(), b.place) > 1e-6) bad("HELI-2:GROUND", "lost, it moves");
   // ---- ⌫
@@ -227,7 +275,7 @@ function check(w: World, step: string, b0?: unknown): { id: string; why: string 
       bad("HELI-5:MODES", `gtc asked, ${S.mode}`);
     if (action === "tars:off" && S.mode !== "off") bad("HELI-5:MODES", `off asked, ${S.mode}`);
     // (what flies itself takes the hands-on hover)
-    const itself = ["ap", "tars:ap", "bh:go", "takeoff", "land"].includes(action) && S.mode === "gtc";
+    const itself = ["ap", "tars:ap", "bh:go", "takeoff", "land", "onto-roof", "ship"].includes(action) && S.mode === "gtc";
     const unfed = !w.api.systems()!.volts.bus.some((v) => v > 20);
     if (
       !itself &&
@@ -321,7 +369,9 @@ function check(w: World, step: string, b0?: unknown): { id: string; why: string 
     if (!on && S.engines[k]) bad("HELI-6:ENGINES", "said running, shut down");
   });
   if (action === "relaunch" && b?.flown) {
-    if (f.lost || !s.engines.every(Boolean) || !f.onGround) bad("HELI-2:GROUND", "set down again, not whole on the ground");
+    // (over the sea, no ship to go back to: in a hover)
+    if (f.lost || !s.engines.every(Boolean) || !(f.onGround || (f.wet && S.agl > 5)))
+      bad("HELI-2:GROUND", "set down again, not whole on the ground");
     if (S.doors.some((x) => x > 0.35)) bad("HELI-1:BOUNDED", "set down again, its doors open");
   }
   if (action === "air" && b?.flown && w.said === null && (f.lost || S.agl < 100)) bad("HELI-2:GROUND", "put in the air, not there");
@@ -336,6 +386,36 @@ function check(w: World, step: string, b0?: unknown): { id: string; why: string 
   }
   return out;
 }
+/** what is wrong with where it stands, what it is in, what it is said to have struck */
+function floors(w: World, f: NonNullable<ReturnType<typeof F>>): string[] {
+  const S = w.api.state()!;
+  const out: string[] = [];
+  if ((S.on !== null) !== S.onGround) out.push(`standing ${S.onGround}, on ${S.on}`);
+  if (S.on === "ground" && where === "sea") out.push("the sea taken for a ground");
+  if (S.on === "deck" && where !== "sea") out.push("a deck on the land");
+  if (S.on === "water" && !(S.floats > 0)) out.push("standing on the water, its floats folded");
+  if (S.floats > 0 && !S.armed && !w.run.c.heliRun!.swelling) out.push("floats out by themselves");
+  if (S.floats < 0 || S.floats > 1) out.push(`floats ${S.floats}`);
+  if (S.on === "roof" && Math.abs(S.h - GROUND_M - 1.33 - 9) > 0.5) out.push(`on a roof ${(S.h - GROUND_M).toFixed(1)} m high`);
+  if (S.on === "deck" && !w.run.c.heliRun!.go && Math.hypot(S.ahead, S.right) > 1.5 && S.radar < 0)
+    out.push(`sliding on the deck at ${Math.hypot(S.ahead, S.right).toFixed(1)} m/s`);
+  if (f.lost) {
+    const there = where === "sea" ? ["water", "ship"] : where === "yard" ? ["ground", "structure"] : ["ground"];
+    if (!there.includes(f.struck)) out.push(`struck ${f.struck} there`);
+    return out;
+  }
+  // (read again from the world, not from its own surroundings: the yard's blocks against its middle and its disc)
+  if (where === "yard") {
+    const [e, n] = f.offsetTo(YARD_AT.lat / DEG, YARD_AT.lon / DEG).map((x) => -x) as [number, number];
+    const mast = f.sensed().height + f.anchor.h - GROUND_M + 1.75;
+    for (const [x0, y0, x1, y1, h] of YARD) {
+      const d = Math.hypot(Math.max(x0! - e, 0, e - x1!), Math.max(y0! - n, 0, n - y1!));
+      if (d < 5 && mast < h! - 0.6 && S.nr > 0.2) out.push(`its rotor ${(5.4 - d).toFixed(1)} m in a structure`);
+    }
+  }
+  return out;
+}
+const DEG = 180 / Math.PI;
 const key = (w: World) => {
   const f = F(w);
   if (!f) return `left:${!!w.run.c.heliRun}:${w.run.c.heliRun?.flight.afcs.mode ?? "-"}`;
@@ -360,6 +440,7 @@ const key = (w: World) => {
     bin(Math.hypot(S.ahead, S.right), 15),
     S.doors[2]! > 0.5,
     held,
+    where === "flat" ? "" : `${S.on}${f.struck}${S.floats > 0}${S.armed}${bin(S.agl, 8)}${bin(S.ahead, 8)}`,
   ].join("|");
 };
 const c0 = (w: World) => w.run.c.heliRun!;
@@ -370,9 +451,10 @@ const spec = (depth: number, broken?: Broken, actions = ACTIONS) => ({
 });
 
 /** a path played on one world, each step judged */
-async function along(path: string[], broken?: Broken) {
+const along = (path: string[], broken?: Broken) => alongIn(ACTIONS, path, broken);
+async function alongIn(actions: ExploreAction<World>[], path: string[], broken?: Broken) {
   const w = world(broken);
-  const by = new Map(ACTIONS.map((a) => [a.id, a]));
+  const by = new Map(actions.map((a) => [a.id, a]));
   const found: { invariant: string; why: string; path: string[] }[] = [];
   for (const [k, id] of path.entries()) {
     const [a, n] = id.split("*") as [string, string | undefined];
@@ -439,6 +521,36 @@ describe("the flown helicopter explored", () => {
       ["fly", "engine1", "bh:go*30", "engine2*4", "relaunch*2", "takeoff*10", "tars:off*2", "relaunch"],
     ])
       expect((await along(p)).found).toEqual([]);
+  });
+  test("HELI-14: the yard and the sea, in every order; deep: onto the roof, into the wall, the ship ridden, the floats", async () => {
+    try {
+      for (const at of ["yard", "sea"] as const) {
+        where = at;
+        const r = await exploreAsync({ ...spec(DEPTH, undefined, PLACES), settle: (w: World) => void w.run.fly(2) });
+        console.log(`  heli, the ${at}: ${r.states} states, ${r.transitions} transitions, ${(r.ms / 1000).toFixed(1)} s`);
+        expect(r.thrown).toEqual([]);
+        expect(r.counterexamples).toEqual([]);
+        expect(r.states).toBeGreaterThan(30);
+      }
+      where = "yard";
+      const roof = await alongIn(PLACES, ["fly", "onto-roof*160", "takeoff*20", "let-go*4"]);
+      expect(roof.found).toEqual([]);
+      expect(roof.w.api.state()!.lost).toBeNull();
+      const wall = await alongIn(PLACES, ["fly", "takeoff*14", "ahead-right*40"]);
+      expect(wall.found).toEqual([]);
+      where = "sea";
+      const deck = await alongIn(PLACES, ["fly", "ship*400", "let-go*20", "takeoff*30", "relaunch*4", "release*2", "engine1*8"]);
+      expect(deck.found).toEqual([]);
+      expect(deck.w.api.state()).toMatchObject({ lost: null });
+      const sunk = await alongIn(PLACES, ["fly", "lever-down*60"]);
+      expect(sunk.found).toEqual([]);
+      expect(sunk.w.api.state()).toMatchObject({ struck: "water", floats: 0 });
+      const afloat = await alongIn(PLACES, ["fly", "arm", "lever-down*60", "let-go*8", "lever-up*8"]);
+      expect(afloat.found).toEqual([]);
+      expect(afloat.w.api.state()).toMatchObject({ lost: null, floats: 1, onGround: false });
+    } finally {
+      where = "flat";
+    }
   });
   test("HELI-11: its systems along deep paths: dark, dry, its line cut, set down again whole", async () => {
     for (const p of [

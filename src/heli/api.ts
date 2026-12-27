@@ -1,6 +1,7 @@
 import type { CameraController } from "../controls";
 import { HELI_MODES, type HeliAsk } from "../controller/heliflight";
 import { fleet } from "../fleet";
+import { CARRIER, type CarrierId } from "../game/carrier";
 import { t, tf } from "../i18n";
 import { AFCS_MODES, type AfcsMode } from "./afcs";
 import { nameOf } from "./deck";
@@ -62,7 +63,11 @@ export interface HeliApi {
   hoist(what: "out" | "in" | "stop" | "cut"): string;
   /** its searchlight lit or not (flipped when not given): it looks where the pilot looks, or at what hangs */
   search(on?: boolean): string;
-  /** set down again where it took off, both engines running */
+  /** its emergency floats out: armed first (switch « floats »), under 150 km/h; armed, they go off by themselves on the water */
+  floats(): string;
+  /** it flies itself onto a carrier at sea (`__bh.carrier`) — the one asked, else the nearest —, its deck moving under it */
+  ship(kind?: CarrierId): string;
+  /** set down again where it took off — on its ship, where that now is —, both engines running */
   relaunch(): string;
   /** in the air at a place [°], `h` over the ellipsoid [m], heading [°], speed ahead [m/s] (null: done; else why it cannot) */
   air(at: { lat: number; lon: number; h: number; hdg?: number; speed?: number }): string | null;
@@ -143,6 +148,8 @@ export function heliApi(c: CameraController, taken: () => void = () => {}): Heli
         return on ? t("Searchlight on: it looks where you look, or at what hangs") : t("Searchlight off");
       return c.heliSystem("search");
     },
+    floats: () => c.heliSystem("floats"),
+    ship: (kind) => (kind !== undefined && !(kind in CARRIER) ? tf("No such ship: {0}", String(kind)) : c.heliShip(kind)),
     relaunch: () => c.heliSystem("relaunch"),
     air: (at) => (c.flownHeli() ? c.heliAir(at) : t("No helicopter flown")),
     modes: () => AFCS_MODES.map((id) => ({ id, name: t(HELI_MODES[id].name), says: t(HELI_MODES[id].says) })),
