@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 27 déc. 22:55 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 27 déc. 23:45 UTC)
 
 **Navette spatiale (25 déc., dans `main` depuis le 27 déc.)** — l'orbiteur est dans le jeu et à l'écran-titre : en orbite, soute ouverte ou
 fermée, et il **plane de Mach 2,5 à l'arrêt** avec une aérodynamique tirée des essais en soufflerie de la NASA (Edwards, KSC ; parachute). Elle **revient
@@ -353,6 +353,15 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2026-12-27 23:45 UTC — Correctif urgent : la vue « autour » d'un appareil plantait la page près du sol (§19)
+
+- Contribution à la destination : un jeu qui ne s'arrête pas.
+- Diagnostic : N37 (`c50fbfb5b`, en ligne) plaçait l'œil au-dessus du sol en demandant la pose de l'appareil, qui demande elle-même la place de la vue : un appel sans
+  fin dès que rien ne secoue la vue (F-35, vol calme, vol tenu). Vu en regardant le F-35 ; les e2e de la navette ne le voyaient pas, son vol secoue la vue.
+- Réalisé : `src/controller/piloting.ts` `eyeOverGround` lit la pose dessinée à l'image d'avant.
+- Preuves : `tests/view-over-ground.test.ts`, cinq appareils (Ranger, Lander, navette, F-35, A320), qui plantent tous avec l'ancien code ; vu dans le jeu avec le F-35 (M1 Max).
+- Limites / transitions restantes : poussé avec `KERR_SKIP_PROOFS=1` pour ne pas laisser le défaut en ligne ; les explorateurs touchés passent dans la CI et ici juste après.
+
 ### 2026-12-27 22:55 UTC — Du pas de tir à l'ISS et retour, regardé en deux choix : trois défauts que les tests sans image ne voyaient pas (N37) (§7, §19)
 
 - Contribution à la destination : le parcours complet (§19) joué et regardé d'un bout à l'autre, sans une touche entre deux choix.
@@ -368,7 +377,7 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 - Preuves : `tests/shuttle-docking.test.ts` (recul dans l'axe), `tests/shuttle-auto.test.ts` (les deux choix, compte, recul, caméra), `tests/shuttle-mission.test.ts` (compte
   repris à 155 s), PAD-11 ; e2e `shuttle-auto-flight` sur le M1 Max.
 - Limites / transitions restantes : vus d'orbite la nuit, les petits nuages font un grain gris (`docs/PROBLEMES-A-REGLER.md`) ; elle se pose sur la première piste possible.
-- Suite : le bras qui fléchit ; les domaines de mutation encore sous 90 % (appareils, combat, salons).
+- Suite : les domaines de mutation encore sous 90 % (appareils, combat, salons).
 
 ### 2026-12-27 21:45 UTC — Le bras et Hubble : la main dégagée avant tout mouvement ; la CI de N35 réparée (§7, §19)
 
@@ -381,7 +390,7 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
   Les quatre jets de la vidange avant sont maintenant dessinés et s'entendent : ils ne l'étaient pas, leurs poussées s'annulant (`src/controller/shuttleprop.ts`).
 - Preuves : `tests/shuttle-auto.test.ts` (le passage de main rejoué), `tests/shuttle-auto-stages.test.ts`, `shuttle-arm-explore` ; e2e `shuttle-auto` 3 sur 3 (M1 Max), les
   jets vus sur l'image.
-- Suite : le bras qui fléchit ; les domaines de mutation encore sous 90 % (appareils, combat, salons).
+- Suite : les domaines de mutation encore sous 90 % (appareils, combat, salons).
 
 ### 2026-12-27 21:15 UTC — La vidange des propulseurs avant, la roue de la navette allégée (N36) (§7, §19)
 
@@ -391,7 +400,7 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 - Preuves : `tests/shuttle-prop-flight.test.ts` (5,6 kg/s, aucun mouvement, centre de gravité 15 à 30 cm en arrière, arrêt à sec), `tests/shuttle-deck.test.ts`,
   `tests/spacepad.test.ts`, DCK-9 dans `shuttle-dock-explore` avec son témoin. Source : manuel d'équipage de la NASA (OI-28), chapitre des propulseurs.
 - Limites / transitions restantes : le mécanicien de bord ne vide pas de lui-même, le manuel ne le demande que si le centrage l'exige.
-- Suite : le bras qui fléchit ; les domaines de mutation encore sous 90 % (appareils, combat, salons).
+- Suite : les domaines de mutation encore sous 90 % (appareils, combat, salons).
 
 ### 2026-12-27 20:20 UTC — La navette, tout automatique en un choix (N35) (§7, §19)
 

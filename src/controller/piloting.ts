@@ -632,7 +632,8 @@ const EYE_OVER = 2.5;
 /** The eye about a craft near a body's ground, on the craft's axes [m]: never under it — swung up round `centre`, its distance kept. The Shuttle's
  *  view, left under its belly by the climb, stood 100 m under the runway it landed on (27 Dec 2026). Elsewhere: as given. */
 export function eyeOverGround(c: CameraController, eye: Vec3, centre: Vec3): Vec3 {
-  const nav = c.ourNav(cameraFrame(c.s));
+  const cam = cameraFrame(c.s);
+  const nav = c.lastPose ? c.ourNav(cam) : null;
   if (!nav || nav.ref === "sun" || !solidBody(nav.ref)) return eye;
   const B = ourState(nav.ref, nav.t);
   const r = sub3(nav.X, B.pos);
@@ -641,8 +642,12 @@ export function eyeOverGround(c: CameraController, eye: Vec3, centre: Vec3): Vec
   const d = Math.hypot(...sub3(eye, centre));
   // (the highest ground, and the Earth's flattening, under 30 km from its mean sphere)
   if (!R || (l - R) * M_METRES > 30e3 + d) return eye;
-  const ax = c.activePoseNow()?.ax;
-  if (!ax) return eye;
+  // (the craft's axes from the pose drawn last: `activePoseNow` asks for the view's place, which asks for this eye — without end, the
+  // F-35's view about it crashed the page, 27 Dec 2026)
+  const w = mouth(c.s).w;
+  const ax = c
+    .shipAxesLocal({ right: cam.right, up: cam.up, fwd: cam.fwd }, c.drawnMatrix())
+    .map((a) => unitV(repToHomeVec(w, cam.ell, cam.n, a))) as [Vec3, Vec3, Vec3];
   const u: Vec3 = [dot3(ax[0], r) / l, dot3(ax[1], r) / l, dot3(ax[2], r) / l];
   let e = eye;
   for (let k = 0; k < 3; k++) {

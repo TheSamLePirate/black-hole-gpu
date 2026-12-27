@@ -136,6 +136,19 @@ describe("what comes next", () => {
     expect(at("home", keep(12))).toBe("undock…");
     expect(at("home", keep(30))).toBe("entry → cmd:entry");
     expect(at("home", { ...keep(12), pilot: { auto: "none" } })).toBe("entry → cmd:entry");
+    // (the view about it eased back behind it, once, from where it was; another view: left alone)
+    const view = (v: string, tries: number) => {
+      const pose = { eye: [0, -90, 0], aim: [0, 0, 0] };
+      let reset = 0;
+      const { c } = stands({ ...run("entry", tries), mountAnim: null, outsideView: () => v, lastPose: pose, viewReset: () => reset++ });
+      stageOf(c, "home").go!();
+      return [reset, c.mountAnim && (c.mountAnim.from as unknown) === pose && c.mountAnim.t === 0];
+    };
+    expect([view("around", 1), view("around", 2), view("free", 1)]).toEqual([
+      [1, true],
+      [0, null],
+      [0, null],
+    ]);
     // (gliding: straight to its guidance, the arm no longer looked at; taken back by hand there: the pilot's)
     expect(at("home", air)).toBe("entry → cmd:entry");
     expect(at("home", { ...air, ...run("entry", 1) })).toBe("no it is in your hands");
