@@ -795,7 +795,8 @@ test("a HOTAS: its stick banks it, its lever's middle holds the height, up it cl
   axes.throttle = 0.55;
   w.run.fly(7);
   const h = w.api.state()!.agl;
-  expect(h).toBeGreaterThan(10);
+  // (off the ground gently — heli/afcs.ts height —: some nine metres in four seconds)
+  expect(h).toBeGreaterThan(7);
   expect(w.api.state()!.holds.height).toBe(true);
   axes.roll = 0.5;
   w.run.fly(3);

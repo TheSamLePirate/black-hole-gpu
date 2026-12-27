@@ -135,10 +135,10 @@
    "failures": 0,
    "skipped": 0,
    "time": 0,
-   "at": "2026-12-27T11:01:49.461Z",
-   "rev": "ee2ca40c9",
+   "at": "2026-12-27T15:38:56.676Z",
+   "rev": "4d422b4a3",
    "failed": [],
-   "digest": "27122a93816f2a1a",
+   "digest": "8f56641430e03407",
    "inputs": 227
   },
   "a320-ground-explore.test.ts": {
@@ -290,11 +290,11 @@
    "tests": 3,
    "failures": 0,
    "skipped": 0,
-   "time": 0.03,
-   "at": "2026-12-27T10:22:05.135Z",
-   "rev": "50c0a19e7",
+   "time": 0.1,
+   "at": "2026-12-27T15:38:56.676Z",
+   "rev": "4d422b4a3",
    "failed": [],
-   "digest": "a4b56581812d398a",
+   "digest": "e8bed1daabd3ad8f",
    "inputs": 5
   },
   "protections-explore.test.ts": {
@@ -351,10 +351,10 @@
    "failures": 0,
    "skipped": 0,
    "time": 0.28,
-   "at": "2026-12-27T10:22:05.135Z",
-   "rev": "50c0a19e7",
+   "at": "2026-12-27T15:38:56.676Z",
+   "rev": "4d422b4a3",
    "failed": [],
-   "digest": "cd93066049920aaa",
+   "digest": "fc51620d5714b661",
    "inputs": 6
   },
   "room-explore.test.ts": {
@@ -434,11 +434,11 @@
    "tests": 9,
    "failures": 0,
    "skipped": 0,
-   "time": 0.33,
-   "at": "2026-12-27T11:52:53.384Z",
-   "rev": "b7bedcbad",
+   "time": 0.19,
+   "at": "2026-12-27T15:38:56.676Z",
+   "rev": "4d422b4a3",
    "failed": [],
-   "digest": "c8f22f98926ab3b2",
+   "digest": "84208c7b5d54c2ae",
    "inputs": 14
   },
   "scanner-explore.test.ts": {
@@ -470,11 +470,11 @@
    "tests": 12,
    "failures": 0,
    "skipped": 0,
-   "time": 320.32,
-   "at": "2026-12-27T11:08:45.283Z",
-   "rev": "ab149903f",
+   "time": 298.96,
+   "at": "2026-12-27T15:38:56.676Z",
+   "rev": "4d422b4a3",
    "failed": [],
-   "digest": "e2632bbd039bd2c6",
+   "digest": "a479316599584b84",
    "inputs": 25
   },
   "orbiter-explore.test.ts": {
@@ -528,13 +528,18 @@
   "heli-explore.test.ts": {
    "file": "heli-explore.test.ts",
    "tests": 13,
-   "failures": 0,
+   "failures": 1,
    "skipped": 0,
-   "time": 469.52,
-   "at": "2026-12-27T14:04:42.788Z",
-   "rev": "50b45f6a4",
-   "failed": [],
-   "digest": "03f564625399ed54",
+   "time": 254.26,
+   "at": "2026-12-27T15:38:56.676Z",
+   "rev": "4d422b4a3",
+   "failed": [
+    {
+     "name": "a HOTAS: its stick banks it, its lever's middle holds the height, up it climbs; in the other ways the lever is the blades' pitch",
+     "message": ""
+    }
+   ],
+   "digest": "8ad69393fd973390",
    "inputs": 33
   }
  }
