@@ -218,7 +218,10 @@ function check(w: World, step: string, b0?: unknown): { id: string; why: string 
   if (!AFCS_MODES.includes(S.mode)) bad("HELI-5:MODES", `mode ${S.mode}`);
   if (b?.flown) {
     const n = AFCS_MODES.length;
-    if (action === "key:mode" && AFCS_MODES.indexOf(S.mode) !== (AFCS_MODES.indexOf(b.mode!) + n - 1) % n)
+    // (its computers failed: between damped and bare only)
+    const worn = w.run.c.heliRun!.sys.failed.autopilot;
+    if (action === "key:mode" && worn && S.mode !== "sas" && S.mode !== "off") bad("HELI-13:FAIL", `${S.mode} on broken computers`);
+    if (action === "key:mode" && !worn && AFCS_MODES.indexOf(S.mode) !== (AFCS_MODES.indexOf(b.mode!) + n - 1) % n)
       bad("HELI-5:MODES", `${b.mode} → ${S.mode}`);
     if (action === "bh:gtc" && S.mode !== (w.run.c.heliRun!.sys.failed.autopilot ? b.mode : "gtc"))
       bad("HELI-5:MODES", `gtc asked, ${S.mode}`);
@@ -270,7 +273,9 @@ function check(w: World, step: string, b0?: unknown): { id: string; why: string 
   const sum = Y.supply[0] + Y.supply[1];
   if (!(sum <= s.fuel + 0.2) || Y.supply.some((x) => !(x >= 0 && x <= 47.01))) bad("HELI-11:SYSTEMS", `supply ${Y.supply} of ${s.fuel}`);
   for (const v of [Y.volts.battery, ...Y.volts.gen, ...Y.volts.bus]) if (!(v >= 0 && v < 30)) bad("HELI-11:SYSTEMS", `${v} V`);
-  for (const v of [...Y.amps, ...Y.n1, ...Y.hyd, ...Y.oilP, Y.mgb.p]) if (!(v >= 0 && v < 200)) bad("HELI-11:SYSTEMS", `a figure of ${v}`);
+  // (a starter draws more than all the rest)
+  for (const v of Y.amps) if (!(v >= 0 && v < 400)) bad("HELI-11:SYSTEMS", `${v} A`);
+  for (const v of [...Y.n1, ...Y.hyd, ...Y.oilP, Y.mgb.p]) if (!(v >= 0 && v < 200)) bad("HELI-11:SYSTEMS", `a figure of ${v}`);
   for (const v of Y.tot) if (!(v > -60 && v < 1000)) bad("HELI-11:SYSTEMS", `${v} °C`);
   for (const id of SWITCH_IDS)
     if (!(Y.sw[id] >= SWITCHES[id].min && Y.sw[id] <= SWITCHES[id].max)) bad("HELI-11:SYSTEMS", `${id} at ${Y.sw[id]}`);
