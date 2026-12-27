@@ -18,6 +18,7 @@ import {
   shuttleWired,
 } from "../src/shuttle/deckgame";
 import { breakGpc, engage, giveCrt, stepDps } from "../src/shuttle/computers";
+import { alignItem } from "../src/controller/startrack";
 import { CCTV, cctvKnobs, type CctvSource } from "../src/shuttle/cctv";
 import frDeck from "../src/shuttle/fr-deck";
 import { flapPercent } from "../src/shuttle/du";
@@ -103,6 +104,7 @@ function game() {
       dump: () => void g.dumped++,
       backup: (on: boolean) => void g.backed.push(on),
       give: (gpc: number, crt: number) => giveCrt(g.orbiter.dps, gpc, crt),
+      align: (page: "imu" | "trk", n: number, v?: number) => alignItem(g.orbiter, page, n, v),
       bayAt: () => (g.doors ? 1 : 0),
       burning: () => false,
       locked: () => false,
@@ -139,7 +141,9 @@ function game() {
     arm: {
       state: () => g.rms,
       set: (id: string, v: number) => void g.asked.push([id, v]),
+      item: (n: number, v?: number) => (g.items.push([n, v]), n === 5 || (n >= 18 && n <= 23) || n === 25),
     },
+    items: [] as [number, number | undefined][],
     shows: ["auto", "auto"] as [CctvSource, CctvSource],
     tv: { source: (m: 0 | 1) => g.shows[m], select: (m: 0 | 1, s: CctvSource) => void (g.shows[m] = s) },
     coas: new Sight(),

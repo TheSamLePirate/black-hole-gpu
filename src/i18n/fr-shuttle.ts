@@ -784,6 +784,26 @@ export default {
     "Verrous de Hubble : pas d'alimentation — leur logique (panneau A6), le bus de la charge utile (R1)",
   "No control bus: its relay does not move (panel R1)": "Aucun bus de commande : son relais ne bouge pas (panneau R1)",
   "Not fitted: no extra tanks in the bay": "Non installé : pas de réservoirs supplémentaires dans la soute",
+  "Star trackers: the ship is yours again; two stars will do as they pass":
+    "Viseurs d'étoiles : la navette est de nouveau à vous ; deux étoiles suffiront au passage",
+  "Star trackers: the Space Shuttle's": "Viseurs d'étoiles : ceux de la navette spatiale",
+  "Star trackers: on orbit only": "Viseurs d'étoiles : en orbite seulement",
+  "Inertial units: being set right by the stars": "Centrales inertielles : recalage sur les étoiles en cours",
+  "Star trackers: the order let go": "Viseurs d'étoiles : ordre abandonné",
+  "Inertial units: turned onto two stars, a minute": "Centrales inertielles : recalées sur deux étoiles, une minute",
+  "Inertial units far off: two stars first taken in the crew's sight":
+    "Centrales très décalées : deux étoiles d'abord prises au viseur de l'équipage",
+  "Star trackers: the ship turns to two stars, then the inertial units onto them":
+    "Viseurs d'étoiles : la navette se tourne vers deux étoiles, puis les centrales se recalent dessus",
+  "Star trackers: looking for two stars as they pass; the inertial units follow by themselves":
+    "Viseurs d'étoiles : deux étoiles cherchées au passage ; les centrales suivent d'elles-mêmes",
+  "Inertial units: turned onto {0} and {1}": "Centrales inertielles : recalées sur {0} et {1}",
+  "the star trackers' order": "l'ordre des viseurs d'étoiles",
+  "Arm: to the crew's end point": "Bras : vers le point de l'équipage",
+  "no end point: type it on SPEC 94 (ITEM 18 to 23)": "aucun point d'arrivée : le taper sur SPEC 94 (ITEM 18 à 23)",
+  "Arm: something stands at that end point": "Bras : quelque chose occupe ce point d'arrivée",
+  "To the typed point": "Au point tapé",
+  "Going to the crew's end point": "En route vers le point de l'équipage",
   "Booster separation": "Séparation des boosters",
   "Tank separation": "Séparation du réservoir",
 } satisfies Record<string, string>;

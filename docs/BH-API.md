@@ -2331,6 +2331,14 @@ The Shuttle's five computers (`src/shuttle/computers.ts`, since 26 Dec 2026), an
 `__bh.camera.systemsFail("gpc")`, of the four together `"gpcSet"`; a display given: `__bh.camera.orbiterCrt(gpc, crt)`. The same by the button on each hand controller,
 panel F6's switch, the failure's checklist, TARS (`set_controls` `backupComputer`). *Used in:* `shuttle-computers.e2e.test.ts`.
 
+### `__bh.game.stars(align?)` → `{ said, misalignment, looking, turning, since, trackers, table }`
+
+The Shuttle's inertial units and its star trackers, on orbit (`src/controller/startrack.ts`, `src/shuttle/alignment.ts`, since 27 Dec 2026). `true`: the ship turns to
+two bright stars by itself, then its platforms are turned onto them, a minute; `false` lets that go; without it, how they stand: `misalignment` the worst unit's
+error [°], `looking` whether the order is under way, `turning` the seconds left of the platforms' turn, `since` the last alignment's age [s] (null: none), each
+tracker's `mode`, `star`, `status` (`"DOOR"`, `"NO PWR"`, `"BRITE"`, `"NO STAR"`, `"ok"`), the stars kept in the `table`. The same: the wheel (« Systems »), the pages
+SPEC 21 and SPEC 22, `__bh.camera.orbiterInfo().alignment`, TARS (`set_controls` `alignStars`). *Used in:* `shuttle-systems.e2e.test.ts`.
+
 ### `__bh.game.sight(at?)` → `{ said, on, mount }`
 
 The Shuttle's optical alignment sight (COAS, `src/shuttle/sight.ts`, since 26 Dec 2026): the eye brought behind it and its reticle lit — `"aft"` (the default),
@@ -2348,13 +2356,15 @@ stops it (a measure's lever), `__bh.renderer.shuttleTv.scene` what its cameras h
 (`turn("mode" | "control" | "timer", place, now)`, `value(now)`), run by the launch until the crew takes it; `__bh.camera.orbiter.liftoff` [s], null when the
 flight began in orbit: the mission's clock then shows Greenwich's. *Used in:* `shuttle-arm.e2e.test.ts`, `shuttle-docking.e2e.test.ts`.
 
-### `__bh.game.arm(what?, joint?)` → `{ said, power, brakes, out, cradle, stowed, mode, joint, joints, end, snare, load, latch, task, stop, hands, approach, kept, bay, pin, hubble, next }`
+### `__bh.game.arm(what?, joint?)` → `{ said, power, brakes, out, cradle, stowed, mode, joint, joints, end, por, opr, snare, load, latch, task, stop, hands, approach, kept, bay, pin, hubble, next }`
 
 The Shuttle's robot arm and Hubble (`src/controller/arm.ts`, `src/shuttle/armdrive.ts`, since 26 Dec 2026). An order: `deploy`, `stow`, `approach` (the ship
 brought under Hubble), `grapple`, `raise`, `release`, `berth`, `hands` (the thruster keys to the arm), `snare`, `brakes`, `power`, `halt`; or its hand's
 axes, `ship`, `end`, `joint` (with `joint` 0–5: shoulder yaw and pitch, elbow, wrist pitch, yaw, roll). Without one, its state alone. `load` `"none" | "free" |
 "arm" | "berth"`; `joints` [°]; `pin` `{ across, along, askew }` [m, °] of the snare off Hubble's pin; `hubble` `{ range, v }` [m, m/s]; `next` the order that
 comes next; `stop` why it stands. `__bh.camera.arm.state` is the arm itself, `__bh.camera.armFit("free" | "berth" | "none", [x, y, z])` puts Hubble there (a test's).
+Its end sent to the crew's own point: `arm([x, y, z, pitch, yaw, roll])` — inches in the orbiter's axes, degrees, as `por` reads it now and SPEC 94 shows it —, or
+`arm("point")` for the one typed there (`opr` `{ end, check }`).
 The same orders: its card, panel A8, the wheel, TARS's `robot_arm`.
 
 ```js

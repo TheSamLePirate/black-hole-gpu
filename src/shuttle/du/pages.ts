@@ -7,7 +7,7 @@ import type { SmPage } from "./sm";
 
 export type MduShow = "pfd" | "orbit" | "oms" | "hyd" | "spi" | "dps";
 export type MduMenu = "main" | "flight" | "subsystem" | "dps";
-export type DpsPage = "main" | "horiz" | "rcs" | "rel" | SmPage;
+export type DpsPage = "main" | "horiz" | "rcs" | "rel" | "imu" | "trk" | SmPage;
 export interface MduState {
   show: MduShow;
   menu: MduMenu;
@@ -50,7 +50,7 @@ const SHOWN: Partial<Record<MduMenu, (MduShow | null)[]>> = {
 export const litKey = (s: MduState): number => SHOWN[s.menu]?.indexOf(s.show) ?? -1;
 
 const SPECS: Record<string, DpsPage> = {
-  ...{ "0": "main", "23": "rcs", "33": "rel", "50": "horiz" },
+  ...{ "0": "main", "21": "imu", "22": "trk", "23": "rcs", "33": "rel", "50": "horiz", "94": "pdrs", "169": "rms" },
   ...{ "66": "env", "67": "elec", "68": "cryo", "78": "sm", "79": "sm2", "86": "apu", "88": "therm" },
 };
 
@@ -64,8 +64,8 @@ export class MedsPages {
     { page: "sm", pad: "", message: "" },
     { page: "main", pad: "", message: "" },
   ];
-  /** « ITEM n EXEC » on a page of the flight's phase: done, or not (deckgame.ts shuttleItem) */
-  item: ((n: number) => boolean) | null = null;
+  /** « ITEM n EXEC » on a page, or « ITEM n +v » — each value after the first to the next item —: done, or not (deckgame.ts shuttleItem) */
+  item: ((n: number, page: DpsPage, v?: number) => boolean) | null = null;
   /** « GPC/CRT g c EXEC »: that display processor given to that computer, or not (computers.ts giveCrt) */
   give: ((gpc: number, crt: number) => boolean) | null = null;
 
@@ -137,8 +137,9 @@ export class MedsPages {
           D.pad = "";
           break;
         }
-        const m = /^ITEM (\d+)$/.exec(D.pad.trim());
-        D.message = m && (D.page === "main" || D.page === "horiz") && this.item?.(Number(m[1])) ? "" : "ILLEGAL ENTRY";
+        const m = /^ITEM (\d+)((?:[+-]\d*\.?\d+)*)$/.exec(D.pad.trim());
+        const values = m?.[2] ? m[2].match(/[+-][\d.]+/g)!.map(Number) : [undefined];
+        D.message = m && this.item && values.every((v, k) => this.item!(Number(m[1]) + k, D.page, v)) ? "" : "ILLEGAL ENTRY";
         D.pad = "";
         break;
       }

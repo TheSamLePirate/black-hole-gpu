@@ -11,6 +11,7 @@ import { fleet } from "../fleet";
 import { t } from "../i18n";
 import { lessonFlying } from "./course";
 import { releaseGuidance } from "./guidance";
+import { alignRelease } from "./startrack";
 import { isAircraft } from "../vessels";
 
 declare module "../controls" {
@@ -120,6 +121,7 @@ function releaseFlight(this: CameraController): string[] {
   }
   // (the Shuttle's arm — controller/arm.ts —: its sequence, the approach to Hubble; what it holds stays held)
   if (this.armRelease()) let_.push(t("the robot arm"));
+  if (alignRelease(this)) let_.push(t("the star trackers' order"));
   if (this.spaceRecover) {
     this.spaceRecover = null;
     let_.push(t("recovery"));

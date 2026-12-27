@@ -335,9 +335,11 @@ export class GameTools {
    * `berth`, `hands`, `snare`, `brakes`, `power`, `halt` —, or the axes its hand moves along (`ship`, `end`, `joint` with which); without one,
    * its state (armInfo). An order's answer: what it says, and the state after it.
    */
-  arm(what?: import("../controller/arm").ArmOrder | import("../shuttle/armdrive").ArmMode, joint?: number) {
+  arm(what?: import("../controller/arm").ArmOrder | import("../shuttle/armdrive").ArmMode | readonly number[], joint?: number) {
     const c = this.ctx.camera;
     if (!what) return { said: "", ...c.armInfo() };
+    // (its end sent to the crew's own point: X, Y, Z [in], pitch, yaw, roll [°], as SPEC 94 reads them)
+    if (typeof what !== "string") return { said: c.armGo(what), ...c.armInfo() };
     const said = what === "ship" || what === "end" || what === "joint" ? c.armSetMode(what, joint) : c.armOrder(what);
     return { said, ...c.armInfo() };
   }
@@ -355,6 +357,13 @@ export class GameTools {
     const c = this.ctx.camera;
     const said = on === undefined ? "" : c.orbiterBackup(on);
     return { said, ...c.orbiterInfo()?.computers };
+  }
+  /** The Space Shuttle's inertial units and star trackers: `true`, set right by two stars — the ship turns to them by itself —; again, let
+   *  go; without it, how far they are off [°], what each tracker follows, the stars kept (controller/startrack.ts). */
+  stars(align?: boolean) {
+    const c = this.ctx.camera;
+    const said = align === undefined || align === c.orbiter.aligning ? "" : c.orbiterAlign();
+    return { said, ...c.orbiterInfo()?.alignment };
   }
   /** The Space Shuttle's optical alignment sight (src/shuttle/sight.ts): the eye behind it, overhead along the docking axis (« aft ») or by the
    *  commander's window along the nose (« fwd »); « off »: put out. */

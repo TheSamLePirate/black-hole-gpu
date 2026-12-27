@@ -19,8 +19,11 @@
 //          probe that gives air data is out; the flight has its attitude from an inertial unit that works;
 //   ORB-12 the radios: Houston hears by one of the three, each with what it needs; the dish a voice or a radar; cut away, it stays so; the
 //          pipes only empty once the climb is over; the stick has a computer and its power; the nozzles, a hydraulic system;
+//   ORB-13 the stars: at most three in the table, an hour old at most, each once; the platforms turned a minute at most, on orbit; a unit's
+//          error grows but by an alignment that ends; a tracker follows a star with its door open; the ship turned to them only while asked;
 //   ORB-9  the state reaches the crew the same: the figures __bh, TARS and the tablet read.
 import type { Orbiter } from "../controller/orbiter";
+import { ALIGN, sizeOf } from "../shuttle/alignment";
 import { feeds, statusMatrix } from "../shuttle/computers";
 import {
   alarm,
@@ -205,6 +208,24 @@ export function orbiterViolations(O: Orbiter, seen: OrbiterSeen): { id: string; 
     say("ORB-12", "a stick without power");
   if (E.gimbals && !up.length) say("ORB-12", "nozzles steered without hydraulics");
   for (const i of U) if (E.valves[i] && !up.includes(i)) say("ORB-12", `main engine ${i + 1}: its valves answer without hydraulics`);
+  // ---- ORB-13
+  const A = S.align;
+  if (A) {
+    if (A.table.length > 3 || new Set(A.table.map((s) => s.id)).size !== A.table.length)
+      say("ORB-13", `${A.table.length} stars in the table`);
+    if (A.table.some((s) => s.age > ALIGN.old)) say("ORB-13", "a star older than an hour in the table");
+    if (A.turning < 0 || A.turning > ALIGN.turn) say("ORB-13", `the platforms turning for ${A.turning} s`);
+    A.trackers.forEach((T, k) => {
+      if (T.id && (T.status !== "" || (k ? S.doors.z : S.doors.y) < 0.9))
+        say("ORB-13", `tracker ${k + 1} follows a star, ${T.status || "its door shut"}`);
+    });
+    const was = B?.align;
+    if (was)
+      for (const u of U)
+        if (sizeOf(A.off[u]) < sizeOf(was.off[u]) - 1e-9 && !(was.turning > 0 && A.since !== null && A.since < 1e5))
+          say("ORB-13", `unit ${u + 1} from ${sizeOf(was.off[u]).toFixed(3)}° to ${sizeOf(A.off[u]).toFixed(3)}° by itself`);
+  }
+  if (O.toStars && (!O.aligning || O.phase !== "orbit")) say("ORB-13", "turned to the stars, unasked or off orbit");
   // ---- ORB-8
   const back = JSON.parse(JSON.stringify(S));
   if (!checkOrbiter(back)) say("ORB-8", "its save refused");

@@ -308,7 +308,7 @@ export const EXPLORERS: readonly ExplorerEntry[] = [
     title:
       "Les systèmes de la navette : piles, bus, APU et hydraulique, refroidissement, cabine, feu, portes ; chaque interrupteur, chaque panne " +
       "et son remède, la soute, le mécanicien de bord, une sauvegarde, en orbite et en rentrée ; la navigation, les radios, les " +
-      "réservoirs, l'hélium et les pyrotechniques dans un second alphabet (ORB-1…12)",
+      "réservoirs, l'hélium et les pyrotechniques dans un second alphabet, les viseurs d'étoiles et les centrales dans un troisième (ORB-1…13)",
     lot: "N10",
     guards: [
       "src/shuttle/systems.ts",

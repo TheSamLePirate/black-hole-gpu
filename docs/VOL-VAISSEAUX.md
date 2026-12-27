@@ -562,6 +562,10 @@ poste, à la souris, par `shuttle-computers.e2e`.)*
 **Où croit-elle être ?** Trois **centrales à inertie** (panneau O14 à O16) gardent sa position, et dérivent. En descendant, trois aides les corrigent : les
 **satellites**, les trois **TACAN** sous 44 km, puis le **guidage micro-ondes** (MLS) dans l'axe de la piste. Tout allumé, l'erreur est de quelques mètres.
 
+- **En orbite, les étoiles** remettent les centrales d'aplomb : deux **viseurs** dans le nez, l'un vers la gauche, l'autre vers le haut. Roue → **Systèmes → Recaler
+  sur les étoiles** : la navette se tourne d'elle-même vers deux étoiles brillantes, les garde douze secondes, puis les centrales se recalent en une minute. Une
+  main sur le manche ou ⌫ annule. Le mécanicien de bord le fait tout seul, sans tourner, dès qu'une centrale a dérivé de 0,05°. À la main : `SPEC 22 PRO`,
+  `ITEM 3 EXEC` et `ITEM 4 EXEC` lancent les viseurs ; deux étoiles dans la table, « ALIGN ENA » s'allume ; `SPEC 21 PRO`, `ITEM 16 EXEC`.
 - **Aides coupées** (panneaux O7 et O8) : l'erreur grandit, et l'autopilote vole juste… vers le mauvais endroit : la navette se pose à côté de la piste. La page
   **HORIZ SIT** (`SPEC 50 PRO`) montre ce que chaque aide corrige.
 - **Le canal du MLS** est celui de la piste : le mécanicien de bord le règle en rentrée. Un mauvais canal, et il se tait.
@@ -688,7 +692,7 @@ bas. Un clic sur l'écran passe à la caméra suivante : A et D aux coins avant 
 navette choisit : à l'approche de la station, l'axe du port et la soute. Les boutons à droite de l'écran : marche, réticule, luminosité, contraste.
 
 **Les chiffres orange** : la distance du radar (milliers de pieds) et sa vitesse (pieds par seconde) entre les fenêtres, antenne Ku sortie ; la place de la main,
-ses angles ou une articulation au-dessus du panneau A8 (bouton « PARAMETER ») ; l'heure et le chronomètre à droite.
+ses angles ou une articulation au-dessus du panneau A8 (bouton « PARAMETER », les chiffres du bras sur les pages `SPEC 94` et `SPEC 169`) ; l'heure et le chronomètre à droite.
 
 **Erreurs courantes** :
 - « Hubble est hors de portée » : approchez d'abord la navette ;
@@ -1120,7 +1124,17 @@ son plan ; le Lander à 500 km, 25° devant ; le Ranger amarré au port avant de
   son berceau, ce que le bras ne doit pas toucher), `controller/arm.ts` (le vol). Vitesses du manuel, le tiers en charge. Il garde 12 cm avec la cabine, les
   portes, la dérive, les moteurs et les panneaux solaires de Hubble. Hubble lâché suit sa propre orbite ; tenu ou posé, ses 11 110 kg et ses inerties
   sont dans le vol. **Simplifié** : bras rigide (le vrai oscille de quelques centimètres), pas de choc si l'on pousse la navette dans Hubble, pas de réchauffeurs ni de largage
-  d'urgence, pas de page SPEC 94.
+  d'urgence.
+- **Les pages SPEC 94 et 169, « OPR CMD »** (N34, 27 déc. 2026 ; `shuttle/du/rms.ts`, d'après le manuel d'équipage 2.22 et la PDRS Operations Checklist) : la
+  main du bras lue comme l'équipage la lit, X, Y, Z en pouces dans les axes de l'orbiteur, puis tangage, lacet, roulis. Un point d'arrivée tapé (`ITEM 18 -1200`,
+  jusqu'à 23), vérifié (`ITEM 25`), puis « AU POINT TAPÉ » (carte, roue, sélecteur OPR CMD du panneau A8, `__bh.game.arm([…])`, TARS). Les angles sont ceux
+  de la NASA, à un degré et demi près sur quatre positions publiées. **Limite** : l'épaule du modèle est debout, la vraie penche de 19,5° vers l'extérieur ; loin
+  du repos, les positions en pouces ne sont donc pas toutes celles des tables de la NASA.
+- **Les centrales inertielles et les viseurs d'étoiles** (N34 ; `shuttle/alignment.ts`, `controller/startrack.ts`, `shuttle/du/align.ts` : SPEC 21 et 22, manuel
+  2.13) : trois centrales qui dérivent chacune à leur façon (0,012 à 0,02° par heure, **estimé**), les cent étoiles les plus brillantes du ciel du jeu, un champ
+  de 10°, un obturateur devant le Soleil (30°), la Lune et la Terre (12°), une table de trois étoiles d'une heure au plus. Deux étoiles à plus de 35° l'une de
+  l'autre recalent les centrales choisies à 0,006°. Au-delà de 1,4° d'écart, les viseurs ne trouvent plus rien : l'ordre commence alors au viseur de l'équipage.
+  La dérive des centrales grossit celle de la position. **Simplifié** : pas de recalage d'une centrale sur une autre, pas de calibrage du viseur COAS.
 
 ### 1.1 Moteur et ergols
 

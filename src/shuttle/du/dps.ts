@@ -7,7 +7,9 @@ import type { Ctx } from "../../a320/du/set";
 import type { MedsData } from "./data";
 import { FONT } from "./meds";
 import { climbPage, climbTitle } from "./climb";
+import { imuPage, starPage } from "./align";
 import { relNavPage } from "./relnav";
+import { pdrsPage, statusPage } from "./rms";
 import { SM_TITLE, type SmPage, smPage } from "./sm";
 
 const COLS = 51,
@@ -78,7 +80,15 @@ export class Dps {
       this.put(COLS - 10, 22, "POLL FAIL", true);
     } else if (sm) {
       this.head(...SM_TITLE[sm], d);
-      smPage(sm, d.systems, d.power, (c, r, s, b) => this.put(c, r, s, b));
+      const put = (c: number, r: number, s: string, b?: boolean) => this.put(c, r, s, b);
+      const bus = d.power.main.some((v) => v > 24);
+      if (sm === "pdrs") pdrsPage(d.arm, bus, put);
+      else if (sm === "rms") statusPage(d.arm, bus, put);
+      else smPage(sm, d.systems, d.power, put);
+    } else if (D.page === "imu" || D.page === "trk") {
+      const imu = D.page === "imu";
+      this.head(`${d.mode >= 301 ? "3" : "2"}011/02${imu ? 1 : 2}/`, imu ? "IMU ALIGN" : "S TRK/COAS CNTL", d);
+      (imu ? imuPage : starPage)(d.align, (c, r, s, b) => this.put(c, r, s, b));
     } else if (D.page === "rcs") this.rcs(d);
     else if (d.climb) this.climb(d);
     // (near the station, on its own; far from any, asked: its figures not there)

@@ -118,6 +118,7 @@ import { DeckPicker } from "./a320/deckpick";
 import { type DeckGame, deckCall, deckChanged, deckTip, deckWired } from "./a320/deckgame";
 import { lostOf } from "./shuttle/aborts";
 import { giveCrt } from "./shuttle/computers";
+import { alignItem } from "./controller/startrack";
 import { HeliDeck, type HeliDeckHost, heliTip } from "./heli/deck";
 import { Deck130, tip130 } from "./heli/deck130";
 import { ShuttleDeck } from "./shuttle/deck";
@@ -5739,6 +5740,7 @@ async function main() {
       dump: () => panel.toast(camera.orbiterDump()),
       backup: (on) => panel.toast(camera.orbiterBackup(on)),
       give: (gpc, crt) => giveCrt(camera.orbiter.state.dps, gpc, crt),
+      align: (page, n, v) => alignItem(camera.orbiter.state, page, n, v),
       bayAt: () => renderer.shuttlePose?.bay ?? (camera.shuttleBay ? 1 : 0),
       burning: () => !!camera.ascent && camera.ascent.cut === null,
       locked: (k) => typeof camera.ascent?.held[k] === "number",
@@ -5769,6 +5771,7 @@ async function main() {
         const said = camera.armSwitch(id, v);
         if (said) panel.toast(said);
       },
+      item: (n, v) => camera.armItem(n, v),
     },
     tv: { source: (m) => camera.arm.tv[m], select: (m, s) => void camera.tvSelect(m + 1, s) },
     sight: { state: () => camera.arm.sight, look: (at) => sightKey(at) },
@@ -6595,6 +6598,7 @@ async function main() {
                 pad: camera.padNow(),
                 bail: !camera.ejection && !bailRefused(camera),
                 arm: camera.armInfo(),
+                aligning: camera.orbiter.phase === "orbit" ? camera.orbiter.aligning || !!camera.orbiter.state.align?.turning : undefined,
               }
             : null,
         navLights: settings.navLights,
@@ -6650,6 +6654,7 @@ async function main() {
         bail: () => say(camera.eject()),
         arm: (what) => say(camera.armOrder(what)),
         armView: (m) => setMount(m),
+        align: () => say(camera.orbiterAlign()),
         systems: () => {
           if (!flightHud.mapView) flightHud.toggleMapView();
           tablet.setPage("systems");

@@ -1417,6 +1417,11 @@ export function gameTools(h: GameHost): Tool[] {
           description:
             "Space Shuttle: engages its backup computer (true: when its primaries are lost and nothing answers; they stop), or disengages it (false, on orbit)",
         },
+        alignStars: {
+          type: "boolean",
+          description:
+            "Space Shuttle, on orbit: true sets its three inertial units right by two stars (the ship turns to them by itself, two or three minutes; the flight engineer does it alone, without turning, when they have drifted), false lets that go; systems.alignment tells how far off they are [°]",
+        },
         valve: {
           type: "object",
           properties: { id: { type: "string" }, open: { type: "boolean" } },
@@ -1477,6 +1482,7 @@ export function gameTools(h: GameHost): Tool[] {
         if (sw?.id) told.push(camera.orbiterSwitch(sw.id, Number(sw.value)));
         if (a.extinguisher !== undefined) told.push(camera.orbiterDischarge(Number(a.extinguisher)));
         if (a.backupComputer !== undefined) told.push(camera.orbiterBackup(Boolean(a.backupComputer)));
+        if (a.alignStars !== undefined && Boolean(a.alignStars) !== camera.orbiter.aligning) told.push(camera.orbiterAlign());
         return {
           throttle: round(p.throttle, 2),
           gearDown: camera.gearDown,
@@ -3319,13 +3325,16 @@ export function gameTools(h: GameHost): Tool[] {
     {
       name: "robot_arm",
       description:
-        "The Space Shuttle's robot arm and Hubble (the Shuttle flown, in orbit, its payload bay doors open; the scene « Earth: the Space Shuttle and Hubble » has the telescope let go 20 m over the bay). approach: the ship brought under Hubble on its thrusters, some two minutes, and kept there; deploy: the arm rolled out and off its cradles; grapple: its hand to Hubble's pin and the snare shut; berth: Hubble laid on its berth in the bay, latched; raise: unlatched and held over the bay; release: the snare opened, the arm backed away; stow: back in its cradles (the bay doors shut only then, Hubble gone); hands: the arm in the pilot's hands (I K J L H N move its end, W S A D Q E turn it), or given back; snare: shut or opened by hand; brakes, power, halt. status: its joints, its end, what it holds, how far the pin is, the order that comes next (`next`), what stopped it (`stop`). One order after the other: wait for `task` to be null.",
-      params: { action: { type: "string", enum: ["status", ...ARM_ORDERS] } },
+        "The Space Shuttle's robot arm and Hubble (the Shuttle flown, in orbit, its payload bay doors open; the scene « Earth: the Space Shuttle and Hubble » has the telescope let go 20 m over the bay). approach: the ship brought under Hubble on its thrusters, some two minutes, and kept there; deploy: the arm rolled out and off its cradles; grapple: its hand to Hubble's pin and the snare shut; berth: Hubble laid on its berth in the bay, latched; raise: unlatched and held over the bay; release: the snare opened, the arm backed away; stow: back in its cradles (the bay doors shut only then, Hubble gone); hands: the arm in the pilot's hands (I K J L H N move its end, W S A D Q E turn it), or given back; snare: shut or opened by hand; brakes, power, halt; point: its end flown to the crew's own point, `end` (X, Y, Z in inches in the orbiter's axes, then pitch, yaw, roll in degrees, as `por` reads where it is now), or the one typed on its page SPEC 94. status: its joints, its end, what it holds, how far the pin is, the order that comes next (`next`), what stopped it (`stop`). One order after the other: wait for `task` to be null.",
+      params: {
+        action: { type: "string", enum: ["status", ...ARM_ORDERS] },
+        end: { type: "array", items: { type: "number" }, description: "point: the six figures" },
+      },
       required: ["action"],
       run: act((a) => {
         const c = h.camera;
         if (a.action === "status") return c.armInfo() ?? { said: "The robot arm is the Space Shuttle's" };
-        const said = c.armOrder(a.action as ArmOrder);
+        const said = a.action === "point" && Array.isArray(a.end) ? c.armGo(a.end as number[]) : c.armOrder(a.action as ArmOrder);
         return { said, ...c.armInfo() };
       }),
     },

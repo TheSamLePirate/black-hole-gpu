@@ -42,6 +42,8 @@ export interface SpaceWheelState {
     /** the crew may bail out now (controller/bailout.ts) */
     bail?: boolean;
     arm?: ArmNow | null;
+    /** on orbit: its inertial units set right by the stars now, or not; undefined: not on orbit */
+    aligning?: boolean;
   } | null;
   navLights: boolean;
   landingLights: boolean;
@@ -95,6 +97,8 @@ export interface SpaceWheelActions {
   /** its arm: what it is asked, its cameras (controller/arm.ts armOrder) */
   arm?(what: ArmOrder): void;
   armView?(mount: "armEnd" | "armElbow" | "cabin"): void;
+  /** its inertial units set right by two stars (controller/startrack.ts) */
+  align?(): void;
   systems(): void;
   ack(): void;
   ring(dir: 1 | -1): void;
@@ -157,6 +161,7 @@ function armWheel(n: ArmNow, run: NonNullable<SpaceWheelActions["arm"]>, view: N
       : []),
     ...(out && n.load !== "arm" ? [it("stow", "Ranger", "Stow", n.task === "stow")] : []),
     ...(out ? [it("hands", "Prendre en main", "Take in hand", n.hands)] : []),
+    ...(out && n.opr && n.task !== "opr" ? [it("point", "Au point tapé (SPEC 94)", "To the typed point (SPEC 94)")] : []),
     ...(n.task || n.approach ? [it("halt", "Arrêter", "Stop")] : []),
     { label: { fr: "Caméra de la main", en: "Hand camera" }, run: () => view("armEnd") },
     { label: { fr: "Caméra du coude", en: "Elbow camera" }, run: () => view("armElbow") },
@@ -402,6 +407,16 @@ export function spaceWheel(S: SpaceWheelState, A: SpaceWheelActions): WheelItem[
                 on: S.shuttle.chute,
                 run: () => A.shuttle!("chute"),
               },
+              ...(S.shuttle.aligning !== undefined && A.align
+                ? [
+                    {
+                      label: { fr: "Recaler sur les étoiles", en: "Align on the stars" },
+                      hint: { fr: "Les centrales inertielles, sur deux étoiles", en: "The inertial units, on two stars" },
+                      on: S.shuttle.aligning,
+                      run: A.align,
+                    },
+                  ]
+                : []),
             ]
           : []),
         ...(S.vessel === "ranger"

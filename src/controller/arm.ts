@@ -12,7 +12,7 @@ import { t, tf } from "../i18n";
 import type { MountPose } from "../mounts";
 import type { PilotInput } from "../pilot";
 import type { Renderer } from "../renderer";
-import { ARM, add, type ArmPose, cross, dot, type Joints, len, type M3, spin, type V3 } from "../shuttle/arm";
+import { ARM, add, type ArmPose, cross, dot, type Joints, len, type M3, porOf, spin, type V3 } from "../shuttle/arm";
 import {
   type ArmEvent,
   type ArmHand,
@@ -23,6 +23,7 @@ import {
   type ArmWorld,
   bayFree,
   beginTask,
+  checkEnd,
   endOf,
   haltArm,
   IDLE,
@@ -32,6 +33,7 @@ import {
   readyArm,
   stowed,
   taskRefused,
+  typeEnd,
 } from "../shuttle/armdrive";
 import { ALOFT, BERTH, HUBBLE, middleOf, onPin, pinOff, type Placed } from "../shuttle/payload";
 import { CCTV, type CctvScene, type CctvSource } from "../shuttle/cctv";
@@ -94,6 +96,7 @@ export const ARM_ORDERS = [
   "brakes",
   "power",
   "halt",
+  "point",
 ] as const;
 export type ArmOrder = (typeof ARM_ORDERS)[number];
 
@@ -104,6 +107,7 @@ const ORDERS: Record<ArmTask, () => string> = {
   release: () => t("Arm: its snare opens, then it backs away"),
   raise: () => t("Arm: Hubble unlatched, then raised over the bay"),
   berth: () => t("Arm: Hubble laid back on its berth"),
+  opr: () => t("Arm: to the crew's end point"),
 };
 /** why it does not: the refusals of taskRefused, what stops it on its way */
 const WHY: Record<string, () => string> = {
@@ -119,6 +123,7 @@ const WHY: Record<string, () => string> = {
   empty: () => t("it holds nothing"),
   latching: () => t("Hubble's latches are still closing"),
   there: () => t("Hubble is up there already"),
+  noend: () => t("no end point: type it on SPEC 94 (ITEM 18 to 23)"),
   reach: () => t("it reaches no further that way"),
   limit: () => t("a joint is at its end"),
   cabin: () => t("too near the cabin"),
@@ -333,6 +338,8 @@ function armOrder(this: CameraController, o: ArmOrder): string {
   const S = A.state;
   if (S.gone) return t("Arm: jettisoned");
   switch (o) {
+    case "point":
+      return this.armGo();
     case "halt":
       haltArm(S);
       approachOff(A);
@@ -393,7 +400,9 @@ function armRelease(this: CameraController): boolean {
   return ran;
 }
 /** the panel's drive selections (A8): four automatic sequences, then by hand */
-const AUTO: Record<number, ArmTask> = { 2: "grapple", 3: "raise", 4: "berth", 5: "stow" };
+const AUTO: Record<number, Exclude<ArmTask, "opr">> = { 2: "grapple", 3: "raise", 4: "berth", 5: "stow" };
+/** … and the crew's own end point, « OPR CMD » */
+const OPR_CMD = 1;
 const DRIVE: Record<number, ArmMode> = { 6: "ship", 7: "end", 8: "ship", 9: "ship", 10: "joint", 11: "joint" };
 /** One of the switches of its panel moved, by its name there: what is said, if anything is. */
 function armSwitch(this: CameraController, id: string, v: number): string | null {
@@ -448,13 +457,51 @@ function armSwitch(this: CameraController, id: string, v: number): string | null
       return A.ready ? this.armSwitch("drive", A.ready) : null;
     case "drive": {
       const auto = AUTO[v];
-      A.ready = auto ? v : 0;
+      A.ready = auto || v === OPR_CMD ? v : 0;
+      if (v === OPR_CMD) return this.armGo();
       if (auto) return this.armOrder(auto);
       const mode = DRIVE[v];
       return mode ? this.armSetMode(mode) : null;
     }
   }
   return null;
+}
+
+/** The arm sent to the crew's own end point (« OPR CMD », PROCEED): the six figures given — X, Y, Z [in], pitch, yaw, roll [°] —, or those typed on
+ *  SPEC 94. What is said. */
+function armGo(this: CameraController, end?: readonly number[]): string {
+  if (fleet.active !== "shuttle") return t("Arm: the Space Shuttle's");
+  const S = this.arm.state;
+  if (S.gone) return t("Arm: jettisoned");
+  if (this.landed || this.rolling || this.pads.on || this.ascent) return t("Arm: in orbit only");
+  if (end) {
+    if (end.length !== 6 || !end.every(Number.isFinite)) return tf("Arm: {0}", armWhy("noend"));
+    S.opr = { end: [...end], check: "" };
+  }
+  const w = armWorld(this);
+  if (S.opr && !checkEnd(S, w) && !taskRefused(S, "opr", w)) return t("Arm: something stands at that end point");
+  const no = beginTask(S, "opr", w);
+  if (no) return tf("Arm: {0}", armWhy(no));
+  this.arm.hands = false;
+  return ORDERS.opr();
+}
+/** An item of SPEC 94 typed: whether the game does it. */
+function armItem(this: CameraController, n: number, v?: number): boolean {
+  if (fleet.active !== "shuttle" || this.arm.state.gone) return false;
+  const S = this.arm.state;
+  if (n === 5 || n === 6) {
+    if (S.power !== (n === 5)) this.armOrder("power");
+    return true;
+  }
+  if (n >= 18 && n <= 23 && v !== undefined) {
+    typeEnd(S, n - 18, v);
+    return true;
+  }
+  if (n === 25 && S.opr) {
+    checkEnd(S, armWorld(this));
+    return true;
+  }
+  return false;
 }
 
 /** Its hand's mode: the ship's axes, its end's own, one joint. */
@@ -513,6 +560,9 @@ function armInfo(this: CameraController) {
     joint: S.joint,
     joints: [...S.q] as Joints,
     end: { at: e.at, dir: e.dir },
+    // (as its crew reads it — SPEC 94 —: X, Y, Z [in], pitch, yaw, roll [°]; the end point typed there)
+    por: porOf(e).map((x) => Math.round(x * 10) / 10),
+    opr: S.opr ? { end: [...S.opr.end], check: S.opr.check } : null,
     snare: S.snare,
     load: S.load,
     latch: S.latch,
@@ -648,6 +698,8 @@ export const pinAhead = onPin;
 declare module "../controls" {
   interface CameraController {
     armFly: typeof armFly;
+    armGo: typeof armGo;
+    armItem: typeof armItem;
     armHand: typeof armHand;
     armOrder: typeof armOrder;
     armSetMode: typeof armSetMode;
@@ -660,5 +712,8 @@ declare module "../controls" {
   }
 }
 export function installArm(C: { prototype: CameraController }) {
-  Object.assign(C.prototype, { armFly, armHand, armOrder, armSetMode, armSwitch, armFit, armRelease, armInfo, armShips, tvSelect });
+  Object.assign(C.prototype, {
+    ...{ armFly, armHand, armOrder, armSetMode, armSwitch, armFit, armRelease, armInfo, armShips, tvSelect },
+    ...{ armGo, armItem },
+  });
 }

@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { type ClimbData, met } from "../src/shuttle/du/climb";
 import { breakGpc, breakSet, giveCrt, stepDps } from "../src/shuttle/computers";
-import { attitudeError, gpcData, type MedsData } from "../src/shuttle/du/data";
+import { alignData, attitudeError, gpcData, type MedsData } from "../src/shuttle/du/data";
+import { CATALOGUE } from "../src/controller/startrack";
 import { coast, type RelData, relScale } from "../src/shuttle/du/relnav";
 import { Dps } from "../src/shuttle/du/dps";
 import { wrap180 } from "../src/shuttle/du/meds";
@@ -11,6 +12,9 @@ import { configure, dpsWorld, freshOrbiter, move, power, settle, stepOrbiter } f
 import { backSpeed } from "../src/shuttle/aborts";
 import { fullTanks, gaugeOf, TANKS } from "../src/shuttle/propulsion";
 import { readyArm } from "../src/shuttle/armdrive";
+import { freshAlign } from "../src/shuttle/alignment";
+import { type AlignData, imuPage, starPage } from "../src/shuttle/du/align";
+import { pdrsPage, statusPage } from "../src/shuttle/du/rms";
 
 // The Space Shuttle's displays drawn (docs/PLAN-NAVETTE-HELICOPTERES.md, N9), every page over every phase of its flight, on a canvas
 // that only remembers: no figure « NaN », « undefined » or « Infinity » written, nothing drawn at a place that is no number, the
@@ -117,7 +121,18 @@ const base = (): MedsData => ({
   ...(() => {
     const systems = freshOrbiter();
     const P = power(systems, "orbit");
-    return { systems, power: P, gpc: gpcData(systems, P) };
+    const align = alignData(
+      systems,
+      P,
+      [
+        [1, 0, 0],
+        [0, 1, 0],
+        [0, 0, 1],
+      ],
+      CATALOGUE,
+      "fwd",
+    );
+    return { systems, power: P, gpc: gpcData(systems, P), align };
   })(),
   climb: null,
   rel: null,
@@ -372,8 +387,94 @@ test("the systems' pages by their numbers, every character within the screen; a 
     expect(read(spec)).toContain(word);
   expect(read("86")).not.toContain("↓");
   expect(read("86", (d) => void (d.systems.apus[0].fuel = 10))).toContain("↓");
+  // (the inertial units' and the star trackers', the robot arm's two)
+  for (const [spec, ...words] of [
+    ["21", "STARALIGN13*", "EXEC16", "NAVΔVTHRESH"],
+    ["22", "STRKCNTL-Y-Z", "STABLECLR20", "SHUTTER", "COAS"],
+    ["94", "RMSSEL:", "AUTOMODES", "CMDCK25", "LAT/REL/RDY"],
+    ["169", "RMSSEL:PORT", "JOINTANGLES", "ENDEFFECTOR", "BRAKES"],
+  ] as const) {
+    const text = read(spec).replaceAll(" ", "");
+    expect([spec, words.filter((x) => !text.includes(x))]).toEqual([spec, []]);
+    expect([spec, /NaN|undefined|Infinity|null/.test(text)]).toEqual([spec, false]);
+  }
   expect(read("67")).not.toContain("↓");
   expect(read("67", (d) => void move(d.systems, "electrical/fc/reactant-valve-status", 0))).toContain("↓");
+});
+
+test("the stars' and the arm's pages at work: every word on the 51 by 26 cells, none over another; what each state writes", () => {
+  const page = (draw: (put: (c: number, r: number, s: string) => void) => void) => {
+    const cells = new Map<string, string>();
+    draw((c, r, s) => {
+      [...s].forEach((ch, i) => {
+        if (ch === " ") return;
+        const at = `${c + i},${r}`;
+        if (c + i < 0 || c + i > 50 || r < 0 || r > 25) throw new Error(`« ${s} » past the screen at ${at}`);
+        if (cells.has(at)) throw new Error(`« ${s} » over « ${cells.get(at)} » at ${at}`);
+        cells.set(at, s);
+      });
+    });
+    const text = [...new Set(cells.values())].join(" ");
+    expect(/NaN|undefined|Infinity|null/.test(text)).toBe(false);
+    return text;
+  };
+  const state = freshAlign();
+  const d: AlignData = {
+    ...{ state, imus: [true, true, true], acc: [0, -0.12, 32.2], stars: CATALOGUE, doors: [true, true], sight: "aft" },
+    angles: [
+      [359.99, 180, 0],
+      [-12, 45, 90],
+      [270, 1, 2],
+    ],
+  };
+  for (const f of [imuPage, starPage]) page((put) => f(d, put));
+  // (three stars kept, two far apart; the platforms turning; a unit off; each tracker stopped by something)
+  state.table = [1, 5, 60].map((id, k) => ({ id, age: 3500 * k * 0.5, err: 0.014 }));
+  state.off[0] = [-1.234, 0.5, 12.5];
+  Object.assign(state, { turning: 42.3, since: 86400 });
+  expect(page((put) => imuPage({ ...d, imus: [true, false, true] }, put))).toMatch(/TORQUING +42 S/);
+  for (const status of ["DOOR", "NO PWR", "BRITE", "TEST", "PASS", "NO STAR"] as const) {
+    Object.assign(state.trackers[0], { mode: "star", status, id: 0, want: 100, open: true });
+    Object.assign(state.trackers[1], { mode: "target", status: "", id: 100, held: 3 });
+    expect(page((put) => starPage(d, put))).toContain(status);
+  }
+  expect(page((put) => starPage(d, put))).toContain("ALIGN ENA");
+  // ---- the arm: every sequence, its point typed, checked, Hubble held, cut away; its bus dead
+  const A = readyArm("none");
+  for (const id of ["deploy", "stow", "grapple", "release", "raise", "berth", "opr"] as const) {
+    A.task = { id, leg: 0 } as never;
+    A.opr = { end: [-1282.4, -1108.1, -1445.2, 359.9, 359.9, 359.9], check: "FAIL" };
+    A.stop = "reach";
+    for (const f of [pdrsPage, statusPage]) for (const bus of [true, false]) page((put) => f(A, bus, put));
+  }
+  expect(page((put) => pdrsPage(A, true, put))).toContain("SEQ IN PROGRESS");
+  expect(page((put) => statusPage(A, true, put))).toContain("OPR CMD");
+  expect(page((put) => statusPage(A, false, put))).not.toContain("-1282");
+  Object.assign(A, { task: null, load: "arm", snare: 1, brakes: true, gone: true });
+  for (const f of [pdrsPage, statusPage]) page((put) => f(A, true, put));
+});
+
+test("an item with its figures typed on the keyboard: « ITEM 18 +679 -23 »; refused, « ILLEGAL ENTRY »", () => {
+  const P = base().pages;
+  const got: unknown[] = [];
+  P.item = (n, page, v) => {
+    got.push([n, page, v]);
+    return n < 30;
+  };
+  const type = (...keys: string[]) => {
+    for (const k of keys) P.key(1, k);
+  };
+  type("SPEC", "9", "4", "PRO");
+  expect(P.dps[0]!.page).toBe("pdrs");
+  type("ITEM", "1", "8", "+", "6", "7", "9", "-", "2", "3", "EXEC");
+  expect(got).toEqual([
+    [18, "pdrs", 679],
+    [19, "pdrs", -23],
+  ]);
+  expect(P.dps[0]!.message).toBe("");
+  type("ITEM", "4", "0", "EXEC");
+  expect(got.at(-1)).toEqual([40, "pdrs", undefined]);
+  expect(P.dps[0]!.message).not.toBe("");
 });
 
 test("the computers' page by the phase, their scratch pad and message under it; the headings' differences", () => {

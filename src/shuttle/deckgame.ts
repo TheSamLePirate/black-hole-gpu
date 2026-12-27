@@ -13,7 +13,7 @@ import type { AbortMode } from "./aborts";
 import { CCTV, type CctvSource, sourceProp } from "./cctv";
 import type { DapButton } from "../controller/shuttleprop";
 import { DECK_LIGHT } from "./decklights";
-import { edgeOf, keyOf, type MedsPages } from "./du/pages";
+import { type DpsPage, edgeOf, keyOf, type MedsPages } from "./du/pages";
 import type { Sight, SightMount } from "./sight";
 import frDeck from "./fr-deck";
 import { type Dap, type Engines, type gaugeOf, type TankId, VALVES } from "./propulsion";
@@ -159,6 +159,8 @@ export interface ShuttleDeckGame {
     /** the backup computer engaged, disengaged; a display given to a computer */
     backup(on: boolean): void;
     give(gpc: number, crt: number): boolean;
+    /** an item of the inertial units' page or the star trackers' */
+    align(page: "imu" | "trk", n: number, v?: number): boolean;
     bayAt(): number;
     burning(): boolean;
     /** a main engine's valves held by its lost hydraulics (0 the upper one, 1 the left, 2 the right) */
@@ -184,6 +186,8 @@ export interface ShuttleDeckGame {
   arm: {
     state(): ArmState;
     set(id: string, v: number): void;
+    /** an item of its page (SPEC 94) */
+    item(n: number, v?: number): boolean;
   };
   /** its television: what each monitor shows (controller/arm.ts) */
   tv: { source(monitor: 0 | 1): CctvSource; select(monitor: 0 | 1, s: CctvSource): void };
@@ -336,7 +340,14 @@ export function shuttleCall(g: ShuttleDeckGame, P: Props, c: NasalCall): boolean
 
 /** « ITEM n EXEC » on the computers' page of the phase: the deorbit's engines (1 both, 2 left, 3 right, 4 the thrusters); on orbit the
  *  manoeuvre started, the track (18, 19), cancelled (21). False: an illegal entry. */
-export function shuttleItem(g: ShuttleDeckGame, mode: number, n: number): boolean {
+export function shuttleItem(g: ShuttleDeckGame, mode: number, n: number, page: DpsPage = "main", v?: number): boolean {
+  if (page === "pdrs") return g.arm.item(n, v);
+  if (page === "trk" && (n === 26 || n === 27)) {
+    g.sight.look(n === 26 ? "fwd" : "aft");
+    return true;
+  }
+  if (page === "imu" || page === "trk") return g.systems.align(page, n, v);
+  if ((page !== "main" && page !== "horiz") || v !== undefined) return false;
   if (mode >= 301 && mode <= 303) {
     const e = (["both", "left", "right", "rcs"] as const)[n - 1];
     if (e) g.prop.setEngines(e);
@@ -637,7 +648,7 @@ export function shuttleDeckSync(g: ShuttleDeckGame, P: Props) {
   leversSync(g, P);
   for (const m of [0, 1] as const) P[sourceProp(m)] = CCTV.indexOf(g.tv.source(m));
   g.pages.give ??= (gpc, crt) => g.systems.give(gpc, crt);
-  g.pages.item ??= (n) => shuttleItem(g, Number(P[`${S}dps/major-mode`] ?? 0), n);
+  g.pages.item ??= (n, page, v) => shuttleItem(g, Number(P[`${S}dps/major-mode`] ?? 0), n, page, v);
   // ---- the propulsion: its valves and their talkbacks, its engines' arming (ARM, or ARM/PRESS as the crew left it), its autopilot's lamps
   const G = g.prop;
   for (const [prop, id] of VALVE_OF) P[prop] = G.valve(id) ? 1 : 0;

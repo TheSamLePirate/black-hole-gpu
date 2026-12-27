@@ -79,6 +79,14 @@ const ACTIONS: ExploreAction<World>[] = [
       c.armSwitch("direct-drive-switch", c.arm.direct ? 0 : 1);
     },
   },
+  // (SPEC 94: a point a metre and a half higher typed; « point » flies there)
+  {
+    id: "spec94",
+    run: ({ c }) => {
+      const I = c.armInfo();
+      if (I) c.armItem(20, Math.round(I.por[2]! - 60));
+    },
+  },
   { id: "a8:rollin", run: ({ c }) => void c.armSwitch("mpm-deploy-switch", 0) },
   keys("keys:down", ["KeyK", "KeyN"]),
   keys("keys:up", ["KeyI", "KeyQ"]),
@@ -114,6 +122,7 @@ const key = ({ c }: World) => {
     A.approach ? (A.kept ? "kept" : "approach") : "",
     `bay${c.shuttleBay ? 1 : 0}${at(A.bay ?? 1)}`,
     S.stop ?? "",
+    S.opr ? "typed" : "",
   ].join("|");
 };
 

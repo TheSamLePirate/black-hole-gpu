@@ -25,6 +25,7 @@ const DOING: Record<ArmTask, () => string> = {
   release: () => t("Letting go, then backing away"),
   raise: () => t("Raising Hubble over the bay"),
   berth: () => t("Laying Hubble on its berth"),
+  opr: () => t("Going to the crew's end point"),
 };
 const KEYS: Record<Exclude<ArmOrder, "hands" | "halt" | "snare" | "brakes" | "power">, () => string> = {
   deploy: () => t("Deploy the arm"),
@@ -34,6 +35,7 @@ const KEYS: Record<Exclude<ArmOrder, "hands" | "halt" | "snare" | "brakes" | "po
   release: () => t("Release Hubble"),
   raise: () => t("Raise Hubble"),
   berth: () => t("Berth Hubble"),
+  point: () => t("To the typed point"),
 };
 
 /** What the card shows for the arm's state: its lines and its keys. Pure. */
@@ -67,14 +69,14 @@ export function armCardView(
       ? (doing ?? (n.hands ? t("In your hands") : n.next ? t("Ready") : t("Nothing to do")))
       : // (in hand, near the pin: what the snare needs)
         tf("Ahead {0} cm · aside {1} cm · askew {2}°", Math.round(p!.along * 100), Math.round(p!.across * 100), p!.askew.toFixed(0));
-  const task = (o: ArmTask | "approach", main = false): ArmKey => ({
+  const task = (o: Exclude<ArmTask, "opr"> | "approach" | "point", main = false): ArmKey => ({
     id: o,
     label: KEYS[o](),
     order: o,
     main,
     on: o === "approach" && n.approach ? true : undefined,
   });
-  const can: (ArmTask | "approach")[] = n.task
+  const can: (Exclude<ArmTask, "opr"> | "approach")[] = n.task
     ? []
     : holding
       ? ["raise", "berth", "release"]
@@ -86,6 +88,8 @@ export function armCardView(
             ? ["approach", "grapple", "stow"]
             : ["grapple", "stow"];
   const tasks = can.map((o) => task(o, o === n.next));
+  // (an end point typed on SPEC 94: there)
+  if (n.opr && !n.task && n.out === 1 && n.cradle === 1) tasks.push(task("point"));
   if (n.task) tasks.push({ id: "halt", label: t("Stop"), order: "halt" });
   const out = n.out === 1 && n.cradle === 1;
   const hand: ArmKey[] = out
