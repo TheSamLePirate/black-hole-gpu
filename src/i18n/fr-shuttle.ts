@@ -471,8 +471,8 @@ export default {
   "the wait for the launch window": "l'attente de la fenêtre de tir",
   "Launch window: the ISS's orbit does not pass over this pad":
     "Fenêtre de tir : l'orbite de l'ISS ne passe pas au-dessus de ce pas de tir",
-  "Launch window to the ISS: lift-off in {0}, the count held at T−9 min until then":
-    "Fenêtre de tir vers l'ISS : décollage dans {0}, le compte attend à T−9 min",
+  "Launch window to the ISS: lift-off in {0}, the count held at {1} until then":
+    "Fenêtre de tir vers l'ISS : décollage dans {0}, le compte attend à {1}",
   "Countdown: held for the window to the ISS — it goes on by itself":
     "Compte à rebours : il attend la fenêtre vers l'ISS et repart tout seul",
   "Countdown: the window to the ISS has closed — recycle the count, or ask for the next one":
@@ -851,4 +851,20 @@ export default {
   "The ship backs away from Hubble on its thrusters": "La navette s'éloigne de Hubble sur ses propulseurs",
   "the whole flight by itself": "le vol tout automatique",
   "Back away from Hubble": "S'éloigner de Hubble",
+  // ---- the forward module emptied before the entry (N36)
+  "Forward RCS: the Space Shuttle's": "Propulseurs avant : propres à la navette spatiale",
+  "Forward RCS dump: ended, {0} kg left": "Vidange des propulseurs avant : finie, {0} kg restants",
+  "Forward RCS dump: off": "Vidange des propulseurs avant : coupée",
+  "Forward RCS dump: before the entry interface only": "Vidange des propulseurs avant : avant l'entrée dans l'atmosphère seulement",
+  "Forward RCS dump: armed": "Vidange des propulseurs avant : armée",
+  "Forward RCS dump: arm it first (ITEM 35)": "Vidange des propulseurs avant : à armer d'abord (ITEM 35)",
+  "Forward RCS dump: not while docked": "Vidange des propulseurs avant : pas amarrée",
+  "Forward RCS dump: too near — its jets would blow at it": "Vidange des propulseurs avant : trop près, ses jets souffleraient dessus",
+  "Forward RCS dump: the propellant is without limit here (Settings)":
+    "Vidange des propulseurs avant : les ergols sont illimités ici (Paramètres)",
+  "Forward RCS dump: its yaw thrusters, both sides at once": "Vidange des propulseurs avant : ses jets de lacet, des deux côtés à la fois",
+  "the forward RCS dump": "la vidange des propulseurs avant",
+  "its snare is opening": "son collet s'ouvre",
+  "its hand is still at Hubble's pin: « Release Hubble » backs it away":
+    "sa main est encore sur la goupille de Hubble : « Lâcher Hubble » la recule",
 } satisfies Record<string, string>;

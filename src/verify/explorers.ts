@@ -347,7 +347,7 @@ export const EXPLORERS: readonly ExplorerEntry[] = [
     file: "shuttle-dock-explore.test.ts",
     title:
       "La navette près de l'ISS : l'amarrage automatique, tout lâché, désamarrée, les portes de la soute, le maintien à poste, ses caméras, " +
-      "un autre appareil, du dernier mètre, de l'axe et de dessous (DCK-1…7)",
+      "un autre appareil, du dernier mètre, de l'axe et de dessous, la vidange des propulseurs avant (DCK-1…9)",
     lot: "N12",
     guards: [
       "src/controller/docking.ts",

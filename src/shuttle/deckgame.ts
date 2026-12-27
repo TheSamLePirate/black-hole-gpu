@@ -173,6 +173,8 @@ export interface ShuttleDeckGame {
     arm(side: "left" | "right"): boolean;
     setArm(side: "left" | "right", on: boolean): void;
     setEngines(e: Engines): void;
+    /** the forward module emptied before the entry (items 35 to 37) */
+    fwd(o: "arm" | "dump" | "off"): void;
     noYaw(): boolean;
     setNoYaw(off: boolean): void;
     dap(): Dap;
@@ -338,7 +340,7 @@ export function shuttleCall(g: ShuttleDeckGame, P: Props, c: NasalCall): boolean
   return true;
 }
 
-/** « ITEM n EXEC » on the computers' page of the phase: the deorbit's engines (1 both, 2 left, 3 right, 4 the thrusters); on orbit the
+/** « ITEM n EXEC » on the computers' page of the phase: the deorbit's engines (1 both, 2 left, 3 right, 4 the thrusters), the forward module emptied (35 armed, 36, 37 off); on orbit the
  *  manoeuvre started, the track (18, 19), cancelled (21). False: an illegal entry. */
 export function shuttleItem(g: ShuttleDeckGame, mode: number, n: number, page: DpsPage = "main", v?: number): boolean {
   if (page === "pdrs") return g.arm.item(n, v);
@@ -350,8 +352,10 @@ export function shuttleItem(g: ShuttleDeckGame, mode: number, n: number, page: D
   if ((page !== "main" && page !== "horiz") || v !== undefined) return false;
   if (mode >= 301 && mode <= 303) {
     const e = (["both", "left", "right", "rcs"] as const)[n - 1];
+    const f = (["arm", "dump", "off"] as const)[n - 35];
     if (e) g.prop.setEngines(e);
-    return !!e;
+    else if (f) g.prop.fwd(f);
+    return !!(e || f);
   }
   if (mode >= 200 && mode < 300 && (n === 18 || n === 19 || n === 21)) {
     g.prop.press(n === 21 ? "inrtl" : "auto");

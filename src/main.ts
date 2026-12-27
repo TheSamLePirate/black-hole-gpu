@@ -5770,6 +5770,7 @@ async function main() {
       arm: (side) => camera.shuttleProp.arm[side],
       setArm: (side, on) => panel.toast(camera.shuttleArm(side, on)),
       setEngines: (e) => panel.toast(camera.shuttleEngines(e)),
+      fwd: (o) => panel.toast(camera.shuttleFwd(o)),
       noYaw: () => camera.shuttleProp.noYaw,
       setNoYaw: (off) => panel.toast(camera.shuttleNoYaw(off)),
       dap: () => camera.shuttleProp.dap,
@@ -6606,7 +6607,14 @@ async function main() {
                 brake: camera.airBrake > 0,
                 chute: camera.shuttle.chute !== "stowed" && camera.shuttle.chute !== "gone",
                 ...(camera.shuttleReal()
-                  ? { prop: { engines: camera.shuttleProp.engines, dap: camera.shuttleProp.dap, mode: camera.shuttleDapMode() } }
+                  ? {
+                      prop: {
+                        engines: camera.shuttleProp.engines,
+                        dap: camera.shuttleProp.dap,
+                        mode: camera.shuttleDapMode(),
+                        fwd: camera.shuttleProp.fwd.dump,
+                      },
+                    }
                   : {}),
                 pad: camera.padNow(),
                 bail: !camera.ejection && !bailRefused(camera),
@@ -6664,6 +6672,10 @@ async function main() {
               : keyActions.airBrake(new KeyboardEvent("keydown")),
         shuttleEngines: (e) => say(camera.shuttleEngines(e)),
         shuttleDap: (b) => say(camera.shuttleDap(b)),
+        shuttleFwd: (on) => {
+          if (on && !camera.shuttleProp.fwd.arm) camera.shuttleFwd("arm");
+          say(camera.shuttleFwd(on ? "dump" : "off"));
+        },
         pad: (what, o) => say(camera.padDo(what, o)),
         bail: () => say(camera.eject()),
         arm: (what) => say(camera.armOrder(what)),

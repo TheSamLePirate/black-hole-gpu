@@ -1376,6 +1376,11 @@ export function gameTools(h: GameHost): Tool[] {
           enum: ["both", "left", "right", "rcs"],
           description: "Space Shuttle: the engines its burns use (its orbital engines, one of them, or its aft thrusters)",
         },
+        forwardDump: {
+          type: "boolean",
+          description:
+            "Space Shuttle: the forward thrusters' propellant burnt before the entry, through its yaw jets of both sides at once (some three minutes: its centre of gravity goes aft), or stopped",
+        },
         orbitalDap: {
           type: "string",
           enum: ["auto", "inrtl", "lvlh", "free", "a", "b", "pri", "alt", "vern", "lowz", "highz", "normz"],
@@ -1468,6 +1473,10 @@ export function gameTools(h: GameHost): Tool[] {
           if (out !== a.dragChute) told.push(camera.shuttleChuteToggle());
         }
         if (a.omsEngines !== undefined) told.push(camera.shuttleEngines(a.omsEngines as "both"));
+        if (a.forwardDump !== undefined) {
+          if (a.forwardDump && !camera.shuttleProp.fwd.arm) camera.shuttleFwd("arm");
+          told.push(camera.shuttleFwd(a.forwardDump ? "dump" : "off"));
+        }
         if (a.orbitalDap !== undefined) told.push(camera.shuttleDap(a.orbitalDap as "auto"));
         if (a.yawJets !== undefined) told.push(camera.shuttleNoYaw(!a.yawJets));
         if (a.speedBrakeThrottle !== undefined) {

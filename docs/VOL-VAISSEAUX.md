@@ -347,7 +347,7 @@ peu (orbite plus courte, plus rapide). D'où le rendez-vous planifié : un trans
   il reste sur l'axe quand la tête bouge. Distance = taille ÷ (angle × 0,01745) : les 109 m de la station couvrent 10° à 620 m. Un seul
   instrument pour deux places : l'interrupteur du panneau O19 l'amène à l'arrière, celui du panneau O1 à la vitre avant, dans l'axe du
   nez. Sur l'instrument : deux boutons pour la lumière, la glace pour le filtre de jour (`src/shuttle/sight.ts`).
-- **⇧8 — maintien à poste** : tenu immobile par rapport à la cible (à moins de 5 km).
+- **⇧8 — maintien à poste** : tenu immobile par rapport à la cible (à moins de 5 km). Amarré, il désamarre et recule de 30 m droit dans l'axe du port : 10 cm/s au départ, puis plus vite ; la navette tourne avec la station pendant ce temps.
 
 ![L'amarrage automatique à l'ISS : les 200 derniers mètres](progress/134_autodock.jpg)
 
@@ -416,7 +416,7 @@ la remise de gaz vole aux moteurs ; le train oublié ; l'Endurance (pas de boucl
 | Choix | D'où | Ce qu'elle fait |
 |---|---|---|
 | **Jusqu'en orbite** | au sol | le pas 39A, le compte depuis T−2 min 35, la montée, l'orbite arrondie |
-| **Jusqu'à l'ISS** | au sol ou en orbite | l'attente de la fenêtre et le décollage s'il le faut, le rendez-vous, l'amarrage |
+| **Jusqu'à l'ISS** | au sol ou en orbite | l'attente de la fenêtre, le compte repris à T−2 min 35 et le décollage s'il le faut, le rendez-vous, l'amarrage |
 | **Hubble en soute** | Hubble à moins de 250 m | l'approche, la saisie, le berceau |
 | **Relâcher Hubble** | Hubble tenu ou en soute | il est levé, lâché ; la navette recule de 40 m et range son bras |
 | **Rentrer et se poser** | en orbite, ou en plané | Hubble relâché ou désamarrage s'il le faut, le bras rangé, la rentrée, la piste, l'arrêt |
@@ -439,7 +439,7 @@ la remise de gaz vole aux moteurs ; le train oublié ; l'Endurance (pas de boucl
 
 **Au clavier** : comme les autres vaisseaux. **1 à 7** : les tenues. **Z** allume les moteurs, **X** les coupe. ⇧9 : translation.
 
-**Roue du vaisseau › Propulsion** : les moteurs qui poussent (les deux, un seul, les quatre propulseurs arrière), la rotation lente, les verniers, la
+**Roue du vaisseau › Navette › Propulsion** : les moteurs qui poussent (les deux, un seul, les quatre propulseurs arrière), la rotation lente, les verniers, la
 tenue sur l'horizon.
 
 **Dans le poste**
@@ -450,6 +450,10 @@ tenue sur l'horizon.
   boire une nacelle dans l'autre, ou les propulseurs dans les réservoirs des moteurs.
 - **Clavier** : `SPEC 23 PRO` montre les réservoirs, les vannes et les propulseurs qui tirent ; `RESUME` revient. Pendant l'attente de la désorbitation,
   `ITEM 2 EXEC` choisit le moteur gauche (1 : les deux, 3 : le droit, 4 : les propulseurs arrière).
+
+**Alléger le nez avant la rentrée** : roue › Navette › Propulsion › **Vider les propulseurs avant** (ou, sur la page DEORB MNVR, ITEM 35, 36, puis 37 pour arrêter).
+Les quatre propulseurs de lacet du nez brûlent des deux côtés à la fois : la navette ne bouge pas. Trois minutes pour une tonne ; le centre de gravité recule
+d'une vingtaine de centimètres. Les vrais équipages ne le font que si le centrage le demande. Impossible amarrée ou dans l'air.
 
 **Attention à la rentrée** : de Mach 25 à Mach 1, **seuls les propulseurs arrière tiennent le lacet**. Vides, la navette part en dérapage et se brise. Il en
 reste d'habitude 20 à 30 % à l'arrêt ; ne les gaspillez pas en orbite. **NO Y JET** (panneau de gauche) les coupe : à ne pas toucher au-dessus de Mach 3,5.
@@ -797,7 +801,7 @@ lâche avant la fin du compte, même ses moteurs à fond. Autour d'elle, quatre 
 - la **coiffe d'évent**, sur la pointe du réservoir : relevée à T−2 min 30 ;
 - le **bras d'évent d'hydrogène** : il tombe au décollage.
 
-**Y aller** : la scène « Kennedy : la navette sur le pas de tir 39A » de l'écran-titre, ou, la navette choisie, **roue du vaisseau › Pas de tir**.
+**Y aller** : la scène « Kennedy : la navette sur le pas de tir 39A » de l'écran-titre, ou, la navette choisie, **roue du vaisseau › Navette › Pas de tir**.
 Deux pas : **39A** et **39B**.
 
 **La carte du pas** montre l'horloge, la prochaine étape, et les touches :

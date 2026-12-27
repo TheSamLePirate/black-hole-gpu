@@ -219,9 +219,10 @@ export class Dps {
     this.put(38, 12, "    HA    HP");
     this.put(36, 13, `CUR ${d.orbit ? `${pad(d.orbit.ha, 5)} ${pad(d.orbit.hp, 5)}` : ""}`);
     this.put(36, 14, "TGT         11");
-    this.put(36, 17, "FWD RCS ARM 35");
-    this.put(40, 18, "DUMP  36");
-    this.put(40, 19, "OFF   37*");
+    const f = d.fwd;
+    this.put(36, 17, `FWD RCS ARM 35${f.arm ? "*" : ""}`);
+    this.put(40, 18, `DUMP  36${f.dump ? "*" : ""}`);
+    this.put(40, 19, `OFF   37${f.arm || f.dump ? "" : "*"}`);
   }
 
   /** the entry's trajectory: the relative speed against the way left (its five pages by the speed), the craft's mark on the drag's lines */

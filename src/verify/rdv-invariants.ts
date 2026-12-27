@@ -7,6 +7,7 @@
 //   DCK-5  held, it is on the port: its ring within a centimetre, its axis within a tenth of a degree;
 //   DCK-6  its cameras are only there with the station, each somewhere, its field a lens's;
 //   DCK-7  its tanks between empty and full; the autopilot near the station fires no thruster at it;
+//   DCK-9  its forward thrusters emptied (N36): armed first, never docked nor within 300 m of the station, never under another craft;
 //   DCK-8  its optical sight: lit on the one mount that holds it, its light between none and full; the eye it is given inside the cabin.
 import type { CameraController } from "../controls";
 import { canFilm, rdvDirect, sighting } from "../controller/rdvcine";
@@ -54,6 +55,13 @@ export function dockViolations(c: CameraController): { id: string; why: string }
     const o = c.cineOut;
     if (cam && (!o || ![...o.eye, ...o.aim, ...(o.up ?? [])].every(Number.isFinite))) say("DCK-6", `the camera « ${cam} » nowhere`);
     if (cam && !(c.cineFov !== null && c.cineFov >= 0.3 && c.cineFov <= 120)) say("DCK-6", `a field of ${c.cineFov}°`);
+  }
+  const E = c.shuttleProp.fwd;
+  if (E.dump) {
+    if (!E.arm) say("DCK-9", "its forward thrusters emptied, not armed");
+    if (!shuttle || c.docked || link) say("DCK-9", `its forward thrusters emptied, ${shuttle ? "docked" : `the ${fleet.active} flown`}`);
+    // (a metre a frame, at the fastest: the next frame stops it)
+    if (g && g.range < 295) say("DCK-9", `its forward thrusters emptied ${g.range.toFixed(0)} m from the station`);
   }
   const X = c.arm.sight;
   const lit = X.lit(true);

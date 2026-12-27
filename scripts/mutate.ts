@@ -1691,9 +1691,10 @@ const ORBITER_DOMAIN: Domain = {
 // (26 Dec 2026, docs/PLAN-NAVETTE-HELICOPTERES.md N12: the docking to the station)
 const SHUTTLE_DOCK_DOMAIN: Domain = {
   id: "shuttle-dock",
-  text: "the Shuttle's docking: shuttle/rendezvous.ts (rdvStart, rdvStep, rdvAttitude, roundRadius, pulsing), shuttle/rdv-cameras.ts rdvCut, shuttle/baylights.ts bayLamps, docking-guidance.ts (nominalDockClosing, dockContactIn), controller/docking.ts shuttleRendezvous",
+  text: "the Shuttle's docking: shuttle/rendezvous.ts (rdvStart, rdvStep, rdvAttitude, roundRadius, pulsing), shuttle/rdv-cameras.ts rdvCut, shuttle/baylights.ts bayLamps, docking-guidance.ts (nominalDockClosing, dockContactIn), controller/docking.ts shuttleRendezvous; controller/shuttleprop.ts (shuttleFwd, fwdNo)",
   threshold: 0.9,
   verify: [
+    ["bun", "test", "tests/shuttle-prop-flight.test.ts"],
     ["bun", "test", "tests/shuttle-docking.test.ts"],
     ["env", "DOCK_DEPTH=2", "bun", "test", "tests/verify/shuttle-dock-explore.test.ts"],
   ],
@@ -1706,6 +1707,8 @@ const SHUTTLE_DOCK_DOMAIN: Domain = {
     ...stepMutants(read, "src/shuttle/baylights.ts", "bayLamps"),
     ...["nominalDockClosing", "dockContactIn"].flatMap((f) => stepMutants(read, "src/docking-guidance.ts", f)),
     ...stepMutants(read, "src/controller/docking.ts", "shuttleRendezvous", { flips: false, words: /^this\.onPilotMessage/ }),
+    // (N36: its forward thrusters emptied)
+    ...["shuttleFwd", "fwdNo"].flatMap((f) => stepMutants(read, "src/controller/shuttleprop.ts", f, { flips: false })),
   ],
 };
 
@@ -2083,6 +2086,16 @@ function conclude(
   return score >= d.threshold;
 }
 
+// (its usage, nothing run: « --help » used to start the whole campaign)
+if (import.meta.main && process.argv.includes("--help")) {
+  console.log(
+    (await Bun.file(import.meta.path).text())
+      .split("\n")
+      .filter((l) => l.startsWith("//   bun "))
+      .join("\n"),
+  );
+  process.exit(0);
+}
 if (import.meta.main && process.argv.includes("--ids")) {
   // (the nightly CI's matrix, as JSON — .github/workflows/mutation.yml)
   console.log(JSON.stringify(nightlyJobs()));

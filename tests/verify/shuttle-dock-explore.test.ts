@@ -75,6 +75,7 @@ const ACTIONS: ExploreAction<World>[] = [
   { id: "bay:open", run: ({ c }) => void c.shuttleBaySet(true) },
   { id: "bay:shut", run: ({ c }) => void c.shuttleBaySet(false) },
   { id: "dap:normz", run: ({ c }) => void c.shuttleDap("normz") },
+  { id: "fwd:dump", run: ({ c }) => void (c.shuttleProp.fwd.arm || c.shuttleFwd("arm"), c.shuttleFwd("dump")) },
   { id: "film", run: ({ c }) => void dockFilm(c) },
   { id: "sight", run: ({ c }) => void sightLook(c, sighting(c) ? "off" : "aft") },
   { id: "switch:ranger", run: ({ c }) => void c.switchVessel("ranger") },
@@ -102,6 +103,7 @@ const key = ({ c }: World) => {
     c.shuttleProp.dap.z,
     dockFilmed(c) ? "film" : sighting(c) ? "sight" : "",
     c.undocking ? "off" : "",
+    c.shuttleProp.fwd.dump ? "dump" : c.shuttleProp.fwd.arm ? "armed" : "",
   ].join("|");
 };
 
@@ -143,6 +145,9 @@ describe("N12 — the Shuttle by the station, on the real controller", () => {
     w.c.shuttleProp.dap.z = "norm";
     expect(seen(w)).toContain("DCK-7");
     w.c.shuttleProp.dap.z = "low";
+    w.c.shuttleProp.fwd = { arm: true, dump: true };
+    expect(seen(w)).toContain("DCK-9");
+    w.c.shuttleProp.fwd = { arm: false, dump: false };
     D.rdv = { phase: "round", turned: 1, t: 0 };
     expect(seen(w)).toContain("DCK-4");
     D.rdv = null;

@@ -7,7 +7,7 @@ import type { CameraController } from "../controls";
 import { fleet } from "../fleet";
 import { t, tf } from "../i18n";
 import { ALOFT, type Placed } from "../shuttle/payload";
-import { bayFree, loadPlace } from "../shuttle/armdrive";
+import { atPin, bayFree, loadPlace } from "../shuttle/armdrive";
 import type { ArmOrder } from "./arm";
 
 export const AUTO_PLANS = ["orbit", "iss", "hubble", "letgo", "home"] as const;
@@ -87,11 +87,21 @@ const aloft = (p: Placed | null) => !!p && Math.hypot(...p.at.map((x, k) => x - 
 /** how far Hubble is from where the arm holds it over the bay [m] */
 const off = (p: Placed) => Math.hypot(...p.at.map((x, k) => x - ALOFT.at[k]!));
 
+/** A snare opened by hand: waited for, then the hand backed away from the pin — nothing else moves before —; null: neither. */
+function clears(c: CameraController): Stage | null {
+  const S = c.arm.state;
+  const say = t("Hubble let go");
+  if (S.task) return null;
+  if (S.load === "arm" && S.snareWant === 0) return { id: "open", say, busy: true };
+  return !c.arm.kept && atPin(S, c.arm.seen) ? armDoes(c, "release", say) : null;
+}
 /** Hubble taken: under it, the arm out, its pin, its berth. */
 function takes(c: CameraController): Stage {
   const S = c.arm.state;
   if (S.load === "berth" || (S.load === "arm" && S.latch === 1 && !S.task)) return doneNow();
   if (S.load === "none") return { id: "none", no: t("Hubble is not here: the scene « The Space Shuttle and Hubble » begins beside it") };
+  const first = clears(c);
+  if (first) return first;
   if (S.load === "arm") return armDoes(c, "berth", t("Hubble into the bay"));
   if (S.out < 1 || S.cradle < 1) return armDoes(c, "deploy", t("The arm out"));
   if (!c.arm.kept && !S.task) return armDoes(c, "approach", t("Under Hubble"));
@@ -106,6 +116,8 @@ function leaves(c: CameraController): Stage | null {
     if (S.out < 1 || S.cradle < 1) return armDoes(c, "deploy", t("The arm out"));
     return armDoes(c, "grapple", t("Hubble's pin"));
   }
+  const first = clears(c);
+  if (first) return first;
   if (S.load === "arm") {
     if (S.task) return armDoes(c, "raise", S.task.id === "release" ? t("Hubble let go") : t("Hubble up out of the bay"));
     return S.latch === 0 && aloft(loadPlace(S))
@@ -183,7 +195,19 @@ export function stageOf(c: CameraController, plan: AutoPlan): Stage {
   // (its guidance taken back in flight: the pilot's)
   if (c.shuttleAuto?.stage === "entry" && c.shuttleAuto.tries > 0 && inAir(c))
     return { id: "entry", no: t("it is in your hands"), lasting: true };
-  return { id: "entry", say, go: () => c.pilotAutoCmd("entry").said };
+  return {
+    id: "entry",
+    say,
+    go() {
+      // (the view about it, left wherever the climb or the station had it: gently back behind it, for the way down)
+      if (c.shuttleAuto?.tries === 1 && c.outsideView() === "around" && c.lastPose) {
+        const from = c.lastPose;
+        c.viewReset();
+        c.mountAnim = { from, t: 0 };
+      }
+      return c.pilotAutoCmd("entry").said;
+    },
+  };
 }
 
 const NAMES: Record<AutoPlan, () => string> = {

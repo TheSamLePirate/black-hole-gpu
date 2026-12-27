@@ -20,7 +20,8 @@ import { dockedFrame, VESSELS, VESSEL_IDS, type SpacecraftId, type VesselId } fr
 import { cross, dot, lin, sub } from "./math/vec3";
 import { GEARS } from "./gear";
 import { setGear } from "./landing";
-import { fullTanks, PROP_FULL, propLeft } from "./shuttle/propulsion";
+import { fullTanks, FWD_TANK, PROP_FULL, propLeft } from "./shuttle/propulsion";
+import { LOADS } from "./shuttle/rcs-data";
 import { type Piece, type Stack, withStack } from "./shuttle/stack";
 import { propellantKg, spentFor } from "./game/propellant";
 
@@ -397,7 +398,12 @@ export class Fleet {
       // (full: com; the tank's share burnt: the dry centre plus what is left at the tank)
       const comDry = prop > 0 ? lin(v.com, v.mass / dry, v.tank, -prop / dry) : v.com;
       const inTank = Math.max(m - dry, 0);
-      const com = prop > 0 ? lin(comDry, dry / m, v.tank, inTank / m) : v.com;
+      let com = prop > 0 ? lin(comDry, dry / m, v.tank, inTank / m) : v.com;
+      // (the Shuttle's forward module, seventeen metres before the others: its own place, full where the whole's centre is told)
+      if (id === "shuttle" && prop > 0) {
+        const full = LOADS.rcsF;
+        com = lin(com, 1, sub(FWD_TANK, v.tank), (this.shuttle.kg.rcsF - full) / m);
+      }
       return { m, com, k2: v.rg.map((r) => r * r) as Vec3 };
     };
     const me = piece(root);

@@ -31,7 +31,7 @@ describe.skipIf(!E2E)("the Shuttle by itself", () => {
       hash: `scene=${encodeURIComponent("Earth: the Space Shuttle and Hubble")}`,
       ...{ lang: "fr", width: 1440, height: 810, tiles: true },
     });
-    app.steps(["la roue", "Hubble en soute", "relâché", "arrêté"]);
+    app.steps(["la roue", "Hubble en soute", "relâché", "arrêté", "propulseurs avant"]);
     await app.waitFor(`__bh.camera.piloting && !!__bh.renderer.ship.meshes["shuttle"] && !!__bh.renderer.ship.meshes["hubble"]`, 60_000);
     await app.js(
       `(() => { __bh.freeze(true); Object.assign(__bh.settings, { dynamicResolution: false }); __bh.refresh(); __bh.step(1 / 30); return 1; })()`,
@@ -81,4 +81,26 @@ describe.skipIf(!E2E)("the Shuttle by itself", () => {
     expect(app.cdp.errors).toEqual([]);
     await app.stepDone("Hubble à 40 m");
   }, 180_000);
+
+  test("the forward thrusters emptied before the entry: the wheel's « Shuttle », four plumes at the nose, the tank going down", async () => {
+    await app.step("propulseurs avant");
+    // (Hubble taken away: its jets would blow at it)
+    expect(await app.js<string>(`(__bh.camera.shuttleFwd("arm"))`)).toMatch(/trop près/);
+    await app.js(`(__bh.camera.armFit("none"), __bh.step(1 / 30), 1)`);
+    await app.js(`(__bh.camera.shuttleFwd("arm"), __bh.camera.shuttleFwd("dump"), 1)`);
+    await until(`c.shuttleProp.levels.filter((x) => x === 1).length === 4`, 3);
+    await app.js(`(async () => { document.body.classList.add("hide-ui"); Object.assign(__bh.settings, { shipMount: "around" }); __bh.refresh(); __bh.camera.viewReset?.();
+      Object.assign(__bh.camera.outside, { yaw: 150, pitch: 18, dist: 45 }); for (let i = 0; i < 60; i++) { __bh.step(1 / 60); await new Promise((r) => requestAnimationFrame(r)); } return 1; })()`);
+    await app.shot(`${OUT}/6-vidange.png`);
+    await app.js(`(document.body.classList.remove("hide-ui"), __bh.camera.shuttleFwd("off"), 1)`);
+    await key("Tab", "Tab");
+    await app.waitFor(`document.querySelectorAll(".rw-label").length > 5`, 5000);
+    await app.shot(`${OUT}/7-roue.png`);
+    const words = await app.js<string[]>(`[...document.querySelectorAll(".rw-label")].map((e) => e.textContent)`);
+    expect([words.some((w) => /Navette/.test(w)), words.length <= 13]).toEqual([true, true]);
+    await key("Escape", "Escape");
+    await key("Tab", "Tab", "keyup");
+    expect(app.cdp.errors).toEqual([]);
+    await app.stepDone("quatre jets");
+  }, 60_000);
 });

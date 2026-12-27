@@ -77,6 +77,8 @@ export interface PadState {
 export interface PadWindow {
   t: number;
   ahead: number;
+  /** the count held for it this long before the lift-off [s] */
+  from: number;
 }
 export class Pads {
   at: Record<LaunchSiteId, PadState> = {
@@ -376,7 +378,7 @@ function countStep(this: CameraController, dt: number) {
   if (P.count.held === "window") return windowStep(this);
   // (the count off its window — the clock set elsewhere —: the next one waited for)
   if (P.window && P.count.running && Math.abs((P.window.t - this.nowTime()) * M_SECONDS + P.count.t) > WINDOW_OPEN)
-    return void this.onPilotMessage?.(this.padCount("station"));
+    return void this.onPilotMessage?.(this.padCount("station", P.window.from));
   const ran = P.count.running;
   const { count, passed } = stepCount(P.count, dt);
   P.count = count;
@@ -407,7 +409,7 @@ function countStep(this: CameraController, dt: number) {
 
 /** the count's start, where it waits for a window [s] */
 const WAITS_AT = SHUTTLE_COUNT[0]!.at;
-/** The next window to the station from the pad the Shuttle stands on, its lift-off `lead` seconds from now at the least. */
+/** The next window to the station from the pad the Shuttle stands on, its lift-off `lead` seconds from now at the least: its count held there. */
 export function padWindow(c: CameraController, lead = -WAITS_AT): PadWindow | null {
   if (!c.pads.on) return null;
   const F = frameOf(c.pads.on);
@@ -427,14 +429,14 @@ export function padWindow(c: CameraController, lead = -WAITS_AT): PadWindow | nu
     },
     lead,
   );
-  return w && { t: at(w.in), ahead: w.ahead };
+  return w && { t: at(w.in), ahead: w.ahead, from: lead };
 }
 /** The count held for its window: the time run on to it — by the hub, unless the pilot has the warp —, then the count on by itself, its
  *  lift-off on the window. A clock set elsewhere: the window looked for again. */
 function windowStep(c: CameraController) {
   const P = c.pads;
   const toLift = P.window ? (P.window.t - c.nowTime()) * M_SECONDS : Number.NaN;
-  const left = toLift + WAITS_AT;
+  const left = toLift - (P.window?.from ?? 0);
   const S = P.at[P.on!];
   // (the rotating tower closed about it meanwhile: rolled back in time, or waited for)
   if (left < 2 * PAD_TIMES.rss) S.goal = { ...S.goal, rss: 1 };
@@ -446,10 +448,11 @@ function windowStep(c: CameraController) {
     P.count = count;
     S.goal = { ...S.goal, ...goal };
     if (c.s.autoWarp) c.giveBackWarp(1 / M_SECONDS);
-    c.onRadio?.(`${t(SHUTTLE_COUNT[0]!.say!)}.`, "launch");
+    // (« T minus nine minutes and counting »: a count taken up later has its own words, each at its time)
+    if (toLift > -WAITS_AT - 30) c.onRadio?.(`${t(SHUTTLE_COUNT[0]!.say!)}.`, "launch");
     return;
   }
-  P.window = padWindow(c);
+  P.window = padWindow(c, P.window?.from);
   if (!P.window) P.count = holdCount(P.count!);
 }
 
@@ -567,17 +570,19 @@ function padCount(this: CameraController, action: string, from = 540): string {
   // (to the station: the count held at its start until the pad comes into its orbit's plane)
   if (action === "station") {
     if (S.pose.rss < 1) return t("Countdown: the rotating tower must be rolled back first");
-    const w = padWindow(this);
+    const lead = Math.min(Math.max(from, -COUNT_LATEST), -WAITS_AT);
+    const w = padWindow(this, lead);
     if (!w) return t("Launch window: the ISS's orbit does not pass over this pad");
-    P.count = holdCount(startCount(SHUTTLE_COUNT, WAITS_AT).count, "window");
+    P.count = holdCount(startCount(SHUTTLE_COUNT, -lead).count, "window");
     P.window = w;
     P.lean = 0;
     fleet.stack = null;
     S.pose = { ...PAD_CLOSED, rss: 1 };
     S.goal = { ...S.pose };
     return tf(
-      "Launch window to the ISS: lift-off in {0}, the count held at T−9 min until then",
+      "Launch window to the ISS: lift-off in {0}, the count held at {1} until then",
       lapseOf((w.t - this.nowTime()) * M_SECONDS),
+      countClock(-lead),
     );
   }
   if (!P.count) return t("Countdown: none under way");

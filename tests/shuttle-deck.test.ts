@@ -73,6 +73,7 @@ function game() {
     arms: { left: true, right: true },
     engines: "both" as Engines,
     noYaw: false,
+    fwd: "off" as "arm" | "dump" | "off",
     d: newDap(),
     m: "inrtl" as "auto" | "inrtl" | "lvlh" | "free",
     pressed: [] as DapButton[],
@@ -84,6 +85,7 @@ function game() {
       arm: (side: "left" | "right") => g.arms[side],
       setArm: (side: "left" | "right", on: boolean) => void (g.arms[side] = on),
       setEngines: (e: Engines) => void (g.engines = e),
+      fwd: (o: "arm" | "dump" | "off") => void (g.fwd = o),
       noYaw: () => g.noYaw,
       setNoYaw: (off: boolean) => void (g.noYaw = off),
       dap: () => g.d,
@@ -780,6 +782,16 @@ describe("its propulsion's panels", () => {
       expect(item(301, n)).toEqual({ page: "main", pad: "", message: "" });
       expect(g.engines).toBe(e);
     }
+    // (the forward module emptied: armed, begun, stopped — the deorbit's page alone)
+    for (const [n, o] of [
+      ["35", "arm"],
+      ["36", "dump"],
+      ["37", "off"],
+    ] as const) {
+      expect(item(303, n).message).toBe("");
+      expect(g.fwd).toBe(o);
+    }
+    expect(item(201, "36").message).toBe("ILLEGAL ENTRY");
     expect(item(301, "9").message).toBe("ILLEGAL ENTRY");
     expect(item(201, "18").message).toBe("");
     expect(item(201, "21").message).toBe("");

@@ -20,6 +20,7 @@ import {
   type Engines,
   entryJets,
   feedOf,
+  FWD_YAW,
   gives,
   newDap,
   RCS,
@@ -49,6 +50,8 @@ export class ShuttleProp {
   inter = false;
   engines: Engines = "both";
   arm = { left: true, right: true };
+  /** the forward module's propellant burnt before the entry (« FWD RCS », items 35 to 37): armed, under way */
+  fwd = { arm: false, dump: false };
   dap: Dap = newDap();
   /** the entry's yaw jets shut off by the crew (panel L2, « NO Y JET ») */
   noYaw = false;
@@ -151,6 +154,7 @@ declare module "../controls" {
     tankNow: typeof tankNow;
     /** the engines a burn uses (both, one, the aft thrusters); each armed or not; a valve; a button of the orbital autopilot: what is said */
     shuttleEngines(e: Engines): string;
+    shuttleFwd: typeof shuttleFwd;
     shuttleArm(side: "left" | "right", on: boolean): string;
     shuttleValve(id: string, open: boolean): string;
     shuttleDap(button: DapButton): string;
@@ -281,11 +285,12 @@ function shuttlePropInput(this: CameraController, W: PropFrame, inp: PilotInput,
   return real;
 }
 
-/** The orbit's own turn while the attitude is held on the horizon (home, rad per M), beside the pilot's rates; null: not held so. */
+/** The orbit's own turn while the attitude is held on the horizon (home, rad per M), beside the pilot's rates; null: not held so. (Keeping
+ *  station too: a station turns with its orbit; the Shuttle held on the stars beside it swept its ring, ten metres over its middle, aside.) */
 export function shuttleRound(c: CameraController): V3 | null {
   const A = c.shuttleProp.dap;
   const P = c.pilot;
-  if (!A.lvlh || !P.sas || P.hold !== "none" || (P.auto !== "none" && !P.assist)) return null;
+  if (!A.lvlh || !P.sas || P.hold !== "none" || (P.auto !== "none" && P.auto !== "keep" && !P.assist)) return null;
   const nav = c.ourNav(cameraFrame(c.s));
   if (!nav || nav.ref === "sun") return null;
   const B = ourState(nav.ref, nav.t);
@@ -360,6 +365,18 @@ function shuttlePropEnd(this: CameraController, W: PropFrame, out: FlightOutput,
   if (P.burn.lit.left) L[0] = lit;
   if (P.burn.lit.right) L[1] = lit;
   for (const j of P.burn.lit.jets) push[j] = push[j]! + lit;
+  // (the forward module emptied: its yaw jets of both sides at once — above the entry interface only, until it is empty)
+  if (P.fwd.dump) {
+    const alive = FWD_YAW.map((j) => !!feedOf(T, P.live(), RCS[j]!));
+    // (in pairs, or it would turn the ship)
+    const pairs = [alive[0]! && alive[1]!, alive[2]! && alive[3]!];
+    if (!(pairs[0] || pairs[1]) || fwdNo(this)) this.shuttleFwd("off");
+    else {
+      FWD_YAW.forEach((j, i) => pairs[i >> 1] && (push[j] = 1));
+      // (they push nothing together, yet they burn: their plumes drawn, their noise heard)
+      F.rcs = 1;
+    }
+  }
   for (let j = 0; j < RCS.length; j++) L[2 + j] = Math.min(turn[j]! + push[j]!, 1);
   if (sec > 0) {
     // (what is left beside: given to the craft's acceleration, a turn's impulse over the frame's flight time)
@@ -412,6 +429,41 @@ function shuttleEngines(this: CameraController, e: Engines): string {
     right: t("Burns: the right orbital engine"),
     rcs: t("Burns: the four aft thrusters"),
   }[e];
+}
+/** past this pressure of the air [Pa] the entry's own thrusters have it, all aft; nothing nearer than this to blow at [m] */
+const FWD = { q: 20, station: 300, hubble: 60 } as const;
+/** Why the forward module cannot be emptied now: before the entry interface only, held by nothing, the station and Hubble well away. */
+function fwdNo(c: CameraController): string | null {
+  if (c.ascent || c.pads.on || c.ourLanded || c.rolling || (c.airFlight.last?.out.q ?? 0) > FWD.q)
+    return t("Forward RCS dump: before the entry interface only");
+  if (c.docked || fleet.links.some((l) => l.a === "shuttle" || l.b === "shuttle")) return t("Forward RCS dump: not while docked");
+  const H = c.arm.seen;
+  if ((c.dockInfo && c.dockInfo.range < FWD.station) || (H && Math.hypot(...H.at) < FWD.hubble))
+    return t("Forward RCS dump: too near — its jets would blow at it");
+  return null;
+}
+/** The forward module's propellant burnt before the entry: armed (again: not), begun, stopped. What to say. */
+function shuttleFwd(this: CameraController, o: "arm" | "dump" | "off"): string {
+  if (fleet.active !== "shuttle") return t("Forward RCS: the Space Shuttle's");
+  const F = this.shuttleProp.fwd;
+  if (o === "off") {
+    const was = F.dump;
+    F.arm = F.dump = false;
+    const said = was ? tf("Forward RCS dump: ended, {0} kg left", Math.round(fleet.shuttle.kg.rcsF)) : t("Forward RCS dump: off");
+    if (was) this.onPilotMessage?.(said);
+    return said;
+  }
+  const no = fwdNo(this);
+  if (no) return no;
+  if (o === "arm") {
+    F.arm = !F.arm;
+    if (!F.arm) F.dump = false;
+    return F.arm ? t("Forward RCS dump: armed") : t("Forward RCS dump: off");
+  }
+  if (!F.arm) return t("Forward RCS dump: arm it first (ITEM 35)");
+  if (!fuelOn(this.s) || this.s.spaceInfinitePropellant) return t("Forward RCS dump: the propellant is without limit here (Settings)");
+  F.dump = true;
+  return t("Forward RCS dump: its yaw thrusters, both sides at once");
 }
 function shuttleArm(this: CameraController, side: "left" | "right", on: boolean): string {
   if (fleet.active !== "shuttle") return t("OMS: the Space Shuttle's");
@@ -537,6 +589,7 @@ export function installShuttleProp(C: { prototype: CameraController }) {
     shuttleReal,
     tankNow,
     shuttleEngines,
+    shuttleFwd,
     shuttleArm,
     shuttleValve,
     shuttleDap,

@@ -38,6 +38,8 @@ const by = (start: "beside" | "held" | "berthed" | "stowed" | "empty") => (): Wo
       for (let i = 0; i < sec / dt - 1e-6; i++) {
         const before: ArmBefore = armBefore(c);
         f.step(dt);
+        // (« home » told as far as its entry: the deorbit is another explorer's, and a day of flight)
+        if (c.shuttleAuto?.stage === "entry") c.releaseFlight();
         for (const v of armViolations(c, before)) if (!w.seen.some((x) => x.id === v.id)) w.seen.push(v);
         if (until?.()) return;
       }

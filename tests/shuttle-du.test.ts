@@ -118,6 +118,7 @@ const base = (): MedsData => ({
   phase: "",
   orbit: { ha: 184, hp: 183 },
   burn: null,
+  fwd: { arm: false, dump: false },
   ...(() => {
     const systems = freshOrbiter();
     const P = power(systems, "orbit");

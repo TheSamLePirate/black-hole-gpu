@@ -3,6 +3,18 @@
 Problèmes constatés, pas encore réglés. Chaque entrée : la date (UTC), ce qui est mesuré ou observé et sa source, la cause
 connue ou supposée, la piste. Une entrée réglée est barrée avec le commit qui la règle, pas effacée.
 
+## Vus d'orbite la nuit, les petits nuages sont un semis gris sans relief (relevé le 27 décembre 2026, e2e `shuttle-auto-flight`, M1 Max)
+
+**Observé** : côté nuit, sans Lune ni ville dessous, la nappe de petits nuages se lit comme un grain gris uni sur fond noir, net au
+bord et plat dedans ; plus visible quand la cabine sombre fait monter l'exposition, et dans la première image après une coupe.
+Immobile avec la Terre : ce n'est pas un bruit de calcul (les cibles de nuages sont en `rgba32float`, l'image reste la même après 60
+images tenues), et le lissage temporel l'adoucit sans l'effacer.
+
+**Cause supposée** (non vérifiée) : éclairé par le seul ciel de nuit, un nuage épais rend partout la même lumière ; ses bords, creusés
+à l'échelle du pixel, n'ont pas de demi-teinte.
+
+**Piste** : d'orbite, une couverture filtrée à la taille du pixel (l'érosion fine fondue en opacité moyenne) avant le seuil de densité.
+
 ## Un scan de drone vu de près scintille sur son feuillage, image fixe (relevé le 12 décembre 2026, e2e `drone-scan`, ce Mac)
 
 **Mesuré** (M1 Max, sans fenêtre ; un vrai scan d'ODM recalé sur le LiDAR HD, 81 596 triangles à son niveau dessiné, l'œil 1,7 m au

@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 27 déc. 20:20 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 27 déc. 22:55 UTC)
 
 **Navette spatiale (25 déc., dans `main` depuis le 27 déc.)** — l'orbiteur est dans le jeu et à l'écran-titre : en orbite, soute ouverte ou
 fermée, et il **plane de Mach 2,5 à l'arrêt** avec une aérodynamique tirée des essais en soufflerie de la NASA (Edwards, KSC ; parachute). Elle **revient
@@ -353,6 +353,46 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2026-12-27 22:55 UTC — Du pas de tir à l'ISS et retour, regardé en deux choix : trois défauts que les tests sans image ne voyaient pas (N37) (§7, §19)
+
+- Contribution à la destination : le parcours complet (§19) joué et regardé d'un bout à l'autre, sans une touche entre deux choix.
+- Réalisé : nouvel e2e `shuttle-auto-flight` (une image par étape). Il a trouvé, puis vu corrigés :
+  - la navette désamarrée partait en biais et se coinçait contre la station : elle recule droit dans l'axe du port, doucement puis plus vite, en tournant avec
+    la station (`src/controller/stationkeep.ts` `backOff`, `src/controller/shuttleprop.ts` `shuttleRound`) — 13 cm d'écart au lieu de 1 m ;
+  - l'atterrissage se voyait de sous la piste, à l'envers : la vue gardait l'angle de la fin de la montée, 140 m sous le ventre. Une vue « autour » ne passe plus
+    jamais sous le sol, pour tous les appareils (`src/controller/piloting.ts` `eyeOverGround`, à 2,5 m au moins) ; dans l'air ou au sol, elle ne vise plus un objet de
+    l'espace (`awayFromAir`) ; et la caméra revient d'elle-même derrière la navette au début du retour ;
+  - neuf minutes de compte à attendre : le programme le reprend à T−2 min 35 sur la fenêtre (`src/controller/launchpad.ts`, `padDo("station", { from })`) — décollage
+    à 3 min 18 du choix au lieu de 9 min 43.
+- Aussi : `--help` de `scripts/mutate.ts` et de `scripts/explore.ts` dit l'usage au lieu de tout lancer.
+- Preuves : `tests/shuttle-docking.test.ts` (recul dans l'axe), `tests/shuttle-auto.test.ts` (les deux choix, compte, recul, caméra), `tests/shuttle-mission.test.ts` (compte
+  repris à 155 s), PAD-11 ; e2e `shuttle-auto-flight` sur le M1 Max.
+- Limites / transitions restantes : vus d'orbite la nuit, les petits nuages font un grain gris (`docs/PROBLEMES-A-REGLER.md`) ; elle se pose sur la première piste possible.
+- Suite : le bras qui fléchit ; les domaines de mutation encore sous 90 % (appareils, combat, salons).
+
+### 2026-12-27 21:45 UTC — Le bras et Hubble : la main dégagée avant tout mouvement ; la CI de N35 réparée (§7, §19)
+
+- Contribution à la destination : une mécanique qui tient quand le joueur et le programme se passent la main (§19) ; `main` déployable.
+- Diagnostic : la CI de N35 (`723a07b62`) a échoué sur `shuttle-arm-explore`, rien n'a été mis en ligne. Deux causes : Hubble pris puis relâché par le joueur, le programme
+  « Hubble en soute » partait pendant que les câbles de la main s'ouvraient encore et poussait le bras 20 cm dans le télescope (ARM-2) ; un parcours de l'explorateur
+  volait toute la rentrée (445 s, au-delà de sa limite).
+- Réalisé : `src/shuttle/armdrive.ts` (`atPin` ; prise, pose et mise en place refusées tant que la main s'ouvre ; « relâcher » recule la main d'un Hubble déjà libre),
+  `src/controller/arm.ts` (ni approche ni départ la main sur l'ergot, avec la raison dite), `src/controller/shuttleauto.ts` (`clears` : le programme attend puis dégage la main).
+  Les quatre jets de la vidange avant sont maintenant dessinés et s'entendent : ils ne l'étaient pas, leurs poussées s'annulant (`src/controller/shuttleprop.ts`).
+- Preuves : `tests/shuttle-auto.test.ts` (le passage de main rejoué), `tests/shuttle-auto-stages.test.ts`, `shuttle-arm-explore` ; e2e `shuttle-auto` 3 sur 3 (M1 Max), les
+  jets vus sur l'image.
+- Suite : le bras qui fléchit ; les domaines de mutation encore sous 90 % (appareils, combat, salons).
+
+### 2026-12-27 21:15 UTC — La vidange des propulseurs avant, la roue de la navette allégée (N36) (§7, §19)
+
+- Contribution à la destination : un poste dont les commandes agissent, une physique de masse à sa place, une interface lisible (§19).
+- Réalisé : `src/controller/shuttleprop.ts` (`shuttleFwd`, lignes 35 à 37 de la page DEORB MNVR), `src/fleet.ts` (le réservoir avant pèse à sa vraie place),
+  la roue (Propulsion, Pas de tir et Bras robotique sous « Navette » : 13 secteurs au lieu de 15 en orbite), TARS `forwardDump`, FR et EN.
+- Preuves : `tests/shuttle-prop-flight.test.ts` (5,6 kg/s, aucun mouvement, centre de gravité 15 à 30 cm en arrière, arrêt à sec), `tests/shuttle-deck.test.ts`,
+  `tests/spacepad.test.ts`, DCK-9 dans `shuttle-dock-explore` avec son témoin. Source : manuel d'équipage de la NASA (OI-28), chapitre des propulseurs.
+- Limites / transitions restantes : le mécanicien de bord ne vide pas de lui-même, le manuel ne le demande que si le centrage l'exige.
+- Suite : le bras qui fléchit ; les domaines de mutation encore sous 90 % (appareils, combat, salons).
+
 ### 2026-12-27 20:20 UTC — La navette, tout automatique en un choix (N35) (§7, §19)
 
 - Contribution à la destination : l'expérience complète (§19) — la mission la plus longue du jeu accessible sans rien savoir du pilotage — par les mêmes
@@ -365,7 +405,7 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
   `shuttle-arm-explore` avec son témoin, domaine de mutation `shuttle-auto` (score : `docs/progress/verification/mutation-shuttle-auto.json`). Ces preuves ont trouvé deux défauts, corrigés :
   un rebond sur la piste pris pour une reprise en main, un ordre du joueur au bras défait par le programme ; e2e `shuttle-auto` 2 sur 2 dans le jeu (M1 Max).
 - Limites / transitions restantes : le programme « à l'ISS » est volé en test, pas filmé de bout en bout dans le jeu par cet enchaîneur ; il se pose sur la première piste
-  possible, pas toujours en Amérique ; la roue de la navette a quatorze secteurs, c'est beaucoup.
+  possible, pas toujours en Amérique ; la roue de la navette a quinze secteurs, c'est beaucoup.
 - Suite : la vidange des propulseurs avant, le bras qui fléchit, les domaines de mutation encore sous 90 % (appareils, combat, salons, gardes).
 
 ### 2026-12-27 19:55 UTC — Les hélicoptères faciles à piloter (H9) ; la navette se recale sur les étoiles (N34) (§7, §19)

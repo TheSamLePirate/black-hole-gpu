@@ -299,6 +299,11 @@ export const fullTanks = (): Tanks => ({
   gas: Object.fromEntries(TANKS.map((k) => [k, BLOWDOWN * LOADS[k]])) as Record<TankId, number>,
 });
 export const PROP_FULL = Object.values(LOADS).reduce((a, b) => a + b, 0);
+/** the forward module's tanks, in the ship's frame [m] (between its bulkheads, STA 327 to 378 — under its yaw jets) */
+export const FWD_TANK: V3 = toShip([350, 0, 365]);
+/** The forward module's four yaw thrusters: both sides together they push nothing and turn nothing. Its propellant left is burnt through them
+ *  before the entry, when the centre of gravity asks it (Shuttle Crew Operations Manual, « Reaction control system »). */
+export const FWD_YAW: readonly number[] = ["F1L", "F2R", "F3L", "F4R"].map((id) => RCS.findIndex((j) => j.id === id));
 export const propLeft = (T: Tanks) => TANKS.reduce((a, k) => a + T.kg[k], 0);
 
 /** The valves shut or open by the crew, by FlightGear's names (« rcs/mfold-left-rcs-valve-1 »); not there: as the flight sets them —

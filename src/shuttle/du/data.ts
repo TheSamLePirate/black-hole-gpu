@@ -81,6 +81,8 @@ export interface MedsData {
   tanks: Record<TankId, ReturnType<typeof gaugeOf>>;
   pc: [number, number];
   engines: Engines;
+  /** the forward module emptied: armed, under way */
+  fwd: { arm: boolean; dump: boolean };
   firing: string[];
   manifolds: Record<"fwd" | "left" | "right", boolean[]>;
   throttle: number;
@@ -422,6 +424,7 @@ export function medsData(
     tanks: Object.fromEntries(TANKS.map((k) => [k, gaugeOf(fleet.shuttle, prop.valves, k)])) as MedsData["tanks"],
     pc: [prop.levels[0]! * 104, prop.levels[1]! * 104],
     engines: prop.engines,
+    fwd: { ...prop.fwd },
     firing: RCS.filter((_, i) => prop.levels[2 + i]! > 0.001).map((j) => j.id),
     manifolds: Object.fromEntries(
       (["fwd", "left", "right"] as const).map((m) => [

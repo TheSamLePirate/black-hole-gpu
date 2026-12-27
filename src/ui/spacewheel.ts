@@ -38,7 +38,7 @@ export interface SpaceWheelState {
     bay: boolean;
     brake: boolean;
     chute: boolean;
-    prop?: { engines: Engines; dap: Dap; mode: string };
+    prop?: { engines: Engines; dap: Dap; mode: string; fwd?: boolean };
     pad?: PadNow;
     /** the crew may bail out now (controller/bailout.ts) */
     bail?: boolean;
@@ -95,6 +95,8 @@ export interface SpaceWheelActions {
   shuttleEngines?(e: Engines): void;
   bail?(): void;
   shuttleDap?(b: DapButton): void;
+  /** its forward module emptied before the entry, or stopped */
+  shuttleFwd?(on: boolean): void;
   /** its launch pad: set on it, its count, its towers and arms (controller/launchpad.ts padDo) */
   pad?(what: PadDo, o?: { pad?: string; from?: number }): void;
   /** the whole of it by itself (controller/shuttleauto.ts) */
@@ -243,6 +245,79 @@ export function spaceWheel(S: SpaceWheelState, A: SpaceWheelActions): WheelItem[
     ...(hint ? { hint: { fr: hint[0], en: hint[1] } } : {}),
   });
   const endurance = S.vessel === "endurance";
+  const own: WheelItem[] = [
+    // (the Space Shuttle's propulsion: which engines burn, its orbital autopilot — panels C3 and A6)
+    ...(S.shuttle?.prop && A.shuttleEngines && A.shuttleDap
+      ? [
+          {
+            label: { fr: "Propulsion", en: "Propulsion" },
+            hint: { fr: "Moteurs orbitaux, propulseurs", en: "Orbital engines, thrusters" },
+            on: S.shuttle.prop.engines !== "both" || S.shuttle.prop.dap.set === "B" || S.shuttle.prop.dap.jets !== "pri",
+            sub: [
+              ...(
+                [
+                  ["both", "Deux moteurs OMS", "Both OMS engines"],
+                  ["left", "OMS gauche", "Left OMS"],
+                  ["right", "OMS droit", "Right OMS"],
+                  ["rcs", "Propulseurs arrière", "Aft thrusters"],
+                ] as const
+              ).map(([e, fr, en]) => ({ label: { fr, en }, on: S.shuttle!.prop!.engines === e, run: () => A.shuttleEngines!(e) })),
+              {
+                label: { fr: "Rotation lente (DAP B)", en: "Slow turns (DAP B)" },
+                hint: { fr: "0,5°/s au lieu de 2°/s", en: "0.5°/s instead of 2°/s" },
+                on: S.shuttle.prop.dap.set === "B",
+                run: () => A.shuttleDap!(S.shuttle!.prop!.dap.set === "B" ? "a" : "b"),
+              },
+              {
+                label: { fr: "Verniers", en: "Verniers" },
+                hint: { fr: "Six petits propulseurs : orientation fine", en: "Six small thrusters: fine pointing" },
+                on: S.shuttle.prop.dap.jets === "vern",
+                run: () => A.shuttleDap!(S.shuttle!.prop!.dap.jets === "vern" ? "pri" : "vern"),
+              },
+              {
+                label: { fr: "Tenue sur l'horizon", en: "Horizon hold (LVLH)" },
+                on: S.shuttle.prop.mode === "lvlh",
+                run: () => A.shuttleDap!(S.shuttle!.prop!.mode === "lvlh" ? "inrtl" : "lvlh"),
+              },
+              ...(S.shuttle.prop.fwd !== undefined && A.shuttleFwd
+                ? [
+                    {
+                      label: { fr: "Vider les propulseurs avant", en: "Empty the forward thrusters" },
+                      hint: { fr: "Avant la rentrée : le nez s'allège", en: "Before the entry: a lighter nose" },
+                      on: S.shuttle.prop.fwd,
+                      run: () => A.shuttleFwd!(!S.shuttle!.prop!.fwd),
+                    },
+                  ]
+                : []),
+            ],
+          },
+        ]
+      : []),
+    // (its launch pads: set on one; on it, the count and the towers — the pad's card's own orders, ui/padcard.ts)
+    ...(S.shuttle?.pad && A.pad
+      ? [
+          {
+            label: { fr: "Pas de tir", en: "Launch pad" },
+            hint: S.shuttle.pad.on
+              ? { fr: "Compte à rebours, tours et bras", en: "Countdown, towers and arms" }
+              : { fr: "La navette sur 39A ou 39B", en: "The Shuttle on 39A or 39B" },
+            on: !!S.shuttle.pad.on,
+            sub: padWheel(S.shuttle.pad, A.pad),
+          },
+        ]
+      : []),
+    // (its arm: the card's own orders, ui/armcard.ts)
+    ...(S.shuttle?.arm && A.arm && A.armView && !S.shuttle.pad?.on
+      ? [
+          {
+            label: { fr: "Bras robotique", en: "Robot arm" },
+            hint: { fr: "Hubble, la soute", en: "Hubble, the payload bay" },
+            on: !S.shuttle.arm.stowed,
+            sub: armWheel(S.shuttle.arm, A.arm, A.armView),
+          },
+        ]
+      : []),
+  ];
   const self = S.shuttle?.itself;
   const items: WheelItem[] = [
     // (the Shuttle's whole flights, one choice each: first)
@@ -323,67 +398,8 @@ export function spaceWheel(S: SpaceWheelState, A: SpaceWheelActions): WheelItem[
           : []),
       ],
     },
-    // (the Space Shuttle's propulsion: which engines burn, its orbital autopilot — panels C3 and A6)
-    ...(S.shuttle?.prop && A.shuttleEngines && A.shuttleDap
-      ? [
-          {
-            label: { fr: "Propulsion", en: "Propulsion" },
-            hint: { fr: "Moteurs orbitaux, propulseurs", en: "Orbital engines, thrusters" },
-            on: S.shuttle.prop.engines !== "both" || S.shuttle.prop.dap.set === "B" || S.shuttle.prop.dap.jets !== "pri",
-            sub: [
-              ...(
-                [
-                  ["both", "Deux moteurs OMS", "Both OMS engines"],
-                  ["left", "OMS gauche", "Left OMS"],
-                  ["right", "OMS droit", "Right OMS"],
-                  ["rcs", "Propulseurs arrière", "Aft thrusters"],
-                ] as const
-              ).map(([e, fr, en]) => ({ label: { fr, en }, on: S.shuttle!.prop!.engines === e, run: () => A.shuttleEngines!(e) })),
-              {
-                label: { fr: "Rotation lente (DAP B)", en: "Slow turns (DAP B)" },
-                hint: { fr: "0,5°/s au lieu de 2°/s", en: "0.5°/s instead of 2°/s" },
-                on: S.shuttle.prop.dap.set === "B",
-                run: () => A.shuttleDap!(S.shuttle!.prop!.dap.set === "B" ? "a" : "b"),
-              },
-              {
-                label: { fr: "Verniers", en: "Verniers" },
-                hint: { fr: "Six petits propulseurs : orientation fine", en: "Six small thrusters: fine pointing" },
-                on: S.shuttle.prop.dap.jets === "vern",
-                run: () => A.shuttleDap!(S.shuttle!.prop!.dap.jets === "vern" ? "pri" : "vern"),
-              },
-              {
-                label: { fr: "Tenue sur l'horizon", en: "Horizon hold (LVLH)" },
-                on: S.shuttle.prop.mode === "lvlh",
-                run: () => A.shuttleDap!(S.shuttle!.prop!.mode === "lvlh" ? "inrtl" : "lvlh"),
-              },
-            ],
-          },
-        ]
-      : []),
-    // (its launch pads: set on one; on it, the count and the towers — the pad's card's own orders, ui/padcard.ts)
-    ...(S.shuttle?.pad && A.pad
-      ? [
-          {
-            label: { fr: "Pas de tir", en: "Launch pad" },
-            hint: S.shuttle.pad.on
-              ? { fr: "Compte à rebours, tours et bras", en: "Countdown, towers and arms" }
-              : { fr: "La navette sur 39A ou 39B", en: "The Shuttle on 39A or 39B" },
-            on: !!S.shuttle.pad.on,
-            sub: padWheel(S.shuttle.pad, A.pad),
-          },
-        ]
-      : []),
-    // (its arm: the card's own orders, ui/armcard.ts)
-    ...(S.shuttle?.arm && A.arm && A.armView && !S.shuttle.pad?.on
-      ? [
-          {
-            label: { fr: "Bras robotique", en: "Robot arm" },
-            hint: { fr: "Hubble, la soute", en: "Hubble, the payload bay" },
-            on: !S.shuttle.arm.stowed,
-            sub: armWheel(S.shuttle.arm, A.arm, A.armView),
-          },
-        ]
-      : []),
+    // (the Shuttle's own: its propulsion, its pads, its arm — one sector for the three: fourteen were too many to read)
+    ...(own.length ? [{ label: { fr: "Navette", en: "Shuttle" }, on: own.some((x) => x.on), sub: own } satisfies WheelItem] : []),
     // (its crew's way out, under 9 km: the same handle as the F-35's ejection)
     ...(S.shuttle?.bail && A.bail
       ? [

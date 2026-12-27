@@ -14,6 +14,7 @@ import type { PilotInput } from "../pilot";
 import type { Renderer } from "../renderer";
 import { ARM, add, type ArmPose, cross, dot, type Joints, len, type M3, porOf, spin, type V3 } from "../shuttle/arm";
 import {
+  atPin,
   type ArmEvent,
   type ArmHand,
   type ArmMode,
@@ -122,6 +123,8 @@ const WHY: Record<string, () => string> = {
   stowed: () => t("it is stowed already"),
   holding: () => t("it holds Hubble"),
   nothing: () => t("nothing to take"),
+  opening: () => t("its snare is opening"),
+  close: () => t("its hand is still at Hubble's pin: « Release Hubble » backs it away"),
   moving: () => t("it is moving: wait for its end"),
   far: () => t("Hubble is out of its reach: bring the ship nearer"),
   empty: () => t("it holds nothing"),
@@ -385,6 +388,7 @@ function armOrder(this: CameraController, o: ArmOrder): string {
       const p = S.load === "free" ? freeOnShip(this) : null;
       if (!p || len(p.at) > 250) return t("Backing away: from Hubble let go, within 250 m");
       if (S.task) return tf("Arm: {0}", armWhy("moving"));
+      if (atPin(S, p)) return tf("Arm: {0}", armWhy("close"));
       approachOff(A);
       this.shuttleProp.dap.lvlh = true;
       this.pilot.setHold("none");
@@ -398,6 +402,7 @@ function armOrder(this: CameraController, o: ArmOrder): string {
       }
       const p = S.load === "free" ? freeOnShip(this) : null;
       if (!p || len(p.at) > 250) return t("Approach: Hubble must be let go, within 250 m");
+      if (atPin(S, p)) return tf("Arm: {0}", armWhy("close"));
       this.shuttleProp.dap.lvlh = true;
       this.pilot.setHold("none");
       A.approach = true;

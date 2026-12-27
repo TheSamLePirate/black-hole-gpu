@@ -52,7 +52,7 @@ const at = (plan: AutoPlan, ...a: Parameters<typeof stands>) => {
   S.go?.();
   return S.no ? `no ${S.no}` : S.done ? "done" : S.busy ? `${S.id}…` : `${S.id} → ${orders.join()}`;
 };
-const OUT = { out: 1, cradle: 1 };
+const OUT = { out: 1, cradle: 1, snare: 1, snareWant: 1 };
 const over = (y: number) => ({ at: [ALOFT.at[0], ALOFT.at[1] + y, ALOFT.at[2]], axes: ALOFT.axes, v: [0, 0, 0] });
 const climb = (auto: string, more = {}) => ({ ascent: { cut: null, abort: null, ...more }, pilot: { auto } });
 const air = { airFlight: { failure: null, last: { out: { q: 900 } } } };
@@ -103,6 +103,9 @@ describe("what comes next", () => {
     expect(at("hubble", {}, {}, { load: "arm", latch: 1, ...OUT, task: { id: "berth" } })).toBe("berth…");
     expect(at("hubble", {}, {}, { load: "arm", latch: 1, ...OUT })).toBe("done");
     expect(at("hubble", {}, {}, { load: "berth", latch: 1 })).toBe("done");
+    // (its snare opened by hand: waited for)
+    expect(at("hubble", {}, {}, { load: "arm", latch: 0, ...OUT, snareWant: 0 })).toBe("open…");
+    expect(at("letgo", {}, {}, { load: "arm", latch: 0, ...OUT, snareWant: 0 })).toBe("open…");
   });
   test("Hubble let go: the arm to it, up, released, left behind, the arm in; then nothing more", () => {
     expect(at("letgo")).toMatch(/^no Hubble is not here/);

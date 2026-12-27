@@ -173,6 +173,11 @@ const LEGS: Record<ArmTask, readonly Leg[]> = {
 /** just off its berth */
 const lifted: Placed = { at: add(BERTHED.at, [0, 1, 0], 1.2), axes: BERTHED.axes };
 
+/** Its hand still at the pin of Hubble let go — closer than its own backing away leaves it —: nothing may move about it but that. */
+export function atPin(A: ArmState, free: Placed | null | undefined): boolean {
+  if (A.load !== "free" || !free || A.out < 1 || A.cradle < 1) return false;
+  return len(add(endOf(A).at, onPin(free, 0).at, -1)) < 1.2;
+}
 /** Why a sequence cannot begin; null: it can. */
 export function taskRefused(A: ArmState, id: ArmTask, w: ArmWorld): string | null {
   if (w.bay < 1) return "bay";
@@ -188,7 +193,12 @@ export function taskRefused(A: ArmState, id: ArmTask, w: ArmWorld): string | nul
     return p && armReach(onPin(p, OFF), A.q) ? null : "far";
   }
   if (id === "opr") return !A.opr ? "noend" : armReach(endAt(A.opr.end), A.q) ? null : "reach";
+  // (its snare opened by hand: the hand backed away, as at the end of a release)
+  if (id === "release" && atPin(A, w.free)) return null;
   if (A.load !== "arm") return "empty";
+  // (a snare on its way open lets go of Hubble in the middle of the way: ARM-2's explorer, 27 Dec 2026; one still drawing it tight
+  // may be told what comes next: the arm waits for it — the school's lesson does)
+  if (id !== "release" && A.snareWant === 0) return "opening";
   return id === "raise" && A.latch < 1 && len(add(loadPlace(A)!.at, ALOFT.at, -1)) < 0.05 ? "there" : null;
 }
 /** A sequence begun (null: it can), or why not. */
@@ -197,7 +207,8 @@ export function beginTask(A: ArmState, id: ArmTask, w: ArmWorld): string | null 
   if (no) return no;
   // (Hubble let go over the bay, not on its berth: only its latches hold it there)
   if (id === "release" && A.latch < 1 && A.latchWant === 1) return "latching";
-  A.task = { id, leg: 0 };
+  // (its hand at the pin already: straight onto it, not round by its rest)
+  A.task = { id, leg: id === "grapple" && atPin(A, w.free) ? 2 : 0 };
   A.power = true;
   A.brakes = false;
   A.stop = null;

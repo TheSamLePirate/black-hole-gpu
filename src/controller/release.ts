@@ -31,6 +31,7 @@ function clearAircraftModes(this: CameraController): void {
   if (lessonFlying(this)) this.courseOff();
   // (the Shuttle's flight by itself: its plan ends with it left, or a new flight)
   this.shuttleAuto = null;
+  this.shuttleProp.fwd = { arm: false, dump: false };
   this.a320To = null;
   this.a320Taxi = null;
   this.tank320 = null;
@@ -125,6 +126,10 @@ function releaseFlight(this: CameraController): string[] {
   if (this.shuttleAuto) {
     this.shuttleAuto = null;
     let_.push(t("the whole flight by itself"));
+  }
+  if (this.shuttleProp.fwd.dump) {
+    this.shuttleFwd("off");
+    let_.push(t("the forward RCS dump"));
   }
   // (the Shuttle's arm — controller/arm.ts —: its sequence, the approach to Hubble; what it holds stays held)
   if (this.armRelease()) let_.push(t("the robot arm"));
