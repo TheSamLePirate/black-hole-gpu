@@ -1515,9 +1515,9 @@ const HELI_DOMAIN: Domain = {
     "stands on and strikes), heli/tasks.ts TaskRun and controller/helitask.ts (its lessons, its rescues)",
   threshold: 0.9,
   equivalent: {
-    "comparison-flipped:controller/heliflight.ts:394":
+    "comparison-flipped:controller/heliflight.ts:396":
       "a strictness flip against a continuous height (3 m over the ground): only an exact tie differs",
-    "comparison-flipped:controller/heliflight.ts:843": "a door is asked open or shut, 1 or 0: never the half it is compared with",
+    "comparison-flipped:controller/heliflight.ts:845": "a door is asked open or shut, 1 or 0: never the half it is compared with",
   },
   shards: 4,
   // (the quick ones first, each stopping at its first failure: a killed mutant costs seconds, only a survivor meets them all)
