@@ -3,13 +3,24 @@
 // friend's flight opened leaves them as they are. The first time, they come from the last automatic
 // save of a version 1 (which carried every setting).
 
-import { defaultSettings, pickSettings, settingKeys, type Settings } from "../settings";
+import { defaultSettings, pickSettings, QUALITY, settingKeys, type Settings } from "../settings";
 import { store } from "../util/storage";
 
 const KEY = "kerr.prefs";
 const AUTO_KEY = "kerr.autosave";
 const NET_SHOWN_KEY = "kerr.prefs.netShown";
 const MUSIC_OFF_KEY = "kerr.prefs.musicOff";
+const GAME_KEY = "kerr.prefs.gameQuality";
+
+/** The quality every player had until 26 Dec 2026, kept without being chosen. */
+export const OLD_DEFAULT: Partial<Settings> = {
+  ...QUALITY.high,
+  quality: "high",
+  realtimeSubsampling: "auto",
+  temporalBlend: 0.5,
+  denoise: true,
+  dynamicResolution: false,
+};
 
 /** The player's settings as kept (checked: a value of the wrong kind is left out). */
 export function readPrefs(): Partial<Settings> {
@@ -33,6 +44,13 @@ export function readPrefs(): Partial<Settings> {
   if (store.getJSON<boolean>(MUSIC_OFF_KEY, false) !== true) {
     delete kept.music;
     store.setJSON(MUSIC_OFF_KEY, true);
+  }
+  // (the Game quality by default — Sam, 26 Dec 2026 —: the old default taken for it once, when nothing of it was changed; High chosen
+  // since stays)
+  if (store.getJSON<boolean>(GAME_KEY, false) !== true) {
+    const old = Object.entries({ ...OLD_DEFAULT, pixelRatio: Math.min(globalThis.devicePixelRatio ?? 1, 1.5) });
+    if (old.every(([k, v]) => !(k in kept) || kept[k] === v)) for (const [k] of old) delete kept[k];
+    store.setJSON(GAME_KEY, true);
   }
   // (the alarms' own volume, apart from the flight computer's since that day: first at the level it had)
   if (!("soundAlerts" in kept) && typeof kept.soundBeeps === "number") kept.soundAlerts = kept.soundBeeps;

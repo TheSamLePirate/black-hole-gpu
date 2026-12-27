@@ -1011,6 +1011,18 @@ var<private> SEA_RR_CLEAR: vec3f = vec3f(0.0);
 var<private> SEA_RR_FV: f32 = 0.0;
 var<private> SEA_RR_W: f32 = 0.0;
 var<private> SEA_RR_BITS: u32 = 0u;
+// (the facet the water is shaded with, left in the same word over its two bits, for the lights drawn over the image after — a launch's
+// flames, launch-fx.wgsl flamesOnWater —: its slopes east and north, 9 bits each to ±0.6, the unresolved ones' variance, 4 bits by
+// half octaves from 2⁻¹¹; exact in the record's float)
+var<private> SEA_FACET: u32 = 0u;
+fn seaFacet(n: vec3f, up: vec3f, m2: f32) -> u32 {
+  var east = vec3f(-up.y, up.x, 0.0);
+  east = select(normalize(east), vec3f(0.0, 1.0, 0.0), dot(east, east) < 1e-12);
+  let s = vec2f(dot(n, east), dot(n, cross(up, east))) / max(dot(n, up), 0.1);
+  let c = vec2u(clamp(s * 425.0 + 255.5, vec2f(1.0), vec2f(511.0)));
+  let v = u32(clamp((log2(max(m2, 1e-6)) + 11.0) * 1.875 + 0.5, 0.0, 15.0));
+  return (c.x << 2u) | (c.y << 11u) | (v << 20u);
+}
 // (another world's sea shaded as the Earth's — Miller's, PLAN-MER-WEBGPU: shadeNear —: the Earth's sky model, clouds, Kd490, ocean
 // mask, surf and SSR left out of seaShade; its sky mirrored from the world's light probe; its water's body the world's own — under,
 // Miller's knee-deep water over its bed as its map has it —, with the bed's caustics)
@@ -10590,6 +10602,7 @@ fn seaShade(q: vec3f, view: vec3f, light: vec3f, Eg: vec3f, sky: vec3f, under: v
   // (deferred — WATER_REFL_DEFER, the water's kernels in the raster: RASTER_SHADE there, never another world's sea —: the facet
   // drawn here, the mirror drawn by shadeWaterFinish; tested by the override alone — !WATER_REFL_DEFER —, so that the source's
   // specialisation (wgsl-specialise.ts) takes the code it leaves out out of the kernel)
+  if (WATER_REFL_DEFER) { SEA_FACET = seaFacet(n, normal, su2 + sc2); }
   SEA_RR_BITS = 0u;
   SEA_RR_REFL = refl;
   SEA_RR_CLEAR = skyClear;
@@ -10823,6 +10836,7 @@ fn inlandWater(q: vec3f, view: vec3f, light: vec3f, Eg: vec3f, sky: vec3f, footM
     m2 += 0.5 * amp[i] * amp[i] * (1.0 - fade);
   }
   let n = normalize(normal - g.x * tu - g.y * tc);
+  if (WATER_REFL_DEFER) { SEA_FACET = seaFacet(n, normal, m2); }
   let nv = max(dot(n, V), 0.02);
   let F = 0.02 + 0.98 * pow(1.0 - nv, 5.0);
   // (the sky it mirrors: brighter towards the horizon; a ray the ripples send under the horizon mirrors the horizon's)
@@ -12288,6 +12302,8 @@ fn runwayPave(hit: vec3f, gq: vec3f, q: vec3f, rd: vec3f, Ls: vec3f, fx: vec3f, 
   // (the geoid under the point, read when an approach's lights want it — once)
   var gN = 1e9;
   for (var k = 0u; k < rwyCount(); k++) {
+    // (256: a launch pad's levelled ground — nothing painted, nothing lit: src/launch/sites.ts PAD_FLAG)
+    if ((runwayFlags(k) & 256u) != 0u) { continue; }
     let rel = P.runways[4u + 4u * k].xyz + hit;
     let ra = dot(rel, P.runways[2u + 4u * k].xyz);
     let rc = dot(rel, P.runways[3u + 4u * k].xyz);
@@ -18807,7 +18823,7 @@ fn shadeWaterFinish(@builtin(workgroup_id) wid: vec3u, @builtin(local_invocation
   let tM = g.a;
   let r1 = textureLoad(matIn1, vec2i(gid.xy), 0);
   let r2 = textureLoad(matIn2, vec2i(gid.xy), 0);
-  let bits = select(u32(r2.w + 0.5), 0u, crown);
+  let bits = select(u32(r2.w) & 3u, 0u, crown);
   let c = r1.w;
   if (bits != 0u && c > 0.0) {
     let k = u32(P.near1.w);
@@ -19396,6 +19412,7 @@ fn shadeWater(@builtin(workgroup_id) wid: vec3u, @builtin(local_invocation_id) l
   var wcol = sky / PI;
   // (the sea's reflections left to shadeWaterFinish — WATER_REFL_DEFER —: none for the inland water; their weight after the wash)
   SEA_RR_BITS = 0u;
+  SEA_FACET = 0u;
   var washW = 0.0;
   if (!WATER_OPEN && (TUNE_WATER & 8u) == 0u && calm > 0.0) { wcol = inlandWater(q, -rd, LsI, Eg, sky, footSea, kind > 1.5); }
   else {

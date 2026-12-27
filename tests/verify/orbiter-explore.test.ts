@@ -1,0 +1,213 @@
+import { afterAll, describe, expect, setDefaultTimeout, test } from "bun:test";
+import { captureCraft, checkCraft, restoreCraft } from "../../src/controller/craftsave";
+import type { CameraController } from "../../src/controls";
+import { ourOrbitPose } from "../../src/game/place";
+import { APU, type OrbiterState } from "../../src/shuttle/systems";
+import { type OrbiterSeen, orbiterViolations } from "../../src/verify/orbiter-invariants";
+import { flight, resetFlights } from "../helpers/flight";
+import { glideFrom } from "../helpers/glide";
+import { explore, type ExploreAction } from "./explorer";
+
+// The Space Shuttle's systems on the REAL controller (docs/PLAN-NAVETTE-HELICOPTERES.md N10): every sequence of the crew's switches (the
+// deck's, __bh's and TARS's one entry), of the failures and their actions, of the payload bay, of the flight engineer on or off, of a save
+// loaded, of a minute, an hour, a day of them, on orbit and in the entry, judged by src/verify/orbiter-invariants.ts ORB-1…10. Then its
+// witnesses: each invariant sees the defect injected for it.
+
+setDefaultTimeout(300_000);
+const DEPTH = Number(process.env.ORBITER_DEPTH ?? 3);
+afterAll(resetFlights);
+
+interface World {
+  c: CameraController;
+  seen: OrbiterSeen;
+}
+const step = (w: World, s: number, times = 1) => {
+  const S = w.c.systemsOf("shuttle")!;
+  for (let i = 0; i < times; i++) {
+    w.seen.before = structuredClone(w.c.orbiter.state) as OrbiterState;
+    // (the flight's own way: the failures' fixes timed, then the systems)
+    S.t += s;
+    for (const f of S.failures) if (!f.fixed && f.fixAt !== undefined && S.t >= f.fixAt) f.fixed = true;
+    w.c.orbiterStep(S, s);
+  }
+};
+const begin = (where: "orbit" | "entry") => (): World => {
+  if (where === "entry") {
+    const { c, fly } = glideFrom({ alongKm: -30, acrossKm: 0, hKm: 9, speed: 230, vs: -60, psiDeg: 0 }, "shuttle");
+    fly(0.2);
+    const w = { c, seen: { before: null, nominal: true } };
+    step(w, 1);
+    return w;
+  }
+  const P = ourOrbitPose({ body: "earth", altKm: 340, inc: 28 } as never, 0);
+  const { c, fly } = flight({ X: P.X, fwd: P.fwd, up: P.up, vel: P.vel } as never, false, "shuttle");
+  fly(0.1);
+  const w = { c, seen: { before: null, nominal: true } };
+  step(w, 1);
+  return w;
+};
+/** a switch turned over by the crew's hand */
+const turn = (id: string, ...places: number[]): ExploreAction<World> => ({
+  id: `switch:${id}`,
+  run: (w) => {
+    const now = w.c.orbiter.state.sw[id] ?? places[0]!;
+    w.c.orbiterSwitch(id, places[(places.indexOf(now) + 1) % places.length]!);
+    w.seen.nominal = false;
+    step(w, 1);
+  },
+});
+const ACTIONS: ExploreAction<World>[] = [
+  turn("electrical/fc/reactant-valve-status", 1, 0),
+  turn("electrical/fc[1]/bus-connector-status", 1, 0),
+  turn("electrical/bus/tie-switch", 0, 1),
+  turn("electrical/bus[1]/tie-switch", 0, 1),
+  turn("electrical/ac/inverter-power-switch", 1, 0),
+  turn("apu/apu/apu-operate", 0, 1),
+  turn("apu/apu/fuel-valve-status", 0, 1),
+  turn("apu/apu/boiler-power-status", 0, 1),
+  turn("apu/apu[1]/hyd-pump-pressure-select", 0, 1),
+  turn("atcs/freon-pump-1-status", 1, 0, -1),
+  turn("atcs/water-pump-2-status", 1, 0),
+  turn("atcs/topping-duct-heater-switch", 1, 0),
+  turn("eclss/cabin/vent-valve", 0, 1),
+  turn("eclss/cabin/vent-isolation-valve", 0, 1),
+  turn("eclss/oxygen/sys1-o2-supply-valve-status", 1, 0),
+  turn("fire-suppression/avbay-1-arm-switch", 0, 1),
+  turn("mechanical/et-umbilical-door-mode", 0, 1),
+  turn("dps/gpc1-power-switch", 1, 0),
+  turn("dps/gpc2-mode-switch", 1, 0, -1),
+  turn("dps/gpc5-mode-switch", 1, -1),
+  turn("dps/gpc5-bus-switch", 1, 0),
+  ...([true, false] as const).map(
+    (on): ExploreAction<World> => ({
+      id: on ? "backup:engage" : "backup:disengage",
+      run: (w) => {
+        w.c.orbiterBackup(on);
+        w.seen.nominal = false;
+        step(w, 1);
+      },
+    }),
+  ),
+  ...(["fuelCell", "apu", "freon", "cabinLeak", "avFire", "bus", "gpc", "gpcSet"] as const).flatMap((k): ExploreAction<World>[] => [
+    {
+      id: `fail:${k}`,
+      run: (w) => {
+        // (one of each under way at most: as they are drawn)
+        if (!w.c.systemsOf("shuttle")!.failures.some((f) => f.kind === k && !f.fixed)) w.c.systemsFail(k);
+        w.seen.nominal = false;
+        step(w, 1);
+      },
+    },
+    {
+      id: `fix:${k}`,
+      run: (w) => {
+        w.c.systemsFix(k);
+        step(w, 1);
+      },
+    },
+  ]),
+  { id: "discharge:1", run: (w) => (w.c.orbiterDischarge(1), step(w, 1)) },
+  { id: "silence", run: (w) => w.c.orbiterSilence() },
+  { id: "bay", run: (w) => (w.c.shuttleBaySet(), step(w, 1)) },
+  { id: "engineer", run: (w) => void ((w.c.s.shuttleEngineer = !w.c.s.shuttleEngineer), (w.seen.nominal = false)) },
+  {
+    id: "save-load",
+    run: ({ c, seen }) => {
+      const b = checkCraft(JSON.parse(JSON.stringify(captureCraft(c))));
+      if (!b) throw new Error("a save refused");
+      const [power, effects, phase] = [c.orbiter.power, c.orbiter.effects, c.orbiter.phase];
+      restoreCraft(c, b);
+      // (this frame's figures: the next step's; the frame before the load's, the same state)
+      Object.assign(c.orbiter, { power, effects, phase });
+      seen.before = null;
+    },
+  },
+  { id: "wait:60", run: (w) => step(w, 10, 6) },
+];
+/** the time an entry has, or an orbit */
+const WAITS: Record<"orbit" | "entry", ExploreAction<World>[]> = {
+  orbit: [
+    { id: "wait:1h", run: (w) => step(w, 60, 60) },
+    { id: "wait:1d", run: (w) => step(w, 3600, 24) },
+  ],
+  entry: [{ id: "wait:10min", run: (w) => step(w, 10, 60) }],
+};
+const round = (x: number, k: number) => Math.round(x / k);
+const key = ({ c, seen }: World) => {
+  const S = c.orbiter.state;
+  return JSON.stringify([
+    S.sw,
+    S.phase,
+    S.cells.map((q) => [q.on, q.dead, round(q.stack, 40)]),
+    S.apus.map((a) => [a.dead, a.over, round(a.speed, 60), round(a.fuel, 60), round(a.oil, 120)]),
+    S.freon.map((f) => [f.dead, round(f.out, 60)]),
+    round(S.supply, 120),
+    [round(S.cabin.o2, 1.5), round(S.cabin.n2, 6)],
+    S.bays.map((b) => [b.halon, b.lost, round(b.smoke, 0.6)]),
+    S.lit,
+    S.heard.length,
+    S.dps.gpcs.map((G) => [G.dead, G.halt, G.load > 0]),
+    [S.dps.out, S.dps.strings, S.dps.crts, S.dps.sm, S.dps.engaged, S.dps.since > 180],
+    c
+      .systemsOf("shuttle")!
+      .failures.filter((f) => !f.fixed)
+      .map((f) => `${f.kind}${f.unit}${f.fixAt !== undefined}`),
+    c.shuttleBay,
+    c.s.shuttleEngineer,
+    seen.nominal,
+  ]);
+};
+const check = (w: World) => orbiterViolations(w.c.orbiter, w.seen);
+
+describe("the Shuttle's systems, every sequence", () => {
+  for (const where of ["orbit", "entry"] as const)
+    test(`${where}: ${DEPTH} actions deep`, () => {
+      const r = explore<World>({
+        setup: begin(where),
+        actions: [...ACTIONS, ...WAITS[where]],
+        key,
+        // (what the action burnt or lost is judged against the state just before it)
+        before: (w) => structuredClone(w.c.orbiter.state),
+        check: (w, _action, before) => orbiterViolations(w.c.orbiter, { ...w.seen, before: (before as OrbiterState) ?? null }),
+        settle: (w) => step(w, 1),
+        depth: DEPTH,
+      });
+      console.log(`  ${where}: ${r.states} states, ${r.transitions} transitions, ${(r.ms / 1000).toFixed(1)} s`);
+      expect(r.thrown).toEqual([]);
+      expect(r.counterexamples.slice(0, 5)).toEqual([]);
+      expect(r.states).toBeGreaterThan(300);
+    });
+});
+
+describe("its witnesses: each defect injected is seen", () => {
+  const seenBy = (id: string, spoil: (w: World) => void, where: "orbit" | "entry" = "orbit") =>
+    test(id, () => {
+      const w = begin(where)();
+      expect(check(w)).toEqual([]);
+      spoil(w);
+      expect(check(w).map((v) => v.id)).toContain(id);
+    });
+  seenBy("ORB-1", (w) => void (w.c.orbiter.state.apus[0].fuel = APU.fuel + 1));
+  seenBy("ORB-2", (w) => void (w.c.orbiter.power = { ...w.c.orbiter.power, main: [0, 30, 30] }));
+  seenBy("ORB-3", (w) => void (w.c.orbiter.state.hyd[0].psi = 3000));
+  seenBy("ORB-4", (w) => {
+    step(w, 3600);
+    w.seen.before!.o2[0] = 1;
+  });
+  seenBy("ORB-5", (w) => void w.c.orbiter.state.lit.push("mps"));
+  seenBy("ORB-6", (w) => void ((w.seen.before = structuredClone(w.c.orbiter.state)).cells[0].dead = true));
+  seenBy("ORB-7", (w) => {
+    w.c.orbiterSwitch("atcs/water-pump-2-status", 0);
+    step(w, 1);
+  });
+  seenBy("ORB-8", (w) => void (w.c.orbiter.state.sw["not/one"] = 1));
+  seenBy("ORB-10", (w) => void (w.c.orbiter.effects.strings[1] = false));
+  seenBy("ORB-10", (w) => void (w.c.orbiter.effects.fly = false));
+  seenBy("ORB-10", (w) => void (w.c.orbiter.state.dps.gpcs[0]!.halt = true), "entry");
+  seenBy("ORB-10", (w) => {
+    w.c.orbiter.state.dps.gpcs[0]!.dead = true;
+    step(w, 1);
+    w.c.orbiter.state.dps.gpcs[0]!.dead = false;
+    w.seen.before!.dps.gpcs[0]!.dead = true;
+  });
+});

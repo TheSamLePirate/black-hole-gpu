@@ -96,6 +96,30 @@ Choosing one of these views stops the free camera following your own craft. The 
 as your own has (PLAN-J2 J2-2, 12 Nov 2026): an airliner of the traffic parked or rolling, seen from 3 km, stands on the same ground as
 seen from 60 m (`earthTiles.setAnchors`, `renderer.subjectFocus` — with no craft flown too, since 24 Nov 2026).
 
+## A launch filmed
+
+With the Shuttle on its pad or climbing, **Launch cameras** (the pad's card, the ship's wheel › Launch pad, TARS) gives the director's view to
+the launch's own cameras (`src/launch/cameras.ts`). Before the last half minute, a slow round of the vehicle. Then each camera has its moment on
+the clock: the water on the deck, under the engines, the stack leaning, the lift-off from the water tower, the tower's top, a long lens on the
+roll, a helicopter, the beach five kilometres off, a chase aircraft at Mach 1, the camera on the tank, the boosters let go, the Earth's limb. The
+wheel still zooms. A camera that would fly blind inside a closed layer of clouds gives way to the beach's.
+
+**The sound comes late**, as it does there: fourteen seconds from the beach, at once aboard. The picture shakes when it arrives.
+
+## A docking filmed
+
+The Shuttle within reach of the station: **Docking cameras** (the docking panel, the ship's wheel) gives the director's view to the docking's own
+cameras (`src/shuttle/rdv-cameras.ts`), cut by the phases: the station's window while the orbiter turns over, beside it, the truss and both from aside
+on the way in, the payload bay under seven metres, the port, the ring for the last two. Docked, a slow round of both. The guide's rings and its
+scope are left out of the picture. Pressed again: the aft flight deck.
+
+## The robot arm's cameras
+
+The Shuttle's arm carries two mounts of its own (`src/mounts.ts` `armEnd`, `armElbow`; `src/controller/arm.ts` `armCamera`), offered only aboard the
+Shuttle: **Arm: hand**, half a metre behind the snare and above it, looking along it — the pin comes to the middle of the picture —, and **Arm:
+elbow**, over the forearm, looking at the hand, then at what it holds. They move with the joints. Their pose is read once a frame (`armCams`,
+in `stepMount`): the ship's own pose is told from the camera's, so a mount that moved between two readings would turn the ship.
+
 ## The traffic about the camera
 
 The real aircraft and ships (and the sea's own life, the carriers) live about the **traffic's focus**

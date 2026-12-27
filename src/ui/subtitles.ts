@@ -1,11 +1,14 @@
 // The subtitles (PLAN-TARS T1): the line being said, its speaker named — "TOUR", "HOUSTON", "TARS" — over
 // the HUD's lower third; shown while it is said (or its reading time, the voice off), gone after.
 
+import { fleet } from "../fleet";
 import { t } from "../i18n";
+import { VESSELS } from "../vessels";
 import type { Speaker, VoiceLine } from "../audio/voice";
 
 const NAMES: Record<Speaker, () => string> = {
-  callout: () => t("RANGER"),
+  // (the flown craft's own voice: its heights, its alerts)
+  callout: () => t(VESSELS[fleet.active].name).toUpperCase(),
   mission: () => t("MISSION CONTROL"),
   tower: () => t("TOWER"),
   tars: () => "TARS",
@@ -15,6 +18,7 @@ const NAMES: Record<Speaker, () => string> = {
   mother: () => "MOTHER",
   lso: () => "PADDLES",
   tanker: () => "TEXACO",
+  launch: () => t("LAUNCH CONTROL"),
   pilot: () => t("CREW"),
 };
 
@@ -43,6 +47,20 @@ export class Subtitles {
     this.el.classList.toggle("radio", !!l.radio);
     this.el.classList.add("on");
     this.hideAt = 0;
+    this.clear();
+  }
+
+  /** Over the autopilot's card when the line would cross it. */
+  private clear() {
+    this.el.style.bottom = "";
+    const card = document.querySelector<HTMLElement>(".fl-hubcard");
+    const c = card?.getBoundingClientRect(),
+      s = this.el.getBoundingClientRect();
+    // (hidden: no size)
+    if (!c?.width || s.right < c.left || s.left > c.right || s.top > c.bottom || s.bottom < c.top) return;
+    const up = innerHeight - c.top + 10;
+    // (a card as tall as the window: the line stays where it is)
+    if (up + s.height < innerHeight * 0.8) this.el.style.bottom = `${up}px`;
   }
 
   /** A line is over: kept a moment, then gone (unless another follows). */

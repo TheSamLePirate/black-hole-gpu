@@ -132,11 +132,11 @@ export function withWaterReflDeferred(trace: string, supported: boolean): string
     marker,
     () => `textureStore(matOut0, vec2i(gid.xy), SEA_RR_DIRS);
   textureStore(matOut1, vec2i(gid.xy), vec4f(SEA_RR_REFL, select(0.0, water * (1.0 - washW) * SEA_RR_FV * (1.0 - SEA_RR_W), SEA_RR_BITS != 0u)));
-  textureStore(matOut2, vec2i(gid.xy), vec4f(SEA_RR_CLEAR, f32(SEA_RR_BITS)));
+  textureStore(matOut2, vec2i(gid.xy), vec4f(SEA_RR_CLEAR, f32(SEA_RR_BITS | SEA_FACET)));
   if (WATER_HALF && WATER_PAIR_ON) {
     textureStore(matOut0, vec2i(WATER_PAIR), SEA_RR_DIRS);
     textureStore(matOut1, vec2i(WATER_PAIR), vec4f(SEA_RR_REFL, select(0.0, water * (1.0 - washW) * SEA_RR_FV * (1.0 - SEA_RR_W), SEA_RR_BITS != 0u)));
-    textureStore(matOut2, vec2i(WATER_PAIR), vec4f(SEA_RR_CLEAR, f32(SEA_RR_BITS)));
+    textureStore(matOut2, vec2i(WATER_PAIR), vec4f(SEA_RR_CLEAR, f32(SEA_RR_BITS | SEA_FACET)));
   }`,
   );
 }

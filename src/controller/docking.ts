@@ -9,8 +9,10 @@ import type { Vec3 } from "../physics";
 import { BODY_NAMES, type Body, isCraft, isNetTarget } from "../targeting";
 import type { MountPose } from "../mounts";
 import { fleet, type Pose } from "../fleet";
-import { dockedFrame, VESSEL_IDS, VESSELS, type VesselId } from "../vessels";
+import { dockedFrame, portRef, VESSEL_IDS, VESSELS, type VesselId } from "../vessels";
 import { DOCK_WAYPOINTS, nominalDockClosing } from "../docking-guidance";
+import { HUBBLE, hubbleHull } from "../shuttle/payload";
+import { pulseBand, pulsing, RDV, rdvAttitude, rdvStart, rdvStep, roundAngle } from "../shuttle/rendezvous";
 import { mouth } from "../wormhole";
 import { gravityHome, homeOf, ourState, repToHomeVec } from "../system/our-side";
 import { issAxes, issTrack, m34apply, m34unapply, partTransforms, station, stationAngles, type M34 } from "../system/iss";
@@ -21,6 +23,7 @@ import { frameNow } from "../frameclock";
 import { lang, t, tf } from "../i18n";
 
 import type { CameraController, DockInfo, DockTarget } from "../controls";
+import { freeSolid, freeStruck } from "./arm";
 import { onAxesV, unitV } from "./util";
 
 declare module "../controls" {
@@ -34,6 +37,7 @@ declare module "../controls" {
     flyDocked: typeof flyDocked;
     undock: typeof undock;
     dockWant: typeof dockWant;
+    shuttleRendezvous: typeof shuttleRendezvous;
     targetBlocks: typeof targetBlocks;
     ownTurn: typeof ownTurn;
     netCapture: typeof netCapture;
@@ -291,6 +295,8 @@ function stationContact(this: CameraController, p0: NonNullable<ReturnType<Camer
     id: DockTarget;
     /** another player's: its kind, its mass [kg] */
     net?: { kind: VesselId; mass: number; title: string };
+    /** what the Shuttle's arm let go (controller/arm.ts) */
+    load?: string;
     parts: { bvh: TriBVH; M0: M34; M1: M34 }[];
     A0: [Vec3, Vec3, Vec3];
     A1: [Vec3, Vec3, Vec3];
@@ -357,8 +363,24 @@ function stationContact(this: CameraController, p0: NonNullable<ReturnType<Camer
       om: q1.w ?? [0, 0, 0],
     });
   }
+  // Hubble let go by the Shuttle's arm
+  const H0 = freeSolid(this, p0.t),
+    H1 = H0 && freeSolid(this, p1.t);
+  if (H0 && H1)
+    obstacles.push({
+      id: fleet.active,
+      load: "Hubble",
+      parts: [{ bvh: hubbleHull(), M0: I34, M1: I34 }],
+      A0: H0.ax,
+      A1: H1.ax,
+      X0: H0.X,
+      X1: H1.X,
+      V1: H1.V,
+      om: lin(H1.w, M_SECONDS, H1.w, 0),
+    });
   if (!obstacles.length) return;
-  let best: { t: number; n: Vec3; o: Obstacle } | null = null;
+  // (at: where they touch, in the obstacle's frame [m])
+  let best: { t: number; n: Vec3; o: Obstacle; at: Vec3 } | null = null;
   for (const o of obstacles) {
     const toO = (A: [Vec3, Vec3, Vec3], v: Vec3): Vec3 => [dot3(v, A[0]), dot3(v, A[1]), dot3(v, A[2])];
     // the ship in the obstacle's frame [m]: its centre, its axes (columns)
@@ -388,7 +410,7 @@ function stationContact(this: CameraController, p0: NonNullable<ReturnType<Camer
         if (h && (!best || h.t < best.t)) {
           const n = m34apply(M1, h.n, 0);
           const mv = sub3(b, a);
-          best = { t: h.t, n: dot3(m34apply(M1, mv, 0), n) > 0 ? lin(n, -1, n, 0) : n, o };
+          best = { t: h.t, n: dot3(m34apply(M1, mv, 0), n) > 0 ? lin(n, -1, n, 0) : n, o, at: m34apply(M1, lin(a, 1, mv, h.t)) };
         }
       }
       // the part's vertices near the ship, along their paths relative to the hull, against it
@@ -408,7 +430,7 @@ function stationContact(this: CameraController, p0: NonNullable<ReturnType<Camer
           const mv = lin(lin(R1[0], b[0] - a[0], R1[1], b[1] - a[1]), 1, R1[2], b[2] - a[2]);
           let n = lin(lin(R1[0], h.n[0], R1[1], h.n[1]), 1, R1[2], h.n[2]);
           if (dot3(n, mv) < 0) n = lin(n, -1, n, 0);
-          best = { t: h.t, n, o };
+          best = { t: h.t, n, o, at: m34apply(M1, pv) };
         }
       }
     }
@@ -416,7 +438,7 @@ function stationContact(this: CameraController, p0: NonNullable<ReturnType<Camer
     if (best && best.o === o) ((best as { c0?: Vec3; c1?: Vec3 }).c0 = c0), ((best as { c1?: Vec3 }).c1 = c1);
   }
   if (!best) return;
-  const hit = best as { t: number; n: Vec3; o: Obstacle; c0: Vec3; c1: Vec3 };
+  const hit = best as { t: number; n: Vec3; o: Obstacle; at: Vec3; c0: Vec3; c1: Vec3 };
   const o = hit.o;
   const s = this.s;
   const cam = cameraFrame(s);
@@ -426,7 +448,8 @@ function stationContact(this: CameraController, p0: NonNullable<ReturnType<Camer
   const back = lin(lin(sub3(hit.c1, hit.c0), -(1 - hit.t), hit.c0, 0), 1, hit.n, 0.02);
   const X = lin(p1.X, 1, toHome(back), 1 / M_METRES);
   // the velocity against the obstacle's surface where it is (the station turning: ω × r)
-  const Vo = lin(o.V1, 1, cross(o.om, sub3(X, o.X1)), 1);
+  const arm = lin(toHome(hit.at), 1 / M_METRES, hit.at, 0);
+  const Vo = lin(o.V1, 1, cross(o.om, o.load ? arm : sub3(X, o.X1)), 1);
   const N = toHome(hit.n);
   const vrel = sub3(p1.V, Vo);
   const vn = dot3(vrel, N);
@@ -434,19 +457,24 @@ function stationContact(this: CameraController, p0: NonNullable<ReturnType<Camer
   if (vn < 0) {
     // (a craft coasting takes its share: the blow split by the masses; the station, docked craft: none)
     const mMe = fleet.massProps().mass;
-    const own = o.net ? null : (o.id as VesselId | "iss");
+    const own = o.net || o.load ? null : (o.id as VesselId | "iss");
     const free = !!own && own !== "iss" && !fleet.assembly(own).includes("iss");
-    const mO = o.net
-      ? o.net.mass
-      : free
-        ? fleet.assembly(own!).reduce((a, v) => a + (v === "iss" ? 0 : VESSELS[v as VesselId].mass), 0)
-        : Infinity;
+    // (Hubble: what it opposes there, struck off its middle — it turns away as much as it moves)
+    const lever = o.load ? cross(hit.at, hit.n) : null;
+    const mO = lever
+      ? HUBBLE.kg / (1 + lever.reduce((a, x, i) => a + (x * x) / HUBBLE.k2[i]!, 0))
+      : o.net
+        ? o.net.mass
+        : free
+          ? fleet.assembly(own!).reduce((a, v) => a + (v === "iss" ? 0 : VESSELS[v as VesselId].mass), 0)
+          : Infinity;
     const kMe = Number.isFinite(mO) ? mO / (mMe + mO) : 1;
     const vt = lin(vrel, 1, N, -vn);
     // (the closing speed turned back by a third, the slide damped — relative to the obstacle)
     const dvRel = lin(lin(N, -1.3 * vn, vt, -0.3), 1, [0, 0, 0], 0);
     V = lin(p1.V, 1, dvRel, kMe);
     // (another player's craft: his share sent to him — he applies it to his)
+    if (o.load) freeStruck(this, p1.t, lin(dvRel, -kMe * mMe * C_MPS, dvRel, 0), lin(arm, M_METRES, arm, 0));
     if (o.net) netDock.onBump?.(o.id as `net:${number}`, lin(dvRel, -(1 - kMe) * C_MPS, dvRel, 0));
     if (free) {
       const Q = fleet.pose(o.id as VesselId, p1.t);
@@ -464,10 +492,11 @@ function stationContact(this: CameraController, p0: NonNullable<ReturnType<Camer
   this.sync();
   // (the flight's clock — audit AR-08)
   const now = frameNow();
-  if (now - this.lastContactMsg > 1500) {
+  // (an array leaning on the nose touches it again and again)
+  if (now - this.lastContactMsg > (o.load ? 6000 : 1500)) {
     this.lastContactMsg = now;
-    const what = o.id === "iss" ? "ISS" : o.net ? o.net.title : VESSELS[o.id as VesselId].name;
-    this.onPilotMessage?.(tf("Contact with {0} · {1} m/s", o.net ? what : theName(what), (Math.abs(vn) * C_MPS).toFixed(2)));
+    const what = o.load ?? (o.id === "iss" ? "ISS" : o.net ? o.net.title : VESSELS[o.id as VesselId].name);
+    this.onPilotMessage?.(tf("Contact with {0} · {1} m/s", o.net || o.load ? what : theName(what), (Math.abs(vn) * C_MPS).toFixed(2)));
   }
 }
 
@@ -496,8 +525,10 @@ function dockCheck(this: CameraController) {
   // (closing in, or at rest against it: not on the rebound)
   // (and turning together: within 3°/s of the target's turn — a craft met still against the tumbling
   // Endurance's hub, its ring turning 18°/s against the port, does not latch)
+  // (the Shuttle's ring is in its payload bay: nothing latches through its doors)
+  const shut = g.own === "shuttle" && !this.shuttleBay;
   const capture =
-    g.along < 0.3 && g.along > -0.6 && g.lateral < 0.3 && g.angle < 10 && g.spin < SPIN_MAX && speed < 0.5 && g.closing > -0.02;
+    !shut && g.along < 0.3 && g.along > -0.6 && g.lateral < 0.3 && g.angle < 10 && g.spin < SPIN_MAX && speed < 0.5 && g.closing > -0.02;
   const s = this.s;
   const cam = cameraFrame(s);
   const nav = this.ourNav(cam);
@@ -514,8 +545,9 @@ function dockCheck(this: CameraController) {
       this.sync();
       // (what failed of the capture's terms — each said, none taken for another: the angle once named
       // for a ring come in too far)
-      const why =
-        speed >= 0.5
+      const why = shut
+        ? words("the payload bay doors are shut")
+        : speed >= 0.5
           ? tf("{0} m/s — 0.5 at most", speed.toFixed(2))
           : g.lateral >= 0.3
             ? tf("{0} m off its axis — 0.3 at most", g.lateral.toFixed(2))
@@ -541,7 +573,8 @@ function dockCheck(this: CameraController) {
   const guest = VESSELS[g.own].ports[g.ownPort]!;
   const ownPose = fleet.posesFrom(fleet.active, this.activePoseNow()!, t).get(g.own)!;
   const toT = (v: Vec3): Vec3 => [dot3(v, g.A[0]), dot3(v, g.A[1]), dot3(v, g.A[2])];
-  const { c, ax } = dockedFrame(guest, host, toT(ownPose.ax[1]));
+  // (its roll kept: its top's way — its nose's, a port on its back: its top is the port's axis, no roll in it)
+  const { c, ax } = dockedFrame(guest, host, toT(ownPose.ax[portRef(guest)]));
   // (the momenta shared: the assembly's velocity, the target coasting — the station holds what docks to it)
   const mMe = fleet.massProps().mass;
   const tgtGroup = tg === "iss" ? [] : fleet.assembly(tg);
@@ -583,14 +616,15 @@ function dockCheck(this: CameraController) {
   // (the target now part of the assembly: the body it orbits instead)
   if (fleet.flownAssembly().includes(s.target as VesselId)) this.selectTarget(nav.ref as Body);
   this.onPilotMessage?.(
-    `Docked to the ${g.title} · ${g.name}${g.own !== fleet.active ? ` (the ${VESSELS[g.own].name}'s ${guest.name})` : ""} · ${speed.toFixed(2)} m/s`,
+    tf("Docked to {0} · {1} · {2} m/s", theTitle(g), words(g.name), speed.toFixed(2)) +
+      (g.own !== fleet.active ? ` (${VESSELS[g.own].name} · ${words(guest.name)})` : ""),
   );
   // (the docking's report — game/report.ts —: the capture's figures graded)
   const S = recorder.samples;
   this.onFlightReport?.(
     gradeDocking({
       target: g.title,
-      port: g.name,
+      port: words(g.name),
       closing: speed,
       lateral: g.lateral,
       angle: g.angle,
@@ -664,7 +698,7 @@ function netCapture(this: CameraController, g: DockInfo, speed: number) {
   const me = this.activePoseNow();
   if (!me) return;
   const toT = (v: Vec3): Vec3 => [dot3(v, g.A[0]), dot3(v, g.A[1]), dot3(v, g.A[2])];
-  const { c, ax } = dockedFrame(guest, host, toT(me.ax[1]));
+  const { c, ax } = dockedFrame(guest, host, toT(me.ax[portRef(guest)]));
   this.netDocked = { id, title: N.title, kind: N.kind, port: g.port, ownPort: g.ownPort, c, ax };
   this.pilot.auto = "none";
   this.pilot.throttle = 0;
@@ -681,7 +715,7 @@ function netCapture(this: CameraController, g: DockInfo, speed: number) {
   this.onFlightReport?.(
     gradeDocking({
       target: g.title,
-      port: g.name,
+      port: words(g.name),
       closing: speed,
       lateral: g.lateral,
       angle: g.angle,
@@ -696,6 +730,8 @@ function netCapture(this: CameraController, g: DockInfo, speed: number) {
 /** a craft's name with its article in English (« the Endurance »), bare in French (« Endurance ») — the messages' French
  *  turned not to need one (audit FX-18) */
 const theName = (name: string) => (lang === "fr" ? name : `the ${name}`);
+/** `t` where that letter is the time */
+const words = (s: string) => t(s);
 const theTitle = (g: DockInfo) => (isNetTarget(g.target) ? g.title : theName(g.title));
 
 /** Whether we are the one to latch onto another player's craft (R7): the lighter assembly, or at one mass the
@@ -868,9 +904,15 @@ function dockWant(
   if (!this.dockAuto) {
     // (the target's port if it is in reach, else the nearest)
     const want = s.target === "iss" || isCraft(s.target) || isNetTarget(s.target) ? (s.target as DockTarget) : null;
-    const g0 = (want ? this.dockGeometry({ target: want }) : null) ?? this.dockGeometry();
+    const near0 = (want ? this.dockGeometry({ target: want }) : null) ?? this.dockGeometry();
+    // (the Shuttle: Harmony's forward port, where it always docked — reached by its own way round —, if it is free; the one over it, begun
+    // on its very axis)
+    const own = near0?.own === "shuttle" && near0.target === "iss" && near0.port !== 0 && near0.lateral > 0.3 * Math.max(near0.along, 0);
+    const g0 = (own ? this.dockGeometry({ target: "iss", port: 0 }) : null) ?? near0;
     if (!g0 || g0.range > 3000)
-      return say("Docking: within 3 km of a free port — the ISS's, a craft's (a PLAN with it as the target brings the ship 200 m off it)");
+      return say(
+        t("Docking: within 3 km of a free port — the ISS's, a craft's (a PLAN with it as the target brings the ship 200 m off it)"),
+      );
     this.dockAuto = {
       target: g0.target,
       port: g0.port,
@@ -887,14 +929,32 @@ function dockWant(
       wp: { left: DOCK_WAYPOINTS.map((_, i) => i).filter((i) => g0.range > DOCK_WAYPOINTS[i]!.along + 15), held: null, since: 0 },
     };
     this.onPilotMessage?.(
-      `Docking autopilot · ${theTitle(g0)}'s ${g0.name} · ${g0.range < 1000 ? `${g0.range.toFixed(0)} m` : `${(g0.range / 1000).toFixed(2)} km`}`,
+      tf(
+        "Docking autopilot · {0} · {1} · {2}",
+        theTitle(g0),
+        t(g0.name),
+        g0.range < 1000 ? `${g0.range.toFixed(0)} m` : `${(g0.range / 1000).toFixed(2)} km`,
+      ),
     );
   }
   const D = this.dockAuto;
   const g = this.dockGeometry({ target: D.target, port: D.port });
+  // (the Shuttle's ring is under its payload bay doors: open first — its power out, they stay shut, and it waits)
+  if (g?.own === "shuttle" && !this.shuttleBay) {
+    const said = this.shuttleBaySet(true);
+    if (!this.shuttleBay) return say(said);
+    this.onPilotMessage?.(said);
+  }
+  if (g && g.own === "shuttle" && D.target === "iss" && g.port === 0) {
+    const want = this.shuttleRendezvous(nav, g, out);
+    if (want) return want;
+  }
   if (!g)
     return say(
-      `Docking: the ${D.target === "iss" ? "ISS" : isNetTarget(D.target) ? BODY_NAMES[D.target as Body] : VESSELS[D.target as VesselId].name} is out of reach`,
+      tf(
+        "Docking: {0} is out of reach",
+        D.target === "iss" ? "ISS" : isNetTarget(D.target) ? BODY_NAMES[D.target as Body] : VESSELS[D.target as VesselId].name,
+      ),
     );
   const C = C_MPS;
   const a = g.a,
@@ -979,7 +1039,7 @@ function dockWant(
   D.corridor = along > -0.5 && lat < (D.corridor ? 1.5 : 1) * cone;
   let want: Vec3; // relative to the target's point [m/s]
   if (D.corridor) {
-    let vc = nominalDockClosing(along);
+    let vc = nominalDockClosing(along, g.own);
     // 10 m out: held until on the axis, the ports facing, the drift still (and kept so)
     const aligned = D.final ? lat < 0.2 && g.angle < 5 : lat < 0.1 && g.angle < 2 && g.lateralRate < 0.04;
     D.final = along < 12 && aligned;
@@ -1052,9 +1112,106 @@ function dockWant(
   // acceleration less the circle's pull; without, held 10 m out, the ring stayed 1.3 m off the axis)
   // The geometry measures against the target's rotating point at the ring, whereas Vp is on its axis.
   D.askedClosing = -dot3(want, a) + dot3(cross(om, lin(latv, 1 / M_METRES, latv, 0)), a) * C;
+  // (the Shuttle's 100 t: a pulse, then it coasts — its thrusters' propellant would not last a push held)
+  if (g.own === "shuttle") {
+    D.pulse = pulsing(!!D.pulse, Math.hypot(...sub3(want, g.vrel)), pulseBand(g.range));
+    if (!D.pulse) return out(nav.V);
+  }
   const wOwn = this.ownTurn(sh);
   const rr = sub3(g.ring, nav.X);
   return out(lin(lin(Vp, 1, want, 1 / C), 1, cross(wOwn, rr), -1), lin(ff, 1, cross(wOwn, cross(wOwn, rr)), -1));
+}
+
+/** from the station, no thruster of the Shuttle's towards it [m] (250 ft) */
+const LOW_Z = 76;
+
+/**
+ * The Shuttle's way to the station, from further than 160 m (shuttle/rendezvous.ts): under it, turned over once, round to the port's axis —
+ * then null: the corridor is the common one. Its place is where its ring would be with its bay to the station: turned over, it turns about
+ * itself, not about its ring.
+ */
+function shuttleRendezvous(
+  this: CameraController,
+  nav: NonNullable<ReturnType<CameraController["ourNav"]>>,
+  g: DockInfo,
+  out: (v: Vec3, ff?: Vec3) => { beta: Vec3; ff: Vec3 },
+): { beta: Vec3; ff: Vec3 } | null {
+  const D = this.dockAuto!;
+  const A = g.A;
+  const toS = (v: Vec3): Vec3 => [dot3(v, A[0]), dot3(v, A[1]), dot3(v, A[2])];
+  const home = (v: Vec3): Vec3 => lin(lin(A[0], v[0], A[1], v[1]), 1, A[2], v[2]);
+  // (near it, « LOW Z »: no jet towards the station, its plume would push its arrays — a brake ten times weaker for its propellant)
+  const dap = this.shuttleProp.dap;
+  // (and its hold turning with the orbit, as the station does: taken over by hand, it stays square to the port)
+  dap.lvlh = true;
+  if (g.range < LOW_Z && dap.z !== "low" && this.shuttleReal()) {
+    dap.z = "low";
+    this.onPilotMessage?.(t("DAP: LOW Z — no thruster fires at the station"));
+  }
+  const place = (th: number): Vec3 => {
+    const { nose, top } = rdvAttitude(th);
+    const c = VESSELS.shuttle.ports[0]!.centre;
+    const o = lin(lin(nose, c[2], top, c[1]), 1, home([0, 0, 0]), 0);
+    return lin(toS(lin(sub3(nav.X, g.c), M_METRES, nav.X, 0)), 1, o, 1);
+  };
+  if (D.rdv === undefined) {
+    const R = rdvStart(place(0));
+    D.rdv = R && { ...R, t: nav.t };
+  }
+  const R = D.rdv;
+  if (!R || R.phase === "axis") return null;
+  const p = place(R.phase === "round" ? Math.max(roundAngle(place(0)), 0) : 0);
+  const om = g.om;
+  const rho = sub3(nav.X, g.tgt.X);
+  const Vp = lin(g.tgt.V, 1, cross(om, rho), 1);
+  const v = toS(lin(sub3(nav.V, Vp), C_MPS, nav.V, 0));
+  const dt = Math.min(Math.max((nav.t - R.t) * M_SECONDS, 0), 5);
+  R.t = nav.t;
+  const ask = rdvStep(R, p, v, { nose: toS(g.sh[2]), top: toS(g.sh[1]) }, dt);
+  if (!ask) return null;
+  // (on its way under the station: round it if it stands between)
+  let to = ask.v;
+  if (R.phase === "join") {
+    const G = lin(g.c, 1, A[2], RDV.under / M_METRES);
+    const now = frameNow();
+    if (now - D.checked > 250) {
+      D.checked = now;
+      D.blocked = this.targetBlocks(g.kind, g.ring, G, nav.t, g);
+    }
+    if (D.blocked) {
+      const u = toS(unitV(sub3(g.ring, g.tgt.X)));
+      // (down, away from it: the nadir's side is where it goes)
+      const w = unitV([u[0], u[1], 0]);
+      const wide = Math.hypot(p[0], p[1]);
+      const speed = Math.min(1.5, Math.hypot(...ask.v) + 0.3);
+      to = lin([0, 0, speed], 1, w, wide < 150 ? speed : 0);
+    }
+  } else D.blocked = false;
+  D.phase = { join: "UNDER THE STATION", flip: "PITCH MANEUVER", round: "ROUND TO THE AXIS", axis: "" }[R.phase];
+  D.corridor = D.final = false;
+  // (its warp, eased as the corridor's)
+  const s = this.s;
+  D.warpNow = D.warpNow === undefined ? ask.warp : D.warpNow + (ask.warp - D.warpNow) * 0.05;
+  this.setHubWarp(Math.max(1, D.warpNow) / M_SECONDS);
+  D.warpStep = undefined;
+  D.warpT = nav.t;
+  // (the attitude: the orbit's turn and its own, the nose towards the top)
+  const nose = home(ask.nose),
+    top = home(ask.top);
+  const turn = lin(om, 1, cross(nose, top), ask.rate * M_SECONDS);
+  const loc = (x: Vec3) => unitV(nav.toRep(x));
+  D.att = { nose: loc(nose), up: loc(top), rate: g.sh.map((x) => -dot3(turn, x) * timeRate(s)) as Vec3 };
+  D.set = s.timeSpeed;
+  const rel = lin(home(to), 1 / C_MPS, to, 0);
+  D.askedClosing = -dot3(lin(rel, C_MPS, rel, 0), g.a);
+  const ff = lin(
+    lin(sub3(gravityHome(g.tgt.X, nav.t).acc, gravityHome(nav.X, nav.t).acc), 1, cross(om, cross(om, rho)), 1),
+    1,
+    cross(om, rel),
+    2,
+  );
+  D.pulse = pulsing(!!D.pulse, Math.hypot(...sub3(to, v)), pulseBand(g.range));
+  return D.pulse ? out(lin(Vp, 1, rel, 1), ff) : out(nav.V);
 }
 
 /**
@@ -1118,6 +1275,7 @@ export function installDocking(C: { prototype: CameraController }) {
     flyDocked,
     undock,
     dockWant,
+    shuttleRendezvous,
     targetBlocks,
     ownTurn,
   });

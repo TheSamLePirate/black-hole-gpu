@@ -25,9 +25,14 @@ const fresh = (i: ScoreInput) => new ScoreDirector().moment(i);
 test("silence in orbit, cruising, landed; the lift-off's piece for its minute and a quarter", () => {
   const s = new ScoreDirector();
   expect(s.moment(base)).toBeNull();
-  expect(s.moment({ ...base, mode: "landed", stage: "ground" })).toBeNull();
+  expect(s.moment({ ...base, now: -60, mode: "landed", stage: "ground" })).toBeNull();
   expect(s.moment({ ...base, now: 1, mode: "flight", stage: "air" })).toBe("liftoff");
   expect(s.moment({ ...base, now: 1 + LIFTOFF_S - 1, stage: "air" })).toBe("liftoff");
+  // (down, its wheels skipping: no lift-off; flown off again a minute later: one)
+  const k = new ScoreDirector();
+  const at = (now: number, mode: "flight" | "landed") => k.moment({ ...base, now, mode, stage: mode === "flight" ? "air" : "ground" });
+  expect([at(0, "flight"), at(1, "landed"), at(1.4, "flight"), at(1.8, "landed"), at(2.5, "flight")]).not.toContain("liftoff");
+  expect([at(3, "landed"), at(60, "landed"), at(61, "flight")]).toContain("liftoff");
   expect(s.moment({ ...base, now: 1 + LIFTOFF_S + 1, stage: "orbit" })).toBeNull();
   // (not in the free camera, the menus)
   expect(s.moment({ ...base, mode: "free" })).toBeNull();

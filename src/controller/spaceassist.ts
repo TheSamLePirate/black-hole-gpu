@@ -122,7 +122,7 @@ function spaceRecoverStart(this: CameraController): string {
  * stopped and its end, the drift held near a craft (the translation keys let go). The F-35: nothing — its own
  * (controller/assistlevel.ts).
  */
-function spaceAssistStep(this: CameraController, inp: PilotInput, dt: number) {
+function spaceAssistStep(this: CameraController, inp: PilotInput, dt: number, real = dt) {
   this.spaceDrift = false;
 
   // (the ring stopped, or another craft flown: its hold let go — the roll back to the stick's own pace)
@@ -132,7 +132,8 @@ function spaceAssistStep(this: CameraController, inp: PilotInput, dt: number) {
   this.hoverCallStep();
   this.giantCallStep();
   // (its systems: consumables, failures, a stuck thruster's push — controller/systems.ts)
-  this.systemsStep(inp, dt);
+  // (in the page's seconds: it takes the warp itself — in the thick air `dt` has it already, counted twice until 26 Dec 2026)
+  this.systemsStep(inp, real);
   // (station keeping let go: its held point forgotten — controller/stationkeep.ts)
   if (this.pilot.auto !== "keep") this.keepRun = null;
   if (isAircraft(fleet.active)) {

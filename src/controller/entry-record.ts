@@ -6,6 +6,7 @@
 import { cameraFrame } from "../camera";
 import type { CameraController } from "../controls";
 import type { Site } from "../game/sites";
+import { t } from "../i18n";
 import { cartToGeodetic, flatteningOf } from "../system/ellipsoid";
 import { gearHeight, groundVelocity, toBodyFixed } from "../system/our-surface";
 import { solarBody } from "../system/solar";
@@ -36,6 +37,9 @@ function flightTime(c: CameraController): number | null {
   return nav ? nav.t * Msec(c) : null;
 }
 
+/** Whether a message is a touchdown's report (motion.ts), in the player's language. */
+const isTouchdown = (m: string) => m.startsWith(t("Touchdown on {0} · {1} down, {2} along").split("{0}")[0]!);
+
 /** A new record: the autopilot engaged to a site (or none). */
 export function entryRecordStart(c: CameraController, site: Site | null, handover: { mach: number; short: number }) {
   entryRecordStop(c, "engaged again");
@@ -46,7 +50,7 @@ export function entryRecordStart(c: CameraController, site: Site | null, handove
   const t0 = flightTime(c) ?? 0;
   const prevSay = c.onPilotMessage ?? null;
   const hook = (m: string) => {
-    if (!L.over) L.event((flightTime(c) ?? t0) - t0, /^Touchdown/.test(m) ? "touchdown" : "message", m);
+    if (!L.over) L.event((flightTime(c) ?? t0) - t0, isTouchdown(m) ? "touchdown" : "message", m);
     prevSay?.(m);
   };
   c.onPilotMessage = hook;
@@ -122,11 +126,8 @@ export function entryRecordStep(c: CameraController) {
         t: td.t,
         along: rw?.along ?? R?.app?.along ?? 0,
         across: rw?.across ?? R?.app?.across ?? 0,
-        // (the sink the touchdown said — its message, in the pilot's units: m/s when it says so —, else the last sample's)
-        sink: (() => {
-          const m = /([\d.]+) m\/s down/.exec(td.text);
-          return m ? Number(m[1]) : -(L.samples.at(-1)?.vs ?? 0);
-        })(),
+        // (the sink the gear felt — not its message's, written in the pilot's language and units)
+        sink: c.lastTouch?.sink ?? -(L.samples.at(-1)?.vs ?? 0),
         speed: LA?.speed ?? 0,
       };
     }

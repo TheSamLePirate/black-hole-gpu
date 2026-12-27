@@ -1,0 +1,99 @@
+{
+ "domain": "bailout",
+ "text": "the Shuttle's crew bailing out: shuttle/bailout.ts (glideStep, onShip, startJump), controller/bailout.ts (bailRefused, bailOut, bailFrame, bailWatch), game/eject.ts (ejectStep); two engines lost: controller/aborts.ts (gliding, openSea, loftStep)",
+ "date": "2026-12-26T21:15:51.512Z",
+ "commit": "6a85afc1b",
+ "dirty": true,
+ "host": "MacBook-Pro-de-olivier",
+ "mutants": 116,
+ "killed": 110,
+ "score": 0.9483,
+ "threshold": 0.9,
+ "verify": [
+  "bun test tests/shuttle-bailout.test.ts",
+  "bun test tests/eject.test.ts",
+  "bun test tests/shuttle-aborts-landing.test.ts"
+ ],
+ "equivalent": [
+  {
+   "id": "guard-disabled:controller/bailout.ts:35:bailRefused:!own",
+   "file": "src/controller/bailout.ts",
+   "line": 35,
+   "why": "no craft near the Earth: bailOut and bailWatch read the same place — the next line would throw where this one refuses"
+  },
+  {
+   "id": "statement-removed:game/eject.ts:161:ejectStep:enter(\"fall\");",
+   "file": "src/game/eject.ts",
+   "line": 161,
+   "why": "one of a crew begins in this phase (startJump): entering it again says nothing"
+  },
+  {
+   "id": "statement-removed:game/eject.ts:169:ejectStep:enter(\"canopy\");",
+   "file": "src/game/eject.ts",
+   "line": 169,
+   "why": "a pull begins in this phase (startEject): entering it again says nothing"
+  },
+  {
+   "id": "guard-disabled:game/eject.ts:171:ejectStep:E.t < EJECT.drogue",
+   "file": "src/game/eject.ts",
+   "line": 171,
+   "why": "the rocket ends as the drogue opens (0.2 + 0.3 = 0.5 s): no time between them"
+  },
+  {
+   "id": "statement-removed:game/eject.ts:171:ejectStep:enter(\"seat\");",
+   "file": "src/game/eject.ts",
+   "line": 171,
+   "why": "the same: never entered with these figures"
+  }
+ ],
+ "survivors": [
+  {
+   "id": "guard-disabled:game/eject.ts:167:ejectStep:E.bail",
+   "file": "src/game/eject.ts",
+   "line": 167,
+   "op": "guard-disabled",
+   "before": "E.bail",
+   "after": "false"
+  },
+  {
+   "id": "guard-disabled:game/eject.ts:168:ejectStep:E.t - E.mainAt! >= EJECT.fill",
+   "file": "src/game/eject.ts",
+   "line": 168,
+   "op": "guard-disabled",
+   "before": "E.t - E.mainAt! >= EJECT.fill",
+   "after": "false"
+  },
+  {
+   "id": "statement-removed:game/eject.ts:168:ejectStep:enter(\"chute\");",
+   "file": "src/game/eject.ts",
+   "line": 168,
+   "op": "statement-removed",
+   "before": "enter(\"chute\");",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:game/eject.ts:205:ejectStep:E.up = unit(add(mul(E.up, 1 - k), mul(U,",
+   "file": "src/game/eject.ts",
+   "line": 205,
+   "op": "statement-removed",
+   "before": "E.up = unit(add(mul(E.up, 1 - k), mul(U, k)));",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:game/eject.ts:209:ejectStep:E.fwd = unit(add(E.fwd, mul(E.up, -dot(E",
+   "file": "src/game/eject.ts",
+   "line": 209,
+   "op": "statement-removed",
+   "before": "E.fwd = unit(add(E.fwd, mul(E.up, -dot(E.fwd, E.up))));",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:game/eject.ts:219:ejectStep:E.fwd = unit(add(E.fwd, mul(U, -dot(E.fw",
+   "file": "src/game/eject.ts",
+   "line": 219,
+   "op": "statement-removed",
+   "before": "E.fwd = unit(add(E.fwd, mul(U, -dot(E.fwd, U))));",
+   "after": ";"
+  }
+ ]
+}

@@ -45,6 +45,8 @@ import { voyageChoice, voyageFigures } from "./camera/voyager";
 import { G_PER_M, planVoyage } from "./camera/voyage";
 import { analyse as analyseCam, CamProbe, type CamAnalyseOptions } from "./camera/metrics";
 import { CharacterHud } from "./ui/characterhud";
+import { ArmCard } from "./ui/armcard";
+import { PadCard } from "./ui/padcard";
 import { FootHud, type CompassMark } from "./ui/foothud";
 import { DroneOsd } from "./ui/drone-osd";
 import { mapDistance, stepRange } from "./ui/drone-map";
@@ -58,6 +60,7 @@ import { bodyFigure, type GisBody } from "./gis/body";
 import { gisApi } from "./gis/api";
 import { droneApi } from "./drone/api";
 import { courseAside, courseById } from "./drone/courses";
+import { bailRefused } from "./controller/bailout";
 import { DRONE_WORLD } from "./controller/droneflight";
 import { worldColliders } from "./drone/world-colliders";
 import type { DroneAction, DronePadGameAction } from "./input/dronepad";
@@ -80,6 +83,10 @@ import { BUILDING_SELECTED, BuildingPaint, BuildingSelection } from "./gis/build
 import { bdtopoUrl } from "./system/bdtopo";
 import { setBuildingMasks } from "./system/building-masks";
 import { lighthouseMarks, lighthouseMaskRings } from "./controller/lighthouses";
+import { launchSound } from "./controller/launchcine";
+import { shuttleNoise } from "./controller/shuttlenoise";
+import { told } from "./game/told";
+import { padMaskRings } from "./controller/launchpad";
 import { drapeGeo } from "./gis/drape-math";
 import type { GisDrapePass } from "./gis/drape-pass";
 import { cssRgb, type LineMade, makeLine, packLines } from "./gis/lines";
@@ -87,7 +94,8 @@ import { MAX_PHOTOS } from "./gis/lines-pass";
 import { photoFrame } from "./gis/photo";
 import { PhotoView } from "./ui/photo-view";
 import { gisTileRules } from "./gis/sw-rules";
-import { activeGisBody, bodyView as bodyViewOf } from "./controller/netcraft";
+import { activeGisBody, bodyView as bodyViewOf, movingAt } from "./controller/netcraft";
+import { runwaysHeldFor } from "./world/runways3d";
 import { azAltAt } from "./eclipse/earth-moon";
 import { LiveCapture } from "./ui/livecapture";
 import { lensMm } from "./photo/skyevents";
@@ -105,6 +113,12 @@ import { Mcdu } from "./a320/mcdu/mcdu";
 import type { McduHost } from "./a320/mcdu/types";
 import { DeckPicker } from "./a320/deckpick";
 import { type DeckGame, deckCall, deckChanged, deckTip, deckWired } from "./a320/deckgame";
+import { lostOf } from "./shuttle/aborts";
+import { giveCrt } from "./shuttle/computers";
+import { ShuttleDeck } from "./shuttle/deck";
+import { type ShuttleDeckGame, shuttleCall, shuttleChanged, shuttleDeckSync, shuttlePress, shuttleTip } from "./shuttle/deckgame";
+import { MedsPages } from "./shuttle/du/pages";
+import { gaugeOf, valveOpen } from "./shuttle/propulsion";
 import { ATK_LAYERS, type AtkLayer, Pcd, type PcdPage } from "./f35/pcd";
 import { dateOf } from "./game/tools";
 import { ControlTravel, controlStates } from "./cockpit/state";
@@ -434,7 +448,7 @@ import { reliefOnly } from "./system/hd-maps";
 import { plan } from "./system/plan-client";
 import { C_MPS, M_SECONDS } from "./units";
 import { mouth, setSceneTime } from "./wormhole";
-import { fmtWarp, realTimeSpeed, stepWarp, warpLadder } from "./clock";
+import { fmtWarp, realTimeSpeed, secondsPerM, stepWarp, warpLadder } from "./clock";
 import { clock, loading, setLeftWord } from "./loading";
 import { CALIBRATION_MAX, calibrator } from "./load/calibration";
 import { LoadsAction, STOPPED_TEXT } from "./load/loads-summary";
@@ -455,7 +469,9 @@ import { preventPageZoom } from "./ui/nozoom";
 import { watchMobile } from "./ui/mobile";
 import { TouchFlight } from "./ui/touchflight";
 import { ViewOverlay } from "./ui/overlay";
-import { gameTimeOf, issAxes, issStart, issTrack } from "./system/iss";
+import { canFilm, dockFilm, dockFilmed, sighting, sightLook } from "./controller/rdvcine";
+import type { SightMount } from "./shuttle/sight";
+import { gameTimeOf, issAxes, issMorning, issStart, issTrack } from "./system/iss";
 import { jwstStart, jwstTrack } from "./system/jwst";
 import { defaultHaloAzM, haloState, isLagrangeId, lagrangeState } from "./system/lagrange";
 import { loadEphemerides } from "./system/de440";
@@ -921,9 +937,17 @@ async function main() {
     guiDirty = true;
   });
   /** the scene's time and the step that moves everything (sim.ts: the live loop, the automation, the video) */
+  // (a runway's level never moved under the wheels of the craft landing or rolling on it)
+  runwaysHeldFor(() => movingAt(camera));
   camera.trafficRigVisible = (instance) => renderer.trafficRigVisible(instance, camera.viewSettings());
   const sim = new Simulation(settings, camera, renderer);
   const characterHud = new CharacterHud(camera, (text) => panel.toast(text));
+  const padCard = new PadCard(camera, (text) => panel.toast(text));
+  const armCard = new ArmCard(
+    camera,
+    (text) => panel.toast(text),
+    (m) => setMount(m),
+  );
   const sceneryHitboxes = new SceneryHitboxes();
   /** the take recorder (take.ts): the replay's take, rendered afterwards as a video */
   const take = new Take();
@@ -2164,7 +2188,7 @@ async function main() {
    *  a novelty one (radioVoices: the airliners' crews in English were said by macOS's « Bubbles », Sam 4 Dec 2026); a crew (`key`: its
    *  airliner) the same voice for all its lines */
   function roleSystemVoice(sp: string, want: "fr" | "en" = lang, key?: string): { name?: string } | null {
-    const k = ["wingman", "awacs", "mother", "lso", "tanker", "pilot"].indexOf(sp);
+    const k = ["wingman", "awacs", "mother", "lso", "tanker", "pilot", "launch"].indexOf(sp);
     if (k < 0 || typeof speechSynthesis === "undefined") return null;
     const vs = radioVoices(speechSynthesis.getVoices(), want);
     return vs.length > 1 ? { name: vs[(key ? voiceHash(key) : k + 1) % vs.length]!.name } : null;
@@ -2200,9 +2224,10 @@ async function main() {
         return deepgramSay(l.text, pool[voiceHash(l.voiceKey) % pool.length]!, false, "radio", () => null);
     }
     // (the radio's roles — I4 —: a voice of their own each)
-    if (l.speaker === "wingman" || l.speaker === "awacs" || l.speaker === "mother" || l.speaker === "lso" || l.speaker === "tanker") {
+    if (l.speaker in ROLE_VOICE) {
       const e = settings.radioVoiceEngine;
-      if (e === "deepgram" || (e === "auto" && reach)) return deepgramSay(l.text, ROLE_VOICE[l.speaker][lang], false, "radio", () => null);
+      const V = ROLE_VOICE[l.speaker as keyof typeof ROLE_VOICE];
+      if (e === "deepgram" || (e === "auto" && reach)) return deepgramSay(l.text, V[lang], false, "radio", () => null);
     }
     return null;
   }
@@ -2428,11 +2453,21 @@ async function main() {
 
   // (a preset exposed for our side — sunlit Saturn, ~21 EV above the disk — does not pass its exposure on)
   let exposedForOurSide = false;
+  /** the docking's own cameras, or the aft station (controller/rdvcine.ts) */
+  const dockFilmKey = () => {
+    panel.toast(dockFilm(camera));
+    refreshGui();
+  };
+  /** the optical alignment sight: the eye behind it; there already: put out */
+  const sightKey = (at: SightMount) => {
+    panel.toast(sightLook(camera, sighting(camera) && camera.arm.sight.mount === at ? "off" : at));
+    refreshGui();
+  };
   function applyPreset(name: string) {
     currentScene = presets[name] ? name : null;
     if (camera.spectating) setSpectator(false);
     renderer.resetTemporal(); // (another scene: no history carried into it)
-    const { time, mission: withMission, pose, issDistance, issOffset, fall, ...preset } = presets[name] ?? {};
+    const { time, mission: withMission, pose, issDistance, issOffset, issDay, fall, ...preset } = presets[name] ?? {};
     const kept = exposedForOurSide ? KEEP_ON_PRESET.filter((k) => k !== "exposure" && k !== "bgIntensity") : KEEP_ON_PRESET;
     const keep = Object.fromEntries(kept.map((k) => [k, settings[k]]));
     exposedForOurSide = pose !== undefined;
@@ -2538,16 +2573,19 @@ async function main() {
     } else if (pose && pose !== "enduranceHole") {
       // (the station: at the real time now, unless the scene has its own)
       const now = pose === "iss" || pose === "fleet" || pose === "fleetSpin";
-      const t = time ?? (now ? gameTimeOf(dateNow()) : sim.time);
+      const real = now ? gameTimeOf(dateNow()) : sim.time;
+      const t = time ?? (issDay && pose === "iss" ? issMorning(real) : real);
       if (now && time === undefined) sim.setTime(t);
       const d =
-        pose === "earthGround"
+        pose === "earthGround" || pose === "launchPad"
           ? earthGround(t)
           : pose === "iss"
-            ? (issStart(t, issDistance, issOffset) ?? earthStart(t, 400))
-            : pose === "earth" || pose === "earthMoon" || pose === "fleet" || pose === "fleetSpin"
-              ? earthStart(t, 400, pose === "earthMoon")
-              : saturnDeparture(t);
+            ? (issStart(t, issDistance, issOffset, VESSELS[settings.vessel].ports[0]) ?? earthStart(t, 400))
+            : pose === "hubble"
+              ? earthStart(t, 560, false, -1.3)
+              : pose === "earth" || pose === "earthMoon" || pose === "fleet" || pose === "fleetSpin"
+                ? earthStart(t, 400, pose === "earthMoon")
+                : saturnDeparture(t);
       setHomePose(settings, d.X, d.fwd, d.up, d.vel);
       settings.motion = "geodesic";
       camera.setOurLanded(pose === "earthGround" ? (d as ReturnType<typeof earthGround>).landed : null);
@@ -2571,6 +2609,10 @@ async function main() {
     const starts = pose === "fleetSpin" ? fleetSpinStart(sim.time) : fleetStart(sim.time, settings.vessel);
     if ((pose === "fleet" || pose === "fleetSpin") && settings.ship && isSpacecraft(settings.vessel))
       camera.flyFrom(starts[settings.vessel]);
+    // (the Shuttle begun in orbit: its payload bay open, as its crew opens it within two hours of the launch)
+    if ((pose === "fleet" || pose === "iss" || pose === "hubble") && settings.vessel === "shuttle") camera.shuttleBay = true;
+    // (by the station, by Hubble: its attitude held on the orbit, as theirs)
+    if ((pose === "iss" || pose === "hubble") && settings.vessel === "shuttle") camera.shuttleProp.dap.lvlh = true;
     // (by Gargantua, the Ranger beside the Endurance: 150 m off its fore port — controller/holeendurance.ts)
     if (pose === "enduranceHole" && settings.ship) {
       camera.placeByHoleEndurance(150, sim.time);
@@ -2584,12 +2626,19 @@ async function main() {
           : t("By Gargantua, 150 m off the Endurance's fore port: dock to it — its ports on the HUD's docking panel"),
       );
     }
-    if (pose === "iss" && settings.ship) {
+    // (the Shuttle's stack on its launch pad — controller/launchpad.ts —, its crew's arm and its vent hood against it: seen from outside)
+    if (pose === "launchPad" && settings.ship) {
+      const said = camera.padPlace("lc39a");
+      if (!camera.pads.on) panel.toast(said);
+    }
+    if ((pose === "iss" || pose === "hubble") && settings.ship) {
       // (the station's start gives the ship's own axes — its nose to the port's axis — not the view's:
       // the camera then where its mount is)
       const p = repPose(settings);
       camera.placeShipRep(p.l, p.n, p.vel, p.fwd, p.up);
     }
+    // (Hubble let go over the bay, a little ahead and aside: the ship brought under it, then the arm)
+    if (pose === "hubble" && settings.vessel === "shuttle") camera.armFit("free", [1.5, 20, -3]);
 
     if (withMission) mission.start();
     if (name === "game:artemis") {
@@ -3880,6 +3929,9 @@ async function main() {
   /** the A320's moving parts (src/a320/pose.ts): FlightGear's properties its rig reads */
   const a320Poser = new A320Poser();
   const deckPoser = new DeckPoser();
+  /** the Shuttle's flight deck (src/shuttle/deck.ts): its switches, what the flight shows on it */
+  const shuttleDeck = new ShuttleDeck();
+  const shuttlePages = new MedsPages();
   /** the A320's taxi guidance in the view (ui/taxiguide.ts) */
   const taxiGuide = new TaxiGuide();
   /** the A320's windshield (src/a320/glass.ts): its wipers as FlightGear moves them, the frost on it */
@@ -3992,6 +4044,8 @@ async function main() {
   };
   // (the player's silence: the A320's own buttons pressed — its red and amber lights out —, its EGPWS's recording stopped)
   alarms.onSilence = (ids) => {
+    // (the Shuttle's master alarm: its buttons out)
+    camera.orbiterSilence();
     if (ids.includes("a320-gpws")) a320Audio.gpws?.stop();
     if (ids.includes("a320-crc")) ecamPress(camera, "masterWarn");
     if (ids.includes("a320-chime")) ecamPress(camera, "masterCaut");
@@ -4153,6 +4207,7 @@ async function main() {
       refreshGui();
     },
     undock: () => camera.undock(),
+    dockFilm: { on: () => (canFilm(camera) ? dockFilmed(camera) : null), toggle: () => dockFilmKey() },
     refuel: () => panel.toast(camera.refuelFromDocked()),
     throttle: (t) => {
       if (camera.pilot.auto !== "none") pilotAuto(camera.pilot.auto); // taking the throttle ends the autopilot
@@ -4461,6 +4516,8 @@ async function main() {
   // (its roles — I4 —: each in its voice, named in the subtitles — a wingman, Darkstar, Mother, Paddles —; ours about our
   // own craft heard by the room's pilots too)
   camera.onRadio = (text, role) => {
+    // (a launch's calls are about its instant: with the time sped up, the ones it has left behind are not said)
+    if (role === "launch" || role === "mission") return voice.say({ text, speaker: role, priority: 1, radio: true, ttl: 5000 });
     if (settings.f35RadioRoles === false) return voice.say({ text, speaker: "tower", priority: 2 });
     const r = role ? { role, text } : roleOfLine(text);
     voice.say({ text: r.text, speaker: r.role, priority: r.role === "lso" ? 1 : 2, radio: r.role !== "tower" });
@@ -4490,7 +4547,7 @@ async function main() {
     // (the journal's line the pilot's, below — not the toast's too)
     panel.toast(text, { log: false });
     cockpitScreens.message(text);
-    gameLog.add(/crash/i.test(text) ? "warn" : "pilot", text, t);
+    gameLog.add(told(text) === "crashed" ? "warn" : "pilot", text, t);
   });
   // the keys that matter now (ui/keyhints.ts), from the flight's phase
   const keyHints = new KeyHints();
@@ -5126,6 +5183,8 @@ async function main() {
     },
     flaps: () => {
       const cfg = camera.airFlight.cfg;
+      // (the Space Shuttle has no flaps: its drag chute on that key)
+      if (fleet.active === "shuttle") return panel.toast(camera.shuttleChuteToggle());
       // (the A320's lever: 0, 1, 2, 3, FULL — 1 is 1+F on the ground —, each press a notch, FULL back to 0)
       if (fleet.active === "a320") {
         const lever = (Math.round((cfg.flaps ?? 0) * 4) + 1) % 5;
@@ -5590,12 +5649,97 @@ async function main() {
     return deckCtl;
   };
   const onDeck = () => settings.vessel === "a320" && !!renderer.ship.deckMats;
+  // the Shuttle's, the same (src/shuttle/deckgame.ts): its controls once its mesh is there, the game answering them
+  const shuttleGame: ShuttleDeckGame = {
+    gearDown: () => camera.gearDown,
+    setGear: (down) => setGear(down),
+    auto: () => camera.pilot.auto === "entry" || camera.pilot.auto === "land",
+    setAuto: (on) => void (on ? pilotAuto("entry") : pilotAuto(camera.pilot.auto)),
+    bay: () => camera.shuttleBay,
+    setBay: (open) => panel.toast(camera.shuttleBaySet(open)),
+    chuteOut: () => camera.shuttle.chute !== "stowed" && camera.shuttle.chute !== "gone",
+    chute: () => panel.toast(camera.shuttleChuteToggle()),
+    climb: {
+      shut: (engine) => panel.toast(camera.ascentOut(engine)),
+      lost: () => (camera.ascent ? lostOf(camera.ascent) : []),
+      abort: (mode) => panel.toast(camera.ascentAbort(mode)),
+      mode: () => camera.ascent?.abort?.mode ?? null,
+    },
+    brake: () => camera.airBrake,
+    setBrake: () => keyActions.airBrake(new KeyboardEvent("keydown")),
+    silence: () => void alarms.silence(),
+    systems: {
+      state: () => camera.orbiter.state,
+      power: () => camera.orbiter.power,
+      set: (id, v) => void camera.orbiterSwitch(id, v),
+      discharge: (bay) => panel.toast(camera.orbiterDischarge(bay)),
+      backup: (on) => panel.toast(camera.orbiterBackup(on)),
+      give: (gpc, crt) => giveCrt(camera.orbiter.state.dps, gpc, crt),
+      bayAt: () => renderer.shuttlePose?.bay ?? (camera.shuttleBay ? 1 : 0),
+      burning: () => !!camera.ascent && camera.ascent.cut === null,
+    },
+    light: () => settings.cabinLight,
+    setLight: (v) => {
+      settings.cabinLight = v;
+      onSettingsChange(["cabinLight"]);
+    },
+    pages: shuttlePages,
+    prop: {
+      valve: (id) => valveOpen(camera.shuttleProp.valves, id),
+      setValve: (id, open) => panel.toast(camera.shuttleValve(id, open)),
+      arm: (side) => camera.shuttleProp.arm[side],
+      setArm: (side, on) => panel.toast(camera.shuttleArm(side, on)),
+      setEngines: (e) => panel.toast(camera.shuttleEngines(e)),
+      noYaw: () => camera.shuttleProp.noYaw,
+      setNoYaw: (off) => panel.toast(camera.shuttleNoYaw(off)),
+      dap: () => camera.shuttleProp.dap,
+      mode: () => camera.shuttleDapMode(),
+      press: (b) => panel.toast(camera.shuttleDap(b)),
+      gauge: (k) => gaugeOf(fleet.shuttle, camera.shuttleProp.valves, k),
+      turns: () => camera.pilot.fired.turns,
+    },
+    arm: {
+      state: () => camera.arm.state,
+      set: (id, v) => {
+        const said = camera.armSwitch(id, v);
+        if (said) panel.toast(said);
+      },
+    },
+    tv: { source: (m) => camera.arm.tv[m], select: (m, s) => void camera.tvSelect(m + 1, s) },
+    sight: { state: () => camera.arm.sight, look: (at) => sightKey(at) },
+    clock: () => camera.time * secondsPerM(settings),
+    say: (what) => panel.toast(what),
+  };
+  let shuttleCtl: DeckControls | null = null;
+  const shuttleControls = () => {
+    const mesh = renderer.ship.deckOf("shuttle");
+    if (!shuttleCtl && mesh) {
+      const picker = new DeckPicker(mesh);
+      const P = shuttleDeck.props;
+      shuttleCtl = new DeckControls(mesh, P, {
+        ray: (x, y) => renderer.ship.cabinRay(x, y),
+        mats: () => renderer.ship.deckMats,
+        picker: () => picker,
+        call: (c) => shuttleCall(shuttleGame, P, c),
+        changed: (p, v) => shuttleChanged(shuttleGame, p, Number(v)),
+        pressed: (c) => shuttlePress(shuttleGame, P, c),
+      });
+    }
+    return shuttleCtl;
+  };
+  shuttleDeck.sync = (P) => shuttleDeckSync(shuttleGame, P);
+  const inShuttle = () => settings.vessel === "shuttle" && !!renderer.ship.deckMats;
   camera.cockpit = {
     get input() {
-      return (onDeck() && deckControls()) || cockpitInput;
+      return (onDeck() && deckControls()) || (inShuttle() && shuttleControls()) || cockpitInput;
     },
-    active: () => camera.piloting && (renderer.ship.cabinShown || onDeck()) && !camera.spectating,
+    active: () => camera.piloting && (renderer.ship.cabinShown || onDeck() || inShuttle()) && !camera.spectating,
     tip: (id, x, y) => {
+      const Sh = inShuttle() ? shuttleControls() : null;
+      if (Sh) {
+        const c = Sh.control(id);
+        return cockpitTip.show(c && id !== null ? shuttleTip(c, shuttleDeck.props) : null, x, y);
+      }
       const D = onDeck() ? deckControls() : null;
       if (D) {
         const c = D.control(id);
@@ -6305,6 +6449,20 @@ async function main() {
         docked: camera.docked,
         rcsTranslate: camera.rcsMode === "translate",
         gearDown: camera.gearDown,
+        shuttle:
+          fleet.active === "shuttle"
+            ? {
+                bay: camera.shuttleBay,
+                brake: camera.airBrake > 0,
+                chute: camera.shuttle.chute !== "stowed" && camera.shuttle.chute !== "gone",
+                ...(camera.shuttleReal()
+                  ? { prop: { engines: camera.shuttleProp.engines, dap: camera.shuttleProp.dap, mode: camera.shuttleDapMode() } }
+                  : {}),
+                pad: camera.padNow(),
+                bail: !camera.ejection && !bailRefused(camera),
+                arm: camera.armInfo(),
+              }
+            : null,
         navLights: settings.navLights,
         landingLights: settings.landingLights,
         nodes: camera.plan.nodes.length,
@@ -6320,6 +6478,8 @@ async function main() {
         ils: !!camera.ilsRun,
         // (an aircraft's « Approach » sector — PLAN-APPROCHES AP8)
         approach: isAircraft(fleet.active) ? approachSector() : null,
+        dockFilm: canFilm(camera) ? dockFilmed(camera) : undefined,
+        sight: fleet.active === "shuttle" ? sighting(camera) : undefined,
         room: !!netPanel.net?.room,
         netTarget: isNetTarget(settings.target) ? netTargets.name(settings.target as never) : null,
       },
@@ -6329,6 +6489,8 @@ async function main() {
         auto: pilotAuto,
         keep: () => say(camera.keepKey()),
         undock: () => camera.undock(),
+        dockFilm: () => dockFilmKey(),
+        sight: () => sightKey("aft"),
         refuel: () => say(camera.refuelFromDocked()),
         recover: () => say(camera.recoverStart()),
         computer: (tab) => {
@@ -6342,6 +6504,18 @@ async function main() {
         gear: () => setGear(!camera.gearDown),
         lights: (w) => flipSetting(w === "nav" ? "navLights" : "landingLights"),
         rcsMode: () => say(camera.rcsModeToggle()),
+        shuttle: (w) =>
+          w === "bay"
+            ? say(camera.shuttleBaySet())
+            : w === "chute"
+              ? say(camera.shuttleChuteToggle())
+              : keyActions.airBrake(new KeyboardEvent("keydown")),
+        shuttleEngines: (e) => say(camera.shuttleEngines(e)),
+        shuttleDap: (b) => say(camera.shuttleDap(b)),
+        pad: (what, o) => say(camera.padDo(what, o)),
+        bail: () => say(camera.eject()),
+        arm: (what) => say(camera.armOrder(what)),
+        armView: (m) => setMount(m),
         systems: () => {
           if (!flightHud.mapView) flightHud.toggleMapView();
           tablet.setPage("systems");
@@ -7722,8 +7896,15 @@ async function main() {
       return;
     }
     // (none: the debrief — the pilot safe, the flight's figures; resumed before the handle, or the scene again — no loss's alarm)
-    const why = water ? t("Ejected — picked up from the sea") : t("Ejected — landed safely");
     const I = camera.ejectInfo();
+    const crew = I?.crew;
+    const why = crew
+      ? water
+        ? t("The seven bailed out — picked up from the sea")
+        : t("The seven bailed out — landed safely")
+      : water
+        ? t("Ejected — picked up from the sea")
+        : t("Ejected — landed safely");
     const u = unitsFor(settings);
     const mmss = (x: number) => `${Math.floor(x / 60)} min ${String(Math.round(x % 60)).padStart(2, "0")} s`;
     settings.animate = false;
@@ -7746,16 +7927,24 @@ async function main() {
       },
       {
         kind: "eject",
-        code: t("EJECTION · PILOT RECOVERED"),
-        title: t("PILOT SAFE"),
-        resume: t("Resume before the ejection"),
+        code: crew ? t("BAILOUT · CREW RECOVERED") : t("EJECTION · PILOT RECOVERED"),
+        title: crew ? t("CREW SAFE") : t("PILOT SAFE"),
+        resume: crew ? t("Resume before the bailout") : t("Resume before the ejection"),
         figures: I
           ? [
-              [t("Ejected at"), `${u.fAlt(I.start.alt)} · ${u.fSpd(I.start.speed)}`],
-              [t("Seat"), tf("{0} g at most · canopy at {1} s", I.gPeak.toFixed(0), (I.mainAt ?? 0).toFixed(1))],
+              [crew ? t("Hatch blown at") : t("Ejected at"), `${u.fAlt(I.start.alt)} · ${u.fSpd(I.start.speed)}`],
+              crew
+                ? [t("Crew"), tf("{0} out, {1} canopies", crew.out, crew.canopies)]
+                : [t("Seat"), tf("{0} g at most · canopy at {1} s", I.gPeak.toFixed(0), (I.mainAt ?? 0).toFixed(1))],
               [t("Descent"), mmss(I.landedAt ?? 0)],
               [t("Landed"), water ? t("in the sea, the raft out") : t("on the ground")],
-              ...(I.crash ? ([[t("The aircraft"), tf("crashed {0} km away", I.crash.km.toFixed(1))]] as [string, string][]) : []),
+              ...(I.crash
+                ? ([
+                    crew
+                      ? [t("The orbiter"), tf("lost {0} km away", I.crash.km.toFixed(1))]
+                      : [t("The aircraft"), tf("crashed {0} km away", I.crash.km.toFixed(1))],
+                  ] as [string, string][])
+                : []),
             ]
           : [],
       },
@@ -8035,6 +8224,7 @@ async function main() {
     if (!settings.ship) actions["btn-ship"]?.();
     if (S.orbit) tools.orbit(S.orbit.body, { altKm: S.orbit.altKm, inc: S.orbit.inc ?? 0 });
     if (S.land) tools.land(S.land.body, S.land.lat, S.land.lon);
+    if (S.glide) tools.glideTo(S.glide.site, S.glide.distKm, S.glide.altKm, S.glide.speed);
     if (S.hover) tools.hoverOver(S.hover.body, S.hover.lat, S.hover.lon, S.hover.altKm);
     if (S.near) tools.near(S.near.body, { altKm: S.near.altKm, rM: S.near.rM });
     if (S.wormhole) tools.wormhole(S.wormhole);
@@ -8068,7 +8258,7 @@ async function main() {
     fly: (M) => panel.toast(spaceMissionPlace(M)),
     here: () => {
       const v = settings.vessel;
-      if (!settings.ship || (v !== "ranger" && v !== "lander" && v !== "endurance")) {
+      if (!settings.ship || (v !== "ranger" && v !== "lander" && v !== "endurance" && v !== "shuttle")) {
         panel.toast(t("A mission is made in a spacecraft"));
         return null;
       }
@@ -8091,8 +8281,8 @@ async function main() {
       const tool = tarsTools.find((x) => x.name === name);
       if (tool) void Promise.resolve(tool.run(args as never, new AbortController().signal)).catch((e) => panel.toast(String(e)));
     };
-    if ("maneuver" in a) run("plan_maneuver", { ...a.maneuver, where: a.maneuver.where ?? "now", execute: false });
-    else if ("mission" in a) run("plan_mission", { target: a.mission.target, arrival: a.mission.arrival, execute: false });
+    if ("maneuver" in a) run("plan_maneuver", { ...a.maneuver, where: a.maneuver.where ?? "now", execute: false, adopt: true });
+    else if ("mission" in a) run("plan_mission", { target: a.mission.target, arrival: a.mission.arrival, execute: false, adopt: true });
     else if ("execute" in a) setTimeout(() => pilotAuto(camera.transfer || camera.pilot.auto === "transfer" ? "transfer" : "node"), 600);
     else if ("warp" in a) setTimeout(() => run("time", { warp: a.warp }), 1500);
     else if ("launchGoal" in a) camera.launchGoal = { altKm: a.launchGoal.altKm, incDeg: a.launchGoal.incDeg };
@@ -8626,7 +8816,8 @@ async function main() {
   // when the outlines change; none while no object is drawn)
   // (PLAN-PHARES-AAA PH6: the lighthouses' towers drawn mask the buildings under their foot too — controller/lighthouses.ts)
   const gisMask = (rings: [number, number][][], overlap: boolean[] = []) => {
-    const lh = lighthouseMaskRings();
+    // (and the launch pads theirs: today's buildings on their mounds and ramps — controller/launchpad.ts)
+    const lh = [...lighthouseMaskRings(), ...padMaskRings(camera.viewController())];
     const touched = lh.length
       ? setBuildingMasks([...rings, ...lh], [...overlap, ...rings.slice(overlap.length).map(() => false), ...lh.map(() => false)])
       : setBuildingMasks(rings, overlap);
@@ -11761,6 +11952,7 @@ async function main() {
     renderer,
     camera,
     a320Mcdu: (side) => (fleet.active === "a320" ? a320Mcdus()[side] : null),
+    shuttleDeck: { props: shuttleDeck.props, pages: shuttlePages },
     sim,
     tools,
     bench,
@@ -12585,6 +12777,9 @@ async function main() {
     a320GlassSim,
     a320Mcdus,
     deckPoser,
+    shuttleDeck,
+    shuttlePages,
+    shuttleDeckCtl: () => (fleet.active === "shuttle" ? shuttleControls() : null),
     deckGame,
     deckMarker,
     deckCtl: () => deckCtl,
@@ -12842,6 +13037,8 @@ async function main() {
     // or a video holds its own
     frameGuard.run("on foot", () => {
       characterHud.update(now);
+      padCard.update(now);
+      armCard.update(now);
       footHud.show(camera.character.active && !flightHud.mapView);
       footHud.update(now);
       sceneryHitboxes.update(
@@ -13641,6 +13838,7 @@ async function main() {
     keyHints.update(
       settings.keyHints &&
         !camera.character.active &&
+        !camera.ejection &&
         !session.paused &&
         !document.body.classList.contains("hide-ui") &&
         !document.body.classList.contains("airport-mode") &&
@@ -13654,11 +13852,15 @@ async function main() {
           : "drone"
         : fleet.active === "a320"
           ? "airliner"
-          : isAircraft(fleet.active)
-            ? camera.combat?.status === "run"
-              ? "fight"
-              : "plane"
-            : null,
+          : camera.pads.on
+            ? "pad"
+            : isAircraft(fleet.active)
+              ? camera.combat?.status === "run"
+                ? "fight"
+                : "plane"
+              : fleet.active === "shuttle" && !camera.ascent
+                ? "glider"
+                : null,
     );
     const wantVa =
       settings.visualAssist &&
@@ -13712,6 +13914,7 @@ async function main() {
             now: performance.now(),
             auto: camera.pilot.auto,
             drone: fleet.active === "drone",
+            shuttle: fleet.active === "shuttle",
             gpws: gpwsOf(info, groundAlertsOf(settings.vessel, settings.groundAlerts)),
             tcas:
               settings.tcas === false
@@ -13739,13 +13942,15 @@ async function main() {
           if (camera.puppet) capcom.reset();
           else
             capcomDue.push(
+              // (the Shuttle's launch has its own words for the lift-off: controller/ascent.ts)
               ...capcom.update({
+                launch: !!camera.ascent,
                 units: settings.units,
                 now: wall,
                 side: status.side,
                 stage: ph?.stage ?? null,
                 mode: ph?.mode ?? null,
-                callsign: VESSELS[fleet.active].name,
+                callsign: VESSELS[fleet.active].callsign ?? VESSELS[fleet.active].name,
                 orbit: status.orbit ? { apKm: status.orbit.apKm, peKm: status.orbit.peKm } : null,
                 entry: camera.entryRun?.phase ?? null,
                 site: camera.entryRun?.site?.name ?? null,
@@ -13845,7 +14050,12 @@ async function main() {
               .then((r) => r && voice.say({ text: r, speaker: "tars", priority: 3, ttl: 20_000 }));
           }
           if (moment !== tarsMoment) {
-            said(moment === "liftoff" || moment === "wormhole" || moment === "gargantua" || moment === "miller" ? moment : null);
+            // (the Shuttle's launch: launch control and Houston have the radio — and no wheels go up)
+            said(
+              (moment === "liftoff" && !camera.ascent) || moment === "wormhole" || moment === "gargantua" || moment === "miller"
+                ? moment
+                : null,
+            );
             tarsMoment = moment;
           }
           if (fuel && fuel.fraction < 0.15 && !tarsFuelLow) said("fuel-low");
@@ -13958,6 +14168,10 @@ async function main() {
               approach: camera.ilsRun || camera.a320App ? camera.approachAudio() : null,
               // (the flown drone's rotors and strikes — PLAN-DRONE-SIM-AAA DS9)
               drone: camera.droneSound(),
+              // (a launch: its sound as it reaches the view — PLAN-NAVETTE N6e)
+              launch: launchSound(camera),
+              // (the Shuttle's machinery: its arm, its doors, its power units, its latches — N13)
+              shuttle: shuttleNoise(camera, renderer.shuttlePose, live ? sdt : 0),
             }),
           );
       } else {

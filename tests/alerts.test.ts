@@ -35,9 +35,10 @@ test("nothing to say in a calm flight; the levels ranked, the gravest first", ()
 });
 
 test("the air's limits: caution near, warning at", () => {
-  const air = (m: { shield: number; hull: number; g: number }) =>
+  const air = (m: { shield: number; hull: number; g: number }, vessel?: AlertInput["vessel"]) =>
     alertsOf({
       ...calm(),
+      vessel,
       air: {
         inAir: true,
         margins: m,
@@ -52,6 +53,10 @@ test("the air's limits: caution near, warning at", () => {
     });
   expect(air({ shield: 0.9, hull: 0, g: 0 })[0]).toMatchObject({ id: "shield", level: "caution" });
   expect(air({ shield: 0.97, hull: 0, g: 0 })[0]).toMatchObject({ id: "shield", level: "warning" });
+  // (the Shuttle's good entry peaks at 88 % of its nose's limit: nothing said; past it, as any craft's)
+  expect(air({ shield: 0.88, hull: 0, g: 0 }, "shuttle")).toEqual([]);
+  expect(air({ shield: 0.88, hull: 0, g: 0 }, "ranger")[0]).toMatchObject({ id: "shield", level: "caution" });
+  expect(air({ shield: 0.92, hull: 0, g: 0 }, "shuttle")[0]).toMatchObject({ id: "shield", level: "caution" });
   expect(air({ shield: 0, hull: 0, g: 0.8 })[0]).toMatchObject({ id: "load", level: "caution" });
 });
 

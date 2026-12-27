@@ -80,7 +80,7 @@ export const F35_LAMPS: LampDef[] = [
 /** The lamps the shader takes (ship.wgsl S.lamp: three vec4s each — an A320 at night lights thirteen). */
 export const MAX_LAMPS = 16;
 /** After them, the glares out in the scene the same pass draws (a fight's flares — PLAN-RADAR-AAA RD8a): at most. */
-export const MAX_GLARES = 24;
+export const MAX_GLARES = 48;
 
 /** A glare out in the scene: where it is on the camera's axes [m] (the view's frame), its size [m], its colour
  *  (display-referred, as the lamps'). */
@@ -88,6 +88,8 @@ export interface Glare {
   c: V3;
   r: number;
   rgb: V3;
+  /** a point of light — a runway's path light —, not a flare: a few pixels however far */
+  small?: boolean;
 }
 
 /** A lamp set on the hull: its place [m], the hull's normal there. */
@@ -177,7 +179,7 @@ export function lampUniform(lamps: PlacedLamp[], levels: number[], glares: Glare
   const g = Math.min(glares.length, MAX_GLARES);
   for (let j = 0; j < g; j++) {
     const G = glares[j]!;
-    u.set([...G.c, G.r, ...G.rgb, 0, 0, 0, 0, -3], 4 + (MAX_LAMPS + j) * 12);
+    u.set([...G.c, G.r, ...G.rgb, 0, 0, 0, 0, G.small ? -4 : -3], 4 + (MAX_LAMPS + j) * 12);
   }
   u[1] = g;
   return u;

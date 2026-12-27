@@ -23,7 +23,9 @@ const lines: string[] = [];
 const entries: string[] = [];
 let i = 0;
 for (const name of Object.keys(presets)) {
-  const file = `${sceneSlug(name)}.webp`;
+  const own = `${sceneSlug(name)}.webp`;
+  // (Edmunds' places without a picture of their own: the plains')
+  const file = !have.has(own) && name.startsWith("Edmunds:") ? "edmunds-the-plains.webp" : own;
   if (!have.has(file)) {
     console.warn(`no picture for “${name}”`);
     continue;

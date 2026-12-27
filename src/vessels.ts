@@ -14,10 +14,12 @@ import { FPV5_FREESTYLE } from "./drone/presets";
 import { droneMesh } from "./drone/model";
 // (the A320's JSBSim aerodynamics registered: VesselAero.model "a320")
 import "./a320/aero";
+import "./shuttle/aero";
+import { PLUMES } from "./shuttle/propulsion";
 
-export type VesselId = "ranger" | "lander" | "endurance" | "f35" | "a320" | "drone";
+export type VesselId = "ranger" | "lander" | "endurance" | "shuttle" | "f35" | "a320" | "drone";
 /** the craft offered to the player (the flown drone joins them once it flies in the game: PLAN-DRONE-SIM-AAA DS2b) */
-export const VESSEL_IDS: VesselId[] = ["ranger", "lander", "endurance", "f35", "a320"];
+export const VESSEL_IDS: VesselId[] = ["ranger", "lander", "endurance", "shuttle", "f35", "a320"];
 /** The aircraft: only where they are flown — put on a runway when chosen (controller/fleet.ts). */
 export type AircraftId = "f35" | "a320";
 export const isAircraft = (id: VesselId): id is AircraftId => id === "f35" || id === "a320";
@@ -29,10 +31,10 @@ export const isDroneCraft = (id: VesselId): id is DroneCraftId => id === "drone"
 export type SpacecraftId = Exclude<VesselId, AircraftId | DroneCraftId>;
 export const isSpacecraft = (id: VesselId): id is SpacecraftId => !isAircraft(id) && !isDroneCraft(id);
 /** The craft that fly as aeroplanes in the air (the plane law by default, a runway's take-off and landing). */
-export const isPlane = (id: VesselId) => id === "ranger" || isAircraft(id);
+export const isPlane = (id: VesselId) => id === "ranger" || id === "shuttle" || isAircraft(id);
 /** The orbit about a craft (the « around » view): its least distance [m] — a spacecraft's 12 m, the drone's 0.4 m (DS2d). */
 export const aroundMinM = (id: VesselId) => (id === "drone" ? 0.4 : 12);
-export const SPACECRAFT: SpacecraftId[] = ["ranger", "lander", "endurance"];
+export const SPACECRAFT: SpacecraftId[] = ["ranger", "lander", "endurance", "shuttle"];
 
 /** The flown drone's ship-frame figures from its airframe (x left, y up, z nose; body FLU: forward = z, left = x, up = y). */
 function droneDef(): VesselDef {
@@ -109,11 +111,22 @@ export interface JetDef {
   half: [number, number];
   u: V3;
   main: boolean;
+  /** its plume at full [m] (none: a thruster's 2.8, a main engine's by its throttle) */
+  len?: number;
+  /** a solid motor's: bright, opaque */
+  solid?: boolean;
+  /** a launcher's: drawn by the launch's effects (launch/fx-renderer.ts) once they are compiled */
+  launch?: boolean;
 }
 
 export interface VesselDef {
   id: VesselId;
   name: string;
+  /** what the radio calls it (none: its name) */
+  callsign?: string;
+  /** the view about its cabin begun at its own place (mounts.cabin), looking there [°: from the nose to the right, up] — the Shuttle's aft
+   *  station; none: from the seat, ahead */
+  cabinLook?: [number, number];
   /** dry mass with its propellant [kg] */
   mass: number;
   /** its engines' acceleration alone, as a share of the crew setting's (the Ranger's: 1) — at full tanks */
@@ -148,6 +161,8 @@ export interface VesselDef {
    *  lander cockpit": the film's three craft share it), placed in this craft's frame by its offset [m] (the
    *  Ranger's: none); none: its hull seen from within */
   cabin?: { offset: V3 };
+  /** the room the camera moves in about its cabin (ship frame [m]) when no cabin hull bounds it: the Shuttle's flight deck */
+  cabinBox?: { lo: V3; hi: V3 };
   /** its voice (PLAN-VAISSEAUX X7): the main engine's pitch, the thrusters' tone, the structure's rumble (× the
    *  Ranger's: a lively one; the Lander heavy and low; the Endurance deep and slow) */
   sound?: { pitch: number; rcs: number; sub: number };
@@ -289,6 +304,11 @@ const ENDURANCE_JETS: JetDef[] = [
 // the F-35B: its one engine's nozzle (scripts/build-f35.py: the petals' ring 1.13 m across, its exit 7.7 m
 // behind the centre — the plume's start —, 1.05 m up); no attitude thrusters (its roll posts: F4)
 const F35_JETS: JetDef[] = [{ p: [0, 1.05, -6.2], d: [0, 0, -1], half: [0.42, 0.42], u: [1, 0, 0], main: true }];
+
+// the Space Shuttle's orbiter (scripts/build-shuttle.py; its places FlightGear's, SpaceShuttle.xml: ship = (−y, z + 5.3, −x)): its two
+// orbital manoeuvring engines — the three main engines burn the external tank's propellant alone (N5) —, its 44 thrusters' (the nose's
+// module, one in each pod: src/shuttle/propulsion.ts)
+const SHUTTLE_JETS: JetDef[] = PLUMES;
 
 export const VESSELS: Record<VesselId, VesselDef> = {
   ranger: {
@@ -480,6 +500,76 @@ export const VESSELS: Record<VesselId, VesselDef> = {
       belly: { eye: [0, -38, -12], aim: [0, -30, 60] },
       rear: { eye: [0, 3, 16], aim: [0, 0, -10] },
       dock: { eye: [0, 0, 9.6], aim: [0, 0, 60] },
+    },
+  },
+  // the Space Shuttle's orbiter (docs/PLAN-NAVETTE-HELICOPTERES.md; NASA's Shuttle Crew Operations Manual): 81.6 t empty and 2.3 t of crew and
+  // kit, 11.3 t of orbital manoeuvring propellant, 3.3 t of the thrusters' — 37 m long, 23.8 m span, its belly at y = 0
+  shuttle: {
+    id: "shuttle",
+    name: "Space Shuttle",
+    callsign: "Atlantis",
+    mass: 98.5e3,
+    cabinLook: [180, 27],
+    // (its two OMS engines: 53.4 kN — 0.54 m/s² —, over the crew setting's 1 g; the propulsion's own model: N4)
+    accel: 0.0553,
+    slThrust: 0.3,
+    spool: 0.3,
+    // (NASA TP-1011, table I: 1.029, 7.816 and 8.016 million kg·m² in roll, pitch and yaw for 83.0 t: k = √(I/m))
+    gyr: 9.1,
+    rg: [9.7, 9.83, 3.52],
+    tank: [0, 5.6, -13.6],
+    agility: 0.35,
+    com: [0, 2.6, -2.7],
+    centre: [0, 3, -1],
+    viewDist: 75,
+    // (the flight deck between its panels: 2.5 m across, 1.7 m ahead of the aft station's face)
+    cabinBox: { lo: [-1.25, 4.05, 10.55], hi: [1.25, 5.72, 12.35] },
+    // (the docking system's flange, on the airlock in the payload bay's front: it looks up, out of the open bay)
+    ports: [{ name: "docking ring", centre: [0, 4.72, 8.9], axis: [0, 1, 0] }],
+    sound: { pitch: 0.7, rcs: 0.6, sub: 1.4 },
+    lands: true,
+    jets: SHUTTLE_JETS,
+    flame: 0.5,
+    flies: true,
+    wingtip: [11.7, 0.9, -11.0],
+    aero: {
+      // (its own tables: src/shuttle/aero.ts — the box and the wing here for its heat, its damage and the figures that read them)
+      model: "shuttle",
+      area: [170, 340, 12],
+      cdA0: 14,
+      // (20° of incidence at most under Mach 2: the tables' lift bends past 15°, the flight rules stop there)
+      wing: { S: 250, AR: 2.27, cla: 2.6, stall: 0.35, e: 0.8, dihedral: 0.06 },
+      fin: { S: 38, cla: 2.2, at: [0, 9.5, -14.5] },
+      cp: [
+        [0, 3, -5.5],
+        [0, 2.6, -3.2],
+        [0, 3, 0],
+      ],
+      cw: [0, 2.6, -4.4],
+      curve: [0, 0.1, 0.6],
+      damp: [4, 4, 0.3],
+      len: 32.8,
+      noseR: 0.72,
+      // (its carbon nose and its black tiles past use at 3 300 °F, its white blankets at 1 500 °F: a flown entry peaks at 1 760–1 840 K, 830 K)
+      shield: { dir: [0, -0.94, 0.34], cos: 0.42, tMax: 2090, cap: 2.4e4, eps: 0.85 },
+      hull: { tMax: 1090, cap: 9e3, eps: 0.75 },
+      pMax: 2e5,
+      gMax: 3.8,
+      ctrl: [0.1, 0.05, 0.3],
+    },
+    mounts: {
+      // (the commander's eyes: FlightGear's view — 0.6 m left, 0.13 m under its origin's height, 11.85 m ahead —, 14° down: the
+      // displays whole at the image's foot, the head-up glass over them)
+      cockpit: { eye: [0.6, 5.17, 11.85], aim: [0.6, 2.68, 21.85] },
+      // (at the aft station, standing: the payload bay through its two windows, the station through the two overhead)
+      cabin: { eye: [0.32, 5.2, 11.35], aim: [0.32, 8.4, 3.4] },
+      quarter: { eye: [20, 11, -30], aim: [-3, 3, 8] },
+      chase: { eye: [0, 12, -50], aim: [0, 4, 10] },
+      dorsal: { eye: [0, 7.6, -7], aim: [0, 6, 20] },
+      wing: { eye: [10.5, 3.4, -13.5], aim: [2.5, 3, 12] },
+      belly: { eye: [0.8, -1.2, -9], aim: [0.2, -0.4, 20] },
+      rear: { eye: [0, 7.5, 24], aim: [0, 4.5, -8] },
+      dock: { eye: [0, 4.75, 8.9], aim: [0, 40, 8.9] },
     },
   },
   // the F-35B (assets/f35: scripts/build-f35.py — 15.4 m long, 10.7 m span, its belly gear up at y = 0, the
@@ -694,8 +784,12 @@ export const VESSELS: Record<VesselId, VesselDef> = {
   drone: droneDef(),
 };
 
+/** The craft's axis that tells its roll about a port: its top — its nose, for a port on its back. */
+export const portRef = (p: Port): 1 | 2 => (Math.abs(p.axis[1]) < 0.9 ? 1 : 2);
+
 /** The ship frame's axes of a vessel docked on another: its ring on the other's, its port's axis against
- *  the other's, the roll given by `up` (a vector in the host's frame, kept as close as it can be). */
+ *  the other's, the roll given by `up` (a vector in the host's frame, kept as close as it can be: where the guest's
+ *  portRef axis goes). */
 export function dockedFrame(guest: Port, host: Port, up: V3): { c: V3; ax: [V3, V3, V3] } {
   const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
   const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -707,7 +801,7 @@ export function dockedFrame(guest: Port, host: Port, up: V3): { c: V3; ax: [V3, 
   // a reference perpendicular to it → `up` projected
   const a = guest.axis,
     b: V3 = [-host.axis[0], -host.axis[1], -host.axis[2]];
-  const ra: V3 = Math.abs(a[1]) < 0.9 ? [0, 1, 0] : [0, 0, 1];
+  const ra: V3 = portRef(guest) === 1 ? [0, 1, 0] : [0, 0, 1];
   const pa = unit(cross(a, cross(ra, a)));
   let pb = cross(b, cross(up, b));
   if (Math.hypot(...pb) < 1e-6) pb = cross(b, cross(Math.abs(b[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0], b));

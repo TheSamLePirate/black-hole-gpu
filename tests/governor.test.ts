@@ -8,6 +8,7 @@ import { defaultSettings } from "../src/settings";
 const make = (o: { raster?: boolean; dyn?: boolean } = {}) => {
   const s = defaultSettings();
   s.quality = o.dyn ? "game" : "high";
+  s.dynamicResolution = !!o.dyn;
   s.earthRasterScale = 0.75;
   let resizes = 0;
   const renderer = { rasterPrimaryNow: !!o.raster, rasterHold: false, completedFrames: 0, lastFrameDense: false, lastGpuMs: 0 };

@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { App, E2E, stopServer } from "./lib/app";
 
 // PLAN-VAISSEAUX X11: the spacecraft's missions in the real page, real clicks — the panel (the Interstellar campaign's
-// seven chapters, only the first open; the library's five), the Moon landing flown from its card: the Lander set in a
+// seven chapters, only the first open; the library's nine), the Moon landing flown from its card: the Lander set in a
 // 50 km lunar orbit, its first objective said; a budget forced over → the mission's debrief card, failed. Then a
 // mission made in the editor (its start the flight now, two objectives, a Δv budget), flown, its link copied and
 // opened: the page reloaded flies it. (E2E_SHOTS=<dir>: the panel, the mission begun, the debrief, the editor.) ~1.5 min.
@@ -21,7 +21,7 @@ describe.skipIf(!E2E)("the spacecraft's missions (X11)", () => {
 
   test("the panel: the campaign's chapters locked after the first; the Moon landing flown from its card; its debrief", async () => {
     await app.js(`(localStorage.removeItem("kerr.space.campaign"), __bh.flight.spaceMissions.open(), 1)`);
-    await app.waitFor(`document.querySelectorAll('[data-testid^="space-mission-"]').length === 12`, 5000);
+    await app.waitFor(`document.querySelectorAll('[data-testid^="space-mission-"]').length === 17`, 5000);
     const locked = await app.js<string[]>(
       `[...document.querySelectorAll('[data-testid^="space-mission-"]')].filter((b) => b.disabled).map((b) => b.dataset.testid)`,
     );

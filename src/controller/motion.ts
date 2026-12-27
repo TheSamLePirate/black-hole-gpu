@@ -549,9 +549,11 @@ function flyHome(this: CameraController, p: ReturnType<typeof repPose>, vRep: Ve
   // 60 % —, none without either; the parking brake on its accumulator; the nose wheel steered by the yellow —
   // failures.ts surfacesPowered)
   const pw = ab ? this.a320Pw : null;
-  const brakeK = !pw || pw.brakes.normal ? 1 : pw.brakes.altn ? 0.6 : 0;
+  // (the Shuttle's by its three hydraulic systems — controller/orbiter.ts)
+  const sh = fleet.active === "shuttle" ? this.orbiter.effects : null;
+  const brakeK = sh ? sh.brakes : !pw || pw.brakes.normal ? 1 : pw.brakes.altn ? 0.6 : 0;
   const brake = Math.max(brakeK * Math.max(idleBrake, allDown ? this.toeBrake : 0, ab && allDown ? ab.brake : 0), park);
-  const steer = pw && !pw.nws ? 0 : this.noseSteer;
+  const steer = (pw && !pw.nws) || (sh && !sh.steer) ? 0 : this.noseSteer;
   // (the craft's turn in the home frame: the camera's basis — right = fwd × up — is left-handed there,
   // the pilot's rates turn the other way: ω = −Σ ωᵢ axisᵢ [rad/s])
   const wWorld = (): Vec3 =>
@@ -994,6 +996,8 @@ function ourSurfaceInfo(this: CameraController) {
     gLocal: (g * aUnit) / G0,
     twr: this.thrustMax() / Math.max(g, 1e-30),
     landed: !!this.ourLanded,
+    /** held on a launch pad (controller/launchpad.ts) */
+    pad: !!this.pads.on,
     rolling: !!this.rolling,
     air,
   };

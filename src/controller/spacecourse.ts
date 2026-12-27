@@ -19,6 +19,7 @@ import {
   startRun,
   stepRun,
 } from "../game/spacecourse";
+import { stowed } from "../shuttle/armdrive";
 import type { RangerStatus } from "../game/status";
 import { t, tf } from "../i18n";
 import type { Hold } from "../pilot";
@@ -84,6 +85,9 @@ function act(c: CameraController, a: SpaceAct) {
   } else if ("spin" in a) {
     c.pilot.omega = [...a.spin];
   } else if ("recover" in a) c.recoverStart();
+  else if ("bay" in a) c.onPilotMessage?.(c.shuttleBaySet(a.bay));
+  else if ("arm" in a) c.onPilotMessage?.(c.armOrder(a.arm));
+  else if ("count" in a) c.onPilotMessage?.(c.padDo("start", { from: a.count }));
   else c.onSpaceCourseAct?.(a);
 }
 
@@ -110,7 +114,10 @@ export function fixOf(c: CameraController, st: RangerStatus | null): Omit<SpaceF
       radialIn: [-r[0], -r[1], -r[2]],
     };
     const d = dir[P.hold];
-    holdOk = !!d && Math.acos(Math.max(-1, Math.min(1, dot(unit(nose), d)))) * D < 5;
+    // (what the hold lays there: the push — the Shuttle's engines 15° under its nose)
+    const ax = pose!.ax as V3[];
+    const push = [0, 1, 2].map((i) => ax[0]![i]! * P.pushes[0] + ax[1]![i]! * P.pushes[1] + ax[2]![i]! * P.pushes[2]) as V3;
+    holdOk = !!d && Math.acos(Math.max(-1, Math.min(1, dot(unit(push), d)))) * D < 5;
   }
   const S0 = (c.spaceStep0 ??= { nose: nose ? [...nose] : null, spent: c.spent });
   const turn = nose && S0.nose ? Math.acos(Math.max(-1, Math.min(1, dot(unit(nose), unit(S0.nose))))) * D : 0;
@@ -152,6 +159,21 @@ export function fixOf(c: CameraController, st: RangerStatus | null): Omit<SpaceF
     dv: (c.spent - S0.spent) * C_MPS,
     lpdMoved: !!c.landRun?.moved,
     next: st?.next?.kind ?? "",
+    ...(fleet.active === "shuttle" ? shuttleFix(c) : {}),
+    stopped: !!c.ourLanded && !c.rolling,
+  };
+}
+
+/** The Space Shuttle's own figures (PLAN-NAVETTE N14). */
+function shuttleFix(c: CameraController): Pick<SpaceFix, "bay" | "climb" | "armStowed" | "hubble"> {
+  const A = c.arm;
+  const S = A.state;
+  return {
+    bay: A.bay ?? (c.shuttleBay ? 1 : 0),
+    climb: c.pads.on ? "pad" : (c.ascentNow()?.stage ?? ""),
+    armStowed: stowed(S),
+    // (on its berth: its three latches shut, the arm on it or not)
+    hubble: S.load === "none" ? "" : S.latch === 1 && S.load !== "free" ? "berth" : S.load === "arm" ? "arm" : A.kept ? "reach" : "free",
   };
 }
 

@@ -1,0 +1,84 @@
+{
+ "domain": "shuttle-arm",
+ "text": "the Shuttle's robot arm: shuttle/armdrive.ts (taskRefused, beginTask, tryJoints, armStep, snareStep, taskStep), shuttle/payload.ts (pinOff, upright), controller/arm.ts (armFly, armLetGo, armGuide, armOrder, armRelease, bayHeld)",
+ "date": "2026-12-26T05:30:30.733Z",
+ "commit": "85e49e0a0",
+ "dirty": true,
+ "host": "MacBook-Pro-de-olivier",
+ "mutants": 151,
+ "killed": 143,
+ "score": 0.947,
+ "threshold": 0.9,
+ "verify": [
+  "bun test tests/shuttle-arm.test.ts",
+  "bun test tests/shuttle-arm-flight.test.ts",
+  "env ARM_DEPTH=2 bun test tests/verify/shuttle-arm-explore.test.ts"
+ ],
+ "equivalent": [],
+ "survivors": [
+  {
+   "id": "guard-disabled:controller/arm.ts:182:armFly:sec <= 0",
+   "file": "src/controller/arm.ts",
+   "line": 182,
+   "op": "guard-disabled",
+   "before": "sec <= 0",
+   "after": "false"
+  },
+  {
+   "id": "guard-disabled:controller/arm.ts:189:armFly:A.state.load !== \"free\"",
+   "file": "src/controller/arm.ts",
+   "line": 189,
+   "op": "guard-disabled",
+   "before": "A.state.load !== \"free\"",
+   "after": "false"
+  },
+  {
+   "id": "statement-removed:controller/arm.ts:189:armFly:A.free = null;",
+   "file": "src/controller/arm.ts",
+   "line": 189,
+   "op": "statement-removed",
+   "before": "A.free = null;",
+   "after": ";"
+  },
+  {
+   "id": "guard-disabled:controller/arm.ts:199:armLetGo:!P || !nav",
+   "file": "src/controller/arm.ts",
+   "line": 199,
+   "op": "guard-disabled",
+   "before": "!P || !nav",
+   "after": "false"
+  },
+  {
+   "id": "statement-removed:controller/arm.ts:247:armGuide:A.kept = true;",
+   "file": "src/controller/arm.ts",
+   "line": 247,
+   "op": "statement-removed",
+   "before": "A.kept = true;",
+   "after": ";"
+  },
+  {
+   "id": "guard-disabled:controller/arm.ts:250:armGuide:sec <= 0",
+   "file": "src/controller/arm.ts",
+   "line": 250,
+   "op": "guard-disabled",
+   "before": "sec <= 0",
+   "after": "false"
+  },
+  {
+   "id": "guard-disabled:controller/arm.ts:269:armOrder:this.airFlight.last && (this.airFlight.l",
+   "file": "src/controller/arm.ts",
+   "line": 269,
+   "op": "guard-disabled",
+   "before": "this.airFlight.last && (this.airFlight.last.out.q ?? 0) > 5",
+   "after": "false"
+  },
+  {
+   "id": "statement-removed:controller/arm.ts:329:armRelease:A.hand = { ...IDLE };",
+   "file": "src/controller/arm.ts",
+   "line": 329,
+   "op": "statement-removed",
+   "before": "A.hand = { ...IDLE };",
+   "after": ";"
+  }
+ ]
+}

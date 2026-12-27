@@ -9,7 +9,7 @@ import type { Vec3 } from "./physics";
 /** One vertex: position float32×3, normal snorm8×4, colour (alpha: the surface kind) unorm8×4, part uint8×4. */
 export const MESH_STRIDE = 24;
 
-const VERTEX_LAYOUT: GPUVertexBufferLayout[] = [
+export const VERTEX_LAYOUT: GPUVertexBufferLayout[] = [
   {
     arrayStride: MESH_STRIDE,
     attributes: [

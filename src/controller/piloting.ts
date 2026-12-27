@@ -66,6 +66,18 @@ import { t, tf } from "../i18n";
 
 import type { CameraController } from "../controls";
 import { a320Authority } from "../a320/aero";
+import { shuttleAuthority } from "../shuttle/aero";
+import { V_TAEM } from "../shuttle/entry-guidance";
+import { entryBrake, type forecast, ShuttleEntryLaw, TAEM_SHORT } from "../shuttle/entry-law";
+import { armCamera, ShuttleArm } from "./arm";
+import { ShuttleFlight } from "../shuttle/flight";
+import { fullTanks } from "../shuttle/propulsion";
+import { Orbiter } from "./orbiter";
+import { ShuttleProp } from "./shuttleprop";
+import { ascentAround } from "./ascent";
+import { launchEye } from "./launchfx";
+import { leaned } from "../launch/parts";
+import { PAD_VIEW, padAround, padEye, padLeanNow } from "./launchpad";
 import { clamp, flareRef, fmtDur, normalize, smoothstep, spinAxis, unitV, wrapDeg, wrapYaw } from "./util";
 import { flightHeldCodes, heldCode, type HeldAxis, isModifierCode, shiftShortcutCodes } from "../input/bindings";
 import { frameNow } from "../frameclock";
@@ -100,6 +112,7 @@ declare module "../controls" {
     runwayInUse: typeof runwayInUse;
     rainView: typeof rainView;
     stepMount: typeof stepMount;
+    aroundFromHere: typeof aroundFromHere;
     reorient: typeof reorient;
     shipMatrix: typeof shipMatrix;
     levelShip: typeof levelShip;
@@ -214,6 +227,11 @@ function modGate(c: CameraController, which: "up" | "down", held: boolean): bool
  */
 function newFlight(this: CameraController) {
   this.flightGen++;
+  // (a Shuttle on its launch pad: no more — controller/launchpad.ts; a placing on one sets it after)
+  this.pads.leave(fleet.active === "shuttle" ? null : this.pads.parked);
+  this.pads.flown = null;
+  this.ascentEnd();
+  this.loose = [];
   // (a new flight: a sound craft — PLAN-GUERRE-AAA W4; a take-over gives the member's own back after — controller/airfleet.ts possess)
   this.damageRepair();
   // (and no ejection under way: the pilot back in a craft — W5)
@@ -242,6 +260,8 @@ function newFlight(this: CameraController) {
   this.reportDue = null;
   this.onFlightReport?.(null);
   this.heightGoal = null;
+  this.toStation = false;
+  this.onceHome = null;
   this.dockAuto = null;
   this.sfCmd = this.sfFlown = null;
   this.sfDirector = null;
@@ -252,6 +272,15 @@ function newFlight(this: CameraController) {
   this.airBrake = 0;
   this.airFlight.reset(fleet.active);
   this.airFlight.cfg = {};
+  this.shuttle = new ShuttleFlight();
+  this.shuttleProp = new ShuttleProp();
+  this.orbiter = new Orbiter();
+  this.arm = new ShuttleArm();
+  fleet.cargo = null;
+  this.shuttleBay = false;
+  fleet.shuttle = fullTanks();
+  // (and each spacecraft's consumables and failures — kept until 26 Dec 2026: a craft set down anew flew on with the last flight's)
+  fleet.systems = {};
   // (the tanks full again: every craft's; the weather drawn anew at the flight's first moment — the same
   // flight, the same gusts; nothing of the last flight's gear — its spoilers, its steering, its springs)
   fleet.spent = {};
@@ -553,9 +582,10 @@ function viewReset(this: CameraController) {
     fvel: [0, 0, 0] as Vec3,
   });
   this.flyby.E = null;
-  this.cabinCam = { eye: null, vel: [0, 0, 0] };
+  const aft = s.shipMount === "cabin" ? V.cabinLook : undefined;
+  this.cabinCam = { eye: aft ? ([...V.mounts.cabin.eye] as Vec3) : null, vel: [0, 0, 0] };
   // (the look recentred: the ship keeps its attitude — the camera turns back with the mount)
-  this.setLook(0, 0);
+  this.setLook(aft?.[0] ?? 0, aft?.[1] ?? 0);
 }
 
 /** Next / previous attach point (the view travels there; the ship keeps its attitude). */
@@ -684,6 +714,14 @@ function mountTarget(this: CameraController): MountPose {
       if (L) return droneLensPose(this.droneRun, L.tiltDeg);
     }
   }
+  // (standing on a launch pad, its nose up: about it on the world's horizon — on the craft's own axes the pad lay on its side)
+  // (locked on a target or not: on the Earth, the target of the pad's scene, the lock laid it on its side again)
+  if (v === "around" && this.pads.on) return padAround(o);
+  if (v === "around" && this.ascent) return ascentAround(this.ascent, o);
+  if (v === "free" && this.pads.eye) {
+    const e = this.pads.on ? padEye(this.pads.eye) : launchEye(this);
+    if (e) return e;
+  }
   if (v === "around") {
     const c: Vec3 = V.centre;
     // (locked on the target: behind the ship on the target's line, the drag an offset from it)
@@ -747,16 +785,23 @@ function mountTarget(this: CameraController): MountPose {
   }
   if (v === "director") return this.cineOut ?? { eye: lin(V.centre, 1, [0, 0.25 * V.viewDist, -V.viewDist], 1), aim: V.centre };
   // (about the cabin: where the camera has moved to, looking along the nose — the look turns it)
+  // (on its pad, its engines lit: the seat leans with the stack)
+  const lean = this.pads.on ? padLeanNow(this) : 0;
+  const held = (p: MountPose): MountPose =>
+    lean ? { eye: leaned(p.eye, lean), aim: leaned(p.aim, lean), up: leaned(p.up ?? [0, 1, 0], lean, true) } : p;
+  // (the Shuttle's arm's two cameras: on its hand, on its elbow)
+  if ((this.s.shipMount === "armEnd" || this.s.shipMount === "armElbow") && fleet.active === "shuttle")
+    return armCamera(this, this.s.shipMount);
   if (this.s.shipMount === "cabin") {
     const e = this.cabinCam.eye ?? mountPose("cockpit").eye;
-    return { eye: e, aim: [e[0], e[1], e[2] + 10] };
+    return held({ eye: e, aim: [e[0], e[1], e[2] + 10] });
   }
   if (v === "station") {
     const sc = this.stationCam();
     if (sc) return sc;
     return { eye: lin(V.centre, 1, [0, 0.2, -1], V.viewDist), aim: V.centre };
   }
-  return mountPose((MOUNTS[this.s.shipMount as Mount] ? this.s.shipMount : "quarter") as Mount);
+  return held(mountPose((MOUNTS[this.s.shipMount as Mount] ? this.s.shipMount : "quarter") as Mount));
 }
 
 /** A scene applied: the camera straight at its attach point — not travelling there from the last scene's
@@ -784,6 +829,21 @@ function settleMount(this: CameraController) {
   this.rigidMount();
 }
 
+/** The view about the craft, on its own axes, from where the eye is now — `least` metres out at least. */
+function aroundFromHere(this: CameraController, least = 0) {
+  if (!this.lastPose) return;
+  const c: Vec3 = VESSELS[fleet.active].centre;
+  const e = sub3(this.lastPose.eye, c);
+  const l = Math.hypot(...e) || 1;
+  const deg = 180 / Math.PI;
+  const A = this.shipAim;
+  const y0 = A ? Math.atan2(-A[0], A[2]) * deg : 0,
+    p0 = A ? Math.asin(clamp(-A[1], -1, 1)) * deg : 0;
+  this.outside.dist = clamp(Math.max(l, least), aroundMinM(fleet.active), 2e6);
+  this.outside.yaw = wrapDeg(Math.atan2(e[0], -e[2]) * deg - y0);
+  this.outside.pitch = clamp(Math.asin(clamp(e[1] / l, -1, 1)) * deg - p0, -85, 85);
+}
+
 /** Eases the camera towards the chosen attach point; keeps the ship's attitude while it moves. */
 /** `held` (PLAN-REGLAGES-MACHINES C3/RM11): the flight held by a wait — the view's blend between two mounts goes on on the frame's
  *  time, the rig's softening and the flight's shake (the craft's motion's) do not */
@@ -798,7 +858,10 @@ function stepMount(this: CameraController, dt: number, held = false) {
     // (about the cabin: from where the camera was in it — the pilot's seat, else its own)
     if (s.shipMount === "cabin")
       this.cabinCam = {
-        eye: this.lastMount === "cockpit" && this.lastPose ? ([...this.lastPose.eye] as Vec3) : this.cabinCam.eye,
+        eye:
+          this.lastMount === "cockpit" && this.lastPose && !VESSELS[fleet.active].cabinLook
+            ? ([...this.lastPose.eye] as Vec3)
+            : this.cabinCam.eye,
         vel: [0, 0, 0],
       };
     const prevMount = this.lastMount;
@@ -814,20 +877,13 @@ function stepMount(this: CameraController, dt: number, held = false) {
       this.outside.fpitch = (Math.asin(clamp(f[1] / l, -1, 1)) * 180) / Math.PI;
       this.outside.fvel = [0, 0, 0];
     }
-    if (v === "around" && this.lastPose) {
+    // (standing on a launch pad: its own view about it, from where that one was left — padAround, on the horizon)
+    if (v === "around" && (this.pads.on || this.ascent)) Object.assign(this.outside, PAD_VIEW);
+    else if (v === "around" && this.lastPose) {
       // (around the ship from where the view was: no jump)
-      const c: Vec3 = VESSELS[fleet.active].centre;
-      const e = sub3(this.lastPose.eye, c);
-      const l = Math.hypot(...e) || 1;
-      const deg = 180 / Math.PI;
-      const A = this.shipAim;
-      const y0 = A ? Math.atan2(-A[0], A[2]) * deg : 0,
-        p0 = A ? Math.asin(clamp(-A[1], -1, 1)) * deg : 0;
       // (from a mount on the hull: out to a view of the whole ship, the same side of it)
       const fromOutside = !!(MOUNTS[prevMount as Mount] as { outside?: string } | undefined)?.outside;
-      this.outside.dist = clamp(fromOutside ? l : Math.max(l, VESSELS[fleet.active].viewDist), aroundMinM(fleet.active), 2e6);
-      this.outside.yaw = wrapDeg(Math.atan2(e[0], -e[2]) * deg - y0);
-      this.outside.pitch = clamp(Math.asin(clamp(e[1] / l, -1, 1)) * deg - p0, -85, 85);
+      this.aroundFromHere(fromOutside ? 0 : VESSELS[fleet.active].viewDist);
     }
     if (v) this.setLookRaw(0, 0);
   }
@@ -835,6 +891,7 @@ function stepMount(this: CameraController, dt: number, held = false) {
   // and orbit, DS2d — eased on the world's horizon by their own heading: the rig, which follows on the craft's axes, rolled
   // them with a quad's flips)
   const v0 = this.outsideView();
+  if (s.shipMount === "armEnd" || s.shipMount === "armElbow") armCamera(this, s.shipMount, true);
   const droneLevel = fleet.active === "drone" && !!this.droneRun && (v0 === "around" || (!v0 && s.shipMount === "chase"));
   const to = droneLevel ? this.mountTarget() : this.camRigStep(this.mountTarget(), held ? 0 : dt);
   let pose: MountPose | null = this.softMount() && !droneLevel ? to : null;
@@ -953,7 +1010,26 @@ function pilotInput(this: CameraController, pad: ReturnType<GamepadInput["poll"]
   const i: PilotInput = { pitch: 0, yaw: 0, roll: 0, tx: 0, ty: 0, tz: 0, throttle: 0 };
   // (outside, free — or about the cabin: the keys move the camera; the ship flies on as it was)
   // (the spectator away: the keys move it; the ship flies on as it was — its autopilots, its holds)
-  if (this.outsideView() === "free" || this.s.shipMount === "cabin" || this.spectator) return i;
+  if (this.outsideView() === "free" || this.spectator) return i;
+  if (this.s.shipMount === "cabin") {
+    // (the Shuttle's aft station, from where it is docked: the translation keys are its own, the way the eye looks — its SENSE switch —;
+    // the others walk. A spacecraft without one: all of them walk)
+    if (!VESSELS[fleet.active].cabinLook) return i;
+    const held = (a: HeldAxis) => k(heldCode(a));
+    const sense = Math.cos((this.s.shipLookYaw * Math.PI) / 180) < 0 ? -1 : 1;
+    i.tx = sense * (held("rcsRight") - held("rcsLeft"));
+    i.ty = held("rcsUp") - held("rcsDown");
+    i.tz = sense * (held("rcsForward") - held("rcsBack"));
+    if (!this.arm.hands) return i;
+    // (its arm in hand: every key its own, the seat kept — the eye's sense along the ship's axes, none along its end's)
+    const k2 = this.arm.state.mode === "end" ? sense : 1;
+    i.tx *= k2;
+    i.tz *= k2;
+    i.pitch = k2 * sense * (held("pitchUp") - held("pitchDown"));
+    i.yaw = held("yawRight") - held("yawLeft");
+    i.roll = k2 * sense * (held("rollRight") - held("rollLeft"));
+    return this.armHand(i);
+  }
   // (the keys as the player set them — input/bindings.ts; the defaults are KSP's — or a controller's button
   // bound to the same held key: PLAN-HOTAS)
   const pc = this.padControls.last?.commands;
@@ -964,6 +1040,8 @@ function pilotInput(this: CameraController, pad: ReturnType<GamepadInput["poll"]
   i.tx = h("rcsRight") - h("rcsLeft");
   i.ty = h("rcsUp") - h("rcsDown");
   i.tz = h("rcsForward") - h("rcsBack");
+  // (the Shuttle's arm in hand: its keys)
+  if (this.arm.hands && fleet.active === "shuttle") this.armHand(i);
   // (Shift and Alt on either side while they are the defaults)
   // (the arrows: the throttle — the designation cursor's slew while it is held)
   const arrows = !this.tdc.on;
@@ -1190,16 +1268,29 @@ function flyShip(this: CameraController, dt: number, pad: ReturnType<GamepadInpu
   // about its long axis faster than end over end)
   // (the F-35B converted: its roll posts, the fan and the nozzle modulated — reaction controls as the engine runs)
   const agility = V0.agility + (fleet.active === "f35" ? 0.9 * this.stovl.clutch * Math.max(this.pilot.engineNow, 0.2) : 0);
-  const torque = V0.rg.map((k) => agility * V0.mass * k * k * tune.acc) as Vec3;
+  // (the Shuttle in flight: its own 44 thrusters, those that can fire — controller/shuttleprop.ts)
+  const wheels0 = !!this.rolling || !!this.local?.L.rolling || !!this.ourLanded;
+  // (the Shuttle climbing on its main engines: its ascent's push, its nozzles' turn — controller/ascent.ts —, in the place of its orbital
+  //  engines and its thrusters)
+  const flightSec = s.animate ? timeRate(s) * dt * 4.925490947e-6 * s.massSolar : 0;
+  const climb = this.ascentStep(flightSec);
+  this.ascentPush = climb && climb.push.F > 0 ? climb.push : null;
+  const jets = this.ascentPush ? null : this.shuttlePropBegin(mp, wheels0);
+  const torque = this.ascentPush
+    ? (this.ascentPush.torque as Vec3)
+    : jets && !wheels0
+      ? jets.torque
+      : (V0.rg.map((k) => agility * V0.mass * k * k * tune.acc) as Vec3);
   const ag = Math.min(...[0, 1, 2].map((i) => torque[i]! / mp.I[i]![i]!)) / tune.acc;
   TUNING.turnAccel = tune.acc * ag;
-  TUNING.turnRate = tune.rate * Math.min(1, 1.4 * Math.sqrt(ag));
+  TUNING.turnRate = this.ascentPush ? climb!.rate : jets && !wheels0 ? jets.rate : tune.rate * Math.min(1, 1.4 * Math.sqrt(ag));
   const assembled = fleet.flownAssembly().length > 1;
   const before = assembled ? this.camAxesHome() : null;
   // in the air: the time sped up no more than ×4, and the craft's turns on its own clock (the air's
   // moments and the pilot's commands in step with the flight)
   const Msec = 4.925490947e-6 * s.massSolar;
-  const thick = this.airFlight.inAir;
+  // (climbing on its main engines, as in the air: its guidance's steps)
+  const thick = this.airFlight.inAir || !!this.ascentPush;
   if (thick && s.timeSpeed * Msec > AIR_WARP) {
     s.timeSpeed = this.warpSet = AIR_WARP / Msec;
     if (!this.airWarpSaid) this.onPilotMessage?.(tf("In the air: the time warp held at ×{0}", AIR_WARP));
@@ -1269,14 +1360,14 @@ function flyShip(this: CameraController, dt: number, pad: ReturnType<GamepadInpu
   // (the Auto-GCAS and the Auto-ACAS: the ground and the others foreseen — controller/gcas.ts)
   this.gcasStep(dtPilot);
   // (a spacecraft's level of assistance: its SAS law, the recovery, the drift held near a craft — controller/spaceassist.ts)
-  this.spaceAssistStep(inp, dtPilot);
+  this.spaceAssistStep(inp, dtPilot, dt);
   // (its protections: the ground, the keep-out sphere — controller/spaceguard.ts)
   this.spaceGuardStep();
   // (the F-35B's STOVL mode — controller/stovl.ts —: the thrust's direction, the hover law; its input the stick's
   // left to the pilot — none when the hover law takes it)
   const vt = this.stovlStep(cam, inp, dtPilot);
   const airCtx =
-    LA0 && LA0.out.q > 20
+    LA0 && LA0.out.q > 20 && !this.ascentPush
       ? {
           mode,
           alpha: LA0.out.alpha,
@@ -1294,11 +1385,19 @@ function flyShip(this: CameraController, dt: number, pad: ReturnType<GamepadInpu
                 a320.surfaces,
                 Math.sqrt((2 * LA0.out.q) / 1.225) * 1.9438,
               )
-            : (AV.ctrl.map((k, i) => {
-                const HA = AV.highAlpha;
-                const kept = HA ? highAlphaAuthority(HA, LA0.out.alpha, LA0.out.mach)[i]! : 1;
-                return Math.min((k * LA0.out.q) / 1000, VESSELS[fleet.active].fbw ? 14 : 4) * kept;
-              }) as Vec3)
+            : fleet.active === "shuttle"
+              ? // (the Shuttle's elevons past their trim, its rudder under Mach 3.5 — src/shuttle/aero.ts)
+                shuttleAuthority(LA0.u.map((x) => x * LA0.speed) as Vec3, LA0.air, [mp.I[0]![0]!, mp.I[1]![1]!, mp.I[2]![2]!], {
+                  chute: 0,
+                  bodyFlap: this.airFlight.cfg.shuttle?.bodyFlap,
+                  brake: this.airFlight.cfg.brake ?? 0,
+                  gear: this.airFlight.cfg.gear ? 1 : 0,
+                }).map((x) => x * this.orbiter.effects.surfaces)
+              : (AV.ctrl.map((k, i) => {
+                  const HA = AV.highAlpha;
+                  const kept = HA ? highAlphaAuthority(HA, LA0.out.alpha, LA0.out.mach)[i]! : 1;
+                  return Math.min((k * LA0.out.q) / 1000, VESSELS[fleet.active].fbw ? 14 : 4) * kept;
+                }) as Vec3)
           ).map((x, i) => x * dfx.auth[i]!) as Vec3,
           path: this.airFlight.pathRate.map((x) => -x) as Vec3,
           ground: onWheels0,
@@ -1362,7 +1461,10 @@ function flyShip(this: CameraController, dt: number, pad: ReturnType<GamepadInpu
   }
   // (the entry autopilot's flight recorder: a sample when due, through the rollout — entry-record.ts)
   entryRecordStep(this);
-  const entryAtt = this.pilot.auto === "entry" ? this.entryStep(cam, dtPilot) : this.pilot.auto === "burns" ? this.burnsStep(cam) : null;
+  const entryAtt =
+    this.pilot.auto === "entry" ? this.entryStep(cam, dtPilot) : this.pilot.auto === "burns" ? this.burnsStep(cam) : (climb?.att ?? null);
+  // (the Shuttle in the air: what its surfaces turn it by, with what is left of its jets)
+  if (jets && !wheels0 && airCtx) TUNING.turnAccel = Math.min(...airCtx.auth.map((x, i) => x + jets.alpha[i]!));
   if (mode !== "sf" || !sfCtx) {
     this.sfCmd = this.sfFlown = null;
     this.sfDirector = null;
@@ -1375,7 +1477,9 @@ function flyShip(this: CameraController, dt: number, pad: ReturnType<GamepadInpu
       spinAcc: RING.accel,
       air: airCtx,
       sf: sfCtx,
-      thrustDir: vt.thrustDir,
+      canted: !!this.ascentPush,
+      thrustDir: this.ascentPush ? this.ascentPush.dir : jets && !wheels0 ? jets.dir : vt.thrustDir,
+      jets: jets && !wheels0 ? { ...jets.jets, hold: this.shuttleProp.spin, turn: jets.alpha, band: jets.band, slack: jets.slack } : null,
       vtol: this.pilot.auto === "none" ? vt.vtol : undefined,
       dt: dtPilot,
       right: cam.right,
@@ -1391,7 +1495,7 @@ function flyShip(this: CameraController, dt: number, pad: ReturnType<GamepadInpu
       target: this.targetDir(cam),
       maneuver: this.maneuverDir(cam),
       want: (this.lastWant =
-        this.pilot.auto !== "none" && this.pilot.auto !== "node" && this.pilot.auto !== "entry" && this.pilot.auto !== "burns"
+        !climb && this.pilot.auto !== "none" && this.pilot.auto !== "node" && this.pilot.auto !== "entry" && this.pilot.auto !== "burns"
           ? this.autopilotWant(cam)
           : null),
       att: entryAtt,
@@ -1436,18 +1540,30 @@ function flyShip(this: CameraController, dt: number, pad: ReturnType<GamepadInpu
       })(),
       // (the A320's engines: their FADEC's thrust, spooled by itself)
       // (the pushback's tug: its push or pull along the nose — controller/a320ground.ts)
-      engineNow: a320 ? (a320.thrust + (this.a320PushOut?.accel ?? 0) * fleet.massProps().mass) / a320.thrustMax : undefined,
+      engineNow: a320
+        ? (a320.thrust + (this.a320PushOut?.accel ?? 0) * fleet.massProps().mass) / a320.thrustMax
+        : this.ascentPush
+          ? climb!.level
+          : undefined,
       spoolK:
         s.engine === "crew" || VESSELS[fleet.active].turbofan
           ? 1 - Math.exp(-((s.animate ? timeRate(s) * dt : 0) * Msec) / VESSELS[fleet.active].spool)
           : 1,
     },
-    vt.inp,
+    jets && !wheels0 ? this.shuttlePropInput(jets, vt.inp, dt) : this.ascentPush ? { ...vt.inp, tx: 0, ty: 0, tz: 0, throttle: 0 } : vt.inp,
   );
   TUNING.turnAccel = tune.acc;
   TUNING.turnRate = tune.rate;
   // (on its own gear, its turn is integrated within the flight's sub-steps — motion.ts —, with the
   // springs; elsewhere at once)
+  // (the Shuttle's: what fired — the push its turns leave, the propellant, the plumes)
+  if (jets && !wheels0) this.shuttlePropEnd(jets, out, dtPilot, s.animate ? timeRate(s) * dt * Msec : 0);
+  if (fleet.active === "shuttle" && (climb || this.pads.on)) {
+    const L = this.shuttleProp.levels;
+    if (!jets || wheels0) L.fill(0);
+    this.ascentLevels(L);
+    this.pilot.fired.levels = L;
+  }
   this.turnOnGear = !!this.rolling && !!GEARS[fleet.active] && !!this.gearLast && this.gearLast.contact > 0;
   if (!this.turnOnGear) this.rotateC(out.rot);
   // (on its wheels: a craft with a gear of its own sits on its springs and steers by its nose wheel —
@@ -1516,7 +1632,7 @@ function flyShip(this: CameraController, dt: number, pad: ReturnType<GamepadInpu
     this.gearExt = this.gearDown ? 1 : 0;
   }
   const P = this.pilot;
-  const byItself = s.autoGear || P.auto === "entry" || P.auto === "land" || P.auto === "takeoff";
+  const byItself = !this.ascent && (s.autoGear || P.auto === "entry" || P.auto === "land" || P.auto === "takeoff");
   if (byItself && !this.onBelly) {
     // (a take-off's own — the spacecraft's, lowthrust.ts —: up once off the ground and 15 m over it, as the jets' runway take-off;
     // the landing's rule, down under 600 m, kept it out to 600 m: the Ranger's rocket climb from Kourou, 3 Dec 2026, its gear out
@@ -1533,6 +1649,7 @@ function flyShip(this: CameraController, dt: number, pad: ReturnType<GamepadInpu
   } else if (pw && !pw.gear) this.gearDown = this.gearExt >= 1;
   else if (s.animate && dtPilot > 0) this.gearExt = stepGear(this.gearExt, this.gearDown, dtPilot);
   this.airFlight.cfg.gear = this.gearExt >= 1;
+  if (fleet.active === "shuttle") this.shuttleStep(simDt > 0 ? dtPilot : 0, onWheels);
   // (the control surfaces as deflected: the attitude's effort where the air answers — their drag)
   this.airFlight.cfg.deflect = airCtx ? this.pilot.fired.torque : undefined;
   this.airFlight.vacuum();
@@ -1551,6 +1668,8 @@ function flyShip(this: CameraController, dt: number, pad: ReturnType<GamepadInpu
   }
   if (pre) this.stationContact(pre);
   this.airAfter(simDt * Msec, out.acc, dtPilot);
+  // (what the ascent burnt, its clock, what it lets go — once the craft is where the frame leaves it)
+  if (climb) this.ascentBurnt(climb, flightSec);
   if (!thick && this.airFlight.inAir && this.airFlight.last!.speed > 1000) this.onAirEntry?.();
   // rapidity spent (the propellant gauge), and the Δv delivered to the executing node (proper
   // acceleration × proper time)
@@ -1880,7 +1999,7 @@ function entryStep(
   this: CameraController,
   cam: ReturnType<typeof cameraFrame>,
   dt: number,
-): { nose: Vec3; up: Vec3; throttle?: number } | null {
+): { nose: Vec3; up: Vec3; throttle?: number; burn?: boolean; rate?: Vec3 } | null {
   const s = this.s;
   const P = this.pilot;
   const say = (t: string) => {
@@ -1900,6 +2019,18 @@ function entryStep(
   const h = heightOf(fr.env, fr.s.x);
   const top = airTop(fr.env.atm);
   const ranger = isPlane(fleet.active);
+  // (the Shuttle, to a runway of the Earth: its own entry — its guidance's drag profile, its S-turns, its angle of attack's programme —;
+  // elsewhere, the Ranger's laws)
+  const own = fleet.active === "shuttle" && fr.body === "earth";
+  /** a point 10 km down a runway from its threshold, now */
+  const ahead = (site: Site): Vec3 => {
+    const p = fr.place(site);
+    const pu = fr.env.normal?.(p) ?? unitV(p);
+    const pole = unitV(spinAxis(fr.body, this.ourNav(cam)?.t ?? this.nowTime()));
+    const north = unitV(lin(pole, 1, pu, -dot3(pole, pu)));
+    const hd = ((site.rwy ?? 0) * Math.PI) / 180;
+    return lin(p, 1, lin(north, Math.cos(hd), cross(north, pu), Math.sin(hd)), 1e4);
+  };
   const name = BODY_NAMES[fr.body as Body] ?? fr.body;
   /**
    * The deorbit planned in the planner's worker (a second of predicted falls, off the frame loop) over the
@@ -1923,6 +2054,7 @@ function entryStep(
         orbits,
         reach: ranger ? 600e3 : CAPSULE.reach,
       },
+      ahead: own ? ahead(site) : undefined,
     }).then((plan) => {
       if (this.entryRun !== R || R.phase !== "plan") return;
       if (!plan || (plan as { error?: string }).error) {
@@ -2006,7 +2138,7 @@ function entryStep(
     const thick = (fr.env.atm?.rho0 ?? 0) > 0.5;
     const gG = len3(fr.env.gravity(lin(fr.s.x, fr.env.R / len3(fr.s.x), fr.s.x, 0), [0, 0, 0]));
     const aH = brakingAccels(this.thrustMax() * (C_MPS ** 2 / (1476.625 * s.massSolar)), gG).aH;
-    const shortM = ranger ? 90e3 : thick ? Math.max(8e3, (2.5 * 350 ** 2) / (2 * aH)) : 8e3;
+    const shortM = own ? TAEM_SHORT : ranger ? 90e3 : thick ? Math.max(8e3, (2.5 * 350 ** 2) / (2 * aH)) : 8e3;
     this.entryRun = {
       phase: "entry",
       site,
@@ -2021,6 +2153,7 @@ function entryStep(
             band: ranger ? undefined : CAPSULE.band,
           })
         : null,
+      law: own && site ? new ShuttleEntryLaw() : undefined,
       bank: 0,
       next: -Infinity,
       alpha: craft.alpha,
@@ -2052,7 +2185,8 @@ function entryStep(
     const ecc = Math.sqrt(Math.max(1 - dot3(hv, hv) / (mu0 * aSm), 0));
     const peH = aSm > 0 ? aSm * (1 - ecc) - fr.env.R : -Infinity;
     const falling = peH < Math.min(100e3, 0.5 * top);
-    if (h > top && !falling) {
+    // (a low orbit is one too, inside the last wisps of the air: a launch abandoned 195 km up — taken for a fall, no deorbit was ever planned)
+    if (!falling) {
       // in orbit: the deorbit planned (to the site's downrange; without a site, a nominal burn now)
       if (!site) return say(tf("Entry: no landing site on {0} — fly the entry by hand (F: the plane law holds α hypersonic)", name));
       // (a saved game's deorbit, its burn still ahead: taken up as planned — replanned from the burn's own
@@ -2081,7 +2215,7 @@ function entryStep(
       );
   }
   const R = this.entryRun!;
-  const retro = () => ({ nose: fr.toLocal(lin(va, -1, va, 0)), up: fr.toLocal(up) });
+  const retro = () => ({ nose: fr.toLocal(lin(va, -1, va, 0)), up: fr.toLocal(up), burn: true });
   if (R.phase === "plan") {
     // (real time while the worker plans: its burn is timed from the state it was given — at ×1000 the
     // orbit ran on past it, the burn fired late, wherever the craft then was)
@@ -2110,7 +2244,7 @@ function entryStep(
       if (T && !T.over) {
         const tl = T.t - Math.abs(T.dv) / Math.max(thrSI, 1e-9) / 2 - fr.now;
         const normal = unitV(lin(cross(fr.s.x, fr.s.v), Math.sign(T.dv) || 1, up, 0));
-        const att = { nose: fr.toLocal(normal), up: fr.toLocal(up) };
+        const att = { nose: fr.toLocal(normal), up: fr.toLocal(up), burn: true };
         if (T.firing && T.done >= Math.abs(T.dv)) {
           T.firing = false;
           T.over = true;
@@ -2168,7 +2302,36 @@ function entryStep(
     // the wall), the bank reversed at 80° every few seconds and the entry overflew Edwards by 68 km
     // (each update predicts the rest of the fall — tens of ms: twice a wall second at the entry's ×4)
     const simS = this.nowTime() * Msec;
-    if (R.guid && R.site && simS >= R.next && !R.pending) {
+    if (R.law && R.site) {
+      // (the Shuttle's: its law read each frame, its cycle its own 1.92 s; the rest of the fall forecast every 10 s, for the map and the hub)
+      const law = R.law,
+        aim = { p: fr.place(R.site), ahead: ahead(R.site) };
+      // (assisted: the bank the pilot flies, about the velocity — the guidance reads its side from it)
+      const roll = P.assist ? (this.attitudeNow() as { velBank?: number }).velBank : undefined;
+      const u = law.step({ t: simS, x: fr.s.x, va, v: fr.s.v, h, out: LA?.out ?? null, mass: craft.mass, roll }, aim);
+      R.bank = law.cmd!.bank;
+      R.bankFlown = u.bank;
+      this.airBrake = entryBrake(len3(va));
+      if (simS >= R.next && !R.pending) {
+        R.pending = true;
+        R.next = simS + 10;
+        void runPlanner<ReturnType<typeof forecast> | null>({
+          kind: "forecast",
+          env: fr.desc,
+          craft,
+          s: fr.s,
+          place: aim.p,
+          ahead: aim.ahead,
+          law: law.fields(),
+          clock: simS,
+        }).then((r) => {
+          R.pending = false;
+          if (this.entryRun !== R || !r || (r as { error?: string }).error || !R.guid) return;
+          R.guid.lastMiss = r.miss;
+          R.guid.last = { path: r.path, track: r.track } as unknown as EntryResult;
+        });
+      }
+    } else if (R.guid && R.site && simS >= R.next && !R.pending) {
       // (in the planner's worker: the next bank arrives a few frames on)
       const G = R.guid;
       R.pending = true;
@@ -2203,7 +2366,8 @@ function entryStep(
     const fall = -dot3(lin(fr.s.v, 1, fr.env.ground(fr.s.x), -1), up);
     const net = this.thrustMax() * (C_MPS ** 2 / (1476.625 * s.massSolar)) - Math.hypot(...fr.env.gravity(fr.s.x, fr.s.v));
     const mustBrake = !ranger && R.site && fall > 0 && net > 0 && h < (1.5 * fall * fall) / ((2 * net) / 3) + 1000;
-    if (LA && ((LA.out.mach < R.handover && LA.h < top * 0.5) || mustBrake)) {
+    const slow = R.law ? len3(va) < V_TAEM : !!LA && LA.out.mach < R.handover;
+    if (LA && ((slow && LA.h < top * 0.5) || mustBrake)) {
       if (!R.site) return say(tf("Entry done over {0}: Mach {1}, the controls are yours", name, LA.out.mach.toFixed(1)));
       if (!ranger) {
         // (the Lander: its engines bring it down, the speed killed)
@@ -2220,11 +2384,15 @@ function entryStep(
       this.onPilotMessage?.(tf("Mach {0}: gliding to {1}", LA.out.mach.toFixed(1), R.site.name));
     }
     // (the guidance's bank, its phugoid damped as it predicts it — entry.ts EntryGuidance.flown)
-    const bank = R.guid ? R.guid.flown(R.bank, fr.env, fr.s) : R.bank;
+    const bank = R.law ? R.law.bank : R.guid ? R.guid.flown(R.bank, fr.env, fr.s) : R.bank;
     // (what is flown, kept: the guidance's bank damped — the hub's and the telemetry's commanded bank)
     R.bankFlown = bank;
-    const ax = attitudeFor(fr.s.x, this.airVelocity(va), craft.alpha, bank, fr.env.normal?.(fr.s.x));
-    return { nose: fr.toLocal(ax[2]), up: fr.toLocal(ax[1]) };
+    const ax = attitudeFor(fr.s.x, this.airVelocity(va), R.law ? R.law.alpha : craft.alpha, bank, fr.env.normal?.(fr.s.x));
+    // (the Shuttle's bank turning about its velocity: that turn flown ahead — its yaw jets lead, the nose never left behind in a slip)
+    const turn = R.law
+      ? this.shipAxesLocal(cam).map((a) => -R.law!.bankRate * dot3(a, fr.toLocal(unitV(this.airVelocity(va)))))
+      : undefined;
+    return { nose: fr.toLocal(ax[2]), up: fr.toLocal(ax[1]), rate: turn as Vec3 | undefined };
   }
   // the glide (the Ranger): onto the runway's axis — a point 12 km before its threshold, then the
   // final along it (the cross-track error banked out) — down a glide path, the flare
@@ -2388,6 +2556,7 @@ export function installPiloting(C: { prototype: CameraController }) {
     rigidMount,
     holdMount,
     stepMount,
+    aroundFromHere,
     reorient,
     shipMatrix,
     levelShip,

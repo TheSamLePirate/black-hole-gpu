@@ -34,6 +34,9 @@ export function dockPhase(ph: string): string {
     "HOLD 10 m": ["ATTENTE À 10 m", "HOLD 10 m"],
     "TO THE AXIS": ["VERS L'AXE", "TO THE AXIS"],
     "AROUND THE STATION": ["AUTOUR DE LA STATION", "AROUND THE STATION"],
+    "UNDER THE STATION": ["SOUS LA STATION", "UNDER THE STATION"],
+    "PITCH MANEUVER": ["RETOURNEMENT", "PITCH MANEUVER"],
+    "ROUND TO THE AXIS": ["QUART DE TOUR VERS L'AXE", "ROUND TO THE AXIS"],
   };
   const w = W[ph];
   if (w) return L(w[0], w[1]);
@@ -253,16 +256,34 @@ export function drawEecom(p: Pen, r: Rect, sc: Scene) {
     return y + 36;
   };
   let y = r.y + 46;
-  y = gauge(y, L("Batterie", "Battery"), Y.battery, `${fmt(Y.battery * 100)} % ${L("de", "of")} ${fmt(Y.kwh)} kWh`);
+  y = gauge(
+    y,
+    Y.lights ? L("Réactifs des piles", "Fuel cells' reactants") : L("Batterie", "Battery"),
+    Y.battery,
+    `${fmt(Y.battery * 100)} % ${L("de", "of")} ${fmt(Y.kwh)} kWh`,
+  );
   y = gauge(y, L("Oxygène", "Oxygen"), Math.min(1, Y.o2h / (24 * 14)), `${dur(Y.o2h * 3600)} ${L("pour", "for")} ${Y.crew}`);
   y = gauge(y, L("Épurateurs de CO₂", "CO₂ scrubbers"), Math.min(1, Y.scrub / 14), `${fmt(Y.scrub, 1)} ${L("j", "d")}`);
   column(p, x, y + 4, w, [
-    [L("Bilan électrique", "Power balance"), `${Y.balance >= 0 ? "+" : ""}${fmt(Y.balance, 1)} kW`, Y.balance < 0 ? C.amber : C.green],
     [
-      L("Autonomie batterie", "Battery endurance"),
-      Y.balance < 0 ? dur((Y.battery * Y.kwh * 3600) / -Y.balance) : L("en charge", "charging"),
-      Y.balance < 0 ? C.amber : C.green,
+      L("Bilan électrique", "Power balance"),
+      `${Y.balance >= 0 ? "+" : ""}${fmt(Y.balance, 1)} kW`,
+      Y.balance < 0 && Y.battery < 0.5 ? C.amber : C.green,
     ],
+    [
+      Y.lights ? L("Autonomie", "Endurance") : L("Autonomie batterie", "Battery endurance"),
+      Y.balance < 0 ? dur((Y.battery * Y.kwh * 3600) / -Y.balance) : L("en charge", "charging"),
+      Y.balance < 0 && Y.battery < 0.5 ? C.amber : C.green,
+    ],
+    ...(Y.lights?.length
+      ? [
+          [L("Voyants C/W", "C/W lights"), Y.lights.map((k) => k.replace(/-/g, " ").toUpperCase()).join(" · "), C.amber] as [
+            string,
+            string,
+            string,
+          ],
+        ]
+      : []),
     [L("Équipage", "Crew"), String(Y.crew)],
   ]);
   // the failures: each its checklist

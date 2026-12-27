@@ -56,6 +56,11 @@ const HINTS = {
     ["⇧K", { fr: "sortir du vaisseau", en: "leave the ship" }],
     ["M", { fr: "carte", en: "map" }],
   ],
+  pad: (): Hint[] => [
+    ["R", { fr: "vue suivante", en: "next view" }],
+    ["M", { fr: "carte", en: "map" }],
+    [tr({ fr: "Échap", en: "Esc" }), { fr: "pause", en: "pause" }],
+  ],
   air: (): Hint[] => [
     [key("KeyF", "F"), { fr: "loi de vol : fusée · avion · ordinateur", en: "flight law: rocket · plane · computer" }],
     [`${key("KeyP", "P")} · ⇧${key("KeyP", "P")}`, { fr: "volets · aérofreins", en: "flaps · air brake" }],
@@ -126,6 +131,19 @@ const HINTS = {
     ["= · −", { fr: "arme suivante · leurres", en: "next weapon · decoys" }],
     [tr({ fr: "Échap", en: "Esc" }), { fr: "pause", en: "pause" }],
   ],
+  // (the Shuttle in the air and on its wheels: a glider, its engines dead)
+  gliderAir: (): Hint[] => [
+    [`⇧${key("KeyG", "G")}`, { fr: "rentrée et atterrissage guidés", en: "guided entry and landing" }],
+    ["⇧F4", { fr: "assisté : vous pilotez, guidé par l'autopilote", en: "assisted: you fly, the autopilot guiding" }],
+    [`${key("KeyG", "G")} · ⇧${key("KeyP", "P")}`, { fr: "train · aérofrein", en: "gear · speed brake" }],
+    [tr({ fr: "Échap", en: "Esc" }), { fr: "pause", en: "pause" }],
+  ],
+  gliderLanded: (): Hint[] => [
+    [key("KeyP", "P"), { fr: "parachute de freinage", en: "drag chute" }],
+    ["⇧K", { fr: "sortir, une fois arrêté", en: "leave the ship, once stopped" }],
+    ["V", { fr: "vue suivante", en: "next view" }],
+    ["M", { fr: "carte", en: "map" }],
+  ],
   docked: (): Hint[] => [
     ["[ ]", { fr: "changer d'engin", en: "switch craft" }],
     ["O", { fr: "ordinateur de vol", en: "flight computer" }],
@@ -133,8 +151,16 @@ const HINTS = {
   ],
 } satisfies Record<string, () => Hint[]>;
 
-/** The hints for a phase (none for an offline render); `jet` the F-35 flown (in a fight or not), the A320. */
-export function hintsFor(p: FlightPhase, jet: "plane" | "fight" | "airliner" | "drone" | "dronePhoto" | null = null): Hint[] {
+/** What is flown, where its keys are not a rocket's. */
+type Kind = "plane" | "fight" | "airliner" | "drone" | "dronePhoto" | "pad" | "glider";
+/** The hints for a phase (none for an offline render); `jet` the F-35 flown (in a fight or not), the A320, the Shuttle. */
+export function hintsFor(p: FlightPhase, jet: Kind | null = null): Hint[] {
+  if (jet === "pad") return p.mode === "landed" ? HINTS.pad() : hintsFor(p);
+  if (jet === "glider") {
+    if (p.mode === "landed") return HINTS.gliderLanded();
+    const air = p.stage === "air" || p.stage === "entry" || p.stage === "approach";
+    return p.mode === "flight" && air && p.control !== "auto" ? HINTS.gliderAir() : hintsFor(p);
+  }
   if (jet === "drone" && (p.mode === "flight" || p.mode === "landed")) return HINTS.drone();
   if (jet === "dronePhoto" && (p.mode === "flight" || p.mode === "landed")) return HINTS.dronePhoto();
   if (jet === "airliner" && (p.mode === "flight" || p.mode === "landed"))
@@ -175,7 +201,7 @@ export class KeyHints {
   }
 
   /** The frame's phase (null: nothing to show — hints off, a menu open, the interface hidden). */
-  update(p: FlightPhase | null, now: number, jet: "plane" | "fight" | "airliner" | "drone" | "dronePhoto" | null = null) {
+  update(p: FlightPhase | null, now: number, jet: Kind | null = null) {
     const hints = p ? hintsFor(p, jet) : [];
     const sig = hints.map(([k, t]) => k + t.en).join("|") + (p?.mode === "flight" ? "f" : "");
     if (sig !== this.sig) {

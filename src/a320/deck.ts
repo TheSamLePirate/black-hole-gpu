@@ -35,6 +35,8 @@ export interface DeckControl {
   actions: { button: number[]; repeatable?: boolean; kind?: "increase" | "decrease"; bindings: DeckBinding[]; up?: DeckBinding[] }[];
   label?: string;
   labelProp?: string;
+  /** its places' names by its property's value (the Shuttle's: « 1 »: « GPC ») */
+  states?: Record<string, string>;
 }
 
 export interface DeckMesh extends A320Mesh {
@@ -45,12 +47,16 @@ export interface DeckMesh extends A320Mesh {
   /** the displays' cells in their atlas (u0, v0, w, h — 0…1) by name: PFD1, ND1, UECAM, LECAM, ND2, PFD2, MCDU1, MCDU2,
    *  IESI, DCDU1, DCDU2 */
   screens: Record<string, [number, number, number, number]>;
+  /** (the Shuttle's) its counters' windows in the displays' atlas, 4 096 wide: x, y, w, h (src/shuttle/du/counters.ts) */
+  strips: Record<string, [number, number, number, number]>;
   /** FlightGear's Systems/a320-cockpit.xml: an animation's property eased from a system's — [output, input, rate
    *  (1/s: a first-order lag), rate limit (/s, 0: none)] */
   lags: [string, string, number, number][];
   /** the texts (FlightGear's osgText: the FCU's windows, the radios, the clock…): a quad each in the deck, its characters
    *  drawn in its slot of the displays' atlas (du/texts.ts) */
   texts: DeckText[];
+  /** the properties' values at the start (the Shuttle's switches: scripts/build-shuttle-cockpit.py) */
+  start: Props;
 }
 
 /** An osgText of the deck: its value (a property by a printf format, or a literal), its alignment, its font's kind,
@@ -78,8 +84,10 @@ export function parseDeck(buf: ArrayBuffer): DeckMesh {
     controls: DeckControl[];
     objects: string[];
     screens: Record<string, [number, number, number, number]>;
+    strips?: Record<string, [number, number, number, number]>;
     lags?: [string, string, number, number][];
     texts?: DeckText[];
+    start?: Props;
   };
   off += 4 + n;
   const verts = new Float32Array(buf.slice(off, off + nv * 40));
@@ -98,8 +106,10 @@ export function parseDeck(buf: ArrayBuffer): DeckMesh {
     objects: meta.objects,
     triObj,
     screens: meta.screens,
+    strips: meta.strips ?? {},
     lags: meta.lags ?? [],
     texts: meta.texts ?? [],
+    start: meta.start ?? {},
   };
 }
 

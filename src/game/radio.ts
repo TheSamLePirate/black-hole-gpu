@@ -5,19 +5,22 @@
 // ("Paddles: power!", "F-35C, Mother: Charlie…") found its role by its words — the role's own name then left out
 // (the subtitles name who speaks). Pure.
 
-export type RadioRole = "tower" | "wingman" | "awacs" | "mother" | "lso" | "tanker";
+/** (« mission »: Houston, during the Shuttle's climb; « launch »: its launch control, during the count) */
+export type RadioRole = "tower" | "wingman" | "awacs" | "mother" | "lso" | "tanker" | "mission" | "launch";
 
 /** The roles shared on the flight's radio with the room (the others hear them): those about our own craft. */
 export const SHARED_ROLES: readonly RadioRole[] = ["wingman", "mother", "lso", "tanker"];
 
 /** The roles' Deepgram voices: a voice of its own for each (the French has two: the radar and the ship's apart). */
-export const ROLE_VOICE: Record<Exclude<RadioRole, "tower">, { fr: string; en: string }> = {
+export const ROLE_VOICE: Record<Exclude<RadioRole, "tower" | "mission">, { fr: string; en: string }> = {
   wingman: { fr: "aura-2-hector-fr", en: "aura-2-apollo-en" },
   awacs: { fr: "aura-2-agathe-fr", en: "aura-2-athena-en" },
   mother: { fr: "aura-2-agathe-fr", en: "aura-2-zeus-en" },
   lso: { fr: "aura-2-hector-fr", en: "aura-2-mars-en" },
   // (the tanker's boom operator — the refuelling: controller/aar.ts)
   tanker: { fr: "aura-2-agathe-fr", en: "aura-2-orion-en" },
+  // (the Shuttle's launch control — the countdown: controller/launchpad.ts)
+  launch: { fr: "aura-2-hector-fr", en: "aura-2-neptune-en" },
 };
 
 /** the airliners' crews on the airport's frequency (traffic/atc.ts): Aura's voices, one per movement (its id hashed — the same as the

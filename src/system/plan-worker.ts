@@ -13,6 +13,7 @@ import type { Settings } from "../settings";
 import { EntryGuidance, planDeorbit, type EntryCraft, type EntryState } from "../entry";
 import { envOf, type EnvDesc } from "../entry-env";
 import type { V3 } from "../aero";
+import { forecast, type LawFields, planShuttleDeorbit } from "../shuttle/entry-law";
 import { eclipseLocal, searchEclipses, type EclipseQuery } from "../eclipse/search";
 import { eclipseDetail, moonsView } from "../eclipse/details";
 import { moonsOf } from "../eclipse/moons";
@@ -42,7 +43,28 @@ export type PlanRequest =
       drag?: number;
     }
   | { id: number; kind: "kerrPath"; s: Settings; st: Massive; tMax: number }
-  | { id: number; kind: "deorbit"; env: EnvDesc; craft: EntryCraft; s: EntryState; place: V3; o: Parameters<typeof planDeorbit>[4] }
+  | {
+      id: number;
+      kind: "deorbit";
+      env: EnvDesc;
+      craft: EntryCraft;
+      s: EntryState;
+      place: V3;
+      o: Omit<Parameters<typeof planDeorbit>[4], "own">;
+      /** the Shuttle's: a point down its runway, its own entry's guidance planned with (src/shuttle/entry-law.ts) */
+      ahead?: V3;
+    }
+  | {
+      id: number;
+      kind: "forecast";
+      env: EnvDesc;
+      craft: EntryCraft;
+      s: EntryState;
+      place: V3;
+      ahead: V3;
+      law: LawFields;
+      clock: number;
+    }
   | {
       id: number;
       kind: "guide";
@@ -75,10 +97,18 @@ export function runPlan(q: PlanRequest) {
   // predicted falls, and a tenth of a second each second of an entry)
   if (q.kind === "deorbit") {
     const env = envOf(q.env);
-    const p = env ? planDeorbit(env, q.craft, q.s, q.place, q.o) : null;
+    const p = !env
+      ? null
+      : q.ahead
+        ? planShuttleDeorbit(env, q.craft, q.s, { p: q.place, ahead: q.ahead }, q.o)
+        : planDeorbit(env, q.craft, q.s, q.place, q.o);
     return p
       ? { t: p.t, dv: p.dv, trim: p.trim, miss: p.miss, heat: p.result.heatPeak, shield: p.result.shieldPeak, g: p.result.gPeak }
       : null;
+  }
+  if (q.kind === "forecast") {
+    const env = envOf(q.env);
+    return env && forecast(env, q.craft, q.s, { p: q.place, ahead: q.ahead }, q.law, q.clock);
   }
   if (q.kind === "guide") {
     const env = envOf(q.env);

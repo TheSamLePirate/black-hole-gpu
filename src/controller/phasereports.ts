@@ -82,6 +82,9 @@ function phaseReportStep(this: CameraController, st: RangerStatus | null) {
   P.altKm = alt;
   // the ascent: off the ground — lifting off near it —, until an orbit clear of the air
   if (P.landed && !landed && body && (alt ?? 0) < 2) P.ascent = { t0: t, spent0: spent, body, gMax: 0, lat: g?.lat ?? 0 };
+  // (an engine lost, the launch abandoned: neither its climb judged nor the orbit it was meant for — once around came home with a D, 8.8
+  // for its Δv, 26 Dec 2026)
+  if (this.ascent?.abort) P.ascent = P.circ = null;
   if (P.ascent) {
     P.ascent.gMax = Math.max(P.ascent.gMax, Math.abs(air.g || 0));
     const o = st?.orbit;
@@ -108,8 +111,13 @@ function phaseReportStep(this: CameraController, st: RangerStatus | null) {
   // (and the take-off's own: it circularizes itself — its launch goal the aim)
   if (auto === "circularize" && P.auto !== "circularize" && st?.orbit && !P.circ)
     P.circ = { aimKm: st.orbit.apKm, aimInc: null, body, from: "circularize" };
-  if (auto === "takeoff" && P.auto !== "takeoff" && this.launchGoal)
-    P.circ = { aimKm: this.launchGoal.altKm ?? st?.orbit?.apKm ?? 100, aimInc: this.launchGoal.incDeg ?? null, body, from: "takeoff" };
+  // (the Space Shuttle's own ascent: the orbit it is flown to, chosen or not)
+  const G = this.ascent ?? this.launchGoal;
+  if (auto === "takeoff" && P.auto !== "takeoff" && G)
+    P.circ = { aimKm: G.altKm ?? st?.orbit?.apKm ?? 100, aimInc: G.incDeg ?? null, body, from: "takeoff" };
+  // (abandoned for a runway, or left by its crew: no orbit to judge)
+  if (auto === "entry" || this.ejection) P.circ = null;
+
   // (the take-off hands over to its own burns: its insertion judged once all of it is done)
   if (P.circ && (P.circ.from === "takeoff" ? auto === "none" : auto !== P.circ.from)) {
     const o = st?.orbit;

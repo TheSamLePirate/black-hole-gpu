@@ -5,6 +5,7 @@
 // tip, and whether the rest is towards or away from the eye (⊙ / ⊗); under it the closest approach on
 // straight lines, or the time to impact. Off the screen: an arrow at its edge, the name and distance.
 
+import { t } from "../i18n";
 import type { Vec3 } from "../physics";
 import { AU_M, C_MPS } from "../units";
 
@@ -242,8 +243,8 @@ export function drawLock(
   }
   // under the distance: the time to impact (red), or the closest approach
   const y2 = distY + 16 * k;
-  if (Number.isFinite(v.impact)) label(`IMPACT ${fmtTime(v.impact)}`, x, y2, 13, 700, `rgba(${red}, 1)`);
+  if (Number.isFinite(v.impact)) label(`${t("IMPACT")} ${fmtTime(v.impact)}`, x, y2, 13, 700, `rgba(${red}, 1)`);
   else if (Number.isFinite(v.tca) && v.tca < 30 * 86400)
-    label(`CLOSEST ${fmtDistance(v.ca)} · ${fmtTime(v.tca)}`, x, y2, 11, 600, "rgba(200, 214, 232, 0.85)");
+    label(`${t("CLOSEST")} ${fmtDistance(v.ca)} · ${fmtTime(v.tca)}`, x, y2, 11, 600, "rgba(200, 214, 232, 0.85)");
   ctx.restore();
 }

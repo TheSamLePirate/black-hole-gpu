@@ -106,6 +106,20 @@ function releaseFlight(this: CameraController): string[] {
     P.setAuto(P.auto);
     let_.push(t("autopilot"));
   }
+  this.toStation = false;
+  this.onceHome = null;
+  // (waiting for its window to the station: the time it ran on given back, the count left there, asked for again)
+  if (this.pads.count?.held === "window") {
+    this.padCount("recycle");
+    let_.push(t("the wait for the launch window"));
+  }
+  // (a launch pad's countdown: held where it is — controller/launchpad.ts)
+  if (this.pads.count?.running) {
+    this.padCount("hold");
+    let_.push(t("the countdown"));
+  }
+  // (the Shuttle's arm — controller/arm.ts —: its sequence, the approach to Hubble; what it holds stays held)
+  if (this.armRelease()) let_.push(t("the robot arm"));
   if (this.spaceRecover) {
     this.spaceRecover = null;
     let_.push(t("recovery"));

@@ -24,6 +24,8 @@ import { type Channel, CHANNELS, type DuckBy, gainsOf, type Mix, outsideVoice } 
 import { CraftVoices, type Ear, SampleBank } from "./samples";
 import { VoiceGroup } from "./voicegroup";
 import type { FilmTape } from "./film-sound";
+import type { LaunchBang } from "../launch/sound";
+import type { Knock, WorkId } from "../shuttle/sound";
 import type { RotorVoice } from "./drone-voice";
 
 export type Cue =
@@ -182,6 +184,12 @@ export interface EngineState {
   /** (PLAN-DRONE-SIM-AAA DS9) the flown drone's rotors (audio/drone-voice.ts): each one's blade tone, motor whine, broadband and
    *  imbalance — the rocket's and the jet's voices silent then */
   drone?: readonly RotorVoice[] | null;
+  /** (PLAN-NAVETTE N6e) a launcher's engines as they reach the ear (launch/sound.ts): its solid boosters' level, the pad's water; the rocket's
+   *  own voice (`throttle`, `space`, `voice`) carries the rest */
+  launch?: { srb: number; water: number } | null;
+  /** (PLAN-NAVETTE N13) the Space Shuttle's machinery at work (shuttle/sound.ts): each one's level 0…1, its motor's speed (1: rated),
+   *  its place from the ear [m] */
+  works?: { id: WorkId; level: number; pitch: number; pos: [number, number, number] }[] | null;
 }
 
 /** Where the main engine is from the ear (audio/space.ts): its place in the listener's frame [m], its
@@ -362,7 +370,7 @@ export class SoundEngine {
   /** the audio clock at the ground's last update [s] */
   private groundT = 0;
   /** the creaks and the breaths played so far (tests) */
-  private counts = { creaks: 0, breaths: 0, chirps: 0, joints: 0, docks: 0, booms: 0, transonic: 0 };
+  private counts = { creaks: 0, breaths: 0, chirps: 0, joints: 0, docks: 0, booms: 0, transonic: 0, launches: 0, knocks: 0 };
   /** when the thunders scheduled end [the context's s] (thunderAt: a few at once) */
   private thunderEnds: number[] = [];
   /** the alarm's tone now, the audio clock its notes are written to [s], the gate they go through (alarmTone) */
@@ -925,6 +933,79 @@ export class SoundEngine {
     subOsc.start();
     g.detune.push(subOsc.detune);
     return { g, sub, subOsc };
+  }
+
+  /** A launcher's boosters (PLAN-NAVETTE N6e): the ground shaking under them, their roar's body, the crackle — a second granular synth, an
+   *  octave down: big shocks, far between —, and the water thrown on the pad. */
+  private launchV: {
+    g: VoiceGroup;
+    quake: GainNode;
+    roar: GainNode;
+    crackle: { node: AudioWorkletNode; gain: GainNode } | null;
+    wg: VoiceGroup;
+    water: GainNode;
+  } | null = null;
+  private buildLaunch() {
+    const ctx = this.ctx!;
+    const g = this.group("launch", this.busses.engine);
+    const slow = (rate: number, depth: number) => {
+      const a = new GainNode(ctx, { gain: 1 });
+      this.loop(this.slow, rate)
+        .connect(new GainNode(ctx, { gain: depth }))
+        .connect(a.gain);
+      return a;
+    };
+    const quake = new GainNode(ctx, { gain: 0 });
+    const low = this.loop(this.brown, 0.55);
+    low
+      .connect(new BiquadFilterNode(ctx, { type: "lowpass", frequency: 74, Q: 1.1 }))
+      .connect(slow(5.5, 0.45))
+      .connect(quake)
+      .connect(g.out);
+    const roar = new GainNode(ctx, { gain: 0 });
+    const mid = this.loop(this.brown, 1.4);
+    mid
+      .connect(new BiquadFilterNode(ctx, { type: "bandpass", frequency: 210, Q: 0.45 }))
+      .connect(slow(9, 0.55))
+      .connect(roar)
+      .connect(g.out);
+    g.detune.push(low.detune, mid.detune);
+    let crackle = null;
+    if (this.gran) {
+      const node = new AudioWorkletNode(ctx, "kerr-rocket", { numberOfInputs: 0, outputChannelCount: [1] });
+      const gain = new GainNode(ctx, { gain: 0 });
+      node.connect(gain).connect(g.out);
+      crackle = { node, gain };
+    }
+    const wg = this.group("deluge", this.busses.worldIn);
+    const water = new GainNode(ctx, { gain: 0 });
+    this.loop(this.white, 0.8)
+      .connect(new BiquadFilterNode(ctx, { type: "bandpass", frequency: 1300, Q: 0.35 }))
+      .connect(water)
+      .connect(wg.out);
+    return { g, quake, roar, crackle, wg, water };
+  }
+
+  /** What bangs once in a launch, as it reaches the ear: the boosters lit, the bolts, the boosters let go, the tank. */
+  launchCue(kind: LaunchBang, level: number) {
+    this.tape?.rec("launchCue", [kind, level]);
+    if (!this.running || !this.enabled) return;
+    const k = clamp(level);
+    const B = (at: number, amp: number, f: number, dur: number, q = 0.6) => this.burst(this.busses.world, amp * k, f, dur, q, at);
+    if (kind === "boosters") {
+      B(0, 0.95, 48, 2.6, 0.5);
+      B(0.02, 0.6, 320, 0.9, 0.5);
+      B(0.05, 0.35, 1500, 0.3);
+    } else if (kind === "release") for (let i = 0; i < 4; i++) B(0.012 * i, 0.4, 2100, 0.06, 0.8);
+    else if (kind === "separation") {
+      B(0, 0.9, 70, 0.9);
+      B(0, 0.6, 1900, 0.09);
+      B(0.03, 0.5, 520, 0.95, 0.4);
+    } else {
+      B(0, 0.6, 85, 0.5, 1.2);
+      B(0.02, 0.25, 1700, 0.07);
+    }
+    this.counts.launches++;
   }
 
   /** The rocket's roar and rumble in filtered noises: where the granular worklet is not to be had. */
@@ -1515,6 +1596,150 @@ export class SoundEngine {
     return { g, gain, pan };
   }
 
+  /** The Shuttle's machinery (N13), a voice each, made when first at work: its gain, its place, the pitches its speed turns. */
+  private works: Partial<Record<WorkId, { g: VoiceGroup; gain: GainNode; pan: PannerNode; hz: [AudioParam, number][] }>> = {};
+  private buildWork(id: WorkId) {
+    const ctx = this.ctx!;
+    const g = this.group(`works-${id}`, this.busses.worldIn);
+    const pan = this.panner({ refDistance: { vent: 25, apu: 14, arm: 5, drive: 5, pad: 30, sparks: 30 }[id] });
+    const gain = new GainNode(ctx, { gain: 0 });
+    gain.connect(pan).connect(g.out);
+    const hz: [AudioParam, number][] = [];
+    const osc = (type: OscillatorType, frequency: number, level: number, to: AudioNode = gain) => {
+      const o = new OscillatorNode(ctx, { type, frequency });
+      o.connect(new GainNode(ctx, { gain: level })).connect(to);
+      o.start();
+      hz.push([o.frequency, frequency]);
+    };
+    const air = (
+      buf: AudioBuffer,
+      rate: number,
+      type: BiquadFilterType,
+      frequency: number,
+      Q: number,
+      level: number,
+      to: AudioNode = gain,
+    ) => {
+      this.loop(buf, rate)
+        .connect(new BiquadFilterNode(ctx, { type, frequency, Q }))
+        .connect(new GainNode(ctx, { gain: level }))
+        .connect(to);
+    };
+    if (id === "arm") {
+      // (a small electric motor through a hundred to one: its whine, its gears' mesh under it)
+      osc("triangle", 620, 0.35);
+      osc("sine", 1240, 0.12);
+      osc("sawtooth", 78, 0.12);
+      air(this.white, 0.7, "bandpass", 900, 1.2, 0.25);
+    } else if (id === "drive") {
+      // (400 Hz motors, two by two: their hum, not quite together, their screws' grind)
+      osc("sine", 400, 0.28);
+      osc("sine", 403, 0.28);
+      osc("triangle", 133, 0.3);
+      air(this.brown, 1.2, "bandpass", 260, 0.8, 0.9);
+    } else if (id === "apu") {
+      // (the turbine's whine: 72 000 rpm; the exhaust pulsing with the gas generator's valve, once a second)
+      osc("sine", 1200, 0.1);
+      osc("sine", 2400, 0.035);
+      const pulse = new GainNode(ctx, { gain: 0.55 });
+      const beat = new OscillatorNode(ctx, { type: "sine", frequency: 1.1 });
+      beat.connect(new GainNode(ctx, { gain: 0.45 })).connect(pulse.gain);
+      beat.start();
+      pulse.connect(gain);
+      air(this.white, 0.9, "bandpass", 750, 0.6, 0.9, pulse);
+      air(this.brown, 1, "lowpass", 180, 0.7, 0.9, pulse);
+    } else if (id === "pad") {
+      // (the ground's air and nitrogen blown through the vehicle: fans of 60 Hz motors, a wide low breath; gas let go now and then)
+      osc("sine", 59, 0.3);
+      osc("triangle", 118, 0.1);
+      air(this.brown, 0.9, "lowpass", 240, 0.6, 1);
+      air(this.white, 0.7, "bandpass", 480, 0.5, 0.18);
+      const puff = new GainNode(ctx, { gain: 0.12 });
+      const slow = new OscillatorNode(ctx, { type: "sine", frequency: 0.11 });
+      slow.connect(new GainNode(ctx, { gain: 0.12 })).connect(puff.gain);
+      slow.start();
+      puff.connect(gain);
+      air(this.white, 1.1, "bandpass", 3200, 0.5, 0.6, puff);
+    } else if (id === "sparks") {
+      // (four sparklers: a dry crackle, its grains thrown at random — a slow noise that opens a bright one)
+      const grains = new GainNode(ctx, { gain: 0.15 });
+      this.loop(this.white, 0.004)
+        .connect(new GainNode(ctx, { gain: 1.6 }))
+        .connect(grains.gain);
+      grains.connect(gain);
+      air(this.white, 1.3, "highpass", 2200, 0.7, 0.9, grains);
+      air(this.white, 0.8, "bandpass", 900, 0.8, 0.3);
+    } else {
+      // (cold oxygen through the vents: a steady breath, no tone)
+      air(this.white, 1, "bandpass", 2600, 0.4, 0.5);
+      air(this.white, 0.45, "bandpass", 700, 0.5, 0.35);
+    }
+    return { g, gain, pan, hz };
+  }
+  private readonly worksOn: Record<WorkId, number> = { arm: 0.045, drive: 0.06, apu: 0.14, vent: 0.07, pad: 0.06, sparks: 0.16 };
+  private worksFrame(s: EngineState, t: number) {
+    const on = s.aboard && s.live ? (s.works ?? []) : [];
+    for (const id of Object.keys(this.worksOn) as WorkId[]) {
+      const w = on.find((x) => x.id === id && x.level > 0);
+      if (w) this.works[id] ??= this.buildWork(id);
+      const V = this.works[id];
+      if (!V?.g.hear(!!w, t)) continue;
+      // (from outside in the void: a game's licence, faint; the exhaust and the vents far off through the walls)
+      const far = s.hearing === "cabin" ? (id === "arm" || id === "drive" ? 1 : 0.35) : s.air > 0.02 ? 1 : 0.4;
+      this.put(V.gain.gain, w ? this.worksOn[id] * w.level * far : 0, w ? 0.12 : 0.2);
+      if (!w) continue;
+      this.place(V.pan, w.pos, 0.05);
+      for (const [p, f] of V.hz) this.put(p, f * Math.max(w.pitch, 0.1), 0.15);
+    }
+  }
+  /** One of them knocks (N13): a snare closed, a latch, the gear let go and locked, the drag chute's mortar — through the structure. */
+  worksKnock(kind: Knock, pos: [number, number, number]) {
+    this.tape?.rec("worksKnock", [kind, pos]);
+    if (!this.running || !this.enabled) return;
+    const pan = new PannerNode(this.ctx!, { panningModel: "equalpower", distanceModel: "inverse", rolloffFactor: 1, refDistance: 12 });
+    pan.positionX.value = pos[0];
+    pan.positionY.value = pos[1];
+    pan.positionZ.value = pos[2];
+    pan.connect(this.busses.worldIn);
+    const B = (at: number, amp: number, f: number, dur: number, q = 0.8) => this.burst(pan, amp, f, dur, q, at);
+    let over = 2;
+    if (kind === "snare") {
+      B(0, 0.3, 2600, 0.07, 4);
+      B(0.05, 0.35, 420, 0.16, 1.5);
+    } else if (kind === "latch") {
+      B(0, 0.4, 1700, 0.06, 4);
+      B(0.02, 0.5, 170, 0.28);
+    } else if (kind === "latches") {
+      for (let i = 0; i < 4; i++) {
+        B(0.42 * i, 0.32, 1900 - 160 * i, 0.05, 5);
+        B(0.42 * i + 0.015, 0.4, 190, 0.22);
+      }
+      over = 4;
+    } else if (kind === "gear") {
+      // (the uplocks, the doors thrown open into the wind)
+      B(0, 0.7, 900, 0.09, 2);
+      B(0.06, 0.8, 120, 0.5);
+      B(0.5, 0.35, 320, 1.4, 0.5);
+      over = 4;
+    } else if (kind === "locked") for (let i = 0; i < 3; i++) B(0.16 * i, 0.7, 150 + 40 * i, 0.3, 1.2);
+    else {
+      // (the mortar, then the canopy filling)
+      B(0, 1, 90, 0.7);
+      B(0, 0.6, 1400, 0.1);
+      B(0.7, 0.6, 210, 0.9, 0.5);
+      over = 4;
+    }
+    this.counts.knocks++;
+    // (its place let go with it: nothing left hanging from the bus)
+    const last = this.ctx!.createBufferSource();
+    last.buffer = this.white;
+    const nil = new GainNode(this.ctx!, { gain: 0 });
+    last.connect(nil).connect(pan);
+    last.onended = () => pan.disconnect();
+    last.start();
+    last.stop(this.ctx!.currentTime + over);
+  }
+
   /** A sonic boom heard where the Mach cone sweeps the listener (S7): its N-wave — the bow's shock (the
    *  pressure's leap up), the fall, the tail's shock (its leap back): the "double bang", `gap` [s] apart (0.06
    *  s at least) —, `level` 0…1 (the distance's). */
@@ -1829,6 +2054,24 @@ export class SoundEngine {
       set(e.sub.gain, 0.25 * Math.sqrt(th), 0.08);
       set(e.subOsc.frequency, (36 + 14 * th) * vs, 0.2);
     }
+    // a launcher's boosters, the water on its pad
+    const lsrb = clamp(s.launch?.srb ?? 0) * live,
+      lwater = clamp(s.launch?.water ?? 0) * live;
+    if (lsrb > 0 || lwater > 0) this.launchV ??= this.buildLaunch();
+    const LV = this.launchV;
+    if (LV?.g.hear(lsrb > 0, t)) {
+      shift(LV.g);
+      set(LV.quake.gain, 2.1 * lsrb, 0.08);
+      set(LV.roar.gain, 1.1 * lsrb, 0.08);
+      if (LV.crackle) {
+        const P = LV.crackle.node.parameters;
+        set(P.get("throttle")!, Math.sqrt(lsrb), 0.05);
+        set(P.get("air")!, clamp(s.air, 0, 2), 0.2);
+        set(P.get("pitch")!, Math.max(0.25, 0.45 * (s.space?.dop ?? 1)), 0.1);
+        set(LV.crackle.gain.gain, 1.3 * Math.sqrt(lsrb), 0.05);
+      }
+    }
+    if (LV?.wg.hear(lwater > 0, t)) set(LV.water.gain, 0.16 * lwater, 0.5);
     // ignition and shutdown: a thump / a sigh
     const was = prev ? clamp(prev.throttle) * (prev.live ? 1 : 0) : 0;
     if (was < 0.02 && th >= 0.02) this.ignition(th);
@@ -1963,6 +2206,7 @@ export class SoundEngine {
       if (sn) this.place(St.pan, sn.pos, 0.05);
       set(St.gain.gain, hum, 0.6);
     }
+    this.worksFrame(s, t);
 
     // cabin
     const aboard = s.aboard ? 1 : 0;

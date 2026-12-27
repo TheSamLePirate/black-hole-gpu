@@ -80,7 +80,7 @@ struct Ship {
   // round); after the 16 lamps' slots, the glares out in the scene (a fight's flares — ship-lights.ts Glare): their
   // place on the camera's axes (beam's w −3), their count in lampN.y
   lampN: vec4f,
-  lamp: array<vec4f, 120>,
+  lamp: array<vec4f, 192>,
   // the second shadow map's sphere (the nearest carrier's: its own half of the map — writeUniform), in C
   bound2: vec4f,
   // the sea under the craft, for their reflections in it (C: n·p = d its plane — the ellipsoid's h = 0 —, n up;
@@ -106,7 +106,8 @@ struct Ship {
   // [m] at a distance d [m], z the fade's angle [rad], w 1 on —, along the sea's up (sea.xyz)
   lift: vec4f,
   // (PLAN-J3 J3-2) the air between the eye and the craft: z 1 when the tracer's aerial table is written this frame (its reach and the
-  // metres per unit in sh[12], from the probe's kernel); y, w unused (band 4 and the night floor, retired at J5-R)
+  // metres per unit in sh[12], from the probe's kernel); x a measuring mask, y the GIS objects' dither's frame, w how shut the flown
+  // Shuttle's payload bay is (0: open, or no Shuttle)
   air: vec4f,
   // (24 Nov 2026) the traffic's plain airliners' gear (game/airtypes.ts MESH — scripts/build-traffic-gear.ts): by mesh (0 the A320's,
   // 1 the CRJ's), by leg (the nose, the left main, the right main) its hinge and its angle up [rad] (w), its axis
@@ -121,6 +122,10 @@ struct Ship {
   // x 0: no map this frame —, up, the incident Sun, the two cascades)
   sunAx: array<vec4f, 3>,
   sunT: array<vec4f, 8>,
+  // (PLAN-NAVETTE N5) a launch pad's floodlights: x how lit (0 … 1), y how many; then each cluster's place in C, its w its share — on the
+  // pad's parts and the vehicle's (HULL_PAD, HULL_SHUTTLE). (N12) A docking's lamps by night: w the distance [m] they fall by half at
+  // (0: a pad's), z how many, first, are in the payload bay
+  flood: array<vec4f, 8>,
 };
 
 // A craft drawn: craft → camera frame, then its kind (0 Ranger, 1 Lander, 2 Endurance, 3 F-35), in the shadow
@@ -360,10 +365,18 @@ override MIRROR: bool = false;
 override HULL_JET: bool = false;
 // the A320's own from outside, and the traffic's (ship.ts familyPipes): its maps and its grime, no plating, none of the other craft's
 override HULL_A320: bool = false;
+// the Space Shuttle's own (ship.ts familyPipes; materials 140–147 — shuttleMat): its maps in the A320's bindings, bound for it
+override HULL_SHUTTLE: bool = false;
+// the launch pads' own (ship.ts familyPipes; materials 170–180 — padMat, scripts/launch/kit.ts): weathered steel, concrete, brick
+override HULL_PAD: bool = false;
+// a pipeline of one craft: none of the other craft's procedural plating, none of their materials
+override HULL_OWN: bool = HULL_JET || HULL_A320 || HULL_SHUTTLE || HULL_PAD;
 // the A320's flight deck's own pipeline (ship.ts familyPipes, with HULL_JET): its materials alone (deckMat), none of the other craft's; its
 // shadow read only where the key light reaches; the thrusters' and the lamps' light on the craft's first instance left out (the deck is
 // never it) — the same image, 24 Dec 2026
 override DECK: bool = false;
+// the Shuttle's (with DECK): two sheets alone, drawn (scripts/shuttle/panels.py) — its legends lit by night
+override DECK_SHUTTLE: bool = false;
 
 // the near plane [m] (reversed depth: 1 there, 0 at infinity)
 const NEAR = 0.01;
@@ -440,8 +453,9 @@ fn stickPos(v: VIn) -> vec3f {
 // ---- the F-35 (docs/PLAN-F35.md): its materials 30–34 (30 the airframe's layer, 31 the atlas's, 32 the
 // canopy's glass, 33 the lights, 34 the visor), each vertex's part in the integer of its AO; the part's map
 // (its control surface on its hinge, its gear leg on its track…) an instance record after the craft's
-// (the A320's too: its materials 100–119, its flight deck's 120–139, their parts their rig's nodes — src/a320/rig.ts)
-fn isJet(m: f32) -> bool { return (m > 29.5 && m < 39.5) || (m > 99.5 && m < 139.5); }
+// (the A320's too: its materials 100–119, its flight deck's 120–139, their parts their rig's nodes — src/a320/rig.ts —; the Shuttle's
+// 140–149 the same — scripts/build-shuttle.py)
+fn isJet(m: f32) -> bool { return (m > 29.5 && m < 39.5) || (m > 99.5 && m < 149.5); }
 fn jetMap(v: VIn, ii: u32) -> mat4x4f { return inst[u32(inst[ii].flags.w + 0.5) + u32(v.ao)].model; }
 // (a traffic airliner drawn as the game's A320: its livery's record, the last of its slot's — ship.ts A320_LIVERY_REC, MAX_PARTS − 1)
 const A320_LIVERY_REC = 191u;
@@ -1010,6 +1024,42 @@ fn cabinHeight(kind: u32, c: vec2f, fw: f32) -> f32 {
 }
 
 /**
+ * The craft's inside, drawn under the canvas's size (renderer.ts shipFine): each frame its surfaces — their maps, their places, not its
+ * outlines — read at another point of the pixel, the upsampling's Halton (post.wgsl taauCraftOff, the same), their maps a level finer
+ * (S.pcd1.w: the render's scale): the upsampling puts its small print together at the canvas's own size. S.pcd1.z: the sequence's index, 0 none.
+ */
+fn halton(i: u32, b: u32) -> f32 {
+  var f = 1.0;
+  var r = 0.0;
+  var n = i;
+  while (n > 0u) {
+    f /= f32(b);
+    r += f * f32(n % b);
+    n /= b;
+  }
+  return r;
+}
+fn fineIn(in: VOut) -> VOut {
+  var o = in;
+  let ux = dpdx(in.uv);
+  let uy = dpdy(in.uv);
+  let px = dpdx(in.p);
+  let py = dpdy(in.p);
+  let qx = dpdx(in.q);
+  let qy = dpdy(in.q);
+  if (S.pcd1.z > 0.5 && (DECK || in.ii == 0u)) {
+    let i = u32(S.pcd1.z + 0.5);
+    let j = vec2f(halton(i, 2u), halton(i, 3u)) - 0.5;
+    o.uv += ux * j.x + uy * j.y;
+    o.p += px * j.x + py * j.y;
+    o.q += qx * j.x + qy * j.y;
+  }
+  return o;
+}
+/** Where the four samples of the head-up displays' picture lie in its pixel (a rotated grid): drawn over the finished image, no history to
+ *  put its strokes together. */
+const FOUR = array<vec2f, 4>(vec2f(-0.125, -0.375), vec2f(0.375, -0.125), vec2f(0.125, 0.375), vec2f(-0.375, 0.125));
+/**
  * The F-35's panoramic display's light (docs/PLAN-PCD-AAA.md, Q2): its picture (the canvas, sRGB: linear here) as an
  * LCD panel gives it — up close each pixel three stripes, red, green, blue, in a black matrix (faded out as they
  * shrink under ~3 screen pixels: no moiré); off its axis less contrast and the blacks' faint bluish glow (IPS); a glow
@@ -1181,6 +1231,30 @@ fn deckMat(part: u32, uv: vec2f, duvx: vec2f, duvy: vec2f, cosV: f32) -> DeckMat
     // painted panels, the glareshield's fabric, the knobs' satin plastic, the seats' leather; the push-buttons' lights,
     // the INOP placards and the FCU's and radios' displays glowing; no grime inside
     case 120u, 121u, 122u, 123u, 124u, 125u, 131u, 132u, 133u: {
+      // (the Shuttle's lamps, drawn while lit: a plain colour's, rgb in the UV as 130's; a sheet's, its plate lit through)
+      if (DECK_SHUTTLE && part == 124u) {
+        let g = floor(uv.x / 256.0 + 1e-3);
+        m.albedo = vec3f(0.05);
+        m.rough = 0.35;
+        m.emit = pow(clamp(vec3f((uv.x - 256.0 * g) / 255.0, g / 255.0, uv.y), vec3f(0.0), vec3f(1.0)), vec3f(2.2)) * 0.9;
+        break;
+      }
+      if (DECK_SHUTTLE) {
+        let sheet = select(0, 1, part == 121u || part == 131u);
+        let c = textureSampleGrad(a320Albedo, mapSamp, uv, sheet, duvx, duvy).rgb;
+        if (part == 125u || part == 131u) {
+          m.albedo = c * 0.3;
+          m.rough = 0.35;
+          m.emit = c * 0.8;
+          break;
+        }
+        m.albedo = c * 0.62;
+        m.rough = 0.6;
+        // (its integral lighting: light through the engraved legends, the panels' paint dark)
+        let lum = dot(c, vec3f(0.2126, 0.7152, 0.0722));
+        m.emit = mix(vec3f(1.0, 0.93, 0.8), vec3f(1.4, 0.16, 0.05), S.cab.y) * smoothstep(0.5, 0.8, lum) * S.cab.x * deckNight() * 0.85;
+        break;
+      }
       let L = select(7, 4 + i32(part) - 120, part <= 122u);
       let a = textureSampleGrad(a320Albedo, mapSamp, uv, L, duvx, duvy);
       if (a.a < 0.5) { discard; }
@@ -1214,7 +1288,8 @@ fn deckMat(part: u32, uv: vec2f, duvx: vec2f, duvy: vec2f, cosV: f32) -> DeckMat
       m.metal = 0.0;
       m.rough = 0.08;
       m.coat = 0.6;
-      m.emit = pcdLight(uv, duvx, duvy, cosV) * 1.1;
+      // (the Shuttle's dimmer: its tapes, its ball are plain white fields, burnt out at the A320's level)
+      m.emit = pcdLight(uv, duvx, duvy, cosV) * select(1.1, 0.55, DECK_SHUTTLE);
     }
     case 130u: {
       let rg = uv.x;
@@ -1223,6 +1298,12 @@ fn deckMat(part: u32, uv: vec2f, duvx: vec2f, duvy: vec2f, cosV: f32) -> DeckMat
       m.metal = 0.0;
       m.rough = 0.55;
       m.coat = 0.0;
+      // (the Shuttle's: colours read off photographs lit by its lamps: brought down to paint, their yellow with them)
+      if (DECK_SHUTTLE) {
+        let y = dot(m.albedo, vec3f(0.2126, 0.7152, 0.0722));
+        let sat = max(m.albedo.r, max(m.albedo.g, m.albedo.b)) - min(m.albedo.r, min(m.albedo.g, m.albedo.b));
+        m.albedo = mix(vec3f(y), m.albedo, mix(0.45, 1.0, smoothstep(0.2, 0.5, sat))) * 0.6;
+      }
     }
     // (the deck's texts — the FCU's windows, the radios, the clock: src/a320/du/texts.ts —, their segments lit, cut out
     // of their quad where unlit)
@@ -1337,8 +1418,272 @@ fn a320Mat(part: u32, uv: vec2f, duvx: vec2f, duvy: vec2f, dpx: vec3f, dpy: vec3
   return m;
 }
 
+/** A launch pad's materials (scripts/launch/kit.ts MAT: 170 concrete, 171 painted steel, 172 grating, 173 brick, 174 bare metal,
+ *  175 profiled sheet, 176 lamps, 177 beacons, 178 smooth paint, 179 the launcher's burnt deck, 180 gravel), their colour packed in
+ *  the UV as 90's. q: the point on the part's own axes (y up) [m], qn its normal there; fw the pixel's footprint [m] — every pattern
+ *  fades to its mean before it is finer than that. */
+fn padMat(part: u32, uv: vec2f, q: vec3f, qn: vec3f, n: vec3f, model: mat4x4f, grime: f32, fw: f32) -> HullMat {
+  let g = floor(uv.x / 256.0 + 1e-3);
+  let c = pow(clamp(vec3f((uv.x - 256.0 * g) / 255.0, g / 255.0, uv.y), vec3f(0.0), vec3f(1.0)), vec3f(2.2));
+  var m = HullMat(c, 0.0, 0.7, 0.0, vec3f(0.0), n);
+  let flat_ = smoothstep(0.6, 0.85, qn.y);
+  // the coordinates on the face: along it, and up it (a wall) or across it (a floor)
+  let wallX = select(q.x, q.z, abs(qn.x) > abs(qn.z));
+  let f = select(vec2f(wallX, q.y), q.xz, abs(qn.y) > 0.6);
+  let near = 1.0 - smoothstep(0.02, 0.3, fw);
+  let mid = 1.0 - smoothstep(0.2, 2.0, fw);
+  // broad stains, and the rain's streaks down the walls
+  let broad = vnoise(q * vec3f(0.11, 0.11, 0.11) + 3.0);
+  let streak = mix(0.5, vnoise(vec3f(q.x * 1.9, q.y * 0.13, q.z * 1.9)), mid);
+  switch part {
+    case 170u: {
+      // (slabs 20 ft square, their joints sealed dark; the steam's and the tyres' stains; the walls' formwork every 8 ft)
+      let s = select(vec2f(2.44, 2.44), vec2f(6.1, 6.1), abs(qn.y) > 0.6);
+      let k = abs(fract(f / s + 0.5) - 0.5) * s;
+      let w = 0.02 + 0.6 * fw;
+      let joint = (1.0 - smoothstep(w, w + 0.5 * fw + 0.01, min(k.x, k.y))) * min(1.0, 0.03 / w);
+      let slab = hash3(vec3i(vec3f(floor(f / s + 0.5), 7.0)));
+      m.albedo = c * (0.82 + 0.1 * slab * mid + 0.3 * broad * (0.6 + 0.4 * grime));
+      m.albedo *= mix(1.0, 0.72 + 0.4 * streak, 1.0 - flat_);
+      m.albedo = mix(m.albedo, m.albedo * vec3f(0.78, 0.7, 0.6), smoothstep(0.55, 0.8, broad) * 0.7);
+      m.albedo *= 1.0 - 0.6 * joint;
+      m.rough = 0.9;
+      m.n = normalize(n + (model * vec4f((vec3f(vnoise(q * 9.0), vnoise(q * 9.0 + 17.0), vnoise(q * 9.0 + 41.0)) - 0.5) * 0.16 * near, 0.0)).xyz);
+    }
+    case 171u, 175u, 178u: {
+      // (paint by the ocean: chalked, rust at its worn places and running down from them)
+      // (specks of a few centimetres gathered where the paint is worn, and thin runs under them; from afar, their mean tint)
+      let worn = smoothstep(0.52, 0.78, vnoise(q * 0.55 + 11.0));
+      let speck = smoothstep(0.6, 0.78, vnoise(q * 5.3) * 0.55 + vnoise(q * 17.0) * 0.45);
+      let run = smoothstep(0.62, 0.86, vnoise(vec3f(q.x * 7.0, q.y * 0.55, q.z * 7.0))) * step(abs(qn.y), 0.6);
+      let amount = select(select(1.0, 0.45, part == 175u), 0.12, part == 178u);
+      let fine = 1.0 - smoothstep(0.05, 0.3, fw);
+      let rust = amount * mix(0.1 * worn, worn * max(speck * 0.8, run * 0.5) + 0.12 * speck, fine);
+      m.albedo = c * (0.84 + 0.2 * grime) * (0.9 + 0.2 * broad);
+      m.albedo = mix(m.albedo, vec3f(0.17, 0.066, 0.028) * (0.6 + 0.8 * grime), clamp(rust, 0.0, 0.8));
+      m.rough = mix(select(0.55, 0.34, part == 178u), 0.88, clamp(rust, 0.0, 1.0)) + 0.1 * grime;
+      if (part == 175u && abs(qn.y) < 0.6) {
+        // (ribs every 30 cm, their flanks catching the light)
+        let t = fract(wallX / 0.3);
+        let on = 1.0 - smoothstep(0.03, 0.14, fw);
+        let slope = (smoothstep(0.1, 0.2, t) - smoothstep(0.3, 0.4, t) - smoothstep(0.6, 0.7, t) + smoothstep(0.8, 0.9, t)) * 0.5;
+        let along = normalize(cross(vec3f(0.0, 1.0, 0.0), qn));
+        m.n = normalize(n + (model * vec4f(along * slope * on, 0.0)).xyz);
+        m.albedo *= 1.0 - 0.18 * on * smoothstep(0.4, 0.5, t) * (1.0 - smoothstep(0.5, 0.6, t));
+      }
+    }
+    case 172u: {
+      // (bearing bars 30 mm apart, cross rods every 100: what shows between them is the dark under)
+      let on = 1.0 - smoothstep(0.006, 0.03, fw);
+      let k = abs(fract(q.xz / vec2f(0.03, 0.1)) - 0.5) * 2.0;
+      let bar = max(smoothstep(0.55, 0.7, k.x), smoothstep(0.86, 0.93, k.y));
+      m.albedo = c * mix(0.5, mix(0.12, 1.0, bar), on) * (0.75 + 0.4 * grime);
+      m.albedo = mix(m.albedo, vec3f(0.13, 0.055, 0.025), 0.35 * smoothstep(0.5, 0.75, broad));
+      m.metal = 0.3;
+      m.rough = 0.7;
+    }
+    case 173u: {
+      // (fire brick, 9 × 4.5 in, laid in half bond; soot where the flames ran, washed paler above)
+      let s = vec2f(0.23, 0.115);
+      let row = floor(f.y / s.y);
+      let b = vec2f(f.x / s.x + 0.5 * (row - 2.0 * floor(row * 0.5)), f.y / s.y);
+      let k = min(fract(b), 1.0 - fract(b)) * s;
+      let on = 1.0 - smoothstep(0.03, 0.12, fw);
+      let mortar = (1.0 - smoothstep(0.004, 0.012 + fw, min(k.x, k.y))) * on;
+      let tone = mix(0.5, hash3(vec3i(vec3f(floor(b), 3.0))), on);
+      m.albedo = c * (0.75 + 0.45 * tone) * (0.8 + 0.4 * broad);
+      m.albedo = mix(m.albedo, c * 1.15, 0.6 * mortar);
+      let soot = smoothstep(0.35, 0.75, broad * 0.6 + 0.5 * streak) * 0.7;
+      m.albedo = mix(m.albedo, vec3f(0.05, 0.045, 0.04), soot);
+      m.rough = 0.92;
+    }
+    case 174u: {
+      m.albedo = c * (0.8 + 0.25 * grime);
+      m.metal = 0.7;
+      m.rough = 0.42 + 0.22 * grime;
+      let r = smoothstep(0.62, 0.8, vnoise(q * 1.3 + 5.0)) * 0.5;
+      m.albedo = mix(m.albedo, vec3f(0.2, 0.1, 0.05), r);
+      m.metal *= 1.0 - r;
+    }
+    case 176u: {
+      m.albedo = c * 0.5;
+      m.rough = 0.25;
+      m.emit = c * 2.6 * S.flood[0].x;
+    }
+    case 177u: {
+      m.albedo = c * 0.35;
+      m.rough = 0.2;
+      m.emit = c * 2.4 * max(S.flood[0].x, 0.12);
+    }
+    case 179u: {
+      // (the launcher's deck: plates 2.4 × 6 m welded, burnt and repainted, brown and blue-black)
+      let s = vec2f(2.4, 6.0);
+      let k = abs(fract(f / s) - 0.5) * s;
+      let e = s * 0.5 - k;
+      let w = 0.012 + 0.5 * fw;
+      let seam = (1.0 - smoothstep(w, 2.0 * w, min(e.x, e.y))) * min(1.0, 0.02 / w);
+      let plateTone = mix(0.5, hash3(vec3i(vec3f(floor(f / s), 5.0))), mid);
+      m.albedo = c * (0.55 + 0.3 * plateTone + 0.35 * grime) * (1.0 - 0.4 * seam);
+      m.albedo = mix(m.albedo, vec3f(0.16, 0.07, 0.035), smoothstep(0.45, 0.8, broad * 0.6 + grime * 0.4) * 0.75);
+      m.metal = 0.35;
+      m.rough = 0.62 + 0.2 * grime;
+    }
+    case 180u: {
+      let st = vnoise(q * 14.0) * near + 0.5 * (1.0 - near);
+      m.albedo = c * (0.62 + 0.5 * st) * (0.85 + 0.3 * broad);
+      m.rough = 0.95;
+      m.n = normalize(n + (model * vec4f((vec3f(vnoise(q * 14.0 + 9.0), 0.5, vnoise(q * 14.0 + 31.0)) - 0.5) * 0.9 * near, 0.0)).xyz);
+    }
+    default: {}
+  }
+  return m;
+}
+/** A launch pad's floodlights on a point (C) of normal n: the light it takes from the clusters round it [display-referred] — each a bank
+ *  of searchlights at the vehicle, their beams wide, their fall with the distance softened: they are aimed so —, and what the lit
+ *  hardstand and the haze give back. */
+fn padFlood(p: vec3f, n: vec3f, ao: f32) -> vec3f {
+  var e = 0.0;
+  for (var i = 1u; i <= u32(S.flood[0].y); i++) {
+    let L = S.flood[i].xyz - p;
+    let d2 = dot(L, L);
+    let l = L * inverseSqrt(max(d2, 1e-4));
+    e += S.flood[i].w * (0.25 * max(dot(n, l) + 0.15, 0.0) + 0.75 * max(dot(n, l), 0.0)) * 3600.0 / (d2 + 900.0);
+  }
+  return vec3f(1.0, 0.94, 0.84) * (S.flood[0].x * (e * mix(0.45, 1.0, ao) + 0.09 * ao));
+}
+
+/** What the payload bay holds, 0 … 1, by the point and its normal in the orbiter's frame: all within its walls; on them and on its doors,
+ *  shut, the faces that look at its middle. */
+fn bayInside(q: vec3f, n: vec3f) -> f32 {
+  let r = q.xy - vec2f(0.0, 3.7);
+  let d = length(r);
+  let within = 1.0 - smoothstep(2.0, 2.15, d);
+  let looks = smoothstep(-0.1, 0.1, -dot(n.xy, r)) * (1.0 - smoothstep(3.3, 3.6, d));
+  return max(within, looks) * smoothstep(-8.1, -7.9, q.z) * (1.0 - smoothstep(10.42, 10.5, q.z));
+}
+
+/** The payload bay's lamps and the station's on the orbiter (q: the point in its frame): the bay's stay between its walls. */
+fn dockLamps(p: vec3f, n: vec3f, q: vec3f, ao: f32) -> vec3f {
+  var e = 0.0;
+  let R2 = S.flood[0].w * S.flood[0].w;
+  let inside = (1.0 - smoothstep(2.5, 2.9, abs(q.x))) * smoothstep(0.7, 1.1, q.y) * smoothstep(-9.5, -8.8, q.z) * (1.0 - smoothstep(10.4, 10.9, q.z));
+  for (var i = 1u; i <= u32(S.flood[0].y); i++) {
+    let L = S.flood[i].xyz - p;
+    let d2 = dot(L, L);
+    let l = L * inverseSqrt(max(d2, 1e-4));
+    let k = select(1.0, inside, i <= u32(S.flood[0].z));
+    e += k * S.flood[i].w * (0.3 * max(dot(n, l) + 0.3, 0.0) + 0.7 * max(dot(n, l), 0.0)) * R2 / (d2 + R2);
+  }
+  return vec3f(1.0, 0.95, 0.86) * (S.flood[0].x * e * mix(0.3, 1.0, ao));
+}
+
+/**
+ * The Space Shuttle's skin on its way down [K] (PLAN-NAVETTE N13), from the stagnation point's temperature `Tw`: the nose cap and the wing's
+ * leading edges, carbon, the hottest; the black tiles of the belly at the radiative balance of a flow that slows along it (T ∝ q^¼, q ∝ s^−½),
+ * a tile a little hotter than the next; what the flow does not meet, cold. `w`: how squarely the skin meets the flow.
+ */
+fn shuttleSkin(q: vec3f, w: f32, Tw: f32) -> f32 {
+  let p = vec2f(abs(q.x), q.z);
+  // (the leading edge from above: the glove, the wing — off assets/shuttle/orbiter.bin)
+  let a = vec2f(2.7, 8.5);
+  let b = vec2f(5.6, -0.8);
+  let c = vec2f(11.7, -7.8);
+  let ab = b - a;
+  let bc = c - b;
+  let d1 = length(p - a - ab * clamp(dot(p - a, ab) / dot(ab, ab), 0.35, 1.0));
+  let d2 = length(p - b - bc * clamp(dot(p - b, bc) / dot(bc, bc), 0.0, 1.0));
+  let edge = (1.0 - smoothstep(0.28, 0.5, min(d1, d2))) * (1.0 - smoothstep(1.7, 2.3, q.y));
+  let cap = 1.0 - smoothstep(1.25, 1.4, length(q - vec3f(0.0, 1.5, 18.9)));
+  let s = max(18.9 - q.z, 0.0);
+  // (its tiles: six inches square, laid askew)
+  let t = floor(vec2f(q.x + q.z, q.x - q.z) / 0.2155);
+  let own = 0.045 * (fract(sin(dot(t, vec2f(12.9898, 78.233))) * 43758.5453) - 0.5);
+  let belly = 0.8 * pow(3.0 / (3.0 + s), 0.125) * (1.0 + own);
+  return Tw * mix(belly, 0.98, max(edge, cap)) * pow(clamp(w, 0.02, 1.0), 0.25);
+}
+/** Its light (display-referred): Wien's fall towards the red end, eased to what a picture holds — the carbon orange, the tiles a dull red. */
+fn shuttleGlow(T: f32) -> vec3f {
+  return blackbody(max(T, 800.0)) * (0.9 * exp(-12000.0 * (1.0 / max(T, 400.0) - 1.0 / 1800.0)));
+}
+
+/** The Space Shuttle's materials (140–147 — scripts/build-shuttle.py), for its own pipeline (HULL_SHUTTLE): its skin over two layers of
+ *  its maps (its u over both), the atlas on the third (the tank, the boosters, the arm, the antenna). White tiles and quilted blankets,
+ *  matte; black tiles, glazed: a duller gloss. q: the point, ship frame. */
+fn shuttleMat(part_: u32, uv: vec2f, duvx: vec2f, duvy: vec2f, dpx: vec3f, dpy: vec3f, ng: vec3f, n: vec3f, q: vec3f, coat: f32, grime: f32, fw: f32) -> HullMat {
+  var m = HullMat(vec3f(0.6), 0.0, 0.5, 0.0, vec3f(0.0), n);
+  // (the tank's and the boosters', drawn apart from the orbiter's rig: 22 more — ship.ts loadStack)
+  let part = select(part_, part_ - 22u, part_ >= 162u);
+  switch part {
+    case 140u, 141u, 142u, 143u, 145u, 148u, 149u: {
+      let atlas = part >= 145u;
+      let u2 = clamp(uv.x, 0.0, 0.99999) * 2.0;
+      let L = select(i32(u2), 2, atlas);
+      let at = select(vec2f(clamp(fract(u2), 0.00013, 0.99987), uv.y), uv, atlas);
+      let k = select(vec2f(2.0, 1.0), vec2f(1.0), atlas);
+      m.albedo = textureSampleGrad(a320Albedo, mapSamp, at, L, duvx * k, duvy * k).rgb;
+      var tn = textureSampleGrad(a320Normal, mapSamp, at, L, duvx * k, duvy * k).xyz * 2.0 - 1.0;
+      tn.y = -tn.y;
+      let d2 = cross(dpy, ng);
+      let d1 = cross(ng, dpx);
+      let T = d2 * duvx.x + d1 * duvy.x;
+      let B = d2 * duvx.y + d1 * duvy.y;
+      let im = inverseSqrt(max(max(dot(T, T), dot(B, B)), 1e-30));
+      m.n = normalize(T * im * tn.x + B * im * tn.y + ng * max(tn.z, 0.05));
+      let lum = dot(m.albedo, vec3f(0.2126, 0.7152, 0.0722));
+      switch part {
+        case 142u: { m.metal = 0.35; m.rough = 0.42 + 0.15 * grime; }
+        case 143u: { m.metal = 0.75; m.albedo *= 1.3; m.rough = 0.38 + 0.12 * grime; }
+        case 145u: { m.rough = 0.62 + 0.1 * grime; }
+        // (Hubble's blankets: silvered film, quilted, its creases)
+        case 148u: {
+          let near = 1.0 - smoothstep(0.03, 0.2, fw);
+          let c = vec3f(vnoise(q * 5.0), vnoise(q * 5.0 + 17.0), vnoise(q * 5.0 + 41.0)) + 0.5 * vec3f(vnoise(q * 14.0), vnoise(q * 14.0 + 9.0), vnoise(q * 14.0 + 23.0)) - 0.75;
+          let foil = smoothstep(0.12, 0.3, lum) * (1.0 - smoothstep(0.62, 0.8, lum));
+          m.n = normalize(m.n + 0.22 * near * foil * c);
+          m.metal = 0.7 * foil;
+          m.albedo = mix(m.albedo, vec3f(lum) * vec3f(1.5, 1.52, 1.55), foil);
+          m.rough = mix(0.5, 0.3, foil) + 0.1 * grime;
+        }
+        // (its arrays: blue-black cells in their silver grid on the side its aperture looks to, the map's copper behind)
+        case 149u: {
+          let cell = q.xz / vec2f(0.21, 0.42);
+          let line = min(abs(fract(cell) - 0.5), vec2f(0.5));
+          let w = fw / vec2f(0.21, 0.42);
+          let grid = max(smoothstep(0.47 - w.x, 0.48 + w.x, line.x), smoothstep(0.48 - w.y, 0.49 + w.y, line.y)) * clamp(0.5 / max(w.x * 12.0, 1.0), 0.05, 1.0);
+          let front = step(0.3, n.y);
+          let cells = mix(vec3f(0.012, 0.017, 0.045) * (0.8 + 0.4 * vnoise(vec3f(floor(cell), 3.0))), vec3f(0.42, 0.43, 0.45), grid);
+          m.albedo = mix(m.albedo * 0.7, cells, front);
+          m.n = mix(m.n, n, front);
+          m.rough = mix(0.5, 0.16, front);
+        }
+        // (the glazed black tiles — reaction-cured glass —, the white ones and the blankets duller)
+        default: { m.rough = mix(0.4, 0.62, smoothstep(0.03, 0.25, lum)) + 0.1 * grime; }
+      }
+    }
+    // (its plain paints; 92: the drag chute's ribbons)
+    case 144u, 92u: {
+      let g = floor(uv.x / 256.0 + 1e-3);
+      m.albedo = pow(clamp(vec3f((uv.x - 256.0 * g) / 255.0, g / 255.0, uv.y), vec3f(0.0), vec3f(1.0)), vec3f(2.2));
+      m.rough = 0.55 + 0.1 * grime;
+    }
+    // (the airlock's thermal blankets: a beige cloth, its folds; the engines' and payloads' foil)
+    case 146u: {
+      let near = 1.0 - smoothstep(0.02, 0.12, fw);
+      let c = vec3f(vnoise(q * 9.0), vnoise(q * 9.0 + 17.0), vnoise(q * 9.0 + 41.0)) - 0.5;
+      m.n = normalize(n + 0.45 * near * c);
+      m.albedo = vec3f(0.62, 0.58, 0.5) * (0.85 + 0.2 * grime);
+      m.rough = 0.5;
+    }
+    // (the windows: three panes over a dark cabin)
+    case 147u: { m.albedo = vec3f(0.01, 0.012, 0.015); m.rough = 0.03; }
+    default: {}
+  }
+  return m;
+}
+
 @fragment
-fn fs(in: VOut, @builtin(front_facing) front: bool) -> @location(0) vec4f {
+fn fs(in0: VOut, @builtin(front_facing) front: bool) -> @location(0) vec4f {
+  let in = fineIn(in0);
   // (S.air.x bit 8 — ship.debugFs, a measure —: a flat grey at once, the shading left out: what the geometry, its raster and its MSAA cost alone)
   if ((u32(S.air.x) & 8u) != 0u) { return vec4f(vec3f(0.18) * S.light.x, 1.0); }
   // (the space station before it: hidden there — the station is composited first, into the traced image)
@@ -1408,7 +1753,7 @@ fn fs(in: VOut, @builtin(front_facing) front: bool) -> @location(0) vec4f {
   // (HULL_JET — the F-35's own pipeline, its maps its relief —: none of it, nor the grime below; TERRE-UNREAL U6)
   var h0 = vec2f(0.0, 0.5);
   var grad = vec3f(0.0);
-  if (!HULL_JET && !HULL_A320) {
+  if (!HULL_OWN) {
     let aq = abs(qn);
     let w = select(select(vec3f(0.0, 0.0, 1.0), vec3f(0.0, 1.0, 0.0), aq.y >= aq.z), vec3f(1.0, 0.0, 0.0), aq.x >= aq.y && aq.x >= aq.z);
     let c = w.x * in.q.zy + w.y * in.q.xz + w.z * in.q.xy;
@@ -1420,14 +1765,15 @@ fn fs(in: VOut, @builtin(front_facing) front: bool) -> @location(0) vec4f {
     grad = w.x * vec3f(0.0, g.y, g.x) + w.y * vec3f(g.x, 0.0, g.y) + w.z * vec3f(g.x, g.y, 0.0);
     grad -= dot(grad, qn) * qn;
   }
-  let bumpOn = select(0.0, 1.0, kind == 0u && (part == 0u || part == 4u) && !HULL_JET && !HULL_A320);
+  let bumpOn = select(0.0, 1.0, kind == 0u && (part == 0u || part == 4u) && !HULL_OWN);
   let qb = normalize(qn - grad * bumpOn);
   var n = normalize((model * vec4f(qb, 0.0)).xyz);
   // (the maps' footprint: the UV's and the position's derivatives, taken here — in uniform control flow)
-  let duvx = dpdx(in.uv);
-  let duvy = dpdy(in.uv);
-  let dpx = dpdx(in.p);
-  let dpy = dpdy(in.p);
+  let fine = select(1.0, S.pcd1.w, S.pcd1.z > 0.5 && (DECK || in.ii == 0u));
+  let duvx = dpdx(in0.uv) * fine;
+  let duvy = dpdy(in0.uv) * fine;
+  let dpx = dpdx(in0.p) * fine;
+  let dpy = dpdy(in0.p) * fine;
 
   // ---- material
   let tone = h0.y;
@@ -1439,13 +1785,29 @@ fn fs(in: VOut, @builtin(front_facing) front: bool) -> @location(0) vec4f {
   var rough = 0.5 + 0.2 * grime;
   var coat = S.light.y; // clear coat over the paint
   var emit = vec3f(0.0);
-  if (DECK || (!HULL_JET && !HULL_A320 && ((part >= 120u && part <= 126u) || (part >= 130u && part <= 134u)))) {
+  if (DECK || (!HULL_OWN && ((part >= 120u && part <= 126u) || (part >= 130u && part <= 134u)))) {
     let m = deckMat(part, in.uv, duvx, duvy, abs(dot(ng, normalize(-pS))));
     albedo = m.albedo;
     metal = m.metal;
     rough = m.rough;
     coat = m.coat;
     emit = m.emit;
+  } else if (HULL_SHUTTLE) {
+    let m = shuttleMat(part, in.uv, duvx, duvy, dpx, dpy, ng, n, in.q, coat, grime, fw);
+    albedo = m.albedo;
+    metal = m.metal;
+    rough = m.rough;
+    coat = m.coat;
+    emit = m.emit;
+    n = m.n;
+  } else if (HULL_PAD) {
+    let m = padMat(part, in.uv, in.q, qn, n, model, grime, fw);
+    albedo = m.albedo;
+    metal = m.metal;
+    rough = m.rough;
+    coat = 0.0;
+    emit = m.emit;
+    n = m.n;
   } else if (HULL_JET || (!HULL_A320 && (part == 30u || part == 31u || part == 33u || (part >= 35u && part <= 37u)))) {
     let m = jetMat(part, in.uv, duvx, duvy, dpx, dpy, ng, n, abs(dot(ng, normalize(-pS))), grime);
     albedo = m.albedo;
@@ -1688,7 +2050,7 @@ fn fs(in: VOut, @builtin(front_facing) front: bool) -> @location(0) vec4f {
   let dbg = u32(S.air.x);
   // (the pipelines of one craft: with a key light the shadow only scales that light — not read on a face it does not reach, the key's
   // own tests below)
-  let shRead = !(HULL_JET || HULL_A320) || !keyOn || (dot(n, dom.xyz) > 0.0 && dot(ng, dom.xyz) > -0.02);
+  let shRead = !HULL_OWN || !keyOn || (dot(n, dom.xyz) > 0.0 && dot(ng, dom.xyz) > -0.02);
   if (shOn && shRead && (dbg & 1u) == 0u) { sd = shadowAt(pR, ng, dom.xyz); }
   // (G4-3D, 7th lot — flags.z bit 2: a GIS object) the scene's shadow from the Sun on it — the relief's and the buildings' —, where
   // the key light is the Sun the map was drawn from
@@ -1700,9 +2062,12 @@ fn fs(in: VOut, @builtin(front_facing) front: bool) -> @location(0) vec4f {
   // ceiling lit from below by the floor and the panels: half the light from all sides alike, whiter, the occlusion
   // softer)
   let deck = DECK || (part >= 120u && part <= 139u);
-  let occD = mix(1.0, sd, dirW) * select(ao, mix(0.4, 1.0, ao), deck);
+  // (the Shuttle's payload bay, its doors shut — S.air.w —: neither the sky's light nor its reflections get in)
+  var bay = 1.0;
+  if (HULL_SHUTTLE && S.air.w > 0.0 && in.ii == 0u) { bay = 1.0 - 0.985 * S.air.w * bayInside(in.q, in.qn); }
+  let occD = mix(1.0, sd, dirW) * select(ao, mix(0.4, 1.0, ao), deck) * bay;
   let so = clamp(pow(nv + ao, exp2(-16.0 * rough - 1.0)) - 1.0 + ao, 0.0, 1.0); // specular occlusion (Lagarde)
-  let occS = so * horizon * horizon * mix(1.0, sd, specW);
+  let occS = so * horizon * horizon * mix(1.0, sd, specW) * bay;
   var E = irradiance(n);
   if (deck) {
     // (the irradiance averaged over all directions: the probe's constant term's — π Y₀₀ L₀₀)
@@ -1766,9 +2131,23 @@ fn fs(in: VOut, @builtin(front_facing) front: bool) -> @location(0) vec4f {
   let esC = select(envSpec(r, cr), E / PI, (dbg & 4u) != 0u);
   col = col * (1.0 - fc) + mix(esC, sr.rgb, wC) * fc * occS + key * (1.0 - keyFc) + keyCoat;
   // re-entry: the faces meeting the air glow (visual, driven by ρ v³ — the heat does nothing yet)
+  // (a flight deck: no air meets its panels; the glow comes in by the windows ahead and flickers)
   let pl = S.plasma.w;
-  if (pl > 0.0) {
-    let face = max(dot(n, -S.plasma.xyz), 0.0);
+  if (pl > 0.0 && deck) {
+    let ahead = 0.35 + 0.65 * max(dot(n, (S.model * vec4f(0.0, 0.5, 0.87, 0.0)).xyz), 0.0);
+    emit += albedo * (1.0 - metal) * vec3f(1.0, 0.42, 0.2) * (pl * pl * 0.5 * ahead * ao * (0.85 + 0.15 * sin(S.re5.w * 23.0)));
+  } else if (HULL_SHUTTLE && in.ii == 0u) {
+    let Tw = S.re1.x;
+    if (Tw > 750.0 || pl > 0.0) {
+      let w = dot(n, (S.model * vec4f(S.re0.xyz, 0.0)).xyz);
+      emit += shuttleGlow(shuttleSkin(in.q, w, Tw));
+      // (the shock's gas over it, orange, lights what it lies on)
+      emit += (albedo * (1.0 - metal) + f0 * 0.25) * S.re2.rgb * (0.55 * pl * pl * smoothstep(-0.35, 0.7, w) * ao);
+    }
+  } else if (pl > 0.0) {
+    // (none within 3 m of the eye on the flown craft: from its cabin, its own skin showed white through the slits of the panels)
+    let far = select(1.0, smoothstep(3.0, 5.0, length(pR)), in.ii == 0u);
+    let face = max(dot(n, -S.plasma.xyz), 0.0) * far;
     col += vec3f(1.0, 0.42, 0.2) * (8.0 * pl * pl * face * face) * S.light.z / max(S.light.x, 1e-30);
   }
   // the thrusters' own light on the hull (and in the engine bays): display-referred, like the flames
@@ -1796,7 +2175,11 @@ fn fs(in: VOut, @builtin(front_facing) front: bool) -> @location(0) vec4f {
   // switch; faint by day — display-referred, as the Ranger's cabin's)
   if (deck) {
     let lampCol = mix(vec3f(1.0, 0.93, 0.82), vec3f(1.4, 0.16, 0.05), S.cab.y);
-    emit += (albedo * (1.0 - metal) + f0 * 0.2) * lampCol * (0.12 * S.cab.x * mix(0.15, 1.0, deckNight())) * mix(0.5, 1.0, ao);
+    // (the Shuttle's: its fluorescent floods, on through each orbit's night)
+    let lampK = select(0.12, 0.5, DECK_SHUTTLE);
+    // (few and small, its windows: by day too, its floods light it)
+    let byDay = select(0.15, 0.6, DECK_SHUTTLE);
+    emit += (albedo * (1.0 - metal) + f0 * 0.2) * lampCol * (lampK * S.cab.x * mix(byDay, 1.0, deckNight())) * mix(0.5, 1.0, ao);
   }
   // (the flown Ranger's lamps: their lenses lit on its hull — their glare is drawn with the flames)
   if (!DECK && in.ii == 0u) {
@@ -1805,9 +2188,20 @@ fn fs(in: VOut, @builtin(front_facing) front: bool) -> @location(0) vec4f {
       emit += S.lamp[3u * i + 1u].rgb * 0.5 * (1.0 - smoothstep(lp.w * 0.6, lp.w * 1.6, length(in.q - lp.xyz)));
     }
   }
+  // (a launch pad's floodlights by night, on it and on what stands on it)
+  if ((HULL_PAD || HULL_SHUTTLE) && S.flood[0].x > 0.0) {
+    if (HULL_SHUTTLE && S.flood[0].w > 0.0) {
+      emit += dif * dockLamps(pR, n, in.q, ao) * 0.5;
+      // (the chute's cloth, lit from behind: it glows)
+      if (part == 92u) { emit += dif * dockLamps(pR, -n, in.q, ao) * 0.3; }
+    }
+    else { emit += dif * padFlood(pR, n, ao) * 0.26; }
+  }
   // (J3-2: the air between it and the eye — nothing within a few metres, the haze of its distance on a far craft)
   let o = shipAir(in.p, vec4f(col * S.light.x + (dif * jl * ao * own + emit * 2.0) * S.jet.y, 1.0)).rgb;
-  return vec4f(o / (1.0 + dot(o, vec3f(0.2126, 0.7152, 0.0722))), 1.0) * seaW;
+  // (a display's: a hair under opaque — composeColor tells it by it: what changes on it, a short history)
+  let live = S.pcd1.z > 0.5 && (part == 126u || part == 36u || part == 134u);
+  return vec4f(o / (1.0 + dot(o, vec3f(0.2126, 0.7152, 0.0722))), select(1.0, 0.9995, live)) * seaW;
 }
 
 // ------------------------------------------------------------------------------------ thrusters
@@ -2056,9 +2450,9 @@ struct DistOut {
 };
 
 @vertex
-fn distVs(v: VIn) -> DistOut {
+fn distVs(v: VIn, @builtin(instance_index) ii: u32) -> DistOut {
   var o: DistOut;
-  o.p = (S.model * vec4f(flownPos(v), 1.0)).xyz;
+  o.p = (inst[ii].model * vec4f(shipPos(v, ii), 1.0)).xyz;
   o.clip = projectFull(o.p);
   return o;
 }
@@ -2151,6 +2545,41 @@ fn sheathAt(l: vec3f, tm: f32) -> vec3f {
   return e;
 }
 
+/**
+ * The Shuttle's shock layer (PLAN-NAVETTE N13) at a point of its own frame: belly first, forty degrees up, its shock lies along the tiles —
+ * half a metre off the nose, two metres and more by the tail —, the gas glowing between; past the leading edges it is carried on by the flow
+ * and streams up behind them in two veils that fade.
+ */
+fn shuttleShock(q: vec3f, u: vec3f, tm: f32) -> vec3f {
+  let lev = S.re0.w;
+  // (followed up the flow to the belly's plane: where that gas came from, how far back)
+  let belly = 0.35 + 0.05 * abs(q.x);
+  let up = max(-u.y, 0.15);
+  let off = q.y - belly;
+  let past = max(off, 0.0) / up;
+  let p = q + u * past;
+  // (the plan's half-width there: the nose, the body, the glove, the wing — off assets/shuttle/orbiter.bin; the tail)
+  let z = p.z;
+  var W = select(2.7 * sqrt(clamp((19.0 - z) / 7.0, 0.0, 1.0)), 2.7 + (8.5 - z) * 0.312, z < 8.5);
+  W = select(W, 5.6 + (-0.8 - z) * 0.88, z < -0.8);
+  W = mix(3.2, min(W, 11.9), smoothstep(-13.2, -11.6, z));
+  let e = max(abs(p.x) - W, max(z - 19.0, -17.4 - z));
+  let s = clamp(19.0 - z, 0.0, 37.0);
+  let thick = 0.55 + 0.055 * s;
+  let nz = vnoise(vec3f(p.x * 0.55, p.z * 0.4 + tm * 5.0, p.y * 0.5)) * 0.6 + vnoise(vec3f(p.x * 1.7, p.z * 1.1 + tm * 11.0, 3.0)) * 0.4;
+  // (hottest under the nose and off the leading edges)
+  let hot = exp(-s / 9.0) + 0.4 * exp(-pow(e / 1.1, 2.0)) * smoothstep(-12.0, -6.0, z);
+  let r = length(vec2f(max(e, 0.0), min(off, 0.0)));
+  var a = exp(-pow(r / thick, 2.0) * 1.4) * (0.35 + 0.35 * nz + 0.9 * hot);
+  if (off > 0.0) {
+    // (over the wing and the body: nothing but what left the edges)
+    let veil = exp(-pow((e - 0.12 * past) / (0.55 + 0.1 * past), 2.0));
+    a = a * smoothstep(0.0, 0.8, e) * exp(-pow(off / 0.45, 2.0)) + veil * exp(-past / 7.0) * (0.16 + 0.75 * nz * nz) * smoothstep(-13.5, -8.0, z) * 0.8;
+  }
+  let c = mix(S.re2.rgb * vec3f(1.0, 0.8, 0.72), vec3f(1.0, 0.74, 0.5), clamp(hot * 0.7, 0.0, 0.85));
+  return c * (a * lev * lev * 3.4);
+}
+
 @fragment
 fn sheathFs(in: SOut) -> @location(0) vec4f {
   let B = flowBasis();
@@ -2172,14 +2601,34 @@ fn sheathFs(in: SOut) -> @location(0) vec4f {
   let hd = textureLoad(hullDist, vec2i(in.clip.xy), 0).r;
   let tf = min(min(min(max(t0.x, t1.x), max(t0.y, t1.y)), max(t0.z, t1.z)), hd);
   if (tf <= tn) { discard; }
-  let N = 20;
+  // (the Shuttle's: a layer a metre or two deep, its own shape; the wake after it, as any craft's)
+  let own = S.re2.w > 0.5;
+  let N = select(20, 24, own);
   let dt = (tf - tn) / f32(N);
   let jit = fract(52.9829189 * fract(dot(in.clip.xy, vec2f(0.06711056, 0.00583715))));
   let tm = S.re5.w;
   var sum = vec3f(0.0);
+  if (own && S.re0.w > 0.0) {
+    // (the layer under the belly has its own steps, between its two planes: a metre or two deep, the others passed over it)
+    let sy = select(rw.y, 1e-5, abs(rw.y) < 1e-5);
+    let ya = (1.6 - cam.y) / sy;
+    let yb = (-4.2 - cam.y) / sy;
+    let la = max(min(ya, yb), tn);
+    let lb = min(max(ya, yb), tf);
+    if (lb > la) {
+      let dl = (lb - la) / 20.0;
+      for (var i = 0; i < 20; i++) { sum += shuttleShock(cam + rw * (la + (f32(i) + jit) * dl), S.re0.xyz, tm) * dl * 1.6; }
+    }
+  }
   for (var i = 0; i < N; i++) {
     let t = tn + (f32(i) + jit) * dt;
-    sum += sheathAt(o + r * t, tm) * dt;
+    let l = o + r * t;
+    if (own && S.re0.w > 0.0) {
+      let q = cam + rw * t;
+      if (q.y > 1.6) { sum += shuttleShock(q, S.re0.xyz, tm) * dt * 1.6; }
+      if (l.z > S.re4.y - 0.5 * S.re4.z) { continue; }
+    }
+    sum += sheathAt(l, tm) * dt;
   }
   // (inside the plasma — a camera under the belly — the glow saturates softly rather than blowing out)
   let g = sum / max(S.re4.z, 0.5);
@@ -2249,6 +2698,7 @@ fn trailVs(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> 
   return o;
 }
 
+const XENON_LIGHT = vec3f(0.94, 0.98, 1.08);
 @fragment
 fn trailFs(in: TOut) -> @location(0) vec4f {
   // hidden where the traced image holds something nearer (the ground below the trail, a ridge)
@@ -2305,8 +2755,20 @@ fn trailFs(in: TOut) -> @location(0) vec4f {
   // (a burning engine's smoke: soot — it scatters little, the sky seen dark through it — W4)
   let alb = select(select(0.85, 0.72, in.kind > 7.5 && in.kind < 8.5), 0.07, in.kind > 9.5);
   let L = (alb / PI) * (Ek * (0.35 + 0.65 * hg) + Ea);
+  // (the xenon lights behind a landing Shuttle: its tyres' smoke a white cloud in their beams — display-referred, as on its hull)
+  var lamps = 0.0;
+  if (S.flood[0].w > 0.0) {
+    let R2 = S.flood[0].w * S.flood[0].w;
+    for (var i = 1u; i <= u32(S.flood[0].y); i++) {
+      let d = in.p - S.flood[i].xyz;
+      let d2 = dot(d, d);
+      let c = 1.0 + g * g - 2.0 * g * dot(d * inverseSqrt(max(d2, 1.0)), vdir);
+      lamps += S.flood[i].w * (0.35 + 0.65 * (1.0 - g * g) / (c * sqrt(c))) * R2 / (d2 + R2);
+    }
+  }
+  let own = 0.07 * alb * XENON_LIGHT * lamps * S.flood[0].x * S.jet.y;
   // (J3-2: the air between it and the eye — the haze of its distance, from the aerial table; was exp(−d / 120 km) on its opacity)
-  return shipAir(in.p, vec4f(L * S.light.x * a, a));
+  return shipAir(in.p, vec4f((L * S.light.x + own) * a, a));
 }
 
 // ------------------------------------------------------------------------------------ the lamps' glare
@@ -2314,7 +2776,10 @@ fn trailFs(in: TOut) -> @location(0) vec4f {
 // a few pixels however far, added with the flames (hidden by the hull — a ray from the eye, ship.ts — and
 // by what the traced image holds nearer); a landing light blinding seen from within its beam, faint from
 // aside.
+// the flown craft's own opaque parts in this image, seen from within (ship.ts « own mask »): lampN.z − 1, lampN.w its corner in it [px]; z 0: none
+@group(0) @binding(31) var ownTex: texture_2d<f32>;
 struct LOut {
+  @location(4) @interpolate(flat) seen: f32, // how much of it the craft's panels let through
   @builtin(position) clip: vec4f,
   @location(0) c: vec3f,  // the lamp, camera frame
   @location(1) uv: vec2f, // across the glare: −1 … 1
@@ -2335,13 +2800,29 @@ fn lampVs(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> L
   // the lens itself shows on the hull)
   let mpx = 2.0 * max(c.z, 0.05) * S.proj.y / max(S.img.y, 1.0);
   // (a glare: its own size, or 16 px — a flare a burning star at any range)
-  let r = select(max(select(0.2, 0.35, S.lamp[3u * si + 2u].w > -1.5), 12.0 * mpx), max(L.w, 16.0 * mpx), glare);
+  let r = select(max(select(0.2, 0.35, S.lamp[3u * si + 2u].w > -1.5), 12.0 * mpx), max(L.w, select(16.0, 7.0, S.lamp[3u * si + 2u].w < -3.5) * mpx), glare);
   var o: LOut;
   // (hidden where the traced image holds something nearer — the lamp's own pixel, read here, once a corner:
   // read by each of the glare's fragments it cost 5 ms; a depth not traced yet — the image starting over as
   // the view moves: 0 — hides nothing)
+  o.seen = 1.0;
+  let px = vec2f((c.x / (c.z * S.proj.x) + 1.0) * 0.5, (1.0 - c.y / (c.z * S.proj.y)) * 0.5) * S.img.xy;
+  if (glare && S.lampN.z > 0.5 && c.z > 0.0) {
+    // (its middle and four points about it: fading behind a window's frame, gone behind a panel)
+    let D = vec2i(textureDimensions(ownTex));
+    var hid = 0.0;
+    for (var k = 0; k < 5; k++) {
+      let at = vec2f(select(0.0, f32(2 * (k & 1) - 1), k < 4), select(0.0, f32((k & 2) - 1), k < 4)) * 2.5;
+      let q = vec2i(px - vec2f(S.lampN.z - 1.0, S.lampN.w) + at);
+      if (all(q >= vec2i(0)) && all(q < D)) { hid += textureLoad(ownTex, q, 0).r; }
+    }
+    o.seen = 1.0 - hid / 5.0;
+    if (o.seen < 0.05) {
+      o.clip = vec4f(0.0, 0.0, 2.0, 1.0);
+      return o;
+    }
+  }
   if (S.img.w > 0.5 && c.z > 0.0) {
-    let px = vec2f((c.x / (c.z * S.proj.x) + 1.0) * 0.5, (1.0 - c.y / (c.z * S.proj.y)) * 0.5) * S.img.xy;
     let q = vec2u(clamp(px, vec2f(0.0), S.img.xy - 1.0));
     let dt = sceneDepth[q.y * u32(S.img.x) + q.x] * S.img.z;
     if (dt > 1.0 && dt < length(c) - 0.5) {
@@ -2376,7 +2857,7 @@ fn lampFs(in: LOut) -> @location(0) vec4f {
     g *= 0.06 + 4.0 * smoothstep(B.w - 0.2, 1.0, ca);
   }
   // (J3-2: the glare dimmed by the air between the lamp and the eye)
-  return shipAir(in.c, vec4f(S.lamp[3u * in.i + 1u].rgb * g * (1.0 - smoothstep(0.7, 1.0, d)) * S.jet.y, 0.0));
+  return shipAir(in.c, vec4f(S.lamp[3u * in.i + 1u].rgb * g * in.seen * (1.0 - smoothstep(0.7, 1.0, d)) * S.jet.y, 0.0));
 }
 
 // ------------------------------------------------------------------------------------ composite
@@ -2429,7 +2910,7 @@ fn shadowCabin(p: vec3f, ng: vec3f, l: vec3f) -> f32 {
 
 @fragment
 fn fsCabin(in: VOut, @builtin(front_facing) front: bool) -> @location(0) vec4f {
-  return cabinShade(in, front, false);
+  return cabinShade(fineIn(in), front, false);
 }
 
 // the glass (71): see-through, the lamps' highlights over the view (blended, premultiplied)
@@ -2471,14 +2952,16 @@ fn cabinShade(in: VOut, front: bool, glassPass: bool) -> vec4f {
   let su = vec2f(in.uv.x - 2.0 * k, in.uv.y);
   let slot = u32(k + 0.5) % 8u;
   let auv = (vec2f(f32(slot % 4u), f32(slot / 4u)) + vec2f(0.02) + su * 0.96) / vec2f(4.0, 2.0);
-  let gx = dpdx(auv);
-  let gy = dpdy(auv);
+  // (its maps a level finer while the upsampling puts it together — fineIn)
+  let fine = select(1.0, S.pcd1.w, S.pcd1.z > 0.5 && in.ii == 0u);
+  let gx = dpdx(auv) * fine;
+  let gy = dpdy(auv) * fine;
   // a control's placard: its cell (the derivatives here, in uniform control flow)
   let ci = f32(ctlIndex(in.uv));
   let fu = clamp((in.uv.x - ci) / 0.9, 0.0, 1.0);
   let fv = clamp((in.uv.y - floor(in.uv.y + 0.002)) / 0.9, 0.0, 1.0);
   let puv = (vec2f(ci % 4.0, floor(ci / 4.0)) + vec2f(fu, 1.0 - fv)) / vec2f(4.0, 8.0);
-  let legend = select(0.0, textureSampleGrad(placardTex, linSamp, puv, dpdx(puv), dpdy(puv)).a, part == 73u);
+  let legend = select(0.0, textureSampleGrad(placardTex, linSamp, puv, dpdx(puv) * fine, dpdy(puv) * fine).a, part == 73u);
   // relief on the dominant plane
   let aq = abs(qn);
   let w = select(select(vec3f(0.0, 0.0, 1.0), vec3f(0.0, 1.0, 0.0), aq.y >= aq.z), vec3f(1.0, 0.0, 0.0), aq.x >= aq.y && aq.x >= aq.z);
@@ -2641,7 +3124,7 @@ fn cabinShade(in: VOut, front: bool, glassPass: bool) -> vec4f {
   let pl = S.re0.w;
   if (pl > 0.0) { cl += kd * S.re2.rgb * (pl * pl * 2.4 * sky * ao * (0.85 + 0.15 * sin(S.re5.w * 23.0 + in.p.x))); }
   let o = col * S.light.x + (emit * 2.0 + cl) * S.jet.y;
-  return vec4f(o / (1.0 + dot(o, vec3f(0.2126, 0.7152, 0.0722))), 1.0);
+  return vec4f(o / (1.0 + dot(o, vec3f(0.2126, 0.7152, 0.0722))), select(1.0, 0.9995, S.pcd1.z > 0.5 && part == 68u));
 }
 
 // ------------------------------------------------------------------------------------ the F-35's glass
@@ -2958,6 +3441,104 @@ fn canopyScratchLight(q: vec3f, qn: vec3f, g: GlassD, n: vec3f, v: vec3f, l: vec
   return (s * (20e-6 / max(f, 1e-5)) * 10.0 + veil) * fwd;
 }
 
+// The Space Shuttle's two head-up displays (material 127 of its flight deck): their picture focused at infinity — read by the direction of
+// the look from the craft's nose axis, not by the place on the glass (src/shuttle/du/hud.ts: its span, its centre under the axis) —, added
+// to what is seen through the combiner, its faint green cover. S.wg0.y, z: how bright, the commander's, the pilot's (left: x > 0).
+// The crew optical alignment sight's glass (its faces' UV: 2 by the commander's window, along the nose; 3 at the aft station, overhead, along the
+// docking axis): a reticle focused at infinity — a cross with a mark each degree, a ring ten degrees across with a mark each ten degrees of
+// roll —, read by the direction of the look as the head-up displays' is. S.wg1: its light forward, aft; w: its daylight filter in.
+fn coasSight(d: vec3f, aft: bool) -> vec4f {
+  let z = select(d.z, d.y, aft);
+  let deg = degrees(select(vec2f(-d.x, d.y), vec2f(d.x, d.z), aft) / max(z, 1e-4));
+  let px = max(max(length(dpdx(deg)), length(dpdy(deg))), 1e-4);
+  let w = max(0.03, 0.4 * px);
+  let a = abs(deg);
+  let r = length(deg);
+  // (the marks: the nearest whole degree along each arm, longer at the ring)
+  let near = abs(deg - round(deg));
+  let reach = select(vec2f(0.2), vec2f(0.35), a.yx > vec2f(4.5));
+  let arm = select(vec2f(1e3), a, a.yx < vec2f(5.0));
+  let mark = select(vec2f(1e3), near.yx, (a.yx < vec2f(5.3)) & (a < reach) & (a.yx > vec2f(0.5)));
+  let turn = degrees(atan2(deg.y, deg.x)) / 10.0;
+  let tick = select(1e3, radians(10.0 * abs(turn - round(turn))) * r, abs(r - 4.85) < select(0.15, 0.3, abs(turn / 3.0 - round(turn / 3.0)) < 0.17));
+  let e = min(min(min(arm.x, arm.y), min(mark.x, mark.y)), min(tick, abs(r - 5.0)));
+  let on = select(S.wg1.x, S.wg1.y, aft) * step(1e-3, z);
+  // (never burnt: a light the eye reads through, whatever the exposure of what is behind)
+  let line = (1.0 - smoothstep(0.3 * w, 0.3 * w + 0.9 * px, e));
+  let o = vec3f(0.36, 1.0, 0.3) * (line * on * 0.42);
+  return vec4f(o / (1.0 + dot(o, vec3f(0.2126, 0.7152, 0.0722))), select(0.05, 0.72, S.wg1.w > 0.5));
+}
+@fragment
+fn fsHud(in: VOut) -> @location(0) vec4f {
+  let M = inst[in.ii].model;
+  let d = vec3f(dot(M[0].xyz, in.p), dot(M[1].xyz, in.p), dot(M[2].xyz, in.p));
+  let sight = coasSight(d, in.uv.x > 2.5);
+  let t = vec2f(-d.x, -(d.y + 0.0875 * d.z)) / max(d.z, 1e-4) / 0.3;
+  let dx = 0.125 * dpdx(t);
+  let dy = 0.125 * dpdy(t);
+  if (in.uv.x > 1.5) { return sight; }
+  let uv = vec2f(0.875, 0.625) + 0.125 * clamp(t, vec2f(-0.995), vec2f(0.995));
+  var c = vec3f(0.0);
+  for (var i = 0; i < 4; i++) { c += 0.25 * textureSampleGrad(jetScreen, mapSamp, uv + dx * FOUR[i].x + dy * FOUR[i].y, dx * 0.45, dy * 0.45).rgb; }
+  let edge = 1.0 - smoothstep(0.93, 0.99, max(abs(t.x), abs(t.y)));
+  let on = select(S.wg0.z, S.wg0.y, in.q.x > 0.0);
+  let o = c * (on * edge * step(0.0, d.z) * 1.6);
+  return vec4f(o / (1.0 + dot(o, vec3f(0.2126, 0.7152, 0.0722))), 0.06);
+}
+
+// The same craft in the Shuttle's television (src/shuttle/cctv-view.ts): the posed geometry, its maps, the light and the shadow map of the main
+// view, from another place — C → the television's camera (r: its rows and their translation), its eye in C, its half-field's tangents and its
+// near plane (k). Exposed as the main view: the monitor has a meter of its own.
+struct Tv { r: array<vec4f, 3>, eye: vec4f, k: vec4f };
+@group(0) @binding(47) var<uniform> tv: Tv;
+@vertex
+fn tvVs(v: VIn, @builtin(instance_index) ii: u32) -> VOut {
+  var o = shipVertex(v, ii);
+  let p = vec4f(o.p, 1.0);
+  let q = vec3f(dot(tv.r[0], p), dot(tv.r[1], p), dot(tv.r[2], p));
+  o.clip = vec4f(q.x / tv.k.x, q.y / tv.k.y, tv.k.z, q.z);
+  return o;
+}
+@fragment
+fn tvFs(in: VOut, @builtin(front_facing) front: bool) -> @location(0) vec4f {
+  let side = select(-1.0, 1.0, front);
+  let ng = normalize(in.n) * side;
+  let part = u32(in.mat + 0.5);
+  let fw = max(length(fwidth(in.q)), 1e-5);
+  let m = shuttleMat(part, in.uv, dpdx(in.uv), dpdy(in.uv), dpdx(in.p), dpdy(in.p), ng, ng, in.q, 0.0, 0.5, fw);
+  let ao = pow(clamp(in.ao, 0.0, 1.0), 0.8);
+  let v = normalize(tv.eye.xyz - in.p);
+  let nv = clamp(dot(m.n, v), 1e-3, 1.0);
+  let rough = clamp(m.rough, 0.12, 1.0);
+  let f0 = mix(vec3f(0.04), m.albedo, m.metal);
+  let ab = envAB(rough, nv);
+  let kd = m.albedo * (1.0 - m.metal);
+  var shut = 1.0;
+  if (S.air.w > 0.0 && in.ii == 0u) { shut = 1.0 - 0.985 * S.air.w * bayInside(in.q, normalize(in.qn) * side); }
+  var col = (kd * irradiance(m.n) / PI + envSpec(reflect(-v, m.n), rough) * (f0 * ab.x + ab.y)) * (ao * shut);
+  let l = fromProbe(sh[9].xyz);
+  let nl = dot(m.n, l);
+  if (sh[11].w > 0.5 && nl > 0.0 && dot(ng, l) > -0.02) {
+    let h = normalize(l + v);
+    let F = f0 + (1.0 - f0) * pow(1.0 - clamp(dot(v, h), 0.0, 1.0), 5.0);
+    var sd = 1.0;
+    if (inst[in.ii].flags.y > 0.5) { sd = shadowAt(in.p, ng, l); }
+    col += (kd * (1.0 - F) / PI + ggxSpec(clamp(dot(m.n, h), 0.0, 1.0), nv, nl, rough, sh[10].w) * F) * sh[11].rgb * (nl * sd);
+  }
+  var lamps = vec3f(0.0);
+  if (S.flood[0].x > 0.0 && S.flood[0].w > 0.0) { lamps = (kd + f0 * 0.25) * dockLamps(in.p, m.n, in.q, ao); }
+  return vec4f(col * S.light.x + lamps * S.jet.y, 1.0);
+}
+// What is behind it all: the probe's picture of the Earth and the sky
+struct TvSky { @builtin(position) pos: vec4f, @location(0) d: vec3f };
+@vertex
+fn tvSkyVs(@builtin(vertex_index) i: u32) -> TvSky {
+  let p = array<vec2f, 3>(vec2f(-1, -1), vec2f(3, -1), vec2f(-1, 3))[i];
+  return TvSky(vec4f(p, 0.0, 1.0), p.x * tv.k.x * tv.r[0].xyz + p.y * tv.k.y * tv.r[1].xyz + tv.r[2].xyz);
+}
+@fragment
+fn tvSkyFs(in: TvSky) -> @location(0) vec4f { return vec4f(envSpec(normalize(in.d), 0.0) * S.light.x, 1.0); }
+
 // The canopy and the helmet's visor (materials 32, 34), over what the opaque draws left: premultiplied, both
 // faces, their depth not written. The canopy's gold film (its map's colour) tints what is seen through it and
 // covers it by its map's alpha; its faces reflect the sky — the traced image where it holds the direction,
@@ -3126,7 +3707,8 @@ fn motionOf(p: vec3f, q: vec3f, k: vec2f) -> vec4f {
 struct Compose {
   box: vec4u, // the box in the image [px]: x0, y0, w, h
   img: vec4u, // the image's W, H; flags: 1 the motion pass drawn (else: inside — none, no history, nearest), 2 the scene's motion
-              // target, 4 its identity target; the craft's generation (12 bits)
+              // target, 4 its identity target, 8 its inside read at another point of the pixel each frame (fineIn), from bit 8 its flight
+              // deck's instance; the craft's generation (12 bits)
 };
 @group(0) @binding(31) var cmpShip: texture_2d<f32>; // the box's image (premultiplied, × pre-exposure)
 @group(0) @binding(32) var cmpMot: texture_2d<f32>;  // the box's motion pass (motionFs)
@@ -3161,7 +3743,12 @@ fn composeColor(@builtin(global_invocation_id) gid: vec3u) {
   // (its colour as the resolve's: pre-exposed radiance, the variance unknown)
   textureStore(cmpHdr, px, vec4f(min(s.rgb / s.a, vec3f(60000.0)), -1.0));
   // (its motion — xy [px], z 1, or 2 none; w 1: the craft's — post.wgsl temporal, taau)
-  if ((CU.img.z & 2u) != 0u) { textureStore(cmpMotion, px, vec4f(m.xy, f32(u32(m.z + 0.5) & 3u), 1.0)); }
+  // (w under 0.9: the flown craft's inside, read at another point of the pixel each frame — fineIn —; 0.6 a display's)
+  if ((CU.img.z & 2u) != 0u) {
+    let ii = u32(m.z + 0.5) >> 2u;
+    let own = (CU.img.z & 8u) != 0u && (ii == 0u || ii == CU.img.z >> 8u);
+    textureStore(cmpMotion, px, vec4f(m.xy, f32(u32(m.z + 0.5) & 3u), select(1.0, select(0.75, 0.6, s.a < 0.9998), own)));
+  }
   let idx = px.y * CU.img.x + px.x;
   cmpDepth[idx] = min(cmpDepth[idx], m.w);
   if (arrayLength(&cmpStars) >= 3u * (idx + 1u)) {

@@ -61,13 +61,23 @@ test.skipIf(process.platform !== "darwin")(
       "-c",
       `(exec -a "Google Chrome" perl -MPOSIX -e 'POSIX::setsid(); sleep 60' -- --user-data-dir=/tmp/kerr-user-test >/dev/null 2>&1 &)`,
     ]);
+    // (another project's, detached by its own tools, a DevTools port: not ours to end)
+    Bun.spawnSync([
+      "bash",
+      "-c",
+      `(exec -a "Google Chrome" perl -MPOSIX -e 'POSIX::setsid(); sleep 60' -- --remote-debugging-port=9998 --user-data-dir=/tmp/other-project-test/profile >/dev/null 2>&1 &)`,
+    ]);
+    const other = () => Bun.spawnSync(["pgrep", "-f", "other-project-test"]).exitCode === 0;
     await Bun.sleep(300);
+    expect(other()).toBe(true);
     const found = orphanChromes().filter((o) => o.profile === "/tmp/kerr-e2e-test");
     expect(found.length).toBe(1);
     expect(orphanChromes().some((o) => o.profile === "/tmp/kerr-user-test")).toBe(false);
     orphanChromes(true);
     await Bun.sleep(300);
     expect(orphanChromes().some((o) => o.profile === "/tmp/kerr-e2e-test")).toBe(false);
+    expect(other()).toBe(true);
     Bun.spawnSync(["pkill", "-f", "kerr-user-test"]);
+    Bun.spawnSync(["pkill", "-f", "other-project-test"]);
   },
 );

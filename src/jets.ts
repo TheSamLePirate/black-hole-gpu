@@ -18,6 +18,9 @@ export interface ThrustAsked {
   time: number;
   /** the afterburner's thrust factor (1 or none: dry) */
   boost?: number;
+  /** each jet's own share of the time, reckoned by its craft (the Shuttle's — controller/shuttleprop.ts); none: from the push and the
+   *  turn asked */
+  levels?: ArrayLike<number> | null;
 }
 
 const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -34,10 +37,15 @@ export const RCS_PUFF = 0.1;
 /** One jet's level now (0: quiet), the i-th of its vessel's. */
 export function jetLevel(V: VesselDef, J: JetDef, i: number, th: ThrustAsked): number {
   if (J.main) {
-    const level = Math.min(Math.max(th.throttle, 0), 1);
+    const level = Math.min(Math.max(th.levels ? (th.levels[i] ?? 0) : th.throttle, 0), 1);
     // (the afterburner lit: the main flame at its factor — longer, brighter, louder)
     return level < 0.01 ? 0 : level * (th.boost ?? 1);
   }
+  return pulsed(th.levels ? Math.min(th.levels[i] ?? 0, 1) : asked(V, J, th), i, th);
+}
+
+/** How much a jet's push helps what is asked: the translation's force, the rotation's torque. */
+function asked(V: VesselDef, J: JetDef, th: ThrustAsked): number {
   const tq = th.torque;
   const tl = Math.hypot(...tq);
   const F: V3 = [-J.d[0], -J.d[1], -J.d[2]];
@@ -48,7 +56,11 @@ export function jetLevel(V: VesselDef, J: JetDef, i: number, th: ThrustAsked): n
   const taul = Math.hypot(...tau);
   const push = Math.max(0, dot(F, th.force));
   const turn = tl > 0.02 && taul > 1e-6 ? smooth(0.35, 0.85, dot(tau, tq) / (taul * tl)) * Math.min(tl, 1) : 0;
-  const want = Math.min(1, push + turn);
+  return Math.min(1, push + turn);
+}
+
+/** A jet's level now for its share of the time: pulses, as real valves. */
+function pulsed(want: number, i: number, th: ThrustAsked): number {
   if (want < RCS_LEAST) return 0;
   // (a little asked — the docking autopilot's trims, 0.1–2 % of the push for most of an approach —: short puffs at a valve's opening,
   // RCS_PUFF s each, as often as keeps the push asked on average (a period of RCS_PUFF·0.6/want, five seconds at most), each jet

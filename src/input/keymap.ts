@@ -416,7 +416,11 @@ export const KEYMAP: KeySection[] = [
         text: "In the air: fly as a rocket · a plane (let go: the flight path held) · with the flight computer (the stick and throttle set the way and the speed) — antigravity",
         bind: [fly("KeyF", "flightMode", off), fly("KeyF", "antigrav", on)],
       },
-      { keys: "P · ⇧P", text: "Flaps (up · half · full) · air brake", bind: [fly("KeyP", "flaps", off), fly("KeyP", "airBrake", on)] },
+      {
+        keys: "P · ⇧P",
+        text: "Flaps (up · half · full) — the Shuttle's drag chute — · air brake",
+        bind: [fly("KeyP", "flaps", off), fly("KeyP", "airBrake", on)],
+      },
       {
         keys: "G",
         text: "Landing gear: down · up (8 s; locked down on the ground; an alarm if it is up low and slow)",
@@ -466,7 +470,7 @@ export const KEYMAP: KeySection[] = [
       },
       {
         keys: "⇧⌫ ⇧⌫",
-        text: "The F-35's ejection handle: twice within 2 s — the seat, the canopy; the aircraft lost",
+        text: "Leaves the craft, twice within 2 s: the F-35's ejection handle — the seat, the canopy —; the Space Shuttle's crew under 9 km — the hatch, the pole, seven canopies",
         bind: [fly("Backspace", "eject", on)],
       },
       {

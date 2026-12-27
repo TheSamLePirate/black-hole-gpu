@@ -684,6 +684,13 @@ fn identityKept(ip: vec2i, up: vec2i, mobile: bool) -> f32 {
   if (mobile) { return 0.0; }
   return select(1.0, ID_REPUBLISHED, select(allObj, !anyObj, (now & ID_OBJECT) != 0u));
 }
+// the least share of this frame in the history of the craft's pixel (motion w): its outside, unjittered (1); its inside, read at another point
+// of the pixel each frame (ship.wgsl fineIn: 0.75) — a long one, that puts its small print together —, its displays there (0.6), that change
+// (the head turning, the seat shaking — mv, its motion [px] —: a shorter one, resampled each frame it would soften what it shows)
+fn craftAlpha(w: f32, mv: vec2f) -> f32 {
+  if (w > 0.9) { return CRAFT_ALPHA; }
+  return mix(select(0.1, 0.3, w < 0.7), 0.6, smoothstep(0.03, 1.5, length(mv)));
+}
 @group(0) @binding(29) var albOut: texture_storage_2d<rgba16float, write>;
 fn albHistAt(uv: vec2f, size: vec2f) -> vec2f {
   let sp = uv * size;
@@ -885,7 +892,7 @@ fn temporal(@builtin(global_invocation_id) gid: vec3u) {
     // (and a mobile surface not there the frame before, or one a new publication brought or took — its identity —: none)
     let idW = select(1.0, identityKept(vec2i(gid.xy), vec2i(up), moved), all(textureDimensions(identTex) == size));
     let same = idW > 0.0;
-    let inside = all(uv >= vec2f(0.0)) && all(uv <= vec2f(1.0)) && !underCabin && !left;
+    let inside = all(uv >= vec2f(0.0)) && all(uv <= vec2f(1.0)) && (!underCabin || (craft && mv.w < 0.9)) && !left;
     if (inside && !same) {
       atomicAdd(&idRejects[0], 1u);
       atomicAdd(&idRejects[2], 1u);
@@ -968,7 +975,7 @@ fn temporal(@builtin(global_invocation_id) gid: vec3u) {
       var aMin = TA.k.z;
       // (the craft — PLAN-J1 J1-5 —: its own antialiasing (4× MSAA), unjittered: the history steadies it, it adds no detail — its
       // resampling each frame would soften it; this frame's half at least)
-      if (craft) { aMin = max(aMin, CRAFT_ALPHA); }
+      if (craft) { aMin = select(max(aMin, CRAFT_ALPHA), craftAlpha(mv.w, mv.xy), mv.w < 0.9); }
       if (rasterPx && aMin > RASTER_FAR_ALPHA && (u32(R.f.w) & 2u) != 0u) {
         let mv = length(uv * vec2f(size) - (vec2f(gid.xy) + 0.5));
         aMin = mix(RASTER_FAR_ALPHA, aMin, smoothstep(0.3, 1.5, mv));
@@ -1022,6 +1029,8 @@ fn temporal(@builtin(global_invocation_id) gid: vec3u) {
 // And the clouds before it (the cloud pass's half-size texels after their history — docs/PLAN-NUAGES-AAA.md N1 —; a 1 × 1 of
 // nothing when the pass did not draw this frame): where they cover the pixel more than half, their distance — an airliner, a
 // wingman, a contrail behind a cumulus hidden by it, as the traced image already shows the cloud before what lies there.
+/** A pixel of the raster's ground by its mark: shaded this frame (RASTER_MARK), or left and rebuilt (RASTER_STALE, −3). */
+fn ofRaster(mark: f32) -> bool { return mark > 1e29 || (mark < -2.5 && mark > -3.5); }
 @group(0) @binding(24) var<storage, read_write> sceneDepth: array<f32>;
 @group(0) @binding(47) var occCloudA: texture_2d<f32>; // light, cover
 @group(0) @binding(48) var occCloudB: texture_2d<f32>; // distance, bound, depth [M]
@@ -1033,7 +1042,9 @@ fn occlusion(@builtin(global_invocation_id) gid: vec3u) {
   let idx = gid.y * W + gid.x;
   let block = max(R.u.x & 0xffu, 1u);
   var depth = moments[idx].y;
-  if (block > 1u && stamps[idx] < R.u.w) {
+  // (the raster's ground has a depth of its own at every pixel; its neighbours' is no bound for the sky beside it — 26 Dec 2026: along the
+  // horizon, blocks of sky stood at the trees' 1 500 m, a launch's flames lit them, what flies far off behind was hidden there)
+  if (block > 1u && stamps[idx] < R.u.w && !ofRaster(moments[idx].x)) {
     let size = vec2u(W, H);
     let off = vec2i(i32(R.u.y), i32(R.u.z));
     let nb = vec2i((size + block - 1u) / block);
@@ -1044,7 +1055,7 @@ fn occlusion(@builtin(global_invocation_id) gid: vec3u) {
       for (var i = 0; i <= 1; i++) {
         let q = vec2u(min(clamp(b0 + vec2i(i, j), vec2i(0), nb - 1) * i32(block) + off, maxP));
         let qi = q.y * W + q.x;
-        if (stamps[qi] >= R.u.w) { dn = min(dn, moments[qi].y); }
+        if (stamps[qi] >= R.u.w && !ofRaster(moments[qi].x)) { dn = min(dn, moments[qi].y); }
       }
     }
     // (none fresh — the first frames after a jump —: its own, as before)
@@ -1346,6 +1357,10 @@ fn taau(@builtin(global_invocation_id) gid: vec3u, @builtin(workgroup_id) wid: v
   let md = vec2f(textureDimensions(motionTex));
   let mv = meshMotion(vec2i(o * md / vec2f(size)));
   let craft = mv.w > 0.5 && all(textureDimensions(motionTex) == rs);
+  // (the craft's inside: its surfaces' point in the pixel this frame — ship.wgsl fineIn)
+  let fine = craft && mv.w < 0.9;
+  let ci = TU.u.x % 16u + 1u;
+  let craftOff = select(vec2f(0.0), vec2f(taauHalton(ci, 2u), taauHalton(ci, 3u)) - 0.5, fine);
   for (var j = -1; j <= 1; j++) {
     for (var i = -1; i <= 1; i++) {
       let q = clamp(base + vec2i(i, j), vec2i(0), hiR);
@@ -1357,7 +1372,7 @@ fn taau(@builtin(global_invocation_id) gid: vec3u, @builtin(workgroup_id) wid: v
       dn = min(dn, near.w);
       let s = taauSample[e];
       if (s.w > 0.5 || craft) {
-        let pos = vec2f(q) + 0.5 + select(taauOff[e], vec2f(0.0), craft);
+        let pos = vec2f(q) + 0.5 + select(taauOff[e], craftOff, craft);
         let d = pos - c;
         let w = exp(-dot(d, d) * inv2s2);
         sum += w * s.rgb;
@@ -1387,7 +1402,7 @@ fn taau(@builtin(global_invocation_id) gid: vec3u, @builtin(workgroup_id) wid: v
   // (the craft's pixels — PLAN-J1 J1-5 —: this frame's half at least, as the native pass)
   // (J2-6: the upsampling's own least α when the native pass keeps a short history — TU.u.w, its bits; 0: the native's, shared)
   let aT = select(TA.k.z, bitcast<f32>(TU.u.w), TU.u.w != 0u);
-  let nMax = 1.0 / max(select(aT, max(aT, CRAFT_ALPHA), craft), 1e-3) - 1.0;
+  let nMax = 1.0 / max(select(aT, select(max(aT, CRAFT_ALPHA), craftAlpha(mv.w, mv.xy), fine), craft), 1e-3) - 1.0;
   // (where a moving mesh was the frame before and is not now: disoccluded, no history)
   let pmd = vec2f(textureDimensions(motionPrevTex));
   let left = (mv.z < 0.5 && meshMotionPrev(vec2i(uv * pmd)).z > 0.5) || mv.z > 1.5;
@@ -1395,7 +1410,7 @@ fn taau(@builtin(global_invocation_id) gid: vec3u, @builtin(workgroup_id) wid: v
   // pixels —: none)
   let idW = select(1.0, identityKept(base, vec2i(uv * vec2f(rs)), mv.z > 0.5), all(textureDimensions(identTex) == rs));
   let same = idW > 0.0;
-  let inside = TU.s.w > 0.5 && !underCabin && !left && all(uv >= vec2f(0.0)) && all(uv <= vec2f(1.0));
+  let inside = TU.s.w > 0.5 && (!underCabin || fine) && !left && all(uv >= vec2f(0.0)) && all(uv <= vec2f(1.0));
   if (inside && !same) {
     atomicAdd(&idRejects[1], 1u);
     atomicAdd(&idRejects[3], 1u);

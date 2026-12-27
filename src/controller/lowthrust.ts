@@ -25,7 +25,7 @@ import { defaultHaloAzM, haloState, matchHaloPhase } from "../system/lagrange";
 import { fromZamo } from "../geodesic";
 import { GARGANTUA_SYSTEM } from "../system/bodies";
 import { bodyState } from "../system/ephemeris";
-import { accelToG, fuelOn, tank } from "../engine";
+import { accelToG, fuelOn } from "../engine";
 import { epicycle, rendezvousPush, type State6 } from "../lowthrust";
 import { mlsReading } from "../game/mls";
 import { procedureFor } from "../game/procedures";
@@ -66,13 +66,15 @@ import { C_MPS, DAY_S, G0, M_METRES, M_SECONDS } from "../units";
 import { add as axpy, cross, dot as dot3, lin, sub as sub3 } from "../math/vec3";
 import { caught } from "../debug";
 import { frameNow } from "../frameclock";
-import { DOCK_WAYPOINTS, dockClosingMark, nominalDockClosing } from "../docking-guidance";
+import { DOCK_WAYPOINTS, dockClosingMark, dockContactIn, nominalDockClosing } from "../docking-guidance";
 import { t, tf } from "../i18n";
 
 import type { CameraController, FutureView, HubInfo, HubRow, LowThrust, RunwayView } from "../controls";
-import { LANDING, clamp, fmtDur, jetProfile, landingProfile, smoothstep, spinAxis, unitV, type LandingFix } from "./util";
+import { LANDING, clamp, fmtDur, jetProfile, landingProfile, smoothstep, spinAxis, unitV, type LandingFix, type LandingSpec } from "./util";
+import { SHUTTLE_LANDING, shuttleProfile } from "../shuttle/taem";
 import { burnGraph, type AssistGraph } from "../ui/hud/graph";
 import { entryCorridor, heightOf as heightOfEntry } from "../entry";
+import { entryAlpha } from "../shuttle/entry-guidance";
 import { brakingAccels, descentCommand, descentCurve, V_TD, V_TRANS } from "../descent";
 
 declare module "../controls" {
@@ -175,7 +177,7 @@ function planLowThrust(this: CameraController, goal: "orbit" | "star" | "wormhol
   this.plan = { nodes: [], path: null, at: 0, note: "" };
   this.transfer = tr;
   const w = Math.atanh(Math.min(dv, 0.999));
-  const budget = fuelOn(s) ? tank(s, this.spent) : null;
+  const budget = fuelOn(s) ? this.tankNow() : null;
   const over = !budget
     ? ""
     : w > budget.left
@@ -1304,7 +1306,11 @@ function climbAssist(
   const dur = (t: number) => fmtDur(t);
   // (the height over the ground's figure — the card's from the mean sphere, off by kilometres on the Earth's)
   const kmText = (x: number) =>
-    x >= 100 ? `${Math.round(x).toLocaleString("en-US")} km` : x >= 1 ? `${x.toFixed(1)} km` : `${Math.round(Math.max(x, 0) * 1e3)} m`;
+    x >= 100
+      ? `${Math.round(x).toLocaleString("en-US").replace(/,/g, " ")} km`
+      : x >= 1
+        ? `${x.toFixed(1)} km`
+        : `${Math.round(Math.max(x, 0) * 1e3)} m`;
   rows[0] = [t("Height"), kmText(h)];
   // (the apoapsis over the ground's figure too: from the equator's radius it read −4.7 km on the pad)
   if (rows[1] && Number.isFinite(apKm)) rows[1] = [t("Apoapsis"), kmText(apKm)];
@@ -1425,6 +1431,7 @@ function entryAssist(
       craft,
       Array.from({ length: 48 }, (_, i) => 150 + ((vMax - 150) * i) / 47),
       carried,
+      R.law ? entryAlpha : undefined,
     );
   }
   const C = R.corr;
@@ -1476,10 +1483,11 @@ function entryAssist(
   let tRev = NaN;
   // (in the air: above it the guidance holds its nominal — no crossrange to follow)
   if (miss && R.guid && h < ei) {
-    const a = miss.across * R.guid.sign;
+    // (the Shuttle's: the course's error to its cone against its deadband, in radians)
+    const a = R.law ? R.law.margin(v) : miss.across * R.guid.sign;
     // (the guidance's own deadband: the speed's, the way left's, a capsule's tight one)
     const left = R.site ? Math.acos(clamp(dot3(unitV(fr.s.x), unitV(fr.place(R.site))), -1, 1)) * fr.env.R : 0;
-    const band = R.guid.deadband(v, left);
+    const band = R.law ? 0 : R.guid.deadband(v, left);
     const P = R.rev;
     if (!P) R.rev = { t: nowS, a, rate: 0 };
     else if (nowS - P.t > 0.5 && a !== P.a) {
@@ -1587,12 +1595,15 @@ function dockCard(this: CameraController): HubInfo | null {
     "TO THE AXIS": t("to a point on the port's axis, off the target"),
     "WAYPOINT 1 · HOLD": t("held at Waypoint 1, 220 m out: the go for the approach"),
     "WAYPOINT 2 · HOLD": t("held at Waypoint 2, 20 m out: the go for the capture"),
+    "UNDER THE STATION": t("to 183 m under the station, the bay towards it"),
+    "PITCH MANEUVER": t("the whole orbiter turned over once, its tiles shown to the station's cameras"),
+    "ROUND TO THE AXIS": t("a quarter of a turn round the station, from under it to ahead of its port"),
   };
   const phase = why[D.phase] ?? (D.blocked ? t("round the target, clear of its hull, to the axis") : t("docking"));
   const along = g.along,
     closing = g.closing;
   const cone = 1 + 0.15 * Math.max(along, 0);
-  const want = nominalDockClosing;
+  const want = (x: number) => nominalDockClosing(x, g.own);
   const asked = D.askedClosing;
   const hasAsked = typeof asked === "number" && Number.isFinite(asked);
   const key = `dock:${D.target}:${D.port}`;
@@ -1639,14 +1650,12 @@ function dockCard(this: CameraController): HubInfo | null {
   if (D.phase === "HOLD 10 m") say.push(t("HOLD AT 10 m — ALIGN"));
   // (the contact: along the autopilot's profile from here — its rate slows as it nears, a logarithm)
   else if (D.corridor && hasAsked && asked > 0.02 && closing > 0.02) {
-    const x = Math.max(along, 0);
-    const tC = Math.log1p((0.012 * Math.min(x, 243)) / 0.08) / 0.012 + Math.max(x - 243, 0) / 3;
-    say.push(tf("CONTACT IN ~{0}", fmtDur(tC)));
+    say.push(tf("CONTACT IN ~{0}", fmtDur(dockContactIn(along, g.own))));
   }
   const m = (x: number) => (x >= 1000 ? `${(x / 1000).toFixed(2)} km` : `${x.toFixed(x < 10 ? 2 : 1)} m`);
   return {
     mode: "dock",
-    title: "DOCK",
+    title: t("DOCK"),
     phase,
     rows: [
       [t("Range"), m(g.range)],
@@ -1768,12 +1777,11 @@ function descentCard(this: CameraController, sf: SurfaceLike): HubInfo {
  * and the threshold marked; the director's — the glide's error, the flare's countdown.
  */
 function glideAssist(this: CameraController, rw: RunwayView): Pick<HubInfo, "graph" | "say"> {
-  // (the F-35: the ILS's straight 3° — controller/util.ts jetProfile)
-  const prof0 = isAircraft(fleet.active) ? jetProfile : landingProfile;
+  const { prof: prof0, spec } = finalShape();
   const fix = rw.fix!;
   // (the height the profile reads — over the threshold on the autopilot's final — for the trace, the curve, the dot)
   const hRw = rw.hp ?? rw.agl;
-  const { td, hF, gi } = LANDING;
+  const { td, hF, gi } = spec;
   const xF = td - (2 * hF) / Math.tan(gi);
   const key = rw.name;
   if (this.glideTrace?.key !== key) this.glideTrace = { key, pts: [] };
@@ -1819,6 +1827,14 @@ function glideAssist(this: CameraController, rw: RunwayView): Pick<HubInfo, "gra
   return { graph, say };
 }
 
+/** The final the craft flown comes down: the F-35's the ILS's straight 3° (controller/util.ts jetProfile), the Shuttle's its own 20° then 1.5°
+ *  (shuttle/taem.ts — until 26 Dec 2026 its card, its gates and its glide's error were the Ranger's: « high », on its own profile), the
+ *  spaceplanes' the Ranger's. */
+function finalShape(): { prof: typeof landingProfile; spec: LandingSpec } {
+  if (fleet.active === "shuttle") return { prof: shuttleProfile, spec: SHUTTLE_LANDING };
+  return { prof: isAircraft(fleet.active) ? jetProfile : landingProfile, spec: LANDING };
+}
+
 /** A hand-flown final's card (no autopilot): the runway, the distance, the height, the glide, the flare. */
 function glideCard(this: CameraController, rw: RunwayView): HubInfo {
   const A = this.glideAssist(rw);
@@ -1855,7 +1871,7 @@ function glideCard(this: CameraController, rw: RunwayView): HubInfo {
     title: `RWY ${rw.des ?? String(Math.round(rw.rwy / 10) % 36 || 36).padStart(2, "0")} · ${rw.name.toUpperCase()}`,
     phase: t("on the final — hand-flown, its profile the autopilot's"),
     rows,
-    next: `→ ${tf("touchdown {0} m past the threshold", LANDING.td)}`,
+    next: `→ ${tf("touchdown {0} m past the threshold", finalShape().spec.td)}`,
     bar: null,
     ...A,
   };
@@ -1907,7 +1923,9 @@ function hubCompute(this: CameraController): HubInfo | null {
     !Number.isFinite(m)
       ? "∞"
       : Math.abs(m) >= 1e5
-        ? `${Math.round(m / 1e3).toLocaleString("en-US")} km`
+        ? `${Math.round(m / 1e3)
+            .toLocaleString("en-US")
+            .replace(/,/g, " ")} km`
         : Math.abs(m) >= 1e3
           ? `${(m / 1e3).toFixed(1)} km`
           : `${Math.round(m)} m`;
@@ -2033,8 +2051,8 @@ function hubCompute(this: CameraController): HubInfo | null {
   if (a === "entry") {
     const R = this.entryRun;
     const site = R?.site ? R.site.name.split(",")[0]! : t("the nearest site");
-    if (!R) return base("ENTRY", t("starting"));
-    if (R.phase === "plan") return base("ENTRY", tf("planning the deorbit to {0}", site));
+    if (!R) return base(t("ENTRY"), t("starting"));
+    if (R.phase === "plan") return base(t("ENTRY"), tf("planning the deorbit to {0}", site));
     const nowS = this.nowTime() * Msec;
     const heat = R.plan
       ? `→ ${tf("then {0} W/cm² · {1} g · shield {2} K, down at {3}", (R.plan.heat / 1e4).toFixed(0), R.plan.g.toFixed(1), Math.round(R.plan.shield), site)}`
@@ -2180,7 +2198,7 @@ function hubCompute(this: CameraController): HubInfo | null {
   }
   const sf = this.surfaceInfo() as SurfaceLike | null;
   if (a === "land") {
-    if (!sf || sf.alt === undefined) return base("LAND", t("descending"));
+    if (!sf || sf.alt === undefined) return base(t("LAND"), t("descending"));
     const vs = sf.vVert ?? 0;
     const L = this.landRun;
     const D = L?.cmd ?? null;
@@ -2214,10 +2232,13 @@ function hubCompute(this: CameraController): HubInfo | null {
     );
     if (D?.coast) rows.push([t("Next burn in"), dur(D.tBrake)]);
     const tDown = D && !D.coast && Number.isFinite(D.tGo) ? Math.max(D.tGo, sf.alt / Math.max(-vs, 0.5)) : sf.alt / Math.max(-vs, 0.5);
-    const H = base("LAND", phase, rows, sf.landed ? null : `→ ${tf("touchdown in ~{0}, at ~{1} m/s", dur(tDown), V_TD.toFixed(1))}`);
+    const H = base(t("LAND"), phase, rows, sf.landed ? null : `→ ${tf("touchdown in ~{0}, at ~{1} m/s", dur(tDown), V_TD.toFixed(1))}`);
     return sf.landed ? H : { ...H, ...this.descentAssist(sf) };
   }
   if (a === "takeoff") {
+    // (the Space Shuttle's climb: controller/ascent.ts)
+    const A = this.ascentHub();
+    if (A) return { ...base(t("TAKE OFF"), A.phase, A.rows, A.next), graph: A.graph, say: A.say };
     const LG = this.launchGoal;
     const rows: HubRow[] = [];
     // (the height it climbs to: the one asked, else clear of the air — 1.5 × its top — or 3 % of the radius)
@@ -2235,7 +2256,7 @@ function hubCompute(this: CameraController): HubInfo | null {
       if (e.rp > fc.ctx.R) next = `→ ${tf("in orbit: {0} × {1}", km(e.rp - fc.ctx.R), km(e.ra - fc.ctx.R))}`;
     }
     const thick = !!sf && (sf.alt ?? 0) < airTopKm(fc?.body ?? "") * 1e3 * 0.4;
-    const H = base("TAKE OFF", thick ? t("climbing through the thick air") : t("the gravity turn, to orbit"), rows, next);
+    const H = base(t("TAKE OFF"), thick ? t("climbing through the thick air") : t("the gravity turn, to orbit"), rows, next);
     // our universe: the climb's assistant — the path against its optimum, the countdowns, max-Q
     const nav = this.ourNav(cameraFrame(s));
     if (nav && fc && solidBody(nav.ref)) Object.assign(H, this.climbAssist(nav, fc.ctx.mu, rows));
@@ -2258,9 +2279,9 @@ function hubCompute(this: CameraController): HubInfo | null {
     };
   }
   if (a === "orbit" && N.orbitAlt !== undefined)
-    return base("ORBIT", tf("in orbit around {0}", N.name ?? ""), [[t("Height held"), km(N.orbitAlt)]]);
+    return base(t("ORBIT"), tf("in orbit around {0}", N.name ?? ""), [[t("Height held"), km(N.orbitAlt)]]);
   if (a === "hover" && N.off !== undefined) {
-    const H = base("HOLD POS", t("holding the place"), [
+    const H = base(t("HOLD POS"), t("holding the place"), [
       [t("Off it"), km(N.off)],
       [t("Drift"), ms(N.drift ?? 0)],
     ]);
@@ -2276,14 +2297,14 @@ function hubCompute(this: CameraController): HubInfo | null {
   // (by Gargantua — controller/holeendurance.ts —: the same figures, from its own docking's)
   const hd = a === "dock" && !this.dockInfo ? this.holeDock : null;
   if (hd)
-    return base("DOCK", this.dockAuto?.phase ?? t("docking"), [
+    return base(t("DOCK"), this.dockAuto?.phase ?? t("docking"), [
       [t("Range"), hd.range < 100 ? `${hd.range.toFixed(2)} m` : km(hd.range)],
       [t("Along · across"), `${hd.along.toFixed(1)} m · ${hd.lateral.toFixed(2)} m`],
       [t("Closing"), `${hd.closing.toFixed(2)} m/s`],
       [t("Ports' axes"), `${hd.angle.toFixed(1)}°`],
       ...(hd.spin >= 0.5 ? ([[t("Turn against it"), `${hd.spin.toFixed(1)}°/s`]] as [string, string][]) : []),
     ]);
-  if (a === "dock") return this.dockCard() ?? base("DOCK", this.dockAuto?.phase ?? t("docking"));
+  if (a === "dock") return this.dockCard() ?? base(t("DOCK"), this.dockAuto?.phase ?? t("docking"));
   return base(AUTO_NAMES[a].toUpperCase(), t("flying"));
 }
 
@@ -2421,6 +2442,22 @@ function ourCircWant(
     this.onPilotMessage?.(
       tf("Circular: {0} × {1} km — {2} m/s spent", km(circle.r0 - circle.X), km(circle.r0 + circle.X), used.toFixed(0)),
     );
+    // (a launch abandoned for one turn: the way home at once, on the first pass)
+    if (this.onceHome) {
+      this.entrySite = this.onceHome;
+      this.onceHome = null;
+      this.heightGoal = null;
+      P.setAuto("entry");
+      return null;
+    }
+    // (launched to the station — controller/ascent.ts —: on to it from this orbit, whatever its height)
+    if (this.toStation) {
+      this.toStation = false;
+      this.heightGoal = null;
+      this.s.target = "iss";
+      this.onPilotMessage?.(this.rendezvousStart() ?? t("The ISS is near: the docking autopilot takes you there (B)"));
+      return null;
+    }
     // (a mission into orbit, arrived off the height it asked — the aim's miss, a correction flown short:
     // a Hohmann to it, once; the circle held while it is planned — the Moon's mission once circled at
     // 23 km for 100)
@@ -2979,8 +3016,7 @@ function runwayCompute(this: CameraController): RunwayView | null {
 }
 
 function runwayBuild(this: CameraController): { v: RunwayView; geo: RunwayGeo } | null {
-  // (the F-35: the ILS's straight 3° — controller/util.ts jetProfile)
-  const prof0 = isAircraft(fleet.active) ? jetProfile : landingProfile;
+  const { prof: prof0, spec } = finalShape();
   const cam = cameraFrame(this.s);
   const fr = this.entryFrame(cam);
   if (!fr) return null;
@@ -3069,7 +3105,7 @@ function runwayBuild(this: CameraController): { v: RunwayView; geo: RunwayGeo } 
     !this.rolling &&
     !this.ourLanded &&
     sAl > -40e3 &&
-    sAl < LANDING.td &&
+    sAl < spec.td &&
     Math.abs(xt) < Math.max(1500, 0.2 * -sAl) &&
     agl < 6000 &&
     vh > 30 &&
@@ -3104,15 +3140,15 @@ function runwayBuild(this: CameraController): { v: RunwayView; geo: RunwayGeo } 
     profileH = app?.final && R?.prof ? R.prof.h : L.h;
     if (manual) gRef = Math.atan(L.slope);
     // (the flare's start: twice its height over the inner slope before the touchdown)
-    const xF = LANDING.td - (2 * LANDING.hF) / Math.tan(LANDING.gi);
+    const xF = spec.td - (2 * spec.hF) / Math.tan(spec.gi);
     const vAlong = dot3(vhv, along);
     if (sAl < xF && vAlong > 1) flareIn = (xF - sAl) / vAlong;
-    const dev = (Math.atan2(hRef - profileH, Math.max(LANDING.td - sAl, 200)) * 180) / Math.PI;
+    const dev = (Math.atan2(hRef - profileH, Math.max(spec.td - sAl, 200)) * 180) / Math.PI;
     papi = dev > 1 ? 4 : dev > 0.35 ? 3 : dev >= -0.35 ? 2 : dev >= -1 ? 1 : 0;
     // (the gates where they stand on the profile — every 1.5 km back from the touchdown, the first 300 m ahead at
     // least —, flown through: not 1.5, 3, 4.5 km ahead of the craft whatever it does, sliding with it)
-    for (let m = Math.floor((LANDING.td - sAl - 300) / 1500); m >= 1 && gates.length < 5; m--) {
-      const xk = LANDING.td - m * 1500;
+    for (let m = Math.floor((spec.td - sAl - 300) / 1500); m >= 1 && gates.length < 5; m--) {
+      const xk = spec.td - m * 1500;
       // (the gate hk over the threshold's level, as the profile reads it)
       const hk = prof0(xk, hRef, sp, fix).h;
       const corner = (b: number, dh: number) => at(xk, b, hk + dh);
@@ -3124,8 +3160,10 @@ function runwayBuild(this: CameraController): { v: RunwayView; geo: RunwayGeo } 
   const aim = at(aimX, 0);
   // (its chart — A5 —: the fixes still ahead; flying the missed approach: its own fixes — the turn, then the
   // hold —, until passed)
+  // (the charts are the Ranger's slopes': the Shuttle comes round its alignment cone, past none of their fixes)
+  const charted = fleet.active !== "shuttle";
   const fixes = (R?.ga ? procedureFor(site).missed.filter((f) => R.ga!.phase === "climb" || f.id === "MAHF") : procedureFor(site).fixes)
-    .filter((f) => (R?.ga ? true : f.along > sAl + 200) && f.along - sAl < 40e3)
+    .filter((f) => charted && (R?.ga ? true : f.along > sAl + 200) && f.along - sAl < 40e3)
     .map((f) => ({ id: f.id, h: f.h, p: at(f.along, f.across, f.h) }));
   const others = otherRunways(this, fr, site);
   const geo: RunwayGeo = { site, hT, corners, line, aim, gates, fixes: fixes.map((f) => f.p), ...(others ? { others } : {}) };
@@ -3153,7 +3191,7 @@ function runwayBuild(this: CameraController): { v: RunwayView; geo: RunwayGeo } 
     flareIn,
     wind: runwaySurfaceWind(this, site),
     // (the runway's guidance as the Shuttle's — A4: its azimuth, its elevation against the profile asked)
-    mls: mlsReading({ along: sAl, across: xt, agl: hRef, profileH, length: L, td: LANDING.td }),
+    mls: mlsReading({ along: sAl, across: xt, agl: hRef, profileH, length: L, td: spec.td }),
     hp: hRef,
     site,
     // (the fixes where the eye sees them, and their heights)

@@ -11,7 +11,10 @@ type Vec3 = [number, number, number];
 
 /** The ejection's meshes (scripts/build-eject.ts — ship.ts draws them as the missiles' kind, a flat paint): the pilot in his seat under
  *  its drogue, the seat let go, the pilot under his canopy, landed on the ground, in his raft at sea. */
-export type EjectMeshId = "ej-seat" | "ej-seat0" | "ej-chute" | "ej-ground" | "ej-water";
+export type EjectMeshId = "ej-seat" | "ej-seat0" | "ej-chute" | "ej-ground" | "ej-water" | BailMeshId;
+/** the Space Shuttle's crew's, in their orange suits: falling, under a canopy, landed, in a raft; the pole and the hatch */
+export const BAIL_MESHES = ["bo-fall", "bo-chute", "bo-ground", "bo-water", "bo-pole", "bo-hatch"] as const;
+export type BailMeshId = (typeof BAIL_MESHES)[number];
 
 const G = 9.80665;
 
@@ -40,11 +43,16 @@ export const EJECT = {
   cdaDrogue: 1.6,
   cdaMan: 0.7,
   cdaMain: 28.8,
+  /** a crew bailing out (src/shuttle/bailout.ts): no seat — the canopy by itself no sooner than [s], no higher than [m] (14 000 ft) */
+  bailAfter: 3,
+  bailBelow: 4270,
 } as const;
 
-export type EjectPhase = "canopy" | "rocket" | "seat" | "drogue" | "main" | "chute" | "landed";
+export type EjectPhase = "aboard" | "fall" | "canopy" | "rocket" | "seat" | "drogue" | "main" | "chute" | "landed";
 
 export interface Ejection {
+  /** one of a crew bailing out: no seat, no rocket — « aboard » until gone, then the fall */
+  bail?: true;
   /** its place [m] and velocity [m/s], the Earth's coordinates; the way it faces (its nose: the pilot's, the seat's) and its top */
   p: Vec3;
   v: Vec3;
@@ -60,9 +68,18 @@ export interface Ejection {
   landedAt: number | null;
   water: boolean;
   /** the seat let go: its own fall (drawn, falling to the ground) */
-  seat: { p: Vec3; v: Vec3; fwd: Vec3; up: Vec3; down: boolean } | null;
+  seat: Tumbling | null;
   /** the most it pulled [g] (the rocket's, the canopy's opening shock) */
   gPeak: number;
+}
+
+/** A thing let go, falling on its own: a seat, a hatch. */
+export interface Tumbling {
+  p: Vec3;
+  v: Vec3;
+  fwd: Vec3;
+  up: Vec3;
+  down: boolean;
 }
 
 const add = (a: Vec3, b: Vec3): Vec3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
@@ -119,7 +136,7 @@ export function ejectStep(
     wind?: (p: Vec3) => Vec3;
   },
 ): EjectPhase[] {
-  if (!(dt > 0)) return [];
+  if (!(dt > 0) || E.phase === "aboard") return [];
   const entered: EjectPhase[] = [];
   const enter = (ph: EjectPhase) => {
     if (E.phase !== ph) {
@@ -140,7 +157,16 @@ export function ejectStep(
     const rho = env.rho(alt);
     const wind = env.wind ? env.wind(E.p) : ([0, 0, 0] as Vec3);
     // (the phases: the canopy off, the rocket burning, the drogue, the seat let go and the main canopy out when the barostat allows)
-    if (E.t < EJECT.canopy) enter("canopy");
+    if (E.bail && E.mainAt === null) {
+      enter("fall");
+      const air = add(E.v, mul(wind, -1));
+      if (E.t >= EJECT.bailAfter && alt <= EJECT.bailBelow && Math.hypot(...air) <= EJECT.mainSlower) {
+        E.mainAt = E.t;
+        enter("main");
+      }
+    } else if (E.bail) {
+      if (E.t - E.mainAt! >= EJECT.fill) enter("chute");
+    } else if (E.t < EJECT.canopy) enter("canopy");
     else if (E.t < EJECT.canopy + EJECT.rocket) enter("rocket");
     else if (E.t < EJECT.drogue) enter("seat");
     else if (E.mainAt === null) {
@@ -200,7 +226,7 @@ export function ejectStep(
 
 /** The seat let go: falling on its own to the ground (its drag a tumbling seat's), its turn as it goes. */
 function stepSeat(
-  E: Ejection,
+  E: Pick<Ejection, "seat">,
   h: number,
   env: { normal: (p: Vec3) => Vec3; height: (p: Vec3) => number; alt: (p: Vec3) => number; rho: (alt: number) => number },
 ) {
@@ -221,6 +247,12 @@ function stepSeat(
     S.v = [0, 0, 0];
     S.down = true;
   }
+}
+
+/** The same for a hatch thrown off, over a frame. */
+export function freeFall(S: Tumbling, dt: number, env: Parameters<typeof stepSeat>[2]) {
+  const n = Math.max(1, Math.ceil(dt / 0.05));
+  for (let i = 0; i < n; i++) stepSeat({ seat: S }, dt / n, env);
 }
 
 /** The descent's speed a canopy settles to at `rho` [m/s] (its terminal velocity). */

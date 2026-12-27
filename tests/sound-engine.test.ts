@@ -425,8 +425,18 @@ describe("the director's alarms", () => {
 
   test("a fall from high: COLLISION COURSE under 45 s, with its delay written; Gargantua's horizon, with its reason", () => {
     const high = { alt: 80_000, air: false, vVert: -900 };
-    expect(fly({ ...high, impact: 45 }).shown).toEqual([]);
-    expect(fly({ ...high, impact: 44.4 })).toMatchObject({ heard: "collision", shown: [{ text: "Impact in 44 s" }] });
+    // (told once it has been foreseen for four tenths of a second — game/gpws.ts ImpactHold)
+    const held = (o: Flight) => {
+      for (let i = 0; i < 5; i++) fly(o);
+      return fly(o);
+    };
+    expect(held({ ...high, impact: 45 }).shown).toEqual([]);
+    expect(fly({ ...high, impact: 44.4 }).shown).toEqual([]);
+    expect(held({ ...high, impact: 44.4 })).toMatchObject({ heard: "collision", shown: [{ text: "Impact in 44 s" }] });
+    // (on its wings above 3 km the free fall is not flown: the Shuttle's steep final, 100 m/s down, silent; a dive 9 s from the ground rings)
+    expect(held({ alt: 3300, vVert: -100, impact: 25 }).shown).toEqual([]);
+    expect(held({ alt: 3300, vVert: -366, impact: 7 })).toMatchObject({ heard: "collision", shown: [{ text: "Impact in 9 s" }] });
+    expect(held({ alt: 3300, vVert: -100, impact: 25, air: false }).heard).toBe("collision");
     const F = fly({ ...high, fate: "horizon" });
     expect(F.heard).toBe("collision");
     expect(F.shown[0]!.why).toContain("horizon");

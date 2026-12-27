@@ -28,6 +28,11 @@ import type { MissionSpec } from "../game/mission";
 import { completeMission, type MissionPatch, patchMission, type Resolver, type Sketch } from "../game/missionedit";
 import { aspectOf, bearingOf, clockOf } from "../game/threats";
 import type { WeaponSel } from "../controller/combat";
+import { ARM_ORDERS, type ArmOrder } from "../controller/arm";
+import { sightLook } from "../controller/rdvcine";
+import type { SightMount } from "../shuttle/sight";
+import { CCTV, type CctvSource } from "../shuttle/cctv";
+import { PAD_DOS, type PadDo } from "../controller/launchpad";
 import type { RadarMode } from "../game/radar";
 import type { RecoveryCase } from "../game/trap";
 import { f35Variant } from "../f35/variant";
@@ -1343,6 +1348,46 @@ export function gameTools(h: GameHost): Tool[] {
         parkBrake: { type: "boolean", description: "A320 parking brake" },
         reversers: { type: "boolean", description: "A320 thrust reversers" },
         gravityGear: { type: "boolean", description: "A320 gravity gear extension" },
+        payloadBay: { type: "boolean", description: "Space Shuttle payload bay doors open (in orbit only; a minute to move)" },
+        dragChute: {
+          type: "boolean",
+          description: "Space Shuttle drag chute: true fires it (main wheels down, under 230 kt), false lets it go",
+        },
+        omsEngines: {
+          type: "string",
+          enum: ["both", "left", "right", "rcs"],
+          description: "Space Shuttle: the engines its burns use (its orbital engines, one of them, or its aft thrusters)",
+        },
+        orbitalDap: {
+          type: "string",
+          enum: ["auto", "inrtl", "lvlh", "free", "a", "b", "pri", "alt", "vern", "lowz", "highz", "normz"],
+          description:
+            "Space Shuttle orbital autopilot button: attitude (auto, inrtl: on the stars, lvlh: on the horizon, free), a: 2°/s, b: 0.5°/s, its jets (pri, alt: tail alone, vern: fine), lowz: nothing fired up at a station",
+        },
+        yawJets: { type: "boolean", description: "Space Shuttle entry: yaw jets on (normal) or off" },
+        systemSwitch: {
+          type: "object",
+          properties: { id: { type: "string" }, value: { type: "number", minimum: -9, maximum: 9 } },
+          description:
+            "One switch of the Space Shuttle's systems, { id, value }, as on its panels: « apu/apu/apu-operate » (0 off, 1 run; its second and third: apu[1], apu[2]), « electrical/fc[1]/reactant-valve-status », « electrical/bus/tie-switch », « atcs/freon-pump-1-status » (0 off, 1 A, −1 B), « fire-suppression/avbay-1-arm-switch ». Its flight engineer (setting shuttleEngineer) sets them by himself at each phase",
+        },
+        extinguisher: {
+          type: "number",
+          minimum: 1,
+          maximum: 3,
+          description: "Space Shuttle: discharges avionics bay 1, 2 or 3's extinguisher (armed first)",
+        },
+        backupComputer: {
+          type: "boolean",
+          description:
+            "Space Shuttle: engages its backup computer (true: when its primaries are lost and nothing answers; they stop), or disengages it (false, on orbit)",
+        },
+        valve: {
+          type: "object",
+          properties: { id: { type: "string" }, open: { type: "boolean" } },
+          description:
+            "Space Shuttle propellant valve, as « rcs/mfold-left-rcs-valve-1 », « oms/helium-left-oms-valve-A », « oms/crossfeed-right-oms-valve-A » (its state's propulsion.valves: those moved)",
+        },
       },
       run: act((a) => {
         const p = camera.pilot;
@@ -1374,6 +1419,22 @@ export function gameTools(h: GameHost): Tool[] {
           if (a.reversers !== undefined && Boolean(camera.a320Reverse) !== Boolean(a.reversers)) camera.a320ReverseToggle();
           if (a.gravityGear === true) camera.a320Gravity = true;
         }
+        // (the Space Shuttle's: the wheel's own actions, their refusals told)
+        const told: string[] = [];
+        if (a.payloadBay !== undefined) told.push(camera.shuttleBaySet(a.payloadBay as boolean));
+        if (a.dragChute !== undefined) {
+          const out = camera.shuttle.chute !== "stowed" && camera.shuttle.chute !== "gone";
+          if (out !== a.dragChute) told.push(camera.shuttleChuteToggle());
+        }
+        if (a.omsEngines !== undefined) told.push(camera.shuttleEngines(a.omsEngines as "both"));
+        if (a.orbitalDap !== undefined) told.push(camera.shuttleDap(a.orbitalDap as "auto"));
+        if (a.yawJets !== undefined) told.push(camera.shuttleNoYaw(!a.yawJets));
+        const valve = a.valve as { id?: string; open?: boolean } | undefined;
+        if (valve?.id) told.push(camera.shuttleValve(valve.id, valve.open !== false));
+        const sw = a.systemSwitch as { id?: string; value?: number } | undefined;
+        if (sw?.id) told.push(camera.orbiterSwitch(sw.id, Number(sw.value)));
+        if (a.extinguisher !== undefined) told.push(camera.orbiterDischarge(Number(a.extinguisher)));
+        if (a.backupComputer !== undefined) told.push(camera.orbiterBackup(Boolean(a.backupComputer)));
         return {
           throttle: round(p.throttle, 2),
           gearDown: camera.gearDown,
@@ -1387,13 +1448,22 @@ export function gameTools(h: GameHost): Tool[] {
           antigrav: settings.antigrav,
           rcsMode: camera.rcsMode,
           ringRpm: camera.ringRpm ?? null,
+          ...(fleet.active === "shuttle"
+            ? {
+                payloadBay: camera.shuttleBay,
+                dragChute: camera.shuttle.chute,
+                propulsion: camera.shuttlePropInfo(),
+                systems: camera.orbiterInfo(),
+              }
+            : {}),
+          ...(told.length ? { said: told } : {}),
         };
       }),
     },
     {
       name: "flight_action",
       description:
-        "go_around: on a runway approach — the entry autopilot's, or an ILS approach (F-35: climb ahead and round again; A320: the levers to TOGA) — the missed approach flown; undock; release: stops the mission, the hold, the autopilot; acknowledge: the master caution silenced; extinguish: the F-35's burning engine's extinguisher (the engine shut down; the A320's fires its ECAM's agents); eject: the F-35's ejection seat — only with confirm true (PLAN-GUERRE-AAA W5).",
+        "go_around: on a runway approach — the entry autopilot's, or an ILS approach (F-35: climb ahead and round again; A320: the levers to TOGA) — the missed approach flown; undock; release: stops the mission, the hold, the autopilot; acknowledge: the master caution silenced; extinguish: the F-35's burning engine's extinguisher (the engine shut down; the A320's fires its ECAM's agents); eject: the F-35's ejection seat, or the Space Shuttle's crew bailing out in its glide under 9 km (the hatch, the pole, seven parachutes; the orbiter lost) — only with confirm true.",
       params: {
         action: {
           type: "string",
@@ -1459,10 +1529,10 @@ export function gameTools(h: GameHost): Tool[] {
     {
       name: "set_craft",
       description:
-        "The ship on or off (off: the free camera), and the craft flown: ranger, lander, endurance (the spacecraft), f35, a320 (the aircraft), drone (the FPV quad — the drone tool arms it, sets its mode, relaunches it).",
+        "The ship on or off (off: the free camera), and the craft flown: ranger, lander, endurance, shuttle (the Space Shuttle's orbiter) (the spacecraft), f35, a320 (the aircraft), drone (the FPV quad — the drone tool arms it, sets its mode, relaunches it).",
       params: {
         ship: { type: "boolean" },
-        vessel: { type: "string", enum: ["ranger", "lander", "endurance", "f35", "a320", "drone"] },
+        vessel: { type: "string", enum: ["ranger", "lander", "endurance", "shuttle", "f35", "a320", "drone"] },
       },
       run: act((a) => {
         if (a.ship !== undefined && settings.ship !== a.ship) h.key("ship");
@@ -1592,12 +1662,14 @@ export function gameTools(h: GameHost): Tool[] {
         if (typeof r === "string") throw new Error(r);
         if (!r.ok) return opText(r);
         // (execute: false — a proposal's figures —: previewed on the maps, nothing adopted, nothing flown)
-        if (a.execute === false) {
+        // (`adopt`, the school's — not in what TARS is told —: the plan the ship's own, its burn a step later)
+        if (a.execute === false && !a.adopt) {
           camera.fcPreview(r.burns, r.note);
           return { ...opText(r), executing: false, adopted: false };
         }
         const err = camera.fcSetPlan(r.burns, r.note);
         if (err) throw new Error(err);
+        if (a.execute === false) return { ...opText(r), executing: false, adopted: true };
         const e = camera.fcExecute();
         if (e) throw new Error(e);
         return { ...opText(r), executing: true };
@@ -1626,10 +1698,10 @@ export function gameTools(h: GameHost): Tool[] {
         });
         if (!r.ok) return { ok: false, note: r.note };
         // (execute: false — a proposal's figures —: the mission only previewed, its target and plan untouched)
-        if (a.execute !== false) {
+        if (a.execute !== false || a.adopt) {
           const err = camera.missionCommit();
           if (err) throw new Error(err);
-          const e = camera.fcExecute();
+          const e = a.execute !== false ? camera.fcExecute() : null;
           if (e) throw new Error(e);
         }
         return {
@@ -3183,6 +3255,55 @@ export function gameTools(h: GameHost): Tool[] {
             return { flown: M.fly(spec), title: spec.title, objectives: spec.objectives.map((o) => o.text), link: M.link(spec) };
           }
         }
+      }),
+    },
+    {
+      name: "launch_pad",
+      description:
+        "The Space Shuttle's launch pads at Kennedy (39A, 39B): place (sets it on one, standing on its tank and boosters; the shuttle must be the craft flown), the countdown (start from `from` seconds before the lift-off, 31 to 540; station: bound for the ISS — the count held at T−9 min, the time run on by itself until the pad comes into the station's orbit plane, once a day (`window`: seconds left, the station ahead in degrees), then the launch into that plane, 100 km under it, and once round the whole rendezvous and the docking; hold, resume, recycle), the towers and arms (rss: the rotating service structure, arm: the crew's access arm, hood: the oxygen vent's), the floodlights, status. At T−0 the boosters light and it climbs by itself to the orbit asked (the pilot's « takeoff » goal: altKm 185 to 600, incDeg; 300 km and 51.6° otherwise): boosters let go at 2 min, cut-off at 8 min 20, tank let go, then its orbital engines round the orbit off. fly-hand lets the pilot steer, fly-auto gives it back; cameras: the launch filmed by its own director — some twenty cameras cut on the count and the climb — or back about the vehicle (`camera` in the status: the one on now); engine-out: one of its three main engines lost (a training failure; again: a second one, then the last): the guidance then takes the best way left once the boosters are gone — with two lost and nothing else possible, a contingency abort: up on the last engine, then the glide to a runway of the American coast, or the crew bailing out over the sea; abort-rtls (back to Kennedy, turned about with the engines running; refused past some 4 min 20), abort-tal (across the Atlantic to the runway nearest its way: Istres, Zaragoza, Morón, Banjul or Dakar; after the boosters), abort-aoa (one turn of the Earth, then White Sands, Kennedy or Edwards, some 1 h 45 after the lift-off), abort-ato (a low orbit, 195 km; from some 3 min 50 on two engines): `ascent.able` in the status says which are still possible, `ascent.abort` the one under way, `ascent.enginesOut` the engines lost; `ascent` in the status: its clock, stage, height, speed, orbit so far.",
+      params: {
+        action: { type: "string", enum: ["status", ...PAD_DOS] },
+        pad: { type: "string", enum: ["lc39a", "lc39b"] },
+        from: { type: "number", minimum: 31, maximum: 540 },
+      },
+      required: ["action"],
+      run: act((a) => {
+        const c = h.camera;
+        if (a.action === "status") return c.padNow();
+        const said = c.padDo(a.action as PadDo, { pad: a.pad as string | undefined, from: a.from as number | undefined });
+        return { said, ...c.padNow() };
+      }),
+    },
+    {
+      name: "robot_arm",
+      description:
+        "The Space Shuttle's robot arm and Hubble (the Shuttle flown, in orbit, its payload bay doors open; the scene « Earth: the Space Shuttle and Hubble » has the telescope let go 20 m over the bay). approach: the ship brought under Hubble on its thrusters, some two minutes, and kept there; deploy: the arm rolled out and off its cradles; grapple: its hand to Hubble's pin and the snare shut; berth: Hubble laid on its berth in the bay, latched; raise: unlatched and held over the bay; release: the snare opened, the arm backed away; stow: back in its cradles (the bay doors shut only then, Hubble gone); hands: the arm in the pilot's hands (I K J L H N move its end, W S A D Q E turn it), or given back; snare: shut or opened by hand; brakes, power, halt. status: its joints, its end, what it holds, how far the pin is, the order that comes next (`next`), what stopped it (`stop`). One order after the other: wait for `task` to be null.",
+      params: { action: { type: "string", enum: ["status", ...ARM_ORDERS] } },
+      required: ["action"],
+      run: act((a) => {
+        const c = h.camera;
+        if (a.action === "status") return c.armInfo() ?? { said: "The robot arm is the Space Shuttle's" };
+        const said = c.armOrder(a.action as ArmOrder);
+        return { said, ...c.armInfo() };
+      }),
+    },
+    {
+      name: "shuttle_television",
+      description:
+        "The Space Shuttle's closed-circuit television: the camera each of its aft station's two monitors shows (panel A3; a click on a monitor goes to the next one). A and D: the payload bay's front corners, port and starboard; B and C: its rear corners; elbow, wrist: the robot arm's; centre: the docking hatch's axis; auto: what the moment asks for. They follow the arm's hand, Hubble or the station by themselves. Without a camera: what both show. sight: its optical alignment sight (COAS), a reticle ten degrees across focused at infinity, the pilot's eye brought behind it: aft (overhead, along the docking axis: the station, Hubble), fwd (by the commander's window, along the nose), off.",
+      params: {
+        monitor: { type: "number", minimum: 1, maximum: 2, integer: true },
+        camera: { type: "string", enum: [...CCTV] },
+        sight: { type: "string", enum: ["aft", "fwd", "off"] },
+      },
+      run: act((a) => {
+        const c = h.camera;
+        const said = [
+          a.camera ? c.tvSelect(Number(a.monitor ?? 1), a.camera as CctvSource) : "",
+          a.sight ? sightLook(c, a.sight as SightMount | "off") : "",
+        ].filter(Boolean);
+        const { mount, on } = c.arm.sight;
+        return { said: said.join(" · "), monitors: [...c.arm.tv], sight: on ? mount : "off" };
       }),
     },
     {

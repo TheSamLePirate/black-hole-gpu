@@ -6,7 +6,7 @@ import { SceneryContact } from "./scenery-contact";
 import { swControls } from "./earth-tiles";
 import { sceneryBox, sceneryChains } from "./scenery-sources";
 import { cartToGeodetic, geodeticToCart, WGS84_A, WGS84_F } from "./ellipsoid";
-import { EARTH_RUNWAYS, runwayLevelMovesSince, runwayLevelsRev } from "../game/sites";
+import { gradedGrounds, runwayLevelMovesSince, runwayLevelsRev } from "../game/sites";
 import { GRADE_REACH, type GradeRunway, RUNWAY_GRADE } from "../game/runway-grade";
 import { geoidN } from "./geoid-grid";
 import { tilesWithin } from "./ign-canopy";
@@ -73,18 +73,18 @@ const QUICK_SHARE = 0.35;
 function runwaysAround(lat: number, lon: number): GradeRunway[] {
   const D = Math.PI / 180;
   const c = geodeticToCart(WGS84_A, WGS84_F, lat * D, lon * D, 0);
-  return EARTH_RUNWAYS.filter(
-    (r) => Math.hypot(c[0] - r.origin[0], c[1] - r.origin[1], c[2] - r.origin[2]) <= 20000 + r.len + GRADE_REACH,
-  ).map((r) => ({
-    origin: r.origin,
-    along: r.along,
-    across: r.across,
-    len: r.len,
-    halfWidth: r.halfWidth,
-    flags: r.flags,
-    elev: r.elev,
-    world: r.world ? { measuring: r.world.measuring } : undefined,
-  }));
+  return gradedGrounds()
+    .filter((r) => Math.hypot(c[0] - r.origin[0], c[1] - r.origin[1], c[2] - r.origin[2]) <= 20000 + r.len + GRADE_REACH)
+    .map((r) => ({
+      origin: r.origin,
+      along: r.along,
+      across: r.across,
+      len: r.len,
+      halfWidth: r.halfWidth,
+      flags: r.flags,
+      elev: r.elev,
+      world: r.world ? { measuring: r.world.measuring } : undefined,
+    }));
 }
 /**
  * (RV8, 5 Dec 2026) Whether a runway's level grades any of a scene's ground — its centre [° WGS84], its box's radius [m] (the box

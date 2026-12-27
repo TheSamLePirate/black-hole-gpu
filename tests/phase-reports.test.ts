@@ -59,3 +59,45 @@ test("in flight: from Tranquility to a 100 km orbit — the ascent's report once
     resetFlights();
   }
 }, 180_000);
+
+test("the Space Shuttle's climb: judged against its own orbit; abandoned for a runway, or left by its crew, not judged at all", async () => {
+  const { launched } = await import("./helpers/climb");
+  const { resetFlights } = await import("./helpers/flight");
+  const { fleet } = await import("../src/fleet");
+  const status = (peKm: number, apKm: number) =>
+    ({
+      soi: "earth",
+      soiName: "Earth",
+      altKm: 100,
+      orbit: { peKm, apKm, aKm: 6371 + (peKm + apKm) / 2, ecc: 0.001, incDeg: 51.6 },
+      target: null,
+    }) as never;
+  try {
+    for (const way of ["orbit", "entry", "ejection", "abort"] as const) {
+      const { c, on } = launched();
+      const reports: { kind: string; lines: { value: string }[] }[] = [];
+      c.onFlightReport = (r) => r && reports.push(r as never);
+      await on(60, () => !!c.ascent);
+      // (no orbit chosen on the pad: the one it is flown to)
+      expect(c.launchGoal?.altKm ?? null).toBeNull();
+      c.phaseReportStep(status(-6000, 1));
+      c.phaseRep!.ascent = { t0: 0, spent0: 0, body: "earth", gMax: 3, lat: 28.6 };
+      if (way === "entry") c.pilot.setAuto("entry");
+      if (way === "ejection") c.ejection = {} as never;
+      if (way === "abort") c.ascent!.abort = { mode: "aoa" } as never;
+      c.phaseReportStep(status(299, 301));
+      c.pilot.auto = "none";
+      c.phaseReportStep(status(299, 301));
+      const r = reports.filter((q) => q.kind === "insertion");
+      expect([way, r.length]).toEqual([way, way === "orbit" ? 1 : 0]);
+      // (its climb's own, once in orbit: not of a launch abandoned)
+      expect([way, reports.filter((q) => q.kind === "ascent").length]).toEqual([way, way === "abort" ? 0 : 1]);
+      if (way === "orbit") expect(r[0]!.lines[2]!.value).toBe("300 km");
+      c.ejection = null;
+      fleet.stack = null;
+      resetFlights();
+    }
+  } finally {
+    resetFlights();
+  }
+}, 60_000);

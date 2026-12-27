@@ -6,7 +6,7 @@ def triangulate(points):
     if n==3:return [(0,1,2)]
     normal=np.sum(np.cross(points,np.roll(points,-1,axis=0)),axis=0)
     q=np.delete(points,int(np.argmax(np.abs(normal))),axis=1)
-    cross=lambda a,b,c:float(np.cross(b-a,c-a))
+    cross=lambda a,b,c:float((b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]))
     area=sum(cross(np.zeros(2),q[i],q[(i+1)%n]) for i in range(n))
     sign=1 if area>=0 else -1
     eps=max(float(np.ptp(q,axis=0).max())**2*1e-10,1e-14)

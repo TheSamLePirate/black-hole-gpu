@@ -64,7 +64,7 @@ import { COOP_MISSIONS, coopVerdict, type RoleState } from "../game/coopmissions
 import type { FlightReport } from "../game/report";
 import { amountOf, amountText, giveAmount, isShareWhat, roomFor, type ShareWhat } from "../net/spaceshare";
 import { SYSTEMS } from "../game/systems";
-import { propellantKg, spentFor } from "../game/propellant";
+
 import { fuelOn } from "../engine";
 import type { ManeuverNode } from "../maneuver";
 import { type Act, CrewInbox, readCrewAck, sayOf } from "../net/crewcmd";
@@ -94,7 +94,11 @@ type Vec3 = [number, number, number];
 const AWAY_SLOT = 200;
 
 /** a craft's door off its side [m] (controller/character.ts accessOffset) */
-const ACCESS: Record<VesselId, number> = { ranger: 9, lander: 13, endurance: 75, f35: 8, a320: 12, drone: 1 };
+const ACCESS: Record<VesselId, number> = { ranger: 9, lander: 13, endurance: 75, shuttle: 8, f35: 8, a320: 12, drone: 1 };
+
+/** a craft's half-width [m]: the room left beside it */
+const HALF: Record<VesselId, number> = { ranger: 12, lander: 8, endurance: 40, shuttle: 12, f35: 5.4, a320: 18, drone: 1 };
+const halfOf = (id: string) => HALF[id as VesselId] ?? 40;
 
 export interface NetTag {
   slot: number;
@@ -1559,9 +1563,8 @@ export class NetSession {
     const v = fleet.active;
     if (!SPACE_VESSELS.includes(v as never)) return null;
     if (what === "prop") {
-      if (!fuelOn(this.d.settings) || !fleet.tanks) return null;
-      const p = propellantKg(VESSELS[v].mass, fleet.tanks, fleet.spent[v] ?? 0);
-      return { have: p.kg, cap: p.full };
+      const p = fuelOn(this.d.settings) ? fleet.propellant(v) : null;
+      return p && { have: p.kg, cap: p.full };
     }
     const S = c.systemsOf(v);
     if (!S) return null;
@@ -1571,7 +1574,7 @@ export class NetSession {
   private setConsumable(what: ShareWhat, x: number) {
     const v = fleet.active;
     if (what === "prop") {
-      if (fleet.tanks) fleet.spent[v] = spentFor(VESSELS[v].mass, fleet.tanks, Math.max(0, x));
+      fleet.setPropellant(v, x);
       return;
     }
     const S = this.d.camera.systemsOf(v);
@@ -1979,6 +1982,7 @@ export class NetSession {
         fwd: [...P.ax[2]],
         up: [...P.ax[1]],
         spent: fleet.spent[v] ?? 0,
+        prop: v === "shuttle" ? fleet.propellant(v)?.kg : undefined,
         battery: S?.battery ?? null,
         o2: S?.o2 ?? null,
       },
@@ -2002,6 +2006,7 @@ export class NetSession {
       fwd?: unknown;
       up?: unknown;
       spent?: unknown;
+      prop?: unknown;
       battery?: unknown;
       o2?: unknown;
     } | null;
@@ -2041,6 +2046,7 @@ export class NetSession {
     place();
     setTimeout(place, 250);
     if (Number.isFinite(st.spent)) fleet.spent[v] = st.spent as number;
+    if (v === "shuttle" && Number.isFinite(st.prop)) fleet.setPropellant(v, st.prop as number);
     const S = c.systemsOf(v);
     if (S && Number.isFinite(st.battery)) S.battery = st.battery as number;
     if (S && Number.isFinite(st.o2)) S.o2 = st.o2 as number;
@@ -2229,8 +2235,7 @@ export class NetSession {
     const body = NET_BODIES[W.body];
     if (!body) return tf("{0} walks where we cannot follow", name);
     if (craft && craft.body === W.body && craft.frame === 0 && craft.flags & 1) {
-      const half = (id: string) => (id === "f35" ? 5.4 : id === "a320" ? 18 : id === "ranger" ? 12 : id === "lander" ? 8 : 40);
-      const place = c.netPlaceBeside(craft, half(kindOf(craft.kind) ?? "f35") + half(fleet.active) + 8);
+      const place = c.netPlaceBeside(craft, halfOf(kindOf(craft.kind) ?? "f35") + halfOf(fleet.active) + 8);
       if (place) {
         this.d.tools.placeAt({ ...place, frame: place.frame ?? "ours", note: tf("Parked by {0}'s craft", name) });
         c.pilot.auto = "none";
@@ -2307,10 +2312,8 @@ export class NetSession {
     if (!s || s.frame !== 0 || s.body !== 0 || (s.flags & 1) !== 0)
       return tf("{0} is not flying in the Earth's air — formation in the air only", p.name);
     if (!VESSELS[fleet.active].flies) return t("Formation: a craft that flies (the F-35, the Ranger)");
-    const half = (id: string) => (id === "f35" ? 5.4 : id === "a320" ? 18 : id === "ranger" ? 12 : id === "lander" ? 8 : 40);
-    const kinds = ["ranger", "lander", "endurance", "f35", "walker", "a320"];
     // (an echelon: clear of both wingspans by 15 m, 15 m back — room for his roll into a turn, a gust)
-    const gap = o.gap ?? half(kinds[s.kind] ?? "f35") + half(fleet.active) + 15;
+    const gap = o.gap ?? halfOf(kindOf(s.kind) ?? "f35") + halfOf(fleet.active) + 15;
     // (in his air, near enough to rejoin: from where we are — else Beside first)
     const own = c.netOwn();
     const far = !own || !c.jetFigures() || Math.hypot(...[0, 1, 2].map((k) => s.p[k]! - own.p[k]!)) > 20_000;
@@ -2393,9 +2396,7 @@ export class NetSession {
     const c = this.d.camera;
     const s = o.state;
     // (clear of both wingspans: the other's half, ours, a margin)
-    const half = (id: string) => (id === "f35" ? 5.4 : id === "a320" ? 18 : id === "ranger" ? 12 : id === "lander" ? 8 : 40);
-    const kinds = ["ranger", "lander", "endurance", "f35", "walker", "a320"];
-    const g = gap ?? half(kinds[s.kind] ?? "f35") + half(fleet.active) + 8;
+    const g = gap ?? halfOf(kindOf(s.kind) ?? "f35") + halfOf(fleet.active) + 8;
     const place = c.netPlaceBeside(s, g);
     if (!place) return t("The teleport needs your craft on our side of the wormhole");
     const ground = (s.flags & 1) !== 0;

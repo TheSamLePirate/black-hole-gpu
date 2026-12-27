@@ -428,6 +428,7 @@ fn thermalRunway(g: vec3f, px: f32) -> vec2f {
   var pave = 0.0;
   var paint = 0.0;
   for (var k = 0u; k < rwyCount(); k++) {
+    if ((runwayFlags(k) & 256u) != 0u) { continue; }
     let d = point - earthSurface(P.runways[1u + 4u * k].xyz);
     let L = P.runways[1u + 4u * k].w;
     if (dot(d, d) > (L + 2000.0) * (L + 2000.0)) { continue; }

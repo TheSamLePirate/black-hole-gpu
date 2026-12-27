@@ -112,7 +112,9 @@ import type { FlightPhase } from "./game/phase";
 import type { Pwa } from "./pwa";
 import type { NetLight } from "./ui/net-light";
 import type { GameMode, ModeState } from "./game/modes";
+import type { DeckMesh } from "./a320/deck";
 import { DeckPicker } from "./a320/deckpick";
+import { VESSELS } from "./vessels";
 import { fieldByCode } from "./world/runways";
 import { approachesForAsync } from "./world/approaches";
 import { cellGate, cellPool, forestPool, meshPool, readBuildingCells, streetPool } from "./system/cell-workers";
@@ -126,9 +128,10 @@ import { censusRings } from "./system/zone-cells";
 import { worldReadiness } from "./studio/readiness";
 import { studioSummary } from "./studio/studio";
 import { type AdapterSeen, gpuChoice } from "./gpu-choice";
+import { RDV_CAMS, type RdvCamId } from "./shuttle/rdv-cameras";
 
-/** the A320 deck's picker (a320DeckAt: the controls seen from the seat) */
-let deckPick: DeckPicker | null = null;
+/** the flight deck's picker (a320DeckAt: the controls seen from the seat) */
+let deckPick: { mesh: DeckMesh; picker: DeckPicker } | null = null;
 
 export interface BhContext {
   /** the boot's timeline (boot-timeline.ts): its stages, the main thread's long tasks and frame gaps */
@@ -151,6 +154,7 @@ export interface BhContext {
   camera: CameraController;
   /** the A320's MCDUs (src/a320/mcdu): the captain's 0, the first officer's 1 — null on another craft (PLAN-APPROCHES AP3) */
   a320Mcdu?: (side: 0 | 1) => import("./a320/mcdu/mcdu").Mcdu | null;
+  shuttleDeck?: { props: import("./a320/rig").Props; pages: import("./shuttle/du/pages").MedsPages };
   sim: Simulation;
   tools: GameTools;
   bench: KerrBench;
@@ -800,25 +804,37 @@ export function installBh(c: BhContext) {
       /** what a pixel shows in the Ranger's cabin (ndc −1…1, y up): the face hit — point, normal, material,
        *  a screen's display and uv — or null (cockpit/pick.ts) */
       /** where a cockpit control is in the view (its box's centre): ndc (y up), or null (cockpit/controls.ts ids) */
-      /** The A320's flight deck (A6): a control (its FlightGear label, or an object of it) — the middle of its object as
+      /** The A320's flight deck (A6), or the Shuttle's when it is flown: a control (its FlightGear label, or an object of it) — the middle of its object as
        *  posed now, in the ship's frame, and that point in the view (ndc; null behind the eye) */
       /** the A320's MCDU (0 the captain's, 1 the first officer's): its page (`pageId`), its scratchpad, its keys
        *  (`button`, `lsk`, `page`, `arrow`) and its screen (`current.screen(m)`) — null on another craft */
       a320Mcdu: (side: 0 | 1 = 0) => c.a320Mcdu?.(side) ?? null,
+      /** the Space Shuttle's flight deck: its switches and lamps by property (`props`), its displays' and computers' pages (`pages`) */
+      shuttleDeck: c.shuttleDeck ?? null,
+      /** the docking's director (controller/rdvcine.ts): one of its cameras held — « window », « bay », « ring »… —, or null: cut by the
+       *  approach again */
+      rdvCam: (id: RdvCamId | null = null) => {
+        c.camera.rdvCine.held = id && id in RDV_CAMS ? id : null;
+        return c.camera.rdvCine.held;
+      },
+
       a320DeckAt: (what: string) => {
-        const m = renderer.ship.a320DeckMesh;
+        const shuttle = fleet.active === "shuttle";
+        const m = renderer.ship.deckOf(shuttle ? "shuttle" : "a320");
         const mats = renderer.ship.deckMats;
         if (!m || !mats) return null;
         const c = m.controls.find((x) => x.label === what || x.objects.includes(what));
         if (!c) return null;
-        const o = m.objects.indexOf(c.objects.find((x) => m.objects.includes(x)) ?? "");
+        // (a button and its lit face: two objects of one name, the hidden one's part flattened to nothing — not counted)
+        const name = c.objects.find((x) => m.objects.includes(x)) ?? "";
         const p = [0, 0, 0];
         let n = 0;
         for (let t = 0; t < m.triObj.length; t++)
-          if (m.triObj[t] === o)
+          if (m.objects[m.triObj[t]!] === name)
             for (let k = 0; k < 3; k++) {
               const v = m.idx[3 * t + k]!;
               const r = 12 * Math.floor(m.verts[10 * v + 7]!);
+              if (!mats[r] && !mats[r + 1] && !mats[r + 2]) continue;
               const x = m.verts[10 * v]!,
                 y = m.verts[10 * v + 1]!,
                 z = m.verts[10 * v + 2]!;
@@ -830,11 +846,14 @@ export function installBh(c: BhContext) {
         let q = p.map((x) => x / n) as [number, number, number];
         // (its middle hidden from the captain's eye — a button sunk in its bezel, seen aslant —: a point of its face
         // that is seen, toward one of its corners)
-        const eye: [number, number, number] = [0.45, 3.22, 16.193];
+        const eye = shuttle
+          ? ([...(renderer.shipPose?.eye ?? VESSELS.shuttle.mounts.cockpit.eye)] as [number, number, number])
+          : ([0.45, 3.22, 16.193] as [number, number, number]);
         const seen = (x: [number, number, number]) => {
           const d = x.map((v, k) => v - eye[k]!) as [number, number, number];
           const l = Math.hypot(...d);
-          const h = (deckPick ??= new DeckPicker(m)).pick(eye, d.map((v) => v / l) as [number, number, number], mats);
+          if (deckPick?.mesh !== m) deckPick = { mesh: m, picker: new DeckPicker(m) };
+          const h = deckPick.picker.pick(eye, d.map((v) => v / l) as [number, number, number], mats);
           return !!h && c.objects.includes(h.object);
         };
         if (!seen(q)) {
@@ -852,7 +871,7 @@ export function installBh(c: BhContext) {
           };
           const mids: [number, number, number][] = [];
           for (let t = 0; t < m.triObj.length; t++) {
-            if (m.triObj[t] !== o) continue;
+            if (m.objects[m.triObj[t]!] !== name) continue;
             const a = pose(m.idx[3 * t]!),
               b = pose(m.idx[3 * t + 1]!),
               c3 = pose(m.idx[3 * t + 2]!);

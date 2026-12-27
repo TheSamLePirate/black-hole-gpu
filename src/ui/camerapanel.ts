@@ -152,6 +152,7 @@ export const BODY_COLOURS: Record<Target, string> = {
   ranger: "255, 214, 120",
   lander: "255, 160, 200",
   endurance: "200, 225, 255",
+  shuttle: "255, 244, 230",
   f35: "190, 200, 210",
   a320: "236, 238, 242",
   drone: "255, 120, 60",

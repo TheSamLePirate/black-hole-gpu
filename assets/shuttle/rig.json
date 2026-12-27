@@ -1,0 +1,1612 @@
+[
+ {
+  "type": "rotate",
+  "parent": -1,
+  "objects": [
+   "AirDataProbeL"
+  ],
+  "prop": "fdm/jsbsim/systems/navigation/air-data-left-pos",
+  "factor": 180.0,
+  "offset": 0.0,
+  "axis": [
+   0.080345,
+   -0.991989,
+   -0.097485
+  ],
+  "center": [
+   1.16345,
+   1.37077,
+   17.35445
+  ]
+ },
+ {
+  "type": "rotate",
+  "parent": -1,
+  "objects": [
+   "AirDataProbeR"
+  ],
+  "prop": "fdm/jsbsim/systems/navigation/air-data-right-pos",
+  "factor": -180.0,
+  "offset": 0.0,
+  "axis": [
+   -0.03215,
+   -0.998779,
+   -0.037508
+  ],
+  "center": [
+   -1.16514,
+   1.37,
+   17.35436
+  ]
+ },
+ {
+  "type": "rotate",
+  "parent": -1,
+  "objects": [
+   "BodyFlap"
+  ],
+  "prop": "fdm/jsbsim/fcs/bodyflap-pos-rad",
+  "table": [
+   [
+    -0.192,
+    -11.7
+   ],
+   [
+    0.0,
+    0.0
+   ],
+   [
+    0.384,
+    22.5
+   ]
+  ],
+  "axis": [
+   -1.0,
+   0.0,
+   0.0
+  ],
+  "center": [
+   0.4545,
+   0.0081,
+   -13.272
+  ]
+ },
+ {
+  "type": "translate",
+  "parent": -1,
+  "objects": [
+   "footholds-left"
+  ],
+  "prop": "fdm/jsbsim/systems/mechanical/pb-door-left-animation",
+  "table": [
+   [
+    0.0,
+    0.0
+   ],
+   [
+    1.0,
+    -0.2179
+   ]
+  ],
+  "axis": [
+   0.0,
+   1.0,
+   0.0
+  ]
+ },
+ {
+  "type": "rotate",
+  "parent": 3,
+  "objects": [
+   "footholds-left"
+  ],
+  "prop": "fdm/jsbsim/systems/mechanical/pb-door-left-animation",
+  "table": [
+   [
+    0.0,
+    0.0
+   ],
+   [
+    1.0,
+    -5.0
+   ]
+  ],
+  "axis": [
+   0.0,
+   0.0,
+   -1.0
+  ],
+  "center": [
+   2.44588,
+   3.82207,
+   -7.09093
+  ]
+ },
+ {
+  "type": "translate",
+  "parent": -1,
+  "objects": [
+   "footholds-right"
+  ],
+  "prop": "fdm/jsbsim/systems/mechanical/pb-door-right-animation",
+  "table": [
+   [
+    0.0,
+    0.0
+   ],
+   [
+    1.0,
+    -0.2179
+   ]
+  ],
+  "axis": [
+   0.0,
+   1.0,
+   0.0
+  ]
+ },
+ {
+  "type": "rotate",
+  "parent": 5,
+  "objects": [
+   "footholds-right"
+  ],
+  "prop": "fdm/jsbsim/systems/mechanical/pb-door-right-animation",
+  "table": [
+   [
+    0.0,
+    0.0
+   ],
+   [
+    1.0,
+    5.0
+   ]
+  ],
+  "axis": [
+   0.0,
+   0.0,
+   -1.0
+  ],
+  "center": [
+   -2.44446,
+   3.8171,
+   -7.09094
+  ]
+ },
+ {
+  "type": "rotate",
+  "parent": -1,
+  "objects": [
+   "GearDoorL",
+   "GearDoorLD"
+  ],
+  "prop": "fdm/jsbsim/gear/gear-pos-norm",
+  "table": [
+   [
+    0.0,
+    0.0
+   ],
+   [
+    0.2,
+    80.0
+   ],
+   [
+    1.0,
+    90.0
+   ]
+  ],
+  "axis": [
+   0.0,
+   0.0,
+   1.0
+  ],
+  "center": [
+   4.22895,
+   0.19702,
+   -2.40147
+  ]
+ },
+ {
+  "type": "rotate",
+  "parent": -1,
+  "objects": [
+   "GearDoorR",
+   "GearDoorRD"
+  ],
+  "prop": "fdm/jsbsim/gear/gear-pos-norm",
+  "table": [
+   [
+    0.0,
+    0.0
+   ],
+   [
+    0.2,
+    80.0
+   ],
+   [
+    1.0,
+    90.0
+   ]
+  ],
+  "axis": [
+   0.0,
+   0.0,
+   -1.0
+  ],
+  "center": [
+   -4.22895,
+   0.19702,
+   -2.40147
+  ]
+ },
+ {
+  "type": "translate",
+  "parent": -1,
+  "objects": [
+   "handholds-left"
+  ],
+  "prop": "fdm/jsbsim/systems/mechanical/pb-door-left-animation",
+  "table": [
+   [
+    0.0,
+    0.0
+   ],
+   [
+    0.7,
+    -0.154
+   ]
+  ],
+  "axis": [
+   0.0,
+   1.0,
+   0.0
+  ]
+ },
+ {
+  "type": "rotate",
+  "parent": 9,
+  "objects": [
+   "handholds-left"
+  ],
+  "prop": "fdm/jsbsim/systems/mechanical/pb-door-left-animation",
+  "table": [
+   [
+    0.0,
+    0.0
+   ],
+   [
+    0.7,
+    35.0
+   ]
+  ],
+  "axis": [
+   0.0,
+   0.0,
+   -1.0
+  ],
+  "center": [
+   2.41842,
+   3.81273,
+   1.49746
+  ]
+ },
+ {
+  "type": "translate",
+  "parent": -1,
+  "objects": [
+   "handholds-right"
+  ],
+  "prop": "fdm/jsbsim/systems/mechanical/pb-door-right-animation",
+  "table": [
+   [
+    0.0,
+    0.0
+   ],
+   [
+    0.7,
+    -0.154
+   ]
+  ],
+  "axis": [
+   0.0,
+   1.0,
+   0.0
+  ]
+ },
+ {
+  "type": "rotate",
+  "parent": 11,
+  "objects": [
+   "handholds-right"
+  ],
+  "prop": "fdm/jsbsim/systems/mechanical/pb-door-right-animation",
+  "table": [
+   [
+    0.0,
+    0.0
+   ],
+   [
+    0.7,
+    -35.0
+   ]
+  ],
+  "axis": [
+   0.0,
+   0.0,
+   -1.0
+  ],
+  "center": [
+   -2.417,
+   3.81708,
+   1.49746
+  ]
+ },
+ {
+  "type": "rotate",
+  "parent": -1,
+  "objects": [
+   "inboard-elevon-left"
+  ],
+  "prop": "fdm/jsbsim/fcs/inboard-elevon-left-pos-deg",
+  "factor": 1.0,
+  "offset": 0.0,
+  "axis": [
+   -0.997559,
+   0.0,
+   0.069829
+  ],
+  "center": [
+   0.0,
+   1.2,
+   -9.2
+  ]
+ },
+ {
+  "type": "rotate",
+  "parent": -1,
+  "objects": [
+   "inboard-elevon-right"
+  ],
+  "prop": "fdm/jsbsim/fcs/inboard-elevon-right-pos-deg",
+  "factor": -1.0,
+  "offset": 0.0,
+  "axis": [
+   0.997559,
+   0.0,
+   0.069829
+  ],
+  "center": [
+   0.0,
+   1.2,
+   -9.2
+  ]
+ },
+ {
+  "type": "rotate",
+  "parent": -1,
+  "objects": [
+   "NoseDoorL"
+  ],
+  "prop": "fdm/jsbsim/gear/gear-pos-norm",
+  "table": [
+   [
+    0.0,
+    0.0
+   ],
+   [
+    0.2,
+    80.0
+   ],
+   [
+    1.0,
+    90.0
+   ]
+  ],
+  "axis": [
+   0.0,
+   0.237453,
+   0.971399
+  ],
+  "center": [
+   0.52466,
+   0.39889,
+   17.00619
+  ]
+ },
+ {
+  "type": "rotate",
+  "parent": -1,
+  "objects": [
+   "NoseDoorR"
+  ],
+  "prop": "fdm/jsbsim/gear/gear-pos-norm",
+  "table": [
+   [
+    0.0,
+    0.0
+   ],
+   [
+    0.2,
+    80.0
+   ],
+   [
+    1.0,
+    90.0
+   ]
+  ],
+  "axis": [
+   0.0,
+   -0.237453,
+   -0.971399
+  ],
+  "center": [
+   -0.52466,
+   0.39889,
+   17.00619
+  ]
+ },
+ {
+  "type": "rotate",
+  "parent": -1,
+  "objects": [
+   "outboard-elevon-left"
+  ],
+  "prop": "fdm/jsbsim/fcs/outboard-elevon-left-pos-deg",
+  "factor": 1.0,
+  "offset": 0.0,
+  "axis": [
+   -0.997559,
+   0.0,
+   0.069829
+  ],
+  "center": [
+   0.0,
+   1.2,
+   -9.2
+  ]
+ },
+ {
+  "type": "rotate",
+  "parent": -1,
+  "objects": [
+   "outboard-elevon-right"
+  ],
+  "prop": "fdm/jsbsim/fcs/outboard-elevon-right-pos-deg",
+  "factor": -1.0,
+  "offset": 0.0,
+  "axis": [
+   0.997559,
+   0.0,
+   0.069829
+  ],
+  "center": [
+   0.0,
+   1.2,
+   -9.2
+  ]
+ },
+ {
+  "type": "rotate",
+  "parent": -1,
+  "objects": [
+   "payload-bay-door-left"
+  ],
+  "prop": "fdm/jsbsim/systems/mechanical/pb-door-left-animation",
+  "table": [
+   [
+    0.2,
+    0.0
+   ],
+   [
+    1.0,
+    -171.0
+   ]
+  ],
+  "axis": [
+   0.0,
+   0.0,
+   -1.0
+  ],
+  "center": [
+   2.552,
+   3.78,
+   2.2671
+  ]
+ },
+ {
+  "type": "rotate",
+  "parent": -1,
+  "objects": [
+   "payload-bay-door-right"
+  ],
+  "prop": "fdm/jsbsim/systems/mechanical/pb-door-right-animation",
+  "table": [
+   [
+    0.2,
+    0.0
+   ],
+   [
+    1.0,
+    171.0
+   ]
+  ],
+  "axis": [
+   0.0,
+   0.0,
+   -1.0
+  ],
+  "center": [
+   -2.552,
+   3.78,
+   2.2672
+  ]
+ },
+ {
+  "type": "rotate",
+  "parent": -1,
+  "objects": [
+   "SpeedBrakeL"
+  ],
+  "prop": "fdm/jsbsim/fcs/speedbrake-pos-norm",
+  "table": [
+   [
+    0.0,
+    0.0
+   ],
+   [
+    1.0,
+    -49.3
+   ]
+  ],
+  "axis": [
+   -0.029399,
+   0.881972,
+   -0.470385
+  ],
+  "center": [
+   -0.0077,
+   10.4456,
+   -14.7676
+  ]
+ },
+ {
+  "type": "rotate",
+  "parent": -1,
+  "objects": [
+   "SpeedBrakeR"
+  ],
+  "prop": "fdm/jsbsim/fcs/speedbrake-pos-norm",
+  "table": [
+   [
+    0.0,
+    0.0
+   ],
+   [
+    1.0,
+    -49.3
+   ]
+  ],
+  "axis": [
+   -0.029399,
+   -0.881972,
+   0.470385
+  ],
+  "center": [
+   -0.0077,
+   10.4456,
+   -14.7676
+  ]
+ },
+ {
+  "type": "rotate",
+  "parent": -1,
+  "objects": [
+   "Cube"
+  ],
+  "prop": "fdm/jsbsim/gear/gear-pos-norm",
+  "table": [
+   [
+    0.0,
+    110.0
+   ],
+   [
+    0.3,
+    107.8
+   ],
+   [
+    0.9,
+    11.0
+   ],
+   [
+    1.0,
+    0.0
+   ]
+  ],
+  "axis": [
+   -1.0,
+   0.0,
+   0.0
+  ],
+  "center": [
+   0.0,
+   0.38045,
+   16.119
+  ]
+ },
+ {
+  "type": "spin",
+  "parent": 23,
+  "objects": [
+   "Axel",
+   "Rim",
+   "Tire"
+  ],
+  "prop": "gear/gear[0]/rollspeed-ms",
+  "factor": 13.0,
+  "offset": 0.0,
+  "axis": [
+   1.0,
+   0.0,
+   0.0
+  ],
+  "center": [
+   0.0,
+   -1.01655,
+   16.22062
+  ]
+ },
+ {
+  "type": "spin",
+  "parent": 24,
+  "objects": [
+   "Axel",
+   "Rim",
+   "Tire"
+  ],
+  "prop": "gear/gear[0]/rollspeed-ms",
+  "factor": 13.0,
+  "offset": 0.0,
+  "axis": [
+   1.0,
+   0.0,
+   0.0
+  ],
+  "center": [
+   0.0,
+   -1.01655,
+   16.22062
+  ]
+ },
+ {
+  "type": "spin",
+  "parent": 25,
+  "objects": [
+   "Axel",
+   "Rim",
+   "Tire"
+  ],
+  "prop": "gear/gear[0]/rollspeed-ms",
+  "factor": 13.0,
+  "offset": 0.0,
+  "axis": [
+   1.0,
+   0.0,
+   0.0
+  ],
+  "center": [
+   0.0,
+   -1.01655,
+   16.22062
+  ]
+ },
+ {
+  "type": "rotate",
+  "parent": -1,
+  "objects": [
+   "DragBrace.UpperL"
+  ],
+  "prop": "fdm/jsbsim/gear/gear-pos-norm",
+  "table": [
+   [
+    0.0,
+    45.0
+   ],
+   [
+    0.3,
+    44.1
+   ],
+   [
+    0.9,
+    4.5
+   ],
+   [
+    1.0,
+    0.0
+   ]
+  ],
+  "axis": [
+   1.0,
+   0.0,
+   0.0
+  ],
+  "center": [
+   3.44992,
+   1.01788,
+   -2.01723
+  ]
+ },
+ {
+  "type": "rotate",
+  "parent": 27,
+  "objects": [
+   "DragBrace.LowerL"
+  ],
+  "prop": "fdm/jsbsim/gear/gear-pos-norm",
+  "table": [
+   [
+    0.0,
+    190.0
+   ],
+   [
+    0.3,
+    186.2
+   ],
+   [
+    0.9,
+    19.0
+   ],
+   [
+    1.0,
+    0.0
+   ]
+  ],
+  "axis": [
+   -1.0,
+   0.0,
+   0.0
+  ],
+  "center": [
+   3.44992,
+   -0.12249,
+   -3.03528
+  ]
+ },
+ {
+  "type": "rotate",
+  "parent": -1,
+  "objects": [
+   "StrutActuatorL"
+  ],
+  "prop": "fdm/jsbsim/gear/gear-pos-norm",
+  "table": [
+   [
+    0.0,
+    7.0
+   ],
+   [
+    0.3,
+    6.86
+   ],
+   [
+    0.7,
+    1.1
+   ],
+   [
+    1.0,
+    0.0
+   ]
+  ],
+  "axis": [
+   -1.0,
+   0.0,
+   0.0
+  ],
+  "center": [
+   3.03844,
+   1.3742,
+   -3.79947
+  ]
+ },
+ {
+  "type": "translate",
+  "parent": 29,
+  "objects": [
+   "StrutActuator.RodL",
+   "StrutActuator.RodR"
+  ],
+  "prop": "fdm/jsbsim/gear/gear-pos-norm",
+  "table": [
+   [
+    0.0,
+    0.66
+   ],
+   [
+    0.3,
+    0.65
+   ],
+   [
+    0.9,
+    0.07
+   ],
+   [
+    1.0,
+    0.0
+   ]
+  ],
+  "axis": [
+   0.0,
+   1.0,
+   0.0
+  ]
+ },
+ {
+  "type": "rotate",
+  "parent": -1,
+  "objects": [
+   "TrunionFittingL"
+  ],
+  "prop": "fdm/jsbsim/gear/gear-pos-norm",
+  "table": [
+   [
+    0.0,
+    97.17
+   ],
+   [
+    0.3,
+    95.0
+   ],
+   [
+    0.9,
+    10.0
+   ],
+   [
+    1.0,
+    0.0
+   ]
+  ],
+  "axis": [
+   -1.0,
+   0.0,
+   0.0
+  ],
+  "center": [
+   3.44992,
+   0.42024,
+   -4.04917
+  ]
+ },
+ {
+  "type": "spin",
+  "parent": 31,
+  "objects": [
+   "AxelL",
+   "LRimL",
+   "RRimL"
+  ],
+  "prop": "gear/gear[1]/rollspeed-ms",
+  "factor": 13.0,
+  "offset": 0.0,
+  "axis": [
+   1.0,
+   0.0,
+   0.0
+  ],
+  "center": [
+   3.44991,
+   -2.14747,
+   -4.0584
+  ]
+ },
+ {
+  "type": "spin",
+  "parent": 32,
+  "objects": [
+   "AxelL",
+   "LRimL",
+   "RRimL"
+  ],
+  "prop": "gear/gear[1]/rollspeed-ms",
+  "factor": 13.0,
+  "offset": 0.0,
+  "axis": [
+   1.0,
+   0.0,
+   0.0
+  ],
+  "center": [
+   3.44991,
+   -2.14747,
+   -4.0584
+  ]
+ },
+ {
+  "type": "rotate",
+  "parent": -1,
+  "objects": [
+   "DragBrace.UpperR"
+  ],
+  "prop": "fdm/jsbsim/gear/gear-pos-norm",
+  "table": [
+   [
+    0.0,
+    45.0
+   ],
+   [
+    0.3,
+    44.1
+   ],
+   [
+    0.9,
+    4.5
+   ],
+   [
+    1.0,
+    0.0
+   ]
+  ],
+  "axis": [
+   1.0,
+   0.0,
+   0.0
+  ],
+  "center": [
+   -3.44992,
+   1.01788,
+   -2.01723
+  ]
+ },
+ {
+  "type": "rotate",
+  "parent": 34,
+  "objects": [
+   "DragBrace.LowerR"
+  ],
+  "prop": "fdm/jsbsim/gear/gear-pos-norm",
+  "table": [
+   [
+    0.0,
+    190.0
+   ],
+   [
+    0.3,
+    186.2
+   ],
+   [
+    0.9,
+    19.0
+   ],
+   [
+    1.0,
+    0.0
+   ]
+  ],
+  "axis": [
+   -1.0,
+   0.0,
+   0.0
+  ],
+  "center": [
+   -3.44992,
+   -0.12249,
+   -3.03528
+  ]
+ },
+ {
+  "type": "rotate",
+  "parent": -1,
+  "objects": [
+   "StrutActuatorR"
+  ],
+  "prop": "fdm/jsbsim/gear/gear-pos-norm",
+  "table": [
+   [
+    0.0,
+    7.0
+   ],
+   [
+    0.3,
+    6.86
+   ],
+   [
+    0.7,
+    1.1
+   ],
+   [
+    1.0,
+    0.0
+   ]
+  ],
+  "axis": [
+   -1.0,
+   0.0,
+   0.0
+  ],
+  "center": [
+   -3.03844,
+   1.3742,
+   -3.79947
+  ]
+ },
+ {
+  "type": "translate",
+  "parent": 36,
+  "objects": [
+   "StrutActuator.RodL",
+   "StrutActuator.RodR"
+  ],
+  "prop": "fdm/jsbsim/gear/gear-pos-norm",
+  "table": [
+   [
+    0.0,
+    0.66
+   ],
+   [
+    0.3,
+    0.65
+   ],
+   [
+    0.9,
+    0.07
+   ],
+   [
+    1.0,
+    0.0
+   ]
+  ],
+  "axis": [
+   0.0,
+   1.0,
+   0.0
+  ]
+ },
+ {
+  "type": "rotate",
+  "parent": -1,
+  "objects": [
+   "TrunionFittingR"
+  ],
+  "prop": "fdm/jsbsim/gear/gear-pos-norm",
+  "table": [
+   [
+    0.0,
+    97.17
+   ],
+   [
+    0.3,
+    95.0
+   ],
+   [
+    0.9,
+    10.0
+   ],
+   [
+    1.0,
+    0.0
+   ]
+  ],
+  "axis": [
+   -1.0,
+   0.0,
+   0.0
+  ],
+  "center": [
+   -3.44992,
+   0.42024,
+   -4.04917
+  ]
+ },
+ {
+  "type": "spin",
+  "parent": 38,
+  "objects": [
+   "AxelR",
+   "LRimR",
+   "RRimR"
+  ],
+  "prop": "gear/gear[2]/rollspeed-ms",
+  "factor": 13.0,
+  "offset": 0.0,
+  "axis": [
+   1.0,
+   0.0,
+   0.0
+  ],
+  "center": [
+   -3.44994,
+   -2.14747,
+   -4.0584
+  ]
+ },
+ {
+  "type": "spin",
+  "parent": 39,
+  "objects": [
+   "AxelR",
+   "LRimR",
+   "RRimR"
+  ],
+  "prop": "gear/gear[2]/rollspeed-ms",
+  "factor": 13.0,
+  "offset": 0.0,
+  "axis": [
+   1.0,
+   0.0,
+   0.0
+  ],
+  "center": [
+   -3.44994,
+   -2.14747,
+   -4.0584
+  ]
+ },
+ {
+  "type": "rotate",
+  "parent": -1,
+  "objects": [
+   "ssme1"
+  ],
+  "prop": "fdm/jsbsim/propulsion/engine[2]/pitch-angle-rad",
+  "factor": 57.2975,
+  "offset": 16.0,
+  "axis": [
+   -1.0,
+   0.0,
+   0.0
+  ],
+  "center": [
+   0.0,
+   4.35,
+   -13.4
+  ]
+ },
+ {
+  "type": "rotate",
+  "parent": 41,
+  "objects": [
+   "ssme1"
+  ],
+  "prop": "fdm/jsbsim/propulsion/engine[2]/yaw-angle-rad",
+  "factor": 57.2975,
+  "offset": 0.0,
+  "axis": [
+   0.0,
+   1.0,
+   0.0
+  ],
+  "center": [
+   0.0,
+   4.35,
+   -13.4
+  ]
+ },
+ {
+  "type": "rotate",
+  "parent": -1,
+  "objects": [
+   "ssme2"
+  ],
+  "prop": "fdm/jsbsim/propulsion/engine[1]/pitch-angle-rad",
+  "factor": 57.2975,
+  "offset": 16.0,
+  "axis": [
+   -1.0,
+   0.0,
+   0.0
+  ],
+  "center": [
+   1.5,
+   1.85,
+   -13.4
+  ]
+ },
+ {
+  "type": "rotate",
+  "parent": 43,
+  "objects": [
+   "ssme2"
+  ],
+  "prop": "fdm/jsbsim/propulsion/engine[1]/yaw-angle-rad",
+  "factor": 57.2975,
+  "offset": 0.0,
+  "axis": [
+   0.0,
+   1.0,
+   0.0
+  ],
+  "center": [
+   1.5,
+   1.85,
+   -13.4
+  ]
+ },
+ {
+  "type": "rotate",
+  "parent": -1,
+  "objects": [
+   "ssme3"
+  ],
+  "prop": "fdm/jsbsim/propulsion/engine[0]/pitch-angle-rad",
+  "factor": 57.2975,
+  "offset": 16.0,
+  "axis": [
+   -1.0,
+   0.0,
+   0.0
+  ],
+  "center": [
+   -1.5,
+   1.85,
+   -13.4
+  ]
+ },
+ {
+  "type": "rotate",
+  "parent": 45,
+  "objects": [
+   "ssme3"
+  ],
+  "prop": "fdm/jsbsim/propulsion/engine[0]/yaw-angle-rad",
+  "factor": 57.2975,
+  "offset": 0.0,
+  "axis": [
+   0.0,
+   1.0,
+   0.0
+  ],
+  "center": [
+   -1.5,
+   1.85,
+   -13.4
+  ]
+ },
+ {
+  "type": "rotate",
+  "parent": -1,
+  "objects": [
+   "arm"
+  ],
+  "prop": "shuttle/arm-out",
+  "factor": -31.36,
+  "offset": 31.36,
+  "min": 0.0,
+  "max": 31.36,
+  "axis": [
+   0.0,
+   0.0,
+   1.0
+  ],
+  "center": [
+   2.41535,
+   3.039984,
+   8.5865
+  ]
+ },
+ {
+  "type": "translate",
+  "parent": 47,
+  "objects": [
+   "arm"
+  ],
+  "prop": "shuttle/arm-out",
+  "factor": 0.0,
+  "offset": 0.6553,
+  "axis": [
+   1.0,
+   0.0,
+   0.0
+  ]
+ },
+ {
+  "type": "select",
+  "parent": 48,
+  "objects": [
+   "arm"
+  ],
+  "cond": [
+   "greater-than",
+   [
+    "prop",
+    "shuttle/arm-fitted"
+   ],
+   [
+    "val",
+    0.5
+   ]
+  ]
+ },
+ {
+  "type": "rotate",
+  "parent": 49,
+  "objects": [
+   "RMS.Shoulder.Yaw"
+  ],
+  "prop": "fdm/jsbsim/systems/rms/ang-shoulder-yaw-deg",
+  "factor": 1.0,
+  "offset": 0.0,
+  "axis": [
+   0.0,
+   1.0,
+   0.0
+  ],
+  "center": [
+   2.0877,
+   4.2072,
+   8.5865
+  ]
+ },
+ {
+  "type": "rotate",
+  "parent": 50,
+  "objects": [
+   "RMS.Shoulder.Pitch"
+  ],
+  "prop": "fdm/jsbsim/systems/rms/ang-shoulder-pitch-deg",
+  "factor": 1.0,
+  "offset": 0.0,
+  "axis": [
+   -1.0,
+   0.0,
+   0.0
+  ],
+  "center": [
+   2.0877,
+   4.2072,
+   8.5865
+  ]
+ },
+ {
+  "type": "rotate",
+  "parent": 51,
+  "objects": [
+   "RMS.Elbow.Pitch"
+  ],
+  "prop": "fdm/jsbsim/systems/rms/ang-ellbow-pitch-deg",
+  "factor": 1.0,
+  "offset": 0.0,
+  "axis": [
+   -1.0,
+   0.0,
+   0.0
+  ],
+  "center": [
+   2.0877,
+   4.2072,
+   2.3477
+  ]
+ },
+ {
+  "type": "rotate",
+  "parent": 52,
+  "objects": [
+   "RMS.Wrist.Pitch"
+  ],
+  "prop": "fdm/jsbsim/systems/rms/ang-wrist-pitch-deg",
+  "factor": 1.0,
+  "offset": 0.0,
+  "axis": [
+   -1.0,
+   0.0,
+   0.0
+  ],
+  "center": [
+   2.0877,
+   4.2072,
+   -3.8983
+  ]
+ },
+ {
+  "type": "rotate",
+  "parent": 53,
+  "objects": [
+   "RMS.Wrist.Yaw"
+  ],
+  "prop": "fdm/jsbsim/systems/rms/ang-wrist-yaw-deg",
+  "factor": 1.0,
+  "offset": 0.0,
+  "axis": [
+   0.0,
+   1.0,
+   0.0
+  ],
+  "center": [
+   2.0877,
+   4.2072,
+   -4.7717
+  ]
+ },
+ {
+  "type": "rotate",
+  "parent": 54,
+  "objects": [
+   "RMS.Wrist.Roll"
+  ],
+  "prop": "fdm/jsbsim/systems/rms/ang-wrist-roll-deg",
+  "factor": 1.0,
+  "offset": 0.0,
+  "axis": [
+   0.0,
+   0.0,
+   -1.0
+  ],
+  "center": [
+   2.0877,
+   4.2072,
+   -5.5144
+  ]
+ },
+ {
+  "type": "select",
+  "parent": -1,
+  "objects": [
+   "ku"
+  ],
+  "cond": [
+   "greater-than",
+   [
+    "prop",
+    "shuttle/ku-fitted"
+   ],
+   [
+    "val",
+    0.5
+   ]
+  ]
+ },
+ {
+  "type": "rotate",
+  "parent": 56,
+  "objects": [
+   "Arm"
+  ],
+  "prop": "fdm/jsbsim/systems/mechanical/ku-antenna-pos",
+  "table": [
+   [
+    0.0,
+    0.0
+   ],
+   [
+    0.5,
+    0.0
+   ],
+   [
+    1.0,
+    113.0
+   ]
+  ],
+  "axis": [
+   0.0,
+   1.0,
+   0.0
+  ],
+  "center": [
+   -2.3,
+   3.8,
+   9.6
+  ]
+ },
+ {
+  "type": "rotate",
+  "parent": 57,
+  "objects": [
+   "Arm"
+  ],
+  "prop": "fdm/jsbsim/systems/mechanical/ku-antenna-pos",
+  "table": [
+   [
+    0.0,
+    0.0
+   ],
+   [
+    0.5,
+    -67.0
+   ],
+   [
+    1.0,
+    -67.0
+   ]
+  ],
+  "axis": [
+   -1.0,
+   0.0,
+   -0.0
+  ],
+  "center": [
+   -2.3,
+   3.8,
+   9.6
+  ]
+ },
+ {
+  "type": "rotate",
+  "parent": 58,
+  "objects": [
+   "Gimbal.Alpha"
+  ],
+  "prop": "controls/shuttle/ku-antenna-alpha-deg",
+  "factor": 1.0,
+  "offset": -90.0,
+  "axis": [
+   -0.0,
+   0.0,
+   1.0
+  ],
+  "center": [
+   -2.3,
+   3.8,
+   7.9
+  ]
+ },
+ {
+  "type": "rotate",
+  "parent": 59,
+  "objects": [
+   "Gimbal.Beta"
+  ],
+  "prop": "controls/shuttle/ku-antenna-beta-deg",
+  "factor": 1.0,
+  "offset": 0.0,
+  "axis": [
+   -1.0,
+   0.0,
+   -0.0
+  ],
+  "center": [
+   -2.3,
+   3.9187,
+   8.46733
+  ]
+ },
+ {
+  "type": "select",
+  "parent": -1,
+  "objects": [
+   "airlock"
+  ],
+  "cond": [
+   "greater-than",
+   [
+    "prop",
+    "shuttle/airlock-fitted"
+   ],
+   [
+    "val",
+    0.5
+   ]
+  ]
+ },
+ {
+  "type": "select",
+  "parent": -1,
+  "objects": [
+   "ods"
+  ],
+  "cond": [
+   "greater-than",
+   [
+    "prop",
+    "shuttle/airlock-fitted"
+   ],
+   [
+    "val",
+    0.5
+   ]
+  ]
+ },
+ {
+  "type": "translate",
+  "parent": 62,
+  "objects": [
+   "ods-ring"
+  ],
+  "prop": "shuttle/ods-ring",
+  "factor": 0.3,
+  "offset": 0.0,
+  "min": 0.0,
+  "max": 0.3,
+  "axis": [
+   0.0,
+   1.0,
+   0.0
+  ]
+ }
+]

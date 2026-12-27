@@ -19,6 +19,8 @@ struct U {
   sh: array<vec4f, 9>,      // the Earth's light (camera frame): order-2 harmonics, rgb
   part: array<vec4f, 39>,   // 13 parts × 3 rows: x_cam = row · (x, 1)
   comp: vec4f,     // x: the image shown's pixels a render pixel (the composite's instance 1 — meshbox.ts compositeMeshBox)
+  lampN: vec4f,    // the lamps of a night's docking: x their light's scale (0: none), y how many, w the distance they fall by half at [m]
+  lamp: array<vec4f, 7>,    // each: its place (camera frame), its share
 };
 @group(0) @binding(0) var<uniform> u: U;
 @group(0) @binding(1) var<storage, read> sceneDepth: array<f32>; // the traced occlusion depth [M] (post.wgsl occlusion)
@@ -61,7 +63,8 @@ fn project(q: vec3f) -> vec4f {
 }
 
 @vertex
-fn vs(v: VIn) -> VOut {
+fn vs(v: VIn) -> VOut { return posed(v); }
+fn posed(v: VIn) -> VOut {
   var o: VOut;
   let k = min(v.part.x, 12u);
   let q = toCam(k, v.p, 1.0);
@@ -138,7 +141,7 @@ struct FOut {
 };
 
 @fragment
-fn fs(in: VOut, @builtin(front_facing) front: bool) -> FOut {
+fn fs(in: VOut) -> FOut {
   let dist = length(in.p);
   // hidden where the traced scene is nearer (the Earth behind which it passes)
   let ip = vec2u(in.pos.xy + u.box.xy);
@@ -146,10 +149,26 @@ fn fs(in: VOut, @builtin(front_facing) front: bool) -> FOut {
   let ih = u32(u.img.y);
   let idx = min(ip.y, ih - 1u) * iw + min(ip.x, iw - 1u);
   if (sceneDepth[idx] * u.img.z < dist * 0.999) { discard; }
-  let V = -in.p / dist;
+  return FOut(shade(in, -in.p / dist, fwidth(in.q)), vec4f(dist, 1.0, 0.0, 1.0));
+}
+
+// The station in the Space Shuttle's television (src/shuttle/cctv-view.ts): the same light, from another place — ship.wgsl Tv
+struct Tv { r: array<vec4f, 3>, eye: vec4f, k: vec4f };
+@group(0) @binding(5) var<uniform> tv: Tv;
+@vertex
+fn tvVs(v: VIn) -> VOut {
+  var o = posed(v);
+  let p = vec4f(o.p, 1.0);
+  let q = vec3f(dot(tv.r[0], p), dot(tv.r[1], p), dot(tv.r[2], p));
+  o.pos = vec4f(q.x / tv.k.x, q.y / tv.k.y, tv.k.z, q.z);
+  return o;
+}
+@fragment
+fn tvFs(in: VOut) -> @location(0) vec4f { return shade(in, normalize(tv.eye.xyz - in.p), fwidth(in.q)); }
+
+fn shade(in: VOut, V: vec3f, fw: vec3f) -> vec4f {
   var N = normalize(in.n);
   if (dot(N, V) < 0.0) { N = -N; } // (thin parts: the face seen)
-  let fw = fwidth(in.q);
   var base = in.col;
   var metal = 0.0;
   var rough = 0.55;
@@ -187,10 +206,17 @@ fn fs(in: VOut, @builtin(front_facing) front: bool) -> FOut {
     let F = F0 + (1.0 - F0) * pow(1.0 - clamp(dot(V, H), 0.0, 1.0), 5.0);
     col += (albedo * (1.0 - F) / PI + ggx(nh, nv, nl, rough, u.sun.w) * F) * u.sunE.rgb * nl * vis;
   }
-  var o: FOut;
-  o.color = vec4f(col * u.img.w, 1.0);
-  o.depth = vec4f(dist, 1.0, 0.0, 1.0);
-  return o;
+  // the lamps by night (display-referred: seen as a picture exposed for them has them)
+  var lit = 0.0;
+  if (u.lampN.x > 0.0) {
+    let R2 = u.lampN.w * u.lampN.w;
+    for (var i = 0u; i < u32(u.lampN.y); i++) {
+      let d = u.lamp[i].xyz - in.p;
+      let d2 = dot(d, d);
+      lit += u.lamp[i].w * max(dot(N, d) * inverseSqrt(max(d2, 1e-4)), 0.0) * R2 / (d2 + R2);
+    }
+  }
+  return vec4f(col * u.img.w + albedo * vec3f(1.0, 0.95, 0.86) * (lit * u.lampN.x), 1.0);
 }
 
 // ------------------------------------------------------------------------------------ composite

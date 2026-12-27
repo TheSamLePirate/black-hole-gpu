@@ -236,7 +236,8 @@ describe.skipIf(!E2E)("the A320's flight deck by the mouse", () => {
     expect(st).toMatchObject({ field: "KSFO", approach: "I28R", via: "ARCHI" });
     const wps = await app.js<string[]>(`__bh.camera.nav.route.wps.map((w) => w.name)`);
     console.log(`  the plan: ${wps.join(" ")}`);
-    expect(wps.slice(-7)).toEqual(["ARCHI", "ZILED", "GIRRR", "DUMBA", "CEPIN", "AXMUL", "KSFO"]);
+    // (the runway's threshold is a point of the plan, before the field: tests/a320-published-arrival.test.ts)
+    expect(wps.slice(-8)).toEqual(["ARCHI", "ZILED", "GIRRR", "DUMBA", "CEPIN", "AXMUL", "RW28R", "KSFO"]);
     // (RAD NAV: the real localizer)
     await key(radnav);
     const ls = await app.js<string>(

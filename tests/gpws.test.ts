@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { Callouts } from "../src/game/callouts";
-import { gpws, gpwsOf, terrainAhead } from "../src/game/gpws";
+import { gpws, gpwsOf, ImpactHold, terrainAhead } from "../src/game/gpws";
 
 describe("terrainAhead: the straight flight path's time to the ground", () => {
   test("level over flat ground: none", () => {
@@ -101,4 +101,15 @@ describe("callouts with the ground's warnings", () => {
     expect(c.update({ ...base, agl: 150, vz: 0, gpws: g }).map((l) => l.id)).toEqual(["pull-up"]);
     expect(c.update({ ...base, agl: 150, vz: 0, gpws: g })).toEqual([]);
   });
+});
+
+test("an impact foreseen: told once held four tenths of a second, forgotten at once — a flight placed elsewhere rings nothing", () => {
+  const H = new ImpactHold();
+  // (a placing: two frames read on the last flight's path)
+  expect([H.step(0, 1000), H.step(0, 1033), H.step(null, 1066), H.step(0, 1100)]).toEqual([null, null, null, null]);
+  expect(H.step(12, 1400)).toBeNull();
+  expect(H.step(11.5, 1501)).toBe(11.5);
+  expect(H.step(11, 2000)).toBe(11);
+  expect(H.step(null, 2033)).toBeNull();
+  expect(H.step(11, 2066)).toBeNull();
 });

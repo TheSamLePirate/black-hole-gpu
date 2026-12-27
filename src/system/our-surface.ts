@@ -11,7 +11,16 @@ import { craterRelief, titanRelief, titanSeaAt } from "../terrain";
 import { airAt, airRaw } from "../aero";
 import { C_MPS } from "../units";
 import { cross, dot, sub } from "../math/vec3";
-import { cartToGeodetic, flatteningOf, geodeticNormal, geodeticToCart, squashedHeight } from "./ellipsoid";
+import {
+  cartToGeodetic,
+  figureDiskShare,
+  flatteningOf,
+  geodeticNormal,
+  geodeticToCart,
+  squashedHeight,
+  WGS84_A,
+  WGS84_F,
+} from "./ellipsoid";
 import { poleOfDate } from "./geopotential";
 import { geoidUnder } from "./geoid-grid";
 import { giantLevelScale, isGiant } from "./giant-clouds";
@@ -87,6 +96,24 @@ export function railsDecay(id: string, mu: number, r: Vec3, v: Vec3, dt: number,
 }
 
 /** Home-frame point ↔ the body's own coordinates (fixed on its ground), at time t. */
+/** The Sun's disc in sight of a point near the Earth (home frame [M]) at t: 0 in its shadow, 1 in full light, 30 km of air counted in. */
+export function sunInSight(X: Vec3, t: number): number {
+  const E = solarState("earth", t).pos,
+    S = solarState("sun", t).pos;
+  const axes = bodyAxes(solarBody("earth")!, t);
+  const on = (v: Vec3): Vec3 => axes.map((a) => a[0] * v[0] + a[1] * v[1] + a[2] * v[2]) as Vec3;
+  const d: Vec3 = [S[0] - X[0], S[1] - X[1], S[2] - X[2]];
+  const l = Math.hypot(...d);
+  const a = WGS84_A + 30e3;
+  return figureDiskShare(
+    on([X[0] - E[0], X[1] - E[1], X[2] - E[2]]),
+    on([d[0] / l, d[1] / l, d[2] / l]),
+    Math.asin(Math.min((solarBody("sun")?.radius ?? 0.00465 * l) / l, 1)),
+    a / M_METRES,
+    (WGS84_A * WGS84_F) / a,
+  );
+}
+
 export function toBodyFixed(id: string, X: Vec3, t: number): Vec3 {
   const A = bodyAxes(solarBody(id)!, t);
   const d = sub(X, solarState(id, t).pos);

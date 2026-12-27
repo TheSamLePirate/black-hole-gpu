@@ -420,26 +420,26 @@ function advanceMethod(this: CameraController, dt: number, time?: number): boole
     if (away) {
       // (the view is the spectator's)
     } else if (this.outsideView() === "free") this.moveOutside(dt, move, fast, boost);
-    else if (s.shipMount === "cabin") this.moveCabin(dt, move, fast);
+    else if (s.shipMount === "cabin" && !(this.arm.hands && fleet.active === "shuttle")) this.moveCabin(dt, move, fast);
     // (a voyage of the craft itself — camera/voyager.ts —: its worldline, not a flight; a puppet — another player's
     // craft followed —: its pose)
+    // (an ejection — W5 —: the wreck placed as the puppet, the pilot, the damage's fires, the fleet and the traffic flown on, at the
+    // air's time — as flyShip's own, ×4 at most. The craft left and those who leave it stepped before it is placed: after, what is on
+    // it — a Shuttle's pole, its crew at the hatch — was drawn a frame's flight ahead of it, 19 m at ×4)
+    const Msec = 4.925490947e-6 * s.massSolar;
+    const left =
+      this.ejection && this.puppet && !this.voyage && s.animate && timeRate(s) > 0 ? dt * Math.min(timeRate(s) * Msec, AIR_WARP) : 0;
+    if (left > 0) this.ejectFrame(left);
     if (this.voyage) {
       // (carried: placed by voyageStep below)
     } else if (!this.puppetStep()) this.flyShip(dt, pad);
     else {
       // (a fight's clock and world run on while a puppet — the kill cam's wait)
       if (this.combat) this.combatStep(dt);
-      // (an ejection — W5 —: the wreck placed as the puppet, the pilot, the damage's fires, the fleet and the traffic flown on, at the
-      // air's time — as flyShip's own, ×4 at most)
-      if (this.ejection) {
-        const Msec = 4.925490947e-6 * s.massSolar;
-        const d = s.animate && timeRate(s) > 0 ? dt * Math.min(timeRate(s) * Msec, AIR_WARP) : 0;
-        if (d > 0) {
-          this.damageFrame(d);
-          this.ejectFrame(d);
-          this.wingStep?.(d);
-          this.trafficStep?.(d);
-        }
+      if (left > 0) {
+        this.damageFrame(left);
+        this.wingStep?.(left);
+        this.trafficStep?.(left);
       }
     }
     this.flyVel = [0, 0, 0];

@@ -54,7 +54,7 @@ nœud » une image plus tard).
 | **Le temps et `step`** | `__bh.step(dt)` avance la scène de **dt × l'accélération** : à ×100, `step(1/30)` vaut 3,3 s de vol. Une demi-orbite basse (≈ 46 min) demande ≈ 830 pas à ×100. Page gelée, l'image continue d'être dessinée et `requestAnimationFrame` tourne : pour laisser répondre un worker (un plan), `await new Promise((r) => requestAnimationFrame(r))` entre deux paquets de pas. En pause (`animate` faux, après une perte), `step` ne fait plus voler : `__bh.game.pause(false)` |
 | **L'accélération du temps** | `__bh.game.warp(x)` (un facteur) sert **hors autopilote**. Sous un autopilote avec `autoWarp` (défaut), l'autopilote **fixe** l'accélération à chaque image : un `warp` est remplacé (`c.setWarpAuthority(false)` rend la main au pilote, sous le plafond de l'autopilote). Touches : **,** plus lent · **.** plus vite · **/** temps réel (; : ! en AZERTY). Dans l'air : ×4 au plus. Lire l'accélération en cours : `__bh.settings.timeSpeed * 4.925490947e-6 * __bh.settings.massSolar` (le facteur, ×1 = temps réel) |
 | **Le manche et le RCS par code** | `c.__input ??= c.pilotInput.bind(c); c.pilotInput = (pad) => ({ ...c.__input(pad), pitch, yaw, roll, tx, ty, tz, throttle })`, chaque champ dans [−1, 1] : `pitch` + nez haut, `yaw` + nez à droite, `roll` + à droite, `tx` + droite, `ty` + haut, `tz` + avant (le RCS), `throttle` un débit. Rendre le manche : `c.pilotInput = c.__input`. Le SAS : `p.sas = true/false` ; la récupération (⇧X) : `c.spaceRecoverStart()` (`c.recoverStart()` prend la voie du F-35 dès que l'appareil est dans l'air). Une rotation d'essai : `p.omega = [0.04, 0.06, 0.02]` (rad/s) |
-| **Les touches de vol** | lues dans les vues de bord, **cockpit compris** ; ignorées dans la vue « cabine » (on s'y déplace) et la vue extérieure libre. **K** hors vol prend le vaisseau ; en vol c'est le RCS (haut). **⇧** maintenue seule (ou avec les touches de vol) est « plus de poussée », au bout de 0,1 s : la manette est un niveau, ce que ⇧ ajoute **reste** une fois la touche lâchée ; tenue pour un raccourci (⇧X, ⇧9, ⇧8, ⇧V…) elle ne touche plus la manette (depuis le 13 nov. 2026 : avant, chacun la poussait un peu, et ⇧V ou ⇧K à quai désamarrait) ; sous autopilote, la manette du pilote est ignorée. **⇧9** (translation) : W/S haut/bas, A/D gauche/droite, ⇧/Alt avant/arrière, Q/E roulent toujours |
+| **Les touches de vol** | lues dans les vues de bord, **cockpit compris** ; ignorées dans la vue « cabine » (on s'y déplace) et la vue extérieure libre — sauf au **poste arrière de la navette** (sa vue cabine), où I K J L H N la translatent dans le sens du regard (leçon 8 quinquies). **K** hors vol prend le vaisseau ; en vol c'est le RCS (haut). **⇧** maintenue seule (ou avec les touches de vol) est « plus de poussée », au bout de 0,1 s : la manette est un niveau, ce que ⇧ ajoute **reste** une fois la touche lâchée ; tenue pour un raccourci (⇧X, ⇧9, ⇧8, ⇧V…) elle ne touche plus la manette (depuis le 13 nov. 2026 : avant, chacun la poussait un peu, et ⇧V ou ⇧K à quai désamarrait) ; sous autopilote, la manette du pilote est ignorée. **⇧9** (translation) : W/S haut/bas, A/D gauche/droite, ⇧/Alt avant/arrière, Q/E roulent toujours |
 | **Les hauteurs** | `orbit({ altKm })` : sur la sphère du rayon équatorial ; `status().altKm` : la Terre au-dessus de la mer ; `status().orbit.peKm/apKm` : géodésiques ; une orbite **circulaire** se lit dans `status().orbit.circular` = `{ km, swingKm }` (hauteur moyenne et son écart ; `null` si elle ne l'est pas) |
 | **La position** | `__bh.sys.geodetic()` → `{ body, lat, lon, altM, radiusM }` (degrés ; notre côté) ; `__bh.fleet.pose(__bh.fleet.active, __bh.time()).X` (repère home, M) |
 | **L'attitude** | `c.attitudeNow()` → `{ pitch, bank, heading }` en radians au-dessus du sol ; `p.omega` = `[x, y, z]` vitesses de rotation (rad/s) autour des axes du vaisseau (x gauche, y haut, z nez) : `Math.hypot(...p.omega)` |
@@ -342,6 +342,11 @@ peu (orbite plus courte, plus rapide). D'où le rendez-vous planifié : un trans
   (20 s, « feu vert pour la capture »), puis l'attente alignée à **10 m**, puis la capture.
 - **À la main** (leçon « L'amarrage à la main ») : le **COAS** — une croix sur l'axe de notre port, le port visé un
   cercle, vert sous 1° — ; **⇧9** (RCS en translation) ; aligner, annuler la dérive, s'approcher à **0,1 m/s**.
+- **Le viseur optique de la navette** (roue › Amarrage › Viseur optique, un clic sur l'instrument, TARS, `__bh.game.sight("aft")`) : l'œil
+  passe derrière, sous la fenêtre du plafond, dans l'axe d'amarrage. Un réticule de **10°**, une marque par degré, focalisé à l'infini :
+  il reste sur l'axe quand la tête bouge. Distance = taille ÷ (angle × 0,01745) : les 109 m de la station couvrent 10° à 620 m. Un seul
+  instrument pour deux places : l'interrupteur du panneau O19 l'amène à l'arrière, celui du panneau O1 à la vitre avant, dans l'axe du
+  nez. Sur l'instrument : deux boutons pour la lumière, la glace pour le filtre de jour (`src/shuttle/sight.ts`).
 - **⇧8 — maintien à poste** : tenu immobile par rapport à la cible (à moins de 5 km).
 
 ![L'amarrage automatique à l'ISS : les 200 derniers mètres](progress/134_autodock.jpg)
@@ -401,6 +406,272 @@ toucher : « Touchdown … · X m/s down ».
 
 **Erreurs** : partir trop près ou trop bas (sous énergie : remise de gaz) — le plané **ne remet pas de poussée**, seule
 la remise de gaz vole aux moteurs ; le train oublié ; l'Endurance (pas de bouclier : elle brûle).
+
+## Leçon 8 ter — La navette en orbite : tourner, pousser, choisir ses moteurs
+
+*(Volée par `tests/shuttle-prop-flight.test.ts` ; les panneaux à la souris et les panaches par `shuttle.e2e`, partie « propulsion ».)*
+
+**À comprendre**
+- **Deux moteurs orbitaux (OMS)**, à l'arrière en haut : 5,4 t de poussée, soit 0,54 m/s² pour la navette pleine. Ils sont **allumés ou coupés**, sans
+  réglage. Les réservoirs donnent environ **370 m/s** ; une désorbitation en prend 90 à 190.
+- Leur poussée passe par le centre de gravité, **15° sous le nez** : pendant une poussée, le nez n'est donc pas dans la direction où l'on pousse. C'est
+  normal, et les tenues le font pour vous.
+- **44 propulseurs (RCS)** : 38 de 395 kg et 6 verniers de 11 kg, au nez et dans les deux nacelles. Tourner la pousse un peu de côté, comme la vraie.
+- Lâchez le manche : elle s'arrête. Mais elle reste orientée **sur les étoiles**, et l'horizon tourne sous elle de 4° par minute.
+
+**Au clavier** : comme les autres vaisseaux. **1 à 7** : les tenues. **Z** allume les moteurs, **X** les coupe. ⇧9 : translation.
+
+**Roue du vaisseau › Propulsion** : les moteurs qui poussent (les deux, un seul, les quatre propulseurs arrière), la rotation lente, les verniers, la
+tenue sur l'horizon.
+
+**Dans le poste**
+- **Pylône central, ORBITAL DAP** : **A** tourne à 2°/s, **B** à 0,5°/s. **INRTL** tient les étoiles, **LVLH** l'horizon, **FREE** laisse dériver, **AUTO** suit
+  la tenue. **PULSE** : une petite impulsion à chaque appui. Le même clavier est à l'arrière. **VERN** : 0,2°/s, presque sans ergols.
+- **OMS ENG**, au même endroit : **OFF** désarme un moteur. Un moteur désarmé ne s'allume pas.
+- **Au plafond, à gauche** : les vannes. Une vanne d'hélium fermée, le réservoir ne pousse plus que sur sa pression restante. Les vannes **CROSSFEED** font
+  boire une nacelle dans l'autre, ou les propulseurs dans les réservoirs des moteurs.
+- **Clavier** : `SPEC 23 PRO` montre les réservoirs, les vannes et les propulseurs qui tirent ; `RESUME` revient. Pendant l'attente de la désorbitation,
+  `ITEM 2 EXEC` choisit le moteur gauche (1 : les deux, 3 : le droit, 4 : les propulseurs arrière).
+
+**Attention à la rentrée** : de Mach 25 à Mach 1, **seuls les propulseurs arrière tiennent le lacet**. Vides, la navette part en dérapage et se brise. Il en
+reste d'habitude 20 à 30 % à l'arrêt ; ne les gaspillez pas en orbite. **NO Y JET** (panneau de gauche) les coupe : à ne pas toucher au-dessus de Mach 3,5.
+
+![Les deux moteurs orbitaux et les propulseurs](progress/navette/n4-moteurs.jpg)
+
+## Leçon 8 bis — Poser la navette spatiale
+
+*(Volée en automatique, de l'orbite à la piste, par `shuttle.e2e` et `tests/shuttle-return.test.ts` ; à la main en suivant l'anneau, par ce
+dernier. La page illustrée viendra à l'étape N14 du [plan](PLAN-NAVETTE-HELICOPTERES.md).)*
+
+**À comprendre : la rentrée**
+- L'autopilote allume les moteurs pour freiner d'environ 100 m/s (90 depuis 250 km, 190 depuis 700), une heure avant la piste. La navette peut
+  rejoindre une piste jusqu'à **1 300 km de côté** : il attend le premier passage qui le permet.
+- Elle entre à **40° d'incidence**, et les garde jusqu'à Mach 14 ; ensuite le nez descend peu à peu, jusqu'à 14° à Mach 2,5.
+- **Elle règle sa distance en s'inclinant, pas en levant le nez** : inclinée à 50–75°, elle freine plus et va moins loin. Quand le cap s'écarte
+  trop de la piste (17° à grande vitesse, 10° sous Mach 4), elle bascule de l'autre côté : ce sont les **virages en S**, 2 à 4 par rentrée.
+- Chiffres d'une rentrée normale : 1,6 g, 51 à 61 W/cm² au nez, bouclier à 1 760–1 840 K (limite 2 090). L'aérofrein s'ouvre seul à Mach 10.
+- À Mach 2,5, 23 à 24 km de haut et 93 km de chemin restant, le guidage terminal prend la suite.
+
+**À comprendre : le plané**
+- La navette plane **mal** : finesse ≈ 1 en rentrée, ≈ 2 à Mach 2,5, ≈ 5 en subsonique, 3 aérofreins sortis. Une seule approche, sans moteur.
+- Sous Mach 2,5, le guidage va au **cône d'alignement** : un cercle de 5 à 9 km de rayon, tangent à l'axe entre 9 et 13 km avant le seuil. Il
+  choisit le côté et la longueur qui conviennent à l'énergie, et l'**aérofrein** (la gouverne fendue) mange ce qui reste. S'il reste trop
+  d'énergie pour l'aérofrein, il s'écarte d'abord : un virage en S, puis il revient au cône.
+- La finale est **très raide : 20°** à 295 kt, vers un point 2,2 km avant la piste. Ressource vers 600 m sur 1,5°, arrondi, toucher vers **200 kt**,
+  entre 380 et 600 m après le seuil dans les essais.
+- **Les feux de la piste vous guident**, de jour comme de nuit. Dans la pente raide : deux rangées de quatre feux avant la piste, **deux blancs et deux
+  rouges** entre 18 et 20° ; plus de rouge, trop bas. Dans la pente douce : à gauche de la piste, une **barre rouge** et une **balle blanche**. La
+  balle sur la barre : vous êtes sur la pente ; au-dessous, trop haut ; au-dessus, trop bas.
+- **De nuit**, des projecteurs au xénon éclairent la piste derrière vous dès l'arrivée en finale. Ils n'éblouissent jamais l'équipage.
+- Sur les roues : le **parachute** sort seul sous 195 kt (réduit 3,5 s, puis ouvert), et se largue à 60 kt.
+
+**Au clavier**
+- **⇧G** : tout en automatique, de l'orbite à l'arrêt, train et parachute compris. **⇧F4** : vous pilotez, l'autopilote guide ; gardez le nez
+  dans l'anneau. **G** : le train. **⇧P** : l'aérofrein.
+- **P** : le parachute, roues principales au sol et sous 230 kt ; encore **P** : largué. Il ne sert qu'une fois par vol.
+- Roue du vaisseau › Systèmes : portes de soute (en orbite seulement, une minute ; l'air les referme), aérofreins, parachute.
+
+**Dans le poste** *(vérifié à la souris par `shuttle.e2e`, partie « controls » ; les écrans et la visée, partie « return »)*
+- Vous êtes assis à la place du commandant, à gauche. **Passez la souris sur une commande** : son nom et sa position s'affichent. Un clic la change ;
+  la molette aussi, dans les deux sens. Une commande dont le système n'existe pas encore bouge, et l'infobulle le dit.
+- **La visée tête haute** se lit à travers la glace, focalisée à l'infini. Le cercle à ailettes est votre **vecteur vitesse** : là où il est posé, vous
+  allez. Le losange est le **guidage** : amenez le cercle dessus. À gauche du cercle, la vitesse en nœuds ; à droite, la hauteur au-dessus de la
+  piste, en pieds. En finale raide, le cercle est posé un peu avant la piste ; à la ressource, le losange remonte, suivez-le.
+- **Le train** : **ARM** d'abord, puis **DN**. Sans ARM, il refuse et le dit. Le **parachute** : **ARM**, puis **DPY** ; **JETT** le largue.
+- **PITCH** et **ROLL/YAW** : **AUTO** rend la main à l'autopilote de rentrée, **CSS** vous la donne.
+- **Les écrans** ont six touches sous leur dalle : la première remonte au menu, les suivantes ouvrent les pages (vol, orbite, OMS/MPS,
+  hydraulique, gouvernes, calculateurs). **Les claviers** parlent aux calculateurs : `SPEC 50 PRO` montre la situation horizontale, `SPEC 78 PRO` les
+  systèmes, `RESUME` revient à la page du vol.
+
+![La finale vue du siège, le vecteur vitesse et le guidage dans la visée](progress/navette/n7-finale.jpg)
+
+![Le tableau de bord et le pylône central](progress/navette/n7-tableau.jpg)
+
+**Par `__bh`** : `__bh.settings.vessel = "shuttle"`, puis `__bh.game.glideTo("Edwards")` pour le plané ; depuis l'orbite,
+`__bh.game.orbit("earth", { altKm: 340, inc: 51.6 })` puis `__bh.camera.pilot.setAuto("entry")` (le site : `camera.entrySite`). État :
+`__bh.camera.shuttle` (`brake`, `chute`), `__bh.camera.entryRun.law` (la rentrée : `range`, `delaz`, `cmd.phase`, `cmd.dref`).
+
+![Mach 15, un virage en S](progress/navette/n3-mach-15.jpg)
+
+![Le parachute ouvert à Edwards](progress/navette/n2-chute.jpg)
+
+## Leçon 8 quater — Les systèmes de la navette
+
+*(Volée par `tests/shuttle-systems-flight.test.ts` ; dans le poste, à la souris, par `shuttle-systems.e2e`.)*
+
+**À comprendre** : la navette est une petite centrale. Trois **piles à combustible** font son électricité, avec de l'oxygène et de l'hydrogène très
+froids. Trois **groupes auxiliaires** (APU), qui brûlent de l'hydrazine, font sa pression hydraulique : sans elle, ni gouvernes, ni freins. Des boucles
+d'**eau** puis de **fréon** sortent la chaleur : par les **radiateurs** des portes de soute en orbite, par un **évaporateur** d'eau au-dessus de 30 km,
+par de l'**ammoniac** plus bas.
+
+**Vous n'avez rien à faire** : un **mécanicien de bord** place les interrupteurs à chaque phase. Vous pouvez en bouger un après lui, il n'y revient pas
+avant la phase suivante. Pour tout faire vous-même : **Paramètres › Jeu › Engins spatiaux › Mécanicien de bord de la navette**, désactivé.
+
+| Quand | Ce qu'il fait |
+|---|---|
+| T−5 min | démarre les trois APU |
+| En orbite | les arrête, ferme les portes du ventre, ouvre les viseurs d'étoiles |
+| Portes de soute fermées trop longtemps | les ouvre : l'eau de l'évaporateur ne dure qu'une demi-journée |
+| 5 min avant le freinage | démarre un seul APU et ferme la soute |
+| Sous 230 km | démarre les deux autres |
+| Une minute après l'arrêt | les coupe, laisse l'ammoniac refroidir |
+
+**Démarrer un APU à la main** (panneau R2, à droite) : azote du bouilleur, bouilleur, contrôleur sur **ON**, vanne du carburant sur **OPEN**. Le témoin
+gris dit qu'il est prêt. **OPERATE** sur **START/RUN**, puis la pompe sur **NORM** : 3 050 psi en quelques secondes. Un plein dure environ 100 minutes : ne
+les laissez pas tourner en orbite.
+
+**Une alarme** : un voyant ambre s'allume au centre (panneau F7), les trois boutons **MASTER ALARM** aussi. Appuyez sur l'un d'eux pour couper le son. Le
+voyant reste tant que sa cause dure ; la tête haute et la tablette (page **Systèmes**) disent pourquoi, et quel panneau regarder.
+
+| Panne | Ce qui se passe | Ce qu'il faut faire |
+|---|---|---|
+| Pile à combustible | son bus meurt, avec trois à cinq écrans | fermer sa vanne, **coupler** son bus à un autre (R1, MAIN BUS TIE) |
+| APU en survitesse | il se coupe seul, un circuit perdu | OPERATE sur OFF, vanne fermée ; voler doucement |
+| Pompe de fréon | la moitié du refroidissement | pompe **B** (L1) |
+| Fuite de la cabine | la pression tombe, 8 psi en une demi-heure environ | la liste de la tablette |
+| Feu dans une baie | fumée détectée ; la baie est perdue après 6 min | **ARM**, puis la bouteille (L1) |
+| Un calculateur | ses écrans barrés d'une croix, une partie des propulseurs perdue | l'éteindre (panneau O6), donner son écran à un autre |
+| Les quatre primaires | **plus rien ne répond** | le bouton **rouge** d'un des deux manches : le secours pilote |
+
+Avec deux circuits hydrauliques, les gouvernes gardent 90 % de leur autorité ; avec un seul, 55 %, et la moitié des freins ; sans aucun, rien.
+
+**Les cinq calculateurs.** Le manche, les gouvernes, les propulseurs et les tuyères passent tous par eux. En montée et en rentrée, quatre volent le même
+programme et se surveillent ; le cinquième, le secours, écoute. En orbite, deux volent, un tient les systèmes, deux dorment.
+
+- **Un calculateur tombe** : les autres votent contre lui. Sa colonne s'allume sur la matrice **GPC STATUS** (panneau O1, au plafond) : trois voyants blancs, et le
+  jaune qui le désigne. Le voyant **GPC** s'allume au centre. La navette vole normalement, avec un quart des propulseurs en moins jusqu'à l'orbite.
+- **L'isoler** : panneau O6, ouvrez le cache et coupez son interrupteur **POWER**. Rendez son écran au clavier : `GPC/CRT`, le calculateur, l'écran, `EXEC`
+  (`GPC/CRT` `1` `2` `EXEC` : le calculateur 1 sur l'écran 2).
+- **Les quatre tombent ensemble** : agissez en quelques secondes. Cliquez le bouton rouge en haut d'un des manches. Les voyants **BFC** s'allument, deux écrans
+  reviennent, et la navette répond. Vous pouvez finir la montée ou vous poser ainsi.
+- **En orbite**, le mécanicien de bord recharge les primaires et leur rend le vol, trois minutes au moins après l'engagement du secours. À la main : chaque primaire sur **HALT** 40 secondes, puis
+  sur **RUN**, et **BFC DISENGAGE** (panneau F6).
+
+*(Volé par `tests/shuttle-computers-flight.test.ts` : l'orbite atteinte sur trois calculateurs, et sur le secours engagé 3 s après la perte des quatre ; dans le
+poste, à la souris, par `shuttle-computers.e2e`.)*
+
+![Le deuxième calculateur perdu : sa colonne sur la matrice ; le secours engagé, un écran barré](progress/navette/n27-calculateurs.jpg)
+
+**Les pages des calculateurs** : `SPEC 66 PRO` la cabine, `67` l'électricité, `68` les réservoirs froids, `78` et `79` les résumés, `86` les APU et
+l'hydraulique, `88` le refroidissement. Une flèche marque une valeur hors limites.
+
+**Les pannes** suivent le réglage **Pannes** des engins spatiaux (aucune par défaut). Une panne tout de suite, pour s'entraîner :
+`__bh.camera.systemsFail("fuelCell")` (`apu`, `freon`, `cabinLeak`, `avFire`, `bus`, `gpc` ; `gpcSet` : les quatre primaires, jamais tirée au sort).
+
+![Un APU démarré : 3 050 psi sur le premier circuit, les deux autres au repos](progress/navette/n10-r2.jpg)
+
+![Les pages des calculateurs](progress/navette/n10-pages.jpg)
+
+![Une pile perdue : ses écrans noirs, l'alarme](progress/navette/n10-alarme.jpg)
+
+## Leçon 8 quinquies — Amarrer la navette à l'ISS
+
+*(Volée par `tests/shuttle-docking.test.ts`, explorée par `shuttle-dock-explore`, regardée dans le jeu par `shuttle-docking.e2e`.)*
+
+**But** : l'anneau de la soute dans le port avant de la station, à 3 cm/s.
+
+**À comprendre** : le port de la navette est **dans sa soute**, au bout d'un tunnel derrière la cabine. Elle vient donc le **dos** à la station, et on la
+pilote du **poste arrière**, en regardant par les fenêtres du plafond. Soute fermée, rien ne s'accroche. Elle est lourde (115 t) : elle touche dix fois plus
+doucement que le Ranger.
+
+**Y aller** : la scène « La navette s'amarre à l'ISS » de l'écran-titre. Depuis une orbite quelconque : cible **ISS**, puis **B** ; elle fait
+tout le rendez-vous.
+
+**Avec l'autopilote (B)**, il faut environ neuf minutes, le temps accéléré par moments :
+
+| Étape | Ce qu'elle fait | Pourquoi |
+|---|---|---|
+| Sous la station | elle monte jusqu'à 183 m sous elle, la soute vers le haut | la gravité la freine toute seule |
+| Le retournement | un tour complet sur place, à 0,75°/s | l'équipage de la station photographie les tuiles du ventre |
+| Le quart de tour | de dessous à devant, en 110 m de rayon à la fin | elle rejoint l'axe du port, le nez vers le ciel |
+| L'axe | 20 m : attente ; puis de plus en plus lentement | on vérifie l'alignement avant de toucher |
+| Le contact | 3 à 5 cm/s, à moins de 6 cm du centre | les crochets se ferment |
+
+À moins de 76 m, elle passe en **LOW Z** : les propulseurs qui soufflent vers la station se taisent. **⌫** rend la main à tout moment.
+
+**À la main** : **V** jusqu'à la vue cabine, vous êtes au **poste arrière**, face à la soute. Là, six touches font bouger la navette **dans le sens où vous
+regardez** : **K** monter (vers la station), **I** descendre, **J** et **L** gauche et droite, **H** et **N** avancer et reculer. Les autres touches vous font marcher.
+
+1. Tenez l'attitude sur l'horizon : **roue du vaisseau › Tenue sur l'horizon (LVLH)**. Elle est déjà mise dans la scène et après un passage de l'autopilote. Sans
+   elle, la station semble tourner de 4° par minute.
+2. **Une petite pression, puis attendez.** Corrigez un seul axe à la fois.
+3. Tenez **10 cm/s à 20 m**, puis **3 à 5 cm/s au contact**, écart sous 30 cm, angle sous 10°. Volé ainsi par le test depuis 12 m : 92 pressions, contact à 3,7 cm/s, 7 cm d'écart.
+
+L'écran **REL NAV** s'affiche tout seul près de la station (`SPEC 33 PRO` au clavier d'un calculateur) :
+
+| Ligne | Ce qu'elle dit |
+|---|---|
+| RNG, RDOT | la distance au port (en pieds), et la vitesse à laquelle elle change : négative, on approche |
+| V BAR, R BAR, H BAR | où vous êtes : devant, dessous, de côté ; VDOT, RADOT, HDOT : vos vitesses |
+| PORT, OFF, ANG | sur l'axe : ce qui reste, l'écart, l'angle |
+
+La courbe pointillée du dessin dit où vous irez **si vous ne touchez à rien**.
+
+**Les caméras** : le bouton **Caméras de l'amarrage** du panneau (ou la roue du vaisseau) monte l'approche comme un film : la fenêtre de la station pendant le
+retournement, la poutre, la soute, l'anneau aux derniers mètres. Un second appui ramène au poste arrière.
+
+**La nuit** : les sept projecteurs de la soute et celui de l'anneau s'allument (panneau A7), avec les deux lampes de la station.
+
+**Erreurs courantes** :
+- fermer la soute en étant amarré : c'est refusé, l'anneau est dedans ;
+- pousser sans cesse : 1 t d'ergols par réservoir s'épuise. Une impulsion, puis on attend ;
+- venir vite et freiner tard : les jets de freinage soufflent sur la station.
+
+![Le retournement, la poutre, la soute, l'anneau](progress/navette/n12-amarrage.jpg)
+
+![Le poste arrière et la page REL NAV](progress/navette/n12-poste.jpg)
+
+## Leçon 8 sexies — Prendre Hubble avec le bras robotique
+
+*(Volée par `tests/shuttle-arm-flight.test.ts`, explorée par `shuttle-arm-explore`, regardée dans le jeu par `shuttle-arm.e2e`.)*
+
+**But** : saisir Hubble, 11 tonnes, et le poser debout dans la soute, comme Atlantis en mai 2009 (STS-125).
+
+**À comprendre** : le bras a six articulations et 15 m de portée. Il est couché sur le bord gauche de la soute. Au bout, un **collet** : trois fils qui se
+referment sur une goupille de Hubble. Le bras ne va pas chercher loin : c'est **la navette** qui vient d'abord sous Hubble, puis le bras fait les derniers mètres.
+
+**Y aller** : la scène « La navette et Hubble » de l'écran-titre. Une carte **Bras robotique** s'affiche en bas à gauche. Le bouton en couleur est l'étape suivante.
+
+| Bouton | Ce qu'il fait | Durée |
+|---|---|---|
+| **Approcher Hubble** | la navette vient dessous, sur ses petits propulseurs, et reste là | ≈ 2 min, 44 kg d'ergols |
+| **Saisir Hubble** | le bras tourne autour, s'arrête à 1,80 m, avance droit sur la goupille, ferme le collet | ≈ 1 min 50 |
+| **Poser en soute** | Hubble descend sur son berceau ; trois verrous se ferment | ≈ 1 min 45 |
+| **Lever Hubble** | les verrous s'ouvrent, Hubble remonte | ≈ 1 min 35 |
+| **Lâcher Hubble** | le collet s'ouvre, le bras recule | ≈ 1 min 15 |
+| **Ranger le bras** | il se recouche, ses verrous se ferment, il se replie | ≈ 1 min 30 |
+
+**Hubble se cogne.** Lâché, il a sa masse et sa forme : si la navette le touche, il s'éloigne et se met à tourner, et un message donne la vitesse du choc. Un Hubble
+qui tourne est bien plus dur à saisir : à la main, venez à moins de 0,3 m/s.
+
+**Tant que Hubble est tenu ou que le bras est sorti, la soute ne se ferme pas.** Et la navette n'est plus la même : dix pour cent de masse en plus, tout en haut.
+
+**À la main** : **Prendre en main**. Les touches des propulseurs passent au bras : **I K J L H N** déplacent sa main, **W S A D Q E** la tournent. Trois façons,
+sur le panneau A8 du poste arrière ou par TARS : dans les axes de la navette, dans ceux de la main, une articulation seule.
+
+1. Regardez par la **caméra main** : la goupille doit être au centre, droite.
+2. À moins d'un mètre, le bras ralentit tout seul à 5 cm/s.
+3. Goupille à moins de **10 cm** et **15°** : fermez le collet (panneau A8, ou « snare » par TARS). Trop loin, il se referme sur le vide et se rouvre.
+
+**Les caméras** : **main** (sur le poignet, elle voit la goupille), **coude** (elle voit la charge), **poste arrière** (les fenêtres du plafond).
+
+**Les deux moniteurs** du poste arrière, à droite des fenêtres (panneau A3), montrent ces caméras sans quitter les commandes : la main en haut, le coude en
+bas. Un clic sur l'écran passe à la caméra suivante : A et D aux coins avant de la soute, B et C à l'arrière, coude, main, axe du port. Sur « auto », la
+navette choisit : à l'approche de la station, l'axe du port et la soute. Les boutons à droite de l'écran : marche, réticule, luminosité, contraste.
+
+**Les chiffres orange** : la distance du radar (milliers de pieds) et sa vitesse (pieds par seconde) entre les fenêtres, antenne Ku sortie ; la place de la main,
+ses angles ou une articulation au-dessus du panneau A8 (bouton « PARAMETER ») ; l'heure et le chronomètre à droite.
+
+**Erreurs courantes** :
+- « Hubble est hors de portée » : approchez d'abord la navette ;
+- « le bras s'arrête : trop près de… » : il garde 12 cm avec tout. Repartez dans l'autre sens ;
+- **⌫** arrête tout, l'approche comme le bras ; Hubble reste tenu.
+
+![Hubble tenu au-dessus de la soute](progress/navette/n11-hubble.jpg)
+
+![La caméra de la main, le poste arrière](progress/navette/n11-bras.jpg)
+
+![Les moniteurs et les compteurs du poste arrière](progress/navette/n21-television.jpg)
 
 ## Leçon 9 — Se poser sous moteur sur la Lune (Lander)
 
@@ -464,6 +735,151 @@ sur ses pieds, n'a pas de train à rentrer.
 `p.auto = "none"; p.setAuto("takeoff")` ; réussi quand `status().status === "orbit"` et `orbit.circular.km` ≈ 100 (le
 test de l'école : périapside > 80 km) — le décollage devient `circularize` puis souvent `node`.
 
+## Leçon 10 bis — La navette sur son pas de tir : le compte à rebours, le décollage
+
+*(Jouée par `shuttle-aborts.e2e`, `tests/shuttle-aborts*.test.ts`, `launchpad.e2e`, `shuttle-launch.e2e`, `launch-fx.e2e`, `launch-cameras.e2e`, `tests/shuttle-launch-flight.test.ts` et l'explorateur `launchpad-explore`.)*
+
+**À comprendre** : debout sur son pas, la navette repose sur ses deux propulseurs, boulonnés à la plate-forme par huit plots. Rien ne la
+lâche avant la fin du compte, même ses moteurs à fond. Autour d'elle, quatre pièces doivent s'écarter :
+- la **tour tournante**, qui couvre la soute : ouverte la veille du départ. Fermée, elle interdit le compte ;
+- le **bras d'accès**, par où l'équipage est monté : il se retire à T−7 min 24 ;
+- la **coiffe d'évent**, sur la pointe du réservoir : relevée à T−2 min 30 ;
+- le **bras d'évent d'hydrogène** : il tombe au décollage.
+
+**Y aller** : la scène « Kennedy : la navette sur le pas de tir 39A » de l'écran-titre, ou, la navette choisie, **roue du vaisseau › Pas de tir**.
+Deux pas : **39A** et **39B**.
+
+**La carte du pas** montre l'horloge, la prochaine étape, et les touches :
+- **Lancer le compte : T−9 min**, ou **Depuis T−2:35** pour aller plus vite ;
+- **Arrêter le compte**, puis **Reprendre** ; **Remettre au départ** ;
+- la tour, le bras et la coiffe, un par un, quand le compte est arrêté ;
+- les **projecteurs**, allumés tout seuls la nuit.
+
+Pendant le compte, les bras obéissent au compte. Si l'un a été remis contre la navette pendant un arrêt, il repart à la reprise.
+
+**L'allumage** : les trois moteurs principaux s'allument à **T−6,6 s**. Arrêter le compte après, c'est les couper : il faut alors **Remettre au
+départ**. À **T0**, les boosters s'allument, les plots lâchent, et plus rien ne les arrête pendant deux minutes.
+
+**Ce qu'on voit** : l'eau inonde la plate-forme à T−16 s, les étincelles brûlent l'hydrogène perdu à T−10 s. À l'allumage, la vapeur sort de la
+tranchée au sud, la glace tombe du réservoir, et toute la pile penche de 65 cm vers le réservoir avant de revenir droite, juste à T0 : du siège, on
+le sent. Puis la fumée des boosters sort au nord et noie le pas ; la colonne reste dans le ciel et dérive avec le vent du jour. De nuit, la flamme
+éclaire la fumée, le pas, la lagune et le dessous des nuages. Vers T+49 s, au passage du mur du son, deux anneaux de vapeur entourent la navette
+quelques secondes. À la séparation, de petits moteurs écartent les boosters dans un éclair d'une seconde. C'est pour l'œil seulement : rien de tout
+cela ne change le vol.
+
+**Le regarder comme à la télévision** : la touche **Caméras du lancement** de la carte. Elles se succèdent sur l'horloge, du compte à l'extinction. Le
+son arrive avec son retard : quatorze secondes depuis la plage. Au siège, vous l'entendez tout de suite.
+
+**La montée**, si on la laisse au guidage (c'est l'autopilote « décollage », il s'engage seul) :
+
+| Temps | Ce qui se passe |
+|---|---|
+| T+8 s | le roulis : la navette passe sur le dos et part vers son orbite |
+| T+39 à T+69 s | les moteurs réduisent pendant que l'air appuie le plus fort (environ 30 kPa) |
+| T+2 min 04 | les deux boosters sont largués, vers 45 km |
+| T+5 min 45 | roulis tête en haut |
+| vers T+7 min 20 | les moteurs réduisent encore, pour ne jamais passer **3 g** |
+| vers T+8 min 25 | extinction, à 110 km et 7,6 km/s |
+| 18 s après | le réservoir est largué ; les moteurs orbitaux arrondiront l'orbite une demi-heure plus tard, tout seuls |
+
+**L'orbite** se choisit avant de partir, dans l'ordinateur de vol (« Décollage » : hauteur et inclinaison), de 185 à 600 km. Sans choix : 300 km
+et 51,6°, celle de la station. On n'atteint pas une inclinaison plus petite que 28,6°, la latitude du pas.
+
+**Partir vers l'ISS** : la touche **Vers l'ISS** de la carte. On ne rejoint pas la station n'importe quand : il faut partir quand la Terre, en tournant,
+amène le pas sous son orbite. Cela arrive **une fois par jour**, pendant quelques minutes. Le compte attend donc à T−9 min, et le temps file tout seul
+jusqu'à cette fenêtre (quelques heures à quelques jours de jeu, moins d'une minute pour vous). Puis il repart, et tout s'enchaîne :
+- la montée vise le **plan de la station**, de 50 à 200 km sous elle ;
+- plus bas, on tourne plus vite : la navette la rattrape en une demi-journée à un jour ;
+- le rendez-vous puis l'amarrage se font seuls (leçon 7), ou à la main si vous reprenez le manche.
+
+De l'attente aux crochets : environ une demi-heure. Il reste de quoi rentrer. Pour le retour : **Désamarrer**, puis **⇧G**. **⌫** pendant l'attente l'annule.
+La mission « Un vol complet : le pas de tir, l'ISS, la piste » enchaîne les trois. *(Jouée par `shuttle-iss.e2e` jusqu'aux crochets, et de bout en bout, retour
+compris, par `tests/shuttle-mission.test.ts`.)*
+
+![La fenêtre de tir vers l'ISS : l'attente, le compte de nuit, le décollage, l'amarrage](progress/navette/n15-iss.jpg)
+
+**Piloter à la main** : la touche de la carte (ou **⌫**) rend le manche. Les moteurs gardent leur programme et s'éteignent d'eux-mêmes à la bonne
+vitesse ; à vous de garder le nez sur la trajectoire. **Rendre au guidage** (ou **U**) : il corrige aussitôt depuis l'endroit où vous êtes.
+
+**À éviter** : reprendre la main avant la séparation des boosters.
+
+**Si un moteur s'arrête** : la touche **Perdre un moteur** de la carte le simule. L'alarme sonne, les deux
+autres passent à 109 %. On ne peut rien faire tant que les boosters brûlent. Dès qu'ils sont partis, le guidage choisit seul la meilleure voie :
+
+| Panne vers | Ce qu'il fait | Ce qui se passe |
+|---|---|---|
+| T0 à T+2 min 20 | **retour à Kennedy** (RTLS) | elle s'éloigne encore, puis fait **demi-tour moteurs allumés** vers T+6 min ; extinction vers T+11 min, à 70 km ; le réservoir part ; elle tombe, se cabre à 50°, casse sa chute à 2 g et plane jusqu'à la piste |
+| T+2 min 20 à T+3 min 50 | **traversée de l'Atlantique** (TAL) | extinction à 6,9 km/s, un peu trop lente pour une orbite, puis la rentrée normale jusqu'à Istres (Morón, Banjul ou Dakar pour d'autres orbites) : 36 minutes en tout |
+| T+3 min 50 à T+4 min 30 | **orbite basse** (ATO) | 195 km au lieu de 300, arrondie par les moteurs orbitaux |
+| après | **votre orbite** | sur deux moteurs, une minute plus tard que prévu |
+
+**Un seul tour** (AOA, la touche **Abandon : un tour de Terre**, dès que l'orbite basse est possible) : la navette arrondit son orbite à 195 km, freine presque
+aussitôt et rentre au premier passage, 1 h 45 environ après le décollage. Elle choisit la piste la plus proche : White Sands au Nouveau-Mexique pour l'orbite de
+la station, Kennedy pour une orbite à 28,5° (jouée par `tests/shuttle-once-around.test.ts`).
+
+La carte montre les abandons encore possibles ; on peut en demander un soi-même, même avec trois moteurs. Le retour à Kennedy n'est plus possible après
+**T+4 min 20** environ : Houston l'annonce (« point de non-retour »). Une fois le demi-tour commencé, on ne change plus d'avis.
+
+**Si un deuxième moteur s'arrête** (la même touche, une seconde fois) : le guidage garde sa route si un seul moteur y suffit encore. Sinon, c'est
+l'**abandon de dernier recours** : la navette monte sur son dernier moteur, se remet sur le ventre et se tourne vers la côte. Quand elle retombe, le moteur
+s'éteint vers 65 km, le réservoir part, elle se cabre et casse sa chute (3,3 g le plus souvent, 3,7 au pire essayé ; elle se brise à 3,8).
+
+| Deuxième panne vers | Où elle finit (orbite à 51,6°) |
+|---|---|
+| avant T+3 min 15 | aucune piste à portée : **l'équipage saute** au-dessus de l'Atlantique |
+| T+3 min 20 à T+5 min 50 | une piste de la côte : Cherry Point, Oceana, Wallops, Gabreski, Cape Cod, Pease, puis Halifax |
+| après T+5 min 50 | la traversée vers Istres ; à partir de T+6 min 40 environ, votre orbite |
+
+Ces heures valent pour deux pannes au même moment. Si la première est venue bien plus tôt, la navette est plus lente et finit plus souvent en mer. Vers une
+orbite à 28,5°, elle part plein est, loin des côtes : la mer, puis Banjul après T+5 min 50.
+
+**Sauter de la navette** : en vol plané, sous **9 150 m**, à moins de 270 m/s et au-dessus de 2 500 m. Deux fois **⇧⌫** en moins de 2 s, ou la roue
+(« Évacuer »), ou TARS. Le panneau latéral saute à 2 s, la perche sort à 4 s, le premier part à 6 s, puis un toutes les 11 s ; vous êtes le commandant, le
+dernier. Le parachute s'ouvre seul à 4 270 m. Sous la voile, le temps s'accélère jusqu'à la surface, puis le bilan s'affiche. Quand l'autopilote de rentrée n'a
+aucune piste à portée, l'équipage saute tout seul vers 8 400 m ; à la main, Houston vous le conseille et c'est à vous de le faire.
+
+**Au poste** : panneau F6, la molette **ABORT MODE** (RTLS, TAL, ATO) puis le bouton **ABORT**. Au centre, les trois boutons **MAIN ENGINE SHUT DOWN** arrêtent
+chacun leur moteur ; celui du moteur perdu s'allume en rouge.
+
+Après le largage du réservoir, l'autopilote de rentrée prend la piste tout seul. À la main, il faut l'engager soi-même (**⇧G**).
+
+**Le retour à Kennedy à la main** (**⇧F4**, dès la montée) : le guidage montre, vous volez. Vu de votre siège, un **anneau** dans la vitre dit où mettre le
+nez, et son trait où mettre le toit ; l'écran de vol porte les mêmes ordres : **trois aiguilles magenta** autour de la boule (tangage, lacet, roulis). On vole
+vers l'aiguille.
+
+1. **Le demi-tour**, vers T+6 min : suivez l'anneau, il tourne de 10° par seconde. Le réservoir pèse lourd : petits coups de manche.
+2. **Le nez baissé** : cinq à dix secondes avant l'extinction, l'anneau descend d'un coup vers la trajectoire. Suivez-le **moteurs allumés** : après
+   l'extinction, les seuls propulseurs ne tournent plus la navette et son réservoir vide (l'aide limite alors le manche à ce qu'ils savent arrêter).
+3. **La chute** : nez à 50°, puis la ressource à 2 g. Ne poussez pas avant l'anneau.
+4. **Les virages** au-dessus de Mach 1,5 : engagez le roulis doucement. Les commandes tournent la navette autour de sa trajectoire, et le lacet n'a que
+   ses propulseurs pour suivre ; plus d'un degré et demi de dérapage à Mach 5, elle se brise.
+5. **La finale** : l'anneau descend jusqu'à l'arrondi ; le train sort seul (ou à la touche **G**, si vous avez coupé le train automatique).
+
+*(Volée à la main par `tests/shuttle-hand.test.ts` — la montée jusqu'à l'orbite, le retour jusqu'à l'arrêt — et dans la page par l'e2e `shuttle-hand`.)*
+
+![Le demi-tour et la finale, vus du siège : l'anneau dans la vitre](progress/navette/n28-main.jpg)
+
+**Lire ses écrans** : les calculateurs changent de page tout seuls (jouée par `shuttle-climb-screens.e2e`).
+
+| Page (mode) | Quand | Ce qu'on y lit |
+|---|---|---|
+| **LAUNCH TRAJ** (101) | sur le pas | le compte, l'orbite demandée |
+| **ASCENT TRAJ 1** (102) | sous les boosters | hauteur contre vitesse au sol ; le triangle est la navette, les deux ronds l'endroit où elle sera dans 15 et 30 s |
+| **ASCENT TRAJ 2** (103) | sur les moteurs seuls | hauteur contre vitesse inertielle ; le trait plein est le chemin prévu par le guidage, son rond l'extinction |
+| **RTLS TRAJ** (601, 602) | retour à Kennedy | vitesse vers la piste contre distance : l'extinction vient quand le triangle touche la ligne |
+
+Le tireté des pages 101 à 103 est une montée de référence de la NASA, plein est : la vôtre passe un peu plus bas vers la fin, c'est normal. À droite :
+poussée, ergols restants, temps avant la séparation ou l'extinction, abandons encore possibles (une étoile). Les écrans de vol disent « DAP Auto » tant que
+le guidage vole, « CSS » quand vous tenez le manche ; les moteurs restent « Auto » dans les deux cas.
+
+![Les pages de la montée et du retour, et l'écran de vol](progress/navette/n9-ecrans-montee.jpg)
+
+**Par `__bh`** : `__bh.game.pad("place", { pad: "lc39a" })`, puis `__bh.game.pad("start", { from: 155 })` ; `__bh.game.pad()` donne l'état.
+
+![La navette sur le pas de tir 39A](progress/navette/n5-jour.jpg)
+
+![Le décollage de nuit, vu du château d'eau](progress/navette/n6c-nuit.jpg)
+
 ## Leçon 11 — L'Endurance, l'anneau, Gargantua
 
 - **L'Endurance** (900 t, 0,24 g, 1,5 g de limite) ne se pose pas, ne rentre pas, tourne lentement. **⇧[ ⇧]**
@@ -483,17 +899,19 @@ chance sur trois de rester à 50 %), propulseur RCS bloqué (isoler le quad), gy
 
 ## Leçon 13 — S'entraîner avec l'école spatiale
 
-Tab maintenu › École et défis › **École de vol** : **quinze leçons**, chacune avec sa mise en place : 1 l'attitude et
+Tab maintenu › École et défis › **École de vol** : **vingt leçons**, chacune avec sa mise en place : 1 l'attitude et
 le RCS · 2 les maintiens et le SAS · 3 monter et descendre · 4 circulariser et Hohmann · 5 le changement de plan ·
 6 le rendez-vous · 7 l'amarrage à la main · 8 la désorbitation et la rentrée · 9 le plané et la piste (Ranger) ·
 10 la descente lunaire avec le LPD (Lander) · 11 le décollage et l'ascension · 12 l'amarrage à l'Endurance en vrille ·
-13 l'assistance gravitationnelle · 14 voler près de Gargantua · 15 les urgences. Modes **Guidé** (TARS vole ses étapes
+13 l'assistance gravitationnelle · 14 voler près de Gargantua · 15 les urgences ; et cinq pour la **navette** : 16 en orbite (la soute,
+les moteurs orbitaux) · 17 le décollage · 18 vers la station · 19 Hubble et le bras · 20 l'atterrissage. Modes **Guidé** (TARS vole ses étapes
 puis vous laisse les vôtres), **Démonstration** (TARS vole tout), **Essai** (vous seul) ; une étape est réussie quand
 ce qu'elle demande tient un instant, et une note sur 20 conclut.
 
 **Par `__bh`** : `__bh.flight.school.space(id, mode)` — id `"attitude"`, `"holds"`, `"orbit-basics"`, `"hohmann"`,
 `"plane"`, `"rendezvous"`, `"docking"`, `"entry"`, `"glide"`, `"lunar-descent"`, `"ascent"`, `"endurance-dock"`,
-`"slingshot"`, `"relativity"`, `"emergencies"` ; mode `"guided"`, `"demo"`, `"try"` ; pour suivre l'étape :
+`"slingshot"`, `"relativity"`, `"emergencies"`, `"shuttle-orbit"`, `"shuttle-launch"`, `"shuttle-docking"`, `"shuttle-hubble"`,
+`"shuttle-landing"` ; mode `"guided"`, `"demo"`, `"try"` ; pour suivre l'étape :
 `__bh.camera.spaceCourse` (`step`, `stepT`, `results`, `done`) — `__bh.flight.school.state()` est l'école des avions.
 
 **Progression conseillée** : leçon 1 en Réaliste (pour sentir le vide sans SAS), puis Assisté pour les leçons 2 à 6 ;
@@ -530,7 +948,7 @@ vole pas encore ces recettes).
 
 ## 1. Les appareils
 
-`VesselId = "ranger" | "lander" | "endurance" | "f35" | "a320"` (`src/vessels.ts`). `SPACECRAFT` = les trois premiers,
+`VesselId = "ranger" | "lander" | "endurance" | "shuttle" | "f35" | "a320"` (`src/vessels.ts` ; la navette : §1.0). `SPACECRAFT` = les quatre premiers,
 toujours quelque part dans la flotte ; `isAircraft` = les deux derniers, posés sur une piste quand on les choisit ;
 `isPlane` = le Ranger et les avions (loi avion par défaut, piste). Spécifications : `VesselDef` (`vessels.ts`).
 
@@ -569,6 +987,105 @@ laissait sorti jusqu'à 600 m — `tests/takeoff-flight.test.ts`).
 Départ de la flotte (`src/fleet.ts` `fleetStart`) : l'Endurance en orbite circulaire à 800 km, 40° derrière l'ISS dans
 son plan ; le Lander à 500 km, 25° devant ; le Ranger amarré au port avant de l'Endurance. L'ISS a deux ports
 (IDA-2 Harmony avant, IDA-3 Harmony zénith).
+
+### 1.0 La navette spatiale (étapes N2 à N6b, 25 déc. 2026 ; [plan](PLAN-NAVETTE-HELICOPTERES.md))
+
+- **Montée** (`src/shuttle/ascent.ts` : poussées, masses, traînée, guidage, pur ; `src/shuttle/stack.ts` : ce que le réservoir et les boosters ajoutent en
+  masse, en inertie, en forces ; `src/controller/ascent.ts` : le vol) : la poussée passe par le centre de masse, les tuyères braquent pour cela (12 à 18° entre
+  le nez et la poussée, une fois les boosters partis). Premier étage : le profil de la trajectoire de référence de la NASA ; ensuite, un guidage qui vole la
+  suite en avance toutes les 2 s et se corrige, aplatissement de la Terre compris. Extinction à 110 km sur une orbite « hauteur voulue × 60 km », réservoir largué 18 s
+  après, puis `circularize`. Volé sans écran vers cinq orbites (230 à 550 km, 28,6 à 57°) : la hauteur demandée à 3 km près, 3,0 g et 30 kPa au plus, 1,1 à 2,4 %
+  d'ergols restants. **Estimés** : la portance de la pile, le braquage maximal ; pas de vent dans les masses d'air au-dessus du jeu. **Les
+  abandons** (`src/shuttle/aborts.ts`, `src/controller/aborts.ts`) : un, puis deux moteurs perdus ; la portée du vol plané après deux pannes est mesurée en
+  vol, sur 25 essais vers dix pistes (`GLIDE`). **L'évacuation** : `src/shuttle/bailout.ts`, `src/controller/bailout.ts`. **La traversée** vise la
+  piste la plus proche de sa route une fois la Terre tournée : Istres, Saragosse ou Morón vers le nord, Banjul ou Dakar plein est.
+
+- **Aérodynamique** (`src/shuttle/aero.ts`, `VesselAero.model = "shuttle"`) : les mesures en soufflerie de la NASA (maquette 140A/B, Mach 0,35 à 10,
+  domaine public), relevées page par page dans `scripts/shuttle/wind-tunnel.txt`, mises en tables par `scripts/build-shuttle-aero.ts`
+  (`aero-data.ts`). Au-dessus de Mach 10, les coefficients ne changent plus. Les élevons et le volet de corps équilibrent le tangage à chaque pas ;
+  le moment des gouvernes n'est pas compté dans les forces, il est donné au pilote comme autorité. Finesse : 1,08 à 40° en hypersonique, 1,9 à Mach 2,5,
+  4,7 au mieux en subsonique. **Estimés, faute de mesure lue** : traînée du train (0,02), amortissements au-dessus de Mach 1, effet de l'aérofrein
+  au-dessus de Mach 2, portance au-delà de l'incidence des essais (22° sous Mach 1,2, 29° sous Mach 3,5), effet de sol (images de Prandtl) ;
+  la viscosité à très haute altitude (au-dessus de 80 km) n'est pas comptée.
+- **Inerties** (NASA TP-1011) : 1,03, 7,82 et 8,02 millions de kg·m² en roulis, tangage et lacet, pour 83 t.
+- **Gouvernes et parachute** (`src/shuttle/flight.ts`) : aérofrein à la vitesse de son vérin, volet de corps en rentrée, parachute
+  `stowed → mortar → reefed → full → gone` (sorti sous 230 kt, seul sous 195 kt, largué à 60 kt).
+- **Rentrée** (`src/shuttle/entry-guidance.ts`, `entry-law.ts`), sur la Terre : les équations du vrai guidage (NASA TM-81093) — un profil de
+  traînée contre la vitesse (température, plané d'équilibre, traînée constante, transition) dont l'intégrale est la distance restante ;
+  l'inclinaison suit la traînée, son côté change au-delà d'un écart de cap ; un cycle de 1,92 s, sur le fil principal. L'incidence suit la
+  vitesse. La désorbitation (`planShuttleDeorbit`, dans le worker) vole le profil nominal jusqu'à la zone terminale : 1,5° de pente à 122 km,
+  périapside à 20 km au plus. Toutes les 10 s, le worker prédit la suite pour la carte et le tableau. Non repris : la modulation de l'incidence.
+  Ailleurs que sur la Terre, elle vole les lois du Ranger.
+- **Guidage terminal** (`src/shuttle/taem.ts`) : acquisition, cône d'alignement, finale à 20°, puis `landingProfile` avec `SHUTTLE_LANDING`. Quatre chemins
+  (deux côtés, avec ou sans un tour de plus) ; il prend celui que l'énergie permet, entre le meilleur plané et l'aérofrein sorti en grand. Trop
+  d'énergie pour un chemin, pas assez pour le suivant : un **virage en S**. Plus assez pour aucun tour : tout droit dans l'axe, 28° de pente, aérofrein sorti.
+  Grille de 224 départs (vent, écarts) : 219 posés ; les cinq autres sont partis trop court.
+- **Piste éclairée** (`src/shuttle/runway-lights.ts`, pur ; `src/controller/shuttlerunway.ts`), aux chiffres de la fiche NASA « Landing the Space Shuttle Orbiter at
+  KSC » : huit projecteurs au xénon en deux groupes, au bout qui reste derrière la navette ; PAPI à 2 286 et 1 981 m avant le seuil ; barre de 24 lampes
+  rouges à 671 m après, trois blanches 152 m plus près. Pour toute piste d'au moins 2 400 m sur 40 où la navette descend : Kennedy, Edwards, les pistes d'abandon.
+  Le bout est choisi par la route, puis gardé au sol. Places hors des chiffres de la fiche (écart au bord, côté gauche, hauteurs) : estimées.
+- **Finale au HUD et sur la carte** (`src/controller/lowthrust.ts` `finalShape`) : ses propres pentes (`shuttleProfile`), en automatique comme à la main ; les repères de la
+  carte d'approche (PU, TD…), tracés pour le Ranger, ne lui sont pas montrés.
+- **Annonces** (`src/game/callouts.ts`) : son enveloppe de descente, 1,4 fois le plus grand taux de huit atterrissages automatiques. Indicatif radio : Atlantis.
+- **Effets de l'atterrissage** (`src/shuttle/effects.ts`) : fumée des pneus à la mise en rotation, tourbillons aux bouts d'ailes en air humide, eau soulevée
+  sur piste mouillée, souffle des APU au pied de la dérive sous 30 m/s.
+- **Commandes propres** (`src/controller/shuttle.ts`) : portes de soute et parachute, les mêmes pour la roue, la touche **P**, `__bh` et TARS.
+- **Propulsion** (`src/shuttle/propulsion.ts`, `rcs-data.ts`, pur ; `src/controller/shuttleprop.ts`), avec le moteur « équipage » (le moteur « cinéma » garde
+  sa poussée de fiction) : forces, places et tables de choix des 44 propulseurs relevées dans NASA CR (NTRS 19790003966) ; une commande allume ses jets, et
+  ce qu'ils font tourner de trop est arrêté par ceux de rotation ; ce qu'ils poussent de trop reste. Écart aux tables de la NASA : au plus 0,5 %. OMS :
+  2 × 26,7 kN, Isp 313 s, tout ou rien. Réservoirs : 5 666 kg par nacelle OMS, 1 083 kg par module RCS ; débit de chaque jet pris là où ses vannes mènent ; hélium
+  fermé, 22 % du réservoir sortent encore. Visée d'une poussée : la poussée sur la direction, pas le nez (`pilot.ts` `aim`).
+- **Attitude en l'air** : les élevons (et la dérive sous Mach 3,5) d'abord, les propulseurs arrière pour le reste : roulis jusqu'à 10 lb/ft², tangage
+  jusqu'à 40, lacet jusqu'à Mach 1, 4 par côté au plus. Seuils : 0,2°/s et 0,5° de lacet. En automatique, le roulis se fait autour de la
+  trajectoire et n'accélère pas plus que le lacet ne peut suivre : sinon, à Mach 3,5, le dérapage gagnait et la navette se brisait. Consommation d'un retour, de l'orbite à l'arrêt : 1 540 et 1 560 kg des
+  2 165 kg arrière en automatique, 1 720 à la main (`tests/shuttle-return.test.ts` ; non comparée à celle d'un vol réel). **Simplifié** : gains fixes (LO GAIN vole comme AUTO), pas de couplage aileron-lacet.
+- **Mesuré par les tests** : 24 désorbitations de 250 à 440 km (deux pistes) toutes amenées à la zone terminale (90 à 97 km) ; quatre
+  retours complets de l'orbite à l'arrêt (deux automatiques et un à la main en simulation, un dans le jeu) ; six planés (cinq à Edwards, un au KSC), toucher entre 0,5 et 1,6 m/s, à moins de 15 m de l'axe, moins de 2,5 g.
+- **Poste de pilotage** (`src/shuttle/deck.ts`, `deckgame.ts`, `du/`) : 872 commandes, 11 écrans, la visée tête haute. Reliés au jeu : train, parachute,
+  aérofrein, modes AUTO et CSS, portes de soute, alarme générale, éclairage, écrans et claviers, vannes, armement des OMS, pilote orbital, jets de lacet
+  et les systèmes (`shuttleWired` : 540). Les autres bougent, et
+  l'infobulle dit « Son système n'est pas encore simulé ». Les positions gravées restent en anglais, comme sur les panneaux.
+- **Systèmes** (`src/shuttle/systems.ts`, pur ; `src/controller/orbiter.ts`), aux chiffres du *Shuttle Crew Operations Manual* :
+  - Électricité : trois piles de 12 kW au plus, 33,5 V moins 0,5 V par kW ; trois bus principaux couplables, trois alternatifs ; 14 kW en orbite, 16 à 21 en montée
+    selon ce qui est allumé ; cinq paires de réservoirs (1 770 kg d'oxygène, 208 kg d'hydrogène), deux semaines. Les écrans, les pompes et les ventilateurs
+    meurent avec leur bus ; sans aucun bus, plus de propulseurs.
+  - Hydraulique : 147 kg d'hydrazine et 64 kg d'eau par APU, 103 % ou 113 % de vitesse, coupure à 129 % ; circuit bon au-dessus de 2 400 psi.
+  - Chaleur : radiateurs 17,9 kW soute ouverte ; évaporateur 8,8 kW, plus 34 en forte charge, au-dessus de 30,5 km ; ammoniac 33 kW sous 36,5 km.
+  - Cabine : 14,7 psi dont 3,2 d'oxygène, deux régulateurs de 34 kg/h.
+  - Calculateurs (`src/shuttle/computers.ts`, pur, d'après le manuel de formation TD0292 de la NASA) : quatre primaires et un secours ; quatre chaînes, chacune une
+    rampe de propulseurs de chaque module (`shuttleprop.ts` `live`) ; vote à trois au moins, matrice 5 × 5, croix et « POLL FAIL » sur un écran sans calculateur ; secours
+    engagé par le manche si sa sortie est sur BACKUP ; les baies 1, 2 et 3 portent les calculateurs 1 et 4, 2 et 5, 3. Sans calculateur : aucune gouverne, aucun
+    propulseur, les moteurs principaux restent à leur régime. **Simplifié** : les verniers suivent la troisième chaîne ; le secours garde le guidage et l'atterrissage
+    automatiques ; un chargement dure 40 s ; les largages se font aussi sans calculateur ; une chaîne perdue ne touche ni les moteurs principaux ni les vannes.
+  - Moteurs principaux : un moteur s'arrête si ses deux contrôleurs, ses deux vannes d'hélium ou une de ses prévannes sont coupés.
+  - **Simplifié ou estimé** : les constantes de temps thermiques, le débit d'une fuite, l'autorité des gouvernes à deux et à un circuit, le bus de chaque pompe ;
+    un réchauffeur garde sa pièce chaude ou non ; le blocage hydraulique des moteurs principaux, la température des ergols
+    et la sortie du train aux pyrotechniques ne sont pas simulés.
+- **Pas de tir** (`src/launch/`, réutilisable pour d'autres lanceurs ; `src/controller/launchpad.ts`) : 39A et 39B aux cotes de la NASA, le sol pris au
+  lidar. `layout.ts` tient les places et la butte, `parts.ts` les pièces et leurs articulations, `sites.ts` les lieux, `sequence.ts` le compte (`SHUTTLE_COUNT`)
+  et la durée de chaque mouvement (`PAD_TIMES`) ; `scripts/build-launch-pad.ts` fabrique les maillages. Sur ses plots, l'origine de l'orbiteur est à 33,9 m
+  au-dessus de la plate-forme, 47,96 m au-dessus de la mer. Un appareil quitté sur le pas y reste. **Simplifié** : les tours ne sont pas des obstacles, le sol
+  autour n'est pas éclairé par les projecteurs, le pas ne fait pas encore de bruit.
+- **La fenêtre de tir vers l'ISS** (N15, 26 déc. 2026) : `launch/window.ts` (les passages du pas dans le plan de la station, vers le nord-est, sur six jours ; le premier où
+  elle est de 5 à 150° devant), `controller/launchpad.ts` (`padWindow`, `windowStep`), `controller/ascent.ts` `stationPlane` (son plan, et l'altitude pour la rattraper en neuf tours
+  environ). Écart au plan mesuré après l'extinction : 0,05°. **Le rendez-vous** (`system/iss-plan.ts`) : un transfert d'un demi-tour dans le plan de l'appareil,
+  la correction de plan à part, un quart de tour avant l'arrivée ; l'attente suivie sur l'orbite réellement volée (`mean-orbit.ts`). Pour tous les vaisseaux.
+  **Les propulseurs arrière sur les réservoirs orbitaux** (`controller/orbiter.ts` `interconnect`) : le mécanicien de bord ouvre les vannes en orbite tant qu'il
+  reste 170 m/s pour rentrer, et les referme avant la désorbitation. **Simplifié** : pas de report météo, pas de fenêtre vers le sud-est.
+- **L'amarrage à l'ISS** (N12, 26 déc. 2026) : `shuttle/rendezvous.ts` (l'approche de la NASA : 183 m dessous, un tour complet, le quart de tour à deux
+  fois l'allure de l'orbite, l'axe), `controller/docking.ts` `shuttleRendezvous`, `docking-guidance.ts` (3 cm/s au contact, contre 8 pour les autres). Son port
+  [0 ; 4,72 ; 8,9] regarde le haut de la soute. Propulseurs par impulsions, 0,3° de jeu en attitude, LOW Z sous 76 m : ≈ 720 kg dépensés depuis 420 m. Rien ne
+  s'accroche soute fermée, et la soute ne se ferme pas amarrée. Le roulis du contact est gardé par les crochets (corrigé pour tout port porté sur le dos : la
+  navette, le Lander). Page SPEC 33 `shuttle/du/relnav.ts`, projecteurs `shuttle/baylights.ts`, anneau de la maison (`shuttle/ods-ring`, sort en 25 s).
+  **Simplifié** : pas de soufflage réel des jets sur la station, ni d'amortissement de l'anneau après la capture (crochets immédiats).
+- **Ce qu'on voit et entend** (N13, 26 déc. 2026) : à la rentrée, le nez et les bords d'attaque rougeoient (≈ 1 750 K), le ventre à peine, l'onde de choc colle aux
+  tuiles. On entend le bras, la soute, les APU (une minute encore après l'arrêt des roues), le train, le parachute, les verrous.
+- **Le bras et Hubble** (N11, 26 déc. 2026) : `shuttle/arm.ts` (six articulations aux cotes du manuel d'équipage : 6,24 m, 6,25 m, 0,87 m, 1,85 m ;
+  sa cinématique inverse exacte), `shuttle/armdrive.ts` (alimentation, freins, mâts, berceaux, collet, verrous, séquences), `shuttle/payload.ts` (Hubble,
+  son berceau, ce que le bras ne doit pas toucher), `controller/arm.ts` (le vol). Vitesses du manuel, le tiers en charge. Il garde 12 cm avec la cabine, les
+  portes, la dérive, les moteurs et les panneaux solaires de Hubble. Hubble lâché suit sa propre orbite ; tenu ou posé, ses 11 110 kg et ses inerties
+  sont dans le vol. **Simplifié** : bras rigide (le vrai oscille de quelques centimètres), pas de choc si l'on pousse la navette dans Hubble, pas de réchauffeurs ni de largage
+  d'urgence, pas de page SPEC 94.
 
 ### 1.1 Moteur et ergols
 
@@ -703,7 +1220,7 @@ précision. F1–F4 : vaisseau, à pied, caméra libre, photo.
 | Anneau de l'Endurance −1/+1 tr/min | ⇧[ / ⇧] |
 | Appareil précédent / suivant | [ / ] |
 | Mode de vol dans l'air (rocket ↔ plane ↔ sf) · antigravité | F · ⇧F |
-| Volets · aérofrein | P · ⇧P |
+| Volets (navette : parachute de freinage) · aérofrein | P · ⇧P |
 | Autopilote assisté (le pilote suit la consigne) | **⇧F4** |
 | **Tout relâcher** (mission, maintien, autopilote) | **Retour arrière** (Échap ouvre le menu pause) |
 | Scanner (depuis le 18 déc. 2026, PLAN-SCANNER-AAA) : appui court, une onde ; deux appuis, le scan tenu ; maintenu, la roue des modes. En mode **espace** : l'orbite volée autour du corps (la même conique que le HUD, sa partie cachée par le corps atténuée), le prograde, la sphère d'influence d'un corps qu'on approche, et près de Gargantua les anneaux de l'ombre, de l'ISCO, de 10 M et 20 M. Il ne touche à rien du vol ; Retour arrière l'éteint | ⇧@ (la touche à gauche du 1 sur un Mac) |
@@ -929,6 +1446,9 @@ station enclenché à 2× ; le couloir d'amarrage en est exempté. Note sur 20 (
 | Ranger | 4 | 60 kWh | 4 kW | 2,6 / 6 kW | 40 kg | 14 j |
 | Lander | 2 | 120 kWh | 1,6 kW | 2 / 9 kW | 20 kg | 10 j |
 | Endurance | 12 | 2 MWh | 40 kW | 25 / 60 kW | 8 t | 730 j |
+
+La navette a ses propres systèmes (§1.0, « Systèmes ») et ses propres pannes : pile à combustible, APU, pompe de fréon, fuite de la cabine, feu d'une baie, plus
+le court-circuit, l'épurateur, le propulseur bloqué et la centrale inertielle.
 
 O₂ : 0,84 kg par personne et par jour. Pannes (`settings.spaceFailures`, défaut `off` ; par heure : rare 0,05,
 realistic 0,3, hard 1,5 ; tirage avec graine) : moteur (poussée 0 ; rallumage : 1 chance sur 3 de rester à 50 %), RCS

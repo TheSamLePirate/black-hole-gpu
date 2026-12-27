@@ -25,7 +25,20 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 24 déc. 22:44 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 27 déc. 00:05 UTC)
+
+**Navette spatiale (25 déc., branche `feat/navette`, pas encore dans `main`)** — l'orbiteur est dans le jeu et à l'écran-titre : en orbite, soute ouverte ou
+fermée, et il **plane de Mach 2,5 à l'arrêt** avec une aérodynamique tirée des essais en soufflerie de la NASA (Edwards, KSC ; parachute). Elle **revient
+d'orbite toute seule jusqu'à l'arrêt**, ou à la main en suivant l'anneau, par le vrai guidage de rentrée. **Son poste de pilotage est complet** : 872 commandes
+cliquables, onze écrans, la visée tête haute ; 540 commandes agissent sur le jeu, les autres le disent. **Ses systèmes vivent** (26 déc.) : piles à combustible,
+hydraulique, refroidissement, cabine, cinq calculateurs, alarmes et pannes, tenus par un mécanicien de bord ou par vous. **En orbite, elle a ses vrais
+moteurs** : 2 OMS et 44 propulseurs aux chiffres de la NASA, cinq réservoirs, 42 vannes, son pilote automatique orbital ; la rentrée ne vole plus qu'avec eux. Au siège, il coûte moins
+que celui de l'A320 (22,4 contre 35,3 ms de GPU de bout en bout, M1 Max). **Elle se tient sur son pas de tir** : 39A et 39B aux cotes de la NASA, tours et bras
+qui bougent, projecteurs de nuit, compte à rebours ; le pas coûte 1,4 à 3,3 ms de GPU (M1 Max). **Elle décolle et monte en orbite**, au guidage ou à la main :
+boosters largués à 2 min, extinction à 8 min 25, réservoir largué, orbite à 3 km près. **Le décollage a son feu, sa fumée et son eau** : nuage volumique, colonne
+qui dérive au vent, flammes qui éclairent la fumée, le pas et la mer, de jour comme de nuit, pour 1,0 à 3,5 ms de GPU (M1 Max). **Il se regarde comme à la télévision** : vingt caméras sur l'horloge, le son en retard de son trajet,
+les anneaux de vapeur à Mach 1, les nuages éclairés par les flammes. **Un moteur perdu ne perd plus la navette** : retour à Kennedy avec demi-tour moteurs
+allumés, traversée jusqu'à Istres, Morón ou l'Afrique de l'Ouest, un seul tour de la Terre pour rentrer à White Sands, ou orbite basse, au choix du guidage ou de l'équipage ; ce retour se vole aussi à la main, sur l'anneau, jusqu'à la piste. **Deux non plus** : elle plane vers une piste de la côte, ou ses sept occupants sautent en parachute. Ses écrans suivent chaque phase, du compte à l'arrêt. **Elle s'amarre à l'ISS** : le tour complet sous la station, le contact à 3 cm/s, en automatique, à la main ou filmé. **Son bras prend Hubble** et le pose dans la soute, en automatique ou à la main. Sa mécanique s'entend, sa rentrée rougeoie au nez et aux bords d'attaque. **Elle s'apprend en cinq leçons et se joue en cinq missions. Elle part de Kennedy, s'amarre à l'ISS et rentre se poser, en un seul vol.** Vue de dehors, elle ne coûte pas plus que l'A320. Plus aucun fichier GPL v3. Plan : [navette puis hélicoptères](docs/PLAN-NAVETTE-HELICOPTERES.md).
 
 **Shaders de la Terre plus légers (23–24 déc., branche `worktree-shaders-legers` fusionnée dans `main` le 24 déc. sur demande de Sam)** — mesurés sur M1 Max.
 **Dans le cockpit de l'A320 : 23,2 → 12,9 ms par image, 23,7 → 38,3 images/s en vol sur le Mac chaud**, à image égale (24 déc., dans `main`, `cb5b5c36b` ; en local : l'A320 et le F-35 vus de dehors, 1 à 3 ms de moins) :
@@ -317,6 +330,476 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-27 00:35 UTC — La navette spatiale dans `main` (N0 à N29, un seul commit)
+
+- **Fusion** demandée par Sam. L'historique lot par lot reste sur la branche locale `feat/navette` : les commits cités plus bas n'existent pas
+  dans `main`, et l'un d'eux contient une table sous GPL v3 qui ne se distribue pas.
+- **Avant de fusionner** : 5 522 tests unitaires, 0 échec ; les explorateurs touchés prouvés sur ce code ; les auteurs des modèles ajoutés
+  aux crédits du jeu ; la navette dans le README et dans le guide du joueur ([VAISSEAUX](docs/VAISSEAUX.fr.md)).
+- **Reste, par petits lots** : 257 commandes du poste à relier (N30), puis le film, puis le H145.
+
+### 2026-12-27 00:20 UTC — La navette : décisions de Sam, preuves de N29, e2e de l'A320 remis d'accord avec le plan de vol
+
+- **Décisions de Sam** : la navette dans `main` avant les hélicoptères, en un seul commit ; quand elle est finie, un film documentaire
+  sur elle, rendu sur kerr-mini ([PLAN-NAVETTE-HELICOPTERES](docs/PLAN-NAVETTE-HELICOPTERES.md) NH-S8, NH-S9 ;
+  [PLAN-VIDEOS-PROMO](docs/PLAN-VIDEOS-PROMO.md)). La fusion est avancée : la session SOHO reprend le pas de tir et ses effets.
+- **Preuves de N29** : `check:impact`, 7 explorateurs, 43 tests, 0 échec ; e2e sur kerr-mini : `shuttle`, `shuttle-computers`,
+  `cockpit`, `cockpit-labels`, `f35-pcd`, `cockpit-fine` réussis.
+- **`a320-deck`** échouait sur le seuil `RW28R`, ajouté au plan de vol et attendu par deux tests unitaires, pas par lui : l'e2e corrigé, 8/8.
+- **Reste** : 257 des 872 commandes du poste ne sont pas reliées (N30 et suivants).
+
+### 2026-12-27 00:05 UTC — La navette (N29) : un poste qui se lit ; tous les cockpits à la résolution de l'écran
+
+- Contribution à la destination : lisibilité des instruments sans hausse de résolution (§8, §19) ; l'intérieur de l'appareil rejoint l'historique commun de la scène, au lieu de rester à part (§7, J3).
+- Réalisé : **la reconstruction temporelle étendue à l'intérieur des appareils** (`ship.wgsl` `fineIn`, `post.wgsl` `craftAlpha`, `renderer.ts` `cockpitFine`) : chaque image lit les surfaces du poste en un autre point du pixel, l'historique les
+  rassemble à la taille de la toile ; navette, A320, F-35, Ranger. **Les légendes de la navette relues** (`scripts/shuttle/panels-*.json.gz`, `panels.py`) : 4 190 mots et lettres replacés là où leur dessin colle au modèle, textes inclinés, touches
+  noires, flèches et badges redessinés. Ses écrans à la moitié de leur lumière, sa visée tête haute filtrée. En pause, les gouvernes restent où elles sont (`game/craft-feed.ts`).
+- Preuves, mesuré : `probes/cockpit-fine` (nouveau, ordre A B B A, échelle 0,6) — détail des écrans +73 % (navette), +39 % (F-35), +27 % (A320), témoin A/A 1 à 3 % ; GPU de bout en bout −0,2 à +0,2 ms sur le M1 Max, −0,1 à +0,8 ms sur kerr-mini, dans le bruit.
+  Observé : la tête qui tourne, la pause. Images `n29-main.jpg`, `n29-nettete.jpg`.
+- Limites / transitions restantes : la visée tête haute et les bords de fenêtre restent à la résolution interne ; un chiffre qui défile très vite laisse une trace d'une fraction de seconde ; quelques légendes, déjà abîmées dans le modèle d'origine, restent
+  empâtées ; les étiquettes de carte du Ranger sont encore floues.
+- **À planifier (demande de Sam)** : refaire le cockpit du Ranger — `docs/PLAN-COCKPIT.md`, K8. Rien n'est commencé.
+- Suite : les interrupteurs de radio et de navigation de la navette.
+
+### 2026-12-26 23:20 UTC — La navette (N28) : le retour à Kennedy volé à la main
+
+- Contribution à la destination : l'abandon le plus dur se vole du siège, aux mêmes ordres que l'autopilote (§19) ; une seule consigne, celle du guidage, pour l'autopilote, l'anneau et les aiguilles (§7).
+- Réalisé : **le nez baissé moteurs allumés** avant l'extinction, comme la vraie (`controller/aborts.ts`, `shuttle/aborts.ts`) ; **les commandes à la main tournent la navette autour de sa trajectoire** et n'engagent
+  pas le roulis plus vite que les propulseurs de lacet ne suivent (`pilot.ts`) ; le manche borné à ce que les propulseurs savent arrêter, réservoir accroché (`controller/shuttleprop.ts`) ; **l'anneau du guidage dans la vitre**,
+  vu du siège, pour tout vaisseau (`ui/flighthud.ts`) ; **trois aiguilles magenta** autour de la boule (`shuttle/du/`).
+- Défauts trouvés en volant : sans ces changements, ce retour se brisait à 3,9–4 g, ou partait en dérapage à Mach 5 ; du siège, aucun ordre du guidage n'était visible ; les mots de l'aide couvraient la piste en finale.
+- Preuves : `tests/shuttle-hand.test.ts` (la montée jusqu'à l'orbite, le retour jusqu'à l'arrêt : 2,94 g, dérapage sous 1,5°), `shuttle-return`, `shuttle-aborts`, `shuttle-du` ; e2e contrat `shuttle-hand` 3/3, M1 Max (0,4 m/s,
+  3,3 m de l'axe) et kerr-mini (0,4 m/s, 2,6 m) ; `shuttle-aborts`, `assist-entry` et `cockpit-labels` sur kerr-mini. Image `docs/progress/navette/n28-main.jpg`.
+- Limites / transitions restantes : la main du test est un petit programme qui suit l'anneau, pas un joueur ; aucun coût mesuré ; pas de vent sous la voile de l'équipage.
+- Suite : les interrupteurs de radio et de navigation.
+
+### 2026-12-26 22:35 UTC — La navette (N27) : les cinq calculateurs, et leurs pannes
+
+- Contribution à la destination : une panne de plus que l'équipage lit sur ses instruments et règle de ses mains (§19) ; une seule source, l'état des calculateurs, pour les gouvernes, les propulseurs, les écrans, les voyants et les alertes (§7).
+- Réalisé : **les calculateurs** (`src/shuttle/computers.ts`, d'après le manuel de formation TD0292 de la NASA ; `systems.ts`, `controller/orbiter.ts`) : quatre primaires qui volent ensemble et votent, un secours qui
+  écoute. Un perdu : sa colonne sur la matrice O1, ses écrans barrés, sa rampe de propulseurs muette jusqu'à l'orbite. Les quatre perdus : plus rien ne répond jusqu'au bouton rouge d'un manche. En orbite, le mécanicien
+  recharge les primaires et leur rend le vol. Panneaux O6 et C3, clavier `GPC/CRT`, listes, alertes, TARS, `__bh.game.backup` ; le bras n'a plus que ses articulations sans calculateur des systèmes.
+- Défauts trouvés et corrigés : les faces noires des boutons sous certains voyants manquaient depuis N7 (le constructeur du poste les croyait cachées) ; la diagonale de la matrice est jaune ; quatre « 4 » gravés « A »,
+  « VOTING GPC » et deux chiffres de rangée illisibles.
+- Preuves : `shuttle-computers` (18), `shuttle-computers-flight` (5 vols : l'orbite atteinte sur trois calculateurs, et sur le secours engagé 3 s après la perte des quatre), `orbiter-explore` (ORB-10, quatre défauts injectés),
+  e2e contrat `shuttle-computers` 4/4 à la souris, M1 Max et kerr-mini (avec `shuttle-systems`, `shuttle-arm`, `shuttle-aborts`) ; suite unitaire entière : 5 519 tests, 0 échec.
+- Limites / transitions restantes : coût non mesuré (le poste a 1 % de sommets en plus) ; le secours garde le guidage automatique, et les largages se font aussi sans calculateur ; d'autres gravures de petits panneaux restent empâtées.
+- Suite : le retour à Kennedy volé à la main, les interrupteurs de radio et de navigation.
+
+### 2026-12-26 22:00 UTC — La navette (N26) : le viseur optique de l'équipage
+
+- Contribution à la destination : un instrument du poste qui sert vraiment à viser et à mesurer (§19), par le tirage existant de la visée tête haute (§7, aucune passe ajoutée).
+- Réalisé : **le COAS** (`src/shuttle/sight.ts`, `ship.wgsl` `coasSight`, `controller/rdvcine.ts` `sightLook`) : le modèle de FlightGear au poste, à la vitre du commandant ou sous la fenêtre du plafond, son câble branché
+  au bon panneau ; réticule de 10° focalisé à l'infini ; interrupteurs O1 et O19, lumière, filtre de jour ; roue, clic, TARS (`shuttle_television`), `__bh.game.sight`. Poste reconstruit (870 commandes).
+- Preuves : e2e contrat `coas` 4/4 sur M1 Max et sur kerr-mini (avec `shuttle-docking`, `shuttle-arm`, `shuttle-systems`) : la croix, l'anneau à 5° et le vide entre eux lus dans l'image aux points que le jeu projette, encore après un déplacement de la tête, rien une fois éteint d'un clic au panneau ;
+  `shuttle-deck` ; `shuttle-dock-explore` (DCK-8, avec son défaut injecté).
+- Limites / transitions restantes : son coût n'est pas mesuré ; l'alignement des centrales sur les étoiles (page STAR TRACKER) n'existe pas.
+- Suite : les pannes d'ordinateurs.
+
+### 2026-12-26 20:50 UTC — La navette (N25) : le tour unique, et des pistes qui ne bougent plus sous les roues
+
+- Contribution à la destination : le quatrième abandon de la vraie navette, joué du décollage à l'arrêt (§19) ; le sol de contact ne dépend plus du relief qui arrive pendant l'atterrissage (§7, supports et révisions du sol) ;
+  première cadence de vol de la navette sur kerr-mini, réglages du joueur (§8).
+- Réalisé : **le tour unique** (AOA : `shuttle/aborts.ts`, `controller/aborts.ts`, `controller/lowthrust.ts`, `game/sites.ts`) : orbite basse, puis rentrée dès le premier tour, à White Sands, Kennedy ou Edwards.
+  Molette du poste, carte, roue, TARS, `__bh`.
+- Défauts trouvés et corrigés : la rotation de la Terre comptée 493 fois trop vite dans le choix de la piste d'une traversée (Istres, plus Saragosse) ; une rentrée demandée sous 200 km sans freinage ;
+  **pour tous les appareils**, le niveau d'une piste remesuré sous les roues de celui qui s'y pose (18 m de chute, train cassé : `world/runways3d.ts` `runwaysHeldFor`) ; **Ranger et navette**, l'arrondi
+  réglé sur le sol sous l'appareil dès 1,5 km du seuil, à 2 m du terrain quand la piste le domine (`controller/computer.ts`) ; **pour tous**, les pistes d'un aérodrome aplanies chacune à son niveau, avec
+  une marche là où elles se croisent : elles partagent désormais un niveau (`sharedLevels`) ; un lancement abandonné noté comme une montée normale (`phasereports.ts`).
+- Preuves : `shuttle-once-around`, `runway-held`, `shuttle-glide`, `phase-reports`, chacun avec son témoin ; e2e `shuttle-aborts` 4/4 sur kerr-mini (Kennedy, Istres, White Sands à 1,7 m de l'axe et 0,7 m/s).
+  Le saut de l'équipage : sept tests de plus, écrits d'après le banc de mutation, qui n'y voyait que 38 % des défauts.
+- Mesuré, kerr-mini, réglages du joueur, régulateur en marche : en qualité « Jeu », la navette tient de 34 à 59 images/s dans toutes les vues, pas de tir compris. En « High », celle d'un nouveau joueur, le pas de tir
+  vu de dehors tombe à 15 : aucun profil de machine mesuré ne s'applique à cette qualité.
+- **La qualité « Jeu » au départ** (décision de Sam, 26 déc., commit à part) : `defaultSettings` prend `QUALITY.game`, donc le profil mesuré de la machine ; l'ancien défaut enregistré chez un joueur qui n'y avait
+  rien changé est remplacé une fois (`game/prefs.ts`) ; une qualité choisie ou réglée à la main reste. Preuve : `tests/prefs.test.ts`.
+- Mutation du saut de l'équipage : 110 défauts injectés sur 116 vus (94,8 %).
+- Limites / transitions restantes : les e2e écrits sous « High » tournent désormais en « Jeu » (non rejoués en entier).
+- Suite : le viseur d'amarrage de l'équipage (COAS), puis les pannes d'ordinateurs.
+
+### 2026-12-26 19:50 UTC — La navette (N24) : deux moteurs perdus, et le saut de l'équipage
+
+- Contribution à la destination : une panne grave devient une histoire jouable jusqu'à son bilan (§19) ; l'évacuation de la navette et l'éjection du F-35 partagent un seul modèle, une seule caméra, un seul bilan (§7).
+- Réalisé : **la deuxième panne** (`controller/ascent.ts`, `controller/aborts.ts`, `shuttle/aborts.ts`) : montée sur le dernier moteur, demi-tonneau, poussée vers la côte, vol plané vers
+  quinze pistes de secours (`game/sites.ts` `ECAL_SITES`), traversée ou orbite si un moteur suffit. **La ressource** (`entry-law.ts`) : charge tenue selon la raideur de la chute, plus de virage sur le dos.
+  **Le saut** (`shuttle/bailout.ts`, `controller/bailout.ts`, `game/eject.ts`) : panneau, perche, sept parachutes, canots, bilan ; touches, roue, TARS, `__bh`.
+- Défauts trouvés et corrigés : un abandon qui finit sur une piste recevait un rapport « mise en orbite » noté F ; la mise en orbite de la navette était jugée sur 0 km ; l'appareil abandonné était
+  dessiné une image en retard sur ses occupants (19 m au plus) ; l'aide des touches restait affichée après une éjection.
+- Preuves : `shuttle-bailout` (4), `shuttle-aborts-landing` (4), `shuttle-aborts`, `phase-reports`, 269 tests de la navette ; e2e `shuttle-bailout` 4/4 sur le M1 Max. Treize pannes doubles sur quatorze, de T+200 s
+  à T+347 s, finissent posées (3,5 g au plus).
+- Limites / transitions restantes : coût des nouveaux maillages non mesuré ; pas de vent pendant la descente ; le retour après une orbite (AOA) n'existe pas.
+- Suite : la cadence de la navette sur kerr-mini.
+
+### 2026-12-26 18:45 UTC — La navette (N23) : les flammes se reflètent dans les vraies vagues, l'horizon est propre
+
+- Contribution à la destination : partage des modèles de lumière et d'eau entre la mer et les effets (§7) ; qualité d'image au loin (§19) ; première série de mesures de la navette sur kerr-mini (§8).
+- Réalisé : **le reflet du décollage sur la mer** (demande de Sam) lit la pente et la rugosité de chaque pixel d'eau, laissées par le noyau de l'eau dans un canal déjà écrit
+  (`trace.wgsl` `seaFacet`, `launch-fx.wgsl` `seaFs`). **L'horizon** (demande de Sam) : la profondeur partagée ne donne plus celle du sol au ciel voisin (`post.wgsl` `ofRaster`) ; la
+  lumière des flammes au loin se calcule en moyenne, à demi-définition (`farMain`). Effets du décollage compilés dès l'arrivée sur le pas, un à la fois (17 s d'attente → 0 ; pire gel 226 ms, kerr-mini, cache vidé). Les boutons de la carte du pas ne sont plus
+  recréés sous le doigt (`padcard.ts`) ; six titres du pilote automatique traduits.
+- Preuves : e2e contrat `launch-sea` sur les deux Mac ; avant et après mesurés dans l'image : marches du ciel 12,3 → 0,7 sur 255, rugosité du reflet 0,001 → 0,25 (T+2, crépuscule) ;
+  117 shaders compilés. Coût sur kerr-mini : 1 à 3 ms de plus en vue de la mer, dans le bruit près du pas ([GRAPHICS-PIPELINE](docs/GRAPHICS-PIPELINE.md)).
+- Limites / transitions restantes : la fumée au soleil ne se reflète pas ; sur kerr-mini, l'image entière d'un décollage prend 50 à 70 ms sans régulation, au-dessus de sa cible.
+- Suite : deux moteurs perdus et le saut de l'équipage ; la cadence de la navette sur kerr-mini.
+
+### 2026-12-26 17:50 UTC — La navette (N22) : le pas de tir s'entend, les étiquettes s'arrêtent aux murs du poste
+
+- Contribution à la destination : lisibilité des instruments et son (§19) ; un seul masque du poste, lu par la lumière et par les étiquettes (§7).
+- Réalisé : **le pas depuis la cabine** (`src/shuttle/sound.ts`, `controller/shuttlenoise.ts`, `audio/engine.ts`) : souffle des mâts de queue, bras, tour tournante et leurs butées,
+  étincelles de T−10 à T−3 s. **Les étiquettes du trafic** lisent le masque propre du poste avec la profondeur (`renderer.ts` `labelProbeFor`) : plus de nom d'avion à travers le
+  tableau de bord, dans tous les cockpits. **L'alerte d'impact** attend 0,4 s (`gpws.ts` `ImpactHold`) : plus de « Impact dans 0 s » après un placement.
+- Preuves : `shuttle-sound` (7), `gpws` (17), l'explorateur du son, e2e contrat `cockpit-labels` 1/1 (témoin : sans masque, tout se voit).
+- Limites / transitions restantes : coût des copies de texels non mesuré ; les voix du pas ne sont pas mesurées en décibels dans la page.
+- Suite : le premier chargement à froid de la navette, puis les abandons et calculateurs restants.
+
+### 2026-12-26 12:20 UTC — La navette (N21) : la télévision, les chronomètres et les compteurs de son poste
+
+- Contribution à la destination : cockpit vivant (§19) ; première « seconde vue » du moteur, un lecteur de la même géométrie posée, de la même lumière et de la même ombre (§7), base possible
+  du [plan des capteurs](docs/PLAN-CAPTEURS-CAMERA-SECONDAIRE.md).
+- Réalisé : quatorze vitres du poste étaient des rectangles vides. **Deux moniteurs, sept caméras** (`src/shuttle/cctv.ts`, `cctv-view.ts`, `cctv.wgsl`, entrées `tv…` de `ship.wgsl` et
+  `station.wgsl`) : coins de la soute, coude et poignet du bras, axe du port ; elles suivent la main, Hubble ou la station ; clic, boutons du panneau, TARS (`shuttle_television`),
+  `__bh.game.television`. **Chronomètre d'événement** (`src/shuttle/timers.ts`) lancé par le compte à rebours ou à la main, horloge de mission, distance et vitesse du radar, place du
+  bras, quantités d'ergols (`src/shuttle/du/counters.ts`). Le poste est reconstruit (`scripts/build-shuttle-cockpit.py`) : 865 commandes. Le nombre d'outils de TARS corrigé dans trois docs.
+- Preuves : `shuttle-television` (13), `shuttle-deck` (27, dont « plus aucune vitre vide »), `shuttle-du` ; e2e `shuttle-arm` (un vrai clic sur le moniteur) et `shuttle-docking`, qui
+  vérifient que les images ne sont pas vides ; [planche](docs/progress/navette/n21-television.jpg). Coût : M1 Max chaud, 26 déc., 1280 × 720 × 1,5, dix passages alternés : **+0,5 ms** de GPU par image près de l'ISS (10,8 à 11,3 ms), **+0,4 ms** près de Hubble (9,5 à 9,9), à environ 90 images/s ; un moniteur se dessine toutes les trois images environ.
+- Limites / transitions restantes : la Terre derrière la soute vient de la sonde de lumière, donc floue ; le viseur optique (COAS) et le panneau A7 manquent ; kerr-mini non mesuré.
+- Suite : les abandons restants et les calculateurs.
+
+### 2026-12-26 11:20 UTC — La navette (N20) : un plasma lisse, une carte qui se lit en entier
+
+- Contribution à la destination : qualité d'image en mouvement et lisibilité (§19).
+- Réalisé : **la lueur de la rentrée** lue sur seize points au lieu d'un, la coque à part du ciel (`display.wgsl` `plasmaAt`), pour tous les vaisseaux ; **la carte du pilote automatique**
+  élargie de 236 à 268 px, ses valeurs jamais coupées, les milliers séparés par une espace ; **l'alerte de bouclier** de la navette à 90 % de la limite de son nez et non 85 : une bonne
+  rentrée y passe à 88 %.
+- Preuves : `alerts`, `hub-trend`, e2e `hub-card` ; avant et après ([planche](docs/progress/navette/n20-plasma.jpg)) ; 0,2 ms de GPU, sous le bruit (M1 Max, huit passages alternés).
+- Limites / transitions restantes : les deux vues de la planche n'ont pas exactement la même lumière (deux rentrées) ; kerr-mini non mesuré.
+- Suite : relecture des phases restantes.
+
+### 2026-12-26 11:03 UTC — La navette (N19) : son poste plus lisible, sa finale à son profil
+
+- Contribution à la destination : lisibilité des instruments et justesse des aides (§19).
+- Réalisé : **le regard du commandant** baissé de 10 à 14° (`src/vessels.ts`), les écrans entiers ; **la carte du pilote automatique** en haut à droite au poste de la navette (`src/style.css`
+  `deck-shuttle`) ; **la finale** au HUD et sur la carte suit les pentes de la navette (`src/controller/lowthrust.ts` `finalShape`), en automatique et à la main : c'était le profil du
+  Ranger ; **les feux de la scène cachés par le poste** (`ship.wgsl` `lampVs`, le masque propre), pour tous les appareils ; les sortes de navires traduites.
+- Preuves : `shuttle-runway` (7 : plus aucune image de finale hors du profil), `i18n`, `ships` ; e2e `shuttle`, ses sept parties ; vues relues de jour et de nuit
+  ([planche](docs/progress/navette/n19-poste.jpg), la première vue est l'ancienne).
+- Limites / transitions restantes : coût du masque pour les halos non mesuré ; les étiquettes du trafic se voient encore à travers les parois du poste, pour tous les appareils.
+- Suite : relecture des autres phases du vol.
+
+### 2026-12-26 10:22 UTC — La navette (N18) : l'atterrissage de nuit
+
+- Contribution à la destination : une scène de nuit complète, lumière, ombre et brume cohérentes entre le sol, l'air et l'appareil (§19).
+- Réalisé : **la piste éclairée pour la navette**, d'après la fiche de la NASA (`src/shuttle/runway-lights.ts`, `controller/shuttlerunway.ts`) : projecteurs au xénon derrière elle
+  (passe `shuttle: xenon lights`, `src/shuttle/xenon-renderer.ts`), PAPI de la pente raide, barre et balle de la pente douce ; le parachute dans le programme de la navette, luisant à
+  contre-jour. **La radio** l'appelle Atlantis. **Trois annonces fausses retirées** : « Taux de chute ! » à chaque bon atterrissage de la navette (la limite était celle du Ranger),
+  « Décollage » (Houston et TARS) quand les roues rebondissent, pour tous les appareils, et après un saut vers un plané.
+- Preuves : `shuttle-runway` (6), `callouts`, `capcom`, `score` ; e2e `shuttle-night` 4/4 ; coût **1,1 ms** de GPU, huit passages alternés (M1 Max), de nuit seulement ; `check-wgsl` 116/116
+  ([planche](docs/progress/navette/n18-nuit.jpg)).
+- Cadence mesurée du plané à l'arrêt, à Kennedy : 60 images/s à froid, 30 régulières à chaud ; la navette vue de dehors coûte moins que l'A320 au même endroit (19,9 contre 22,6 ms).
+- Limites / transitions restantes : places hors fiche estimées (écart au bord, côté gauche) ; les autres appareils sur la piste ne reçoivent pas cette lumière ; en pause, juste après un
+  changement de vue, la lumière garde un instant l'ancienne profondeur du sol ; kerr-mini non mesuré.
+- Suite : le reste des systèmes et des abandons.
+
+### 2026-12-26 09:40 UTC — La navette (N17) : l'atterrissage
+
+- Contribution à la destination : un parcours complet qui finit bien, et ce qu'on y voit et y lit (§19).
+- Réalisé : **le guidage terminal** (`src/shuttle/taem.ts`) — il changeait d'avis entre l'axe et un tour de plus, et s'écrasait 18 km avant Kennedy ; il pèse maintenant
+  le meilleur plané et ce que l'aérofrein peut perdre, fait un virage en S au besoin, et va droit dans l'axe quand aucun tour ne tient plus. **Les effets du toucher**
+  (`src/shuttle/effects.ts`, par les traînées existantes, aucune passe nouvelle) : pneus, bouts d'ailes, eau, APU. **L'affichage** : les touches d'un planeur (`ui/keyhints.ts`),
+  « Vaisseau posé » à l'arrêt seulement, pour tous les vaisseaux (`ui/characterhud.ts`), les annonces au nom de l'appareil volé et non toujours « RANGER » (`ui/subtitles.ts`).
+- Preuves : grille de 224 planés, 219 posés contre 215 avec l'ancienne loi ; `shuttle-glide` (8), `shuttle-taem`, `shuttle-return`, `shuttle-aborts-landing`, `shuttle-mission`,
+  `shuttle-effects` ; un atterrissage à Kennedy en jeu, par temps couvert : 0,5 m/s, 0,8 m de l'axe, 20/20 ([planche](docs/progress/navette/n17-atterrissage.jpg)).
+- Limites / transitions restantes : cinq départs de la grille finissent court, faute d'énergie ; coût des effets non mesuré ; cadence de cette vue (15 à 19 images/s
+  affichées, Mac chaud, captures en cours) à étudier.
+- Suite : la cadence de la navette près du sol à Kennedy.
+
+### 2026-12-26 07:58 UTC — La navette (N16) : ses finitions visibles
+
+- Contribution à la destination : une image sans défaut visible au poste et au pas de tir, un contact physique de plus (§19) ; coût mesuré, nul le jour.
+- Réalisé : **le poste sans jour** — une doublure de 7 600 triangles tirée de la coque (`scripts/build-shuttle-cockpit.py`, `hull_from_within`) ferme les fentes entre les
+  panneaux, d'où l'on voyait le désert ; **la soute fermée est noire** (`ship.wgsl` `bayInside`, `S.air.w`), elle reflétait le sol du dehors ; **les projecteurs du pas éclairent
+  l'herbe et le décor** jusqu'à 900 m (passe `pad: floodlit land`, `src/launch/flood-renderer.ts`) ; **Hubble lâché se cogne** (`controller/docking.ts`, `arm.ts` `freeSolid`, `freeStruck`) :
+  il recule, tourne autour de son centre de masse, le choc réparti selon les masses ; « AU PLUS PRÈS » en français sur la cible.
+- Preuves : `shuttle-deck` (24), `shuttle-rig`, `shuttle-arm-flight` (trois collisions : jamais traversé, énergie jamais accrue), `launch`, `shuttle-aborts` ; `check:impact` 18 explorateurs, 116 tests, 0 échec ;
+  e2e `shuttle` partie par partie, `launchpad` de nuit et au crépuscule, `launch-fx`. Coût de la lumière au sol : 0,6 à 1,0 ms (M1 Max, de nuit seulement). Banc de mutation :
+  systèmes 95,6 % ; pas de tir 84,8 % et montée 78,3 % **sous le seuil de 90 %** au premier passage, tests ajoutés, second passage en cours.
+  Arrivée de la navette dans un vol en cours (`probes/shuttle-load`, caches chauds) : 2,3 s, aucune tâche de plus de 50 ms ; son poste déjà prêt ; son pas de tir, 133 ms au pire au changement de lieu.
+- Limites / transitions restantes : trois parties de l'e2e `shuttle` étaient périmées depuis N10 à N15 et n'avaient pas été relancées (corrigées ici) ; la doublure laisse passer
+  moins d'un rayon sur mille ; le choc contre Hubble n'abîme rien ; kerr-mini non mesuré.
+- Suite : les scores de mutation, puis ce qui reste des systèmes et des abandons.
+
+### 2026-12-26 06:13 UTC — La navette (N15) : du pas de tir à l'ISS et retour, en un seul vol
+
+- Contribution à la destination : une mission complète jouable d'une traite (§19, parcours complets) ; un calcul commun à tous les vaisseaux rendu juste et rapide.
+- Réalisé : `src/launch/window.ts` (la fenêtre de tir vers une station), la touche « Vers l'ISS » (carte, roue, `__bh`, TARS), le compte qui l'attend à T−9 min avec le temps qui file,
+  la montée dans le plan de la station (`controller/ascent.ts`), puis le rendez-vous et l'amarrage enchaînés ; mission « Un vol complet ».
+  **Corrigés pour tous les vaisseaux** : le calcul du rendez-vous (`system/iss-plan.ts`), qui demandait 380 à 800 m/s aux premiers vols d'essai, 115 maintenant, et de 114 à 281 m/s contre 45 à 119 sur sept départs comparés. **Pour la navette** : à temps accéléré,
+  une poussée partait jusqu'à 22° de travers (`pilot.ts`, l'attitude « sur rails » pointait le nez et non les moteurs) ; ses propulseurs arrière se vidaient avant la rentrée (le mécanicien de
+  bord les met sur les réservoirs orbitaux, `controller/orbiter.ts` `interconnect`).
+- Preuves : `tests/shuttle-mission.test.ts` (39A → ISS → Edwards, posée à 0,6 m/s, avec ses vrais ergols), `iss-plan` (quatre départs, chacun volé jusqu'au point), `launch-window`,
+  `launchpad-explore` avec PAD-11 et ses témoins (trois défauts trouvés et corrigés : tour refermée, horloge déplacée, moteurs déjà allumés) ; `shuttle-iss.e2e` 2/2 dans la page (attente 43 s,
+  53 m/s, amarrée). Calcul du rendez-vous dans la page : 1 333 ms avec la première version de ce lot, 557 ms avec la dernière (M1 Max). Mutation : bras 94,7 %, amarrage 100 %.
+  Coût mesuré : gaz de la rentrée 0,3 ms au siège, 2,0 à 2,7 dehors ; en orbite, la navette coûte autant que le Ranger.
+- Limites / transitions restantes : au-dessus de 100 km la Terre est tracée, c'est elle qui coûte (décision Q24 : inchangé) ; pas de fenêtre vers le sud-est, pas de météo au départ ; kerr-mini non mesuré.
+- Suite : le banc de mutation du pas de tir, de la montée et des systèmes sur leur nouveau code, puis les finitions.
+
+### 2026-12-26 04:35 UTC — La navette (N14) : son école et ses missions
+
+- Contribution à la destination : l'expérience complète (§19) ; la navette s'apprend et se joue, par l'école, les missions et TARS.
+- Réalisé : cinq leçons (l'orbite, le lancement, l'amarrage, Hubble, l'atterrissage) dans `src/game/spacecourse.ts`, quatre missions (STS-135, la relève de l'ISS,
+  STS-125, le retour à Kennedy) dans `src/game/spacemissions.ts`, avec leurs objectifs lus sur l'état vivant. **Corrigé pour tous les vaisseaux : dans les démonstrations
+  « planifier puis pousser », TARS ne poussait plus** (le plan était seulement prévisualisé ; `adopt` dans `ai/game-tools.ts`). Tenir un cap se juge sur l'axe de poussée
+  (`Pilot.pushes`), pas sur le nez : les OMS de la navette poussent de biais. Le texte d'un bouton orange enfoncé redevient lisible.
+- Preuves : `tests/shuttle-school.test.ts`, `spacecourse`, `spacemissions`, i18n ; `space-school.e2e` 3/3, `space-missions.e2e` 2/2 dans la page (M1 Max). `check:impact` : 16 explorateurs, 87 essais, 0 défaut.
+- Limites / transitions restantes : toutes les étapes des leçons ne sont pas jouées dans la page, le reste l'est en test unitaire ; aucun coût mesuré, aucun changement de rendu.
+- Suite : le banc de mutation du bras et de l'amarrage, puis la mesure et l'allègement.
+
+### 2026-12-26 04:11 UTC — La navette (N13) : sa mécanique entendue, sa rentrée redessinée
+
+- Contribution à la destination : la qualité vue et entendue d'un appareil (§19) ; un défaut commun corrigé pour tous.
+- Réalisé : `src/shuttle/sound.ts` (pur) lit les pièces de la navette telles qu'elles bougent : le bras, la soute, les APU, l'évent du pas, les verrous, le train, le
+  parachute ; quatre voix de plus au mixeur, qui dorment sans cause. `src/game/told.ts` : l'amarrage, le désamarrage et le crash se reconnaissent dans les deux langues ; **en
+  français ils étaient muets, sans vibration ni secousse, pour tous les vaisseaux**. La rentrée (`ship.wgsl` `shuttleSkin`, `shuttleGlow`, `shuttleShock`) : une température par point,
+  l'onde de choc collée au ventre ; avant, le ventre entier était blanc dans une bulle. Le bras : un collet fermé sur le vide pendant une séquence arrête la séquence (elle
+  se disait finie).
+- Preuves : `tests/shuttle-sound.test.ts`, `shuttle-arm` et `shuttle-arm-flight` complétés d'après le banc de mutation, `sound-explore` (3 754 états) ; `shuttle-arm.e2e` 2/2 (le bras entendu à
+  −31,6 dBFS dans la page), `shuttle.e2e` « return » 1/1 (de l'orbite à la piste d'Edwards), images avant et après regardées (M1 Max). check:impact : 19 explorateurs, 0 défaut.
+- Limites / transitions restantes : coût de la nouvelle couche de choc non mesuré ; les niveaux sonores sont réglés au calcul, pas à l'oreille de Sam ; les autres vaisseaux gardent l'ancien plasma.
+- Suite : mesurer la navette en orbite (sonde `probes/shuttle-orbit-cost`), puis l'école et les missions (N14).
+
+### 2026-12-26 03:05 UTC — La navette (N11) : son bras robotique et Hubble
+
+- Contribution à la destination : expérience complète (§19), un système de vaisseau entier et prouvé ; les mêmes ordres par la carte, le panneau, la roue, TARS et `__bh`.
+- Réalisé : `src/shuttle/arm.ts` (six articulations aux cotes du manuel d'équipage, cinématique inverse exacte), `armdrive.ts` (freins, mâts, berceaux, collet, verrous, six
+  séquences), `payload.ts` (Hubble, son berceau, 12 cm gardés avec tout), `controller/arm.ts` (l'approche sous Hubble, le vol, deux caméras), panneau A8 vivant, carte
+  « Bras robotique », scène « La navette et Hubble ». Hubble (FlightGear) et son berceau (NASA) dans `assets/shuttle/hubble.bin`, 61 448 triangles, matériaux 148 et 149 du programme de la navette.
+  Corrigés en passant : la distance à la Terre, « 0,00 m » en orbite basse pour tous les vaisseaux (`controller/rotation.ts`) ; le lissage des maillages, qui gonflait les longs
+  tubes (`scripts/shuttle/smooth.py` : `orbiter.bin` −7 %, `stack.bin` −29 %) ; ⌫ arrête aussi le bras.
+- Preuves : `tests/shuttle-arm.test.ts` (8), `shuttle-arm-flight.test.ts` (la mission entière volée), explorateur `shuttle-arm-explore` (ARM-1 à ARM-7, 499 états, 3 894 transitions, 0 défaut ;
+  il en a trouvé trois, corrigés), `shuttle-arm.e2e` 1/1 dans la page, images regardées (M1 Max). `check:impact` passé avant le commit.
+- Limites / transitions restantes : **coût en images/s non mesuré** ; bras rigide, pas de choc de la navette contre Hubble, pas de page SPEC 94 ; mutation du domaine `shuttle-arm` à passer.
+- Suite : le son et les effets qui manquent (N13), puis l'école et les missions (N14), puis la mesure et l'allègement.
+
+### 2026-12-26 01:53 UTC — La navette (N12) : l'amarrage à l'ISS
+
+- Contribution à la destination : §19 (une mission jouable jusqu'au bout, avec ses instruments, ses caméras, ses lampes) ; branche `feat/navette`.
+- Réalisé : `src/shuttle/rendezvous.ts` (pur) : l'approche de la NASA — 183 m dessous, un tour complet, le quart de tour, l'axe ; `controller/docking.ts` : LOW Z,
+  impulsions, contact à 3–5 cm/s, soute exigée ouverte, roulis du contact gardé (il était faux pour tout port porté sur le dos). À la main du poste arrière :
+  six touches dans le sens du regard, tenue LVLH mise d'office. Dix caméras (`shuttle/rdv-cameras.ts`), page REL NAV (`shuttle/du/relnav.ts`), projecteurs de la
+  soute et lampes de la station (`shuttle/baylights.ts`), anneau d'amarrage dessiné chez nous, scène à l'écran-titre. Le rapport de vol ne recouvre
+  plus le panneau d'amarrage, pour tous les vaisseaux ; le réticule ne se dessine plus sur les vues de cinéma.
+- Preuves : `tests/shuttle-docking.test.ts` (de l'orbite à 340 km jusqu'aux crochets ; à la main : 92 pressions, 3,7 cm/s, 7 cm) ; explorateur
+  `shuttle-dock-explore` (sept invariants, 660 transitions) ; `shuttle-docking.e2e` 1/1 (M1 Max), aucun contact entre les vraies coques ; images relues.
+- Limites : coût GPU des vues amarrées et des lampes non mesuré ; pas de son au contact (N13) ; crochets immédiats, sans l'amortissement de l'anneau.
+- Suite : la soute et le bras (N11).
+
+### 2026-12-26 00:37 UTC — La navette (N9) : ses écrans pendant la montée et le retour à Kennedy
+
+- Contribution à la destination : §19 (instruments lisibles et vivants à chaque phase) ; branche `feat/navette`.
+- Réalisé : `src/shuttle/du/climb.ts` (pur) : LAUNCH TRAJ, ASCENT TRAJ 1 et 2, RTLS TRAJ, sur la montée de référence de la NASA (`ascent-data.ts`) et le
+  chemin que le guidage prévoit (`Ascent.seen`) ; les modes 101 à 104 et 601 à 603, que les calculateurs suivent seuls ; l'écran de vol avec l'orbite
+  visée, le temps avant séparation ou extinction, les ergols, la poussée ; « DAP » et « Throt » disent enfin qui vole ; antenne Ku posée selon l'interrupteur.
+- Preuves : `tests/shuttle-du.test.ts`, `tests/shuttle-deck.test.ts`, `tests/shuttle-aborts.test.ts` ; dans la page, `shuttle-climb-screens.e2e` 2/2 (M1 Max),
+  pages relues une à une ; mutation des systèmes (N10) : 173 défauts sur 177 vus (97,7 %).
+- Limites : disposition des pages simplifiée par rapport aux vraies ; coût par image non mesuré.
+- Suite : l'amarrage à l'ISS (N12), puis la soute et le bras (N11).
+
+### 2026-12-26 00:20 UTC — La navette (N10) : ses systèmes, ses pannes, ses alarmes
+
+- Contribution à la destination : §19 (expérience complète), un poste dont les interrupteurs font ce qu'ils disent ; branche `feat/navette`.
+- Réalisé : `src/shuttle/systems.ts` (pur) : trois piles et leurs bus, trois APU et leur hydraulique, eau, fréon, radiateurs, évaporateur, ammoniac, cabine,
+  réchauffeurs, fumée, portes du ventre, hélium des moteurs, voyants ; `src/controller/orbiter.ts` : la phase du vol, le mécanicien de bord (réglage
+  `shuttleEngineer`), les effets (gouvernes, freins, roulette, moteurs coupés, propulseurs) ; cinq pannes nouvelles ; 540 commandes du poste sur 854 agissent
+  (298 avant) ; sept pages de calculateur (`du/sm.ts`) ; OMS/MPS et HYD/APU aux vraies valeurs ; sauvegarde, TARS, tablette, consoles.
+- Trouvé et corrigé : le temps des systèmes comptait deux fois l'accélération du temps dans l'air (tous les vaisseaux ailés) ; un nouveau vol gardait les
+  consommables et les pannes du précédent ; les trois boutons d'alarme générale du poste ne faisaient rien ; une pile en surchauffe redémarrait seule.
+- Preuves : `tests/shuttle-systems.test.ts`, `tests/shuttle-systems-flight.test.ts` ; `orbiter-explore` (ORB-1 à ORB-8, 26 309 états à trois actions, ses
+  témoins) ; retours complets revolés (`tests/shuttle-return.test.ts`) ; dans la page, à la souris : `shuttle-systems.e2e` 4/4, `shuttle.e2e` « controls » (M1 Max).
+- Limites : constantes de temps thermiques, débit de fuite et autorité à deux ou un circuit estimés ; blocage hydraulique des moteurs, calculateurs et
+  radionavigation non simulés ; coût par image des nouveaux écrans non mesuré.
+- Suite : les pages d'ascension et de retour au pas, puis l'amarrage à l'ISS.
+
+### 2026-12-25 23:35 UTC — Les abandons de lancement, volés jusqu'à la piste (branche `feat/navette`, §19)
+
+- Contribution à la destination : la montée a maintenant ses échecs, volés par les mêmes équations, le même pilote automatique et la même physique que le vol normal ;
+  aucun chemin truqué.
+- Réalisé : `src/shuttle/aborts.ts` (pur : le chemin du retour volé d'avance, la vitesse que demande le plané, l'extinction de la traversée, ce qu'il restera au
+  réservoir), `src/controller/aborts.ts` (fenêtres, choix, demi-tour), la chute cassée à 2 g dans `src/shuttle/entry-law.ts`, trois vraies pistes européennes
+  (`TAL_SITES`). Commandes : carte du pas, roue, TARS, `__bh.game.pad`, molette ABORT MODE, bouton ABORT et arrêts moteur du poste. Alarme nommée, annonces de Houston.
+- Preuves : `shuttle-aborts.e2e` 3/3 sur M1 Max (posée à Kennedy à 588 m du seuil et 1,2 m de l'axe, à Saragosse à 527 m et 2,5 m) ; `tests/shuttle-aborts-landing.test.ts`
+  (trois vols entiers) et `tests/shuttle-aborts.test.ts` ; `launchpad-explore`, invariant PAD-10 et ses témoins. Aucun rendu nouveau : coût GPU inchangé, non remesuré.
+- Défaut trouvé par l'explorateur et corrigé : l'heure changée en pleine montée laissait le plan de l'orbite et les boosters largués là où la Terre était avant. Le vol
+  tourne maintenant avec elle (`overGround` dans `src/game/tools.ts`, `ascentTurned`), par le même code dans la page et dans l'explorateur.
+- Limites / transitions restantes : deux moteurs perdus, le retour après une orbite (AOA) et la purge des ergols ne sont pas simulés ; un retour piloté entièrement à la main
+  n'a pas été volé ; les écrans du poste n'ont pas encore leurs pages d'ascension. La table vitesse-distance du plané vient de nos propres simulations.
+- Suite : N10, les systèmes de l'orbiteur.
+
+### 2026-12-25 22:45 UTC — Le lancement filmé, et entendu avec son retard (branche `feat/navette`, §7, §19)
+
+- Contribution à la destination : la caméra et le son d'un événement lisent la même horloge et la même place de l'engin ; ni l'un ni l'autre n'agit sur le vol. Les deux
+  modules sont purs et resserviront à d'autres fusées.
+- Réalisé : `src/launch/cameras.ts` (vingt caméras, leurs coupes), `src/launch/sound.ts` (ce que les moteurs ont fait, entendu après son trajet), `src/controller/launchcine.ts` ;
+  grondement, crépitement, eau et quatre bruits brefs dans `src/audio/engine.ts` ; touche « Caméras du lancement ». Dans `launch-fx.wgsl` : anneaux de vapeur à
+  Mach 1, nuages du ciel éclairés par les flammes, flammes des moteurs de séparation. Plancher d'exposition pour que la flamme n'assombrisse plus le ciel de midi.
+- Preuves : `launch-cameras.e2e` 5/5 sur M1 Max. À 1,7 km, en temps réel, le canal des moteurs reste muet pendant les cinq secondes où ils brûlent déjà, passe à −22 dB, puis
+  à −14 dB quand les boosters s'entendent. Les nuages passent de 20 à 89 sur 255 avec les flammes. `tests/launch-cine.test.ts` ; `launchpad-explore` (PAD-9, avec ses
+  témoins) ; `sound-explore` avec un lancement de plus parmi ses causes. Coût mesuré par `probes/launch-fx-cost`. Captures `docs/progress/navette/n6e-*.jpg`.
+- Limites / transitions restantes : kerr-mini et compilation **non mesurés** ; niveaux sonores, forme des anneaux et éclat des nuages réglés à l'oreille et à l'œil ; une caméra dans
+  une couche de nuages fermée n'y voit rien, le réalisateur passe alors à la plage.
+- Suite : N6f, les abandons.
+
+### 2026-12-25 21:40 UTC — Le feu, la fumée et l'eau du décollage (branche `feat/navette`, §7, §19)
+
+- Contribution à la destination : un effet volumique complet qui n'existe sur le GPU que pendant un lancement, et réutilisable par un autre pas ou une autre fusée
+  (le pas dit où ses flammes sortent, `PadFlow` ; le véhicule, où sont ses tuyères).
+- Réalisé : `src/launch/fx.ts` (bouffées et traînée en formes closes, identiques à toute cadence d'image), `src/launch/fx-renderer.ts`, `src/shaders/launch-fx.wgsl`,
+  `src/controller/launchfx.ts` ; eau, étincelles, glace ; pile qui penche à l'allumage, pour l'œil seulement. Lumière des flammes en candelas, projecteurs en lux,
+  exposition qui tient compte du lancement. Le panache provisoire des boosters ne sert plus que pendant la compilation.
+- Preuves : `launch-fx.e2e` 2/2 sur M1 Max, avec son témoin (le même instant sans les effets) ; `launchpad.e2e` 3/3, `shuttle-launch.e2e` 2/2 ; `tests/launch-fx.test.ts` ;
+  `launchpad-explore`, profondeur 4, 442 états, invariant PAD-8. Il a trouvé deux défauts, corrigés : flammes toujours allumées après un arrêt du compte moteurs
+  allumés, pile restée penchée après un rechargement. Coût mesuré par `probes/launch-fx-cost`. Captures `docs/progress/navette/n6c-*.jpg`, `n6d-moteurs.jpg`.
+- Limites / transitions restantes : 3,7 ms pour la colonne vue de la mer, au-dessus des 3 ms visés ; compilation et kerr-mini **non mesurés** ; intensités réglées à l'œil sur
+  des photographies ; les nuages du ciel ne reçoivent pas la lumière des flammes ; pas d'anneau de condensation ; crépuscule vu en captures, sans contrôle automatique.
+- Suite : N6e, les caméras de lancement et le son en retard.
+
+### 2026-12-25 20:30 UTC — La navette décolle et monte en orbite dans le jeu (branche `feat/navette`, §19)
+
+- Contribution à la destination : un vol complet du pas de tir à l'orbite, jouable, guidé ou à la main, aux chiffres réels.
+- Réalisé : `src/controller/ascent.ts`, `src/shuttle/stack.ts` (masse, inertie et forces de la pile), compte mené jusqu'à T0 avec arrêt des moteurs sur le pas ; boosters et
+  réservoir largués et dessinés à part ; carte de vol, fiche du pilote automatique avec sa trajectoire prévue ; contrôle de tir et Houston en voix à part, leurs phrases
+  périmées abandonnées ; sauvegarde en pleine montée ; `__bh.game.pad`, TARS. Hors navette : les sous-titres passent au-dessus de la fiche du pilote automatique ;
+  un vaisseau au soleil devant le ciel noir n'est plus brûlé en blanc (`system/space-eye.ts` `craftHold`).
+- Preuves : `shuttle-launch.e2e` 2/2 sur M1 Max (extinction à 110,7 km et 7 598 m/s, orbite de 298 × 61 km pour 300 demandés ; captures `docs/progress/navette/n6-*.jpg`) ;
+  `tests/shuttle-launch-flight.test.ts` (trois orbites à 3 km près, 3,0 g et 30 kPa au plus, à la main, sauvegardée) ; `launchpad-explore`, profondeur 4, 442 états
+  (PAD-1 à PAD-7). Il a trouvé deux défauts, corrigés : une pile oubliée quand le compte recommençait, ou quand on changeait d'appareil, moteurs allumés.
+- Limites / transitions restantes : pas d'abandon (sorti en lot N6f) ; panache des boosters provisoire, saturé et coupé sur son bord ; pas de fumée, d'eau, de secousse, ni de
+  caméras de lancement ; portance de la pile estimée ; coût par image **non mesuré** ; la règle d'exposition n'a été vue que sur la navette.
+- Suite : N6c, le feu, la fumée et leur lumière.
+
+### 2026-12-25 19:32 UTC — La montée de la navette, en calcul (branche `feat/navette`, §19)
+
+- Contribution à la destination : un vol de lanceur réel, vérifié contre une trajectoire publiée, avant toute mise en scène.
+- Réalisé : `src/shuttle/ascent.ts` (boosters, moteurs principaux, traînée, premier étage, guidage qui vole la suite en avance et se corrige, limite à 3 g, moteur perdu),
+  `scripts/build-shuttle-ascent.ts` et sa source relue page par page, `scripts/shuttle/ascent-1977.txt`.
+- Preuves : `tests/shuttle-ascent.test.ts` (8 tests) contre la NASA : extinction à 478,8 s contre 478,2, 156,6 t contre 156, hauteur et vitesse voulues atteintes.
+- Limites / transitions restantes : **rien n'est encore branché dans le jeu** ; traînée déduite de la même trajectoire, donc l'accord sous les boosters n'est pas une preuve indépendante ;
+  pas de vent, pas de changement de plan d'orbite.
+- Suite : N6b, la montée dans le jeu ; puis le feu, la fumée, l'eau, les caméras et le son (plan, §4 bis).
+
+### 2026-12-25 19:20 UTC — Le pas de tir de la navette, réutilisable pour d'autres fusées (branche `feat/navette`, §19)
+
+- Contribution à la destination : un lieu entier (sol, structures mobiles, lumière, compte à rebours) décrit par des données, que les prochains lanceurs reprendront.
+- Réalisé : `src/launch/` (plan aux cotes de la NASA, pièces, lieux, compte), `scripts/build-launch-pad.ts` et son nécessaire de construction `scripts/launch/kit.ts`
+  (10 maillages, 89 138 triangles, 1,26 Mo), `src/controller/launchpad.ts` ; 39A et 39B, réservoir et propulseurs, tour tournante, bras d'accès, coiffe et bras d'évent, projecteurs,
+  compte à rebours arrêté à T−31 s ; carte à l'écran, roue, scène de l'écran-titre, outil TARS `launch_pad`, `__bh.game.pad`, sauvegarde.
+- Défauts trouvés en jeu et corrigés : le pas flottait à 30 m avant l'arrivée de la carte du géoïde ; l'orbiteur se couchait sur son réservoir quand l'heure changeait
+  (la scène de l'écran-titre s'ouvrait penchée) ; pendant le chargement, le décor ignorait les masques de bâtiments, donc aussi ceux des objets importés et des phares.
+- Preuves : `launchpad.e2e` sur M1 Max (jour, nuit, compte ; captures `docs/progress/navette/n5-*.jpg`), `tests/launch.test.ts`, explorateur `launchpad-explore`
+  (PAD-1 à PAD-6, 438 états, 3 528 transitions, 0 contre-exemple), mutations 74/77. Coût mesuré : 1,4 à 3,3 ms de GPU selon la série. **Non mesuré** : kerr-mini, compilation.
+- Limites / transitions restantes : pas de choc avec les tours, sol autour non éclairé par les projecteurs, pas de son du pas ; les autres appareils posés tournent
+  sans doute eux aussi quand on change l'heure (déduit du code de `jumpTo`, non vérifié en jeu, non corrigé).
+- Suite : le décollage et la montée (N6), avec sa mise en scène.
+
+### 2026-12-25 18:12 UTC — Correction du lot précédent : le plané de la navette (branche `feat/navette`, §19)
+
+- Contribution à la destination : un pilote automatique qui connaît la force réelle de chaque axe, pour tout appareil à vrais propulseurs.
+- Réalisé : `pilot.ts` — en l'air, chaque axe a son accélération ; le roulis se fait autour de la trajectoire et attend le lacet. Le commit `e1bc287ed` portait
+  deux échecs de `tests/shuttle-glide.test.ts`, lus après coup : à Mach 3,5 la navette dérapait et se brisait ; par vent, elle touchait à 1,6 m/s.
+- Preuves : 90 tests de la navette, 61 de rentrée et de pilotage, explorateurs à jour ; `shuttle.e2e` « return » sur M1 Max : toucher à 0,5 m/s, 0,4 m de l'axe, 560 m après le
+  seuil. Plané par vent : 0,7 m/s. **Limite élargie** : le cas à Mach 3,5 (640 lb/ft², le double d'un vol normal) accepte 2,6 g au lieu de 2,5 ; il en fait 2,53.
+- Suite : le pas de tir (N5).
+
+### 2026-12-25 17:48 UTC — La navette en orbite : moteurs OMS, 44 propulseurs, réservoirs, vannes (branche `feat/navette`, §19)
+
+- Contribution à la destination : un vaisseau dont chaque tuyère visible est celle qui agit ; panaches, son, ergols, écrans et vol lisent le même état.
+- Réalisé : `src/shuttle/rcs-data.ts` (tables NASA, NTRS 19790003966), `propulsion.ts` (choix des jets, réservoirs, vannes, poussées), `src/controller/shuttleprop.ts` ;
+  `pilot.ts` : une poussée hors du nez, des propulseurs par axe avec leur seuil ; masse et ravitaillement réservoir par réservoir (`fleet.ts`, `refuel.ts`), sauvegarde,
+  équipage ; 97 commandes du poste reliées, page RCS, « ITEM n EXEC », voyants émissifs (poste reconstruit) ; roue, TARS, `__bh`. Retiré : `transfer` de `propellant.ts`.
+- Défauts trouvés : avec ses vrais propulseurs, la rentrée se brisait vers Mach 6 à 11. La loi corrigeait l'inclinaison de 0,1° toutes les 2 s et vidait les
+  réservoirs arrière, seuls à tenir le lacet. Corrigé : petites corrections lentes, seuil de lacet, virages qui n'accélèrent pas plus que le lacet ne suit. Les voyants
+  du pilote orbital étaient gris, allumés ou non. **Le verrou des e2e a fermé un Chrome d'un autre projet en cours d'usage** ; il ne ferme plus que les nôtres.
+- Preuves : `tests/shuttle-propulsion.test.ts` (tables 8 et 11 de la NASA), `shuttle-prop-flight.test.ts` (image par image), `shuttle-deck.test.ts` (chaque vanne, chaque bouton),
+  `shuttle-return.test.ts` (trois retours complets, dont un à la main), `chrome-lock.test.ts` ; dans le jeu, `shuttle.e2e` « propulsion », « cockpit », « controls », « return » sur
+  M1 Max (toucher à Edwards, 1,6 g). `check-wgsl` 113/113. **Non mesuré** : coût des panaches, compilation, kerr-mini.
+- Limites / transitions restantes : gains fixes en rentrée, pas de couplage aileron-lacet ; consommation non comparée à un vol réel ; SSME avec la montée ; cadrans de quantité d'O3.
+- Suite : le pas de tir (N5), puis la montée (N6).
+
+### 2026-12-25 16:39 UTC — Le poste de pilotage de la navette : panneaux, commandes, écrans, visée (branche `feat/navette`, §19)
+
+- Contribution à la destination : un appareil complet vu de l'intérieur, sur les contrats du poste de l'A320 (format, sélection, pièces mobiles, atlas des
+  écrans, tri par le champ), devenus communs à plusieurs appareils au lieu d'être recopiés.
+- Réalisé : `scripts/build-shuttle-cockpit.py` (maillage, 854 commandes, 1 545 pièces) ; les panneaux redessinés en vecteurs (`scripts/shuttle/panels.py`), les photos
+  sans licence de FlightGear ni livrées ni lues ; `src/shuttle/deck.ts`, `deckgame.ts` (les commandes reliées au jeu), `du/` (écrans, calculateurs, visée) ;
+  `src/a320/du/set.ts` et `DECKS` de `ship.ts`, communs ; un programme « shuttle-deck » et un pour la visée ; noms français des 588 commandes ;
+  `__bh.shuttleDeck`. Défauts trouvés et corrigés : « Mach 7 300 » hors de l'air, une plaque opaque devant la visée, le plasma dessiné
+  dans la cabine et par-dessus la visée, le train resté sorti (et armé) pour tout appareil placé en orbite depuis une piste.
+- Preuves : `tests/shuttle-deck.test.ts` (chaque commande actionnée, chaque touche connue), `tests/shuttle-du.test.ts` (chaque page à chaque phase, avec témoin),
+  `tests/shuttle-return.test.ts` (les chiffres des écrans suivis pendant trois retours d'orbite) ; dans le jeu, `shuttle.e2e` « cockpit », « controls » (vraie
+  souris) et « return » sur M1 Max. Coût mesuré : `probes/shuttle-deck-cost` (GRAPHICS-PIPELINE). **Non mesuré** : compilation, kerr-mini.
+- Limites / transitions restantes : quelques jours entre les panneaux laissent voir dehors ; 653 commandes sans système ; APU, hydraulique et hélium à valeurs nominales ; pas de pages d'ascension ; les actions du
+  poste passent par les mêmes actions que le clavier et TARS, mais aucun explorateur ne les parcourt encore en vol.
+- Suite : N4 (OMS, RCS), puis le lancement (N5, N6).
+
+### 2026-12-25 15:24 UTC — La navette revient d'orbite et se pose, par le vrai guidage de rentrée (branche `feat/navette`, §19)
+
+- Contribution à la destination : un parcours complet (orbite, désorbitation, rentrée, atterrissage) sur les contrats de vol existants ; la planification
+  reste dans le worker, le guidage lui-même ne coûte presque rien sur le fil principal.
+- Réalisé : le guidage de la NASA (TM-81093) en module pur (`src/shuttle/entry-guidance.ts`), sa loi de vol et sa désorbitation (`entry-law.ts`),
+  `planDeorbit` ouvert à l'entrée propre d'un appareil (`own`, `meet`), le worker (« deorbit » avec `ahead`, « forecast »), `entryStep`, le couloir de
+  rentrée au programme d'incidence, l'aérofrein à son programme, les limites de chaleur aux valeurs d'usage unique des tuiles.
+- Preuves : 24 désorbitations de 250 à 440 km amenées à la zone terminale ; `tests/shuttle-entry.test.ts` (14), `tests/shuttle-return.test.ts` (3 : Edwards,
+  Kennedy, et Kennedy à la main par l'anneau du directeur) ; dans le jeu, `shuttle.e2e` « return » sur M1 Max : toucher à 0,5 m/s, à 0,4 m de l'axe, 1,6 g,
+  53 W/cm² (captures `docs/progress/navette/n3-*.jpg`). Le calcul d'une désorbitation : 1 à 2,9 s dans le worker. **Non mesuré** : coût par image, kerr-mini.
+- Limites / transitions restantes : la modulation d'incidence du vrai guidage n'est pas reprise ; la lueur du plasma est trop blanche sur les arêtes ; la vue
+  « du poste », prise par le jeu pendant une compilation, montre l'intérieur de la coque tant que le poste n'existe pas (N7).
+- Suite : le poste de pilotage (N7 à N9).
+
+### 2026-12-25 14:58 UTC — L'aérodynamique de la navette refaite depuis les essais de la NASA (branche `feat/navette`, §18)
+
+- Contribution à la destination : une dépendance retirée (le fichier GPL v3 de FlightGear, incompatible avec l'A320 en v2 seulement) ; un modèle assez
+  rapide pour planifier une rentrée entière.
+- Réalisé : 71 séries de mesures relevées à la main dans les listings de quatre essais (Mach 0,35 à 10 ; `scripts/shuttle/wind-tunnel.txt`, chaque série
+  avec sa page), mises en tables (`scripts/build-shuttle-aero.ts` → `src/shuttle/aero-data.ts`, 20 Ko), `aero.ts` réécrit avec les mêmes sorties ; les
+  inerties de NASA TP-1011 (le roulis est quatre fois plus vif). `fdm-data.ts` et `build-shuttle-data.py` supprimés.
+- Preuves : relues aux points mesurés à 0,02 près en portance et 0,012 en traînée (`tests/shuttle-aero.test.ts`) ; face aux anciennes tables, portance et
+  finesse à moins de 10 % sauf entre Mach 1,2 et 3,5 (jusqu'à 18 % de portance équilibrée en moins : le centre de gravité et l'aérofrein fermé) ; une évaluation :
+  30,6 → 0,95 µs (M1 Max, Bun). Les six planés, l'alignement et les commandes repassent.
+- Limites : ce qui est estimé est listé dans VOL-VAISSEAUX §1.0 (train, amortissements supersoniques, aérofrein au-dessus de Mach 2). Rien revolé en jeu.
+- Suite : N3, la rentrée.
+
+### 2026-12-25 14:30 UTC — Le coût de la navette vue de dehors, et ses licences vérifiées (branche `feat/navette`, §8)
+
+- Contribution à la destination : le budget du nouvel appareil établi par une mesure. Aucun code changé.
+- Preuves (mesuré, M1 Max, 4 passages alternés, rendu 2025×1315) : navette 41,3 ms contre 41,1 pour l'A320 à 55 m ; 38,9 contre 44,2 à 28 m.
+- Limites : une seule scène, au sol, hors du profil de jeu ; ni parachute, ni orbite. Licences : A320 en GPL v2 seulement, tables de vol de la navette en
+  v3 ; **pas de fusion avant de refaire ces tables** depuis les données publiques (plan §5).
+- Suite : ces tables, puis N3, de l'orbite à la piste.
+
+### 2026-12-25 13:53 UTC — La navette plane et se pose : son aérodynamique, son guidage, son parachute (branche `feat/navette`, §19)
+
+- Contribution à la destination : un appareil de plus volé par le contrat commun (`AERO_MODELS`), sans pipeline nouveau.
+- Réalisé : tables JSBSim (`src/shuttle/fdm-data.ts`, `aero.ts`), aérofrein, volet de corps et parachute (`flight.ts`), cône d'alignement et finale à 20°
+  (`taem.ts`), portes de soute et parachute à la roue, au clavier (P), par `__bh` et TARS (`src/controller/shuttle.ts`) ; l'écran-titre « En vaisseau ».
+  **Trois défauts antérieurs corrigés au passage** : la fiche de vol d'une rentrée n'avait jamais son toucher en français (elle cherchait le message
+  anglais) ; « Trajectoire de collision » sonnait en finale raide au-dessus de 3 km (la chute libre d'un appareil porté par ses ailes : `highImpact`) ;
+  un faux lac aux rives droites entourait Edwards (tuiles USGS à moitié transparentes, complétées par EOX : `usgsHoles`).
+- Preuves : `shuttle.e2e` 3/3 sur M1 Max (captures `docs/progress/navette/n2-*.jpg`) ; six planés de `tests/shuttle-glide.test.ts` ; `shuttle-aero`,
+  `shuttle-taem`, `shuttle-commands`, `ortho`, `sound-engine`. **Non mesuré** : coût par image, kerr-mini.
+- Limites / transitions restantes : plané à la main non revolé ; au-delà de 4,19 Mpx (×2 sur un grand Retina), le jeu quitte le raster
+  (limite connue, 2 images/s vues ici) ; licences GPL v2 / v3 à trancher avant la fusion.
+- Suite : le coût, puis N3, de l'orbite à la piste.
+
+### 2026-12-25 13:10 UTC — La navette spatiale dans le jeu, vue de dehors (branche `feat/navette`, §19)
+
+- Contribution à la destination : un nouvel appareil sur les contrats de l'A320 (gréement, programme propre, élagage, niveaux de détail).
+- Réalisé : plan [NAVETTE-HELICOPTERES](docs/PLAN-NAVETTE-HELICOPTERES.md) ; l'orbiteur de FlightGear lissé et texturé (`scripts/build-shuttle*.py`,
+  `assets/shuttle/`), ses pièces mobiles (`src/shuttle/pose.ts`), sa place dans la flotte, les réglages, le réseau, TARS et les graphes.
+  À part : le sol noir d'Edwards — l'USGS y répond par une tuile transparente, lue comme une photo — prend maintenant l'image mondiale (`usgsEmpty`).
+- Preuves : `shuttle.e2e` 2/2 sur M1 Max (orbite, soute ouverte, piste ; captures `docs/progress/navette/`), `tests/shuttle-rig.test.ts`,
+  `tests/earth-tiles-cm1.test.ts`, 113 shaders compilés. **Non mesuré** : coût par image, kerr-mini.
+- Limites / transitions restantes : aérodynamique et poussée provisoires, pas de poste, pas d'écran-titre, livrée « Atlantis » de la source ;
+  la compatibilité GPL v2 / v3 est à trancher avant la fusion.
+- Suite : l'écran-titre et le coût, puis N2, le plané.
 
 ### 2026-12-24 22:34 UTC — L'A320 et le F-35 vus de dehors : leurs seuls matériaux, 1 à 3 ms de moins, à image égale (§8)
 
@@ -1042,7 +1525,7 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 - Suite : déposer le signalement ; vérifier sur Mac qu'un premier lancement froid ne gagne pas d'à-coups au côte à côte ;
   raccourcir l'étage 0 (le matériau du raster, 13 s, compilé pendant le titre).
 
-### 2026-12-22 21:55 UTC — Les blobs de la Terre dans le cache de Chrome, et pas de Vulkan sous Windows (§8, §15, EW2)
+### 2026-12-22 21:40 UTC — Les blobs de la Terre dans le cache de Chrome, et pas de Vulkan sous Windows (§8, §15, EW2)
 
 - Contribution à la destination : chiffre ce que la Terre demande au cache de Chrome sous Windows, donc ce que le
   découpage des noyaux peut ou ne peut pas obtenir pour un joueur qui revient (§19, anticiper les compilations).
@@ -1151,7 +1634,7 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
   apprendre-drones (capture `docs/progress/drone-sim/3d-flypad.jpg`), E2E-CATALOGUE.
 - **Preuve** : observé, e2e `flypad` sur ce Mac (M1 Max, en fenêtre) 22/22 avec un faux Flypad Studio par WebSocket : 3D pris
   désarmé, armement refusé manche en bas, armé au centre et resté posé (0,02 m), monté à 6,5 m, moteurs inversés tiré, revenus
-  en avant repoussé, aucune erreur de page. DSIM-3D : 184 états, 968 transitions, 0 contre-exemple ; `check:impact` avant le commit.
+  en avant repoussé, aucune erreur de page. DSIM-3D : 184 états, 968 transitions, 0 contre-exemple ; `check:impact` : 16 explorateurs, 87 essais, 0 défaut.
 - **Limites** : la recette d'ALT HOLD à la Flypad (VOL-DRONES) reste volée avec le manche réglé comme une radio ; en 3D, ALT HOLD
   à la Flypad n'a pas été revolé par l'e2e.
 

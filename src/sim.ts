@@ -6,6 +6,7 @@
 // and the playback clock [s] (seconds of running time: the flames' flicker, the liquid throat's
 // waves). Paused, neither moves: nothing the time drives changes and the image converges at once.
 
+import { BAIL_MESHES } from "./game/eject";
 import type { CameraController } from "./controls";
 import type { Renderer } from "./renderer";
 import type { Settings } from "./settings";
@@ -18,6 +19,11 @@ import { VESSELS } from "./vessels";
 import { RCS_LEAST } from "./jets";
 import { ourWake } from "./controller/seatraffic";
 import { approachLights } from "./controller/approach-lights";
+import { launchFxFrame } from "./controller/launchfx";
+import { padLeanNow } from "./controller/launchpad";
+import { orbiterLamps } from "./controller/orbiter";
+import { FLOOD_LUX } from "./launch/fx";
+import { shuttleRunway } from "./controller/shuttlerunway";
 import { lighthouseBeamsNow, lighthouseFrame, lighthouseGlintsNow, lighthouseStats, lighthouseTowers } from "./controller/lighthouses";
 import { hazeSigma } from "./world/lighthouses/beams";
 import { earthView } from "./controller/netcraft";
@@ -71,6 +77,10 @@ export class Simulation {
     setSceneTime(this.time); // (an orbiting wormhole mouth: where it is now)
     const moved = this.camera.update(dt, this.time);
     this.mission?.update(dt);
+    // (the launch pads' towers, arms and countdown, on the scene's clock — controller/launchpad.ts)
+    // (the pieces let go first: the launch's effects read where they are now, beside the craft where it is)
+    this.camera.ascentLoose(s.animate ? dt * warpFactor(s) : 0);
+    this.camera.padStep(s.animate ? dt * warpFactor(s) : 0);
     if (s.animate && timeRate(s) > 0) {
       this.time = this.camera.shipClock() ?? this.time + dt * timeRate(s);
       this.play += dt;
@@ -131,7 +141,26 @@ export class Simulation {
     const als = () => approachLights(vc, r.ship, r.groundStamp, performance.now());
     // (PH4: the lighthouses' towers nearest the view and their turning optics)
     const towers = () => lighthouseTowers(vc, s, r.ship, performance.now());
+    // (the launch pads about the view, their floodlights by night — controller/launchpad.ts)
+    const flood = c.padFlood(vc);
+    r.padFlood = flood;
+    if (flood) {
+      r.padFlood = { ...flood, lux: flood.level * FLOOD_LUX };
+      r.padFlood.level = flood.level *= r.floodShown(s);
+    }
+    // (the lights of the runway a Shuttle comes down to — controller/shuttlerunway.ts)
+    const rwy = flying ? shuttleRunway(c, vc) : null;
+    r.runwayFlood = rwy?.flood ?? null;
+    // (the payload bay's floodlights and the station's by its port, at night — controller/orbiter.ts)
+    r.dockLamps = flying && !c.spectating ? orbiterLamps(c) : null;
+    // (the launch's flames, smoke and water about its pad — controller/launchfx.ts)
+    r.launchFx = launchFxFrame(c, vc);
+    if (flying && c.pads.on) r.launchFxAhead();
+    r.shipLean = padLeanNow(c);
     const earthOthers = () => [
+      ...c.padShips(vc),
+      ...c.ascentShips(vc),
+      ...c.armShips(vc),
       ...c.carrierShips(vc),
       ...c.trafficShips(vc),
       ...c.seaShips(vc),
@@ -151,7 +180,7 @@ export class Simulation {
       r.combatOthers = earthOthers();
       r.othersFromView = true;
       // (no craft flown here: a fight's flares, burning engines and heat left from before not drawn on)
-      r.combatGlares = [];
+      r.combatGlares = c.padGlares(flood);
       r.eotsHeat = [];
       r.seaWakes = [...c.carrierWakes(), ...c.seaWakes(vc)];
       // (the traffic moving near the view: drawn afresh — the free camera's image converges when nothing moves)
@@ -192,7 +221,8 @@ export class Simulation {
             heat: A.u ? A.heat : 0,
             shield: A.shield,
             hull: A.hull,
-            mach: A.mach,
+            // (its shell of vapour near Mach 1: a launcher's is the launch's own — src/launch/fx.ts vapourAt)
+            mach: c.ascent ? 0 : A.mach,
             rho: A.rho,
             glow: A.glow ?? [1, 0.45, 0.32],
             time: this.play,
@@ -200,11 +230,16 @@ export class Simulation {
         : null;
     // the condensation trails (kept in the air: paused, as they were) — and a fight's missiles' smoke
     r.shipContrails = c.contrailsFrame();
+    // (a Shuttle gliding to no runway: its crew's meshes there before they are drawn — controller/bailout.ts)
+    if (c.entryRun?.told || c.ejection?.bail) for (const id of BAIL_MESHES) r.ship?.has(id);
     // a fight's aircraft (controller/combat.ts); a spectator out (its view not the craft's): the Earth's traffic about it, the fight's
     // aircraft, missiles and ground units, and the air fleet — all placed from the view (Sam, 1 Dec 2026: every view shows every detail)
     r.combatOthers = c.spectating
       ? [...earthOthers(), ...c.combatShips(vc), ...c.wingShips(vc), ...c.ejectShips(vc), ...c.tank320Ships(vc)]
       : [
+          ...c.padShips(),
+          ...c.ascentShips(),
+          ...c.armShips(),
           ...c.carrierShips(),
           ...c.combatShips(),
           ...c.wingShips(),
@@ -225,7 +260,7 @@ export class Simulation {
     // (and the engines burning — PLAN-GUERRE-AAA W4, controller/damage.ts —: their flames)
     // (placed from the eye drawing them: the flown craft's, or a spectator's — every view shows them, Sam, 1 Dec 2026)
     const gv = c.spectating ? vc : c;
-    r.combatGlares = [...c.combatGlares(gv), ...c.damageGlares(gv), ...c.ejectGlares(gv)];
+    r.combatGlares = [...c.combatGlares(gv), ...c.damageGlares(gv), ...c.ejectGlares(gv), ...c.padGlares(flood), ...(rwy?.glares ?? [])];
     // (the fight's heat for the EOTS's thermal view — W13b —: asked only while it runs)
     r.eotsHeat = r.eots ? c.combatHeat(gv) : [];
     // the ships' wakes on the sea (controller/seatraffic.ts; trace.wgsl seaWake)
@@ -251,6 +286,7 @@ export class Simulation {
           air: Math.min((info?.surface?.air ?? 0) / 1.225, 1),
           time: this.play,
           boost: c.jetThrust(),
+          levels: fired.levels,
         }
       : null;
     // (redrawn when the flames change: lit or put out, or the clock run on — held by __bh.freeze, the same flames as the

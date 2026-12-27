@@ -345,6 +345,10 @@ export async function behaviourSnapshot(stats?: Map<string, { last?: { status: "
   // (an id described by another explorer's header — mission-kinds' MSN-1 is mission-explore's —, or a bare FLT-3 by its full id)
   const byBase = new Map<string, string>();
   for (const e of EXPLORERS) for (const d of headerOf(read(join(VERIFY, e.file))).docs) byBase.set(d.id.split(":")[0]!, d.desc);
+  // (the invariants written apart, their texts at the head of their file: src/verify/<x>-invariants.ts)
+  for (const f of readdirSync(join(ROOT, "src/verify")).filter((x) => x.endsWith("-invariants.ts")))
+    for (const d of headerOf(read(join(ROOT, "src/verify", f))).docs)
+      if (!byBase.has(d.id.split(":")[0]!)) byBase.set(d.id.split(":")[0]!, d.desc);
   for (const [k, v] of declared) if (!byBase.has(k.split(":")[0]!)) byBase.set(k.split(":")[0]!, v);
   const explorers: ExplorerRow[] = EXPLORERS.map((e) => {
     const text = read(join(VERIFY, e.file));

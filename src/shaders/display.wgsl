@@ -11,7 +11,7 @@ struct Display {
   lod: vec4f,   // mip level of the HDR image to display (instrument beam), the Ranger drawn (0/1), depth of field (0/1), sharpening (RCAS, 0…1)
   ship: vec4f,  // the Ranger's box in the image [px]: x, y, width, height (its image holds only that)
   eye: vec4f,   // the Purkinje shift's strength (0 none … 1 the eye's), the telescope spot's black point (exposed;
-                // 0: none), unused ×2
+                // 0: none), a re-entry's plasma in the flames' image (0/1: plasmaAt), unused
   rain: vec4f,  // the rain (PLAN-METEO W5): its strength (0 none … 1.3), a clock [s], in the cabin (1: the
                 // canopy's drops) + 2 for Mars's dust (W6: grains, not drops) + 4 for snow (Q8 C8: flakes), the vertical
                 // field's half tangent
@@ -47,6 +47,33 @@ struct Display {
 // (PLAN-J1 J1-5) where the craft is in the scene's colour already (r 1 — ship.wgsl composeColor): drawn before the history, its image
 // cleared there — only its edges and its glass composited here —; what it hides (the rain, the scratches) read from both
 @group(0) @binding(11) var shipScene: texture_2d<f32>;
+// the craft's distance where the plasma's march ended at it, on the flames' own pixels (ship.wgsl distFs; 60 000: off the craft)
+@group(0) @binding(12) var plasmaHull: texture_2d<f32>;
+
+/** The flames' image where a re-entry's plasma glows in it: its march is a few steps, their start drawn by lot from a pixel to the next, at
+ *  half resolution — read as it is, a weave, and a craft's edge in stairs. Sixteen of its pixels, those over the craft and those past it
+ *  apart, by how much of the craft is here. */
+fn plasmaAt(uv: vec2f, craft: f32) -> vec4f {
+  let dim = vec2i(textureDimensions(plumes));
+  let p = uv * vec2f(dim) - 0.5;
+  let b = floor(p);
+  var on = vec4f(0.0);
+  var off = vec4f(0.0);
+  var w = vec2f(0.0);
+  for (var j = -1; j <= 2; j++) {
+    for (var i = -1; i <= 2; i++) {
+      let t = b + vec2f(f32(i), f32(j));
+      let q = clamp(vec2i(t), vec2i(0), dim - 1);
+      let d = t - p;
+      let k = exp(-0.55 * dot(d, d));
+      let c = textureLoad(plumes, q, 0);
+      if (textureLoad(plasmaHull, q, 0).r < 50000.0) { on += c * k; w.x += k; } else { off += c * k; w.y += k; }
+    }
+  }
+  let a = on / max(w.x, 1e-4);
+  let z = off / max(w.y, 1e-4);
+  return mix(select(z, a, w.y < 1e-3), select(a, z, w.x < 1e-3), craft);
+}
 
 // how much of the craft at uv is in the scene's colour already (0: none, or no craft)
 fn craftInScene(uv: vec2f) -> f32 {
@@ -840,7 +867,10 @@ fn fs(in: VSOut) -> @location(0) vec4f {
     }
     // (the flames and the plasma added; the condensation trails over what is behind them — their
     // coverage in alpha)
-    let pl = textureSampleLevel(plumes, samp, uv, 0.0);
+    var pl: vec4f;
+    if (D.eye.z > 0.5) {
+      pl = plasmaAt(uv, clamp(textureSampleLevel(ship, samp, uv, 0.0).a + craftInScene(uv), 0.0, 1.0));
+    } else { pl = textureSampleLevel(plumes, samp, uv, 0.0); }
     c = c * (1.0 - clamp(pl.a, 0.0, 1.0)) + min(pl.rgb, vec3f(60000.0));
   }
   if (D.rain.x > 0.0 && D.flags.x < 0.5) {

@@ -90,7 +90,7 @@ export interface TitleGame {
   aheadStop?(): void;
 }
 
-export type VesselChoice = "ranger" | "lander" | "endurance";
+export type VesselChoice = "ranger" | "lander" | "endurance" | "shuttle";
 export type ModeId = "foot" | "plane" | "drone" | "ship" | "free" | "airport";
 
 export interface Activity {
@@ -405,6 +405,11 @@ export const VESSELS: { id: VesselChoice; title: string; hint: Text }[] = [
   },
   { id: "lander", title: "Lander", hint: { fr: "Le module lourd : la Lune, Mars", en: "The heavy module: the Moon, Mars" } },
   { id: "endurance", title: "Endurance", hint: { fr: "L'anneau du film, à 800 km", en: "The film's ring, 800 km up" } },
+  {
+    id: "shuttle",
+    title: "Space Shuttle",
+    hint: { fr: "La navette spatiale : un vaisseau ailé en orbite", en: "A winged spacecraft in orbit" },
+  },
 ];
 
 /** "More…": the rest of the game. */

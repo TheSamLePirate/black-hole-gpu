@@ -93,7 +93,7 @@ function netOwnWalker(
 }
 
 /** the network's kinds (src/net/proto.ts KINDS) → the craft */
-const KIND_IDS: (VesselId | "walker")[] = ["ranger", "lander", "endurance", "f35", "walker", "a320", "drone"];
+const KIND_IDS: (VesselId | "walker")[] = ["ranger", "lander", "endurance", "f35", "walker", "a320", "drone", "shuttle"];
 /** (DS11: the drone a craft of the room's as the others are — out of the fleet's VESSEL_IDS, never parked in it, flown by its pilot) */
 export const kindOf = (k: number): VesselId | null => {
   const id = KIND_IDS[k];
@@ -309,6 +309,13 @@ export function bodyView(c: CameraController, body = "earth") {
 export function earthView(c: CameraController) {
   const V = bodyView(c, "earth");
   return V?.fr ? { ...V, fr: V.fr } : null;
+}
+
+/** Where the flown craft is on the Earth's axes [m] while it flies or rolls (the runway it lands on then held as it is — world/runways3d.ts
+ *  `runwaysHeldFor`). Null at rest: the ground moved carries it. */
+export function movingAt(c: CameraController): Vec3 | null {
+  if (!c.piloting || (c.ourLanded && !c.rolling)) return null;
+  return earthView(c)?.p0 ?? null;
 }
 
 /** (LM0) The GIS-capable body the camera is currently near (`"earth"`, `"moon"` or `"mars"`), or null elsewhere. */

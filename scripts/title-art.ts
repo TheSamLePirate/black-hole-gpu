@@ -204,7 +204,7 @@ const SHOTS: Record<string, Shot> = {
 
 /** the hangar: each craft in low orbit over the subsolar point (the Sun overhead: its top lit from every side) — the Earth below lighting it from under (the
  *  shadow side never black), its horizon level in every view —, the camera round it in 36 steps of 10° */
-const DIST: Record<string, number> = { ranger: 24, lander: 40, endurance: 120 };
+const DIST: Record<string, number> = { ranger: 24, lander: 40, endurance: 120, shuttle: 68 };
 const TURN_ONLY = process.env.TURN_ONLY?.split(",").map(Number);
 function turntable(v: string): Shot[] {
   return Array.from({ length: 36 }, (_, k) => k)

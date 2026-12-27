@@ -2039,7 +2039,7 @@ function drawDock(F: SymFrame, pr: Proj, stroke: Stroke, text: Text, inside: (p:
   ctx.fillStyle = on ? "#78ffaa" : "#5fffd0";
   ctx.fill();
   text(`${full} m`, cx + R0 - 2 * dpr, cy - R0 + 2 * dpr, "rgba(95, 255, 208, 0.6)", 9, "right", true);
-  text(`${D.title.toUpperCase()} · ${D.name}`, cx, cy - R0 - 30 * dpr, "rgba(95, 255, 208, 0.95)", 10.5);
+  text(`${D.title.toUpperCase()} · ${t(D.name)}`, cx, cy - R0 - 30 * dpr, "rgba(95, 255, 208, 0.95)", 10.5);
   text(
     tf("RANGE {0}", D.range >= 1000 ? `${(D.range / 1000).toFixed(2)} km` : `${D.range.toFixed(D.range < 10 ? 2 : 1)} m`),
     cx,

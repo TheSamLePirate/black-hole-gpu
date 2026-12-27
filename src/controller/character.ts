@@ -23,6 +23,9 @@ import { cartToGeodetic, flatteningOf } from "../system/ellipsoid";
 import { azimuthDeg, localAxes } from "../game/geo";
 import { airportState, airportStop } from "./airportview";
 
+/** a craft's door opens at no more than this [m/s] */
+export const STILL = 0.5;
+
 declare module "../controls" {
   interface CameraController {
     /** (V10, EVA) the page's part of a change between the craft and on foot — the cockpit's displays (the EOTS on the gaze, the
@@ -308,10 +311,12 @@ export class PlanetCharacter {
     const c = this.c,
       w = c.rigWorld();
     if (!w || !c.piloting) return this.fail(t("Fly a landed vessel first."));
+    // (on a launch pad the hatch is 47 m over the hardstand)
+    if (c.pads.on) return this.fail(t("On the launch pad: the crew stays aboard, 47 m up."));
     const body = forcedBody ?? c.ourLanded?.body ?? (c.landed ? c.local?.F.id : undefined);
     if (!body) return this.fail(t("Land the vessel before going out."));
     const h = c.airInfo?.();
-    if (h && h.speed > 0.5) return this.fail(t("The vessel must be almost still."));
+    if (h && h.speed > STILL) return this.fail(t("The vessel must be almost still."));
     this.lastTime = c.viewTime();
     let f: Vec3;
     if (w.ours) {
@@ -495,7 +500,9 @@ export class PlanetCharacter {
           ? 8
           : this.c.s.vessel === "a320"
             ? 12
-            : 9;
+            : this.c.s.vessel === "shuttle"
+              ? 8
+              : 9;
   }
   accessDistance() {
     if ((this.c.ourLanded?.body ?? this.c.local?.F.id) !== this.body) return Infinity;

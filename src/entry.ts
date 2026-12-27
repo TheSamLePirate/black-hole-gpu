@@ -138,8 +138,34 @@ export function predictEntry(
   c: EntryCraft,
   s0: EntryState,
   bank: (t: number, x: V3, v: V3) => number,
-  o: { handoverMach?: number; handoverH?: number; tMax?: number; skin?: Thermal; sample?: number } = {},
+  o: {
+    handoverMach?: number;
+    handoverH?: number;
+    /** ended under this speed over the ground [m/s] */
+    handoverV?: number;
+    tMax?: number;
+    skin?: Thermal;
+    sample?: number;
+    /** a craft's own law in place of `bank`: the angle of attack and the bank to fly on [rad], from each step's state and forces */
+    fly?: (t: number, x: V3, v: V3, out: AeroOut | null, h: number) => { alpha: number; bank: number };
+  } = {},
 ): EntryResult {
+  if (o.fly) {
+    const u = o.fly(0, s0.x, s0.v, null, heightOf(env, s0.x));
+    c = { ...c, alpha: u.alpha };
+    let now = u.bank;
+    bank = () => now;
+    const fly = o.fly;
+    o = {
+      ...o,
+      fly: (...a) => {
+        const w = fly(...a);
+        c.alpha = w.alpha;
+        now = w.bank;
+        return w;
+      },
+    };
+  }
   let { x, v } = s0;
   let t = 0;
   const tMax = o.tMax ?? 4000;
@@ -206,7 +232,11 @@ export function predictEntry(
       res.gPeak = Math.max(res.gPeak, len(A.a) / G0);
       res.shieldPeak = Math.max(res.shieldPeak, skin.shield);
       res.hullPeak = Math.max(res.hullPeak, skin.hull);
-      if ((o.handoverMach && A.out.mach < o.handoverMach) || (o.handoverH !== undefined && A.h < o.handoverH)) {
+      if (
+        (o.handoverMach && A.out.mach < o.handoverMach) ||
+        (o.handoverH !== undefined && A.h < o.handoverH) ||
+        (o.handoverV && len(va) < o.handoverV)
+      ) {
         res.handover = true;
         break;
       }
@@ -214,6 +244,7 @@ export function predictEntry(
       res.skip = true;
       break;
     }
+    o.fly?.(t, x, v, A.out, A.h);
     if (A.h <= 0) break;
     if (t - sampled > (o.sample ?? 10)) {
       sampled = t;
@@ -238,14 +269,21 @@ export function predictEntry(
  * curve alone holds it; the floor 0 where no limit bites). `carried` [m/s]: the ground's own speed along
  * the track (the body's spin under it — 330 m/s flying east at 40°): the curve the craft falls round is
  * its speed in space, not through the air — counted, the top 1–2 km higher at 6–7 km/s; without, an
- * entry flown east rode a kilometre over the corridor's top all the way down.
+ * entry flown east rode a kilometre over the corridor's top all the way down. `alphaAt`: the angle of
+ * attack by the speed, for a craft that does not hold one (the Shuttle's programme).
  */
-export function entryCorridor(env: EntryEnv, c: EntryCraft, speeds: number[], carried = 0): { v: number; lo: number; hi: number }[] {
+export function entryCorridor(
+  env: EntryEnv,
+  c: EntryCraft,
+  speeds: number[],
+  carried = 0,
+  alphaAt: (v: number) => number = () => c.alpha,
+): { v: number; lo: number; hi: number }[] {
   const A = c.aero;
   const top = airTop(env.atm);
   const skin = A.shield ?? A.hull;
   const qMax = skin.eps * 5.670374419e-8 * skin.tMax ** 4;
-  const forces = (v: number, h: number) => aeroForces(A, [0, -v * Math.sin(c.alpha), v * Math.cos(c.alpha)], airAt(env.atm, h));
+  const forces = (v: number, h: number) => aeroForces(A, [0, -v * Math.sin(alphaAt(v)), v * Math.cos(alphaAt(v))], airAt(env.atm, h));
   // (the height where f — growing as the craft goes deeper — reaches 0: bisection; none: the bound)
   const cross0 = (f: (h: number) => number, none: number) => {
     if (f(0) < 0) return none === top ? 0 : none;
@@ -420,7 +458,20 @@ export function planDeorbit(
   c: EntryCraft,
   s0: EntryState,
   place: V3,
-  o: { peH: number; handoverMach: number; short: number; orbits?: number; bank?: number; reach?: number },
+  o: {
+    peH: number;
+    handoverMach: number;
+    short: number;
+    orbits?: number;
+    bank?: number;
+    reach?: number;
+    /** a craft's own entry in place of the constant bank's (the Shuttle's, its guidance's): from the state after a burn `tb` s on, how it
+     *  ends and how far past its mark near it [m]; `nominal`: straight along its plane,
+     *  the runway not looked at */
+    own?: (b: EntryState, tb: number, nominal: boolean) => { res: EntryResult; e: number };
+    /** the burn sized for the angle [rad, down > 0] the fall meets a height over the ground [m] at — `peH` then the highest periapsis it leaves */
+    meet?: { h: number; angle: number };
+  },
 ): {
   t: number;
   dv: number;
@@ -434,7 +485,13 @@ export function planDeorbit(
   // the burn's size: the periapsis at peH (Kepler, a horizontal burn where it is)
   const burned = (s: EntryState): { b: EntryState; dv: number } => {
     const r = len(s.x);
-    const rp = env.radiusAtHeight?.(s.x, o.peH) ?? env.R + o.peH;
+    const at = (h: number) => env.radiusAtHeight?.(s.x, h) ?? env.R + h;
+    let rp = at(o.peH);
+    if (o.meet && r > at(o.meet.h) * 1.001) {
+      // (an ellipse from here down to rp crosses rE at an angle γ: cos² γ = r rp / (rE (r + rp − rE)) — a lower orbit asks a deeper periapsis)
+      const C = Math.cos(o.meet.angle) ** 2 * at(o.meet.h);
+      rp = Math.min((C * (r - at(o.meet.h))) / (r - C), rp);
+    }
     const up = unit(s.x);
     const vt = len(add(s.v, up, -dot(s.v, up)));
     const vWant = Math.sqrt((2 * mu * rp) / (r * (r + rp)));
@@ -472,14 +529,20 @@ export function planDeorbit(
     }
     return out;
   };
-  const full = (s: EntryState, tb: number, side = 1) => {
+  const full = (s: EntryState, tb: number, side = 1, nominal = false) => {
     const { b, dv } = burned(s);
+    if (o.own) {
+      const { res, e } = o.own(b, tb, nominal);
+      const m = miss(s, res.end.x, env.carry(place, tb + res.t));
+      // (thousands of km off, the great circle no longer says which way round)
+      return { dv, res, m, e: Math.abs(m.along) > 2e6 ? m.along + o.short : e };
+    }
     const res = predictEntry(env, c, b, () => side * bank, { handoverMach: o.handoverMach, tMax: 8000, sample: 60 });
     const m = miss(s, res.end.x, env.carry(place, tb + res.t));
     return { dv, res, m, e: m.along + o.short };
   };
   // one entry flown in full: its arc (in the orbit's plane, from the burn) and its time
-  const nom = full(s0, 0);
+  const nom = full(s0, 0, 1, true);
   if (nom.res.skip || nom.dv <= 0) return null;
   // (the arc forward along the orbit's plane, 0…2π: a coast and an entry span more than half a turn)
   const n0 = unit(cross(s0.x, s0.v));
@@ -583,7 +646,7 @@ export function planDeorbit(
   };
   let trim: { t: number; dv: number } | null = null;
   const keep = reach / 3;
-  if (Math.abs(best.m.across) > keep) {
+  if (!o.own && Math.abs(best.m.across) > keep) {
     // (a quarter turn before the end, a whole turn before the deorbit burn if need be; a minute on at the soonest)
     const tEnd = best.t + best.res.t;
     let tT = tEnd - period / 4;

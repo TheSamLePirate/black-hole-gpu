@@ -305,7 +305,7 @@ export function wingsOut(c: CameraController): RemoteWing[] {
 /** Our pilot ejected as the room is sent him (W5): place 99, type « ejc », `s` [his phase — 0 seat, 2 canopy, 3 landed —, his water]. */
 function ejectOut(c: CameraController): RemoteWing[] {
   const E = c.ejection?.E;
-  if (!E) return [];
+  if (!E || E.phase === "aboard") return [];
   const r = (x: number, k = 10) => Math.round(x * k) / k;
   const ph = E.phase === "landed" ? 3 : E.mainAt !== null && E.t - E.mainAt > 0.8 ? 2 : 0;
   return [

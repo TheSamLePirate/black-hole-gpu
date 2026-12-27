@@ -8,6 +8,8 @@
 // (the flight still loads). Not in it: the A320's systems bag (since 15 Nov 2026 its start state — cold, APU, ready —, `a320`), its FMGC and MCDU, armed failures (made anew — the A320's
 // fuel comes back through the fleet's), a formation, an intercept, a refuelling, an ILS or a deck's recovery under way.
 
+import type { ArmState } from "../shuttle/armdrive";
+import { type FreeLoad, ShuttleArm } from "./arm";
 import type { Thermal } from "../aero";
 import { fleet } from "../fleet";
 import { t, tr } from "../i18n";
@@ -17,6 +19,13 @@ import { noJetModes } from "../game/jet";
 import { noNav } from "./fplan";
 import { VESSEL_IDS, type VesselId } from "../vessels";
 import type { CameraController } from "../controls";
+import { type Dap, type Engines, fullTanks, newDap, TANKS, VALVES } from "../shuttle/propulsion";
+import { checkOrbiter, type OrbiterState } from "../shuttle/systems";
+import { Orbiter } from "./orbiter";
+import { ShuttleProp } from "./shuttleprop";
+import { type AscentSave, checkAscent } from "./ascent";
+import { checkPad, type PadSave } from "./launchpad";
+import { LOADS } from "../shuttle/rcs-data";
 
 export interface CraftSave {
   v: 1;
@@ -42,6 +51,23 @@ export interface CraftSave {
   approach?: { field: string; rwy: string; approach: string; entry: string; via?: string };
   /** (PLAN-J6 J6-4) the A320 on the ground: its systems' start state (cold and dark, the APU's, ready) — its bag itself not saved */
   a320?: "cold" | "apu" | "ready";
+  /** the Space Shuttle's propulsion (controller/shuttleprop.ts): its tanks [kg], its valves, its engines, its orbital autopilot */
+  shuttle?: {
+    kg: Record<string, number>;
+    valves: Record<string, number>;
+    engines: Engines;
+    arm: [boolean, boolean];
+    dap: Dap;
+    /** its systems (shuttle/systems.ts), its payload bay open — since N10 */
+    systems?: OrbiterState;
+    bay?: boolean;
+    /** its arm, what it holds, Hubble let go beside it — since N11 */
+    rms?: { state: ArmState; free: FreeLoad | null };
+  };
+  /** the Space Shuttle climbing (controller/ascent.ts): its clock, its orbit wanted, what still hangs under it */
+  ascent?: AscentSave;
+  /** the Space Shuttle on its launch pad (controller/launchpad.ts): which, its towers and arms, its count's clock (held once loaded) */
+  pad?: PadSave;
 }
 
 const num = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x);
@@ -60,6 +86,8 @@ export function captureCraft(c: CameraController): CraftSave {
     v: 1,
     fuel: { ...fleet.fuel },
     payload: { ...fleet.payload },
+    pad: c.padSave() ?? undefined,
+    ascent: c.ascentSave() ?? undefined,
     systems: Object.keys(fleet.systems).length ? structuredClone(fleet.systems) : undefined,
     gear: { down: c.gearDown, ext: c.gearExt },
     flaps: cfg.flaps ?? 0,
@@ -71,7 +99,45 @@ export function captureCraft(c: CameraController): CraftSave {
     skin: { ...c.airFlight.skin },
     approach: { ...c.approachSel },
     ...(a320State(c) ? { a320: a320State(c)! } : {}),
+    ...(fleet.active === "shuttle"
+      ? {
+          shuttle: {
+            kg: { ...fleet.shuttle.kg },
+            valves: { ...c.shuttleProp.valves },
+            engines: c.shuttleProp.engines,
+            arm: [c.shuttleProp.arm.left, c.shuttleProp.arm.right],
+            dap: structuredClone(c.shuttleProp.dap),
+            systems: structuredClone(c.orbiter.state),
+            bay: c.shuttleBay,
+            rms: structuredClone({ state: c.arm.state, free: c.arm.free }),
+          },
+        }
+      : {}),
   };
+}
+
+/** The Shuttle's propulsion read from a save: its tanks within their loads, its valves its own, its autopilot's buttons known. */
+function checkShuttle(x: NonNullable<CraftSave["shuttle"]>): boolean {
+  if (!x || typeof x !== "object" || !x.kg || !x.valves || !x.dap) return false;
+  if (!TANKS.every((k) => num(x.kg[k]) && x.kg[k]! >= 0 && x.kg[k]! <= LOADS[k] + 1e-6)) return false;
+  if (!Object.entries(x.valves).every(([k, v]) => VALVES.includes(k) && (v === 0 || v === 1))) return false;
+  if (!["both", "left", "right", "rcs"].includes(x.engines)) return false;
+  if (!Array.isArray(x.arm) || x.arm.length !== 2 || !x.arm.every((a) => typeof a === "boolean")) return false;
+  if (x.systems !== undefined && !checkOrbiter(x.systems)) return false;
+  if (x.bay !== undefined && typeof x.bay !== "boolean") return false;
+  const d = x.dap;
+  return (
+    ["A", "B"].includes(d.set) &&
+    ["pri", "alt", "vern"].includes(d.jets) &&
+    ["norm", "low", "high"].includes(d.z) &&
+    Array.isArray(d.rot) &&
+    d.rot.length === 3 &&
+    d.rot.every((r) => r === "disc" || r === "pulse") &&
+    Array.isArray(d.trans) &&
+    d.trans.length === 3 &&
+    d.trans.every((r) => r === "norm" || r === "pulse") &&
+    typeof d.lvlh === "boolean"
+  );
 }
 
 /** (PLAN-J6 J6-4) the A320 on the ground: its systems' start state now — the engines running: ready; the APU available: the APU's;
@@ -105,11 +171,17 @@ export function checkCraft(x: unknown): CraftSave | null {
   )
     return null;
   if (b.a320 !== undefined && !["cold", "apu", "ready"].includes(b.a320)) return null;
+  if (b.shuttle !== undefined && !checkShuttle(b.shuttle)) return null;
+  if (b.pad !== undefined && !checkPad(b.pad)) return null;
+  if (b.ascent !== undefined && !checkAscent(b.ascent)) return null;
   return b;
 }
 
 /** The craft as saved — after the load's new flight and its placing (which reset all of it). */
 export function restoreCraft(c: CameraController, b: CraftSave) {
+  // (on its launch pad: set on it first — a placing, which resets the rest)
+  if (b.pad && fleet.active === "shuttle") c.padRestore(b.pad);
+  if (b.ascent && fleet.active === "shuttle") c.ascentRestore(b.ascent);
   fleet.fuel = { ...b.fuel };
   fleet.payload = { ...b.payload };
   // (none saved: none — not the systems of the flight flown before the load)
@@ -141,6 +213,22 @@ export function restoreCraft(c: CameraController, b: CraftSave) {
   c.approachGen++;
   // (the A320's systems from their saved state at their next creation — newFlight dropped them)
   c.a320StartLoad = b.a320 ?? null;
+  // (the Shuttle's tanks, valves, engines and autopilot; none saved: full, as the flight sets them)
+  fleet.shuttle = fullTanks();
+  const P = (c.shuttleProp = new ShuttleProp());
+  c.orbiter = new Orbiter();
+  if (b.shuttle?.systems) c.orbiter.state = structuredClone(b.shuttle.systems);
+  c.shuttleBay = b.shuttle?.bay ?? false;
+  c.arm = new ShuttleArm();
+  if (b.shuttle?.rms) Object.assign(c.arm, structuredClone(b.shuttle.rms));
+  if (b.shuttle) {
+    for (const k of TANKS) fleet.shuttle.kg[k] = b.shuttle.kg[k]!;
+    P.valves = { ...b.shuttle.valves };
+    P.inter = P.valves["rcs/crossfeed-left-rcs-valve-12"] === 1 && P.valves["rcs/tank-left-rcs-valve-12"] === 0;
+    P.engines = b.shuttle.engines;
+    P.arm = { left: b.shuttle.arm[0], right: b.shuttle.arm[1] };
+    P.dap = { ...newDap(), ...structuredClone(b.shuttle.dap) };
+  }
 }
 
 /** A craft's own configuration, kept for it while another is flown (audit FX-14: one set of gear, flaps, brakes, air brake

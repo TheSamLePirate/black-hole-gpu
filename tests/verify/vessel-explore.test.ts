@@ -44,7 +44,7 @@ const HOLDS: Exclude<Hold, "none">[] = [
   "antiTarget",
   "maneuver",
 ];
-const VESSELS: VesselId[] = ["ranger", "lander", "endurance"];
+const VESSELS: VesselId[] = ["ranger", "lander", "endurance", "shuttle"];
 
 /** What flies the spacecraft now: its autopilot, its hold, its recoveries (empty: nothing — the pilot's hands). */
 export function vesselOn(r: Run): string[] {

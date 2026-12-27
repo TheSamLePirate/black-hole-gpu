@@ -138,6 +138,7 @@ export function evaluate(e: Expr, b: Bag): number {
       return a.every((x) => x) ? 1 : 0;
     case "or":
       return a.some((x) => x) ? 1 : 0;
+
     case "not":
       return a[0] ? 0 : 1;
   }

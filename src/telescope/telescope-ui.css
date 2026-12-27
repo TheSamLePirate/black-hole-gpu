@@ -3,6 +3,7 @@
 /* Suppress non-telescope ground/spectator banners while looking through the eyepiece */
 body.telescope-open .fl-spect,
 body.telescope-open .character-hud,
+body.telescope-open .pad-card,
 body.telescope-open .al-advisory {
   display: none !important;
 }

@@ -101,6 +101,23 @@ export const CREDITS: CreditSection[] = [
         readme: "assets/a320/README.md",
       },
       {
+        what: {
+          fr: "Navette spatiale — le SpaceShuttle de FlightGear : l'orbiteur, sa peau, son réservoir, ses boosters, son bras, Hubble, les commandes du poste",
+          en: "Space Shuttle — FlightGear's SpaceShuttle: the orbiter, its skin, its tank, its boosters, its arm, Hubble, the flight deck's controls",
+        },
+        who: "Herbert Wagner, Richard Harrison, Wayne Bragg, japreja, Wolf (Space Shuttle Ultra), Snax, after NASA's model",
+        licence: "GNU GPL",
+        url: "https://sourceforge.net/p/flightgear/fgaddon/19798/tree/trunk/Aircraft/SpaceShuttle/",
+        readme: "assets/shuttle/README.md",
+      },
+      {
+        what: { fr: "Le poste de pilotage de la navette, allégé et regravé", en: "The Shuttle's flight deck, thinned and engraved anew" },
+        who: "Chris Kuhn (Blend Swap 74692)",
+        licence: "CC BY 3.0",
+        url: "https://www.blendswap.com/blends/view/74692",
+        readme: "assets/shuttle/README.md",
+      },
+      {
         what: { fr: "CRJ900 articulé", en: "Animated CRJ900" },
         who: 'Ryan "Skyop" Miller, D-JSB, Daniel M. and FlightGear CRJ700-family contributors',
         licence: "CC BY 4.0",

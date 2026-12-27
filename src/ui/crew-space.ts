@@ -228,6 +228,7 @@ export function crewSpace(
         o2h: r1(S.o2Hours),
         scrub: r1(S.scrubDays),
         crew: S.crew,
+        ...(S.shuttle ? { lights: S.shuttle.lights } : {}),
         failures: S.failures.map((f) => ({ kind: f.kind, fixing: f.fixing, ticks: [...(c.sysTicks.get(`f:${f.kind}`) ?? [])].sort() })),
       }
     : null;

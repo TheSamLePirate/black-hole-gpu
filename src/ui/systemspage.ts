@@ -7,6 +7,7 @@ import "./systemspage.css";
 import type { SystemsInfo } from "../controller/systems";
 import { CHECKLISTS, type FailureKind, NORMAL_CHECKLISTS } from "../game/systems";
 import { t, tf } from "../i18n";
+import { SHUTTLE_LIGHTS } from "./hud/alerts";
 import { button, el, h } from "./kit";
 
 export interface SystemsDeps {
@@ -34,7 +35,7 @@ export class SystemsPage {
   live() {
     const I = this.d.info();
     const sig = I
-      ? `${Math.round((I.battery / I.batteryKWh) * 100)}|${Math.round(I.o2Hours)}|${Math.round(I.scrubDays)}|${I.failures.map((f) => `${f.kind}${f.fixing}`).join()}|${this.normal}|${[...this.ticked].map(([k, v]) => k + [...v].join("")).join()}`
+      ? `${I.shuttle?.lights.join() ?? ""}|${Math.round((I.battery / I.batteryKWh) * 100)}|${Math.round(I.o2Hours)}|${Math.round(I.scrubDays)}|${I.failures.map((f) => `${f.kind}${f.fixing}`).join()}|${this.normal}|${[...this.ticked].map(([k, v]) => k + [...v].join("")).join()}`
       : "none";
     if (sig === this.sig) return;
     this.sig = sig;
@@ -55,7 +56,7 @@ export class SystemsPage {
         "div",
         { class: "sy-gauges" },
         gauge(
-          t("BATTERY"),
+          I.shuttle ? t("FUEL CELLS") : t("BATTERY"),
           `${Math.round(I.battery)} kWh · ${Math.round(bat * 100)} %`,
           bat,
           `${I.balanceKW >= 0 ? "+" : "−"}${Math.abs(I.balanceKW).toFixed(1)} kW`,
@@ -73,8 +74,16 @@ export class SystemsPage {
           I.engine < 1 ? tf("engine {0} %", Math.round(I.engine * 100)) : t("engine nominal"),
         ),
       ),
-      el("div", "sy-h", t("Failures")),
     ];
+    // (the Shuttle's caution and warning lights, each with what to do)
+    if (I.shuttle?.lights.length) {
+      kids.push(el("div", "sy-h", t("Caution and warning")));
+      for (const k of I.shuttle.lights) {
+        const L = SHUTTLE_LIGHTS[k];
+        if (L) kids.push(h("div", { class: "sy-fail", "data-light": k }, h("h4", {}, t(L[0])), el("span", "", `${t(L[1])} ${t(L[2])}`)));
+      }
+    }
+    kids.push(el("div", "sy-h", t("Failures")));
     if (!I.failures.length) kids.push(el("div", "sy-none", t("None — all systems nominal.")));
     for (const f of I.failures) kids.push(this.list(`f:${f.kind}`, t(CHECKLISTS[f.kind].title), CHECKLISTS[f.kind].steps, f));
     // the normal checklists: one chosen, its steps ticked

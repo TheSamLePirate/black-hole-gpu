@@ -19,11 +19,14 @@ import type { Vec3 } from "../physics";
 import { secularTurn } from "./geopotential";
 import { lambertAll, type LambertSolution } from "./lambert";
 import { coastOrbit } from "./our-plan";
+import { buildMeanOrbit, meanOrbitState } from "./mean-orbit";
 import { coastHome } from "./our-coast";
 import { nodeDvComponents } from "./our-predict";
 import { M_METRES, M_SECONDS, solarBody, solarState } from "./solar";
 import { issAxes, issTrack, station } from "./iss";
 import { fleet } from "../fleet";
+// (`t` here is a time, as everywhere in the planners)
+import { t as t_, tf } from "../i18n";
 import { VESSELS, type VesselId } from "../vessels";
 import { C_MPS } from "../units";
 import { add, cross, dot, len as norm, sub } from "../math/vec3";
@@ -136,8 +139,20 @@ function driftArc(
   h: Vec3,
   m: number,
   pick: (L: LambertSolution[]) => LambertSolution | undefined,
+  flat = false,
 ): { v1: Vec3; v2: Vec3; branch: string } | null {
   const mu = solarBody("earth")!.mass;
+  if (flat) {
+    // (in the departure's own plane, held to it after each drift: about half a turn, a metre off it is a plane turned by degrees)
+    const n = h.map((x) => x / norm(h)) as Vec3;
+    const back = (v: Vec3) => {
+      const p = drift(r1, v, -tof, t1)(r2);
+      return add(p, n, -dot(p, n));
+    };
+    let L = pick(lambertAll(mu, r1, back(cross(n, r1).map((x) => x * Math.sqrt(mu / norm(r1) ** 3)) as Vec3), tof, h, m));
+    if (L) L = pick(lambertAll(mu, r1, back(L.v1), tof, h, m)) ?? L;
+    return L ? { v1: L.v1, v2: drift(r1, L.v1, tof, t1)(L.v2), branch: L.branch } : null;
+  }
   const L0 = pick(lambertAll(mu, r1, drift(r2, v2t, -tof, t1 + tof)(r2), tof, h, m));
   if (!L0) return null;
   const L = pick(lambertAll(mu, r1, drift(r1, L0.v1, -tof, t1)(r2), tof, h, m)) ?? L0;
@@ -148,9 +163,17 @@ function driftArc(
  * The velocity at r1 (at t1) that coasts to r2 in tof — the orbit carried on with its drift (coastOrbit),
  * from `v` (a guess: the course flown, an arc's) by Newton's steps on the miss —, and the velocity it
  * arrives with. A many-turn arc near its shortest flight is ill-posed for Lambert (a few km of aim are
- * 100 m/s of answer); the course itself, shot again, is not. Null: no convergence (a miss over 10 m).
+ * 100 m/s of answer); the course itself, shot again, is not. Null: no convergence (a miss over 10 m). `flat`: the
+ * velocity changed in its own plane alone, the miss across it left to a later burn.
  */
-function shoot(r1: Vec3, v: Vec3, t1: number, tof: number, r2: Vec3, o: { exactFirst?: boolean } = {}): { v1: Vec3; v2: Vec3 } | null {
+function shoot(
+  r1: Vec3,
+  v: Vec3,
+  t1: number,
+  tof: number,
+  r2: Vec3,
+  o: { exactFirst?: boolean; flat?: boolean } = {},
+): { v1: Vec3; v2: Vec3 } | null {
   const mu = solarBody("earth")!.mass;
   // (the miss as the flight flies it; its Jacobian on the two-body arc — a guide for Newton's steps, the
   // miss itself the flight's. A plan from afar first converges on the two-body arc alone — free —, then on
@@ -164,7 +187,11 @@ function shoot(r1: Vec3, v: Vec3, t1: number, tof: number, r2: Vec3, o: { exactF
   for (let it = 0; it < 16; it++) {
     const ea = end(u);
     const e0 = exact ? flown(r1, u, t1, tof) : ea;
-    const miss = sub(e0.r, r2);
+    let miss = sub(e0.r, r2);
+    if (o.flat) {
+      const n = cross(e0.r, e0.v);
+      miss = add(miss, n, -dot(miss, n) / dot(n, n));
+    }
     const m = norm(miss) * M_METRES;
     // (the flight's miss within its own noise — the integrator's ~10 m a turn): aimed
     if (exact && m < 30) return { v1: u, v2: e0.v };
@@ -185,6 +212,19 @@ function shoot(r1: Vec3, v: Vec3, t1: number, tof: number, r2: Vec3, o: { exactF
       du[k] = h;
       return sub(end(add(u, du)).r, ea.r).map((x) => x / h) as Vec3;
     });
+    if (o.flat) {
+      // (two unknowns, along and out, for the two of the miss in the plane)
+      const e: [Vec3, Vec3] = [u.map((x) => x / norm(u)) as Vec3, r1.map((x) => x / norm(r1)) as Vec3];
+      const K = e.map((d) => [0, 1, 2].map((i) => J[0]![i]! * d[0] + J[1]![i]! * d[1] + J[2]![i]! * d[2]) as Vec3) as [Vec3, Vec3];
+      const [aa, ab, bb] = [dot(K[0], K[0]), dot(K[0], K[1]), dot(K[1], K[1])];
+      const [p, q] = [-dot(K[0], miss), -dot(K[1], miss)];
+      const d = aa * bb - ab * ab;
+      if (!(d > 0)) break;
+      const x = add(e[0].map((c) => (c * (p * bb - q * ab)) / d) as Vec3, e[1], (q * aa - p * ab) / d);
+      if (exact) best = { u, v2: e0.v, miss: m, step: x };
+      u = add(u, x);
+      continue;
+    }
     // (J's columns J[k]: solve J x = −miss, Cramer's rule)
     const det = dot(J[0]!, cross(J[1]!, J[2]!));
     if (!(Math.abs(det) > 0)) break;
@@ -202,7 +242,7 @@ export function planIssRendezvous(
   t: number,
   lead: number,
   point: RendezvousPoint = rendezvousPoint,
-  label = "the ISS",
+  label = t_("the ISS"),
   portName = "IDA-2",
 ): IssPlan | null {
   const earth = solarBody("earth")!;
@@ -212,30 +252,92 @@ export function planIssRendezvous(
     v0 = sub(V, E0.vel);
   const h = cross(r0, v0);
   const floor = earth.radius + 200e3 / M_METRES;
-  type Arc = { cost: number; t1: number; tof: number; m: number; branch: string; dv1: Vec3; dv2: Vec3; r1: Vec3; v1: Vec3 };
+  /** `turn`: its plane turned into the target's on the way, by a burn of its own a quarter of a turn before the arrival — how much [c, along
+   *  its normal]; the arc then aims at the target's place brought into its plane (`aim`) */
+  type Arc = {
+    cost: number;
+    t1: number;
+    tof: number;
+    m: number;
+    branch: string;
+    dv1: Vec3;
+    dv2: Vec3;
+    r1: Vec3;
+    v1: Vec3;
+    turn: number | null;
+    aim: Vec3;
+  };
   const MS = 1 / C;
   const t1min = t + lead;
   // (an arc: departing at t1 for tof, of m turns on a branch — its perigee above the floor; its cost, the
   // two burns and the time to the arrival)
-  const arc = (t1: number, tof: number, m: number, branch?: string): Arc | null => {
+  // (the ship's coast to a departure: the same for all the flights tried from it)
+  // (its coast as the flight flies it — one turn flown, every other read from its mean elements, the air's decay with them —: over the hours of
+  // a wait the two-body orbit ran hundreds of kilometres off along its way, and the departure it chose came at the wrong moment)
+  const a0 = 1 / (2 / norm(r0) - dot(v0, v0) / mu);
+  const e0 = Math.sqrt(Math.max(1 - dot(h, h) / (mu * a0), 0));
+  // (clear of the air that would bring it down within the turn)
+  const model =
+    a0 > 0 && a0 * (1 - e0) > earth.radius + 160e3 / M_METRES
+      ? buildMeanOrbit("earth", mu, X, V, t, (x, v, q, dt) => coastHome(x, v, q, dt))
+      : null;
+  let coasted: { t1: number; s: { r: Vec3; v: Vec3 } } | null = null;
+  const coast = (t1: number) => {
+    if (coasted?.t1 === t1) return coasted.s;
+    let s = model ? null : coastOrbit("earth", mu, r0, v0, t1 - t, t);
+    if (!s) {
+      const q = meanOrbitState(model!, t1);
+      const E = solarState("earth", t1);
+      s = { r: sub(q.X, E.pos), v: sub(q.V, E.vel) };
+    }
+    coasted = { t1, s };
+    return s;
+  };
+  let slip = 0;
+  const arc = (t1: number, tof: number, m: number, branch?: string, flat = false): Arc | null => {
     if (t1 < t1min || !(tof > 0)) return null;
     const P = point(t1 + tof);
     if (!P) return null;
-    const s1 = coastOrbit("earth", mu, r0, v0, t1 - t, t);
+    const s1 = coast(t1);
     const Ea = solarState("earth", t1 + tof);
-    const r2 = sub(P.X, Ea.pos),
+    const real = sub(P.X, Ea.pos),
       v2t = sub(P.V, Ea.vel);
+    // (an arc of about half a turn to a place a few kilometres off its plane stands nearly across it: the least burns are the arc in the
+    // ship's own plane, the plane turned a quarter of a turn before the arrival)
+    let r2 = real;
+    let turn: number | null = null;
+    if (flat) {
+      if (tof < 0.3 * ISS_PERIOD) return null;
+      const n = drift(s1.r, s1.v, tof, t1)(cross(s1.r, s1.v));
+      const k = 1 / norm(n);
+      const off = dot(real, n) * k;
+      const p = add(real, n, -off * k);
+      // (`slip`: aimed short by what the flight adds)
+      const [c, sn] = [Math.cos(slip), -Math.sin(slip)];
+      r2 = add(p.map((x) => x * c) as Vec3, cross(n, p), sn * k).map((x) => (x * norm(real)) / norm(p)) as Vec3;
+      turn = off * Math.sqrt(mu / norm(real) ** 3);
+    }
     let best: Arc | null = null;
     for (const b of branch ? [branch] : m ? ["left", "right"] : ["direct"]) {
-      const L = driftArc(s1.r, t1, r2, v2t, tof, h, m, (all) => all.find((x) => x.revs === m && x.branch === b));
+      const L = driftArc(
+        s1.r,
+        t1,
+        r2,
+        v2t,
+        tof,
+        flat ? cross(s1.r, s1.v) : h,
+        m,
+        (all) => all.find((x) => x.revs === m && x.branch === b),
+        flat,
+      );
       if (!L) continue;
       const ev = sub(cross(L.v1, cross(s1.r, L.v1)).map((c) => c / mu) as Vec3, s1.r.map((c) => c / norm(s1.r)) as Vec3);
       const a = 1 / (2 / norm(s1.r) - dot(L.v1, L.v1) / mu);
       if (a > 0 && a * (1 - norm(ev)) < floor) continue;
       const dv1 = sub(L.v1, s1.v),
         dv2 = sub(v2t, L.v2);
-      const cost = norm(dv1) + norm(dv2) + 0.2 * MS * (((t1 + tof - t) * M_SECONDS) / 3600);
-      if (!best || cost < best.cost) best = { cost, t1, tof, m, branch: L.branch, dv1, dv2, r1: s1.r, v1: s1.v };
+      const cost = norm(dv1) + norm(dv2) + Math.abs(turn ?? 0) + 0.2 * MS * (((t1 + tof - t) * M_SECONDS) / 3600);
+      if (!best || cost < best.cost) best = { cost, t1, tof, m, branch: L.branch, dv1, dv2, r1: s1.r, v1: s1.v, turn, aim: r2 };
     }
     return best;
   };
@@ -243,20 +345,47 @@ export function planIssRendezvous(
   const kinds = new Map<string, Arc>();
   const keep = (q: Arc | null) => {
     if (!q) return;
-    const k = `${q.m}${q.branch}`;
+    const k = `${q.m}${q.branch}${q.turn === null ? "" : "flat"}`;
     if (!kinds.has(k) || q.cost < kinds.get(k)!.cost) kinds.set(k, q);
   };
+  // (first the half-turn in its plane, where the target is as far ahead as it takes; then, only when that comes nowhere near the least there
+  // is — its two burns between the two heights, the angle of the planes —, every other arc: straight ones, phasing ones of m turns from every
+  // third departure)
+  let least = Infinity;
+  const D = Math.PI / 180;
   for (let i = 0; i <= 16 * 24; i++) {
     const t1 = t1min + (ISS_PERIOD * i) / 24;
-    for (let j = 0; j <= 28; j++) keep(arc(t1, ISS_PERIOD * (0.3 + (1.15 * j) / 28), 0));
-    // (a phasing arc of m turns, from every third departure)
-    if (i % 3) continue;
-    for (let m = 1; m <= 8; m++) for (let j = 0; j <= 17; j++) keep(arc(t1, ISS_PERIOD * (m - 0.5 + (1.7 * j) / 17), m));
+    const P = point(t1);
+    if (!P) continue;
+    const E = solarState("earth", t1);
+    const q = sub(P.X, E.pos),
+      s = coast(t1);
+    const [n, nq] = [cross(s.r, s.v), cross(q, sub(P.V, E.vel))];
+    const [ra, rb] = [norm(s.r), norm(q)];
+    if (least === Infinity)
+      least =
+        Math.sqrt(mu / ra) * Math.abs(Math.sqrt((2 * rb) / (ra + rb)) - 1) +
+        Math.sqrt(mu / rb) * Math.abs(1 - Math.sqrt((2 * ra) / (ra + rb))) +
+        // (the planes' angle turned within the two burns costs less than alone: half of it)
+        (0.5 * Math.sqrt(mu / rb) * norm(cross(n, nq))) / norm(n) / norm(nq);
+    const ahead = Math.atan2(dot(q, cross(n, s.r)) / norm(n), dot(q, s.r));
+    if (Math.abs(ahead - Math.PI * (1 - ((ra + rb) / (2 * rb)) ** 1.5)) > 6 * D) continue;
+    for (let j = 0; j <= 8; j++) keep(arc(t1, ISS_PERIOD * (0.4 + (0.2 * j) / 8), 0, undefined, true));
   }
+  const straight = Math.min(...[...kinds.values()].map((q) => q.cost));
+  if (!(straight < 1.15 * least + 15 * MS))
+    for (let i = 0; i <= 16 * 24; i++) {
+      const t1 = t1min + (ISS_PERIOD * i) / 24;
+      for (let j = 0; j <= 28; j++) keep(arc(t1, ISS_PERIOD * (0.3 + (1.15 * j) / 28), 0));
+      if (i % 3) continue;
+      for (let m = 1; m <= 8; m++)
+        for (let j = 0; j <= 17; j++) {
+          keep(arc(t1, ISS_PERIOD * (m - 0.5 + (1.7 * j) / 17), m));
+        }
+    }
   // each kind's best refined (a turn of several is sharp in its time: a minute of flight is ~10 km of its
   // phasing orbit), the departure and the time of flight stepped down to seconds
-  let b = null as Arc | null;
-  for (let q of kinds.values()) {
+  const refine = (q: Arc): Arc => {
     for (let st = ISS_PERIOD / 48; st > 2 / M_SECONDS; st /= 2) {
       for (let moved = true, n = 0; moved && n < 20; n++) {
         moved = false;
@@ -268,14 +397,28 @@ export function planIssRendezvous(
           [st, -st],
           [-st, st],
         ] as const) {
-          const r = arc(q.t1 + d1, q.tof + d2, q.m, q.branch);
+          const r = arc(q.t1 + d1, q.tof + d2, q.m, q.branch, q.turn !== null);
           if (r && r.cost < q.cost) (q = r), (moved = true);
         }
       }
     }
+    return q;
+  };
+  let b = null as Arc | null;
+  for (const k of kinds.values()) {
+    const q = refine(k);
     if (!b || q.cost < b.cost) b = q;
   }
   if (!b) return null;
+  // (how far along its way the flight itself comes from the two-body arc's end — some tens of km —: aimed off by as much, and its departure
+  // found again with it, minutes away, where the two burns are the least as they are flown)
+  if (b.turn !== null && b.m === 0) {
+    const e = flown(b.r1, add(b.v1, b.dv1), b.t1, b.tof);
+    const n = cross(e.r, e.v);
+    slip = Math.atan2(dot(e.r, cross(n, b.aim)) / norm(n), dot(e.r, b.aim));
+    const q = arc(b.t1, b.tof, 0, undefined, true);
+    if (q) b = refine(q);
+  }
   const ta = b.t1 + b.tof;
   const E1 = solarState("earth", b.t1);
   const P = point(ta)!;
@@ -283,10 +426,15 @@ export function planIssRendezvous(
   // tens of km off it —, then shot through to its target as the flight flies: the departure's few km of
   // aim; the re-aims in flight start from the same physics, a burn flown as planned needs none)
   const Ea = solarState("earth", ta);
-  const dep = flown(r0, v0, t, b.t1 - t);
+  const dep = coast(b.t1);
   const guess = add(b.v1, b.dv1);
   b = { ...b, r1: dep.r, v1: dep.v, dv1: sub(guess, dep.v) };
-  const sh = shoot(b.r1, guess, b.t1, b.tof, sub(P.X, Ea.pos));
+  // (a flat arc aimed at the place itself, brought into its plane: no slip — it is the flight that is shot)
+  const n = cross(b.r1, b.v1);
+  const real = sub(P.X, Ea.pos);
+  const inPlane = add(real, n, -dot(real, n) / dot(n, n));
+  const aim = b.turn === null ? b.aim : (inPlane.map((x) => (x * norm(real)) / norm(inPlane)) as Vec3);
+  const sh = shoot(b.r1, guess, b.t1, b.tof, aim, { flat: b.turn !== null });
   if (sh) b = { ...b, dv1: sub(sh.v1, b.v1), dv2: sub(sub(P.V, Ea.vel), sh.v2) };
   // the burns as the plan carries them: [prograde, normal, radial] at the ship's state then
   const X1 = add(E1.pos, b.r1),
@@ -294,18 +442,28 @@ export function planIssRendezvous(
   const dvDep = nodeDvComponents(X1, V1, b.t1, b.dv1);
   const Va = sub(P.V, b.dv2);
   const dvArr = nodeDvComponents(P.X, Va, ta, b.dv2);
-  const total = (norm(b.dv1) + norm(b.dv2)) * C;
+  const turn = b.turn ?? 0;
+  const total = (norm(b.dv1) + norm(b.dv2) + Math.abs(turn)) * C;
   const wait = ((b.t1 - t) * M_SECONDS) / 60;
   return {
     nodes: [
       { t: b.t1, dv: dvDep, role: "depart" },
-      { t: b.t1 + 0.55 * b.tof, dv: [0, 0, 0], role: "mcc" },
-      { t: b.t1 + 0.88 * b.tof, dv: [0, 0, 0], role: "mcc" },
+      // (the plane's turn a quarter of a turn before the arrival, where a push across moves the arrival the most)
+      { t: b.turn === null ? b.t1 + 0.55 * b.tof : ta - 0.25 * ISS_PERIOD, dv: [0, turn, 0], role: "mcc" },
+      { t: b.turn === null ? b.t1 + 0.88 * b.tof : ta - 0.06 * ISS_PERIOD, dv: [0, 0, 0], role: "mcc" },
       { t: ta, dv: dvArr, role: "arrive", body: "iss" },
     ],
     tArrive: ta,
-    dv: norm(b.dv1) + norm(b.dv2),
-    note: `rendezvous with ${label}, ${RENDEZVOUS_M} m off ${portName} · departure in ${wait < 90 ? `${wait.toFixed(0)} min` : `${(wait / 60).toFixed(1)} h`}, ${((b.tof * M_SECONDS) / 60).toFixed(0)} min of flight · Δv ${total.toFixed(1)} m/s`,
+    dv: norm(b.dv1) + norm(b.dv2) + Math.abs(turn),
+    note: tf(
+      "rendezvous with {0}, {1} m off {2} · departure in {3}, {4} min of flight · Δv {5} m/s",
+      label,
+      RENDEZVOUS_M,
+      portName,
+      wait < 90 ? `${wait.toFixed(0)} min` : `${(wait / 60).toFixed(1)} h`,
+      ((b.tof * M_SECONDS) / 60).toFixed(0),
+      total.toFixed(1),
+    ),
   };
 }
 

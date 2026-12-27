@@ -34,6 +34,7 @@ import shipWide from "../../../assets/title/mode-ship-wide.webp";
 import turnEndurance from "../../../assets/title/turn-endurance.webp";
 import turnLander from "../../../assets/title/turn-lander.webp";
 import turnRanger from "../../../assets/title/turn-ranger.webp";
+import turnShuttle from "../../../assets/title/turn-shuttle.webp";
 import type { WeatherPreset } from "../../weather";
 import type { ModeId, VesselChoice } from "./activities";
 import type { Aircraft, Hour } from "./plane";
@@ -52,7 +53,12 @@ export const MODE_ART: Record<ModeId, { card: string; wide: string }> = {
 /** On foot's planispheres (scripts/build-title-maps.py: the game's day textures, −180° at the left) */
 export const WORLD_MAPS: Record<"earth" | "moon" | "mars", string> = { earth: mapEarth, moon: mapMoon, mars: mapMars };
 
-export const TURNTABLES: Record<VesselChoice, string> = { ranger: turnRanger, lander: turnLander, endurance: turnEndurance };
+export const TURNTABLES: Record<VesselChoice, string> = {
+  ranger: turnRanger,
+  lander: turnLander,
+  endurance: turnEndurance,
+  shuttle: turnShuttle,
+};
 
 // By plane's free flight (scripts/showcase-shots.ts, scripts/build-showcase.py): the setting focused shows its picture — the
 // aircraft, the airfield, the hour of the day, the weather (null: as it is — the aircraft's; real: the clear sky's)

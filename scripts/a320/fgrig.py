@@ -29,7 +29,8 @@ import numpy as np
 
 def _f(e, tag, default=None):
     t = e.findtext(tag)
-    return float(t) if t is not None and t.strip() != "" else default
+    # (a blank typed inside a number — the shuttle's "7 .09094": read as meant)
+    return float("".join(t.split())) if t is not None and t.strip() != "" else default
 
 
 def _vec(e, prefix=""):
@@ -87,7 +88,7 @@ def read_animations(path):
             an["min"] = lo
         if hi is not None:
             an["max"] = hi
-        tab = [(float(e.findtext("ind")), float(e.findtext("dep"))) for e in a.findall("interpolation/entry")]
+        tab = [(_f(e, "ind"), _f(e, "dep")) for e in a.findall("interpolation/entry")]
         if tab:
             an["table"] = tab
         cond = a.find("condition")

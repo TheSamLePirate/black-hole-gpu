@@ -2,6 +2,7 @@ import { cartToGeodetic, geodeticToCart, WGS84_A, WGS84_F } from "../system/elli
 import { GRADE_REACH, type Grade, gradeAt } from "./runway-grade";
 import { type WeatherPreset, type WeatherState, weatherAt, windFromAt } from "../weather";
 import type { WindLevel } from "../wind";
+import { LAUNCH_SITES, PAD_FLAG, PAD_STRIP } from "../launch/sites";
 
 // Places to come down on: each world's runways, landing sites and the film's — latitude and east
 // longitude [°] (our bodies: on their own turning axes; Gargantua's worlds: on their frames' axes, x away
@@ -150,6 +151,132 @@ export const SITES: Site[] = [
   { body: "edmunds", name: "South Polar Ice Cap", lat: -72, lon: 156 },
 ];
 
+/** The Shuttle's own runway, where a launch abandoned comes back to. */
+export const KENNEDY: Site = SITES[0]!;
+/** The runways a launch abandoned over the Atlantic went to (NASA's TAL sites: Istres, Zaragoza, Morón for the station's orbit, Banjul, Dakar), from
+ *  OurAirports' thresholds (assets/runways/v1). Not among SITES: they are no destination of the game's lists. */
+export const TAL_SITES: readonly Site[] = [
+  {
+    body: "earth",
+    name: "Zaragoza",
+    lat: 41.6635,
+    lon: -1.04371,
+    runway: true,
+    rwy: 299.93,
+    icao: "LEZG",
+    elev: 258,
+    len: 3716,
+    hw: 22.5,
+    des: ["30L", "12R"],
+  },
+  {
+    body: "earth",
+    name: "Morón Air Base",
+    lat: 37.1596,
+    lon: -5.62289,
+    runway: true,
+    rwy: 19.82,
+    icao: "LEMO",
+    elev: 84,
+    len: 3598,
+    hw: 30.5,
+    des: ["02", "20"],
+  },
+  {
+    body: "earth",
+    name: "Istres-Le Tubé Air Base",
+    lat: 43.5378,
+    lon: 4.9133,
+    runway: true,
+    rwy: 152.65,
+    icao: "LFMI",
+    elev: 21,
+    len: 3752,
+    hw: 30,
+    des: ["15", "33"],
+  },
+  // (and Africa's, for the orbits flown due east: Banjul, Dakar)
+  {
+    body: "earth",
+    name: "Banjul International Airport",
+    lat: 13.3486,
+    lon: -16.6648,
+    runway: true,
+    rwy: 130.66,
+    icao: "GBYD",
+    elev: 25,
+    len: 3599,
+    hw: 22.5,
+    des: ["14", "32"],
+  },
+  {
+    body: "earth",
+    name: "Dakar, Blaise Diagne International Airport",
+    lat: 14.6552,
+    lon: -17.0727,
+    runway: true,
+    rwy: 359.52,
+    icao: "GOBD",
+    elev: 80,
+    len: 3497,
+    hw: 30,
+    des: ["01", "19"],
+  },
+];
+/** The runways of the American and Canadian east coast a launch with two engines lost could glide to (NASA's ECAL sites, and Bermuda), from
+ *  OurAirports' thresholds (assets/runways/v1): the longest one of each, its two ends' names. */
+export const ECAL_SITES: readonly Site[] = (
+  [
+    ["Myrtle Beach International Airport", "KMYR", 33.6925, -78.9315, 168.15, 2890, 46, 6.5, "18", "36"],
+    ["Wilmington International Airport", "KILM", 34.2619, -77.9103, 48.38, 2439, 46, 6, "06", "24"],
+    ["Cherry Point", "KNKT", 34.9197, -76.9, 135.49, 2738, 61, 7, "14L", "32R"],
+    ["Oceana Naval Air Station", "KNTU", 36.8055, -76.0499, 42.07, 3648, 61, 5.5, "05R", "23L"],
+    ["Wallops", "KWAL", 37.9271, -75.4709, 32.13, 2661, 46, 10, "04", "22"],
+    ["Dover", "KDOV", 39.1393, -75.4861, 125.75, 3932, 46, 7, "14", "32"],
+    ["Atlantic City", "KACY", 39.4643, -74.591, 117.99, 3051, 46, 21, "13", "31"],
+    ["Gabreski", "KFOK", 40.8362, -72.639, 42.39, 2752, 46, 17.5, "06", "24"],
+    ["Cape Cod", "KFMH", 41.6673, -70.5388, 127.35, 2892, 46, 37, "14", "32"],
+    ["Pease", "KPSM", 43.0913, -70.8341, 149.21, 3453, 46, 28, "16", "34"],
+    ["Halifax", "CYHZ", 44.8686, -63.525, 34.99, 2673, 61, 136, "05", "23"],
+    ["St John's", "CYYT", 47.6233, -52.7733, 85.81, 2593, 61, 136.5, "10", "28"],
+    ["Gander", "CYQX", 48.9208, -54.5683, 10.94, 3126, 61, 133.5, "03", "21"],
+    ["Goose Bay", "CYYR", 53.3039, -60.4481, 54.77, 3377, 64, 48, "08", "26"],
+    ["Bermuda", "TXKF", 32.3667, -64.6941, 101.45, 2958, 46, 5, "12", "30"],
+  ] as const
+).map(([name, icao, lat, lon, rwy, len, wide, elev, a, b]) => ({
+  body: "earth",
+  name,
+  lat,
+  lon,
+  runway: true,
+  rwy,
+  icao,
+  elev,
+  len,
+  hw: wide / 2,
+  des: [a, b],
+}));
+/** Where a launch abandoned after one turn of the Earth comes down in New Mexico: Holloman's runway, 30 km from the dry lake of White Sands
+ *  the Shuttle had for it (Northrup Strip, STS-3's: its tracks are in no runway data) — OurAirports' threshold (assets/runways/v1). */
+export const WHITE_SANDS: Site = {
+  body: "earth",
+  name: "White Sands, Holloman Air Force Base",
+  lat: 32.8462,
+  lon: -106.125,
+  runway: true,
+  rwy: 79.6,
+  icao: "KHMN",
+  elev: 1241,
+  len: 3997,
+  hw: 23,
+  des: ["07", "25"],
+};
+/** the runways that turn may end on */
+export const ONCE_SITES: readonly Site[] = [KENNEDY, WHITE_SANDS, SITES[1]!];
+/** A site by the name a save gives it. */
+export const siteNamed = (name: string): Site | null =>
+  [...SITES, ...TAL_SITES, ...ECAL_SITES, WHITE_SANDS].find((s) => s.name === name) ?? null;
+
 export const sitesOf = (body: string) => SITES.filter((s) => s.body === body);
 
 /** A site's unit direction on its body's own axes. */
@@ -223,6 +350,19 @@ const SITE_RUNWAYS: RunwayFrame[] = SITES.filter((s) => s.body === "earth" && s.
 );
 /** The Earth's runways graded and drawn: the sites', then the world's near the eye (setWorldRunways). */
 export const EARTH_RUNWAYS: RunwayFrame[] = [...SITE_RUNWAYS];
+/** The launch pads' ground (src/launch/sites.ts — PLAN-NAVETTE N5): levelled as a runway's strip is, by the same calculation for the
+ *  gear, the scenery and the drawn ground, to the marsh's own level — the mound, its ramps and its flame trench are the pad's mesh, the
+ *  relief's own mound under it taken off. No runway: not among EARTH_RUNWAYS (nothing lands there, nothing is painted or lit). */
+export const PAD_GRADES: readonly RunwayFrame[] = LAUNCH_SITES.map((p) =>
+  runwayFrame(
+    { body: "earth", name: p.name, lat: p.lat - PAD_STRIP.south / 110_840, lon: p.lon, rwy: 0, elev: p.ground, icao: "KTTS" },
+    PAD_STRIP.length,
+    PAD_STRIP.half,
+    16 | PAD_FLAG,
+  ),
+);
+/** All that grades the Earth's ground: the runways and the launch pads. */
+export const gradedGrounds = (): readonly RunwayFrame[] => [...EARTH_RUNWAYS, ...PAD_GRADES];
 /** The world's runways near the eye (src/world/runways3d.ts — PLAN-RADAR-AAA RD13) put after the sites'. */
 export function setWorldRunways(frames: RunwayFrame[]) {
   EARTH_RUNWAYS.length = SITE_RUNWAYS.length;
@@ -273,7 +413,7 @@ function runwaysNear(p: [number, number, number]): RunwayFrame[] {
     nearRev = runwaysRev;
     // (a point within NEAR_CELL / 2 of the centre on each axis is within 0.87 NEAR_CELL of it: a runway in its cut of
     // the point is within its cut and NEAR_CELL of the centre)
-    nearList = EARTH_RUNWAYS.filter(
+    nearList = gradedGrounds().filter(
       (r) => Math.hypot(p[0] - r.origin[0], p[1] - r.origin[1], p[2] - r.origin[2]) <= r.len + GRADE_REACH + NEAR_CELL,
     );
   }

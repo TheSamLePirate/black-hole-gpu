@@ -9,6 +9,7 @@
 import type { ShipTypeId } from "../ship";
 import { type FlightKnot, type FlightPath, fitFlight, flightAt } from "../game/flightpath";
 import type { RadarObject } from "../game/radar";
+import { t } from "../i18n";
 import { SHIP_MESH, shipLights, shipMotion, shipRcs, shipSize } from "../game/shiptypes";
 import { azAltAt } from "../eclipse/earth-moon";
 import { J2000_MS } from "../system/timescale";
@@ -38,6 +39,22 @@ declare module "../controls" {
 }
 
 const D = Math.PI / 180;
+/** a ship's kind (game/shiptypes.ts, game/seasim.ts) as its label says it */
+const KIND_WORDS: Record<string, () => string> = {
+  cargo: () => t("cargo ship"),
+  tanker: () => t("tanker"),
+  passenger: () => t("passenger ship"),
+  ferry: () => t("ferry"),
+  fishing: () => t("fishing boat"),
+  sailing: () => t("sailing boat"),
+  pleasure: () => t("pleasure craft"),
+  tug: () => t("tug"),
+  pilot: () => t("pilot boat"),
+  SAR: () => t("rescue boat"),
+  military: () => t("warship"),
+  HSC: () => t("fast ferry"),
+  vessel: () => t("ship"),
+};
 
 /** A ship now: who it is, its mesh and size, its place, velocity and axes (fixed to the Earth). */
 export interface SeaCraft {
@@ -418,7 +435,9 @@ function seaOverlay(this: CameraController, fmtSpd: (ms: number) => string, view
           size: l.size,
         }))
       : [];
-    const label = [c.name || `MMSI ${c.mmsi}`, c.kind, c.sog > 0.3 ? fmtSpd(c.sog) : null].filter(Boolean).join(" · ");
+    const label = [c.name || `MMSI ${c.mmsi}`, (KIND_WORDS[c.kind] ?? (() => c.kind))(), c.sog > 0.3 ? fmtSpd(c.sog) : null]
+      .filter(Boolean)
+      .join(" · ");
     out.push({ id: `ais:${c.id}`, at: rel, dist, label, lights, r: c.len / 2 });
   }
   return out;

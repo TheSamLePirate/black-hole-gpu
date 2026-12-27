@@ -413,7 +413,7 @@ export class App {
       await this.js(DAYLIGHT).catch(() => {});
       // (a page booted on the station's scene: set again at a sunlit now — its first image in the Earth's shadow else
       // one time in three)
-      if (/docking to the ISS/.test(decodeURIComponent(hash)))
+      if (/scene=Earth: docking to the ISS/.test(decodeURIComponent(hash)))
         await this.js(`(() => { const ms = window.__e2eSunlitIss?.(); if (ms === null || ms === undefined || ms - Date.now() < 60e3) return 0;
           __bh.preset("Earth: docking to the ISS"); return 1; })()`).catch(() => {});
     }

@@ -115,12 +115,14 @@ export function flareRef(R: { flareTau?: number }, agl: number, steep: number, s
  * `goNom` is the steep slope's nominal angle (12.6°): the approach aims for it (`finalGate`).
  */
 export const LANDING = { td: 450, gi: (1.5 * Math.PI) / 180, hF: 12, hC: 90, goMax: 0.33, goNom: 0.22 };
+export type LandingSpec = typeof LANDING;
 export type LandingFix = { go: number; lb: number };
 export function landingProfile(
   x: number,
   h: number,
   v = 150,
   fixed?: LandingFix,
+  spec: LandingSpec = LANDING,
 ): {
   h: number;
   slope: number;
@@ -129,7 +131,7 @@ export function landingProfile(
   freeze: boolean;
   aim: number;
 } {
-  const { td, gi, hF, hC, goMax } = LANDING;
+  const { td, gi, hF, hC, goMax } = spec;
   const tgi = Math.tan(gi);
   const LF = (2 * hF) / tgi;
   const xF = td - LF;

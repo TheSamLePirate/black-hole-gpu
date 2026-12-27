@@ -92,15 +92,37 @@ export interface GpwsFlight {
 /** Under this height [m] over the ground the warnings here are the ground's (above, the free fall's impact). */
 export const GPWS_CEILING = 3000;
 
+/** On its wings: in the air's grip — 2 kPa, ~60 m/s at sea level —, not stalled, flown as a plane or the sci-fi computer's way; a rocket in
+ *  the air falls along its free fall's arc. */
+const wingedOf = (a: GpwsFlight["air"]) => !!a?.inAir && a.q > 2000 && !a.stalled && a.mode !== "rocket";
+
+/** Above GPWS_CEILING, the delay before the ground when it is worth an alarm [s] (else null): the free fall's under 45 s; on its wings,
+ *  that never flown — the Shuttle's steep final (19°) rang it all the way down, as any dive —: the descent's own, under 10 s. */
+export function highImpact(f: GpwsFlight, freeFall: number): number | null {
+  const sf = f.surface;
+  if (!wingedOf(f.air) || !sf) return freeFall < 45 ? freeFall : null;
+  const down = sf.vVert < 0 ? sf.alt / -sf.vVert : Infinity;
+  return down < 10 ? down : null;
+}
+
+/** An impact foreseen, told once it has been for four tenths of a second: a flight just placed elsewhere is still read on its last one's
+ *  path for a frame or two — « Impact in 0 s ». */
+export class ImpactHold {
+  private since: number | null = null;
+  /** `inS`: this frame's (null: none), `now` [ms] → what to say */
+  step(inS: number | null, now: number): number | null {
+    this.since = inS === null ? null : (this.since ?? now);
+    return this.since !== null && now - this.since > 400 ? inS : null;
+  }
+}
+
 /** A frame's flight → its warnings ("low": within GPWS_CEILING of the ground, in the air — else none). */
 export function gpwsOf(f: GpwsFlight, level: GroundAlerts): GpwsOutput & { low: boolean } {
   const sf = f.surface;
   const low = !!sf && !sf.landed && !sf.rolling && Number.isFinite(sf.alt) && sf.alt < GPWS_CEILING;
   if (!low) return { low, pullUp: false, terrain: false, sinkRate: false, heights: false };
   const a = f.air;
-  // (on its wings: in the air's grip — 2 kPa, ~60 m/s at sea level —, not stalled, flown as a plane or the sci-fi
-  // computer's way; a rocket in the air falls along its free fall's arc)
-  const winged = !!a?.inAir && a.q > 2000 && !a.stalled && a.mode !== "rocket";
+  const winged = wingedOf(a);
   const landing = !!a?.gearDown || (a?.flaps ?? 0) > 0 || !!f.entry?.app?.final;
   return { low, ...gpws({ agl: sf!.alt, vz: sf!.vVert, ahead: f.terrainAhead ?? Infinity, winged, landing }, level) };
 }

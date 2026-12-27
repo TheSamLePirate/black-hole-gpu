@@ -1,4 +1,5 @@
-// The space flight school (PLAN-VAISSEAUX X9): fifteen lessons for the Ranger, the Lander and the Endurance, each a
+// The space flight school (PLAN-VAISSEAUX X9): fifteen lessons for the Ranger, the Lander and the Endurance, five for the Space
+// Shuttle (PLAN-NAVETTE N14), each a
 // set-up (a scene, an orbit, a ground, a station), its steps — TARS's first, said and flown by the autopilot, then the
 // pilot's, watched — and its end. A step is done when what it asks holds (a hold aligned, an orbit reached, docked,
 // landed, a failure fixed…) for a moment, or after its time at most (the guard: a lesson never stalls). Three ways to
@@ -20,7 +21,12 @@ export type SpaceLessonId =
   | "endurance-dock"
   | "slingshot"
   | "relativity"
-  | "emergencies";
+  | "emergencies"
+  | "shuttle-orbit"
+  | "shuttle-launch"
+  | "shuttle-docking"
+  | "shuttle-hubble"
+  | "shuttle-landing";
 
 /** What the controller does at a step's start (TARS's steps, a demonstration's). */
 export type SpaceAct =
@@ -36,7 +42,14 @@ export type SpaceAct =
   | { launchGoal: { altKm: number; incDeg: number | null } }
   | { spin: [number, number, number] }
   | { recover: true }
-  | { warp: number };
+  | { warp: number }
+  // (the Space Shuttle's: its payload bay's doors, its arm, its count begun so long before the lift-off [s])
+  | { bay: boolean }
+  | { arm: import("../controller/arm").ArmOrder }
+  | { count: number };
+
+/** Where a launch stands: on the pad, on the boosters, on the main engines alone, coasting after them. */
+export const CLIMB = ["pad", "boosters", "engines", "coast"] as const;
 
 /** What the controller sees each frame (the lesson's figures). */
 export interface SpaceFix {
@@ -47,7 +60,7 @@ export interface SpaceFix {
   ap: number | null;
   ecc: number | null;
   inc: number | null;
-  /** the hold set, and the nose within 5° of its direction */
+  /** the hold set, and the nose — or the push of canted engines — within 5° of its direction */
   hold: string;
   holdOk: boolean;
   sas: boolean;
@@ -78,6 +91,14 @@ export interface SpaceFix {
   ringRpm?: number | null;
   /** the body of the sphere the craft is in */
   soi?: string;
+  /** the Space Shuttle's: its payload bay doors (0 shut … 1 open), where its launch stands ("": in none), its arm stowed, Hubble — let go,
+   *  within the arm's reach, held, on its berth ("": none) */
+  bay?: number;
+  climb?: (typeof CLIMB)[number] | "";
+  armStowed?: boolean;
+  hubble?: "free" | "reach" | "arm" | "berth" | "";
+  /** down and stopped (landed: also rolling) */
+  stopped?: boolean;
 }
 
 export type SpaceDone =
@@ -109,7 +130,12 @@ export type SpaceDone =
   | { ringAbove: number }
   | { altBelow: number }
   | { altAbove: number }
-  | { soi: string };
+  | { soi: string }
+  | { bay: "open" | "shut" }
+  | { climb: (typeof CLIMB)[number] }
+  | { armStowed: true }
+  | { hubble: "free" | "reach" | "arm" | "berth" }
+  | { stopped: true };
 
 export interface SpaceStep {
   who: "tars" | "you";
@@ -128,10 +154,12 @@ export interface SpaceStep {
 
 /** Where a lesson begins: a scene, an orbit, a ground, a hover, the ISS at a distance, a target, a craft. */
 export interface SpaceStart {
-  vessel: "ranger" | "lander" | "endurance";
+  vessel: "ranger" | "lander" | "endurance" | "shuttle";
   preset?: string;
   orbit?: { body: string; altKm: number; inc?: number };
   land?: { body: string; lat: number; lon: number };
+  /** gliding to a runway: its name, how far, how high [km], how fast [m/s] */
+  glide?: { site: string; distKm: number; altKm: number; speed: number };
   hover?: { body: string; lat: number; lon: number; altKm: number };
   /** the ISS this far [m] (its docking scene) */
   iss?: number;
@@ -631,6 +659,188 @@ export const SPACE_LESSONS: SpaceLesson[] = [
     ],
     end: "Two failures handled by the book. That is what the checklists are for.",
   },
+  // ---- the Space Shuttle (PLAN-NAVETTE N14)
+  {
+    id: "shuttle-orbit",
+    title: "The Shuttle in orbit",
+    summary: "The payload bay opened to cool the ship, the orbital engines turned and lit.",
+    start: { vessel: "shuttle", preset: "Earth: the Space Shuttle, 340 km up" },
+    steps: [
+      {
+        who: "tars",
+        name: "A hundred tons",
+        say: "Atlantis, 340 kilometres up. Its radiators are inside the payload bay doors: shut, the ship heats up and drinks its water.",
+        act: [{ sas: true }, { bay: false }],
+        done: { bay: "shut" },
+        max: 90,
+      },
+      {
+        who: "you",
+        name: "The doors open",
+        say: "Open them: the ship's wheel, Systems, Payload bay doors. A minute, and the radiators see the sky.",
+        done: { bay: "open" },
+        max: 300,
+        auto: [{ bay: true }],
+        demoSay: "The payload bay doors: sixty-three seconds, latch after latch.",
+      },
+      {
+        who: "you",
+        name: "Turned prograde",
+        say: "Now key 1: prograde. It turns slowly, and stops with its nose fifteen degrees high: its orbital engines push from under it.",
+        done: { holdOk: "prograde" },
+        max: 300,
+        auto: [{ hold: "prograde" }],
+      },
+      {
+        who: "you",
+        name: "The orbital engines",
+        say: "Shift: the two orbital engines. Push the apoapsis above 380 kilometres, then cut.",
+        done: { apAbove: 380 },
+        max: 900,
+        auto: [{ maneuver: { op: "apoapsis", altKm: 390, where: "now" } }, { execute: true }],
+        demoSay: "The burn planned and flown: about 14 metres a second, half a minute.",
+      },
+    ],
+    end: "Open the bay as soon as you are in orbit; shut it before you come home.",
+  },
+  {
+    id: "shuttle-launch",
+    title: "The Shuttle's lift-off",
+    summary: "Kennedy, pad 39A: the count, the boosters, the main engines, the orbit.",
+    start: { vessel: "shuttle", preset: "Kennedy: the Space Shuttle on launch pad 39A" },
+    steps: [
+      {
+        who: "tars",
+        name: "Two thousand tons",
+        say: "Two thousand tons on eight bolts. The card at the bottom left holds the count.",
+        done: { time: 8 },
+      },
+      {
+        who: "you",
+        name: "The count",
+        say: "Your part: start it at T minus 31 seconds. The main engines light six seconds before; the boosters cannot be stopped.",
+        done: { climb: "boosters" },
+        max: 600,
+        auto: [{ count: 31 }],
+        demoSay: "T minus 31 seconds: the ship's own computers have the count.",
+      },
+      {
+        who: "tars",
+        name: "The boosters",
+        say: "Two minutes on the boosters. It rolls onto its back; the engines throttle down where the air pushes hardest.",
+        done: { climb: "engines" },
+        max: 200,
+      },
+      {
+        who: "tars",
+        name: "Three g",
+        say: "The boosters gone: six minutes on hydrogen. Near the end the ship is so light that the engines throttle back to hold three g.",
+        done: { climb: "coast" },
+        max: 600,
+      },
+      {
+        who: "you",
+        name: "Into orbit",
+        say: "The tank goes. The orbit still dips into the air: the orbital engines raise it at the top — the autopilot has the burn, or yours. Periapsis above 150 kilometres.",
+        done: { peAbove: 150 },
+        max: 6000,
+        auto: [{ sas: true }, { warp: 20 }],
+        demoSay: "The tank let go. The orbital engines will light at the top of the arc.",
+      },
+    ],
+    end: "Eight and a half minutes to the cut-off. If an engine is lost on the way, the card offers the ways home.",
+  },
+  {
+    id: "shuttle-docking",
+    title: "The Shuttle to the station",
+    summary: "Its port is in its payload bay: it comes with its back to the ISS, at three centimetres a second.",
+    start: { vessel: "shuttle", preset: "Earth: the Space Shuttle docking to the ISS", target: "iss" },
+    steps: [
+      {
+        who: "tars",
+        name: "From below",
+        say: "We come from below: there, gravity brakes us by itself. The bay is open, its docking ring looks up at the station.",
+        done: { time: 10 },
+      },
+      {
+        who: "you",
+        name: "Docked",
+        say: "B: the docking autopilot — a whole turn under the station for its crew's cameras, round to the axis, then in. Or by hand from the aft station: K, I, J, L, H, N.",
+        done: { docked: true },
+        max: 3600,
+        auto: [{ auto: "dock" }],
+        demoSay: "The docking autopilot: the turn, the quarter circle, the axis. Contact at three centimetres a second.",
+      },
+    ],
+    end: "A hundred tons, docked as gently as a door is shut. The bay stays open while the station holds us.",
+  },
+  {
+    id: "shuttle-hubble",
+    title: "Hubble taken with the arm",
+    summary: "The ship brought under Hubble, eleven tons caught with a snare, berthed in the bay.",
+    start: { vessel: "shuttle", preset: "Earth: the Space Shuttle and Hubble" },
+    steps: [
+      {
+        who: "you",
+        name: "Under Hubble",
+        say: "The arm's card: Approach Hubble. The ship comes under it on its small thrusters, and stays.",
+        done: { hubble: "reach" },
+        max: 600,
+        auto: [{ arm: "approach" }],
+        demoSay: "The approach: a few centimetres a second, forty kilograms of propellant.",
+      },
+      {
+        who: "you",
+        name: "Grappled",
+        say: "Take Hubble. Watch by the hand's camera: the pin at the middle, and the snare closes on it.",
+        done: { hubble: "arm" },
+        max: 400,
+        auto: [{ arm: "grapple" }],
+        demoSay: "The arm goes round it, stops two metres short, then straight onto the pin.",
+      },
+      {
+        who: "you",
+        name: "Berthed",
+        say: "Berth it: thirteen metres of telescope standing in the bay, three latches at its foot.",
+        done: { hubble: "berth" },
+        max: 400,
+        auto: [{ arm: "berth" }],
+      },
+    ],
+    end: "Five crews did this between 1993 and 2009. Hubble still looks at the sky.",
+  },
+  {
+    id: "shuttle-landing",
+    title: "Landing the Shuttle",
+    summary: "No engine, one try: from 25 km up to the runway at Edwards.",
+    start: { vessel: "shuttle", glide: { site: "Edwards", distKm: 80, altKm: 25, speed: 750 } },
+    steps: [
+      {
+        who: "tars",
+        name: "A brick with wings",
+        say: "It falls six times steeper than an airliner. Speed is all we have: the speed brake spends it, the turns lose the height.",
+        done: { time: 8 },
+      },
+      {
+        who: "you",
+        name: "On the runway",
+        say: "Shift G: the landing autopilot — or follow the ring by hand. Gear at 90 metres, the nose up, wheels at 200 knots.",
+        done: { landed: true },
+        max: 900,
+        auto: [{ auto: "entry" }],
+        demoSay: "The autopilot flies the cone, the steep final, the flare.",
+      },
+      {
+        who: "you",
+        name: "Stopped",
+        say: "The drag chute comes by itself. Keep it straight, brake below 140 knots.",
+        done: { stopped: true },
+        max: 180,
+        auto: [{ sas: true }],
+      },
+    ],
+    end: "Wheels stopped. A hundred and thirty-three landings, none with a second try.",
+  },
 ];
 
 /** A lesson's run: its mode, the step now, how long its condition has held, each pilot's step's outcome. */
@@ -685,6 +895,11 @@ export function holds(d: SpaceDone, F: SpaceFix): boolean {
   if ("altBelow" in d) return F.altKm != null && F.altKm < d.altBelow;
   if ("altAbove" in d) return F.altKm != null && F.altKm > d.altAbove;
   if ("soi" in d) return F.soi === d.soi;
+  if ("bay" in d) return F.bay === (d.bay === "open" ? 1 : 0);
+  if ("climb" in d) return !!F.climb && CLIMB.indexOf(F.climb) >= CLIMB.indexOf(d.climb);
+  if ("armStowed" in d) return !!F.armStowed;
+  if ("hubble" in d) return F.hubble === d.hubble || (d.hubble === "reach" && F.hubble === "arm");
+  if ("stopped" in d) return !!F.stopped;
   return false;
 }
 

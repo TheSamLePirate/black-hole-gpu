@@ -9,6 +9,8 @@ import { cameraFrame } from "../camera";
 import { SHOTS, type CineContext, type Shot } from "../cine/brain";
 import type { NoiseProfile } from "../cine/follow";
 import { viewBlend } from "./camrig";
+import { launchDirect } from "./launchcine";
+import { rdvDirect } from "./rdvcine";
 import type { V3 } from "../cine/rig";
 import { fleet } from "../fleet";
 import { t } from "../i18n";
@@ -113,6 +115,12 @@ function cineStep(this: CameraController, dt: number) {
   const dtSim = s.animate ? timeRate(s) * dt * Msec : 0;
   const dtCam = s.animate ? dt : 0;
   this.cineClock += dtCam;
+  // (a launch: its own cameras, cut on its clock — controller/launchcine.ts; the brain fresh again after it)
+  // (the Shuttle's docking to the station: its own too — controller/rdvcine.ts)
+  if (launchDirect(this) || rdvDirect(this)) {
+    this.cine.reset();
+    return;
+  }
   const { c, ax } = this.cineContext(dtCam > 0 ? dtSim / dtCam : 0);
   const out = this.cine.update(
     c,

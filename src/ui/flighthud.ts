@@ -16,6 +16,7 @@
 //
 // N cycles the density: full · minimal (tapes, cockpit, mission bar) · clean (markers only).
 
+import { dockPhaseWords } from "../docking-guidance";
 import { keyFor } from "../input/bindings";
 import { JetMap } from "./jetmap";
 import { isMobile } from "./mobile";
@@ -276,6 +277,8 @@ export interface FlightHudActions {
   throttle(t: number): void;
   /** lets go of the space station */
   undock(): void;
+  /** the docking filmed by its own cameras (controller/rdvcine.ts): on now or not; null: none here */
+  dockFilm?: { on(): boolean | null; toggle(): void };
   /** a body clicked on the map: make it the target */
   select(body: string): void;
   /** a manoeuvre node at a time of the path (scene time) */
@@ -794,7 +797,7 @@ export class FlightHud {
         : Math.abs(x) >= 1e7
           ? `${(x / 1.495978707e8).toFixed(2)} AU`
           : Math.abs(x) >= 1e4
-            ? `${Math.round(x).toLocaleString("en")} km`
+            ? `${Math.round(x).toLocaleString("en").replace(/,/g, " ")} km`
             : `${x.toFixed(1)} km`;
     const ms = (v: number) => (!Number.isFinite(v) ? "—" : Math.abs(v) >= 1e4 ? `${(v / 1e3).toFixed(2)} km/s` : `${v.toFixed(1)} m/s`);
     const set = (k: string, v: string) => E[k] && E[k]!.textContent !== v && (E[k]!.textContent = v);
@@ -1913,7 +1916,7 @@ export class FlightHud {
         : Math.abs(x) >= 1e7
           ? `${(x / 1.495978707e8).toFixed(3)} AU`
           : Math.abs(x) >= 1e4
-            ? `${Math.round(x).toLocaleString("en")} km`
+            ? `${Math.round(x).toLocaleString("en").replace(/,/g, " ")} km`
             : `${x.toFixed(1)} km`;
     const ms = (v: number) => (!Number.isFinite(v) ? "—" : Math.abs(v) >= 1e4 ? `${(v / 1e3).toFixed(2)} km/s` : `${v.toFixed(1)} m/s`);
     this.stBadge.textContent = t(st.label);
@@ -1984,6 +1987,8 @@ export class FlightHud {
     this.view = hudInView(this.s.shipMount, this.s.hudViews, !!this.spectating);
     if (this.root.dataset.view !== this.view) this.root.dataset.view = this.view;
     if (this.root.dataset.kind !== this.kind) this.root.dataset.kind = this.kind;
+    // (the Shuttle's flight deck: its displays at the image's foot, the autopilot's card over the empty wall)
+    this.root.classList.toggle("deck-shuttle", this.view === "bare" && this.s.vessel === "shuttle");
     // (the craft flown: the F-35's HUD without the rocket's panels — the target among the planets, the orbit's
     // potential, the attitude ball and its holds —: flighthud.css)
     const jet = isAircraft(info.vessel) ? "jet" : "";
@@ -2207,7 +2212,8 @@ export class FlightHud {
         ? `${nm} · ${t("BURN")} Δv ${fmtDvC(Math.max(0, Math.hypot(...n.dv) - i.plan.done))}`
         : `${nm} · T−${i.ref ? fmtDur(Math.max(0, n.t - time), s) : fmtShort(Math.max(0, Math.round(n.t - time)))}`;
     } else if (i.auto !== "none") {
-      const phase = i.auto === "dock" && i.dockPhase ? i.dockPhase : i.dirs.burn ? (i.throttle > 0.02 ? t("BURN") : t("ALIGN")) : "RCS";
+      const phase =
+        i.auto === "dock" && i.dockPhase ? dockPhaseWords(i.dockPhase) : i.dirs.burn ? (i.throttle > 0.02 ? t("BURN") : t("ALIGN")) : "RCS";
       auto = `${AUTO_NAMES[i.auto].toUpperCase()} · ${phase}${Number.isFinite(i.dv) ? ` Δv ${fmtDvC(i.dv)}` : ""}`;
     }
     setChip("auto", i.auto !== "none", auto);
@@ -2267,7 +2273,9 @@ export class FlightHud {
       const m = (x: number) =>
         Math.abs(x) >= 1e4 ? `${(x / 1000).toFixed(Math.abs(x) >= 1e5 ? 0 : 1)} km` : `${x.toFixed(Math.abs(x) >= 100 ? 0 : 1)} m`;
       T.alt!.textContent = sf.landed
-        ? tf("landed on {0}", BODY_NAMES[sf.body])
+        ? sf.pad
+          ? t("on the launch pad")
+          : tf("landed on {0}", BODY_NAMES[sf.body])
         : `${Number.isFinite(sf.alt) ? m(sf.alt) : `${lvl >= 0 ? "+" : "−"}${m(Math.abs(lvl))} · 1 bar`}${sf.air > 1e-6 ? ` · ${t("air")} ${sf.air < 0.01 ? sf.air.toExponential(1) : sf.air.toFixed(2)} kg/m³` : ""}`;
       T.vv!.textContent = `${sf.vVert >= 0 ? "▲" : "▼"} ${m(Math.abs(sf.vVert))}/s`;
       T.vv!.className = sf.vVert < -12 && sf.alt < 2000 ? "closing" : "";
@@ -2339,7 +2347,7 @@ export class FlightHud {
           ? "∞"
           : Math.abs(x) >= 1e7
             ? `${(x / 1.495978707e8).toFixed(2)} AU`
-            : `${Math.round(x).toLocaleString("en")} km`;
+            : `${Math.round(x).toLocaleString("en").replace(/,/g, " ")} km`;
       O.course!.textContent = `${t(ks.label)} · ${ks.soiName.toUpperCase()}`;
       O.course!.classList.toggle("hot", ks.status === "suborbital" && !!ks.next && ks.next.kind === "impact");
       O.pe!.textContent = ks.orbit ? `${km(ks.orbit.peKm)}${ks.orbit.tPe > 0 ? ` · T−${fmtS(ks.orbit.tPe)}` : ""}` : "—";
@@ -2475,9 +2483,10 @@ export class FlightHud {
   /**
    * The flight director of an assisted autopilot (pilot.ts: Director): a ring where it would point the nose
    * — amber while the nose is off it, green on it (within 3°) —, a tick towards where the ship's top
-   * goes, its thrusters' push as an arrow, the throttle it asks; off the image, an arrow on its edge.
+   * goes, its thrusters' push as an arrow, the throttle it asks; off the image, an arrow on its edge. (`seat`: from the cockpit, its words
+   * under the windshield — over it, they hid the runway —, without its name: the card has it.)
    */
-  private drawDirector(ctx: CanvasRenderingContext2D, i: Info, W: number, H: number, dpr: number, tanH: number, asp: number) {
+  private drawDirector(ctx: CanvasRenderingContext2D, i: Info, W: number, H: number, dpr: number, tanH: number, asp: number, seat = false) {
     const D = i.director!;
     const on = D.align > 0.99863; // (3°)
     const col = on ? GREEN : AMBER;
@@ -2565,11 +2574,12 @@ export class FlightHud {
     ctx.strokeStyle = "rgba(0, 0, 0, 0.55)";
     // (the phase's own countdowns and figures — the climb's —, under the title)
     const infos = cue ? [info] : (i.hub?.say ?? []);
-    const lines = [tf("{0} · ASSISTED", (AUTO_NAMES[i.auto] ?? i.auto).toUpperCase()), ...infos, say].filter(Boolean);
+    const lines = [seat ? "" : tf("{0} · ASSISTED", (AUTO_NAMES[i.auto] ?? i.auto).toUpperCase()), ...infos, say].filter(Boolean);
     // (the words kept inside the image, clear of the tapes on its sides: drawn inwards of an edge arrow)
     const lx = Math.min(Math.max(cx + (W / 2 - cx) * 0.22, W * 0.2), W * 0.8);
     // (and below the master caution's banner at the top — below the docking panel when it is up)
-    const ly = Math.min(Math.max(cy + (H / 2 - cy) * 0.12 + R, H * (this.dock.hidden ? 0.22 : 0.38)), H * 0.72);
+    const ly = seat ? H * 0.53 : Math.min(Math.max(cy + (H / 2 - cy) * 0.12 + R, H * (this.dock.hidden ? 0.22 : 0.38)), H * 0.72);
+    if (!lines.length) return;
     // (a backdrop: the words over the labels of what is behind them)
     const bw = Math.max(...lines.map((l) => ctx.measureText(l).width)) + 16 * dpr;
     ctx.fillStyle = "rgba(4, 10, 18, 0.55)";
@@ -2579,7 +2589,7 @@ export class FlightHud {
       ctx.strokeText(l, lx, y);
       const cutting = cue?.cut && have > 2 && l === say;
       ctx.fillStyle =
-        k === 0
+        k === 0 && !seat
           ? col
           : infos.includes(l)
             ? CYAN
@@ -2743,9 +2753,13 @@ export class FlightHud {
       return;
     }
     if (this.view === "bare" && !helmet) {
+      // (flown by hand on an autopilot's cue, from its seat: the cue is what there is to fly)
+      if (i.director && (this.s.shipMount === "cockpit" || this.s.shipMount === "cabin"))
+        this.drawDirector(ctx, i, W, H, dpr, tanH, asp, true);
       // (no symbology in this view but the docking's aid — the docking camera: its guide, the COAS, as its card stays —
       // and what a fight shows in the world: its explosions — they are not the HUD's)
-      if ((i.dock && i.dockGuide && !i.dock.docked) || i.dockBore)
+      // (a film's own cameras — the director's —: the picture alone)
+      if (((i.dock && i.dockGuide && !i.dock.docked) || i.dockBore) && this.s.shipMount !== "director")
         drawSymbology({
           ctx,
           W,
@@ -2984,10 +2998,14 @@ export class FlightHud {
     // (the alerts' lines moved below the docking panel while it shows — both sat at the top's centre: the panel hid them)
     const below = this.dock.hidden ? "" : `${Math.round(this.dock.offsetTop + this.dock.offsetHeight + 8)}px`;
     if (this.warn.style.top !== below) this.warn.style.top = below;
+    // (the flight's report too, given at the contact: it covered UNDOCK and the docking cameras)
+    if (this.report.style.top !== below) this.report.style.top = below;
     if (!d && !links.length) return;
+    const film = this.act.dockFilm?.on() ?? null;
     const f = (v: number, n = 1) => (Math.abs(v) >= 1000 ? `${(v / 1000).toFixed(2)} km` : `${v.toFixed(n)} m`);
     const ok = (b: boolean) => (b ? "ok" : "");
     const key = [
+      `${film}`,
       `${i.ownFuel ?? ""}:${links.map((l) => l.fuel ?? "").join(",")}`,
       links.map((l) => l.title + l.port).join(),
       d
@@ -3033,7 +3051,14 @@ export class FlightHud {
       b.onclick = () => this.act.undock();
       this.dock.append(b);
     }
-    if (!d) return;
+    const filmKey = () => {
+      if (film === null) return;
+      const b = h("button", film ? "fl-go on" : "fl-go", t("Docking cameras")) as HTMLButtonElement;
+      b.dataset.testid = "dock-film";
+      b.onclick = () => this.act.dockFilm?.toggle();
+      this.dock.append(b);
+    };
+    if (!d) return filmKey();
     this.dock.append(h("div", "fl-title", tf("Docking · {0}", d.title)), h("div", "fl-dock-port", t(d.name)));
     row(t("Range"), f(d.range, d.range < 100 ? 2 : 1));
     row(t("Closing"), `${d.closing.toFixed(2)} m/s`, ok(d.closing > 0 && d.closing < 0.5));
@@ -3042,11 +3067,12 @@ export class FlightHud {
     // (the turns apart — against a turning target, matched to dock)
     if (d.spin >= 0.5) row(t("Turn against it"), `${d.spin.toFixed(1)}°/s`, ok(d.spin < 3));
     // the docking autopilot: what it does; the button that engages or stops it (B)
-    if (i.dockPhase) row(t("Autopilot"), i.dockPhase, "ok");
+    if (i.dockPhase) row(t("Autopilot"), dockPhaseWords(i.dockPhase), "ok");
     const b = h("button", "fl-go", i.dockPhase ? t("STOP AUTO-DOCK") : t("AUTO-DOCK · B")) as HTMLButtonElement;
     b.title = t("The docking autopilot: on the thrusters, to the port's axis, then in along it to the capture");
     b.onclick = () => this.act.auto("dock");
     this.dock.append(b);
+    filmKey();
   }
 
   /** the attitude ball's box (the cockpit's drawn ball, not its wide frame) */
@@ -3414,7 +3440,7 @@ export class FlightHud {
         : Math.abs(x) >= 1e7
           ? `${(x / 1.495978707e8).toFixed(2)} AU`
           : Math.abs(x) >= 1e4
-            ? `${Math.round(x).toLocaleString("en")} km`
+            ? `${Math.round(x).toLocaleString("en").replace(/,/g, " ")} km`
             : `${x.toFixed(1)} km`;
     const ms = (v: number) => (!Number.isFinite(v) ? "—" : Math.abs(v) >= 1e4 ? `${(v / 1e3).toFixed(2)} km/s` : `${v.toFixed(1)} m/s`);
     const small = (t: string, x: number, y: number, align: CanvasTextAlign = "left") => {
@@ -3847,7 +3873,12 @@ export class FlightHud {
         "r",
         "ALT",
         CYAN,
-        (v) => (si ? (Math.abs(v) >= 1e4 ? `${Math.round(v).toLocaleString("en")} km` : `${v.toFixed(1)} km`) : `${v.toFixed(1)} M`),
+        (v) =>
+          si
+            ? Math.abs(v) >= 1e4
+              ? `${Math.round(v).toLocaleString("en").replace(/,/g, " ")} km`
+              : `${v.toFixed(1)} km`
+            : `${v.toFixed(1)} M`,
       ],
       ["dtau", "dτ/dt", "#e07bff", (v) => v.toFixed(4)],
       ["g", t("THRUST"), AMBER, (v) => fmtG(v)],

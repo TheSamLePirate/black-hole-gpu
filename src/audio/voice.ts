@@ -20,6 +20,8 @@ export type Speaker =
   | "mother"
   | "lso"
   | "tanker"
+  /** the Space Shuttle's launch control (the countdown) */
+  | "launch"
   /** a crew on the airport's frequency (traffic/atc.ts — the airport view's radio) */
   | "pilot";
 
@@ -156,6 +158,7 @@ export const SPEAKER_STYLE: Record<Speaker, { rate: number; pitch: number }> = {
   mother: { rate: 1.0, pitch: 0.85 },
   lso: { rate: 1.15, pitch: 1.0 },
   tanker: { rate: 1.0, pitch: 1.0 },
+  launch: { rate: 1.1, pitch: 0.95 },
   pilot: { rate: 1.15, pitch: 0.95 },
 };
 

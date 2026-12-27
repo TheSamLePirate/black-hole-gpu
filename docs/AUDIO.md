@@ -69,7 +69,7 @@ Le pourcentage est la part d'un cœur. Le premier geste coûte 5 ms au lieu de 6
 
 | Preuve | Ce qu'elle établit |
 |---|---|
-| `tests/verify/sound-explore.test.ts` (explorateur) | le vrai moteur, le directeur, la table, la console, les voix et l'ordinateur de bord, sur un graphe Web Audio factice (`fake-audio.ts`) : toutes les suites de trois actions parmi 28 — 3 275 états, 9 716 transitions — tiennent SND-1 à SND-7 |
+| `tests/verify/sound-explore.test.ts` (explorateur) | le vrai moteur, le directeur, la table, la console, les voix et l'ordinateur de bord, sur un graphe Web Audio factice (`fake-audio.ts`) : toutes les suites de trois actions parmi 29 — 3 754 états, 10 962 transitions — tiennent SND-1 à SND-7 |
 | ses neuf témoins | un défaut réinjecté de chaque sorte est vu (un contexte à part, un envoi qui contourne le canal, une parole sourde au muet, une alarme sans nom, une alarme qui reste…) |
 | `tests/sound-engine`, `sound-alarms`, `sound-console` | chaque règle à sa limite ; la garde du texte de `src/` |
 | le banc de mutation, domaine `sound` | 197 défauts plausibles vus sur 201 (98,0 %, seuil 90) ; les quatre autres : une garde qui évite un travail en double |
@@ -127,6 +127,7 @@ explosions (en retard du trajet du son) ─────────────�
 | Source | Où | Ce qui la commande |
 |---|---|---|
 | Le moteur (granulaire : la turbulence en grains, le crépitement des ondes de Mach dans l'air) | aux tuyères | la poussée appliquée, l'air, le Doppler |
+| Un lancement (PLAN-NAVETTE N6e) | là où était la fusée quand elle a fait ce bruit, placé au panner ; **en retard du trajet du son** : 5 s à 1,7 km, 14 s de la plage ; à bord, tout de suite, par la structure ; une caméra qui vole avec elle l'entend sans retard | `src/launch/sound.ts` (`LaunchEar` garde 90 s de ce que les moteurs ont fait), `controller/launchcine.ts` ; `EngineState.launch` : le grondement et le crépitement des boosters, l'eau sur le pas ; la voix de la fusée porte les moteurs principaux ; `launchCue` : l'allumage, les boulons, la séparation, le réservoir, chacun une fois, à son arrivée. Il secoue aussi l'image et la manette quand il arrive |
 | Le RCS | chaque grappe à sa place (6 sur le Ranger) ; vannes au départ et à l'arrêt ; sous 3 % de poussée demandée, des bouffées de 0,1 s (à 85 % de leur poussée, au plus toutes les 5 s) — les corrections fines d'un amarrage entendues (5 déc. 2026) | `jets.ts` — les mêmes jets que les panaches |
 | La cabine | modes de coque (85 et 170 Hz), ventilation, soupir du régulateur, bips au tableau | la vue, la charge, l'échauffement de la coque |
 | La structure | craquements quand la charge change ou pèse ; tics de la coque qui chauffe | la charge ressentie, l'échauffement |
@@ -135,12 +136,16 @@ explosions (en retard du trajet du son) ─────────────�
 | La station | bourdonnement (réseau 60 Hz, pompe 385 Hz, ventilation) au port, par la structure une fois amarré ; amarrage (contact, crochets, six loquets, serrage) et séparation | `dockInfo`, la cible, l'assemblage |
 | Le bang | là où le cône de Mach balaie un auditeur immobile (spectateur, survol) : une onde en N | la place et la vitesse de l'appareil vues de l'auditeur, Mach |
 | À bord, Mach 1 | les secousses transsoniques (jamais son propre bang) | Mach |
+| La navette, sa mécanique (PLAN-NAVETTE N13, 26 déc. 2026) | à sa place sur le vaisseau : le bras à l'épaule, les moteurs de la soute, des mâts, des verrous et de l'anneau, les trois APU au pied de la dérive, l'évent d'oxygène en haut du réservoir sur le pas ; depuis N22 le pas lui-même : le souffle des mâts de queue qui ventilent la navette, ses bras et sa tour tournante, les étincelles sous les moteurs | `src/shuttle/sound.ts` lit les pièces telles qu'elles sont dessinées (`controller/shuttlenoise.ts`) ; six voix `works-…` qui dorment sans cause : le bras (plus aigu quand il tourne vite), les entraînements (400 Hz), l'APU (1 200 Hz à plein régime, son échappement qui pulse), l'évent, le souffle du pas (`pad`, jusqu'à T−6,6 s), les étincelles (`sparks`, T−10 à T−3 s) ; `worksKnock` : le collet, les verrous, le train qui sort puis se verrouille, le mortier du parachute. Mesuré dans la page : −31,6 dBFS au poste arrière, bras en marche |
 | La rentrée | le plasma qui gronde, secoué, et le flux ionisé qui siffle | le flux thermique |
 | La pluie (PLAN-PLUIE P5) | dehors, son souffle et les gouttes au sol ; en cabine, la verrière tambourinée (plus dense et plus forte avec la vitesse), le souffle à travers la coque ; muette en pause | la pluie où est la vue (`rainView`), la vue (cabine ou dehors), la vitesse |
 | Le turbofan du F-35 (son F135) | aux tuyères (placé, son Doppler) ; les voix de la fusée muettes | `EngineState.jet` : le régime (le sifflement du compresseur, un accord de ses étages de ~900 Hz au ralenti à ~3 kHz à plein), la poussée (le rugissement large bande de l'échappement, sa couleur, son grondement grave), la post-combustion (un bruit brun déchiré : son crépitement), la soufflante de sustentation en STOVL (son souffle et le ton de ses pales) ; depuis le siège, rugissement, grondement et PC assourdis, le sifflement par la structure |
 | Le pilote du F-35 dans son masque | depuis le cockpit : sa respiration au repos aussi (calme, ~14 par minute), forcée sous la charge, muette en G-LOC, un hoquet quand il revient à lui | la charge à ses yeux (`game/gstrain.ts`) ; réglages F-35 › *Respiration du pilote* et *Effets du facteur de charge* |
 | Le buffeting | un grondement grave secoué à travers la cellule, plus fort à bord | le buffeting de l'aile aux grandes incidences, pondéré par la pression dynamique |
 | Le combat (F-35) | le canon (le GAU-22/A : un bourdonnement à 55 coups par seconde et leur crépitement) et nos départs de missile aux tuyères ; les alarmes d'un départ ennemi et du RWR (voir « Alarmes ») ; les explosions en retard de leur distance / 340 m/s, plus faibles et plus sourdes au loin (muettes au-delà) ; un coup reçu | le monde du combat (`camera.combat` : les tirs, les missiles, leurs événements) |
+
+**Les messages qui sonnent** : l'amarrage, le désamarrage, le crash et l'arrivée se reconnaissent à leur message, dans la langue du jeu, par `src/game/told.ts`
+(26 déc. 2026). Avant, seul l'anglais était lu : en français, l'amarrage, le désamarrage et le crash étaient muets, sans vibration ni secousse.
 
 ## Le mix mesuré (S8)
 

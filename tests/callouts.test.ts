@@ -61,6 +61,36 @@ test("a descent too steep: sink rate; the ground seconds away: pull up — once 
   expect(8.6).toBeGreaterThan(sinkLimit(40));
 });
 
+test("the Shuttle's steep landing: its own envelope — nothing said of its sink, past the Ranger's; too steep for it too: said", () => {
+  // (its autopilot's, measured: the greatest sink in each band)
+  const T = [
+    [10, 4],
+    [30, 4.3],
+    [40, 7.2],
+    [50, 11.4],
+    [70, 18.2],
+    [100, 25],
+    [200, 41.3],
+    [300, 52.8],
+    [500, 69.9],
+    [700, 75],
+  ] as const;
+  const own = (h: number) => {
+    const i = Math.max(
+      T.findIndex(([x]) => h <= x),
+      1,
+    );
+    const [h0, v0] = T[i - 1]!,
+      [h1, v1] = T[i]!;
+    return Math.max(v0 + ((v1 - v0) * (h - h0)) / (h1 - h0), 1);
+  };
+  expect(descend(new Callouts(), own)).toContain("sink-rate");
+  const said = descend(new Callouts(), own, { shuttle: true });
+  expect(said).not.toContain("sink-rate");
+  expect(said).not.toContain("pull-up");
+  expect(descend(new Callouts(), (h) => 1.6 * own(h), { shuttle: true })).toContain("sink-rate");
+});
+
 test("off a runway's final: no minimums; landed then off again: the heights armed again; a go-around re-arms", () => {
   const c = new Callouts();
   expect(descend(c, nominal, { final: false })).not.toContain("minimums");
