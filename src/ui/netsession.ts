@@ -4,6 +4,7 @@
 // and the HUD; the room's time at ×1; a place beside another (the teleport of the tests). The client itself
 // (src/net/) is the network module's, loaded when a room was asked for.
 
+import { gearNow } from "../heli/hung";
 import { damageRead } from "../game/damage";
 import { fmtFactor, realTimeSpeed, roomPace } from "../clock";
 import { crewFamilies, fitSnapshot, crewSnapshot, picCatchUp } from "./crew-feed";
@@ -1041,6 +1042,7 @@ export class NetSession {
         axesHome: s.axesHome,
         jet: s.jet,
         heli: s.heli,
+        hung: s.hung,
         thrust: s.thrust,
       }));
     const members = new Map(net.room.members.map((m) => [m.slot, m]));
@@ -1321,7 +1323,7 @@ export class NetSession {
         ...(hl
           ? {
               ...{ throttle: hl.blades.collective, fan: Math.min(hl.nr, 1), pitch: hl.blades.fore, roll: -hl.blades.left },
-              ...{ yaw: -hl.blades.pedal, stovl: hl.doors[2] ?? 0 },
+              ...{ yaw: -hl.blades.pedal, stovl: hl.doors[2] ?? 0, heli: gearNow(c.heliRun!) },
             }
           : {}),
       },

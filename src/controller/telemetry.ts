@@ -553,7 +553,8 @@ function flightInfo(this: CameraController): FlightInfo {
       return w && o ? { name: w.name, brg: (o.brg * 180) / Math.PI, dist: o.dist, on: N.on.l } : null;
     })(),
     msn: (() => {
-      const m = this.mission ? this.missionCue() : null;
+      // (a helicopter's exercise, the same: where its step leads — controller/helitask.ts)
+      const m = this.mission ? this.missionCue() : this.heliTaskCue();
       const g = m ? this.geoNow() : null;
       if (!m || !g) return null;
       const D = Math.PI / 180;

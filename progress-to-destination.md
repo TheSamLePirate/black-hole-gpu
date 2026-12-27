@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 27 déc. 07:15 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 27 déc. 08:30 UTC)
 
 **Navette spatiale (25 déc., dans `main` depuis le 27 déc.)** — l'orbiteur est dans le jeu et à l'écran-titre : en orbite, soute ouverte ou
 fermée, et il **plane de Mach 2,5 à l'arrêt** avec une aérodynamique tirée des essais en soufflerie de la NASA (Edwards, KSC ; parachute). Elle **revient
@@ -45,7 +45,8 @@ décolle, suit un plan de vol au-dessus du relief et se pose tout seul. Il se pi
 niveaux d'aide, stationnaire tenu à moins de 60 cm dans le jeu, croisière, virage, posé en douceur ; clavier, manette, HOTAS, `__bh.heli`, TARS, réseau, son du rotor,
 alertes. **Il travaille (H5)** : caisse au crochet, sauveteur au treuil, douze pannes, un projecteur qui éclaire le vrai sol la nuit, comme désormais les phares de l'A320 et du F-35.
 Cours : [VOL-HELICOPTERES](docs/VOL-HELICOPTERES.md). **Il se pose partout (H6)** : toits, pont d'un porte-avions en route, eau avec ses flotteurs ; arbres, murs et navires cassent son rotor.
-À venir : secours et école (H7).
+**Il a son école et ses secours (H7)** : cinq leçons, puis un alpiniste sur la Mer de Glace, un naufragé au large de Porquerolles, une randonneuse de nuit dans les calanques,
+treuillés et ramenés, notés sur 100. À venir : l'EC130 (H8).
 
 **Shaders de la Terre plus légers (23–24 déc., branche `worktree-shaders-legers` fusionnée dans `main` le 24 déc. sur demande de Sam)** — mesurés sur M1 Max.
 **Dans le cockpit de l'A320 : 23,2 → 12,9 ms par image, 23,7 → 38,3 images/s en vol sur le Mac chaud**, à image égale (24 déc., dans `main`, `cb5b5c36b` ; en local : l'A320 et le F-35 vus de dehors, 1 à 3 ms de moins) :
@@ -342,6 +343,19 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-27 08:30 UTC — L'école et les secours du H145 (H7) ; un appareil posé attend son sol (§7, §19)
+
+- **Contribution** : un parcours complet du §19 — un lieu réel, une mission, une note — sur les responsabilités existantes : le monde dit si son sol fin et ses immeubles
+  sont là (`our-surface.ts groundHere`), l'appareil attend, l'exercice ne commence qu'ensuite.
+- **Réalisé** : `src/heli/tasks.ts` (étapes et notes, pur), `src/controller/helitask.ts` ; cinq leçons, trois secours aux vrais lieux et heures (hélistations relevées dans la BD TOPO) ;
+  menu des défis, écran-titre, visée, TARS, `__bh.heli.task` ; fumigène en bouffées (`contrails.ts`, `ship.wgsl smokePuff`) ; charge, câble, sauveteur et flotteurs vus des autres joueurs
+  (`HeliVisual`, 104 octets inchangés) ; l'outil `helicopter` ouvert à l'équipage.
+- **Corrigé en chemin** : posé loin, l'appareil prenait le relief grossier pour son sol (907 m trop haut à Chamonix) ; après une perte, ⇧X le reposait sans enlever l'écran ni relancer le temps ;
+  la sphère d'ombre s'étirait jusqu'aux objets au sol et le souffle sur la mer était lu à mi-hauteur ; Houston et la fiche de descente du vaisseau parlaient à l'hélicoptère.
+- **Preuves** : `tests/heli-tasks.test.ts` (chaque exercice volé jusqu'au bout), `tests/heli-net.test.ts`, HELI-15 (185 états à la profondeur 4) ; e2e `heli-rescue` 4/4 sur ce Mac ; 119 shaders sur 119.
+- **Limites** : coût GPU non mesuré ; marches de 5 à 28 m dans le relevé de l'IGN sur la Mer de Glace ; en réseau, les autres ne voient ni le blessé ni la fumée ; mutation du domaine `heli` à refaire.
+- **Suite** : H8, l'EC130 ; le film de la navette.
 
 ### 2026-12-27 07:15 UTC — Le H145 se pose partout (H6) ; les anneaux de l'air vus d'altitude disparaissent (§7, §19)
 

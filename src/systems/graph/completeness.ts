@@ -108,6 +108,8 @@ export const CONTROLLER_OWNERSHIP: Record<string, PillarOwner> = {
   "deckland.ts": "maneuvers-graph",
   "droneflight.ts": "sim-graph",
   "heliflight.ts": "sim-graph",
+  // (H7: the helicopters' lessons and rescues)
+  "helitask.ts": "sim-graph",
   // (DS10: the drone's races and lessons — their judge, their ghost, their marks)
   "dronerace.ts": "sim-graph",
   "dronelesson.ts": "sim-graph",
@@ -198,6 +200,8 @@ export const CONTROLLER_STATE_REGISTRY: Record<string, ControllerStateSpec> = {
   droneWhy: { owner: "sim-graph", kind: "telemetry-cache" },
   heliRun: { owner: "sim-graph", kind: "world-pool" },
   heliWhy: { owner: "sim-graph", kind: "telemetry-cache" },
+  // (H7: the lesson or the rescue flown with it — let go when it is left)
+  heliTask: { owner: "sim-graph", kind: "world-pool" },
   // (DS10a, DS10b: the race and the lesson flown with the drone — let go when it is left)
   droneRace: { owner: "sim-graph", kind: "world-pool" },
   droneLesson: { owner: "sim-graph", kind: "world-pool" },

@@ -269,7 +269,10 @@ export class Simulation {
     // (and the engines burning — PLAN-GUERRE-AAA W4, controller/damage.ts —: their flames)
     // (placed from the eye drawing them: the flown craft's, or a spectator's — every view shows them, Sam, 1 Dec 2026)
     const gv = c.spectating ? vc : c;
-    r.combatGlares = [...c.combatGlares(gv), ...c.damageGlares(gv), ...c.ejectGlares(gv), ...c.padGlares(flood), ...(rwy?.glares ?? [])];
+    r.combatGlares = [
+      ...[...c.combatGlares(gv), ...c.damageGlares(gv), ...c.ejectGlares(gv), ...c.padGlares(flood)],
+      ...[...(rwy?.glares ?? []), ...c.heliTaskGlares(gv)],
+    ];
     // (the fight's heat for the EOTS's thermal view — W13b —: asked only while it runs)
     r.eotsHeat = r.eots ? c.combatHeat(gv) : [];
     // the ships' wakes on the sea (controller/seatraffic.ts; trace.wgsl seaWake)

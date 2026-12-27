@@ -1512,7 +1512,7 @@ const HELI_DOMAIN: Domain = {
     "heliAp, heliApOff, heliGo, heliGoOff, goOn), heli/api.ts, heli/flight.ts (its contact, its ground followed, its loss), " +
     "heli/afcs.ts (its laws, the hands on its autopilot), heli/nav.ts goStep (where it flies itself), heli/systems.ts (its current, its fuel, its " +
     "lamps), heli/deck.ts (its cockpit's controls), heli/du/pages.ts (its displays' keys), heli/line.ts (what hangs), heli/world.ts (what it " +
-    "stands on and strikes)",
+    "stands on and strikes), heli/tasks.ts TaskRun and controller/helitask.ts (its lessons, its rescues)",
   threshold: 0.9,
   equivalent: {
     "comparison-flipped:controller/heliflight.ts:360":
@@ -1532,6 +1532,7 @@ const HELI_DOMAIN: Domain = {
       "tests/heli-failures.test.ts",
       "tests/heli-world.test.ts",
       "tests/heli-places.test.ts",
+      "tests/heli-tasks.test.ts",
     ],
     ["bun", "test", "tests/heli-flight.test.ts"],
     ["env", "HELI_DEPTH=3", "bun", "test", "tests/verify/heli-explore.test.ts"],
@@ -1567,6 +1568,10 @@ const HELI_DOMAIN: Domain = {
     ...["hang", "stepLine"].flatMap((f) => stepMutants(read, "src/heli/line.ts", f, { continuous: /./ })),
     ...stepMutants(read, "src/heli/nav.ts", "goStep", { continuous: /./ }),
     ...["discDepth", "topNear", "clearSpot"].flatMap((f) => stepMutants(read, "src/heli/world.ts", f, { continuous: /./ })),
+    ...["heliTaskStart", "heliTaskStop", "act", "heliTaskStep", "person", "say", "heliTaskThings"].flatMap((f) =>
+      stepMutants(read, "src/controller/helitask.ts", f, { continuous: /./ }),
+    ),
+    ...["stepWith", "keep"].flatMap((f) => stepMutants(read, "src/heli/tasks.ts", `TaskRun.${f}`, { continuous: /./ })),
     ...stepMutants(read, "src/heli/afcs.ts", "hands", { continuous: /./ }),
     ...["contact", "followGround", "refreshGround", "advance", "place", "look", "goWith", "meet", "strike", "floorAt"].flatMap((f) =>
       stepMutants(read, "src/heli/flight.ts", `HeliFlight.${f}`, { continuous: /./ }),

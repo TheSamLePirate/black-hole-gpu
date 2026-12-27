@@ -562,7 +562,8 @@ console seule) :
 
 Les outils ouverts (`CREW_TOOLS`) : flotte, patrouille, trafic, armes, PCD, missions, porte-avions, approches, autopilote et modes
 (dont les tuyaux du ravitailleur A320 : `jet_mode` `hoses`/`receivers`), plan de vol, actions de vol (dont l'extincteur et
-l'éjection, celle-ci seulement avec `confirm: true`), cibles et manœuvres. Jamais : manche, manette, touches libres, appareil, temps,
+l'éjection, celle-ci seulement avec `confirm: true`), cibles et manœuvres, l'hélicoptère (`helicopter` : treuil, crochet, projecteur,
+flotteurs, autopilote, exercices). Jamais : manche, manette, touches libres, appareil, temps,
 sauvegardes, réglages autres que ceux de l'avion (`NEVER`). Chaque réponse s'affiche sur le bouton (vert/rouge), dans un toast de la
 vue et au journal de bord. Tests : `tests/crew-game-tools.test.ts`, `tests/crew-actions.test.ts` ; e2e `war-net`.
 

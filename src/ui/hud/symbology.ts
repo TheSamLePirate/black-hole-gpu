@@ -121,7 +121,7 @@ export interface SymInfo {
   /** the flown craft's docking port's axis (camera coordinates): the COAS's boresight */
   dockBore?: number[] | null;
   /** the helicopter flown (controller/heliflight.ts heliNow): where a free fall would end is not where it goes */
-  heli?: object | null;
+  heli?: { task: ReturnType<import("../../controls").CameraController["heliTaskState"]> } | null;
   /** a spacecraft's own panel (game/craftpanel.ts) */
   craftPanel?: import("../../game/craftpanel").CraftPanel | null;
   /** the designation cursor on the HUD's scope (input/tdc.ts): its place, a share of the scope's radius (x right, y up) */
@@ -763,6 +763,7 @@ export function drawSymbology(F: SymFrame) {
     drawBurn(F, pr, stroke, text, inside, nose);
   if (i.chal) drawChallenge(F, pr, stroke, text);
   if (i.aero) drawAero(F, text);
+  if (i.heli?.task) drawHeliTask(F, text);
   // (a film's HUD: these text panels left out — Sam, 4 Dec 2026)
   if (F.film) {
     // (none)
@@ -2244,6 +2245,21 @@ function drawChallenge(
     const col = medal === "gold" ? "#ffd23f" : medal === "silver" ? "#d8e2ea" : medal === "bronze" ? "#d08a4a" : "#ff6a5a";
     text(C.result.text, W / 2, H * 0.32, col, 22, "center", true);
   }
+}
+
+/** A helicopter's lesson or rescue (controller/helitask.ts): its title, its step, what it asks; its marks at its end. */
+function drawHeliTask(
+  F: SymFrame,
+  text: (t: string, x: number, y: number, col: string, size: number, align?: CanvasTextAlign, mono?: boolean) => void,
+) {
+  const { W, dpr, i } = F;
+  const T = i.heli!.task!;
+  const y = F.top + (F.compact ? 64 : 150) * dpr;
+  const clock = `${Math.floor(T.time / 60)}:${String(Math.floor(T.time % 60)).padStart(2, "0")}`;
+  text(`${T.title.toUpperCase()}   ${T.step}/${T.steps}   ${clock}`, W / 2, y, "rgba(255, 210, 63, 1)", 14, "center", true);
+  if (T.state === "done") text(`${T.marks}/100`, W / 2, y + 26 * dpr, "#ffd23f", 22, "center", true);
+  else if (T.state === "failed") text(t("Not this time — ⇧X begins it again"), W / 2, y + 22 * dpr, "#ff6a5a", 14, "center", true);
+  else text(T.say, W / 2, y + 22 * dpr, "rgba(160, 255, 200, 0.95)", 14, "center", true);
 }
 
 /** An aerobatic figure (controller/aerobatics.ts): its banner (its name, its clock, the box's count), its cue, its

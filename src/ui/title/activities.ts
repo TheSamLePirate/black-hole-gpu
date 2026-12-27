@@ -4,6 +4,7 @@
 // E4–E6 will give each mode its launch screen; these are its first, direct entries.
 
 import type { DronePresetId } from "../../drone/tuning";
+import type { HeliTaskId } from "../../heli/tasks";
 import type { Text } from "../../i18n";
 import { DRONE_PLACES, droneItems } from "./drone";
 import type { WeatherPreset } from "../../weather";
@@ -20,6 +21,8 @@ export interface TitleGame {
   stroll(c: { world: string; lat: number; lon: number; hour: number | null; weather: WeatherPreset | null }): void;
   /** the F-35B lined up on a runway */
   jet(): void;
+  /** the helicopter's lesson or rescue begun, wherever one is (heli/tasks.ts) */
+  heliTask(id: HeliTaskId): void;
   /** a free flight set up (the Flight hub's prepareFlight): the field, the start, the hour, the weather, the fuel */
   flight(c: FlightChoice): void;
   /** an air mission: its briefing, then flown */
@@ -181,6 +184,15 @@ export const MODES: Mode[] = [
         hint: { fr: "Interceptions, combats tournoyants, frappes, voltige", en: "Intercepts, dogfights, strikes, aerobatics" },
         opens: true,
         run: (g) => g.challenges(),
+      },
+      {
+        id: "plane-rescue",
+        title: { fr: "Secours en montagne", en: "Mountain rescue" },
+        hint: {
+          fr: "Le H145 à Chamonix : treuillez un alpiniste blessé sur la Mer de Glace",
+          en: "The H145 at Chamonix: winch a hurt climber off the Mer de Glace",
+        },
+        run: (g) => g.heliTask("mountain"),
       },
       {
         id: "plane-school",

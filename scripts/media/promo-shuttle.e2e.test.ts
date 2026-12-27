@@ -257,7 +257,8 @@ describe.skipIf(!E2E)("Atlantis, the documentary", () => {
       },
       {
         to: [`c.dockAuto?.rdv?.phase === "flip" && c.dockAuto.rdv.turned > 0.9`, 900],
-        ev: 1.6,
+        // (the sunlit clouds fill the frame behind it: burnt at 1.6)
+        ev: 0.2,
         shots: [rdvCam("window", 10, "the flip: its tiles shown to the station")],
       },
       {
@@ -300,7 +301,7 @@ describe.skipIf(!E2E)("Atlantis, the documentary", () => {
         shots: [seat([20, 2], [8, 5], [66, 54], 8, "the plasma at the windows")],
       },
       { to: [mach(20), 900], js: real, ev: 1.3, shots: [around([24, 56], [6, 12], [66, 48], 8, "the glow over the night side")] },
-      { to: [mach(3), 2500], js: real, ev: 0.8, shots: [around([165, 140], [4, 10], [70, 55], 6, "a glider, one approach")] },
+      { to: [mach(3), 2500], js: real, ev: -0.3, shots: [around([165, 140], [4, 10], [70, 55], 6, "a glider, one approach")] },
     ]);
   });
 
@@ -317,7 +318,7 @@ describe.skipIf(!E2E)("Atlantis, the documentary", () => {
         ev: 1.4,
         shots: [around([26, 48], [5, 6], [62, 54], 6, "the flare in the xenon lights, the touch")],
       },
-      { to: [`/reefed|full/.test(c.shuttle.chute)`, 40], ev: 1.3, shots: [around([30, 52], [6, 9], [96, 116], 8, "the chute")] },
+      { to: [`/reefed|full/.test(c.shuttle.chute)`, 40], ev: 1.9, shots: [around([30, 52], [6, 9], [96, 116], 8, "the chute")] },
       { to: [`c.ourLanded`, 120], ev: 0.8, shots: [around([200, 160], [3, 5], [60, 44], 6, "wheels stopped")] },
       {
         js: `const P = __bh.shuttleDeck.props, L = "fdm/jsbsim/systems/light/"; window.__lamps = Object.keys(P).filter((k) => k.startsWith(L) && /cabinlight\\d+r?-intensity|cabinlight[12]-mode/.test(k)); window.__t0 = 0`,

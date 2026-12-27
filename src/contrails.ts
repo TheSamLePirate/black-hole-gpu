@@ -44,6 +44,35 @@ interface Pt {
   s: number;
   /** its source's span, a sheet's (ContrailSource.side) */
   side?: V3;
+  /** a puff's radius [m] (kind 11: each point a puff of its own, not a ribbon's end) */
+  r?: number;
+}
+/** A smoke of puffs (kind 11): so many rise along its curve at once, each for so long [s], from so wide to so wide [m]. */
+export const PUFFS = { n: 64, for: 15, r0: 0.45, r1: 4.6 };
+/** a hash 0…1 of an emission's rank and a column */
+const hash = (j: number, c: number) => {
+  const x = Math.sin(((j % 4096) + 1) * 12.9898 + c * 78.233) * 43758.5453;
+  return x - Math.floor(x);
+};
+/** Its puffs at `now` along the curve p → mid → to: born one after the other at its foot, carried, swelling, wandering, thinning. */
+function puffs(s: ContrailSource, M: V3, now: number): Pt[] {
+  const { n: N, for: T, r0, r1 } = PUFFS;
+  const beat = (now / T) * N;
+  const first = Math.floor(beat);
+  const out: Pt[] = [];
+  // (the oldest first: the young, dense ones over them)
+  for (let k = N - 1; k >= 0; k--) {
+    const j = first - k;
+    const f = (beat - j) / N;
+    const id = ((j % 1000) + 1000) % 1000;
+    const r = (r0 + (r1 - r0) * f ** 0.8) * (0.75 + 0.5 * hash(id, 1));
+    const u = Math.min(f ** 0.85, 1);
+    const p = [0, 1, 2].map(
+      (c) => (1 - u) * (1 - u) * s.p[c]! + 2 * u * (1 - u) * M[c]! + u * u * s.to![c]! + (hash(id, 2 + c) - 0.5) * 1.5 * (r - r0 * 0.6),
+    ) as V3;
+    out.push({ p, t: now, str: s.str * Math.min(f / 0.03, 1) * (1 - f) ** 1.3 * (0.7 + 0.6 * hash(id, 6)), s: id, r });
+  }
+  return out;
 }
 
 export interface Trail {
@@ -79,12 +108,14 @@ const KIND = [
   { life: 0.3, w0: 0.7, spread: 1.3, tau: 0.3, wRef: 1.2, form: 0.03 },
   // (an engine on fire, a craft hit — PLAN-GUERRE-AAA W4 —: black smoke, soot, thick and billowing, drifting off over forty seconds)
   { life: 40, w0: 1.6, spread: 4, tau: 2.8, wRef: 1.8, form: 0.03 },
+  // (a distress signal's orange smoke — a helicopter's rescue, controller/helitask.ts —: a plume drawn whole each step)
+  { life: 0.3, w0: 1.1, spread: 0, tau: 2.4, wRef: 1.1, form: 0.01 },
 ] as const;
 
 /** The trails' kinds: 0 an engine's, 1 a wingtip's, 2 a wing's vapour sheet, 3 a fighter's wingtip thread, 4 a
  *  missile's (or a fire's) smoke, 5 a flare's smoke, 6 a chaff bundle's cloud, 7 a wet runway's spray, 8 a tyre's
- *  smoke, 9 an airliner's wing's veil, 10 a burning engine's black smoke (W4). */
-export type TrailKind = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
+ *  smoke, 9 an airliner's wing's veil, 10 a burning engine's black smoke (W4), 11 a distress signal's orange smoke. */
+export type TrailKind = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11;
 
 /** The most points a trail keeps, the most segments drawn. */
 const MAX_PTS = 700;
@@ -240,6 +271,10 @@ export class Contrails {
         const form = KIND[s.kind].form * 1.5;
         const L = dist(s.p, s.to);
         const M = s.mid ?? ([0, 1, 2].map((c) => (s.p[c]! + s.to![c]!) / 2) as V3);
+        if (s.kind === 11) {
+          tr.pts = puffs(s, M, now);
+          continue;
+        }
         tr.pts = Array.from({ length: N }, (_, k) => {
           const f = k / (N - 1);
           return {
@@ -337,6 +372,17 @@ export class Contrails {
       const tr = e.tr;
       const P = tr.pts;
       if (e.i < 0) return;
+      // (a smoke's puffs: one each, turned to the eye — ship.wgsl trailVs; its rank and where across it, in one figure)
+      if (tr.kind === 11) {
+        for (const q of P) {
+          if (n >= MAX_SEGMENTS) break;
+          const c = toShip(q.p);
+          const w = q.r ?? 1;
+          out.set([...c, w, ...c, w, KIND[11].tau * q.str, KIND[11].tau * q.str, 4 * q.s, 4 * q.s + 2, 11, 0, 0, 0], n++ * SEG_FLOATS);
+        }
+        e.i = -1;
+        return;
+      }
       let a = toShip(P[e.i + 1]!.p);
       let la = trailLook(tr.kind, now - P[e.i + 1]!.t, P[e.i + 1]!.str, this.persist);
       const stop = e.i - upTo;

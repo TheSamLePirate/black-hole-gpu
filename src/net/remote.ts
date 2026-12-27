@@ -73,7 +73,7 @@ function spin(q: Q, w: V3, dt: number): Q {
 
 function mixVisual(a: Visual, b: Visual, u: number): Visual {
   const o = { ...a };
-  for (const k of Object.keys(a) as (keyof Visual)[]) if (k !== "drone") o[k] = lerp(a[k], b[k], u);
+  for (const k of Object.keys(a) as (keyof Visual)[]) if (k !== "drone" && k !== "heli") o[k] = lerp(a[k], b[k], u);
   // (DS11: a drone's rotors, props and wash eased as the rest; its airframe the latest's)
   const A = a.drone,
     B = b.drone;
@@ -85,6 +85,14 @@ function mixVisual(a: Visual, b: Visual, u: number): Visual {
       wash: lerp(A.wash, B.wash, u),
     };
   else if (B) o.drone = B;
+  // (H7: a helicopter's load eased along while it is the same one)
+  const G = a.heli,
+    H = b.heli;
+  if (H)
+    o.heli =
+      G && G.load === H.load
+        ? { ...H, floats: lerp(G.floats, H.floats, u), to: G.to.map((x, i) => lerp(x, H.to[i]!, u)) as [number, number, number] }
+        : H;
   return o;
 }
 

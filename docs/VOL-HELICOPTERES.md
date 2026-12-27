@@ -121,6 +121,30 @@ Demandez-les à TARS (« mets-moi une panne du rotor de queue ») ou par `__bh.h
 5. **L'eau.** Armez les flotteurs (leur interrupteur, sur le tableau) avant une traversée. Au contact, ils se gonflent en une seconde. Sans eux, l'appareil coule.
    **B** les sort à la main, sous 150 km/h. Ils ne se replient qu'au sol.
 
+## Leçon 10 — L'école et les secours
+
+Menu des défis, « Secours en hélicoptère » et « Leçons d'hélicoptère », ou l'écran-titre, ou TARS (« lance le secours en montagne »). Chaque étape est dite et
+écrite sur la visée, avec la distance de son lieu. Le vol ne s'arrête jamais. À la fin, une note sur 100, la meilleure gardée. **⇧X** recommence.
+
+| Exercice | Ce qu'on y apprend | Sur quoi il est noté |
+|---|---|---|
+| Le stationnaire | monter à 5 m, tenir 10 s, un demi-tour, se poser | la place tenue, le lieu et la douceur du posé |
+| Partir, virer, s'arrêter | prendre 110 km/h, deux balises, revenir s'arrêter et se poser | la durée, le lieu, la douceur |
+| Se poser sur le H | rejoindre l'hélisurface à 400 m, au centre, sans glisser | le lieu surtout, la douceur, la durée |
+| L'autorotation | les deux moteurs coupés à 400 m | la douceur, le rotor gardé, la glissade |
+| La charge au crochet | porter 600 kg à 250 m sans la balancer | le lieu, le balancement, la durée |
+| L'alpiniste de la Mer de Glace | un blessé à 2 060 m, un fumigène orange | la durée, le câble tenu droit, la douceur |
+| Le radeau au large de Porquerolles | 14 km de mer, flotteurs armés, un homme sur l'eau | idem |
+| La nuit dans les calanques | chercher une petite lampe au projecteur, finir sur le toit de la Timone | idem |
+
+**Treuiller quelqu'un.** Arrêtez-vous juste au-dessus, à 15 m. **G** : le sauveteur descend. Tenez la place, il attache la personne en cinq secondes. **G** encore : ils
+remontent ensemble. À bord, elle pèse ; posez-vous là où on l'attend. Le câble coupé, ou l'appareil perdu : l'exercice est manqué.
+
+**L'autorotation.** Levier en bas tout de suite. Gardez 120 km/h. À 30 m, cabrez : la vitesse redonne du rotor. Remettez à plat vers 7 m, puis le levier monte
+pendant que l'appareil s'enfonce. Il n'y a qu'un essai par chute.
+
+**Un départ lointain** attend que le sol soit chargé : l'appareil reste posé, le message le dit, et le temps de l'exercice ne court pas.
+
 ## Au clavier, à la manette, au HOTAS
 
 | Action | Clavier (AZERTY) | Manette | HOTAS |
@@ -137,7 +161,7 @@ Demandez-les à TARS (« mets-moi une panne du rotor de queue ») ou par `__bh.h
 | Treuil : descendre, arrêter, remonter | G | croix haut | une touche |
 | Projecteur | ⇧F | — | — |
 | Flotteurs de secours (armés d'abord) | B | — | — |
-| Reposer, réservoirs pleins | ⇧X | — | une touche |
+| Reposer, réservoirs pleins (un exercice : recommencer) | ⇧X | — | une touche |
 | Phare d'atterrissage | la touche des avions | — | — |
 
 ## Par `__bh`
@@ -154,6 +178,7 @@ __bh.heli.land(); __bh.heli.plan(); __bh.heli.apOff();
 __bh.heli.hook("bucket"); __bh.heli.drop();       // une charge au crochet, lâchée
 __bh.heli.hoist("out");           // out · stop · in · cut
 __bh.heli.ship("ford"); __bh.heli.floats();         // sur le porte-avions ; ses flotteurs (interrupteur « floats » d'abord)
+__bh.heli.tasks(); __bh.heli.task("mountain"); __bh.heli.task(null); // l'école et les secours : la liste, un commencé, laissé
 __bh.heli.fail("tail"); __bh.heli.failures(); __bh.heli.search();
 ```
 
@@ -171,6 +196,7 @@ __bh.heli.fail("tail"); __bh.heli.failures(); __bh.heli.search();
 | `src/heli/systems.ts` | ses interrupteurs (une table), son courant, son carburant, ses moteurs, ses voyants |
 | `src/heli/line.ts` | ce qui pend : élingue du crochet (1 600 kg, 10 m), câble du treuil (272 kg, 90 m, 1 m/s) ; pendule, vent, souffle du rotor, sol, traction rendue à l'appareil |
 | `src/heli/world.ts` | ce qu'il rencontre d'autre que le sol : le disque du rotor contre un arbre, un mur, un mât ; les toits et les ponts où il tient ; où il peut se poser |
+| `src/heli/tasks.ts` | l'école et les secours : leurs étapes, leurs lieux, leurs notes (pur) ; `src/controller/helitask.ts` les tient dans le jeu |
 | `src/heli/hung.ts` | où le dessiner : bras du treuil, câble, charges, celles laissées au sol (`scripts/build-heli-gear.ts`) |
 | `src/craft-beams.ts` | ses faisceaux sur le monde, la nuit : projecteur, phares de tous les appareils |
 | `src/heli/deck.ts` | son poste : ses commandes sur le jeu, le jeu sur ses voyants (`scripts/build-h145-cockpit.py`) |
@@ -186,4 +212,4 @@ __bh.heli.fail("tail"); __bh.heli.failures(); __bh.heli.search();
 
 **Limites du jeu, à ce jour.** Les autres navires que les porte-avions n'ont pas de pont où se poser ; les vagues ne le font pas rouler sur l'eau. Les chiffres des moteurs autres que le couple
 (N1, TOT, huile, débit) sont estimés d'après lui. L'essuie-glace et les prises de la cabine
-se manœuvrent sans effet dehors. Une charge ne heurte que le sol ; personne n'est encore à secourir (H7). Les niveaux du son sont estimés, sans enregistrement de référence. Pas de givrage ni de masque de vent.
+se manœuvrent sans effet dehors. Une charge ne heurte que le sol. En réseau, les autres ne voient ni la charge, ni le sauveteur, ni le faisceau. Les niveaux du son sont estimés, sans enregistrement de référence. Pas de givrage ni de masque de vent.

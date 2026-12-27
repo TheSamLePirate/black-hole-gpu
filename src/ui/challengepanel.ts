@@ -24,6 +24,8 @@ import { dropMission, myMissions } from "./missioneditor";
 import { droneLessons } from "../controller/dronelesson";
 import { raceCourses } from "../controller/dronerace";
 import { raceTime } from "../drone/race";
+import { heliTasks } from "../controller/helitask";
+import type { HeliTaskId } from "../heli/tasks";
 
 export interface ChallengeHost {
   tools: GameTools;
@@ -34,6 +36,8 @@ export interface ChallengeHost {
   /** (DS10) a drone race begun on a course — the drone taken, set down behind its start gate —, its demonstration flying it or not:
    *  what was done or why not */
   droneRace?(id: string, demo: boolean): string;
+  /** a helicopter's lesson or rescue begun (docs/PLAN-NAVETTE-HELICOPTERES.md H7) */
+  heliTask?(id: HeliTaskId): void;
   /** (DS10b) a drone lesson begun — the drone taken, set down where it is —: what was done or why not */
   droneLesson?(id: string): string;
 }
@@ -130,6 +134,46 @@ export class ChallengePanel {
       );
   }
 
+  /** The helicopter's lessons and rescues: each one's brief, how hard, its best marks, flown; the one flown left. */
+  private heliTasks(root: HTMLElement) {
+    const go = this.host.heliTask!;
+    for (const kind of ["rescue", "lesson"] as const) {
+      root.append(h("h4", "chp-h", kind === "rescue" ? t("Helicopter rescues") : t("Helicopter lessons")));
+      for (const x of heliTasks().filter((l) => l.kind === kind)) {
+        const card = h("div", "chp-card chp-lesson");
+        card.dataset.testid = `chp-heli-${x.id}`;
+        card.append(
+          h("b", "chp-name", x.title),
+          h("p", "chp-brief", x.brief),
+          h("span", "chp-par", `${"●".repeat(x.level)}${"○".repeat(3 - x.level)} · ${tf("{0} steps", x.steps)}`),
+          h("span", "chp-best", x.best !== null ? `${t("best")} ${x.best}/100` : t("not flown")),
+          button({
+            label: t("Fly"),
+            kind: "primary",
+            testid: `chp-heli-go-${x.id}`,
+            onClick: () => {
+              go(x.id);
+              this.close?.();
+            },
+          }),
+        );
+        root.append(card);
+      }
+    }
+    if (this.host.camera.heliTask)
+      root.append(
+        button({
+          label: t("Leave the exercise"),
+          kind: "danger",
+          testid: "chp-heli-stop",
+          onClick: () => {
+            this.host.toast(this.host.camera.heliTaskStop());
+            this.close?.();
+          },
+        }),
+      );
+  }
+
   open() {
     if (this.close) return;
     const root = h("div", "chp");
@@ -141,6 +185,7 @@ export class ChallengePanel {
       onClose: () => (this.close = null),
     });
     this.close = m.close;
+    if (this.host.heliTask) this.heliTasks(root);
     // (DS10: the drone's races — a course on a real place, laps timed to the hundredth, the local board, the demonstration)
     if (this.host.droneRace) this.droneRaces(root);
     // (DS10b: the drone's lessons, flown where it is without a pause, and its graded challenge)

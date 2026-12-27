@@ -158,6 +158,21 @@ export interface DroneVisual {
   wash: number;
 }
 
+/**
+ * (PLAN-NAVETTE-HELICOPTERES H7) What a helicopter shows besides its blades, in the bytes its surfaces would use: what hangs — null:
+ * nothing —, from its hoist or its hook, let go, lying; where it is from the craft's centre (ahead, left, up [m], a centimetre's steps);
+ * its floats' swelling 0–1.
+ */
+export interface HeliVisual {
+  load: (typeof HELI_LOADS)[number] | null;
+  hoist: boolean;
+  free: boolean;
+  down: boolean;
+  to: [number, number, number];
+  floats: number;
+}
+export const HELI_LOADS = ["crate", "bucket", "rescuer", "survivor", "hook"] as const;
+
 /** what a craft shows besides its pose (enough to pose an F-35 and draw its plume and its vapour) */
 export interface Visual {
   /** throttle 0–1, boost (afterburner) 0–2.5 */
@@ -184,6 +199,8 @@ export interface Visual {
   mach: number;
   /** (DS11) a drone's — its kind DRONE; its throttle, pitch, roll and yaw its sticks', its other fields 0 */
   drone?: DroneVisual;
+  /** (H7) a helicopter's — its kind H145 —: what hangs under it, its floats */
+  heli?: HeliVisual;
 }
 
 export interface CraftSample {
@@ -253,7 +270,27 @@ export function encodeCraft(s: CraftSample): ArrayBuffer {
   d.setInt8(101, i8(V.steer, 127));
   d.setUint8(102, u8(V.comp, 510));
   if (s.kind === DRONE) encodeDrone(d, V.drone);
+  if (s.kind === H145) encodeHeli(d, V.heli);
   return b;
+}
+
+/** (H7) A helicopter's block over the surfaces' bytes: 86 its load (its rank from 1, 8 the hoist, 16 let go, 32 lying), 87 its floats,
+ *  94–99 where the load is [cm]; 85, 88, 91, 101, 102 0. */
+function encodeHeli(d: DataView, H: HeliVisual | undefined) {
+  for (const o of [85, 86, 87, 88, 91, 94, 95, 96, 97, 98, 99, 101, 102]) d.setUint8(o, 0);
+  if (!H) return;
+  d.setUint8(87, u8(H.floats, 255));
+  if (!H.load) return;
+  d.setUint8(86, (HELI_LOADS.indexOf(H.load) + 1) | (H.hoist ? 8 : 0) | (H.free ? 16 : 0) | (H.down ? 32 : 0));
+  H.to.forEach((x, k) => d.setInt16(94 + 2 * k, Math.round(clamp(x * 100, -32767, 32767)), true));
+}
+function readHeli(d: DataView): HeliVisual {
+  const f = d.getUint8(86);
+  return {
+    load: HELI_LOADS[(f & 7) - 1] ?? null,
+    ...{ hoist: (f & 8) !== 0, free: (f & 16) !== 0, down: (f & 32) !== 0, floats: d.getUint8(87) / 255 },
+    to: [0, 1, 2].map((k) => d.getInt16(94 + 2 * k, true) / 100) as [number, number, number],
+  };
 }
 
 /** (DS11) A drone's block over the surfaces' bytes: 86–89 and 94–97 its rotors (u16), 90 its airframe, 98–99 its props' health (a
@@ -350,6 +387,10 @@ function readCraft(buf: Uint8Array): CraftSample {
   // (DS11: a drone's block, its surfaces' bytes not surfaces)
   if (s.kind === DRONE)
     s.vis = { ...emptyVisual(), throttle: s.vis.throttle, pitch: s.vis.pitch, roll: s.vis.roll, yaw: s.vis.yaw, drone: readDrone(d) };
+  if (s.kind === H145) {
+    const { throttle, stovl, fan, pitch, roll, yaw } = s.vis;
+    s.vis = { ...emptyVisual(), throttle, stovl, fan, pitch, roll, yaw, heli: readHeli(d) };
+  }
   return s;
 }
 

@@ -873,6 +873,12 @@ export class NearMeshes {
     return { blocked, support };
   }
 
+  /** whether the buildings of a place's cell [°] are in — or not wanted there */
+  hasCell(lat: number, lon: number): boolean {
+    const c = cellOf(lat, lon);
+    const key = cellKey(c.x, c.y);
+    return this.residents.has(key) || (!!this.frame && !this.wanted.has(key));
+  }
   /**
    * PLAN-DRONE-SIM-AAA DS4 (the drone's collision set, drone/world-colliders.ts): the resident cells' buildings within `reach` [m] of a
    * place [°], as solids — per cell its frame's origin (toCell's map) and each leaf met: its edges in that frame, its bottom, its top

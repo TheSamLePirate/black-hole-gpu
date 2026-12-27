@@ -2753,6 +2753,12 @@ fn trailVs(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> 
   let w = mix(G.a.w, G.b.w, e);
   var o: TOut;
   o.p = p + side * (sd * w);
+  // (a distress signal's smoke: a puff, turned to the eye)
+  if (G.m.x > 10.5) {
+    let f = normalize(pa);
+    let r = normalize(cross(vec3f(0.0, 1.0, 0.0), f));
+    o.p = pa + (r * sd + cross(f, r) * (2.0 * e - 1.0)) * G.a.w;
+  }
   o.clip = projectFull(o.p);
   // (the ship's near and far planes hold it and its flames, not kilometres of trail: the depth kept
   // within them — before the camera, still hidden by the hull)
@@ -2765,10 +2771,36 @@ fn trailVs(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> 
 }
 
 const XENON_LIGHT = vec3f(0.94, 0.98, 1.08);
+// A puff of a distress signal's orange smoke (contrails.ts PUFFS): a ball eaten by the noise, its lit side towards the star, the rest by
+// the sky; `room` how much is before it and the ground [m]: it sinks softly into it.
+fn smokePuff(in: TOut, room: f32) -> vec4f {
+  let id = floor(in.s / 4.0);
+  let q = vec2f(in.v, in.s - 4.0 * id - 1.0);
+  let r2 = dot(q, q);
+  if (r2 >= 1.0) { discard; }
+  let z = sqrt(1.0 - r2);
+  let f = normalize(in.p);
+  let r = normalize(cross(vec3f(0.0, 1.0, 0.0), f));
+  let n = r * q.x + cross(f, r) * q.y - f * z;
+  let at = vec3f(q, z) * 1.25 + vec3f(id * 1.37, id * 0.73, id * 2.11);
+  let nz = 0.55 * vnoise(at) + 0.29 * vnoise(at * 2.3 + 4.7) + 0.16 * vnoise(at * 5.1 + 1.9);
+  let body = smoothstep(0.02, 0.5, 1.0 - sqrt(r2) + 1.5 * (nz - 0.56));
+  let tau = in.tau * body * z * smoothstep(0.0, 1.0, room) * smoothstep(1.0, 6.0, length(in.p));
+  let a = 1.0 - exp(-tau);
+  if (a < 2e-3) { discard; }
+  let l = fromProbe(sh[9].xyz);
+  let Ek = select(irradiance(l) * sh[9].w * 2.0, sh[11].rgb, sh[11].w > 0.5);
+  // (its bumps by the noise too: the light wraps round it, dimmed through its thickness)
+  let lit = clamp(0.5 + 0.5 * dot(n, l) + 0.9 * (nz - 0.5), 0.0, 1.0);
+  let Ea = 0.5 * (irradiance(n) + irradiance(-n));
+  let L = (vec3f(0.86, 0.2, 0.03) / PI) * (Ek * (0.05 + 0.19 * lit * lit) + 0.7 * Ea);
+  return shipAir(in.p, vec4f(L * S.light.x * a, a));
+}
 @fragment
 fn trailFs(in: TOut) -> @location(0) vec4f {
   // hidden where the traced image holds something nearer (the ground below the trail, a ridge)
   let dist = length(in.p);
+  var room = 1e6;
   if (S.img.w > 0.5 && in.p.z > 0.0) {
     let px = vec2f((in.p.x / (in.p.z * S.proj.x) + 1.0) * 0.5, (1.0 - in.p.y / (in.p.z * S.proj.y)) * 0.5) * S.img.xy;
     let q = vec2u(clamp(px, vec2f(0.0), S.img.xy - 1.0));
@@ -2778,7 +2810,9 @@ fn trailFs(in: TOut) -> @location(0) vec4f {
     let depth = sceneDepth[q.y * u32(S.img.x) + q.x] * S.img.z;
     // Unpublished depth (zero during reconstruction) is not an occluder.
     if (depth > 1.0 && depth < dist - margin) { discard; }
+    if (depth > 1.0) { room = depth - dist; }
   }
+  if (in.kind > 10.5) { return smokePuff(in, room); }
   // across a round tube: the chord through it, a soft edge; puffs along it (fixed in the air) and
   // ragged edges, the wingtips' a twisting thread
   let x = in.v;
@@ -2797,6 +2831,7 @@ fn trailFs(in: TOut) -> @location(0) vec4f {
   if (in.kind > 8.5) { sc = 2.2; }
   // (a burning engine's black smoke — W4 —: billowing puffs, as a missile's)
   if (in.kind > 9.5) { sc = 10.0; }
+
   let nz = vnoise(vec3f(in.s / sc, x * 1.7, in.kind * 7.3)) * 0.65 + vnoise(vec3f(in.s / (0.3 * sc), x * 4.1, 3.1)) * 0.35;
   let edge = smoothstep(0.0, 0.35, chord - 0.25 * (nz - 0.5));
   var tau = in.tau * chord * edge * (0.55 + 0.9 * nz);
@@ -2819,7 +2854,7 @@ fn trailFs(in: TOut) -> @location(0) vec4f {
   let Ea = 0.5 * (irradiance(vdir) + irradiance(-vdir));
   // (a tyre's smoke: a bluish grey — burnt rubber, a duller scatterer than ice or water)
   // (a burning engine's smoke: soot — it scatters little, the sky seen dark through it — W4)
-  let alb = select(select(0.85, 0.72, in.kind > 7.5 && in.kind < 8.5), 0.07, in.kind > 9.5);
+  let alb = vec3f(select(select(0.85, 0.72, in.kind > 7.5 && in.kind < 8.5), 0.07, in.kind > 9.5));
   let L = (alb / PI) * (Ek * (0.35 + 0.65 * hg) + Ea);
   // (the xenon lights behind a landing Shuttle: its tyres' smoke a white cloud in their beams — display-referred, as on its hull)
   var lamps = 0.0;

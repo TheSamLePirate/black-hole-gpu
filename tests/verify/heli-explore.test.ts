@@ -8,6 +8,8 @@ import { ourGroundPose } from "../../src/game/place";
 import { AFCS_MODES, type AfcsMode } from "../../src/heli/afcs";
 import { type HeliApi, heliApi } from "../../src/heli/api";
 import { SKIDS } from "../../src/heli/flight";
+import { heliTaskThings } from "../../src/controller/helitask";
+import { HELI_TASKS } from "../../src/heli/tasks";
 import { LIMITS } from "../../src/heli/h145";
 import { HOIST, HOOK, LOADS } from "../../src/heli/line";
 import { mayRun, SWITCH_IDS, SWITCHES } from "../../src/heli/systems";
@@ -44,6 +46,9 @@ import { type ExploreAction, exploreAsync } from "./explorer";
 //   HELI-14:FLOORS (H6), in two more worlds — a yard with a roof, a wall and a mast; the sea with a carrier under way —: standing, its skids are
 //          on what it says it stands on, over nothing; whole, nothing of it is inside a solid, a ship or under the water; what it struck is one
 //          of the things there; on a deck it goes with the ship; its floats out only once armed, never folded in flight;
+//   HELI-15:TASKS (H7) — an exercise only with the helicopter flown, one at a time, from its first step, the machine whole; its step never goes
+//          back; marks only once done, 0 to 100; lost, it is failed; let go or the helicopter left: none, the cabin's weight as before; the one
+//          looked for stands there until strapped in, weighs only once aboard;
 //   HELI-10:HAND — the hand on a stick takes its axis back at once: the flight to a place let go and said, the upper mode of that axis.
 setDefaultTimeout(300_000);
 const DEPTH = Math.max(3, Number(process.env.HELI_DEPTH ?? 4));
@@ -176,6 +181,26 @@ const PLACES: ExploreAction<World>[] = [
   A("tars:floats", (w) => w.tars({ action: "floats" })),
 ];
 
+/** (HELI-15) the exercises' entries: begun by each hand, let go, begun again, flown, wrecked */
+const TASKS: ExploreAction<World>[] = [
+  ...["fly", "jet", "lever-up", "let-go", "takeoff", "relaunch", "air", "release", "engine1", "engine2", "hoist", "hoist-in"].map(
+    (id) => ACTIONS.find((a) => a.id === id)!,
+  ),
+  A("task:hover", (w) => w.api.task("hover")),
+  A("task:sling", (w) => w.run.c.heliTaskStart("sling")),
+  A("task:autorotation", (w) => w.tars({ action: "task", task: "autorotation" })),
+  A("task:mountain", (w) => w.tars({ action: "task", task: "mountain" })),
+  A("task:nothing", (w) => w.api.task("nothing" as never)),
+  A("task-stop", (w) => w.tars({ action: "task_stop" })),
+  A("unhook", (w) => w.api.drop()),
+  // (the rescuer by the one waiting: strapped in, as after a hover held there)
+  A("strapped", (w) => {
+    const X = w.run.c.heliTask;
+    if (F(w) && X?.person === "found") X.person = "harnessed";
+    return F(w) ? null : t("No helicopter flown");
+  }),
+];
+
 interface Before {
   flown: boolean;
   mode: AfcsMode | null;
@@ -187,6 +212,7 @@ interface Before {
   running: boolean;
   emer: boolean;
   line: boolean;
+  task: { id: string; step: number; state: string; time: number } | null;
 }
 /** the parked helicopter's whole state, to see it untouched */
 const parkedState = (w: World) => {
@@ -206,7 +232,42 @@ const before = (w: World): Before => ({
   running: !!F(w)?.state.engines.some(Boolean),
   emer: !!w.run.c.heliRun?.sys.emer[1],
   line: !!F(w)?.line,
+  task: w.run.c.heliTaskState(),
 });
+/** (HELI-15) what is wrong with the exercise flown */
+function tasksOf(w: World, action: string, b: Before | undefined): string[] {
+  const out: string[] = [];
+  const c = w.run.c;
+  const X = c.heliTask;
+  const T = c.heliTaskState();
+  const f = F(w);
+  if (!f) return X || T || heliTaskThings(X).length ? ["an exercise, no helicopter flown"] : [];
+  if (!!X !== !!T || JSON.stringify(w.api.state()!.task) !== JSON.stringify(T)) out.push("its state does not say its exercise");
+  const load = X?.person === "aboard" ? CABIN + LOADS.survivor.mass - LOADS.rescuer.mass : CABIN;
+  if (f.load !== load) out.push(`${f.load} kg in the cabin, not ${load}`);
+  const began = action.startsWith("task:") && action !== "task:nothing" ? action.slice(5) : action === "relaunch" ? b?.task?.id : undefined;
+  if (began && b?.flown) {
+    if (T?.id !== began || T.step !== 1 || T.state !== "flown" || T.time !== 0) out.push(`${began} begun: ${JSON.stringify(T)}`);
+    if (f.lost || !f.state.engines.every(Boolean) || f.line) out.push(`${began} begun, the machine not whole`);
+    const at = HELI_TASKS.find((x) => x.id === began)!.start;
+    if (at && Math.hypot(...f.offsetTo(at.lat / DEG, at.lon / DEG)) > 5) out.push(`${began} begun elsewhere`);
+  }
+  if (action === "task-stop" && T) out.push("let go, still flown");
+  if (!T) {
+    if (b?.task && b.flown && !["task-stop", "jet"].includes(action)) out.push(`${action} let the exercise go`);
+    return out;
+  }
+  if (!(T.step >= 1 && T.step <= T.steps) || !Number.isFinite(T.time)) out.push(`step ${T.step} of ${T.steps}`);
+  if ((T.marks !== null) !== (T.state === "done") || (T.marks !== null && !(T.marks >= 0 && T.marks <= 100)))
+    out.push(`${T.state}, ${T.marks} marks`);
+  if (action === "settled" && f.lost && T.state === "flown") out.push("lost, still going on");
+  if (b?.task?.id === T.id && !began && (T.step < b.task.step || T.time < b.task.time)) out.push("its steps went back");
+  const there = heliTaskThings(X).some((x) => x.id === "heli-victim" || x.id === "heli-castaway");
+  if (there !== (T.person === "waiting" || T.person === "found")) out.push(`${T.person}, standing there: ${there}`);
+  return out;
+}
+/** the cabin's weight, its crew aside [kg] (controller/helitask.ts) */
+const CABIN = 260;
 const NOT_FLOWN = () => t("No helicopter flown");
 const dist = (a: ArrayLike<number>, b: ArrayLike<number>) => Math.hypot(a[0]! - b[0]!, a[1]! - b[1]!, a[2]! - b[2]!);
 
@@ -220,6 +281,7 @@ function check(w: World, step: string, b0?: unknown): { id: string; why: string 
   const c = w.run.c;
   const f = F(w);
   const S = w.api.state();
+  for (const v of tasksOf(w, action, b)) bad("HELI-15:TASKS", v);
   // ---- not flown
   if (!f) {
     if (S !== null) bad("HELI-4:ISOLATION", "a state, none flown");
@@ -369,9 +431,9 @@ function check(w: World, step: string, b0?: unknown): { id: string; why: string 
     if (!on && S.engines[k]) bad("HELI-6:ENGINES", "said running, shut down");
   });
   if (action === "relaunch" && b?.flown) {
-    // (over the sea, no ship to go back to: in a hover)
-    if (f.lost || !s.engines.every(Boolean) || !(f.onGround || (f.wet && S.agl > 5)))
-      bad("HELI-2:GROUND", "set down again, not whole on the ground");
+    // (over the sea, no ship to go back to: in a hover; an exercise begun in the air: there)
+    const air = (f.wet && S.agl > 5) || !!c.heliTask?.task.air;
+    if (f.lost || !s.engines.every(Boolean) || !(f.onGround || air)) bad("HELI-2:GROUND", "set down again, not whole on the ground");
     if (S.doors.some((x) => x > 0.35)) bad("HELI-1:BOUNDED", "set down again, its doors open");
   }
   if (action === "air" && b?.flown && w.said === null && (f.lost || S.agl < 100)) bad("HELI-2:GROUND", "put in the air, not there");
@@ -428,9 +490,12 @@ const key = (w: World) => {
   const Y = w.run.c.heliRun!.sys;
   const hung = !f.line ? 0 : f.line.free ? 1 : f.line.at === HOOK.at ? 2 : f.line.asked < 2 ? 3 : 4;
   const broken = [Y.failed.tail, Y.failed.autopilot, c0(w).cut, c0(w).lying.length > 0, Y.cranking.some(Boolean)].map(Number).join("");
+  const X = w.run.c.heliTask;
+  const task = X ? `${X.task.id}${X.run.step}${X.run.state}${X.person}` : "";
   const sys = `${[Y.volts.bus[0] > 20, Y.sw.engine1, Y.emer[1], Y.supply[0] < 1].map(Number).join("")}${hung}${broken}`;
   return [
     own,
+    task,
     sys,
     S.mode,
     S.onGround,
@@ -555,6 +620,20 @@ describe("the flown helicopter explored", () => {
     } finally {
       where = "flat";
     }
+  });
+  test("HELI-15: the exercises, in every order of their entries", async () => {
+    const r = await exploreAsync(spec(DEPTH, undefined, TASKS));
+    console.log(`  heli, its exercises: ${r.states} states, ${r.transitions} transitions, ${(r.ms / 1000).toFixed(1)} s`);
+    expect(r.thrown).toEqual([]);
+    expect(r.counterexamples).toEqual([]);
+    expect(r.states).toBeGreaterThan(60);
+    for (const p of [
+      ["fly", "task:hover", "takeoff*20", "engine1", "engine2*30", "relaunch*4", "takeoff*8", "task-stop*2", "relaunch"],
+      ["fly", "task:mountain*2", "takeoff*20", "hoist*8", "strapped*4", "hoist-in*30", "let-go*4", "task:sling*4"],
+      ["fly", "task:mountain", "takeoff*20", "hoist*8", "strapped*4", "hoist-in*30", "jet*4", "task-stop", "fly*4"],
+      ["fly", "task:autorotation*60", "relaunch*10", "task:nothing", "release*2"],
+    ])
+      expect((await alongIn(TASKS, p)).found).toEqual([]);
   });
   test("HELI-11: its systems along deep paths: dark, dry, its line cut, set down again whole", async () => {
     for (const p of [
@@ -698,6 +777,18 @@ describe("the explorer's witnesses (rule 3)", () => {
       };
     };
     expect(await seen(["fly"], more)).toContain("HELI-11:SYSTEMS");
+    // (an exercise kept as the helicopter is left; begun again at the step it was; its weight kept)
+    const kept: Broken = (w) => (w.run.c.heliTaskStop = () => "done");
+    expect((await alongIn(TASKS, ["fly", "task:hover", "jet"], kept)).found.map((x) => x.invariant)).toContain("HELI-15:TASKS");
+    const again: Broken = (w) => {
+      const real = w.run.c.heliTaskStart.bind(w.run.c);
+      w.run.c.heliTaskStart = (id) => {
+        const said = real(id);
+        if (w.run.c.heliTask) w.run.c.heliTask.run.step = 1;
+        return said;
+      };
+    };
+    expect((await alongIn(TASKS, ["fly", "task:hover"], again)).found.map((x) => x.invariant)).toContain("HELI-15:TASKS");
     // (set down again without its engines)
     const dead: Broken = (w) => {
       const real = w.run.c.heliSet.bind(w.run.c);

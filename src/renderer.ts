@@ -413,6 +413,7 @@ import {
   heightOverGround,
   toBodyFixed,
   setGroundHeights,
+  setGroundHere,
   setGroundRelief,
 } from "./system/our-surface";
 import {
@@ -488,6 +489,8 @@ import { type PipelineCensus, pipelineCensus, pipelinesFailed, pipelinesPending,
 import { StudioAccumulator } from "./studio/accumulate";
 
 /** Venus's ground's mean albedo (a weathered basalt under its clouds — P8 V1; its coarse map's 0.689 its clouds') */
+/** what hangs under a helicopter, or stands by it, casts a shadow within so many metres of it */
+const HUNG_SHADOW_M = 30;
 const VENUS_GROUND = 0.12;
 
 /** the space station's loading stage, as the loading screen names it */
@@ -2449,6 +2452,11 @@ export class Renderer {
             // flown craft else: never the camera's choice — earth-tiles.ts groundAt, setAnchors)
             earthHeightSampler(map, W, H, (q, foot) => this.earthTiles.groundAt(q, foot), runwayGrade),
           );
+          // (a craft put there waits for it: the contact's level in — one coarser near enough —, its cell's buildings)
+          setGroundHere("earth", (lat, lon) => {
+            const at = this.earthTiles.contactAt(lat, lon);
+            return at.z >= at.contactZ - 1 && (!this.nearCellsWant || (this.nearMeshes?.hasCell(lat, lon) ?? false));
+          });
           // (a tile that will not load — offline, refused: the map's heights there, as the ground had them)
           this.earthTiles.fallback = tileFallbackSampler(map, W, H);
           // (the sea's own life — game/seasim.ts —: its ships where the water is deep enough for each — the oceans' mask's
@@ -5079,9 +5087,11 @@ export class Renderer {
         f[wat] = list.length;
         // (the flown craft's — a negative length —: where it is drawn, its centre in the camera's axes, marked by 10 more
         // below — an outside view's eye is metres to hundreds of metres off it, and the controller's place is the eye's)
-        const sb = this.ship.ready ? this.ship.shadowBound : null;
+        // (not its shadow's sphere: what hangs under a helicopter lowers that one's centre, its height over the water read half)
+        const c = !this.ship.ready ? null : this.shipPose ? shipToCamera(this.shipPose, s.shipLookYaw, s.shipLookPitch).t : null;
+        const own = c ?? (this.ship.ready ? this.ship.shadowBound?.c : null);
         list.forEach((w, i) => {
-          if (w.len < 0 && sb) f.set([sb.c[0], sb.c[1], sb.c[2], w.len - 10], wat + 4 + 8 * i);
+          if (w.len < 0 && own) f.set([own[0]!, own[1]!, own[2]!, w.len - 10], wat + 4 + 8 * i);
           else f.set([w.p[0] - q[0]!, w.p[1] - q[1]!, w.p[2] - q[2]!, w.len], wat + 4 + 8 * i);
           f.set([w.fwd[0] * w.beam, w.fwd[1] * w.beam, w.fwd[2] * w.beam, w.U], wat + 8 + 8 * i);
         });
@@ -11508,6 +11518,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     jet?: F35Pose;
     /** a helicopter's blades, its doors */
     heli?: import("./heli/pose").HeliPose;
+    hung?: import("./heli/hung").Hung[];
     thrust?: { throttle: number; boost: number; air: number };
   }[] = [];
 
@@ -11543,16 +11554,20 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     const G = this.heliHung;
     if (!G?.length || !s.ship || s.vessel !== "h145" || !this.shipPose) return [];
     const P = shipToCamera(this.shipPose, s.shipLookYaw, s.shipLookPitch);
-    const S = P.S as unknown as [Vec3, Vec3, Vec3];
+    return this.hungOn(s, G, P.S as unknown as [Vec3, Vec3, Vec3], P.t as Vec3);
+  }
+  /** (a helicopter's, the flown one's or another player's: `S`, `t` its pose from the camera) */
+  private hungOn(s: Settings, G: readonly import("./heli/hung").Hung[], S: [Vec3, Vec3, Vec3], at: Vec3): ShipInstance[] {
     const on = (v: readonly number[], r: number) => S[r]![0]! * v[0]! + S[r]![1]! * v[1]! + S[r]![2]! * v[2]!;
     const pixel = (2 * Math.tan((s.fov * Math.PI) / 360)) / Math.max(this.live?.height ?? 1080, 1);
     return G.filter((v) => this.ship.has(v.id)).map((v) => {
-      const t = [0, 1, 2].map((r) => on(v.p, r) + P.t[r]!) as Vec3;
+      const t = [0, 1, 2].map((r) => on(v.p, r) + at[r]!) as Vec3;
       const end = [0, 1, 2].map((r) => t[r]! - on(v.y, r)) as Vec3;
       const wide =
         v.id === "heli-cable" ? Math.max(1, (0.9 * pixel * Math.min(Math.hypot(...t), Math.hypot(...end))) / Math.hypot(...v.x)) : 1;
       const M = [0, 1, 2].map((r) => [on(v.x, r) * wide, on(v.y, r), on(v.z, r) * wide]) as [Vec3, Vec3, Vec3];
-      return { id: v.id, S: M, t, shadow: true, far: false };
+      // (a shadow near it only: the raft or the one waiting a hundred metres off would stretch the craft's shadow map to them)
+      return { id: v.id, S: M, t, shadow: Math.hypot(...v.p) < HUNG_SHADOW_M, far: false };
     });
   }
 
@@ -11601,21 +11616,15 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     const eye = s.ship && this.shipPose ? shipToCamera(this.shipPose, s.shipLookYaw, s.shipLookPitch).t : ([0, 0, 0] as Vec3);
     return this.netOthers
       .filter((o) => o.side !== "hole")
-      .map((o) => {
+      .flatMap((o): ShipInstance[] => {
         const t = toCam([o.X[0] - Xc[0], o.X[1] - Xc[1], o.X[2] - Xc[2]]).map((c, k) => c * mR + eye[k]!) as Vec3;
         const a = o.axesHome.map((v) => unitV(toCam(v))) as [Vec3, Vec3, Vec3];
         const sep = Math.hypot(...t.map((c, k) => c - eye[k]!));
         this.netShipsCam.push({ slot: o.slot, at: t, dist: Math.hypot(...t) });
-        return {
-          id: o.mesh ?? o.id,
-          S: [0, 1, 2].map((k) => [a[0][k]!, a[1][k]!, a[2][k]!]) as [Vec3, Vec3, Vec3],
-          t,
-          shadow: sep < vesselHulls[o.id].radius + vesselHulls[s.vessel].radius + 60,
-          jet: o.jet,
-          heli: o.heli,
-          thrust: o.thrust,
-          far: true,
-        };
+        const S = [0, 1, 2].map((k) => [a[0][k]!, a[1][k]!, a[2][k]!]) as [Vec3, Vec3, Vec3];
+        const shadow = sep < vesselHulls[o.id].radius + vesselHulls[s.vessel].radius + 60;
+        const own = { id: o.mesh ?? o.id, S, t, shadow, jet: o.jet, heli: o.heli, thrust: o.thrust, far: true };
+        return o.hung ? [own, ...this.hungOn(s, o.hung, S, t).map((x) => ({ ...x, shadow: x.shadow && shadow }))] : [own];
       });
   }
 

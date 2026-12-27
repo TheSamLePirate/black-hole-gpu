@@ -151,6 +151,10 @@ export class HeliFlight {
   private readonly m = new Float64Array(3);
   private acc = 0;
   private seated = false;
+  /** set down where its ground is still coming in — the far side of the Earth, a second ago —: how long it still waits for it, held on what
+   *  comes [s] */
+  wait = 0;
+  private sitIn = 0;
 
   constructor(
     place: Placement,
@@ -207,8 +211,38 @@ export class HeliFlight {
     }
     this.look(0);
   }
+  /** The ground there not in yet: it waits for it, so long at the most [s]. */
+  awaitGround(most: number) {
+    const g = this.geodetic();
+    this.wait = this.onGround && this.follow === null && !(this.world.here?.(g.lat, g.lon) ?? true) ? most : 0;
+    this.sitIn = 0;
+  }
+  /** (waiting: put again on what has come, now and then and at the end — a relief finer by hundreds of metres, a roof) */
+  private await(T: number) {
+    const g = this.geodetic();
+    this.wait = (this.world.here?.(g.lat, g.lon) ?? true) ? 0 : Math.max(this.wait - T, 0);
+    this.sitIn -= T;
+    if (this.sitIn > 0 && this.wait > 0) return;
+    this.sitIn = 0.25;
+    this.refreshGround();
+    if (!this.ground.known) return;
+    const s = this.state,
+      G = this.ground;
+    const floor = G.h + G.gx * s.p[0]! + G.gy * s.p[1]!;
+    s.p[2] = floor - SKIDS[0]![2] - SAG;
+    this.solids = this.world.solids?.(this.anchor, s.p, 9) ?? [];
+    const roof = roofFor(this.solids, s.p[0]!, s.p[1]!, floor);
+    this.floored = roof > floor;
+    if (this.floored) s.p[2] = roof - SKIDS[0]![2] - SAG;
+    s.v.fill(0);
+    this.stick.fill(null);
+    this.stands.fill(null);
+    this.seated = this.onGround = true;
+    this.look(0);
+  }
   /** nothing of what came before kept */
   private anew() {
+    this.wait = 0;
     this.lost = null;
     this.struck = "ground";
     this.line = null;
@@ -262,6 +296,7 @@ export class HeliFlight {
   advance(sec: number, sticks: Sticks) {
     const T = Math.min(sec, MAX_FRAME_S);
     if (!(T > 0) || this.lost) return;
+    if (this.wait > 0) return this.await(T);
     if (Math.hypot(this.state.p[0]!, this.state.p[1]!) > REANCHOR_M) this.reanchor();
     const was = this.ground.known ? { ...this.ground } : null;
     this.refreshGround();

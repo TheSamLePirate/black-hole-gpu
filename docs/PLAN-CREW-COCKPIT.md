@@ -24,7 +24,7 @@ en §4 (question 1) avant le lot qui les toucherait ; d'ici là, la liste `NEVER
 
 - **Transport et exécution** : `crew-cmd` / `crew-ack` (`src/net/crewcmd.ts`), exécutés chez le pilote par les fonctions des
   outils de TARS (`src/ui/crew-exec.ts`) ; 50 actes nommés (configuration, navigation, autopilote, approche, vaisseau, systèmes,
-  armes), plus `tool.run` (18 outils du jeu, liste `CREW_TOOLS`), `wheel.run` (la roue du pilote, sa place et son libellé
+  armes), plus `tool.run` (19 outils du jeu, liste `CREW_TOOLS`), `wheel.run` (la roue du pilote, sa place et son libellé
   vérifiés) et `set.aircraft` (34 réglages F-35, A320, ailiers).
 - **Console** (`src/crew/`) : 13 vues pour l'avion — dont la vue **Commande** (roue, flotte, avion, outils ; `src/crew/command.ts`)
   —, 13 pour le vaisseau, le MCP, l'armement, le calculateur de vol, l'OBC, la radio, les postes au sol et à bord.

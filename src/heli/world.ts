@@ -16,6 +16,8 @@ export interface HeliWorld {
   hull?(q: Vec3): boolean;
   /** water there: the sea, a lake (rad) */
   wet?(lat: number, lon: number): boolean;
+  /** what is round there is in: its fine relief, its buildings (rad) */
+  here?(lat: number, lon: number): boolean;
 }
 
 /** What a skid may stand on, for a frame: where the skid was, the surface's height under it, its normal, its velocity */

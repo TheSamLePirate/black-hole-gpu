@@ -1,5 +1,7 @@
 import type { CameraController } from "../controls";
 import { HELI_MODES, type HeliAsk } from "../controller/heliflight";
+import { heliTasks } from "../controller/helitask";
+import { type HeliTaskId, heliTaskOf } from "./tasks";
 import { fleet } from "../fleet";
 import { CARRIER, type CarrierId } from "../game/carrier";
 import { t, tf } from "../i18n";
@@ -67,6 +69,9 @@ export interface HeliApi {
   floats(): string;
   /** it flies itself onto a carrier at sea (`__bh.carrier`) — the one asked, else the nearest —, its deck moving under it */
   ship(kind?: CarrierId): string;
+  /** the lessons and the rescues (heli/tasks.ts): what they are, their best marks; one begun — taken to its start, its hour —, let go (null) */
+  tasks(): ReturnType<typeof heliTasks>;
+  task(id: HeliTaskId | null): string;
   /** set down again where it took off — on its ship, where that now is —, both engines running */
   relaunch(): string;
   /** in the air at a place [°], `h` over the ellipsoid [m], heading [°], speed ahead [m/s] (null: done; else why it cannot) */
@@ -75,8 +80,8 @@ export interface HeliApi {
   modes(): { id: AfcsMode; name: string; says: string }[];
 }
 
-/** `taken`: the page told the craft changed (its panels, its URL — main.ts) */
-export function heliApi(c: CameraController, taken: () => void = () => {}): HeliApi {
+/** `taken`: the page told the craft changed (its panels, its URL — main.ts); `hour`: the game's date set (an exercise's) */
+export function heliApi(c: CameraController, taken: () => void = () => {}, hour: (iso: string) => void = () => {}): HeliApi {
   return {
     state: () => c.heliNow(),
     fly() {
@@ -150,6 +155,13 @@ export function heliApi(c: CameraController, taken: () => void = () => {}): Heli
     },
     floats: () => c.heliSystem("floats"),
     ship: (kind) => (kind !== undefined && !(kind in CARRIER) ? tf("No such ship: {0}", String(kind)) : c.heliShip(kind)),
+    tasks: heliTasks,
+    task(id) {
+      if (id === null) return c.heliTaskStop();
+      const X = heliTaskOf(id);
+      if (X?.start && c.flownHeli()) hour(X.start.date);
+      return c.heliTaskStart(id);
+    },
     relaunch: () => c.heliSystem("relaunch"),
     air: (at) => (c.flownHeli() ? c.heliAir(at) : t("No helicopter flown")),
     modes: () => AFCS_MODES.map((id) => ({ id, name: t(HELI_MODES[id].name), says: t(HELI_MODES[id].says) })),

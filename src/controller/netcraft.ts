@@ -8,6 +8,7 @@ import { blToCartesian, cameraFrame } from "../camera";
 import type { F35Pose } from "../f35/model";
 import { JetPoser } from "../f35/pose";
 import { FENESTRON, H145_MAIN, PITCH } from "../heli/h145";
+import { gearOf, type Hung, SEEN } from "../heli/hung";
 import { heliPose, type HeliPose } from "../heli/pose";
 import type { CraftState } from "../net/remote";
 import { fromBodyFixed, groundVelocity, solidBody, toBodyFixed } from "../system/our-surface";
@@ -481,6 +482,8 @@ export interface NetShip {
   jet?: F35Pose;
   /** a helicopter's blades, its doors */
   heli?: HeliPose;
+  /** what hangs under it, its hoist, its floats (heli/hung.ts), in its frame */
+  hung?: Hung[];
   /** its engines: throttle 0–1, afterburner (1: dry), the air about it 0–1 */
   thrust: { throttle: number; boost: number; air: number };
   /** heading up from the flown craft's nose: right, ahead, up [m]; its track over the ground [rad, from the nose] */
@@ -604,6 +607,7 @@ function netShips(
         ...{ doors: [0, 0, V.stovl, V.stovl, 0, 0], landing: s.flags & 4 ? 1 : 0 },
       });
     }
+    const hung = heli && V.heli && dist < SEEN ? gearOf(V.heli, axesHome.map((a) => dot(U3, a)) as Vec3) : undefined;
     const [e, n, u] = [dot(relHome, E3), dot(relHome, N3), dot(relHome, U3)];
     const ve = dot(vH, E3),
       vn = dot(vH, N3);
@@ -623,6 +627,7 @@ function netShips(
       ...(id === "drone" ? { mesh: droneMeshKey(droneAirframeOf(V.drone)), drone: V.drone } : {}),
       jet,
       heli,
+      hung,
       thrust: {
         throttle: id === "h145" ? 0 : V.throttle,
         boost: Math.max(1, V.boost),

@@ -9,6 +9,8 @@
 //   heli-bucket   an orange water bucket, its lines
 //   heli-rescuer  the rescuer in his strop; heli-survivor him and the one he brings up
 //   heli-float    one of its four emergency floats, full, about its middle, along the craft
+//   heli-victim   the one waiting on the ground: sitting on a red blanket, an arm raised, a pack by them; heli-castaway in the raft
+//   heli-raft     a round orange life raft, its tent half open; heli-pad a landing pad 12 m across: its ring, its H (y 0 the ground)
 // Material 92 (ship.wgsl: a flat paint, its sRGB colour in the UV — trfc.flat).
 
 import { HOIST, LOADS } from "../src/heli/line";
@@ -16,6 +18,7 @@ import { VESSELS } from "../src/vessels";
 import { BLACK, limb, line, type Look, PAINT, pilot, upright } from "./lib/figure";
 import { box, flat, lathe, mark, type Mesh, mesh, quad, transform, type V3, write } from "./lib/trfc";
 
+const SKIN = flat(206, 156, 122);
 const STEEL = flat(150, 154, 160);
 const GREY = flat(92, 96, 102);
 const YELLOW = flat(236, 190, 36);
@@ -84,6 +87,106 @@ const SURVIVOR: Look = { suit: flat(52, 74, 108), vest: flat(240, 120, 30), helm
   // (its filling valve, its hose)
   limb(m, [0, R - 0.02, 0], [0, R + 0.05, 0], 0.03, STEEL, 10);
   await write("heli-float", m, "assets/h145", true);
+}
+
+/** someone sitting at `at`, their legs ahead (+z), the left arm raised, waving, the right hand on the ground */
+function sitting(m: Mesh, at: V3, L: Look) {
+  const [x, y, z] = at;
+  const P = (a: number, b: number, c: number): V3 => [x + a, y + b, z + c];
+  for (const s of [1, -1]) {
+    limb(m, P(0.1 * s, 0.13, 0.02), P(0.15 * s, 0.36, 0.42), 0.085, L.suit, 12);
+    limb(m, P(0.15 * s, 0.36, 0.42), P(0.14 * s, 0.08, 0.74), 0.065, L.suit, 12);
+    box(m, P(0.14 * s - 0.055, 0, 0.7), P(0.14 * s + 0.055, 0.12, 0.94), PAINT, BLACK);
+  }
+  upright(m, 0.02, 0.66, [[0, 0.16], [0.35, 0.18], [0.85, 0.2], [1, 0.1]], 14, L.suit, P(0, 0, 0)); // biome-ignore format: its profile
+  upright(m, 0.2, 0.6, [[0, 0.19], [0.8, 0.212], [1, 0.16]], 14, L.vest, P(0, 0, 0)); // biome-ignore format: its profile
+  upright(m, 0.64, 0.74, [[0, 0.05], [1, 0.05]], 10, SKIN, P(0, 0, 0)); // biome-ignore format: its profile
+  upright(m, 0.7, 0.94, [[0, 0.055], [0.3, 0.095], [0.7, 0.1], [1, 0.03]], 14, SKIN, P(0, 0, 0.02)); // biome-ignore format: its profile
+  upright(m, 0.8, 0.98, [[0, 0.112], [0.5, 0.118], [1, 0.03]], 14, L.helmet, P(0, 0, 0)); // biome-ignore format: its profile
+  limb(m, P(0.2, 0.58, 0), P(0.42, 0.82, 0.05), 0.052, L.suit, 10);
+  limb(m, P(0.42, 0.82, 0.05), P(0.46, 1.12, 0.06), 0.042, L.suit, 10);
+  limb(m, P(0.46, 1.12, 0.06), P(0.47, 1.22, 0.06), 0.04, SKIN, 8);
+  limb(m, P(-0.2, 0.58, 0), P(-0.34, 0.3, -0.1), 0.052, L.suit, 10);
+  limb(m, P(-0.34, 0.3, -0.1), P(-0.38, 0.05, -0.16), 0.042, L.suit, 10);
+}
+{
+  const m = mesh();
+  // (the blanket, a pack, a coil of rope)
+  box(m, [-0.95, 0.01, -0.7], [0.95, 0.035, 1.25], PAINT, flat(196, 36, 32));
+  sitting(m, [0, 0.035, 0], { suit: flat(36, 74, 130), vest: flat(238, 120, 28), helmet: flat(232, 196, 40) });
+  box(m, [-0.92, 0.03, -0.55], [-0.52, 0.55, -0.2], PAINT, flat(40, 96, 72));
+  for (let k = 0; k < 14; k++) {
+    const a = (k * Math.PI) / 7,
+      b = a + Math.PI / 7;
+    limb(
+      m,
+      [0.66 + 0.2 * Math.cos(a), 0.07, -0.35 + 0.2 * Math.sin(a)],
+      [0.66 + 0.2 * Math.cos(b), 0.07, -0.35 + 0.2 * Math.sin(b)],
+      0.04,
+      STRAP,
+      8,
+    );
+  }
+  await write("heli-victim", m, "assets/h145", true);
+}
+{
+  const m = mesh();
+  sitting(m, [0, 0.12, -0.5], { suit: flat(40, 60, 84), vest: flat(240, 110, 24), helmet: flat(54, 40, 30) });
+  await write("heli-castaway", m, "assets/h145", true);
+}
+{
+  const m = mesh();
+  const R = 1.15;
+  const ring = (y: number, r: number, c: [number, number]) => {
+    for (let k = 0; k < 28; k++) {
+      const [a, b] = [(k * 2 * Math.PI) / 28, ((k + 1) * 2 * Math.PI) / 28];
+      limb(m, [R * Math.cos(a), y, R * Math.sin(a)], [R * Math.cos(b), y, R * Math.sin(b)], r, c, 12);
+    }
+  };
+  ring(0.08, 0.2, ORANGE);
+  ring(0.4, 0.18, flat(24, 26, 30));
+  upright(m, 0.02, 0.1, [[0, R], [1, R]], 28, flat(30, 32, 36)); // biome-ignore format: its floor
+  // (its tent: over half of it, on an arch)
+  const n = 14;
+  const at = (i: number, j: number): V3 => {
+    const a = (i / n) * Math.PI,
+      b = (j / 8) * 0.5 * Math.PI;
+    return [1.2 * Math.cos(a) * Math.cos(b * 0.55), 0.45 + 0.85 * Math.sin(b), -1.2 * Math.sin(a) * Math.cos(b)];
+  };
+  for (let i = 0; i < n; i++)
+    for (let j = 0; j < 8; j++) {
+      const q: [V3, V3, V3, V3] = [at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)];
+      const c: V3 = [q[0][0], q[0][1] - 0.4, q[0][2]];
+      quad(m, q, c, PAINT, ORANGE);
+      quad(m, [q[3], q[2], q[1], q[0]], [-c[0], -c[1], -c[2]], PAINT, flat(150, 62, 22));
+    }
+  await write("heli-raft", m, "assets/h145", true);
+}
+{
+  // (paint laid a hand over the ground: drawn on any near level floor)
+  const m = mesh();
+  const Y = 0.05;
+  const N: V3 = [0, 1, 0];
+  const white = flat(226, 228, 226),
+    green = flat(28, 88, 62);
+  const disc = (r0: number, r1: number, y: number, c: [number, number]) => {
+    const n = 64;
+    for (let k = 0; k < n; k++) {
+      const [a, b] = [(k * 2 * Math.PI) / n, ((k + 1) * 2 * Math.PI) / n];
+      const p = (r: number, t: number): V3 => [r * Math.cos(t), y, r * Math.sin(t)];
+      quad(m, [p(r0, a), p(r0, b), p(r1, b), p(r1, a)], N, PAINT, c);
+    }
+  };
+  disc(0, 6, Y, green);
+  disc(5.3, 5.75, Y + 0.01, white);
+  const bar = (x0: number, x1: number, z0: number, z1: number) =>
+    quad(m, [[x0, Y + 0.012, z0], [x0, Y + 0.012, z1], [x1, Y + 0.012, z1], [x1, Y + 0.012, z0]], N, PAINT, white); // biome-ignore format: a bar
+  bar(-1.55, -0.95, -2, 2);
+  bar(0.95, 1.55, -2, 2);
+  bar(-0.95, 0.95, -0.3, 0.3);
+  // (its rim, so that it is no sheet of paper seen from aside)
+  upright(m, -0.4, Y, [[0, 6], [1, 6]], 64, flat(120, 120, 116)); // biome-ignore format: its profile
+  await write("heli-pad", m, "assets/h145", true);
 }
 
 /** the hook under its ball */

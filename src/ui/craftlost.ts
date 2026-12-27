@@ -13,6 +13,8 @@ const T = {
 };
 
 export interface CraftLostActions {
+  /** first of all: the same thing begun again, said so (a helicopter set down again where it took off, its exercise) */
+  again?: { label: string; go: () => void } | null;
   /** back to the last point before the air, or a recent one of the same flight (null: none kept) */
   resume: (() => void) | null;
   /** the point a recent one: how long ago [s] (null: the entry's) */
@@ -65,11 +67,12 @@ export class CraftLost {
       };
       row.append(b);
     };
+    if (a.again) btn("again", a.again.label, a.again.go, true);
     btn(
       "resume",
       look?.resume ?? (a.resumeAgo != null ? tr(T.resumeAgo).replace("{0}", String(a.resumeAgo)) : tr(T.resume)),
       a.resume,
-      true,
+      !a.again,
     );
     btn("undamaged", tr(T.undamaged), a.undamaged);
     btn("restart", tr(T.restart), a.restart);

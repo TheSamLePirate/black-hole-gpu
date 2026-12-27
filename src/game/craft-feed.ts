@@ -17,6 +17,7 @@ import type { Props } from "../a320/rig";
 import type { HeliDeck } from "../heli/deck";
 import { HeliDu } from "../heli/du";
 import { heliDuData } from "../heli/du/data";
+import { heliTaskThings } from "../controller/helitask";
 import { hungNow, hungWay } from "../heli/hung";
 import { sunLevel } from "../controller/launchpad";
 import { majorMode, type ShuttleDeck } from "../shuttle/deck";
@@ -251,7 +252,7 @@ export class CraftFeed {
           const R = camera.flownHeli() ? camera.heliRun! : null;
           // (its searchlight: on what hangs, if something does)
           renderer.heliSearch = R?.search ? { at: hungWay(R) } : null;
-          renderer.heliHung = camera.flownHeli() ? hungNow(camera.heliRun) : null;
+          renderer.heliHung = camera.flownHeli() ? hungNow(camera.heliRun, heliTaskThings(camera.heliTask)) : null;
           // (its cockpit, from inside: its rig, the control under the pointer, its displays — src/heli/deck.ts, src/heli/du)
           const inside = settings.shipMount === "cockpit" || settings.shipMount === "cabin";
           const mesh = renderer.ship.deckOf("h145");

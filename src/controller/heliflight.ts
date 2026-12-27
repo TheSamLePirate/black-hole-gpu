@@ -46,7 +46,7 @@ import { type HeliVoice, heliVoice } from "../audio/heli-voice";
 import { t, tf } from "../i18n";
 import type { Vec3 } from "../math/vec3";
 import type { MountPose } from "../mounts";
-import { fromBodyFixed, groundVelocity, inPlatform, platformUnder, reliefKnown, toBodyFixed } from "../system/our-surface";
+import { fromBodyFixed, groundHere, groundVelocity, inPlatform, platformUnder, reliefKnown, toBodyFixed } from "../system/our-surface";
 import { sceneryContact } from "../system/scenery-contact";
 import type { Collider } from "../drone/colliders";
 import { worldColliders } from "../drone/world-colliders";
@@ -61,6 +61,7 @@ import { weatherHere } from "../weather";
 import type { CameraController } from "../controls";
 import type { Anchor, Placement } from "../drone/flight";
 import { deckOf, secOf, shipPose } from "./carriers";
+import { heliTaskStep } from "./helitask";
 import { DRONE_WORLD, droneAround, droneHeading, type DroneViewState, earthGround, easeHeading, placementAhead } from "./droneflight";
 import { clamp } from "./util";
 
@@ -194,6 +195,7 @@ const worldOf = (c: CameraController): HeliWorld => {
     solids: (a, p, reach, above) => worldColliders(a, p, reach, DRONE_WORLD, above),
     deck: (q) => platformUnder("earth", units(q), c.nowTime()),
     hull: (q) => inPlatform("earth", q, c.nowTime()),
+    here: (lat, lon) => groundHere("earth", lat * DEG, lon * DEG),
     wet(lat, lon) {
       const h = earthGround(lat, lon);
       if (h === null) return false;
@@ -203,6 +205,8 @@ const worldOf = (c: CameraController): HeliWorld => {
     },
   };
 };
+/** how long it waits on the ground for the fine relief and the buildings where it was just put [s] */
+const GROUND_WAIT = 25;
 const NONE: Collider[] = [];
 const ROUND = Array.from({ length: 8 }, (_, k) => [9 * Math.cos((k * Math.PI) / 4), 9 * Math.sin((k * Math.PI) / 4)] as const);
 /** what stands within reach of its way, read again as it goes [m, s] */
@@ -277,6 +281,7 @@ function heliStart(this: CameraController): string | null {
 /** On the ground at a place, its rotor turning, its doors shut. */
 function heliSet(this: CameraController, place: Placement) {
   const R = this.heliRun;
+  const was = !!R?.flight.lost;
   if (R) R.flight.place(place);
   const flight = R?.flight ?? new HeliFlight(place, earthGround, worldOf(this));
   const sys = freshSystems();
@@ -302,11 +307,17 @@ function heliSet(this: CameraController, place: Placement) {
   fleet.fuel.h145 = flight.state.fuel;
   this.airFlight.failure = null;
   this.pilot.throttle = 0;
-  // (over the water, no deck there: in a hover over it)
-  if (flight.wet && !flight.under) {
-    const h = (earthGround(place.lat, place.lon) ?? 0) + OVER_SEA;
-    this.heliAir({ lat: place.lat * DEG, lon: place.lon * DEG, h, hdg: place.heading * DEG, speed: 0 });
-  }
+  if (was) this.onCraftBack?.();
+  flight.awaitGround(GROUND_WAIT);
+  if (flight.wait > 0) this.onPilotMessage?.(t("The helicopter waits for the ground to load"));
+  if (!(flight.wait > 0)) overSea(this);
+}
+/** (over the water, no deck there: in a hover over it — asked once its ground is in: a coarse shore reads as sea) */
+function overSea(c: CameraController) {
+  const F = c.heliRun!.flight;
+  if (!F.wet || F.under) return;
+  const { lat, lon, heading } = c.heliRun!.home;
+  c.heliAir({ lat: lat * DEG, lon: lon * DEG, h: (earthGround(lat, lon) ?? 0) + OVER_SEA, hdg: heading * DEG, speed: 0 });
 }
 /** The view brought to it at once: with the time held no frame would. */
 function heliShow(this: CameraController) {
@@ -318,7 +329,9 @@ function heliAir(this: CameraController, at: { lat: number; lon: number; h: numb
   const place = { lat: at.lat * D, lon: at.lon * D, heading: (at.hdg ?? 0) * D };
   if (!this.heliRun) this.heliSet(place);
   const F = this.heliRun!.flight;
+  const was = !!F.lost;
   if (!F.placeAir({ ...place, h: at.h }, at.speed ?? 0)) return t("The helicopter cannot fly so: too high, or too fast");
+  if (was) this.onCraftBack?.();
   this.heliRun!.view = viewOf(F);
   this.heliRun!.said = null;
   this.heliRun!.go = null;
@@ -376,6 +389,7 @@ function heliLeave(this: CameraController) {
   const g = F.geodetic();
   const [f] = F.localAxes();
   this.heliRun!.go = null;
+  if (this.heliTask) this.heliTaskStop();
   F.place({ lat: g.lat, lon: g.lon, heading: Math.atan2(f[0], f[1]) });
 }
 
@@ -457,6 +471,7 @@ function heliGo(this: CameraController, places: HeliPlace[] | null, land = false
   if (!R || !F) return t("No helicopter flown");
   if (F.lost) return t("⇧X sets it down again where it took off.");
   const S = F.sensed();
+  if (F.wait > 0) return t("The helicopter waits for the ground to load");
   if (!F.state.engines.some(Boolean)) return t("Its engines are off");
   let to = places;
   if (!to) {
@@ -784,6 +799,8 @@ function heliSystem(this: CameraController, what: HeliAction): string {
   }
   if (what === "relaunch") {
     F.state.fuel = Math.max(F.state.fuel, VESSELS.h145.fuelKg ?? 0);
+    // (an exercise: from its beginning)
+    if (this.heliTask) return this.heliTaskStart(this.heliTask.task.id);
     // (off a ship: on it again, where it now is)
     const ship = R.ship;
     if (ship && shipSpot(this, ship)) {
@@ -957,10 +974,14 @@ function heliStep(this: CameraController, dt: number, pad: ReturnType<GamepadInp
   goOn(this, R, sec);
   const guided = !!R.go;
   const fuel = F.state.fuel;
+  const waited = F.wait > 0;
   F.advance(sec, {
     ...{ roll: clamp(inp.roll, -1, 1), pitch: clamp(inp.pitch, -1, 1), yaw: clamp(inp.yaw, -1, 1) },
     ...{ lever: this.pilot.throttle, climb: gtc ? clamp(inp.throttle + lever, -1, 1) : 0 },
   });
+  if (waited && !(F.wait > 0)) overSea(this);
+  // (before its systems: an engine an exercise cuts stops in this frame)
+  heliTaskStep(this, R, sec);
   if (sec > 0) systemsOn(this, R, sec, Math.max(fuel - F.state.fuel, 0));
   // (the hand on a stick: the controls back)
   if (guided && R.go && !F.afcs.guide && sec > 0) {
@@ -1078,7 +1099,7 @@ function heliNow(this: CameraController) {
   const g = F.geodetic();
   return {
     ...{ lat: g.lat * D, lon: g.lon * D, h: g.h, agl: (F.overGround() ?? Number.NaN) - 1.33 },
-    ...{ heading: (S.heading * D + 360) % 360, pitch: S.pitch * D, bank: S.bank * D },
+    ...{ heading: (S.heading * D + 360) % 360, pitch: S.pitch * D, bank: S.bank * D, waits: F.wait > 0 },
     ...{ ahead: S.ahead, right: S.right, climb: S.climb, air: S.air },
     ...{ mode: F.afcs.mode, holds: { place: !!F.afcs.place, height: F.afcs.height !== null, heading: F.afcs.heading !== null } },
     ...{ radar: S.radar, over: S.torque },
@@ -1100,6 +1121,7 @@ function heliNow(this: CameraController) {
     ap: apNow(F),
     go: goNow(this.heliRun!),
     search: this.heliRun!.search,
+    task: this.heliTaskState(),
     trouble: troubleNow(this.heliRun!.sys),
     line: lineNow(F),
     lying: this.heliRun!.lying.map((x) => ({ ...x, lat: x.lat * D, lon: x.lon * D, heading: x.heading * D })),

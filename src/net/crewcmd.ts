@@ -183,6 +183,8 @@ export const CREW_TOOLS = [
   "plan_maneuver",
   "manage_plan",
   "plan_mission",
+  // (H7: a winchman aboard — the hoist, the hook, the searchlight, the floats, its autopilot, its exercises; never its sticks)
+  "helicopter",
 ] as const;
 
 /** The catalogue: every act a crew may ask. Nothing here flies the craft by hand. */

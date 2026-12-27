@@ -1,5 +1,6 @@
 import { profileOf } from "../traffic/profile";
 import { damaged, damageRead, smokePoints } from "../game/damage";
+import { heliTaskSmoke } from "./helitask";
 import { poseOf } from "./wingmen";
 import { cartToGeodetic, WGS84_A, WGS84_F } from "../system/ellipsoid";
 // The CameraController — the flight computer's operations.
@@ -1604,6 +1605,7 @@ function contrailsFrame(this: CameraController): { data: Float32Array<ArrayBuffe
         src.push({ key: "a320deice", p: at([side * (3 + 13 * s), 2.3 + 0.9 * s, -0.5 - 3.5 * s]), kind: 7, str: 0.9 });
       }
     }
+
     // (the Shuttle's — src/shuttle/effects.ts: its tyres' smoke, its tips' vortices, the wet runway's spray, its power units' breath)
     if (fleet.active === "shuttle" && !this.ascent) {
       const g = this.geoNow();
@@ -1645,6 +1647,13 @@ function contrailsFrame(this: CameraController): { data: Float32Array<ArrayBuffe
           for (const sx of [1, -1]) src.push({ key: `x${sx}`, p: at([vp.apex[0] * sx, vp.apex[1], vp.apex[2]]), kind: 3, str: apx });
       }
     }
+  }
+  // (a rescue's: the orange smoke by the one waiting — controller/helitask.ts —, one plume bent by the wind; a helicopter flies in its
+  // own air, not the planes' above)
+  if (this.heliTask) {
+    const m = heliTaskSmoke(this);
+    const [p, mid, to] = m ? [ecefHere(m.p), ecefHere(m.mid), ecefHere(m.to)] : [];
+    if (p && mid && to) src.push({ key: "heli-smoke", p, mid, to, kind: 11, str: 0.9 });
   }
   // (the others' craft — docs/PLAN-RESEAU.md R1, controller/netcraft.ts —: their engines' trails, their
   // wingtips' threads and their vapour sheets, from where they are and how hard they pull, in this air)

@@ -255,6 +255,14 @@ function figureAt(id: string, p: Vec3): { h: number; g: Vec3 } {
 export function reliefKnown(id: string): boolean {
   return reliefs.has(id);
 }
+/** Whether what is round a place [°] is in — its fine relief, its buildings — or still loading under a craft put there (the renderer says it
+ *  each time; none to ask: it is). */
+const heres = new Map<string, (lat: number, lon: number) => boolean>();
+export function setGroundHere(id: string, f: ((lat: number, lon: number) => boolean) | null) {
+  if (f) heres.set(id, f);
+  else heres.delete(id);
+}
+export const groundHere = (id: string, lat: number, lon: number) => heres.get(id)?.(lat, lon) ?? true;
 export function groundRelief(id: string, q: Vec3): number {
   const f = reliefs.get(id);
   if (!f) return 0;

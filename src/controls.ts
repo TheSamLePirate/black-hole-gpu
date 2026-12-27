@@ -49,6 +49,7 @@ import { installFleet } from "./controller/fleet";
 import { installDroneFlight } from "./controller/droneflight";
 import { installHeliFlight } from "./controller/heliflight";
 import { installDroneLesson } from "./controller/dronelesson";
+import { installHeliTask } from "./controller/helitask";
 import { installDroneRace } from "./controller/dronerace";
 import { installDocking, type NetDocked } from "./controller/docking";
 import { installPlan } from "./controller/plan";
@@ -424,6 +425,8 @@ export class CameraController {
   onAirEntry?: () => void;
   /** the craft lost to the air (heat, load): why */
   onCraftLost?: (why: string) => void;
+  /** a lost helicopter whole again: set down, put in the air, its exercise begun again (the page: its screen gone, the time on) */
+  onCraftBack?: () => void;
   /** a frame of flight in the air, the craft not lost: its flight seconds and its load [g] (game/resume-point.ts: a recent
    *  point to resume from) */
   onAirborne?: (dtSec: number, g: number) => void;
@@ -1945,6 +1948,7 @@ installComputer(CameraController);
 installFleet(CameraController);
 installDroneFlight(CameraController);
 installHeliFlight(CameraController);
+installHeliTask(CameraController);
 installDroneRace(CameraController);
 installDroneLesson(CameraController);
 installDocking(CameraController);

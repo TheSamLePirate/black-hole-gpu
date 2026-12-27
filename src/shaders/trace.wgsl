@@ -9948,7 +9948,10 @@ fn seaCraftWake(o: ptr<function, SeaWake>, A: vec4f, B: vec4f, up: vec3f, footM:
   // (the craft where it is drawn — w under −9.5: its centre in the camera's axes, renderer; an outside view's eye is metres to
   // hundreds of metres off it —, else its place from the eye on the Earth's axes)
   let cam = A.w < -9.5;
-  let hover = clamp(-A.w - select(1.0, 11.0, cam), 0.0, 1.0);
+  // (2 more: a rotor's — a wide slow column, spread before it is three spans down, no jet's foot)
+  let press = -A.w - select(1.0, 11.0, cam);
+  let rotor = press > 1.5;
+  let hover = clamp(press - select(0.0, 2.0, rotor), 0.0, 1.0);
   let at = select(A.xyz, toBody(A.x * P.camRight.xyz + A.y * P.camUp.xyz + A.z * P.camFwd.xyz), cam);
   let rel = SEA_D - at;
   let h = -dot(rel, up);
@@ -9959,7 +9962,7 @@ fn seaCraftWake(o: ptr<function, SeaWake>, A: vec4f, B: vec4f, up: vec3f, footM:
   let x = -dot(rh, f);
   let y = dot(rh, side);
   // (how hard it presses on the water: its downwash's reach, a span or so; the jets' in the hover, farther)
-  let s0 = exp(-hh / mix(0.9 * span, 2.5 * span, hover));
+  let s0 = select(exp(-hh / mix(0.9 * span, 2.5 * span, hover)), smoothstep(3.0 * span, 0.5 * span, hh), rotor);
   if (s0 < 0.01) { return; }
   // (where it meets the water: behind by the time its downwash takes to sink there — the wing's, ε V = 2 C_L V / (π AR), as
   // 1/V: ~14 m/s for a fighter at 130 m/s —; a jet's in the hover, fast)
@@ -10002,20 +10005,37 @@ fn seaCraftWake(o: ptr<function, SeaWake>, A: vec4f, B: vec4f, up: vec3f, footM:
   }
   // (the hover: the jet's foot, a ring of spray thrown out — at 1–3 heights —, the surface flattened then ruffled within,
   // the ripples racing outwards)
+  // (a rotor's: the water ruffled dark under it, its spray torn off along the circle where the wash turns outwards — some two spans
+  // wide —, thick only low)
   if (hover > 0.0) {
     let rr = length(rh);
-    let ring = smoothstep(0.25 * hh, 0.8 * hh, rr) * smoothstep(3.2 * hh + 12.0, 1.3 * hh, rr);
+    let hg = select(hh, min(hh, 0.9 * span), rotor);
+    let ring = smoothstep(0.25 * hg, 0.8 * hg, rr) * smoothstep(select(3.2 * hh + 12.0, 2.3 * hg, rotor), 1.3 * hg, rr);
+    let white = hover * s0 * select(1.7, 0.95 * s0 * s0, rotor);
     // (the sheet torn into radial jets of spray, flickering)
     // (its angle as a direction — no seam where atan2 wraps —, the jets running outwards)
     let dir = vec2f(x, y) / max(rr, 0.1);
     let pn = 0.65 * noise01(anchor + vec3i(0, 0, 10), vec3f(rr / 1.5 - tclock * 2.0, 2.5 * dir.x, 2.5 * dir.y + tclock * 0.7))
       + 0.35 * noise01(anchor + vec3i(0, 0, 12), vec3f(x / 0.8, y / 0.8, tclock * 3.0));
-    let foot = smoothstep(0.6 * hh, 0.1 * hh, rr) * clamp(0.5 + 0.7 * pn, 0.0, 1.0);
-    (*o).foam = max((*o).foam, clamp(hover * s0 * 1.7 * max(ring * clamp(0.25 + pn, 0.0, 1.0), foot), 0.0, 1.0));
-    (*o).rough = max((*o).rough, hover * s0 * 0.1 * smoothstep(3.0 * hh + 10.0, 0.5 * hh, rr));
-    (*o).bub = max((*o).bub, hover * s0 * smoothstep(2.0 * hh, 0.3 * hh, rr));
+    let foot = select(smoothstep(0.6 * hh, 0.1 * hh, rr) * clamp(0.5 + 0.7 * pn, 0.0, 1.0), 0.0, rotor);
+    // (a rotor's spray: torn flecks carried outwards — two noises a half-turn apart, each let go before it stretches —, in rings where
+    // the ripples break, dark water between them, thickest where the wash turns)
+    let ph = fract(vec2f(0.0, 0.5) + tclock / 1.4);
+    let ad = vec2f(x, y);
+    let fa = noise01(anchor + vec3i(0, 0, 16), vec3f((ad - dir * 5.0 * ph.x) / 1.3, floor(tclock / 1.4)));
+    let fb = noise01(anchor + vec3i(0, 0, 18), vec3f((ad - dir * 5.0 * ph.y) / 1.3, floor(tclock / 1.4 + 0.5)));
+    let crest = 0.5 + 0.5 * sin(TAU * (rr / 2.4 - 1.6 * tclock));
+    let fine = noise01(anchor + vec3i(0, 0, 20), vec3f((ad - dir * 5.0 * ph.x) / 0.42, floor(tclock / 1.4)));
+    let fine2 = noise01(anchor + vec3i(0, 0, 22), vec3f((ad - dir * 5.0 * ph.y) / 0.42, floor(tclock / 1.4 + 0.5)));
+    let turnOver = abs(2.0 * ph.x - 1.0);
+    let flecks = 0.4 * mix(fa, fb, turnOver) + 0.38 * mix(fine, fine2, turnOver) + 0.22 * crest;
+    let torn = select(ring * clamp(0.25 + pn, 0.0, 1.0),
+      ring * (0.3 + 0.7 * smoothstep(0.4 * hg, 1.2 * hg, rr)) * smoothstep(0.3, 0.86, flecks), rotor);
+    (*o).foam = max((*o).foam, clamp(white * max(torn, foot), 0.0, 1.0));
+    (*o).rough = max((*o).rough, hover * s0 * 0.1 * smoothstep(3.0 * hg + 10.0, 0.5 * hg, rr));
+    (*o).bub = max((*o).bub, hover * s0 * select(1.0, 0.15, rotor) * smoothstep(2.0 * hg, 0.3 * hg, rr));
     let k = TAU / 2.0;
-    let wave = sin(k * rr - TAU * 1.4 * tclock) * exp(-rr / (3.0 * hh + 10.0)) * smoothstep(3.0, 0.75, footM);
+    let wave = sin(k * rr - TAU * 1.4 * tclock) * exp(-rr / (3.0 * hg + 10.0)) * smoothstep(3.0, 0.75, footM);
     (*o).g += 0.03 * hover * s0 * wave * rh / max(rr, 0.1);
   }
 }

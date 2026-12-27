@@ -185,6 +185,10 @@ import heliBucketUrl from "../assets/h145/heli-bucket.bin";
 import heliRescuerUrl from "../assets/h145/heli-rescuer.bin";
 import heliSurvivorUrl from "../assets/h145/heli-survivor.bin";
 import heliFloatUrl from "../assets/h145/heli-float.bin";
+import heliVictimUrl from "../assets/h145/heli-victim.bin";
+import heliCastawayUrl from "../assets/h145/heli-castaway.bin";
+import heliRaftUrl from "../assets/h145/heli-raft.bin";
+import heliPadUrl from "../assets/h145/heli-pad.bin";
 import boFallUrl from "../assets/traffic/bo-fall.bin";
 import boChuteUrl from "../assets/traffic/bo-chute.bin";
 import boGroundUrl from "../assets/traffic/bo-ground.bin";
@@ -319,6 +323,10 @@ const TRAFFIC_MESHES: Record<TrafficMeshId, string> = {
   "heli-rescuer": heliRescuerUrl,
   "heli-survivor": heliSurvivorUrl,
   "heli-float": heliFloatUrl,
+  "heli-victim": heliVictimUrl,
+  "heli-castaway": heliCastawayUrl,
+  "heli-raft": heliRaftUrl,
+  "heli-pad": heliPadUrl,
   // (the Space Shuttle's crew bailing out: the same builder's)
   "bo-fall": boFallUrl,
   "bo-chute": boChuteUrl,
@@ -3574,6 +3582,10 @@ export class ShipRenderer {
       "heli-rescuer": 23,
       "heli-survivor": 23,
       "heli-float": 23,
+      "heli-victim": 23,
+      "heli-castaway": 23,
+      "heli-raft": 23,
+      "heli-pad": 23,
       "bo-fall": 23,
       "bo-chute": 23,
       "bo-ground": 23,

@@ -1911,6 +1911,8 @@ function hubCompute(this: CameraController): HubInfo | null {
   if (a === "none") {
     const rw = this.runwayView();
     if (rw?.manual) return this.glideCard(rw);
+    // (a helicopter: never a lander's descent)
+    if (this.flownHeli()) return null;
     // (a descent on the engines by hand: low, slow over the ground, coming down — its card and graph)
     const sf = this.surfaceInfo() as SurfaceLike | null;
     if (sf && !sf.landed && sf.alt !== undefined && sf.alt < 5000 && (sf.vHor ?? 0) < 60 && (sf.vVert ?? 0) < -0.5 && (sf.twr ?? 0) > 1)

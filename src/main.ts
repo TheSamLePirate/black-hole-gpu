@@ -60,6 +60,7 @@ import { bodyFigure, type GisBody } from "./gis/body";
 import { gisApi } from "./gis/api";
 import { droneApi } from "./drone/api";
 import { heliApi } from "./heli/api";
+import { type HeliTaskId, heliTaskOf } from "./heli/tasks";
 import { courseAside, courseById } from "./drone/courses";
 import { bailRefused } from "./controller/bailout";
 import { DRONE_WORLD } from "./controller/droneflight";
@@ -8158,6 +8159,7 @@ async function main() {
       const said = droneHandle.race(id);
       return demo ? `${said} — ${droneHandle.demo(true)}` : said;
     },
+    heliTask: (id) => heliTaskGo(id),
     // (DS10b: a lesson from the panel — flown where the drone is; no craft flown: one parked beside Le Bourget's strip first)
     droneLesson: (id) => {
       if (!camera.piloting) {
@@ -9064,10 +9066,48 @@ async function main() {
     (anchor, p, reach) => worldColliders(anchor, p, reach, DRONE_WORLD),
   );
   // (the flown helicopter's — heli/api.ts —: __bh.heli, TARS's helicopter tool)
-  const heliHandle = heliApi(camera, () => {
-    refreshGui();
-    scheduleUrlSave();
-  });
+  const heliHandle = heliApi(
+    camera,
+    () => {
+      refreshGui();
+      scheduleUrlSave();
+    },
+    (iso) => void tools.setDate(iso),
+  );
+  /** (docs/PLAN-NAVETTE-HELICOPTERES.md H7) One of its lessons, its rescues, from a menu: flying it already, begun at once; else the jet set over
+   *  its start, the helicopter taken from its seat once the ground there is read, then begun. */
+  function heliTaskGo(id: HeliTaskId): void {
+    const X = heliTaskOf(id);
+    if (!X) return;
+    const at = X.start ?? { ...courseAside(courseById("bourget")!), date: null };
+    const flown = !!camera.flownHeli();
+    if (!flown || camera.character.active)
+      placeShip(() => {
+        setGameMode("ship", true);
+        if (!flown) {
+          settings.vessel = "f35";
+          onSettingsChange(["vessel"]);
+          tools.flyAt(at.lat, at.lon, 150, at.hdg, 90);
+        }
+        return "";
+      });
+    void (async () => {
+      const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+      for (let k = 0; k < 50 && !flown && camera.flownHeli(); k++) await wait(50);
+      let why = heliHandle.fly();
+      for (let k = 0; k < 300 && why; k++) {
+        await wait(200);
+        why = heliHandle.fly();
+      }
+      if (why) return panel.toast(why);
+      if (!X.start && !flown) {
+        const D = Math.PI / 180;
+        camera.heliSet({ lat: at.lat * D, lon: at.lon * D, heading: at.hdg * D });
+      }
+      if (settings.shipMount !== "cockpit" && settings.shipMount !== "chase") setMount("chase");
+      panel.toast(heliHandle.task(id));
+    })();
+  }
   const gisHandle = gisApi(gis, gisPanel, {
     why: gisWhy,
     openWhy: gisOpenWhy,
@@ -11636,6 +11676,13 @@ async function main() {
   camera.onAirborne = (dt, g) => resumePoints.onAir(camera.flightGen, fleet.active, dt, g);
   // (taken once the step is whole — sim.ts afterStep —, not inside the flight's step)
   sim.afterStep = () => resumePoints.settle(camera.flightGen, () => cpuProf.time("resume point", () => tools.snapshot("a moment ago")));
+  // (a helicopter lost, set down again — ⇧X, an exercise begun, __bh, TARS —: its screen gone, the time on)
+  camera.onCraftBack = () => {
+    if (settings.animate && !craftLost.shown) return;
+    craftLost.hide();
+    settings.animate = true;
+    onSettingsChange(["animate"]);
+  };
   events.on("craftLost", ({ why }) => {
     // (in a room: no pause, no going back in time — the others fly on —: said to them, set down again on the
     // nearest runway a few seconds later)
@@ -11663,6 +11710,12 @@ async function main() {
     camera.onPilotMessage?.(why);
     const point = resumePoints.pick(camera.flightGen, fleet.active);
     craftLost.show(why, {
+      again: camera.flownHeli()
+        ? {
+            label: camera.heliTask ? t("Begin the exercise again (⇧X)") : t("Set down again where it took off (⇧X)"),
+            go: () => panel.toast(camera.heliSystem("relaunch")),
+          }
+        : null,
       resume: point
         ? () => {
             tools.load(point.save, { quiet: true });
@@ -14185,7 +14238,8 @@ async function main() {
           const rv = camera.entryRun?.app?.final ? camera.runwayView() : null;
           const ph = phaseWatch.current;
           // (another's craft ours — a spectator's, a passenger's —: his flight, not ours to call)
-          if (camera.puppet) capcom.reset();
+          // (a helicopter: no Houston)
+          if (camera.puppet || camera.flownHeli()) capcom.reset();
           else
             capcomDue.push(
               // (the Shuttle's launch has its own words for the lift-off: controller/ascent.ts)
@@ -14652,6 +14706,7 @@ async function main() {
         });
         setMount("cockpit");
       },
+      heliTask: (id) => heliTaskGo(id),
       flightHub: () => flightHub.open(),
       // (By plane — E4: the same paths as the Flight hub's card and TARS's tools)
       flight: (c) => {
