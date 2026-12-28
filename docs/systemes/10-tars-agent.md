@@ -219,8 +219,11 @@ direct.
 - **Le même compteur pour l'ordinateur de bord** (décision de Sam, 28 déc. 2026, `src/obc/ai-credit.ts`) :
   les commandes `ai` et `tars` de son shell dépensent la clé du joueur. `ai` met de côté le coût maximal de
   l'appel avant de partir (`Budget.hold`), puis paie son coût réel ; un modèle dont le prix est inconnu est
-  refusé. `tars` n'exécute que des ordres simples, sans modèle, depuis le 28 déc. au soir : une question
-  coupée par la suivante n'était pas comptée. Au plafond : refus dit dans le
+  refusé. `tars "question"` fait de même à **chaque requête** de son tour, reprises comprises (`Purse`, `openrouter.ts` ;
+  `guestPurse`) : 4 Kio au plus par question, une requête coupée comptée à son maximum, refus pendant que TARS répond déjà,
+  sous-agents refusés. Le tour d'un programme n'est pas celui du pilote : ni sa mémoire ni son résumé ne partent, ce qui ne
+  s'annule pas lui est refusé, rien n'est dit à voix haute, et il ne reste qu'une ligne en mémoire (`guestLine`). Le pilote qui
+  parle coupe ce tour. Un ordre simple part toujours sans modèle. Au plafond : refus dit dans le
   terminal, et au joueur une fois par heure. `bh tool spawn_agents` est refusé à l'invité.
 - Les règles sont gardées dans `kerr.tars.triggers`.
 

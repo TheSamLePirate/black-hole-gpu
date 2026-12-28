@@ -24108,3 +24108,17 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
   aucun avec les nouvelles, ni sur un écran de 390 × 844 ; captures [avant](docs/progress/crew/demande-a-bord-avant.jpg) et [après](docs/progress/crew/demande-a-bord-apres.jpg).
   Refus : test sur le vrai contrôleur près de Gargantua (`tests/verify/activities-explore.test.ts`).
 - **Limites** : le refus n'a pas été joué dans la page.
+
+### 2026-12-28 23:11 UTC — Ordinateur de bord : `tars "question"` revient, son coût réservé avant de partir (`feat/tars-shell-credit`)
+
+- **Contribution à la destination** (§19 expérience complète) : un programme de bord parle à TARS sans pouvoir dépasser l'heure payée par le
+  joueur (décision de Sam, 28 déc.).
+- **Réalisé** : chaque requête du tour (étapes et reprises) réserve son coût maximal avant de partir ; coupée, ou son programme tué, elle est
+  comptée à ce maximum ([src/obc/ai-credit.ts](src/obc/ai-credit.ts) `guestPurse`, [src/ai/openrouter.ts](src/ai/openrouter.ts) `Purse`).
+  4 Kio au plus par question ; refus pendant que TARS répond ; le pilote qui parle coupe le tour d'un programme ; pas de sous-agents.
+- **Trouvé en le faisant** : ce tour aurait emporté la mémoire de TARS (ce qu'il sait du joueur) vers un programme qui a le réseau, et se
+  serait présenté comme la parole du pilote. Rien de la mémoire ne part, et une seule ligne du tour y entre.
+- **Preuves** : `obc-explore` OBC-7 (1655 états : questions, `ai`, reprises, coupures, programmes tués, heures), le contournement du 28 déc. en
+  témoin positif ; [tests/obc-credit.test.ts](tests/obc-credit.test.ts). Aucun appel payant réel : le service est joué.
+- **Limites** : pas essayé avec le vrai modèle. La réserve compte un jeton par octet : avec un modèle cher (Sonnet) et 0,05 $ par heure, une
+  question est refusée, en clair.

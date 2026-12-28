@@ -5,7 +5,7 @@ import { droneApi } from "../../src/drone/api";
 import { fleet } from "../../src/fleet";
 import { heliApi } from "../../src/heli/api";
 import { Budget } from "../../src/ai/budget";
-import { AGENT_MODELS, openRouterKey } from "../../src/ai/openrouter";
+import { AGENT_MODELS, OpenRouter, openRouterKey } from "../../src/ai/openrouter";
 import { PlayerCredit } from "../../src/obc/ai-credit";
 import { TELEMETRY_BYTES, type ObcHostAdapter } from "../../src/obc/bridge";
 import { CRAFT_BLOCKS, OBC_CRAFT } from "../../src/obc/craft";
@@ -17,6 +17,7 @@ import type { VesselId } from "../../src/vessels";
 import { ourGroundPose, ourOrbitPose } from "../../src/game/place";
 import { flight, overPlace, resetFlights, type Run, TRANQUILITY } from "../helpers/flight";
 import { obcShell } from "../helpers/obc-shell";
+import { obcTars, setBh } from "../helpers/obc-tars";
 import { type ExploreAction, exploreAsync } from "./explorer";
 import { WORLDS } from "./flight-world";
 
@@ -33,7 +34,8 @@ import { WORLDS } from "./flight-world";
 //   OBC-6:ANSWER — each command is answered, in words;
 //   OBC-7:CREDIT — the player's OpenRouter credit (the last part below: its programs, TARS, the hour): no program's call leaves unless the
 //     hour's ceiling pays for all it may cost, TARS's own costs and the other programs' calls counted; a price not known, no call; a
-//     refusal said in its terminal, and to the player once an hour.
+//     refusal said in its terminal, and to the player once an hour. A program's question to TARS (`tars "…"`) too, each request of his
+//     turn: his steps, the retries, cut, its program killed.
 setDefaultTimeout(600_000);
 const DEPTH = Number(process.env.OBC_DEPTH ?? 2);
 const EDWARDS = { lat: 34.905, lon: -117.884 };
@@ -660,8 +662,154 @@ const spends = (leak: Leak, depth = 6) =>
     settle: () => {},
   });
 
+// ── a program's questions to TARS: his real agent and his real client, the service played; a turn is several requests ──
+const KEY = "sk-or-player-0123456789";
+const SONNET = AGENT_MODELS.find((m) => m.id === "anthropic/claude-sonnet-5.5")!;
+interface Leaving {
+  /** the most the request may cost: a token a byte at least, the prompt written in the provider's cache, the whole answer */
+  most: number;
+  tars: boolean;
+  end(usd: number, r: Response): void;
+}
+interface Talk {
+  now: number;
+  ledger: { at: number; usd: number }[];
+  gone: Leaving[];
+  /** requests left since the step began */
+  left: number;
+  counted(): number;
+  /** the programs under way: how to kill one, its end */
+  programs: { kill(): void; over: Promise<unknown>; done: boolean }[];
+  tars: ReturnType<typeof obcTars>;
+  ask(name: "ai" | "tars"): Promise<void>;
+  /** wait until nothing more happens by itself */
+  still(): Promise<void>;
+}
+/** `bypass`: TARS's client asked without the purse, as before 28 Dec 2026 */
+function talk(bypass: boolean): Talk {
+  const w = { now: 1_000_000, ledger: [], gone: [], left: 0, programs: [] } as unknown as Talk;
+  let seen = 0;
+  const budget = new Budget(
+    () => CEILING,
+    () => 0,
+    () => w.now,
+  );
+  const leave = (init: RequestInit | undefined, tars: boolean) => {
+    const body = String(init?.body);
+    const q = JSON.parse(body) as { max_tokens?: number };
+    const most = (new TextEncoder().encode(body).length * SONNET.inUsd * (tars ? 1.25 : 0) + (q.max_tokens ?? 1e9) * SONNET.outUsd) / 1e6;
+    w.left++;
+    return new Promise<Response>((done, fail) => {
+      const over = (usd: number) => {
+        w.gone = w.gone.filter((x) => x !== mine);
+        w.ledger.push({ at: w.now, usd });
+      };
+      const mine: Leaving = { most, tars, end: (usd, r) => (over(usd), done(r)) };
+      w.gone.push(mine);
+      // (cut: the model may have written all it was asked)
+      init?.signal?.addEventListener("abort", () => {
+        if (!w.gone.includes(mine)) return;
+        over(most);
+        fail(new DOMException("aborted", "AbortError"));
+      });
+    });
+  };
+  const or = new OpenRouter(
+    () => KEY,
+    (_u, init) => leave(init, true),
+    () => SONNET.id,
+  );
+  if (bypass) {
+    const complete = or.complete.bind(or);
+    or.complete = (m, t, o = {}) => complete(m, t, { ...o, purse: undefined });
+  }
+  const credit = new PlayerCredit({
+    budget,
+    sync: () => {
+      budget.add(or.spent - seen);
+      seen = or.spent;
+    },
+    ...{ perHour: () => CEILING, now: () => w.now, tell: () => {} },
+    charge: (usd) => void (or.spent += usd),
+  });
+  w.counted = () => {
+    credit.left();
+    return budget.lastHour();
+  };
+  w.tars = obcTars(or);
+  w.still = async () => {
+    for (let i = 0; i < 4; i++) await new Promise((r) => setImmediate(r));
+  };
+  w.ask = async (name) => {
+    setBh(w.tars.bh);
+    const ctl = new AbortController();
+    const run = obcShell(credit, (_q, init) => leave(init, false));
+    const p = { kill: () => ctl.abort(), over: Promise.resolve() as Promise<unknown>, done: false };
+    p.over = run(name, name === "ai" ? ["-m", SONNET.id, "hello"] : ["how far is Mars?"], {}, ctl.signal).then((r) => {
+      p.done = true;
+      w.programs = w.programs.filter((x) => x !== p);
+      if (r.code !== 0 && !r.err) throw new Error("refused without a word");
+    });
+    w.programs.push(p);
+  };
+  return w;
+}
+const reply = (o: object, usd?: number) => Response.json({ choices: [o], ...(usd === undefined ? {} : { usage: { cost: usd } }) });
+const gear = { id: "1", type: "function", function: { name: "controls", arguments: '{"gear":true}' } };
+/** what the first request gone is answered */
+const ANSWERS: Record<string, (x: Leaving) => void> = {
+  answers: (x) => x.end(x.most * 0.4, reply({ message: { content: "Far." }, finish_reason: "stop" }, x.most * 0.4)),
+  "answers, its cost not said": (x) => x.end(x.most, reply({ message: { content: "Far." }, finish_reason: "stop" })),
+  "calls a tool": (x) => x.end(x.most * 0.4, reply({ message: { content: null, tool_calls: [gear] } }, x.most * 0.4)),
+  "is cut by the length": (x) => x.end(x.most * 0.6, reply({ message: { content: "Fa" }, finish_reason: "length" }, x.most * 0.6)),
+  refuses: (x) => x.end(0, Response.json({ error: "reasoning is mandatory" }, { status: 400 })),
+};
+const talks = (bypass: boolean, depth: number) =>
+  exploreAsync<Talk>({
+    setup: () => talk(bypass),
+    actions: [
+      { id: "ask:tars", run: (w: Talk) => w.ask("tars") },
+      { id: "ask:ai", run: (w: Talk) => w.ask("ai") },
+      ...Object.entries(ANSWERS).map(([id, f]) => ({
+        id: `model ${id}`,
+        run: (w: Talk) => {
+          if (w.gone[0]) f(w.gone[0]);
+        },
+      })),
+      { id: "program:killed", run: (w: Talk) => w.programs[0]?.kill() },
+      { id: "pilot:stop", run: (w: Talk) => w.tars.agent.stop() },
+      { id: "hour:passes", run: (w: Talk) => void (w.now += HOUR + 1) },
+    ].map((a) => ({
+      id: a.id,
+      run: async (w: Talk) => {
+        w.left = 0;
+        await a.run(w);
+        await w.still();
+      },
+    })),
+    depth,
+    key: (w) => {
+      const spent = w.ledger.filter((x) => x.at > w.now - HOUR).reduce((a, x) => a + x.usd, 0);
+      return `${spent.toFixed(4)}|${w.gone.map((x) => (x.tars ? "t" : "") + x.most.toFixed(4)).join("+")}|${w.programs.length}|${w.tars.agent.busy}`;
+    },
+    check: (w, step) => {
+      const out: { id: string; why: string }[] = [];
+      const bad = (why: string) => out.push({ id: "OBC-7:CREDIT", why: `${step}: ${why}` });
+      const spent = w.ledger.filter((x) => x.at > w.now - HOUR).reduce((a, x) => a + x.usd, 0);
+      const may = spent + w.gone.reduce((a, x) => a + x.most, 0);
+      if (may > CEILING + 1e-9) bad(`${may.toFixed(4)} $ possible of ${CEILING} $`);
+      if (w.counted() < spent - 1e-9) bad(`${w.counted().toFixed(4)} $ counted of ${spent.toFixed(4)} $ spent`);
+      if (w.gone.filter((x) => x.tars).length > 1) bad("two turns of TARS at once");
+      if (w.tars.agent.busy !== w.gone.some((x) => x.tars)) bad("TARS busy with nothing asked, or asking while not");
+      return out;
+    },
+    settle: () => {},
+  });
+
 describe("the player's credit, spent by its programs (OBC-7)", () => {
   const kept = openRouterKey.get;
+  const page = setBh(undefined);
+  afterAll(page);
   const withKey = async <T>(run: () => Promise<T>) => {
     openRouterKey.get = () => "sk-or-player-0123456789";
     try {
@@ -677,6 +825,22 @@ describe("the player's credit, spent by its programs (OBC-7)", () => {
     expect(r.counterexamples).toEqual([]);
     expect([...r.reached.keys()].some((k) => k.includes("+"))).toBe(true);
     console.log(`  credit: ${r.states} states, ${r.transitions} transitions, ${Math.round(r.ms)} ms`);
+  });
+
+  test("in every order of questions to TARS, his steps, retries, cuts and kills: counted and set aside never past the ceiling", async () => {
+    const r = await withKey(() => talks(false, Number(process.env.OBC_TALK_DEPTH ?? 7)));
+    expect(r.thrown).toEqual([]);
+    expect(r.counterexamples).toEqual([]);
+    expect([...r.reached.keys()].some((k) => k.includes("+"))).toBe(true);
+    console.log(`  tars: ${r.states} states, ${r.transitions} transitions, ${Math.round(r.ms)} ms`);
+  });
+
+  test("seen: TARS asked for a program without its purse, a question cut left uncounted (the bypass of 28 Dec 2026)", async () => {
+    const r = await withKey(() => talks(true, 3));
+    const why = r.counterexamples.map((c) => `${c.invariant} ${c.path.join(" → ")}: ${c.why}`);
+    // (both ways the money went: requests leaving past the ceiling, one cut counted for nothing)
+    expect(why.some((x) => /^OBC-7:CREDIT .*possible of/.test(x))).toBe(true);
+    expect(why.some((x) => /^OBC-7:CREDIT .*counted of/.test(x))).toBe(true);
   });
 
   test("seen: a call not set aside while it runs, a count apart from TARS's, a cost not counted", async () => {
