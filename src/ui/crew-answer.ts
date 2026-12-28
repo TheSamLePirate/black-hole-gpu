@@ -6,7 +6,7 @@ import { type Lang, translateTo } from "../i18n";
 export function saidIn(msg: string, to: Lang): string {
   const whole = translateTo(msg, to);
   if (whole !== msg) return whole;
-  for (const by of [" — ", ". ", " · "])
+  for (const by of [" — ", ". ", " · ", ": "])
     if (msg.includes(by))
       return msg
         .split(by)

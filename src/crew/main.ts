@@ -1894,6 +1894,29 @@ function fcPop(title: string, body: HTMLElement[]) {
   d.append(box);
   return d;
 }
+/** the panel's boxes: one open at a time, over its buttons — never on them: on a phone an open one hid its neighbours (28 Dec 2026) —;
+ *  a touch of the view or of the tabs folds it */
+const openPops = () => document.querySelectorAll<HTMLDetailsElement>("details.pan-controls[open]");
+document.addEventListener(
+  "toggle",
+  (e) => {
+    const d = e.target;
+    if (!(d instanceof HTMLDetailsElement) || !d.open || !d.matches(".pan-controls")) return;
+    for (const o of openPops()) if (o !== d && !o.contains(d)) o.open = false;
+    const box = d.querySelector<HTMLElement>(":scope > div");
+    if (!box || !mcp.contains(d)) return;
+    // (over the panel's first line)
+    const top = mcp.getBoundingClientRect().top;
+    box.style.top = "auto";
+    box.style.bottom = `${Math.round(innerHeight - top + 6)}px`;
+    box.style.maxHeight = `${Math.max(180, Math.round(top - 64))}px`;
+  },
+  true,
+);
+document.addEventListener("pointerdown", (e) => {
+  const at = e.target as Element | null;
+  if (at?.closest(".stage, #views")) for (const o of openPops()) if (!o.contains(at)) o.open = false;
+});
 /** a manoeuvre's or a mission's figures back from the pilot's game, in a small card */
 function fcCard(card: HTMLElement, r: { ok: boolean; msg: string; data?: Record<string, string | number | boolean> }) {
   const d = r.data ?? {};
