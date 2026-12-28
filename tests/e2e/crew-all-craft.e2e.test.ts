@@ -48,7 +48,8 @@ describe.skipIf(!E2E)("crew — every craft its console", () => {
     crew = new CrewFrame(app);
     await crew.open(await app.js<string>(`__bh.net.net.room.code`), "Zoé ING", { w: 1180, h: 820 });
     await app.waitFor(own("!!s.craft"), 30_000);
-  }, 300_000);
+    // (its turn at Chrome waited for here too: another session's long test before it)
+  }, 1_500_000);
   afterAll(() => {
     app?.close();
     stopServer();
