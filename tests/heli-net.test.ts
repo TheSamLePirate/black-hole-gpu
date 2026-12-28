@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import "../src/net/visuals";
 import { Contrails, MAX_SEGMENTS, PUFFS, SEG_FLOATS, type V3 } from "../src/contrails";
 import { gearOf } from "../src/heli/hung";
 import { type CraftSample, decodeCraft, emptyVisual, encodeCraft, F_LIGHTS, H145, type HeliVisual } from "../src/net/proto";

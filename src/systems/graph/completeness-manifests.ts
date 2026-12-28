@@ -302,6 +302,7 @@ export const CONTROLS_CLASS_INTERNAL: Record<string, PillarOwner> = {
   stationOver: "sim-graph",
   lastContactMsg: "sim-graph",
   netDocked: "net-graph",
+  roomTasks: "net-graph",
   netHostLast: "net-graph",
   warpWant: "sim-graph",
   warpSet: "sim-graph",

@@ -1250,13 +1250,15 @@ const LESSON_DOMAIN: Domain = {
 const DRONENET_DOMAIN: Domain = {
   id: "dronenet",
   text:
-    "the drone in the room (PLAN-DRONE-SIM-AAA DS11): its block on the wire (net/proto.ts — its airframe, rotors, props, wash), read " +
-    "between samples (net/remote.ts), what the flown drone sends (controller/droneflight.ts droneNetOf), another's drone's model and " +
+    "the drone in the room (PLAN-DRONE-SIM-AAA DS11): its block on the wire (net/visuals.ts — its airframe, rotors, props, wash), read " +
+    "between samples (its mix), what the flown drone sends (controller/droneflight.ts droneNetOf), another's drone's model and " +
     "voice (controller/netcraft.ts), a room's drone race (game/match.ts — its course, lanes, results confirmed; the lane at the start), " +
     "the crew's drone block (net/instruments.ts, ui/crew-feed.ts, crew/draw/drone.ts); with drone-explore's DSIM-7",
   threshold: 0.9,
   verify: [
-    ["bun", "test", "tests/dronesim-net.test.ts", "tests/dronesim-crew.test.ts", "tests/net-core.test.ts"],
+    // (the blocks' reading is one function for every craft: the helicopter's, the Shuttle's and the lights' own tests)
+    ["bun", "test", "tests/dronesim-net.test.ts", "tests/dronesim-crew.test.ts", "tests/net-core.test.ts", "tests/heli-net.test.ts"],
+    ["bun", "test", "tests/shuttle-net.test.ts", "tests/netlamps.test.ts"],
     ["bun", "test", "tests/verify/drone-explore.test.ts", "-t", "DSIM-7"],
     // (droneRaceStart's guards and its set-down — DS10a's own witnesses —; a race begun ending a lesson — DS10b's)
     ["bun", "test", "tests/dronesim-race-game.test.ts", "-t", "no drone flown|begun: the drone set down|the controller's own guards"],
@@ -1269,9 +1271,9 @@ const DRONENET_DOMAIN: Domain = {
   },
   mutants: (read) =>
     numbered([
-      ...stepMutants(read, "src/net/proto.ts", "encodeDrone"),
-      ...stepMutants(read, "src/net/proto.ts", "readDrone"),
-      ...stepMutants(read, "src/net/remote.ts", "mixVisual"),
+      ...stepMutants(read, "src/net/visuals.ts", "encodeDrone"),
+      ...stepMutants(read, "src/net/visuals.ts", "readDrone"),
+      ...stepMutants(read, "src/net/visuals.ts", "mix"),
       ...stepMutants(read, "src/controller/droneflight.ts", "droneNetOf"),
       ...stepMutants(read, "src/controller/droneflight.ts", "droneNet"),
       ...stepMutants(read, "src/controller/netcraft.ts", "droneAirframeOf"),
@@ -1396,6 +1398,20 @@ const PADROOM_DOMAIN: Domain = {
       ...["readPadTold", "RoomPads.hear", "RoomPads.at", "RoomPads.count", "RoomPads.step", "padFree", "padYield", "padClock"],
       ...["standsAt", "besidePad"],
     ].flatMap((f) => stepMutants(read, "src/controller/padroom.ts", f, { flips: false })),
+};
+
+const ROOMHELI_DOMAIN: Domain = {
+  id: "roomheli",
+  text: "the helicopters in a room: controller/heliform.ts (heliSlot, wingAt, wingSet, wingGuide), controller/helinet.ts (readTaskTold, RoomTasks.hear)",
+  threshold: 0.9,
+  verify: [
+    ["bun", "test", "tests/helinet.test.ts", "tests/heli-form.test.ts"],
+    ["bun", "test", "tests/verify/room-heli-explore.test.ts", "-t", "on her wing in real time|witnesses"],
+  ],
+  mutants: (read) => [
+    ...["heliSlot", "wingAt", "wingSet", "wingGuide"].flatMap((f) => stepMutants(read, "src/controller/heliform.ts", f, { flips: false })),
+    ...["readTaskTold", "RoomTasks.hear"].flatMap((f) => stepMutants(read, "src/controller/helinet.ts", f, { flips: false })),
+  ],
 };
 
 const PCD_DOMAIN: Domain = {
@@ -1882,6 +1898,7 @@ export const DOMAINS: Domain[] = [
   SESSION_DOMAIN,
   ROOMS_DOMAIN,
   PADROOM_DOMAIN,
+  ROOMHELI_DOMAIN,
   PCD_DOMAIN,
   CAMERA_RELEASE_DOMAIN,
   CRAFT_GUARDS_DOMAIN,

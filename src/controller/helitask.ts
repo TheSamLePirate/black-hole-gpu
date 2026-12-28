@@ -21,6 +21,8 @@ declare module "../controls" {
     /** the lesson or the rescue flown (null: none) */
     heliTask?: HeliTaskFlown | null;
     heliTaskStart: typeof heliTaskStart;
+    /** an exercise flown to its end: its marks out of 100 (the room's board: ui/netsession.ts) */
+    onHeliTaskDone?: (id: HeliTask["id"], title: string, marks: number) => void;
     heliTaskStop: typeof heliTaskStop;
     heliTaskState: typeof heliTaskState;
     heliTaskCue: typeof heliTaskCue;
@@ -246,6 +248,7 @@ function say(c: CameraController, X: HeliTaskFlown, e: TaskEvent) {
     store.set(BEST_KEY, JSON.stringify(best));
   }
   c.onPilotMessage?.(tf("{0}: {1}/100", tr(X.task.title), e.marks) + (isBest ? ` · ${t("best")}` : ""));
+  c.onHeliTaskDone?.(X.task.id, tr(X.task.title), e.marks);
 }
 
 /** What the HUD, `__bh` and TARS read of it; null: none. */
@@ -277,9 +280,14 @@ function heliTaskCue(this: CameraController): { name: string; lat: number; lon: 
 }
 
 /** What stands on the ground for it (heli/hung.ts draws it): the one waiting, their raft, the painted pad. */
-export function heliTaskThings(
-  X: HeliTaskFlown | null | undefined,
-): { id: HeliGearId; lat: number; lon: number; h: number; heading: number }[] {
+export interface HeliThing {
+  id: HeliGearId;
+  lat: number;
+  lon: number;
+  h: number;
+  heading: number;
+}
+export function heliTaskThings(X: HeliTaskFlown | null | undefined): HeliThing[] {
   if (!X) return [];
   const out: ReturnType<typeof heliTaskThings> = [];
   const put = (id: HeliGearId, p: Place, heading: number) => {
@@ -295,18 +303,29 @@ export function heliTaskThings(
   if (X.task.pad && X.pad.h !== null) out.push({ id: "heli-pad", ...X.places[X.task.pad]!, h: X.pad.h, heading: X.at.heading });
   return out;
 }
-/** The orange smoke by the one waiting, by day: its foot, its bend, its top (fixed to the Earth [m]), blown by the wind there; null: none. */
-export function heliTaskSmoke(c: CameraController): { p: Vec3; mid: Vec3; to: Vec3 } | null {
-  const X = c.heliTask;
+/** Where the one waiting burns an orange smoke — by day, seen —; where their lamp blinks — in the dark —; null: none. */
+export const heliTaskSmokeAt = (X: HeliTaskFlown | null | undefined): Place | null => {
   const P = X?.task.person;
-  const F = c.flownHeli();
-  if (!X || !F || !P || P.dark || X.person !== "found") return null;
-  const p = X.places[P.at]!;
+  return X && P && !P.dark && X.person === "found" ? X.places[P.at]! : null;
+};
+export const heliTaskLamp = (X: HeliTaskFlown | null | undefined): Place | null => {
+  const P = X?.task.person;
+  return X && P?.dark && (X.person === "waiting" || X.person === "found") ? X.places[P.at]! : null;
+};
+/** Our smoke's plume; null: none. */
+export function heliTaskSmoke(c: CameraController): { p: Vec3; mid: Vec3; to: Vec3 } | null {
+  const p = c.flownHeli() ? heliTaskSmokeAt(c.heliTask) : null;
+  return p && smokeOver(c, p);
+}
+/** A smoke's plume at a place: its foot, its bend, its top (fixed to the Earth [m]), blown by the wind of the helicopter flown; null: its
+ *  ground not known here. */
+export function smokeOver(c: CameraController, p: Place): { p: Vec3; mid: Vec3; to: Vec3 } | null {
+  const W = c.flownHeli()?.wind ?? [0, 0];
   const h = earthGround(p.lat, p.lon);
   if (h === null) return null;
   const E = Math.cos(p.lat) * R_MEAN;
   // (a light air at least: a plume, not a pole)
-  const [we, wn] = [F.wind[0]! + 1.6, F.wind[1]! + 0.8];
+  const [we, wn] = [W[0]! + 1.6, W[1]! + 0.8];
   const on = (up: number, s: number): Vec3 =>
     geodeticToCart(WGS84_A, WGS84_F, p.lat + (2.5 + wn * s) / R_MEAN, p.lon + (2.5 + we * s) / E, h + up) as Vec3;
   return { p: on(0.2, 0), mid: on(11, 2.5), to: on(26, 12) };
@@ -314,10 +333,9 @@ export function heliTaskSmoke(c: CameraController): { p: Vec3; mid: Vec3; to: Ve
 /** The small lamp of one waiting in the dark, blinking (renderer's glares). */
 function heliTaskGlares(this: CameraController, view: CameraController = this): { rel: Vec3; r: number; rgb: Vec3; small?: boolean }[] {
   const X = this.heliTask;
-  const P = X?.task.person;
-  if (!X || !P?.dark || (X.person !== "waiting" && X.person !== "found")) return [];
+  const p = heliTaskLamp(X);
+  if (!X || !p) return [];
   const E = earthView(view);
-  const p = X.places[P.at]!;
   const h = earthGround(p.lat, p.lon);
   if (!E || h === null || X.run.t % 1.4 > 0.35) return [];
   const q = geodeticToCart(WGS84_A, WGS84_F, p.lat, p.lon, h + 1.3);

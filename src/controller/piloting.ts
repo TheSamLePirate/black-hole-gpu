@@ -1219,6 +1219,9 @@ function flyShip(this: CameraController, dt: number, pad: ReturnType<GamepadInpu
       this.onPilotMessage?.(why);
     }
   }
+  // (neither a drone nor a helicopter docks: the last craft's docking aid is not theirs — left as it was, its panel stayed over
+  // an H145 on its field, « 0.01 m » from a Shuttle 6,700 km away)
+  if (fleet.active === "drone" || isHeli(fleet.active)) this.dockInfo = this.dockedView = null;
   // (the drone: its own flight — Betaflight's controller, its physics in fixed steps —, not the craft's laws below;
   // controller/droneflight.ts)
   if (fleet.active === "drone") return this.droneStep(dt, pad);

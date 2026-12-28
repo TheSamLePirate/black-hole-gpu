@@ -7,7 +7,9 @@
 import { blToCartesian, cameraFrame } from "../camera";
 import type { F35Pose } from "../f35/model";
 import { JetPoser } from "../f35/pose";
+import { type HeliVoice, heliVoice } from "../audio/heli-voice";
 import { MACHINES } from "../heli/machines";
+import { type NetLamp, netLamps } from "./netlamps";
 import { gearOf, type Hung, SEEN } from "../heli/hung";
 import { heliPose, type HeliPose } from "../heli/pose";
 import type { CraftState } from "../net/remote";
@@ -20,7 +22,9 @@ import { mapToRest } from "../system/local-patch";
 import { mouth, sphericalFrame } from "../wormhole";
 import { C_MPS, M_METRES, M_SECONDS } from "../units";
 import { type HeliId, isHeli, VESSEL_IDS, type VesselId, VESSELS } from "../vessels";
-import type { DroneVisual } from "../net/proto";
+import type { DroneVisual, Visual } from "../net/proto";
+// (what each kind shows of its own, written and read: for every page of the game)
+import "../net/visuals";
 import { type ArmShown, type CraftPart, RemoteShuttle, shuttleLevels, shuttleParts } from "../shuttle/shown";
 import type { ShuttlePose } from "../shuttle/pose";
 import { AIRFRAME_PRESETS, FPV5_FREESTYLE } from "../drone/presets";
@@ -28,6 +32,7 @@ import type { Airframe } from "../drone/airframe";
 import type { ShipMeshId } from "../ship";
 import { droneVoice, type RotorVoice } from "../audio/drone-voice";
 import { hoverOmegaOf } from "./droneflight";
+import { clamp } from "./util";
 import type { CameraController } from "../controls";
 
 type Vec3 = [number, number, number];
@@ -490,11 +495,33 @@ export interface NetShip {
   hung?: (Hung | CraftPart)[];
   /** its engines: throttle 0–1, afterburner (1: dry), the air about it 0–1; `levels`: each of its jets' own (a Space Shuttle's) */
   thrust: { throttle: number; boost: number; air: number; levels?: number[] };
+  /** (A3) its lights lit now, on its own axes */
+  lamps?: NetLamp[];
   /** heading up from the flown craft's nose: right, ahead, up [m]; its track over the ground [rad, from the nose] */
   radar: { x: number; y: number; dz: number; trk: number | null };
   /** from the flown craft in the local east, north, up [m], its velocity, nose and top there (a fight's frame) */
   enu: { r: Vec3; v: Vec3; fwd: Vec3; up: Vec3 };
   state: CraftState;
+}
+
+/** another's lights are drawn within this distance [m] */
+const SEEN_LAMPS = 15_000;
+/** (A3) Another's helicopter heard: its voice (audio/heli-voice.ts) from its sample — its rotor's speed, its blades' collective for its load
+ *  and its engines' power (ESTIMATED: a hover's half collective carries its weight), its pedals, its way through the air. Null: its rotor
+ *  stopped. */
+export function otherHeliVoice(id: HeliId, V: Visual, v: readonly number[], climb: number): HeliVoice | null {
+  const K = MACHINES[id];
+  if (V.fan < 0.02) return null;
+  const load = clamp(0.2 + 1.6 * V.throttle, 0, 1.6) * V.fan ** 2;
+  const power = Array.from({ length: K.engines }, () => (V.fan > 0.3 ? clamp(0.2 + 0.9 * V.throttle, 0, 1.1) : 0.05));
+  const [omega, fanOmega] = [K.main.omega, K.fan.omega];
+  return heliVoice(
+    {
+      ...{ omega: V.fan * omega, blades: K.main.blades, fanOmega: V.fan * fanOmega, fanBlades: K.fan.blades },
+      ...{ load, pedal: V.yaw, air: Math.hypot(...v), climb, ring: 0, power },
+    },
+    { omega, fanOmega },
+  );
 }
 
 /** the others' craft placed last (netShips): their contrails' sources (controller/computer.ts) */
@@ -653,6 +680,8 @@ function netShips(
       heli,
       shuttle,
       hung,
+      // (its strobes on its own beat)
+      lamps: dist < SEEN_LAMPS && !s.ghost ? netLamps(id, V, (s.flags & 4) !== 0, t * M_SECONDS + 0.37 * s.slot) : undefined,
       thrust: {
         throttle: isHeli(id) ? 0 : V.throttle,
         boost: Math.max(1, V.boost),

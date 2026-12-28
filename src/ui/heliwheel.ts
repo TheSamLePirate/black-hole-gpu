@@ -46,6 +46,8 @@ export interface HeliWheelState {
   vessel: VesselId;
   mapOpen: boolean;
   room: boolean;
+  /** (A5) the room's players in the air: on whose wing it can fly itself, whose it is on */
+  wings?: { slot: number; name: string; on: boolean }[];
   /** speeds, heights as the player reads them */
   spd(v: number): string;
   len(m: number): string;
@@ -56,6 +58,8 @@ export interface HeliWheelActions {
   ap(ask?: HeliAsk): void;
   apOff(): void;
   tour(o?: TourAsk): void;
+  wing?(slot: number): void;
+  propose?(id: HeliTaskId): void;
   help(m: AfcsMode): void;
   line(a: LineAction, kind?: "crate" | "bucket"): void;
   arm(on: boolean): void;
@@ -161,6 +165,14 @@ export function heliWheel(S: HeliWheelState, A: HeliWheelActions): WheelItem[] {
           } satisfies WheelItem,
         ]
       : []),
+    ...(S.wings ?? []).map(
+      (p): WheelItem => ({
+        label: { fr: `Ailier de ${p.name}`, en: `${p.name}'s wingman` },
+        hint: { fr: "Il le suit et tient sa place à côté", en: "It follows and keeps its place beside" },
+        on: p.on,
+        run: () => A.wing?.(p.slot),
+      }),
+    ),
     ...(S.go || S.tour ? [{ label: { fr: "Arrêter là", en: "Stop there" }, run: () => A.system("recover") }] : []),
   ];
   // ---- its autopilot: each axis its own
@@ -322,6 +334,18 @@ export function heliWheel(S: HeliWheelState, A: HeliWheelActions): WheelItem[] {
               .map((x) => ({ label: both(x.title), on: S.task === x.id, run: () => A.task(x.id) })),
           }),
         ),
+        ...(S.room
+          ? [
+              {
+                label: { fr: "Proposer à la salle", en: "Propose to the room" },
+                hint: {
+                  fr: "Chacun vole le même exercice, la meilleure note en tête",
+                  en: "Each flies the same exercise, the best mark first",
+                },
+                sub: S.tasks.map((x) => ({ label: both(x.title), run: () => A.propose?.(x.id) })),
+              } satisfies WheelItem,
+            ]
+          : []),
         { label: { fr: "Tous les défis", en: "All the challenges" }, run: A.challenges },
       ],
     },

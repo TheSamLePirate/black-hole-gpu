@@ -91,6 +91,8 @@ Pendant que vous pilotez, avec le stationnaire tenu, **ses protections veillent*
    malgré le vent et passe au-dessus du relief.
 6. **Aérodrome le plus proche** et **Revenir au départ** : il y va et s'y pose. Parti d'un navire, il y revient où qu'il soit.
 7. Toucher une commande pendant un vol vers un lieu vous le rend aussitôt ; il garde la vitesse qu'il a.
+8. **En salle, Tab › Voler tout seul › Ailier d'Ana** : il la rejoint et garde sa place à côté d'elle, un rotor d'écart, en croisière, en virage, jusqu'au
+   stationnaire. Elle doit voler à 66 m/s (238 km/h) au plus. Une commande touchée, ou l'entrée choisie de nouveau, le fait lâcher.
 
 ## Leçon 6 — Le poste de pilotage
 

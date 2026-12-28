@@ -139,7 +139,7 @@ export const SHUTTLE = 7;
 export const H145 = 8;
 /** (H8) … the EC130, the same bytes */
 export const EC130 = 9;
-const rotary = (kind: number) => kind === H145 || kind === EC130;
+export const rotary = (kind: number) => kind === H145 || kind === EC130;
 
 /** flags of a sample */
 export const F_GROUND = 1,
@@ -203,6 +203,13 @@ export interface ShuttleVisual {
   /** its drag chute: how open, how far out its lines 0–1, how far behind it was left [m]; null: none seen */
   chute: { open: number; out: number; away: number } | null;
 }
+/** (PLAN-RESEAU-APPAREILS A3) A craft's lights besides its navigation ones (F_LIGHTS): its landing lights, its strobes, a helicopter's
+ *  searchlight — which way it looks, on the craft's axes (left, top, nose); null: off. A page from before 28 Dec 2026 says none lit. */
+export interface LampsVisual {
+  landing: boolean;
+  strobes: boolean;
+  search: [number, number, number] | null;
+}
 export const SHUTTLE_ELEVON = 34;
 export const SHUTTLE_FLAP = 0.4;
 
@@ -236,6 +243,8 @@ export interface Visual {
   heli?: HeliVisual;
   /** (A1) the Space Shuttle's — its kind SHUTTLE —; none: an older page's sample */
   shuttle?: ShuttleVisual;
+  /** (A3) its lights — none: the Shuttle, a drone, a walker */
+  lamps?: LampsVisual;
 }
 
 export interface CraftSample {
@@ -261,10 +270,12 @@ export interface CraftSample {
 }
 
 export const CRAFT_BYTES = 104;
+/** (A1) byte 103 of a Space Shuttle's sample: its block is there — an older page leaves 0 */
+export const SHUTTLE_MARK = 1;
 
-const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, Number.isFinite(x) ? x : 0));
-const u8 = (x: number, scale: number) => Math.round(clamp(x * scale, 0, 255));
-const i8 = (x: number, scale: number) => Math.round(clamp(x * scale, -127, 127));
+export const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, Number.isFinite(x) ? x : 0));
+export const u8 = (x: number, scale: number) => Math.round(clamp(x * scale, 0, 255));
+export const i8 = (x: number, scale: number) => Math.round(clamp(x * scale, -127, 127));
 
 /** A craft's sample on the wire: 104 bytes, little-endian. */
 export function encodeCraft(s: CraftSample): ArrayBuffer {
@@ -304,92 +315,8 @@ export function encodeCraft(s: CraftSample): ArrayBuffer {
   d.setInt8(100, i8(V.yaw, 127));
   d.setInt8(101, i8(V.steer, 127));
   d.setUint8(102, u8(V.comp, 510));
-  if (s.kind === DRONE) encodeDrone(d, V.drone);
-  if (rotary(s.kind)) encodeHeli(d, V.heli);
-  if (s.kind === SHUTTLE && V.shuttle) encodeShuttle(d, V.shuttle);
+  blocks?.encode(d, s);
   return b;
-}
-
-/** (H7) A helicopter's block over the surfaces' bytes: 86 its load (its rank from 1, 8 the hoist, 16 let go, 32 lying), 87 its floats,
- *  94–99 where the load is [cm]; 85, 88, 91, 101, 102 0. */
-function encodeHeli(d: DataView, H: HeliVisual | undefined) {
-  for (const o of [85, 86, 87, 88, 91, 94, 95, 96, 97, 98, 99, 101, 102]) d.setUint8(o, 0);
-  if (!H) return;
-  d.setUint8(87, u8(H.floats, 255));
-  if (!H.load) return;
-  d.setUint8(86, (HELI_LOADS.indexOf(H.load) + 1) | (H.hoist ? 8 : 0) | (H.free ? 16 : 0) | (H.down ? 32 : 0));
-  H.to.forEach((x, k) => d.setInt16(94 + 2 * k, Math.round(clamp(x * 100, -32767, 32767)), true));
-}
-function readHeli(d: DataView): HeliVisual {
-  const f = d.getUint8(86);
-  return {
-    load: HELI_LOADS[(f & 7) - 1] ?? null,
-    ...{ hoist: (f & 8) !== 0, free: (f & 16) !== 0, down: (f & 32) !== 0, floats: d.getUint8(87) / 255 },
-    to: [0, 1, 2].map((k) => d.getInt16(94 + 2 * k, true) / 100) as [number, number, number],
-  };
-}
-
-/** (A1) The Space Shuttle's block: 103 its mark — an older page leaves 0 there, and its bytes are then read as they always were —; 87 its
- *  bay, 89 its flags, 90, 91, 98 its main engines, 99 its boosters, 92, 93 its elevons, 100 its body flap, 101 its chute's opening, 102 its
- *  lines' way out (0–100) then how far behind it was left (half metres from 101). 84–86, 88 and 94–97 as any craft's. */
-const SHUTTLE_MARK = 1;
-const SHUTTLE_MAIN_AT = [90, 91, 98] as const;
-function encodeShuttle(d: DataView, S: ShuttleVisual) {
-  d.setUint8(103, SHUTTLE_MARK);
-  d.setUint8(87, u8(S.bay, 255));
-  const f = [S.tank, S.boosters, S.ku, S.ring, S.probes[0], S.probes[1], S.gone.arm, S.gone.ku];
-  d.setUint8(
-    89,
-    f.reduce((a, on, k) => a | (on ? 1 << k : 0), 0),
-  );
-  SHUTTLE_MAIN_AT.forEach((o, k) => d.setUint8(o, u8(S.main[k]!, 200)));
-  d.setUint8(99, u8(S.srb, 200));
-  d.setInt8(92, i8(S.elevon[0], 127));
-  d.setInt8(93, i8(S.elevon[1], 127));
-  d.setInt8(100, i8(S.flap, 127));
-  // (an opening of nothing is no chute: a chute seen is never 0)
-  const C = S.chute;
-  d.setUint8(101, C ? Math.max(u8(C.open, 255), 1) : 0);
-  d.setUint8(102, !C ? 0 : C.away > 0 ? 100 + Math.round(clamp(C.away * 2, 1, 155)) : Math.round(clamp(C.out * 100, 0, 100)));
-}
-function readShuttle(d: DataView): ShuttleVisual | undefined {
-  if (d.getUint8(103) !== SHUTTLE_MARK) return undefined;
-  const on = (k: number) => (d.getUint8(89) & (1 << k)) !== 0;
-  const open = d.getUint8(101),
-    line = d.getUint8(102);
-  return {
-    bay: d.getUint8(87) / 255,
-    elevon: [Math.max(d.getInt8(92) / 127, -1), Math.max(d.getInt8(93) / 127, -1)],
-    flap: Math.max(d.getInt8(100) / 127, -1),
-    ...{ tank: on(0), boosters: on(1), ku: on(2), ring: on(3), probes: [on(4), on(5)], gone: { arm: on(6), ku: on(7) } },
-    main: SHUTTLE_MAIN_AT.map((o) => d.getUint8(o) / 200) as [number, number, number],
-    srb: d.getUint8(99) / 200,
-    chute: open ? { open: open / 255, out: Math.min(line / 100, 1), away: line > 100 ? (line - 100) / 2 : 0 } : null,
-  };
-}
-
-/** (DS11) A drone's block over the surfaces' bytes: 86–89 and 94–97 its rotors (u16), 90 its airframe, 98–99 its props' health (a
- *  nibble each), 101 its propwash; 91, 102 and the surfaces' others 0. */
-const ROTOR_AT = [86, 88, 94, 96] as const;
-function encodeDrone(d: DataView, D: DroneVisual | undefined) {
-  for (const o of [86, 87, 88, 89, 90, 91, 94, 95, 96, 97, 98, 99, 101, 102]) d.setUint8(o, 0);
-  if (!D) return;
-  ROTOR_AT.forEach((o, k) => d.setUint16(o, Math.round(clamp(D.rotors[k]! * 1e4, 0, 65535)), true));
-  d.setUint8(90, Math.round(clamp(D.preset, 0, 255)));
-  const h = D.health.map((x) => Math.round(clamp(x * 15, 0, 15)));
-  d.setUint8(98, h[0]! | (h[1]! << 4));
-  d.setUint8(99, h[2]! | (h[3]! << 4));
-  d.setUint8(101, u8(D.wash, 50));
-}
-
-function readDrone(d: DataView): DroneVisual {
-  const nib = (o: number, hi: boolean) => ((d.getUint8(o) >> (hi ? 4 : 0)) & 15) / 15;
-  return {
-    preset: d.getUint8(90),
-    rotors: ROTOR_AT.map((o) => d.getUint16(o, true) / 1e4) as [number, number, number, number],
-    health: [nib(98, false), nib(98, true), nib(99, false), nib(99, true)],
-    wash: d.getUint8(101) / 50,
-  };
 }
 
 /** The bounds a sample must keep (audit NET-07): a place within ~70 AU [m], a speed under light's [m/s], rates and
@@ -459,21 +386,27 @@ function readCraft(buf: Uint8Array): CraftSample {
       comp: d.getUint8(102) / 510,
     },
   };
-  // (DS11: a drone's block, its surfaces' bytes not surfaces)
-  if (s.kind === DRONE)
-    s.vis = { ...emptyVisual(), throttle: s.vis.throttle, pitch: s.vis.pitch, roll: s.vis.roll, yaw: s.vis.yaw, drone: readDrone(d) };
-  if (rotary(s.kind)) {
-    const { throttle, stovl, fan, pitch, roll, yaw } = s.vis;
-    s.vis = { ...emptyVisual(), throttle, stovl, fan, pitch, roll, yaw, heli: readHeli(d) };
-  }
-  // (A1: a Space Shuttle's block; an older page's sample, none: its gear, its speed brake, its throttle as they were)
-  if (s.kind === SHUTTLE) {
-    const { throttle, boost, gear, brake, alpha, cl } = s.vis;
-    const shuttle = readShuttle(d);
-    if (shuttle) s.vis = { ...emptyVisual(), throttle, boost, gear, brake, alpha, cl, shuttle };
-  }
+  if (blocks) blocks.read(d, s);
+  // (no game here: such a kind's bytes are no surfaces of an aeroplane's, nor a Mach number)
+  else if (s.kind === DRONE || rotary(s.kind) || (s.kind === SHUTTLE && d.getUint8(103) === SHUTTLE_MARK))
+    s.vis = { ...emptyVisual(), throttle: s.vis.throttle };
   return s;
 }
+
+/** What a kind shows of its own in the bytes an aeroplane's surfaces use — a drone's rotors, a helicopter's load, the Space Shuttle's bay and
+ *  stack, a craft's lights —: written, read, eased by net/visuals.ts, which the game alone imports. The Crew's console, the room server and
+ *  the bot read a pose, a kind, a Mach number: they go without. */
+export interface VisualBlocks {
+  encode: (d: DataView, s: CraftSample) => void;
+  /** (`s.vis`: read as an aeroplane's already) */
+  read: (d: DataView, s: CraftSample) => void;
+  mix: (a: Visual, b: Visual, u: number, into: Visual) => void;
+}
+let blocks: VisualBlocks | null = null;
+export const useVisualBlocks = (b: VisualBlocks | null) => {
+  blocks = b;
+};
+export const visualBlocks = () => blocks;
 
 export const emptyVisual = (): Visual => ({
   throttle: 0,

@@ -65,7 +65,8 @@ reste entier : rien ne se connecte tant que le joueur ne demande pas une salle, 
   leur hauteur par rapport à la nôtre.
 - **Affichés au présent** : prolongés depuis leur dernier échantillon par leur mouvement (vitesse,
   accélération, rotation), un désaccord résorbé en douceur — un ailier à 25 m vole à 25 m (un cinquième de
-  seconde de retard le mettrait 50 m en arrière à 250 m/s).
+  seconde de retard le mettrait 50 m en arrière à 250 m/s). Placé ailleurs — un autre appareil pris, un écart que sa
+  vitesse n'explique pas —, il se tient au premier endroit, puis à l'autre : jamais dessiné en train de glisser entre les deux.
 - **À côté** (le panneau de la salle, pour chaque autre pilote) : votre engin placé à sa droite, à sa vitesse,
   son cap et son altitude — en patrouille ; au sol, garé à côté de lui. `__bh.net.teleport(slot, écart?)`.
 - **Formation** (le panneau de la salle, pour chaque autre pilote en vol dans l'air de la Terre ; à nouveau :
@@ -117,6 +118,25 @@ de la salle, 3 min) :
 - **Auprès** d'une navette sur son pas vous pose au pied du pas, à un demi-kilomètre au sud, face à elle (dans une navette : l'autre
   pas) ; pendant sa montée, non : une fois en orbite ;
 - rien ne s'amarre à son anneau à travers des portes fermées : le pilote le sait, le pilote automatique d'amarrage aussi.
+
+**Les hélicoptères et les drones dans une salle** (A3 à A6, 28 déc. 2026) :
+- **entendus, et vus la nuit** : le rotor et les turbines d'un autre à moins de 4 km, à leur place, plus graves quand il s'éloigne ; les
+  feux de chaque appareil — navigation, éclats, anticollision, atterrissage, projecteur d'un hélicoptère — comme son pilote les a, points
+  de lumière à moins de 15 km, faisceaux au sol à moins de 2,5 km ;
+- **un sauvetage se voit de tous** : la personne qui attend, son radeau, la fumée orange, la lampe dans le noir, l'aire peinte, les charges
+  laissées au sol ; le nom de l'exercice dans l'étiquette du pilote ; redit à qui arrive plus tard ;
+- **un hélicoptère ailier d'un autre** : *Voler tout seul › Ailier d'Ana* sur sa roue, ou Formation dans le panneau de la salle. Il rejoint
+  de 10 km au plus, garde la première place libre à un rotor d'écart et s'arrête avec celui qu'il suit ; jusqu'à 66 m/s, au-delà on vous
+  le dit ; la main sur le manche le fait lâcher. Tenu à 2 m près en croisière, 5 m en virage à 2°/s (`tests/heli-form.test.ts`, sans vent).
+  Un drone, la navette : refusés, avec la raison ;
+- **Auprès**, en hélicoptère : en stationnaire ou en vol à son côté, le levier où il s'équilibre ; en drone : posé au sol à cet endroit ;
+- **Suivre** montre l'appareil de l'autre comme il l'a : le rotor tourne, ce qui pend, la soute, le bras et le réservoir d'une navette,
+  ses feux ;
+- **un exercice d'hélicoptère proposé à la salle** : *École › Proposer à la salle* sur sa roue, `room challenge` pour TARS ; la meilleure
+  note en tête de l'onglet Résultats. **Le seul atterrissage de la navette** est aussi un défi : à 25 km d'altitude et 80 km d'Edwards, le
+  mieux noté gagne ;
+- **Une visite à la navette**, mission à deux : l'un ouvre la soute et se tient immobile, l'autre, mis à 150 m dans un Ranger, s'amarre ;
+- les commandes de la navette passent avec sa soute, son bras et ce qu'il tient, ses réservoirs et ses systèmes tels qu'ils sont.
 
 Pas encore : le train du Ranger d'un autre (une uniforme de l'engin piloté).
 
