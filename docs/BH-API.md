@@ -4391,7 +4391,7 @@ Embedded Linux On-Board Computer powered by Unkernel (Linux 7.x WASM + `kwemu` a
 - `getConfig()` / `setConfig(patch)` — read or update persisted OBC configuration (`distro: "alpine" | "debian"`, `memoryMiB: 512 | 1024 | 2048 | 4096` (default `2048`), `cpus: 1 | 2 | 4`, `fbWidth`, `fbHeight`, `jit`, `shm`, `profile`, `persistData`, `diskGiB: 4 | 8 | 16 | 32` (grown, never shrunk), `swap: "off" | "zram" | "zswap"`, `wispMode`, `crtFx`, `soundEnabled`, `termMouse`, `theme`, `syncMode`, `fontSize`, `panelOpacity`).
 - `switchDistro(distro)` — switch between `"alpine"` (Alpine 3.24 musl) and `"debian"` (Debian 13 Trixie glibc), rebooting cleanly if currently running.
 - `exec(command, timeoutMs?)` — run a shell command non-interactively via `vm.exec()` and return `{ ok, code, stdout, stderr }`.
-- `write(input)` — send raw interactive input bytes/keys to the Linux console TTY.
+- `write(input, by = "pilot")` — send raw interactive input bytes/keys to the Linux console TTY. `"pilot"`: as his own typing, which gives the computer his leave to command again after Backspace; `"terminal"`: as the terminal's own answers (a cursor report), which leaves it as it is.
 - `resize(cols, rows)` — forward terminal size changes to Unkernel (`SIGWINCH` for Ratatui/TUI apps).
 - `readScreen()` — return the current 100×26 ANSI terminal mirror lines (plain text).
 - `telemetry()` — return the exact live `ObcTelemetry` snapshot exposed to Linux at `/obc/telemetry.json` and `AF_VSOCK:4747`.
@@ -4429,7 +4429,7 @@ Embedded Linux On-Board Computer powered by Unkernel (Linux 7.x WASM + `kwemu` a
 - `switchTab(id)` — show tab `id`; `false` if there is no such tab.
 - `closeTab(id)` — close a PTY tab (its shell gets the PTY's hangup) and fall back to `"main"` if it was shown; `false` for
   `"main"` or an unknown id.
-- `writeTab(id, input)` — send raw input to tab `id` (`"main"` = `write(input)`); ignored if the tab has exited.
+- `writeTab(id, input, by = "pilot")` — send raw input to tab `id` (`"main"` = `write(input)`); ignored if the tab has exited.
 - `resizeTab(id, cols, rows)` — resize tab `id`'s PTY (clamped to 40–240 columns, 10–80 rows; `"main"` = `resize`).
 - `warmupState()` — the page-cache pre-warm after boot (`"idle" | "warming" | "ready"`): `claude`, `bun`, `node`, `pi` and the
   V8 compile cache read once at low priority so their first launch skips the IndexedDB reads.

@@ -272,6 +272,7 @@ describe.skipIf(!E2E)("the on-board computer in every craft", () => {
 
   test("the A320's tablet: a real click starts a program, another puts the computer on the lower ECAM", async () => {
     await app.step("la tablette de l'A320");
+    await app.js("(__bh.obc.closeConsole(), 1)");
     await app.js(`(() => { Object.assign(__bh.settings, { vessel: "a320", a320Start: "ready" }); __bh.refresh(); __bh.game.lineUp("Paris – Le Bourget");
       __bh.settings.shipMount = "cockpit"; __bh.refresh(); return 1; })()`);
     await app.waitFor(`__bh.fleet.active === "a320" && !!__bh.renderer.ship.deckMats`, 60_000);
