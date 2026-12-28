@@ -24024,6 +24024,7 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
 - **Limites** : depuis un autre navigateur, elle revient fermée et pleine ; après une coupure nette, l'état a jusqu'à 5 s de retard ; ses systèmes
   ne consomment rien pendant l'absence.
 - **Suite** : aucune dans ce plan.
+
 ### 2026-12-28 19:39 UTC — Ordinateur de bord Linux (OBC-23 à OBC-26) : le même ordinateur dans les neuf appareils (`feat/unkernel-0.3`)
 
 - **Contribution à la destination** (§19 expérience complète) : un joueur retrouve l'ordinateur de bord dans chaque appareil, avec ses chiffres, ses ordres et ses écrans ; un appareil nouveau ne compile pas sans le sien ([src/obc/craft.ts](src/obc/craft.ts), `Record<VesselId, …>`).
