@@ -1,0 +1,18 @@
+{
+ "domain": "roomheli",
+ "text": "the helicopters in a room: controller/heliform.ts (heliSlot, wingAt, wingSet, wingGuide), controller/helinet.ts (readTaskTold, RoomTasks.hear)",
+ "date": "2026-12-28T19:25:11.659Z",
+ "commit": "d3106609f",
+ "dirty": true,
+ "host": "MacBook-Pro-de-olivier",
+ "mutants": 16,
+ "killed": 16,
+ "score": 1,
+ "threshold": 0.9,
+ "verify": [
+  "bun test tests/helinet.test.ts tests/heli-form.test.ts",
+  "bun test tests/verify/room-heli-explore.test.ts -t on her wing in real time|witnesses"
+ ],
+ "equivalent": [],
+ "survivors": []
+}
