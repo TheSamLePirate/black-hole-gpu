@@ -371,7 +371,7 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
   relèvement de jour de +0,8 EV (B11), qui éclaircit un bruit déjà présent ([mesures](docs/progress/reglages-machines/qualite-image.md)).
 - Limites : cadence non bornée et sans fenêtre, donc pas un jugement du palier. Échelle interne de 0,6 dans les deux versions. M1 Max et HDR non mesurés. Vu dans les deux versions : une tache vert
   fluo en plein jour près de Blagnac, cause non établie. La sonde `city-flicker` compte un instrument du viseur dans sa bande.
-- Suite : le choix de Sam entre réduire le bruit à sa source et baisser le relèvement.
+- Suite : scintillement reporté (décision de Sam), noté dans PROBLEMES-A-REGLER ; puis les bâtiments fluo.
 
 ### 2026-12-28 15:40 UTC — « Beauté à budget constant » intégrée à `main` (§8, §19)
 

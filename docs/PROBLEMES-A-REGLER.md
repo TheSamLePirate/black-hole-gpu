@@ -3,6 +3,17 @@
 Problèmes constatés, pas encore réglés. Chaque entrée : la date (UTC), ce qui est mesuré ou observé et sa source, la cause
 connue ou supposée, la piste. Une entrée réglée est barrée avec le commit qui la règle, pas effacée.
 
+## De jour, une ville vue du ciel scintille légèrement, image fixe (relevé le 28 décembre 2026, e2e `city-flicker`, kerr-mini M1)
+
+**Mesuré** (Paris à 400 m, monde figé, 24 captures, hors des zones du viseur) : un pixel varie en moyenne de 0,99 à 1,05 % avant le chantier beauté (`5a78f6f4b`),
+de 1,30 à 1,39 % après (`b799d8fda`). Pixels au-delà de 5 % : 0,8 à 1,2 %, puis 2,5 à 3,0 %.
+
+**Cause de la hausse** (établie, une variante par changement retiré) : le relèvement de jour de +0,8 EV (B11), qui éclaircit un bruit déjà présent. Sans lui, 1,05 %.
+Les fenêtres lointaines, les vitres et les arbres n'y sont pour rien. **L'origine du bruit lui-même n'est pas cherchée.**
+
+**Piste** : trouver ce bruit et le réduire à sa source, en gardant la lumière. À défaut, baisser `DAY_RAISE_SDR` (`space-eye.ts`). Corriger aussi la sonde : son chiffre brut
+compte un instrument du viseur apparu après la première capture. Reporté par décision de Sam, 28 décembre.
+
 ## Petites lunes en carré, vitesse fausse d'une caméra libre, orbite de Mars noire (relevé le 28 décembre 2026, sonde `sun-disc`, ce Mac M1)
 
 - **Observé** : une lune ou une planète de quelques pixels, prise par les rayons espacés du ciel, peut paraître en carré clair d'environ 17 px quand la vue bouge (à 60 000 km, près de Neptune). Piste : lui donner
