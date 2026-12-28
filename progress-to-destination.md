@@ -23767,3 +23767,14 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
 - **Preuves** (M1 Max, `obc-disk` 4/4 en 62 s, 45 assertions) : le vrai disque d'un joueur de la 0.2.0 retrouvé entier et déplacé ; second onglet en mémoire, disque intact ; terminal repris ; 4 processeurs et `zram`. Le grand e2e `obc` passe aussi (8/8, 170 vérifications, 1 169 s sur un Mac partagé) : Alpine et Debian, paquets installés par le réseau, `/dev/fb0`, postes du Ranger, du F-35 et de l'A320. Retour à la 0.2.0 essayé avec son vrai code : le disque déplacé est refusé, laissé entier, et retrouvé par la 0.3.0.
 - **Limites** : aucun gain de vitesse n'est affirmé (machine partagée par trois sessions, non mesuré). Son de l'invité non vérifié à l'oreille.
 - **Suite** : OBC-23, la télémétrie et les ordres propres à chaque appareil ([PLAN-LINUX-OBC §8](docs/PLAN-LINUX-OBC.md)).
+
+### 2026-12-28 18:37 UTC — Crew : un appui, un ordre, même sur une page lente (`fix/crew-press`)
+
+- **Contribution à la destination** (§19 expérience, réponse des commandes) : deux défauts d'une tablette lente corrigés, présents depuis
+  CK2 et CK3 (2 déc.), vus par `crew-fcu-plan` et `crew-ecam-fire` sur kerr-mini.
+- **Réalisé** ([src/crew/press.ts](src/crew/press.ts)) :
+  - la console ne se redessine plus sous le doigt : le bouton « FAIRE » de l'ECAM était remplacé pendant l'appui, et l'ordre perdu ;
+  - un bouton tenu répète après 0,4 s, et une répétition en retard laisse d'abord lire le relâchement : trois crans d'altitude en
+    faisaient quatre ;
+  - le banc ([tests/e2e/lib/crew.ts](tests/e2e/lib/crew.ts)) n'accepte plus la réponse de l'ordre d'avant pour celle d'un appui perdu.
+- **État de preuve** : [tests/crew-press.test.ts](tests/crew-press.test.ts), 4 tests ; l'ancien comportement remis, deux échouent.

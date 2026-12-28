@@ -326,6 +326,18 @@ salle (« Brand · FIDO ») et la console vaisseau s'ouvre sur la vue de son pos
 - Pas de messages vocaux enregistrés : la voix n'a pas de délai (décision du 2026-10-21) ; derrière le trou de ver, le texte
   seulement.
 
+## Un appui, un ordre (28 déc. 2026)
+
+`src/crew/press.ts` tient deux règles pour toute la console, même sur une page lente :
+
+- **rien n'est redessiné sous le doigt** : `refresh()` attend que le bouton pressé soit relâché et son clic donné (1,5 s au plus, pour
+  qu'un bouton tenu — parler, tirer — n'arrête pas l'écran). Avant, une liste qui changeait pendant l'appui remplaçait le bouton, et
+  l'ordre se perdait (« AGENT 1 » de l'ECAM pendant son compte à rebours) ;
+- **un bouton tenu répète après 0,4 s**, puis toutes les 140 ms ; une répétition en retard laisse d'abord lire le relâchement. Avant,
+  un appui court sur une page bloquée comptait double (l'altitude du FCU).
+
+Preuve : `tests/crew-press.test.ts`, les deux défauts injectés.
+
 ## Les postes d'un avion : plusieurs tablettes, un cockpit (CK1, 2 déc. 2026)
 
 Sur un avion (le profil « jet »), chaque console choisit son **poste** dans l'accueil, comme sur un vaisseau : **Copilote** (pilote 2),
