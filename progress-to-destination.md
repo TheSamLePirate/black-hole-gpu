@@ -27,7 +27,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 
 ## État courant (tenu à jour à chaque lot — dernière mise à jour : 28 déc. 15:00 UTC)
 
-**[Beauté à budget constant](docs/PLAN-BEAUTE-BUDGET-CONSTANT.md)** — Lumière du jour refaite (B11 à B13) : image plus claire, horizon et nuages sans voile rose, heure bleue. Villes : fenêtres visibles à plus d'un kilomètre, enduits par quartier, rues qui ne sont plus vertes, immeubles reposés au sol, arbres lointains ronds (B5, B9, B14). Rivages et postes de pilotage repris (B6, B7). Coût des passes inchangé sur le mini, vues fixes. Autres prototypes : arbres (B1, B10), sol (B3), nuages (B4), fenêtres de nuit (B8). Vol continu et M1 Max à vérifier.
+**[Beauté à budget constant](docs/PLAN-BEAUTE-BUDGET-CONSTANT.md)** — Lumière du jour refaite (B11 à B13) : image plus claire, horizon et nuages sans voile rose, heure bleue. Villes : fenêtres visibles à plus d'un kilomètre, enduits par quartier, rues qui ne sont plus vertes, immeubles reposés au sol, arbres lointains ronds (B5, B9, B14). Rivages et postes de pilotage repris (B6, B7). Coût des passes et cadence en vol inchangés sur le mini ; un bruit existant plus visible de jour, dû à l'image plus claire. Autres prototypes : arbres (B1, B10), sol (B3), nuages (B4), fenêtres de nuit (B8). M1 Max à vérifier.
 
 **Navette spatiale (25 déc., dans `main` depuis le 27 déc.)** — l'orbiteur est dans le jeu et à l'écran-titre : en orbite, soute ouverte ou
 fermée, et il **plane de Mach 2,5 à l'arrêt** avec une aérodynamique tirée des essais en soufflerie de la NASA (Edwards, KSC ; parachute). Elle **revient
@@ -362,6 +362,16 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-28 17:00 UTC — Le chantier beauté en vol continu : même cadence, un bruit plus visible (§8, §19)
+
+- Contribution : la cadence du chantier jugée en vol réel, et non plus sur des vues fixes.
+- Réalisé : aucun changement de code. Huit vols de 70 s sur kerr-mini M1 (J0 et Toulouse à 300 m), 5a78f6f4b contre b799d8fda, A B B A ; scintillement de Paris figé, avec quatre variantes.
+- Preuves : cadence et GPU dans l'écart entre deux vols d'une même version ([mesures](docs/progress/reglages-machines/temps-image.md)). Scintillement moyen de 1,05 à 1,39 %, entièrement dû au
+  relèvement de jour de +0,8 EV (B11), qui éclaircit un bruit déjà présent ([mesures](docs/progress/reglages-machines/qualite-image.md)).
+- Limites : cadence non bornée et sans fenêtre, donc pas un jugement du palier. Échelle interne de 0,6 dans les deux versions. M1 Max et HDR non mesurés. Vu dans les deux versions : une tache vert
+  fluo en plein jour près de Blagnac, cause non établie. La sonde `city-flicker` compte un instrument du viseur dans sa bande.
+- Suite : le choix de Sam entre réduire le bruit à sa source et baisser le relèvement.
 
 ### 2026-12-28 15:40 UTC — « Beauté à budget constant » intégrée à `main` (§8, §19)
 
