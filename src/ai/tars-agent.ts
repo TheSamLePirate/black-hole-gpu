@@ -185,7 +185,11 @@ export class TarsAgent {
     return text.startsWith(s) ? text.slice(s.length).trim() : text.includes(s) ? text.slice(text.indexOf(s) + s.length).trim() : "";
   }
 
-  async ask(q: string, o: { wake?: { left: () => number }; sentence?: (s: string) => void } = {}): Promise<string | null> {
+  async ask(
+    q: string,
+    /** `guest`: asked by a program of the on-board computer (src/obc) — what is the pilot's own to ask is refused */
+    o: { wake?: { left: () => number }; sentence?: (s: string) => void; guest?: boolean } = {},
+  ): Promise<string | null> {
     for (const g of this.d.context?.() ?? []) this.groups.add(g);
     // (what the question before said as it came: forgotten — kept, the next answer was neither said as it came nor at its end)
     this.spoken = "";
@@ -215,6 +219,7 @@ export class TarsAgent {
           unacted: () => ((this.d.mode?.() ?? "act") === "act" && parseOrders(q).length ? UNACTED : null),
           // (a waking: a few steps, its budget looked at — TA-06 —, and nothing that cannot be undone — Sam, 13 Nov 2026)
           ...(o.wake ? { maxSteps: WAKE_STEPS, canContinue: () => o.wake!.left() > 0, outside: true } : {}),
+          ...(o.guest ? { outside: true } : {}),
           // (a tool of a group not loaded: how to have it)
           missing: (name: string) => {
             const g = groupOf(name);

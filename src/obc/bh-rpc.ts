@@ -183,6 +183,9 @@ export function rpcStep(root: unknown, holder: unknown, key: string, path: strin
     if (key in (root as object)) throw new RpcDenied(`__bh.${key} is not exposed to the OBC`);
     return undefined;
   }
+  // (TARS's tools and his agent run as the pilot's: from here a tool goes through the op `tool`, a question through the command `tars`)
+  if ((key === "tools" || key === "agent") && holder === (root as { tars?: unknown } | null)?.tars)
+    throw new RpcDenied(`tars.${key} is not reachable from the OBC: "bh tool <name>", "tars <question>"`);
   const v = (holder as Record<string, unknown>)[key];
   const tag = pageObjectTag(v);
   if (tag) throw new RpcDenied(`"${path}" is a page object (${tag}), not reachable from the OBC`);
@@ -247,10 +250,35 @@ function getBhRoot(): Record<string, unknown> | null {
   return g.__bh ?? null;
 }
 
+/** What the guest may ask of the tool that drives its own host: reading it. */
+const GUEST_OBC_ACTIONS: ReadonlySet<string> = new Set(["status", "stats", "screen", "list_tabs", "disk_info"]);
+
+/**
+ * Why a tool's call is refused when the guest asks it, or null: what TARS himself refuses when no pilot is speaking (game-tools.ts
+ * GUARDED: a save loaded or deleted, his memory, a room joined, a source fetched…), and the settings of the guest's own machine.
+ */
+export function guestRefusal(tool: Tool, args: Args): string | null {
+  if (tool.name === "obc" && !GUEST_OBC_ACTIONS.has(String(args.action ?? "")))
+    return `the on-board computer's own machine is the pilot's to change: "obc" only reads from here (${[...GUEST_OBC_ACTIONS].join(", ")})`;
+  if (tool.guarded?.(args)) return `"${tool.name}" with these arguments is the pilot's own to ask: refused from the on-board computer`;
+  return null;
+}
+
+/** The tools as a guest's order runs them: each call checked by guestRefusal. */
+export const guestTools = (tools: Tool[]): Tool[] =>
+  tools.map((t) => ({
+    ...t,
+    run: (args: Args, signal: AbortSignal) => {
+      const no = guestRefusal(t, args);
+      if (no) throw new RpcDenied(no);
+      return t.run(args, signal);
+    },
+  }));
+
 function getTarsTools(root: Record<string, unknown>): Tool[] {
   try {
     const tars = root.tars as { tools?: () => Tool[] } | undefined;
-    if (typeof tars?.tools === "function") return tars.tools();
+    if (typeof tars?.tools === "function") return guestTools(tars.tools());
   } catch {
     // ignore
   }

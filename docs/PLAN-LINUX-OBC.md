@@ -1,6 +1,6 @@
 # PLAN-LINUX-OBC : Ordinateur de bord Linux embarqué (OBC) AAA
 
-*Spécification et plan d'architecture validés et mis à jour le 22 novembre 2026 (confrontés à Unkernel `v0.2.0-261121-e69adda` et à l'architecture réelle du dépôt).*
+*Spécification et plan d'architecture validés le 22 novembre 2026 (Unkernel `v0.2.0-261121-e69adda`). Depuis le 28 décembre 2026 : Unkernel `0.3.0-261211-8c60aa6` (Linux 7.3.8) et un ordinateur pour chaque appareil — les matrices et les lots OBC-22 à OBC-26 sont au §8.*
 
 ---
 
@@ -9,8 +9,8 @@
 | Champ | Valeur |
 |---|---|
 | **Statut** | **Implémenté et vérifié en E2E WebGPU (Lots OBC-0 à OBC-6 livrés le 22 novembre 2026)** |
-| **Architecture cible** | Noyau Linux 7.x natif WebAssembly (`unkernel` `v0.2.0`) + émulateur CPU `aarch64` (`kwemu` + JIT Wasm) + Alpine Linux 3.24 (`alpine.erofs`, 4,05 Mo) |
-| **Périmètre** | Vaisseaux (*Ranger*, *Lander*, *Endurance*), Avions (*F-35B/C*, *A320* — MCDU, Lower ECAM & Tablette), Console HUD In-Game (`xterm.js` + `/dev/fb0`), Console équipage déportée `crew/`, `__bh.obc`, TARS |
+| **Architecture cible** | Noyau Linux 7.3.8 natif WebAssembly (`unkernel` `0.3.0`) + émulateur CPU `aarch64` (`kwemu` + JIT Wasm) + Alpine Linux 3.24 (`alpine.erofs`, 4,05 Mo) |
+| **Périmètre** | Les neuf appareils (*Ranger*, *Lander*, *Endurance*, *Navette spatiale*, *F-35B/C*, *A320*, *H145*, *EC130*, *Drone* : `src/obc/craft.ts`), Console HUD In-Game (`xterm.js` + `/dev/fb0`), Console équipage déportée `crew/`, `__bh.obc`, TARS |
 | **Documents liés** | [BH-API.md](BH-API.md), [COCKPIT.md](COCKPIT.md), [CREW.md](CREW.md), [HOTAS.md](HOTAS.md), [TARS.md](TARS.md), [src/input/keymap.ts](../src/input/keymap.ts), [VOL-AVIONS.md](VOL-AVIONS.md), [VOL-VAISSEAUX.md](VOL-VAISSEAUX.md) |
 | **Objectif** | Fournir un véritable ordinateur de bord Linux embarqué (`aarch64`, Alpine 3.24, Python/Node/C/Shell), démarré à la demande dans un Web Worker dédié (0 ms et 0 Mo au boot du simulateur), connecté en temps réel à la physique WGS84/Kerr via 9p (`/obc`) et `AF_VSOCK` (port 4747), affichable simultanément dans les cockpits 3D, en console HUD et sur la console équipage `crew/`. |
 
@@ -153,9 +153,13 @@ L'image `alpine.erofs` (4,05 Mo) est servie localement (`/obc/alpine.erofs`) et 
 * **Production / Portainer :** URL Wisp personnalisable dans les réglages et dans la barre de la console OBC (sauvegardée via `src/util/storage.ts`), ex. `wss://wisp.domaine.fr/`.
 * **Sécurité du relais (revue du 24 nov. 2026, dev et prod) :** adresses vérifiées numériquement sur leur forme canonique (`src/util/ip-guard.ts` : littéraux IPv6 longs, IPv4 mappées, NAT64, formes numériques IPv4 héritées, et chaque adresse résolue ; le relais résout lui-même puis se connecte au littéral vérifié), ports de destination sur liste blanche (`WISP_TCP_PORTS` = 80, 443, 9418 ; `WISP_UDP_PORTS` = 53 ; 25/465/587/2525 toujours refusés), `Origin` autorisée exigée, plafonds de débit par IP et global, crédits Wisp `CONTINUE` respectés (un seul gestionnaire `drain` par flux, file bornée, client qui ignore ses crédits fermé en `THROTTLED`), socket UDP connectée à sa seule destination, en-têtes `X-Real-IP` crus seulement d'un proxy de confiance (`TRUSTED_PROXIES`). Détails et variables : [DEPLOY.md](DEPLOY.md) ; preuves : `tests/obc-wisp-security.test.ts`.
 * **Privilèges de l'invité (revue du 24 nov. 2026) :** tout code de l'invité (y compris un script d'installation `npm`/`pip`) peut parler au pont `__bh` et aux commandes hôte ; il n'a donc pas les droits de la page. `src/obc/bh-rpc.ts` ne suit que les racines de `RPC_ROOTS` (liste explicite : `renderer`, `gpu`, `obc`, `net`, `pwa`, `snapshot`, `render`, `video`… exclus), refuse `__proto__`/`constructor`/`prototype`, les clés au nom de secret et tout objet de page (Window, Document, nœuds DOM, EventTarget, Storage, objets GPU/WebGL/Canvas, `fetch`/`eval`/`Function`/minuteries) ; les valeurs entrantes perdent leurs clés `__proto__`, les résultats masquent les clés API du joueur. `hfetch` : HTTPS public seulement, `credentials: "omit"`, jamais l'origine de la page (ses routes de dev `/__snapshot`, `/__deepgram`) ni un hôte privé, l'URL finale revérifiée après redirection. Limite connue : la commande `ai` utilise toujours la clé OpenRouter du joueur sans la révéler (dépense possible par un code invité). Preuves : `tests/obc-rpc.test.ts`, `tests/obc-perf.test.ts`.
-* **Images et dépendances épinglées (24 nov. 2026) :** `@xterm/xterm`, `@xterm/addon-fit`, `@xterm/addon-image` et `unkernel` en versions exactes dans `package.json` ; `debian.erofs` (hors Git) téléchargé depuis la release de la version épinglée d'unkernel (`scripts/obc-distro.ts`, `UNKERNEL_RELEASE`) puis vérifié (taille + SHA-256) contre `assets/obc/distros.json` par `build-pages.ts` (échec du build sinon) et par la route de dev `/obc/debian.erofs`. Monter unkernel : changer `UNKERNEL_RELEASE`, `distros.json` (depuis celui de la release) et la version de `package.json` ensemble.
-* **Persistance hybride :**
-  * `/home/pilot/` persisté localement dans IndexedDB via le disque `/data` d'Unkernel.
+* **Images et dépendances épinglées (24 nov. 2026) :** `@xterm/xterm`, `@xterm/addon-fit`, `@xterm/addon-image` et `unkernel` en versions exactes dans `package.json` ; `debian.erofs` (hors Git) téléchargé depuis la release de la version épinglée d'unkernel (`scripts/obc-distro.ts`, `UNKERNEL_RELEASE`) puis vérifié (taille + SHA-256) contre `assets/obc/distros.json` par `build-pages.ts` (échec du build sinon) et par la route de dev `/obc/debian.erofs`. Monter unkernel : changer `UNKERNEL_RELEASE` et `UNKERNEL_LINUX` (`src/obc/release.ts`), `distros.json` et `alpine.erofs` (depuis la release) et la version de `package.json` ensemble, puis passer `obc-disk` (le vrai disque d'un joueur de la 0.2.0 : `tests/fixtures/obc/`).
+* **Code chargé à l'ouverture (28 déc. 2026) :** le SDK d'unkernel et le terminal étaient dans le paquet principal du jeu, donc payés par chaque joueur. Ils sont maintenant deux modules (`obc/kernel.js` 1,23 Mo, `obc/term.js` 0,41 Mo ; 421 et 110 Ko compressés) chargés par `src/obc/load-kernel.ts` quand le joueur ouvre l'ordinateur.
+* **Outils de TARS demandés par l'invité (28 déc. 2026) :** `guestRefusal` (`src/obc/bh-rpc.ts`) refuse ce que TARS refuse déjà quand aucun pilote ne parle (`game-tools.ts` `GUARDED` : partie chargée ou effacée, mémoire, salle rejointe, source téléchargée…) et tout changement de la machine elle-même (outil `obc` : lecture seule depuis l'invité). Avant, `bh tool obc action=config` ou une chaîne `bh.tars.tools()[n].run(…)` passait. Preuve : `tests/obc-rpc.test.ts`.
+* **Persistance hybride (depuis le 28 déc. 2026) :**
+  * `/home/pilot/` et les paquets sont sur le disque `/data`, gardé dans l'espace privé du site (**OPFS**) quand le navigateur l'a, sinon dans IndexedDB comme avant (`src/obc/disk-plan.ts` décide, `src/obc/disk.ts` agit). Un disque d'avant est **copié une fois** par un worker au premier démarrage ; l'ancienne copie reste, verrouillée, jusqu'au deuxième démarrage réussi sur la nouvelle. Une copie impossible laisse le disque où il est, et le dit.
+  * Un seul onglet a le disque (verrou `kerr-obc-disk`) : un second travaille en mémoire et le dit, au lieu d'écrire par-dessus.
+  * Taille au choix (4, 8, 16, 32 Gio, agrandie, jamais réduite) ; mémoire d'échange au choix (aucune, `zram`, `zswap`). Le disque est écrit à l'arrêt de la machine et quand la page passe à l'arrière-plan.
   * `scripts/obc/` du dépôt Git monté en direct sur `/obc/scripts/` (éditable depuis l'IDE sur Mac et exécutable immédiatement dans le cockpit).
 
 ---
@@ -187,3 +191,96 @@ L'image `alpine.erofs` (4,05 Mo) est servie localement (`/obc/alpine.erofs`) et 
   * **Lot OBC-19** ✅ : **Isolation souris terminal + synchronisation live des dimensions TTY (`/obc/tty_size`) & reflow dynamique Ratatui** : garde souris 4 couches (`src/obc/term-mouse.ts`, `PROMPT_COMMAND` + `runScript` + `Reset TTY` Manager, commit `14663054`), fichier 9p taille fixe 16 o `/obc/tty_size`, `TermBuffer.resize(cols, rows)` synchronisé avec `xterm.js` (`FitAddon`) et `vm.resize(cols, rows)` (`SIGWINCH`), et reflow temps réel dans `obc-tui` (recalcul `Viewport::Fixed` sur changement `/obc/tty_size` et `Event::Resize` + pied de page 1 ligne sur les 6 TUIs Ratatui, `assets/obc/obc-rs` recompilé). Vérifié en E2E WebGPU headed en mode `TTY` et `Split` (`hud-bh-tui-split.png`, `hud-bh-tui.png`, `hud-tui-top.png`).
   * **Lot OBC-20** ✅ : **Centre de commande universel AAA `bh-tui`** (`rust/obc-suite/crates/obc-tui/src/bh_tui.rs`, `fuzzy.rs`, `obc-core/src/bus.rs`, `src/obc/bh-rpc.ts`) : indexation complète en 1 appel RPC (`op: "catalog"`, **601 fonctionnalités** : 79+ membres `__bh` imbriqués avec extraction automatique des noms de paramètres `fnParams` + 73 outils TARS avec schémas typés `paramSpecs` `enum`/`min`/`max`/`required` + 28 Actions rapides 1-clic), moteur **Fuzzy Search multi-jetons** (`/` inline ou `f`/`Ctrl+P` palette globale `FUZZY ALL`) avec score camelCase/frontières et surlignage ambre, **modales interactives d'exécution pour TOUT** (formulaire typé TARS avec sélecteur `←/→/Space` pour `enum`/`bool` + mode JSON brut `Ctrl+E`, appel direct de toute fonction `__bh`, éditeur de propriétés `op: "set"` avec auto-`refresh()`, barre Vim `:` `eval`/`tool`/`set` et historique ré-exécutable `5:LOG`). Vérifié en tests Rust (`11/11`, Clippy pedantic `-D warnings` = 0), unitaires TS (`20/20`) et E2E WebGPU headed (`hud-bh-tui-fuzzy.png`, `hud-bh-tui-modal.png`, `hud-bh-tui-result.png`, `hud-bh-tui-split.png`).
   * **Lot OBC-21** ✅ : **Capture clavier/souris des écrans 3D de cockpit, suppression du double-clic reset caméra sur les écrans & priorité aux flèches dans les 12 programmes OBC** (`src/obc/screen-capture.ts`, `src/controls.ts`, `src/controller/util.ts`, `src/main.ts`, `src/obc/runtime.ts`, `src/automation.ts`, `rust/obc-suite/`) : le double-clic sur tout écran ou contrôle 3D (F-35 PCD, A320 LECAM/MCDU/PFD/ND, Ranger/Lander/Endurance MFDs) ne réinitialise plus la caméra ; cliquer un écran OBC ou MCDU 3D capture le clavier (`isTyping` + `keyEventToAnsi` / `translateMcduKey`), la souris (`/dev/fb0` evdev sans faire tourner la caméra) et la molette (`↑/↓` en TTY ou evdev en `/dev/fb0`), avec pastille HUD de relâchement (`Click outside` / `Shift+Esc` / `[Release]`) ; et les 12 apps OBC Rust (6 TUIs Ratatui + 6 `/dev/fb0` + SS3 `\x1bO[A-D]`) privilégient les flèches `↑↓←→` + `Entrée`.
+
+---
+
+## 8. Unkernel 0.3.0 et tous les appareils (28 décembre 2026)
+
+*Demande de Sam : « assure toi que le linux unkernel soit en dernière version, avec toutes les fonctionnalités et parfaitement
+intégré à tous les appareils/modes. AAA ». L'état d'une ligne est « fait » seulement quand sa preuve est nommée.*
+
+### 8.1 Fonctions d'Unkernel : adoptée, à adopter, écartée
+
+Version : `0.3.0-261211-8c60aa6`, la dernière publiée (npm `latest` et GitHub « Latest », vérifié le 28 déc. 2026).
+
+| Fonction | Décision | Où, ou pourquoi |
+|---|---|---|
+| Noyau Linux 7.3.8, JIT et démarrage à plusieurs processeurs plus rapides | **adoptée** | `package.json`, `assets/obc/` ; e2e `obc-disk`, `obc` |
+| Noyau gardé en cache par le navigateur (`kernelFetch`) | **adoptée** | l'adresse porte la version, un noyau nouveau n'est jamais pris pour l'ancien |
+| Disque en OPFS, déplacement d'un disque IndexedDB | **adoptée** | `disk-plan.ts`, `disk.ts` ; e2e `obc-disk` sur un vrai disque 0.2.0 |
+| Un seul onglet par disque | **adoptée** | verrou `kerr-obc-disk` ; e2e `obc-disk` |
+| Taille du disque (4 à 32 Gio) | **adoptée** | gestionnaire, onglet *System* |
+| Mémoire d'échange compressée (`zram`, `zswap`) | **adoptée**, éteinte par défaut | au choix ; e2e `obc-disk` (`/proc/swaps`) |
+| Instantané validé (`snapshot({ commit })`) et terminaux repris (`attach`) | **adoptée** | suspendre puis reprendre garde les programmes ; e2e `obc-disk` |
+| Plusieurs processeurs, raison d'une limite (`cpuLimit`) | **adoptée** | page isolée seulement ; e2e `obc-disk` (4 processeurs) |
+| Erreur d'écriture du disque signalée (`onDiskError`) | **adoptée** | dite au joueur, notée au journal |
+| Port série du navigateur (`/dev/ttyACM0`) | **à adopter** (OBC-26) | un pupitre maison nourri par la télémétrie ; seulement par un clic du joueur et l'accord du navigateur |
+| Noyaux séparés 1 ou n processeurs | écartée | un seul fichier fait les deux ; deux de plus pèseraient sur le site (plafond 900 Mo) |
+| USB, HID | écartée, décision de Sam du 28 déc. 2026 | donnerait à du code téléchargé la main sur les appareils du joueur ; les manettes passent déjà par le jeu |
+| Bluetooth | écartée, décision de Sam du 28 déc. 2026 | même risque, aucun usage de jeu |
+| Micro | écartée, décision de Sam du 28 déc. 2026 | TARS a déjà son oreille ; du code invité pourrait enregistrer la pièce |
+| Caméra | écartée, décision de Sam du 28 déc. 2026 | aucun usage de jeu, risque pour la vie privée |
+| Tailscale | écartée, décision de Sam du 28 déc. 2026 | ouvrirait le réseau privé du joueur au code invité |
+| 3D de l'invité (virgl, Vulkan) et vidéo matérielle | écartée, décision de Sam du 28 déc. 2026 | un second moteur sur la carte graphique du jeu ; `/dev/fb0` suffit aux instruments |
+| Sortie son directe (`createAudioOut`) | écartée | le son passe par le mélangeur du jeu (volumes, coupure, PLAN-AUDIO) |
+| Accès direct aux dépôts sans relais (`fetchRoutes`) | écartée | les miroirs d'Alpine et de Debian n'envoient pas l'en-tête CORS (vérifié par requête) |
+| Politique réseau par connexion (`policyBackend`) | écartée | hors worker seulement ; le relais Wisp tient déjà la liste blanche |
+| Accès aux services de la machine du joueur (`hostLoopback`), aperçu des serveurs de l'invité | écartée | ouvrirait le réseau local ; aucun usage de jeu |
+| Adresses aléatoires (ASLR) | écartée | plus lent ; l'invité est déjà enfermé dans le worker |
+
+### 8.2 Appareil × ordinateur de bord
+
+La source est `src/obc/craft.ts` : une ligne par appareil, exigée par le type `VesselId` (un appareil nouveau ne compile pas sans la
+sienne). La console, Crew, TARS, `__bh.obc` et la salle réseau servent tous les appareils par le même chemin. **État au 28 déc. :**
+✅ en place avant ce plan, ◐ à faire dans le lot indiqué.
+
+| Appareil | Télémétrie propre | Ordres propres | Programmes | Écran du poste |
+|---|---|---|---|---|
+| Ranger, Lander | ◐ OBC-23 `space` | ◐ OBC-23 | ✅ `mission-tui`, `radar-fb` | ✅ page OBC des écrans de cabine |
+| Endurance | ◐ OBC-23 `space` (anneau) | ◐ OBC-23, sans atterrissage | ✅ les mêmes | ✅ page OBC |
+| Navette spatiale | ◐ OBC-23 `shuttle` (compte, montée, OMS, soute, piles) | ◐ OBC-23 | ◐ OBC-25 `shuttle-tui`, `shuttle-fb` | ◐ OBC-24, un des onze écrans |
+| F-35B/C | ◐ OBC-23 `jet` | ◐ OBC-23 (radar et armes réparés) | ✅ `f35-tui`, `f35-fb` | ✅ portail OBC |
+| A320 | ◐ OBC-23 `airliner` (FCU, FMA) | ◐ OBC-23 | ✅ `a320-tui`, `a320-fb` | ✅ LECAM, MCDU, tablette |
+| H145 | ◐ OBC-23 `helicopter` | ◐ OBC-23 | ◐ OBC-25 `heli-tui`, `heli-fb` | ◐ OBC-24, ses trois écrans |
+| EC130 | ◐ OBC-23 `helicopter` | ◐ OBC-23 | ◐ OBC-25 les mêmes | ◐ OBC-24, son navigateur |
+| Drone | ◐ OBC-23 `drone` | ◐ OBC-23 | ◐ OBC-25 `drone-tui`, `drone-fb` | sans objet : le pilote est au sol, la console et Crew servent de station |
+
+| Mode | Ce que fait l'ordinateur |
+|---|---|
+| Vol, au sol, en mission, en salle réseau | tout : il lit et commande l'appareil du joueur, jamais celui d'un autre |
+| Compte à rebours et montée de la navette | il lit le compte et la montée ; il peut lancer, retenir ou abandonner (OBC-23) |
+| À pied, vue libre, spectateur | il lit (`activity`), et refuse les ordres de vol en disant pourquoi (OBC-23) |
+| Pause | la machine continue, `frozen` est vrai, le temps du jeu ne passe pas |
+
+### 8.3 Lots
+
+* **OBC-22** : la mise à jour. Unkernel 0.3.0, disque en OPFS, onglet unique, instantanés, code hors du paquet principal, droits de
+  l'invité resserrés.
+* **OBC-23** : la télémétrie et les ordres propres à chaque appareil, `Backspace` qui coupe les commandes de l'ordinateur, les
+  programmes du F-35 réparés (ils appelaient des outils qui n'existent pas).
+* **OBC-24** : l'écran de l'ordinateur dans les postes de la navette, du H145 et de l'EC130.
+* **OBC-25** : les programmes de la navette, des hélicoptères et du drone ; le kit du pilote.
+* **OBC-26** : le port série par un clic du joueur ; les boutons de Crew propres à l'appareil.
+
+### 8.4 Mise en ligne et retour en arrière (OBC-22)
+
+Observé le 28 déc. 2026 dans Chrome avec le vrai code de la 0.2.0 et le vrai disque d'un de ses joueurs (`obc-disk`, et un essai
+hors dépôt pour le retour en arrière) :
+
+| Cas | Ce que voit le joueur | Son disque |
+|---|---|---|
+| Page de la 0.2.0 restée ouverte, nouveau noyau en ligne | le démarrage échoue (« kwtty: the kernel exited ») jusqu'au rechargement de la page | pas touché |
+| Page nouvelle, ancien noyau en cache | impossible : l'adresse du noyau et des images porte la version | — |
+| Retour de `main` à la 0.2.0, disque déjà déplacé | l'ordinateur marche avec un disque neuf en mémoire ; rien de ce qu'il y écrit n'est gardé | entier en OPFS, refusé et laissé intact par la 0.2.0 |
+| Puis la 0.3.0 remise | tout revient | retrouvé entier, sommes de contrôle justes |
+| Image Debian du serveur du jeu pas encore à jour | Debian refusée avec la raison ; Alpine marche | pas touché |
+
+Le site GitHub Pages grossit de 3,88 Mo (mesuré le 28 déc. sur les fichiers qui changent, avant et après) : noyau +3,18 Mo, SDK et
+terminal à part +1,63 Mo, paquet principal −0,93 Mo. Debian n'y est pas.
+
+L'image Debian (77,8 Mo) est construite et livrée par la CI avec le site (`pages.yml`, image Docker du serveur du jeu) : aucune action à
+la main. Le relais Wisp ne change pas.
+
+Ce que le code invité ne peut plus faire (`tests/obc-rpc.test.ts`, « a guest's tool calls ») : changer la configuration, le relais, la
+mémoire ou le disque de sa machine, l'arrêter, y exécuter une commande par l'outil `obc` ; charger ou effacer une partie, toucher à la
+mémoire de TARS, rejoindre une salle, ajouter une source, programmer un réveil ; atteindre `tars.tools` ou `tars.agent` par une chaîne.

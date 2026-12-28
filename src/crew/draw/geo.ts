@@ -354,7 +354,7 @@ export function drawGeo(p: Pen, r: Rect, sc: Scene, v: GeoView) {
     c.save();
     c.translate(q[0], q[1]);
     c.rotate(geo.heading);
-    p.aircraft(sel ? 26 : 20, cr.age > 3 ? C.dim : cr.member.colour, "#000");
+    p.craft(cr.snapshot?.craft?.kind, sel ? 26 : 20, cr.age > 3 ? C.dim : cr.member.colour, "#000");
     c.restore();
     // (its name and figures beside it — right, left, above, below: where they cover nothing)
     const alt = cr.metrics.alt;

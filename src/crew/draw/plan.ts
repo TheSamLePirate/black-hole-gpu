@@ -135,7 +135,7 @@ export function drawPlan(p: Pen, r: Rect, sc: Scene, scroll = 0, pick?: (q: Rect
   p.c.save();
   p.c.translate(X(0), cy);
   p.c.rotate(Math.PI / 2 - (Number.isFinite(s.fpa) ? s.fpa : 0));
-  p.aircraft(18, C.amber, "#000");
+  p.craft(sc.snap?.craft?.kind, 18, C.amber, "#000");
   p.c.restore();
   // ---- the legs' table
   const ty = vsd.y + vsd.h + 10;
