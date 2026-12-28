@@ -118,8 +118,8 @@ export default {
   "{0} starts the on-board computer": "{0} démarre l'ordinateur de bord",
   "{0} starts the on-board computer (download: about {1} MB)": "{0} démarre l'ordinateur de bord (téléchargement : environ {1} Mo)",
   "{0} stops the on-board computer": "{0} arrête l'ordinateur de bord",
-  "The on-board computer's programs are refused the model: {0} $ left of the hour's {1} $, shared with TARS (Settings › TARS › TARS's budget per hour)":
-    "Modèle refusé aux programmes de l'ordinateur de bord : il reste {0} $ des {1} $ de l'heure, partagés avec TARS (Paramètres › TARS › Budget de TARS par heure)",
+  "The on-board computer's programs are refused the model: an answer may cost more than the {0} $ left of the hour's {1} $, shared with TARS. Raise TARS's budget per hour (Settings › TARS), or take a cheaper model: {2}":
+    "Modèle refusé aux programmes de l'ordinateur de bord : une réponse peut coûter plus que les {0} $ qui restent des {1} $ de l'heure, partagés avec TARS. Montez le budget de TARS par heure (Paramètres › TARS), ou prenez un modèle moins cher : {2}",
   "The price of {0} is not known: refused with the player's key": "Le prix de {0} n'est pas connu : refusé avec la clé du joueur",
   "Known:": "Connus :",
   "not a simple order. From this terminal TARS carries out orders and answers no question: ask him in his console (F6). His tools: tars --tools":

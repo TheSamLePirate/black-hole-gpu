@@ -56,9 +56,10 @@ export class PlayerCredit implements GuestCredit {
   spentOut(): string {
     const now = this.d.now?.() ?? Date.now();
     const why = tf(
-      "The on-board computer's programs are refused the model: {0} $ left of the hour's {1} $, shared with TARS (Settings › TARS › TARS's budget per hour)",
+      "The on-board computer's programs are refused the model: an answer may cost more than the {0} $ left of the hour's {1} $, shared with TARS. Raise TARS's budget per hour (Settings › TARS), or take a cheaper model: {2}",
       Math.max(0, this.left()).toFixed(3),
       this.d.perHour().toFixed(2),
+      AGENT_MODELS[0]!.name,
     );
     if (now - this.toldAt >= HOUR_MS) {
       this.toldAt = now;
