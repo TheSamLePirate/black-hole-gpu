@@ -25,7 +25,7 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 28 déc. 04:45 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 28 déc. 05:35 UTC)
 
 **Navette spatiale (25 déc., dans `main` depuis le 27 déc.)** — l'orbiteur est dans le jeu et à l'écran-titre : en orbite, soute ouverte ou
 fermée, et il **plane de Mach 2,5 à l'arrêt** avec une aérodynamique tirée des essais en soufflerie de la NASA (Edwards, KSC ; parachute). Elle **revient
@@ -352,6 +352,14 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-28 05:35 UTC — « ATLANTIS », deuxième version, avec le jeu du jour (§19)
+
+- **Fait** : les 31 plans rendus de nouveau sur kerr-mini (1080p24 HDR10), remontés avec la même musique et la même radio ; le nouvel outil
+  `scripts/media/film-jumps.ts` lit chaque plan image par image et a fait voir cinq défauts que la première version avait déjà : trois dans le jeu (entrées de 03:35,
+  03:55 et 04:45), deux dans le film (`montee-2`, `rentree-3`). [VIDEOS-PROMO §14](docs/VIDEOS-PROMO.md).
+- **Preuve** : `film-mend` et `film-jumps` passés sur chaque rendu, chaque début et chaque jointure regardés ; son et image à la même longueur.
+- **Reste** : l'avis de Sam ; la mise en ligne, seulement s'il la veut (le site Pages approche de sa limite de taille). Les fichiers sont sur ce Mac, hors du dépôt.
 
 ### 2026-12-28 04:45 UTC — Le décollage vu de l'hélicoptère : la caméra ne saute plus autour de la navette (§19)
 
