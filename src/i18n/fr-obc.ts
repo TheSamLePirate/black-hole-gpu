@@ -87,7 +87,28 @@ export default {
   "Reading Unkernel CPU profile…": "Lecture du profil processeur d'Unkernel…",
   "Profiler inactive (enable CPU Profiler + Apply & Reboot first).":
     "Profileur inactif (cocher « Profileur du processeur », puis « Appliquer et redémarrer »).",
-  "Persist /data (IndexedDB kwdisk:kwdata-v1)": "Garder /data (IndexedDB kwdisk:kwdata-v1)",
+  "Keep the /data disk (/home/pilot, packages)": "Garder le disque /data (/home/pilot, paquets)",
+  "Disk size": "Taille du disque",
+  "Grown at the next start, never shrunk; the browser keeps only what is written.":
+    "Agrandi au prochain démarrage, jamais réduit ; le navigateur ne garde que ce qui est écrit.",
+  Swap: "Échange",
+  "No swap": "Sans échange",
+  "Compressed, in memory (zram)": "Compressé, en mémoire (zram)",
+  "Compressed, then on the disk (zswap)": "Compressé, puis sur le disque (zswap)",
+  "SAVED DISK": "DISQUE GARDÉ",
+  "IN MEMORY": "EN MÉMOIRE",
+  "NONE YET": "PAS ENCORE",
+  "Kept from one start to the next": "Gardé d'un démarrage à l'autre",
+  "Lost when it stops": "Perdu à l'arrêt",
+  TAKES: "OCCUPE",
+  "In the browser": "Dans le navigateur",
+  "+ {0}: its old copy, cleared at a next start": "+ {0} : son ancienne copie, effacée à un prochain démarrage",
+  "Another tab runs the on-board computer with the saved disk: this one works in memory, nothing is saved":
+    "Un autre onglet utilise l'ordinateur de bord et son disque : celui-ci travaille en mémoire, rien n'est gardé",
+  "This browser no longer gives access to the saved disk: working in memory, nothing is saved":
+    "Ce navigateur ne donne plus accès au disque gardé : travail en mémoire, rien n'est gardé",
+  "The saved disk could not be moved to faster storage: it stays where it was":
+    "Le disque n'a pas pu passer sur un stockage plus rapide : il reste où il était",
   "Flush / Sync Disk": "Écrire / synchroniser le disque",
   "Syncing…": "Synchronisation…",
   "Export /home/pilot (.tar.gz)": "Exporter /home/pilot (.tar.gz)",
@@ -99,7 +120,7 @@ export default {
   "Restoring {0}…": "Restauration de {0}…",
   "Load VM Snapshot": "Charger un instantané de la machine",
   "Reset /data": "Effacer /data",
-  "Wipe persisted IndexedDB /data overlay": "Effacer la couche /data gardée dans IndexedDB",
+  "Erase the saved /data disk": "Effacer le disque /data gardé",
   FILESYSTEM: "SYSTÈME DE FICHIERS",
   SIZE: "TAILLE",
   USED: "UTILISÉ",

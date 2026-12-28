@@ -23692,3 +23692,17 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
     - Pré-filtrage rapide `edmundsMacro` avant `edmundsSample` sur les impostors lointains + couronnes élargies (`20–30 m`) et plafond 3D porté à `12 000` instances.
 - **Preuves mesurées** (M1 Max WebGPU, `edmunds-perf-clouds.e2e.test.ts`, `20261214-165904-MacBook-Pro-de-olivier`) :
   - `check-wgsl` **101/101**, E2E **2/2 PASS (17 assertions, 0 erreur GPU)** : montée surface → 21,1 km à **13,4 ms moy (~75 fps)** / max **92,3 ms**, croisière 2 km (4 849 m) à **12,0 ms moy (~83 fps)** / max **82,7 ms**, sliders en direct `1 427 → 12 000` arbres 3D + `12 000` impostors.
+
+
+### 2026-12-28 17:20 UTC — Ordinateur de bord Linux (OBC-22) : Unkernel 0.3.0, disque en OPFS, droits de l'invité resserrés (`feat/unkernel-0.3`)
+
+- **Contribution à la destination** (§18 bibliothèques, §19 expérience) : la dépendance à jour, 1,6 Mo de code en moins dans le paquet que chaque joueur charge, un disque du joueur qui ne se perd pas.
+- **Réalisé** :
+  - `unkernel` 0.2.0 → `0.3.0-261211-8c60aa6` (Linux 7.3.8), la dernière publiée ; images Alpine et Debian de la même release, tailles et SHA-256 dans [assets/obc/distros.json](assets/obc/distros.json).
+  - Le SDK et le terminal sortent du paquet principal : `obc/kernel.js` et `obc/term.js`, chargés à l'ouverture ([src/obc/load-kernel.ts](src/obc/load-kernel.ts)).
+  - Disque du joueur gardé en OPFS : copié une fois depuis IndexedDB, l'ancienne copie effacée au deuxième démarrage réussi ; un seul onglet l'écrit ([src/obc/disk-plan.ts](src/obc/disk-plan.ts), [src/obc/disk.ts](src/obc/disk.ts)). Taille et mémoire d'échange au choix.
+  - Suspendre puis reprendre garde les programmes des terminaux. À 2 048 Mio sur une page non isolée, l'instantané ne pouvait pas être transmis et la machine repartait de zéro : 2 032 Mio désormais.
+  - Le code invité ne peut plus changer sa propre machine, ni appeler ce que TARS réserve au pilote ([src/obc/bh-rpc.ts](src/obc/bh-rpc.ts) `guestRefusal`).
+- **Preuves** (M1 Max, `obc-disk` 4/4 en 62 s, 45 assertions) : le vrai disque d'un joueur de la 0.2.0 retrouvé entier et déplacé ; second onglet en mémoire, disque intact ; terminal repris ; 4 processeurs et `zram`. Le résultat du grand e2e `obc` est dans l'entrée suivante.
+- **Limites** : aucun gain de vitesse n'est affirmé (machine partagée par trois sessions, non mesuré). Son de l'invité non vérifié à l'oreille.
+- **Suite** : OBC-23, la télémétrie et les ordres propres à chaque appareil ([PLAN-LINUX-OBC §8](docs/PLAN-LINUX-OBC.md)).

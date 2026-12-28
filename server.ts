@@ -157,6 +157,17 @@ const server = Bun.serve({
       if (!r.success) return new Response(r.logs.join("\n"), { status: 500 });
       return new Response(await r.outputs[0]!.text(), { headers: { "content-type": "text/javascript" } });
     },
+    // (the Linux on-board computer's code — unkernel's SDK; the terminal —, fetched when it is opened: src/obc/load-kernel.ts)
+    "/obc/kernel.js": async () => {
+      const r = await Bun.build({ entrypoints: ["./src/obc/kernel-module.ts"], target: "browser", minify: !dev });
+      if (!r.success) return new Response(r.logs.join("\n"), { status: 500 });
+      return new Response(await r.outputs[0]!.text(), { headers: { "content-type": "text/javascript" } });
+    },
+    "/obc/term.js": async () => {
+      const r = await Bun.build({ entrypoints: ["./src/obc/term-module.ts"], target: "browser", minify: !dev });
+      if (!r.success) return new Response(r.logs.join("\n"), { status: 500 });
+      return new Response(await r.outputs[0]!.text(), { headers: { "content-type": "text/javascript" } });
+    },
     // (the real traffic — server/traffic.ts, T1 —: the keys of .env, here as on the room server)
     "/traffic/*": ((req: Request, srv: { requestIP(r: Request): { address: string } | null }) =>
       traffic.handle(req, srv.requestIP(req)?.address)) as never,

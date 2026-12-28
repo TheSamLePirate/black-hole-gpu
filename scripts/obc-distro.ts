@@ -1,13 +1,14 @@
-// The OBC's distro images that are not in Git (Debian, 72 MB): downloaded from unkernel's GitHub release of the PINNED package
+// The OBC's distro images that are not in Git (Debian, 78 MB): downloaded from unkernel's GitHub release of the PINNED package
 // version, then checked against the size and SHA-256 committed in assets/obc/distros.json — a mismatch is an error, never a
 // silently different image (review of 24 Nov 2026: build-pages took whatever fetchDistro("debian") returned).
 // Used by scripts/build-pages.ts (the published site) and server.ts (the dev server's /obc/debian.erofs).
 //
-// Bumping unkernel: update UNKERNEL_RELEASE, then assets/obc/distros.json from that release's distros.json (its sizes and
-// sha256), and the exact version in package.json.
+// Bumping unkernel: update UNKERNEL_RELEASE (src/obc/release.ts), then assets/obc/distros.json and alpine.erofs from that release (its
+// sizes and sha256), and the exact version in package.json.
 
-/** The unkernel release the images come from — the exact version pinned in package.json. */
-export const UNKERNEL_RELEASE = "0.2.0-261121-e69adda";
+import { UNKERNEL_RELEASE } from "../src/obc/release";
+
+export { UNKERNEL_RELEASE };
 export const UNKERNEL_RELEASE_URL = `https://github.com/pithings/unkernel/releases/download/v${UNKERNEL_RELEASE}/`;
 
 interface DistroEntry {

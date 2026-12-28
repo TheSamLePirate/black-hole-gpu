@@ -4,13 +4,17 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { SAMPLES_SERVER } from "../src/gis/samples";
 import { distroUrl } from "../src/obc/distro-url";
+import { distroSize, UNKERNEL_RELEASE } from "../src/obc/release";
 
 const BASE = "https://pages.example/game/";
-const answering = (status: number | null) => {
+const V = `?v=${UNKERNEL_RELEASE}`;
+/** `far`: the size of the image the game's server has [bytes] */
+const answering = (status: number | null, far: number | null = distroSize("debian")) => {
   const asked: string[] = [];
   const ask = (async (u: string | URL | Request, o?: RequestInit) => {
     asked.push(`${o?.method} ${u}`);
     if (status === null) throw new TypeError("offline");
+    if (String(u).startsWith(SAMPLES_SERVER)) return new Response(null, far === null ? {} : { headers: { "content-length": `${far}` } });
     return new Response(null, { status });
   }) as typeof fetch;
   return { asked, ask };
@@ -18,16 +22,21 @@ const answering = (status: number | null) => {
 
 test("Debian: the site's own image where there is one, the game's server on a 404", async () => {
   const here = answering(200);
-  expect(await distroUrl("debian", BASE, here.ask)).toBe(`${BASE}obc/debian.erofs`);
-  expect(here.asked).toEqual([`HEAD ${BASE}obc/debian.erofs`]);
-  expect(await distroUrl("debian", BASE, answering(404).ask)).toBe(`${SAMPLES_SERVER}obc/debian.erofs`);
+  expect(await distroUrl("debian", BASE, here.ask)).toBe(`${BASE}obc/debian.erofs${V}`);
+  expect(here.asked).toEqual([`HEAD ${BASE}obc/debian.erofs${V}`]);
+  expect(await distroUrl("debian", BASE, answering(404).ask)).toBe(`${SAMPLES_SERVER}obc/debian.erofs${V}`);
+});
+
+test("the server still at another release: refused in clear, never started under this kernel; a size it does not say is let through", async () => {
+  await expect(distroUrl("debian", BASE, answering(404, 72_593_408).ask)).rejects.toThrow("another release");
+  expect(await distroUrl("debian", BASE, answering(404, null).ask)).toBe(`${SAMPLES_SERVER}obc/debian.erofs${V}`);
 });
 
 test("the negative witnesses: offline or a server's error stays on the site's own; Alpine never asked elsewhere", async () => {
-  expect(await distroUrl("debian", BASE, answering(null).ask)).toBe(`${BASE}obc/debian.erofs`);
-  expect(await distroUrl("debian", BASE, answering(503).ask)).toBe(`${BASE}obc/debian.erofs`);
+  expect(await distroUrl("debian", BASE, answering(null).ask)).toBe(`${BASE}obc/debian.erofs${V}`);
+  expect(await distroUrl("debian", BASE, answering(503).ask)).toBe(`${BASE}obc/debian.erofs${V}`);
   const a = answering(404);
-  expect(await distroUrl("alpine", BASE, a.ask)).toBe(`${BASE}obc/alpine.erofs`);
+  expect(await distroUrl("alpine", BASE, a.ask)).toBe(`${BASE}obc/alpine.erofs${V}`);
   expect(a.asked).toEqual([]);
 });
 
