@@ -146,7 +146,9 @@ function roomTaskGlares(this: CameraController, view: CameraController = this): 
   if (!E) return [];
   return [...this.roomTasks.told].flatMap(([slot, v]) => {
     const h = v.lamp ? earthGround(v.lamp.lat, v.lamp.lon) : null;
-    if (!v.lamp || h === null || (E.nav.t * M_SECONDS + slot * 0.3) % 1.4 > 0.35) return [];
+    // (the scene's time counts below nought for most dates: the rest of its division taken up from nought — the lamp stayed lit, 28 Dec 2026)
+    const beat = (((E.nav.t * M_SECONDS + slot * 0.3) % 1.4) + 1.4) % 1.4;
+    if (!v.lamp || h === null || beat > 0.35) return [];
     const q = geodeticToCart(WGS84_A, WGS84_F, v.lamp.lat, v.lamp.lon, h + 1.3);
     const d = [0, 1, 2].map((k) => q[k]! - E.p0[k]!) as Vec3;
     return Math.hypot(...d) > LAMP_FAR ? [] : [{ rel: E.toCam(E.toHome(d)), r: 0.12, rgb: [1, 0.93, 0.8] as Vec3, small: true }];

@@ -125,13 +125,18 @@ describe("another's, on our page", () => {
     run.c.heliTaskStop();
     run.c.roomTasks.hear(1, v);
     near(v.lamp!.lat * D, v.lamp!.lon * D);
-    let on = 0;
-    for (let k = 0; k < 140; k++) {
-      run.fly(1 / 30);
-      on += run.c.roomTaskGlares().length;
+    // (after the scene's time nought, and before it: most of the game's dates)
+    for (const from of [0, -1e6]) {
+      run.c.time = run.c.shipTime = from;
+      near(v.lamp!.lat * D, v.lamp!.lon * D);
+      let on = 0;
+      for (let k = 0; k < 140; k++) {
+        run.fly(1 / 30);
+        on += run.c.roomTaskGlares().length;
+      }
+      expect(on).toBeGreaterThan(20);
+      expect(on).toBeLessThan(55);
     }
-    expect(on).toBeGreaterThan(20);
-    expect(on).toBeLessThan(55);
   });
   test("its exercise in its name's tag", () => {
     const R = new RoomTasks();

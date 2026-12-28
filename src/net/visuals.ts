@@ -1,7 +1,7 @@
 // What each kind of craft shows of its own in the 104 bytes of a sample (docs/PLAN-RESEAU-APPAREILS.md): a drone's rotors, what hangs under a
 // helicopter, the Space Shuttle's bay and stack, a craft's lights — written, read, eased between two samples. Imported by the game alone
-// (controller/netcraft.ts): the Crew's console and the room server share net/proto.ts and need none of it (28 Dec 2026). Importing it is
-// enough: it gives itself to proto.ts.
+// (controller/netcraft.ts, and net/index.ts, the page's network built on its own): the Crew's console and the room server share net/proto.ts
+// and need none of it (28 Dec 2026). Importing it is enough: it gives itself to proto.ts — to each copy of it a build makes.
 import {
   clamp,
   type CraftSample,

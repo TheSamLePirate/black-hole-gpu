@@ -5,7 +5,7 @@ import { type HeliApi, heliApi } from "../../src/heli/api";
 import { setGroundRelief } from "../../src/system/our-surface";
 import { App, E2E, stopServer } from "./lib/app";
 import { type Peer, simPeer } from "./lib/peer";
-import { viewAround } from "./lib/view";
+import { viewPast } from "./lib/view";
 
 // A helicopter and its rescue seen and heard by another player of the room (docs/PLAN-RESEAU-APPAREILS.md A3, A4): one page, Ben's; Ana is the
 // game's own controller and network session flown in Bun (lib/peer.ts), over the ground Ben's page has there. By night over the calanques, her
@@ -28,7 +28,6 @@ describe.skipIf(!E2E)("a helicopter seen by another player", () => {
   let her: HeliApi;
   const shot = (name: string) => b.snap(`${OUT}/${name}.png`);
   const settled = () => b.settled(90_000).catch((e) => console.log("  ", String(e).slice(0, 200)));
-  const around = (yaw: number, pitch: number, dist: number) => viewAround(b, yaw, pitch, dist);
   const off = (at: At, north: number, east: number): At => ({
     lat: at.lat + north / 111_000,
     lon: at.lon + east / (111_000 * Math.cos((at.lat * Math.PI) / 180)),
@@ -136,8 +135,14 @@ describe.skipIf(!E2E)("a helicopter seen by another player", () => {
     await hoverBen(CALANQUE, -60, -15, 48, 60);
     ana.set(() => her.search(true));
     await b.js(`(() => { Object.assign(__bh.settings, { landingLights: false }); __bh.heli.search(false); return 1; })()`);
-    await b.waitFor(`!!__bh.net.session.ships.find((x) => x.slot === ${ana.slot})?.state.vis.lamps?.search`, 15_000);
-    await around(320, 10, 24);
+    const lit = await b.waitOptional(`!!__bh.net.session.ships.find((x) => x.slot === ${ana.slot})?.state.vis.lamps?.search`, 5_000);
+    if (!lit)
+      console.log(
+        `  not lit: ${await b.js<string>(`JSON.stringify([__bh.net.session.ships.map((x) => [x.slot, x.id, Math.round(x.dist), x.state.vis.lamps, x.ghost]),
+        __bh.net.net.room?.slot, __bh.net.net.room?.members.length, __bh.net.net.clock.synced, __bh.sim.time * 492.549, __bh.net.net.roomNow()])`)} · ${JSON.stringify([ana.slot, her.state()?.search, ana.errors])}`,
+      );
+    expect(lit).toBeTruthy();
+    await viewPast(b, ana.slot, 18, 24, 8);
     await settled();
     // (a key: the page's sound may play)
     await b.press("ShiftLeft");
@@ -167,15 +172,18 @@ describe.skipIf(!E2E)("a helicopter seen by another player", () => {
       return her.task("night");
     });
     console.log(`  ${said}`);
-    // (from the west, her beam ahead and down onto the hiker)
-    await hoverAna(HIKER, 0, -80, 30, 90);
+    // (from the west, her beam ahead and down onto the hiker; Ben across, facing her)
+    await hoverAna(HIKER, 0, -40, 30, 90);
+    ana.look.searchWay = [0, -0.6, 0.8];
     ana.set(() => her.search(true));
     await b.waitFor(toldOf(), 15_000);
-    await hoverBen(HIKER, -35, -55, 34, 50);
-    await around(15, 14, 20);
+    await hoverBen(HIKER, -12, 40, 30, 270);
+    await viewPast(b, ana.slot, 16, 22, 10);
     await settled();
-    const blinks = await b.js<number>(`(async () => { let n = 0; for (let k = 0; k < 30; k++) { n += __bh.camera.roomTaskGlares().length;
-      await new Promise((r) => setTimeout(r, 70)); } return n; })()`);
+    const T = await b.js<[number, number][]>(`(async () => { const out = []; for (let k = 0; k < 30; k++) {
+      out.push([__bh.net.net.roomNow(), __bh.camera.roomTaskGlares().length]); await new Promise((r) => setTimeout(r, 70)); } return out; })()`);
+    const blinks = T.filter((x) => x[1] > 0).length;
+    console.log(`  ${T.map(([t, n]) => `${(t - T[0]![0]).toFixed(2)}:${n}`).join(" ")}`);
     await b.waitOptional(`__bh.camera.roomTaskGlares().length > 0`, 3000);
     await shot("3-secours-nuit");
     const S = await b.js<{
@@ -215,7 +223,7 @@ describe.skipIf(!E2E)("a helicopter seen by another player", () => {
       drawn: string[];
     }>(`(() => { const c = __bh.camera, v = c.roomTasks.told.get(${ana.slot});
       const S = c.roomTaskShips(); return { things: v.things.map((q) => q.id), smoke: !!v.smoke, drawn: S.map((x) => x.id), d: Math.round(Math.hypot(...(S[0]?.rel ?? [NaN]))) }; })()`);
-    await around(190, 14, 22);
+    await viewPast(b, ana.slot, 18, 20, 10);
     await settled();
     await shot("4-secours-jour");
     const S = await seen();
