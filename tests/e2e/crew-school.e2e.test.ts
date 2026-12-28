@@ -127,7 +127,7 @@ describe.skipIf(!E2E)("crew — the exercises of each craft", () => {
     );
     console.log(`  le défi quitté : ${JSON.stringify(chal)}`);
     expect(chal?.status).toBe("failed");
-    expect(chal?.text).toContain("autre appareil pris");
+    expect(chal?.text).toMatch(/another craft taken|autre appareil pris/);
     await app.waitFor(own("s.craft?.id === 'h145'"), 30_000);
     await shot("5-h145-defi-quitte");
     await school();

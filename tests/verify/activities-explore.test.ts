@@ -4,6 +4,8 @@ import { CameraController } from "../../src/controls";
 import { fleet } from "../../src/fleet";
 import { CHALLENGES } from "../../src/game/challenges";
 import { SCENARIOS } from "../../src/game/scenarios";
+import { type GameContext, GameTools } from "../../src/game/tools";
+import { type ChallengeHost, flyChallenge } from "../../src/ui/challengepanel";
 import { flightViolations } from "../../src/verify/flight-invariants";
 import { flightKey } from "../../src/verify/flight-state";
 import type { Run } from "../helpers/flight";
@@ -250,6 +252,38 @@ describe("V10 — the activities, explored on the real controller", () => {
       expect(!!c.mission).toBe(true);
       expect(c.switchVessel("f35")).toBeNull();
       expect(!!c.mission).toBe(false);
+    } finally {
+      leaveActivities(r.c);
+      teardownWorld(r);
+    }
+  });
+  test("a challenge begun from another craft: the F-35 at its start and under way, the switch made before the placing", () => {
+    const r = WORLDS[0]!.setup();
+    try {
+      const { c } = r;
+      expect(c.switchVessel("a320")).toBeNull();
+      const none = () => {};
+      const tools = new GameTools({
+        settings: c.s,
+        camera: c,
+        time: () => c.nowTime(),
+        changed: none,
+        refresh: none,
+        toast: none,
+      } as unknown as GameContext);
+      // (the page's hook: an aircraft chosen, never flown, lined up on a runway)
+      delete fleet.free.f35;
+      let lined = 0;
+      c.onJetStart = () => void lined++;
+      const def = CHALLENGES.find((d) => d.id === "rainbow")!;
+      const start = def.start as { lat: number; lon: number };
+      flyChallenge({ tools, camera: c, toast: none } as unknown as ChallengeHost, def);
+      expect([fleet.active as string, lined]).toEqual(["f35", 1]);
+      // (a frame later: no switch left to undo the place)
+      r.fly(1 / 30);
+      const g = c.geoNow()!;
+      expect([c.chal?.status as string, lined]).toEqual(["run", 1]);
+      expect(Math.hypot(g.lat - start.lat, g.lon - start.lon)).toBeLessThan(0.01);
     } finally {
       leaveActivities(r.c);
       teardownWorld(r);
