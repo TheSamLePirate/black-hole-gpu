@@ -24033,3 +24033,12 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
   l'ancienne règle remise les fait échouer ; sur kerr-mini, le grand `obc` 8/8 (170 vérifications) et `obc-crafts` 9/9 (100
   vérifications), avec le Lander, l'Endurance et la tablette de l'A320, tous deux sur `e6259c9de` (ensuite, les chiffres du passager).
 - **Limites** : la mutation `obc` se lit dans la CI de nuit ; l'erreur d'un disque plein n'a pas de test ; coût par image non mesuré.
+
+### 2026-12-28 21:59 UTC — Ordinateur de bord : `tars` du shell n'interroge plus le modèle (`fix/tars-shell`)
+
+- **Contribution à la destination** (§19 expérience complète) : la dépense d'un programme tient dans l'heure de TARS (décision de Sam, 28 déc.).
+- **Défaut** : une question `tars` coupait la précédente, et l'appel coupé n'était pas compté : 51 requêtes parties, 0 $ compté.
+- **Corrigé** : `tars` exécute les ordres simples, sans modèle ; une question est renvoyée à la console de TARS, en clair. Elle reviendra
+  avec son coût réservé d'avance.
+- **Preuves** : [tests/obc-credit.test.ts](tests/obc-credit.test.ts), le vrai agent et un faux service : l'ancien code fait partir les
+  requêtes, le nouveau aucune ; `ai` tué pendant sa réponse était déjà compté à son maximum, un test le tient. Aucun appel payant réel.

@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { Budget } from "../src/ai/budget";
-import { openRouterKey } from "../src/ai/openrouter";
+import type { Tool } from "../src/ai/agent";
+import { type MemoryData, TarsMemory } from "../src/ai/memory";
+import { OpenRouter, openRouterKey } from "../src/ai/openrouter";
+import { TarsAgent } from "../src/ai/tars-agent";
 import { ANSWER_MAX, PlayerCredit } from "../src/obc/ai-credit";
 import { type Asked, obcShell } from "./helpers/obc-shell";
 
@@ -165,26 +168,79 @@ test("a guest with its own key spends its own money: not counted; the player's k
   expect(sent.length).toBe(1);
 });
 
-test("tars from the shell: the same ceiling, looked at before each step; an order he knows without a model still flies", async () => {
+test("ai killed while it is answered: what it may have cost is counted, by programs one after another too", async () => {
+  const { C } = credit(0.05);
+  // (the first word written, then nothing more until the program is killed)
+  const run = (signal: AbortSignal) =>
+    shell(
+      C,
+      () =>
+        new Response(
+          new ReadableStream({
+            start(c) {
+              c.enqueue(new TextEncoder().encode('data: {"choices":[{"delta":{"content":"Mach "}}]}\n\n'));
+              signal.addEventListener("abort", () => c.error(new DOMException("aborted", "AbortError")));
+            },
+          }),
+          { headers: { "content-type": "text/event-stream" } },
+        ),
+    )("ai", ["-m", SONNET, "hello"], {}, signal);
+  let before = C.left();
+  for (let i = 0; i < 12; i++) {
+    const ctl = new AbortController();
+    const n = sent.length;
+    const r = run(ctl.signal);
+    await Bun.sleep(2);
+    ctl.abort();
+    expect((await r).code).toBe(1);
+    if (sent.length === n) break;
+    const most = (sent.at(-1)!.max_tokens! * 10) / 1e6;
+    expect(before - C.left()).toBeGreaterThanOrEqual(most - 1e-12);
+    before = C.left();
+  }
+  // (soon refused, and never past the hour's)
+  expect(sent.length).toBeLessThan(4);
+  expect(spent).toBeLessThanOrEqual(0.05);
+});
+
+test("tars from the shell asks no model: 51 questions, each cutting the one before, send nothing; a simple order still flies", async () => {
   const g = globalThis as unknown as { __bh?: unknown };
   const prev = g.__bh;
-  const asked: number[] = [];
   const did: unknown[] = [];
-  g.__bh = {
-    tars: {
-      agent: { ask: async (_q: string, o: { guest: { left(): number } }) => (asked.push(o.guest.left()), "answered") },
-      tools: () => [{ name: "jet_autopilot", description: "", run: (a: unknown) => (did.push(a), "done") }],
+  const tools = [
+    { name: "controls", description: "", params: { gear: { type: "boolean" } }, run: (a: unknown) => (did.push(a), "done") },
+  ] as Tool[];
+  // (his real agent, his real client of OpenRouter; the service never answers: before 28 Dec 2026, 51 requests left and none was counted)
+  let asked = 0;
+  const or = new OpenRouter(
+    () => KEY,
+    (_u, init) => {
+      asked++;
+      return new Promise((_, no) => init!.signal!.addEventListener("abort", () => no(new DOMException("aborted", "AbortError"))));
     },
-  };
+  );
+  let data: MemoryData | null = null;
+  const agent = new TarsAgent({
+    ...{ or, tools: () => tools, lang: () => "en" as const, say: () => {}, onAction: () => {}, onBusy: () => {} },
+    memory: new TarsMemory({ get: () => data, set: (d: MemoryData) => void (data = d) } as never),
+    personality: () => ({ humour: 0.6, honesty: 0.9 }) as never,
+    flight: () => ({}) as never,
+  });
+  g.__bh = { tars: { agent, tools: () => tools } };
   try {
-    const { C } = credit(0.05);
-    const run = shell(C, answer(0));
-    expect((await run("tars", ["how", "far", "is", "Mars"])).code).toBe(0);
-    expect(asked).toEqual([0.05]);
-    spent += 0.05;
-    const r = await run("tars", ["how", "far", "is", "Mars"]);
-    expect([r.code, asked.length, told.length]).toEqual([1, 1, 1]);
-    expect(r.err).toContain("0.05 $");
+    const run = shell(credit(0.05).C, answer(0));
+    const all = [];
+    for (let i = 0; i < 51; i++) {
+      all.push(run("tars", ["how", "far", "is", "Mars", String(i)]));
+      await Bun.sleep(1);
+    }
+    agent.stop();
+    const said = await Promise.all(all);
+    expect(asked).toBe(0);
+    expect(new Set(said.map((r) => r.code))).toEqual(new Set([1]));
+    expect(said[0]!.err).toContain("console");
+    const order = await run("tars", ["gear", "down"]);
+    expect([order.code, asked, did]).toEqual([0, 0, [{ gear: true }]]);
   } finally {
     g.__bh = prev;
   }
