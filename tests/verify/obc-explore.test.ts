@@ -78,8 +78,10 @@ function start(v: VesselId): Run {
 }
 
 type Broken = (o: ObcHostAdapter) => ObcHostAdapter;
-function world(v: VesselId, broken?: Broken): W {
-  const run = start(v);
+const world = (v: VesselId, broken?: Broken): W => worldOn(v, () => start(v), broken);
+function worldOn(v: VesselId, begin: () => Run, broken?: Broken): W {
+  if (v === "shuttle") resetFlights();
+  const run = begin();
   const c = run.c;
   const host = {
     ...{ camera: c, settings: run.s, log: () => [], heli: heliApi(c), drone: droneApi(c), autoWhy: () => null },
@@ -229,8 +231,9 @@ const check = (v: VesselId) => (w: W, step: string, b?: unknown) => {
   return out;
 };
 
-/** Its way home planned at once, on this thread (the page has a worker for it): seconds each — flown once, in a test of their own. */
-const PLANNED = ["guest:entry", "guest:auto_home"];
+/** Its way home, or to the station, planned at once on this thread (the page has a worker for it): seconds each — flown once, in a test
+ *  of their own. */
+const PLANNED = ["guest:entry", "guest:auto_home", "guest:auto_iss"];
 const walked = (v: VesselId) => (v === "shuttle" ? actions(v).filter((a) => !PLANNED.includes(a.id)) : actions(v));
 const ask = (v: VesselId, broken?: Broken, depth = DEPTH, acts = walked(v)) =>
   exploreAsync<W>({
@@ -255,8 +258,8 @@ describe("the on-board computer at each craft's controls", () => {
       console.log(`  ${v}: ${r.states} states, ${r.transitions} transitions, ${Math.round(r.ms)} ms; ${[...lives].slice(0, 9).join(" ")}`);
     });
 
-  test("the Shuttle's way home from the computer: flown, then cut by Backspace, refused after", async () => {
-    for (const id of ["entry", "auto_home"]) {
+  test("the Shuttle's way home, or to the station, from the computer: flown, then cut by Backspace, refused after", async () => {
+    for (const id of ["entry", "auto_home", "auto_iss"]) {
       const w = world("shuttle");
       expect((await w.obc.executeCommand({ kind: "order", id })).ok).toBe(true);
       expect(engaged(w.run.c)).not.toEqual([]);
@@ -285,6 +288,54 @@ describe("the on-board computer at each craft's controls", () => {
       const one = engaged(w.run.c).join();
       await w.obc.executeCommand(x);
       expect({ v, x, a: a.ok, on: one !== "", again: engaged(w.run.c).join() }).toEqual({ v, x, a: true, on: true, again: one });
+    }
+  });
+
+  test("the Shuttle on its pad: the count started, held, resumed by the computer, its clock read; Backspace stops none of it but the computer", async () => {
+    const g = ourGroundPose("earth", 28.615, -80.69, 0);
+    const w = worldOn("shuttle", () => {
+      const run = flight(g, false, "shuttle");
+      run.c.onJetStart = () => {};
+      run.c.padPlace("lc39a");
+      return run;
+    });
+    const order = (id: string, value?: number) => w.obc.executeCommand({ kind: "order", id, ...(value === undefined ? {} : { value }) });
+    const S = () => w.obc.sampleTelemetry().shuttle!;
+    expect(S().phase).toBe("pad");
+    expect(await order("count", 155)).toMatchObject({ ok: true });
+    w.run.c.padStep(1);
+    const at = S().clock_s!;
+    expect([S().count_running, at < -100]).toEqual([true, true]);
+    w.run.c.padStep(5);
+    expect(S().clock_s! - at).toBeCloseTo(5, 3);
+    expect(await order("count_hold")).toMatchObject({ ok: true });
+    const held = S().clock_s!;
+    w.run.c.padStep(5);
+    expect([S().count_held !== null, S().clock_s]).toEqual([true, held]);
+    expect(await order("count_resume")).toMatchObject({ ok: true });
+    w.run.c.padStep(2);
+    expect(S().clock_s!).toBeGreaterThan(held);
+    w.obc.pilotTakes?.();
+    expect((await order("count_hold")).ok).toBe(false);
+  });
+
+  test("on foot, then a spectator: it reads, and says why it commands nothing", async () => {
+    for (const [as, leave] of [
+      ["foot", (c: CameraController) => c.character.disembark()],
+      // (a controller without a page starts no second camera: put there)
+      ["spectator", (c: CameraController) => Object.assign(c, { spectator: c })],
+    ] as const) {
+      const w = worldOn("ranger", () => {
+        resetFlights();
+        return flight(ourGroundPose("moon", 0, 0, 0), false);
+      });
+      leave(w.run.c);
+      expect(w.obc.sampleTelemetry()).toMatchObject({ activity: as, commands: false });
+      const before = moved(w);
+      const r = await w.obc.executeCommand({ kind: "order", id: "hover" });
+      expect([r.ok, r.msg.includes(as === "foot" ? "on foot" : "spectator")]).toEqual([false, true]);
+      expect(moved(w)).toBe(before);
+      w.run.c.character.stop();
     }
   });
 
