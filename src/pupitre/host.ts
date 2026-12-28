@@ -28,6 +28,8 @@ export interface PanelStatus {
   /** its contacts and its readings now, for who tries it */
   reads: { buttons: number; touch: number; left: boolean; ax: number; ay: number; az: number; light: number } | null;
   lines: { heard: number; false: number; sent: number; dropped: number };
+  /** what one of its twenty beats a second takes of the page [ms], smoothed */
+  costMs: number;
 }
 
 /** The board in the settings: the very code of the real one, its fingers the mouse's. */
@@ -81,6 +83,7 @@ export class PupitreHost {
   private error: string | null = null;
   private away = false;
   private testUntil = 0;
+  private cost = 0;
   /** the port the player let go of himself: not taken up again until he asks */
   private letGo = false;
   /** told at each change of what the settings show */
@@ -250,7 +253,9 @@ export class PupitreHost {
     const { on: _, ...config } = this.d.config();
     m.config = config;
     m.override = now < this.testUntil ? testRing(1 - (this.testUntil - now) / 5000) : null;
+    const t0 = performance.now();
     m.tick(now);
+    this.cost += (performance.now() - t0 - this.cost) * 0.05;
     if (this.phase() !== this.lastPhase) {
       this.lastPhase = this.phase();
       this.changed();
@@ -275,6 +280,7 @@ export class PupitreHost {
       state: this.real || this.virtual ? (this.demo ?? this.mind).state() : null,
       reads: r && { buttons: r.buttons, touch: r.touch, left: r.left, ax: r.ax, ay: r.ay, az: r.az, light: r.light },
       lines: { heard: l?.stats.lines ?? 0, false: l?.reader.bad ?? 0, sent: l?.stats.frames ?? 0, dropped: l?.stats.dropped ?? 0 },
+      costMs: this.cost,
     };
   }
   pages() {

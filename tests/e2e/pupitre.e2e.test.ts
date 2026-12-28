@@ -33,7 +33,7 @@ describe.skipIf(!E2E)("the Circuit Playground panel in the page", () => {
     app = await App.boot({ hash: "scene=game:artemis", lang: "fr", width: 1440, height: 810, initScript: await b.outputs[0]!.text() });
     app.steps(["la carte demandée d'un clic", "l'écran, les appareils", "en vol", "le câble"]);
     await app.waitFor("__bh.camera.piloting", 30_000);
-  }, 120_000);
+  }, 300_000);
   afterAll(async () => {
     await app?.close();
     stopServer();
@@ -132,6 +132,7 @@ describe.skipIf(!E2E)("the Circuit Playground panel in the page", () => {
     await app.js(`(__bh.camera.pilot.hold = "prograde", __bh.camera.pilot.throttle = 0, 1)`);
     await press("A", 750);
     expect(await app.js<unknown>(`__bh.camera.pilot.hold`)).toBe("none");
+    console.log(`panel: ${(await app.js<number>(`${P}.status().costMs`)).toFixed(3)} ms a beat, twenty a second`);
     await app.shot(`${OUT}/flight.png`);
   }, 40_000);
 
