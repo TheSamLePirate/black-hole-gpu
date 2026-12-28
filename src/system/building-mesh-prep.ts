@@ -10,10 +10,12 @@
 // Pure: no DOM, no WebGPU.
 import { buildingMesh } from "./roof-mesh";
 import {
+  district,
   inferredColour,
   osmColour,
   type Pt,
   type Region,
+  renderColour,
   RoofMaterial,
   type RoofPart,
   roofColour,
@@ -59,6 +61,8 @@ export function buildingLeaves(o: {
   a: LeafAttr;
   region: Region;
   seed: number;
+  /** its place [°]: its district's renders (roofs.ts district) */
+  at: readonly [number, number];
   floor: number;
   bottom: number;
   mesh: readonly (Primitive["mesh"] | undefined)[];
@@ -67,7 +71,13 @@ export function buildingLeaves(o: {
   onStack?: () => void;
 }): { prims: Primitive[]; partLeaf: number[]; stacks: number; vertices: number; meshed: number } {
   const { plans, a, region, seed, floor, bottom } = o;
-  const wall = osmColour(a.colour) ?? inferredColour(wallColour, a.wallMat, region, seed, a.wallCode, WallMaterial.Wood);
+  // (a wall whose material no data give: its district's render — B5 —; a stone's and a concrete's age shared by its street too)
+  const area = district(o.at[0], o.at[1]);
+  const unknown = a.wallMat === WallMaterial.Unknown || a.wallMat === WallMaterial.Render || a.wallMat === WallMaterial.Other;
+  const aged = a.wallMat === WallMaterial.Stone || a.wallMat === WallMaterial.Concrete ? 0.5 * (seed + area) : seed;
+  const wall =
+    osmColour(a.colour) ??
+    (unknown ? renderColour(region, seed, area) : inferredColour(wallColour, a.wallMat, region, aged, a.wallCode, WallMaterial.Wood));
   const roof =
     osmColour(a.roofColour) ?? inferredColour(roofColour, plans[0]!.roofMat, region, (seed * 7.31) % 1, a.roofCode, RoofMaterial.Concrete);
   const stackColour = wallColour(WallMaterial.Brick, region, 0.7);

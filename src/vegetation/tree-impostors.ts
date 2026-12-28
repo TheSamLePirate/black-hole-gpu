@@ -2,11 +2,10 @@
 // Q8 F3): each modelled tree (vegetation/tree-model.ts — a kind at a proportion) photographed from 8 × 8 directions over the upper
 // hemisphere (an octahedral map of the hemisphere turned 45°: views from overhead to the horizon, the way an aircraft sees trees —
 // not the azimuth alone), each view an orthographic 64² frame of the tree's bounding sphere, into two texture arrays (a layer a
-// model): its albedo's terms (r: the leaves' shade — variation × the crown's depth —, g: leaf 1 / bark 0, b: unused, a: coverage)
-// and its surface (rg: the shading normal octahedrally encoded in the tree's frame, b: the depth along the view from the frame's
-// plane, in bounding radii, a: coverage). Rendered at twice the size and averaged down 2 × 2 (coverage soft at the edges). To come
-// with their drawing (V2c): the mips, each mip's coverage rescaled so that its thresholded share equals the full level's (Castaño
-// 2010 — the forest far does not thin). Relit at the pixel by the shade (V2c): the impostors hold no light.
+// model). Coverage-premultiplied terms: A = (shade, leaf fraction, normal z, coverage), S = (normal xy, depth, coverage).
+// Normals in the tree frame and signed depth in bounding radii are biased to [0,1] before premultiplication. Averaging
+// xyz instead of folded octahedral coordinates keeps downward-facing leaves downward across the fold. The same linear
+// averages work for the 2 × 2 bake, the mip chain and the hardware filter. The stochastic reader uses coverage directly.
 //
 // Conventions (the reader's — V2c — must match): view index v = row × 8 + column; a view's direction d (from the tree towards the
 // eye, z up) from its cell's centre (u, w) ∈ [−1, 1]²: p = ((u + w) / 2, (u − w) / 2), d = normalize(p.x, p.y, 1 − |p.x| − |p.y|);
@@ -115,11 +114,6 @@ struct TopIn { @location(3) at: vec4f, @location(4) scale: vec2f };
 fn hash2(p: vec2f) -> f32 { return fract(sin(dot(p, vec2f(127.1, 311.7))) * 43758.5453); }
 ${TREE_LEAF_WGSL}
 struct FOut { @location(0) alb: vec4f, @location(1) surf: vec4f };
-fn octEnc(n: vec3f) -> vec2f {
-  let p = n.xy / (abs(n.x) + abs(n.y) + abs(n.z));
-  let w = select((1.0 - abs(p.yx)) * select(vec2f(-1.0), vec2f(1.0), p >= vec2f(0.0)), p, n.z >= 0.0);
-  return w * 0.5 + 0.5;
-}
 @fragment fn fs(i: VOut, @builtin(front_facing) front: bool) -> FOut {
   let leaf = i.a.z > 0.5;
   if (leaf && !leafMask(i.a.xy, B.kind)) { discard; }
@@ -127,8 +121,8 @@ fn octEnc(n: vec3f) -> vec2f {
   // (a bark's back faces: turned; a leaf's two faces lit alike — its normal the crown's, bent outwards)
   if (!leaf && !front) { n = -n; }
   var o: FOut;
-  o.alb = vec4f(i.a.w, select(0.0, 1.0, leaf), 0.0, 1.0);
-  o.surf = vec4f(octEnc(n), clamp(0.5 + 0.5 * i.depth, 0.0, 1.0), 1.0);
+  o.alb = vec4f(i.a.w, select(0.0, 1.0, leaf), 0.5 + 0.5 * n.z, 1.0);
+  o.surf = vec4f(0.5 + 0.5 * n.xy, clamp(0.5 + 0.5 * i.depth, 0.0, 1.0), 1.0);
   return o;
 }
 `;
@@ -144,10 +138,9 @@ fn down(@builtin(global_invocation_id) g: vec3u) {
   var acc = vec4f(0.0);
   for (var k = 0u; k < 4u; k++) {
     let t = textureLoad(src, vec2u(g.xy * 2u + vec2u(k & 1u, k >> 1u)), 0);
-    acc += vec4f(t.rgb * t.a, t.a);
+    acc += t;
   }
-  let a = acc.a / 4.0;
-  textureStore(dst, g.xy, vec4f(select(vec3f(0.0), acc.rgb / acc.a, acc.a > 0.0), a));
+  textureStore(dst, g.xy, acc * 0.25);
 }
 `;
 
@@ -206,11 +199,11 @@ fn canopyTile(xy: vec2f, fpM: f32, t: i32) -> vec4f {
   let A = textureSampleLevel(impTex, detailSamp, uv, CANOPY_LAYER + t, lod);
   let S = textureSampleLevel(impTex, detailSamp, uv, CANOPY_LAYER + ${CANOPY_TILES} + t, lod);
   let M = textureSampleLevel(impTex, detailSamp, vec2f(0.5), CANOPY_LAYER + t, ${IMPOSTOR_TEX_MIPS - 1}.0);
-  let lum = mix(0.3, mix(0.55, 1.15, A.r), A.a);
-  let mean = mix(0.3, mix(0.55, 1.15, M.r), M.a);
-  let e = S.rg * 2.0 - 1.0;
-  // (the crowns' normal — octahedral, upper hemisphere —, its tilt weighed by the cover)
-  return vec4f(mix(1.0, lum / mean, w), e * A.a * w, w);
+  // mix(0.3, mix(0.55,1.15,shade), coverage), with shade already premultiplied.
+  let lum = 0.3 + 0.25 * A.a + 0.6 * A.r;
+  let mean = 0.3 + 0.25 * M.a + 0.6 * M.r;
+  let tilt = S.rg * 2.0 - vec2f(A.a);
+  return vec4f(mix(1.0, lum / mean, w), tilt * w, w);
 }
 fn impViewDir(c: vec2f) -> vec3f {
   let u = (c.x + 0.5) / ${IMPOSTOR_VIEWS}.0 * 2.0 - 1.0;
@@ -272,14 +265,16 @@ fn sceneryTreeImpostor(o: vec3f, d: vec3f, ci: i32, cj: i32, hd: ForestHead, tre
   if (A.a <= rnd.z) { return none; }
   let S = textureSampleLevel(impTex, detailSamp, a, i32(L + ${IMPOSTOR_LAYERS}u), lod);
   // (the depth along the view, towards the eye; t: back along the ray by it)
-  let zoff = (S.b - 0.5) * 2.0 * half;
+  let invCoverage = 1.0 / A.a;
+  let zoff = (S.b * invCoverage - 0.5) * 2.0 * half;
   let t = tc - zoff / max(dot(-dc, vv), 1e-4);
-  var e = S.rg * 2.0 - 1.0;
-  var nc = vec3f(e, 1.0 - abs(e.x) - abs(e.y));
-  if (nc.z < 0.0) { nc = vec3f((1.0 - abs(e.yx)) * select(vec2f(-1.0), vec2f(1.0), e >= vec2f(0.0)), nc.z); }
+  // The final normalisation also removes the coverage factor. A perfectly cancelling
+  // pair of leaves has no preferred direction, so face it towards the viewer.
+  let avg = vec3f(S.rg, A.b) * 2.0 - vec3f(A.a);
+  let nc = select(avg, eye, dot(avg, avg) < 1e-8);
   let nr = vec2f(nc.x * ca - nc.y * sa, nc.x * sa + nc.y * ca);
   let n = normalize(vec3f(nr / sx, nc.z / hz));
-  return ImpHit(t, n, A.r, A.g > 0.5);
+  return ImpHit(t, n, A.r * invCoverage, A.g > 0.5 * A.a);
 }`,
   );
 }
@@ -412,7 +407,7 @@ export class TreeImpostors {
         const pass = enc.beginRenderPass({
           colorAttachments: [
             { view: rtA.createView(), loadOp: "clear", storeOp: "store", clearValue: [0, 0, 0, 0] },
-            { view: rtS.createView(), loadOp: "clear", storeOp: "store", clearValue: [0.5, 0.5, 1, 0] },
+            { view: rtS.createView(), loadOp: "clear", storeOp: "store", clearValue: [0, 0, 0, 0] },
           ],
           depthStencilAttachment: { view: depth.createView(), depthLoadOp: "clear", depthStoreOp: "discard", depthClearValue: 1 },
         });
@@ -436,7 +431,7 @@ export class TreeImpostors {
           [rtS, layer + IMPOSTOR_LAYERS],
         ] as const) {
           down(enc, src.createView(), level(at, 0), IMPOSTOR_SIZE);
-          for (let mip = 1; mip < IMPOSTOR_TEX_MIPS; mip++) down(enc, level(at, mip - 1), level(at, mip), IMPOSTOR_SIZE >> mip);
+          for (let mip = 1; mip < IMPOSTOR_MIPS; mip++) down(enc, level(at, mip - 1), level(at, mip), IMPOSTOR_SIZE >> mip);
         }
         d.queue.submit([enc.finish()]);
         layer++;
@@ -551,7 +546,7 @@ export class TreeImpostors {
       const pass = enc.beginRenderPass({
         colorAttachments: [
           { view: rtA.createView(), loadOp: "clear", storeOp: "store", clearValue: [0, 0, 0, 0] },
-          { view: rtS.createView(), loadOp: "clear", storeOp: "store", clearValue: [0.5, 0.5, 0, 0] },
+          { view: rtS.createView(), loadOp: "clear", storeOp: "store", clearValue: [0, 0, 0, 0] },
         ],
         depthStencilAttachment: { view: depth.createView(), depthLoadOp: "clear", depthStoreOp: "discard", depthClearValue: 1 },
       });
@@ -614,19 +609,14 @@ export class TreeImpostors {
     for (let i = 0; i < IMPOSTOR_SIZE * IMPOSTOR_SIZE; i++) {
       const a = A[4 * i + 3]! / 255;
       if (a <= 0) continue;
-      const ex = (S[4 * i]! / 255) * 2 - 1,
-        ey = (S[4 * i + 1]! / 255) * 2 - 1;
-      let nx = ex,
-        ny = ey;
-      const nz = 1 - Math.abs(ex) - Math.abs(ey);
-      if (nz < 0) {
-        nx = (1 - Math.abs(ey)) * Math.sign(ex || 1);
-        ny = (1 - Math.abs(ex)) * Math.sign(ey || 1);
-      }
+      const coverage = A[4 * i + 3]!;
+      const nx = S[4 * i]! * 2 - coverage;
+      const ny = S[4 * i + 1]! * 2 - coverage;
+      const nz = A[4 * i + 2]! * 2 - coverage;
       const nl = Math.hypot(nx, ny, nz) || 1;
       const ndl = Math.max(0, (nx * L[0] + ny * L[1] + nz * L[2]) / nl);
-      const leaf = A[4 * i + 1]! > 127;
-      const shade = A[4 * i]! / 255;
+      const leaf = A[4 * i + 1]! > coverage / 2;
+      const shade = A[4 * i]! / coverage;
       const base = leaf ? [0.09, 0.2, 0.05] : [0.22, 0.15, 0.1];
       const lit = (0.25 + 0.95 * ndl) * shade;
       const srgb = (x: number) => Math.round(255 * Math.min(1, x <= 0.0031308 ? 12.92 * x : 1.055 * x ** (1 / 2.4) - 0.055));

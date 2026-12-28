@@ -61,6 +61,10 @@ fn sculpt(@builtin(global_invocation_id) id: vec3u) {
   let cap = sqrt(max(0.0,1.0-3.1*a.x*a.x));
   let lobes = 0.18*(0.5-b.x) + 0.09*(0.5-c.x);
   let rise = cap*(0.44+0.38*a.y) + lobes;
+  // Secondary updrafts within the cap. Centre their contribution over this periodic tile
+  // so the towers gain rounded summits without lifting the entire cloud deck.
+  let bud = sqrt(max(0.0,1.0-4.3*b.x*b.x));
+  let crestOffset = cap*(0.22*(bud-0.47)+0.16*(0.4-c.x));
   let wave = sin(6.2831853*(uv.x*3.0+uv.y+0.12*sin(12.56637*uv.y)));
   var column: array<f32,${FORM_LEVELS}>;
   var sum = 0.0;
@@ -69,10 +73,11 @@ fn sculpt(@builtin(global_invocation_id) id: vec3u) {
     var d = 0.0;
     switch family {
       case 1u: { // clustered turrets with a common condensation level
-        d = max(band(h,0.13+0.42*rise,0.10+0.42*rise),0.72*band(h,0.24,0.22-b.x*0.24));
+        let turret = 0.42*(rise+crestOffset);
+        d = max(band(h,0.13+turret,0.10+turret),0.72*band(h,0.24,0.22-b.x*0.24));
       }
       case 2u: { // shaft and a broad shelf
-        d = max(band(h,0.41,0.43)*smoothstep(0.08,0.42,rise),band(h,0.84+lobes,0.11)*smoothstep(0.0,0.42,cap+0.12));
+        d = max(band(h,0.41,0.43)*smoothstep(0.08,0.42,rise),band(h,0.84+lobes+0.36*crestOffset,0.116)*smoothstep(0.0,0.42,cap+0.12));
       }
       case 3u: { // streaks with trailing fall shafts
         let fibre = sin(6.2831853*(14.0*uv.y + 0.4*wave + h*h*1.6));

@@ -6525,7 +6525,7 @@ struct AirSpec {
   hr: f32,     // scale heights [m]: the molecules, the aerosols
   hm: f32,
   br: vec3f,   // molecular scattering at the ground [1/m]
-  bo: vec3f,   // absorption carried with the molecules [1/m] (the Earth's ozone)
+  bo: vec3f,   // the Earth's ozone's absorption at its layer's heart [1/m] (airOzone; 0 elsewhere)
   bms: vec3f,  // the aerosols' scattering [1/m] (their albedo × their extinction)
   bme: f32,    // their extinction [1/m]
   g: vec3f,    // their asymmetry, per colour
@@ -6563,7 +6563,7 @@ fn setAir(k: u32) {
   var a = AirSpec(
     squashOf(k), EARTH_RM, 100e3, // ab, rm, top
     8000.0, 1200.0, // hr, hm
-    vec3f(5.802e-6, 13.558e-6, 33.1e-6), vec3f(1.22e-6, 3.53e-6, 0.16e-6), // br, bo
+    vec3f(6.35e-6, 12.41e-6, 29.7e-6), vec3f(2.64e-6, 1.66e-6, 0.0), // br, bo
     vec3f(2.1e-5), 2.33e-5, vec3f(0.8), // bms, bme, g
     max(P.earth2.w, 1.0), vec3f(0.035, 0.06, 0.12), 1.0); // k, sky, moon
   if (m != 0u) { a.moon = 0.0; }
@@ -6677,12 +6677,15 @@ fn airColumn(h: f32, mu: f32, H: f32) -> f32 {
   let x0 = x * sqrt(max(1.0 - mu * mu, 0.0));
   return (2.0 * chUp(x0, 0.0) * exp(min(X - x0, 60.0)) - chUp(x, -mu) * exp(-h / H)) * H;
 }
+// the ozone's density at a height h [m] over its layer's heart: a tent from 10 to 40 km (system/earth-air.ts ozoneAt its twin)
+fn airOzone(h: f32) -> f32 { return max(1.0 - abs(h / airK() - 25000.0) / 15000.0, 0.0); }
 // the sunlight's transmission down to a height h [m], the sun at mu from the zenith
 fn sunThrough(h: f32, mu: f32) -> vec3f {
   // (Q5 C1: the Earth's air — AIR.moon its mark — through the transmittance table when it is in: the integral, where
   // Chapman's column — Schüler's — let 10–35 % too much through with the Sun 1–10° up)
   if (AIR.moon > 0.5 && bodies[TLUT_OFF].x > 0.5) { return exp(-tlutTau(h, mu)) * groundShade(h, mu); }
-  var tau = ((AIR.br + AIR.bo) * airColumn(h, mu, airHR()) + vec3f(AIR.bme * airColumn(h, mu, airHM()))) / airK();
+  // (the ozone's column with the molecules': its 15 km over their 8 — until the table is in)
+  var tau = ((AIR.br + AIR.bo * 1.875) * airColumn(h, mu, airHR()) + vec3f(AIR.bme * airColumn(h, mu, airHM()))) / airK();
   // (Venus's cloud deck — its column above, slant)
   if (venusKernel() && AIR_SLAB.z > 0.0) { tau += vec3f(AIR_SLAB.z * slabCol(h) / max(mu, 0.03)); }
   return exp(-tau) * groundShade(h, mu);
@@ -7241,7 +7244,7 @@ fn earthAir(ro: vec3f, rd: vec3f, tEnd: f32, Ls: vec3f, E: vec3f, jit: f32, tSpl
     let h = airHeight(p);
     let dR = exp(-h / airHR()) / airK();
     let dM = exp(-h / airHM()) / airK();
-    var ext = (AIR.br + AIR.bo) * dR + vec3f(AIR.bme * dM);
+    var ext = AIR.br * dR + AIR.bo * (airOzone(h) / airK()) + vec3f(AIR.bme * dM);
     // (Venus's cloud deck: its droplets' extinction — as much scattered —, forward — g 0.7)
     var dS = 0.0;
     var dW = VENUS_W;
@@ -9403,42 +9406,48 @@ fn detailMaterial(A: vec3f, road: bool, cover: u32) -> vec2f {
   if (A.r > A.b * 1.25) { return select(vec2f(1.0, 0.8), vec2f(2.0, 0.6), l > 0.25); }
   return select(vec2f(4.0, 0.5), vec2f(3.0, 0.35), l > 0.12);
 }
-// (its ratio at a world point xy [m] — the scenery frame's, P.scenery[6]'s origin added: continuous as the frame moves — for a
-// footprint fpM [m]: three scales — 4 m, 32 m turned 37°, 512 m turned 71° —, each faded out as its texels pass under the
-// footprint; x the albedo's factor, yz the normal's tilt along east and north)
+// Integer turns in the 4096 m wrap of detailOrigin, so a change of scenery origin cannot
+// shift the rotated textures. Columns of the UV transform in cycles per period.
 fn groundDetail(xy: vec2f, fpM: f32, mat: vec2f) -> vec3f {
   var r = 1.0;
   var t = vec2f(0.0);
-  let S = vec3f(4.0, 32.0, 512.0);
-  let ang = vec3f(0.0, 0.6458, 1.2392);
+  let turns = array<vec2f, 3>(vec2f(1024, 0), vec2f(102, 77), vec2f(3, 7));
+  let freq = vec3f(0.25, 0.031201325, 0.00185932);
+  // Fine grain, clumps and broad patches. Do not light metre-wide grass as a blade.
+  let relief = vec3f(0.58, 0.32, 0.10);
+  let contrast = vec3f(1.0, 0.85, 0.56);
   for (var i = 0; i < 3; i++) {
-    let lod = log2(max(fpM * 512 / S[i], 1.0));
+    let lod = log2(max(fpM * 512 * freq[i], 1.0));
     let w = 1.0 - smoothstep(6.0, 8.5, lod);
     if (w <= 0.0) { continue; }
-    let c = cos(ang[i]);
-    let sn = sin(ang[i]);
-    let uv = vec2f(c * xy.x - sn * xy.y, sn * xy.x + c * xy.y) / S[i];
+    let uAxis = turns[i];
+    let rot = mat2x2f(uAxis, vec2f(-uAxis.y, uAxis.x));
+    let uv = rot * (xy / 4096.0);
     var d: vec4f;
-    // (the finest scale's repetition broken — Íñigo Quílez's "texture repetition", technique 3 —: a smooth value noise over ~20 m
+    // (the finest scale's repetition broken — Íñigo Quílez's "texture repetition", technique 3 —: a periodic value noise over 16 m
     // picks two of eight offsets and blends them; one more read)
     if (i == 0) {
-      let p = xy / 20.0;
-      let ip = floor(p);
+      let p = xy / 16.0;
+      let ip = vec2u(vec2i(floor(p))) & vec2u(255u);
+      let next = (ip + 1u) & vec2u(255u);
       let fp = fract(p);
       let u = fp * fp * (3.0 - 2.0 * fp);
-      let h = mix(mix(hash31(vec3f(ip, 7.0)), hash31(vec3f(ip + vec2f(1.0, 0.0), 7.0)), u.x), mix(hash31(vec3f(ip + vec2f(0.0, 1.0), 7.0)), hash31(vec3f(ip + vec2f(1.0, 1.0), 7.0)), u.x), u.y);
+      let h = mix(mix(u2f(hash3u(vec3u(ip, 7u))), u2f(hash3u(vec3u(next.x, ip.y, 7u))), u.x),
+                  mix(u2f(hash3u(vec3u(ip.x, next.y, 7u))), u2f(hash3u(vec3u(next, 7u))), u.x), u.y);
       let k = h * 8.0;
-      let ia = floor(k);
+      let ia = u32(k);
       let fa = fract(k);
-      let oa = vec2f(hash31(vec3f(ia, 1.0, 3.0)), hash31(vec3f(ia, 2.0, 3.0)));
-      let ob = vec2f(hash31(vec3f(ia + 1.0, 1.0, 3.0)), hash31(vec3f(ia + 1.0, 2.0, 3.0)));
+      let oa = unpack2x16unorm(pcg(ia + 19u));
+      let ob = unpack2x16unorm(pcg(ia + 20u));
       let db = detailRead(uv + ob, i32(mat.x), lod);
       d = mix(detailRead(uv + oa, i32(mat.x), lod), db, smoothstep(0.2, 0.8, fa));
     } else {
       d = detailRead(uv, i32(mat.x), lod);
     }
-    r *= 1.0 + w * mat.y * (d.r * 2.0 - 1.0);
-    t += w * (d.gb * 2.0 - 1.0) * 0.5;
+    r *= 1.0 + w * mat.y * contrast[i] * (d.r * 2.0 - 1.0);
+    // NormalGL +y is up the image, texture v down. Pull the slope back into east/north.
+    let slope = vec2f(d.g - 0.5, 0.5 - d.b);
+    t += (slope * rot) * (w * relief[i] / (2048.0 * freq[i]));
   }
   return vec3f(max(r, 0.05), t);
 }
@@ -10610,20 +10619,35 @@ fn seaShade(q: vec3f, view: vec3f, light: vec3f, Eg: vec3f, sky: vec3f, under: v
     let deep = Ein * wq[1] / PI;
     water = mix(under, deep, b);
     // (its weight first: no bed seen, nothing of it worked out)
-    let bedW = b * smoothstep(0.6, 1.0, SEA_DEPTH_W) * smoothstep(0.05, 0.12, luminance(under) * PI / max(luminance(Ein), 1e-6));
+    // (seen by its brightness, or — B6 — by a lagoon's colour, green and blue well over red, from a third of it: the aerial surveys, their
+    // tone curve the fields', hold a beach's turquoise at 0.03 and the open sea at 0.01)
+    let photo = under * PI / max(Ein, vec3f(1e-6));
+    let photoY = luminance(photo);
+    // (its blue too: a salt pan's, a pond's green is not a lagoon)
+    let clear = smoothstep(0.1, 0.32, (photo.g - photo.r) / max(photo.g + photo.r, 1e-4)) * smoothstep(0.5, 0.8, photo.b / max(photo.g, 1e-4));
+    let bedW = b * smoothstep(0.6, 1.0, SEA_DEPTH_W) * max(smoothstep(0.05, 0.12, photoY), clear * smoothstep(0.014, 0.034, photoY));
     if (!WATER_OPEN && SEA_DEPTH_W > 0.0 && SEA_DEPTH < 60.0 && (TUNE_GSKIP & 1024u) == 0u && bedW > 0.0) {
-      let u = dot(SEA_D, P.sea[0].xyz) + P.sea[2].x;
-      let c = dot(SEA_D, P.sea[1].xyz) + P.sea[2].y;
-      let anchor = vec3i(i32(P.sea[2].z) * 32, i32(P.sea[2].w) * 32, 17);
-      let patchy = smoothstep(0.45, 0.7, noise01(anchor, vec3f(u, c, 0.0) / 40.0) * 0.7 + noise01(anchor + vec3i(0, 0, 2), vec3f(u, c, 0.0) / 9.0) * 0.3);
-      let bed = mix(vec3f(0.42, 0.38, 0.28), vec3f(0.07, 0.09, 0.05), patchy * smoothstep(1.5, 6.0, SEA_DEPTH));
       // (the paths in the water: refracted — Snell, n 1.33 —, down from the Sun and the sky, up to the eye)
       let cv = sqrt(max(1.0 - (1.0 - nv * nv) / 1.77, 0.05));
       let cs = sqrt(max(1.0 - (1.0 - nl * nl) / 1.77, 0.3));
       let Kd = wq[0];
+      // (B6 — PLAN-BEAUTE-BUDGET-CONSTANT, 28 Dec 2026 —: what lies on the bed read in the photograph, no longer drawn from a noise: its
+      // albedo set between what sand and weed would give under this depth seen from straight above — the photograph's own view)
+      let gain = mix(1.7, 1.0, smoothstep(0.035, 0.11, photoY));
+      let sand = vec3f(0.42, 0.38, 0.28);
+      let weed = vec3f(0.07, 0.09, 0.05);
+      let T0 = exp(-Kd * SEA_DEPTH * 2.2);
+      let lw = luminance(wq[1] * (1.0 - T0) + weed * T0);
+      let ls = luminance(wq[1] * (1.0 - T0) + sand * T0);
+      let bed = mix(weed, sand, clamp((photoY * gain - lw) / max(ls - lw, 0.02), 0.0, 1.0));
       let T = exp(-Kd * SEA_DEPTH * (1.0 / cv + 1.0 / cs));
       let Tv = exp(-Kd * SEA_DEPTH * 2.0 / cv);
-      let shallow = deep * (1.0 - Tv) + bed / PI * Ein * T;
+      // (and where its own colour is a lagoon's — green and blue well over red: no foam, no glint, no silt —, that colour: the coarse
+      // bathymetry gave one flat green where the photograph has the channels, the reefs and the sandbanks; more of the water's own as the
+      // eye leaves the vertical, its path longer)
+      // (faded over the bathymetry's 14 to 50 m: its 60 m line cut the lagoon of Bora Bora along a curve)
+      let lean = exp(-Kd * min(SEA_DEPTH, 8.0) * (1.0 / cv - 1.0));
+      let shallow = mix(deep * (1.0 - Tv) + bed / PI * Ein * T, mix(deep, under * gain, lean), 0.8 * clear * smoothstep(50.0, 14.0, SEA_DEPTH));
       // (with confidence alone: along the bathymetry's rim its few valid texels averaged to a metre or so — the bed's sand
       // through a few centimetres of water, a white line round the data's edge; and where the photograph sees a bed — its
       // albedo under the water over ~0.05–0.12: a reef's, a lagoon's sand —: the coarse bathymetry's shoals — a harbour filled
@@ -11452,23 +11476,44 @@ fn buildingLook(hit:SceneryHit,p:vec3f,ray:vec3f,alb:ptr<function,vec3f>,n:ptr<f
     if(height>=0.0 && p.z<eave-0.3 && len>2.4 && ((w>>18u)&7u)!=5u && !blindWall){
       let shop=skirt>0.0 && floorI<0.5 && storeys>=4u;
       let share=select(select(0.28,0.08,work),0.55,shop);
-      let hsh=hash3u(vec3u(id,u32(floorI),u32(bay+512.0)));
-      // Stable room temperatures across the near/filtered transition, neutral at subpixel scale.
-      let warmth=u2f(pcg(hsh^0x51ab23u));
+      // B8. A home shares two bays, a shop or office four. Offset the groups by building
+      // and floor. Most panes share occupancy and lamp colour, blinds remain per pane.
+      let cell=u32(bay+512.0);
+      let room=(cell+((id^u32(floorI))&3u))>>select(1u,2u,work||shop);
+      let groupSeed=hash3u(vec3u(id,u32(floorI),room));
+      let hsh=pcg(groupSeed^cell);
+      let occupied=u2f(select(groupSeed,hsh,(hsh&3u)==0u))<share;
+      let warmth=u2f(pcg(groupSeed^0x51ab23u));
+      let intensity=0.05+0.09*(f32((hsh>>2u)&63u)/63.0);
       let lamp=mix(vec3f(1.0,0.68,0.36),vec3f(0.91,0.93,1.0),select(warmth*0.68,0.55+0.45*warmth,work));
       // The same roller blind occludes the near pane and its filtered night image.
       let drop=select(0.0,max(0.0,u2f(pcg(hsh^0x738bdu))-0.54)*hs,!shop && floorI>0.0);
       let clearTop=select(0.86,0.82,shop)*hs-drop;
+      let enamel=select(vec3f(0.04,0.075,0.068),vec3f(0.088,0.042,0.035),(id&8u)!=0u);
       if(near<1.0 && p.z>base+0.5){
-        *alb*=1.0-0.22*(1.0-near);
+        let far=1.0-near;
         // (each bay's window lit or dark — the same draw as near, its pane box-filtered over the pixel's footprint: the same mean
         // — while a bay spans a pixel and more; past that the mean)
         let wuF=select(0.26,0.12,shop);
         let cov=boxCover(u*bw,wuF*bw,(1.0-wuF)*bw,foot)*boxCover(v*hs,select(0.28,0.08,shop)*hs,clearTop,foot);
-        let cellE=select(0.0,(0.05+0.09*u2f(pcg(hsh)))*cov,u2f(hsh)<share);
-        WS_E+=mix(vec3f(1.0,0.8,0.52)*0.0257*share,lamp*cellE,smoothstep(1.0,2.0,min(bw,hs)/foot))*(1.0-near);
+        let cellE=select(0.0,intensity*cov,occupied);
+        let cellW=smoothstep(1.0,2.0,min(bw,hs)/foot);
+        WS_E+=mix(vec3f(1.0,0.8,0.52)*0.0257*share,lamp*cellE,cellW)*far;
+        // B5. By day too: the same pane's dark glass (a drawn curtain or a lowered blind paler), the pale band under the sill, the
+        // iron and the ledge of a tall block's two continuous balconies, each box-filtered — the storeys and the bays read to a
+        // kilometre instead of a blank wall past 200 m —, their mean beyond, the same as before.
+        let tone=0.055+0.16*select(0.0,1.0,(hsh&7u)<2u)*warmth;
+        let glass=mix(vec3f(0.8,0.95,1.15)*tone,enamel*0.7,select(0.0,0.35,shop));
+        var wallFar=mix(*alb*1.03,glass,0.86*cov);
+        if(storeys>=5u && (floorI==2.0 || floorI==5.0)){
+          wallFar*=1.0-0.5*boxCover(v*hs,0.23*hs,0.45*hs,foot);
+          wallFar+=0.05*boxCover(v*hs,0.18*hs,0.23*hs,foot);
+        }
+        *alb=mix(*alb,mix(*alb*0.78,wallFar,cellW),far);
+        WS_S=0.05*cov*cellW*far;
       }
       if(near<=0.0){return;}
+      let farS=WS_S;
       // Metres in a bay. Keep the extra trim inside the near footprint.
       let x=abs(u-0.5)*bw;
       let y=v*hs;
@@ -11479,7 +11524,6 @@ fn buildingLook(hit:SceneryHit,p:vec3f,ray:vec3f,alb:ptr<function,vec3f>,n:ptr<f
       let side=halfW-x;
       let edge=min(side,min(y-sill,lintel-y));
       let trim=select(vec3f(0.53,0.49,0.405),vec3f(0.47,0.425,0.34),wallMat==1u);
-      let enamel=select(vec3f(0.04,0.075,0.068),vec3f(0.088,0.042,0.035),(id&8u)!=0u);
       let sash=select(vec3f(0.53,0.51,0.44),enamel,shop || door || (id&16u)!=0u);
       // Painted shopfronts have a continuous fascia, a projecting head and a stone base.
       if(shop && !door && y>0.08 && y<hs-0.09){
@@ -11520,8 +11564,8 @@ fn buildingLook(hit:SceneryHit,p:vec3f,ray:vec3f,alb:ptr<function,vec3f>,n:ptr<f
         *alb=mix(*alb,recess*(0.62+0.38*smoothstep(0.075,0.24,min(side,lintel-y))),near);
         WS_AO*=1.0-0.22*near;
         if(!panel){
-          WS_S=0.055*near*glazing*reveal*(1.0-0.7*blind);
-          if(u2f(hsh)<share){WS_E+=lamp*(0.05+0.09*u2f(pcg(hsh)))*near*glazing*reveal*(1.0-blind)*(1.0-0.51*curtain);}
+          WS_S=farS+0.055*near*glazing*reveal*(1.0-0.7*blind);
+          if(occupied){WS_E+=lamp*intensity*near*glazing*reveal*(1.0-blind)*(1.0-0.51*curtain);}
         }
       }else if(edge > -0.10){
         let lip=1.0-smoothstep(0.006,0.02+foot,abs(edge+0.064));
@@ -17845,7 +17889,7 @@ fn farWallAlbedo(m: u32) -> vec3f {
     case 1u: { return mix(vec3f(0.5, 0.44, 0.33), vec3f(0.4, 0.37, 0.31), s); }
     case 2u: { return mix(vec3f(0.34, 0.23, 0.13), vec3f(0.28, 0.21, 0.15), s); }
     case 3u: { return mix(vec3f(0.34, 0.33, 0.31), vec3f(0.26, 0.26, 0.25), s); }
-    case 4u: { return mix(vec3f(0.45, 0.165, 0.098), vec3f(0.36, 0.18, 0.12), s); }
+    case 4u: { return mix(vec3f(0.4, 0.185, 0.12), vec3f(0.34, 0.19, 0.14), s); }
     case 6u: { return mix(vec3f(0.34, 0.2, 0.1), vec3f(0.22, 0.145, 0.09), s); }
     case 7u: { return mix(vec3f(0.06, 0.08, 0.1), vec3f(0.08, 0.09, 0.09), s); }
     default: {

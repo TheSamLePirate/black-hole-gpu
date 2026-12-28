@@ -6,7 +6,7 @@
 //   bun scripts/push-tests.ts --base origin/main     the guards, and the tests the commits since then (and the working tree) touch
 //   bun scripts/push-tests.ts --guards               the guards alone (the CI's first step)
 //   … --list                                         what would run, nothing run
-//   … --budget <s>                                   the touched tests' share, in the CI's seconds (default 240: ≈ 20 s here)
+//   … --budget <s>                                   the touched tests' share, in the CI's seconds (default 120)
 //
 // What is touched: a test file changed; then those whose imports reach a changed file, the nearest first. The budget cuts the list —
 // said, never silent —: the whole suite stays the CI's, the explorers' proofs `bun run check:impact`'s.
@@ -16,7 +16,7 @@ import { dirname, join, relative, resolve } from "node:path";
 import { knownTimes, testFiles, UNKNOWN } from "./test-parts";
 
 const ROOT = resolve(import.meta.dir, "..");
-const BUDGET = 240;
+const BUDGET = 120;
 
 /** The guards: what they read is the repository's text, so any change may break them. */
 export const GUARDS = [

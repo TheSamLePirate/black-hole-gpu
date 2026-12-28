@@ -1862,7 +1862,7 @@ fn fs(in0: VOut, @builtin(front_facing) front: bool) -> @location(0) vec4f {
   let tone = h0.y;
   let seamDepth = clamp(-h0.x / 0.003, 0.0, 1.0);
   var grime = 0.5;
-  if (!HULL_JET) { grime = vnoise(in.q * 1.3) * 0.55 + vnoise(in.q * 6.1) * 0.3 + vnoise(in.q * 23.0) * 0.15; }
+  if (!HULL_JET && !DECK) { grime = vnoise(in.q * 1.3) * 0.55 + vnoise(in.q * 6.1) * 0.3 + vnoise(in.q * 23.0) * 0.15; }
   var albedo = vec3f(S.mat.x) * (0.92 + 0.12 * tone) * (1.0 - 0.22 * grime * grime) * mix(1.0, 0.45, seamDepth * bumpOn);
   var metal = S.mat.y;
   var rough = 0.5 + 0.2 * grime;
@@ -1875,6 +1875,15 @@ fn fs(in0: VOut, @builtin(front_facing) front: bool) -> @location(0) vec4f {
     rough = m.rough;
     coat = m.coat;
     emit = m.emit;
+    // (B7 — PLAN-BEAUTE-BUDGET-CONSTANT, 28 Dec 2026 —: a deck lived in, from what its vertices already hold — their occlusion — and one
+    // noise of ~11 cm: the hollows and the corners dusty, a little warmer, the open faces rubbed smoother in patches. A factor on the
+    // sheet's own colour: a legend and its panel keep their contrast; the screens, the lamps, the lit plates left out)
+    if (DECK && (part <= 123u || part == 125u || part == 130u || part == 133u)) {
+      let worn = vnoise(in.q * 9.0);
+      let hollow = 1.0 - smoothstep(0.15, 0.8, in.ao);
+      albedo *= (0.88 + 0.2 * worn) * mix(vec3f(1.0), vec3f(0.7, 0.63, 0.53), hollow * (0.4 + 0.6 * worn));
+      rough = clamp(rough + 0.42 * (worn - 0.62) + 0.12 * hollow, 0.18, 0.95);
+    }
   } else if (HULL_SHUTTLE) {
     let m = shuttleMat(part, in.uv, duvx, duvy, dpx, dpy, ng, n, in.q, coat, grime, fw);
     albedo = m.albedo;
@@ -2150,7 +2159,7 @@ fn fs(in0: VOut, @builtin(front_facing) front: bool) -> @location(0) vec4f {
   var bay = 1.0;
   if (HULL_SHUTTLE && S.air.w > 0.0 && in.ii == 0u) { bay = 1.0 - 0.985 * S.air.w * bayInside(in.q, in.qn); }
   // (a wheel bay's, a seam's own light back from its paint; the flight deck's softened already)
-  let occD = mix(1.0, sd, dirW) * bay * select(aoBounced(ao, albedo * (1.0 - metal)), vec3f(mix(0.4, 1.0, ao)), deck);
+  let occD = mix(1.0, sd, dirW) * bay * select(aoBounced(ao, albedo * (1.0 - metal)), vec3f(mix(0.17, 1.25, ao * sqrt(sqrt(ao)))), deck);
   let so = clamp(pow(nv + ao, exp2(-16.0 * rough - 1.0)) - 1.0 + ao, 0.0, 1.0); // specular occlusion (Lagarde)
   let occS = so * horizon * horizon * mix(1.0, sd, specW) * bay;
   var E = irradiance(n);
@@ -2266,7 +2275,7 @@ fn fs(in0: VOut, @builtin(front_facing) front: bool) -> @location(0) vec4f {
     if (DECK_SHUTTLE) { lampK = deckLamps(in.q, qn); }
     // (few and small, its windows: by day too, its floods light it)
     let byDay = select(0.15, 0.6, DECK_SHUTTLE);
-    emit += (albedo * (1.0 - metal) + f0 * 0.2) * lampCol * (lampK * S.cab.x * mix(byDay, 1.0, deckNight())) * mix(0.5, 1.0, ao);
+    emit += (albedo * (1.0 - metal) + f0 * 0.2) * lampCol * (lampK * S.cab.x * mix(byDay, 1.0, deckNight())) * mix(0.2, 1.1, ao);
   }
   // (the flown Ranger's lamps: their lenses lit on its hull — their glare is drawn with the flames)
   if (!DECK && in.ii == 0u) {

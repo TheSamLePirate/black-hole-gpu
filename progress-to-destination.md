@@ -30,6 +30,8 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 **Vérifications (28 déc.)** — `main` réparé et en ligne ; les gardes et les tests proches du changement tournent avant chaque push, en 26 s tout compris, et l'explorateur
 le plus long va trois à quatre fois plus vite, sans perdre un état. La suite et cinq décisions pour Sam : [PLAN-VERIFICATION-RAPIDE](docs/PLAN-VERIFICATION-RAPIDE.md).
 
+**[Beauté à budget constant](docs/PLAN-BEAUTE-BUDGET-CONSTANT.md)** — Lumière du jour refaite (B11 à B13) : image plus claire, horizon et nuages sans voile rose, heure bleue. Villes : fenêtres visibles à plus d'un kilomètre, enduits par quartier, rues qui ne sont plus vertes, immeubles reposés au sol, arbres lointains ronds (B5, B9, B14). Rivages et postes de pilotage repris (B6, B7). Coût des passes inchangé sur le mini, vues fixes. Autres prototypes : arbres (B1, B10), sol (B3), nuages (B4), fenêtres de nuit (B8). Vol continu et M1 Max à vérifier.
+
 **Navette spatiale (25 déc., dans `main` depuis le 27 déc.)** — l'orbiteur est dans le jeu et à l'écran-titre : en orbite, soute ouverte ou
 fermée, et il **plane de Mach 2,5 à l'arrêt** avec une aérodynamique tirée des essais en soufflerie de la NASA (Edwards, KSC ; parachute). Elle **revient
 d'orbite toute seule jusqu'à l'arrêt**, ou à la main en suivant l'anneau, par le vrai guidage de rentrée. **Son poste de pilotage est complet** : 872 commandes
@@ -382,6 +384,29 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
   lancés dans ce lot. Le gain sur la durée de la CI se lira sur ses prochains runs.
 - Suite : lots 3 à 8 du plan ; cinq décisions attendent Sam (§5 du plan).
 
+### 2026-12-28 15:40 UTC — « Beauté à budget constant » intégrée à `main` (§8, §19)
+
+- Contribution : les quatre séries du [plan](docs/PLAN-BEAUTE-BUDGET-CONSTANT.md) rejoignent les tons, les matériaux et le Soleil rond d'`agx-materiaux`.
+- Réalisé : fusion d'`origin/main` (jusqu'à 5a78f6f4b) dans `beaute-budget-constant`. Conflits dans la documentation et les relevés seulement ; annexe du pipeline régénérée,
+  journal remis dans l'ordre des dates, explorateur `keys-explore` refait sur le code fusionné.
+- Preuves (kerr-mini M1, code fusionné) : `bun run check`, 6 059 tests unitaires (cinq rouges au premier passage : deux attendaient encore la recette 5 des cellules, corrigés ici ; trois venaient de `main`, corrigés par 5a78f6f4b ; les cinq repassés verts), e2e `beauty-views` (trois vues), `sun-disc`, `buildings`, `cockpit-labels` réussis.
+- Limites : coût des passes non comparé de nouveau après la fusion. Vol continu, M1 Max et HDR toujours à faire. `luxembourg` échoue à l'étape de l'hiver, comme avant ce chantier.
+- Suite : un vol continu mesuré sur les deux machines.
+
+### 2026-12-28 15:00 UTC — Façades, rivages, postes, silhouettes, couleurs de la photo (B5, B6, B7, B9, B14, §§7, 8 et 19)
+
+- Contribution : des villes et des côtes nettement plus lisibles à basse altitude, sans passe, texture ni liaison nouvelle. Le couchant doré est gardé (choix de Sam).
+- Réalisé : façades filtrées au lieu d'être effacées au loin (`trace.wgsl` `buildingLook`) et enduits par quartier (`roofs.ts`) ; couleurs de l'orthophoto calées sur les seuls
+  feuillages (`tile-decode.ts`) ; bâtiments proches reposés quand le relief se précise (`near-meshes.ts` `settle`) ; fond marin lu dans la photo (`seaShade`) ; creux et usure
+  des quatre postes (`ship.wgsl`) ; arbres lointains au contour de leur houppier (`scenery-raster.ts`), ce qui ferme la partie « losanges » de `KLAX-ARBRES-HERBE`.
+- Preuves (kerr-mini M1) : [planche](docs/progress/beaute-budget-constant/facades-rivages-postes-2026-12-28.jpg), `beauty-views` et `beauty-cockpits`, 120 shaders sur 120, 379 tests unitaires. `check:impact` : aucun explorateur ne garde ces fichiers.
+  Coût mesuré sur cinq vues, au niveau de la référence. E2E réussis : `buildings`, `j8-near-cells`, `city-shadows`, `cockpit-labels`, `forest-impostors`. `ortho` a échoué une fois
+  (niveau 16 au lieu de 17, 1 636 tuiles à télécharger) puis réussi. `luxembourg` échoue à l'étape de l'hiver (« Timeout waiting for forest-summer », 23 orthophotos en attente),
+  **à l'identique sur ec51421ce** : non lié à ce lot, non corrigé.
+- Limites : les cellules de bâtiments préparées sont refaites une fois (`MESH_RECIPE` 6), zones hors ligne comprises, durée non mesurée. Décodage d'une orthophoto 20 % plus long, dans son worker.
+  États-Unis non repris. Effet modeste dans la navette et les hélicoptères. Non vu : M1 Max, HDR, vol continu, pluie, KLAX.
+- Suite : un vol continu mesuré sur les deux machines, puis la fusion d'`agx-materiaux` si Sam la demande.
+
 ### 2026-12-28 12:44 UTC — `agx-materiaux` intégrée à `main` : tons, matériaux, Soleil rond, sol lisse (§8, §19)
 
 - Contribution à la destination : les cinq lots d'image de la branche rejoignent le jeu commun, avec les corrections de nuit, de plasma et de caméra faites pendant le film ATLANTIS.
@@ -457,6 +482,16 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 - Limites / transitions restantes : le pas de tir est à 50 images/s à froid, 30 une fois la puce vraiment chaude ; la navette et le pas n'y pèsent que 2,2 ms sur 25,4, le décor
   5,7, le sol et la mer l'essentiel : c'est le chantier du sol (§8), pas celui de la navette. kerr-mini non remesuré (la règle ne vaut que pour une limite à 60).
 
+### 2026-12-28 00:06 UTC — La lumière du jour : exposition, ozone, balance des blancs (B11 à B13, §§7, 8 et 19)
+
+- Contribution : une image de jour lumineuse et juste, sans passe, texture ni liaison nouvelle.
+- Réalisé : +0,8 EV de jour sous « AgX punchy », +0,5 en HDR (`space-eye.ts` `dayRaise`) ; ozone en couche de 10 à 40 km et coefficients de l'air tirés du spectre
+  (`earth-air.ts`, `trace.wgsl`) ; balance D55 à 60 % du profil Caméra (`display.wgsl`). Essayé et retiré : aérosols colorés, sans effet visible.
+- Preuves (kerr-mini M1) : [planche](docs/progress/beaute-budget-constant/lumiere-du-jour-2026-12-28.jpg), sonde `day-exposure` 8 vues sur 8, `twilight-sky` (×0,99 de la référence à −6,6°)
+  et `air-tlut-read` réussis, 120 shaders sur 120, test spectral, budgets des noyaux. A B B A : aucune passe ne se sépare du bruit, 1 à 2 % non exclus.
+- Limites : non vu sur M1 Max, en HDR, en vol continu ni sous la pluie. Les seuils de luminance des anciens e2e de jour n'ont pas été repassés.
+- Suite : le choix de Sam sur le couchant (doré comme le calcul, ou plus orange), puis un vol mesuré sur les deux machines.
+
 ### 2026-12-28 00:05 UTC — F-35 : le puits de la soufflante ne sort plus du fuselage ; plan navette et hélicoptères terminé (§19)
 
 - Contribution à la destination : des appareils justes de près (§19).
@@ -506,6 +541,28 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 - Limites / transitions restantes : vus d'orbite la nuit, les petits nuages font un grain gris (`docs/PROBLEMES-A-REGLER.md`) ; elle se pose sur la première piste possible.
 - Suite : les domaines de mutation encore sous 90 % (appareils, combat, salons).
 
+### 2026-12-27 22:15 UTC — B3, B4, B8, B10 en prototype ; B2 essayé et retiré (§§7, 8 et 19)
+
+- Contribution : une image plus riche avec les mêmes passes, les mêmes lectures de texture et les mêmes formats GPU.
+- Réalisé : sol (`groundDetail`, trois échelles différenciées, pentes tournées avec leur motif, bouclage à 4 096 m) ; volumes de cumulus et d'enclumes (`noise3d.ts`,
+  bourgeons secondaires, même base) ; fenêtres de nuit groupées par logement ou bureau (`buildingLook`) ; atlas des arbres filtrés en normales cartésiennes prémultipliées.
+  B2 (vernis de l'A320) retiré : effet trop discret pour 0,27 à 0,55 ms de plus.
+- Preuves (kerr-mini M1) : 329 tests unitaires des fichiers touchés, tsc, Biome, 120 shaders sur 120, inventaire du pipeline. E2E `j9-reference` (Maures, 34 contrôles),
+  `tree-impostors`, `detail-scans`, `cloud-forms` (quatre vues, avant et après) réussis.
+- Limites : une seule paire par vue, aucun gain ni perte de cadence établi. Passe des nuages 7,49 → 7,85 ms (tours), 4,40 → 3,91 (nappe), 5,38 → 5,06 (dedans), 6,41 → 6,47 (couchant) ;
+  leur carte d'ombre 2,78 → 4,51 ms sur les tours, à refaire. Effet visible mais modéré sur les nuages, à peine perceptible sur la forêt vue du sol.
+- Suite : l'exposition de jour (B11), dont l'effet attendu sur toute l'image est plus grand, puis les A/B alternés.
+
+### 2026-12-27 21:46 UTC — B1, visibilité du ciel dans la couronne (§§7, 8 et 19)
+
+- Prototype sur 02845d3e0. `scripts/tree-sky.ts` et `build-tree-assets.ts` préparent les douze modèles et leurs deux niveaux,
+  dont `tree-model.ts` partage la teinte avec les imposteurs. Format GPU inchangé. Ancien binaire remplacé sur la branche.
+- Premier témoin en défaut sur les palmiers, corrigé en recentrant les deux groupes de feuilles. Huit tests unitaires
+  (modèles et assets), génération identique octet par octet. Sur le mini M1 le 27 déc., `j9-models` (214335)
+  et `tree-impostors` (214153) en référence, puis les deux (214501) après correction, réussis. Effet discret sur le feuillu isolé.
+- [Plan B1](docs/PLAN-BEAUTE-BUDGET-CONSTANT.md) : vérifier la lisière en vol et le coût total, y compris le chargement
+  de la table embarquée. Aucun vol, A/A de cadence, essai sur M1 Max ni suite complète. Aucun gain de performance établi.
+
 ### 2026-12-27 21:45 UTC — Le bras et Hubble : la main dégagée avant tout mouvement ; la CI de N35 réparée (§7, §19)
 
 - Contribution à la destination : une mécanique qui tient quand le joueur et le programme se passent la main (§19) ; `main` déployable.
@@ -518,6 +575,12 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 - Preuves : `tests/shuttle-auto.test.ts` (le passage de main rejoué), `tests/shuttle-auto-stages.test.ts`, `shuttle-arm-explore` ; e2e `shuttle-auto` 3 sur 3 (M1 Max), les
   jets vus sur l'image.
 - Suite : les domaines de mutation encore sous 90 % (appareils, combat, salons).
+
+### 2026-12-27 21:40 UTC — Beauté à budget constant (§§8 et 19)
+
+- Documenté sur la base de `66c4c6487` dans le [plan](docs/PLAN-BEAUTE-BUDGET-CONSTANT.md) et la carte des docs. Dix pistes, scènes de contrôle et critères de livraison.
+- Aucun changement du rendu, aucun test, E2E ou benchmark. Qualité et coût restent à établir. Suite proposée, vérifier les lecteurs des attributs des arbres avant le prototype B1.
+
 
 ### 2026-12-27 21:22 UTC — AgX raccordé dans le jeu ; piste qui renvoie les phares, reflets, creux et métaux (§8, §19)
 

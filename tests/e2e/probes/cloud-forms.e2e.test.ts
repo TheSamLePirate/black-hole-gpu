@@ -1,3 +1,4 @@
+import { VESSELS } from "../../../src/vessels";
 import { cloudEdgeStats } from "../lib/cloud-stability";
 import { FORM_Z, FORM_COUNT, FORM_LEVELS } from "../../../src/noise3d";
 import { afterAll, expect, test } from "bun:test";
@@ -181,8 +182,15 @@ test.skipIf(!E2E)(
           if (scene === "towers" || scene === "inside") for (const detail of CLOUD_DETAILS) variants.push(["auto", detail]);
         }
         await app.scenario(scene);
+        // A frozen camera can still be on the previous mount. Settle the actual seat,
+        // then place again so the easing time never changes the weather sample.
+        const seated = `__bh.settings.shipMount==="cockpit" && __bh.renderer.shipPose?.eye.every((v,i)=>Math.abs(v-${JSON.stringify(VESSELS.f35.mounts.cockpit.eye)}[i])<0.03)`;
         await app.js(
-          `(()=>{__bh.freeze(false);__bh.game.setDate("${iso}");__bh.game.set("weather","${wx}");__bh.game.set("earthClouds",1);__bh.game.flyAt(42.8,5.9,${alt},270,140);__bh.settings.shipMount="cockpit";document.body.classList.add("hide-ui");__bh.freeze(true);return 1})()`,
+          `(()=>{__bh.freeze(false);__bh.game.setDate("${iso}");__bh.game.set("weather","${wx}");__bh.game.set("earthClouds",1);__bh.game.flyAt(42.8,5.9,${alt},270,140);__bh.settings.shipMount="cockpit";document.body.classList.add("hide-ui");__bh.refresh();__bh.camera.viewReset();__bh.settings.shipMount="cockpit";return 1})()`,
+        );
+        await app.waitFor(seated, 90000);
+        await app.js(
+          `(()=>{__bh.freeze(true);__bh.game.flyAt(42.8,5.9,${alt},270,140);__bh.settings.shipMount="cockpit";__bh.touch();return 1})()`,
         );
         await app.settled(300000);
         await app.js(`(()=>{__bh.settings.shipMount="cockpit";__bh.camera.setLook(0,${pitch});__bh.game.setDate("${iso}");return 1})()`);
@@ -198,6 +206,7 @@ test.skipIf(!E2E)(
  r.prof.enabled=true;r.prof.reset();const start=performance.now();while(performance.now()-start<1800)await f();
  const rows=r.prof.table();const get=(label)=>rows.filter(p=>p.label===label).reduce((s,p)=>s+p.ms,0);
  r.prof.enabled=false;return {clouds:get("clouds (half)"),history:get("clouds' history"),shadow:get("clouds' shadow map"),light:get("clouds' light volume"),autoEV:r.autoEV,gpu:r.prof.frameMs,gpuErrors:r.gpuErrors,form:__bh.settings.cloudForm,detail:__bh.settings.cloudDetail,size:r.size,amortized:r.cloudAmortizedNow,mount:__bh.settings.shipMount}})()`);
+          expect(await app.js<boolean>(seated)).toBe(true);
           results[key] = m;
           console.log(key, JSON.stringify(m));
           await app.shot(`${OUT}/${key}.png`);

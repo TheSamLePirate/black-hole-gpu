@@ -58,6 +58,31 @@ test("the orthophotos' colours: the survey's brightness brought to the Earth's, 
   expect(orthoColour(0, 0, 0)).toEqual([0, 0, 0]);
 });
 
+// (B14, 28 Dec 2026: the promenade of Nice, Paris's streets drawn as lawns)
+test("the leaves' gains on the leaves alone: a street stays grey, a lagoon turquoise, a tile roof red, a wood green", () => {
+  const spread = (c: number[]) => Math.max(...c) - Math.min(...c);
+  for (const v of [60, 90, 120, 150, 180]) {
+    expect(spread(orthoColour(v, v, v))).toBeLessThanOrEqual(2);
+    // (a shadow in a street, bluish: never turned green)
+    const s = orthoColour(v - 8, v, v + 8);
+    expect(s[2]).toBeGreaterThanOrEqual(s[1]);
+  }
+  const lagoon = orthoColour(90, 150, 155);
+  expect(lagoon[2]).toBeGreaterThanOrEqual(lagoon[1]);
+  const roof = orthoColour(165, 115, 100);
+  expect(roof[0]).toBeGreaterThan(roof[1] * 1.3);
+  const wood = orthoColour(62, 78, 58);
+  expect(wood[1]).toBeGreaterThan(wood[0] * 1.2);
+  expect(wood[1]).toBeGreaterThan(wood[2] * 1.4);
+  // (no step along a hue: from the grey to the leaf by single levels, no channel jumps)
+  let was = orthoColour(80, 90, 90);
+  for (let b = 89; b >= 50; b--) {
+    const c = orthoColour(80, 90, b);
+    for (let k = 0; k < 3; k++) expect(Math.abs(c[k]! - was[k]!)).toBeLessThanOrEqual(5);
+    was = c;
+  }
+});
+
 test("the orthophotos out of the relief's texture (T9a: their own filtered texture), its stub and reader", () => {
   // (the relief's layers alone: one a level at the normal reach, the 2048² layers whole)
   expect(tileLayout(1024, Array(LEVELS).fill(1024)).layers).toBe(LEVELS);

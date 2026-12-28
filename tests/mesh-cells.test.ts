@@ -68,8 +68,8 @@ test("Pomier: the passage under the buildings found from OpenStreetMap's tunnel,
   // (the neighbour cell, IGN 15/16761/11885 of the same day, under the same z 14 tile: the old village's five other passages)
   const east = await Bun.file(new URL("./fixtures/bdtopo/15-16761-11885.pbf", import.meta.url)).bytes();
   expect(prepareMeshCell(east, x + 1, y, () => 0, undefined, tunnels).stats.passages).toBe(5);
-  expect(meshCacheUrl("https://x", x, y, 1, false)).toEndWith("&r=5");
-  expect(meshCacheUrl("https://x", x + 1, y, 1, false)).toEndWith("&r=5");
+  expect(meshCacheUrl("https://x", x, y, 1, false)).toEndWith("&r=6");
+  expect(meshCacheUrl("https://x", x + 1, y, 1, false)).toEndWith("&r=6");
 });
 
 // IGN BD TOPO, Géoplateforme 15/16599/11272, 2026-12-19, Licence Ouverte 2.0; the street-level tunnels of OpenMapTiles (OpenFreeMap)
@@ -146,7 +146,7 @@ test("the bytes: written and read back — header, identity by rank, vertices, i
   expect(readMeshBuilding(buf, 2)).toMatchObject({ firstRecord: 6, records: 1, firstTriangle: 3, triangles: 1, firstVertex: 7 });
   // (another format, a cut buffer: not a mesh cell)
   expect(readMeshHeader(buf.slice(0, buf.byteLength - 4))).toBeNull();
-  expect(meshCacheUrl("https://x", 7, 9, 20260301, true)).toBe("https://x/__mesh/1/15/7/9.kmc?g=20260301&c=1&r=5");
+  expect(meshCacheUrl("https://x", 7, 9, 20260301, true)).toBe("https://x/__mesh/1/15/7/9.kmc?g=20260301&c=1&r=6");
 });
 
 test("a real tile (Hyères, 250 buildings): J8-2's buildings in J8-2's order, every one planned, its triangles on its leaves", () => {

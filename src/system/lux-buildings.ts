@@ -600,7 +600,17 @@ export function buildLuxMeshCell(
         const plans = planBuilding(input, 24);
         if (plans.length) {
           const meshes = partMeshes(a, plans, -SKIRT_M, 0).map((m) => (m.triangles.length ? m : undefined));
-          const leaves = buildingLeaves({ plans, a, region, seed: s, floor: 0, bottom: -SKIRT_M, mesh: meshes, stacks: () => true });
+          const leaves = buildingLeaves({
+            plans,
+            a,
+            region,
+            seed: s,
+            at: [g.lat, g.lon],
+            floor: 0,
+            bottom: -SKIRT_M,
+            mesh: meshes,
+            stacks: () => true,
+          });
           for (const l of leaves.prims) out.leaves.push(l.data);
           for (const [k, m] of meshes.entries()) {
             if (m) {

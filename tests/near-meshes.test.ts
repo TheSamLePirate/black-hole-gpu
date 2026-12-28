@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { CellSource } from "../src/system/building-cells";
+import { CellSource, cellOrigin, cellOf } from "../src/system/building-cells";
 import { encodeMeshCell } from "../src/system/mesh-cells";
 import {
   cellContact,
@@ -12,6 +12,7 @@ import {
   nearCellArrays,
   nearCellRecords,
   nearRegionLayout,
+  NearMeshes,
 } from "../src/system/near-meshes";
 import { NEAR_REC_BLOCK, NEAR_VERT_BLOCK } from "../src/system/scenery-raster";
 
@@ -204,4 +205,69 @@ test("facade floors start above the full cell skirt, preserving the one metre sk
   expect(rec[0]).toBe(101);
   rec[23] = 0;
   expect(floors(rec)).toEqual([102, 109]);
+});
+
+// (28 Dec 2026: the boulevard Haussmann's blocks hung over the street — their cell in before the survey, its ground read once)
+test("a cell put on a coarse relief is put again once the relief under it is the finer one, and left alone after", () => {
+  const c = cellOf(48.8716, 2.3368),
+    at = cellOrigin(c.x, c.y);
+  const buf = encodeMeshCell(
+    { source: CellSource.BdTopo, z: 15, x: c.x, y: c.y, flags: 0, generation: 7, originLat: at.lat, originLon: at.lon },
+    [{ leaves: [[1, 2, 3, 4]], parts: [{ leaf: 0, ...square(0, -3, 12) }], flags: 0, foot: Number.NaN }],
+  );
+  const uploads: number[] = [];
+  let cleared = 0;
+  const raster = {
+    nearReady: true,
+    nearOn: false,
+    nearFrame: () => {},
+    nearClear: () => void cleared++,
+    nearUpload: (_v: number[], pos: Float32Array) => void uploads.push(pos[2]!),
+  };
+  let deliver: ((p: unknown) => void) | null = null;
+  const done = new Set<string>();
+  const pool = {
+    listen: (f: (p: unknown) => void) => ((deliver = f), () => {}),
+    want: (list: { x: number; y: number }[]) => {
+      for (const w of list)
+        if (w.x === c.x && w.y === c.y && !done.has("in")) {
+          done.add("in");
+          deliver!({ x: w.x, y: w.y, buf });
+        }
+    },
+    forget: (x: number, y: number) => void (x === c.x && y === c.y && done.delete("in")),
+  };
+  const near = new NearMeshes(raster as never, () => pool as never);
+  // (the raster ready from the start: its listener set by hand, as nearInit's callback does)
+  pool.listen((p) => (near as unknown as { put(p: unknown): void }).put(p));
+  let ground = 86;
+  near.groundAt = () => ground;
+  const eye = { lat: at.lat, lon: at.lon, heading: 0, speed: 0, halfFov: 0.8 };
+  let t = 0;
+  const frames = (n: number) => {
+    for (let k = 0; k < n; k++) near.update(eye, at, (t += 100));
+  };
+  frames(20);
+  expect(uploads).toEqual([83]);
+  // (a tenth of a metre: nothing)
+  ground = 85.9;
+  frames(60);
+  expect(uploads.length).toBe(1);
+  // (the survey in: three metres lower)
+  ground = 82.8;
+  frames(60);
+  expect(uploads.length).toBe(2);
+  expect(uploads[1]).toBeCloseTo(79.8, 3);
+  expect(cleared).toBe(1);
+  frames(100);
+  expect(uploads.length).toBe(2);
+  expect(near.residentKeys().size).toBe(1);
+  // (in a fast flight a metre is left alone, five are not)
+  eye.speed = 150;
+  ground = 81.8;
+  frames(100);
+  expect(uploads.length).toBe(2);
+  ground = 77;
+  frames(100);
+  expect(uploads.length).toBe(3);
 });

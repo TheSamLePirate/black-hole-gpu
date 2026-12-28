@@ -65,7 +65,7 @@ ni une mise en ligne. Leur verdict n'est enregistré nulle part.
 
 | Changement | Avant | Après (M1 Max) |
 |---|---|---|
-| `scripts/push-tests.ts` : 20 gardes et les tests les plus proches du changement, dans le mode de la CI | rien | 12 à 18 s |
+| `scripts/push-tests.ts` : 20 gardes et les tests les plus proches du changement (120 s de CI au plus), dans le mode de la CI | rien | 12 à 18 s |
 | `kernel-budget` : chaque noyau modélisé une fois, mêmes 299 tests, mêmes tailles | 93,5 s | 5,6 s |
 | `check-repo-size` : un seul git pour les 2 892 pointeurs LFS | 71 s | 6,6 s |
 | `check-wgsl` : des shaders identiques déjà compilés par ce Chrome | 8,4 s, plus l'attente du verrou | 1,0 s |
@@ -77,6 +77,8 @@ ni une mise en ligne. Leur verdict n'est enregistré nulle part.
 - Une garde interdit l'`await` au niveau d'un module qu'un test importe.
 - **Rejoué sur l'historique** : sur les 93 runs qui ont introduit un test rouge, 41 auraient été arrêtés avant le push (31 entièrement), plus les 18
   du format Biome. Les autres venaient des explorateurs, de tests longs ou de la machine de la CI.
+- **La table des durées** (`test-times.json`) doit suivre les tests neufs : `shuttle-auto` (375 s en CI) n'y était pas, il a pesé 125 s dans un hook et
+  déséquilibré les huit machines. Relue le 28 déc. (`bun scripts/test-parts.ts --learn <dossier>`) ; à automatiser avec le lot 4.
 - Témoins : le défaut du 28 déc. remis en place est refusé ; le bon commit passe.
 
 **Lot 2 — les explorateurs remettent leur monde en place** (`tests/verify/snapshot.ts`, option `held` d'un explorateur)

@@ -311,6 +311,10 @@ LAX. **Causes non établies** : (1) les arbres posés sur une herbe d'aérodrome
 aérodrome, « ce n'est pas un revêtement ») depuis une couverture qui y voit des arbres ; (2) les houppiers sans tronc, comme les
 copies en chevrons de Toulon-Hyères réglées le 3 décembre, mais hors de France. Piste : quelle source pose ces arbres à LAX (cellule,
 couverture WorldCover, Overture), puis écarter l'herbe des aérodromes. Le film pose maintenant sa caméra à 70 m de l'axe.
+**28 décembre 2026, les losanges : cause trouvée et corrigée** (branche `beaute-budget-constant`, B9). Les arbres lointains sont dessinés par un
+octaèdre plus large que leur houppier. Dans la marge, l'ombrage ne trouvait pas l'arbre et peignait le sol : un losange d'herbe devant
+ce qui se trouvait derrière. Le volume est maintenant coupé au houppier. Vu à Paris et à Lyon, **pas revérifié à KLAX**. La cause (1), des arbres
+posés sur l'herbe d'un aérodrome, reste ouverte.
 
 ## Des refuges flottent au-dessus de la plaine, vus près du cratère du Fuji (relevé le 3 décembre 2026, e2e `promo-world` run 1, kerr-mini)
 

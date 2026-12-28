@@ -1,7 +1,7 @@
 // Q7 L8 / VIPER B3 — the ground's detail scans (docs/progress/refraction-horizons/Q7.md, "L8"): five CC0 materials (ambientCG:
 // grass, soil, gravel, rock, asphalt — scripts/build-detail-scans.py → assets/detail/<name>.ktx2) in one texture array, 512²,
 // mip-mapped, linear: R the luminance's ratio to the scan's mean (halved), G B its normal's x and y. shadeLite multiplies the
-// ground's albedo — the photograph's, its hue and mean kept — by the ratio at three scales (4 m, 32 m, 512 m, each turned), faded
+// ground's albedo — the photograph's, its hue and mean kept — by the ratio at three scales (4 m, ~32 m, ~538 m, last two rotated), faded
 // out as the pixel's footprint passes its texels, and tilts its normal by the scan's; the material by the photograph's colour (or
 // a road's). Bound where the device takes one more sampled texture; drawn once every layer is in (P.scenery[6].z).
 
@@ -29,7 +29,7 @@ const URLS: Record<(typeof DETAIL_MATERIALS)[number], string> = {
   asphalt: asphaltUrl,
 };
 export const DETAIL_SIDE = 512;
-/** the world coordinates' period [m] the scales divide (4, 32, 512): the scenery frame's origin taken modulo it */
+/** the world coordinates' period [m] (integer UV turns on both axes in groundDetail): the scenery frame's origin taken modulo it */
 export const DETAIL_PERIOD = 4096;
 
 const LEVELS = Math.log2(DETAIL_SIDE) + 1;
