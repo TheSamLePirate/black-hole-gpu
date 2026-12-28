@@ -9,6 +9,7 @@ import type { Card } from "../draw/gauges";
 import type { Pen, Rect } from "../draw/kit";
 import type { Scene } from "../draw/scene";
 import { L } from "../lang";
+import { stepWhileHeld } from "../press";
 import type { CrewView } from "../profile";
 import type { StationId } from "../station";
 
@@ -111,16 +112,7 @@ export function knob(
     b.dataset.act = o.act;
     b.id = `${o.id}-${dir > 0 ? "inc" : "dec"}`;
     b.setAttribute("aria-label", `${o.title} ${label}`);
-    let again: ReturnType<typeof setInterval> | undefined;
-    const stop = () => clearInterval(again);
-    b.addEventListener("pointerdown", (e) => {
-      e.preventDefault();
-      let n = 0;
-      turn(dir, false);
-      stop();
-      again = setInterval(() => turn(dir, ++n > 8), 140);
-    });
-    for (const ev of ["pointerup", "pointercancel", "pointerleave", "blur"]) b.addEventListener(ev, stop);
+    stepWhileHeld(b, (n) => turn(dir, n > 8));
     b.addEventListener("keydown", (e) => {
       if (e.key !== "Enter" && e.key !== " ") return;
       e.preventDefault();

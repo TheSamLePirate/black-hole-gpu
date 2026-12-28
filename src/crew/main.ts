@@ -13,6 +13,7 @@ import { CrewModel, METRICS, relative, valueText } from "./model";
 import { unitsOf } from "./units";
 import { wgs84Inverse } from "../system/ellipsoid";
 import { CrewRadio } from "./radio";
+import { PressGate, stepWhileHeld } from "./press";
 import { bindTalk } from "./ptt";
 import { CrewViews, viewName, type CrewView } from "./views";
 import { dur } from "./draw/kit";
@@ -36,6 +37,8 @@ import type { Args } from "../ai/tool-schema";
 import { applyStatic, L, lang, locale, Lp, onLang, setLang } from "./lang";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+/** nothing is drawn again under a finger: put off until its click is given (press.ts) */
+const press = new PressGate(() => refresh(), document);
 const button = (text: string, action: () => void, id?: string) => {
   const b = document.createElement("button");
   b.type = "button";
@@ -1095,19 +1098,7 @@ function selector(key: "alt" | "hdg" | "spd", title: string) {
     b.type = "button";
     b.dataset.act = "ap.set";
     b.setAttribute("aria-label", label);
-    let timer: ReturnType<typeof setInterval> | undefined;
-    let n = 0;
-    const stop = () => {
-      clearInterval(timer);
-      timer = undefined;
-    };
-    b.addEventListener("pointerdown", (e) => {
-      e.preventDefault();
-      n = 0;
-      turn(dir, false);
-      timer = setInterval(() => turn(dir, ++n > 8), 140);
-    });
-    for (const ev of ["pointerup", "pointercancel", "pointerleave", "blur"]) b.addEventListener(ev, stop);
+    stepWhileHeld(b, (n) => turn(dir, n > 8));
     b.addEventListener("keydown", (e) => {
       if (e.key === "Enter" || e.key === " ") {
         e.preventDefault();
@@ -1642,16 +1633,7 @@ function buildFcu(app: HTMLElement, go: HTMLElement, rel: HTMLElement) {
       b.dataset.act = "ap.fcu";
       b.id = `fcu-${key}-${dir > 0 ? "inc" : "dec"}`;
       b.setAttribute("aria-label", `${key.toUpperCase()} ${dir > 0 ? "+" : "−"}`);
-      let timer: ReturnType<typeof setInterval> | undefined;
-      let n = 0;
-      const stop = () => clearInterval(timer);
-      b.addEventListener("pointerdown", (e) => {
-        e.preventDefault();
-        n = 0;
-        step(dir);
-        timer = setInterval(() => step(dir * (++n > 8 ? 10 : 1)), 140);
-      });
-      for (const ev of ["pointerup", "pointercancel", "pointerleave", "blur"]) b.addEventListener(ev, stop);
+      stepWhileHeld(b, (n) => step(dir * (n > 8 ? 10 : 1)));
       b.addEventListener("keydown", (e) => {
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
@@ -2444,6 +2426,7 @@ function autoButton() {
 }
 
 function refresh() {
+  if (press.holds()) return;
   deck.sync();
   const room = net.room,
     crafts = model.crafts(),

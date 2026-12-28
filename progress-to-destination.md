@@ -23789,3 +23789,14 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
   jour pendant qu'une tablette est ouverte), MacBook Pro M1 Max, commit a321eef23 ; captures regardées.
 - **Limites** : coût en images par seconde non mesuré ; pas essayé sur un iPad ni un vrai téléphone.
 - **Suite** : L3, la navette.
+
+### 2026-12-28 18:37 UTC — Crew : un appui, un ordre, même sur une page lente (`fix/crew-press`)
+
+- **Contribution à la destination** (§19 expérience, réponse des commandes) : deux défauts d'une tablette lente corrigés, présents depuis
+  CK2 et CK3 (2 déc.), vus par `crew-fcu-plan` et `crew-ecam-fire` sur kerr-mini.
+- **Réalisé** ([src/crew/press.ts](src/crew/press.ts)) :
+  - la console ne se redessine plus sous le doigt : le bouton « FAIRE » de l'ECAM était remplacé pendant l'appui, et l'ordre perdu ;
+  - un bouton tenu répète après 0,4 s, et une répétition en retard laisse d'abord lire le relâchement : trois crans d'altitude en
+    faisaient quatre ;
+  - le banc ([tests/e2e/lib/crew.ts](tests/e2e/lib/crew.ts)) n'accepte plus la réponse de l'ordre d'avant pour celle d'un appui perdu.
+- **État de preuve** : [tests/crew-press.test.ts](tests/crew-press.test.ts), 4 tests ; l'ancien comportement remis, deux échouent.

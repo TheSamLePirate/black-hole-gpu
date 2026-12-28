@@ -69,21 +69,32 @@ export class CrewFrame {
     await this.app.mouse("up", r.x, r.y);
     await Bun.sleep(120);
   }
+  /** its order's answer: the journal's new line — never the one before the press (28 Dec 2026: a press lost read as the last order's ✓) */
+  private async answered(selector: string, press: () => Promise<void>) {
+    await this.app.js(
+      `(() => { const w = document.querySelector('#${this.id}').contentWindow; w.__before = w.__crew.actions.board[0]; return 1; })()`,
+    );
+    await press();
+    try {
+      await this.app.waitFor(`!${this.w("__crew.actions.busy")} && ${this.w("__crew.actions.board[0]")} !== ${this.w("__before")}`, 8000);
+    } catch {
+      throw new Error(`${selector}: pressed, and no answer came (the press lost, the control closed, or the pilot silent)`);
+    }
+    return this.app.js<{ ok: boolean; what: string; msg: string }>(this.w("__crew.actions.board[0]"));
+  }
   /** an ordering control clicked, its answer waited for; the journal's newest line */
   async order(selector: string) {
-    await this.click(selector);
-    await this.app.waitFor(`!${this.w("__crew.actions.busy")}`, 8000);
-    return this.app.js<{ ok: boolean; what: string; msg: string }>(this.w("__crew.actions.board[0]"));
+    return this.answered(selector, () => this.click(selector));
   }
   /** a button that must be held, held `ms`; its answer waited for, as order() */
   async held(selector: string, ms = 900) {
-    const { x, y } = await this.hit(selector);
-    await this.app.mouse("move", x, y);
-    await this.app.mouse("down", x, y);
-    await Bun.sleep(ms);
-    await this.app.mouse("up", x, y);
-    await this.app.waitFor(`!${this.w("__crew.actions.busy")}`, 8000);
-    return this.app.js<{ ok: boolean; what: string; msg: string }>(this.w("__crew.actions.board[0]"));
+    return this.answered(selector, async () => {
+      const { x, y } = await this.hit(selector);
+      await this.app.mouse("move", x, y);
+      await this.app.mouse("down", x, y);
+      await Bun.sleep(ms);
+      await this.app.mouse("up", x, y);
+    });
   }
   /** a popover (<details>) of the console opened by its summary, if closed */
   async openPop(inside: string) {
