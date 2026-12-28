@@ -29,7 +29,14 @@ const willArm = (c: CameraController) => {
 
 export const LOCAL_RUN: Record<keyof typeof LOCAL_ACTS, (a: Args, x: ExecCtx) => unknown | Promise<unknown>> = {
   "dr.arm": (a, x) => ask(x, { action: "arm", on: a.on }, (_d, c) => (a.on ? willArm(c) : !c.droneRun!.radio.switches.arm)),
-  "dr.mode": (a, x) => ask(x, { action: "mode", mode: a.mode }, (d) => (d.photo ? d.photo.mode : d.mode) === a.mode),
+  "dr.mode": (a, x) =>
+    // (the demonstration has the switches: set back by it at the next frame)
+    stateOf(x.camera)?.race?.demo
+      ? {
+          ok: false,
+          note: x.lang === "fr" ? "La démonstration tient le mode : l’arrêter d’abord" : "The demonstration holds the mode: stop it first",
+        }
+      : ask(x, { action: "mode", mode: a.mode }, (d) => (d.photo ? d.photo.mode : d.mode) === a.mode),
   "dr.hold": (a, x) => ask(x, { action: "althold", on: a.on }, (d) => d.altHold?.switch === a.on),
   "dr.turtle": (a, x) => ask(x, { action: "turtle", on: a.on }, (_d, c) => !!c.droneRun?.radio.switches.crashflip === a.on),
   "dr.gimbal": (a, x) => ask(x, { action: "gimbal", deg: a.deg }, (d) => !!d.photo && Math.abs(d.photo.gimbalDeg - Number(a.deg)) < 1),

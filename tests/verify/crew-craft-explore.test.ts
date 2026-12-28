@@ -44,12 +44,16 @@ interface W {
   fly(s: number): void;
   order: ReturnType<typeof console_>["order"];
   ack: CrewAck | null;
+  /** the last button was there to press */
+  pressed: boolean;
   buttons: Map<string, Pressed>;
   snap: InstrumentSnapshot;
 }
 interface Scene {
   id: string;
   part: PartId;
+  /** presses in a row (1: each button from the scene's start) */
+  deep?: number;
   setup(): { c: Run["c"]; fly(s: number): void; host?: Record<string, unknown> };
 }
 const EDW = [34.905, -117.884] as const;
@@ -110,10 +114,10 @@ const SCENES: readonly Scene[] = [
       return { ...run, fly: (s) => paced(s, step) };
     },
   },
-  { id: "drone-fpv", part: "drone", setup: drone() },
-  { id: "drone-photo", part: "drone", setup: drone("photo-250") },
-  { id: "drone-race", part: "drone", setup: drone(undefined, (d) => void d.race(DRONE_COURSES[0]!.id)) },
-  { id: "drone-lesson", part: "drone", setup: drone(undefined, (d) => void d.lesson("hover")) },
+  { id: "drone-fpv", deep: 2, part: "drone", setup: drone() },
+  { id: "drone-photo", deep: 2, part: "drone", setup: drone("photo-250") },
+  { id: "drone-race", deep: 2, part: "drone", setup: drone(undefined, (d) => void d.race(DRONE_COURSES[0]!.id)) },
+  { id: "drone-lesson", deep: 2, part: "drone", setup: drone(undefined, (d) => void d.lesson("hover")) },
 ];
 const parts = new Map<PartId, CraftPart>();
 for (const p of Object.keys(PARTS) as PartId[]) parts.set(p, (await PARTS[p]()).part);
@@ -129,7 +133,7 @@ async function world(S: Scene): Promise<W> {
   // (its systems at work: the flight engineer's first round done)
   run.fly(1);
   const k = console_(run.c, run.host ?? {}, { patience: 0, rush: true });
-  const w: W = { c: run.c, fly: run.fly, order: k.order, ack: null, buttons: new Map(), snap: sent(run.c) };
+  const w: W = { c: run.c, fly: run.fly, order: k.order, ack: null, pressed: false, buttons: new Map(), snap: sent(run.c) };
   for (const b of buttons(S, w)) w.buttons.set(b.id, b);
   return w;
 }
@@ -160,8 +164,12 @@ function spec(S: Scene, ids: readonly string[], J: Judge = {}): Omit<ExploreSpec
         run: async (w) => {
           const b = w.buttons.get(id);
           w.ack = null;
+          w.pressed = false;
           craft.was = fleet.active;
-          if (b) w.ack = await w.order(b.act, b.args);
+          // (a finger presses what is shown now: a button hidden since is out of its reach)
+          if (!b || !buttons(S, w).some((x) => x.id === id)) return;
+          w.pressed = true;
+          w.ack = await w.order(b.act, b.args);
           if (w.ack?.ok) said.ok.add(id);
           else said.no.set(id, w.ack?.msg ?? "");
         },
@@ -179,7 +187,7 @@ function spec(S: Scene, ids: readonly string[], J: Judge = {}): Omit<ExploreSpec
       const say = (id: string, why: string) => out.push({ id, why });
       const id = action.replace(/:settled$/, "");
       const b = w.buttons.get(id);
-      if (!b) return out;
+      if (!b || (!w.ack && !w.pressed)) return out;
       if (!action.endsWith(":settled")) {
         const dead = (J.dead ?? deadOf)(b, w.c);
         if (dead) say("CREW-7:NO-DEAD-BUTTON", dead);
@@ -222,7 +230,7 @@ describe("every button of every craft's own panels, pressed", () => {
       expect(ids.length).toBeGreaterThan(10);
       said.ok.clear();
       said.no.clear();
-      const r = await exploreAsync({ ...spec(S, ids), depth: DEPTH });
+      const r = await exploreAsync({ ...spec(S, ids), depth: Math.max(DEPTH, S.deep ?? 1) });
       console.log(`  ${S.id}: ${ids.length} buttons, ${said.ok.size} done`);
       if (process.env.EXPLORE_SAID) for (const [id, msg] of said.no) console.log(`    refused ${id}: ${msg}`);
       ok(r);

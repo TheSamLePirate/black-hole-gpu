@@ -104,4 +104,5 @@ de la salle entré comme spectateur ne vole rien, la console ne le suit pas. Un 
   jusqu'à 8 s les listes de l'appareil quitté ; un mot anglais (« asked ») sous le compte suspendu ; des boutons sans objet.
 - **28 déc. 2026, L6 en cours.** L'explorateur `crew-craft-explore` presse chaque bouton des panneaux d'hélicoptère, de navette et de drone
   sur le vrai contrôleur (neuf scènes). Son premier passage vert ne prouvait rien : les ordres partaient trop vite et étaient refusés. Il dit
-  désormais combien sont faits, et exige les trois quarts. Réparé, il a trouvé dix défauts, tous corrigés.
+  désormais combien sont faits, et exige les trois quarts. Réparé, il a trouvé dix défauts ; les drones pressés deux fois de suite, un de plus
+  (un mode « ✓ » que la démonstration reprenait aussitôt). Tous corrigés. 1 600 appuis en 17 s.

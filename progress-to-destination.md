@@ -23851,7 +23851,7 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
   - les leviers de l'A320, les réglages de chaque appareil, une alarme touchée dit pourquoi et quoi faire ;
   - le départ de la console allégé : les vues des vaisseaux et la carte du système sont chargées à la demande.
 - **Preuves en cours** : `crew-craft-explore` presse chaque bouton de ces panneaux sur le vrai contrôleur, témoins compris. Son premier
-  passage vert ne prouvait rien (ordres refusés pour cadence) ; réparé, il a trouvé dix défauts, corrigés.
+  passage vert ne prouvait rien (ordres refusés pour cadence) ; réparé, il a trouvé onze défauts, corrigés ; 1 600 appuis en 17 s (MacBook Pro M1 Max).
 - **Limites** : coût en images par seconde non mesuré ; pas essayé sur un iPad ni un vrai téléphone ; banc de mutation du domaine
   `crew-craft` pas encore passé.
 - **Suite** : L6, la fin des preuves et le bilan.
