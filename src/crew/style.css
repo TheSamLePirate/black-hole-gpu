@@ -292,6 +292,37 @@ h2 {
   background: #ff4d4dcc;
   animation: blink 0.8s steps(2, jump-none) infinite;
 }
+/* (one touched: why, what to do — over the page, under the strip) */
+button.alert {
+  min-height: 34px;
+  cursor: pointer;
+}
+button.alert[aria-expanded="true"] {
+  outline: 2px solid #fff;
+}
+.alert-help {
+  grid-area: alerts;
+  align-self: end;
+  transform: translateY(100%);
+  z-index: 30;
+  margin: 0 14px;
+  padding: 12px 14px;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 12px;
+  font-size: 14px;
+  line-height: 1.4;
+  border: 1px solid var(--amber);
+  border-radius: 0 0 12px 12px;
+  background: #14100af5;
+  box-shadow: 0 12px 30px #000a;
+}
+.alert-help[hidden] {
+  display: none;
+}
+.alert-help b {
+  color: var(--amber);
+}
 @keyframes blink {
   50% {
     background: #ff4d4d33;
@@ -419,6 +450,10 @@ main {
 }
 .view-controls > * {
   flex-shrink: 0;
+}
+/* (more aside: said — main.ts moreAside) */
+.view-controls[data-more] {
+  mask-image: linear-gradient(90deg, #000 calc(100% - 56px), transparent);
 }
 .view-controls button,
 .view-controls select,
@@ -778,12 +813,12 @@ dialog input {
 #notice:empty {
   display: none;
 }
-/* (never over the tiles nor the view's title: over the tabs; on a tablet in the header's room) */
+/* (never over the tiles, the view's title, a selector nor a tab: over the header, where nothing is read in flight) */
 @media (max-width: 999px) {
   #notice {
-    top: auto;
-    bottom: calc(150px + var(--safe-b));
+    top: calc(6px + env(safe-area-inset-top, 0px));
     width: max-content;
+    background: #0f2b36;
   }
 }
 @media (min-width: 1000px) {
@@ -835,6 +870,21 @@ dialog input {
 }
 .pan-controls > div p {
   grid-column: 1 / -1;
+}
+/* (more below: said — main.ts moreBelow) */
+.pan-controls > div[data-more]::after {
+  content: "⌄";
+  position: sticky;
+  bottom: -12px;
+  grid-column: 1 / -1;
+  height: 34px;
+  margin: -42px -12px -12px;
+  padding-top: 8px;
+  text-align: center;
+  font: 800 18px/1 var(--mono);
+  color: var(--accent);
+  background: linear-gradient(transparent, #0b1720 70%);
+  pointer-events: none;
 }
 
 /* ---- desktop: the views as a rail, the crew beside */
@@ -962,7 +1012,8 @@ dialog input {
   }
   #views button {
     min-width: 0;
-    flex: 1 0 57px;
+    flex: 1 0 auto;
+    padding-inline: 8px;
     min-height: 48px;
     font-size: 10px;
   }
@@ -2109,8 +2160,10 @@ body[data-profile="jet"] .profile-badge {
   text-align: center;
   font: 700 13px var(--mono);
 }
-.heli-task {
-  display: grid;
+.heli-tasks .heli-task {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
   gap: 3px;
   text-align: left;
   justify-items: start;
@@ -2583,4 +2636,45 @@ body[data-profile="jet"] .profile-badge {
   .cmd-figs {
     grid-template-columns: repeat(2, 1fr);
   }
+}
+
+/* the exercises (docs/PLAN-CREW-TOUS-APPAREILS.md L5): a list, each its words and its ways */
+.school-list {
+  display: grid;
+  gap: 8px;
+}
+.school-item {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+.school-words {
+  flex: 1 1 200px;
+  display: grid;
+  gap: 2px;
+}
+.school-words strong {
+  font-size: 14px;
+}
+.school-words small {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.35;
+}
+.school-ways {
+  display: flex;
+  gap: 6px;
+}
+.school-ways .hold-btn {
+  min-height: 44px;
+  min-width: 64px;
+  padding: 0 12px;
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.school-ways .hold-btn::before {
+  background: #3fd8ff44;
 }

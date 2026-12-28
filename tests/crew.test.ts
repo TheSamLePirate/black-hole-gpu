@@ -188,7 +188,8 @@ test("a craft's part: fetched once, asked again after a failure; the site update
       },
     },
   );
-  expect(P.state("jet")).toBe("none");
+  expect(P.state(null)).toBe("none");
+  expect(P.state("shuttle")).toBe("none");
   await P.want("heli");
   expect(P.state("heli")).toBe("offline");
   expect(P.get("heli")).toBeNull();

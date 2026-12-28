@@ -8,7 +8,12 @@ import type { RangerStatus } from "../game/status";
 import type { Info } from "./flighthud";
 import { crewSpace } from "./crew-space";
 import { crewAlerts } from "./crew-alerts";
+import { guideOf } from "./crew-guide";
 import { heliInstrument } from "./crew-heli";
+import { droneExtra, footSnapshot } from "./crew-local";
+import { exerciseNow } from "./crew-school";
+import { a320Pedestal } from "./crew-a320";
+import { shuttleInstrument } from "./crew-shuttle";
 import { shownSpeed } from "./hud/model";
 import { C_MPS, M_METRES, M_SECONDS } from "../units";
 import { cartToGeodetic, flatteningOf } from "../system/ellipsoid";
@@ -99,6 +104,7 @@ export function crewFamilies(c: CameraController): Family[] {
   if (isHeli(id)) out.push("heli");
   if (isDroneCraft(id)) out.push("drone");
   if (id === "shuttle") out.push("shuttle");
+  if (id === "a320") out.push("a320");
   if (id === "f35") out.push("weapons");
   // (the game's own actions — W10, « tout sauf le manche » —: open always, each tool saying itself what it cannot do now)
   out.push("game");
@@ -356,6 +362,8 @@ export function fitSnapshot(s: InstrumentSnapshot, max = 16_384 - 600): { data: 
   const cut: string[] = [];
   const steps: [string, (d: InstrumentSnapshot) => InstrumentSnapshot][] = [
     ["traffic/2", (d) => (d.traffic ? { ...d, traffic: d.traffic.slice(0, Math.ceil(d.traffic.length / 2)) } : d)],
+    ["guide.graph", (d) => (d.guide?.graph ? { ...d, guide: { ...d.guide, graph: null } } : d)],
+    ["exo.goals", (d) => (d.exo ? { ...d, exo: { ...d.exo, goals: d.exo.goals.filter((g) => g.s !== "done").slice(0, 3) } } : d)],
     ["bodies", (d) => ({ ...d, bodies: undefined })],
     ["traj", (d) => ({ ...d, traj: undefined })],
     ["others", (d) => ({ ...d, others: undefined })],
@@ -382,7 +390,13 @@ function droneCrew(c: CameraController): InstrumentDrone | null {
   return o && R ? droneInstrument(o, R.flight.af.id) : null;
 }
 
-export function crewSnapshot(
+/** What the crew's console reads: the craft flown's figures — or, its pilot out of it, his own. */
+export function crewSnapshot(...a: Parameters<typeof craftSnapshot>): InstrumentSnapshot {
+  const full = craftSnapshot(...a);
+  return footSnapshot(a[0], a[3], full) ?? full;
+}
+
+function craftSnapshot(
   c: CameraController,
   i: Info,
   status: RangerStatus | null,
@@ -603,6 +617,11 @@ export function crewSnapshot(
     alerts: crewAlerts(c, i, status, !own),
     // (a helicopter's own — net/instruments-heli.ts)
     ...(H ? { heli: H } : {}),
+    // (the Shuttle's own — net/instruments-shuttle.ts —; the autopilot's card, of any craft — net/instruments-guide.ts)
+    ...(i.vessel === "shuttle" ? { sts: shuttleInstrument(c) } : {}),
+    guide: guideOf(i.hub),
+    // (the exercise under way, whichever — net/instruments-school.ts)
+    exo: exerciseNow(c),
     ...(obc.status().phase !== "off" ? { obc: obc.crewSnapshot() } : {}),
     caps: { on: c.s.netCrewActions !== false, fam: crewFamilies(c), hold: true, aboard },
     sun: sunOver(body, t),
@@ -610,9 +629,9 @@ export function crewSnapshot(
     // (the refuelling behind TEXACO: its phase, the way it is flown, the fuel given, the gap to the basket)
     aar: fleet.active === "f35" ? c.aarCrew() : null,
     // (DS11: the drone flown — its OSD's, for the crew)
-    ...(fleet.active === "drone" ? { drone: droneCrew(c) } : {}),
+    ...(fleet.active === "drone" ? { drone: droneCrew(c), drx: droneExtra(c) } : {}),
     // (the A320's FCU and FMA — PLAN-CREW-COCKPIT CK2: the crew's FCU, its windows and lamps as the pilot's)
-    ...(fleet.active === "a320" ? { fcu: fcuState(c) } : {}),
+    ...(fleet.active === "a320" ? { fcu: fcuState(c), a32: a320Pedestal(c) } : {}),
     // (an aircraft's systems — CK3: the A320's ECAM, the damage by zones)
     ...(fleet.active === "a320" || fleet.active === "f35" ? { jsys: jsysState(c) } : {}),
     // (the tactical picture — RD5 —: every track, the truth and what the sensors hold, compact; with it, the older

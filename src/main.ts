@@ -216,6 +216,8 @@ import { missionFromHash } from "./game/missionedit";
 import { MODES as JET_MODES } from "./game/jetmodes";
 import { closeDebrief, debriefInstr, flightSchool, type InstructorHost, InstructorPanel } from "./ui/instructor";
 import { type LessonId, LESSONS } from "./game/lessons";
+import { withSpaceLessons, withSpaceMissions } from "./game/exercises";
+import { campaignDone } from "./controller/spacemission";
 import { fromRunway } from "./game/ils";
 import { VIEWS as EXCEPTIONAL_VIEWS, viewSpec } from "./game/views";
 import { openViews, type ViewsHost } from "./ui/views";
@@ -8479,6 +8481,7 @@ async function main() {
     void placeSpaceStart(M.start).then(() => panel.toast(camera.spaceMissionBegin(M)));
     return tf("Mission: {0}", t(M.title));
   };
+  const spaceExercises = { mission: spaceMissionPlace, challenge: spaceChallengePlace, done: campaignDone };
   const spaceMissionLink = (M: SpaceMission) => `${location.origin}${location.pathname}${spaceMissionToHash(M)}`;
   const spaceMissionHost: SpaceMissionHost = {
     go: (id) => panel.toast(spaceMissionPlace(id)),
@@ -11373,7 +11376,8 @@ async function main() {
     },
     utcNow: () => utcOf(sim.time),
     multiExposure: (r) => mxDialog.open({ kind: r.kind, run: r }),
-    lessons: {
+    // (the space school's lessons with them, the spacecraft's missions and challenges with the missions — game/exercises.ts)
+    lessons: withSpaceLessons(spaceLessonPlace, {
       list: () => LESSONS.map((L) => ({ id: L.id, title: t(L.title) })),
       demo: (id) => {
         if (!LESSONS.some((L) => L.id === id)) throw new Error(`no lesson "${id}" — lesson list`);
@@ -11388,8 +11392,8 @@ async function main() {
         return lessonPlace(id as LessonId, "guided");
       },
       open: () => flightSchool(instrHost),
-    },
-    missions: {
+    }),
+    missions: withSpaceMissions(spaceExercises, {
       list: () => [
         ...AIR_MISSIONS.map((d) => ({ id: d.id, title: d.make().title, mine: false })),
         ...myMissions().map((m) => ({ id: m.id, title: m.title, mine: true })),
@@ -11404,7 +11408,7 @@ async function main() {
       edit: (spec) => missionEditor.open(spec),
       keep: (spec) => keepMission(spec),
       link: (spec) => missionLink(spec),
-    },
+    }),
     f35: {
       fields: () => flightFields(),
       prepare: (o) => {
@@ -14615,6 +14619,9 @@ async function main() {
         tablet.setVisible(false);
         windowFrame.hidden = true;
         alarms.noFlight();
+        // (our pilot on foot: his crew's console told where he is)
+        if (camera.character.active && camera.piloting && !camera.cinematic && !renderer.offlineActive)
+          netSession.onFoot(() => camera.flightInfo());
         // (SOHO's launch, in its visit: heard from where its eye stands — controller/soho-pad.ts)
         const launch = sohoSound();
         audio.update(dt, {

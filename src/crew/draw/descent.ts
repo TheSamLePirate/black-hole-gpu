@@ -5,7 +5,7 @@
 import { L, Lp } from "../lang";
 import { autoWords } from "../../net/crewcmd";
 import { C, clamp, D, dur, fmt, type Pen, type Rect } from "./kit";
-import { bodyName } from "./orbit";
+import { bodyName } from "./names";
 import type { Scene } from "./scene";
 
 /** the landing point from the craft over a sphere of radius R [m]: east, north [m] (a few kilometres: flat) */

@@ -6,7 +6,7 @@ import { heliCards, heliFma } from "../draw/heli";
 import { drawHover } from "../draw/hover";
 import { L, Lp } from "../lang";
 import type { CrewView } from "../profile";
-import { type CraftPart, h, knob, type Knob, type PanelHost } from "./host";
+import { type CraftPart, h, knob, type Knob, type PanelHost, Shown } from "./host";
 
 /** what the pilot's game tells once: its switches, its exercises (ui/crew-exec-heli.ts crewHeli) */
 interface Told {
@@ -43,6 +43,7 @@ const FIRST: Partial<Record<CrewView, string>> = {
 };
 
 let knobs: Knob[] = [];
+let shown = new Shown();
 let toldKey = "";
 /** the list of an element filled again only when what it shows changed */
 const lists: { box: HTMLElement; fill: (t: Told) => HTMLElement[] }[] = [];
@@ -52,6 +53,7 @@ function build(host: PanelHost, view: CrewView): HTMLElement[] {
   const twin = X()?.kind !== "ec130";
   const hoist = X()?.hoist ?? twin;
   knobs = [];
+  shown = new Shown();
   lists.length = 0;
   toldKey = "";
   // ---- it flies itself
@@ -257,7 +259,8 @@ function build(host: PanelHost, view: CrewView): HTMLElement[] {
   lists.push({
     box: tasks,
     fill: (t) =>
-      (["rescue", "lesson"] as const).flatMap((kind) => [
+      // (a rescue is a hoist's work: none offered without)
+      (hoist ? (["rescue", "lesson"] as const) : (["lesson"] as const)).flatMap((kind) => [
         h("span", "seg-title", kind === "rescue" ? L("Secours", "Rescues") : L("Leçons", "Lessons")),
         ...t.tasks
           .filter((x) => x.kind === kind)
@@ -270,8 +273,8 @@ function build(host: PanelHost, view: CrewView): HTMLElement[] {
           }),
       ]),
   });
-  const school = host.pop(L("Secours · école", "Rescues · school"), [
-    host.act(L("Quitter l’exercice", "Leave the exercise"), "heli.taskStop", {}, "heli-task-stop"),
+  const school = host.pop(hoist ? L("Secours · école", "Rescues · school") : L("École", "School"), [
+    shown.while(() => !!X()?.task, host.act(L("Quitter l’exercice", "Leave the exercise"), "heli.taskStop", {}, "heli-task-stop")),
     host.act(L("Reposer au départ", "Set down at the start"), "heli.relaunch", {}, "heli-relaunch"),
     tasks,
   ]);
@@ -296,6 +299,7 @@ function build(host: PanelHost, view: CrewView): HTMLElement[] {
 
 function sync(host: PanelHost) {
   for (const k of knobs) k.sync();
+  shown.sync();
   const t = host.told<Told>("heli", 3000);
   const key = t ? JSON.stringify([t.switches.map((s) => s.id), t.tasks.map((x) => [x.id, x.best])]) : "";
   if (key === toldKey) return;

@@ -270,13 +270,22 @@ export class NetSession {
     }
   }
 
+  /** whether a crew's console waits for our figures now: a pilot in a room, such a screen in it, a quarter of a second since the last */
+  private crewWaits(now: number): boolean {
+    const room = this.net?.room;
+    if (!room || room.role !== "pilot" || this.follow || !this.d.camera.piloting || now - this.crewSent < 250) return false;
+    return room.members.some((m) => m.role === "instruments");
+  }
+  /** Our pilot on foot: his console told too. The flight's figures, not worked out for him otherwise, asked for only when they are sent. */
+  onFoot(info: () => Info) {
+    if (this.crewWaits(performance.now())) this.instruments(info(), null);
+  }
   /** At most 4 Hz, only while an instruments screen is present. No simulator on that screen. */
   instruments(info: Info, status: RangerStatus | null) {
     this.lastStatus = status;
     const net = this.net;
     const now = performance.now();
-    if (!net?.room || net.room.role !== "pilot" || this.follow || !this.d.camera.piloting || now - this.crewSent < 250) return;
-    if (!net.room.members.some((m) => m.role === "instruments")) return;
+    if (!net?.room || !this.crewWaits(now)) return;
     this.crewSent = now;
     // (a crew come: the picture's dictionary and histories sent again — RD5)
     const crews = net.room.members.filter((m) => m.role === "instruments").map((m) => m.slot);

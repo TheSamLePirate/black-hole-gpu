@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
 import type { InstrumentSnapshot } from "../src/net/instruments";
 import { defaultCamera, project } from "../src/crew/sys3d/camera";
-import { kerrRadii, systemScene } from "../src/crew/sys3d/scene";
+import { kerrRadii } from "../src/crew/orbitmath";
+import { systemScene } from "../src/crew/sys3d/scene";
 
 // PLAN-VAISSEAUX K3: the system map's scene from the K1 blocks — the planets' orbits rebuilt about their parents, the
 // moon moved a quarter of its month ahead, the craft and its paths, the burns; Gargantua's side with its radii; the

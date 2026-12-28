@@ -25,11 +25,11 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 28 déc. 21:01 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 28 déc. 21:05 UTC)
 
 **Réseau, Crew, Linux : tous les appareils (28 déc., trois sessions en parallèle)** — Crew : chaque appareil a sa console, avec des mesures, des alarmes et des
-pannes justes ([PLAN-CREW-TOUS-APPAREILS](docs/PLAN-CREW-TOUS-APPAREILS.md), lots L1 et L2) ; les hélicoptères
-s'y commandent, sauf le manche (décollage, trajet, treuil, crochet, turbines, secours, leçons) ; suivent la navette, les drones, à pied et spectateur, l'École.
+pannes justes ([PLAN-CREW-TOUS-APPAREILS](docs/PLAN-CREW-TOUS-APPAREILS.md), lots L1 à L5) ; chacun, et le
+pilote à pied, s'y lit et s'y commande, sauf le manche : hélicoptères, navette du pas de tir à la piste, drones, leviers de l'A320, et l'École de chaque appareil ; suivent les dernières preuves (L6).
 Ordinateur de bord : Unkernel 0.3.0, Linux 7.3.8, le disque du joueur gardé, les droits de l'invité resserrés ([PLAN-LINUX-OBC](docs/PLAN-LINUX-OBC.md) §8, OBC-22) ; un autre joueur n'y lance que des programmes du
 catalogue, le code invité n'atteint plus la mémoire de TARS, les parties, le réseau ni les sources, et la page à plusieurs processeurs retrouve ses workers sur GitHub Pages ; suivent la
 télémétrie, les écrans et les programmes de chaque appareil. Réseau ([PLAN-RESEAU-APPAREILS](docs/PLAN-RESEAU-APPAREILS.md),
@@ -23914,3 +23914,28 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
 - **Limites** : pas rejoué sur kerr-mini ; les écrans de bord de l'A320 et de la navette suivis montrent encore les nôtres ; une mer à plaques
   noires vue à 3 m de haut, notée dans [PROBLEMES-A-REGLER](docs/PROBLEMES-A-REGLER.md).
 - **Suite** : écouter les sons, mesurer le coût en images par seconde.
+
+### 2026-12-28 19:25 UTC — Crew, tous les appareils, L3, L4, L5 : navette, drones, pilote à pied, École (`feat/crew-tous-appareils`, §19)
+
+- **Contribution à la destination** : l'expérience complète (§19) ; chaque appareil du jeu se lit et se commande depuis la console, tout sauf
+  le manche.
+- **Réalisé** ([plan](docs/PLAN-CREW-TOUS-APPAREILS.md), [référence](docs/CREW.md)) :
+  - la navette : lancement (compte, tours, montée, abandons), rentrée, bras et télévision, orbiteur
+    ([src/crew/craft/shuttle.ts](src/crew/craft/shuttle.ts)) ;
+  - les drones de course et photo, leur OSD, leurs courses et leçons ([src/crew/craft/drone.ts](src/crew/craft/drone.ts)) ;
+  - le pilote à pied : sa place, son appareil, monter et descendre ; le jeu n'envoyait rien dans ce cas, il envoie désormais, et ne calcule
+    ses mesures que s'il les envoie ([src/ui/netsession.ts](src/ui/netsession.ts) `onFoot`) ;
+  - l'École : l'exercice en cours, et les leçons, défis et missions de l'appareil piloté, lancés par les outils du jeu
+    ([src/game/exercises.ts](src/game/exercises.ts)) ; TARS a les mêmes ;
+  - les leviers de l'A320, les réglages de chaque appareil, une alarme touchée dit pourquoi et quoi faire ;
+  - le départ de la console allégé : les vues des vaisseaux et la carte du système sont chargées à la demande.
+  - un défaut en ligne depuis le 18 octobre, trouvé en chemin : sur une station au sol, un pilote qui n'envoyait plus rien restait affiché
+    « direct », ses derniers chiffres redatés sans fin ([src/crew/model.ts](src/crew/model.ts), témoin dans `tests/crew-posts.test.ts`).
+- **e2e réels** : `crew-shuttle` 5/5, `crew-local` 4/4, `crew-school` 4/4, `crew-heli` 5/5, `crew-ecam-fire` 2/2 et les autres `crew-*` sur
+  kerr-mini (commits e219bf3d8 et 6a3b8524e) ; `crew-all-craft` 6/6 et `crew-space-actions` 5/5 sur le M1 Max ; captures regardées.
+- **Preuves** : `crew-craft-explore` presse chaque bouton de ces panneaux sur le vrai contrôleur, témoins compris. Son premier
+  passage vert ne prouvait rien (ordres refusés pour cadence) ; réparé, il a trouvé onze défauts, corrigés ; 1 600 appuis en 17 s (MacBook Pro M1 Max). Banc de mutation
+  `crew-craft` : 23 défauts injectés sur 24 vus (95,8 %, premier passage 19 sur 24). `tests/crew-command.test.ts` : 874 valeurs que la vue
+  Commande peut envoyer, toutes acceptées par le vérificateur du pilote.
+- **Limites** : coût en images par seconde non mesuré ; pas essayé sur un iPad ni un vrai téléphone.
+- **Suite** : L6, la fin des preuves et le bilan.

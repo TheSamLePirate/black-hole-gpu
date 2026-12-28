@@ -6,7 +6,7 @@
 import { checklistOf } from "../checklists";
 import { C, D, dur, fmt, type Pen, type Point, type Rect } from "./kit";
 import { drawLvlh, drawLvlhList } from "./lvlh";
-import { bodyName } from "./orbit";
+import { bodyName } from "./names";
 import type { Scene } from "./scene";
 import { eventName, failureName, roleName } from "./spacestat";
 import { L } from "../lang";

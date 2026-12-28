@@ -1,5 +1,5 @@
 // A crew console's post on an aircraft (docs/PLAN-CREW-COCKPIT.md CK1 — Sam: « plusieurs tablettes », « une interface secondaire voire
-// tertiaire »): each tablet one post — pilot 2, navigator, systems, weapons, fleet, radio —, its views in its own order, and the view its
+// tertiaire »): each tablet one post — pilot 2, navigator, systems, weapons, fleet, radio —, its own views first, and the view its
 // flight's phase calls for (on the ground, the take-off, the cruise, a fight, the approach), proposed by itself and changed when the phase
 // changes (the crew's own choice kept until then). Pure: the snapshot in, the phase and the views out.
 
@@ -11,7 +11,7 @@ import type { StationId } from "./station";
 export type FlightPhase = "ground" | "takeoff" | "cruise" | "combat" | "approach";
 
 export interface JetPost {
-  /** its views, in their order (those the craft's console has) */
+  /** its first views, in their order — the craft's others after them (Sam, 28 Dec 2026: a post changes the welcome and the order only) */
   views: CrewView[];
   /** the view each phase calls for */
   phase: Record<FlightPhase, CrewView>;
@@ -71,12 +71,10 @@ export function phaseOf(
   return "cruise";
 }
 
-/** A post's views among those the console has (an unknown post: all of them, as they are). */
+/** Every view the console has, the post's own first, in its order (an unknown post: as they are). */
 export function postViews(id: StationId, have: CrewView[]): CrewView[] {
-  const P = JET_POSTS[id];
-  if (!P) return have;
-  const out = P.views.filter((v) => have.includes(v));
-  return out.length ? out : have;
+  const first = (JET_POSTS[id]?.views ?? []).filter((v) => have.includes(v));
+  return [...first, ...have.filter((v) => !first.includes(v))];
 }
 
 /** The view a post's phase calls for (null: an unknown post — the console's own choice). */

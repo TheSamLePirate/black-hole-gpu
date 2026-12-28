@@ -32,7 +32,9 @@ test("each post: its views among the console's, the phase's view one of them", (
   const have = PROFILE_VIEWS.jet;
   for (const [id, P] of Object.entries(JET_POSTS)) {
     const v = postViews(id as never, have);
-    expect(v.length).toBeGreaterThan(2);
+    // (no view taken from a post: until 28 Dec 2026 a navigator had 6 of the 15)
+    expect([...v].sort()).toEqual([...have].sort());
+    expect(v[0]).toBe(P!.views[0]!);
     for (const ph of Object.values(P!.phase)) expect(v).toContain(ph);
   }
   expect(phaseView("weapons", "combat")).toBe("air");

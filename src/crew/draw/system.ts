@@ -1,22 +1,15 @@
 // The SYSTEM MAP view (PLAN-VAISSEAUX K3): the solar system or Gargantua's in 3D — orientable (dragged), zoomed (pinched,
 // the wheel), centred on the craft's body, the craft or the Sun, true or logarithmic scale, the prediction scrolled
 // ahead. WebGPU when the device has it, else the canvas (sys3d/). The labels, the legend and the scale over either.
-import { defaultCamera, type MapCamera, project } from "../sys3d/camera";
+import { project } from "../sys3d/camera";
 import { drawSystem2d } from "../sys3d/draw2d";
 import type { SystemRenderer } from "../sys3d/gpu";
-import { type Focus, systemScene } from "../sys3d/scene";
+import { systemScene } from "../sys3d/scene";
+import type { SystemMapState } from "./mapstate";
 import { C, dur, fmt, type Pen, type Rect } from "./kit";
-import { bodyName } from "./orbit";
+import { bodyName } from "./names";
 import type { Scene } from "./scene";
 import { L } from "../lang";
-
-export interface SystemMapState {
-  cam: MapCamera;
-  focus: Focus;
-  /** the prediction scrolled ahead [s] */
-  ahead: number;
-}
-export const defaultMapState = (): SystemMapState => ({ cam: defaultCamera(), focus: "body", ahead: 0 });
 
 const lengthLabel = (x: number, unit: "km" | "M") =>
   unit === "M"
