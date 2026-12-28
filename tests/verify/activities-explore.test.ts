@@ -5,6 +5,7 @@ import { fleet } from "../../src/fleet";
 import { CHALLENGES } from "../../src/game/challenges";
 import { SCENARIOS } from "../../src/game/scenarios";
 import { type GameContext, GameTools } from "../../src/game/tools";
+import { t } from "../../src/i18n";
 import { type ChallengeHost, flyChallenge } from "../../src/ui/challengepanel";
 import { flightViolations } from "../../src/verify/flight-invariants";
 import { flightKey } from "../../src/verify/flight-state";
@@ -235,12 +236,13 @@ describe("V10 — the activities, explored on the real controller", () => {
       expect(c.chal!.status).toBe("run");
       expect(c.switchVessel("a320")).toBeNull();
       expect([fleet.active as string, c.chal!.status as string]).toEqual(["a320", "failed"]);
-      expect(c.chal!.result!.text).toContain("autre appareil pris");
-      expect(said.at(-1)).toContain("l'activité de l'appareil quitté est terminée");
+      expect(c.chal!.result!.text).toContain(t("another craft taken"));
+      const ended = t("what was flown in the craft left has ended");
+      expect(said.at(-1)).toContain(ended);
       // (nothing under way: nothing said of it)
       said.length = 0;
       expect(c.switchVessel("f35")).toBeNull();
-      expect(said.at(-1)).not.toContain("terminée");
+      expect(said.at(-1)).not.toContain(ended);
       expect(c.switchVessel("a320")).toBeNull();
       // (as a start does: its craft chosen, the activity begun, the switch made at the next frame)
       c.s.vessel = "f35";

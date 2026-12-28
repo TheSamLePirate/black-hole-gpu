@@ -16,6 +16,21 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 - **Piste** : deux états, « armés » (le levier, gardé en vol) et « sortis » (au toucher, gaz réduits) ; le second dépend du premier pour l'A320
   seulement. À proposer à Sam, car cela change l'atterrissage de qui oublie de les armer.
 
+## `f35-challenges` : le pilote de l'essai rate les portes du slalom de Rogers (relevé le 28 décembre 2026, ce Mac M1 Max)
+
+- **Vu** : 1 porte sur 8 passée, l'essai en demande 2. Porte 1 manquée de 14 m à gauche à 17,1 s, la 2 de 56 m à droite à 34,3 s. **Identique sur
+  `main`** (`8c05cc6aa`) et sur la branche Crew : au dixième de seconde et au mètre près. L'atterrissage noté du même fichier passe.
+- **Cause, non cherchée** : l'essai n'a pas changé depuis sa création (`5e624f9ad`) ; le vol du F-35, lui, a changé. Le défi se lance, se juge et
+  se termine bien : seul le petit pilote écrit dans l'essai (maintiens de cap et d'altitude, 30° d'inclinaison) est en cause à première vue.
+- **Piste** : comparer son rayon de virage et sa tenue de cap à celles d'octobre avant de retoucher le seuil.
+
+## Lancer un défi du F-35 depuis Gargantua (relevé le 28 décembre 2026, session Crew, lu dans le code)
+
+- **Constat** : `switchVessel` refuse le F-35 du côté de Gargantua. Le défi place donc l'appareil piloté près de la Terre, puis le F-35 est
+  pris à l'image suivante et aligné sur une piste : le défi est perdu. Depuis un autre appareil près de la Terre, c'est corrigé
+  (`src/game/tools.ts` `placeAt`). Non essayé dans le jeu.
+- **Piste** : traverser d'abord, prendre le F-35, puis le placer ; décider ce que devient le vaisseau laissé.
+
 ## À 3 m au-dessus de la mer, des plaques noires et blanches sur l'eau (relevé le 28 décembre 2026, e2e `net-follow`, ce Mac)
 
 - **Vu** : large des calanques (43,12° N, 5,40° E), 21 juin 2026, 9 h UTC, vent nul, raster. Vue autour d'un drone à 3,3 m au-dessus de la mer,
