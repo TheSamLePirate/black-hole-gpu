@@ -23947,7 +23947,8 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
   suivie juste avant ; et le bilan de notre dernier atterrissage restait sur sa navette en orbite.
 - **Réalisé** : les écrans de l'A320, de la navette, du H145 et de l'EC130 affichent « NON REÇU » et le nom du pilote
   ([src/a320/du/set.ts](src/a320/du/set.ts) `tell`) ; l'image commune à toutes les cabines est refaite quand l'appareil change ; nos armes, notre
-  combat et notre bilan quittent son vol. Aucun trafic réseau ajouté.
+  combat et notre bilan quittent son vol. Un appareil posé ailleurs est annoncé tout de suite, et non jusqu'à une demi-seconde plus tard : les
+  drones apparaissent sur leur grille de départ. Aucun trafic réseau régulier ajouté.
 - **Preuves** : test unitaire du jeu d'écrans, e2e `net-cockpit` 6/6 sur le M1 Max, captures regardées
   ([planche](docs/progress/reseau-appareils/postes-suivis.jpg)).
 - **Limites** : les interrupteurs et les aiguilles de ces postes restent aux positions du nôtre ou d'origine ; pas rejoué sur kerr-mini. Les plaques

@@ -203,7 +203,8 @@ test.skipIf(!E2E)(
         ["Ana", a],
         ["Ben", B],
       ] as const) {
-        await p.waitOptional(`(__bh.touch(), __bh.renderer.netOthers.some((x) => x.id === "drone"))`, 15_000);
+        // (first where its pilot's jet stood, then on the line: a moment for the placing to come through the room)
+        await p.waitOptional(`(__bh.touch(), __bh.renderer.netOthers.some((x) => x.id === "drone" && Math.hypot(...x.rel) < 4))`, 5_000);
         const o = await other(p);
         check(
           !!o && o.mesh === "drone:fpv5-freestyle" && o.d > 1 && o.d < 4,

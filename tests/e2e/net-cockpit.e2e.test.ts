@@ -64,7 +64,7 @@ describe.skipIf(!E2E)("another player's cockpit, from its seat", () => {
       await b.waitFor(`__bh.fleet.active === "${id}" && !!__bh.renderer.ship.meshes.${id}`, 90_000);
       await b.js(`(() => { __bh.settings.shipMount = "cockpit"; __bh.refresh(); __bh.camera.viewReset?.(); return 1; })()`);
       await b.settled(60_000).catch((e) => console.log("  ", String(e).slice(0, 200)));
-      await Bun.sleep(5000);
+      await Bun.sleep(3000);
       await b.snap(`${OUT}/${id}.png`);
       const S = await b.js<{ words: string[] | null; combat: boolean; report: boolean }>(`(() => ({
         words: __bh.net.session.displaysWords(), combat: !!__bh.camera.flightInfo().combat,

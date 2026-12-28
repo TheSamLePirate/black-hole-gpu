@@ -413,6 +413,8 @@ export class NetSession {
   sent = 0;
   /** the last sample sent coasting (R6): whether, what — the orbit the others carry us on —, its other pulls */
   private coastSent = false;
+  /** the last place of ours told: which craft, its frame, where [m] */
+  private toldAt: { kind: VesselId; frame: number; p: number[] } | null = null;
   private lastCoast: { t: number; body: number; p: Vec3; v: Vec3 } | null = null;
 
   constructor(private d: NetSessionDeps) {
@@ -1401,8 +1403,13 @@ export class NetSession {
             return k && g ? Math.hypot(...k.p.map((x, i) => x + 0.5 * g[i]! * (st - LC.t) ** 2 - own.p[i]!)) : Infinity;
           })()
         : Infinity;
-    if (now - this.lastSend < 1 / rate - 0.002 && coast === this.coastSent && !(coast && off > 20)) return;
+    // (parked, told twice a second: put elsewhere, or in another craft, told at once — a drone set down on its race's line stood half a second
+    // more where its jet was, 221 m off, on the others' pages: 28 Dec 2026)
+    const T = this.toldAt;
+    const put = parked && !!T && (T.kind !== fleet.active || T.frame !== own.frame || Math.hypot(...own.p.map((x, k) => x - T.p[k]!)) > 5);
+    if (now - this.lastSend < 1 / rate - 0.002 && coast === this.coastSent && !(coast && off > 20) && !put) return;
     this.lastSend = now;
+    this.toldAt = { kind: fleet.active, frame: own.frame, p: [...own.p] };
     this.coastSent = coast;
     const L = c.airFlight.last;
     const J = this.d.jetIn();
