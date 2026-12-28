@@ -217,7 +217,7 @@ describe("the spacecraft's automations, explored on the real controller", () => 
     }
     for (const x of all) console.log(`  ✗ ${x}`);
     expect(all).toEqual([]);
-  }, 600_000);
+  }, 780_000);
 
   test("after each automation: Backspace lets everything go, and a craft taken flies nothing of the one left", () => {
     const bad: string[] = [];
@@ -242,7 +242,7 @@ describe("the spacecraft's automations, explored on the real controller", () => 
     console.log(`  ${n} sequences (an automation, then ⌫ or another craft), ${bad.length} wrong`);
     for (const x of bad.slice(0, 20)) console.log(`  ✗ ${x}`);
     expect(bad).toEqual([]);
-  }, 600_000);
+  }, 780_000);
 
   test("positive witness: the craft switch carrying the autopilot again (as before V6) is caught", () => {
     const w = WORLDS[0]!;

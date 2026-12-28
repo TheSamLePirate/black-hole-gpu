@@ -14,7 +14,7 @@
 // the CI since 28 Dec 2026 (Sam: docs/PLAN-VERIFICATION-RAPIDE.md D4), no longer asked of this machine: those the site will wait for are
 // named (scripts/gate.ts), and what is red on main said. The proofs' map must hold (scripts/proof-map.ts --check).
 import { $ } from "bun";
-import { constants, copyFileSync, existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, symlinkSync } from "node:fs";
+import { constants, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { LAB_DIR } from "./lib/chrome-lock";
@@ -227,6 +227,14 @@ export function redRuns(runs: MainRun[], now = Date.now()): string[] {
   });
 }
 
+/** The tests' times on the CI, which share them between its machines, grown old: said past ten days (null: recent enough). */
+export function staleTimes(date: string, now = Date.now()): string | null {
+  const days = Math.floor((now - Date.parse(date)) / 86_400_000);
+  return days > 10
+    ? `pre-push: ! the tests' times were read ${days} days ago, the CI's machines share them badly: bun scripts/test-parts.ts --learn`
+    : null;
+}
+
 function mainRuns(): MainRun[] {
   const fields = "workflowName,conclusion,url,displayTitle,createdAt";
   const cmd = ["gh", "run", "list", "--branch", "main", "--status", "completed", "--limit", "80", "--json", fields];
@@ -252,6 +260,9 @@ async function main() {
   for (const r of revs) ok = (await checkRevision(r.sha, r.base)) && ok;
   try {
     for (const red of redRuns(mainRuns())) console.log(red);
+    const table = join(HOME, "docs/progress/verification/test-times.json");
+    const old = existsSync(table) ? staleTimes(JSON.parse(readFileSync(table, "utf8")).date) : null;
+    if (old) console.log(old);
   } catch {
     // (gh absent: nothing to say)
   }

@@ -211,7 +211,7 @@ describe("A320 flight deck's controls (A6)", () => {
     expect(ctl.wheel(1)).toBeTrue();
     expect(P["controls/switches/strobe"]).toBe(0);
     expect(settings.strobeLights).toBeFalse();
-  }, 30_000);
+  }, 60_000);
 
   test("the game's answers: the autobrake's buttons toggle, the ND's range, what is wired", async () => {
     const m = await load();

@@ -12,6 +12,8 @@ import { longestTests } from "./test-parts";
 
 const ROOT = resolve(import.meta.dir, "..");
 export const MARGIN = 4;
+/** what the guard refuses (tests/test-limits.test.ts): the times read again move by half from a run to the next, and must not redden it alone */
+export const REFUSED = 2;
 /** ms: what a test without a limit of its own has on the CI (`--timeout`, .github/workflows) */
 export const DEFAULT_LIMIT = 120_000;
 
@@ -46,8 +48,8 @@ export function limitsOf(text: string): Limit[] {
 /** The least a file's limits may be [ms], a whole minute: MARGIN times its longest test [s]. */
 export const leastLimit = (longest: number) => Math.ceil((longest * MARGIN) / 60) * 60_000;
 
-/** The files whose limits are too short, each limit with what it should be at least. */
-export function shortLimits(read = (f: string) => readFileSync(join(ROOT, f), "utf8"), longest = longestTests()) {
+/** The files with a limit under `under` times their longest test, each with what it should be at least (MARGIN times). */
+export function shortLimits(read = (f: string) => readFileSync(join(ROOT, f), "utf8"), longest = longestTests(), under = MARGIN) {
   const out: { file: string; least: number; limits: Limit[] }[] = [];
   for (const [file, s] of Object.entries(longest)) {
     let text: string;
@@ -57,7 +59,7 @@ export function shortLimits(read = (f: string) => readFileSync(join(ROOT, f), "u
       continue; // (a file gone since the times were read)
     }
     const least = leastLimit(s);
-    const limits = limitsOf(text).filter((l) => l.ms < least);
+    const limits = limitsOf(text).filter((l) => l.ms < (least * under) / MARGIN);
     if (limits.length) out.push({ file, least, limits });
   }
   return out;

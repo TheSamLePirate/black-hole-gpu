@@ -34,7 +34,7 @@ test("the dictionaries agree where they share an English text", async () => {
 
 test("every t() / tf() / tr() call reaches the i18n module's (no local t hiding it)", () => {
   expect(shadowedCalls()).toEqual([]);
-}, 60_000);
+}, 120_000);
 
 test("a local t hiding the i18n module's is seen, wherever it is declared; the module's own never is", () => {
   const seen = (body: string) => shadowedCalls(new Map([["src/x.ts", `import { t, tf } from "./i18n";\n${body}`]]));
