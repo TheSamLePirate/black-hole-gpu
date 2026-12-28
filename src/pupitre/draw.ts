@@ -25,6 +25,9 @@ const DIAL = [4, 3, 2, 1, 0, 9, 8, 7, 6, 5] as const;
 const LEFT_UP = [4, 3, 2, 1, 0] as const;
 const RIGHT_UP = [5, 6, 7, 8, 9] as const;
 
+/** how high each light lies, −1 the bottom, 1 the top */
+export const LED_ORDER = { height: LED_Y.map((y) => y / 110) } as const;
+
 const clamp01 = (x: number) => (x > 0 ? Math.min(x, 1) : 0);
 /** a number to be drawn: what is not one is nothing */
 const fin = (x: number) => (Number.isFinite(x) ? x : 0);

@@ -68,7 +68,8 @@ describe.skipIf(!E2E)("the Circuit Playground panel in the page", () => {
       ),
     ).toEqual([1, "1.0.0", "live"]);
     await app.shot(`${OUT}/connected.png`);
-  }, 40_000);
+    // (a cold machine compiles behind the first keys)
+  }, 120_000);
 
   test("each craft's pages on the board drawn, turned by a click; the game asked nothing", async () => {
     app.step("l'écran, les appareils");
@@ -132,6 +133,8 @@ describe.skipIf(!E2E)("the Circuit Playground panel in the page", () => {
     await app.js(`(__bh.camera.pilot.hold = "prograde", __bh.camera.pilot.throttle = 0, 1)`);
     await press("A", 750);
     expect(await app.js<unknown>(`__bh.camera.pilot.hold`)).toBe("none");
+    // (at rest: while an answer is waited for, every beat reads the whole)
+    await Bun.sleep(4000);
     console.log(`panel: ${(await app.js<number>(`${P}.status().costMs`)).toFixed(3)} ms a beat, twenty a second`);
     await app.shot(`${OUT}/flight.png`);
   }, 40_000);

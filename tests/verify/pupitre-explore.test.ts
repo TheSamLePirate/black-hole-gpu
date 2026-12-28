@@ -263,6 +263,14 @@ const ACTIONS: ExploreSpec<World>["actions"] = [
     },
   },
   {
+    // (a fight begun, then lost: its own page forward, its event over it)
+    id: "a fight",
+    run: async (x) => {
+      x.w.mode = x.w.mode === "combat" ? "cruise" : "combat";
+      await run(x, 700);
+    },
+  },
+  {
     id: "alarm",
     run: async (x) => {
       x.w.alarm = true;

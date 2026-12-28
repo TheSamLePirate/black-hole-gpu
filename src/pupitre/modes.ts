@@ -5,6 +5,7 @@ import type { Text } from "../i18n";
 import type { KeyAction } from "../input/keymap";
 import { CRAFT_PAGES, pagesOf } from "./crafts";
 import { beat, C, type Paint } from "./draw";
+import * as M from "./moments";
 import type { Act, Page, PupitreMode, View } from "./view";
 
 export interface ModeInput {
@@ -70,7 +71,9 @@ export function modeOf(x: ModeInput): PupitreMode {
 
 export interface ModeLine {
   name: Text;
-  /** in a craft: the page put forward, by its id — the first of these the craft has */
+  /** in a craft: the mode's own page, before the craft's and put forward */
+  first?: Page;
+  /** in a craft without one: the page put forward, by its id — the first of these the craft has */
   craft?: readonly string[];
   /** elsewhere: the mode's own pages */
   own?: readonly Page[];
@@ -115,8 +118,8 @@ const OK = menu("Valider", "Choose", "ok");
 const NEXT = menu("Suivant", "Next", "next");
 const RESUME = menu("Reprendre", "Resume", "back");
 const NEXT_VIEW = press("Vue suivante", "Next view", "nextView", (v) => v.mount);
-/** red going out in three seconds, then a watch */
-const wreck = (p: Paint, v: View) => p.all(C.dim, 0.6 + 0.4 * beat(v.now, 0.3));
+/** embers: the red is the alarm's */
+const wreck = (p: Paint, v: View) => p.all(C.amber, 0.06 + 0.22 * beat(v.now, 0.3));
 
 export const MODE_LINES: Record<PupitreMode, ModeLine> = {
   title: { name: { fr: "Écran-titre", en: "Title" }, own: [own("title", "Gargantua", "Gargantua", OK, (p, v) => disc(p, v), { b: NEXT })] },
@@ -148,7 +151,7 @@ export const MODE_LINES: Record<PupitreMode, ModeLine> = {
       ),
     ],
   },
-  ejected: { name: { fr: "Éjection", en: "Ejection" }, own: [own("ejected", "Parachute", "Parachute", NEXT_VIEW, breath)] },
+  ejected: { name: { fr: "Éjection", en: "Ejection" }, own: [own("ejected", "Parachute", "Parachute", NEXT_VIEW, M.parachute)] },
   foot: {
     name: { fr: "À pied", en: "On foot" },
     own: [
@@ -157,7 +160,7 @@ export const MODE_LINES: Record<PupitreMode, ModeLine> = {
         "Boussole",
         "Compass",
         press("Monter à bord", "Get aboard", "leaveShip", (v) => v.mode),
-        compass,
+        M.toCraft,
         { less, more },
       ),
     ],
@@ -167,22 +170,22 @@ export const MODE_LINES: Record<PupitreMode, ModeLine> = {
     name: { fr: "Suivre un joueur", en: "Following a player" },
     own: [own("follow", "Son vol", "Their flight", NEXT_VIEW, (p, v) => p.horizon(v.t.attitude.pitch_deg, v.t.attitude.roll_deg))],
   },
-  room: { name: { fr: "Salle", en: "Room" }, own: [own("room", "Salle", "Room", NEXT_VIEW, compass)] },
+  room: { name: { fr: "Salle", en: "Room" }, own: [own("room", "Salle", "Room", NEXT_VIEW, M.players)] },
   ground: { name: { fr: "Au sol", en: "On the ground" }, craft: ["ground", "phase", "rotor", "horizon", "attitude"] },
   takeoff: { name: { fr: "Décollage", en: "Take-off" }, craft: ["thrust", "rotor", "attitude", "horizon"] },
   cruise: { name: { fr: "Croisière", en: "Cruise" }, craft: ["orbit", "horizon"] },
   approach: { name: { fr: "Approche", en: "Approach" }, craft: ["final", "entry", "height", "descent", "horizon", "attitude"] },
-  combat: { name: { fr: "Combat", en: "Combat" }, craft: ["combat", "horizon", "attitude"] },
-  refuel: { name: { fr: "Ravitaillement", en: "Refuelling" }, craft: ["thrust", "horizon", "attitude"] },
-  aerobatics: { name: { fr: "Voltige", en: "Aerobatics" }, craft: ["load", "horizon", "attitude"] },
-  docking: { name: { fr: "Amarrage", en: "Docking" }, craft: ["docking", "attitude", "orbit", "horizon"] },
+  combat: { name: { fr: "Combat", en: "Combat" }, first: M.THREATS },
+  refuel: { name: { fr: "Ravitaillement", en: "Refuelling" }, first: M.BASKET },
+  aerobatics: { name: { fr: "Voltige", en: "Aerobatics" }, first: M.FIGURE },
+  docking: { name: { fr: "Amarrage", en: "Docking" }, first: M.PORT },
   launch: { name: { fr: "Lancement", en: "Launch" }, craft: ["phase", "thrust", "attitude", "horizon"] },
   entry: { name: { fr: "Rentrée", en: "Entry" }, craft: ["entry", "attitude", "horizon"] },
-  rescue: { name: { fr: "Sauvetage, treuil", en: "Rescue, hoist" }, craft: ["cable", "height", "horizon", "attitude"] },
-  race: { name: { fr: "Course de drones", en: "Drone race" }, craft: ["race", "horizon", "attitude"] },
-  school: { name: { fr: "École", en: "School" }, craft: ["horizon", "attitude"] },
-  challenge: { name: { fr: "Défi, mission", en: "Challenge, mission" }, craft: ["horizon", "attitude"] },
-  blackhole: { name: { fr: "Gargantua", en: "Gargantua" }, craft: ["orbit", "attitude", "horizon"] },
+  rescue: { name: { fr: "Sauvetage, treuil", en: "Rescue, hoist" }, first: M.RESCUE },
+  race: { name: { fr: "Course de drones", en: "Drone race" }, first: M.RACE },
+  school: { name: { fr: "École", en: "School" }, first: M.LESSON },
+  challenge: { name: { fr: "Défi, mission", en: "Challenge, mission" }, first: M.GOAL },
+  blackhole: { name: { fr: "Gargantua", en: "Gargantua" }, first: M.HOLE },
 };
 
 /** what every craft has one of, when the mode names nothing it has */
@@ -193,6 +196,7 @@ export function pagesNow(v: View): { pages: readonly Page[]; forward: number } {
   const L = MODE_LINES[v.mode];
   if (L.own) return { pages: L.own, forward: 0 };
   const pages = pagesOf(v);
+  if (L.first) return { pages: [L.first, ...pages], forward: 0 };
   const at = [...(L.craft ?? []), ...FIRST].map((id) => pages.findIndex((p) => p.id === id)).find((i) => i >= 0);
   return { pages: pages.length ? pages : MODE_LINES.free.own!, forward: at ?? 0 };
 }

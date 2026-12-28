@@ -3,9 +3,55 @@
 import { emptyTelemetry } from "../obc/protocol";
 import type { ObcTelemetry } from "../obc/types";
 import type { VesselId } from "../vessels";
-import type { PupitreMode, View } from "./view";
+import { type Extras, NO_EXTRAS, type PupitreMode, type View } from "./view";
 
 const wave = (t: number, period: number, a: number, b: number) => a + (b - a) * (0.5 - 0.5 * Math.cos((2 * Math.PI * t) / period));
+
+function demoExtras(now: number, mode: PupitreMode): Extras {
+  const s = Math.floor(now / 2) % 7;
+  switch (mode) {
+    case "combat":
+      return {
+        ...NO_EXTRAS,
+        threats: [
+          { deg: 40 + 10 * Math.sin(now / 2), mode: now % 12 > 7 ? "launch" : "track" },
+          { deg: 210, mode: "search" },
+        ],
+      };
+    case "refuel":
+      return {
+        ...NO_EXTRAS,
+        basket: { right: wave(now, 7, -2, 1), up: wave(now, 9, -1, 1.5), ahead: wave(now, 12, 0, 12), contact: now % 16 > 11, given: 0 },
+      };
+    case "docking":
+      return {
+        ...NO_EXTRAS,
+        port: {
+          right: wave(now, 8, -2, 1),
+          up: wave(now, 11, -1, 1),
+          range: wave(now, 14, 0.2, 60),
+          closing: 0.2,
+          angle: 2,
+          docked: now % 20 > 17,
+        },
+      };
+    case "aerobatics":
+      return { ...NO_EXTRAS, figure: { on: now % 12 < 9, mark: now % 12 < 9 ? null : 16 } };
+    case "foot": {
+      const m = wave(now, 12, 1, 60);
+      return { ...NO_EXTRAS, craft: { deg: (now * 20) % 360, m, reach: m < 3 } };
+    }
+    case "room":
+      return { ...NO_EXTRAS, players: 3 + (Math.floor(now / 3) % 3) };
+    case "race":
+      return { ...NO_EXTRAS, goal: { step: s, steps: 6, state: "on" }, delta: wave(now, 6, -1.5, 1.5) };
+    case "school":
+    case "challenge":
+    case "rescue":
+      return { ...NO_EXTRAS, goal: { step: Math.min(s, 6), steps: 6, state: s === 6 ? "won" : "on" } };
+  }
+  return NO_EXTRAS;
+}
 
 export type DemoCraft = VesselId | "photo-drone";
 export function demoView(craft: DemoCraft, now: number, mode: PupitreMode = "cruise"): View {
@@ -112,5 +158,15 @@ export function demoView(craft: DemoCraft, now: number, mode: PupitreMode = "cru
         lesson: null,
       },
     };
-  return { now, t, mode, alarm: { level: null, fresh: false }, lights: true, airBrake: 0, mount: "cockpit", law: "plane" };
+  return {
+    now,
+    t,
+    mode,
+    alarm: { level: null, fresh: false },
+    lights: true,
+    airBrake: 0,
+    mount: "cockpit",
+    law: "plane",
+    x: demoExtras(now, mode),
+  };
 }

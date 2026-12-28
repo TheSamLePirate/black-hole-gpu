@@ -425,6 +425,8 @@ export const EXPLORERS: readonly ExplorerEntry[] = [
       "src/pupitre/flash-guard.ts",
       "src/pupitre/modes.ts",
       "src/pupitre/crafts.ts",
+      "src/pupitre/moments.ts",
+      "src/pupitre/events.ts",
       "src/pupitre/draw.ts",
     ],
   },

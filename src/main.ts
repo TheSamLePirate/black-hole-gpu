@@ -4833,6 +4833,7 @@ async function main() {
       paused: !pupitre.drawn && (!!pauseMenu?.isOpen || session.paused),
       photo: !!photoMode?.isOpen,
       inRoom: !!netPanel.net?.room,
+      players: netPanel.net?.room?.members.length ?? 0,
     }),
     key: (a, arg) => keyActions[a]?.(new KeyboardEvent("keydown"), arg),
     cockpit: (id) => cockpitAct(cockpitDeps, id),

@@ -37,7 +37,7 @@ A1 à A6) : la navette et les hélicoptères sont au complet dans une salle : vu
 allumés, suivis, en patrouille, passés à un autre pilote ; le secours d'un hélicoptère est vu de tous, et les exercices et missions s'y font à plusieurs ; en suivant un autre joueur, plus aucune alarme de notre appareil, et un drone ou un hélicoptère au ras du sol n'est plus dit posé ; assis dans son appareil, ses écrans disent « non reçu » au lieu de montrer les nôtres. la vue d'un autre joueur est dessinée depuis la bonne place (plus de mer noire), et une navette laissée dans une salle se reprend comme elle était. Reste : le drone retenu par une porte, le sauvetage à deux équipages, écouter
 les sons, mesurer le coût en images par seconde.
 
-**Pupitre Circuit Playground (28 déc., lot 1)** — la petite carte USB de Sam porte un programme du jeu : cinquante pages de voyants, cinq par appareil, qui répondent aux doigts, et la même carte dessinée et cliquable dans Paramètres › Commandes ([PUPITRE-CPX](docs/PUPITRE-CPX.md), [plan](docs/PLAN-PUPITRE-CPX.md)). Éteint par défaut. Suite : les pages propres à chaque mode, l'inclinaison, les sons.
+**Pupitre Circuit Playground (28 déc., lots 1 à 4)** — la petite carte USB de Sam porte un programme du jeu, essayé avec lui : cinquante pages de voyants, cinq par appareil, une page par mode et vingt-trois événements, qui répondent aux doigts, et la même carte dessinée et cliquable dans Paramètres › Commandes ([PUPITRE-CPX](docs/PUPITRE-CPX.md), [plan](docs/PLAN-PUPITRE-CPX.md)). Éteint par défaut. Suite : l'inclinaison, les sons.
 
 **Calculs du processeur (28 déc.)** — la forêt d'Edmunds se place hors de l'image : pire image de 161 à 89 ms sur le mini ; à l'arrivée à Nice, le tracé de l'eau prend 0,7 s au lieu de 5,2, à résultat identique. En vol, la cadence ne change pas.
 
@@ -24136,3 +24136,18 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
 - **Limites** : jamais essayé sur la vraie carte (sauvegarde de son programme d'abord, puis double appui de Sam sur RESET) ; sens de
   l'accéléromètre et seuils des pastilles à vérifier dessus ; coût par image non mesuré sur machine calme.
 - **Suite** : l'essai avec Sam, puis les visuels et les événements propres à chaque mode (lots 2 à 4), le manche par inclinaison et les sons (lot 5).
+
+### 2026-12-28 22:47 UTC — Le pupitre Circuit Playground : sur la vraie carte, et une page par mode (`feat/pupitre-cpx`, lots 2 à 4)
+
+- **Contribution à la destination** (§19 : commandes, instruments, lisibilité) : chaque mode du jeu a son affichage sur la carte, tiré des
+  figures du jeu et non d'un second calcul.
+- **Fait** :
+  - carte de Sam : contenu d'origine gardé et relu (524 288 octets), puis notre programme ; elle répond, 130 lignes reçues, aucune fausse ;
+  - pages propres aux modes ([moments.ts](src/pupitre/moments.ts)) : menaces, panier, port d'amarrage, figure, leçon, objectifs, sauvetage, course,
+    temps ralenti, chemin de l'appareil à pied, joueurs de la salle ;
+  - vingt-trois événements brefs ([events.ts](src/pupitre/events.ts)), lus entre deux relevés ; planche `planche-modes.html`.
+- **Preuves** : `pupitre-sense` sur le vrai contrôleur (neuf appareils ; ravitaillement, voltige, défi, leçon, course) et chaque ordre accepté
+  par le vrai outil ; chaque événement vu seul entre ses deux relevés ; explorateur étendu à un combat.
+- **Limites** : le combat, l'amarrage, le sauvetage et la marche ne sont éprouvés qu'avec des chiffres de démonstration ; sens de l'inclinaison
+  et pastilles à confirmer par Sam ; coût sur machine calme non mesuré.
+- **Suite** : lot 5, manche par inclinaison et sons.
