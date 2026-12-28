@@ -11818,6 +11818,9 @@ async function main() {
       const placed = tools.placings;
       setTimeout(() => {
         if (tools.placings !== placed) return;
+        // (a helicopter, a drone set down again by its pilot — ⇧X, an exercise begun anew —: where they put it)
+        const heli = camera.flownHeli();
+        if (heli && !heli.lost) return;
         try {
           tools.lineUp();
           camera.airFlight.reset(fleet.active);

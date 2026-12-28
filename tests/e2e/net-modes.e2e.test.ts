@@ -21,7 +21,7 @@ describe.skipIf(!E2E)("a room's exercises with the Shuttle and the helicopters",
   beforeAll(async () => {
     mkdirSync(OUT, { recursive: true });
     b = await App.boot({ width: 1440, height: 810, tiles: true, hash: "scene=game:artemis" });
-    b.steps(["une visite à la navette", "l'amarrage", "un exercice d'hélicoptère"]);
+    b.steps(["une visite à la navette", "l'amarrage", "un exercice d'hélicoptère", "perdu, reposé"]);
     await b.waitFor("__bh.camera.piloting", 120_000);
     await b.js(`(() => { Object.assign(__bh.settings, { vessel: "ranger", spaceAssist: "manual", subtitles: false, traffic: false });
       __bh.net.setName("Ben"); __bh.game.setDate("2026-06-21T15:00:00Z"); return 1; })()`);
@@ -104,6 +104,42 @@ describe.skipIf(!E2E)("a room's exercises with the Shuttle and the helicopters",
     expect(board.indexOf("18.4/20", at)).toBeLessThan(board.indexOf("15.4/20", at));
     expect(board.indexOf("18.4/20", at)).toBeGreaterThan(at);
     expect(ana.errors).toEqual([]);
-    expect(b.cdp.errors).toEqual([]);
   }, 200_000);
+
+  test("lost in the room: set down whole on a runway, the others flying on; set down by its pilot first: left there", async () => {
+    await b.step("perdu, reposé");
+    await b.js(
+      `(() => { document.querySelector('[data-testid="net-panel"] .k-close, .k-modal .k-x')?.click(); __bh.heli.task(null); return 1; })()`,
+    );
+    const S = () =>
+      b.js<{
+        lost: string | null;
+        onGround: boolean;
+        lat: number;
+        lon: number;
+      }>(`(() => { const s = __bh.heli.state(), g = __bh.camera.geoNow();
+      return { lost: s.lost, onGround: s.onGround, lat: g.lat, lon: g.lon }; })()`);
+    /** both engines out, sixty metres up, the lever left where it is */
+    const fall = async () => {
+      await b.js(`(() => { const s = __bh.heli.state(), g = __bh.camera.geoNow();
+        __bh.heli.air({ lat: g.lat, lon: g.lon, h: s.h - s.agl + 60, hdg: 0, speed: 0 }); __bh.heli.mode("off");
+        for (const e of ["engine1", "engine2"]) __bh.heli.fail(e); return 1; })()`);
+      await b.waitFor(`!!__bh.heli.state().lost`, 30_000);
+    };
+    await fall();
+    console.log(`  ${(await S()).lost}`);
+    expect(await b.js<boolean>(`__bh.settings.animate`)).toBe(true);
+    await b.waitFor(`!__bh.heli.state().lost && __bh.heli.state().onGround`, 15_000);
+    await fall();
+    await b.js(`(() => { __bh.heli.relaunch(); return 1; })()`);
+    await b.waitFor(`!__bh.heli.state().lost`, 10_000);
+    const was = await S();
+    await Bun.sleep(5000);
+    const now = await S();
+    const moved = Math.hypot(now.lat - was.lat, now.lon - was.lon) * 111_000;
+    console.log(`  left where its pilot set it down: moved ${moved.toFixed(1)} m`);
+    expect(moved).toBeLessThan(5);
+    expect(now.lost).toBeNull();
+    expect(b.cdp.errors).toEqual([]);
+  }, 120_000);
 });
