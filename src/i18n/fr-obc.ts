@@ -115,6 +115,13 @@ export default {
     "Ce navigateur n'ouvre pas de port série : Chrome ou Edge sur un ordinateur",
   "A serial port is connected by a click of the player's, nothing else": "Un port série se branche par un clic du joueur, rien d'autre",
   "Start the on-board computer first": "Démarrez d'abord l'ordinateur de bord",
+  "{0} starts the on-board computer": "{0} démarre l'ordinateur de bord",
+  "{0} starts the on-board computer (download: about {1} MB)": "{0} démarre l'ordinateur de bord (téléchargement : environ {1} Mo)",
+  "{0} stops the on-board computer": "{0} arrête l'ordinateur de bord",
+  "The on-board computer's programs are refused the model: {0} $ left of the hour's {1} $, shared with TARS (Settings › TARS › TARS's budget per hour)":
+    "Modèle refusé aux programmes de l'ordinateur de bord : il reste {0} $ des {1} $ de l'heure, partagés avec TARS (Paramètres › TARS › Budget de TARS par heure)",
+  "The price of {0} is not known: refused with the player's key": "Le prix de {0} n'est pas connu : refusé avec la clé du joueur",
+  "Known:": "Connus :",
   "A panel is connected already": "Un pupitre est déjà branché",
   "No port chosen": "Aucun port choisi",
   "A new version of the game is online: reload the page to start the on-board computer":

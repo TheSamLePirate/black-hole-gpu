@@ -367,7 +367,7 @@ export const EXPLORERS: readonly ExplorerEntry[] = [
     file: "obc-explore.test.ts",
     title:
       "L'ordinateur de bord Linux aux commandes de chacun des neuf appareils : chaque ordre, le manche, la manette, ⌫ qui coupe tout, " +
-      "l'appareil quitté puis repris, ses chiffres (OBC-1…6)",
+      "l'appareil quitté puis repris, ses chiffres (OBC-1…6) ; le crédit du joueur dépensé par ses programmes, dans l'heure de TARS (OBC-7)",
     lot: "OBC-23",
     guards: [
       "src/obc/craft.ts",
@@ -376,6 +376,9 @@ export const EXPLORERS: readonly ExplorerEntry[] = [
       "src/obc/sim-adapter.ts",
       "src/obc/protocol.ts",
       "src/obc/bh-rpc.ts",
+      "src/obc/ai-credit.ts",
+      "src/obc/host-commands.ts",
+      "src/ai/budget.ts",
       "src/ai/game-tools.ts",
       "src/controller/release.ts",
       "src/controller/piloting.ts",

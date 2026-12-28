@@ -4,7 +4,10 @@ import { expect, test } from "bun:test";
 import { CRAFT_CONSOLES } from "../src/crew/craft-table";
 import { drawObcView, OBC_BUTTONS } from "../src/crew/draw/obc";
 import type { Pen } from "../src/crew/draw/kit";
-import { ObcRuntime } from "../src/obc/runtime";
+import { distroSize, KERNEL_SIZE } from "../src/obc/release";
+import { obc, ObcRuntime } from "../src/obc/runtime";
+import { CrewExec } from "../src/ui/crew-exec";
+import { setLang } from "../src/i18n";
 import { findObcScript } from "../src/obc/scripts-catalog";
 import type { ObcCrewSnapshot } from "../src/obc/types";
 import { OBC_CRAFT } from "../src/obc/craft";
@@ -41,6 +44,61 @@ test("each craft has its buttons, each a program of the catalogue; off, the firs
   }
   expect(OBC_BUTTONS.heli.some((b) => b.id === "reentry")).toBe(false);
   expect(OBC_BUTTONS.drone.some((b) => b.id === "ils")).toBe(false);
+});
+
+test("the kernel's size told to the pilot is the package's", () => {
+  expect(KERNEL_SIZE).toBe(Bun.file("node_modules/unkernel/dist/unkernel.wasm").size);
+});
+
+test("the computer started or stopped from Crew: the pilot told who, and what it fetches, before it starts; a start that fails, said", async () => {
+  const heard: string[] = [];
+  const sent: { ok?: boolean; msg?: string }[] = [];
+  const exec = new CrewExec({
+    ...{ camera: {} as never, settings: { netCrewActions: true } as never, tools: () => [], nameOf: () => "Ana" },
+    toast: (s) => void heard.push(s),
+    families: () => ["config"] as never,
+  });
+  const members = [{ slot: 2, name: "Ana", role: "instruments" }];
+  const net = { room: { slot: 0, role: "pilot", members }, event: (e: object) => void sent.push(e) } as never;
+  let n = 0;
+  const ask = (args: object) => exec.handle(net, 2, { kind: "crew-cmd", v: 1, id: `o${n++}`, to: 0, act: "cfg.obc", args, lang: "en" });
+  const real = { boot: obc.boot, stop: obc.stop, status: obc.status, download: obc.download, runScript: obc.runScript };
+  let phase = "off";
+  let toFetch = KERNEL_SIZE + distroSize("alpine")!;
+  const atStart: string[] = [];
+  const st = () => ({ phase, lastError: phase === "error" ? "no WebAssembly here" : null }) as never;
+  obc.status = st;
+  obc.download = () => toFetch;
+  obc.boot = async () => {
+    // (told before it starts, not once it has)
+    atStart.push(heard.at(-1) ?? "");
+    phase = phase === "broken" ? "error" : "ready";
+    return st();
+  };
+  obc.stop = async () => void (phase = "off");
+  obc.runScript = async (script) => (await obc.boot(), { ok: true, script });
+  setLang("fr");
+  try {
+    await ask({ action: "boot" });
+    expect(heard).toEqual(["Ana démarre l'ordinateur de bord (téléchargement : environ 17 Mo)"]);
+    expect(atStart).toEqual(heard);
+    await ask({ action: "stop" });
+    expect(heard.splice(0)).toHaveLength(2);
+    // (already there: nothing to fetch, nothing said of it; a program that starts it says so too)
+    toFetch = 0;
+    await ask({ action: "script", script: "orbit" });
+    expect(heard.splice(0)).toEqual(["Ana démarre l'ordinateur de bord"]);
+    await ask({ action: "stop" });
+    expect(heard.splice(0)).toEqual(["Ana arrête l'ordinateur de bord"]);
+    phase = "broken";
+    await ask({ action: "boot" });
+    expect(heard.splice(0)[1]).toContain("no WebAssembly here");
+    expect(sent.at(-1)).toMatchObject({ ok: false });
+    expect(sent.filter((x) => x.ok)).toHaveLength(4);
+  } finally {
+    Object.assign(obc, real);
+    setLang("en");
+  }
 });
 
 test("a command that is not a program: refused from Crew before the computer is even started; the pilot's own goes on", async () => {

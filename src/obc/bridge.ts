@@ -11,6 +11,7 @@
 // client's pid and a random nonce (`rs-<pid>-<nonce>-<seq>`, `py-…`, `js-…`), so two processes never mint the same one.
 
 import type { MemoryFs, Vsock, VsockConnection, VsockListener } from "unkernel/web";
+import type { GuestCredit } from "./ai-credit";
 import { type BhRpcRequest, type BhRpcResponse, handleBhRpcMaybeSync } from "./bh-rpc";
 import type { craftSheet } from "./craft";
 import { formatTauText, parseObcCommand } from "./protocol";
@@ -108,6 +109,8 @@ export interface ObcHostAdapter {
   pilotTakes?(): boolean;
   /** The pilot turned to the computer again. */
   pilotGives?(): void;
+  /** What its programs may spend of the player's OpenRouter credit; none: his key is not used for them. */
+  credit?: GuestCredit;
 }
 
 /** Whether a request of the guest only reads: let through whoever has the controls. */

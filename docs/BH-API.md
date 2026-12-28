@@ -517,7 +517,7 @@ The live settings of the view and the game: every field of `src/settings.ts` `Se
 | `tarsRemarks` | boolean | | true | TARS speaks unasked at the flight's moments |
 | `tarsHonesty` | number | 0 … 100 % | 90 | his honesty |
 | `tarsHumour` | number | 0 … 100 % | 75 | his humour |
-| `tarsBudget` | number | USD per hour | 0.05 | what his own initiatives may cost |
+| `tarsBudget` | number | USD per hour | 0.05 | what his own initiatives and the on-board computer's programs (`ai`, `tars` of its shell) may cost, together |
 | `tarsEar` | string | `"auto"`, `"deepgram"`, `"browser"` | `"auto"` | what hears the pilot |
 | `tarsEarModel` | string | `"nova-3"`, `"nova-2"` | `"nova-3"` | Deepgram's recognition model |
 | `tarsEarLang` | string | `"game"`, `"fr"`, `"en"`, `"multi"` | `"game"` | the language heard |

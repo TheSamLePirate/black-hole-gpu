@@ -3,6 +3,9 @@ import { type GameHost, gameTools } from "../../src/ai/game-tools";
 import type { CameraController } from "../../src/controls";
 import { droneApi } from "../../src/drone/api";
 import { heliApi } from "../../src/heli/api";
+import { Budget } from "../../src/ai/budget";
+import { AGENT_MODELS, openRouterKey } from "../../src/ai/openrouter";
+import { PlayerCredit } from "../../src/obc/ai-credit";
 import { TELEMETRY_BYTES, type ObcHostAdapter } from "../../src/obc/bridge";
 import { CRAFT_BLOCKS, OBC_CRAFT } from "../../src/obc/craft";
 import { createSimObcAdapter } from "../../src/obc/sim-adapter";
@@ -12,6 +15,7 @@ import { guidanceOn, holdsOn } from "../../src/verify/flight-state";
 import type { VesselId } from "../../src/vessels";
 import { ourGroundPose, ourOrbitPose } from "../../src/game/place";
 import { flight, overPlace, resetFlights, type Run, TRANQUILITY } from "../helpers/flight";
+import { obcShell } from "../helpers/obc-shell";
 import { type ExploreAction, exploreAsync } from "./explorer";
 import { WORLDS } from "./flight-world";
 
@@ -25,7 +29,10 @@ import { WORLDS } from "./flight-world";
 //   OBC-3:OWN — no craft flown: every command refused, said why, nothing moved;
 //   OBC-4:TELEMETRY — the flown craft's own block and no other, every figure finite, within the file's size;
 //   OBC-5:AGAIN — an order given twice is still on: never the toggle of the keys;
-//   OBC-6:ANSWER — each command is answered, in words.
+//   OBC-6:ANSWER — each command is answered, in words;
+//   OBC-7:CREDIT — the player's OpenRouter credit (the last part below: its programs, TARS, the hour): no program's call leaves unless the
+//     hour's ceiling pays for all it may cost, TARS's own costs and the other programs' calls counted; a price not known, no call; a
+//     refusal said in its terminal, and to the player once an hour.
 setDefaultTimeout(600_000);
 const DEPTH = Number(process.env.OBC_DEPTH ?? 2);
 const EDWARDS = { lat: 34.905, lon: -117.884 };
@@ -421,5 +428,160 @@ describe("the on-board computer at each craft's controls", () => {
     // (its stick held through Backspace)
     const held: Broken = (o) => ({ ...o, pilotTakes: () => true });
     expect(await seen("ranger", held, ["guest:stick", "pilot:backspace"])).toContain("OBC-2");
+  });
+});
+
+// ── the player's credit ──
+const CEILING = 0.05;
+const HOUR = 3_600_000;
+interface Purse {
+  now: number;
+  /** what was spent and when, TARS's and the programs', kept by the test itself */
+  ledger: { at: number; usd: number }[];
+  /** the calls gone, not answered yet: the most each may cost, how to answer it, how its program is stopped */
+  gone: { most: number; answer(): void; stop(): void; over: Promise<unknown> }[];
+  told: number[];
+  /** the last program asked: what it sent, its words */
+  last: { sent: boolean; said: string; model: string } | null;
+  ask(model: string): Promise<void>;
+  tars(usd: number): void;
+}
+type Leak = "none" | "no-hold" | "apart" | "free";
+function purse(leak: Leak): Purse {
+  let spent = 0;
+  let seen = 0;
+  const w = { now: 1_000_000, ledger: [], gone: [], told: [], last: null } as unknown as Purse;
+  const budget = new Budget(
+    () => CEILING,
+    () => 0,
+    () => w.now,
+  );
+  if (leak === "no-hold") budget.hold = () => () => {};
+  const sync = () => {
+    budget.add(spent - seen);
+    seen = spent;
+  };
+  const credit = new PlayerCredit({
+    ...{ budget, sync, perHour: () => CEILING, now: () => w.now },
+    charge: (usd) => void (spent += leak === "free" ? 0 : usd),
+    tell: () => w.told.push(w.now),
+  });
+  w.tars = (usd) => {
+    if (leak !== "apart") spent += usd;
+    w.ledger.push({ at: w.now, usd });
+  };
+  w.ask = async (model) => {
+    let left = () => {};
+    const sent = new Promise<void>((r) => (left = r));
+    const last = { sent: false, said: "", model };
+    w.last = last;
+    const ctl = new AbortController();
+    const run = obcShell(credit, (q) => {
+      last.sent = true;
+      const price = AGENT_MODELS.find((m) => m.id === q.model);
+      const most = price ? ((q.max_tokens ?? Number.POSITIVE_INFINITY) * price.outUsd) / 1e6 : Number.POSITIVE_INFINITY;
+      return new Promise<Response>((done, fail) => {
+        const end = (usd: number) => {
+          w.ledger.push({ at: w.now, usd });
+          w.gone = w.gone.filter((x) => x !== mine);
+        };
+        const mine = {
+          most,
+          answer: () => {
+            end(most * 0.6);
+            done(Response.json({ choices: [{ message: { content: "yes" } }], usage: { cost: most * 0.6 } }));
+          },
+          // (the program killed: the model may have written all it was asked)
+          stop: () => {
+            end(most);
+            ctl.abort();
+            fail(new DOMException("aborted", "AbortError"));
+          },
+          over: Promise.resolve() as Promise<unknown>,
+        };
+        w.gone.push(mine);
+        left();
+      });
+    });
+    const over = run("ai", ["-m", model, "hello"], {}, ctl.signal).then((r) => (last.said = r.err || r.out));
+    await Promise.race([sent, over]);
+    const mine = w.gone.at(-1);
+    if (last.sent && mine) mine.over = over;
+  };
+  return w;
+}
+const hourOf = (w: Purse) => w.ledger.filter((x) => x.at > w.now - HOUR).reduce((a, x) => a + x.usd, 0);
+const UNKNOWN = "openai/gpt-99";
+const spends = (leak: Leak, depth = 6) =>
+  exploreAsync<Purse>({
+    setup: () => purse(leak),
+    actions: [
+      { id: "ask:flash", run: (w) => w.ask("z-ai/glm-5.3-flash") },
+      { id: "ask:sonnet", run: (w) => w.ask("anthropic/claude-sonnet-5.5") },
+      { id: "ask:unknown", run: (w) => w.ask(UNKNOWN) },
+      { id: "tars:costs", run: (w) => w.tars(0.02) },
+      {
+        id: "model:answers",
+        run: async (w) => {
+          const c = w.gone[0];
+          c?.answer();
+          await c?.over;
+        },
+      },
+      {
+        id: "program:killed",
+        run: async (w) => {
+          const c = w.gone[0];
+          c?.stop();
+          await c?.over;
+        },
+      },
+      { id: "hour:passes", run: (w) => void (w.now += HOUR + 1) },
+    ],
+    depth,
+    key: (w) => `${hourOf(w).toFixed(4)}|${w.gone.map((x) => x.most.toFixed(4)).join("+")}|${w.told.some((at) => at > w.now - HOUR)}`,
+    check: (w, step) => {
+      const out: { id: string; why: string }[] = [];
+      const bad = (why: string) => out.push({ id: "OBC-7:CREDIT", why: `${step}: ${why}` });
+      if (step.startsWith("ask:") && w.last) {
+        const may = hourOf(w) + w.gone.reduce((a, x) => a + x.most, 0);
+        if (w.last.sent && may > CEILING + 1e-9) bad(`gone with ${may.toFixed(4)} $ possible of ${CEILING} $`);
+        if (w.last.sent && w.last.model === UNKNOWN) bad("a price not known, sent all the same");
+        if (!w.last.sent && !w.last.said) bad("refused without a word");
+        if (!w.last.sent && w.last.model !== UNKNOWN && !w.told.some((at) => at > w.now - HOUR)) bad("the player not told");
+      }
+      for (let i = 1; i < w.told.length; i++) if (w.told[i]! - w.told[i - 1]! < HOUR) bad("the player told twice in the hour");
+      return out;
+    },
+    settle: () => {},
+  });
+
+describe("the player's credit, spent by its programs (OBC-7)", () => {
+  const kept = openRouterKey.get;
+  const withKey = async <T>(run: () => Promise<T>) => {
+    openRouterKey.get = () => "sk-or-player-0123456789";
+    try {
+      return await run();
+    } finally {
+      openRouterKey.get = kept;
+    }
+  };
+
+  test("in every order of programs, TARS's costs, answers, kills and hours: never past the ceiling", async () => {
+    const r = await withKey(() => spends("none"));
+    expect(r.thrown).toEqual([]);
+    expect(r.counterexamples).toEqual([]);
+    expect([...r.reached.keys()].some((k) => k.includes("+"))).toBe(true);
+    console.log(`  credit: ${r.states} states, ${r.transitions} transitions, ${Math.round(r.ms)} ms`);
+  });
+
+  test("seen: a call not set aside while it runs, a count apart from TARS's, a cost not counted", async () => {
+    for (const leak of ["no-hold", "apart", "free"] as const) {
+      const r = await withKey(() => spends(leak, 3));
+      expect(
+        r.counterexamples.map((c) => c.invariant),
+        leak,
+      ).toContain("OBC-7:CREDIT");
+    }
   });
 });

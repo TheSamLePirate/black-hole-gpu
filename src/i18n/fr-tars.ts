@@ -339,8 +339,8 @@ export default {
   'TARS wakes by himself — at the key moments (an autopilot\'s end, the entry\'s phases, a warning, a deviation, a report) and on the rules you ask him for ("every 10 minutes check the fuel", "at each burn, call it out"). Listed in his console (F6), each to switch off. Off: he speaks only when asked.':
     "TARS se réveille de lui-même — aux moments clés (la fin d'un autopilote, les phases de la rentrée, une alerte grave, un écart, un rapport) et sur les règles que vous lui demandez (« toutes les 10 minutes, vérifie le carburant », « à chaque poussée, annonce-la »). Listés dans sa console (F6), chacun désactivable. Désactivé : il ne parle que si on lui parle.",
   "TARS's budget per hour": "Budget de TARS par heure",
-  "What his own initiatives (reflexes, rules) may cost in an hour through your key; at the ceiling he waits for the hour to roll on. What you ask him is always answered. 0.05 $ ≈ 300 wakings with GLM-5.3 Flash.":
-    "Ce que ses propres initiatives (réflexes, réveils) peuvent coûter en une heure par votre clé ; au plafond, il attend que l'heure tourne. Ce que vous lui demandez reçoit toujours sa réponse. 0,05 $ ≈ 300 réveils avec GLM-5.3 Flash.",
+  "What his own initiatives (reflexes, rules) and the on-board computer's programs (ai, tars) may cost in an hour through your key, together; at the ceiling he waits for the hour to roll on and those programs are refused. What you ask him is always answered. 0.05 $ ≈ 300 wakings with GLM-5.3 Flash.":
+    "Ce que ses propres initiatives (réflexes, réveils) et les programmes de l'ordinateur de bord (ai, tars) peuvent coûter en une heure par votre clé, ensemble ; au plafond, il attend que l'heure tourne et ces programmes sont refusés. Ce que vous lui demandez reçoit toujours sa réponse. 0,05 $ ≈ 300 réveils avec GLM-5.3 Flash.",
   "OpenRouter no longer offers TARS's model {0}: {1} instead (his console's settings to choose another)":
     "OpenRouter ne propose plus le modèle de TARS {0} : {1} à la place (les réglages de sa console pour en choisir un autre)",
 } as Record<string, string>;

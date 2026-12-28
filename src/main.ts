@@ -181,6 +181,7 @@ import { matchKey, type KeyAction } from "./input/keymap";
 import { installBh } from "./automation";
 import { obc } from "./obc/runtime";
 import { CockpitScreenCapture, shouldSuppressCameraDblClick } from "./obc/screen-capture";
+import { PlayerCredit } from "./obc/ai-credit";
 import { createSimObcAdapter } from "./obc/sim-adapter";
 import { ObcConsoleOverlay } from "./ui/obc-console";
 import { netParams } from "./net/load";
@@ -1504,6 +1505,12 @@ async function main() {
     clear: () => store.remove(TARS_TRIGGERS_KEY),
   });
   const tarsBudget = new Budget(() => settings.tarsBudget);
+  /** what OpenRouter cost since the last look: the budget's */
+  let tarsSpentSeen = 0;
+  const tarsCount = () => {
+    tarsBudget.add(openRouter.spent - tarsSpentSeen);
+    tarsSpentSeen = openRouter.spent;
+  };
   // (his own channels — the attitude, the commands —, sampled twice a second while flying: his charts — B2)
   const tarsSampler = new AttitudeSampler();
   setInterval(() => camera.piloting && tarsSampler.sample(sim.time * 4.925490947e-6 * settings.massSolar, camera), 500);
@@ -1651,11 +1658,8 @@ async function main() {
   let tarsVideoDone = false;
   /** the last video Render › Video made (__bh.studio.rec reads it) */
   let lastVideoDone: import("./renderdialog").VideoDone | null = null;
-  let tarsSpentSeen = 0;
   setInterval(() => {
-    // (what OpenRouter cost since: the budget's)
-    tarsBudget.add(openRouter.spent - tarsSpentSeen);
-    tarsSpentSeen = openRouter.spent;
+    tarsCount();
     const mapKey = `${flightHud.mapView}:${flightHud.ground.localMap.zoom}`;
     if (tarsMapSeen !== null && mapKey !== tarsMapSeen) tarsEvent({ kind: "map", from: tarsMapSeen, to: mapKey });
     tarsMapSeen = mapKey;
@@ -11648,7 +11652,10 @@ async function main() {
     subagents: (tasks, signal) => {
       tarsPanel.clearSubagents();
       tarsPanel.setTab("agents");
-      return runSubagents(tasks, (m, fns, sig) => openRouter.complete(m, fns, { signal: sig }), tarsTools, {
+      // (a waking's or a program's turn: its sub-agents stop at the hour's ceiling, as its own steps)
+      const step: Parameters<typeof runSubagents>[1] = async (m, fns, sig) =>
+        tarsAgent.canSpend() ? openRouter.complete(m, fns, { signal: sig }) : null;
+      return runSubagents(tasks, step, tarsTools, {
         lang,
         signal,
         context: [{ role: "system", content: `Flight data now: ${JSON.stringify(tarsNow())}` }],
@@ -12280,6 +12287,13 @@ async function main() {
       isFrozen: () => session.frozen,
       lastDt: () => 1 / 60,
       gameTools: () => tarsTools,
+      credit: new PlayerCredit({
+        budget: tarsBudget,
+        perHour: () => settings.tarsBudget,
+        sync: tarsCount,
+        charge: (usd) => void (openRouter.spent += usd),
+        tell: (text) => panel.toast(text),
+      }),
     }),
   );
   // the automation handle (devtools, tests, scripts): debug/bh.ts

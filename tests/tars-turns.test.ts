@@ -42,6 +42,26 @@ test("a turn cut by a new question: over, nothing to say — not « the model fa
   expect(await second).toBe("");
 });
 
+test("a program's turn, a waking's: their sub-agents stop at the hour's ceiling; the pilot's own question is never held", async () => {
+  const A = agent();
+  let left = 0.01;
+  expect(A.canSpend()).toBe(true);
+  for (const o of [{ guest: { left: () => left } }, { wake: { left: () => left } }]) {
+    left = 0.01;
+    const turn = A.ask("où sommes-nous ?", o);
+    expect(A.canSpend()).toBe(true);
+    left = 0;
+    expect(A.canSpend()).toBe(false);
+    // (the pilot asks: his question takes the turn, nothing held against him)
+    const his = A.ask("et maintenant ?");
+    expect(A.canSpend()).toBe(true);
+    await turn;
+    expect(A.canSpend()).toBe(true);
+    A.stop();
+    await his;
+  }
+});
+
 test("a waking (TA-06): a few steps at most, its budget looked at before each — not the pilot's 24, checked once", async () => {
   let calls = 0;
   let spent = 0;

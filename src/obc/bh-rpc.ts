@@ -236,7 +236,7 @@ export function sanitizeIncoming(v: unknown, depth = 0): unknown {
 
 const KEY_PATTERN_RE = /\bsk-(?:or-v1-|or-|ant-|proj-)?[A-Za-z0-9_-]{20,}/g;
 /** A string with the player's stored keys (OpenRouter, Deepgram) and anything shaped like an API key redacted. */
-function redactString(s: string): string {
+export function redactString(s: string): string {
   let out = s.replace(KEY_PATTERN_RE, "[redacted]");
   for (const k of [store.get("kerr.openrouter.key"), store.get("kerr.deepgram.key")]) {
     if (k && k.length >= 8 && out.includes(k)) out = out.split(k).join("[redacted]");
@@ -293,6 +293,8 @@ const GUEST_OBC_ACTIONS: ReadonlySet<string> = new Set(["status", "stats", "scre
 export function guestRefusal(tool: Tool, args: Args): string | null {
   if (tool.name === "obc" && !GUEST_OBC_ACTIONS.has(String(args.action ?? "")))
     return `the on-board computer's own machine is the pilot's to change: "obc" only reads from here (${[...GUEST_OBC_ACTIONS].join(", ")})`;
+  // (several models asked at once with the player's key: through TARS, whose turn looks at the hour's budget)
+  if (tool.name === "spawn_agents") return 'sub-agents spend the pilot\'s credit: ask TARS ("tars <question>")';
   // (a room opened, made or left: the player's flight shown to others is his own to decide, as the `net` root left out)
   if (tool.name === "room" && !GUEST_ROOM_ACTIONS.has(String(args.action ?? "")))
     return `a room is the pilot's to open, join or leave: "room" from here: ${[...GUEST_ROOM_ACTIONS].join(", ")}`;

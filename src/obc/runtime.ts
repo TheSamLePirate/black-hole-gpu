@@ -21,7 +21,7 @@ import type { ObcDrawSource } from "./fb-renderer";
 import { createObcHostCommands } from "./host-commands";
 import { kernelLoaded, type KernelModule, loadKernelModule } from "./load-kernel";
 import { emptyTelemetry, normalizeWispUrl, parseObcCommand } from "./protocol";
-import { UNKERNEL_LINUX, UNKERNEL_RELEASE } from "./release";
+import { distroSize, KERNEL_SIZE, UNKERNEL_LINUX, UNKERNEL_RELEASE } from "./release";
 import { findObcScript, loadProjectScripts, OBC_SCRIPTS } from "./scripts-catalog";
 import { PlayerSerial, SERIAL_PORTS } from "./serial";
 import { TermBuffer } from "./term-buffer";
@@ -53,6 +53,8 @@ import {
 
 const WISP_STORAGE_KEY = "kerr.obc.wisp";
 const CFG_STORAGE_KEY = "kerr.obc.cfg";
+/** the last release and system this browser started: nothing more to fetch for them */
+const FETCHED_KEY = "kerr.obc.fetched";
 export const DEFAULT_PROD_WISP_URL = "wss://code.samlepirate.org/";
 const FB_POLL_MS = 33; // up to 30 Hz smooth real-time framebuffer updates while /dev/fb0 is open
 
@@ -543,6 +545,13 @@ export class ObcRuntime {
     this.vm.evdev.wheel(deltaY > 0 ? -1 : 1);
   }
 
+  /** What a start would fetch [bytes], 0 once this browser has started this release's: the kernel and the system chosen. */
+  download(): number {
+    return store.get(FETCHED_KEY) === `${UNKERNEL_RELEASE}/${this.config.distro}`
+      ? 0
+      : KERNEL_SIZE + (distroSize(this.config.distro === "debian" ? "debian" : "alpine") ?? 0);
+  }
+
   /** Lazy-boot the embedded Linux kernel inside its dedicated Web Worker. Safe to call repeatedly. */
   async boot(restore?: SavedMachine): Promise<ObcStatus> {
     if (this.phase === "ready" && this.vm && !restore) return this.status();
@@ -731,6 +740,7 @@ export class ObcRuntime {
 
       this.bootMs = Math.round(performance.now() - t0);
       this.phase = "ready";
+      store.set(FETCHED_KEY, `${UNKERNEL_RELEASE}/${cfg.distro}`);
       this.disk.started();
       this.startCrewBroadcastLoop();
       this.emitState();

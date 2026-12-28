@@ -18,6 +18,7 @@ import { C_MPS, M_METRES } from "../units";
 import { isAircraft, type VesselId } from "../vessels";
 import type { Tool } from "../ai/agent";
 import { checkArgs } from "../ai/tool-schema";
+import type { GuestCredit } from "./ai-credit";
 import { type Activity, ObcAuthority } from "./authority";
 import { guestRefusal } from "./bh-rpc";
 import type { ObcHostAdapter } from "./bridge";
@@ -35,6 +36,8 @@ export interface SimObcDeps {
   lastDt: () => number;
   /** the game's tools (TARS's): an order of the craft is one of them asked */
   gameTools: () => Tool[];
+  /** the player's OpenRouter credit, as its programs may spend it */
+  credit?: GuestCredit;
 }
 
 /** What the player does now, for the computer: it commands a craft he flies, no other. */
@@ -309,5 +312,6 @@ export function createSimObcAdapter(d: SimObcDeps): ObcHostAdapter {
       return authority.take();
     },
     pilotGives: () => authority.give(),
+    credit: d.credit,
   };
 }
