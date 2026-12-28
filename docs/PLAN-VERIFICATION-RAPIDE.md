@@ -133,7 +133,8 @@ La nuit juge toujours tout.
   autres ne nomment pas. Un test ajouté ou renommé n'est donc jamais perdu. Un test que juge un autre reste avec lui (`TOGETHER` : la couverture de
   `drone-explore`, vue rouge au premier essai). Les 77 explorations ont les mêmes états et transitions que les fichiers entiers.
 - Mesuré, tous les explorateurs retenus : 7 min 47 en moyenne par machine au lieu de 8 min 51 ; la plus lente ne gagnait rien (11 min 17, `drone-explore`
-  entier) ; coupé depuis, 404 à 461 s par machine en simulation.
+  entier). Coupé depuis, sur `main` (`eadcfca2d`) : le workflow « Proofs », tous les explorateurs, 8 min 12 au lieu de 10 min 51 ; le site en ligne
+  8 min 58 après le push, 7 explorateurs retenus.
 - `bun scripts/test-parts.ts --learn` relit les durées des derniers runs verts, seul ; le hook le demande quand la table a plus de dix jours.
 
 **Encore refusés pour les instantanés, et pourquoi** : le vol, le combat et l'amarrage atteignent les mêmes états abstraits, mais leurs mondes diffèrent (systèmes de l'A320 dans un module,
