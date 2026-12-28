@@ -9,7 +9,7 @@
 //   … --budget <s>                                   the touched tests' share, in the CI's seconds (default 120)
 //
 // What is touched: a test file changed; then those whose imports reach a changed file, the nearest first. The budget cuts the list —
-// said, never silent —: the whole suite stays the CI's, the explorers' proofs `bun run check:impact`'s.
+// said, never silent —: the whole suite and the explorers stay the CI's (scripts/gate.ts); `bun run check:impact` runs those here.
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { cpus } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
@@ -23,6 +23,7 @@ const BUDGET = 120;
 export const GUARDS = [
   "tests/bun-version.test.ts",
   "tests/flight-clock.test.ts",
+  "tests/gate.test.ts",
   "tests/git-env.test.ts",
   "tests/i18n.test.ts",
   "tests/knobs.test.ts",
@@ -132,8 +133,8 @@ const changedSince = (base: string, root: string) => [
 /** What a push runs: the guards, and the touched tests within the budget. */
 export function plan(changed: string[], root = ROOT, budget = BUDGET) {
   const files = testFiles(root);
-  // (an explorer is proved by `check:impact`, its result held by the pre-push's own check; an e2e file changed is loaded — it skips
-  // without E2E=1 —, one only touched is not: its import says nothing its own test does not)
+  // (an explorer is proved by the CI, or here by `check:impact`; an e2e file changed is loaded — it skips without E2E=1 —, one only
+  // touched is not: its import says nothing its own test does not)
   const own = (f: string) => !/-explore\.test\.ts$/.test(f) && !GUARDS.includes(f);
   const e2e = (f: string) => /\.e2e\.test\.ts$/.test(f);
   const memo = new Map<string, string[]>();

@@ -205,7 +205,8 @@ async function runOne(spec: ProofSpec): Promise<ProofResult> {
 }
 
 /** A domain's last mutation score (scripts/mutate.ts — PLAN-VERIFICATION-REELLE V4, D3): read, never run here (the bench runs at
- *  night or in CI, ~15 min a domain). A domain is « proved » only at or over its threshold. */
+ *  night or in CI, ~15 min a domain; brought here by `bun scripts/mutate.ts --fetch`). A domain is « proved » only at or over its
+ *  threshold, the goal; under it, its floor holds it (floors-mutation.json — Sam, 28 Dec 2026). */
 export interface MutationScore {
   domain: string;
   date: string;

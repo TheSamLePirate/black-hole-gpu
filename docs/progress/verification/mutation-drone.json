@@ -1,38 +1,48 @@
 {
  "domain": "drone",
  "text": "the flown drone in the game (PLAN-DRONE-SIM-AAA DS2f): controller/droneflight.ts — taken, parked, taken back, armed, its modes, relaunched, its OSD's and lens's answers —, drone/api.ts — __bh.drone and TARS's tool —, ⌫'s part (release.ts); DS3: its radio (input/radio.ts — the preset, the channels read, the switch ranges —, radio-cal.ts — the calibration wizard —, radios.ts — the radio found, its profile kept), its game pad (input/dronepad.ts) and droneStep's merging of them; DS4: its collisions (drone/colliders.ts — a sphere against prisms, trunks, crowns —, drone/flight.ts collide, strike, rimPoints — the response, the props' damage, the ground under its back —, drone/world-colliders.ts — the game's solids in its frame), the pack past empty (battery.ts), the turtle and the solids on __bh.drone",
- "date": "2026-12-11T02:11:05.715Z",
- "commit": "163c6f02b",
- "dirty": true,
- "host": "MacBook-Pro-de-olivier",
- "mutants": 225,
- "killed": 225,
- "score": 1,
+ "date": "2026-12-28T15:25:32.988Z",
+ "commit": "e9c926f",
+ "dirty": false,
+ "host": "runnervmee2he",
+ "mutants": 765,
+ "killed": 744,
+ "score": 0.9725,
  "threshold": 0.9,
  "verify": [
+  "bun test tests/dronesim-althold.test.ts",
+  "bun test tests/dronesim-tuning.test.ts tests/dronesim-diff.test.ts tests/dronesim-tune-game.test.ts",
+  "bun test tests/dronesim-flight.test.ts",
+  "bun test tests/dronesim-photo.test.ts tests/dronesim-photo-game.test.ts",
+  "bun test tests/verify/drone-explore.test.ts -t photo drone explored",
+  "bun test tests/dronesim-presets-ds8.test.ts tests/dronesim-home.test.ts tests/dronesim-families-game.test.ts tests/drone-osd.test.ts tests/dronesim-sound.test.ts",
+  "bun test tests/verify/drone-explore.test.ts -t DS8",
+  "bun test tests/dronesim-air.test.ts tests/dronesim-air-flight.test.ts tests/dronesim-colliders.test.ts",
   "bun test tests/verify/drone-explore.test.ts -t DSIM-1",
+  "bun test tests/dronesim-lesson-game.test.ts -t listed with their mode",
   "bun test tests/dronesim-game.test.ts tests/dronesim-api.test.ts",
   "bun test tests/dronesim-radio.test.ts",
-  "bun test tests/dronesim-colliders.test.ts tests/dronesim-collide.test.ts tests/dronesim-world.test.ts tests/dronesim-damage.test.ts tests/dronesim-core.test.ts"
+  "bun test tests/dronesim-colliders.test.ts tests/dronesim-collide.test.ts tests/dronesim-world.test.ts tests/dronesim-damage.test.ts tests/dronesim-core.test.ts",
+  "bun test tests/verify/drone-explore.test.ts -t settings explored"
  ],
  "equivalent": [
   {
-   "id": "comparison-flipped:controller/droneflight.ts:218:droneStart:Math.hypot(p[0] - qm[0], p[1] - qm[1], p",
+   "id": "comparison-flipped:controller/droneflight.ts:347:droneStart:Math.hypot(p[0] - qm[0], p[1] - qm[1], p",
    "file": "src/controller/droneflight.ts",
-   "line": 218,
+   "line": 347,
    "why": "the keep's bound against a continuous distance: a flip changes only a drone parked exactly 20 000 m away"
   },
   {
-   "id": "statement-removed:controller/droneflight.ts:227:droneStart:this.pilot.throttle = 0;",
+   "id": "statement-removed:controller/droneflight.ts:366:droneStart:this.pilot.omega = [0, 0, 0];",
    "file": "src/controller/droneflight.ts",
-   "line": 227,
-   "why": "taken through switchVessel, which sets the throttle to idle after droneStart; at a flight's first frame (droneStep's), the throttle is the new flight's"
+   "line": 366,
+   "why": "as the throttle: switchVessel's pilot.newFlight() sets omega to 0 after droneStart"
   },
   {
-   "id": "statement-removed:controller/droneflight.ts:228:droneStart:this.pilot.omega = [0, 0, 0];",
+   "id": "statement-removed:controller/droneflight.ts:388:droneSetDown:prev.homeH = prev.flight.geodetic().h;",
    "file": "src/controller/droneflight.ts",
-   "line": 228,
-   "why": "as the throttle: switchVessel's pilot.newFlight() sets omega to 0 after droneStart"
+   "line": 388,
+   "why": "set down disarmed on the ground: droneStep's next frame zeroes its height there — DS14 —, the same zero a frame on"
   },
   {
    "id": "comparison-flipped:input/radio.ts:86:stickValue:raw >= c.mid",
@@ -89,23 +99,408 @@
    "why": "m.by is ±0.5 at least (moved()): never 0, so > and >= agree"
   },
   {
-   "id": "comparison-flipped:input/dronepad.ts:59:DronePad.step:(buttons[Number(i)] ?? 0) > 0.5",
+   "id": "comparison-flipped:input/dronepad.ts:106:DronePad.step:(buttons[Number(i)] ?? 0) > 0.5",
    "file": "src/input/dronepad.ts",
-   "line": 59,
+   "line": 106,
    "why": "A, X and Y are digital (0 or 1 in the standard mapping): never exactly 0.5"
   },
   {
-   "id": "comparison-flipped:input/dronepad.ts:62:DronePad.step:b > 0.5",
+   "id": "comparison-flipped:input/dronepad.ts:109:DronePad.step:b > 0.5",
    "file": "src/input/dronepad.ts",
-   "line": 62,
+   "line": 109,
    "why": "A, X and Y are digital (0 or 1 in the standard mapping): never exactly 0.5"
   },
   {
-   "id": "guard-disabled:drone/flight.ts:424:DroneFlight.collide:!list.length",
+   "id": "guard-disabled:drone/flight.ts:542:DroneFlight.collide:!list.length",
    "file": "src/drone/flight.ts",
-   "line": 424,
+   "line": 542,
    "why": "the empty set's early return only skips the loop, whose spheres all find nothing: away from every shape their « inside » was reset at their first step out; one still in a shape that left the set rests against it, its speed into it under STRIKE_MIN_MS — resetting it then strikes nothing (tests/dronesim-collide.test.ts: thrown again after the set emptied)"
+  },
+  {
+   "id": "sign-flipped:drone/air.ts:91:uniform:a.seed + 0x6d2b79f5",
+   "file": "src/drone/air.ts",
+   "line": 91,
+   "why": "the Weyl sequence stepped backwards: the same period, the draws' statistics unchanged"
+  },
+  {
+   "id": "statement-removed:drone/air.ts:93:uniform:t = Math.imul(t ^ (t >>> 15), t | 1);",
+   "file": "src/drone/air.ts",
+   "line": 93,
+   "why": "one mixing round of mulberry32 left out: the draws' statistics unchanged"
+  },
+  {
+   "id": "statement-removed:drone/air.ts:94:uniform:t ^= t + Math.imul(t ^ (t >>> 7), t | 61",
+   "file": "src/drone/air.ts",
+   "line": 94,
+   "why": "one mixing round of mulberry32 left out: the draws' statistics unchanged"
+  },
+  {
+   "id": "sign-flipped:drone/air.ts:94:uniform:t + Math.imul(t ^ (t >>> 7), t | 61)",
+   "file": "src/drone/air.ts",
+   "line": 94,
+   "why": "a mixing round's sum turned: the draws' statistics unchanged"
+  },
+  {
+   "id": "sign-flipped:drone/air.ts:95:uniform:((t ^ (t >>> 14)) >>> 0) + 1",
+   "file": "src/drone/air.ts",
+   "line": 95,
+   "why": "the draw (h − 1)/(2³² + 1) instead of (h + 1)/(2³² + 1): the same but for a hash h of exactly 0 (once in 2³²), a shift of 2/2³²"
+  },
+  {
+   "id": "sign-flipped:drone/air.ts:127:rotorAir:c * n + Math.sqrt(1 - c * c) * g",
+   "file": "src/drone/air.ts",
+   "line": 127,
+   "why": "the innovation subtracted: g is a standard normal, symmetric and independent of n — the process has the same law"
+  },
+  {
+   "id": "sign-flipped:drone/air.ts:130:rotorAir:1 + sig * n",
+   "file": "src/drone/air.ts",
+   "line": 130,
+   "why": "the thrust × (1 − σn): n is a zero-mean symmetric noise, the factor has the same law"
+  },
+  {
+   "id": "guard-disabled:drone/colliders.ts:246:floorUnder:x < c.box[0] || x > c.box[3] || y < c.bo",
+   "file": "src/drone/colliders.ts",
+   "line": 246,
+   "why": "the box's early rejection only skips the outline's crossing count, which finds the point outside too"
+  },
+  {
+   "id": "bound-removed:controller/droneflight.ts:1038:droneWind:Math.max(F.heightOverGround() ?? 0, 0)",
+   "file": "src/controller/droneflight.ts",
+   "line": 1038,
+   "why": "a height under the ground given to Weather.step: meanWind takes max(h, 0.5), dryden max(h, 1), the shear max(h, 0)"
+  },
+  {
+   "id": "guard-disabled:drone/profiles.ts:39:checkTuning:typeof v !== \"number\" || !Number.isFinit",
+   "file": "src/drone/profiles.ts",
+   "line": 39,
+   "why": "a value not a finite number goes on to clampTuning, which returns the default for it (Number.isFinite does not coerce) — and the default differs from it, so it is said fixed all the same"
+  },
+  {
+   "id": "guard-disabled:controller/droneflight.ts:142:droneRetune:!ch.size",
+   "file": "src/controller/droneflight.ts",
+   "line": 142,
+   "why": "nothing changed: no part is in the set, nothing is retuned or said, and R.tuned is set to settings equal to it — the shortcut only"
+  },
+  {
+   "id": "statement-removed:controller/droneflight.ts:148:droneRetune:live.droneLoopKhz = R.craft.droneLoopKhz",
+   "file": "src/controller/droneflight.ts",
+   "line": 148,
+   "why": "retune takes only the rate profile and the PID profile from fcConfigOf(live); the loop sets looptimeUs alone, which retune never reads"
+  },
+  {
+   "id": "sign-flipped:drone/photo.ts:286:PhotoPilot.update:a * this.noise[k]! + b * sk * this.norma",
+   "file": "src/drone/photo.ts",
+   "line": 286,
+   "why": "the innovation subtracted: a standard normal, symmetric and independent of the noise — the process has the same law"
+  },
+  {
+   "id": "sign-flipped:drone/photo.ts:287:PhotoPilot.update:s.p[k]! + this.noise[k]!",
+   "file": "src/drone/photo.ts",
+   "line": 287,
+   "why": "the position read ± a zero-mean, symmetric Gauss–Markov noise: the same law"
+  },
+  {
+   "id": "comparison-flipped:drone/photo.ts:192:stickCurve:a > deadband",
+   "file": "src/drone/photo.ts",
+   "line": 192,
+   "why": "at a stick exactly at its deadband, (a − db)^pow is 0 as the shortcut's 0"
+  },
+  {
+   "id": "statement-removed:drone/photo.ts:179:photoFcConfig:c.rates.type = \"actual\";",
+   "file": "src/drone/photo.ts",
+   "line": 179,
+   "why": "gameFcConfig's rate profile is already Betaflight's default kind, actual"
+  },
+  {
+   "id": "statement-removed:drone/flight.ts:394:DroneFlight.place:this.navK = 0;",
+   "file": "src/drone/flight.ts",
+   "line": 394,
+   "why": "the phase of the pilot's 100 Hz updates after a placing: its first at the first step or within 10 ms — the same sticks, on the ground"
+  },
+  {
+   "id": "statement-removed:drone/fc/althold.ts:127:AltHold.update:this.throttleOut = 0;",
+   "file": "src/drone/fc/althold.ts",
+   "line": 127,
+   "why": "engaged, the same run ends by writing throttleOut: its reset at engagement is overwritten before it is read"
+  },
+  {
+   "id": "statement-removed:drone/fc/althold.ts:132:AltHold.update:this.valid = false;",
+   "file": "src/drone/fc/althold.ts",
+   "line": 132,
+   "why": "engaged, the same run ends by setting valid: its reset at engagement is overwritten before it is read"
+  },
+  {
+   "id": "sign-flipped:drone/altitude.ts:55:AltitudeEstimator.step:this.drift * k + this.spec.driftM * Math",
+   "file": "src/drone/altitude.ts",
+   "line": 55,
+   "why": "the drift's innovation is a standard normal draw times σ: its sign flipped is the same Gauss-Markov law"
+  },
+  {
+   "id": "sign-flipped:drone/altitude.ts:56:AltitudeEstimator.step:heightM + this.drift + this.spec.noiseM ",
+   "file": "src/drone/altitude.ts",
+   "line": 56,
+   "why": "the reading's drift and noise are zero-mean, symmetric: subtracted they are the same law (the drift witness sees it gone, not turned)"
+  },
+  {
+   "id": "sign-flipped:drone/altitude.ts:56:AltitudeEstimator.step:heightM + this.drift",
+   "file": "src/drone/altitude.ts",
+   "line": 56,
+   "why": "the reading's drift and noise are zero-mean, symmetric: subtracted they are the same law (the drift witness sees it gone, not turned)"
+  },
+  {
+   "id": "comparison-flipped:ui/drone-map.ts:66:stepRange:k < DRONE_MAP_RANGES.length",
+   "file": "src/ui/drone-map.ts",
+   "line": 66,
+   "why": "the index past the table reads undefined: its distance NaN is never nearer, the step kept"
+  },
+  {
+   "id": "comparison-flipped:ui/drone-map.ts:59:addTracePoint:trail.length > TRACE_MAX",
+   "file": "src/ui/drone-map.ts",
+   "line": 59,
+   "why": "at exactly TRACE_MAX the splice removes length − TRACE_MAX = 0 points: nothing"
+  },
+  {
+   "id": "statement-removed:drone/flight.ts:481:DroneFlight.followGround:s.v.fill(0);",
+   "file": "src/drone/flight.ts",
+   "line": 481,
+   "why": "while it waits nothing moves: step() returns before the dynamics, and place() zeroed its velocity — it is 0 already"
+  },
+  {
+   "id": "statement-removed:drone/flight.ts:482:DroneFlight.followGround:s.w.fill(0);",
+   "file": "src/drone/flight.ts",
+   "line": 482,
+   "why": "while it waits nothing moves: step() returns before the dynamics, and place() zeroed its rates — they are 0 already"
+  },
+  {
+   "id": "statement-removed:drone/flight.ts:483:DroneFlight.followGround:this.stick.fill(null);",
+   "file": "src/drone/flight.ts",
+   "line": 483,
+   "why": "while it waits contact() never runs: its sticking points are the null place() left"
+  },
+  {
+   "id": "statement-removed:drone/flight.ts:485:DroneFlight.followGround:this.onGround = true;",
+   "file": "src/drone/flight.ts",
+   "line": 485,
+   "why": "the frame's steps follow at once, and the first one's contact() sets onGround afresh from the contact points"
+  },
+  {
+   "id": "guard-disabled:drone/flight.ts:490:DroneFlight.followGround:dz === 0",
+   "file": "src/drone/flight.ts",
+   "line": 490,
+   "why": "the shortcut only: with dz 0 every height it adds is unchanged"
+  },
+  {
+   "id": "statement-removed:drone/flight.ts:498:DroneFlight.followGround:rotation(s.q, this.R);",
+   "file": "src/drone/flight.ts",
+   "line": 498,
+   "why": "R is the last step's contact() attitude, one 8 kHz step older: the contact points move < 1 mm in it, under PLACED_DEPTH_M's 5 mm"
+  },
+  {
+   "id": "statement-removed:controller/droneflight.ts:854:droneLensPose:R.lensOf = af;",
+   "file": "src/controller/droneflight.ts",
+   "line": 854,
+   "why": "a cache: without it the lens's eye is read from the model at each call — the same eye"
+  },
+  {
+   "id": "comparison-flipped:controller/droneflight.ts:868:droneLensPose:n > 1e-6",
+   "file": "src/controller/droneflight.ts",
+   "line": 868,
+   "why": "a nose exactly 1e-6 off the vertical: the heading from it or the fallback, the same within 1e-6"
+  },
+  {
+   "id": "comparison-flipped:controller/droneflight.ts:869:droneLensPose:n > 1e-6",
+   "file": "src/controller/droneflight.ts",
+   "line": 869,
+   "why": "a nose exactly 1e-6 off the vertical: the heading from it or the fallback, the same within 1e-6"
+  },
+  {
+   "id": "sign-flipped:controller/droneflight.ts:537:homeWay:d[0]! * A.e[0] + d[1]! * A.e[1] + d[2]! ",
+   "file": "src/controller/droneflight.ts",
+   "line": 537,
+   "why": "the east axis's third component is 0: its term's sign changes nothing"
+  },
+  {
+   "id": "sign-flipped:controller/droneflight.ts:541:homeWay:w[0] * A.e[0] + w[1] * A.e[1] + w[2] * A",
+   "file": "src/controller/droneflight.ts",
+   "line": 541,
+   "why": "the east axis's third component is 0: its term's sign changes nothing"
+  },
+  {
+   "id": "sign-flipped:controller/droneflight.ts:545:homeWay:rel + 180",
+   "file": "src/controller/droneflight.ts",
+   "line": 545,
+   "why": "rel − 180 and rel + 180 differ by 360°: the same angle after the modulo"
   }
  ],
- "survivors": []
+ "survivors": [
+  {
+   "id": "statement-removed:controller/droneflight.ts:365:droneStart:this.pilot.throttle = this.droneRun?.fli",
+   "file": "src/controller/droneflight.ts",
+   "line": 365,
+   "op": "statement-removed",
+   "before": "this.pilot.throttle = this.droneRun?.flight.fc.feature3d ? 0.5 : 0;",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:controller/droneflight.ts:390:droneSetDown:prev.trail = [];",
+   "file": "src/controller/droneflight.ts",
+   "line": 390,
+   "op": "statement-removed",
+   "before": "prev.trail = [];",
+   "after": ";"
+  },
+  {
+   "id": "guard-disabled:controller/droneflight.ts:641:droneLeave:this.droneLesson",
+   "file": "src/controller/droneflight.ts",
+   "line": 641,
+   "op": "guard-disabled",
+   "before": "this.droneLesson",
+   "after": "false"
+  },
+  {
+   "id": "statement-removed:controller/droneflight.ts:641:droneLeave:this.droneLessonStop();",
+   "file": "src/controller/droneflight.ts",
+   "line": 641,
+   "op": "statement-removed",
+   "before": "this.droneLessonStop();",
+   "after": ";"
+  },
+  {
+   "id": "guard-disabled:controller/droneflight.ts:642:droneLeave:this.droneRace",
+   "file": "src/controller/droneflight.ts",
+   "line": 642,
+   "op": "guard-disabled",
+   "before": "this.droneRace",
+   "after": "false"
+  },
+  {
+   "id": "statement-removed:controller/droneflight.ts:642:droneLeave:this.droneRaceStop();",
+   "file": "src/controller/droneflight.ts",
+   "line": 642,
+   "op": "statement-removed",
+   "before": "this.droneRaceStop();",
+   "after": ";"
+  },
+  {
+   "id": "guard-disabled:controller/droneflight.ts:471:droneSystem:R.flight.nav",
+   "file": "src/controller/droneflight.ts",
+   "line": 471,
+   "op": "guard-disabled",
+   "before": "R.flight.nav",
+   "after": "false"
+  },
+  {
+   "id": "guard-disabled:controller/droneflight.ts:506:droneArmSay:R.flight.fc.feature3d && why.includes(\"T",
+   "file": "src/controller/droneflight.ts",
+   "line": 506,
+   "op": "guard-disabled",
+   "before": "R.flight.fc.feature3d && why.includes(\"THROTTLE\")",
+   "after": "false"
+  },
+  {
+   "id": "statement-removed:controller/droneflight.ts:608:droneRelaunch:droneRaceReset(this);",
+   "file": "src/controller/droneflight.ts",
+   "line": 608,
+   "op": "statement-removed",
+   "before": "droneRaceReset(this);",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:controller/droneflight.ts:610:droneRelaunch:droneLessonReset(this);",
+   "file": "src/controller/droneflight.ts",
+   "line": 610,
+   "op": "statement-removed",
+   "before": "droneLessonReset(this);",
+   "after": ";"
+  },
+  {
+   "id": "comparison-flipped:drone/world-colliders.ts:38:worldColliders:above > -Infinity",
+   "file": "src/drone/world-colliders.ts",
+   "line": 38,
+   "op": "comparison-flipped",
+   "before": ">",
+   "after": ">="
+  },
+  {
+   "id": "guard-disabled:drone/world-colliders.ts:77:worldColliders:L.top - anchor.h < above",
+   "file": "src/drone/world-colliders.ts",
+   "line": 77,
+   "op": "guard-disabled",
+   "before": "L.top - anchor.h < above",
+   "after": "false"
+  },
+  {
+   "id": "comparison-flipped:drone/world-colliders.ts:77:worldColliders:L.top - anchor.h < above",
+   "file": "src/drone/world-colliders.ts",
+   "line": 77,
+   "op": "comparison-flipped",
+   "before": "<",
+   "after": "<="
+  },
+  {
+   "id": "guard-disabled:drone/battery.ts:71:stepBattery:tau > 0",
+   "file": "src/drone/battery.ts",
+   "line": 71,
+   "op": "guard-disabled",
+   "before": "tau > 0",
+   "after": "false"
+  },
+  {
+   "id": "statement-removed:controller/droneflight.ts:954:droneStep:this.pilot.throttle = clamp(D.throttle +",
+   "file": "src/controller/droneflight.ts",
+   "line": 954,
+   "op": "statement-removed",
+   "before": "this.pilot.throttle = clamp(D.throttle + 0.5 * inp.throttle, 0, 1);",
+   "after": ";"
+  },
+  {
+   "id": "guard-disabled:controller/droneflight.ts:970:droneStep:!photo && !RR && R.radio.switches.altHol",
+   "file": "src/controller/droneflight.ts",
+   "line": 970,
+   "op": "guard-disabled",
+   "before": "!photo && !RR && R.radio.switches.altHold && FC.arming.altHoldMode",
+   "after": "false"
+  },
+  {
+   "id": "statement-removed:controller/droneflight.ts:126:droneRemake:R.gimbalDeg = 0;",
+   "file": "src/controller/droneflight.ts",
+   "line": 126,
+   "op": "statement-removed",
+   "before": "R.gimbalDeg = 0;",
+   "after": ";"
+  },
+  {
+   "id": "comparison-flipped:drone/photo.ts:163:stepToward:d > step",
+   "file": "src/drone/photo.ts",
+   "line": 163,
+   "op": "comparison-flipped",
+   "before": ">",
+   "after": ">="
+  },
+  {
+   "id": "statement-removed:drone/fc/mixer.ts:333:Mixer.step:this.throttle = this.rcThrottle = this.e",
+   "file": "src/drone/fc/mixer.ts",
+   "line": 333,
+   "op": "statement-removed",
+   "before": "this.throttle = this.rcThrottle = this.endpoints3d(\n        f(inp.rcThrottle),\n        inp.armed,\n        inp.crashFlip,\n        inp.autopilotThrottle != null,\n",
+   "after": ";"
+  },
+  {
+   "id": "comparison-flipped:drone/flight.ts:509:DroneFlight.followGround:s.v[2]! < 0",
+   "file": "src/drone/flight.ts",
+   "line": 509,
+   "op": "comparison-flipped",
+   "before": "<",
+   "after": "<="
+  },
+  {
+   "id": "guard-disabled:drone/api.ts:376:mode:!flown()",
+   "file": "src/drone/api.ts",
+   "line": 376,
+   "op": "guard-disabled",
+   "before": "!flown()",
+   "after": "false"
+  }
+ ]
 }

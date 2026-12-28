@@ -1,7 +1,7 @@
 # Plan — des vérifications rapides, et une CI verte
 
 **État (28 décembre 2026)** : ouvert à la demande de Sam (« ça prend beaucoup de temps, et assez souvent il y a des problèmes de CI »).
-Lots 1 et 2 faits le même jour. Les lots 3 à 8 sont proposés ; ceux du §5 attendent une décision de Sam. Le code fait foi.
+Lots 1 et 2 faits le même jour, puis les décisions de Sam (§5) : D1, D2 et D4 en place, D3 et D5 refusées. Restent les lots 3, 4, 6 et 8. Le code fait foi.
 
 Ce plan ne retire aucune preuve : il les rend moins chères et dit leur résultat plus tôt. Le processus reste
 [VERIFICATION-FORMELLE.md](VERIFICATION-FORMELLE.md), les explorateurs ceux de [PLAN-VERIFICATION-REELLE.md](PLAN-VERIFICATION-REELLE.md).
@@ -114,26 +114,24 @@ hauteurs de la loi de vol, historique du trafic). Il faut d'abord nommer ces var
 |---|---|---|---|
 | 3 | **Instantanés pour le vol, l'amarrage, les ordres, le combat** : nommer l'état de module, mode jumeau vert, puis activer | Prototype : ×2 à ×6 sur ces fichiers, mais inexact ; à remesurer | Un état oublié : le contrôle d'une transition sur 50 |
 | 4 | **Découper les fichiers de plus de 300 s** (`launchpad`, `aar-law` et sa grille de 42 vols, `a320-approach-join`) | Borne de la CI ; estimé vers 8 à 10 min | Faible |
-| 5 | **Preuves gardées par empreinte dans la CI** : un explorateur dont les entrées réelles n'ont pas changé n'est pas rejoué ; tout, chaque nuit | Calculé : 27 % de la suite rejouée en moyenne par commit | Les gardes déclarées sont fausses dans les deux sens (`orbiter-explore` : 9 fichiers gardés, 579 chargés) : partir des imports réels d'abord |
 | 6 | **Mutation par changement** : les mutants des lignes changées, verdicts gardés, le reste par semaine ; scores de la nuit rapportés | D'heures à minutes (estimé) | Valider le mode `covered` domaine par domaine |
-| 7 | **Une fumée e2e sur kerr-mini après chaque push** : `smoke`, `landing`, `saves`, `gpu-recovery`, `pwa`, `a11y`, `bh-api`, `settings-parity`, `ui-graph-census` | Estimé 3 min ; première garde du jeu affiché | Cinq de ces tests n'ont pas tourné depuis le 16 nov. : les remettre au vert d'abord |
 | 8 | **Un journal des verdicts e2e** (fichier, commit, machine, durée, cause), puis le tri des 477 fichiers jamais vus relancés ; un budget de minutes écrit pour chaque A/B et chaque film | Le premier poste de temps (32 %) devient pilotable | Trier n'est pas supprimer : Sam voit la liste |
 
-## 5. Décisions à prendre (Sam)
+## 5. Décisions de Sam (28 décembre 2026)
 
-- **D1 — Qu'est-ce qui bloque la mise en ligne ?** Aujourd'hui : tout. Proposé : les contrôles rapides, les gardes, les tests unitaires et les
-  explorateurs touchés ; les autres explorateurs tournent à côté, et un rouge là ouvre une alerte au lieu de retenir le site.
-- **D2 — Le seuil de mutation** (décision D3 du 8 déc. : 90 %). Proposé : un cliquet par domaine, jamais sous son dernier score, 90 % restant la
-  cible. Une nuit rouge redevient alors une information.
-- **D3 — La fumée e2e sur kerr-mini** après chaque push (lot 7).
-- **D4 — Prouver sur GitHub plutôt que sur le Mac.** Le pre-push exige que les explorateurs touchés aient été passés en local (jusqu'à 11 min sur 8 cœurs),
-  et la CI les repasse tous ensuite, avant de publier. Proposé : ne plus les exiger au push ; la CI fait foi. Le Mac est soulagé d'autant ; en échange, un
-  défaut vu seulement par un explorateur se lit en ligne au bout de 10 à 20 min.
-- **D5 — Le serveur 1** (question de Sam, 28 déc.), mesuré le jour même dans son conteneur de dev : 4 cœurs de 2012, tests ≈ 15 % plus lents
-  qu'une des huit machines de GitHub, **99 °C à 4 processus**, aucun GPU. Il n'accélérerait donc pas la mise en ligne et ne peut pas faire d'e2e. Il convient à ce qui est
-  long et sans urgence : le banc de mutation en continu (sans la coupure à 350 min, verdicts gardés d'une nuit à l'autre), les explorateurs à une
-  profondeur de plus, le rejeu intégral de référence. Conditions : refroidissement vérifié avec OVH, 2 processus au plus d'ici là ; **jamais un runner
-  GitHub** (le dépôt est public : une pull request y exécuterait son code), mais une tâche qui va chercher `main` toute seule.
+- **D1 — oui : la mise en ligne attend les tests unitaires et les explorateurs touchés**, les autres sont prouvés à côté. Fait : le job « gate » de
+  `pages.yml` (`scripts/gate.ts`) compare à la dernière version en ligne, pas au dernier push ; un explorateur est touché par ses vrais imports ou ses
+  gardes, et un fichier qu'on ne sait pas suivre (un asset, un verrou) les touche tous. Rejoué sur les 60 dernières mises en ligne : 19 n'en auraient
+  attendu aucun, et le temps de preuve retenu aurait été 3 341 s de CI en moyenne sur 6 800. Le workflow « Proofs » les passe tous sur `main`.
+- **D2 — oui : un plancher par domaine de mutation.** Jamais sous son meilleur score ; 90 % reste le but. Fait : `floors-mutation.json`, relevé par
+  `bun scripts/mutate.ts --fetch`, qui ramène aussi les scores de la nuit. Sept domaines partent sous le but : vessels 22,2 %, aar-law 36,6 %,
+  combat 47,8 %, ascent 70,4 %, orbiter 83,7 %, craft-guards 86,7 %, rooms 87,2 %. Sur du code identique, les scores des nuits du 27 et du 28 sont
+  les mêmes : aucune tolérance n'est nécessaire. Trouvé au passage : `orbiter` n'était plus jugé depuis l'ajout des viseurs d'étoiles (un seuil d'états
+  écrit pour la profondeur 3, le banc allant à 2), et son ancien fichier passait pour le score de la nuit. Les deux sont corrigés.
+- **D3 — non** : pas de fumée e2e sur kerr-mini après chaque push. Le lot 7 est retiré.
+- **D4 — oui : la CI prouve, plus le Mac.** Le pre-push n'exige plus `check:impact` ; il dit quels explorateurs la mise en ligne attendra, et si le site,
+  les preuves ou la mutation sont rouges sur `main`. `KERR_SKIP_PROOFS` n'existe plus.
+- **D5 — non** : rien sur le serveur 1. Mesuré le 28 déc. : une machine de CI sur huit, 99 °C à 4 processus, aucun GPU.
 
 ## 6. Refaire les mesures
 

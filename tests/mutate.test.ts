@@ -1,7 +1,20 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { DOMAINS, goesThrough, linesOf, mergeParts, nightlyJobs, type Part, perFile, perTest, shardOf } from "../scripts/mutate";
+import {
+  DOMAINS,
+  goesThrough,
+  leastOf,
+  linesOf,
+  mergeParts,
+  nightlyJobs,
+  type Part,
+  perFile,
+  perTest,
+  raisedFloors,
+  readFloors,
+  shardOf,
+} from "../scripts/mutate";
 import { GUIDANCE } from "../src/controller/guidance";
 
 // The mutation bench's mutants (scripts/mutate.ts, PLAN-VERIFICATION-REELLE V4): what it would run, checked without running it.
@@ -159,5 +172,22 @@ describe("the nightly's shards", () => {
     expect(mergeParts(5, [a, b, b]).wrong).toEqual(["mutants judged by two parts"]);
     expect(mergeParts(4, [a, b]).wrong).toEqual(["mutants the domain does not have"]);
     expect(mergeParts(5, [a, { ...b, commit: "c" }]).wrong).toEqual(["parts of several commits"]);
+  });
+});
+
+describe("the floors (Sam, 28 Dec 2026): a domain never under its best score", () => {
+  const f = { a: { score: 0.4, from: "x" }, b: { score: 0.95, from: "x" } };
+  test("the floor holds a domain; the goal, one that has none", () => {
+    expect([leastOf({ id: "a", threshold: 0.9 }, f), leastOf({ id: "c", threshold: 0.9 }, f)]).toEqual([0.4, 0.9]);
+  });
+  test("a better night raises it, a worse one changes nothing, the goal reached gives a first one", () => {
+    const n = (domain: string, score: number) => ({ domain, score, threshold: 0.9 });
+    const next = raisedFloors(f, [n("a", 0.5), n("b", 0.91), n("c", 0.9), n("d", 0.8)], "night");
+    expect(next).toEqual({ a: { score: 0.5, from: "night" }, b: f.b, c: { score: 0.9, from: "night" } });
+  });
+  test("every floor kept is a domain's, and a score", () => {
+    const kept = readFloors();
+    expect(Object.keys(kept).filter((k) => !DOMAINS.some((d) => d.id === k))).toEqual([]);
+    expect(Object.values(kept).every((x) => x.score > 0 && x.score <= 1 && !!x.from)).toBe(true);
   });
 });

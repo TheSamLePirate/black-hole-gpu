@@ -37,7 +37,10 @@ Portainer (stack "kerr", from the `deploy` branch, polling) ─► new commit �
 
 - **main's unit tests on eight machines** (27 Dec 2026): the job « tests » runs an eighth of the suite on each
   (`scripts/test-parts.ts`, the files dealt by their time — docs/E2E.md), beside « main », which checks the types, the style, the
-  sizes, the shaders and builds. `site` waits for both: nothing is published before every test has passed.
+  sizes, the shaders and builds. `site` waits for both: nothing is published
+  before the unit tests and the explorers the change touches have passed (the job « gate », `scripts/gate.ts`: touched since the last
+  revision deployed). Every explorer is proved beside, on main, by the workflow « Proofs » (`proofs.yml`), which holds nothing back
+  (Sam, 28 Dec 2026).
 - **Both revisions side by side**: a `snapshot` job reads the heads of main and of the preview branch, then the
   jobs `main` and `preview` verify and build each exact revision in parallel — types, `bunx biome ci .`,
   `scripts/check-repo-size.ts --base HEAD^1`, the shaders (`check-wgsl.ts`), the forests' tracer
@@ -61,7 +64,7 @@ Portainer (stack "kerr", from the `deploy` branch, polling) ─► new commit �
   checkout by `bun run hooks`: `core.hooksPath`, absolute, so every worktree runs it) keeps Git LFS's upload, then
   runs `scripts/pre-push.ts` on the exact revision pushed — checked out alone in a temporary worktree, never the
   shared working tree — : `biome ci`, then `tsc` (incremental), `check-wgsl` (skipped when this Chrome already compiled the very same
-  shaders), `check-repo-size`, the proofs' freshness and, since 2026-12-28, the guards and the unit tests nearest to the change
+  shaders), `check-repo-size`, the proofs' map and, since 2026-12-28, the guards and the unit tests nearest to the change
   (`scripts/push-tests.ts`, in the CI's `--parallel` mode), side by side. ≈ 26 s on the M1 Max once warm, ≈ 42 s cold (measured
   2026-12-28). A failure refuses the push with each failing check's whole output, their names on the last line; a main already red
   on the CI is said there too. `bun run check:push` runs it on HEAD; `KERR_SKIP_CHECKS=1 git push` skips it in an emergency (the CI

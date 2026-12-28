@@ -1,13 +1,13 @@
 {
  "domain": "craft-guards",
  "text": "the orders' craft guards and their spacecraft's side: controller/ring.ts ringSet, pilotcmd.ts pilotAutoCmd (its spacecraft half: the aircraft's landing and take-off orders are the guidance's and the crew's), refuel.ts refuelFromDocked (its transfer: tests/propellant.test.ts, a docked assembly)",
- "date": "2026-12-09T22:14:30.123Z",
- "commit": "46b273ea4",
- "dirty": true,
- "host": "MacBook-Pro-de-olivier",
- "mutants": 13,
+ "date": "2026-12-28T11:26:11.222Z",
+ "commit": "e9c926f",
+ "dirty": false,
+ "host": "runnervmee2he",
+ "mutants": 15,
  "killed": 13,
- "score": 1,
+ "score": 0.8667,
  "threshold": 0.9,
  "verify": [
   "bun test tests/propellant.test.ts",
@@ -21,17 +21,34 @@
    "why": "the comfort's warning in what is said — the ring asked is the same"
   },
   {
-   "id": "comparison-flipped:controller/refuel.ts:42:refuelFromDocked:r.kg < 1",
+   "id": "comparison-flipped:controller/refuel.ts:38:refuelFromDocked:kg < 1",
    "file": "src/controller/refuel.ts",
-   "line": 42,
+   "line": 38,
    "why": "a strictness flip of the refuel's two bounds — exactly 1 kg moved, a tank at exactly 99.9 % —: ties of continuous measures"
   },
   {
-   "id": "comparison-flipped:controller/refuel.ts:43:refuelFromDocked:mine.share > 0.999",
+   "id": "comparison-flipped:controller/refuel.ts:39:refuelFromDocked:mine.share > 0.999",
    "file": "src/controller/refuel.ts",
-   "line": 43,
+   "line": 39,
    "why": "a strictness flip of the refuel's two bounds — exactly 1 kg moved, a tank at exactly 99.9 % —: ties of continuous measures"
   }
  ],
- "survivors": []
+ "survivors": [
+  {
+   "id": "guard-disabled:controller/pilotcmd.ts:67:pilotAutoCmd:this.pads.on && a !== \"none\" && P.auto !",
+   "file": "src/controller/pilotcmd.ts",
+   "line": 67,
+   "op": "guard-disabled",
+   "before": "this.pads.on && a !== \"none\" && P.auto !== a",
+   "after": "false"
+  },
+  {
+   "id": "guard-disabled:controller/pilotcmd.ts:72:pilotAutoCmd:this.ascent && a !== \"none\"",
+   "file": "src/controller/pilotcmd.ts",
+   "line": 72,
+   "op": "guard-disabled",
+   "before": "this.ascent && a !== \"none\"",
+   "after": "false"
+  }
+ ]
 }

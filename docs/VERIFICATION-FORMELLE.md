@@ -116,21 +116,23 @@ explorateur garde quel code.
 
 ```bash
 bun scripts/proof-impact.ts        # ce que le changement touche : explorateurs, suites, tests, e2e
-bun run check:impact               # les explorateurs dont le code a changé depuis leur preuve — doit passer avant le commit
+bun run check:impact               # les explorateurs dont le code a changé depuis leur preuve — facultatif : la CI fait foi
 bun run check:explore              # tous, côte à côte sur 8 cœurs (≈ 11 min sur le M1 Max) — avant de dire fini un jalon
-bun scripts/explore.ts --fresh     # ce que le pre-push demande : les explorateurs touchés prouvés sur ce code exact
+bun scripts/gate.ts --base origin/main   # les explorateurs que la mise en ligne attendra, ceux prouvés à côté
 bun scripts/proof-map.ts           # la carte des preuves de src/ : chaque fichier, ce qui le prouve ; --check au pre-push
 ```
 
-Chaque fichier passé met à jour `docs/progress/verification/explore-last.json`, à commiter avec le lot. Le tableau de bord
+Chaque fichier passé met à jour `docs/progress/verification/explore-last.json`, à commiter si on l'a passé (le conflit de fusion
+qu'il causait à chaque lot n'a plus lieu d'être). Le tableau de bord
 le montre (vue *Proofs & Graphs*), et la session suivante sait ainsi ce qui a été prouvé, sur quelle révision.
 
 **La preuve vaut pour un code exact (9 déc. 2026).** Chaque résultat garde l'empreinte (sha1) des fichiers que
 l'explorateur lit : ceux de ses gardes, son fichier, ses aides de `tests/verify/` (suivies d'import en import). Un fichier
 de ces entrées changé, ajouté ou retiré : la preuve est à refaire (`staleness`, témoins dans
-`tests/verify-register.test.ts`). Le pre-push lance `explore.ts --fresh --base <ce qui est déjà poussé>` et **refuse le
-push** quand un explorateur touché par les commits poussés n'est pas prouvé sur ce code ; `KERR_SKIP_PROOFS=1` le
-contourne (le dire dans le commit et le journal). `--coverage` écrit aussi `explore-coverage.json` : les lignes de chaque
+`tests/verify-register.test.ts`). Depuis le 28 déc. 2026 (décision de Sam, [PLAN-VERIFICATION-RAPIDE](PLAN-VERIFICATION-RAPIDE.md) D1, D4), le pre-push ne
+l'exige plus : **la CI prouve**. Le site attend les explorateurs que le changement touche depuis la dernière mise en ligne
+(`scripts/gate.ts` : ce qu'ils importent vraiment, ce qu'ils gardent) ; le workflow « Proofs » les passe tous sur `main`, et un
+rouge y est dit à chaque push. `--coverage` écrit aussi `explore-coverage.json` : les lignes de chaque
 fichier de `src/` que les explorateurs exécutent (53,7 % des lignes des 510 fichiers qu'ils chargent, le 9 déc.).
 
 **La carte des preuves** (`src/verify/proof-map.ts`) : chaque fichier de `src/` est classé, dans cet ordre, par la garde
@@ -272,7 +274,7 @@ bun scripts/reachable-keys.ts --check          # la liste générée à jour (--
 bun test tests/verify/sound-explore.test.ts    # SOUND_DEPTH=2 : ~10 s ; SOUND_SAY=1 écrit les contre-exemples
 
 # Le banc de mutation (V4, décision D3) : prouve les preuves. Chaque mutant = le vrai code avec un défaut qu'une régression
-# pourrait apporter, écrit dans une copie de l'arbre ; la vérification du domaine doit échouer. Score par domaine, prouvé à 90 %,
+# pourrait apporter, écrit dans une copie de l'arbre ; la vérification du domaine doit échouer. Score par domaine, prouvé à 90 %, jamais sous son plancher (28 déc. 2026 : floors-mutation.json, relevé par --fetch),
 # écrit dans docs/progress/verification/mutation-<domaine>.json et affiché par check:proofs et l'onglet Preuves du Dashboard.
 # La nuit en CI (.github/workflows/mutation.yml, 03:15 UTC, un job par domaine : `mutate.ts --ids`) ; jamais en pre-push.
 # Un domaine trop long pour un job de 350 min est partagé (`shards` : drone 5, aar-law 3 — 27 déc.) : chaque part juge un mutant

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { parsePushLines, redMain, revisionsToCheck } from "../scripts/pre-push";
+import { parsePushLines, redRuns, revisionsToCheck } from "../scripts/pre-push";
 
 // The pre-push gate (audit 2026-11-10, QA-01) reads git's pre-push lines: each pushed revision checked once, a
 // deletion skipped, a new branch's binaries counted from origin/main.
@@ -30,16 +30,29 @@ test("each revision once; a deletion skipped; a new branch against the fallback 
   expect(revisionsToCheck([], "origin")).toEqual([]);
 });
 
-test("a main left red is said, with its age and its run; a green one says nothing", () => {
-  const run = {
-    conclusion: "failure",
-    url: "https://github.com/a/b/actions/runs/42",
+test("a workflow left red on main is said, with its age and its run; a green one, or one only cancelled since, is not", () => {
+  const at = (h: string) => `2026-12-28T${h}:00Z`;
+  const run = (workflowName: string, conclusion: string, id: number, h: string) => ({
+    workflowName,
+    conclusion,
+    url: `https://github.com/a/b/actions/runs/${id}`,
     displayTitle: "T",
-    createdAt: "2026-12-28T10:00:00Z",
-  };
-  const now = Date.parse("2026-12-28T10:30:00Z");
-  expect(redMain(run, now)).toContain("MAIN IS RED on the CI since a push 30 min ago (« T »)");
-  expect(redMain(run, now)).toEndWith("--log-failed 42");
-  expect(redMain({ ...run, conclusion: "success" }, now)).toBeNull();
-  expect(redMain(undefined, now)).toBeNull();
+    createdAt: at(h),
+  });
+  const now = Date.parse(at("10:30"));
+  const said = redRuns(
+    [
+      run("Deploy to GitHub Pages", "cancelled", 3, "10:20"),
+      run("Deploy to GitHub Pages", "failure", 2, "10:00"),
+      run("Proofs", "success", 1, "09:00"),
+      run("Proofs", "failure", 0, "08:00"),
+    ],
+    now,
+  );
+  expect(said.length).toBe(1);
+  expect(said[0]).toContain("MAIN IS RED on the CI");
+  expect(said[0]).toContain("30 min ago, « T »");
+  expect(said[0]).toEndWith("--log-failed 2");
+  expect(redRuns([run("Proofs", "failure", 0, "08:00")], now)[0]).toContain("THE PROOFS ARE RED");
+  expect(redRuns([], now)).toEqual([]);
 });

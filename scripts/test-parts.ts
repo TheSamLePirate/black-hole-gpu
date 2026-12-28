@@ -5,12 +5,15 @@
 //
 //   bun scripts/test-parts.ts 3/8              the 3rd part of 8 run (what follows is given to `bun test`)
 //   bun scripts/test-parts.ts 3/8 --list       its files only
+//   bun scripts/test-parts.ts 1/4 --explorers  the explorers alone (.github/workflows/proofs.yml)
+//   TESTS_LATER='["x-explore.test.ts"]' …      those explorers left out: the change does not touch them (scripts/gate.ts)
 //   bun scripts/test-parts.ts --learn <dir>    the times read again from a run's junit files (its artifacts: `gh run download`)
 //
 // The files are Bun's (every *.test.ts of the tree), each in exactly one part (tests/test-parts.test.ts); a file with no known
 // time counts for `UNKNOWN`, so a new test needs nothing written here.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { EXPLORERS } from "../src/verify/explorers";
 
 const ROOT = resolve(import.meta.dir, "..");
 const TIMES = "docs/progress/verification/test-times.json";
@@ -37,6 +40,15 @@ export function deal(files: string[], times: Record<string, number>, n: number):
   return parts.map((p) => p.files);
 }
 
+const EXPLORER_FILES = new Set(EXPLORERS.map((e) => `tests/verify/${e.file}`));
+
+/** The files to deal: all of them but the explorers left for later, or the explorers alone. Only an explorer can be left for later. */
+export function chosen(files: string[], o: { explorers?: boolean; later?: string } = {}): string[] {
+  if (o.explorers) return files.filter((f) => EXPLORER_FILES.has(f));
+  const later = new Set((o.later ? (JSON.parse(o.later) as string[]) : []).map((f) => `tests/verify/${f}`));
+  return files.filter((f) => !(EXPLORER_FILES.has(f) && later.has(f)));
+}
+
 export const knownTimes = (): Record<string, number> =>
   existsSync(join(ROOT, TIMES)) ? (JSON.parse(readFileSync(join(ROOT, TIMES), "utf8")).seconds as Record<string, number>) : {};
 
@@ -51,7 +63,9 @@ export function junitTimes(xml: string): Record<string, number> {
 }
 
 if (import.meta.main) {
-  const [first, ...rest] = process.argv.slice(2);
+  const [first, ...given] = process.argv.slice(2);
+  const explorers = given.includes("--explorers");
+  const rest = given.filter((a) => a !== "--explorers");
   if (first === "--learn") {
     const dir = resolve(rest[0]!);
     const seconds: Record<string, number> = {};
@@ -69,7 +83,7 @@ if (import.meta.main) {
   const [k, n] = (first ?? "").split("/").map(Number) as [number, number];
   if (!(k >= 1 && k <= n)) throw new Error("bun scripts/test-parts.ts <k>/<n> [bun test's flags]");
   const times = knownTimes();
-  const files = deal(testFiles(), times, n)[k - 1]!;
+  const files = deal(chosen(testFiles(), { explorers, later: process.env.TESTS_LATER }), times, n)[k - 1]!;
   const s = files.reduce((a, f) => a + (times[f] ?? UNKNOWN), 0);
   console.log(
     `part ${k}/${n}: ${files.length} files, ${(s / 60).toFixed(1)} min of tests, the longest ${files[0]} (${times[files[0]!] ?? "?"} s)`,

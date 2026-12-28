@@ -49,9 +49,10 @@ jobs:
   # machine: 27 Dec 2026, on one alone 173 min of tests took 56 min before each deployment, its explorers waiting for each other.
   # (a worker keeps memory from file to file: a part is an eighth of the suite, under the quarter the runner is known to hold —
   # 23 Dec 2026, docs/E2E.md; a test's own budget 30 s, not bun's 5: the long flights' of 4–5 s alone took 6–10 s, the cores shared)
+  # (the explorers this push does not touch are left to proofs.yml — scripts/gate.ts, Sam's D1 of 28 Dec 2026)
   tests:
     name: tests (${{ matrix.part }})
-    needs: snapshot
+    needs: [snapshot, gate]
     if: ${{ !cancelled() && (github.event_name == 'pull_request' || needs.snapshot.result == 'success') }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -85,7 +86,10 @@ jobs:
           path: ~/.bun/install/cache
           key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
       - run: bun install --frozen-lockfile
-      - run: bun scripts/test-parts.ts ${{ matrix.part }}/8 --parallel --timeout 30000 --reporter=junit --reporter-outfile=junit-${{ matrix.part }}.xml
+      # (no list — a pull request, no earlier deployment, the job « gate » failed —: every explorer is run here)
+      - env:
+          TESTS_LATER: ${{ needs.gate.outputs.later }}
+        run: bun scripts/test-parts.ts ${{ matrix.part }}/8 --parallel --timeout 30000 --reporter=junit --reporter-outfile=junit-${{ matrix.part }}.xml
       - if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -183,6 +187,36 @@ jobs:
           echo "main=$main_sha" >> "$GITHUB_OUTPUT"
           echo "test=$test_sha" >> "$GITHUB_OUTPUT"
           echo "ineptie=$ineptie_sha" >> "$GITHUB_OUTPUT"
+
+  # The explorers the site need not wait for: those nothing touches since the last revision deployed — not since the last push, whose run
+  # may have been cancelled by this one or be red.
+  gate:
+    if: github.event_name != 'pull_request'
+    needs: snapshot
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      later: ${{ steps.gate.outputs.later }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.snapshot.outputs.main }}
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.14
+      - id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          base=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/pages.yml/runs?branch=main&status=success&per_page=1" --jq '.workflow_runs[0].head_sha')
+          git fetch -q --depth=1 origin "$base"
+          later=$(bun scripts/gate.ts --base "$base" --json)
+          echo "later=$later" >> "$GITHUB_OUTPUT"
 
   # the exact main revision checked and built → the root, its unit tests beside it (« tests »). A revision built before — a run
   # started again, main unchanged — is not built again: its build is kept by its commit; its tests are run all the same.

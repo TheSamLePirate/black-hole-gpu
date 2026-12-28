@@ -22,7 +22,12 @@
 // docs/VERIFICATION-FORMELLE.md §4): read once on the tree unmutated, line by line, a long file split test by test.
 //
 // Writes docs/progress/verification/mutation-<domain>.json (date, commit, mutants, killed, score, threshold, survivors), which
-// `bun run check:proofs` shows. Exit 1 when a full domain is under its threshold, or the copy's own verification fails unmutated.
+// `bun run check:proofs` shows. Exit 1 when a full domain falls under its floor, or the copy's own verification fails unmutated.
+//
+// The floor (Sam, 28 Dec 2026, docs/PLAN-VERIFICATION-RAPIDE.md D2): a domain's best score so far, never to fall under; its threshold,
+// 90 %, stays the goal, and holds a domain that has no floor yet. floors-mutation.json, raised by --fetch, lowered only by hand, with why.
+//
+//   bun scripts/mutate.ts --fetch [run]        the last night's scores brought here (gh), the floors raised by them
 import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -2037,7 +2042,32 @@ async function lastScore(d: Domain, ms: Mutant[]): Promise<{ last?: Set<string>;
   return { last: new Set(r.survivors.map((s) => s.id)) };
 }
 
-/** A domain's score said; a whole run's written (docs/progress/verification/mutation-<id>.json). False: under its threshold. */
+export const FLOORS = "docs/progress/verification/floors-mutation.json";
+export interface Floor {
+  score: number;
+  /** the run or the commit it was reached on */
+  from: string;
+  /** a floor lowered by hand: why */
+  why?: string;
+}
+export const readFloors = (root = ROOT): Record<string, Floor> =>
+  existsSync(join(root, FLOORS)) ? JSON.parse(require("node:fs").readFileSync(join(root, FLOORS), "utf8")).floors : {};
+
+/** What a domain's score must not fall under: its floor, or the goal while it has none. */
+export const leastOf = (d: { id: string; threshold: number }, floors: Record<string, Floor>) => floors[d.id]?.score ?? d.threshold;
+
+/** The floors after a night: raised where it did better, given to a domain that reached the goal for the first time — never lowered. */
+export function raisedFloors(
+  floors: Record<string, Floor>,
+  night: { domain: string; score: number; threshold: number }[],
+  from: string,
+): Record<string, Floor> {
+  const out = { ...floors };
+  for (const n of night) if (n.score > (floors[n.domain]?.score ?? n.threshold - 1e-9)) out[n.domain] = { score: n.score, from };
+  return Object.fromEntries(Object.entries(out).sort(([a], [b]) => (a < b ? -1 : 1)));
+}
+
+/** A domain's score said; a whole run's written (docs/progress/verification/mutation-<id>.json). False: under its floor. */
 function conclude(
   d: Domain,
   ms: Mutant[],
@@ -2047,9 +2077,12 @@ function conclude(
   from: { commit: string; dirty: boolean },
 ): boolean {
   const killed = ms.length - survivors.length;
-  const score = ms.length ? killed / ms.length : 0;
+  // (to the four digits it is kept with, as the floors are)
+  const score = ms.length ? +(killed / ms.length).toFixed(4) : 0;
+  const least = leastOf(d, readFloors());
+  const pct = (x: number) => `${(x * 100).toFixed(1)} %`;
   console.log(
-    `  ${d.id}: ${killed}/${ms.length} killed = ${(score * 100).toFixed(1)} % ${score >= d.threshold ? "≥" : "<"} ${d.threshold * 100} %${partial ? " (partial run)" : ""}`,
+    `  ${d.id}: ${killed}/${ms.length} killed = ${pct(score)} ${score >= least ? "≥" : "<"} ${pct(least)}, its floor${score < d.threshold ? ` — under the goal, ${pct(d.threshold)}` : ""}${partial ? " (partial run)" : ""}`,
   );
   for (const s of survivors) console.log(`    survivor ${s.id}: ${s.before.slice(0, 80).replace(/\s+/g, " ")} → ${s.after}`);
   for (const e of equivalent) console.log(`    equivalent ${e.m.id} (not counted): ${e.why}`);
@@ -2066,7 +2099,7 @@ function conclude(
         host: require("node:os").hostname(),
         mutants: ms.length,
         killed,
-        score: +score.toFixed(4),
+        score,
         threshold: d.threshold,
         verify: d.verify.map((c) => c.join(" ")),
         equivalent: equivalent.map(({ m, why }) => ({ id: m.id, file: m.file, line: m.line, why })),
@@ -2083,7 +2116,7 @@ function conclude(
       1,
     )}\n`,
   );
-  return score >= d.threshold;
+  return score >= least;
 }
 
 // (its usage, nothing run: « --help » used to start the whole campaign)
@@ -2094,6 +2127,51 @@ if (import.meta.main && process.argv.includes("--help")) {
       .filter((l) => l.startsWith("//   bun "))
       .join("\n"),
   );
+  process.exit(0);
+}
+if (import.meta.main && process.argv.includes("--fetch")) {
+  const gh = (...a: string[]) => {
+    const r = Bun.spawnSync(["gh", ...a], { cwd: ROOT });
+    if (!r.success) throw new Error(`gh ${a.join(" ")}: ${r.stderr.toString()}`);
+    return r.stdout.toString();
+  };
+  const asked = arg("--fetch");
+  const fields = "databaseId,createdAt,headSha";
+  const run = JSON.parse(
+    asked && /^\d+$/.test(asked)
+      ? gh("run", "view", asked, "--json", fields)
+      : gh("run", "list", "--workflow", "mutation.yml", "--status", "completed", "--limit", "1", "--json", fields, "--jq", ".[0]"),
+  ) as { databaseId: number; createdAt: string; headSha: string };
+  const dir = mkdtempSync(join(tmpdir(), "kerr-mutation-"));
+  gh("run", "download", String(run.databaseId), "-p", "mutation-*", "-D", dir);
+  type Score = { domain: string; date: string; score: number; threshold: number };
+  const night: Score[] = [];
+  for (const f of new Bun.Glob("**/mutation-*.json").scanSync(dir)) {
+    const text = await Bun.file(join(dir, f)).text();
+    const s = JSON.parse(text) as Score;
+    // (a file older than the run: the committed one uploaded by a job that judged nothing)
+    if (s.date < run.createdAt) continue;
+    night.push(s);
+    writeFileSync(join(ROOT, `docs/progress/verification/mutation-${s.domain}.json`), text);
+  }
+  rmSync(dir, { recursive: true, force: true });
+  const floors = readFloors();
+  const next = raisedFloors(floors, night, `run ${run.databaseId}, ${run.headSha.slice(0, 9)}`);
+  writeFileSync(
+    join(ROOT, FLOORS),
+    `${JSON.stringify({ note: "scripts/mutate.ts: raised by --fetch, lowered only by hand, with `why`", floors: next }, null, 1)}\n`,
+  );
+  const pct = (x: number) => `${(x * 100).toFixed(1)} %`;
+  for (const d of DOMAINS) {
+    const s = night.find((n) => n.domain === d.id)?.score;
+    const least = leastOf(d, floors);
+    const said =
+      s === undefined
+        ? "not judged that night"
+        : `${pct(s)} — ${s < least ? `UNDER its floor, ${pct(least)}` : s < d.threshold ? "held, under the goal" : "reached"}`;
+    if (s === undefined || s < d.threshold || s < least) console.log(`  ${d.id}: ${said}`);
+  }
+  console.log(`mutate: ${night.length} of ${DOMAINS.length} domains' scores of ${run.createdAt} brought here, the floors in ${FLOORS}`);
   process.exit(0);
 }
 if (import.meta.main && process.argv.includes("--ids")) {

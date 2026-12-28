@@ -1,0 +1,56 @@
+name: Proofs
+
+# Every explorer (tests/verify/, docs/VERIFICATION-FORMELLE.md) on main's code, beside the site and not before it (Sam, 28 Dec 2026,
+# docs/PLAN-VERIFICATION-RAPIDE.md D1, D4): pages.yml holds the site for the explorers a change touches (scripts/gate.ts), this one
+# proves them all. Red here: a defect to repair, said by every push's hook (scripts/pre-push.ts) until it is green again.
+
+on:
+  push:
+    branches: [main]
+    paths: ["src/**", "server/**", "tests/**", "assets/**", "scripts/test-parts.ts", "package.json", "bun.lock", "bunfig.toml", ".github/workflows/proofs.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# (one at a time, the newest waiting: a run under way ends — pushes in a row would otherwise never let one conclude)
+concurrency:
+  group: proofs
+  cancel-in-progress: false
+
+jobs:
+  explorers:
+    name: explorers (${{ matrix.part }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: git lfs ls-files --long | cut -d' ' -f1 | sort > .lfs-ids
+      - uses: actions/cache@v4
+        with:
+          path: .git/lfs
+          key: lfs-${{ hashFiles('.lfs-ids') }}
+          restore-keys: lfs-
+      - run: git lfs pull
+      - uses: oven-sh/setup-bun@v2
+        with:
+          # (the Bun of .bun-version — tests/bun-version.test.ts)
+          bun-version: 1.3.14
+      - uses: actions/cache@v4
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+      - run: bun install --frozen-lockfile
+      - run: bun scripts/test-parts.ts ${{ matrix.part }}/4 --explorers --parallel --timeout 30000 --reporter=junit --reporter-outfile=junit-${{ matrix.part }}.xml
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: junit-proofs-${{ matrix.part }}
+          path: junit-*.xml
+          if-no-files-found: ignore

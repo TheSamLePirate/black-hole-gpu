@@ -1,13 +1,13 @@
 {
  "domain": "rooms",
  "text": "the network room's rules: net/crewcmd.ts CrewGate.pass and CrewInbox.pass (each id once, the pace), ui/netsession.ts frame's and letGoOfLeavers' pruning (the links, the follow, a craft held), controller/formation.ts formOff",
- "date": "2026-12-12T00:04:56.441Z",
- "commit": "ce9a46596",
- "dirty": true,
- "host": "MacBook-Pro-de-olivier",
- "mutants": 48,
+ "date": "2026-12-28T12:11:21.044Z",
+ "commit": "e9c926f",
+ "dirty": false,
+ "host": "runnervmee2he",
+ "mutants": 39,
  "killed": 34,
- "score": 0.7083,
+ "score": 0.8718,
  "threshold": 0.9,
  "verify": [
   "bun test tests/verify/room-explore.test.ts -t clock of our own",
@@ -17,91 +17,73 @@
  ],
  "equivalent": [
   {
-   "id": "statement-removed:net/crewcmd.ts:896:CrewGate.pass:this.tokens.set(from, b);",
-   "file": "src/net/crewcmd.ts",
-   "line": 896,
-   "why": "the refused bucket stored again: it came from the map (a sender's first bucket is full, 2·rate ≥ 1, never refused)"
+   "id": "statement-removed:ui/netsession.ts:988:frame:for (const [g, l] of this.links) if (!th",
+   "file": "src/ui/netsession.ts",
+   "line": 988,
+   "why": "frame's pruning of the links of a player gone: letGoOfLeavers prunes them too when the room's members change (RDOCK-2's witness, both taken away, is seen)"
+  },
+  {
+   "id": "guard-disabled:ui/netsession.ts:988:frame:!there(g) || !there(l.host)",
+   "file": "src/ui/netsession.ts",
+   "line": 988,
+   "why": "frame's pruning of the links of a player gone: letGoOfLeavers prunes them too"
+  },
+  {
+   "id": "statement-removed:ui/netsession.ts:988:frame:this.links.delete(g);",
+   "file": "src/ui/netsession.ts",
+   "line": 988,
+   "why": "frame's pruning of the links of a player gone: letGoOfLeavers prunes them too"
+  },
+  {
+   "id": "guard-disabled:ui/netsession.ts:992:frame:ND && !there(Number(String(ND.id).slice(",
+   "file": "src/ui/netsession.ts",
+   "line": 992,
+   "why": "frame's letting go of a craft held to a player gone: letGoOfLeavers lets it go too (RDOCK-1's own run)"
+  },
+  {
+   "id": "statement-removed:ui/netsession.ts:992:frame:c.netUndock();",
+   "file": "src/ui/netsession.ts",
+   "line": 992,
+   "why": "frame's letting go of a craft held to a player gone: letGoOfLeavers lets it go too"
+  },
+  {
+   "id": "statement-removed:ui/netsession.ts:1919:letGoOfLeavers:for (const [g, l] of this.links) if (g =",
+   "file": "src/ui/netsession.ts",
+   "line": 1919,
+   "why": "letGoOfLeavers' pruning and letting go: frame prunes the links of a player gone and lets his craft go on the next frame (RDOCK-2's witness, both away, is seen)"
+  },
+  {
+   "id": "guard-disabled:ui/netsession.ts:1919:letGoOfLeavers:g === slot || l.host === slot",
+   "file": "src/ui/netsession.ts",
+   "line": 1919,
+   "why": "letGoOfLeavers' pruning and letting go: frame prunes the links of a player gone and lets his craft go on the next frame (RDOCK-2's witness, both away, is seen)"
+  },
+  {
+   "id": "statement-removed:ui/netsession.ts:1919:letGoOfLeavers:this.links.delete(g);",
+   "file": "src/ui/netsession.ts",
+   "line": 1919,
+   "why": "letGoOfLeavers' pruning and letting go: frame prunes the links of a player gone and lets his craft go on the next frame (RDOCK-2's witness, both away, is seen)"
+  },
+  {
+   "id": "guard-disabled:ui/netsession.ts:1920:letGoOfLeavers:slot !== mine && this.d.camera.netDocked",
+   "file": "src/ui/netsession.ts",
+   "line": 1920,
+   "why": "letGoOfLeavers' pruning and letting go: frame prunes the links of a player gone and lets his craft go on the next frame (RDOCK-2's witness, both away, is seen)"
+  },
+  {
+   "id": "statement-removed:ui/netsession.ts:1920:letGoOfLeavers:this.d.camera.netUndock();",
+   "file": "src/ui/netsession.ts",
+   "line": 1920,
+   "why": "letGoOfLeavers' pruning and letting go: frame prunes the links of a player gone and lets his craft go on the next frame (RDOCK-2's witness, both away, is seen)"
   }
  ],
  "survivors": [
   {
-   "id": "statement-removed:ui/netsession.ts:963:frame:for (const [g, l] of this.links) if (!th",
-   "file": "src/ui/netsession.ts",
-   "line": 963,
+   "id": "statement-removed:net/crewcmd.ts:898:CrewGate.pass:this.tokens.set(from, b);",
+   "file": "src/net/crewcmd.ts",
+   "line": 898,
    "op": "statement-removed",
-   "before": "for (const [g, l] of this.links) if (!there(g) || !there(l.host)) this.links.delete(g);",
-   "after": ";"
-  },
-  {
-   "id": "guard-disabled:ui/netsession.ts:963:frame:!there(g) || !there(l.host)",
-   "file": "src/ui/netsession.ts",
-   "line": 963,
-   "op": "guard-disabled",
-   "before": "!there(g) || !there(l.host)",
-   "after": "false"
-  },
-  {
-   "id": "statement-removed:ui/netsession.ts:963:frame:this.links.delete(g);",
-   "file": "src/ui/netsession.ts",
-   "line": 963,
-   "op": "statement-removed",
-   "before": "this.links.delete(g);",
-   "after": ";"
-  },
-  {
-   "id": "guard-disabled:ui/netsession.ts:967:frame:ND && !there(Number(String(ND.id).slice(",
-   "file": "src/ui/netsession.ts",
-   "line": 967,
-   "op": "guard-disabled",
-   "before": "ND && !there(Number(String(ND.id).slice(4)))",
-   "after": "false"
-  },
-  {
-   "id": "statement-removed:ui/netsession.ts:967:frame:c.netUndock();",
-   "file": "src/ui/netsession.ts",
-   "line": 967,
-   "op": "statement-removed",
-   "before": "c.netUndock();",
-   "after": ";"
-  },
-  {
-   "id": "statement-removed:ui/netsession.ts:1885:letGoOfLeavers:for (const [g, l] of this.links) if (g =",
-   "file": "src/ui/netsession.ts",
-   "line": 1885,
-   "op": "statement-removed",
-   "before": "for (const [g, l] of this.links) if (g === slot || l.host === slot) this.links.delete(g);",
-   "after": ";"
-  },
-  {
-   "id": "guard-disabled:ui/netsession.ts:1885:letGoOfLeavers:g === slot || l.host === slot",
-   "file": "src/ui/netsession.ts",
-   "line": 1885,
-   "op": "guard-disabled",
-   "before": "g === slot || l.host === slot",
-   "after": "false"
-  },
-  {
-   "id": "statement-removed:ui/netsession.ts:1885:letGoOfLeavers:this.links.delete(g);",
-   "file": "src/ui/netsession.ts",
-   "line": 1885,
-   "op": "statement-removed",
-   "before": "this.links.delete(g);",
-   "after": ";"
-  },
-  {
-   "id": "guard-disabled:ui/netsession.ts:1886:letGoOfLeavers:slot !== mine && this.d.camera.netDocked",
-   "file": "src/ui/netsession.ts",
-   "line": 1886,
-   "op": "guard-disabled",
-   "before": "slot !== mine && this.d.camera.netDocked?.id === `net:${slot}`",
-   "after": "false"
-  },
-  {
-   "id": "statement-removed:ui/netsession.ts:1886:letGoOfLeavers:this.d.camera.netUndock();",
-   "file": "src/ui/netsession.ts",
-   "line": 1886,
-   "op": "statement-removed",
-   "before": "this.d.camera.netUndock();",
+   "before": "this.tokens.set(from, b);",
    "after": ";"
   },
   {

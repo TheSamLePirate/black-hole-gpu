@@ -25,10 +25,10 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 28 déc. 16:10 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 28 déc. 16:20 UTC)
 
 **Vérifications (28 déc.)** — `main` réparé et en ligne ; les gardes et les tests proches du changement tournent avant chaque push, en 26 s tout compris, et l'explorateur
-le plus long va trois à quatre fois plus vite, sans perdre un état. La suite et cinq décisions pour Sam : [PLAN-VERIFICATION-RAPIDE](docs/PLAN-VERIFICATION-RAPIDE.md).
+le plus long va trois à quatre fois plus vite, sans perdre un état. La CI prouve à la place du Mac, et le site n'attend que les preuves touchées. La suite : [PLAN-VERIFICATION-RAPIDE](docs/PLAN-VERIFICATION-RAPIDE.md).
 
 **[Beauté à budget constant](docs/PLAN-BEAUTE-BUDGET-CONSTANT.md)** — Lumière du jour refaite (B11 à B13) : image plus claire, horizon et nuages sans voile rose, heure bleue. Villes : fenêtres visibles à plus d'un kilomètre, enduits par quartier, rues qui ne sont plus vertes, immeubles reposés au sol, arbres lointains ronds (B5, B9, B14). Rivages et postes de pilotage repris (B6, B7). Coût des passes inchangé sur le mini, vues fixes. Autres prototypes : arbres (B1, B10), sol (B3), nuages (B4), fenêtres de nuit (B8). Vol continu et M1 Max à vérifier.
 
@@ -365,6 +365,18 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-28 16:20 UTC — La CI prouve à la place du Mac ; un plancher par domaine de mutation (§8, §19)
+
+- Contribution à la destination : un lot n'attend plus ses preuves sur le Mac, et la mise en ligne n'attend plus celles qu'il ne touche pas. Décisions de
+  Sam du jour ([PLAN-VERIFICATION-RAPIDE](docs/PLAN-VERIFICATION-RAPIDE.md) §5) : D1, D2 et D4 oui, D3 (fumée e2e) et D5 (serveur 1) non.
+- Réalisé : `scripts/gate.ts` et le job « gate » de `pages.yml` ; le workflow « Proofs », tous les explorateurs sur `main` ; le pre-push ne demande plus
+  `check:impact`, il nomme les explorateurs que le site attendra et dit si le site, les preuves ou la mutation sont rouges ; `floors-mutation.json` et
+  `mutate.ts --fetch`, les scores de la nuit du 28 ramenés (38 domaines sur 39) ; dix jobs de mutation à la fois au plus.
+- Réparé : `orbiter` n'était plus jugé par le banc, et son ancien score passait pour celui de la nuit.
+- Preuves : `tests/gate.test.ts`, `tests/mutate.test.ts`, `tests/pre-push.test.ts` ; `orbiter-explore` à la profondeur 2, 25 sur 25.
+- Limites : les nouveaux workflows ne se vérifient qu'une fois poussés. Aucune mutation relancée : le plancher d'`orbiter` (83,7 %) est celui du 27 déc.
+- Suite : lots 3, 4, 6 et 8 du plan.
 
 ### 2026-12-28 16:10 UTC — Des vérifications plus rapides, `main` réparé (§8, §19)
 

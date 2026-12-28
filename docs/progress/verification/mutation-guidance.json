@@ -1,18 +1,18 @@
 {
  "domain": "guidance",
  "text": "the aircraft's automations: controller/guidance.ts (arbiter, table), every guidanceRefusal and takeGuidance call, controller/release.ts",
- "date": "2026-12-09T14:10:55.126Z",
- "commit": "403bdb6eb",
- "dirty": true,
- "host": "MacBook-Pro-de-olivier",
- "mutants": 116,
+ "date": "2026-12-28T12:41:35.879Z",
+ "commit": "e9c926f",
+ "dirty": false,
+ "host": "runnervmee2he",
+ "mutants": 118,
  "killed": 110,
- "score": 0.9483,
+ "score": 0.9322,
  "threshold": 0.9,
  "verify": [
   "bun test tests/verify/flight-spec.test.ts",
-  "bun test tests/verify/flight-explore.test.ts -t engage where they apply|Backspace says what",
-  "bun test tests/verify/flight-explore.test.ts -t guards at their states|landing refused is asked again|a real roll on the ground",
+  "bun test tests/verify/flight-orders-explore.test.ts -t engage where they apply|Backspace says what",
+  "bun test tests/verify/flight-orders-explore.test.ts -t guards at their states|landing refused is asked again|a real roll on the ground",
   "bun test tests/verify/flight-explore.test.ts -t no cause beyond",
   "bun test tests/verify/runtime.test.ts tests/verify/machine.test.ts",
   "bun test tests/pilotcmd.test.ts",
@@ -36,41 +36,57 @@
    "after": "false"
   },
   {
-   "id": "statement-removed:controller/release.ts:28:clearAircraftModes:this.courseOff();",
+   "id": "statement-removed:controller/release.ts:31:clearAircraftModes:this.courseOff();",
    "file": "src/controller/release.ts",
-   "line": 28,
+   "line": 31,
    "op": "statement-removed",
    "before": "this.courseOff();",
    "after": ";"
   },
   {
-   "id": "statement-removed:controller/release.ts:30:clearAircraftModes:this.a320Taxi = null;",
+   "id": "statement-removed:controller/release.ts:33:clearAircraftModes:this.shuttleAuto = null;",
    "file": "src/controller/release.ts",
-   "line": 30,
+   "line": 33,
+   "op": "statement-removed",
+   "before": "this.shuttleAuto = null;",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:controller/release.ts:34:clearAircraftModes:this.shuttleProp.fwd = { arm: false, dum",
+   "file": "src/controller/release.ts",
+   "line": 34,
+   "op": "statement-removed",
+   "before": "this.shuttleProp.fwd = { arm: false, dump: false };",
+   "after": ";"
+  },
+  {
+   "id": "statement-removed:controller/release.ts:36:clearAircraftModes:this.a320Taxi = null;",
+   "file": "src/controller/release.ts",
+   "line": 36,
    "op": "statement-removed",
    "before": "this.a320Taxi = null;",
    "after": ";"
   },
   {
-   "id": "statement-removed:controller/release.ts:31:clearAircraftModes:this.tank320 = null;",
+   "id": "statement-removed:controller/release.ts:37:clearAircraftModes:this.tank320 = null;",
    "file": "src/controller/release.ts",
-   "line": 31,
+   "line": 37,
    "op": "statement-removed",
    "before": "this.tank320 = null;",
    "after": ";"
   },
   {
-   "id": "statement-removed:controller/release.ts:52:releaseAircraft:this.courseOff();",
+   "id": "statement-removed:controller/release.ts:58:releaseAircraft:this.courseOff();",
    "file": "src/controller/release.ts",
-   "line": 52,
+   "line": 58,
    "op": "statement-removed",
    "before": "this.courseOff();",
    "after": ";"
   },
   {
-   "id": "statement-removed:controller/release.ts:57:releaseAircraft:this.a320Taxi = null;",
+   "id": "statement-removed:controller/release.ts:63:releaseAircraft:this.a320Taxi = null;",
    "file": "src/controller/release.ts",
-   "line": 57,
+   "line": 63,
    "op": "statement-removed",
    "before": "this.a320Taxi = null;",
    "after": ";"

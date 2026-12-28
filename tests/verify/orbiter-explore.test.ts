@@ -292,7 +292,8 @@ test(`its inertial units and its star trackers, every sequence: ${DEPTH} actions
   console.log(`  stars: ${r.states} states, ${r.transitions} transitions, ${(r.ms / 1000).toFixed(1)} s`);
   expect(r.thrown).toEqual([]);
   expect(r.counterexamples.slice(0, 5)).toEqual([]);
-  expect(r.states).toBeGreaterThan(300);
+  // (467 at its own depth, 90 at 2, the mutation bench's: held to 300 there too, it judged nothing the night of 28 Dec 2026)
+  expect(r.states).toBeGreaterThan(DEPTH > 2 ? 300 : 60);
   const all = [...r.reached.keys()];
   expect(all.some((k) => k.endsWith("truetrue"))).toBe(true);
 });
