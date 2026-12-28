@@ -96,11 +96,12 @@ Attributs toujours entre guillemets doubles (donc `’` ou `&quot;` dedans). Les
 
 ## Les images
 
-- Elles viennent **du jeu, à jour**, en français, jamais retouchées. `scripts/guides/shots-<id>.ts` décrit les prises,
-  `bun scripts/guide-shots.ts <id> [--only a,b]` les fait (1920 × 1080, un seul Chrome à la fois sur la machine : le verrou fait la
-  queue) → `docs/guides/img/<id>/<nom>.avif` et le PNG à regarder dans `remote-results/guides/<id>/`. Exemple : `shots-f35.ts`.
-- **Tout préparer avant de lancer** : lire l'e2e existant qui pose déjà la scène voulue (`tests/e2e/`), écrire toute la liste, faire
-  une seule passe, regarder **chaque** image, ne refaire que les ratées. Trois passages au plus.
+- Elles viennent **du jeu, à jour**, en français, jamais retouchées. `scripts/guides/shots-<id>.ts` décrit les prises. **Un rédacteur ne
+  lance jamais les captures** : il écrit sa liste entière, la vérifie (`bunx biome check`, `bunx tsc` sous le verrou), et prévient la
+  session principale, qui les fait sur le Mac mini et rapporte les images : `docs/guides/img/<id>/<nom>.avif` pour la page et
+  `remote-results/guides/<id>/<nom>.png` à regarder. Exemple : `shots-f35.ts`.
+- **Tout préparer avant** : lire l'e2e existant qui pose déjà la scène voulue (`tests/e2e/`), grouper les prises d'une même scène
+  (`avant`), ne placer l'appareil qu'une fois par scène. Regarder **chaque** image ; deux passages au plus, le second pour les ratées.
 - Une image sert à montrer ce que le texte explique. Refuser : image noire, floue, à moitié chargée, tuiles manquantes, fenêtre ou
   message sans rapport, interface en anglais. `t.pieces()` imprime où sont les éléments du HUD (repères des planches).
 - Les captures déjà dans le dépôt (`docs/progress/…`, `docs/img/…`) peuvent servir de source si elles sont propres : les convertir en

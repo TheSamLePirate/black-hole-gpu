@@ -9,6 +9,15 @@ import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
+// (one at a time on this Mac: the light checks' lane, ~/.kerr-lab/light.lock)
+if (!process.env.GUIDE_LOOK_LOCKED) {
+  const r = Bun.spawnSync(["/usr/bin/lockf", "-k", `${process.env.HOME}/.kerr-lab/light.lock`, "bun", ...process.argv.slice(1)], {
+    env: { ...process.env, GUIDE_LOOK_LOCKED: "1" },
+    stdout: "inherit",
+    stderr: "inherit",
+  });
+  process.exit(r.exitCode ?? 1);
+}
 const args = process.argv.slice(2);
 const opt = (k: string, d: string) => {
   const i = args.indexOf(`--${k}`);

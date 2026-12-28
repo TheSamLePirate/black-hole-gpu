@@ -1,12 +1,16 @@
 // The guides' pictures (docs/guides/): the game itself, one craft a run, its shot list in scripts/guides/shots-<id>.ts. A headless Chrome
-// on this tree (tests/e2e/lib/app.ts, the lab's lock), the interface in French, 1920 × 1080; each picture kept as a PNG to look at
-// (remote-results/guides/<id>/) and as an AVIF for the page (docs/guides/img/<id>/).
+// on this tree (tests/e2e/lib/app.ts, the lab's lock), the interface in French, 1920 × 1080; each picture a PNG
+// (remote-results/guides-brut/<id>/), then, by --import, the one to look at (remote-results/guides/<id>/, cut as asked) and the page's
+// AVIF (docs/guides/img/<id>/). On the mini: bun scripts/remote.ts run --headless --detach --name guides-<id> -- bun scripts/guide-shots.ts <id>
 //
 //   bun scripts/guide-shots.ts f35                 its whole list, one page
 //   bun scripts/guide-shots.ts f35 --only hud,hub  those (each names what it needs: « avant »)
+//   bun scripts/guide-shots.ts f35 --max 540       no new shot after that many seconds (the default); « RESTE : … » says which are left
+//   bun scripts/guide-shots.ts f35 --import <dir>  the pictures of a run (…/artifacts/remote-results/guides-brut/f35) made the page's
 //
 // Not a test: it proves nothing. A shot that fails says so and the list goes on — read the summary, look at every picture.
 import { mkdirSync } from "node:fs";
+import { hostname } from "node:os";
 import { App, stopServer } from "../tests/e2e/lib/app";
 
 export interface Shot {
@@ -159,17 +163,50 @@ export class Tour {
   }
 }
 
+/** The page's pictures from the PNGs: the part asked kept, an AVIF beside the page (here: the mini has neither magick nor avifenc). */
+async function encode(id: string, list: ShotList, from: string) {
+  const raw = `remote-results/guides/${id}`;
+  const out = `docs/guides/img/${id}`;
+  mkdirSync(raw, { recursive: true });
+  mkdirSync(out, { recursive: true });
+  let total = 0;
+  for (const s of list.shots) {
+    const png = `${from}/${s.name}.png`;
+    if (!(await Bun.file(png).exists())) continue;
+    const kept = `${raw}/${s.name}.png`;
+    if (s.coupe) await Bun.$`magick ${png} -crop ${`${s.coupe.w}x${s.coupe.h}+${s.coupe.x}+${s.coupe.y}`} +repage ${kept}`.quiet();
+    else if (png !== kept) await Bun.$`cp ${png} ${kept}`.quiet();
+    await Bun.$`avifenc -q 58 -s 5 -j 3 ${kept} ${out}/${s.name}.avif`.quiet();
+    const size = Bun.file(`${out}/${s.name}.avif`).size;
+    total += size;
+    console.log(`  ${out}/${s.name}.avif · ${(size / 1000).toFixed(0)} Ko`);
+  }
+  console.log(`${id} : ${(total / 1e6).toFixed(2)} Mo`);
+}
+
 if (import.meta.main) {
   const id = process.argv[2]!;
+  const importAt = process.argv.indexOf("--import");
+  if (importAt > 0) {
+    await encode(id, (await import(`./guides/shots-${id}.ts`)).default, process.argv[importAt + 1]!);
+    process.exit(0);
+  }
+  // (this Mac left to the other work: the mini draws them — GUIDE_SHOTS_HERE=1 to insist)
+  if (!hostname().startsWith("mini") && !process.env.GUIDE_SHOTS_HERE) {
+    console.error("guide-shots : les captures se font sur le mini, lancées par la session principale (KIT.md, « Les images »)");
+    process.exit(2);
+  }
   const at = process.argv.indexOf("--only");
   const only = at > 0 ? process.argv[at + 1]!.split(",") : null;
   const list: ShotList = (await import(`./guides/shots-${id}.ts`)).default;
   const wanted = new Set(only ?? list.shots.map((s) => s.name));
   for (const s of [...list.shots].reverse()) if (wanted.has(s.name) && s.avant) wanted.add(s.avant);
-  const raw = `remote-results/guides/${id}`;
-  const out = `docs/guides/img/${id}`;
+  const raw = `remote-results/guides-brut/${id}`;
   mkdirSync(raw, { recursive: true });
-  mkdirSync(out, { recursive: true });
+  // (a job of 10 minutes at most on the mini: no new shot past that, those left said — asked again by --only)
+  const maxAt = process.argv.indexOf("--max");
+  const until = Date.now() + (maxAt > 0 ? Number(process.argv[maxAt + 1]) : 540) * 1000;
+  const left: string[] = [];
   const app = await App.boot({
     width: 1920,
     height: 1080,
@@ -199,6 +236,10 @@ if (import.meta.main) {
     await list.debut(t);
     for (const s of list.shots) {
       if (!wanted.has(s.name)) continue;
+      if (Date.now() > until) {
+        left.push(s.name);
+        continue;
+      }
       const t0 = Date.now();
       try {
         console.log(`▶ ${s.name}`);
@@ -208,12 +249,7 @@ if (import.meta.main) {
         const f = `${raw}/${s.name}.png`;
         if (s.vite) await app.snap(f);
         else await app.shot(f);
-        const cut = s.coupe ? ["-crop", `${s.coupe.w}x${s.coupe.h}+${s.coupe.x}+${s.coupe.y}`, "+repage"] : [];
-        if (cut.length) await Bun.$`magick ${f} ${cut} ${f}`.quiet();
-        await Bun.$`avifenc -q 58 -s 4 -j 6 ${f} ${out}/${s.name}.avif`.quiet();
-        said.push(
-          `✓ ${s.name} · ${(Bun.file(`${out}/${s.name}.avif`).size / 1000).toFixed(0)} Ko · ${((Date.now() - t0) / 1000).toFixed(0)} s`,
-        );
+        said.push(`✓ ${s.name} · ${((Date.now() - t0) / 1000).toFixed(0)} s`);
       } catch (e) {
         said.push(`✗ ${s.name} : ${(e as Error).message.slice(0, 300)}`);
         await app.snap(`${raw}/${s.name}-echec.png`).catch(() => {});
@@ -224,6 +260,7 @@ if (import.meta.main) {
     }
   } finally {
     console.log(said.join("\n"));
+    if (left.length) console.log(`RESTE : ${left.join(",")}`);
     if (app.cdp.errors.length) console.log(`erreurs de la page : ${app.cdp.errors.slice(0, 5).join(" | ")}`);
     app.close();
     stopServer();
