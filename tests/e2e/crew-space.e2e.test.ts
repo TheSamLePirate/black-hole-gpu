@@ -5,7 +5,7 @@ import { emptyVisual } from "../../src/net/proto";
 import { geodeticToCart, WGS84_A, WGS84_F } from "../../src/system/ellipsoid";
 
 // PLAN-VAISSEAUX K2–K4: the crew console's two profiles in a real room, real clicks. A pilot (a client of the test)
-// sends an F-35's snapshots: the tactical console — its badge, MISSION AÉRIENNE first, no ORBIT —; then the same pilot
+// sends an F-35's snapshots: the tactical console — its badge, its post's first view, MISSION AÉRIENNE, no ORBIT —; then the same pilot
 // flies the Ranger in orbit: the console turns to the spacecraft's — its badge, its tiles (Δv, apsides), its dashboard
 // first, no radar —; the ORBIT view clicked. (E2E_SHOTS=<dir>: the views.) ~40 s.
 
@@ -207,12 +207,14 @@ describe.skipIf(!E2E)("the crew console's two profiles (K2)", () => {
 
   const strip = `[...document.querySelectorAll("#views button")].map((b) => b.dataset.view)`;
 
-  test("the F-35 followed: the tactical console — its badge, MISSION AÉRIENNE first, no ORBIT", async () => {
+  test("the F-35 followed: the tactical console — its badge, its post's first view, MISSION AÉRIENNE, no ORBIT", async () => {
     await app.waitFor(`document.body.dataset.profile === "jet"`, 10_000);
     const views = await app.js<string[]>(strip);
-    expect(views[0]).toBe("air");
+    // (the copilot's post since CK1, 2 Dec 2026: its flight first — src/crew/post.ts —, the air mission among its views)
+    expect(views[0]).toBe("pfd");
+    expect(views).toContain("air");
     expect(views).not.toContain("orbit");
-    expect(await app.js<string>(`document.getElementById("profile-badge").textContent`)).toBe("F-35 · TACTIQUE");
+    expect(await app.js<string>(`document.getElementById("profile-badge").textContent`)).toMatch(/^F-35 · CDR-2 · /);
     await app.click("[data-view=air]");
     await app.waitFor(`document.getElementById("view-title").textContent === "Mission aérienne"`, 5000);
     await Bun.sleep(800);
