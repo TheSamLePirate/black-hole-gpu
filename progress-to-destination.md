@@ -25,9 +25,9 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 27 déc. 22:15 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 28 déc. 00:06 UTC)
 
-**[Beauté à budget constant](docs/PLAN-BEAUTE-BUDGET-CONSTANT.md)** — Cinq prototypes : arbres (B1, B10), sol (B3), nuages (B4), fenêtres de nuit (B8). E2E ciblés réussis sur le mini partagé. Effets modérés ; cadence et vol à vérifier.
+**[Beauté à budget constant](docs/PLAN-BEAUTE-BUDGET-CONSTANT.md)** — Lumière du jour refaite (B11 à B13) : image plus claire, horizon et nuages sans voile rose, heure bleue. Cinq autres prototypes : arbres (B1, B10), sol (B3), nuages (B4), fenêtres de nuit (B8). E2E ciblés réussis sur le mini partagé. Effets modérés ; cadence et vol à vérifier.
 
 **Navette spatiale (25 déc., dans `main` depuis le 27 déc.)** — l'orbiteur est dans le jeu et à l'écran-titre : en orbite, soute ouverte ou
 fermée, et il **plane de Mach 2,5 à l'arrêt** avec une aérodynamique tirée des essais en soufflerie de la NASA (Edwards, KSC ; parachute). Elle **revient
@@ -352,6 +352,16 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 **Barre du haut du drone** (13 déc.) : son nom et son groupe sont ceux du drone (plus ceux du F-35) ; son menu liste les six modèles, [ ] passent de l'un à l'autre.
 
 ## Journal
+
+### 2026-12-28 00:06 UTC — La lumière du jour : exposition, ozone, balance des blancs (B11 à B13, §§7, 8 et 19)
+
+- Contribution : une image de jour lumineuse et juste, sans passe, texture ni liaison nouvelle.
+- Réalisé : +0,8 EV de jour sous « AgX punchy », +0,5 en HDR (`space-eye.ts` `dayRaise`) ; ozone en couche de 10 à 40 km et coefficients de l'air tirés du spectre
+  (`earth-air.ts`, `trace.wgsl`) ; balance D55 à 60 % du profil Caméra (`display.wgsl`). Essayé et retiré : aérosols colorés, sans effet visible.
+- Preuves (kerr-mini M1) : [planche](docs/progress/beaute-budget-constant/lumiere-du-jour-2026-12-28.jpg), sonde `day-exposure` 8 vues sur 8, `twilight-sky` (×0,99 de la référence à −6,6°)
+  et `air-tlut-read` réussis, 120 shaders sur 120, test spectral, budgets des noyaux. A B B A : aucune passe ne se sépare du bruit, 1 à 2 % non exclus.
+- Limites : non vu sur M1 Max, en HDR, en vol continu ni sous la pluie. Les seuils de luminance des anciens e2e de jour n'ont pas été repassés.
+- Suite : le choix de Sam sur le couchant (doré comme le calcul, ou plus orange), puis un vol mesuré sur les deux machines.
 
 ### 2026-12-27 22:15 UTC — B3, B4, B8, B10 en prototype ; B2 essayé et retiré (§§7, 8 et 19)
 

@@ -2187,7 +2187,7 @@ selon la largeur de l’intervalle de marche. De 100 à 600 m, le détail à 50 
 **Lumière du jour (27 déc. 2026, B11 à B13 du [plan Beauté](PLAN-BEAUTE-BUDGET-CONSTANT.md)).** Aucune passe, texture ou liaison nouvelle.
 E19 : de jour, `readMeter` ajoute 0,8 EV (0,5 en HDR) sous « AgX punchy » (`space-eye.ts` `dayRaise`), pondéré par `shadowKeep`
 (Soleil au-dessus de 4 à 15°, sans éclipse, sous 20 à 60 km). `earthAir` et la table TLUT : l'ozone est une couche de 10 à 40 km
-(`airOzone`, son jumeau `ozoneAt`) et ne suit plus les molécules, à colonne verticale égale. F1 : `D.lensB.w` porte la balance D55 (`DAYLIGHT`,
+(`airOzone`, son jumeau `ozoneAt`) et ne suit plus les molécules ; ses coefficients et ceux de Rayleigh viennent d'une intégration spectrale. F1 : `D.lensB.w` porte la balance D55 (`DAYLIGHT`,
 60 % de jour, profil Caméra seul). Leviers de mesure : `renderer.dayRaiseOff`, `renderer.dayWhite`.
 
 Dans `earthAir`, les bits 11–15 de `P.frame.z` portent 1 + le nombre de pas de 5 % pour `sunShafts`
@@ -3114,7 +3114,7 @@ Paris jusqu'à `earthSettled` » chronométré par étape.
 
 <!-- pipeline-inventory:begin (bun scripts/pipeline-inventory.ts --write) -->
 
-_Généré le 2026-12-27T22:56:43Z sur `60f4a4f19` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
+_Généré le 2026-12-28T00:06:12Z sur `68f7b9311` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
 
 **180 sites de création de pipeline** (123 rendu, 57 calcul, dont 136 asynchrones) et 71 `createShaderModule` dans 54 fichiers ; **70 programmes WGSL** (33 fichiers .wgsl, 37 chaînes dans le TypeScript) ; **82 libellés de passes** du profileur GPU (+ 20 sites à libellé dynamique).
 

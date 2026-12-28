@@ -25,6 +25,7 @@ const SCENES: Scene[] = (<Scene[]>[
   { name: "alps", date: "2026-07-10T11:00:00Z", at: [45.92, 6.87, 900, 130, 140] },
   { name: "sea-clouds", date: "2026-07-10T13:00:00Z", at: [42.8, 5.9, 2900, 270, 140], look: -4, wx: "cloudy" },
   { name: "sunset", date: "2026-07-10T18:50:00Z", at: [42.8, 5.9, 2900, 290, 140], look: -2, wx: "fair" },
+  { name: "golden", date: "2026-07-10T18:20:00Z", at: [45.92, 6.87, 1500, 250, 140], look: -3, wx: "fair" },
   { name: "dusk", date: "2026-07-10T19:45:00Z", at: [42.8, 5.9, 2900, 300, 140], look: -2, wx: "clear" },
   { name: "paris-night", date: "2026-07-10T22:30:00Z", at: [48.8606, 2.28, 350, 90, 120], look: -6 },
 ]).filter((s) => !ONLY || ONLY.includes(s.name));
@@ -130,7 +131,11 @@ describe.skipIf(!E2E)("the day's exposure", () => {
       writeFileSync(`${OUT}/figures.json`, `${JSON.stringify(figures, null, 1)}\n`);
       console.log(`  ${S.name}: ${JSON.stringify({ meter, row })}`);
       expect(Math.abs(again.stats.p50 - row.off!.p50)).toBeLessThan(1.5);
-      if (meter.keep! > 0.99) {
+      if (S.name === "golden") {
+        // (between: some of the day's raise, its look alone)
+        expect(meter.keep!).toBeGreaterThan(0);
+        expect(meter.keep!).toBeLessThan(1);
+      } else if (meter.keep! > 0.99) {
         expect(row.on!.ev - row.off!.ev).toBeCloseTo(DAY_RAISE_SDR, 1);
         expect(row.on!.p50).toBeGreaterThan(row.off!.p50 + 5);
         expect(row.on!.burnt).toBeLessThan(0.1);

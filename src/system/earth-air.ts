@@ -14,13 +14,16 @@ export { MSLUT_N, MSLUT_OFF, TLUT_H, TLUT_VEC4S, TLUT_W } from "./earth-air-layo
 export const AIR_K = 1;
 const HR = 8000 * AIR_K,
   HM = 1200 * AIR_K;
-const BR = [5.802e-6, 13.558e-6, 33.1e-6];
+/** the molecules' scattering [1/m] a screen's red, green and blue see of λ^−4.08 (0.0508, 0.0993, 0.238 overhead:
+ *  tests/earth-air-spectral.test.ts); at 680, 550 and 440 nm until 28 Dec 2026 — 5.8, 13.6, 33.1e-6 —, its sunset sky short of blue, olive */
+const BR = [6.35e-6, 12.41e-6, 29.7e-6];
 /** the ozone's absorption [1/m] at its layer's heart: a tent from 10 to 40 km, whole at 25 (Bruneton 2017, Hillaire 2020). Until
  *  27 Dec 2026 it fell with the molecules, the same column but most of it low down: 50 km of a level sight lost 16 % of its green —
- *  a mauve haze at noon (PLAN-BEAUTE-BUDGET-CONSTANT B12). Per colour at a screen's primaries, 610, 550 and 465 nm — the eclipsed
- *  Moon's own (trace.wgsl earthRingLight tauO: 0.042, 0.027, 0.005 overhead, 300 DU) —: the usual 680 nm red stands past the Chappuis
- *  band, whose green alone taken turned the dusk purple; at 610 its red goes the most, the blue hour */
-const BO = [2.8e-6, 1.8e-6, 0.333e-6];
+ *  a mauve haze at noon (PLAN-BEAUTE-BUDGET-CONSTANT B12). Per colour, what the spectrum gives a screen's red, green and blue
+ *  (tests/earth-air-spectral.test.ts: 0.040, 0.025, 0 overhead for 300 DU, the same along 1 to 10 columns): the usual 680 nm red stands
+ *  past the Chappuis band — its green alone taken turned the dusk purple, and a Sun 5° up 35 % too red —; its red gone the most, the
+ *  blue hour */
+const BO = [2.64e-6, 1.66e-6, 0];
 const OZ_MID = 25000 * AIR_K,
   OZ_HALF = 15000 * AIR_K;
 /** its density at a height h [m] over its heart's (the tracer's airOzone) */

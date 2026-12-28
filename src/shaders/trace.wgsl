@@ -6547,7 +6547,7 @@ fn setAir(k: u32) {
   var a = AirSpec(
     squashOf(k), EARTH_RM, 100e3, // ab, rm, top
     8000.0, 1200.0, // hr, hm
-    vec3f(5.802e-6, 13.558e-6, 33.1e-6), vec3f(2.8e-6, 1.8e-6, 0.333e-6), // br, bo
+    vec3f(6.35e-6, 12.41e-6, 29.7e-6), vec3f(2.64e-6, 1.66e-6, 0.0), // br, bo
     vec3f(2.1e-5), 2.33e-5, vec3f(0.8), // bms, bme, g
     max(P.earth2.w, 1.0), vec3f(0.035, 0.06, 0.12), 1.0); // k, sky, moon
   if (m != 0u) { a.moon = 0.0; }

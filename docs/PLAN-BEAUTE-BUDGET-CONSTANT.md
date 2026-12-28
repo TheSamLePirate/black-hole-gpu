@@ -2,7 +2,7 @@
 
 27 décembre 2026 · Mode normal · Branche `beaute-budget-constant` · Base `66c4c6487`
 
-**Prototypes B1, B3, B4, B8, B10 et B11 à B13 (lumière du jour), B2 retiré, 27 décembre 2026.** Essais sur le Mac mini partagé.
+**Prototypes B1, B3, B4, B8, B10 et B11 à B13 (lumière du jour), B2 retiré, 28 décembre 2026.** Essais sur le Mac mini partagé.
 Les comparaisons restent exploratoires. Le coût soutenu et le bénéfice en mouvement restent à établir.
 
 ## Objectif et décision de livraison
@@ -86,11 +86,18 @@ Constat sur les captures : à midi en été, l'image était grise et l'horizon m
   seulement, +0,8 EV (+0,5 en HDR, valeur à juger sur un vrai écran HDR). Sur les quatre vues de jour, le 95ᵉ centile passe d'environ 150 à 180 sur 255,
   sans pixel brûlé. À +1,1 les ombres grisent. Couchant et nuit gardent la même exposition.
 - **B12, ozone à sa vraie altitude** — il était réparti comme les molécules, donc surtout près du sol, et retirait 16 % du vert sur 50 km de vue
-  horizontale. En couche de 10 à 40 km, même colonne verticale. Juste au-dessus de l'horizon, rouge : vert : bleu passe de 1,03 : 1 : 1,23 à 0,96 : 1 : 1,12.
+  horizontale. Il forme maintenant une couche de 10 à 40 km. Ses trois coefficients viennent d'une
+  [intégration spectrale](../tests/earth-air-spectral.test.ts) (0,040 / 0,025 / 0 au zénith). L'ancien rouge, pris à 680 nm, rendait un Soleil à 5°
+  35 % trop rouge. Les trois coefficients de Rayleigh suivent le même calcul. Effets visibles : horizon de midi bleu clair, ciel bleu profond après le coucher, bande bleue du limbe vu de l'orbite.
+  Conséquence à juger par Sam : un Soleil à 5° est doré et non plus orange. Essayé et retiré : des aérosols dépendant de la couleur
+  (loi d'Ångström), sans effet visible à cette épaisseur.
 - **B13, balance des blancs** — un nuage de midi avait 18 % de rouge de plus que de vert. Le profil Caméra ramène 60 % de l'écart vers le
   blanc D55, de jour seulement. Le profil Neutre (science, photo) reste physique.
 
-Sonde : [day-exposure](../tests/e2e/probes/day-exposure.e2e.test.ts).
+Sonde : [day-exposure](../tests/e2e/probes/day-exposure.e2e.test.ts). [Planche avant/après](progress/beaute-budget-constant/lumiere-du-jour-2026-12-28.jpg).
+Coût sur kerr-mini M1, A B B A, trois vues, avant les derniers coefficients : aucune passe ne se sépare du bruit. Sol des Maures (`earth lite`)
+18,4 et 18,6 ms contre 18,7 et 18,9, `display` 44,0 et 44,4 contre 44,4 et 44,4. Une hausse de l'ordre de 1 à 2 % ne peut pas être exclue.
+Non fait : M1 Max, écran HDR, vol continu, météo pluvieuse, éclipses.
 
 ### Points à résoudre pour la suite
 
