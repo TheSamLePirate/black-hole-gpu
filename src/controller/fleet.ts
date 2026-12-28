@@ -1,6 +1,7 @@
 // The CameraController — the fleet: the craft flown and switched.
 // (Its methods, out of controls.ts: installed on its prototype — `this` the controller.)
 import { timeRate } from "../clock";
+import { activitiesLeft } from "./activity";
 import { applyConfig, captureConfig } from "./craftsave";
 import { cameraFrame, setHomePose } from "../camera";
 import type { Vec3 } from "../physics";
@@ -158,7 +159,7 @@ function groundBody(this: CameraController): string | undefined {
   return this.ourLanded?.body ?? this.rolling?.body ?? undefined;
 }
 
-function switchVessel(this: CameraController, id: VesselId): string | null {
+function switchVessel(this: CameraController, id: VesselId, o: { takenOver?: boolean } = {}): string | null {
   const s = this.s;
   if (id === fleet.active) return null;
   // (climbing on its tank: its crew stays with it to the orbit — controller/ascent.ts)
@@ -178,12 +179,18 @@ function switchVessel(this: CameraController, id: VesselId): string | null {
   const heli = !to && isHeli(id);
   if (heli && nav.ref !== "earth") return t_("The helicopter flies on the Earth only");
   if (heli && !reliefKnown("earth")) return t_("The helicopter waits for the ground to load");
+  /** what was flown in the craft left ends with it, and is said — not in a craft of the fleet taken over: its fight goes on */
+  const leaving = (): string => {
+    if (o.takenOver) this.activityCraft = id;
+    return !o.takenOver && activitiesLeft(this, id).length ? ` — ${t_("what was flown in the craft left has ended")}` : "";
+  };
   // (the F-35 is where it is flown: chosen, it is put on a runway — the nearest — by the page's hook)
   if (!to && ((isAircraft(id) && this.onJetStart) || drone || heli)) {
     // (the craft left — its assembly with it — coasts where it is, as any craft left: it can be flown again; the drone
     // left is dropped — chosen again, set down anew)
     const old = fleet.active;
     const me = this.activePoseNow();
+    const ended = leaving();
     // (from one helicopter to the other, whole: this one takes its place, in the air as it was — nothing set down, no runway)
     const relay = heli && isHeli(old) && !!this.heliRun && !this.heliRun.flight.lost;
     if (old === "drone") this.droneLeave();
@@ -225,11 +232,12 @@ function switchVessel(this: CameraController, id: VesselId): string | null {
     s.flightMode = "plane";
     this.outside.dist = VESSELS[id].viewDist;
     this.settleMount();
-    this.onPilotMessage?.(tf("Flying the {0}", VESSELS[id].name));
+    this.onPilotMessage?.(tf("Flying the {0}", VESSELS[id].name) + ended);
     return null;
   }
   if (!to) return tf("{0}: not found", VESSELS[id].name);
   const old = fleet.active;
+  const ended = leaving();
   const me = this.activePoseNow();
   // (the view carried from the craft left to the new one: no cut — controller/camrig.ts)
   const before = this.viewWorld();
@@ -300,9 +308,9 @@ function switchVessel(this: CameraController, id: VesselId): string | null {
     .map((v) => VESSELS[v].name)
     .join(", ");
   this.onPilotMessage?.(
-    fleet.flownAssembly().length > 1
+    (fleet.flownAssembly().length > 1
       ? tf("Flying the {0} — docked: {1} with it", VESSELS[id].name, with_)
-      : tf("Flying the {0}", VESSELS[id].name),
+      : tf("Flying the {0}", VESSELS[id].name)) + ended,
   );
   return null;
 }

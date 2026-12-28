@@ -1,7 +1,7 @@
 # Plan — Crew pour tous les appareils, dans tous les modes de vol
 
 Date : **28 décembre 2026**. Branche `feat/crew-tous-appareils`, depuis `df547e3f7`. Mode de travail : **normal**.
-**État : L1 et L2 en ligne ; L3, L4, L5 faits ; L6 en cours (journal en §6).**
+**État : L1 à L5 en ligne ; L6, le dernier, fait (journal en §6). La matrice n'a plus de case fausse, absente ou en partie.**
 
 ## 1. La demande de Sam
 
@@ -109,3 +109,10 @@ de la salle entré comme spectateur ne vole rien, la console ne le suit pas. Un 
   La vue Commande est prouvée par `tests/crew-command.test.ts` : 874 valeurs envoyées par ses pages, toutes acceptées par le vérificateur du
   pilote. Deux dettes de la carte des preuves en moins (`crew/command.ts`, `crew/commands.ts`).
   Banc de mutation `crew-craft` : 23 sur 24 (95,8 %).
+- **28 déc. 2026, L6 fait.** Finitions : l'avis d'un exercice dit son nom, pas son identifiant ; plus de carte « Temps » vide ; le résultat d'un
+  défi dans la langue de la console. Trois défauts du jeu trouvés par la console et réglés : un défi, une mission ou un combat continuait
+  dans l'appareil suivant (ACT-3) ; un défi, une mission ou une leçon lancés depuis un autre appareil posaient le F-35 sur une piste (mesuré :
+  92 km du départ, 0,0 après) ; à pied, l'altitude était donnée sur l'ellipsoïde (667 m pour 699 à Edwards).
+  Reste noté, pas réglé ici ([PROBLEMES-A-REGLER](PROBLEMES-A-REGLER.md)) : un défi lancé depuis Gargantua, et deux essais
+  déjà rouges sur `main` (`f35-challenges`, `flight-transitions-fuzz`). L'armement des spoilers sol de l'A320, noté puis réparé le même
+  jour côté jeu, a rendu son bouton à la console.

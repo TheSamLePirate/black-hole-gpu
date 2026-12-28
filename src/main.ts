@@ -8244,7 +8244,7 @@ async function main() {
       if (q.type === "a320") camera.a320 = null;
       settings.vessel = q.type;
       onSettingsChange(["vessel"]);
-      const why = camera.switchVessel(q.type);
+      const why = camera.switchVessel(q.type, { takenOver: true });
       camera.onJetStart = start;
       // (the craft left is the fleet's AI member now — not one coasting on as a craft left is)
       delete fleet.free[old];

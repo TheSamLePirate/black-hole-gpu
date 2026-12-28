@@ -1509,6 +1509,8 @@ export class CameraController {
   nav: NavState = noNav();
   /** a challenge flown (game/challenges.ts — controller/challenge.ts), null: none */
   chal: ChalState | null = null;
+  /** the craft the activity under way is flown in (controller/activity.ts) */
+  activityCraft: VesselId | null = null;
   /** a fight flown (game/combat.ts — controller/combat.ts), null: none */
   combat: CombatState | null = null;
   /** the gun's trigger held by another hand (a HOTAS's button, a touch) */

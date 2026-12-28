@@ -272,6 +272,7 @@ export const CONTROLS_CLASS_INTERNAL: Record<string, PillarOwner> = {
   replayLit: "sim-graph",
   shakeTouchN: "sim-graph",
   lastTouch: "sim-graph",
+  activityCraft: "activities-graph",
   rolling: "sim-graph",
   noseSteer: "sim-graph",
   weather: "sim-graph",

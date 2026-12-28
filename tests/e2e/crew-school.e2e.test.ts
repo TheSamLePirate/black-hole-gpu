@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdirSync } from "node:fs";
+import { CHALLENGES } from "../../src/game/challenges";
 import { App, E2E, stopServer } from "./lib/app";
 import { CrewFrame } from "./lib/crew";
 
@@ -7,7 +8,7 @@ import { CrewFrame } from "./lib/crew";
 // frame of the same page, every order by a real press held, judged by what the game has under way:
 //   1 the Ranger: its lists as the game has them, a chapter still locked closed, a space lesson begun — its step on the tablet —, left;
 //     a space challenge begun, its clock and its medals on the tablet;
-//   2 the F-35: a challenge begun, its gates on the tablet, left;
+//   2 the F-35: a challenge begun, its gates on the tablet, left; begun again, it ends with the F-35 left for the H145 and says so;
 //   3 the H145: an engine out, the alert touched: why, what to do; its lessons in the same view;
 //   4 the view on a phone.
 // Shots in remote-results/crew-school/. Duration: ~2 min on kerr-mini.
@@ -111,13 +112,24 @@ describe.skipIf(!E2E)("crew — the exercises of each craft", () => {
     await Bun.sleep(600);
     await hold("#school-leave");
     expect(await app.js<boolean>(`!__bh.camera.chal`)).toBeTrue();
+    // (begun again, left under way for the helicopter: the next test)
+    await hold("#school-challenge-machloop");
+    expect(await app.js<string>(`__bh.camera.chal?.status`)).toBe("run");
   }, 120_000);
 
   test("the H145: its lessons; an alert touched says why and what to do", async () => {
     await app.step("le H145");
     await app.js(`(__bh.settings.vessel = "h145", 1)`);
     await app.waitFor(`__bh.fleet.active === "h145" && !!__bh.camera.heliNow()`, 60_000);
+    // (the F-35's challenge under way ends with it, and says so: it went on timing the helicopter until 28 Dec 2026)
+    const chal = await app.js<{ status: string; text: string } | null>(
+      `(() => { const C = __bh.camera.chal; return C && { status: C.status, text: C.result?.text ?? "" }; })()`,
+    );
+    console.log(`  le défi quitté : ${JSON.stringify(chal)}`);
+    expect(chal?.status).toBe("failed");
+    expect(chal?.text).toMatch(/another craft taken|autre appareil pris/);
     await app.waitFor(own("s.craft?.id === 'h145'"), 30_000);
+    await shot("5-h145-defi-quitte");
     await school();
     await app.waitFor(crew.w(`document.querySelectorAll('#mcp [data-list="rescue"] .school-item').length > 1`), 15_000);
     await app.js(`(__bh.heli.fail("engine1"), 1)`);
@@ -128,10 +140,22 @@ describe.skipIf(!E2E)("crew — the exercises of each craft", () => {
     console.log(`  ${said}`);
     expect(said).toContain("Pourquoi");
     expect(said.length).toBeGreaterThan(40);
-    await shot("5-h145-alarme");
+    await shot("6-h145-alarme");
     await crew.click("#alerts [data-alert]");
     await app.waitFor(crew.w(`document.getElementById('alert-help').hidden`), 4000);
-  }, 120_000);
+    // (a challenge begun from the helicopter: flown in the F-35, under way, at its start — not on a runway)
+    const def = CHALLENGES.find((c) => c.id === "machloop")!;
+    await app.js(`(__bh.flight.challenges.go(${JSON.stringify(def)}), 1)`);
+    await app.waitFor(`__bh.fleet.active === "f35"`, 15_000);
+    const at = await app.js<{ status?: string; lat: number; lon: number }>(
+      `(() => { const g = __bh.camera.geoNow(); return { status: __bh.camera.chal?.status, lat: g.lat, lon: g.lon }; })()`,
+    );
+    const start = def.start as { lat: number; lon: number };
+    const km = Math.hypot(at.lat - start.lat, (at.lon - start.lon) * Math.cos((start.lat * Math.PI) / 180)) * 111.2;
+    console.log(`  lancé depuis le H145 : ${at.status}, à ${km.toFixed(1)} km du départ`);
+    expect(at.status).toBe("run");
+    expect(km).toBeLessThan(10);
+  }, 150_000);
 
   test("on a phone: the lists, nothing past its width", async () => {
     await app.step("téléphone");
@@ -139,10 +163,10 @@ describe.skipIf(!E2E)("crew — the exercises of each craft", () => {
       `(() => { const f = document.querySelector('#crew-frame'); f.style.width = '390px'; f.style.height = '844px'; return 1; })()`,
     );
     await Bun.sleep(700);
-    await shot("6-telephone");
+    await shot("7-telephone");
     await crew.openPop('#mcp [data-list="lesson"] .hold-btn');
     await Bun.sleep(400);
-    await shot("7-telephone-lecons");
+    await shot("8-telephone-lecons");
     expect(await crew.js<number>(`document.documentElement.scrollWidth - innerWidth`)).toBeLessThanOrEqual(0);
     expect(app.cdp.errors).toEqual([]);
   }, 60_000);

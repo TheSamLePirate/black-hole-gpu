@@ -183,9 +183,10 @@ export const HELI_ACTS = {
   },
   "heli.task": {
     fam: G,
-    params: { id: { type: "string", maxLength: 24 } },
+    // (its title as the console shows it, for the word said of the order — as `school.start`'s)
+    params: { id: { type: "string", maxLength: 24 }, name: { type: "string", maxLength: 80 } },
     required: ["id"],
-    say: (a) => W(`exercice ${String(a.id)}`, `exercise ${String(a.id)}`),
+    say: (a) => W(`exercice : ${String(a.name ?? a.id)}`, `exercise: ${String(a.name ?? a.id)}`),
   },
   "heli.taskStop": { fam: G, say: () => W("exercice quitté", "exercise left") },
   "heli.relaunch": { fam: G, say: () => W("reposé au départ", "set down at the start") },

@@ -25,11 +25,11 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 28 déc. 21:53 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 28 déc. 21:58 UTC)
 
 **Réseau, Crew, Linux : tous les appareils (28 déc., trois sessions en parallèle)** — Crew : chaque appareil a sa console, avec des mesures, des alarmes et des
 pannes justes ([PLAN-CREW-TOUS-APPAREILS](docs/PLAN-CREW-TOUS-APPAREILS.md), lots L1 à L5) ; chacun, et le
-pilote à pied, s'y lit et s'y commande, sauf le manche : hélicoptères, navette du pas de tir à la piste, drones, leviers de l'A320 (ses spoilers sol s'arment pour de vrai), et l'École de chaque appareil ; suivent les dernières preuves (L6).
+pilote à pied, s'y lit et s'y commande, sauf le manche : hélicoptères, navette du pas de tir à la piste, drones, leviers de l'A320 (ses spoilers sol s'arment pour de vrai), et l'École de chaque appareil ; plan terminé (L1 à L6). Un défi, une mission ou une leçon se lance depuis n'importe quel appareil près de la Terre et finit avec lui ; à pied, l'altitude est au-dessus de la mer. Reste : iPad et téléphone à essayer.
 Ordinateur de bord : Unkernel 0.3.0, Linux 7.3.8, le disque du joueur gardé, les droits de l'invité resserrés ([PLAN-LINUX-OBC](docs/PLAN-LINUX-OBC.md) §8, OBC-22) ; un autre joueur n'y lance que des programmes du
 catalogue, le code invité n'atteint plus la mémoire de TARS, les parties, le réseau ni les sources, et la page à plusieurs processeurs retrouve ses workers sur GitHub Pages ; le
 même ordinateur dans les neuf appareils, avec leurs chiffres, leurs ordres et leurs écrans ; ⌫ coupe ses ordres, et seule la main du pilote les rend (OBC-23 à 26). Reste : la mutation `obc` par la CI de nuit, un vrai Arduino. Réseau ([PLAN-RESEAU-APPAREILS](docs/PLAN-RESEAU-APPAREILS.md),
@@ -24033,3 +24033,25 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
   l'ancienne règle remise les fait échouer ; sur kerr-mini, le grand `obc` 8/8 (170 vérifications) et `obc-crafts` 9/9 (100
   vérifications), avec le Lander, l'Endurance et la tablette de l'A320, tous deux sur `e6259c9de` (ensuite, les chiffres du passager).
 - **Limites** : la mutation `obc` se lit dans la CI de nuit ; l'erreur d'un disque plein n'a pas de test ; coût par image non mesuré.
+
+### 2026-12-28 21:45 UTC — Crew, tous les appareils, L6 : finitions, trois défauts du jeu, fin du plan (`feat/crew-tous-appareils`, §19)
+
+- **Contribution à la destination** (§19, parcours complets) : un exercice commencé depuis n'importe quel appareil se vole vraiment, et finit
+  avec son appareil ; la console le dit dans sa langue.
+- **Réalisé** ([plan](docs/PLAN-CREW-TOUS-APPAREILS.md)) :
+  - un défi, une mission, un combat, une qualification ou une figure finit quand on prend un autre appareil, et le jeu le dit ; reprendre un
+    ailier de la flotte en plein combat ne l'arrête pas ([src/controller/activity.ts](src/controller/activity.ts) `activitiesLeft`) ;
+  - un défi, une mission ou une leçon lancés depuis un autre appareil : le F-35 est pris avant d'être placé. Il partait sur la piste la plus
+    proche et le défi était perdu ([src/game/tools.ts](src/game/tools.ts) `placeAt`) ;
+  - à pied, l'altitude est au-dessus de la mer ([src/controller/character.ts](src/controller/character.ts) `place`) ;
+  - console : le nom de l'exercice dans l'avis, plus de carte « Temps » vide, le résultat d'un défi dans la langue de la console.
+- **Mesuré** (e2e `crew-school`, M1 Max) : défi Mach Loop lancé depuis le H145, à 92,1 km de son départ et perdu avant, à 0,0 km et en cours
+  après. À pied à Edwards : 699 m dans le jeu et sur la console (667 avant).
+- **Preuves** : invariant ACT-3 dans `activities-explore`, son témoin rend l'ancien comportement et trouve la mission, le combat et la
+  qualification qui continuaient ; le défi lancé depuis l'A320 échoue sans le correctif ; `tests/character.test.ts`, `tests/crew-school.test.ts`.
+  e2e : `crew-school` 4/4 sur le M1 Max, `crew-all-craft` 6/6 et `title-more` 3/3 sur kerr-mini, avec les correctifs ; `crew-aar`, `crew-en`, `crew-flood`, `crew-approach`, `crew-shuttle`, `crew-local` verts sur kerr-mini
+  (`5a28013a1`, avant le correctif du placement).
+- **Limites** : un défi lancé depuis Gargantua reste perdu ; les essais `f35-challenges` et `flight-transitions-fuzz`, chacun un cas
+  déjà rouge sur `main`, sont notés dans [PROBLEMES-A-REGLER](docs/PROBLEMES-A-REGLER.md). Coût en images par seconde non mesuré ; pas essayé sur un iPad ni un
+  vrai téléphone.
+- **Suite** : plus de lot ouvert dans ce plan. Le bouton des spoilers sol de l'A320 est revenu avec leur armement (`a8e35cc03`).
