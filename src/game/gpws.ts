@@ -87,6 +87,8 @@ export interface GpwsFlight {
   air?: { inAir: boolean; q: number; stalled: boolean; mode?: string; gearDown?: boolean; flaps?: number } | null;
   entry?: { app: { final?: boolean } | null } | null;
   terrainAhead?: number;
+  /** another player's craft, followed: its heights called, no warning — his flight, his alarms */
+  followed?: boolean;
 }
 
 /** Under this height [m] over the ground the warnings here are the ground's (above, the free fall's impact). */
@@ -124,5 +126,6 @@ export function gpwsOf(f: GpwsFlight, level: GroundAlerts): GpwsOutput & { low: 
   const a = f.air;
   const winged = wingedOf(a);
   const landing = !!a?.gearDown || (a?.flaps ?? 0) > 0 || !!f.entry?.app?.final;
-  return { low, ...gpws({ agl: sf!.alt, vz: sf!.vVert, ahead: f.terrainAhead ?? Infinity, winged, landing }, level) };
+  const G = gpws({ agl: sf!.alt, vz: sf!.vVert, ahead: f.terrainAhead ?? Infinity, winged, landing }, level);
+  return { low, ...G, ...(f.followed ? { pullUp: false, terrain: false, sinkRate: false } : {}) };
 }

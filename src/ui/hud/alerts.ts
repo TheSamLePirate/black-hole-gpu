@@ -352,7 +352,7 @@ export type AlertInput = Pick<
   FlightInfo,
   "path" | "landed" | "surface" | "air" | "ergo" | "region" | "r" | "photon" | "isco" | "auto" | "target" | "engine"
 > &
-  Partial<Pick<FlightInfo, "vessel" | "spaceGuard" | "ring" | "systems" | "damage" | "launch" | "heli">> & {
+  Partial<Pick<FlightInfo, "vessel" | "followed" | "spaceGuard" | "ring" | "systems" | "damage" | "launch" | "heli">> & {
     status?: { soi: string; status: string } | null;
     landedOn?: FlightInfo["landedOn"];
     /** the time running */
@@ -401,6 +401,12 @@ function heliAlerts(h: NonNullable<AlertInput["heli"]>, add: (id: string, level:
 export function alertsOf(i: AlertInput): Alert[] {
   const out: Alert[] = [];
   const add = (id: string, level: AlertLevel, text: string) => out.push({ id, level, text, ...helpOf(id) });
+  // (another player followed: his figures are not told, ours are not his — « REACTANTS 1 % » over another's Shuttle, 28 Dec 2026)
+  if (i.followed) {
+    if (i.landed) add("landed", "advisory", i.surface?.pad ? t("ON THE LAUNCH PAD") : t("LANDED"));
+    if (!i.animate) add("paused", "advisory", t("PAUSED"));
+    return out;
+  }
   // (a helicopter: its own only — no orbit, no heat shield, no wing)
   if (i.heli) {
     heliAlerts(i.heli, add);

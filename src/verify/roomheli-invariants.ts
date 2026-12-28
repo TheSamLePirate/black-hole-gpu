@@ -6,12 +6,14 @@
 //   RHELI-3:STANDS    what another's rescue stands about us is what he told, each at a finite place;
 //   RHELI-4:FOLLOWED  the craft shown as followed is the one followed, of the kind we show, its pilot in our room — else none;
 //   RHELI-5:TOLD      what we tell of our rescue is read whole by the others' pages;
-//   RHELI-6:DOCK      a helicopter flown has no docking aid: the last craft's gone with it.
+//   RHELI-6:DOCK      a helicopter flown has no docking aid: the last craft's gone with it;
+//   RHELI-7:QUIET     another's craft followed: said to be his, and no alarm of ours on it — no warning, no caution, no system's figure.
 import type { CameraController } from "../controls";
 import { WING_LOST } from "../controller/heliform";
 import { readTaskTold, taskTold } from "../controller/helinet";
 import { fleet } from "../fleet";
 import type { NetShip } from "../controller/netcraft";
+import { alertsOf } from "../ui/hud/alerts";
 
 export interface HeliRoomSeen {
   /** the slots of the others in our room (none: out of any) */
@@ -47,6 +49,13 @@ export function heliRoomViolations(c: CameraController, seen: HeliRoomSeen): { i
     say("RHELI-4:FOLLOWED", `slot ${H.slot}'s ${H.id} shown, ${seen.follow} followed in a ${fleet.active}`);
   if (F && (c.dockInfo || c.dockedView))
     say("RHELI-6:DOCK", `the docking aid of ${c.dockInfo?.title ?? "a station"} over a ${fleet.active}`);
+  if (c.followsOther !== (seen.follow !== null && !!c.puppet))
+    say("RHELI-7:QUIET", `${seen.follow === null ? "nobody" : `slot ${seen.follow}`} followed, told ${c.followsOther}`);
+  if (seen.follow !== null && c.puppet) {
+    const A = alertsOf({ ...c.flightInfo(), animate: true, fmtM: () => "" }).filter((a) => a.level !== "advisory");
+    if (A.length) say("RHELI-7:QUIET", `${A.map((a) => a.id).join(", ")} over slot ${seen.follow}'s craft`);
+    if (c.systemsInfo()) say("RHELI-7:QUIET", `our ${fleet.active}'s systems shown for his`);
+  }
   const mine = taskTold(c);
   if (mine && JSON.stringify(readTaskTold(JSON.parse(JSON.stringify(mine)))) !== JSON.stringify(mine))
     say("RHELI-5:TOLD", `our ${mine.id} not read whole`);

@@ -75,7 +75,8 @@ export function pilotSession(run: Run, net: NetClient): NetSessionT {
   const { NetSession } = netSessionModule();
   const ns = new NetSession({
     camera: c,
-    renderer: { netWalkers: [], netOthers: [], netShipsCam: [] },
+    // (no picture: another's drone's model said to be there)
+    renderer: { netWalkers: [], netOthers: [], netShipsCam: [], ship: { hasDynamic: () => true } },
     settings: c.s,
     // (the scene's clock set on the room's, as the page's tools do)
     tools: { placings: 0, setDate },
