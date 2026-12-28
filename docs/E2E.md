@@ -823,8 +823,12 @@ already going (they end on their own; their logs stay in `remote-results/dash/`)
 - **The CI runs the unit suite on eight machines** (27 Dec 2026, the job « tests » of `pages.yml`): `bun scripts/test-parts.ts k/8`
   deals the files by their time (`docs/progress/verification/test-times.json`; a file not in it counts half a second, so a new
   test needs nothing). On one machine, 173 min of tests took 56 min before each deployment; on eight, 14 min for the slowest
-  (run 52148266666, 17 min from the push to the site). When the parts drift apart, read the
-  times again from a run: `gh run download <run> -p 'junit-*' -D <dir>` then `bun scripts/test-parts.ts --learn <dir>`.
+  (run 52148266666, 17 min from the push to the site). When the parts drift apart, read the times again: `bun scripts/test-parts.ts
+  --learn` fetches main's last green runs by itself (the push's hook asks for it past ten days).
+- **On each machine the longest files start first** (28 Dec 2026), as many at a time as it has cores, each in its own process; the short
+  ones go by batches. Bun's own `--parallel` starts them by name: `verify/shuttle-…` began last and ended alone. The files of `APART`
+  are cut by test: each long test in its run, then all those no other run names — a test added or renamed is never lost. Before a file
+  enters `APART`: `bun scripts/test-parts.ts --pieces <file>`; one whose last tests judge what the first ones walked stays whole.
 - **The aircraft's explorer runs in four processes** (`tests/verify/flight-explore-parts.ts`): its worlds, its flights to their end
   and its probes do not know each other. 141 s on the M1 Max alone, 775 s before among the others, the same edges and causes. In one
   process it was cut at its 30 min on a slow runner on 27 Dec 2026 (run 52132394882), nothing found.

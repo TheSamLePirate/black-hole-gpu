@@ -104,6 +104,39 @@ test("a panel is not drawn again under the finger: put off, then done once the c
   expect(drawn).toBe(3);
 });
 
+test("the finger let go off the button, or never heard of again: the page is freed; what is not under it need not wait", () => {
+  const P = page();
+  const [root, elsewhere, pressed] = [new EventTarget(), new EventTarget(), new EventTarget()];
+  let drawn = 0;
+  const gate = new PressGate(
+    () => void (gate.holds() || drawn++),
+    root,
+    (t) => t !== elsewhere,
+    P.T,
+  );
+  // (an event as the root hears it from one of its elements)
+  const from = (t: EventTarget, type: string) => {
+    const e = new Event(type);
+    Object.defineProperty(e, "target", { value: t });
+    root.dispatchEvent(e);
+  };
+  const box = (of: EventTarget) => ({ contains: (x: unknown) => x === of }) as unknown as Node;
+  from(pressed, "pointerdown");
+  expect(gate.holds()).toBeTrue();
+  expect(gate.within(box(pressed))).toBeTrue();
+  // (the alarms' strip: drawn at once)
+  expect(gate.within(box(elsewhere))).toBeFalse();
+  from(elsewhere, "pointerup");
+  P.pass(100);
+  expect([gate.holds(), gate.within(box(pressed)), drawn]).toEqual([false, false, 1]);
+  // (its release never heard: a shot, a talk held on, the finger off the page)
+  from(pressed, "pointerdown");
+  P.pass(PRESS_MOST + 1);
+  expect(gate.holds()).toBeFalse();
+  P.pass(20_000);
+  expect(gate.holds()).toBeFalse();
+});
+
 test("a touch that is no control's — the map dragged — puts nothing off", () => {
   const P = page();
   const root = new EventTarget();

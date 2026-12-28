@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { deal, junitTimes, knownTimes, testFiles } from "../scripts/test-parts";
+import { deal, APART, knownTimes, longTests, pieces, runAll, runsOf, testFiles, testTimes } from "../scripts/test-parts";
 
 // The CI's unit suite, one part a machine (scripts/test-parts.ts): a file in no part would be a test nobody runs any more.
 
@@ -22,12 +23,63 @@ test("every test file of the repository is in one part, and one only; the workfl
   expect(yml).toContain(`bun scripts/test-parts.ts \${{ matrix.part }}/${matrix.length} --parallel`);
 });
 
-test("the parts weigh the same, but one longer file; the longest file starts first", () => {
+test("the parts weigh the same, but one longer file", () => {
   const parts = deal(["a", "b", "c", "d", "e", "new"], { a: 9, b: 5, c: 4, d: 3, e: 3 }, 2);
   expect(parts).toEqual([
     ["a", "d", "new"],
     ["b", "c", "e"],
   ]);
+  // (one that keeps several cores busy leaves the others to the other machine)
+  const flight = "tests/verify/flight-explore.test.ts";
+  expect(deal([flight, "a", "b", "c"], { [flight]: 5, a: 5, b: 5, c: 5 }, 2)).toEqual([[flight], ["a", "b", "c"]]);
+});
+
+test("on a machine the longest file starts first, alone; the short ones go by batches; none is lost", () => {
+  const times = { "z-long": 400, "a-mid": 25, b: 12, c: 9, d: 7 };
+  expect(runsOf(["a-mid", "b", "c", "d", "new", "z-long"], times).map((r) => r.files)).toEqual([
+    ["z-long"],
+    ["a-mid"],
+    ["c", "d", "new"],
+    ["b"],
+  ]);
+  const files = testFiles();
+  const runs = runsOf(files, knownTimes(), longTests());
+  expect([...new Set(runs.flatMap((r) => r.files))].sort()).toEqual(files);
+  // (a file cut is whole again: its last run takes every test the others do not name)
+  for (const f of files) {
+    const own = runs.filter((r) => r.files.includes(f));
+    if (own.length > 1) expect(own.filter((r) => r.only?.startsWith("^(?!")).length).toBe(1);
+    else expect(own[0]!.only).toBeUndefined();
+  }
+  expect([...APART].filter((f) => !files.includes(f))).toEqual([]);
+  // (a test judged by a later one stays with it, in the run that names none)
+  const cut = pieces("tests/verify/drone-explore.test.ts", { "DSIM-1…5, over every order": 200, "DSIM-3D alone": 300 }, 550);
+  expect(cut.map((r) => [r.only!.includes("DSIM-1"), r.s])).toEqual([
+    [false, 300],
+    [false, 250],
+  ]);
+  expect(runsOf([], {})).toEqual([]);
+});
+
+test("the runs of a part: a failure is said and does not stop the others, each file has its own world and its line in a report", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "parts-"));
+  try {
+    const file = (name: string, body: string) =>
+      writeFileSync(join(dir, name), `import { expect, test } from "bun:test";\ntest("${name}", () => { ${body} });`);
+    writeFileSync(join(dir, "shared.ts"), "export const s = { n: 0 };");
+    const alone = `const { s } = require("./shared"); s.n++; expect(s.n).toBe(1);`;
+    file("a.test.ts", alone);
+    file("b.test.ts", alone);
+    file("c.test.ts", "expect(1).toBe(2);");
+    const flags = ["--parallel", "--reporter=junit", "--reporter-outfile=junit-1.xml"];
+    const failed = await runAll([{ files: ["c.test.ts"] }, { files: ["a.test.ts", "b.test.ts"] }], flags, 2, dir);
+    expect(failed).toEqual([{ files: ["c.test.ts"] }]);
+    const seen = [1, 2].map((i) => Object.keys(testTimes(readFileSync(join(dir, `junit-1-${i}.xml`), "utf8"))).sort());
+    expect(seen).toEqual([["c.test.ts"], ["a.test.ts", "b.test.ts"]]);
+    expect(await runAll([{ files: ["a.test.ts"] }], flags, 2, dir)).toEqual([]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test("the site is not published before the tests have passed", () => {
@@ -41,5 +93,29 @@ test("a junit report's files and their times, whatever the suites inside", () =>
     <testcase name="y" classname="" time="0.5" file="tests/a.test.ts" assertions="1" />
     <testsuite name="inner" file="tests/a.test.ts" time="0"><testcase name="x" classname="inner" time="3" file="tests/a.test.ts" /></testsuite></testsuite>
     <testsuite name="tests/b.test.ts" time="1"><testcase name="z" time="1" file="tests/b.test.ts" /></testsuite></testsuites>`;
-  expect(junitTimes(xml)).toEqual({ "tests/a.test.ts": 3.5, "tests/b.test.ts": 1 });
+  expect(testTimes(xml)).toEqual({ "tests/a.test.ts": { y: 0.5, x: 3 }, "tests/b.test.ts": { z: 1 } });
+});
+
+test("a file cut in runs: each of its tests is run once, whatever its name; one renamed since is not lost, one that fails is seen", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "pieces-"));
+  try {
+    const src = (fifth: string) => `import { describe, expect, test } from "bun:test";
+import { appendFileSync } from "node:fs";
+const ran = (n: string) => appendFileSync("ran.txt", n + "\\n");
+describe("outer (1)", () => { test("long: a|b [x] +1.5 \\"q\\"", () => ran("1")); test("short", () => ran("2")); });
+test("short", () => ran("3"));
+test("long", () => ran("4"));
+${fifth}`;
+    writeFileSync(join(dir, "f.test.ts"), src(`test("renamed since", () => ran("5"));`));
+    const ran = () => readFileSync(join(dir, "ran.txt"), "utf8").trim().split("\n").sort();
+    const known = { 'long: a|b [x] +1.5 "q"': 30, long: 25, "its old name": 22 };
+    const runs = pieces("f.test.ts", known, 90);
+    expect(runs.map((r) => r.s)).toEqual([30, 25, 22, 13]);
+    expect(await runAll(runs, ["--parallel"], 2, dir)).toEqual([]);
+    expect(ran()).toEqual(["1", "2", "3", "4", "5"]);
+    writeFileSync(join(dir, "f.test.ts"), src(`test("long", () => expect(1).toBe(2));`));
+    expect((await runAll(runs, ["--parallel"], 2, dir)).map((r) => r.only)).toEqual([runs[1]!.only]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

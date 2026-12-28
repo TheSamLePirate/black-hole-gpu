@@ -52,6 +52,7 @@ export const PRESS_MOST = 1500;
 /** While a control is pressed the panels are not drawn again: `holds()` — asked before a redraw — puts it off, done once the click is given. */
 export class PressGate {
   private since: number | null = null;
+  private on: EventTarget | null = null;
   private late = false;
   constructor(
     private redraw: () => void,
@@ -59,7 +60,16 @@ export class PressGate {
     private isControl: (t: EventTarget | null) => boolean = (t) => !!(t as Element | null)?.closest?.(CONTROL),
     private T: Timers = PAGE,
   ) {
-    root.addEventListener("pointerdown", (e) => void (this.isControl(e.target) && (this.since = this.T.now())), true);
+    root.addEventListener(
+      "pointerdown",
+      (e) => {
+        if (!this.isControl(e.target)) return;
+        this.since = this.T.now();
+        this.on = e.target;
+      },
+      true,
+    );
+    // (wherever the finger leaves — off the button, off the page: the most a press lasts, else)
     // (the click comes after the release — at once with a mouse, a moment later with a finger)
     root.addEventListener("click", () => void this.T.after(() => this.free(), 0), true);
     for (const ev of ["pointerup", "pointercancel"]) root.addEventListener(ev, () => void this.T.after(() => this.free(), 80), true);
@@ -68,6 +78,10 @@ export class PressGate {
     if (this.since === null || this.T.now() - this.since > PRESS_MOST) return false;
     this.late = true;
     return true;
+  }
+  /** whether the control pressed is in there: what is elsewhere — an alarm — need not wait */
+  within(box: Node): boolean {
+    return this.since !== null && box.contains(this.on as Node | null);
   }
   private free() {
     this.since = null;

@@ -2474,7 +2474,8 @@ function autoButton() {
 }
 
 function refresh() {
-  if (press.holds()) return;
+  // (an alarm waits for no finger, but one on it)
+  if (press.holds()) return void (press.within($("alerts")) || alerts(model.own()));
   deck.sync();
   const room = net.room,
     crafts = model.crafts(),
