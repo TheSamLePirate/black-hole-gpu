@@ -102,6 +102,13 @@ describe.skipIf(!E2E)("crew — the exercises of each craft", () => {
     await app.waitFor(own("s.exo?.id === 'machloop' && s.exo.steps === 11"), 8000);
     await Bun.sleep(1200);
     await shot("4-f35-machloop");
+    // (its heading, 215° there: read as a compass reads it, never −145)
+    await crew.js(`(__crew.setView("nd"), 1)`);
+    await Bun.sleep(600);
+    const cap = Number(await crew.js<string>(`document.querySelector('#mcp .knob[data-key="hdg"] .knob-value').textContent`));
+    expect(cap).toBeGreaterThanOrEqual(0);
+    await crew.js(`(__crew.setView("school"), 1)`);
+    await Bun.sleep(600);
     await hold("#school-leave");
     expect(await app.js<boolean>(`!__bh.camera.chal`)).toBeTrue();
   }, 120_000);

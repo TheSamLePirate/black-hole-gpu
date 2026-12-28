@@ -1206,7 +1206,8 @@ function mcpNow() {
   const recent = performance.now() - pend.at < 2500;
   return {
     alt: (recent ? pend.alt : undefined) ?? a?.alt ?? s?.metrics.alt ?? 0,
-    hdg: (recent ? pend.hdg : undefined) ?? (a?.hdg != null ? (a.hdg * 180) / Math.PI : f ? (f.hdg * 180) / Math.PI : 0),
+    // (0 … 360: the pilot's may come as −145, shown so by the selector and sent so to a holding pattern)
+    hdg: (recent ? pend.hdg : undefined) ?? (((((a?.hdg ?? f?.hdg ?? 0) * 180) / Math.PI) % 360) + 360) % 360,
     spd: (recent ? pend.spd : undefined) ?? a?.spd ?? f?.tas ?? s?.metrics.speed ?? 0,
   };
 }
