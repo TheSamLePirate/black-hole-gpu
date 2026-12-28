@@ -86,3 +86,9 @@ La première marque est l'état du 28 décembre à `df547e3f7` ; après « → �
 | **L6 — Preuves et documents** | explorateur Crew sur tous les appareils (CREW-7 et suivants), e2e, captures grand et petit écran, CREW.md, VOL-*, carte des preuves, mutation | bilan |
 
 ## 6. Journal
+
+- **28 déc. 2026, L1 fait** (jusqu'à 680c15c3a). Une table unique donne à chaque appareil sa console ; mesures, alarmes et pannes justes.
+  Preuves : `tests/crew-coverage.test.ts` (9), `tests/verify/crew-explore.test.ts` (20), e2e réel `crew-all-craft` (5 sur 5). L'e2e a
+  trouvé un défaut que rien ne voyait : la check-list se reconstruisait à chaque coche et l'appui suivant se perdait ; corrigé.
+  Vu sur les captures, à reprendre : la tenue de vitesse du H145 manque au bandeau des modes, « RA » passe sous le « 20 » au téléphone (L2) ;
+  une distance interplanétaire touche son libellé dans l'ordinateur de vol (L3).
