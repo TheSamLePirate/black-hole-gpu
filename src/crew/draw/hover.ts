@@ -70,10 +70,16 @@ function under(p: Pen, q: Rect, sc: Scene, X: InstrumentHeli) {
   const at = X.line ? byNose(X.line.r[0]!, X.line.r[1]!, hdg) : null;
   const geo = sc.own?.geo;
   const lying = geo
-    ? X.lying.map((o) => ({
-        name: o.name,
-        at: byNose((o.lon - geo.lon) * D * 6_371_000 * Math.cos(geo.lat * D), (o.lat - geo.lat) * D * 6_371_000, hdg),
-      }))
+    ? X.lying.flatMap((o) =>
+        o
+          ? [
+              {
+                name: o.name,
+                at: byNose((o.lon - geo.lon) * D * 6_371_000 * Math.cos(geo.lat * D), (o.lat - geo.lat) * D * 6_371_000, hdg),
+              },
+            ]
+          : [],
+      )
     : [];
   const far = Math.max(at ? Math.hypot(...at) : 0, ...lying.map((o) => Math.hypot(...o.at)).filter((d) => d < 100), 4);
   const most = scaleFor(far * 1.05, [5, 10, 20, 50, 100]);

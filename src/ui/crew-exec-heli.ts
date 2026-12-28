@@ -69,7 +69,9 @@ export const HELI_RUN: Record<keyof typeof HELI_ACTS, (a: Args, x: ExecCtx) => u
       (h) =>
         !!h.go &&
         !!h.to?.some(
-          (p) => Math.abs(p.lat - Number(a.lat)) < 0.01 && Math.abs(p.lon - Number(a.lon)) < 0.01 / Math.max(0.05, Math.cos((p.lat * Math.PI) / 180)),
+          (p) =>
+            Math.abs(p.lat - Number(a.lat)) < 0.01 &&
+            Math.abs(p.lon - Number(a.lon)) < 0.01 / Math.max(0.05, Math.cos((p.lat * Math.PI) / 180)),
         ),
     ),
   "heli.tour": (a, x) => {
@@ -100,7 +102,11 @@ export const HELI_RUN: Record<keyof typeof HELI_ACTS, (a: Args, x: ExecCtx) => u
       : ask(x, { action: "switch", id: "floats", at: a.do === "arm" ? 1 : 0 }, (h) => h.armed === (a.do === "arm")),
   "heli.engine": (a, x) => {
     const k = Number(a.n) - 1;
-    return ask(x, { action: "engine", engine: a.n, on: a.on }, (h, c) => (h.engines[k] || !!c.heliRun?.sys.cranking[k]) === a.on && k < h.engines.length);
+    return ask(
+      x,
+      { action: "engine", engine: a.n, on: a.on },
+      (h, c) => (h.engines[k] || !!c.heliRun?.sys.cranking[k]) === a.on && k < h.engines.length,
+    );
   },
   "heli.fire": (a, x) => {
     const k = (Number(a.n) - 1) as 0 | 1;
@@ -112,7 +118,8 @@ export const HELI_RUN: Record<keyof typeof HELI_ACTS, (a: Args, x: ExecCtx) => u
     if (S.emer[k] === (a.do === "cut")) return "Already so";
     return ask(x, { action: "fire", engine: a.n }, () => S.emer[k] === (a.do === "cut"));
   },
-  "heli.switch": (a, x) => ask(x, { action: "switch", id: a.id, at: a.at }, (_h, c) => near(c.heliRun?.sys.sw[a.id as "battery"], Number(a.at), 1e-6)),
+  "heli.switch": (a, x) =>
+    ask(x, { action: "switch", id: a.id, at: a.at }, (_h, c) => near(c.heliRun?.sys.sw[a.id as "battery"], Number(a.at), 1e-6)),
   "heli.task": (a, x) => ask(x, { action: "task", task: a.id }, (h) => h.task?.id === a.id),
   "heli.taskStop": (_a, x) => ask(x, { action: "task_stop" }, (h) => !h.task),
   "heli.relaunch": (_a, x) => ask(x, { action: "relaunch" }, (h) => !h.lost),

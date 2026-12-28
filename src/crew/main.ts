@@ -23,7 +23,7 @@ import { checklistOf } from "./checklists";
 import { alertsShown } from "./alerts";
 import { panelOf } from "./panel";
 import { CraftParts, siteChanged } from "./craft/index";
-import type { CraftPart, PanelHost } from "./craft/host";
+import type { PanelHost } from "./craft/host";
 import { craftTiles, craftViews, type CrewProfile, profileOf, type TileKey, viewIn } from "./profile";
 import { type FlightPhase, phaseOf, phaseView, postViews } from "./post";
 import { tileValue } from "./tile-value";
@@ -1191,7 +1191,7 @@ function syncMcpKind() {
   const kind = panelOf(profile, views.view, snapNow());
   const own = kind === "craft" ? (views.part?.panel?.(host, views.view) ?? null) : null;
   mcp.hidden = !kind || (kind === "craft" && !own);
-  if (mcp.hidden) return;
+  if (!kind || mcp.hidden) return;
   if (own) {
     // (a craft's own panel — craft/ —: built for its view, its station; then kept with its pilot's figures)
     const sig = `${own.sig}:${station.id}:${lang()}`;

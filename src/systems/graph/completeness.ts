@@ -340,6 +340,7 @@ export const INPUT_LISTENER_OWNERS: Record<string, PillarOwner> = {
   // (17 Dec 2026: the loads debugger's window keeps the game's keys while it has the focus — Escape let through to the stack)
   "src/ui/loads-debug.ts": "ui-graph",
   "src/controls.ts": "camera-graph",
+  "src/crew/craft/host.ts": "net-graph",
   "src/crew/views.ts": "net-graph",
   "src/crew/main.ts": "net-graph",
   "src/crew/ptt.ts": "net-graph",

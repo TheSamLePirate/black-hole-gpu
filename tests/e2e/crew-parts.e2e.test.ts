@@ -89,7 +89,8 @@ describe.skipIf(!E2E)("crew — its parts as the site serves them", () => {
         asked.push(url.pathname);
         const rel = /^\/(?:kerr\/)?crew\/(.*)$/.exec(url.pathname)?.[1];
         const f = rel === undefined ? null : Bun.file(join(dir, normalize(rel || "index.html")));
-        if (!f || gone.has(rel!) || !(await f.exists())) return new Response("404", { status: 404, headers: { "Content-Type": "text/html" } });
+        if (!f || gone.has(rel!) || !(await f.exists()))
+          return new Response("404", { status: 404, headers: { "Content-Type": "text/html" } });
         return new Response(f, { headers: HEADERS });
       },
       websocket: { ...rooms.websocket, maxPayloadLength: 65_536 },
