@@ -50,7 +50,8 @@ test("held, it repeats: after a while, then at its pace, until let go; on a slow
   const b = button();
   const n: number[] = [];
   stepWhileHeld(b, (k) => n.push(k), P.T);
-  send(b, "pointerdown");
+  // (the press kept from the page: no text selected, no focus moved)
+  expect(send(b, "pointerdown")).toBeFalse();
   P.pass(REPEAT.first - 1);
   expect(n).toEqual([0]);
   P.pass(1 + 3 * REPEAT.next);

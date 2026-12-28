@@ -12,7 +12,8 @@ import { ACTS, type CrewAck, readCrewCmd } from "../../src/net/crewcmd";
 import type { InstrumentSnapshot } from "../../src/net/instruments";
 import { setGroundRelief } from "../../src/system/our-surface";
 import { crewFamilies } from "../../src/ui/crew-feed";
-import { crewHeli } from "../../src/ui/crew-exec-heli";
+import { RUN } from "../../src/ui/crew-exec";
+import { crewHeli, HELI_RUN } from "../../src/ui/crew-exec-heli";
 import { crewDrone } from "../../src/ui/crew-exec-local";
 import { crewShuttle } from "../../src/ui/crew-exec-shuttle";
 import { console_, sent } from "../helpers/crew-console";
@@ -102,7 +103,7 @@ async function world(S: Scene): Promise<W> {
   return w;
 }
 /** what one button's order must leave (mutants: the witnesses') */
-type Judge = { dead?: (b: Pressed, c: Run["c"]) => string | null; ok?: (a: CrewAck) => boolean };
+type Judge = { dead?: (b: Pressed, c: Run["c"]) => string | null };
 const deadOf = (b: Pressed, c: Run["c"]): string | null => {
   const r = readCrewCmd({ v: 1, id: "a", to: 0, act: b.act, args: b.args });
   if (!r.ok) return `not taken: ${r.error}`;
@@ -154,7 +155,7 @@ function spec(S: Scene, ids: readonly string[], J: Judge = {}): Omit<ExploreSpec
         return out;
       }
       const s = w.snap;
-      const ok = J.ok ? J.ok(w.ack!) : w.ack?.ok;
+      const ok = w.ack?.ok;
       if (ok && b.on && !b.on()) {
         w.fly(MOVES);
         w.snap = sent(w.c);
@@ -187,4 +188,46 @@ describe("every button of every craft's own panels, pressed", () => {
       console.log(`  ${S.id}: ${ids.length} buttons`);
       ok(await exploreAsync({ ...spec(S, ids), depth: DEPTH }));
     });
+});
+
+describe("the witnesses: each defect put in, seen", () => {
+  const H = SCENES[0]!;
+  const FEW = ['heli.light {"on":true}', 'heli.guard {"on":false}', 'heli.mode {"mode":"att"}'];
+  const broken = async (J: Judge, what: string, ids: readonly string[] = FEW) => {
+    const r = await exploreAsync({ ...spec(H, ids, J), depth: 1 });
+    expect([...new Set(r.counterexamples.map((c) => c.invariant))]).toEqual([what]);
+  };
+  test("negative: these three, nothing put in — no word", async () => ok(await exploreAsync({ ...spec(H, FEW), depth: 2 })));
+  test("CREW-7: the helicopter's family forgotten on it — every one of its buttons dead", () =>
+    broken({ dead: (b, c) => (ACTS[b.act].fam === "heli" ? "closed" : deadOf(b, c)) }, "CREW-7:NO-DEAD-BUTTON"));
+  test("CREW-8: an order that does nothing answered « ✓ » — its light off", async () => {
+    const run = HELI_RUN["heli.light"];
+    try {
+      HELI_RUN["heli.light"] = RUN["heli.light"] = () => "✓";
+      const r = await exploreAsync({ ...spec(H, FEW.slice(0, 1)), depth: 1 });
+      expect(r.counterexamples.map((c) => c.invariant)).toEqual(["CREW-8:OK-IS-LIT"]);
+    } finally {
+      HELI_RUN["heli.light"] = RUN["heli.light"] = run;
+    }
+  });
+  test("CREW-9: an order that changes the craft", async () => {
+    const run = HELI_RUN["heli.light"];
+    try {
+      HELI_RUN["heli.light"] = RUN["heli.light"] = () => ((fleet.active = "f35"), "✓");
+      const r = await exploreAsync({ ...spec(H, FEW.slice(0, 1)), depth: 1 });
+      expect(r.counterexamples.map((c) => c.invariant)).toContain("CREW-9:SAME-CRAFT");
+    } finally {
+      HELI_RUN["heli.light"] = RUN["heli.light"] = run;
+    }
+  });
+  test("CREW-10: a refusal without a word", async () => {
+    const run = HELI_RUN["heli.light"];
+    try {
+      HELI_RUN["heli.light"] = RUN["heli.light"] = () => ({ ok: false, note: "" });
+      const r = await exploreAsync({ ...spec(H, FEW.slice(0, 1)), depth: 1 });
+      expect(r.counterexamples.map((c) => c.invariant)).toEqual(["CREW-10:REFUSED-SAID"]);
+    } finally {
+      HELI_RUN["heli.light"] = RUN["heli.light"] = run;
+    }
+  });
 });
