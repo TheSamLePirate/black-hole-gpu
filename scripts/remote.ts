@@ -41,6 +41,8 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { LAB_DIR, labConfig } from "./lib/chrome-lock";
 import { labHost, RUNNER_FILES, remoteCommand, takeHost } from "./lib/lab-hosts";
+import { whileHeld } from "./lib/held-lock";
+import { manifestOf } from "./lib/manifest";
 import { shellJoin } from "./lib/shell";
 import { earthDataDir } from "../tests/e2e/lib/earth-cache";
 
@@ -55,6 +57,8 @@ const RESULTS = "remote-results";
 const REMOTE_EARTH = process.env.KERR_REMOTE_EARTH ?? "~/kerr-lab/earth-data";
 const CLONE = H.clone;
 // (Windows: the runner from its own folder, bin/, sent at each sync before the tree — the tree's overlay is its work)
+/** the runner's exit code for a run's copy that is not the tree sent (scripts/remote-runner.ts) */
+const MIXED = 3;
 const RUNNER = `${H.bun} ${DIR}/${WIN ? "bin" : "base"}/scripts/remote-runner.ts`;
 
 // (ssh never waits for ever: a Mac asleep or off the network fails in seconds, a link gone quiet in a minute —
@@ -156,35 +160,13 @@ async function runner(args: string[], o: { stdin?: Uint8Array; quiet?: boolean }
 /**
  * One sync at a time from this Mac — from any of its checkouts and worktrees: the other Mac has one base,
  * and two syncs of different trees pruned each other's files while their jobs' copies were made (agents'
- * worktrees did, jobs then died at once) — the lock in ~/.kerr-lab, not in this checkout.
+ * worktrees did, jobs then died at once) — the lock in ~/.kerr-lab, not in this checkout, held by the kernel (lib/held-lock.ts).
  */
-async function withSyncLock<T>(f: () => Promise<T>) {
+const withSyncLock = <T>(f: () => Promise<T>) => {
   mkdirSync(RESULTS, { recursive: true });
   // (one per host: the Mac mini's and the PC's syncs do not wait on each other)
-  const lock = join(LAB_DIR, HOST === "kerr-mini" ? "sync.lock" : `sync-${HOST}.lock`);
-  mkdirSync(LAB_DIR, { recursive: true });
-  for (let i = 0; ; i++) {
-    try {
-      mkdirSync(lock);
-      writeFileSync(`${lock}/pid`, String(process.pid));
-      break;
-    } catch {
-      try {
-        process.kill(Number(readFileSync(`${lock}/pid`, "utf8")), 0);
-      } catch {
-        rmSync(lock, { recursive: true, force: true });
-        continue;
-      }
-      if (i === 0) console.error("remote: another sync is running, waiting…");
-      await Bun.sleep(500);
-    }
-  }
-  try {
-    return await f();
-  } finally {
-    rmSync(lock, { recursive: true, force: true });
-  }
-}
+  return whileHeld(join(LAB_DIR, `send-${HOST}.sqlite`), f, () => console.error("remote: another sync is running, waiting…"));
+};
 
 /** The remote Mac's clone brought up to GitHub's main — said when it cannot (local changes, no network). */
 async function pullClone() {
@@ -282,7 +264,18 @@ async function syncWindows(id?: string) {
 /** The tree as git sees it, ignored files out — the remote base made equal to it; then a run's copy. */
 async function sync(id?: string) {
   if (WIN) return syncWindows(id);
-  const pulled = pullClone();
+  await pullClone();
+  // (the run's copy is not the tree sent — a file saved here meanwhile, another tree's sync —: sent again)
+  for (let n = 1; ; n++) {
+    const code = await send(id);
+    if (code === 0) return;
+    if (code !== MIXED || n === 3) die("prepare failed");
+    console.error(`remote: what the run got is not this tree — sent again (${n + 1}/3)…`);
+  }
+}
+
+/** The tree sent once, the run's copy made and held against it: the runner's exit code. */
+async function send(id?: string): Promise<number> {
   const files = (await Bun.$`git ls-files -co --exclude-standard -z`.text()).split("\0").filter((f) => f && existsSync(f));
   const list = new TextEncoder().encode(files.join("\0"));
   const t0 = performance.now();
@@ -311,8 +304,8 @@ async function sync(id?: string) {
   }
   const sent = stats.match(/Total transferred file size: ([\d,.]+\s*\w*)/)?.[1] ?? "?";
   console.error(`remote: synced ${files.length} files to ${HOST} (${sent} sent, ${((performance.now() - t0) / 1000).toFixed(1)} s)`);
-  await pulled;
-  if (id && (await runner(["prepare", id], { stdin: list })).code !== 0) die("prepare failed");
+  if (!id) return 0;
+  return (await runner(["prepare", id], { stdin: new TextEncoder().encode(manifestOf(files)) })).code;
 }
 
 async function fetch(id: string) {
