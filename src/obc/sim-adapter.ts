@@ -14,6 +14,7 @@ import { geoidDeg } from "../system/geoid-grid";
 import { bodyFixedOf, heightOverGround } from "../system/our-surface";
 import { M_SECONDS } from "../system/solar";
 import { unitsFor } from "../ui/unitsys";
+import { C_MPS, M_METRES } from "../units";
 import { isAircraft, type VesselId } from "../vessels";
 import type { Tool } from "../ai/agent";
 import { checkArgs } from "../ai/tool-schema";
@@ -173,6 +174,7 @@ export function createSimObcAdapter(d: SimObcDeps): ObcHostAdapter {
       const activity = activityOf(camera);
       // (the craft's own block; and what a helicopter's or a drone's own flight says better than the camera's)
       const { blocks, own: O } = camera.piloting ? own.sample(vesselId) : { blocks: NO_BLOCKS, own: {} as OwnFlight };
+      const onGround = Boolean(O.onGround ?? af?.onGround ?? (info?.surface as { landed?: boolean } | undefined)?.landed);
       const seaH = O.position ? O.position.h - (body === "earth" ? geoidDeg(O.position.lat, O.position.lon) : 0) : 0;
 
       return {
@@ -216,9 +218,13 @@ export function createSimObcAdapter(d: SimObcDeps): ObcHostAdapter {
           dynamic_pressure_pa: fin(af?.q ?? (info?.air as { q?: number } | undefined)?.q, 0),
           alpha_deg: fin(af?.alpha ?? (info?.air as { alpha?: number } | undefined)?.alpha, 0) * (af ? R2D : 1),
           beta_deg: fin(af?.beta ?? (info?.air as { beta?: number } | undefined)?.beta, 0) * (af ? R2D : 1),
-          g_load: fin(af?.g ?? (info as { g?: number } | null)?.g, 1),
+          // (a spacecraft out of the air, off the ground: weightless but for its engines)
+          g_load:
+            camera.piloting && craftOf(vesselId)?.kind === "spacecraft" && !onGround && fin(af?.q, 0) < 1
+              ? (fin(info?.accel, 0) * C_MPS * C_MPS) / M_METRES / 9.80665
+              : fin(af?.g ?? (info as { g?: number } | null)?.g, 1),
           stalled: Boolean(af?.stalled ?? (info?.air as { stalled?: boolean } | undefined)?.stalled),
-          on_ground: Boolean(O.onGround ?? af?.onGround ?? (info?.surface as { landed?: boolean } | undefined)?.landed),
+          on_ground: onGround,
           hull_temp_k: fin((info as { heatK?: number } | null)?.heatK, 288),
         },
         orbit: orb,

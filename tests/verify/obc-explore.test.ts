@@ -229,7 +229,10 @@ const check = (v: VesselId) => (w: W, step: string, b?: unknown) => {
   return out;
 };
 
-const ask = (v: VesselId, broken?: Broken, depth = DEPTH, acts = actions(v)) =>
+/** Its way home planned at once, on this thread (the page has a worker for it): seconds each — flown once, in a test of their own. */
+const PLANNED = ["guest:entry", "guest:auto_home"];
+const walked = (v: VesselId) => (v === "shuttle" ? actions(v).filter((a) => !PLANNED.includes(a.id)) : actions(v));
+const ask = (v: VesselId, broken?: Broken, depth = DEPTH, acts = walked(v)) =>
   exploreAsync<W>({
     setup: () => world(v, broken),
     actions: acts,
@@ -252,6 +255,19 @@ describe("the on-board computer at each craft's controls", () => {
       console.log(`  ${v}: ${r.states} states, ${r.transitions} transitions, ${Math.round(r.ms)} ms; ${[...lives].slice(0, 9).join(" ")}`);
     });
 
+  test("the Shuttle's way home from the computer: flown, then cut by Backspace, refused after", async () => {
+    for (const id of ["entry", "auto_home"]) {
+      const w = world("shuttle");
+      expect((await w.obc.executeCommand({ kind: "order", id })).ok).toBe(true);
+      expect(engaged(w.run.c)).not.toEqual([]);
+      w.obc.pilotTakes?.();
+      w.run.c.releaseFlight();
+      expect(engaged(w.run.c)).toEqual([]);
+      expect((await w.obc.executeCommand({ kind: "order", id })).ok).toBe(false);
+      expect(engaged(w.run.c)).toEqual([]);
+    }
+  });
+
   test("OBC-5: an order given twice is still on", async () => {
     for (const [v, x] of [
       ["ranger", { kind: "order", id: "hover" }],
@@ -270,6 +286,18 @@ describe("the on-board computer at each craft's controls", () => {
       await w.obc.executeCommand(x);
       expect({ v, x, a: a.ok, on: one !== "", again: engaged(w.run.c).join() }).toEqual({ v, x, a: true, on: true, again: one });
     }
+  });
+
+  test("the load felt: none on orbit, its engine's when it burns, the weight in level flight", async () => {
+    const g = (w: W) => w.obc.sampleTelemetry().flight.g_load;
+    expect(Math.abs(g(world("shuttle")))).toBeLessThan(0.01);
+    expect(g(world("f35"))).toBeWithin(0.5, 2);
+    const w = world("endurance");
+    w.run.c.pilot.throttle = 1;
+    w.run.fly(1);
+    const a = g(w);
+    expect(a).toBeGreaterThan(0.01);
+    expect(a).toBeLessThan(20);
   });
 
   test("an autopilot the aircraft refuses is answered no, with its words", async () => {
