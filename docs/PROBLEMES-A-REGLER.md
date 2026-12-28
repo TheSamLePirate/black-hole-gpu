@@ -3,6 +3,19 @@
 Problèmes constatés, pas encore réglés. Chaque entrée : la date (UTC), ce qui est mesuré ou observé et sa source, la cause
 connue ou supposée, la piste. Une entrée réglée est barrée avec le commit qui la règle, pas effacée.
 
+## A320 : les spoilers sol « armés » en vol se désarment aussitôt (relevé le 28 décembre 2026, session Crew)
+
+- **Vu** : l'ordre « spoilers sol armés » de la console Crew ne tenait pas ; l'essai de l'A320 lit le bouton désarmé une demi-seconde après. Le
+  bouton a été retiré de Crew : il mentait. Les autres commandes restent : le levier du cockpit (`src/a320/deckgame.ts:307`), la roue et le
+  menu (`src/main.ts:6845` et `6993`), qui annoncent « Spoilers sol armés » sans effet durable.
+- **Cause** (lue dans le code) : `src/controller/piloting.ts:1669-1676` se sert d'un seul état, `groundSpoilers`, pour « armés » et « sortis ».
+  Il passe à vrai sur les roues, et à faux à chaque image au-dessus de 30 m du sol ou dès que les gaz dépassent 5 %. Un armement en vol
+  est donc effacé à l'image suivante. L'approche assistée (`src/controller/a320assist.ts:200`, sous 2 000 ft) passe par le même état.
+- **Conséquence** : les spoilers sortent bien au toucher, armés ou non. Le vol n'est pas faux ; l'affichage et le geste du pilote le sont, et un
+  atterrissage sans les armer n'a pas la pénalité d'un vrai A320.
+- **Piste** : deux états, « armés » (le levier, gardé en vol) et « sortis » (au toucher, gaz réduits) ; le second dépend du premier pour l'A320
+  seulement. À proposer à Sam, car cela change l'atterrissage de qui oublie de les armer.
+
 ## Un drone appuyé contre le montant d'une porte y reste, manette à zéro (relevé le 28 décembre 2026, e2e `drone-room`, ce Mac)
 
 - **Vu** : course de drones au Bourget, porte de départ. Le 5″ (`fpv5-freestyle`, mode angle, vent nul, dégâts coupés) touche le montant

@@ -35,7 +35,7 @@ function onPossess(c: CameraController) {
       fleet.fuel[q.type] = q.fuel;
       if (q.type === "a320") c.a320 = null;
       c.s.vessel = q.type;
-      const why = c.switchVessel(q.type);
+      const why = c.switchVessel(q.type, { takenOver: true });
       c.onJetStart = start;
       delete fleet.free[old];
       if (why) return why;

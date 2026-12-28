@@ -265,7 +265,7 @@ function build(host: PanelHost, view: CrewView): HTMLElement[] {
         ...t.tasks
           .filter((x) => x.kind === kind)
           .map((x) => {
-            const b = host.act(Lp(x.l), "heli.task", { id: x.id }, `heli-task-${x.id}`);
+            const b = host.act(Lp(x.l), "heli.task", { id: x.id, name: Lp(x.l) }, `heli-task-${x.id}`);
             b.classList.add("heli-task");
             b.append(h("small", "", `${"●".repeat(x.level)}${x.best !== null ? ` · ${x.best}/100` : ""} · ${Lp(x.about)}`));
             host.lit(b, () => X()?.task?.id === x.id);

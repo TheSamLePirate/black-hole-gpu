@@ -9,6 +9,8 @@ const D = "drone" as const;
 const G = "game" as const;
 const BOOL = { type: "boolean" } as const;
 const ID = { type: "string", maxLength: 32 } as const;
+/** an exercise's title as the console shows it, for the word said of the order (as `school.start`'s) */
+const NAME = { type: "string", maxLength: 80 } as const;
 export const DRONE_MODES = ["angle", "horizon", "acro", "slow", "normal", "sport", "atti"] as const;
 const MODE: Record<string, W> = {
   angle: W("Angle (se remet à plat)", "Angle (levels itself)"),
@@ -53,7 +55,12 @@ export const LOCAL_ACTS = {
     say: (a) => W(`caméra à ${Math.round(Number(a.deg))}°`, `camera at ${Math.round(Number(a.deg))}°`),
   },
   "dr.relaunch": { fam: D, say: () => W("drone reposé, batterie neuve", "drone set down again, a fresh pack") },
-  "dr.race": { fam: D, params: { id: ID }, required: ["id"], say: (a) => W(`course ${String(a.id)}`, `race ${String(a.id)}`) },
+  "dr.race": {
+    fam: D,
+    params: { id: ID, name: NAME },
+    required: ["id"],
+    say: (a) => W(`course : ${String(a.name ?? a.id)}`, `race: ${String(a.name ?? a.id)}`),
+  },
   "dr.raceStop": { fam: D, say: () => W("course quittée", "race left") },
   "dr.demo": {
     fam: D,
@@ -61,7 +68,12 @@ export const LOCAL_ACTS = {
     required: ["on"],
     say: (a) => (a.on ? W("démonstration de la course", "the race’s demonstration") : W("démonstration arrêtée", "demonstration stopped")),
   },
-  "dr.lesson": { fam: D, params: { id: ID }, required: ["id"], say: (a) => W(`leçon ${String(a.id)}`, `lesson ${String(a.id)}`) },
+  "dr.lesson": {
+    fam: D,
+    params: { id: ID, name: NAME },
+    required: ["id"],
+    say: (a) => W(`leçon : ${String(a.name ?? a.id)}`, `lesson: ${String(a.name ?? a.id)}`),
+  },
   "dr.lessonStop": { fam: D, say: () => W("leçon quittée", "lesson left") },
   // (a pilot out of his landed craft, and back)
   "foot.out": { fam: G, say: () => W("sortie à pied", "out on foot") },

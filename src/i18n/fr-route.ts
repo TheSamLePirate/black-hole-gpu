@@ -83,6 +83,8 @@ export default {
   "not flown": "jamais volé",
   "Abandon the challenge flown": "Abandonner le défi en cours",
   "Challenge abandoned": "Défi abandonné",
+  "another craft taken": "autre appareil pris",
+  "what was flown in the craft left has ended": "l'activité de l'appareil quitté est terminée",
   GOLD: "OR",
   SILVER: "ARGENT",
   BRONZE: "BRONZE",
