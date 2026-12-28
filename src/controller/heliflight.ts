@@ -63,6 +63,7 @@ import { weatherHere } from "../weather";
 import type { CameraController } from "../controls";
 import type { Anchor, Placement } from "../drone/flight";
 import { deckOf, secOf, shipPose } from "./carriers";
+import { type HeliWing, WING_LOST, type WingNow, wingAt, wingGuide, wingSet } from "./heliform";
 import { type HeliTour, helpOn, shielding, shieldOn, stripOn, tourOn, tourSay } from "./heliaids";
 import { heliTaskStep } from "./helitask";
 import { DRONE_WORLD, droneAround, droneHeading, type DroneViewState, earthGround, easeHeading, placementAhead } from "./droneflight";
@@ -157,6 +158,8 @@ export interface HeliPlace {
   hover?: number;
   /** a ship at sea: the place its deck's spot, wherever it now is */
   ship?: CarrierId;
+  /** another craft: the place off its wing, wherever it now is (controller/heliform.ts) */
+  wing?: HeliWing;
   /** its ground looked at for something in the way: from afar, once over it */
   seen?: number;
 }
@@ -489,6 +492,7 @@ function heliApSay(this: CameraController): string {
   const V = unitsFor(this.s);
   const { go, tour } = this.heliRun!;
   if (tour) return tourSay(this, tour);
+  if (go?.to[0]!.wing) return tf("In formation on {0}", go.to[0]!.name);
   if (go) return tf(go.to[0]!.land ? "Flying to {0}, to land there" : "Flying to {0}", go.to[0]!.name);
   const say = [
     U.hdg !== null && tf("heading {0}°", Math.round((U.hdg * DEG + 360) % 360)),
@@ -546,7 +550,20 @@ function goOn(c: CameraController, R: HeliRun, sec: number) {
   if (!go) return;
   const p = go.to[0]!;
   const ref = F.ref;
-  if (p.ship) {
+  let wing: WingNow | null = null;
+  if (p.wing) {
+    const L = p.wing.lead();
+    wing = L && wingAt(F, p.wing, L);
+    const far = wing && Math.hypot(wing.east, wing.north) > WING_LOST;
+    if (!wing || far) {
+      c.heliGoOff();
+      c.onPilotMessage?.(tf(far ? "Formation off — {0} left it behind" : "Formation off — {0} lost", p.name));
+      return;
+    }
+    const G = F.geodeticAt([wing.east, wing.north, 0]);
+    Object.assign(p, { lat: G.lat, lon: G.lon });
+    wingSet(F, go.at, wing, F.floorAt(wing.east, wing.north));
+  } else if (p.ship) {
     const deck = shipSpot(c, p.ship);
     if (!deck) {
       c.heliGoOff();
@@ -604,7 +621,7 @@ function goOn(c: CameraController, R: HeliRun, sec: number) {
       for (const [de, dn] of ROUND) top = Math.max(top, F.floorAt(e + de, n + dn, Number.POSITIVE_INFINITY, NONE) ?? top);
     return top;
   };
-  F.afcs.guide = goStep(
+  const guide = goStep(
     go.at,
     {
       ...{
@@ -619,6 +636,8 @@ function goOn(c: CameraController, R: HeliRun, sec: number) {
     },
     sec,
   );
+  F.afcs.guide = wing ? wingGuide(F, guide, wing) : guide;
+  if (wing) return;
   // (on the way: turned to the next one before it)
   if (go.to.length > 1 && d < GO.turn) {
     go.to.shift();

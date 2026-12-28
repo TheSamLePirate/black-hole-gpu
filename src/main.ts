@@ -99,7 +99,7 @@ import { MAX_PHOTOS } from "./gis/lines-pass";
 import { photoFrame } from "./gis/photo";
 import { PhotoView } from "./ui/photo-view";
 import { gisTileRules } from "./gis/sw-rules";
-import { activeGisBody, bodyView as bodyViewOf, movingAt } from "./controller/netcraft";
+import { activeGisBody, bodyView as bodyViewOf, droneAirframeOf, movingAt } from "./controller/netcraft";
 import { runwaysHeldFor } from "./world/runways3d";
 import { azAltAt } from "./eclipse/earth-moon";
 import { LiveCapture } from "./ui/livecapture";
@@ -6750,6 +6750,7 @@ async function main() {
         ...{ task: N.task && N.task.state === "flown" ? N.task.id : null, tasks: heliTasks() },
         vessels: (["h145", "ec130", "f35", "a320", "drone"] as const).map((id) => ({ id, name: VESSELS[id].name })),
         ...{ vessel: fleet.active, mapOpen: flightHud.mapView, room: !!netPanel.net?.room },
+        wings: netSession.leaders().map((p) => ({ ...p, on: netSession.formSlot() === p.slot })),
         ...{ spd: U.fSpd, len: U.fAlt },
       },
       {
@@ -6757,6 +6758,7 @@ async function main() {
         ap: (ask) => say(camera.heliAp(ask)),
         apOff: () => (camera.heliApOff(), say(t("Autopilot off"))),
         tour: (o) => say(camera.heliTour(o)),
+        wing: (slot) => say(netSession.formation(slot)),
         help: (m) => say(camera.heliHelp(m)),
         line: (a, kind) => say(camera.heliLine(a, kind)),
         arm: (on) => say(camera.heliSwitch("floats", on ? 1 : 0)),
@@ -14201,7 +14203,8 @@ async function main() {
     if (flightHud.visible !== hudVisible) flightHud.show(hudVisible);
     droneOsd.show(droneFlown && !flightHud.mapView);
     // (DS7: the drone drawn as the one flown — its preset's model)
-    const droneAf = camera.droneRun?.flight.af;
+    const his = netSession.followed?.drone;
+    const droneAf = his ? droneAirframeOf(his) : camera.droneRun?.flight.af;
     if (droneAf) renderer.ship.setDroneAirframe(droneAf);
     if (droneOsd.shown) {
       const st = camera.droneOsdState();

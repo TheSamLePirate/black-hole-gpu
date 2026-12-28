@@ -236,6 +236,13 @@ export default {
   "{0} is not flying in the Earth's air — formation in the air only":
     "{0} ne vole pas dans l'air de la Terre — la formation, en vol seulement",
   "Formation: a craft that flies (the F-35, the Ranger)": "Formation : un engin qui vole (le F-35, le Ranger)",
+  "Formation: not a drone's — it is flown by hand": "Formation : pas pour un drone — il se pilote à la main",
+  "Formation: not the Space Shuttle's — in the air it glides, its engines off":
+    "Formation : pas pour la navette spatiale — dans l'air elle plane, moteurs éteints",
+  "{0} flies too slowly for the {1}: take a helicopter": "{0} vole trop lentement pour le {1} : prenez un hélicoptère",
+  "{0} flies too fast for a helicopter: {1} at the most": "{0} vole trop vite pour un hélicoptère : {1} au plus",
+  "Off {0}'s right side — {1} m": "À droite de {0} — {1} m",
+  "On the ground under {0}": "Au sol sous {0}",
   "off {0}'s right wing": "à droite de {0}",
   "off {0}'s left wing": "à gauche de {0}",
   "Formation {0} — {1} m": "Formation {0} — {1} m",

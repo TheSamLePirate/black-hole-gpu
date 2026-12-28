@@ -46,6 +46,8 @@ export interface HeliWheelState {
   vessel: VesselId;
   mapOpen: boolean;
   room: boolean;
+  /** (A5) the room's players in the air: on whose wing it can fly itself, whose it is on */
+  wings?: { slot: number; name: string; on: boolean }[];
   /** speeds, heights as the player reads them */
   spd(v: number): string;
   len(m: number): string;
@@ -56,6 +58,7 @@ export interface HeliWheelActions {
   ap(ask?: HeliAsk): void;
   apOff(): void;
   tour(o?: TourAsk): void;
+  wing?(slot: number): void;
   help(m: AfcsMode): void;
   line(a: LineAction, kind?: "crate" | "bucket"): void;
   arm(on: boolean): void;
@@ -161,6 +164,14 @@ export function heliWheel(S: HeliWheelState, A: HeliWheelActions): WheelItem[] {
           } satisfies WheelItem,
         ]
       : []),
+    ...(S.wings ?? []).map(
+      (p): WheelItem => ({
+        label: { fr: `Ailier de ${p.name}`, en: `${p.name}'s wingman` },
+        hint: { fr: "Il le suit et tient sa place à côté", en: "It follows and keeps its place beside" },
+        on: p.on,
+        run: () => A.wing?.(p.slot),
+      }),
+    ),
     ...(S.go || S.tour ? [{ label: { fr: "Arrêter là", en: "Stop there" }, run: () => A.system("recover") }] : []),
   ];
   // ---- its autopilot: each axis its own

@@ -10621,7 +10621,10 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
             : lampsOf(s, this.cockpitGlow),
         pcd: s.vessel === "f35" ? this.pcdLook : null,
         a320Glass: s.vessel === "a320" && this.a320Deck ? this.a320Glass : null,
-        lamps: { navLights: s.navLights, strobeLights: s.strobeLights, landingLights: s.landingLights, t: this.frameMs() / 1000 },
+        lamps: {
+          ...(this.followLamps ?? { navLights: s.navLights, strobeLights: s.strobeLights, landingLights: s.landingLights }),
+          t: this.frameMs() / 1000,
+        },
         search: this.searchNow(s),
         glares: this.glaresNow(s),
         flood: this.floodNow(s),
@@ -11012,7 +11015,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
    *  turns about its up axis [rad] — drawn with it while it is flown */
   a320Ground: import("./a320/services").GroundVehicle[] | null = null;
   /** what hangs under the flown helicopter, what it left (src/heli/hung.ts — craft-feed.ts each frame) */
-  heliHung: import("./heli/hung").Hung[] | null = null;
+  heliHung: (import("./heli/hung").Hung | import("./shuttle/shown").CraftPart)[] | null = null;
   a320Force: import("./a320/rig").Props = {};
   /** its displays (src/a320/du — main.ts: captures and tests read their canvases) */
   a320Du: import("./a320/du").DuSet | null = null;
@@ -11399,6 +11402,8 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
    *  `at` (craft axes), else where the pilot looks, else ahead and down */
   craftNight = 0;
   heliSearch: { at: Vec3 | null } | null = null;
+  /** (A5) another player followed: his craft's lights, not our switches' (game/craft-feed.ts) */
+  followLamps: { navLights: boolean; strobeLights: boolean; landingLights: boolean } | null = null;
   /** (the way it looks now, on the craft's axes: told to the room) */
   searchWay: Vec3 = [0, -0.35, 0.94];
   craftBeams: CraftBeams | null = null;
@@ -11651,7 +11656,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
   /** What hangs under the flown helicopter as instances, on its pose from the camera: a cable never thinner than half a pixel. */
   private hungShips(s: Settings): ShipInstance[] {
     const G = this.heliHung;
-    if (!G?.length || !s.ship || !isHeli(s.vessel) || !this.shipPose) return [];
+    if (!G?.length || !s.ship || !this.shipPose) return [];
     const P = shipToCamera(this.shipPose, s.shipLookYaw, s.shipLookPitch);
     return this.hungOn(s, G, P.S as unknown as [Vec3, Vec3, Vec3], P.t as Vec3);
   }
@@ -11820,7 +11825,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
         };
     }
     // (a helicopter's searchlight on what hangs under it)
-    if (this.heliSearch?.at && this.craftNight > 0 && isHeli(s.vessel) && this.shipPose) {
+    if (this.heliSearch?.at && this.heliHung?.length && this.craftNight > 0 && isHeli(s.vessel) && this.shipPose) {
       const C = shipToCamera(this.shipPose, s.shipLookYaw, s.shipLookPitch);
       // (its « taxi » lamp, as its mesh has it: scripts/build-h145.py, build-ec130.py LAMPS)
       const lamp: Vec3 = s.vessel === "ec130" ? [-0.4, -0.02, 1.45] : [0, 0.35, 3.2];
