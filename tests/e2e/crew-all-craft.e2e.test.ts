@@ -109,7 +109,9 @@ describe.skipIf(!E2E)("crew — every craft its console", () => {
     await app.waitFor(own(`s.craft?.id === "drone" && !!s.drone`), 20_000);
     await app.waitFor(crew.w(`document.body.dataset.profile === "drone"`), 5000);
     expect(await alerts()).not.toMatch(/PULL/);
-    expect(await panel()).toBe("");
+    // (its own panel — L4 —, never a spacecraft's nor an aeroplane's)
+    await app.waitFor(crew.w(`!!__crew.views.part`), 8000);
+    expect(await panel()).toBe("craft");
     await show("schematic", "7-drone");
     await show("pfd", "8-drone-pfd");
   }, 120_000);
@@ -148,6 +150,31 @@ describe.skipIf(!E2E)("crew — every craft its console", () => {
     await app.waitFor(`__bh.camera.systemsInfo().failures.length === 0`, 15_000);
     await app.waitFor(own("s.sysx.failures.length === 0"), 8000);
   }, 180_000);
+
+  test("the pilot a spectator of his own craft: still told; no craft flown any more: said in words", async () => {
+    await app.step("spectateur");
+    await app.js(`(document.querySelector('#crew-frame').blur(), document.body.focus(), 1)`);
+    await app.press("F3");
+    await app.waitFor(`__bh.camera.spectating`, 10_000);
+    const craft = await app.js<string>("__bh.fleet.active");
+    const t0 = await app.js<number>(own("s.t"));
+    await app.waitFor(own(`s.t > ${t0} && s.craft?.id === "${craft}"`), 8000);
+    await Bun.sleep(3500);
+    // (live: neither old nor silent)
+    expect(await crew.js<boolean>(`document.getElementById("freshness").classList.contains("stale")`)).toBeFalse();
+    await app.press("F1");
+    await app.waitFor(`!__bh.camera.spectating`, 10_000);
+    await app.js(`(__bh.settings.ship = false, __bh.touch(), 1)`);
+    const say = `document.getElementById("freshness").textContent`;
+    await app.waitFor(`!__bh.camera.piloting`, 5000);
+    // (his last figures: said old within some seconds, never live for ever — src/crew/model.ts, 28 Dec 2026)
+    await app.waitFor(crew.w(`!/direct|différées/.test(${say})`), 10_000);
+    await app.waitFor(crew.w(`/appareil laissé|appareil quitté|n’envoie rien/.test(${say})`), 25_000);
+    console.log(`  ${await crew.js<string>(say)}`);
+    await app.shot(`${OUT}/10b-sans-appareil.png`);
+    await app.js(`(__bh.settings.ship = true, __bh.touch(), 1)`);
+    await app.waitFor(crew.w(`/direct|différées/.test(${say})`), 15_000);
+  }, 90_000);
 
   test("on a phone: the H145's console fits, nothing past its width", async () => {
     await app.step("téléphone");

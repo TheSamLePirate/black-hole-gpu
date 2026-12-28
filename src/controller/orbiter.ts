@@ -288,8 +288,7 @@ function orbiterStep(this: CameraController, S: SystemsState, sec: number) {
   if (auto) engineer(this, X, phase);
   alignWatch(this, auto && config === "orbit");
   // ---- the generic figures (the HUD, the tablet, the crew's consoles): the reactants' energy, the oxygen
-  S.battery = Math.min(...[sum(X.h2) / REACTANT.h2, sum(X.o2) / REACTANT.o2]);
-  S.o2 = sum(X.o2);
+  Object.assign(S, reactantsOf(X));
   // (no electricity, or no computer: neither its thrusters nor its surfaces answer; the manifolds of a string lost, shut to them)
   S.flat = O.effects.dark || !O.effects.fly;
   this.shuttleProp.lost = O.effects.strings.map((x) => !x);
@@ -557,6 +556,12 @@ function computersInfo(O: Orbiter) {
     systems: feeds(D, W, 1, true, O.state.phase === "orbit"),
   };
 }
+
+/** Its tanks as the generic systems count them: what its reactants would give [kWh] for a battery, its oxygen [kg]. */
+export const reactantsOf = (X: OrbiterState): { battery: number; o2: number } => ({
+  battery: Math.min(sum(X.h2) / REACTANT.h2, sum(X.o2) / REACTANT.o2),
+  o2: sum(X.o2),
+});
 
 /** a full craft's reactants, in kWh (the generic systems' « battery ») */
 export const REACTANT_KWH = Math.min((CRYO.sets * CRYO.h2) / REACTANT.h2, (CRYO.sets * CRYO.o2) / REACTANT.o2);

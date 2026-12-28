@@ -30,12 +30,14 @@ Chaque case dit ce que **les autres joueurs** voient ou ce que le pilote peut fa
 | Amarrage | navette et ISS : OK (position partagée) ; navette et vaisseaux : OK depuis A2, soute fermée le port est fermé et le dit (`tests/netport.test.ts`, e2e `net-shuttle`, `net-dock`) | s.o. | s.o. |
 | Pas de tir, montée | OK depuis A2 : un seul occupant par pas, tours, compte à rebours dans l'étiquette, eau, moteurs, décollage, fumée, largages (RPAD-1…6, e2e `net-launch`) | s.o. | s.o. |
 | Passager, à pied | montée à bord OK (`ACCESS`) ; vues OK ; visuel suivi OK depuis A5 | montée OK ; visuel suivi OK depuis A5 | s.o. : on ne monte pas dans un drone |
-| Spectateur, téléphone | OK depuis A5 : sa soute, son bras, son réservoir, ses flammes (e2e `net-follow`) | OK depuis A5 : son rotor, sa charge, ses feux (RHELI-4 ; e2e `net-follow`) | OK depuis A5 pour son châssis ; ses hélices immobiles : non vérifié en jeu |
+| Spectateur, téléphone | OK depuis A5 : sa soute, son bras, son réservoir, ses flammes (e2e `net-follow`) | OK depuis A5 : son rotor, sa charge, ses feux (RHELI-4 ; e2e `net-follow`) | OK : son châssis, ses rotors entendus, notre écran de vol retiré (e2e `net-follow`) ; ses hélices, un disque flou et des pales fixes, comme sur tout drone du jeu |
 | Passation des commandes | OK depuis A5 : soute, bras, réservoirs, systèmes passent avec elle (`tests/net-helm.test.ts`, 3 200 caractères sur 16 384) | s.o. : passation en vaisseau, dans l'espace | s.o. |
 | Voix | OK (indépendante de l'appareil, `net-voice`) | OK | OK |
 | Reprise après coupure | OK : l'état lent (bras, pas de tir) est redit toutes les 5 s | OK ; le secours est redit toutes les 5 s | OK |
 | Monde gardé | OK (échantillon, soute et train compris) | OK posé ; laissé en vol : non montré (règle NET-18) | OK posé ; idem |
-| « Revenir à mon appareil » | OK pour sa place ; sa soute et ses systèmes repartent de zéro (limite du monde gardé : il ne garde que l'échantillon) | corrigé en A5 : repris où il était (il était posé devant la caméra) ; non vérifié en jeu | corrigé en A5 : idem, posé ; non vérifié en jeu |
+| « Revenir à mon appareil » | OK pour sa place ; sa soute et ses systèmes repartent de zéro (limite du monde gardé : il ne garde que l'échantillon) | OK depuis A5 : repris en vol à 49 m de là où il était (e2e `net-follow`) | OK depuis A5 : reposé où il était (e2e `net-follow`) |
+| Alarmes en suivant un autre | OK : aucune des nôtres sur son vol (`tests/follow-alarms.test.ts`, RHELI-7, SND-4 ; e2e `net-follow`) | OK, idem | OK, idem |
+| « Au sol » dit à la salle | OK : roues, ou moins de 3 m | OK : ses patins, et non plus « moins de 3 m » (`tests/net-ground.test.ts`) | OK, idem : en course à 1,5 m, il était dit posé |
 | Horloge et accélération | OK (le compte à rebours suit l'horloge de la salle) | OK (limite de l'air) | OK |
 
 ## 2. Principes
@@ -55,7 +57,7 @@ Chaque case dit ce que **les autres joueurs** voient ou ce que le pilote peut fa
 | **A1** | **La navette vue comme elle est** : bloc visuel dans l'échantillon (soute, train, élevons, volet, aérofrein, parachute, réservoir, boosters, chaque moteur) ; flammes justes ; état lent (bras, antenne, charge) par événement | unitaires du protocole (`tests/shuttle-net.test.ts`), e2e `net-shuttle` | **fait** |
 | **A2** | **Le lancement vu par les autres** : un seul occupant par pas de tir, tours et compte à rebours, réservoir et boosters, largages, fumée et son ; « à côté » d'une navette sur son pas ; port fermé avec la soute | RPAD-1…6 (`room-pads-explore`, 23 mutants sur 23 vus), unitaires, e2e `net-launch` | **fait** |
 | **A3** | **L'hélicoptère entendu et vu la nuit** : rotor placé, feux, projecteur ; surface radar de chaque appareil | `tests/netlamps.test.ts`, e2e `net-heli` | **fait** |
-| **A4** | **Le secours vu par la salle** : la personne, le radeau, la fumée, la lampe, l'aire ; redit à un arrivant | `tests/helinet.test.ts`, RHELI-1, 3, 5, 6 (`room-heli-explore`), e2e `net-heli` | **fait** |
+| **A4** | **Le secours vu par la salle** : la personne, le radeau, la fumée, la lampe, l'aire ; redit à un arrivant | `tests/helinet.test.ts`, RHELI-1, 3, 5 à 7 (`room-heli-explore`), e2e `net-heli` | **fait** |
 | **A5** | **Suivre, se placer, se relayer** : l'appareil suivi posé comme le sien, « à côté », « revenir à mon appareil », passation de la navette, formation (hélicoptère sur hélicoptère, refus clair en navette) | `tests/heli-form.test.ts`, `tests/net-helm.test.ts`, RHELI-2, 4, e2e `net-follow` | **fait** |
 | **A6** | **Les modes** : exercices d'hélicoptère proposés à la salle et au tableau ; concours de plané en navette ; une mission coop avec la navette | `tests/netspace.test.ts`, `tests/shuttle-contest.test.ts`, e2e `net-modes` | **fait** |
 

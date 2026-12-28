@@ -681,6 +681,10 @@ export class CameraController {
       } | null)
     | null = null;
 
+  /** The puppet is another player's craft (ui/netsession.ts: watched, ridden in): what our systems, our radar and our guards say is not
+   *  about him — no alarm of ours on his flight. (An ejection's wreck, a crew's bail-out are puppets too: our own.) */
+  followsOther = false;
+
   /** The puppet's pose this frame set as the flown craft's (through the view's mount, as placeAt does); false: none. */
   puppetStep(): boolean {
     const P = this.puppet?.();

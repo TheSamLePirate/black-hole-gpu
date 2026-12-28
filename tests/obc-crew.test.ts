@@ -42,6 +42,9 @@ test("each craft has its buttons, each a program of the catalogue; off, the firs
     }
     expect(drawObcView(pen().p, { x: 0, y: 0, w: 700, h: 500 }, snap("off"), v)[0]!.kind).toBe("boot");
   }
+  // (on foot: programs that read, none of a craft's orders)
+  expect(OBC_BUTTONS.foot.every((b) => findObcScript(b.id))).toBe(true);
+  expect(OBC_BUTTONS.foot.some((b) => /craft|f35|a320|tui/.test(b.id))).toBe(false);
   expect(OBC_BUTTONS.heli.some((b) => b.id === "reentry")).toBe(false);
   expect(OBC_BUTTONS.drone.some((b) => b.id === "ils")).toBe(false);
 });

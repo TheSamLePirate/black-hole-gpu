@@ -132,6 +132,13 @@ export const EXPLORERS: readonly ExplorerEntry[] = [
     guards: ["src/ui/crew-exec.ts", "src/net/crewcmd.ts", "src/ai/game-tools.ts", "src/controller/"],
   },
   {
+    file: "crew-craft-explore.test.ts",
+    title:
+      "Chaque bouton de chaque panneau de Crew (hélicoptères, navette, drones), pressé : connu, ouvert, « ✓ » allumé, refus dit (CREW-7…11)",
+    lot: "PLAN-CREW-TOUS-APPAREILS L6",
+    guards: ["src/crew/craft/", "src/crew/craft-table.ts", "src/crew/panel.ts", "src/ui/crew-", "src/net/crewcmd", "src/net/instruments"],
+  },
+  {
     file: "session-explore.test.ts",
     title: "L'horloge du salon : aucun menu n'arrête le vol en salon (SES-1/2)",
     lot: "V8",
@@ -178,7 +185,8 @@ export const EXPLORERS: readonly ExplorerEntry[] = [
   {
     // (28 Dec 2026, docs/PLAN-RESEAU-APPAREILS.md A4, A5)
     file: "room-heli-explore.test.ts",
-    title: "Les hélicoptères en salle : la patrouille derrière un autre, sa vue suivie, son sauvetage montré, les départs (RHELI-1…6)",
+    title:
+      "Les hélicoptères en salle : la patrouille derrière un autre, sa vue suivie, son sauvetage montré, les départs, nos alarmes tues sur son vol (RHELI-1…7)",
     lot: "A5",
     guards: [
       "src/ui/netsession.ts",

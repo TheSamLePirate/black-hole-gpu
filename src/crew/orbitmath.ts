@@ -125,3 +125,13 @@ export function timeBetween(o: Conic, nu1: number, nu2: number): number {
   };
   return (M(nu2) - M(nu1)) / n;
 }
+
+/** The Kerr hole's radii [M] for its spin: the horizon, the prograde photon orbit and ISCO (Bardeen 1972). */
+export function kerrRadii(a: number) {
+  const rh = 1 + Math.sqrt(Math.max(0, 1 - a * a));
+  const photon = 2 * (1 + Math.cos((2 / 3) * Math.acos(-a)));
+  const z1 = 1 + Math.cbrt(1 - a * a) * (Math.cbrt(1 + a) + Math.cbrt(1 - a));
+  const z2 = Math.sqrt(3 * a * a + z1 * z1);
+  const isco = 3 + z2 - Math.sqrt((3 - z1) * (3 + z1 + 2 * z2));
+  return { rh, photon, isco, ergo: 2 };
+}

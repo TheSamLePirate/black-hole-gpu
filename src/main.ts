@@ -220,6 +220,8 @@ import { missionFromHash } from "./game/missionedit";
 import { MODES as JET_MODES } from "./game/jetmodes";
 import { closeDebrief, debriefInstr, flightSchool, type InstructorHost, InstructorPanel } from "./ui/instructor";
 import { type LessonId, LESSONS } from "./game/lessons";
+import { withSpaceLessons, withSpaceMissions } from "./game/exercises";
+import { campaignDone } from "./controller/spacemission";
 import { fromRunway } from "./game/ils";
 import { VIEWS as EXCEPTIONAL_VIEWS, viewSpec } from "./game/views";
 import { openViews, type ViewsHost } from "./ui/views";
@@ -8535,6 +8537,7 @@ async function main() {
     void placeSpaceStart(M.start).then(() => panel.toast(camera.spaceMissionBegin(M)));
     return tf("Mission: {0}", t(M.title));
   };
+  const spaceExercises = { mission: spaceMissionPlace, challenge: spaceChallengePlace, done: campaignDone };
   const spaceMissionLink = (M: SpaceMission) => `${location.origin}${location.pathname}${spaceMissionToHash(M)}`;
   const spaceMissionHost: SpaceMissionHost = {
     go: (id) => panel.toast(spaceMissionPlace(id)),
@@ -11429,7 +11432,8 @@ async function main() {
     },
     utcNow: () => utcOf(sim.time),
     multiExposure: (r) => mxDialog.open({ kind: r.kind, run: r }),
-    lessons: {
+    // (the space school's lessons with them, the spacecraft's missions and challenges with the missions — game/exercises.ts)
+    lessons: withSpaceLessons(spaceLessonPlace, {
       list: () => LESSONS.map((L) => ({ id: L.id, title: t(L.title) })),
       demo: (id) => {
         if (!LESSONS.some((L) => L.id === id)) throw new Error(`no lesson "${id}" — lesson list`);
@@ -11444,8 +11448,8 @@ async function main() {
         return lessonPlace(id as LessonId, "guided");
       },
       open: () => flightSchool(instrHost),
-    },
-    missions: {
+    }),
+    missions: withSpaceMissions(spaceExercises, {
       list: () => [
         ...AIR_MISSIONS.map((d) => ({ id: d.id, title: d.make().title, mine: false })),
         ...myMissions().map((m) => ({ id: m.id, title: m.title, mine: true })),
@@ -11460,7 +11464,7 @@ async function main() {
       edit: (spec) => missionEditor.open(spec),
       keep: (spec) => keepMission(spec),
       link: (spec) => missionLink(spec),
-    },
+    }),
     f35: {
       fields: () => flightFields(),
       prepare: (o) => {
@@ -14279,7 +14283,8 @@ async function main() {
     const droneFlown = pil && !replay.active && fleet.active === "drone";
     const hudVisible = (pil && !replay.active && (!droneFlown || flightHud.mapView)) || (camera.character.active && flightHud.mapView);
     if (flightHud.visible !== hudVisible) flightHud.show(hudVisible);
-    droneOsd.show(droneFlown && !flightHud.mapView);
+    // (another's drone followed: his OSD is not told, ours would be of a drone not flown)
+    droneOsd.show(droneFlown && !camera.followsOther && !flightHud.mapView);
     // (DS7: the drone drawn as the one flown — its preset's model)
     const his = netSession.followed?.drone;
     const droneAf = his ? droneAirframeOf(his) : camera.droneRun?.flight.af;
@@ -14376,8 +14381,9 @@ async function main() {
         // (the flight's alerts, every frame and whatever draws them — the HUD hidden, the cockpit, the map —: the alarms' desk; the
         // drone's pilot reads its OSD's warnings: written, not rung)
         alarms.flight(flightAlerts({ ...info, status }, settings), fleet.active !== "drone" && !camera.puppet);
-        // (the radar warning receiver: a missile guiding on us — raised while it lives, the time held too)
-        if (camera.combat?.world.missiles.some((m) => m.alive && m.owner === "red" && m.target === -1)) alarms.raise("missile");
+        // (the radar warning receiver: a missile guiding on us — raised while it lives, the time held too; not on another's craft followed)
+        if (!camera.followsOther && camera.combat?.world.missiles.some((m) => m.alive && m.owner === "red" && m.target === -1))
+          alarms.raise("missile");
         // (drawn with the image: on the loop's turns that rendered one — the markers then match the view
         // shown, not a pose one or two frames ahead of it)
         // (the benchmark measures the image alone: the HUD hidden and not drawn)
@@ -14411,7 +14417,7 @@ async function main() {
             shuttle: fleet.active === "shuttle",
             gpws: gpwsOf(info, groundAlertsOf(settings.vessel, settings.groundAlerts)),
             tcas:
-              settings.tcas === false
+              settings.tcas === false || camera.followsOther
                 ? undefined
                 : { ta: camera.tcas.some((a) => a.level === "TA"), ra: camera.tcas.find((a) => a.sense)?.sense ?? null },
           }))
@@ -14682,6 +14688,9 @@ async function main() {
         tablet.setVisible(false);
         windowFrame.hidden = true;
         alarms.noFlight();
+        // (our pilot on foot: his crew's console told where he is)
+        if (camera.character.active && camera.piloting && !camera.cinematic && !renderer.offlineActive)
+          netSession.onFoot(() => camera.flightInfo());
         // (SOHO's launch, in its visit: heard from where its eye stands — controller/soho-pad.ts)
         const launch = sohoSound();
         audio.update(dt, {

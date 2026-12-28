@@ -35,11 +35,19 @@ export interface PanelHost {
 }
 
 export interface CraftPart {
+  /** a spacecraft's views (craft/space.ts alone) */
+  space?: import("./space").SpaceViews;
+  /** the system's map in 3D (craft/sysmap.ts alone) */
+  sysmap?: import("./sysmap").SystemMapView;
   /** its Systems view's cards, its flight display's annunciator */
   cards?(p: Pen, sc: Scene): Card[];
   fma?(sc: Scene): [string, string, string][];
+  /** how high a view of its own needs to be for a width: it scrolls when that is more than its room */
+  tall?: Partial<Record<CrewView, (w: number, sc: Scene) => number>>;
   /** its own views, drawn */
   views?: Partial<Record<CrewView, (p: Pen, r: Rect, sc: Scene) => void>>;
+  /** boxes of its own put first in the flight computer (a spacecraft's): by their name */
+  pops?(h: PanelHost): Record<string, HTMLElement>;
   /** its panel of orders under a view (null: none there), and what it changes by itself (4 Hz); its signature: built again when it changes */
   panel?(h: PanelHost, view: CrewView): { sig: string; build(): HTMLElement[]; sync?(): void } | null;
 }
@@ -50,6 +58,48 @@ export const h = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = "", text 
   if (text) e.textContent = text;
   return e;
 };
+
+/** What has a use only now and then — a count without a pad, a race to leave when none is flown —: shown while it has, hidden otherwise. */
+export class Shown {
+  private list: [HTMLElement, () => boolean][] = [];
+  while<E extends HTMLElement>(on: () => boolean, e: E): E {
+    this.list.push([e, on]);
+    e.hidden = !on();
+    return e;
+  }
+  sync() {
+    for (const [e, on] of this.list) if (e.hidden === on()) e.hidden = !on();
+  }
+}
+
+/** What the pilot's game tells when asked — its switches, its exercises —: one craft's, never shown for another. Asked again when older than
+ *  `every`, at once when the craft followed changes; an answer to what was asked under the craft left is not the new one's. */
+export class ToldDesk {
+  private has = new Map<string, { key: string; data: unknown }>();
+  private asked = new Map<string, { key: string; at: number }>();
+  /** the asks not answered yet, in their order: under which pilot's craft each was made */
+  private waits = new Map<string, string[]>();
+  constructor(
+    private ask: (to: number, what: string) => void,
+    private now: () => number = Date.now,
+  ) {}
+  get(to: number, craft: string, what: string, every: number): unknown {
+    const key = `${to}:${craft}`;
+    const last = this.asked.get(what);
+    if (!last || last.key !== key || this.now() - last.at > every) {
+      this.asked.set(what, { key, at: this.now() });
+      // (an answer lost: the oldest forgotten)
+      this.waits.set(what, [...(this.waits.get(what) ?? []), key].slice(-3));
+      this.ask(to, what);
+    }
+    const t = this.has.get(what);
+    return t?.key === key ? t.data : null;
+  }
+  heard(from: number, what: string, data: unknown) {
+    const key = this.waits.get(what)?.shift();
+    if (key?.startsWith(`${from}:`)) this.has.set(what, { key, data });
+  }
+}
 
 export interface Knob {
   el: HTMLElement;

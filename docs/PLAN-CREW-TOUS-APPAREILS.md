@@ -1,7 +1,7 @@
 # Plan — Crew pour tous les appareils, dans tous les modes de vol
 
 Date : **28 décembre 2026**. Branche `feat/crew-tous-appareils`, depuis `df547e3f7`. Mode de travail : **normal**.
-**État : matrice de départ écrite ; lots en cours (journal en §6).**
+**État : L1 et L2 en ligne ; L3, L4, L5 faits ; L6 en cours (journal en §6).**
 
 ## 1. La demande de Sam
 
@@ -29,36 +29,38 @@ Le vrai contrôleur, sans page, chaque appareil pris et volé quelques secondes 
 ## 3. La matrice
 
 **✓** là et juste · **◐** en partie · **✗** absent · **✗!** faux · **—** sans objet (raison en §4).
-La première marque est l'état du 28 décembre à `df547e3f7` ; après « → », le lot qui le règle.
+Départ, le 28 décembre à `df547e3f7` : 109 cases fausses, absentes ou en partie (le détail est dans l'historique de ce fichier). État après
+L1 à L5 : ci-dessous, ses preuves en §6. « Spectateur » : le pilote qui regarde son appareil du dehors, ses mesures continuent ; un membre
+de la salle entré comme spectateur ne vole rien, la console ne le suit pas. Un pilote sans appareil : la console le dit.
 
 | Fonction Crew | F-35B/C | A320 | H145 | EC130 | Drone course | Drone photo | Navette | Ranger | Lander | Endurance | À pied | Spectateur |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Profil, vues et tuiles à lui | ✓ | ✓ | ✗! → L1 | ✗! → L1 | ✗! → L1 | ✗! → L1 | ◐ → L1 | ◐ → L1 | ✓ | ✓ | ✗ → L4 | ✗ → L4 |
-| Phase de vol suivie | ✓ | ✓ | ✗! → L1 | ✗! → L1 | ✗! → L1 | ✗! → L1 | ✗ → L1 | ✗ → L1 | ✗ → L1 | ✗ → L1 | — | — |
-| Postes adaptés | ✓ | ✓ | ✗ → L1 | ✗ → L1 | ✗ → L1 | ✗ → L1 | ◐ → L1 | ✓ | ✓ | ✓ | — | — |
-| Instruments de vol | ✓ | ✓ | ✗! → L2 | ✗! → L2 | ◐ → L4 | ◐ → L4 | ◐ → L3 | ◐ → L1 | ✓ | ✓ | ✗ → L4 | ✗ → L4 |
-| Systèmes | ✓ | ✓ | ✗ → L2 | ✗ → L2 | ◐ → L4 | ◐ → L4 | ◐ → L3 | ✓ | ✓ | ✓ | — | — |
-| Alarmes : texte, pourquoi, quoi faire | ◐ → L1 | ◐ → L1 | ✗! → L1 | ✗! → L1 | ✗! → L1 | ✗! → L1 | ◐ → L1 | ◐ → L1 | ◐ → L1 | ◐ → L1 | — | — |
-| Pannes et check-lists | ✓ | ✓ | ✗ → L2 | ✗ → L2 | — | — | ✗! → L1 | ✓ | ✓ | ✓ | — | — |
-| Pilotes automatiques et modes | ✓ | ✓ | ✗ → L2 | ✗ → L2 | ✗ → L4 | ✗ → L4 | ◐ → L3 | ✓ | ✓ | ✓ | — | — |
-| La même chose au sol | ✗! → L1 | ✗! → L1 | ✗ → L2 | ✗ → L2 | ✗ → L4 | ✗ → L4 | ✗ → L3 | ✓ | ✓ | — | — | — |
-| Plan de vol au doigt | ✓ | ✓ | ✗ → L2 | ✗ → L2 | — | — | — | ◐ → L1 | — | — | — | — |
-| Approches | ✓ | ✓ | — | — | — | — | ◐ → L3 | ◐ → L1 | — | — | — | — |
-| Carte et ND | ✓ | ✓ | ✗ → L1 | ✗ → L1 | ✗ → L1 | ✗ → L1 | ✗ → L1 | ✗ → L1 | ✓ | ✓ | ✗ → L4 | ✗ → L4 |
+| Profil, vues et tuiles à lui | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Phase de vol suivie | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — | — |
+| Postes adaptés | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — | — |
+| Instruments de vol | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Systèmes | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — | — |
+| Alarmes : texte, pourquoi, quoi faire | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — | — |
+| Pannes et check-lists | ✓ | ✓ | ✓ | ✓ | — | — | ✓ | ✓ | ✓ | ✓ | — | — |
+| Pilotes automatiques et modes | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — | — |
+| La même chose au sol | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — | — | — |
+| Plan de vol au doigt | ✓ | ✓ | ✓ | ✓ | — | — | — | ✓ | — | — | — | — |
+| Approches | ✓ | ✓ | — | — | — | — | ✓ | ✓ | — | — | — | — |
+| Carte et ND | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Radar | ✓ | ✓ | — | — | — | — | ✓ | ✓ | ✓ | ✓ | — | — |
-| Commandes et leviers | ✓ | ◐ → L5 | ✗ → L2 | ✗ → L2 | ✗ → L4 | ✗ → L4 | ✗ → L3 | ✓ | ✓ | ✓ | ✗ → L4 | — |
+| Commandes et leviers | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — |
 | Combat, ravitaillement, flotte aérienne | ✓ | ✓ | — | — | — | — | — | — | — | — | — | — |
-| Rendez-vous, amarrage, plein | — | — | — | — | — | — | ◐ → L3 | ✓ | ✓ | ✓ | — | — |
-| Lancement, montée, abandons, évacuation | — | — | — | — | — | — | ✗ → L3 | ✓ | ✓ | — | — | — |
-| Rentrée, plané, piste | — | — | — | — | — | — | ✗ → L3 | ◐ → L1 | — | — | — | — |
-| Soute, bras, télévision | — | — | — | — | — | — | ✗ → L3 | — | — | — | — | — |
-| Crochet, treuil, projecteur, flotteurs | — | — | ✗ → L2 | ✗ → L2 | — | — | — | — | — | — | — | — |
-| Batterie, retour au départ | — | — | — | — | ◐ → L4 | ◐ → L4 | — | — | — | — | — | — |
-| École, missions, secours, courses | ◐ → L5 | ◐ → L5 | ✗ → L2 | ✗ → L2 | ✗ → L4 | ✗ → L4 | ✗ → L5 | ✗ → L5 | ✗ → L5 | ✗ → L5 | — | — |
-| Roue et outils du jeu (vue Commande) | ✓ | ✓ | ✗ → L1 | ✗ → L1 | ✗ → L1 | ✗ → L1 | ✗ → L1 | ✗ → L1 | ✗ → L1 | ✗ → L1 | ✗ → L4 | — |
+| Rendez-vous, amarrage, plein | — | — | — | — | — | — | ✓ | ✓ | ✓ | ✓ | — | — |
+| Lancement, montée, abandons, évacuation | — | — | — | — | — | — | ✓ | ✓ | ✓ | — | — | — |
+| Rentrée, plané, piste | — | — | — | — | — | — | ✓ | ✓ | — | — | — | — |
+| Soute, bras, télévision | — | — | — | — | — | — | ✓ | — | — | — | — | — |
+| Crochet, treuil, projecteur, flotteurs | — | — | ✓ | ✓ | — | — | — | — | — | — | — | — |
+| Batterie, retour au départ | — | — | — | — | ✓ | ✓ | — | — | — | — | — | — |
+| École, missions, secours, courses | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — | — |
+| Roue et outils du jeu (vue Commande) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — |
 | OBC Linux | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — | — |
 | Voix, messages | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Changement d'appareil, perte de liaison, attente | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ → L4 | ✗ → L4 |
+| Changement d'appareil, perte de liaison, attente | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 
 ## 4. Les « sans objet », et pourquoi
 
@@ -96,3 +98,14 @@ La première marque est l'état du 28 décembre à `df547e3f7` ; après « → �
   Preuves : `tests/crew-heli.test.ts` (10), e2e `crew-heli` (5 sur 5) et `crew-parts` (3 sur 3). Les captures ont montré quatre défauts,
   corrigés : « NAV » et « recherche en carré » dits d'un projecteur allumé, une alarme qui décalait les vues sous le doigt, une boîte
   ouverte qui cachait ses voisines au téléphone, des réponses du jeu restées en anglais.
+- **28 déc. 2026, L3, L4, L5 faits.** Navette : lancement, rentrée, bras, orbiteur. Drones : OSD, armement, modes, caméra, courses et leçons.
+  À pied : où est le pilote, où est son appareil, monter et descendre. École de chaque appareil, leviers de l'A320, réglages de chaque appareil.
+  Trouvé en chemin, par les captures ou par l'explorateur, et corrigé : à pied, le jeu n'envoyait rien à la console ; l'École gardait
+  jusqu'à 8 s les listes de l'appareil quitté ; un mot anglais (« asked ») sous le compte suspendu ; des boutons sans objet.
+- **28 déc. 2026, L6 en cours.** L'explorateur `crew-craft-explore` presse chaque bouton des panneaux d'hélicoptère, de navette et de drone
+  sur le vrai contrôleur (neuf scènes). Son premier passage vert ne prouvait rien : les ordres partaient trop vite et étaient refusés. Il dit
+  désormais combien sont faits, et exige les trois quarts. Réparé, il a trouvé dix défauts ; les drones pressés deux fois de suite, un de plus
+  (un mode « ✓ » que la démonstration reprenait aussitôt). Tous corrigés. 1 600 appuis en 17 s.
+  La vue Commande est prouvée par `tests/crew-command.test.ts` : 874 valeurs envoyées par ses pages, toutes acceptées par le vérificateur du
+  pilote. Deux dettes de la carte des preuves en moins (`crew/command.ts`, `crew/commands.ts`).
+  Banc de mutation `crew-craft` : 23 sur 24 (95,8 %).

@@ -25,16 +25,16 @@ Références : [consignes permanentes](CLAUDE.md), [analyse stratégique](docs/A
 - Suite : prochaine étape proposée, distincte du travail réalisé.
 ```
 
-## État courant (tenu à jour à chaque lot — dernière mise à jour : 28 déc. 20:42 UTC)
+## État courant (tenu à jour à chaque lot — dernière mise à jour : 28 déc. 21:05 UTC)
 
 **Réseau, Crew, Linux : tous les appareils (28 déc., trois sessions en parallèle)** — Crew : chaque appareil a sa console, avec des mesures, des alarmes et des
-pannes justes ([PLAN-CREW-TOUS-APPAREILS](docs/PLAN-CREW-TOUS-APPAREILS.md), lots L1 et L2) ; les hélicoptères
-s'y commandent, sauf le manche (décollage, trajet, treuil, crochet, turbines, secours, leçons) ; suivent la navette, les drones, à pied et spectateur, l'École.
+pannes justes ([PLAN-CREW-TOUS-APPAREILS](docs/PLAN-CREW-TOUS-APPAREILS.md), lots L1 à L5) ; chacun, et le
+pilote à pied, s'y lit et s'y commande, sauf le manche : hélicoptères, navette du pas de tir à la piste, drones, leviers de l'A320, et l'École de chaque appareil ; suivent les dernières preuves (L6).
 Ordinateur de bord : Unkernel 0.3.0, Linux 7.3.8, le disque du joueur gardé, les droits de l'invité resserrés ([PLAN-LINUX-OBC](docs/PLAN-LINUX-OBC.md) §8, OBC-22) ; un autre joueur n'y lance que des programmes du
 catalogue, le code invité n'atteint plus la mémoire de TARS, les parties, le réseau ni les sources, et la page à plusieurs processeurs retrouve ses workers sur GitHub Pages ; suivent la
 télémétrie, les écrans et les programmes de chaque appareil. Réseau ([PLAN-RESEAU-APPAREILS](docs/PLAN-RESEAU-APPAREILS.md),
 A1 à A6) : la navette et les hélicoptères sont au complet dans une salle : vus tels qu'ils sont, entendus à leur place, feux et projecteur
-allumés, suivis, en patrouille, passés à un autre pilote ; le secours d'un hélicoptère est vu de tous, et les exercices et missions s'y font à plusieurs. Reste : écouter
+allumés, suivis, en patrouille, passés à un autre pilote ; le secours d'un hélicoptère est vu de tous, et les exercices et missions s'y font à plusieurs ; en suivant un autre joueur, plus aucune alarme de notre appareil, et un drone ou un hélicoptère au ras du sol n'est plus dit posé. Reste : écouter
 les sons, mesurer le coût en images par seconde.
 
 **Vérifications (28 déc.)** — `main` réparé et en ligne ; les gardes et les tests proches du changement tournent avant chaque push, en 26 s tout compris, et l'explorateur
@@ -23896,6 +23896,50 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
   soute et ses systèmes à zéro ; pas de secours à deux équipages.
 - **Suite** : aucun lot ouvert dans ce plan.
 
+### 2026-12-28 20:55 UTC — En suivant un autre joueur, plus aucune alarme de notre appareil (`fix/alarmes-suivi`, §19)
+
+- **Contribution à la destination** (§19, lisibilité des instruments) : ce qui s'allume en regardant un autre joueur parle de lui, ou se tait.
+- **Réalisé** :
+  - le HUD, le son, les voix, le TCAS et l'alerte missile n'annoncent plus nos systèmes sur le vol d'un autre, quel que soit l'appareil
+    ([src/controls.ts](src/controls.ts) `followsOther`) ; vu par le coordinateur : « MASTER CAUTION · REACTANTS 1 % · 15.4 DAYS » sur sa navette ;
+  - les réactifs d'une navette neuve sont lus dans ses réservoirs avant son premier pas, au lieu de 30 kWh par défaut ; le Ranger, le Lander
+    et l'Endurance étaient justes ;
+  - l'écran de vol de notre drone ne s'affiche plus sur celui d'un autre, dont les rotors s'entendent ;
+  - un drone et un hélicoptère au ras du sol ne sont plus annoncés « posés » à la salle : tout ce qui volait sous 3 m l'était, donc un drone
+    pendant toute une course ([src/controller/netcraft.ts](src/controller/netcraft.ts) `onGround`).
+- **Preuves** : [tests/follow-alarms.test.ts](tests/follow-alarms.test.ts) (les quatre vaisseaux, le F-35, le drone) et
+  [tests/net-ground.test.ts](tests/net-ground.test.ts), chaque règle retirée fait échouer un test ; RHELI-7 dans `room-heli-explore` et une
+  condition « je suis un autre » dans `sound-explore`, avec leurs témoins ; e2e `net-follow` 5/5 sur le M1 Max, captures regardées, dont
+  « Revenir à mon appareil » en hélicoptère (repris à 49 m) et en drone (0 m) ; `check:tests` et `check:proofs` verts.
+- **Limites** : pas rejoué sur kerr-mini ; les écrans de bord de l'A320 et de la navette suivis montrent encore les nôtres ; une mer à plaques
+  noires vue à 3 m de haut, notée dans [PROBLEMES-A-REGLER](docs/PROBLEMES-A-REGLER.md).
+- **Suite** : écouter les sons, mesurer le coût en images par seconde.
+
+### 2026-12-28 19:25 UTC — Crew, tous les appareils, L3, L4, L5 : navette, drones, pilote à pied, École (`feat/crew-tous-appareils`, §19)
+
+- **Contribution à la destination** : l'expérience complète (§19) ; chaque appareil du jeu se lit et se commande depuis la console, tout sauf
+  le manche.
+- **Réalisé** ([plan](docs/PLAN-CREW-TOUS-APPAREILS.md), [référence](docs/CREW.md)) :
+  - la navette : lancement (compte, tours, montée, abandons), rentrée, bras et télévision, orbiteur
+    ([src/crew/craft/shuttle.ts](src/crew/craft/shuttle.ts)) ;
+  - les drones de course et photo, leur OSD, leurs courses et leçons ([src/crew/craft/drone.ts](src/crew/craft/drone.ts)) ;
+  - le pilote à pied : sa place, son appareil, monter et descendre ; le jeu n'envoyait rien dans ce cas, il envoie désormais, et ne calcule
+    ses mesures que s'il les envoie ([src/ui/netsession.ts](src/ui/netsession.ts) `onFoot`) ;
+  - l'École : l'exercice en cours, et les leçons, défis et missions de l'appareil piloté, lancés par les outils du jeu
+    ([src/game/exercises.ts](src/game/exercises.ts)) ; TARS a les mêmes ;
+  - les leviers de l'A320, les réglages de chaque appareil, une alarme touchée dit pourquoi et quoi faire ;
+  - le départ de la console allégé : les vues des vaisseaux et la carte du système sont chargées à la demande.
+  - un défaut en ligne depuis le 18 octobre, trouvé en chemin : sur une station au sol, un pilote qui n'envoyait plus rien restait affiché
+    « direct », ses derniers chiffres redatés sans fin ([src/crew/model.ts](src/crew/model.ts), témoin dans `tests/crew-posts.test.ts`).
+- **e2e réels** : `crew-shuttle` 5/5, `crew-local` 4/4, `crew-school` 4/4, `crew-heli` 5/5, `crew-ecam-fire` 2/2 et les autres `crew-*` sur
+  kerr-mini (commits e219bf3d8 et 6a3b8524e) ; `crew-all-craft` 6/6 et `crew-space-actions` 5/5 sur le M1 Max ; captures regardées.
+- **Preuves** : `crew-craft-explore` presse chaque bouton de ces panneaux sur le vrai contrôleur, témoins compris. Son premier
+  passage vert ne prouvait rien (ordres refusés pour cadence) ; réparé, il a trouvé onze défauts, corrigés ; 1 600 appuis en 17 s (MacBook Pro M1 Max). Banc de mutation
+  `crew-craft` : 23 défauts injectés sur 24 vus (95,8 %, premier passage 19 sur 24). `tests/crew-command.test.ts` : 874 valeurs que la vue
+  Commande peut envoyer, toutes acceptées par le vérificateur du pilote.
+- **Limites** : coût en images par seconde non mesuré ; pas essayé sur un iPad ni un vrai téléphone.
+- **Suite** : L6, la fin des preuves et le bilan.
+
 ### 2026-12-28 19:39 UTC — Ordinateur de bord Linux (OBC-23 à OBC-26) : le même ordinateur dans les neuf appareils (`feat/unkernel-0.3`)
 
 - **Contribution à la destination** (§19 expérience complète) : un joueur retrouve l'ordinateur de bord dans chaque appareil, avec ses chiffres, ses ordres et ses écrans ; un appareil nouveau ne compile pas sans le sien ([src/obc/craft.ts](src/obc/craft.ts), `Record<VesselId, …>`).
@@ -23918,3 +23962,20 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
 - **Preuves** : e2e `obc-crafts` (vrai noyau) trois passages verts de suite sur kerr-mini (6/6 chacun ; le dernier, 73 vérifications, sur `b9a1eac75`) ; régressions des postes sur kerr-mini : `heli` 6/6, `heli-ec130` 6/6, `shuttle-systems` 5/5, `shuttle-levers` 5/5, `shuttle-computers` 4/4 (les deux d'hélicoptère avant les retouches d'écran) ; explorateur `obc-explore` (OBC-1…6, neuf appareils, témoins positifs) 21/21 à profondeur 2, et OBC-7 (le crédit : 1 000 états, trois défauts injectés vus) ; banc de mutation `obc` pas mené à terme : arrêté à 29 mutants sur 47 (il est réservé à la CI de nuit), dix survivants d'alors, des témoins ajoutés depuis pour ce qu'un ordre accepté fait, non rejoués ; `obc-guard`, `obc-serial`, `obc-crew`, `obc-credit`, contrat de télémétrie. Captures regardées ([planche](docs/progress/linux-obc/crafts-obc23-26.jpg)).
 - **Limites** : le retour de la navette (`entry`, `auto_home`) est éprouvé une fois, pas dans toutes les suites d'ordres (son calcul prend des secondes) ; le port série est éprouvé avec un faux Arduino, pas un vrai ; coût par image non mesuré ; le tour de TARS demandé par un programme peut dépasser le plafond du prix d'une étape, comme ses réveils ; la commande `ai` tapée par le pilote lui-même est plafonnée aussi (rien ne la distingue d'un programme).
 - **Suite** : passer l'identifiant de l'appareil à la vue OBC de Crew (une ligne de `src/crew/views.ts`).
+
+### 2026-12-28 21:13 UTC — Ordinateur de bord Linux : la matrice relue case par case, et ce qu'elle a montré (`feat/unkernel-0.3`)
+
+- **Contribution à la destination** (§19 expérience complète) : chaque case de la matrice ([PLAN-LINUX-OBC §8.2](docs/PLAN-LINUX-OBC.md)) nomme sa preuve.
+- **Défauts trouvés et corrigés** :
+  - passager ou suiveur d'un autre joueur, pilote éjecté : l'ordinateur acceptait les ordres, répondait oui et armait l'autopilote de
+    l'appareil laissé derrière ; il lit (`passenger`) et ne commande plus ;
+  - un programme défaisait ⌫ tout seul : en demandant à l’écran où est le curseur (`ESC[6n`), il recevait une réponse prise pour une frappe
+    du pilote ; seule sa main rend maintenant les commandes ;
+  - écrans de cabine (Ranger, Lander, Endurance) : texte minuscule et touches sans rapport avec le vaisseau ; ordres et image, à la taille
+    de l’écran ; sur la tablette de l’A320, deux boutons sortaient du panneau ;
+  - Houston annonçait « Décollage. Vous êtes dégagés. » à un appareil placé en orbite ou en l'air ; TARS et la musique s'y trompaient
+    aussi. Une seule règle, `liftedOff` ([src/game/phase.ts](src/game/phase.ts)) : la hauteur à la première image du vol.
+- **Preuves** : `obc-explore` 24/24 (passager, pause, appareil sans ordinateur, ce qu'un ordre accepté fait) ; `capcom` et `score`,
+  l'ancienne règle remise les fait échouer ; sur kerr-mini, le grand `obc` 8/8 (170 vérifications, 495 s, `86ba4753b`) et `obc-crafts`
+  9/9 (100 vérifications, `d0fbab80f`), avec le Lander, l'Endurance et la tablette de l'A320.
+- **Limites** : la mutation `obc` se lit dans la CI de nuit ; l'erreur d'un disque plein n'a pas de test ; coût par image non mesuré.

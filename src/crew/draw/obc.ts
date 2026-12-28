@@ -29,6 +29,8 @@ export const OBC_BUTTONS: Record<CrewProfile, readonly Button[]> = {
   jet: [CONSOLE, PICTURE, { id: "ils", fr: "ILS", en: "ILS" }, FIELDS, { id: "pfd-fb", fr: "Horizon", en: "PFD" }],
   heli: [CONSOLE, PICTURE, FIELDS, { id: "pfd-fb", fr: "Horizon", en: "PFD" }],
   drone: [CONSOLE, PICTURE],
+  // (on foot the computer reads, it commands nothing — obc/authority.ts)
+  foot: [FIELDS, { id: "solar", fr: "Solaire", en: "Solar" }, { id: "top", fr: "Machine", en: "Machine" }],
 };
 
 /** Render the Linux OBC screen inside the Crew console canvas, returning clickable quick-action buttons: the flown craft's (`vessel`). */

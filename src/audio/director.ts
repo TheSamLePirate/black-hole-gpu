@@ -51,6 +51,8 @@ export interface FlightSnapshot {
     /** the buffet at high incidence 0…1, the dynamic pressure's share in it */
     buffet?: number;
   } | null;
+  /** another player's craft, followed: no alarm of ours on it */
+  followed?: boolean;
   /** the pilot's body (game/gstrain.ts): the load felt [g], passed out */
   body?: { felt: number; gloc: boolean } | null;
   /** the approach flown (its final), the straight flight path's seconds to the ground (game/gpws.ts) */
@@ -188,7 +190,8 @@ export class SoundDirector {
     // the wings, rang the whole of a low flight —; falling, its closure. Higher, the free fall's impact within 45 s, on the wings a
     // dive's ground within 10 s (highImpact).
     // (a craft with its own EGPWS — the A320's recordings: src/a320/sound/callouts.ts —, a drone, whose pilot reads its OSD: none)
-    if (o.flying && info && !info.landed && fleet.active !== "a320" && !isLocalFlyer(fleet.active)) {
+    const followed = !!info?.followed;
+    if (o.flying && info && !info.landed && !followed && fleet.active !== "a320" && !isLocalFlyer(fleet.active)) {
       const impact = status?.next?.kind === "impact" ? status.next.inS : Number.POSITIVE_INFINITY;
       const g = gpwsOf(info as GpwsFlight, alertsOf(s.vessel, s.groundAlerts ?? "reduced"));
       if (info.path?.fate === "horizon")
@@ -205,8 +208,9 @@ export class SoundDirector {
       }
     }
     // (the time held: its one-shots remembered as they were — read as gone, each rang again at the resume)
-    if (o.live || !craft) {
-      const own = this.craftAlarms.step(craft, inside);
+    // (another's A320 followed: our own's alarms, where they stood, are not his)
+    if (o.live || !craft || followed) {
+      const own = this.craftAlarms.step(followed ? null : craft, inside);
       for (const id of own.raise) alarms.raise(id, o.craftAlert?.(id) ?? {});
       for (const id of own.event) alarms.event(id, o.craftAlert?.(id) ?? {});
     }
@@ -550,7 +554,7 @@ export class SoundDirector {
     for (let k = 5; k >= 1; k--) if (p.toNode > k && now.toNode <= k && now.toNode > k - 1) this.cue("node-tick");
     if (burning && !p.burning) this.cue("node-go");
     if (!burning && p.burning) this.cue("burn-end");
-    if (now.low && !p.low) alarms.event("fuel-low");
-    if (now.empty && !p.empty) alarms.event("fuel-empty");
+    if (now.low && !p.low && !info.followed) alarms.event("fuel-low");
+    if (now.empty && !p.empty && !info.followed) alarms.event("fuel-empty");
   }
 }

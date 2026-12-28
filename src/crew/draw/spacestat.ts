@@ -2,7 +2,7 @@
 // Δv, the burn flown, the plan's burns, the next event, the target; the systems (X3); the clocks and the link. And the
 // F-35's mission panel (its objective, its weapons, its alerts) for the tactical console.
 import { alertsShown } from "../alerts";
-import { bodyName } from "./orbit";
+import { bodyName } from "./names";
 import { C, dur, fmt, type Pen, type Rect } from "./kit";
 import type { Scene } from "./scene";
 import { aarColour, aarPhaseName } from "./aar";

@@ -1,0 +1,27 @@
+{
+ "domain": "crew-craft",
+ "text": "every craft at the crew's: ui/crew-exec-shuttle.ts dapLit (a « ✓ » judged by the autopilot's lamps), crew/panel.ts panelOf, crew/press.ts stepWhileHeld",
+ "date": "2026-12-28T19:39:58.324Z",
+ "commit": "9a9d047a0",
+ "dirty": false,
+ "host": "MacBook-Pro-de-olivier",
+ "mutants": 24,
+ "killed": 23,
+ "score": 0.9583,
+ "threshold": 0.9,
+ "verify": [
+  "bun test tests/crew-press.test.ts tests/crew-post.test.ts tests/crew-coverage.test.ts tests/crew-shuttle.test.ts",
+  "bun test tests/verify/crew-craft-explore.test.ts"
+ ],
+ "equivalent": [],
+ "survivors": [
+  {
+   "id": "guard-disabled:ui/crew-exec-shuttle.ts:29:dapLit:!P",
+   "file": "src/ui/crew-exec-shuttle.ts",
+   "line": 29,
+   "op": "guard-disabled",
+   "before": "!P",
+   "after": "false"
+  }
+ ]
+}

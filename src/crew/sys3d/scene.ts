@@ -6,7 +6,7 @@
 // scrolled). Pure: no canvas, no GPU — the renderers (gpu.ts, draw2d.ts) draw it.
 
 import type { InstrumentSnapshot } from "../../net/instruments";
-import { type Conic, conicOf, nuAfter, radiusAt, type V3 } from "../orbitmath";
+import { type Conic, conicOf, kerrRadii, nuAfter, radiusAt, type V3 } from "../orbitmath";
 import {
   defaultLibrationAz,
   haloLoopFromStates,
@@ -114,15 +114,6 @@ function placeAfter(o: Conic, dt: number): V3 {
   return [o.P[0] * c + o.Q[0] * s, o.P[1] * c + o.Q[1] * s, o.P[2] * c + o.Q[2] * s];
 }
 
-/** The Kerr hole's radii [M] for its spin: the horizon, the prograde photon orbit and ISCO (Bardeen 1972). */
-export function kerrRadii(a: number) {
-  const rh = 1 + Math.sqrt(Math.max(0, 1 - a * a));
-  const photon = 2 * (1 + Math.cos((2 / 3) * Math.acos(-a)));
-  const z1 = 1 + Math.cbrt(1 - a * a) * (Math.cbrt(1 + a) + Math.cbrt(1 - a));
-  const z2 = Math.sqrt(3 * a * a + z1 * z1);
-  const isco = 3 + z2 - Math.sqrt((3 - z1) * (3 + z1 + 2 * z2));
-  return { rh, photon, isco, ergo: 2 };
-}
 const circleXY = (R: number, n = 160): V3[] =>
   Array.from({ length: n + 1 }, (_, k) => [R * Math.cos((k / n) * 2 * Math.PI), R * Math.sin((k / n) * 2 * Math.PI), 0] as V3);
 

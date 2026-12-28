@@ -37,6 +37,7 @@ Tous les sons du jeu passent par **un canal du mixeur, puis par le master** : un
 - **Une alarme trop brève pour être lue** reste écrite 3 s, avec la mention « Terminée ». L'A320 posé sur sa piste donne ainsi 0,4 s de carillon.
 - **« Faire taire »** (le bandeau, Entrée, le panneau, TARS) : ce qui sonne se tait tant que sa condition dure, et ne resonne que si elle revient après 2,5 s d'absence. Une nouvelle alerte rouge sonne tout de suite. Sur l'A320, le même geste éteint MASTER WARN et MASTER CAUT.
 - **En pause**, rien ne sonne ; ce qui était en cours reste écrit.
+- **En suivant un autre joueur**, aucune alarme de notre appareil n'est levée (`info.followed`) : son vol a les siennes, chez lui.
 - **Interface masquée** (⇧H), le bandeau s'affiche tant que l'alarme sonne. Il n'apparaît jamais sur l'image d'un film.
 - **Le bureau** (`src/audio/alarmdesk.ts`) tient les alertes du vol et l'alarme maître. Elles étaient calculées par le HUD qui les dessinait : HUD masqué, l'alarme maître pouvait sonner sans fin et sans nom.
 - **Le panneau** garde les 20 dernières (« qu'est-ce que c'était ? ») et le catalogue complet, chaque alarme avec son bouton « Écouter ».
