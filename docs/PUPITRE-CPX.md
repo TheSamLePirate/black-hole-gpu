@@ -44,7 +44,7 @@ Il faut **Chrome ou Edge sur un ordinateur** (Safari, Firefox et l'iPad n'ont pa
 
 **Piloter en penchant la carte** (Paramètres › Commandes, éteint au départ) : interrupteur à droite, un doigt **reste** sur A7. La position de la
 carte à cet instant est le milieu, sur la table ou dans la main. Côté droit vers le bas : virer à droite ; côté USB vers le haut : cabrer. Le doigt
-levé, la carte débranchée, ⌫ ou un autre appareil : plus aucun ordre. Pas pour les drones, qui ont leurs propres manches.
+levé, l'interrupteur bougé, la carte débranchée, ⌫ ou un autre appareil : plus aucun ordre, jusqu'à un nouvel appui. Pas pour les drones, qui ont leurs propres manches.
 
 **Les sons** (éteints au départ) : la carte dit d'un bip court une action prise, d'un plus grave un refus, et marque l'alarme nouvelle, le poser,
 l'amarrage, l'étape franchie.

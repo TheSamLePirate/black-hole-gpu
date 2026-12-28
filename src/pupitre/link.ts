@@ -114,6 +114,8 @@ export class BoardLink {
       // (back from a silence, or just greeted: what it shows is told anew)
       this.last = this.lastConfig = "";
     }
+    // (the switch moved with a finger down — « I watch », then back —: a new hand is needed, the throttle's as the stick's)
+    if (this.state && this.state.left !== s.left) this.disarm();
     this.state = s;
     this.stale &= bits;
     this.fingers(bits & ~this.stale, now);
@@ -147,7 +149,7 @@ export class BoardLink {
     if (this.phase === "live") this.phase = "silent";
   }
 
-  /** What is held now stops counting until it is lifted (the pilot took everything back, another craft flown). */
+  /** What is held now stops counting until it is lifted (the pilot took everything back, another craft flown, the switch moved). */
   disarm() {
     this.stale |= this.down;
     this.down = 0;

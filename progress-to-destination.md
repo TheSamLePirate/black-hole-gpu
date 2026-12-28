@@ -24174,6 +24174,8 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
 ### 2026-12-28 23:33 UTC — Le pupitre Circuit Playground : amarrer à la main montre le port (`feat/pupitre-cpx`)
 
 - **Contribution à la destination** (§19 : instruments) : la page du moment suit ce que fait le joueur, pas seulement ce que fait l'autopilote.
+- **Défaut vu par l'explorateur, corrigé** ([link.ts](src/pupitre/link.ts)) : l'interrupteur mis sur « je regarde » puis remis, un doigt resté sur A6
+  ou A7 redonnait la manette des gaz ou le manche. Il faut maintenant le reposer ; deux témoins dans `pupitre-explore`, 1 718 états sans contre-exemple.
 - **Défaut corrigé** ([sense.ts](src/pupitre/sense.ts)) : la page « port » ne venait que si l'autopilote amarrait ; à la main, jamais. Elle vient à
   moins de 200 m du port.
 - **Preuves** : [tests/pupitre-sense.test.ts](tests/pupitre-sense.test.ts), le Ranger devant l'ISS sur le vrai contrôleur : poussé à droite puis en
