@@ -119,7 +119,7 @@ describe("Visual Copilot Deck & Wheel <-> 3D Cockpit Bijection (V1–V3)", () =>
         gearDown: true,
         pilot: { throttle: 0.6 },
         airBrake: 0.5,
-        groundSpoilers: true,
+        a320Splr: "armed",
         a320Reverse: 1,
         a320Park: true,
         a320: { autobrake: 2 } as unknown as DeckGame["craft"]["a320"],

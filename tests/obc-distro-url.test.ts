@@ -3,7 +3,7 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { SAMPLES_SERVER } from "../src/gis/samples";
-import { distroUrl } from "../src/obc/distro-url";
+import { distroUrl, sameRelease } from "../src/obc/distro-url";
 import { distroSize, UNKERNEL_RELEASE } from "../src/obc/release";
 
 const BASE = "https://pages.example/game/";
@@ -53,4 +53,18 @@ test("the site's assembly removes it, the server's image takes it back, nginx se
   // (its reader needs the ranges' total: unkernel HttpBase, « server does not support Range requests » without it)
   expect(block).toContain('Access-Control-Expose-Headers "Content-Range');
   expect(block).toContain("gzip off;");
+});
+
+test("a page left open while the site took another release: seen; offline or unsaid, taken as ours", async () => {
+  const site = (r: Response | null) =>
+    (async () => {
+      if (!r) throw new TypeError("offline");
+      return r;
+    }) as unknown as typeof fetch;
+  const index = readFileSync("assets/obc/distros.json", "utf8");
+  expect(await sameRelease(BASE, site(new Response(index)))).toBe(true);
+  const next = index.replace(/"sha256": "[0-9a-f]{8}/, '"sha256": "00000000');
+  expect(await sameRelease(BASE, site(new Response(next)))).toBe(false);
+  for (const r of [null, new Response("no", { status: 404 }), new Response("{}"), new Response("<html>")])
+    expect(await sameRelease(BASE, site(r))).toBe(true);
 });

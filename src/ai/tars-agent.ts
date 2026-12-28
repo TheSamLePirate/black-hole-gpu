@@ -99,6 +99,8 @@ export class TarsAgent {
   /** the tool groups sent this session (a group loaded stays: the tools' list, and the provider's cache of it, kept) — TA-04 */
   readonly groups = new Set<ToolGroup>();
   private ctl: AbortController | null = null;
+  /** what the hour has left for the turn running, when it is not the pilot's own question (a waking, a program's); null: not looked at */
+  private left: (() => number) | null = null;
   busy = false;
   /** the last turn's actions and answer (the tests, the panel) */
   last: Action[] = [];
@@ -178,6 +180,11 @@ export class TarsAgent {
   /** what of his last answer was already said as it was written (streamed sentences): the caller says the rest */
   spoken = "";
 
+  /** Whether the turn running may still ask the model: its sub-agents' steps, looked at as its own. */
+  canSpend(): boolean {
+    return !this.left || this.left() > 0;
+  }
+
   /** The rest of an answer not yet said (its sentences said as they came off). */
   unspoken(text: string): string {
     const s = this.spoken.trim();
@@ -187,8 +194,9 @@ export class TarsAgent {
 
   async ask(
     q: string,
-    /** `guest`: asked by a program of the on-board computer (src/obc) — what is the pilot's own to ask is refused */
-    o: { wake?: { left: () => number }; sentence?: (s: string) => void; guest?: boolean } = {},
+    /** `guest`: asked by a program of the on-board computer (src/obc) — what is the pilot's own to ask is refused, and what the hour's
+     *  budget has left is looked at before each step, as a waking's */
+    o: { wake?: { left: () => number }; sentence?: (s: string) => void; guest?: { left: () => number } } = {},
   ): Promise<string | null> {
     for (const g of this.d.context?.() ?? []) this.groups.add(g);
     // (what the question before said as it came: forgotten — kept, the next answer was neither said as it came nor at its end)
@@ -198,6 +206,8 @@ export class TarsAgent {
     this.stop();
     const ctl = new AbortController();
     this.ctl = ctl;
+    const left = (o.wake ?? o.guest)?.left ?? null;
+    this.left = left;
     this.busy = true;
     this.d.onBusy(true);
     const lang = this.d.lang();
@@ -218,8 +228,8 @@ export class TarsAgent {
           // back once to do it, rather than let him claim it)
           unacted: () => ((this.d.mode?.() ?? "act") === "act" && parseOrders(q).length ? UNACTED : null),
           // (a waking: a few steps, its budget looked at — TA-06 —, and nothing that cannot be undone — Sam, 13 Nov 2026)
-          ...(o.wake ? { maxSteps: WAKE_STEPS, canContinue: () => o.wake!.left() > 0, outside: true } : {}),
-          ...(o.guest ? { outside: true } : {}),
+          ...(o.wake ? { maxSteps: WAKE_STEPS } : {}),
+          ...(left ? { canContinue: () => left() > 0, outside: true } : {}),
           // (a tool of a group not loaded: how to have it)
           missing: (name: string) => {
             const g = groupOf(name);
@@ -255,6 +265,7 @@ export class TarsAgent {
     } finally {
       if (this.ctl === ctl) {
         this.ctl = null;
+        this.left = null;
         this.busy = false;
         this.d.onBusy(false);
       }

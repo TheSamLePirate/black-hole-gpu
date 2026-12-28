@@ -28,6 +28,7 @@
 //
 // The command runs by zsh in the copy (VAR=1 cmd, &&: as typed). It ends with the job's exit code; its
 // log, meta.json and artifacts/ (every file it wrote, at its path in the tree) land in remote-results/<id>/.
+// The disk there under 40 GB free, a launch first removes the oldest finished runs already fetched (scripts/lib/run-prune.ts).
 // The machine: ssh's alias, --host or KERR_REMOTE (kerr-mini), the folder there KERR_REMOTE_DIR (kerr-runner, in
 // its home) — the hosts' folders in scripts/lib/lab-hosts.ts.
 // To Windows (louis-pc) no rsync: its base is a git worktree of its clone, put at the pushed commit this tree
@@ -318,6 +319,8 @@ async function send(id?: string): Promise<number> {
 
 async function fetch(id: string) {
   mkdirSync(`${RESULTS}/${id}`, { recursive: true });
+  // (asked before the copy: one begun while the job still wrote may lack a file, and the run must then stay there)
+  const over = (await runner(["state", id], { quiet: true })).out === "done";
   // (taken again while the link is away — a tar cut halfway is simply laid again over what it had brought)
   const got = await patiently(`fetch ${id}`, async () => {
     if (WIN) {
@@ -330,6 +333,8 @@ async function fetch(id: string) {
     return r.exitCode === 0;
   });
   if (!got) die(`fetch ${id} failed — the run is still there: \`bun scripts/remote.ts${WIN ? ` --host ${HOST}` : ""} fetch ${id}\` later`);
+  // (its results are here: that machine may remove it when its disk is short — not marked, it only stays longer)
+  if (over) await runner(["fetched", id], { quiet: true });
   const art = `${RESULTS}/${id}/artifacts`;
   const n = existsSync(art) ? (await Bun.$`find ${art} -type f`.text()).split("\n").filter(Boolean) : [];
   console.error(

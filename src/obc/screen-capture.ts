@@ -180,7 +180,7 @@ export class CockpitScreenCapture {
     }
     if (this.obc.status().phase === "ready") {
       // Arrow Down / Arrow Up for seamless TUI scrolling directly on 3D cockpit screens
-      this.obc.write(dir > 0 ? "\x1b[B" : "\x1b[A");
+      this.obc.write(dir > 0 ? "\x1b[B" : "\x1b[A", "terminal");
     }
     return true;
   }

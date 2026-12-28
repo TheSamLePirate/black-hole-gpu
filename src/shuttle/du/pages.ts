@@ -5,8 +5,10 @@
 import { EventTimer } from "../timers";
 import type { SmPage } from "./sm";
 
-export type MduShow = "pfd" | "orbit" | "oms" | "hyd" | "spi" | "dps";
-export type MduMenu = "main" | "flight" | "subsystem" | "dps";
+export type MduShow = "pfd" | "orbit" | "oms" | "hyd" | "spi" | "dps" | "obc";
+export type MduMenu = "main" | "flight" | "subsystem" | "dps" | "obc";
+/** what a display's key asks of the Linux on-board computer: started, its console of the craft, its picture */
+export type ObcAsk = "boot" | "tui" | "fb";
 export type DpsPage = "main" | "horiz" | "rcs" | "rel" | "imu" | "trk" | SmPage;
 export interface MduState {
   show: MduShow;
@@ -37,10 +39,11 @@ export const IDP: Record<string, number> = { L1: 3, L2: 1, C1: 1, C2: 1, C3: 3, 
 
 /** the menus' labels over the six keys (the first: up) */
 export const MENUS: Record<MduMenu, { title: string; keys: string[] }> = {
-  main: { title: "MAIN MENU", keys: ["", "FLT|INST", "SUBSYS|STATUS", "DPS", "", ""] },
+  main: { title: "MAIN MENU", keys: ["", "FLT|INST", "SUBSYS|STATUS", "DPS", "OBC|LINUX", ""] },
   flight: { title: "FLIGHT INSTRUMENT MENU", keys: ["UP", "A/E|PFD", "ORBIT|PFD", "", "", ""] },
   subsystem: { title: "SUBSYSTEM MENU", keys: ["UP", "OMS|MPS", "HYD|APU", "SPI", "", ""] },
   dps: { title: "DPS MENU", keys: ["UP", "", "", "", "", ""] },
+  obc: { title: "ON-BOARD COMPUTER", keys: ["UP", "ORDERS", "PICTURE", "", "", ""] },
 };
 const SHOWN: Partial<Record<MduMenu, (MduShow | null)[]>> = {
   flight: [null, "pfd", "orbit"],
@@ -68,6 +71,8 @@ export class MedsPages {
   item: ((n: number, page: DpsPage, v?: number) => boolean) | null = null;
   /** « GPC/CRT g c EXEC »: that display processor given to that computer, or not (computers.ts giveCrt) */
   give: ((gpc: number, crt: number) => boolean) | null = null;
+  /** the Linux on-board computer asked (docs/PLAN-LINUX-OBC.md, lot OBC-24) */
+  obc: ((what: ObcAsk) => void) | null = null;
 
   /** An edge key (1…6) of a display: true when it did something. */
   edge(name: string, k: number): boolean {
@@ -79,11 +84,17 @@ export class MedsPages {
       return true;
     }
     if (s.menu === "main") {
-      const to = ([null, "flight", "subsystem", "dps"] as const)[k - 1];
+      const to = ([null, "flight", "subsystem", "dps", "obc"] as const)[k - 1];
       if (!to) return false;
       s.menu = to;
-      s.show = to === "flight" ? "pfd" : to === "subsystem" ? "oms" : "dps";
+      s.show = to === "flight" ? "pfd" : to === "subsystem" ? "oms" : to;
+      if (to === "obc") this.obc?.("boot");
       return true;
+    }
+    if (s.menu === "obc") {
+      const what = ([null, "tui", "fb"] as const)[k - 1];
+      if (what) this.obc?.(what);
+      return !!what;
     }
     const show = SHOWN[s.menu]?.[k - 1];
     if (!show) return false;

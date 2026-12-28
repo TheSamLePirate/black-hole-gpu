@@ -68,6 +68,7 @@ import { t, tf } from "../i18n";
 
 import type { CameraController } from "../controls";
 import { a320Authority } from "../a320/aero";
+import { groundSpoilersOf } from "../a320/spoilers";
 import { shuttleAuthority } from "../shuttle/aero";
 import { V_TAEM } from "../shuttle/entry-guidance";
 import { entryBrake, type forecast, ShuttleEntryLaw, TAEM_SHORT } from "../shuttle/entry-law";
@@ -315,6 +316,7 @@ function newFlight(this: CameraController) {
   this.a320Gravity = false;
   this.a320Reverse = 0;
   this.a320Park = false;
+  this.a320Splr = "off";
   this.a320Fmgc = this.a320FmgcIn = this.a320FmgcOut = this.a320Ils = this.a320App = null;
   this.clearAircraftModes();
   this.stovl.on = false;
@@ -1062,6 +1064,10 @@ function pilotInput(this: CameraController, pad: ReturnType<GamepadInput["poll"]
   // down (not Ctrl: Ctrl+W closes the tab), arrows too
   const k = (c: string) => (this.codes.has(c) ? 1 : 0);
   const i: PilotInput = { pitch: 0, yaw: 0, roll: 0, tx: 0, ty: 0, tz: 0, throttle: 0 };
+  // (a program of the on-board computer at the stick: wherever the eye is; the arm's hand, when it is held, is the pilot's alone)
+  const O = this.computerStick;
+  const computer = O.vessel === fleet.active && !this.arm.hands;
+  if (computer) [i.pitch, i.yaw, i.roll] = [O.pitch, O.yaw, O.roll];
   // (outside, free — or about the cabin: the keys move the camera; the ship flies on as it was)
   // (the spectator away: the keys move it; the ship flies on as it was — its autopilots, its holds)
   if (this.outsideView() === "free" || this.spectator) return i;
@@ -1109,6 +1115,11 @@ function pilotInput(this: CameraController, pad: ReturnType<GamepadInput["poll"]
   const up = (modGate(this, "up", !!upMod) ? 1 : 0) || (arrows && this.keys.has("ArrowUp") ? 1 : 0);
   const down = (modGate(this, "down", !!downMod) ? 1 : 0) || (arrows && this.keys.has("ArrowDown") ? 1 : 0);
   i.throttle = up - down;
+  if (computer) {
+    i.pitch = clamp(i.pitch + O.pitch, -1, 1);
+    i.yaw = clamp(i.yaw + O.yaw, -1, 1);
+    i.roll = clamp(i.roll + O.roll, -1, 1);
+  }
   const t = this.touchInput;
   i.pitch = clamp(i.pitch + t.pitch, -1, 1);
   i.yaw = clamp(i.yaw + t.yaw, -1, 1);
@@ -1666,14 +1677,27 @@ function flyShip(this: CameraController, dt: number, pad: ReturnType<GamepadInpu
   // (on the wheels, the engine idle: the ground spoilers out — the lift dumped at once, no bounce —,
   // the autopilot's landing as the pilot's)
   // (armed once down: a bounce keeps them out — the throttle opened takes them in)
-  if (onWheels) this.groundSpoilers = true;
-  if (this.groundSpoilers && !onWheels && !this.landed) {
+  const splrAgl = () => {
     // (off the wheels: the height over the ground — not the sphere's —; past 30 m, a go-around)
     const nav = this.ourNav(cameraFrame(s));
-    const agl = nav && solidBody(nav.ref) ? gearHeight(nav.ref, nav.X, nav.t) : Infinity;
-    if (agl > 30) this.groundSpoilers = false;
+    return nav && solidBody(nav.ref) ? gearHeight(nav.ref, nav.X, nav.t) : Infinity;
+  };
+  if (fleet.active === "a320") {
+    // (the airliner's: armed, or with the reversers — src/a320/spoilers.ts)
+    const now = groundSpoilersOf(this.a320Splr, this.groundSpoilers, {
+      wheels: onWheels,
+      lever: this.pilot.throttle,
+      reverse: this.a320Reverse > 0,
+      kt: (LA?.speed ?? 0) * 1.943844,
+      agl: this.groundSpoilers && !onWheels ? splrAgl() : Infinity,
+    });
+    this.a320Splr = now.arm;
+    this.groundSpoilers = now.out;
+  } else {
+    if (onWheels) this.groundSpoilers = true;
+    if (this.groundSpoilers && !onWheels && !this.landed && splrAgl() > 30) this.groundSpoilers = false;
+    if (this.pilot.throttle > 0.05) this.groundSpoilers = false;
   }
-  if (this.pilot.throttle > 0.05) this.groundSpoilers = false;
   this.airFlight.cfg.brake = (onWheels || this.groundSpoilers) && this.pilot.throttle <= 0 ? 1 : this.airBrake;
   // the landing gear (PLAN-COCKPIT K4b): commanded — G, the cockpit's lever, a controller's button —, or
   // lowered by itself (the setting; an autopilot flying the approach, the landing or the take-off, flown

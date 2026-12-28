@@ -1367,6 +1367,10 @@ export function gameTools(h: GameHost): Tool[] {
         rcsMode: { type: "string", enum: ["rotate", "translate"], description: "Spacecraft RCS stick mode" },
         ringRpm: { type: "number", minimum: 0, maximum: 10, description: "Endurance centrifuge ring speed [rpm]" },
         autobrake: { type: "number", minimum: 0, maximum: 3, description: "A320 autobrake (0: off, 1: LO, 2: MED, 3: MAX)" },
+        groundSpoilers: {
+          type: "boolean",
+          description: "A320 ground spoilers armed for the landing or a rejected take-off (false: disarmed)",
+        },
         parkBrake: { type: "boolean", description: "A320 parking brake" },
         reversers: { type: "boolean", description: "A320 thrust reversers" },
         gravityGear: { type: "boolean", description: "A320 gravity gear extension" },
@@ -1465,6 +1469,7 @@ export function gameTools(h: GameHost): Tool[] {
         if (fleet.active === "a320") {
           if (a.autobrake !== undefined && camera.a320)
             camera.a320.autobrake = Math.max(0, Math.min(3, Math.round(a.autobrake as number))) as 0 | 1 | 2 | 3;
+          if (a.groundSpoilers !== undefined) camera.a320Splr = a.groundSpoilers ? "armed" : "off";
           if (a.parkBrake !== undefined) camera.a320Park = Boolean(a.parkBrake);
           if (a.reversers !== undefined && Boolean(camera.a320Reverse) !== Boolean(a.reversers)) camera.a320ReverseToggle();
           if (a.gravityGear === true) camera.a320Gravity = true;
@@ -5235,7 +5240,11 @@ export function gameTools(h: GameHost): Tool[] {
         diskGiB: { type: "number", minimum: 4, maximum: 32, integer: true, description: "config: the saved disk's size (4, 8, 16, 32)" },
         swap: { type: "string", enum: ["off", "zram", "zswap"], description: "config: compressed swap" },
         wispMode: { type: "string", enum: ["auto", "prod", "local", "custom", "off"] },
-        cockpit: { type: "string", enum: ["ranger", "f35", "a320"] },
+        cockpit: {
+          type: "string",
+          enum: ["craft", "ranger", "lander", "endurance", "shuttle", "f35", "a320", "h145", "ec130"],
+          description: "route_cockpit: the cockpit whose display shows the computer (craft, the default: the one flown)",
+        },
       },
       required: ["action"],
       run: async (a) => {
@@ -5287,8 +5296,7 @@ export function gameTools(h: GameHost): Tool[] {
           case "probe":
             return await obc.probeGuest();
           case "route_cockpit": {
-            const c = a.cockpit === "f35" || a.cockpit === "a320" ? a.cockpit : "ranger";
-            return obc.routeToCockpit(c);
+            return obc.routeToCockpit((a.cockpit as Parameters<typeof obc.routeToCockpit>[0] | undefined) ?? "craft");
           }
           case "logs":
             return { logs: obc.getLogs() };

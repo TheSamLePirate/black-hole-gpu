@@ -217,6 +217,49 @@ describe("OBC Level 1+2+3 Performance & Native Host Commands", () => {
     }
   });
 
+  test("after Backspace the shell's own commands read and command nothing: bh and tars, as the files and the socket", async () => {
+    const g = globalThis as unknown as { __bh?: Record<string, unknown> };
+    const prev = g.__bh;
+    const did: string[] = [];
+    const run = (name: string) => () => (did.push(name), "done");
+    g.__bh = {
+      settings: { bloom: 1 },
+      refresh: () => {},
+      camera: { ping: run("ping") },
+      tars: { tools: () => [{ name: "autopilot", description: "", params: { mode: { type: "string" } }, run: run("autopilot") }] },
+    };
+    try {
+      let cut: string | null = "the pilot has the controls";
+      const d = makeDeps();
+      const cmds = createObcHostCommands({ ...d, adapter: { ...d.adapter, guestRefusal: () => cut } });
+      const ask = (name: string, ...args: string[]) => runHost(cmds[name]!, name, args);
+      const orders: [string, ...string[]][] = [
+        ["bh-host", "set", "settings.bloom", "0"],
+        ["bh-host", "call", "camera.ping"],
+        ["bh-host", "eval", "bh.camera.ping()"],
+        ["bh-host", "tool", "autopilot", "mode=hover"],
+        ["tars", "--tool", "autopilot", "mode=hover"],
+        ["tars", "hover"],
+      ];
+      for (const [name, ...args] of orders) {
+        const r = await ask(name, ...args);
+        expect({ args, code: r.code !== 0, said: /pilot has the controls/.test(r.stdout + r.stderr) }).toEqual({
+          args,
+          code: true,
+          said: true,
+        });
+      }
+      expect([did, (g.__bh.settings as { bloom: number }).bloom]).toEqual([[], 1]);
+      expect((await ask("bh-host", "get", "settings.bloom", "--raw")).stdout.trim()).toBe("1");
+      // (given back: they go through)
+      cut = null;
+      expect((await ask("bh-host", "tool", "autopilot", "mode=hover")).code).toBe(0);
+      expect(did).toEqual(["autopilot"]);
+    } finally {
+      g.__bh = prev;
+    }
+  });
+
   test("Level 3 HostCommand: ai streams SSE tokens directly via native fetch with --sim telemetry", async () => {
     let seenBody = "";
     const mockFetch: FetchLike = async (_url, init) => {

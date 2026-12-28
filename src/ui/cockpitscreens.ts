@@ -185,7 +185,7 @@ export type ScreenAct =
   | { kind: "sas" }
   | { kind: "rcs" }
   | { kind: "hold"; dir: "prograde" | "retrograde" }
-  | { kind: "obc"; op: "boot" | "script" | "console"; script?: string };
+  | { kind: "obc"; op: "boot" | "script" | "tui" | "fb" | "console"; script?: string };
 
 /** The tab under a point of a display (u, v: 0…1 across and down the screen, as the cabin's pick gives
  *  them), or null. */
@@ -342,8 +342,9 @@ export class CockpitScreens {
           st.phase === "off" || st.phase === "suspended" ? { kind: "obc", op: "boot" } : { kind: "obc", op: "script", script: "diag" },
           st.phase === "ready",
         );
-        this.button(g, 12 + bw, by, bw, bh, "ORB", { kind: "obc", op: "script", script: "orbit" });
-        this.button(g, 18 + bw * 2, by, bw, bh, "FB0", { kind: "obc", op: "script", script: "fb-demo" }, st.fbActive);
+        // (the craft's own programs, as on the other decks: its figures and orders, its picture)
+        this.button(g, 12 + bw, by, bw, bh, "ORDERS", { kind: "obc", op: "tui" });
+        this.button(g, 18 + bw * 2, by, bw, bh, "PICTURE", { kind: "obc", op: "fb" }, st.fbActive);
         this.button(g, 24 + bw * 3, by, bw, bh, "HUD", { kind: "obc", op: "console" }, st.consoleOpen);
       },
       landing: (g, d) => {

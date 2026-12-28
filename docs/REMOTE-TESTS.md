@@ -128,7 +128,7 @@ bun scripts/remote.ts earth-sync
 | `logs <id>` | le journal ; `-f` le suit jusqu'à la fin, rapporte les résultats et rend le code du job |
 | `fetch <id>` | rapporte les résultats d'un job (fait automatiquement à la fin d'un `run` ou d'un `logs -f`) |
 | `cancel <id>` | arrête un job et ce qu'il a lancé (serveur, Chrome) |
-| `clean --keep 10` | efface les anciens jobs sur le mini (jamais ceux en cours) |
+| `clean --keep 10` | efface les anciens jobs sur le mini (jamais ceux en cours), **rapatriés ou non** ; le lanceur purge aussi tout seul, voir [Ménage](#ménage) |
 | `sync` | envoie l'arbre sans rien lancer |
 | `earth-sync` | les données Terre des e2e (PLAN-J8 J8-T, [E2E.md](E2E.md) §4 règle 5) échangées entre ce Mac et le mini : rsync dans les deux sens, `--ignore-existing` (rien d'écrasé), sans les `.tmp`. Ici `earthDataDir()` (`~/Documents/DEV/earth-data`), là-bas `~/kerr-lab/earth-data` (`KERR_REMOTE_EARTH`) — **pas sous `~/Documents`** : la TCC de macOS y bloque les jobs lancés par launchd. Pas pour kerr-pc. `doctor` dit le chemin et la taille du dossier |
 
@@ -389,4 +389,17 @@ Puis, pour vérifier : `bun scripts/remote.ts run -- E2E=1 bun test tests/e2e/ti
 
 ## Ménage
 
-`bun scripts/remote.ts clean --keep 10` sur le mini ; `remote-results/` ici, à vider à la main.
+**Sur la machine distante, tout seul** (28 déc. 2026, après un disque du mini trouvé plein : 0,8 Go libre, 111 runs) : avant de
+préparer un run, si l'espace libre passe sous **40 Go**, le lanceur efface les plus anciens runs terminés jusqu'à repasser
+au-dessus (`scripts/lib/run-prune.ts`). Il n'efface jamais :
+
+- un run **non rapatrié** : `fetch` (fait aussi à la fin d'un `run` ou d'un `logs -f`) marque le run dans son `meta.json`
+  (`fetched`), seulement si le job était fini avant la copie. Un run `--detach` jamais suivi reste donc là ; `status` le dit
+  (« not fetched »). Les runs d'avant cette date n'ont pas la marque : un `fetch <id>` la pose ;
+- les **10 plus récents**, ni un run en cours, en attente ou seulement préparé.
+
+S'il ne peut pas repasser au-dessus du seuil, il l'écrit (`WARNING — disk …`) et le run part quand même. Un autre seuil :
+`KERR_RUNS_FREE_GB` dans l'environnement de la machine distante.
+
+**À la main** : `bun scripts/remote.ts clean --keep 10` sur le mini, qui efface aussi les runs non rapatriés ;
+`remote-results/` ici, à vider à la main.

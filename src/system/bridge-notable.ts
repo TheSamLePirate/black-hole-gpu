@@ -272,6 +272,23 @@ function catalogueRoadway(nb: NotableBridge, f: NotableFrame, ax: ReturnType<typ
 }
 
 /**
+ * Whether a place [°] lies within `within` [m] of an end of one of these bridges. Each road of a scene asks it: the ends' longitudes'
+ * scales are worked out once, and an end too far north or south is left at once.
+ */
+export function nearEndOf(bridges: readonly Pick<NotableBridge, "ends">[]): (g: Wgs84, within?: number) => boolean {
+  const D = Math.PI / 180;
+  const ends = bridges.flatMap((nb) => nb.ends.map((e) => ({ lat: e.lat, lon: e.lon, k: Math.cos(e.lat * D) })));
+  return (g, within = 40) => {
+    for (const e of ends) {
+      const n = (g.lat - e.lat) * 111_132;
+      if (n > within || -n > within) continue;
+      if (Math.hypot(n, (g.lon - e.lon) * 111_320 * e.k) < within) return true;
+    }
+    return false;
+  };
+}
+
+/**
  * A notable bridge's deck axis in the scene's frame: points every 20 m at most from its first end to its last (its towers among them),
  * z the catalogue's roadway there — the drivable deck's points (scenery-worker.ts deckBridge builds its profile through them, within
  * its grade).

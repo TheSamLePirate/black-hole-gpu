@@ -39,6 +39,7 @@ const bench = (o: Partial<HeliDeckState> | null = {}) => {
     touched: () => glass,
     silence: () => void asked.push("silence"),
     say: (w) => void said.push(w),
+    obc: (w) => void asked.push(`obc ${w}`),
   });
   /** what was asked and said since */
   const took = () => {
@@ -120,6 +121,19 @@ describe("the cockpit's controls, each on its order", () => {
     expect(call("heli.mfd", 0, "T3")).toBe(true);
     expect([deck.pages.mfd[0].page, took()]).toEqual([PAGES[2], [[], []]]);
     expect(call("heli.mfd", 0, "B1")).toBe(false);
+  });
+  test("the on-board computer on any of the three displays: started by its page's key, its console, its picture; nothing asked before", () => {
+    const { deck, call, took } = bench();
+    for (const d of [0, 1, 2]) {
+      expect(call("heli.mfd", d, "T5")).toBe(true);
+      expect([deck.pages.mfd[d as 0].page, took()]).toEqual(["OBC", [["obc boot"], []]]);
+      for (const k of ["B1", "B3"]) call("heli.mfd", d, k);
+      expect(took()[0]).toEqual(["obc tui", "obc fb"]);
+      expect(call("heli.mfd", d, "B2")).toBe(false);
+      call("heli.mfd", d, "T1");
+      call("heli.mfd", d, "B4");
+      expect(took()[0]).toEqual(["mode gtc"]);
+    }
   });
   test("the panel's other keys", () => {
     const { deck, at, call, took } = bench();

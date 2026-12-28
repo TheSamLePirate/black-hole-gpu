@@ -246,6 +246,12 @@ fn unwrap_rpc_result(res: Option<Value>) -> Result<Value, String> {
 }
 
 impl AvionicsBus {
+    /// A bus that already holds figures: kept until a newer telemetry is read.
+    #[must_use]
+    pub const fn holding(last_tel: Telemetry) -> Self {
+        Self { last_tel }
+    }
+
     #[must_use]
     pub fn new() -> Self {
         Self {
@@ -484,6 +490,10 @@ impl AvionicsBus {
             json!({ "op": "tool", "name": name, "toolArgs": args }),
             5000,
         ))
+    }
+
+    pub(crate) fn rpc_result(&self, req: Value, timeout_ms: u64) -> Result<Value, String> {
+        unwrap_rpc_result(self.rpc(req, timeout_ms))
     }
 
     /// Control or read the A320 Captain MCDU / Lower ECAM via dedicated `op: "mcdu"`.
