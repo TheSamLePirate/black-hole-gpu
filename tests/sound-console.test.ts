@@ -210,6 +210,7 @@ const OUTSIDE: [RegExp, Record<string, string>][] = [
       "src/audio/engine.ts": "the master's one connection",
       "src/crew/radio.ts": "the Crew's page",
       "src/ai/deepgram.ts": "a capture's processor must reach an output to run: it writes nothing there",
+      "src/obc/isolation.ts": "a request's kind (Fetch's Request.destination: a worker's script), no sound",
     },
   ],
   [
