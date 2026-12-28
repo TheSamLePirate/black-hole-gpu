@@ -260,7 +260,8 @@ export const HELI_MODES: Record<AfcsMode, { name: string; says: string }> = {
 /** the helicopter chosen (heli/machines.ts); none flown: the H145 */
 const heliKind = () => MACHINES[isHeli(fleet.active) ? fleet.active : ("h145" satisfies HeliId)];
 function flownHeli(this: CameraController): HeliFlight | null {
-  return this.heliRun && this.heliRun.flight.K.id === fleet.active ? this.heliRun.flight : null;
+  // (another player's view followed — controls.ts puppet —: his craft is seen, ours not flown)
+  return !this.puppet && this.heliRun && this.heliRun.flight.K.id === fleet.active ? this.heliRun.flight : null;
 }
 const homeOf = (tt: number) => {
   const A = bodyAxes(solarBody("earth")!, tt);

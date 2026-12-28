@@ -243,6 +243,7 @@ export default {
   "{0} flies too fast for a helicopter: {1} at the most": "{0} vole trop vite pour un hélicoptère : {1} au plus",
   "Off {0}'s right side — {1} m": "À droite de {0} — {1} m",
   "On the ground under {0}": "Au sol sous {0}",
+  "Stop following first: your own craft is not flown": "Cessez d'abord de suivre : votre appareil n'est pas piloté",
   "Helicopter · {0}": "Hélicoptère · {0}",
   "The Shuttle's one landing": "Le seul atterrissage de la navette",
   "25 km up, 80 km from Edwards, no engine: down on the runway in one try — the best graded landing wins.":

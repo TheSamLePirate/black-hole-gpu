@@ -17,6 +17,7 @@ import { type Peer, simPeer } from "./lib/peer";
 
 const OUT = process.env.NET_HELI_OUT ?? "remote-results/net-heli";
 const CALANQUE = { lat: 43.2181, lon: 5.4565 };
+const HIKER = { lat: 43.2172, lon: 5.4588 };
 const GLACIER = { lat: 45.905, lon: 6.942 };
 type At = { lat: number; lon: number };
 
@@ -111,7 +112,7 @@ describe.skipIf(!E2E)("a helicopter seen by another player", () => {
   beforeAll(async () => {
     mkdirSync(OUT, { recursive: true });
     b = await App.boot({ width: 1440, height: 810, tiles: true, hash: "scene=game:interstellar" });
-    b.steps(["la nuit", "le secours", "le secours laissé"]);
+    b.steps(["la nuit", "le secours de nuit", "le secours", "le secours laissé"]);
     await b.waitFor("__bh.camera.piloting", 120_000);
     await b.js(`(() => { Object.assign(__bh.settings, { traffic: false, wind: 0, sound: true, subtitles: false });
       __bh.net.setName("Ben"); __bh.game.setDate("2026-10-26T20:30:00Z"); return 1; })()`);
@@ -159,6 +160,38 @@ describe.skipIf(!E2E)("a helicopter seen by another player", () => {
     await shot("2-nuit-eteints");
   }, 240_000);
 
+  test("by night, her rescue: the hiker in her searchlight, the lamp blinking, on Ben's page", async () => {
+    await b.step("le secours de nuit");
+    const said = ana.set((run) => {
+      Object.assign(run.s, { navLights: true, strobeLights: true, landingLights: false });
+      return her.task("night");
+    });
+    console.log(`  ${said}`);
+    // (from the west, her beam ahead and down onto the hiker)
+    await hoverAna(HIKER, 0, -80, 30, 90);
+    ana.set(() => her.search(true));
+    await b.waitFor(toldOf(), 15_000);
+    await hoverBen(HIKER, -35, -55, 34, 50);
+    await around(15, 14, 20);
+    await settled();
+    const blinks = await b.js<number>(`(async () => { let n = 0; for (let k = 0; k < 30; k++) { n += __bh.camera.roomTaskGlares().length;
+      await new Promise((r) => setTimeout(r, 70)); } return n; })()`);
+    await b.waitOptional(`__bh.camera.roomTaskGlares().length > 0`, 3000);
+    await shot("3-secours-nuit");
+    const S = await b.js<{
+      drawn: string[];
+      lamp: boolean;
+      smoke: boolean;
+    }>(`(() => { const v = __bh.camera.roomTasks.told.get(${ana.slot});
+      return { drawn: __bh.camera.roomTaskShips().map((x) => x.id), lamp: !!v.lamp, smoke: !!v.smoke }; })()`);
+    console.log(`  ${JSON.stringify(S)} · its lamp lit ${blinks} times of 30`);
+    expect(S.drawn).toContain("heli-victim");
+    expect([S.lamp, S.smoke]).toEqual([true, false]);
+    expect(blinks).toBeGreaterThan(2);
+    expect(blinks).toBeLessThan(20);
+    expect(ana.errors).toEqual([]);
+  }, 240_000);
+
   test("her rescue: the climber, his smoke, on Ben's page; its name in her tag; said again to one who comes back", async () => {
     await b.step("le secours");
     // (by day: another room — a room's hour is the one it was made at)
@@ -184,7 +217,7 @@ describe.skipIf(!E2E)("a helicopter seen by another player", () => {
       const S = c.roomTaskShips(); return { things: v.things.map((q) => q.id), smoke: !!v.smoke, drawn: S.map((x) => x.id), d: Math.round(Math.hypot(...(S[0]?.rel ?? [NaN]))) }; })()`);
     await around(190, 14, 22);
     await settled();
-    await shot("3-secours");
+    await shot("4-secours-jour");
     const S = await seen();
     console.log(`  ${JSON.stringify(at)} · ${JSON.stringify(S)}`);
     expect(ana.errors).toEqual([]);

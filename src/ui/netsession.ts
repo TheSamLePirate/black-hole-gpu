@@ -1124,7 +1124,8 @@ export class NetSession {
     // (A3: another's helicopter heard — the nearest turning within 4 km)
     let rotor: { at: [number, number, number]; voice: HeliVoice; vr: number } | null = null;
     let least = HELI_HEARD_M;
-    for (const s of this.ships) {
+    // (the one followed too: we are with it)
+    for (const s of all) {
       if (s.ghost || !isHeli(s.id) || s.dist >= least) continue;
       const voice = otherHeliVoice(s.id, s.state.vis, s.enu.v, s.enu.v[2]);
       if (!voice) continue;
@@ -2556,6 +2557,8 @@ export class NetSession {
       c.heliGoOff();
       return t("Formation off");
     }
+    // (another's view followed: ours is not flown — found by tests/verify/room-heli-explore.test.ts)
+    if (this.follow) return t("Stop following first: your own craft is not flown");
     // (who may start it: the arbiter's — controller/guidance.ts —, first: before any placing beside him)
     const no = c.guidanceRefusal("form");
     if (no) return no;

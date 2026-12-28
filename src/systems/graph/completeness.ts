@@ -214,6 +214,9 @@ export const CONTROLLER_STATE_REGISTRY: Record<string, ControllerStateSpec> = {
   heliWhy: { owner: "sim-graph", kind: "telemetry-cache" },
   // (H7: the lesson or the rescue flown with it — let go when it is left)
   heliTask: { owner: "sim-graph", kind: "world-pool" },
+  // (PLAN-RESEAU-APPAREILS A4, A6: the others' rescues by slot, cleared out of the room; whether another's craft is docked to ours)
+  roomTasks: { owner: "net-graph", kind: "world-pool" },
+  netHosting: { owner: "net-graph", kind: "telemetry-cache" },
   // (DS10a, DS10b: the race and the lesson flown with the drone — let go when it is left)
   droneRace: { owner: "sim-graph", kind: "world-pool" },
   droneLesson: { owner: "sim-graph", kind: "world-pool" },
@@ -477,6 +480,7 @@ export const DOMAIN_MODULE_OWNERS: Record<string, PillarOwner> = {
   "src/net/proto.ts": "net-graph",
   "src/net/qr.ts": "net-graph",
   "src/net/remote.ts": "net-graph",
+  "src/net/visuals.ts": "net-graph",
   "src/net/roomboard.ts": "net-graph",
   "src/net/spacefleet.ts": "net-graph",
   "src/net/spaceshare.ts": "net-graph",

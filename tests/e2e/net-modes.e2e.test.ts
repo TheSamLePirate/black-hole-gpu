@@ -134,7 +134,9 @@ describe.skipIf(!E2E)("a room's exercises with the Shuttle and the helicopters",
     await b.js(`(() => { __bh.heli.relaunch(); return 1; })()`);
     await b.waitFor(`!__bh.heli.state().lost`, 10_000);
     const was = await S();
-    await Bun.sleep(5000);
+    // (past the four seconds after which it was taken to a runway)
+    const until = (await b.js<number>(`__bh.net.net.roomNow()`)) + 5;
+    await b.waitFor(`__bh.net.net.roomNow() > ${until}`, 15_000);
     const now = await S();
     const moved = Math.hypot(now.lat - was.lat, now.lon - was.lon) * 111_000;
     console.log(`  left where its pilot set it down: moved ${moved.toFixed(1)} m`);
