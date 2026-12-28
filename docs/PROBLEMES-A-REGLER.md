@@ -30,7 +30,11 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
   en marche : une partie de ce comportement peut être fidèle. La posture exacte n'a pas été reproduite sans navigateur.
 - **À faire** : la reproduire depuis cette pose, puis lire la poussée et le frottement de chaque sphère de contact
   (`src/drone/flight.ts` `collide`) avant de toucher à la physique.
-- **Sans effet sur la course** : ⇧X relance ; le pilote de test de `drone-room` ne s'y appuie plus.
+- **Revu le 28 décembre 2026 à 21:22 UTC** (`e1bff9d7d`, même test, la machine chargée par d'autres contrôles) : au 2ᵉ tour, le drone de Ben
+  reste à 2,5 m du sol à la porte n° 4 sur au moins quatre relevés de suite, un toutes les 20 s, puis retombe. Contact avec la porte supposé, pas
+  lu dans l'état du vol.
+- **Dans la course** : ⇧X relance, mais depuis le premier tour. Le pilote de test de `drone-room` ne s'appuie plus au montant de départ ; il
+  peut encore toucher une autre porte.
 
 ## De jour, une ville vue du ciel scintille légèrement, image fixe (relevé le 28 décembre 2026, e2e `city-flicker`, kerr-mini M1)
 

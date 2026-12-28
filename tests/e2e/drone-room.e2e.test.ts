@@ -250,6 +250,7 @@ test.skipIf(!E2E)(
       await a.step("5 · les trois tours");
       const t0 = Date.now();
       let midShot = false;
+      let waitFrom = [t0, t0];
       for (;;) {
         const r = await Promise.all([race(a), race(B)]);
         if (r.every((x) => x?.status === "done")) break;
@@ -259,8 +260,10 @@ test.skipIf(!E2E)(
           await a.shot(`${OUT}/fpv-lap2.png`);
           await mount(a, "chase");
         }
-        // (neither through the start gate in a minute: said at once, not nine minutes on)
-        const waits = r.some((x) => x?.status === "wait") && Date.now() - t0 > 60_000;
+        // (a minute on end before the start gate: said at once, not nine minutes on — a race relaunched after a post struck waits there
+        // again, and has its own minute)
+        waitFrom = waitFrom.map((at, i) => (r[i]?.status === "wait" ? at : Date.now()));
+        const waits = waitFrom.some((at) => Date.now() - at > 60_000);
         if (waits || Date.now() - t0 > 560_000) {
           for (const p of [a, B])
             console.log(
