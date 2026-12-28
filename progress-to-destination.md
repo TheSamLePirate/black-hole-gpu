@@ -23729,7 +23729,7 @@ Préchargement avant affichage, parents z14 distincts, quatre enfants en parall�
 
 ### 2026-12-28 17:20 UTC — Ordinateur de bord Linux (OBC-22) : Unkernel 0.3.0, disque en OPFS, droits de l'invité resserrés (`feat/unkernel-0.3`)
 
-- **Contribution à la destination** (§18 bibliothèques, §19 expérience) : la dépendance à jour, 1,6 Mo de code en moins dans le paquet que chaque joueur charge, un disque du joueur qui ne se perd pas.
+- **Contribution à la destination** (§18 bibliothèques, §19 expérience) : la dépendance à jour, 0,93 Mo de code en moins dans le paquet que chaque joueur charge (13,10 → 12,17 Mo, minifié), un disque du joueur qui ne se perd pas.
 - **Réalisé** :
   - `unkernel` 0.2.0 → `0.3.0-261211-8c60aa6` (Linux 7.3.8), la dernière publiée ; images Alpine et Debian de la même release, tailles et SHA-256 dans [assets/obc/distros.json](assets/obc/distros.json).
   - Le SDK et le terminal sortent du paquet principal : `obc/kernel.js` et `obc/term.js`, chargés à l'ouverture ([src/obc/load-kernel.ts](src/obc/load-kernel.ts)).
