@@ -30,7 +30,7 @@ const KIND: Record<Exclude<CrewProfile, "jet">, () => string> = {
   drone: () => "DRONE",
 };
 
-/** The badge's line: a jet's tactical console, a spacecraft's station and where it is, none else. */
+/** The badge's line: a jet's tactical console, a spacecraft's station and where it is, a helicopter's or a drone's station. */
 export function profileBadge(
   profile: CrewProfile | null,
   craftName: string | undefined,
@@ -41,7 +41,10 @@ export function profileBadge(
 ): string {
   return profile === "jet"
     ? `${craftName ?? "F-35"} · ${call || L("TACTIQUE", "TACTICAL")}${phase ? ` · ${phase.name}${phase.auto ? "" : ` (${L("MANUEL", "MANUAL")})`}` : ""}`.toUpperCase()
-    : profile
-      ? `${KIND[profile]()} · ${craftName ?? ""} — ${call} · ${where}`.toUpperCase()
-      : "";
+    : profile === "space"
+      ? `${KIND.space()} · ${craftName ?? ""} — ${call} · ${where}`.toUpperCase()
+      : // (a helicopter's, a drone's crew agrees to nothing and waits for no light, as an aeroplane's)
+        profile
+        ? `${[...new Set([KIND[profile](), (craftName ?? "").toUpperCase()])].filter(Boolean).join(" · ")} — ${call}`.toUpperCase()
+        : "";
 }

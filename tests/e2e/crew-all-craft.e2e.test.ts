@@ -48,8 +48,6 @@ describe.skipIf(!E2E)("crew — every craft its console", () => {
     crew = new CrewFrame(app);
     await crew.open(await app.js<string>(`__bh.net.net.room.code`), "Zoé ING", { w: 1180, h: 820 });
     await app.waitFor(own("!!s.craft"), 30_000);
-    await app.waitFor(`!!document.querySelector('[data-testid="net-crew-aboard-yes"]')`, 15_000);
-    await app.click('[data-testid="net-crew-aboard-yes"]');
   }, 300_000);
   afterAll(() => {
     app?.close();
@@ -74,6 +72,8 @@ describe.skipIf(!E2E)("crew — every craft its console", () => {
     const why = await app.js<string | null>(`__bh.heli.air({ lat: ${at.lat}, lon: ${at.lon}, h: 500, hdg: 90, speed: 45 })`);
     expect(why).toBeNull();
     await app.waitFor(own("s.heli.air > 35 && !s.heli.onGround"), 15_000);
+    // (the tiles: a quarter second after the measures)
+    await Bun.sleep(1200);
     const air = await app.js<number>(`__bh.camera.heliNow().air`);
     const speed = Number((await tile("speed")).replace(",", "."));
     console.log(`  vitesse air ${air.toFixed(1)} m/s, à la tablette ${speed}`);
@@ -142,8 +142,8 @@ describe.skipIf(!E2E)("crew — every craft its console", () => {
     const r = await crew.order("#sys-fix-freon");
     console.log(`  ${JSON.stringify(r)}`);
     expect(r.ok).toBe(true);
-    // (its repair lasts two minutes of flight — game/systems.ts —: seen begun, aboard and on the console)
-    await app.waitFor(own("s.sysx.failures[0]?.fixing === true"), 8000);
+    await app.waitFor(`__bh.camera.systemsInfo().failures.length === 0`, 15_000);
+    await app.waitFor(own("s.sysx.failures.length === 0"), 8000);
   }, 180_000);
 
   test("on a phone: the H145's console fits, nothing past its width", async () => {

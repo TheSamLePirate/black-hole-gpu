@@ -139,7 +139,7 @@ table dit la console de chaque appareil** (`src/crew/craft-table.ts` : son profi
 `tests/crew-coverage.test.ts` tient le reste. Elle lit l'appareil dans le bloc `craft` de l'instantané ; pour un appareil
 qu'elle ne connaît pas, sa sorte (`craft.kind`) ; pour un pilote plus ancien, les familles d'ordres (`weapons` signifie le
 F-35). Elle change d'elle-même quand le pilote change d'appareil : ses vues, leur ordre, ses tuiles, son
-thème et son badge. Une vue que l'autre profil possède aussi (le PFD, le globe, la télémétrie) est gardée ; sinon la
+thème et son badge. Une vue commune à tous (la carte, la navigation, le globe, la télémétrie, Commande) est gardée ; sinon la
 console s'ouvre sur la première vue du profil.
 
 | profil | badge | vues, dans l'ordre | tuiles |
@@ -147,8 +147,8 @@ console s'ouvre sur la première vue du profil.
 | F-35 (tactique, vert phosphore) | `F-35 · TACTIQUE` | **Mission aérienne** (radar et carte côte à côte, bandeau objectif · combat · arme · radar · verrou · emports · alertes ; le panneau d'armes dessous), Vol, Navigation, Radar, Carte, Globe, Tableau, Plan de vol, Systèmes, Télémétrie | altitude, vitesse, vario, Mach, charge, cap, carburant, hauteur sol |
 | Vaisseau (contrôle de mission, bleu) | `VAISSEAU · RANGER` | **Tableau** vaisseau (l'orbite en grand, la boule, la colonne de l'ordinateur de vol : Δv, ergols, poussées du plan, prochain événement, cible, systèmes, anneau et ports, horloges, liaison), **Orbite**, **Carte système**, **Boule**, **Amarrage**, **Δv**, **EECOM**, **Chronologie**, **Relativité**, **Sol**, Globe, Télémétrie | Δv restant, ergols, périapside, apoapside, période, prochain événement, charge, dτ/dt, liaison |
 
-| Hélicoptère (H145, EC130 ; ambre) | `HÉLICOPTÈRE · H145` | Vol, Navigation, Carte, **Systèmes** (rotor et couple, turbines, carburant et masse, pilote automatique, boîte et hydraulique, électrique, treuil ou élingue, alertes : `draw/heli.ts`), Plan de vol, Globe, Télémétrie | hauteur sol, vitesse air, vitesse sol, vario, couple, rotor, carburant, altitude |
-| Drone (vert d'eau) | `DRONE · DRONE` | **Systèmes** (son OSD), Vol, Carte, Navigation, Globe, Télémétrie | hauteur, vitesse sol, vario, batterie, distance au décollage, mode, altitude |
+| Hélicoptère (H145, EC130 ; ambre) | `HÉLICOPTÈRE · H145 — CDR-2` | Vol, Navigation, Carte, **Systèmes** (rotor et couple, turbines, carburant et masse, pilote automatique, boîte et hydraulique, électrique, treuil ou élingue, alertes : `draw/heli.ts`), Plan de vol, Globe, Télémétrie | hauteur sol, vitesse air, vitesse sol, vario, couple, rotor, carburant, altitude |
+| Drone (vert d'eau) | `DRONE — CDR-2` | **Systèmes** (son OSD), Vol, Carte, Navigation, Globe, Télémétrie | hauteur, vitesse sol, vario, batterie, distance au décollage, mode, altitude |
 
 **Le panneau d'ordres** sous une vue est celui de l'appareil, jamais d'un autre (`src/crew/panel.ts`) : pilote automatique, FCU,
 systèmes ou armes d'un avion ; ordinateur de vol d'un vaisseau ; le Ranger qui vole dans l'air a celui d'un avion sous ses

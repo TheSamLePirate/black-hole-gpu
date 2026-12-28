@@ -791,10 +791,13 @@ function syncBadge() {
 let profile: CrewProfile | null = null;
 /** the craft followed (its own views and tiles — AUDIT-CREW priority 4: the Lander's descent, the Endurance's ring) */
 let craftKey = "";
+const SHARED_VIEWS: ReadonlySet<CrewView> = new Set(["globe", "map", "nd", "telemetry", "command", "obc"]);
 function setProfile(p: CrewProfile) {
   const craft = snapNow()?.craft;
   const key = `${craft?.id ?? ""}:${!!craft?.lands}:${!!craft?.ring}`;
   if (p === profile && key === craftKey) return;
+  // (another kind of craft: a view of every craft's — the map, the globe… — is kept, not one that says another thing on each)
+  const moved = profile !== null && p !== profile;
   profile = p;
   craftKey = key;
   document.body.dataset.profile = p;
@@ -816,7 +819,7 @@ function setProfile(p: CrewProfile) {
   const keep =
     stored && list.includes(stored)
       ? stored
-      : list.includes(views.view)
+      : list.includes(views.view) && (!moved || SHARED_VIEWS.has(views.view))
         ? views.view
         : p === "space" && list.includes(station.view)
           ? station.view
@@ -2057,14 +2060,41 @@ function syncFleet() {
   syncActs();
 }
 
+/** a failure's action held back, and why: its repair under way, its checklist not done */
+function sysHeld(b: HTMLElement, fixing: boolean, done: boolean) {
+  const why = fixing
+    ? L("Réparation en cours", "Repair under way")
+    : done
+      ? ""
+      : L("La checklist d'abord : toutes les étapes cochées", "The checklist first: every step ticked");
+  if ((b.dataset.held ?? "") === why) return;
+  if (why) b.dataset.held = why;
+  else delete b.dataset.held;
+  syncActs();
+}
 /** the Systems pop's failures and their checklists from the pilot's figures (K6), rebuilt when they change */
 let sysKey = "";
 function syncSys() {
   const box = document.getElementById("fc-sys");
   if (!box) return;
   const F = snapNow()?.sysx?.failures ?? [];
-  const key = JSON.stringify(F);
-  if (key === sysKey) return;
+  // (built once a failure comes, goes or is under repair; a step ticked — here, on the pilot's tablet — is shown in place: built again
+  // under the finger, the step touched just after was lost — 28 Dec 2026)
+  const key = JSON.stringify([lang(), F.map((f) => [f.kind, f.fixing])]);
+  if (key === sysKey) {
+    for (const f of F) {
+      const ticks = new Set(f.ticks ?? []);
+      const steps = [...box.querySelectorAll<HTMLInputElement>(`[data-testid^="sys-step-${f.kind}-"]`)];
+      // (just ticked here: as the finger left it until the pilot's figures come back, the light's time counted)
+      const wait = 1500 + 2000 * (model.selected !== null ? model.linkOf(model.selected).delay : 0);
+      steps.forEach((cb, i) => {
+        if (performance.now() - Number(cb.dataset.at ?? Number.NEGATIVE_INFINITY) > wait) cb.checked = ticks.has(i);
+      });
+      const b = document.getElementById(`sys-fix-${f.kind}`);
+      if (b) sysHeld(b, f.fixing, ticks.size >= steps.length);
+    }
+    return;
+  }
   sysKey = key;
   if (!F.length) {
     box.replaceChildren(el("p", L("Aucune panne — systèmes nominaux.", "No failure — systems nominal."), "muted small"));
@@ -2083,7 +2113,12 @@ function syncSys() {
         cb.type = "checkbox";
         cb.checked = ticks.has(i);
         cb.dataset.testid = `sys-step-${f.kind}-${i}`;
-        cb.addEventListener("change", () => void fire(null, "sys.step", { kind: f.kind, step: i, on: cb.checked }));
+        cb.addEventListener("change", () => {
+          cb.dataset.at = String(performance.now());
+          void fire(null, "sys.step", { kind: f.kind, step: i, on: cb.checked }, (ok) => {
+            if (!ok) delete cb.dataset.at;
+          });
+        });
         lab.append(cb, document.createTextNode(` ${st}`));
         card.append(lab);
       });
@@ -2094,10 +2129,7 @@ function syncSys() {
         { kind: f.kind },
         `sys-fix-${f.kind}`,
       );
-      if (!all || f.fixing)
-        b.dataset.held = f.fixing
-          ? L("Réparation en cours", "Repair under way")
-          : L("La checklist d'abord : toutes les étapes cochées", "The checklist first: every step ticked");
+      sysHeld(b, f.fixing, all);
       card.append(b);
       return card;
     }),
