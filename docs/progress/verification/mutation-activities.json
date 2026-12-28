@@ -1,16 +1,16 @@
 {
  "domain": "activities",
- "text": "the activities' one authority: controller/activity.ts (takeActivity, leaveActivities, the compositions), course.ts lessonFlying",
- "date": "2026-12-28T11:22:41.659Z",
- "commit": "e9c926f",
- "dirty": false,
- "host": "runnervmee2he",
- "mutants": 8,
- "killed": 8,
+ "text": "the activities' one authority: controller/activity.ts (takeActivity, activitiesLeft, leaveActivities, the compositions), course.ts lessonFlying",
+ "date": "2026-12-28T21:53:26.518Z",
+ "commit": "a6dab1b22",
+ "dirty": true,
+ "host": "MacBook-Pro-de-olivier",
+ "mutants": 15,
+ "killed": 15,
  "score": 1,
  "threshold": 0.9,
  "verify": [
-  "bun test tests/verify/activities-explore.test.ts -t begun in every order|the starts reach|compositions by design"
+  "bun test tests/verify/activities-explore.test.ts -t begun in every order|the starts reach|compositions by design|left for the airliner"
  ],
  "equivalent": [],
  "survivors": []

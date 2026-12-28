@@ -243,7 +243,11 @@ describe("V10 — the activities, explored on the real controller", () => {
       said.length = 0;
       expect(c.switchVessel("f35")).toBeNull();
       expect(said.at(-1)).not.toContain(ended);
+      // (the F-35 left with only its lost challenge's result on screen: nothing ends, the result stays)
+      const result = c.chal!.result!.text;
       expect(c.switchVessel("a320")).toBeNull();
+      expect(said.at(-1)).not.toContain(ended);
+      expect(c.chal?.result?.text).toBe(result);
       // (as a start does: its craft chosen, the activity begun, the switch made at the next frame)
       c.s.vessel = "f35";
       STARTS[0]!.run(r);
